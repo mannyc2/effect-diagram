@@ -1,0 +1,22 @@
+<svg width="360" height="220" viewBox="0 0 360 220" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Parcel card" clip-path="url(#clip0_12_34)">
+<rect id="Card" x="0.5" y="0.5" width="359" height="219" rx="11.5" fill="white" stroke="#E4E4E7"/>
+<g id="Header">
+<rect id="Band" x="16" y="16" width="328" height="40" rx="8" fill="#0D99FF" fill-opacity="0.12"/>
+<text id="Title" fill="#18181B" xml:space="preserve" style="white-space: pre" font-family="Inter" font-size="16" font-weight="600" letter-spacing="0em"><tspan x="28" y="41.8182">Priority Mail</tspan></text>
+</g>
+<path id="Route" d="M32 120H140M140 120L132 112M140 120L132 128" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<circle id="Origin" cx="24" cy="120" r="8" fill="#FF5C00"/>
+<path id="Curve" d="M160 100C200 100 240 160 300 160" stroke="#0D99FF" stroke-width="1.5" stroke-dasharray="4 4"/>
+<g id="Stamp" opacity="0.8">
+<rect id="Stamp frame" x="280" y="76" width="56" height="64" rx="2" transform="rotate(8 308 108)" fill="#FFF7ED" stroke="#EA580C"/>
+<path id="Postmark" fill-rule="evenodd" clip-rule="evenodd" d="M308 92a16 16 0 1 1 0 32a16 16 0 1 1 0-32zm0 6a10 10 0 1 0 0 20a10 10 0 1 0 0-20z" fill="#EA580C"/>
+</g>
+<text id="Tracking" fill="#71717A" xml:space="preserve" style="white-space: pre" font-family="Geist Mono" font-size="12" letter-spacing="0em"><tspan x="16" y="196.364">9400 1000 0000 0000 0000 00</tspan></text>
+</g>
+<defs>
+<clipPath id="clip0_12_34">
+<rect width="360" height="220" fill="white"/>
+</clipPath>
+</defs>
+</svg>

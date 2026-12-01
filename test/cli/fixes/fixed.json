@@ -1,0 +1,566 @@
+{
+  "0 src/internal/check/ModelCheck.ts:31 missing-lane": {
+    "changes": [
+      "missing-lane"
+    ],
+    "made": 1,
+    "text": "{\n  \"title\": \"Orders\",\n  \"nodes\": [\n    {\n      \"id\": \"take\",\n      \"label\": \"Take order\",\n      \"lane\": \"sales\"\n    },\n    {\n      \"id\": \"ship\",\n      \"label\": \"Ship it\",\n      \"lane\": \"warehouse\"\n    }\n  ],\n  \"edges\": [\n    {\n      \"from\": \"take\",\n      \"to\": \"ship\"\n    }\n  ],\n  \"lanes\": [\n    {\n      \"id\": \"sales\",\n      \"label\": \"Sales\"\n    },\n    {\n      \"id\": \"warehouse\",\n      \"label\": \"Warehouse\"\n    }\n  ]\n}\n",
+    "left": []
+  },
+  "1 src/internal/check/ModelCheck.ts:135 missing-band": {
+    "changes": [
+      "missing-band"
+    ],
+    "made": 1,
+    "text": "{\n  \"title\": \"Orders\",\n  \"nodes\": [\n    {\n      \"id\": \"take\",\n      \"label\": \"Take order\",\n      \"lane\": \"sales\",\n      \"band\": \"web\"\n    },\n    {\n      \"id\": \"bill\",\n      \"label\": \"Bill\",\n      \"lane\": \"sales\",\n      \"band\": \"erp\"\n    }\n  ],\n  \"edges\": [\n    {\n      \"from\": \"take\",\n      \"to\": \"bill\"\n    }\n  ],\n  \"lanes\": [\n    {\n      \"id\": \"sales\",\n      \"label\": \"Sales\"\n    }\n  ],\n  \"bands\": [\n    {\n      \"id\": \"web\",\n      \"label\": \"Web\"\n    },\n    {\n      \"id\": \"erp\",\n      \"label\": \"ERP\"\n    }\n  ],\n  \"layout\": {\n    \"type\": \"columns\"\n  }\n}\n",
+    "left": []
+  },
+  "2 src/internal/check/ModelCheck.ts:195 missing-node": {
+    "changes": [
+      "missing-node"
+    ],
+    "made": 1,
+    "text": "{\n  \"title\": \"Orders\",\n  \"nodes\": [\n    {\n      \"id\": \"cart\",\n      \"label\": \"Cart\"\n    },\n    {\n      \"id\": \"pay\",\n      \"label\": \"Pay\"\n    }\n  ],\n  \"edges\": [\n    {\n      \"from\": \"cart\",\n      \"to\": \"pay\"\n    }\n  ]\n}\n",
+    "left": []
+  },
+  "3 src/internal/check/ModelCheck.ts:261 unknown-node": {
+    "changes": [
+      "unknown-node"
+    ],
+    "made": 1,
+    "text": "{\n  \"title\": \"Orders\",\n  \"nodes\": [\n    {\n      \"id\": \"cart\",\n      \"label\": \"Cart\"\n    },\n    {\n      \"id\": \"pay\",\n      \"label\": \"Pay\"\n    }\n  ],\n  \"edges\": [\n    {\n      \"from\": \"cart\",\n      \"to\": \"pay\"\n    }\n  ],\n  \"layout\": {\n    \"type\": \"pinned\",\n    \"at\": {\n      \"cart\": {\n        \"x\": 80,\n        \"y\": 60\n      },\n      \"pay\": {\n        \"x\": 280,\n        \"y\": 60\n      }\n    }\n  }\n}\n",
+    "left": []
+  },
+  "4 src/internal/check/ModelCheck.ts:261 unknown-lane": {
+    "changes": [
+      "unknown-lane"
+    ],
+    "made": 1,
+    "text": "{\n  \"title\": \"Orders\",\n  \"nodes\": [\n    {\n      \"id\": \"take\",\n      \"label\": \"Take order\",\n      \"lane\": \"sales\"\n    },\n    {\n      \"id\": \"ship\",\n      \"label\": \"Ship it\",\n      \"lane\": \"warehouse\"\n    }\n  ],\n  \"edges\": [\n    {\n      \"from\": \"take\",\n      \"to\": \"ship\"\n    }\n  ],\n  \"lanes\": [\n    {\n      \"id\": \"sales\",\n      \"label\": \"Sales\"\n    },\n    {\n      \"id\": \"warehouse\",\n      \"label\": \"Warehouse\"\n    }\n  ],\n  \"layout\": {\n    \"type\": \"columns\",\n    \"widths\": {\n      \"sales\": 200,\n      \"warehouse\": 240\n    }\n  }\n}\n",
+    "left": []
+  },
+  "5 src/internal/check/ModelCheck.ts:306 missing-node": {
+    "changes": [
+      "missing-node"
+    ],
+    "made": 1,
+    "text": "{\n  \"title\": \"Orders\",\n  \"nodes\": [\n    {\n      \"id\": \"hub\",\n      \"label\": \"Hub\"\n    },\n    {\n      \"id\": \"a\",\n      \"label\": \"A\"\n    },\n    {\n      \"id\": \"b\",\n      \"label\": \"B\"\n    }\n  ],\n  \"edges\": [\n    {\n      \"from\": \"hub\",\n      \"to\": \"a\"\n    },\n    {\n      \"from\": \"hub\",\n      \"to\": \"b\"\n    }\n  ],\n  \"layout\": {\n    \"type\": \"along\",\n    \"track\": \"circle\",\n    \"hub\": \"hub\"\n  }\n}\n",
+    "left": []
+  },
+  "6 src/internal/check/ModelCheck.ts:381 missing-group": {
+    "changes": [
+      "missing-group"
+    ],
+    "made": 1,
+    "text": "{\n  \"title\": \"Orders\",\n  \"nodes\": [\n    {\n      \"id\": \"cart\",\n      \"label\": \"Cart\",\n      \"group\": \"checkout\"\n    },\n    {\n      \"id\": \"pay\",\n      \"label\": \"Pay\",\n      \"group\": \"checkout\"\n    }\n  ],\n  \"edges\": [\n    {\n      \"from\": \"cart\",\n      \"to\": \"pay\"\n    }\n  ],\n  \"groups\": [\n    {\n      \"id\": \"checkout\",\n      \"label\": \"Checkout\"\n    }\n  ]\n}\n",
+    "left": []
+  },
+  "7 src/internal/check/ModelCheck.ts:516 unknown-kind": {
+    "changes": [
+      "unknown-kind"
+    ],
+    "made": 1,
+    "text": "{\n  \"title\": \"Orders\",\n  \"nodes\": [\n    {\n      \"id\": \"buyer\",\n      \"label\": \"Buyer\",\n      \"kind\": \"person\"\n    },\n    {\n      \"id\": \"shop\",\n      \"label\": \"Shop\",\n      \"kind\": \"system\"\n    }\n  ],\n  \"edges\": [\n    {\n      \"from\": \"buyer\",\n      \"to\": \"shop\"\n    }\n  ],\n  \"kinds\": [\n    {\n      \"id\": \"person\",\n      \"label\": \"Person\"\n    },\n    {\n      \"id\": \"system\",\n      \"label\": \"System\"\n    }\n  ]\n}\n",
+    "left": []
+  },
+  "8 src/internal/check/DrawingCheck.ts:506 overlap": {
+    "changes": [
+      "overlap"
+    ],
+    "made": 1,
+    "text": "{\n  \"title\": \"Orders\",\n  \"nodes\": [\n    {\n      \"id\": \"cart\",\n      \"label\": \"Cart\"\n    },\n    {\n      \"id\": \"pay\",\n      \"label\": \"Pay\"\n    },\n    {\n      \"id\": \"ship\",\n      \"label\": \"Ship\"\n    }\n  ],\n  \"edges\": [\n    {\n      \"from\": \"cart\",\n      \"to\": \"pay\"\n    },\n    {\n      \"from\": \"pay\",\n      \"to\": \"ship\"\n    }\n  ],\n  \"layout\": {\n    \"type\": \"pinned\",\n    \"at\": {\n      \"cart\": {\n        \"x\": 80,\n        \"y\": 60\n      },\n      \"pay\": {\n        \"x\": 100,\n        \"y\": 119\n      },\n      \"ship\": {\n        \"x\": 400,\n        \"y\": 60\n      }\n    }\n  }\n}\n",
+    "left": []
+  },
+  "9 src/internal/check/DrawingCheck.ts:506 off-plane": {
+    "changes": [
+      "off-plane"
+    ],
+    "made": 1,
+    "text": "{\n  \"title\": \"Orders\",\n  \"nodes\": [\n    {\n      \"id\": \"cart\",\n      \"label\": \"Cart\"\n    },\n    {\n      \"id\": \"pay\",\n      \"label\": \"Pay\"\n    }\n  ],\n  \"edges\": [\n    {\n      \"from\": \"cart\",\n      \"to\": \"pay\"\n    }\n  ],\n  \"layout\": {\n    \"type\": \"pinned\",\n    \"at\": {\n      \"cart\": {\n        \"x\": 80,\n        \"y\": 60\n      },\n      \"pay\": {\n        \"x\": 39,\n        \"y\": 119\n      }\n    }\n  }\n}\n",
+    "left": []
+  },
+  "10 src/internal/check/DrawingCheck.ts:506 frame-covers-node": {
+    "changes": [
+      "frame-covers-node"
+    ],
+    "made": 1,
+    "text": "{\n  \"title\": \"Orders\",\n  \"nodes\": [\n    {\n      \"id\": \"cart\",\n      \"label\": \"Cart\",\n      \"group\": \"checkout\"\n    },\n    {\n      \"id\": \"pay\",\n      \"label\": \"Pay\",\n      \"group\": \"checkout\"\n    },\n    {\n      \"id\": \"ship\",\n      \"label\": \"Ship\"\n    }\n  ],\n  \"edges\": [\n    {\n      \"from\": \"cart\",\n      \"to\": \"pay\"\n    },\n    {\n      \"from\": \"pay\",\n      \"to\": \"ship\"\n    }\n  ],\n  \"groups\": [\n    {\n      \"id\": \"checkout\",\n      \"label\": \"Checkout\"\n    }\n  ],\n  \"layout\": {\n    \"type\": \"pinned\",\n    \"at\": {\n      \"cart\": {\n        \"x\": 80,\n        \"y\": 80\n      },\n      \"pay\": {\n        \"x\": 320,\n        \"y\": 80\n      },\n      \"ship\": {\n        \"x\": 200,\n        \"y\": 139\n      }\n    }\n  }\n}\n",
+    "left": []
+  },
+  "11 src/picture/Picture.ts:352 missing-node": {
+    "changes": [
+      "missing-node"
+    ],
+    "made": 1,
+    "text": "{\n  \"title\": \"Orders\",\n  \"nodes\": [\n    {\n      \"id\": \"cart\",\n      \"label\": \"Cart\",\n      \"group\": \"checkout\"\n    },\n    {\n      \"id\": \"pay\",\n      \"label\": \"Pay\",\n      \"group\": \"checkout\"\n    },\n    {\n      \"id\": \"ship\",\n      \"label\": \"Ship\"\n    },\n    {\n      \"id\": \"done\",\n      \"label\": \"Done\"\n    }\n  ],\n  \"edges\": [\n    {\n      \"from\": \"cart\",\n      \"to\": \"pay\"\n    },\n    {\n      \"from\": \"ship\",\n      \"to\": \"done\"\n    },\n    {\n      \"from\": \"pay\",\n      \"to\": \"ship\"\n    }\n  ],\n  \"groups\": [\n    {\n      \"id\": \"checkout\",\n      \"label\": \"Checkout\",\n      \"collapsed\": true\n    }\n  ]\n}\n",
+    "left": []
+  },
+  "12 src/types/Flowchart.ts:971 collapsed-node": {
+    "changes": [
+      "collapsed-node"
+    ],
+    "made": 1,
+    "text": "{\n  \"title\": \"Orders\",\n  \"nodes\": [\n    {\n      \"id\": \"cart\",\n      \"label\": \"Cart\",\n      \"group\": \"checkout\"\n    },\n    {\n      \"id\": \"pay\",\n      \"label\": \"Pay\",\n      \"group\": \"checkout\"\n    },\n    {\n      \"id\": \"ship\",\n      \"label\": \"Ship\"\n    }\n  ],\n  \"edges\": [\n    {\n      \"from\": \"pay\",\n      \"to\": \"ship\"\n    }\n  ],\n  \"groups\": [\n    {\n      \"id\": \"checkout\",\n      \"label\": \"Checkout\",\n      \"collapsed\": true\n    }\n  ],\n  \"steps\": [\n    {\n      \"nodes\": [\n        \"checkout\"\n      ],\n      \"note\": \"The buyer pays\"\n    },\n    {\n      \"nodes\": [\n        \"ship\"\n      ],\n      \"note\": \"The order ships\"\n    }\n  ]\n}\n",
+    "left": []
+  },
+  "13 src/internal/check/GraphCheck.ts:46 missing-state": {
+    "changes": [
+      "missing-state"
+    ],
+    "made": 1,
+    "text": "{\n  \"title\": \"\",\n  \"direction\": \"TB\",\n  \"states\": [\n    {\n      \"id\": \"Idle\",\n      \"label\": \"Idle\",\n      \"details\": [],\n      \"kind\": \"state\",\n      \"classes\": []\n    },\n    {\n      \"id\": \"Busy\",\n      \"label\": \"Busy\",\n      \"details\": [],\n      \"kind\": \"state\",\n      \"classes\": []\n    }\n  ],\n  \"transitions\": [\n    {\n      \"from\": \"Idle\",\n      \"to\": \"Busy\"\n    }\n  ],\n  \"classes\": []\n}\n",
+    "left": []
+  },
+  "14 src/internal/check/GraphCheck.ts:46 missing-class": {
+    "changes": [
+      "missing-class"
+    ],
+    "made": 1,
+    "text": "classDiagram\n  class Customer\n  class Order\n  note for Order \"Paid by card\"\n  Customer --> Order : places\n",
+    "left": []
+  },
+  "15 src/internal/check/GraphCheck.ts:46 missing-namespace": {
+    "changes": [
+      "missing-namespace"
+    ],
+    "made": 1,
+    "text": "{\n  \"title\": \"\",\n  \"direction\": \"TB\",\n  \"classes\": [\n    {\n      \"id\": \"Customer\",\n      \"label\": \"Customer\",\n      \"annotations\": [],\n      \"attributes\": [],\n      \"methods\": [],\n      \"classes\": []\n    },\n    {\n      \"id\": \"Order\",\n      \"label\": \"Order\",\n      \"annotations\": [],\n      \"attributes\": [],\n      \"methods\": [],\n      \"classes\": [],\n      \"parent\": \"Shop\"\n    }\n  ],\n  \"relations\": [\n    {\n      \"from\": \"Customer\",\n      \"to\": \"Order\",\n      \"start\": \"none\",\n      \"end\": \"arrow\",\n      \"line\": \"solid\",\n      \"label\": \"places\"\n    }\n  ],\n  \"notes\": [],\n  \"namespaces\": [\n    {\n      \"id\": \"Shop\",\n      \"label\": \"Shop\"\n    }\n  ],\n  \"styles\": []\n}\n",
+    "left": []
+  },
+  "16 src/internal/check/GraphCheck.ts:46 missing-entity": {
+    "changes": [
+      "missing-entity"
+    ],
+    "made": 1,
+    "text": "{\n  \"title\": \"\",\n  \"direction\": \"TB\",\n  \"entities\": [\n    {\n      \"id\": \"CUSTOMER\",\n      \"label\": \"CUSTOMER\",\n      \"attributes\": [],\n      \"classes\": []\n    },\n    {\n      \"id\": \"ORDER\",\n      \"label\": \"ORDER\",\n      \"attributes\": [],\n      \"classes\": []\n    }\n  ],\n  \"relationships\": [\n    {\n      \"from\": \"CUSTOMER\",\n      \"to\": \"ORDER\",\n      \"label\": \"places\",\n      \"identifying\": true,\n      \"fromCardinality\": \"only-one\",\n      \"toCardinality\": \"zero-or-more\"\n    }\n  ],\n  \"frames\": [],\n  \"styles\": []\n}\n",
+    "left": []
+  },
+  "17 src/internal/check/GraphCheck.ts:46 missing-frame": {
+    "changes": [
+      "missing-frame"
+    ],
+    "made": 1,
+    "text": "{\n  \"title\": \"\",\n  \"direction\": \"TB\",\n  \"entities\": [\n    {\n      \"id\": \"CUSTOMER\",\n      \"label\": \"CUSTOMER\",\n      \"attributes\": [],\n      \"classes\": [],\n      \"parent\": \"sales\"\n    },\n    {\n      \"id\": \"ORDER\",\n      \"label\": \"ORDER\",\n      \"attributes\": [],\n      \"classes\": [],\n      \"parent\": \"sales\"\n    }\n  ],\n  \"relationships\": [\n    {\n      \"from\": \"CUSTOMER\",\n      \"to\": \"ORDER\",\n      \"label\": \"places\",\n      \"identifying\": true,\n      \"fromCardinality\": \"only-one\",\n      \"toCardinality\": \"zero-or-more\"\n    }\n  ],\n  \"frames\": [\n    {\n      \"id\": \"sales\",\n      \"label\": \"Sales\",\n      \"classes\": []\n    }\n  ],\n  \"styles\": []\n}\n",
+    "left": []
+  },
+  "18 src/internal/check/GraphCheck.ts:46 missing-boundary": {
+    "changes": [
+      "missing-boundary"
+    ],
+    "made": 1,
+    "text": "{\n  \"title\": \"\",\n  \"direction\": \"LR\",\n  \"actors\": [\n    {\n      \"id\": \"Customer\",\n      \"label\": \"Customer\",\n      \"kind\": \"normal\",\n      \"business\": false,\n      \"classes\": []\n    }\n  ],\n  \"useCases\": [\n    {\n      \"id\": \"Checkout\",\n      \"label\": \"Place order\",\n      \"shape\": \"ellipse\",\n      \"business\": false,\n      \"parent\": \"Shop\",\n      \"classes\": []\n    }\n  ],\n  \"boundaries\": [\n    {\n      \"id\": \"Shop\",\n      \"label\": \"Shop\",\n      \"kind\": \"rect\",\n      \"classes\": []\n    }\n  ],\n  \"jsons\": [],\n  \"notes\": [],\n  \"relationships\": [\n    {\n      \"from\": \"Customer\",\n      \"to\": \"Checkout\",\n      \"type\": \"association\",\n      \"arrow\": \"arrow\",\n      \"length\": 1,\n      \"classes\": []\n    }\n  ],\n  \"styles\": []\n}\n",
+    "left": []
+  },
+  "19 src/internal/check/GraphCheck.ts:46 missing-part": {
+    "changes": [
+      "missing-part"
+    ],
+    "made": 1,
+    "text": "{\n  \"title\": \"\",\n  \"direction\": \"LR\",\n  \"actors\": [\n    {\n      \"id\": \"Customer\",\n      \"label\": \"Customer\",\n      \"kind\": \"normal\",\n      \"business\": false,\n      \"classes\": []\n    }\n  ],\n  \"useCases\": [\n    {\n      \"id\": \"Checkout\",\n      \"label\": \"Place order\",\n      \"shape\": \"ellipse\",\n      \"business\": false,\n      \"parent\": \"Shop\",\n      \"classes\": []\n    }\n  ],\n  \"boundaries\": [\n    {\n      \"id\": \"Shop\",\n      \"label\": \"Shop\",\n      \"kind\": \"rect\",\n      \"classes\": []\n    }\n  ],\n  \"jsons\": [],\n  \"notes\": [],\n  \"relationships\": [\n    {\n      \"from\": \"Customer\",\n      \"to\": \"Checkout\",\n      \"type\": \"association\",\n      \"arrow\": \"arrow\",\n      \"length\": 1,\n      \"classes\": []\n    }\n  ],\n  \"styles\": []\n}\n",
+    "left": []
+  },
+  "20 src/internal/check/GraphCheck.ts:46 unknown-end": {
+    "changes": [
+      "unknown-end"
+    ],
+    "made": 1,
+    "text": "requirementDiagram\n  requirement pay_req {\n    id: \"1\"\n    text: \"Orders are paid online.\"\n    risk: high\n    verifymethod: test\n  }\n  element checkout {\n    type: \"service\"\n  }\n  checkout - satisfies -> pay_req\n",
+    "left": []
+  },
+  "21 src/types/State.ts:194 parent-not-composite": {
+    "changes": [
+      "parent-not-composite"
+    ],
+    "made": 1,
+    "text": "{\n  \"title\": \"\",\n  \"direction\": \"TB\",\n  \"states\": [\n    {\n      \"id\": \"Busy\",\n      \"label\": \"Busy\",\n      \"details\": [],\n      \"kind\": \"composite\",\n      \"classes\": []\n    },\n    {\n      \"id\": \"Working\",\n      \"label\": \"Working\",\n      \"details\": [],\n      \"kind\": \"state\",\n      \"parent\": \"Busy\",\n      \"classes\": []\n    },\n    {\n      \"id\": \"Idle\",\n      \"label\": \"Idle\",\n      \"details\": [],\n      \"kind\": \"state\",\n      \"classes\": []\n    }\n  ],\n  \"transitions\": [\n    {\n      \"from\": \"Idle\",\n      \"to\": \"Busy\"\n    }\n  ],\n  \"classes\": []\n}\n",
+    "left": []
+  },
+  "22 src/types/Agentflow.ts:150 unknown-flow": {
+    "changes": [
+      "unknown-flow"
+    ],
+    "made": 1,
+    "text": "{\n  \"title\": \"Release notes\",\n  \"direction\": \"right\",\n  \"steps\": [\n    {\n      \"id\": \"draft\",\n      \"label\": \"Draft the notes\",\n      \"kind\": \"task\",\n      \"flow\": \"writer\"\n    },\n    {\n      \"id\": \"check\",\n      \"label\": \"Check the claims\",\n      \"kind\": \"task\"\n    }\n  ],\n  \"flows\": [\n    {\n      \"id\": \"writer\",\n      \"label\": \"Drafting Agent\"\n    }\n  ],\n  \"lines\": [\n    {\n      \"from\": \"draft\",\n      \"to\": \"check\",\n      \"semantic\": \"sequence\"\n    }\n  ]\n}\n",
+    "left": []
+  },
+  "23 src/types/Agentflow.ts:180 unknown-end": {
+    "changes": [
+      "unknown-end"
+    ],
+    "made": 1,
+    "text": "{\n  \"title\": \"Release notes\",\n  \"direction\": \"right\",\n  \"steps\": [\n    {\n      \"id\": \"draft\",\n      \"label\": \"Draft the notes\",\n      \"kind\": \"task\",\n      \"flow\": \"writer\"\n    },\n    {\n      \"id\": \"check\",\n      \"label\": \"Check the claims\",\n      \"kind\": \"task\"\n    }\n  ],\n  \"flows\": [\n    {\n      \"id\": \"writer\",\n      \"label\": \"Drafting Agent\"\n    }\n  ],\n  \"lines\": [\n    {\n      \"from\": \"draft\",\n      \"to\": \"check\",\n      \"semantic\": \"sequence\"\n    }\n  ]\n}\n",
+    "left": []
+  },
+  "24 src/types/Agentflow.ts:205 connector-unresolved": {
+    "changes": [
+      "connector-unresolved"
+    ],
+    "made": 1,
+    "text": "agentflow-beta LR\naccTitle: Agent flow\nconnector github[\"GitHub\"]\nfile[\"create_issue\"]@{ shape: tool, connectorRef: \"github.create_issue\" }\ndraft[\"Draft the bug\"]\ndraft --> file\n",
+    "left": []
+  },
+  "25 src/types/Architecture.ts:196 parent-unknown": {
+    "changes": [
+      "parent-unknown"
+    ],
+    "made": 1,
+    "text": "{\n  \"groups\": [\n    {\n      \"id\": \"cloud\"\n    }\n  ],\n  \"services\": [\n    {\n      \"id\": \"api\",\n      \"in\": \"cloud\"\n    },\n    {\n      \"id\": \"db\",\n      \"in\": \"cloud\"\n    }\n  ],\n  \"junctions\": [],\n  \"edges\": [\n    {\n      \"from\": {\n        \"id\": \"api\",\n        \"side\": \"R\"\n      },\n      \"to\": {\n        \"id\": \"db\",\n        \"side\": \"L\"\n      }\n    }\n  ],\n  \"aligns\": []\n}\n",
+    "left": []
+  },
+  "26 src/types/Architecture.ts:196 edge-unknown": {
+    "changes": [
+      "edge-unknown"
+    ],
+    "made": 1,
+    "text": "{\n  \"groups\": [\n    {\n      \"id\": \"cloud\"\n    }\n  ],\n  \"services\": [\n    {\n      \"id\": \"api\",\n      \"in\": \"cloud\"\n    },\n    {\n      \"id\": \"db\",\n      \"in\": \"cloud\"\n    }\n  ],\n  \"junctions\": [],\n  \"edges\": [\n    {\n      \"from\": {\n        \"id\": \"api\",\n        \"side\": \"R\"\n      },\n      \"to\": {\n        \"id\": \"db\",\n        \"side\": \"L\"\n      }\n    }\n  ],\n  \"aligns\": []\n}\n",
+    "left": []
+  },
+  "27 src/types/Architecture.ts:196 align-unknown": {
+    "changes": [
+      "align-unknown"
+    ],
+    "made": 1,
+    "text": "{\n  \"groups\": [\n    {\n      \"id\": \"cloud\"\n    }\n  ],\n  \"services\": [\n    {\n      \"id\": \"api\",\n      \"in\": \"cloud\"\n    },\n    {\n      \"id\": \"db\",\n      \"in\": \"cloud\"\n    },\n    {\n      \"id\": \"web\",\n      \"in\": \"cloud\"\n    }\n  ],\n  \"junctions\": [],\n  \"edges\": [\n    {\n      \"from\": {\n        \"id\": \"api\",\n        \"side\": \"R\"\n      },\n      \"to\": {\n        \"id\": \"db\",\n        \"side\": \"L\"\n      }\n    }\n  ],\n  \"aligns\": [\n    {\n      \"direction\": \"row\",\n      \"members\": [\n        \"api\",\n        \"web\"\n      ]\n    }\n  ]\n}\n",
+    "left": []
+  },
+  "28 src/types/Architecture.ts:203 in-itself": {
+    "changes": [
+      "in-itself"
+    ],
+    "made": 1,
+    "text": "{\n  \"groups\": [\n    {\n      \"id\": \"cloud\"\n    },\n    {\n      \"id\": \"vpc\"\n    }\n  ],\n  \"services\": [\n    {\n      \"id\": \"api\",\n      \"in\": \"cloud\"\n    },\n    {\n      \"id\": \"db\",\n      \"in\": \"cloud\"\n    }\n  ],\n  \"junctions\": [],\n  \"edges\": [\n    {\n      \"from\": {\n        \"id\": \"api\",\n        \"side\": \"R\"\n      },\n      \"to\": {\n        \"id\": \"db\",\n        \"side\": \"L\"\n      }\n    }\n  ],\n  \"aligns\": []\n}\n",
+    "left": []
+  },
+  "29 src/types/Architecture.ts:215 parent-not-group": {
+    "changes": [
+      "parent-not-group"
+    ],
+    "made": 1,
+    "text": "{\n  \"groups\": [\n    {\n      \"id\": \"cloud\"\n    }\n  ],\n  \"services\": [\n    {\n      \"id\": \"api\",\n      \"in\": \"cloud\"\n    },\n    {\n      \"id\": \"db\"\n    }\n  ],\n  \"junctions\": [],\n  \"edges\": [\n    {\n      \"from\": {\n        \"id\": \"api\",\n        \"side\": \"R\"\n      },\n      \"to\": {\n        \"id\": \"db\",\n        \"side\": \"L\"\n      }\n    }\n  ],\n  \"aligns\": []\n}\n",
+    "left": []
+  },
+  "30 src/types/Architecture.ts:247 edge-group-border": {
+    "changes": [
+      "edge-group-border"
+    ],
+    "made": 1,
+    "text": "{\n  \"groups\": [\n    {\n      \"id\": \"cloud\"\n    }\n  ],\n  \"services\": [\n    {\n      \"id\": \"api\",\n      \"in\": \"cloud\"\n    },\n    {\n      \"id\": \"db\",\n      \"in\": \"cloud\"\n    }\n  ],\n  \"junctions\": [],\n  \"edges\": [\n    {\n      \"from\": {\n        \"id\": \"api\",\n        \"side\": \"R\"\n      },\n      \"to\": {\n        \"id\": \"db\",\n        \"side\": \"L\"\n      }\n    }\n  ],\n  \"aligns\": []\n}\n",
+    "left": []
+  },
+  "31 src/types/Block.ts:152 unknown-class": {
+    "changes": [
+      "unknown-class"
+    ],
+    "made": 1,
+    "text": "block\n  columns 2\n  web[\"Web\"]\n  db[\"Database\"]\n  web --> db\n  classDef hot fill:#f96\n  class db hot\n",
+    "left": []
+  },
+  "32 src/types/Block.ts:170 unknown-end": {
+    "changes": [
+      "unknown-end"
+    ],
+    "made": 1,
+    "text": "{\n  \"title\": \"\",\n  \"columns\": 2,\n  \"items\": [\n    {\n      \"type\": \"block\",\n      \"id\": \"web\",\n      \"label\": \"Web\"\n    },\n    {\n      \"type\": \"block\",\n      \"id\": \"db\",\n      \"label\": \"Database\"\n    }\n  ],\n  \"links\": [\n    {\n      \"from\": \"web\",\n      \"to\": \"db\",\n      \"arrow\": \"end\"\n    }\n  ],\n  \"classes\": {}\n}\n",
+    "left": []
+  },
+  "33 src/types/C4.ts:132 unknown-boundary": {
+    "changes": [
+      "unknown-boundary"
+    ],
+    "made": 1,
+    "text": "{\n  \"title\": \"\",\n  \"level\": \"context\",\n  \"elements\": [\n    {\n      \"id\": \"customer\",\n      \"label\": \"Customer\",\n      \"kind\": \"person\"\n    },\n    {\n      \"id\": \"app\",\n      \"label\": \"Banking app\",\n      \"kind\": \"system\",\n      \"boundary\": \"bank\"\n    }\n  ],\n  \"boundaries\": [\n    {\n      \"id\": \"bank\",\n      \"label\": \"Bank\",\n      \"kind\": \"boundary\"\n    }\n  ],\n  \"relations\": [\n    {\n      \"from\": \"customer\",\n      \"to\": \"app\",\n      \"label\": \"uses\"\n    }\n  ],\n  \"elementsInRow\": 4,\n  \"boundariesInRow\": 2\n}\n",
+    "left": []
+  },
+  "34 src/types/C4.ts:162 unknown-end": {
+    "changes": [
+      "unknown-end"
+    ],
+    "made": 1,
+    "text": "C4Context\n  title Internet banking\n  Person(customer, \"Customer\")\n  System(bank, \"Banking system\")\n  Rel(customer, bank, \"Uses\")\n",
+    "left": [
+      "short-line"
+    ]
+  },
+  "35 src/types/Cynefin.ts:157 domain-twice": {
+    "changes": [
+      "domain-twice"
+    ],
+    "made": 1,
+    "text": "{\n  \"title\": \"Incident response\",\n  \"domains\": [\n    {\n      \"name\": \"clear\",\n      \"items\": [\n        \"Restart service\"\n      ]\n    }\n  ],\n  \"transitions\": []\n}\n",
+    "left": []
+  },
+  "36 src/types/Cynefin.ts:170 empty-item": {
+    "changes": [
+      "empty-item"
+    ],
+    "made": 1,
+    "text": "cynefin-beta\n  title Incident response\n\n  complex\n    \"Investigate root cause\"\n\n  clear\n    \"Restart service\"\n",
+    "left": []
+  },
+  "37 src/types/Cynefin.ts:182 confusion-overflow": {
+    "changes": [
+      "confusion-overflow"
+    ],
+    "made": 1,
+    "text": "cynefin-beta\n  title Incident response\n\n  confusion\n    \"Unknown failure mode\"\n    \"Alerts disagree\"\n    \"No owner\"\n",
+    "left": []
+  },
+  "38 src/types/Cynefin.ts:195 move-to-itself": {
+    "changes": [
+      "move-to-itself"
+    ],
+    "made": 1,
+    "text": "{\n  \"title\": \"Strategy\",\n  \"domains\": [\n    {\n      \"name\": \"complex\",\n      \"items\": [\n        \"Market research\"\n      ]\n    },\n    {\n      \"name\": \"clear\",\n      \"items\": [\n        \"Standard pricing\"\n      ]\n    }\n  ],\n  \"transitions\": [\n    {\n      \"from\": \"complex\",\n      \"to\": \"clear\",\n      \"label\": \"Pattern found\"\n    }\n  ]\n}\n",
+    "left": []
+  },
+  "39 src/types/EventModeling.ts:279 eventmodeling-source": {
+    "changes": [
+      "eventmodeling-source"
+    ],
+    "made": 1,
+    "text": "{\n  \"title\": \"Cart\",\n  \"entities\": [],\n  \"frames\": [\n    {\n      \"id\": \"01\",\n      \"reset\": false,\n      \"kind\": \"ui\",\n      \"entity\": \"CartUI\",\n      \"sources\": []\n    },\n    {\n      \"id\": \"02\",\n      \"reset\": false,\n      \"kind\": \"command\",\n      \"entity\": \"AddItem\",\n      \"sources\": [\n        \"01\"\n      ]\n    }\n  ],\n  \"data\": [],\n  \"notes\": [],\n  \"specifications\": []\n}\n",
+    "left": []
+  },
+  "40 src/types/EventModeling.ts:279 eventmodeling-data": {
+    "changes": [
+      "eventmodeling-data"
+    ],
+    "made": 1,
+    "text": "{\n  \"title\": \"Cart\",\n  \"entities\": [],\n  \"frames\": [\n    {\n      \"id\": \"01\",\n      \"reset\": false,\n      \"kind\": \"ui\",\n      \"entity\": \"CartUI\",\n      \"sources\": [],\n      \"ref\": \"Cart\"\n    },\n    {\n      \"id\": \"02\",\n      \"reset\": false,\n      \"kind\": \"command\",\n      \"entity\": \"AddItem\",\n      \"sources\": [\n        \"01\"\n      ]\n    }\n  ],\n  \"data\": [\n    {\n      \"name\": \"Cart\",\n      \"value\": \"{ \\\"items\\\": [] }\"\n    }\n  ],\n  \"notes\": [],\n  \"specifications\": []\n}\n",
+    "left": []
+  },
+  "41 src/types/EventModeling.ts:279 eventmodeling-note": {
+    "changes": [
+      "eventmodeling-note"
+    ],
+    "made": 1,
+    "text": "{\n  \"title\": \"Cart\",\n  \"entities\": [],\n  \"frames\": [\n    {\n      \"id\": \"01\",\n      \"reset\": false,\n      \"kind\": \"ui\",\n      \"entity\": \"CartUI\",\n      \"sources\": []\n    },\n    {\n      \"id\": \"02\",\n      \"reset\": false,\n      \"kind\": \"command\",\n      \"entity\": \"AddItem\",\n      \"sources\": [\n        \"01\"\n      ]\n    }\n  ],\n  \"data\": [],\n  \"notes\": [\n    {\n      \"frame\": \"02\",\n      \"text\": \"Adds one item at a time\"\n    }\n  ],\n  \"specifications\": []\n}\n",
+    "left": []
+  },
+  "42 src/types/EventModeling.ts:279 eventmodeling-specification": {
+    "changes": [
+      "eventmodeling-specification"
+    ],
+    "made": 1,
+    "text": "{\n  \"title\": \"Cart\",\n  \"entities\": [],\n  \"frames\": [\n    {\n      \"id\": \"01\",\n      \"reset\": false,\n      \"kind\": \"ui\",\n      \"entity\": \"CartUI\",\n      \"sources\": []\n    },\n    {\n      \"id\": \"02\",\n      \"reset\": false,\n      \"kind\": \"command\",\n      \"entity\": \"AddItem\",\n      \"sources\": [\n        \"01\"\n      ]\n    }\n  ],\n  \"data\": [],\n  \"notes\": [],\n  \"specifications\": [\n    {\n      \"frame\": \"02\",\n      \"given\": [],\n      \"when\": [],\n      \"then\": []\n    }\n  ]\n}\n",
+    "left": []
+  },
+  "43 src/types/Gantt.ts:640 id-unknown": {
+    "changes": [
+      "id-unknown"
+    ],
+    "made": 1,
+    "text": "gantt\n  title Release\n  dateFormat YYYY-MM-DD\n  section Work\n  Review :review, 2026-01-05, 3d\n  Write notes :write, after review, 2d\n",
+    "left": []
+  },
+  "44 src/types/GitGraph.ts:318 gitgraph-checkout": {
+    "changes": [
+      "gitgraph-checkout"
+    ],
+    "made": 1,
+    "text": "{\n  \"title\": \"\",\n  \"direction\": \"LR\",\n  \"mainBranchName\": \"main\",\n  \"mainBranchOrder\": 0,\n  \"showBranches\": true,\n  \"showCommitLabel\": true,\n  \"rotateCommitLabel\": true,\n  \"parallelCommits\": false,\n  \"ops\": [\n    {\n      \"op\": \"commit\",\n      \"message\": \"\",\n      \"tags\": []\n    },\n    {\n      \"op\": \"branch\",\n      \"name\": \"develop\"\n    },\n    {\n      \"op\": \"commit\",\n      \"message\": \"\",\n      \"tags\": []\n    },\n    {\n      \"op\": \"checkout\",\n      \"branch\": \"main\"\n    },\n    {\n      \"op\": \"commit\",\n      \"message\": \"\",\n      \"tags\": []\n    },\n    {\n      \"op\": \"checkout\",\n      \"branch\": \"develop\"\n    },\n    {\n      \"op\": \"commit\",\n      \"message\": \"\",\n      \"tags\": []\n    }\n  ]\n}\n",
+    "left": []
+  },
+  "45 src/types/GitGraph.ts:381 gitgraph-merge": {
+    "changes": [
+      "gitgraph-merge"
+    ],
+    "made": 1,
+    "text": "{\n  \"title\": \"\",\n  \"direction\": \"LR\",\n  \"mainBranchName\": \"main\",\n  \"mainBranchOrder\": 0,\n  \"showBranches\": true,\n  \"showCommitLabel\": true,\n  \"rotateCommitLabel\": true,\n  \"parallelCommits\": false,\n  \"ops\": [\n    {\n      \"op\": \"commit\",\n      \"message\": \"\",\n      \"tags\": []\n    },\n    {\n      \"op\": \"branch\",\n      \"name\": \"develop\"\n    },\n    {\n      \"op\": \"commit\",\n      \"message\": \"\",\n      \"tags\": []\n    },\n    {\n      \"op\": \"checkout\",\n      \"branch\": \"main\"\n    },\n    {\n      \"op\": \"commit\",\n      \"message\": \"\",\n      \"tags\": []\n    },\n    {\n      \"op\": \"merge\",\n      \"branch\": \"develop\",\n      \"tags\": []\n    }\n  ]\n}\n",
+    "left": []
+  },
+  "46 src/types/GitGraph.ts:388 gitgraph-merge": {
+    "changes": [
+      "gitgraph-merge"
+    ],
+    "made": 1,
+    "text": "{\n  \"title\": \"\",\n  \"direction\": \"LR\",\n  \"mainBranchName\": \"main\",\n  \"mainBranchOrder\": 0,\n  \"showBranches\": true,\n  \"showCommitLabel\": true,\n  \"rotateCommitLabel\": true,\n  \"parallelCommits\": false,\n  \"ops\": [\n    {\n      \"op\": \"commit\",\n      \"id\": \"base\",\n      \"message\": \"\",\n      \"tags\": []\n    },\n    {\n      \"op\": \"branch\",\n      \"name\": \"develop\"\n    },\n    {\n      \"op\": \"commit\",\n      \"id\": \"feature\",\n      \"message\": \"\",\n      \"tags\": []\n    },\n    {\n      \"op\": \"checkout\",\n      \"branch\": \"main\"\n    },\n    {\n      \"op\": \"commit\",\n      \"id\": \"trunk\",\n      \"message\": \"\",\n      \"tags\": []\n    },\n    {\n      \"op\": \"merge\",\n      \"branch\": \"develop\",\n      \"tags\": []\n    }\n  ]\n}\n",
+    "left": []
+  },
+  "47 src/types/GitGraph.ts:413 gitgraph-cherry-pick": {
+    "changes": [
+      "gitgraph-cherry-pick"
+    ],
+    "made": 1,
+    "text": "{\n  \"title\": \"\",\n  \"direction\": \"LR\",\n  \"mainBranchName\": \"main\",\n  \"mainBranchOrder\": 0,\n  \"showBranches\": true,\n  \"showCommitLabel\": true,\n  \"rotateCommitLabel\": true,\n  \"parallelCommits\": false,\n  \"ops\": [\n    {\n      \"op\": \"commit\",\n      \"id\": \"base\",\n      \"message\": \"\",\n      \"tags\": []\n    },\n    {\n      \"op\": \"branch\",\n      \"name\": \"develop\"\n    },\n    {\n      \"op\": \"commit\",\n      \"id\": \"feature\",\n      \"message\": \"\",\n      \"tags\": []\n    },\n    {\n      \"op\": \"checkout\",\n      \"branch\": \"main\"\n    },\n    {\n      \"op\": \"commit\",\n      \"id\": \"trunk\",\n      \"message\": \"\",\n      \"tags\": []\n    },\n    {\n      \"op\": \"cherryPick\",\n      \"id\": \"feature\",\n      \"tags\": []\n    }\n  ]\n}\n",
+    "left": []
+  },
+  "48 src/types/GitGraph.ts:428 gitgraph-cherry-pick": {
+    "changes": [
+      "gitgraph-cherry-pick"
+    ],
+    "made": 1,
+    "text": "{\n  \"title\": \"\",\n  \"direction\": \"LR\",\n  \"mainBranchName\": \"main\",\n  \"mainBranchOrder\": 0,\n  \"showBranches\": true,\n  \"showCommitLabel\": true,\n  \"rotateCommitLabel\": true,\n  \"parallelCommits\": false,\n  \"ops\": [\n    {\n      \"op\": \"commit\",\n      \"id\": \"base\",\n      \"message\": \"\",\n      \"tags\": []\n    },\n    {\n      \"op\": \"branch\",\n      \"name\": \"dev\"\n    },\n    {\n      \"op\": \"commit\",\n      \"id\": \"feature\",\n      \"message\": \"\",\n      \"tags\": []\n    },\n    {\n      \"op\": \"checkout\",\n      \"branch\": \"main\"\n    },\n    {\n      \"op\": \"commit\",\n      \"id\": \"trunk\",\n      \"message\": \"\",\n      \"tags\": []\n    },\n    {\n      \"op\": \"merge\",\n      \"branch\": \"dev\",\n      \"id\": \"joined\",\n      \"tags\": []\n    },\n    {\n      \"op\": \"branch\",\n      \"name\": \"fix\"\n    },\n    {\n      \"op\": \"commit\",\n      \"id\": \"patch\",\n      \"message\": \"\",\n      \"tags\": []\n    },\n    {\n      \"op\": \"cherryPick\",\n      \"id\": \"joined\",\n      \"parent\": \"feature\",\n      \"tags\": []\n    }\n  ]\n}\n",
+    "left": []
+  },
+  "49 src/types/Journey.ts:107 journey-score": {
+    "changes": [
+      "journey-score"
+    ],
+    "made": 1,
+    "text": "journey\n  title Checkout\n  section Pay\n    Enter card: 3: Buyer\n    Confirm: 4: Buyer\n",
+    "left": []
+  },
+  "50 src/types/Journey.ts:117 journey-score-range": {
+    "changes": [
+      "journey-score-range"
+    ],
+    "made": 1,
+    "text": "journey\n  title Checkout\n  section Pay\n    Enter card: 5: Buyer\n    Confirm: 4: Buyer\n",
+    "left": []
+  },
+  "51 src/types/Kanban.ts:119 kanban-column-width": {
+    "changes": [
+      "kanban-column-width"
+    ],
+    "made": 1,
+    "text": "{\n  \"title\": \"Release\",\n  \"columnWidth\": 200,\n  \"columns\": [\n    {\n      \"id\": \"todo\",\n      \"label\": \"To do\",\n      \"cards\": [\n        {\n          \"id\": \"notes\",\n          \"label\": \"Write the notes\"\n        }\n      ]\n    },\n    {\n      \"id\": \"done\",\n      \"label\": \"Done\",\n      \"cards\": []\n    }\n  ]\n}\n",
+    "left": []
+  },
+  "52 src/types/Kanban.ts:154 kanban-priority": {
+    "changes": [
+      "kanban-priority"
+    ],
+    "made": 1,
+    "text": "kanban\n  todo[\"To do\"]\n    notes[\"Write the notes\"]@{ priority: 'High' }\n  done[\"Done\"]\n    review[\"Review the diff\"]\n",
+    "left": []
+  },
+  "53 src/types/Mindmap.ts:118 mindmap-node-width": {
+    "changes": [
+      "mindmap-node-width"
+    ],
+    "made": 1,
+    "text": "{\n  \"title\": \"\",\n  \"maxNodeWidth\": 200,\n  \"root\": {\n    \"id\": \"Release\",\n    \"text\": \"Release\",\n    \"shape\": \"none\",\n    \"children\": [\n      {\n        \"id\": \"Notes\",\n        \"text\": \"Notes\",\n        \"shape\": \"none\",\n        \"children\": []\n      },\n      {\n        \"id\": \"Tests\",\n        \"text\": \"Tests\",\n        \"shape\": \"none\",\n        \"children\": []\n      }\n    ]\n  }\n}\n",
+    "left": []
+  },
+  "54 src/types/Quadrant.ts:107 quadrant-class": {
+    "changes": [
+      "quadrant-class"
+    ],
+    "made": 1,
+    "text": "quadrantChart\n  x-axis Low reach --> High reach\n  y-axis Low effort --> High effort\n  Search:::hot: [0.3, 0.6]\n  Export: [0.7, 0.2]\n  classDef hot color: #ff0000\n",
+    "left": []
+  },
+  "55 src/types/Radar.ts:135 radar-ticks": {
+    "changes": [
+      "radar-ticks"
+    ],
+    "made": 1,
+    "text": "{\n  \"title\": \"Skills\",\n  \"axes\": [\n    {\n      \"id\": \"speed\",\n      \"label\": \"Speed\"\n    },\n    {\n      \"id\": \"care\",\n      \"label\": \"Care\"\n    },\n    {\n      \"id\": \"reach\",\n      \"label\": \"Reach\"\n    }\n  ],\n  \"curves\": [\n    {\n      \"id\": \"ana\",\n      \"label\": \"Ana\",\n      \"values\": [\n        4,\n        3,\n        5\n      ]\n    }\n  ],\n  \"ticks\": 5\n}\n",
+    "left": []
+  },
+  "56 src/types/Railroad.ts:307 repetition-count": {
+    "changes": [
+      "repetition-count"
+    ],
+    "made": 5,
+    "text": "railroad-abnf-beta\n\nword = 3*2ALPHA ;\n",
+    "left": [
+      "repetition-count"
+    ]
+  },
+  "57 src/types/Railroad.ts:307 repetition-count": {
+    "changes": [
+      "repetition-count"
+    ],
+    "made": 1,
+    "text": "{\n  \"notation\": \"abnf\",\n  \"rules\": [\n    {\n      \"name\": \"digits\",\n      \"definition\": {\n        \"type\": \"repetition\",\n        \"element\": {\n          \"type\": \"terminal\",\n          \"value\": \"0\"\n        },\n        \"min\": 1\n      }\n    }\n  ]\n}\n",
+    "left": []
+  },
+  "58 src/types/Sequence.ts:435 unknown-participant": {
+    "changes": [
+      "unknown-participant"
+    ],
+    "made": 1,
+    "text": "{\n  \"participants\": [\n    {\n      \"id\": \"alice\"\n    },\n    {\n      \"id\": \"bob\"\n    }\n  ],\n  \"items\": [\n    {\n      \"type\": \"message\",\n      \"from\": \"alice\",\n      \"to\": \"bob\",\n      \"text\": \"Hello\"\n    },\n    {\n      \"type\": \"note\",\n      \"side\": \"over\",\n      \"at\": [\n        \"alice\"\n      ],\n      \"text\": \"Waits\"\n    }\n  ]\n}\n",
+    "left": []
+  },
+  "59 src/types/Sequence.ts:435 unknown-participant": {
+    "changes": [
+      "unknown-participant"
+    ],
+    "made": 1,
+    "text": "{\n  \"participants\": [\n    {\n      \"id\": \"Web\"\n    },\n    {\n      \"id\": \"API\"\n    },\n    {\n      \"id\": \"Bank\"\n    }\n  ],\n  \"items\": [\n    {\n      \"type\": \"message\",\n      \"from\": \"Web\",\n      \"to\": \"API\",\n      \"text\": \"Pay\"\n    },\n    {\n      \"type\": \"block\",\n      \"kind\": \"alt\",\n      \"label\": \"approved\",\n      \"items\": [\n        {\n          \"type\": \"message\",\n          \"from\": \"API\",\n          \"to\": \"Bank\",\n          \"text\": \"Charge\"\n        }\n      ],\n      \"branches\": [\n        {\n          \"label\": \"declined\",\n          \"items\": [\n            {\n              \"type\": \"message\",\n              \"from\": \"API\",\n              \"to\": \"Web\",\n              \"text\": \"Declined\"\n            }\n          ]\n        }\n      ]\n    }\n  ]\n}\n",
+    "left": []
+  },
+  "60 src/types/Sequence.ts:435 unknown-participant": {
+    "changes": [
+      "unknown-participant"
+    ],
+    "made": 1,
+    "text": "{\n  \"participants\": [\n    {\n      \"id\": \"Web\"\n    },\n    {\n      \"id\": \"API\"\n    },\n    {\n      \"id\": \"Bank\"\n    }\n  ],\n  \"boxes\": [\n    {\n      \"label\": \"Shop\",\n      \"color\": \"Aqua\",\n      \"members\": [\n        \"Web\",\n        \"API\"\n      ]\n    }\n  ],\n  \"items\": [\n    {\n      \"type\": \"message\",\n      \"from\": \"Web\",\n      \"to\": \"API\",\n      \"text\": \"Pay\"\n    },\n    {\n      \"type\": \"message\",\n      \"from\": \"API\",\n      \"to\": \"Bank\",\n      \"text\": \"Charge\"\n    }\n  ]\n}\n",
+    "left": []
+  },
+  "61 src/types/Sequence.ts:510 created-twice": {
+    "changes": [
+      "created-twice"
+    ],
+    "made": 1,
+    "text": "{\n  \"participants\": [\n    {\n      \"id\": \"Alice\"\n    },\n    {\n      \"id\": \"Bob\"\n    }\n  ],\n  \"items\": [\n    {\n      \"type\": \"message\",\n      \"from\": \"Alice\",\n      \"to\": \"Bob\",\n      \"text\": \"Hello\"\n    },\n    {\n      \"type\": \"message\",\n      \"from\": \"Alice\",\n      \"to\": \"Bob\",\n      \"text\": \"Welcome\",\n      \"creates\": false\n    }\n  ]\n}\n",
+    "left": []
+  },
+  "62 src/types/Treemap.ts:103 treemap-class": {
+    "changes": [
+      "treemap-class"
+    ],
+    "made": 1,
+    "text": "treemap-beta\n  \"Budget\"\n    \"Rent\": 1200:::hot\n    \"Food\": 400\nclassDef hot fill:#f96;\n",
+    "left": []
+  },
+  "63 src/types/Treemap.ts:108 treemap-negative": {
+    "changes": [
+      "treemap-negative"
+    ],
+    "made": 1,
+    "text": "{\n  \"roots\": [\n    {\n      \"name\": \"Budget\",\n      \"children\": [\n        {\n          \"name\": \"Rent\",\n          \"value\": 1200\n        },\n        {\n          \"name\": \"Refund\",\n          \"value\": 0\n        }\n      ]\n    }\n  ]\n}\n",
+    "left": []
+  },
+  "64 src/types/Venn.ts:143 venn-unknown-set": {
+    "changes": [
+      "venn-unknown-set"
+    ],
+    "made": 1,
+    "text": "{\n  \"sets\": [\n    {\n      \"id\": \"Desirable\"\n    },\n    {\n      \"id\": \"Feasible\"\n    }\n  ],\n  \"overlaps\": [\n    {\n      \"sets\": [\n        \"Desirable\",\n        \"Feasible\"\n      ]\n    }\n  ]\n}\n",
+    "left": []
+  },
+  "65 src/types/Venn.ts:178 venn-text-sets": {
+    "changes": [
+      "venn-text-sets"
+    ],
+    "made": 1,
+    "text": "{\n  \"sets\": [\n    {\n      \"id\": \"Cats\"\n    },\n    {\n      \"id\": \"Dogs\"\n    }\n  ],\n  \"overlaps\": [\n    {\n      \"sets\": [\n        \"Cats\",\n        \"Dogs\"\n      ]\n    }\n  ],\n  \"texts\": [\n    {\n      \"id\": \"both\",\n      \"in\": [\n        \"Cats\",\n        \"Dogs\"\n      ]\n    }\n  ]\n}\n",
+    "left": []
+  },
+  "66 src/types/Wardley.ts:298 link-to-nowhere": {
+    "changes": [
+      "link-to-nowhere"
+    ],
+    "made": 1,
+    "text": "{\n  \"title\": \"Tea shop\",\n  \"nodes\": [\n    {\n      \"id\": \"Tea\",\n      \"label\": \"Tea\",\n      \"kind\": \"component\",\n      \"evolution\": 60,\n      \"visibility\": 80\n    },\n    {\n      \"id\": \"Cup\",\n      \"label\": \"Cup\",\n      \"kind\": \"component\",\n      \"evolution\": 70,\n      \"visibility\": 90\n    },\n    {\n      \"id\": \"Kettle\",\n      \"label\": \"Kettle\",\n      \"kind\": \"pipeline-component\",\n      \"evolution\": 40,\n      \"visibility\": 50\n    }\n  ],\n  \"links\": [\n    {\n      \"source\": \"Cup\",\n      \"target\": \"Tea\"\n    }\n  ],\n  \"trends\": [],\n  \"pipelines\": [],\n  \"annotations\": [],\n  \"notes\": [],\n  \"accelerators\": [],\n  \"deaccelerators\": []\n}\n",
+    "left": []
+  },
+  "67 src/types/Wardley.ts:316 trend-of-nowhere": {
+    "changes": [
+      "trend-of-nowhere"
+    ],
+    "made": 1,
+    "text": "{\n  \"title\": \"Tea shop\",\n  \"nodes\": [\n    {\n      \"id\": \"Tea\",\n      \"label\": \"Tea\",\n      \"kind\": \"component\",\n      \"evolution\": 60,\n      \"visibility\": 80\n    },\n    {\n      \"id\": \"Cup\",\n      \"label\": \"Cup\",\n      \"kind\": \"component\",\n      \"evolution\": 70,\n      \"visibility\": 90\n    },\n    {\n      \"id\": \"Kettle\",\n      \"label\": \"Kettle\",\n      \"kind\": \"pipeline-component\",\n      \"evolution\": 40,\n      \"visibility\": 50\n    }\n  ],\n  \"links\": [\n    {\n      \"source\": \"Cup\",\n      \"target\": \"Tea\"\n    }\n  ],\n  \"trends\": [\n    {\n      \"node\": \"Kettle\",\n      \"evolution\": 70\n    }\n  ],\n  \"pipelines\": [],\n  \"annotations\": [],\n  \"notes\": [],\n  \"accelerators\": [],\n  \"deaccelerators\": []\n}\n",
+    "left": []
+  },
+  "68 src/types/Wardley.ts:316 pipeline-of-nowhere": {
+    "changes": [
+      "pipeline-of-nowhere"
+    ],
+    "made": 1,
+    "text": "{\n  \"title\": \"Tea shop\",\n  \"nodes\": [\n    {\n      \"id\": \"Tea\",\n      \"label\": \"Tea\",\n      \"kind\": \"component\",\n      \"evolution\": 60,\n      \"visibility\": 80\n    },\n    {\n      \"id\": \"Cup\",\n      \"label\": \"Cup\",\n      \"kind\": \"component\",\n      \"evolution\": 70,\n      \"visibility\": 90\n    },\n    {\n      \"id\": \"Kettle\",\n      \"label\": \"Kettle\",\n      \"kind\": \"pipeline-component\",\n      \"evolution\": 40,\n      \"visibility\": 50\n    }\n  ],\n  \"links\": [\n    {\n      \"source\": \"Cup\",\n      \"target\": \"Tea\"\n    }\n  ],\n  \"trends\": [],\n  \"pipelines\": [\n    {\n      \"node\": \"Tea\",\n      \"parts\": [\n        \"Kettle\"\n      ]\n    }\n  ],\n  \"annotations\": [],\n  \"notes\": [],\n  \"accelerators\": [],\n  \"deaccelerators\": []\n}\n",
+    "left": []
+  },
+  "69 src/types/Wardley.ts:316 part-of-nowhere": {
+    "changes": [
+      "part-of-nowhere"
+    ],
+    "made": 1,
+    "text": "{\n  \"title\": \"Tea shop\",\n  \"nodes\": [\n    {\n      \"id\": \"Tea\",\n      \"label\": \"Tea\",\n      \"kind\": \"component\",\n      \"evolution\": 60,\n      \"visibility\": 80\n    },\n    {\n      \"id\": \"Cup\",\n      \"label\": \"Cup\",\n      \"kind\": \"component\",\n      \"evolution\": 70,\n      \"visibility\": 90\n    },\n    {\n      \"id\": \"Kettle\",\n      \"label\": \"Kettle\",\n      \"kind\": \"pipeline-component\",\n      \"evolution\": 40,\n      \"visibility\": 50\n    }\n  ],\n  \"links\": [\n    {\n      \"source\": \"Cup\",\n      \"target\": \"Tea\"\n    }\n  ],\n  \"trends\": [],\n  \"pipelines\": [\n    {\n      \"node\": \"Tea\",\n      \"parts\": [\n        \"Kettle\"\n      ]\n    }\n  ],\n  \"annotations\": [],\n  \"notes\": [],\n  \"accelerators\": [],\n  \"deaccelerators\": []\n}\n",
+    "left": []
+  }
+}

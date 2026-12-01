@@ -1,0 +1,3 @@
+# Lanes add one line per kind to Mermaid's namespace, so a merge takes both sides' lines. The tables are written by
+# scripts/tables.ts, so a merge of them is written again, not merged.
+src/mermaid/Mermaid.ts merge=union

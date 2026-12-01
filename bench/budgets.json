@@ -1,0 +1,133 @@
+{
+  "time": {
+    "note": "Layout time, as Arrange.draw: a gated size passes when its median is at most `ratio` times its `quiet` figure, the plan's time for that size on a quiet machine.",
+    "ratio": 2,
+    "gated": [
+      20,
+      50,
+      200
+    ],
+    "quiet": {
+      "20": 2,
+      "50": 5,
+      "200": 15
+    },
+    "runs": {
+      "8": 200,
+      "20": 120,
+      "50": 60,
+      "100": 30,
+      "200": 20
+    }
+  },
+  "worst": {
+    "note": "Every stress graph in graphs.ts draws in under this, as a median of runs.",
+    "ms": 1000,
+    "runs": 3
+  },
+  "drag": {
+    "note": "A drag in Bun, as bench/drag.ts times it: a start, the spec made and pressed with every candidate probed, under `start` milliseconds, and a step, one Drag.move, under `step`, each the median of `runs` drags.",
+    "start": 50,
+    "step": 2,
+    "runs": 9
+  },
+  "heap": {
+    "note": "What the heap has more of after work a page repeats, in thousands of bytes, as bench/heap.ts reads it after a collection: a thousand diagrams drawn on a board, one board measured a thousand times, and a hundred drags dropped.",
+    "kB": {
+      "diagrams": 2000,
+      "measures": 300,
+      "drags": 2500
+    }
+  },
+  "bytes": {
+    "note": "Gzipped bytes of each entry point a page can load, minified by Bun.build with Effect and Effect UI outside: an entry with a fixture is measured as that page, one marked first as what it loads at first, and any other whole, and HISTORY.md says how a budget moves.",
+    "entries": {
+      ".": {
+        "file": "src/index.ts",
+        "budget": 47830
+      },
+      "./board": {
+        "file": "src/board/index.ts",
+        "budget": 21873
+      },
+      "./browser": {
+        "file": "src/browser/index.ts",
+        "budget": 3657
+      },
+      "./layered": {
+        "file": "src/draw/Layered.ts",
+        "budget": 24946
+      },
+      "./board.css": {
+        "file": "src/internal/browser/board.css",
+        "budget": 1515
+      },
+      "./drag": {
+        "file": "src/drag/index.ts",
+        "budget": 43180
+      },
+      "./score": {
+        "file": "src/score/index.ts",
+        "budget": 23278
+      },
+      "./score/review": {
+        "file": "src/score/review/index.ts",
+        "budget": 34099
+      },
+      "./score/act": {
+        "file": "src/score/act/index.ts",
+        "budget": 11684
+      },
+      "./score/seek": {
+        "file": "src/score/seek/index.ts",
+        "budget": 23153
+      },
+      "./score/scene": {
+        "file": "src/score/scene/index.ts",
+        "budget": 46812
+      },
+      "./formats": {
+        "file": "src/formats/index.ts",
+        "budget": 42879
+      },
+      "./types": {
+        "file": "src/types/index.ts",
+        "budget": 253751
+      },
+      "./mermaid": {
+        "file": "src/mermaid/index.ts",
+        "budget": 367065
+      },
+      "./mermaid, lazy": {
+        "file": "src/mermaid/index.ts",
+        "fixture": "bench/fixtures/mermaid-lazy.ts",
+        "first": true,
+        "budget": 22071
+      },
+      "./ui": {
+        "file": "src/ui/index.ts",
+        "fixture": "bench/ui/fixtures/board.ts",
+        "budget": 24284
+      },
+      "./ui, static board": {
+        "file": "src/ui/index.ts",
+        "fixture": "bench/ui/fixtures/still.ts",
+        "budget": 15560
+      }
+    },
+    "outside": {
+      "./cli": "the command, run in a terminal",
+      "./cli/mcp": "the MCP server, run on a machine",
+      "./png": "loads a native module and font files, which no page can",
+      "./png/service": "the PNG's service and its layer, which load the same native module",
+      "./lint": "the lint plugin, run by the linter",
+      "./testing": "what a test checks a diagram with: a font of fixed widths, box checks, random states and the press counted; no page that ships loads it",
+      "./examples": "the package's own examples, which its tests, its bench and the sketch bench/frames.ts times a drag on draw; no page that ships loads them"
+    }
+  },
+  "types": {
+    "note": "What the 50-node Diagram.make in make50.ts adds to tsc's total time, against a file that imports the same and makes nothing, as the difference of medians.",
+    "ms": 100,
+    "runs": 5
+  }
+}

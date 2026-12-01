@@ -1,0 +1,317 @@
+/*
+ * The tones a mark names, each with its colour in light and dark, as the SVG string writes them: Paint.TONES,
+ * written here by scripts/tones.ts, so run `bun scripts/tones.ts` again, don't edit. A page's own --ed-* come
+ * first; these are what a board shows where a page sets none, so a chart's series or a C4 diagram's raised boxes
+ * read on a dark page as on a light one. The dark ones follow the reader's system, and a root data-theme of light
+ * or dark, as kace's pages set, wins.
+ */
+.ed-board {
+  --ed0-fg: #18181b;
+  --ed0-muted: #71717a;
+  --ed0-line: #a1a1aa;
+  --ed0-line-faint: #d4d4d8;
+  --ed0-divider: #d4d4d8;
+  --ed0-frame-line: #e4e4e7;
+  --ed0-frame-bg: rgba(244, 244, 245, 0.6);
+  --ed0-bg: #ffffff;
+  --ed0-raised: #f4f4f5;
+  --ed0-accent: #c2410c;
+  --ed0-on-accent: #ffffff;
+  --ed0-series-1: #4e79a7;
+  --ed0-series-2: #f28e2b;
+  --ed0-series-3: #59a14f;
+  --ed0-series-4: #e15759;
+  --ed0-series-5: #76b7b2;
+  --ed0-series-6: #edc948;
+  --ed0-series-7: #b07aa1;
+  --ed0-series-8: #ff9da7;
+  --ed0-series-9: #9c755f;
+  --ed0-series-10: #bab0ac;
+  --ed0-series-11: #5778a4;
+  --ed0-series-12: #d37295;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .ed-board {
+    --ed0-fg: #f4f4f5;
+    --ed0-muted: #a1a1aa;
+    --ed0-line: #71717a;
+    --ed0-line-faint: #52525b;
+    --ed0-divider: #3f3f46;
+    --ed0-frame-line: #3f3f46;
+    --ed0-frame-bg: rgba(39, 39, 42, 0.6);
+    --ed0-bg: #18181b;
+    --ed0-raised: #27272a;
+    --ed0-accent: #fb923c;
+    --ed0-on-accent: #18181b;
+    --ed0-series-1: #7aa6d6;
+    --ed0-series-2: #f7a85a;
+    --ed0-series-3: #80c376;
+    --ed0-series-4: #ee8486;
+    --ed0-series-5: #9fd1cd;
+    --ed0-series-6: #f3da7a;
+    --ed0-series-7: #c99dbe;
+    --ed0-series-8: #ffbcc2;
+    --ed0-series-9: #bf9a84;
+    --ed0-series-10: #d3ccc9;
+    --ed0-series-11: #86a3c8;
+    --ed0-series-12: #e49ab5;
+  }
+}
+
+:root[data-theme="dark"] .ed-board {
+  --ed0-fg: #f4f4f5;
+  --ed0-muted: #a1a1aa;
+  --ed0-line: #71717a;
+  --ed0-line-faint: #52525b;
+  --ed0-divider: #3f3f46;
+  --ed0-frame-line: #3f3f46;
+  --ed0-frame-bg: rgba(39, 39, 42, 0.6);
+  --ed0-bg: #18181b;
+  --ed0-raised: #27272a;
+  --ed0-accent: #fb923c;
+  --ed0-on-accent: #18181b;
+  --ed0-series-1: #7aa6d6;
+  --ed0-series-2: #f7a85a;
+  --ed0-series-3: #80c376;
+  --ed0-series-4: #ee8486;
+  --ed0-series-5: #9fd1cd;
+  --ed0-series-6: #f3da7a;
+  --ed0-series-7: #c99dbe;
+  --ed0-series-8: #ffbcc2;
+  --ed0-series-9: #bf9a84;
+  --ed0-series-10: #d3ccc9;
+  --ed0-series-11: #86a3c8;
+  --ed0-series-12: #e49ab5;
+}
+
+/*
+ * A part of a kind under a mouse: its outline in its series tone goes toward the words' colour, one rule a tone,
+ * since a selector reads the tone from the mark's own stroke. The part pinned keeps the pin's tint.
+ */
+@media (hover: hover) {
+  .ed-board .ed-hover:not(.ed-pinned) > [stroke^="var(--ed-series-1,"],
+  .ed-shaped.ed-hover:not(.ed-pinned):not(.ed-focused):not(.ed-held) > .ed-outline > .ed-shape > [stroke^="var(--ed-series-1,"] {
+    stroke: color-mix(in srgb, var(--ed-series-1, var(--ed0-series-1)) 70%, var(--ed-fg, var(--ed0-fg)));
+  }
+
+  .ed-board .ed-hover:not(.ed-pinned) > [stroke^="var(--ed-series-2,"],
+  .ed-shaped.ed-hover:not(.ed-pinned):not(.ed-focused):not(.ed-held) > .ed-outline > .ed-shape > [stroke^="var(--ed-series-2,"] {
+    stroke: color-mix(in srgb, var(--ed-series-2, var(--ed0-series-2)) 70%, var(--ed-fg, var(--ed0-fg)));
+  }
+
+  .ed-board .ed-hover:not(.ed-pinned) > [stroke^="var(--ed-series-3,"],
+  .ed-shaped.ed-hover:not(.ed-pinned):not(.ed-focused):not(.ed-held) > .ed-outline > .ed-shape > [stroke^="var(--ed-series-3,"] {
+    stroke: color-mix(in srgb, var(--ed-series-3, var(--ed0-series-3)) 70%, var(--ed-fg, var(--ed0-fg)));
+  }
+
+  .ed-board .ed-hover:not(.ed-pinned) > [stroke^="var(--ed-series-4,"],
+  .ed-shaped.ed-hover:not(.ed-pinned):not(.ed-focused):not(.ed-held) > .ed-outline > .ed-shape > [stroke^="var(--ed-series-4,"] {
+    stroke: color-mix(in srgb, var(--ed-series-4, var(--ed0-series-4)) 70%, var(--ed-fg, var(--ed0-fg)));
+  }
+
+  .ed-board .ed-hover:not(.ed-pinned) > [stroke^="var(--ed-series-5,"],
+  .ed-shaped.ed-hover:not(.ed-pinned):not(.ed-focused):not(.ed-held) > .ed-outline > .ed-shape > [stroke^="var(--ed-series-5,"] {
+    stroke: color-mix(in srgb, var(--ed-series-5, var(--ed0-series-5)) 70%, var(--ed-fg, var(--ed0-fg)));
+  }
+
+  .ed-board .ed-hover:not(.ed-pinned) > [stroke^="var(--ed-series-6,"],
+  .ed-shaped.ed-hover:not(.ed-pinned):not(.ed-focused):not(.ed-held) > .ed-outline > .ed-shape > [stroke^="var(--ed-series-6,"] {
+    stroke: color-mix(in srgb, var(--ed-series-6, var(--ed0-series-6)) 70%, var(--ed-fg, var(--ed0-fg)));
+  }
+
+  .ed-board .ed-hover:not(.ed-pinned) > [stroke^="var(--ed-series-7,"],
+  .ed-shaped.ed-hover:not(.ed-pinned):not(.ed-focused):not(.ed-held) > .ed-outline > .ed-shape > [stroke^="var(--ed-series-7,"] {
+    stroke: color-mix(in srgb, var(--ed-series-7, var(--ed0-series-7)) 70%, var(--ed-fg, var(--ed0-fg)));
+  }
+
+  .ed-board .ed-hover:not(.ed-pinned) > [stroke^="var(--ed-series-8,"],
+  .ed-shaped.ed-hover:not(.ed-pinned):not(.ed-focused):not(.ed-held) > .ed-outline > .ed-shape > [stroke^="var(--ed-series-8,"] {
+    stroke: color-mix(in srgb, var(--ed-series-8, var(--ed0-series-8)) 70%, var(--ed-fg, var(--ed0-fg)));
+  }
+
+  .ed-board .ed-hover:not(.ed-pinned) > [stroke^="var(--ed-series-9,"],
+  .ed-shaped.ed-hover:not(.ed-pinned):not(.ed-focused):not(.ed-held) > .ed-outline > .ed-shape > [stroke^="var(--ed-series-9,"] {
+    stroke: color-mix(in srgb, var(--ed-series-9, var(--ed0-series-9)) 70%, var(--ed-fg, var(--ed0-fg)));
+  }
+
+  .ed-board .ed-hover:not(.ed-pinned) > [stroke^="var(--ed-series-10,"],
+  .ed-shaped.ed-hover:not(.ed-pinned):not(.ed-focused):not(.ed-held) > .ed-outline > .ed-shape > [stroke^="var(--ed-series-10,"] {
+    stroke: color-mix(in srgb, var(--ed-series-10, var(--ed0-series-10)) 70%, var(--ed-fg, var(--ed0-fg)));
+  }
+
+  .ed-board .ed-hover:not(.ed-pinned) > [stroke^="var(--ed-series-11,"],
+  .ed-shaped.ed-hover:not(.ed-pinned):not(.ed-focused):not(.ed-held) > .ed-outline > .ed-shape > [stroke^="var(--ed-series-11,"] {
+    stroke: color-mix(in srgb, var(--ed-series-11, var(--ed0-series-11)) 70%, var(--ed-fg, var(--ed0-fg)));
+  }
+
+  .ed-board .ed-hover:not(.ed-pinned) > [stroke^="var(--ed-series-12,"],
+  .ed-shaped.ed-hover:not(.ed-pinned):not(.ed-focused):not(.ed-held) > .ed-outline > .ed-shape > [stroke^="var(--ed-series-12,"] {
+    stroke: color-mix(in srgb, var(--ed-series-12, var(--ed0-series-12)) 70%, var(--ed-fg, var(--ed0-fg)));
+  }
+}
+
+/* The tones end here. scripts/tones.ts writes everything above this line. */
+
+.ed-board {
+  margin: 0;
+  color: var(--ed-fg, var(--ed0-fg));
+}
+
+/* What a board says to a screen reader, a still's description and a drag's live words, out of sight. */
+.ed-said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Each part fades as a pin or a step changes what's lit, a mark and a card alike, but while a board plays a change,
+   whose frames it draws itself, and for a reader who asks for less motion, who sees each change at once. */
+.ed-m,
+.ed-card {
+  transition: opacity 200ms ease-out;
+}
+
+.ed-playing :is(.ed-m, .ed-card) {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ed-m,
+  .ed-card {
+    transition: none;
+  }
+}
+
+/* A marching line's dashes move toward its end, as the SVG string moves them (Paint.MARCH), for a reader who hasn't
+   asked for less motion. */
+@keyframes ed-march {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ed-march-fast path {
+    animation: ed-march 20s linear infinite;
+  }
+
+  .ed-march-slow path {
+    animation: ed-march 50s linear infinite;
+  }
+}
+
+/* A node in a shape: its outline, drawn in the node's box, and the page's card over it where its words fit. */
+.ed-outline {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.ed-words {
+  position: absolute;
+  display: grid;
+  align-content: center;
+}
+
+/* A shaped node's outline says what a card's frame would: stronger under a mouse (below), and in the words' colour
+   where the node is pinned or of the pinned kind, or held on a drag's plane. */
+.ed-shaped:is(.ed-pinned, .ed-focused, .ed-held) > .ed-outline > .ed-shape > * {
+  stroke: var(--ed-fg, var(--ed0-fg));
+  stroke-width: 2;
+}
+
+/* A card's press: a button over its whole box, under what a reader can press in the card. */
+.ed-press {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  appearance: none;
+}
+
+/* The focus ring goes on the card beside the press, so it takes the card's own corners. */
+.ed-press:focus-visible + * {
+  outline: 2px solid var(--ed-accent, var(--ed0-accent));
+  outline-offset: 2px;
+}
+
+/* A line's runs along the line: the outline it's pressed by, 24 pixels across, filled faint in the accent, where a
+   ring around its group would be a box across the parts beside it. */
+.ed-m:focus-visible:has(> .ed-hit) {
+  outline: none;
+}
+
+.ed-m:focus-visible > .ed-hit {
+  fill: var(--ed-accent, var(--ed0-accent));
+  fill-opacity: 0.35;
+}
+
+/* What a reader can press in a card sits over the box's press. :where leaves the rule no specificity, so a
+   page's own rule for such a part, outside a layer, places it itself. */
+:where(.ed-card) :where(a, button, summary, input, select, textarea, label, [tabindex]):where(:not(.ed-press)) {
+  position: relative;
+  z-index: 2;
+}
+
+/* An edge's words on the plane: their plate's outline in the page's line and their words muted, but where they're
+   pinned, whose tint the look writes into their marks, as it does a pinned line's. */
+.ed-board .ed-label:not(.ed-pinned) > rect {
+  stroke: var(--ed-line, var(--ed0-line-faint));
+}
+
+.ed-board .ed-label:not(.ed-pinned) > text {
+  fill: var(--ed-muted, var(--ed0-muted));
+}
+
+/* A drag's plane shows the held hand between its parts while a part is held. The view writes each control's
+   cursor in its style, a hand to press with or to grab, and the touch-action that keeps a finger's drag. */
+.ed-board .ed-dragging {
+  cursor: grabbing;
+}
+
+/* The part under a mouse, all its marks, takes a tint apart from the pin's, for a reader with a mouse alone: a tap
+   leaves a board the hover it moved to. What it draws in a line's tones goes stronger, a line, its heads, its words'
+   plate and a node's outline, and its words go to the words' colour; an outline in a series tone goes toward the
+   words' colour, by the rules scripts/tones.ts writes above; a line's colour of its own stays. The part
+   pinned keeps the pin's tint, which the look wrote into its marks, and a shaped card the look of its state. It
+   shows through the fading a pin causes, so its tint can be seen, at its own opacity: the view writes each part's
+   fade from the look, a card's in its own style, which only an important rule outweighs, and a far part's own
+   opacity, where it isn't whole, as `--ed-opacity`. */
+@media (hover: hover) {
+  .ed-board .ed-hover:not(.ed-pinned) > [stroke^="var(--ed-line"] {
+    stroke: var(--ed-line-strong, var(--ed-muted, var(--ed0-muted)));
+  }
+
+  .ed-board .ed-hover:not(.ed-pinned) > [fill^="var(--ed-line"] {
+    fill: var(--ed-line-strong, var(--ed-muted, var(--ed0-muted)));
+  }
+
+  .ed-board .ed-label.ed-hover > text {
+    fill: var(--ed-fg, var(--ed0-fg));
+  }
+
+  .ed-shaped.ed-hover:not(.ed-pinned, .ed-focused, .ed-held) > .ed-outline > .ed-shape > * {
+    stroke: var(--ed-line-strong, var(--ed-muted, var(--ed0-muted)));
+  }
+
+  .ed-far.ed-hover {
+    opacity: var(--ed-opacity, 1) !important;
+  }
+}

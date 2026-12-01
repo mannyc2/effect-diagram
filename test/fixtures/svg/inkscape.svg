@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Created with Inkscape (http://www.inkscape.org/) -->
+
+<svg
+   width="120mm"
+   height="80mm"
+   viewBox="0 0 120 80"
+   version="1.1"
+   id="svg1"
+   inkscape:version="1.3.2 (091e20e, 2023-11-25)"
+   sodipodi:docname="label.svg"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <sodipodi:namedview
+     id="namedview1"
+     pagecolor="#ffffff"
+     bordercolor="#000000"
+     borderopacity="0.25"
+     inkscape:showpageshadow="2"
+     inkscape:pageopacity="0.0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#d1d1d1"
+     inkscape:document-units="mm" />
+  <defs
+     id="defs1" />
+  <g
+     inkscape:label="Layer 1"
+     inkscape:groupmode="layer"
+     id="layer1">
+    <rect
+       style="fill:#ffcc00;fill-opacity:1;stroke:#000000;stroke-width:0.5;stroke-dasharray:none;stroke-opacity:1"
+       id="rect1"
+       width="50"
+       height="25"
+       x="10"
+       y="10"
+       ry="3"
+       inkscape:label="Parcel" />
+    <ellipse
+       style="fill:#3366ff;fill-opacity:0.5;stroke:none"
+       id="path2"
+       cx="85"
+       cy="22.5"
+       rx="15"
+       ry="10" />
+    <path
+       style="fill:none;stroke:#000000;stroke-width:0.5;stroke-dasharray:0.5,1.5"
+       d="m 60,22.5 h 5 l 2.5,0 c 2,0 3,-2 4.5,-2"
+       id="path3"
+       inkscape:label="Route" />
+    <text
+       xml:space="preserve"
+       style="font-size:6.35px;line-height:1.25;font-family:sans-serif;fill:#000000;stroke:none;stroke-width:0.264583"
+       x="10"
+       y="48"
+       id="text1"><tspan
+         sodipodi:role="line"
+         id="tspan1"
+         style="stroke-width:0.264583"
+         x="10"
+         y="48">Ship to</tspan><tspan
+         sodipodi:role="line"
+         style="stroke-width:0.264583"
+         x="10"
+         y="55.9375"
+         id="tspan2">Room 101</tspan></text>
+  </g>
+  <g
+     inkscape:groupmode="layer"
+     id="layer2"
+     inkscape:label="Stamps"
+     transform="translate(0,-10)">
+    <g
+       id="g4"
+       transform="matrix(0.8660254,0.5,-0.5,0.8660254,95,60)">
+      <rect
+         style="fill:#cc0000;stroke:none"
+         id="rect4"
+         width="12"
+         height="12"
+         x="-6"
+         y="-6" />
+    </g>
+    <path
+       sodipodi:type="star"
+       style="fill:#008000"
+       id="path5"
+       inkscape:flatsided="true"
+       sodipodi:sides="3"
+       d="m 20,75 -6,-10 h 12 z"
+       inkscape:label="Triangle" />
+    <circle
+       style="display:none;fill:#000000"
+       id="hidden1"
+       cx="5"
+       cy="5"
+       r="2" />
+  </g>
+</svg>

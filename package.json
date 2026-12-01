@@ -1,0 +1,217 @@
+{
+  "name": "effect-diagram",
+  "version": "0.1.0-beta.0",
+  "description": "Diagrams as Effect Schema data: nodes, lines, groups, lanes and steps with no geometry in them, Mermaid read in, layouts that place the page's own HTML cards at the size it measures, problems an agent can fix, an interactive board for Effect UI, PNGs through resvg, and a CLI and MCP server.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mannyc2/effect-diagram.git"
+  },
+  "homepage": "https://github.com/mannyc2/effect-diagram#readme",
+  "bugs": {
+    "url": "https://github.com/mannyc2/effect-diagram/issues"
+  },
+  "keywords": [
+    "effect",
+    "effect-ts",
+    "diagram",
+    "flowchart",
+    "mermaid",
+    "svg",
+    "schema",
+    "layout",
+    "effect-ui",
+    "mcp"
+  ],
+  "type": "module",
+  "sideEffects": [
+    "./src/internal/browser/board.css",
+    "./src/cli/main.ts",
+    "./src/cli/mcp/main.ts",
+    "./dist/src/cli/main.js",
+    "./dist/src/cli/mcp/main.js"
+  ],
+  "exports": {
+    ".": {
+      "@effect-diagram/source": "./src/index.ts",
+      "types": "./dist/src/index.d.ts",
+      "default": "./dist/src/index.js"
+    },
+    "./types": {
+      "@effect-diagram/source": "./src/types/index.ts",
+      "types": "./dist/src/types/index.d.ts",
+      "default": "./dist/src/types/index.js"
+    },
+    "./mermaid": {
+      "@effect-diagram/source": "./src/mermaid/index.ts",
+      "types": "./dist/src/mermaid/index.d.ts",
+      "default": "./dist/src/mermaid/index.js"
+    },
+    "./formats": {
+      "@effect-diagram/source": "./src/formats/index.ts",
+      "types": "./dist/src/formats/index.d.ts",
+      "default": "./dist/src/formats/index.js"
+    },
+    "./drag": {
+      "@effect-diagram/source": "./src/drag/index.ts",
+      "types": "./dist/src/drag/index.d.ts",
+      "default": "./dist/src/drag/index.js"
+    },
+    "./board": {
+      "@effect-diagram/source": "./src/board/index.ts",
+      "types": "./dist/src/board/index.d.ts",
+      "default": "./dist/src/board/index.js"
+    },
+    "./browser": {
+      "@effect-diagram/source": "./src/browser/index.ts",
+      "types": "./dist/src/browser/index.d.ts",
+      "default": "./dist/src/browser/index.js"
+    },
+    "./layered": {
+      "@effect-diagram/source": "./src/draw/Layered.ts",
+      "types": "./dist/src/draw/Layered.d.ts",
+      "default": "./dist/src/draw/Layered.js"
+    },
+    "./score": {
+      "@effect-diagram/source": "./src/score/index.ts",
+      "types": "./dist/src/score/index.d.ts",
+      "default": "./dist/src/score/index.js"
+    },
+    "./score/review": {
+      "@effect-diagram/source": "./src/score/review/index.ts",
+      "types": "./dist/src/score/review/index.d.ts",
+      "default": "./dist/src/score/review/index.js"
+    },
+    "./score/act": {
+      "@effect-diagram/source": "./src/score/act/index.ts",
+      "types": "./dist/src/score/act/index.d.ts",
+      "default": "./dist/src/score/act/index.js"
+    },
+    "./score/seek": {
+      "@effect-diagram/source": "./src/score/seek/index.ts",
+      "types": "./dist/src/score/seek/index.d.ts",
+      "default": "./dist/src/score/seek/index.js"
+    },
+    "./score/scene": {
+      "@effect-diagram/source": "./src/score/scene/index.ts",
+      "types": "./dist/src/score/scene/index.d.ts",
+      "default": "./dist/src/score/scene/index.js"
+    },
+    "./testing": {
+      "@effect-diagram/source": "./src/testing/index.ts",
+      "types": "./dist/src/testing/index.d.ts",
+      "default": "./dist/src/testing/index.js"
+    },
+    "./ui": {
+      "@effect-diagram/source": "./src/ui/index.ts",
+      "types": "./dist/src/ui/index.d.ts",
+      "default": "./dist/src/ui/index.js"
+    },
+    "./png": {
+      "@effect-diagram/source": "./src/png/index.ts",
+      "types": "./dist/src/png/index.d.ts",
+      "default": "./dist/src/png/index.js"
+    },
+    "./png/service": {
+      "@effect-diagram/source": "./src/png/Png.ts",
+      "types": "./dist/src/png/Png.d.ts",
+      "default": "./dist/src/png/Png.js"
+    },
+    "./cli": {
+      "@effect-diagram/source": "./src/cli/Commands.ts",
+      "types": "./dist/src/cli/Commands.d.ts",
+      "default": "./dist/src/cli/Commands.js"
+    },
+    "./cli/mcp": {
+      "@effect-diagram/source": "./src/cli/mcp/Server.ts",
+      "types": "./dist/src/cli/mcp/Server.d.ts",
+      "default": "./dist/src/cli/mcp/Server.js"
+    },
+    "./examples": {
+      "@effect-diagram/source": "./examples/index.ts",
+      "types": "./dist/examples/index.d.ts",
+      "default": "./dist/examples/index.js"
+    },
+    "./lint": {
+      "@effect-diagram/source": "./lint/plugin.ts",
+      "types": "./dist/lint/plugin.d.ts",
+      "default": "./dist/lint/plugin.js"
+    },
+    "./board.css": "./src/internal/browser/board.css"
+  },
+  "bin": {
+    "effect-diagram": "dist/src/cli/main.js",
+    "effect-diagram-mcp": "dist/src/cli/mcp/main.js"
+  },
+  "files": [
+    "dist",
+    "src/internal/browser/board.css",
+    "test/corpus/LICENSE-pele"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "tag": "beta"
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json && bun scripts/rewrite-dts.ts",
+    "prepack": "bun run build",
+    "typecheck": "tsc --noEmit",
+    "lint": "bun scripts/lint.ts",
+    "test": "vitest run",
+    "check-diagrams": "bun --conditions=@effect-diagram/source src/cli/main.ts check examples",
+    "check-packed": "bash scripts/check-packed.sh",
+    "bench": "bun --conditions=@effect-diagram/source bench/run.ts",
+    "bytes": "bun --conditions=@effect-diagram/source bench/bytes.ts",
+    "frames": "bun --conditions=@effect-diagram/source bench/frames.ts",
+    "elements": "bun --conditions=@effect-diagram/source bench/ui/elements.ts",
+    "tables": "bun --conditions=@effect-diagram/source scripts/tables.ts",
+    "ready": "bun run typecheck && bun run lint && bun run test && bun run check-diagrams && bun run bench --check --only bytes,heap && bun run elements --check && bun run build"
+  },
+  "peerDependencies": {
+    "@effect/platform-bun": "~4.1.7",
+    "@effect/ui": "0.0.0",
+    "@resvg/resvg-js": "^2.6.0",
+    "effect": "~4.1.7",
+    "effect-oxlint": "^0.4.0",
+    "geist": "^1.9.0"
+  },
+  "peerDependenciesMeta": {
+    "@effect/platform-bun": {
+      "optional": true
+    },
+    "@effect/ui": {
+      "optional": true
+    },
+    "@resvg/resvg-js": {
+      "optional": true
+    },
+    "effect-oxlint": {
+      "optional": true
+    },
+    "geist": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@effect/platform-bun": "4.1.7",
+    "@effect/tsgo": "0.50.0",
+    "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@d795fa2",
+    "@effect/vitest": "4.1.7",
+    "@resvg/resvg-js": "2.6.2",
+    "@types/bun": "^1.4.4",
+    "effect": "4.1.7",
+    "effect-oxlint": "0.4.0",
+    "geist": "1.9.2",
+    "happy-dom": "^20.14.5",
+    "oxlint": "1.85.0",
+    "oxlint-tsgolint": "7.0.2003",
+    "typescript": "7.1.0-beta",
+    "vitest": "^5.0.2"
+  },
+  "overrides": {
+    "effect": "4.1.7",
+    "@effect/platform-node-shared": "4.1.7",
+    "@oxlint/plugins": "1.92.0"
+  },
+  "packageManager": "bun@1.4.2"
+}

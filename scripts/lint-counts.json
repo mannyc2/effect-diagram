@@ -1,0 +1,30 @@
+{
+  ".oxlintrc.json": {
+    "rules": 77,
+    "findings": {
+      "effect-diagram-src(throws)": 0,
+      "eslint(max-lines-per-function)": 0,
+      "eslint(no-unused-vars)": 0,
+      "typescript(ban-ts-comment)": 0,
+      "typescript(consistent-type-assertions)": 0,
+      "typescript(no-explicit-any)": 0,
+      "typescript(no-non-null-assertion)": 0
+    }
+  },
+  ".oxlintrc.imports.json": {
+    "rules": 2,
+    "findings": {}
+  },
+  ".oxlintrc.effect.json": {
+    "rules": 116,
+    "findings": {
+      "effecttsgo(async-function)": 0,
+      "effecttsgo(extends-native-error)": 0,
+      "effecttsgo(global-date)": 0,
+      "effecttsgo(global-timers)": 0,
+      "effecttsgo(schema-number)": 0,
+      "effecttsgo(schema-sync)": 0,
+      "effecttsgo(strict-boolean-expressions)": 0
+    }
+  }
+}

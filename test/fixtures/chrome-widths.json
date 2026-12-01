@@ -1,0 +1,805 @@
+{
+ "chrome": "Google Chrome 157.0.8103.39",
+ "size": 14,
+ "regular": [
+  {
+   "label": "Faheem Akram",
+   "canvas": 96.18,
+   "span": 96.188
+  },
+  {
+   "label": "LabelsBank.com",
+   "canvas": 106.064,
+   "span": 106.078
+  },
+  {
+   "label": "Crypto exchange wallet",
+   "canvas": 150.766,
+   "span": 150.781
+  },
+  {
+   "label": "Bank account",
+   "canvas": 88.508,
+   "span": 88.516
+  },
+  {
+   "label": "In Pakistan",
+   "canvas": 70.728,
+   "span": 70.734
+  },
+  {
+   "label": "The website",
+   "canvas": 76.748,
+   "span": 76.75
+  },
+  {
+   "label": "Charged",
+   "canvas": 54.488,
+   "span": 54.5
+  },
+  {
+   "label": "owns",
+   "canvas": 34.048,
+   "span": 34.063
+  },
+  {
+   "label": "held",
+   "canvas": 27.734,
+   "span": 27.734
+  },
+  {
+   "label": "Shipper",
+   "canvas": 50.078,
+   "span": 50.078
+  },
+  {
+   "label": "pays $2 a label",
+   "canvas": 96.936,
+   "span": 96.938
+  },
+  {
+   "label": "? pays USPS how much",
+   "canvas": 151.438,
+   "span": 151.453
+  },
+  {
+   "label": "Postage paid",
+   "canvas": 83.552,
+   "span": 83.563
+  },
+  {
+   "label": "Intelligent Mail barcode",
+   "canvas": 149.912,
+   "span": 149.922
+  },
+  {
+   "label": "Package Tracking Record",
+   "canvas": 161.896,
+   "span": 161.906
+  },
+  {
+   "label": "Is it valid?",
+   "canvas": 63.952,
+   "span": 63.953
+  },
+  {
+   "label": "Yes",
+   "canvas": 22.078,
+   "span": 22.078
+  },
+  {
+   "label": "No",
+   "canvas": 18.284,
+   "span": 18.297
+  },
+  {
+   "label": "Start",
+   "canvas": 31.724,
+   "span": 31.734
+  },
+  {
+   "label": "End",
+   "canvas": 24.738,
+   "span": 24.75
+  },
+  {
+   "label": "Wave",
+   "canvas": 34.986,
+   "span": 35
+  },
+  {
+   "label": "AVATAR",
+   "canvas": 48.762,
+   "span": 48.766
+  },
+  {
+   "label": "Toyota Yaris",
+   "canvas": 75.922,
+   "span": 75.938
+  },
+  {
+   "label": "WAVY LAVA",
+   "canvas": 73.43,
+   "span": 73.438
+  },
+  {
+   "label": "Type checks",
+   "canvas": 79.282,
+   "span": 79.297
+  },
+  {
+   "label": "Your account",
+   "canvas": 83.454,
+   "span": 83.469
+  },
+  {
+   "label": "Tracking number 9400 1000 0000 0000 0000 00",
+   "canvas": 328.174,
+   "span": 328.188
+  },
+  {
+   "label": "eVS® manifest",
+   "canvas": 93.002,
+   "span": 93.016
+  },
+  {
+   "label": "PC Postage",
+   "canvas": 74.76,
+   "span": 74.766
+  },
+  {
+   "label": "Refund request",
+   "canvas": 98.812,
+   "span": 98.813
+  },
+  {
+   "label": "Revenue assurance",
+   "canvas": 124.474,
+   "span": 124.484
+  },
+  {
+   "label": "Short-paid",
+   "canvas": 68.11,
+   "span": 68.125
+  },
+  {
+   "label": "“Quoted” — and dashed",
+   "canvas": 151.508,
+   "span": 151.516
+  },
+  {
+   "label": "Lorem ipsum dolor sit amet",
+   "canvas": 174.51,
+   "span": 174.516
+  },
+  {
+   "label": "A → B",
+   "canvas": 38.402,
+   "span": 38.406
+  },
+  {
+   "label": "Sent ← Received",
+   "canvas": 108.094,
+   "span": 108.109
+  },
+  {
+   "label": "↑ up ↓ down",
+   "canvas": 81.942,
+   "span": 81.953
+  },
+  {
+   "label": "1,234.56",
+   "canvas": 53.368,
+   "span": 53.375
+  },
+  {
+   "label": "(optional)",
+   "canvas": 59.192,
+   "span": 59.203
+  },
+  {
+   "label": "Café au lait",
+   "canvas": 72.38,
+   "span": 72.391
+  },
+  {
+   "label": "Œuvre & co.",
+   "canvas": 76.79,
+   "span": 76.797
+  },
+  {
+   "label": "user@example.com",
+   "canvas": 125.384,
+   "span": 125.391
+  },
+  {
+   "label": "x = f(y)",
+   "canvas": 43.47,
+   "span": 43.484
+  },
+  {
+   "label": "Hard to reach",
+   "canvas": 86.786,
+   "span": 86.797
+  },
+  {
+   "label": "Process data",
+   "canvas": 82.992,
+   "span": 83
+  },
+  {
+   "label": "Decision",
+   "canvas": 54.838,
+   "span": 54.844
+  },
+  {
+   "label": "Database",
+   "canvas": 60.83,
+   "span": 60.844
+  },
+  {
+   "label": "Christmas",
+   "canvas": 65.352,
+   "span": 65.359
+  },
+  {
+   "label": "Go shopping",
+   "canvas": 80.612,
+   "span": 80.625
+  },
+  {
+   "label": "Let me think",
+   "canvas": 80.584,
+   "span": 80.594
+  },
+  {
+   "label": "Laptop",
+   "canvas": 45.164,
+   "span": 45.172
+  },
+  {
+   "label": "iPhone",
+   "canvas": 43.624,
+   "span": 43.625
+  },
+  {
+   "label": "Car",
+   "canvas": 22.75,
+   "span": 22.75
+  }
+ ],
+ "bold": [
+  {
+   "label": "Faheem Akram",
+   "canvas": 99.955,
+   "span": 99.969
+  },
+  {
+   "label": "LabelsBank.com",
+   "canvas": 111.082,
+   "span": 111.094
+  },
+  {
+   "label": "Crypto exchange wallet",
+   "canvas": 158.282,
+   "span": 158.297
+  },
+  {
+   "label": "Bank account",
+   "canvas": 92.63,
+   "span": 92.641
+  },
+  {
+   "label": "In Pakistan",
+   "canvas": 74.301,
+   "span": 74.313
+  },
+  {
+   "label": "The website",
+   "canvas": 80.663,
+   "span": 80.672
+  },
+  {
+   "label": "Charged",
+   "canvas": 56.918,
+   "span": 56.922
+  },
+  {
+   "label": "owns",
+   "canvas": 35.465,
+   "span": 35.469
+  },
+  {
+   "label": "held",
+   "canvas": 29.173,
+   "span": 29.188
+  },
+  {
+   "label": "Shipper",
+   "canvas": 52.615,
+   "span": 52.625
+  },
+  {
+   "label": "pays $2 a label",
+   "canvas": 100.946,
+   "span": 100.953
+  },
+  {
+   "label": "? pays USPS how much",
+   "canvas": 155.672,
+   "span": 155.672
+  },
+  {
+   "label": "Postage paid",
+   "canvas": 87.539,
+   "span": 87.547
+  },
+  {
+   "label": "Intelligent Mail barcode",
+   "canvas": 158.245,
+   "span": 158.25
+  },
+  {
+   "label": "Package Tracking Record",
+   "canvas": 169.753,
+   "span": 169.766
+  },
+  {
+   "label": "Is it valid?",
+   "canvas": 67.687,
+   "span": 67.688
+  },
+  {
+   "label": "Yes",
+   "canvas": 23.472,
+   "span": 23.484
+  },
+  {
+   "label": "No",
+   "canvas": 18.771,
+   "span": 18.781
+  },
+  {
+   "label": "Start",
+   "canvas": 34.171,
+   "span": 34.172
+  },
+  {
+   "label": "End",
+   "canvas": 25.544,
+   "span": 25.547
+  },
+  {
+   "label": "Wave",
+   "canvas": 36.862,
+   "span": 36.875
+  },
+  {
+   "label": "AVATAR",
+   "canvas": 51.366,
+   "span": 51.375
+  },
+  {
+   "label": "Toyota Yaris",
+   "canvas": 80.486,
+   "span": 80.5
+  },
+  {
+   "label": "WAVY LAVA",
+   "canvas": 77.07,
+   "span": 77.078
+  },
+  {
+   "label": "Type checks",
+   "canvas": 83.393,
+   "span": 83.406
+  },
+  {
+   "label": "Your account",
+   "canvas": 87.789,
+   "span": 87.797
+  },
+  {
+   "label": "Tracking number 9400 1000 0000 0000 0000 00",
+   "canvas": 338.82,
+   "span": 338.828
+  },
+  {
+   "label": "eVS® manifest",
+   "canvas": 97.438,
+   "span": 97.453
+  },
+  {
+   "label": "PC Postage",
+   "canvas": 77.784,
+   "span": 77.797
+  },
+  {
+   "label": "Refund request",
+   "canvas": 103.533,
+   "span": 103.547
+  },
+  {
+   "label": "Revenue assurance",
+   "canvas": 130.601,
+   "span": 130.609
+  },
+  {
+   "label": "Short-paid",
+   "canvas": 71.666,
+   "span": 71.672
+  },
+  {
+   "label": "“Quoted” — and dashed",
+   "canvas": 158.402,
+   "span": 158.406
+  },
+  {
+   "label": "Lorem ipsum dolor sit amet",
+   "canvas": 182.053,
+   "span": 182.063
+  },
+  {
+   "label": "A → B",
+   "canvas": 39.137,
+   "span": 39.141
+  },
+  {
+   "label": "Sent ← Received",
+   "canvas": 112.862,
+   "span": 112.875
+  },
+  {
+   "label": "↑ up ↓ down",
+   "canvas": 83.219,
+   "span": 83.234
+  },
+  {
+   "label": "1,234.56",
+   "canvas": 56.387,
+   "span": 56.391
+  },
+  {
+   "label": "(optional)",
+   "canvas": 63.303,
+   "span": 63.313
+  },
+  {
+   "label": "Café au lait",
+   "canvas": 76.088,
+   "span": 76.094
+  },
+  {
+   "label": "Œuvre & co.",
+   "canvas": 80.559,
+   "span": 80.563
+  },
+  {
+   "label": "user@example.com",
+   "canvas": 131.623,
+   "span": 131.625
+  },
+  {
+   "label": "x = f(y)",
+   "canvas": 45.632,
+   "span": 45.641
+  },
+  {
+   "label": "Hard to reach",
+   "canvas": 90.516,
+   "span": 90.531
+  },
+  {
+   "label": "Process data",
+   "canvas": 87.444,
+   "span": 87.453
+  },
+  {
+   "label": "Decision",
+   "canvas": 57.728,
+   "span": 57.734
+  },
+  {
+   "label": "Database",
+   "canvas": 63.877,
+   "span": 63.891
+  },
+  {
+   "label": "Christmas",
+   "canvas": 68.695,
+   "span": 68.703
+  },
+  {
+   "label": "Go shopping",
+   "canvas": 84.056,
+   "span": 84.063
+  },
+  {
+   "label": "Let me think",
+   "canvas": 83.894,
+   "span": 83.906
+  },
+  {
+   "label": "Laptop",
+   "canvas": 47.382,
+   "span": 47.391
+  },
+  {
+   "label": "iPhone",
+   "canvas": 45.601,
+   "span": 45.609
+  },
+  {
+   "label": "Car",
+   "canvas": 23.859,
+   "span": 23.859
+  }
+ ],
+ "mono": [
+  {
+   "label": "Faheem Akram",
+   "canvas": 100.8,
+   "span": 100.813
+  },
+  {
+   "label": "LabelsBank.com",
+   "canvas": 117.6,
+   "span": 117.609
+  },
+  {
+   "label": "Crypto exchange wallet",
+   "canvas": 184.8,
+   "span": 184.813
+  },
+  {
+   "label": "Bank account",
+   "canvas": 100.8,
+   "span": 100.813
+  },
+  {
+   "label": "In Pakistan",
+   "canvas": 92.4,
+   "span": 92.406
+  },
+  {
+   "label": "The website",
+   "canvas": 92.4,
+   "span": 92.406
+  },
+  {
+   "label": "Charged",
+   "canvas": 58.8,
+   "span": 58.813
+  },
+  {
+   "label": "owns",
+   "canvas": 33.6,
+   "span": 33.609
+  },
+  {
+   "label": "held",
+   "canvas": 33.6,
+   "span": 33.609
+  },
+  {
+   "label": "Shipper",
+   "canvas": 58.8,
+   "span": 58.813
+  },
+  {
+   "label": "pays $2 a label",
+   "canvas": 126,
+   "span": 126
+  },
+  {
+   "label": "? pays USPS how much",
+   "canvas": 168,
+   "span": 168
+  },
+  {
+   "label": "Postage paid",
+   "canvas": 100.8,
+   "span": 100.813
+  },
+  {
+   "label": "Intelligent Mail barcode",
+   "canvas": 201.6,
+   "span": 201.609
+  },
+  {
+   "label": "Package Tracking Record",
+   "canvas": 193.2,
+   "span": 193.203
+  },
+  {
+   "label": "Is it valid?",
+   "canvas": 100.8,
+   "span": 100.813
+  },
+  {
+   "label": "Yes",
+   "canvas": 25.2,
+   "span": 25.203
+  },
+  {
+   "label": "No",
+   "canvas": 16.8,
+   "span": 16.813
+  },
+  {
+   "label": "Start",
+   "canvas": 42,
+   "span": 42
+  },
+  {
+   "label": "End",
+   "canvas": 25.2,
+   "span": 25.203
+  },
+  {
+   "label": "Wave",
+   "canvas": 33.6,
+   "span": 33.609
+  },
+  {
+   "label": "AVATAR",
+   "canvas": 50.4,
+   "span": 50.406
+  },
+  {
+   "label": "Toyota Yaris",
+   "canvas": 100.8,
+   "span": 100.813
+  },
+  {
+   "label": "WAVY LAVA",
+   "canvas": 75.6,
+   "span": 75.609
+  },
+  {
+   "label": "Type checks",
+   "canvas": 92.4,
+   "span": 92.406
+  },
+  {
+   "label": "Your account",
+   "canvas": 100.8,
+   "span": 100.813
+  },
+  {
+   "label": "Tracking number 9400 1000 0000 0000 0000 00",
+   "canvas": 361.2,
+   "span": 361.203
+  },
+  {
+   "label": "eVS® manifest",
+   "canvas": 109.2,
+   "span": 109.203
+  },
+  {
+   "label": "PC Postage",
+   "canvas": 84,
+   "span": 84
+  },
+  {
+   "label": "Refund request",
+   "canvas": 117.6,
+   "span": 117.609
+  },
+  {
+   "label": "Revenue assurance",
+   "canvas": 142.8,
+   "span": 142.813
+  },
+  {
+   "label": "Short-paid",
+   "canvas": 84,
+   "span": 84
+  },
+  {
+   "label": "“Quoted” — and dashed",
+   "canvas": 176.4,
+   "span": 176.406
+  },
+  {
+   "label": "Lorem ipsum dolor sit amet",
+   "canvas": 218.4,
+   "span": 218.406
+  },
+  {
+   "label": "A → B",
+   "canvas": 42.029,
+   "span": 42.031
+  },
+  {
+   "label": "Sent ← Received",
+   "canvas": 126.029,
+   "span": 126.031
+  },
+  {
+   "label": "↑ up ↓ down",
+   "canvas": 92.4,
+   "span": 92.406
+  },
+  {
+   "label": "1,234.56",
+   "canvas": 67.2,
+   "span": 67.203
+  },
+  {
+   "label": "(optional)",
+   "canvas": 84,
+   "span": 84
+  },
+  {
+   "label": "Café au lait",
+   "canvas": 100.8,
+   "span": 100.813
+  },
+  {
+   "label": "Œuvre & co.",
+   "canvas": 92.4,
+   "span": 92.406
+  },
+  {
+   "label": "user@example.com",
+   "canvas": 134.4,
+   "span": 134.406
+  },
+  {
+   "label": "x = f(y)",
+   "canvas": 67.2,
+   "span": 67.203
+  },
+  {
+   "label": "Hard to reach",
+   "canvas": 109.2,
+   "span": 109.203
+  },
+  {
+   "label": "Process data",
+   "canvas": 100.8,
+   "span": 100.813
+  },
+  {
+   "label": "Decision",
+   "canvas": 67.2,
+   "span": 67.203
+  },
+  {
+   "label": "Database",
+   "canvas": 67.2,
+   "span": 67.203
+  },
+  {
+   "label": "Christmas",
+   "canvas": 75.6,
+   "span": 75.609
+  },
+  {
+   "label": "Go shopping",
+   "canvas": 92.4,
+   "span": 92.406
+  },
+  {
+   "label": "Let me think",
+   "canvas": 100.8,
+   "span": 100.813
+  },
+  {
+   "label": "Laptop",
+   "canvas": 50.4,
+   "span": 50.406
+  },
+  {
+   "label": "iPhone",
+   "canvas": 50.4,
+   "span": 50.406
+  },
+  {
+   "label": "Car",
+   "canvas": 25.2,
+   "span": 25.203
+  }
+ ]
+}

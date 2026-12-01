@@ -1,0 +1,44 @@
+{
+  "$schema": "./node_modules/@effect/tsgo/oxlint-schema.json",
+  // Every rule @effect/tsgo writes: its six presets together, 119 rules, with strict.json last so its errors aren't downgraded to warnings. scripts/lint.ts holds each rule's findings.
+  "extends": [
+    "./node_modules/@effect/tsgo/oxlint-presets/style.json",
+    "./node_modules/@effect/tsgo/oxlint-presets/effect-native.json",
+    "./node_modules/@effect/tsgo/oxlint-presets/antipattern.json",
+    "./node_modules/@effect/tsgo/oxlint-presets/correctness.json",
+    "./node_modules/@effect/tsgo/oxlint-presets/maintainers.json",
+    "./node_modules/@effect/tsgo/oxlint-presets/strict.json"
+  ],
+  "categories": {
+    "correctness": "off"
+  },
+  "rules": {
+    // The library is written with modules Effect 4 marks unstable: effect/Graph under every checked diagram, effect/encoding's
+    // readers for YAML, TOML and JSON5, and the command line and MCP modules. A finding for each use says no more than that.
+    "effecttsgo/unstable-api-usage": "off",
+    // A Checked diagram holds a DirectedGraph of effect/Graph, so every export that takes or gives one is a finding.
+    // Whether Checked hides its graph is a question for the public API, to settle before the package is published.
+    "effecttsgo/api-stability-leak": "off",
+    // Asks every exported function of two parameters or more for a second, data-last form. Whether the library takes that style is the user's to say.
+    "effecttsgo/missing-pipeable-signature": "off"
+  },
+  "overrides": [
+    {
+      // Effect UI's board. Effect UI is 0.0.0 and marks each of its APIs experimental, and the entry says it is
+      // unstable while it is, pinned to one snapshot of it (the root package.json's catalog). A finding for each use
+      // says no more than that.
+      "files": ["src/ui/**"],
+      "rules": {
+        "effecttsgo/experimental-api-usage": "off"
+      }
+    },
+    {
+      // The two commands' entry points, where a program is given its platform. The rule says an entry point is where
+      // Effect.provide with a Layer belongs, and that it can't tell one by itself.
+      "files": ["src/cli/main.ts", "src/cli/mcp/main.ts"],
+      "rules": {
+        "effecttsgo/strict-effect-provide": "off"
+      }
+    }
+  ]
+}

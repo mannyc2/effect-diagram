@@ -140,29 +140,33 @@ export const make: {
 export const isDiagram = (u: unknown): u is Any =>
   (typeof u === "object" || typeof u === "function") && u !== null && TypeId in u && u[TypeId] === TypeId
 
-type Budget = { readonly budget?: Partial<Kernel.Limits> | undefined }
-
 /** Field and reference problems in one round, each with its pointer and fix; past `maxParts` it fails `too-large`. */
-export const check =
-  <M, E>(self: Diagram<M, E>) => (input: unknown, options?: Budget): Result.Result<M, Problem.DiagramError> =>
-    Check.check(self, input, options?.budget)
+export const check = <M, E>(self: Diagram<M, E>) =>
+(
+  input: unknown,
+  options?: { readonly budget?: Partial<Kernel.Limits> | undefined }
+): Result.Result<M, Problem.DiagramError> => Check.check(self, input, options?.budget)
 
 /** Every problem in unknown input, warnings included; past `maxParts` it reports `too-large` and checks no further. */
-export const problems =
-  <M, E>(self: Diagram<M, E>) => (input: unknown, options?: Budget): ReadonlyArray<Problem.Problem> => {
-    const found = Check.problems(self, input, options?.budget)
-    const model = found.model
-    return model === undefined ? found.problems : [...found.problems, ...self.lint.flatMap((lint) => lint(model))]
-  }
+export const problems = <M, E>(self: Diagram<M, E>) =>
+(
+  input: unknown,
+  options?: { readonly budget?: Partial<Kernel.Limits> | undefined }
+): ReadonlyArray<Problem.Problem> => {
+  const found = Check.problems(self, input, options?.budget)
+  const model = found.model
+  return model === undefined ? found.problems : [...found.problems, ...self.lint.flatMap((lint) => lint(model))]
+}
 
 /**
  * The largest drawable model in unknown input: certain fixes applied (a dangling edge removed, a duplicate id
  * renamed), every problem kept; past `maxParts` it keeps the first `maxParts` parts in document order and reports
  * `too-large`. Agents and editors see the picture and the problems together (d4).
  */
-export const salvage = <M, E>(self: Diagram<M, E>) =>
-(input: unknown, options?: Budget): {
-  readonly model: M
-  readonly applied: Patch.Patch
-  readonly problems: ReadonlyArray<Problem.Problem>
-} => Check.salvage(self, input, options?.budget, self.guide.example)
+export const salvage =
+  <M, E>(self: Diagram<M, E>) =>
+  (input: unknown, options?: { readonly budget?: Partial<Kernel.Limits> | undefined }): {
+    readonly model: M
+    readonly applied: Patch.Patch
+    readonly problems: ReadonlyArray<Problem.Problem>
+  } => Check.salvage(self, input, options?.budget, self.guide.example)

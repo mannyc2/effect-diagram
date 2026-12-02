@@ -4,10 +4,982 @@
 
 ```ts
 
+import * as Arbitrary from 'effect/Arbitrary';
+import * as Context_2 from 'effect/Context';
+import * as Effect from 'effect/Effect';
+import * as ErrorReporter from 'effect/ErrorReporter';
+import * as Layer from 'effect/Layer';
+import * as Optic from 'effect/Optic';
+import * as Option_2 from 'effect/Option';
+import * as Reducer from 'effect/Reducer';
+import * as Result from 'effect/Result';
+import * as Schema from 'effect/Schema';
+import type * as SchemaAST from 'effect/SchemaAST';
+import * as Stream from 'effect/Stream';
+import { YieldableError } from 'effect/Cause';
+
+// @public
+const acyclic: (collection: string, field: string) => SchemaAST.Filter<unknown>;
+
+// @public (undocumented)
+type Any = Diagram_4<any, any>;
+
+// @public
+const apply: <M, E>(diagram: Diagram_3.Diagram<M, E>) => {
+    (patch: Patch_4): (model: M) => Result.Result<M, Problem_2.DiagramError>;
+    (model: M, patch: Patch_4): Result.Result<M, Problem_2.DiagramError>;
+};
+
+// @public
+const applyUnknown: <M, E>(diagram: Diagram_3.Diagram<M, E>) => (input: unknown, patch: Patch_4, options?: {
+    readonly budget?: Partial<Kernel_2.Limits> | undefined;
+}) => Result.Result<M, Problem_2.DiagramError>;
+
+// @public
+const arbitrary: <M, E>(diagram: Diagram_3.Diagram<M, E>) => Arbitrary.Arbitrary<M>;
+
+// @public
+const at: <M, E, K extends Collections<M>>(diagram: Diagram_3.Diagram<M, E>, collection: K, id: string) => Optic.Optional<M, ElementOf<M, K>>;
+
+// @public
+const best_2: <Out>(runs: ReadonlyArray<Plain.Run<Out>>, score: (out: Out) => number) => Plain.Run<Out>;
+
+// @public
+interface Box {
+    // (undocumented)
+    readonly ascent: number;
+    // (undocumented)
+    readonly height: number;
+    // (undocumented)
+    readonly lines: ReadonlyArray<string>;
+    // (undocumented)
+    readonly truncated: boolean;
+    // (undocumented)
+    readonly width: number;
+    readonly widths: ReadonlyArray<number>;
+}
+
+// @public (undocumented)
+class Budget extends /*#__PURE__*/ Budget_base {
+}
+
+// @public
+interface Catalog {
+    // (undocumented)
+    readonly collections: ReadonlyArray<Collection>;
+    // (undocumented)
+    readonly refs: ReadonlyArray<RefSite>;
+}
+
+// @public
+const catalog: (schema: Schema.Top) => Catalog;
+
+// @public
+const check: <M, E>(self: Diagram_4<M, E>) => (input: unknown, options?: Budget_2) => Result.Result<M, Problem_2.DiagramError>;
+
+// @public
+type Code = "duplicate-id" | "dangling-ref" | "wrong-value" | "missing-field" | "unknown-field" | "cycle" | "too-large" | "syntax" | "unsupported" | "lossy" | "unhonored" | "unmet" | "clash" | "pin-against-flow" | "unknown-engine" | "form-changed" | "wrapped" | "too-narrow" | "text-floor" | "scrolls" | "omitted" | "overflow" | "moved-label" | "thinned-ticks" | "low-contrast" | "small-text" | "series-too-close" | "unknown-shape" | "unknown-marker" | "overlap" | "small-target";
+
+// @public
+interface CodeInfo {
+    // (undocumented)
+    readonly code: Code;
+    readonly fix?: string | undefined;
+    // (undocumented)
+    readonly severity: Severity;
+    // (undocumented)
+    readonly summary: string;
+}
+
+// @public
+const codes: ReadonlyArray<CodeInfo>;
+
+// @public
+const CodeSchema: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
+
+// @public
+interface Collection {
+    // (undocumented)
+    readonly id: string;
+    // (undocumented)
+    readonly key: string;
+    // (undocumented)
+    readonly label: string | undefined;
+    // (undocumented)
+    readonly order: boolean;
+    // (undocumented)
+    readonly role: Role;
+}
+
+// @public
+const collection: <S extends Schema.Top>(item: S, options: {
+    readonly role: Role;
+    readonly id?: string | undefined;
+    readonly label?: string | undefined;
+    readonly order?: boolean | undefined;
+}) => Schema.$Array<S>;
+
+// @public
+interface CollectionAnnotation {
+    readonly id: string;
+    readonly label?: string | undefined;
+    readonly order?: boolean | undefined;
+    // (undocumented)
+    readonly role: Role;
+}
+
+// @public
+type Collections<M> = {
+    readonly [K in keyof M]-?: NonNullable<M[K]> extends ReadonlyArray<infer A> ? A extends object ? K : never : never;
+}[keyof M] & string;
+
+// @public
+const combine: {
+    (that: Patch_4): (self: Patch_4) => Patch_4;
+    (self: Patch_4, that: Patch_4): Patch_4;
+};
+
+// @public
+interface Context {
+    readonly engines: ReadonlyArray<Layout_2.Engine>;
+    readonly look: Look_2.Look;
+    // (undocumented)
+    readonly measure: Text_3.Measure;
+    readonly previous: Scene_2.Scene | undefined;
+    readonly settings: Layout_2.Settings;
+    readonly width: number | undefined;
+}
+
+declare namespace Diagram {
+    export {
+        TypeId,
+        Context,
+        Drawing,
+        Lint,
+        Guide,
+        Drawable,
+        Table,
+        Members,
+        Diagram_4 as Diagram,
+        Any,
+        Options,
+        make_3 as make,
+        isDiagram,
+        check,
+        problems,
+        salvage
+    }
+}
+
+declare namespace Diagram_2 {
+    export {
+        TypeId,
+        Context,
+        Drawing,
+        Lint,
+        Guide,
+        Drawable,
+        Table,
+        Members,
+        Diagram_4 as Diagram,
+        Any,
+        Options,
+        make_3 as make,
+        isDiagram,
+        check,
+        problems,
+        salvage
+    }
+}
+
+// @public
+interface Diagram_4<M, E = M> extends Schema.Codec<M, E>, Members<M> {
+}
+
+// @public
+class DiagramError extends /*#__PURE__*/ DiagramError_base {
+    // (undocumented)
+    readonly [ErrorReporter.ignore] = true;
+}
+
+// @public
+const diff: <M, E>(diagram: Diagram_3.Diagram<M, E>) => (before: M, after: M) => Patch_4;
+
+// @public
+const done_2: <Out>(value: Out) => Plain.Run<Out>;
+
+// @public
+interface Drawable<M> {
+    // (undocumented)
+    readonly drawing: Drawing<M>;
+    // (undocumented)
+    readonly engines: ReadonlyArray<Layout_2.Engine>;
+    // (undocumented)
+    readonly forms: ReadonlyArray<Fit_2.Form<M>>;
+    // (undocumented)
+    readonly lint?: ReadonlyArray<Lint<M>> | undefined;
+    // (undocumented)
+    readonly name: string;
+}
+
+// @public
+interface Drawing<in M> {
+    // (undocumented)
+    (model: M, context: Context): Kernel_2.Run<Scene_2.Scene>;
+}
+
+// @public
+const drawTotal: <M, E>(diagram: Diagram_3.Diagram<M, E>, options?: LawOptions) => Effect.Effect<LawResult, never, Text_3.TextMetrics>;
+
+// @public
+type ElementOf<M, K extends keyof M> = NonNullable<M[K]> extends ReadonlyArray<infer A> ? A : never;
+
+// @public (undocumented)
+const empty: Patch_4;
+
+// @public
+interface Engine {
+    // (undocumented)
+    readonly name: string;
+}
+
+declare namespace Fit {
+    export {
+        Form
+    }
+}
+
+declare namespace Fit_3 {
+    export {
+        Form
+    }
+}
+
+// @public
+const fixedMeasure: (advance?: number) => Text_3.Measure;
+
+// @public
+const fixedText: (advance?: number) => Layer.Layer<Text_3.TextMetrics>;
+
+// @public
+const fixes: (problems: Iterable<Problem_3>) => PatchSchema.Patch;
+
+// @public
+const flatMap_2: {
+    <A, B>(f: (a: A) => Plain.Run<B>): (self: Plain.Run<A>) => Plain.Run<B>;
+    <A, B>(self: Plain.Run<A>, f: (a: A) => Plain.Run<B>): Plain.Run<B>;
+};
+
+// @public
+interface Font {
+    // (undocumented)
+    readonly family: string;
+    // (undocumented)
+    readonly lineHeight?: number | undefined;
+    // (undocumented)
+    readonly size: number;
+    readonly src?: string | undefined;
+    // (undocumented)
+    readonly style?: "normal" | "italic" | undefined;
+    // (undocumented)
+    readonly weight?: number | undefined;
+}
+
+// @public (undocumented)
+class FontError extends /*#__PURE__*/ FontError_base {
+}
+
+// @public
+interface Form<in M> {
+    // (undocumented)
+    readonly name: string;
+    readonly restate?: ((model: M, width: number) => Patch_3.Patch) | undefined;
+    readonly settings?: ((model: M, width: number) => Layout_2.Settings) | undefined;
+    readonly tight?: false | undefined;
+}
+
+// @public (undocumented)
+const fromIdPointer: <M, E>(diagram: Diagram_3.Diagram<M, E>) => (model: M, pointer: string) => Option_2.Option<string>;
+
+// @public
+const fromKey: (key: string) => Option_2.Option<Ref>;
+
+// @public
+const fromPointer: <M, E>(diagram: Diagram_3.Diagram<M, E>) => (model: M, pointer: string) => Option_2.Option<Ref>;
+
+// @public
+interface Guide {
+    // (undocumented)
+    readonly avoid: string;
+    // (undocumented)
+    readonly example: unknown;
+    // (undocumented)
+    readonly use: string;
+}
+
+// @public
+const Id: Schema.String;
+
 declare namespace index {
     export {
-
+        Diagram_2 as Diagram,
+        Fit_3 as Fit,
+        Kernel_3 as Kernel,
+        Layout_3 as Layout,
+        Look_4 as Look,
+        Part_3 as Part,
+        Patch_5 as Patch,
+        Problem_4 as Problem,
+        Scene_4 as Scene,
+        Text_4 as Text
     }
+}
+
+// @public
+class Invalid extends /*#__PURE__*/ Invalid_base {
+}
+
+// @public
+const invert: <M, E>(diagram: Diagram_3.Diagram<M, E>) => (before: M, patch: Patch_4) => Patch_4;
+
+// @public (undocumented)
+const isDiagram: (u: unknown) => u is Any;
+
+// @public (undocumented)
+const isError: (problem: Problem_3) => boolean;
+
+declare namespace Kernel {
+    export {
+        Limits,
+        Run_2 as Run,
+        Budget,
+        Progress,
+        done_2 as done,
+        make_2 as make,
+        flatMap_2 as flatMap,
+        map_2 as map,
+        best_2 as best,
+        runSync,
+        run,
+        progress
+    }
+}
+
+declare namespace Kernel_3 {
+    export {
+        Limits,
+        Run_2 as Run,
+        Budget,
+        Progress,
+        done_2 as done,
+        make_2 as make,
+        flatMap_2 as flatMap,
+        map_2 as map,
+        best_2 as best,
+        runSync,
+        run,
+        progress
+    }
+}
+
+// @public
+const key: (ref: Ref) => string;
+
+// @public (undocumented)
+interface LawOptions {
+    readonly drawn?: ((part: Part_2.Ref, model: unknown) => boolean) | undefined;
+    // (undocumented)
+    readonly look?: Look_2.Look | undefined;
+    readonly models?: ReadonlyArray<unknown> | undefined;
+    // (undocumented)
+    readonly runs?: number | undefined;
+    // (undocumented)
+    readonly widths?: ReadonlyArray<number> | undefined;
+}
+
+// @public
+interface LawResult {
+    // (undocumented)
+    readonly counterexample?: unknown;
+    // (undocumented)
+    readonly law: string;
+    // (undocumented)
+    readonly message?: string | undefined;
+    // (undocumented)
+    readonly ok: boolean;
+}
+
+// @public
+const laws: <M, E>(diagram: Diagram_3.Diagram<M, E>, options?: LawOptions) => Effect.Effect<ReadonlyArray<LawResult>, never, Text_3.TextMetrics>;
+
+declare namespace Layout {
+    export {
+        Settings,
+        Engine
+    }
+}
+
+declare namespace Layout_3 {
+    export {
+        Settings,
+        Engine
+    }
+}
+
+// @public
+interface Limits {
+    // (undocumented)
+    readonly maxParts: number;
+    // (undocumented)
+    readonly maxSource: number;
+    readonly maxUnits?: number | undefined;
+    // (undocumented)
+    readonly sliceMs: number;
+}
+
+// @public
+interface Lint<in M> {
+    // (undocumented)
+    (model: M): ReadonlyArray<Problem_2.Problem>;
+}
+
+declare namespace Look {
+    export {
+        Look_3 as Look
+    }
+}
+
+// @public
+interface Look_3 {
+    // (undocumented)
+    readonly name: string;
+}
+
+declare namespace Look_4 {
+    export {
+        Look_3 as Look
+    }
+}
+
+// @public
+const make_2: <S, Out>(options: {
+    readonly init: () => S;
+    readonly step: (state: S, budget: number) => {
+        readonly units: number;
+        readonly done?: Out | undefined;
+    };
+    readonly peek?: ((state: S) => Out | undefined) | undefined;
+}) => Plain.Run<Out>;
+
+// @public (undocumented)
+const make_3: {
+    <M>(options: Options<M>): <S extends Schema.Codec<M, any>>(model: S) => S & Members<M>;
+    <S extends Schema.Codec<any, any>>(model: S, options: Options<S["Type"]>): S & Members<S["Type"]>;
+};
+
+// @public (undocumented)
+const map_2: {
+    <A, B>(f: (a: A) => B): (self: Plain.Run<A>) => Plain.Run<B>;
+    <A, B>(self: Plain.Run<A>, f: (a: A) => B): Plain.Run<B>;
+};
+
+// @public
+interface Measure {
+    // (undocumented)
+    (run: Run): Box;
+}
+
+// @public
+interface Members<M> extends Drawable<M> {
+    // (undocumented)
+    readonly [TypeId]: TypeId;
+    // (undocumented)
+    readonly catalog: Part_2.Catalog;
+    // (undocumented)
+    readonly describe: ((model: M) => string) | undefined;
+    // (undocumented)
+    readonly guide: Guide;
+    // (undocumented)
+    readonly lint: ReadonlyArray<Lint<M>>;
+    // (undocumented)
+    readonly table: Table | undefined;
+}
+
+// @public
+const Operation: Schema.Union<readonly [Schema.Struct<{
+    readonly op: Schema.Literal<"add">;
+    readonly path: Schema.String;
+    readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+    readonly description: Schema.optionalKey<Schema.String>;
+}>, Schema.Struct<{
+    readonly op: Schema.Literal<"remove">;
+    readonly path: Schema.String;
+    readonly description: Schema.optionalKey<Schema.String>;
+}>, Schema.Struct<{
+    readonly op: Schema.Literal<"replace">;
+    readonly path: Schema.String;
+    readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+    readonly description: Schema.optionalKey<Schema.String>;
+}>]>;
+
+// @public (undocumented)
+type Operation = typeof Operation.Type;
+
+// @public
+interface Options<M> {
+    // (undocumented)
+    readonly describe?: ((model: M) => string) | undefined;
+    // (undocumented)
+    readonly drawing: Drawing<M>;
+    readonly engines?: ReadonlyArray<Layout_2.Engine> | undefined;
+    readonly forms?: ReadonlyArray<Fit_2.Form<M>> | undefined;
+    // (undocumented)
+    readonly guide: {
+        readonly use: string;
+        readonly avoid: string;
+        readonly example: M;
+    };
+    // (undocumented)
+    readonly lint?: ReadonlyArray<Lint<M>> | undefined;
+    // (undocumented)
+    readonly name: string;
+    readonly table?: Table | undefined;
+}
+
+declare namespace Part {
+    export {
+        Role,
+        CollectionAnnotation,
+        RefAnnotation,
+        Id,
+        collection,
+        ref,
+        acyclic,
+        Collection,
+        RefSite,
+        Catalog,
+        catalog,
+        Ref,
+        key,
+        fromKey,
+        Collections,
+        ElementOf,
+        at,
+        toIdPointer,
+        fromIdPointer,
+        fromPointer,
+        Test,
+        Select,
+        select
+    }
+}
+
+declare namespace Part_3 {
+    export {
+        Role,
+        CollectionAnnotation,
+        RefAnnotation,
+        Id,
+        collection,
+        ref,
+        acyclic,
+        Collection,
+        RefSite,
+        Catalog,
+        catalog,
+        Ref,
+        key,
+        fromKey,
+        Collections,
+        ElementOf,
+        at,
+        toIdPointer,
+        fromIdPointer,
+        fromPointer,
+        Test,
+        Select,
+        select
+    }
+}
+
+declare namespace Patch {
+    export {
+        Operation,
+        Patch_2 as Patch,
+        empty,
+        combine,
+        ReducerConcat,
+        apply,
+        applyUnknown,
+        diff,
+        invert,
+        rename,
+        remove,
+        resolve
+    }
+}
+
+// @public
+const Patch_2: Schema.$Array<Schema.Union<readonly [Schema.Struct<{
+    readonly op: Schema.Literal<"add">;
+    readonly path: Schema.String;
+    readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+    readonly description: Schema.optionalKey<Schema.String>;
+}>, Schema.Struct<{
+    readonly op: Schema.Literal<"remove">;
+    readonly path: Schema.String;
+    readonly description: Schema.optionalKey<Schema.String>;
+}>, Schema.Struct<{
+    readonly op: Schema.Literal<"replace">;
+    readonly path: Schema.String;
+    readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+    readonly description: Schema.optionalKey<Schema.String>;
+}>]>>;
+
+// @public (undocumented)
+type Patch_2 = typeof Patch_2.Type;
+
+declare namespace Patch_5 {
+    export {
+        Operation,
+        Patch_2 as Patch,
+        empty,
+        combine,
+        ReducerConcat,
+        apply,
+        applyUnknown,
+        diff,
+        invert,
+        rename,
+        remove,
+        resolve
+    }
+}
+
+// @public
+const patchInverse: <M, E>(diagram: Diagram_3.Diagram<M, E>, options?: LawOptions) => Effect.Effect<LawResult>;
+
+declare namespace Problem {
+    export {
+        Span,
+        Code,
+        CodeInfo,
+        codes,
+        CodeSchema,
+        Severity,
+        Problem_3 as Problem,
+        isError,
+        fixes,
+        Invalid,
+        Unreadable,
+        TooLarge,
+        DiagramError
+    }
+}
+
+// @public
+const Problem_3: Schema.Struct<{
+    readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
+    readonly severity: Schema.Literals<readonly ["error", "warning", "info"]>;
+    readonly at: Schema.String;
+    readonly message: Schema.String;
+    readonly expected: Schema.optionalKey<Schema.Codec<Schema.Json, Schema.Json, never, never>>;
+    readonly fix: Schema.optionalKey<Schema.$Array<Schema.Union<readonly [Schema.Struct<{
+        readonly op: Schema.Literal<"add">;
+        readonly path: Schema.String;
+        readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+        readonly description: Schema.optionalKey<Schema.String>;
+    }>, Schema.Struct<{
+        readonly op: Schema.Literal<"remove">;
+        readonly path: Schema.String;
+        readonly description: Schema.optionalKey<Schema.String>;
+    }>, Schema.Struct<{
+        readonly op: Schema.Literal<"replace">;
+        readonly path: Schema.String;
+        readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+        readonly description: Schema.optionalKey<Schema.String>;
+    }>]>>>;
+    readonly span: Schema.optionalKey<Schema.Struct<{
+        readonly line: Schema.Int;
+        readonly column: Schema.Int;
+        readonly endLine: Schema.Int;
+        readonly endColumn: Schema.Int;
+    }>>;
+    readonly related: Schema.optionalKey<Schema.$Array<Schema.String>>;
+}>;
+
+// @public (undocumented)
+type Problem_3 = typeof Problem_3.Type;
+
+declare namespace Problem_4 {
+    export {
+        Span,
+        Code,
+        CodeInfo,
+        codes,
+        CodeSchema,
+        Severity,
+        Problem_3 as Problem,
+        isError,
+        fixes,
+        Invalid,
+        Unreadable,
+        TooLarge,
+        DiagramError
+    }
+}
+
+// @public
+const problems: <M, E>(self: Diagram_4<M, E>) => (input: unknown, options?: Budget_2) => ReadonlyArray<Problem_2.Problem>;
+
+// @public (undocumented)
+type Progress<Out> = {
+    readonly _tag: "Partial";
+    readonly value: Out;
+    readonly units: number;
+} | {
+    readonly _tag: "Done";
+    readonly value: Out;
+    readonly units: number;
+};
+
+// @public
+const progress: <Out>(self: Plain.Run<Out>, name: string) => Stream.Stream<Progress<Out>, Problem_2.DiagramError>;
+
+// @public
+const ReducerConcat: Reducer.Reducer<Patch_4>;
+
+// @public
+interface Ref {
+    // (undocumented)
+    readonly collection: string;
+    // (undocumented)
+    readonly id: string;
+}
+
+// @public
+const ref: (to: string | ReadonlyArray<string>, options?: {
+    readonly end?: "from" | "to" | undefined;
+    readonly parent?: boolean | undefined;
+}) => Schema.String;
+
+// @public
+interface RefAnnotation {
+    readonly end?: "from" | "to" | undefined;
+    readonly parent?: boolean | undefined;
+    // (undocumented)
+    readonly to: string | ReadonlyArray<string>;
+}
+
+// @public
+interface RefSite {
+    // (undocumented)
+    readonly at: ReadonlyArray<string>;
+    // (undocumented)
+    readonly end: "from" | "to" | undefined;
+    // (undocumented)
+    readonly from: string;
+    readonly optional: boolean;
+    // (undocumented)
+    readonly parent: boolean;
+    // (undocumented)
+    readonly to: ReadonlyArray<string>;
+}
+
+// @public
+const remove: <M, E>(diagram: Diagram_3.Diagram<M, E>) => (model: M, part: Part_2.Ref) => Patch_4;
+
+// @public
+const rename: <M, E>(diagram: Diagram_3.Diagram<M, E>) => (model: M, part: Part_2.Ref, id: string) => Patch_4;
+
+// @public
+const resolve: <M, E>(diagram: Diagram_3.Diagram<M, E>) => (model: M, patch: Patch_4) => Result.Result<Patch_4, Problem_2.DiagramError>;
+
+// @public
+type Role = "node" | "edge" | "group" | "item" | "note";
+
+// @public
+const roundTrip: <M>(codec: Schema.Codec<M, string>, models: Arbitrary.Arbitrary<M>, options?: LawOptions) => Effect.Effect<LawResult>;
+
+// @public
+interface Run {
+    // (undocumented)
+    readonly font: Font;
+    // (undocumented)
+    readonly maxLines?: number | undefined;
+    // (undocumented)
+    readonly maxWidth?: number | undefined;
+    // (undocumented)
+    readonly text: string;
+}
+
+// @public
+const run: <Out>(self: Plain.Run<Out>, name: string) => Effect.Effect<Out, Problem_2.DiagramError>;
+
+// @public
+interface Run_2<Out> {
+    peek?(): Out | undefined;
+    // (undocumented)
+    step(budget: number): Out | undefined;
+    // (undocumented)
+    readonly units: number;
+}
+
+// @public
+const runSync: <Out>(run: Plain.Run<Out>, limits?: Partial<Plain.Limits>) => Result.Result<Out, Problem_2.Problem>;
+
+// @public
+const salvage: <M, E>(self: Diagram_4<M, E>) => (input: unknown, options?: Budget_2) => {
+    readonly model: M;
+    readonly applied: Patch_3.Patch;
+    readonly problems: ReadonlyArray<Problem_2.Problem>;
+};
+
+declare namespace Scene {
+    export {
+        Scene_3 as Scene
+    }
+}
+
+// @public
+interface Scene_3 {
+    readonly description: string;
+    // (undocumented)
+    readonly height: number;
+    readonly provisional: boolean;
+    // (undocumented)
+    readonly title: string;
+    // (undocumented)
+    readonly type: string;
+    // (undocumented)
+    readonly width: number;
+}
+
+declare namespace Scene_4 {
+    export {
+        Scene_3 as Scene
+    }
+}
+
+// @public
+const Select: Schema.Struct<{
+    readonly type: Schema.optionalKey<Schema.String>;
+    readonly collection: Schema.optionalKey<Schema.String>;
+    readonly role: Schema.optionalKey<Schema.String>;
+    readonly ids: Schema.optionalKey<Schema.$Array<Schema.String>>;
+    readonly class: Schema.optionalKey<Schema.String>;
+    readonly where: Schema.optionalKey<Schema.$Record<Schema.String, Schema.Union<readonly [Schema.Struct<{
+        readonly is: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+    }>, Schema.Struct<{
+        readonly in: Schema.$Array<Schema.Codec<Schema.Json, Schema.Json, never, never>>;
+    }>, Schema.Struct<{
+        readonly from: Schema.optionalKey<Schema.Finite>;
+        readonly to: Schema.optionalKey<Schema.Finite>;
+    }>]>>>;
+    readonly state: Schema.optionalKey<Schema.String>;
+}>;
+
+// @public (undocumented)
+type Select = typeof Select.Type;
+
+// @public
+const select: <M, E>(diagram: Diagram_3.Diagram<M, E>) => (model: M, selector: Select) => ReadonlyArray<Ref>;
+
+// @public
+interface Settings {
+    // (undocumented)
+    readonly engine?: string | undefined;
+    readonly forms?: ReadonlyArray<string> | undefined;
+}
+
+// @public (undocumented)
+const Severity: Schema.Literals<readonly ["error", "warning", "info"]>;
+
+// @public (undocumented)
+type Severity = typeof Severity.Type;
+
+// @public
+const Span: Schema.Struct<{
+    readonly line: Schema.Int;
+    readonly column: Schema.Int;
+    readonly endLine: Schema.Int;
+    readonly endColumn: Schema.Int;
+}>;
+
+// @public (undocumented)
+type Span = typeof Span.Type;
+
+// @public
+interface Table {
+    // (undocumented)
+    (header: ReadonlyArray<string>, rows: ReadonlyArray<ReadonlyArray<string>>): unknown;
+}
+
+// @public
+const Test: Schema.Union<readonly [Schema.Struct<{
+    readonly is: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+}>, Schema.Struct<{
+    readonly in: Schema.$Array<Schema.Codec<Schema.Json, Schema.Json, never, never>>;
+}>, Schema.Struct<{
+    readonly from: Schema.optionalKey<Schema.Finite>;
+    readonly to: Schema.optionalKey<Schema.Finite>;
+}>]>;
+
+declare namespace testing {
+    export {
+        fixedMeasure,
+        fixedText,
+        arbitrary,
+        LawOptions,
+        LawResult,
+        drawTotal,
+        roundTrip,
+        patchInverse,
+        laws
+    }
+}
+
+declare namespace Text_2 {
+    export {
+        Font,
+        Run,
+        Box,
+        Measure,
+        FontError,
+        TextMetrics_2 as TextMetrics
+    }
+}
+
+declare namespace Text_4 {
+    export {
+        Font,
+        Run,
+        Box,
+        Measure,
+        FontError,
+        TextMetrics_2 as TextMetrics
+    }
+}
+
+// @public
+class TextMetrics_2 extends /*#__PURE__*/ TextMetrics_base {
+}
+
+// @public
+const toIdPointer: <M, E>(diagram: Diagram_3.Diagram<M, E>) => (model: M, pointer: string) => string;
+
+// @public
+class TooLarge extends /*#__PURE__*/ TooLarge_base {
+}
+
+// @public (undocumented)
+const TypeId: "~effect-diagram/Diagram";
+
+// @public (undocumented)
+type TypeId = typeof TypeId;
+
+// @public
+class Unreadable extends /*#__PURE__*/ Unreadable_base {
 }
 
 // (No @packageDocumentation comment for this package)

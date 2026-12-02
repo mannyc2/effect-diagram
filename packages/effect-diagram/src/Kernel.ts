@@ -92,9 +92,9 @@ const slices = <Out>(run: Plain.Run<Out>, budget: Plain.Limits) => {
 }
 
 /** Runs in slices of about `sliceMs`, yielding between them: an interrupt lands within one slice. */
-export const run = <Out>(self: Plain.Run<Out>, name: string): Effect.Effect<Out, Problem.DiagramError> =>
+export const run = <Out>(run: Plain.Run<Out>, name: string): Effect.Effect<Out, Problem.DiagramError> =>
   Effect.flatMap(Budget, (budget) => {
-    const next = slices(self, budget)
+    const next = slices(run, budget)
     const loop: Effect.Effect<Out, Problem.DiagramError> = Effect.suspend(() => {
       const r = next()
       if (r === undefined) return Effect.andThen(Effect.yieldNow, loop)
@@ -104,9 +104,9 @@ export const run = <Out>(self: Plain.Run<Out>, name: string): Effect.Effect<Out,
   }).pipe(Effect.withSpan(name))
 
 /** Like `run`, and emits the best output after each slice that changed it, then the final one. */
-export const progress = <Out>(self: Plain.Run<Out>, name: string): Stream.Stream<Progress<Out>, Problem.DiagramError> =>
+export const progress = <Out>(run: Plain.Run<Out>, name: string): Stream.Stream<Progress<Out>, Problem.DiagramError> =>
   Stream.unwrap(Effect.map(Budget, (budget) => {
-    const next = slices(self, budget)
+    const next = slices(run, budget)
     let last: Out | undefined
     let finished = false
     const pull: Effect.Effect<readonly [Progress<Out>, void] | undefined, Problem.DiagramError> = Effect.suspend(() => {
@@ -115,12 +115,12 @@ export const progress = <Out>(self: Plain.Run<Out>, name: string): Stream.Stream
       if (r !== undefined && "error" in r) return Effect.fail(r.error)
       if (r !== undefined) {
         finished = true
-        return Effect.succeed([{ _tag: "Done", value: r.value, units: self.units }, undefined] as const)
+        return Effect.succeed([{ _tag: "Done", value: r.value, units: run.units }, undefined] as const)
       }
-      const peeked = self.peek?.()
+      const peeked = run.peek?.()
       if (peeked === undefined || peeked === last) return Effect.andThen(Effect.yieldNow, pull)
       last = peeked
-      return Effect.as(Effect.yieldNow, [{ _tag: "Partial", value: peeked, units: self.units }, undefined] as const)
+      return Effect.as(Effect.yieldNow, [{ _tag: "Partial", value: peeked, units: run.units }, undefined] as const)
     })
     return Stream.unfold(undefined, () => pull)
   })).pipe(Stream.withSpan(name))

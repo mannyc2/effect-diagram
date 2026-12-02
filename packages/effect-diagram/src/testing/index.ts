@@ -82,7 +82,8 @@ const connect = <M, E>(diagram: Diagram.Diagram<M, E>, doc: unknown): unknown =>
 }
 
 /**
- * Random valid models of a type: the Schema draws a model, its own fixes connect it, and only checked models stay.
+ * Random valid models of a type, with references that resolve, from the catalog: the Schema draws a model, the
+ * checker's own fixes connect its references, and only models that check stay.
  * @stability unstable
  */
 export const arbitrary = <M, E>(diagram: Diagram.Diagram<M, E>): Arbitrary.Arbitrary<M> =>

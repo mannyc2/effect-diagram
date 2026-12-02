@@ -88,7 +88,7 @@ export const codes: ReadonlyArray<CodeInfo> = /*#__PURE__*/ table.map(([code, se
   fix === undefined ? { code, severity, summary } : { code, severity, summary, fix }
 )
 
-/** A code: a built-in one or a type's own `namespace/name`. */
+/** The Schema of a code: a built-in one, or a type's own namespaced one. Closed in shape, so agents can rely on it. */
 // dprint-ignore: the declared grouping, as `Code`
 export const CodeSchema = /*#__PURE__*/ Schema.Union([
   /*#__PURE__*/ Schema.Literals([

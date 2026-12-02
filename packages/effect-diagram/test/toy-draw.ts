@@ -182,7 +182,7 @@ export const drawing: Diagram.Drawing<Model> = (model, context) => {
       })
       texts.push(label(`${id}#label`, "label", box, font, { x, top: y - box.height / 2, anchor: "middle" }))
     })
-    // A caption sits at its frame's start, or at its end when a line crosses the start (s0-16); else it stays, reported.
+    // A caption sits at its frame's start, or its end when a line crosses the start (s0-16); else it stays, reported.
     const lines = marks.filter((m) => m._tag === "Path")
     for (const f of frames) {
       const at = (anchor: "start" | "end") =>

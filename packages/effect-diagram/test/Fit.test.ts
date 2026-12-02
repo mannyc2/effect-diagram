@@ -114,6 +114,13 @@ describe("Fit.run: the ladder", () => {
     expect(turned.fit.problems[0]?.message).toContain("turned")
   })
 
+  it("scrolls in the last form with the author's direction held, after trying it turned", () => {
+    const s = fit(200, 12, { direction: "LR" })
+    expect(s.fit.tried.map((t) => t.form).slice(-3)).toEqual(["rail (tight)", "tall (turned)", "tall (tight) (turned)"])
+    expect(s.fit).toMatchObject({ form: "rail", needed: 240, scale: 1 })
+    expect(s.fit.problems.find((p) => p.code === "scrolls")?.expected).toEqual({ room: 200, needs: 240, overflow: 40 })
+  })
+
   it("keeps `as-written` at every width, reporting too-narrow with a fix that removes it", () => {
     const s = fit(400, 12, { forms: ["as-written"], direction: "LR" })
     expect(s.fit.form).toBe("as-written")
@@ -129,16 +136,18 @@ describe("Fit.run: the ladder", () => {
     })
   })
 
-  it("draws a form's restatement, recorded in the changes", () => {
+  it("draws a form's restatement, recorded in the changes and reported part by part", () => {
     const seen: Array<unknown> = []
-    const model = { nodes: [{ id: "a", label: "A long label" }] }
+    const model = { nodes: [{ id: "a", label: "A long label" }, { id: "b" }] }
     const short: Fit.Form<unknown> = {
       name: "short",
-      restate: () => [{ op: "replace", path: "/nodes/a/label", value: "A" }]
+      restate: () => [{ op: "replace", path: "/nodes/a/label", value: "A" }, { op: "remove", path: "/nodes/b" }]
     }
     const out = Kernel.runSync(Fit.run(draw(14, seen), [short], model, {}, { width: 1000 }))
     expect(seen).toEqual([{ nodes: [{ id: "a", label: "A" }] }])
     expect(model.nodes[0]?.label).toBe("A long label")
+    const said = Result.isSuccess(out) ? out.success.fit.problems.map((p) => [p.code, p.at]) : []
+    expect(said).toEqual([["form-changed", "/nodes/a/label"], ["omitted", "/nodes/b"]])
     expect(Result.isSuccess(out) && out.success.fit.changes).toContainEqual({
       op: "replace",
       path: "/nodes/a/label",

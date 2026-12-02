@@ -7,8 +7,9 @@
  * skips the second rung, and a drawing whose smallest text is already on the floor cannot take the third. The first
  * form that fits is drawn. A form decides only what the author left unset; an authored `direction` holds through
  * every form, and where none fits the forms run again with it turned (`form-changed`). If none fits then, the last
- * attempt is drawn at the floor and reports `scrolls` (`expected` is `{ room, needs, overflow }` in px), `text-floor`,
- * and `too-narrow` with a fix for each authored key a form wanted changed (for `forms: ["as-written"]`, that setting).
+ * form with the direction held is drawn at the floor and reports `scrolls` (`expected` is `{ room, needs, overflow }`
+ * in px), `text-floor`, and `too-narrow` with a fix for each authored key a form wanted changed (for
+ * `forms: ["as-written"]`, that setting).
  *
  * Plain code: a restatement is applied without Schema, its tokens naming elements by `id` or by index.
  *
@@ -96,7 +97,8 @@ export const run = <M>(
   const asWritten = authored.forms?.[0] === "as-written"
   const named = authored.forms ?? []
   const listed: ReadonlyArray<Form<M>> = forms.length > 0 ? forms : [{ name: "as-is" }]
-  const rank = (f: Form<M>) => (named.includes(f.name) ? named.indexOf(f.name) : named.length)
+  // The author's forms in their order, then the rest in the type's (unsigned, indexOf's -1 comes last).
+  const rank = (f: Form<M>) => named.indexOf(f.name) >>> 0
   const ranked = [...listed].sort((x, y) => rank(x) - rank(y))
   const order: ReadonlyArray<Form<M>> = asWritten ? [{ name: "as-written" }] : ranked
   const wants = (f: Form<M>): Layout.Settings => f.settings?.(model, width ?? 0) ?? {}
@@ -111,6 +113,7 @@ export const run = <M>(
   )
   const tried: Array<Scene.Fit["tried"][number]> = []
   const blocked = new Set<string>()
+  let last: (() => Kernel.Run<Scene.Scene>) | undefined
   const attempt = (k: number): Kernel.Run<Scene.Scene> => {
     const a = attempts[k] ?? { form: { name: "as-is" }, index: 0, tight: false, turn: false }
     const wanted = wants(a.form)
@@ -133,9 +136,12 @@ export const run = <M>(
     changes.push(...(patch ?? []))
     const done = (scene: Scene.Scene, scale: number, lost: ReadonlyArray<Problem.Problem>) => {
       const message = `drawn in the ${name} form to fit ${width} px`
-      const moved: ReadonlyArray<Problem.Problem> = a.index > 0 || a.turn
-        ? [{ code: "form-changed", severity: "info", at: "/layout", message, expected: a.form.name }]
-        : []
+      // The form change, and each part the form's restatement changed or left out.
+      const changed = [...(a.index > 0 || a.turn ? [{ op: "form", path: "/layout" }] : []), ...(patch ?? [])]
+      const moved = changed.map((op): Problem.Problem => {
+        const code = op.op === "remove" ? "omitted" : "form-changed"
+        return { code, severity: "info", at: op.path, message, expected: a.form.name }
+      })
       const record = { form: a.form.name, tried, given: width, needed: scene.width, scale }
       const fit = { ...record, smallestText: smallest(scene) * scale, changes: [...changes, ...scene.fit.changes] }
       return Run.done({ ...scene, fit: { ...fit, problems: [...moved, ...lost, ...scene.fit.problems] } })
@@ -149,17 +155,19 @@ export const run = <M>(
       const next = attempts[k + 1]
       const lastRung = next === undefined || next.index !== a.index || next.turn !== a.turn
       if (fits || (lastRung && scale >= floor)) return done(scene, scale, [])
-      if (next !== undefined) return attempt(k + 1)
       const least = Math.min(1, floor)
       const needs = Math.ceil(scene.width * least)
       const expected = { room: width, needs, overflow: needs - width }
-      const message = `needs ${needs} px, ${expected.overflow} more than its ${width}; it scrolls`
-      const narrow = (asWritten ? ["forms"] : [...blocked].filter((b) => b !== "direction")).map(tooNarrow)
-      return done(scene, least, [
-        { code: "scrolls", severity: "warning", at: "", message, expected },
-        { code: "text-floor", severity: "info", at: "", message: `text held at the ${minText} px floor` },
-        ...narrow
-      ])
+      const message = `needs ${expected.overflow} px more than its ${width}; it scrolls`
+      // If no form fits, the last one with the author's direction held is drawn at the floor.
+      const scrolls = () =>
+        done(scene, least, [
+          { code: "scrolls", severity: "warning", at: "", message, expected },
+          { code: "text-floor", severity: "info", at: "", message: `text at the ${minText} px floor` },
+          ...(asWritten ? ["forms"] : [...blocked].filter((b) => b !== "direction")).map(tooNarrow)
+        ])
+      if (!a.turn) last = scrolls
+      return next === undefined ? (last ?? scrolls)() : attempt(k + 1)
     })
   }
   return attempt(0)

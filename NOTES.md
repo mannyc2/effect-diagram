@@ -744,6 +744,20 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   (load 5.0) 0.285-0.293, with pie at 0.258-0.274 against its quiet 0.127 (gate 0.30). ab (load 4.4-6.1, before the
   search change): early calls 1.268, first call 1.260, warm 1.583, the first call 1.132 after pie's; the family's
   ratios go to one FRICTION.md entry at the end, as the lead asked.
+- The radial engine, `Layout.radial` (engines/radial.ts, 110 code lines; test/RadialEngine.test.ts): the first node,
+  or those a `Rank` first names, in the middle; the rest on rings by how many lines away they are (breadth first in
+  node order), what no line reaches on a ring outside the rest; `Rank` last puts parts on the outermost ring and
+  `Rank` same puts them on the outermost of theirs. Each part's first line from the ring inside makes it a child
+  there; a child's wedge of the circle is cut from its parent's in proportion to what it holds (its own diagonal and
+  the node spacing, or its children's wedges, whichever is more), and a part whose parent is not inside it takes a
+  wedge of its own after the rest. A ring is as far out as its largest parts need from the one inside it (the rank
+  spacing between) and as the chord between neighbours needs; the first part on the first ring out sits at twelve
+  o'clock, and the rest go clockwise in node order (so `Order` rules hold among siblings). The first version gave
+  each ring an even share by size, turned toward the parents, which put siblings on opposite sides of a small ring.
+  Not in `Compose.builtins` or the trusted set, as the tree engine is not; no chart uses it, and flowchart lists its
+  engines, so no page loads it unasked: ./Layout 20,694 -> 21,640 and the barrel 85,119 -> 86,086 B, raised through
+  FRICTION.md. `$S/radial-svg.ts` draws four placements (a fan, a 16-leaf star with two parts alone, a 30-node tree,
+  a group) for a look: no boxes overlap.
 - Bytes (`bun bench/gates/bytes.ts`, load 1.6): ./types/pie 13,455 of 26,500 (draw 10,167, mermaid 22,438, model
   2,453); ./types/xychart 20,160 of 32,300 (draw 16,180, mermaid 30,345, model 2,958); the draw-only pages, pie
   22,519 of 29,800 and xychart 28,401 of 35,100, each with Effect inside under 16,000 (+14,486, +14,527) and 0 Schema

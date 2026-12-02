@@ -6166,6 +6166,7 @@ declare namespace Layout {
         layered,
         tree,
         grid,
+        radial,
         rail,
         manual,
         engine,
@@ -6196,6 +6197,7 @@ declare namespace Layout_3 {
         layered,
         tree,
         grid,
+        radial,
         rail,
         manual,
         engine,
@@ -15796,6 +15798,9 @@ readonly height: optionalKey<Finite>;
     readonly width?: number;
     readonly height?: number;
 }>;
+
+// @public
+const radial: Engine;
 
 // @public
 const rail: Engine;

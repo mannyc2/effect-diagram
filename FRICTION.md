@@ -1204,3 +1204,28 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   above) on top of `Layout.tree` and step 8c's check and time exports; each lane fitted its own row alone.
 - Smaller changes tried: none in the merge; step 8e's entry above lists what was tried on its three changes.
 - Win it back: the core speed lane's work on the shared stages; internal/scene.ts's overlap check (step 8e's entry).
+
+## 2026-12-02: bytes ./Layout, 20,700 -> 21,700
+
+- Step and commit: 8e, the commit that adds this entry (engines/radial.ts, `Layout.radial`)
+- Measurement: 21,640 B gzip, by `bun bench/gates/bytes.ts` (load 10.6; bytes do not depend on it), against 20,694
+  at 9a68e9fe by the same command (compose.ts and Layout.ts put back for the run); rounded up to 100 B
+- Cause: `Layout.radial`, the declared radial engine (plan/API.md: "Rings around a centre: honours Order, Rank,
+  Group, Size, Nudge"), 110 code lines: rings by breadth from the middle with `Rank` first, last and same, each
+  part's wedge cut from its parent's by what it holds, and ring radii from the ring inside and the chords between
+  neighbours. Everything else it uses (`ordered`, `members`, `sizes`, `finishPlaced`, `once`) was in the entry
+  already. 946 B.
+- Smaller changes tried: an even share of each ring by size, turned toward the parents (95 code lines, not weighed):
+  it put siblings on opposite sides of a small ring, so the wedges stay. The engine is not in `Compose.builtins` or
+  the trusted set, as the tree engine is not, so a graph page that does not ask for it never loads it: flowchart's
+  draw page is 41,438 B with and without it.
+- Win it back: the rings and parents could share a breadth-first helper with the tree engine's parents (both walk
+  the lines in node order from their roots).
+
+## 2026-12-02: bytes ., 85,200 -> 86,100
+
+- Step and commit: 8e, the commit that adds this entry
+- Measurement: 86,086 B gzip, by `bun bench/gates/bytes.ts`, against 85,119 at 9a68e9fe; rounded up to 100 B
+- Cause: the barrel exports `Layout.radial` (the entry above), 967 B here.
+- Smaller changes tried: the barrel has no code of its own; ./Layout's above.
+- Win it back: whatever wins back the engine wins it here.

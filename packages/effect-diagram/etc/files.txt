@@ -40,6 +40,8 @@ dist/engines/layered.d.ts
 dist/engines/layered.js
 dist/engines/manual.d.ts
 dist/engines/manual.js
+dist/engines/radial.d.ts
+dist/engines/radial.js
 dist/engines/rail.d.ts
 dist/engines/rail.js
 dist/engines/tree.d.ts

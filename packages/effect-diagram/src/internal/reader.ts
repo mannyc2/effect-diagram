@@ -1,0 +1,142 @@
+/**
+ * What the graph family's Mermaid readers share: labels as the model keeps them and as Mermaid writes them, CSS as
+ * a look style and back, class lists, look rules as `classDef` and `style` lines (the rest in front matter), and the
+ * `accTitle` and `accDescr` lines. Schema-free.
+ */
+import type * as Grammar from "../Grammar.ts"
+import type * as Layout from "../Layout.ts"
+import type * as Look from "../Look.ts"
+
+type Style = { -readonly [K in keyof Look.Style]: Look.Style[K] }
+
+// dprint-ignore: a table
+export const DIRECTIONS: Readonly<Record<string, Layout.Direction>> = {
+  TB: "TB", TD: "TB", BT: "BT", LR: "LR", RL: "RL", v: "TB", "^": "BT", ">": "LR", "<": "RL"
+}
+
+const ENTITIES: Readonly<Record<string, string>> = { quot: "\"", amp: "&", lt: "<", gt: ">", nbsp: " ", apos: "'" }
+
+/** A label as the model keeps it: quotes and markdown backticks off, `<br>` as a new line, entities decoded. */
+export const clean = (raw: string): string => {
+  let t = raw.trim()
+  if (t.length > 1 && t.startsWith("\"") && t.endsWith("\"")) t = t.slice(1, -1)
+  if (t.length > 1 && t.startsWith("`") && t.endsWith("`")) t = t.slice(1, -1)
+  return t.replace(/<br\s*\/?>/gi, "\n").replace(
+    /#(\w+);/g,
+    (all, e: string) => (/^\d+$/.test(e) ? String.fromCodePoint(Number(e)) : ENTITIES[e] ?? all)
+  )
+}
+
+/** A label as Mermaid text: quoted, a markdown string when it holds emphasis, quotes and `#` as entities. */
+export const quote = (s: string): string => {
+  const t = s.replace(/#(?=\w+;)/g, "#35;").replace(/"/g, "#quot;")
+  return /\*\*|(^|\s)_\S/.test(s) ? `"\`${t}\`"` : `"${t.replace(/\n/g, "<br>")}"`
+}
+
+export const lossy = (cx: { readonly report: Grammar.Report }, message: string): void =>
+  cx.report({ code: "lossy", severity: "info", at: "", message })
+
+/** Adds a class name to a part's `class` list. */
+export const classify = (part: { class?: string | undefined }, name: string): void => {
+  const list = part.class?.split(" ") ?? []
+  if (!list.includes(name)) part.class = [...list, name].join(" ")
+}
+
+/** Mermaid's CSS as a look style: fills, strokes, widths, dashes, colours, opacity and weight; the rest is lossy. */
+export const styleOf = (css: string, cx: { readonly report: Grammar.Report }): Style => {
+  const out: Style = {}
+  const left: Array<string> = []
+  for (const part of css.split(/,(?![^(]*\))/).map((p) => p.trim()).filter(Boolean)) {
+    const at = part.indexOf(":")
+    const [k, v] = [part.slice(0, at).trim(), part.slice(at + 1).trim()]
+    const n = Number.parseFloat(v)
+    if (k === "fill" || k === "stroke" || k === "color") out[k] = v
+    else if (k === "stroke-width" && Number.isFinite(n)) out.strokeWidth = n
+    else if (k === "stroke-dasharray") out.dash = v.split(/[\s,]+/).map(Number).filter(Number.isFinite)
+    else if (k === "opacity" && Number.isFinite(n)) out.opacity = n
+    else if (k === "font-weight") out.weight = v === "bold" ? 700 : Number.isFinite(n) && n >= 550 ? 700 : 400
+    else left.push(part)
+  }
+  if (left.length > 0) lossy(cx, `the style ${left.map((p) => `"${p}"`).join(", ")} is not kept`)
+  return out
+}
+
+// dprint-ignore: a table
+const CSS: ReadonlyArray<readonly [keyof Look.Style, string]> = [
+  ["fill", "fill"], ["stroke", "stroke"], ["strokeWidth", "stroke-width"], ["color", "color"],
+  ["dash", "stroke-dasharray"], ["opacity", "opacity"], ["weight", "font-weight"]
+]
+
+/** A look style as Mermaid's CSS, or undefined when Mermaid's lines cannot hold it. */
+export const cssOf = (set: Look.Style): string | undefined => {
+  const keys = Object.keys(set)
+  if (keys.length === 0 || keys.some((k) => !CSS.some(([c]) => c === k)) || typeof set.strokeWidth === "string") {
+    return undefined
+  }
+  return CSS.flatMap(([k, name]) => {
+    const v = set[k]
+    if (v === undefined) return []
+    return [`${name}:${Array.isArray(v) ? v.join(" ") : k === "strokeWidth" ? `${v}px` : v}`]
+  }).join(",")
+}
+
+/** The longest run at the end of a list that the text holds; the rest goes to front matter. */
+export const tail = <A>(list: ReadonlyArray<A>, held: (a: A) => boolean): number => {
+  let cut = list.length
+  for (let a = list[cut - 1]; cut > 0 && a !== undefined && held(a); a = list[cut - 1]) cut--
+  return cut
+}
+
+/** `classDef a,b css` as look rules: by class, or every part of `coll` for `default`. */
+export const classDefs = (rest: string, coll: string, cx: { readonly report: Grammar.Report }): Array<Look.Rule> => {
+  const [names = "", ...css] = rest.trim().split(/\s+/)
+  const set = styleOf(css.join(" "), cx)
+  return names.split(",").map((name) => ({ when: name === "default" ? { collection: coll } : { class: name }, set }))
+}
+
+/** The `classDef` or `style` line a look rule is, for a type whose styled parts are `coll`; `has` knows the ids. */
+export const ruleLine = (r: Look.Rule, coll: string, has: (id: string) => boolean): string | undefined => {
+  const css = cssOf(r.set)
+  const w = r.when
+  if (css === undefined || Object.keys(w).length !== 1) return undefined
+  if (w.class !== undefined && /^[\p{L}\p{N}_-]+$/u.test(w.class) && w.class !== "default") {
+    return `classDef ${w.class} ${css}`
+  }
+  if (w.collection === coll) return `classDef default ${css}`
+  const [key = "", more] = w.ids ?? []
+  const id = key.slice(coll.length + 1)
+  return more === undefined && key.startsWith(`${coll}/`) && has(id) ? `style ${id} ${css}` : undefined
+}
+
+/** Look rules as lines where a tail of them can be, and the rest of `look:` for front matter. */
+export const carry = (look: Look.Override | undefined, line: (r: Look.Rule) => string | undefined) => {
+  const rules = look?.rules ?? []
+  const cut = tail(rules, (r) => line(r) !== undefined)
+  const { rules: _, ...rest } = look ?? {}
+  const front = cut === 0 ? rest : { ...rest, rules: rules.slice(0, cut) }
+  return {
+    lines: rules.slice(cut).flatMap((r) => line(r) ?? []),
+    look: Object.keys(front).length === 0 ? undefined : front
+  }
+}
+
+/** A line kind read by hand from its rest: `classDef a fill:#f96`. */
+export const rest = <M>(word: string, read: (model: M, rest: string, cx: Grammar.Context<M>) => M) => ({
+  pattern: `${word} {rest:Rest}`,
+  slots: {},
+  read: (m: M, v: Grammar.Values, cx: Grammar.Context<M>) => read(m, String(v["rest"] ?? ""), cx)
+})
+
+type Titled = { readonly title?: string | undefined; readonly description?: string | undefined }
+/** `accTitle: ...`, the model's title. */
+export const accTitle = <M extends Titled>(): Grammar.Pattern<M> => ({
+  pattern: "accTitle:{t:Rest}",
+  slots: {},
+  read: (m, v) => ({ ...m, title: String(v["t"]).trim() })
+})
+/** `accDescr: ...` or `accDescr { ... }`, the model's description. */
+export const accDescr = <M extends Titled>(): Grammar.Pattern<M> => ({
+  pattern: "accDescr{t:Rest}",
+  slots: {},
+  read: (m, v) => ({ ...m, description: String(v["t"]).trim().replace(/^:|^\{([\s\S]*)\}$/, "$1").trim() })
+})

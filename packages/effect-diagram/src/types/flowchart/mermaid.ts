@@ -20,6 +20,18 @@
  */
 import * as Grammar from "../../Grammar.ts"
 import { keysOf } from "../../internal/keys.ts"
+import {
+  accDescr as describe,
+  accTitle as titled,
+  classify,
+  clean,
+  cssOf,
+  DIRECTIONS,
+  lossy,
+  quote,
+  styleOf,
+  tail
+} from "../../internal/reader.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
 import * as Mermaid from "../../Mermaid.ts"
@@ -32,7 +44,6 @@ type Edge = Mut<Model["edges"][number]>
 type Group = Mut<NonNullable<Model["groups"]>[number]>
 type Shape = NonNullable<Node["shape"]>
 type End = NonNullable<Edge["head"]>
-type Style = Mut<Look.Style>
 type P = Grammar.Pattern<Model>
 type Row = Grammar.Row<Model>
 type Cx = Grammar.Context<Model>
@@ -55,10 +66,6 @@ interface State {
 }
 
 const EDGES = { key: "edges", id: "id", ends: ["from", "to"] as const }
-// dprint-ignore: a table
-const DIRECTIONS: Readonly<Record<string, Layout.Direction>> = {
-  TB: "TB", TD: "TB", BT: "BT", LR: "LR", RL: "RL", v: "TB", "^": "BT", ">": "LR", "<": "RL"
-}
 
 /** Mermaid's shape names and aliases by the model's shape; every model name reads as itself. */
 // dprint-ignore: a table, one shape per entry
@@ -106,30 +113,10 @@ const OPENER: Readonly<Record<string, readonly [string, string]>> = /*#__PURE__*
     BRACKETS.flatMap(([open, closes]) => closes.map(([close, shape]) => [shape, [open, close] as const]))
   ))()
 
-const ENTITIES: Readonly<Record<string, string>> = { quot: "\"", amp: "&", lt: "<", gt: ">", nbsp: " ", apos: "'" }
-
-/** A label as the model keeps it: quotes and markdown backticks off, `<br>` as a new line, entities decoded. */
-const clean = (raw: string): string => {
-  let t = raw.trim()
-  if (t.length > 1 && t.startsWith("\"") && t.endsWith("\"")) t = t.slice(1, -1)
-  if (t.length > 1 && t.startsWith("`") && t.endsWith("`")) t = t.slice(1, -1)
-  return t.replace(/<br\s*\/?>/gi, "\n").replace(
-    /#(\w+);/g,
-    (all, e: string) => (/^\d+$/.test(e) ? String.fromCodePoint(Number(e)) : ENTITIES[e] ?? all)
-  )
-}
-
-/** A label as Mermaid text: quoted, a markdown string when it holds emphasis, quotes and `#` as entities. */
-const quote = (s: string): string => {
-  const t = s.replace(/#(?=\w+;)/g, "#35;").replace(/"/g, "#quot;")
-  return /\*\*|(^|\s)_\S/.test(s) ? `"\`${t}\`"` : `"${t.replace(/\n/g, "<br>")}"`
-}
-
 /** An id from a subgraph title: letters, digits, `_`, `.` and `-`. */
 const idOf = (title: string, n: number): string =>
   title.replace(/[*_`]/g, "").replace(/[^\p{L}\p{N}_.-]+/gu, "-").replace(/^[-.]+|-+$/g, "") || `group-${n}`
 
-const lossy = (cx: Cx, message: string) => cx.report({ code: "lossy", severity: "info", at: "", message })
 const isState = (u: unknown): u is State => typeof u === "object" && u !== null && "draft" in u
 const stateOf = (cx: Cx): State => {
   const s = cx.state["s"]
@@ -148,31 +135,6 @@ const seen = (cx: Cx): Set<string> | undefined => {
 const isShape = (s: string): s is Shape => {
   const all: ReadonlyArray<string> = Shapes.literals
   return all.includes(s)
-}
-
-/** Adds a class name to a part's `class` list. */
-const classify = (part: { class?: string | undefined }, name: string) => {
-  const list = part.class?.split(" ") ?? []
-  if (!list.includes(name)) part.class = [...list, name].join(" ")
-}
-
-/** Mermaid's CSS as a look style: fills, strokes, widths, dashes, colours, opacity and weight; the rest is lossy. */
-const styleOf = (css: string, cx: Cx): Style => {
-  const out: Style = {}
-  const left: Array<string> = []
-  for (const part of css.split(/,(?![^(]*\))/).map((p) => p.trim()).filter(Boolean)) {
-    const at = part.indexOf(":")
-    const [k, v] = [part.slice(0, at).trim(), part.slice(at + 1).trim()]
-    const n = Number.parseFloat(v)
-    if (k === "fill" || k === "stroke" || k === "color") out[k] = v
-    else if (k === "stroke-width" && Number.isFinite(n)) out.strokeWidth = n
-    else if (k === "stroke-dasharray") out.dash = v.split(/[\s,]+/).map(Number).filter(Number.isFinite)
-    else if (k === "opacity" && Number.isFinite(n)) out.opacity = n
-    else if (k === "font-weight") out.weight = v === "bold" ? 700 : Number.isFinite(n) && n >= 550 ? 700 : 400
-    else left.push(part)
-  }
-  if (left.length > 0) lossy(cx, `the style ${left.map((p) => `"${p}"`).join(", ")} is not kept`)
-  return out
 }
 
 // dprint-ignore: a table
@@ -519,16 +481,8 @@ const click = /*#__PURE__*/ line("click", (_, s, rest, cx) => {
   if (more.length > 0) lossy(cx, `the click's ${more.join(" ")} (tooltip or target) is not kept`)
 })
 
-const accTitle: P = {
-  pattern: "accTitle:{t:Rest}",
-  slots: {},
-  read: (m, v) => ({ ...m, title: String(v["t"]).trim() })
-}
-const accDescr: P = {
-  pattern: "accDescr{t:Rest}",
-  slots: {},
-  read: (m, v) => ({ ...m, description: String(v["t"]).trim().replace(/^:|^\{([\s\S]*)\}$/, "$1").trim() })
-}
+const accTitle: P = /*#__PURE__*/ titled<Model>()
+const accDescr: P = /*#__PURE__*/ describe<Model>()
 
 const finish = (m: Model, cx: Cx): Model => {
   const s = stateOf(cx)
@@ -557,25 +511,6 @@ const finish = (m: Model, cx: Cx): Model => {
 // Writing
 // ---------------------------------------------------------------------------------------------------------------
 
-// dprint-ignore: a table
-const CSS: ReadonlyArray<readonly [keyof Look.Style, string]> = [
-  ["fill", "fill"], ["stroke", "stroke"], ["strokeWidth", "stroke-width"], ["color", "color"],
-  ["dash", "stroke-dasharray"], ["opacity", "opacity"], ["weight", "font-weight"]
-]
-
-/** A look style as Mermaid's CSS, or undefined when Mermaid's lines cannot hold it. */
-const cssOf = (set: Look.Style): string | undefined => {
-  const keys = Object.keys(set)
-  if (keys.length === 0 || keys.some((k) => !CSS.some(([c]) => c === k)) || typeof set.strokeWidth === "string") {
-    return undefined
-  }
-  return CSS.flatMap(([k, name]) => {
-    const v = set[k]
-    if (v === undefined) return []
-    return [`${name}:${Array.isArray(v) ? v.join(" ") : k === "strokeWidth" ? `${v}px` : v}`]
-  }).join(",")
-}
-
 /** The Mermaid line a look rule is, or undefined when only front matter holds it. */
 const ruleLine = (r: Look.Rule, m: Model, keys: ReadonlyArray<string>): string | undefined => {
   const css = cssOf(r.set)
@@ -596,13 +531,6 @@ const ruleLine = (r: Look.Rule, m: Model, keys: ReadonlyArray<string>): string |
   }
   const k = coll === "edges" ? keys.indexOf(id) : -1
   return k >= 0 ? `linkStyle ${k} ${css}` : undefined
-}
-
-/** The longest run at the end of a list that the text holds; the rest goes to front matter. */
-const tail = <A>(list: ReadonlyArray<A>, held: (a: A) => boolean): number => {
-  let cut = list.length
-  for (let a = list[cut - 1]; cut > 0 && a !== undefined && held(a); a = list[cut - 1]) cut--
-  return cut
 }
 
 /** What the text holds and what front matter must: look rules, subgraph directions, the rest of the settings. */

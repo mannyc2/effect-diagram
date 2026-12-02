@@ -46,6 +46,9 @@ export const headline = (r: any): Array<Headline> => {
         add(`layout.fresh.${row.nodes}`, `layout, ${row.nodes} nodes, fresh`, row.freshMedianMs, "ms")
       }
     }
+    for (const row of Array.isArray(m.layout.alloc) ? m.layout.alloc : []) {
+      add(`layout.allocMB.${row.nodes}`, `layout, ${row.nodes} nodes, fresh, node MB allocated`, row.mb, "MB")
+    }
   }
   if (ok(m.drag)) {
     for (const row of m.drag.rows) {
@@ -112,6 +115,6 @@ export const headline = (r: any): Array<Headline> => {
 export const formatHeadline = (h: Pick<Headline, "unit">, v: number | undefined): string => {
   if (v === undefined) return "n/a"
   if (h.unit === "ms") return v < 0.1 ? `${v.toFixed(4)} ms` : v < 10 ? `${v.toFixed(3)} ms` : `${v.toFixed(1)} ms`
-  const digits = h.unit === "s" || h.unit === "kB" ? 1 : 0
+  const digits = h.unit === "MB" ? 3 : h.unit === "s" || h.unit === "kB" ? 1 : 0
   return `${v.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits })} ${h.unit}`
 }

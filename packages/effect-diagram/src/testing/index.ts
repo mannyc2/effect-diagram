@@ -417,3 +417,5 @@ export const corpus = <M>(
     }
     return { ...(failure ?? { law: "corpus", ok: true }), held, total: examples.length }
   }).pipe(Effect.provideService(Text.TextMetrics, fixed(8)))
+export { dragFeel } from "./drag.ts"
+export type { FeelOptions, FeelResult } from "./drag.ts"

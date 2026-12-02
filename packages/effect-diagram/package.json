@@ -40,6 +40,11 @@
       "types": "./dist/Diagram.d.ts",
       "default": "./dist/Diagram.js"
     },
+    "./Drag": {
+      "@effect-diagram/source": "./src/Drag.ts",
+      "types": "./dist/Drag.d.ts",
+      "default": "./dist/Drag.js"
+    },
     "./Fit": {
       "@effect-diagram/source": "./src/Fit.ts",
       "types": "./dist/Fit.d.ts",

@@ -1,0 +1,149 @@
+/**
+ * The spike's probe (s5, U-drag-algebra): the drag algebra's engine under the yardstick's `drag` and `heap` measures.
+ *
+ *   DRAG_NODES=<n> DRAG_MODEL=chain|nested bun bench/measure.ts --worktree . --probe bench/probes/drag-algebra.ts \
+ *     --only drag,heap --out <file.json>
+ *
+ * drag  start = time to first feedback: the grab, the catalog's spec with a guess per state, the memory and the
+ *       first match; nothing is drawn. step = one pointer move on the pointer's path (the glide, the match, the
+ *       adoption of landed targets). frame = the step plus composing what the frame shows (a cached render, the
+ *       floating part). Between moves, untimed, up to three renders land, nearest first, as the background fiber
+ *       would land them.
+ * heap  drags only: a hundred drags of a node on PTR's feeds through `Drag.start` (the Effect engine, its renderer
+ *       fiber running between the moves), the drop kept. `diagrams` and `measures` are not this probe's (they run
+ *       nothing and read about 0).
+ *
+ * DRAG_NODES (default the fixture's 100) draws a chain of that many nodes, as the fixture is; DRAG_MODEL=nested
+ * spreads them over groups in groups (3 outer groups of 2 inner ones per 100 nodes).
+ */
+import type { Context, DragSubject, Graph, HeapFixture, HeapWork, Part, Probe } from "../probe.ts"
+
+// oxlint-disable-next-line typescript/no-explicit-any -- an adapter over computed module paths
+type Any = any
+
+const NODES = Number(process.env["DRAG_NODES"] ?? 100)
+const MODEL = process.env["DRAG_MODEL"] ?? "chain"
+
+/** The fixture's chain, or groups in groups, at NODES nodes. */
+export const modelOf = (graph: Graph | undefined, nodes = NODES, kind = MODEL): Any => {
+  const chain = graph !== undefined && nodes === graph.nodes.length && kind === "chain"
+  const ids = Array.from({ length: nodes }, (_, i) => `n${i}`)
+  const outer = Math.max(1, Math.round((3 * nodes) / 100))
+  const groups = kind === "nested"
+    ? [
+      ...Array.from({ length: outer }, (_, o) => ({ id: `g${o}`, label: `Outer ${o}` })),
+      ...Array.from(
+        { length: outer },
+        (_, o) => [0, 1].map((k) => ({ id: `g${o}_${k}`, label: `Inner ${o}.${k}`, parent: `g${o}` }))
+      )
+        .flat()
+    ]
+    : []
+  return {
+    title: chain ? graph.title : `A chain of ${nodes} nodes`,
+    nodes: ids.map((id, i) => ({
+      id,
+      label: chain ? graph.nodes[i]!.label : `Node ${i}`,
+      ...(groups.length === 0 ? {} : { group: groups[i % groups.length]!.id })
+    })),
+    edges: ids.slice(1).map((id, i) => ({ from: ids[i]!, to: id })),
+    ...(groups.length === 0 ? {} : { groups })
+  }
+}
+
+const load = async (ctx: Context) => {
+  const { Effect, Layer, Result } = await import(ctx.resolve("effect"))
+  const Diagram = await import(ctx.entry("./Diagram"))
+  const Drag = await import(ctx.entry("./Drag"))
+  const Patch = await import(ctx.entry("./Patch"))
+  const Text = await import(ctx.entry("./Text"))
+  const { Flowchart } = await import(ctx.entry("./types/flowchart"))
+  const Core = await import(ctx.file("src/internal/drag.ts"))
+  const services = Effect.runSync(Effect.scoped(Layer.build(Text.layerBuiltin)))
+  const run = <A>(e: Any): A => Effect.runSync(Effect.provideContext(e, services))
+  const draw = (model: Any, options: Any = {}): Any => run<Any>(Diagram.draw(Flowchart)(model, options)).scene
+  return { Effect, Result, Drag, Patch, Flowchart, Core, services, run, draw }
+}
+
+export const probe: Probe = {
+  name: "drag-algebra",
+  notes: {
+    drag: `the drag algebra's engine (s5): start is the first feedback, nothing drawn; ${MODEL} of ${NODES} nodes`,
+    heap: "drags only, through Drag.start's Effect engine; diagrams and measures run nothing"
+  },
+
+  drag: async (ctx) => {
+    const L = await load(ctx)
+    return (graph: Graph, part: Part): DragSubject => {
+      const model = modelOf(graph)
+      const scene = L.draw(model)
+      const key = "node" in part ? `nodes/${part.node}` : `edges/${part.edge[0]}->${part.edge[1]}`
+      const mark = L.Core.mainMark(scene, key)
+      if (mark === undefined) throw new Error(`no mark for ${key}`)
+      const from = L.Core.grabIn(scene, key, { u: 0.5, v: 0.5, end: "to" })
+      const check = L.Drag.checkOf(L.Flowchart)
+      const press = () => {
+        const grab = L.Core.grabOf(scene, key, from)
+        const spec = L.Drag.specFor(L.Flowchart, undefined, grab)(model, scene, key)
+        return L.Core.press({ model, scene, part: key, at: from, spec, check, grab })
+      }
+      // Renders land between moves, untimed: nearest first, as the background fiber lands them.
+      const landSome = (m: Any) => {
+        for (let k = 0; k < 3; k++) {
+          const job = L.Core.next(m)
+          if (job === undefined || !("leaf" in job)) return
+          const next = L.Core.nextModel(m, job.leaf)
+          L.Core.land(
+            m,
+            job.leaf,
+            next === undefined ? undefined : L.draw(next, { previous: scene, width: scene.fit.given })
+          )
+        }
+      }
+      return {
+        from,
+        press,
+        candidates: (held: Any) => held.list.length + held.varies.size,
+        move: (held: Any, pointer) => (L.Core.step(held, pointer), held),
+        next: (moved: Any) => (landSome(moved), moved),
+        preview: (moved: Any) => void L.Core.frame(moved)
+      }
+    }
+  },
+
+  heap: async (ctx) => {
+    const L = await load(ctx)
+    const { Effect } = L
+    return (fixture: HeapFixture): HeapWork => ({
+      diagrams: () => () => {},
+      measures: () => () => {},
+      drags: () => {
+        const feeds: Any = fixture.feeds
+        let model: Any = {
+          title: feeds.title,
+          nodes: feeds.nodes.map((n: Any) => ({ id: n.id, label: n.label })),
+          edges: feeds.edges.map((e: Any) => ({ from: e.from, to: e.to }))
+        }
+        const ids: ReadonlyArray<string> = model.nodes.map((n: Any) => n.id)
+        return (index) => {
+          const scene = L.draw(model)
+          const [part, onto] = [ids[index % ids.length]!, ids[(index + 2) % ids.length]!]
+          const from = L.Core.grabIn(scene, `nodes/${part}`, { u: 0.5, v: 0.5, end: undefined })
+          const to = L.Core.grabIn(scene, `nodes/${onto}`, { u: 0.5, v: 0.5, end: undefined })
+          const dropped = L.run<Any>(Effect.scoped(Effect.gen(function*() {
+            const session = yield* L.Drag.start(L.Flowchart)(model, scene, { collection: "nodes", id: part }, from)
+            for (const at of [{ x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 }, to]) {
+              yield* session.move(at)
+              for (let k = 0; k < 20; k++) yield* Effect.yieldNow
+            }
+            return yield* session.drop
+          })))
+          if (dropped !== undefined) {
+            const next = L.Patch.apply(L.Flowchart)(model, dropped.patch)
+            if (L.Result.isSuccess(next)) model = next.success
+          }
+        }
+      }
+    })
+  }
+}

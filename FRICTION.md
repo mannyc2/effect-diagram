@@ -881,3 +881,85 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   --types mindmap,treeView,ishikawa,treemap` at 113b600e (the merge), load 8.0-8.3: mindmap warm 3.810, early
   3.785, first 2.280; ishikawa warm 2.165, early 1.118, first 1.467; treemap warm 1.416, early 0.816, first 0.725;
   treeView warm 1.219, early 0.816, first 0.569.
+## 2026-12-02: internal/check.ts, a reference names an id, not a key by place (bytes . +27)
+
+- Step and commit: 8c; the commit that adds this entry (internal/check.ts, 3 lines)
+- Measurement: `.` 83,590 B gzip against 83,563 without the change, ./Patch 6,848 (6,833), ./Mermaid 9,383
+  (9,366), ./Data 8,052 (8,033), each inside its row; by Bun.build as bytes.ts weighs an entry (scratch
+  `bun page.ts <entry>`, the check.ts of a2c77b46 put back for the "without" run), load 2.1
+- Cause: `laws(Gantt)`'s patchInverse. Gantt is the first type whose references (`after`, `until`) point into a
+  collection whose parts may have no id. `refProblems` counted every key as a name a reference may hold, so
+  `connect` (Testing's arbitrary) retargeted dangling references to keys by place (`#4`), and `Patch.remove` of an
+  earlier part then shifted them: "an edit's own patch does not apply: dangling-ref at /tasks/#2/after/3: after
+  names #4". A key by place moves whenever parts are removed or reordered, so a reference now names an id only;
+  `#3` and `a->b` stay where problems point. Every test passes (24 files, 214 tests at the change).
+- Smaller changes tried: a filtered copy of the keys (35 B on the barrel); the id test folded into the loop that
+  already makes it for duplicate ids (27 B), taken.
+- Win it back: nothing to win: 27 B of the barrel's 37 B headroom.
+
+## 2026-12-02: internal/time.ts, its constants, calendar fields and d3's format directives exported (bytes . +1)
+
+- Step and commit: 8c, 2e6f1669 (work in progress) and the commit that adds this entry
+- Measurement: `.` 83,563 B gzip against 83,562 at rewrite 7ed295a8, the same command; gantt's dates and axis
+  read `SECOND`..`WEEK`, `MONTHS`, `WEEKDAYS`, `fields`, `utc` and the new `format` (d3's `utcFormat`
+  directives, for `axisFormat` and dayjs's tokens); Scale's ticks do not reach `format`, so it stays off the barrel
+- Cause: gantt's weekday weeks were a `weekStart` through `floor` and `every` at 2e6f1669 (+42 B on the barrel);
+  they are now gantt's own (Sunday weeks of the times shifted by the start day, then shifted back), so the shared
+  floors are rewrite's again.
+- Win it back: nothing to win.
+
+## 2026-12-02: bytes effectBundledFromMermaid, 43,800 -> 43,900
+
+- Step and commit: 8c; the row in the commit that adds this entry
+- Measurement: Effect inside adds 43,809 B gzip to the gantt page from Mermaid and 43,798 to the sequence page
+  (43,822 and 43,827 an edit earlier), against flowchart's 43,780, by `bun bench/gates/bytes.ts --lock` (load 2.1);
+  rounded up to 100 B
+- Cause: gzip context, not Effect code. The three pages bundle the same 61 effect modules (`bun mods.ts` over the
+  metafiles: none apart), and the gantt and sequence pages hold 67 and 79 B less of them, minified, than
+  flowchart's (`bun permod.ts`: 134,589 and 134,577 against 134,656). "Effect inside less outside" moves by
+  ±20 B with edits that touch no Effect import: folding one line of internal/check.ts moved the gantt page from
+  43,827 to 43,809 and the sequence page from 43,822 to 43,798.
+- Smaller changes tried: none that change what Effect is bundled; the pages import what flowchart's imports.
+- Win it back: as the entry that raised it to 45,900 says: encoding/Yaml on every from-Mermaid page.
+
+## 2026-12-02: ab, the order family's typeDraw against today's (sequence, gantt, gitGraph over 1; the lead's call)
+
+- Step and commit: 8c, at a95a5023; no row changed
+- Measurement: `bun bench/ab.ts --rounds 5 --only typeDraw --types sequence,gantt` (load 2.1-2.3), new over
+  today: sequence warm 0.204 against 0.116 ms (1.755), early calls 0.526 against 0.374 (1.405, accepted 1.2), first
+  call 1.289 (accepted 1.45); gantt warm 0.168 against 0.104 (1.616), early 1.293, first 1.304. `--types gitGraph
+  --only typeDraw,firstDraw` (load 3.6-4.2, before a95a5023): warm 0.190 against 0.0935 (2.036), early 1.355, first
+  1.452; firstDraw bun 0.659, node 0.337. `--types timeline` (load 2.3-4.1): warm 0.155 against 0.0949 (1.633),
+  early 0.526 against 0.441 (1.193), first 1.372; firstDraw bun 0.654, node 0.331. `--types journey` (load
+  6.3-7.4): warm 0.146 against 0.0901 (1.619), early 1.254, first 1.562; firstDraw bun 0.660, node 0.341. `--types
+  kanban` (load 5.1-7.0): warm 0.227 against 0.116 (1.957), early 1.382, first 1.081; firstDraw bun 0.707, node
+  0.314. `--types eventmodeling` (load 3.7-5.5): warm 0.200 against 0.0814 (2.455), early 1.924, first 1.314;
+  firstDraw bun 0.693, node 0.339. Flowchart, for scale: warm 0.895, early 0.908 (3 rounds, load 2.3). The
+  absolute gate holds: typeDraw sequence 0.378, gantt 0.380 ms (load 6), gitGraph 0.396 (load 4.4), each under
+  twice its quiet figure; timeline 0.332, journey 0.285 to 0.295, kanban 0.421 (load 4.9; 0.567 at load 5.6), event
+  modeling 0.385 (load 3.8 to 4.1).
+- Cause: the shared stages, not the types' code. Warm on gitGraph's git-docs #8 after a95a5023 (scratch
+  `stages.ts`, 2,000 calls after 200): Mermaid.read 0.030 ms, Diagram.draw 0.065, Svg.write 0.056, against today's
+  whole path at 0.0935: with the drawing at nothing, reading and writing alone take 0.086. By `bun --cpu-prof` over
+  the whole path, Svg.write is 39% (attr's `Object.entries` 8% by itself, the FNV hash of the whole text for the id
+  prefix 6%), Mermaid.read 22% (the grammar 14%, `Check.inspect` 7%), the pipeline's Scene.lint 15% (each text's
+  grid candidates, covers and contrast parsing), the type's own drawing 15%. Today's simple types have lean
+  writers; flowchart passes because today's flowchart is slow.
+- Smaller changes tried: in gitGraph, dots as round rects (the lint flattens no ellipse) and halos only under a
+  crossing line: draw 0.080 -> 0.065 ms, write 0.064 -> 0.056, 50 -> 43 marks.
+- Decision for the lead: accept the order family's warm and early ratios in `ab.accepted`, or a core pass on
+  Svg.write and Scene.lint (shared, so not this lane's without a go) before step 8c closes.
+
+## 2026-12-02: bytes effectBundledFromMermaid, 43,900 -> 44,000
+
+- Step and commit: 8c; the row in the commit that adds this entry
+- Measurement: Effect inside adds 43,944 B gzip to the timeline page from Mermaid, by `bun bench/gates/bytes.ts`
+  (load 2.4); rounded up to 100 B. The other pages from Mermaid: gitGraph 43,881, gantt 43,808, sequence 43,798,
+  flowchart 43,759
+- Cause: gzip context, as in the entry above. The timeline page bundles the same effect modules as gitGraph's
+  (scratch `effmods.ts` over both metafiles: none apart, 134,618 B minified against 134,634), but its own code is
+  the smallest (32,248 B gzip against 35,441), and "inside less outside" grows as the page shrinks: flowchart 59 kB
+  adds 43,759, sequence 50 kB 43,798, gantt 42 kB 43,808, gitGraph 35 kB 43,881, timeline 32 kB 43,944. Journey's and
+  kanban's pages will be as small; a page past 44,000 brings its own line.
+- Smaller changes tried: none that change what Effect is bundled; the page imports what gitGraph's imports.
+- Win it back: as the entry that raised it to 45,900 says: encoding/Yaml on every from-Mermaid page.

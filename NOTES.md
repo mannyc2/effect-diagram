@@ -599,3 +599,87 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
 - Bytes (`bun bench/gates/bytes.ts` at c42d4e9e, load 2.93): ./Motion 8,030 B, risen 4,300 -> 8,100, and the barrel
   83,562, risen 82,500 -> 83,600, each rounded up to 100 B (FRICTION.md, with the declared-API entries for `build`
   over a drawn scene and for `lerp`).
+
+## Step 8c: Order
+
+- The order kit, internal/order.ts (217 code lines): fonts from the type scale, mark builders, straight runs and
+  quarter ellipses, problems, author colours as the look's tints, `namer` (a rule's targets, ids or a selector, as
+  track names) and `solve` (`Track.solve` with `names` and `em`, each unhonoured or unmet rule a problem with a fix
+  that removes it), and the scene a drawing returns. Sequence and gantt hand their rules to it as written.
+- Sequence (2,006 of its 2,070 row): every law, the corpus law 38 of 38. Against today's reader
+  (`~/Documents/effect-diagram-pinned-main`, normalised from its nested items by the lane's `parity-seq.ts`), 36 of
+  38 examples give the same parts; #23 and #24 differ only by intent: a `<br/>` in a message or note is a line
+  break (`\n`) in the model, where today's reader keeps the markup.
+- Gantt (1,008 of its 1,180 row): every law, the corpus law 11 of 11, and the same parts as today's reader on 11 of
+  11 (`parity-gantt.ts`, from its nested sections), with three differences by intent: `config.gantt`'s sizes other
+  than `barHeight` and `barGap` (Mermaid's look) are reported lossy rather than kept as options, `accTitle` is the
+  title when there is none, and `weekend saturday` is kept when written. `barHeight` becomes a `Size` rule on the
+  tasks and `barGap` the row spacing, so they are written back as `layout:`. In the narrow form `compact` does not
+  pack rows: each label has the room's width above its own bar.
+- L-ticks: gantt's ticks pass through `Scale.ticks` and `Scale.thin`, so a coarser step and an authored tick that
+  drops are `thinned-ticks` at severity info (the authored ones at `/tickInterval`); no tick label is cut.
+- GitGraph (568 of its 620 row): every law, the corpus law 35 of 35, and the same graph as today's reader on 34 of
+  35 (`parity-git.ts`: lanes in order, each commit's branch, id, message, kind, tags and parents, from today's
+  `resolve`). #14 differs by intent: a commit id written twice (`Boston`) is a second commit with the same label
+  (`id: Boston-2, label: Boston`), where Mermaid's map, and so today's reader, keeps only the later one; a merge
+  or cherry-pick by that id names the later, as in Mermaid. The model is flat: `branches` (each starts `from` a
+  branch after its first `at` commits, `at` written only where it is not the default) and `commits` in order (a
+  merge names the branch it takes in, a cherry-pick the commit it copies). A checkout of a name no branch has is
+  the main branch under `mainBranchName`, which front matter gives only after the lines are read. `rotateCommitLabel:
+  true` is lossy (labels are drawn level). A commit with no id has no label, where Mermaid draws a random hash.
+  The narrow form is a rail, as `git log --graph` prints it: a row per commit, branch names at their tips, and
+  `parallelCommits` shares columns in the wide form only.
+- The kit gained `titles`: Mermaid's `title`, `accTitle` and `accDescr` lines, for the order types still to come.
+- Timeline (254 of its 300 row): every law, the corpus law 14 of 14, and the same parts as today's reader on 14 of
+  14 (`parity-timeline.ts`: each period with its section's name and events, the title, the direction). By intent a
+  `<br>` is a line break (`\n`) in the model with the spaces around it dropped, and `disableMulticolor` is read
+  and not kept: colours are the look's, a section's categorical colour on it and its periods, each period its own
+  when there are no sections. The model is flat: `sections` (groups) and `periods` in order, each naming its
+  section. Periods are track lines; every period and event box takes one width (the widest words, from 10 em to
+  the look's label wrap), so a long event wraps rather than widening its period. The narrow form runs down with a
+  section's name across the row before its periods. A section with no periods is `omitted` (the lint) and not
+  drawn. The audit (`bun bench/audit/audit.ts --corpus timeline`) is clean at 768 and 1440 and 13 of 14 at 390:
+  #3's `Britain.Some` breaks at its full stop (the builtin text's break-after rule), which the audit counts as a
+  lost word.
+- The kit gained `measurer`, `heading` (the title and the y under it) and `front` (a writer's title, description,
+  `config` and the layout less a direction the header holds), shared by gitGraph and timeline.
+- Journey (244 of its 320 row): every law, the corpus law 1 of 1, and the same parts as today's reader on 1 of 1
+  (`parity-journey.ts`: each task with its section's name, score and actors). The model is flat: `sections` and
+  `tasks` in order, each with its score and its actors by name. A task is a card with its actors under its name;
+  its score is a chip on a band of five steps (higher across, further right down), the chips joined by one line, a
+  chip ringed in the accent from 4 up and in danger from 2 down. Mermaid draws faces and an actor legend; this
+  draws the score's number and the actors on each card. A score outside 1 to 5 is drawn at the nearer end and
+  linted `wrong-value` with the fix; a section with no tasks is `omitted`. `config.journey`'s sizes are lossy.
+- The kit gained the section helpers timeline and journey share: `section` (the `section` line, slug ids),
+  `inSection`, `sectioned` (a writer's sections where they start), `brs` and `cleaner` (`<br>` in and out, and
+  what Mermaid cannot hold reported lossy), `runs` (neighbouring items in one section) and `unused`.
+- Kanban (257 of its 260 row): every law, the corpus law 3 of 3, and the same board as today's reader on 3 of 3
+  (`parity-kanban.ts`: columns by name, each card with its column, ticket, assignee and priority). The model is flat:
+  `columns` and `cards` in order, each card naming its column. By intent an id used twice is numbered (#2's second
+  `id3` is `id3-2`), where today's reader keeps both under one id; a node with no id keeps none (a card) or takes a
+  slug of its words (a column, which cards name); `icon`, `shape`, `::icon` and `:::class` are lossy. Every column
+  is 12 em (the room's width in the narrow form, down the page); a word wider than a column is broken with a hyphen
+  by the text service and reported `wrapped` at the card's name (info). Under `Testing.fixedText()`, which wraps
+  only at spaces, nothing is broken, so the test draws with the builtin metrics. The ticket, assignee and priority
+  share a line under the words, or take a line each, so a name is not broken at its dot (the audit counted
+  `K.Sveidqvist` lost); a stripe at the card's left is danger for a high priority and the accent for a low one.
+  The audit is clean at 390, 768 and 1440.
+- Event modeling (451 of its 500 row): every law, the corpus law 12 of 12, and the same parts as today's reader on
+  13 of 13 (`parity-eventmodeling.ts`: the docs examples and one with a data block, a note, a specification, an
+  `entity` line and data types; each frame's kind, entity, reset, sources, block and data, and the blocks, notes,
+  specifications and entities). By intent a `title` line is read, which today's reader refuses after the header, and
+  a source, a block or a note's frame that names nothing is dropped and reported (`dangling-ref`, a warning) where
+  today's keeps it and lints it: they are Part refs, and a model holding a dangling one does not decode. A frame
+  number used twice is refused at its line, as today. The model is flat: `frames` keyed by their numbers, `data`
+  blocks, and `notes` and `specifications` naming frames. Lanes and arrows are today's (`resolve`): UI and
+  automation, command and read model, then events, each group's own lane before one per namespace (`Cart.ItemAdded`)
+  in the order met; a frame is fed by the frames it names, or else by the last frame before it in another lane,
+  unless it resets. The wide form runs time across and lanes down, each named at its left, a card per frame as wide
+  as its words (6 to 12 em) with a stripe in its kind's colour, and notes and specifications as cards in a row under
+  the lanes; an arrow runs along the lane it leaves and turns into the card it feeds, or the other way where a card
+  stands in that lane, behind the cards. The narrow form runs down, a card per row stepped in by its lane under the
+  lanes' names stepped the same way (the audit counted the names lost at 390 until they were drawn); neighbours are
+  joined straight and the other arrows run on rails at the left. A source after its frame draws no arrow and is
+  `omitted` (a warning), as is a data block no frame shows (info). The audit is clean at 390, 768 and 1440.
+- The kit gained `arrow`: a run of straight lines with quarter turns at its corners and the look's arrowhead,
+  shared by event modeling's arrows and timeline's arrow of time.

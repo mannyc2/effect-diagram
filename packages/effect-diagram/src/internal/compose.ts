@@ -12,7 +12,7 @@ import { rail as railFlat } from "../engines/rail.ts"
 import type * as Layout from "../Layout.ts"
 import type * as Problem from "../Problem.ts"
 import { nearest } from "./keys.ts"
-import { type Box, empty, type End, facing, link, members, straight, targetIds, withRoutes } from "./place.ts"
+import { type Box, type End, facing, link, members, NONE, straight, targetIds, withRoutes } from "./place.ts"
 import * as Run from "./run.ts"
 
 type Rule = Layout.Rule
@@ -35,15 +35,22 @@ interface Obstacles {
 /** A point of a cubic segment starting at `i - 2` (t in 0..1). */
 const bezier = (r: Float64Array, i: number, t: number, axis: number): number => {
   const v = 1 - t
-  const at = (j: number) => r[i + j + axis] ?? 0
-  return v * v * v * at(-2) + 3 * v * v * t * at(0) + 3 * v * t * t * at(2) + t * t * t * at(4)
+  const a = i + axis
+  return v * v * v * (r[a - 2] ?? 0) + 3 * v * v * t * (r[a] ?? 0) + 3 * v * t * t * (r[a + 2] ?? 0) +
+    t * t * t * (r[a + 4] ?? 0)
 }
+
+/** No box: what an index past the end reads as, inside nothing. */
+const NO_BOX: Box4 = [0, 0, 0, 0]
 
 /** Whether a route (a chain of cubics) passes through an obstacle (each 2 px in from its borders). */
 const throughBoxes = (route: Float64Array, query: Obstacles): boolean => {
   // A cubic lies inside its control points' box. When that box is small, the few obstacles overlapping it are
   // found once and the curve is sampled against those only (none, mostly); else each sample asks the grid.
-  let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity]
+  let x0 = Infinity
+  let y0 = Infinity
+  let x1 = -Infinity
+  let y1 = -Infinity
   for (let i = 0; i + 1 < route.length; i += 2) {
     x0 = Math.min(x0, route[i] ?? 0)
     x1 = Math.max(x1, route[i] ?? 0)
@@ -54,8 +61,13 @@ const throughBoxes = (route: Float64Array, query: Obstacles): boolean => {
   if (near !== undefined && near.length === 0) return false
   for (let i = 2; i + 5 < route.length; i += 6) {
     for (let s = 1; s < 24; s++) {
-      const [x, y] = [bezier(route, i, s / 24, 0), bezier(route, i, s / 24, 1)]
-      if (near === undefined ? query.point(x, y) : near.some((b) => inside(b, x, y))) return true
+      const x = bezier(route, i, s / 24, 0)
+      const y = bezier(route, i, s / 24, 1)
+      if (near === undefined) {
+        if (query.point(x, y)) return true
+        continue
+      }
+      for (let j = 0; j < near.length; j++) if (inside(near[j] ?? NO_BOX, x, y)) return true
     }
   }
   return false
@@ -124,13 +136,18 @@ const bracket = (a: Box, b: Box, dir: Layout.Direction, query: Obstacles, gap: n
     const len = tb ? bx[3] : bx[2]
     const m = mid(bx)
     const near = rect(from, u, m - len * 0.35 - 1, m + len * 0.35 + 1)
-    const [l, h] = [Math.min(from, u), Math.max(from, u)]
-    const clearAt = (v: number) =>
-      near.every((o) =>
-        !(tb
+    const l = Math.min(from, u)
+    const h = Math.max(from, u)
+    const clearAt = (v: number): boolean => {
+      for (let i = 0; i < near.length; i++) {
+        const o = near[i] ?? NO_BOX
+        const hit = tb
           ? l < o[2] - 2 && h > o[0] + 2 && v < o[3] - 2 && v > o[1] + 2
-          : v < o[2] - 2 && v > o[0] + 2 && l < o[3] - 2 && h > o[1] + 2)
-      )
+          : v < o[2] - 2 && v > o[0] + 2 && l < o[3] - 2 && h > o[1] + 2
+        if (hit) return false
+      }
+      return true
+    }
     if (clearAt(m)) return m
     for (let d = 4; d <= len * 0.35; d += 4) {
       if (clearAt(m + d)) return m + d
@@ -139,19 +156,24 @@ const bracket = (a: Box, b: Box, dir: Layout.Direction, query: Obstacles, gap: n
     return undefined
   }
   let best: (Detour & { readonly cost: number }) | undefined
-  for (const s of [-1, 1]) {
-    const [start, end] = s < 0 ? [lo(a), lo(b)] : [hi(a), hi(b)]
+  for (let s = -1; s <= 1; s += 2) {
+    const start = s < 0 ? lo(a) : hi(a)
+    const end = s < 0 ? lo(b) : hi(b)
     let u = s < 0 ? Math.min(start, end) - gap : Math.max(start, end) + gap
-    let [v0, v1] = [mid(a), mid(b)]
+    let v0 = mid(a)
+    let v1 = mid(b)
     let clear = false
     for (let tries = 0; tries < 24 && !clear; tries++) {
-      const [legA, legB] = [leg(a, start, u), leg(b, end, u)]
+      const legA = leg(a, start, u)
+      const legB = leg(b, end, u)
       // A box on the way out of a or into b cannot be passed by moving the channel: this side is blocked.
       if (legA === undefined || legB === undefined) break
-      ;[v0, v1] = [legA, legB]
+      v0 = legA
+      v1 = legB
       const hit = rect(u, u, Math.min(v0, v1), Math.max(v0, v1))
       clear = hit.length === 0
-      for (const bx of hit) {
+      for (let i = 0; i < hit.length; i++) {
+        const bx = hit[i] ?? NO_BOX
         u = s < 0
           ? Math.min(u, (tb ? bx[0] : bx[1]) - gap)
           : Math.max(u, (tb ? bx[2] : bx[3]) + gap)
@@ -169,15 +191,18 @@ const corners = (d: Detour): Array<readonly [number, number]> => {
   return [at(d.start, d.v0), at(d.u, d.v0), at(d.u, d.v1), at(d.end, d.v1)]
 }
 
-/** Whether a detour's three legs stay clear of its boxes. */
-const clearDetour = (d: Detour): boolean => {
-  const pts = corners(d)
-  for (let i = 0; i + 1 < pts.length; i++) {
-    const [[x0, y0], [x1, y1]] = [pts[i] ?? [0, 0], pts[i + 1] ?? [0, 0]]
-    if (d.blocks.rect(Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1)).length > 0) return false
-  }
-  return true
+/** Whether the stretch from (u0, v0) to (u1, v1) of a detour (u across the flow) crosses none of its boxes. */
+const clearSpan = (d: Detour, u0: number, v0: number, u1: number, v1: number): boolean => {
+  const lu = Math.min(u0, u1)
+  const hu = Math.max(u0, u1)
+  const lv = Math.min(v0, v1)
+  const hv = Math.max(v0, v1)
+  return (d.tb ? d.blocks.rect(lu, lv, hu, hv) : d.blocks.rect(lv, lu, hv, hu)).length === 0
 }
+
+/** Whether a detour's three legs stay clear of its boxes. */
+const clearDetour = (d: Detour): boolean =>
+  clearSpan(d, d.start, d.v0, d.u, d.v0) && clearSpan(d, d.u, d.v0, d.u, d.v1) && clearSpan(d, d.u, d.v1, d.end, d.v1)
 
 interface Leg {
   readonly d: Detour
@@ -282,7 +307,7 @@ const verify = (graph: Graph, placed: Placed, honors: ReadonlyArray<Tag>): Array
 interface Level {
   readonly id: string
   readonly graph: Graph
-  /** The graph's edges laid out at this level, by index. */
+  /** Each of the level graph's edges as its index in the graph. */
   readonly edges: ReadonlyArray<number>
   readonly engine: Engine
   readonly gap: number | undefined
@@ -417,9 +442,17 @@ const structure = (engine: Engine, given: Graph, spacing: Layout.Spacing, option
   const levelOfEdge = graph.edges.map((e) => {
     if (!known(k, e.from) || !known(k, e.to)) return undefined
     if (!k.recursive) return ""
-    const b = new Set(chainOf(k, e.to))
-    const lca = chainOf(k, e.from).find((c) => b.has(c)) ?? ""
-    const [ra, rb] = [repAt(k, e.from, lca), repAt(k, e.to, lca)]
+    // The innermost group around both ends: the first of from's chain that is in to's (chains are short).
+    const a = chainOf(k, e.from)
+    const b = chainOf(k, e.to)
+    let lca = ""
+    for (let i = 0; i < a.length; i++) {
+      if (!b.includes(a[i] ?? "")) continue
+      lca = a[i] ?? ""
+      break
+    }
+    const ra = repAt(k, e.from, lca)
+    const rb = repAt(k, e.to, lca)
     return ra === undefined || rb === undefined || (ra === rb && e.from !== e.to) ? undefined : lca
   })
   graph.edges.forEach((e, i) => {
@@ -501,11 +534,23 @@ const build = (k: K, id: string): Level => {
   // Flat with no line at a group: the graph as given (an engine ignores the rules it does not read).
   const direct = !recursive && edges.length === graph.edges.length &&
     graph.edges.every((e) => !k.groupIx.has(e.from) && !k.groupIx.has(e.to))
-  const levelEdges = direct ? graph.edges : edges.flatMap((i) => {
-    const e = graph.edges[i]
-    const [from, to] = e === undefined ? [] : [end(e.from), end(e.to)]
-    return e === undefined || from === undefined || to === undefined ? [] : [{ ...e, from, to }]
-  })
+  let levelEdges = graph.edges
+  let edgeOf: ReadonlyArray<number> = edges
+  if (!direct) {
+    const list: Array<Graph["edges"][number]> = []
+    const of: Array<number> = []
+    for (let j = 0; j < edges.length; j++) {
+      const i = edges[j] ?? 0
+      const e = graph.edges[i]
+      const from = e === undefined ? undefined : end(e.from)
+      const to = e === undefined ? undefined : end(e.to)
+      if (e === undefined || from === undefined || to === undefined) continue
+      list.push(from === e.from && to === e.to ? e : { ...e, from, to })
+      of.push(i)
+    }
+    levelEdges = list
+    edgeOf = of
+  }
   const memberSet = new Set([...memberNodes.map((n) => n.id), ...memberGroups])
   const edgeIds = new Set(levelEdges.map((e) => e.id))
   const kept = graph.rules.flatMap((r) => narrow(r, (x) => memberSet.has(x), edgeIds) ?? [])
@@ -531,21 +576,31 @@ const build = (k: K, id: string): Level => {
     ...(graph.previous === undefined ? {} : { previous: graph.previous })
   }
   const gap = id === "" ? undefined : k.groupRules.get(id)?.gap
-  return { id, graph: levelGraph, edges, engine: eng, gap, placed: empty(levelGraph), minX: 0, minY: 0, w: 0, h: 0 }
+  return { id, graph: levelGraph, edges: edgeOf, engine: eng, gap, placed: UNPLACED, minX: 0, minY: 0, w: 0, h: 0 }
 }
+
+/** What a level holds until its engine has placed it. */
+const UNPLACED: Placed = { width: 0, height: 0, x: NONE, y: NONE, routes: [], groups: NONE, unmet: [] }
 
 /** A level's extent, and its size as a part of its parent (padding and caption included). */
 const measure = (k: K, l: Level): void => {
   const p = l.placed
-  let [minX, minY, maxX, maxY] = [Infinity, Infinity, -Infinity, -Infinity]
-  l.graph.nodes.forEach((n, i) => {
-    const [x, y] = [p.x[i] ?? 0, p.y[i] ?? 0]
+  let minX = Infinity
+  let minY = Infinity
+  let maxX = -Infinity
+  let maxY = -Infinity
+  for (let i = 0; i < l.graph.nodes.length; i++) {
+    const n = l.graph.nodes[i]
+    if (n === undefined) continue
+    const x = p.x[i] ?? 0
+    const y = p.y[i] ?? 0
     minX = Math.min(minX, x - n.width / 2)
     maxX = Math.max(maxX, x + n.width / 2)
     minY = Math.min(minY, y - n.height / 2)
     maxY = Math.max(maxY, y + n.height / 2)
-  })
-  for (const r of p.routes) {
+  }
+  for (let ri = 0; ri < p.routes.length; ri++) {
+    const r = p.routes[ri] ?? NONE
     for (let i = 0; i + 1 < r.length; i += 2) {
       minX = Math.min(minX, r[i] ?? 0)
       maxX = Math.max(maxX, r[i] ?? 0)
@@ -553,7 +608,12 @@ const measure = (k: K, l: Level): void => {
       maxY = Math.max(maxY, r[i + 1] ?? 0)
     }
   }
-  if (minX === Infinity) [minX, minY, maxX, maxY] = [0, 0, 0, 0]
+  if (minX === Infinity) {
+    minX = 0
+    minY = 0
+    maxX = 0
+    maxY = 0
+  }
   l.minX = minX
   l.minY = minY
   const b = l.id === "" ? undefined : k.graph.groups[k.groupIx.get(l.id) ?? -1]
@@ -593,41 +653,50 @@ const assemble = (k: K): Out => {
     X: new Float64Array(graph.nodes.length),
     Y: new Float64Array(graph.nodes.length),
     G: new Float64Array(graph.groups.length * 4),
-    routes: graph.edges.map(() => new Float64Array(0)),
+    routes: graph.edges.map(() => NONE),
     labels: new Float64Array(graph.edges.length * 2).fill(NaN),
     unmet: []
   }
   const pinned = graph.rules.some((r) => r._tag === "Pin")
   const place = (l: Level, ox: number, oy: number) => {
     const p = l.placed
-    const [dx, dy] = l.id === "" && pinned ? [0, 0] : [ox - l.minX, oy - l.minY]
+    const still = l.id === "" && pinned
+    const dx = still ? 0 : ox - l.minX
+    const dy = still ? 0 : oy - l.minY
     for (const r of p.unmet) {
       const original = graph.rules.find((o) => o === r) ?? graph.rules.find((o) => sameRule(o, r)) ?? r
       if (!out.unmet.includes(original)) out.unmet.push(original)
     }
-    l.graph.nodes.forEach((node, i) => {
-      const [cx, cy] = [(p.x[i] ?? 0) + dx, (p.y[i] ?? 0) + dy]
+    for (let i = 0; i < l.graph.nodes.length; i++) {
+      const node = l.graph.nodes[i]
+      if (node === undefined) continue
+      const cx = (p.x[i] ?? 0) + dx
+      const cy = (p.y[i] ?? 0) + dy
       const ni = k.nodeIx.get(node.id)
       if (ni !== undefined && (!k.recursive || containerOf(k, node.id) === l.id)) {
         out.X[ni] = cx
         out.Y[ni] = cy
-        return
+        continue
       }
       const gi = k.groupIx.get(node.id)
       const b = graph.groups[gi ?? -1]
       const inner = k.levels.get(node.id)
-      if (gi === undefined || b === undefined || inner === undefined) return
-      const [x, y] = [cx - node.width / 2, cy - node.height / 2]
-      out.G.set([x, y, node.width, node.height], gi * 4)
+      if (gi === undefined || b === undefined || inner === undefined) continue
+      const x = cx - node.width / 2
+      const y = cy - node.height / 2
+      out.G[gi * 4] = x
+      out.G[gi * 4 + 1] = y
+      out.G[gi * 4 + 2] = node.width
+      out.G[gi * 4 + 3] = node.height
       place(inner, x + b.padding, y + b.padding + (b.label === undefined ? 0 : b.label.height + 4))
-    })
-    const at = l.graph === graph ? undefined : new Map(l.graph.edges.map((e, j) => [e.id, j] as const))
-    for (const i of l.edges) {
-      const j = at === undefined ? i : at.get(graph.edges[i]?.id ?? "") ?? -1
+    }
+    // A built-in engine's routes are its own, made for this run: moved where they lie. Others are copied first.
+    const own = trusted.has(flat(l.engine))
+    for (let j = 0; j < l.edges.length; j++) {
+      const i = l.edges[j] ?? -1
       const r = p.routes[j]
-      if (r === undefined) continue
-      const moved = new Float64Array(r.length)
-      moved.set(r)
+      if (r === undefined || i < 0) continue
+      const moved = own ? r : new Float64Array(r)
       move(moved, dx, dy)
       out.routes[i] = moved
       const lx = p.labels?.[j * 2] ?? NaN
@@ -652,51 +721,81 @@ const boxOf = (k: K, out: Out, id: string): Box | undefined => {
   const node = k.graph.nodes[ni ?? -1]
   if (ni !== undefined && node !== undefined) return [out.X[ni] ?? 0, out.Y[ni] ?? 0, node.width, node.height]
   const gi = k.groupIx.get(id) ?? -1
-  const [x, y, w, h] = [out.G[gi * 4] ?? 0, out.G[gi * 4 + 1] ?? 0, out.G[gi * 4 + 2] ?? 0, out.G[gi * 4 + 3] ?? 0]
-  return gi < 0 || w === 0 ? undefined : [x + w / 2, y + h / 2, w, h]
+  const w = out.G[gi * 4 + 2] ?? 0
+  const h = out.G[gi * 4 + 3] ?? 0
+  return gi < 0 || w === 0 ? undefined : [(out.G[gi * 4] ?? 0) + w / 2, (out.G[gi * 4 + 1] ?? 0) + h / 2, w, h]
 }
 
 const CELL = 128
 const cellKey = (cx: number, cy: number): number => (cx + 32_768) * 65_536 + cy + 32_768
 
-/** Every node, group and caption box once, in a grid of 128 px cells, so a query looks at a few boxes only. */
+/**
+ * Every node, group and caption box once, in a grid of 128 px cells, so a query looks at a few boxes only. A box
+ * over more than `WIDE` cells (a large group, or a huge drawing) is kept aside and every query scans it instead.
+ */
 interface Boxes {
   readonly boxes: Array<Box4>
   readonly ids: Array<string>
   /** 0 a node, 1 a group, 2 a group's caption. */
   readonly kinds: Array<number>
   readonly cells: Map<number, Array<number>>
+  readonly wide: Array<number>
   readonly stamp: Int32Array
   tick: number
 }
 
+const WIDE = 64
+
 const indexBoxes = (k: K, out: Out): Boxes => {
-  const [boxes, ids, kinds]: [Array<Box4>, Array<string>, Array<number>] = [[], [], []]
-  const add = (b: Box4, id: string, kind: number) => (boxes.push(b), ids.push(id), kinds.push(kind))
-  k.graph.nodes.forEach((nd, i) => {
-    const [x, y] = [out.X[i] ?? 0, out.Y[i] ?? 0]
+  const boxes: Array<Box4> = []
+  const ids: Array<string> = []
+  const kinds: Array<number> = []
+  const add = (b: Box4, id: string, kind: number) => {
+    boxes.push(b)
+    ids.push(id)
+    kinds.push(kind)
+  }
+  for (let i = 0; i < k.graph.nodes.length; i++) {
+    const nd = k.graph.nodes[i]
+    if (nd === undefined) continue
+    const x = out.X[i] ?? 0
+    const y = out.Y[i] ?? 0
     add([x - nd.width / 2, y - nd.height / 2, x + nd.width / 2, y + nd.height / 2], nd.id, 0)
-  })
-  k.graph.groups.forEach((g, i) => {
-    const [x, y, w, h] = [out.G[i * 4] ?? 0, out.G[i * 4 + 1] ?? 0, out.G[i * 4 + 2] ?? 0, out.G[i * 4 + 3] ?? 0]
-    if (w <= 0) return
-    add([x, y, x + w, y + h], g.id, 1)
-    const [p, label] = [g.padding, g.label]
+  }
+  for (let i = 0; i < k.graph.groups.length; i++) {
+    const g = k.graph.groups[i]
+    const w = out.G[i * 4 + 2] ?? 0
+    if (g === undefined || w <= 0) continue
+    const x = out.G[i * 4] ?? 0
+    const y = out.G[i * 4 + 1] ?? 0
+    add([x, y, x + w, y + (out.G[i * 4 + 3] ?? 0)], g.id, 1)
+    const p = g.padding
+    const label = g.label
     if (label !== undefined) add([x + p - 4, y + p - 2, x + p + label.width + 6, y + p + label.height + 2], g.id, 2)
-  })
+  }
   const cells = new Map<number, Array<number>>()
+  const wide: Array<number> = []
   if (boxes.length > 48) {
-    boxes.forEach((b, i) => {
-      for (let cx = Math.floor(b[0] / CELL); cx <= Math.floor(b[2] / CELL); cx++) {
-        for (let cy = Math.floor(b[1] / CELL); cy <= Math.floor(b[3] / CELL); cy++) {
+    for (let i = 0; i < boxes.length; i++) {
+      const b = boxes[i] ?? NO_BOX
+      const cx0 = Math.floor(b[0] / CELL)
+      const cx1 = Math.floor(b[2] / CELL)
+      const cy0 = Math.floor(b[1] / CELL)
+      const cy1 = Math.floor(b[3] / CELL)
+      if (!((cx1 - cx0 + 1) * (cy1 - cy0 + 1) <= WIDE)) {
+        wide.push(i)
+        continue
+      }
+      for (let cx = cx0; cx <= cx1; cx++) {
+        for (let cy = cy0; cy <= cy1; cy++) {
           const list = cells.get(cellKey(cx, cy))
           if (list === undefined) cells.set(cellKey(cx, cy), [i])
           else list.push(i)
         }
       }
-    })
+    }
   }
-  return { boxes, ids, kinds, cells, stamp: new Int32Array(boxes.length), tick: 0 }
+  return { boxes, ids, kinds, cells, wide, stamp: new Int32Array(boxes.length), tick: 0 }
 }
 
 const overlaps = (b: Box4, x0: number, y0: number, x1: number, y1: number): boolean =>
@@ -708,44 +807,56 @@ const overlaps = (b: Box4, x0: number, y0: number, x1: number, y1: number): bool
  */
 const obstaclesFor = (k: K, ix: Boxes, a: string, b: string, groups: boolean): Obstacles => {
   // The groups that hold an end: its chain (a few ids), searched in place rather than copied into a set.
-  const [ca, cb] = [chainOf(k, a), chainOf(k, b)]
+  const ca = chainOf(k, a)
+  const cb = chainOf(k, b)
   const holds = (id: string) => id === a || id === b || ca.includes(id) || cb.includes(id)
   const skip = (i: number) => {
-    const [kind, id] = [ix.kinds[i] ?? 0, ix.ids[i] ?? ""]
+    const kind = ix.kinds[i] ?? 0
+    const id = ix.ids[i] ?? ""
     return kind === 0 ? id === a || id === b : kind === 1 ? !groups || holds(id) : !holds(id)
   }
   // Few boxes: a plain scan beats the grid.
-  if (ix.boxes.length <= 48) {
-    return {
-      small: Infinity,
-      rect: (x0, y0, x1, y1) => ix.boxes.filter((bx, i) => overlaps(bx, x0, y0, x1, y1) && !skip(i)),
-      point: (x, y) => ix.boxes.some((bx, i) => inside(bx, x, y) && !skip(i))
-    }
-  }
-  const near = (i: number, test: (bx: Box4) => boolean) => {
-    const bx = ix.boxes[i]
-    return bx !== undefined && test(bx) && !skip(i)
-  }
+  const scan = ix.boxes.length <= 48
   return {
-    small: 9 * CELL * CELL,
+    small: scan ? Infinity : 9 * CELL * CELL,
     rect: (x0, y0, x1, y1) => {
-      const tick = ++ix.tick
       const found: Array<Box4> = []
+      const take = (i: number) => {
+        const bx = ix.boxes[i] ?? NO_BOX
+        if (overlaps(bx, x0, y0, x1, y1) && !skip(i)) found.push(bx)
+      }
+      if (scan) {
+        for (let i = 0; i < ix.boxes.length; i++) take(i)
+        return found
+      }
+      const tick = ++ix.tick
       for (let cx = Math.floor(x0 / CELL); cx <= Math.floor(x1 / CELL); cx++) {
         for (let cy = Math.floor(y0 / CELL); cy <= Math.floor(y1 / CELL); cy++) {
-          for (const i of ix.cells.get(cellKey(cx, cy)) ?? []) {
+          const list = ix.cells.get(cellKey(cx, cy))
+          for (let j = 0; list !== undefined && j < list.length; j++) {
+            const i = list[j] ?? 0
             if (ix.stamp[i] === tick) continue
             ix.stamp[i] = tick
-            if (near(i, (bx) => overlaps(bx, x0, y0, x1, y1))) found.push(ix.boxes[i] ?? [0, 0, 0, 0])
+            take(i)
           }
         }
       }
+      for (let j = 0; j < ix.wide.length; j++) take(ix.wide[j] ?? 0)
       return found
     },
-    point: (x, y) =>
-      (ix.cells.get(cellKey(Math.floor(x / CELL), Math.floor(y / CELL))) ?? []).some((i) =>
-        near(i, (bx) => inside(bx, x, y))
-      )
+    point: (x, y) => {
+      const list = scan ? undefined : ix.cells.get(cellKey(Math.floor(x / CELL), Math.floor(y / CELL)))
+      const count = scan ? ix.boxes.length : (list?.length ?? 0) + ix.wide.length
+      for (let j = 0; j < count; j++) {
+        const i = scan
+          ? j
+          : list !== undefined && j < list.length
+          ? list[j] ?? 0
+          : ix.wide[j - (list?.length ?? 0)] ?? 0
+        if (inside(ix.boxes[i] ?? NO_BOX, x, y) && !skip(i)) return true
+      }
+      return false
+    }
   }
 }
 
@@ -757,8 +868,12 @@ const boxesAround = (k: K, out: Out): void => {
   for (const g of byDepth) {
     const gi = k.groupIx.get(g.id) ?? 0
     if ((out.G[gi * 4 + 2] ?? 0) > 0) continue
-    let [minX, minY, maxX, maxY] = [Infinity, Infinity, -Infinity, -Infinity]
-    for (const id of parts) {
+    let minX = Infinity
+    let minY = Infinity
+    let maxX = -Infinity
+    let maxY = -Infinity
+    for (let pi = 0; pi < parts.length; pi++) {
+      const id = parts[pi] ?? ""
       const b = chainOf(k, id).includes(g.id) ? boxOf(k, out, id) : undefined
       if (b === undefined) continue
       minX = Math.min(minX, b[0] - b[2] / 2)
@@ -768,8 +883,10 @@ const boxesAround = (k: K, out: Out): void => {
     }
     if (minX === Infinity) continue
     const labelH = g.label === undefined ? 0 : g.label.height + 4
-    const w = Math.max(maxX - minX, g.label?.width ?? 0) + 2 * g.padding
-    out.G.set([minX - g.padding, minY - g.padding - labelH, w, maxY - minY + 2 * g.padding + labelH], gi * 4)
+    out.G[gi * 4] = minX - g.padding
+    out.G[gi * 4 + 1] = minY - g.padding - labelH
+    out.G[gi * 4 + 2] = Math.max(maxX - minX, g.label?.width ?? 0) + 2 * g.padding
+    out.G[gi * 4 + 3] = maxY - minY + 2 * g.padding + labelH
   }
 }
 
@@ -779,6 +896,10 @@ const middle = (out: Out, i: number, r: Float64Array): void => {
   out.labels[i * 2] = ((r[0] ?? 0) + 3 * (r[2] ?? 0) + 3 * (r[4] ?? 0) + (r[6] ?? 0)) / 8
   out.labels[i * 2 + 1] = ((r[1] ?? 0) + 3 * (r[3] ?? 0) + 3 * (r[5] ?? 0) + (r[7] ?? 0)) / 8
 }
+
+/** The middle of a box's side along the flow (`s` 1 the far side, -1 the near one), leaving along the flow. */
+const sideEnd = (bx: Box, s: number, tb: boolean): End =>
+  tb ? [bx[0], bx[1] + (s * bx[3]) / 2, 0, s] : [bx[0] + (s * bx[2]) / 2, bx[1], s, 0]
 
 /**
  * Ends inside nested groups: the level routed to the group's box. Route to the real parts instead, leaving and
@@ -791,42 +912,42 @@ const reroute = (k: K, out: Out): void => {
   let ix: Boxes | undefined
   const detours: Array<{ readonly i: number; readonly d: Detour }> = []
   const legsAt = new Map<string, Array<Leg>>()
-  k.graph.edges.forEach((e, i) => {
+  const addLeg = (id: string, d: Detour, atStart: boolean, bx: Box) => {
+    const key = `${id}\u0000${d.s}`
+    const leg = { d, atStart, length: d.tb ? bx[3] : bx[2] }
+    const list = legsAt.get(key)
+    if (list === undefined) legsAt.set(key, [leg])
+    else list.push(leg)
+  }
+  for (let i = 0; i < k.graph.edges.length; i++) {
+    const e = k.graph.edges[i]
     const lv = k.levelOfEdge[i]
-    if (lv === undefined || (out.routes[i]?.length ?? 0) < 8) return
-    if (repAt(k, e.from, lv) === e.from && repAt(k, e.to, lv) === e.to) return
-    const [a, b] = [boxOf(k, out, e.from), boxOf(k, out, e.to)]
-    if (a === undefined || b === undefined) return
+    if (e === undefined || lv === undefined || (out.routes[i]?.length ?? 0) < 8) continue
+    if (repAt(k, e.from, lv) === e.from && repAt(k, e.to, lv) === e.to) continue
+    const a = boxOf(k, out, e.from)
+    const b = boxOf(k, out, e.to)
+    if (a === undefined || b === undefined) continue
     const dir = directionOf(k, lv)
     const tb = dir === "TB" || dir === "BT"
     const sign = dir === "TB" || dir === "LR" ? 1 : -1
-    const along = (bx: Box) => (tb ? bx[1] : bx[0]) * sign
-    const half = (bx: Box) => (tb ? bx[3] : bx[2]) / 2
-    const downstream = along(b) - half(b) >= along(a) + half(a)
-    const side = (
-      bx: Box,
-      s: number
-    ): End => (tb ? [bx[0], bx[1] + (s * bx[3]) / 2, 0, s] : [bx[0] + (s * bx[2]) / 2, bx[1], s, 0])
-    const from = downstream ? side(a, sign) : facing(...a, b[0], b[1])
-    const to = downstream ? side(b, -sign) : facing(...b, a[0], a[1])
+    const downstream = (tb ? b[1] : b[0]) * sign - (tb ? b[3] : b[2]) / 2 >= (tb ? a[1] : a[0]) * sign +
+        (tb ? a[3] : a[2]) / 2
+    const from = downstream ? sideEnd(a, sign, tb) : facing(a[0], a[1], a[2], a[3], b[0], b[1])
+    const to = downstream ? sideEnd(b, -sign, tb) : facing(b[0], b[1], b[2], b[3], a[0], a[1])
     const r = link(from, to)
     ix ??= indexBoxes(k, out)
-    const blocked = throughBoxes(r, obstaclesFor(k, ix, e.from, e.to, false))
-    const around = blocked
+    const around = throughBoxes(r, obstaclesFor(k, ix, e.from, e.to, false))
       ? bracket(a, b, dir, obstaclesFor(k, ix, e.from, e.to, true), Math.max(10, k.spacing.edge / 2))
       : undefined
     if (around === undefined) {
       out.routes[i] = r
-      return middle(out, i, r)
+      middle(out, i, r)
+      continue
     }
     detours.push({ i, d: around })
-    for (const [id, bx, atStart] of [[e.from, a, true], [e.to, b, false]] as const) {
-      const key = `${id}\u0000${around.s}`
-      const list = legsAt.get(key) ?? []
-      list.push({ d: around, atStart, length: around.tb ? bx[3] : bx[2] })
-      legsAt.set(key, list)
-    }
-  })
+    addLeg(e.from, around, true, a)
+    addLeg(e.to, around, false, b)
+  }
   for (const legs of legsAt.values()) if (legs.length > 1) spreadLegs(legs)
   for (const { d, i } of detours) {
     out.routes[i] = rounded(corners(d), 12)
@@ -842,31 +963,51 @@ const fixEnd = (k: K, out: Out, i: number, id: string, atEnd: boolean): void => 
   const b = boxOf(k, out, id)
   const cur = out.routes[i]
   if (b === undefined || cur === undefined) return
-  const [cx, cy, w, h] = b
+  const cx = b[0]
+  const cy = b[1]
+  const w = b[2]
+  const h = b[3]
   const n = cur.length
-  const [px, py] = atEnd ? [cur[n - 2] ?? 0, cur[n - 1] ?? 0] : [cur[0] ?? 0, cur[1] ?? 0]
+  const px = atEnd ? cur[n - 2] ?? 0 : cur[0] ?? 0
+  const py = atEnd ? cur[n - 1] ?? 0 : cur[1] ?? 0
   const within = Math.abs(px - cx) < w / 2 - 0.5 && Math.abs(py - cy) < h / 2 - 0.5
   const onBorder = Math.abs(Math.abs(px - cx) - w / 2) < 0.75 || Math.abs(Math.abs(py - cy) - h / 2) < 0.75
   if (onBorder && !within) return
   if (within) {
-    // The route runs to a member inside: cut it where it crosses the box.
-    const [ox, oy] = atEnd ? [cur[n - 8] ?? 0, cur[n - 7] ?? 0] : [cur[6] ?? 0, cur[7] ?? 0]
-    const [qx, qy] = facing(cx, cy, w, h, ox, oy)
-    out.routes[i] = atEnd
-      ? Float64Array.of(...cur.subarray(0, n - 6), ...straight(ox, oy, qx, qy).subarray(2))
-      : Float64Array.of(...straight(qx, qy, ox, oy), ...cur.subarray(8))
+    // The route runs to a member inside: cut it where it crosses the box, its last (first) cubic made straight.
+    const ox = atEnd ? cur[n - 8] ?? 0 : cur[6] ?? 0
+    const oy = atEnd ? cur[n - 7] ?? 0 : cur[7] ?? 0
+    const q = facing(cx, cy, w, h, ox, oy)
+    const r = new Float64Array(n)
+    if (atEnd) {
+      r.set(cur.subarray(0, n - 6))
+      r.set(straight(ox, oy, q[0], q[1]).subarray(2), n - 6)
+    } else {
+      r.set(straight(q[0], q[1], ox, oy))
+      r.set(cur.subarray(8), 8)
+    }
+    out.routes[i] = r
     return
   }
-  const [qx, qy, nx, ny] = facing(cx, cy, w, h, px, py)
-  const reach = Math.max(10, Math.hypot(qx - px, qy - py) / 2)
-  const [tx, ty] = atEnd
-    ? [px - (cur[n - 4] ?? 0), py - (cur[n - 3] ?? 0)]
-    : [px - (cur[2] ?? 0), py - (cur[3] ?? 0)]
+  const q = facing(cx, cy, w, h, px, py)
+  const reach = Math.max(10, Math.hypot(q[0] - px, q[1] - py) / 2)
+  const tx = px - (atEnd ? cur[n - 4] ?? 0 : cur[2] ?? 0)
+  const ty = py - (atEnd ? cur[n - 3] ?? 0 : cur[3] ?? 0)
   const tl = Math.hypot(tx, ty) || 1
-  const [ax, ay] = [px + (tx / tl) * reach, py + (ty / tl) * reach]
-  out.routes[i] = atEnd
-    ? Float64Array.of(...cur, ax, ay, qx + nx * reach, qy + ny * reach, qx, qy)
-    : Float64Array.of(qx, qy, qx + nx * reach, qy + ny * reach, ax, ay, ...cur)
+  // A cubic from the route's end (start) to the border: on along the route, then square into the side.
+  const added = [px + (tx / tl) * reach, py + (ty / tl) * reach, q[0] + q[2] * reach, q[1] + q[3] * reach, q[0], q[1]]
+  const r = new Float64Array(n + 6)
+  if (atEnd) {
+    r.set(cur)
+    r.set(added, n)
+  } else {
+    for (let j = 0; j < 6; j += 2) {
+      r[j] = added[4 - j] ?? 0
+      r[j + 1] = added[5 - j] ?? 0
+    }
+    r.set(cur, 6)
+  }
+  out.routes[i] = r
 }
 
 /** Adds `dx` to every x and `dy` to every y of a flat array of points (`stride` 1 adds `dx` to every value). */
@@ -881,40 +1022,54 @@ const move = (a: Float64Array, dx: number, dy: number, stride = 2): void => {
 const normalise = (k: K, out: Out): Placed & { readonly labels: Float64Array } => {
   const { graph } = k
   const { G, X, Y, labels, routes } = out
-  let [minX, minY, maxX, maxY] = [0, 0, 0, 0]
+  let minX = 0
+  let minY = 0
+  let maxX = 0
+  let maxY = 0
   const grow = (x0: number, y0: number, x1: number, y1: number) => {
     minX = Math.min(minX, x0)
     minY = Math.min(minY, y0)
     maxX = Math.max(maxX, x1)
     maxY = Math.max(maxY, y1)
   }
-  graph.nodes.forEach((nd, i) => {
-    const [x, y] = [X[i] ?? 0, Y[i] ?? 0]
-    grow(x - nd.width / 2, y - nd.height / 2, x + nd.width / 2, y + nd.height / 2)
-  })
-  for (let i = 0; i < graph.groups.length; i++) {
-    const [x, y, w, h] = [G[i * 4] ?? 0, G[i * 4 + 1] ?? 0, G[i * 4 + 2] ?? 0, G[i * 4 + 3] ?? 0]
-    if (w > 0) grow(x, y, x + w, y + h)
+  for (let i = 0; i < graph.nodes.length; i++) {
+    const nd = graph.nodes[i]
+    const x = X[i] ?? 0
+    const y = Y[i] ?? 0
+    if (nd !== undefined) grow(x - nd.width / 2, y - nd.height / 2, x + nd.width / 2, y + nd.height / 2)
   }
-  for (const r of routes) {
+  for (let i = 0; i < graph.groups.length; i++) {
+    const x = G[i * 4] ?? 0
+    const y = G[i * 4 + 1] ?? 0
+    const w = G[i * 4 + 2] ?? 0
+    if (w > 0) grow(x, y, x + w, y + (G[i * 4 + 3] ?? 0))
+  }
+  for (let ri = 0; ri < routes.length; ri++) {
+    const r = routes[ri] ?? NONE
     for (let i = 0; i + 1 < r.length; i += 2) grow(r[i] ?? 0, r[i + 1] ?? 0, r[i] ?? 0, r[i + 1] ?? 0)
   }
-  graph.edges.forEach((e, i) => {
-    const [x, y] = [labels[i * 2] ?? NaN, labels[i * 2 + 1] ?? 0]
-    if (e.label !== undefined && !Number.isNaN(x)) {
-      grow(x - e.label.width / 2, y - e.label.height / 2, x + e.label.width / 2, y + e.label.height / 2)
+  for (let i = 0; i < graph.edges.length; i++) {
+    const label = graph.edges[i]?.label
+    const x = labels[i * 2] ?? NaN
+    const y = labels[i * 2 + 1] ?? 0
+    if (label !== undefined && !Number.isNaN(x)) {
+      grow(x - label.width / 2, y - label.height / 2, x + label.width / 2, y + label.height / 2)
     }
-  })
+  }
   if (minX < 0 || minY < 0) {
-    const [sx, sy] = [-minX, -minY]
+    const sx = -minX
+    const sy = -minY
     move(X, sx, 0, 1)
     move(Y, sy, 0, 1)
     for (let i = 0; i < graph.groups.length; i++) {
-      if ((G[i * 4 + 2] ?? 0) > 0) move(G.subarray(i * 4, i * 4 + 2), sx, sy)
+      if ((G[i * 4 + 2] ?? 0) <= 0) continue
+      G[i * 4] = (G[i * 4] ?? 0) + sx
+      G[i * 4 + 1] = (G[i * 4 + 1] ?? 0) + sy
     }
-    for (const r of routes) move(r, sx, sy)
+    for (let ri = 0; ri < routes.length; ri++) move(routes[ri] ?? NONE, sx, sy)
     move(labels, sx, sy)
-    ;[maxX, maxY] = [maxX + sx, maxY + sy]
+    maxX += sx
+    maxY += sy
   }
   return { width: maxX, height: maxY, x: X, y: Y, routes, groups: G, unmet: out.unmet, labels }
 }

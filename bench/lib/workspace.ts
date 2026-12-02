@@ -82,6 +82,10 @@ export const git = (args: ReadonlyArray<string>, cwd = ROOT): string => {
 
 export const n = (value: number): string => value.toLocaleString("en-US")
 
+/** A tool's output without its colours (some colour whatever NO_COLOR says). */
+const COLOUR = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g")
+export const plain = (text: string): string => text.replace(COLOUR, "")
+
 /** Prints a gate's verdict and exits: each failure on its own line, prefixed by the gate's name. */
 export const finish = (gate: string, failures: ReadonlyArray<string>, summary: string): never => {
   for (const failure of failures) console.error(`${gate}: FAIL ${failure}`)

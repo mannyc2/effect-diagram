@@ -14,7 +14,7 @@
  */
 import * as fs from "node:fs"
 import * as path from "node:path"
-import { ROOT } from "./lib/workspace.ts"
+import { plain, ROOT } from "./lib/workspace.ts"
 
 const STAGES = ["types", "lint", "tests", "laws", "gone", "lines", "bytes", "pure", "api", "packed"] as const
 type Stage = (typeof STAGES)[number]
@@ -50,9 +50,7 @@ const run = (cmd: ReadonlyArray<string>, env: Record<string, string> = {}): Ran 
   return {
     ok: out.exitCode === 0,
     seconds: (performance.now() - started) / 1000,
-    // Colours stripped: some tools colour their output whatever NO_COLOR says.
-    // oxlint-disable-next-line no-control-regex
-    text: `${out.stdout.toString()}${out.stderr.toString()}`.replace(/\x1b\[[0-9;]*m/g, "").trim()
+    text: plain(`${out.stdout.toString()}${out.stderr.toString()}`).trim()
   }
 }
 

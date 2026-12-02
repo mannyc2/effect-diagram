@@ -27,8 +27,8 @@ A change to the declared API (research/synthesis/api, plan/API.md) that a lane n
 ```
 
 Budgets risen: bytes `./Mermaid` and `./Data` (step 6); bytes `./Scene` and `.` (step 3); bytes `effectBundled`
-(U-effect-only, step 5); bytes `./Patch`, and `effectBundledFromMermaid` to 39,400 (step 7). Waiting for the
-effect-only merge: `effectBundledFromMermaid`'s rise through `Diagram.draw` (step 7).
+(U-effect-only, step 5); bytes `./Patch` and `effectBundledFromMermaid` (step 7, the latter U-effect-only's above
+39,400).
 
 ## 2026-12-02: effect-diagram-ui → effect-diagram/ui, the views join the package
 
@@ -130,6 +130,9 @@ effect-only merge: `effectBundledFromMermaid`'s rise through `Diagram.draw` (ste
 - Win it back: internal/check.ts, the larger share: step 2's stack weighs 641 B more under Mermaid than s2's did; the
   next lane to touch check.ts (step 7, with the types' codes) should weigh what `inspect` loads that s2's `check`
   did not. In Mermaid.ts, the front matter and directive handling is the next place to look.
+- Step 7, a86e0fcc: `write` keeps a grammar's own `layout:` and `look:` (one condition; the `Grammar.writeFront`
+  entry). 9,366 B by `bun bench/gates/bytes.ts` at 97889ecc (load 1.52), against 9,358 on rewrite at 30c7c013
+  (load 2.05), +8 B. Step 7 left check.ts alone (the types' codes did not need it) and won nothing back.
 
 ## 2026-12-02: bytes ./Data, 5,600 -> 8,100
 
@@ -223,6 +226,11 @@ effect-only merge: `effectBundledFromMermaid`'s rise through `Diagram.draw` (ste
   prefixes); let `bounds` and `lint` reuse `flat`'s boxes without the outline code where a mark is a plain box. A
   page pays only what it calls: the scene page (Scene.empty, overlay, repaint, Svg.write) holds 592 B of
   internal/scene.ts.
+- Step 7, e84aaa6c, b9aeabcd and d83ad0c7, for typeDraw's early calls: a box-shaped mark gives `bounds`, the lint's
+  grid and its overlap test its box without flattening; `flatten` and `boxOf` allocate nothing per point; `line` is
+  exported for the graph kit. 8,851 B by `bun bench/gates/bytes.ts` at 97889ecc (load 1.52), against 8,676 on
+  rewrite at 30c7c013 (load 2.05), +175 B. The box path sits beside the outline code, which `bounds` still calls for
+  paths and ellipses, so nothing was won back.
 
 ## 2026-12-02: Svg module doc, a token's rule without a fallback colour
 
@@ -272,6 +280,9 @@ effect-only merge: `effectBundledFromMermaid`'s rise through `Diagram.draw` (ste
 - Smaller changes tried: the cuts in the `./Scene` entry; the barrel has no code of its own to cut.
 - Win it back: whatever wins back `./Scene`, `./Data` or `./Mermaid` wins it here. The barrel is for documentation
   and quick scripts (src/index.ts); pages import by path and are held by their own rows.
+- Step 7: 78,311 B by `bun bench/gates/bytes.ts` at 97889ecc (load 1.52), against 77,689 on rewrite at 30c7c013
+  (load 2.05), +622 B: `Diagram.fields` (declared), the seven outlines in internal/look.ts, and the ./Scene, ./Patch
+  and ./Mermaid lines in their entries (+175, +45, +8); the flowchart modules are not in the barrel.
 
 ## 2026-12-02: Diagram.drawSync, Kernel.runSync, Testing.fixedMeasure, Text.measure and DrawOptions.engines leave
 
@@ -583,6 +594,10 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   with nothing provided, saving the Layer machinery (about 3,700 B) and the provide call. It is an API change, so
   it is left to the lead. The flowchart, gantt, sequence, pie and xychart draw-only pages re-measure this row when
   they draw through `Diagram.draw`.
+- Step 7, 97889ecc (rewrite merged into lane/7-flowchart): the flowchart draw-only page adds 17,593 B with Effect
+  inside, 0 Schema modules, by `bun bench/gates/bytes.ts` (load 1.52), so the row holds. Before the fix it added
+  34,091 with 12 (0cf8f343, load 2.05). Nothing to win back in the type: its drawing and the graph kit import no
+  Effect; the page's Effect is the runtime, the spans and the layer above.
 
 ## 2026-12-02: Flowchart.Shape, the seven shapes Mermaid draws beyond its table (47 -> 54)
 
@@ -666,15 +681,17 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
 - Win it back: internal/check.ts is most of ./Patch (Patch imports it for `apply`'s re-check), as under `./Mermaid`;
   a lane that makes `Look.override`'s fields `optionalKey` lets Patch.ts drop `json` and its 47 B.
 
-## 2026-12-02: bytes effectBundledFromMermaid, 37,700 -> 39,400, then U-effect-only's rise (pending)
+## 2026-12-02: bytes effectBundledFromMermaid, 37,700 -> 45,900 (39,400 before U-effect-only)
 
-- Step and commit: 7, 277cf3f7 (the page through drawSync), 0cf8f343 (through `Diagram.draw`); the row to 39,400 in
-  the commit that adds this line
+- Step and commit: 7, 277cf3f7 (the page through drawSync), 0cf8f343 (through `Diagram.draw`), 97889ecc (rewrite
+  merged, with the effect-only lane's fix); the row to 39,400 in 54e20bc0, to 45,900 in the commit that adds this
+  line
 - Measurement: through drawSync, Effect inside adds 39,356 B gzip at 277cf3f7 and 39,397 at d83ad0c7, by
   `bun bench/gates/bytes.ts` (load 2.68 and 2.05); the first page to weigh this row. Through `Diagram.draw` under
-  `Text.layerBuiltin` (U-effect-only), 45,841 at 0cf8f343, the same command.
-- Cause, before the ruling (1,697 B over the row), weighed as bytes.ts weighs a page (Effect inside less outside) by
-  `bun inside.ts <fixture>` with the scratch fixtures in
+  `Text.layerBuiltin` (U-effect-only), 45,841 at 0cf8f343 and 45,814 at 97889ecc, the same command (load 2.05 and
+  1.52).
+- Cause, before the ruling (1,656 B over the row at 277cf3f7, 1,697 at d83ad0c7), weighed as bytes.ts weighs a
+  page (Effect inside less outside) by `bun inside.ts <fixture>` with the scratch fixtures in
   /private/tmp/claude-501/-Users-cjpher-Documents-effect-diagram/3ac98837-bea6-4086-bc6f-dac56a85d932/scratchpad/lane7/fixtures:
   - step 6's Mermaid core alone is over the row: the toy grammar (test/toy-mermaid.ts) read and drawn the same way,
     no flowchart code, adds 38,550 B (850 over);
@@ -683,29 +700,15 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
     the Schema.js and SchemaAST.js paths for Record, Tuple, Union and mapped fields (+1,701 and +1,034 B minified,
     effect/Struct.js +136, by `bun effect-diff.ts toy-mermaid-page.ts flowchart-mermaid-sync.ts`);
   - the flowchart Model's own Schemas: 49 B.
-- Cause of the rise, U-effect-only: `Diagram.draw`'s runtime, +6,444 B gzip on this page; by minified bytes
+- Cause of the rise, U-effect-only: `Diagram.draw`'s runtime, 45,814 against d83ad0c7's 39,397 through drawSync
+  (+6,417 B; +6,444 side by side before the merge); by minified bytes
   (`bun effect-diff.ts flowchart-mermaid-sync.ts flowchart-mermaid-draw.ts`) internal/effect.js +7,836,
   Duration.js 5,245, Layer.js 1,653, Tracer.js 1,224, encoding/Hex.js 1,050, Context.js +933, Deferred.js 497,
   internal/tracer.js 441, Order.js 302.
-- Smaller changes tried: none in the core, step 6's; the declared fields stay. To be re-measured after merging
-  rewrite with the effect-only lane's fix (the leak it fixes does not touch this page, since Mermaid.read brings
-  Schema anyway): the row then becomes that measurement rounded up to 100 B, the part over 39,400 cited to
-  U-effect-only.
+- Smaller changes tried: none in the core, step 6's; the declared fields stay. The row is 45,814 rounded up to
+  100 B, as ./Mermaid and ./Patch were raised; the part over 39,400 is U-effect-only's. The effect-only lane's fix
+  took 27 B off this page: the Schema it kept off the draw path is here anyway, for `Mermaid.read`.
 - Win it back: Mermaid's front matter loads encoding/Yaml (28,288 B minified) on every from-Mermaid page; a page
   whose texts have no front matter needs none of it. internal/patch.ts brings JsonPatch and Base64 (4,154 B
   minified) through Problem.ts and check.ts. On the draw path, Duration, Tracer and Hex come with the spans and the
   kernel's yields.
-
-## 2026-12-02: bytes effectBundled (the flowchart draw-only page), pending U-effect-only's fix
-
-- Step and commit: 7, 0cf8f343
-- Measurement: Effect inside adds 34,091 B gzip against a row of 1,100, with 12 effect/Schema modules (row 0), by
-  `bun bench/gates/bytes.ts` (load 2.05). The page itself is 42,273 B of its 53,100.
-- Cause: U-effect-only. The page draws through `Diagram.draw` under `Text.layerBuiltin`, so it carries Effect's
-  runtime; and `Kernel.run` constructs `Problem.DiagramError`, a `Schema.TaggedError`, which brings Schema:
-  `Effect.runSync(Kernel.run(run, "page"))` alone adds 33,410 B with the same 12 modules, and constructing a
-  `DiagramError` alone 28,905 (scratch fixtures kernel-only.ts and problem-only.ts beside the ones above, built by
-  bench/lib/bytes.ts with Effect inside). The effect-only lane takes `DiagramError` off that path (the lead's call).
-- Smaller changes tried: none; the row stays and the page fails until the fix lands. After merging rewrite with
-  it, the row becomes the re-measured figure plus 10%, cited to U-effect-only.
-- Win it back: the runtime pieces listed under effectBundledFromMermaid.

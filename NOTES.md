@@ -448,14 +448,15 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   timing (6 pairs, load 2.34-2.52): early calls +4.3% (0.603 against 0.579 ms), warm +4.7% (0.239 against 0.228);
   a fresh process's first drawing, net of an empty one and building the layer inside, 45.5 against 43.7 ms (12
   runs). The probe's rows move to `Diagram.draw` with the effect-only lane; re-measure after that merge.
-- Bytes (`bun bench/gates/bytes.ts` at f9c3a999, load 1.77): ./types/flowchart 33,895 of 63,200, /draw 29,998 of
-  50,400, /mermaid 48,059 of 52,700 and /model 3,131 of 18,500 (the last two rows added as estimated, from the
-  family rule; research/tools/budgets.py has no rows for a type's /mermaid and /model entries and needs them).
-  Pages through `Diagram.draw`:
-  draw only 42,273 of 53,100, from Mermaid 59,586 of 72,000. Risen through FRICTION: ./Patch to 6,900 (6,835), and
-  effectBundledFromMermaid to 39,400 (39,397 through drawSync before the ruling). Failing until the effect-only
-  merge: effectBundledFromMermaid at 45,841 through `Diagram.draw`, and the draw-only page's effectBundled 34,091 of
-  1,100 with 12 Schema modules, from `Problem.DiagramError` on `Kernel.run`'s path, which the effect-only lane fixes.
+- Bytes (`bun bench/gates/bytes.ts` after merging rewrite at 30c7c013, load 1.52): ./types/flowchart 33,896 of
+  63,200, /draw 29,999 of 50,400, /mermaid 48,059 of 52,700 and /model 3,131 of 18,500 (the last two rows added as
+  estimated, from the family rule; research/tools/budgets.py has no rows for a type's /mermaid and /model entries
+  and needs them). Pages through `Diagram.draw`: draw only 41,379 of 53,100, Effect inside +17,593 of the shared
+  19,500 with 0 Schema modules (+34,091 with 12 before the effect-only lane's fix); from Mermaid 59,405 of 72,000,
+  Effect inside +45,814. Risen through FRICTION: ./Patch to 6,900 (6,833), and effectBundledFromMermaid to 45,900,
+  of which 39,397 through drawSync before the ruling (step 6's Mermaid core and `Diagram.fields`) and the rest
+  `Diagram.draw`'s runtime (U-effect-only). Against rewrite at 30c7c013, step 7 adds 175 B to ./Scene, 45 to
+  ./Patch, 8 to ./Mermaid and 622 to the barrel (lines under their FRICTION entries).
 - `bun run ready` at 54e20bc0 (load 2.43-3.30): FAIL on bytes alone, the three that wait for the effect-only merge,
   in 19.6 s (types 2.4, lint 0.1, tests 2.7, laws 1.2, gone 0.3, lines 3.2, bytes 0.1, pure 0.1, api 8.5, packed
   1.0). `bun bench/plant.ts` needs a green baseline, so it ran from a throwaway branch off 0895230f (8387a380,

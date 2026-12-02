@@ -106,8 +106,9 @@ named that way; it is not the user's pick.
   `Fit.Form` and `Scene.Scene` are interfaces only, so `Diagram`'s declared signatures type-check (20 B each).
 - `Part.Id` takes letters, digits, `_`, `.` and `-` (not first); random ids are ASCII, at most 8 characters
   (`arbitraryConstraint`), because Effect's generator cannot draw from `\p{...}` classes.
-- `Kernel.Limits.maxUnits`, absent, is `maxParts × (5,000 + 10 × maxParts)` (50,000,000 at the default 2,000), the
-  lead's default for "derived from maxParts, so a model within maxParts never fails on units".
+- `Kernel.Limits.maxUnits`, absent, is `maxParts × (5,000 + 10 × maxParts)` (50,000,000 at the default 2,000): work
+  linear in the parts plus a pairwise term, the reading this step chose for "derived from maxParts, so a model within
+  maxParts never fails on units" (step 4's layout measures it).
 - `Part.acyclic` walks the field's links keyed by each element's `id`, not `Graph.findCycle`: that gives one witness
   per graph, and a parent field can close one loop per component; each loop is reported once, at the part that
   closes it (test/Part.test.ts, "reports every loop once").

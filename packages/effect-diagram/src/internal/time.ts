@@ -1,7 +1,7 @@
 /**
  * Calendar steps for time scales, on plain epoch milliseconds in UTC (Duration costs 45-235x plain arithmetic in
  * hot loops, r5): floors and offsets by unit, every step between two times, d3's ladder of round steps, and d3's
- * multi-scale tick labels, d3's time-format directives, and weeks that start on any day (gantt's `weekday`).
+ * multi-scale tick labels, and d3's time-format directives (gantt's `axisFormat`).
  */
 export const SECOND = 1000
 export const MINUTE = 60 * SECOND
@@ -25,6 +25,7 @@ export const MONTHS = [
   "November",
   "December"
 ]
+const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
 export const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
 
 /** A UTC time's calendar fields, by Howard Hinnant's civil-from-days (plain arithmetic, no Date). */
@@ -62,8 +63,8 @@ export const utc = (y: number, mo: number, d = 1, h = 0, mi = 0, s = 0, ms = 0):
 }
 
 const dayStart = (t: number) => Math.floor(t / DAY) * DAY
-/** The start of the week holding `t`, weeks starting on `weekStart` (0 is Sunday, d3's default). */
-const weekFloor = (t: number, weekStart = 0) => dayStart(t) - ((fields(t).wd - weekStart + 7) % 7) * DAY
+/** Weeks start on Sunday, as d3's default. */
+const weekFloor = (t: number) => dayStart(t) - fields(t).wd * DAY
 
 export const offset = (t: number, unit: Unit, n: number): number => {
   const f = fields(t)
@@ -72,7 +73,7 @@ export const offset = (t: number, unit: Unit, n: number): number => {
   return t + n * APPROX[unit]
 }
 
-export const floor = (t: number, unit: Unit, weekStart = 0): number => {
+export const floor = (t: number, unit: Unit): number => {
   const f = fields(t)
   switch (unit) {
     case "millisecond":
@@ -86,7 +87,7 @@ export const floor = (t: number, unit: Unit, weekStart = 0): number => {
     case "day":
       return dayStart(t)
     case "week":
-      return weekFloor(t, weekStart)
+      return weekFloor(t)
     case "month":
       return utc(f.y, f.mo, 1)
     case "year":
@@ -95,7 +96,7 @@ export const floor = (t: number, unit: Unit, weekStart = 0): number => {
 }
 
 /** Whether a time on the unit's grid falls on a multiple of `step` (d3's `every`). */
-const kept = (t: number, unit: Unit, step: number, weekStart: number): boolean => {
+const kept = (t: number, unit: Unit, step: number): boolean => {
   const f = fields(t)
   const at: Record<Unit, number> = {
     millisecond: t,
@@ -103,7 +104,7 @@ const kept = (t: number, unit: Unit, step: number, weekStart: number): boolean =
     minute: f.mi,
     hour: f.h,
     day: f.d - 1,
-    week: Math.round((t - weekFloor(0, weekStart)) / WEEK),
+    week: Math.round((t - weekFloor(0)) / WEEK),
     month: f.mo,
     year: f.y
   }
@@ -122,21 +123,14 @@ const APPROX: Readonly<Record<Unit, number>> = {
 }
 
 /** Every `step` units from `from` to `to`, on the unit's grid; undefined past `limit` times. */
-export const every = (
-  from: number,
-  to: number,
-  unit: Unit,
-  step: number,
-  weekStart = 0,
-  limit = 1000
-): Array<number> | undefined => {
+export const every = (from: number, to: number, unit: Unit, step: number, limit = 1000): Array<number> | undefined => {
   if (!(to >= from) || (to - from) / (APPROX[unit] * Math.max(1, step)) > limit) return undefined
   const out: Array<number> = []
-  let t = floor(from, unit, weekStart)
+  let t = floor(from, unit)
   if (unit === "year" && step > 1) t = utc(Math.floor(fields(t).y / step) * step, 0, 1)
   const by = unit === "year" ? step : 1
   for (let guard = 0; t <= to && guard < limit * Math.max(1, step) + 2; guard++) {
-    if (t >= from && kept(t, unit, step, weekStart)) out.push(t)
+    if (t >= from && kept(t, unit, step)) out.push(t)
     t = offset(t, unit, by)
   }
   return out
@@ -176,12 +170,11 @@ const two = (v: number) => String(v).padStart(2, "0")
 export const multiFormat = (t: number): string => {
   const f = fields(t)
   const month = MONTHS[f.mo] ?? ""
-  const day = WEEKDAYS[f.wd] ?? ""
   if (floor(t, "second") < t) return `.${String(f.ms).padStart(3, "0")}`
   if (floor(t, "minute") < t) return `:${two(f.s)}`
   if (floor(t, "hour") < t) return `${two(f.h % 12 || 12)}:${two(f.mi)}`
   if (floor(t, "day") < t) return `${two(f.h % 12 || 12)} ${f.h >= 12 ? "PM" : "AM"}`
-  if (floor(t, "month") < t) return `${(floor(t, "week") < t ? day : month).slice(0, 3)} ${two(f.d)}`
+  if (floor(t, "month") < t) return `${floor(t, "week") < t ? DAYS[f.wd] : month.slice(0, 3)} ${two(f.d)}`
   return floor(t, "year") < t ? month : String(f.y).padStart(4, "0")
 }
 
@@ -202,7 +195,8 @@ type Fields = ReturnType<typeof fields>
 // dprint-ignore: d3's directives, one a line
 const directive = (c: string, p: string | undefined, t: number, f: Fields): string | undefined => {
   const n = (v: number, width: number) => pad(v, width, p ?? (c === "e" ? " " : "0"))
-  const week = (start: number) => Math.round((weekFloor(t, start) - weekFloor(utc(f.y, 0, 1) - 1, start)) / WEEK)
+  const floor = (u: number, start: number) => dayStart(u) - ((fields(u).wd - start + 7) % 7) * DAY
+  const week = (start: number) => Math.round((floor(t, start) - floor(utc(f.y, 0, 1) - 1, start)) / WEEK)
   switch (c) {
     case "a": return WEEKDAYS[f.wd]?.slice(0, 3)
     case "A": return WEEKDAYS[f.wd]

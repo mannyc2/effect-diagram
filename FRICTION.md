@@ -839,3 +839,14 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
 - Smaller changes tried: a filtered copy of the keys (35 B on the barrel); the id test folded into the loop that
   already makes it for duplicate ids (27 B), taken.
 - Win it back: nothing to win: 27 B of the barrel's 37 B headroom.
+
+## 2026-12-02: internal/time.ts, its constants, calendar fields and d3's format directives exported (bytes . +1)
+
+- Step and commit: 8c, 2e6f1669 (work in progress) and the commit that adds this entry
+- Measurement: `.` 83,563 B gzip against 83,562 at rewrite 7ed295a8, the same command; gantt's dates and axis
+  read `SECOND`..`WEEK`, `MONTHS`, `WEEKDAYS`, `fields`, `utc` and the new `format` (d3's `utcFormat`
+  directives, for `axisFormat` and dayjs's tokens); Scale's ticks do not reach `format`, so it stays off the barrel
+- Cause: gantt's weekday weeks were a `weekStart` through `floor` and `every` at 2e6f1669 (+42 B on the barrel);
+  they are now gantt's own (Sunday weeks of the times shifted by the start day, then shifted back), so the shared
+  floors are rewrite's again.
+- Win it back: nothing to win.

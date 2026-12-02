@@ -837,6 +837,9 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
 - Smaller changes tried: leaving the keys out in the grammar brings the model's whole `layout:` back into front
   matter, the direction twice; testing emptiness by `Object.values(...).every(...)` instead weighs the same.
 - Win it back: a `writeFront` contract that returns `null` for "written by the lines" would need no pass here.
+- After merging rewrite at 86356f16 (3167cf44): ./Mermaid 9,401 B against its row 9,400 with the line as written;
+  `for (const k in front)` instead of `Object.keys(front)` weighs 9,399 (the barrel 85,016 of 85,100), by
+  `bun bench/gates/bytes.ts`; no raise.
 
 ## 2026-12-02: bytes ./Layout, 20,100 -> 20,700
 

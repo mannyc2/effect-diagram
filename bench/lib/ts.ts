@@ -1,6 +1,7 @@
 /**
  * TypeScript 5.9's JS API (the `typescript-5.9` alias in the root package.json): the parser and checker the gates
- * and the yardstick read source with. TypeScript 7 ships no JS API.
+ * and the yardstick read source with, since TypeScript 7 ships no JS API. A library only: nothing here type-checks the
+ * package or its consumers (TypeScript 7 does that, in `ready` and check-packed).
  */
 import * as path from "node:path"
 

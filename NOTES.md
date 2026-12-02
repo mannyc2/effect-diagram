@@ -18,11 +18,19 @@ named that way; it is not the user's pick.
   other command runs through bun. Without the user's confirmation the node rows go and tests run under
   `bun --bun vitest`.
 - Pins: bun 1.4.2, TypeScript 7.1.0-beta patched by @effect/tsgo 0.74.1 (`tsc --version`:
-  7.1.0-beta+effect-tsgo.0.74.1; r7b's pin, and one of the two versions tsgo 0.74.1 supports), Effect 4.2.0 and
-  @effect/vitest 4.2.0 (the user's ruling, "4.2.0"; the peer is `~4.2.0`, not wider), vitest 5.1.2, dprint 0.66.1 with Effect's settings, oxlint 1.96.0, API Extractor 7.60.2
-  (it analyses with its bundled TypeScript 6.0.3), puppeteer-core 26.0.0.
-- TypeScript 5.9.3 is installed as `typescript-5.9` for its JS API, which TypeScript 7 lacks: the PURE-mark parser,
-  measure.ts's exports and examples, and check-packed's consumers.
+  7.1.0-beta+effect-tsgo.0.74.1; r7b's pin, and one of the two versions tsgo 0.74.1 supports), which type-checks
+  the workspace and every check-packed consumer: TypeScript 7 is the TypeScript effect-diagram supports for its
+  consumers (the user's ruling, "lets use typescript 7"; the package README says so). Effect 4.2.0 and
+  @effect/vitest 4.2.0 (the user's ruling, "4.2.0"; the peer is `~4.2.0`, not wider), vitest 5.1.2, dprint 0.66.1
+  with Effect's settings, oxlint 1.96.0, API Extractor 7.60.2 (it analyses with its bundled TypeScript 6.0.3),
+  puppeteer-core 26.0.0, and typescript-5.9 (TypeScript 5.9.3) as a parser library only (next line).
+- `typescript-5.9`, the lead's default (the TypeScript 7 ruling does not cover it): TypeScript 5.9.3 kept as a
+  JS-API library, because TypeScript 7 ships no JS API. It parses source and lists export names; it never
+  type-checks the package or its consumers (no diagnostics are read). Its users: bench/lib/ts.ts loads it (the
+  only import); bench/lib/pure.ts parses package sources for PURE marks, for bench/gates/pure.ts (`ready`'s pure
+  stage) and bench/test/pure.test.ts (`ready`'s tests stage); bench/measure.ts parses example sources (the
+  `examples` measure, `parseFile`) and lists each entry's exports with the checker's getExportsOfModule (the
+  `exports` measure, `measureExports`). The root package.json carries the alias, `npm:typescript@5.9.3`.
 - The package keeps version 0.1.0-beta.0 (the published beta is today's code); the release that ships the rewrite
   sets its own.
 - The Geist fonts moved to `packages/effect-diagram/fonts` (only OFL.txt ships until step 3 makes
@@ -66,11 +74,13 @@ named that way; it is not the user's pick.
   blocks, and tagged templates at module level.
 - API report: one API Extractor run per package over a generated `dist/__api__.d.ts` that re-exports each entry as
   a namespace (API Extractor takes one entry point); the report is `packages/<name>/etc/<name>.api.md`.
-- check-packed: the tarball's file list is held in `etc/files.txt`; bun imports each entry; TypeScript 5.9 checks
-  the core entries three ways, the no-DOM one included. Once the views exist, TypeScript 7 checks `./ui` and
-  `./ui/testing` with DOM and skipLibCheck false: Effect 4.2.0's effect/ui declarations fail TypeScript 5.9 that
-  way (8 errors, TS2589 and TS2636 in ui/Component.d.ts) and pass 7, while the core modules pass both. A trial view
-  in a scratch clone ran the TypeScript 7 check green. Node imports nothing there (PLAN's rule on node).
+- check-packed: the tarball's file list is held in `etc/files.txt`; bun imports each entry; TypeScript 7 alone
+  type-checks consumers of the installed tarball, with skipLibCheck false: bundler resolution and nodenext, each
+  over every entry with DOM (so the views, `./ui` and `./ui/testing`, are checked with DOM as soon as they exist),
+  and the core entries without DOM (lib ES2023; only errors in the package's own declarations count). The
+  TypeScript 5.9 consumers went with the TypeScript 7 ruling; Effect 4.2.0's effect/ui declarations fail 5.9 with
+  skipLibCheck false anyway (8 errors, TS2589 and TS2636 in ui/Component.d.ts) and pass 7. A trial view in a
+  scratch clone ran all three checks green. Node imports nothing there (PLAN's rule on node).
 - measure.ts: lines by the bun port of loc.py, equal to loc.py on today's 637 files (src, test, bench, scripts,
   examples, lint: 159,300 lines, 116,812 code, 0 differences per file). today.json measures first runs from source
   only, so no run builds into the pinned worktree.

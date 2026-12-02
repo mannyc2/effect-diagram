@@ -1192,3 +1192,15 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
 - Smaller changes tried: none; there is nothing in the type to take back.
 - Win it back: the core's first run, the lead's call; the fourth chart to need it, so the case for one accepted key
   for any chart's first call alone grows.
+
+## 2026-12-02: bytes ., 85,100 -> 85,200
+
+- Step and commit: 8e, the commit that adds this entry, after merging rewrite (steps 8c and 8d) into lane/8e-charts
+  (1a159a4e)
+- Measurement: 85,119 B gzip, by `bun bench/gates/bytes.ts` at 1a159a4e, against 85,002 at rewrite's d4e73659 and
+  83,705 with step 8e alone (its entry above, 83,600 -> 83,800); rounded up to 100 B
+- Cause: the three steps' additions together: step 8e's shared-core changes (the draw's overlap check, Svg's
+  attributes by a loop, lines.ts writing a part labelled by its id once: +143 B against step 9, weighed in its entry
+  above) on top of `Layout.tree` and step 8c's check and time exports; each lane fitted its own row alone.
+- Smaller changes tried: none in the merge; step 8e's entry above lists what was tried on its three changes.
+- Win it back: the core speed lane's work on the shared stages; internal/scene.ts's overlap check (step 8e's entry).

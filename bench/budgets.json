@@ -499,17 +499,17 @@
    "note": "What bundling Effect adds to a page that reads Mermaid text (Effect inside minus outside): the Schema for the reader's check and its parsers.",
    "budget": 44000,
    "kind": "measured",
-   "measured": 43944,
+   "measured": 43955,
    "lowered": "2026-12-02, lane/5-text-service: the flowchart page from Mermaid provides Text.metricsBuiltin with Effect.provideService and adds 43,780 B (was 45,809), by bun bench/gates/bytes.ts; the row falls to that, rounded up to 100 B, as it was raised",
    "raised": "FRICTION.md, 2026-12-02: effectBundledFromMermaid, 43,900 -> 44,000 (step 8c: the timeline page from Mermaid 43,944 by bytes.ts, rounded up to 100 B; the same Effect modules as gitGraph's page, 16 B fewer, gzip context); and FRICTION.md, 2026-12-02: effectBundledFromMermaid, 43,800 -> 44,000 (step 8e: the charts page from Mermaid, pie and xychart, 43,925 by bytes.ts; Boolean and a nullable number the flowchart page does not read); before that, 43,800 -> 43,900 (step 8c: the gantt page from Mermaid 43,809 by bytes.ts, rounded up to 100 B; the same Effect modules as flowchart's 43,780, gzip context); before that, 37,700 -> 45,900 (step 7: the flowchart page through Diagram.draw at 97889ecc, 45,814 by bytes.ts, rounded up to 100 B; 39,397 of it through drawSync at d83ad0c7, from step 6's Mermaid core and Diagram.fields' look: and layout:; the rest Diagram.draw's runtime, U-effect-only)",
    "from": "sequence 89,457 - 55,663 = 33,794 B and flowchart 92,993 - 59,020 = 33,973 B (s2 bytes.json; 52 Effect modules, 12 of them Schema); flowchart 92,461 - 58,383 = 34,078 B and gantt 79,257 - 45,528 = 33,729 B (s3 RESULTS:49-51); charts 83,169 - 48,977 = 34,192 B (s4 RESULTS:60). Budget: the largest, 34,192, plus 10%"
   },
   "entries": {
    ".": {
-    "budget": 85100,
+    "budget": 85200,
     "kind": "measured",
-    "measured": 85002,
-    "raised": "FRICTION.md, 2026-12-02: bytes ., 85,000 -> 85,100 (steps 8c and 8d merged: 85,002 by bytes.ts at d4e73659, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 83,600 -> 85,000 (step 8d: the barrel holds Layout.tree, 84,950 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 82,500 -> 83,600 (step 9 at c42d4e9e: the barrel holds Motion, 83,562 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 73,100 -> 82,500 (step 3 with steps 4 and 6 merged: the barrel holds every module, and ./Scene, ./Data and ./Mermaid rose)",
+    "measured": 85119,
+    "raised": "FRICTION.md, 2026-12-02: bytes ., 85,100 -> 85,200 (step 8e merged with rewrite at 1a159a4e: 85,119 by bytes.ts, rounded up to 100 B; step 8e's overlap check, Svg loop and lines fix on top of steps 8c and 8d); earlier FRICTION.md, 2026-12-02: bytes ., 85,000 -> 85,100 (steps 8c and 8d merged: 85,002 by bytes.ts at d4e73659, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 83,600 -> 85,000 (step 8d: the barrel holds Layout.tree, 84,950 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 82,500 -> 83,600 (step 9 at c42d4e9e: the barrel holds Motion, 83,562 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 73,100 -> 82,500 (step 3 with steps 4 and 6 merged: the barrel holds every module, and ./Scene, ./Data and ./Mermaid rose)",
     "from": "s0-core 64,864, s3-gantt 61,564, s2-sequence 62,104, s4-charts-morph 65,850 (at e4d79771, with Data, Motion and Scale, by bytes.ts; 61,552 at 3b6a9f06), s1-board-drag 66,393 (at 89f5479e)",
     "headroom": 0.1,
     "file": "src/index.ts"

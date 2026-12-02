@@ -848,3 +848,29 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
 - Cause: the barrel exports `Layout.tree` (the entry above), 1,388 B here.
 - Smaller changes tried: the barrel has no code of its own; ./Layout's above.
 - Win it back: whatever wins back the engine wins it here.
+
+## 2026-12-02: ab, the trees family's typeDraw against today's (mindmap, treeView, ishikawa, treemap over 1; the lead's call)
+
+- Step and commit: 8d, at eb155ff5; no row changed
+- Measurement: `bun bench/ab.ts --rounds 5 --only typeDraw,firstDraw --types <type>`, new over today: mindmap (load
+  5.3-6.9, at c9cf7ed6) warm 0.274 against 0.0768 ms (3.564), early calls 0.932 against 0.363 (2.568), first call
+  9.751 against 5.582 (1.747); treeView (load 4.8-6.7, at d5e9dc74) warm 0.0928 against 0.0770 (1.204), early
+  1.164, first 1.369; ishikawa (load 3.8-4.5, at 46c9e216) warm 0.166 against 0.0798 (2.084), early 1.117, first
+  1.525; treemap (load 7.1-9.7, at eb155ff5's tree) warm 0.126 against 0.0956 (1.322), early 0.831 (passes), first
+  1.164. firstDraw bun 0.619 to 0.644, node 0.323 to 0.337. The absolute gate holds: `bun bench/measure.ts
+  --worktree . --probe bench/probes/rewrite.ts --only typeDraw --types mindmap,treeView,ishikawa,treemap` (load
+  7.8-8.0, eb155ff5): medians mindmap 0.554, ishikawa 0.445, treemap 0.173, treeView 0.147 ms, each under the
+  family's 2 x 0.33.
+- Cause: the shared stages for three of them, the mind map's own layout for the fourth. Warm, on each type's
+  typeDraw fixture at the default room (scratch `stages.ts`, 2,000 calls after 200, load 5.5): mindmap read 0.026,
+  draw 0.218, write 0.079 ms (44 marks); treeView 0.018, 0.048, 0.022 (14 marks); ishikawa 0.026, 0.074, 0.074 (48
+  marks); treemap 0.015, 0.065, 0.039 (24 marks). Today's whole path is 0.077 to 0.096 for each. The draw includes
+  the pipeline's Scene.lint and repaint; the fish's 48 marks cost Svg.write as much as its drawing. The mind map's
+  draw at the default room (816) lays out twice: `two-sided` needs 1,013 px, so `down` follows; at 1440 it is
+  0.111 ms. Today's mind map draws its radial layout directly, with no fitting.
+- Smaller changes tried: mindmap's `two-sided` laid out once (`tight: false`; its spacing is already tight): warm
+  0.228 -> 0.181 ms on the draw. Skipping `routeAll` for the outline's own routes: no gain, reverted. Not tried
+  without a go: a form that says it cannot fit before it is laid out (Fit has no such hook), which would save the
+  mind map's first layout at rooms under its two-sided width.
+- Decision for the lead: accept the trees family's warm, early and first ratios in `ab.accepted`, or a core pass on
+  Svg.write, Scene.lint and the kit, with a fit hook for forms that know their width, before step 8d closes.

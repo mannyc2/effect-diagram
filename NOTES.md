@@ -493,7 +493,8 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   22,941-61,712). It estimates treeView at 116 + 504, ishikawa 155 + 254 and treemap 192 + 406, against rows of 370,
   350 and 460. The reader ratio rests on mindmap alone, whose reader today is 95 lines on the shared Outline and
   Tokenizer readers the map counts apart, while the new one holds its writer too; the rows are not raised on it.
-  Each type's row is reset by its measurement when it lands (a fall only).
+  Each type's row is reset by its measurement (the lower of the row and the measurement plus 10%): treeView 370 ->
+  300 (267 lines); mindmap 325, ishikawa 349 and treemap 483 keep 340, 350 and 460, the family 1,424 of 1,450.
 - Mind map: nodes are a flat collection with `parent` (acyclic), so every idea is a part; shapes are Mermaid's six,
   and no shape draws a branch as a pill and a leaf as its words. Two forms: `two-sided` (LR, each root's branches
   split between its sides by their leaves, the later half on the `before` side by `Port` rules on their lines,

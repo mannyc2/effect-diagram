@@ -70,10 +70,39 @@ const canvas = (model: Wardley, context: Diagram.Context, plotW: number, natural
   const marks: Array<Scene.Mark> = []
   const points: Record<string, Scene.Point> = {}
   const problems: Array<Problem.Problem> = []
+  const late: Array<Scene.Mark> = []
+  // The boxes of words already placed, which a component's words keep clear of.
+  const blocked: Array<readonly [number, number, number, number]> = []
   const add = (mark: Scene.Mark) => void marks.push(mark)
+  /** Words whose box's top is at `top`. */
+  const text = (
+    id: string,
+    part: string | undefined,
+    role: Scene.Role,
+    b: Text.Box,
+    f: Text.Font,
+    x: number,
+    top: number,
+    anchor: Scene.Text["anchor"],
+    fill = "text"
+  ): Scene.Text => ({
+    _tag: "Text",
+    id,
+    role,
+    part,
+    x,
+    y: top + b.ascent,
+    lines: b.lines,
+    widths: b.widths,
+    font: f,
+    anchor,
+    paint: { fill }
+  })
   return {
     model,
     marks,
+    late,
+    blocked,
     points,
     problems,
     add,
@@ -85,31 +114,27 @@ const canvas = (model: Wardley, context: Diagram.Context, plotW: number, natural
     X: (e: number) => (e / 100) * plotW,
     Y: (v: number) => plotH - (v / 100) * plotH,
     box: (text: string, f: Text.Font, maxWidth = wrap) => context.measure({ text, font: f, maxWidth }),
-    /** Words whose box's top is at `top`. */
-    put: (
-      id: string,
-      part: string | undefined,
-      role: Scene.Role,
-      b: Text.Box,
-      f: Text.Font,
-      x: number,
-      top: number,
-      anchor: Scene.Text["anchor"],
-      fill = "text"
-    ) =>
-      add({
-        _tag: "Text",
-        id,
-        role,
-        part,
-        x,
-        y: top + b.ascent,
-        lines: b.lines,
-        widths: b.widths,
-        font: f,
-        anchor,
-        paint: { fill }
-      }),
+    put: (...args: Parameters<typeof text>) => add(text(...args)),
+    /** Words on a canvas halo, painted after every line so that a line under them is hidden there. */
+    halo: (...args: Parameters<typeof text>) => {
+      const t = text(...args)
+      const [b, x, top] = [args[3], args[5], args[6]]
+      const left = t.anchor === "middle" ? x - b.width / 2 : t.anchor === "end" ? x - b.width : x
+      const back = [left - 3, top - 1, b.width + 6, b.height + 2] as const
+      blocked.push(back)
+      late.push({
+        _tag: "Rect",
+        id: `${t.id}#back`,
+        role: "label",
+        part: t.part,
+        x: back[0],
+        y: back[1],
+        width: back[2],
+        height: back[3],
+        radius: 3,
+        paint: { fill: "canvas" }
+      }, t)
+    },
     path: (id: string, part: string | undefined, role: Scene.Role, pts: Array<number>, paint: Scene.Paint) =>
       add({ _tag: "Path", id, role, part, outline: poly(pts), paint }),
     ring: (id: string, part: string, role: Scene.Role, x: number, y: number, r: number, paint: Scene.Paint) =>
@@ -232,7 +257,7 @@ const links = (c: Canvas, p: Places) => {
     const [px, py] = [uy * side, -ux * side]
     const away = 5 + (Math.abs(px) * t.width) / 2 + (Math.abs(py) * t.height) / 2
     const [cx, cy] = [(a.x + b.x) / 2 + px * away, (a.y + b.y) / 2 + py * away]
-    c.put(`${part}#label`, part, "label", t, fonts.cap, cx, cy - t.height / 2, "middle", "text2")
+    c.halo(`${part}#label`, part, "label", t, fonts.cap, cx, cy - t.height / 2, "middle", "text2")
   })
 }
 
@@ -299,28 +324,47 @@ const nodes = (c: Canvas, p: Places) => {
       const [cx, cy] = [x + (ox ?? 0), y + (oy ?? -3)]
       const [w, h] = [Math.max(PRESS, b.width + 10), Math.max(PRESS, b.height)]
       c.rect(part, part, "node", [cx - w / 2, cy - h / 2, w, h], { fill: "none" })
-      c.put(`${part}#label`, part, "label", b, fonts.strong, cx, cy - b.height / 2, "middle")
+      c.halo(`${part}#label`, part, "label", b, fonts.strong, cx, cy - b.height / 2, "middle")
       continue
     }
     dot(c, p, n, x, y, part)
     const b = box(nameOf(n), fonts.body)
     const lift = 8 + (n.sourcing === undefined ? 0 : 10)
     if (ox !== undefined || oy !== undefined) {
-      c.put(`${part}#label`, part, "label", b, fonts.body, x + (ox ?? lift), y + (oy ?? -lift) - b.ascent, "start")
+      c.halo(`${part}#label`, part, "label", b, fonts.body, x + (ox ?? lift), y + (oy ?? -lift) - b.ascent, "start")
     } else if (n.pipeline !== undefined && p.parts.has(n.pipeline)) {
-      c.put(`${part}#label`, part, "label", b, fonts.body, x, y + 2 * R + 4, "middle")
+      c.halo(`${part}#label`, part, "label", b, fonts.body, x, y + 2 * R + 4, "middle")
     } else {
-      // Up and right, unless a line leaves that way; then the next free corner.
+      // Up and right, unless a line leaves that way or words are there; then the next free corner.
       const busy = p.taken.get(n.id) ?? 0
-      const corner = [1, 2, 4, 8].find((k) => (busy & k) === 0) ?? 1
+      const corners = [1, 2, 4, 8].filter((k) => (busy & k) === 0)
+      const clear = (k: number) => {
+        const [l, t] = [k <= 2 ? x + lift : x - lift - b.width, k === 1 || k === 4 ? y - lift - b.height : y + lift]
+        return !c.blocked.some((o) => l < o[0] + o[2] && o[0] < l + b.width && t < o[1] + o[3] && o[1] < t + b.height)
+      }
+      const corner = corners.find(clear) ?? corners[0] ?? 1
       const [right, up] = [corner <= 2, corner === 1 || corner === 4]
       const top = up ? y - lift - b.height : y + lift
-      c.put(`${part}#label`, part, "label", b, fonts.body, right ? x + lift : x - lift, top, right ? "start" : "end")
+      c.halo(`${part}#label`, part, "label", b, fonts.body, right ? x + lift : x - lift, top, right ? "start" : "end")
     }
   }
 }
 
-/** Annotations (numbered rings, their words listed in a box), notes, and the arrows of forces. */
+/** Notes, where their authors put them: first, so that a component's words keep clear of them. */
+const notes = (c: Canvas) => {
+  const { X, Y, box, fonts, model, plotW } = c
+  const notes = model.notes ?? []
+  keysOf(notes, { key: "notes", id: "id" }).forEach((key, i) => {
+    const n = notes[i]
+    if (n === undefined) return
+    const part = `notes/${key}`
+    const t = box(n.text, fonts.bold, Math.min(360, plotW * 0.6))
+    c.halo(part, part, "note", t, fonts.bold, X(n.evolution), Y(n.visibility) - t.ascent, "start")
+    c.points[part] = { x: X(n.evolution), y: Y(n.visibility) }
+  })
+}
+
+/** Annotations (numbered rings, their words listed in a box) and the arrows of forces. */
 const extras = (c: Canvas, legend: number) => {
   const { X, Y, box, edge, fonts, model, plotH, plotW } = c
   const annotations = model.annotations ?? []
@@ -351,15 +395,6 @@ const extras = (c: Canvas, legend: number) => {
       top += l.height
     })
   }
-  const notes = model.notes ?? []
-  keysOf(notes, { key: "notes", id: "id" }).forEach((key, i) => {
-    const n = notes[i]
-    if (n === undefined) return
-    const part = `notes/${key}`
-    const t = box(n.text, fonts.bold, Math.min(360, plotW * 0.6))
-    c.put(part, part, "note", t, fonts.bold, X(n.evolution), Y(n.visibility) - t.ascent, "start")
-    c.points[part] = { x: X(n.evolution), y: Y(n.visibility) }
-  })
   const forces = model.forces ?? []
   keysOf(forces, { key: "forces", id: "id" }).forEach((key, i) => {
     const f = forces[i]
@@ -372,7 +407,7 @@ const extras = (c: Canvas, legend: number) => {
     const paint = on ? { fill: "accentTint", stroke: "accentLine" } : { fill: "subtle", stroke: "border" }
     c.add({ _tag: "Path", id: part, role: "node", part, outline: poly(shape, true), paint })
     const t = box(f.name, fonts.bold, 160)
-    c.put(`${part}#label`, part, "label", t, fonts.bold, x + FORCE / 2, y + half + 4, "middle")
+    c.halo(`${part}#label`, part, "label", t, fonts.bold, x + FORCE / 2, y + half + 4, "middle")
     c.points[part] = { x: x + FORCE / 2, y }
   })
 }
@@ -381,9 +416,11 @@ const plot = (model: Wardley, context: Diagram.Context, plotW: number, naturalW:
   const c = canvas(model, context, plotW, naturalW)
   const legend = frame(c)
   const p = places(c)
+  notes(c)
   links(c, p)
   nodes(c, p)
   extras(c, legend)
+  c.marks.push(...c.late)
   return c
 }
 
@@ -396,14 +433,18 @@ export const drawing: Diagram.Drawing<Wardley> = (model, context) => {
   const head: Text.Font = { ...m.font, size: t.size, lineHeight: t.line / t.size, weight: t.weight }
   const most = room === undefined ? undefined : room - 2 * margin
   const title = model.title ? context.measure({ text: model.title, font: head, maxWidth: most }) : undefined
-  // Drawn at its size; where that hangs over the room, the plot gives up the width it lacks.
-  let [plotW, c, b] = [natural, plot(model, context, natural, natural), Scenes.bounds([])]
-  for (let pass = 0; pass < 3; pass++) {
-    if (pass > 0) c = plot(model, context, plotW, natural)
-    b = Scenes.bounds(c.marks)
-    const over = room === undefined ? 0 : b.width + 2 * margin - room
-    if (over <= 0.5 || plotW <= 160) break
-    plotW = Math.max(160, plotW - over)
+  // Drawn at its size; where that hangs over the room, the plot gives up the width it lacks, by the share of the
+  // drawing's width that moves with the plot's (the last pass's ratio).
+  let [plotW, c, slope] = [natural, plot(model, context, natural, natural), 1]
+  let b = Scenes.bounds(c.marks)
+  for (let pass = 0; pass < 5 && room !== undefined; pass++) {
+    const over = b.width + 2 * margin - room
+    if (over <= 0 || plotW <= 160) break
+    const next = Math.max(160, Math.floor(plotW - over / slope))
+    const [nc, nb] = [plot(model, context, next, natural), b]
+    b = Scenes.bounds(nc.marks)
+    slope = Math.min(1, Math.max(0.25, (nb.width - b.width) / (plotW - next)))
+    ;[plotW, c] = [next, nc]
   }
   const top = margin + (title === undefined ? 0 : title.height + 12)
   const width = Math.max(b.width, title?.width ?? 0) + 2 * margin

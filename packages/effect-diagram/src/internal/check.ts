@@ -17,10 +17,9 @@ import * as Plain from "./run.ts"
 type Path = Keys.Path
 type Codec<M> = Schema.Codec<M, unknown>
 
-const format = /*#__PURE__*/ SchemaIssue.makeFormatterDefault()
+export const format = /*#__PURE__*/ SchemaIssue.makeFormatterDefault()
 const isCode = /*#__PURE__*/ Schema.is(Problem.CodeSchema)
 const isPatch = /*#__PURE__*/ Schema.is(PlainPatch.Patch)
-const isStrings = (u: unknown): u is ReadonlyArray<string> => Array.isArray(u) && u.every((x) => typeof x === "string")
 
 /** Tokens by collection array, for one pass over a document that does not change meanwhile. */
 type Memo = Map<unknown, Path>
@@ -155,7 +154,7 @@ const fromIssue = (
       return void out.push(
         error(isCode(code) ? code : "wrong-value", at(), typeof message === "string" ? message : format(issue), {
           ...(isPatch(fix) ? { fix } : {}),
-          ...(isStrings(related) ? { related } : {})
+          ...(Keys.isStrings(related) ? { related } : {})
         })
       )
     }

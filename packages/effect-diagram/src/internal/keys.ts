@@ -19,6 +19,9 @@ export type Path = ReadonlyArray<string | number>
 
 export const isRec = (u: unknown): u is Rec => typeof u === "object" && u !== null && !Array.isArray(u)
 
+export const isStrings = (u: unknown): u is ReadonlyArray<string> =>
+  Array.isArray(u) && u.every((x) => typeof x === "string")
+
 /** A JSON value as JsonPatch takes it; an object's undefined values count as absent keys, as they do in JSON text. */
 export const isJson = (u: unknown): u is Schema.Json => {
   if (u === null || typeof u === "string" || typeof u === "number" || typeof u === "boolean") return true
@@ -52,9 +55,9 @@ export const keysOf = (elements: ReadonlyArray<unknown>, coll: Coll): Array<stri
   const seen = new Map<string, number>()
   for (let i = 0; i < elements.length; i++) {
     const e = elements[i]
-    const id = isRec(e) ? e[coll.id] : undefined
-    const from = isRec(e) && coll.ends !== undefined ? e[coll.ends[0]] : undefined
-    const to = isRec(e) && coll.ends !== undefined ? e[coll.ends[1]] : undefined
+    const r: Rec = isRec(e) ? e : {}
+    const [from, to] = coll.ends === undefined ? [] : [r[coll.ends[0]], r[coll.ends[1]]]
+    const id = r[coll.id]
     if (typeof id === "string") out[i] = id
     else if (typeof from === "string" && typeof to === "string") {
       const base = `${from}->${to}`

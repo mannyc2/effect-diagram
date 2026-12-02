@@ -89,15 +89,14 @@ export const ref = (
  */
 export const acyclic = (collection: string, field: string): SchemaAST.Filter<unknown> =>
   Schema.makeFilter((input: unknown) => {
-    const elements = Keys.isRec(input) ? input[collection] : undefined
-    if (!Array.isArray(elements)) return undefined
+    const elements = Keys.elementsOf(input, collection)
     const next = new Map<string, string>()
     const index = new Map<string, number>()
     elements.forEach((e, i) => {
-      const id = Keys.isRec(e) ? e["id"] : undefined
+      const { id, [field]: to }: Keys.Rec = Keys.isRec(e) ? e : {}
       if (typeof id !== "string") return
       index.set(id, i)
-      if (typeof e[field] === "string") next.set(id, e[field])
+      if (typeof to === "string") next.set(id, to)
     })
     const issues: Array<Schema.FilterIssue> = []
     const done = new Set<string>()
@@ -106,23 +105,21 @@ export const acyclic = (collection: string, field: string): SchemaAST.Filter<unk
       for (let at: string | undefined = start; at !== undefined && !done.has(at); at = next.get(at)) {
         const loop = path.indexOf(at)
         if (loop >= 0) {
-          const closer = path.at(-1)
-          const where = closer === undefined ? undefined : index.get(closer)
-          if (closer !== undefined && where !== undefined) {
-            issues.push({
-              path: [collection, where, field],
-              issue: new SchemaIssue.InvalidValue({
-                message: `${collection} ${[...path.slice(loop), at].join(" > ")} loops`,
-                "diagram/code": "cycle",
-                "diagram/related": path.slice(loop),
-                "diagram/fix": [{
-                  op: "remove",
-                  path: Keys.pointer([collection, closer, field]),
-                  description: `clears ${field} to break the loop`
-                }]
-              })
+          // The part that closes the loop: the last one walked, which `index` holds.
+          const [closer = at] = path.slice(-1)
+          issues.push({
+            path: [collection, index.get(closer) ?? 0, field],
+            issue: new SchemaIssue.InvalidValue({
+              message: `${collection} ${[...path.slice(loop), at].join(" > ")} loops`,
+              "diagram/code": "cycle",
+              "diagram/related": path.slice(loop),
+              "diagram/fix": [{
+                op: "remove",
+                path: Keys.pointer([collection, closer, field]),
+                description: `clears ${field} to break the loop`
+              }]
             })
-          }
+          })
           break
         }
         path.push(at)
@@ -168,7 +165,7 @@ const roles: ReadonlyArray<unknown> = ["node", "edge", "group", "item", "note"]
 
 const isRefAnnotation = (u: unknown): u is RefAnnotation =>
   Keys.isRec(u) &&
-  (typeof u["to"] === "string" || (Array.isArray(u["to"]) && u["to"].every((t) => typeof t === "string")))
+  (typeof u["to"] === "string" || Keys.isStrings(u["to"]))
 
 const isCollectionAnnotation = (u: unknown): u is CollectionAnnotation =>
   Keys.isRec(u) && typeof u["id"] === "string" && roles.includes(u["role"])
@@ -249,11 +246,9 @@ export const key = (ref: Ref): string => `${ref.collection}/${ref.id}`
 export const fromKey = (key: string): Option.Option<Ref> => {
   const slash = key.indexOf("/")
   if (slash <= 0) return Option.none()
-  // A mark's suffix is a word (`#label`, `#head`); a number (`#2`) belongs to a repeated edge's key or an index key.
-  let id = key.slice(slash + 1)
-  for (let h = id.lastIndexOf("#"); h > 0 && !/^\d+$/.test(id.slice(h + 1)); h = id.lastIndexOf("#")) {
-    id = id.slice(0, h)
-  }
+  // A mark's suffix is a word (`#label`, `#head`): the trailing ones go, never from the start. A number (`#2`) stays,
+  // with all before it: it belongs to a repeated edge's key or an index key.
+  const id = key.slice(slash + 1).replace(/(?!^)(?:#(?!\d+(?=#|$))[^#]*)+$/, "")
   return id === "" ? Option.none() : Option.some({ collection: key.slice(0, slash), id })
 }
 

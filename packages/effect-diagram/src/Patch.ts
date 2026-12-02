@@ -10,7 +10,6 @@ import { dual } from "effect/Function"
 import * as Reducer from "effect/Reducer"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
-import * as SchemaIssue from "effect/SchemaIssue"
 import * as TextDiff from "effect/TextDiff"
 import type * as Diagram from "./Diagram.ts"
 import * as Check from "./internal/check.ts"
@@ -37,8 +36,6 @@ export const combine: {
 /** Concatenation as a Reducer: an undo history folds with it. */
 export const ReducerConcat: Reducer.Reducer<Patch> = /*#__PURE__*/ Reducer.make<Patch>((a, b) => [...a, ...b], empty)
 
-const format = /*#__PURE__*/ SchemaIssue.makeFormatterDefault()
-
 const encode = <M, E>(diagram: Diagram.Diagram<M, E>, model: M): unknown => {
   const r = Schema.encodeUnknownResult(diagram)(model)
   return Result.isSuccess(r) ? r.success : model
@@ -55,7 +52,7 @@ type Checked<A> = Result.Result<A, Problem.DiagramError>
 const run = (colls: ReadonlyArray<Keys.Coll>, doc: unknown, patch: unknown): Checked<unknown> => {
   const ops = Schema.decodeUnknownResult(Plain.Patch, { errors: "all" })(patch)
   const rfc = "the patch is not a list of RFC 6902 add, remove and replace operations"
-  if (Result.isFailure(ops)) return Check.wrong("", `${rfc}: ${format(ops.failure.issue)}`)
+  if (Result.isFailure(ops)) return Check.wrong("", `${rfc}: ${Check.format(ops.failure.issue)}`)
   const r = Plain.apply(colls, doc, ops.success)
   return "doc" in r ? Result.succeed(r.doc) : Check.wrong(ops.success[r.at]?.path ?? "", r.message)
 }

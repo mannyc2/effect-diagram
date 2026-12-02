@@ -140,3 +140,40 @@ export const accDescr = <M extends Titled>(): Grammar.Pattern<M> => ({
   slots: {},
   read: (m, v) => ({ ...m, description: String(v["t"]).trim().replace(/^:|^\{([\s\S]*)\}$/, "$1").trim() })
 })
+
+/**
+ * Lines as written, for a grammar whose blocks open with `{`: a `{` ends its piece and a `}` is a piece of its own
+ * (`class A {+x}` is three), outside quotes; an `accDescr {` runs on to its `}`.
+ */
+export const braced = (text: string): Array<Grammar.Line> => {
+  const raw = text.split(/\r?\n/)
+  const out: Array<Grammar.Line> = []
+  for (let i = 0; i < raw.length; i++) {
+    let t = raw[i] ?? ""
+    const line = i + 1
+    if (/^\s*accDescr\s*\{/.test(t)) {
+      while (!t.includes("}") && i + 1 < raw.length) t += "\n" + raw[++i]
+      out.push({ line, endLine: i + 1, text: t })
+      continue
+    }
+    let [start, quoted] = [0, false]
+    const push = (end: number) => {
+      if (t.slice(start, end).trim() !== "") {
+        out.push({ line, column: start + 1, endLine: line, text: t.slice(start, end) })
+      }
+      start = end
+    }
+    const split = (t.includes("{") || t.includes("}")) && !t.trimStart().startsWith("%%")
+    for (let j = 0; split && j < t.length; j++) {
+      const c = t.charAt(j)
+      if (c === "\"") quoted = !quoted
+      else if (!quoted && c === "{") push(j + 1)
+      else if (!quoted && c === "}") {
+        push(j)
+        push(j + 1)
+      }
+    }
+    push(t.length)
+  }
+  return out
+}

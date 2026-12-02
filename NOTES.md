@@ -476,3 +476,32 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   `bun bench/plant.ts` ran from a throwaway branch with those rows green (8387a380, deleted, never merged): 17 of 17.
   After it, `bun bench/plant.ts` at dd866a89 (load 2.69-3.45): baseline ready ok in 20.1 s, 17 of 17 plants failed
   their gate, ready ok again in 17.7 s after the reset.
+
+## Step 9: Motion
+
+- Motion.ts (the declared module, plus `lerp`) on internal/motion.ts, the plain core; internal/scene.ts exports
+  `move` for Along. Step 9's lines are +575 of 580 (`bun bench/gates/lines.ts`). test/Motion.test.ts, 16 tests.
+- Gate: a settled transition returns its target scene itself (`at(duration) === to`, also later), a settled timeline
+  its last scene; `lerp(a, b, 1) === b` over 10,000 pairs, 0 misses (today's form misses).
+- The bars-to-pie page row ("morph page, bars to pie") stays pending, the lead's choice: it needs pie and xychart
+  (lane 8e), so whichever of 9 and 8e lands second measures it. Motion is built and gated on flowchart and the toy.
+- Frame costs: the yardstick's new `motion` measure (s4's morph bench: setup the median of 30 transitions; at(t)
+  and with Svg.write the median of 15 passes of 120 frames over 600 ms), by `bun bench/measure.ts --worktree .
+  --probe bench/probes/rewrite.ts --out <file> --only motion`, three runs at e135b2d1 (load 2.45-2.78): the
+  flowchart fixture re-formed 1440 -> 390 (37 -> 35 marks): setup 0.210-0.236 ms, at(t) 4.7-4.8 µs, with write
+  114-125 µs; the fixture edited at 768 (37 -> 39): 0.182-0.193 ms, 3.5-3.8 µs, 125-136 µs; graphs.json's 20-node
+  graph re-formed (112 marks, 132 mid-way): 0.710-0.791 ms, 12.5-13.5 µs, 442-484 µs. All inside BUDGETS `motion`
+  (0.05, 0.5 and 1.5 ms); the last is near its limit: at 390 every node becomes a dot of another paint, so each
+  morphs as a 24-segment outline written twice for the cross-fade (98 paths, 55 KB of the frame's 61 KB, 379 µs in
+  Svg.write, mostly formatting numbers).
+- Choices made where the declaration is silent: between's defaults (200 ms, ease-in-out) are the standard look's
+  `motion`; marks pair by the splits given, then id, part, key (same words first), row, near, and only alike marks
+  (shapes with shapes) pair; paint and words cross-fade. A camera with no frame shows the whole scene (padding 24).
+  Along moves the mark's centre at even speed. A reveal hides its parts until it starts; open lines grow by trim.
+  reduced keeps every end state and step length, moving within the first `fade` ms. `build`'s `step` is each
+  part's reveal in ms (default 400). live: pulling `frames` plays it at 60 fps on the Clock; event times count from
+  the first frame; `interrupt` drops queued steps not begun and restarts from the scene on screen. Springs keep
+  their velocity in `Motion.spring` (retarget test), but a live interrupt does not carry a step's velocity yet: steps
+  are transitions, not springs. Step 10 or 12 may need it.
+- Bytes (`bun bench/gates/bytes.ts`, load 2.78): ./Motion 19,256 B, risen 4,300 -> 21,200, and the barrel 83,601,
+  risen 82,500 -> 92,000 (FRICTION.md, with the declared-API entries for `build`'s TextMetrics and `lerp`).

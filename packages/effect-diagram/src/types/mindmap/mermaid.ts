@@ -135,8 +135,8 @@ const decoration = (field: "icon" | "class"): P => ({
     return m
   }
 })
-const icon = decoration("icon")
-const classes = decoration("class")
+const icon = /*#__PURE__*/ decoration("icon")
+const classes = /*#__PURE__*/ decoration("class")
 
 const text = (n: Node, report: Grammar.Report): string => {
   const words = n.label ?? n.id

@@ -4,7 +4,8 @@
  * a measure reports `unsupported` with the missing entries as its reason; a lane whose modules land makes its rows
  * run with no change here. What each measure calls:
  *   layout      BUDGETS `time`: the graph fixture sized with Text.measure (labels at 14 px, group padding), then
- *               Kernel.runSync(Layout.layered.run(graph, spacing)), all inside the timed call
+ *               Kernel.runSync(Layout.layered.run(graph, spacing)), all inside the timed call; until Text.measure
+ *               exists (step 3), the testing entry's fixed measure (words wrapped at 8 px per em) sizes the labels
  *   typeDraw    public entries only: Mermaid.read([codec]) (read and check), Diagram.drawSync(codec.diagram), Svg.write
  *   firstDraw   the same, in a fresh process
  *   firstBoard  Board.make on the flowchart fixture, then Effect UI's server render of BoardView (effect-diagram/ui)
@@ -151,7 +152,7 @@ const probe: Probe = {
   name: "rewrite",
   notes: {
     layout:
-      "Text.measure for every label, the Layout.Graph built, then Kernel.runSync(Layout.layered.run(graph, spacing)), inside the timed call",
+      "Text.measure for every label (Testing.fixedMeasure until Text.measure exists), the Layout.Graph built, then Kernel.runSync(Layout.layered.run(graph, spacing)), inside the timed call",
     typeDraw: "Mermaid.read([codec]) + Diagram.drawSync(codec.diagram) + Svg.write, public entries only",
     firstDraw:
       "imports effect-diagram/Mermaid, /Diagram, /Svg and /types/flowchart/mermaid, then reads, draws and writes the flowchart fixture",
@@ -162,14 +163,19 @@ const probe: Probe = {
   },
 
   layout: async (ctx) => {
-    needs(ctx, "./Layout", "./Kernel", "./Text")
+    needs(ctx, "./Layout", "./Kernel")
     const Layout = await import(ctx.entry("./Layout"))
     const Kernel = await import(ctx.entry("./Kernel"))
-    const Text = await import(ctx.entry("./Text"))
+    const Text = ctx.has("./Text") ? await import(ctx.entry("./Text")) : {}
+    let measure = Text.measure
+    if (typeof measure !== "function") {
+      needs(ctx, "./testing")
+      measure = (await import(ctx.entry("./testing"))).fixedMeasure()
+    }
     return (graph: Graph) => () => {
-      const box = (text: string) => Text.measure({ text, font: LABEL, maxWidth: 200 })
+      const box = (text: string) => measure({ text, font: LABEL, maxWidth: 200 })
       const sized = {
-        direction: "down",
+        direction: "TB",
         nodes: graph.nodes.map((n) => {
           const b = box(n.label)
           return {
@@ -234,17 +240,17 @@ const probe: Probe = {
     const C = (corpus: Corpus) => (loaded ??= corpusOf(ctx, corpus))
     return {
       parse: async (corpus): Promise<HotOp<ReadonlyArray<string>>> => {
-        const { examples, p } = await C(corpus)
+        const { examples, read } = await C(corpus)
         return {
           items: examples.length,
           input: () => examples,
           run: (texts) => {
-            for (const text of texts) p.read(text)
+            for (const text of texts) read(text)
           }
         }
       },
       check: async (corpus): Promise<HotOp<Array<unknown>>> => {
-        const { entries, p } = await C(corpus)
+        const { entries, p } = await (await C(corpus)).models()
         const checks = entries.map((e) => p.Diagram.check(e.codec.diagram))
         return {
           items: entries.length,
@@ -253,7 +259,7 @@ const probe: Probe = {
         }
       },
       draw: async (corpus): Promise<HotOp<Array<unknown>>> => {
-        const { drawable, p } = await C(corpus)
+        const { drawable, p } = await (await C(corpus)).models()
         const draws = drawable.map((e) => p.Diagram.drawSync(e.codec.diagram))
         return {
           items: drawable.length,
@@ -262,7 +268,7 @@ const probe: Probe = {
         }
       },
       paint: async (corpus): Promise<HotOp<ReadonlyArray<Any>>> => {
-        const { scenes, p } = await C(corpus)
+        const { scenes, p } = await (await C(corpus)).models()
         return {
           items: scenes.length,
           input: () => scenes,
@@ -353,20 +359,34 @@ const probe: Probe = {
 }
 
 /** The corpus read once with every codec the package exports: what parse, check, draw and paint run over. */
+/**
+ * The corpus's texts and Mermaid.read with every type's codec: all `parse` needs (./Mermaid and the types' mermaid
+ * modules), so it runs from step 7. The models, the drawable ones and their scenes (check, draw and paint) are made
+ * when first asked, through the whole pipeline.
+ */
 const corpusOf = async (ctx: Context, corpus: Corpus) => {
   const types = TYPES.filter((type) => ctx.has(`./types/${folder(type)}/mermaid`))
   if (types.length === 0) throw new Unsupported("no type's ./types/<name>/mermaid is exported yet")
-  const p = await pipeline(ctx, types)
+  needs(ctx, "./Mermaid")
+  const Mermaid = await import(ctx.entry("./Mermaid"))
+  const codecs: Array<Any> = []
+  for (const type of types) codecs.push((await import(ctx.entry(`./types/${folder(type)}/mermaid`))).mermaid)
+  const read: (text: string) => Any = Mermaid.read(codecs)
   const examples = Object.keys(corpus.files).sort().flatMap((file) => [...(corpus.files[file] ?? [])])
-  const entries = examples.flatMap((text) => {
-    const read = p.read(text)
-    if (isFailure(read)) return []
-    const codec = p.codecOf(read.success.type)
-    return codec === undefined ? [] : [{ codec, model: read.success.model }]
-  })
-  const drawable = entries.filter((e) => !isFailure(p.Diagram.check(e.codec.diagram)(e.model)))
-  const scenes = drawable.map((e) => p.Diagram.drawSync(e.codec.diagram)(e.model).scene)
-  return { examples, entries, drawable, scenes, p }
+  const made = async () => {
+    const p = await pipeline(ctx, types)
+    const entries = examples.flatMap((text) => {
+      const read = p.read(text)
+      if (isFailure(read)) return []
+      const codec = p.codecOf(read.success.type)
+      return codec === undefined ? [] : [{ codec, model: read.success.model }]
+    })
+    const drawable = entries.filter((e) => !isFailure(p.Diagram.check(e.codec.diagram)(e.model)))
+    const scenes = drawable.map((e) => p.Diagram.drawSync(e.codec.diagram)(e.model).scene)
+    return { entries, drawable, scenes, p }
+  }
+  let models: ReturnType<typeof made> | undefined
+  return { examples, read, models: () => (models ??= made()) }
 }
 
 export default probe

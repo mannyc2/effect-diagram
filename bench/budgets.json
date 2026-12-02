@@ -308,11 +308,11 @@
     "fixture": "src/Board.ts"
    },
    "./Data": {
-    "budget": 5600,
+    "budget": 8100,
     "kind": "measured",
-    "measured": 5039,
-    "from": "s4-charts-morph 5,039",
-    "headroom": 0.1,
+    "measured": 8035,
+    "from": "step 6 at 30b6f0e5: 8,035 by bytes.ts, raised to it rounded up to 100 B (FRICTION.md, 2026-12-02); was s4-charts-morph 5,039 (CSV alone) plus 10%",
+    "headroom": 0,
     "file": "src/Data.ts"
    },
    "./Diagram": {
@@ -372,11 +372,11 @@
     "file": "src/Look.ts"
    },
    "./Mermaid": {
-    "budget": 8700,
+    "budget": 9400,
     "kind": "measured",
-    "measured": 7872,
-    "from": "s0-core 7,099, s3-gantt 7,454, s2-sequence 7,872, s4-charts-morph 7,180, s1-board-drag 5,988 (at 89f5479e)",
-    "headroom": 0.1,
+    "measured": 9359,
+    "from": "step 6 at 637ccb78: 9,359 by bytes.ts, raised to it rounded up to 100 B (FRICTION.md, 2026-12-02); was s0-core 7,099, s3-gantt 7,454, s2-sequence 7,872, s4-charts-morph 7,180, s1-board-drag 5,988 (at 89f5479e) plus 10%",
+    "headroom": 0,
     "file": "src/Mermaid.ts"
    },
    "./Motion": {

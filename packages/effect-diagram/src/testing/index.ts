@@ -7,11 +7,13 @@
  * - `drawTotal`: drawing never throws, for any valid model and for salvaged and prefix-streamed input.
  * - `roundTrip`: decode then encode is stable for every codec (Mermaid, line form, data formats).
  * - `patchInverse`: applying a diff then its inverse gives back the model.
+ * - `corpus`: every one of the 522 Mermaid corpus examples of a type reads, writes and reads back equal, and
+ *   draws. Fidelity per type is a budget (j1: the four designs hold 30-42 of 55 hard-type examples).
  *
- * Step 2 builds these three, `arbitrary` and the fixed measure; `fitSound`, `layoutHonest`, `contrast`, `corpus` and
- * `geometry` come with the steps that build what they check. `arbitrary` and `roundTrip` expose `effect/Arbitrary`,
- * which Effect 4 marks unstable, so they and the module are tagged unstable; the module is reached by its path,
- * never through the root barrel.
+ * Step 2 builds the first three, `arbitrary` and the fixed measure, and step 6 `corpus` and the line form's round
+ * trip in `laws`; `fitSound`, `layoutHonest`, `contrast` and `geometry` come with the steps that build what they
+ * check. `arbitrary` and `roundTrip` expose `effect/Arbitrary`, which Effect 4 marks unstable, so they and the module
+ * are tagged unstable; the module is reached by its path, never through the root barrel.
  *
  * @stability unstable
  * @since 1.0.0
@@ -21,6 +23,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
+import * as Data from "../Data.ts"
 import * as Diagram from "../Diagram.ts"
 import * as Check from "../internal/check.ts"
 import * as Color from "../internal/color.ts"
@@ -29,6 +32,7 @@ import * as Looks from "../internal/look.ts"
 import * as PlainPatch from "../internal/patch.ts"
 import * as Run from "../internal/run.ts"
 import * as Look from "../Look.ts"
+import * as Mermaid from "../Mermaid.ts"
 import * as Part from "../Part.ts"
 import * as Patch from "../Patch.ts"
 import * as Problem from "../Problem.ts"
@@ -329,7 +333,10 @@ export const contrast = (look: Look.Look): LawResult => {
   return { law: "contrast", ok: true }
 }
 
-/** Every law for a type: its JSON codec is the round trip until its text codecs land. */
+/**
+ * Every law for a type, with the line form as its round trip and `contrast` on its look; `corpus` runs apart, on
+ * the type's Mermaid examples.
+ */
 export const laws = <M, E>(
   diagram: Diagram.Diagram<M, E>,
   options?: LawOptions
@@ -337,6 +344,58 @@ export const laws = <M, E>(
   Effect.all([
     drawTotal(diagram, options),
     patchInverse(diagram, options),
-    roundTrip(Schema.fromJsonString(diagram), arbitrary(diagram), options),
+    roundTrip(Data.codec(diagram, "lines"), arbitrary(diagram), options),
     Effect.sync(() => contrast(options?.look ?? Look.standard))
   ], { concurrency: 1 })
+
+// ---------------------------------------------------------------------------------------------------------------
+// The corpus law (step 6)
+// ---------------------------------------------------------------------------------------------------------------
+
+/**
+ * Reads each example through `Mermaid.read([codec])`, so a codec whose `keyword` is not Mermaid's fails, then
+ * writes it, reads it back, and draws what it read.
+ */
+export const corpus = <M>(
+  codec: Mermaid.Codec<M>,
+  examples: ReadonlyArray<{ readonly name: string; readonly text: string }>
+): Effect.Effect<LawResult & { readonly held: number; readonly total: number }> =>
+  Effect.sync(() => {
+    const read = Mermaid.read([codec])
+    const isModel = Schema.is(codec.diagram)
+    const measure = fixedMeasure()
+    const { maxUnits } = Run.limits()
+    const fails = (text: string): string | undefined => {
+      const first = read(text)
+      if (Result.isFailure(first)) return `does not read: ${explain(first.failure)}`
+      const model = first.success.model
+      if (!isModel(model)) return "reads to a model its type refuses"
+      const written = Mermaid.write(codec)(model)
+      const error = written.problems.find(Problem.isError)
+      if (error !== undefined) return `does not write: ${error.message}`
+      const again = read(written.text)
+      if (Result.isFailure(again)) return `does not read back: ${explain(again.failure)}\n${written.text}`
+      const back = again.success.model
+      if (!isModel(back) || !Keys.same(encode(codec.diagram, back), encode(codec.diagram, model))) {
+        return `reads back as another model:\n${written.text}`
+      }
+      try {
+        const context = { look: { name: "standard" }, width: undefined, measure, previous: undefined }
+        const out = Run.toEnd(
+          codec.diagram.drawing(model, { ...context, settings: {}, engines: codec.diagram.engines }),
+          maxUnits
+        )
+        return out === undefined || Number.isFinite(out.value.width) ? undefined : "draws no scene with a finite size"
+      } catch (e) {
+        return `draws with a throw: ${thrown(e)}`
+      }
+    }
+    let held = 0
+    let failure: LawResult | undefined
+    for (const example of examples) {
+      const why = fails(example.text)
+      if (why === undefined) held++
+      else failure ??= failed("corpus", example, why)
+    }
+    return { ...(failure ?? { law: "corpus", ok: true }), held, total: examples.length }
+  })

@@ -507,10 +507,17 @@ const crosses = (p: ReadonlyArray<number>, b: Box): boolean => {
   return false
 }
 
+/** Inside a rectangle with no transform, by its box; undefined in a rounded corner, where only its outline tells. */
+const inRect = (m: Scene.Rect, at: Point): boolean | undefined => {
+  const [dx, dy] = [Math.min(at.x - m.x, m.x + m.width - at.x), Math.min(at.y - m.y, m.y + m.height - at.y)]
+  return dx < 0 || dy < 0 ? false : dx >= (m.radius ?? 0) || dy >= (m.radius ?? 0) ? true : undefined
+}
+
 /** Whether a mark is a filled shape over a point, hiding what is drawn before it. */
 const covers = (m: Mark | undefined, at: Point) =>
-  m !== undefined && m._tag !== "Text" && m.paint?.fill !== undefined && m.paint.fill !== "none" && flat(m).closed &&
-  distance(m, at) === 0
+  m !== undefined && m._tag !== "Text" && m.paint?.fill !== undefined && m.paint.fill !== "none" &&
+  ((m._tag === "Rect" && m.transform === undefined ? inRect(m, at) : undefined) ??
+    (flat(m).closed && distance(m, at) === 0))
 
 /**
  * Checks any scene, whatever drew it: duplicate ids, non-finite numbers, marks outside the scene, text over text

@@ -77,8 +77,9 @@ const NATIVE: ReadonlyArray<string> = [
 ]
 /** Small round marks with their label underneath. */
 const DOTS: ReadonlyArray<string> = ["sm-circ", "f-circ", "fr-circ", "cross-circ", "hourglass", "bolt"]
-/** Outlines parsed, and the box each holds (it does not depend on the text), by path: drawings reuse them. */
+/** Outlines parsed, flattened, and the box each holds (it does not depend on the text), by path: drawings reuse them. */
 const PARSED = /*#__PURE__*/ new Map<string, ReadonlyArray<Sub>>()
+const FLAT = /*#__PURE__*/ new Map<string, ReadonlyArray<number>>()
 const FITS = /*#__PURE__*/ new Map<string, { bx: number; by: number; cx: number; cy: number }>()
 const once = <A>(cache: Map<string, A>, key: string, make: (key: string) => A): A => {
   const hit = cache.get(key) ?? make(key)
@@ -406,7 +407,7 @@ const prepare = (spec: Spec, context: Diagram.Context) => {
   const picked = Compose.pick(context.engines, settings, context.engines[0] ?? Compose.layered)
   const spacing = { node: settings.spacing?.node ?? 24, rank: settings.spacing?.rank ?? 48, edge: 12 }
   // dprint-ignore
-  return { spec, look, m, room, settings, rail, tb, wrap, measure, unit, problems, say, nodes, edges, groups, numbered, edgeFont, nudges, graph, picked, spacing, margin, titleFont, title, top }
+  return { spec, look, m, room, settings, rail, tb, wrap, measure, unit, problems, say, nodes, edges, groups, numbered, edgeFont, nudges, graph, picked, spacing, margin, titleFont, title, top, pathOf }
 }
 type Prep = ReturnType<typeof prepare>
 
@@ -415,7 +416,7 @@ type Prep = ReturnType<typeof prepare>
  * clipped to non-rectangular outlines.
  */
 const place = (p: Prep, placed: Layout.Placed) => {
-  const { nodes, edges, groups, unit, margin: ox, top: oy } = p
+  const { nodes, edges, groups, pathOf, margin: ox, top: oy } = p
   const shift = (q: number, i: number) => q + (i % 2 === 0 ? ox : oy)
   const x = Float64Array.from(placed.x, (q) => q + ox)
   const y = Float64Array.from(placed.y, (q) => q + oy)
@@ -484,8 +485,8 @@ const place = (p: Prep, placed: Layout.Placed) => {
   const outlineOf = (i: number) => {
     const n = nodes[i]
     if (n === undefined || SQUARE.includes(n.shape) || DOTS.includes(n.shape)) return undefined
-    const circle = n.shape === "circle" || n.shape === "dbl-circ"
-    const pts = flatten((circle ? parse(CIRCLE) : unit(n.shape))[0]?.points ?? [])
+    const d = n.shape === "circle" || n.shape === "dbl-circ" ? CIRCLE : pathOf(n.shape)
+    const pts = once(FLAT, d, () => flatten(once(PARSED, d, parse)[0]?.points ?? []))
     const [bx, by] = [v(x, i) - n.w / 2, v(y, i) - n.h / 2]
     return pts.map((q, j) => (j % 2 === 0 ? bx + q * n.w : by + q * n.h))
   }
@@ -562,7 +563,7 @@ const paintGroupsAndLines = (p: Prep, at: Placed, c: Canvas) => {
       const len = Math.min(24, Math.max(0, def.size ?? 6)) * Math.max(1, w * 0.8)
       const [tx, ty] = tangent(r, end)
       const [ex, ey] = end ? [v(r, r.length - 2), v(r, r.length - 1)] : [v(r, 0), v(r, 1)]
-      for (const [j, sub] of parse(def.path).entries()) {
+      for (const [j, sub] of once(PARSED, def.path, parse).entries()) {
         const pts = sub.points.map((q, i) => {
           const [u, s] = i % 2 === 0 ? [q, v(sub.points, i + 1)] : [v(sub.points, i - 1), q]
           const [a, b] = [(u - 1) * len, (s - 0.5) * len]

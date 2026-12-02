@@ -950,6 +950,13 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   crossing line: draw 0.080 -> 0.065 ms, write 0.064 -> 0.056, 50 -> 43 marks.
 - Decision for the lead: accept the order family's warm and early ratios in `ab.accepted`, or a core pass on
   Svg.write and Scene.lint (shared, so not this lane's without a go) before step 8c closes.
+- The lead's call: accepted tightly, 19 new rows in `ab.accepted` and sequence's early calls 1.2 -> 1.45 (each the
+  higher of the lane's run and the lead's, rounded up to the next 0.05), until the core speed lane named in the trees
+  family's entry; the rows fall to that lane's measurement. The lead's run: `bun bench/ab.ts --rounds 5 --only
+  typeDraw --types sequence,gantt,gitGraph,timeline,journey,kanban,eventmodeling` at 05a69b2c (steps 8c and 8d
+  merged), load 6.2-7.0: warm sequence 1.963, gantt 1.592, gitGraph 1.753, timeline 1.527, journey 1.438, kanban
+  2.032, eventmodeling 2.491; early calls 1.074, 1.254, 1.074, 1.456, 0.949, 1.277, 1.800; first call 1.425, 0.877,
+  1.035, 0.919, 0.755, 0.773, 1.282.
 
 ## 2026-12-02: bytes effectBundledFromMermaid, 43,900 -> 44,000
 

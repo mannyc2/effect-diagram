@@ -197,9 +197,9 @@
   ],
   "accepted": {
    "typeDraw sequence, early calls": {
-    "max": 1.2,
-    "measured": 1.17,
-    "from": "s2 ab-final and ab-final2, 24 pairs: 0.381 against 0.325 ms; warm 0.62x (0.071 against 0.114)"
+    "max": 1.45,
+    "measured": 1.405,
+    "from": "step 8c, until the core speed lane: the lane's ab at a95a5023 (load 2.1-2.3) 0.526 against 0.374 ms; the lead's at 05a69b2c 1.074. Earlier s2 ab-final and ab-final2, 24 pairs: 0.381 against 0.325 ms; warm 0.62x (0.071 against 0.114)"
    },
    "typeDraw sequence, first call": {
     "max": 1.45,
@@ -280,6 +280,101 @@
     "max": 1.4,
     "measured": 1.369,
     "from": "step 8d, until the core speed lane: the lane's ab at d5e9dc74; the lead's at 113b600e 0.569"
+   },
+   "typeDraw sequence, warm": {
+    "max": 2,
+    "measured": 1.963,
+    "from": "step 8c, until the core speed lane: the lane's ab 1.755, the lead's at 05a69b2c (5 rounds, load 6.2-7.0) 1.963, 0.241 against 0.123 ms"
+   },
+   "typeDraw gantt, warm": {
+    "max": 1.65,
+    "measured": 1.616,
+    "from": "step 8c, until the core speed lane: the lane's ab 1.616, the lead's at 05a69b2c (5 rounds, load 6.2-7.0) 1.592, 0.185 against 0.116 ms"
+   },
+   "typeDraw gantt, early calls": {
+    "max": 1.3,
+    "measured": 1.293,
+    "from": "step 8c, until the core speed lane: the lane's ab 1.293, the lead's at 05a69b2c (5 rounds, load 6.2-7.0) 1.254, 0.399 against 0.318 ms"
+   },
+   "typeDraw gantt, first call": {
+    "max": 1.35,
+    "measured": 1.304,
+    "from": "step 8c, until the core speed lane: the lane's ab 1.304, the lead's at 05a69b2c (5 rounds, load 6.2-7.0) 0.877, 3.502 against 3.994 ms"
+   },
+   "typeDraw gitGraph, warm": {
+    "max": 2.05,
+    "measured": 2.036,
+    "from": "step 8c, until the core speed lane: the lane's ab 2.036, the lead's at 05a69b2c (5 rounds, load 6.2-7.0) 1.753, 0.189 against 0.108 ms"
+   },
+   "typeDraw gitGraph, early calls": {
+    "max": 1.4,
+    "measured": 1.355,
+    "from": "step 8c, until the core speed lane: the lane's ab 1.355, the lead's at 05a69b2c (5 rounds, load 6.2-7.0) 1.074, 0.276 against 0.257 ms"
+   },
+   "typeDraw gitGraph, first call": {
+    "max": 1.5,
+    "measured": 1.452,
+    "from": "step 8c, until the core speed lane: the lane's ab 1.452, the lead's at 05a69b2c (5 rounds, load 6.2-7.0) 1.035, 2.297 against 2.219 ms"
+   },
+   "typeDraw timeline, warm": {
+    "max": 1.65,
+    "measured": 1.633,
+    "from": "step 8c, until the core speed lane: the lane's ab 1.633, the lead's at 05a69b2c (5 rounds, load 6.2-7.0) 1.527, 0.159 against 0.104 ms"
+   },
+   "typeDraw timeline, early calls": {
+    "max": 1.5,
+    "measured": 1.456,
+    "from": "step 8c, until the core speed lane: the lane's ab 1.193, the lead's at 05a69b2c (5 rounds, load 6.2-7.0) 1.456, 0.225 against 0.154 ms"
+   },
+   "typeDraw timeline, first call": {
+    "max": 1.4,
+    "measured": 1.372,
+    "from": "step 8c, until the core speed lane: the lane's ab 1.372, the lead's at 05a69b2c (5 rounds, load 6.2-7.0) 0.919, 1.197 against 1.303 ms"
+   },
+   "typeDraw journey, warm": {
+    "max": 1.65,
+    "measured": 1.619,
+    "from": "step 8c, until the core speed lane: the lane's ab 1.619, the lead's at 05a69b2c (5 rounds, load 6.2-7.0) 1.438, 0.129 against 0.09 ms"
+   },
+   "typeDraw journey, early calls": {
+    "max": 1.3,
+    "measured": 1.254,
+    "from": "step 8c, until the core speed lane: the lane's ab 1.254, the lead's at 05a69b2c (5 rounds, load 6.2-7.0) 0.949, 0.171 against 0.18 ms"
+   },
+   "typeDraw journey, first call": {
+    "max": 1.6,
+    "measured": 1.562,
+    "from": "step 8c, until the core speed lane: the lane's ab 1.562, the lead's at 05a69b2c (5 rounds, load 6.2-7.0) 0.755, 1.29 against 1.707 ms"
+   },
+   "typeDraw kanban, warm": {
+    "max": 2.05,
+    "measured": 2.032,
+    "from": "step 8c, until the core speed lane: the lane's ab 1.957, the lead's at 05a69b2c (5 rounds, load 6.2-7.0) 2.032, 0.231 against 0.113 ms"
+   },
+   "typeDraw kanban, early calls": {
+    "max": 1.4,
+    "measured": 1.382,
+    "from": "step 8c, until the core speed lane: the lane's ab 1.382, the lead's at 05a69b2c (5 rounds, load 6.2-7.0) 1.277, 0.342 against 0.268 ms"
+   },
+   "typeDraw kanban, first call": {
+    "max": 1.1,
+    "measured": 1.081,
+    "from": "step 8c, until the core speed lane: the lane's ab 1.081, the lead's at 05a69b2c (5 rounds, load 6.2-7.0) 0.773, 2.069 against 2.677 ms"
+   },
+   "typeDraw eventmodeling, warm": {
+    "max": 2.5,
+    "measured": 2.491,
+    "from": "step 8c, until the core speed lane: the lane's ab 2.455, the lead's at 05a69b2c (5 rounds, load 6.2-7.0) 2.491, 0.184 against 0.0739 ms"
+   },
+   "typeDraw eventmodeling, early calls": {
+    "max": 1.95,
+    "measured": 1.924,
+    "from": "step 8c, until the core speed lane: the lane's ab 1.924, the lead's at 05a69b2c (5 rounds, load 6.2-7.0) 1.8, 0.763 against 0.424 ms"
+   },
+   "typeDraw eventmodeling, first call": {
+    "max": 1.35,
+    "measured": 1.314,
+    "from": "step 8c, until the core speed lane: the lane's ab 1.314, the lead's at 05a69b2c (5 rounds, load 6.2-7.0) 1.282, 6.444 against 5.026 ms"
    }
   },
   "kind": "measured"

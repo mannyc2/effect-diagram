@@ -1,0 +1,599 @@
+/**
+ * The plain half of `Scene`: outlines, the hit grid, distances, arc length, placements, page boxes, parts,
+ * deformation, repainting and the lint. No Schema and no Effect.
+ */
+import type * as Look from "../Look.ts"
+import type * as Problem from "../Problem.ts"
+import type * as Scene from "../Scene.ts"
+import * as Color from "./color.ts"
+import * as Looks from "./look.ts"
+
+type Mark = Scene.Mark
+type Point = Scene.Point
+type Box = Scene.Box
+type Outline = Scene.Outline
+type Matrix = Scene.Matrix
+
+const K = 0.5523
+const ID: Matrix = [1, 0, 0, 1, 0, 0]
+const rad = (deg: number) => (deg * Math.PI) / 180
+const clamp01 = (v: number) => Math.min(1, Math.max(0, v))
+
+/** `q` then `p`, as one map. */
+// dprint-ignore: the six products
+const times = (p: Matrix, q: Matrix): Matrix => [
+  p[0] * q[0] + p[2] * q[1], p[1] * q[0] + p[3] * q[1], p[0] * q[2] + p[2] * q[3], p[1] * q[2] + p[3] * q[3],
+  p[0] * q[4] + p[2] * q[5] + p[4], p[1] * q[4] + p[3] * q[5] + p[5]
+]
+const apply = (t: Matrix | undefined, x: number, y: number): Point =>
+  t === undefined ? { x, y } : { x: t[0] * x + t[2] * y + t[4], y: t[1] * x + t[3] * y + t[5] }
+const pair = (q: Point): Array<number> => [q.x, q.y]
+const add = <K, V>(map: Map<K, Array<V>>, key: K, value: V): unknown =>
+  map.get(key)?.push(value) ?? map.set(key, [value])
+
+/** The box around a flat list of points; NaN when there are none or one is not a number. */
+const boxOf = (p: ReadonlyArray<number>): Box => {
+  let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity]
+  for (let i = 0; i + 1 < p.length; i += 2) {
+    const [x, y] = [p[i] ?? 0, p[i + 1] ?? 0]
+    ;[x0, y0, x1, y1] = [Math.min(x0, x), Math.min(y0, y), Math.max(x1, x), Math.max(y1, y)]
+  }
+  return p.length < 2 ? { x: NaN, y: NaN, width: NaN, height: NaN } : { x: x0, y: y0, width: x1 - x0, height: y1 - y0 }
+}
+const finite = (b: Box) => [b.x, b.y, b.width, b.height].every(Number.isFinite)
+
+/** Appends a straight segment as a cubic, its handles at the thirds. */
+const line = (out: Array<number>, x: number, y: number): void => {
+  const [px, py] = [out[out.length - 2] ?? x, out[out.length - 1] ?? y]
+  out.push(px + (x - px) / 3, py + (y - py) / 3, px + ((x - px) * 2) / 3, py + ((y - py) * 2) / 3, x, y)
+}
+
+/** A box's outline, clockwise from the top left, its corners rounded as quarter ellipses. */
+const rectOutline = (x: number, y: number, w: number, h: number, radius: number): Array<number> => {
+  const r = Math.max(0, Math.min(radius, w / 2, h / 2))
+  const k = r * K
+  const o = [x + r, y]
+  const corner = (...c: Array<number>) => r > 0 && o.push(...c)
+  line(o, x + w - r, y)
+  corner(x + w - r + k, y, x + w, y + r - k, x + w, y + r)
+  line(o, x + w, y + h - r)
+  corner(x + w, y + h - r + k, x + w - r + k, y + h, x + w - r, y + h)
+  line(o, x + r, y + h)
+  corner(x + r - k, y + h, x, y + h - r + k, x, y + h - r)
+  line(o, x, y + r)
+  corner(x, y + r - k, x + r - k, y, x + r, y)
+  return o
+}
+
+/** A text mark's box: from above the first baseline to below the last. */
+const textBox = (m: Scene.Text): Box => {
+  const w = Math.max(0, ...m.widths)
+  const x = m.anchor === "start" ? m.x : m.anchor === "middle" ? m.x - w / 2 : m.x - w
+  const lh = (m.font.lineHeight ?? 1.25) * m.font.size
+  return { x, y: m.y - m.font.size * 0.95, width: w, height: lh * (m.lines.length - 1) + m.font.size * 1.2 }
+}
+
+/** Splits a cubic (8 numbers) at `t` (de Casteljau). */
+const split = (c: ReadonlyArray<number>, t: number): readonly [Array<number>, Array<number>] => {
+  const v = (i: number) => c[i] ?? 0
+  const mix = (a: number, b: number) => a + (b - a) * t
+  const [ax, ay, bx, by, cx, cy] = [
+    mix(v(0), v(2)),
+    mix(v(1), v(3)),
+    mix(v(2), v(4)),
+    mix(v(3), v(5)),
+    mix(v(4), v(6)),
+    mix(v(5), v(7))
+  ]
+  const [dx, dy, ex, ey] = [mix(ax, bx), mix(ay, by), mix(bx, cx), mix(by, cy)]
+  const [mx, my] = [mix(dx, ex), mix(dy, ey)]
+  return [[v(0), v(1), ax, ay, dx, dy, mx, my], [mx, my, ex, ey, cx, cy, v(6), v(7)]]
+}
+
+/** A point and the derivative on segment `seg` of flat cubic points at `t`. */
+const cubic = (p: ReadonlyArray<number>, seg: number, t: number) => {
+  const v = (k: number) => p[seg * 6 + k] ?? 0
+  const u = 1 - t
+  const at = (k: number) =>
+    u * u * u * v(k) + 3 * u * u * t * v(k + 2) + 3 * u * t * t * v(k + 4) + t * t * t * v(k + 6)
+  const d = (k: number) =>
+    3 * u * u * (v(k + 2) - v(k)) + 6 * u * t * (v(k + 4) - v(k + 2)) + 3 * t * t * (v(k + 6) - v(k + 4))
+  return { x: at(0), y: at(1), dx: d(0), dy: d(1) }
+}
+const segmentsOf = (o: Outline) => Math.max(0, Math.floor((o.points.length - 2) / 6))
+
+/** Any mark as an outline with `segments` cubic segments, for morphing; rectangles keep their round corners. */
+export const outline = (mark: Mark, segments?: number): Outline => {
+  let [points, closed] = [new Array<number>(), true]
+  if (mark._tag === "Path") [points, closed] = [[...mark.outline.points], mark.outline.closed]
+  else if (mark._tag === "Ellipse") {
+    const { cx, cy, rx, ry } = mark
+    const [kx, ky] = [rx * K, ry * K]
+    // dprint-ignore: one quarter per line
+    points = [cx + rx, cy,
+      cx + rx, cy + ky, cx + kx, cy + ry, cx, cy + ry,
+      cx - kx, cy + ry, cx - rx, cy + ky, cx - rx, cy,
+      cx - rx, cy - ky, cx - kx, cy - ry, cx, cy - ry,
+      cx + kx, cy - ry, cx + rx, cy - ky, cx + rx, cy]
+  } else {
+    const b = mark._tag === "Rect"
+      ? mark
+      : mark._tag === "Text"
+      ? textBox(mark)
+      : { ...mark, width: mark.size, height: mark.size }
+    points = rectOutline(b.x, b.y, b.width, b.height, mark._tag === "Rect" ? mark.radius ?? 0 : 0)
+  }
+  // Split the longest segment at its middle until there are enough.
+  while (segments !== undefined && points.length >= 8 && (points.length - 2) / 6 < segments) {
+    let [longest, at] = [-1, 0]
+    for (let i = 0; i + 7 < points.length; i += 6) {
+      const d = Math.hypot((points[i + 6] ?? 0) - (points[i] ?? 0), (points[i + 7] ?? 0) - (points[i + 1] ?? 0))
+      if (d > longest) [longest, at] = [d, i]
+    }
+    const [left, right] = split(points.slice(at, at + 8), 0.5)
+    points.splice(at, 8, ...left, ...right.slice(2))
+  }
+  return { points, closed }
+}
+
+/** An outline as a polyline, each cubic cut into as many chords as Wang's bound needs to stay within half a pixel. */
+const flatten = (o: Outline, t?: Matrix): Array<number> => {
+  const p = o.points
+  const v = (i: number) => p[i] ?? 0
+  const out: Array<number> = []
+  const push = (q: Point) => out.push(...pair(apply(t, q.x, q.y)))
+  if (p.length >= 2) push({ x: v(0), y: v(1) })
+  for (let seg = 0; seg < segmentsOf(o); seg++) {
+    const i = seg * 6
+    const m = Math.max(
+      Math.hypot(v(i) - 2 * v(i + 2) + v(i + 4), v(i + 1) - 2 * v(i + 3) + v(i + 5)),
+      Math.hypot(v(i + 2) - 2 * v(i + 4) + v(i + 6), v(i + 3) - 2 * v(i + 5) + v(i + 7))
+    )
+    const n = Math.min(256, Math.max(1, Math.ceil(Math.sqrt(1.5 * m))))
+    for (let k = 1; k <= n; k++) push(cubic(p, seg, k / n))
+  }
+  return out
+}
+
+interface Flat {
+  readonly points: ReadonlyArray<number>
+  readonly closed: boolean
+  readonly box: Box
+}
+const flats = /*#__PURE__*/ new WeakMap<Mark, Flat>()
+
+/** A mark as drawn: its outline flattened in the scene's space (after its transform), and the box around it. */
+const flat = (mark: Mark): Flat => {
+  const known = flats.get(mark)
+  if (known !== undefined) return known
+  const o = outline(mark)
+  const points = flatten(o, mark.transform)
+  const out = { points, closed: o.closed, box: boxOf(points) }
+  flats.set(mark, out)
+  return out
+}
+
+export const bounds = (marks: ReadonlyArray<Mark>): Box => {
+  const corners = marks.map((m) => flat(m).box).filter(finite).flatMap((b) => [b.x, b.y, b.x + b.width, b.y + b.height])
+  return corners.length === 0 ? { x: 0, y: 0, width: 0, height: 0 } : boxOf(corners)
+}
+
+const segment = (px: number, py: number, ax: number, ay: number, bx: number, by: number): number => {
+  const [dx, dy] = [bx - ax, by - ay]
+  const t = dx === 0 && dy === 0 ? 0 : clamp01(((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy))
+  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy))
+}
+
+/** Even-odd: whether a point is inside a closed polyline. */
+const inside = (p: ReadonlyArray<number>, x: number, y: number): boolean => {
+  let odd = false
+  for (let i = 0, j = p.length - 2; i + 1 < p.length; j = i, i += 2) {
+    const [xi, yi, xj, yj] = [p[i] ?? 0, p[i + 1] ?? 0, p[j] ?? 0, p[j + 1] ?? 0]
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) odd = !odd
+  }
+  return odd
+}
+
+/** The distance from a point to a mark's outline as drawn; 0 inside a closed shape. */
+export const distance = (mark: Mark, at: Point): number => {
+  const { points: p, closed } = flat(mark)
+  if (closed && inside(p, at.x, at.y)) return 0
+  let d = p.length >= 2 ? Math.hypot(at.x - (p[0] ?? 0), at.y - (p[1] ?? 0)) : Infinity
+  for (let i = 0; i + 3 < p.length; i += 2) {
+    d = Math.min(d, segment(at.x, at.y, p[i] ?? 0, p[i + 1] ?? 0, p[i + 2] ?? 0, p[i + 3] ?? 0))
+  }
+  return d
+}
+
+const CELL = 64
+const WIDE = Number.MAX_SAFE_INTEGER
+const grids = /*#__PURE__*/ new WeakMap<Scene.Scene, Map<number, Array<number>>>()
+
+/** The grid cells a box covers, padded, or WIDE when it covers too many to list. */
+const cellsOf = (b: Box, pad: number): Array<number> => {
+  const [cx0, cy0] = [Math.floor((b.x - pad) / CELL), Math.floor((b.y - pad) / CELL)]
+  const [cx1, cy1] = [Math.floor((b.x + b.width + pad) / CELL), Math.floor((b.y + b.height + pad) / CELL)]
+  if (!finite(b) || (cx1 - cx0 + 1) * (cy1 - cy0 + 1) > 1024) return [WIDE]
+  const out: Array<number> = []
+  for (let cx = cx0; cx <= cx1; cx++) for (let cy = cy0; cy <= cy1; cy++) out.push(cx * 65_536 + cy)
+  return out
+}
+
+/** The marks whose boxes may reach within `pad` of a box, in drawing order, by the grid built once per scene. */
+const candidates = (scene: Scene.Scene, b: Box, pad: number): ReadonlyArray<number> => {
+  let grid = grids.get(scene)
+  if (grid === undefined) {
+    grid = new Map()
+    for (const [i, m] of scene.marks.entries()) {
+      for (const k of cellsOf(flat(m).box, 0)) add(grid, k, i)
+    }
+    grids.set(scene, grid)
+  }
+  const out = new Set(grid.get(WIDE))
+  for (const k of cellsOf(b, pad)) for (const i of grid.get(k) ?? []) out.add(i)
+  return [...out].sort((x, y) => x - y)
+}
+
+const around = (at: Point): Box => ({ ...at, width: 0, height: 0 })
+
+/** The topmost mark of a part under a point, decorations skipped: shapes within `slop`, lines within `slop + 2`. */
+export const hit = (scene: Scene.Scene, at: Point, slop = 4): Mark | undefined => {
+  const found = candidates(scene, around(at), slop + 2).filter((i) => {
+    const m = scene.marks[i]
+    const reach = m?._tag === "Path" && !m.outline.closed ? slop + 2 : slop
+    return m !== undefined && m.part !== undefined && m.role !== "decoration" && distance(m, at) <= reach
+  })
+  return scene.marks[found[found.length - 1] ?? -1]
+}
+
+/** The marks within `radius` of a point, nearest first, each with its distance from the point. */
+export const near = (scene: Scene.Scene, at: Point, radius: number) =>
+  candidates(scene, around(at), radius)
+    .flatMap((
+      i
+    ) => (scene.marks[i] === undefined ? [] : [{ mark: scene.marks[i], distance: distance(scene.marks[i], at) }]))
+    .filter((m) => m.distance <= radius)
+    .sort((a, b) => a.distance - b.distance)
+
+export const find = (scene: Scene.Scene, id: string): Mark | undefined => scene.marks.find((m) => m.id === id)
+
+const shows = (m: Mark, part: string) => m.part === part || (m.parts?.includes(part) ?? false)
+
+export const ofPart = (scene: Scene.Scene, part: string): ReadonlyArray<Mark> =>
+  scene.marks.filter((m) => shows(m, part))
+
+/** Where a line attaches to a mark, on a side or toward a point: the outline's nearest crossing of the ray. */
+export const anchor = (mark: Mark, toward: Point | "top" | "right" | "bottom" | "left"): Point => {
+  const own = flatten(outline(mark))
+  const b = boxOf(own)
+  const [cx, cy] = [b.x + b.width / 2, b.y + b.height / 2]
+  const sides = {
+    top: { x: cx, y: b.y },
+    bottom: { x: cx, y: b.y + b.height },
+    left: { x: b.x, y: cy },
+    right: { x: b.x + b.width, y: cy }
+  }
+  if (typeof toward === "string") return sides[toward]
+  const [dx, dy] = [toward.x - cx, toward.y - cy]
+  let best = Infinity
+  for (let i = 0; i + 3 < own.length; i += 2) {
+    const [ax, ay, ex, ey] = [
+      (own[i] ?? 0) - cx,
+      (own[i + 1] ?? 0) - cy,
+      (own[i + 2] ?? 0) - (own[i] ?? 0),
+      (own[i + 3] ?? 0) - (own[i + 1] ?? 0)
+    ]
+    const den = dx * ey - dy * ex
+    const [t, s] = [(ax * ey - ay * ex) / den, (ax * dy - ay * dx) / den]
+    if (den !== 0 && t > 0 && s >= 0 && s <= 1) best = Math.min(best, t)
+  }
+  return best === Infinity ? { x: cx, y: cy } : { x: cx + dx * best, y: cy + dy * best }
+}
+
+const SAMPLES = 16
+const tables = /*#__PURE__*/ new WeakMap<Outline, { readonly at: Array<number>; readonly len: Array<number> }>()
+
+/** The arc-length table: cumulative length at 16 samples per segment, built once per outline. */
+const table = (o: Outline) => {
+  const known = tables.get(o)
+  if (known !== undefined) return known
+  const out = { at: [0], len: [0] }
+  let [total, prev] = [0, cubic(o.points, 0, 0)]
+  for (let seg = 0; seg < segmentsOf(o); seg++) {
+    for (let k = 1; k <= SAMPLES; k++) {
+      const q = cubic(o.points, seg, k / SAMPLES)
+      total += Math.hypot(q.x - prev.x, q.y - prev.y)
+      prev = q
+      out.at.push(seg + k / SAMPLES)
+      out.len.push(total)
+    }
+  }
+  tables.set(o, out)
+  return out
+}
+
+/** An outline's length in px, by arc length. */
+export const length = (o: Outline): number => table(o).len.at(-1) ?? 0
+
+/** Where along an outline a length falls: the segment's index plus the parameter within it. */
+const locate = (o: Outline, d: number): number => {
+  const { at, len } = table(o)
+  let [lo, hi] = [0, len.length - 1]
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1
+    ;[lo, hi] = (len[mid] ?? 0) < d ? [mid, hi] : [lo, mid]
+  }
+  const [l0, l1, a0, a1] = [len[lo] ?? 0, len[hi] ?? 0, at[lo] ?? 0, at[hi] ?? 0]
+  return a0 + (a1 - a0) * (l1 > l0 ? clamp01((d - l0) / (l1 - l0)) : 0)
+}
+
+/** A point along an outline by arc length, with the unit tangent and its angle in degrees. */
+export const pointAt = (o: Outline, where: { readonly distance: number } | { readonly share: number }) => {
+  const total = length(o)
+  const u = locate(o, "share" in where ? clamp01(where.share) * total : Math.min(total, Math.max(0, where.distance)))
+  const seg = Math.max(0, Math.min(segmentsOf(o) - 1, Math.floor(u)))
+  const q = segmentsOf(o) === 0
+    ? { x: o.points[0] ?? 0, y: o.points[1] ?? 0, dx: 1, dy: 0 }
+    : cubic(o.points, seg, Math.min(1, u - seg))
+  const n = Math.hypot(q.dx, q.dy)
+  const tangent = n === 0 ? { x: 1, y: 0 } : { x: q.dx / n, y: q.dy / n }
+  return { point: { x: q.x, y: q.y }, tangent, angle: (Math.atan2(tangent.y, tangent.x) * 180) / Math.PI }
+}
+
+/** The stretch of an outline between two shares of its length. */
+export const trim = (o: Outline, from: number, to: number): Outline => {
+  const total = length(o)
+  const [a, b] = [locate(o, clamp01(Math.min(from, to)) * total), locate(o, clamp01(Math.max(from, to)) * total)]
+  const out: Array<number> = []
+  for (let seg = Math.floor(a); seg < Math.min(Math.ceil(b), segmentsOf(o)); seg++) {
+    const [t0, t1] = [seg === Math.floor(a) ? a - seg : 0, seg === Math.floor(b) ? b - seg : 1]
+    const [head] = split(o.points.slice(seg * 6, seg * 6 + 8), t1)
+    const [, part] = split(head, t1 === 0 ? 0 : t0 / t1)
+    out.push(...(out.length === 0 ? part : part.slice(2)))
+  }
+  if (out.length > 0) return { points: out, closed: o.closed && from <= 0 && to >= 1 }
+  const { point } = pointAt(o, { share: clamp01(from) })
+  return { points: [point.x, point.y], closed: false }
+}
+
+/** A placement as a matrix: scaled, then turned clockwise, then moved to its origin. */
+const placed = (p: Scene.Placement): Matrix => {
+  const [c, s] = [Math.cos(rad(p.rotate)) * p.scale, Math.sin(rad(p.rotate)) * p.scale]
+  return [c, s, -s, c, p.x, p.y]
+}
+
+/** The placement of a drawing at `inner` inside a drawing at `outer`. */
+export const compose = (outer: Scene.Placement, inner: Scene.Placement): Scene.Placement => ({
+  ...apply(placed(outer), inner.x, inner.y),
+  scale: outer.scale * inner.scale,
+  rotate: outer.rotate + inner.rotate
+})
+
+/** A drawing's point, or outline, in the space a placement maps it into. */
+export function toSpace(placement: Scene.Placement, point: Point): Point
+export function toSpace(placement: Scene.Placement, outline: Outline): Outline
+export function toSpace(placement: Scene.Placement, value: Point | Outline): Point | Outline {
+  const m = placed(placement)
+  if (!("points" in value)) return apply(m, value.x, value.y)
+  return {
+    points: value.points.flatMap((v, i, p) => (i % 2 === 1 ? [] : pair(apply(m, v, p[i + 1] ?? 0)))),
+    closed: value.closed
+  }
+}
+
+/** A point of the placed space back in the drawing's coordinates. */
+export const fromSpace = (placement: Scene.Placement, point: Point): Point => {
+  const [c, s] = [Math.cos(rad(placement.rotate)), Math.sin(rad(placement.rotate))]
+  const [dx, dy] = [(point.x - placement.x) / placement.scale, (point.y - placement.y) / placement.scale]
+  return { x: c * dx + s * dy, y: -s * dx + c * dy }
+}
+
+// dprint-ignore: the fields of a scene with nothing drawn
+export const empty = (width: number, height: number): Scene.Scene => ({
+  type: "empty", width, height, marks: [], title: "", description: "", provisional: false,
+  fit: { form: "as-is", tried: [], given: undefined, needed: width, scale: 1, smallestText: 0, changes: [], problems: [] },
+  look: "standard", palette: {}, engine: "none", layout: [], points: {}
+})
+
+/** A page's boxes as a scene: each box a `Rect` whose id and part are the box's id, labelled by its name or text. */
+export const fromPage = (boxes: ReadonlyArray<Scene.PageBox>, space: "viewport" | "document"): Scene.Scene => {
+  const marks = boxes.map((b): Mark => ({
+    _tag: "Rect",
+    id: b.id,
+    part: b.id,
+    role: "node",
+    ...b[space],
+    label: b.name ?? b.text
+  }))
+  const all = bounds(marks)
+  return { ...empty(all.x + all.width, all.y + all.height), type: "page", marks }
+}
+
+/** Every addressable part with its key, role, label and box, in reading order. */
+export const parts = (scene: Scene.Scene) => {
+  const by = new Map<string, Array<Mark>>()
+  for (const m of scene.marks) {
+    for (const p of new Set([m.part, ...(m.parts ?? [])])) if (p !== undefined) add(by, p, m)
+  }
+  return [...by].flatMap(([part, marks]) => {
+    const main = marks.find((m) => m._tag !== "Text") ?? marks[0]
+    const text = marks.find((m): m is Scene.Text => m._tag === "Text")
+    return main === undefined
+      ? []
+      : [{ part, role: main.role, label: main.label ?? text?.lines.join(" ") ?? part, box: bounds(marks) }]
+  }).sort((a, b) =>
+    Math.round(a.box.y) - Math.round(b.box.y) || Math.round(a.box.x) - Math.round(b.box.x) || (a.part < b.part ? -1 : 1)
+  )
+}
+
+const picks = (m: Mark, ids: ReadonlyArray<string>) => ids.includes(m.id) || ids.some((id) => shows(m, id))
+
+/** The box around some marks (by mark id or part key) plus padding. */
+export const frame = (scene: Scene.Scene, ids: ReadonlyArray<string>, padding = 0): Box => {
+  const b = bounds(scene.marks.filter((m) => picks(m, ids)))
+  return { x: b.x - padding, y: b.y - padding, width: b.width + padding * 2, height: b.height + padding * 2 }
+}
+
+/** Top edges of boxes and shapes, left to right: surfaces a character can stand on. */
+export const surfaces = (scene: Scene.Scene) =>
+  scene.marks
+    .filter((m) => (m.role === "node" || m.role === "group") && m._tag !== "Text" && finite(flat(m).box))
+    .map((m) => ({ id: m.id, b: flat(m).box }))
+    .map(({ id, b }) => ({ id, from: { x: b.x, y: b.y }, to: { x: b.x + b.width, y: b.y } }))
+    .sort((a, b) => a.from.x - b.from.x)
+
+/** Marks deformed after layout, by mark id or part key, labels included; nothing is laid out again. */
+export const deform = (scene: Scene.Scene, ids: ReadonlyArray<string>, by: Scene.Deform): Scene.Scene => {
+  const [c, s, o] = [Math.cos(rad(by.angle)), Math.sin(rad(by.angle)), by.origin]
+  // Move the origin to 0, turn the axis flat, scale and skew, turn back, move back.
+  const steps: ReadonlyArray<Matrix> = [
+    [1, 0, 0, 1, o.x, o.y],
+    [c, s, -s, c, 0, 0],
+    [1, 0, Math.tan(rad(by.skew ?? 0)), 1, 0, 0],
+    [by.scale, 0, 0, by.scale ** -by.keep, 0, 0],
+    [c, -s, s, c, 0, 0],
+    [1, 0, 0, 1, -o.x, -o.y]
+  ]
+  const m = steps.reduce((acc, q) => times(acc, q), ID)
+  return {
+    ...scene,
+    marks: scene.marks.map((k) => (picks(k, ids) ? { ...k, transform: times(m, k.transform ?? ID) } : k))
+  }
+}
+
+/** The same scene in a look whose change only paints; swatches the look does not name are kept. */
+export const repaint = (scene: Scene.Scene, look: Look.Look): Scene.Scene => {
+  const palette: Record<string, Scene.Swatch> = { ...scene.palette }
+  const used = scene.marks.flatMap((m) => [m.paint?.fill, m.paint?.stroke])
+  for (const token of new Set(["canvas", "text", ...Object.keys(scene.palette), ...used])) {
+    const swatch = token === undefined ? undefined : Looks.swatchOf(look, token)
+    if (token !== undefined && swatch !== undefined) palette[token] = swatch
+  }
+  return { ...scene, look: look.name, palette }
+}
+
+const overlaps = (a: Box, b: Box) =>
+  a.x < b.x + b.width - 0.5 && b.x < a.x + a.width - 0.5 && a.y < b.y + b.height - 0.5 && b.y < a.y + a.height - 0.5
+
+/** Whether segments AB and CD cross. */
+const meets = (ax: number, ay: number, bx: number, by: number, cx: number, cy: number, dx: number, dy: number) => {
+  const den = (bx - ax) * (dy - cy) - (by - ay) * (dx - cx)
+  const [t, u] = [
+    ((cx - ax) * (dy - cy) - (cy - ay) * (dx - cx)) / den,
+    ((cx - ax) * (by - ay) - (cy - ay) * (bx - ax)) / den
+  ]
+  return den !== 0 && t >= 0 && t <= 1 && u >= 0 && u <= 1
+}
+
+/** Whether a polyline crosses a box: a point inside, or a chord across one of its diagonals. */
+const crosses = (p: ReadonlyArray<number>, b: Box): boolean => {
+  const [x1, y1] = [b.x + b.width, b.y + b.height]
+  for (let i = 0; i + 1 < p.length; i += 2) {
+    const [ax, ay, bx, by] = [p[i] ?? 0, p[i + 1] ?? 0, p[i + 2] ?? p[i] ?? 0, p[i + 3] ?? p[i + 1] ?? 0]
+    const within = ax >= b.x && ax <= x1 && ay >= b.y && ay <= y1
+    if (within || meets(ax, ay, bx, by, b.x, b.y, x1, y1) || meets(ax, ay, bx, by, b.x, y1, x1, b.y)) return true
+  }
+  return false
+}
+
+/** Whether a mark is a filled shape over a point, hiding what is drawn before it. */
+const covers = (m: Mark | undefined, at: Point) =>
+  m !== undefined && m._tag !== "Text" && m.paint?.fill !== undefined && m.paint.fill !== "none" && flat(m).closed &&
+  distance(m, at) === 0
+
+/**
+ * Checks any scene, whatever drew it: duplicate ids, non-finite numbers, marks outside the scene, text over text
+ * or over lines, text under the floor (11 px at the scene's scale), press targets under 24 px, and text contrast
+ * against what it sits on, in each scheme the palette has.
+ */
+export const lint = (scene: Scene.Scene): ReadonlyArray<Problem.Problem> => {
+  const out: Array<Problem.Problem> = []
+  const say = (code: Problem.Problem["code"], m: Mark, message: string, more?: Partial<Problem.Problem>) =>
+    out.push({
+      code,
+      severity: code === "small-target" ? "info" : "warning",
+      at: m.part === undefined ? "" : `/${m.part}`,
+      message,
+      ...more
+    })
+  const colour = (token: string, scheme: "light" | "dark") => {
+    const swatch = scene.palette[token]
+    return swatch === undefined ? token : scheme === "dark" ? swatch.dark ?? swatch.light : swatch.light
+  }
+  const schemes = Object.values(scene.palette).some((s) => s.dark !== undefined)
+    ? ["light", "dark"] as const
+    : ["light"] as const
+  const ids = new Set<string>()
+  for (const [i, m] of scene.marks.entries()) {
+    if (ids.has(m.id)) say("duplicate-id", m, `mark id ${m.id} is used twice`, { severity: "error" })
+    ids.add(m.id)
+    const b = flat(m).box
+    if (!finite(b)) {
+      say("wrong-value", m, `mark ${m.id} has a number that is not finite`, { severity: "error" })
+      continue
+    }
+    if (b.x < -1 || b.y < -1 || b.x + b.width > scene.width + 1 || b.y + b.height > scene.height + 1) {
+      say("wrong-value", m, `mark ${m.id} runs outside the scene`)
+    }
+    const small = Math.min(b.width, b.height) * scene.fit.scale < 24
+    if (m._tag !== "Text" && (m.role === "node" || m.role === "handle") && m.part !== undefined && small) {
+      say("small-target", m, `${m.id} is under 24 px to press`)
+    }
+    if (m._tag !== "Text") continue
+    const size = m.font.size * scene.fit.scale
+    if (size < 11) say("small-text", m, `${m.id} is ${size.toFixed(1)} px, under 11`)
+    const centre = { x: b.x + b.width / 2, y: b.y + b.height / 2 }
+    const behind = candidates(scene, b, 0).filter((j) => j < i)
+    for (const j of behind) {
+      const o = scene.marks[j]
+      if (o === undefined || !overlaps(b, flat(o).box)) continue
+      if (o._tag === "Text") say("overlap", m, `${m.id} overlaps the text ${o.id}`, { related: [o.id] })
+      else if (
+        o._tag === "Path" && !o.outline.closed && crosses(flat(o).points, b) &&
+        !behind.some((k) => k > j && covers(scene.marks[k], centre))
+      ) {
+        say("overlap", m, `${m.id} lies over the line ${o.id}`, { related: [o.id] })
+      }
+    }
+    const top = behind.filter((j) => covers(scene.marks[j], centre)).pop()
+    const under = (top === undefined ? undefined : scene.marks[top]?.paint?.fill) ?? "canvas"
+    for (const scheme of schemes) {
+      const [fg, bg] = [colour(m.paint?.fill ?? "text", scheme), colour(under, scheme)]
+      const r = Color.ratio(fg, bg)
+      if (r !== undefined && r < 4.5) {
+        say("low-contrast", m, `${m.id} (${fg}) on ${bg} in ${scheme} is ${r.toFixed(2)}:1, under 4.5:1`, {
+          expected: 4.5
+        })
+      }
+    }
+  }
+  return out
+}
+
+export const overlay = (scene: Scene.Scene, marks: ReadonlyArray<Mark>): Scene.Scene => ({
+  ...scene,
+  marks: [...scene.marks, ...marks]
+})
+
+const move = (m: Mark, dx: number, dy: number): Mark => {
+  if (m.transform !== undefined) return { ...m, transform: times([1, 0, 0, 1, dx, dy], m.transform) }
+  switch (m._tag) {
+    case "Ellipse":
+      return { ...m, cx: m.cx + dx, cy: m.cy + dy }
+    case "Path":
+      return { ...m, outline: { ...m.outline, points: m.outline.points.map((v, i) => v + (i % 2 === 0 ? dx : dy)) } }
+    default:
+      return { ...m, x: m.x + dx, y: m.y + dy }
+  }
+}
+
+export const translate = (scene: Scene.Scene, by: Point): Scene.Scene => ({
+  ...scene,
+  marks: scene.marks.map((m) => move(m, by.x, by.y)),
+  points: Object.fromEntries(Object.entries(scene.points).map(([k, p]) => [k, { x: p.x + by.x, y: p.y + by.y }]))
+})
+
+export const filter = (scene: Scene.Scene, keep: (mark: Mark) => boolean): Scene.Scene => ({
+  ...scene,
+  marks: scene.marks.filter(keep)
+})

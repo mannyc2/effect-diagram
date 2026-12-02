@@ -49,6 +49,9 @@ const arbitrary: <M, E>(diagram: Diagram_2.Diagram<M, E>) => Arbitrary.Arbitrary
 const at: <M, E, K extends Collections<M>>(diagram: Diagram_2.Diagram<M, E>, collection: K, id: string) => Optic.Optional<M, ElementOf<M, K>>;
 
 // @public
+const atWidths: <M, E>(self: Diagram_3<M, E>) => <R, Err>(model: M, widths: Stream.Stream<number, Err, R>, options?: DrawOptions) => Stream.Stream<Drawn, Err, R | Text_3.TextMetrics>;
+
+// @public
 const audit: (look: Look_3) => ReadonlyArray<Problem_2.Problem>;
 
 // @public (undocumented)
@@ -69,6 +72,16 @@ interface Block<M> {
     // (undocumented)
     readonly open: Pattern<M>;
 }
+
+// @public
+const boundaries: <M>(draw: (model: M, settings: Layout_2.Settings, width: number | undefined) => Kernel_2.Run<Scene_2.Scene>, forms: ReadonlyArray<Form<M>>, model: M, authored: Layout_2.Settings, range: {
+    readonly min: number;
+    readonly max: number;
+    readonly step?: number | undefined;
+}) => ReadonlyArray<{
+    readonly from: number;
+    readonly form: string;
+}>;
 
 // @public (undocumented)
 const bounds: (marks: ReadonlyArray<Mark>) => {
@@ -312,12 +325,19 @@ declare namespace Diagram {
         Members,
         Diagram_3 as Diagram,
         Any,
-        Options,
+        Options_2 as Options,
         make_3 as make,
         isDiagram,
         check,
         problems,
-        salvage
+        salvage,
+        DrawOptions,
+        Drawn,
+        drawSync,
+        draw,
+        drawUnknown,
+        atWidths,
+        responsive
     }
 }
 
@@ -337,12 +357,19 @@ declare namespace Diagram_4 {
         Members,
         Diagram_3 as Diagram,
         Any,
-        Options,
+        Options_2 as Options,
         make_3 as make,
         isDiagram,
         check,
         problems,
-        salvage
+        salvage,
+        DrawOptions,
+        Drawn,
+        drawSync,
+        draw,
+        drawUnknown,
+        atWidths,
+        responsive
     }
 }
 
@@ -368,6 +395,9 @@ const distance_2: (mark: Mark, at: Point) => number;
 const done_2: <Out>(value: Out) => Plain.Run<Out>;
 
 // @public
+const draw: <M>(self: Drawable<M>) => (model: M, options?: DrawOptions) => Effect.Effect<Drawn, never, Text_3.TextMetrics>;
+
+// @public
 interface Drawable<M> {
     // (undocumented)
     readonly drawing: Drawing<M>;
@@ -388,7 +418,36 @@ interface Drawing<in M> {
 }
 
 // @public
+interface Drawn {
+    // (undocumented)
+    readonly problems: ReadonlyArray<Problem_2.Problem>;
+    // (undocumented)
+    readonly scene: Scene_2.Scene;
+}
+
+// @public
+interface DrawOptions {
+    readonly engines?: ReadonlyArray<Layout_2.Engine | Layout_2.EffectEngine> | undefined;
+    readonly layout?: Layout_2.Settings | undefined;
+    readonly look?: Look_2.Look | undefined;
+    // (undocumented)
+    readonly minText?: number | undefined;
+    // (undocumented)
+    readonly previous?: Scene_2.Scene | undefined;
+    readonly width?: number | undefined;
+}
+
+// @public
+const drawSync: <M>(self: Drawable<M>) => (model: M, options?: DrawOptions & {
+    readonly measure?: Text_3.Measure | undefined;
+    readonly budget?: Partial<Kernel_2.Limits> | undefined;
+}) => Drawn;
+
+// @public
 const drawTotal: <M, E>(diagram: Diagram_2.Diagram<M, E>, options?: LawOptions) => Effect.Effect<LawResult, never, Text_3.TextMetrics>;
+
+// @public
+const drawUnknown: <M, E>(self: Diagram_3<M, E>) => (input: unknown, options?: DrawOptions) => Effect.Effect<Drawn, never, Text_3.TextMetrics>;
 
 // @public
 interface EffectEngine {
@@ -451,7 +510,10 @@ const find: (scene: Scene_3, id: string) => Mark | undefined;
 
 declare namespace Fit {
     export {
-        Form
+        Form,
+        Options,
+        run_2 as run,
+        boundaries
     }
 }
 
@@ -478,9 +540,15 @@ interface Fit_2 {
 
 declare namespace Fit_4 {
     export {
-        Form
+        Form,
+        Options,
+        run_2 as run,
+        boundaries
     }
 }
+
+// @public
+const fitSound: <M, E>(diagram: Diagram_2.Diagram<M, E>, options?: LawOptions) => Effect.Effect<LawResult, never, Text_3.TextMetrics>;
 
 // @public
 const fixedMeasure: (advance?: number) => Text_3.Measure;
@@ -1029,8 +1097,8 @@ const make_2: <S, Out>(options: {
 
 // @public (undocumented)
 const make_3: {
-    <M>(options: Options<M>): <S extends Schema.Codec<M, any>>(model: S) => S & Members<M>;
-    <S extends Schema.Codec<any, any>>(model: S, options: Options<S["Type"]>): S & Members<S["Type"]>;
+    <M>(options: Options_2<M>): <S extends Schema.Codec<M, any>>(model: S) => S & Members<M>;
+    <S extends Schema.Codec<any, any>>(model: S, options: Options_2<S["Type"]>): S & Members<S["Type"]>;
 };
 
 // @public (undocumented)
@@ -1223,7 +1291,13 @@ const Operation: Schema.Union<readonly [Schema.Struct<{
 type Operation = typeof Operation.Type;
 
 // @public
-interface Options<M> {
+interface Options {
+    readonly minText?: number | undefined;
+    readonly width?: number | undefined;
+}
+
+// @public
+interface Options_2<M> {
     // (undocumented)
     readonly describe?: ((model: M) => string) | undefined;
     // (undocumented)
@@ -1244,7 +1318,7 @@ interface Options<M> {
 }
 
 // @public (undocumented)
-interface Options_2 {
+interface Options_3 {
     readonly font?: "link" | "none" | Text_3.FontFace | ReadonlyArray<Text_3.FontFace> | undefined;
     readonly idPrefix?: string | undefined;
     // (undocumented)
@@ -1253,7 +1327,7 @@ interface Options_2 {
 }
 
 // @public
-interface Options_3 {
+interface Options_4 {
     readonly em?: number | undefined;
     readonly names?: ((targets: Layout_2.Targets) => ReadonlyArray<string>) | undefined;
 }
@@ -1780,10 +1854,19 @@ type Report_2 = (problem: Problem_2.Problem) => void;
 const resolve: <M, E>(diagram: Diagram_2.Diagram<M, E>) => (model: M, patch: Patch_4) => Result.Result<Patch_4, Problem_2.DiagramError>;
 
 // @public
-const responsive: (drawings: ReadonlyArray<{
+const responsive: <M, E>(self: Diagram_3<M, E>) => (model: M, options: DrawOptions & {
+    readonly min: number;
+    readonly max: number;
+}) => Effect.Effect<ReadonlyArray<{
+    readonly from: number;
+    readonly drawn: Drawn;
+}>, never, Text_3.TextMetrics>;
+
+// @public
+const responsive_2: (drawings: ReadonlyArray<{
     readonly from: number;
     readonly scene: Scene_2.Scene;
-}>, options?: Options_2) => string;
+}>, options?: Options_3) => string;
 
 // @public
 type Role = "node" | "edge" | "group" | "item" | "note";
@@ -2051,6 +2134,9 @@ interface Run_2<Out> {
     // (undocumented)
     readonly units: number;
 }
+
+// @public
+const run_2: <M>(draw: (model: M, settings: Layout_2.Settings, width: number | undefined) => Kernel_2.Run<Scene_2.Scene>, forms: ReadonlyArray<Form<M>>, model: M, authored: Layout_2.Settings, options: Options) => Kernel_2.Run<Scene_2.Scene>;
 
 // @public
 const runSync: <Out>(run: Plain.Run<Out>, limits?: Partial<Plain.Limits>) => Result.Result<Out, Problem_2.Problem>;
@@ -2500,7 +2586,7 @@ type Slot = {
 };
 
 // @public
-const solve: (tracks: Tracks, items: ReadonlyArray<Item>, rules?: ReadonlyArray<Layout_2.Rule>, options?: Options_3) => Solved;
+const solve: (tracks: Tracks, items: ReadonlyArray<Item>, rules?: ReadonlyArray<Layout_2.Rule>, options?: Options_4) => Solved;
 
 // @public
 interface Solved {
@@ -2600,21 +2686,21 @@ const surfaces: (scene: Scene_3) => ReadonlyArray<{
 
 declare namespace Svg {
     export {
-        Options_2 as Options,
+        Options_3 as Options,
         toCss,
         write_2 as write,
         writeWithFonts,
-        responsive
+        responsive_2 as responsive
     }
 }
 
 declare namespace Svg_2 {
     export {
-        Options_2 as Options,
+        Options_3 as Options,
         toCss,
         write_2 as write,
         writeWithFonts,
-        responsive
+        responsive_2 as responsive
     }
 }
 
@@ -2687,6 +2773,7 @@ declare namespace testing {
         LawOptions,
         LawResult,
         drawTotal,
+        fitSound,
         roundTrip,
         patchInverse,
         contrast_2 as contrast,
@@ -2812,7 +2899,7 @@ declare namespace Track {
         Span_2 as Span,
         Item,
         Tracks,
-        Options_3 as Options,
+        Options_4 as Options,
         Solved,
         solve
     }
@@ -2823,7 +2910,7 @@ declare namespace Track_2 {
         Span_2 as Span,
         Item,
         Tracks,
-        Options_3 as Options,
+        Options_4 as Options,
         Solved,
         solve
     }
@@ -2881,10 +2968,10 @@ const write: <M>(codec: Codec<M>) => (model: M) => {
 };
 
 // @public
-const write_2: (scene: Scene_2.Scene, options?: Options_2) => string;
+const write_2: (scene: Scene_2.Scene, options?: Options_3) => string;
 
 // @public
-const writeWithFonts: (scene: Scene_2.Scene, options?: Omit<Options_2, "font">) => Effect.Effect<string, Text_3.FontError, Text_3.Fonts>;
+const writeWithFonts: (scene: Scene_2.Scene, options?: Omit<Options_3, "font">) => Effect.Effect<string, Text_3.FontError, Text_3.Fonts>;
 
 // (No @packageDocumentation comment for this package)
 

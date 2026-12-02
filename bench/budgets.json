@@ -1281,6 +1281,14 @@
     "headroom": 0.1,
     "fixture": "bench/fixtures/xychart-draw.ts"
    },
+   "toy page, draw only": {
+    "budget": 36800,
+    "kind": "measured",
+    "measured": 33404,
+    "from": "step 5, bench/fixtures/toy-draw.ts: the toy's drawable (layered and rail, bundled font tables) through Diagram.drawSync, written by Svg.write; 0 effect/Schema modules, Effect inside adds -11 B",
+    "headroom": 0.1,
+    "fixture": "bench/fixtures/toy-draw.ts"
+   },
    "scene page, draw only": {
     "budget": 5700,
     "kind": "measured",

@@ -1,15 +1,15 @@
 /**
  * A toy diagram type for the step-2 laws and tests: nodes, edges between nodes or groups, nested groups and notes on
  * nodes, one of each kind of reference the catalog knows (an edge's two ends, a parent, a list of ids, an optional
- * ref in one union member and a required one in another). Its drawing measures every label and skips an edge whose
- * end names nothing; its lint warns about a node no edge touches.
+ * ref in one union member and a required one in another). Its drawing, forms, engines and lint are in toy-draw.ts,
+ * with no Schema, so a draw-only page of the toy loads none.
  */
 import * as Diagram from "effect-diagram/Diagram"
-import * as Kernel from "effect-diagram/Kernel"
 import * as Part from "effect-diagram/Part"
-import type * as Problem from "effect-diagram/Problem"
-import * as Scene from "effect-diagram/Scene"
 import * as Schema from "effect/Schema"
+import { drawing, engines, forms, unconnected } from "./toy-draw.ts"
+
+export { drawing, unconnected }
 
 export const Node = Schema.Struct({
   id: Part.Id,
@@ -54,40 +54,6 @@ export const Model = Schema.Struct(fields).check(Part.acyclic("groups", "parent"
 
 export type Model = typeof Model.Type
 
-const font = { family: "Geist", size: 14 }
-
-/** Measures each label, stacks the nodes, and counts only the edges whose two ends name a part. */
-export const drawing: Diagram.Drawing<Model> = (model, context) => {
-  const ids = new Set([...model.nodes.map((n) => n.id), ...(model.groups ?? []).map((g) => g.id)])
-  let width = 0
-  let height = 0
-  for (const node of model.nodes) {
-    const box = context.measure({ text: node.label ?? node.id, font, maxWidth: context.width })
-    width = Math.max(width, box.width + 24)
-    height += box.height + 16
-  }
-  const edges = model.edges.filter((e) => ids.has(e.from) && ids.has(e.to))
-  for (const edge of edges) {
-    if (edge.label !== undefined) width = Math.max(width, context.measure({ text: edge.label, font }).width)
-  }
-  return Kernel.done({
-    ...Scene.empty(context.width ?? width, height + 8 * edges.length),
-    type: "toy",
-    title: model.title ?? "",
-    description: `${model.nodes.length} nodes and ${edges.length} edges`
-  })
-}
-
-/** A node no edge touches. */
-export const unconnected: Diagram.Lint<Model> = (model) => {
-  const touched = new Set(model.edges.flatMap((e) => [e.from, e.to]))
-  return model.nodes.flatMap((n): Array<Problem.Problem> =>
-    touched.has(n.id)
-      ? []
-      : [{ code: "toy/unconnected", severity: "warning", at: `/nodes/${n.id}`, message: `${n.id} has no edge` }]
-  )
-}
-
 export const example: Model = {
   title: "Review",
   nodes: [
@@ -106,6 +72,8 @@ export const example: Model = {
 export const options: Diagram.Options<Model> = {
   name: "toy",
   drawing,
+  forms,
+  engines,
   lint: [unconnected],
   guide: { use: "Steps and the edges between them.", avoid: "Anything else.", example }
 }

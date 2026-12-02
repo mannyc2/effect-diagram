@@ -1,0 +1,324 @@
+/**
+ * Step 5: the ladder on a drawing whose width each setting decides, and the doors on the toy type. The gate's
+ * figures print as they are checked: text scaled to a container, and r11's label overlaps on fitted scenes.
+ */
+import { describe, expect, it } from "@effect/vitest"
+import * as Diagram from "effect-diagram/Diagram"
+import * as Fit from "effect-diagram/Fit"
+import * as Kernel from "effect-diagram/Kernel"
+import * as Layout from "effect-diagram/Layout"
+import * as Scene from "effect-diagram/Scene"
+import * as Svg from "effect-diagram/Svg"
+import * as Testing from "effect-diagram/testing"
+import * as Text from "effect-diagram/Text"
+import * as Arbitrary from "effect/Arbitrary"
+import * as Effect from "effect/Effect"
+import * as Result from "effect/Result"
+import * as Stream from "effect/Stream"
+import { drawable } from "./toy-draw.ts"
+import { example, type Model, Toy } from "./toy.ts"
+
+/** A scene `width` px wide with one text of `size` px. */
+const scene = (width: number, size: number): Scene.Scene =>
+  Scene.overlay(Scene.empty(width, 100), [{
+    _tag: "Text",
+    id: "t",
+    role: "label",
+    x: 0,
+    y: 20,
+    lines: ["a"],
+    widths: [8],
+    font: { family: "Geist", size },
+    anchor: "start"
+  }])
+
+/** A drawing 900 px wide left to right, 500 top to bottom, 300 on the rail; tight spacing takes off a fifth. */
+const needs = (s: Layout.Settings): number =>
+  (s.engine === "rail" ? 300 : s.direction === "TB" ? 500 : 900) * (s.spacing === undefined ? 1 : 0.8)
+const draw = (size: number, seen?: Array<unknown>) => (model: unknown, s: Layout.Settings) => {
+  seen?.push(model)
+  return Kernel.done(scene(needs(s), size))
+}
+const forms: ReadonlyArray<Fit.Form<unknown>> = [
+  { name: "wide", settings: () => ({ direction: "LR" }) },
+  { name: "tall", settings: () => ({ direction: "TB" }) },
+  { name: "rail", settings: () => ({ engine: "rail" }) }
+]
+const fit = (
+  width: number | undefined,
+  size: number,
+  authored: Layout.Settings = {},
+  list: ReadonlyArray<Fit.Form<unknown>> = forms
+): Scene.Scene => {
+  const out = Kernel.runSync(Fit.run(draw(size), list, {}, authored, { width }))
+  if (Result.isFailure(out)) throw new Error(out.failure.message)
+  return out.success
+}
+const codes = (s: Scene.Scene) => s.fit.problems.map((p) => p.code)
+
+describe("Fit.run: the ladder", () => {
+  it("draws the first form that fits, at natural size", () => {
+    const s = fit(1000, 14)
+    expect(s.fit).toMatchObject({ form: "wide", given: 1000, needed: 900, scale: 1, smallestText: 14, problems: [] })
+    expect(s.fit.tried).toEqual([{ form: "wide", needed: 900, smallestText: 14 }])
+    expect(s.fit.changes).toContainEqual({ op: "add", path: "/layout/direction", value: "LR" })
+  })
+
+  it("leaves a width-less drawing at its natural size", () => {
+    expect(fit(undefined, 14).fit).toMatchObject({ form: "wide", given: undefined, scale: 1 })
+  })
+
+  it("tightens before it scales, and scales no further than the floor", () => {
+    const tight = fit(750, 14)
+    expect(tight.fit).toMatchObject({ form: "wide", scale: 1, needed: 720 })
+    expect(tight.fit.changes).toContainEqual({ op: "add", path: "/layout/spacing", value: { node: 16, rank: 24 } })
+    const scaled = fit(650, 14)
+    expect(scaled.fit.form).toBe("wide")
+    expect(scaled.fit.scale).toBeCloseTo(650 / 720)
+    expect(scaled.fit.smallestText).toBeCloseTo(14 * 650 / 720)
+  })
+
+  it("skips the scale rung for text already on the floor, and the tight rung for `tight: false`", () => {
+    const floor = fit(650, 12)
+    expect(floor.fit).toMatchObject({ form: "tall", scale: 1, smallestText: 12 })
+    expect(codes(floor)).toEqual(["form-changed"])
+    const loose = fit(650, 12, {}, [{ ...forms[0]!, tight: false }, ...forms.slice(1)])
+    expect(loose.fit.tried.map((t) => t.form)).toEqual(["wide", "tall"])
+  })
+
+  it("scrolls at the floor when no form fits, with the overflow in px", () => {
+    const s = fit(200, 14)
+    expect(s.fit.form).toBe("rail")
+    expect(s.fit.scale).toBeCloseTo(12 / 14)
+    expect(s.fit.smallestText).toBeCloseTo(12)
+    const scrolls = s.fit.problems.find((p) => p.code === "scrolls")
+    expect(scrolls?.expected).toEqual({ room: 200, needs: 206, overflow: 6 })
+    expect(codes(s)).toEqual(["form-changed", "scrolls", "text-floor"])
+  })
+
+  it("holds an authored direction where the drawing fits, and turns it where it would scroll", () => {
+    const two = forms.slice(0, 2)
+    const held = fit(1000, 12, { direction: "TB" }, two)
+    expect(held.fit).toMatchObject({ form: "wide", needed: 500 })
+    const turned = fit(650, 12, { direction: "LR" }, two)
+    expect(turned.fit.form).toBe("tall")
+    expect(turned.fit.tried.map((t) => t.form)).toEqual([
+      "wide",
+      "wide (tight)",
+      "tall",
+      "tall (tight)",
+      "tall (turned)"
+    ])
+    expect(turned.fit.changes).toContainEqual({ op: "replace", path: "/layout/direction", value: "TB" })
+    expect(turned.fit.problems[0]).toMatchObject({ code: "form-changed", expected: "tall" })
+    expect(turned.fit.problems[0]?.message).toContain("turned")
+  })
+
+  it("scrolls in the last form with the author's direction held, after trying it turned", () => {
+    const s = fit(200, 12, { direction: "LR" })
+    expect(s.fit.tried.map((t) => t.form).slice(-3)).toEqual(["rail (tight)", "tall (turned)", "tall (tight) (turned)"])
+    expect(s.fit).toMatchObject({ form: "rail", needed: 240, scale: 1 })
+    expect(s.fit.problems.find((p) => p.code === "scrolls")?.expected).toEqual({ room: 200, needs: 240, overflow: 40 })
+  })
+
+  it("keeps `as-written` at every width, reporting too-narrow with a fix that removes it", () => {
+    const s = fit(400, 12, { forms: ["as-written"], direction: "LR" })
+    expect(s.fit.form).toBe("as-written")
+    const narrow = s.fit.problems.find((p) => p.code === "too-narrow")
+    expect(narrow).toMatchObject({ at: "/layout/forms", fix: [{ op: "remove", path: "/layout/forms" }] })
+  })
+
+  it("reports too-narrow for an authored key a form wanted changed", () => {
+    const s = fit(100, 12, { engine: "layered" })
+    expect(s.fit.problems.find((p) => p.code === "too-narrow")).toMatchObject({
+      at: "/layout/engine",
+      fix: [{ op: "remove", path: "/layout/engine" }]
+    })
+  })
+
+  it("draws a form's restatement, recorded in the changes and reported part by part", () => {
+    const seen: Array<unknown> = []
+    const model = { nodes: [{ id: "a", label: "A long label" }, { id: "b" }] }
+    const short: Fit.Form<unknown> = {
+      name: "short",
+      restate: () => [{ op: "replace", path: "/nodes/a/label", value: "A" }, { op: "remove", path: "/nodes/b" }]
+    }
+    const out = Kernel.runSync(Fit.run(draw(14, seen), [short], model, {}, { width: 1000 }))
+    expect(seen).toEqual([{ nodes: [{ id: "a", label: "A" }] }])
+    expect(model.nodes[0]?.label).toBe("A long label")
+    const said = Result.isSuccess(out) ? out.success.fit.problems.map((p) => [p.code, p.at]) : []
+    expect(said).toEqual([["form-changed", "/nodes/a/label"], ["omitted", "/nodes/b"]])
+    expect(Result.isSuccess(out) && out.success.fit.changes).toContainEqual({
+      op: "replace",
+      path: "/nodes/a/label",
+      value: "A"
+    })
+  })
+
+  it("finds the widths where the form changes by bisection", () => {
+    const cuts = Fit.boundaries(draw(12), forms, {}, {}, { min: 200, max: 1440, step: 4 })
+    expect(cuts.map((c) => c.form)).toEqual(["rail", "tall", "wide"])
+    expect(cuts[1]?.from).toBeGreaterThan(396)
+    expect(cuts[1]?.from).toBeLessThanOrEqual(404)
+    expect(cuts[2]?.from).toBeGreaterThan(716)
+    expect(cuts[2]?.from).toBeLessThanOrEqual(724)
+  })
+})
+
+const ids = ["plan", "draft", "review", "revise", "approve", "publish", "measure", "archive"]
+/** A chain of eight steps, three in a group: wide at 1440, tall below. */
+const chain: Model = {
+  title: "Pipeline",
+  nodes: ids.map((id, i) => ({ id, label: `${id} step`, ...(i > 0 && i < 4 ? { group: "work" } : {}) })),
+  edges: ids.slice(1).map((id, i) => ({ from: ids[i] ?? "", to: id, ...(i % 2 === 0 ? { label: `then ${i}` } : {}) })),
+  groups: [{ id: "work", label: "Writing" }],
+  notes: [{ type: "text", id: "n1", text: "Each step hands its work to the next.", on: "plan" }]
+}
+
+/** An engine that waits: layered's placement, a promise away, moved 40 px right. */
+const waits = (calls: Array<string>) =>
+  Layout.engine({
+    name: "waits",
+    honors: [],
+    effect: (graph, spacing) =>
+      Effect.promise(async () => {
+        calls.push(graph.nodes.map((n) => n.id).join(","))
+        const placed = Kernel.runSync(Layout.layered.run(graph, spacing))
+        if (Result.isFailure(placed)) throw new Error(placed.failure.message)
+        return { ...placed.success, width: placed.success.width + 40, x: placed.success.x.map((x) => x + 40) }
+      })
+  })
+const rectOf = (s: Scene.Scene, id: string) => s.marks.find((m): m is Scene.Rect => m.id === id && m._tag === "Rect")
+
+describe("the doors", () => {
+  it("draw plainly at the look's reading width when no width is given", () => {
+    const { problems, scene } = Diagram.drawSync(drawable)(chain)
+    expect(scene.fit).toMatchObject({ given: 816, form: "tall" })
+    expect(scene.look).toBe("standard")
+    expect(problems.map((p) => p.code)).toEqual(["form-changed"])
+  })
+
+  it.effect("run an engine that waits through Diagram.draw; drawSync reports it unhonored", () =>
+    Effect.gen(function*() {
+      const calls: Array<string> = []
+      const engine = waits(calls)
+      const options = { width: 1440, layout: { engine: "waits" }, engines: [engine] }
+      const drawn = yield* Diagram.draw(Toy)(example, options)
+      const plain = Diagram.drawSync(Toy)(example, options)
+      expect(drawn.scene.engine).toBe("waits")
+      expect(calls).toEqual(["draft,review,done"])
+      expect(drawn.problems.filter((p) => p.code === "unhonored")).toEqual([])
+      expect((rectOf(drawn.scene, "nodes/done")?.x ?? 0) - (rectOf(plain.scene, "nodes/done")?.x ?? 0)).toBeCloseTo(40)
+      expect(plain.scene.engine).toBe("layered")
+      const unhonored = plain.problems.find((p) => p.code === "unhonored")
+      expect(unhonored).toMatchObject({ at: "/layout/engine", severity: "warning" })
+      expect(unhonored?.fix?.[0]?.description).toBe("draw through `Diagram.draw`, which runs engines that wait")
+    }).pipe(Effect.provide(Text.layerBuiltin)))
+
+  it.effect("draw the same scene through both doors with plain engines", () =>
+    Effect.gen(function*() {
+      const drawn = yield* Diagram.draw(Toy)(chain, { width: 390 })
+      expect(drawn).toEqual(Diagram.drawSync(Toy)(chain, { width: 390 }))
+    }).pipe(Effect.provide(Text.layerBuiltin)))
+
+  it.effect("salvage unknown input before drawing it", () =>
+    Effect.gen(function*() {
+      const input = { ...example, edges: [...example.edges, { from: "draft", to: "nowhere" }] }
+      const drawn = yield* Diagram.drawUnknown(Toy)(input)
+      expect(drawn.problems.map((p) => p.code)).toContain("dangling-ref")
+      expect(drawn.scene.marks.length).toBeGreaterThan(0)
+    }).pipe(Effect.provide(Text.layerBuiltin)))
+
+  it.effect("re-form at each width of a resizing box", () =>
+    Effect.gen(function*() {
+      const drawn = yield* Stream.runCollect(Diagram.atWidths(Toy)(chain, Stream.make(1440, 390)))
+      expect(Array.from(drawn, (d) => [d.scene.fit.given, d.scene.fit.form])).toEqual([[1440, "wide"], [390, "tall"]])
+    }).pipe(Effect.provide(Text.layerBuiltin)))
+
+  it.effect("draw one scene per form range for Svg.responsive", () =>
+    Effect.gen(function*() {
+      const ranges = yield* Diagram.responsive(Toy)(chain, { min: 320, max: 1440 })
+      expect(ranges.map((r) => r.drawn.scene.fit.form)).toEqual(["tall", "wide"])
+      expect(ranges[0]?.from).toBe(320)
+      const html = Svg.responsive(ranges.map((r) => ({ from: r.from, scene: r.drawn.scene })))
+      expect(html.match(/<svg/g)).toHaveLength(2)
+    }).pipe(Effect.provide(Text.layerBuiltin)))
+
+  it("report a drawing that throws instead of throwing", () => {
+    const broken: Diagram.Drawable<Model> = { ...drawable, drawing: () => Kernel.done(null as never) }
+    const { problems } = Diagram.drawSync(broken)(example)
+    expect(problems).toMatchObject([{ code: "omitted", severity: "error" }])
+  })
+})
+
+/** Example and fifty generated models, as the laws sample them. */
+const samples = Effect.map(
+  Arbitrary.sampleEffect(Testing.arbitrary(Toy), { count: 50, seed: 1, size: 8 }),
+  (models): ReadonlyArray<Model> => [example, chain, ...models]
+)
+const median = (xs: ReadonlyArray<number>) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] ?? NaN
+
+describe("the gate on the toy type", () => {
+  it.effect("keeps text at least as large as today's when a width-less drawing is scaled to its container", () =>
+    Effect.gen(function*() {
+      const scenes = (yield* samples).map((m) => Diagram.drawSync(Toy)(m).scene).filter((s) => s.fit.smallestText > 0)
+      for (const [container, today] of [[390, 5.73], [768, 11.28]] as const) {
+        const sizes = scenes.map((s) => s.fit.smallestText * Math.min(1, container / (s.width * s.fit.scale)))
+        // @effect-diagnostics-next-line globalConsoleInEffect:off
+        console.log(
+          `text scaled to ${container} px: smallest ${Math.min(...sizes).toFixed(2)} px, median ${
+            median(sizes).toFixed(2)
+          } over ${sizes.length} drawings (today ${today})`
+        )
+        expect(Math.min(...sizes)).toBeGreaterThanOrEqual(today)
+      }
+    }))
+
+  it.effect("reports every label overlap r11 counts on fitted scenes", () =>
+    Effect.gen(function*() {
+      let pairs = 0
+      let unreported = 0
+      let drawings = 0
+      for (const model of yield* samples) {
+        for (let width = 320; width <= 1440; width += 80) {
+          const { problems, scene } = Diagram.drawSync(Toy)(model, { width })
+          drawings++
+          for (const [a, b] of r11(scene)) {
+            pairs++
+            const said = (x: string, y: string) =>
+              problems.some((p) => p.code === "overlap" && p.message.startsWith(x) && p.related?.includes(y) === true)
+            if (!said(a, b) && !said(b, a)) unreported++
+          }
+        }
+      }
+      // @effect-diagnostics-next-line globalConsoleInEffect:off
+      console.log(`r11 label overlaps on ${drawings} fitted scenes: ${pairs}, unreported ${unreported}`)
+      expect(unreported).toBe(0)
+    }))
+})
+
+/**
+ * r11's overlap count (bench/audit/harness.js), on a scene's geometry: text boxes from above the first baseline to
+ * below the last, at the drawn scale, inset 20% vertically; a pair overlaps past 2 px² and 3% of the smaller box.
+ */
+const r11 = (scene: Scene.Scene): Array<readonly [string, string]> => {
+  const k = scene.fit.scale
+  const boxes = scene.marks.flatMap((m) => {
+    if (m._tag !== "Text" || m.lines.every((l) => l === "")) return []
+    const w = Math.max(0, ...m.widths)
+    const x = m.anchor === "start" ? m.x : m.anchor === "middle" ? m.x - w / 2 : m.x - w
+    const h = (m.font.lineHeight ?? 1.25) * m.font.size * (m.lines.length - 1) + m.font.size * 1.2
+    const top = m.y - m.font.size * 0.95
+    return [{ id: m.id, l: x * k, r: (x + w) * k, t: (top + 0.2 * h) * k, b: (top + 0.8 * h) * k }]
+  })
+  const out: Array<readonly [string, string]> = []
+  boxes.forEach((a, i) =>
+    boxes.slice(i + 1).forEach((b) => {
+      const area = Math.max(0, Math.min(a.r, b.r) - Math.max(a.l, b.l)) *
+        Math.max(0, Math.min(a.b, b.b) - Math.max(a.t, b.t))
+      const small = Math.min((a.r - a.l) * (a.b - a.t), (b.r - b.l) * (b.b - b.t))
+      if (area > 2 && area > 0.03 * small) out.push([a.id, b.id])
+    })
+  )
+  return out
+}

@@ -64,6 +64,8 @@ dist/internal/look.d.ts
 dist/internal/look.js
 dist/internal/patch.d.ts
 dist/internal/patch.js
+dist/internal/pipeline.d.ts
+dist/internal/pipeline.js
 dist/internal/place.d.ts
 dist/internal/place.js
 dist/internal/run.d.ts

@@ -275,9 +275,9 @@
   },
   "effectBundled": {
    "note": "What bundling Effect adds to a draw-only page (Effect inside minus outside).",
-   "budget": 1100,
+   "budget": 19500,
    "kind": "measured",
-   "from": "flowchart 810 B (s0), 934 (s2) and 977 (s3), both on s0's type before its step-7 fixes; gantt 912 (s3); sequence 748 (s2); pie 884, xychart 878, morph 829 (s4). Budget: the largest, 977, plus 10%"
+   "from": "U-effect-only (2026-12-02): a draw-only page runs Diagram.draw by Effect.runSync, so it carries Effect's runtime. The toy page (bench/fixtures/toy-draw.ts) 51,770 - 34,118 = 17,652 B with 0 Schema modules: the fiber runtime about 9,900 B, the stages' spans about 4,500, Text.layerBuiltin provided as a Layer about 3,700 (scratch pages, step 5 lane). Budget: 17,652 plus 10%. Through the plain door (Diagram.drawSync) it was flowchart 810 B (s0), 934 (s2) and 977 (s3); gantt 912 (s3); sequence 748 (s2); pie 884, xychart 878, morph 829 (s4); the toy page -11; budget 1,100"
   },
   "schemaOnDrawPages": {
    "budget": 0,
@@ -1285,7 +1285,7 @@
     "budget": 36800,
     "kind": "measured",
     "measured": 33404,
-    "from": "step 5, bench/fixtures/toy-draw.ts: the toy's drawable (layered and rail, bundled font tables) through Diagram.drawSync, written by Svg.write; 0 effect/Schema modules, Effect inside adds -11 B",
+    "from": "step 5, bench/fixtures/toy-draw.ts: the toy's drawable (layered and rail, bundled font tables) through Diagram.drawSync, written by Svg.write; 0 effect/Schema modules, Effect inside adds -11 B. Through Diagram.draw by Effect.runSync with Text.layerBuiltin (U-effect-only): 34,118 B, Effect inside adds 17,652 B, 0 Schema modules",
     "headroom": 0.1,
     "fixture": "bench/fixtures/toy-draw.ts"
    },

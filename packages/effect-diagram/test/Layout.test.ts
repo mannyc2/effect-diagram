@@ -7,7 +7,6 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Kernel from "effect-diagram/Kernel"
 import * as Layout from "effect-diagram/Layout"
 import * as Effect from "effect/Effect"
-import * as Result from "effect/Result"
 
 const SPACING: Layout.Spacing = { node: 24, rank: 48, edge: 12 }
 const W = 60
@@ -35,7 +34,7 @@ const grouped: Layout.Graph = {
 }
 
 const place = (engine: Layout.Engine, graph: Layout.Graph, rules: ReadonlyArray<Layout.Rule> = graph.rules) =>
-  Result.getOrThrow(Kernel.runSync(engine.run({ ...graph, rules }, SPACING)))
+  Effect.runSync(Kernel.run(engine.run({ ...graph, rules }, SPACING), engine.name))
 
 /** A node's centre in a placement. */
 const at = (graph: Layout.Graph, placed: Layout.Placed, id: string): readonly [number, number] => {

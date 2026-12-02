@@ -96,11 +96,8 @@ export class TextMetrics extends /*#__PURE__*/ Context.Service<TextMetrics, {
   readonly prepare: (fonts: ReadonlyArray<Font>) => Effect.Effect<Measure, FontError>
 }>()("effect-diagram/TextMetrics") {}
 
-/** The default face's tables, bundled: `measure` below needs no service. */
+/** The default face's tables, bundled: what `layerBuiltin` measures with. */
 export const builtin: Table = Plain.builtin
-
-/** A `Measure` over the bundled default face: what plain callers (`Diagram.drawSync`) use. */
-export const measure: Measure = Plain.measure
 
 /** A `Measure` from tables by family; unknown families fall back to the default face's widths. */
 export const fromTables: (tables: ReadonlyMap<string, Table>) => Measure = Plain.fromTables

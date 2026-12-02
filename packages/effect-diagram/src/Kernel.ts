@@ -1,16 +1,16 @@
 /**
  * The plain/Effect boundary. Heavy work (layout engines, fitting several forms) is plain code written as a
- * resumable step function. Plain callers run it to the end with `runSync`; the runtime drives it in time slices,
- * so a stale layout is cancelled within one slice and a provisional scene can be shown after any slice. Types whose
- * drawing is quick return `done(scene)`. Inner loops stay plain: Effect.fn costs 0.6-2.1 us a call.
+ * resumable step function, and the runtime drives it in time slices (`run`), so a stale layout is cancelled within
+ * one slice and a provisional scene can be shown after any slice. Types whose drawing is quick return
+ * `done(scene)`. Inner loops stay plain: Effect.fn costs 0.6-2.1 us a call.
  *
  * @since 1.0.0
  */
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
-import * as Result from "effect/Result"
 import * as Stream from "effect/Stream"
 import * as Plain from "./internal/run.ts"
+import { sliced } from "./internal/sliced.ts"
 import * as Problem from "./Problem.ts"
 
 export type { Limits, Run } from "./internal/run.ts"
@@ -48,71 +48,24 @@ export const map: {
 export const best: <Out>(runs: ReadonlyArray<Plain.Run<Out>>, score: (out: Out) => number) => Plain.Run<Out> =
   Plain.best
 
-const tooMuch = (maxUnits: number, units: number): Problem.Problem => ({
-  code: "too-large",
-  severity: "error",
-  at: "",
-  message: `the drawing needed more than ${maxUnits} units of work (${units} spent)`,
-  expected: maxUnits
-})
-
-/** Runs to the end with no runtime (build scripts, tests, server renders); past the cap it fails with `too-large`. */
-export const runSync = <Out>(
-  run: Plain.Run<Out>,
-  limits?: Partial<Plain.Limits>
-): Result.Result<Out, Problem.Problem> => {
-  const { maxUnits } = Plain.limits(limits)
-  const out = Plain.toEnd(run, maxUnits)
-  return out !== undefined ? Result.succeed(out.value) : Result.fail(tooMuch(maxUnits, run.units))
-}
-
-/** Slices of about `sliceMs`: the units per slice adapt to how long the last slice took. */
-const slices = <Out>(run: Plain.Run<Out>, budget: Plain.Limits) => {
-  const { maxUnits, sliceMs } = Plain.limits(budget)
-  let per = 2_000
-  let spent = 0
-  return (): { readonly value: Out } | { readonly error: Problem.DiagramError } | undefined => {
-    const t0 = performance.now()
-    const r = Plain.slice(run, Math.min(per, Math.max(1, maxUnits - spent)))
-    if (typeof r !== "number") return r
-    spent += r
-    if (spent >= maxUnits) {
-      return {
-        error: new Problem.DiagramError({
-          reason: new Problem.TooLarge({ limit: "units", max: maxUnits, actual: Math.round(spent) })
-        })
-      }
-    }
-    per = Math.max(
-      100,
-      Math.min(1_000_000, Math.round(per * Math.min(4, sliceMs / Math.max(performance.now() - t0, 0.05))))
-    )
-    return undefined
-  }
-}
+/** The error past the units cap. */
+const tooLarge = (o: Plain.Over): Problem.DiagramError =>
+  new Problem.DiagramError({ reason: new Problem.TooLarge({ limit: "units", max: o.max, actual: o.over }) })
 
 /** Runs in slices of about `sliceMs`, yielding between them: an interrupt lands within one slice. */
 export const run = <Out>(run: Plain.Run<Out>, name: string): Effect.Effect<Out, Problem.DiagramError> =>
-  Effect.flatMap(Budget, (budget) => {
-    const next = slices(run, budget)
-    const loop: Effect.Effect<Out, Problem.DiagramError> = Effect.suspend(() => {
-      const r = next()
-      if (r === undefined) return Effect.andThen(Effect.yieldNow, loop)
-      return "error" in r ? Effect.fail(r.error) : Effect.succeed(r.value)
-    })
-    return loop
-  }).pipe(Effect.withSpan(name))
+  Effect.flatMap(Budget, (budget) => sliced(run, budget)).pipe(Effect.mapError(tooLarge), Effect.withSpan(name))
 
 /** Like `run`, and emits the best output after each slice that changed it, then the final one. */
 export const progress = <Out>(run: Plain.Run<Out>, name: string): Stream.Stream<Progress<Out>, Problem.DiagramError> =>
   Stream.unwrap(Effect.map(Budget, (budget) => {
-    const next = slices(run, budget)
+    const next = Plain.slices(run, budget)
     let last: Out | undefined
     let finished = false
     const pull: Effect.Effect<readonly [Progress<Out>, void] | undefined, Problem.DiagramError> = Effect.suspend(() => {
       if (finished) return Effect.undefined
       const r = next()
-      if (r !== undefined && "error" in r) return Effect.fail(r.error)
+      if (r !== undefined && "over" in r) return Effect.fail(tooLarge(r))
       if (r !== undefined) {
         finished = true
         return Effect.succeed([{ _tag: "Done", value: r.value, units: run.units }, undefined] as const)

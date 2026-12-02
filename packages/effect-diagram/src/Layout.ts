@@ -9,7 +9,7 @@
  *    when a form turns the drawing) or fixed side, and its order among the lines on that side.
  * 5. Per group: a group laid out on its own, in its own direction, by its own engine, so layouts mix.
  * 6. A custom engine: any `Engine` value; it lists the rules it honours. An engine that waits (ELK: elkjs's
- *    `layout()` returns a Promise) is an `EffectEngine`, which only the Effect door runs.
+ *    `layout()` returns a Promise) is an `EffectEngine`, which `Diagram.draw` awaits.
  * 7. Manual: pins on every part, or `Nudge` offsets after placement, which every type honours.
  *
  * Rules address parts by id or by `Part.Select`, so one vocabulary works on all 33 types. Each engine lists the
@@ -184,7 +184,7 @@ export interface Placed {
   readonly unmet: ReadonlyArray<Rule>
 }
 
-/** A layout engine: plain resumable code over a sized graph. Both doors run it. */
+/** A layout engine: plain resumable code over a sized graph, which `Diagram.draw` runs in slices. */
 export interface Engine {
   readonly name: string
   readonly honors: ReadonlyArray<Tag>
@@ -193,9 +193,7 @@ export interface Engine {
 
 /**
  * An engine that waits: elkjs's `layout()` returns a Promise, so ELK is `effect: (g, s) => Effect.promise(...)`.
- * Only the Effect door runs it (`Diagram.draw` and its streams): it runs `effect` on the graph the drawing builds
- * and hands the drawing the placement. When settings name one on the plain door, `Diagram.drawSync` uses the
- * type's default engine and reports `unhonored`, with a fix that says to draw through `Diagram.draw`.
+ * `Diagram.draw` and its streams run `effect` on the graph the drawing builds and hand the drawing the placement.
  */
 export interface EffectEngine {
   readonly name: string

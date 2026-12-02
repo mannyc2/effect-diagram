@@ -1,5 +1,5 @@
 /**
- * Step 5: the ladder on a drawing whose width each setting decides, and the doors on the toy type. The gate's
+ * Step 5: the ladder on a drawing whose width each setting decides, and `Diagram.draw` on the toy type. The gate's
  * figures print as they are checked: text scaled to a container, and r11's label overlaps on fitted scenes.
  */
 import { describe, expect, it } from "@effect/vitest"
@@ -13,7 +13,6 @@ import * as Testing from "effect-diagram/testing"
 import * as Text from "effect-diagram/Text"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
-import * as Result from "effect/Result"
 import * as Stream from "effect/Stream"
 import { drawable } from "./toy-draw.ts"
 import { example, type Model, Toy } from "./toy.ts"
@@ -49,11 +48,7 @@ const fit = (
   size: number,
   authored: Layout.Settings = {},
   list: ReadonlyArray<Fit.Form<unknown>> = forms
-): Scene.Scene => {
-  const out = Kernel.runSync(Fit.run(draw(size), list, {}, authored, { width }))
-  if (Result.isFailure(out)) throw new Error(out.failure.message)
-  return out.success
-}
+): Scene.Scene => Effect.runSync(Kernel.run(Fit.run(draw(size), list, {}, authored, { width }), "fit"))
 const codes = (s: Scene.Scene) => s.fit.problems.map((p) => p.code)
 
 describe("Fit.run: the ladder", () => {
@@ -143,12 +138,12 @@ describe("Fit.run: the ladder", () => {
       name: "short",
       restate: () => [{ op: "replace", path: "/nodes/a/label", value: "A" }, { op: "remove", path: "/nodes/b" }]
     }
-    const out = Kernel.runSync(Fit.run(draw(14, seen), [short], model, {}, { width: 1000 }))
+    const out = Effect.runSync(Kernel.run(Fit.run(draw(14, seen), [short], model, {}, { width: 1000 }), "fit"))
     expect(seen).toEqual([{ nodes: [{ id: "a", label: "A" }] }])
     expect(model.nodes[0]?.label).toBe("A long label")
-    const said = Result.isSuccess(out) ? out.success.fit.problems.map((p) => [p.code, p.at]) : []
+    const said = out.fit.problems.map((p) => [p.code, p.at])
     expect(said).toEqual([["form-changed", "/nodes/a/label"], ["omitted", "/nodes/b"]])
-    expect(Result.isSuccess(out) && out.success.fit.changes).toContainEqual({
+    expect(out.fit.changes).toContainEqual({
       op: "replace",
       path: "/nodes/a/label",
       value: "A"
@@ -181,44 +176,36 @@ const waits = (calls: Array<string>) =>
     name: "waits",
     honors: [],
     effect: (graph, spacing) =>
-      Effect.promise(async () => {
-        calls.push(graph.nodes.map((n) => n.id).join(","))
-        const placed = Kernel.runSync(Layout.layered.run(graph, spacing))
-        if (Result.isFailure(placed)) throw new Error(placed.failure.message)
-        return { ...placed.success, width: placed.success.width + 40, x: placed.success.x.map((x) => x + 40) }
-      })
+      Effect.promise(async () => calls.push(graph.nodes.map((n) => n.id).join(","))).pipe(
+        Effect.andThen(Kernel.run(Layout.layered.run(graph, spacing), "layered")),
+        Effect.map((placed) => ({ ...placed, width: placed.width + 40, x: placed.x.map((x) => x + 40) })),
+        Effect.orDie
+      )
   })
 const rectOf = (s: Scene.Scene, id: string) => s.marks.find((m): m is Scene.Rect => m.id === id && m._tag === "Rect")
 
-describe("the doors", () => {
-  it("draw plainly at the look's reading width when no width is given", () => {
-    const { problems, scene } = Diagram.drawSync(drawable)(chain)
-    expect(scene.fit).toMatchObject({ given: 816, form: "tall" })
-    expect(scene.look).toBe("standard")
-    expect(problems.map((p) => p.code)).toEqual(["form-changed"])
-  })
+describe("Diagram.draw", () => {
+  it.effect("draw at the look's reading width when no width is given", () =>
+    Effect.gen(function*() {
+      const { problems, scene } = yield* Diagram.draw(drawable)(chain)
+      expect(scene.fit).toMatchObject({ given: 816, form: "tall" })
+      expect(scene.look).toBe("standard")
+      expect(problems.map((p) => p.code)).toEqual(["form-changed"])
+    }).pipe(Effect.provide(Text.layerBuiltin)))
 
-  it.effect("run an engine that waits through Diagram.draw; drawSync reports it unhonored", () =>
+  it.effect("run an engine that waits, offered with Layout.provide", () =>
     Effect.gen(function*() {
       const calls: Array<string> = []
-      const engine = waits(calls)
-      const options = { width: 1440, layout: { engine: "waits" }, engines: [engine] }
-      const drawn = yield* Diagram.draw(Toy)(example, options)
-      const plain = Diagram.drawSync(Toy)(example, options)
+      const options = { width: 1440, layout: { engine: "waits" } }
+      const drawn = yield* Diagram.draw(Toy)(example, options).pipe(Effect.provide(Layout.provide([waits(calls)])))
+      const layered = yield* Diagram.draw(Toy)(example, { width: 1440 })
       expect(drawn.scene.engine).toBe("waits")
       expect(calls).toEqual(["draft,review,done"])
       expect(drawn.problems.filter((p) => p.code === "unhonored")).toEqual([])
-      expect((rectOf(drawn.scene, "nodes/done")?.x ?? 0) - (rectOf(plain.scene, "nodes/done")?.x ?? 0)).toBeCloseTo(40)
-      expect(plain.scene.engine).toBe("layered")
-      const unhonored = plain.problems.find((p) => p.code === "unhonored")
-      expect(unhonored).toMatchObject({ at: "/layout/engine", severity: "warning" })
-      expect(unhonored?.fix?.[0]?.description).toBe("draw through `Diagram.draw`, which runs engines that wait")
-    }).pipe(Effect.provide(Text.layerBuiltin)))
-
-  it.effect("draw the same scene through both doors with plain engines", () =>
-    Effect.gen(function*() {
-      const drawn = yield* Diagram.draw(Toy)(chain, { width: 390 })
-      expect(drawn).toEqual(Diagram.drawSync(Toy)(chain, { width: 390 }))
+      expect((rectOf(drawn.scene, "nodes/done")?.x ?? 0) - (rectOf(layered.scene, "nodes/done")?.x ?? 0)).toBeCloseTo(
+        40
+      )
+      expect(layered.scene.engine).toBe("layered")
     }).pipe(Effect.provide(Text.layerBuiltin)))
 
   it.effect("salvage unknown input before drawing it", () =>
@@ -244,11 +231,12 @@ describe("the doors", () => {
       expect(html.match(/<svg/g)).toHaveLength(2)
     }).pipe(Effect.provide(Text.layerBuiltin)))
 
-  it("report a drawing that throws instead of throwing", () => {
-    const broken: Diagram.Drawable<Model> = { ...drawable, drawing: () => Kernel.done(null as never) }
-    const { problems } = Diagram.drawSync(broken)(example)
-    expect(problems).toMatchObject([{ code: "omitted", severity: "error" }])
-  })
+  it.effect("report a drawing that throws instead of throwing", () =>
+    Effect.gen(function*() {
+      const broken: Diagram.Drawable<Model> = { ...drawable, drawing: () => Kernel.done(null as never) }
+      const { problems } = yield* Diagram.draw(broken)(example)
+      expect(problems).toMatchObject([{ code: "omitted", severity: "error" }])
+    }).pipe(Effect.provide(Text.layerBuiltin)))
 })
 
 /** Example and fifty generated models, as the laws sample them. */
@@ -261,7 +249,8 @@ const median = (xs: ReadonlyArray<number>) => [...xs].sort((a, b) => a - b)[Math
 describe("the gate on the toy type", () => {
   it.effect("keeps text at least as large as today's when a width-less drawing is scaled to its container", () =>
     Effect.gen(function*() {
-      const scenes = (yield* samples).map((m) => Diagram.drawSync(Toy)(m).scene).filter((s) => s.fit.smallestText > 0)
+      const drawn = yield* Effect.forEach(yield* samples, (m) => Diagram.draw(Toy)(m), { concurrency: 1 })
+      const scenes = drawn.map((d) => d.scene).filter((s) => s.fit.smallestText > 0)
       for (const [container, today] of [[390, 5.73], [768, 11.28]] as const) {
         const sizes = scenes.map((s) => s.fit.smallestText * Math.min(1, container / (s.width * s.fit.scale)))
         // @effect-diagnostics-next-line globalConsoleInEffect:off
@@ -272,7 +261,7 @@ describe("the gate on the toy type", () => {
         )
         expect(Math.min(...sizes)).toBeGreaterThanOrEqual(today)
       }
-    }))
+    }).pipe(Effect.provide(Text.layerBuiltin)))
 
   it.effect("reports every label overlap r11 counts on fitted scenes", () =>
     Effect.gen(function*() {
@@ -281,7 +270,7 @@ describe("the gate on the toy type", () => {
       let drawings = 0
       for (const model of yield* samples) {
         for (let width = 320; width <= 1440; width += 80) {
-          const { problems, scene } = Diagram.drawSync(Toy)(model, { width })
+          const { problems, scene } = yield* Diagram.draw(Toy)(model, { width })
           drawings++
           for (const [a, b] of r11(scene)) {
             pairs++
@@ -294,7 +283,7 @@ describe("the gate on the toy type", () => {
       // @effect-diagnostics-next-line globalConsoleInEffect:off
       console.log(`r11 label overlaps on ${drawings} fitted scenes: ${pairs}, unreported ${unreported}`)
       expect(unreported).toBe(0)
-    }))
+    }).pipe(Effect.provide(Text.layerBuiltin)))
 })
 
 /**

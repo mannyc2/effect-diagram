@@ -14,10 +14,8 @@ import { Timeline as Type } from "./index.ts"
 import type { Period, Timeline } from "./model.ts"
 
 type P = Grammar.Pattern<Timeline>
-type Mut<T> = { -readonly [K in keyof T]: T[K] }
 
 const text = (t: string) => t.replace(/\s*<br\s*\/?>\s*/gi, "\n").trim()
-const lastSection = (cx: Grammar.Context<Timeline>) => cx.state["section"]
 
 const header: P = {
   pattern: "timeline{rest:Rest}",
@@ -59,10 +57,8 @@ const line: P = {
       if (last === undefined) throw new Error("events need a period before them, such as 2004 : Facebook")
       return { ...m, periods: [...m.periods.slice(0, -1), { ...last, events: [...(last.events ?? []), ...own] }] }
     }
-    const p: Mut<Period> = { name: text(head) }
-    const s = lastSection(cx)
-    if (typeof s === "string") p.section = s
-    if (own.length > 0) p.events = own
+    const [s, more] = [cx.state["section"], own.length > 0 ? { events: own } : {}]
+    const p: Period = { name: text(head), ...(typeof s === "string" ? { section: s } : {}), ...more }
     return { ...m, periods: [...m.periods, p] }
   }
 }

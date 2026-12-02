@@ -132,5 +132,13 @@ dist/types/sequence/mermaid.d.ts
 dist/types/sequence/mermaid.js
 dist/types/sequence/model.d.ts
 dist/types/sequence/model.js
+dist/types/timeline/draw.d.ts
+dist/types/timeline/draw.js
+dist/types/timeline/index.d.ts
+dist/types/timeline/index.js
+dist/types/timeline/mermaid.d.ts
+dist/types/timeline/mermaid.js
+dist/types/timeline/model.d.ts
+dist/types/timeline/model.js
 fonts/OFL.txt
 package.json

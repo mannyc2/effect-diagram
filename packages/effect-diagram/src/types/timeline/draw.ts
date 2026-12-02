@@ -35,12 +35,8 @@ export const drawing: Diagram.Drawing<Timeline> = (model, context) => {
   const [grid, marks, behind]: [number, Array<Scene.Mark>, Array<Scene.Mark>] = [m.space.grid, [], []]
   const [px, py, gap] = [3 * grid, 2 * grid, { x: (stacked ? 8 : 3) * grid, y: (stacked ? 3 : 8) * grid }]
   const fonts = { period: K.fontOf(m, "body", 600), event: K.fontOf(m, "caption") }
-  const [em, ps, sections, measure] = [
-    fonts.period.size,
-    model.periods,
-    model.sections ?? [],
-    K.measurer(context.measure)
-  ]
+  const [em, ps, sections] = [fonts.period.size, model.periods, model.sections ?? []]
+  const measure = K.measurer(context.measure)
   const [title, top] = K.heading(measure, m, model.title, [margin, room], marks)
   const keys = keysOf(ps, { key: "periods", id: "id" })
   const lineOf = (i: number) => `periods/${keys[i]}`
@@ -48,13 +44,10 @@ export const drawing: Diagram.Drawing<Timeline> = (model, context) => {
   const texts = ps.map((p) => [p.name, ...(p.events ?? [])])
   const natural = texts.map((row) => row.map((t, j) => measure(t, j === 0 ? fonts.period : fonts.event)))
   const half = room === undefined || !stacked ? Infinity : (room - 2 * margin - gap.x) / 2 - 2 * px
-  const W = Math.max(
-    6 * em,
-    Math.min(m.label.wrap * em, half, Math.max(10 * em, ...natural.flat().map((t) => t.box.width)))
-  )
-  const words = natural.map((row, i) =>
-    row.map((t, j) => (t.box.width <= W ? t : measure(texts[i]?.[j] ?? "", t.font, W)))
-  )
+  const widest = Math.max(10 * em, ...natural.flat().map((t) => t.box.width))
+  const W = Math.max(6 * em, Math.min(m.label.wrap * em, half, widest))
+  const fit = (t: K.Measured, text = "") => (t.box.width <= W ? t : measure(text, t.font, W))
+  const words = natural.map((row, i) => row.map((t, j) => fit(t, texts[i]?.[j])))
   const [colW, boxH, runs] = [W + 2 * px, (t: K.Measured) => t.box.height + 2 * py, new Array<Run>()]
   for (const [i, p] of ps.entries()) {
     const [last, again] = [runs.at(-1), runs.some((r) => r.section === p.section)]
@@ -68,15 +61,13 @@ export const drawing: Diagram.Drawing<Timeline> = (model, context) => {
   }
   const ph = Math.max(0, ...words.map(([w]) => (w === undefined ? 0 : boxH(w))))
   const sh = Math.max(0, ...runs.map((r) => (r.name === undefined ? 0 : boxH(r.name))))
-  const on = (major: string, minor: string): Pick<Track.Item, "x" | "y"> =>
-    stacked
-      ? { x: { on: minor }, y: { on: major, side: "after" } }
-      : { x: { on: major }, y: { on: minor, side: "after" } }
+  const on = (a: string, b: string): Pick<Track.Item, "x" | "y"> =>
+    stacked ? { x: { on: b }, y: { on: a, side: "after" } } : { x: { on: a }, y: { on: b, side: "after" } }
   const [items, major]: [Array<Track.Item>, Array<string>] = [[], []]
   for (const [i, [, ...evs]] of words.entries()) {
     const run = runs.find((r) => r.at[0] === i)
-    if (run !== undefined && stacked) major.push(run.line)
     if (run !== undefined) {
+      if (stacked) major.push(run.line)
       items.push({
         id: run.line,
         ...(stacked ? on(run.line, "periods") : on(lineOf(i), "sections")),
@@ -118,64 +109,40 @@ export const drawing: Diagram.Drawing<Timeline> = (model, context) => {
     }
   }
   // The arrow of time: under the periods, or between them and their events.
-  const [s, L, H] = [
-    m.stroke.edge,
-    m.arrowhead.lengthPerStroke * m.stroke.edge,
-    m.arrowhead.halfWidthPerStroke * m.stroke.edge
-  ]
-  const [x0, y0] = stacked
-    ? [X("periods") + (colW + gap.x) / 2, top]
-    : [margin, top + (solved.lines.y.get("events") ?? 0) - gap.y / 2]
-  const [x1, y1, dx, dy] = stacked
-    ? [x0, top + solved.height + 4 * grid, 0, 1]
-    : [margin + solved.width + 4 * grid, y0, 1, 0]
+  const [s, a, tail] = [m.stroke.edge, m.arrowhead, 4 * grid]
+  const [ax, ay] = [X("periods") + (colW + gap.x) / 2, top + (solved.lines.y.get("events") ?? 0) - gap.y / 2]
+  const [w, h] = [solved.width + tail, solved.height + tail]
+  const [x0, y0, x1, y1] = stacked ? [ax, top, ax, top + h] : [margin, ay, margin + w, ay]
+  const [dx, dy, L, H] = [stacked ? 0 : 1, stacked ? 1 : 0, a.lengthPerStroke * s, a.halfWidthPerStroke * s]
   const [bx, by] = [x1 - dx * L, y1 - dy * L]
+  const head = [x1, y1, bx + dy * H, by + dx * H, bx - dy * H, by - dx * H, x1, y1]
   if (ps.length > 0) {
     behind.push(K.path("axis", "edge", undefined, K.poly([x0, y0, bx, by]), { stroke: "edge", strokeWidth: s }))
-    behind.push(
-      K.path(
-        "axis/head",
-        "edge",
-        undefined,
-        K.poly([x1, y1, bx + dy * H, by + dx * H, bx - dy * H, by - dx * H, x1, y1]),
-        { fill: "edge" },
-        true
-      )
-    )
+    behind.push(K.path("axis/head", "edge", undefined, K.poly(head), { fill: "edge" }, true))
   }
   for (const r of runs) {
     const xs = r.at.map((i) => X(lineOf(i)))
-    const [a, b] = stacked
-      ? [X("periods") - colW / 2, X("events") + colW / 2]
-      : [Math.min(...xs) - colW / 2, Math.max(...xs) + colW / 2]
+    const [u, v] = stacked ? [X("periods"), X("events")] : [Math.min(...xs), Math.max(...xs)]
     const paint = { fill: "subtle", stroke: ink(-1, r.section), strokeWidth: m.stroke.emphasis }
-    chip(r.line, `sections/${r.section}`, [a, at(r.line)[1], b - a, sh], paint, r.name)
+    chip(r.line, `sections/${r.section}`, [u - colW / 2, at(r.line)[1], v - u + colW, sh], paint, r.name)
   }
+  const thin = { stroke: "border", strokeWidth: m.stroke.grid }
+  const event = { fill: "canvas", stroke: "border", strokeWidth: m.stroke.border }
   for (const [i, [own, ...evs]] of words.entries()) {
     const [part, [x, y], [ex, ey, , eh]] = [lineOf(i), at(lineOf(i)), at(`${lineOf(i)}/events`)]
     chip(part, part, [x, y, colW, ph], { fill: "surface", stroke: ink(i), strokeWidth: m.stroke.emphasis }, own)
-    const [cy, line] = [y + Math.min(ph, evs[0] === undefined ? 0 : boxH(evs[0])) / 2, {
-      stroke: "border",
-      strokeWidth: m.stroke.grid
-    }]
+    const cy = y + Math.min(ph, evs[0] === undefined ? 0 : boxH(evs[0])) / 2
     const pts = stacked ? [x + colW, cy, ex, cy] : [x + colW / 2, y + ph, x + colW / 2, ey + eh]
-    if (evs.length > 0) behind.push(K.path(`${part}/spine`, "edge", part, K.poly(pts), line))
-    let top = ey
+    if (evs.length > 0) behind.push(K.path(`${part}/spine`, "edge", part, K.poly(pts), thin))
+    let ty = ey
     for (const [j, t] of evs.entries()) {
-      chip(
-        `${part}/events/${j}`,
-        part,
-        [ex, top, colW, boxH(t)],
-        { fill: "canvas", stroke: "border", strokeWidth: m.stroke.border },
-        t,
-        "text2"
-      )
-      top += boxH(t) + 2 * grid
+      chip(`${part}/events/${j}`, part, [ex, ty, colW, boxH(t)], event, t, "text2")
+      ty += boxH(t) + 2 * grid
     }
   }
-  const width = Math.max(solved.width + (stacked ? 0 : 4 * grid), title?.box.width ?? 0) + 2 * margin
+  const width = Math.max(stacked ? solved.width : w, title?.box.width ?? 0) + 2 * margin
   return Run.done(
-    K.scene("timeline", [width, top + solved.height + (stacked ? 4 * grid : 0) + margin], [...behind, ...marks], {
+    K.scene("timeline", [width, top + (stacked ? h : solved.height) + margin], [...behind, ...marks], {
       title: model.title,
       description: model.description ?? describe(model),
       given: room,

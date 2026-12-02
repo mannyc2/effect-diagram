@@ -872,7 +872,8 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   today: sequence warm 0.204 against 0.116 ms (1.755), early calls 0.526 against 0.374 (1.405, accepted 1.2), first
   call 1.289 (accepted 1.45); gantt warm 0.168 against 0.104 (1.616), early 1.293, first 1.304. `--types gitGraph
   --only typeDraw,firstDraw` (load 3.6-4.2, before a95a5023): warm 0.190 against 0.0935 (2.036), early 1.355, first
-  1.452; firstDraw bun 0.659, node 0.337. Flowchart, for scale: warm 0.895, early 0.908 (3 rounds, load 2.3). The
+  1.452; firstDraw bun 0.659, node 0.337. `--types timeline` (load 2.3-4.1): warm 0.155 against 0.0949 (1.633),
+  early 0.526 against 0.441 (1.193), first 1.372; firstDraw bun 0.654, node 0.331. Flowchart, for scale: warm 0.895, early 0.908 (3 rounds, load 2.3). The
   absolute gate holds: typeDraw sequence 0.378, gantt 0.380 ms (load 6), gitGraph 0.396 (load 4.4), each under
   twice its quiet figure.
 - Cause: the shared stages, not the types' code. Warm on gitGraph's git-docs #8 after a95a5023 (scratch
@@ -886,3 +887,17 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   crossing line: draw 0.080 -> 0.065 ms, write 0.064 -> 0.056, 50 -> 43 marks.
 - Decision for the lead: accept the order family's warm and early ratios in `ab.accepted`, or a core pass on
   Svg.write and Scene.lint (shared, so not this lane's without a go) before step 8c closes.
+
+## 2026-12-02: bytes effectBundledFromMermaid, 43,900 -> 44,000
+
+- Step and commit: 8c; the row in the commit that adds this entry
+- Measurement: Effect inside adds 43,944 B gzip to the timeline page from Mermaid, by `bun bench/gates/bytes.ts`
+  (load 2.4); rounded up to 100 B. The other pages from Mermaid: gitGraph 43,881, gantt 43,808, sequence 43,798,
+  flowchart 43,759
+- Cause: gzip context, as in the entry above. The timeline page bundles the same effect modules as gitGraph's
+  (scratch `effmods.ts` over both metafiles: none apart, 134,618 B minified against 134,634), but its own code is
+  the smallest (32,248 B gzip against 35,441), and "inside less outside" grows as the page shrinks: flowchart 59 kB
+  adds 43,759, sequence 50 kB 43,798, gantt 42 kB 43,808, gitGraph 35 kB 43,881, timeline 32 kB 43,944. Journey's and
+  kanban's pages will be as small; a page past 44,000 brings its own line.
+- Smaller changes tried: none that change what Effect is bundled; the page imports what gitGraph's imports.
+- Win it back: as the entry that raised it to 45,900 says: encoding/Yaml on every from-Mermaid page.

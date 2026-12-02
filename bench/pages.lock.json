@@ -5,6 +5,8 @@
   "bench/fixtures/gantt-mermaid.ts": "6e280eddc42e7b99",
   "bench/fixtures/gitgraph-draw.ts": "8b6fb502632e517c",
   "bench/fixtures/gitgraph-mermaid.ts": "9f958832f3a98683",
+  "bench/fixtures/timeline-draw.ts": "e9a847387d3489f7",
+  "bench/fixtures/timeline-mermaid.ts": "17e81f81bb2bc125",
   "bench/fixtures/sequence-draw.ts": "69b51373592360f7",
   "bench/fixtures/sequence-mermaid.ts": "f7be4fc7e9a55413",
   "bench/fixtures/toy-draw.ts": "c557234456705ad4",

@@ -287,11 +287,11 @@
   },
   "effectBundledFromMermaid": {
    "note": "What bundling Effect adds to a page that reads Mermaid text (Effect inside minus outside): the Schema for the reader's check and its parsers.",
-   "budget": 43900,
+   "budget": 44000,
    "kind": "measured",
-   "measured": 43809,
+   "measured": 43944,
    "lowered": "2026-12-02, lane/5-text-service: the flowchart page from Mermaid provides Text.metricsBuiltin with Effect.provideService and adds 43,780 B (was 45,809), by bun bench/gates/bytes.ts; the row falls to that, rounded up to 100 B, as it was raised",
-   "raised": "FRICTION.md, 2026-12-02: effectBundledFromMermaid, 43,800 -> 43,900 (step 8c: the gantt page from Mermaid 43,809 by bytes.ts, rounded up to 100 B; the same Effect modules as flowchart's 43,780, gzip context); before that, 37,700 -> 45,900 (step 7: the flowchart page through Diagram.draw at 97889ecc, 45,814 by bytes.ts, rounded up to 100 B; 39,397 of it through drawSync at d83ad0c7, from step 6's Mermaid core and Diagram.fields' look: and layout:; the rest Diagram.draw's runtime, U-effect-only)",
+   "raised": "FRICTION.md, 2026-12-02: effectBundledFromMermaid, 43,900 -> 44,000 (step 8c: the timeline page from Mermaid 43,944 by bytes.ts, rounded up to 100 B; the same Effect modules as gitGraph's page, 16 B fewer, gzip context); before that, 43,800 -> 43,900 (step 8c: the gantt page from Mermaid 43,809 by bytes.ts, rounded up to 100 B; the same Effect modules as flowchart's 43,780, gzip context); before that, 37,700 -> 45,900 (step 7: the flowchart page through Diagram.draw at 97889ecc, 45,814 by bytes.ts, rounded up to 100 B; 39,397 of it through drawSync at d83ad0c7, from step 6's Mermaid core and Diagram.fields' look: and layout:; the rest Diagram.draw's runtime, U-effect-only)",
    "from": "sequence 89,457 - 55,663 = 33,794 B and flowchart 92,993 - 59,020 = 33,973 B (s2 bytes.json; 52 Effect modules, 12 of them Schema); flowchart 92,461 - 58,383 = 34,078 B and gantt 79,257 - 45,528 = 33,729 B (s3 RESULTS:49-51); charts 83,169 - 48,977 = 34,192 B (s4 RESULTS:60). Budget: the largest, 34,192, plus 10%"
   },
   "entries": {
@@ -1065,26 +1065,38 @@
    },
    "./types/timeline": {
     "file": "src/types/timeline/index.ts",
-    "budget": 40500,
-    "kind": "estimated",
+    "budget": 9200,
+    "kind": "measured",
+    "measured": 8361,
+    "from": "step 8c 8,361 (bun bench/gates/bytes.ts): the lower of the ceiling (40,500) and the measurement plus 10%",
+    "headroom": 0.1,
     "basis": "family order: the largest spiked index entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/timeline/draw": {
     "file": "src/types/timeline/draw.ts",
-    "budget": 38300,
-    "kind": "estimated",
+    "budget": 5900,
+    "kind": "measured",
+    "measured": 5288,
+    "from": "step 8c 5,288 (bun bench/gates/bytes.ts): the lower of the ceiling (38,300) and the measurement plus 10%",
+    "headroom": 0.1,
     "basis": "family order: the largest spiked /draw entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/timeline/mermaid": {
     "file": "src/types/timeline/mermaid.ts",
-    "budget": 52700,
-    "kind": "estimated",
+    "budget": 19400,
+    "kind": "measured",
+    "measured": 17587,
+    "from": "step 8c 17,587 (bun bench/gates/bytes.ts): the lower of the ceiling (52,700) and the measurement plus 10%",
+    "headroom": 0.1,
     "basis": "family order: the largest spiked /mermaid entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/timeline/model": {
     "file": "src/types/timeline/model.ts",
-    "budget": 18300,
-    "kind": "estimated",
+    "budget": 2500,
+    "kind": "measured",
+    "measured": 2245,
+    "from": "step 8c 2,245 (bun bench/gates/bytes.ts): the lower of the ceiling (18,300) and the measurement plus 10%",
+    "headroom": 0.1,
     "basis": "family order: the largest spiked /model entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/treemap": {
@@ -1298,6 +1310,22 @@
     "from": "step 8c 35,345 (bun bench/gates/bytes.ts)",
     "headroom": 0.1,
     "fixture": "bench/fixtures/gitgraph-mermaid.ts"
+   },
+   "timeline page, draw only": {
+    "budget": 22000,
+    "kind": "measured",
+    "measured": 19936,
+    "from": "step 8c 19,936 (bun bench/gates/bytes.ts)",
+    "headroom": 0.1,
+    "fixture": "bench/fixtures/timeline-draw.ts"
+   },
+   "timeline page, from Mermaid": {
+    "budget": 35500,
+    "kind": "measured",
+    "measured": 32248,
+    "from": "step 8c 32,248 (bun bench/gates/bytes.ts)",
+    "headroom": 0.1,
+    "fixture": "bench/fixtures/timeline-mermaid.ts"
    },
    "morph page, bars to pie": {
     "budget": 42500,

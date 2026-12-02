@@ -537,3 +537,16 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   The narrow form is a rail, as `git log --graph` prints it: a row per commit, branch names at their tips, and
   `parallelCommits` shares columns in the wide form only.
 - The kit gained `titles`: Mermaid's `title`, `accTitle` and `accDescr` lines, for the order types still to come.
+- Timeline (289 of its 300 row): every law, the corpus law 14 of 14, and the same parts as today's reader on 14 of
+  14 (`parity-timeline.ts`: each period with its section's name and events, the title, the direction). By intent a
+  `<br>` is a line break (`\n`) in the model with the spaces around it dropped, and `disableMulticolor` is read
+  and not kept: colours are the look's, a section's categorical colour on it and its periods, each period its own
+  when there are no sections. The model is flat: `sections` (groups) and `periods` in order, each naming its
+  section. Periods are track lines; every period and event box takes one width (the widest words, from 10 em to
+  the look's label wrap), so a long event wraps rather than widening its period. The narrow form runs down with a
+  section's name across the row before its periods. A section with no periods is `omitted` (the lint) and not
+  drawn. The audit (`bun bench/audit/audit.ts --corpus timeline`) is clean at 768 and 1440 and 13 of 14 at 390:
+  #3's `Britain.Some` breaks at its full stop (the builtin text's break-after rule), which the audit counts as a
+  lost word.
+- The kit gained `measurer`, `heading` (the title and the y under it) and `front` (a writer's title, description,
+  `config` and the layout less a direction the header holds), shared by gitGraph and timeline.

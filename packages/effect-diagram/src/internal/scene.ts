@@ -593,7 +593,8 @@ export const overlay = (scene: Scene.Scene, marks: ReadonlyArray<Mark>): Scene.S
   marks: [...scene.marks, ...marks]
 })
 
-const move = (m: Mark, dx: number, dy: number): Mark => {
+/** A mark moved by dx, dy: through its transform when it has one, else its geometry. */
+export const move = (m: Mark, dx: number, dy: number): Mark => {
   if (m.transform !== undefined) return { ...m, transform: times([1, 0, 0, 1, dx, dy], m.transform) }
   switch (m._tag) {
     case "Ellipse":

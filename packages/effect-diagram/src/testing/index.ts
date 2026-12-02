@@ -26,7 +26,7 @@ import * as Check from "../internal/check.ts"
 import * as Keys from "../internal/keys.ts"
 import * as PlainPatch from "../internal/patch.ts"
 import * as Run from "../internal/run.ts"
-import type * as Look from "../Look.ts"
+import * as Look from "../Look.ts"
 import * as Part from "../Part.ts"
 import * as Patch from "../Patch.ts"
 import * as Problem from "../Problem.ts"
@@ -189,7 +189,7 @@ export const drawTotal = <M, E>(
       try {
         const out = Run.toEnd(
           diagram.drawing(model, {
-            look: options?.look ?? { name: "standard" },
+            look: options?.look ?? Look.standard,
             width,
             measure,
             settings: {},

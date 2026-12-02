@@ -640,12 +640,16 @@
     "file": "src/types/flowchart/mermaid.ts",
     "budget": 52700,
     "kind": "estimated",
+    "measured": 48059,
+    "measuredAt": "step 7, bun bench/gates/bytes.ts at 6bcf993b: the lower of the ceiling and 48,059 plus 10% (52,900) is the ceiling",
     "basis": "family graphs: the largest spiked /mermaid entry among flowchart, gantt, pie, sequence, xychart, plus 10% (the grid family's row); a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/flowchart/model": {
     "file": "src/types/flowchart/model.ts",
-    "budget": 18500,
+    "budget": 3500,
     "kind": "estimated",
+    "measured": 3131,
+    "measuredAt": "step 7, bun bench/gates/bytes.ts at 6bcf993b: the lower of the ceiling (18,500) and 3,131 plus 10% is 3,500",
     "basis": "family graphs: the largest spiked /model entry among flowchart, gantt, pie, sequence, xychart, plus 10% (the grid family's row); a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/gantt": {

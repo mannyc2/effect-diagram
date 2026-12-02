@@ -16,6 +16,8 @@ dist/Look.d.ts
 dist/Look.js
 dist/Mermaid.d.ts
 dist/Mermaid.js
+dist/Motion.d.ts
+dist/Motion.js
 dist/Part.d.ts
 dist/Part.js
 dist/Patch.d.ts
@@ -64,6 +66,8 @@ dist/internal/lines.d.ts
 dist/internal/lines.js
 dist/internal/look.d.ts
 dist/internal/look.js
+dist/internal/motion.d.ts
+dist/internal/motion.js
 dist/internal/patch.d.ts
 dist/internal/patch.js
 dist/internal/pipeline.d.ts

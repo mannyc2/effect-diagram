@@ -76,6 +76,9 @@ const best_2: <Out>(runs: ReadonlyArray<Plain.Run<Out>>, score: (out: Out) => nu
 // @public
 const best_3: (engines: ReadonlyArray<Engine>, score?: (placed: Placed) => number) => Engine;
 
+// @public (undocumented)
+const between: (from: Scene_2.Scene, to: Scene_2.Scene, options?: TransitionOptions) => Transition;
+
 // @public
 interface Block<M> {
     // (undocumented)
@@ -134,6 +137,12 @@ interface Box_2 {
 // @public (undocumented)
 class Budget extends /*#__PURE__*/ Budget_base {
 }
+
+// @public
+const build: (scene: Scene_2.Scene, options?: {
+    readonly order?: ReadonlyArray<string> | undefined;
+    readonly step?: number | undefined;
+}) => Timeline;
 
 // @public
 const builtin: Table;
@@ -1314,6 +1323,12 @@ const frame: (scene: Scene_3, ids: ReadonlyArray<string>, padding?: number) => {
     readonly height: number;
 };
 
+// @public
+const frames_2: (timeline: Timeline, options?: {
+    readonly fps?: number | undefined;
+    readonly paced?: boolean | undefined;
+}) => Stream.Stream<Scene_2.Scene>;
+
 // @public (undocumented)
 const fromIdPointer: <M, E>(diagram: Diagram_2.Diagram<M, E>) => (model: M, pointer: string) => Option_2.Option<string>;
 
@@ -1484,6 +1499,7 @@ declare namespace index {
         Layout_3 as Layout,
         Look_4 as Look,
         Mermaid_2 as Mermaid,
+        Motion_3 as Motion,
         Part_3 as Part,
         Patch_5 as Patch,
         Problem_4 as Problem,
@@ -1664,6 +1680,9 @@ declare namespace Layout_3 {
 const length_2: (outline: Outline) => number;
 
 // @public
+const lerp: (a: number, b: number, t: number) => number;
+
+// @public
 interface Limits {
     // (undocumented)
     readonly maxParts: number;
@@ -1695,6 +1714,25 @@ interface Lint<in M> {
 // @public
 const lint: (scene: Scene_3) => ReadonlyArray<Problem_2.Problem>;
 
+// @public
+const live: (first?: ReadonlyArray<Step>) => Effect.Effect<{
+    readonly append: (steps: ReadonlyArray<Step>) => Effect.Effect<void>;
+    readonly interrupt: (steps: ReadonlyArray<Step>) => Effect.Effect<void>;
+    readonly close: Effect.Effect<void>;
+    readonly frames: Stream.Stream<Scene_2.Scene>;
+    readonly events: Stream.Stream<LiveEvent>;
+}>;
+
+// @public
+interface LiveEvent {
+    readonly interrupted?: boolean | undefined;
+    readonly step: number;
+    // (undocumented)
+    readonly _tag: "Started" | "Arrived" | "Finished";
+    // (undocumented)
+    readonly time: number;
+}
+
 declare namespace Look {
     export {
         TypeStep,
@@ -1705,7 +1743,7 @@ declare namespace Look {
         MarkerDef,
         Style,
         Rule,
-        Motion,
+        Motion_2 as Motion,
         Look_3 as Look,
         Override,
         Scheme,
@@ -1737,7 +1775,7 @@ interface Look_3 {
     // (undocumented)
     readonly metrics: Metrics;
     // (undocumented)
-    readonly motion: Motion;
+    readonly motion: Motion_2;
     // (undocumented)
     readonly name: string;
     // (undocumented)
@@ -1759,7 +1797,7 @@ declare namespace Look_4 {
         MarkerDef,
         Style,
         Rule,
-        Motion,
+        Motion_2 as Motion,
         Look_3 as Look,
         Override,
         Scheme,
@@ -1833,6 +1871,9 @@ const MarkerDef: Schema.Struct<{
 
 // @public (undocumented)
 type MarkerDef = typeof MarkerDef.Type;
+
+// @public
+type Match = "id" | "part" | "key" | "row" | "near";
 
 // @public
 type Matrix = readonly [a: number, b: number, c: number, d: number, e: number, f: number];
@@ -2398,12 +2439,56 @@ const Model: Schema.Struct<{
     }>>>;
 }>;
 
+declare namespace Motion {
+    export {
+        Match,
+        Transition,
+        TransitionOptions,
+        lerp,
+        between,
+        Spring,
+        spring,
+        Start,
+        Step,
+        Timeline,
+        timeline,
+        LiveEvent,
+        live,
+        build,
+        play,
+        frames_2 as frames,
+        reduced
+    }
+}
+
 // @public
-interface Motion {
+interface Motion_2 {
     // (undocumented)
     readonly duration: number;
     // (undocumented)
     readonly easing: "linear" | "ease" | "ease-in-out" | "spring";
+}
+
+declare namespace Motion_3 {
+    export {
+        Match,
+        Transition,
+        TransitionOptions,
+        lerp,
+        between,
+        Spring,
+        spring,
+        Start,
+        Step,
+        Timeline,
+        timeline,
+        LiveEvent,
+        live,
+        build,
+        play,
+        frames_2 as frames,
+        reduced
+    }
 }
 
 // @public
@@ -2796,6 +2881,9 @@ interface Placement {
     readonly y: number;
 }
 
+// @public
+const play: <E, R>(timeline: Timeline, times: Stream.Stream<number, E, R>) => Stream.Stream<Scene_2.Scene, E, R>;
+
 // @public (undocumented)
 interface Point {
     // (undocumented)
@@ -2958,6 +3046,16 @@ interface Rect extends Base {
     // (undocumented)
     readonly y: number;
 }
+
+// @public
+const reduced: {
+    (transition: Transition, options?: {
+        readonly fade?: number | undefined;
+    }): Transition;
+    (timeline: Timeline, options?: {
+        readonly fade?: number | undefined;
+    }): Timeline;
+};
 
 // @public
 const ReducerConcat: Reducer.Reducer<Patch_4>;
@@ -3818,7 +3916,79 @@ type Span_2 = {
 };
 
 // @public
+interface Spring {
+    // (undocumented)
+    readonly damping: number;
+    // (undocumented)
+    readonly frequency: number;
+    // (undocumented)
+    readonly target: number;
+    // (undocumented)
+    readonly value: number;
+    // (undocumented)
+    readonly velocity: number;
+}
+
+// @public
+const spring: (state: Spring, dt: number, rest?: number) => Spring & {
+    readonly settled: boolean;
+};
+
+// @public
 const standard: Look_3;
+
+// @public
+type Start = {
+    readonly _tag: "After";
+} | {
+    readonly _tag: "At";
+    readonly time: number;
+} | {
+    readonly _tag: "Cue";
+    readonly word: string;
+};
+
+// @public
+type Step = {
+    readonly start?: Start | undefined;
+} & ({
+    readonly _tag: "Show";
+    readonly scene: Scene_2.Scene;
+    readonly transition?: TransitionOptions | undefined;
+}
+/** Parts appear on the layout already drawn; lines grow from their start (`Scene.trim`). */
+| {
+    readonly _tag: "Reveal";
+    readonly parts: ReadonlyArray<string>;
+    readonly duration: number;
+} | {
+    readonly _tag: "Hold";
+    readonly duration: number;
+} | {
+    readonly _tag: "Camera";
+    readonly frame: ReadonlyArray<string>;
+    readonly duration: number;
+}
+/**
+* A mark (the character) moving at even speed (R-CHAR-08) through named scene points, along any outline (a drawn
+* line's, `Scene.outline`) or over `Scene.surfaces`; `from` and `to` trim the path to shares of its length.
+*/
+| {
+    readonly _tag: "Along";
+    readonly mark: string;
+    readonly through: ReadonlyArray<string> | Scene_2.Outline;
+    readonly from?: number | undefined;
+    readonly to?: number | undefined;
+    readonly duration: number;
+}
+/** Marks the caller draws over the scene; `reduced` is their form for less motion (R-CHAR-36). */
+| {
+    readonly _tag: "Overlay";
+    readonly id: string;
+    readonly at: (t: number) => ReadonlyArray<Scene_2.Mark>;
+    readonly reduced?: ((t: number) => ReadonlyArray<Scene_2.Mark>) | undefined;
+    readonly duration: number;
+});
 
 // @public
 const Style: Schema.Struct<{
@@ -4038,6 +4208,23 @@ const ticks: (scale: Scale_3, options: {
     readonly problems: ReadonlyArray<Problem_2.Problem>;
 };
 
+// @public (undocumented)
+interface Timeline {
+    readonly at: (time: number) => Scene_2.Scene;
+    // (undocumented)
+    readonly duration: number;
+    // (undocumented)
+    readonly steps: ReadonlyArray<Step>;
+}
+
+// @public
+const timeline: (steps: ReadonlyArray<Step>, options?: {
+    readonly narration?: ReadonlyArray<{
+        readonly word: string;
+        readonly time: number;
+    }> | undefined;
+}) => Timeline;
+
 // @public
 const tint: (look: Look_3, css: string) => {
     readonly swatch: Scene_2.Swatch;
@@ -4093,6 +4280,31 @@ interface Tracks {
     readonly x: ReadonlyArray<string>;
     // (undocumented)
     readonly y: ReadonlyArray<string>;
+}
+
+// @public (undocumented)
+interface Transition {
+    readonly at: (t: number) => Scene_2.Scene;
+    // (undocumented)
+    readonly duration: number;
+    // (undocumented)
+    readonly from: Scene_2.Scene;
+    // (undocumented)
+    readonly to: Scene_2.Scene;
+}
+
+// @public (undocumented)
+interface TransitionOptions {
+    // (undocumented)
+    readonly duration?: number | undefined;
+    // (undocumented)
+    readonly easing?: "linear" | "ease" | "ease-in-out" | "spring" | undefined;
+    readonly match?: ReadonlyArray<Match> | undefined;
+    readonly splits?: ReadonlyArray<{
+        readonly whole: string;
+        readonly pieces: ReadonlyArray<string>;
+    }> | undefined;
+    readonly stagger?: number | undefined;
 }
 
 // @public (undocumented)

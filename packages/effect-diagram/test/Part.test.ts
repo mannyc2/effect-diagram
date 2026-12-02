@@ -80,6 +80,22 @@ describe("Part.acyclic", () => {
     expect(cycles).toHaveLength(1)
     expect(cycles[0]?.message).toMatch(/a/)
   })
+
+  it("reports every loop once, each at the part that closes it (Graph.findCycle gives one witness)", () => {
+    const groups = [
+      { id: "a", parent: "b" },
+      { id: "b", parent: "a" },
+      { id: "c", parent: "d" },
+      { id: "d", parent: "e" },
+      { id: "e", parent: "c" },
+      { id: "f", parent: "a" }
+    ]
+    const cycles = Diagram.problems(Toy)({ nodes: [], edges: [], groups }).filter((p) => p.code === "cycle")
+    expect(cycles.map((p) => [p.at, p.related, p.fix?.[0]?.path])).toEqual([
+      ["/groups/b/parent", ["a", "b"], "/groups/b/parent"],
+      ["/groups/e/parent", ["c", "d", "e"], "/groups/e/parent"]
+    ])
+  })
 })
 
 describe("Part.select", () => {

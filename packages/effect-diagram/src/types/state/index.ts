@@ -25,18 +25,8 @@ export const StateDiagram = /*#__PURE__*/ (() =>
       use: "The states a thing can be in and the events that move it between them; nested and concurrent states.",
       avoid: "Steps of a process that runs once (use flowchart); messages between actors (use sequence).",
       example: {
-        states: [
-          { id: "start", kind: "start" },
-          { id: "Idle" },
-          { id: "Busy", label: "Working" },
-          { id: "end", kind: "end" }
-        ],
-        transitions: [
-          { from: "start", to: "Idle" },
-          { from: "Idle", to: "Busy", label: "job" },
-          { from: "Busy", to: "Idle", label: "done" },
-          { from: "Idle", to: "end" }
-        ]
+        states: [{ id: "start", kind: "start" }, { id: "Idle" }, { id: "Busy", label: "Working" }],
+        transitions: [{ from: "start", to: "Idle" }, { from: "Idle", to: "Busy", label: "job" }]
       }
     }
   }))()

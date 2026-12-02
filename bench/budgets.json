@@ -1041,15 +1041,35 @@
    },
    "./types/state": {
     "file": "src/types/state/index.ts",
-    "budget": 60500,
+    "budget": 38300,
     "kind": "estimated",
+    "measured": 34750,
+    "measuredAt": "step 8a, bun bench/gates/bytes.ts at 0458aa0b: the lower of the ceiling (38,300) and 34,750 plus 10% is the ceiling",
     "basis": "family graphs: the largest spiked index entry among flowchart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/state/draw": {
     "file": "src/types/state/draw.ts",
-    "budget": 48200,
+    "budget": 34200,
     "kind": "estimated",
+    "measured": 31049,
+    "measuredAt": "step 8a, bun bench/gates/bytes.ts at 0458aa0b: the lower of the ceiling (34,200) and 31,049 plus 10% is the ceiling",
     "basis": "family graphs: the largest spiked /draw entry among flowchart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/state/mermaid": {
+    "file": "src/types/state/mermaid.ts",
+    "budget": 52100,
+    "kind": "estimated",
+    "measured": 47442,
+    "measuredAt": "step 8a, bun bench/gates/bytes.ts at 0458aa0b: the lower of the ceiling (52,100) and 47,442 plus 10% is the ceiling",
+    "basis": "family graphs: the largest spiked /mermaid entry among flowchart, gantt, pie, sequence, xychart, plus 10% (the grid family's row); a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/state/model": {
+    "file": "src/types/state/model.ts",
+    "budget": 3300,
+    "kind": "estimated",
+    "measured": 2918,
+    "measuredAt": "step 8a, bun bench/gates/bytes.ts at 0458aa0b: the lower of the ceiling (3,300) and 2,918 plus 10% is the ceiling",
+    "basis": "family graphs: the largest spiked /model entry among flowchart, gantt, pie, sequence, xychart, plus 10% (the grid family's row); a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/swimlane": {
     "file": "src/types/swimlane/index.ts",

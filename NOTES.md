@@ -562,3 +562,54 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   0.668 (bun) and 0.337 (node). In a fresh process after a flowchart, the class fixture's first read still takes
   2.5 ms against 0.23 warm: its patterns, its reader's first run and `\p{L}` expressions (0.06 ms each to compile),
   and the class model's Schema compiled by `Check.inspect`; warm, Svg.write is 35% of a call and the scene lint 17%.
+- Later in the step (0458aa0b) class took the shared reader and kit helpers below: 526 code lines (mermaid.ts 349,
+  draw.ts 104), parity unchanged.
+
+### Kit changes after class
+
+- 3d24960c: an author's `spacing` is held between 0 and 1,000 px. State's generated models (the laws' seed 1) gave
+  `spacing.node` -1.8e308 and the layered sums went NaN (drawTotal). Flowchart and class never drew such a model.
+- 8ef64f5c: a title widens the scene to hold it. State #19 and #20 put accTitle's title over a 126 px chain, past the
+  canvas: r11's dark contrast 1.08 and 3 clipped texts.
+- 0458aa0b: graph.ts `Spec.problems` (a type's own, listed first; each type wrapped `Run.map` for them), `forms` (tall,
+  wide, narrow) and `engines` (layered, grid, manual); reader.ts `fail`, `header`, `direction`, `looks` (`classDef`
+  and `style` as look rules on a collection) and `front` (the front matter a graph's lines don't carry).
+- Bytes over the three: no barrel change (83,583); the flowchart page from Mermaid's Effect inside 43,760 to 43,770
+  of 43,800 (43,787 between), draw only 42,242 to 42,284.
+
+### state
+
+- Four modules: model.ts 35, draw.ts 64, index.ts 18, mermaid.ts 292: 409 of the type's 410. A state has a `kind`
+  (start, end, choice, fork, join, region; none for a plain state), a `parent` (acyclic), a label and details, a
+  class and a link; a transition `from` and `to` with a label; a note `for` a state on a `side`, or alone. A
+  composite's direction is a `Group` layout rule.
+- Reader: what the module's doc lists. A state belongs to the last composite whose lines name it; `[*]` is its
+  scope's `<id>_start` or `<id>_end`; regions are `divider-id-<n>`, numbered as Mermaid numbers them, the trailing
+  ones in the order their composites open, an empty one dropped. A composite reads top to bottom unless its lines
+  say otherwise and keeps a direction only where it differs from what holds it (today's rule). `class` and `click`
+  lines change states other lines name; `%%` ends a line. Lossy: `hide empty description`, `scale`, click
+  callbacks, tooltips and targets.
+- The step gate, linear reading: `bun $S/linear.ts` (Mermaid.read with the part budget raised; the 1,903-transition
+  text holds 3,807 parts, over the default 2,000, so by default it fails at once `TooLarge`), median of 3, load 1.9:
+  flat chains of 112, 212, 412, 812, 1,903, 3,806 and 7,612 transitions read in 0.6, 0.8, 1.4, 2.2, 5.1, 9.3 and
+  17.8 ms (2.3-2.8 µs a transition from 812 on); nested composites, 73 to 2,800 deep, in 0.5, 0.7, 1.7, 3.8, 9.9
+  and 21.1 ms. Today's reader on the same texts (`bun $S/linear.ts today`): 13.4, 59.0, 401 and 3,719 ms to 812
+  transitions, 36.5, 216 and 1,253 ms to 278 composites; r4's figure for 1,903 is 45.5 s. State.test.ts reads the
+  1,903 under 2 s.
+- Parity, `bun $S/parity.ts state state`: read 22 of 22, read back equal 22, parts equal to today's 20. On purpose:
+  #19 and #20, accTitle is the title (as flowchart's). Ten more texts (`bun $S/cmp.ts State state state
+  $S/state-cases.json`: nested regions, an empty trailing region, directions at three depths, comments, notes,
+  kinds) read as today's does and read back.
+- Width, `bun $S/draw-all.ts state state <out> 390,768,1440`: 66 drawings; one wider than its room: #16 at 390
+  (three concurrent regions side by side, the narrow form, 59 px over), reported `form-changed` and `scrolls`.
+  Today's draws it 1,044 px wide at every width, with no warning.
+- r11's audit (`bun bench/audit/audit.ts --out <dir> --corpus state`, load 2.6-2.9): clean at 390 for 21 of 22 (#16),
+  at 768 and 1440 for 22; 0 text under 4.5:1 and 0 lines under 3:1 in every scheme; the four faces 0 overflow and 0
+  overlap; Geist 0 overflow, overlap or clipping (3 clipped and dark text at 1.08 before 8ef64f5c).
+- Laws pass (after 3d24960c); the corpus law holds on 22.
+- Bytes (`bun bench/gates/bytes.ts` at 0458aa0b): index 34,750 of 38,300, /draw 31,049 of 34,200, /mermaid 47,442 of
+  52,100, /model 2,918 of 3,300 (the estimated rows lowered to their measurement plus 10%; /mermaid stays at its
+  ceiling).
+- typeDraw through the probe (fixture state-docs.json#19; load 2.6): 0.387 ms (gate 0.66). `ab`, `bun bench/ab.ts
+  --rounds 5 --only typeDraw,firstDraw --types state` (loads 2.3-2.7): first call 1.001, warm 1.053, both over;
+  early calls 0.908; firstDraw 0.656 (bun) and 0.332 (node). Open, as class's.

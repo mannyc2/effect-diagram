@@ -7,7 +7,8 @@
  * - `drawTotal`: drawing never throws, for any valid model and for salvaged and prefix-streamed input.
  * - `roundTrip`: decode then encode is stable for every codec (Mermaid, line form, data formats).
  * - `patchInverse`: applying a diff then its inverse gives back the model.
- * - `corpus`: every Mermaid corpus example of a type reads, writes and reads back equal, and draws.
+ * - `corpus`: every one of the 522 Mermaid corpus examples of a type reads, writes and reads back equal, and
+ *   draws. Fidelity per type is a budget (j1: the four designs hold 30-42 of 55 hard-type examples).
  *
  * Step 2 builds the first three, `arbitrary` and the fixed measure, and step 6 `corpus` and the line form's round
  * trip in `laws`; `fitSound`, `layoutHonest`, `contrast` and `geometry` come with the steps that build what they
@@ -304,7 +305,7 @@ export const patchInverse = <M, E>(diagram: Diagram.Diagram<M, E>, options?: Law
     return { law: "patchInverse", ok: true }
   }).pipe(Effect.catch((e) => Effect.succeed(failed("patchInverse", undefined, thrown(e)))))
 
-/** Every law for a type: its JSON codec is the round trip until its text codecs land. */
+/** Every law for a type, with the line form as its round trip; `corpus` runs apart, on the type's Mermaid examples. */
 export const laws = <M, E>(
   diagram: Diagram.Diagram<M, E>,
   options?: LawOptions

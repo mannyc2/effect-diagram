@@ -477,6 +477,99 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   After it, `bun bench/plant.ts` at dd866a89 (load 2.69-3.45): baseline ready ok in 20.1 s, 17 of 17 plants failed
   their gate, ready ok again in 17.7 s after the reset.
 
+## Step 8d: Trees
+
+- The scripts and outputs below are in the lane's scratch folder, `$S`:
+  /private/tmp/claude-501/-Users-cjpher-Documents-effect-diagram/3ac98837-bea6-4086-bc6f-dac56a85d932/scratchpad/lane8d.
+- `Layout.tree` (engines/tree.ts, 142 code lines; FRICTION for ./Layout and the barrel): parents from the first line
+  into each node that closes no loop, roots in `Order`; LR and RL a tidy tree, each parent centred on its children,
+  a `Port` rule's `from` side on a line growing that branch against the flow (a mind map's two sides); TB and BT an
+  indented outline in preorder with trunk-and-elbow routes (a tree view's rows). Not in `Compose.builtins` or the
+  trusted set, so a graph page that does not ask for it never loads it (flowchart's draw page +1 B).
+- extrapolate.py, read-only, on step 7's input (`$S/extrap/measured-step7.json`, reproducing step 7's output) with
+  mindmap set to 165 and 160 (complete, no coverage scaling) and the engines estimate's tree measured at 142
+  (`$S/extrap/step8d.md`): the trees family's pooled ratios are 0.45 (type) and 1.68 (reader); types and readers
+  move from 19,672 to 20,425 lines (band 11,060-44,899) and the package point from 33,413 to 34,158 (band
+  22,941-61,712). It estimates treeView at 116 + 504, ishikawa 155 + 254 and treemap 192 + 406, against rows of 370,
+  350 and 460. The reader ratio rests on mindmap alone, whose reader today is 95 lines on the shared Outline and
+  Tokenizer readers the map counts apart, while the new one holds its writer too; the rows are not raised on it.
+  Each type's row is reset by its measurement (the lower of the row and the measurement plus 10%): treeView 370 ->
+  300 (267 lines); mindmap 325, ishikawa 349 and treemap 483 keep 340, 350 and 460, the family 1,424 of 1,450.
+- Mind map: nodes are a flat collection with `parent` (acyclic), so every idea is a part; shapes are Mermaid's six,
+  and no shape draws a branch as a pill and a leaf as its words. Two forms: `two-sided` (LR, each root's branches
+  split between its sides by their leaves, the later half on the `before` side by `Port` rules on their lines,
+  which an author's own rule on a line overrides; spacing 10 and 28, laid out once) and `down` (TB, an outline). The
+  look is neutral: the root in the accent tint at heading size, no categorical branch colours (today's are
+  per-branch); a node's `depth` is in the element, so `where: { depth: { is: 1 } }` styles the first branches. An
+  icon is kept and written back, not drawn (`omitted`, info). Lines are keyed `lines/<id>` (the child's id) so a
+  `Port` or look rule can name one; their marks report as the child node's part.
+- Mind map, reading: ids are Mermaid's id or the words made a part id (letters, digits, `_`, `.`, `-`; a repeat
+  `_2`), the words kept as the label when they differ, where today keys a node by its place; `#quot;` is read as a
+  quote; a markdown string keeps its lines; `config.mindmap.maxNodeWidth` sets where words wrap; a second root is
+  refused, as Mermaid refuses it. The corpus 13/13 reads, writes and reads back equal, with parts equal to today's
+  (`$S/parity-mindmap.ts`). Widths 390/768/1440 (`$S/draw-all.ts`): 0 wider than room, 0 overlaps; `down` at 390
+  and 768 on the docs example (two-sided needs 1,013 px), `two-sided` at 1440. `bun bench/audit/audit.ts --corpus
+  mindmap`: clean 13/13 at each width, 0 contrast failures, 0 overflow.
+- Tree view: entries are a flat collection with `parent` (acyclic), `kind` (absent, a file), `icon`, `class` and
+  `note`. One form, `rows`: the kit on the tree engine's outline (spacing 3 and 20, laid out once), each entry its
+  words with no outline, a guide from each directory down to its entries, directories at weight 600 and a
+  `highlight` entry in the accent tint by built-in look rules (a pill, where today tints the whole row), notes muted
+  in a column after the widest name. Guides are keyed `lines/<id>` and report as the entry they lead to. Icons are
+  kept, not drawn (`omitted`, info), where today draws a folder or file glyph or the page's icon.
+- Tree view, reading: the indented form and the box-drawing form (`├──`, `└──`, `│`, as Mermaid rewrites it: four
+  spaces a level, the level by the first branch's column); a name bare or quoted, a closing slash for a directory,
+  `:::class`, `icon(...)` (`icon(none)` is none) and `## note`; `title`, `accTitle:` and `accDescr:` before the first
+  entry, which today reads and drops. Ids are the name made a part id, a repeat `_2`, the name kept when it
+  differs, where today keys an entry by its path of names. The front matter's icon settings (`showIcons`,
+  `defaultIconPack`, `filenameIcons`, `extensionIcons`) are said `lossy`: today works them into each entry's icon,
+  which nothing here draws; the corpus's three such inputs (#5, #6, #8) are its only part differences from today's
+  (10 of 13 equal, `$S/parity-treeview.ts`). An `icon(...)` is kept as written, where today prefixes a bare name
+  with the default pack. The corpus 13/13 reads, writes and reads back equal. Widths (`$S/draw-all.ts`): every input
+  in `rows` at 390, 768 and 1440 with no scaling, 0 wider than room, 0 overlaps; the audit clean at each width, 0
+  contrast failures.
+- Ishikawa: the effect a field, its causes a flat collection with `parent` (acyclic); a cause with no parent is a
+  category. Two forms: `fish`, Pele's geometry as today draws it (the spine to the effect's head, the categories on
+  bones slanted 1 in 2 in pairs leftward, above and below by turns, a cause a twig off its parent's, the twigs
+  turning at each level, causes below the first level muted; categories boxed, the head a pill in the accent tint),
+  and `list`, the kit on the tree engine's outline with the effect first and categories bold. A model that names an
+  engine (`layout.engine`) is drawn as the list on it. The fish draws its own marks (Rect, Path, Text) and honours no
+  layout rule. Today's list form is the same outline.
+- Ishikawa, reading: `ishikawa` or `ishikawa-beta` (any case), the effect on the first line, every later line a
+  cause nested by its indent from the first cause; ids are the words made a part id, a repeat `_2`, the words kept
+  as the label when they differ. The corpus 1/1 reads, writes and reads back equal, parts equal to today's
+  (`$S/parity-ishikawa.ts`). Widths: `fish` at 768 and 1440 (724 px), `list` at 390; 0 wider than room, 0 overlaps;
+  the audit clean at each width, 0 contrast failures.
+- Treemap: nodes a flat collection with `parent` (acyclic) and `value`; a node with nodes in it is a section, as
+  large as they are together (its own value unused, and the writer says so `lossy`); `showValues`, `valueFormat`
+  (today's subset of d3's specifier) and `width` and `height` (integers, 10 to 4000) beside them. One form,
+  `squarified`: the type draws its own marks, no engine and no kit, so its entries weigh a third of the other
+  three's (index 10,821 B). Today's squarify and insets (headers 28 and 18 px, gap and inset by crowding), a
+  section headed by its name (caption, 600) and value (muted), a leaf's name wrapped in its box at body size, else
+  caption size, then cut (`overflow`), its value under it where it fits. Each top-level branch takes a categorical
+  colour as `Look.tint`'s wash under a `tint-<hash>` token in the scene's palette, so text and text2 keep 4.5:1 on
+  it; sections are subtle or muted by depth with a border. Today fills leaves with the full series colour and
+  picks white or dark words on it. A class's own colours are drawn as given, its words in its `color:` or by
+  contrast. A node with no area and a name with no room are `omitted` (info).
+- Treemap, reading: `treemap-beta` or `treemap`, a node a line in the nearest section above it indented less,
+  quoted in `"` or `'`, `: n` or `, n` (commas dropped, as today), `:::class`; `classDef` as a look rule on the
+  class (fill, stroke, stroke-width, color, stroke-dasharray, opacity, font-weight; the rest `lossy`, where today
+  keeps every declaration and draws `font-size`); `title`, `accTitle:` and `accDescr:` (a line or a block); front
+  matter's `config.treemap` `valueFormat`, `showValues`, `nodeWidth` and `nodeHeight` (ten times, as today), the rest
+  `lossy` where today drops it unsaid (#4's theme, #5's diagramPadding). Ids are the name made a part id, a repeat
+  `_2`, where today keys a node by its place. The writer puts a rule as a `classDef` line when its CSS reads back
+  as the same style and every rule after it does too, the rest in front matter's `look:`. The corpus 8/8 reads,
+  writes and reads back equal, parts equal to today's 8 of 8 (`$S/parity-treemap.ts`). Widths 390/768/1440: 0
+  wider than room, 0 overlaps, no problem; the audit clean 8/8 at each width, 4 texts under 4.5:1, all #2's
+  author's own `color:blue` on `fill:red` (2.15:1), which today draws the same.
+- Found on the way, not changed (shared; the lead's): `Diagram.Context.look` says the model's `look` is merged, but
+  `Pipeline.prepare` passes `options.look` alone, so rules a model carries are not drawn: flowchart's `classDef`
+  and `style` read into the model draw nothing (`classDef hot fill:#f96` with `class a hot` draws `nodes/a` in
+  surface). Treemap merges `model.look` itself in one line, to draw its classes as today does; the line goes when
+  the pipeline merges. And `Mermaid.write` writes an empty front matter (`---`, `{}`, `---`) when a grammar's
+  `writeFront` returns only undefined values, as flowchart's and treemap's do for a look all in `classDef` lines.
+- Writers of the tree view and Ishikawa say `lossy` for each id the text cannot carry (Mermaid's syntax for them has
+  no ids, and the reader makes ids from words): `Mermaid.write`'s check re-reads for errors, not for the model.
+
 ## Step 9: Motion
 
 - Motion.ts (the declared module, plus `lerp`) on internal/motion.ts, the plain core; internal/scene.ts exports

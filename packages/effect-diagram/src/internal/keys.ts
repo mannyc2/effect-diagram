@@ -1,0 +1,184 @@
+/**
+ * The plain half of `Part`: element keys, JSON Pointer tokens, the selector test, deep equality and the nearest id,
+ * with no Schema and no Effect, so Schema-free drawings, drags and plain patches key parts the way the catalog does.
+ */
+import type * as Part from "../Part.ts"
+
+/** A collection as plain code needs it: its key, its id field, and an edge's two end fields when it has both. */
+export interface Coll {
+  readonly key: string
+  readonly id: string
+  readonly ends?: readonly [from: string, to: string] | undefined
+}
+
+export type Rec = { readonly [key: string]: unknown }
+
+export const isRec = (u: unknown): u is Rec => typeof u === "object" && u !== null && !Array.isArray(u)
+
+const cache = /*#__PURE__*/ new WeakMap<Part.Catalog, ReadonlyArray<Coll>>()
+
+/** A catalog's collections with their end fields: the `end: "from"` and `end: "to"` sites on an element's own fields. */
+export const collsOf = (catalog: Part.Catalog): ReadonlyArray<Coll> => {
+  const known = cache.get(catalog)
+  if (known !== undefined) return known
+  const out = catalog.collections.map((c): Coll => {
+    const end = (which: "from" | "to") =>
+      catalog.refs.find((r) => r.from === c.key && r.end === which && r.at.length === 1)?.at[0]
+    const from = end("from")
+    const to = end("to")
+    return { key: c.key, id: c.id, ends: from !== undefined && to !== undefined ? [from, to] : undefined }
+  })
+  cache.set(catalog, out)
+  return out
+}
+
+/** Each element's key: its id; else `from->to` when both ends are set (`#2` for a repeat); else `#index`. */
+export const keysOf = (elements: ReadonlyArray<unknown>, coll: Coll): Array<string> => {
+  const out = new Array<string>(elements.length)
+  const seen = new Map<string, number>()
+  for (let i = 0; i < elements.length; i++) {
+    const e = elements[i]
+    const id = isRec(e) ? e[coll.id] : undefined
+    const from = isRec(e) && coll.ends !== undefined ? e[coll.ends[0]] : undefined
+    const to = isRec(e) && coll.ends !== undefined ? e[coll.ends[1]] : undefined
+    if (typeof id === "string") out[i] = id
+    else if (typeof from === "string" && typeof to === "string") {
+      const base = `${from}->${to}`
+      const n = (seen.get(base) ?? 0) + 1
+      seen.set(base, n)
+      out[i] = n === 1 ? base : `${base}#${n}`
+    } else out[i] = `#${i}`
+  }
+  return out
+}
+
+export const escape = (token: string): string => token.replace(/~/g, "~0").replace(/\//g, "~1")
+
+export const tokens = (pointer: string): Array<string> =>
+  pointer === "" ? [] : pointer.slice(1).split("/").map((t) => t.replace(/~1/g, "/").replace(/~0/g, "~"))
+
+export const pointer = (parts: ReadonlyArray<string | number>): string =>
+  parts.map((p) => "/" + escape(String(p))).join("")
+
+/**
+ * The index path of an id-pointer against `doc`. Ids win: a token that is a part's key is that part, a number or `-`
+ * that is no key is an index. A path outside the collections is returned as it is; undefined when a part is missing.
+ */
+export const resolvePath = (colls: ReadonlyArray<Coll>, doc: unknown, path: string): string | undefined => {
+  const t = tokens(path)
+  const coll = colls.find((c) => c.key === t[0])
+  const elements = isRec(doc) ? doc[t[0] ?? ""] : undefined
+  if (t.length < 2 || coll === undefined || !Array.isArray(elements)) return path
+  const i = keysOf(elements, coll).indexOf(t[1]!)
+  if (i >= 0) return pointer([t[0]!, i, ...t.slice(2)])
+  return t[1] === "-" || /^\d+$/.test(t[1]!) ? path : undefined
+}
+
+/** A path inside an element or a document: keys and array indexes. */
+export type Path = ReadonlyArray<string | number>
+
+/** The value at a path, undefined when the path leaves the document. */
+export const valueAt = (doc: unknown, path: ReadonlyArray<PropertyKey>): unknown =>
+  path.reduce<unknown>((at, k) => (isRec(at) || Array.isArray(at) ? (at as Rec)[k as string] : undefined), doc)
+
+/** Every value a ref site's path reaches in one element, with its concrete path (`"*"` expands over an array). */
+export const reach = (value: unknown, at: ReadonlyArray<string>, path: Path = []): Array<readonly [Path, unknown]> => {
+  if (at.length === 0) return [[path, value]]
+  const [head, ...rest] = at
+  if (head === "*") return Array.isArray(value) ? value.flatMap((v, i) => reach(v, rest, [...path, i])) : []
+  return isRec(value) && head! in value ? reach(value[head!], rest, [...path, head!]) : []
+}
+
+/** Orders index paths so that removing them in turn never moves one still to come: later and deeper first. */
+export const descending = (a: Path, b: Path): number => {
+  for (let i = 0; i < Math.min(a.length, b.length); i++) {
+    if (a[i] !== b[i]) return typeof a[i] === "number" && typeof b[i] === "number" ? (b[i] as number) - (a[i] as number) : 0
+  }
+  return b.length - a.length
+}
+
+/** Deep equality over JSON values; key order does not matter. */
+export const same = (a: unknown, b: unknown): boolean => {
+  if (a === b) return true
+  if (Array.isArray(a)) return Array.isArray(b) && a.length === b.length && a.every((x, i) => same(x, b[i]))
+  if (!isRec(a) || !isRec(b)) return false
+  const keys = Object.keys(a)
+  return keys.length === Object.keys(b).length && keys.every((k) => k in b && same(a[k], b[k]))
+}
+
+/** The selector shape `Part.Select` decodes to, as plain data. */
+export interface Selector {
+  readonly type?: string | undefined
+  readonly collection?: string | undefined
+  readonly role?: string | undefined
+  readonly ids?: ReadonlyArray<string> | undefined
+  readonly class?: string | undefined
+  readonly where?: { readonly [field: string]: Test } | undefined
+  readonly state?: string | undefined
+}
+
+export type Test =
+  | { readonly is: unknown }
+  | { readonly in: ReadonlyArray<unknown> }
+  | { readonly from?: number | undefined; readonly to?: number | undefined }
+
+const passes = (value: unknown, test: Test): boolean => {
+  if ("is" in test) return same(value, test.is)
+  if ("in" in test) return test.in.some((v) => same(value, v))
+  return typeof value === "number" && (test.from === undefined || value >= test.from) &&
+    (test.to === undefined || value <= test.to)
+}
+
+/** Whether a selector picks one element (`role` and `state` narrow marks, not parts, so they are ignored here). */
+export const picks = (selector: Selector, type: string, collection: string, key: string, element: unknown): boolean => {
+  if (selector.type !== undefined && selector.type !== type) return false
+  if (selector.collection !== undefined && selector.collection !== collection) return false
+  if (selector.ids !== undefined && !selector.ids.includes(key) && !selector.ids.includes(`${collection}/${key}`)) {
+    return false
+  }
+  if (!isRec(element)) return selector.class === undefined && selector.where === undefined
+  const own = element["class"]
+  if (selector.class !== undefined && (typeof own !== "string" || !own.split(/\s+/).includes(selector.class))) {
+    return false
+  }
+  for (const field in selector.where) if (!passes(element[field], selector.where[field]!)) return false
+  return true
+}
+
+/** The parts a selector picks in a model, in model order. */
+export const selectIn = (model: unknown, colls: ReadonlyArray<Coll>, selector: Selector, type: string) => {
+  const out: Array<{ readonly collection: string; readonly id: string }> = []
+  for (const coll of colls) {
+    const elements = isRec(model) ? model[coll.key] : undefined
+    if (!Array.isArray(elements)) continue
+    const keys = keysOf(elements, coll)
+    elements.forEach((e, i) => picks(selector, type, coll.key, keys[i]!, e) && out.push({ collection: coll.key, id: keys[i]! }))
+  }
+  return out
+}
+
+/** Levenshtein distance, for "the nearest id" in fixes. */
+export const distance = (a: string, b: string): number => {
+  const row = Array.from({ length: b.length + 1 }, (_, i) => i)
+  for (let i = 1; i <= a.length; i++) {
+    let prev = row[0]!
+    row[0] = i
+    for (let j = 1; j <= b.length; j++) {
+      const was = row[j]!
+      row[j] = Math.min(row[j]! + 1, row[j - 1]! + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1))
+      prev = was
+    }
+  }
+  return row[b.length]!
+}
+
+/** The nearest candidate by edit distance, ties to the first; `avoid` loses ties; undefined when there are none. */
+export const nearest = (to: string, candidates: Iterable<string>, avoid?: string): string | undefined => {
+  let best: string | undefined
+  let score = Infinity
+  for (const c of candidates) {
+    const d = distance(to, c) + (c === avoid ? 0.5 : 0)
+    if (d < score) [best, score] = [c, d]
+  }
+  return best
+}

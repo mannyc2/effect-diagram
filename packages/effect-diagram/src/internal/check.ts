@@ -368,11 +368,13 @@ export const salvage = <M>(
   const found: Array<Problem.Problem> = []
   const { maxParts } = Plain.limits(budget)
   let left = maxParts
-  for (const c of colls) {
-    const elements = Keys.elementsOf(w.doc(), c.key)
+  // The first `maxParts` parts in document order: collections as the input lists them, elements in turn.
+  const start = w.doc()
+  for (const key of Keys.isRec(start) ? Object.keys(start) : []) {
+    const elements = colls.some((c) => c.key === key) ? Keys.elementsOf(w.doc(), key) : []
     if (elements.length > left) {
       if (found.length === 0) found.push(tooLargeProblem(maxParts, parts(cat, w.doc())))
-      w.push({ op: "replace", path: [c.key], value: Keys.toJson(elements.slice(0, left)) })
+      w.push({ op: "replace", path: [key], value: Keys.toJson(elements.slice(0, left)) })
     }
     left = Math.max(0, left - elements.length)
   }

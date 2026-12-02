@@ -53,6 +53,8 @@ const DropsLastEdge = Schema.fromJsonString(
 
 const fails = (result: Testing.LawResult) =>
   Effect.sync(() => {
+    // it.effect silences Effect's logger; whoever reruns `bun run laws` reads the counterexample here.
+    // @effect-diagnostics-next-line globalConsoleInEffect:off
     console.log(`${result.law} fails on its mutant: ${result.message}`)
     expect(result.ok).toBe(false)
     expect(result.message).toBeTypeOf("string")

@@ -506,3 +506,141 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
 - Bytes (`bun bench/gates/bytes.ts` at c42d4e9e, load 2.93): ./Motion 8,030 B, risen 4,300 -> 8,100, and the barrel
   83,562, risen 82,500 -> 83,600, each rounded up to 100 B (FRICTION.md, with the declared-API entries for `build`
   over a drawn scene and for `lerp`).
+
+## Design: drag algebra (U-drag-algebra)
+
+- The brief is the user's ruling U-drag-algebra (research/ledger.md): dragology's whole approach comes back, one
+  composable algebra over how drop zones and distance are derived, the possible states rendered optimistically
+  behind the pointer, and a foundation correct enough that feel is checked with no browser. It supersedes the
+  declared Drag's zones read from the scene on screen (`probe`) and its rule against rendering candidates behind
+  the pointer (`preview`), and L-board-parity and j1's "never lay out every candidate" in part. This design lane
+  (10a) wrote the declarations, the feel laws with a drag fuzzer, and a spike on step 7's flowchart plus nested
+  groups: spike/s5-drag-algebra at ee50f9d7 (local, never merged). Step 10 builds it.
+- The scripts and outputs below are in the lane's scratch folder, `$S`:
+  /private/tmp/claude-501/-Users-cjpher-Documents-effect-diagram/3ac98837-bea6-4086-bc6f-dac56a85d932/scratchpad/lane10a.
+  The spike is `$K`: ~/Documents/effect-diagram-spikes/s5-drag-algebra.
+- Declarations: `$S/drag-algebra-declarations.diff` against research/synthesis, applied in `$S/synthesis` (both
+  type checks clean), with `$S/API.md` regenerated from it (FRICTION.md, "Drag, Board, Part, Diagram and testing").
+  - Drag: a spec is plain data. Its leaves are states (`Choice`, keyed): `fixed` (one state, with an optional
+    `guess` of its target), `dropTarget` (a state whose zone is a mark in its own render or in the scene on
+    screen), `vary` (numbers solved so the grabbed point sits under the pointer). Combinators: `closest` (with
+    stickiness), `between` (a blend of its specs' renders), `whenFar` (a background past a gap) and
+    `switchToStateAndFollow` (a new drag from a state, mid-drag). Modifiers, the paper's names: `withFloating`,
+    `withSnapRadius`, `withChaining`, `onDrop`, `during`. `reach` lists every state a spec reaches, in the
+    keyboard's order. `generate` writes the catalog's drags as specs (into, order, move, value, end; every type
+    through its catalog), each `fixed` with a guess read from the scene on screen; `Draggable.drag` (a type),
+    `Board.Options.drag` (a page) or an agent overrides them with `Override`, and free drawings and widgets write
+    theirs from the same primitives. `start` is the engine; its `Session` holds the frame in a `SubscriptionRef`,
+    its `frames` as a Stream, and `move`, `drop`, `cancel`.
+  - Board: `State.drag` (the drag in progress), `Options.drag` (the page's override); the keyboard walks `reach`.
+    Part: `value` on a collection (the field a value drag sets). Diagram: `drag` on a type's members and options.
+    testing: `dragFeel(diagram, options)`, the laws below. examples/07-drag-algebra.ts uses all three levels.
+- Distance is read from rendered states. A state's target is where its render puts the grabbed point; until the
+  render lands the drag uses the state's guess. On a layered flowchart guesses are poor: a state's render puts the grabbed point a median 1,563 px from its guess for a node of a 100-node chain (198 moves), 820 px for a line's end (99 ends) and 376 px for a grouped node's way into another group (9) (`bun
+  $S/tools/meetable.ts <nodes> <chain|nested> [node|line]` from `$K`). A move reflows the whole graph, and the
+  layered engine leaves many generated moves unmet (a node pulled into a rank its edges forbid renders in place):
+  a chain's moves are met by reflowing the whole chain (2 of 198 render the node where it was), while all 10 of a grouped node's moves render it where it was. On the rail guesses are near (into 95 px, moves 24 px; none unmet, 500 nodes in groups). So s1's zones are guesses for the first frames only, as U-drag-algebra says.
+- Why the paper's start is quadratic: a dragology draggable is a function from state to SVG, and its drag start
+  renders every state the spec reaches in full to know its targets (`dropTarget` renders at construction, `closest`
+  compares rendered positions, `vary`'s COBYLA spends about 200 evaluations each rendering). A render costs O(n)
+  for n parts and a catalog drag reaches k states with k growing with n (a node of an n-node chain: 2n - 1), so the
+  start is O(k·n), quadratic: over 1,500 ms at 512 states in the paper. Here the press renders nothing: it reads
+  every guess from the scene on screen in one pass, O(k + marks), and matches the pointer against them (first feedback 0.227 ms at 199 states, 1.023 ms at 999).
+  The k·n render work remains but runs behind the pointer, nearest first, one render at a time, each interrupted
+  when stale, and the drag uses whatever has landed.
+- The engine (internal/drag.ts in the spike, plain; Drag.ts's `start` is its Effect shell):
+  - Nothing is drawn on the pointer's path: a frame glides landed targets in, matches the pointer and composes what
+    it shows from renders already made (a test holds the count of renders at a move).
+  - Behind the pointer one fiber renders the nearest state not yet drawn (by its guess, or by its target once one
+    lands), checks it (`Patch.apply` with the type's Schema, before it can be shown), reads its target, keeps its
+    scene in a cache of the 32 nearest (every target is kept), and goes on. A render whose state has fallen far
+    behind the pointer (more than twice the nearest gap plus 48 px) is interrupted; a drop or an escape interrupts
+    the fiber. Effect only where it adds value (U-effect-value): the fiber, interruption, the `SubscriptionRef` and
+    its Stream; matching, distance, the solve and the composition are plain (L-plain).
+  - No jump when a render lands: its target is adopted at once when the match at the pointer stays the same (the
+    state shown, `whenFar`'s branch, the snap), else it glides from its guess at the pointer's pace (a target moves
+    at most as far as the pointer has); a state with no guess enters owing 64 px, paid off as the pointer travels;
+    a blend's targets only glide and its new weights fade in over 64 px of travel.
+  - `closest` keeps the state shown until another is nearer by its stickiness (8 px in the generated drags); two
+    zones the pointer is inside tie to the smaller. `whenFar` compares the nearest gap of its subtree with its own.
+  - `vary`: Gauss-Newton on `guess`, corrected by the offset the last landed render showed, with a step that
+    breaks the constraint cut at its boundary. The spike built this path only; with no `guess` the declared solve
+    reads the slope from landed renders (Broyden), which is step 10's.
+  - `withFloating` shifts the part's marks so the grabbed point sits at the pointer; `between` blends marks by id
+    with inverse-distance weights; a switch re-presses from the state, composing the patches.
+  - The drop is the state shown, checked; escape restores the start frame exactly (the same scene object) and
+    stops the renders. The drop's settle is the page's: `Motion.between` from the last frame to the drop's render
+    (step 9: `Motion.build` is pure over a drawn scene, and a live `interrupt` restarts from the scene on screen
+    without the step's velocity; `Motion.spring` where a settle must carry it).
+- The generated moves follow the engine that drew the scene (`honors`): a layered engine's places in a rank and
+  other ranks (Order, Rank), a free engine's place anywhere (a `vary` over Pin), and the rail's places in reading
+  order (Order). Found at 500 nodes in groups, which step 7's fit draws on the rail: the first generator gave the
+  rail a Pin it does not honour. Grid pins to a cell, so its moves are a state per free cell: step 10's.
+- The feel laws (`dragFeel`, testing/drag.ts in the spike): a seeded fuzzer walks the pointer in steps of at most
+  2 px with pauses, aiming at guesses and random points, while renders land in a seeded order at a rate per step;
+  each run ends in a drop. The laws:
+  - reach: a drop is a state the spec reaches (or a `vary` state), and it passes the check;
+  - still: while the pointer pauses nothing moves: the state shown, the grabbed point, the match at the pointer,
+    a blend's targets;
+  - small: a small move never jumps except across a spec boundary: outside a blend the state shown changes only
+    where `whenFar` crosses its gap or where the new state was nearer by the stickiness at decision time; a blend's
+    targets move no farther than the pointer;
+  - follow: under `vary`, rendering the solved numbers puts the grabbed point within 1 px of the pointer when the
+    constraint allows;
+  - blend: `between` changes continuously: over 8 sub-steps of a move no eighth holds more than 3/8 of it (plus
+    0.5 px); IDW over big reflows is steep (13.4 px per px at most), so a Lipschitz bound is not the law;
+  - order: two arrival orders of the same renders, settled, with a clear final point, drop the same state;
+  - escape (Drag.test.ts, on the Effect engine): escape gives the start frame back, the same scene, and no render
+    lands after it.
+    Results at ee50f9d7: every law holds, by `bun spike/feel.ts 40 <seed> <landRate>` on seeds 1-6 with a render landing every step and seeds 1-3 at a tenth of that, over branching(14) and (25), nested(14) and (27), the same two on the rail, a free engine (manual) and a `between` override: 1,800 drops (reach), 89,107 paused frames (still), 501,293 moves (small), 15,285 solves (follow), 71,897 blended moves (blend) and 484 replays (order), no counterexample (`$S/laws/`); test/laws/drag-feel.test.ts (6 tests) and test/Drag.test.ts (3, escape among them) pass with the spike's other tests (193). The fuzzer caught, while the engine was built: `whenFar` reading the sticky winner's
+    gap (now its subtree's nearest), the margin check firing inside a blend, a glide that had not finished at a
+    drop, an adoption that flipped `whenFar` silently, and an engine that adopted every landed target at once (seen
+    only when renders land slowly, so a regime at a tenth of the rate runs too).
+- Figures, one sitting at ee50f9d7 on the Apple M5 (load 3.00-3.86, a shared machine), by
+  `DRAG_MODEL=<chain|nested> DRAG_NODES=<n> bun bench/measure.ts --worktree . --probe bench/probes/drag-algebra.ts
+  --config bench/configs/rewrite.json --only drag|heap --out <file>` and `bun spike/background.ts <nodes>
+  <chain|nested> [node|line]` from the spike (`$S/final2/run-final2.sh`, outputs beside it; a first sitting at
+  7cbf2f91, `$S/final/`, agrees). A node / a line:
+  - 100 nodes (the yardstick's chain): 199 / 100 states; first feedback 0.227 / 0.127 ms (p95 0.194 / 0.115); a
+    step 0.0138 / 0.0066 ms; a frame p95 0.0246 / 0.0197 ms, worst 2.55 / 0.05. s1's zones on the same rows: 0.081
+    / 0.107 ms, frame p95 0.689 / 0.541; today 8.386 / 25.679 ms.
+  - 200 to 500 nodes, a node: 399 to 999 states; first feedback 0.444, 0.579, 0.723, 1.023 ms; frame p95 0.039 to
+    0.095 ms. A line at 500: 500 states, 0.447 ms. Groups in groups: 20 / 109 states at 100 nodes, 56 / 545 at 500
+    (drawn on the rail), first feedback at most 0.507 ms.
+  - Behind the pointer, 100 nodes: a render p50 1.66 / 1.72 ms; every state drawn after 428 / 206 ms of render
+    work, the 8 nearest after 362 / 176 (in groups 47 of 126); the longest wait between frames 5.57 / 3.93 ms; one
+    drag with every state drawn holds 12,886 / 10,230 kB.
+  - Behind, 500 nodes: a render p50 5.7 ms (max 27.1); every state after 6,929 / 3,467 ms, the 8 nearest after
+    5,662 / 2,862; the longest wait 28.5 / 29.8 ms (11.7 at 200 nodes, 19.3 at 300); held 115,114 / 80,403 kB. In
+    groups, on the rail, a render takes 31.1 ms (p50): the fit tries wide, tall and narrow, plain and tight, before
+    the rail, for every candidate (Fit.run tries its forms in order; `previous` reaches only the drawing).
+  - Heap, a hundred drags through `Drag.start`: 1,920.3 kB first pass (load 3.58); in three passes in one process
+    (`bun $S/tools/heap-passes.ts`) 1,992.1, 470.9 and -11.8 kB, so nothing is kept once warm.
+  - Bytes (`bun bench/gates/bytes.ts` in the spike): the ./Drag entry weighs 27,035 B against its 10,800 row (s1
+    9,783), since the engine renders through `Diagram.draw` and checks through `Patch.apply`, so the entry holds
+    the draw pipeline. On a page, by `bun $S/tools/weigh.ts` over spike/pages: the flowchart draw-only page 41,380
+    B, with the full type and a checked patch 49,067, with a drag 57,831: dragging adds 8,764 B to a page that
+    draws and checks. The board page row (50,900; s1 46,216) waits for step 10's page; neither row is changed here.
+- Budgets (FRICTION.md, three entries citing U-drag-algebra): lines step 10 1,240 -> 3,000 and the package 39,880 ->
+  41,640; the drag rows keep their numbers as first feedback and a frame that draws nothing (1 / 2 ms, 0.05, 1 and
+  5 ms at 100 nodes), `at500` (2 / 2 ms, 0.1, 1, 16), and `behind`: no frame waits more than 16 ms while states
+  render (met at 100 nodes; a target at 500), the 8 nearest drawn within 100 ms of render work (a target), every
+  state within 500 ms, one drag holding at most 14,180 kB; heap drags 1,200 -> 2,120.
+- Of the 17 page-written drag specs (s1 RESULTS section 6: 10, 23-25, 28-39, 80) the algebra covers 12: 10
+  (`Draggable.drag`, `Board.Options.drag`), 24 `fixed`, 25 `vary`, 28 stickiness, 30 `between`, 31 `whenFar`, 32
+  `switchToStateAndFollow`, 33 `withFloating`, 34 `withSnapRadius`, 35 `withChaining`, 36 `onDrop`, 37 `during`;
+  23 in part (the drag's memory is plain data but holds scenes and the spec's functions); not 29 (`lockPast`), 38
+  (a spec as JSON: specs hold functions, and generated ones are rebuilt from the catalog), 39 (extra goals in the
+  `vary` solve) and 80 (`trace`, `tree`). Those four would go in MIGRATING.md with a page's own board kind (2).
+- Open, the user's call (through the lead):
+  - The states near the pointer on a layered drawing: no guess read from the scene foresees a move's reflow. (a)
+    Offer on a layered drawing only the moves it meets in place (places in the part's own rank, and ranks its lines
+    allow): guesses near exact and a handful of states, but no move to a far rank. (b) Keep every move, and accept
+    that a far move's true place is known after about 0.4 s of render work at 100 nodes and seconds at 500. (c) Keep
+    them, and treat a move that reflows as unguessed: it enters once drawn, owing 64 px. This lane recommends (a).
+  - The four specs the algebra leaves out (29, 38, 39, 80): MIGRATING.md, or step 10 builds them.
+  - The harnesses beyond the feel laws' own (TestMotion, TestAgent, random edits, scene snapshots): not built.
+- For the lead: from 300 nodes one render is longer than a frame (waits of 19 to 41 ms), so the no-dropped-frame
+  target needs finer slices in the layered engine and in Fit's attempts (a Worker would put a platform runtime
+  inside the library); a drag holds 115 MB at 500 nodes (each state's checked model is kept after its render lands,
+  and 32 scenes); a candidate's render could start at the form on screen.

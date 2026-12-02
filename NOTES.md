@@ -524,6 +524,15 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   0.939, first call 1.187 (accepted 1.25), warm 1.118; xychart 0.853, 1.011 and 0.952. With `--types xychart` its
   first call is 1.197, mostly the core's first run. Both are accepted through FRICTION.md (xychart's first call 1.25,
   pie's warm 1.15, which ranged 0.985-1.128 over six runs).
+- The bars-to-pie morph page (bench/fixtures/morph.ts; step 9 left it to the second of 9 and 8e to land): both charts
+  through `Diagram.draw`, then `Motion.timeline` with a transition and `Svg.write` per frame. 37,417 B of 42,500
+  (s4: 38,613); Effect inside +14,449 of 16,000, 0 Schema modules. A bar pairs with its slice by the row's key, and
+  the category label with the slice's name; a line's dots fade out. Frame costs: the motion measure gains the case
+  (bench/lib/runner.ts; the probe reads pie and xychart when they are exported): xychart-docs #0's bars to a pie of
+  the same rows at 768 px, 57 -> 53 marks (109 mid-way). By `bun bench/measure.ts --worktree . --probe
+  bench/probes/rewrite.ts --out <file> --only motion`, three runs (load 1.74-1.76): setup 0.397-0.412 ms, at(t)
+  7.9-8.5 us, with Svg.write 234-256 us. All inside BUDGETS `motion` (1.5 ms, 0.05 and 0.5); s4 measured
+  0.446-0.625 ms, 12.5-16.2 us and 158-249 us.
 - extrapolate.py, read-only, on step 7's input (`$S/extrap/measured-step7.json`, which reproduces step 7's output)
   with pie set to 400 and 64, xychart to 895 and 207 (complete, so no coverage scaling; today's kit shares kept) and
   the chart kit to 655 (internal/chart 325, chartText 43, chartModel 8, Scale 159, Data 120; s4's 551), in

@@ -2,6 +2,7 @@
   "bench/fixtures/charts-mermaid.ts": "fb68dbf80f7c4d62",
   "bench/fixtures/flowchart-draw.ts": "0fd40842b121526f",
   "bench/fixtures/flowchart-mermaid.ts": "f6fd5f5581198c47",
+  "bench/fixtures/morph.ts": "831889a1630ca22b",
   "bench/fixtures/pie-draw.ts": "94350eb732194d6e",
   "bench/fixtures/xychart-draw.ts": "ca4afc1ff3b9586f",
   "bench/fixtures/toy-draw.ts": "c557234456705ad4",

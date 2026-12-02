@@ -1,7 +1,7 @@
 /**
  * What the graph family's Mermaid readers share: labels as the model keeps them and as Mermaid writes them, CSS as
  * a look style and back, class lists, look rules as `classDef` and `style` lines (the rest in front matter), and the
- * `accTitle` and `accDescr` lines. Schema-free.
+ * `accTitle` and `accDescr` lines, names as ids, and groups by a key. Schema-free.
  */
 import type * as Grammar from "../Grammar.ts"
 import type * as Layout from "../Layout.ts"
@@ -35,6 +35,18 @@ export const quote = (s: string): string => {
 
 export const lossy = (cx: { readonly report: Grammar.Report }, message: string): void =>
   cx.report({ code: "lossy", severity: "info", at: "", message })
+
+const PLAIN = /^[\p{L}\p{N}_.][\p{L}\p{N}_.-]*$/u
+/** A name as an id: its quotes off, and what an id cannot hold dropped, the text kept as the label. */
+export const idOf = (raw: string, fallback: string): { readonly id: string; readonly label?: string } => {
+  const text = raw.startsWith("\"") ? raw.slice(1, -1) : raw
+  if (PLAIN.test(text)) return { id: text }
+  return { id: text.replace(/[^\p{L}\p{N}_.-]+/gu, "_").replace(/^[_.-]+|_+$/g, "") || fallback, label: text }
+}
+
+/** A list in groups by a key, each group in the list's order. */
+export const groupBy = <A>(list: ReadonlyArray<A>, key: (a: A) => string): Map<string, Array<A>> =>
+  list.reduce((out, a) => (out.get(key(a))?.push(a) ?? out.set(key(a), [a]), out), new Map<string, Array<A>>())
 
 /** Adds a class name to a part's `class` list. */
 export const classify = (part: { class?: string | undefined }, name: string): void => {

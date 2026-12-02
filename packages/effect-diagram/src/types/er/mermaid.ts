@@ -52,8 +52,6 @@ const mention = (s: State, id: string): void => {
   const [f, was] = [s.open.at(-1), s.parents.get(id)]
   if (f !== undefined && f.id !== id && (was === undefined || s.open.some((o) => o.id === was))) s.parents.set(id, f.id)
 }
-const groupBy = <A>(list: ReadonlyArray<A>, key: (a: A) => string): Map<string, Array<A>> =>
-  list.reduce((out, a) => (out.get(key(a))?.push(a) ?? out.set(key(a), [a]), out), new Map<string, Array<A>>())
 
 // dprint-ignore: a table
 const CARDS: Readonly<Record<string, Card>> = {
@@ -74,14 +72,7 @@ const REL = /*#__PURE__*/ (() => {
 const ENTITY = /^("[^"]*"|[^\s"|{}:[\]]+)\s*(?:\[\s*("[^"]*"|[^\]]*?)\s*\])?\s*(?::::([\w,-]+))?$/u
 const FRAME = /^("[^"]*"|\S+?)\s*(?:\[\s*("[^"]*"|[^\]]*?)\s*\])?$/
 const ATTR = /(`[^`]*`|[^\s"`]+)\s+(`[^`]*`|[^\s"`]+)((?:\s*,?\s*\b(?:PK|FK|UK)\b)*)(?:\s*"([^"]*)")?/gu
-const PLAIN = /^[\p{L}\p{N}_.][\p{L}\p{N}_.-]*$/u
-
-/** A name as an id: its quotes off, and what an id cannot hold dropped, the text kept as the label. */
-const idOf = (raw: string): { readonly id: string; readonly label?: string } => {
-  const text = raw.startsWith("\"") ? raw.slice(1, -1) : raw
-  if (PLAIN.test(text)) return { id: text }
-  return { id: text.replace(/[^\p{L}\p{N}_.-]+/gu, "_").replace(/^[_.-]+|_+$/g, "") || "entity", label: text }
-}
+const idOf = (raw: string) => R.idOf(raw, "entity")
 
 /** The entity a name gives, made where first named, and named by the frame the line is in. */
 const named = (cx: Cx, raw: string, classes?: string): En => {
@@ -182,10 +173,10 @@ const finish = (m: Model, cx: Cx): Model => {
   const [frames, entities] = [[...s.frames.values()], [...s.entities.values()].filter((e) => !s.frames.has(e.id))]
   for (const f of frames) Object.assign(f, s.parents.has(f.id) ? { parent: s.parents.get(f.id) } : {})
   for (const e of entities) Object.assign(e, s.parents.has(e.id) ? { frame: s.parents.get(e.id) } : {})
-  const kids = groupBy(frames, (f) => f.parent ?? "")
+  const kids = R.groupBy(frames, (f) => f.parent ?? "")
   const walk = (p: string): Array<Fr> => (kids.get(p) ?? []).flatMap((f) => [f, ...walk(f.id)])
   const tree = walk("").length === frames.length ? walk("") : frames
-  const held = groupBy(entities, (e) => e.frame ?? "")
+  const held = R.groupBy(entities, (e) => e.frame ?? "")
   const dirs = tree.flatMap((f) => (f.way ? [{ _tag: "Group" as const, group: f.id, direction: f.way }] : []))
   const layout = { ...(s.way === undefined ? {} : { direction: s.way }), ...(dirs.length === 0 ? {} : { rules: dirs }) }
   return {

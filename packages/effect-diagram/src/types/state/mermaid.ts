@@ -59,8 +59,6 @@ const enter = (cx: Cx, scope: Scope): void => {
   stateOf(cx).scopes.push(scope)
   Object.assign(cx.blocks.at(-1)?.state ?? {}, { scope })
 }
-const groupBy = <A>(list: ReadonlyArray<A>, key: (a: A) => string): Map<string, Array<A>> =>
-  list.reduce((out, a) => (out.get(key(a))?.push(a) ?? out.set(key(a), [a]), out), new Map<string, Array<A>>())
 
 const KINDS: Readonly<Record<string, St["kind"]>> = { fork: "fork", join: "join", choice: "choice" }
 const MOVE = /^(\[\*\]|[^:\s{-]+)(?::::([\w-]+))?\s*-->\s*(\[\*\]|[^:\s{-]+)(?::::([\w-]+))?\s*(?::(.*))?$/
@@ -194,7 +192,7 @@ const stmt: P = { pattern: "{s:Rest}", slots: {}, read: (m, v, cx) => (statement
 
 /** States in tree order: each scope's states as named, a composite followed by what it holds, starts and ends last. */
 const treeOrder = (all: ReadonlyArray<St>): Array<St> => {
-  const kids = groupBy(all, (st) => st.parent ?? "")
+  const kids = R.groupBy(all, (st) => st.parent ?? "")
   const point = (st: St) => Number(st.kind === "start" || st.kind === "end")
   const out: Array<St> = []
   const walk = (p: string): void => {
@@ -270,9 +268,9 @@ const rows = (m: Model, report: Grammar.Report): Array<Row> => {
   const said = (message: string) => report({ code: "lossy", severity: "info", at: "", message })
   const say = (s: string): Row => ({ pattern: stmt, values: { s } })
   const byId = new Map(m.states.map((st) => [st.id, st]))
-  const kids = groupBy(m.states, (st) => (st.parent !== undefined && byId.has(st.parent) ? st.parent : ""))
+  const kids = R.groupBy(m.states, (st) => (st.parent !== undefined && byId.has(st.parent) ? st.parent : ""))
   const where = scopeIds(m.states)
-  const moves = groupBy(m.transitions, (t) => where(t.from, t.to))
+  const moves = R.groupBy(m.transitions, (t) => where(t.from, t.to))
   const dirs = new Map((m.layout?.rules ?? []).flatMap((r) => (r._tag === "Group" ? [[r.group, r.direction]] : [])))
   const text = (t: string) => t.replace(/\n/g, "<br>")
   const end = (id: string, scope: string, last: boolean) => {

@@ -50,7 +50,9 @@ const run = (cmd: ReadonlyArray<string>, env: Record<string, string> = {}): Ran 
   return {
     ok: out.exitCode === 0,
     seconds: (performance.now() - started) / 1000,
-    text: `${out.stdout.toString()}${out.stderr.toString()}`.trim()
+    // Colours stripped: some tools colour their output whatever NO_COLOR says.
+    // oxlint-disable-next-line no-control-regex
+    text: `${out.stdout.toString()}${out.stderr.toString()}`.replace(/\x1b\[[0-9;]*m/g, "").trim()
   }
 }
 

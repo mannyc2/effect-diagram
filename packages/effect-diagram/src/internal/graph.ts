@@ -566,9 +566,6 @@ const paintGroupsAndLines = (p: Prep, at: Placed, c: Canvas) => {
   const { m, look, spec, groups, edges } = p
   const depth = (g: GroupSpec): number =>
     g.parent === undefined ? 0 : 1 + depth(spec.groups.find((q) => q.key === g.parent) ?? { ...g, parent: undefined })
-  // Captions go on after the lines, each backed by its group's tint only where a line may pass under it.
-  const captions: Array<readonly [Scene.Mark, Scene.Mark, Box]> = []
-  const drawn: Array<ReadonlyArray<number>> = []
   for (const g of [...groups].sort((a, b) => depth(a) - depth(b))) {
     const b = at.boxOf(g.key)
     if (g.s.hidden === true) continue
@@ -584,8 +581,8 @@ const paintGroupsAndLines = (p: Prep, at: Placed, c: Canvas) => {
     const cap: Box = [b[0] + 8, b[1] + 4, g.text.width, g.text.height]
     c.blocked.push(cap)
     const caption = textAt(`${g.key}#label`, g.key, g.text, g.font, cap[0], cap[1], g.s.color ?? "text2")
-    const back: Box = [cap[0] - 2, cap[1], cap[2] + 4, cap[3]]
-    captions.push([rect(`${g.key}#back`, g.key, "label", back, { fill: tint }), { ...caption, anchor: "start" }, back])
+    c.late.push(rect(`${g.key}#back`, g.key, "label", [cap[0] - 2, cap[1], cap[2] + 4, cap[3]], { fill: tint }))
+    c.late.push({ ...caption, anchor: "start" })
   }
   edges.forEach((e, k) => {
     const r = at.routes[k] ?? []
@@ -627,25 +624,7 @@ const paintGroupsAndLines = (p: Prep, at: Placed, c: Canvas) => {
     const fade = e.s.opacity === undefined ? {} : { opacity: e.s.opacity }
     const ink = { fill: "none", stroke: color, strokeWidth: w, ...(dash && { dash }), ...fade }
     c.marks.push(path(e.key, e.part, "edge", { points: r, closed: false }, ink), ...ends)
-    drawn.push(r, ...ends.map((k) => (k._tag === "Path" ? k.outline.points : [])))
   })
-  for (const [back, caption, b] of captions) {
-    if (drawn.some((r) => meets(r, b))) c.late.push(back)
-    c.late.push(caption)
-  }
-}
-
-/** Whether a line may pass over a box, 3 px around it: some run of four points (a cubic's hull) has bounds that meet it. */
-const meets = (r: ReadonlyArray<number>, b: Box): boolean => {
-  for (let i = 0; i + 3 < r.length; i += 6) {
-    let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity]
-    for (let j = i; j + 1 < Math.min(r.length, i + 8); j += 2) {
-      const [x, y] = [v(r, j), v(r, j + 1)]
-      ;[x0, y0, x1, y1] = [Math.min(x0, x), Math.min(y0, y), Math.max(x1, x), Math.max(y1, y)]
-    }
-    if (x0 <= b[0] + b[2] + 3 && x1 >= b[0] - 3 && y0 <= b[1] + b[3] + 3 && y1 >= b[1] - 3) return true
-  }
-  return false
 }
 
 /** Nodes: outline, details and label. */

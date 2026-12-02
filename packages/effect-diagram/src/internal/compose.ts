@@ -1,0 +1,1144 @@
+/**
+ * The plain half of `Layout`: the composer (groups laid out on their own, each in its own direction and by its own
+ * engine, deepest first, then placed in its parent as one sized part), the built-in engines run through it, routes
+ * round other parts for lines between groups, routes for lines a custom engine leaves out, the rules a custom engine
+ * says it honours checked, and `pick`, `best` and `quality`. No Schema and no Effect, so a page that only draws loads
+ * neither.
+ */
+import { grid as gridFlat } from "../engines/grid.ts"
+import { layered as layeredFlat } from "../engines/layered.ts"
+import { manual as manualFlat } from "../engines/manual.ts"
+import { rail as railFlat } from "../engines/rail.ts"
+import type * as Layout from "../Layout.ts"
+import type * as Problem from "../Problem.ts"
+import { nearest } from "./keys.ts"
+import { type Box, empty, type End, facing, link, members, straight, targetIds, withRoutes } from "./place.ts"
+import * as Run from "./run.ts"
+
+type Rule = Layout.Rule
+type Graph = Layout.Graph
+type Placed = Layout.Placed
+type Engine = Layout.Engine
+type Tag = Layout.Tag
+type GroupRule = Extract<Rule, { readonly _tag: "Group" }>
+/** A box as its corners: x0, y0, x1, y1. */
+type Box4 = readonly [number, number, number, number]
+
+/** What a line may not cross: the obstacles overlapping a rectangle, and whether a point is inside one. */
+interface Obstacles {
+  readonly rect: (x0: number, y0: number, x1: number, y1: number) => Array<Box4>
+  readonly point: (x: number, y: number) => boolean
+  /** The largest area `rect` answers cheaply (every area, for a plain scan). */
+  readonly small: number
+}
+
+/** A point of a cubic segment starting at `i - 2` (t in 0..1). */
+const bezier = (r: Float64Array, i: number, t: number, axis: number): number => {
+  const v = 1 - t
+  const at = (j: number) => r[i + j + axis] ?? 0
+  return v * v * v * at(-2) + 3 * v * v * t * at(0) + 3 * v * t * t * at(2) + t * t * t * at(4)
+}
+
+/** Whether a route (a chain of cubics) passes through an obstacle (each 2 px in from its borders). */
+const throughBoxes = (route: Float64Array, query: Obstacles): boolean => {
+  // A cubic lies inside its control points' box. When that box is small, the few obstacles overlapping it are
+  // found once and the curve is sampled against those only (none, mostly); else each sample asks the grid.
+  let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity]
+  for (let i = 0; i + 1 < route.length; i += 2) {
+    x0 = Math.min(x0, route[i] ?? 0)
+    x1 = Math.max(x1, route[i] ?? 0)
+    y0 = Math.min(y0, route[i + 1] ?? 0)
+    y1 = Math.max(y1, route[i + 1] ?? 0)
+  }
+  const near = (x1 - x0) * (y1 - y0) <= query.small ? query.rect(x0, y0, x1, y1) : undefined
+  if (near !== undefined && near.length === 0) return false
+  for (let i = 2; i + 5 < route.length; i += 6) {
+    for (let s = 1; s < 24; s++) {
+      const [x, y] = [bezier(route, i, s / 24, 0), bezier(route, i, s / 24, 1)]
+      if (near === undefined ? query.point(x, y) : near.some((b) => inside(b, x, y))) return true
+    }
+  }
+  return false
+}
+
+const inside = (b: Box4, x: number, y: number): boolean => x > b[0] + 2 && x < b[2] - 2 && y > b[1] + 2 && y < b[3] - 2
+
+/** A polyline as a chain of cubics: straight runs, corners rounded with `radius`. */
+const rounded = (pts: ReadonlyArray<readonly [number, number]>, radius: number): Float64Array => {
+  let [cx, cy] = pts[0] ?? [0, 0]
+  const out: Array<number> = [cx, cy]
+  const line = (x: number, y: number) => {
+    out.push(cx + (x - cx) / 3, cy + (y - cy) / 3, cx + (2 * (x - cx)) / 3, cy + (2 * (y - cy)) / 3, x, y)
+    ;[cx, cy] = [x, y]
+  }
+  for (let i = 1; i < pts.length; i++) {
+    const [px, py] = pts[i] ?? [0, 0]
+    const next = pts[i + 1]
+    if (next === undefined) {
+      line(px, py)
+      break
+    }
+    const l0 = Math.hypot(px - cx, py - cy)
+    const l1 = Math.hypot(next[0] - px, next[1] - py)
+    if (l0 < 1e-9 || l1 < 1e-9) continue
+    const [d0x, d0y, d1x, d1y] = [(px - cx) / l0, (py - cy) / l0, (next[0] - px) / l1, (next[1] - py) / l1]
+    const r = Math.min(radius, l0 / 2, l1 / 2)
+    line(px - d0x * r, py - d0y * r)
+    const [qx, qy] = [px + d1x * r, py + d1y * r]
+    out.push(cx + d0x * r * 0.55, cy + d0y * r * 0.55, qx - d1x * r * 0.55, qy - d1y * r * 0.55, qx, qy)
+    ;[cx, cy] = [qx, qy]
+  }
+  return Float64Array.from(out)
+}
+
+/** A bracket detour: the side across the flow (s), the channel (u), each end's side (start, end) and leg (v0, v1). */
+interface Detour {
+  /** The boxes it must stay clear of. */
+  readonly blocks: Obstacles
+  readonly tb: boolean
+  readonly s: number
+  readonly u: number
+  readonly start: number
+  readonly end: number
+  v0: number
+  v1: number
+}
+
+/**
+ * A detour for a line whose direct curve crosses other parts: it leaves `a` from the side across the flow, runs
+ * along the flow in a channel clear of every box, and enters `b` from the same side, like a bracket. Both sides
+ * are tried and the shorter clear one is kept; undefined when neither is clear (the direct curve stays).
+ */
+const bracket = (a: Box, b: Box, dir: Layout.Direction, query: Obstacles, gap: number): Detour | undefined => {
+  const tb = dir === "TB" || dir === "BT"
+  // Across the flow is u: x for TB and BT, y for LR and RL. A box's span across, and its centre along.
+  const lo = (bx: Box) => (tb ? bx[0] - bx[2] / 2 : bx[1] - bx[3] / 2)
+  const hi = (bx: Box) => (tb ? bx[0] + bx[2] / 2 : bx[1] + bx[3] / 2)
+  const mid = (bx: Box) => (tb ? bx[1] : bx[0])
+  const rect = (u0: number, u1: number, v0: number, v1: number) =>
+    tb ? query.rect(Math.min(u0, u1), v0, Math.max(u0, u1), v1) : query.rect(v0, Math.min(u0, u1), v1, Math.max(u0, u1))
+  // A leg may slide along its box's side (a caption beside it, often) before the side counts as blocked: the
+  // first slot (v, v + 4, v - 4, v + 8, ... up to 0.35 of the side) whose leg, from the box side `from` across to
+  // the channel `u`, crosses nothing. The boxes in reach of any slot are found once, then each slot is tried.
+  const leg = (bx: Box, from: number, u: number): number | undefined => {
+    const len = tb ? bx[3] : bx[2]
+    const m = mid(bx)
+    const near = rect(from, u, m - len * 0.35 - 1, m + len * 0.35 + 1)
+    const [l, h] = [Math.min(from, u), Math.max(from, u)]
+    const clearAt = (v: number) =>
+      near.every((o) =>
+        !(tb
+          ? l < o[2] - 2 && h > o[0] + 2 && v < o[3] - 2 && v > o[1] + 2
+          : v < o[2] - 2 && v > o[0] + 2 && l < o[3] - 2 && h > o[1] + 2)
+      )
+    if (clearAt(m)) return m
+    for (let d = 4; d <= len * 0.35; d += 4) {
+      if (clearAt(m + d)) return m + d
+      if (clearAt(m - d)) return m - d
+    }
+    return undefined
+  }
+  let best: (Detour & { readonly cost: number }) | undefined
+  for (const s of [-1, 1]) {
+    const [start, end] = s < 0 ? [lo(a), lo(b)] : [hi(a), hi(b)]
+    let u = s < 0 ? Math.min(start, end) - gap : Math.max(start, end) + gap
+    let [v0, v1] = [mid(a), mid(b)]
+    let clear = false
+    for (let tries = 0; tries < 24 && !clear; tries++) {
+      const [legA, legB] = [leg(a, start, u), leg(b, end, u)]
+      // A box on the way out of a or into b cannot be passed by moving the channel: this side is blocked.
+      if (legA === undefined || legB === undefined) break
+      ;[v0, v1] = [legA, legB]
+      const hit = rect(u, u, Math.min(v0, v1), Math.max(v0, v1))
+      clear = hit.length === 0
+      for (const bx of hit) {
+        u = s < 0
+          ? Math.min(u, (tb ? bx[0] : bx[1]) - gap)
+          : Math.max(u, (tb ? bx[2] : bx[3]) + gap)
+      }
+    }
+    const cost = Math.abs(u - start) + Math.abs(u - end)
+    if (clear && (best === undefined || cost < best.cost)) best = { blocks: query, tb, s, u, start, end, v0, v1, cost }
+  }
+  return best
+}
+
+/** The detour's corners, from `a` to `b`. */
+const corners = (d: Detour): Array<readonly [number, number]> => {
+  const at = (u: number, v: number): readonly [number, number] => (d.tb ? [u, v] : [v, u])
+  return [at(d.start, d.v0), at(d.u, d.v0), at(d.u, d.v1), at(d.end, d.v1)]
+}
+
+/** Whether a detour's three legs stay clear of its boxes. */
+const clearDetour = (d: Detour): boolean => {
+  const pts = corners(d)
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const [[x0, y0], [x1, y1]] = [pts[i] ?? [0, 0], pts[i + 1] ?? [0, 0]]
+    if (d.blocks.rect(Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1)).length > 0) return false
+  }
+  return true
+}
+
+interface Leg {
+  readonly d: Detour
+  readonly atStart: boolean
+  readonly length: number
+}
+
+/**
+ * Legs that meet one side of one box are spread along it so the brackets nest instead of crossing: legs whose
+ * channel runs toward lower positions come first, the shallowest first, then those running toward higher
+ * positions, the deepest first.
+ */
+const spreadLegs = (legs: ReadonlyArray<Leg>) => {
+  const pos = (l: Leg) => (l.atStart ? l.d.v0 : l.d.v1)
+  const runs = (l: Leg) => Math.sign((l.atStart ? l.d.v1 : l.d.v0) - pos(l)) || 1
+  const depth = (l: Leg) => Math.abs(l.d.u - (l.atStart ? l.d.start : l.d.end))
+  const order = [...legs].sort((p, q) => runs(p) - runs(q) || (runs(p) < 0 ? depth(p) - depth(q) : depth(q) - depth(p)))
+  const n = order.length
+  const length = legs[0]?.length ?? 0
+  const step = Math.min(16, (length * 0.6) / Math.max(1, n - 1))
+  const centre = legs[0] === undefined ? 0 : pos(legs[0])
+  const set = (l: Leg, v: number) => (l.atStart ? (l.d.v0 = v) : (l.d.v1 = v))
+  const before = order.map(pos)
+  // The spread slides along the side until no leg crosses a box (a caption beside the box, often).
+  const room = Math.max(0, length * 0.35 - ((n - 1) / 2) * step)
+  for (let shift = 0; shift <= room; shift += 4) {
+    for (const sh of shift === 0 ? [0] : [shift, -shift]) {
+      order.forEach((l, i) => set(l, centre + sh + (i - (n - 1) / 2) * step))
+      if (order.every((l) => clearDetour(l.d))) return
+    }
+  }
+  // No clear spread: the legs stay where each found room, sharing a point rather than crossing a part.
+  order.forEach((l, i) => set(l, before[i] ?? 0))
+}
+
+/** The flat engine behind each composed one. */
+const flatOf = /*#__PURE__*/ new WeakMap<Engine, Engine>()
+const flat = (e: Engine): Engine => flatOf.get(e) ?? e
+/** Engines whose placements need no checking: they route every line and report what they miss themselves. */
+const trusted = /*#__PURE__*/ new WeakSet<Engine>([layeredFlat, gridFlat, manualFlat, railFlat])
+
+/** Rules the composer and the drawing honour for every engine: sizes are applied before layout, nudges after. */
+const ALWAYS: ReadonlyArray<Tag> = ["Size", "Nudge"]
+
+/** A rule the engine does not honour, with a fix naming an available engine that does. */
+export const unhonored = (
+  rule: Rule,
+  at: string,
+  engine: Engine,
+  available: ReadonlyArray<Engine>,
+  group?: string
+): Problem.Problem => {
+  const other = available.find((e) => e.honors.includes(rule._tag) && e.name !== engine.name)
+  const message = `the ${engine.name} engine does not honour ${rule._tag}${
+    group === undefined ? "" : ` in group ${group}`
+  }`
+  if (other === undefined) return { code: "unhonored", severity: "warning", at, message }
+  const description = group === undefined
+    ? `lays out with ${other.name}, which honours ${rule._tag}`
+    : `lays out group ${group} with ${other.name}`
+  return {
+    code: "unhonored",
+    severity: "warning",
+    at,
+    message,
+    expected: other.name,
+    fix: [
+      group === undefined
+        ? { op: "add", path: "/layout/engine", value: other.name, description }
+        : { op: "add", path: "/layout/rules/-", value: { _tag: "Group", group, engine: other.name }, description }
+    ]
+  }
+}
+
+/** Checks a custom engine's placement against the rules it says it honours; what it missed is `unmet`. */
+const verify = (graph: Graph, placed: Placed, honors: ReadonlyArray<Tag>): Array<Rule> => {
+  const index = new Map(graph.nodes.map((n, i) => [n.id, i] as const))
+  const { x, y } = placed
+  const out: Array<Rule> = []
+  for (const r of graph.rules) {
+    if (!honors.includes(r._tag) || placed.unmet.includes(r)) continue
+    if (r._tag === "Pin") {
+      const i = index.get(r.part)
+      if (i === undefined) continue
+      if (
+        (r.x !== undefined && Math.abs((x[i] ?? 0) - r.x) > 0.5) ||
+        (r.y !== undefined && Math.abs((y[i] ?? 0) - r.y) > 0.5)
+      ) out.push(r)
+    } else if (r._tag === "Align") {
+      const at = members(r.targets, index).map((i) => (r.axis === "x" ? x[i] : y[i]) ?? 0)
+      if (Math.max(...at) - Math.min(...at) > 0.5) out.push(r)
+    } else if (r._tag === "Gap") {
+      const [a, b] = [index.get(r.from), index.get(r.to)]
+      if (a === undefined || b === undefined) continue
+      const d = r.axis === "x" ? (x[b] ?? 0) - (x[a] ?? 0) : (y[b] ?? 0) - (y[a] ?? 0)
+      if (d < r.min - 0.5) out.push(r)
+    }
+  }
+  return out
+}
+
+interface Level {
+  readonly id: string
+  readonly graph: Graph
+  /** The graph's edges laid out at this level, by index. */
+  readonly edges: ReadonlyArray<number>
+  readonly engine: Engine
+  readonly gap: number | undefined
+  placed: Placed
+  minX: number
+  minY: number
+  w: number
+  h: number
+}
+
+/** What composing gives: the placement in graph order, and the problems on the way. */
+export interface Composed {
+  readonly placed: Placed & { readonly labels: Float64Array }
+  readonly problems: ReadonlyArray<Problem.Problem>
+}
+
+export interface Options {
+  /** Engines a `Group` rule may name; absent or empty, the built-in ones. */
+  readonly available?: ReadonlyArray<Engine> | undefined
+  /** Where a rule lives in the model, for problems; default `/layout/rules`. */
+  readonly pointer?: ((rule: Rule) => string) | undefined
+}
+
+/** One composition's structure: containment, the level of each edge, and the levels in the order they run. */
+interface K {
+  readonly graph: Graph
+  readonly engine: Engine
+  readonly spacing: Layout.Spacing
+  readonly available: ReadonlyArray<Engine>
+  readonly pointer: (rule: Rule) => string
+  readonly problems: Array<Problem.Problem>
+  readonly nodeIx: ReadonlyMap<string, number>
+  readonly groupIx: ReadonlyMap<string, number>
+  readonly parentOf: Map<string, string>
+  readonly chains: Map<string, Array<string>>
+  readonly groupRules: ReadonlyMap<string, GroupRule>
+  /** Groups laid out on their own (the engine honours Group), else the whole graph at once. */
+  readonly recursive: boolean
+  /** Each edge's level: the innermost group holding both ends ("" for the top); undefined when not drawn. */
+  readonly levelOfEdge: ReadonlyArray<string | undefined>
+  readonly children: ReadonlyMap<string, ReadonlyArray<string>>
+  readonly order: ReadonlyArray<string>
+  readonly levels: Map<string, Level>
+}
+
+/** The group a node or group sits in; "" for the top. */
+const containerOf = (k: K, id: string): string => {
+  const ni = k.nodeIx.get(id)
+  if (ni === undefined) return k.parentOf.get(id) ?? ""
+  const g = k.graph.nodes[ni]?.group
+  return g !== undefined && k.groupIx.has(g) ? g : ""
+}
+
+/** The groups around a part, innermost first, ending with "". */
+const chainOf = (k: K, id: string): Array<string> => {
+  const known = k.chains.get(id)
+  if (known !== undefined) return known
+  const out: Array<string> = []
+  k.chains.set(id, out)
+  for (let c = containerOf(k, id); out.length <= k.graph.groups.length + 1; c = k.parentOf.get(c) ?? "") {
+    out.push(c)
+    if (c === "") break
+  }
+  return out
+}
+
+/** The part standing for `id` at a level: itself, or the group around it that sits in the level. */
+const repAt = (k: K, id: string, level: string): string | undefined => {
+  let x = id
+  for (let guard = 0; guard <= k.graph.groups.length + 1; guard++) {
+    const c = containerOf(k, x)
+    if (c === level) return x
+    if (c === "") return undefined
+    x = c
+  }
+  return undefined
+}
+
+const known = (k: K, id: string): boolean => k.nodeIx.has(id) || k.groupIx.has(id)
+
+/** A Pin with another form than the one drawn is left out. */
+const forForm = (graph: Graph): Graph => {
+  const other = (r: Rule) => r._tag === "Pin" && r.form !== undefined && r.form !== graph.form
+  return graph.rules.some(other) ? { ...graph, rules: graph.rules.filter((r) => !other(r)) } : graph
+}
+
+const structure = (engine: Engine, given: Graph, spacing: Layout.Spacing, options: Options): K => {
+  const graph = forForm(given)
+  const nodeIx = new Map<string, number>()
+  graph.nodes.forEach((n, i) => nodeIx.set(n.id, i))
+  const groupIx = new Map<string, number>()
+  graph.groups.forEach((g, i) => groupIx.set(g.id, i))
+  const parentOf = new Map<string, string>()
+  for (const g of graph.groups) {
+    if (g.parent !== undefined && groupIx.has(g.parent) && g.parent !== g.id) parentOf.set(g.id, g.parent)
+  }
+  // A loop of parents is cut where it closes.
+  for (const g of graph.groups) {
+    const seen = new Set([g.id])
+    for (let at = parentOf.get(g.id); at !== undefined; at = parentOf.get(at)) {
+      if (seen.has(at)) {
+        parentOf.delete(g.id)
+        break
+      }
+      seen.add(at)
+    }
+  }
+  const groupRules = new Map<string, GroupRule>()
+  for (const r of graph.rules) if (r._tag === "Group") groupRules.set(r.group, r)
+  const given_ = options.available ?? []
+  const k: K = {
+    graph,
+    engine,
+    spacing,
+    available: given_.length > 0 ? given_ : builtins,
+    pointer: options.pointer ?? (() => "/layout/rules"),
+    problems: [],
+    nodeIx,
+    groupIx,
+    parentOf,
+    chains: new Map(),
+    groupRules,
+    recursive: graph.groups.length > 0 && flat(engine).honors.includes("Group"),
+    levelOfEdge: [],
+    children: new Map(),
+    order: [],
+    levels: new Map()
+  }
+  if (!k.recursive) {
+    for (const r of groupRules.values()) k.problems.push(unhonored(r, k.pointer(r), engine, k.available))
+  }
+  const levelOfEdge = graph.edges.map((e) => {
+    if (!known(k, e.from) || !known(k, e.to)) return undefined
+    if (!k.recursive) return ""
+    const b = new Set(chainOf(k, e.to))
+    const lca = chainOf(k, e.from).find((c) => b.has(c)) ?? ""
+    const [ra, rb] = [repAt(k, e.from, lca), repAt(k, e.to, lca)]
+    return ra === undefined || rb === undefined || (ra === rb && e.from !== e.to) ? undefined : lca
+  })
+  graph.edges.forEach((e, i) => {
+    if (levelOfEdge[i] !== undefined || !known(k, e.from) || !known(k, e.to)) return
+    const message = `the line ${e.id} joins a part to the group around it and is not drawn`
+    k.problems.push({ code: "omitted", severity: "warning", at: "", message, related: [e.id] })
+  })
+  const children = new Map<string, Array<string>>()
+  for (const g of graph.groups) {
+    const p = parentOf.get(g.id) ?? ""
+    children.set(p, [...(children.get(p) ?? []), g.id])
+  }
+  const order: Array<string> = []
+  const visit = (g: string) => {
+    for (const c of children.get(g) ?? []) visit(c)
+    order.push(g)
+  }
+  if (k.recursive) visit("")
+  else order.push("")
+  return { ...k, levelOfEdge, children, order }
+}
+
+const directionOf = (k: K, g: string): Layout.Direction =>
+  g === "" ? k.graph.direction : k.groupRules.get(g)?.direction ?? directionOf(k, k.parentOf.get(g) ?? "")
+
+const engineOf = (k: K, g: string): Engine => {
+  if (g === "") return k.engine
+  const rule = k.groupRules.get(g)
+  const name = rule?.engine
+  if (rule === undefined || name === undefined) return engineOf(k, k.parentOf.get(g) ?? "")
+  const found = name === k.engine.name ? k.engine : k.available.find((e) => e.name === name)
+  if (found !== undefined) return found
+  const names = k.available.map((e) => e.name)
+  const near = nearest(name, names)
+  k.problems.push({
+    code: "unknown-engine",
+    severity: "warning",
+    at: k.pointer(rule),
+    message: `no engine named ${name} is available for group ${g}`,
+    expected: names,
+    ...(near === undefined ? {} : { fix: [{ op: "replace", path: `${k.pointer(rule)}/engine`, value: near }] })
+  })
+  return engineOf(k, k.parentOf.get(g) ?? "")
+}
+
+/** Keeps the parts of a rule that address a level's members; undefined when nothing is left. */
+const narrow = (r: Rule, has: (id: string) => boolean, edges: ReadonlySet<string>): Rule | undefined => {
+  switch (r._tag) {
+    case "Pin":
+      return has(r.part) ? r : undefined
+    case "Gap":
+      return has(r.from) && has(r.to) ? r : undefined
+    case "Group":
+    case "Nudge":
+      return undefined
+    case "Port": {
+      const all = targetIds(r.lines)
+      const lines = all.filter((id) => edges.has(id))
+      return lines.length === 0 ? undefined : lines.length === all.length ? r : { ...r, lines }
+    }
+    default: {
+      const all = targetIds(r.targets)
+      const targets = all.filter(has)
+      return targets.length === 0 ? undefined : targets.length === all.length ? r : { ...r, targets }
+    }
+  }
+}
+
+/** The graph one level lays out: its nodes and groups (as sized parts), its edges and the rules about them. */
+const build = (k: K, id: string): Level => {
+  const { graph, recursive } = k
+  const memberNodes = recursive ? graph.nodes.filter((n) => containerOf(k, n.id) === id) : graph.nodes
+  const memberGroups = recursive ? k.children.get(id) ?? [] : []
+  const edges: Array<number> = []
+  k.levelOfEdge.forEach((lv, i) => lv === id && edges.push(i))
+  const firstMember = (g: string) => graph.nodes.find((n) => chainOf(k, n.id).includes(g))?.id
+  const end = (x: string) => (recursive ? repAt(k, x, id) : k.groupIx.has(x) ? firstMember(x) : x)
+  const eng = engineOf(k, id)
+  // Flat with no line at a group: the graph as given (an engine ignores the rules it does not read).
+  const direct = !recursive && edges.length === graph.edges.length &&
+    graph.edges.every((e) => !k.groupIx.has(e.from) && !k.groupIx.has(e.to))
+  const levelEdges = direct ? graph.edges : edges.flatMap((i) => {
+    const e = graph.edges[i]
+    const [from, to] = e === undefined ? [] : [end(e.from), end(e.to)]
+    return e === undefined || from === undefined || to === undefined ? [] : [{ ...e, from, to }]
+  })
+  const memberSet = new Set([...memberNodes.map((n) => n.id), ...memberGroups])
+  const edgeIds = new Set(levelEdges.map((e) => e.id))
+  const kept = graph.rules.flatMap((r) => narrow(r, (x) => memberSet.has(x), edgeIds) ?? [])
+  for (const r of kept) {
+    if (flat(eng).honors.includes(r._tag) || ALWAYS.includes(r._tag)) continue
+    const original = graph.rules.find((o) => o === r) ?? graph.rules.find((o) => o._tag === r._tag) ?? r
+    if (k.problems.some((p) => p.code === "unhonored" && p.at === k.pointer(original))) continue
+    k.problems.push(unhonored(original, k.pointer(original), eng, k.available, id === "" ? undefined : id))
+  }
+  const sized = memberGroups.map((g) => {
+    const l = k.levels.get(g)
+    return { id: g, width: l?.w ?? 0, height: l?.h ?? 0 }
+  })
+  const levelGraph: Graph = direct ? graph : {
+    direction: directionOf(k, id),
+    // Flat runs keep each node's group: an engine that draws groups its own way (the rail's cards) needs it.
+    nodes: recursive
+      ? [...memberNodes.map((n) => ({ id: n.id, width: n.width, height: n.height })), ...sized]
+      : memberNodes,
+    edges: levelEdges,
+    groups: recursive ? [] : graph.groups,
+    rules: kept,
+    ...(graph.previous === undefined ? {} : { previous: graph.previous })
+  }
+  const gap = id === "" ? undefined : k.groupRules.get(id)?.gap
+  return { id, graph: levelGraph, edges, engine: eng, gap, placed: empty(levelGraph), minX: 0, minY: 0, w: 0, h: 0 }
+}
+
+/** A level's extent, and its size as a part of its parent (padding and caption included). */
+const measure = (k: K, l: Level): void => {
+  const p = l.placed
+  let [minX, minY, maxX, maxY] = [Infinity, Infinity, -Infinity, -Infinity]
+  l.graph.nodes.forEach((n, i) => {
+    const [x, y] = [p.x[i] ?? 0, p.y[i] ?? 0]
+    minX = Math.min(minX, x - n.width / 2)
+    maxX = Math.max(maxX, x + n.width / 2)
+    minY = Math.min(minY, y - n.height / 2)
+    maxY = Math.max(maxY, y + n.height / 2)
+  })
+  for (const r of p.routes) {
+    for (let i = 0; i + 1 < r.length; i += 2) {
+      minX = Math.min(minX, r[i] ?? 0)
+      maxX = Math.max(maxX, r[i] ?? 0)
+      minY = Math.min(minY, r[i + 1] ?? 0)
+      maxY = Math.max(maxY, r[i + 1] ?? 0)
+    }
+  }
+  if (minX === Infinity) [minX, minY, maxX, maxY] = [0, 0, 0, 0]
+  l.minX = minX
+  l.minY = minY
+  const b = l.id === "" ? undefined : k.graph.groups[k.groupIx.get(l.id) ?? -1]
+  if (b === undefined) {
+    l.w = maxX - minX
+    l.h = maxY - minY
+    return
+  }
+  const labelH = b.label === undefined ? 0 : b.label.height + 4
+  const empty = l.graph.nodes.length === 0
+  l.w = Math.max(Math.max(maxX - minX, empty ? 48 : 0) + 2 * b.padding, (b.label?.width ?? 0) + 2 * b.padding)
+  l.h = Math.max(maxY - minY, empty ? 24 : 0) + 2 * b.padding + labelH
+}
+
+/** The composed placement as it is built: positions, group boxes, routes and labels in graph order. */
+interface Out {
+  readonly X: Float64Array
+  readonly Y: Float64Array
+  readonly G: Float64Array
+  readonly routes: Array<Float64Array>
+  readonly labels: Float64Array
+  readonly unmet: Array<Rule>
+}
+
+const rest = (r: Rule) => Object.entries(r).filter(([key]) => key !== "targets" && key !== "lines")
+
+/** The same rule, but for the targets a level narrowed it to. */
+const sameRule = (a: Rule, b: Rule): boolean => {
+  const [p, q] = [rest(a), rest(b)]
+  return p.length === q.length && p.every(([key, v], i) => q[i]?.[0] === key && q[i]?.[1] === v)
+}
+
+/** Each level's placement moved into its place: the top at the origin, each group's inside its box. */
+const assemble = (k: K): Out => {
+  const { graph } = k
+  const out: Out = {
+    X: new Float64Array(graph.nodes.length),
+    Y: new Float64Array(graph.nodes.length),
+    G: new Float64Array(graph.groups.length * 4),
+    routes: graph.edges.map(() => new Float64Array(0)),
+    labels: new Float64Array(graph.edges.length * 2).fill(NaN),
+    unmet: []
+  }
+  const pinned = graph.rules.some((r) => r._tag === "Pin")
+  const place = (l: Level, ox: number, oy: number) => {
+    const p = l.placed
+    const [dx, dy] = l.id === "" && pinned ? [0, 0] : [ox - l.minX, oy - l.minY]
+    for (const r of p.unmet) {
+      const original = graph.rules.find((o) => o === r) ?? graph.rules.find((o) => sameRule(o, r)) ?? r
+      if (!out.unmet.includes(original)) out.unmet.push(original)
+    }
+    l.graph.nodes.forEach((node, i) => {
+      const [cx, cy] = [(p.x[i] ?? 0) + dx, (p.y[i] ?? 0) + dy]
+      const ni = k.nodeIx.get(node.id)
+      if (ni !== undefined && (!k.recursive || containerOf(k, node.id) === l.id)) {
+        out.X[ni] = cx
+        out.Y[ni] = cy
+        return
+      }
+      const gi = k.groupIx.get(node.id)
+      const b = graph.groups[gi ?? -1]
+      const inner = k.levels.get(node.id)
+      if (gi === undefined || b === undefined || inner === undefined) return
+      const [x, y] = [cx - node.width / 2, cy - node.height / 2]
+      out.G.set([x, y, node.width, node.height], gi * 4)
+      place(inner, x + b.padding, y + b.padding + (b.label === undefined ? 0 : b.label.height + 4))
+    })
+    const at = l.graph === graph ? undefined : new Map(l.graph.edges.map((e, j) => [e.id, j] as const))
+    for (const i of l.edges) {
+      const j = at === undefined ? i : at.get(graph.edges[i]?.id ?? "") ?? -1
+      const r = p.routes[j]
+      if (r === undefined) continue
+      const moved = new Float64Array(r.length)
+      moved.set(r)
+      move(moved, dx, dy)
+      out.routes[i] = moved
+      const lx = p.labels?.[j * 2] ?? NaN
+      if (Number.isNaN(lx)) continue
+      out.labels[i * 2] = lx + dx
+      out.labels[i * 2 + 1] = (p.labels?.[j * 2 + 1] ?? 0) + dy
+    }
+    if (!k.recursive && p.groups.length === graph.groups.length * 4) {
+      for (let i = 0; i < p.groups.length; i++) {
+        out.G[i] = (p.groups[i] ?? 0) + (i % 4 === 0 ? dx : i % 4 === 1 ? dy : 0)
+      }
+    }
+  }
+  const root = k.levels.get("")
+  if (root !== undefined) place(root, 0, 0)
+  return out
+}
+
+/** A placed node's or group's box as centre and size. */
+const boxOf = (k: K, out: Out, id: string): Box | undefined => {
+  const ni = k.nodeIx.get(id)
+  const node = k.graph.nodes[ni ?? -1]
+  if (ni !== undefined && node !== undefined) return [out.X[ni] ?? 0, out.Y[ni] ?? 0, node.width, node.height]
+  const gi = k.groupIx.get(id) ?? -1
+  const [x, y, w, h] = [out.G[gi * 4] ?? 0, out.G[gi * 4 + 1] ?? 0, out.G[gi * 4 + 2] ?? 0, out.G[gi * 4 + 3] ?? 0]
+  return gi < 0 || w === 0 ? undefined : [x + w / 2, y + h / 2, w, h]
+}
+
+const CELL = 128
+const cellKey = (cx: number, cy: number): number => (cx + 32_768) * 65_536 + cy + 32_768
+
+/** Every node, group and caption box once, in a grid of 128 px cells, so a query looks at a few boxes only. */
+interface Boxes {
+  readonly boxes: Array<Box4>
+  readonly ids: Array<string>
+  /** 0 a node, 1 a group, 2 a group's caption. */
+  readonly kinds: Array<number>
+  readonly cells: Map<number, Array<number>>
+  readonly stamp: Int32Array
+  tick: number
+}
+
+const indexBoxes = (k: K, out: Out): Boxes => {
+  const [boxes, ids, kinds]: [Array<Box4>, Array<string>, Array<number>] = [[], [], []]
+  const add = (b: Box4, id: string, kind: number) => (boxes.push(b), ids.push(id), kinds.push(kind))
+  k.graph.nodes.forEach((nd, i) => {
+    const [x, y] = [out.X[i] ?? 0, out.Y[i] ?? 0]
+    add([x - nd.width / 2, y - nd.height / 2, x + nd.width / 2, y + nd.height / 2], nd.id, 0)
+  })
+  k.graph.groups.forEach((g, i) => {
+    const [x, y, w, h] = [out.G[i * 4] ?? 0, out.G[i * 4 + 1] ?? 0, out.G[i * 4 + 2] ?? 0, out.G[i * 4 + 3] ?? 0]
+    if (w <= 0) return
+    add([x, y, x + w, y + h], g.id, 1)
+    const [p, label] = [g.padding, g.label]
+    if (label !== undefined) add([x + p - 4, y + p - 2, x + p + label.width + 6, y + p + label.height + 2], g.id, 2)
+  })
+  const cells = new Map<number, Array<number>>()
+  if (boxes.length > 48) {
+    boxes.forEach((b, i) => {
+      for (let cx = Math.floor(b[0] / CELL); cx <= Math.floor(b[2] / CELL); cx++) {
+        for (let cy = Math.floor(b[1] / CELL); cy <= Math.floor(b[3] / CELL); cy++) {
+          const list = cells.get(cellKey(cx, cy))
+          if (list === undefined) cells.set(cellKey(cx, cy), [i])
+          else list.push(i)
+        }
+      }
+    })
+  }
+  return { boxes, ids, kinds, cells, stamp: new Int32Array(boxes.length), tick: 0 }
+}
+
+const overlaps = (b: Box4, x0: number, y0: number, x1: number, y1: number): boolean =>
+  x0 < b[2] - 2 && x1 > b[0] + 2 && y0 < b[3] - 2 && y1 > b[1] + 2
+
+/**
+ * What a line between two parts must not cross: every other node, every group that holds neither end (when
+ * `groups`), and the captions of the groups that hold one (a line through a caption hides it).
+ */
+const obstaclesFor = (k: K, ix: Boxes, a: string, b: string, groups: boolean): Obstacles => {
+  // The groups that hold an end: its chain (a few ids), searched in place rather than copied into a set.
+  const [ca, cb] = [chainOf(k, a), chainOf(k, b)]
+  const holds = (id: string) => id === a || id === b || ca.includes(id) || cb.includes(id)
+  const skip = (i: number) => {
+    const [kind, id] = [ix.kinds[i] ?? 0, ix.ids[i] ?? ""]
+    return kind === 0 ? id === a || id === b : kind === 1 ? !groups || holds(id) : !holds(id)
+  }
+  // Few boxes: a plain scan beats the grid.
+  if (ix.boxes.length <= 48) {
+    return {
+      small: Infinity,
+      rect: (x0, y0, x1, y1) => ix.boxes.filter((bx, i) => overlaps(bx, x0, y0, x1, y1) && !skip(i)),
+      point: (x, y) => ix.boxes.some((bx, i) => inside(bx, x, y) && !skip(i))
+    }
+  }
+  const near = (i: number, test: (bx: Box4) => boolean) => {
+    const bx = ix.boxes[i]
+    return bx !== undefined && test(bx) && !skip(i)
+  }
+  return {
+    small: 9 * CELL * CELL,
+    rect: (x0, y0, x1, y1) => {
+      const tick = ++ix.tick
+      const found: Array<Box4> = []
+      for (let cx = Math.floor(x0 / CELL); cx <= Math.floor(x1 / CELL); cx++) {
+        for (let cy = Math.floor(y0 / CELL); cy <= Math.floor(y1 / CELL); cy++) {
+          for (const i of ix.cells.get(cellKey(cx, cy)) ?? []) {
+            if (ix.stamp[i] === tick) continue
+            ix.stamp[i] = tick
+            if (near(i, (bx) => overlaps(bx, x0, y0, x1, y1))) found.push(ix.boxes[i] ?? [0, 0, 0, 0])
+          }
+        }
+      }
+      return found
+    },
+    point: (x, y) =>
+      (ix.cells.get(cellKey(Math.floor(x / CELL), Math.floor(y / CELL))) ?? []).some((i) =>
+        near(i, (bx) => inside(bx, x, y))
+      )
+  }
+}
+
+/** Flat: each group as the box around its members, innermost first, unless the engine drew one. */
+const boxesAround = (k: K, out: Out): void => {
+  const { graph } = k
+  const parts = [...graph.nodes.map((n) => n.id), ...graph.groups.map((g) => g.id)]
+  const byDepth = [...graph.groups].sort((a, b) => chainOf(k, b.id).length - chainOf(k, a.id).length)
+  for (const g of byDepth) {
+    const gi = k.groupIx.get(g.id) ?? 0
+    if ((out.G[gi * 4 + 2] ?? 0) > 0) continue
+    let [minX, minY, maxX, maxY] = [Infinity, Infinity, -Infinity, -Infinity]
+    for (const id of parts) {
+      const b = chainOf(k, id).includes(g.id) ? boxOf(k, out, id) : undefined
+      if (b === undefined) continue
+      minX = Math.min(minX, b[0] - b[2] / 2)
+      maxX = Math.max(maxX, b[0] + b[2] / 2)
+      minY = Math.min(minY, b[1] - b[3] / 2)
+      maxY = Math.max(maxY, b[1] + b[3] / 2)
+    }
+    if (minX === Infinity) continue
+    const labelH = g.label === undefined ? 0 : g.label.height + 4
+    const w = Math.max(maxX - minX, g.label?.width ?? 0) + 2 * g.padding
+    out.G.set([minX - g.padding, minY - g.padding - labelH, w, maxY - minY + 2 * g.padding + labelH], gi * 4)
+  }
+}
+
+/** The label at a cubic's middle (t = 0.5). */
+const middle = (out: Out, i: number, r: Float64Array): void => {
+  if (Number.isNaN(out.labels[i * 2] ?? NaN)) return
+  out.labels[i * 2] = ((r[0] ?? 0) + 3 * (r[2] ?? 0) + 3 * (r[4] ?? 0) + (r[6] ?? 0)) / 8
+  out.labels[i * 2 + 1] = ((r[1] ?? 0) + 3 * (r[3] ?? 0) + 3 * (r[5] ?? 0) + (r[7] ?? 0)) / 8
+}
+
+/**
+ * Ends inside nested groups: the level routed to the group's box. Route to the real parts instead, leaving and
+ * entering along the level's flow when one is downstream of the other, else by the facing sides (a route extended
+ * inside the group ran along the group's own row and doubled its lines). A direct curve that would cross another
+ * part or a caption takes a bracket round it, clear of other groups too, with legs spread; crossing a group it
+ * does not belong to is left as it is.
+ */
+const reroute = (k: K, out: Out): void => {
+  let ix: Boxes | undefined
+  const detours: Array<{ readonly i: number; readonly d: Detour }> = []
+  const legsAt = new Map<string, Array<Leg>>()
+  k.graph.edges.forEach((e, i) => {
+    const lv = k.levelOfEdge[i]
+    if (lv === undefined || (out.routes[i]?.length ?? 0) < 8) return
+    if (repAt(k, e.from, lv) === e.from && repAt(k, e.to, lv) === e.to) return
+    const [a, b] = [boxOf(k, out, e.from), boxOf(k, out, e.to)]
+    if (a === undefined || b === undefined) return
+    const dir = directionOf(k, lv)
+    const tb = dir === "TB" || dir === "BT"
+    const sign = dir === "TB" || dir === "LR" ? 1 : -1
+    const along = (bx: Box) => (tb ? bx[1] : bx[0]) * sign
+    const half = (bx: Box) => (tb ? bx[3] : bx[2]) / 2
+    const downstream = along(b) - half(b) >= along(a) + half(a)
+    const side = (
+      bx: Box,
+      s: number
+    ): End => (tb ? [bx[0], bx[1] + (s * bx[3]) / 2, 0, s] : [bx[0] + (s * bx[2]) / 2, bx[1], s, 0])
+    const from = downstream ? side(a, sign) : facing(...a, b[0], b[1])
+    const to = downstream ? side(b, -sign) : facing(...b, a[0], a[1])
+    const r = link(from, to)
+    ix ??= indexBoxes(k, out)
+    const blocked = throughBoxes(r, obstaclesFor(k, ix, e.from, e.to, false))
+    const around = blocked
+      ? bracket(a, b, dir, obstaclesFor(k, ix, e.from, e.to, true), Math.max(10, k.spacing.edge / 2))
+      : undefined
+    if (around === undefined) {
+      out.routes[i] = r
+      return middle(out, i, r)
+    }
+    detours.push({ i, d: around })
+    for (const [id, bx, atStart] of [[e.from, a, true], [e.to, b, false]] as const) {
+      const key = `${id}\u0000${around.s}`
+      const list = legsAt.get(key) ?? []
+      list.push({ d: around, atStart, length: around.tb ? bx[3] : bx[2] })
+      legsAt.set(key, list)
+    }
+  })
+  for (const legs of legsAt.values()) if (legs.length > 1) spreadLegs(legs)
+  for (const { d, i } of detours) {
+    out.routes[i] = rounded(corners(d), 12)
+    if (Number.isNaN(out.labels[i * 2] ?? NaN)) continue
+    const v = (d.v0 + d.v1) / 2
+    out.labels[i * 2] = d.tb ? d.u : v
+    out.labels[i * 2 + 1] = d.tb ? v : d.u
+  }
+}
+
+/** A route's end at a group (or a part a level stood a group in for) cut or extended to the part's border. */
+const fixEnd = (k: K, out: Out, i: number, id: string, atEnd: boolean): void => {
+  const b = boxOf(k, out, id)
+  const cur = out.routes[i]
+  if (b === undefined || cur === undefined) return
+  const [cx, cy, w, h] = b
+  const n = cur.length
+  const [px, py] = atEnd ? [cur[n - 2] ?? 0, cur[n - 1] ?? 0] : [cur[0] ?? 0, cur[1] ?? 0]
+  const within = Math.abs(px - cx) < w / 2 - 0.5 && Math.abs(py - cy) < h / 2 - 0.5
+  const onBorder = Math.abs(Math.abs(px - cx) - w / 2) < 0.75 || Math.abs(Math.abs(py - cy) - h / 2) < 0.75
+  if (onBorder && !within) return
+  if (within) {
+    // The route runs to a member inside: cut it where it crosses the box.
+    const [ox, oy] = atEnd ? [cur[n - 8] ?? 0, cur[n - 7] ?? 0] : [cur[6] ?? 0, cur[7] ?? 0]
+    const [qx, qy] = facing(cx, cy, w, h, ox, oy)
+    out.routes[i] = atEnd
+      ? Float64Array.of(...cur.subarray(0, n - 6), ...straight(ox, oy, qx, qy).subarray(2))
+      : Float64Array.of(...straight(qx, qy, ox, oy), ...cur.subarray(8))
+    return
+  }
+  const [qx, qy, nx, ny] = facing(cx, cy, w, h, px, py)
+  const reach = Math.max(10, Math.hypot(qx - px, qy - py) / 2)
+  const [tx, ty] = atEnd
+    ? [px - (cur[n - 4] ?? 0), py - (cur[n - 3] ?? 0)]
+    : [px - (cur[2] ?? 0), py - (cur[3] ?? 0)]
+  const tl = Math.hypot(tx, ty) || 1
+  const [ax, ay] = [px + (tx / tl) * reach, py + (ty / tl) * reach]
+  out.routes[i] = atEnd
+    ? Float64Array.of(...cur, ax, ay, qx + nx * reach, qy + ny * reach, qx, qy)
+    : Float64Array.of(qx, qy, qx + nx * reach, qy + ny * reach, ax, ay, ...cur)
+}
+
+/** Adds `dx` to every x and `dy` to every y of a flat array of points (`stride` 1 adds `dx` to every value). */
+const move = (a: Float64Array, dx: number, dy: number, stride = 2): void => {
+  for (let i = 0; i < a.length; i += stride) {
+    a[i] = (a[i] ?? 0) + dx
+    if (stride > 1) a[i + 1] = (a[i + 1] ?? 0) + dy
+  }
+}
+
+/** Everything moved to non-negative coordinates; the extent takes in labels. */
+const normalise = (k: K, out: Out): Placed & { readonly labels: Float64Array } => {
+  const { graph } = k
+  const { G, X, Y, labels, routes } = out
+  let [minX, minY, maxX, maxY] = [0, 0, 0, 0]
+  const grow = (x0: number, y0: number, x1: number, y1: number) => {
+    minX = Math.min(minX, x0)
+    minY = Math.min(minY, y0)
+    maxX = Math.max(maxX, x1)
+    maxY = Math.max(maxY, y1)
+  }
+  graph.nodes.forEach((nd, i) => {
+    const [x, y] = [X[i] ?? 0, Y[i] ?? 0]
+    grow(x - nd.width / 2, y - nd.height / 2, x + nd.width / 2, y + nd.height / 2)
+  })
+  for (let i = 0; i < graph.groups.length; i++) {
+    const [x, y, w, h] = [G[i * 4] ?? 0, G[i * 4 + 1] ?? 0, G[i * 4 + 2] ?? 0, G[i * 4 + 3] ?? 0]
+    if (w > 0) grow(x, y, x + w, y + h)
+  }
+  for (const r of routes) {
+    for (let i = 0; i + 1 < r.length; i += 2) grow(r[i] ?? 0, r[i + 1] ?? 0, r[i] ?? 0, r[i + 1] ?? 0)
+  }
+  graph.edges.forEach((e, i) => {
+    const [x, y] = [labels[i * 2] ?? NaN, labels[i * 2 + 1] ?? 0]
+    if (e.label !== undefined && !Number.isNaN(x)) {
+      grow(x - e.label.width / 2, y - e.label.height / 2, x + e.label.width / 2, y + e.label.height / 2)
+    }
+  })
+  if (minX < 0 || minY < 0) {
+    const [sx, sy] = [-minX, -minY]
+    move(X, sx, 0, 1)
+    move(Y, sy, 0, 1)
+    for (let i = 0; i < graph.groups.length; i++) {
+      if ((G[i * 4 + 2] ?? 0) > 0) move(G.subarray(i * 4, i * 4 + 2), sx, sy)
+    }
+    for (const r of routes) move(r, sx, sy)
+    move(labels, sx, sy)
+    ;[maxX, maxY] = [maxX + sx, maxY + sy]
+  }
+  return { width: maxX, height: maxY, x: X, y: Y, routes, groups: G, unmet: out.unmet, labels }
+}
+
+const finish = (k: K): Composed => {
+  const out = assemble(k)
+  if (k.graph.groups.length > 0) {
+    if (k.recursive) reroute(k, out)
+    else boxesAround(k, out)
+    // Ends a level did not route to themselves: a group's member stood in, or a nested part. A node's own route is
+    // the engine's (the rail runs between its dots, inside the label boxes).
+    k.graph.edges.forEach((e, i) => {
+      if ((out.routes[i]?.length ?? 0) < 8) return
+      const lv = k.levelOfEdge[i]
+      const stoodIn = (id: string) => k.groupIx.has(id) || (k.recursive && lv !== undefined && repAt(k, id, lv) !== id)
+      if (stoodIn(e.from)) fixEnd(k, out, i, e.from, false)
+      if (stoodIn(e.to)) fixEnd(k, out, i, e.to, true)
+    })
+  }
+  return { placed: normalise(k, out), problems: k.problems }
+}
+
+/**
+ * Lays out a graph with groups: every group on its own (its `Group` rule's direction and engine, else its
+ * parent's), deepest first, each then placed in its parent as one sized part; edges are laid out at the level of
+ * their ends' common group and extended to ends inside nested groups. An engine that does not honour Group lays
+ * out the whole graph at once, and groups become the boxes around their members. A custom engine's placement gets
+ * routes for the lines it left out and `unmet` for the rules it honours but missed. One resumable run.
+ */
+export const compose = (
+  engine: Engine,
+  graph: Graph,
+  spacing: Layout.Spacing,
+  options: Options = {}
+): Run.Run<Composed> => {
+  let k: K | undefined
+  let li = 0
+  let current: { readonly level: Level; readonly run: Run.Run<Placed> } | undefined
+  let finished = 0
+  let out: Composed | undefined
+  return {
+    get units() {
+      return finished + (current?.run.units ?? 0)
+    },
+    step(budget) {
+      if (out !== undefined) return out
+      k ??= structure(engine, graph, spacing, options)
+      for (let left = budget; left > 0;) {
+        const id = k.order[li]
+        if (id === undefined) return (out = finish(k))
+        if (current === undefined) {
+          const level = build(k, id)
+          current = {
+            level,
+            run: flat(level.engine).run(
+              level.graph,
+              level.gap === undefined ? spacing : { ...spacing, node: level.gap }
+            )
+          }
+        }
+        const { level, run } = current
+        const before = run.units
+        const placed = run.step(left)
+        left -= Math.max(1, run.units - before)
+        if (placed === undefined) continue
+        const honors = flat(level.engine).honors
+        level.placed = trusted.has(flat(level.engine))
+          ? placed
+          : { ...withRoutes(level.graph, placed), unmet: [...placed.unmet, ...verify(level.graph, placed, honors)] }
+        measure(k, level)
+        k.levels.set(level.id, level)
+        finished += run.units
+        current = undefined
+        li++
+      }
+      return undefined
+    }
+  }
+}
+
+/**
+ * An engine run through the composer: groups laid out on their own when it honours Group, lines it leaves out
+ * routed, and the rules it says it honours checked.
+ */
+export const withGroups = (engine: Engine): Engine => {
+  const wrapped: Engine = {
+    name: engine.name,
+    honors: engine.honors,
+    run: (graph, spacing) => Run.map(compose(wrapped, graph, spacing), (c) => c.placed)
+  }
+  flatOf.set(wrapped, flat(engine))
+  return wrapped
+}
+
+export const layered: Engine = /*#__PURE__*/ withGroups(layeredFlat)
+export const grid: Engine = /*#__PURE__*/ withGroups(gridFlat)
+export const manual: Engine = /*#__PURE__*/ withGroups(manualFlat)
+export const rail: Engine = /*#__PURE__*/ withGroups(railFlat)
+/** The built-in engines: those a `Group` rule may name when the caller offers none. */
+export const builtins: ReadonlyArray<Engine> = [layered, grid, manual, rail]
+
+const SETTLE: Layout.Spacing = { node: 24, rank: 48, edge: 12 }
+
+/**
+ * A placement made elsewhere (an `EffectEngine`'s) finished as the composer finishes its own: lines it left out
+ * routed, the rules it says it honours checked, and groups it drew no box for boxed round their members.
+ */
+export const settle = (
+  graph: Graph,
+  placed: Placed,
+  engine: { readonly name: string; readonly honors: ReadonlyArray<Tag> }
+): Placed & { readonly labels: Float64Array } => {
+  const stub: Engine = {
+    name: engine.name,
+    honors: engine.honors.filter((t) => t !== "Group"),
+    run: () => Run.done(placed)
+  }
+  const composed = compose(stub, graph, SETTLE).step(Infinity)
+  return composed?.placed ?? { ...placed, labels: new Float64Array(graph.edges.length * 2).fill(NaN) }
+}
+
+/**
+ * The engine to run: the settings' engine when available, else the fallback. An unknown name (the settings' or a
+ * group's) and every rule the engine does not honour come back as problems whose fix names an engine that does.
+ */
+export const pick = (
+  available: ReadonlyArray<Engine>,
+  settings: Layout.Settings,
+  fallback: Engine
+): { readonly engine: Engine; readonly problems: ReadonlyArray<Problem.Problem> } => {
+  const problems: Array<Problem.Problem> = []
+  const names = available.map((e) => e.name)
+  const unknown = (name: string, at: string, message: string): Problem.Problem => ({
+    code: "unknown-engine",
+    severity: "warning",
+    at,
+    message,
+    expected: names,
+    fix: [{ op: "replace", path: at, value: nearest(name, names) ?? fallback.name }]
+  })
+  const found = settings.engine === undefined ? fallback : available.find((e) => e.name === settings.engine)
+  if (settings.engine !== undefined && found === undefined) {
+    problems.push(
+      unknown(
+        settings.engine,
+        "/layout/engine",
+        `no engine named ${settings.engine} is available; drawn with ${fallback.name}`
+      )
+    )
+  }
+  const engine = found ?? fallback
+  ;(settings.rules ?? []).forEach((r, i) => {
+    if (r._tag === "Group" && r.engine !== undefined && !names.includes(r.engine) && r.engine !== engine.name) {
+      problems.push(
+        unknown(r.engine, `/layout/rules/${i}/engine`, `no engine named ${r.engine} is available for group ${r.group}`)
+      )
+    }
+    if (engine.honors.includes(r._tag) || ALWAYS.includes(r._tag)) return
+    problems.push(unhonored(r, `/layout/rules/${i}`, engine, available))
+  })
+  return { engine, problems }
+}
+
+/** A route sampled into a polyline, `per` points a cubic. */
+const sample = (r: Float64Array, per = 6): Array<number> => {
+  if (r.length < 2) return []
+  const out = [r[0] ?? 0, r[1] ?? 0]
+  for (let i = 2; i + 5 < r.length; i += 6) {
+    for (let s = 1; s <= per; s++) out.push(bezier(r, i, s / per, 0), bezier(r, i, s / per, 1))
+  }
+  return out
+}
+
+const crosses = (a: ReadonlyArray<number>, b: ReadonlyArray<number>): boolean => {
+  for (let i = 0; i + 3 < a.length; i += 2) {
+    const [x1, y1, x2, y2] = [a[i] ?? 0, a[i + 1] ?? 0, a[i + 2] ?? 0, a[i + 3] ?? 0]
+    for (let j = 0; j + 3 < b.length; j += 2) {
+      const [x3, y3, x4, y4] = [b[j] ?? 0, b[j + 1] ?? 0, b[j + 2] ?? 0, b[j + 3] ?? 0]
+      const d = (x2 - x1) * (y4 - y3) - (y2 - y1) * (x4 - x3)
+      if (d === 0) continue
+      const t = ((x3 - x1) * (y4 - y3) - (y3 - y1) * (x4 - x3)) / d
+      const u = ((x3 - x1) * (y2 - y1) - (y3 - y1) * (x2 - x1)) / d
+      // Half-open, so a crossing at a sample point counts once.
+      if (t >= 0 && t < 1 && u >= 0 && u < 1) return true
+    }
+  }
+  return false
+}
+
+/** Crossings, total edge length, bends, area and aspect ratio of a placement. Plain. */
+export const quality = (graph: Graph, placed: Placed): {
+  readonly crossings: number
+  readonly length: number
+  readonly bends: number
+  readonly area: number
+  readonly aspect: number
+} => {
+  const lines = placed.routes.map((r) => sample(r))
+  let crossings = 0
+  for (let i = 0; i < lines.length; i++) {
+    for (let j = i + 1; j < lines.length; j++) {
+      const [a, b] = [graph.edges[i], graph.edges[j]]
+      if (
+        a !== undefined && b !== undefined && (a.from === b.from || a.to === b.to || a.from === b.to || a.to === b.from)
+      ) continue
+      if (crosses(lines[i] ?? [], lines[j] ?? [])) crossings++
+    }
+  }
+  let length = 0
+  for (const l of lines) {
+    for (let i = 0; i + 3 < l.length; i += 2) {
+      length += Math.hypot((l[i + 2] ?? 0) - (l[i] ?? 0), (l[i + 3] ?? 0) - (l[i + 1] ?? 0))
+    }
+  }
+  const bends = placed.routes.reduce((s, r) => s + Math.max(0, (r.length - 2) / 6 - 1), 0)
+  const { height, width } = placed
+  const aspect = width === 0 || height === 0 ? 1 : Math.max(width / height, height / width)
+  return { crossings, length, bends, area: width * height, aspect }
+}
+
+/** Runs several engines and keeps the placement with the lowest score (fewest crossings by default). */
+export const best = (engines: ReadonlyArray<Engine>, score?: (placed: Placed) => number): Engine => ({
+  name: `best(${engines.map((e) => e.name).join(",")})`,
+  honors: (engines[0]?.honors ?? []).filter((t) => engines.every((e) => e.honors.includes(t))),
+  run: (graph, spacing) =>
+    Run.best(engines.map((e) => e.run(graph, spacing)), score ?? ((p) => quality(graph, p).crossings))
+})

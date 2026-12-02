@@ -8,6 +8,7 @@ import * as Diagram from "effect-diagram/Diagram"
 import * as Kernel from "effect-diagram/Kernel"
 import * as Part from "effect-diagram/Part"
 import type * as Problem from "effect-diagram/Problem"
+import * as Scene from "effect-diagram/Scene"
 import * as Schema from "effect/Schema"
 
 export const Node = Schema.Struct({
@@ -70,12 +71,10 @@ export const drawing: Diagram.Drawing<Model> = (model, context) => {
     if (edge.label !== undefined) width = Math.max(width, context.measure({ text: edge.label, font }).width)
   }
   return Kernel.done({
+    ...Scene.empty(context.width ?? width, height + 8 * edges.length),
     type: "toy",
-    width: context.width ?? width,
-    height: height + 8 * edges.length,
     title: model.title ?? "",
-    description: `${model.nodes.length} nodes and ${edges.length} edges`,
-    provisional: false
+    description: `${model.nodes.length} nodes and ${edges.length} edges`
   })
 }
 

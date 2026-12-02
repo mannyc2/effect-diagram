@@ -95,6 +95,11 @@
       "types": "./dist/Scene.d.ts",
       "default": "./dist/Scene.js"
     },
+    "./Svg": {
+      "@effect-diagram/source": "./src/Svg.ts",
+      "types": "./dist/Svg.d.ts",
+      "default": "./dist/Svg.js"
+    },
     "./Text": {
       "@effect-diagram/source": "./src/Text.ts",
       "types": "./dist/Text.d.ts",
@@ -104,6 +109,11 @@
       "@effect-diagram/source": "./src/Track.ts",
       "types": "./dist/Track.d.ts",
       "default": "./dist/Track.js"
+    },
+    "./fonts/geist": {
+      "@effect-diagram/source": "./src/fonts/geist.ts",
+      "types": "./dist/fonts/geist.d.ts",
+      "default": "./dist/fonts/geist.js"
     },
     "./testing": {
       "@effect-diagram/source": "./src/testing/index.ts",

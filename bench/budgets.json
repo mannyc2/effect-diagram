@@ -292,9 +292,10 @@
   },
   "entries": {
    ".": {
-    "budget": 73100,
+    "budget": 82500,
     "kind": "measured",
-    "measured": 66393,
+    "measured": 74957,
+    "raised": "FRICTION.md, 2026-12-02: bytes ., 73,100 -> 82,500 (step 3 with steps 4 and 6 merged: the barrel holds every module, and ./Scene, ./Data and ./Mermaid rose)",
     "from": "s0-core 64,864, s3-gantt 61,564, s2-sequence 62,104, s4-charts-morph 65,850 (at e4d79771, with Data, Motion and Scale, by bytes.ts; 61,552 at 3b6a9f06), s1-board-drag 66,393 (at 89f5479e)",
     "headroom": 0.1,
     "file": "src/index.ts"
@@ -420,9 +421,10 @@
     "file": "src/Scale.ts"
    },
    "./Scene": {
-    "budget": 3300,
+    "budget": 9600,
     "kind": "measured",
-    "measured": 2963,
+    "measured": 8676,
+    "raised": "FRICTION.md, 2026-12-02: ./Scene, 3,300 -> 9,600 (step 3 measured the declared module: 27 functions and the schema; the spikes measured 13 functions and no schema)",
     "from": "s0-core 2,783, s3-gantt 2,783, s2-sequence 2,788, s4-charts-morph 2,907, s1-board-drag 2,963 (at 89f5479e)",
     "headroom": 0.1,
     "file": "src/Scene.ts"
@@ -1278,6 +1280,14 @@
     "from": "s4-charts-morph 31,821",
     "headroom": 0.1,
     "fixture": "bench/fixtures/xychart-draw.ts"
+   },
+   "scene page, draw only": {
+    "budget": 5700,
+    "kind": "measured",
+    "measured": 5112,
+    "from": "step 3, bench/fixtures/scene-page.ts: Scene.empty, overlay and repaint in Look.standard, written by Svg.write; 0 effect/Schema modules, Effect inside adds -77 B",
+    "headroom": 0.1,
+    "fixture": "bench/fixtures/scene-page.ts"
    }
   }
  },

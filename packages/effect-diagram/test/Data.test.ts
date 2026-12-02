@@ -3,6 +3,7 @@ import * as Data from "effect-diagram/Data"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Kernel from "effect-diagram/Kernel"
 import * as Part from "effect-diagram/Part"
+import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
@@ -145,7 +146,7 @@ describe("Data", () => {
     }),
     {
       name: "rows",
-      drawing: () => Kernel.done({ type: "rows", width: 0, height: 0, title: "", description: "", provisional: false }),
+      drawing: () => Kernel.done({ ...Scene.empty(0, 0), type: "rows" }),
       guide: { use: "Rows.", avoid: "Anything else.", example: { rows: [] } }
     }
   )

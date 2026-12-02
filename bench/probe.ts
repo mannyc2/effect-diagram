@@ -113,7 +113,7 @@ export interface Context {
   readonly entry: (subpath: string) => string
   /** The absolute path of a file, from the package's root. */
   readonly file: (relative: string) => string
-  /** A bare module (such as "effect" or "@effect/ui/html") resolved from the package's root, as its code resolves it. */
+  /** A bare module (such as "effect" or "effect/ui/html") resolved from the package's root, as its code resolves it. */
   readonly resolve: (specifier: string) => string
   /** Whether the package exports a subpath under this run's conditions (an entry that does not exist yet is false). */
   readonly has: (subpath: string) => boolean

@@ -25,10 +25,10 @@ export interface BuildOptions {
   readonly target?: "browser" | "bun"
 }
 
-/** Effect and Effect UI outside: the figures the budgets were measured with. */
-export const OUTSIDE: ReadonlyArray<string> = ["effect", "effect/*", "@effect/ui", "@effect/ui/*"]
-/** Effect inside (what a reader downloads); Effect UI stays outside until it ships inside `effect`. */
-export const EFFECT_INSIDE: ReadonlyArray<string> = ["@effect/ui", "@effect/ui/*", "effect/ui", "effect/ui/*"]
+/** Effect outside, Effect UI with it (effect/ui since 4.2.0): the figures the budgets were measured with. */
+export const OUTSIDE: ReadonlyArray<string> = ["effect", "effect/*"]
+/** Effect inside (what a reader downloads), Effect UI with it now that it ships inside `effect`. */
+export const EFFECT_INSIDE: ReadonlyArray<string> = []
 
 const sha256 = (text: string): string => createHash("sha256").update(text).digest("hex")
 

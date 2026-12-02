@@ -1,6 +1,6 @@
 /**
  * The bytes gate: gzipped bytes of every entry and page against bench/budgets.json `bytes`, weighed by
- * bench/lib/bytes.ts (Bun.build, minified, for a browser, Effect and Effect UI outside, gzip level 6).
+ * bench/lib/bytes.ts (Bun.build, minified, for a browser, Effect outside with effect/ui in it, gzip level 6).
  *
  *   bun bench/gates/bytes.ts [--lock]
  *
@@ -59,8 +59,7 @@ for (const entry of entries()) {
 }
 
 // Pages: rows named for a page, measured as their fixture.
-const isPage = (name: string): boolean =>
-  name !== "." && !name.startsWith("./") && !name.startsWith("effect-diagram-ui ")
+const isPage = (name: string): boolean => name !== "." && !name.startsWith("./")
 const sha = (file: string): string => createHash("sha256").update(fs.readFileSync(file)).digest("hex").slice(0, 16)
 for (const [name, row] of Object.entries(rows)) {
   if (!isPage(name)) {

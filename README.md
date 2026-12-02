@@ -7,11 +7,10 @@ This branch is the ground-up rewrite. Today's released code (0.1.0-beta.0) is on
 outside the repository; `bench/budgets.json` is the copy this repository enforces, `NOTES.md` records the choices the
 plan leaves open and `FRICTION.md` every change to the declared API and every budget raised.
 
-| Folder                       | What                                                                     |
-| ---------------------------- | ------------------------------------------------------------------------ |
-| `packages/effect-diagram`    | The library (published), on Effect 4.1.7                                 |
-| `packages/effect-diagram-ui` | Effect UI views for scenes and boards (published once Effect UI ships)   |
-| `bench`                      | `bun run ready`'s gates, the yardstick (`measure.ts`) and the A/B runner |
+| Folder                    | What                                                                                  |
+| ------------------------- | ------------------------------------------------------------------------------------- |
+| `packages/effect-diagram` | The library (published), on Effect 4.2.0; its Effect UI views are `effect-diagram/ui` |
+| `bench`                   | `bun run ready`'s gates, the yardstick (`measure.ts`) and the A/B runner              |
 
 ```sh
 bun install

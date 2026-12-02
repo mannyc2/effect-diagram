@@ -394,7 +394,7 @@ export const audit = (look: Look.Look): ReadonlyArray<Problem.Problem> => {
   })
   for (const type of Object.keys(look.types ?? {})) {
     const base = new Set(out.map((p) => p.message))
-    for (const p of audit(forType({ ...look, types: undefined }, type))) {
+    for (const p of audit({ ...forType(look, type), types: undefined })) {
       const fix = p.fix?.map((op) => ({ ...op, path: `/types/${type}${op.path}` }))
       if (!base.has(p.message)) out.push({ ...p, at: `/types/${type}${p.at}`, ...(fix && { fix }) })
     }

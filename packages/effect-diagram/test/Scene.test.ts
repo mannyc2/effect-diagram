@@ -1,0 +1,178 @@
+/** Scene: hit-testing to the drawn curve, distances, outlines, arc length, placements, page boxes, parts, deform, lint. */
+import { describe, expect, it } from "@effect/vitest"
+import * as Look from "effect-diagram/Look"
+import * as Scene from "effect-diagram/Scene"
+import * as Schema from "effect/Schema"
+
+const rect = (id: string, x: number, y: number, more: Partial<Scene.Rect> = {}): Scene.Rect => ({
+  _tag: "Rect",
+  id,
+  part: id,
+  role: "node",
+  x,
+  y,
+  width: 100,
+  height: 50,
+  ...more
+})
+const line = (id: string, x0: number, y0: number, x1: number, y1: number): Scene.Path => ({
+  _tag: "Path",
+  id,
+  part: id,
+  role: "edge",
+  outline: {
+    points: [x0, y0, x0 + (x1 - x0) / 3, y0 + (y1 - y0) / 3, x0 + (x1 - x0) * 2 / 3, y0 + (y1 - y0) * 2 / 3, x1, y1],
+    closed: false
+  }
+})
+const text = (id: string, x: number, y: number, more: Partial<Scene.Text> = {}): Scene.Text => ({
+  _tag: "Text",
+  id,
+  role: "label",
+  x,
+  y,
+  lines: ["label"],
+  widths: [34],
+  font: { family: "Geist ED", size: 14 },
+  anchor: "start",
+  ...more
+})
+const scene = Scene.overlay(Scene.empty(300, 200), [rect("a", 10, 10), line("e", 0, 100, 200, 100)])
+
+describe("Scene.hit", () => {
+  it("finds a shape within slop and a line within slop + 2, the topmost part first, decorations skipped", () => {
+    expect(Scene.hit(scene, { x: 50, y: 30 })?.id).toBe("a")
+    expect(Scene.hit(scene, { x: 50, y: 63.5 })?.id).toBe("a")
+    expect(Scene.hit(scene, { x: 50, y: 65 })).toBeUndefined()
+    expect(Scene.hit(scene, { x: 100, y: 105.5 })?.id).toBe("e")
+    expect(Scene.hit(scene, { x: 100, y: 107 })).toBeUndefined()
+    const covered = Scene.overlay(scene, [rect("b", 40, 20), rect("veil", 0, 0, { role: "decoration", width: 300 })])
+    expect(Scene.hit(covered, { x: 50, y: 30 })?.id).toBe("b")
+  })
+
+  it("lists what is near, nearest first, and measures distance to the outline (0 inside)", () => {
+    expect(Scene.near(scene, { x: 50, y: 75 }, 30).map((n) => [n.mark.id, n.distance])).toEqual([["a", 15], ["e", 25]])
+    expect(Scene.distance(rect("a", 10, 10), { x: 50, y: 30 })).toBe(0)
+    expect(Scene.distance(rect("a", 10, 10), { x: 0, y: 0 })).toBeCloseTo(Math.SQRT2 * 10)
+    expect(Scene.find(scene, "e")?._tag).toBe("Path")
+    expect(Scene.ofPart(scene, "a")).toHaveLength(1)
+  })
+
+  it("anchors on a side or where a ray toward a point leaves the outline", () => {
+    expect(Scene.anchor(rect("a", 10, 10), "top")).toEqual({ x: 60, y: 10 })
+    const toward = Scene.anchor(rect("a", 10, 10), { x: 260, y: 35 })
+    expect(toward.x).toBeCloseTo(110)
+    expect(toward.y).toBeCloseTo(35)
+  })
+})
+
+describe("outlines and arc length", () => {
+  it("keeps round corners: a 100 by 50 box with radius 8 measures 300 - 64 + 16π", () => {
+    expect(Scene.length(Scene.outline(rect("a", 0, 0)))).toBeCloseTo(300, 1)
+    expect(Scene.length(Scene.outline(rect("a", 0, 0, { radius: 8 })))).toBeCloseTo(236 + 16 * Math.PI, 0)
+  })
+
+  it("finds points by distance or share, and trims", () => {
+    const o = line("e", 0, 0, 100, 0).outline
+    expect(Scene.length(o)).toBeCloseTo(100)
+    const at = Scene.pointAt(o, { distance: 25 })
+    expect(at.point.x).toBeCloseTo(25)
+    expect(at.angle).toBeCloseTo(0)
+    expect(Scene.pointAt(o, { share: 0.5 }).point.x).toBeCloseTo(50)
+    const cut = Scene.trim(o, 0.1, 0.9)
+    expect(Scene.length(cut)).toBeCloseTo(80)
+    expect(cut.points[0]).toBeCloseTo(10)
+  })
+})
+
+describe("placements", () => {
+  it("maps into a space and back, and composes", () => {
+    const outer: Scene.Placement = { x: 10, y: 20, scale: 2, rotate: 90 }
+    const inner: Scene.Placement = { x: 5, y: 0, scale: 1, rotate: 0 }
+    const p = Scene.toSpace(outer, { x: 1, y: 0 })
+    expect(p.x).toBeCloseTo(10)
+    expect(p.y).toBeCloseTo(22)
+    const back = Scene.fromSpace(outer, p)
+    expect(back.x).toBeCloseTo(1)
+    expect(back.y).toBeCloseTo(0)
+    const both = Scene.toSpace(Scene.compose(outer, inner), { x: 1, y: 0 })
+    const step = Scene.toSpace(outer, Scene.toSpace(inner, { x: 1, y: 0 }))
+    expect(both.x).toBeCloseTo(step.x)
+    expect(both.y).toBeCloseTo(step.y)
+    expect(Scene.toSpace(outer, line("e", 0, 0, 1, 0).outline).points.length).toBe(8)
+  })
+})
+
+describe("page boxes, parts, deform and repaint", () => {
+  it("turns page boxes into a scene", () => {
+    const box = { x: 0, y: 0, width: 120, height: 30 }
+    const page = Scene.fromPage([{ id: "h1", viewport: box, document: { ...box, y: 400 }, name: "Title" }], "viewport")
+    expect(page.marks[0]).toMatchObject({ _tag: "Rect", id: "h1", part: "h1", label: "Title", y: 0 })
+    expect([page.width, page.height]).toEqual([120, 30])
+  })
+
+  it("lists parts in reading order with their labels", () => {
+    const s = Scene.overlay(Scene.empty(400, 300), [
+      rect("c", 0, 120),
+      rect("b", 200, 0),
+      rect("a", 0, 0),
+      text("a-label", 10, 30, { part: "a", lines: ["Start"] })
+    ])
+    expect(Scene.parts(s).map((p) => [p.part, p.label])).toEqual([["a", "Start"], ["b", "b"], ["c", "c"]])
+    expect(Scene.frame(s, ["a", "b"])).toEqual({ x: 0, y: 0, width: 300, height: 50 })
+    const tops = Scene.surfaces(s)
+    expect(tops.map((t) => t.id).sort()).toEqual(["a", "b", "c"])
+    expect(tops.map((t) => t.from.x)).toEqual([...tops.map((t) => t.from.x)].sort((x, y) => x - y))
+  })
+
+  it("deforms only the marks it names, keeping the area when keep is 1", () => {
+    const d = Scene.deform(scene, ["a"], { origin: { x: 0, y: 0 }, angle: 0, scale: 2, keep: 1 })
+    const [a, e] = d.marks
+    expect(a?.transform?.map((v) => Math.round(v * 1000) / 1000)).toEqual([2, 0, 0, 0.5, 0, 0])
+    expect(e?.transform).toBeUndefined()
+  })
+
+  it("repaints in another look, keeping the swatches the look does not name", () => {
+    const s = { ...Scene.overlay(scene, [text("t", 20, 30)]), palette: { custom: { light: "#123456" } } }
+    const r = Scene.repaint(s, Look.contrast)
+    expect(r.look).toBe("contrast")
+    expect(r.palette["text"]).toEqual({ light: "#000000", dark: "#ffffff" })
+    expect(r.palette["canvas"]).toEqual({ light: "#ffffff", dark: "#000000" })
+    expect(r.palette["custom"]).toEqual({ light: "#123456" })
+  })
+
+  it("translates and filters", () => {
+    const t = Scene.translate(scene, { x: 5, y: 5 })
+    expect(t.marks[0]).toMatchObject({ x: 15, y: 15 })
+    expect(Scene.filter(scene, (m) => m.role === "edge").marks.map((m) => m.id)).toEqual(["e"])
+    expect(Scene.bounds(scene.marks)).toEqual({ x: 0, y: 10, width: 200, height: 90 })
+  })
+})
+
+describe("Scene.lint", () => {
+  const base = { ...Scene.empty(300, 200), palette: { canvas: { light: "#ffffff" }, text: { light: "#1a2028" } } }
+
+  it("passes a clean scene", () => {
+    expect(Scene.lint(Scene.overlay(base, [rect("a", 10, 10), text("t", 20, 40)]))).toEqual([])
+  })
+
+  it("reports ids, numbers, bounds, small text, overlaps and contrast", () => {
+    const codes = (marks: ReadonlyArray<Scene.Mark>) => Scene.lint(Scene.overlay(base, marks)).map((p) => p.code)
+    expect(codes([rect("a", 10, 10), rect("a", 150, 10)])).toContain("duplicate-id")
+    expect(Scene.lint(Scene.overlay(base, [rect("n", Number.NaN, 0)]))[0]).toMatchObject({ severity: "error" })
+    expect(codes([rect("far", 280, 10)])).toEqual(["wrong-value"])
+    expect(codes([text("tiny", 20, 40, { font: { family: "Geist ED", size: 9 } })])).toEqual(["small-text"])
+    expect(codes([text("t1", 20, 40), text("t2", 22, 42)])).toEqual(["overlap"])
+    expect(codes([text("pale", 20, 40, { paint: { fill: "#cccccc" } })])).toEqual(["low-contrast"])
+    expect(codes([rect("dark", 10, 10, { paint: { fill: "navy" } }), text("t", 20, 40)])).toEqual(["low-contrast"])
+    expect(codes([rect("small", 10, 10, { width: 20, height: 20 })])).toEqual(["small-target"])
+  })
+})
+
+describe("Scene.schema", () => {
+  it("round-trips a scene", () => {
+    const s = Scene.overlay(scene, [text("t", 20, 30, { link: "https://example.com" })])
+    const encoded = Schema.encodeSync(Scene.schema)(s)
+    expect(Schema.decodeUnknownSync(Scene.schema)(JSON.parse(JSON.stringify(encoded)))).toEqual(s)
+  })
+})

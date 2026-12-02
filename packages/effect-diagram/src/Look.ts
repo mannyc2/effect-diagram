@@ -128,32 +128,34 @@ export type MarkerDef = typeof MarkerDef.Type
 const opt = Schema.optionalKey
 
 /** What a rule sets. Colours are palette names (`accent`, `categorical.3`, `danger`) or CSS colours. */
-export const Style = /*#__PURE__*/ Schema.Struct({
-  fill: /*#__PURE__*/ opt(Schema.String),
-  stroke: /*#__PURE__*/ opt(Schema.String),
-  /** A stroke token, or px (Mermaid's `stroke-width:2px`). */
-  strokeWidth: /*#__PURE__*/ opt(
-    /*#__PURE__*/ Schema.Union([/*#__PURE__*/ Schema.Literals(["grid", "border", "edge", "emphasis"]), Schema.Finite])
-  ),
-  dash: /*#__PURE__*/ opt(/*#__PURE__*/ Schema.Array(Schema.Finite)),
-  opacity: /*#__PURE__*/ opt(Schema.Finite),
-  shape: /*#__PURE__*/ opt(Schema.String),
-  head: /*#__PURE__*/ opt(Schema.String),
-  tail: /*#__PURE__*/ opt(Schema.String),
-  icon: /*#__PURE__*/ opt(Schema.String),
-  /** Leaves the part undrawn (hide a series, a slice); the part stays in the model. */
-  hidden: /*#__PURE__*/ opt(Schema.Boolean),
-  /** Text colour (Mermaid's `color:`). */
-  color: /*#__PURE__*/ opt(Schema.String),
-  /** Text fields: applied before measuring. */
-  size: /*#__PURE__*/ opt(/*#__PURE__*/ Schema.Literals(["caption", "body", "label", "heading", "title"])),
-  weight: /*#__PURE__*/ opt(/*#__PURE__*/ Schema.Literals([400, 500, 600, 700])),
-  font: /*#__PURE__*/ opt(/*#__PURE__*/ Schema.Literals(["body", "mono"]))
-}).annotate({ identifier: "Style" })
+export const Style = /*#__PURE__*/ (() =>
+  Schema.Struct({
+    fill: opt(Schema.String),
+    stroke: opt(Schema.String),
+    /** A stroke token, or px (Mermaid's `stroke-width:2px`). */
+    strokeWidth: opt(
+      Schema.Union([Schema.Literals(["grid", "border", "edge", "emphasis"]), Schema.Finite])
+    ),
+    dash: opt(Schema.Array(Schema.Finite)),
+    opacity: opt(Schema.Finite),
+    shape: opt(Schema.String),
+    head: opt(Schema.String),
+    tail: opt(Schema.String),
+    icon: opt(Schema.String),
+    /** Leaves the part undrawn (hide a series, a slice); the part stays in the model. */
+    hidden: opt(Schema.Boolean),
+    /** Text colour (Mermaid's `color:`). */
+    color: opt(Schema.String),
+    /** Text fields: applied before measuring. */
+    size: opt(Schema.Literals(["caption", "body", "label", "heading", "title"])),
+    weight: opt(Schema.Literals([400, 500, 600, 700])),
+    font: opt(Schema.Literals(["body", "mono"]))
+  }).annotate({ identifier: "Style" }))()
 export type Style = typeof Style.Type
 
 /** A style rule: the parts and marks it picks, and what it sets. */
-export const Rule = /*#__PURE__*/ Schema.Struct({ when: Part.Select, set: Style }).annotate({ identifier: "LookRule" })
+export const Rule =
+  /*#__PURE__*/ (() => Schema.Struct({ when: Part.Select, set: Style }).annotate({ identifier: "LookRule" }))()
 export type Rule = typeof Rule.Type
 
 /** Motion defaults for transitions and the board. */
@@ -197,7 +199,8 @@ export type Scheme = "light" | "dark" | "attribute" | "auto"
 // dprint-ignore: the fields of `Metrics` and `Palette`, a few per line
 const codecs = () => {
   const [num, str] = [Schema.Finite, Schema.String]
-  const part = <F extends Schema.Struct.Fields>(s: Schema.Struct<F>) => opt(s.mapFields(Struct.map(opt)))
+  const may = Schema.optional
+  const part = <F extends Schema.Struct.Fields>(s: Schema.Struct<F>) => may(s.mapFields(Struct.map(opt)))
   const step = Schema.Struct({ size: num, line: num, weight: num })
   const type = Schema.Struct({ caption: step, body: step, label: step, heading: step, title: step })
   const space = Schema.Struct({
@@ -219,14 +222,14 @@ const codecs = () => {
   const sketch = Schema.Struct({ roughness: num, fill: Schema.Literals(["solid", "hachure", "cross"]) })
   const [shapes, markers, rules] = [Schema.Record(str, ShapeDef), Schema.Record(str, MarkerDef), Schema.Array(Rule)]
   const override = Schema.Struct({
-    name: opt(str),
-    metrics: opt(Schema.Struct({
-      font: part(font), mono: part(font), type: part(type), space: part(space), density: opt(density),
-      stroke: part(stroke), radius: part(radius), arrowhead: part(arrowhead), curve: opt(curve), label: part(label),
-      minText: opt(num), maxWidth: opt(maxWidth), readingWidth: opt(num)
+    name: may(str),
+    metrics: may(Schema.Struct({
+      font: part(font), mono: part(font), type: part(type), space: part(space), density: may(density),
+      stroke: part(stroke), radius: part(radius), arrowhead: part(arrowhead), curve: may(curve), label: part(label),
+      minText: may(num), maxWidth: may(Schema.Record(str, Schema.UndefinedOr(num))), readingWidth: may(num)
     })),
-    light: part(palette), dark: part(palette), sketch: opt(sketch), shapes: opt(shapes), markers: opt(markers),
-    rules: opt(rules)
+    light: part(palette), dark: part(palette), sketch: may(sketch), shapes: may(shapes), markers: may(markers),
+    rules: may(rules)
   }).annotate({ identifier: "LookOverride" })
   const motion = Schema.Struct({ duration: num, easing: Schema.Literals(["linear", "ease", "ease-in-out", "spring"]) })
   const look = Schema.Struct({
@@ -235,18 +238,18 @@ const codecs = () => {
       font, mono: font, type, space, density, stroke, radius, arrowhead, curve, label, minText: num, maxWidth,
       readingWidth: num
     }),
-    light: palette, dark: opt(palette), sketch: opt(sketch), shapes, markers, motion, rules,
-    types: opt(Schema.Record(str, override))
+    light: palette, dark: may(palette), sketch: may(sketch), shapes, markers, motion, rules,
+    types: may(Schema.Record(str, override))
   }).annotate({ identifier: "Look" })
   return { look, override }
 }
 const built = /*#__PURE__*/ codecs()
 
 /** The Schema of a look, for files, tools and a board's restyle. */
-export const schema: Schema.Codec<Look, unknown> = built.look
+export const schema: Schema.Codec<Look, unknown> = /*#__PURE__*/ (() => built.look)()
 
 /** The Schema of an override. Its JSON Schema stays small enough for an agent's context. */
-export const override: Schema.Codec<Override, unknown> = built.override
+export const override: Schema.Codec<Override, unknown> = /*#__PURE__*/ (() => built.override)()
 
 /** The designed default (r11's tokens), light and dark. */
 export const standard: Look = Plain.standard

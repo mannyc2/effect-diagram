@@ -1,0 +1,126 @@
+/** Look: the five looks audit clean, derive and tint keep contrast, merge and combine, affects, the styler, the codec. */
+import { describe, expect, it } from "@effect/vitest"
+import * as Look from "effect-diagram/Look"
+import * as Testing from "effect-diagram/testing"
+import * as Schema from "effect/Schema"
+
+const looks = [Look.standard, Look.print, Look.contrast, Look.sketch, Look.mermaid]
+
+describe("the five looks", () => {
+  it("audit to nothing, and pass the contrast law with every CSS colour name tinted", () => {
+    for (const look of looks) {
+      expect(Look.audit(look), look.name).toEqual([])
+      expect(Testing.contrast(look), look.name).toEqual({ law: "contrast", ok: true })
+    }
+  })
+
+  it("decode with the codec", () => {
+    for (const look of looks) expect(Schema.decodeUnknownSync(Look.schema)(look).name).toBe(look.name)
+  })
+
+  it("the contrast law fails a look whose text does not read", () => {
+    const grey = Look.merge(Look.standard, { light: { text: "#cccccc" } })
+    const result = Testing.contrast(grey)
+    expect(result.ok).toBe(false)
+    expect(Look.audit(grey)[0]).toMatchObject({ code: "low-contrast", at: "/light/text", expected: 4.5 })
+    const fix = Look.audit(grey)[0]?.fix?.[0]
+    expect(fix).toMatchObject({ op: "replace", path: "/light/text" })
+  })
+})
+
+describe("Look.audit", () => {
+  it("reports the text floor, unknown shapes and colours, each with what it expected or a fix", () => {
+    const look = Look.merge(Look.standard, {
+      metrics: { minText: 9 },
+      rules: [{ when: { role: "node" }, set: { shape: "blob", fill: "acent" } }]
+    })
+    const found = Look.audit(look)
+    expect(found.find((p) => p.at === "/metrics/minText")?.fix).toEqual([
+      { op: "replace", path: "/metrics/minText", value: 12 }
+    ])
+    expect(found.find((p) => p.code === "unknown-shape")).toMatchObject({ at: "/rules/0/set/shape" })
+    expect(found.find((p) => p.code === "wrong-value")?.fix?.[0]).toMatchObject({ value: "accent" })
+  })
+
+  it("puts a type's own problems and fixes under /types/<type>", () => {
+    const look: Look.Look = { ...Look.standard, types: { gantt: { light: { text2: "#dddddd" } } } }
+    const found = Look.audit(look)
+    expect(found.length).toBeGreaterThan(0)
+    for (const p of found) {
+      expect(p.at.startsWith("/types/gantt/light/text2")).toBe(true)
+      for (const op of p.fix ?? []) expect(op.path).toBe("/types/gantt/light/text2")
+    }
+  })
+})
+
+describe("Look.derive and Look.tint", () => {
+  it("derives a look that audits clean from any brand colour, on light and dark", () => {
+    for (const accent of ["#e11d48", "#16a34a", "#f59e0b", "#7c3aed", "#0ea5e9", "#777777", "#ffff00"]) {
+      const look = Look.derive({ accent })
+      expect(Look.audit(look), accent).toEqual([])
+      expect(look.name).toBe("derived")
+      expect(look.dark).toBeDefined()
+    }
+    expect(Look.audit(Look.derive({ accent: "#3366ff", background: "#101418", name: "night" }))).toEqual([])
+  })
+
+  it("tints an author's colour to a wash per scheme; a colour that does not read gets subtle and a warning", () => {
+    const purple = Look.tint(Look.standard, "Purple")
+    expect(purple.problems).toEqual([])
+    expect(purple.swatch.light).toMatch(/^#[0-9a-f]{6}$/)
+    expect(purple.swatch.dark).toMatch(/^#[0-9a-f]{6}$/)
+    expect(Look.tint(Look.standard, "Purple")).toBe(purple)
+    const bad = Look.tint(Look.standard, "not-a-colour")
+    expect(bad.swatch.light).toBe(Look.standard.light.subtle)
+    expect(bad.problems[0]).toMatchObject({ code: "wrong-value", severity: "warning" })
+  })
+})
+
+describe("merging", () => {
+  it("merges overrides left to right, one level deep, rules concatenated", () => {
+    const rule: Look.Rule = { when: { role: "edge" }, set: { stroke: "accent" } }
+    const look = Look.merge(Look.standard, { light: { accent: "#ff0000" }, rules: [rule] }, { rules: [rule] })
+    expect(look.light.accent).toBe("#ff0000")
+    expect(look.light.text).toBe(Look.standard.light.text)
+    expect(look.rules).toHaveLength(2)
+    expect(look.dark?.accent).toBe(Look.standard.dark?.accent)
+  })
+
+  it("combines overrides associatively", () => {
+    const a: Look.Override = {
+      metrics: { stroke: { edge: 2 } },
+      rules: [{ when: { role: "node" }, set: { fill: "a" } }]
+    }
+    const b: Look.Override = { metrics: { stroke: { border: 2 }, minText: 13 }, light: { accent: "#123456" } }
+    const c: Look.Override = {
+      metrics: { stroke: { edge: 3 } },
+      rules: [{ when: { role: "edge" }, set: { fill: "c" } }]
+    }
+    const { combine } = Look.CombinerOverride
+    expect(combine(combine(a, b), c)).toEqual(combine(a, combine(b, c)))
+    expect(combine(a, c).metrics?.stroke).toEqual({ edge: 3 })
+  })
+
+  it("says which half a change touched", () => {
+    expect(Look.affects(Look.standard, Look.sketch)).toBe("paint")
+    expect(Look.affects(Look.standard, Look.contrast)).toBe("layout")
+    expect(Look.affects(Look.standard, { ...Look.standard })).toBe("none")
+    expect(Look.affects(Look.standard, Look.merge(Look.standard, { light: { accent: "#000000" } }))).toBe("paint")
+  })
+})
+
+describe("Look.styler", () => {
+  it("applies every rule that picks a part, least specific first", () => {
+    const look = Look.merge(Look.standard, {
+      rules: [
+        { when: { ids: ["a"] }, set: { fill: "danger" } },
+        { when: { role: "node" }, set: { fill: "accent", stroke: "edge" } },
+        { when: { role: "node", state: "hovered" }, set: { fill: "warning" } }
+      ]
+    })
+    const style = Look.styler(look, "flowchart")
+    expect(style("nodes", "a", {}, "node")).toEqual({ fill: "danger", stroke: "edge" })
+    expect(style("nodes", "b", {}, "node")).toEqual({ fill: "accent", stroke: "edge" })
+    expect(style("nodes", "b", {}, "edge")).toEqual({})
+  })
+})

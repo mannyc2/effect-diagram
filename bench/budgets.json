@@ -1278,6 +1278,14 @@
     "from": "s4-charts-morph 31,821",
     "headroom": 0.1,
     "fixture": "bench/fixtures/xychart-draw.ts"
+   },
+   "scene page, draw only": {
+    "budget": 5700,
+    "kind": "measured",
+    "measured": 5112,
+    "from": "step 3, bench/fixtures/scene-page.ts: Scene.empty, overlay and repaint in Look.standard, written by Svg.write; 0 effect/Schema modules, Effect inside adds -77 B",
+    "headroom": 0.1,
+    "fixture": "bench/fixtures/scene-page.ts"
    }
   }
  },

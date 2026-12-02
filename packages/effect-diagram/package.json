@@ -70,6 +70,11 @@
       "types": "./dist/Problem.d.ts",
       "default": "./dist/Problem.js"
     },
+    "./Scale": {
+      "@effect-diagram/source": "./src/Scale.ts",
+      "types": "./dist/Scale.d.ts",
+      "default": "./dist/Scale.js"
+    },
     "./Scene": {
       "@effect-diagram/source": "./src/Scene.ts",
       "types": "./dist/Scene.d.ts",
@@ -79,6 +84,11 @@
       "@effect-diagram/source": "./src/Text.ts",
       "types": "./dist/Text.d.ts",
       "default": "./dist/Text.js"
+    },
+    "./Track": {
+      "@effect-diagram/source": "./src/Track.ts",
+      "types": "./dist/Track.d.ts",
+      "default": "./dist/Track.js"
     },
     "./testing": {
       "@effect-diagram/source": "./src/testing/index.ts",

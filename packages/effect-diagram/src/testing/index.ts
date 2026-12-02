@@ -23,7 +23,9 @@ import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as Diagram from "../Diagram.ts"
 import * as Check from "../internal/check.ts"
+import * as Color from "../internal/color.ts"
 import * as Keys from "../internal/keys.ts"
+import * as Looks from "../internal/look.ts"
 import * as PlainPatch from "../internal/patch.ts"
 import * as Run from "../internal/run.ts"
 import * as Look from "../Look.ts"
@@ -301,6 +303,32 @@ export const patchInverse = <M, E>(diagram: Diagram.Diagram<M, E>, options?: Law
     return { law: "patchInverse", ok: true }
   }).pipe(Effect.catch((e) => Effect.succeed(failed("patchInverse", undefined, thrown(e)))))
 
+/**
+ * The look passes `Look.audit`, and authors' colours keep it: every CSS colour name, tinted, is a wash on which the
+ * look's text and text2 keep 4.5:1 and its border and edge 3:1, in each scheme, with no problem reported.
+ */
+export const contrast = (look: Look.Look): LawResult => {
+  const found = Look.audit(look)
+  if (found.length > 0) return failed("contrast", found, found.map((p) => p.message).join("; "))
+  for (const css of Color.names()) {
+    const { swatch, problems } = Look.tint(look, css)
+    for (const [scheme, palette] of Looks.schemesOf(look)) {
+      const wash = scheme === "dark" ? swatch.dark ?? swatch.light : swatch.light
+      for (const [token, least] of [["text", 4.5], ["text2", 4.5], ["border", 3], ["edge", 3]] as const) {
+        const ratio = Color.ratio(palette[token], wash) ?? 0
+        if (problems.length > 0 || ratio < least) {
+          return failed(
+            "contrast",
+            { css, scheme, token, ratio },
+            `${token} on ${css}'s ${scheme} tint is under ${least}:1`
+          )
+        }
+      }
+    }
+  }
+  return { law: "contrast", ok: true }
+}
+
 /** Every law for a type: its JSON codec is the round trip until its text codecs land. */
 export const laws = <M, E>(
   diagram: Diagram.Diagram<M, E>,
@@ -309,5 +337,6 @@ export const laws = <M, E>(
   Effect.all([
     drawTotal(diagram, options),
     patchInverse(diagram, options),
-    roundTrip(Schema.fromJsonString(diagram), arbitrary(diagram), options)
+    roundTrip(Schema.fromJsonString(diagram), arbitrary(diagram), options),
+    Effect.sync(() => contrast(options?.look ?? Look.standard))
   ], { concurrency: 1 })

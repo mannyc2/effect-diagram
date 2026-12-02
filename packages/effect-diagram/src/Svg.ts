@@ -55,7 +55,7 @@ interface Writer {
   readonly rules: Map<string, string>
 }
 
-const SANS = "ui-sans-serif, system-ui, sans-serif"
+const SANS = "system-ui, sans-serif"
 const MONO = "ui-monospace, monospace"
 /** A CSS value that cannot leave its declaration: no `;`, braces, quotes, angle brackets or backslashes. */
 const SAFE = /^[\w#%(),./ +-]*$/
@@ -80,8 +80,7 @@ const idOf = /*#__PURE__*/ escapeOutside(/[^A-Za-z0-9.-]/g)
 const safeHref = (href: string): string | undefined => {
   // oxlint-disable-next-line no-control-regex
   const h = href.replace(/[\u0000-\u0020\u007f]/g, "")
-  const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(h)?.[1]
-  return scheme === undefined || /^(https?|mailto|tel)$/i.test(scheme) ? h : undefined
+  return /^(https?:|mailto:|tel:|(?![a-z][a-z0-9+.-]*:))/i.test(h) ? h : undefined
 }
 
 /** A family name quoted for CSS, with nothing that could leave the string, then its fallbacks. */
@@ -89,7 +88,7 @@ const safeHref = (href: string): string | undefined => {
 const quoted = (name: string) => `"${name.replace(/["'\\<>&;{}\u0000-\u001f]/g, "")}"`
 const stack = (name: string) => `${quoted(name)}, ${/mono|code|courier/i.test(name) ? MONO : SANS}`
 
-const css = (palette: Palette, scheme: Look.Scheme, at: string, extra = ""): string => {
+const css = (palette: Palette, scheme: Look.Scheme, at = ".ed-root", extra = ""): string => {
   const block = (dark: boolean) =>
     `{${
       Object.entries(palette).flatMap(([k, v]) => {
@@ -105,8 +104,7 @@ const css = (palette: Palette, scheme: Look.Scheme, at: string, extra = ""): str
 }
 
 /** The palette as custom properties for a scheme, for pages that style live views (on `.ed-root` by default). Plain. */
-export const toCss = (palette: Palette, scheme: Look.Scheme, prefix = ".ed-root"): string =>
-  css(palette, scheme, prefix)
+export const toCss: (palette: Scene.Scene["palette"], scheme: Look.Scheme, prefix?: string) => string = css
 
 /** A face's `@font-face`; none for an address that could leave `url("...")`. */
 const face = (f: Text.FontFace): string =>
@@ -115,6 +113,8 @@ const face = (f: Text.FontFace): string =>
       [f.weight].flat().map(num).join(" ")
     };font-style:${f.style};font-display:block}`
     : ""
+
+const fontsOf = (scene: Scene.Scene) => scene.marks.flatMap((m) => (m._tag === "Text" ? [m.font] : []))
 
 /** One face per family and file, with the weights drawn. */
 const facesOf = (fonts: ReadonlyArray<Text.Font>): Array<Text.FontFace> => {
@@ -170,7 +170,7 @@ const pathData = ({ points: p, closed }: Scene.Outline): string => {
     const off = (j: number) =>
       Math.abs((x1 - x0) * (v(j + 1) - y0) - (y1 - y0) * (v(j) - x0)) > 0.01 * Math.max(1, Math.hypot(x1 - x0, y1 - y0))
     d += off(i) || off(i + 2)
-      ? `C${[0, 1, 2, 3, 4, 5].map((k) => num(v(i + k))).join(" ")}`
+      ? `C${p.slice(i, i + 6).map(num).join(" ")}`
       : `L${num(x1)} ${num(y1)}`
   }
   return closed && d !== "" ? d + "Z" : d
@@ -212,8 +212,8 @@ const element = (w: Writer, m: Scene.Mark, faceOf: string): string => {
 /** The SVG text. Plain. */
 export const write = (scene: Scene.Scene, options: Options = {}): string => {
   const w: Writer = { palette: scene.palette, rules: new Map() }
-  const fonts = scene.marks.flatMap((m) => (m._tag === "Text" ? [m.font] : []))
-  const faceOf = fonts[0]?.family ?? "Geist ED"
+  const fonts = fontsOf(scene)
+  const faceOf = fonts[0]?.family ?? ""
   let body = ""
   let layer: string | undefined
   for (const m of scene.marks) {
@@ -234,7 +234,7 @@ export const write = (scene: Scene.Scene, options: Options = {}): string => {
   const style = faces.map(face).join("") +
     ".ed-root text{font-family:var(--ed-face);paint-order:stroke}.ed-root *{stroke-linejoin:round}" +
     own.replaceAll("&", `.${palette}`) +
-    [...w.rules].sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => `.${k}${v}`).join("")
+    [...w.rules].map(([k, v]) => `.${k}${v}`).sort().join("")
   const desc = scene.description === "" ? "" : `<desc id="${PREFIX}:desc">${xml(scene.description)}</desc>`
   const size = options.size === "none"
     ? ""
@@ -260,7 +260,7 @@ export const writeWithFonts = (
 ): Effect.Effect<string, Text.FontError, Text.Fonts> =>
   Effect.gen(function*() {
     const fonts = yield* Text.Fonts
-    const used = scene.marks.flatMap((m) => (m._tag === "Text" ? [m.font] : []))
+    const used = fontsOf(scene)
     const src = new Map<string, string | undefined>()
     for (const f of used) if (!src.has(f.family)) src.set(f.family, (yield* fonts.inline(f)).src)
     return write(scene, { ...options, font: facesOf(used.map((f) => ({ ...f, src: src.get(f.family) }))) })

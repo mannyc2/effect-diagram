@@ -65,27 +65,20 @@ const shapes: Readonly<Record<string, Look.ShapeDef>> = {
 /** Shapes and line ends every drawing knows without path data. */
 const NATIVE = ["box", "round", "stadium", "circle", "sm-circ", "f-circ", "fr-circ", "dbl-circ", "text", "none"]
 
+// dprint-ignore: a table, a few metrics per line
 const metrics: Metrics = {
   // No `src`: the face is the bundled one, and a page embeds its data only by asking (`effect-diagram/fonts/geist`).
   font: { family: "Geist ED", size: 14, weight: 400, lineHeight: 20 / 14 },
   mono: { family: "ui-monospace", size: 13, weight: 400, lineHeight: 20 / 13 },
   type: {
-    caption: { size: 12, line: 16, weight: 500 },
-    body: { size: 14, line: 20, weight: 400 },
-    label: { size: 14, line: 20, weight: 500 },
-    heading: { size: 16, line: 24, weight: 600 },
+    caption: { size: 12, line: 16, weight: 500 }, body: { size: 14, line: 20, weight: 400 },
+    label: { size: 14, line: 20, weight: 500 }, heading: { size: 16, line: 24, weight: 600 },
     title: { size: 20, line: 28, weight: 600 }
   },
-  space: { grid: 4, nodePadding: [10, 14], groupPadding: 20, margin: { wide: 32, narrow: 16 } },
-  density: "regular",
-  stroke: { grid: 1, border: 1, edge: 1.5, emphasis: 2 },
-  radius: { node: 8, group: 12, bar: 3 },
-  arrowhead: { lengthPerStroke: 6, halfWidthPerStroke: 3 },
-  curve: "curved",
-  label: { wrap: 14, maxLines: 4 },
-  minText: 12,
-  maxWidth: { gantt: 1200, xychart: 960 },
-  readingWidth: 816
+  space: { grid: 4, nodePadding: [10, 14], groupPadding: 20, margin: { wide: 32, narrow: 16 } }, density: "regular",
+  stroke: { grid: 1, border: 1, edge: 1.5, emphasis: 2 }, radius: { node: 8, group: 12, bar: 3 },
+  arrowhead: { lengthPerStroke: 6, halfWidthPerStroke: 3 }, curve: "curved", label: { wrap: 14, maxLines: 4 },
+  minText: 12, maxWidth: { gantt: 1200, xychart: 960 }, readingWidth: 816
 }
 
 const dash = { reply: "5 4", deadEnd: "4 3" }
@@ -344,12 +337,13 @@ export const nudge = (fg: string, bgs: ReadonlyArray<string>, min: number): stri
   return undefined
 }
 
-const problem = (
-  code: Problem.Problem["code"],
-  at: string,
-  message: string,
-  more?: Partial<Problem.Problem>
-): Problem.Problem => ({ code, severity: "warning", at, message, ...more })
+type Code = Problem.Problem["code"]
+type More = Partial<Problem.Problem>
+/** A warning at `at`; `value`, when given, is its fix: a replace at the same place. */
+const problem = (code: Code, at: string, message: string, more: More, value?: string | number): Problem.Problem => {
+  const fix = value === undefined ? {} : { fix: [{ op: "replace" as const, path: at, value }] }
+  return { code, severity: "warning", at, message, ...more, ...fix }
+}
 
 /** Text contrast (4.5:1), mark contrast (3:1), series separation, text under the floor, unknown names. */
 export const audit = (look: Look.Look): ReadonlyArray<Problem.Problem> => {
@@ -358,80 +352,51 @@ export const audit = (look: Look.Look): ReadonlyArray<Problem.Problem> => {
     for (const [pairs, min] of [[TEXT, 4.5], [LINES, 3]] as const) {
       for (const [fg, bgs] of pairs) {
         const low = bgs.filter((bg) => (Color.ratio(p[fg], p[bg]) ?? 0) < min)
-        if (low.length === 0) continue
-        const fixed = nudge(p[fg], bgs.map((bg) => p[bg]), min)
-        out.push(problem(
-          Color.rgba(p[fg]) === undefined ? "wrong-value" : "low-contrast",
-          `/${scheme}/${fg}`,
-          `${fg} ${p[fg]} on ${low.map((bg) => `${bg} ${p[bg]}`).join(", ")} in ${scheme} is under ${min}:1`,
-          {
-            expected: min,
-            related: low.map((bg) => `/${scheme}/${bg}`),
-            ...(fixed === undefined ? {} : { fix: [{ op: "replace", path: `/${scheme}/${fg}`, value: fixed }] })
-          }
-        ))
+        const message = `${fg} ${p[fg]} on ${
+          low.map((bg) => `${bg} ${p[bg]}`).join(", ")
+        } in ${scheme} is under ${min}:1`
+        const code = Color.rgba(p[fg]) === undefined ? "wrong-value" : "low-contrast"
+        const more = { expected: min, related: low.map((bg) => `/${scheme}/${bg}`) }
+        const fixed = low.length === 0 ? undefined : nudge(p[fg], bgs.map((bg) => p[bg]), min)
+        if (low.length > 0) out.push(problem(code, `/${scheme}/${fg}`, message, more, fixed))
       }
     }
     p.categorical.forEach((a, i) =>
       p.categorical.slice(0, i).forEach((b, j) => {
-        const d = Color.distance(a, b)
-        if (d < SEPARATION) {
-          out.push(
-            problem("series-too-close", `/${scheme}/categorical/${i}`, `${a} and ${b} are ${d.toFixed(3)} apart`, {
-              expected: SEPARATION,
-              related: [`/${scheme}/categorical/${j}`]
-            })
-          )
-        }
+        const [d, at] = [Color.distance(a, b), `/${scheme}/categorical/`]
+        const [message, related] = [`${a} and ${b} are ${d.toFixed(3)} apart`, [at + j]]
+        if (d < SEPARATION) out.push(problem("series-too-close", at + i, message, { expected: SEPARATION, related }))
       })
     )
   }
-  const floor = Math.max(11, look.metrics.minText)
-  if (look.metrics.minText < 11) {
-    out.push(problem("small-text", "/metrics/minText", `the floor is ${look.metrics.minText} px, under 11`, {
-      expected: 11,
-      fix: [{ op: "replace", path: "/metrics/minText", value: 12 }]
-    }))
-  }
-  for (const [name, step] of Object.entries(look.metrics.type)) {
-    if (step.size < floor) {
-      out.push(problem("small-text", `/metrics/type/${name}/size`, `${name} is ${step.size} px, under ${floor}`, {
-        expected: floor
-      }))
-    }
+  const { minText, type } = look.metrics
+  const floor = Math.max(11, minText)
+  if (minText < 11) out.push(problem("small-text", "/metrics/minText", `the floor is ${minText} px, under 11`, {}, 12))
+  for (const [name, step] of Object.entries(type)) {
+    const message = `${name} is ${step.size} px, under ${floor}`
+    if (step.size < floor) out.push(problem("small-text", `/metrics/type/${name}/size`, message, { expected: floor }))
   }
   look.rules.forEach((rule, i) => {
-    for (const field of ["shape", "head", "tail"] as const) {
-      const name = rule.set[field]
-      const known = field === "shape" ? look.shapes : look.markers
-      if (name !== undefined && !(name in known) && !NATIVE.includes(name)) {
-        out.push(
-          problem(
-            field === "shape" ? "unknown-shape" : "unknown-marker",
-            `/rules/${i}/set/${field}`,
-            `${name} is not defined by the look`,
-            {
-              expected: [...Object.keys(known), ...NATIVE]
-            }
-          )
-        )
+    for (const field of ["shape", "head", "tail", "fill", "stroke", "color"] as const) {
+      const [value, at] = [rule.set[field], `/rules/${i}/set/${field}`]
+      if (value === undefined) continue
+      if (field === "fill" || field === "stroke" || field === "color") {
+        if (colorOf(look.light, value) !== undefined || Color.rgba(value) !== undefined) continue
+        const message = `${value} is neither a token of the look nor a CSS colour`
+        out.push(problem("wrong-value", at, message, {}, Keys.nearest(value, Object.keys(look.light))))
+      } else {
+        const known = field === "shape" ? look.shapes : look.markers
+        const expected = [...Object.keys(known), ...NATIVE]
+        const code = field === "shape" ? "unknown-shape" : "unknown-marker"
+        if (!expected.includes(value)) out.push(problem(code, at, `${value} is not defined by the look`, { expected }))
       }
-    }
-    for (const field of ["fill", "stroke", "color"] as const) {
-      const value = rule.set[field]
-      if (value === undefined || colorOf(look.light, value) !== undefined || Color.rgba(value) !== undefined) continue
-      const near = Keys.nearest(value, Object.keys(look.light))
-      out.push(
-        problem("wrong-value", `/rules/${i}/set/${field}`, `${value} is neither a token of the look nor a CSS colour`, {
-          ...(near === undefined ? {} : { fix: [{ op: "replace", path: `/rules/${i}/set/${field}`, value: near }] })
-        })
-      )
     }
   })
   for (const type of Object.keys(look.types ?? {})) {
     const base = new Set(out.map((p) => p.message))
     for (const p of audit(forType({ ...look, types: undefined }, type))) {
-      if (!base.has(p.message)) out.push({ ...p, at: `/types/${type}${p.at}` })
+      const fix = p.fix?.map((op) => ({ ...op, path: `/types/${type}${op.path}` }))
+      if (!base.has(p.message)) out.push({ ...p, at: `/types/${type}${p.at}`, ...(fix && { fix }) })
     }
   }
   return out
@@ -499,36 +464,35 @@ export const tint = (look: Look.Look, css: string): Tinted => {
     p === undefined || c === undefined
       ? p?.subtle
       : Color.wash(c, p.canvas, [p.border, p.edge], [p.text, p.text2], c[3] < 1 ? c[3] : 0.3)
+  const message = `${css} is not a CSS colour; drawn in the look's subtle`
+  const expected = "a CSS colour: a name, transparent, #hex, rgb[a]() or hsl[a]()"
   const out = {
     swatch: { light: wash(look.light) ?? look.light.subtle, dark: wash(look.dark) },
-    problems: c !== undefined ?
-      [] :
-      [problem("wrong-value", "", `${css} is not a CSS colour; drawn in the look's subtle`, {
-        expected: "a CSS colour: a name, transparent, #hex, rgb[a]() or hsl[a]()"
-      })]
+    problems: c !== undefined ? [] : [problem("wrong-value", "", message, { expected })]
   }
   cache.set(css, out)
   return out
 }
 
-const specificity = (s: Keys.Selector): ReadonlyArray<number> => [
-  s.ids === undefined ? 0 : 1,
-  s.class === undefined ? 0 : 1,
-  Object.keys(s.where ?? {}).length,
-  s.collection === undefined ? 0 : 1,
-  s.role === undefined ? 0 : 1,
-  s.type === undefined ? 0 : 1
-]
+/** What a selector names, most telling first: ids, class, each `where` field, collection, role, type. */
+const specificity = (s: Keys.Selector): ReadonlyArray<number> => {
+  const named = (v: unknown) => (v === undefined ? 0 : 1)
+  return [
+    named(s.ids),
+    named(s.class),
+    Object.keys(s.where ?? {}).length,
+    named(s.collection),
+    named(s.role),
+    named(s.type)
+  ]
+}
 
 /** The style a part's marks of one role get: every rule that picks them, least specific first, ties in order. */
 export const styler = (look: Look.Look, type: string) => {
   const rules = forType(look, type).rules
     .filter((r) => r.when.state === undefined)
     .map((r) => ({ r, s: specificity(r.when) }))
-    .sort((a, b) => {
-      const i = a.s.findIndex((v, k) => v !== b.s[k])
-      return i < 0 ? 0 : (a.s[i] ?? 0) - (b.s[i] ?? 0)
-    })
+    .sort((a, b) => a.s.reduce((d, v, k) => d || v - (b.s[k] ?? 0), 0))
   return (collection: string, key: string, element: unknown, role: string): Look.Style => {
     let out: Look.Style = {}
     for (const { r } of rules) {

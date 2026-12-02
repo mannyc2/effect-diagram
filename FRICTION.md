@@ -874,3 +874,10 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   mind map's first layout at rooms under its two-sided width.
 - Decision for the lead: accept the trees family's warm, early and first ratios in `ab.accepted`, or a core pass on
   Svg.write, Scene.lint and the kit, with a fit hook for forms that know their width, before step 8d closes.
+- The lead's call: accepted tightly, 11 rows in `ab.accepted` (each the higher of the lane's run and the lead's,
+  rounded up to the next 0.05), until a core speed lane on the shared stages (Svg.write, Mermaid.read and
+  `Check.inspect`, Scene.lint, the pipeline) with a fit hook for forms that know their width; the rows fall to that
+  lane's measurement, and come out where it reaches 1. The lead's run: `bun bench/ab.ts --rounds 5 --only typeDraw
+  --types mindmap,treeView,ishikawa,treemap` at 113b600e (the merge), load 8.0-8.3: mindmap warm 3.810, early
+  3.785, first 2.280; ishikawa warm 2.165, early 1.118, first 1.467; treemap warm 1.416, early 0.816, first 0.725;
+  treeView warm 1.219, early 0.816, first 0.569.

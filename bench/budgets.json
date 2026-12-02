@@ -225,6 +225,61 @@
     "max": 150,
     "measured": 135,
     "from": "s1 ab-drag3: 0.541 against 0.004 ms, the cost of laying a drop out when the pointer picks it; the absolute gate is frameP95 1 ms"
+   },
+   "typeDraw mindmap, warm": {
+    "max": 3.85,
+    "measured": 3.81,
+    "from": "step 8d, until the core speed lane: the lead's ab at 113b600e (5 rounds, load 8.0-8.3) 0.344 against 0.0902 ms; the lane's at c9cf7ed6 (load 5.3-6.9) 3.564"
+   },
+   "typeDraw mindmap, early calls": {
+    "max": 3.8,
+    "measured": 3.785,
+    "from": "step 8d, until the core speed lane: the lead's ab at 113b600e 0.744 against 0.197 ms; the lane's 2.568"
+   },
+   "typeDraw mindmap, first call": {
+    "max": 2.3,
+    "measured": 2.28,
+    "from": "step 8d, until the core speed lane: the lead's ab at 113b600e 6.157 against 2.700 ms; the lane's 1.747"
+   },
+   "typeDraw ishikawa, warm": {
+    "max": 2.2,
+    "measured": 2.165,
+    "from": "step 8d, until the core speed lane: the lead's ab at 113b600e 0.203 against 0.0939 ms; the lane's at 46c9e216 (load 3.8-4.5) 2.084"
+   },
+   "typeDraw ishikawa, early calls": {
+    "max": 1.15,
+    "measured": 1.118,
+    "from": "step 8d, until the core speed lane: the lead's ab at 113b600e 0.688 against 0.615 ms; the lane's 1.117"
+   },
+   "typeDraw ishikawa, first call": {
+    "max": 1.55,
+    "measured": 1.525,
+    "from": "step 8d, until the core speed lane: the lane's ab at 46c9e216; the lead's at 113b600e 1.467"
+   },
+   "typeDraw treemap, warm": {
+    "max": 1.45,
+    "measured": 1.416,
+    "from": "step 8d, until the core speed lane: the lead's ab at 113b600e 0.147 against 0.104 ms; the lane's (load 7.1-9.7) 1.322"
+   },
+   "typeDraw treemap, first call": {
+    "max": 1.2,
+    "measured": 1.164,
+    "from": "step 8d, until the core speed lane: the lane's ab at eb155ff5's tree; the lead's at 113b600e 0.725"
+   },
+   "typeDraw treeView, warm": {
+    "max": 1.25,
+    "measured": 1.219,
+    "from": "step 8d, until the core speed lane: the lead's ab at 113b600e 0.102 against 0.0834 ms; the lane's at d5e9dc74 (load 4.8-6.7) 1.204"
+   },
+   "typeDraw treeView, early calls": {
+    "max": 1.2,
+    "measured": 1.164,
+    "from": "step 8d, until the core speed lane: the lane's ab at d5e9dc74; the lead's at 113b600e 0.816"
+   },
+   "typeDraw treeView, first call": {
+    "max": 1.4,
+    "measured": 1.369,
+    "from": "step 8d, until the core speed lane: the lane's ab at d5e9dc74; the lead's at 113b600e 0.569"
    }
   },
   "kind": "measured"

@@ -1001,15 +1001,35 @@
    },
    "./types/requirement": {
     "file": "src/types/requirement/index.ts",
-    "budget": 60500,
+    "budget": 38100,
     "kind": "estimated",
+    "measured": 34580,
+    "measuredAt": "step 8a, bun bench/gates/bytes.ts at 95b17609: the lower of the ceiling (60,500) and 34,580 plus 10% is 38,100",
     "basis": "family graphs: the largest spiked index entry among flowchart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/requirement/draw": {
     "file": "src/types/requirement/draw.ts",
-    "budget": 48200,
+    "budget": 34300,
     "kind": "estimated",
+    "measured": 31164,
+    "measuredAt": "step 8a, bun bench/gates/bytes.ts at 95b17609: the lower of the ceiling (48,200) and 31,164 plus 10% is 34,300",
     "basis": "family graphs: the largest spiked /draw entry among flowchart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/requirement/mermaid": {
+    "file": "src/types/requirement/mermaid.ts",
+    "budget": 50800,
+    "kind": "estimated",
+    "measured": 46112,
+    "measuredAt": "step 8a, bun bench/gates/bytes.ts at 95b17609: the lower of the ceiling (52,700) and 46,112 plus 10% is 50,800",
+    "basis": "family graphs: the largest spiked /mermaid entry among flowchart, gantt, pie, sequence, xychart, plus 10% (the grid family's row); a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/requirement/model": {
+    "file": "src/types/requirement/model.ts",
+    "budget": 2800,
+    "kind": "estimated",
+    "measured": 2522,
+    "measuredAt": "step 8a, bun bench/gates/bytes.ts at 95b17609: the lower of the ceiling (18,500) and 2,522 plus 10% is 2,800",
+    "basis": "family graphs: the largest spiked /model entry among flowchart, gantt, pie, sequence, xychart, plus 10% (the grid family's row); a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/sankey": {
     "file": "src/types/sankey/index.ts",

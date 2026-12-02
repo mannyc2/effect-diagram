@@ -195,6 +195,26 @@
       "types": "./dist/types/er/model.d.ts",
       "default": "./dist/types/er/model.js"
     },
+    "./types/requirement": {
+      "@effect-diagram/source": "./src/types/requirement/index.ts",
+      "types": "./dist/types/requirement/index.d.ts",
+      "default": "./dist/types/requirement/index.js"
+    },
+    "./types/requirement/draw": {
+      "@effect-diagram/source": "./src/types/requirement/draw.ts",
+      "types": "./dist/types/requirement/draw.d.ts",
+      "default": "./dist/types/requirement/draw.js"
+    },
+    "./types/requirement/mermaid": {
+      "@effect-diagram/source": "./src/types/requirement/mermaid.ts",
+      "types": "./dist/types/requirement/mermaid.d.ts",
+      "default": "./dist/types/requirement/mermaid.js"
+    },
+    "./types/requirement/model": {
+      "@effect-diagram/source": "./src/types/requirement/model.ts",
+      "types": "./dist/types/requirement/model.d.ts",
+      "default": "./dist/types/requirement/model.js"
+    },
     "./fonts/geist": {
       "@effect-diagram/source": "./src/fonts/geist.ts",
       "types": "./dist/fonts/geist.d.ts",

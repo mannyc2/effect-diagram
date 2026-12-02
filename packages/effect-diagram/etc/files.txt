@@ -114,6 +114,14 @@ dist/types/flowchart/mermaid.d.ts
 dist/types/flowchart/mermaid.js
 dist/types/flowchart/model.d.ts
 dist/types/flowchart/model.js
+dist/types/requirement/draw.d.ts
+dist/types/requirement/draw.js
+dist/types/requirement/index.d.ts
+dist/types/requirement/index.js
+dist/types/requirement/mermaid.d.ts
+dist/types/requirement/mermaid.js
+dist/types/requirement/model.d.ts
+dist/types/requirement/model.js
 dist/types/state/draw.d.ts
 dist/types/state/draw.js
 dist/types/state/index.d.ts

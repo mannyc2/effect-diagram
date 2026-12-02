@@ -641,3 +641,29 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   /mermaid 46,915 of 51,700, /model 3,035 of 3,400.
 - typeDraw through the probe (fixture er-docs.json#11): 0.628 ms at load 3 (gate 0.66), 0.741 ms at load 3.2-4.0.
   ab at the end, for the family, in FRICTION.md.
+
+### requirement
+
+- Four modules: model.ts 42, draw.ts 77, index.ts 19, mermaid.ts 171: 309 of the type's 310. A requirement has a
+  `kind` (functional, interface, performance, physical, design-constraint; none for a plain one), a label, a
+  `number`, `text`, `risk` and `verification`, and a class; an element a label, `type`, `reference` and a class; a
+  relation `from` and `to` (requirements or elements) and its `type`.
+- Reader: what the module's doc lists. As Mermaid has it, of a field given twice the first counts, and `class`, `:::`
+  and `style` lines style the parts named before them, a `style` line up to its first name that is none; `b <- type
+  - a` is `a - type -> b`. Risk and verify method in any case; an unknown one fails the line.
+- Drawing: a box, «kind» over the name, then a row per field. `contains` is solid with a circled cross at the
+  container and nothing at the part, as Mermaid draws it; the rest dotted with an arrow. The cross is one stroke.
+- Parity, `bun $S/parity.ts requirement requirement`: read 9 of 9, read back equal 9, parts equal to today's 9. On
+  purpose: `accTitle` and `accDescr` are the title and description (today's drops them); a quoted name an id cannot
+  hold has a sanitized id and the label.
+- Width, `bun $S/draw-all.ts requirement requirement <out> 390,768,1440`: 27 drawings; three wider than their room,
+  all at 390 in the narrow form (two boxes side by side): #1 and #2 52 px over, #4 311 px over (scale 0.86),
+  reported `form-changed` and `scrolls`. Today's draws them 505, 505 and 549 px wide with no warning.
+  `form-changed` also at #5 at 390.
+- r11's audit (`bun bench/audit/audit.ts --out <dir> --corpus requirement`, load 3.5-4.1): 0 overflow, 0 overlap,
+  Geist 0 overflow, overlap or clipping.
+- Laws pass; the corpus law holds on 9.
+- Bytes (`bun bench/gates/bytes.ts`, the type's tree on 95b17609): index 34,580 of 38,100, /draw 31,164 of 34,300,
+  /mermaid 46,112 of 50,800, /model 2,522 of 2,800 (the estimated rows lowered to their measurement plus 10%).
+- typeDraw through the probe (fixture requirement-docs.json#2, load 3.2-4.0): 0.433 ms (gate 0.66). ab (loads
+  4.5-6.5): early calls 0.739, first call 0.959, warm 0.844; the family's figures at the end, in FRICTION.md.

@@ -120,18 +120,24 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model>
     ...(m.title === undefined ? {} : { title: m.title }),
     ...(m.description === undefined ? {} : { description: m.description })
   }),
-  rows: (m) => {
+  rows: (m, report) => {
     const ids = new Set(m.entries.map((e) => e.id))
+    const given = new Set<string>()
     const kids = new Map<string | undefined, Array<Entry>>()
     for (const e of m.entries) {
       const p = e.parent !== undefined && e.parent !== e.id && ids.has(e.parent) ? e.parent : undefined
       kids.set(p, [...(kids.get(p) ?? []), e])
     }
-    const row = (e: Entry): Grammar.Row<Model> => ({
-      pattern: entry,
-      values: { s: text(e) },
-      children: (kids.get(e.id) ?? []).map(row)
-    })
+    const row = (e: Entry): Grammar.Row<Model> => {
+      // The id the reader gives back, in the written order; the text has no ids.
+      let id = slug(e.name ?? e.id)
+      for (let k = 2, first = id; given.has(id); k++) id = `${first}_${k}`
+      given.add(id)
+      if (id !== e.id) {
+        report({ code: "lossy", severity: "warning", at: `/entries/${e.id}`, message: `${e.id} reads back as ${id}` })
+      }
+      return { pattern: entry, values: { s: text(e) }, children: (kids.get(e.id) ?? []).map(row) }
+    }
     return [{ pattern: header, values: {}, children: (kids.get(undefined) ?? []).map(row) }]
   }
 })

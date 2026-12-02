@@ -135,6 +135,26 @@
       "types": "./dist/types/flowchart/model.d.ts",
       "default": "./dist/types/flowchart/model.js"
     },
+    "./types/ishikawa": {
+      "@effect-diagram/source": "./src/types/ishikawa/index.ts",
+      "types": "./dist/types/ishikawa/index.d.ts",
+      "default": "./dist/types/ishikawa/index.js"
+    },
+    "./types/ishikawa/draw": {
+      "@effect-diagram/source": "./src/types/ishikawa/draw.ts",
+      "types": "./dist/types/ishikawa/draw.d.ts",
+      "default": "./dist/types/ishikawa/draw.js"
+    },
+    "./types/ishikawa/mermaid": {
+      "@effect-diagram/source": "./src/types/ishikawa/mermaid.ts",
+      "types": "./dist/types/ishikawa/mermaid.d.ts",
+      "default": "./dist/types/ishikawa/mermaid.js"
+    },
+    "./types/ishikawa/model": {
+      "@effect-diagram/source": "./src/types/ishikawa/model.ts",
+      "types": "./dist/types/ishikawa/model.d.ts",
+      "default": "./dist/types/ishikawa/model.js"
+    },
     "./types/mindmap": {
       "@effect-diagram/source": "./src/types/mindmap/index.ts",
       "types": "./dist/types/mindmap/index.d.ts",

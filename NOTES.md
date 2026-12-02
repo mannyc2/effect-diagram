@@ -526,6 +526,20 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   with the default pack. The corpus 13/13 reads, writes and reads back equal. Widths (`$S/draw-all.ts`): every input
   in `rows` at 390, 768 and 1440 with no scaling, 0 wider than room, 0 overlaps; the audit clean at each width, 0
   contrast failures.
+- Ishikawa: the effect a field, its causes a flat collection with `parent` (acyclic); a cause with no parent is a
+  category. Two forms: `fish`, Pele's geometry as today draws it (the spine to the effect's head, the categories on
+  bones slanted 1 in 2 in pairs leftward, above and below by turns, a cause a twig off its parent's, the twigs
+  turning at each level, causes below the first level muted; categories boxed, the head a pill in the accent tint),
+  and `list`, the kit on the tree engine's outline with the effect first and categories bold. A model that names an
+  engine (`layout.engine`) is drawn as the list on it. The fish draws its own marks (Rect, Path, Text) and honours no
+  layout rule. Today's list form is the same outline.
+- Ishikawa, reading: `ishikawa` or `ishikawa-beta` (any case), the effect on the first line, every later line a
+  cause nested by its indent from the first cause; ids are the words made a part id, a repeat `_2`, the words kept
+  as the label when they differ. The corpus 1/1 reads, writes and reads back equal, parts equal to today's
+  (`$S/parity-ishikawa.ts`). Widths: `fish` at 768 and 1440 (724 px), `list` at 390; 0 wider than room, 0 overlaps;
+  the audit clean at each width, 0 contrast failures.
+- Writers of the tree view and Ishikawa say `lossy` for each id the text cannot carry (Mermaid's syntax for them has
+  no ids, and the reader makes ids from words): `Mermaid.write`'s check re-reads for errors, not for the model.
 
 ## Step 9: Motion
 

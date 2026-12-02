@@ -738,27 +738,35 @@
    },
    "./types/ishikawa": {
     "file": "src/types/ishikawa/index.ts",
-    "budget": 60500,
+    "budget": 39900,
     "kind": "estimated",
-    "basis": "family trees: the largest spiked index entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+    "basis": "family trees: the largest spiked index entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%",
+    "measured": 36209,
+    "measuredAt": "step 8d, bun bench/gates/bytes.ts on the Ishikawa commit: the lower of the ceiling (60,500) and 36,209 plus 10% is 39,900"
    },
    "./types/ishikawa/draw": {
     "file": "src/types/ishikawa/draw.ts",
-    "budget": 48200,
+    "budget": 36000,
     "kind": "estimated",
-    "basis": "family trees: the largest spiked /draw entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+    "basis": "family trees: the largest spiked /draw entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%",
+    "measured": 32644,
+    "measuredAt": "step 8d, bun bench/gates/bytes.ts on the Ishikawa commit: the lower of the ceiling (48,200) and 32,644 plus 10% is 36,000"
    },
    "./types/ishikawa/mermaid": {
     "file": "src/types/ishikawa/mermaid.ts",
-    "budget": 52700,
+    "budget": 49400,
     "kind": "estimated",
-    "basis": "family trees: the largest spiked /mermaid entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+    "basis": "family trees: the largest spiked /mermaid entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%",
+    "measured": 44884,
+    "measuredAt": "step 8d, bun bench/gates/bytes.ts on the Ishikawa commit: the lower of the ceiling (52,700) and 44,884 plus 10% is 49,400"
    },
    "./types/ishikawa/model": {
     "file": "src/types/ishikawa/model.ts",
-    "budget": 18500,
+    "budget": 3000,
     "kind": "estimated",
-    "basis": "family trees: the largest spiked /model entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+    "basis": "family trees: the largest spiked /model entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%",
+    "measured": 2716,
+    "measuredAt": "step 8d, bun bench/gates/bytes.ts on the Ishikawa commit: the lower of the ceiling (18,500) and 2,716 plus 10% is 3,000"
    },
    "./types/journey": {
     "file": "src/types/journey/index.ts",

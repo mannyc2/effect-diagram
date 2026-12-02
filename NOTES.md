@@ -434,9 +434,10 @@ named that way; it is not the user's pick.
   timing (6 pairs, load 2.34-2.52): early calls +4.3% (0.603 against 0.579 ms), warm +4.7% (0.239 against 0.228);
   a fresh process's first drawing, net of an empty one and building the layer inside, 45.5 against 43.7 ms (12
   runs). The probe's rows move to `Diagram.draw` with the effect-only lane; re-measure after that merge.
-- Bytes (`bun bench/gates/bytes.ts`): ./types/flowchart 33,826 of 63,200, /draw 29,929 of 50,400, /mermaid 47,973
-  of 52,700 and /model 3,131 of 18,500 (the last two rows added as estimated, from the family rule; research/tools/
-  budgets.py has no rows for a type's /mermaid and /model entries and needs them). Pages through `Diagram.draw`:
+- Bytes (`bun bench/gates/bytes.ts` at f9c3a999, load 1.77): ./types/flowchart 33,895 of 63,200, /draw 29,998 of
+  50,400, /mermaid 48,059 of 52,700 and /model 3,131 of 18,500 (the last two rows added as estimated, from the
+  family rule; research/tools/budgets.py has no rows for a type's /mermaid and /model entries and needs them).
+  Pages through `Diagram.draw`:
   draw only 42,273 of 53,100, from Mermaid 59,586 of 72,000. Failing, with FRICTION entries: ./Patch 6,835 of 6,800;
   effectBundledFromMermaid 45,841 (39,356 through drawSync before the ruling, explained there); the draw-only page's
   effectBundled 34,091 of 1,100 with 12 Schema modules, from `Problem.DiagramError` on `Kernel.run`'s path, which

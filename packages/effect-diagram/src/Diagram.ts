@@ -19,7 +19,7 @@
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import type * as Result from "effect/Result"
-import type * as Schema from "effect/Schema"
+import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as Fit from "./Fit.ts"
 import * as Check from "./internal/check.ts"
@@ -101,6 +101,14 @@ export interface Diagram<M, E = M> extends Schema.Codec<M, E>, Members<M> {}
 
 // oxlint-disable-next-line typescript/no-explicit-any -- declared: M is invariant, so only any spans every type
 export type Any = Diagram<any, any>
+
+/** The fields every built-in model has: a title, an accessible description, a look override and layout settings. */
+export const fields = {
+  title: /*#__PURE__*/ Schema.optionalKey(Schema.String),
+  description: /*#__PURE__*/ Schema.optionalKey(Schema.String),
+  look: /*#__PURE__*/ Schema.optionalKey(Look.override),
+  layout: /*#__PURE__*/ Schema.optionalKey(Layout.Settings)
+}
 
 /** What `make` needs besides the Schema. */
 export interface Options<M> {

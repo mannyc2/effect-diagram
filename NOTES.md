@@ -316,6 +316,11 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   `layerBuiltin` prepares, prepared once outside the timed call, as textWraps uses it. firstDraw's fresh process
   builds the layer.
 
+- After U-effect-only, a page that only draws provides the text service as a value,
+  `Effect.provideService(Text.TextMetrics, Text.metricsBuiltin)`, rather than `Effect.provide(Text.layerBuiltin)`:
+  the same tables without Layer's machinery, 3.2 KB less Effect on each such page (FRICTION.md). The page fixtures
+  and the examples do so; new types' draw-only pages should too (the lead's choice).
+
 ## Step 6: Read
 
 - Effect 4.2.0: `effect/encoding/Yaml` exports `parse`, `parseAll`, `stringify` and `stringifyAll`; `parse` returns

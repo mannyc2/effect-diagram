@@ -19,6 +19,10 @@ export const svg = (text: string, width?: number): string | undefined => {
   const r = read(text)
   if (Result.isFailure(r) || !isFlowchart(r.success.model)) return undefined
   return Svg.write(
-    Effect.runSync(Diagram.draw(Flowchart)(r.success.model, { width }).pipe(Effect.provide(Text.layerBuiltin))).scene
+    Effect.runSync(
+      Diagram.draw(Flowchart)(r.success.model, { width }).pipe(
+        Effect.provideService(Text.TextMetrics, Text.metricsBuiltin)
+      )
+    ).scene
   )
 }

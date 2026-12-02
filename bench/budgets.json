@@ -275,8 +275,9 @@
   },
   "effectBundled": {
    "note": "What bundling Effect adds to a draw-only page (Effect inside minus outside).",
-   "budget": 19500,
+   "budget": 16000,
    "kind": "measured",
+   "lowered": "2026-12-02, lane/5-text-service: pages provide Text.metricsBuiltin with Effect.provideService instead of Effect.provide(Text.layerBuiltin), which drops the Layer machinery: the toy page adds 14,460 B (was 17,671) and the flowchart draw-only page 14,447 (was 17,594), 0 Schema modules, by bun bench/gates/bytes.ts; the row falls to the toy page's 14,460 plus 10%",
    "from": "U-effect-only (2026-12-02): a draw-only page runs Diagram.draw by Effect.runSync, so it carries Effect's runtime. The toy page (bench/fixtures/toy-draw.ts) 51,770 - 34,118 = 17,652 B with 0 Schema modules: the fiber runtime about 9,900 B, the stages' spans about 4,500, Text.layerBuiltin provided as a Layer about 3,700 (scratch pages, step 5 lane). Budget: 17,652 plus 10%. Through the plain door (Diagram.drawSync) it was flowchart 810 B (s0), 934 (s2) and 977 (s3); gantt 912 (s3); sequence 748 (s2); pie 884, xychart 878, morph 829 (s4); the toy page -11; budget 1,100"
   },
   "schemaOnDrawPages": {
@@ -286,9 +287,10 @@
   },
   "effectBundledFromMermaid": {
    "note": "What bundling Effect adds to a page that reads Mermaid text (Effect inside minus outside): the Schema for the reader's check and its parsers.",
-   "budget": 45900,
+   "budget": 43800,
    "kind": "measured",
-   "measured": 45814,
+   "measured": 43780,
+   "lowered": "2026-12-02, lane/5-text-service: the flowchart page from Mermaid provides Text.metricsBuiltin with Effect.provideService and adds 43,780 B (was 45,809), by bun bench/gates/bytes.ts; the row falls to that, rounded up to 100 B, as it was raised",
    "raised": "FRICTION.md, 2026-12-02: effectBundledFromMermaid, 37,700 -> 45,900 (step 7: the flowchart page through Diagram.draw at 97889ecc, 45,814 by bytes.ts, rounded up to 100 B; 39,397 of it through drawSync at d83ad0c7, from step 6's Mermaid core and Diagram.fields' look: and layout:; the rest Diagram.draw's runtime, U-effect-only)",
    "from": "sequence 89,457 - 55,663 = 33,794 B and flowchart 92,993 - 59,020 = 33,973 B (s2 bytes.json; 52 Effect modules, 12 of them Schema); flowchart 92,461 - 58,383 = 34,078 B and gantt 79,257 - 45,528 = 33,729 B (s3 RESULTS:49-51); charts 83,169 - 48,977 = 34,192 B (s4 RESULTS:60). Budget: the largest, 34,192, plus 10%"
   },

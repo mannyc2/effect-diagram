@@ -2172,6 +2172,9 @@ interface Metrics {
     };
 }
 
+// @public
+const metricsBuiltin: typeof TextMetrics_2.Service;
+
 // @public (undocumented)
 const Model: Schema.Struct<{
     readonly title: Schema.optionalKey<Schema.String>;
@@ -3962,6 +3965,7 @@ declare namespace Text_2 {
         layerTables,
         layerCanvas,
         layerFontsBuiltin,
+        metricsBuiltin,
         layerBuiltin
     }
 }
@@ -4001,6 +4005,7 @@ declare namespace Text_5 {
         layerTables,
         layerCanvas,
         layerFontsBuiltin,
+        metricsBuiltin,
         layerBuiltin
     }
 }

@@ -40,6 +40,8 @@ export interface NodeSpec extends Part {
   readonly sections?: ReadonlyArray<ReadonlyArray<ReadonlyArray<string>>> | undefined
   /** The type's own style for the node, under the look's rules: a fork's filled bar, an interface's open ring. */
   readonly style?: Look.Style | undefined
+  /** The shape drawn this wide and high above the label, not round it: an actor's figure. */
+  readonly figure?: readonly [number, number] | undefined
 }
 export interface EdgeSpec extends Part {
   /** Part keys of the ends: a node or a group. */
@@ -363,6 +365,8 @@ const prepare = (spec: Spec, context: Diagram.Context) => {
       const h = th + bands.reduce((a, b) => a + b, 0)
       const inner = cols.reduce((a, b) => a + b + em, -em)
       size = { w: Math.max(tw, inner + 2 * pi), h, cx: 0.5, cy: th / 2 / h }
+    } else if (n.figure !== undefined) {
+      size = { w: Math.max(n.figure[0], text.width), h: n.figure[1] + 4 + text.height, cx: 0.5, cy: 1 }
     } else if (DOTS.includes(shape)) size = { w: Math.max(20, text.width), h: 24 + text.height, cx: 0.5, cy: 1 }
     else if (shape === "circle" || shape === "dbl-circ") {
       const d = Math.hypot(tw, th) + (shape === "dbl-circ" ? 8 : 0)
@@ -531,7 +535,9 @@ const place = (p: Prep, placed: Layout.Placed) => {
   // Ends on the outline: a line meeting a non-rectangular shape stops at its border.
   const outlineOf = (i: number) => {
     const n = nodes[i]
-    if (n === undefined || SQUARE.includes(n.shape) || DOTS.includes(n.shape)) return undefined
+    if (n === undefined || SQUARE.includes(n.shape) || DOTS.includes(n.shape) || n.figure !== undefined) {
+      return undefined
+    }
     const d = n.shape === "circle" || n.shape === "dbl-circ" ? CIRCLE : pathOf(n.shape)
     const pts = once(FLAT, d, () => flatten(once(PARSED, d, parse)[0]?.points ?? []))
     const [bx, by] = [v(x, i) - n.w / 2, v(y, i) - n.h / 2]
@@ -668,7 +674,8 @@ const paintNodes = (p: Prep, at: Placed, c: Canvas) => {
     }
     if (n.shape === "rail") {
       c.marks.push(ring(n.key, bx + 10, by + 10, 5, { fill: n.s.fill ?? "edge", stroke: "canvas" }))
-    } else if (DOTS.includes(n.shape)) {
+    } else if (n.figure !== undefined) outline([v(x, i) - n.figure[0] / 2, by, n.figure[0], n.figure[1]])
+    else if (DOTS.includes(n.shape)) {
       if (!NATIVE.includes(n.shape)) outline([v(x, i) - 9, by + 1, 18, 18])
       else c.marks.push(ring(n.key, v(x, i), by + 10, 9, n.shape === "sm-circ" ? { fill: n.s.fill ?? "strong" } : {}))
       if (n.shape === "fr-circ") {
@@ -684,10 +691,10 @@ const paintNodes = (p: Prep, at: Placed, c: Canvas) => {
       const radius = n.shape === "stadium" ? n.h / 2 : n.shape === "round" ? m.radius.group : m.radius.bar
       c.marks.push({ ...base, ...rect(n.key, n.key, "node", [bx, by, n.w, n.h], paint, radius) })
     } else outline([bx, by, n.w, n.h])
-    const ink = n.s.color ?? (n.s.fill === undefined ? "text" : inkOn(n.s.fill))
+    const ink = n.s.color ?? (n.s.fill === undefined || n.figure !== undefined ? "text" : inkOn(n.s.fill))
     const top = rail
       ? by + (n.h - n.text.height) / 2
-      : by + (DOTS.includes(n.shape) ? 24 : n.cy * n.h - n.text.height / 2)
+      : by + (DOTS.includes(n.shape) ? 24 : n.figure === undefined ? n.cy * n.h - n.text.height / 2 : n.figure[1] + 4)
     const cx = rail ? bx + 24 + n.text.width / 2 : bx + n.cx * n.w
     c.late.push(textAt(`${n.key}#label`, n.key, n.text, n.font, cx, top, ink))
     // Compartments: a rule above each, its rows' cells in columns from the left padding.

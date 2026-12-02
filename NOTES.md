@@ -477,6 +477,99 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   After it, `bun bench/plant.ts` at dd866a89 (load 2.69-3.45): baseline ready ok in 20.1 s, 17 of 17 plants failed
   their gate, ready ok again in 17.7 s after the reset.
 
+## Step 8d: Trees
+
+- The scripts and outputs below are in the lane's scratch folder, `$S`:
+  /private/tmp/claude-501/-Users-cjpher-Documents-effect-diagram/3ac98837-bea6-4086-bc6f-dac56a85d932/scratchpad/lane8d.
+- `Layout.tree` (engines/tree.ts, 142 code lines; FRICTION for ./Layout and the barrel): parents from the first line
+  into each node that closes no loop, roots in `Order`; LR and RL a tidy tree, each parent centred on its children,
+  a `Port` rule's `from` side on a line growing that branch against the flow (a mind map's two sides); TB and BT an
+  indented outline in preorder with trunk-and-elbow routes (a tree view's rows). Not in `Compose.builtins` or the
+  trusted set, so a graph page that does not ask for it never loads it (flowchart's draw page +1 B).
+- extrapolate.py, read-only, on step 7's input (`$S/extrap/measured-step7.json`, reproducing step 7's output) with
+  mindmap set to 165 and 160 (complete, no coverage scaling) and the engines estimate's tree measured at 142
+  (`$S/extrap/step8d.md`): the trees family's pooled ratios are 0.45 (type) and 1.68 (reader); types and readers
+  move from 19,672 to 20,425 lines (band 11,060-44,899) and the package point from 33,413 to 34,158 (band
+  22,941-61,712). It estimates treeView at 116 + 504, ishikawa 155 + 254 and treemap 192 + 406, against rows of 370,
+  350 and 460. The reader ratio rests on mindmap alone, whose reader today is 95 lines on the shared Outline and
+  Tokenizer readers the map counts apart, while the new one holds its writer too; the rows are not raised on it.
+  Each type's row is reset by its measurement (the lower of the row and the measurement plus 10%): treeView 370 ->
+  300 (267 lines); mindmap 325, ishikawa 349 and treemap 483 keep 340, 350 and 460, the family 1,424 of 1,450.
+- Mind map: nodes are a flat collection with `parent` (acyclic), so every idea is a part; shapes are Mermaid's six,
+  and no shape draws a branch as a pill and a leaf as its words. Two forms: `two-sided` (LR, each root's branches
+  split between its sides by their leaves, the later half on the `before` side by `Port` rules on their lines,
+  which an author's own rule on a line overrides; spacing 10 and 28, laid out once) and `down` (TB, an outline). The
+  look is neutral: the root in the accent tint at heading size, no categorical branch colours (today's are
+  per-branch); a node's `depth` is in the element, so `where: { depth: { is: 1 } }` styles the first branches. An
+  icon is kept and written back, not drawn (`omitted`, info). Lines are keyed `lines/<id>` (the child's id) so a
+  `Port` or look rule can name one; their marks report as the child node's part.
+- Mind map, reading: ids are Mermaid's id or the words made a part id (letters, digits, `_`, `.`, `-`; a repeat
+  `_2`), the words kept as the label when they differ, where today keys a node by its place; `#quot;` is read as a
+  quote; a markdown string keeps its lines; `config.mindmap.maxNodeWidth` sets where words wrap; a second root is
+  refused, as Mermaid refuses it. The corpus 13/13 reads, writes and reads back equal, with parts equal to today's
+  (`$S/parity-mindmap.ts`). Widths 390/768/1440 (`$S/draw-all.ts`): 0 wider than room, 0 overlaps; `down` at 390
+  and 768 on the docs example (two-sided needs 1,013 px), `two-sided` at 1440. `bun bench/audit/audit.ts --corpus
+  mindmap`: clean 13/13 at each width, 0 contrast failures, 0 overflow.
+- Tree view: entries are a flat collection with `parent` (acyclic), `kind` (absent, a file), `icon`, `class` and
+  `note`. One form, `rows`: the kit on the tree engine's outline (spacing 3 and 20, laid out once), each entry its
+  words with no outline, a guide from each directory down to its entries, directories at weight 600 and a
+  `highlight` entry in the accent tint by built-in look rules (a pill, where today tints the whole row), notes muted
+  in a column after the widest name. Guides are keyed `lines/<id>` and report as the entry they lead to. Icons are
+  kept, not drawn (`omitted`, info), where today draws a folder or file glyph or the page's icon.
+- Tree view, reading: the indented form and the box-drawing form (`├──`, `└──`, `│`, as Mermaid rewrites it: four
+  spaces a level, the level by the first branch's column); a name bare or quoted, a closing slash for a directory,
+  `:::class`, `icon(...)` (`icon(none)` is none) and `## note`; `title`, `accTitle:` and `accDescr:` before the first
+  entry, which today reads and drops. Ids are the name made a part id, a repeat `_2`, the name kept when it
+  differs, where today keys an entry by its path of names. The front matter's icon settings (`showIcons`,
+  `defaultIconPack`, `filenameIcons`, `extensionIcons`) are said `lossy`: today works them into each entry's icon,
+  which nothing here draws; the corpus's three such inputs (#5, #6, #8) are its only part differences from today's
+  (10 of 13 equal, `$S/parity-treeview.ts`). An `icon(...)` is kept as written, where today prefixes a bare name
+  with the default pack. The corpus 13/13 reads, writes and reads back equal. Widths (`$S/draw-all.ts`): every input
+  in `rows` at 390, 768 and 1440 with no scaling, 0 wider than room, 0 overlaps; the audit clean at each width, 0
+  contrast failures.
+- Ishikawa: the effect a field, its causes a flat collection with `parent` (acyclic); a cause with no parent is a
+  category. Two forms: `fish`, Pele's geometry as today draws it (the spine to the effect's head, the categories on
+  bones slanted 1 in 2 in pairs leftward, above and below by turns, a cause a twig off its parent's, the twigs
+  turning at each level, causes below the first level muted; categories boxed, the head a pill in the accent tint),
+  and `list`, the kit on the tree engine's outline with the effect first and categories bold. A model that names an
+  engine (`layout.engine`) is drawn as the list on it. The fish draws its own marks (Rect, Path, Text) and honours no
+  layout rule. Today's list form is the same outline.
+- Ishikawa, reading: `ishikawa` or `ishikawa-beta` (any case), the effect on the first line, every later line a
+  cause nested by its indent from the first cause; ids are the words made a part id, a repeat `_2`, the words kept
+  as the label when they differ. The corpus 1/1 reads, writes and reads back equal, parts equal to today's
+  (`$S/parity-ishikawa.ts`). Widths: `fish` at 768 and 1440 (724 px), `list` at 390; 0 wider than room, 0 overlaps;
+  the audit clean at each width, 0 contrast failures.
+- Treemap: nodes a flat collection with `parent` (acyclic) and `value`; a node with nodes in it is a section, as
+  large as they are together (its own value unused, and the writer says so `lossy`); `showValues`, `valueFormat`
+  (today's subset of d3's specifier) and `width` and `height` (integers, 10 to 4000) beside them. One form,
+  `squarified`: the type draws its own marks, no engine and no kit, so its entries weigh a third of the other
+  three's (index 10,821 B). Today's squarify and insets (headers 28 and 18 px, gap and inset by crowding), a
+  section headed by its name (caption, 600) and value (muted), a leaf's name wrapped in its box at body size, else
+  caption size, then cut (`overflow`), its value under it where it fits. Each top-level branch takes a categorical
+  colour as `Look.tint`'s wash under a `tint-<hash>` token in the scene's palette, so text and text2 keep 4.5:1 on
+  it; sections are subtle or muted by depth with a border. Today fills leaves with the full series colour and
+  picks white or dark words on it. A class's own colours are drawn as given, its words in its `color:` or by
+  contrast. A node with no area and a name with no room are `omitted` (info).
+- Treemap, reading: `treemap-beta` or `treemap`, a node a line in the nearest section above it indented less,
+  quoted in `"` or `'`, `: n` or `, n` (commas dropped, as today), `:::class`; `classDef` as a look rule on the
+  class (fill, stroke, stroke-width, color, stroke-dasharray, opacity, font-weight; the rest `lossy`, where today
+  keeps every declaration and draws `font-size`); `title`, `accTitle:` and `accDescr:` (a line or a block); front
+  matter's `config.treemap` `valueFormat`, `showValues`, `nodeWidth` and `nodeHeight` (ten times, as today), the rest
+  `lossy` where today drops it unsaid (#4's theme, #5's diagramPadding). Ids are the name made a part id, a repeat
+  `_2`, where today keys a node by its place. The writer puts a rule as a `classDef` line when its CSS reads back
+  as the same style and every rule after it does too, the rest in front matter's `look:`. The corpus 8/8 reads,
+  writes and reads back equal, parts equal to today's 8 of 8 (`$S/parity-treemap.ts`). Widths 390/768/1440: 0
+  wider than room, 0 overlaps, no problem; the audit clean 8/8 at each width, 4 texts under 4.5:1, all #2's
+  author's own `color:blue` on `fill:red` (2.15:1), which today draws the same.
+- Found on the way, not changed (shared; the lead's): `Diagram.Context.look` says the model's `look` is merged, but
+  `Pipeline.prepare` passes `options.look` alone, so rules a model carries are not drawn: flowchart's `classDef`
+  and `style` read into the model draw nothing (`classDef hot fill:#f96` with `class a hot` draws `nodes/a` in
+  surface). Treemap merges `model.look` itself in one line, to draw its classes as today does; the line goes when
+  the pipeline merges. And `Mermaid.write` writes an empty front matter (`---`, `{}`, `---`) when a grammar's
+  `writeFront` returns only undefined values, as flowchart's and treemap's do for a look all in `classDef` lines.
+- Writers of the tree view and Ishikawa say `lossy` for each id the text cannot carry (Mermaid's syntax for them has
+  no ids, and the reader makes ids from words): `Mermaid.write`'s check re-reads for errors, not for the model.
+
 ## Step 8e: Charts
 
 - The chart kit: internal/chart.ts (347 code lines: fonts and room, numbers, colours by contrast job, the rules a
@@ -687,3 +780,225 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
 - Bytes (`bun bench/gates/bytes.ts` at c42d4e9e, load 2.93): ./Motion 8,030 B, risen 4,300 -> 8,100, and the barrel
   83,562, risen 82,500 -> 83,600, each rounded up to 100 B (FRICTION.md, with the declared-API entries for `build`
   over a drawn scene and for `lerp`).
+
+## Step 8c: Order
+
+- The order kit, internal/order.ts (217 code lines): fonts from the type scale, mark builders, straight runs and
+  quarter ellipses, problems, author colours as the look's tints, `namer` (a rule's targets, ids or a selector, as
+  track names) and `solve` (`Track.solve` with `names` and `em`, each unhonoured or unmet rule a problem with a fix
+  that removes it), and the scene a drawing returns. Sequence and gantt hand their rules to it as written.
+- Sequence (2,006 of its 2,070 row): every law, the corpus law 38 of 38. Against today's reader
+  (`~/Documents/effect-diagram-pinned-main`, normalised from its nested items by the lane's `parity-seq.ts`), 36 of
+  38 examples give the same parts; #23 and #24 differ only by intent: a `<br/>` in a message or note is a line
+  break (`\n`) in the model, where today's reader keeps the markup.
+- Gantt (1,008 of its 1,180 row): every law, the corpus law 11 of 11, and the same parts as today's reader on 11 of
+  11 (`parity-gantt.ts`, from its nested sections), with three differences by intent: `config.gantt`'s sizes other
+  than `barHeight` and `barGap` (Mermaid's look) are reported lossy rather than kept as options, `accTitle` is the
+  title when there is none, and `weekend saturday` is kept when written. `barHeight` becomes a `Size` rule on the
+  tasks and `barGap` the row spacing, so they are written back as `layout:`. In the narrow form `compact` does not
+  pack rows: each label has the room's width above its own bar.
+- L-ticks: gantt's ticks pass through `Scale.ticks` and `Scale.thin`, so a coarser step and an authored tick that
+  drops are `thinned-ticks` at severity info (the authored ones at `/tickInterval`); no tick label is cut.
+- GitGraph (568 of its 620 row): every law, the corpus law 35 of 35, and the same graph as today's reader on 34 of
+  35 (`parity-git.ts`: lanes in order, each commit's branch, id, message, kind, tags and parents, from today's
+  `resolve`). #14 differs by intent: a commit id written twice (`Boston`) is a second commit with the same label
+  (`id: Boston-2, label: Boston`), where Mermaid's map, and so today's reader, keeps only the later one; a merge
+  or cherry-pick by that id names the later, as in Mermaid. The model is flat: `branches` (each starts `from` a
+  branch after its first `at` commits, `at` written only where it is not the default) and `commits` in order (a
+  merge names the branch it takes in, a cherry-pick the commit it copies). A checkout of a name no branch has is
+  the main branch under `mainBranchName`, which front matter gives only after the lines are read. `rotateCommitLabel:
+  true` is lossy (labels are drawn level). A commit with no id has no label, where Mermaid draws a random hash.
+  The narrow form is a rail, as `git log --graph` prints it: a row per commit, branch names at their tips, and
+  `parallelCommits` shares columns in the wide form only.
+- The kit gained `titles`: Mermaid's `title`, `accTitle` and `accDescr` lines, for the order types still to come.
+- Timeline (254 of its 300 row): every law, the corpus law 14 of 14, and the same parts as today's reader on 14 of
+  14 (`parity-timeline.ts`: each period with its section's name and events, the title, the direction). By intent a
+  `<br>` is a line break (`\n`) in the model with the spaces around it dropped, and `disableMulticolor` is read
+  and not kept: colours are the look's, a section's categorical colour on it and its periods, each period its own
+  when there are no sections. The model is flat: `sections` (groups) and `periods` in order, each naming its
+  section. Periods are track lines; every period and event box takes one width (the widest words, from 10 em to
+  the look's label wrap), so a long event wraps rather than widening its period. The narrow form runs down with a
+  section's name across the row before its periods. A section with no periods is `omitted` (the lint) and not
+  drawn. The audit (`bun bench/audit/audit.ts --corpus timeline`) is clean at 768 and 1440 and 13 of 14 at 390:
+  #3's `Britain.Some` breaks at its full stop (the builtin text's break-after rule), which the audit counts as a
+  lost word.
+- The kit gained `measurer`, `heading` (the title and the y under it) and `front` (a writer's title, description,
+  `config` and the layout less a direction the header holds), shared by gitGraph and timeline.
+- Journey (244 of its 320 row): every law, the corpus law 1 of 1, and the same parts as today's reader on 1 of 1
+  (`parity-journey.ts`: each task with its section's name, score and actors). The model is flat: `sections` and
+  `tasks` in order, each with its score and its actors by name. A task is a card with its actors under its name;
+  its score is a chip on a band of five steps (higher across, further right down), the chips joined by one line, a
+  chip ringed in the accent from 4 up and in danger from 2 down. Mermaid draws faces and an actor legend; this
+  draws the score's number and the actors on each card. A score outside 1 to 5 is drawn at the nearer end and
+  linted `wrong-value` with the fix; a section with no tasks is `omitted`. `config.journey`'s sizes are lossy.
+- The kit gained the section helpers timeline and journey share: `section` (the `section` line, slug ids),
+  `inSection`, `sectioned` (a writer's sections where they start), `brs` and `cleaner` (`<br>` in and out, and
+  what Mermaid cannot hold reported lossy), `runs` (neighbouring items in one section) and `unused`.
+- Kanban (257 of its 260 row): every law, the corpus law 3 of 3, and the same board as today's reader on 3 of 3
+  (`parity-kanban.ts`: columns by name, each card with its column, ticket, assignee and priority). The model is flat:
+  `columns` and `cards` in order, each card naming its column. By intent an id used twice is numbered (#2's second
+  `id3` is `id3-2`), where today's reader keeps both under one id; a node with no id keeps none (a card) or takes a
+  slug of its words (a column, which cards name); `icon`, `shape`, `::icon` and `:::class` are lossy. Every column
+  is 12 em (the room's width in the narrow form, down the page); a word wider than a column is broken with a hyphen
+  by the text service and reported `wrapped` at the card's name (info). Under `Testing.fixedText()`, which wraps
+  only at spaces, nothing is broken, so the test draws with the builtin metrics. The ticket, assignee and priority
+  share a line under the words, or take a line each, so a name is not broken at its dot (the audit counted
+  `K.Sveidqvist` lost); a stripe at the card's left is danger for a high priority and the accent for a low one.
+  The audit is clean at 390, 768 and 1440.
+- Event modeling (451 of its 500 row): every law, the corpus law 12 of 12, and the same parts as today's reader on
+  13 of 13 (`parity-eventmodeling.ts`: the docs examples and one with a data block, a note, a specification, an
+  `entity` line and data types; each frame's kind, entity, reset, sources, block and data, and the blocks, notes,
+  specifications and entities). By intent a `title` line is read, which today's reader refuses after the header, and
+  a source, a block or a note's frame that names nothing is dropped and reported (`dangling-ref`, a warning) where
+  today's keeps it and lints it: they are Part refs, and a model holding a dangling one does not decode. A frame
+  number used twice is refused at its line, as today. The model is flat: `frames` keyed by their numbers, `data`
+  blocks, and `notes` and `specifications` naming frames. Lanes and arrows are today's (`resolve`): UI and
+  automation, command and read model, then events, each group's own lane before one per namespace (`Cart.ItemAdded`)
+  in the order met; a frame is fed by the frames it names, or else by the last frame before it in another lane,
+  unless it resets. The wide form runs time across and lanes down, each named at its left, a card per frame as wide
+  as its words (6 to 12 em) with a stripe in its kind's colour, and notes and specifications as cards in a row under
+  the lanes; an arrow runs along the lane it leaves and turns into the card it feeds, or the other way where a card
+  stands in that lane, behind the cards. The narrow form runs down, a card per row stepped in by its lane under the
+  lanes' names stepped the same way (the audit counted the names lost at 390 until they were drawn); neighbours are
+  joined straight and the other arrows run on rails at the left. A source after its frame draws no arrow and is
+  `omitted` (a warning), as is a data block no frame shows (info). The audit is clean at 390, 768 and 1440.
+- The kit gained `arrow`: a run of straight lines with quarter turns at its corners and the look's arrowhead,
+  shared by event modeling's arrows and timeline's arrow of time.
+
+## Design: drag algebra (U-drag-algebra)
+
+- The brief is the user's ruling U-drag-algebra (research/ledger.md): dragology's whole approach comes back, one
+  composable algebra over how drop zones and distance are derived, the possible states rendered optimistically
+  behind the pointer, and a foundation correct enough that feel is checked with no browser. It supersedes the
+  declared Drag's zones read from the scene on screen (`probe`) and its rule against rendering candidates behind
+  the pointer (`preview`), and L-board-parity and j1's "never lay out every candidate" in part. This design lane
+  (10a) wrote the declarations, the feel laws with a drag fuzzer, and a spike on step 7's flowchart plus nested
+  groups: spike/s5-drag-algebra at ee50f9d7 (local, never merged). Step 10 builds it.
+- The scripts and outputs below are in the lane's scratch folder, `$S`:
+  /private/tmp/claude-501/-Users-cjpher-Documents-effect-diagram/3ac98837-bea6-4086-bc6f-dac56a85d932/scratchpad/lane10a.
+  The spike is `$K`: ~/Documents/effect-diagram-spikes/s5-drag-algebra.
+- Declarations: `$S/drag-algebra-declarations.diff` against research/synthesis, applied in `$S/synthesis` (both
+  type checks clean), with `$S/API.md` regenerated from it (FRICTION.md, "Drag, Board, Part, Diagram and testing").
+  - Drag: a spec is plain data. Its leaves are states (`Choice`, keyed): `fixed` (one state, with an optional
+    `guess` of its target), `dropTarget` (a state whose zone is a mark in its own render or in the scene on
+    screen), `vary` (numbers solved so the grabbed point sits under the pointer). Combinators: `closest` (with
+    stickiness), `between` (a blend of its specs' renders), `whenFar` (a background past a gap) and
+    `switchToStateAndFollow` (a new drag from a state, mid-drag). Modifiers, the paper's names: `withFloating`,
+    `withSnapRadius`, `withChaining`, `onDrop`, `during`. `reach` lists every state a spec reaches, in the
+    keyboard's order. `generate` writes the catalog's drags as specs (into, order, move, value, end; every type
+    through its catalog), each `fixed` with a guess read from the scene on screen; `Draggable.drag` (a type),
+    `Board.Options.drag` (a page) or an agent overrides them with `Override`, and free drawings and widgets write
+    theirs from the same primitives. `start` is the engine; its `Session` holds the frame in a `SubscriptionRef`,
+    its `frames` as a Stream, and `move`, `drop`, `cancel`.
+  - Board: `State.drag` (the drag in progress), `Options.drag` (the page's override); the keyboard walks `reach`.
+    Part: `value` on a collection (the field a value drag sets). Diagram: `drag` on a type's members and options.
+    testing: `dragFeel(diagram, options)`, the laws below. examples/07-drag-algebra.ts uses all three levels.
+- Distance is read from rendered states. A state's target is where its render puts the grabbed point; until the
+  render lands the drag uses the state's guess. On a layered flowchart guesses are poor: a state's render puts the grabbed point a median 1,563 px from its guess for a node of a 100-node chain (198 moves), 820 px for a line's end (99 ends) and 376 px for a grouped node's way into another group (9) (`bun
+  $S/tools/meetable.ts <nodes> <chain|nested> [node|line]` from `$K`). A move reflows the whole graph, and the
+  layered engine leaves many generated moves unmet (a node pulled into a rank its edges forbid renders in place):
+  a chain's moves are met by reflowing the whole chain (2 of 198 render the node where it was), while all 10 of a grouped node's moves render it where it was. On the rail guesses are near (into 95 px, moves 24 px; none unmet, 500 nodes in groups). So s1's zones are guesses for the first frames only, as U-drag-algebra says.
+- Why the paper's start is quadratic: a dragology draggable is a function from state to SVG, and its drag start
+  renders every state the spec reaches in full to know its targets (`dropTarget` renders at construction, `closest`
+  compares rendered positions, `vary`'s COBYLA spends about 200 evaluations each rendering). A render costs O(n)
+  for n parts and a catalog drag reaches k states with k growing with n (a node of an n-node chain: 2n - 1), so the
+  start is O(k·n), quadratic: over 1,500 ms at 512 states in the paper. Here the press renders nothing: it reads
+  every guess from the scene on screen in one pass, O(k + marks), and matches the pointer against them (first feedback 0.227 ms at 199 states, 1.023 ms at 999).
+  The k·n render work remains but runs behind the pointer, nearest first, one render at a time, each interrupted
+  when stale, and the drag uses whatever has landed.
+- The engine (internal/drag.ts in the spike, plain; Drag.ts's `start` is its Effect shell):
+  - Nothing is drawn on the pointer's path: a frame glides landed targets in, matches the pointer and composes what
+    it shows from renders already made (a test holds the count of renders at a move).
+  - Behind the pointer one fiber renders the nearest state not yet drawn (by its guess, or by its target once one
+    lands), checks it (`Patch.apply` with the type's Schema, before it can be shown), reads its target, keeps its
+    scene in a cache of the 32 nearest (every target is kept), and goes on. A render whose state has fallen far
+    behind the pointer (more than twice the nearest gap plus 48 px) is interrupted; a drop or an escape interrupts
+    the fiber. Effect only where it adds value (U-effect-value): the fiber, interruption, the `SubscriptionRef` and
+    its Stream; matching, distance, the solve and the composition are plain (L-plain).
+  - No jump when a render lands: its target is adopted at once when the match at the pointer stays the same (the
+    state shown, `whenFar`'s branch, the snap), else it glides from its guess at the pointer's pace (a target moves
+    at most as far as the pointer has); a state with no guess enters owing 64 px, paid off as the pointer travels;
+    a blend's targets only glide and its new weights fade in over 64 px of travel.
+  - `closest` keeps the state shown until another is nearer by its stickiness (8 px in the generated drags); two
+    zones the pointer is inside tie to the smaller. `whenFar` compares the nearest gap of its subtree with its own.
+  - `vary`: Gauss-Newton on `guess`, corrected by the offset the last landed render showed, with a step that
+    breaks the constraint cut at its boundary. The spike built this path only; with no `guess` the declared solve
+    reads the slope from landed renders (Broyden), which is step 10's.
+  - `withFloating` shifts the part's marks so the grabbed point sits at the pointer; `between` blends marks by id
+    with inverse-distance weights; a switch re-presses from the state, composing the patches.
+  - The drop is the state shown, checked; escape restores the start frame exactly (the same scene object) and
+    stops the renders. The drop's settle is the page's: `Motion.between` from the last frame to the drop's render
+    (step 9: `Motion.build` is pure over a drawn scene, and a live `interrupt` restarts from the scene on screen
+    without the step's velocity; `Motion.spring` where a settle must carry it).
+- The generated moves follow the engine that drew the scene (`honors`): a layered engine's places in a rank and
+  other ranks (Order, Rank), a free engine's place anywhere (a `vary` over Pin), and the rail's places in reading
+  order (Order). Found at 500 nodes in groups, which step 7's fit draws on the rail: the first generator gave the
+  rail a Pin it does not honour. Grid pins to a cell, so its moves are a state per free cell: step 10's.
+- The feel laws (`dragFeel`, testing/drag.ts in the spike): a seeded fuzzer walks the pointer in steps of at most
+  2 px with pauses, aiming at guesses and random points, while renders land in a seeded order at a rate per step;
+  each run ends in a drop. The laws:
+  - reach: a drop is a state the spec reaches (or a `vary` state), and it passes the check;
+  - still: while the pointer pauses nothing moves: the state shown, the grabbed point, the match at the pointer,
+    a blend's targets;
+  - small: a small move never jumps except across a spec boundary: outside a blend the state shown changes only
+    where `whenFar` crosses its gap or where the new state was nearer by the stickiness at decision time; a blend's
+    targets move no farther than the pointer;
+  - follow: under `vary`, rendering the solved numbers puts the grabbed point within 1 px of the pointer when the
+    constraint allows;
+  - blend: `between` changes continuously: over 8 sub-steps of a move no eighth holds more than 3/8 of it (plus
+    0.5 px); IDW over big reflows is steep (13.4 px per px at most), so a Lipschitz bound is not the law;
+  - order: two arrival orders of the same renders, settled, with a clear final point, drop the same state;
+  - escape (Drag.test.ts, on the Effect engine): escape gives the start frame back, the same scene, and no render
+    lands after it.
+    Results at ee50f9d7: every law holds, by `bun spike/feel.ts 40 <seed> <landRate>` on seeds 1-6 with a render landing every step and seeds 1-3 at a tenth of that, over branching(14) and (25), nested(14) and (27), the same two on the rail, a free engine (manual) and a `between` override: 1,800 drops (reach), 89,107 paused frames (still), 501,293 moves (small), 15,285 solves (follow), 71,897 blended moves (blend) and 484 replays (order), no counterexample (`$S/laws/`); test/laws/drag-feel.test.ts (6 tests) and test/Drag.test.ts (3, escape among them) pass with the spike's other tests (193). The fuzzer caught, while the engine was built: `whenFar` reading the sticky winner's
+    gap (now its subtree's nearest), the margin check firing inside a blend, a glide that had not finished at a
+    drop, an adoption that flipped `whenFar` silently, and an engine that adopted every landed target at once (seen
+    only when renders land slowly, so a regime at a tenth of the rate runs too).
+- Figures, one sitting at ee50f9d7 on the Apple M5 (load 3.00-3.86, a shared machine), by
+  `DRAG_MODEL=<chain|nested> DRAG_NODES=<n> bun bench/measure.ts --worktree . --probe bench/probes/drag-algebra.ts
+  --config bench/configs/rewrite.json --only drag|heap --out <file>` and `bun spike/background.ts <nodes>
+  <chain|nested> [node|line]` from the spike (`$S/final2/run-final2.sh`, outputs beside it; a first sitting at
+  7cbf2f91, `$S/final/`, agrees). A node / a line:
+  - 100 nodes (the yardstick's chain): 199 / 100 states; first feedback 0.227 / 0.127 ms (p95 0.194 / 0.115); a
+    step 0.0138 / 0.0066 ms; a frame p95 0.0246 / 0.0197 ms, worst 2.55 / 0.05. s1's zones on the same rows: 0.081
+    / 0.107 ms, frame p95 0.689 / 0.541; today 8.386 / 25.679 ms.
+  - 200 to 500 nodes, a node: 399 to 999 states; first feedback 0.444, 0.579, 0.723, 1.023 ms; frame p95 0.039 to
+    0.095 ms. A line at 500: 500 states, 0.447 ms. Groups in groups: 20 / 109 states at 100 nodes, 56 / 545 at 500
+    (drawn on the rail), first feedback at most 0.507 ms.
+  - Behind the pointer, 100 nodes: a render p50 1.66 / 1.72 ms; every state drawn after 428 / 206 ms of render
+    work, the 8 nearest after 362 / 176 (in groups 47 of 126); the longest wait between frames 5.57 / 3.93 ms; one
+    drag with every state drawn holds 12,886 / 10,230 kB.
+  - Behind, 500 nodes: a render p50 5.7 ms (max 27.1); every state after 6,929 / 3,467 ms, the 8 nearest after
+    5,662 / 2,862; the longest wait 28.5 / 29.8 ms (11.7 at 200 nodes, 19.3 at 300); held 115,114 / 80,403 kB. In
+    groups, on the rail, a render takes 31.1 ms (p50): the fit tries wide, tall and narrow, plain and tight, before
+    the rail, for every candidate (Fit.run tries its forms in order; `previous` reaches only the drawing).
+  - Heap, a hundred drags through `Drag.start`: 1,920.3 kB first pass (load 3.58); in three passes in one process
+    (`bun $S/tools/heap-passes.ts`) 1,992.1, 470.9 and -11.8 kB, so nothing is kept once warm.
+  - Bytes (`bun bench/gates/bytes.ts` in the spike): the ./Drag entry weighs 27,035 B against its 10,800 row (s1
+    9,783), since the engine renders through `Diagram.draw` and checks through `Patch.apply`, so the entry holds
+    the draw pipeline. On a page, by `bun $S/tools/weigh.ts` over spike/pages: the flowchart draw-only page 41,380
+    B, with the full type and a checked patch 49,067, with a drag 57,831: dragging adds 8,764 B to a page that
+    draws and checks. The board page row (50,900; s1 46,216) waits for step 10's page; neither row is changed here.
+- Budgets (FRICTION.md, three entries citing U-drag-algebra): lines step 10 1,240 -> 3,000 and the package 39,880 ->
+  41,640; the drag rows keep their numbers as first feedback and a frame that draws nothing (1 / 2 ms, 0.05, 1 and
+  5 ms at 100 nodes), `at500` (2 / 2 ms, 0.1, 1, 16), and `behind`: no frame waits more than 16 ms while states
+  render (met at 100 nodes; a target at 500), the 8 nearest drawn within 100 ms of render work (a target), every
+  state within 500 ms, one drag holding at most 14,180 kB; heap drags 1,200 -> 2,120.
+- Of the 17 page-written drag specs (s1 RESULTS section 6: 10, 23-25, 28-39, 80) the algebra covers 12: 10
+  (`Draggable.drag`, `Board.Options.drag`), 24 `fixed`, 25 `vary`, 28 stickiness, 30 `between`, 31 `whenFar`, 32
+  `switchToStateAndFollow`, 33 `withFloating`, 34 `withSnapRadius`, 35 `withChaining`, 36 `onDrop`, 37 `during`;
+  23 in part (the drag's memory is plain data but holds scenes and the spec's functions); not 29 (`lockPast`), 38
+  (a spec as JSON: specs hold functions, and generated ones are rebuilt from the catalog), 39 (extra goals in the
+  `vary` solve) and 80 (`trace`, `tree`). Those four would go in MIGRATING.md with a page's own board kind (2).
+- Open, the user's call (through the lead):
+  - The states near the pointer on a layered drawing: no guess read from the scene foresees a move's reflow. (a)
+    Offer on a layered drawing only the moves it meets in place (places in the part's own rank, and ranks its lines
+    allow): guesses near exact and a handful of states, but no move to a far rank. (b) Keep every move, and accept
+    that a far move's true place is known after about 0.4 s of render work at 100 nodes and seconds at 500. (c) Keep
+    them, and treat a move that reflows as unguessed: it enters once drawn, owing 64 px. This lane recommends (a).
+  - The four specs the algebra leaves out (29, 38, 39, 80): MIGRATING.md, or step 10 builds them.
+  - The harnesses beyond the feel laws' own (TestMotion, TestAgent, random edits, scene snapshots): not built.
+- For the lead: from 300 nodes one render is longer than a frame (waits of 19 to 41 ms), so the no-dropped-frame
+  target needs finer slices in the layered engine and in Fit's attempts (a Worker would put a platform runtime
+  inside the library); a drag holds 115 MB at 500 nodes (each state's checked model is kept after its render lands,
+  and 32 scenes); a candidate's render could start at the form on screen.

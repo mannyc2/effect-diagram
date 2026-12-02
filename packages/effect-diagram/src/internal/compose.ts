@@ -9,6 +9,7 @@ import { grid as gridFlat } from "../engines/grid.ts"
 import { layered as layeredFlat } from "../engines/layered.ts"
 import { manual as manualFlat } from "../engines/manual.ts"
 import { rail as railFlat } from "../engines/rail.ts"
+import { tree as treeFlat } from "../engines/tree.ts"
 import type * as Layout from "../Layout.ts"
 import type * as Problem from "../Problem.ts"
 import { nearest } from "./keys.ts"
@@ -1168,6 +1169,7 @@ export const layered: Engine = /*#__PURE__*/ withGroups(layeredFlat)
 export const grid: Engine = /*#__PURE__*/ withGroups(gridFlat)
 export const manual: Engine = /*#__PURE__*/ withGroups(manualFlat)
 export const rail: Engine = /*#__PURE__*/ withGroups(railFlat)
+export const tree: Engine = /*#__PURE__*/ withGroups(treeFlat)
 /** The built-in engines: those a `Group` rule may name when the caller offers none. */
 export const builtins: ReadonlyArray<Engine> = [layered, grid, manual, rail]
 

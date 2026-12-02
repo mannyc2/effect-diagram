@@ -1,0 +1,121 @@
+import { describe, expect, it } from "@effect/vitest"
+import * as Diagram from "effect-diagram/Diagram"
+import * as Mermaid from "effect-diagram/Mermaid"
+import type * as Scene from "effect-diagram/Scene"
+import * as Testing from "effect-diagram/testing"
+import { Treemap } from "effect-diagram/types/treemap"
+import type { Model_ as Model } from "effect-diagram/types/treemap"
+import { mermaid } from "effect-diagram/types/treemap/mermaid"
+import * as Effect from "effect/Effect"
+import * as Result from "effect/Result"
+import docs from "./corpus/treemap-docs.json" with { type: "json" }
+
+const read = (text: string) => Mermaid.read([mermaid])(text).pipe(Result.getOrThrow)
+const model = (text: string) => read(text).model as Model
+const draw = (m: Model, width = 1440) =>
+  Effect.runSync(Diagram.draw(Treemap)(m, { width }).pipe(Effect.provide(Testing.fixedText())))
+const rect = (scene: Scene.Scene, id: string) => {
+  const m = scene.marks.find((k) => k.id === `nodes/${id}`)
+  return m?._tag === "Rect" ? m : undefined
+}
+const words = (scene: Scene.Scene, id: string) => {
+  const m = scene.marks.find((k) => k.id === id)
+  return m?._tag === "Text" ? m.lines.join(" ") : undefined
+}
+
+describe("Treemap", () => {
+  it.effect("passes every law", () =>
+    Effect.gen(function*() {
+      const results = yield* Testing.laws(Treemap)
+      expect(results.map((r) => r.law)).toEqual(["drawTotal", "fitSound", "patchInverse", "roundTrip", "contrast"])
+      expect(results.filter((r) => !r.ok).map((r) => `${r.law}: ${r.message}`)).toEqual([])
+    }).pipe(Effect.provide(Testing.fixedText())))
+
+  it.effect("the corpus law holds on Mermaid's 8 examples", () =>
+    Effect.gen(function*() {
+      const examples = docs.map((text, i) => ({ name: `treemap #${i}`, text }))
+      expect(yield* Testing.corpus(mermaid, examples)).toEqual({ law: "corpus", ok: true, held: 8, total: 8 })
+    }))
+
+  it("reads sections by indent, leaves by value, classes as look rules, and the front matter's settings", () => {
+    const m = model(`---
+config:
+  treemap:
+    valueFormat: "$,"
+    showValues: false
+    nodeWidth: 50
+---
+treemap
+title Spend
+accDescr { Where it
+  goes }
+"Ops"
+    "Pay": 1,200:::hot
+    'Say "hi"', 3
+    "Kit"
+        "Desk": 4
+"Ops": 2
+classDef hot fill:#f96,stroke-width:2px,font-size:20px;`)
+    expect(m.title).toBe("Spend")
+    expect(m.description).toBe("Where it\ngoes")
+    expect(m.nodes).toEqual([
+      { id: "Ops" },
+      { id: "Pay", parent: "Ops", value: 1200, class: "hot" },
+      { id: "Say_hi_", name: "Say \"hi\"", parent: "Ops", value: 3 },
+      { id: "Kit", parent: "Ops" },
+      { id: "Desk", parent: "Kit", value: 4 },
+      { id: "Ops_2", name: "Ops", value: 2 }
+    ])
+    expect(m.look?.rules).toEqual([{ when: { class: "hot" }, set: { fill: "#f96", strokeWidth: 2 } }])
+    expect([m.valueFormat, m.showValues, m.width]).toEqual(["$,", false, 500])
+    expect(read(`treemap-beta\n"A": 1\nclassDef cc font-size:20px`).problems.map((p) => p.code)).toEqual(["lossy"])
+  })
+
+  it("writes the indented form and classDef lines Mermaid reads back, saying what it cannot hold", () => {
+    const m: Model = {
+      title: "Spend",
+      valueFormat: "$,",
+      height: 300,
+      look: {
+        rules: [{ when: { role: "node" }, set: { weight: 600 } }, { when: { class: "hot" }, set: { fill: "red" } }]
+      },
+      nodes: [{ id: "ops", name: "Ops" }, { id: "pay", name: "Pay", parent: "ops", value: 1e-7, class: "hot" }]
+    }
+    const { problems, text } = Mermaid.write(mermaid)(m)
+    expect(text).toContain("treemap-beta\n  \"Ops\"\n    \"Pay\": 0.0000001:::hot\n  classDef hot fill:red;\n")
+    expect(text).toContain("nodeHeight: 30")
+    expect(problems.map((p) => p.at)).toEqual(["/nodes/ops", "/nodes/pay"])
+    const back = read(text).model as Model
+    expect(back.look).toEqual(m.look)
+    expect(back.nodes.map((n) => [n.id, n.parent, n.value, n.class])).toEqual([
+      ["Ops", undefined, undefined, undefined],
+      ["Pay", "Ops", 1e-7, "hot"]
+    ])
+    const lost = Mermaid.write(mermaid)({ nodes: [{ id: "a", value: 2, class: "x y" }, { id: "b", parent: "a" }] })
+    expect(lost.problems.map((p) => p.message)).toEqual([
+      "a's value is not kept",
+      "a's class x y is not kept: Mermaid takes one class name"
+    ])
+  })
+
+  it("draws each leaf's area as its share, sections headed, classes styled, a node with no area said omitted", () => {
+    const m = model(docs[6] ?? "")
+    const { problems, scene } = draw(m, 768)
+    const area = (id: string) => {
+      const r = rect(scene, id)
+      return r === undefined ? NaN : r.width * r.height
+    }
+    expect(area("Salaries") / area("Equipment")).toBeCloseTo(3.5, 0)
+    expect(area("Advertising") / area("Events")).toBeCloseTo(4, 0)
+    expect(words(scene, "nodes/Budget#value")).toBe("$1,500,000")
+    expect(words(scene, "nodes/Salaries#label")).toBe("Salaries")
+    expect(words(scene, "nodes/Salaries#value")).toBe("$700,000")
+    expect(problems).toEqual([])
+    const styled = draw(model(docs[3] ?? ""))
+    expect(rect(styled.scene, "B")?.paint).toMatchObject({ fill: "#f96", stroke: "#333", strokeWidth: 2 })
+    const zero = draw({ nodes: [{ id: "a", value: 0 }, { id: "b", value: 5 }, { id: "c" }] })
+    expect(zero.problems.filter((p) => p.code === "omitted").map((p) => p.at)).toEqual(["/nodes/a", "/nodes/c"])
+    const narrow = draw(m, 390).scene
+    expect(narrow.width).toBeLessThanOrEqual(390)
+  })
+})

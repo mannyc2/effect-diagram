@@ -236,9 +236,13 @@ export const refProblems = (cat: Part.Catalog, doc: unknown, tests?: Tests, remo
     const tokens = Keys.tokensOf(keys)
     const taken = new Set(keys)
     const seen = new Set<string>()
-    named.set(c.key, { ids: new Set(keys), keys, tokens })
+    // A reference names an id: a key by place (`#3`, `a->b`) moves when parts are removed or reordered.
+    const ids = new Set<string>()
+    named.set(c.key, { ids, keys, tokens })
     keys.forEach((k, i) => {
-      if (seen.has(k) && typeof Keys.valueAt(elements[i], [c.id]) === "string") {
+      const own = typeof Keys.valueAt(elements[i], [c.id]) === "string"
+      if (own) ids.add(k)
+      if (seen.has(k) && own) {
         let n = 2
         while (taken.has(`${k}-${n}`)) n++
         const value = `${k}-${n}`

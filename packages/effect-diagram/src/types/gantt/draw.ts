@@ -1,0 +1,441 @@
+/**
+ * Gantt, the plain drawing and its forms. Type-only imports of the model: no Schema here.
+ *
+ * Rows are tracks: one y line per task row and per section heading, solved by `Track.solve` with the author's rules
+ * as written (targets named by task and section ids or selectors, `Nudge` in em), so `Order`, `Size`, `Gap` and
+ * `Nudge` work as in every track type and the rest come back as `unhonored`. Times map through a `Scale` of kind
+ * time on plain epoch ms; ticks fit the room, and a coarser step or a dropped authored tick is `thinned-ticks`.
+ *
+ * Sizes come from the look and the settings: the row gap is `layout.spacing.node` (default four grid steps), a bar
+ * is as tall as a label line (wide) or three grid steps (narrow) unless a `Size` rule sets its height.
+ *
+ * Forms, widest first; each fills only what the author left unset:
+ * - `wide` (`direction: LR`): labels beside their bars (right, else left, else inside), the axis on top; at most
+ *   the look's `maxWidth.gantt` wide.
+ * - `narrow` (`direction: TB`), gantt's rail: each label above its bar at the room's width, the axis repeated at
+ *   the foot.
+ *
+ * @since 1.0.0
+ */
+import type * as Diagram from "../../Diagram.ts"
+import type * as Fit from "../../Fit.ts"
+import * as K from "../../internal/order.ts"
+import * as Run from "../../internal/run.ts"
+import * as Time from "../../internal/time.ts"
+import type * as Layout from "../../Layout.ts"
+import type * as Look from "../../Look.ts"
+import type * as Problem from "../../Problem.ts"
+import * as Scale from "../../Scale.ts"
+import type * as Scene from "../../Scene.ts"
+import type * as Text from "../../Text.ts"
+import type * as Track from "../../Track.ts"
+import * as Dates from "./dates.ts"
+import type { Gantt, Task } from "./model.ts"
+import { lint, type Plan, plan, TICK_INTERVAL } from "./plan.ts"
+
+type Fonts = {
+  readonly title: Text.Font
+  readonly label: Text.Font
+  readonly section: Text.Font
+  readonly axis: Text.Font
+}
+/** What every part of the drawing reads, and the marks and problems it adds to. */
+type G = { readonly model: Gantt; readonly context: Diagram.Context; readonly p: Plan; readonly m: Look.Metrics } & {
+  readonly fonts: Fonts
+  readonly stacked: boolean
+  readonly margin: number
+  readonly W: number
+  readonly inner: number
+  readonly grid: number
+  readonly marks: Array<Scene.Mark>
+  readonly behind: Array<Scene.Mark>
+  readonly problems: Array<Problem.Problem>
+  needed: number
+}
+type Axis = { readonly x: (t: number) => number; readonly px0: number; readonly px1: number } & {
+  readonly d0: number
+  readonly d1: number
+  readonly dated: boolean
+  readonly ticks: ReadonlyArray<Scale.Tick>
+}
+/** A row: a section's heading (`head`), or the tasks on one line. */
+type Row = { readonly line: string; readonly head?: string; readonly tasks: ReadonlyArray<number> }
+type Rows = { readonly rows: ReadonlyArray<Row>; readonly labels: ReadonlyMap<number, K.Measured> } & {
+  readonly box: (id: string) => K.Box
+  readonly top: number
+  readonly bottom: number
+  readonly barH: number
+  readonly headH: number
+}
+
+const WEEK_STARTS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"]
+const UNITS = ["millisecond", "second", "minute", "hour", "day", "week", "month"] as const
+
+const label = (G: G, text: string, font: Text.Font, maxWidth?: number): K.Measured => ({
+  box: G.context.measure(maxWidth === undefined ? { text, font } : { text, font, maxWidth }),
+  font
+})
+
+/** A label on a canvas-coloured halo, so the lines behind it stop short of its words. */
+const haloed = (G: G, part: string, lab: K.Measured, [x, y]: readonly [number, number], ink = "text") => {
+  G.marks.push(
+    K.rect(`${part}/halo`, "label", part, [x - 2, y, lab.box.width + 4, lab.box.height], { fill: "canvas" }, 2)
+  )
+  G.marks.push(K.text(`${part}/label`, part, "label", lab, [x, y], ink))
+}
+
+/**
+ * Rows in order: tasks with no section, then each section's heading and tasks. Compact packs a section's tasks
+ * where they do not overlap, in the wide form only: narrow, each label has the room's width above its own bar.
+ */
+const rowsOf = (model: Gantt, p: Plan, stacked: boolean): Array<Row> => {
+  const groups: Array<{ readonly id?: string; readonly name: string; readonly tasks: Array<number> }> = [
+    { name: "", tasks: [] },
+    ...(model.sections ?? []).map((s) => ({ id: s.id, name: s.name, tasks: [] }))
+  ]
+  model.tasks.forEach((t, i) => {
+    if (t.vert !== true) (groups.find((g) => g.id !== undefined && g.id === t.section) ?? groups[0])?.tasks.push(i)
+  })
+  return groups.flatMap((g) => {
+    const head: Array<Row> = g.id === undefined ? [] : [{ line: `sections/${g.id}`, head: g.name, tasks: [] }]
+    if (model.compact !== true || stacked) {
+      return [...head, ...g.tasks.map((i) => ({ line: `tasks/${p.keys[i]}`, tasks: [i] }))]
+    }
+    const packed: Array<{ end: number; tasks: Array<number> }> = []
+    for (const i of g.tasks) {
+      const [s, e] = [p.tasks[i]?.start, p.tasks[i]?.end]
+      const free = s === undefined ? undefined : packed.find((r) => r.end <= s)
+      if (free === undefined || e === undefined) packed.push({ end: e ?? Infinity, tasks: [i] })
+      else {
+        free.tasks.push(i)
+        free.end = e
+      }
+    }
+    return [...head, ...packed.map((r, n) => ({ line: `rows/${g.id ?? ""}/${n}`, tasks: r.tasks }))]
+  })
+}
+
+/** The time axis: the scale over every scheduled task, and its ticks (`tickInterval`'s, thinned, else round steps). */
+const axisOf = (G: G): Axis => {
+  const { model, p, margin, W, problems } = G
+  const times = p.tasks.flatMap((t) => (t.start === undefined || t.end === undefined ? [] : [t.start, t.end]))
+  const dated = times.length > 0
+  const d0 = dated ? times.reduce((a, b) => Math.min(a, b)) : p.today
+  const hi = dated ? times.reduce((a, b) => Math.max(a, b)) : d0
+  const end = hi <= d0 ? d0 + Time.DAY : hi
+  const fmt = (model.axisFormat ?? "").trim() === "" ? Time.multiFormat : Time.format(model.axisFormat ?? "")
+  const wide = (text: string) => G.context.measure({ text, font: G.fonts.axis }).width
+  const inset = Math.ceil(Math.max(wide(fmt(d0)), wide(fmt(end))) / 2)
+  const [px0, px1] = [margin + inset, Math.max(margin + inset + 1, W - margin - inset)]
+  const scale = Scale.make({ kind: "time", domain: [d0, end], range: [px0, px1] })
+  const interval = TICK_INTERVAL.exec((model.tickInterval ?? "").trim())
+  const unit = UNITS.find((u) => u === interval?.[2])
+  // Weeks start on `weekday`: Sunday weeks of the times as many days earlier, moved back.
+  const shift = unit === "week" ? Math.max(0, WEEK_STARTS.indexOf(model.weekday ?? "sunday")) * Time.DAY : 0
+  const every = unit === undefined ? undefined : Time.every(d0 - shift, end - shift, unit, Number(interval?.[1]))
+    ?.map((t) => t + shift)
+  if (unit !== undefined && every === undefined) {
+    const message = `tickInterval ${model.tickInterval} gives too many ticks for this chart; round steps are drawn`
+    problems.push(K.problem("thinned-ticks", "info", "/tickInterval", message))
+  }
+  const given = every === undefined
+    ? undefined
+    : Scale.thin(scale, every.map((v) => ({ value: v, label: fmt(v) })), wide)
+  problems.push(...(given?.problems ?? []).map((q) => ({ ...q, at: "/tickInterval" })))
+  const auto = given !== undefined && given.ticks.length > 0 || !dated
+    ? undefined
+    : Scale.ticks(scale, { room: px1 - px0, width: wide, format: fmt })
+  problems.push(...(auto?.problems ?? []))
+  return { x: (t) => scale.map(t), px0, px1, d0, d1: end, dated, ticks: auto?.ticks ?? given?.ticks ?? [] }
+}
+
+/** The rows as tracks: one line per row, the bars and (narrow) the labels above them as items, the rules solved. */
+const tracksOf = (G: G, top: number): Rows => {
+  const { model, p, fonts, grid, stacked } = G
+  const [barH, headH] = [stacked ? 3 * grid : K.lineHeight(fonts.label), K.lineHeight(fonts.section)]
+  const rows = rowsOf(model, p, stacked)
+  const labels = new Map<number, K.Measured>()
+  const items = rows.flatMap((row): Array<Track.Item> => {
+    if (row.head !== undefined) {
+      return [{ id: row.line, x: { on: "plot" }, y: { on: row.line }, width: 0, height: headH + 2 * grid }]
+    }
+    return row.tasks.flatMap((i): Array<Track.Item> => {
+      const lab = label(G, model.tasks[i]?.name ?? "", fonts.label, stacked ? G.inner : undefined)
+      const id = `tasks/${p.keys[i]}`
+      labels.set(i, lab)
+      const bar: Track.Item = { id, x: { on: "plot" }, y: { on: row.line }, width: 0, height: barH }
+      if (!stacked) return [bar]
+      const y = { on: row.line, side: "before" as const, gap: barH / 2 + grid }
+      return [bar, { id: `${id}/label`, x: { on: "plot" }, y, width: lab.box.width, height: lab.box.height }]
+    })
+  })
+  const [tasks, sections] = [new Set(p.keys), new Set((model.sections ?? []).map((s) => s.id))]
+  const ids = (id: string) =>
+    tasks.has(id) ? [`tasks/${id}`] : sections.has(id) ? [`sections/${id}`] : /^(tasks|sections)\//.test(id) ? [id] : []
+  const names = K.namer("gantt", ids, [
+    ...model.tasks.map((t, i) => ["tasks", p.keys[i] ?? "", t, `tasks/${p.keys[i]}`] as const),
+    ...(model.sections ?? []).map((s) => ["sections", s.id, s, `sections/${s.id}`] as const)
+  ])
+  const rules = G.context.settings.rules ?? []
+  const gap = { x: 0, y: Math.min(240, Math.max(0, G.context.settings.spacing?.node ?? 4 * grid)) }
+  const { solved, problems } = K.solve({ x: ["plot"], y: rows.map((r) => r.line), gap }, items, rules, {
+    type: "gantt",
+    names,
+    em: fonts.label.size
+  })
+  G.problems.push(...problems)
+  rules.forEach((r, i) => {
+    if (r._tag !== "Size" || (r.width === undefined && r.minWidth === undefined && r.aspect === undefined)) return
+    G.problems.push(
+      K.problem("unmet", "info", `/layout/rules/${i}`, "a bar's width is its time; only a Size rule's height is drawn")
+    )
+  })
+  const rowsTop = top + K.lineHeight(fonts.axis) + 4 * grid
+  const plotX = solved.lines.x.get("plot") ?? 0
+  const box = (id: string): K.Box => {
+    const b = solved.boxes.get(id) ?? { x: plotX, y: 0, width: 0, height: 0 }
+    return [b.x + b.width / 2 - plotX, b.y + rowsTop, b.width, b.height]
+  }
+  return { rows, labels, box, top: rowsTop, bottom: rowsTop + solved.height, barH, headH }
+}
+
+const paintOf = (t: Task, m: Look.Metrics): Scene.Paint => {
+  const ring = (fill: string, stroke: string) => ({ fill, stroke, strokeWidth: m.stroke.emphasis })
+  if (t.crit === true) return t.done === true || t.active === true ? ring("dangerTint", "danger") : { fill: "danger" }
+  return t.done === true
+    ? { fill: "border" }
+    : t.active === true
+    ? ring("accentTint", "accentLine")
+    : { fill: "accent" }
+}
+
+/** Bars and milestones, each label beside its bar (narrow: above it) where nothing else is, and a press target. */
+const bars = (G: G, A: Axis, R: Rows) => {
+  const { model, p, m, grid, margin, W, stacked, fonts } = G
+  const taken = new Map<string, Array<readonly [number, number]>>()
+  const free = (line: string, a: number, b: number) =>
+    !(taken.get(line) ?? []).some(([u, v]) => a < v + grid && u < b + grid)
+  const take = (line: string, a: number, b: number) => taken.set(line, [...(taken.get(line) ?? []), [a, b]])
+  const spans = new Map<number, readonly [number, number]>()
+  for (const row of R.rows) {
+    for (const i of row.tasks) {
+      const [q, [dx, , , h]] = [p.tasks[i], R.box(`tasks/${p.keys[i]}`)]
+      if (q?.start === undefined || q.end === undefined) continue
+      const [s, e, mid] = [A.x(q.start) + dx, A.x(q.shownEnd ?? q.end) + dx, (A.x(q.start) + A.x(q.end)) / 2 + dx]
+      const span = model.tasks[i]?.milestone === true
+        ? [mid - h / 2, mid + h / 2] as const
+        : [s, Math.max(e, s + 2)] as const
+      spans.set(i, span)
+      take(row.line, ...span)
+    }
+  }
+  for (const row of R.rows) {
+    if (row.head !== undefined) {
+      const [, y, , h] = R.box(row.line)
+      haloed(G, row.line, label(G, row.head, fonts.section, G.inner), [margin, y + h - R.headH], "text2")
+    }
+    for (const i of row.tasks) {
+      const [t, lab, span] = [model.tasks[i], R.labels.get(i), spans.get(i)]
+      const key = `tasks/${p.keys[i]}`
+      const [, y, , h] = R.box(key)
+      if (t === undefined || lab === undefined) continue
+      const [x0, x1] = span ?? [A.px0, A.px0]
+      const [cy, link, w] = [y + h / 2, t.link === undefined ? {} : { key: t.link }, lab.box.width]
+      if (span !== undefined && t.milestone === true) {
+        const [c, r] = [(x0 + x1) / 2, h / 2]
+        const diamond = K.poly([c, cy - r, x1, cy, c, cy + r, x0, cy, c, cy - r])
+        G.marks.push({ ...K.path(`${key}/bar`, "series", key, diamond, { fill: "strong" }, true), ...link })
+      } else if (span !== undefined) {
+        G.marks.push({
+          ...K.rect(`${key}/bar`, "series", key, [x0, y, x1 - x0, h], paintOf(t, m), m.radius.bar),
+          ...link
+        })
+      }
+      let [lx, ly, ink, halo] = [margin, y - grid - lab.box.height, span === undefined ? "text2" : "text", true]
+      if (!stacked) {
+        const [pad, right] = [m.space.nodePadding[0], x1 + m.space.nodePadding[0]]
+        const left = x0 - pad - w
+        ly = cy - lab.box.height / 2
+        if (span === undefined) lx = A.px0
+        else if (right + w <= W - margin && free(row.line, right, right + w)) lx = right
+        else if (left >= margin && free(row.line, left, left + w)) lx = left
+        else if (t.milestone !== true && t.done !== true && x1 - x0 >= w + 2 * pad) {
+          ;[lx, halo, ink] = [x0 + pad, false, t.active === true ? "text" : "textOnAccent"]
+        } else lx = right
+      }
+      if (halo) take(row.line, lx, lx + w)
+      G.needed = Math.max(G.needed, Math.ceil(lx + w + margin))
+      if (halo) haloed(G, key, lab, [lx, ly], ink)
+      else G.marks.push(K.text(`${key}/label`, key, "label", lab, [lx, ly], ink))
+      const [tx0, tx1, ty0, ty1] = [
+        Math.min(x0, lx),
+        Math.max(x1, lx + w),
+        Math.min(y, ly),
+        Math.max(y + h, ly + lab.box.height)
+      ]
+      const [tw, th] = [Math.max(24, tx1 - tx0), Math.max(24, ty1 - ty0)]
+      G.behind.push({ ...K.rect(key, "node", key, [(tx0 + tx1 - tw) / 2, (ty0 + ty1 - th) / 2, tw, th]), ...link })
+    }
+  }
+}
+
+/** Lines down the chart (vert tasks), labelled under the rows without overlap; returns the new foot. */
+const verts = (G: G, A: Axis, R: Rows, y0: number): number => {
+  const { model, p, fonts, grid, margin, W } = G
+  const ends: Array<number> = []
+  const lineH = K.lineHeight(fonts.axis)
+  model.tasks.forEach((t, i) => {
+    const s = p.tasks[i]?.start
+    if (t.vert === true && s === undefined) {
+      G.problems.push(
+        K.problem(
+          "omitted",
+          "info",
+          `/tasks/${p.keys[i]}`,
+          `task ${p.keys[i]} is a line down the chart with no start; not drawn`
+        )
+      )
+    }
+    if (t.vert !== true || s === undefined) return
+    const [key, vx, lab] = [`tasks/${p.keys[i]}`, A.x(s), label(G, t.name, fonts.axis)]
+    const lx = Math.min(Math.max(vx - lab.box.width / 2, margin), W - margin - lab.box.width)
+    let n = 0
+    while (n < ends.length && lx < (ends[n] ?? 0) + 2 * grid) n++
+    ends[n] = lx + lab.box.width
+    const paint = { stroke: "edge", strokeWidth: G.m.stroke.emphasis, dash: [4, 3] }
+    G.behind.push(K.path(`${key}/bar`, "series", key, K.poly([vx, y0, vx, R.bottom]), paint))
+    G.marks.push(K.text(`${key}/label`, key, "label", lab, [lx, R.bottom + grid + n * lineH]))
+    G.behind.push(K.rect(key, "node", key, [vx - 12, y0, 24, R.bottom - y0]))
+  })
+  return ends.length > 0 ? R.bottom + grid + ends.length * lineH : R.bottom
+}
+
+/** Gridlines, the axis labels on top and (narrow, or `topAxis`) at the foot; returns the new foot. */
+const axis = (G: G, A: Axis, R: Rows, [top, y0, bottom]: readonly [number, number, number]): number => {
+  const { fonts, margin, W, grid } = G
+  const labs = A.ticks.map((tk) => label(G, tk.label, fonts.axis))
+  const at = (y: number, where: string) =>
+    A.ticks.map((tk, n) => {
+      const lab = labs[n] ?? label(G, tk.label, fonts.axis)
+      const cx = Math.min(Math.max(A.x(Number(tk.value)), margin + lab.box.width / 2), W - margin - lab.box.width / 2)
+      return K.text(`axis/${where}/${n}`, undefined, "axis", lab, [cx, y], "text2", "middle")
+    })
+  A.ticks.forEach((tk, n) => {
+    const gx = Math.round(A.x(Number(tk.value))) + 0.5
+    G.behind.push(
+      K.path(`grid/${n}`, "grid", undefined, K.poly([gx, y0, gx, R.bottom]), {
+        stroke: "grid",
+        strokeWidth: G.m.stroke.grid
+      })
+    )
+  })
+  G.marks.push(...at(top, "top"))
+  if ((!G.stacked && G.model.topAxis !== true) || A.ticks.length === 0) return bottom
+  G.marks.push(...at(bottom + 2 * grid, "foot"))
+  return bottom + 2 * grid + K.lineHeight(fonts.axis)
+}
+
+/** Excluded days shaded behind the rows, and the today line. */
+const shade = (G: G, A: Axis, R: Rows, y0: number) => {
+  const { model, p } = G
+  const excluded = A.dated ? Dates.excluder(model, p.template) : undefined
+  if (excluded !== undefined && (A.d1 - A.d0) / Time.DAY > 366 * 6) {
+    G.problems.push(
+      K.problem("omitted", "info", "/excludes", "excluded days are not shaded on a chart of six years or more")
+    )
+  } else if (excluded !== undefined) {
+    let run: number | undefined
+    for (let day = Time.floor(A.d0, "day"); day <= A.d1 + Time.DAY; day += Time.DAY) {
+      const off = day <= A.d1 && excluded(day)
+      if (off && run === undefined) run = day
+      if (off || run === undefined) continue
+      const [a, b] = [Math.max(A.px0, A.x(run)), Math.min(A.px1, A.x(day))]
+      if (b > a) {
+        G.behind.unshift(
+          K.rect(`excluded/${run}`, "grid", undefined, [a, y0, b - a, R.bottom - y0], { fill: "subtle" })
+        )
+      }
+      run = undefined
+    }
+  }
+  const marker = model.todayMarker?.trim()
+  if (marker !== undefined && marker !== "off") {
+    const message = `the today line takes the look's colour; the style "${
+      marker.slice(0, 60)
+    }" is Mermaid's, kept and not drawn`
+    G.problems.push(K.problem("unhonored", "info", "/todayMarker", message))
+  }
+  const tx = A.x(p.today)
+  if (model.today === undefined || marker === "off" || !A.dated || tx < A.px0 || tx > A.px1) return
+  G.marks.unshift(
+    K.path("today", "decoration", undefined, K.poly([tx, y0, tx, R.bottom]), {
+      stroke: "danger",
+      strokeWidth: G.m.stroke.emphasis
+    })
+  )
+}
+
+export const drawing: Diagram.Drawing<Gantt> = (model, context) => {
+  const m = context.look.metrics
+  const room = context.width
+  const margin = room !== undefined && room < 600 ? m.space.margin.narrow : m.space.margin.wide
+  const W = Math.min(room ?? Infinity, m.maxWidth["gantt"] ?? 1200)
+  const fonts = {
+    title: K.fontOf(m, "title"),
+    label: K.fontOf(m, "body"),
+    section: K.fontOf(m, "caption", 600),
+    axis: K.fontOf(m, "caption")
+  }
+  const stacked = context.settings.direction === "TB" || context.settings.direction === "BT"
+  const base = { model, context, p: plan(model), m, fonts, stacked, margin, W, inner: Math.max(1, W - 2 * margin) }
+  const G: G = { ...base, grid: m.space.grid, marks: [], behind: [], problems: [], needed: W }
+  const title = (model.title ?? "") === "" ? undefined : label(G, model.title ?? "", fonts.title, G.inner)
+  if (title !== undefined) G.marks.push(K.text("title", undefined, "title", title, [margin, margin]))
+  const top = margin + (title === undefined ? 0 : title.box.height + 4 * G.grid)
+  G.needed = Math.max(W, title === undefined ? 0 : title.box.width + 2 * margin)
+  const A = axisOf(G)
+  const R = tracksOf(G, top)
+  const y0 = top + K.lineHeight(fonts.axis) + G.grid
+  bars(G, A, R)
+  const bottom = axis(G, A, R, [top, y0, verts(G, A, R, y0)])
+  shade(G, A, R, y0)
+  const width = stacked ? Math.max(W, G.needed) : G.needed
+  return Run.done(
+    K.scene("gantt", [width, bottom + margin], [...G.behind, ...G.marks], {
+      title: model.title,
+      description: model.description ?? describe(model),
+      given: room,
+      engine: "tracks",
+      problems: G.problems
+    })
+  )
+}
+
+/** Alt text: the title, the counts, the span, and the first tasks. */
+export const describe = (model: Gantt): string => {
+  const p = plan(model)
+  const head = model.title === undefined ? "A Gantt chart" : `${model.title}: a Gantt chart`
+  const day = Time.format("%Y-%m-%d")
+  const starts = p.tasks.flatMap((t) => (t.start === undefined || t.end === undefined ? [] : [t.start]))
+  const ends = p.tasks.flatMap((t) => (t.start === undefined || t.end === undefined ? [] : [t.end]))
+  const span = starts.length === 0 ? "" : ` from ${day(Math.min(...starts))} to ${day(Math.max(...ends))}`
+  const sections = model.sections?.length ?? 0
+  const first = model.tasks.slice(0, 4).map((t, i) => {
+    const s = p.tasks[i]?.start
+    return s === undefined ? `${t.name} (no date)` : `${t.name} ${day(s)}`
+  }).join("; ")
+  const within = sections > 0 ? ` in ${sections} sections` : ""
+  return `${head} of ${model.tasks.length} tasks${within}${span}${first === "" ? "" : `: ${first}`}.`
+}
+
+/** Wide, then narrow; neither has anything to tighten. */
+export const forms: ReadonlyArray<Fit.Form<Gantt>> = [
+  { name: "wide", settings: () => ({ direction: "LR" }), tight: false },
+  { name: "narrow", settings: () => ({ direction: "TB" }), tight: false }
+]
+
+/** None: gantt lays out on tracks. */
+export const engines: ReadonlyArray<Layout.Engine> = []
+
+/** The Schema-free members, the lint with them: `Diagram.draw(drawable)` draws with them. */
+export const drawable: Diagram.Drawable<Gantt> = { name: "gantt", drawing, forms, engines, lint: [lint] }

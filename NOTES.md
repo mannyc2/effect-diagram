@@ -463,9 +463,8 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   of which 39,397 through drawSync before the ruling (step 6's Mermaid core and `Diagram.fields`) and the rest
   `Diagram.draw`'s runtime (U-effect-only). Against rewrite at 30c7c013, step 7 adds 175 B to ./Scene, 45 to
   ./Patch, 8 to ./Mermaid and 622 to the barrel (lines under their FRICTION entries).
-- `bun run ready` at 54e20bc0 (load 2.43-3.30): FAIL on bytes alone, the three that wait for the effect-only merge,
-  in 19.6 s (types 2.4, lint 0.1, tests 2.7, laws 1.2, gone 0.3, lines 3.2, bytes 0.1, pure 0.1, api 8.5, packed
-  1.0). `bun bench/plant.ts` needs a green baseline, so it ran from a throwaway branch off 0895230f (8387a380,
-  deleted, never merged) that put the draw-only fixture back on drawSync and the ./Patch and effectBundledFromMermaid
-  rows at 6,900 and 45,900, and changed nothing else: 17 of 17 plants failed their gate (baseline ready 20.0 s,
-  after the plants 17.6 s). Both run again after the effect-only merge.
+- `bun run ready` after the merge, at 06adaf41 (load 1.05-1.42): ok in 16.5 s (types 2.1, lint 0.1, tests 2.5, laws
+  1.2, gone 0.3, lines 2.7, bytes 0.1, pure 0.1, api 6.5, packed 1.0). Before it, ready failed on bytes alone and
+  `bun bench/plant.ts` ran from a throwaway branch with those rows green (8387a380, deleted, never merged): 17 of 17.
+  After it, `bun bench/plant.ts` at dd866a89 (load 2.69-3.45): baseline ready ok in 20.1 s, 17 of 17 plants failed
+  their gate, ready ok again in 17.7 s after the reset.

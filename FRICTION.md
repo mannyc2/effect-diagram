@@ -850,3 +850,17 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   they are now gantt's own (Sunday weeks of the times shifted by the start day, then shifted back), so the shared
   floors are rewrite's again.
 - Win it back: nothing to win.
+
+## 2026-12-02: bytes effectBundledFromMermaid, 43,800 -> 43,900
+
+- Step and commit: 8c; the row in the commit that adds this entry
+- Measurement: Effect inside adds 43,809 B gzip to the gantt page from Mermaid and 43,798 to the sequence page
+  (43,822 and 43,827 an edit earlier), against flowchart's 43,780, by `bun bench/gates/bytes.ts --lock` (load 2.1);
+  rounded up to 100 B
+- Cause: gzip context, not Effect code. The three pages bundle the same 61 effect modules (`bun mods.ts` over the
+  metafiles: none apart), and the gantt and sequence pages hold 67 and 79 B less of them, minified, than
+  flowchart's (`bun permod.ts`: 134,589 and 134,577 against 134,656). "Effect inside less outside" moves by
+  ±20 B with edits that touch no Effect import: folding one line of internal/check.ts moved the gantt page from
+  43,827 to 43,809 and the sequence page from 43,822 to 43,798.
+- Smaller changes tried: none that change what Effect is bundled; the pages import what flowchart's imports.
+- Win it back: as the entry that raised it to 45,900 says: encoding/Yaml on every from-Mermaid page.

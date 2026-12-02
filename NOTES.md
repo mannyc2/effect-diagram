@@ -506,3 +506,22 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
 - Bytes (`bun bench/gates/bytes.ts` at c42d4e9e, load 2.93): ./Motion 8,030 B, risen 4,300 -> 8,100, and the barrel
   83,562, risen 82,500 -> 83,600, each rounded up to 100 B (FRICTION.md, with the declared-API entries for `build`
   over a drawn scene and for `lerp`).
+
+## Step 8c: Order
+
+- The order kit, internal/order.ts (217 code lines): fonts from the type scale, mark builders, straight runs and
+  quarter ellipses, problems, author colours as the look's tints, `namer` (a rule's targets, ids or a selector, as
+  track names) and `solve` (`Track.solve` with `names` and `em`, each unhonoured or unmet rule a problem with a fix
+  that removes it), and the scene a drawing returns. Sequence and gantt hand their rules to it as written.
+- Sequence (2,006 of its 2,070 row): every law, the corpus law 38 of 38. Against today's reader
+  (`~/Documents/effect-diagram-pinned-main`, normalised from its nested items by the lane's `parity-seq.ts`), 36 of
+  38 examples give the same parts; #23 and #24 differ only by intent: a `<br/>` in a message or note is a line
+  break (`\n`) in the model, where today's reader keeps the markup.
+- Gantt (1,007 of its 1,180 row): every law, the corpus law 11 of 11, and the same parts as today's reader on 11 of
+  11 (`parity-gantt.ts`, from its nested sections), with three differences by intent: `config.gantt`'s sizes other
+  than `barHeight` and `barGap` (Mermaid's look) are reported lossy rather than kept as options, `accTitle` is the
+  title when there is none, and `weekend saturday` is kept when written. `barHeight` becomes a `Size` rule on the
+  tasks and `barGap` the row spacing, so they are written back as `layout:`. In the narrow form `compact` does not
+  pack rows: each label has the room's width above its own bar.
+- L-ticks: gantt's ticks pass through `Scale.ticks` and `Scale.thin`, so a coarser step and an authored tick that
+  drops are `thinned-ticks` at severity info (the authored ones at `/tickInterval`); no tick label is cut.

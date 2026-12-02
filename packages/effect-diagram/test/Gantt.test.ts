@@ -1,0 +1,305 @@
+import { describe, expect, it } from "@effect/vitest"
+import * as Diagram from "effect-diagram/Diagram"
+import * as Mermaid from "effect-diagram/Mermaid"
+import * as Scene from "effect-diagram/Scene"
+import * as Testing from "effect-diagram/testing"
+import { Gantt, Model as GanttModel, plan } from "effect-diagram/types/gantt"
+import type { Model_ as Model } from "effect-diagram/types/gantt"
+import { drawable } from "effect-diagram/types/gantt/draw"
+import { mermaid } from "effect-diagram/types/gantt/mermaid"
+import * as Effect from "effect/Effect"
+import * as Result from "effect/Result"
+import * as Schema from "effect/Schema"
+import docs from "./corpus/gantt-docs.json" with { type: "json" }
+
+const isModel = Schema.is(GanttModel)
+const readAll = (text: string) => {
+  const r = Mermaid.read([mermaid])(text)
+  if (Result.isSuccess(r)) return { model: r.success.model, problems: r.success.problems }
+  return { model: undefined, problems: "problems" in r.failure.reason ? r.failure.reason.problems : [] }
+}
+const read = (text: string): Model => {
+  const { model, problems } = readAll(text)
+  if (!isModel(model)) throw new Error(problems.map((p) => p.message).join("; "))
+  return model
+}
+const draw = (model: Model, width?: number, layout?: Diagram.DrawOptions["layout"]) =>
+  Effect.runSync(Diagram.draw(Gantt)(model, { width, layout }).pipe(Effect.provide(Testing.fixedText())))
+const day = (t: number | undefined) => (t === undefined ? undefined : new Date(t).toISOString().slice(0, 16))
+const dates = (m: Model) => plan(m).tasks.map((t) => [day(t.start), day(t.end)])
+const mark = (scene: Scene.Scene, id: string) => scene.marks.find((m) => m.id === id)
+const box = (scene: Scene.Scene, id: string) => {
+  const m = mark(scene, id)
+  if (m === undefined) throw new Error(`no mark ${id}`)
+  return Scene.bounds([m])
+}
+const codes = (problems: ReadonlyArray<{ readonly code: string }>) => problems.map((p) => p.code)
+const corpus: ReadonlyArray<string> = docs
+
+describe("Gantt", () => {
+  it.effect("passes every law", () =>
+    Effect.gen(function*() {
+      const results = yield* Testing.laws(Gantt)
+      expect(results.filter((r) => !r.ok).map((r) => `${r.law}: ${r.message}`)).toEqual([])
+    }).pipe(Effect.provide(Testing.fixedText())))
+
+  it.effect("the corpus law holds on Mermaid's 11 examples", () =>
+    Effect.gen(function*() {
+      const result = yield* Testing.corpus(mermaid, corpus.map((text, i) => ({ name: `gantt-docs #${i}`, text })))
+      expect([result.ok, result.held, result.total]).toEqual([true, 11, 11])
+    }))
+
+  it("says only no-tasks of the example with no tasks, and keeps its tick settings", () => {
+    const m = read(corpus[6] ?? "")
+    expect([m.tickInterval, m.weekday]).toEqual(["1week", "monday"])
+    expect(codes(draw(m).problems)).toEqual(["gantt/no-tasks"])
+  })
+
+  it("reads front matter compact and config.gantt, reports Mermaid's own sizes, and the ends that are comments", () => {
+    const r = readAll(corpus[10] ?? "")
+    const m = read(corpus[10] ?? "")
+    expect([m.title, m.compact, m.topAxis]).toEqual(["Timeline - Gantt Sampler", true, true])
+    expect(r.problems.filter((p) => p.code === "lossy").length).toBeGreaterThanOrEqual(3)
+    expect(codes(draw(m).problems.filter((p) => p.severity !== "info"))).toEqual([
+      "gantt/date",
+      "gantt/date",
+      "gantt/tick-interval"
+    ])
+    const sized = read("---\nconfig:\n  gantt:\n    barHeight: 30\n    barGap: 6\n---\ngantt\n  a :2024-01-01, 1d")
+    expect(sized.layout).toEqual({
+      spacing: { node: 6 },
+      rules: [{ _tag: "Size", targets: { collection: "tasks" }, height: 30 }]
+    })
+  })
+})
+
+describe("Gantt reading and writing", () => {
+  it("numbers tasks with no id as Mermaid does, keeping the number only when a line names it", () => {
+    const m = read(
+      "gantt\n  dateFormat YYYY-MM-DD\n  a :2024-01-01, 2d\n  b :3d\n  c :after task1, 1d\n  click task2 href \"https://x.test\""
+    )
+    expect(m.tasks.map((t) => t.id)).toEqual(["task1", "task2", undefined])
+    expect(m.tasks[1]?.link).toBe("https://x.test")
+  })
+
+  it("puts tasks before any section in none, and tells a duration from a date by a format written later", () => {
+    const m = read("gantt\n  a :20240105, 20240107\n  section S\n  b :2d\n  dateFormat YYYYMMDD")
+    expect(m.tasks[0]).toEqual({ name: "a", start: "20240105", end: "20240107" })
+    expect(m.tasks[1]).toEqual({ name: "b", section: "S", duration: "2d" })
+  })
+
+  it("keeps tags in any order, merges and lower-cases excludes, and points at a line that does not read", () => {
+    const text = "gantt\n  excludes Weekends\n  excludes 2024-01-03, sunday\n  a :crit, done, x1, 2024-01-01, 1d"
+    const m = read(text)
+    expect(m.excludes).toEqual(["weekends", "2024-01-03", "sunday"])
+    expect(m.tasks[0]).toMatchObject({ id: "x1", crit: true, done: true })
+    const r = readAll(`${text}\n  this is not a task`)
+    expect(r.problems.map((p) => [p.code, p.span?.line])).toEqual([["syntax", 5]])
+  })
+
+  it("makes a script link about:blank, keeps a callback, and writes both back", () => {
+    const m = read(
+      "gantt\n  a :a1, 2024-01-01, 1d\n  b :b1, 2024-01-02, 1d\n  click a1 href \"javascript:alert(1)\"\n  click b1 call go(1)"
+    )
+    expect(m.tasks.map((t) => [t.link, t.call])).toEqual([["about:blank", undefined], [undefined, "go(1)"]])
+    const text = Mermaid.write(mermaid)(m).text
+    expect(text).toContain("click a1 href \"about:blank\"")
+    expect(text).toContain("click b1 call go(1)")
+  })
+
+  it("writes sections, settings and tasks so they read back the same", () => {
+    const m = read(corpus[1] ?? "")
+    const text = Mermaid.write(mermaid)(m).text
+    const lines = text.split("\n")
+    expect(lines.slice(lines.indexOf("gantt"), lines.indexOf("gantt") + 4)).toEqual([
+      "gantt",
+      "  dateFormat YYYY-MM-DD",
+      "  excludes weekends",
+      "  section A section"
+    ])
+    expect(read(text)).toEqual(m)
+  })
+})
+
+describe("Gantt schedule", () => {
+  it("starts a task on its date, after the one before, after the latest named, and until the first named", () => {
+    const m = read(
+      "gantt\n  a :a, 2024-01-01, 2d\n  b :b, 2024-01-05, 1d\n  c :after a b, 1d\n  d :1d\n  e :2024-01-01, until b"
+    )
+    expect(dates(m)).toEqual([
+      ["2024-01-01T00:00", "2024-01-03T00:00"],
+      ["2024-01-05T00:00", "2024-01-06T00:00"],
+      ["2024-01-06T00:00", "2024-01-07T00:00"],
+      ["2024-01-07T00:00", "2024-01-08T00:00"],
+      ["2024-01-01T00:00", "2024-01-05T00:00"]
+    ])
+  })
+
+  it("lets a task follow one written after it, and counts inclusive end dates", () => {
+    expect(dates(read("gantt\n  a :after b, 1d\n  b :b, 2024-01-01, 2d"))[0]).toEqual([
+      "2024-01-03T00:00",
+      "2024-01-04T00:00"
+    ])
+    expect(dates(read("gantt\n  inclusiveEndDates\n  a :2024-01-01, 2024-01-02"))[0]).toEqual([
+      "2024-01-01T00:00",
+      "2024-01-03T00:00"
+    ])
+  })
+
+  it("pushes a duration's end past excluded days, keeps where the bar was to end, and never pushes an end date", () => {
+    const p = plan(read("gantt\n  excludes weekends\n  a :2024-01-05, 5d\n  b :2024-01-05, 2024-01-10"))
+    expect([day(p.tasks[0]?.end), day(p.tasks[0]?.shownEnd), day(p.tasks[1]?.end)]).toEqual([
+      "2024-01-12T00:00",
+      "2024-01-12T00:00",
+      "2024-01-10T00:00"
+    ])
+    const friday = plan(read("gantt\n  excludes weekends\n  weekend friday\n  a :2024-01-04, 2d"))
+    expect(day(friday.tasks[0]?.end)).toBe("2024-01-08T00:00")
+  })
+
+  it("adds days and weeks rounded as dayjs does, and months by the calendar to the month's last day", () => {
+    const m = read(
+      "gantt\n  a :2024-01-31, 1.5d\n  b :2024-01-31, 0.5w\n  c :2024-01-31, 1M\n  d :2024-01-01T00:00, 90m\n  dateFormat YYYY-MM-DD"
+    )
+    expect(dates(m).map((d) => d[1])).toEqual([
+      "2024-02-02T00:00",
+      "2024-02-04T00:00",
+      "2024-02-29T00:00",
+      "2024-01-01T01:30"
+    ])
+  })
+
+  it("reads times, unix seconds, month names and ordinals in the chart's format, never the clock", () => {
+    expect(dates(read("gantt\n  dateFormat HH:mm\n  a :17:49, 2m"))[0]).toEqual([
+      "1970-01-01T17:49",
+      "1970-01-01T17:51"
+    ])
+    expect(dates(read("gantt\n  dateFormat X\n  a :0, 71"))[0]).toEqual(["1970-01-01T00:00", "1970-01-01T00:01"])
+    expect(dates(read("gantt\n  dateFormat D MMMM YYYY\n  a :3 March 2024, 1d"))[0]?.[0]).toBe("2024-03-03T00:00")
+    expect(dates(read("gantt\n  dateFormat Do MMM YYYY\n  a :21st Mar 2024, 1d"))[0]?.[0]).toBe("2024-03-21T00:00")
+    expect(dates(read("gantt\n  dateFormat YYYY-MM-DD\n  a :2024-02-30, 1d"))[0]).toEqual([undefined, undefined])
+  })
+
+  it("says a task that waits on a loop never starts, and a chart whose every later day is excluded", () => {
+    const loop = plan(read("gantt\n  a :a, after b, 1d\n  b :b, after a, 1d"))
+    expect(loop.problems.map((p) => [p.code, p.at])).toEqual([["gantt/never-starts", "/tasks/a"], [
+      "gantt/never-starts",
+      "/tasks/b"
+    ]])
+    const always = plan(
+      read("gantt\n  excludes monday tuesday wednesday thursday friday saturday sunday\n  a :a, 2024-01-01, 2d")
+    )
+    expect(codes(always.problems)).toEqual(["gantt/excluded-always"])
+  })
+})
+
+describe("Gantt checks", () => {
+  it("fixes a misspelt after to the nearest other task, never to the task itself", () => {
+    const problems = Diagram.problems(Gantt)({
+      tasks: [
+        { id: "build", name: "Build", start: "2024-01-01", duration: "1d" },
+        { id: "test", name: "Test", after: ["buidl"], duration: "1d" },
+        { id: "tset", name: "T2", after: ["tsetx"], duration: "1d" }
+      ]
+    })
+    expect(problems.filter((p) => p.code === "dangling-ref").map((p) => [p.at, p.fix?.[0]?.op, p.fix?.[0]?.value]))
+      .toEqual([
+        ["/tasks/test/after/0", "replace", "build"],
+        ["/tasks/tset/after/0", "replace", "test"]
+      ])
+  })
+
+  it("finds an id used twice, a task with no name, an empty chart, and an after naming a task by its place", () => {
+    const tasks = [{ id: "a", name: "", start: "2024-01-01", duration: "1d" }, { id: "a", name: "b", duration: "1d" }]
+    expect(codes(Diagram.problems(Gantt)({ tasks }))).toContain("duplicate-id")
+    expect(codes(Diagram.problems(Gantt)({ tasks: tasks.slice(0, 1) }))).toContain("gantt/no-name")
+    expect(codes(Diagram.problems(Gantt)({ tasks: [] }))).toContain("gantt/no-tasks")
+    const placed = Diagram.problems(Gantt)({
+      tasks: [{ name: "a", duration: "1d" }, { name: "b", after: ["#0"], duration: "1d" }]
+    })
+    expect(codes(placed)).toContain("dangling-ref")
+  })
+})
+
+describe("Gantt drawing", () => {
+  const inputs = corpus.map(read)
+
+  it("draws every docs example inside 390, 768 and 1440 px with no text under 12 px and no overlap", () => {
+    for (const m of inputs) {
+      for (const width of [390, 768, 1440]) {
+        const { scene, problems } = draw(m, width)
+        expect(scene.width).toBeLessThanOrEqual(width)
+        if (scene.marks.some((k) => k._tag === "Text")) expect(scene.fit.smallestText).toBeGreaterThanOrEqual(12)
+        expect(problems.filter((p) => p.code === "scrolls" || p.code === "overlap")).toEqual([])
+        expect(Scene.lint(scene).filter((p) => p.code !== "small-target")).toEqual([])
+      }
+    }
+  })
+
+  it("re-forms at 390 px: each label above its bar, the axis repeated at the foot, and says so", () => {
+    const { scene, problems } = draw(inputs[1] ?? { tasks: [] }, 390)
+    expect(scene.fit.form).toBe("narrow")
+    expect(codes(problems)).toContain("form-changed")
+    expect(box(scene, "tasks/des1/label").y + box(scene, "tasks/des1/label").height).toBeLessThanOrEqual(
+      box(scene, "tasks/des1/bar").y
+    )
+    expect(scene.marks.some((m) => m.id.startsWith("axis/foot/"))).toBe(true)
+  })
+
+  it("packs compact rows in the wide form only", () => {
+    const m = inputs[7] ?? { tasks: [] }
+    const wide = draw(m, 1440).scene
+    const [a1, a3] = [box(wide, "tasks/a1/bar"), box(wide, "tasks/a3/bar")]
+    expect(a1.y).toBe(a3.y)
+    const narrow = draw(m, 320).scene
+    expect(box(narrow, "tasks/a3/bar").y).toBeGreaterThan(box(narrow, "tasks/a1/bar").y)
+  })
+
+  it("takes the row gap from a Gap rule, the bar height from a Size rule, and a Nudge in em", () => {
+    const base = inputs[0] ?? { tasks: [] }
+    const y = (s: Scene.Scene, id: string) => box(s, id).y
+    const plain = draw(base, 1440).scene
+    const gapped = draw(base, 1440, { rules: [{ _tag: "Gap", from: "a1", to: "#1", axis: "y", min: 80 }] }).scene
+    expect(y(gapped, "tasks/#1/bar") - y(gapped, "tasks/a1/bar")).toBeCloseTo(80, 0)
+    expect(y(plain, "tasks/#1/bar") - y(plain, "tasks/a1/bar")).toBeLessThan(80)
+    const sized = draw(base, 1440, { rules: [{ _tag: "Size", targets: { collection: "tasks" }, height: 32 }] }).scene
+    expect(box(sized, "tasks/a1/bar").height).toBeCloseTo(32, 0)
+    const nudged = draw(base, 1440, { rules: [{ _tag: "Nudge", targets: ["a1"], dy: 1 }] }).scene
+    expect(y(nudged, "tasks/a1/bar") - y(plain, "tasks/a1/bar")).toBeCloseTo(14, 0)
+  })
+
+  it("reports a rule it does not honour, a coarser tick step and the authored ticks it drops, losing no word", () => {
+    const m = { ...(inputs[1] ?? { tasks: [] }), tickInterval: "1day" }
+    const { problems, scene } = draw(m, 390, { rules: [{ _tag: "Pin", part: "des1", x: 0 }] })
+    expect(problems.filter((p) => p.code === "unhonored").map((p) => p.at)).toEqual(["/layout/rules/0"])
+    const thinned = problems.filter((p) => p.code === "thinned-ticks")
+    expect(thinned.map((p) => [p.severity, p.at])).toEqual([["info", "/tickInterval"]])
+    const auto = draw({ ...(inputs[1] ?? { tasks: [] }) }, 390).problems.filter((p) => p.code === "thinned-ticks")
+    expect(auto.every((p) => p.severity === "info")).toBe(true)
+    expect(scene.marks.filter((k) => k._tag === "Text" && k.lines.some((l) => l.endsWith("…")))).toEqual([])
+  })
+
+  it("draws a link, the today line, excluded days and vert lines, and says what it leaves out", () => {
+    const m = read(
+      "gantt\n  excludes weekends\n  a :a, 2024-01-01, 10d\n  v :vert, 2024-01-04, 1d\n  click a href \"https://x.test\""
+    )
+    const s = draw({ ...m, today: "2024-01-03" }, 1440).scene
+    expect(mark(s, "tasks/a/bar")?.key).toBe("https://x.test")
+    expect(mark(s, "today")).toBeDefined()
+    expect(s.marks.filter((k) => k.id.startsWith("excluded/")).length).toBe(2)
+    expect(mark(s, "tasks/#1/bar")?._tag).toBe("Path")
+    const styled = draw({ ...m, today: "2024-01-03", todayMarker: "stroke:red" }, 1440)
+    expect(styled.problems.filter((p) => p.at === "/todayMarker").map((p) => p.code)).toEqual(["unhonored"])
+    const unstarted = draw({
+      tasks: [{ id: "v", name: "v", vert: true, after: ["w"] }, { id: "w", name: "w", after: ["v"] }]
+    })
+    expect(unstarted.problems.filter((p) => p.at === "/tasks/v").map((p) => p.code)).toContain("omitted")
+  })
+
+  it("draws the same through the Schema-free drawable and the type, problems included", () => {
+    const m = inputs[1] ?? { tasks: [] }
+    const free = Effect.runSync(Diagram.draw(drawable)(m, { width: 390 }).pipe(Effect.provide(Testing.fixedText())))
+    expect(free).toEqual(draw(m, 390))
+    expect(codes(draw(read("gantt\n  a :a1, 2024-13-45, 1d")).problems)).toContain("gantt/date")
+  })
+})

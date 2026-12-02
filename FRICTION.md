@@ -28,7 +28,8 @@ A change to the declared API (research/synthesis/api, plan/API.md) that a lane n
 
 Budgets risen: bytes `./Mermaid` and `./Data` (step 6); bytes `./Scene` and `.` (step 3); bytes `effectBundled`
 (U-effect-only, step 5); bytes `./Patch` and `effectBundledFromMermaid` (step 7, the latter U-effect-only's above
-39,400); bytes `./Motion` and `.` (step 9).
+39,400); bytes `./Motion` and `.` (step 9); lines step 10 and the package, and heap `drags` (step 10,
+U-drag-algebra).
 
 ## 2026-12-02: effect-diagram-ui → effect-diagram/ui, the views join the package
 
@@ -836,3 +837,271 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
 - Smaller changes tried: leaving the keys out in the grammar brings the model's whole `layout:` back into front
   matter, the direction twice; testing emptiness by `Object.values(...).every(...)` instead weighs the same.
 - Win it back: a `writeFront` contract that returns `null` for "written by the lines" would need no pass here.
+
+## 2026-12-02: bytes ./Layout, 20,100 -> 20,700
+
+- Step and commit: 8d, the commit that adds this entry (engines/tree.ts, `Layout.tree`)
+- Measurement: 20,677 B gzip, by `bun bench/gates/bytes.ts` (load 3.06), against 19,506 at 7ed295a8 by the same
+  command (compose.ts and Layout.ts put back for the run); rounded up to 100 B. 20,694 after the outline's 1 px
+  trunk stub (mindmap's commit: a drawing that trims a round parent's outline keeps the trunk straight)
+- Cause: `Layout.tree`, the declared tree engine (plan/API.md: "Trees and mind maps: honours Order, Port, Group,
+  Size, Nudge"), 162 code lines: parents from the first line into each node that closes no loop, the tidy tree
+  along LR and RL with `Port` sides growing a branch against the flow, the indented outline for TB and BT, and its
+  own trunk-and-elbow routes. Everything else it uses (`ordered`, `sizes`, `portSides`, `routeAll`, `link`, `once`)
+  was in the entry already. 1,171 B.
+- Smaller changes tried: none taken. The engine is not in `Compose.builtins` or the composer's trusted set, so a
+  graph page that does not ask for it never loads it: flowchart's draw page is 41,381 B against 41,380 before.
+- Win it back: the outline's route is a written-out cubic chain; a shared elbow helper in internal/place.ts would
+  serve the outline types (treeView) too.
+
+## 2026-12-02: bytes ., 83,600 -> 85,000
+
+- Step and commit: 8d, the commit that adds this entry
+- Measurement: 84,950 B gzip, by `bun bench/gates/bytes.ts` (load 3.06), against 83,562 at 7ed295a8; rounded up to
+  100 B
+- Cause: the barrel exports `Layout.tree` (the entry above), 1,388 B here.
+- Smaller changes tried: the barrel has no code of its own; ./Layout's above.
+- Win it back: whatever wins back the engine wins it here.
+
+## 2026-12-02: ab, the trees family's typeDraw against today's (mindmap, treeView, ishikawa, treemap over 1; the lead's call)
+
+- Step and commit: 8d, at eb155ff5; no row changed
+- Measurement: `bun bench/ab.ts --rounds 5 --only typeDraw,firstDraw --types <type>`, new over today: mindmap (load
+  5.3-6.9, at c9cf7ed6) warm 0.274 against 0.0768 ms (3.564), early calls 0.932 against 0.363 (2.568), first call
+  9.751 against 5.582 (1.747); treeView (load 4.8-6.7, at d5e9dc74) warm 0.0928 against 0.0770 (1.204), early
+  1.164, first 1.369; ishikawa (load 3.8-4.5, at 46c9e216) warm 0.166 against 0.0798 (2.084), early 1.117, first
+  1.525; treemap (load 7.1-9.7, at eb155ff5's tree) warm 0.126 against 0.0956 (1.322), early 0.831 (passes), first
+  1.164. firstDraw bun 0.619 to 0.644, node 0.323 to 0.337. The absolute gate holds: `bun bench/measure.ts
+  --worktree . --probe bench/probes/rewrite.ts --only typeDraw --types mindmap,treeView,ishikawa,treemap` (load
+  7.8-8.0, eb155ff5): medians mindmap 0.554, ishikawa 0.445, treemap 0.173, treeView 0.147 ms, each under the
+  family's 2 x 0.33.
+- Cause: the shared stages for three of them, the mind map's own layout for the fourth. Warm, on each type's
+  typeDraw fixture at the default room (scratch `stages.ts`, 2,000 calls after 200, load 5.5): mindmap read 0.026,
+  draw 0.218, write 0.079 ms (44 marks); treeView 0.018, 0.048, 0.022 (14 marks); ishikawa 0.026, 0.074, 0.074 (48
+  marks); treemap 0.015, 0.065, 0.039 (24 marks). Today's whole path is 0.077 to 0.096 for each. The draw includes
+  the pipeline's Scene.lint and repaint; the fish's 48 marks cost Svg.write as much as its drawing. The mind map's
+  draw at the default room (816) lays out twice: `two-sided` needs 1,013 px, so `down` follows; at 1440 it is
+  0.111 ms. Today's mind map draws its radial layout directly, with no fitting.
+- Smaller changes tried: mindmap's `two-sided` laid out once (`tight: false`; its spacing is already tight): warm
+  0.228 -> 0.181 ms on the draw. Skipping `routeAll` for the outline's own routes: no gain, reverted. Not tried
+  without a go: a form that says it cannot fit before it is laid out (Fit has no such hook), which would save the
+  mind map's first layout at rooms under its two-sided width.
+- Decision for the lead: accept the trees family's warm, early and first ratios in `ab.accepted`, or a core pass on
+  Svg.write, Scene.lint and the kit, with a fit hook for forms that know their width, before step 8d closes.
+- The lead's call: accepted tightly, 11 rows in `ab.accepted` (each the higher of the lane's run and the lead's,
+  rounded up to the next 0.05), until a core speed lane on the shared stages (Svg.write, Mermaid.read and
+  `Check.inspect`, Scene.lint, the pipeline) with a fit hook for forms that know their width; the rows fall to that
+  lane's measurement, and come out where it reaches 1. The lead's run: `bun bench/ab.ts --rounds 5 --only typeDraw
+  --types mindmap,treeView,ishikawa,treemap` at 113b600e (the merge), load 8.0-8.3: mindmap warm 3.810, early
+  3.785, first 2.280; ishikawa warm 2.165, early 1.118, first 1.467; treemap warm 1.416, early 0.816, first 0.725;
+  treeView warm 1.219, early 0.816, first 0.569.
+
+## 2026-12-02: internal/check.ts, a reference names an id, not a key by place (bytes . +27)
+
+- Step and commit: 8c; the commit that adds this entry (internal/check.ts, 3 lines)
+- Measurement: `.` 83,590 B gzip against 83,563 without the change, ./Patch 6,848 (6,833), ./Mermaid 9,383
+  (9,366), ./Data 8,052 (8,033), each inside its row; by Bun.build as bytes.ts weighs an entry (scratch
+  `bun page.ts <entry>`, the check.ts of a2c77b46 put back for the "without" run), load 2.1
+- Cause: `laws(Gantt)`'s patchInverse. Gantt is the first type whose references (`after`, `until`) point into a
+  collection whose parts may have no id. `refProblems` counted every key as a name a reference may hold, so
+  `connect` (Testing's arbitrary) retargeted dangling references to keys by place (`#4`), and `Patch.remove` of an
+  earlier part then shifted them: "an edit's own patch does not apply: dangling-ref at /tasks/#2/after/3: after
+  names #4". A key by place moves whenever parts are removed or reordered, so a reference now names an id only;
+  `#3` and `a->b` stay where problems point. Every test passes (24 files, 214 tests at the change).
+- Smaller changes tried: a filtered copy of the keys (35 B on the barrel); the id test folded into the loop that
+  already makes it for duplicate ids (27 B), taken.
+- Win it back: nothing to win: 27 B of the barrel's 37 B headroom.
+
+## 2026-12-02: internal/time.ts, its constants, calendar fields and d3's format directives exported (bytes . +1)
+
+- Step and commit: 8c, 2e6f1669 (work in progress) and the commit that adds this entry
+- Measurement: `.` 83,563 B gzip against 83,562 at rewrite 7ed295a8, the same command; gantt's dates and axis
+  read `SECOND`..`WEEK`, `MONTHS`, `WEEKDAYS`, `fields`, `utc` and the new `format` (d3's `utcFormat`
+  directives, for `axisFormat` and dayjs's tokens); Scale's ticks do not reach `format`, so it stays off the barrel
+- Cause: gantt's weekday weeks were a `weekStart` through `floor` and `every` at 2e6f1669 (+42 B on the barrel);
+  they are now gantt's own (Sunday weeks of the times shifted by the start day, then shifted back), so the shared
+  floors are rewrite's again.
+- Win it back: nothing to win.
+
+## 2026-12-02: bytes effectBundledFromMermaid, 43,800 -> 43,900
+
+- Step and commit: 8c; the row in the commit that adds this entry
+- Measurement: Effect inside adds 43,809 B gzip to the gantt page from Mermaid and 43,798 to the sequence page
+  (43,822 and 43,827 an edit earlier), against flowchart's 43,780, by `bun bench/gates/bytes.ts --lock` (load 2.1);
+  rounded up to 100 B
+- Cause: gzip context, not Effect code. The three pages bundle the same 61 effect modules (`bun mods.ts` over the
+  metafiles: none apart), and the gantt and sequence pages hold 67 and 79 B less of them, minified, than
+  flowchart's (`bun permod.ts`: 134,589 and 134,577 against 134,656). "Effect inside less outside" moves by
+  ±20 B with edits that touch no Effect import: folding one line of internal/check.ts moved the gantt page from
+  43,827 to 43,809 and the sequence page from 43,822 to 43,798.
+- Smaller changes tried: none that change what Effect is bundled; the pages import what flowchart's imports.
+- Win it back: as the entry that raised it to 45,900 says: encoding/Yaml on every from-Mermaid page.
+
+## 2026-12-02: ab, the order family's typeDraw against today's (sequence, gantt, gitGraph over 1; the lead's call)
+
+- Step and commit: 8c, at a95a5023; no row changed
+- Measurement: `bun bench/ab.ts --rounds 5 --only typeDraw --types sequence,gantt` (load 2.1-2.3), new over
+  today: sequence warm 0.204 against 0.116 ms (1.755), early calls 0.526 against 0.374 (1.405, accepted 1.2), first
+  call 1.289 (accepted 1.45); gantt warm 0.168 against 0.104 (1.616), early 1.293, first 1.304. `--types gitGraph
+  --only typeDraw,firstDraw` (load 3.6-4.2, before a95a5023): warm 0.190 against 0.0935 (2.036), early 1.355, first
+  1.452; firstDraw bun 0.659, node 0.337. `--types timeline` (load 2.3-4.1): warm 0.155 against 0.0949 (1.633),
+  early 0.526 against 0.441 (1.193), first 1.372; firstDraw bun 0.654, node 0.331. `--types journey` (load
+  6.3-7.4): warm 0.146 against 0.0901 (1.619), early 1.254, first 1.562; firstDraw bun 0.660, node 0.341. `--types
+  kanban` (load 5.1-7.0): warm 0.227 against 0.116 (1.957), early 1.382, first 1.081; firstDraw bun 0.707, node
+  0.314. `--types eventmodeling` (load 3.7-5.5): warm 0.200 against 0.0814 (2.455), early 1.924, first 1.314;
+  firstDraw bun 0.693, node 0.339. Flowchart, for scale: warm 0.895, early 0.908 (3 rounds, load 2.3). The
+  absolute gate holds: typeDraw sequence 0.378, gantt 0.380 ms (load 6), gitGraph 0.396 (load 4.4), each under
+  twice its quiet figure; timeline 0.332, journey 0.285 to 0.295, kanban 0.421 (load 4.9; 0.567 at load 5.6), event
+  modeling 0.385 (load 3.8 to 4.1).
+- Cause: the shared stages, not the types' code. Warm on gitGraph's git-docs #8 after a95a5023 (scratch
+  `stages.ts`, 2,000 calls after 200): Mermaid.read 0.030 ms, Diagram.draw 0.065, Svg.write 0.056, against today's
+  whole path at 0.0935: with the drawing at nothing, reading and writing alone take 0.086. By `bun --cpu-prof` over
+  the whole path, Svg.write is 39% (attr's `Object.entries` 8% by itself, the FNV hash of the whole text for the id
+  prefix 6%), Mermaid.read 22% (the grammar 14%, `Check.inspect` 7%), the pipeline's Scene.lint 15% (each text's
+  grid candidates, covers and contrast parsing), the type's own drawing 15%. Today's simple types have lean
+  writers; flowchart passes because today's flowchart is slow.
+- Smaller changes tried: in gitGraph, dots as round rects (the lint flattens no ellipse) and halos only under a
+  crossing line: draw 0.080 -> 0.065 ms, write 0.064 -> 0.056, 50 -> 43 marks.
+- Decision for the lead: accept the order family's warm and early ratios in `ab.accepted`, or a core pass on
+  Svg.write and Scene.lint (shared, so not this lane's without a go) before step 8c closes.
+- The lead's call: accepted tightly, 19 new rows in `ab.accepted` and sequence's early calls 1.2 -> 1.45 (each the
+  higher of the lane's run and the lead's, rounded up to the next 0.05), until the core speed lane named in the trees
+  family's entry; the rows fall to that lane's measurement. The lead's run: `bun bench/ab.ts --rounds 5 --only
+  typeDraw --types sequence,gantt,gitGraph,timeline,journey,kanban,eventmodeling` at 05a69b2c (steps 8c and 8d
+  merged), load 6.2-7.0: warm sequence 1.963, gantt 1.592, gitGraph 1.753, timeline 1.527, journey 1.438, kanban
+  2.032, eventmodeling 2.491; early calls 1.074, 1.254, 1.074, 1.456, 0.949, 1.277, 1.800; first call 1.425, 0.877,
+  1.035, 0.919, 0.755, 0.773, 1.282.
+
+## 2026-12-02: bytes effectBundledFromMermaid, 43,900 -> 44,000
+
+- Step and commit: 8c; the row in the commit that adds this entry
+- Measurement: Effect inside adds 43,944 B gzip to the timeline page from Mermaid, by `bun bench/gates/bytes.ts`
+  (load 2.4); rounded up to 100 B. The other pages from Mermaid: gitGraph 43,881, gantt 43,808, sequence 43,798,
+  flowchart 43,759
+- Cause: gzip context, as in the entry above. The timeline page bundles the same effect modules as gitGraph's
+  (scratch `effmods.ts` over both metafiles: none apart, 134,618 B minified against 134,634), but its own code is
+  the smallest (32,248 B gzip against 35,441), and "inside less outside" grows as the page shrinks: flowchart 59 kB
+  adds 43,759, sequence 50 kB 43,798, gantt 42 kB 43,808, gitGraph 35 kB 43,881, timeline 32 kB 43,944. Journey's and
+  kanban's pages will be as small; a page past 44,000 brings its own line.
+- Smaller changes tried: none that change what Effect is bundled; the page imports what gitGraph's imports.
+- Win it back: as the entry that raised it to 45,900 says: encoding/Yaml on every from-Mermaid page.
+
+## 2026-12-02: bytes ., 85,000 -> 85,100
+
+- Step and commit: 8c, the commit that adds this entry, after merging step 8c into rewrite with step 8d in it
+- Measurement: 85,002 B gzip, by `bun bench/gates/bytes.ts` at d4e73659 (the merge), against 84,950 with step 8d
+  alone (its entry above) and 83,590 with step 8c alone; rounded up to 100 B
+- Cause: the two steps' additions together: `Layout.tree` (step 8d, 1,388 B here) and check.ts's references by id
+  and time.ts's exports (step 8c, 28 B by its entries above); each step fitted under 85,000 alone.
+- Smaller changes tried: none; the barrel has no code of its own.
+- Win it back: the core speed lane's work on the shared stages, or the tree engine's elbow helper (step 8d's entry).
+
+## 2026-12-02: Drag, the drag algebra; Board, Part, Diagram and testing take it (U-drag-algebra)
+
+- Step and commit: 10 (lane/10a-drag-design, the design lane), the commit that adds this entry; the spike is
+  spike/s5-drag-algebra d4bc9ffe..ee50f9d7 (local, never merged)
+- Why: U-drag-algebra (research/ledger.md) brings dragology's whole approach back: one composable algebra over how
+  drop zones and distance are derived, the possible states rendered behind the pointer, and laws that check feel
+  with no browser. The declared Drag listed states flat (`states`), took zones from the scene on screen (`probe`)
+  and drew no candidate behind the pointer (`preview`); nothing in it composes, and the ruling supersedes the last
+  two. The spike shows why the scene's zones cannot be the distance: on step 7's flowchart a generated state's
+  render puts the grabbed point a median 1,563 px from where the scene on screen guesses it for a node of a
+  100-node chain (each move reflows the chain) and 820 px for a line's end, and all 10 of a grouped node's moves
+  render it where it was (`bun $S/tools/meetable.ts <nodes> <chain|nested> [node|line]` from the spike; `$S` is
+  the lane's scratch folder, NOTES "Design: drag algebra").
+- Declaration diff:
+  /private/tmp/claude-501/-Users-cjpher-Documents-effect-diagram/3ac98837-bea6-4086-bc6f-dac56a85d932/scratchpad/lane10a/drag-algebra-declarations.diff
+  (456 lines, against research/synthesis as of rewrite fe8ce92a); the edited declarations are beside it in
+  `synthesis/`, clean under `bun ./node_modules/typescript/bin/tsc --noEmit -p .` and the tsgo check. In short:
+  - Drag: `states`, `probe` and `preview` leave. New: `Spec` (plain data, `SpecTypeId`, Pipeable); the primitives
+    `fixed`, `vary`, `dropTarget`; the combinators `closest`, `between`, `whenFar`, `switchToStateAndFollow`; the
+    modifiers `withFloating`, `withSnapRadius`, `onDrop`, `during`, `withChaining`, `withDropTransition`,
+    `withBranchTransition`; `Generated` and `generate` (the catalog's into, order, move, value and end as specs, a
+    guess on each state, moves by what the drawing's engine honours); `Override`; `reach`; `start` with `Session`
+    (the frame as a `SubscriptionRef`, `frames` as a Stream, `move`, `drop`, `cancel`), `Frame` and
+    `StartOptions`. The module doc says why the paper's start is quadratic and why this one is not.
+  - Board: `State.drag` and `Options.drag`; the keyboard walks `reach`.
+  - Part: `value` on `CollectionAnnotation`, `Collection` and the `collection` options (the field a value drag
+    sets).
+  - Diagram: `drag` on `Members` and `Options` (a type's override of its generated drags).
+  - testing: `dragFeel`, the feel laws by a drag fuzzer.
+  - examples/07-drag-algebra.ts: a page's override, a `vary` slider with a constraint, nested `closest`.
+- API.md: regenerated by `python3 -I research/tools/api_md.py research/synthesis plan/API.md` on the scratch
+  synthesis, as `API.md` beside the diff (digest 9ef4a5656b39); the lead applies the declarations to
+  research/synthesis and regenerates.
+
+## 2026-12-02: lines, step 10 Drag and Board, 1,240 -> 3,000 (the package 39,880 -> 41,640)
+
+- Step and commit: 10 (lane/10a-drag-design), the commit that adds this entry
+- Measurement: the spike's drag, 1,755 code lines by loc.py's method (bench/lib/loc.ts, by `bun
+  $S/tools/loc-s5.ts`) at spike/s5-drag-algebra ee50f9d7: Drag.ts 278, internal/drag.ts 785, internal/dragGen.ts
+  339, testing/drag.ts 351 and 2 in testing/index.ts. s1's board as before, 344 (Board.ts 224, internal/board.ts
+  120).
+- Cause: U-drag-algebra. The 17 page-written specs come back into the library as one algebra, with an engine that
+  renders behind the pointer and the feel laws that check it (testing/drag.ts), where s1's Drag (333 lines) read
+  zones from the scene. The row is measured 2,099 (1,755 + 344) plus estimated 620 (456-884): the board's 283 and
+  the drag's 167 (the two motion features, now `withDropTransition` and `withBranchTransition`) as before, and 170
+  (100-300) for what the declarations promise and the spike did not build (`vary` with no `guess`, by Broyden; the
+  value gesture; grid's moves by cell; the keyboard by direction; `Board.State.drag` and `Options.drag`); times
+  1.1, rounded up to 10. The package budget is the sum of the rows, so it rises by the same 1,760.
+- Smaller changes tried: none in code (a spike). The engine's core, internal/drag.ts, holds the match, the glide,
+  adoption, `vary`'s solve, `between`'s blend and the composition, each held by a law; the generator is one pass
+  per gesture over the scene.
+- Win it back: step 10 writes Drag afresh from the spike. internal/drag.ts walks the spec twice a frame (`decide`,
+  then `evaluate` for what the frame shows) where one walk could serve both; testing/drag.ts writes the pointer's
+  walk and the run loop out for the fuzzer and again for `order`'s replay.
+
+## 2026-12-02: drag, its rows as first feedback and a frame that draws nothing, with the feel targets; heap drags 1,200 -> 2,120
+
+- Step and commit: 10 (lane/10a-drag-design), the commit that adds this entry
+- Measurement, one sitting at spike/s5-drag-algebra ee50f9d7 on the Apple M5 (bun 1.4.2, load 3.00-3.86), by
+  `DRAG_MODEL=<chain|nested> DRAG_NODES=<n> bun bench/measure.ts --worktree . --probe bench/probes/drag-algebra.ts
+  --config bench/configs/rewrite.json --only drag --out <file>` from the spike (the start the upper median of 9
+  fresh presses, its p95 over 200 after 10 warm; the step and the frame over 800 moves), the same `--only heap`,
+  and `bun spike/background.ts <nodes> <chain|nested> [node|line]` (what runs behind the pointer);
+  `$S/final2/run-final2.sh` holds the run and `$S/final2/` its outputs:
+  - 100 nodes (the yardstick's chain), a node / a line: 199 / 100 states; first feedback 0.227 / 0.127 ms (p95
+    0.194 / 0.115); step 0.0138 / 0.0066 ms; a frame p95 0.0246 / 0.0197 ms, worst 2.55 / 0.05 (load 3.55);
+  - 500 nodes: 999 / 500 states; 1.023 / 0.447 ms (p95 0.822 / 0.429); step 0.0525 / 0.0246; a frame p95 0.095 /
+    0.058, worst 6.13 / 0.08 (load 3.00); at 200, 300 and 400 nodes a node's first feedback is 0.444, 0.579 and
+    0.723 ms;
+  - groups in groups: 20 / 109 states at 100 nodes (0.122 / 0.135 ms), 56 / 545 at 500, drawn on the rail (0.318 /
+    0.507 ms);
+  - behind the pointer at 100 nodes, a node / a line: a render p50 1.66 / 1.72 ms; every state drawn after 428 /
+    206 ms of render work, the 8 nearest after 362 / 176; the longest wait between frames 5.57 / 3.93 ms; one drag
+    with every state drawn holds 12,886 / 10,230 kB;
+  - behind at 500 nodes: a render p50 5.7 ms (max 27.1); every state after 6,929 / 3,467 ms, the 8 nearest after
+    5,662 / 2,862; the longest wait 28.5 / 29.8 ms (200 nodes 11.7, 300 nodes 19.3); held 115,114 / 80,403 kB; in
+    groups on the rail a render p50 31.1 ms and the longest wait 41.0;
+  - heap: 1,920.3 kB per 100 drags (load 3.58).
+    A first sitting at 7cbf2f91 (the same code for these drawings; load 2.26-5.42) agrees: first feedback at 100
+    nodes 0.220 / 0.116 ms, heap 1,935.7 kB.
+- Cause: U-drag-algebra. The press renders nothing: it reads a guess for every state from the scene on screen in
+  one pass and matches the pointer, so the start grows with the states and the scene's marks, not with the states'
+  renders. The yardstick's `start` is that press, the first feedback; a frame glides landed targets in, matches and
+  composes from renders already made. The keys `start`, `startP95`, `step`, `frameP95` and `worstFrame` keep their
+  numbers with these meanings, all met at 100 nodes; `at500` holds the same at 500 nodes. The renders run behind
+  the pointer, where those rows cannot see them; the feel targets in `behind` do:
+  - `stretchMs`, no dropped frame: the longest wait a frame sees while every state renders, at most 16 ms (a frame
+    at 60 Hz). Met at 100 nodes (5.57 ms). At 500 nodes it is a target (28.5 ms measured): the wait is about the
+    longest single render (27.1 ms), so a render's slices are too coarse at that size;
+  - `nearReadyMs`, how soon the states near the pointer are ready: the render work until the 8 states whose
+    rendered targets are nearest the pointer are drawn, at most 100 ms at 100 nodes, a target (362 ms measured):
+    the guesses are far from the renders on a layered drawing (above), so the nearest by guess are seldom the
+    nearest; `allReadyMs` (every state, at most 500 ms; 428 measured) bounds the wait meanwhile;
+  - `heldKB`: what one drag holds with every state drawn (every target, the 32 nearest scenes, each state's checked
+    model), 12,886 kB at 100 nodes plus 10%; 115,114 kB at 500 nodes has no row.
+    The heap row runs a hundred drags through `Drag.start` (its renderer fiber running between the moves, each drop
+    kept): 1,920.3 kB against the row's 1,200, which was today's 1,112 estimated for this step. Found by reading it
+    in three passes in one process (`bun $S/tools/heap-passes.ts`, the yardstick's `held()` reading): 1,992.1, 470.9
+    and -11.8 kB, so it is warm-up that ends within 200 drags, not something each drag keeps; what the warm-up holds
+    was not taken apart. The row is 1,920.3 plus 10%, rounded up to 10. `steadyKB.drags` (100, estimated) is left:
+    the second pass the note names grew 470.9 kB, the third did not, and the yardstick runs no second pass.
+- Smaller changes tried: a cache of the 32 nearest scenes, not every state's (every target is kept, so the match
+  needs no scene); a state that fails the check is never rendered. Aligning a guess by the median shift of the
+  renders landed so far brought guesses no nearer (`bun spike/align.ts`).
+- Win it back: internal/drag.ts keeps each state's checked model after its render lands; applying the patch again
+  at the drop would free it (held memory). Fewer scenes in the cache trade a render for memory. A candidate's
+  render could start at the form on screen, where the fit now tries its forms in order (31 ms a render at 500
+  nodes in groups, drawn on the rail). The guesses' levers change what a drag offers, so they are the user's call
+  (NOTES, "Design: drag algebra").

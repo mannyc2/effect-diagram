@@ -1,0 +1,337 @@
+import { describe, expect, it } from "@effect/vitest"
+import * as Diagram from "effect-diagram/Diagram"
+import * as Mermaid from "effect-diagram/Mermaid"
+import * as Patch from "effect-diagram/Patch"
+import * as Scene from "effect-diagram/Scene"
+import * as Testing from "effect-diagram/testing"
+import { Model as SequenceModel, Sequence } from "effect-diagram/types/sequence"
+import type { Model_ as Model } from "effect-diagram/types/sequence"
+import { mermaid } from "effect-diagram/types/sequence/mermaid"
+import * as Effect from "effect/Effect"
+import * as Result from "effect/Result"
+import * as Schema from "effect/Schema"
+import docs from "./corpus/sequence-docs.json" with { type: "json" }
+
+const isModel = Schema.is(SequenceModel)
+const readAll = (text: string) => {
+  const r = Mermaid.read([mermaid])(text)
+  if (Result.isSuccess(r)) return { model: r.success.model, problems: r.success.problems }
+  return { model: undefined, problems: "problems" in r.failure.reason ? r.failure.reason.problems : [] }
+}
+const read = (text: string): Model => {
+  const { model, problems } = readAll(text)
+  if (!isModel(model)) throw new Error(JSON.stringify(problems))
+  return model
+}
+const write = (model: Model) => Mermaid.write(mermaid)(model)
+const draw = (model: Model, width?: number, layout?: Diagram.DrawOptions["layout"]) =>
+  Effect.runSync(Diagram.draw(Sequence)(model, { width, layout }).pipe(Effect.provide(Testing.fixedText())))
+const mark = (scene: Scene.Scene, id: string) => scene.marks.find((m) => m.id === id)
+const box = (scene: Scene.Scene, id: string) => {
+  const m = mark(scene, id)
+  if (m === undefined) throw new Error(`no mark ${id}`)
+  return Scene.bounds([m])
+}
+const codes = (problems: ReadonlyArray<{ readonly code: string }>) => problems.map((p) => p.code)
+
+describe("Sequence", () => {
+  it.effect("passes every law", () =>
+    Effect.gen(function*() {
+      const results = yield* Testing.laws(Sequence)
+      expect(results.filter((r) => !r.ok).map((r) => `${r.law}: ${r.message}`)).toEqual([])
+    }).pipe(Effect.provide(Testing.fixedText())))
+
+  it.effect("the corpus law holds on Mermaid's 38 examples", () =>
+    Effect.gen(function*() {
+      const result = yield* Testing.corpus(mermaid, docs.map((text, i) => ({ name: `sequence #${i}`, text })))
+      expect(result).toEqual({ law: "corpus", ok: true, held: 38, total: 38 })
+    }))
+
+  it("draws every example at 390, 768 and 1440 with no error, inside the room, no text under 12 px", () => {
+    for (const [i, text] of docs.entries()) {
+      for (const width of [390, 768, 1440]) {
+        const { scene, problems } = draw(read(text), width)
+        const at = `#${i} at ${width}`
+        expect(problems.filter((p) => p.severity === "error"), at).toEqual([])
+        expect(scene.width * scene.fit.scale, at).toBeLessThanOrEqual(width + 0.5)
+        const sizes = scene.marks.flatMap((m) => (m._tag === "Text" ? [m.font.size * scene.fit.scale] : []))
+        expect(Math.min(...sizes), at).toBeGreaterThanOrEqual(12)
+        if (scene.fit.form !== "wide") expect(codes(problems), at).toContain("form-changed")
+      }
+    }
+  })
+
+  it("reads and writes all 26 arrows", () => {
+    const arrows = ["->", "-->", "->>", "-->>", "<<->>", "<<-->>", "-x", "--x", "-)", "--)", "-|\\", "-|/", "-\\\\"]
+    const all = [...arrows, "-//", "--|\\", "--|/", "--\\\\", "--//", "/|-", "\\|-", "//-", "\\\\-", "/|--", "\\|--"]
+    const text = `sequenceDiagram\n${[...all, "//--", "\\\\--"].map((a, i) => `  A${a}B: m${i}`).join("\n")}`
+    const { model, problems } = readAll(text)
+    expect(problems).toEqual([])
+    if (!isModel(model)) throw new Error("no model")
+    expect(model.steps.slice(0, 2)).toEqual([
+      { type: "message", from: "A", to: "B", text: "m0", head: "none" },
+      { type: "message", from: "A", to: "B", text: "m1", line: "dotted", head: "none" }
+    ])
+    expect(model.steps[25]).toMatchObject({ line: "dotted", head: "stick", side: "bottom", ends: "sender" })
+    expect(read(write(model).text)).toEqual(model)
+  })
+
+  it("reads blocks with the stack of open blocks, branches splitting them, and prints them nested", () => {
+    const text = `sequenceDiagram
+  participant A
+  participant B
+  alt ok
+    A->>B: yes
+    loop each
+      B->>B: work
+    end
+  else not ok
+    A-xB: no
+  end
+  par_over both
+    A->>B: one
+  and
+    B->>A: two
+  end
+`
+    const model = read(text)
+    expect(model.steps.map((s) => [s.type, "id" in s ? s.id : undefined, s.in])).toEqual([
+      ["alt", "alt1", undefined],
+      ["message", undefined, "alt1"],
+      ["loop", "loop1", "alt1"],
+      ["message", undefined, "loop1"],
+      ["else", undefined, "alt1"],
+      ["message", undefined, "alt1"],
+      ["par", "par1", undefined],
+      ["message", undefined, "par1"],
+      ["and", undefined, "par1"],
+      ["message", undefined, "par1"]
+    ])
+    expect(write(model).text).toBe(text)
+  })
+
+  it("reads Mermaid's lexing: ; ends a statement, # a comment, codes, <br/>, wrap: and keywords in any case", () => {
+    const model = read(
+      "SEQUENCEDIAGRAM\n  PARTICIPANT A AS wrap:Alice<br/>Smith\n  A->>B: one; B->>A: nowrap:two #9829; # no\n  NOTE LEFT OF A: x #59; y"
+    )
+    expect(model.participants).toEqual([{ id: "A", label: "Alice\nSmith", wrap: true }, { id: "B" }])
+    expect(model.steps).toEqual([
+      { type: "message", from: "A", to: "B", text: "one" },
+      { type: "message", from: "B", to: "A", text: "two ♥", wrap: false },
+      { type: "note", side: "left", at: "A", text: "x ; y" }
+    ])
+    expect(write(model).text).toContain("A: x #59; y")
+  })
+
+  it("reads activation marks, the outside, create, destroy, boxes, links and config", () => {
+    const model = read(`---
+config:
+  sequence:
+    mirrorActors: true
+    rightAngles: true
+---
+sequenceDiagram
+  title Pay
+  box Aqua Front
+    actor U as User
+  end
+  U->>+Web app: hi
+  Web app-->>-U: ok
+  create participant DB@{ "type": "database" }
+  Web app->>()DB: make
+  destroy DB
+  DB()-xWeb app: gone
+  link U: Wiki @ https://wiki.example/u`)
+    expect(model.participants).toEqual([
+      { id: "U", kind: "actor", label: "User", box: "box1", links: { Wiki: "https://wiki.example/u" } },
+      { id: "Web_app", label: "Web app" },
+      { id: "DB", kind: "database" }
+    ])
+    expect(model.boxes).toEqual([{ id: "box1", label: "Front", color: "Aqua" }])
+    expect(model).toMatchObject({ title: "Pay", options: { mirror: true }, layout: { routes: "orthogonal" } })
+    expect(
+      model.steps.map((s) => (s.type === "message" ? [s.activate, s.deactivate, s.connect, s.create, s.destroy] : []))
+    )
+      .toEqual([
+        [true, undefined, undefined, undefined, undefined],
+        [undefined, true, undefined, undefined, undefined],
+        [undefined, undefined, "receiver", true, undefined],
+        [undefined, undefined, "sender", undefined, "sender"]
+      ])
+    expect(read(write(model).text)).toEqual(model)
+  })
+
+  it("reports lines it cannot read with their span, and what Mermaid cannot hold as lossy", () => {
+    const at = (text: string) => readAll(text).problems.map((p) => [p.message, p.span])
+    expect(at("sequenceDiagram\n  A->>B: ok\n  A=>B: no")[0]).toEqual([
+      "line 3: does not read: A=>B: no",
+      { line: 3, column: 3, endLine: 3, endColumn: 11 }
+    ])
+    expect(at("sequenceDiagram\n  else y")[0]?.[0]).toBe("line 2: else is outside the block that takes it")
+    expect(at("sequenceDiagram\n  A->>B: one; create participant C")[0]?.[0]).toBe(
+      "C is created, and no message goes to it after"
+    )
+    const { problems } = write({
+      participants: [{ id: "a", box: "front" }, { id: "b" }, { id: "c", box: "front" }],
+      boxes: [{ id: "front", label: "Front" }],
+      steps: [{ type: "loop", id: "again" }, {
+        type: "message",
+        from: "a",
+        to: "b",
+        head: "cross",
+        ends: "both",
+        in: "again"
+      }]
+    })
+    expect(problems.map((p) => p.message)).toEqual([
+      "box ids are made from their order; front is read back as box1",
+      "box front stands in two places; written as two boxes",
+      "box ids are made from their order; front is read back as box1",
+      "block ids are made from their kind; again is read back as loop1",
+      "Mermaid has no arrow for a cross head at both; written at the receiver"
+    ])
+  })
+
+  it("names each check by its code at the step's id, and every error's fix clears it", () => {
+    const two = [{ id: "alice" }, { id: "bob" }]
+    const problems = Diagram.problems(Sequence)
+    const cases: Array<readonly [unknown, string, string]> = [
+      [
+        { participants: two, steps: [{ type: "message", from: "bob", to: "alice", deactivate: true }] },
+        "sequence/inactive",
+        "/steps/bob->alice/deactivate"
+      ],
+      [
+        { participants: two, steps: [{ type: "note", side: "left", at: "alice", and: "bob", text: "x" }] },
+        "sequence/note-participants",
+        "/steps/#0/and"
+      ],
+      [
+        { participants: two, steps: [{ type: "loop", id: "l" }, { type: "else", in: "l" }] },
+        "sequence/wrong-branch",
+        "/steps/#1/type"
+      ],
+      [
+        {
+          participants: two,
+          steps: [{ type: "loop", id: "l" }, { type: "message", from: "alice", to: "bob" }, {
+            type: "message",
+            from: "bob",
+            to: "alice",
+            in: "l"
+          }]
+        },
+        "sequence/split-block",
+        "/steps/bob->alice/in"
+      ]
+    ]
+    for (const [input, code, at] of cases) {
+      const found = problems(input).filter((p) => p.severity === "error")
+      expect(found.map((p) => [p.code, p.at])).toEqual([[code, at]])
+      const fix = found[0]?.fix
+      if (fix !== undefined) expect(Patch.applyUnknown(Sequence)(input, fix)._tag, code).toBe("Success")
+    }
+    expect(codes(problems({ participants: [], steps: [] }))).toEqual(["sequence/no-participants"])
+  })
+
+  it("draws each kind's figure, stacks bars, numbers messages and breaks lifelines under words", () => {
+    const kinds = ["participant", "actor", "boundary", "control", "entity", "database", "collections", "queue"] as const
+    const all = draw({ participants: kinds.map((kind) => ({ id: kind, kind })), steps: [] }).scene
+    for (const k of kinds) expect(mark(all, `participants/${k}.label`), k).toBeDefined()
+    const bottoms = kinds.map((k) => Math.round(box(all, `participants/${k}`).y + box(all, `participants/${k}`).height))
+    expect(new Set(bottoms).size).toBe(1)
+    const bars = draw(read("sequenceDiagram\n  A->>+B: one\n  A->>+B: two\n  B-->>-A: back\n  B-->>-A: done")).scene
+    const [one, two] = [box(bars, "participants/B.bar"), box(bars, "participants/B.bar2")]
+    expect(two.x).toBeGreaterThan(one.x)
+    expect(one.y + one.height).toBeGreaterThan(two.y + two.height)
+    const numbered = draw(
+      read("sequenceDiagram\n  autonumber 10 5\n  A->>B: one\n  B->>A: two\n  autonumber off\n  A->>B: x")
+    )
+    const labels = numbered.scene.marks.flatMap((
+      m
+    ) => (m._tag === "Text" && m.id.endsWith(".number.label") ? m.lines : []))
+    expect(labels).toEqual(["10", "15"])
+    const crossing = draw(
+      read("sequenceDiagram\n  participant A\n  participant B\n  participant C\n  A->>C: from A to C over B")
+    )
+    const [above, below, words] = ["participants/B.line", "participants/B.line2", "steps/A->C.label"].map((id) =>
+      box(crossing.scene, id)
+    )
+    // Within a line's half width: bounds take in the stroke.
+    expect((above?.y ?? 0) + (above?.height ?? 0)).toBeLessThanOrEqual((words?.y ?? 0) + 1)
+    expect(below?.y ?? 0).toBeGreaterThanOrEqual((words?.y ?? 0) + (words?.height ?? 0) - 1)
+  })
+
+  it("honours Order, Gap, Size and Nudge (in em) on tracks, and reports the rules it cannot", () => {
+    const four = read(
+      "sequenceDiagram\n  participant A\n  participant B\n  participant C\n  participant D\n  A->>B: one\n  C->>D: two"
+    )
+    const x = (scene: Scene.Scene, id: string) => box(scene, `participants/${id}.line`).x
+    const ruled = draw({
+      ...four,
+      layout: {
+        rules: [{ _tag: "Order", targets: ["D", "A"] }, { _tag: "Gap", from: "B", to: "C", axis: "x", min: 300 }, {
+          _tag: "Size",
+          targets: ["B"],
+          width: 120
+        }]
+      }
+    })
+    expect(codes(ruled.problems)).toEqual([])
+    expect(x(ruled.scene, "D")).toBeLessThan(x(ruled.scene, "B"))
+    expect(x(ruled.scene, "C") - x(ruled.scene, "B")).toBeGreaterThanOrEqual(300 - 0.01)
+    expect(box(ruled.scene, "participants/B").width).toBeCloseTo(120, 5)
+    const before = draw(four).scene
+    const after = draw({
+      ...four,
+      layout: { rules: [{ _tag: "Nudge", targets: ["D"], dx: 1 }, { _tag: "Nudge", targets: ["A->B"], dy: -1 }] }
+    })
+    expect(x(after.scene, "D") - x(before, "D")).toBeCloseTo(14, 5)
+    expect(box(after.scene, "steps/A->B.label").y - box(before, "steps/A->B.label").y).toBeCloseTo(-14, 5)
+    const refused = draw({
+      ...four,
+      layout: { rules: [{ _tag: "Pin", part: "A", x: 0 }, { _tag: "Order", targets: ["nobody", "x"] }] }
+    })
+    expect(refused.problems).toMatchObject([
+      { code: "unhonored", at: "/layout/rules/0", fix: [{ op: "remove", path: "/layout/rules/0" }] },
+      { code: "unmet", at: "/layout/rules/1", fix: [{ op: "remove", path: "/layout/rules/1" }] }
+    ])
+  })
+
+  it("closes the lifelines up on the tight rung before the form changes (L-secondary)", () => {
+    const model = read(docs[16] ?? "")
+    const plain = draw(model).scene
+    const tight = draw(model, undefined, { spacing: { node: 16, rank: 24 } }).scene
+    expect(tight.width).toBeLessThan(plain.width)
+  })
+
+  it("narrow: words cut a bar as they cut a lifeline (#32 at 260), and start at the sender where they fit (#16 at 390)", () => {
+    const at260 = draw(read(docs[32] ?? ""), 260).scene
+    const words = at260.marks.filter((m) => m._tag === "Text" && m.id.startsWith("steps/") && m.id.endsWith(".label"))
+    const bars = at260.marks.filter((m) => m._tag === "Rect" && /\.bar\d*(\.\d+)?$/.test(m.id))
+    for (const w of words) {
+      for (const b of bars) {
+        const [p, q] = [Scene.bounds([w]), Scene.bounds([b])]
+        // Bounds take in the bar's border: a hit is more than its width deep.
+        const hits = p.x < q.x + q.width - 1 && q.x + 1 < p.x + p.width && p.y < q.y + q.height - 1 &&
+          q.y + 1 < p.y + p.height
+        expect(hits, `${w.id} on ${b.id}`).toBe(false)
+      }
+    }
+    const at390 = draw(read(docs[16] ?? ""), 390).scene
+    expect(at390.fit.form).toBe("narrow")
+    const toC = box(at390, "steps/B->C.label")
+    expect(toC.x).toBeGreaterThanOrEqual(box(at390, "participants/B.line").x)
+  })
+
+  it("draws the list on request, reports an arrangement it does not have, and leaves out unused participants", () => {
+    const four = read("sequenceDiagram\n  participant A\n  participant B\n  participant C\n  A->>B: one")
+    expect(draw(four, undefined, { engine: "list" }).scene.engine).toBe("list")
+    const elk = draw({ ...four, layout: { engine: "elk" } })
+    expect(elk.scene.engine).toBe("lanes")
+    expect(codes(elk.problems)).toContain("unknown-engine")
+    const hidden = draw({ ...four, options: { hideUnused: true } })
+    expect(mark(hidden.scene, "participants/C")).toBeUndefined()
+    expect(hidden.problems.filter((p) => p.code === "omitted").map((p) => p.at)).toEqual(["/participants/C"])
+  })
+})

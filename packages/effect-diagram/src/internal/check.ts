@@ -79,25 +79,25 @@ const memberOf = (union: SchemaAST.Union, value: unknown) => {
   return undefined
 }
 
+/** An error problem. */
+const error = (code: Problem.Problem["code"], at: string, message: string, more?: Partial<Problem.Problem>) => ({
+  code,
+  severity: "error" as const,
+  at,
+  message,
+  ...more
+})
+
 /** A misspelt choice: the choices, and the nearest as the fix. */
 const choice = (at: string, value: unknown, choices: ReadonlyArray<unknown>): Problem.Problem => {
   const names = choices.map(String)
   const near = (typeof value === "string" ? Keys.nearest(value, names) : undefined) ?? names[0] ?? ""
-  return {
-    code: "wrong-value",
-    severity: "error",
-    at,
-    message: `${value === undefined ? "nothing" : Formatter.format(value)} is not one of ${
-      names.join(", ")
-    }; the nearest is ${near}`,
+  const shown = value === undefined ? "nothing" : Formatter.format(value)
+  const value_ = Keys.toJson(choices[names.indexOf(near)])
+  return error("wrong-value", at, `${shown} is not one of ${names.join(", ")}; the nearest is ${near}`, {
     expected: names,
-    fix: [{
-      op: "replace",
-      path: at,
-      value: Keys.toJson(choices[names.indexOf(near)]),
-      description: `replaces it with ${near}`
-    }]
-  }
+    fix: [{ op: "replace", path: at, value: value_, description: `replaces it with ${near}` }]
+  })
 }
 
 /** Flattens an issue into problems, each at its id-pointer. */
@@ -131,20 +131,10 @@ const fromIssue = (
       if (m !== undefined) return void out.push(choice(idPointer(colls, doc, [...path, m.key], memo), m.got, m.choices))
       const [only, ...others] = issue.issues
       if (only !== undefined && others.length === 0) return fromIssue(only, path, doc, colls, out, memo)
-      return void out.push({
-        code: "wrong-value",
-        severity: "error",
-        at: at(),
-        message: `matches none of the ${issue.ast.types.length} kinds here`
-      })
+      return void out.push(error("wrong-value", at(), `matches none of the ${issue.ast.types.length} kinds here`))
     }
     case "MissingKey":
-      return void out.push({
-        code: "missing-field",
-        severity: "error",
-        at: at(),
-        message: `${String(path[path.length - 1])} is required`
-      })
+      return void out.push(error("missing-field", at(), `${String(path.at(-1))} is required`))
     case "UnexpectedKey": {
       const name = String(path[path.length - 1])
       const parent = Keys.valueAt(doc, path.slice(0, -1))
@@ -174,26 +164,20 @@ const fromIssue = (
       })
     }
     case "InvalidValue": {
-      const a: { readonly [key: string]: unknown } = issue.annotations ?? {}
-      const code = a["diagram/code"]
-      const fix = a["diagram/fix"]
-      const related = a["diagram/related"]
-      return void out.push({
-        code: isCode(code) ? code : "wrong-value",
-        severity: "error",
-        at: at(),
-        message: typeof a["message"] === "string" ? a["message"] : format(issue),
-        ...(isPatch(fix) ? { fix } : {}),
-        ...(isStrings(related) ? { related } : {})
-      })
+      const { "diagram/code": code, "diagram/fix": fix, "diagram/related": related, message }: Keys.Rec =
+        issue.annotations ?? {}
+      return void out.push(
+        error(isCode(code) ? code : "wrong-value", at(), typeof message === "string" ? message : format(issue), {
+          ...(isPatch(fix) ? { fix } : {}),
+          ...(isStrings(related) ? { related } : {})
+        })
+      )
     }
     default: {
       const ast = "ast" in issue ? issue.ast : undefined
       const choices = (ast === undefined ? undefined : literals(ast)) ?? []
       out.push(
-        choices.length > 0
-          ? choice(at(), Keys.valueAt(doc, path), choices)
-          : { code: "wrong-value", severity: "error", at: at(), message: format(issue) }
+        choices.length > 0 ? choice(at(), Keys.valueAt(doc, path), choices) : error("wrong-value", at(), format(issue))
       )
     }
   }
@@ -279,18 +263,18 @@ export const refProblems = (
         let n = 2
         while (taken.has(`${k}-${n}`)) n++
         taken.add(`${k}-${n}`)
-        out.push({
-          code: "duplicate-id",
-          severity: "error",
-          at: Keys.pointer([c.key, tokens[i] ?? i]),
-          message: `${c.key} ${k} is already used`,
-          fix: [{
-            op: "replace",
-            path: Keys.pointer([c.key, tokens[i] ?? i, c.id]),
-            value: `${k}-${n}`,
-            description: `renames the later ${k} to ${k}-${n}`
-          }]
-        })
+        const path = Keys.pointer([c.key, tokens[i] ?? i, c.id])
+        const rename = {
+          op: "replace" as const,
+          path,
+          value: `${k}-${n}`,
+          description: `renames the later ${k} to ${k}-${n}`
+        }
+        out.push(
+          error("duplicate-id", Keys.pointer([c.key, tokens[i] ?? i]), `${c.key} ${k} is already used`, {
+            fix: [rename]
+          })
+        )
       }
       seen.add(k)
     })
@@ -312,22 +296,16 @@ export const refProblems = (
         const there = Keys.pointer([site.from, tokens[i] ?? i, ...path])
         const gone = taking(tests, site.from, e, site, path)
         removals?.push([site.from, i, ...gone])
-        out.push({
-          code: "dangling-ref",
-          severity: "error",
-          at: there,
-          message: `${site.at.filter((t) => t !== "*").join(".")} names ${v}, which is no part of ${
-            site.to.join(" or ")
-          }`,
-          expected: candidates,
-          fix: near !== undefined
-            ? [{ op: "replace", path: there, value: near, description: `retargets ${v} to ${near}, the nearest id` }]
-            : [{
-              op: "remove",
-              path: Keys.pointer([site.from, tokens[i] ?? i, ...gone]),
-              description: gone.length === path.length ? `unsets the reference to ${v}` : `removes what must name ${v}`
-            }]
-        })
+        const field = site.at.filter((t) => t !== "*").join(".")
+        const fix: PlainPatch.Operation = near !== undefined
+          ? { op: "replace", path: there, value: near, description: `retargets ${v} to ${near}, the nearest id` }
+          : {
+            op: "remove",
+            path: Keys.pointer([site.from, tokens[i] ?? i, ...gone]),
+            description: gone.length === path.length ? `unsets the reference to ${v}` : `removes what must name ${v}`
+          }
+        const message = `${field} names ${v}, which is no part of ${site.to.join(" or ")}`
+        out.push(error("dangling-ref", there, message, { expected: candidates, fix: [fix] }))
       }
     })
   }
@@ -344,17 +322,11 @@ export const parts = (cat: Part.Catalog, doc: unknown): number =>
 export const tooLarge = (max: number, actual: number): Problem.DiagramError =>
   new Problem.DiagramError({ reason: new Problem.TooLarge({ limit: "parts", max, actual }) })
 
-const tooLargeProblem = (max: number, actual: number): Problem.Problem => ({
-  code: "too-large",
-  severity: "error",
-  at: "",
-  message: `the model has ${actual} parts, past the budget's ${max}`,
-  expected: max
-})
+const tooLargeProblem = (max: number, actual: number): Problem.Problem =>
+  error("too-large", "", `the model has ${actual} parts, past the budget's ${max}`, { expected: max })
 
 export const invalid = (problems: ReadonlyArray<Problem.Problem>): Problem.DiagramError => {
-  const [first = { code: "wrong-value", severity: "error", at: "", message: "the model did not decode" }, ...rest] =
-    problems
+  const [first = error("wrong-value", "", "the model did not decode"), ...rest] = problems
   return new Problem.DiagramError({ reason: new Problem.Invalid({ problems: [first, ...rest] }) })
 }
 

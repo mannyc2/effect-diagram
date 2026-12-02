@@ -22,27 +22,37 @@ import { YieldableError } from 'effect/Cause';
 const acyclic: (collection: string, field: string) => SchemaAST.Filter<unknown>;
 
 // @public (undocumented)
-type Any = Diagram_4<any, any>;
+type Any = Diagram_3<any, any>;
 
 // @public
-const apply: <M, E>(diagram: Diagram_3.Diagram<M, E>) => {
+const apply_2: <M, E>(diagram: Diagram_2.Diagram<M, E>) => {
     (patch: Patch_4): (model: M) => Result.Result<M, Problem_2.DiagramError>;
     (model: M, patch: Patch_4): Result.Result<M, Problem_2.DiagramError>;
 };
 
 // @public
-const applyUnknown: <M, E>(diagram: Diagram_3.Diagram<M, E>) => (input: unknown, patch: Patch_4, options?: {
+const applyUnknown: <M, E>(diagram: Diagram_2.Diagram<M, E>) => (input: unknown, patch: Patch_4, options?: {
     readonly budget?: Partial<Kernel_2.Limits> | undefined;
 }) => Result.Result<M, Problem_2.DiagramError>;
 
 // @public
-const arbitrary: <M, E>(diagram: Diagram_3.Diagram<M, E>) => Arbitrary.Arbitrary<M>;
+const arbitrary: <M, E>(diagram: Diagram_2.Diagram<M, E>) => Arbitrary.Arbitrary<M>;
 
 // @public
-const at: <M, E, K extends Collections<M>>(diagram: Diagram_3.Diagram<M, E>, collection: K, id: string) => Optic.Optional<M, ElementOf<M, K>>;
+const at: <M, E, K extends Collections<M>>(diagram: Diagram_2.Diagram<M, E>, collection: K, id: string) => Optic.Optional<M, ElementOf<M, K>>;
 
 // @public
 const best_2: <Out>(runs: ReadonlyArray<Plain.Run<Out>>, score: (out: Out) => number) => Plain.Run<Out>;
+
+// @public
+interface Block<M> {
+    // (undocumented)
+    readonly close: string;
+    readonly closed?: ((model: M, context: Context_3<M>) => M) | undefined;
+    readonly dividers?: ReadonlyArray<Pattern<M>> | undefined;
+    // (undocumented)
+    readonly open: Pattern<M>;
+}
 
 // @public
 interface Box {
@@ -75,12 +85,25 @@ interface Catalog {
 const catalog: (schema: Schema.Top) => Catalog;
 
 // @public
-const check: <M, E>(self: Diagram_4<M, E>) => (input: unknown, options?: {
+const check: <M, E>(self: Diagram_3<M, E>) => (input: unknown, options?: {
     readonly budget?: Partial<Kernel_2.Limits> | undefined;
 }) => Result.Result<M, Problem_2.DiagramError>;
 
 // @public
 type Code = "duplicate-id" | "dangling-ref" | "wrong-value" | "missing-field" | "unknown-field" | "cycle" | "too-large" | "syntax" | "unsupported" | "lossy" | "unhonored" | "unmet" | "clash" | "pin-against-flow" | "unknown-engine" | "form-changed" | "wrapped" | "too-narrow" | "text-floor" | "scrolls" | "omitted" | "overflow" | "moved-label" | "thinned-ticks" | "low-contrast" | "small-text" | "series-too-close" | "unknown-shape" | "unknown-marker" | "overlap" | "small-target";
+
+// @public
+interface Codec<M> {
+    // (undocumented)
+    readonly codec: Schema.Codec<M, string>;
+    // (undocumented)
+    readonly diagram: Diagram_2.Diagram<M, any>;
+    // (undocumented)
+    readonly keyword: string;
+}
+
+// @public
+const codec: <M, E>(diagram: Diagram_2.Diagram<M, E>, format: Format) => Schema.Codec<M, string>;
 
 // @public
 interface CodeInfo {
@@ -152,6 +175,50 @@ interface Context {
     readonly width: number | undefined;
 }
 
+// @public
+interface Context_3<M> {
+    readonly blocks: ReadonlyArray<Open<M>>;
+    readonly report: Report_2;
+    // (undocumented)
+    readonly span: Problem_2.Span;
+    readonly state: Record<string, unknown>;
+}
+
+// @public
+const corpus: <M>(codec: Mermaid_3.Codec<M>, examples: ReadonlyArray<{
+    readonly name: string;
+    readonly text: string;
+}>) => Effect.Effect<LawResult & {
+    readonly held: number;
+    readonly total: number;
+}>;
+
+// @public
+const csv: <M, E>(diagram: Diagram_2.Diagram<M, E>, options?: {
+    readonly columns?: Readonly<Record<string, string>> | undefined;
+}) => (text: string) => Result.Result<M, Problem_2.DiagramError>;
+
+declare namespace Data {
+    export {
+        Format,
+        codec,
+        detect,
+        csv
+    }
+}
+
+declare namespace Data_2 {
+    export {
+        Format,
+        codec,
+        detect,
+        csv
+    }
+}
+
+// @public
+const detect: (name: string | undefined, text: string) => Format;
+
 declare namespace Diagram {
     export {
         TypeId,
@@ -162,7 +229,7 @@ declare namespace Diagram {
         Drawable,
         Table,
         Members,
-        Diagram_4 as Diagram,
+        Diagram_3 as Diagram,
         Any,
         Options,
         make_3 as make,
@@ -173,7 +240,11 @@ declare namespace Diagram {
     }
 }
 
-declare namespace Diagram_2 {
+// @public
+interface Diagram_3<M, E = M> extends Schema.Codec<M, E>, Members<M> {
+}
+
+declare namespace Diagram_4 {
     export {
         TypeId,
         Context,
@@ -183,7 +254,7 @@ declare namespace Diagram_2 {
         Drawable,
         Table,
         Members,
-        Diagram_4 as Diagram,
+        Diagram_3 as Diagram,
         Any,
         Options,
         make_3 as make,
@@ -195,17 +266,13 @@ declare namespace Diagram_2 {
 }
 
 // @public
-interface Diagram_4<M, E = M> extends Schema.Codec<M, E>, Members<M> {
-}
-
-// @public
 class DiagramError extends /*#__PURE__*/ DiagramError_base {
     // (undocumented)
     readonly [ErrorReporter.ignore] = true;
 }
 
 // @public
-const diff: <M, E>(diagram: Diagram_3.Diagram<M, E>) => (before: M, after: M) => Patch_4;
+const diff: <M, E>(diagram: Diagram_2.Diagram<M, E>) => (before: M, after: M) => Patch_4;
 
 // @public
 const done_2: <Out>(value: Out) => Plain.Run<Out>;
@@ -231,7 +298,7 @@ interface Drawing<in M> {
 }
 
 // @public
-const drawTotal: <M, E>(diagram: Diagram_3.Diagram<M, E>, options?: LawOptions) => Effect.Effect<LawResult, never, Text_3.TextMetrics>;
+const drawTotal: <M, E>(diagram: Diagram_2.Diagram<M, E>, options?: LawOptions) => Effect.Effect<LawResult, never, Text_3.TextMetrics>;
 
 // @public
 type ElementOf<M, K extends keyof M> = NonNullable<M[K]> extends ReadonlyArray<infer A> ? A : never;
@@ -301,13 +368,71 @@ interface Form<in M> {
 }
 
 // @public (undocumented)
-const fromIdPointer: <M, E>(diagram: Diagram_3.Diagram<M, E>) => (model: M, pointer: string) => Option_2.Option<string>;
+type Format = "json" | "json5" | "jsonc" | "yaml" | "toml" | "lines";
+
+// @public (undocumented)
+const fromIdPointer: <M, E>(diagram: Diagram_2.Diagram<M, E>) => (model: M, pointer: string) => Option_2.Option<string>;
 
 // @public
 const fromKey: (key: string) => Option_2.Option<Ref>;
 
 // @public
-const fromPointer: <M, E>(diagram: Diagram_3.Diagram<M, E>) => (model: M, pointer: string) => Option_2.Option<Ref>;
+const fromPointer: <M, E>(diagram: Diagram_2.Diagram<M, E>) => (model: M, pointer: string) => Option_2.Option<Ref>;
+
+declare namespace Grammar {
+    export {
+        Report_2 as Report,
+        Slot,
+        Values,
+        Open,
+        Context_3 as Context,
+        Pattern,
+        Block,
+        Row,
+        Line,
+        Grammar_3 as Grammar,
+        make_4 as make,
+        read,
+        print_2 as print
+    }
+}
+
+declare namespace Grammar_2 {
+    export {
+        Report_2 as Report,
+        Slot,
+        Values,
+        Open,
+        Context_3 as Context,
+        Pattern,
+        Block,
+        Row,
+        Line,
+        Grammar_3 as Grammar,
+        make_4 as make,
+        read,
+        print_2 as print
+    }
+}
+
+// @public (undocumented)
+interface Grammar_3<M> {
+    readonly aliases?: ReadonlyArray<string> | undefined;
+    // (undocumented)
+    readonly blocks?: ReadonlyArray<Block<M>> | undefined;
+    // (undocumented)
+    readonly empty: () => M;
+    readonly finish?: ((model: M, context: Context_3<M>) => M) | undefined;
+    readonly ignoreCase?: boolean | undefined;
+    // (undocumented)
+    readonly keyword: string;
+    readonly lines?: ((text: string) => ReadonlyArray<Line>) | undefined;
+    // (undocumented)
+    readonly patterns: ReadonlyArray<Pattern<M>>;
+    readonly readFront?: ((model: M, path: string, value: unknown, report: Report_2) => M | undefined) | undefined;
+    readonly rows?: ((model: M, report: Report_2) => ReadonlyArray<Row<M>>) | undefined;
+    readonly writeFront?: ((model: M) => Readonly<Record<string, unknown>>) | undefined;
+}
 
 // @public
 interface Guide {
@@ -324,11 +449,14 @@ const Id: Schema.String;
 
 declare namespace index {
     export {
-        Diagram_2 as Diagram,
+        Data_2 as Data,
+        Diagram_4 as Diagram,
         Fit_3 as Fit,
+        Grammar_2 as Grammar,
         Kernel_3 as Kernel,
         Layout_3 as Layout,
         Look_4 as Look,
+        Mermaid_2 as Mermaid,
         Part_3 as Part,
         Patch_5 as Patch,
         Problem_4 as Problem,
@@ -342,7 +470,7 @@ class Invalid extends /*#__PURE__*/ Invalid_base {
 }
 
 // @public
-const invert: <M, E>(diagram: Diagram_3.Diagram<M, E>) => (before: M, patch: Patch_4) => Patch_4;
+const invert: <M, E>(diagram: Diagram_2.Diagram<M, E>) => (before: M, patch: Patch_4) => Patch_4;
 
 // @public (undocumented)
 const isDiagram: (u: unknown) => u is Any;
@@ -412,7 +540,7 @@ interface LawResult {
 }
 
 // @public
-const laws: <M, E>(diagram: Diagram_3.Diagram<M, E>, options?: LawOptions) => Effect.Effect<ReadonlyArray<LawResult>, never, Text_3.TextMetrics>;
+const laws: <M, E>(diagram: Diagram_2.Diagram<M, E>, options?: LawOptions) => Effect.Effect<ReadonlyArray<LawResult>, never, Text_3.TextMetrics>;
 
 declare namespace Layout {
     export {
@@ -437,6 +565,18 @@ interface Limits {
     readonly maxUnits?: number | undefined;
     // (undocumented)
     readonly sliceMs: number;
+}
+
+// @public
+interface Line {
+    // (undocumented)
+    readonly column?: number | undefined;
+    // (undocumented)
+    readonly endLine: number;
+    // (undocumented)
+    readonly line: number;
+    // (undocumented)
+    readonly text: string;
 }
 
 // @public
@@ -480,6 +620,12 @@ const make_3: {
 };
 
 // @public (undocumented)
+const make_4: <M>(grammar: Grammar_3<M>) => Grammar_3<M>;
+
+// @public
+const make_5: <M, E>(diagram: Diagram_2.Diagram<M, E>, grammar: Grammar_4.Grammar<M>) => Codec<M>;
+
+// @public (undocumented)
 const map_2: {
     <A, B>(f: (a: A) => B): (self: Plain.Run<A>) => Plain.Run<B>;
     <A, B>(self: Plain.Run<A>, f: (a: A) => B): Plain.Run<B>;
@@ -505,6 +651,36 @@ interface Members<M> extends Drawable<M> {
     readonly lint: ReadonlyArray<Lint<M>>;
     // (undocumented)
     readonly table: Table | undefined;
+}
+
+declare namespace Mermaid {
+    export {
+        Codec,
+        make_5 as make,
+        read_2 as read,
+        write
+    }
+}
+
+declare namespace Mermaid_2 {
+    export {
+        Codec,
+        make_5 as make,
+        read_2 as read,
+        write
+    }
+}
+
+// @public
+interface Open<M> {
+    // (undocumented)
+    readonly block: Block<M>;
+    // (undocumented)
+    readonly line: number;
+    // (undocumented)
+    readonly state: Record<string, unknown>;
+    // (undocumented)
+    readonly values: Values;
 }
 
 // @public
@@ -611,7 +787,7 @@ declare namespace Patch {
         empty,
         combine,
         ReducerConcat,
-        apply,
+        apply_2 as apply,
         applyUnknown,
         diff,
         invert,
@@ -648,7 +824,7 @@ declare namespace Patch_5 {
         empty,
         combine,
         ReducerConcat,
-        apply,
+        apply_2 as apply,
         applyUnknown,
         diff,
         invert,
@@ -659,7 +835,25 @@ declare namespace Patch_5 {
 }
 
 // @public
-const patchInverse: <M, E>(diagram: Diagram_3.Diagram<M, E>, options?: LawOptions) => Effect.Effect<LawResult>;
+const patchInverse: <M, E>(diagram: Diagram_2.Diagram<M, E>, options?: LawOptions) => Effect.Effect<LawResult>;
+
+// @public
+interface Pattern<M> {
+    // (undocumented)
+    readonly pattern: string;
+    // (undocumented)
+    readonly print?: ((model: M, report: Report_2) => ReadonlyArray<Values>) | undefined;
+    // (undocumented)
+    readonly read: (model: M, values: Values, context: Context_3<M>) => M;
+    // (undocumented)
+    readonly slots: Readonly<Record<string, Slot>>;
+}
+
+// @public
+const print_2: <M>(grammar: Grammar_3<M>) => (model: M) => {
+    readonly text: string;
+    readonly problems: ReadonlyArray<Problem_2.Problem>;
+};
 
 declare namespace Problem {
     export {
@@ -732,7 +926,7 @@ declare namespace Problem_4 {
 }
 
 // @public
-const problems: <M, E>(self: Diagram_4<M, E>) => (input: unknown, options?: {
+const problems: <M, E>(self: Diagram_3<M, E>) => (input: unknown, options?: {
     readonly budget?: Partial<Kernel_2.Limits> | undefined;
 }) => ReadonlyArray<Problem_2.Problem>;
 
@@ -749,6 +943,21 @@ type Progress<Out> = {
 
 // @public
 const progress: <Out>(run: Plain.Run<Out>, name: string) => Stream.Stream<Progress<Out>, Problem_2.DiagramError>;
+
+// @public
+const read: <M>(grammar: Grammar_3<M>) => (text: string) => {
+    readonly model: M;
+    readonly problems: ReadonlyArray<Problem_2.Problem>;
+};
+
+// @public
+const read_2: (codecs: ReadonlyArray<Codec<any>>) => (text: string, options?: {
+    readonly budget?: Partial<Kernel_2.Limits> | undefined;
+}) => Result.Result<{
+    readonly type: string;
+    readonly model: unknown;
+    readonly problems: ReadonlyArray<Problem_2.Problem>;
+}, Problem_2.DiagramError>;
 
 // @public
 const ReducerConcat: Reducer.Reducer<Patch_4>;
@@ -791,19 +1000,32 @@ interface RefSite {
 }
 
 // @public
-const remove: <M, E>(diagram: Diagram_3.Diagram<M, E>) => (model: M, part: Part_2.Ref) => Patch_4;
+const remove: <M, E>(diagram: Diagram_2.Diagram<M, E>) => (model: M, part: Part_2.Ref) => Patch_4;
 
 // @public
-const rename: <M, E>(diagram: Diagram_3.Diagram<M, E>) => (model: M, part: Part_2.Ref, id: string) => Patch_4;
+const rename: <M, E>(diagram: Diagram_2.Diagram<M, E>) => (model: M, part: Part_2.Ref, id: string) => Patch_4;
 
 // @public
-const resolve: <M, E>(diagram: Diagram_3.Diagram<M, E>) => (model: M, patch: Patch_4) => Result.Result<Patch_4, Problem_2.DiagramError>;
+type Report_2 = (problem: Problem_2.Problem) => void;
+
+// @public
+const resolve: <M, E>(diagram: Diagram_2.Diagram<M, E>) => (model: M, patch: Patch_4) => Result.Result<Patch_4, Problem_2.DiagramError>;
 
 // @public
 type Role = "node" | "edge" | "group" | "item" | "note";
 
 // @public
 const roundTrip: <M>(codec: Schema.Codec<M, string>, models: Arbitrary.Arbitrary<M>, options?: LawOptions) => Effect.Effect<LawResult>;
+
+// @public
+interface Row<M> {
+    // (undocumented)
+    readonly children?: ReadonlyArray<Row<M>> | undefined;
+    // (undocumented)
+    readonly pattern: Pattern<M>;
+    // (undocumented)
+    readonly values: Values;
+}
 
 // @public
 interface Run {
@@ -833,7 +1055,7 @@ interface Run_2<Out> {
 const runSync: <Out>(run: Plain.Run<Out>, limits?: Partial<Plain.Limits>) => Result.Result<Out, Problem_2.Problem>;
 
 // @public
-const salvage: <M, E>(self: Diagram_4<M, E>) => (input: unknown, options?: {
+const salvage: <M, E>(self: Diagram_3<M, E>) => (input: unknown, options?: {
     readonly budget?: Partial<Kernel_2.Limits> | undefined;
 }) => {
     readonly model: M;
@@ -889,7 +1111,7 @@ const Select: Schema.Struct<{
 type Select = typeof Select.Type;
 
 // @public
-const select: <M, E>(diagram: Diagram_3.Diagram<M, E>) => (model: M, selector: Select) => ReadonlyArray<Ref>;
+const select: <M, E>(diagram: Diagram_2.Diagram<M, E>) => (model: M, selector: Select) => ReadonlyArray<Ref>;
 
 // @public
 interface Settings {
@@ -903,6 +1125,23 @@ const Severity: Schema.Literals<readonly ["error", "warning", "info"]>;
 
 // @public (undocumented)
 type Severity = typeof Severity.Type;
+
+// @public
+type Slot = {
+    readonly _tag: "Id";
+} | {
+    readonly _tag: "Label";
+} | {
+    readonly _tag: "Number";
+} | {
+    readonly _tag: "Date";
+    readonly format?: string | undefined;
+} | {
+    readonly _tag: "Word";
+    readonly of: ReadonlyArray<string>;
+} | {
+    readonly _tag: "Rest";
+};
 
 // @public
 const Span: Schema.Struct<{
@@ -941,7 +1180,8 @@ declare namespace testing {
         drawTotal,
         roundTrip,
         patchInverse,
-        laws
+        laws,
+        corpus
     }
 }
 
@@ -972,7 +1212,7 @@ class TextMetrics_2 extends /*#__PURE__*/ TextMetrics_base {
 }
 
 // @public
-const toIdPointer: <M, E>(diagram: Diagram_3.Diagram<M, E>) => (model: M, pointer: string) => string;
+const toIdPointer: <M, E>(diagram: Diagram_2.Diagram<M, E>) => (model: M, pointer: string) => string;
 
 // @public
 class TooLarge extends /*#__PURE__*/ TooLarge_base {
@@ -987,6 +1227,15 @@ type TypeId = typeof TypeId;
 // @public
 class Unreadable extends /*#__PURE__*/ Unreadable_base {
 }
+
+// @public
+type Values = Readonly<Record<string, unknown>>;
+
+// @public
+const write: <M>(codec: Codec<M>) => (model: M) => {
+    readonly text: string;
+    readonly problems: ReadonlyArray<Problem_2.Problem>;
+};
 
 // (No @packageDocumentation comment for this package)
 

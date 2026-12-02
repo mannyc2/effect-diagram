@@ -30,6 +30,11 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./Data": {
+      "@effect-diagram/source": "./src/Data.ts",
+      "types": "./dist/Data.d.ts",
+      "default": "./dist/Data.js"
+    },
     "./Diagram": {
       "@effect-diagram/source": "./src/Diagram.ts",
       "types": "./dist/Diagram.d.ts",
@@ -39,6 +44,11 @@
       "@effect-diagram/source": "./src/Fit.ts",
       "types": "./dist/Fit.d.ts",
       "default": "./dist/Fit.js"
+    },
+    "./Grammar": {
+      "@effect-diagram/source": "./src/Grammar.ts",
+      "types": "./dist/Grammar.d.ts",
+      "default": "./dist/Grammar.js"
     },
     "./Kernel": {
       "@effect-diagram/source": "./src/Kernel.ts",
@@ -54,6 +64,11 @@
       "@effect-diagram/source": "./src/Look.ts",
       "types": "./dist/Look.d.ts",
       "default": "./dist/Look.js"
+    },
+    "./Mermaid": {
+      "@effect-diagram/source": "./src/Mermaid.ts",
+      "types": "./dist/Mermaid.d.ts",
+      "default": "./dist/Mermaid.js"
     },
     "./Part": {
       "@effect-diagram/source": "./src/Part.ts",

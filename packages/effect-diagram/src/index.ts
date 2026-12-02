@@ -9,11 +9,14 @@
  *
  * @since 1.0.0
  */
+export * as Data from "./Data.ts"
 export * as Diagram from "./Diagram.ts"
 export * as Fit from "./Fit.ts"
+export * as Grammar from "./Grammar.ts"
 export * as Kernel from "./Kernel.ts"
 export * as Layout from "./Layout.ts"
 export * as Look from "./Look.ts"
+export * as Mermaid from "./Mermaid.ts"
 export * as Part from "./Part.ts"
 export * as Patch from "./Patch.ts"
 export * as Problem from "./Problem.ts"

@@ -120,7 +120,7 @@
   "basis": "today's budget kept: no spike ran the stress graphs"
  },
  "drag": {
-  "note": "A drag in Bun on the hundred-node graph: a start (the press resolved, zones built) and a step (one move) as medians; the start's p95 over 200 fresh presses per part after 10 warm (s1's p95.ts, ported in step 1); a frame (step plus any preview layout) at p95 and at worst. The yardstick's own drag figure is the upper median of 3 presses.",
+  "note": "U-drag-algebra (s5): a drag in Bun on the yardstick's hundred-node chain. `start` is the first feedback: the press (the grab, the catalog's spec with a guess per state, the drag's memory, the first match), nothing drawn; `startP95` over 200 fresh presses per part after 10 warm. `step` is one pointer move (the glide, the match, adopting landed targets); a frame is a step plus composing what it shows from renders already made, at p95 and at worst; a frame never draws. `at500`: the same on a 500-node chain. `behind`, what runs behind the pointer (spike/background.ts: Drag.start under a setTimeout ticker; the engine's order with the pointer still; the heap after a full collection): `stretchMs` the longest wait between frames while every state renders, at 100 nodes and (`stretchMsAt500`) at 500; `nearReadyMs` the render work until the 8 states whose rendered targets are nearest the pointer are drawn; `allReadyMs` until every state is; `heldKB` what one drag holds with every state drawn. The yardstick's own drag figure is the upper median of 9 fresh presses (3 in --quick).",
   "start": 1,
   "startP95": 2,
   "step": 0.05,
@@ -128,28 +128,63 @@
   "worstFrame": 5,
   "presses": 200,
   "rounds": 5,
-  "kind": "measured",
-  "from": "s1 ab-drag3 at c779a299 (5 interleaved rounds of 200 presses per part): start p50 node 0.081 ms, line 0.107 (today 8.386, 25.679); p95 0.153 / 0.135 (today 10.033 / 28.247); step p95 0.001 / 0.002; frame p95 0.689 / 0.541 (today 0.761 / 0.004, since s1 lays a drop out when the pointer picks it); worst frame 4.150 / 2.176 (today 5.556 / 0.579). The yardstick's quick start, an upper median of 3 presses: 0.248 / 0.240 (today 11.618 / 27.381). Today's budget start 50 ms, step 2 ms"
+  "at500": {
+   "start": 2,
+   "startP95": 2,
+   "step": 0.1,
+   "frameP95": 1,
+   "worstFrame": 16
+  },
+  "behind": {
+   "stretchMs": 16,
+   "stretchMsAt500": 16,
+   "nearReadyMs": 100,
+   "allReadyMs": 500,
+   "heldKB": 14180
+  },
+  "kind": "measured, with two targets (behind.stretchMsAt500, behind.nearReadyMs)",
+  "kinds": {
+   "start": "measured",
+   "startP95": "measured",
+   "step": "measured",
+   "frameP95": "measured",
+   "worstFrame": "measured",
+   "at500": "measured",
+   "behind.stretchMs": "measured",
+   "behind.stretchMsAt500": "target",
+   "behind.nearReadyMs": "target",
+   "behind.allReadyMs": "measured",
+   "behind.heldKB": "measured"
+  },
+  "from": "s5 (spike/s5-drag-algebra ee50f9d7), one sitting on 2026-12-02 at load 3.00-3.86, by `DRAG_MODEL=chain DRAG_NODES=<n> bun bench/measure.ts --worktree . --probe bench/probes/drag-algebra.ts --config bench/configs/rewrite.json --only drag --out <file>` and `bun spike/background.ts <n> chain node|line` from the spike. 100 nodes, a node / a line: 199 / 100 states; start 0.227 / 0.127 ms, p95 0.194 / 0.115; step 0.0138 / 0.0066; frame p95 0.0246 / 0.0197; worst 2.55 / 0.05. 500 nodes: 999 / 500 states; start 1.023 / 0.447, p95 0.822 / 0.429; step 0.0525 / 0.0246; frame p95 0.095 / 0.058; worst 6.13 / 0.08 (9.88 / 10.47 in the first sitting, at 7cbf2f91, load 5.11). Groups in groups (DRAG_MODEL=nested): 20 / 109 states at 100 nodes, 56 / 545 at 500 (drawn on the rail), start at most 0.507 ms. Behind, 100 nodes: a render p50 1.66 / 1.72 ms; the longest wait 5.57 / 3.93 ms (200: 11.7; 300: 19.3; 500: 28.5 / 29.8; 500 in groups, rail: 41.0); the 8 nearest after 362 / 176 of 428 / 206 ms of render work (500: 5,662 / 2,862 of 6,929 / 3,467); held 12,886 / 10,230 kB (500: 115,114 / 80,403). The first sitting at 7cbf2f91 (load 2.26-5.42) agrees within noise (start at 100 nodes 0.220 / 0.116). s1's zones, which these rows measured before: start p50 0.081 / 0.107 ms, frame p95 0.689 / 0.541 (`before`)",
+  "before": {
+   "start": 1,
+   "startP95": 2,
+   "step": 0.05,
+   "frameP95": 1,
+   "worstFrame": 5,
+   "from": "s1 ab-drag3 at c779a299 (5 interleaved rounds of 200 presses per part): start p50 node 0.081 ms, line 0.107 (today 8.386, 25.679); p95 0.153 / 0.135 (today 10.033 / 28.247); step p95 0.001 / 0.002; frame p95 0.689 / 0.541 (today 0.761 / 0.004, since s1 lays a drop out when the pointer picks it); worst frame 4.150 / 2.176 (today 5.556 / 0.579). The yardstick's quick start, an upper median of 3 presses: 0.248 / 0.240 (today 11.618 / 27.381). Today's budget start 50 ms, step 2 ms"
+  }
  },
  "heap": {
   "note": "Heap growth in kB, read after a collection, per the yardstick's counts: 1000 diagrams, 1000 measures, 100 drags. `kB` is today's method, one pass from a cold process; `steadyKB` is the second pass, which leaves warm-up out (s0 RESULTS section 1: measures 371.8, 40.5, -61.2 kB on three passes).",
   "kB": {
    "diagrams": 470,
    "measures": 450,
-   "drags": 1200
+   "drags": 2120
   },
   "steadyKB": {
    "diagrams": 100,
    "measures": 100,
    "drags": 100
   },
-  "kind": "measured for diagrams and measures, estimated for drags",
+  "kind": "measured",
   "kinds": {
    "diagrams": "measured",
    "measures": "measured",
-   "drags": "estimated"
+   "drags": "measured"
   },
-  "from": "first pass, the yardstick's heap rows (measure.json): diagrams s0 345.7, s2 285.5, s3 423.7 kB per 1000 (today 759-917); measures s0 408.6, s2 88.5, s3 199.5 per 1000 (today 74.8-77.8: the new code fills its tables on the first pass); each budget is the largest plus 10%. Steady: 2.5-25.7, and s0's measures 40.5 / -61.2 on later passes. Drags: today 1,112 kB per 100; no spike measured drag heap (s0 has no drag, s2's and s3's probe drags do nothing, s1 ran the quick mode), so the drags row (1,200) is today's figure, estimated, until step 10 measures it. Today's budgets 2000 / 300 / 2500"
+  "from": "first pass, the yardstick's heap rows (measure.json): diagrams s0 345.7, s2 285.5, s3 423.7 kB per 1000 (today 759-917); measures s0 408.6, s2 88.5, s3 199.5 per 1000 (today 74.8-77.8: the new code fills its tables on the first pass); each budget is the largest plus 10%. Steady: 2.5-25.7, and s0's measures 40.5 / -61.2 on later passes. Drags: today 1,112 kB per 100; no spike measured drag heap (s0 has no drag, s2's and s3's probe drags do nothing, s1 ran the quick mode), so the drags row (1,200) is today's figure, estimated, until step 10 measures it. Today's budgets 2000 / 300 / 2500 Drags under U-drag-algebra (s5 ee50f9d7): 1,920.3 kB per 100 through Drag.start's engine, its renderer fiber running between moves and each drop kept, by `bun bench/measure.ts --worktree . --probe bench/probes/drag-algebra.ts --config bench/configs/rewrite.json --only heap --out <file>` (load 3.58; 1,935.7 at 7cbf2f91, load 5.42), so the row is 2,120 (FRICTION.md); read in three passes in one process (the design lane's heap-passes.ts): 1,992.1, 470.9 and -11.8 kB, so a drag retains nothing once the code is warm. steadyKB.drags stays estimated: the yardstick has no second pass."
  },
  "types": {
   "note": "What the 50-node Diagram.make adds to tsc's total time, as the difference of medians.",
@@ -1324,7 +1359,7 @@
  "lines": {
   "note": "Code lines (loc.py: no blanks, no comments). The package total is the sum of the rows; a type may run up to 25% over its row while its family's sum holds.",
   "package": {
-   "budget": 39880,
+   "budget": 41640,
    "point": 36311,
    "band": [
     25054,
@@ -1634,8 +1669,8 @@
     "kind": "measured 360 + estimated 160 (100-300)"
    },
    "10 Drag and Board": {
-    "budget": 1240,
-    "kind": "measured 677 + estimated 450 (356-584)"
+    "budget": 3000,
+    "kind": "measured 2,099 (s5 drag algebra 1,755: Drag 278, internal/drag 785, internal/dragGen 339, testing/drag 351, testing/index 2; s1 board 344) + estimated 620 (456-884): board 283, drag's two motion features 167, what the declarations promise beyond s5 170 (U-drag-algebra)"
    },
    "11 Png, Agent, Cli": {
     "budget": 1380,

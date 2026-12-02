@@ -110,6 +110,8 @@ dist/types/treeview/draw.d.ts
 dist/types/treeview/draw.js
 dist/types/treeview/index.d.ts
 dist/types/treeview/index.js
+dist/types/treeview/mermaid.d.ts
+dist/types/treeview/mermaid.js
 dist/types/treeview/model.d.ts
 dist/types/treeview/model.js
 fonts/OFL.txt

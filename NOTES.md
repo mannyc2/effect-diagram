@@ -509,6 +509,23 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   (`$S/parity-mindmap.ts`). Widths 390/768/1440 (`$S/draw-all.ts`): 0 wider than room, 0 overlaps; `down` at 390
   and 768 on the docs example (two-sided needs 1,013 px), `two-sided` at 1440. `bun bench/audit/audit.ts --corpus
   mindmap`: clean 13/13 at each width, 0 contrast failures, 0 overflow.
+- Tree view: entries are a flat collection with `parent` (acyclic), `kind` (absent, a file), `icon`, `class` and
+  `note`. One form, `rows`: the kit on the tree engine's outline (spacing 3 and 20, laid out once), each entry its
+  words with no outline, a guide from each directory down to its entries, directories at weight 600 and a
+  `highlight` entry in the accent tint by built-in look rules (a pill, where today tints the whole row), notes muted
+  in a column after the widest name. Guides are keyed `lines/<id>` and report as the entry they lead to. Icons are
+  kept, not drawn (`omitted`, info), where today draws a folder or file glyph or the page's icon.
+- Tree view, reading: the indented form and the box-drawing form (`├──`, `└──`, `│`, as Mermaid rewrites it: four
+  spaces a level, the level by the first branch's column); a name bare or quoted, a closing slash for a directory,
+  `:::class`, `icon(...)` (`icon(none)` is none) and `## note`; `title`, `accTitle:` and `accDescr:` before the first
+  entry, which today reads and drops. Ids are the name made a part id, a repeat `_2`, the name kept when it
+  differs, where today keys an entry by its path of names. The front matter's icon settings (`showIcons`,
+  `defaultIconPack`, `filenameIcons`, `extensionIcons`) are said `lossy`: today works them into each entry's icon,
+  which nothing here draws; the corpus's three such inputs (#5, #6, #8) are its only part differences from today's
+  (10 of 13 equal, `$S/parity-treeview.ts`). An `icon(...)` is kept as written, where today prefixes a bare name
+  with the default pack. The corpus 13/13 reads, writes and reads back equal. Widths (`$S/draw-all.ts`): every input
+  in `rows` at 390, 768 and 1440 with no scaling, 0 wider than room, 0 overlaps; the audit clean at each width, 0
+  contrast failures.
 
 ## Step 9: Motion
 

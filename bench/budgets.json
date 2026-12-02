@@ -1102,27 +1102,35 @@
    },
    "./types/treeview": {
     "file": "src/types/treeview/index.ts",
-    "budget": 60500,
+    "budget": 38300,
     "kind": "estimated",
-    "basis": "family trees: the largest spiked index entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+    "basis": "family trees: the largest spiked index entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%",
+    "measured": 34818,
+    "measuredAt": "step 8d, bun bench/gates/bytes.ts on the treeView commit: the lower of the ceiling (60,500) and 34,818 plus 10% is 38,300"
    },
    "./types/treeview/draw": {
     "file": "src/types/treeview/draw.ts",
-    "budget": 48200,
+    "budget": 34400,
     "kind": "estimated",
-    "basis": "family trees: the largest spiked /draw entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+    "basis": "family trees: the largest spiked /draw entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%",
+    "measured": 31247,
+    "measuredAt": "step 8d, bun bench/gates/bytes.ts on the treeView commit: the lower of the ceiling (48,200) and 31,247 plus 10% is 34,400"
    },
    "./types/treeview/mermaid": {
     "file": "src/types/treeview/mermaid.ts",
-    "budget": 52700,
+    "budget": 48400,
     "kind": "estimated",
-    "basis": "family trees: the largest spiked /mermaid entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+    "basis": "family trees: the largest spiked /mermaid entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%",
+    "measured": 43949,
+    "measuredAt": "step 8d, bun bench/gates/bytes.ts on the treeView commit: the lower of the ceiling (52,700) and 43,949 plus 10% is 48,400"
    },
    "./types/treeview/model": {
     "file": "src/types/treeview/model.ts",
-    "budget": 18500,
+    "budget": 3100,
     "kind": "estimated",
-    "basis": "family trees: the largest spiked /model entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+    "basis": "family trees: the largest spiked /model entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%",
+    "measured": 2748,
+    "measuredAt": "step 8d, bun bench/gates/bytes.ts on the treeView commit: the lower of the ceiling (18,500) and 2,748 plus 10% is 3,100"
    },
    "./types/usecase": {
     "file": "src/types/usecase/index.ts",

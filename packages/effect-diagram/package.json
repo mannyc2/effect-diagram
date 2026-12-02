@@ -155,6 +155,26 @@
       "types": "./dist/types/mindmap/model.d.ts",
       "default": "./dist/types/mindmap/model.js"
     },
+    "./types/treeview": {
+      "@effect-diagram/source": "./src/types/treeview/index.ts",
+      "types": "./dist/types/treeview/index.d.ts",
+      "default": "./dist/types/treeview/index.js"
+    },
+    "./types/treeview/draw": {
+      "@effect-diagram/source": "./src/types/treeview/draw.ts",
+      "types": "./dist/types/treeview/draw.d.ts",
+      "default": "./dist/types/treeview/draw.js"
+    },
+    "./types/treeview/mermaid": {
+      "@effect-diagram/source": "./src/types/treeview/mermaid.ts",
+      "types": "./dist/types/treeview/mermaid.d.ts",
+      "default": "./dist/types/treeview/mermaid.js"
+    },
+    "./types/treeview/model": {
+      "@effect-diagram/source": "./src/types/treeview/model.ts",
+      "types": "./dist/types/treeview/model.d.ts",
+      "default": "./dist/types/treeview/model.js"
+    },
     "./fonts/geist": {
       "@effect-diagram/source": "./src/fonts/geist.ts",
       "types": "./dist/fonts/geist.d.ts",

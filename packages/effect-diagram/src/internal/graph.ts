@@ -396,23 +396,34 @@ const prepare = (spec: Spec, context: Diagram.Context) => {
     rules,
     form: undefined
   }
+  const margin = room !== undefined && room < 480 ? m.space.margin.narrow : m.space.margin.wide / 2
+  const t = m.type.title
+  const titleFont = { ...m.font, size: t.size, lineHeight: t.line / t.size, weight: t.weight }
+  const title = spec.title === undefined || spec.title === ""
+    ? undefined
+    : measure(spec.title, titleFont, Math.max(wrap, (room ?? 800) - 2 * margin))
+  const top = margin + (title === undefined ? 0 : title.height + 12)
   const picked = Compose.pick(context.engines, settings, context.engines[0] ?? Compose.layered)
   const spacing = { node: settings.spacing?.node ?? 24, rank: settings.spacing?.rank ?? 48, edge: 12 }
   // dprint-ignore
-  return { spec, look, m, room, settings, rail, tb, wrap, measure, unit, problems, say, nodes, edges, groups, numbered, edgeFont, nudges, graph, picked, spacing }
+  return { spec, look, m, room, settings, rail, tb, wrap, measure, unit, problems, say, nodes, edges, groups, numbered, edgeFont, nudges, graph, picked, spacing, margin, titleFont, title, top }
 }
 type Prep = ReturnType<typeof prepare>
 
-/** The engine's places, nudged, with repeated pairs bowed apart and line ends clipped to non-rectangular outlines. */
+/**
+ * The engine's places from the margin and below the title, nudged, with repeated pairs bowed apart and line ends
+ * clipped to non-rectangular outlines.
+ */
 const place = (p: Prep, placed: Layout.Placed) => {
-  const { nodes, edges, groups, unit } = p
-  const x = Float64Array.from(placed.x)
-  const y = Float64Array.from(placed.y)
-  const labels = Float64Array.from(placed.labels ?? [])
+  const { nodes, edges, groups, unit, margin: ox, top: oy } = p
+  const shift = (q: number, i: number) => q + (i % 2 === 0 ? ox : oy)
+  const x = Float64Array.from(placed.x, (q) => q + ox)
+  const y = Float64Array.from(placed.y, (q) => q + oy)
+  const labels = Float64Array.from(placed.labels ?? [], shift)
   const index = new Map(nodes.map((n, i) => [n.key, i] as const))
   const gIndex = new Map(groups.map((g, i) => [g.key, i] as const))
   const routes = placed.routes.map((r, k) =>
-    restyle(r, p.settings.routes ?? p.m.curve, edges[k]?.from === edges[k]?.to || p.tb)
+    restyle(r.map(shift), p.settings.routes ?? p.m.curve, edges[k]?.from === edges[k]?.to || p.tb)
   )
   // Nudge, in em, after layout (no engine applies it): nodes move with their lines' ends, labels move alone.
   const moveEnd = (r: Array<number>, js: ReadonlyArray<number>, dx: number, dy: number) => {
@@ -446,7 +457,7 @@ const place = (p: Prep, placed: Layout.Placed) => {
     if (i !== undefined && n !== undefined) return [v(x, i) - n.w / 2, v(y, i) - n.h / 2, n.w, n.h]
     const g = gIndex.get(key)
     const G = placed.groups
-    return g === undefined ? undefined : [v(G, g * 4), v(G, g * 4 + 1), v(G, g * 4 + 2), v(G, g * 4 + 3)]
+    return g === undefined ? undefined : [v(G, g * 4) + ox, v(G, g * 4 + 1) + oy, v(G, g * 4 + 2), v(G, g * 4 + 3)]
   }
   // A repeated pair bows aside so each line shows, and gets its own label place.
   // Only a line the engine laid over an earlier one of its pair (straight-line engines) moves.
@@ -661,23 +672,19 @@ const placeLabels = (p: Prep, at: Placed, c: Canvas) => {
   })
 }
 
-/** The frame: everything shifted to the margin, the title above, the notes below; points and problems. */
+/** The frame: the title above, the notes below, points and problems; a mark past the margin shifts everything. */
 const frame = (p: Prep, at: Placed, c: Canvas): Scene.Scene => {
-  const { m, room, spec, wrap, measure } = p
+  const { room, spec, wrap, measure, margin, titleFont, title, top } = p
   const placed = at.placed
   const all = [...c.marks, ...c.late]
-  const bounds = Scenes.bounds(all)
-  const margin = room !== undefined && room < 480 ? m.space.margin.narrow : m.space.margin.wide / 2
-  const t = m.type.title
-  const titleFont = { ...m.font, size: t.size, lineHeight: t.line / t.size, weight: t.weight }
-  const title = spec.title === undefined || spec.title === ""
-    ? undefined
-    : measure(spec.title, titleFont, Math.max(wrap, (room ?? 800) - 2 * margin))
-  const top = margin + (title === undefined ? 0 : title.height + 12)
-  const [dx, dy] = [margin - Math.min(0, bounds.x), top - Math.min(0, bounds.y)]
-  let width = Math.max(placed.width, bounds.x + bounds.width) + dx + margin
-  let bottom = Math.max(placed.height, bounds.y + bounds.height) + dy
-  const out: Array<Scene.Mark> = [...Scenes.translate({ ...Scenes.empty(0, 0), marks: all }, { x: dx, y: dy }).marks]
+  // Painted from the margin: only a mark the engine's box does not hold (a loop, a head, a label) moves the rest.
+  const bounds = all.length === 0 ? { x: margin, y: top, width: 0, height: 0 } : Scenes.bounds(all)
+  const [dx, dy] = [Math.max(0, margin - bounds.x), Math.max(0, top - bounds.y)]
+  let width = Math.max(placed.width + margin, bounds.x + bounds.width) + dx + margin
+  let bottom = Math.max(placed.height + top, bounds.y + bounds.height) + dy
+  const out = dx === 0 && dy === 0
+    ? all
+    : [...Scenes.translate({ ...Scenes.empty(0, 0), marks: all }, { x: dx, y: dy }).marks]
   if (title !== undefined) {
     out.unshift({
       ...textAt("title", "", title, titleFont, margin, margin),

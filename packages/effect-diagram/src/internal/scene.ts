@@ -591,16 +591,8 @@ const move = (m: Mark, dx: number, dy: number): Mark => {
   switch (m._tag) {
     case "Ellipse":
       return { ...m, cx: m.cx + dx, cy: m.cy + dy }
-    case "Path": {
-      // The flattened outline, if known, moves with it rather than being flattened again.
-      const shift = (p: ReadonlyArray<number>) => p.map((v, i) => v + (i % 2 === 0 ? dx : dy))
-      const out = { ...m, outline: { ...m.outline, points: shift(m.outline.points) } }
-      const k = flats.get(m)
-      if (k !== undefined) {
-        flats.set(out, { ...k, points: shift(k.points), box: { ...k.box, x: k.box.x + dx, y: k.box.y + dy } })
-      }
-      return out
-    }
+    case "Path":
+      return { ...m, outline: { ...m.outline, points: m.outline.points.map((v, i) => v + (i % 2 === 0 ? dx : dy)) } }
     default:
       return { ...m, x: m.x + dx, y: m.y + dy }
   }

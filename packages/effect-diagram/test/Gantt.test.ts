@@ -202,10 +202,10 @@ describe("Gantt checks", () => {
         { id: "tset", name: "T2", after: ["tsetx"], duration: "1d" }
       ]
     })
-    expect(problems.filter((p) => p.code === "dangling-ref").map((p) => [p.at, p.fix?.[0]?.op, p.fix?.[0]?.value]))
+    expect(problems.filter((p) => p.code === "dangling-ref").map((p) => [p.at, p.fix?.[0]]))
       .toEqual([
-        ["/tasks/test/after/0", "replace", "build"],
-        ["/tasks/tset/after/0", "replace", "test"]
+        ["/tasks/test/after/0", expect.objectContaining({ op: "replace", value: "build" })],
+        ["/tasks/tset/after/0", expect.objectContaining({ op: "replace", value: "test" })]
       ])
   })
 

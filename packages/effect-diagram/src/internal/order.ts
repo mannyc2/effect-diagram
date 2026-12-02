@@ -38,6 +38,26 @@ export const fontOf = (m: Look.Metrics, step: keyof Look.Metrics["type"], weight
 /** The height of `lines` lines of `font`. */
 export const lineHeight = (font: Text.Font, lines = 1): number => font.size * (font.lineHeight ?? 1.4) * lines
 
+/** Measures `text` in `font`, wrapped at `maxWidth` when given. */
+export const measurer = (measure: Text.Measure) => (text: string, font: Text.Font, maxWidth?: number): Measured => ({
+  box: measure(maxWidth === undefined ? { text, font } : { text, font, maxWidth }),
+  font
+})
+
+/** The title at the top left, wrapped to the room and pushed to `marks`, and the y under it (the margin if none). */
+export const heading = (
+  measure: ReturnType<typeof measurer>,
+  m: Look.Metrics,
+  title: string | undefined,
+  [margin, room]: readonly [number, number | undefined],
+  marks: Array<Scene.Mark>
+): readonly [Measured | undefined, number] => {
+  if (title === undefined || title === "") return [undefined, margin]
+  const t = measure(title, fontOf(m, "title"), room === undefined ? undefined : Math.max(1, room - 2 * margin))
+  marks.push(text("title", undefined, "title", t, [margin, margin]))
+  return [t, margin + t.box.height + 4 * m.space.grid]
+}
+
 /** A text mark from a measured label, its first line's top at `top`. */
 export const text = (
   id: string,
@@ -245,6 +265,22 @@ export const titles = <
     return { ...m, description: block?.join("\n") ?? t.replace(/^:\s*/, "") }
   }
 }]
+
+/** A writer's front matter: the title, the description, `config` if any, the layout less a direction its header holds. */
+export const front = (
+  m: { readonly title?: string; readonly description?: string; readonly layout?: Layout.Settings },
+  header: ReadonlyArray<string>,
+  config?: Readonly<Record<string, unknown>>
+): Record<string, unknown> => {
+  const { direction, ...rest } = m.layout ?? {}
+  const layout = direction !== undefined && header.includes(direction) ? rest : (m.layout ?? {})
+  return {
+    ...(m.title === undefined ? {} : { title: m.title }),
+    ...(m.description === undefined ? {} : { description: m.description }),
+    ...(config === undefined ? {} : { config }),
+    layout: Object.keys(layout).length === 0 ? undefined : layout
+  }
+}
 
 /** The scene a drawing returns: the pipeline fits, repaints and lints it. */
 export const scene = (

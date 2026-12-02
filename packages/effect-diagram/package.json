@@ -195,6 +195,26 @@
       "types": "./dist/types/gitgraph/model.d.ts",
       "default": "./dist/types/gitgraph/model.js"
     },
+    "./types/timeline": {
+      "@effect-diagram/source": "./src/types/timeline/index.ts",
+      "types": "./dist/types/timeline/index.d.ts",
+      "default": "./dist/types/timeline/index.js"
+    },
+    "./types/timeline/draw": {
+      "@effect-diagram/source": "./src/types/timeline/draw.ts",
+      "types": "./dist/types/timeline/draw.d.ts",
+      "default": "./dist/types/timeline/draw.js"
+    },
+    "./types/timeline/mermaid": {
+      "@effect-diagram/source": "./src/types/timeline/mermaid.ts",
+      "types": "./dist/types/timeline/mermaid.d.ts",
+      "default": "./dist/types/timeline/mermaid.js"
+    },
+    "./types/timeline/model": {
+      "@effect-diagram/source": "./src/types/timeline/model.ts",
+      "types": "./dist/types/timeline/model.d.ts",
+      "default": "./dist/types/timeline/model.js"
+    },
     "./fonts/geist": {
       "@effect-diagram/source": "./src/fonts/geist.ts",
       "types": "./dist/fonts/geist.d.ts",

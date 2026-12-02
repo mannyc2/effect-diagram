@@ -24,7 +24,6 @@ import * as K from "../../internal/order.ts"
 import * as Run from "../../internal/run.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Scene from "../../Scene.ts"
-import type * as Text from "../../Text.ts"
 import type * as Track from "../../Track.ts"
 import type { Commit, GitGraph } from "./model.ts"
 import { lint, plan } from "./plan.ts"
@@ -52,16 +51,9 @@ export const drawing: Diagram.Drawing<GitGraph> = (model, context) => {
   const margin = room !== undefined && room < 600 ? m.space.margin.narrow : m.space.margin.wide
   const [stacked, grid, n] = [dir === "TB" || dir === "BT", m.space.grid, model.commits.length]
   const [R, pad, marks, behind]: [number, number, Array<Scene.Mark>, Array<Scene.Mark>] = [2 * grid, grid, [], []]
-  const fonts = { title: K.fontOf(m, "title"), name: K.fontOf(m, "body", 600), label: K.fontOf(m, "caption") }
-  const measure = (text: string, font: Text.Font, maxWidth?: number): K.Measured => ({
-    box: context.measure(maxWidth === undefined ? { text, font } : { text, font, maxWidth }),
-    font
-  })
-  const title = (model.title ?? "") === ""
-    ? undefined
-    : measure(model.title ?? "", fonts.title, room === undefined ? undefined : Math.max(1, room - 2 * margin))
-  if (title !== undefined) marks.push(K.text("title", undefined, "title", title, [margin, margin]))
-  const top = margin + (title === undefined ? 0 : title.box.height + 4 * grid)
+  const fonts = { name: K.fontOf(m, "body", 600), label: K.fontOf(m, "caption") }
+  const measure = K.measurer(context.measure)
+  const [title, top] = K.heading(measure, m, model.title, [margin, room], marks)
   const show = { names: model.showBranches !== false, labels: model.showCommitLabel !== false }
   const nameOf = (id: string) => model.branches.find((b) => b.id === id)?.name ?? id
   const lane = (id: string) => `branches/${id}`

@@ -258,14 +258,7 @@ const writeFront = (m: GitGraph) => {
   if (main !== undefined && (main.name ?? main.id) !== "main") config["mainBranchName"] = main.name ?? main.id
   if (main?.order !== undefined) config["mainBranchOrder"] = main.order
   for (const k of FLAGS) if (m[k] !== undefined) config[k] = m[k]
-  const { direction, ...layout } = m.layout ?? {}
-  const front = direction === "LR" || direction === "TB" || direction === "BT" ? layout : (m.layout ?? {})
-  return {
-    ...(m.title === undefined ? {} : { title: m.title }),
-    ...(m.description === undefined ? {} : { description: m.description }),
-    ...(Object.keys(config).length === 0 ? {} : { config: { gitGraph: config } }),
-    layout: Object.keys(front).length === 0 ? undefined : front
-  }
+  return K.front(m, ["LR", "TB", "BT"], Object.keys(config).length === 0 ? undefined : { gitGraph: config })
 }
 
 export const grammar = /*#__PURE__*/ (() =>

@@ -115,7 +115,7 @@ describe("GitGraph", () => {
     const r = readAll(
       "---\nconfig:\n  gitGraph:\n    rotateCommitLabel: true\n    showBranches: false\n---\ngitGraph\n  commit"
     )
-    expect([r.model?.showBranches, r.problems.map((p) => p.message)]).toEqual([
+    expect([isModel(r.model) ? r.model.showBranches : undefined, r.problems.map((p) => p.message)]).toEqual([
       false,
       ["front matter config.gitGraph.rotateCommitLabel is not kept"]
     ])
@@ -224,7 +224,7 @@ describe("GitGraph", () => {
     const y = (s: Scene.Scene, id: string) => box(s, `branches/${id}/name`).y
     const plain = draw(m, 1440).scene
     expect(y(plain, "main")).toBeLessThan(y(plain, "release"))
-    const ordered = draw(m, 1440, { rules: [{ _tag: "Order", targets: ["release", "main"], axis: "y" }] }).scene
+    const ordered = draw(m, 1440, { rules: [{ _tag: "Order", targets: ["release", "main"] }] }).scene
     expect(y(ordered, "release")).toBeLessThan(y(ordered, "main"))
     const gapped = draw(m, 1440, { rules: [{ _tag: "Gap", from: "main", to: "develop", axis: "y", min: 120 }] })
     expect(y(gapped.scene, "develop") - y(gapped.scene, "main")).toBeCloseTo(120, 0)

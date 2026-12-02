@@ -286,8 +286,10 @@
   },
   "effectBundledFromMermaid": {
    "note": "What bundling Effect adds to a page that reads Mermaid text (Effect inside minus outside): the Schema for the reader's check and its parsers.",
-   "budget": 37700,
+   "budget": 39400,
    "kind": "measured",
+   "measured": 39397,
+   "raised": "FRICTION.md, 2026-12-02: effectBundledFromMermaid, 37,700 -> 39,400 (step 7: the flowchart page through drawSync at d83ad0c7, 39,397 by bytes.ts, rounded up to 100 B; step 6's Mermaid core and Diagram.fields' look: and layout:). The rise through Diagram.draw (U-effect-only) is set after the effect-only lane's fix",
    "from": "sequence 89,457 - 55,663 = 33,794 B and flowchart 92,993 - 59,020 = 33,973 B (s2 bytes.json; 52 Effect modules, 12 of them Schema); flowchart 92,461 - 58,383 = 34,078 B and gantt 79,257 - 45,528 = 33,729 B (s3 RESULTS:49-51); charts 83,169 - 48,977 = 34,192 B (s4 RESULTS:60). Budget: the largest, 34,192, plus 10%"
   },
   "entries": {
@@ -397,9 +399,10 @@
     "file": "src/Part.ts"
    },
    "./Patch": {
-    "budget": 6800,
+    "budget": 6900,
     "kind": "measured",
-    "measured": 6149,
+    "measured": 6835,
+    "raised": "FRICTION.md, 2026-12-02: bytes ./Patch, 6,800 -> 6,900 (step 7 at 4dc63ea0: 6,835 by bytes.ts, rounded up to 100 B; Patch writes an object's undefined values absent, for laws(Flowchart)'s patchInverse)",
     "from": "s0-core 6,040, s3-gantt 6,149, s2-sequence 6,107, s4-charts-morph 6,040, s1-board-drag 4,920 (at 89f5479e)",
     "headroom": 0.1,
     "file": "src/Patch.ts"

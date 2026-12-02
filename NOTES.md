@@ -438,10 +438,10 @@ named that way; it is not the user's pick.
   50,400, /mermaid 48,059 of 52,700 and /model 3,131 of 18,500 (the last two rows added as estimated, from the
   family rule; research/tools/budgets.py has no rows for a type's /mermaid and /model entries and needs them).
   Pages through `Diagram.draw`:
-  draw only 42,273 of 53,100, from Mermaid 59,586 of 72,000. Failing, with FRICTION entries: ./Patch 6,835 of 6,800;
-  effectBundledFromMermaid 45,841 (39,356 through drawSync before the ruling, explained there); the draw-only page's
-  effectBundled 34,091 of 1,100 with 12 Schema modules, from `Problem.DiagramError` on `Kernel.run`'s path, which
-  the effect-only lane fixes.
+  draw only 42,273 of 53,100, from Mermaid 59,586 of 72,000. Risen through FRICTION: ./Patch to 6,900 (6,835), and
+  effectBundledFromMermaid to 39,400 (39,397 through drawSync before the ruling). Failing until the effect-only
+  merge: effectBundledFromMermaid at 45,841 through `Diagram.draw`, and the draw-only page's effectBundled 34,091 of
+  1,100 with 12 Schema modules, from `Problem.DiagramError` on `Kernel.run`'s path, which the effect-only lane fixes.
 - `bun run ready` at 0895230f (load 1.79-1.90): FAIL on bytes alone, those four (./Patch, the two Effect-inside
   rows, the Schema modules), in 17.2 s (types 1.9, lint 0.1, tests 2.5, laws 1.2, gone 0.3, lines 2.6, bytes 0.1,
   pure 0.1, api 7.5, packed 1.0). `bun bench/plant.ts` needs a green baseline, so it ran from a throwaway branch

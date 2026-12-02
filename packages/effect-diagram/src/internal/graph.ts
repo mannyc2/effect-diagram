@@ -447,7 +447,9 @@ const prepare = (spec: Spec, context: Diagram.Context) => {
     : measure(spec.title, titleFont, Math.max(wrap, (room ?? 800) - 2 * margin))
   const top = margin + (title === undefined ? 0 : title.height + 12)
   const picked = Compose.pick(context.engines, settings, context.engines[0] ?? Compose.layered)
-  const spacing = { node: settings.spacing?.node ?? 24, rank: settings.spacing?.rank ?? 48, edge: 12 }
+  // An author's spacing is held between none and 1,000 px: past that a layout's sums leave the finite numbers.
+  const gap = (v: number | undefined, or: number) => Math.min(Math.max(v ?? or, 0), 1000)
+  const spacing = { node: gap(settings.spacing?.node, 24), rank: gap(settings.spacing?.rank, 48), edge: 12 }
   // dprint-ignore
   return { spec, look, m, room, settings, rail, tb, wrap, measure, unit, problems, say, nodes, edges, groups, numbered, edgeFont, nudges, graph, picked, spacing, margin, titleFont, title, top, pathOf }
 }

@@ -107,15 +107,10 @@ const parse = (d: string): ReadonlyArray<Sub> => {
       cur = [...start]
     } else if (c === "L") {
       const [x = 0, y = 0] = n(2)
-      const [x0 = 0, y0 = 0] = cur.slice(-2)
-      cur.push(x0 + (x - x0) / 3, y0 + (y - y0) / 3, x0 + (2 * (x - x0)) / 3, y0 + (2 * (y - y0)) / 3, x, y)
+      Scenes.line(cur, x, y)
     } else if (c === "C") cur.push(...n(6))
     else if (c === "Z") {
-      const [x0 = 0, y0 = 0] = cur.slice(-2)
-      const [x, y] = start
-      if (x0 !== x || y0 !== y) {
-        cur.push(x0 + (x - x0) / 3, y0 + (y - y0) / 3, x0 + (2 * (x - x0)) / 3, y0 + (2 * (y - y0)) / 3, x, y)
-      }
+      if (cur.at(-2) !== start[0] || cur.at(-1) !== start[1]) Scenes.line(cur, ...start)
       out.push({ points: cur, closed: !d.startsWith("!") })
       cur = []
     }
@@ -124,17 +119,17 @@ const parse = (d: string): ReadonlyArray<Sub> => {
   return out
 }
 
+/** The point at `u` on the cubic whose four points start at index `i` of a flat chain. */
+const bezier = (p: ReadonlyArray<number>, i: number, u: number): Pt => {
+  const [a, b, c, d] = [(1 - u) ** 3, 3 * (1 - u) ** 2 * u, 3 * (1 - u) * u * u, u ** 3]
+  const at = (j: number) => a * v(p, i + j) + b * v(p, i + j + 2) + c * v(p, i + j + 4) + d * v(p, i + j + 6)
+  return [at(0), at(1)]
+}
+
 /** A cubic chain's points sampled as a polyline. */
 const flatten = (p: ReadonlyArray<number>, steps = 8): Array<number> => {
   const out = [v(p, 0), v(p, 1)]
-  for (let s = 2; s + 5 < p.length; s += 6) {
-    for (let k = 1; k <= steps; k++) {
-      const t = k / steps
-      const [a, b, c, d] = [(1 - t) ** 3, 3 * (1 - t) ** 2 * t, 3 * (1 - t) * t * t, t ** 3]
-      out.push(a * v(p, s - 2) + b * v(p, s) + c * v(p, s + 2) + d * v(p, s + 4))
-      out.push(a * v(p, s - 1) + b * v(p, s + 1) + c * v(p, s + 3) + d * v(p, s + 5))
-    }
-  }
+  for (let i = 0; i + 7 < p.length; i += 6) for (let k = 1; k <= steps; k++) out.push(...bezier(p, i, k / steps))
   return out
 }
 
@@ -226,23 +221,13 @@ const tangent = (p: ReadonlyArray<number>, end: boolean): Pt => {
 const along = (p: ReadonlyArray<number>, t: number): Pt => {
   const segs = Math.max(1, (p.length - 2) / 6)
   const s = Math.min(segs - 1, Math.floor(t * segs))
-  const u = t * segs - s
-  const i = 2 + s * 6
-  const [a, b, c, d] = [(1 - u) ** 3, 3 * (1 - u) ** 2 * u, 3 * (1 - u) * u * u, u ** 3]
-  return [
-    a * v(p, i - 2) + b * v(p, i) + c * v(p, i + 2) + d * v(p, i + 4),
-    a * v(p, i - 1) + b * v(p, i + 1) + c * v(p, i + 3) + d * v(p, i + 5)
-  ]
+  return bezier(p, s * 6, t * segs - s)
 }
 
 /** A route restyled: straight segments between its joints, or right angles. */
 const restyle = (p: ArrayLike<number>, routes: string, tb: boolean): Array<number> => {
   if (routes === "curved" || p.length < 8) return Array.from(p)
   const out = [v(p, 0), v(p, 1)]
-  const line = (x: number, y: number) => {
-    const [x0 = 0, y0 = 0] = out.slice(-2)
-    out.push(x0 + (x - x0) / 3, y0 + (y - y0) / 3, x0 + (2 * (x - x0)) / 3, y0 + (2 * (y - y0)) / 3, x, y)
-  }
   for (let i = 2; i + 5 < p.length; i += 6) {
     const [x, y] = [v(p, i + 4), v(p, i + 5)]
     const [x0 = 0, y0 = 0] = out.slice(-2)
@@ -250,9 +235,9 @@ const restyle = (p: ArrayLike<number>, routes: string, tb: boolean): Array<numbe
       const mid: ReadonlyArray<Pt> = tb
         ? [[x0, (y0 + y) / 2], [x, (y0 + y) / 2]]
         : [[(x0 + x) / 2, y0], [(x0 + x) / 2, y]]
-      for (const [mx, my] of mid) line(mx, my)
+      for (const [mx, my] of mid) Scenes.line(out, mx, my)
     }
-    line(x, y)
+    Scenes.line(out, x, y)
   }
   return out
 }
@@ -460,13 +445,8 @@ const place = (p: Prep, placed: Layout.Placed) => {
     const n = i === undefined ? undefined : nodes[i]
     if (i !== undefined && n !== undefined) return [v(x, i) - n.w / 2, v(y, i) - n.h / 2, n.w, n.h]
     const g = gIndex.get(key)
-    if (g === undefined) return undefined
-    return [
-      v(placed.groups, g * 4),
-      v(placed.groups, g * 4 + 1),
-      v(placed.groups, g * 4 + 2),
-      v(placed.groups, g * 4 + 3)
-    ]
+    const G = placed.groups
+    return g === undefined ? undefined : [v(G, g * 4), v(G, g * 4 + 1), v(G, g * 4 + 2), v(G, g * 4 + 3)]
   }
   // A repeated pair bows aside so each line shows, and gets its own label place.
   // Only a line the engine laid over an earlier one of its pair (straight-line engines) moves.
@@ -547,10 +527,8 @@ const paintGroupsAndLines = (p: Prep, at: Placed, c: Canvas) => {
     const cap: Box = [b[0] + 8, b[1] + 4, g.text.width, g.text.height]
     c.blocked.push(cap)
     const caption = textAt(`${g.key}#label`, g.key, g.text, g.font, cap[0], cap[1], g.s.color ?? "text2")
-    c.late.push(rect(`${g.key}#back`, g.key, "label", [cap[0] - 2, cap[1], cap[2] + 4, cap[3]], { fill: tint }), {
-      ...caption,
-      anchor: "start"
-    })
+    c.late.push(rect(`${g.key}#back`, g.key, "label", [cap[0] - 2, cap[1], cap[2] + 4, cap[3]], { fill: tint }))
+    c.late.push({ ...caption, anchor: "start" })
   }
   edges.forEach((e, k) => {
     const r = at.routes[k] ?? []
@@ -586,14 +564,9 @@ const paintGroupsAndLines = (p: Prep, at: Placed, c: Canvas) => {
       if (def.filled !== false) shorten(r, end, len * 0.8)
     }
     const dash = e.s.dash ?? (e.line === "dotted" ? [3 * w, 2.5 * w] : undefined)
-    const ink = { fill: "none", stroke: color, strokeWidth: w, ...(dash && { dash }) }
-    c.marks.push(
-      path(e.key, e.key, "edge", { points: r, closed: false }, {
-        ...ink,
-        ...(e.s.opacity !== undefined && { opacity: e.s.opacity })
-      }),
-      ...ends
-    )
+    const fade = e.s.opacity === undefined ? {} : { opacity: e.s.opacity }
+    const ink = { fill: "none", stroke: color, strokeWidth: w, ...(dash && { dash }), ...fade }
+    c.marks.push(path(e.key, e.key, "edge", { points: r, closed: false }, ink), ...ends)
   })
 }
 
@@ -614,17 +587,10 @@ const paintNodes = (p: Prep, at: Placed, c: Canvas) => {
     }
     const detail = { fill: "none", stroke: paint.stroke, strokeWidth: paint.strokeWidth }
     const base = { role: "node" as const, part: n.key, paint, ...(n.link === undefined ? {} : { link: n.link }) }
-    const ring = (id: string, cx: number, cy: number, r: number, over: Partial<Scene.Paint> = {}): Scene.Mark => ({
-      ...base,
-      _tag: "Ellipse",
-      id,
-      ...(id === n.key ? {} : { role: "decoration" }),
-      cx,
-      cy,
-      rx: r,
-      ry: r,
-      paint: { ...paint, ...over }
-    })
+    const ring = (id: string, cx: number, cy: number, r: number, over: Partial<Scene.Paint> = {}): Scene.Mark => {
+      const role = id === n.key ? "node" : "decoration"
+      return { ...base, _tag: "Ellipse", id, role, cx, cy, rx: r, ry: r, paint: { ...paint, ...over } }
+    }
     // The look's outline for the shape in a box; later subpaths are stroked details.
     const outline = ([ox, oy, ow, oh]: Box) => {
       const open = (look.shapes[n.shape]?.path ?? "").startsWith("!")

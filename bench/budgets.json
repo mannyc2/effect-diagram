@@ -609,15 +609,35 @@
    },
    "./types/er": {
     "file": "src/types/er/index.ts",
-    "budget": 60500,
+    "budget": 38400,
     "kind": "estimated",
+    "measured": 34847,
+    "measuredAt": "step 8a, bun bench/gates/bytes.ts at f3ae5375: the lower of the ceiling (60,500) and 34,847 plus 10% is 38,400",
     "basis": "family graphs: the largest spiked index entry among flowchart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/er/draw": {
     "file": "src/types/er/draw.ts",
-    "budget": 48200,
+    "budget": 34200,
     "kind": "estimated",
+    "measured": 31054,
+    "measuredAt": "step 8a, bun bench/gates/bytes.ts at f3ae5375: the lower of the ceiling (48,200) and 31,054 plus 10% is 34,200",
     "basis": "family graphs: the largest spiked /draw entry among flowchart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/er/mermaid": {
+    "file": "src/types/er/mermaid.ts",
+    "budget": 51700,
+    "kind": "estimated",
+    "measured": 46910,
+    "measuredAt": "step 8a, bun bench/gates/bytes.ts at f3ae5375: the lower of the ceiling (52,700) and 46,910 plus 10% is 51,700",
+    "basis": "family graphs: the largest spiked /mermaid entry among flowchart, gantt, pie, sequence, xychart, plus 10% (the grid family's row); a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/er/model": {
+    "file": "src/types/er/model.ts",
+    "budget": 3400,
+    "kind": "estimated",
+    "measured": 3035,
+    "measuredAt": "step 8a, bun bench/gates/bytes.ts at f3ae5375: the lower of the ceiling (18,500) and 3,035 plus 10% is 3,400",
+    "basis": "family graphs: the largest spiked /model entry among flowchart, gantt, pie, sequence, xychart, plus 10% (the grid family's row); a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/eventmodeling": {
     "file": "src/types/eventmodeling/index.ts",

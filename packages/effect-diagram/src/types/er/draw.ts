@@ -1,0 +1,91 @@
+/**
+ * Entity-relationship diagram, part 2 of 4: the drawing and its forms. Type-only imports of the model: no Schema here.
+ *
+ * An entity is a box: its name, then a compartment of its attributes, one a row, its type, name, keys and comment set
+ * in columns. A relationship ends in crow's-foot marks, the most of that end beside the entity and the least past it:
+ * a bar for one, a ring for zero, a foot for many, one bar for a parent. It is solid when identifying and dashed when
+ * not. Frames are nested boxes, and a relationship may end at one.
+ *
+ * Forms, each filling only what the author left unset: `tall` (top to bottom, Mermaid's default), `wide` (left to
+ * right), `narrow` (top to bottom, line labels as numbered notes).
+ *
+ * @since 1.0.0
+ */
+import type * as Diagram from "../../Diagram.ts"
+import type * as Fit from "../../Fit.ts"
+import * as Kit from "../../internal/graph.ts"
+import { keysOf } from "../../internal/keys.ts"
+import type * as Layout from "../../Layout.ts"
+import type * as Problem from "../../Problem.ts"
+import type { ErDiagram } from "./model.ts"
+
+const RELATIONSHIPS = { key: "relationships", id: "id", ends: ["from", "to"] as const }
+// The marks in a box 24 px along the line (1 at the entity) and across: bars 12 px, a foot 12 deep, a ring 9 px wide.
+const BAR = "M0.71 0.25L0.71 0.75"
+const FOOT = "M1 0.21L0.5 0.5L1 0.79M0.5 0.5L1 0.5"
+const RING = "M0.08 0.5C0.08 0.395 0.165 0.31 0.27 0.31C0.375 0.31 0.46 0.395 0.46 0.5" +
+  "C0.46 0.605 0.375 0.69 0.27 0.69C0.165 0.69 0.08 0.605 0.08 0.5Z"
+/** The ends an ER diagram draws, by cardinality. */
+const markers = {
+  "only-one": { path: `${BAR}M0.5 0.25L0.5 0.75`, size: 24, filled: false },
+  "zero-or-one": { path: BAR + RING, size: 24, filled: false },
+  "one-or-more": { path: `${FOOT}M0.33 0.25L0.33 0.75`, size: 24, filled: false },
+  "zero-or-more": { path: FOOT + RING, size: 24, filled: false },
+  parent: { path: BAR, size: 24, filled: false }
+}
+
+/** Alt text: the title, the counts, and the first entities. */
+const describe = (model: ErDiagram): string => {
+  const head = model.title === undefined ? "An entity-relationship diagram" : `${model.title}: an ER diagram`
+  const first = model.entities.slice(0, 4).map((e) => e.label ?? e.id).join("; ")
+  return `${head} of ${model.entities.length} entities and ${model.relationships.length} relationships${
+    first === "" ? "" : `: ${first}`
+  }.`
+}
+
+export const drawing: Diagram.Drawing<ErDiagram> = (model, context) => {
+  const problems: Array<Problem.Problem> = []
+  const ids = new Set(model.entities.map((e) => e.id))
+  const frames = new Set((model.frames ?? []).map((f) => f.id))
+  const group = (f: string | undefined) => (f !== undefined && frames.has(f) ? `frames/${f}` : undefined)
+  const end = (id: string) => (ids.has(id) ? `entities/${id}` : group(id))
+  const keys = keysOf(model.relationships, RELATIONSHIPS)
+  const nodes = model.entities.map((e): Kit.NodeSpec => ({
+    key: `entities/${e.id}`,
+    id: e.id,
+    element: e,
+    group: group(e.frame),
+    label: e.label ?? e.id,
+    shape: "box",
+    sections: e.attributes === undefined || e.attributes.length === 0 ? undefined : [e.attributes.map((a) => {
+      const k = a.keys?.join(", ") ?? ""
+      return [a.type, a.name, ...(a.comment === undefined ? (k === "" ? [] : [k]) : [k, a.comment])]
+    })]
+  }))
+  const edges = model.relationships.flatMap((r, i): Array<Kit.EdgeSpec> => {
+    const [key, from, to] = [keys[i] ?? "", end(r.from), end(r.to)]
+    if (from === undefined || to === undefined) {
+      const at = `/relationships/${key}/${from === undefined ? "from" : "to"}`
+      problems.push({ code: "omitted", severity: "warning", at, message: `the relationship ${key} names no entity` })
+      return []
+    }
+    const line = r.identifying === false ? "dotted" : "solid"
+    const ends = { head: r.toCardinality, tail: r.fromCardinality }
+    return [{ key: `relationships/${key}`, id: key, element: r, from, to, line, ...ends, label: r.label }]
+  })
+  const groups = (model.frames ?? []).map((f) => ({
+    key: `frames/${f.id}`,
+    id: f.id,
+    element: f,
+    label: f.label ?? f.id,
+    parent: group(f.parent)
+  }))
+  const description = model.description ?? describe(model)
+  return Kit.draw({ type: "er", title: model.title, description, nodes, edges, groups, markers, problems }, context)
+}
+
+export const forms: ReadonlyArray<Fit.Form<ErDiagram>> = Kit.forms
+
+export const engines: ReadonlyArray<Layout.Engine> = Kit.engines
+
+export const drawable: Diagram.Drawable<ErDiagram> = { name: "er", drawing, forms, engines }

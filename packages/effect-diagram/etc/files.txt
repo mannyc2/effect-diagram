@@ -98,6 +98,14 @@ dist/types/class/mermaid.d.ts
 dist/types/class/mermaid.js
 dist/types/class/model.d.ts
 dist/types/class/model.js
+dist/types/er/draw.d.ts
+dist/types/er/draw.js
+dist/types/er/index.d.ts
+dist/types/er/index.js
+dist/types/er/mermaid.d.ts
+dist/types/er/mermaid.js
+dist/types/er/model.d.ts
+dist/types/er/model.js
 dist/types/flowchart/draw.d.ts
 dist/types/flowchart/draw.js
 dist/types/flowchart/index.d.ts

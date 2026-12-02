@@ -140,10 +140,15 @@ export const layerFontsBuiltin: Layer.Layer<Fonts> = /*#__PURE__*/ Layer.succeed
 )
 
 /**
+ * The bundled default face's tables as the `TextMetrics` service itself: a page that only draws provides it with
+ * `Effect.provideService(Text.TextMetrics, Text.metricsBuiltin)` and carries no Layer machinery for it.
+ */
+export const metricsBuiltin: typeof TextMetrics.Service = /*#__PURE__*/ TextMetrics.of({
+  prepare: () => Effect.succeed(Plain.measure)
+})
+
+/**
  * Measures with the bundled default face's tables and needs no `Fonts`, so no font file: what a page that only lays
  * out provides (a board in a browser), and what server and browser share so their first scenes agree.
  */
-export const layerBuiltin: Layer.Layer<TextMetrics> = /*#__PURE__*/ Layer.succeed(
-  TextMetrics,
-  /*#__PURE__*/ TextMetrics.of({ prepare: () => Effect.succeed(Plain.measure) })
-)
+export const layerBuiltin: Layer.Layer<TextMetrics> = /*#__PURE__*/ Layer.succeed(TextMetrics, metricsBuiltin)

@@ -712,3 +712,35 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   whose texts have no front matter needs none of it. internal/patch.ts brings JsonPatch and Base64 (4,154 B
   minified) through Problem.ts and check.ts. On the draw path, Duration, Tracer and Hex come with the spans and the
   kernel's yields.
+
+## 2026-12-02: Text.metricsBuiltin, the bundled tables as the TextMetrics service itself
+
+- Step and commit: 5 (lane/5-text-service, a lead follow-up to U-effect-only)
+- Why: since U-effect-only a page that only draws runs `Diagram.draw` and must provide `TextMetrics`. Providing
+  `Text.layerBuiltin` with `Effect.provide` brought Layer's machinery onto every such page, about 3,200 B of the
+  17,652 B Effect added to the toy page. The service as a value lets a page write
+  `Effect.provideService(Text.TextMetrics, Text.metricsBuiltin)`, which needs no Layer, while `TextMetrics` stays a
+  required service, so a program that measures with other fonts still has to say so (a default `Context.Reference`
+  would save the same bytes, but a program that forgot its fonts would compile and lay out with the default tables).
+  `layerBuiltin` is now `Layer.succeed(TextMetrics, metricsBuiltin)`.
+- Measurements, by `bun bench/gates/bytes.ts` (Effect inside minus outside), before and after on rewrite e826795c:
+  the toy page 17,671 -> 14,460 B, the flowchart draw-only page 17,594 -> 14,447, the flowchart page from Mermaid
+  45,809 -> 43,780; 0 Schema modules on both draw-only pages; ./Text 14,454 -> 14,468 B (+14). The page totals with
+  Effect outside are unchanged. The rows fall: `effectBundled` 19,500 -> 16,000 (the toy page plus 10%, as it was
+  set) and `effectBundledFromMermaid` 45,900 -> 43,800 (rounded up to 100 B, as it was raised).
+- Declaration diff:
+
+  ```diff
+   // Text.ts
+  +/**
+  + * The bundled default face's tables as the `TextMetrics` service itself: a page that only draws provides it with
+  + * `Effect.provideService(Text.TextMetrics, Text.metricsBuiltin)` and carries no Layer machinery for it.
+  + */
+  +export declare const metricsBuiltin: typeof TextMetrics.Service
+  +
+   /**
+    * Measures with the bundled default face's tables and needs no `Fonts`, so no font file: what a page that only lays
+  ```
+
+  Examples 00, 01, 03 and 05 provide `Text.metricsBuiltin` the same way. The lead applied both and regenerated
+  API.md (`python3 -I research/tools/api_md.py research/synthesis plan/API.md`, digest cc316e16b23c).

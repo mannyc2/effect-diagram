@@ -10,4 +10,8 @@ import * as Effect from "effect/Effect"
 
 /** The model as an SVG string fitted to `width` (the look's reading width when absent). */
 export const svg = (model: Flowchart, width?: number): string =>
-  Svg.write(Effect.runSync(Diagram.draw(drawable)(model, { width }).pipe(Effect.provide(Text.layerBuiltin))).scene)
+  Svg.write(
+    Effect.runSync(
+      Diagram.draw(drawable)(model, { width }).pipe(Effect.provideService(Text.TextMetrics, Text.metricsBuiltin))
+    ).scene
+  )

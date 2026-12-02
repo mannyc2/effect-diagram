@@ -524,6 +524,14 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   0.939, first call 1.187 (accepted 1.25), warm 1.118; xychart 0.853, 1.011 and 0.952. With `--types xychart` its
   first call is 1.197, mostly the core's first run. Both are accepted through FRICTION.md (xychart's first call 1.25,
   pie's warm 1.15, which ranged 0.985-1.128 over six runs).
+- extrapolate.py, read-only, on step 7's input (`$S/extrap/measured-step7.json`, which reproduces step 7's output)
+  with pie set to 400 and 64, xychart to 895 and 207 (complete, so no coverage scaling; today's kit shares kept) and
+  the chart kit to 655 (internal/chart 325, chartText 43, chartModel 8, Scale 159, Data 120; s4's 551), in
+  `$S/extrap`: the charts' pooled ratios move from 1.58 to 1.89 (type) and 0.69 to 0.56 (reader); types and readers
+  from 19,672 to 20,463 lines (band 10,977-36,675); the package point from 33,413 to 34,308 (band 22,920-53,700;
+  simulated P50 36,843 and 38,152, P90 40,410 and 43,621) against the 39,880 budget. The rest of the family is
+  estimated at radar 538 + 211, quadrantChart 559 + 168, sankey 1,329 + 123 and venn 1,320 + 210 against rows of
+  780, 750, 1,390 and 1,500: the ratio rests on xychart's three forms and pie's leaders, which the four may not need.
 - Speed kept: Scene's overlap check run alone (8 against 17 us on a pie), Svg's attributes by a loop (31 against 41
   us), pie's drawing 14.9 -> 10.4 us, xychart's 22-26 -> 16.3 us (`$S/drawonly.ts`). Left for later: a cached box
   per mark in `boxed` for every caller; text.ts's `wrap`, a fifth of xychart's drawing; object spreads in the chart

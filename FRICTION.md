@@ -112,7 +112,7 @@ Raised so far: `./Scene` bytes (step 3).
 
 ## 2026-12-02: ./Scene bytes, 3,300 -> 9,600
 
-- Step and commit: 3, the commit that adds this entry (bench/budgets.json `./Scene`)
+- Step and commit: 3, 7622fa4d (bench/budgets.json `./Scene`)
 - Measurement: 8,676 B gzip, by `bun bench/gates/bytes.ts` (load 1.84)
 - Cause: the row was measured on s1's Scene, 13 functions with no schema and a lint without contrast; the declaration
   has 27 functions and `schema`. Minified bytes per module in the entry (Bun.build metafile, Effect outside):

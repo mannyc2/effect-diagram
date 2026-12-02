@@ -24,11 +24,12 @@ import * as Schema from "effect/Schema"
 import * as Diagram from "../Diagram.ts"
 import * as Check from "../internal/check.ts"
 import * as Keys from "../internal/keys.ts"
+import * as PlainPatch from "../internal/patch.ts"
 import * as Run from "../internal/run.ts"
 import type * as Look from "../Look.ts"
 import * as Part from "../Part.ts"
 import * as Patch from "../Patch.ts"
-import type * as Problem from "../Problem.ts"
+import * as Problem from "../Problem.ts"
 import * as Text from "../Text.ts"
 
 /** The same fixed measure for plain callers (`Diagram.drawSync(drawable)(model, { measure })`). */
@@ -63,78 +64,30 @@ export const fixedMeasure = (advance = 8): Text.Measure => (run) => {
 export const fixedText = (advance = 8): Layer.Layer<Text.TextMetrics> =>
   Layer.succeed(Text.TextMetrics, Text.TextMetrics.of({ prepare: () => Effect.succeed(fixedMeasure(advance)) }))
 
-const hash = (text: string): number => [...text].reduce((h, c) => (Math.imul(h, 31) + (c.codePointAt(0) ?? 0)) >>> 0, 7)
-
-/**
- * Makes a model the Schema drew connect: ids unique per collection, and every reference naming a part (a parent only
- * an earlier part of its own collection, so containment never loops). A reference with nothing to name is unset, or
- * its holder goes.
- */
-const connect = (cat: Part.Catalog, model: unknown): unknown => {
-  const doc = structuredClone(model)
-  if (!Keys.isRec(doc)) return doc
-  const colls = Keys.collsOf(cat)
-  const list = (key: string): Array<unknown> => {
-    const elements = doc[key]
-    return Array.isArray(elements) ? elements : []
-  }
-  for (const c of colls) {
-    const seen = new Set<string>()
-    for (const e of list(c.key)) {
-      const id = Keys.valueAt(e, [c.id])
-      if (!Keys.isRec(e) || typeof id !== "string") continue
-      let next = id
-      for (let n = 2; seen.has(next); n++) next = `${id}-${n}`
-      seen.add(next)
-      Reflect.set(e, c.id, next)
-    }
-  }
-  for (let round = 0, changed = true; changed && round < 10; round++) {
-    changed = false
-    const ids = new Map(colls.map((c) => [c.key, list(c.key).map((e) => Keys.valueAt(e, [c.id]))]))
-    for (const site of cat.refs) {
-      const elements = list(site.from)
-      const idField = colls.find((c) => c.key === site.from)?.id ?? "id"
-      for (let i = elements.length - 1; i >= 0; i--) {
-        const element = elements[i]
-        const own = Keys.valueAt(element, [idField])
-        for (const [path, v] of Keys.reach(element, site.at).reverse()) {
-          if (typeof v !== "string" || site.to.some((t) => ids.get(t)?.includes(v))) continue
-          const candidates = site.to.flatMap((t) =>
-            (ids.get(t) ?? []).filter((id, k): id is string =>
-              typeof id === "string" && !(t === site.from && (id === own || (site.parent && k >= i)))
-            )
-          )
-          const target = candidates.length > 0 ? path : Check.holder(site, path)
-          const parent = Keys.valueAt(element, target.slice(0, -1))
-          const last = target.at(-1)
-          if (last === undefined || !(Keys.isRec(parent) || Array.isArray(parent))) {
-            elements.splice(i, 1)
-            changed = true
-            break
-          }
-          if (candidates.length > 0) Reflect.set(parent, last, candidates[hash(v) % candidates.length])
-          else if (Array.isArray(parent)) parent.splice(Number(last), 1)
-          else Reflect.deleteProperty(parent, last)
-        }
-      }
-    }
-  }
-  return doc
-}
-
 const encode = <M, E>(diagram: Diagram.Diagram<M, E>, model: M): unknown => {
   const r = Schema.encodeUnknownResult(diagram)(model)
   return Result.isSuccess(r) ? r.success : model
 }
 
+/** Applies the first error's fix until none is left: a reference retargets to the nearest id, a duplicate is renamed. */
+const connect = <M, E>(diagram: Diagram.Diagram<M, E>, doc: unknown): unknown => {
+  const colls = Keys.collsOf(diagram.catalog)
+  for (let round = 0; round < 100; round++) {
+    const fix = Check.problems(diagram, doc).problems.find((p) => Problem.isError(p) && p.fix !== undefined)?.fix
+    const next = fix === undefined ? undefined : PlainPatch.apply(colls, doc, fix)
+    if (next === undefined || !("doc" in next)) break
+    doc = next.doc
+  }
+  return doc
+}
+
 /**
- * Random valid models of a type, with references that resolve, from the catalog.
+ * Random valid models of a type: the Schema draws a model, its own fixes connect it, and only checked models stay.
  * @stability unstable
  */
 export const arbitrary = <M, E>(diagram: Diagram.Diagram<M, E>): Arbitrary.Arbitrary<M> =>
   Arbitrary.schema(diagram).pipe(
-    Arbitrary.filterMap((model) => Check.check(diagram, connect(diagram.catalog, encode(diagram, model))))
+    Arbitrary.filterMap((model) => Check.check(diagram, connect(diagram, encode(diagram, model))))
   )
 
 export interface LawOptions {
@@ -308,7 +261,7 @@ export const patchInverse = <M, E>(diagram: Diagram.Diagram<M, E>, options?: Law
       const next = models[(i + 1) % models.length]
       if (next !== undefined) pairs.push([before, next])
       const parts = Part.select(diagram)(before, {})
-      const part = parts[hash(String(i)) % Math.max(1, parts.length)]
+      const part = parts[i % Math.max(1, parts.length)]
       for (
         const edit of part === undefined
           ? []

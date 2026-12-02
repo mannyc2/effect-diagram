@@ -24,42 +24,19 @@ export const Span = /*#__PURE__*/ Schema.Struct({
 export type Span = typeof Span.Type
 
 /** The built-in codes. Types add their own, namespaced: `sequence/unbalanced-activation`. */
+// dprint-ignore: the declared grouping, one line per family
 export type Code =
   // model
-  | "duplicate-id"
-  | "dangling-ref"
-  | "wrong-value"
-  | "missing-field"
-  | "unknown-field"
-  | "cycle"
-  | "too-large"
+  | "duplicate-id" | "dangling-ref" | "wrong-value" | "missing-field" | "unknown-field" | "cycle" | "too-large"
   // text in and out
-  | "syntax"
-  | "unsupported"
-  | "lossy"
+  | "syntax" | "unsupported" | "lossy"
   // layout
-  | "unhonored"
-  | "unmet"
-  | "clash"
-  | "pin-against-flow"
-  | "unknown-engine"
+  | "unhonored" | "unmet" | "clash" | "pin-against-flow" | "unknown-engine"
   // fit: what the drawing changed or gave up to fit its width
-  | "form-changed"
-  | "wrapped"
-  | "too-narrow"
-  | "text-floor"
-  | "scrolls"
-  | "omitted"
-  | "overflow"
-  | "moved-label"
+  | "form-changed" | "wrapped" | "too-narrow" | "text-floor" | "scrolls" | "omitted" | "overflow" | "moved-label"
   | "thinned-ticks"
   // look and scene
-  | "low-contrast"
-  | "small-text"
-  | "series-too-close"
-  | "unknown-shape"
-  | "unknown-marker"
-  | "overlap"
+  | "low-contrast" | "small-text" | "series-too-close" | "unknown-shape" | "unknown-marker" | "overlap"
   | "small-target"
 
 /** One row of the codes table. */
@@ -71,127 +48,56 @@ export interface CodeInfo {
   readonly fix?: string | undefined
 }
 
-/** Every built-in code, its severity and its fix. The docs page, the agent guide and `guide` read this. */
-export const codes: ReadonlyArray<CodeInfo> = [
-  {
-    code: "duplicate-id",
-    severity: "error",
-    summary: "Two parts of one collection share an id.",
-    fix: "renames the later one"
-  },
-  {
-    code: "dangling-ref",
-    severity: "error",
-    summary: "A reference names no part.",
-    fix: "retargets it to the nearest id, unsets it, or removes the part that must name it"
-  },
-  {
-    code: "wrong-value",
-    severity: "error",
-    summary: "A field holds a value its Schema refuses.",
-    fix: "replaces a misspelt choice with the nearest one"
-  },
-  { code: "missing-field", severity: "error", summary: "A required field is absent." },
-  {
-    code: "unknown-field",
-    severity: "warning",
-    summary: "A field the Schema does not know.",
-    fix: "moves it to the field it was likely meant for"
-  },
-  {
-    code: "cycle",
-    severity: "error",
-    summary: "Following a containment field loops.",
-    fix: "clears the field that closes the loop"
-  },
-  { code: "too-large", severity: "error", summary: "Input past the budget: parts, source text or layout effort." },
-  { code: "syntax", severity: "error", summary: "Text that does not read." },
-  {
-    code: "unsupported",
-    severity: "warning",
-    summary: "Text that reads but asks for something this library does not do."
-  },
-  { code: "lossy", severity: "info", summary: "Something the target format or the model cannot hold, kept out." },
-  {
-    code: "unhonored",
-    severity: "warning",
-    summary: "A layout rule the chosen engine does not honour.",
-    fix: "names an engine that does"
-  },
-  { code: "unmet", severity: "warning", summary: "A layout rule the engine honours but could not meet." },
-  { code: "clash", severity: "warning", summary: "Two rules own one dimension of one part; the later wins." },
-  { code: "pin-against-flow", severity: "warning", summary: "A pin that places a part against the flow of its lines." },
-  {
-    code: "unknown-engine",
-    severity: "warning",
-    summary: "Settings name an engine that is not available.",
-    fix: "names an available engine"
-  },
-  { code: "form-changed", severity: "info", summary: "The drawing took another form to fit its width." },
-  { code: "wrapped", severity: "info", summary: "Labels wrapped narrower to fit the width." },
-  {
-    code: "too-narrow",
-    severity: "warning",
-    summary: "An author's setting keeps the drawing from fitting.",
-    fix: "removes the setting"
-  },
-  { code: "text-floor", severity: "info", summary: "Text held at the legible floor rather than scaled further." },
-  {
-    code: "scrolls",
-    severity: "warning",
-    summary: "The drawing is wider than its room at the floor: the box must scroll."
-  },
-  { code: "omitted", severity: "warning", summary: "A part left out of the drawing." },
-  { code: "overflow", severity: "warning", summary: "A label cut short with an ellipsis." },
-  {
-    code: "moved-label",
-    severity: "info",
-    summary: "A label moved off its part, such as edge labels as numbered notes."
-  },
-  { code: "thinned-ticks", severity: "info", summary: "Axis ticks thinned to fit, or an authored tick dropped." },
-  { code: "low-contrast", severity: "warning", summary: "A colour pair under 4.5:1 for text or 3:1 for marks." },
-  { code: "small-text", severity: "warning", summary: "Text under the look's floor." },
-  { code: "series-too-close", severity: "warning", summary: "Two series colours too alike to tell apart." },
-  { code: "unknown-shape", severity: "warning", summary: "A shape the look does not define; drawn as a box." },
-  { code: "unknown-marker", severity: "warning", summary: "A line end the look does not define; drawn as an arrow." },
-  { code: "overlap", severity: "warning", summary: "Text over text, or over a line." },
-  { code: "small-target", severity: "info", summary: "A press target under 24 px." }
+// dprint-ignore: a table, one row per code
+const table: ReadonlyArray<readonly [code: Code, severity: Severity, summary: string, fix?: string]> = [
+  ["duplicate-id", "error", "Two parts of one collection share an id.", "renames the later one"],
+  ["dangling-ref", "error", "A reference names no part.", "retargets it to the nearest id, unsets it, or removes the part that must name it"],
+  ["wrong-value", "error", "A field holds a value its Schema refuses.", "replaces a misspelt choice with the nearest one"],
+  ["missing-field", "error", "A required field is absent."],
+  ["unknown-field", "warning", "A field the Schema does not know.", "moves it to the field it was likely meant for"],
+  ["cycle", "error", "Following a containment field loops.", "clears the field that closes the loop"],
+  ["too-large", "error", "Input past the budget: parts, source text or layout effort."],
+  ["syntax", "error", "Text that does not read."],
+  ["unsupported", "warning", "Text that reads but asks for something this library does not do."],
+  ["lossy", "info", "Something the target format or the model cannot hold, kept out."],
+  ["unhonored", "warning", "A layout rule the chosen engine does not honour.", "names an engine that does"],
+  ["unmet", "warning", "A layout rule the engine honours but could not meet."],
+  ["clash", "warning", "Two rules own one dimension of one part; the later wins."],
+  ["pin-against-flow", "warning", "A pin that places a part against the flow of its lines."],
+  ["unknown-engine", "warning", "Settings name an engine that is not available.", "names an available engine"],
+  ["form-changed", "info", "The drawing took another form to fit its width."],
+  ["wrapped", "info", "Labels wrapped narrower to fit the width."],
+  ["too-narrow", "warning", "An author's setting keeps the drawing from fitting.", "removes the setting"],
+  ["text-floor", "info", "Text held at the legible floor rather than scaled further."],
+  ["scrolls", "warning", "The drawing is wider than its room at the floor: the box must scroll."],
+  ["omitted", "warning", "A part left out of the drawing."],
+  ["overflow", "warning", "A label cut short with an ellipsis."],
+  ["moved-label", "info", "A label moved off its part, such as edge labels as numbered notes."],
+  ["thinned-ticks", "info", "Axis ticks thinned to fit, or an authored tick dropped."],
+  ["low-contrast", "warning", "A colour pair under 4.5:1 for text or 3:1 for marks."],
+  ["small-text", "warning", "Text under the look's floor."],
+  ["series-too-close", "warning", "Two series colours too alike to tell apart."],
+  ["unknown-shape", "warning", "A shape the look does not define; drawn as a box."],
+  ["unknown-marker", "warning", "A line end the look does not define; drawn as an arrow."],
+  ["overlap", "warning", "Text over text, or over a line."],
+  ["small-target", "info", "A press target under 24 px."]
 ]
 
-/** The Schema of a code: a built-in one, or a type's own namespaced one. Closed in shape, so agents can rely on it. */
+/** Every built-in code, its severity and its fix. The docs page, the agent guide and `guide` read this. */
+export const codes: ReadonlyArray<CodeInfo> = /*#__PURE__*/ table.map(([code, severity, summary, fix]) =>
+  fix === undefined ? { code, severity, summary } : { code, severity, summary, fix }
+)
+
+/** A code: a built-in one or a type's own `namespace/name`. */
+// dprint-ignore: the declared grouping, as `Code`
 export const CodeSchema = /*#__PURE__*/ Schema.Union([
   /*#__PURE__*/ Schema.Literals([
-    "duplicate-id",
-    "dangling-ref",
-    "wrong-value",
-    "missing-field",
-    "unknown-field",
-    "cycle",
-    "too-large",
-    "syntax",
-    "unsupported",
-    "lossy",
-    "unhonored",
-    "unmet",
-    "clash",
-    "pin-against-flow",
-    "unknown-engine",
-    "form-changed",
-    "wrapped",
-    "too-narrow",
-    "text-floor",
-    "scrolls",
-    "omitted",
-    "overflow",
-    "moved-label",
+    "duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large",
+    "syntax", "unsupported", "lossy",
+    "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine",
+    "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label",
     "thinned-ticks",
-    "low-contrast",
-    "small-text",
-    "series-too-close",
-    "unknown-shape",
-    "unknown-marker",
-    "overlap",
-    "small-target"
+    "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target"
   ]),
   /*#__PURE__*/ Schema.TemplateLiteral([Schema.String, "/", Schema.String])
 ])

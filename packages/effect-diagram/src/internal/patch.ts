@@ -68,8 +68,10 @@ export const writer = (colls: ReadonlyArray<Keys.Coll>, doc: unknown) => {
   return {
     out,
     doc: (): unknown => at ?? doc,
-    push: (op: Indexed): void => {
-      const next = { ...op, path: Keys.tokenPath(colls, at ?? doc, op.path, op.op === "add") }
+    /** An index path becomes tokens here; a pointer (a fix found against the copy as it stands) is kept. */
+    push: (op: Indexed | Operation): void => {
+      const path = typeof op.path === "string" ? op.path : Keys.tokenPath(colls, at ?? doc, op.path, op.op === "add")
+      const next = { ...op, path }
       out.push(next)
       if (at === undefined) return
       const r = step(colls, at, next)

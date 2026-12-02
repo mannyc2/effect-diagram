@@ -11,7 +11,7 @@ import * as SchemaIssue from "effect/SchemaIssue"
 import * as Part from "../Part.ts"
 import * as Problem from "../Problem.ts"
 import * as Keys from "./keys.ts"
-import { type Operation, Patch } from "./patch.ts"
+import * as PlainPatch from "./patch.ts"
 import * as Plain from "./run.ts"
 
 type Path = Keys.Path
@@ -19,7 +19,7 @@ type Codec<M> = Schema.Codec<M, unknown>
 
 const format = /*#__PURE__*/ SchemaIssue.makeFormatterDefault()
 const isCode = /*#__PURE__*/ Schema.is(Problem.CodeSchema)
-const isPatch = /*#__PURE__*/ Schema.is(Patch)
+const isPatch = /*#__PURE__*/ Schema.is(PlainPatch.Patch)
 const isStrings = (u: unknown): u is ReadonlyArray<string> => Array.isArray(u) && u.every((x) => typeof x === "string")
 
 /** Tokens by collection array, for one pass over a document that does not change meanwhile. */
@@ -242,10 +242,12 @@ export const elementTests = (schema: Schema.Top): Tests => {
  */
 export const breaks = (tests: Tests, key: string, element: unknown, inner: ReadonlyArray<Path>): boolean => {
   const own = tests.get(key) ?? []
-  const after = clone(element)
-  if (!Keys.isRec(after) || !own.some((test) => test(element))) return false
-  for (const path of [...inner].sort(Keys.descending)) removeAt(after, path)
-  return !own.some((test) => test(after))
+  const ops = [...inner].sort(Keys.descending).map((p): PlainPatch.Operation => ({
+    op: "remove",
+    path: Keys.pointer(p)
+  }))
+  const after = PlainPatch.apply([], element, ops)
+  return own.some((test) => test(element)) && !("doc" in after && own.some((test) => test(after.doc)))
 }
 
 /** What a removal takes inside an element: `holder`, or the whole element (`[]`) when that would break it. */
@@ -255,7 +257,12 @@ const taking = (tests: Tests | undefined, key: string, element: unknown, site: P
 }
 
 /** Duplicate ids and references that name no part, on raw or decoded input. */
-export const refProblems = (cat: Part.Catalog, doc: unknown, tests?: Tests): Array<Problem.Problem> => {
+export const refProblems = (
+  cat: Part.Catalog,
+  doc: unknown,
+  tests?: Tests,
+  removals?: Array<Path>
+): Array<Problem.Problem> => {
   if (!Keys.isRec(doc)) return []
   const colls = Keys.collsOf(cat)
   const ids = new Map<string, Set<string>>()
@@ -304,6 +311,7 @@ export const refProblems = (cat: Part.Catalog, doc: unknown, tests?: Tests): Arr
         const near = Keys.nearest(v, candidates, other === undefined ? undefined : String(Keys.valueAt(e, [other])))
         const there = Keys.pointer([site.from, tokens[i] ?? i, ...path])
         const gone = taking(tests, site.from, e, site, path)
+        removals?.push([site.from, i, ...gone])
         out.push({
           code: "dangling-ref",
           severity: "error",
@@ -385,26 +393,9 @@ export const problems = <M>(schema: Codec<M>, doc: unknown, budget?: Partial<Pla
   return n > maxParts ? { model: undefined, problems: [tooLargeProblem(maxParts, n)] } : inspect(schema, doc)
 }
 
-const removeAt = (doc: Keys.Rec, path: Path): void => {
-  const parent = Keys.valueAt(doc, path.slice(0, -1).map(String))
-  const last = path.at(-1)
-  if (Array.isArray(parent)) parent.splice(Number(last), 1)
-  else if (Keys.isRec(parent) && last !== undefined) Reflect.deleteProperty(parent, last)
-}
-
-const clone = (u: unknown): unknown => {
-  try {
-    return structuredClone(u)
-  } catch {
-    return undefined
-  }
-}
-
-/** A deep copy of an object to change in place. */
-const fresh = (rec: Keys.Rec): Keys.Rec => {
-  const copy = clone(rec)
-  return Keys.isRec(copy) ? copy : {}
-}
+/** A pointer's tokens, each array index as a number. */
+const indexed = (doc: unknown, tokens: ReadonlyArray<string>): Path =>
+  tokens.map((t, i) => (Array.isArray(Keys.valueAt(doc, tokens.slice(0, i))) ? Number(t) : t))
 
 /**
  * The largest drawable model: past `maxParts` the first parts in document order, duplicate ids renamed, references
@@ -424,108 +415,53 @@ export const salvage = <M>(
   const empty: Keys.Rec = Keys.isRec(fallback)
     ? { ...fallback, ...Object.fromEntries(cat.collections.map((c) => [c.key, []])) }
     : {}
-  const copy = clone(input)
-  const doc = Keys.isRec(copy) ? copy : fresh(empty)
-  const applied: Array<Operation> = Keys.isRec(copy) ? [] : [{ op: "replace", path: "", value: Keys.toJson(doc) }]
+  const usable = Keys.isRec(input) && Keys.isJson(input)
+  const w = PlainPatch.writer(colls, usable ? input : empty)
+  if (!usable) w.out.push({ op: "replace", path: "", value: Keys.toJson(empty) })
   const found: Array<Problem.Problem> = []
-  const remove = (path: Path) => {
-    applied.push({ op: "remove", path: idPointer(colls, doc, path) })
-    removeAt(doc, path)
-  }
   const { maxParts } = Plain.limits(budget)
   let left = maxParts
-  for (const key of Object.keys(doc)) {
-    const elements = doc[key]
+  const start = w.doc()
+  for (const key of Keys.isRec(start) ? Object.keys(start) : []) {
+    const elements = Keys.valueAt(w.doc(), [key])
     if (!colls.some((c) => c.key === key) || !Array.isArray(elements)) continue
     if (elements.length > left) {
-      if (found.length === 0) found.push(tooLargeProblem(maxParts, parts(cat, doc)))
-      // From the end, so the tokens of what stays never change: one pass for the tokens, one splice.
-      const coll = colls.find((c) => c.key === key)
-      const tokens = coll === undefined ? [] : Keys.tokensOf(Keys.keysOf(elements, coll))
-      for (let i = elements.length - 1; i >= left; i--) {
-        applied.push({ op: "remove", path: Keys.pointer([key, tokens[i] ?? i]) })
-      }
-      elements.splice(left)
+      if (found.length === 0) found.push(tooLargeProblem(maxParts, parts(cat, w.doc())))
+      w.push({ op: "replace", path: [key], value: Keys.toJson(elements.slice(0, left)) })
     }
-    left -= elements.length
+    left = Math.max(0, left - elements.length)
   }
-  found.push(...inspect(schema, doc).problems)
-  for (const p of refProblems(cat, doc)) {
-    const op = p.code === "duplicate-id" ? p.fix?.[0] : undefined
-    const resolved = op?.op === "replace" ? Keys.resolvePath(colls, doc, op.path) : undefined
-    if (op?.op !== "replace" || resolved === undefined) continue
-    const path = Keys.tokens(resolved)
-    const target = Keys.valueAt(doc, path.slice(0, -1))
-    const last = path.at(-1)
-    if (last === undefined || !Keys.isRec(target)) continue
-    Reflect.set(target, last, op.value)
-    applied.push({ op: "replace", path: op.path, value: op.value })
-  }
+  found.push(...inspect(schema, w.doc()).problems)
+  for (const p of refProblems(cat, w.doc())) for (const op of p.code === "duplicate-id" ? p.fix ?? [] : []) w.push(op)
   for (let round = 0; round < 100; round++) {
-    const dangling = danglingPaths(cat, doc, elementTests(schema))
-    if (dangling.length === 0) break
-    for (const path of dangling.sort(Keys.descending)) remove(path)
+    const removals: Array<Path> = []
+    refProblems(cat, w.doc(), elementTests(schema), removals)
+    const paths = new Map(removals.map((path) => [Keys.pointer(path), path]))
+    for (const path of [...paths.values()].sort(Keys.descending)) w.push({ op: "remove", path })
+    if (paths.size === 0) break
   }
-  /** A pointer's tokens with each array index as a number. */
-  const indexed = (path: ReadonlyArray<string>): Path =>
-    path.map((t, i) => Array.isArray(Keys.valueAt(doc, path.slice(0, i))) ? Number(t) : t)
   for (let round = 0; round <= maxParts + 100; round++) {
+    const doc = w.doc()
     const r = Schema.decodeResult(schema, { errors: "all" })(doc)
-    if (Result.isSuccess(r)) return { model: r.success, applied, problems: found }
+    if (Result.isSuccess(r)) return { model: r.success, applied: w.out, problems: found }
     const leaves: Array<Problem.Problem> = []
     fromIssue(r.failure.issue, [], doc, [], leaves)
     const leaf = leaves.find(Problem.isError) ?? leaves[0]
-    const path = Keys.tokens(leaf?.at ?? "")
+    const path = indexed(doc, Keys.tokens(leaf?.at ?? ""))
     const [head] = path
     // A loop is broken where it closes (the cycle's own fix); anything else drops its smallest holder.
-    const inArray = leaf?.code === "cycle"
-      ? path.length - 1
-      : path.findLastIndex((_, i) => Array.isArray(Keys.valueAt(doc, path.slice(0, i))))
-    if (inArray > 0) remove(indexed(path.slice(0, inArray + 1)))
-    else if (head !== undefined && Object.hasOwn(empty, head)) {
-      Reflect.set(doc, head, clone(empty[head]))
-      applied.push({ op: "replace", path: Keys.pointer([head]), value: Keys.toJson(empty[head]) })
-    } else if (head !== undefined) remove([head])
+    const inArray = leaf?.code === "cycle" ? path.length - 1 : path.findLastIndex((t) => typeof t === "number")
+    if (inArray > 0) w.push({ op: "remove", path: path.slice(0, inArray + 1) })
+    else if (typeof head === "string" && Object.hasOwn(empty, head)) {
+      w.push({ op: "replace", path: [head], value: Keys.toJson(empty[head]) })
+    } else if (head !== undefined) w.push({ op: "remove", path: [head] })
     else break
   }
+  const restart = (value: unknown) => [...w.out, { op: "replace" as const, path: "", value: Keys.toJson(value) }]
   for (const last of [empty, fallback]) {
     const r = Schema.decodeUnknownResult(schema)(last)
-    if (Result.isSuccess(r)) {
-      return {
-        model: r.success,
-        applied: [...applied, { op: "replace" as const, path: "", value: Keys.toJson(last) }],
-        problems: found
-      }
-    }
+    if (Result.isSuccess(r)) return { model: r.success, applied: restart(last), problems: found }
   }
-  if (Schema.is(schema)(example)) {
-    return {
-      model: example,
-      applied: [...applied, { op: "replace" as const, path: "", value: Keys.toJson(fallback) }],
-      problems: found
-    }
-  }
+  if (Schema.is(schema)(example)) return { model: example, applied: restart(fallback), problems: found }
   throw new Error("salvage: the type's guide example is no model of the type")
-}
-
-/** The index paths a round of salvage removes: each dangling reference's holder. */
-const danglingPaths = (cat: Part.Catalog, doc: Keys.Rec, tests: Tests): Array<Path> => {
-  const colls = Keys.collsOf(cat)
-  const out: Array<Path> = []
-  for (const p of refProblems(cat, doc)) {
-    if (p.code !== "dangling-ref") continue
-    const [key, tok, ...inner] = Keys.tokens(p.at)
-    const coll = colls.find((c) => c.key === key)
-    const elements = key === undefined ? undefined : doc[key]
-    if (key === undefined || tok === undefined || coll === undefined || !Array.isArray(elements)) continue
-    const keys = Keys.keysOf(elements, coll)
-    const index = /^\d+$/.test(tok) && !keys.includes(tok) ? Number(tok) : keys.indexOf(tok)
-    const site = cat.refs.find((s) =>
-      s.from === key && s.at.length === inner.length && s.at.every((a, i) => a === "*" || a === inner[i])
-    )
-    if (site === undefined || index < 0) continue
-    const inPart: Path = inner.map((x, i) => site.at[i] === "*" ? Number(x) : x)
-    out.push([key, index, ...taking(tests, key, elements[index], site, inPart)])
-  }
-  return out
 }

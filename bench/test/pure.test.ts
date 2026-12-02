@@ -35,4 +35,27 @@ describe("the PURE-mark rule", () => {
       "6:16 module-level call without /*#__PURE__*/"
     ])
   })
+
+  it("finds a read of a call's result and a spread, which Bun keeps marked or not, and passes a chain", async () => {
+    expect(
+      await lines([
+        "import * as Schema from \"effect/Schema\"",
+        "export const Read = /*#__PURE__*/ Schema.Struct({ b: Schema.String }).fields",
+        "const base = /*#__PURE__*/ Schema.Struct({ a: Schema.String })",
+        "export const Spread = { ...base.fields }",
+        "export const Literal = { ...{ a: 1 } }",
+        "export const Chain = /*#__PURE__*/ Schema.Struct({}).annotate({ title: \"t\" })",
+        "export const Twice = /*#__PURE__*/ (/*#__PURE__*/ Schema.Struct({})).annotate({})",
+        "export const First = /*#__PURE__*/ Schema.Literals([\"a\"])[0]",
+        "export const Items = [...[\"a\"], ...names]",
+        "export const Later = () => ({ ...base.fields, b: Schema.Struct({}).fields })"
+      ].join("\n"))
+    ).toEqual([
+      "2:71 module-level read of a call's result (Bun keeps it, marked or not)",
+      "4:25 module-level object spread (Bun keeps it, even of a literal)",
+      "5:26 module-level object spread (Bun keeps it, even of a literal)",
+      "8:59 module-level read of a call's result (Bun keeps it, marked or not)",
+      "9:33 module-level spread of a non-literal (Bun keeps it)"
+    ])
+  })
 })

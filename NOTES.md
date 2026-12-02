@@ -71,7 +71,12 @@ named that way; it is not the user's pick.
   outside as `effect` and `effect/*`, effect/ui with it; the Effect-inside builds bundle all of it, Effect UI
   included now that it ships inside effect (no page measured so far imports it).
 - PURE gate: package sources, not bin/; besides s1's rule it flags top-level statements, static initializers and
-  blocks, and tagged templates at module level.
+  blocks, and tagged templates at module level. Since 2026-12-02 it also flags two shapes Bun 1.4.2 keeps however
+  they are marked: a read of a call's result (`make().fields`, `make()[0]`; a chain that calls the member,
+  `make().annotate({})`, is dropped and passes) and a spread (`{ ...x }`, even of a literal, which Bun keeps too;
+  `[...x]` and `f(...x)` unless x is an array literal). Bun 1.4.2 also keeps a module-level read off anything but a
+  namespace import (a local `base.x`, an imported binding `g.x`, `Ns.a.b`, even `Number.MAX_SAFE_INTEGER`); the
+  gate does not flag that yet, and the package has one, `const WIDE = Number.MAX_SAFE_INTEGER` in internal/scene.ts.
 - API report: one API Extractor run per package over a generated `dist/__api__.d.ts` that re-exports each entry as
   a namespace (API Extractor takes one entry point); the report is `packages/<name>/etc/<name>.api.md`.
 - check-packed: the tarball's file list is held in `etc/files.txt`; bun imports each entry; TypeScript 7 alone
@@ -199,10 +204,15 @@ named that way; it is not the user's pick.
 - testing: `drawTotal`'s look is now `Look.standard` (was `{ name: "standard" }`); `contrast(look)` tints the 148
   CSS colour names; `laws` runs it on `options.look`, else standard.
 - New page row "scene page, draw only" at 5,700 B (measured 5,112 + 10%; not a raise): bench/fixtures/scene-page.ts.
-- Bun keeps a module-level object spread, a `.annotate()` chain after a marked call, and a member read of a marked
-  call's result; the PURE gate passes all three. The derived looks, `Look.Style`, `Look.Rule` and the look codecs
-  are built in marked functions for it. `Part.Select` and `Problem.Span`/`Problem.Problem` keep such a chain: a page
-  that imports them keeps their Schema (the scene page does not).
+- Bun keeps a module-level object spread and a member read of a call's result, marked or not; the PURE gate passed
+  both until step 1's follow-up of 2026-12-02 made them findings. The lead's figures (bun 1.4.2,
+  `bun build e.ts --minify`, the entry importing only `One` from the module): `/*#__PURE__*/ Schema.Struct({ b:
+  Schema.String }).fields` keeps 72,989 B with Effect bundled, and `e.Struct({b:e.String}).fields` with Effect
+  external; `{ ...base.fields }` keeps 73,000 B bundled, and stays with Effect external. A plain `.annotate()` chain
+  after a marked call is not kept (corrected 2026-12-02): `/*#__PURE__*/ Schema.Struct({...}).annotate({...})`
+  leaves 24 B bundled and only the bare import with Effect external, and so does a double-marked chain. The derived
+  looks, `Look.Style`, `Look.Rule` and the look codecs are built in marked functions for it. `Part.Select` and
+  `Problem.Span`/`Problem.Problem` are plain chains, so a page that does not use them drops them.
 
 ## Step 4: Layout
 

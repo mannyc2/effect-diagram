@@ -5,7 +5,10 @@
  * mark, calls in a marked call's arguments too (Bun keeps a marked call when an argument calls something unmarked);
  * calls inside functions are left alone; a chain needs one mark at its start (its inner calls start where it does).
  * A statement that runs code at the top level (a bare call, an assignment) can't be marked: it is a finding too, as
- * is a tagged template there (Bun has no mark for one). Parsed with TypeScript 5.9's JS API (bench/lib/ts.ts).
+ * is a tagged template there (Bun has no mark for one). Two shapes Bun 1.4.2 keeps however they are marked are
+ * findings as well: a read of a call's result (`make().fields`, `make()[0]`; a chain that calls the member,
+ * `make().annotate({})`, is dropped and passes), and a spread (`{ ...base }`, even of a literal; `[...xs]` and
+ * `f(...xs)` unless what is spread is an array literal). Parsed with TypeScript 5.9's JS API (bench/lib/ts.ts).
  */
 import { typescript } from "./ts.ts"
 
@@ -35,12 +38,37 @@ export const findings = async (file: string, text: string): Promise<ReadonlyArra
       text: text.slice(start, start + 60).split("\n")[0]!
     })
   }
+  /** The expression inside parentheses, `as`, `satisfies` and `!`. */
+  const bare = (node: any): any =>
+    ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isSatisfiesExpression(node) ||
+      ts.isNonNullExpression(node) || ts.isTypeAssertionExpression(node)
+      ? bare(node.expression)
+      : node
+  /** Whether a member access is what a call calls (a chain), rather than a value read. */
+  const called = (node: any): boolean => {
+    let child = node
+    while (ts.isParenthesizedExpression(child.parent) || ts.isNonNullExpression(child.parent)) child = child.parent
+    return (ts.isCallExpression(child.parent) || ts.isNewExpression(child.parent)) && child.parent.expression === child
+  }
   const visit = (node: any): void => {
     if (ts.isFunctionLike(node) || ts.isClassExpression(node)) return
     if ((ts.isCallExpression(node) || ts.isNewExpression(node)) && !marked(text, node.getStart(sf))) {
       at(node, "module-level call without /*#__PURE__*/")
     }
     if (ts.isTaggedTemplateExpression(node)) at(node, "module-level tagged template (no mark keeps it droppable)")
+    if ((ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)) && !called(node)) {
+      const object = bare(node.expression)
+      if (ts.isCallExpression(object) || ts.isNewExpression(object)) {
+        at(
+          ts.isPropertyAccessExpression(node) ? node.name : node.argumentExpression,
+          "module-level read of a call's result (Bun keeps it, marked or not)"
+        )
+      }
+    }
+    if (ts.isSpreadAssignment(node)) at(node, "module-level object spread (Bun keeps it, even of a literal)")
+    if (ts.isSpreadElement(node) && !ts.isArrayLiteralExpression(bare(node.expression))) {
+      at(node, "module-level spread of a non-literal (Bun keeps it)")
+    }
     ts.forEachChild(node, visit)
   }
   const classAt = (node: any): void => {

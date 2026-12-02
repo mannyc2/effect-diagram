@@ -552,15 +552,35 @@
    },
    "./types/class": {
     "file": "src/types/class/index.ts",
-    "budget": 60500,
+    "budget": 38400,
     "kind": "estimated",
+    "measured": 34903,
+    "measuredAt": "step 8a, bun bench/gates/bytes.ts at 62f1625e: the lower of the ceiling (60,500) and 34,903 plus 10% is 38,400",
     "basis": "family graphs: the largest spiked index entry among flowchart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/class/draw": {
     "file": "src/types/class/draw.ts",
-    "budget": 48200,
+    "budget": 34300,
     "kind": "estimated",
+    "measured": 31140,
+    "measuredAt": "step 8a, bun bench/gates/bytes.ts at 62f1625e: the lower of the ceiling (48,200) and 31,140 plus 10% is 34,300",
     "basis": "family graphs: the largest spiked /draw entry among flowchart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/class/mermaid": {
+    "file": "src/types/class/mermaid.ts",
+    "budget": 52100,
+    "kind": "estimated",
+    "measured": 47280,
+    "measuredAt": "step 8a, bun bench/gates/bytes.ts at 62f1625e: the lower of the ceiling (52,700) and 47,280 plus 10% is 52,100",
+    "basis": "family graphs: the largest spiked /mermaid entry among flowchart, gantt, pie, sequence, xychart, plus 10% (the grid family's row); a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/class/model": {
+    "file": "src/types/class/model.ts",
+    "budget": 3400,
+    "kind": "estimated",
+    "measured": 3003,
+    "measuredAt": "step 8a, bun bench/gates/bytes.ts at 62f1625e: the lower of the ceiling (18,500) and 3,003 plus 10% is 3,400",
+    "basis": "family graphs: the largest spiked /model entry among flowchart, gantt, pie, sequence, xychart, plus 10% (the grid family's row); a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/cynefin": {
     "file": "src/types/cynefin/index.ts",
@@ -1355,51 +1375,51 @@
     "family": "graphs"
    },
    "swimlane": {
-    "budget": 190,
+    "budget": 150,
     "kind": "estimated",
-    "point": 168,
+    "point": 132,
     "today": 393,
     "family": "graphs"
    },
    "state": {
-    "budget": 560,
+    "budget": 410,
     "kind": "estimated",
-    "point": 508,
+    "point": 364,
     "today": 909,
     "family": "graphs"
    },
    "class": {
-    "budget": 770,
-    "kind": "estimated",
-    "point": 700,
+    "budget": 700,
+    "kind": "measured / coverage",
+    "point": 636,
     "today": 1123,
     "family": "graphs"
    },
    "er": {
-    "budget": 540,
+    "budget": 380,
     "kind": "estimated",
-    "point": 490,
+    "point": 342,
     "today": 807,
     "family": "graphs"
    },
    "requirement": {
-    "budget": 440,
+    "budget": 310,
     "kind": "estimated",
-    "point": 400,
+    "point": 280,
     "today": 661,
     "family": "graphs"
    },
    "usecase": {
-    "budget": 1210,
+    "budget": 840,
     "kind": "estimated",
-    "point": 1097,
+    "point": 755,
     "today": 1705,
     "family": "graphs"
    },
    "agentflow": {
-    "budget": 700,
+    "budget": 490,
     "kind": "estimated",
-    "point": 636,
+    "point": 441,
     "today": 1015,
     "family": "graphs"
    },
@@ -1605,8 +1625,8 @@
     "kind": "measured / coverage (spike built 922 lines at 64% of features)"
    },
    "8a Graphs": {
-    "budget": 4780,
-    "kind": "estimated: swimlane, state, class, er, requirement, usecase, agentflow; core growth allowance 370 (estimated: 47 lines a type, as the spikes measured)"
+    "budget": 3600,
+    "kind": "measured / coverage: class; estimated: swimlane, state, er, requirement, usecase, agentflow; core growth allowance 320 (estimated: 47 lines a type, as the spikes measured); reset at step 8a by extrapolate.py with class measured (graphs' pooled ratios 0.27 type, 0.52 reader; NOTES, Step 8a)"
    },
    "8b Grid": {
     "budget": 3470,

@@ -476,3 +476,59 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   `bun bench/plant.ts` ran from a throwaway branch with those rows green (8387a380, deleted, never merged): 17 of 17.
   After it, `bun bench/plant.ts` at dd866a89 (load 2.69-3.45): baseline ready ok in 20.1 s, 17 of 17 plants failed
   their gate, ready ok again in 17.7 s after the reset.
+
+## Step 8a: Graphs
+
+- The scripts and outputs below are in the lane's scratch folder, `$S`:
+  /private/tmp/claude-501/-Users-cjpher-Documents-effect-diagram/3ac98837-bea6-4086-bc6f-dac56a85d932/scratchpad/lane8a.
+- The graph kit (internal/graph.ts, 656 to 731 code lines) gained what the family needs beyond flowchart, each
+  general: compartments (a node's sections of rows, cells in columns), labels at a line's two ends (placed first, the
+  half rank given room for them), a type's own shapes and line ends merged under the look's, a node's own style
+  under the look's rules, and hollow ends backed by the canvas. internal/reader.ts (107) holds the helpers the
+  graph readers share (directions, `classDef`/`style`/`cssClass` lines as look rules, `accTitle`/`accDescr`).
+  Flowchart's reader keeps its own copies: moving them out moved the flowchart page from Mermaid's Effect-inside
+  count over its row (43,826 against 43,800). `Mermaid.write` writes no front matter when every key `writeFront`
+  returns is undefined.
+- Kit cost to flowchart's pages: draw only 41,380 to 42,242 B outside (Effect inside +14,460 of 16,000); from Mermaid
+  60,332 (Effect inside +43,760 of 43,800). Backing a group's caption only where a line passes (4 fewer marks on the
+  class fixture) was reverted: it moved that count to 43,806-43,827 B in three formulations.
+
+### class
+
+- Four modules: model.ts 48, draw.ts 115, index.ts 25, mermaid.ts 423 (reader and writer): 611 of the type's 700.
+  A class keeps its members as written (`+deposit(amount) bool`; one with `(` is a method), its generic and its
+  annotations; a relation names its two ends (`head` at `to`, `tail` at `from`: none, arrow, triangle, diamond,
+  filled-diamond), its line, its label and the counts at its ends; a lollipop is a class of kind `lollipop`;
+  namespaces nest by `parent` (acyclic); a note may be `for` a class. `classDef`, `style` and `cssClass` lines are
+  look rules; `direction` is `layout.direction`.
+- Reader: both member forms, generics (`~T~`), both annotation forms, every relation arrow both ways with labels
+  and counts, lollipops (`()--`, `--()`), namespaces nested and dotted (`A.B` is B in A), labels (`class A["x"]`),
+  backticked names, notes, `click`/`link` hrefs, `:::`, accTitle/accDescr, comments. Lossy: callbacks, tooltips,
+  front matter the type doesn't take (`class.hierarchicalNamespaces`). The writer writes what it reads; a member
+  holding a brace is reported unsupported.
+- Not drawn (the type's coverage, 15 of 17): a member's classifier (`*` italic, `$` underlined) shows as written;
+  `hideEmptyMembersBox`.
+- Parity, `bun $S/parity.ts $S class` from packages/effect-diagram: read 38 of 38, read back equal 38, parts equal to
+  today's 35. On purpose: #6, a backticked name's id keeps what `Part.Id` holds (`Odd Name!` is id `Odd_Name`, label
+  `Odd Name!`); #29 and #31, a link stays as written (today's adds a `/`, as flowchart's #103 and #104).
+- Width, `bun $S/draw-all.ts class class <out> 390,768,1440`: 114 drawings, none wider than its room; problems
+  besides `lossy` and `wrapped`: `form-changed` 3 (#0, #11, #12 at 390, the wide form). No `overlap`.
+- r11's render audit (`bun bench/audit/audit.ts --out <dir> --corpus class`, load 4.9): clean at 390, 768 and 1440
+  for 38 of 38; 0 text under 4.5:1 and 0 lines under 3:1 in every scheme; Verdana, Arial, system-ui and Times: 0
+  overflowing labels, 0 overlapping pairs; Geist: 0 overflow, overlap or clipping.
+- Lines: extrapolate.py, read-only (`$S/extrap`), with lane 7's measured-step7.json, class at 188 and 423 with
+  coverage 0.8824 (type) and 1.0 (reader), and the graph kit at 2,866 (graph.ts 749 and reader.ts 107 at f4c4cb7f):
+  graphs' pooled ratios move from 0.17 to 0.27 (type) and 0.49 to 0.52 (reader); types and readers 20,305 lines
+  (band 12,502-33,383). The family's rows, reset by plan_targets' rule (each type's point plus 10%, rounded up to
+  10, and 47 lines a type for core growth over the six estimated): class 700, swimlane 150, state 410, er 380,
+  requirement 310, usecase 840, agentflow 490, allowance 320; the step row 4,780 to 3,600 (`$S/reset8a.py`).
+- Bytes (`bun bench/gates/bytes.ts` at 62f1625e): index 34,903 of 38,400, /draw 31,140 of 34,300, /mermaid 47,280 of
+  52,100, /model 3,003 of 3,400 (each row its measurement plus 10%).
+- Speed: the reader scanned every line for braces and ran its comment test per character; now a line without a
+  brace isn't scanned (read 0.025 to 0.021 ms warm on the fixture). typeDraw through the probe (load 2.48-2.52):
+  0.462 ms (gate 0.66), warm 0.162.
+- `ab`, `bun bench/ab.ts --rounds 5 --only typeDraw --types class`: over by a little in three runs. First call 1.028,
+  1.046, 1.029; warm 1.044, 1.028, 1.009 (loads 2.4-4.4, 2.3-4.1, 3.1); early calls 0.963, 0.840, 0.987. firstDraw
+  0.668 (bun) and 0.337 (node). In a fresh process after a flowchart, the class fixture's first read still takes
+  2.5 ms against 0.23 warm: its patterns, its reader's first run and `\p{L}` expressions (0.06 ms each to compile),
+  and the class model's Schema compiled by `Check.inspect`; warm, Svg.write is 35% of a call and the scene lint 17%.

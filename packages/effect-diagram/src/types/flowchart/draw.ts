@@ -1,7 +1,7 @@
 /**
- * Flowchart, part 2 of 4: the plain drawing and its forms. Type-only imports of the model: no Schema here.
- * `drawable` is what `Diagram.drawSync` and `Diagram.draw` take, so a page that draws typed models imports this
- * module and the model's type, and never loads Schema (`examples/00-draw-plainly.ts`).
+ * Flowchart, part 2 of 4: the drawing and its forms. Type-only imports of the model: no Schema here. `drawable` is
+ * what `Diagram.draw` takes, so a page that draws typed models imports this module and the model's type, and never
+ * loads Schema.
  *
  * The drawing measures every label once, builds a `Layout.Graph` (groups as nested boxes, their own direction or
  * engine from `Group` rules, ports from `Port` rules), runs the chosen engine as a resumable kernel, then paints
@@ -126,5 +126,5 @@ export const forms: ReadonlyArray<Fit.Form<Flowchart>> = [
 /** Layered first (the default), then grid, manual and rail; stress and tree arrive with steps 8f and 8d. */
 export const engines: ReadonlyArray<Layout.Engine> = [Compose.layered, Compose.grid, Compose.manual, Compose.rail]
 
-/** The Schema-free members: `Diagram.drawSync(drawable)` draws with them; `index.ts` builds the type from them. */
+/** The Schema-free members: `Diagram.draw(drawable)` draws with them; `index.ts` builds the type from them. */
 export const drawable: Diagram.Drawable<Flowchart> = { name: "flowchart", drawing, forms, engines }

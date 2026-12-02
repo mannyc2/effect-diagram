@@ -4,7 +4,8 @@
  *
  * ```ts
  * import { Flowchart } from "effect-diagram/types/flowchart"
- * const { scene } = Diagram.drawSync(Flowchart)({ nodes: [{ id: "a" }, { id: "b" }], edges: [{ from: "a", to: "b" }] })
+ * const model = { nodes: [{ id: "a" }, { id: "b" }], edges: [{ from: "a", to: "b" }] }
+ * const { scene } = yield* Diagram.draw(Flowchart)(model) // with Text.layerBuiltin, or your own TextMetrics
  * ```
  *
  * @since 1.0.0

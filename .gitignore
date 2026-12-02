@@ -1,3 +1,8 @@
 node_modules/
 dist/
 *.tgz
+# Machine paths for the gates and the yardstick (the pinned worktree, Chrome): see bench/local.example.json.
+bench/local.json
+# Yardstick and A/B runs write here unless --out says otherwise.
+bench/runs/
+.cache/

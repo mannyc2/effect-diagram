@@ -1,0 +1,238 @@
+/**
+ * Shows each gate failing once: plants one violation at a time in a scratch clone of this commit, runs the stage of
+ * `bun run ready` that must catch it, and checks that it fails with the expected line.
+ *
+ *   bun bench/plant.ts [--only <plant name>] [--keep]
+ *
+ * The scratch clone shares this repository's objects (git clone --shared) and a copy-on-write clone of
+ * node_modules; it is checked green first (`ready` passes), then each plant is applied, checked and reset.
+ */
+import * as fs from "node:fs"
+import * as os from "node:os"
+import * as path from "node:path"
+import { plain, ROOT } from "./lib/workspace.ts"
+
+interface Plant {
+  readonly name: string
+  /** The `ready` stage that must fail, and extra arguments to ready. */
+  readonly stage: string
+  readonly args?: ReadonlyArray<string>
+  /** Changes the scratch tree. */
+  readonly apply: (at: (file: string) => string) => void
+  /** The line the stage must print. */
+  readonly expect: RegExp
+  /** Runs before the stage (a lock, say). */
+  readonly before?: ReadonlyArray<ReadonlyArray<string>>
+}
+
+const write = (file: string, text: string): void => {
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  fs.writeFileSync(file, text)
+}
+const exportsAdd = (at: (file: string) => string, subpath: string, source: string): void => {
+  const file = at("packages/effect-diagram/package.json")
+  const json = JSON.parse(fs.readFileSync(file, "utf8"))
+  json.exports = {
+    ...json.exports,
+    [subpath]: {
+      "@effect-diagram/source": source,
+      types: source.replace("./src/", "./dist/").replace(/\.ts$/, ".d.ts"),
+      default: source.replace("./src/", "./dist/").replace(/\.ts$/, ".js")
+    }
+  }
+  fs.writeFileSync(file, `${JSON.stringify(json, null, 2)}\n`)
+}
+/** Text gzip can't shrink much: a seeded generator's letters, as a string constant. */
+const noise = (length: number): string => {
+  let seed = 12345
+  let out = ""
+  for (let i = 0; i < length; i++) {
+    seed = (seed * 1103515245 + 12345) % 2147483648
+    out += "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"[seed % 62]
+  }
+  return out
+}
+
+const PLANTS: ReadonlyArray<Plant> = [
+  {
+    name: "type error",
+    stage: "types",
+    apply: (at) =>
+      write(at("packages/effect-diagram/src/internal/planted.ts"), "export const planted: number = \"not a number\"\n"),
+    expect: /planted\.ts\(1,14\): error TS2322/
+  },
+  {
+    name: "experimental Effect API in the core (severity map)",
+    stage: "types",
+    apply: (at) =>
+      write(
+        at("packages/effect-diagram/src/internal/planted.ts"),
+        "import * as Glob from \"effect/Glob\"\n\nexport const planted = Glob.escape(\"*\")\n"
+      ),
+    expect: /`effect\/Glob#escape` is an experimental API\. effect\(experimentalApiUsage\)/
+  },
+  {
+    name: "bare import from \"effect\"",
+    stage: "lint",
+    apply: (at) =>
+      write(
+        at("packages/effect-diagram/src/internal/planted.ts"),
+        "import { Option } from \"effect\"\n\nexport const planted = Option.none()\n"
+      ),
+    expect: /no-restricted-imports.*Import Effect by subpath/
+  },
+  {
+    name: "dprint violation",
+    stage: "lint",
+    apply: (at) => write(at("packages/effect-diagram/src/internal/planted.ts"), "export const planted   =  { a:1 };\n"),
+    expect: /Found 1 not formatted file/
+  },
+  {
+    name: "failing test",
+    stage: "tests",
+    apply: (at) =>
+      write(
+        at("packages/effect-diagram/test/planted.test.ts"),
+        "import { expect, it } from \"@effect/vitest\"\n\nit(\"is planted\", () => {\n  expect(1 + 1).toBe(3)\n})\n"
+      ),
+    expect: /FAIL .*planted\.test\.ts > is planted/
+  },
+  {
+    name: "failing laws test",
+    stage: "laws",
+    apply: (at) =>
+      write(
+        at("packages/effect-diagram/test/laws/planted.test.ts"),
+        "import { expect, it } from \"@effect/vitest\"\n\nit(\"a planted law\", () => {\n  expect([1, 2].reverse()).toEqual([1, 2])\n})\n"
+      ),
+    expect: /FAIL .*laws\/planted\.test\.ts > a planted law/
+  },
+  {
+    name: "lines over a step budget (step 2, row 1,860)",
+    stage: "lines",
+    args: ["--step", "2"],
+    apply: (at) =>
+      write(
+        at("packages/effect-diagram/src/internal/planted.ts"),
+        Array.from({ length: 1861 }, (_, i) => `export const v${i} = ${i}`).join("\n") + "\n"
+      ),
+    expect: /lines: FAIL step 2 Model: 1,861 code lines > 1,860/
+  },
+  {
+    name: "entry over its byte budget (./Fit, 2,100 B)",
+    stage: "bytes",
+    apply: (at) => {
+      write(at("packages/effect-diagram/src/Fit.ts"), `export const planted = "${noise(4000)}"\n`)
+      exportsAdd(at, "./Fit", "./src/Fit.ts")
+    },
+    expect: /bytes: FAIL entry \.\/Fit: [\d,]+ B gzip > 2,100/
+  },
+  {
+    name: "entry missing from budgets.json",
+    stage: "bytes",
+    apply: (at) => {
+      write(at("packages/effect-diagram/src/Planted.ts"), "export const planted = 1\n")
+      exportsAdd(at, "./Planted", "./src/Planted.ts")
+    },
+    expect:
+      /bytes: FAIL entry \.\/Planted \(packages\/effect-diagram\/src\/Planted\.ts\) has no row in bench\/budgets\.json/
+  },
+  {
+    name: "effect/Schema on a draw-only page",
+    stage: "bytes",
+    before: [[process.execPath, "bench/gates/bytes.ts", "--lock"]],
+    apply: (at) =>
+      write(
+        at("bench/fixtures/pie-draw.ts"),
+        "import * as Schema from \"effect/Schema\"\n\nexport const page = Schema.decodeUnknownSync(Schema.Struct({ slices: Schema.Array(Schema.Number) }))({ slices: [1, 2] })\n"
+      ),
+    expect: /bytes: FAIL page pie page, draw only: \d+ effect\/Schema modules on a draw-only page/
+  },
+  {
+    name: "module-level call without /*#__PURE__*/, and an unmarked argument call inside a marked one",
+    stage: "pure",
+    apply: (at) =>
+      write(
+        at("packages/effect-diagram/src/internal/planted.ts"),
+        "import * as Schema from \"effect/Schema\"\n\nexport const A = Schema.Struct({ a: Schema.String })\nexport const B = /*#__PURE__*/ Schema.Struct({ a: Schema.String.pipe(Schema.check(Schema.isMinLength(1))) })\n"
+      ),
+    expect:
+      /pure: FAIL packages\/effect-diagram\/src\/internal\/planted\.ts:3:18: module-level call without[\s\S]*planted\.ts:4:70: module-level call without/
+  },
+  {
+    name: "a removed path brought back (src/index.ts)",
+    stage: "gone",
+    apply: (at) => write(at("src/index.ts"), "export {}\n"),
+    expect: /FAIL .*gone\.test\.ts > today's removed paths > none comes back/
+  },
+  {
+    name: "public-surface change without an updated API report",
+    stage: "api",
+    apply: (at) => fs.appendFileSync(at("packages/effect-diagram/src/index.ts"), "export const planted = 1\n"),
+    expect:
+      /api: FAIL effect-diagram: the public API changed and packages\/effect-diagram\/etc\/effect-diagram\.api\.md was not updated/
+  }
+]
+
+const argv = process.argv.slice(2)
+const onlyAt = argv.indexOf("--only")
+const only = onlyAt >= 0 ? argv[onlyAt + 1] : undefined
+const keep = argv.includes("--keep")
+const sh = (cmd: ReadonlyArray<string>, cwd: string, env: Record<string, string> = {}) => {
+  const out = Bun.spawnSync([...cmd], {
+    cwd,
+    stdout: "pipe",
+    stderr: "pipe",
+    env: { ...process.env, NO_COLOR: "1", FORCE_COLOR: "0", STEP: "", ...env }
+  })
+  return {
+    code: out.exitCode ?? 1,
+    text: plain(`${out.stdout.toString()}${out.stderr.toString()}`)
+  }
+}
+const head = sh(["git", "rev-parse", "HEAD"], ROOT).text.trim()
+const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "ed-plant-"))
+const at = (file: string): string => path.join(scratch, file)
+const must = (result: { code: number; text: string }, what: string): void => {
+  if (result.code !== 0) throw new Error(`${what} failed:\n${result.text}`)
+}
+must(sh(["git", "clone", "--quiet", "--shared", "--no-checkout", ROOT, scratch], ROOT), "git clone")
+must(sh(["git", "checkout", "--quiet", "--detach", head], scratch), "git checkout")
+must(sh(["cp", "-c", "-R", path.join(ROOT, "node_modules"), at("node_modules")], ROOT), "cloning node_modules")
+// The scratch clone's branch is detached, so the lines gate is told the step (1) the commit belongs to.
+const env = { STEP: "1" }
+console.log(`plant: scratch clone of ${head.slice(0, 8)} at ${scratch}`)
+const green = sh([process.execPath, "bench/ready.ts"], scratch, env)
+console.log(`  baseline: ${green.text.trim().split("\n").pop()}`)
+if (green.code !== 0) {
+  console.log(green.text)
+  process.exit(1)
+}
+const results: Array<{ name: string; ok: boolean; line: string }> = []
+for (const plant of PLANTS) {
+  if (only !== undefined && !plant.name.includes(only)) continue
+  plant.apply(at)
+  for (const cmd of plant.before ?? []) sh(cmd, scratch, env)
+  const ran = sh([process.execPath, "bench/ready.ts", "--only", plant.stage, ...(plant.args ?? [])], scratch, env)
+  const match = plant.expect.exec(ran.text)
+  const ok = ran.code !== 0 && match !== null
+  const line = match?.[0].split("\n").map((l) => l.trim()).filter(Boolean).join(" ... ").slice(0, 220) ??
+    ran.text.trim().split("\n").slice(-12).join("\n")
+  results.push({ name: plant.name, ok, line })
+  console.log(
+    `${ok ? "  ok  " : "  MISS"} ${plant.name} -> ${plant.stage} ${ran.code !== 0 ? "fails" : "PASSES"}: ${line}`
+  )
+  must(sh(["git", "reset", "--quiet", "--hard", head], scratch), "git reset")
+  must(sh(["git", "clean", "-fdq"], scratch), "git clean")
+}
+const after = sh([process.execPath, "bench/ready.ts"], scratch, env)
+console.log(`  after the plants, reset: ${after.text.trim().split("\n").pop()}`)
+if (keep) console.log(`  kept ${scratch}`)
+else fs.rmSync(scratch, { recursive: true, force: true })
+const missed = results.filter((r) => !r.ok)
+console.log(
+  `plant: ${results.length - missed.length} of ${results.length} plants failed their gate as expected${
+    missed.length > 0 ? `; missed: ${missed.map((r) => r.name).join("; ")}` : ""
+  }`
+)
+process.exit(missed.length === 0 && after.code === 0 ? 0 : 1)

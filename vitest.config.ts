@@ -1,15 +1,33 @@
 import { defineConfig } from "vitest/config"
 
-// The tests import the package by its name, `effect-diagram` and its subpaths, as an app does. The source
-// condition resolves each entry to its TypeScript file, as package.json's exports name it, so a test reads only
-// what that entry exports.
+// Tests import the packages by name, as an app does; the source condition resolves each entry to its TypeScript.
+// Vitest runs under Node (DECISIONS 10, the lead's default). `bun run ready` runs each project as its own stage.
+const source = { conditions: ["@effect-diagram/source"] }
+const skip = ["**/node_modules/**", "**/dist/**"]
+
 export default defineConfig({
-  resolve: { conditions: ["@effect-diagram/source"] },
-  ssr: { resolve: { conditions: ["@effect-diagram/source"] } },
+  resolve: source,
+  ssr: { resolve: source },
   test: {
-    include: ["test/**/*.test.ts"],
-    // Each property test draws a hundred random diagrams: up to three or four seconds alone, and
-    // longer while `bun run check` runs the other gates beside it, past vitest's default of five.
-    testTimeout: 30_000
+    testTimeout: 30_000,
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: "effect-diagram",
+          include: ["packages/effect-diagram/test/**/*.test.ts"],
+          exclude: [...skip, "packages/effect-diagram/test/laws/**"]
+        }
+      },
+      {
+        extends: true,
+        test: { name: "laws", include: ["packages/effect-diagram/test/laws/**/*.test.ts"], exclude: skip }
+      },
+      {
+        extends: true,
+        test: { name: "bench", include: ["bench/test/**/*.test.ts"], exclude: [...skip, "bench/test/gone.test.ts"] }
+      },
+      { extends: true, test: { name: "gone", include: ["bench/test/gone.test.ts"], exclude: skip } }
+    ]
   }
 })

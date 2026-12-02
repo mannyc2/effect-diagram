@@ -1,0 +1,1059 @@
+{
+ "source": {
+  "repo": "effect-diagram",
+  "sha": "9fed63dceca305cbbf7b50baf58404c71a92c691",
+  "file": "bench/ui/elements.ts",
+  "what": "KACE: examples/labelsBank.ts, examples/ptr.ts, examples/where.ts, test/guide.ts; the corpus is corpus.json"
+ },
+ "kace": [
+  {
+   "name": "kace links",
+   "diagram": {
+    "title": "How LabelsBank.com’s owner, money and buyers are linked",
+    "nodes": [
+     {
+      "id": "akram",
+      "label": "Faheem Akram",
+      "note": "Charged",
+      "kind": "person"
+     },
+     {
+      "id": "site",
+      "label": "LabelsBank.com",
+      "note": "The website",
+      "kind": "business"
+     },
+     {
+      "id": "domain",
+      "label": "labelsbank.com",
+      "note": "Seized",
+      "kind": "domain"
+     },
+     {
+      "id": "host",
+      "label": "Cloud hosting company",
+      "note": "Not named",
+      "kind": "vendor"
+     },
+     {
+      "id": "buyers",
+      "label": "Over 5,200 buyers",
+      "note": "5.1 million labels",
+      "kind": "customers"
+     },
+     {
+      "id": "wallet",
+      "label": "Crypto exchange wallet",
+      "note": "In Akram’s name",
+      "kind": "payment"
+     },
+     {
+      "id": "bank",
+      "label": "Bank account, Pakistan",
+      "note": "In Akram’s name",
+      "kind": "payment"
+     },
+     {
+      "id": "whatsapp",
+      "label": "WhatsApp",
+      "note": "Messages with buyers",
+      "kind": "channel"
+     }
+    ],
+    "edges": [
+     {
+      "from": "akram",
+      "to": "site",
+      "label": "owns",
+      "sentence": "Faheem Akram owned LabelsBank.com.",
+      "source": "Indictment, general allegations, paragraph 6"
+     },
+     {
+      "from": "site",
+      "to": "domain",
+      "label": "seized",
+      "sentence": "Its domain, labelsbank.com, was seized.",
+      "source": "Justice Department release, September 28, 2026"
+     },
+     {
+      "from": "site",
+      "to": "host",
+      "label": "paid by wire",
+      "sentence": "A cloud hosting company hosted the site, paid by wire.",
+      "source": "Indictment, overt act 1"
+     },
+     {
+      "from": "site",
+      "to": "buyers",
+      "label": "sold to",
+      "sentence": "The site sold over 5.1 million labels to over 5,200 buyers.",
+      "source": "Indictment, count 1, paragraph 9"
+     },
+     {
+      "from": "akram",
+      "to": "wallet",
+      "label": "held",
+      "sentence": "Buyers were told to pay a crypto exchange wallet in Akram’s name.",
+      "source": "Indictment, overt act 3"
+     },
+     {
+      "from": "akram",
+      "to": "bank",
+      "label": "held",
+      "sentence": "Buyers were given a bank account in Akram’s name in Pakistan.",
+      "source": "Indictment, overt act 9"
+     },
+     {
+      "from": "site",
+      "to": "whatsapp",
+      "label": "talked to buyers on",
+      "sentence": "The site talked to buyers on WhatsApp.",
+      "source": "Indictment, overt act 7"
+     }
+    ],
+    "sources": "required",
+    "layout": {
+     "type": "pinned",
+     "node": {
+      "width": 224,
+      "height": 60
+     },
+     "at": {
+      "akram": {
+       "x": 136,
+       "y": 174
+      },
+      "site": {
+       "x": 440,
+       "y": 174
+      },
+      "domain": {
+       "x": 784,
+       "y": 64
+      },
+      "host": {
+       "x": 784,
+       "y": 174
+      },
+      "buyers": {
+       "x": 784,
+       "y": 284
+      },
+      "wallet": {
+       "x": 136,
+       "y": 54
+      },
+      "bank": {
+       "x": 136,
+       "y": 294
+      },
+      "whatsapp": {
+       "x": 440,
+       "y": 294
+      }
+     }
+    }
+   }
+  },
+  {
+   "name": "kace flowing",
+   "diagram": {
+    "title": "How LabelsBank.com’s owner, money and buyers are linked",
+    "nodes": [
+     {
+      "id": "akram",
+      "label": "Faheem Akram",
+      "note": "Charged",
+      "kind": "person"
+     },
+     {
+      "id": "site",
+      "label": "LabelsBank.com",
+      "note": "The website",
+      "kind": "business"
+     },
+     {
+      "id": "domain",
+      "label": "labelsbank.com",
+      "note": "Seized",
+      "kind": "domain"
+     },
+     {
+      "id": "host",
+      "label": "Cloud hosting company",
+      "note": "Not named",
+      "kind": "vendor"
+     },
+     {
+      "id": "buyers",
+      "label": "Over 5,200 buyers",
+      "note": "5.1 million labels",
+      "kind": "customers"
+     },
+     {
+      "id": "wallet",
+      "label": "Crypto exchange wallet",
+      "note": "Buyers were told to pay it",
+      "kind": "payment",
+      "group": "money"
+     },
+     {
+      "id": "bank",
+      "label": "Bank account",
+      "note": "In Pakistan",
+      "kind": "payment",
+      "group": "money"
+     },
+     {
+      "id": "whatsapp",
+      "label": "WhatsApp",
+      "note": "Messages with buyers",
+      "kind": "channel"
+     }
+    ],
+    "edges": [
+     {
+      "from": "akram",
+      "to": "site",
+      "label": "owns",
+      "sentence": "Faheem Akram owned LabelsBank.com.",
+      "source": "Indictment, general allegations, paragraph 6"
+     },
+     {
+      "from": "site",
+      "to": "domain",
+      "label": "seized",
+      "sentence": "Its domain, labelsbank.com, was seized.",
+      "source": "Justice Department release, September 28, 2026"
+     },
+     {
+      "from": "site",
+      "to": "host",
+      "label": "paid by wire",
+      "sentence": "A cloud hosting company hosted the site, paid by wire.",
+      "source": "Indictment, overt act 1"
+     },
+     {
+      "from": "site",
+      "to": "buyers",
+      "label": "sold to",
+      "sentence": "The site sold over 5.1 million labels to over 5,200 buyers.",
+      "source": "Indictment, count 1, paragraph 9"
+     },
+     {
+      "from": "akram",
+      "to": "wallet",
+      "label": "held",
+      "sentence": "Buyers were told to pay a crypto exchange wallet in Akram’s name.",
+      "source": "Indictment, overt act 3"
+     },
+     {
+      "from": "akram",
+      "to": "bank",
+      "label": "held",
+      "sentence": "Buyers were given a bank account in Akram’s name in Pakistan.",
+      "source": "Indictment, overt act 9"
+     },
+     {
+      "from": "site",
+      "to": "whatsapp",
+      "label": "talked to buyers on",
+      "sentence": "The site talked to buyers on WhatsApp.",
+      "source": "Indictment, overt act 7"
+     }
+    ],
+    "groups": [
+     {
+      "id": "money",
+      "label": "In Akram’s name"
+     }
+    ],
+    "sources": "required",
+    "layout": {
+     "type": "flow",
+     "node": {
+      "width": 224,
+      "height": 60
+     }
+    }
+   }
+  },
+  {
+   "name": "kace explained",
+   "diagram": {
+    "title": "How LabelsBank.com’s owner, money and buyers are linked",
+    "nodes": [
+     {
+      "id": "akram",
+      "label": "Faheem Akram",
+      "note": "Charged",
+      "kind": "person"
+     },
+     {
+      "id": "site",
+      "label": "LabelsBank.com",
+      "note": "The website",
+      "kind": "business"
+     },
+     {
+      "id": "domain",
+      "label": "labelsbank.com",
+      "note": "Seized",
+      "kind": "domain"
+     },
+     {
+      "id": "host",
+      "label": "Cloud hosting company",
+      "note": "Not named",
+      "kind": "vendor"
+     },
+     {
+      "id": "buyers",
+      "label": "Over 5,200 buyers",
+      "note": "5.1 million labels",
+      "kind": "customers"
+     },
+     {
+      "id": "wallet",
+      "label": "Crypto exchange wallet",
+      "note": "In Akram’s name",
+      "kind": "payment"
+     },
+     {
+      "id": "bank",
+      "label": "Bank account, Pakistan",
+      "note": "In Akram’s name",
+      "kind": "payment"
+     },
+     {
+      "id": "whatsapp",
+      "label": "WhatsApp",
+      "note": "Messages with buyers",
+      "kind": "channel"
+     }
+    ],
+    "edges": [
+     {
+      "from": "akram",
+      "to": "site",
+      "label": "owns",
+      "sentence": "Faheem Akram owned LabelsBank.com.",
+      "source": "Indictment, general allegations, paragraph 6"
+     },
+     {
+      "from": "site",
+      "to": "domain",
+      "label": "seized",
+      "sentence": "Its domain, labelsbank.com, was seized.",
+      "source": "Justice Department release, September 28, 2026"
+     },
+     {
+      "from": "site",
+      "to": "host",
+      "label": "paid by wire",
+      "sentence": "A cloud hosting company hosted the site, paid by wire.",
+      "source": "Indictment, overt act 1",
+      "kind": "money"
+     },
+     {
+      "from": "site",
+      "to": "buyers",
+      "label": "sold to",
+      "sentence": "The site sold over 5.1 million labels to over 5,200 buyers.",
+      "source": "Indictment, count 1, paragraph 9"
+     },
+     {
+      "from": "akram",
+      "to": "wallet",
+      "label": "held",
+      "sentence": "Buyers were told to pay a crypto exchange wallet in Akram’s name.",
+      "source": "Indictment, overt act 3",
+      "kind": "money"
+     },
+     {
+      "from": "akram",
+      "to": "bank",
+      "label": "held",
+      "sentence": "Buyers were given a bank account in Akram’s name in Pakistan.",
+      "source": "Indictment, overt act 9",
+      "kind": "money"
+     },
+     {
+      "from": "site",
+      "to": "whatsapp",
+      "label": "talked to buyers on",
+      "sentence": "The site talked to buyers on WhatsApp.",
+      "source": "Indictment, overt act 7"
+     }
+    ],
+    "kinds": [
+     {
+      "id": "person",
+      "label": "Person"
+     },
+     {
+      "id": "business",
+      "label": "Business"
+     },
+     {
+      "id": "domain",
+      "label": "Web address"
+     },
+     {
+      "id": "vendor",
+      "label": "Vendor"
+     },
+     {
+      "id": "customers",
+      "label": "Buyers"
+     },
+     {
+      "id": "payment",
+      "label": "Account"
+     },
+     {
+      "id": "channel",
+      "label": "Messages"
+     },
+     {
+      "id": "money",
+      "label": "Money paid or held"
+     }
+    ],
+    "steps": [
+     {
+      "nodes": [
+       "akram",
+       "site"
+      ],
+      "note": "Faheem Akram owned LabelsBank.com.",
+      "source": "Indictment, general allegations, paragraph 6"
+     },
+     {
+      "nodes": [
+       "site",
+       "buyers"
+      ],
+      "note": "The site sold over 5.1 million labels to over 5,200 buyers.",
+      "source": "Indictment, count 1, paragraph 9"
+     },
+     {
+      "nodes": [
+       "site",
+       "whatsapp"
+      ],
+      "note": "It talked to buyers on WhatsApp.",
+      "source": "Indictment, overt act 7"
+     },
+     {
+      "nodes": [
+       "akram",
+       "wallet",
+       "bank"
+      ],
+      "note": "Buyers were told to pay a crypto exchange wallet in Akram’s name, and were given a bank account in his name in Pakistan.",
+      "source": "Indictment, overt acts 3 and 9"
+     },
+     {
+      "nodes": [
+       "site",
+       "host"
+      ],
+      "note": "A cloud hosting company hosted the site, paid by wire.",
+      "source": "Indictment, overt act 1"
+     },
+     {
+      "nodes": [
+       "site",
+       "domain"
+      ],
+      "note": "Its domain, labelsbank.com, was seized.",
+      "source": "Justice Department release, September 28, 2026"
+     }
+    ],
+    "sources": "required",
+    "layout": {
+     "type": "pinned",
+     "node": {
+      "width": 224,
+      "height": 60
+     },
+     "at": {
+      "akram": {
+       "x": 136,
+       "y": 174
+      },
+      "site": {
+       "x": 440,
+       "y": 174
+      },
+      "domain": {
+       "x": 784,
+       "y": 64
+      },
+      "host": {
+       "x": 784,
+       "y": 174
+      },
+      "buyers": {
+       "x": 784,
+       "y": 284
+      },
+      "wallet": {
+       "x": 136,
+       "y": 54
+      },
+      "bank": {
+       "x": 136,
+       "y": 294
+      },
+      "whatsapp": {
+       "x": 440,
+       "y": 294
+      }
+     }
+    }
+   }
+  },
+  {
+   "name": "kace feeds",
+   "diagram": {
+    "title": "What feeds Product Tracking and Reporting, and what it feeds",
+    "nodes": [
+     {
+      "id": "files",
+      "label": "Mailers’ files",
+      "kind": "file",
+      "lane": "in"
+     },
+     {
+      "id": "scanners",
+      "label": "Handheld scanners",
+      "kind": "scan",
+      "lane": "in"
+     },
+     {
+      "id": "retail",
+      "label": "Retail equipment",
+      "kind": "package",
+      "lane": "in"
+     },
+     {
+      "id": "machines",
+      "label": "Processing machines",
+      "kind": "layers",
+      "lane": "in"
+     },
+     {
+      "id": "systems",
+      "label": "Other USPS systems",
+      "kind": "link",
+      "lane": "in"
+     },
+     {
+      "id": "ptr",
+      "label": "PTR",
+      "note": "Product Tracking and Reporting",
+      "kind": "system",
+      "lane": "system"
+     },
+     {
+      "id": "site",
+      "label": "USPS.com and Informed Delivery",
+      "kind": "globe",
+      "lane": "out"
+     },
+     {
+      "id": "api",
+      "label": "Tracking API and webhooks",
+      "kind": "share",
+      "lane": "out"
+     },
+     {
+      "id": "extracts",
+      "label": "Extract files to mailers",
+      "kind": "file",
+      "lane": "out"
+     },
+     {
+      "id": "apv",
+      "label": "Automated Package Verification",
+      "kind": "target",
+      "lane": "out"
+     }
+    ],
+    "edges": [
+     {
+      "from": "files",
+      "to": "ptr",
+      "source": "PostalPro, Product Tracking and Reporting"
+     },
+     {
+      "from": "scanners",
+      "to": "ptr",
+      "source": "PostalPro, Product Tracking and Reporting"
+     },
+     {
+      "from": "retail",
+      "to": "ptr",
+      "source": "PostalPro, Product Tracking and Reporting"
+     },
+     {
+      "from": "machines",
+      "to": "ptr",
+      "source": "PostalPro, Product Tracking and Reporting"
+     },
+     {
+      "from": "systems",
+      "to": "ptr",
+      "source": "PostalPro, Product Tracking and Reporting"
+     },
+     {
+      "from": "ptr",
+      "to": "site",
+      "source": "PostalPro, Product Tracking and Reporting"
+     },
+     {
+      "from": "ptr",
+      "to": "api",
+      "source": "PostalPro, Product Tracking and Reporting"
+     },
+     {
+      "from": "ptr",
+      "to": "extracts",
+      "source": "PostalPro, Product Tracking and Reporting"
+     },
+     {
+      "from": "ptr",
+      "to": "apv",
+      "source": "OIG, Automated Package Verification, 2026"
+     }
+    ],
+    "lanes": [
+     {
+      "id": "in"
+     },
+     {
+      "id": "system"
+     },
+     {
+      "id": "out"
+     }
+    ],
+    "layout": {
+     "type": "columns",
+     "align": "center",
+     "margin": 10,
+     "gap": 120,
+     "row": 52,
+     "rowGap": 18,
+     "sizes": {
+      "ptr": {
+       "height": 172
+      }
+     },
+     "widths": {
+      "in": 230,
+      "system": 280,
+      "out": 272
+     }
+    }
+   }
+  },
+  {
+   "name": "kace every record",
+   "diagram": {
+    "title": "The records USPS systems keep of a package, by stage",
+    "nodes": [
+     {
+      "id": "epsPay",
+      "label": "Enterprise Payment Account",
+      "band": "eps",
+      "lane": "pay",
+      "source": "pdf-eps-pc-postage"
+     },
+     {
+      "id": "retailPay",
+      "label": "Sale at the counter",
+      "band": "retail",
+      "lane": "pay",
+      "source": "oig-retail-systems-coop"
+     },
+     {
+      "id": "postalonePay",
+      "label": "Advance deposit account",
+      "band": "postalone",
+      "lane": "pay",
+      "source": "oig-dormant-accounts-2014"
+     },
+     {
+      "id": "nmatsPay",
+      "label": "Meter reset",
+      "band": "nmats",
+      "lane": "pay",
+      "source": "oig-meter-activity"
+     },
+     {
+      "id": "clickNShipPay",
+      "label": "Label bought online",
+      "band": "clickNShip",
+      "lane": "pay",
+      "source": "oig-apv-2019"
+     },
+     {
+      "id": "postaloneLabel",
+      "label": "Postage statement",
+      "band": "postalone",
+      "lane": "label",
+      "source": "dmm-705"
+     },
+     {
+      "id": "nmatsLabel",
+      "label": "What the label claims",
+      "band": "nmats",
+      "lane": "label",
+      "source": "oig-apv-2019"
+     },
+     {
+      "id": "ptrLabel",
+      "label": "Label created",
+      "band": "ptr",
+      "lane": "label",
+      "source": "pdf-ptr2-scan-events"
+     },
+     {
+      "id": "shipLabel",
+      "label": "Manifest",
+      "band": "ship",
+      "lane": "label",
+      "source": "oig-evs-adjustments-2018"
+     },
+     {
+      "id": "postaloneHandover",
+      "label": "Acceptance",
+      "band": "postalone",
+      "lane": "handover",
+      "source": "oig-dormant-accounts-2014"
+     },
+     {
+      "id": "ptrHandover",
+      "label": "Accept or pickup scan",
+      "band": "ptr",
+      "lane": "handover",
+      "source": "pdf-ptr2-scan-events"
+     },
+     {
+      "id": "ptrSort",
+      "label": "Machine scans",
+      "band": "ptr",
+      "lane": "sort",
+      "source": "oig-package-verification-2026"
+     },
+     {
+      "id": "ptrDeliver",
+      "label": "Delivery scan",
+      "band": "ptr",
+      "lane": "deliver",
+      "source": "pdf-ptr2-scan-events"
+     },
+     {
+      "id": "epsSettle",
+      "label": "Adjustment to the account",
+      "band": "eps",
+      "lane": "settle",
+      "source": "pdf-usps-ship-guide"
+     },
+     {
+      "id": "shipSettle",
+      "label": "Scans matched to manifests",
+      "band": "ship",
+      "lane": "settle",
+      "source": "pdf-usps-ship-guide"
+     },
+     {
+      "id": "apvSettle",
+      "label": "Measured against the label",
+      "band": "apv",
+      "lane": "settle",
+      "source": "pp-apv-faq"
+     },
+     {
+      "id": "clickNShipSettle",
+      "label": "Adjustment to the account",
+      "band": "clickNShip",
+      "lane": "settle",
+      "source": "pp-apv-faq"
+     }
+    ],
+    "edges": [],
+    "lanes": [
+     {
+      "id": "pay",
+      "label": "Pay"
+     },
+     {
+      "id": "label",
+      "label": "Label"
+     },
+     {
+      "id": "handover",
+      "label": "Hand over"
+     },
+     {
+      "id": "sort",
+      "label": "Sort"
+     },
+     {
+      "id": "deliver",
+      "label": "Deliver"
+     },
+     {
+      "id": "settle",
+      "label": "Settle"
+     }
+    ],
+    "bands": [
+     {
+      "id": "eps",
+      "label": "Enterprise Payment System"
+     },
+     {
+      "id": "retail",
+      "label": "Retail Systems Software"
+     },
+     {
+      "id": "postalone",
+      "label": "PostalOne!"
+     },
+     {
+      "id": "nmats",
+      "label": "National Meter Accounting and Tracking System"
+     },
+     {
+      "id": "ptr",
+      "label": "Product Tracking and Reporting"
+     },
+     {
+      "id": "ship",
+      "label": "USPS Ship"
+     },
+     {
+      "id": "apv",
+      "label": "Automated Package Verification"
+     },
+     {
+      "id": "clickNShip",
+      "label": "Click-N-Ship"
+     }
+    ],
+    "sources": "required",
+    "layout": {
+     "type": "columns",
+     "dividers": true,
+     "width": 128,
+     "gap": 12,
+     "row": 44,
+     "rowGap": 8,
+     "bandWidth": 168
+    }
+   }
+  },
+  {
+   "name": "kace ship",
+   "diagram": {
+    "title": "How USPS Ship settles a package’s postage",
+    "nodes": [
+     {
+      "id": "manifest",
+      "label": "The shipper sends its manifest",
+      "note": "each package’s postage and payment method"
+     },
+     {
+      "id": "charged",
+      "label": "USPS Ship charges the postage",
+      "note": "on the day it processes the manifest"
+     },
+     {
+      "id": "scanned",
+      "label": "Mail processing equipment scans each package",
+      "note": "USPS Ship looks for it in a manifest"
+     },
+     {
+      "id": "compared",
+      "label": "What was captured is compared with the manifest",
+      "note": "to find any postage discrepancy"
+     },
+     {
+      "id": "adjusted",
+      "label": "The shipper is charged or refunded",
+      "note": "a postage adjustment for the difference"
+     },
+     {
+      "id": "warning",
+      "label": "An unmanifested warning",
+      "note": "assigned to a shipper by the Mailer ID in its barcode"
+     },
+     {
+      "id": "error",
+      "label": "An unmanifested error",
+      "note": "when no manifest matches by the 7th of the next month"
+     },
+     {
+      "id": "collected",
+      "label": "USPS collects the postage",
+      "note": "on the 16th of the next month"
+     }
+    ],
+    "edges": [
+     {
+      "from": "manifest",
+      "to": "charged"
+     },
+     {
+      "from": "charged",
+      "to": "scanned"
+     },
+     {
+      "from": "scanned",
+      "to": "compared",
+      "label": "in a manifest"
+     },
+     {
+      "from": "compared",
+      "to": "adjusted"
+     },
+     {
+      "from": "scanned",
+      "to": "warning",
+      "label": "in none"
+     },
+     {
+      "from": "warning",
+      "to": "error"
+     },
+     {
+      "from": "error",
+      "to": "collected"
+     }
+    ]
+   }
+  },
+  {
+   "name": "kace counterfeit",
+   "diagram": {
+    "title": "Where USPS looks for counterfeit labels",
+    "nodes": [
+     {
+      "id": "entry",
+      "label": "Entry at a mail processing plant",
+      "note": "packages sampled there since April 2025"
+     },
+     {
+      "id": "sorting",
+      "label": "Mail sorting equipment",
+      "note": "the Intercept Process since fiscal year 2023"
+     },
+     {
+      "id": "missed",
+      "label": "Not caught",
+      "note": "it reaches its final delivery point"
+     },
+     {
+      "id": "found",
+      "label": "Counterfeit postage found",
+      "note": "abandoned and disposed of at USPS’s discretion"
+     }
+    ],
+    "edges": [
+     {
+      "from": "entry",
+      "to": "sorting"
+     },
+     {
+      "from": "sorting",
+      "to": "missed",
+      "label": "missed"
+     },
+     {
+      "from": "sorting",
+      "to": "found",
+      "label": "intercepted"
+     },
+     {
+      "from": "entry",
+      "to": "found",
+      "label": "sampled"
+     }
+    ]
+   }
+  },
+  {
+   "name": "kace lanes",
+   "diagram": {
+    "title": "Two ways in",
+    "nodes": [
+     {
+      "id": "start",
+      "label": "Prepare the mailing",
+      "lane": "retail",
+      "through": "bmeu"
+     },
+     {
+      "id": "counter",
+      "label": "Take it to the counter",
+      "lane": "retail"
+     },
+     {
+      "id": "dock",
+      "label": "Take it to the dock",
+      "lane": "bmeu"
+     },
+     {
+      "id": "paid",
+      "label": "Pay the postage",
+      "lane": "retail",
+      "through": "bmeu"
+     }
+    ],
+    "edges": [
+     {
+      "from": "start",
+      "to": "counter"
+     },
+     {
+      "from": "start",
+      "to": "dock"
+     },
+     {
+      "from": "counter",
+      "to": "paid"
+     },
+     {
+      "from": "dock",
+      "to": "paid"
+     }
+    ],
+    "lanes": [
+     {
+      "id": "retail",
+      "label": "Retail"
+     },
+     {
+      "id": "bmeu",
+      "label": "BMEU"
+     }
+    ]
+   }
+  }
+ ],
+ "boards": "flowchart-docs.json",
+ "rooms": {
+  "desk": 1200,
+  "tablet": 700,
+  "phone": 390,
+  "rail": 600,
+  "wide": 100000,
+  "narrow": 1
+ },
+ "ratio": 1.3
+}

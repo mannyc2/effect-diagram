@@ -1,0 +1,37 @@
+{
+ "note": "Written once by research/baseline/make-fixtures.ts from a clean checkout of the repo (wraps.json by bench/fixtures/make-wraps.ts). measure.ts checks each file's sha256 before a run and records it.",
+ "repo": "effect-diagram",
+ "sha": "9fed63dceca305cbbf7b50baf58404c71a92c691",
+ "bun": "1.4.2",
+ "files": {
+  "graphs.json": {
+   "sha256": "1f0e90bb4e68325a35cf830583fb611c4f97165b6be44d397ed9b213f80797f5",
+   "bytes": 181654
+  },
+  "drag.json": {
+   "sha256": "8cdd503d7cd2c633247812c8ff1918dee1428290459729f76f4eda520a8d3418",
+   "bytes": 18854
+  },
+  "heap.json": {
+   "sha256": "03aff9d68206a78a1625e55ec610ae05d694f03d7b5c3a59278c9cd99a749ce4",
+   "bytes": 4459
+  },
+  "corpus.json": {
+   "sha256": "e36f96076d2a05d985f5f970e32000d175900f70905d0607044f9d1d3a9fe86b",
+   "bytes": 135048
+  },
+  "elements.json": {
+   "sha256": "6ed1826fbe2740b047f1867cae10db6d465d572615264740a83f7094a00434e5",
+   "bytes": 22500
+  },
+  "types.json": {
+   "sha256": "06902b44c947604affe52a5e95b279f7ca4e3916e6ad1d60b3f023c950babe6c",
+   "bytes": 25485
+  },
+  "wraps.json": {
+   "sha256": "4af92f7794fd167fe508efa45815f593b2712e68b1df02508c3953c65ea23de5",
+   "bytes": 108019,
+   "by": "bench/fixtures/make-wraps.ts"
+  }
+ }
+}

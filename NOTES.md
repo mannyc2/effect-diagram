@@ -480,7 +480,7 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
 ## Step 9: Motion
 
 - Motion.ts (the declared module, plus `lerp`) on internal/motion.ts, the plain core; internal/scene.ts exports
-  `move` for Along. Step 9's lines are +575 of 580 (`bun bench/gates/lines.ts`). test/Motion.test.ts, 16 tests.
+  `move` for Along. Step 9's lines are +565 of 580 (`bun bench/gates/lines.ts`). test/Motion.test.ts, 16 tests.
 - Gate: a settled transition returns its target scene itself (`at(duration) === to`, also later), a settled timeline
   its last scene; `lerp(a, b, 1) === b` over 10,000 pairs, 0 misses (today's form misses).
 - The bars-to-pie page row ("morph page, bars to pie") stays pending, the lead's choice: it needs pie and xychart
@@ -498,10 +498,11 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   `motion`; marks pair by the splits given, then id, part, key (same words first), row, near, and only alike marks
   (shapes with shapes) pair; paint and words cross-fade. A camera with no frame shows the whole scene (padding 24).
   Along moves the mark's centre at even speed. A reveal hides its parts until it starts; open lines grow by trim.
-  reduced keeps every end state and step length, moving within the first `fade` ms. `build`'s `step` is each
-  part's reveal in ms (default 400). live: pulling `frames` plays it at 60 fps on the Clock; event times count from
-  the first frame; `interrupt` drops queued steps not begun and restarts from the scene on screen. Springs keep
-  their velocity in `Motion.spring` (retarget test), but a live interrupt does not carry a step's velocity yet: steps
-  are transitions, not springs. Step 10 or 12 may need it.
-- Bytes (`bun bench/gates/bytes.ts`, load 2.78): ./Motion 19,256 B, risen 4,300 -> 21,200, and the barrel 83,601,
-  risen 82,500 -> 92,000 (FRICTION.md, with the declared-API entries for `build`'s TextMetrics and `lerp`).
+  reduced keeps every end state and step length, moving within the first `fade` ms. `build` is plain over a drawn
+  scene (the lead's call, FRICTION.md); its `step` is each part's reveal in ms (default 400). live: pulling `frames`
+  plays it at 60 fps on the Clock; event times count from the first frame; `interrupt` drops queued steps not begun
+  and restarts from the scene on screen. For steps 10 and 12: a live `interrupt` does not keep a step's velocity,
+  since steps are transitions, not springs; only `Motion.spring` carries velocity on a retarget.
+- Bytes (`bun bench/gates/bytes.ts` at c42d4e9e, load 2.93): ./Motion 8,030 B, risen 4,300 -> 8,100, and the barrel
+  83,562, risen 82,500 -> 83,600, each rounded up to 100 B (FRICTION.md, with the declared-API entries for `build`
+  over a drawn scene and for `lerp`).

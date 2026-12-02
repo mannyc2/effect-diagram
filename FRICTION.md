@@ -745,59 +745,63 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   Examples 00, 01, 03 and 05 provide `Text.metricsBuiltin` the same way. The lead applied both and regenerated
   API.md (`python3 -I research/tools/api_md.py research/synthesis plan/API.md`, digest cc316e16b23c).
 
-## 2026-12-02: bytes ./Motion, 4,300 -> 21,200
+## 2026-12-02: bytes ./Motion, 4,300 -> 8,100
 
-- Step and commit: 9, e135b2d1 (Motion); the row in the commit that adds this entry
-- Measurement: 19,256 B gzip, by `bun bench/gates/bytes.ts` (load 2.78); the measurement plus the row's 10%, rounded
-  up to 100 B, as ./Scene's first measurement of its declared module was raised
-- Cause: the row is s4's Motion (between, timeline and play, 3,838 B). The declaration adds spring, reduced, frames,
-  live and build, and `build` draws its model, so the whole entry holds `Diagram.draw`. Gzip by exports (a scratch
-  entry per subset through bench/lib/bytes.ts, Effect outside): between, timeline, play and lerp 6,427 B; every export
-  but build 7,771 B; build alone 17,870 B; `Diagram.draw` alone 12,876 B. Minified in the entry (Bun.build
-  metafile): internal/motion.ts 10,869, internal/scene.ts 9,822, internal/look.ts 6,524, internal/color.ts 3,868,
-  Fit.ts 3,106, internal/text.ts 2,111, Motion.ts 1,434.
-- Smaller changes tried: internal/motion.ts compacted for the lines gate (637 -> 575 code lines), in the figure; no
-  export can go, since the declaration names them all.
-- Win it back: `build` is the 11,485 B; a page that builds a diagram draws it anyway, so it pays about 1,400 B more
-  than its drawing. Moving `build` beside `Diagram.draw`, or letting it take a drawn scene, would leave ./Motion
-  near 7,800 B: a declared-API change, the lead's call.
+- Step and commit: 9, e135b2d1 (Motion) and c42d4e9e (build over a drawn scene); the row in the commit that adds
+  this entry
+- Measurement: 8,030 B gzip, by `bun bench/gates/bytes.ts` (load 2.93), rounded up to 100 B
+- Cause: the row is s4's Motion, 3,838 B: between, timeline and play, pairing by id, part, key and row, with fades
+  and outline morphs. The declaration asks for more, and each piece weighs (cumulative gzip, a scratch entry per set
+  of exports through bench/lib/bytes.ts, Effect outside): between and lerp 4,114 B (splits and `near` pairing, key
+  pairing by words, stagger, four easings with the spring, transforms, icons, paint and word cross-fades); with
+  timeline and play 6,428 (Reveal, Camera, Along and Overlay steps, At and Cue starts); with spring and reduced
+  6,816; with frames 6,976; with live 7,772 (the player on Queue and Clock); with build 8,031. Minified in the
+  entry (Bun.build metafile): internal/motion.ts 10,835, internal/scene.ts 5,908 (outline, trim, frame, parts and
+  move with their helpers), Motion.ts 1,379.
+- Smaller changes tried: internal/motion.ts compacted for the lines gate (637 -> 565 code lines), in the figure;
+  build over a drawn scene (the entry below), 19,256 -> 8,030 B, since it no longer draws.
+- Win it back: internal/motion.ts; live's player and the timeline's step kinds are its largest parts. A page that
+  only morphs imports `between` and pays 4,114 B.
 
-## 2026-12-02: bytes ., 82,500 -> 92,000
+## 2026-12-02: bytes ., 82,500 -> 83,600
 
-- Step and commit: 9, e135b2d1 (Motion); the row in the commit that adds this entry
-- Measurement: 83,601 B gzip, by `bun bench/gates/bytes.ts` (load 2.78), against 78,311 at step 7; the measurement
-  plus the row's 10%, rounded up to 100 B, as step 3 raised it. 83,700 (rounded up only, as ./Patch was raised) is
-  the tighter choice if the lead prefers it.
-- Cause: the barrel exports Motion: internal/motion.ts adds 10,890 B minified; `build`'s drawing core was in it
-  already.
-- Smaller changes tried: the barrel has no code of its own; the ./Motion entry above.
+- Step and commit: 9, e135b2d1 and c42d4e9e; the row in the commit that adds this entry
+- Measurement: 83,562 B gzip, by `bun bench/gates/bytes.ts` (load 2.93), against 78,311 at step 7; rounded up to
+  100 B
+- Cause: the barrel exports Motion: internal/motion.ts 10,890 B and Motion.ts 1,544 B minified.
+- Smaller changes tried: the barrel has no code of its own; ./Motion's above.
 - Win it back: whatever wins back ./Motion's own modules wins it here.
 
-## 2026-12-02: Motion.build, the Effect needs Text.TextMetrics
+## 2026-12-02: Motion.build, a pure function over a drawn scene
 
-- Step and commit: 9, e135b2d1
-- Why: `build` draws its model, and `Diagram.draw` is `Effect.Effect<Drawn, never, Text.TextMetrics>` since
-  U-effect-only, so a build is `Effect<Timeline>` only if it supplies metrics itself, which the
-  `Text.metricsBuiltin` entry above rules out (a program that forgot its fonts would lay out with the defaults).
-  The test runs it with `Testing.fixedText()` (test/Motion.test.ts, "build"). The doc also says what `step` is,
-  which the declaration left open: each part's reveal, in ms (default 400).
+- Step and commit: 9, c42d4e9e (the lead's call)
+- Why: the declared `build` drew its model, so it was an Effect needing `Text.TextMetrics` (`Diagram.draw`'s
+  requirement since U-effect-only), and it brought `Diagram.draw` into ./Motion: 19,256 B, 12,876 of it the
+  drawing. Effect added only the drawing, so by U-effect-value `build` is plain. A drawn scene is already one layout
+  of the whole; reading order comes from its parts, or from `order`; and a board (step 12's steps and holds) already
+  holds its scene. The doc also says what `step` is, which the declaration left open. Test: test/Motion.test.ts, "a
+  build reveals a drawn scene part by part".
 - Declaration diff:
 
   ```diff
    // Motion.ts
-   import type * as Diagram from "./Diagram.ts"
+   import type * as Effect from "effect/Effect"
+   import type * as Stream from "effect/Stream"
+  -import type * as Diagram from "./Diagram.ts"
    import type * as Scene from "./Scene.ts"
-  +import type * as Text from "./Text.ts"
   @@
   -/** Reveals a model part by part in reading order (or `order`), on one layout of the whole. */
-  +/**
-  + * Reveals a model part by part in reading order (or `order`), on one layout of the whole: each part takes `step`
-  + * ms (default 400), lines growing from their start. Drawing measures text, so it needs `Text.TextMetrics`.
-  + */
-   export declare const build: <M, E>(
-     diagram: Diagram.Diagram<M, E>
+  -export declare const build: <M, E>(
+  -  diagram: Diagram.Diagram<M, E>
   -) => (model: M, options?: Diagram.DrawOptions & { readonly order?: ReadonlyArray<string> | undefined; readonly step?: number | undefined }) => Effect.Effect<Timeline>
-  +) => (model: M, options?: Diagram.DrawOptions & { readonly order?: ReadonlyArray<string> | undefined; readonly step?: number | undefined }) => Effect.Effect<Timeline, never, Text.TextMetrics>
+  +/**
+  + * Reveals a drawn scene part by part in reading order (or `order`): the scene is one layout of the whole, so nothing
+  + * jumps. Each part takes `step` ms (default 400), lines growing from their start. Plain.
+  + */
+  +export declare const build: (
+  +  scene: Scene.Scene,
+  +  options?: { readonly order?: ReadonlyArray<string> | undefined; readonly step?: number | undefined }
+  +) => Timeline
   ```
 
 - API.md: regenerated by `python3 -I research/tools/api_md.py research/synthesis plan/API.md` (lead)

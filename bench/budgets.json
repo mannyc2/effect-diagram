@@ -296,10 +296,10 @@
   },
   "entries": {
    ".": {
-    "budget": 92000,
+    "budget": 83600,
     "kind": "measured",
-    "measured": 83601,
-    "raised": "FRICTION.md, 2026-12-02: bytes ., 82,500 -> 92,000 (step 9: the barrel holds Motion, 78,311 -> 83,601 B; the measurement plus the row's 10%, rounded up to 100 B, as step 3 raised it); earlier FRICTION.md, 2026-12-02: bytes ., 73,100 -> 82,500 (step 3 with steps 4 and 6 merged: the barrel holds every module, and ./Scene, ./Data and ./Mermaid rose)",
+    "measured": 83562,
+    "raised": "FRICTION.md, 2026-12-02: bytes ., 82,500 -> 83,600 (step 9 at c42d4e9e: the barrel holds Motion, 83,562 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 73,100 -> 82,500 (step 3 with steps 4 and 6 merged: the barrel holds every module, and ./Scene, ./Data and ./Mermaid rose)",
     "from": "s0-core 64,864, s3-gantt 61,564, s2-sequence 62,104, s4-charts-morph 65,850 (at e4d79771, with Data, Motion and Scale, by bytes.ts; 61,552 at 3b6a9f06), s1-board-drag 66,393 (at 89f5479e)",
     "headroom": 0.1,
     "file": "src/index.ts"
@@ -385,10 +385,10 @@
     "file": "src/Mermaid.ts"
    },
    "./Motion": {
-    "budget": 21200,
+    "budget": 8100,
     "kind": "measured",
-    "measured": 19256,
-    "raised": "FRICTION.md, 2026-12-02: bytes ./Motion, 4,300 -> 21,200 (step 9 measured the declared module: build draws its model, so the entry holds Diagram.draw, 12,876 B alone; 7,771 B without build; s4 measured between, timeline and play)",
+    "measured": 8030,
+    "raised": "FRICTION.md, 2026-12-02: bytes ./Motion, 4,300 -> 8,100 (step 9 at c42d4e9e: 8,030 by bytes.ts, rounded up to 100 B; s4 measured between, timeline and play, and the declaration adds spring, reduced, frames, live, build and four step kinds)",
     "from": "s4-charts-morph 3,838",
     "headroom": 0.1,
     "file": "src/Motion.ts"

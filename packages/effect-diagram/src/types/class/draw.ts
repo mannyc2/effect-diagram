@@ -14,10 +14,8 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import * as Compose from "../../internal/compose.ts"
 import * as Kit from "../../internal/graph.ts"
 import { keysOf } from "../../internal/keys.ts"
-import * as Run from "../../internal/run.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Problem from "../../Problem.ts"
 import type { ClassDiagram } from "./model.ts"
@@ -117,23 +115,14 @@ export const drawing: Diagram.Drawing<ClassDiagram> = (model, context) => {
       label: g.label ?? g.id,
       parent: group(g.parent)
     })),
-    markers
+    markers,
+    problems
   }
-  return Run.map(
-    Kit.draw(spec, context),
-    (scene) =>
-      problems.length === 0
-        ? scene
-        : { ...scene, fit: { ...scene.fit, problems: [...problems, ...scene.fit.problems] } }
-  )
+  return Kit.draw(spec, context)
 }
 
-export const forms: ReadonlyArray<Fit.Form<ClassDiagram>> = [
-  { name: "tall", settings: () => ({ direction: "TB", edgeLabels: "inline" }) },
-  { name: "wide", settings: () => ({ direction: "LR", edgeLabels: "inline" }) },
-  { name: "narrow", settings: () => ({ direction: "TB", edgeLabels: "notes" }) }
-]
+export const forms: ReadonlyArray<Fit.Form<ClassDiagram>> = Kit.forms
 
-export const engines: ReadonlyArray<Layout.Engine> = [Compose.layered, Compose.grid, Compose.manual]
+export const engines: ReadonlyArray<Layout.Engine> = Kit.engines
 
 export const drawable: Diagram.Drawable<ClassDiagram> = { name: "class", drawing, forms, engines }

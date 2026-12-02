@@ -9,6 +9,7 @@
  * deduplicated by code and `at`. Schema-free.
  */
 import type * as Diagram from "../Diagram.ts"
+import type * as Fit from "../Fit.ts"
 import type * as Layout from "../Layout.ts"
 import type * as Look from "../Look.ts"
 import type * as Problem from "../Problem.ts"
@@ -69,6 +70,8 @@ export interface Spec {
   /** The type's own shapes and line ends (a class's triangle and diamonds), under the look's. */
   readonly shapes?: Readonly<Record<string, Look.ShapeDef>> | undefined
   readonly markers?: Readonly<Record<string, Look.MarkerDef>> | undefined
+  /** What the type found before drawing (a line to no node), listed first. */
+  readonly problems?: ReadonlyArray<Problem.Problem> | undefined
 }
 
 type Box = readonly [x: number, y: number, w: number, h: number]
@@ -334,7 +337,7 @@ const prepare = (spec: Spec, context: Diagram.Context) => {
   const [pb, pi] = m.space.nodePadding
   const pathOf = (shape: string) => look.shapes[shape]?.path ?? "M0 0L1 0L1 1L0 1Z"
   const unit = (shape: string) => once(PARSED, pathOf(shape), parse)
-  const problems: Array<Problem.Problem> = []
+  const problems: Array<Problem.Problem> = [...(spec.problems ?? [])]
   const say = (code: Problem.Code, at: string, message: string) =>
     problems.push({ code, severity: code === "moved-label" ? "info" : "warning", at: `/${at}`, message })
 
@@ -833,6 +836,16 @@ export const draw = (spec: Spec, context: Diagram.Context): Run.Run<Scene.Scene>
     return frame(p, at, c)
   })
 }
+
+/** A graph's forms, each filling only what the author left unset: tall, wide, and narrow (labels as notes). */
+export const forms: ReadonlyArray<Fit.Form<unknown>> = [
+  { name: "tall", settings: () => ({ direction: "TB", edgeLabels: "inline" }) },
+  { name: "wide", settings: () => ({ direction: "LR", edgeLabels: "inline" }) },
+  { name: "narrow", settings: () => ({ direction: "TB", edgeLabels: "notes" }) }
+]
+
+/** A graph's engines: layered first (the default), then grid and manual. */
+export const engines: ReadonlyArray<Layout.Engine> = [Compose.layered, Compose.grid, Compose.manual]
 
 /** Text on an author's fill: whichever of the look's dark text or white reads better, the same in both schemes. */
 const inkOn = (fill: string): string =>

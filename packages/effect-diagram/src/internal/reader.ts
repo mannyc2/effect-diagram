@@ -127,6 +127,58 @@ export const rest = <M>(word: string, read: (model: M, rest: string, cx: Grammar
   read: (m: M, v: Grammar.Values, cx: Grammar.Context<M>) => read(m, String(v["rest"] ?? ""), cx)
 })
 
+/** A line a reader cannot take: the read fails with the line's place. */
+export const fail = (what: string): never => {
+  throw new Error(`expected ${what}`)
+}
+
+/** The header line, one of `words`: `classDiagram` or `classDiagram-v2`. */
+export const header = <M>(...words: ReadonlyArray<string>): Grammar.Pattern<M> => ({
+  pattern: "{kw}",
+  slots: { kw: { _tag: "Word", of: words } },
+  read: (m) => m
+})
+
+/** `direction LR`, handed to `set` as the layout's direction. */
+export const direction = <M>(set: (cx: Grammar.Context<M>, d: Layout.Direction) => unknown): Grammar.Pattern<M> => ({
+  pattern: "direction {d:Word}",
+  slots: { d: { _tag: "Word", of: ["TB", "TD", "BT", "LR", "RL"] } },
+  read: (m, v, cx) => (set(cx, DIRECTIONS[String(v["d"])] ?? "TB"), m)
+})
+
+/** `classDef a,b css` and `style a,b css` as look rules on the parts of `coll`, put in `rules`. */
+export const looks = <M>(
+  coll: string,
+  rules: (cx: Grammar.Context<M>) => Array<Look.Rule>,
+  idOf: (id: string) => string = String
+) => ({
+  classDef: rest<M>("classDef", (m, t, cx) => (rules(cx).push(...classDefs(t, coll, cx)), m)),
+  style: rest<M>("style", (m, t, cx) => {
+    const [ids = "", ...css] = t.trim().split(/\s+/)
+    const set = styleOf(css.join(" "), cx)
+    for (const id of ids.split(",")) rules(cx).push({ when: { ids: [`${coll}/${idOf(id.trim())}`] }, set })
+    return m
+  })
+})
+
+type Fronted = Titled & { readonly layout?: Layout.Settings | undefined; readonly look?: Look.Override | undefined }
+/**
+ * Front matter for what a graph's lines don't carry: the title, a description of more than one line, the layout
+ * but its direction and the rules `drop` says its lines write, and the look but the rules `classDef` and `style`
+ * lines write for `coll`, whose ids `has` knows.
+ */
+export const front = (m: Fronted, coll: string, has: (id: string) => boolean, drop = (_: Layout.Rule) => false) => {
+  const { direction: _, rules = [], ...layout } = m.layout ?? {}
+  const kept = rules.filter((r) => !drop(r))
+  const rest = kept.length === 0 ? layout : { ...layout, rules: kept }
+  return {
+    ...(m.title === undefined ? {} : { title: m.title }),
+    ...(m.description?.includes("\n") === true ? { description: m.description } : {}),
+    layout: Object.keys(rest).length === 0 ? undefined : rest,
+    look: carry(m.look, (r) => ruleLine(r, coll, has)).look
+  }
+}
+
 type Titled = { readonly title?: string | undefined; readonly description?: string | undefined }
 /** `accTitle: ...`, the model's title. */
 export const accTitle = <M extends Titled>(): Grammar.Pattern<M> => ({

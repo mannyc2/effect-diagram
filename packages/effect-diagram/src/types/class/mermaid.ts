@@ -12,21 +12,7 @@
  * @since 1.0.0
  */
 import * as Grammar from "../../Grammar.ts"
-import {
-  accDescr,
-  accTitle,
-  braced,
-  carry,
-  classDefs,
-  classify,
-  clean,
-  DIRECTIONS,
-  lossy,
-  quote,
-  rest,
-  ruleLine,
-  styleOf
-} from "../../internal/reader.ts"
+import * as R from "../../internal/reader.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
 import * as Mermaid from "../../Mermaid.ts"
@@ -103,17 +89,13 @@ const member = (c: Cls, text: string) => {
 
 /** `Name~T~["label"]:::style <<annotation>>`: the class it declares. */
 const declare = (text: string, cx: Cx): Cls => {
-  const d = DECLARE.exec(text.trim()) ?? fail(`a class name, found "${text.trim().slice(0, 24)}"`)
+  const d = DECLARE.exec(text.trim()) ?? R.fail(`a class name, found "${text.trim().slice(0, 24)}"`)
   const c = classOf(stateOf(cx), d[1] ?? "", cx)
   if (d[2] !== undefined) c.generic = d[2]
-  if (d[3] !== undefined) c.label = clean(d[3])
-  if (d[4] !== undefined) classify(c, d[4])
+  if (d[3] !== undefined) c.label = R.clean(d[3])
+  if (d[4] !== undefined) R.classify(c, d[4])
   if (d[5] !== undefined) annotate(c, d[5])
   return c
-}
-
-const fail = (what: string): never => {
-  throw new Error(`expected ${what}`)
 }
 
 /** The class at a relation's end, or a new lollipop named by it. */
@@ -136,9 +118,9 @@ const statement = (text: string, cx: Cx): void => {
     if (HEAD[head] !== undefined) e.head = HEAD[head]
     if (TAIL[tail] !== undefined) e.tail = TAIL[tail]
     if (line === "..") e.line = "dashed"
-    if (label !== undefined && label.trim() !== "") e.label = clean(label)
-    if (fromLabel !== undefined) e.fromLabel = clean(fromLabel)
-    if (toLabel !== undefined) e.toLabel = clean(toLabel)
+    if (label !== undefined && label.trim() !== "") e.label = R.clean(label)
+    if (fromLabel !== undefined) e.fromLabel = R.clean(fromLabel)
+    if (toLabel !== undefined) e.toLabel = R.clean(toLabel)
     s.relations.push(e)
     return
   }
@@ -146,65 +128,48 @@ const statement = (text: string, cx: Cx): void => {
   if (m !== null) return member(classOf(s, m[1] ?? "", cx), m[2] ?? "")
   const a = ANNOTATION.exec(text)
   if (a !== null) return annotate(classOf(s, a[2] ?? "", cx), a[1] ?? "")
-  fail(`a relation, a class or a member, found "${text.slice(0, 32)}"`)
+  R.fail(`a relation, a class or a member, found "${text.slice(0, 32)}"`)
 }
 
 /** Words and quoted strings, quotes kept. */
 const words = (t: string): Array<string> => t.match(/"[^"]*"|\S+/g) ?? []
 
-const header: P = {
-  pattern: "{kw}",
-  slots: { kw: { _tag: "Word", of: ["classDiagram-v2", "classDiagram"] } },
-  read: (m) => m
-}
-const direction: P = {
-  pattern: "direction {d:Word}",
-  slots: { d: { _tag: "Word", of: ["TB", "TD", "BT", "LR", "RL"] } },
-  read: (m, v, cx) => {
-    const s = stateOf(cx)
-    s.layout = { ...s.layout, direction: DIRECTIONS[String(v["d"])] ?? "TB" }
-    return m
-  }
-}
-const classLine = /*#__PURE__*/ rest<Model>("class", (m, t, cx) => (declare(t, cx), m))
-const note = /*#__PURE__*/ rest<Model>("note", (m, t, cx) => {
+const header = /*#__PURE__*/ R.header<Model>("classDiagram-v2", "classDiagram")
+const direction = /*#__PURE__*/ R.direction<Model>((
+  cx,
+  d
+) => (stateOf(cx).layout = { ...stateOf(cx).layout, direction: d }))
+const classLine = /*#__PURE__*/ R.rest<Model>("class", (m, t, cx) => (declare(t, cx), m))
+const note = /*#__PURE__*/ R.rest<Model>("note", (m, t, cx) => {
   const s = stateOf(cx)
   const f = /^for\s+(\S+)\s+([\s\S]+)$/.exec(t.trim())
-  const n: Note = { id: `note${s.notes.length}`, text: clean(f?.[2] ?? t) }
+  const n: Note = { id: `note${s.notes.length}`, text: R.clean(f?.[2] ?? t) }
   if (f?.[1] !== undefined) n.for = classOf(s, f[1], cx).id
   s.notes.push(n)
   return m
 })
 /** `link Name "url"` and `click Name href "url"`; tooltips and targets are not kept, nor callbacks. */
 const link = (word: string): P =>
-  rest<Model>(word, (m, t, cx) => {
+  R.rest<Model>(word, (m, t, cx) => {
     const [name = "", ...more] = words(t)
     if (word === "click" && more[0] !== "href") {
-      lossy(cx, `the click on ${name} calls a function`)
+      R.lossy(cx, `the click on ${name} calls a function`)
       return m
     }
     if (word === "click") more.shift()
     const url = more.shift() ?? ""
     if (word === "callback" || !url.startsWith("\"")) {
-      lossy(cx, `the callback on ${name} is not kept`)
+      R.lossy(cx, `the callback on ${name} is not kept`)
       return m
     }
-    classOf(stateOf(cx), name, cx).link = clean(url)
-    if (more.length > 0) lossy(cx, `the link's ${more.join(" ")} (tooltip or target) is not kept`)
+    classOf(stateOf(cx), name, cx).link = R.clean(url)
+    if (more.length > 0) R.lossy(cx, `the link's ${more.join(" ")} (tooltip or target) is not kept`)
     return m
   })
-const style = /*#__PURE__*/ rest<Model>("style", (m, t, cx) => {
-  const [name = "", ...css] = t.trim().split(/\s+/)
-  stateOf(cx).rules.push({ when: { ids: [`classes/${named(name).id}`] }, set: styleOf(css.join(" "), cx) })
-  return m
-})
-const classDef = /*#__PURE__*/ rest<Model>(
-  "classDef",
-  (m, t, cx) => (stateOf(cx).rules.push(...classDefs(t, "classes", cx)), m)
-)
-const cssClass = /*#__PURE__*/ rest<Model>("cssClass", (m, t, cx) => {
+const looks = /*#__PURE__*/ R.looks<Model>("classes", (cx) => stateOf(cx).rules, (id: string) => named(id).id)
+const cssClass = /*#__PURE__*/ R.rest<Model>("cssClass", (m, t, cx) => {
   const [ids = "", name = ""] = words(t)
-  for (const id of clean(ids).split(",")) classify(classOf(stateOf(cx), id.trim(), cx), name)
+  for (const id of R.clean(ids).split(",")) R.classify(classOf(stateOf(cx), id.trim(), cx), name)
   return m
 })
 const stmt: P = { pattern: "{s:Rest}", slots: {}, read: (m, v, cx) => (statement(String(v["s"]), cx), m) }
@@ -241,7 +206,7 @@ const spaceBlock: Grammar.Block<Model> = {
     read: (m, v, cx) => {
       const s = stateOf(cx)
       const [, name = "", label] = /^([^\s[]+)\s*(?:\[\s*("[^"]*"|[^\]]*?)\s*\])?\s*$/.exec(String(v["rest"]).trim()) ??
-        fail("a namespace name")
+        R.fail("a namespace name")
       const outer = cx.blocks.findLast((b, i) => b.block === spaceBlock && i < cx.blocks.length - 1)?.state["id"]
       let id = typeof outer === "string" ? outer : ""
       for (const part of name.split(".")) {
@@ -254,7 +219,7 @@ const spaceBlock: Grammar.Block<Model> = {
       }
       if (label !== undefined) {
         const n = s.spaces.get(id)
-        if (n !== undefined) n.label = clean(label)
+        if (n !== undefined) n.label = R.clean(label)
       }
       Object.assign(cx.blocks.at(-1)?.state ?? {}, { id })
       return m
@@ -316,12 +281,12 @@ const rows = (m: Model, report: Grammar.Report): Array<Row> => {
   const said = (message: string) => report({ code: "lossy", severity: "info", at: "", message })
   const say = (s: string): Row => ({ pattern: stmt, values: { s } })
   const has = (id: string) => m.classes.some((c) => c.id === id)
-  const styles = carry(m.look, (r) => ruleLine(r, "classes", has))
+  const styles = R.carry(m.look, (r) => R.ruleLine(r, "classes", has))
   const lollipops = new Map(m.classes.filter((c) => c.kind === "lollipop").map((c) => [c.id, c] as const))
   const spaces = m.namespaces ?? []
   const declared = (c: Model["classes"][number]): Row => {
     const head = `${nameOf(c.id)}${c.generic === undefined ? "" : `~${c.generic}~`}${
-      c.label === undefined ? "" : `[${quote(c.label)}]`
+      c.label === undefined ? "" : `[${R.quote(c.label)}]`
     }`
     const body = [...(c.annotations ?? []).map((a) => `<<${a}>>`), ...(c.members ?? [])]
     if (body.some((b) => /[{}]/.test(b))) {
@@ -346,7 +311,7 @@ const rows = (m: Model, report: Grammar.Report): Array<Row> => {
         if (seg.includes(".") || (n.parent !== undefined && seg === n.id)) {
           said(`the namespace ${n.id} is written as its path`)
         }
-        const label = (n.label ?? n.id) === seg ? "" : `[${quote(n.label ?? n.id)}]`
+        const label = (n.label ?? n.id) === seg ? "" : `[${R.quote(n.label ?? n.id)}]`
         return {
           pattern: spaceBlock.open,
           values: { rest: `${seg}${label} ` },
@@ -377,7 +342,7 @@ const rows = (m: Model, report: Grammar.Report): Array<Row> => {
       )
       continue
     }
-    const count = (t: string | undefined) => (t === undefined ? "" : ` ${quote(t)}`)
+    const count = (t: string | undefined) => (t === undefined ? "" : ` ${R.quote(t)}`)
     const arrow = `${TAILS[r.tail ?? "none"]}${r.line === "dashed" ? ".." : "--"}${HEADS[r.head ?? "none"]}`
     const label = r.label === undefined ? "" : ` : ${r.label.replace(/\n/g, "<br>")}`
     body.push(say(`${nameOf(r.from)}${count(r.fromLabel)} ${arrow}${count(r.toLabel)} ${nameOf(r.to)}${label}`))
@@ -386,11 +351,11 @@ const rows = (m: Model, report: Grammar.Report): Array<Row> => {
     if (n.id !== `note${i}`) said(`the note ${n.id} is renumbered note${i}`)
     body.push({
       pattern: note,
-      values: { rest: `${n.for === undefined ? "" : `for ${nameOf(n.for)} `}${quote(n.text)}` }
+      values: { rest: `${n.for === undefined ? "" : `for ${nameOf(n.for)} `}${R.quote(n.text)}` }
     })
   }
   for (const c of m.classes) {
-    if (c.link !== undefined) body.push({ pattern: click, values: { rest: `${nameOf(c.id)} href ${quote(c.link)}` } })
+    if (c.link !== undefined) body.push({ pattern: click, values: { rest: `${nameOf(c.id)} href ${R.quote(c.link)}` } })
     for (const name of c.class?.split(" ") ?? []) {
       body.push({ pattern: cssClass, values: { rest: `"${c.id}" ${name}` } })
     }
@@ -400,7 +365,7 @@ const rows = (m: Model, report: Grammar.Report): Array<Row> => {
 }
 const memberRow: P = { pattern: "{m:Rest}", slots: {}, read: (m) => m }
 const click = /*#__PURE__*/ link("click")
-const describeLine: P = /*#__PURE__*/ accDescr<Model>()
+const describeLine: P = /*#__PURE__*/ R.accDescr<Model>()
 
 /** The class diagram grammar. */
 export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model>({
@@ -410,31 +375,22 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model>
   patterns: [
     header,
     direction,
-    classDef,
-    style,
+    looks.classDef,
+    looks.style,
     cssClass,
     note,
     classLine,
     click,
     /*#__PURE__*/ link("link"),
     /*#__PURE__*/ link("callback"),
-    /*#__PURE__*/ accTitle<Model>(),
+    /*#__PURE__*/ R.accTitle<Model>(),
     describeLine,
     stmt
   ],
   blocks: [bodyBlock, spaceBlock],
-  lines: braced,
+  lines: R.braced,
   finish,
-  writeFront: (m) => {
-    const { direction: _, ...layout } = m.layout ?? {}
-    const has = (id: string) => m.classes.some((c) => c.id === id)
-    return {
-      ...(m.title === undefined ? {} : { title: m.title }),
-      ...(m.description?.includes("\n") === true ? { description: m.description } : {}),
-      layout: Object.keys(layout).length === 0 ? undefined : layout,
-      look: carry(m.look, (r) => ruleLine(r, "classes", has)).look
-    }
-  },
+  writeFront: (m) => R.front(m, "classes", (id) => m.classes.some((c) => c.id === id)),
   rows
 })
 

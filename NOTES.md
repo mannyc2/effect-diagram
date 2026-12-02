@@ -354,3 +354,90 @@ named that way; it is not the user's pick.
 - `effectBundledFromMermaid` stays pending until a "from Mermaid" page fixture exists (step 7's types).
 - Grammar is at 2,291 of its 2,300 B row; the next change to internal/grammar.ts needs a cut or a FRICTION entry.
   `./Mermaid` and `./Data` rose through FRICTION.md (9,359 and 8,035 B).
+
+## Step 7: Flowchart
+
+- types/flowchart is four modules: model.ts (47 code lines), draw.ts (99), index.ts (22) and mermaid.ts (664, the
+  reader and writer), on the graph kit internal/graph.ts (656), which the graph family shares. The step's lines are
+  +1,517 of 1,540 (`bun bench/gates/lines.ts`). The type and reader, complete, are 832 against PLAN's 1,394-line
+  point (s0's 170 and 752 scaled by its coverage, 0.5625 and 0.6889); the kit is 656 against s0's graph.ts at 704.
+- The scripts and outputs below are in the lane's scratch folder, `$S`:
+  /private/tmp/claude-501/-Users-cjpher-Documents-effect-diagram/3ac98837-bea6-4086-bc6f-dac56a85d932/scratchpad/lane7.
+- extrapolate.py, read-only, with research/work/extrapolation/measured.json copied and flowchart set to 168 and 664
+  with no coverage scaling and the graph kit's graph.ts to 656 (`$S/extrap`):
+  the plan's own input reproduces final.json exactly; step 7's moves graphs' pooled ratios from 0.30 to 0.17 (type)
+  and 0.80 to 0.49 (reader), types and readers from 22,522 to 19,672 lines (band 10,825-33,878), and the package
+  point from 36,311 to 33,413 (band 22,664-50,799; simulated p50 35,874 and 37,365). Graphs' ratio still rests on
+  flowchart alone, whose type is thin because its drawing is the kit and its reader leans on step 6's Grammar;
+  step 8a re-runs it with usecase or class.
+- Reader: every bracket shape, `@{ shape, label }`, Mermaid's aliases and the seven shapes Mermaid draws beyond its
+  documented table (folder, bucket, console, browser, person, bang, cloud; FRICTION, `Flowchart.Shape`); `a & b`
+  chains; edge ids (`e1@-->`); labels in pipes or inline; heads, tails and `~~~`; extra dashes as `length`; lines
+  that end at a group; `classDef`, `class`, `style` and `linkStyle` as look rules; a subgraph's `direction` as a
+  `Group` rule; `click ... href` as a link; `accTitle` and `accDescr` as title and description. Lossy: icons and
+  images, callbacks, tooltips and targets, animation, one line's own curve, a collapsed group, and `flowchart-elk`
+  (drawn with layered).
+- Mermaid's rules kept: a node belongs to the first subgraph, in closing order, whose body names it; a node whose
+  id names a subgraph is that subgraph; labels keep their markdown and the drawing shows the words (`**`, `*` and
+  `_` dropped). Two differences from today's reader, on purpose: a group's id drops a markdown title's markers
+  (`subgraph **Two**` is id `Two`, label `**Two**`; #102, the one reader difference in s0 RESULTS 6.1), and a link
+  stays as written (today's adds a `/`: #103, #104). By `bun $S/parity.ts $S` from packages/effect-diagram: read 116
+  of 116, read back equal 116, parts equal to today's 113, the three above.
+- Curves: front matter `config.flowchart.curve` and `linkStyle default interpolate` set `layout.routes`. No engine
+  reads `routes`; the kit restyles each route (straight segments between its joints, or right angles).
+- The writer puts in the text what Mermaid reads (direction, subgraph directions, classes, styles, links) and in
+  front matter only the rest of `layout:` and `look:`; `Mermaid.write` now keeps what `writeFront` returns
+  (FRICTION, `Grammar.writeFront`).
+- Engines: layered (the default), grid, manual and rail. `stress` and `tree` arrive with steps 8f and 8d; a model
+  naming one is drawn with layered and reported `unknown-engine`. Forms, for every model: wide (LR), tall (TB,
+  wrap narrower), narrow (TB, edge labels as numbered notes, `moved-label`) and rail (`form-changed`).
+- `Nudge` is the drawing's to apply: no engine moves a part after placement (compose's `ALWAYS` only keeps it from
+  being reported `unhonored`). The kit moves a node with its lines' ends and a line's label alone; the forms test
+  checks a 1 em nudge.
+- Shapes: the look's outline in a unit box. The label box is the largest by area that the outline holds at 7
+  sampled rows over 24 heights, kept off the stroked details; an outline that narrows to a point puts the text at
+  its centroid's height. Outlines are parsed, flattened and fitted once per path and cached. sm-circ, f-circ,
+  fr-circ, cross-circ, hourglass and bolt are small marks with the label underneath. Lines end on non-rectangular
+  outlines. The standard look draws `diamond` with hexagon's outline (look.ts, from step 3); the mermaid look draws
+  a rhombus.
+- Repeated pairs: only a line the engine laid over an earlier one of its pair (midpoints within 6 px, as the
+  straight-line engines do) bows aside, 14 px a step, and gets its own label place. A label tries the engine's
+  place, then t = 0.5, 0.35, 0.65, 0.2 and 0.8 along the line and beside it, then up to 8 steps across and below
+  the first place, clear of nodes and other labels; the rail's crowded segments take the same ladder. A test holds
+  parallel lines and self loops at 0 `overlap` with layered, grid, the rail form and the tall form, at 390 and 1440.
+- Invisible lines draw nothing; `fitSound` takes a `drawn` option so the law expects no marks for them. An empty
+  group and a line the engine gave no route are reported `omitted`; a `length` outside 1-16 ranks is drawn at the
+  nearest and reported `unhonored`.
+- Found by the laws, outside the type: the scene's lint grid looped on a box more than 2^20 cells from the origin
+  (huge spacing; "Invalid array length"), and now counts it as wide; Patch drops an object's undefined values
+  (`Look.override`'s optional fields; FRICTION, `./Patch`).
+- Width, by `bun $S/draw-all.ts <out> 390,768,1440` through `Diagram.draw` under `Text.layerBuiltin`: 348
+  drawings, none wider than its room; problems besides `lossy` and `wrapped`: `form-changed` 6 and `unhonored` 1
+  (#114 at 390: the rail engine does not honour a `Group` rule).
+- r11's render audit (`bun bench/audit/audit.ts --out <dir> --corpus flowchart`, and `--inputs` with the two real
+  texts; at d83ad0c7): clean at 390 for 115 of 116 (the miss loses the words "fa:fa-camera-" and "retro" to a
+  hyphen break), 116 at 768 and 1440; 0 text under 4.5:1 and 0 lines under 3:1 in light, dark, a light page on a
+  dark OS and the auto schemes; Verdana, Arial, system-ui and Times: 0 overflowing labels, 0 overlapping pairs;
+  Geist: 0 overflow, overlap or clipping.
+- Speed: early calls were mostly flattening every mark for bounds and lint. A box-shaped mark now gives its bounds
+  without flattening, flatten and boxOf allocate nothing per point, the drawing paints from the margin (the frame
+  shifts marks only when one lies past it), markers parse once per path, and the lint asks a rectangle whether it
+  covers a point by its box. Same SVG for all 348 drawings at each step.
+- Timing at eed78569 through the probe as it stands (drawSync), `bun bench/measure.ts --worktree . --probe
+  bench/probes/rewrite.ts --only typeDraw,firstDraw,hot --types flowchart` (load 1.68-2.17): typeDraw 0.537 ms
+  (gate 0.66), warm 0.223; firstDraw 45.2 ms on bun and 114.4 on node; hot check 0.515 and 0.619, draw 3.822 and
+  4.992, paint 1.628 and 2.465, textWraps 1.819 and 3.187, parse 2.554 and 3.422 (bun and node), all under their
+  targets, which can fall to these plus 10%. `ab` against pinned main (`bun bench/ab.ts --rounds 5 --only
+  typeDraw,firstDraw,layout --types flowchart`, load 3.46-3.93): every pair under 1; typeDraw early 0.806, first
+  call 0.730, warm 0.883; firstDraw 0.511 (bun) and 0.258 (node).
+- Through `Diagram.draw` (U-effect-only), interleaved against drawSync with the text metrics built once outside the
+  timing (6 pairs, load 2.34-2.52): early calls +4.3% (0.603 against 0.579 ms), warm +4.7% (0.239 against 0.228);
+  a fresh process's first drawing, net of an empty one and building the layer inside, 45.5 against 43.7 ms (12
+  runs). The probe's rows move to `Diagram.draw` with the effect-only lane; re-measure after that merge.
+- Bytes (`bun bench/gates/bytes.ts`): ./types/flowchart 33,826 of 63,200, /draw 29,929 of 50,400, /mermaid 47,973
+  of 52,700 and /model 3,131 of 18,500 (the last two rows added as estimated, from the family rule; research/tools/
+  budgets.py has no rows for a type's /mermaid and /model entries and needs them). Pages through `Diagram.draw`:
+  draw only 42,273 of 53,100, from Mermaid 59,586 of 72,000. Failing, with FRICTION entries: ./Patch 6,835 of 6,800;
+  effectBundledFromMermaid 45,841 (39,356 through drawSync before the ruling, explained there); the draw-only page's
+  effectBundled 34,091 of 1,100 with 12 Schema modules, from `Problem.DiagramError` on `Kernel.run`'s path, which
+  the effect-only lane fixes.

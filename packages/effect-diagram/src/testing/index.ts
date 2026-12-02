@@ -380,7 +380,7 @@ export const corpus = <M>(
         return `reads back as another model:\n${written.text}`
       }
       try {
-        const context = { look: { name: "standard" }, width: undefined, measure, previous: undefined }
+        const context = { look: Look.standard, width: undefined, measure, previous: undefined }
         const out = Run.toEnd(
           codec.diagram.drawing(model, { ...context, settings: {}, engines: codec.diagram.engines }),
           maxUnits

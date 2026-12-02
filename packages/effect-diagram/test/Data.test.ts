@@ -12,7 +12,7 @@ import { example, fields, type Model, options, Toy } from "./toy.ts"
 
 const FORMATS: ReadonlyArray<Data.Format> = ["json", "json5", "jsonc", "yaml", "toml", "lines"]
 const write = (format: Data.Format, model: Model) => Schema.encodeUnknownResult(Data.codec(Toy, format))(model)
-const read = (format: Data.Format, text: string) => Schema.decodeUnknownResult(Data.codec(Toy, format))(text)
+const read = (format: Data.Format, text: string) => Schema.decodeResult(Data.codec(Toy, format))(text)
 
 /** The laws' models: the guide example and the arbitrary ones (`Testing.laws` draws 50 with seed 1). */
 const lawModels = (count: number) =>
@@ -95,6 +95,7 @@ describe("Data", () => {
 
   it("writes TOML numbers JSON cannot hold, and refuses a null", () => {
     const Measured = Diagram.make(
+      // @effect-diagnostics-next-line schemaNumber:off -- the test writes Infinity and NaN to TOML
       Schema.Struct({ ...fields, weight: Schema.optionalKey(Schema.NullOr(Schema.Number)) }),
       { ...options, name: "measured" }
     )
@@ -102,7 +103,7 @@ describe("Data", () => {
     const base = { nodes: [{ id: "a" }], edges: [] }
     for (const weight of [Infinity, -Infinity, 2 ** 60, 0.5]) {
       const text = Schema.encodeUnknownResult(codec)({ ...base, weight })
-      expect(Result.isSuccess(text) && Schema.decodeUnknownResult(codec)(text.success)).toEqual(
+      expect(Result.isSuccess(text) && Schema.decodeResult(codec)(text.success)).toEqual(
         Result.succeed({ ...base, weight })
       )
     }
@@ -137,7 +138,7 @@ describe("Data", () => {
         Schema.Struct({
           id: Part.Id,
           label: Schema.optionalKey(Schema.String),
-          value: Schema.optionalKey(Schema.Number)
+          value: Schema.optionalKey(Schema.Finite)
         }),
         { role: "node", label: "label" }
       )

@@ -177,9 +177,9 @@ describe("Mermaid", () => {
 
   it("is a Schema codec: decoding reads and checks, encoding writes, and a failure carries the problems' messages", () => {
     const text = Mermaid.write(mermaid)(example).text
-    expect(Schema.decodeUnknownResult(mermaid.codec)(text)).toEqual(Result.succeed(example))
+    expect(Schema.decodeResult(mermaid.codec)(text)).toEqual(Result.succeed(example))
     expect(Schema.encodeUnknownResult(mermaid.codec)(example)).toEqual(Result.succeed(text))
-    const bad = Schema.decodeUnknownResult(mermaid.codec)("toy\n  a --> b")
+    const bad = Schema.decodeResult(mermaid.codec)("toy\n  a --> b")
     expect(Result.isFailure(bad) && bad.failure.message).toMatch(/b names no part|names nothing|a/)
     const refused = Schema.encodeUnknownResult(mermaid.codec)({
       nodes: [{ id: "title" }],

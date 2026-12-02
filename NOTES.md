@@ -477,6 +477,64 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   After it, `bun bench/plant.ts` at dd866a89 (load 2.69-3.45): baseline ready ok in 20.1 s, 17 of 17 plants failed
   their gate, ready ok again in 17.7 s after the reset.
 
+## Step 8e: Charts
+
+- The chart kit: internal/chart.ts (325 code lines: fonts and room, numbers, colours by contrast job, the rules a
+  chart honours, marks, legends, the scene record), internal/chartText.ts (43: title, accTitle, accDescr, quoting,
+  front matter) and internal/chartModel.ts (8: `range`, the models' number check; FRICTION.md). Lines by
+  `bun bench/gates/lines.ts`: pie 464 of 550 (model 30, draw 352, index 18, mermaid 64), xychart 1,102 of 1,020
+  (+25%: 1,275; model 65, layout 512, draw 279, index 39, mermaid 207); the charts family 1,566 of the present rows'
+  1,570.
+- The scripts and outputs below are in the lane's scratch folder, `$S`:
+  /private/tmp/claude-501/-Users-cjpher-Documents-effect-diagram/3ac98837-bea6-4086-bc6f-dac56a85d932/scratchpad/lane8e.
+- Pie: two forms, beside and below (`tight: false`); past eight slices the shares sit outside with leaders; Order,
+  Size, Nudge and Gap rules; `ring` and `labelAt` as shares of the radius; `showData`; the legend's side. The corpus
+  law holds on Mermaid's two examples and the two real pies (4 of 4); `$S/parity.ts` finds the docs' parts equal to
+  today's. lines.ts writes a part labelled by its id once, as its id (95f7bd2f), so a slice reads back equal.
+- XY chart, model: rows-major. A row per category holds one value per series (null for a gap) and a series holds
+  its kind and title, so a bar and a pie slice of one row share the key `rows/<label>` and the morph pairs them.
+  Today's model is series-major; `$S/parity.ts` compares through `$S/norm-xychart.ts`: 8 of 8 read, read back equal,
+  and parts equal to today's.
+- XY chart, forms: columns (categories across; horizontal puts them down beside a label column of at most a third of
+  the width, on two lines), then compact (bars across, each label on one line beside a plot of at least 30 grid
+  units), then rows (each bar under its label, labels and values on halos): the compact rows form before the full
+  one (L-tall-rails). No category label is dropped at any width: a label wraps to its band on at most two lines, and
+  a word wider than that widens the band or moves the chart to compact or rows. Heights at 390 (the width gate, the
+  corpus): #0 compact 468, #1 columns 472, #2 columns 472, #3 compact 328, #4 compact 328, #5 columns 548, #6 columns
+  448, #7 compact 468. Every input is drawn in columns at 768 and 1440.
+- XY chart, reading: `xychart` and `xychart-beta` with an orientation; `title`, `x-axis` (categories, or
+  `min --> max`), `y-axis`, `bar` and `line` with titles and point labels, `accTitle` and `accDescr`; front matter
+  `config.xyChart` width, height, showDataLabel, showLegend and chartOrientation (showDataLabelOutsideBar: true is
+  accepted). Said `lossy` where today drops them silently: values past the categories, point labels on bars, and
+  theme palettes (looks set colours). Writing: Mermaid has no gap, so a gap before a value is written 0 and said
+  `lossy`, and trailing gaps are left off.
+- XY chart, drawing: point labels that would collide move under the chart as footnotes (`moved-label`); fewer ticks
+  at a narrow width are said (`thinned-ticks`); a line under 3:1 on the canvas is `low-contrast`; a series or row
+  with nothing to draw is `omitted`. Numbers past 1e300 either way are held there and said (`xychart/range`):
+  `Scale.values` loops forever when a step underflows its numbers' precision, which is shared core, for the lead.
+- Audit (`bun bench/audit/audit.ts --corpus <type> --out $S/audit-<type>`): pie, 2 diagrams clean at 390, 768 and
+  1440 (load 4.05); xychart, 8 diagrams with 0 overflow, 0 text under 11 px and 0 Geist overflow, overlap or clip,
+  clean at 768 and 1440 and 5 of 8 at 390 (load 1.5-2.6). The three lose no label: in two the value axis steps by
+  2,000 at 390 where it steps by 1,000 at full width, and in one a point label moved to a footnote, where the audit's
+  word split keeps a colon ("7B:"). The lines under 3:1 are the grid's (65 of 85 on xychart, 2 of 2 on pie).
+- typeDraw (`bun bench/measure.ts --worktree . --probe bench/probes/rewrite.ts --out <file> --only typeDraw --types
+  pie,xychart`, load 2.19): pie 0.244 ms (gate 0.26), warm 0.0801; xychart 0.165 (gate 0.30), warm 0.105; xychart
+  alone in its process 0.292 (load 2.5).
+- ab (`bun bench/ab.ts --rounds 5 --only typeDraw,firstDraw --types pie,xychart`, load 2.03-2.29): pie early calls
+  0.939, first call 1.187 (accepted 1.25), warm 1.118; xychart 0.853, 1.011 and 0.952. With `--types xychart` its
+  first call is 1.197, mostly the core's first run. Both are accepted through FRICTION.md (xychart's first call 1.25,
+  pie's warm 1.15, which ranged 0.985-1.128 over six runs).
+- Speed kept: Scene's overlap check run alone (8 against 17 us on a pie), Svg's attributes by a loop (31 against 41
+  us), pie's drawing 14.9 -> 10.4 us, xychart's 22-26 -> 16.3 us (`$S/drawonly.ts`). Left for later: a cached box
+  per mark in `boxed` for every caller; text.ts's `wrap`, a fifth of xychart's drawing; object spreads in the chart
+  marks (`copyDataProperties`, a tenth).
+- Bytes (`bun bench/gates/bytes.ts`, load 1.6): ./types/pie 13,455 of 26,500 (draw 10,167, mermaid 22,438, model
+  2,453); ./types/xychart 20,160 of 32,300 (draw 16,180, mermaid 30,345, model 2,958); the draw-only pages, pie
+  22,519 of 29,800 and xychart 28,401 of 35,100, each with Effect inside under 16,000 (+14,486, +14,527) and 0 Schema
+  modules. The charts page from Mermaid is 48,017 of 53,900; Effect inside adds 43,925, which is over 43,800, so the
+  row is raised to 44,000 (FRICTION.md) once `range` took it down from 44,472. The barrel is 83,705, raised 83,600 ->
+  83,800 (FRICTION.md).
+
 ## Step 9: Motion
 
 - Motion.ts (the declared module, plus `lerp`) on internal/motion.ts, the plain core; internal/scene.ts exports

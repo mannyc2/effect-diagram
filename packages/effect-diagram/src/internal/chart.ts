@@ -182,23 +182,25 @@ export const targetsOf = (targets: Layout.Targets, parts: ReadonlyArray<Named>, 
     : parts.filter((p) => picks(targets, type, p.collection, p.key, p.element)).map((p) => `${p.collection}/${p.key}`)
 
 /** A problem, at `info` for what a form moved and `warning` for the rest. */
-export const problem = (code: Problem.Code, at: string, message: string, more?: Partial<Problem.Problem>) =>
+export const problem = (code: Problem.Problem["code"], at: string, message: string, more?: Partial<Problem.Problem>) =>
   ({ code, severity: INFO.includes(code) ? "info" : "warning", at, message, ...more }) satisfies Problem.Problem
 const INFO: ReadonlyArray<string> = ["moved-label", "form-changed", "thinned-ticks", "wrapped"]
 
 /**
- * A chart's rules: the tags it does not honour (`unhonored`) and an engine it has none of (`unknown-engine`) said
- * once; targets as part keys; numbers held to a sane range and said as `unmet` when they were not (a Size of 10⁹ px).
+ * A chart's rules: the tags it does not honour (`unhonored`) and an engine it has none of (`unknown-engine`; its own
+ * `layouts`, which its forms name, are not) said once; targets as part keys; numbers held to a sane range and said
+ * as `unmet` when they were not (a Size of 10⁹ px).
  */
 export const rules = (
   settings: Layout.Settings,
   parts: ReadonlyArray<Named>,
   type: string,
-  honors: ReadonlyArray<Layout.Tag>
+  honors: ReadonlyArray<Layout.Tag>,
+  layouts: ReadonlyArray<string> = []
 ) => {
   const problems: Array<Problem.Problem> = []
   const all = settings.rules ?? []
-  if (settings.engine !== undefined) {
+  if (settings.engine !== undefined && !layouts.includes(settings.engine)) {
     const fix = [{ op: "remove" as const, path: "/layout/engine" }]
     problems.push(
       problem("unknown-engine", "/layout/engine", `a ${type} has its own layout, not ${settings.engine}`, { fix })
@@ -242,23 +244,25 @@ export const move = (m: Scene.Mark, dx: number, dy: number): Scene.Mark => {
 // Marks
 // ---------------------------------------------------------------------------------------------------------------
 
-/** The model part, morph key and data row a mark draws. */
+/** The model part, morph key and data row a mark draws, and other parts it draws too (a bar's series). */
 export interface Tags {
   readonly part?: string | undefined
   readonly key?: string | undefined
   readonly row?: number | undefined
+  readonly parts?: ReadonlyArray<string> | undefined
 }
 
 /** The tags a mark carries, the unset left out; most marks carry all three. */
 const tags = (t: Tags | undefined): Tags =>
   t === undefined
     ? {}
-    : t.part !== undefined && t.key !== undefined && t.row !== undefined
+    : t.part !== undefined && t.key !== undefined && t.row !== undefined && t.parts === undefined
     ? { part: t.part, key: t.key, row: t.row }
     : {
       ...(t.part === undefined ? {} : { part: t.part }),
       ...(t.key === undefined ? {} : { key: t.key }),
-      ...(t.row === undefined ? {} : { row: t.row })
+      ...(t.row === undefined ? {} : { row: t.row }),
+      ...(t.parts === undefined ? {} : { parts: t.parts })
     }
 
 /** Where a label goes and how it reads: its box's top, `x` at its start (the default), middle or end. */

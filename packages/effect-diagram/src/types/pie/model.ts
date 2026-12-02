@@ -7,18 +7,19 @@
  */
 import * as Schema from "effect/Schema"
 import * as Diagram from "../../Diagram.ts"
+import { range } from "../../internal/chartModel.ts"
 import * as Part from "../../Part.ts"
 
 export const Slice = /*#__PURE__*/ (() =>
   Schema.Struct({
     label: Schema.String.annotate({ description: "The slice's name; no two slices share one" }),
-    value: Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0)).annotate({
+    value: Schema.Finite.check(range(0)).annotate({
       description: "The slice's size, 0 or more; its angle is its share of the total"
     })
   }).annotate({ identifier: "Slice" }))()
 
 const share = (max: number, description: string) =>
-  Schema.optionalKey(Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: max })).annotate({ description }))
+  Schema.optionalKey(Schema.Finite.check(range(0, max)).annotate({ description }))
 
 export const Model = /*#__PURE__*/ (() =>
   Schema.Struct({

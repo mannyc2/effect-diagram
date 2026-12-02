@@ -155,6 +155,26 @@
       "types": "./dist/types/pie/model.d.ts",
       "default": "./dist/types/pie/model.js"
     },
+    "./types/xychart": {
+      "@effect-diagram/source": "./src/types/xychart/index.ts",
+      "types": "./dist/types/xychart/index.d.ts",
+      "default": "./dist/types/xychart/index.js"
+    },
+    "./types/xychart/draw": {
+      "@effect-diagram/source": "./src/types/xychart/draw.ts",
+      "types": "./dist/types/xychart/draw.d.ts",
+      "default": "./dist/types/xychart/draw.js"
+    },
+    "./types/xychart/mermaid": {
+      "@effect-diagram/source": "./src/types/xychart/mermaid.ts",
+      "types": "./dist/types/xychart/mermaid.d.ts",
+      "default": "./dist/types/xychart/mermaid.js"
+    },
+    "./types/xychart/model": {
+      "@effect-diagram/source": "./src/types/xychart/model.ts",
+      "types": "./dist/types/xychart/model.d.ts",
+      "default": "./dist/types/xychart/model.js"
+    },
     "./fonts/geist": {
       "@effect-diagram/source": "./src/fonts/geist.ts",
       "types": "./dist/fonts/geist.d.ts",

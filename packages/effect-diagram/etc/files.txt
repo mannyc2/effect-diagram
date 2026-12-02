@@ -48,6 +48,8 @@ dist/index.d.ts
 dist/index.js
 dist/internal/chart.d.ts
 dist/internal/chart.js
+dist/internal/chartModel.d.ts
+dist/internal/chartModel.js
 dist/internal/chartText.d.ts
 dist/internal/chartText.js
 dist/internal/check.d.ts
@@ -108,5 +110,15 @@ dist/types/pie/mermaid.d.ts
 dist/types/pie/mermaid.js
 dist/types/pie/model.d.ts
 dist/types/pie/model.js
+dist/types/xychart/draw.d.ts
+dist/types/xychart/draw.js
+dist/types/xychart/index.d.ts
+dist/types/xychart/index.js
+dist/types/xychart/layout.d.ts
+dist/types/xychart/layout.js
+dist/types/xychart/mermaid.d.ts
+dist/types/xychart/mermaid.js
+dist/types/xychart/model.d.ts
+dist/types/xychart/model.js
 fonts/OFL.txt
 package.json

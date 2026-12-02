@@ -43,10 +43,11 @@ export const accDescr = <M extends Doc>(): Grammar.Pattern<M> => ({
 /** A label as the grammar's `Label` slot reads it back: quoted, with `\` and `"` escaped. */
 export const quote = (s: string): string => `"${s.replace(/\\/g, "\\\\").replace(/"/g, "\\\"")}"`
 
-/** A number as the `Number` slot reads it: no exponent. */
+/** A number as the `Number` slot reads it: no exponent (from 10²¹ up a number is a whole one, written out). */
 export const written = (v: number): string => {
   const s = String(v)
-  return s.includes("e") ? v.toFixed(20).replace(/\.?0+$/, "") : s
+  if (!s.includes("e")) return s
+  return Math.abs(v) >= 1e21 ? BigInt(v).toString() : v.toFixed(20).replace(/\.?0+$/, "")
 }
 
 /** Front matter for a title or description on several lines, and the chart's own `config` section when it has one. */

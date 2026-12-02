@@ -211,7 +211,17 @@
     "measured": 1.23,
     "from": "s4 RESULTS: 2.088 against 1.698 ms"
    },
-   "typeDraw xychart and its first call": {
+   "typeDraw xychart, first call": {
+   "max": 1.25,
+   "measured": 1.197,
+   "from": "step 8e ab-2026-12-02T21-50-37-494Z (--types xychart, load 2.47-3.65): 7.999 against 6.682 ms, alone in its process, where the first call is mostly the core's first run; 1.011 after pie's first draw (ab-2026-12-02T21-56-05-006Z). Raised through FRICTION.md, 2026-12-02: ab, typeDraw xychart's first call and pie's warm"
+  },
+  "typeDraw pie, warm": {
+   "max": 1.15,
+   "measured": 1.128,
+   "from": "step 8e, six runs at 0.985 to 1.128 (B 0.0747-0.0937 ms, A 0.0708-0.0831 ms), the last ab-2026-12-02T21-56-05-006Z at 1.118: parity within the runs' spread, the core's read, pipeline and write about 60 of the path's 71 us. Raised through FRICTION.md, 2026-12-02: ab, typeDraw xychart's first call and pie's warm"
+  },
+  "typeDraw xychart and its first call": {
     "max": 1.1,
     "measured": 1.067,
     "from": "s4 RESULTS: 0.292 against 0.274 ms; first call 2.156 against 2.029"
@@ -287,11 +297,11 @@
   },
   "effectBundledFromMermaid": {
    "note": "What bundling Effect adds to a page that reads Mermaid text (Effect inside minus outside): the Schema for the reader's check and its parsers.",
-   "budget": 43800,
+   "budget": 44000,
    "kind": "measured",
-   "measured": 43780,
+   "measured": 43925,
    "lowered": "2026-12-02, lane/5-text-service: the flowchart page from Mermaid provides Text.metricsBuiltin with Effect.provideService and adds 43,780 B (was 45,809), by bun bench/gates/bytes.ts; the row falls to that, rounded up to 100 B, as it was raised",
-   "raised": "FRICTION.md, 2026-12-02: effectBundledFromMermaid, 37,700 -> 45,900 (step 7: the flowchart page through Diagram.draw at 97889ecc, 45,814 by bytes.ts, rounded up to 100 B; 39,397 of it through drawSync at d83ad0c7, from step 6's Mermaid core and Diagram.fields' look: and layout:; the rest Diagram.draw's runtime, U-effect-only)",
+   "raised": "FRICTION.md, 2026-12-02: effectBundledFromMermaid, 43,800 -> 44,000 (step 8e: the charts page from Mermaid, pie and xychart, 43,925 by bytes.ts; Boolean and a nullable number the flowchart page does not read); earlier FRICTION.md, 2026-12-02: effectBundledFromMermaid, 37,700 -> 45,900 (step 7: the flowchart page through Diagram.draw at 97889ecc, 45,814 by bytes.ts, rounded up to 100 B; 39,397 of it through drawSync at d83ad0c7, from step 6's Mermaid core and Diagram.fields' look: and layout:; the rest Diagram.draw's runtime, U-effect-only)",
    "from": "sequence 89,457 - 55,663 = 33,794 B and flowchart 92,993 - 59,020 = 33,973 B (s2 bytes.json; 52 Effect modules, 12 of them Schema); flowchart 92,461 - 58,383 = 34,078 B and gantt 79,257 - 45,528 = 33,729 B (s3 RESULTS:49-51); charts 83,169 - 48,977 = 34,192 B (s4 RESULTS:60). Budget: the largest, 34,192, plus 10%"
   },
   "entries": {

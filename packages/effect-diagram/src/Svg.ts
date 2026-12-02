@@ -253,7 +253,7 @@ export const write = (scene: Scene.Scene, options: Options = {}): string => {
   )
 }
 
-/** The SVG text with every font embedded as `@font-face`, read through the `Fonts` service: the Effect door. */
+/** The SVG text with every font embedded as `@font-face`, read through the `Fonts` service. */
 export const writeWithFonts = (
   scene: Scene.Scene,
   options: Omit<Options, "font"> = {}

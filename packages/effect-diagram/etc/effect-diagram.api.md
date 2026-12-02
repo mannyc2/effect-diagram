@@ -347,7 +347,6 @@ declare namespace Diagram {
         salvage,
         DrawOptions,
         Drawn,
-        drawSync,
         draw,
         drawUnknown,
         atWidths,
@@ -380,7 +379,6 @@ declare namespace Diagram_4 {
         salvage,
         DrawOptions,
         Drawn,
-        drawSync,
         draw,
         drawUnknown,
         atWidths,
@@ -448,7 +446,6 @@ interface Drawn {
 
 // @public
 interface DrawOptions {
-    readonly engines?: ReadonlyArray<Layout_2.Engine | Layout_2.EffectEngine> | undefined;
     readonly layout?: Layout_2.Settings | undefined;
     readonly look?: Look_2.Look | undefined;
     // (undocumented)
@@ -457,12 +454,6 @@ interface DrawOptions {
     readonly previous?: Scene_2.Scene | undefined;
     readonly width?: number | undefined;
 }
-
-// @public
-const drawSync: <M>(self: Drawable<M>) => (model: M, options?: DrawOptions & {
-    readonly measure?: Text_3.Measure | undefined;
-    readonly budget?: Partial<Kernel_2.Limits> | undefined;
-}) => Drawn;
 
 // @public
 const drawTotal: <M, E>(diagram: Diagram_2.Diagram<M, E>, options?: LawOptions) => Effect.Effect<LawResult, never, Text_3.TextMetrics>;
@@ -784,9 +775,6 @@ declare namespace Fit_4 {
 
 // @public
 const fitSound: <M, E>(diagram: Diagram_2.Diagram<M, E>, options?: LawOptions) => Effect.Effect<LawResult, never, Text_3.TextMetrics>;
-
-// @public
-const fixedMeasure: (advance?: number) => Text_3.Measure;
 
 // @public
 const fixedText: (advance?: number) => Layer.Layer<Text_3.TextMetrics>;
@@ -1545,7 +1533,6 @@ declare namespace Kernel {
         flatMap_2 as flatMap,
         map_2 as map,
         best_2 as best,
-        runSync,
         run,
         progress
     }
@@ -1562,7 +1549,6 @@ declare namespace Kernel_3 {
         flatMap_2 as flatMap,
         map_2 as map,
         best_2 as best,
-        runSync,
         run,
         progress
     }
@@ -1856,9 +1842,6 @@ interface Measure {
     // (undocumented)
     (run: Run): Box;
 }
-
-// @public
-const measure: Measure;
 
 // @public
 interface Members<M> extends Drawable<M> {
@@ -3320,9 +3303,6 @@ interface Run_2<Out> {
 const run_2: <M>(draw: (model: M, settings: Layout_2.Settings, width: number | undefined) => Kernel_2.Run<Scene_2.Scene>, forms: ReadonlyArray<Form<M>>, model: M, authored: Layout_2.Settings, options: Options) => Kernel_2.Run<Scene_2.Scene>;
 
 // @public
-const runSync: <Out>(run: Plain.Run<Out>, limits?: Partial<Plain.Limits>) => Result.Result<Out, Problem_2.Problem>;
-
-// @public
 const salvage: <M, E>(self: Diagram_3<M, E>) => (input: unknown, options?: {
     readonly budget?: Partial<Kernel_2.Limits> | undefined;
 }) => {
@@ -3951,7 +3931,6 @@ const Test: Schema.Union<readonly [Schema.Struct<{
 
 declare namespace testing {
     export {
-        fixedMeasure,
         fixedText,
         arbitrary,
         LawOptions,
@@ -3978,7 +3957,6 @@ declare namespace Text_2 {
         Fonts,
         TextMetrics_2 as TextMetrics,
         builtin,
-        measure,
         fromTables,
         wrap,
         layerTables,
@@ -4018,7 +3996,6 @@ declare namespace Text_5 {
         Fonts,
         TextMetrics_2 as TextMetrics,
         builtin,
-        measure,
         fromTables,
         wrap,
         layerTables,

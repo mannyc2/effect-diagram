@@ -3,13 +3,18 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Geist from "effect-diagram/fonts/geist"
 import * as Text from "effect-diagram/Text"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 
 const font: Text.Font = { family: "Geist ED", size: 14 }
+/** The bundled tables' measure, as `layerBuiltin` prepares it. */
+const measure = Effect.runSync(
+  Effect.flatMap(Text.TextMetrics, (metrics) => metrics.prepare([font])).pipe(Effect.provide(Text.layerBuiltin))
+)
 
-describe("Text.measure", () => {
+describe("layerBuiltin's measure", () => {
   it("measures with the bundled tables, heavier weights wider", () => {
-    const regular = Text.measure({ text: "Hello, diagram", font })
-    const bold = Text.measure({ text: "Hello, diagram", font: { ...font, weight: 700 } })
+    const regular = measure({ text: "Hello, diagram", font })
+    const bold = measure({ text: "Hello, diagram", font: { ...font, weight: 700 } })
     expect(regular.lines).toEqual(["Hello, diagram"])
     expect(regular.width).toBeGreaterThan(60)
     expect(regular.width).toBeLessThan(140)
@@ -19,7 +24,7 @@ describe("Text.measure", () => {
   })
 
   it("wraps within the width, balancing the lines", () => {
-    const box = Text.measure({ text: "a label long enough to need three lines here", font, maxWidth: 120 })
+    const box = measure({ text: "a label long enough to need three lines here", font, maxWidth: 120 })
     expect(box.lines.length).toBeGreaterThan(1)
     for (const w of box.widths) expect(w).toBeLessThanOrEqual(120)
     const widths = [...box.widths]
@@ -28,7 +33,7 @@ describe("Text.measure", () => {
   })
 
   it("cuts to maxLines with an ellipsis and says so", () => {
-    const box = Text.measure({
+    const box = measure({
       text: "one two three four five six seven eight nine ten",
       font,
       maxWidth: 60,
@@ -45,12 +50,12 @@ describe("Text.measure", () => {
 })
 
 describe("Text layers", () => {
-  it.effect("layerBuiltin measures as Text.measure does", () =>
+  it.effect("layerTables over layerFontsBuiltin measures as layerBuiltin does", () =>
     Effect.gen(function*() {
       const metrics = yield* Text.TextMetrics
-      const measure = yield* metrics.prepare([font])
-      expect(measure({ text: "Hello", font }).width).toBeCloseTo(Text.measure({ text: "Hello", font }).width)
-    }).pipe(Effect.provide(Text.layerBuiltin)))
+      const tables = yield* metrics.prepare([font])
+      expect(tables({ text: "Hello", font }).width).toBeCloseTo(measure({ text: "Hello", font }).width)
+    }).pipe(Effect.provide(Text.layerTables.pipe(Layer.provide(Text.layerFontsBuiltin)))))
 
   it.effect("layerFontsBuiltin inlines the subset as a data URL", () =>
     Effect.gen(function*() {

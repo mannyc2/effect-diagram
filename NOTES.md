@@ -285,11 +285,10 @@ named that way; it is not the user's pick.
 - Scrolling reports `scrolls` (warning, at ""), `text-floor` (info), and `too-narrow` (warning, a remove fix) for each
   authored key a form wanted changed, direction aside (it turns). Under `forms: ["as-written"]` the key is `forms`:
   removing the direction alone would leave the ladder off.
-- The room is `width ?? look.metrics.readingWidth` (816), capped by the type's `maxWidth`, on both doors.
-- `drawSync` offers the type's engines, then the offered plain ones. An offered `EffectEngine` that settings name is
-  dropped from the settings and reported `unhonored` at `/layout/engine`, its remove fix saying to draw through
-  `Diagram.draw`. `draw` runs one by drawing in rounds: a pass records each graph it is asked to place (placed blank),
-  the engine's effect places it, and the drawing runs again, at most 32 rounds.
+- The room is `width ?? look.metrics.readingWidth` (816), capped by the type's `maxWidth`.
+- `draw` offers the type's engines, then `Layout.Engines`' (a name the type uses is its own). It runs an
+  `EffectEngine` by drawing in rounds: a pass records each graph it is asked to place (placed blank), the engine's
+  effect places it, and the drawing runs again, at most 32 rounds.
 - Spans: `effect-diagram/draw` (attribute `type`), `/measure`, `/layout` (Kernel.run, sliced), `/engine`, `/paint`,
   and `/check` in `drawUnknown`. `draw` measures with `TextMetrics.prepare` on the look's font, falling back to the
   bundled tables if that fails. `responsive` bisects at 8 px and draws each range at its `from` width, one at a time.
@@ -301,6 +300,21 @@ named that way; it is not the user's pick.
   max(96, width / 4), and a group caption moves to its frame's end when a line crosses its start (s0-16).
 - r11's overlap rule finds 382 label pairs on 780 fitted toy scenes, all reported: mostly labels of parallel edges
   and self-loops, which layered gives one label place, and nested group captions.
+
+U-effect-only (lane/5-effect-only; the API change and the effectBundled raise are in FRICTION.md):
+
+- `draw`'s slices run in `internal/sliced.ts`, which fails with plain numbers past `maxUnits`; `draw` turns them into
+  `too-large` ("ran past its units of work: <the cap>", as the plain door said), and `Kernel.run` alone makes
+  `Problem.DiagramError`, so the draw path holds no Schema.
+- `responsive` bisects with `Layout.Engines`' plain engines. An `EffectEngine` its settings name is left out of the
+  bisection (the type's default places), while each range's drawing goes through `draw`, which awaits it.
+- `corpus` draws with `fixedText`'s service, provided inside, since its declared type requires nothing; the other laws
+  draw through `draw` with the `TextMetrics` they are given.
+- The bench measures what an Effect program pays: `Text.layerBuiltin` built once with `Layer.build` and provided
+  with `Effect.provideContext` to each `Effect.runSync(Diagram.draw(...))` (typeDraw, hot draw, drawAt, drag); the
+  layout row times `Effect.runSync(Kernel.run(Layout.layered.run(...)))` with labels sized by the Measure
+  `layerBuiltin` prepares, prepared once outside the timed call, as textWraps uses it. firstDraw's fresh process
+  builds the layer.
 
 ## Step 6: Read
 

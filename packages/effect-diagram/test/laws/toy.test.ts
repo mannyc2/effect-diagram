@@ -7,7 +7,7 @@ describe("the toy type", () => {
   it.effect("passes every law", () =>
     Effect.gen(function*() {
       const results = yield* Testing.laws(Toy)
-      expect(results.map((r) => r.law)).toEqual(["drawTotal", "patchInverse", "roundTrip", "contrast"])
+      expect(results.map((r) => r.law)).toEqual(["drawTotal", "fitSound", "patchInverse", "roundTrip", "contrast"])
       for (const r of results) expect(r, `${r.law}: ${r.message}`).toMatchObject({ ok: true })
     }).pipe(Effect.provide(Testing.fixedText())))
 })

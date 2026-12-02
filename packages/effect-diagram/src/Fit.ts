@@ -1,12 +1,26 @@
 /**
- * Responsiveness: a drawing adapts to the width it is given rather than shrinking.
+ * Responsiveness: a drawing adapts to the width it is given rather than shrinking. Each type lists forms, widest
+ * first, and every family ends in a rail.
  *
- * Step 2 declares a form, which `Diagram.Drawable` lists; step 5 (Fit) adds the ladder that runs them.
+ * The ladder, per form in order: wrap labels to the room (the drawing does, given the width), tighten spacing one
+ * density step, then scale down, never below `minText` (12 px by default, never below 11). A form with `tight: false`
+ * skips the second rung, and a drawing whose smallest text is already on the floor cannot take the third. The first
+ * form that fits is drawn. A form decides only what the author left unset; an authored `direction` holds through
+ * every form, and where none fits the forms run again with it turned (`form-changed`). If none fits then, the last
+ * attempt is drawn at the floor and reports `scrolls` (`expected` is `{ room, needs, overflow }` in px), `text-floor`,
+ * and `too-narrow` with a fix for each authored key a form wanted changed (for `forms: ["as-written"]`, that setting).
+ *
+ * Plain code: a restatement is applied without Schema, its tokens naming elements by `id` or by index.
  *
  * @since 1.0.0
  */
+import * as Keys from "./internal/keys.ts"
+import * as Run from "./internal/run.ts"
+import type * as Kernel from "./Kernel.ts"
 import type * as Layout from "./Layout.ts"
 import type * as Patch from "./Patch.ts"
+import type * as Problem from "./Problem.ts"
+import type * as Scene from "./Scene.ts"
 
 /** A named way to draw a type at some widths. */
 export interface Form<in M> {
@@ -20,4 +34,162 @@ export interface Form<in M> {
   readonly restate?: ((model: M, width: number) => Patch.Patch) | undefined
   /** `false`: the form has nothing to tighten (a chart, a track type), so the ladder does not lay it out twice. */
   readonly tight?: false | undefined
+}
+
+/** What fitting needs besides the model. */
+export interface Options {
+  /** The room in CSS px; absent means natural size, no fitting. */
+  readonly width?: number | undefined
+  /** Overrides the look's floor. */
+  readonly minText?: number | undefined
+}
+
+/** The smallest text drawn, before scaling; 0 when there is none. */
+const smallest = (scene: Scene.Scene): number => {
+  const sizes = scene.marks.flatMap((m) => (m._tag === "Text" && m.lines.some((l) => l !== "") ? [m.font.size] : []))
+  return sizes.reduce((a, b) => Math.min(a, b), sizes[0] ?? 0)
+}
+
+/** One density step tighter than the engines' defaults. */
+const TIGHT = { node: 16, rank: 24 }
+
+/** An authored key that keeps the drawing from fitting, with the fix that removes it. */
+const tooNarrow = (key: string): Problem.Problem => {
+  const [at, message] = [`/layout/${key}`, `${key} keeps the drawing from fitting`]
+  return { code: "too-narrow", severity: "warning", at, message, fix: [{ op: "remove", path: at }] }
+}
+
+/** A form's restatement, applied to a copy: add, replace and remove; a token names an element by `id` or index. */
+const restated = <M>(model: M, patch: Patch.Patch): M => {
+  const root = structuredClone(model)
+  const slot = (at: object, t: string) =>
+    !Array.isArray(at) || t === "-" || /^\d+$/.test(t) ? t : String(at.findIndex((e) => e?.id === t))
+  for (const op of patch) {
+    const path = Keys.tokens(op.path)
+    const last = path.pop() ?? ""
+    let at: unknown = root
+    for (const t of path) at = typeof at === "object" && at !== null ? Reflect.get(at, slot(at, t)) : undefined
+    if (typeof at !== "object" || at === null) continue
+    const key = slot(at, last)
+    const values = "value" in op ? [op.value] : []
+    if (Array.isArray(at)) {
+      if (key !== "-1") at.splice(key === "-" ? at.length : Number(key), op.op === "add" ? 0 : 1, ...values)
+    } else if (values.length > 0) Reflect.set(at, key, values[0])
+    else Reflect.deleteProperty(at, key)
+  }
+  return root
+}
+
+/**
+ * Runs the ladder over a type's forms. `draw` lays out one attempt with the merged settings; fitting chains the
+ * attempts as one resumable run, so the runtime can cancel it between slices.
+ */
+export const run = <M>(
+  draw: (model: M, settings: Layout.Settings, width: number | undefined) => Kernel.Run<Scene.Scene>,
+  forms: ReadonlyArray<Form<M>>,
+  model: M,
+  authored: Layout.Settings,
+  options: Options
+): Kernel.Run<Scene.Scene> => {
+  const { width } = options
+  const minText = Math.max(11, options.minText ?? 12)
+  const asWritten = authored.forms?.[0] === "as-written"
+  const named = authored.forms ?? []
+  const listed: ReadonlyArray<Form<M>> = forms.length > 0 ? forms : [{ name: "as-is" }]
+  const rank = (f: Form<M>) => (named.includes(f.name) ? named.indexOf(f.name) : named.length)
+  const ranked = [...listed].sort((x, y) => rank(x) - rank(y))
+  const order: ReadonlyArray<Form<M>> = asWritten ? [{ name: "as-written" }] : ranked
+  const wants = (f: Form<M>): Layout.Settings => f.settings?.(model, width ?? 0) ?? {}
+  const turns = (f: Form<M>) =>
+    !asWritten && authored.direction !== undefined && (wants(f).direction ?? authored.direction) !== authored.direction
+  const loose = (f: Form<M>) => f.tight === false || authored.spacing !== undefined
+  // Each form plain, then tight; then, if the author set a direction, each form that turns it, again.
+  const attempts = [false, true].flatMap((turn) =>
+    order.flatMap((form, index) =>
+      turn && !turns(form) ? [] : [false, ...(loose(form) ? [] : [true])].map((tight) => ({ form, index, tight, turn }))
+    )
+  )
+  const tried: Array<Scene.Fit["tried"][number]> = []
+  const blocked = new Set<string>()
+  const attempt = (k: number): Kernel.Run<Scene.Scene> => {
+    const a = attempts[k] ?? { form: { name: "as-is" }, index: 0, tight: false, turn: false }
+    const wanted = wants(a.form)
+    const name = a.form.name + (a.tight ? " (tight)" : "") + (a.turn ? " (turned)" : "")
+    const settings: Record<string, unknown> = { ...authored }
+    const changes: Array<Scene.Fit["changes"][number]> = []
+    for (const [key, value] of Object.entries(wanted)) {
+      const mine: unknown = Reflect.get(authored, key)
+      if (key === "rules" || value === undefined) continue
+      if (mine === undefined || (a.turn && key === "direction")) {
+        settings[key] = value
+        changes.push({ op: mine === undefined ? "add" : "replace", path: `/layout/${key}`, value })
+        // Strings compare by value; spacing, the one object a form may set, by reference.
+      } else if (mine !== value) blocked.add(key)
+    }
+    const rules = [...(authored.rules ?? []), ...(wanted.rules ?? [])]
+    settings["rules"] = rules.filter((r) => r._tag !== "Pin" || r.form === undefined || r.form === a.form.name)
+    if (a.tight) changes.push({ op: "add", path: "/layout/spacing", value: (settings["spacing"] = TIGHT) })
+    const patch = width === undefined ? undefined : a.form.restate?.(model, width)
+    changes.push(...(patch ?? []))
+    const done = (scene: Scene.Scene, scale: number, lost: ReadonlyArray<Problem.Problem>) => {
+      const message = `drawn in the ${name} form to fit ${width} px`
+      const moved: ReadonlyArray<Problem.Problem> = a.index > 0 || a.turn
+        ? [{ code: "form-changed", severity: "info", at: "/layout", message, expected: a.form.name }]
+        : []
+      const record = { form: a.form.name, tried, given: width, needed: scene.width, scale }
+      const fit = { ...record, smallestText: smallest(scene) * scale, changes: [...changes, ...scene.fit.changes] }
+      return Run.done({ ...scene, fit: { ...fit, problems: [...moved, ...lost, ...scene.fit.problems] } })
+    }
+    return Run.flatMap(draw(patch === undefined ? model : restated(model, patch), settings, width), (scene) => {
+      const small = smallest(scene)
+      tried.push({ form: name, needed: scene.width, smallestText: small })
+      const floor = small > 0 ? minText / small : 0
+      const fits = width === undefined || scene.width <= width + 0.5
+      const scale = fits ? 1 : width / scene.width
+      const next = attempts[k + 1]
+      const lastRung = next === undefined || next.index !== a.index || next.turn !== a.turn
+      if (fits || (lastRung && scale >= floor)) return done(scene, scale, [])
+      if (next !== undefined) return attempt(k + 1)
+      const least = Math.min(1, floor)
+      const needs = Math.ceil(scene.width * least)
+      const expected = { room: width, needs, overflow: needs - width }
+      const message = `needs ${needs} px, ${expected.overflow} more than its ${width}; it scrolls`
+      const narrow = (asWritten ? ["forms"] : [...blocked].filter((b) => b !== "direction")).map(tooNarrow)
+      return done(scene, least, [
+        { code: "scrolls", severity: "warning", at: "", message, expected },
+        { code: "text-floor", severity: "info", at: "", message: `text held at the ${minText} px floor` },
+        ...narrow
+      ])
+    })
+  }
+  return attempt(0)
+}
+
+/**
+ * The widths in `[min, max]` where the chosen form changes, found by bisection: a static page writes one drawing
+ * per range and switches with container queries (`Svg.responsive`). A form that comes and goes inside one step of
+ * the bisection is not seen.
+ */
+export const boundaries = <M>(
+  draw: (model: M, settings: Layout.Settings, width: number | undefined) => Kernel.Run<Scene.Scene>,
+  forms: ReadonlyArray<Form<M>>,
+  model: M,
+  authored: Layout.Settings,
+  range: { readonly min: number; readonly max: number; readonly step?: number | undefined }
+): ReadonlyArray<{ readonly from: number; readonly form: string }> => {
+  const memo = new Map<number, string>()
+  const fitted = (w: number) => run(draw, forms, model, authored, { width: w }).step(Run.limits().maxUnits)
+  const formAt = (w: number): string => memo.get(w) ?? memo.set(w, fitted(w)?.fit.form ?? "").get(w) ?? ""
+  const cuts = [{ from: range.min, form: formAt(range.min) }]
+  const split = (lo: number, hi: number): void => {
+    const mid = Math.round((lo + hi) / 2)
+    if (formAt(lo) === formAt(hi)) return
+    if (hi - lo <= Math.max(1, range.step ?? 8)) cuts.push({ from: hi, form: formAt(hi) })
+    else {
+      split(lo, mid)
+      split(mid, hi)
+    }
+  }
+  split(range.min, range.max)
+  return cuts
 }

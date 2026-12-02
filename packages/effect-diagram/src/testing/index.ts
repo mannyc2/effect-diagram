@@ -7,13 +7,16 @@
  * - `drawTotal`: drawing never throws, for any valid model and for salvaged and prefix-streamed input.
  * - `roundTrip`: decode then encode is stable for every codec (Mermaid, line form, data formats).
  * - `patchInverse`: applying a diff then its inverse gives back the model.
+ * - `fitSound`: at every width from 320 to 1440 px the drawing fits or reports `scrolls`, keeps its text at the
+ *   floor, and draws every part or reports it `omitted`.
  * - `corpus`: every one of the 522 Mermaid corpus examples of a type reads, writes and reads back equal, and
  *   draws. Fidelity per type is a budget (j1: the four designs hold 30-42 of 55 hard-type examples).
  *
- * Step 2 builds the first three, `arbitrary` and the fixed measure, and step 6 `corpus` and the line form's round
- * trip in `laws`; `fitSound`, `layoutHonest`, `contrast` and `geometry` come with the steps that build what they
- * check. `arbitrary` and `roundTrip` expose `effect/Arbitrary`, which Effect 4 marks unstable, so they and the module
- * are tagged unstable; the module is reached by its path, never through the root barrel.
+ * Step 2 builds the first three, `arbitrary` and the fixed measure, step 6 `corpus` and the line form's round
+ * trip in `laws`, and step 5 `fitSound`, with every law drawing through `Diagram.drawSync`; `layoutHonest` and
+ * `geometry` come with the steps that build what they check. `arbitrary` and `roundTrip` expose
+ * `effect/Arbitrary`, which Effect 4 marks unstable, so they and the module are tagged unstable; the module is
+ * reached by its path, never through the root barrel.
  *
  * @stability unstable
  * @since 1.0.0
@@ -30,7 +33,6 @@ import * as Color from "../internal/color.ts"
 import * as Keys from "../internal/keys.ts"
 import * as Looks from "../internal/look.ts"
 import * as PlainPatch from "../internal/patch.ts"
-import * as Run from "../internal/run.ts"
 import * as Look from "../Look.ts"
 import * as Mermaid from "../Mermaid.ts"
 import * as Part from "../Part.ts"
@@ -182,6 +184,9 @@ const salvageOf = <M, E>(diagram: Diagram.Diagram<M, E>, input: unknown): { read
   }
 }
 
+/** What a door reports for a drawing that threw. */
+const threw = (p: Problem.Problem): boolean => p.code === "omitted" && p.severity === "error"
+
 /** Drawing never throws and always returns a scene, for valid, salvaged and prefix-streamed models at every width. */
 export const drawTotal = <M, E>(
   diagram: Diagram.Diagram<M, E>,
@@ -190,27 +195,10 @@ export const drawTotal = <M, E>(
   Effect.gen(function*() {
     const measure = yield* Effect.flatMap(Text.TextMetrics, (metrics) => metrics.prepare([]))
     const models = yield* samples(diagram, options)
-    const { maxUnits } = Run.limits()
     const draw = (model: M, width: number | undefined): string | undefined => {
-      try {
-        const out = Run.toEnd(
-          diagram.drawing(model, {
-            look: options?.look ?? Look.standard,
-            width,
-            measure,
-            settings: {},
-            engines: diagram.engines,
-            previous: undefined
-          }),
-          maxUnits
-        )
-        const scene = out?.value
-        return out === undefined || (Number.isFinite(scene?.width) && Number.isFinite(scene?.height))
-          ? undefined
-          : "no scene with a finite size"
-      } catch (e) {
-        return thrown(e)
-      }
+      const { problems, scene } = Diagram.drawSync(diagram)(model, { look: options?.look, width, measure })
+      const finite = Number.isFinite(scene.width) && Number.isFinite(scene.height)
+      return problems.find(threw)?.message ?? (finite ? undefined : "no scene with a finite size")
     }
     for (const model of models) {
       for (const width of [undefined, ...(options?.widths ?? [390, 1440])]) {
@@ -227,6 +215,43 @@ export const drawTotal = <M, E>(
     }
     return { law: "drawTotal", ok: true }
   }).pipe(Effect.catch((e) => Effect.succeed(failed("drawTotal", undefined, thrown(e)))))
+
+/**
+ * At every width from 320 to 1440 px (every 80, and 390 and 768), the drawing fits or reports `scrolls`, its smallest
+ * text is at least `minText`, and every part of the model is drawn (a mark's `part` or `parts` names it) or reported
+ * `omitted` (no silent loss).
+ */
+export const fitSound = <M, E>(
+  diagram: Diagram.Diagram<M, E>,
+  options?: LawOptions
+): Effect.Effect<LawResult, never, Text.TextMetrics> =>
+  Effect.gen(function*() {
+    const measure = yield* Effect.flatMap(Text.TextMetrics, (metrics) => metrics.prepare([]))
+    const look = options?.look ?? Look.standard
+    const floor = Math.max(11, look.metrics.minText)
+    for (const model of yield* samples(diagram, options)) {
+      for (const width of options?.widths ?? [390, 768, ...Array.from({ length: 15 }, (_, i) => 320 + 80 * i)]) {
+        const { problems, scene } = Diagram.drawSync(diagram)(model, { look, width, measure })
+        const at = { model, width }
+        const shown = scene.width * scene.fit.scale
+        if (shown > width + 0.5 && !problems.some((p) => p.code === "scrolls")) {
+          return failed("fitSound", at, `${shown.toFixed(1)} px wide in ${width} px, with no scrolls reported`)
+        }
+        const small = scene.fit.smallestText
+        if (small > 0 && small < floor - 1e-9) return failed("fitSound", at, `text at ${small} px, under ${floor}`)
+        const drawn = new Set(scene.marks.flatMap((m) => [m.part, ...(m.parts ?? [])]))
+        const lost = new Set(problems.flatMap((p) => (p.code === "omitted" ? [p.at] : [])))
+        const missing = Part.select(diagram)(model, {}).find((part) =>
+          options?.drawn?.(part, model) !== false && !drawn.has(Part.key(part)) &&
+          !lost.has(Keys.pointer([part.collection, part.id]))
+        )
+        if (missing !== undefined) {
+          return failed("fitSound", at, `${Part.key(missing)} is neither drawn nor reported omitted`)
+        }
+      }
+    }
+    return { law: "fitSound", ok: true }
+  }).pipe(Effect.catch((e) => Effect.succeed(failed("fitSound", undefined, thrown(e)))))
 
 /**
  * Decode then encode is stable: a text the codec wrote reads back to a model that it writes as the same text.
@@ -343,6 +368,7 @@ export const laws = <M, E>(
 ): Effect.Effect<ReadonlyArray<LawResult>, never, Text.TextMetrics> =>
   Effect.all([
     drawTotal(diagram, options),
+    fitSound(diagram, options),
     patchInverse(diagram, options),
     roundTrip(Data.codec(diagram, "lines"), arbitrary(diagram), options),
     Effect.sync(() => contrast(options?.look ?? Look.standard))
@@ -364,7 +390,6 @@ export const corpus = <M>(
     const read = Mermaid.read([codec])
     const isModel = Schema.is(codec.diagram)
     const measure = fixedMeasure()
-    const { maxUnits } = Run.limits()
     const fails = (text: string): string | undefined => {
       const first = read(text)
       if (Result.isFailure(first)) return `does not read: ${explain(first.failure)}`
@@ -379,16 +404,10 @@ export const corpus = <M>(
       if (!isModel(back) || !Keys.same(encode(codec.diagram, back), encode(codec.diagram, model))) {
         return `reads back as another model:\n${written.text}`
       }
-      try {
-        const context = { look: Look.standard, width: undefined, measure, previous: undefined }
-        const out = Run.toEnd(
-          codec.diagram.drawing(model, { ...context, settings: {}, engines: codec.diagram.engines }),
-          maxUnits
-        )
-        return out === undefined || Number.isFinite(out.value.width) ? undefined : "draws no scene with a finite size"
-      } catch (e) {
-        return `draws with a throw: ${thrown(e)}`
-      }
+      const { problems, scene } = Diagram.drawSync(codec.diagram)(model, { measure })
+      const broke = problems.find(threw)
+      if (broke !== undefined) return `draws with a throw: ${broke.message}`
+      return Number.isFinite(scene.width) ? undefined : "draws no scene with a finite size"
     }
     let held = 0
     let failure: LawResult | undefined

@@ -18,6 +18,13 @@ const ReadsEveryLabel = Diagram.make(Model, {
   drawing: (model, context) => drawing({ ...model, title: model.nodes.map((n) => n.label!.trim()).join(", ") }, context)
 })
 
+/** fitSound's mutant: the drawing leaves the notes out without a word. */
+const DropsNotes = Diagram.make(Model, {
+  ...options,
+  name: "toy-drops-notes",
+  drawing: (model, context) => drawing({ ...model, notes: [] }, context)
+})
+
 /** patchInverse's mutant: a node's label is trimmed when it decodes, so an inverse cannot put the spaces back. */
 const Trimmed = Schema.String.pipe(
   Schema.decode({ decode: SchemaGetter.transform((s: string) => s.trim()), encode: SchemaGetter.passthrough() })
@@ -63,6 +70,9 @@ const fails = (result: Testing.LawResult) =>
 describe("each law fails on a planted mutation", () => {
   it.effect("drawTotal: a drawing that reads an optional label", () =>
     Testing.drawTotal(ReadsEveryLabel).pipe(Effect.flatMap(fails), Effect.provide(Testing.fixedText())))
+
+  it.effect("fitSound: a drawing that leaves the notes out silently", () =>
+    Testing.fitSound(DropsNotes).pipe(Effect.flatMap(fails), Effect.provide(Testing.fixedText())))
 
   it.effect("patchInverse: a label that trims when it decodes", () =>
     Testing.patchInverse(TrimsLabels).pipe(Effect.flatMap(fails)))

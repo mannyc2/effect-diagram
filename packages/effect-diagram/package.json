@@ -155,6 +155,26 @@
       "types": "./dist/types/sequence/model.d.ts",
       "default": "./dist/types/sequence/model.js"
     },
+    "./types/eventmodeling": {
+      "@effect-diagram/source": "./src/types/eventmodeling/index.ts",
+      "types": "./dist/types/eventmodeling/index.d.ts",
+      "default": "./dist/types/eventmodeling/index.js"
+    },
+    "./types/eventmodeling/draw": {
+      "@effect-diagram/source": "./src/types/eventmodeling/draw.ts",
+      "types": "./dist/types/eventmodeling/draw.d.ts",
+      "default": "./dist/types/eventmodeling/draw.js"
+    },
+    "./types/eventmodeling/mermaid": {
+      "@effect-diagram/source": "./src/types/eventmodeling/mermaid.ts",
+      "types": "./dist/types/eventmodeling/mermaid.d.ts",
+      "default": "./dist/types/eventmodeling/mermaid.js"
+    },
+    "./types/eventmodeling/model": {
+      "@effect-diagram/source": "./src/types/eventmodeling/model.ts",
+      "types": "./dist/types/eventmodeling/model.d.ts",
+      "default": "./dist/types/eventmodeling/model.js"
+    },
     "./types/gantt": {
       "@effect-diagram/source": "./src/types/gantt/index.ts",
       "types": "./dist/types/gantt/index.d.ts",

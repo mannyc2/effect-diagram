@@ -873,9 +873,14 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   call 1.289 (accepted 1.45); gantt warm 0.168 against 0.104 (1.616), early 1.293, first 1.304. `--types gitGraph
   --only typeDraw,firstDraw` (load 3.6-4.2, before a95a5023): warm 0.190 against 0.0935 (2.036), early 1.355, first
   1.452; firstDraw bun 0.659, node 0.337. `--types timeline` (load 2.3-4.1): warm 0.155 against 0.0949 (1.633),
-  early 0.526 against 0.441 (1.193), first 1.372; firstDraw bun 0.654, node 0.331. Flowchart, for scale: warm 0.895, early 0.908 (3 rounds, load 2.3). The
+  early 0.526 against 0.441 (1.193), first 1.372; firstDraw bun 0.654, node 0.331. `--types journey` (load
+  6.3-7.4): warm 0.146 against 0.0901 (1.619), early 1.254, first 1.562; firstDraw bun 0.660, node 0.341. `--types
+  kanban` (load 5.1-7.0): warm 0.227 against 0.116 (1.957), early 1.382, first 1.081; firstDraw bun 0.707, node
+  0.314. `--types eventmodeling` (load 3.7-5.5): warm 0.200 against 0.0814 (2.455), early 1.924, first 1.314;
+  firstDraw bun 0.693, node 0.339. Flowchart, for scale: warm 0.895, early 0.908 (3 rounds, load 2.3). The
   absolute gate holds: typeDraw sequence 0.378, gantt 0.380 ms (load 6), gitGraph 0.396 (load 4.4), each under
-  twice its quiet figure.
+  twice its quiet figure; timeline 0.332, journey 0.285 to 0.295, kanban 0.421 (load 4.9; 0.567 at load 5.6), event
+  modeling 0.385 (load 3.8 to 4.1).
 - Cause: the shared stages, not the types' code. Warm on gitGraph's git-docs #8 after a95a5023 (scratch
   `stages.ts`, 2,000 calls after 200): Mermaid.read 0.030 ms, Diagram.draw 0.065, Svg.write 0.056, against today's
   whole path at 0.0935: with the drawing at nothing, reading and writing alone take 0.086. By `bun --cpu-prof` over

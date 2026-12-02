@@ -151,6 +151,36 @@ export const quarter = (out: Array<number>, x: number, y: number, alongX: boolea
   return out
 }
 
+/**
+ * An arrow along the flat points of a run of straight lines, each corner turned by a quarter of up to `r`, its head at
+ * the last point: the line as outline points, stopping at the head, and the head's corners.
+ */
+export const arrow = (m: Look.Metrics, pts: ReadonlyArray<number>, r: number): readonly [number[], number[]] => {
+  const at = (i: number) => pts[i] ?? 0
+  const [n, s] = [pts.length, m.stroke.edge]
+  const [x, y, d] = [at(n - 2), at(n - 1), Math.hypot(at(n - 2) - at(n - 4), at(n - 1) - at(n - 3)) || 1]
+  const [dx, dy, L, H] = [
+    (x - at(n - 4)) / d,
+    (y - at(n - 3)) / d,
+    m.arrowhead.lengthPerStroke * s,
+    m.arrowhead.halfWidthPerStroke * s
+  ]
+  const [bx, by, out] = [x - dx * L, y - dy * L, pts.slice(0, 2)]
+  for (let i = 2; i < n - 2; i += 2) {
+    const [x0, y0, x1, y1, x2, y2] = [at(i - 2), at(i - 1), at(i), at(i + 1), at(i + 2), at(i + 3)]
+    const [a, b] = [Math.hypot(x1 - x0, y1 - y0), Math.hypot(x2 - x1, y2 - y1)]
+    const k = Math.min(r, a / 2, b / 2)
+    if (k < 0.5) lines(out, x1, y1)
+    else {quarter(
+        lines(out, x1 - ((x1 - x0) / a) * k, y1 - ((y1 - y0) / a) * k),
+        x1 + ((x2 - x1) / b) * k,
+        y1 + ((y2 - y1) / b) * k,
+        y0 === y1
+      )}
+  }
+  return [lines(out, bx, by), [x, y, bx + dy * H, by + dx * H, bx - dy * H, by - dx * H, x, y]]
+}
+
 /** A problem; `more` adds a fix, an expected value or related places. */
 export const problem = (
   code: Problem.Problem["code"],

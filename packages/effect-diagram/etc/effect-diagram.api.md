@@ -393,6 +393,13 @@ declare namespace Data_2 {
     }
 }
 
+// @public (undocumented)
+const Data_3: Schema.Struct<{
+    readonly id: Schema.String;
+    readonly dataType: Schema.optionalKey<Schema.String>;
+    readonly value: Schema.String;
+}>;
+
 // @public
 interface Deform {
     // (undocumented)
@@ -424,19 +431,22 @@ const derive: (from: {
 const describe: (model: Sequence) => string;
 
 // @public
-const describe_2: (model: Gantt) => string;
+const describe_2: (model: EventModeling) => string;
 
 // @public
-const describe_3: (model: GitGraph) => string;
+const describe_3: (model: Gantt) => string;
 
 // @public
-const describe_4: (model: Journey) => string;
+const describe_4: (model: GitGraph) => string;
 
 // @public
-const describe_5: (model: Kanban) => string;
+const describe_5: (model: Journey) => string;
 
 // @public
-const describe_6: (model: Timeline_2) => string;
+const describe_6: (model: Kanban) => string;
+
+// @public
+const describe_7: (model: Timeline_2) => string;
 
 // @public
 const detect: (name: string | undefined, text: string) => Format;
@@ -546,19 +556,22 @@ const drawable: Diagram_2.Drawable<Flowchart>;
 const drawable_2: Diagram_2.Drawable<Sequence>;
 
 // @public
-const drawable_3: Diagram_2.Drawable<Gantt>;
+const drawable_3: Diagram_2.Drawable<EventModeling>;
 
 // @public
-const drawable_4: Diagram_2.Drawable<GitGraph>;
+const drawable_4: Diagram_2.Drawable<Gantt>;
 
 // @public
-const drawable_5: Diagram_2.Drawable<Journey>;
+const drawable_5: Diagram_2.Drawable<GitGraph>;
 
 // @public
-const drawable_6: Diagram_2.Drawable<Kanban>;
+const drawable_6: Diagram_2.Drawable<Journey>;
 
 // @public
-const drawable_7: Diagram_2.Drawable<Timeline_2>;
+const drawable_7: Diagram_2.Drawable<Kanban>;
+
+// @public
+const drawable_8: Diagram_2.Drawable<Timeline_2>;
 
 // @public
 interface Drawing<in M> {
@@ -573,19 +586,22 @@ const drawing: Diagram_2.Drawing<Flowchart>;
 const drawing_2: Diagram_2.Drawing<Sequence>;
 
 // @public (undocumented)
-const drawing_3: Diagram_2.Drawing<Gantt>;
+const drawing_3: Diagram_2.Drawing<EventModeling>;
 
 // @public (undocumented)
-const drawing_4: Diagram_2.Drawing<GitGraph>;
+const drawing_4: Diagram_2.Drawing<Gantt>;
 
 // @public (undocumented)
-const drawing_5: Diagram_2.Drawing<Journey>;
+const drawing_5: Diagram_2.Drawing<GitGraph>;
 
 // @public (undocumented)
-const drawing_6: Diagram_2.Drawing<Kanban>;
+const drawing_6: Diagram_2.Drawing<Journey>;
 
 // @public (undocumented)
-const drawing_7: Diagram_2.Drawing<Timeline_2>;
+const drawing_7: Diagram_2.Drawing<Kanban>;
+
+// @public (undocumented)
+const drawing_8: Diagram_2.Drawing<Timeline_2>;
 
 // @public
 interface Drawn {
@@ -701,6 +717,492 @@ const engines_6: ReadonlyArray<Layout_2.Engine>;
 
 // @public
 const engines_7: ReadonlyArray<Layout_2.Engine>;
+
+// @public
+const engines_8: ReadonlyArray<Layout_2.Engine>;
+
+// @public (undocumented)
+type EventModeling = typeof Model_3.Type;
+
+// @public (undocumented)
+const EventModeling_2: Struct<    {
+readonly title: optionalKey<String_2>;
+readonly description: optionalKey<String_2>;
+readonly look: optionalKey<Codec_2<Override, unknown, never, never>>;
+readonly layout: optionalKey<Struct<    {
+readonly engine: optionalKey<String_2>;
+readonly direction: optionalKey<Literals<readonly ["TB", "BT", "LR", "RL"]>>;
+readonly spacing: optionalKey<Struct<    {
+readonly node: optionalKey<Finite>;
+readonly rank: optionalKey<Finite>;
+}>>;
+readonly routes: optionalKey<Literals<readonly ["curved", "orthogonal", "straight"]>>;
+readonly edgeLabels: optionalKey<Literals<readonly ["inline", "beside", "notes"]>>;
+readonly forms: optionalKey<$Array<String_2>>;
+readonly rules: optionalKey<$Array<TaggedUnion<    {
+readonly Align: TaggedStruct<"Align", {
+readonly targets: Union<readonly [$Array<String_2>, Struct<    {
+readonly type: optionalKey<String_2>;
+readonly collection: optionalKey<String_2>;
+readonly role: optionalKey<String_2>;
+readonly ids: optionalKey<$Array<String_2>>;
+readonly class: optionalKey<String_2>;
+readonly where: optionalKey<$Record<String_2, Union<readonly [Struct<    {
+readonly is: Codec_2<Json, Json, never, never>;
+}>, Struct<    {
+readonly in: $Array<Codec_2<Json, Json, never, never>>;
+}>, Struct<    {
+readonly from: optionalKey<Finite>;
+readonly to: optionalKey<Finite>;
+}>]>>>;
+readonly state: optionalKey<String_2>;
+}>]>;
+readonly axis: Literals<readonly ["x", "y"]>;
+readonly at: optionalKey<Literals<readonly ["start", "center", "end"]>>;
+}>;
+readonly Distribute: TaggedStruct<"Distribute", {
+readonly targets: Union<readonly [$Array<String_2>, Struct<    {
+readonly type: optionalKey<String_2>;
+readonly collection: optionalKey<String_2>;
+readonly role: optionalKey<String_2>;
+readonly ids: optionalKey<$Array<String_2>>;
+readonly class: optionalKey<String_2>;
+readonly where: optionalKey<$Record<String_2, Union<readonly [Struct<    {
+readonly is: Codec_2<Json, Json, never, never>;
+}>, Struct<    {
+readonly in: $Array<Codec_2<Json, Json, never, never>>;
+}>, Struct<    {
+readonly from: optionalKey<Finite>;
+readonly to: optionalKey<Finite>;
+}>]>>>;
+readonly state: optionalKey<String_2>;
+}>]>;
+readonly axis: Literals<readonly ["x", "y"]>;
+}>;
+readonly Gap: TaggedStruct<"Gap", {
+readonly from: String_2;
+readonly to: String_2;
+readonly axis: Literals<readonly ["x", "y"]>;
+readonly min: Finite;
+}>;
+readonly Group: TaggedStruct<"Group", {
+readonly group: String_2;
+readonly direction: optionalKey<Literals<readonly ["TB", "BT", "LR", "RL"]>>;
+readonly engine: optionalKey<String_2>;
+readonly gap: optionalKey<Finite>;
+}>;
+readonly Near: TaggedStruct<"Near", {
+readonly targets: Union<readonly [$Array<String_2>, Struct<    {
+readonly type: optionalKey<String_2>;
+readonly collection: optionalKey<String_2>;
+readonly role: optionalKey<String_2>;
+readonly ids: optionalKey<$Array<String_2>>;
+readonly class: optionalKey<String_2>;
+readonly where: optionalKey<$Record<String_2, Union<readonly [Struct<    {
+readonly is: Codec_2<Json, Json, never, never>;
+}>, Struct<    {
+readonly in: $Array<Codec_2<Json, Json, never, never>>;
+}>, Struct<    {
+readonly from: optionalKey<Finite>;
+readonly to: optionalKey<Finite>;
+}>]>>>;
+readonly state: optionalKey<String_2>;
+}>]>;
+readonly gap: optionalKey<Finite>;
+}>;
+readonly Nudge: TaggedStruct<"Nudge", {
+readonly targets: Union<readonly [$Array<String_2>, Struct<    {
+readonly type: optionalKey<String_2>;
+readonly collection: optionalKey<String_2>;
+readonly role: optionalKey<String_2>;
+readonly ids: optionalKey<$Array<String_2>>;
+readonly class: optionalKey<String_2>;
+readonly where: optionalKey<$Record<String_2, Union<readonly [Struct<    {
+readonly is: Codec_2<Json, Json, never, never>;
+}>, Struct<    {
+readonly in: $Array<Codec_2<Json, Json, never, never>>;
+}>, Struct<    {
+readonly from: optionalKey<Finite>;
+readonly to: optionalKey<Finite>;
+}>]>>>;
+readonly state: optionalKey<String_2>;
+}>]>;
+readonly dx: optionalKey<Finite>;
+readonly dy: optionalKey<Finite>;
+}>;
+readonly Order: TaggedStruct<"Order", {
+readonly targets: Union<readonly [$Array<String_2>, Struct<    {
+readonly type: optionalKey<String_2>;
+readonly collection: optionalKey<String_2>;
+readonly role: optionalKey<String_2>;
+readonly ids: optionalKey<$Array<String_2>>;
+readonly class: optionalKey<String_2>;
+readonly where: optionalKey<$Record<String_2, Union<readonly [Struct<    {
+readonly is: Codec_2<Json, Json, never, never>;
+}>, Struct<    {
+readonly in: $Array<Codec_2<Json, Json, never, never>>;
+}>, Struct<    {
+readonly from: optionalKey<Finite>;
+readonly to: optionalKey<Finite>;
+}>]>>>;
+readonly state: optionalKey<String_2>;
+}>]>;
+readonly axis: optionalKey<Literals<readonly ["flow", "across"]>>;
+readonly by: optionalKey<String_2>;
+}>;
+readonly Pin: TaggedStruct<"Pin", {
+readonly part: String_2;
+readonly x: optionalKey<Finite>;
+readonly y: optionalKey<Finite>;
+readonly form: optionalKey<String_2>;
+}>;
+readonly Port: TaggedStruct<"Port", {
+readonly lines: Union<readonly [$Array<String_2>, Struct<    {
+readonly type: optionalKey<String_2>;
+readonly collection: optionalKey<String_2>;
+readonly role: optionalKey<String_2>;
+readonly ids: optionalKey<$Array<String_2>>;
+readonly class: optionalKey<String_2>;
+readonly where: optionalKey<$Record<String_2, Union<readonly [Struct<    {
+readonly is: Codec_2<Json, Json, never, never>;
+}>, Struct<    {
+readonly in: $Array<Codec_2<Json, Json, never, never>>;
+}>, Struct<    {
+readonly from: optionalKey<Finite>;
+readonly to: optionalKey<Finite>;
+}>]>>>;
+readonly state: optionalKey<String_2>;
+}>]>;
+readonly end: Literals<readonly ["from", "to", "both"]>;
+readonly side: Literals<readonly ["before", "after", "start", "end", "top", "right", "bottom", "left"]>;
+readonly order: optionalKey<Finite>;
+}>;
+readonly Rank: TaggedStruct<"Rank", {
+readonly targets: Union<readonly [$Array<String_2>, Struct<    {
+readonly type: optionalKey<String_2>;
+readonly collection: optionalKey<String_2>;
+readonly role: optionalKey<String_2>;
+readonly ids: optionalKey<$Array<String_2>>;
+readonly class: optionalKey<String_2>;
+readonly where: optionalKey<$Record<String_2, Union<readonly [Struct<    {
+readonly is: Codec_2<Json, Json, never, never>;
+}>, Struct<    {
+readonly in: $Array<Codec_2<Json, Json, never, never>>;
+}>, Struct<    {
+readonly from: optionalKey<Finite>;
+readonly to: optionalKey<Finite>;
+}>]>>>;
+readonly state: optionalKey<String_2>;
+}>]>;
+readonly rank: Literals<readonly ["same", "first", "last"]>;
+}>;
+readonly Size: TaggedStruct<"Size", {
+readonly targets: Union<readonly [$Array<String_2>, Struct<    {
+readonly type: optionalKey<String_2>;
+readonly collection: optionalKey<String_2>;
+readonly role: optionalKey<String_2>;
+readonly ids: optionalKey<$Array<String_2>>;
+readonly class: optionalKey<String_2>;
+readonly where: optionalKey<$Record<String_2, Union<readonly [Struct<    {
+readonly is: Codec_2<Json, Json, never, never>;
+}>, Struct<    {
+readonly in: $Array<Codec_2<Json, Json, never, never>>;
+}>, Struct<    {
+readonly from: optionalKey<Finite>;
+readonly to: optionalKey<Finite>;
+}>]>>>;
+readonly state: optionalKey<String_2>;
+}>]>;
+readonly width: optionalKey<Finite>;
+readonly height: optionalKey<Finite>;
+readonly minWidth: optionalKey<Finite>;
+readonly aspect: optionalKey<Finite>;
+}>;
+}>>>;
+}>>;
+readonly entities: optionalKey<$Array<String_2>>;
+readonly frames: $Array<Struct<    {
+readonly id: String_2;
+readonly kind: Literals<readonly ["ui", "processor", "command", "readmodel", "event"]>;
+readonly entity: String_2;
+readonly reset: optionalKey<Boolean_2>;
+readonly sources: optionalKey<$Array<String_2>>;
+readonly ref: optionalKey<String_2>;
+readonly dataType: optionalKey<String_2>;
+readonly data: optionalKey<String_2>;
+}>>;
+readonly data: optionalKey<$Array<Struct<    {
+readonly id: String_2;
+readonly dataType: optionalKey<String_2>;
+readonly value: String_2;
+}>>>;
+readonly notes: optionalKey<$Array<Struct<    {
+readonly frame: String_2;
+readonly dataType: optionalKey<String_2>;
+readonly text: String_2;
+}>>>;
+readonly specifications: optionalKey<$Array<Struct<    {
+readonly frame: String_2;
+readonly given: $Array<Struct<    {
+readonly kind: Literals<readonly ["ui", "processor", "command", "readmodel", "event"]>;
+readonly name: String_2;
+}>>;
+readonly when: optionalKey<$Array<Struct<    {
+readonly kind: Literals<readonly ["ui", "processor", "command", "readmodel", "event"]>;
+readonly name: String_2;
+}>>>;
+readonly then: $Array<Struct<    {
+readonly kind: Literals<readonly ["ui", "processor", "command", "readmodel", "event"]>;
+readonly name: String_2;
+}>>;
+}>>>;
+}> & Diagram_2.Members<{
+    readonly title?: string;
+    readonly description?: string;
+    readonly look?: Override;
+    readonly layout?: {
+        readonly engine?: string;
+        readonly direction?: "BT" | "LR" | "RL" | "TB";
+        readonly spacing?: {
+            readonly node?: number;
+            readonly rank?: number;
+        };
+        readonly routes?: "curved" | "orthogonal" | "straight";
+        readonly edgeLabels?: "beside" | "inline" | "notes";
+        readonly forms?: readonly string[];
+        readonly rules?: readonly ({
+            readonly _tag: "Distribute";
+            readonly targets: readonly string[] | {
+                readonly type?: string;
+                readonly collection?: string;
+                readonly role?: string;
+                readonly ids?: readonly string[];
+                readonly class?: string;
+                readonly where?: {
+                    readonly [x: string]: {
+                        readonly is: Json;
+                    } | {
+                        readonly in: readonly Json[];
+                    } | {
+                        readonly from?: number;
+                        readonly to?: number;
+                    };
+                };
+                readonly state?: string;
+            };
+            readonly axis: "x" | "y";
+        } | {
+            readonly _tag: "Gap";
+            readonly from: string;
+            readonly to: string;
+            readonly axis: "x" | "y";
+            readonly min: number;
+        } | {
+            readonly _tag: "Rank";
+            readonly targets: readonly string[] | {
+                readonly type?: string;
+                readonly collection?: string;
+                readonly role?: string;
+                readonly ids?: readonly string[];
+                readonly class?: string;
+                readonly where?: {
+                    readonly [x: string]: {
+                        readonly is: Json;
+                    } | {
+                        readonly in: readonly Json[];
+                    } | {
+                        readonly from?: number;
+                        readonly to?: number;
+                    };
+                };
+                readonly state?: string;
+            };
+            readonly rank: "first" | "last" | "same";
+        } | {
+            readonly _tag: "Align";
+            readonly targets: readonly string[] | {
+                readonly type?: string;
+                readonly collection?: string;
+                readonly role?: string;
+                readonly ids?: readonly string[];
+                readonly class?: string;
+                readonly where?: {
+                    readonly [x: string]: {
+                        readonly is: Json;
+                    } | {
+                        readonly in: readonly Json[];
+                    } | {
+                        readonly from?: number;
+                        readonly to?: number;
+                    };
+                };
+                readonly state?: string;
+            };
+            readonly axis: "x" | "y";
+            readonly at?: "center" | "end" | "start";
+        } | {
+            readonly _tag: "Group";
+            readonly group: string;
+            readonly direction?: "BT" | "LR" | "RL" | "TB";
+            readonly engine?: string;
+            readonly gap?: number;
+        } | {
+            readonly _tag: "Near";
+            readonly targets: readonly string[] | {
+                readonly type?: string;
+                readonly collection?: string;
+                readonly role?: string;
+                readonly ids?: readonly string[];
+                readonly class?: string;
+                readonly where?: {
+                    readonly [x: string]: {
+                        readonly is: Json;
+                    } | {
+                        readonly in: readonly Json[];
+                    } | {
+                        readonly from?: number;
+                        readonly to?: number;
+                    };
+                };
+                readonly state?: string;
+            };
+            readonly gap?: number;
+        } | {
+            readonly _tag: "Nudge";
+            readonly targets: readonly string[] | {
+                readonly type?: string;
+                readonly collection?: string;
+                readonly role?: string;
+                readonly ids?: readonly string[];
+                readonly class?: string;
+                readonly where?: {
+                    readonly [x: string]: {
+                        readonly is: Json;
+                    } | {
+                        readonly in: readonly Json[];
+                    } | {
+                        readonly from?: number;
+                        readonly to?: number;
+                    };
+                };
+                readonly state?: string;
+            };
+            readonly dx?: number;
+            readonly dy?: number;
+        } | {
+            readonly _tag: "Order";
+            readonly targets: readonly string[] | {
+                readonly type?: string;
+                readonly collection?: string;
+                readonly role?: string;
+                readonly ids?: readonly string[];
+                readonly class?: string;
+                readonly where?: {
+                    readonly [x: string]: {
+                        readonly is: Json;
+                    } | {
+                        readonly in: readonly Json[];
+                    } | {
+                        readonly from?: number;
+                        readonly to?: number;
+                    };
+                };
+                readonly state?: string;
+            };
+            readonly axis?: "across" | "flow";
+            readonly by?: string;
+        } | {
+            readonly _tag: "Pin";
+            readonly part: string;
+            readonly x?: number;
+            readonly y?: number;
+            readonly form?: string;
+        } | {
+            readonly _tag: "Port";
+            readonly lines: readonly string[] | {
+                readonly type?: string;
+                readonly collection?: string;
+                readonly role?: string;
+                readonly ids?: readonly string[];
+                readonly class?: string;
+                readonly where?: {
+                    readonly [x: string]: {
+                        readonly is: Json;
+                    } | {
+                        readonly in: readonly Json[];
+                    } | {
+                        readonly from?: number;
+                        readonly to?: number;
+                    };
+                };
+                readonly state?: string;
+            };
+            readonly end: "both" | "from" | "to";
+            readonly side: "after" | "before" | "bottom" | "end" | "left" | "right" | "start" | "top";
+            readonly order?: number;
+        } | {
+            readonly _tag: "Size";
+            readonly targets: readonly string[] | {
+                readonly type?: string;
+                readonly collection?: string;
+                readonly role?: string;
+                readonly ids?: readonly string[];
+                readonly class?: string;
+                readonly where?: {
+                    readonly [x: string]: {
+                        readonly is: Json;
+                    } | {
+                        readonly in: readonly Json[];
+                    } | {
+                        readonly from?: number;
+                        readonly to?: number;
+                    };
+                };
+                readonly state?: string;
+            };
+            readonly width?: number;
+            readonly height?: number;
+            readonly minWidth?: number;
+            readonly aspect?: number;
+        })[];
+    };
+    readonly entities?: readonly string[];
+    readonly frames: readonly {
+        readonly id: string;
+        readonly kind: "command" | "event" | "processor" | "readmodel" | "ui";
+        readonly entity: string;
+        readonly reset?: boolean;
+        readonly sources?: readonly string[];
+        readonly ref?: string;
+        readonly dataType?: string;
+        readonly data?: string;
+    }[];
+    readonly data?: readonly {
+        readonly id: string;
+        readonly dataType?: string;
+        readonly value: string;
+    }[];
+    readonly notes?: readonly {
+        readonly frame: string;
+        readonly dataType?: string;
+        readonly text: string;
+    }[];
+    readonly specifications?: readonly {
+        readonly frame: string;
+        readonly given: readonly {
+            readonly kind: "command" | "event" | "processor" | "readmodel" | "ui";
+            readonly name: string;
+        }[];
+        readonly when?: readonly {
+            readonly kind: "command" | "event" | "processor" | "readmodel" | "ui";
+            readonly name: string;
+        }[];
+        readonly then: readonly {
+            readonly kind: "command" | "event" | "processor" | "readmodel" | "ui";
+            readonly name: string;
+        }[];
+    }[];
+}>;
 
 // @public
 const fields: {
@@ -1479,22 +1981,40 @@ const forms: ReadonlyArray<Fit_3.Form<Flowchart>>;
 const forms_2: ReadonlyArray<Fit_3.Form<Sequence>>;
 
 // @public
-const forms_3: ReadonlyArray<Fit_3.Form<Gantt>>;
+const forms_3: ReadonlyArray<Fit_3.Form<EventModeling>>;
 
 // @public
-const forms_4: ReadonlyArray<Fit_3.Form<GitGraph>>;
+const forms_4: ReadonlyArray<Fit_3.Form<Gantt>>;
 
 // @public
-const forms_5: ReadonlyArray<Fit_3.Form<Journey>>;
+const forms_5: ReadonlyArray<Fit_3.Form<GitGraph>>;
 
 // @public
-const forms_6: ReadonlyArray<Fit_3.Form<Kanban>>;
+const forms_6: ReadonlyArray<Fit_3.Form<Journey>>;
 
 // @public
-const forms_7: ReadonlyArray<Fit_3.Form<Timeline_2>>;
+const forms_7: ReadonlyArray<Fit_3.Form<Kanban>>;
+
+// @public
+const forms_8: ReadonlyArray<Fit_3.Form<Timeline_2>>;
 
 // @public
 const forType: (look: Look_3, type: string) => Look_3;
+
+// @public (undocumented)
+const Frame: Schema.Struct<{
+    readonly id: Schema.String;
+    readonly kind: Schema.Literals<readonly ["ui", "processor", "command", "readmodel", "event"]>;
+    readonly entity: Schema.String;
+    readonly reset: Schema.optionalKey<Schema.Boolean>;
+    readonly sources: Schema.optionalKey<Schema.$Array<Schema.String>>;
+    readonly ref: Schema.optionalKey<Schema.String>;
+    readonly dataType: Schema.optionalKey<Schema.String>;
+    readonly data: Schema.optionalKey<Schema.String>;
+}>;
+
+// @public (undocumented)
+type Frame = typeof Frame.Type;
 
 // @public
 const frame: (scene: Scene_3, ids: ReadonlyArray<string>, padding?: number) => {
@@ -1529,7 +2049,7 @@ const fromSpace: (placement: Placement, point: Point) => Point;
 const fromTables: (tables: ReadonlyMap<string, Table>) => Measure;
 
 // @public (undocumented)
-type Gantt = typeof Model_3.Type;
+type Gantt = typeof Model_4.Type;
 
 // @public (undocumented)
 const Gantt_2: Struct<    {
@@ -2009,7 +2529,7 @@ readonly call: optionalKey<String_2>;
 const geist: Text_3.FontFace;
 
 // @public (undocumented)
-type GitGraph = typeof Model_4.Type;
+type GitGraph = typeof Model_5.Type;
 
 // @public (undocumented)
 const GitGraph_2: Struct<    {
@@ -2733,6 +3253,255 @@ const grammar_3: Grammar_4.Grammar<{
             readonly aspect?: number;
         })[];
     };
+    readonly entities?: readonly string[];
+    readonly frames: readonly {
+        readonly id: string;
+        readonly kind: "command" | "event" | "processor" | "readmodel" | "ui";
+        readonly entity: string;
+        readonly reset?: boolean;
+        readonly sources?: readonly string[];
+        readonly ref?: string;
+        readonly dataType?: string;
+        readonly data?: string;
+    }[];
+    readonly data?: readonly {
+        readonly id: string;
+        readonly dataType?: string;
+        readonly value: string;
+    }[];
+    readonly notes?: readonly {
+        readonly frame: string;
+        readonly dataType?: string;
+        readonly text: string;
+    }[];
+    readonly specifications?: readonly {
+        readonly frame: string;
+        readonly given: readonly {
+            readonly kind: "command" | "event" | "processor" | "readmodel" | "ui";
+            readonly name: string;
+        }[];
+        readonly when?: readonly {
+            readonly kind: "command" | "event" | "processor" | "readmodel" | "ui";
+            readonly name: string;
+        }[];
+        readonly then: readonly {
+            readonly kind: "command" | "event" | "processor" | "readmodel" | "ui";
+            readonly name: string;
+        }[];
+    }[];
+}>;
+
+// @public (undocumented)
+const grammar_4: Grammar_4.Grammar<{
+    readonly title?: string;
+    readonly description?: string;
+    readonly look?: Override;
+    readonly layout?: {
+        readonly engine?: string;
+        readonly direction?: "BT" | "LR" | "RL" | "TB";
+        readonly spacing?: {
+            readonly node?: number;
+            readonly rank?: number;
+        };
+        readonly routes?: "curved" | "orthogonal" | "straight";
+        readonly edgeLabels?: "beside" | "inline" | "notes";
+        readonly forms?: readonly string[];
+        readonly rules?: readonly ({
+            readonly _tag: "Distribute";
+            readonly targets: readonly string[] | {
+                readonly type?: string;
+                readonly collection?: string;
+                readonly role?: string;
+                readonly ids?: readonly string[];
+                readonly class?: string;
+                readonly where?: {
+                    readonly [x: string]: {
+                        readonly is: Json;
+                    } | {
+                        readonly in: readonly Json[];
+                    } | {
+                        readonly from?: number;
+                        readonly to?: number;
+                    };
+                };
+                readonly state?: string;
+            };
+            readonly axis: "x" | "y";
+        } | {
+            readonly _tag: "Gap";
+            readonly from: string;
+            readonly to: string;
+            readonly axis: "x" | "y";
+            readonly min: number;
+        } | {
+            readonly _tag: "Rank";
+            readonly targets: readonly string[] | {
+                readonly type?: string;
+                readonly collection?: string;
+                readonly role?: string;
+                readonly ids?: readonly string[];
+                readonly class?: string;
+                readonly where?: {
+                    readonly [x: string]: {
+                        readonly is: Json;
+                    } | {
+                        readonly in: readonly Json[];
+                    } | {
+                        readonly from?: number;
+                        readonly to?: number;
+                    };
+                };
+                readonly state?: string;
+            };
+            readonly rank: "first" | "last" | "same";
+        } | {
+            readonly _tag: "Align";
+            readonly targets: readonly string[] | {
+                readonly type?: string;
+                readonly collection?: string;
+                readonly role?: string;
+                readonly ids?: readonly string[];
+                readonly class?: string;
+                readonly where?: {
+                    readonly [x: string]: {
+                        readonly is: Json;
+                    } | {
+                        readonly in: readonly Json[];
+                    } | {
+                        readonly from?: number;
+                        readonly to?: number;
+                    };
+                };
+                readonly state?: string;
+            };
+            readonly axis: "x" | "y";
+            readonly at?: "center" | "end" | "start";
+        } | {
+            readonly _tag: "Group";
+            readonly group: string;
+            readonly direction?: "BT" | "LR" | "RL" | "TB";
+            readonly engine?: string;
+            readonly gap?: number;
+        } | {
+            readonly _tag: "Near";
+            readonly targets: readonly string[] | {
+                readonly type?: string;
+                readonly collection?: string;
+                readonly role?: string;
+                readonly ids?: readonly string[];
+                readonly class?: string;
+                readonly where?: {
+                    readonly [x: string]: {
+                        readonly is: Json;
+                    } | {
+                        readonly in: readonly Json[];
+                    } | {
+                        readonly from?: number;
+                        readonly to?: number;
+                    };
+                };
+                readonly state?: string;
+            };
+            readonly gap?: number;
+        } | {
+            readonly _tag: "Nudge";
+            readonly targets: readonly string[] | {
+                readonly type?: string;
+                readonly collection?: string;
+                readonly role?: string;
+                readonly ids?: readonly string[];
+                readonly class?: string;
+                readonly where?: {
+                    readonly [x: string]: {
+                        readonly is: Json;
+                    } | {
+                        readonly in: readonly Json[];
+                    } | {
+                        readonly from?: number;
+                        readonly to?: number;
+                    };
+                };
+                readonly state?: string;
+            };
+            readonly dx?: number;
+            readonly dy?: number;
+        } | {
+            readonly _tag: "Order";
+            readonly targets: readonly string[] | {
+                readonly type?: string;
+                readonly collection?: string;
+                readonly role?: string;
+                readonly ids?: readonly string[];
+                readonly class?: string;
+                readonly where?: {
+                    readonly [x: string]: {
+                        readonly is: Json;
+                    } | {
+                        readonly in: readonly Json[];
+                    } | {
+                        readonly from?: number;
+                        readonly to?: number;
+                    };
+                };
+                readonly state?: string;
+            };
+            readonly axis?: "across" | "flow";
+            readonly by?: string;
+        } | {
+            readonly _tag: "Pin";
+            readonly part: string;
+            readonly x?: number;
+            readonly y?: number;
+            readonly form?: string;
+        } | {
+            readonly _tag: "Port";
+            readonly lines: readonly string[] | {
+                readonly type?: string;
+                readonly collection?: string;
+                readonly role?: string;
+                readonly ids?: readonly string[];
+                readonly class?: string;
+                readonly where?: {
+                    readonly [x: string]: {
+                        readonly is: Json;
+                    } | {
+                        readonly in: readonly Json[];
+                    } | {
+                        readonly from?: number;
+                        readonly to?: number;
+                    };
+                };
+                readonly state?: string;
+            };
+            readonly end: "both" | "from" | "to";
+            readonly side: "after" | "before" | "bottom" | "end" | "left" | "right" | "start" | "top";
+            readonly order?: number;
+        } | {
+            readonly _tag: "Size";
+            readonly targets: readonly string[] | {
+                readonly type?: string;
+                readonly collection?: string;
+                readonly role?: string;
+                readonly ids?: readonly string[];
+                readonly class?: string;
+                readonly where?: {
+                    readonly [x: string]: {
+                        readonly is: Json;
+                    } | {
+                        readonly in: readonly Json[];
+                    } | {
+                        readonly from?: number;
+                        readonly to?: number;
+                    };
+                };
+                readonly state?: string;
+            };
+            readonly width?: number;
+            readonly height?: number;
+            readonly minWidth?: number;
+            readonly aspect?: number;
+        })[];
+    };
     readonly dateFormat?: string;
     readonly axisFormat?: string;
     readonly tickInterval?: string;
@@ -2769,7 +3538,7 @@ const grammar_3: Grammar_4.Grammar<{
 }>;
 
 // @public (undocumented)
-const grammar_4: Grammar_4.Grammar<{
+const grammar_5: Grammar_4.Grammar<{
     readonly title?: string;
     readonly description?: string;
     readonly look?: Override;
@@ -3003,7 +3772,7 @@ const grammar_4: Grammar_4.Grammar<{
 }>;
 
 // @public (undocumented)
-const grammar_5: Grammar_4.Grammar<{
+const grammar_6: Grammar_4.Grammar<{
     readonly title?: string;
     readonly description?: string;
     readonly look?: Override;
@@ -3227,7 +3996,7 @@ const grammar_5: Grammar_4.Grammar<{
 }>;
 
 // @public (undocumented)
-const grammar_6: Grammar_4.Grammar<{
+const grammar_7: Grammar_4.Grammar<{
     readonly title?: string;
     readonly description?: string;
     readonly look?: Override;
@@ -3453,7 +4222,7 @@ const grammar_6: Grammar_4.Grammar<{
 }>;
 
 // @public (undocumented)
-const grammar_7: Grammar_4.Grammar<{
+const grammar_8: Grammar_4.Grammar<{
     readonly title?: string;
     readonly description?: string;
     readonly look?: Override;
@@ -3806,7 +4575,7 @@ interface Item {
 }
 
 // @public (undocumented)
-type Journey = typeof Model_5.Type;
+type Journey = typeof Model_6.Type;
 
 // @public (undocumented)
 const Journey_2: Struct<    {
@@ -4239,7 +5008,7 @@ readonly actors: optionalKey<$Array<String_2>>;
 }>;
 
 // @public (undocumented)
-type Kanban = typeof Model_6.Type;
+type Kanban = typeof Model_7.Type;
 
 // @public (undocumented)
 const Kanban_2: Struct<    {
@@ -4712,6 +5481,12 @@ const key: (ref: Ref) => string;
 
 // @public (undocumented)
 type Kind = "linear" | "log" | "time" | "band" | "point";
+
+// @public
+const Kind_2: Schema.Literals<readonly ["ui", "processor", "command", "readmodel", "event"]>;
+
+// @public (undocumented)
+type Kind_2 = typeof Kind_2.Type;
 
 // @public (undocumented)
 const kinds: readonly ["participant", "actor", "boundary", "control", "entity", "database", "collections", "queue"];
@@ -5806,6 +6581,255 @@ const mermaid_4: Mermaid_3.Codec<{
             readonly aspect?: number;
         })[];
     };
+    readonly entities?: readonly string[];
+    readonly frames: readonly {
+        readonly id: string;
+        readonly kind: "command" | "event" | "processor" | "readmodel" | "ui";
+        readonly entity: string;
+        readonly reset?: boolean;
+        readonly sources?: readonly string[];
+        readonly ref?: string;
+        readonly dataType?: string;
+        readonly data?: string;
+    }[];
+    readonly data?: readonly {
+        readonly id: string;
+        readonly dataType?: string;
+        readonly value: string;
+    }[];
+    readonly notes?: readonly {
+        readonly frame: string;
+        readonly dataType?: string;
+        readonly text: string;
+    }[];
+    readonly specifications?: readonly {
+        readonly frame: string;
+        readonly given: readonly {
+            readonly kind: "command" | "event" | "processor" | "readmodel" | "ui";
+            readonly name: string;
+        }[];
+        readonly when?: readonly {
+            readonly kind: "command" | "event" | "processor" | "readmodel" | "ui";
+            readonly name: string;
+        }[];
+        readonly then: readonly {
+            readonly kind: "command" | "event" | "processor" | "readmodel" | "ui";
+            readonly name: string;
+        }[];
+    }[];
+}>;
+
+// @public (undocumented)
+const mermaid_5: Mermaid_3.Codec<{
+    readonly title?: string;
+    readonly description?: string;
+    readonly look?: Override;
+    readonly layout?: {
+        readonly engine?: string;
+        readonly direction?: "BT" | "LR" | "RL" | "TB";
+        readonly spacing?: {
+            readonly node?: number;
+            readonly rank?: number;
+        };
+        readonly routes?: "curved" | "orthogonal" | "straight";
+        readonly edgeLabels?: "beside" | "inline" | "notes";
+        readonly forms?: readonly string[];
+        readonly rules?: readonly ({
+            readonly _tag: "Distribute";
+            readonly targets: readonly string[] | {
+                readonly type?: string;
+                readonly collection?: string;
+                readonly role?: string;
+                readonly ids?: readonly string[];
+                readonly class?: string;
+                readonly where?: {
+                    readonly [x: string]: {
+                        readonly is: Json;
+                    } | {
+                        readonly in: readonly Json[];
+                    } | {
+                        readonly from?: number;
+                        readonly to?: number;
+                    };
+                };
+                readonly state?: string;
+            };
+            readonly axis: "x" | "y";
+        } | {
+            readonly _tag: "Gap";
+            readonly from: string;
+            readonly to: string;
+            readonly axis: "x" | "y";
+            readonly min: number;
+        } | {
+            readonly _tag: "Rank";
+            readonly targets: readonly string[] | {
+                readonly type?: string;
+                readonly collection?: string;
+                readonly role?: string;
+                readonly ids?: readonly string[];
+                readonly class?: string;
+                readonly where?: {
+                    readonly [x: string]: {
+                        readonly is: Json;
+                    } | {
+                        readonly in: readonly Json[];
+                    } | {
+                        readonly from?: number;
+                        readonly to?: number;
+                    };
+                };
+                readonly state?: string;
+            };
+            readonly rank: "first" | "last" | "same";
+        } | {
+            readonly _tag: "Align";
+            readonly targets: readonly string[] | {
+                readonly type?: string;
+                readonly collection?: string;
+                readonly role?: string;
+                readonly ids?: readonly string[];
+                readonly class?: string;
+                readonly where?: {
+                    readonly [x: string]: {
+                        readonly is: Json;
+                    } | {
+                        readonly in: readonly Json[];
+                    } | {
+                        readonly from?: number;
+                        readonly to?: number;
+                    };
+                };
+                readonly state?: string;
+            };
+            readonly axis: "x" | "y";
+            readonly at?: "center" | "end" | "start";
+        } | {
+            readonly _tag: "Group";
+            readonly group: string;
+            readonly direction?: "BT" | "LR" | "RL" | "TB";
+            readonly engine?: string;
+            readonly gap?: number;
+        } | {
+            readonly _tag: "Near";
+            readonly targets: readonly string[] | {
+                readonly type?: string;
+                readonly collection?: string;
+                readonly role?: string;
+                readonly ids?: readonly string[];
+                readonly class?: string;
+                readonly where?: {
+                    readonly [x: string]: {
+                        readonly is: Json;
+                    } | {
+                        readonly in: readonly Json[];
+                    } | {
+                        readonly from?: number;
+                        readonly to?: number;
+                    };
+                };
+                readonly state?: string;
+            };
+            readonly gap?: number;
+        } | {
+            readonly _tag: "Nudge";
+            readonly targets: readonly string[] | {
+                readonly type?: string;
+                readonly collection?: string;
+                readonly role?: string;
+                readonly ids?: readonly string[];
+                readonly class?: string;
+                readonly where?: {
+                    readonly [x: string]: {
+                        readonly is: Json;
+                    } | {
+                        readonly in: readonly Json[];
+                    } | {
+                        readonly from?: number;
+                        readonly to?: number;
+                    };
+                };
+                readonly state?: string;
+            };
+            readonly dx?: number;
+            readonly dy?: number;
+        } | {
+            readonly _tag: "Order";
+            readonly targets: readonly string[] | {
+                readonly type?: string;
+                readonly collection?: string;
+                readonly role?: string;
+                readonly ids?: readonly string[];
+                readonly class?: string;
+                readonly where?: {
+                    readonly [x: string]: {
+                        readonly is: Json;
+                    } | {
+                        readonly in: readonly Json[];
+                    } | {
+                        readonly from?: number;
+                        readonly to?: number;
+                    };
+                };
+                readonly state?: string;
+            };
+            readonly axis?: "across" | "flow";
+            readonly by?: string;
+        } | {
+            readonly _tag: "Pin";
+            readonly part: string;
+            readonly x?: number;
+            readonly y?: number;
+            readonly form?: string;
+        } | {
+            readonly _tag: "Port";
+            readonly lines: readonly string[] | {
+                readonly type?: string;
+                readonly collection?: string;
+                readonly role?: string;
+                readonly ids?: readonly string[];
+                readonly class?: string;
+                readonly where?: {
+                    readonly [x: string]: {
+                        readonly is: Json;
+                    } | {
+                        readonly in: readonly Json[];
+                    } | {
+                        readonly from?: number;
+                        readonly to?: number;
+                    };
+                };
+                readonly state?: string;
+            };
+            readonly end: "both" | "from" | "to";
+            readonly side: "after" | "before" | "bottom" | "end" | "left" | "right" | "start" | "top";
+            readonly order?: number;
+        } | {
+            readonly _tag: "Size";
+            readonly targets: readonly string[] | {
+                readonly type?: string;
+                readonly collection?: string;
+                readonly role?: string;
+                readonly ids?: readonly string[];
+                readonly class?: string;
+                readonly where?: {
+                    readonly [x: string]: {
+                        readonly is: Json;
+                    } | {
+                        readonly in: readonly Json[];
+                    } | {
+                        readonly from?: number;
+                        readonly to?: number;
+                    };
+                };
+                readonly state?: string;
+            };
+            readonly width?: number;
+            readonly height?: number;
+            readonly minWidth?: number;
+            readonly aspect?: number;
+        })[];
+    };
     readonly dateFormat?: string;
     readonly axisFormat?: string;
     readonly tickInterval?: string;
@@ -5842,7 +6866,7 @@ const mermaid_4: Mermaid_3.Codec<{
 }>;
 
 // @public (undocumented)
-const mermaid_5: Mermaid_3.Codec<{
+const mermaid_6: Mermaid_3.Codec<{
     readonly title?: string;
     readonly description?: string;
     readonly look?: Override;
@@ -6076,7 +7100,7 @@ const mermaid_5: Mermaid_3.Codec<{
 }>;
 
 // @public (undocumented)
-const mermaid_6: Mermaid_3.Codec<{
+const mermaid_7: Mermaid_3.Codec<{
     readonly title?: string;
     readonly description?: string;
     readonly look?: Override;
@@ -6300,7 +7324,7 @@ const mermaid_6: Mermaid_3.Codec<{
 }>;
 
 // @public (undocumented)
-const mermaid_7: Mermaid_3.Codec<{
+const mermaid_8: Mermaid_3.Codec<{
     readonly title?: string;
     readonly description?: string;
     readonly look?: Override;
@@ -6526,7 +7550,7 @@ const mermaid_7: Mermaid_3.Codec<{
 }>;
 
 // @public (undocumented)
-const mermaid_8: Mermaid_3.Codec<{
+const mermaid_9: Mermaid_3.Codec<{
     readonly title?: string;
     readonly description?: string;
     readonly look?: Override;
@@ -7509,6 +8533,240 @@ const Model_3: Schema.Struct<{
             }>;
         }>>>;
     }>>;
+    readonly entities: Schema.optionalKey<Schema.$Array<Schema.String>>;
+    readonly frames: Schema.$Array<Schema.Struct<{
+        readonly id: Schema.String;
+        readonly kind: Schema.Literals<readonly ["ui", "processor", "command", "readmodel", "event"]>;
+        readonly entity: Schema.String;
+        readonly reset: Schema.optionalKey<Schema.Boolean>;
+        readonly sources: Schema.optionalKey<Schema.$Array<Schema.String>>;
+        readonly ref: Schema.optionalKey<Schema.String>;
+        readonly dataType: Schema.optionalKey<Schema.String>;
+        readonly data: Schema.optionalKey<Schema.String>;
+    }>>;
+    readonly data: Schema.optionalKey<Schema.$Array<Schema.Struct<{
+        readonly id: Schema.String;
+        readonly dataType: Schema.optionalKey<Schema.String>;
+        readonly value: Schema.String;
+    }>>>;
+    readonly notes: Schema.optionalKey<Schema.$Array<Schema.Struct<{
+        readonly frame: Schema.String;
+        readonly dataType: Schema.optionalKey<Schema.String>;
+        readonly text: Schema.String;
+    }>>>;
+    readonly specifications: Schema.optionalKey<Schema.$Array<Schema.Struct<{
+        readonly frame: Schema.String;
+        readonly given: Schema.$Array<Schema.Struct<{
+            readonly kind: Schema.Literals<readonly ["ui", "processor", "command", "readmodel", "event"]>;
+            readonly name: Schema.String;
+        }>>;
+        readonly when: Schema.optionalKey<Schema.$Array<Schema.Struct<{
+            readonly kind: Schema.Literals<readonly ["ui", "processor", "command", "readmodel", "event"]>;
+            readonly name: Schema.String;
+        }>>>;
+        readonly then: Schema.$Array<Schema.Struct<{
+            readonly kind: Schema.Literals<readonly ["ui", "processor", "command", "readmodel", "event"]>;
+            readonly name: Schema.String;
+        }>>;
+    }>>>;
+}>;
+
+// @public (undocumented)
+const Model_4: Schema.Struct<{
+    readonly title: Schema.optionalKey<Schema.String>;
+    readonly description: Schema.optionalKey<Schema.String>;
+    readonly look: Schema.optionalKey<Schema.Codec<Override, unknown, never, never>>;
+    readonly layout: Schema.optionalKey<Schema.Struct<{
+        readonly engine: Schema.optionalKey<Schema.String>;
+        readonly direction: Schema.optionalKey<Schema.Literals<readonly ["TB", "BT", "LR", "RL"]>>;
+        readonly spacing: Schema.optionalKey<Schema.Struct<{
+            readonly node: Schema.optionalKey<Schema.Finite>;
+            readonly rank: Schema.optionalKey<Schema.Finite>;
+        }>>;
+        readonly routes: Schema.optionalKey<Schema.Literals<readonly ["curved", "orthogonal", "straight"]>>;
+        readonly edgeLabels: Schema.optionalKey<Schema.Literals<readonly ["inline", "beside", "notes"]>>;
+        readonly forms: Schema.optionalKey<Schema.$Array<Schema.String>>;
+        readonly rules: Schema.optionalKey<Schema.$Array<Schema.TaggedUnion<{
+            readonly Align: Schema.TaggedStruct<"Align", {
+                readonly targets: Schema.Union<readonly [Schema.$Array<Schema.String>, Schema.Struct<{
+                    readonly type: Schema.optionalKey<Schema.String>;
+                    readonly collection: Schema.optionalKey<Schema.String>;
+                    readonly role: Schema.optionalKey<Schema.String>;
+                    readonly ids: Schema.optionalKey<Schema.$Array<Schema.String>>;
+                    readonly class: Schema.optionalKey<Schema.String>;
+                    readonly where: Schema.optionalKey<Schema.$Record<Schema.String, Schema.Union<readonly [Schema.Struct<{
+                        readonly is: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+                    }>, Schema.Struct<{
+                        readonly in: Schema.$Array<Schema.Codec<Schema.Json, Schema.Json, never, never>>;
+                    }>, Schema.Struct<{
+                        readonly from: Schema.optionalKey<Schema.Finite>;
+                        readonly to: Schema.optionalKey<Schema.Finite>;
+                    }>]>>>;
+                    readonly state: Schema.optionalKey<Schema.String>;
+                }>]>;
+                readonly axis: Schema.Literals<readonly ["x", "y"]>;
+                readonly at: Schema.optionalKey<Schema.Literals<readonly ["start", "center", "end"]>>;
+            }>;
+            readonly Distribute: Schema.TaggedStruct<"Distribute", {
+                readonly targets: Schema.Union<readonly [Schema.$Array<Schema.String>, Schema.Struct<{
+                    readonly type: Schema.optionalKey<Schema.String>;
+                    readonly collection: Schema.optionalKey<Schema.String>;
+                    readonly role: Schema.optionalKey<Schema.String>;
+                    readonly ids: Schema.optionalKey<Schema.$Array<Schema.String>>;
+                    readonly class: Schema.optionalKey<Schema.String>;
+                    readonly where: Schema.optionalKey<Schema.$Record<Schema.String, Schema.Union<readonly [Schema.Struct<{
+                        readonly is: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+                    }>, Schema.Struct<{
+                        readonly in: Schema.$Array<Schema.Codec<Schema.Json, Schema.Json, never, never>>;
+                    }>, Schema.Struct<{
+                        readonly from: Schema.optionalKey<Schema.Finite>;
+                        readonly to: Schema.optionalKey<Schema.Finite>;
+                    }>]>>>;
+                    readonly state: Schema.optionalKey<Schema.String>;
+                }>]>;
+                readonly axis: Schema.Literals<readonly ["x", "y"]>;
+            }>;
+            readonly Gap: Schema.TaggedStruct<"Gap", {
+                readonly from: Schema.String;
+                readonly to: Schema.String;
+                readonly axis: Schema.Literals<readonly ["x", "y"]>;
+                readonly min: Schema.Finite;
+            }>;
+            readonly Group: Schema.TaggedStruct<"Group", {
+                readonly group: Schema.String;
+                readonly direction: Schema.optionalKey<Schema.Literals<readonly ["TB", "BT", "LR", "RL"]>>;
+                readonly engine: Schema.optionalKey<Schema.String>;
+                readonly gap: Schema.optionalKey<Schema.Finite>;
+            }>;
+            readonly Near: Schema.TaggedStruct<"Near", {
+                readonly targets: Schema.Union<readonly [Schema.$Array<Schema.String>, Schema.Struct<{
+                    readonly type: Schema.optionalKey<Schema.String>;
+                    readonly collection: Schema.optionalKey<Schema.String>;
+                    readonly role: Schema.optionalKey<Schema.String>;
+                    readonly ids: Schema.optionalKey<Schema.$Array<Schema.String>>;
+                    readonly class: Schema.optionalKey<Schema.String>;
+                    readonly where: Schema.optionalKey<Schema.$Record<Schema.String, Schema.Union<readonly [Schema.Struct<{
+                        readonly is: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+                    }>, Schema.Struct<{
+                        readonly in: Schema.$Array<Schema.Codec<Schema.Json, Schema.Json, never, never>>;
+                    }>, Schema.Struct<{
+                        readonly from: Schema.optionalKey<Schema.Finite>;
+                        readonly to: Schema.optionalKey<Schema.Finite>;
+                    }>]>>>;
+                    readonly state: Schema.optionalKey<Schema.String>;
+                }>]>;
+                readonly gap: Schema.optionalKey<Schema.Finite>;
+            }>;
+            readonly Nudge: Schema.TaggedStruct<"Nudge", {
+                readonly targets: Schema.Union<readonly [Schema.$Array<Schema.String>, Schema.Struct<{
+                    readonly type: Schema.optionalKey<Schema.String>;
+                    readonly collection: Schema.optionalKey<Schema.String>;
+                    readonly role: Schema.optionalKey<Schema.String>;
+                    readonly ids: Schema.optionalKey<Schema.$Array<Schema.String>>;
+                    readonly class: Schema.optionalKey<Schema.String>;
+                    readonly where: Schema.optionalKey<Schema.$Record<Schema.String, Schema.Union<readonly [Schema.Struct<{
+                        readonly is: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+                    }>, Schema.Struct<{
+                        readonly in: Schema.$Array<Schema.Codec<Schema.Json, Schema.Json, never, never>>;
+                    }>, Schema.Struct<{
+                        readonly from: Schema.optionalKey<Schema.Finite>;
+                        readonly to: Schema.optionalKey<Schema.Finite>;
+                    }>]>>>;
+                    readonly state: Schema.optionalKey<Schema.String>;
+                }>]>;
+                readonly dx: Schema.optionalKey<Schema.Finite>;
+                readonly dy: Schema.optionalKey<Schema.Finite>;
+            }>;
+            readonly Order: Schema.TaggedStruct<"Order", {
+                readonly targets: Schema.Union<readonly [Schema.$Array<Schema.String>, Schema.Struct<{
+                    readonly type: Schema.optionalKey<Schema.String>;
+                    readonly collection: Schema.optionalKey<Schema.String>;
+                    readonly role: Schema.optionalKey<Schema.String>;
+                    readonly ids: Schema.optionalKey<Schema.$Array<Schema.String>>;
+                    readonly class: Schema.optionalKey<Schema.String>;
+                    readonly where: Schema.optionalKey<Schema.$Record<Schema.String, Schema.Union<readonly [Schema.Struct<{
+                        readonly is: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+                    }>, Schema.Struct<{
+                        readonly in: Schema.$Array<Schema.Codec<Schema.Json, Schema.Json, never, never>>;
+                    }>, Schema.Struct<{
+                        readonly from: Schema.optionalKey<Schema.Finite>;
+                        readonly to: Schema.optionalKey<Schema.Finite>;
+                    }>]>>>;
+                    readonly state: Schema.optionalKey<Schema.String>;
+                }>]>;
+                readonly axis: Schema.optionalKey<Schema.Literals<readonly ["flow", "across"]>>;
+                readonly by: Schema.optionalKey<Schema.String>;
+            }>;
+            readonly Pin: Schema.TaggedStruct<"Pin", {
+                readonly part: Schema.String;
+                readonly x: Schema.optionalKey<Schema.Finite>;
+                readonly y: Schema.optionalKey<Schema.Finite>;
+                readonly form: Schema.optionalKey<Schema.String>;
+            }>;
+            readonly Port: Schema.TaggedStruct<"Port", {
+                readonly lines: Schema.Union<readonly [Schema.$Array<Schema.String>, Schema.Struct<{
+                    readonly type: Schema.optionalKey<Schema.String>;
+                    readonly collection: Schema.optionalKey<Schema.String>;
+                    readonly role: Schema.optionalKey<Schema.String>;
+                    readonly ids: Schema.optionalKey<Schema.$Array<Schema.String>>;
+                    readonly class: Schema.optionalKey<Schema.String>;
+                    readonly where: Schema.optionalKey<Schema.$Record<Schema.String, Schema.Union<readonly [Schema.Struct<{
+                        readonly is: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+                    }>, Schema.Struct<{
+                        readonly in: Schema.$Array<Schema.Codec<Schema.Json, Schema.Json, never, never>>;
+                    }>, Schema.Struct<{
+                        readonly from: Schema.optionalKey<Schema.Finite>;
+                        readonly to: Schema.optionalKey<Schema.Finite>;
+                    }>]>>>;
+                    readonly state: Schema.optionalKey<Schema.String>;
+                }>]>;
+                readonly end: Schema.Literals<readonly ["from", "to", "both"]>;
+                readonly side: Schema.Literals<readonly ["before", "after", "start", "end", "top", "right", "bottom", "left"]>;
+                readonly order: Schema.optionalKey<Schema.Finite>;
+            }>;
+            readonly Rank: Schema.TaggedStruct<"Rank", {
+                readonly targets: Schema.Union<readonly [Schema.$Array<Schema.String>, Schema.Struct<{
+                    readonly type: Schema.optionalKey<Schema.String>;
+                    readonly collection: Schema.optionalKey<Schema.String>;
+                    readonly role: Schema.optionalKey<Schema.String>;
+                    readonly ids: Schema.optionalKey<Schema.$Array<Schema.String>>;
+                    readonly class: Schema.optionalKey<Schema.String>;
+                    readonly where: Schema.optionalKey<Schema.$Record<Schema.String, Schema.Union<readonly [Schema.Struct<{
+                        readonly is: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+                    }>, Schema.Struct<{
+                        readonly in: Schema.$Array<Schema.Codec<Schema.Json, Schema.Json, never, never>>;
+                    }>, Schema.Struct<{
+                        readonly from: Schema.optionalKey<Schema.Finite>;
+                        readonly to: Schema.optionalKey<Schema.Finite>;
+                    }>]>>>;
+                    readonly state: Schema.optionalKey<Schema.String>;
+                }>]>;
+                readonly rank: Schema.Literals<readonly ["same", "first", "last"]>;
+            }>;
+            readonly Size: Schema.TaggedStruct<"Size", {
+                readonly targets: Schema.Union<readonly [Schema.$Array<Schema.String>, Schema.Struct<{
+                    readonly type: Schema.optionalKey<Schema.String>;
+                    readonly collection: Schema.optionalKey<Schema.String>;
+                    readonly role: Schema.optionalKey<Schema.String>;
+                    readonly ids: Schema.optionalKey<Schema.$Array<Schema.String>>;
+                    readonly class: Schema.optionalKey<Schema.String>;
+                    readonly where: Schema.optionalKey<Schema.$Record<Schema.String, Schema.Union<readonly [Schema.Struct<{
+                        readonly is: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+                    }>, Schema.Struct<{
+                        readonly in: Schema.$Array<Schema.Codec<Schema.Json, Schema.Json, never, never>>;
+                    }>, Schema.Struct<{
+                        readonly from: Schema.optionalKey<Schema.Finite>;
+                        readonly to: Schema.optionalKey<Schema.Finite>;
+                    }>]>>>;
+                    readonly state: Schema.optionalKey<Schema.String>;
+                }>]>;
+                readonly width: Schema.optionalKey<Schema.Finite>;
+                readonly height: Schema.optionalKey<Schema.Finite>;
+                readonly minWidth: Schema.optionalKey<Schema.Finite>;
+                readonly aspect: Schema.optionalKey<Schema.Finite>;
+            }>;
+        }>>>;
+    }>>;
     readonly dateFormat: Schema.optionalKey<Schema.String>;
     readonly axisFormat: Schema.optionalKey<Schema.String>;
     readonly tickInterval: Schema.optionalKey<Schema.String>;
@@ -7545,7 +8803,7 @@ const Model_3: Schema.Struct<{
 }>;
 
 // @public (undocumented)
-const Model_4: Schema.Struct<{
+const Model_5: Schema.Struct<{
     readonly title: Schema.optionalKey<Schema.String>;
     readonly description: Schema.optionalKey<Schema.String>;
     readonly look: Schema.optionalKey<Schema.Codec<Override, unknown, never, never>>;
@@ -7764,7 +9022,7 @@ const Model_4: Schema.Struct<{
 }>;
 
 // @public (undocumented)
-const Model_5: Schema.Struct<{
+const Model_6: Schema.Struct<{
     readonly title: Schema.optionalKey<Schema.String>;
     readonly description: Schema.optionalKey<Schema.String>;
     readonly look: Schema.optionalKey<Schema.Codec<Override, unknown, never, never>>;
@@ -7973,7 +9231,7 @@ const Model_5: Schema.Struct<{
 }>;
 
 // @public (undocumented)
-const Model_6: Schema.Struct<{
+const Model_7: Schema.Struct<{
     readonly title: Schema.optionalKey<Schema.String>;
     readonly description: Schema.optionalKey<Schema.String>;
     readonly look: Schema.optionalKey<Schema.Codec<Override, unknown, never, never>>;
@@ -8184,7 +9442,7 @@ const Model_6: Schema.Struct<{
 }>;
 
 // @public (undocumented)
-const Model_7: Schema.Struct<{
+const Model_8: Schema.Struct<{
     readonly title: Schema.optionalKey<Schema.String>;
     readonly description: Schema.optionalKey<Schema.String>;
     readonly look: Schema.optionalKey<Schema.Codec<Override, unknown, never, never>>;
@@ -8469,6 +9727,13 @@ const Note: Schema.Struct<{
     readonly text: Schema.String;
     readonly wrap: Schema.optionalKey<Schema.Boolean>;
     readonly in: Schema.optionalKey<Schema.String>;
+}>;
+
+// @public (undocumented)
+const Note_2: Schema.Struct<{
+    readonly frame: Schema.String;
+    readonly dataType: Schema.optionalKey<Schema.String>;
+    readonly text: Schema.String;
 }>;
 
 // @public (undocumented)
@@ -9126,6 +10391,19 @@ type Report_2 = (problem: Problem_2.Problem) => void;
 
 // @public
 const resolve: <M, E>(diagram: Diagram_2.Diagram<M, E>) => (model: M, patch: Patch_4) => Result.Result<Patch_4, Problem_2.DiagramError>;
+
+// @public
+const resolve_2: (model: EventModeling) => {
+    lanes: {
+        readonly key: string;
+        readonly group: number;
+        readonly name: string;
+        readonly own: boolean;
+    }[];
+    laneOf: number[];
+    arrows: (readonly [number, number])[];
+    later: (readonly [number, number])[];
+};
 
 // @public
 const responsive: <M, E>(self: Diagram_3<M, E>) => (model: M, options: DrawOptions & {
@@ -10506,6 +11784,26 @@ type Span_2 = {
     readonly align?: "start" | "center" | "end" | "stretch" | undefined;
 };
 
+// @public (undocumented)
+const Specification: Schema.Struct<{
+    readonly frame: Schema.String;
+    readonly given: Schema.$Array<Schema.Struct<{
+        readonly kind: Schema.Literals<readonly ["ui", "processor", "command", "readmodel", "event"]>;
+        readonly name: Schema.String;
+    }>>;
+    readonly when: Schema.optionalKey<Schema.$Array<Schema.Struct<{
+        readonly kind: Schema.Literals<readonly ["ui", "processor", "command", "readmodel", "event"]>;
+        readonly name: Schema.String;
+    }>>>;
+    readonly then: Schema.$Array<Schema.Struct<{
+        readonly kind: Schema.Literals<readonly ["ui", "processor", "command", "readmodel", "event"]>;
+        readonly name: Schema.String;
+    }>>;
+}>;
+
+// @public (undocumented)
+type Specification = typeof Specification.Type;
+
 // @public
 interface Spring {
     // (undocumented)
@@ -10905,7 +12203,7 @@ const timeline: (steps: ReadonlyArray<Step>, options?: {
 }) => Timeline;
 
 // @public (undocumented)
-type Timeline_2 = typeof Model_7.Type;
+type Timeline_2 = typeof Model_8.Type;
 
 // @public (undocumented)
 const Timeline_3: Struct<    {
@@ -11429,6 +12727,49 @@ const TypeId: "~effect-diagram/Diagram";
 // @public (undocumented)
 type TypeId = typeof TypeId;
 
+declare namespace types_eventmodeling {
+    export {
+        Data_3 as Data,
+        Frame,
+        Kind_2 as Kind,
+        Model_3 as Model,
+        Note_2 as Note,
+        Specification,
+        EventModeling as Model_,
+        EventModeling_2 as EventModeling
+    }
+}
+
+declare namespace types_eventmodeling_draw {
+    export {
+        resolve_2 as resolve,
+        drawing_3 as drawing,
+        describe_2 as describe,
+        forms_3 as forms,
+        engines_3 as engines,
+        drawable_3 as drawable
+    }
+}
+
+declare namespace types_eventmodeling_mermaid {
+    export {
+        grammar_3 as grammar,
+        mermaid_4 as mermaid
+    }
+}
+
+declare namespace types_eventmodeling_model {
+    export {
+        Kind_2 as Kind,
+        Frame,
+        Data_3 as Data,
+        Note_2 as Note,
+        Specification,
+        Model_3 as Model,
+        EventModeling
+    }
+}
+
 declare namespace types_flowchart {
     export {
         Edge,
@@ -11471,7 +12812,7 @@ declare namespace types_flowchart_model {
 declare namespace types_gantt {
     export {
         Duration,
-        Model_3 as Model,
+        Model_4 as Model,
         Section,
         Task,
         Gantt as Model_,
@@ -11482,18 +12823,18 @@ declare namespace types_gantt {
 
 declare namespace types_gantt_draw {
     export {
-        drawing_3 as drawing,
-        describe_2 as describe,
-        forms_3 as forms,
-        engines_3 as engines,
-        drawable_3 as drawable
+        drawing_4 as drawing,
+        describe_3 as describe,
+        forms_4 as forms,
+        engines_4 as engines,
+        drawable_4 as drawable
     }
 }
 
 declare namespace types_gantt_mermaid {
     export {
-        grammar_3 as grammar,
-        mermaid_4 as mermaid
+        grammar_4 as grammar,
+        mermaid_5 as mermaid
     }
 }
 
@@ -11503,7 +12844,7 @@ declare namespace types_gantt_model {
         Section,
         Task,
         weekdays,
-        Model_3 as Model,
+        Model_4 as Model,
         Gantt
     }
 }
@@ -11512,7 +12853,7 @@ declare namespace types_gitgraph {
     export {
         Branch_2 as Branch,
         Commit,
-        Model_4 as Model,
+        Model_5 as Model,
         GitGraph as Model_,
         plan_2 as plan,
         GitGraph_2 as GitGraph
@@ -11521,18 +12862,18 @@ declare namespace types_gitgraph {
 
 declare namespace types_gitgraph_draw {
     export {
-        drawing_4 as drawing,
-        describe_3 as describe,
-        forms_4 as forms,
-        engines_4 as engines,
-        drawable_4 as drawable
+        drawing_5 as drawing,
+        describe_4 as describe,
+        forms_5 as forms,
+        engines_5 as engines,
+        drawable_5 as drawable
     }
 }
 
 declare namespace types_gitgraph_mermaid {
     export {
-        grammar_4 as grammar,
-        mermaid_5 as mermaid
+        grammar_5 as grammar,
+        mermaid_6 as mermaid
     }
 }
 
@@ -11540,14 +12881,14 @@ declare namespace types_gitgraph_model {
     export {
         Branch_2 as Branch,
         Commit,
-        Model_4 as Model,
+        Model_5 as Model,
         GitGraph
     }
 }
 
 declare namespace types_journey {
     export {
-        Model_5 as Model,
+        Model_6 as Model,
         Section_2 as Section,
         Task_2 as Task,
         Journey as Model_,
@@ -11557,19 +12898,19 @@ declare namespace types_journey {
 
 declare namespace types_journey_draw {
     export {
-        drawing_5 as drawing,
+        drawing_6 as drawing,
         lint_2 as lint,
-        describe_4 as describe,
-        forms_5 as forms,
-        engines_5 as engines,
-        drawable_5 as drawable
+        describe_5 as describe,
+        forms_6 as forms,
+        engines_6 as engines,
+        drawable_6 as drawable
     }
 }
 
 declare namespace types_journey_mermaid {
     export {
-        grammar_5 as grammar,
-        mermaid_6 as mermaid
+        grammar_6 as grammar,
+        mermaid_7 as mermaid
     }
 }
 
@@ -11577,7 +12918,7 @@ declare namespace types_journey_model {
     export {
         Section_2 as Section,
         Task_2 as Task,
-        Model_5 as Model,
+        Model_6 as Model,
         Journey
     }
 }
@@ -11586,7 +12927,7 @@ declare namespace types_kanban {
     export {
         Card,
         Column,
-        Model_6 as Model,
+        Model_7 as Model,
         Kanban as Model_,
         Kanban_2 as Kanban
     }
@@ -11594,18 +12935,18 @@ declare namespace types_kanban {
 
 declare namespace types_kanban_draw {
     export {
-        drawing_6 as drawing,
-        describe_5 as describe,
-        forms_6 as forms,
-        engines_6 as engines,
-        drawable_6 as drawable
+        drawing_7 as drawing,
+        describe_6 as describe,
+        forms_7 as forms,
+        engines_7 as engines,
+        drawable_7 as drawable
     }
 }
 
 declare namespace types_kanban_mermaid {
     export {
-        grammar_6 as grammar,
-        mermaid_7 as mermaid
+        grammar_7 as grammar,
+        mermaid_8 as mermaid
     }
 }
 
@@ -11613,7 +12954,7 @@ declare namespace types_kanban_model {
     export {
         Column,
         Card,
-        Model_6 as Model,
+        Model_7 as Model,
         Kanban
     }
 }
@@ -11675,7 +13016,7 @@ declare namespace types_sequence_model {
 
 declare namespace types_timeline {
     export {
-        Model_7 as Model,
+        Model_8 as Model,
         Period,
         Section_3 as Section,
         Timeline_2 as Model_,
@@ -11685,19 +13026,19 @@ declare namespace types_timeline {
 
 declare namespace types_timeline_draw {
     export {
-        drawing_7 as drawing,
+        drawing_8 as drawing,
         lint_3 as lint,
-        describe_6 as describe,
-        forms_7 as forms,
-        engines_7 as engines,
-        drawable_7 as drawable
+        describe_7 as describe,
+        forms_8 as forms,
+        engines_8 as engines,
+        drawable_8 as drawable
     }
 }
 
 declare namespace types_timeline_mermaid {
     export {
-        grammar_7 as grammar,
-        mermaid_8 as mermaid
+        grammar_8 as grammar,
+        mermaid_9 as mermaid
     }
 }
 
@@ -11705,7 +13046,7 @@ declare namespace types_timeline_model {
     export {
         Section_3 as Section,
         Period,
-        Model_7 as Model,
+        Model_8 as Model,
         Timeline_2 as Timeline
     }
 }

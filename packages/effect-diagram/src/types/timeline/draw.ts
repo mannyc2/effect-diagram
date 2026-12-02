@@ -104,15 +104,12 @@ export const drawing: Diagram.Drawing<Timeline> = (model, context) => {
     }
   }
   // The arrow of time: under the periods, or between them and their events.
-  const [s, a, tail] = [m.stroke.edge, m.arrowhead, 4 * grid]
+  const tail = 4 * grid
   const [ax, ay] = [X("periods") + (colW + gap.x) / 2, top + (solved.lines.y.get("events") ?? 0) - gap.y / 2]
   const [w, h] = [solved.width + tail, solved.height + tail]
-  const [x0, y0, x1, y1] = stacked ? [ax, top, ax, top + h] : [margin, ay, margin + w, ay]
-  const [dx, dy, L, H] = [stacked ? 0 : 1, stacked ? 1 : 0, a.lengthPerStroke * s, a.halfWidthPerStroke * s]
-  const [bx, by] = [x1 - dx * L, y1 - dy * L]
-  const head = [x1, y1, bx + dy * H, by + dx * H, bx - dy * H, by - dx * H, x1, y1]
+  const [run, head] = K.arrow(m, stacked ? [ax, top, ax, top + h] : [margin, ay, margin + w, ay], 0)
   if (ps.length > 0) {
-    behind.push(K.path("axis", "edge", undefined, K.poly([x0, y0, bx, by]), { stroke: "edge", strokeWidth: s }))
+    behind.push(K.path("axis", "edge", undefined, run, { stroke: "edge", strokeWidth: m.stroke.edge }))
     behind.push(K.path("axis/head", "edge", undefined, K.poly(head), { fill: "edge" }, true))
   }
   for (const r of runs) {

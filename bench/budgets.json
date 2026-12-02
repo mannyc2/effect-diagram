@@ -601,26 +601,38 @@
    },
    "./types/eventmodeling": {
     "file": "src/types/eventmodeling/index.ts",
-    "budget": 40500,
-    "kind": "estimated",
+    "budget": 11100,
+    "kind": "measured",
+    "measured": 10043,
+    "from": "step 8c 10,043 (bun bench/gates/bytes.ts): the lower of the ceiling (40,500) and the measurement plus 10%",
+    "headroom": 0.1,
     "basis": "family order: the largest spiked index entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/eventmodeling/draw": {
     "file": "src/types/eventmodeling/draw.ts",
-    "budget": 38300,
-    "kind": "estimated",
+    "budget": 7500,
+    "kind": "measured",
+    "measured": 6751,
+    "from": "step 8c 6,751 (bun bench/gates/bytes.ts): the lower of the ceiling (38,300) and the measurement plus 10%",
+    "headroom": 0.1,
     "basis": "family order: the largest spiked /draw entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/eventmodeling/mermaid": {
     "file": "src/types/eventmodeling/mermaid.ts",
-    "budget": 52700,
-    "kind": "estimated",
+    "budget": 21900,
+    "kind": "measured",
+    "measured": 19831,
+    "from": "step 8c 19,831 (bun bench/gates/bytes.ts): the lower of the ceiling (52,700) and the measurement plus 10%",
+    "headroom": 0.1,
     "basis": "family order: the largest spiked /mermaid entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/eventmodeling/model": {
     "file": "src/types/eventmodeling/model.ts",
-    "budget": 18300,
-    "kind": "estimated",
+    "budget": 2700,
+    "kind": "measured",
+    "measured": 2403,
+    "from": "step 8c 2,403 (bun bench/gates/bytes.ts): the lower of the ceiling (18,300) and the measurement plus 10%",
+    "headroom": 0.1,
     "basis": "family order: the largest spiked /model entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/flowchart": {
@@ -1302,6 +1314,22 @@
     "from": "s0-core 62,527, s3-gantt 58,383, s2-sequence 59,020",
     "headroom": 0.15,
     "fixture": "bench/fixtures/flowchart-mermaid.ts"
+   },
+   "eventmodeling page, draw only": {
+    "budget": 23600,
+    "kind": "measured",
+    "measured": 21374,
+    "from": "step 8c 21,374 (bun bench/gates/bytes.ts)",
+    "headroom": 0.1,
+    "fixture": "bench/fixtures/eventmodeling-draw.ts"
+   },
+   "eventmodeling page, from Mermaid": {
+    "budget": 38000,
+    "kind": "measured",
+    "measured": 34509,
+    "from": "step 8c 34,509 (bun bench/gates/bytes.ts)",
+    "headroom": 0.1,
+    "fixture": "bench/fixtures/eventmodeling-mermaid.ts"
    },
    "gantt page, draw only": {
     "budget": 36800,

@@ -537,7 +537,7 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   The narrow form is a rail, as `git log --graph` prints it: a row per commit, branch names at their tips, and
   `parallelCommits` shares columns in the wide form only.
 - The kit gained `titles`: Mermaid's `title`, `accTitle` and `accDescr` lines, for the order types still to come.
-- Timeline (289 of its 300 row): every law, the corpus law 14 of 14, and the same parts as today's reader on 14 of
+- Timeline (254 of its 300 row): every law, the corpus law 14 of 14, and the same parts as today's reader on 14 of
   14 (`parity-timeline.ts`: each period with its section's name and events, the title, the direction). By intent a
   `<br>` is a line break (`\n`) in the model with the spaces around it dropped, and `disableMulticolor` is read
   and not kept: colours are the look's, a section's categorical colour on it and its periods, each period its own
@@ -571,3 +571,22 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   share a line under the words, or take a line each, so a name is not broken at its dot (the audit counted
   `K.Sveidqvist` lost); a stripe at the card's left is danger for a high priority and the accent for a low one.
   The audit is clean at 390, 768 and 1440.
+- Event modeling (451 of its 500 row): every law, the corpus law 12 of 12, and the same parts as today's reader on
+  13 of 13 (`parity-eventmodeling.ts`: the docs examples and one with a data block, a note, a specification, an
+  `entity` line and data types; each frame's kind, entity, reset, sources, block and data, and the blocks, notes,
+  specifications and entities). By intent a `title` line is read, which today's reader refuses after the header, and
+  a source, a block or a note's frame that names nothing is dropped and reported (`dangling-ref`, a warning) where
+  today's keeps it and lints it: they are Part refs, and a model holding a dangling one does not decode. A frame
+  number used twice is refused at its line, as today. The model is flat: `frames` keyed by their numbers, `data`
+  blocks, and `notes` and `specifications` naming frames. Lanes and arrows are today's (`resolve`): UI and
+  automation, command and read model, then events, each group's own lane before one per namespace (`Cart.ItemAdded`)
+  in the order met; a frame is fed by the frames it names, or else by the last frame before it in another lane,
+  unless it resets. The wide form runs time across and lanes down, each named at its left, a card per frame as wide
+  as its words (6 to 12 em) with a stripe in its kind's colour, and notes and specifications as cards in a row under
+  the lanes; an arrow runs along the lane it leaves and turns into the card it feeds, or the other way where a card
+  stands in that lane, behind the cards. The narrow form runs down, a card per row stepped in by its lane under the
+  lanes' names stepped the same way (the audit counted the names lost at 390 until they were drawn); neighbours are
+  joined straight and the other arrows run on rails at the left. A source after its frame draws no arrow and is
+  `omitted` (a warning), as is a data block no frame shows (info). The audit is clean at 390, 768 and 1440.
+- The kit gained `arrow`: a run of straight lines with quarter turns at its corners and the look's arrowhead,
+  shared by event modeling's arrows and timeline's arrow of time.

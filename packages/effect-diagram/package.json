@@ -30,6 +30,11 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./Data": {
+      "@effect-diagram/source": "./src/Data.ts",
+      "types": "./dist/Data.d.ts",
+      "default": "./dist/Data.js"
+    },
     "./Diagram": {
       "@effect-diagram/source": "./src/Diagram.ts",
       "types": "./dist/Diagram.d.ts",

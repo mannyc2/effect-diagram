@@ -6,15 +6,20 @@ named that way; it is not the user's pick.
 
 ## Step 1: Ground
 
-- DECISIONS 1, the lead's default: two packages, `effect-diagram` (published, Effect `~4.1.7` peer) and
-  `effect-diagram-ui` (private, version 0.0.0, until Effect UI is released).
+- DECISIONS 1, the lead's default as re-checked on 2026-12-02 (still the user's call): one package,
+  `effect-diagram` (Effect `~4.2.0` peer), its Effect UI views in `src/ui/` behind `effect-diagram/ui` and
+  `effect-diagram/ui/testing` (step 12 builds them). The reason is DECISIONS 1's own "what would change it": Effect
+  4.2.0 ships Effect UI inside `effect` (effect/ui, effect/ui/html, effect/ui/testing, effect/ui/html/testing), tagged
+  `@stability unstable` and not experimental, which PLAN's "Unstable Effect modules are fine" admits to the
+  published package. Step 1 first built the earlier default, two packages with a private `effect-diagram-ui`;
+  c6a5989c removed that package.
 - DECISIONS 10, the lead's default: Node hosts vitest (`bun run test` and `ready` run `node_modules/.bin/vitest`,
   whose shebang is node) and runs the bench's measured consumer rows (firstDraw, firstBoard, hot on node); every
   other command runs through bun. Without the user's confirmation the node rows go and tests run under
   `bun --bun vitest`.
 - Pins: bun 1.4.2, TypeScript 7.1.0-beta patched by @effect/tsgo 0.74.1 (`tsc --version`:
-  7.1.0-beta+effect-tsgo.0.74.1; r7b's pin, and one of the two versions tsgo 0.74.1 supports), Effect 4.1.7 and
-  @effect/vitest 4.1.7, vitest 5.1.2, dprint 0.66.1 with Effect's settings, oxlint 1.96.0, API Extractor 7.60.2
+  7.1.0-beta+effect-tsgo.0.74.1; r7b's pin, and one of the two versions tsgo 0.74.1 supports), Effect 4.2.0 and
+  @effect/vitest 4.2.0 (the user's ruling, "4.2.0"; the peer is `~4.2.0`, not wider), vitest 5.1.2, dprint 0.66.1 with Effect's settings, oxlint 1.96.0, API Extractor 7.60.2
   (it analyses with its bundled TypeScript 6.0.3), puppeteer-core 26.0.0.
 - TypeScript 5.9.3 is installed as `typescript-5.9` for its JS API, which TypeScript 7 lacks: the PURE-mark parser,
   measure.ts's exports and examples, and check-packed's consumers.
@@ -27,21 +32,26 @@ named that way; it is not the user's pick.
 - Every gate and harness lives under bench/ (today's scripts/ is a removed path): `ready.ts`, `gates/`, `build.ts`,
   `plant.ts`, `ab.ts`, `effect-main.ts`, `audit/`, `measure.ts`. Machine paths come from flags or the gitignored
   `bench/local.json` (`pinned`, `chrome`; see `bench/local.example.json`).
-- The root package depends on both packages (`workspace:*`), so tests and bench page fixtures import them by name.
+- The root package depends on the package (`workspace:*`), so tests and bench page fixtures import it by name.
 - Package sources compile with lib ES2023 and DOM; check-packed's no-DOM consumer (lib ES2023 only) holds the
   core's declarations to need no DOM, counting only errors in the package's own files.
 - The tsgo severity map raises 30 rules to error; experimental APIs are errors except `effect/TextDiff` in the core
-  (Patch.diff) and Effect UI in effect-diagram-ui; unstable APIs are allowed (the core lists the modules the
-  declared API imports); `apiStabilityLeak` is an error on public modules (not `internal/`, not the barrel); tests,
-  bench and bins relax the platform and global rules. Per-file overrides replace the base allow-list, as tsgo
+  (Patch.diff); unstable APIs are allowed (the core lists the modules the declared API imports, and src/ui adds
+  effect/ui); `apiStabilityLeak` is an error on public modules (not `internal/`, not the barrel), src/ui included:
+  the allow-list does not quiet it (tsgo 0.74.1), and it reports a parameter typed `Html.H` as well as a property or
+  a result, so a view export that exposes an effect/ui type is tagged `@stability unstable` itself, as the declared
+  ui/BoardView.ts and ui/testing.ts are (a tagged one passes); tests, bench and bins relax the platform and global
+  rules. Per-file overrides replace the base allow-list, as tsgo
   documents; a planted `effect/Glob` call in the core fails and `effect/TextDiff` passes.
 - `ready` runs `effect-tsgo diagnostics --strict` after tsc, so Effect's default warnings fail too; a lane that
   finds one noisy turns it off in tsconfig.base.json with its reason here.
-- oxlint bans the `effect` barrel everywhere, and in package sources `node:*`, `bun:*`, `@effect/platform-*` and
-  Effect UI outside effect-diagram-ui; `ready` denies warnings.
+- oxlint bans the `effect` barrel everywhere, and in package sources `node:*`, `bun:*`, `@effect/platform-*`,
+  `@effect/ui*` (Effect UI ships inside effect) and `effect/ui*` outside `src/ui/`, the boundary the second package
+  gave; src/ui's override restates the list without effect/ui, since an override's rule replaces the one before it.
+  `ready` denies warnings.
 - vitest runs with `--passWithNoTests` only while a project's folder holds no test (ready.ts decides), so a broken
   glob can't pass silently later. Code vitest loads uses `import.meta.dirname`, not Bun's `import.meta.dir`.
-- Lines gate: the package is packages/effect-diagram/src, its bin/ and packages/effect-diagram-ui/src; type
+- Lines gate: the package is packages/effect-diagram/src (src/ui included) and its bin/; type
   folders are the lowercase names (quadrantChart is `quadrant`); a step's lines are the net code-line change of
   its `Step:` commits since 9fed63dc (merges skipped) plus the working tree for the current step (`--step`, `$STEP`,
   or the branch `lane/<id>-...`); steps with no row (1, 13, 14, 15) may add no package code; a commit that changes
@@ -49,13 +59,18 @@ named that way; it is not the user's pick.
 - Bytes gate: an export with no row fails, a row with no export or fixture is pending; `./fonts/geist` is held by
   `fontModule`; a page is its fixture, keyed by the hash locked in `bench/pages.lock.json` (`bun run bytes --lock`,
   with the reason in the commit); draw-only pages are those named "draw only" and the morph page; Effect-inside
-  builds give `effectBundled` and `effectBundledFromMermaid`, and Schema modules are counted in them.
+  builds give `effectBundled` and `effectBundledFromMermaid`, and Schema modules are counted in them. Effect is
+  outside as `effect` and `effect/*`, effect/ui with it; the Effect-inside builds bundle all of it, Effect UI
+  included now that it ships inside effect (no page measured so far imports it).
 - PURE gate: package sources, not bin/; besides s1's rule it flags top-level statements, static initializers and
   blocks, and tagged templates at module level.
 - API report: one API Extractor run per package over a generated `dist/__api__.d.ts` that re-exports each entry as
   a namespace (API Extractor takes one entry point); the report is `packages/<name>/etc/<name>.api.md`.
 - check-packed: the tarball's file list is held in `etc/files.txt`; bun imports each entry; TypeScript 5.9 checks
-  a consumer three ways. Node imports nothing there (PLAN's rule on node).
+  the core entries three ways, the no-DOM one included. Once the views exist, TypeScript 7 checks `./ui` and
+  `./ui/testing` with DOM and skipLibCheck false: Effect 4.2.0's effect/ui declarations fail TypeScript 5.9 that
+  way (8 errors, TS2589 and TS2636 in ui/Component.d.ts) and pass 7, while the core modules pass both. A trial view
+  in a scratch clone ran the TypeScript 7 check green. Node imports nothing there (PLAN's rule on node).
 - measure.ts: lines by the bun port of loc.py, equal to loc.py on today's 637 files (src, test, bench, scripts,
   examples, lint: 159,300 lines, 116,812 code, 0 differences per file). today.json measures first runs from source
   only, so no run builds into the pinned worktree.
@@ -66,9 +81,10 @@ named that way; it is not the user's pick.
   after the eight types before it and 1.028 ms alone. An A/B gives both sides the same `--types`.
 - A/B: rounds run A then B; a pair is the median of B's run medians over A's. The gated layout pair uses fresh
   graphs (BUDGETS `time`); the prepared-graph figure s0 compared is reported beside it, not gated.
-- Effect main is pinned at b65551a (s1's commit). A pkg.pr.new build carries its commit's package.json version
-  (4.1.7 at b65551a), so the peer-range check reads that string until main's version moves; Effect UI's views
-  (step 12) need 9e39a91 or later.
+- L-effect-main ended by its own condition ("Until Effect 4.2.0 ships"): with the pin at 4.2.0 and one package,
+  nothing runs on two copies of effect, so CI dropped the job. bench/effect-main.ts stays a manual check,
+  `--commit <sha>`, defaulting to 14218bb: main's newest commit with a pkg.pr.new build on 2026-12-02, after
+  b16fde2 (4.2.0's Version Packages commit). Its build says 4.2.0, inside `~4.2.0`.
 - The render audit is one bun script (bench/audit/audit.ts) with r11's harness.js; CI uses the runner image's
   Chrome. loss.py's split-word count is not ported (lost words and numbers are). It reports `unsupported` until a
   type draws.

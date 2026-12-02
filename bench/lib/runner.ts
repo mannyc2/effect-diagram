@@ -9,7 +9,8 @@
  * fixtures (dir), quick, out, op? (hot), types? (typeDraw filter), warm? (typeDraw warm rule) }. Writes one JSON
  * result to `out`. The timing loops are today's bench's, ported from research/baseline/lib/runner.ts:
  * layout = bench/run.ts `inTurn` (warm min(10, runs) calls, then `runs` timed, median with the two middles averaged),
- * on one prepared graph and fresh; drag = bench/drag.ts `time()` (upper median), then s1's p95.ts percentiles;
+ * on one prepared graph and fresh, then with `alloc` (node) the bytes one layout of a fresh graph allocates;
+ * drag = bench/drag.ts `time()` (upper median), then s1's p95.ts percentiles;
  * heap = bench/heap.ts `held()`; elements = bench/ui/elements.ts's counting and totals; typeDraw = the first call,
  * the early calls (the quick probe's 7 after 2 warm), the baseline's 30 after 5 warm, and the warm rule (2,000 after
  * 200); hot = r5's prof/hot.ts (median of `runs` after `warm`, fresh inputs made before timing where r5 says so).
@@ -28,7 +29,7 @@ interface Spec {
   readonly out: string
   /** hot: which of r5's paths. */
   readonly op?: HotName
-  /** hot: also the bytes one op allocates (node with --expose-gc). */
+  /** hot and layout: also the bytes one op allocates (node with --expose-gc). */
   readonly alloc?: boolean
   /** typeDraw: only these types (today's names); absent, all 33. */
   readonly types?: ReadonlyArray<string>
@@ -84,6 +85,9 @@ const inTurn = (runs: number, fn: () => unknown): Array<number> => {
   }
   return times
 }
+
+/** A random graph of graphs.json: the layout measure's sizes. */
+type RandomGraph = { readonly nodes: number; readonly groups: number; readonly diagram: Graph }
 
 /** bench/budgets.json at 9fed63dc: layout runs per size, and the stress graphs' runs. Fixed for every worktree. */
 const LAYOUT_RUNS: Readonly<Record<string, number>> = { 8: 200, 20: 120, 50: 60, 100: 30, 200: 20 }
@@ -176,7 +180,7 @@ const measures = {
     if (probe.layout === undefined) return { status: "unsupported" }
     const graphs = fixture("graphs.json")
     const { value: layout, ms: loadMs } = await timedLoad(() => probe.layout!(ctx))
-    const random = (graphs.random as ReadonlyArray<{ nodes: number; groups: number; diagram: Graph }>).map(
+    const random = (graphs.random as ReadonlyArray<RandomGraph>).map(
       ({ nodes, groups, diagram }) => {
         const full = LAYOUT_RUNS[String(nodes)] ?? 20
         const runs = spec.quick ? Math.max(5, Math.ceil(full / 4)) : full
@@ -194,7 +198,14 @@ const measures = {
         }
       }
     )
-    const stress = spec.quick
+    // BUDGETS `time.allocMB`: what one layout of a fresh graph allocates once warm, r5's reading (node, --expose-gc).
+    const alloc: Array<object> = []
+    for (const { nodes, diagram } of spec.alloc === true ? graphs.random as ReadonlyArray<RandomGraph> : []) {
+      const op: HotOp<Graph> = { input: () => structuredClone(diagram), run: (graph) => layout(graph)() }
+      const got = await allocated(op as HotOp, true)
+      alloc.push(typeof got === "string" ? { nodes, status: got } : { nodes, ...got, mb: got.bytesPerOp / 1e6 })
+    }
+    const stress = spec.quick || spec.alloc === true
       ? []
       : (graphs.stress as ReadonlyArray<{ name: string; diagram: Graph }>).map(({ name, diagram }) => {
         const times = inTurn(STRESS_RUNS, layout(diagram))
@@ -207,7 +218,14 @@ const measures = {
           spreadMs: spread(times)
         }
       })
-    return { status: "ok", loadMs, random, stress, note: probe.notes?.layout }
+    return {
+      status: "ok",
+      loadMs,
+      random,
+      stress,
+      ...(spec.alloc === true ? { alloc } : {}),
+      note: probe.notes?.layout
+    }
   },
 
   drag: async () => {

@@ -150,6 +150,57 @@ named that way; it is not the user's pick.
   three heap workloads (diagrams, measures, drags) are built on Board sessions, so step 10's gate measures all three
   against BUDGETS `heap`. No model-only proxy row is added before then (the lead's choice).
 
+## Step 4: Layout
+
+- The built-in engines are flat: `src/engines/` (layered, grid, manual, rail) each place one level, plain code over
+  typed arrays, and `internal/compose.ts` wraps each one (`withGroups`) into `Layout.layered`, `grid`, `manual` and
+  `rail`. Groups are laid out on their own, deepest first, each in its `Group` rule's direction and engine (else its
+  parent's), then placed in its parent as one sized part; lines between groups are routed to the parts inside, with
+  a bracket round other parts when the direct curve would cross one.
+- `Layout.engine` wraps a custom engine: an `Engine` through `withGroups` (its groups get the same treatment, and
+  the lines it leaves unrouted get curves between facing sides or their ports); an `EffectEngine`'s effect is mapped
+  through `settle` (lines routed, the rules it says it honours checked into `unmet`, groups boxed round members).
+- A `Group` rule may name a built-in engine or the engine itself, unless `compose`'s `available` (the kit's
+  `Diagram.Options.engines`, step 5) offers others. An unknown name falls back to the parent's engine, reported as
+  `unknown-engine` with a replace fix to the nearest name.
+- Who reports what: `pick` reports the settings (an unknown engine at `/layout/engine`, an unknown group engine at
+  `/layout/rules/<i>/engine`, `unhonored` at `/layout/rules/<i>` for each rule the engine does not honour, never
+  Size or Nudge); `compose` reports per level (`unhonored` for a group's own engine, `unknown-engine`, `omitted` for
+  a line from a part to its own group). The kit (step 7) dedupes them by code and `at`.
+- Size is applied before layout by every engine. Nudge is applied after layout by the kit (step 7), so the composer
+  passes it over and never reports it; Track applies Nudge itself. Near is `unhonored` by every engine, no fix.
+- layered: Rank `same` and Align along the flow share a rank; Rank `first` and `last` go to the ends and are unmet
+  for a node with predecessors (first) or successors (last); Align across the flow re-places each layer with the
+  targets' start, centre or end pinned; Order across sets the members' slots after every sweep; Order along adds
+  precedence. Edge `minlen` multiplies the rank span; a label rides the middle dummy and halves the rank unit (s0).
+- Pins along the flow are exact in TB and LR; in BT and RL they follow s0 (internal v = -y). A pin the layer
+  before does not allow (against the flow) is unmet rather than breaking the ranks.
+- The composed placement is shifted to non-negative coordinates, its extent taking in labels. `withRoutes` routes
+  with the nodes' own sizes (no Size rules), as s0.
+- grid checks Align into `unmet` without enforcing it, and sizes each column by its widest part and each row by its
+  tallest, so a nested group widens its own column only (uniform cells grew the nested stress graph 12 groups deep
+  to 5e7 px). manual and rail do not report Align.
+- `quality` counts a crossing at a sample point once (a half-open test); s0's open interval missed a symmetric X.
+- Allocation: per-run engine and composer code uses index loops, no tuple destructuring and no closures per element.
+  Node's heap reading (`bun bench/measure.ts`, below) showed V8 allocating for destructuring and for-of in that code;
+  removing them took Layout.layered from 1.175 / 2.370 / 8.420 to 0.278 / 1.354 / 3.371 MB per layout at 20 / 50 /
+  200 nodes, with identical placements.
+- The obstacle grid (128 px cells) keeps a box over more than 64 cells aside, scanned by every query, so a huge
+  drawing cannot fill it.
+- `tree`, `radial` and `stress` are declared but not exported until steps 8d, 8e and 8f (FRICTION).
+- `Diagram.Options.engines` stays `ReadonlyArray<Layout.Engine>`; API.md declares `Engine | EffectEngine`, which
+  step 5 takes with `Diagram.draw`.
+- Track: `names` defaults to the ids as given (a selector's `ids`); Order without `by` reorders lines on both axes
+  and is unmet when it reorders none; Gap reads `from` and `to` through `names`; Nudge moves a line with the items
+  on it, and an item that is no line by itself; each rule keeps its index in `rules`. Track sits at 1,488 of 1,500 B.
+- Scale: at most ten automatic ticks (d3's count); a narrower room takes a coarser step first (the count times 0.7,
+  up to 8 tries), then every kth. Calendar steps come from plain day arithmetic (`internal/time.ts`, Hinnant's
+  civil-from-days, checked against Date over 200,000 random times): no Date in the package.
+- bench: the layout measure reads node MB per layout (BUDGETS `time.allocMB`) in one node process on full runs,
+  r5's window reading as the hot draw row has it; node runs there as the measured consumer runtime allocMB names.
+- The probe's layout measure sizes labels with `Testing.fixedMeasure` until step 3's `Text.measure` lands, so this
+  step's layout times and MB are measured that way; they are re-measured once `Text.measure` exists.
+
 ## Step 6: Read
 
 - Effect 4.2.0: `effect/encoding/Yaml` exports `parse`, `parseAll`, `stringify` and `stringifyAll`; `parse` returns

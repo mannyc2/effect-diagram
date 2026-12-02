@@ -1083,6 +1083,14 @@ const runProbeMeasure = async (
 const nodeSourceFlags = (): ReadonlyArray<string> =>
   (config.first?.runs ?? []).find((run) => run.runtime === "node" && run.from === "source")?.flags ?? []
 
+/** BUDGETS `time`: the layout timed on bun; full runs also read what one layout allocates (node, BUDGETS allocMB). */
+const measureLayout = async () => {
+  const timed: any = await runProbeMeasure("layout")
+  if (quick || timed.status !== "ok") return timed
+  const node: any = await runProbeMeasure("layout", { runtime: "node", alloc: true })
+  return { ...timed, alloc: node.status === "ok" ? node.alloc : { status: node.status, tail: node.tail } }
+}
+
 /** r5's hot paths, each in its own process: on bun, and (full runs, unless the config says not) on node. */
 const measureHot = async () => {
   if (probeFile === undefined) return { status: "unsupported", reason: "no probe given" }
@@ -1272,7 +1280,7 @@ const MEASURES: Record<MeasureName, () => Promise<any>> = {
   examples: measureExamples,
   exports: measureExports,
   bytes: measureBytes,
-  layout: () => runProbeMeasure("layout"),
+  layout: () => measureLayout(),
   drag: () => runProbeMeasure("drag"),
   typeDraw: () => runProbeMeasure("typeDraw"),
   elements: () => runProbeMeasure("elements"),

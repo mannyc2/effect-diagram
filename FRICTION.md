@@ -180,4 +180,24 @@ Budgets risen: bytes `./Mermaid` and `./Data` (step 6).
   The module doc of testing/index.ts takes the declared `corpus` bullet, and its step paragraph now reads "Step 2
   builds the first three, `arbitrary` and the fixed measure, and step 6 `corpus` and the line form's round trip in
   `laws`".
+
+## 2026-12-02: Layout.Graph.form, the form being drawn; tree, radial and stress wait for their steps
+
+- Step and commit: 4, 8f539d90
+- Why: `Pin` declares `form` (a pin for one form only), but `Graph` named no form, so no engine could tell which
+  pins apply. The composer leaves out a Pin whose `form` differs from `graph.form` (test/Layout.test.ts, "applies
+  a pin with a form only in that form"). `tree`, `radial` and `stress` are declared in Layout but built by steps
+  8d, 8e and 8f, so step 4 exports 24 of Layout's 27 declared names; no signature changes.
+- Declaration diff:
+
+  ```diff
+   // Layout.ts
+   export interface Graph {
+     ...
+     /** Where parts sat before this edit: engines start from it, so an edit moves only what it must. */
+     readonly previous?: ReadonlyMap<string, { readonly x: number; readonly y: number }> | undefined
+  +  /** The form being drawn (`Fit`): a `Pin` with another `form` is left out. */
+  +  readonly form?: string | undefined
+   }
+  ```
 - API.md: to regenerate at merge by `python3 -I research/tools/api_md.py research/synthesis plan/API.md` (the lead)

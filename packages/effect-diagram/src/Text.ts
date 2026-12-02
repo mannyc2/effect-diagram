@@ -6,14 +6,19 @@
  * only prepares a `Measure` (loading tables, or a canvas in a browser for fonts without a file); that is the
  * single place measuring touches Effect.
  *
- * Step 2 builds the measuring contract that drawings and `testing.fixedMeasure` share; step 3 (Paint) adds the
- * font tables, the default face, wrapping and the layers.
+ * The font travels: every font a scene uses names its file (`src`), the SVG writer links it with `@font-face` or
+ * embeds font data the page imports itself (a `FontFace`, such as `effect-diagram/fonts/geist`), and each text line
+ * carries `textLength`, so a page without the font still fits the words in the measured width. Reading font files
+ * from disk is `FontFiles`, outside the barrel.
  *
  * @since 1.0.0
  */
 import * as Context from "effect/Context"
-import type * as Effect from "effect/Effect"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as Schema from "effect/Schema"
+import { geist } from "./fonts/geist.ts"
+import * as Plain from "./internal/text.ts"
 
 /** A font: family, size in px, weight, style, line height as a multiple of size, and its file. */
 export interface Font {
@@ -24,6 +29,19 @@ export interface Font {
   readonly lineHeight?: number | undefined
   /** The font file as a URL or data URL; writers emit `@font-face` from it so the drawn font is the measured one. */
   readonly src?: string | undefined
+}
+
+/**
+ * A font file as data, for the plain `Svg.write` to embed with `@font-face`. A page imports it itself
+ * (`effect-diagram/fonts/geist`), so only pages that embed pay for its bytes.
+ */
+export interface FontFace {
+  readonly family: string
+  /** One weight, or a variable font's range. */
+  readonly weight: number | readonly [min: number, max: number]
+  readonly style: "normal" | "italic"
+  /** The file as a data URL: `data:font/woff2;base64,...`. */
+  readonly src: string
 }
 
 /** One label to measure: wrapped at `maxWidth`, cut to `maxLines` with an ellipsis (reported as `overflow`). */
@@ -50,13 +68,85 @@ export interface Measure {
   (run: Run): Box
 }
 
+/** Advance widths and kerning for one face, read from its tables. */
+export interface Table {
+  readonly unitsPerEm: number
+  readonly ascent: number
+  readonly descent: number
+  /** At `weight` when the face has a table per weight (labels are set at 500, titles at 600). */
+  readonly advance: (codePoint: number, weight?: number) => number
+  readonly kern: (left: number, right: number) => number
+}
+
 // @effect-diagnostics-next-line schemaClassMissingBrand:off
 export class FontError extends /*#__PURE__*/ Schema.TaggedError<FontError>()("FontError", {
   family: Schema.String,
   reason: Schema.String
 }) {}
 
+/** Font files and their tables. */
+export class Fonts extends /*#__PURE__*/ Context.Service<Fonts, {
+  readonly table: (font: Font) => Effect.Effect<Table, FontError>
+  /** The font with its file inlined as a data URL, for self-contained SVG and PNG. */
+  readonly inline: (font: Font) => Effect.Effect<Font, FontError>
+}>()("effect-diagram/Fonts") {}
+
 /** Prepares a `Measure` for the fonts a draw will use. */
 export class TextMetrics extends /*#__PURE__*/ Context.Service<TextMetrics, {
   readonly prepare: (fonts: ReadonlyArray<Font>) => Effect.Effect<Measure, FontError>
 }>()("effect-diagram/TextMetrics") {}
+
+/** The default face's tables, bundled: `measure` below needs no service. */
+export const builtin: Table = Plain.builtin
+
+/** A `Measure` over the bundled default face: what plain callers (`Diagram.drawSync`) use. */
+export const measure: Measure = Plain.measure
+
+/** A `Measure` from tables by family; unknown families fall back to the default face's widths. */
+export const fromTables: (tables: ReadonlyMap<string, Table>) => Measure = Plain.fromTables
+
+/** Wraps a label at `maxWidth` with any width function; shared by every layer. */
+export const wrap: (run: Run, width: (text: string) => number) => ReadonlyArray<string> = Plain.wrap
+
+/** Measures with tables: plain loops, identical everywhere. */
+export const layerTables: Layer.Layer<TextMetrics, never, Fonts> = /*#__PURE__*/ Layer.effect(
+  TextMetrics,
+  /*#__PURE__*/ Effect.gen(function*() {
+    const fonts = yield* Fonts
+    return TextMetrics.of({
+      prepare: (list) =>
+        Effect.map(
+          Effect.forEach(
+            [...new Map(list.map((font) => [font.family, font])).values()],
+            (font) => Effect.map(fonts.table(font), (table) => [font.family, table] as const),
+            { concurrency: 1 }
+          ),
+          (entries) => Plain.fromTables(new Map(entries))
+        )
+    })
+  })
+)
+
+/** Measures in a browser with a canvas, for fonts the page loaded without a file. */
+export const layerCanvas: Layer.Layer<TextMetrics> = /*#__PURE__*/ Layer.succeed(
+  TextMetrics,
+  /*#__PURE__*/ TextMetrics.of({ prepare: () => Effect.sync(Plain.canvas) })
+)
+
+/** The bundled default face, no files, no network. */
+export const layerFontsBuiltin: Layer.Layer<Fonts> = /*#__PURE__*/ Layer.succeed(
+  Fonts,
+  /*#__PURE__*/ Fonts.of({
+    table: () => Effect.succeed(Plain.builtin),
+    inline: (font) => Effect.succeed(font.src?.startsWith("data:") === true ? font : { ...font, src: geist.src })
+  })
+)
+
+/**
+ * Measures with the bundled default face's tables and needs no `Fonts`, so no font file: what a page that only lays
+ * out provides (a board in a browser), and what server and browser share so their first scenes agree.
+ */
+export const layerBuiltin: Layer.Layer<TextMetrics> = /*#__PURE__*/ Layer.succeed(
+  TextMetrics,
+  /*#__PURE__*/ TextMetrics.of({ prepare: () => Effect.succeed(Plain.measure) })
+)

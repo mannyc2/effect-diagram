@@ -1,23 +1,25 @@
 /**
- * L-effect-main: the package against Effect's main branch, pinned to one commit through pkg.pr.new, from the first
- * day. Swaps effect and @effect/vitest for that commit's builds, reports whether its version is inside the package's
- * peer range (reported, not failed: the range widens when the release lands), then runs the stages of `ready` that
- * depend on Effect: types, tests, laws, gone, pure and bytes.
+ * A manual check: the package against one commit of Effect's main branch, through pkg.pr.new. CI ran it as
+ * L-effect-main until Effect 4.2.0 shipped, its end condition; with the pin at 4.2.0 and one package nothing runs on
+ * two copies of effect, so CI no longer does. Swaps effect and @effect/vitest for that commit's builds, reports
+ * whether its version is inside the package's peer range (reported, not failed), then runs the stages of `ready`
+ * that depend on Effect: types, tests, laws, gone, pure and bytes.
  *
- *   bun bench/effect-main.ts [--sha <commit>] [--in-place] [--keep]
+ *   bun bench/effect-main.ts [--commit <sha>] [--in-place] [--keep]
  *
- * Locally it works in a scratch clone of this commit (shared objects, a copy-on-write node_modules), so the
- * worktree's install is untouched; CI passes --in-place on its own checkout. The pin is s1's commit (b65551a), the
- * only one the spikes ran on; Effect UI's views (step 12) need 9e39a91 or later.
+ * It works in a scratch clone of this commit (shared objects, a copy-on-write node_modules), so the worktree's
+ * install is untouched; --in-place swaps them in the checkout it runs in. The default is 14218bb, main's newest
+ * commit with a pkg.pr.new build when the pin moved to 4.2.0 (2026-12-02); 4.2.0 itself is b16fde2, main's
+ * Version Packages commit.
  */
 import * as fs from "node:fs"
 import * as os from "node:os"
 import * as path from "node:path"
 import { plain, ROOT } from "./lib/workspace.ts"
 
-export const PINNED = "b65551a"
+export const PINNED = "14218bb"
 const argv = process.argv.slice(2)
-const shaAt = argv.indexOf("--sha")
+const shaAt = argv.indexOf("--commit")
 const sha = shaAt >= 0 ? argv[shaAt + 1]! : PINNED
 const inPlace = argv.includes("--in-place")
 const keep = argv.includes("--keep")

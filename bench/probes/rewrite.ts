@@ -7,7 +7,7 @@
  *               Kernel.runSync(Layout.layered.run(graph, spacing)), all inside the timed call
  *   typeDraw    public entries only: Mermaid.read([codec]) (read and check), Diagram.drawSync(codec.diagram), Svg.write
  *   firstDraw   the same, in a fresh process
- *   firstBoard  Board.make on the flowchart fixture, then Effect UI's server render of BoardView (effect-diagram-ui)
+ *   firstBoard  Board.make on the flowchart fixture, then Effect UI's server render of BoardView (effect-diagram/ui)
  *   hot         r5's paths on the new API: parse (Mermaid.read with all 33 codecs), check (Diagram.check), draw
  *               (Diagram.drawSync), paint (Svg.write), textWraps (Text.measure over wraps.json), boardFirstHtml
  *   drawAt      the render audit's drawing: Mermaid.read, then Diagram.drawSync at a width, then Svg.write
@@ -120,24 +120,14 @@ const toFlowchart = (graph: Graph): Any => ({
     })
 })
 
-/** An effect-diagram-ui entry, resolved from the package as a page resolves it; Unsupported until it resolves. */
-const uiEntry = (ctx: Context, name: string): string => {
-  try {
-    return ctx.resolve(`effect-diagram-ui/${name}`)
-  } catch {
-    throw new Unsupported(`effect-diagram-ui/${name} does not resolve yet (step 12)`)
-  }
-}
-
 /** A flowchart's board rendered on the server before it measures its room: Board.make, then BoardView's HTML. */
 const boardHtml = async (ctx: Context): Promise<(model: Any) => string> => {
-  needs(ctx, "./Board", "./types/flowchart")
-  const view = uiEntry(ctx, "BoardView")
+  needs(ctx, "./Board", "./types/flowchart", "./ui")
   const { Effect } = await import(ctx.resolve("effect"))
   const { Html, HtmlServer } = await import(ctx.resolve("effect/ui/html"))
   const Board = await import(ctx.entry("./Board"))
   const { Flowchart } = await import(ctx.entry("./types/flowchart"))
-  const { BoardView } = await import(view)
+  const { BoardView } = await import(ctx.entry("./ui"))
   return (model) =>
     Effect.runSync(
       Effect.scoped(
@@ -166,7 +156,7 @@ const probe: Probe = {
     firstDraw:
       "imports effect-diagram/Mermaid, /Diagram, /Svg and /types/flowchart/mermaid, then reads, draws and writes the flowchart fixture",
     firstBoard:
-      "imports effect, effect/ui/html (Effect UI), effect-diagram/Board and effect-diagram-ui/BoardView; Board.make, then the server render of BoardView",
+      "imports effect, effect/ui/html (Effect UI), effect-diagram/Board and effect-diagram/ui; Board.make, then the server render of BoardView",
     hot:
       "r5's paths on the new API: Mermaid.read with every codec, Diagram.check, Diagram.drawSync, Svg.write, Text.measure over wraps.json, the 200-node board's server render"
   },

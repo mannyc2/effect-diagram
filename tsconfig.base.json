@@ -69,7 +69,7 @@
         "overrides": [
           {
             // Public modules: an export that exposes a less stable type carries the tag itself.
-            "include": ["**/effect-diagram/src/**/*.ts", "**/effect-diagram-ui/src/**/*.ts"],
+            "include": ["**/effect-diagram/src/**/*.ts"],
             "exclude": ["**/src/internal/**/*", "**/src/index.ts"],
             "options": { "diagnosticSeverity": { "apiStabilityLeak": "error" } }
           },
@@ -93,9 +93,25 @@
             }
           },
           {
-            // Effect UI is experimental until it ships; only effect-diagram-ui may import it.
-            "include": ["**/effect-diagram-ui/src/**/*.ts"],
-            "options": { "allowedExperimentalApis": ["@effect/ui", "effect/ui"] }
+            // The views (step 12): Effect 4.2.0 ships Effect UI inside effect, tagged unstable, and only src/ui may
+            // import it (oxlint). This list replaces the core's, so it repeats it and adds effect/ui. The list does not
+            // quiet apiStabilityLeak (tsgo 0.74.1): an export here that exposes an effect/ui type, in a parameter too,
+            // is tagged `@stability unstable` itself, as the declared ui/BoardView.ts and ui/testing.ts are.
+            "include": ["**/effect-diagram/src/ui/**/*.ts"],
+            "options": {
+              "allowedUnstableApis": [
+                "effect/Graph",
+                "effect/Arbitrary",
+                "effect/FileSystem",
+                "effect/Path",
+                "effect/Terminal",
+                "effect/encoding",
+                "effect/cli",
+                "effect/rpc",
+                "effect/ai",
+                "effect/ui"
+              ]
+            }
           },
           {
             // The bins are the only platform code: they provide layers and read the process.

@@ -44,11 +44,10 @@ Then, once, in npm's and GitHub's settings:
 
 ## Peer ranges
 
-- **`effect` is `~4.1.7`:** 4.1's patch releases from the one the package is tested on, and never 4.2. Effect 4 marks
-  some of the modules the package uses as unstable, and a minor release may change them. Widen it in the release
+- **`effect` is `~4.2.0`:** 4.2's patch releases from the one the package is tested on, and never 4.3. Effect 4 marks
+  some of the modules the package uses as unstable, Effect UI (`effect/ui`, behind `effect-diagram/ui`) among them,
+  and a minor release may change them. Widen it in the release
   that is checked against the next minor.
-- **`@effect/ui` is `0.0.0`,** the version Effect UI's snapshots carry until it's on npm. The package is built and
-  tested against the snapshot at commit `d795fa2`, which the README's install line names. Move both together.
 - **`@resvg/resvg-js`, `geist`, `@effect/platform-bun` and `effect-oxlint`** are optional: each is needed only by the
   entry that uses it (the README's table of entries).
 

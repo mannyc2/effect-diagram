@@ -82,6 +82,16 @@ const PLANTS: ReadonlyArray<Plant> = [
     expect: /no-restricted-imports.*Import Effect by subpath/
   },
   {
+    name: "Effect UI imported outside src/ui",
+    stage: "lint",
+    apply: (at) =>
+      write(
+        at("packages/effect-diagram/src/internal/planted.ts"),
+        "import { View } from \"effect/ui\"\n\nexport const planted = View\n"
+      ),
+    expect: /no-restricted-imports.*Only packages\/effect-diagram\/src\/ui imports Effect UI/
+  },
+  {
     name: "dprint violation",
     stage: "lint",
     apply: (at) => write(at("packages/effect-diagram/src/internal/planted.ts"), "export const planted   =  { a:1 };\n"),

@@ -14,9 +14,9 @@ export interface Package {
   readonly json: any
 }
 
-/** The published packages, in the order the gates report them. */
+/** The published package: one, its Effect UI views in src/ui (DECISIONS 1, the lead's default as re-checked 2026-12-02). */
 export const packages = (root = ROOT): ReadonlyArray<Package> =>
-  ["effect-diagram", "effect-diagram-ui"].flatMap((name) => {
+  ["effect-diagram"].flatMap((name) => {
     const dir = path.join(root, "packages", name)
     const file = path.join(dir, "package.json")
     return fs.existsSync(file) ? [{ name, dir, json: JSON.parse(fs.readFileSync(file, "utf8")) }] : []
@@ -39,7 +39,7 @@ const sourceOf = (value: unknown): string | undefined => {
 export interface Entry {
   /** "./Diagram", or "." */
   readonly subpath: string
-  /** The row name in budgets.json: "./Diagram" in effect-diagram, "effect-diagram-ui ./BoardView" in the UI package. */
+  /** The row name in budgets.json: the subpath ("./Diagram", "./ui"), after the package's name in any other package. */
   readonly row: string
   readonly pkg: Package
   /** The source file (absolute), through the source condition. */
@@ -67,12 +67,8 @@ export const entries = (root = ROOT): ReadonlyArray<Entry> =>
 
 export const budgets = (root = ROOT): any => JSON.parse(fs.readFileSync(path.join(root, "bench/budgets.json"), "utf8"))
 
-/** The folders whose code is the package: every published package's src, and the bins. */
-export const SOURCE_DIRS = [
-  "packages/effect-diagram/src",
-  "packages/effect-diagram/bin",
-  "packages/effect-diagram-ui/src"
-] as const
+/** The folders whose code is the package: its src (the views in src/ui too) and its bins. */
+export const SOURCE_DIRS = ["packages/effect-diagram/src", "packages/effect-diagram/bin"] as const
 
 export const git = (args: ReadonlyArray<string>, cwd = ROOT): string => {
   const run = Bun.spawnSync(["git", ...args], { cwd, stdout: "pipe", stderr: "pipe" })

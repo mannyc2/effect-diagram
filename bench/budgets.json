@@ -264,7 +264,8 @@
    "./Agent": "the agent surface, served by the bins and the docs app",
    "./FontFiles": "reads font files with FileSystem, which no page can",
    "./Png": "the WASM rasterizer, loaded by the bins",
-   "./testing": "what a test checks a diagram with; no page that ships loads it"
+   "./testing": "what a test checks a diagram with; no page that ships loads it",
+   "./ui/testing": "what a test drives a board with; no page that ships loads it"
   },
   "fontModule": {
    "file": "src/fonts/geist.ts",
@@ -1198,13 +1199,13 @@
     "headroom": 0.1,
     "fixture": "bench/fixtures/charts-mermaid.ts"
    },
-   "effect-diagram-ui ./BoardView": {
+   "./ui": {
     "budget": 4700,
     "kind": "measured",
     "measured": 4185,
     "from": "s1 RESULTS section 2 at 89f5479e (Effect and Effect UI external; 4,184 at c779a299)",
     "headroom": 0.1,
-    "fixture": "ui/BoardView.ts"
+    "fixture": "src/ui/BoardView.ts"
    },
    "flowchart page, draw only": {
     "budget": 53100,

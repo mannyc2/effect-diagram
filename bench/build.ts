@@ -3,7 +3,7 @@
  * `./x.ts` imports the declarations keep rewritten to `./x.js`, as tsc does in the JavaScript (today's
  * scripts/rewrite-dts.ts).
  *
- *   bun bench/build.ts [effect-diagram | effect-diagram-ui]...     (default: every package with a build config)
+ *   bun bench/build.ts [effect-diagram]     (default: every package with a build config)
  */
 import * as fs from "node:fs"
 import * as path from "node:path"

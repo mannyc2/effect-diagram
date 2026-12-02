@@ -560,3 +560,14 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
 - The kit gained the section helpers timeline and journey share: `section` (the `section` line, slug ids),
   `inSection`, `sectioned` (a writer's sections where they start), `brs` and `cleaner` (`<br>` in and out, and
   what Mermaid cannot hold reported lossy), `runs` (neighbouring items in one section) and `unused`.
+- Kanban (257 of its 260 row): every law, the corpus law 3 of 3, and the same board as today's reader on 3 of 3
+  (`parity-kanban.ts`: columns by name, each card with its column, ticket, assignee and priority). The model is flat:
+  `columns` and `cards` in order, each card naming its column. By intent an id used twice is numbered (#2's second
+  `id3` is `id3-2`), where today's reader keeps both under one id; a node with no id keeps none (a card) or takes a
+  slug of its words (a column, which cards name); `icon`, `shape`, `::icon` and `:::class` are lossy. Every column
+  is 12 em (the room's width in the narrow form, down the page); a word wider than a column is broken with a hyphen
+  by the text service and reported `wrapped` at the card's name (info). Under `Testing.fixedText()`, which wraps
+  only at spaces, nothing is broken, so the test draws with the builtin metrics. The ticket, assignee and priority
+  share a line under the words, or take a line each, so a name is not broken at its dot (the audit counted
+  `K.Sveidqvist` lost); a stripe at the card's left is danger for a high priority and the accent for a low one.
+  The audit is clean at 390, 768 and 1440.

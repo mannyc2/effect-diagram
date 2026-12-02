@@ -7,6 +7,8 @@
   "bench/fixtures/gitgraph-mermaid.ts": "9f958832f3a98683",
   "bench/fixtures/journey-draw.ts": "3f1e83fc916d7507",
   "bench/fixtures/journey-mermaid.ts": "4ebf40bc3ba4d173",
+  "bench/fixtures/kanban-draw.ts": "87b9ae0fa28d48eb",
+  "bench/fixtures/kanban-mermaid.ts": "bd4b78d8a9e6e506",
   "bench/fixtures/timeline-draw.ts": "e9a847387d3489f7",
   "bench/fixtures/timeline-mermaid.ts": "17e81f81bb2bc125",
   "bench/fixtures/sequence-draw.ts": "69b51373592360f7",

@@ -128,6 +128,14 @@ dist/types/journey/mermaid.d.ts
 dist/types/journey/mermaid.js
 dist/types/journey/model.d.ts
 dist/types/journey/model.js
+dist/types/kanban/draw.d.ts
+dist/types/kanban/draw.js
+dist/types/kanban/index.d.ts
+dist/types/kanban/index.js
+dist/types/kanban/mermaid.d.ts
+dist/types/kanban/mermaid.js
+dist/types/kanban/model.d.ts
+dist/types/kanban/model.js
 dist/types/sequence/check.d.ts
 dist/types/sequence/check.js
 dist/types/sequence/draw.d.ts

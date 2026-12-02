@@ -215,6 +215,26 @@
       "types": "./dist/types/journey/model.d.ts",
       "default": "./dist/types/journey/model.js"
     },
+    "./types/kanban": {
+      "@effect-diagram/source": "./src/types/kanban/index.ts",
+      "types": "./dist/types/kanban/index.d.ts",
+      "default": "./dist/types/kanban/index.js"
+    },
+    "./types/kanban/draw": {
+      "@effect-diagram/source": "./src/types/kanban/draw.ts",
+      "types": "./dist/types/kanban/draw.d.ts",
+      "default": "./dist/types/kanban/draw.js"
+    },
+    "./types/kanban/mermaid": {
+      "@effect-diagram/source": "./src/types/kanban/mermaid.ts",
+      "types": "./dist/types/kanban/mermaid.d.ts",
+      "default": "./dist/types/kanban/mermaid.js"
+    },
+    "./types/kanban/model": {
+      "@effect-diagram/source": "./src/types/kanban/model.ts",
+      "types": "./dist/types/kanban/model.d.ts",
+      "default": "./dist/types/kanban/model.js"
+    },
     "./types/timeline": {
       "@effect-diagram/source": "./src/types/timeline/index.ts",
       "types": "./dist/types/timeline/index.d.ts",

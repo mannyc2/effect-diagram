@@ -9,6 +9,10 @@ const codes = /*#__PURE__*/ Array.from(G.chars, (c) => c.codePointAt(0) ?? 0)
 const weights = [G.w400, G.w500, G.w600] as const
 const tables = /*#__PURE__*/ weights.map((w) => new Map(codes.map((cp, i) => [cp, w[i] ?? 0])))
 const slot = (weight: number) => (weight <= 450 ? 0 : weight <= 550 ? 1 : 2)
+/** ASCII advances per weight, read by index: labels are mostly ASCII, and a Map lookup per character dominates. */
+const ascii = /*#__PURE__*/ tables.map((t) =>
+  Float64Array.from({ length: 128 }, (_, cp) => t.get(cp) ?? t.get(110) ?? 0)
+)
 
 /** The bundled default face (the Geist subset), at 400, 500 and 600. A glyph it lacks is 1 em past U+1100, else "n". */
 export const builtin: Text.Table = {
@@ -25,6 +29,16 @@ export const builtin: Text.Table = {
 /** A string's width in px at a size and weight, from a table. */
 export const widthOf = (table: Text.Table, text: string, size: number, weight: number): number => {
   let units = 0
+  const fast = table === builtin ? ascii[slot(weight)] : undefined
+  if (fast !== undefined) {
+    for (let i = 0; i < text.length; i++) {
+      const c = text.charCodeAt(i)
+      const cp = c < 128 ? c : text.codePointAt(i) ?? c
+      units += cp < 128 ? fast[cp] ?? 0 : builtin.advance(cp, weight)
+      if (cp > 0xffff) i++
+    }
+    return (units * size) / table.unitsPerEm
+  }
   let left = -1
   for (const ch of text) {
     const cp = ch.codePointAt(0) ?? 0

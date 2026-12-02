@@ -181,6 +181,9 @@ named that way; it is not the user's pick.
   foreground moves in lightness (lines first, then words) until `audit` passes; `textOnAccent` is the better of
   white and black. `name` defaults to "derived".
 - `tint` is cached per look and colour; a colour's own alpha below 1 is its starting strength, else 0.3.
+- `Text.measure` reads ASCII advances from an array per weight and the rest from the tables (`hot` textWraps on bun
+  3.10 -> 1.99 ms, node 3.34 -> 3.33 ms, by `bun bench/measure.ts --worktree . --probe bench/probes/rewrite.ts --only hot`,
+  load 2.4); widths are unchanged over the 4,402 wraps at three weights.
 - `Look.schema` takes an explicit `undefined` where the interface allows one (`dark` in print and mermaid);
   override fields inside a part stay optional keys, as `Partial` has them.
 - Scene lint: duplicate mark ids are errors; a mark more than 1 px outside the scene is `wrong-value` (warning); a

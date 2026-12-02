@@ -149,3 +149,54 @@ named that way; it is not the user's pick.
 - PLAN's step-2 target "heap steady ≤ 100 kB per 1000 diagrams" is measured once its workload can run: the probe's
   three heap workloads (diagrams, measures, drags) are built on Board sessions, so step 10's gate measures all three
   against BUDGETS `heap`. No model-only proxy row is added before then (the lead's choice).
+
+## Step 3: Paint
+
+- Fonts: looks name `Geist ED` with no `src`; its data (the Geist subset, weights 400 to 600, the characters the
+  library draws) reaches a page only through `effect-diagram/fonts/geist`. `Svg.write` links a font whose `src` is a
+  URL and inlines nothing unless given faces; `writeWithFonts` inlines each family once with the weights drawn.
+- `--ed-face` is the first text mark's family; text in another family carries an inline `font-family`. The fallback
+  stacks are `system-ui, sans-serif`, and `ui-monospace, monospace` for a family named mono, code or courier.
+- Svg classes: a token's rule names only its variable (FRICTION, the Svg module doc); a literal colour's class is
+  `ed-f`/`ed-s` and a hash of its rule; a value outside `[\w#%(),./ +-]` gets no class and no variable.
+- Svg ids: every character outside `[A-Za-z0-9.-]` (classes: `[A-Za-z0-9-]`) becomes `_<hex>_`, so distinct mark
+  ids stay distinct; the default `idPrefix` is `ed` and a hash of the written drawing; a given prefix is escaped too.
+- Svg text: characters XML 1.0 forbids are dropped and `& < > "` written as numeric references. `stroke-linejoin:
+  round` and the halo's `paint-order: stroke` live in the rule every drawing shares, not on each element. A cubic
+  whose handles lie on its chord is written as `L`.
+- Not drawn by Svg yet: an `Icon` is its `name` as text in `text2` until an icon set lands; `Paint.head` and `tail`
+  (the kits draw line ends, step 5); `Look.sketch` strokes (step 5).
+- `toCss`'s prefix is the selector the properties go on (default `.ed-root`). `responsive` names each range's class
+  by a hash of its container query; the first range is open below (max-width only); a given `idPrefix` becomes
+  `<prefix><i>-` per drawing.
+- Looks: `print` tells series apart by tone (eight greys) and hatching (`sketch.fill: "hachure"`, roughness 0);
+  `mermaid` is light only, with Okabe-Ito categories and diamonds as rhombi; `contrast` has no tints (they are the
+  canvas) and lines a step heavier; every look's `readingWidth` is 816. Shapes keep s2's `!` prefix for an outline
+  that is stroked and never filled.
+- Audit: series closer than 0.05 in OKLab are too close (r11's dark pair is 0.0596 apart); the text floor is an
+  absolute 11 px, and a `minText` under it gets a fix to 12; an unknown colour gets a fix to the nearest token by
+  name; problems only a type's refinement has are reported, fixes included, under `/types/<type>`.
+- `derive`: neutrals at fixed OKLCH lightness steps from the canvas, tinted toward the accent; eight categorical hues
+  45° apart at L 0.62 (0.74 on a dark canvas), C 0.14; the dark palette over L 0.18; then each failing pair's
+  foreground moves in lightness (lines first, then words) until `audit` passes; `textOnAccent` is the better of
+  white and black. `name` defaults to "derived".
+- `tint` is cached per look and colour; a colour's own alpha below 1 is its starting strength, else 0.3.
+- `Look.schema` takes an explicit `undefined` where the interface allows one (`dark` in print and mermaid);
+  override fields inside a part stay optional keys, as `Partial` has them.
+- Scene lint: duplicate mark ids are errors; a mark more than 1 px outside the scene is `wrong-value` (warning); a
+  node or handle mark with a part under 24 px at `fit.scale` is `small-target` (info); text over a line counts only
+  where no filled shape drawn after the line covers the text's centre; contrast is checked in each scheme the palette
+  has, against the topmost filled shape under the text's centre, else `canvas`.
+- `Scene.empty` sets `smallestText` 0 and engine "none"; `Scene.schema` numbers take non-finite values (lint reports
+  them); `fit.given` decodes a missing key as undefined.
+- `Scene.hit`: shapes within `slop`, open paths within `slop + 2`, decorations and marks with no part skipped; the
+  grid is 64 px cells built once per scene, and a box over 1,024 cells goes in one wide bucket. Rect corners are
+  cubics (K 0.5523); flattening follows Wang's bound, at most 256 points a segment; arc length samples 16 points a
+  segment.
+- testing: `drawTotal`'s look is now `Look.standard` (was `{ name: "standard" }`); `contrast(look)` tints the 148
+  CSS colour names; `laws` runs it on `options.look`, else standard.
+- New page row "scene page, draw only" at 5,700 B (measured 5,112 + 10%; not a raise): bench/fixtures/scene-page.ts.
+- Bun keeps a module-level object spread, a `.annotate()` chain after a marked call, and a member read of a marked
+  call's result; the PURE gate passes all three. The derived looks, `Look.Style`, `Look.Rule` and the look codecs
+  are built in marked functions for it. `Part.Select` and `Problem.Span`/`Problem.Problem` keep such a chain: a page
+  that imports them keeps their Schema (the scene page does not).

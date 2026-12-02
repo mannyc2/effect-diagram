@@ -420,9 +420,10 @@
     "file": "src/Scale.ts"
    },
    "./Scene": {
-    "budget": 3300,
+    "budget": 9600,
     "kind": "measured",
-    "measured": 2963,
+    "measured": 8676,
+    "raised": "FRICTION.md, 2026-12-02: ./Scene, 3,300 -> 9,600 (step 3 measured the declared module: 27 functions and the schema; the spikes measured 13 functions and no schema)",
     "from": "s0-core 2,783, s3-gantt 2,783, s2-sequence 2,788, s4-charts-morph 2,907, s1-board-drag 2,963 (at 89f5479e)",
     "headroom": 0.1,
     "file": "src/Scene.ts"

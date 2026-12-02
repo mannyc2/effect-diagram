@@ -260,7 +260,7 @@ Budgets risen: bytes `./Mermaid` and `./Data` (step 6); bytes `./Scene` and `.` 
 
 ## 2026-12-02: bytes ., 73,100 -> 82,500
 
-- Step and commit: 3, the commit that adds this entry, after merging rewrite at 3b8a5ce6 (steps 4 and 6)
+- Step and commit: 3, 264868ef, after merging rewrite at 3b8a5ce6 (steps 4 and 6)
 - Measurement: 74,957 B gzip, by `bun bench/gates/bytes.ts` (load 1.75); 45,076 B on lane/3-paint before the merge
 - Cause: the barrel holds every module, so it rises with each row that rose: `./Scene` by 5,713 B over the figure its
   row came from (the entry above), `./Data` and `./Mermaid` by 2,500 and 700 B of budget (step 6's entries). The

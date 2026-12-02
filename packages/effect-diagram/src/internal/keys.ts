@@ -75,15 +75,9 @@ export const pointer = (parts: ReadonlyArray<string | number>): string =>
   parts.map((p) => "/" + escape(String(p))).join("")
 
 /**
- * An element's token in a pointer: its key when no other element shares it (an id, `from->to`, `#index`), else its
- * index. Ids win when a pointer resolves, so a written index could name a part whose id is that number; a key cannot.
+ * Every element's token in a pointer: its key where that names it (the first of equal keys), else its index. Ids win
+ * when a pointer resolves, so a written index could name a part whose id is that number; a key cannot.
  */
-export const token = (keys: ReadonlyArray<string>, i: number): string | number => {
-  const key = keys[i]
-  return key !== undefined && keys.indexOf(key) === i ? key : i
-}
-
-/** Every element's token at once, in one pass (`token` scans for each). */
 export const tokensOf = (keys: ReadonlyArray<string>): Array<string | number> => {
   const first = new Map<string, number>()
   keys.forEach((k, i) => first.has(k) || first.set(k, i))
@@ -92,17 +86,25 @@ export const tokensOf = (keys: ReadonlyArray<string>): Array<string | number> =>
 
 /**
  * An index path as the pointer that names the same place in `doc`: a collection element's index becomes its token,
- * and an `add` at the end becomes `-`. Patches written this way survive ids that are numbers.
+ * and an `add` at the end becomes `-`. Patches written this way survive ids that are numbers, and problems point
+ * this way. `memo` keeps each collection's tokens across calls on one document.
  */
-export const tokenPath = (colls: ReadonlyArray<Coll>, doc: unknown, path: Path, add = false): string => {
-  const [head, index, ...rest] = path
+export const tokenPath = (
+  colls: ReadonlyArray<Coll>,
+  doc: unknown,
+  path: ReadonlyArray<PropertyKey>,
+  add = false,
+  memo?: Map<unknown, Path>
+): string => {
+  const parts = path.map((p) => (typeof p === "number" ? p : String(p)))
+  const [head, index, ...rest] = parts
   const coll = colls.find((c) => c.key === head)
-  const elements = isRec(doc) && typeof head === "string" ? doc[head] : undefined
-  if (typeof head !== "string" || typeof index !== "number" || coll === undefined || !Array.isArray(elements)) {
-    return pointer(path)
-  }
-  if (add && rest.length === 0 && index >= elements.length) return pointer([head, "-"])
-  return pointer([head, token(keysOf(elements, coll), index), ...rest])
+  const elements = isRec(doc) ? doc[String(head)] : undefined
+  if (coll === undefined || typeof index !== "number" || !Array.isArray(elements)) return pointer(parts)
+  if (add && rest.length === 0 && index >= elements.length) return pointer([coll.key, "-"])
+  const tokens = memo?.get(elements) ?? tokensOf(keysOf(elements, coll))
+  memo?.set(elements, tokens)
+  return pointer([coll.key, tokens[index] ?? index, ...rest])
 }
 
 /**
@@ -110,11 +112,9 @@ export const tokenPath = (colls: ReadonlyArray<Coll>, doc: unknown, path: Path, 
  * that is no key is an index. A path outside the collections is returned as it is; undefined when a part is missing.
  */
 export const resolvePath = (colls: ReadonlyArray<Coll>, doc: unknown, path: string): string | undefined => {
-  const [head, token, ...rest] = tokens(path)
-  const coll = colls.find((c) => c.key === head)
-  const elements = isRec(doc) && head !== undefined ? doc[head] : undefined
-  if (head === undefined || token === undefined || coll === undefined || !Array.isArray(elements)) return path
-  const i = keysOf(elements, coll).indexOf(token)
+  const [head = "", token, ...rest] = tokens(path)
+  if (token === undefined || !colls.some((c) => c.key === head)) return path
+  const i = indexOf(colls, doc, head, token)
   if (i >= 0) return pointer([head, i, ...rest])
   return token === "-" || /^\d+$/.test(token) ? path : undefined
 }
@@ -217,10 +217,8 @@ export const picks = (selector: Selector, type: string, collection: string, key:
 export const selectIn = (model: unknown, colls: ReadonlyArray<Coll>, selector: Selector, type: string) => {
   const out: Array<{ readonly collection: string; readonly id: string }> = []
   for (const coll of colls) {
-    const elements = isRec(model) ? model[coll.key] : undefined
-    if (!Array.isArray(elements)) continue
-    const keys = keysOf(elements, coll)
-    keys.forEach((key, i) =>
+    const elements = elementsOf(model, coll.key)
+    keysOf(elements, coll).forEach((key, i) =>
       picks(selector, type, coll.key, key, elements[i]) && out.push({ collection: coll.key, id: key })
     )
   }

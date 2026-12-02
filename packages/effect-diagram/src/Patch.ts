@@ -106,19 +106,13 @@ const fields = (base: Keys.Path, a: Keys.Rec, b: Keys.Rec, w: Writer): void => {
   }
 }
 
-/**
- * The patch from `before` to `after`; collection elements are matched by id (`TextDiff` over their keys), so a
- * reorder is a few operations. Each path names its element by key as the document stands when it applies.
- */
-export const diff = <M, E>(diagram: Diagram.Diagram<M, E>) => (before: M, after: M): Patch => {
-  const a = encode(diagram, before)
-  const b = encode(diagram, after)
+/** The patch from one encoded document to another: elements matched by key, nested records field by field. */
+const between = (colls: ReadonlyArray<Keys.Coll>, a: unknown, b: unknown): Patch => {
   if (!Keys.isRec(a) || !Keys.isRec(b)) {
     return Keys.same(a, b)
       ? []
       : [{ op: "replace", path: "", value: Keys.toJson(b) }]
   }
-  const colls = collsOf(diagram)
   const w = Plain.writer(colls, a)
   const rest: Record<string, unknown> = { ...b }
   for (const coll of colls) {
@@ -144,40 +138,19 @@ export const diff = <M, E>(diagram: Diagram.Diagram<M, E>) => (before: M, after:
   return w.out
 }
 
-/** A resolved pointer's tokens, with a collection element's index as a number so `tokenPath` can name it. */
-const indexed = (colls: ReadonlyArray<Keys.Coll>, path: string): Array<string | number> => {
-  const t: Array<string | number> = Keys.tokens(path)
-  const [head, index] = t
-  if (colls.some((c) => c.key === head) && typeof index === "string" && /^\d+$/.test(index)) t[1] = Number(index)
-  return t
-}
+/**
+ * The patch from `before` to `after`; collection elements are matched by id (`TextDiff` over their keys), so a
+ * reorder is a few operations. Each path names its element by key as the document stands when it applies.
+ */
+export const diff = <M, E>(diagram: Diagram.Diagram<M, E>) => (before: M, after: M): Patch =>
+  between(collsOf(diagram), encode(diagram, before), encode(diagram, after))
 
-/** The patch that undoes `patch` when it was applied to `before`. */
+/** The patch that undoes `patch` when it was applied to `before`: the diff back from what it leaves. */
 export const invert = <M, E>(diagram: Diagram.Diagram<M, E>) => (before: M, patch: Patch): Patch => {
   const colls = collsOf(diagram)
-  let doc = encode(diagram, before)
-  const out: Array<Operation> = []
-  for (const op of patch) {
-    const path = Keys.resolvePath(colls, doc, op.path)
-    const next = path === undefined ? undefined : Plain.apply(colls, doc, [op])
-    if (path === undefined || next === undefined || !("doc" in next)) break
-    // Each inverse applies to the document this operation leaves, so its tokens are taken there.
-    const there = (p: Keys.Path, add = false) => Keys.tokenPath(colls, next.doc, p, add)
-    const t = indexed(colls, path)
-    const parent = Keys.valueAt(doc, t.slice(0, -1))
-    const last = t.at(-1)
-    const old = last === undefined ? doc : Keys.valueAt(parent, [last])
-    const had = last === undefined ||
-      (Array.isArray(parent)
-        ? last !== "-" && Number(last) < parent.length
-        : Keys.isRec(parent) && String(last) in parent)
-    if (op.op === "add" && Array.isArray(parent)) {
-      out.push({ op: "remove", path: there([...t.slice(0, -1), last === "-" ? parent.length : Number(last)]) })
-    } else if (op.op === "remove") out.push({ op: "add", path: there(t, true), value: Keys.toJson(old) })
-    else out.push(had ? { op: "replace", path: there(t), value: Keys.toJson(old) } : { op: "remove", path: there(t) })
-    doc = next.doc
-  }
-  return out.reverse()
+  const doc = encode(diagram, before)
+  const r = Plain.apply(colls, doc, patch)
+  return "doc" in r ? between(colls, r.doc, doc) : []
 }
 
 /** Renames a part and every reference to it, found through the catalog. */

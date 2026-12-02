@@ -296,11 +296,9 @@ export const at = <M, E, K extends Collections<M>>(
  * `at` in a problem and every path in a patch may use either form; ids win where a part has one.
  */
 export const toIdPointer = <M, E>(diagram: Diagram.Diagram<M, E>) => (model: M, pointer: string): string => {
-  const [head, token, ...rest] = Keys.tokens(pointer)
+  const [head = "", token = "", ...rest] = Keys.tokens(pointer)
   const coll = Keys.collsOf(catalog(diagram)).find((c) => c.key === head)
-  const elements = Keys.isRec(model) && head !== undefined ? model[head] : undefined
-  if (head === undefined || token === undefined || coll === undefined || !Array.isArray(elements)) return pointer
-  const keys = Keys.keysOf(elements, coll)
+  const keys = coll === undefined ? [] : Keys.keysOf(Keys.elementsOf(model, head), coll)
   const k = /^\d+$/.test(token) && !keys.includes(token) ? keys[Number(token)] : undefined
   return k === undefined ? pointer : Keys.pointer([head, k, ...rest])
 }

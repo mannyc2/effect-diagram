@@ -23,26 +23,7 @@ const isPatch = /*#__PURE__*/ Schema.is(PlainPatch.Patch)
 const isStrings = (u: unknown): u is ReadonlyArray<string> => Array.isArray(u) && u.every((x) => typeof x === "string")
 
 /** Tokens by collection array, for one pass over a document that does not change meanwhile. */
-type Memo = Map<unknown, ReadonlyArray<string | number>>
-
-/** A path as a pointer, with a collection element's index replaced by its token against the raw input. */
-const idPointer = (
-  colls: ReadonlyArray<Keys.Coll>,
-  doc: unknown,
-  path: ReadonlyArray<PropertyKey>,
-  memo?: Memo
-): string => {
-  const parts: Array<string | number> = path.map((p) => typeof p === "number" ? p : String(p))
-  const [head, index] = parts
-  const coll = colls.find((c) => c.key === head)
-  const elements = Keys.isRec(doc) ? doc[String(head)] : undefined
-  if (coll !== undefined && Array.isArray(elements) && typeof index === "number") {
-    const tokens = memo?.get(elements) ?? Keys.tokensOf(Keys.keysOf(elements, coll))
-    memo?.set(elements, tokens)
-    parts[1] = tokens[index] ?? index
-  }
-  return Keys.pointer(parts)
-}
+type Memo = Map<unknown, Path>
 
 /** A literal's value, or every member's when a union is all literals; undefined otherwise. */
 const literals = (ast: SchemaAST.AST): ReadonlyArray<unknown> | undefined => {
@@ -112,7 +93,7 @@ const fromIssue = (
   out: Array<Problem.Problem>,
   memo: Memo = new Map()
 ): void => {
-  const at = () => idPointer(colls, doc, path, memo)
+  const at = () => Keys.tokenPath(colls, doc, path, false, memo)
   switch (issue._tag) {
     case "Pointer":
       return fromIssue(issue.issue, [...path, ...issue.path], doc, colls, out, memo)
@@ -131,7 +112,9 @@ const fromIssue = (
         )
         return Result.isFailure(r) ? fromIssue(r.failure.issue, path, doc, colls, out, memo) : undefined
       }
-      if (m !== undefined) return void out.push(choice(idPointer(colls, doc, [...path, m.key], memo), m.got, m.choices))
+      if (m !== undefined) {
+        return void out.push(choice(Keys.tokenPath(colls, doc, [...path, m.key], false, memo), m.got, m.choices))
+      }
       const [only, ...others] = issue.issues
       if (only !== undefined && others.length === 0) return fromIssue(only, path, doc, colls, out, memo)
       return void out.push(error("wrong-value", at(), `matches none of the ${issue.ast.types.length} kinds here`))

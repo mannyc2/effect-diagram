@@ -75,7 +75,9 @@ interface Catalog {
 const catalog: (schema: Schema.Top) => Catalog;
 
 // @public
-const check: <M, E>(self: Diagram_4<M, E>) => (input: unknown, options?: Budget_2) => Result.Result<M, Problem_2.DiagramError>;
+const check: <M, E>(self: Diagram_4<M, E>) => (input: unknown, options?: {
+    readonly budget?: Partial<Kernel_2.Limits> | undefined;
+}) => Result.Result<M, Problem_2.DiagramError>;
 
 // @public
 type Code = "duplicate-id" | "dangling-ref" | "wrong-value" | "missing-field" | "unknown-field" | "cycle" | "too-large" | "syntax" | "unsupported" | "lossy" | "unhonored" | "unmet" | "clash" | "pin-against-flow" | "unknown-engine" | "form-changed" | "wrapped" | "too-narrow" | "text-floor" | "scrolls" | "omitted" | "overflow" | "moved-label" | "thinned-ticks" | "low-contrast" | "small-text" | "series-too-close" | "unknown-shape" | "unknown-marker" | "overlap" | "small-target";
@@ -730,7 +732,9 @@ declare namespace Problem_4 {
 }
 
 // @public
-const problems: <M, E>(self: Diagram_4<M, E>) => (input: unknown, options?: Budget_2) => ReadonlyArray<Problem_2.Problem>;
+const problems: <M, E>(self: Diagram_4<M, E>) => (input: unknown, options?: {
+    readonly budget?: Partial<Kernel_2.Limits> | undefined;
+}) => ReadonlyArray<Problem_2.Problem>;
 
 // @public (undocumented)
 type Progress<Out> = {
@@ -744,7 +748,7 @@ type Progress<Out> = {
 };
 
 // @public
-const progress: <Out>(self: Plain.Run<Out>, name: string) => Stream.Stream<Progress<Out>, Problem_2.DiagramError>;
+const progress: <Out>(run: Plain.Run<Out>, name: string) => Stream.Stream<Progress<Out>, Problem_2.DiagramError>;
 
 // @public
 const ReducerConcat: Reducer.Reducer<Patch_4>;
@@ -814,7 +818,7 @@ interface Run {
 }
 
 // @public
-const run: <Out>(self: Plain.Run<Out>, name: string) => Effect.Effect<Out, Problem_2.DiagramError>;
+const run: <Out>(run: Plain.Run<Out>, name: string) => Effect.Effect<Out, Problem_2.DiagramError>;
 
 // @public
 interface Run_2<Out> {
@@ -829,7 +833,9 @@ interface Run_2<Out> {
 const runSync: <Out>(run: Plain.Run<Out>, limits?: Partial<Plain.Limits>) => Result.Result<Out, Problem_2.Problem>;
 
 // @public
-const salvage: <M, E>(self: Diagram_4<M, E>) => (input: unknown, options?: Budget_2) => {
+const salvage: <M, E>(self: Diagram_4<M, E>) => (input: unknown, options?: {
+    readonly budget?: Partial<Kernel_2.Limits> | undefined;
+}) => {
     readonly model: M;
     readonly applied: Patch_3.Patch;
     readonly problems: ReadonlyArray<Problem_2.Problem>;

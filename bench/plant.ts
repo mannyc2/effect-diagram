@@ -25,6 +25,10 @@ interface Plant {
   readonly before?: ReadonlyArray<ReadonlyArray<string>>
 }
 
+const stepRow: number =
+  JSON.parse(fs.readFileSync(path.join(ROOT, "bench/budgets.json"), "utf8")).lines.steps["2 Model"]
+    .budget
+
 const write = (file: string, text: string): void => {
   fs.mkdirSync(path.dirname(file), { recursive: true })
   fs.writeFileSync(file, text)
@@ -118,15 +122,16 @@ const PLANTS: ReadonlyArray<Plant> = [
     expect: /FAIL .*laws\/planted\.test\.ts > a planted law/
   },
   {
-    name: "lines over a step budget (step 2, row 1,860)",
+    // One line more than step 2's whole row, so the plant fails the gate however much of the row step 2 has used.
+    name: `lines over a step budget (step 2, row ${stepRow.toLocaleString("en-US")})`,
     stage: "lines",
     args: ["--step", "2"],
     apply: (at) =>
       write(
         at("packages/effect-diagram/src/internal/planted.ts"),
-        Array.from({ length: 1861 }, (_, i) => `export const v${i} = ${i}`).join("\n") + "\n"
+        Array.from({ length: stepRow + 1 }, (_, i) => `export const v${i} = ${i}`).join("\n") + "\n"
       ),
-    expect: /lines: FAIL step 2 Model: 1,861 code lines > 1,860/
+    expect: new RegExp(`lines: FAIL step 2 Model: [\\d,]+ code lines > ${stepRow.toLocaleString("en-US")}`)
   },
   {
     name: "entry over its byte budget (./Fit, 2,100 B)",

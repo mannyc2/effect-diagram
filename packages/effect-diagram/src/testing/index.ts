@@ -1,0 +1,313 @@
+/**
+ * `effect-diagram/testing`: deterministic measuring, random valid models from the catalog, and laws every type
+ * must pass. Every built-in type runs the laws in CI over generated models and over its examples; the docs app's
+ * examples are tests too.
+ *
+ * Laws:
+ * - `drawTotal`: drawing never throws, for any valid model and for salvaged and prefix-streamed input.
+ * - `roundTrip`: decode then encode is stable for every codec (Mermaid, line form, data formats).
+ * - `patchInverse`: applying a diff then its inverse gives back the model.
+ *
+ * Step 2 builds these three, `arbitrary` and the fixed measure; `fitSound`, `layoutHonest`, `contrast`, `corpus` and
+ * `geometry` come with the steps that build what they check. `arbitrary` and `roundTrip` expose `effect/Arbitrary`,
+ * which Effect 4 marks unstable, so they and the module are tagged unstable; the module is reached by its path,
+ * never through the root barrel.
+ *
+ * @stability unstable
+ * @since 1.0.0
+ */
+import * as Arbitrary from "effect/Arbitrary"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as Result from "effect/Result"
+import * as Schema from "effect/Schema"
+import * as Diagram from "../Diagram.ts"
+import * as Check from "../internal/check.ts"
+import * as Keys from "../internal/keys.ts"
+import * as PlainPatch from "../internal/patch.ts"
+import * as Run from "../internal/run.ts"
+import type * as Look from "../Look.ts"
+import * as Part from "../Part.ts"
+import * as Patch from "../Patch.ts"
+import * as Problem from "../Problem.ts"
+import * as Text from "../Text.ts"
+
+/** The same fixed measure for plain callers (`Diagram.drawSync(drawable)(model, { measure })`). */
+export const fixedMeasure = (advance = 8): Text.Measure => (run) => {
+  const em = (advance * run.font.size) / 16
+  const width = (line: string) => [...line].length * em
+  const lines: Array<string> = []
+  for (const paragraph of run.text.split("\n")) {
+    let line = ""
+    for (const word of paragraph.split(" ")) {
+      const next = line === "" ? word : `${line} ${word}`
+      if (line !== "" && run.maxWidth !== undefined && width(next) > run.maxWidth) {
+        ;[lines[lines.length], line] = [line, word]
+      } else line = next
+    }
+    lines.push(line)
+  }
+  const max = Math.max(1, run.maxLines ?? lines.length)
+  const kept = lines.length > max ? [...lines.slice(0, max - 1), `${lines[max - 1]}…`] : lines
+  const widths = kept.map(width)
+  return {
+    width: Math.max(0, ...widths),
+    height: kept.length * run.font.size * (run.font.lineHeight ?? 1.2),
+    ascent: run.font.size * 0.9,
+    lines: kept,
+    widths,
+    truncated: kept !== lines
+  }
+}
+
+/** A fixed advance per character (8 px at 16 px by default): deterministic layouts for snapshots. */
+export const fixedText = (advance = 8): Layer.Layer<Text.TextMetrics> =>
+  Layer.succeed(Text.TextMetrics, Text.TextMetrics.of({ prepare: () => Effect.succeed(fixedMeasure(advance)) }))
+
+const encode = <M, E>(diagram: Diagram.Diagram<M, E>, model: M): unknown => {
+  const r = Schema.encodeUnknownResult(diagram)(model)
+  return Result.isSuccess(r) ? r.success : model
+}
+
+/** Applies the first error's fix until none is left: a reference retargets to the nearest id, a duplicate is renamed. */
+const connect = <M, E>(diagram: Diagram.Diagram<M, E>, doc: unknown): unknown => {
+  const colls = Keys.collsOf(diagram.catalog)
+  for (let round = 0; round < 100; round++) {
+    const fix = Check.problems(diagram, doc).problems.find((p) => Problem.isError(p) && p.fix !== undefined)?.fix
+    const next = fix === undefined ? undefined : PlainPatch.apply(colls, doc, fix)
+    if (next === undefined || !("doc" in next)) break
+    doc = next.doc
+  }
+  return doc
+}
+
+/**
+ * Random valid models of a type, with references that resolve, from the catalog: the Schema draws a model, the
+ * checker's own fixes connect its references, and only models that check stay.
+ * @stability unstable
+ */
+export const arbitrary = <M, E>(diagram: Diagram.Diagram<M, E>): Arbitrary.Arbitrary<M> =>
+  Arbitrary.schema(diagram).pipe(
+    Arbitrary.filterMap((model) => Check.check(diagram, connect(diagram, encode(diagram, model))))
+  )
+
+export interface LawOptions {
+  readonly runs?: number | undefined
+  readonly widths?: ReadonlyArray<number> | undefined
+  readonly look?: Look.Look | undefined
+  /** The models to check, salvaged first; absent, the type's guide example and `runs` models from `arbitrary`. */
+  readonly models?: ReadonlyArray<unknown> | undefined
+  /** The parts `fitSound` expects a mark for (an untitled bar series draws as its rows' bars); absent, every part. */
+  readonly drawn?: ((part: Part.Ref, model: unknown) => boolean) | undefined
+}
+
+/** One law's result: the first counterexample, if any. */
+export interface LawResult {
+  readonly law: string
+  readonly ok: boolean
+  readonly counterexample?: unknown
+  readonly message?: string | undefined
+}
+
+const failed = (law: string, counterexample: unknown, message: string): LawResult => ({
+  law,
+  ok: false,
+  counterexample,
+  message
+})
+
+const samples = <M, E>(diagram: Diagram.Diagram<M, E>, options: LawOptions | undefined) => {
+  if (options?.models !== undefined) return Effect.succeed(options.models.map((m) => Diagram.salvage(diagram)(m).model))
+  const example = diagram.guide.example
+  const first = Schema.is(diagram)(example) ? [example] : []
+  return Arbitrary.sampleEffect(arbitrary(diagram), { count: options?.runs ?? 50, seed: 1, size: 8 }).pipe(
+    Effect.map((models) => [...first, ...models])
+  )
+}
+
+/** A failure's problems in one line. */
+const explain = (e: Problem.DiagramError): string =>
+  e.reason._tag === "TooLarge"
+    ? `${e.reason.actual} ${e.reason.limit}, past ${e.reason.max}`
+    : e.reason.problems.map((p) => `${p.code} at ${p.at === "" ? "/" : p.at}: ${p.message}`).join("; ")
+
+const thrown = (e: unknown): string => (e instanceof Error ? `${e.name}: ${e.message}` : String(e))
+
+/** Input an LLM might still be writing: each top-level field in turn cut off, its list halved, the last part half written. */
+const prefixes = (doc: Keys.Rec): Array<unknown> =>
+  Object.keys(doc).map((key, k, keys) => {
+    const head = Object.fromEntries(keys.slice(0, k).map((x) => [x, doc[x]]))
+    const value = doc[key]
+    if (!Array.isArray(value) || value.length === 0) return head
+    const n = Math.ceil(value.length / 2)
+    const last = value[n - 1]
+    const half = Keys.isRec(last)
+      ? Object.fromEntries(Object.entries(last).slice(0, Math.ceil(Object.keys(last).length / 2)))
+      : last
+    return { ...head, [key]: [...value.slice(0, n - 1), half] }
+  })
+
+/** Input with the mistakes salvage repairs: wrong shapes, an unknown field, a duplicate, a wrong value, names of nothing. */
+const broken = (cat: Part.Catalog, doc: Keys.Rec): Array<unknown> => [
+  null,
+  42,
+  { ...doc, unknown: true },
+  ...cat.collections.flatMap((c) => {
+    const elements = doc[c.key]
+    if (!Array.isArray(elements) || elements.length === 0) return []
+    const nowhere = elements.map((e) =>
+      Keys.isRec(e)
+        ? Object.fromEntries(Object.entries(e).map(([k, v]) => [k, typeof v === "string" ? "nowhere" : v]))
+        : e
+    )
+    return [{ ...doc, [c.key]: [...elements, elements[0]] }, { ...doc, [c.key]: [42, ...elements.slice(1)] }, {
+      ...doc,
+      [c.key]: nowhere
+    }]
+  })
+]
+
+/** Salvage, with a throw as its text: salvage must never throw either. */
+const salvageOf = <M, E>(diagram: Diagram.Diagram<M, E>, input: unknown): { readonly model: M } | string => {
+  try {
+    return { model: Diagram.salvage(diagram)(input).model }
+  } catch (e) {
+    return `salvage threw ${thrown(e)}`
+  }
+}
+
+/** Drawing never throws and always returns a scene, for valid, salvaged and prefix-streamed models at every width. */
+export const drawTotal = <M, E>(
+  diagram: Diagram.Diagram<M, E>,
+  options?: LawOptions
+): Effect.Effect<LawResult, never, Text.TextMetrics> =>
+  Effect.gen(function*() {
+    const measure = yield* Effect.flatMap(Text.TextMetrics, (metrics) => metrics.prepare([]))
+    const models = yield* samples(diagram, options)
+    const { maxUnits } = Run.limits()
+    const draw = (model: M, width: number | undefined): string | undefined => {
+      try {
+        const out = Run.toEnd(
+          diagram.drawing(model, {
+            look: options?.look ?? { name: "standard" },
+            width,
+            measure,
+            settings: {},
+            engines: diagram.engines,
+            previous: undefined
+          }),
+          maxUnits
+        )
+        const scene = out?.value
+        return out === undefined || (Number.isFinite(scene?.width) && Number.isFinite(scene?.height))
+          ? undefined
+          : "no scene with a finite size"
+      } catch (e) {
+        return thrown(e)
+      }
+    }
+    for (const model of models) {
+      for (const width of [undefined, ...(options?.widths ?? [390, 1440])]) {
+        const why = draw(model, width)
+        if (why !== undefined) return failed("drawTotal", { model, width }, why)
+      }
+      const doc = encode(diagram, model)
+      for (const input of Keys.isRec(doc) ? [...broken(diagram.catalog, doc), ...prefixes(doc)] : []) {
+        const salvaged = salvageOf(diagram, input)
+        if (typeof salvaged === "string") return failed("drawTotal", { input }, salvaged)
+        const why = draw(salvaged.model, 390)
+        if (why !== undefined) return failed("drawTotal", { input, salvaged: salvaged.model }, why)
+      }
+    }
+    return { law: "drawTotal", ok: true }
+  }).pipe(Effect.catch((e) => Effect.succeed(failed("drawTotal", undefined, thrown(e)))))
+
+/**
+ * Decode then encode is stable: a text the codec wrote reads back to a model that it writes as the same text.
+ * @stability unstable
+ */
+export const roundTrip = <M>(
+  codec: Schema.Codec<M, string>,
+  models: Arbitrary.Arbitrary<M>,
+  options?: LawOptions
+): Effect.Effect<LawResult> =>
+  Effect.gen(function*() {
+    const encodeText = Schema.encodeUnknownResult(codec)
+    for (const model of yield* Arbitrary.sampleEffect(models, { count: options?.runs ?? 50, seed: 1, size: 8 })) {
+      const text = encodeText(model)
+      if (Result.isFailure(text)) return failed("roundTrip", model, `does not write: ${text.failure.message}`)
+      const read = Schema.decodeResult(codec)(text.success)
+      if (Result.isFailure(read)) {
+        return failed("roundTrip", text.success, `does not read back: ${read.failure.message}`)
+      }
+      const again = encodeText(read.success)
+      if (Result.isFailure(again) || again.success !== text.success) {
+        return failed(
+          "roundTrip",
+          text.success,
+          `reads back to a model written as ${Result.isFailure(again) ? "nothing" : again.success}`
+        )
+      }
+    }
+    return { law: "roundTrip", ok: true }
+  }).pipe(Effect.catch((e) => Effect.succeed(failed("roundTrip", undefined, thrown(e)))))
+
+/** Applying a diff then its inverse gives back the model, for pairs of models and for each part removed and renamed. */
+export const patchInverse = <M, E>(diagram: Diagram.Diagram<M, E>, options?: LawOptions): Effect.Effect<LawResult> =>
+  Effect.gen(function*() {
+    const models = yield* samples(diagram, options)
+    const apply = Patch.apply(diagram)
+    const pairs: Array<readonly [M, M]> = []
+    for (const [i, before] of models.entries()) {
+      const next = models[(i + 1) % models.length]
+      if (next !== undefined) pairs.push([before, next])
+      const parts = Part.select(diagram)(before, {})
+      const part = parts[i % Math.max(1, parts.length)]
+      for (
+        const edit of part === undefined
+          ? []
+          : [Patch.remove(diagram)(before, part), Patch.rename(diagram)(before, part, `renamed${i}`)]
+      ) {
+        const after = apply(before, edit)
+        if (Result.isFailure(after)) {
+          return failed(
+            "patchInverse",
+            { before, edit },
+            `an edit's own patch does not apply: ${explain(after.failure)}`
+          )
+        }
+        pairs.push([before, after.success])
+      }
+    }
+    for (const [before, after] of pairs) {
+      const patch = Patch.diff(diagram)(before, after)
+      const there = apply(before, patch)
+      const at = { before, after, patch }
+      if (Result.isFailure(there)) {
+        return failed("patchInverse", at, `the diff does not apply: ${explain(there.failure)}`)
+      }
+      if (!Keys.same(encode(diagram, there.success), encode(diagram, after))) {
+        return failed("patchInverse", at, "applying the diff does not give the other model")
+      }
+      const inverse = Patch.invert(diagram)(before, patch)
+      const back = apply(after, inverse)
+      if (Result.isFailure(back)) {
+        return failed("patchInverse", { ...at, inverse }, `the inverse does not apply: ${explain(back.failure)}`)
+      }
+      if (!Keys.same(encode(diagram, back.success), encode(diagram, before))) {
+        return failed("patchInverse", { ...at, inverse }, "applying the inverse does not give back the model")
+      }
+    }
+    return { law: "patchInverse", ok: true }
+  }).pipe(Effect.catch((e) => Effect.succeed(failed("patchInverse", undefined, thrown(e)))))
+
+/** Every law for a type: its JSON codec is the round trip until its text codecs land. */
+export const laws = <M, E>(
+  diagram: Diagram.Diagram<M, E>,
+  options?: LawOptions
+): Effect.Effect<ReadonlyArray<LawResult>, never, Text.TextMetrics> =>
+  Effect.all([
+    drawTotal(diagram, options),
+    patchInverse(diagram, options),
+    roundTrip(Schema.fromJsonString(diagram), arbitrary(diagram), options)
+  ], { concurrency: 1 })

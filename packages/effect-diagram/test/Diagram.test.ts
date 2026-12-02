@@ -1,0 +1,99 @@
+/** Diagram on the toy type: a Schema with members, checked into problems with id-pointers and fixes, salvaged. */
+import { describe, expect, it } from "@effect/vitest"
+import * as Diagram from "effect-diagram/Diagram"
+import * as Patch from "effect-diagram/Patch"
+import * as Problem from "effect-diagram/Problem"
+import * as Result from "effect/Result"
+import * as Schema from "effect/Schema"
+import { example, options, Toy } from "./toy.ts"
+
+const input = Schema.encodeSync(Toy)(example)
+
+describe("Diagram.make", () => {
+  it("makes the model Schema a diagram: it decodes as before and carries its members", () => {
+    expect(Diagram.isDiagram(Toy)).toBe(true)
+    expect(Diagram.isDiagram(Schema.String)).toBe(false)
+    expect(Toy.name).toBe("toy")
+    expect(Toy.guide).toBe(options.guide)
+    expect(Toy.lint).toHaveLength(1)
+    expect(Schema.decodeUnknownSync(Toy)(input)).toEqual(example)
+    expect(Schema.encodeSync(Schema.fromJsonString(Toy))(example)).toBe(JSON.stringify(input))
+  })
+})
+
+describe("Diagram.check and Diagram.problems", () => {
+  it("passes the example, and problems adds the type's lint", () => {
+    expect(Result.getOrThrow(Diagram.check(Toy)(input))).toEqual(example)
+    expect(Diagram.problems(Toy)(input).map((p) => [p.code, p.at])).toEqual([])
+    const lonely = { ...input, nodes: [...input.nodes, { id: "alone" }] }
+    expect(Diagram.problems(Toy)(lonely).map((p) => [p.code, p.severity, p.at])).toEqual([
+      ["toy/unconnected", "warning", "/nodes/alone"]
+    ])
+  })
+
+  it("reports each problem at its id-pointer with a fix, and the fixes repair the input", () => {
+    const broken = { ...input, nodes: [...input.nodes, { id: "draft" }], edges: [{ from: "draft", to: "reveiw" }] }
+    const found = Diagram.problems(Toy)(broken)
+    expect(found.map((p) => [p.code, p.at])).toEqual([
+      ["duplicate-id", "/nodes/3"],
+      ["dangling-ref", "/edges/draft->reveiw/to"]
+    ])
+    expect(found.map((p) => p.fix?.map((op) => [op.op, op.path, "value" in op ? op.value : undefined]))).toEqual([
+      [["replace", "/nodes/3/id", "draft-2"]],
+      [["replace", "/edges/draft->reveiw/to", "review"]]
+    ])
+    expect(Result.isFailure(Diagram.check(Toy)(broken))).toBe(true)
+    const fixed = Result.getOrThrow(Patch.applyUnknown(Toy)(broken, Problem.fixes(found)))
+    expect(fixed.nodes.map((n) => n.id)).toEqual(["draft", "review", "done", "draft-2"])
+    expect(fixed.edges).toEqual([{ from: "draft", to: "review" }])
+  })
+
+  it("names the choices of a misspelt literal and the nearest", () => {
+    const misspelt = { ...input, notes: [{ type: "txt", id: "n1", text: "two steps" }] }
+    const [problem] = Diagram.problems(Toy)(misspelt)
+    expect(problem).toMatchObject({ code: "wrong-value", at: "/notes/n1/type", expected: ["text", "link"] })
+    expect(problem?.fix?.[0]).toMatchObject({ op: "replace", path: "/notes/n1/type", value: "text" })
+  })
+
+  it("fails too-large past maxParts and checks no further", () => {
+    const r = Diagram.check(Toy)(input, { budget: { maxParts: 3 } })
+    expect(Result.isFailure(r) && r.failure.reason).toMatchObject({
+      _tag: "TooLarge",
+      limit: "parts",
+      max: 3,
+      actual: 7
+    })
+    expect(Diagram.problems(Toy)(input, { budget: { maxParts: 3 } }).map((p) => p.code)).toEqual(["too-large"])
+  })
+})
+
+describe("Diagram.salvage", () => {
+  it("keeps the largest drawable model: a dangling edge removed, a duplicate id renamed, every problem kept", () => {
+    const broken = {
+      ...input,
+      nodes: [...input.nodes, { id: "done" }],
+      edges: [...input.edges, { from: "draft", to: "x" }]
+    }
+    const salvaged = Diagram.salvage(Toy)(broken)
+    expect(salvaged.model).toEqual({ ...example, nodes: [...example.nodes, { id: "done-2" }] })
+    expect(salvaged.applied.map((op) => `${op.op} ${op.path}`)).toEqual([
+      "replace /nodes/3/id",
+      "remove /edges/draft->x"
+    ])
+    expect(salvaged.problems.map((p) => p.code)).toEqual(["duplicate-id", "dangling-ref"])
+  })
+
+  it("keeps the first maxParts parts in document order", () => {
+    const salvaged = Diagram.salvage(Toy)(input, { budget: { maxParts: 3 } })
+    expect(salvaged.problems[0]).toMatchObject({ code: "too-large", expected: 3 })
+    expect(salvaged.model.nodes.map((n) => n.id)).toEqual(["draft", "review", "done"])
+    expect(salvaged.model.nodes.map((n) => n.group)).toEqual([undefined, undefined, undefined])
+    expect([salvaged.model.edges, salvaged.model.groups, salvaged.model.notes]).toEqual([[], [], []])
+  })
+
+  it("starts from the guide's example, emptied, when the input is no model at all", () => {
+    const salvaged = Diagram.salvage(Toy)("not a diagram")
+    expect(salvaged.model).toEqual({ title: "Review", nodes: [], edges: [], groups: [], notes: [] })
+    expect(salvaged.applied[0]).toMatchObject({ op: "replace", path: "" })
+  })
+})

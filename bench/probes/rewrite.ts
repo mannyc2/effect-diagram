@@ -274,6 +274,8 @@ const probe: Probe = {
       textWraps: async ({ wraps }: Wraps): Promise<HotOp<Wraps["wraps"]>> => {
         needs(ctx, "./Text")
         const Text = await import(ctx.entry("./Text"))
+        // Step 2 exports ./Text with its types only; Text.measure comes with step 3's tables.
+        if (typeof Text.measure !== "function") throw new Unsupported("not exported yet: Text.measure")
         // A Measure from the tables, made once: Text.measure keeps no cache, so each wrap is a first layout.
         return {
           items: wraps.length,

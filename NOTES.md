@@ -98,3 +98,54 @@ named that way; it is not the user's pick.
 - The render audit is one bun script (bench/audit/audit.ts) with r11's harness.js; CI uses the runner image's
   Chrome. loss.py's split-word count is not ported (lost words and numbers are). It reports `unsupported` until a
   type draws.
+
+## Step 2: Model
+
+- Placeholders until their steps: `Text` exports only the subset the model half needs (Font, Run, Box, Measure,
+  FontError, TextMetrics; step 3 adds the tables and `measure`), and `Look.Look`, `Layout.Settings` and `Engine`,
+  `Fit.Form` and `Scene.Scene` are interfaces only, so `Diagram`'s declared signatures type-check (20 B each).
+- `Part.Id` takes letters, digits, `_`, `.` and `-` (not first); random ids are ASCII, at most 8 characters
+  (`arbitraryConstraint`), because Effect's generator cannot draw from `\p{...}` classes.
+- `Kernel.Limits.maxUnits`, absent, is `maxParts × (5,000 + 10 × maxParts)` (50,000,000 at the default 2,000): work
+  linear in the parts plus a pairwise term, the reading this step chose for "derived from maxParts, so a model within
+  maxParts never fails on units" (step 4's layout measures it).
+- `Part.acyclic` walks the field's links keyed by each element's `id`, not `Graph.findCycle`: that gives one witness
+  per graph, and a parent field can close one loop per component; each loop is reported once, at the part that
+  closes it (test/Part.test.ts, "reports every loop once").
+- Ids win: a pointer token resolves as a key first, so a number is an index only when no part has it as key. Every
+  path the library writes (diff, invert, rename, remove, salvage, problems and their fixes) names an element by its
+  key where the key names it, else by its index, against the document as it stands when the operation applies
+  (`internal/patch.ts` `writer`, `Keys.tokenPath`). Ids never hold `#` or `>`, so `#index` and `from->to#n` keys
+  cannot meet one.
+- A deep remove unsets each optional reference to the removed part, and removes whole an element that the unset
+  would break under its own union member's Schema (`Check.elementTests`, `Check.breaks`: a link note whose `on` is
+  required); `Keys.descending` is a total order, so one sort serves removals across collections.
+- `Patch.invert` is the diff back from what the patch leaves (applied with no check), so an inverse matches parts
+  by key the way `diff` does; a patch that does not apply inverts to `[]`.
+- `Diagram.salvage`: input that is no JSON record starts from the guide example, encoded, with every collection
+  emptied; the first `maxParts` parts in document order stay; duplicate ids are renamed by their fixes; what must
+  name a missing part goes and optional references to it are unset, until none dangle; then, while the document does
+  not decode, the first error's smallest array element goes (a loop breaks at its own field) or a top-level field is
+  reset from the emptied example. It falls back to the emptied example, then the example; a type whose guide
+  example is no model of it throws (a defect in the type, not in the input).
+- `testing.arbitrary`: Effect's `Arbitrary.schema` draws a model, the checker's own error fixes connect its
+  references (up to 100 rounds), and `Arbitrary.filterMap` keeps the models that check.
+- The laws sample 50 models (seed 1, size 8) and run one at a time; `roundTrip` in `laws` runs on
+  `Schema.fromJsonString(diagram)` until the type's text codecs land (step 6).
+- `drawTotal` calls the type's `drawing` with a provisional context until `Diagram.draw` lands (step 5): look
+  `{ name: "standard" }`, settings `{}`, the type's engines, no previous scene, at no width, 390 and 1440, and
+  salvaged broken inputs and prefixes at 390. A run past `maxUnits` counts as handled: its door reports `too-large`.
+- test/laws/mutants.test.ts plants one mutation per law (a drawing that reads an optional label, a label trimmed
+  on decode, a writer that drops the last edge); each fails its law, and `bun run laws` prints the counterexample
+  (`globalConsoleInEffect` off on that line: it.effect silences Effect's logger).
+- The declared Schema classes (`Problem.Invalid`, `Unreadable`, `TooLarge`, `DiagramError`, `Text.FontError`) carry
+  `@effect-diagnostics-next-line schemaClassMissingBrand:off`, since the declarations have no brand; the declared
+  `any` in `Diagram.Any` and `make`'s overloads carries an oxlint disable comment with the reason.
+- Problem.ts keeps `Code` and `CodeSchema` in the declared grouping and the codes table one row per code under
+  `// dprint-ignore`.
+- Part sits at its byte row (2,800 of 2,800 B gzip by `bun bench/gates/bytes.ts`); the next change to Part or the
+  parts of `internal/keys.ts` it loads needs a cut or a FRICTION entry.
+- bench/probes/rewrite.ts reports `hot` textWraps unsupported until `Text.measure` exists, as the other rows do.
+- PLAN's step-2 target "heap steady ≤ 100 kB per 1000 diagrams" is measured once its workload can run: the probe's
+  three heap workloads (diagrams, measures, drags) are built on Board sessions, so step 10's gate measures all three
+  against BUDGETS `heap`. No model-only proxy row is added before then (the lead's choice).

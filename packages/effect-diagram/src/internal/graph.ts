@@ -77,6 +77,14 @@ const NATIVE: ReadonlyArray<string> = [
 ]
 /** Small round marks with their label underneath. */
 const DOTS: ReadonlyArray<string> = ["sm-circ", "f-circ", "fr-circ", "cross-circ", "hourglass", "bolt"]
+/** Outlines parsed, and the box each holds (it does not depend on the text), by path: drawings reuse them. */
+const PARSED = /*#__PURE__*/ new Map<string, ReadonlyArray<Sub>>()
+const FITS = /*#__PURE__*/ new Map<string, { bx: number; by: number; cx: number; cy: number }>()
+const once = <A>(cache: Map<string, A>, key: string, make: (key: string) => A): A => {
+  const hit = cache.get(key) ?? make(key)
+  cache.set(key, hit)
+  return hit
+}
 /** Shapes whose lines end at their box, not at an outline. */
 const SQUARE: ReadonlyArray<string> = ["box", "rail", "text", "round", "stadium"]
 const CIRCLE = "M0.5 0C0.78 0 1 0.22 1 0.5C1 0.78 0.78 1 0.5 1C0.22 1 0 0.78 0 0.5C0 0.22 0.22 0 0.5 0Z"
@@ -149,7 +157,7 @@ const crossings = (poly: ReadonlyArray<number>, at: number, vertical: boolean): 
  * shape's edges. The text sits mid-way between the details; an outline that narrows to a point (a triangle) puts it
  * at the centroid's height instead, low in a triangle and high in a flipped one.
  */
-const sizeOf = (subs: ReadonlyArray<Sub>, tw: number, th: number) => {
+const sizeOf = (subs: ReadonlyArray<Sub>) => {
   const outline = flatten(subs[0]?.points ?? [0, 0, 1, 0, 1, 1, 0, 1, 0, 0])
   const closed = subs[0]?.closed === true
   let [l, r, t, b] = [0, 1, 0, 1]
@@ -182,7 +190,7 @@ const sizeOf = (subs: ReadonlyArray<Sub>, tw: number, th: number) => {
     for (let j = 0; j <= 6; j++) hx = Math.min(hx, room(cy + ((2 * j) / 6 - 1) * hy * 0.999))
     if (hx * hy > best) [best, bx, by] = [hx * hy, hx, hy]
   }
-  return { w: tw / 2 / bx, h: th / 2 / by, cx, cy }
+  return { bx, by, cx, cy }
 }
 
 /** A closed polyline's centroid, or the box's centre when it encloses nothing. */
@@ -316,7 +324,8 @@ const prepare = (spec: Spec, context: Diagram.Context) => {
   const measure = (text: string, font: Text.Font, maxWidth = wrap) =>
     context.measure({ text: words(text), font, maxWidth })
   const [pb, pi] = m.space.nodePadding
-  const unit = (shape: string) => parse(look.shapes[shape]?.path ?? "M0 0L1 0L1 1L0 1Z")
+  const pathOf = (shape: string) => look.shapes[shape]?.path ?? "M0 0L1 0L1 1L0 1Z"
+  const unit = (shape: string) => once(PARSED, pathOf(shape), parse)
   const problems: Array<Problem.Problem> = []
   const say = (code: Problem.Code, at: string, message: string) =>
     problems.push({ code, severity: code === "moved-label" ? "info" : "warning", at: `/${at}`, message })
@@ -336,7 +345,10 @@ const prepare = (spec: Spec, context: Diagram.Context) => {
       const d = Math.hypot(tw, th) + (shape === "dbl-circ" ? 8 : 0)
       size = { w: d, h: d, cx: 0.5, cy: 0.5 }
     } else if (NATIVE.includes(shape)) size = { w: tw + (shape === "stadium" ? th / 2 : 0), h: th, cx: 0.5, cy: 0.5 }
-    else size = sizeOf(unit(shape), tw, th)
+    else {
+      const f = once(FITS, pathOf(shape), () => sizeOf(unit(shape)))
+      size = { w: tw / 2 / f.bx, h: th / 2 / f.by, cx: f.cx, cy: f.cy }
+    }
     return { ...n, s, font, text, shape, w: Math.ceil(size.w), h: Math.ceil(size.h), cx: size.cx, cy: size.cy }
   })
   const edgeFont = (e: EdgeSpec) => fontOf(style("edges", e.id, e.element, "label"), "body")
@@ -417,7 +429,7 @@ const place = (p: Prep, placed: Layout.Placed) => {
   const routes = placed.routes.map((r, k) =>
     restyle(r, p.settings.routes ?? p.m.curve, edges[k]?.from === edges[k]?.to || p.tb)
   )
-  // Nudge, in em, after layout: nodes move with their lines' ends, labels move alone.
+  // Nudge, in em, after layout (no engine applies it): nodes move with their lines' ends, labels move alone.
   const moveEnd = (r: Array<number>, js: ReadonlyArray<number>, dx: number, dy: number) => {
     for (const j of js) {
       r[j] = v(r, j) + dx

@@ -112,6 +112,13 @@ describe("Flowchart", () => {
     const stress = draw({ ...m, layout: { engine: "stress" } })
     expect(stress.scene.engine).toBe("layered")
     expect(codes(stress.problems)).toContain("unknown-engine")
+    // Nudge is the drawing's to apply: no engine moves a part after placement.
+    const label = (s: Scene.Scene) => s.marks.find((k) => k.part === "nodes/b" && k._tag === "Text")
+    const before = label(draw(m).scene)
+    const after = label(draw({ ...m, layout: { rules: [{ _tag: "Nudge", targets: ["b"], dy: 1 }] } }).scene)
+    expect(before?._tag === "Text" && after?._tag === "Text" && after.y - before.y).toBe(
+      before?._tag === "Text" && before.font.size
+    )
   })
 
   it("gives parallel lines and self loops each their own label place, in every engine and form", () => {

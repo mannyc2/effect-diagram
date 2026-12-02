@@ -49,6 +49,7 @@ const text = (v: Grammar.Values, key = "text") => String(v[key] ?? "").trim()
 
 const SETTINGS = ["dateFormat", "axisFormat", "tickInterval", "todayMarker", "weekday", "weekend"] as const
 const LISTS = ["includes", "excludes"] as const
+const SETTINGS_AND_LISTS = /*#__PURE__*/ (() => [...SETTINGS, ...LISTS])()
 const FLAGS = ["inclusiveEndDates", "topAxis"] as const
 const TAGS = ["active", "done", "crit", "milestone", "vert"] as const
 const AFTER = /^after\s+([\d\w\- ]+)$/, UNTIL = /^until\s+([\d\w\- ]+)$/, SCRIPT = /^\s*(javascript|vbscript|data):/i
@@ -80,7 +81,7 @@ const accDescr: P = {
 
 const setting: P = {
   pattern: "{kw}{text:Rest}",
-  slots: { kw: { _tag: "Word", of: [...SETTINGS, ...LISTS] } },
+  slots: { kw: { _tag: "Word", of: SETTINGS_AND_LISTS } },
   read: (m, v) => {
     const [kw, t] = [String(v["kw"]), text(v)]
     const list = LISTS.find((k) => k === kw)

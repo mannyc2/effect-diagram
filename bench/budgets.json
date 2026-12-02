@@ -221,6 +221,11 @@
     "measured": 1.192,
     "from": "step 8e ab-2026-12-02T22-20-24-689Z (--types radar, load 2.97-4.79): 7.545 against 6.330 ms, alone in its process, where the first call is mostly the core's first run; 0.999 after pie's first draw (ab-2026-12-02T22-22-01-899Z). Raised through FRICTION.md, 2026-12-02: ab, typeDraw radar's first call"
    },
+   "typeDraw quadrantChart, first call": {
+    "max": 1.25,
+    "measured": 1.173,
+    "from": "step 8e ab-2026-12-02T22-43-44-490Z (--types quadrantChart, load 4.98-6.54): 8.114 against 6.919 ms, alone in its process, where the first call is mostly the core's first run; 0.799 after pie's first draw (ab-2026-12-02T22-45-15-182Z). Raised through FRICTION.md, 2026-12-02: ab, typeDraw quadrantChart's first call"
+   },
    "typeDraw pie, warm": {
     "max": 1.15,
     "measured": 1.128,
@@ -903,28 +908,40 @@
     "file": "src/types/pie/model.ts"
    },
    "./types/quadrant": {
+    "budget": 14600,
+    "kind": "measured",
+    "measured": 13264,
+    "from": "step 8e quadrantChart 13,264, by bun bench/gates/bytes.ts",
+    "headroom": 0.1,
     "file": "src/types/quadrant/index.ts",
-    "budget": 32300,
-    "kind": "estimated",
-    "basis": "family charts: the largest spiked index entry among pie, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+    "lowered": "2026-12-02, lane/8e-charts: the estimate's ceiling 32,300 falls to the measurement plus 10%, rounded up to 100 B"
    },
    "./types/quadrant/draw": {
+    "budget": 10600,
+    "kind": "measured",
+    "measured": 9610,
+    "from": "step 8e quadrantChart 9,610, by bun bench/gates/bytes.ts",
+    "headroom": 0.1,
     "file": "src/types/quadrant/draw.ts",
-    "budget": 28000,
-    "kind": "estimated",
-    "basis": "family charts: the largest spiked /draw entry among pie, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+    "lowered": "2026-12-02, lane/8e-charts: the estimate's ceiling 28,000 falls to the measurement plus 10%, rounded up to 100 B"
    },
    "./types/quadrant/mermaid": {
+    "budget": 25500,
+    "kind": "measured",
+    "measured": 23136,
+    "from": "step 8e quadrantChart 23,136, by bun bench/gates/bytes.ts",
+    "headroom": 0.1,
     "file": "src/types/quadrant/mermaid.ts",
-    "budget": 40900,
-    "kind": "estimated",
-    "basis": "family charts: the largest spiked /mermaid entry among pie, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+    "lowered": "2026-12-02, lane/8e-charts: the estimate's ceiling 40,900 falls to the measurement plus 10%, rounded up to 100 B"
    },
    "./types/quadrant/model": {
+    "budget": 3100,
+    "kind": "measured",
+    "measured": 2746,
+    "from": "step 8e quadrantChart 2,746, by bun bench/gates/bytes.ts",
+    "headroom": 0.1,
     "file": "src/types/quadrant/model.ts",
-    "budget": 18500,
-    "kind": "estimated",
-    "basis": "family charts: the largest spiked /model entry among pie, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+    "lowered": "2026-12-02, lane/8e-charts: the estimate's ceiling 18,500 falls to the measurement plus 10%, rounded up to 100 B"
    },
    "./types/radar": {
     "budget": 14000,

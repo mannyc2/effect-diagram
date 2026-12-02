@@ -484,8 +484,8 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   front matter) and internal/chartModel.ts (8: `range`, the models' number check; FRICTION.md). Lines by
   `bun bench/gates/lines.ts`: pie 464 of 550 (model 30, draw 352, index 18, mermaid 64), xychart 1,085 of 1,020
   (+25%: 1,275; model 65, layout 512, draw 262, index 39, mermaid 207; its `warn` and `fitted` moved to the kit with
-  radar), radar 472 of 780 (model 46, draw 230, index 41, mermaid 155); the charts family 2,021 of the present rows'
-  2,350.
+  radar), radar 472 of 780 (model 46, draw 230, index 41, mermaid 155), quadrantChart 424 of 750 (model 59, draw 214,
+  index 21, mermaid 130); the charts family 2,445 of the present rows' 3,100.
 - The scripts and outputs below are in the lane's scratch folder, `$S`:
   /private/tmp/claude-501/-Users-cjpher-Documents-effect-diagram/3ac98837-bea6-4086-bc6f-dac56a85d932/scratchpad/lane8e.
 - Pie: two forms, beside and below (`tight: false`); past eight slices the shares sit outside with leaders; Order,
@@ -568,6 +568,30 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   2,723), the estimated rows lowered to the measurement plus 10%: 32,300 -> 14,000, 28,000 -> 9,900, 40,900 ->
   24,900, 18,500 -> 3,000. A page that reads pie, xychart and radar (`$S/charts3.ts`, not a row; the charts page
   stays s4's pie and xychart) is 52,728 B, Effect inside +43,893 of 44,000.
+- Quadrant chart (folder `quadrant`, type `quadrantChart`): today's model (axes' ends, the four names, points keyed
+  by label with their radius and colours, `classes`, width and height). A point's style stays in the model, not look
+  rules: Mermaid's classDef carries a radius, which a look rule cannot. One form (`square`, `tight: false`): the
+  chart is width by height (500 by 500) plus a column for the y axis's ends, written across and wrapped, since a
+  scene has no turned text; it shrinks to its room keeping the plot's shape, and dots shrink with it (as Mermaid's
+  whole chart does in a narrow column) while words keep their size. A label takes the first of 16 spots (below,
+  above, right, left, the corners; near, then a line away) that covers the fewest names and labels, then dots; labels
+  draw over the dots, on a halo where they cover one. Sizes (`$S/heights.ts`): at 390, 390x348, 390x308 and 390x348;
+  at 768 and 1440, 610x500, 489x400 and 610x500. Size and Nudge rules; checks `quadrantChart/empty`,
+  `quadrantChart/class` (with the nearest class as a fix) and `quadrantChart/color`. A point named twice is the
+  core's `duplicate-id` error with its rename fix, as an xychart category is (today numbers the second).
+- Quadrant chart, reading: Mermaid's lines, with points quoted or bare and styles checked as Mermaid checks them (a
+  bad style fails the read); front matter `config.quadrantChart` chartWidth and chartHeight. Said `lossy`: the rest
+  of the quadrant config and theme variables, which today drops silently. Writing quotes words that are not plain
+  words or that hold one of Mermaid's keywords (its lexer takes `title` wherever a word starts), and refuses with
+  `unsupported` what Mermaid cannot read back. `$S/parity.ts` through `$S/norm-quadrant.ts`: 3 of 3 read, read back
+  equal, parts equal to today's. Audit: 3 diagrams clean at 390, 768 and 1440, 0 lost words, 0 lines under 3:1 (load
+  7.6). Bytes: ./types/quadrant 13,264 B (draw 9,610, mermaid 23,136, model 2,746), the estimated rows lowered to
+  the measurement plus 10%: 32,300 -> 14,600, 28,000 -> 10,600, 40,900 -> 25,500, 18,500 -> 3,100. A page reading the
+  four charts so far (`$S/charts4.ts`) is 57,249 B, Effect inside +43,904 of 44,000. typeDraw (`--types
+  quadrantChart`, load 5.12-5.27, another lane measuring alongside): 0.337 ms alone in its process, warm 0.116;
+  in ab its 30 calls after 5 are 0.328 against today's 0.382. ab (load 4.98-6.54): early calls 0.791, first call
+  1.173, warm 0.838; after pie's first draw (load 6.8) the first call is 0.799, so alone it is the core's first run,
+  accepted at 1.25 through FRICTION.md.
 - Bytes (`bun bench/gates/bytes.ts`, load 1.6): ./types/pie 13,455 of 26,500 (draw 10,167, mermaid 22,438, model
   2,453); ./types/xychart 20,160 of 32,300 (draw 16,180, mermaid 30,345, model 2,958); the draw-only pages, pie
   22,519 of 29,800 and xychart 28,401 of 35,100, each with Effect inside under 16,000 (+14,486, +14,527) and 0 Schema

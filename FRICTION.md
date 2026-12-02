@@ -897,3 +897,16 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
 - Smaller changes tried: none, since radar's share is at parity and there is nothing in it to take back.
 - Win it back: the core's first run, the lead's call. quadrantChart, sankey and venn will likely ask the same; one
   accepted key for any chart's first call alone would save a row a type.
+
+## 2026-12-02: ab, typeDraw quadrantChart's first call 1 -> 1.25
+
+- Step and commit: 8e, the quadrantChart commit; the row (`ab.accepted`) in the same commit
+- Measurement: `bun bench/ab.ts --rounds 5 --only typeDraw,firstDraw --types quadrantChart` (load 4.98-6.54, another
+  lane measuring alongside; ab-2026-12-02T22-43-44-490Z): the first call 8.114 against 6.919 ms, 1.173; early calls
+  0.791; warm 0.838. With `--types pie,quadrantChart` (load 6.80-6.87, ab-2026-12-02T22-45-15-182Z) pie draws first,
+  and quadrantChart's first call is 2.671 against 3.341, 0.799.
+- Cause: the one the xychart and radar entries above name: alone in its process the first call is mostly the
+  core's first run; quadrantChart's own is faster than today's.
+- Smaller changes tried: none; there is nothing in the type to take back.
+- Win it back: the core's first run, the lead's call; with radar's, the case for one accepted key for any chart's
+  first call alone.

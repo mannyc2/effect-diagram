@@ -195,6 +195,26 @@
       "types": "./dist/types/radar/model.d.ts",
       "default": "./dist/types/radar/model.js"
     },
+    "./types/quadrant": {
+      "@effect-diagram/source": "./src/types/quadrant/index.ts",
+      "types": "./dist/types/quadrant/index.d.ts",
+      "default": "./dist/types/quadrant/index.js"
+    },
+    "./types/quadrant/draw": {
+      "@effect-diagram/source": "./src/types/quadrant/draw.ts",
+      "types": "./dist/types/quadrant/draw.d.ts",
+      "default": "./dist/types/quadrant/draw.js"
+    },
+    "./types/quadrant/mermaid": {
+      "@effect-diagram/source": "./src/types/quadrant/mermaid.ts",
+      "types": "./dist/types/quadrant/mermaid.d.ts",
+      "default": "./dist/types/quadrant/mermaid.js"
+    },
+    "./types/quadrant/model": {
+      "@effect-diagram/source": "./src/types/quadrant/model.ts",
+      "types": "./dist/types/quadrant/model.d.ts",
+      "default": "./dist/types/quadrant/model.js"
+    },
     "./fonts/geist": {
       "@effect-diagram/source": "./src/fonts/geist.ts",
       "types": "./dist/fonts/geist.d.ts",

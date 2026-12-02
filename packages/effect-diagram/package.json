@@ -40,6 +40,11 @@
       "types": "./dist/Fit.d.ts",
       "default": "./dist/Fit.js"
     },
+    "./Grammar": {
+      "@effect-diagram/source": "./src/Grammar.ts",
+      "types": "./dist/Grammar.d.ts",
+      "default": "./dist/Grammar.js"
+    },
     "./Kernel": {
       "@effect-diagram/source": "./src/Kernel.ts",
       "types": "./dist/Kernel.d.ts",

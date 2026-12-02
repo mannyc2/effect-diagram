@@ -13,7 +13,7 @@
  * sender where the room allows: the lifelines no longer have to make room for words.
  */
 import type * as Diagram from "../../Diagram.ts"
-import { keysOf } from "../../internal/keys.ts"
+import { keysOf, pointer } from "../../internal/keys.ts"
 import { fontOf, type Measured, namer, problem, solve } from "../../internal/order.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
@@ -31,56 +31,22 @@ type Branch = Kinded<"else" | "and" | "option">
 export type Kind = NonNullable<Participant["kind"]>
 export type Mode = "wide" | "narrow"
 type Ref = { readonly item: string; readonly dy: number }
+type At = { x: number; y: number; w: number; h: number }
+type BoxAt = (id: string) => Track.Solved["boxes"] extends ReadonlyMap<string, infer B> ? B | undefined : never
 
 /** How steps are keyed, as the catalog keys them: an id, else `from->to`, else `#index`. */
 export const STEPS = { key: "steps", id: "id", ends: ["from", "to"] as const }
-export const BLOCKS: ReadonlySet<string> = /*#__PURE__*/ new Set([
-  "loop",
-  "alt",
-  "opt",
-  "par",
-  "critical",
-  "break",
-  "rect"
-])
+export const BLOCKS = /*#__PURE__*/ new Set<string>(["loop", "alt", "opt", "par", "critical", "break", "rect"])
 /** Whether a step is a block: narrowing on `type` cannot tell, as a branch's and an activation's are unions too. */
 export const isBlock = (s: Step): s is Block => BLOCKS.has(s.type)
 
-// Sizes in px, on the look's 4 px grid where they can be (r11's sequence mock).
-const HEAD_PAD = 16
-const HEAD_BLOCK = 10
-export const GLYPH = 34
-export const GLYPH_GAP = 4
-export const STACK = 5
-export const CAP = 7
-const AFTER_HEADS = 22
-const LABEL_GAP = 7
-const ROW_GAP = 20
-const NO_LABEL = 8
-const START = 16
-const END = 28
-export const SELF_W = 32
-export const SELF_H = 20
-export const BAR = 10
-const BAR_STEP = 4
-const BAR_MIN = 14
-export const NOTE_PAD = 8
-const NOTE_INLINE = 12
-const NOTE_GAP = 12
-const NOTE_OVER = 16
-const FRAME_PAD = 24
-const FRAME_NEST = 10
-const FRAME_TOP = 6
-export const TAG_H = 20
-export const TAG_PAD = 7
-const CLOSE_H = 14
-/** A block's or branch's first row, past its tag and label: the frame starts 6 px up, the tag 10 px into it. */
-const OPEN = 18
-const BOX_PAD = 12
-export const BADGE_H = 20
-export const CENTRAL_R = 4
-const INSET = 22
-const CROSS_DROP = 12
+// Sizes in px, on the look's 4 px grid where they can be (r11's sequence mock). A block's or branch's first row
+// (`OPEN`) runs past its tag and label: the frame starts 6 px up, the tag 10 px into it.
+const HEAD_PAD = 16, HEAD_BLOCK = 10, AFTER_HEADS = 22, LABEL_GAP = 7, ROW_GAP = 20, NO_LABEL = 8, START = 16, END = 28
+const BAR_STEP = 4, BAR_MIN = 14, NOTE_INLINE = 12, NOTE_GAP = 12, NOTE_OVER = 16, FRAME_PAD = 24, FRAME_NEST = 10
+const FRAME_TOP = 6, CLOSE_H = 14, OPEN = 18, BOX_PAD = 12, INSET = 22, CROSS_DROP = 12
+export const GLYPH = 34, GLYPH_GAP = 4, STACK = 5, CAP = 7, SELF_W = 32, SELF_H = 20, BAR = 10, NOTE_PAD = 8
+export const TAG_H = 20, TAG_PAD = 7, BADGE_H = 20, CENTRAL_R = 4
 
 /** The type scale as sequence uses it (r11): heads 600, requests 500, replies 400, tags and numbers 12 px. */
 export const fontsOf = (m: Look.Metrics) => ({
@@ -96,170 +62,64 @@ export const fontsOf = (m: Look.Metrics) => ({
 })
 export type Fonts = ReturnType<typeof fontsOf>
 
-export interface Col {
-  readonly id: string
-  readonly key: string
-  readonly element: Participant
-  readonly kind: Kind
-  readonly label: Measured
-  /** The head's size: its words' and figure's, or a Size rule's. */
-  w: number
-  h: number
-  readonly box: string | undefined
-  x: number
-  /** The head's left edge: centred on the lifeline, or flush with the margin at the ends in narrow. */
-  left: number
-  top: number
-  lifeStart: number
-  lifeEnd: number
-  created: string | undefined
-  destroyed: string | undefined
-}
+/** A column: its head (`w` and `h` its words' and figure's size, or a Size rule's; `left` its left edge), lifeline. */
+export type Col =
+  & { id: string; key: string; element: Participant; kind: Kind; label: Measured; box: string | undefined; w: number }
+  & { h: number; x: number; left: number; top: number; lifeStart: number; lifeEnd: number }
+  & { created: string | undefined; destroyed: string | undefined }
 
-export interface MessagePlan {
-  readonly key: string
-  readonly step: Message
-  readonly a: Col
-  readonly b: Col
-  readonly label: Measured | undefined
-  readonly number: string | undefined
-  /** The autonumber step the number comes from (its digits are that step's marks); none under `options.numbered`. */
-  readonly numberedBy: string | undefined
-  readonly fromDepth: number
-  readonly toDepth: number
-  readonly lineDy: number
-  y: number
-  labelX: number
-  labelY: number
-  /** The words cross a lifeline or a bar: those are drawn in pieces around them. */
-  crosses: boolean
-}
+/**
+ * A message: `numberedBy` is the autonumber step its digits come from (none under `options.numbered`); `crosses`,
+ * that its words cross a lifeline or a bar, drawn in pieces around them.
+ */
+export type MessagePlan =
+  & { key: string; step: Message; a: Col; b: Col; label: Measured | undefined; number: string | undefined }
+  & { numberedBy: string | undefined; fromDepth: number; toDepth: number; lineDy: number; y: number }
+  & { labelX: number; labelY: number; crosses: boolean }
 
-export interface NotePlan {
-  readonly key: string
-  readonly step: Note
-  readonly at: Col
-  readonly and: Col | undefined
-  readonly label: Measured
-  readonly w: number
-  readonly h: number
-  x: number
-  y: number
-  width: number
-}
+export type NotePlan =
+  & { key: string; step: Note; at: Col; and: Col | undefined; label: Measured; w: number; h: number }
+  & { x: number; y: number; width: number }
 
-export interface Divider {
-  readonly key: string
-  readonly tag: Measured
-  readonly label: Measured | undefined
-  y: number
-}
+export type Divider = { key: string; tag: Measured; label: Measured | undefined; y: number }
 
-export interface FramePlan {
-  readonly key: string
-  readonly step: Block
-  readonly depth: number
-  readonly tag: Measured | undefined
-  readonly label: Measured | undefined
-  readonly dividers: Array<Divider>
-  /** The messages inside, and the blocks directly inside: the frame reaches over their words and frames. */
-  readonly within: Array<MessagePlan>
-  readonly inner: Array<FramePlan>
-  min: Col | undefined
-  max: Col | undefined
-  pad: number
-  need: number
-  x: number
-  y: number
-  w: number
-  h: number
-}
+/** A block: `within` holds the messages inside and `inner` the blocks directly inside; it reaches over both. */
+export type FramePlan =
+  & { key: string; step: Block; depth: number; tag: Measured | undefined; label: Measured | undefined }
+  & { dividers: Array<Divider>; within: Array<MessagePlan>; inner: Array<FramePlan>; min: Col | undefined }
+  & { max: Col | undefined; pad: number; need: number }
+  & At
 
-export interface Bar {
-  readonly col: Col
-  readonly level: number
-  /** The step that opened it (an activate step, or a message with `+`), and the deactivate step that ended it. */
-  readonly by: string
-  readonly start: Ref
-  end: Ref | undefined
-  endedBy: string | undefined
-  x: number
-  y0: number
-  y1: number
-}
+/** A bar, with the step that opened it (an activate step, or a message with `+`) and the one that ended it. */
+export type Bar =
+  & { col: Col; level: number; by: string; start: Ref; end: Ref | undefined; endedBy: string | undefined }
+  & { x: number; y0: number; y1: number }
 
-export interface BoxPlan {
-  readonly key: string
-  readonly id: string
-  readonly label: Measured | undefined
-  readonly color: string | undefined
-  readonly first: Col
-  readonly last: Col
-  x: number
-  y: number
-  w: number
-  h: number
-}
+export type BoxPlan =
+  & { key: string; id: string; label: Measured | undefined; color: string | undefined; first: Col; last: Col }
+  & At
+
+/**
+ * The layout's working state, shared by the steps that build it. `start` and `end` are the room before a message's
+ * words and after them (a head's length), closer on the tight rung; `wraps`, narrow's second pass: words wrapped
+ * to the room from where they start.
+ */
+type Lay =
+  & { model: Sequence; context: Diagram.Context; mode: Mode; narrow: boolean; room: number; margin: number }
+  & { fonts: Fonts; em: number; wrapEm: number; full: number; start: number; end: number; gapX: number }
+  & { keys: ReadonlyArray<string>; wraps: ReadonlyMap<string, number>; problems: Array<Problem.Problem> }
+  & { measure: (text: string, font: Text.Font, maxWidth?: number) => Measured; cols: Array<Col> }
+  & { items: Array<Track.Item>; rows: Array<string>; boxes: Array<BoxPlan>; messages: Array<MessagePlan> }
+  & { notes: Array<NotePlan>; frames: Array<FramePlan>; bars: Array<Bar>; crosses: Array<Ref & { col: Col }> }
+  & { open: Array<FramePlan>; colOf: Map<string, Col>; createdBy: Map<string, string> }
+  & { headSpan: Map<string, Track.Span>; active: Map<string, Array<Bar>>; nums: ReturnType<typeof numbering> }
+  & { title: Measured | undefined; last: Ref | undefined; prev: Ref }
 
 /** Everything the paint needs, in scene px. */
-export interface Plan {
-  readonly mode: Mode
-  readonly margin: number
-  readonly fonts: Fonts
-  readonly cols: ReadonlyArray<Col>
-  readonly feet: boolean
-  readonly footTop: number
-  readonly messages: ReadonlyArray<MessagePlan>
-  readonly notes: ReadonlyArray<NotePlan>
-  readonly frames: ReadonlyArray<FramePlan>
-  readonly bars: ReadonlyArray<Bar>
-  readonly boxes: ReadonlyArray<BoxPlan>
-  readonly title: { readonly label: Measured; readonly x: number; readonly y: number } | undefined
-  readonly width: number
-  readonly height: number
-  readonly problems: ReadonlyArray<Problem.Problem>
-}
-
-/** The layout's working state, shared by the steps that build it. */
-interface Lay {
-  readonly model: Sequence
-  readonly context: Diagram.Context
-  readonly mode: Mode
-  readonly narrow: boolean
-  readonly room: number
-  readonly margin: number
-  readonly fonts: Fonts
-  readonly em: number
-  readonly wrapEm: number
-  readonly full: number
-  /** Room before a message's words and after them (a head's length), closer on the tight rung. */
-  readonly start: number
-  readonly end: number
-  readonly gapX: number
-  readonly keys: ReadonlyArray<string>
-  /** Narrow's second pass: words wrapped to the room from where they start. */
-  readonly wraps: ReadonlyMap<string, number>
-  readonly measure: (text: string, font: Text.Font, maxWidth?: number) => Measured
-  readonly problems: Array<Problem.Problem>
-  readonly cols: Array<Col>
-  readonly colOf: Map<string, Col>
-  readonly createdBy: Map<string, string>
-  readonly headSpan: Map<string, Track.Span>
-  readonly items: Array<Track.Item>
-  readonly rows: Array<string>
-  readonly boxes: Array<BoxPlan>
-  readonly messages: Array<MessagePlan>
-  readonly notes: Array<NotePlan>
-  readonly frames: Array<FramePlan>
-  readonly bars: Array<Bar>
-  readonly crosses: Array<Ref & { readonly col: Col }>
-  readonly open: Array<FramePlan>
-  readonly active: Map<string, Array<Bar>>
-  readonly nums: ReturnType<typeof numbering>
-  title: Measured | undefined
-  last: Ref | undefined
-  prev: Ref
-}
+export type Plan =
+  & Pick<Lay, "mode" | "margin" | "fonts" | "cols" | "messages" | "notes" | "frames" | "bars" | "boxes" | "problems">
+  & { feet: boolean; footTop: number; width: number; height: number }
+  & { title: { label: Measured; x: number; y: number } | undefined }
 
 /** A head's size for its kind: a box, a figure over its label, a drum, a stack of boxes. */
 const headSize = (kind: Kind, label: Text.Box, pad: number): readonly [number, number] => {
@@ -271,9 +131,6 @@ const headSize = (kind: Kind, label: Text.Box, pad: number): readonly [number, n
   return [Math.max(label.width, 44), GLYPH + GLYPH_GAP + label.height]
 }
 
-const pointer = (collection: string, id: string, field?: string) =>
-  `/${collection}/${id.replace(/~/g, "~0").replace(/\//g, "~1")}${field === undefined ? "" : `/${field}`}`
-
 /**
  * Each message's number (by index) and the autonumber step it comes from. An autonumber step is drawn as the digits
  * it numbers; one that numbers nothing (or turns numbering off) is reported, since it has no mark of its own.
@@ -281,13 +138,8 @@ const pointer = (collection: string, id: string, field?: string) =>
 export const numbering = (model: Sequence, keys: ReadonlyArray<string>) => {
   const of = new Map<number, { readonly number: string; readonly by: string | undefined }>()
   const problems: Array<Problem.Problem> = []
-  let num: { current: number; step: number; visible: boolean; by: string | undefined; used: boolean } = {
-    current: 1,
-    step: 1,
-    visible: false,
-    by: undefined,
-    used: true
-  }
+  type Num = { current: number; step: number; visible: boolean; by: string | undefined; used: boolean }
+  let num: Num = { current: 1, step: 1, visible: false, by: undefined, used: true }
   const done = () => {
     if (num.used || num.by === undefined) return
     const message = `the autonumber step ${num.by.slice(6)} numbers no message; it has no mark of its own`
@@ -310,16 +162,10 @@ export const numbering = (model: Sequence, keys: ReadonlyArray<string>) => {
 }
 
 /** Who each step names. */
-export const usedOf = (model: Sequence): ReadonlySet<string> =>
-  new Set(model.steps.flatMap((s) =>
-    s.type === "message"
-      ? [s.from, s.to]
-      : s.type === "note"
-      ? [s.at, ...(s.and === undefined ? [] : [s.and])]
-      : s.type === "activate" || s.type === "deactivate"
-      ? [s.participant]
-      : []
-  ))
+export const usedOf = (model: Sequence): ReadonlySet<string> => {
+  const of = (s: Step) => (s.type === "message" ? [s.from, s.to] : "participant" in s ? [s.participant] : [])
+  return new Set(model.steps.flatMap((s) => (s.type === "note" ? [s.at, s.and ?? s.at] : of(s))))
+}
 
 /** Wrap widths for heads sharing `room` px of text: never under a head's longest word. */
 const headWraps = (L: Lay, texts: ReadonlyArray<string>, room: number): Array<number> => {
@@ -345,7 +191,7 @@ const participants = (model: Sequence, problems: Array<Problem.Problem>): Array<
   const boxIds = new Set((model.boxes ?? []).map((b) => b.id))
   const seen = new Set<string>()
   return model.participants.filter((p) => {
-    const at = pointer("participants", p.id)
+    const at = pointer(["participants", p.id])
     if (seen.has(p.id)) {
       problems.push(problem("duplicate-id", "error", at, `a second participant ${p.id} is not drawn`))
       return false
@@ -357,7 +203,7 @@ const participants = (model: Sequence, problems: Array<Problem.Problem>): Array<
     }
     if (p.box !== undefined && !boxIds.has(p.box)) {
       const message = `${p.id} names no box ${p.box}; drawn outside any box`
-      problems.push(problem("dangling-ref", "error", pointer("participants", p.id, "box"), message))
+      problems.push(problem("dangling-ref", "error", `${at}/box`, message))
     }
     return true
   })
@@ -371,58 +217,48 @@ const begin = (model: Sequence, context: Diagram.Context, mode: Mode, wraps: Rea
   // The tight rung: 12 px secondary text leaves no scale rung, so the lifelines close up to the words' need.
   const tight = !narrow && context.settings.spacing !== undefined
   const margin = room < 600 ? m.space.margin.narrow : m.space.margin.wide
-  const em = fonts.request.size
-  const keys = keysOf(model.steps, STEPS)
-  return {
-    model,
-    context,
-    mode,
-    narrow,
-    room,
-    margin,
-    fonts,
-    em,
-    wrapEm: m.label.wrap * em,
-    full: Number.isFinite(room) ? Math.max(120, room - 2 * margin - 2 * START) : Infinity,
-    start: tight ? 12 : START,
-    end: tight ? 16 : END,
-    gapX: narrow || tight ? Math.min(8, context.settings.spacing?.node ?? 8) : context.settings.spacing?.node ?? 24,
-    keys,
-    wraps,
-    measure: (text, font, maxWidth = Infinity) => ({
-      box: context.measure({ text, font, ...(Number.isFinite(maxWidth) ? { maxWidth } : {}) }),
-      font
-    }),
+  const [em, keys, node] = [fonts.request.size, keysOf(model.steps, STEPS), context.settings.spacing?.node]
+  const measure = (text: string, font: Text.Font, maxWidth = Infinity) => ({
+    box: context.measure({ text, font, ...(Number.isFinite(maxWidth) ? { maxWidth } : {}) }),
+    font
+  })
+  const full = Number.isFinite(room) ? Math.max(120, room - 2 * margin - 2 * START) : Infinity
+  const gapX = Math.min(240, Math.max(0, narrow || tight ? Math.min(8, node ?? 8) : node ?? 24))
+  const base = { model, context, mode, narrow, room, margin, fonts, em, full, keys, wraps, measure, gapX }
+  const lists = {
     problems: [],
     cols: [],
-    colOf: new Map(),
-    createdBy: new Map(),
-    headSpan: new Map(),
     items: [],
     rows: [],
     boxes: [],
     messages: [],
     notes: [],
     frames: [],
-    bars: [],
-    crosses: [],
-    open: [],
-    active: new Map(),
+    bars: []
+  }
+  const maps = { crosses: [], open: [], colOf: new Map(), createdBy: new Map(), headSpan: new Map(), active: new Map() }
+  const more = { wrapEm: m.label.wrap * em, start: tight ? 12 : START, end: tight ? 16 : END, title: undefined }
+  return {
+    ...base,
+    ...lists,
+    ...maps,
+    ...more,
     nums: numbering(model, keys),
-    title: undefined,
     last: undefined,
     prev: { item: "lifelines", dy: AFTER_HEADS }
   }
 }
 
-const first = (L: Lay) => L.cols[0]?.key ?? "participants"
-const yOnly = (L: Lay, id: string, line: string, height: number): Track.Item => ({
+const item = (id: string, x: Track.Span, y: Track.Span, width: number, height: number): Track.Item => ({
   id,
-  x: { on: first(L) },
-  y: { on: line, side: "after", gap: 0 },
-  width: 0,
+  x,
+  y,
+  width,
   height
 })
+const first = (L: Lay) => L.cols[0]?.key ?? "participants"
+const yOnly = (L: Lay, id: string, height: number) =>
+  item(id, { on: first(L) }, { on: id, side: "after", gap: 0 }, 0, height)
 
 /** Heads: narrow fits them across the room, each its longest word at least (a word is never broken). */
 const heads = (L: Lay, people: ReadonlyArray<Participant>) => {
@@ -441,36 +277,42 @@ const heads = (L: Lay, people: ReadonlyArray<Participant>) => {
     L.cols.push({ ...col, lifeStart: 0, lifeEnd: 0, created: undefined, destroyed: undefined })
   })
   for (const c of L.cols) L.colOf.set(c.id, c)
-  // The title and box labels above the heads.
+  // The title above the heads; created participants get their heads where they are created, not at the top.
   if (model.title !== undefined && model.title !== "") {
     L.title = L.measure(model.title, fonts.title, L.room - 2 * margin)
   }
-  if (L.title !== undefined) L.items.push(yOnly(L, "title", "title", L.title.box.height + 16))
-  // Created participants get their heads where they are created, not at the top.
+  if (L.title !== undefined) L.items.push(yOnly(L, "title", L.title.box.height + 16))
   model.steps.forEach((s, i) => {
     if (s.type !== "message" || s.create !== true || !L.colOf.has(s.to) || L.createdBy.has(s.to)) return
     L.createdBy.set(s.to, L.keys[i] ?? "")
   })
-  const ends = narrow && n > 1
+  const [head, tail] = narrow && n > 1 ? [L.cols[0], L.cols.at(-1)] : []
   for (const c of L.cols) {
     if (L.createdBy.has(c.id)) continue
-    const end = !ends || c.w <= 2 * INSET
-      ? undefined
-      : c === L.cols[0]
-      ? "after"
-      : c === L.cols.at(-1)
-      ? "before"
-      : undefined
+    const end = c.w <= 2 * INSET ? undefined : c === head ? "after" : c === tail ? "before" : undefined
     const x: Track.Span = end === undefined ? { on: c.key } : { on: c.key, side: end, gap: -INSET }
     L.headSpan.set(c.key, x)
-    L.items.push({ id: c.key, x, y: { on: "lifelines", side: "before" }, width: c.w, height: c.h })
+    L.items.push(item(c.key, x, { on: "lifelines", side: "before" }, c.w, c.h))
     const side = end === "after" ? "before" : "after"
-    if (end !== undefined) {
-      L.items.push({ id: `${c.key}.inset`, x: { on: c.key, side }, y: { on: "lifelines" }, width: INSET, height: 0 })
-    }
+    if (end !== undefined) L.items.push(item(`${c.key}.inset`, { on: c.key, side }, { on: "lifelines" }, INSET, 0))
   }
-  L.items.push(yOnly(L, "lifelines", "lifelines", AFTER_HEADS))
+  L.items.push(yOnly(L, "lifelines", AFTER_HEADS))
 }
+
+/** Boxes no drawn participant stands in: not drawn, and said. */
+export const emptyBoxes = (model: Sequence, drawn: ReadonlyArray<Participant>) =>
+  (model.boxes ?? []).flatMap((b) =>
+    drawn.some((p) => p.box === b.id)
+      ? []
+      : [
+        problem(
+          "omitted",
+          "info",
+          pointer(["boxes", b.id]),
+          `the box ${b.id} holds no participant drawn; it is not drawn`
+        )
+      ]
+  )
 
 /** Participant boxes: runs of neighbouring columns in one box. */
 const boxes = (L: Lay) => {
@@ -487,30 +329,18 @@ const boxes = (L: Lay) => {
     const label = b.label === undefined || b.label === "" ? undefined : L.measure(b.label, L.fonts.head, wrap)
     const key = `boxes/${b.id}${run === 0 ? "" : `#${run + 1}`}`
     L.boxes.push({ key, id: b.id, label, color: b.color, first: c, last, x: 0, y: 0, w: 0, h: 0 })
-    const width = Math.max(0, (label?.box.width ?? 0) + 2 * BOX_PAD - c.w / 2 - last.w / 2)
+    const [width, h] = [Math.max(0, (label?.box.width ?? 0) + 2 * BOX_PAD - c.w / 2 - last.w / 2), label?.box.height]
     L.items.push(
-      { id: `${key}.l`, x: { on: c.key, side: "before" }, y: { on: "boxes" }, width: c.w / 2 + BOX_PAD, height: 0 },
-      {
-        id: `${key}.r`,
-        x: { on: last.key, side: "after" },
-        y: { on: "boxes" },
-        width: last.w / 2 + BOX_PAD,
-        height: 0
-      },
-      {
-        id: key,
-        x: { from: c.key, to: last.key, align: "center" },
-        y: { on: "boxes", side: "after" },
-        width,
-        height: label === undefined ? 8 : label.box.height + 12
-      }
+      item(`${key}.l`, { on: c.key, side: "before" }, { on: "boxes" }, c.w / 2 + BOX_PAD, 0),
+      item(`${key}.r`, { on: last.key, side: "after" }, { on: "boxes" }, last.w / 2 + BOX_PAD, 0),
+      item(key, { from: c.key, to: last.key, align: "center" }, { on: "boxes", side: "after" }, width, (h ?? -4) + 12)
     )
   })
 }
 
 const row = (L: Lay, key: string, height: number, x: Track.Span, width: number) => {
   L.rows.push(key)
-  L.items.push({ id: key, x, y: { on: key, side: "after" }, width, height })
+  L.items.push(item(key, x, { on: key, side: "after" }, width, height))
   L.prev = { item: key, dy: height }
 }
 
@@ -546,16 +376,11 @@ const close = (L: Lay, f: FramePlan | undefined) => {
   f.max = hi
   if (lo !== undefined && hi !== undefined) {
     const width = L.narrow ? 0 : Math.max(0, f.need - 2 * f.pad)
+    const [x, y]: [Track.Span, Track.Span] = [{ from: lo.key, to: hi.key, align: "stretch" }, { on: f.key }]
     L.items.push(
-      {
-        id: f.key,
-        x: { from: lo.key, to: hi.key, align: "stretch" },
-        y: { from: f.key, to: `${f.key}.end`, align: "stretch" },
-        width,
-        height: 0
-      },
-      { id: `${f.key}.l`, x: { on: lo.key, side: "before" }, y: { on: f.key }, width: f.pad, height: 0 },
-      { id: `${f.key}.r`, x: { on: hi.key, side: "after" }, y: { on: f.key }, width: f.pad, height: 0 }
+      item(f.key, x, { from: f.key, to: `${f.key}.end`, align: "stretch" }, width, 0),
+      item(`${f.key}.l`, { on: lo.key, side: "before" }, y, f.pad, 0),
+      item(`${f.key}.r`, { on: hi.key, side: "after" }, y, f.pad, 0)
     )
   }
   row(L, `${f.key}.end`, CLOSE_H, { on: first(L) }, 0)
@@ -564,7 +389,7 @@ const close = (L: Lay, f: FramePlan | undefined) => {
 
 const dangling = (L: Lay, i: number, field: string, what: string, name: string) => {
   const message = `the ${what} ${L.keys[i]} names no participant ${name}; it is not drawn`
-  L.problems.push(problem("dangling-ref", "error", pointer("steps", L.keys[i] ?? "", field), message))
+  L.problems.push(problem("dangling-ref", "error", pointer(["steps", L.keys[i] ?? "", field]), message))
 }
 
 const message = (L: Lay, s: Message, i: number, key: string) => {
@@ -588,40 +413,14 @@ const message = (L: Lay, s: Message, i: number, key: string) => {
   const badge = number === undefined ? 0 : badgeWidth(L.context, L.fonts.number, number)
   const labelW = L.narrow ? 0 : label?.box.width ?? 0
   const loop = BAR / 2 + (activeOf(L, a).length + starting) * BAR_STEP + SELF_W + 8 + badge / 2
-  if (self) row(L, key, height, { on: a.key, side: "after" }, Math.max(L.narrow ? 0 : L.start + labelW + 8, loop))
-  else {row(
-      L,
-      key,
-      height,
-      { from: a.key, to: b.key, align: "start" },
-      L.start + labelW + (creates ? b.w / 2 + 12 : L.end) + badge
-    )}
-  if (creates) {
-    b.created = key
-    L.items.push({
-      id: b.key,
-      x: { on: b.key },
-      y: { on: key, side: "after", gap: lineDy - b.h / 2 },
-      width: b.w,
-      height: b.h
-    })
-  }
+  const span: Track.Span = self ? { on: a.key, side: "after" } : { from: a.key, to: b.key, align: "start" }
+  const reach = self ? Math.max(L.narrow ? 0 : L.start + labelW + 8, loop) : L.start + labelW + badge
+  row(L, key, height, span, self ? reach : reach + (creates ? b.w / 2 + 12 : L.end))
+  if (creates) b.created = key
+  if (creates) L.items.push(item(b.key, { on: b.key }, { on: key, side: "after", gap: lineDy - b.h / 2 }, b.w, b.h))
   const depths = { fromDepth: activeOf(L, a).length, toDepth: activeOf(L, b).length + starting }
-  const plan: MessagePlan = {
-    key,
-    step: s,
-    a,
-    b,
-    label,
-    number,
-    numberedBy,
-    ...depths,
-    lineDy,
-    y: 0,
-    labelX: 0,
-    labelY: 0,
-    crosses: false
-  }
+  const unplaced = { lineDy, y: 0, labelX: 0, labelY: 0, crosses: false }
+  const plan: MessagePlan = { key, step: s, a, b, label, number, numberedBy, ...depths, ...unplaced }
   L.messages.push(plan)
   for (const f of L.open) f.within.push(plan)
   const arrival = self ? lineDy + SELF_H : lineDy
@@ -642,20 +441,17 @@ const note = (L: Lay, s: Note, i: number, key: string) => {
     return dangling(L, i, at ? "and" : "at", "note", at ? s.and ?? "" : s.at)
   }
   involve(L, at, and)
-  const label = L.measure(
-    s.text,
-    L.fonts.note,
-    Math.min(s.wrap === true ? L.wrapEm : Infinity, L.narrow ? L.full : Infinity)
-  )
+  const label = L.measure(s.text, L.fonts.note, Math.min(s.wrap ? L.wrapEm : Infinity, L.narrow ? L.full : Infinity))
   const [w, h] = [label.box.width + 2 * NOTE_INLINE, label.box.height + 2 * NOTE_PAD]
   const width = L.narrow ? 0 : w
   const two = and !== undefined && and !== at
   const [lo, hi] = two && L.cols.indexOf(and) < L.cols.indexOf(at) ? [and, at] : [at, and ?? at]
+  const beside: Track.Span = { on: at.key, side: s.side === "left" ? "before" : "after", gap: NOTE_GAP }
   const x: Track.Span = two
     ? { from: lo.key, to: hi.key, align: "stretch" }
     : s.side === "over"
     ? { on: at.key }
-    : { on: at.key, side: s.side === "left" ? "before" : "after", gap: NOTE_GAP }
+    : beside
   row(L, key, 4 + h + 16, x, two ? Math.max(0, width - 2 * NOTE_OVER) : width)
   L.notes.push({ key, step: s, at: lo, and: two ? hi : undefined, label, w, h, x: 0, y: 0, width: w })
   L.last = undefined
@@ -674,7 +470,7 @@ const activation = (L: Lay, s: Kinded<"activate" | "deactivate">, i: number, key
     return
   }
   const message = `the deactivate step ${L.keys[i]} ends no activation of ${s.participant}; it draws nothing`
-  L.problems.push(problem("omitted", "warning", pointer("steps", L.keys[i] ?? ""), message))
+  L.problems.push(problem("omitted", "warning", pointer(["steps", L.keys[i] ?? ""]), message))
 }
 
 /** A block's or branch's first row: a tag with the kind and the label after it. */
@@ -690,7 +486,7 @@ const branch = (L: Lay, s: Branch, i: number, key: string) => {
   const f = L.open.at(-1)
   if (f === undefined) {
     const message = `the ${s.type} ${L.keys[i]} is in no block; it is not drawn`
-    return void L.problems.push(problem("omitted", "warning", pointer("steps", L.keys[i] ?? ""), message))
+    return void L.problems.push(problem("omitted", "warning", pointer(["steps", L.keys[i] ?? ""]), message))
   }
   const o = opening(L, s.type, s.label)
   f.dividers.push({ key, tag: o.tag, label: o.label, y: 0 })
@@ -700,29 +496,12 @@ const branch = (L: Lay, s: Branch, i: number, key: string) => {
 }
 
 const block = (L: Lay, b: Block, key: string) => {
-  const rect = b.type === "rect"
-  const o = rect ? undefined : opening(L, b.type, b.label)
-  const [tag, label, need] = [o?.tag, o?.label, o?.need ?? 0]
-  const f: FramePlan = {
-    key,
-    step: b,
-    depth: L.open.length,
-    tag,
-    label,
-    dividers: [],
-    within: [],
-    inner: [],
-    min: undefined,
-    max: undefined,
-    pad: FRAME_PAD,
-    need,
-    x: 0,
-    y: 0,
-    w: 0,
-    h: 0
-  }
+  const o = b.type === "rect" ? undefined : opening(L, b.type, b.label)
+  const [tag, label, need, depth] = [o?.tag, o?.label, o?.need ?? 0, L.open.length]
+  const empty = { dividers: [], within: [], inner: [], min: undefined, max: undefined, x: 0, y: 0, w: 0, h: 0 }
+  const f: FramePlan = { key, step: b, depth, tag, label, pad: FRAME_PAD, need, ...empty }
   L.open.forEach((g, k) => {
-    g.pad = Math.max(g.pad, FRAME_PAD + (L.open.length - k) * FRAME_NEST)
+    g.pad = Math.max(g.pad, FRAME_PAD + (depth - k) * FRAME_NEST)
   })
   L.frames.push(f)
   L.open.push(f)
@@ -743,16 +522,16 @@ const rules = (L: Lay) => {
     const k = keys.indexOf(id)
     return k >= 0 ? [`steps/${keys[k]}`] : id.startsWith("participants/") || id.startsWith("steps/") ? [id] : []
   }
+  const heads = model.participants.flatMap((
+    p
+  ) => (colOf.has(p.id) ? [["participants", p.id, p, `participants/${p.id}`] as const] : []))
   const names = namer("sequence", ids, [
-    ...model.participants.flatMap((p) =>
-      colOf.has(p.id) ? [["participants", p.id, p, `participants/${p.id}`] as const] : []
-    ),
+    ...heads,
     ...model.steps.map((s, i) => ["steps", keys[i] ?? "", s, `steps/${keys[i]}`] as const)
   ])
   const nudges = new Map<string, { readonly dx: number; readonly dy: number }>()
   const movable = new Set([...L.cols.map((c) => c.key), ...L.messages.map((p) => p.key), ...L.notes.map((p) => p.key)])
-  const kept: Array<Layout.Rule> = []
-  const index: Array<number> = []
+  const [kept, index]: [Array<Layout.Rule>, Array<number>] = [[], []]
   for (const [i, r] of (L.context.settings.rules ?? []).entries()) {
     if (r._tag !== "Nudge") {
       kept.push(
@@ -780,20 +559,13 @@ const place = (L: Lay): Plan => {
   const { cols, margin, narrow, model } = L
   const n = cols.length
   const feet = model.options?.mirror === true
-  if (feet) {
-    for (const c of cols) {
-      if (c.destroyed !== undefined) continue
-      const x = L.headSpan.get(c.key) ?? { on: c.key }
-      L.items.push({
-        id: `${c.key}.foot`,
-        x,
-        y: { on: "end", side: "after", gap: -FRAME_TOP },
-        width: c.w,
-        height: c.h
-      })
+  for (const c of feet ? cols : []) {
+    const y: Track.Span = { on: "end", side: "after", gap: -FRAME_TOP }
+    if (c.destroyed === undefined) {
+      L.items.push(item(`${c.key}.foot`, L.headSpan.get(c.key) ?? { on: c.key }, y, c.w, c.h))
     }
   }
-  if (n === 0) L.items.push({ id: "empty", x: { on: first(L) }, y: { on: "lifelines" }, width: 0, height: 0 })
+  if (n === 0) L.items.push(item("empty", { on: first(L) }, { on: "lifelines" }, 0, 0))
   const r = rules(L)
   const tracks = {
     x: cols.map((c) => c.key),
@@ -833,6 +605,9 @@ const place = (L: Lay): Plan => {
   const W = narrow ? Math.max(L.room, solved.width + 2 * margin) : solved.width + 2 * margin
   placeWords(L, W, boxAt, r.nudges)
   placeFrames(L, W, lineY, (c) => shiftOf(c.key), boxAt)
+  for (const key of L.frames.flatMap((f) => (f.w > 0 ? [] : [f.key, ...f.dividers.map((d) => d.key)]))) {
+    L.problems.push(problem("omitted", "info", `/${key}`, `${key.slice(6)} frames no participant; it is not drawn`))
+  }
   const bottom = feet ? Math.max(endY, ...cols.map((c) => (c.destroyed === undefined ? endY + c.h : 0))) : endY
   for (const b of L.boxes) {
     b.x = b.first.x - b.first.w / 2 - BOX_PAD
@@ -846,37 +621,14 @@ const place = (L: Lay): Plan => {
   const H = Math.max(bottom, ...L.frames.map((f) => f.y + f.h), ...L.notes.map((p) => p.y + p.h)) + margin
   const title = L.title === undefined ? undefined : { label: L.title, x: margin, y: margin }
   const width = Math.ceil(Math.max(W, L.title === undefined ? 0 : L.title.box.width + 2 * margin))
-  const { mode, messages, notes, frames, bars, boxes, fonts } = L
-  const [height, footTop] = [Math.ceil(H), endY]
-  return {
-    mode,
-    margin,
-    fonts,
-    cols,
-    feet,
-    footTop,
-    messages,
-    notes,
-    frames,
-    bars,
-    boxes,
-    title,
-    width,
-    height,
-    problems: L.problems
-  }
+  return { ...L, feet, footTop: endY, title, width, height: Math.ceil(H) }
 }
 
 /**
  * Where each message's and note's words sit. Wide: from the left lifeline (or as `options.align` asks). Narrow:
  * from the sender where the words fit the room from there, else as far toward it as they fit.
  */
-const placeWords = (
-  L: Lay,
-  W: number,
-  boxAt: (id: string) => Track.Solved["boxes"] extends ReadonlyMap<string, infer B> ? B | undefined : never,
-  nudges: ReadonlyMap<string, { readonly dx: number; readonly dy: number }>
-) => {
+const placeWords = (L: Lay, W: number, boxAt: BoxAt, nudges: ReadonlyMap<string, { dx: number; dy: number }>) => {
   const { margin, narrow, cols } = L
   const align = L.model.options?.align ?? "left"
   const cutsAt = (lx: number, w: number, y0: number, y1: number) =>
@@ -897,15 +649,10 @@ const placeWords = (
   }
   for (const p of L.notes) {
     p.y = margin + (boxAt(p.key)?.y ?? 0) + 4
-    if (p.and !== undefined) {
-      const [l, r] = [p.at.x - NOTE_OVER, p.and.x + NOTE_OVER]
-      p.width = Math.max(p.w, r - l)
-      p.x = (l + r - p.width) / 2
-    } else {p.x = p.step.side === "left"
-        ? p.at.x - NOTE_GAP - p.w
-        : p.step.side === "right"
-        ? p.at.x + NOTE_GAP
-        : p.at.x - p.w / 2}
+    const [l, r] = [p.at.x - NOTE_OVER, (p.and ?? p.at).x + NOTE_OVER]
+    p.width = p.and === undefined ? p.w : Math.max(p.w, r - l)
+    const beside = { left: p.at.x - NOTE_GAP - p.w, right: p.at.x + NOTE_GAP, over: p.at.x - p.w / 2 }[p.step.side]
+    p.x = p.and === undefined ? beside : (l + r - p.width) / 2
     if (narrow) p.x = Math.max(margin, Math.min(p.x, W - margin - p.width))
     const nudge = nudges.get(p.key)
     p.x += nudge?.dx ?? 0
@@ -914,13 +661,7 @@ const placeWords = (
 }
 
 /** Frames reach past their outer lifelines, over their messages' words and the frames inside; narrow keeps them in. */
-const placeFrames = (
-  L: Lay,
-  W: number,
-  lineY: (name: string) => number,
-  shiftOf: (c: Col) => number,
-  boxAt: (id: string) => { readonly x: number; readonly width: number } | undefined
-) => {
+const placeFrames = (L: Lay, W: number, lineY: (name: string) => number, shiftOf: (c: Col) => number, boxAt: BoxAt) => {
   const { margin, narrow } = L
   for (const f of L.frames) {
     const box = boxAt(f.key)
@@ -946,8 +687,7 @@ const placeFrames = (
       f.w = x1 - x0
     }
   }
-  if (!narrow) return
-  for (const f of L.frames) {
+  for (const f of narrow ? L.frames : []) {
     const [x0, x1] = [Math.max(margin / 2 + 4 * f.depth, f.x), Math.min(W - margin / 2 - 4 * f.depth, f.x + f.w)]
     f.x = x0
     f.w = x1 - x0
@@ -956,7 +696,9 @@ const placeFrames = (
 
 const pass = (model: Sequence, context: Diagram.Context, mode: Mode, wraps: ReadonlyMap<string, number>): Plan => {
   const L = begin(model, context, mode, wraps)
-  heads(L, participants(model, L.problems))
+  const people = participants(model, L.problems)
+  L.problems.push(...emptyBoxes(model, people))
+  heads(L, people)
   boxes(L)
   model.steps.forEach((s, i) => {
     const key = `steps/${L.keys[i]}`

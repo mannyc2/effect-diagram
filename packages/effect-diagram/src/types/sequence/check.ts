@@ -17,15 +17,7 @@ import type * as Problem from "../../Problem.ts"
 export const STEPS = { key: "steps", id: "id", ends: ["from", "to"] as const }
 
 /** The kinds of block, and the branch each block that has parts takes. */
-export const BLOCKS: ReadonlySet<unknown> = /*#__PURE__*/ new Set([
-  "loop",
-  "alt",
-  "opt",
-  "par",
-  "critical",
-  "break",
-  "rect"
-])
+export const BLOCKS = /*#__PURE__*/ new Set<unknown>(["loop", "alt", "opt", "par", "critical", "break", "rect"])
 export const BRANCH: Readonly<Record<string, string>> = { alt: "else", par: "and", critical: "option" }
 const BRANCHES: ReadonlySet<unknown> = /*#__PURE__*/ new Set(["else", "and", "option"])
 

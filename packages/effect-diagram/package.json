@@ -130,6 +130,46 @@
       "types": "./dist/types/flowchart/model.d.ts",
       "default": "./dist/types/flowchart/model.js"
     },
+    "./types/sequence": {
+      "@effect-diagram/source": "./src/types/sequence/index.ts",
+      "types": "./dist/types/sequence/index.d.ts",
+      "default": "./dist/types/sequence/index.js"
+    },
+    "./types/sequence/draw": {
+      "@effect-diagram/source": "./src/types/sequence/draw.ts",
+      "types": "./dist/types/sequence/draw.d.ts",
+      "default": "./dist/types/sequence/draw.js"
+    },
+    "./types/sequence/mermaid": {
+      "@effect-diagram/source": "./src/types/sequence/mermaid.ts",
+      "types": "./dist/types/sequence/mermaid.d.ts",
+      "default": "./dist/types/sequence/mermaid.js"
+    },
+    "./types/sequence/model": {
+      "@effect-diagram/source": "./src/types/sequence/model.ts",
+      "types": "./dist/types/sequence/model.d.ts",
+      "default": "./dist/types/sequence/model.js"
+    },
+    "./types/gantt": {
+      "@effect-diagram/source": "./src/types/gantt/index.ts",
+      "types": "./dist/types/gantt/index.d.ts",
+      "default": "./dist/types/gantt/index.js"
+    },
+    "./types/gantt/draw": {
+      "@effect-diagram/source": "./src/types/gantt/draw.ts",
+      "types": "./dist/types/gantt/draw.d.ts",
+      "default": "./dist/types/gantt/draw.js"
+    },
+    "./types/gantt/mermaid": {
+      "@effect-diagram/source": "./src/types/gantt/mermaid.ts",
+      "types": "./dist/types/gantt/mermaid.d.ts",
+      "default": "./dist/types/gantt/mermaid.js"
+    },
+    "./types/gantt/model": {
+      "@effect-diagram/source": "./src/types/gantt/model.ts",
+      "types": "./dist/types/gantt/model.d.ts",
+      "default": "./dist/types/gantt/model.js"
+    },
     "./fonts/geist": {
       "@effect-diagram/source": "./src/fonts/geist.ts",
       "types": "./dist/fonts/geist.d.ts",

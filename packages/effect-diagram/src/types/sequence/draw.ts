@@ -39,14 +39,9 @@ type Xy = readonly [number, number]
 type Head = { readonly d: string; readonly filled: boolean; readonly size: number }
 type Tag = { readonly tag: K.Measured; readonly label: K.Measured | undefined }
 /** Where marks go: `marks` in order, `words` over everything; the look's sizes, the fonts, the tints. */
-interface Pen {
-  readonly marks: Marks
-  readonly words: Marks
-  readonly context: Diagram.Context
-  readonly m: Look.Metrics
-  readonly fonts: L.Fonts
-  readonly tints: ReturnType<typeof K.tinter>
-}
+type Pen =
+  & { readonly marks: Marks; readonly words: Marks; readonly context: Diagram.Context; readonly m: Look.Metrics }
+  & { readonly fonts: L.Fonts; readonly tints: ReturnType<typeof K.tinter> }
 
 const OPEN = "M0 0L1 0.5L0 1"
 const HALF = { top: "M0 0L1 0.5L0 0.5Z", bottom: "M0 1L1 0.5L0 0.5Z" }
@@ -183,11 +178,8 @@ const tagged = (P: Pen, key: string, o: Tag, at: Xy, filled: boolean) => {
   const tw = o.tag.box.width + 2 * L.TAG_PAD
   const paint = filled ? { fill: "accent" } : { fill: "surface", stroke: "accentLine", strokeWidth: P.m.stroke.border }
   P.marks.push(K.rect(`${key}.tag`, "label", key, [x, top, tw, L.TAG_H], paint, L.TAG_H / 2))
-  const [ink, tagAt] = [
-    filled ? "textOnAccent" : "accentText",
-    [x + tw / 2, top + (L.TAG_H - o.tag.box.height) / 2] as const
-  ]
-  P.marks.push(K.text(`${key}.tag.label`, key, "label", o.tag, tagAt, ink, "middle"))
+  const tagAt: Xy = [x + tw / 2, top + (L.TAG_H - o.tag.box.height) / 2]
+  P.marks.push(K.text(`${key}.tag.label`, key, "label", o.tag, tagAt, filled ? "textOnAccent" : "accentText", "middle"))
   if (o.label !== undefined) {
     P.words.push(K.text(`${key}.label`, key, "label", o.label, tagLabelAt(o, o.label, at), "accentText"))
   }
@@ -202,11 +194,7 @@ const badge = (P: Pen, key: string, number: string, w: number, [cx, cy]: Xy, by 
 }
 
 const fillOf = (P: Pen, key: string, step: L.Block, depth: number) =>
-  step.type === "rect"
-    ? P.tints.of(step.color, "accentTint", `/${key}/color`)
-    : depth % 2 === 0
-    ? "accentTint"
-    : "subtle"
+  step.type === "rect" ? P.tints.of(step.color, "accentTint", `/${key}/color`) : depth % 2 ? "subtle" : "accentTint"
 
 /** Boxes and blocks, behind everything. */
 const backdrop = (P: Pen, plan: L.Plan) => {
@@ -222,11 +210,10 @@ const backdrop = (P: Pen, plan: L.Plan) => {
   }
   for (const f of plan.frames) {
     if (f.w <= 0) continue
-    const paint = {
-      fill: fillOf(P, f.key, f.step, f.depth),
-      ...(f.step.type === "rect" ? {} : { ...border, stroke: "accentLine" })
-    }
-    marks.push(K.rect(f.key, "group", f.key, [f.x, f.y, f.w, f.h], paint, 10))
+    const outline = f.step.type === "rect" ? {} : { ...border, stroke: "accentLine" }
+    marks.push(
+      K.rect(f.key, "group", f.key, [f.x, f.y, f.w, f.h], { fill: fillOf(P, f.key, f.step, f.depth), ...outline }, 10)
+    )
     for (const d of f.dividers) {
       const line = { fill: "none", stroke: "accentLine", strokeWidth: m.stroke.border, dash: [4, 3] }
       marks.push(K.path(d.key, "group", d.key, K.poly([f.x, d.y, f.x + f.w, d.y]), line))
@@ -236,25 +223,21 @@ const backdrop = (P: Pen, plan: L.Plan) => {
 
 /** Each frame's tag and each divider's, with the place of its top left. */
 const tagsOf = (plan: L.Plan) =>
-  plan.frames.flatMap((f) =>
-    f.w <= 0 ? [] : [
-      ...(f.tag === undefined
-        ? []
-        : [{ key: f.key, o: { tag: f.tag, label: f.label }, at: [f.x + 16, f.y + 10] as const, filled: true }]),
-      ...f.dividers.map((d) => ({ key: d.key, o: d, at: [f.x + 16, d.y + 10] as const, filled: false }))
-    ]
-  )
+  plan.frames.flatMap((f) => {
+    const own = f.tag === undefined ? [] : [{ key: f.key, o: { tag: f.tag, label: f.label }, y: f.y, filled: true }]
+    const all = [...own, ...f.dividers.map((d) => ({ key: d.key, o: d, y: d.y, filled: false }))]
+    return f.w <= 0 ? [] : all.map((t) => ({ ...t, at: [f.x + 16, t.y + 10] as const }))
+  })
 
 /** Lifelines and bars, in pieces where words cross them, and the crosses that end lifelines. */
 const lanes = (P: Pen, plan: L.Plan) => {
   const { marks, m } = P
-  const words: Array<K.Box> = plan.messages.flatMap((p) =>
-    p.label !== undefined && p.crosses ? [[p.labelX, p.labelY, p.label.box.width, p.label.box.height] as const] : []
-  )
-  for (const t of tagsOf(plan)) {
-    if (t.o.label !== undefined) {
-      words.push([...tagLabelAt(t.o, t.o.label, t.at), t.o.label.box.width, t.o.label.box.height])
-    }
+  const words: Array<K.Box> = []
+  for (const p of plan.messages) {
+    if (p.label && p.crosses) words.push([p.labelX, p.labelY, p.label.box.width, p.label.box.height])
+  }
+  for (const { o, at } of tagsOf(plan)) {
+    if (o.label) words.push([...tagLabelAt(o, o.label, at), o.label.box.width, o.label.box.height])
   }
   const cuts = (x0: number, x1: number) =>
     words.flatMap(([x, y, w, h]) => (x - 3 < x1 && x + w + 3 > x0 ? [[y, y + h] as const] : []))
@@ -312,11 +295,8 @@ const messages = (P: Pen, plan: L.Plan) => {
     const dir = self || b.x >= a.x ? 1 : -1
     const [y0, y1] = [msg.y, self ? msg.y + L.SELF_H : msg.y]
     let x0 = ringFrom ? a.x + dir * L.CENTRAL_R : edgeAt(a, msg.fromDepth, dir)
-    const x1 = ringTo
-      ? b.x + (self ? 1 : -dir) * L.CENTRAL_R
-      : !self && b.created === key
-      ? b.x - dir * (b.w / 2 + 1)
-      : edgeAt(b, msg.toDepth, self ? 1 : -dir)
+    const created = !self && b.created === key ? b.x - dir * (b.w / 2 + 1) : edgeAt(b, msg.toDepth, self ? 1 : -dir)
+    const x1 = ringTo ? b.x + (self ? 1 : -dir) * L.CENTRAL_R : created
     if (ringFrom) ring(a.x, y0, "from")
     if (ringTo) ring(b.x, y1, "to")
     const bw = msg.number === undefined ? 0 : L.badgeWidth(P.context, P.fonts.number, msg.number)
@@ -339,29 +319,35 @@ const messages = (P: Pen, plan: L.Plan) => {
 
 /** Each label the narrow form wrapped, as `wrapped`. */
 const wrapped = (plan: L.Plan): Array<Problem.Problem> => {
-  const lines = (s: string | undefined) => (s ?? "").split("\n").length
-  const say = (at: string, what: string, label: K.Measured, asked: boolean | undefined, text: string | undefined) =>
-    asked === true || label.box.lines.length <= lines(text)
+  type Said = { at: string; what: string; label: K.Measured | undefined; asked: boolean | undefined; text?: string }
+  const said: Array<Said> = [
+    ...plan.cols.map((c) => ({
+      at: `/${c.key}/label`,
+      what: `the head of ${c.id}`,
+      label: c.label,
+      asked: c.element.wrap,
+      text: c.element.label ?? c.id
+    })),
+    ...[...plan.messages, ...plan.notes].map((x) => ({
+      at: `/${x.key}/text`,
+      what: `the ${x.step.type} ${x.key.slice(6)}`,
+      label: x.label,
+      asked: x.step.wrap,
+      text: x.step.text ?? ""
+    })),
+    ...plan.frames.map((f) => ({
+      at: `/${f.key}/label`,
+      what: `the label of ${f.key.slice(6)}`,
+      label: f.label,
+      asked: false,
+      text: f.step.label ?? ""
+    }))
+  ]
+  return said.flatMap(({ at, what, label, asked, text = "" }) =>
+    label === undefined || asked === true || label.box.lines.length <= text.split("\n").length
       ? []
       : [K.problem("wrapped", "info", at, `${what} wraps to ${label.box.lines.length} lines to fit ${plan.width} px`)]
-  return [
-    ...plan.cols.flatMap((c) =>
-      say(`/${c.key}/label`, `the head of ${c.id}`, c.label, c.element.wrap, c.element.label ?? c.id)
-    ),
-    ...plan.messages.flatMap((x) =>
-      x.label === undefined
-        ? []
-        : say(`/${x.key}/text`, `the message ${x.key.slice(6)}`, x.label, x.step.wrap, x.step.text)
-    ),
-    ...plan.notes.flatMap((x) =>
-      say(`/${x.key}/text`, `the note ${x.key.slice(6)}`, x.label, x.step.wrap, x.step.text)
-    ),
-    ...plan.frames.flatMap((f) =>
-      f.label === undefined
-        ? []
-        : say(`/${f.key}/label`, `the label of ${f.key.slice(6)}`, f.label, false, f.step.label)
-    )
-  ]
+  )
 }
 
 /** Paints the lanes. */
@@ -383,9 +369,7 @@ const paint = (model: Sequence, context: Diagram.Context, plan: L.Plan, extra: R
   for (const c of plan.cols) head(P, c, c.top, "")
   for (const c of plan.feet ? plan.cols : []) if (c.destroyed === undefined) head(P, c, plan.footTop, ".foot")
   marks.push(...P.words)
-  if (plan.title !== undefined) {
-    marks.push(K.text("title", undefined, "title", plan.title.label, [plan.title.x, plan.title.y]))
-  }
+  if (plan.title) marks.push(K.text("title", undefined, "title", plan.title.label, [plan.title.x, plan.title.y]))
   const problems = [...extra, ...plan.problems, ...(plan.mode === "narrow" ? wrapped(plan) : []), ...P.tints.problems]
   const points = Object.fromEntries(plan.cols.map((c) => [c.key, { x: c.x, y: c.top + c.h / 2 }]))
   const description = model.description ?? describe(model)
@@ -398,16 +382,13 @@ const paint = (model: Sequence, context: Diagram.Context, plan: L.Plan, extra: R
 // ---------------------------------------------------------------------------------------------------------------
 
 /** The list's working state: the pen, the room, how far down it has drawn, the open bands. */
-interface Rail extends Pen {
-  readonly room: number
-  readonly margin: number
-  readonly under: Marks
-  readonly over: Array<() => void>
-  readonly problems: Array<Problem.Problem>
-  readonly open: Array<{ readonly key: string; readonly step: L.Block; readonly top: number; readonly depth: number }>
-  readonly name: (id: string) => string
-  y: number
-}
+type Rail =
+  & Pen
+  & { readonly room: number; readonly margin: number; readonly under: Marks; readonly over: Array<() => void> }
+  & { readonly problems: Array<Problem.Problem>; readonly name: (id: string) => string; y: number }
+  & {
+    readonly open: Array<{ readonly key: string; readonly step: L.Block; readonly top: number; readonly depth: number }>
+  }
 
 const indent = (R: Rail) => R.margin + R.open.length * 12
 const inner = (R: Rail) => R.room - 2 * R.margin - 2 * R.open.length * 12
@@ -441,12 +422,14 @@ const chips = (R: Rail, model: Sequence, people: ReadonlyArray<L.Participant>) =
     return [x - w - 8, R.y]
   }
   const used = L.usedOf(model)
+  const hidden = (q: L.Participant) => model.options?.hideUnused === true && !used.has(q.id)
+  for (const q of people.filter(hidden)) {
+    say(R, "omitted", "info", `/participants/${q.id}`, `${q.id} takes part in no step and is left out (hideUnused)`)
+  }
+  const shown = people.filter((q) => !hidden(q))
+  R.problems.push(...L.emptyBoxes(model, shown))
   let inBox: string | undefined
-  for (const q of people) {
-    if (model.options?.hideUnused === true && !used.has(q.id)) {
-      say(R, "omitted", "info", `/participants/${q.id}`, `${q.id} takes part in no step and is left out (hideUnused)`)
-      continue
-    }
+  for (const q of shown) {
     const b = q.box === undefined || q.box === inBox ? undefined : model.boxes?.find((v) => v.id === q.box)
     if (b?.label !== undefined && b.label !== "") {
       const t = measure(R, b.label, R.fonts.caption, R.room - 2 * R.margin)
@@ -461,7 +444,9 @@ const chips = (R: Rail, model: Sequence, people: ReadonlyArray<L.Participant>) =
     const [cx, cy] = place(w, h)
     const key = `participants/${q.id}`
     const card = { fill: "surface", stroke: "border", strokeWidth: R.m.stroke.border }
-    R.marks.push(K.rect(key, "node", key, [cx, cy, w, h], card, R.m.radius.node))
+    // A box with no label of its own is drawn as its members' chips.
+    const boxed = model.boxes?.some((v) => v.id === q.box) === true ? { parts: [`boxes/${q.box}`] } : {}
+    R.marks.push({ ...K.rect(key, "node", key, [cx, cy, w, h], card, R.m.radius.node), ...boxed })
     R.marks.push(K.text(`${key}.label`, key, "label", t, [cx + w / 2, cy + 4], "text", "middle"))
   }
   R.y += lineH + 20
@@ -486,7 +471,7 @@ const railMessage = (
   R: Rail,
   s: L.Message,
   key: string,
-  numbered: { readonly number: string; readonly by?: string | undefined } | undefined
+  numbered: { number: string; by?: string | undefined } | undefined
 ) => {
   let cx = indent(R)
   if (numbered !== undefined) {
@@ -652,12 +637,8 @@ export const drawing: Diagram.Drawing<Sequence> = (model, context) => {
   const remove = (path: string) => ({ fix: [{ op: "remove" as const, path }] })
   if (engine !== "lanes" && engine !== "list") {
     const message = `sequence has no arrangement ${engine}; drawn as lanes`
-    problems.push(
-      K.problem("unknown-engine", "warning", "/layout/engine", message, {
-        expected: ["lanes", "list"],
-        ...remove("/layout/engine")
-      })
-    )
+    const more = { expected: ["lanes", "list"], ...remove("/layout/engine") }
+    problems.push(K.problem("unknown-engine", "warning", "/layout/engine", message, more))
   }
   if (engine === "list") return Run.done(list(model, context, problems))
   if (context.settings.edgeLabels === "notes") {

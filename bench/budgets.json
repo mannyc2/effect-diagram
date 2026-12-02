@@ -1018,6 +1018,14 @@
     "headroom": 0.1,
     "file": "src/types/sequence/mermaid.ts"
    },
+   "./types/sequence/model": {
+    "budget": 5200,
+    "kind": "measured",
+    "measured": 4702,
+    "from": "step 8c 4,702 (bun bench/gates/bytes.ts); s2 had no /model entry",
+    "headroom": 0.1,
+    "file": "src/types/sequence/model.ts"
+   },
    "./types/state": {
     "file": "src/types/state/index.ts",
     "budget": 60500,

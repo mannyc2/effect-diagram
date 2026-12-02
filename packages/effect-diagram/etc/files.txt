@@ -126,6 +126,16 @@ dist/types/radar/mermaid.d.ts
 dist/types/radar/mermaid.js
 dist/types/radar/model.d.ts
 dist/types/radar/model.js
+dist/types/sankey/draw.d.ts
+dist/types/sankey/draw.js
+dist/types/sankey/index.d.ts
+dist/types/sankey/index.js
+dist/types/sankey/layout.d.ts
+dist/types/sankey/layout.js
+dist/types/sankey/mermaid.d.ts
+dist/types/sankey/mermaid.js
+dist/types/sankey/model.d.ts
+dist/types/sankey/model.js
 dist/types/xychart/draw.d.ts
 dist/types/xychart/draw.js
 dist/types/xychart/index.d.ts

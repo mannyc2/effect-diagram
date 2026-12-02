@@ -60,7 +60,7 @@ export const layout = (
   }
   const layers = Math.max(1, ...depth.map((d) => d + 1))
   const largest = Math.max(0, ...links.map((l) => l.value))
-  const unit = largest > 0 ? 1 / largest : 0
+  const unit = largest > 0 ? largest : 1
   const columns: Array<Array<number>> = Array.from({ length: layers }, () => [])
   const step = layers > 1 ? (o.width - o.nodeWidth) / (layers - 1) : 0
   const flow: Array<number> = []
@@ -76,10 +76,11 @@ export const layout = (
       : outs.length > 0
       ? d
       : layers - 1
-    const sum = (list: ReadonlyArray<number>) => list.reduce((s, k) => s + (links[k]?.value ?? 0), 0)
-    flow[i] = Math.max(sum(ins), sum(outs)) * unit
+    // In units of the largest flow, so neither a sum near the largest double nor one near the least runs to Infinity.
+    const sum = (list: ReadonlyArray<number>, by: number) => list.reduce((s, k) => s + (links[k]?.value ?? 0) / by, 0)
+    flow[i] = Math.max(sum(ins, unit), sum(outs, unit))
     columns[layer]?.push(i)
-    return { layer, value: Math.max(sum(ins), sum(outs)), x: layer * step, y: 0, height: 0 }
+    return { layer, value: Math.max(sum(ins, 1), sum(outs, 1)), x: layer * step, y: 0, height: 0 }
   })
   const tallest = Math.max(1, ...columns.map((c) => c.length))
   const gap = tallest > 1 ? Math.min(o.nodePadding, o.height / (tallest - 1)) : o.nodePadding
@@ -108,7 +109,7 @@ export const layout = (
     }
   }
   const margin: Array<number> = []
-  for (const l of links) l.thickness = l.value * unit * scale
+  for (const l of links) l.thickness = (l.value / unit) * scale
   for (const c of columns) {
     let y = 0
     for (const i of c) {

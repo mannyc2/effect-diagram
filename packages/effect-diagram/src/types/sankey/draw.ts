@@ -25,12 +25,14 @@ import { layout } from "./layout.ts"
 import type { Link, Sankey } from "./model.ts"
 
 const LINKS = ["source", "target", "gradient"]
+/** Where a label may move, in lines up or down. */
+const DYS = [0, -0.5, 0.5, -1, 1, -1.5, 1.5, -2, 2]
 type Box = { x: number; y: number; width: number; height: number }
 const hits = (a: Box, b: Box, gap = 0) =>
   a.x < b.x + b.width + gap && b.x < a.x + a.width + gap && a.y < b.y + b.height && b.y < a.y + a.height
 
 /** Each link's key as the core gives it: `source->target`, `#2` for a repeat. */
-export const keysOf = (links: ReadonlyArray<Link>): Array<string> => {
+const keysOf = (links: ReadonlyArray<Link>): Array<string> => {
   const seen = new Map<string, number>()
   return links.map((l) => {
     const base = `${l.source}->${l.target}`
@@ -174,11 +176,12 @@ export const drawing: Diagram.Drawing<Sankey> = (model, context) => {
         height: box.height
       })
       const toward = p.x < chartW / 2
-      const free = (b: Box) =>
-        !taken.some((t) => hits(b, t, gap)) && !bars.some((t, j) => j !== i && hits(b, t, gap)) &&
-        b.y >= -line && b.y + b.height <= chartH + line && b.x >= lo && b.x + b.width <= hi
-      const dys = [0, -0.5, 0.5, -1, 1, -1.5, 1.5, -2, 2]
-      const spot = dys.flatMap((dy) => [at(toward, dy * line), at(!toward, dy * line)]).find(free) ?? at(toward, 0)
+      // What a spot covers: past the bounds most, then a label, then a bar; the first that covers nothing wins.
+      const cost = (b: Box) =>
+        (b.y >= -line && b.y + b.height <= chartH + line && b.x >= lo && b.x + b.width <= hi ? 0 : 1e6) +
+        100 * taken.filter((t) => hits(b, t, gap)).length + bars.filter((t, j) => j !== i && hits(b, t, gap)).length
+      const spots = DYS.flatMap((dy) => [at(toward, dy * line), at(!toward, dy * line)])
+      const spot = spots.find((b) => cost(b) === 0) ?? spots.reduce((a, b) => (cost(b) < cost(a) ? b : a))
       taken.push(spot)
       return { box, spot }
     })

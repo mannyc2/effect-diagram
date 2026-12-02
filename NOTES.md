@@ -485,7 +485,8 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   `bun bench/gates/lines.ts`: pie 464 of 550 (model 30, draw 352, index 18, mermaid 64), xychart 1,085 of 1,020
   (+25%: 1,275; model 65, layout 512, draw 262, index 39, mermaid 207; its `warn` and `fitted` moved to the kit with
   radar), radar 472 of 780 (model 46, draw 230, index 41, mermaid 155), quadrantChart 424 of 750 (model 59, draw 214,
-  index 21, mermaid 130); the charts family 2,445 of the present rows' 3,100.
+  index 21, mermaid 130), sankey 642 of 1,390 (model 44, layout 179, draw 255, index 39, mermaid 125); the charts
+  family 3,087 of the present rows' 4,490.
 - The scripts and outputs below are in the lane's scratch folder, `$S`:
   /private/tmp/claude-501/-Users-cjpher-Documents-effect-diagram/3ac98837-bea6-4086-bc6f-dac56a85d932/scratchpad/lane8e.
 - Pie: two forms, beside and below (`tight: false`); past eight slices the shares sit outside with leaders; Order,
@@ -592,6 +593,36 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   in ab its 30 calls after 5 are 0.328 against today's 0.382. ab (load 4.98-6.54): early calls 0.791, first call
   1.173, warm 0.838; after pie's first draw (load 6.8) the first call is 0.799, so alone it is the core's first run,
   accepted at 1.25 through FRICTION.md.
+- Sankey: nodes are keyed by name and links `source->target` (`#2` for a repeat) through the refs' `end`
+  annotations, so look and layout rules address both; a name used twice is the core's `duplicate-id` and a flow to
+  no node its `dangling-ref`. Today's placer (columns by distance from a source, `alignment`, six settling passes each
+  way) is ported plain in layout.ts; its flows are summed in units of the largest, so a value near the largest double
+  or the least no longer runs a size to NaN (the drawTotal law found both). One form (`flow`, `tight: false`): the
+  chart is width by height (600 by 400). A label (the name, and the flow with `prefix` and `suffix` unless
+  `showValues` is false) sits beside its bar towards the middle and takes the first of 18 spots (up or down by half
+  a line to two lines, either side) that covers no label and no bar, else the one that covers least. In a narrow
+  room labels past the chart's sides take width from it, to half the room at the least, and the chart grows taller
+  by as much (three times at the most). Sizes (`$S/ov.ts`, built-in metrics): Mermaid's 48-node example 384x808 at
+  390, 766x576 at 768, 955x471 at 1440; the seven small ones 390x432, then 664x464. Bands take their source's colour
+  (`linkColor`: target, or one CSS colour); `gradient` draws as source and reads as `lossy`. Checks: `sankey/empty`,
+  `sankey/zero`, `sankey/self` (at the link) or `sankey/cycle` (bands into a loop drawn thin), `sankey/color`. CSV:
+  a row per flow, the nodes in first use. Size and Nudge rules.
+- Sankey, reading: `sankey` or `sankey-beta` (an alias), then CSV rows (quoted fields hold commas, line breaks and
+  `""`; names trimmed; a value's leading number, as Mermaid's `parseFloat`). Front matter `config.sankey`: width,
+  height, nodeWidth, nodePadding, showValues, prefix, suffix, labelStyle outlined, nodeAlignment, linkColor and
+  nodeColors (kept on the nodes, where today keeps a map by name). Writing refuses with `unsupported` nodes in an order
+  other than the rows' first use (so a node no flow names) and a name that is empty or has spaces at its ends.
+  `$S/parity.ts` through `$S/norm-sankey.ts`: 8 of 8 read, read back equal, parts equal to today's. Audit (load
+  3.5-4.0): 8 diagrams clean at 390, 768 and 1440, 0 lost words, 0 text under 4.5:1 (the least 6.92); Chrome finds one
+  pair of labels overlapping on the 48-node example at 390 (Solar Thermal, Hydro) and at 768 and the reading width
+  (UK land based bioenergy, Coal imports), each said by the drawing as `overlap`, so 0 unsaid. `Scene.lint`'s contrast
+  check takes a band's colour without its 0.4 opacity, so a label on a band reads 3.02:1 there against the audit's
+  6.92:1 on the drawn page; the test leaves `low-contrast` to the audit. Bytes: ./types/sankey 13,524 B (draw 9,716,
+  mermaid 22,818, model 2,796), the estimated rows lowered 32,300 -> 14,900, 28,000 -> 10,700, 40,900 -> 25,100,
+  18,500 -> 3,100. A page reading the five charts (`$S/charts5.ts`) is 62,738 B, Effect inside +43,842 of 44,000.
+  typeDraw (`--types sankey`, load 3.73-3.91): 0.240 ms (gate 0.30), warm 0.066. ab (load 3.91-5.60): early calls
+  0.768, first call 1.184, warm 0.893; after pie's first draw (load 3.91-4.54) the first call is 0.566, so alone it
+  is the core's first run, accepted at 1.25 through FRICTION.md.
 - Bytes (`bun bench/gates/bytes.ts`, load 1.6): ./types/pie 13,455 of 26,500 (draw 10,167, mermaid 22,438, model
   2,453); ./types/xychart 20,160 of 32,300 (draw 16,180, mermaid 30,345, model 2,958); the draw-only pages, pie
   22,519 of 29,800 and xychart 28,401 of 35,100, each with Effect inside under 16,000 (+14,486, +14,527) and 0 Schema

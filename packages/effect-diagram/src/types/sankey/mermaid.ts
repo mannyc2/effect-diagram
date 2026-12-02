@@ -88,6 +88,7 @@ const SIZES = ["width", "height", "nodeWidth", "nodePadding"] as const
 /** The sankey grammar. */
 export const grammar: Grammar.Grammar<Sankey> = /*#__PURE__*/ Grammar.make<Sankey>({
   keyword: "sankey",
+  aliases: ["sankey-beta"],
   empty: () => ({ nodes: [], links: [] }),
   patterns: [header, row],
   readFront: (m, path, value, report) => {

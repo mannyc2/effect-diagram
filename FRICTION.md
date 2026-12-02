@@ -910,3 +910,16 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
 - Smaller changes tried: none; there is nothing in the type to take back.
 - Win it back: the core's first run, the lead's call; with radar's, the case for one accepted key for any chart's
   first call alone.
+
+## 2026-12-02: ab, typeDraw sankey's first call 1 -> 1.25
+
+- Step and commit: 8e, the sankey commit; the row (`ab.accepted`) in the same commit
+- Measurement: `bun bench/ab.ts --rounds 5 --only typeDraw,firstDraw --types sankey` (load 3.91-5.60;
+  ab-2026-12-02T23-08-08-868Z): the first call 9.017 against 7.614 ms, 1.184; early calls 0.768; warm 0.893. With
+  `--types pie,sankey` (load 3.91-4.54, ab-2026-12-02T23-09-50-802Z) pie draws first, and sankey's first call is
+  1.980 against 3.495, 0.566.
+- Cause: the one the xychart, radar and quadrantChart entries above name: alone in its process the first call is
+  mostly the core's first run; sankey's own is faster than today's.
+- Smaller changes tried: none; there is nothing in the type to take back.
+- Win it back: the core's first run, the lead's call; the fourth chart to need it, so the case for one accepted key
+  for any chart's first call alone grows.

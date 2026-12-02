@@ -52,6 +52,16 @@ export const drawing: Diagram.Drawing<Flowchart> = (model, context) => {
     const [from, to] = [end(e.from), end(e.to)]
     if (from !== undefined && to !== undefined) {
       const { head = "arrow", line = "solid", tail = "none" } = e
+      // A line spans 1 to 16 ranks; more (or fewer) is drawn at the nearest and reported.
+      const length = e.length === undefined ? undefined : Math.min(16, Math.max(1, e.length))
+      if (length !== e.length) {
+        problems.push({
+          code: "unhonored",
+          severity: "warning",
+          at: `/edges/${keys[i]}/length`,
+          message: `the line ${keys[i]} spans ${length} ranks, not ${e.length}`
+        })
+      }
       return [{
         key: `edges/${keys[i]}`,
         id: keys[i] ?? "",
@@ -62,7 +72,7 @@ export const drawing: Diagram.Drawing<Flowchart> = (model, context) => {
         line,
         head,
         tail,
-        length: e.length
+        length
       }]
     }
     const at = `/edges/${keys[i]}/${from === undefined ? "from" : "to"}`

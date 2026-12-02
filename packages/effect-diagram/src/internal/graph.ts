@@ -520,7 +520,11 @@ const paintGroupsAndLines = (p: Prep, at: Placed, c: Canvas) => {
     g.parent === undefined ? 0 : 1 + depth(spec.groups.find((q) => q.key === g.parent) ?? { ...g, parent: undefined })
   for (const g of [...groups].sort((a, b) => depth(a) - depth(b))) {
     const b = at.boxOf(g.key)
-    if (b === undefined || b[2] <= 0 || g.s.hidden === true) continue
+    if (g.s.hidden === true) continue
+    if (b === undefined || !(b[2] > 0)) {
+      p.say("omitted", g.key, `the group ${g.id} holds nothing; it is not drawn`)
+      continue
+    }
     // A group inside a group takes the next tint, so the inner box shows.
     const tint = g.s.fill ?? (depth(g) % 2 === 0 ? "subtle" : "muted")
     const edge = g.s.stroke === undefined ? {} : { stroke: g.s.stroke, strokeWidth: strokeOf(m, g.s, m.stroke.border) }
@@ -559,7 +563,11 @@ const paintGroupsAndLines = (p: Prep, at: Placed, c: Canvas) => {
   }
   edges.forEach((e, k) => {
     const r = at.routes[k] ?? []
-    if (e.line === "invisible" || e.s.hidden === true || r.length < 4) return
+    if (e.line === "invisible" || e.s.hidden === true) return
+    if (r.length < 4) {
+      p.say("omitted", e.key, `the engine gave the line ${e.id} no route; it is not drawn`)
+      return
+    }
     at.clip(r, true, e.to)
     at.clip(r, false, e.from)
     const w = strokeOf(m, e.s, e.line === "thick" ? m.stroke.emphasis * 1.5 : m.stroke.edge)
@@ -571,7 +579,7 @@ const paintGroupsAndLines = (p: Prep, at: Placed, c: Canvas) => {
       if (look.markers[name] === undefined) {
         p.say("unknown-marker", e.key, `the line end ${name} is not in the look; drawn as an arrow`)
       }
-      const len = (def.size ?? 6) * Math.max(1, w * 0.8)
+      const len = Math.min(24, Math.max(0, def.size ?? 6)) * Math.max(1, w * 0.8)
       const [tx, ty] = tangent(r, end)
       const [ex, ey] = end ? [v(r, r.length - 2), v(r, r.length - 1)] : [v(r, 0), v(r, 1)]
       for (const [j, sub] of parse(def.path).entries()) {

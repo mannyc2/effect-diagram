@@ -28,6 +28,7 @@ import * as Run from "../internal/run.ts"
 import type * as Look from "../Look.ts"
 import * as Part from "../Part.ts"
 import * as Patch from "../Patch.ts"
+import type * as Problem from "../Problem.ts"
 import * as Text from "../Text.ts"
 
 /** The same fixed measure for plain callers (`Diagram.drawSync(drawable)(model, { measure })`). */
@@ -169,6 +170,12 @@ const samples = <M, E>(diagram: Diagram.Diagram<M, E>, options: LawOptions | und
     Effect.map((models) => [...first, ...models])
   )
 }
+
+/** A failure's problems in one line. */
+const explain = (e: Problem.DiagramError): string =>
+  e.reason._tag === "TooLarge"
+    ? `${e.reason.actual} ${e.reason.limit}, past ${e.reason.max}`
+    : e.reason.problems.map((p) => `${p.code} at ${p.at === "" ? "/" : p.at}: ${p.message}`).join("; ")
 
 const thrown = (e: unknown): string => (e instanceof Error ? `${e.name}: ${e.message}` : String(e))
 
@@ -312,7 +319,7 @@ export const patchInverse = <M, E>(diagram: Diagram.Diagram<M, E>, options?: Law
           return failed(
             "patchInverse",
             { before, edit },
-            `an edit's own patch does not apply: ${after.failure.message}`
+            `an edit's own patch does not apply: ${explain(after.failure)}`
           )
         }
         pairs.push([before, after.success])
@@ -321,12 +328,20 @@ export const patchInverse = <M, E>(diagram: Diagram.Diagram<M, E>, options?: Law
     for (const [before, after] of pairs) {
       const patch = Patch.diff(diagram)(before, after)
       const there = apply(before, patch)
-      if (Result.isFailure(there) || !Keys.same(encode(diagram, there.success), encode(diagram, after))) {
-        return failed("patchInverse", { before, after, patch }, "applying the diff does not give the other model")
+      const at = { before, after, patch }
+      if (Result.isFailure(there)) {
+        return failed("patchInverse", at, `the diff does not apply: ${explain(there.failure)}`)
       }
-      const back = apply(after, Patch.invert(diagram)(before, patch))
-      if (Result.isFailure(back) || !Keys.same(encode(diagram, back.success), encode(diagram, before))) {
-        return failed("patchInverse", { before, after, patch }, "applying the inverse does not give back the model")
+      if (!Keys.same(encode(diagram, there.success), encode(diagram, after))) {
+        return failed("patchInverse", at, "applying the diff does not give the other model")
+      }
+      const inverse = Patch.invert(diagram)(before, patch)
+      const back = apply(after, inverse)
+      if (Result.isFailure(back)) {
+        return failed("patchInverse", { ...at, inverse }, `the inverse does not apply: ${explain(back.failure)}`)
+      }
+      if (!Keys.same(encode(diagram, back.success), encode(diagram, before))) {
+        return failed("patchInverse", { ...at, inverse }, "applying the inverse does not give back the model")
       }
     }
     return { law: "patchInverse", ok: true }

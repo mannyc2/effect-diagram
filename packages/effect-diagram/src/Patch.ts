@@ -102,21 +102,28 @@ export const applyUnknown = <M, E>(diagram: Diagram.Diagram<M, E>) =>
   )
 }
 
+type Writer = ReturnType<typeof Plain.writer>
+
+/** A record's own keys with a value: an undefined value is an absent key, as in JSON text. */
+const present = (r: Keys.Rec): Array<string> => Object.keys(r).filter((k) => r[k] !== undefined)
+
 /** Field operations from one record to another: nested records recurse, anything else is replaced whole. */
-const fields = (base: Keys.Path, a: Keys.Rec, b: Keys.Rec, out: Array<Operation>): void => {
-  for (const k of Object.keys(a)) if (!(k in b)) out.push({ op: "remove", path: Keys.pointer([...base, k]) })
-  for (const [k, v] of Object.entries(b)) {
-    const path = Keys.pointer([...base, k])
+const fields = (base: Keys.Path, a: Keys.Rec, b: Keys.Rec, w: Writer): void => {
+  const had = new Set(present(a))
+  const has = new Set(present(b))
+  for (const k of had) if (!has.has(k)) w.push({ op: "remove", path: [...base, k] })
+  for (const k of has) {
     const was = a[k]
-    if (!(k in a)) out.push({ op: "add", path, value: Keys.toJson(v) })
-    else if (Keys.isRec(was) && Keys.isRec(v)) fields([...base, k], was, v, out)
-    else if (!Keys.same(was, v)) out.push({ op: "replace", path, value: Keys.toJson(v) })
+    const now = b[k]
+    if (!had.has(k)) w.push({ op: "add", path: [...base, k], value: Keys.toJson(now) })
+    else if (Keys.isRec(was) && Keys.isRec(now)) fields([...base, k], was, now, w)
+    else if (!Keys.same(was, now)) w.push({ op: "replace", path: [...base, k], value: Keys.toJson(now) })
   }
 }
 
 /**
  * The patch from `before` to `after`; collection elements are matched by id (`TextDiff` over their keys), so a
- * reorder is a few operations. Paths are indexes into the document as the patch has changed it so far.
+ * reorder is a few operations. Each path names its element by key as the document stands when it applies.
  */
 export const diff = <M, E>(diagram: Diagram.Diagram<M, E>) => (before: M, after: M): Patch => {
   const a = encode(diagram, before)
@@ -126,8 +133,8 @@ export const diff = <M, E>(diagram: Diagram.Diagram<M, E>) => (before: M, after:
       ? []
       : [{ op: "replace", path: "", value: Keys.toJson(b) }]
   }
-  const out: Array<Operation> = []
   const colls = collsOf(diagram)
+  const w = Plain.writer(colls, a)
   const rest: Record<string, unknown> = { ...b }
   for (const coll of colls) {
     const was = a[coll.key]
@@ -139,25 +146,32 @@ export const diff = <M, E>(diagram: Diagram.Diagram<M, E>) => (before: M, after:
     let j = 0
     for (const edit of TextDiff.diff(Keys.keysOf(was, coll), Keys.keysOf(now, coll), { maxEdits: 2_000 })) {
       for (let n = 0; n < edit.items.length; n++) {
-        const path = Keys.pointer([coll.key, at])
         if (edit._tag === "Delete") {
-          out.push({ op: "remove", path })
+          w.push({ op: "remove", path: [coll.key, at] })
           i++
         } else if (edit._tag === "Insert") {
-          out.push({ op: "add", path, value: Keys.toJson(now[j++]) })
+          w.push({ op: "add", path: [coll.key, at], value: Keys.toJson(now[j++]) })
           at++
         } else {
           const x = was[i++]
           const y = now[j++]
-          if (Keys.isRec(x) && Keys.isRec(y)) fields([coll.key, at], x, y, out)
-          else if (!Keys.same(x, y)) out.push({ op: "replace", path, value: Keys.toJson(y) })
+          if (Keys.isRec(x) && Keys.isRec(y)) fields([coll.key, at], x, y, w)
+          else if (!Keys.same(x, y)) w.push({ op: "replace", path: [coll.key, at], value: Keys.toJson(y) })
           at++
         }
       }
     }
   }
-  fields([], Object.fromEntries(Object.entries(a).filter(([k]) => k in rest || !(k in b))), rest, out)
-  return out
+  fields([], Object.fromEntries(Object.entries(a).filter(([k]) => k in rest || !(k in b))), rest, w)
+  return w.out
+}
+
+/** A resolved pointer's tokens, with a collection element's index as a number so `tokenPath` can name it. */
+const indexed = (colls: ReadonlyArray<Keys.Coll>, path: string): Array<string | number> => {
+  const t: Array<string | number> = Keys.tokens(path)
+  const [head, index] = t
+  if (colls.some((c) => c.key === head) && typeof index === "string" && /^\d+$/.test(index)) t[1] = Number(index)
+  return t
 }
 
 /** The patch that undoes `patch` when it was applied to `before`. */
@@ -167,19 +181,22 @@ export const invert = <M, E>(diagram: Diagram.Diagram<M, E>) => (before: M, patc
   const out: Array<Operation> = []
   for (const op of patch) {
     const path = Keys.resolvePath(colls, doc, op.path)
-    if (path === undefined) break
-    const t = Keys.tokens(path)
+    const next = path === undefined ? undefined : Plain.apply(colls, doc, [op])
+    if (path === undefined || next === undefined || !("doc" in next)) break
+    // Each inverse applies to the document this operation leaves, so its tokens are taken there.
+    const there = (p: Keys.Path, add = false) => Keys.tokenPath(colls, next.doc, p, add)
+    const t = indexed(colls, path)
     const parent = Keys.valueAt(doc, t.slice(0, -1))
-    const last = t[t.length - 1] ?? ""
-    const old = t.length === 0 ? doc : Keys.valueAt(parent, [last])
-    const had = t.length === 0 ||
-      (Array.isArray(parent) ? last !== "-" && Number(last) < parent.length : Keys.isRec(parent) && last in parent)
+    const last = t.at(-1)
+    const old = last === undefined ? doc : Keys.valueAt(parent, [last])
+    const had = last === undefined ||
+      (Array.isArray(parent)
+        ? last !== "-" && Number(last) < parent.length
+        : Keys.isRec(parent) && String(last) in parent)
     if (op.op === "add" && Array.isArray(parent)) {
-      out.push({ op: "remove", path: Keys.pointer([...t.slice(0, -1), last === "-" ? parent.length : Number(last)]) })
-    } else if (op.op === "remove") out.push({ op: "add", path, value: Keys.toJson(old) })
-    else out.push(had ? { op: "replace", path, value: Keys.toJson(old) } : { op: "remove", path })
-    const next = Plain.apply(colls, doc, [{ ...op, path }])
-    if (!("doc" in next)) break
+      out.push({ op: "remove", path: there([...t.slice(0, -1), last === "-" ? parent.length : Number(last)]) })
+    } else if (op.op === "remove") out.push({ op: "add", path: there(t, true), value: Keys.toJson(old) })
+    else out.push(had ? { op: "replace", path: there(t), value: Keys.toJson(old) } : { op: "remove", path: there(t) })
     doc = next.doc
   }
   return out.reverse()
@@ -188,29 +205,31 @@ export const invert = <M, E>(diagram: Diagram.Diagram<M, E>) => (before: M, patc
 /** Renames a part and every reference to it, found through the catalog. */
 export const rename = <M, E>(diagram: Diagram.Diagram<M, E>) => (model: M, part: Part.Ref, id: string): Patch => {
   const cat = Part.catalog(diagram)
+  const colls = Keys.collsOf(cat)
   const doc = encode(diagram, model)
-  const coll = Keys.collsOf(cat).find((c) => c.key === part.collection)
+  const coll = colls.find((c) => c.key === part.collection)
   const own = Keys.isRec(doc) ? doc[part.collection] : undefined
   if (!Keys.isRec(doc) || coll === undefined || !Array.isArray(own)) return []
   const index = Keys.keysOf(own, coll).indexOf(part.id)
   if (index < 0) return []
   const old = Keys.valueAt(own, [index, coll.id])
-  const out: Array<Operation> = [{
+  const w = Plain.writer(colls, doc)
+  w.push({
     op: old === undefined ? "add" : "replace",
-    path: Keys.pointer([part.collection, index, coll.id]),
+    path: [part.collection, index, coll.id],
     value: id,
     description: `renames ${part.id} to ${id}`
-  }]
+  })
   for (const site of typeof old === "string" ? cat.refs : []) {
     const elements = doc[site.from]
     if (!site.to.includes(part.collection) || !Array.isArray(elements)) continue
     elements.forEach((e, i) => {
       for (const [path, v] of Keys.reach(e, site.at)) {
-        if (v === old) out.push({ op: "replace", path: Keys.pointer([site.from, i, ...path]), value: id })
+        if (v === old) w.push({ op: "replace", path: [site.from, i, ...path], value: id })
       }
     })
   }
-  return out
+  return w.out
 }
 
 /** Removes a part and what depends on it: parts that must name it go too; optional references to it are unset. */
@@ -244,12 +263,30 @@ export const remove = <M, E>(diagram: Diagram.Diagram<M, E>) => (model: M, part:
   const own = doc[part.collection]
   if (coll === undefined || !Array.isArray(own)) return []
   visit(part.collection, Keys.keysOf(own, coll).indexOf(part.id))
-  const stays = inner.filter(([key, i]) => typeof key !== "string" || typeof i !== "number" || !gone.get(key)?.has(i))
-  const out: Array<Operation> = stays.sort(Keys.descending).map((p) => ({ op: "remove", path: Keys.pointer(p) }))
-  for (const [key, set] of gone) {
-    for (const i of [...set].sort((x, y) => y - x)) out.push({ op: "remove", path: Keys.pointer([key, i]) })
+  // An element its unsets would break (a reference optional in one union member, required in another) goes whole.
+  const tests = Check.elementTests(diagram)
+  for (let changed = true; changed;) {
+    changed = false
+    const unsets = new Map<string, { readonly key: string; readonly index: number; readonly paths: Array<Keys.Path> }>()
+    for (const [key, index, ...path] of inner) {
+      if (typeof key !== "string" || typeof index !== "number" || gone.get(key)?.has(index)) continue
+      const entry = unsets.get(`${key}/${index}`) ?? { key, index, paths: [] }
+      entry.paths.push(path)
+      unsets.set(`${key}/${index}`, entry)
+    }
+    for (const { index, key, paths } of unsets.values()) {
+      if (!Check.breaks(tests, key, Keys.valueAt(doc, [key, index]), paths)) continue
+      visit(key, index)
+      changed = true
+    }
   }
-  return out
+  const w = Plain.writer(colls, doc)
+  const stays = inner.filter(([key, i]) => typeof key !== "string" || typeof i !== "number" || !gone.get(key)?.has(i))
+  for (const path of stays.sort(Keys.descending)) w.push({ op: "remove", path })
+  for (const [key, set] of gone) {
+    for (const i of [...set].sort((x, y) => y - x)) w.push({ op: "remove", path: [key, i] })
+  }
+  return w.out
 }
 
 /** Rewrites id-pointer paths to index paths against a model (what `apply` does first). */
@@ -265,7 +302,7 @@ export const resolve =
           Check.invalid([{ code: "wrong-value", severity: "error", at: op.path, message: `${op.path} names no part` }])
         )
       }
-      const next = run(colls, doc, [{ ...op, path }])
+      const next = run(colls, doc, [op])
       if (Result.isFailure(next)) return Result.fail(next.failure)
       out.push({ ...op, path })
       doc = next.success

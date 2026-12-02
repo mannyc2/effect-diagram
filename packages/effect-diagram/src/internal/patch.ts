@@ -36,6 +36,48 @@ export const Patch = /*#__PURE__*/ Schema.Array(Operation).annotate({
 
 export type Patch = typeof Patch.Type
 
+/** An operation whose path is an index path, as code computes it. */
+export type Indexed =
+  | {
+    readonly op: "add" | "replace"
+    readonly path: Keys.Path
+    readonly value: Schema.Json
+    readonly description?: string
+  }
+  | { readonly op: "remove"; readonly path: Keys.Path; readonly description?: string }
+
+/** One operation on a JSON document, its id-pointer resolved first; the message says why it does not apply. */
+const step = (colls: ReadonlyArray<Keys.Coll>, doc: Schema.Json, op: Operation): Schema.Json | string => {
+  const path = Keys.resolvePath(colls, doc, op.path)
+  if (path === undefined) return `${op.path} names no part`
+  try {
+    return JsonPatch.apply([{ ...op, path }], doc)
+  } catch (e) {
+    return `${op.op} at ${op.path}: ${e instanceof Error ? e.message : String(e)}`
+  }
+}
+
+/**
+ * Writes a patch over a working copy of `doc`: each operation's path is turned into tokens against the copy as it is
+ * when that operation lands, then the operation lands. Diffs, inverses, renames and removes are written this way.
+ */
+export const writer = (colls: ReadonlyArray<Keys.Coll>, doc: unknown) => {
+  // Undefined once the copy cannot follow (no JSON, or an operation that does not apply): tokens then use `doc`.
+  let at: Schema.Json | undefined = Keys.isJson(doc) ? doc : undefined
+  const out: Array<Operation> = []
+  return {
+    out,
+    doc: (): unknown => at ?? doc,
+    push: (op: Indexed): void => {
+      const next = { ...op, path: Keys.tokenPath(colls, at ?? doc, op.path, op.op === "add") }
+      out.push(next)
+      if (at === undefined) return
+      const r = step(colls, at, next)
+      at = typeof r === "string" ? undefined : r
+    }
+  }
+}
+
 /** Where a plain apply stopped: the operation's index and why. */
 export interface Failed {
   readonly at: number
@@ -51,13 +93,9 @@ export const apply = (
   if (!Keys.isJson(doc)) return { at: 0, message: "the document is not JSON" }
   let at: Schema.Json = doc
   for (const [i, op] of patch.entries()) {
-    const path = Keys.resolvePath(colls, at, op.path)
-    if (path === undefined) return { at: i, message: `${op.path} names no part` }
-    try {
-      at = JsonPatch.apply([{ ...op, path }], at)
-    } catch (e) {
-      return { at: i, message: `${op.op} at ${op.path}: ${e instanceof Error ? e.message : String(e)}` }
-    }
+    const r = step(colls, at, op)
+    if (typeof r === "string") return { at: i, message: r }
+    at = r
   }
   return { doc: at }
 }

@@ -14,6 +14,9 @@ export interface Coll {
 
 export type Rec = { readonly [key: string]: unknown }
 
+/** A path inside an element or a document: keys and array indexes. */
+export type Path = ReadonlyArray<string | number>
+
 export const isRec = (u: unknown): u is Rec => typeof u === "object" && u !== null && !Array.isArray(u)
 
 /** A JSON value as JsonPatch takes it; an object's undefined values count as absent keys, as they do in JSON text. */
@@ -72,6 +75,37 @@ export const pointer = (parts: ReadonlyArray<string | number>): string =>
   parts.map((p) => "/" + escape(String(p))).join("")
 
 /**
+ * An element's token in a pointer: its key when no other element shares it (an id, `from->to`, `#index`), else its
+ * index. Ids win when a pointer resolves, so a written index could name a part whose id is that number; a key cannot.
+ */
+export const token = (keys: ReadonlyArray<string>, i: number): string | number => {
+  const key = keys[i]
+  return key !== undefined && keys.indexOf(key) === i ? key : i
+}
+
+/** Every element's token at once, in one pass (`token` scans for each). */
+export const tokensOf = (keys: ReadonlyArray<string>): Array<string | number> => {
+  const first = new Map<string, number>()
+  keys.forEach((k, i) => first.has(k) || first.set(k, i))
+  return keys.map((k, i) => (first.get(k) === i ? k : i))
+}
+
+/**
+ * An index path as the pointer that names the same place in `doc`: a collection element's index becomes its token,
+ * and an `add` at the end becomes `-`. Patches written this way survive ids that are numbers.
+ */
+export const tokenPath = (colls: ReadonlyArray<Coll>, doc: unknown, path: Path, add = false): string => {
+  const [head, index, ...rest] = path
+  const coll = colls.find((c) => c.key === head)
+  const elements = isRec(doc) && typeof head === "string" ? doc[head] : undefined
+  if (typeof head !== "string" || typeof index !== "number" || coll === undefined || !Array.isArray(elements)) {
+    return pointer(path)
+  }
+  if (add && rest.length === 0 && index >= elements.length) return pointer([head, "-"])
+  return pointer([head, token(keysOf(elements, coll), index), ...rest])
+}
+
+/**
  * The index path of an id-pointer against `doc`. Ids win: a token that is a part's key is that part, a number or `-`
  * that is no key is an index. A path outside the collections is returned as it is; undefined when a part is missing.
  */
@@ -84,9 +118,6 @@ export const resolvePath = (colls: ReadonlyArray<Coll>, doc: unknown, path: stri
   if (i >= 0) return pointer([head, i, ...rest])
   return token === "-" || /^\d+$/.test(token) ? path : undefined
 }
-
-/** A path inside an element or a document: keys and array indexes. */
-export type Path = ReadonlyArray<string | number>
 
 /** The value at a path, undefined when the path leaves the document. */
 export const valueAt = (doc: unknown, path: ReadonlyArray<PropertyKey>): unknown =>
@@ -113,13 +144,13 @@ export const descending = (a: Path, b: Path): number => {
   return b.length - a.length
 }
 
-/** Deep equality over JSON values; key order does not matter. */
+/** Deep equality over JSON values; key order does not matter, and an undefined value is an absent key. */
 export const same = (a: unknown, b: unknown): boolean => {
   if (a === b) return true
   if (Array.isArray(a)) return Array.isArray(b) && a.length === b.length && a.every((x, i) => same(x, b[i]))
   if (!isRec(a) || !isRec(b)) return false
-  const keys = Object.keys(a)
-  return keys.length === Object.keys(b).length && keys.every((k) => k in b && same(a[k], b[k]))
+  const keys = Object.keys(a).filter((k) => a[k] !== undefined)
+  return keys.length === Object.keys(b).filter((k) => b[k] !== undefined).length && keys.every((k) => same(a[k], b[k]))
 }
 
 /** The selector shape `Part.Select` decodes to, as plain data. */

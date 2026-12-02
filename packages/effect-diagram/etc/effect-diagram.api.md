@@ -5630,12 +5630,6 @@ interface Lint<in M> {
 const lint: (scene: Scene_3) => ReadonlyArray<Problem_2.Problem>;
 
 // @public
-const lint_2: (model: Journey) => ReadonlyArray<Problem_2.Problem>;
-
-// @public
-const lint_3: (model: Timeline_2) => ReadonlyArray<Problem_2.Problem>;
-
-// @public
 const live: (first?: ReadonlyArray<Step>) => Effect.Effect<{
     readonly append: (steps: ReadonlyArray<Step>) => Effect.Effect<void>;
     readonly interrupt: (steps: ReadonlyArray<Step>) => Effect.Effect<void>;
@@ -10393,19 +10387,6 @@ type Report_2 = (problem: Problem_2.Problem) => void;
 const resolve: <M, E>(diagram: Diagram_2.Diagram<M, E>) => (model: M, patch: Patch_4) => Result.Result<Patch_4, Problem_2.DiagramError>;
 
 // @public
-const resolve_2: (model: EventModeling) => {
-    lanes: {
-        readonly key: string;
-        readonly group: number;
-        readonly name: string;
-        readonly own: boolean;
-    }[];
-    laneOf: number[];
-    arrows: (readonly [number, number])[];
-    later: (readonly [number, number])[];
-};
-
-// @public
 const responsive: <M, E>(self: Diagram_3<M, E>) => (model: M, options: DrawOptions & {
     readonly min: number;
     readonly max: number;
@@ -12742,7 +12723,6 @@ declare namespace types_eventmodeling {
 
 declare namespace types_eventmodeling_draw {
     export {
-        resolve_2 as resolve,
         drawing_3 as drawing,
         describe_2 as describe,
         forms_3 as forms,
@@ -12899,7 +12879,6 @@ declare namespace types_journey {
 declare namespace types_journey_draw {
     export {
         drawing_6 as drawing,
-        lint_2 as lint,
         describe_5 as describe,
         forms_6 as forms,
         engines_6 as engines,
@@ -13027,7 +13006,6 @@ declare namespace types_timeline {
 declare namespace types_timeline_draw {
     export {
         drawing_8 as drawing,
-        lint_3 as lint,
         describe_7 as describe,
         forms_8 as forms,
         engines_8 as engines,

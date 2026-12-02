@@ -52,7 +52,7 @@ const spec = (s: Specification) =>
  * The lanes top down, each frame's lane, the arrows as [source, frame] indexes, and each source not before its frame
  * as [frame, the source's index in its sources].
  */
-export const resolve = (model: EventModeling) => {
+const resolve = (model: EventModeling) => {
   const lanes: Array<{ readonly key: string; readonly group: number; readonly name: string; readonly own: boolean }> =
     []
   const keyOf = model.frames.map((f) => {

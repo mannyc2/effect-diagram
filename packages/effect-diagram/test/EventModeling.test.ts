@@ -5,7 +5,7 @@ import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
 import { EventModeling, Model as EventModel } from "effect-diagram/types/eventmodeling"
 import type { Model_ as Model } from "effect-diagram/types/eventmodeling"
-import { drawable, resolve } from "effect-diagram/types/eventmodeling/draw"
+import { drawable } from "effect-diagram/types/eventmodeling/draw"
 import { mermaid } from "effect-diagram/types/eventmodeling/mermaid"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
@@ -138,17 +138,32 @@ describe("EventModeling", () => {
     expect(read(Mermaid.write(mermaid)(m).text)).toEqual(m)
   })
 
-  it("puts each group's own lane before its namespaces, and feeds a frame from the last in another lane", () => {
-    const r = resolve(read(FULL))
-    expect(r.lanes.map((l) => l.name)).toEqual([
+  it("names each group's own lane before its namespaces, and feeds a frame from the last in another lane", () => {
+    const wide = draw(read(FULL), 1440).scene
+    const names = wide.marks.filter((k) => /^lanes\/\d+\/name$/.test(k.id)).sort((a, b) =>
+      Scene.bounds([a]).y - Scene.bounds([b]).y
+    )
+    expect(names.map((k) => (k._tag === "Text" ? k.lines.join(" ") : k.id))).toEqual([
       "UI/Automation",
       "Command/Read Model",
       "Stream: Cart",
       "Stream: External"
     ])
-    expect(r.laneOf).toEqual([0, 1, 2, 3, 1])
-    expect(r.arrows).toEqual([[0, 1], [1, 2], [2, 4]])
-    expect(resolve(read("eventmodeling\ntf 01 evt A\ntf 02 rmo B ->> 03\ntf 03 evt C")).later).toEqual([[1, 0]])
+    const y = (id: string) => box(wide, `frames/${id}/box`).y
+    expect([y("01") < y("02"), y("05") === y("02"), y("02") < y("03"), y("03") < y("04")]).toEqual([
+      true,
+      true,
+      true,
+      true
+    ])
+    const arrows = (text: string) =>
+      draw(read(text), 1440).scene.marks.flatMap((k) => (/\/from\/[^/]+$/.test(k.id) ? [k.id] : []))
+    expect(arrows("eventmodeling\ntf 01 cmd A\ntf 02 evt B\ntf 03 evt C")).toEqual([
+      "frames/02/from/01",
+      "frames/03/from/01"
+    ])
+    // 02 names 03, which comes after it: no arrow runs back in time, and 03 is fed by 02 as the last in another lane.
+    expect(arrows("eventmodeling\ntf 01 evt A\ntf 02 rmo B ->> 03\ntf 03 evt C")).toEqual(["frames/03/from/02"])
   })
 
   it("draws every docs example inside 390, 768 and 1440 px with no text under 12 px and no overlap", () => {

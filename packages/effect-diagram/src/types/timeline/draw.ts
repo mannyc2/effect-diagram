@@ -145,7 +145,7 @@ export const drawing: Diagram.Drawing<Timeline> = (model, context) => {
 }
 
 /** A section with no periods: nothing of it is drawn. */
-export const lint = (model: Timeline): ReadonlyArray<Problem.Problem> => K.unused(model.sections, model.periods)
+const lint = (model: Timeline): ReadonlyArray<Problem.Problem> => K.unused(model.sections, model.periods)
 
 /** Alt text: the title, the counts, the first and last periods. */
 export const describe = (model: Timeline): string => {

@@ -153,7 +153,7 @@ export const drawing: Diagram.Drawing<Journey> = (model, context) => {
 }
 
 /** A section with no tasks, and a score outside 1 to 5 (drawn at the nearer end). */
-export const lint = (model: Journey): ReadonlyArray<Problem.Problem> => {
+const lint = (model: Journey): ReadonlyArray<Problem.Problem> => {
   const keys = keysOf(model.tasks, { key: "tasks", id: "id" })
   return [
     ...K.unused(model.sections, model.tasks),

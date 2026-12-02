@@ -269,6 +269,39 @@ named that way; it is not the user's pick.
 - The probe's layout measure sizes labels with `Testing.fixedMeasure` until step 3's `Text.measure` lands, so this
   step's layout times and MB are measured that way; they are re-measured once `Text.measure` exists.
 
+## Step 5: Fit
+
+- The ladder's rungs per form: plain, then tight (spacing node 16, rank 24, a step under the engines' 24 and 48)
+  unless `tight: false` or the author set spacing; scaling is tried on a form's last rung only, never past the scale
+  that puts its smallest text on `minText`. A drawing with no text scales freely.
+- Form order: the author's `forms` names first, in their order, then the type's; a name the type lacks is passed over
+  without a problem. A form's `settings` get width 0 when no width is given.
+- An authored direction is held through every form; if none fits, each form whose direction differs runs again with
+  it turned (`replace` in `fit.changes`, a `form-changed` saying "turned"). If those fail too, the last form with the
+  direction held (the rail) is drawn with its smallest text on the floor.
+- `form-changed` (info, `expected` the form's name) when the form drawn is not the first or was turned. A form's
+  restatement is reported at each op's path: `omitted` (info) for a removal, `form-changed` for any other op.
+  Restatement tokens name array elements by `id`, else by index; a token naming no element skips its op.
+- Scrolling reports `scrolls` (warning, at ""), `text-floor` (info), and `too-narrow` (warning, a remove fix) for each
+  authored key a form wanted changed, direction aside (it turns). Under `forms: ["as-written"]` the key is `forms`:
+  removing the direction alone would leave the ladder off.
+- The room is `width ?? look.metrics.readingWidth` (816), capped by the type's `maxWidth`, on both doors.
+- `drawSync` offers the type's engines, then the offered plain ones. An offered `EffectEngine` that settings name is
+  dropped from the settings and reported `unhonored` at `/layout/engine`, its remove fix saying to draw through
+  `Diagram.draw`. `draw` runs one by drawing in rounds: a pass records each graph it is asked to place (placed blank),
+  the engine's effect places it, and the drawing runs again, at most 32 rounds.
+- Spans: `effect-diagram/draw` (attribute `type`), `/measure`, `/layout` (Kernel.run, sliced), `/engine`, `/paint`,
+  and `/check` in `drawUnknown`. `draw` measures with `TextMetrics.prepare` on the look's font, falling back to the
+  bundled tables if that fails. `responsive` bisects at 8 px and draws each range at its `from` width, one at a time.
+- No door throws: a drawing that throws gives an empty scene and an `omitted` error, one past its units `too-large`;
+  `drawTotal` and `corpus` read those. Every `overlap` Scene.lint finds in the painted scene is in `problems`.
+- `fitSound` draws at 390, 768 and 320 to 1440 every 80 px with a floor of max(11, the look's minText); a part is
+  drawn when a mark's `part` or `parts` names its key, and omitted when an `omitted` problem is at `/collection/id`.
+- The toy's drawing moved to test/toy-draw.ts, with no Schema, so the draw-only page loads none. Labels wrap to
+  max(96, width / 4), and a group caption moves to its frame's end when a line crosses its start (s0-16).
+- r11's overlap rule finds 382 label pairs on 780 fitted toy scenes, all reported: mostly labels of parallel edges
+  and self-loops, which layered gives one label place, and nested group captions.
+
 ## Step 6: Read
 
 - Effect 4.2.0: `effect/encoding/Yaml` exports `parse`, `parseAll`, `stringify` and `stringifyAll`; `parse` returns

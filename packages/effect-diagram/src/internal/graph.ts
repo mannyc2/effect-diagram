@@ -267,28 +267,30 @@ const isList = (t: Layout.Targets): t is ReadonlyArray<string> => Array.isArray(
 const strokeOf = (m: Look.Metrics, s: Look.Style, fallback: number): number =>
   typeof s.strokeWidth === "number" ? s.strokeWidth : s.strokeWidth === undefined ? fallback : m.stroke[s.strokeWidth]
 
-const textAt = (
-  id: string,
-  role: Scene.Role,
-  part: string,
-  box: Text.Box,
-  font: Text.Font,
-  cx: number,
-  top: number,
-  fill = "text"
-): Scene.Text => ({
-  _tag: "Text",
-  id,
-  role,
-  part,
-  x: cx,
-  y: top + box.ascent,
-  lines: box.lines,
-  widths: box.widths,
-  font,
-  anchor: "middle",
-  paint: { fill }
-})
+/** A label centred on `x`, its first line's top at `top`; a caller overrides `role` or `anchor` by spreading. */
+const textAt = (id: string, part: string, box: Text.Box, font: Text.Font, x: number, top: number, fill = "text") =>
+  ({
+    _tag: "Text",
+    id,
+    role: "label",
+    part,
+    x,
+    y: top + box.ascent,
+    lines: box.lines,
+    widths: box.widths,
+    font,
+    anchor: "middle",
+    paint: { fill }
+  }) satisfies Scene.Text
+
+/** A rectangle over a box, with its corner radius `r`. */
+const rect = (id: string, part: string, role: Scene.Role, [x, y, width, height]: Box, paint: Scene.Paint, r = 0) =>
+  ({ _tag: "Rect", id, role, part, x, y, width, height, paint, ...(r > 0 && { radius: r }) }) satisfies Scene.Mark
+
+type Outline = { readonly points: ReadonlyArray<number>; readonly closed: boolean }
+/** An outline of flat cubics. */
+const path = (id: string, part: string, role: Scene.Role, outline: Outline, paint: Scene.Paint) =>
+  ({ _tag: "Path", id, role, part, outline, paint }) satisfies Scene.Mark
 
 /** Measures every label, sizes every shape round its label, and builds the engine's graph keyed by part keys. */
 const prepare = (spec: Spec, context: Diagram.Context) => {
@@ -528,38 +530,15 @@ const paintGroupsAndLines = (p: Prep, at: Placed, c: Canvas) => {
     // A group inside a group takes the next tint, so the inner box shows.
     const tint = g.s.fill ?? (depth(g) % 2 === 0 ? "subtle" : "muted")
     const edge = g.s.stroke === undefined ? {} : { stroke: g.s.stroke, strokeWidth: strokeOf(m, g.s, m.stroke.border) }
-    c.marks.push({
-      _tag: "Rect",
-      id: g.key,
-      role: "group",
-      part: g.key,
-      x: b[0],
-      y: b[1],
-      width: b[2],
-      height: b[3],
-      radius: m.radius.group,
-      paint: { fill: tint, ...edge }
-    })
+    c.marks.push(rect(g.key, g.key, "group", b, { fill: tint, ...edge }, m.radius.group))
     if (g.text === undefined) continue
     const cap: Box = [b[0] + 8, b[1] + 4, g.text.width, g.text.height]
     c.blocked.push(cap)
-    c.late.push(
-      {
-        _tag: "Rect",
-        id: `${g.key}#back`,
-        role: "label",
-        part: g.key,
-        x: cap[0] - 2,
-        y: cap[1],
-        width: cap[2] + 4,
-        height: cap[3],
-        paint: { fill: tint }
-      },
-      {
-        ...textAt(`${g.key}#label`, "label", g.key, g.text, g.font, cap[0], cap[1], g.s.color ?? "text2"),
-        anchor: "start"
-      }
-    )
+    const caption = textAt(`${g.key}#label`, g.key, g.text, g.font, cap[0], cap[1], g.s.color ?? "text2")
+    c.late.push(rect(`${g.key}#back`, g.key, "label", [cap[0] - 2, cap[1], cap[2] + 4, cap[3]], { fill: tint }), {
+      ...caption,
+      anchor: "start"
+    })
   }
   edges.forEach((e, k) => {
     const r = at.routes[k] ?? []
@@ -589,32 +568,20 @@ const paintGroupsAndLines = (p: Prep, at: Placed, c: Canvas) => {
           return i % 2 === 0 ? ex + tx * a - ty * b : ey + ty * a + tx * b
         })
         const filled = def.filled !== false && sub.closed
-        ends.push({
-          _tag: "Path",
-          id: `${e.key}#${end ? "head" : "tail"}${j}`,
-          role: "edge",
-          part: e.key,
-          outline: { points: pts, closed: filled },
-          paint: filled ? { fill: color } : { fill: "none", stroke: color, strokeWidth: w }
-        })
+        const ink = filled ? { fill: color } : { fill: "none", stroke: color, strokeWidth: w }
+        ends.push(path(`${e.key}#${end ? "head" : "tail"}${j}`, e.key, "edge", { points: pts, closed: filled }, ink))
       }
       if (def.filled !== false) shorten(r, end, len * 0.8)
     }
     const dash = e.s.dash ?? (e.line === "dotted" ? [3 * w, 2.5 * w] : undefined)
-    c.marks.push({
-      _tag: "Path",
-      id: e.key,
-      role: "edge",
-      part: e.key,
-      outline: { points: r, closed: false },
-      paint: {
-        fill: "none",
-        stroke: color,
-        strokeWidth: w,
-        ...(dash === undefined ? {} : { dash }),
-        ...(e.s.opacity === undefined ? {} : { opacity: e.s.opacity })
-      }
-    }, ...ends)
+    const ink = { fill: "none", stroke: color, strokeWidth: w, ...(dash && { dash }) }
+    c.marks.push(
+      path(e.key, e.key, "edge", { points: r, closed: false }, {
+        ...ink,
+        ...(e.s.opacity !== undefined && { opacity: e.s.opacity })
+      }),
+      ...ends
+    )
   })
 }
 
@@ -652,13 +619,10 @@ const paintNodes = (p: Prep, at: Placed, c: Canvas) => {
       unit(n.shape).forEach((sub, j) => {
         const points = sub.points.map((q, k) => (k % 2 === 0 ? ox + q * ow : oy + q * oh))
         const fill = j === 0 && !open && sub.closed
+        const id = j === 0 ? n.key : `${n.key}#${j}`
         c.marks.push({
           ...base,
-          _tag: "Path",
-          id: j === 0 ? n.key : `${n.key}#${j}`,
-          role: j === 0 ? "node" : "decoration",
-          outline: { points, closed: fill },
-          paint: fill ? paint : detail
+          ...path(id, n.key, j === 0 ? "node" : "decoration", { points, closed: fill }, fill ? paint : detail)
         })
       })
     }
@@ -675,28 +639,17 @@ const paintNodes = (p: Prep, at: Placed, c: Canvas) => {
       c.marks.push(ring(n.key, v(x, i), v(y, i), r))
       if (n.shape === "dbl-circ") c.marks.push(ring(`${n.key}#inner`, v(x, i), v(y, i), r - 4, { fill: "none" }))
     } else if (n.shape === "text") {
-      c.marks.push({
-        ...base,
-        _tag: "Rect",
-        id: n.key,
-        x: bx,
-        y: by,
-        width: n.w,
-        height: n.h,
-        paint: { fill: "canvas", stroke: "none" }
-      })
+      c.marks.push({ ...base, ...rect(n.key, n.key, "node", [bx, by, n.w, n.h], { fill: "canvas", stroke: "none" }) })
     } else if (NATIVE.includes(n.shape)) {
       const radius = n.shape === "stadium" ? n.h / 2 : n.shape === "round" ? m.radius.group : m.radius.bar
-      c.marks.push({ ...base, _tag: "Rect", id: n.key, x: bx, y: by, width: n.w, height: n.h, radius })
+      c.marks.push({ ...base, ...rect(n.key, n.key, "node", [bx, by, n.w, n.h], paint, radius) })
     } else outline([bx, by, n.w, n.h])
     const ink = n.s.color ?? (n.s.fill === undefined ? "text" : inkOn(n.s.fill))
     const top = rail
       ? by + (n.h - n.text.height) / 2
-      : DOTS.includes(n.shape)
-      ? by + 24
-      : by + n.cy * n.h - n.text.height / 2
+      : by + (DOTS.includes(n.shape) ? 24 : n.cy * n.h - n.text.height / 2)
     const cx = rail ? bx + 24 + n.text.width / 2 : bx + n.cx * n.w
-    c.late.push(textAt(`${n.key}#label`, "label", n.key, n.text, n.font, cx, top, ink))
+    c.late.push(textAt(`${n.key}#label`, n.key, n.text, n.font, cx, top, ink))
   })
 }
 
@@ -725,21 +678,8 @@ const placeLabels = (p: Prep, at: Placed, c: Canvas) => {
     const q = tries.find(clear) ?? tries[0] ?? [0, 0]
     const box = boxAt(q)
     placedLabels.push(box)
-    c.late.push(
-      {
-        _tag: "Rect",
-        id: `${e.key}#back`,
-        role: "label",
-        part: e.key,
-        x: box[0],
-        y: box[1],
-        width: w,
-        height: h,
-        radius: 3,
-        paint: { fill: "canvas" }
-      },
-      textAt(`${e.key}#label`, "label", e.key, e.text, e.font, q[0], box[1] + 2)
-    )
+    const label = textAt(`${e.key}#label`, e.key, e.text, e.font, q[0], box[1] + 2)
+    c.late.push(rect(`${e.key}#back`, e.key, "label", box, { fill: "canvas" }, 3), label)
   })
 }
 
@@ -761,12 +701,17 @@ const frame = (p: Prep, at: Placed, c: Canvas): Scene.Scene => {
   let bottom = Math.max(placed.height, bounds.y + bounds.height) + dy
   const out: Array<Scene.Mark> = [...Scenes.translate({ ...Scenes.empty(0, 0), marks: all }, { x: dx, y: dy }).marks]
   if (title !== undefined) {
-    out.unshift({ ...textAt("title", "title", "", title, titleFont, margin, margin), anchor: "start", part: undefined })
+    out.unshift({
+      ...textAt("title", "", title, titleFont, margin, margin),
+      role: "title",
+      anchor: "start",
+      part: undefined
+    })
   }
   p.numbered.forEach((e, n) => {
     const font = p.edgeFont(e)
     const box = measure(`${n + 1}  ${e.label ?? ""}`, font, Math.max(wrap, (room ?? 800) - 2 * margin))
-    out.push({ ...textAt(`${e.key}#note`, "note", e.key, box, font, margin, bottom + 8), anchor: "start" })
+    out.push({ ...textAt(`${e.key}#note`, e.key, box, font, margin, bottom + 8), role: "note", anchor: "start" })
     bottom += box.height + 8
     width = Math.max(width, box.width + 2 * margin)
   })
@@ -774,17 +719,15 @@ const frame = (p: Prep, at: Placed, c: Canvas): Scene.Scene => {
   p.nodes.forEach((n, i) => {
     points[n.key] = { x: v(at.x, i) + dx, y: v(at.y, i) + dy }
   })
-  const seen = new Set<string>()
   const unmet = placed.unmet.map((r): Problem.Problem => ({
     code: "unmet",
     severity: "warning",
     at: "/layout/rules",
     message: `the engine could not meet a ${r._tag} rule`
   }))
-  const layout = [...p.picked.problems, ...unmet].filter((q) => {
-    const key = `${q.code} ${q.at}`
-    return seen.has(key) ? false : Boolean(seen.add(key))
-  })
+  const layout = [...p.picked.problems, ...unmet].filter((q, i, all) =>
+    all.findIndex((o) => o.code === q.code && o.at === q.at) === i
+  )
   const base = Scenes.empty(width, bottom + margin)
   return {
     ...base,

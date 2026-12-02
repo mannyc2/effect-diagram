@@ -55,16 +55,9 @@ interface State {
 }
 
 const EDGES = { key: "edges", id: "id", ends: ["from", "to"] as const }
+// dprint-ignore: a table
 const DIRECTIONS: Readonly<Record<string, Layout.Direction>> = {
-  TB: "TB",
-  TD: "TB",
-  BT: "BT",
-  LR: "LR",
-  RL: "RL",
-  v: "TB",
-  "^": "BT",
-  ">": "LR",
-  "<": "RL"
+  TB: "TB", TD: "TB", BT: "BT", LR: "LR", RL: "RL", v: "TB", "^": "BT", ">": "LR", "<": "RL"
 }
 
 /** Mermaid's shape names and aliases by the model's shape; every model name reads as itself. */
@@ -95,14 +88,9 @@ const shapeOf = (name: string): string | undefined =>
   )).get(name)
 
 /** The name Mermaid knows a shape by, where the model's differs. */
+// dprint-ignore: a table
 const WRITTEN: Readonly<Record<string, string>> = {
-  box: "rect",
-  round: "rounded",
-  subroutine: "fr-rect",
-  cylinder: "cyl",
-  diamond: "diam",
-  hexagon: "hex",
-  parallelogram: "lean-r"
+  box: "rect", round: "rounded", subroutine: "fr-rect", cylinder: "cyl", diamond: "diam", hexagon: "hex", parallelogram: "lean-r"
 }
 
 /** Bracket shapes, longest opener first: the opener, then each closer with its shape. */
@@ -146,17 +134,8 @@ const isState = (u: unknown): u is State => typeof u === "object" && u !== null 
 const stateOf = (cx: Cx): State => {
   const s = cx.state["s"]
   if (isState(s)) return s
-  const draft: Draft = { nodes: [], edges: [] }
-  const fresh: State = {
-    draft,
-    headed: false,
-    nodes: new Map(),
-    groups: new Map(),
-    edges: new Map(),
-    owner: new Map(),
-    rules: [],
-    dirs: []
-  }
+  const maps = { nodes: new Map(), groups: new Map(), edges: new Map(), owner: new Map() }
+  const fresh: State = { draft: { nodes: [], edges: [] }, headed: false, ...maps, rules: [], dirs: [] }
   cx.state["s"] = fresh
   return fresh
 }
@@ -196,11 +175,9 @@ const styleOf = (css: string, cx: Cx): Style => {
   return out
 }
 
+// dprint-ignore: a table
 const CURVES: Readonly<Record<string, NonNullable<Layout.Settings["routes"]>>> = {
-  linear: "straight",
-  step: "orthogonal",
-  stepBefore: "orthogonal",
-  stepAfter: "orthogonal"
+  linear: "straight", step: "orthogonal", stepBefore: "orthogonal", stepAfter: "orthogonal"
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -580,14 +557,10 @@ const finish = (m: Model, cx: Cx): Model => {
 // Writing
 // ---------------------------------------------------------------------------------------------------------------
 
+// dprint-ignore: a table
 const CSS: ReadonlyArray<readonly [keyof Look.Style, string]> = [
-  ["fill", "fill"],
-  ["stroke", "stroke"],
-  ["strokeWidth", "stroke-width"],
-  ["color", "color"],
-  ["dash", "stroke-dasharray"],
-  ["opacity", "opacity"],
-  ["weight", "font-weight"]
+  ["fill", "fill"], ["stroke", "stroke"], ["strokeWidth", "stroke-width"], ["color", "color"],
+  ["dash", "stroke-dasharray"], ["opacity", "opacity"], ["weight", "font-weight"]
 ]
 
 /** A look style as Mermaid's CSS, or undefined when Mermaid's lines cannot hold it. */

@@ -236,7 +236,7 @@ describe("GitGraph", () => {
     const metro = draw(inputs[14] ?? { branches: [], commits: [] }, 1440).scene
     expect(mark(metro, "commits/Denver/dot")?._tag).toBe("Rect")
     expect(mark(metro, "commits/SanFrancisco/cross/1")).toBeDefined()
-    expect(mark(metro, "commits/#12/dot")).toMatchObject({ _tag: "Ellipse", paint: { fill: "canvas" } })
+    expect(mark(metro, "commits/#12/dot")).toMatchObject({ _tag: "Rect", radius: 6, paint: { fill: "canvas" } })
     expect(mark(metro, "commits/#12/chip/0")).toMatchObject({ lines: ["MY JUNCTION"] })
     const nine = draw(inputs[9] ?? { branches: [], commits: [] }, 1440).scene
     expect(mark(nine, "commits/#6/from/1")).toBeDefined()

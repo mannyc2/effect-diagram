@@ -164,27 +164,21 @@ export const drawing: Diagram.Drawing<GitGraph> = (model, context) => {
     marks.push(K.text(id, k.part, "label", k.m, [x + pad, y + pad / 2], k.name ? "accentText" : "text"))
     return w
   }
+  const crossed = new Set<number>()
   model.commits.forEach((c, i) => {
     const [[x, y], part, fill] = [at(i), `commits/${p.keys[i]}`, `categorical.${p.lanes.indexOf(c.branch) % 8}`]
     for (const [k, q] of (p.parents[i] ?? []).entries()) {
-      const paint = { stroke: "edge", strokeWidth: m.stroke.edge }
-      behind.push(
-        K.path(
-          `${part}/from/${k}`,
-          "edge",
-          part,
-          link(at(q), [x, y], (k === 1 && c.merge !== undefined) !== stacked, R),
-          paint
-        )
-      )
+      const [along, qy, paint] = [k === 1 && c.merge !== undefined, at(q)[1], {
+        stroke: "edge",
+        strokeWidth: m.stroke.edge
+      }]
+      // A line down a column passes the label under the dot it leaves (a branch) or enters (a merge).
+      if (!stacked && (along ? qy > y : y > qy)) crossed.add(along ? i : q)
+      behind.push(K.path(`${part}/from/${k}`, "edge", part, link(at(q), [x, y], along !== stacked, R), paint))
     }
-    if (c.kind === "highlight") {
-      marks.push(K.rect(`${part}/dot`, "node", part, [x - R, y - R, 2 * R, 2 * R], { fill }, 2))
-    } else if (c.kind === undefined && c.merge === undefined) {
-      marks.push(K.circle(`${part}/dot`, "node", part, x, y, R, { fill }))
-    } else {marks.push(
-        K.circle(`${part}/dot`, "node", part, x, y, R - pad / 2, { fill: "canvas", stroke: fill, strokeWidth: pad })
-      )}
+    const ring = c.kind !== "highlight" && (c.kind !== undefined || c.merge !== undefined)
+    const [r, paint] = [ring ? R - pad / 2 : R, ring ? { fill: "canvas", stroke: fill, strokeWidth: pad } : { fill }]
+    marks.push(K.rect(`${part}/dot`, "node", part, [x - r, y - r, 2 * r, 2 * r], paint, c.kind === "highlight" ? 2 : r))
     if (c.kind !== "reverse") return
     for (const s of [1, -1]) {
       const pts = K.poly([x - R / 2, y - (s * R) / 2, x + R / 2, y + (s * R) / 2])
@@ -198,7 +192,9 @@ export const drawing: Diagram.Drawing<GitGraph> = (model, context) => {
       if (lab !== undefined) marks.push(K.text(`${key}/label`, key, "label", lab, [x, y + pad / 2], "text2"))
       return
     }
-    if (lab !== undefined) halo(`${key}/label`, key, lab, box(`${key}/label`), "text2")
+    const [lx = 0, ly = 0] = box(`${key}/label`)
+    if (lab !== undefined && (parallel || crossed.has(i))) halo(`${key}/label`, key, lab, [lx, ly], "text2")
+    else if (lab !== undefined) marks.push(K.text(`${key}/label`, key, "label", lab, [lx, ly], "text2"))
     const [tx, ty, tw] = box(`${key}/tags`)
     let y = ty
     for (const [j, k] of chips.entries()) {

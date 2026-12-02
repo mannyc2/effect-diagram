@@ -2,6 +2,7 @@
  * The plain half of `Kernel`: resumable runs, their combinators and the limits, with no Effect and no Schema, so a page
  * that only draws loads none of the runtime.
  */
+import { dual } from "effect/Function"
 
 /** A resumable computation: does at most `budget` units of plain work; returns its output when finished. */
 export interface Run<Out> {
@@ -70,14 +71,11 @@ export const make = <S, Out>(options: {
   }
 }
 
-const dual = (impl: (self: any, f: any) => any): any => (...args: Array<any>) =>
-  args.length === 1 ? (self: unknown) => impl(self, args[0]) : impl(args[0], args[1])
-
 /** Runs `self`, then feeds its output to `f` (fitting chains form attempts this way). */
 export const flatMap: {
   <A, B>(f: (a: A) => Run<B>): (self: Run<A>) => Run<B>
   <A, B>(self: Run<A>, f: (a: A) => Run<B>): Run<B>
-} = /*#__PURE__*/ dual(<A, B>(self: Run<A>, f: (a: A) => Run<B>): Run<B> => {
+} = /*#__PURE__*/ dual(2, <A, B>(self: Run<A>, f: (a: A) => Run<B>): Run<B> => {
   let next: Run<B> | undefined
   return {
     get units() {
@@ -101,7 +99,7 @@ export const flatMap: {
 export const map: {
   <A, B>(f: (a: A) => B): (self: Run<A>) => Run<B>
   <A, B>(self: Run<A>, f: (a: A) => B): Run<B>
-} = /*#__PURE__*/ dual(<A, B>(self: Run<A>, f: (a: A) => B): Run<B> => {
+} = /*#__PURE__*/ dual(2, <A, B>(self: Run<A>, f: (a: A) => B): Run<B> => {
   let out: { readonly value: B } | undefined
   return {
     get units() {
@@ -130,8 +128,7 @@ export const best = <Out>(runs: ReadonlyArray<Run<Out>>, score: (out: Out) => nu
       return runs.reduce((n, r) => n + r.units, 0)
     },
     step(budget) {
-      while (winner === undefined && outs.length < runs.length) {
-        const run = runs[outs.length]!
+      for (let run = runs[outs.length]; winner === undefined && run !== undefined; run = runs[outs.length]) {
         const before = run.units
         const out = run.step(budget)
         if (out === undefined) return undefined

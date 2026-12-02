@@ -2,6 +2,7 @@
  * The plain half of `Part`: element keys, JSON Pointer tokens, the selector test, deep equality and the nearest id,
  * with no Schema and no Effect, so Schema-free drawings, drags and plain patches key parts the way the catalog does.
  */
+import type * as Schema from "effect/Schema"
 import type * as Part from "../Part.ts"
 
 /** A collection as plain code needs it: its key, its id field, and an edge's two end fields when it has both. */
@@ -14,6 +15,16 @@ export interface Coll {
 export type Rec = { readonly [key: string]: unknown }
 
 export const isRec = (u: unknown): u is Rec => typeof u === "object" && u !== null && !Array.isArray(u)
+
+/** A JSON value as JsonPatch takes it; an object's undefined values count as absent keys, as they do in JSON text. */
+export const isJson = (u: unknown): u is Schema.Json => {
+  if (u === null || typeof u === "string" || typeof u === "number" || typeof u === "boolean") return true
+  if (Array.isArray(u)) return u.every(isJson)
+  return isRec(u) && Object.values(u).every((v) => v === undefined || isJson(v))
+}
+
+/** A value for a patch: itself when it is JSON, null for nothing, else its text (a bigint literal). */
+export const toJson = (u: unknown): Schema.Json => (isJson(u) ? u : u === undefined ? null : String(u))
 
 const cache = /*#__PURE__*/ new WeakMap<Part.Catalog, ReadonlyArray<Coll>>()
 
@@ -79,7 +90,10 @@ export type Path = ReadonlyArray<string | number>
 
 /** The value at a path, undefined when the path leaves the document. */
 export const valueAt = (doc: unknown, path: ReadonlyArray<PropertyKey>): unknown =>
-  path.reduce<unknown>((at, k) => ((isRec(at) || Array.isArray(at)) && Object.hasOwn(at, k) ? Reflect.get(at, k) : undefined), doc)
+  path.reduce<unknown>(
+    (at, k) => ((isRec(at) || Array.isArray(at)) && Object.hasOwn(at, k) ? Reflect.get(at, k) : undefined),
+    doc
+  )
 
 /** Every value a ref site's path reaches in one element, with its concrete path (`"*"` expands over an array). */
 export const reach = (value: unknown, at: ReadonlyArray<string>, path: Path = []): Array<readonly [Path, unknown]> => {
@@ -154,7 +168,9 @@ export const selectIn = (model: unknown, colls: ReadonlyArray<Coll>, selector: S
     const elements = isRec(model) ? model[coll.key] : undefined
     if (!Array.isArray(elements)) continue
     const keys = keysOf(elements, coll)
-    keys.forEach((key, i) => picks(selector, type, coll.key, key, elements[i]) && out.push({ collection: coll.key, id: key }))
+    keys.forEach((key, i) =>
+      picks(selector, type, coll.key, key, elements[i]) && out.push({ collection: coll.key, id: key })
+    )
   }
   return out
 }

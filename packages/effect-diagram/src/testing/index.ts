@@ -39,8 +39,9 @@ export const fixedMeasure = (advance = 8): Text.Measure => (run) => {
     let line = ""
     for (const word of paragraph.split(" ")) {
       const next = line === "" ? word : `${line} ${word}`
-      if (line !== "" && run.maxWidth !== undefined && width(next) > run.maxWidth) [lines[lines.length], line] = [line, word]
-      else line = next
+      if (line !== "" && run.maxWidth !== undefined && width(next) > run.maxWidth) {
+        ;[lines[lines.length], line] = [line, word]
+      } else line = next
     }
     lines.push(line)
   }
@@ -61,7 +62,7 @@ export const fixedMeasure = (advance = 8): Text.Measure => (run) => {
 export const fixedText = (advance = 8): Layer.Layer<Text.TextMetrics> =>
   Layer.succeed(Text.TextMetrics, Text.TextMetrics.of({ prepare: () => Effect.succeed(fixedMeasure(advance)) }))
 
-const hash = (text: string): number => [...text].reduce((h, c) => (Math.imul(h, 31) + c.codePointAt(0)!) >>> 0, 7)
+const hash = (text: string): number => [...text].reduce((h, c) => (Math.imul(h, 31) + (c.codePointAt(0) ?? 0)) >>> 0, 7)
 
 /**
  * Makes a model the Schema drew connect: ids unique per collection, and every reference naming a part (a parent only
@@ -69,44 +70,51 @@ const hash = (text: string): number => [...text].reduce((h, c) => (Math.imul(h, 
  * its holder goes.
  */
 const connect = (cat: Part.Catalog, model: unknown): unknown => {
-  const doc = structuredClone(model) as Record<string, Array<Record<string, unknown>> | undefined>
+  const doc = structuredClone(model)
+  if (!Keys.isRec(doc)) return doc
   const colls = Keys.collsOf(cat)
+  const list = (key: string): Array<unknown> => {
+    const elements = doc[key]
+    return Array.isArray(elements) ? elements : []
+  }
   for (const c of colls) {
     const seen = new Set<string>()
-    for (const e of doc[c.key] ?? []) {
-      const id = e[c.id]
-      if (typeof id !== "string") continue
+    for (const e of list(c.key)) {
+      const id = Keys.valueAt(e, [c.id])
+      if (!Keys.isRec(e) || typeof id !== "string") continue
       let next = id
       for (let n = 2; seen.has(next); n++) next = `${id}-${n}`
       seen.add(next)
-      e[c.id] = next
+      Reflect.set(e, c.id, next)
     }
   }
   for (let round = 0, changed = true; changed && round < 10; round++) {
     changed = false
-    const ids = new Map(colls.map((c) => [c.key, (doc[c.key] ?? []).map((e) => e[c.id])]))
+    const ids = new Map(colls.map((c) => [c.key, list(c.key).map((e) => Keys.valueAt(e, [c.id]))]))
     for (const site of cat.refs) {
-      const elements = doc[site.from] ?? []
-      const idField = colls.find((c) => c.key === site.from)!.id
+      const elements = list(site.from)
+      const idField = colls.find((c) => c.key === site.from)?.id ?? "id"
       for (let i = elements.length - 1; i >= 0; i--) {
-        for (const [path, v] of Keys.reach(elements[i], site.at).reverse()) {
+        const element = elements[i]
+        const own = Keys.valueAt(element, [idField])
+        for (const [path, v] of Keys.reach(element, site.at).reverse()) {
           if (typeof v !== "string" || site.to.some((t) => ids.get(t)?.includes(v))) continue
           const candidates = site.to.flatMap((t) =>
             (ids.get(t) ?? []).filter((id, k): id is string =>
-              typeof id === "string" && !(t === site.from && (id === elements[i]![idField] || (site.parent && k >= i)))
+              typeof id === "string" && !(t === site.from && (id === own || (site.parent && k >= i)))
             )
           )
-          const holder = Check.holder(site, path)
-          const parent = Keys.valueAt(elements[i], (candidates.length > 0 ? path : holder).slice(0, -1)) as Record<string, unknown>
-          const last = (candidates.length > 0 ? path : holder).at(-1)!
-          if (candidates.length > 0) parent[last] = candidates[hash(v) % candidates.length]
-          else if (holder.length > 0 && Array.isArray(parent)) parent.splice(Number(last), 1)
-          else if (holder.length > 0) delete parent[last]
-          else {
+          const target = candidates.length > 0 ? path : Check.holder(site, path)
+          const parent = Keys.valueAt(element, target.slice(0, -1))
+          const last = target.at(-1)
+          if (last === undefined || !(Keys.isRec(parent) || Array.isArray(parent))) {
             elements.splice(i, 1)
             changed = true
             break
           }
+          if (candidates.length > 0) Reflect.set(parent, last, candidates[hash(v) % candidates.length])
+          else if (Array.isArray(parent)) parent.splice(Number(last), 1)
+          else Reflect.deleteProperty(parent, last)
         }
       }
     }
@@ -124,9 +132,8 @@ const encode = <M, E>(diagram: Diagram.Diagram<M, E>, model: M): unknown => {
  * @stability unstable
  */
 export const arbitrary = <M, E>(diagram: Diagram.Diagram<M, E>): Arbitrary.Arbitrary<M> =>
-  Arbitrary.schema(diagram as Schema.Codec<M, E>).pipe(
-    Arbitrary.map((model) => connect(diagram.catalog, model) as M),
-    Arbitrary.filter((model) => Result.isSuccess(Check.check(diagram as Schema.Codec<M, unknown>, encode(diagram, model))))
+  Arbitrary.schema(diagram).pipe(
+    Arbitrary.filterMap((model) => Check.check(diagram, connect(diagram.catalog, encode(diagram, model))))
   )
 
 export interface LawOptions {
@@ -147,14 +154,21 @@ export interface LawResult {
   readonly message?: string | undefined
 }
 
-const failed = (law: string, counterexample: unknown, message: string): LawResult => ({ law, ok: false, counterexample, message })
+const failed = (law: string, counterexample: unknown, message: string): LawResult => ({
+  law,
+  ok: false,
+  counterexample,
+  message
+})
 
-const samples = <M, E>(diagram: Diagram.Diagram<M, E>, options: LawOptions | undefined) =>
-  options?.models !== undefined
-    ? Effect.succeed(options.models.map((m) => Diagram.salvage(diagram)(m).model))
-    : Arbitrary.sampleEffect(arbitrary(diagram), { count: options?.runs ?? 50, seed: 1, size: 8 }).pipe(
-      Effect.map((models) => [diagram.guide.example as M, ...models])
-    )
+const samples = <M, E>(diagram: Diagram.Diagram<M, E>, options: LawOptions | undefined) => {
+  if (options?.models !== undefined) return Effect.succeed(options.models.map((m) => Diagram.salvage(diagram)(m).model))
+  const example = diagram.guide.example
+  const first = Schema.is(diagram)(example) ? [example] : []
+  return Arbitrary.sampleEffect(arbitrary(diagram), { count: options?.runs ?? 50, seed: 1, size: 8 }).pipe(
+    Effect.map((models) => [...first, ...models])
+  )
+}
 
 const thrown = (e: unknown): string => (e instanceof Error ? `${e.name}: ${e.message}` : String(e))
 
@@ -166,7 +180,9 @@ const prefixes = (doc: Keys.Rec): Array<unknown> =>
     if (!Array.isArray(value) || value.length === 0) return head
     const n = Math.ceil(value.length / 2)
     const last = value[n - 1]
-    const half = Keys.isRec(last) ? Object.fromEntries(Object.entries(last).slice(0, Math.ceil(Object.keys(last).length / 2))) : last
+    const half = Keys.isRec(last)
+      ? Object.fromEntries(Object.entries(last).slice(0, Math.ceil(Object.keys(last).length / 2)))
+      : last
     return { ...head, [key]: [...value.slice(0, n - 1), half] }
   })
 
@@ -178,13 +194,32 @@ const broken = (cat: Part.Catalog, doc: Keys.Rec): Array<unknown> => [
   ...cat.collections.flatMap((c) => {
     const elements = doc[c.key]
     if (!Array.isArray(elements) || elements.length === 0) return []
-    const nowhere = elements.map((e) => Keys.isRec(e) ? Object.fromEntries(Object.entries(e).map(([k, v]) => [k, typeof v === "string" ? "nowhere" : v])) : e)
-    return [{ ...doc, [c.key]: [...elements, elements[0]] }, { ...doc, [c.key]: [42, ...elements.slice(1)] }, { ...doc, [c.key]: nowhere }]
+    const nowhere = elements.map((e) =>
+      Keys.isRec(e)
+        ? Object.fromEntries(Object.entries(e).map(([k, v]) => [k, typeof v === "string" ? "nowhere" : v]))
+        : e
+    )
+    return [{ ...doc, [c.key]: [...elements, elements[0]] }, { ...doc, [c.key]: [42, ...elements.slice(1)] }, {
+      ...doc,
+      [c.key]: nowhere
+    }]
   })
 ]
 
+/** Salvage, with a throw as its text: salvage must never throw either. */
+const salvageOf = <M, E>(diagram: Diagram.Diagram<M, E>, input: unknown): { readonly model: M } | string => {
+  try {
+    return { model: Diagram.salvage(diagram)(input).model }
+  } catch (e) {
+    return `salvage threw ${thrown(e)}`
+  }
+}
+
 /** Drawing never throws and always returns a scene, for valid, salvaged and prefix-streamed models at every width. */
-export const drawTotal = <M, E>(diagram: Diagram.Diagram<M, E>, options?: LawOptions): Effect.Effect<LawResult, never, Text.TextMetrics> =>
+export const drawTotal = <M, E>(
+  diagram: Diagram.Diagram<M, E>,
+  options?: LawOptions
+): Effect.Effect<LawResult, never, Text.TextMetrics> =>
   Effect.gen(function*() {
     const measure = yield* Effect.flatMap(Text.TextMetrics, (metrics) => metrics.prepare([]))
     const models = yield* samples(diagram, options)
@@ -192,11 +227,20 @@ export const drawTotal = <M, E>(diagram: Diagram.Diagram<M, E>, options?: LawOpt
     const draw = (model: M, width: number | undefined): string | undefined => {
       try {
         const out = Run.toEnd(
-          diagram.drawing(model, { look: options?.look ?? { name: "standard" }, width, measure, settings: {}, engines: diagram.engines, previous: undefined }),
+          diagram.drawing(model, {
+            look: options?.look ?? { name: "standard" },
+            width,
+            measure,
+            settings: {},
+            engines: diagram.engines,
+            previous: undefined
+          }),
           maxUnits
         )
         const scene = out?.value
-        return out === undefined || (Number.isFinite(scene?.width) && Number.isFinite(scene?.height)) ? undefined : "no scene with a finite size"
+        return out === undefined || (Number.isFinite(scene?.width) && Number.isFinite(scene?.height))
+          ? undefined
+          : "no scene with a finite size"
       } catch (e) {
         return thrown(e)
       }
@@ -208,14 +252,10 @@ export const drawTotal = <M, E>(diagram: Diagram.Diagram<M, E>, options?: LawOpt
       }
       const doc = encode(diagram, model)
       for (const input of Keys.isRec(doc) ? [...broken(diagram.catalog, doc), ...prefixes(doc)] : []) {
-        let salvaged: M
-        try {
-          salvaged = Diagram.salvage(diagram)(input).model
-        } catch (e) {
-          return failed("drawTotal", { input }, `salvage threw ${thrown(e)}`)
-        }
-        const why = draw(salvaged, 390)
-        if (why !== undefined) return failed("drawTotal", { input, salvaged }, why)
+        const salvaged = salvageOf(diagram, input)
+        if (typeof salvaged === "string") return failed("drawTotal", { input }, salvaged)
+        const why = draw(salvaged.model, 390)
+        if (why !== undefined) return failed("drawTotal", { input, salvaged: salvaged.model }, why)
       }
     }
     return { law: "drawTotal", ok: true }
@@ -225,17 +265,27 @@ export const drawTotal = <M, E>(diagram: Diagram.Diagram<M, E>, options?: LawOpt
  * Decode then encode is stable: a text the codec wrote reads back to a model that it writes as the same text.
  * @stability unstable
  */
-export const roundTrip = <M>(codec: Schema.Codec<M, string>, models: Arbitrary.Arbitrary<M>, options?: LawOptions): Effect.Effect<LawResult> =>
+export const roundTrip = <M>(
+  codec: Schema.Codec<M, string>,
+  models: Arbitrary.Arbitrary<M>,
+  options?: LawOptions
+): Effect.Effect<LawResult> =>
   Effect.gen(function*() {
     const encodeText = Schema.encodeUnknownResult(codec)
     for (const model of yield* Arbitrary.sampleEffect(models, { count: options?.runs ?? 50, seed: 1, size: 8 })) {
       const text = encodeText(model)
       if (Result.isFailure(text)) return failed("roundTrip", model, `does not write: ${text.failure.message}`)
-      const read = Schema.decodeUnknownResult(codec)(text.success)
-      if (Result.isFailure(read)) return failed("roundTrip", text.success, `does not read back: ${read.failure.message}`)
+      const read = Schema.decodeResult(codec)(text.success)
+      if (Result.isFailure(read)) {
+        return failed("roundTrip", text.success, `does not read back: ${read.failure.message}`)
+      }
       const again = encodeText(read.success)
       if (Result.isFailure(again) || again.success !== text.success) {
-        return failed("roundTrip", text.success, `reads back to a model written as ${Result.isFailure(again) ? "nothing" : again.success}`)
+        return failed(
+          "roundTrip",
+          text.success,
+          `reads back to a model written as ${Result.isFailure(again) ? "nothing" : again.success}`
+        )
       }
     }
     return { law: "roundTrip", ok: true }
@@ -248,12 +298,23 @@ export const patchInverse = <M, E>(diagram: Diagram.Diagram<M, E>, options?: Law
     const apply = Patch.apply(diagram)
     const pairs: Array<readonly [M, M]> = []
     for (const [i, before] of models.entries()) {
-      pairs.push([before, models[(i + 1) % models.length]!])
+      const next = models[(i + 1) % models.length]
+      if (next !== undefined) pairs.push([before, next])
       const parts = Part.select(diagram)(before, {})
       const part = parts[hash(String(i)) % Math.max(1, parts.length)]
-      for (const edit of part === undefined ? [] : [Patch.remove(diagram)(before, part), Patch.rename(diagram)(before, part, `renamed${i}`)]) {
+      for (
+        const edit of part === undefined
+          ? []
+          : [Patch.remove(diagram)(before, part), Patch.rename(diagram)(before, part, `renamed${i}`)]
+      ) {
         const after = apply(before, edit)
-        if (Result.isFailure(after)) return failed("patchInverse", { before, edit }, `an edit's own patch does not apply: ${after.failure.message}`)
+        if (Result.isFailure(after)) {
+          return failed(
+            "patchInverse",
+            { before, edit },
+            `an edit's own patch does not apply: ${after.failure.message}`
+          )
+        }
         pairs.push([before, after.success])
       }
     }
@@ -272,9 +333,12 @@ export const patchInverse = <M, E>(diagram: Diagram.Diagram<M, E>, options?: Law
   }).pipe(Effect.catch((e) => Effect.succeed(failed("patchInverse", undefined, thrown(e)))))
 
 /** Every law for a type: its JSON codec is the round trip until its text codecs land. */
-export const laws = <M, E>(diagram: Diagram.Diagram<M, E>, options?: LawOptions): Effect.Effect<ReadonlyArray<LawResult>, never, Text.TextMetrics> =>
+export const laws = <M, E>(
+  diagram: Diagram.Diagram<M, E>,
+  options?: LawOptions
+): Effect.Effect<ReadonlyArray<LawResult>, never, Text.TextMetrics> =>
   Effect.all([
     drawTotal(diagram, options),
     patchInverse(diagram, options),
-    roundTrip(Schema.fromJsonString(diagram as Schema.Codec<M, E>) as unknown as Schema.Codec<M, string>, arbitrary(diagram), options)
+    roundTrip(Schema.fromJsonString(diagram), arbitrary(diagram), options)
   ], { concurrency: 1 })

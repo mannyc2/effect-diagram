@@ -43,14 +43,18 @@ export interface Failed {
 }
 
 /** Applies a patch with no check, resolving id-pointers against the document as it changes. */
-export const apply = (colls: ReadonlyArray<Keys.Coll>, doc: unknown, patch: Patch): { readonly doc: unknown } | Failed => {
-  let at = doc
-  for (let i = 0; i < patch.length; i++) {
-    const op = patch[i]!
+export const apply = (
+  colls: ReadonlyArray<Keys.Coll>,
+  doc: unknown,
+  patch: Patch
+): { readonly doc: unknown } | Failed => {
+  if (!Keys.isJson(doc)) return { at: 0, message: "the document is not JSON" }
+  let at: Schema.Json = doc
+  for (const [i, op] of patch.entries()) {
     const path = Keys.resolvePath(colls, at, op.path)
     if (path === undefined) return { at: i, message: `${op.path} names no part` }
     try {
-      at = JsonPatch.apply([{ ...op, path }], at as Schema.Json)
+      at = JsonPatch.apply([{ ...op, path }], at)
     } catch (e) {
       return { at: i, message: `${op.op} at ${op.path}: ${e instanceof Error ? e.message : String(e)}` }
     }

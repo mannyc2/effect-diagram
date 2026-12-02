@@ -57,7 +57,10 @@ const tooMuch = (maxUnits: number, units: number): Problem.Problem => ({
 })
 
 /** Runs to the end with no runtime (build scripts, tests, server renders); past the cap it fails with `too-large`. */
-export const runSync = <Out>(run: Plain.Run<Out>, limits?: Partial<Plain.Limits>): Result.Result<Out, Problem.Problem> => {
+export const runSync = <Out>(
+  run: Plain.Run<Out>,
+  limits?: Partial<Plain.Limits>
+): Result.Result<Out, Problem.Problem> => {
   const { maxUnits } = Plain.limits(limits)
   const out = Plain.toEnd(run, maxUnits)
   return out !== undefined ? Result.succeed(out.value) : Result.fail(tooMuch(maxUnits, run.units))
@@ -80,7 +83,10 @@ const slices = <Out>(run: Plain.Run<Out>, budget: Plain.Limits) => {
         })
       }
     }
-    per = Math.max(100, Math.min(1_000_000, Math.round(per * Math.min(4, sliceMs / Math.max(performance.now() - t0, 0.05)))))
+    per = Math.max(
+      100,
+      Math.min(1_000_000, Math.round(per * Math.min(4, sliceMs / Math.max(performance.now() - t0, 0.05))))
+    )
     return undefined
   }
 }
@@ -104,7 +110,7 @@ export const progress = <Out>(self: Plain.Run<Out>, name: string): Stream.Stream
     let last: Out | undefined
     let finished = false
     const pull: Effect.Effect<readonly [Progress<Out>, void] | undefined, Problem.DiagramError> = Effect.suspend(() => {
-      if (finished) return Effect.succeed(undefined)
+      if (finished) return Effect.undefined
       const r = next()
       if (r !== undefined && "error" in r) return Effect.fail(r.error)
       if (r !== undefined) {

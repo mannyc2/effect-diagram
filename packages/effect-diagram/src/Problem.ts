@@ -73,29 +73,81 @@ export interface CodeInfo {
 
 /** Every built-in code, its severity and its fix. The docs page, the agent guide and `guide` read this. */
 export const codes: ReadonlyArray<CodeInfo> = [
-  { code: "duplicate-id", severity: "error", summary: "Two parts of one collection share an id.", fix: "renames the later one" },
-  { code: "dangling-ref", severity: "error", summary: "A reference names no part.", fix: "retargets it to the nearest id, unsets it, or removes the part that must name it" },
-  { code: "wrong-value", severity: "error", summary: "A field holds a value its Schema refuses.", fix: "replaces a misspelt choice with the nearest one" },
+  {
+    code: "duplicate-id",
+    severity: "error",
+    summary: "Two parts of one collection share an id.",
+    fix: "renames the later one"
+  },
+  {
+    code: "dangling-ref",
+    severity: "error",
+    summary: "A reference names no part.",
+    fix: "retargets it to the nearest id, unsets it, or removes the part that must name it"
+  },
+  {
+    code: "wrong-value",
+    severity: "error",
+    summary: "A field holds a value its Schema refuses.",
+    fix: "replaces a misspelt choice with the nearest one"
+  },
   { code: "missing-field", severity: "error", summary: "A required field is absent." },
-  { code: "unknown-field", severity: "warning", summary: "A field the Schema does not know.", fix: "moves it to the field it was likely meant for" },
-  { code: "cycle", severity: "error", summary: "Following a containment field loops.", fix: "clears the field that closes the loop" },
+  {
+    code: "unknown-field",
+    severity: "warning",
+    summary: "A field the Schema does not know.",
+    fix: "moves it to the field it was likely meant for"
+  },
+  {
+    code: "cycle",
+    severity: "error",
+    summary: "Following a containment field loops.",
+    fix: "clears the field that closes the loop"
+  },
   { code: "too-large", severity: "error", summary: "Input past the budget: parts, source text or layout effort." },
   { code: "syntax", severity: "error", summary: "Text that does not read." },
-  { code: "unsupported", severity: "warning", summary: "Text that reads but asks for something this library does not do." },
+  {
+    code: "unsupported",
+    severity: "warning",
+    summary: "Text that reads but asks for something this library does not do."
+  },
   { code: "lossy", severity: "info", summary: "Something the target format or the model cannot hold, kept out." },
-  { code: "unhonored", severity: "warning", summary: "A layout rule the chosen engine does not honour.", fix: "names an engine that does" },
+  {
+    code: "unhonored",
+    severity: "warning",
+    summary: "A layout rule the chosen engine does not honour.",
+    fix: "names an engine that does"
+  },
   { code: "unmet", severity: "warning", summary: "A layout rule the engine honours but could not meet." },
   { code: "clash", severity: "warning", summary: "Two rules own one dimension of one part; the later wins." },
   { code: "pin-against-flow", severity: "warning", summary: "A pin that places a part against the flow of its lines." },
-  { code: "unknown-engine", severity: "warning", summary: "Settings name an engine that is not available.", fix: "names an available engine" },
+  {
+    code: "unknown-engine",
+    severity: "warning",
+    summary: "Settings name an engine that is not available.",
+    fix: "names an available engine"
+  },
   { code: "form-changed", severity: "info", summary: "The drawing took another form to fit its width." },
   { code: "wrapped", severity: "info", summary: "Labels wrapped narrower to fit the width." },
-  { code: "too-narrow", severity: "warning", summary: "An author's setting keeps the drawing from fitting.", fix: "removes the setting" },
+  {
+    code: "too-narrow",
+    severity: "warning",
+    summary: "An author's setting keeps the drawing from fitting.",
+    fix: "removes the setting"
+  },
   { code: "text-floor", severity: "info", summary: "Text held at the legible floor rather than scaled further." },
-  { code: "scrolls", severity: "warning", summary: "The drawing is wider than its room at the floor: the box must scroll." },
+  {
+    code: "scrolls",
+    severity: "warning",
+    summary: "The drawing is wider than its room at the floor: the box must scroll."
+  },
   { code: "omitted", severity: "warning", summary: "A part left out of the drawing." },
   { code: "overflow", severity: "warning", summary: "A label cut short with an ellipsis." },
-  { code: "moved-label", severity: "info", summary: "A label moved off its part, such as edge labels as numbered notes." },
+  {
+    code: "moved-label",
+    severity: "info",
+    summary: "A label moved off its part, such as edge labels as numbered notes."
+  },
   { code: "thinned-ticks", severity: "info", summary: "Axis ticks thinned to fit, or an authored tick dropped." },
   { code: "low-contrast", severity: "warning", summary: "A colour pair under 4.5:1 for text or 3:1 for marks." },
   { code: "small-text", severity: "warning", summary: "Text under the look's floor." },

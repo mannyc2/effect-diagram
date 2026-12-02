@@ -13,8 +13,9 @@
  *
  * @since 1.0.0
  */
-import * as Result from "effect/Result"
-import * as Schema from "effect/Schema"
+import { dual } from "effect/Function"
+import type * as Result from "effect/Result"
+import type * as Schema from "effect/Schema"
 import type * as Fit from "./Fit.ts"
 import * as Check from "./internal/check.ts"
 import type * as Kernel from "./Kernel.ts"
@@ -26,7 +27,7 @@ import type * as Problem from "./Problem.ts"
 import type * as Scene from "./Scene.ts"
 import type * as Text from "./Text.ts"
 
-export const TypeId: "~effect-diagram/Diagram" = "~effect-diagram/Diagram"
+export const TypeId = "~effect-diagram/Diagram" as const
 export type TypeId = typeof TypeId
 
 /** What a drawing gets: everything explicit, nothing ambient. */
@@ -92,6 +93,7 @@ export interface Members<M> extends Drawable<M> {
 /** A diagram type: a model Schema plus its members. */
 export interface Diagram<M, E = M> extends Schema.Codec<M, E>, Members<M> {}
 
+// oxlint-disable-next-line typescript/no-explicit-any -- declared: M is invariant, so only any spans every type
 export type Any = Diagram<any, any>
 
 /** What `make` needs besides the Schema. */
@@ -109,8 +111,7 @@ export interface Options<M> {
   readonly table?: Table | undefined
 }
 
-const attach = <S extends Schema.Codec<any, any>>(model: S, options: Options<S["Type"]>): S & Members<S["Type"]> => {
-  const self = model.annotate({}) as S
+const attach = <S extends Schema.Top>(model: S, options: Options<S["Type"]>) => {
   const members: Members<S["Type"]> = {
     [TypeId]: TypeId,
     name: options.name,
@@ -123,34 +124,36 @@ const attach = <S extends Schema.Codec<any, any>>(model: S, options: Options<S["
     guide: options.guide,
     table: options.table
   }
-  // Schemas are functions in Effect 4, so `name` is Function.prototype's read-only own property: define, not assign.
-  for (const k of Reflect.ownKeys(members) as Array<keyof Members<S["Type"]>>) {
-    Object.defineProperty(self, k, { value: members[k], enumerable: true, configurable: true, writable: false })
-  }
-  return self as S & Members<S["Type"]>
+  const self = model.annotate({})
+  // Schemas are functions in Effect 4, so `name` is a read-only own property: define it before the members land.
+  Object.defineProperty(self, "name", { value: options.name, enumerable: true, configurable: true, writable: true })
+  return Object.assign(self, members)
 }
 
 export const make: {
+  // oxlint-disable-next-line typescript/no-explicit-any -- declared
   <M>(options: Options<M>): <S extends Schema.Codec<M, any>>(model: S) => S & Members<M>
+  // oxlint-disable-next-line typescript/no-explicit-any -- declared
   <S extends Schema.Codec<any, any>>(model: S, options: Options<S["Type"]>): S & Members<S["Type"]>
-} = (...args: Array<any>): any =>
-  args.length === 1 ? (model: Schema.Codec<any, any>) => attach(model, args[0]) : attach(args[0], args[1])
+} = /*#__PURE__*/ dual(2, attach)
 
 export const isDiagram = (u: unknown): u is Any =>
-  (typeof u === "object" || typeof u === "function") && u !== null && (u as { readonly [TypeId]?: unknown })[TypeId] === TypeId
+  (typeof u === "object" || typeof u === "function") && u !== null && TypeId in u && u[TypeId] === TypeId
 
 type Budget = { readonly budget?: Partial<Kernel.Limits> | undefined }
 
 /** Field and reference problems in one round, each with its pointer and fix; past `maxParts` it fails `too-large`. */
-export const check = <M, E>(self: Diagram<M, E>) => (input: unknown, options?: Budget): Result.Result<M, Problem.DiagramError> =>
-  Check.check(self as Schema.Codec<M, unknown>, input, options?.budget)
+export const check =
+  <M, E>(self: Diagram<M, E>) => (input: unknown, options?: Budget): Result.Result<M, Problem.DiagramError> =>
+    Check.check(self, input, options?.budget)
 
 /** Every problem in unknown input, warnings included; past `maxParts` it reports `too-large` and checks no further. */
-export const problems = <M, E>(self: Diagram<M, E>) => (input: unknown, options?: Budget): ReadonlyArray<Problem.Problem> => {
-  const found = Check.problems(self as Schema.Codec<M, unknown>, input, options?.budget)
-  const model = found.model
-  return model === undefined ? found.problems : [...found.problems, ...self.lint.flatMap((lint) => lint(model))]
-}
+export const problems =
+  <M, E>(self: Diagram<M, E>) => (input: unknown, options?: Budget): ReadonlyArray<Problem.Problem> => {
+    const found = Check.problems(self, input, options?.budget)
+    const model = found.model
+    return model === undefined ? found.problems : [...found.problems, ...self.lint.flatMap((lint) => lint(model))]
+  }
 
 /**
  * The largest drawable model in unknown input: certain fixes applied (a dangling edge removed, a duplicate id
@@ -162,12 +165,4 @@ export const salvage = <M, E>(self: Diagram<M, E>) =>
   readonly model: M
   readonly applied: Patch.Patch
   readonly problems: ReadonlyArray<Problem.Problem>
-} => {
-  const example = Schema.encodeUnknownResult(self)(self.guide.example)
-  return Check.salvage(
-    self as Schema.Codec<M, unknown>,
-    input,
-    options?.budget,
-    Result.isSuccess(example) ? example.success : self.guide.example
-  )
-}
+} => Check.salvage(self, input, options?.budget, self.guide.example)

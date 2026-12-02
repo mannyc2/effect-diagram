@@ -21,7 +21,7 @@ const read = (text: string): Model => {
   return model
 }
 const draw = (model: Model, width = 1440) =>
-  Diagram.drawSync(Flowchart)(model, { width, measure: Testing.fixedMeasure() })
+  Effect.runSync(Diagram.draw(Flowchart)(model, { width }).pipe(Effect.provide(Testing.fixedText())))
 const codes = (problems: ReadonlyArray<{ readonly code: string }>) => problems.map((p) => p.code)
 const marks = (scene: Scene.Scene, part: string) => scene.marks.filter((m) => m.part === part)
 

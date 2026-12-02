@@ -773,26 +773,38 @@
    },
    "./types/journey": {
     "file": "src/types/journey/index.ts",
-    "budget": 40500,
-    "kind": "estimated",
+    "budget": 9400,
+    "kind": "measured",
+    "measured": 8512,
+    "from": "step 8c 8,512 (bun bench/gates/bytes.ts): the lower of the ceiling (40,500) and the measurement plus 10%",
+    "headroom": 0.1,
     "basis": "family order: the largest spiked index entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/journey/draw": {
     "file": "src/types/journey/draw.ts",
-    "budget": 38300,
-    "kind": "estimated",
+    "budget": 6000,
+    "kind": "measured",
+    "measured": 5408,
+    "from": "step 8c 5,408 (bun bench/gates/bytes.ts): the lower of the ceiling (38,300) and the measurement plus 10%",
+    "headroom": 0.1,
     "basis": "family order: the largest spiked /draw entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/journey/mermaid": {
     "file": "src/types/journey/mermaid.ts",
-    "budget": 52700,
-    "kind": "estimated",
+    "budget": 19200,
+    "kind": "measured",
+    "measured": 17404,
+    "from": "step 8c 17,404 (bun bench/gates/bytes.ts): the lower of the ceiling (52,700) and the measurement plus 10%",
+    "headroom": 0.1,
     "basis": "family order: the largest spiked /mermaid entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/journey/model": {
     "file": "src/types/journey/model.ts",
-    "budget": 18300,
-    "kind": "estimated",
+    "budget": 2500,
+    "kind": "measured",
+    "measured": 2272,
+    "from": "step 8c 2,272 (bun bench/gates/bytes.ts): the lower of the ceiling (18,300) and the measurement plus 10%",
+    "headroom": 0.1,
     "basis": "family order: the largest spiked /model entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/kanban": {
@@ -1310,6 +1322,22 @@
     "from": "step 8c 35,345 (bun bench/gates/bytes.ts)",
     "headroom": 0.1,
     "fixture": "bench/fixtures/gitgraph-mermaid.ts"
+   },
+   "journey page, draw only": {
+    "budget": 22100,
+    "kind": "measured",
+    "measured": 20043,
+    "from": "step 8c 20,043 (bun bench/gates/bytes.ts)",
+    "headroom": 0.1,
+    "fixture": "bench/fixtures/journey-draw.ts"
+   },
+   "journey page, from Mermaid": {
+    "budget": 35300,
+    "kind": "measured",
+    "measured": 32063,
+    "from": "step 8c 32,063 (bun bench/gates/bytes.ts)",
+    "headroom": 0.1,
+    "fixture": "bench/fixtures/journey-mermaid.ts"
    },
    "timeline page, draw only": {
     "budget": 22000,

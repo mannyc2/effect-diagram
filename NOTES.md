@@ -550,3 +550,13 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   lost word.
 - The kit gained `measurer`, `heading` (the title and the y under it) and `front` (a writer's title, description,
   `config` and the layout less a direction the header holds), shared by gitGraph and timeline.
+- Journey (244 of its 320 row): every law, the corpus law 1 of 1, and the same parts as today's reader on 1 of 1
+  (`parity-journey.ts`: each task with its section's name, score and actors). The model is flat: `sections` and
+  `tasks` in order, each with its score and its actors by name. A task is a card with its actors under its name;
+  its score is a chip on a band of five steps (higher across, further right down), the chips joined by one line, a
+  chip ringed in the accent from 4 up and in danger from 2 down. Mermaid draws faces and an actor legend; this
+  draws the score's number and the actors on each card. A score outside 1 to 5 is drawn at the nearer end and
+  linted `wrong-value` with the fix; a section with no tasks is `omitted`. `config.journey`'s sizes are lossy.
+- The kit gained the section helpers timeline and journey share: `section` (the `section` line, slug ids),
+  `inSection`, `sectioned` (a writer's sections where they start), `brs` and `cleaner` (`<br>` in and out, and
+  what Mermaid cannot hold reported lossy), `runs` (neighbouring items in one section) and `unused`.

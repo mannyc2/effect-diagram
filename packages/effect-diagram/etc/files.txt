@@ -120,6 +120,14 @@ dist/types/gitgraph/model.d.ts
 dist/types/gitgraph/model.js
 dist/types/gitgraph/plan.d.ts
 dist/types/gitgraph/plan.js
+dist/types/journey/draw.d.ts
+dist/types/journey/draw.js
+dist/types/journey/index.d.ts
+dist/types/journey/index.js
+dist/types/journey/mermaid.d.ts
+dist/types/journey/mermaid.js
+dist/types/journey/model.d.ts
+dist/types/journey/model.js
 dist/types/sequence/check.d.ts
 dist/types/sequence/check.js
 dist/types/sequence/draw.d.ts

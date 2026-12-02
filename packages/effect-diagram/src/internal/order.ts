@@ -282,6 +282,94 @@ export const front = (
   }
 }
 
+type Named = { readonly id: string; readonly name: string }
+
+/** Text as read: each `<br>` a line break, the spaces around it dropped. */
+export const brs = (t: string): string => t.replace(/\s*<br\s*\/?>\s*/gi, "\n").trim()
+
+/** Text as written: what Mermaid cannot hold there (`bad`) a space, reported lossy, and each line break a `<br>`. */
+export const cleaner = (report: Grammar.Report) => (t: string, bad: RegExp, what: string): string => {
+  if (bad.test(t)) report(problem("lossy", "info", "", `Mermaid holds no ${what} in ${t}`))
+  return t.replace(bad, " ").replace(/\s*\n\s*/g, "<br>").trim()
+}
+
+/** Mermaid's `section` line: a section named by the rest of the line, its id a slug (numbered when taken), holding
+ * the items after it (`state.section`). */
+export const section = <M extends { readonly sections?: ReadonlyArray<Named> | undefined }>(): Grammar.Pattern<M> => ({
+  pattern: "section {name:Rest}",
+  slots: {},
+  read: (m, v, cx) => {
+    const name = brs(String(v["name"] ?? ""))
+    const base = name.replace(/[^\p{L}\p{N}_.-]+/gu, "-").replace(/^-+|-+$/g, "") || "section"
+    let id = base
+    for (let n = 2; (m.sections ?? []).some((s) => s.id === id); n++) id = `${base}-${n}`
+    cx.state["section"] = id
+    return { ...m, sections: [...(m.sections ?? []), { id, name }] }
+  }
+})
+
+/** The section `state.section` names, as an item's field. */
+export const inSection = <M>(cx: Grammar.Context<M>): { readonly section?: string } => {
+  const s = cx.state["section"]
+  return typeof s === "string" ? { section: s } : {}
+}
+
+/**
+ * Items under sections as Mermaid holds them: a `section` line where an item's section starts (an item with none
+ * after one is read back in it: lossy), then each section with no items.
+ */
+export const sectioned = <M, I extends { readonly section?: string | undefined; readonly name: string }>(
+  items: ReadonlyArray<I>,
+  sections: ReadonlyArray<Named>,
+  [section, row]: readonly [Grammar.Pattern<M>, (item: I) => Grammar.Row<M>],
+  report: Grammar.Report
+): Array<Grammar.Row<M>> => {
+  const [out, said, clean]: [Array<Grammar.Row<M>>, Set<string>, ReturnType<typeof cleaner>] = [
+    [],
+    new Set(),
+    cleaner(report)
+  ]
+  const head = (id: string) => ({
+    pattern: section,
+    values: { name: clean(sections.find((s) => s.id === id)?.name ?? id, /:/g, "colon") }
+  })
+  let at: string | undefined
+  for (const it of items) {
+    if (it.section !== at && it.section !== undefined) out.push(head(it.section))
+    else if (it.section !== at) report(problem("lossy", "info", "", `${it.name} is read back in section ${at}`))
+    if (it.section !== undefined) said.add(it.section)
+    at = it.section ?? at
+    out.push(row(it))
+  }
+  for (const s of sections) if (!said.has(s.id)) out.push(head(s.id))
+  return out
+}
+
+/** Runs of neighbouring items in one section, each with its line (`sections/<id>`, numbered after the first run). */
+export const runs = (
+  of: ReadonlyArray<string | undefined>
+): Array<{ section: string; line: string; at: Array<number> }> => {
+  const out: Array<{ section: string; line: string; at: Array<number> }> = []
+  for (const [i, section] of of.entries()) {
+    const [last, again] = [out.at(-1), out.some((r) => r.section === section)]
+    if (section === undefined) continue
+    if (last?.section === section && last.at.at(-1) === i - 1) last.at.push(i)
+    else out.push({ section, line: `sections/${section}${again ? `/${i}` : ""}`, at: [i] })
+  }
+  return out
+}
+
+/** Each section no item is in: `omitted`, since nothing of it is drawn. */
+export const unused = (
+  sections: ReadonlyArray<Named> | undefined,
+  items: ReadonlyArray<{ readonly section?: string | undefined }>
+): Array<Problem.Problem> =>
+  (sections ?? []).flatMap((s) =>
+    items.some((i) => i.section === s.id)
+      ? []
+      : [problem("omitted", "warning", `/sections/${s.id}`, `section ${s.name} holds nothing, so it is not drawn`)]
+  )
+
 /** The scene a drawing returns: the pipeline fits, repaints and lints it. */
 export const scene = (
   type: string,

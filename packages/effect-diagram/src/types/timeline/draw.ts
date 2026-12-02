@@ -27,8 +27,6 @@ import type * as Scene from "../../Scene.ts"
 import type * as Track from "../../Track.ts"
 import type { Timeline } from "./model.ts"
 
-type Run = { readonly section: string; readonly line: string; readonly at: Array<number>; name?: K.Measured }
-
 export const drawing: Diagram.Drawing<Timeline> = (model, context) => {
   const [m, room, stacked] = [context.look.metrics, context.width, context.settings.direction === "TB"]
   const margin = room !== undefined && room < 600 ? m.space.margin.narrow : m.space.margin.wide
@@ -48,19 +46,16 @@ export const drawing: Diagram.Drawing<Timeline> = (model, context) => {
   const W = Math.max(6 * em, Math.min(m.label.wrap * em, half, widest))
   const fit = (t: K.Measured, text = "") => (t.box.width <= W ? t : measure(text, t.font, W))
   const words = natural.map((row, i) => row.map((t, j) => fit(t, texts[i]?.[j])))
-  const [colW, boxH, runs] = [W + 2 * px, (t: K.Measured) => t.box.height + 2 * py, new Array<Run>()]
-  for (const [i, p] of ps.entries()) {
-    const [last, again] = [runs.at(-1), runs.some((r) => r.section === p.section)]
-    if (p.section === undefined) continue
-    if (last?.section === p.section && last.at.at(-1) === i - 1) last.at.push(i)
-    else runs.push({ section: p.section, line: `sections/${p.section}${again ? `/${i}` : ""}`, at: [i] })
-  }
-  for (const r of runs) {
+  const [colW, boxH] = [W + 2 * px, (t: K.Measured) => t.box.height + 2 * py]
+  const runs = K.runs(ps.map((p) => p.section)).map((r) => {
     const span = stacked ? 2 * colW + gap.x : r.at.length * (colW + gap.x) - gap.x
-    r.name = measure(sections.find((s) => s.id === r.section)?.name ?? r.section, fonts.period, span - 2 * px)
-  }
+    return {
+      ...r,
+      name: measure(sections.find((s) => s.id === r.section)?.name ?? r.section, fonts.period, span - 2 * px)
+    }
+  })
   const ph = Math.max(0, ...words.map(([w]) => (w === undefined ? 0 : boxH(w))))
-  const sh = Math.max(0, ...runs.map((r) => (r.name === undefined ? 0 : boxH(r.name))))
+  const sh = Math.max(0, ...runs.map((r) => boxH(r.name)))
   const on = (a: string, b: string): Pick<Track.Item, "x" | "y"> =>
     stacked ? { x: { on: b }, y: { on: a, side: "after" } } : { x: { on: a }, y: { on: b, side: "after" } }
   const [items, major]: [Array<Track.Item>, Array<string>] = [[], []]
@@ -153,12 +148,7 @@ export const drawing: Diagram.Drawing<Timeline> = (model, context) => {
 }
 
 /** A section with no periods: nothing of it is drawn. */
-export const lint = (model: Timeline): ReadonlyArray<Problem.Problem> =>
-  (model.sections ?? []).flatMap((s) =>
-    model.periods.some((p) => p.section === s.id)
-      ? []
-      : [K.problem("omitted", "warning", `/sections/${s.id}`, `section ${s.name} has no periods, so it is not drawn`)]
-  )
+export const lint = (model: Timeline): ReadonlyArray<Problem.Problem> => K.unused(model.sections, model.periods)
 
 /** Alt text: the title, the counts, the first and last periods. */
 export const describe = (model: Timeline): string => {

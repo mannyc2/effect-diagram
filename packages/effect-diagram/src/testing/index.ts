@@ -13,7 +13,7 @@
  *   draws. Fidelity per type is a budget (j1: the four designs hold 30-42 of 55 hard-type examples).
  *
  * Step 2 builds the first three, `arbitrary` and the fixed measure, step 6 `corpus` and the line form's round
- * trip in `laws`, and step 5 `fitSound`, with every law drawing through `Diagram.drawSync`; `layoutHonest` and
+ * trip in `laws`, and step 5 `fitSound`, with every law drawing through `Diagram.draw`; `layoutHonest` and
  * `geometry` come with the steps that build what they check. `arbitrary` and `roundTrip` expose
  * `effect/Arbitrary`, which Effect 4 marks unstable, so they and the module are tagged unstable; the module is
  * reached by its path, never through the root barrel.
@@ -40,8 +40,7 @@ import * as Patch from "../Patch.ts"
 import * as Problem from "../Problem.ts"
 import * as Text from "../Text.ts"
 
-/** The same fixed measure for plain callers (`Diagram.drawSync(drawable)(model, { measure })`). */
-export const fixedMeasure = (advance = 8): Text.Measure => (run) => {
+const fixedMeasure = (advance: number): Text.Measure => (run) => {
   const em = (advance * run.font.size) / 16
   const width = (line: string) => [...line].length * em
   const lines: Array<string> = []
@@ -69,8 +68,8 @@ export const fixedMeasure = (advance = 8): Text.Measure => (run) => {
 }
 
 /** A fixed advance per character (8 px at 16 px by default): deterministic layouts for snapshots. */
-export const fixedText = (advance = 8): Layer.Layer<Text.TextMetrics> =>
-  Layer.succeed(Text.TextMetrics, Text.TextMetrics.of({ prepare: () => Effect.succeed(fixedMeasure(advance)) }))
+export const fixedText = (advance = 8): Layer.Layer<Text.TextMetrics> => Layer.succeed(Text.TextMetrics, fixed(advance))
+const fixed = (advance: number) => Text.TextMetrics.of({ prepare: () => Effect.succeed(fixedMeasure(advance)) })
 
 const encode = <M, E>(diagram: Diagram.Diagram<M, E>, model: M): unknown => {
   const r = Schema.encodeUnknownResult(diagram)(model)
@@ -193,23 +192,22 @@ export const drawTotal = <M, E>(
   options?: LawOptions
 ): Effect.Effect<LawResult, never, Text.TextMetrics> =>
   Effect.gen(function*() {
-    const measure = yield* Effect.flatMap(Text.TextMetrics, (metrics) => metrics.prepare([]))
     const models = yield* samples(diagram, options)
-    const draw = (model: M, width: number | undefined): string | undefined => {
-      const { problems, scene } = Diagram.drawSync(diagram)(model, { look: options?.look, width, measure })
-      const finite = Number.isFinite(scene.width) && Number.isFinite(scene.height)
-      return problems.find(threw)?.message ?? (finite ? undefined : "no scene with a finite size")
-    }
+    const draw = (model: M, width: number | undefined) =>
+      Effect.map(Diagram.draw(diagram)(model, { look: options?.look, width }), ({ problems, scene }) => {
+        const finite = Number.isFinite(scene.width) && Number.isFinite(scene.height)
+        return problems.find(threw)?.message ?? (finite ? undefined : "no scene with a finite size")
+      })
     for (const model of models) {
       for (const width of [undefined, ...(options?.widths ?? [390, 1440])]) {
-        const why = draw(model, width)
+        const why = yield* draw(model, width)
         if (why !== undefined) return failed("drawTotal", { model, width }, why)
       }
       const doc = encode(diagram, model)
       for (const input of Keys.isRec(doc) ? [...broken(diagram.catalog, doc), ...prefixes(doc)] : []) {
         const salvaged = salvageOf(diagram, input)
         if (typeof salvaged === "string") return failed("drawTotal", { input }, salvaged)
-        const why = draw(salvaged.model, 390)
+        const why = yield* draw(salvaged.model, 390)
         if (why !== undefined) return failed("drawTotal", { input, salvaged: salvaged.model }, why)
       }
     }
@@ -226,12 +224,11 @@ export const fitSound = <M, E>(
   options?: LawOptions
 ): Effect.Effect<LawResult, never, Text.TextMetrics> =>
   Effect.gen(function*() {
-    const measure = yield* Effect.flatMap(Text.TextMetrics, (metrics) => metrics.prepare([]))
     const look = options?.look ?? Look.standard
     const floor = Math.max(11, look.metrics.minText)
     for (const model of yield* samples(diagram, options)) {
       for (const width of options?.widths ?? [390, 768, ...Array.from({ length: 15 }, (_, i) => 320 + 80 * i)]) {
-        const { problems, scene } = Diagram.drawSync(diagram)(model, { look, width, measure })
+        const { problems, scene } = yield* Diagram.draw(diagram)(model, { look, width })
         const at = { model, width }
         const shown = scene.width * scene.fit.scale
         if (shown > width + 0.5 && !problems.some((p) => p.code === "scrolls")) {
@@ -386,35 +383,37 @@ export const corpus = <M>(
   codec: Mermaid.Codec<M>,
   examples: ReadonlyArray<{ readonly name: string; readonly text: string }>
 ): Effect.Effect<LawResult & { readonly held: number; readonly total: number }> =>
-  Effect.sync(() => {
+  Effect.gen(function*() {
     const read = Mermaid.read([codec])
     const isModel = Schema.is(codec.diagram)
-    const measure = fixedMeasure()
-    const fails = (text: string): string | undefined => {
+    const fails = (text: string): Effect.Effect<string | undefined, never, Text.TextMetrics> => {
       const first = read(text)
-      if (Result.isFailure(first)) return `does not read: ${explain(first.failure)}`
+      if (Result.isFailure(first)) return Effect.succeed(`does not read: ${explain(first.failure)}`)
       const model = first.success.model
-      if (!isModel(model)) return "reads to a model its type refuses"
+      if (!isModel(model)) return Effect.succeed("reads to a model its type refuses")
       const written = Mermaid.write(codec)(model)
       const error = written.problems.find(Problem.isError)
-      if (error !== undefined) return `does not write: ${error.message}`
+      if (error !== undefined) return Effect.succeed(`does not write: ${error.message}`)
       const again = read(written.text)
-      if (Result.isFailure(again)) return `does not read back: ${explain(again.failure)}\n${written.text}`
+      if (Result.isFailure(again)) {
+        return Effect.succeed(`does not read back: ${explain(again.failure)}\n${written.text}`)
+      }
       const back = again.success.model
       if (!isModel(back) || !Keys.same(encode(codec.diagram, back), encode(codec.diagram, model))) {
-        return `reads back as another model:\n${written.text}`
+        return Effect.succeed(`reads back as another model:\n${written.text}`)
       }
-      const { problems, scene } = Diagram.drawSync(codec.diagram)(model, { measure })
-      const broke = problems.find(threw)
-      if (broke !== undefined) return `draws with a throw: ${broke.message}`
-      return Number.isFinite(scene.width) ? undefined : "draws no scene with a finite size"
+      return Effect.map(Diagram.draw(codec.diagram)(model), ({ problems, scene }) => {
+        const broke = problems.find(threw)
+        if (broke !== undefined) return `draws with a throw: ${broke.message}`
+        return Number.isFinite(scene.width) ? undefined : "draws no scene with a finite size"
+      })
     }
     let held = 0
     let failure: LawResult | undefined
     for (const example of examples) {
-      const why = fails(example.text)
+      const why = yield* fails(example.text)
       if (why === undefined) held++
       else failure ??= failed("corpus", example, why)
     }
     return { ...(failure ?? { law: "corpus", ok: true }), held, total: examples.length }
-  })
+  }).pipe(Effect.provideService(Text.TextMetrics, fixed(8)))

@@ -8,10 +8,13 @@
  * salvaged input and streamed prefixes all draw (the `drawTotal` law holds every type to it). There is no branded
  * "checked" model type.
  *
- * Two doors, one pipeline (measure, layout, fit, paint): `drawSync` is plain, with no runtime and no Schema; `draw`
- * runs the same stages as spans, drives layout in slices, measures with `TextMetrics` and runs engines that wait.
- * Step 2 builds the type, its members and the doors for unknown input (`check`, `problems`, `salvage`); step 5 the
- * drawing doors, `drawUnknown`, `atWidths` and `responsive`. `scenes`, `prefixes`, `describe`, `toJsonSchema`,
+ * One pipeline, run by Effect: `draw` runs the stages as spans (measure, layout, fit, paint), drives layout in slices,
+ * measures with `TextMetrics` and runs engines that wait. It takes a `Drawable`, the Schema-free members a type's
+ * `draw` module exports, so a page that draws typed models never loads Schema. The library is for programs that run
+ * Effect (U-effect-only), so there is no door without a runtime; Effect is used where it adds something
+ * (U-effect-value): the stages' inner loops stay plain, and so do the pure functions (`check`, `problems`,
+ * `salvage`). Step 2 builds the type, its members and the checks of unknown input; step 5 `draw`, `drawUnknown`,
+ * `atWidths` and `responsive`. `scenes`, `prefixes`, `describe`, `toJsonSchema`,
  * `network`, `Types` and `types` come with the steps that need them.
  *
  * @since 1.0.0
@@ -24,6 +27,8 @@ import * as Stream from "effect/Stream"
 import * as Fit from "./Fit.ts"
 import * as Check from "./internal/check.ts"
 import * as Pipeline from "./internal/pipeline.ts"
+import { sliced } from "./internal/sliced.ts"
+import * as Texts from "./internal/text.ts"
 import * as Kernel from "./Kernel.ts"
 import * as Layout from "./Layout.ts"
 import * as Look from "./Look.ts"
@@ -45,7 +50,7 @@ export interface Context {
   readonly measure: Text.Measure
   /** Settings for this attempt: type defaults, then a form's (unset keys only), the model's, the draw's layer. */
   readonly settings: Layout.Settings
-  /** Plain engines only: the Effect door has already run any engine that waits and hands its placement on. */
+  /** Plain engines only: `draw` has already run any engine that waits and hands its placement on. */
   readonly engines: ReadonlyArray<Layout.Engine>
   /** The last scene of this diagram, so an edit moves only what it must. */
   readonly previous: Scene.Scene | undefined
@@ -69,8 +74,8 @@ export interface Guide {
 }
 
 /**
- * The Schema-free members a drawing needs: what `drawSync` and `draw` take. A type's `draw` module exports one
- * (`drawable`), so the plain door loads no Schema; its `lint` comes along, so that door reports the type's own
+ * The Schema-free members a drawing needs: what `draw` takes. A type's `draw` module exports one (`drawable`), so a
+ * page that draws typed models loads no Schema; its `lint` comes along, so the drawing reports the type's own
  * problems too.
  */
 export interface Drawable<M> {
@@ -186,12 +191,6 @@ export interface DrawOptions {
   readonly minText?: number | undefined
   /** A layout layer over the model's settings (a file, props, an agent's rules). */
   readonly layout?: Layout.Settings | undefined
-  /**
-   * Engines offered by name besides the type's own, for settings that name one (a custom engine, ELK). The plain
-   * door's way in; the Effect door also reads `Layout.Engines`. Offering never chooses: settings name the engine.
-   * Only the Effect door runs an engine that waits (`Layout.EffectEngine`).
-   */
-  readonly engines?: ReadonlyArray<Layout.Engine | Layout.EffectEngine> | undefined
   readonly previous?: Scene.Scene | undefined
 }
 
@@ -201,37 +200,25 @@ export interface Drawn {
   readonly problems: ReadonlyArray<Problem.Problem>
 }
 
-/**
- * Draws with no runtime: bundled font tables (or the `measure` given), layout run to the end within `budget` (the
- * `Kernel.Budget` default when absent). An engine that waits cannot run here: when settings name one, the drawing
- * uses the type's default engine and reports `unhonored`, with a fix that says to draw through `Diagram.draw`.
- */
-export const drawSync = <M>(self: Drawable<M>) =>
-(
-  model: M,
-  options?: DrawOptions & {
-    readonly measure?: Text.Measure | undefined
-    readonly budget?: Partial<Kernel.Limits> | undefined
-  }
-): Drawn => Pipeline.drawSync(self, model, options ?? {})
-
 const measureFor = (look: Look.Look): Effect.Effect<Text.Measure, never, Text.TextMetrics> =>
-  Effect.flatMap(Text.TextMetrics, (m) => Effect.orElseSucceed(m.prepare([look.metrics.font]), () => Text.measure))
+  Effect.flatMap(Text.TextMetrics, (m) => Effect.orElseSucceed(m.prepare([look.metrics.font]), () => Texts.measure))
 
 /**
- * Draws in the Effect pipeline: stages as spans, layout in slices, measuring with `TextMetrics`; runs any engine. An
- * engine that waits is run on each graph the drawing asks it to place, and the drawing drawn again with the
- * placements, until it asks for none it lacks.
+ * Draws in the Effect pipeline: stages as spans, layout in slices within `Kernel.Budget`, measuring with
+ * `TextMetrics`. Engines beyond the type's own, for settings that name one (a custom engine, ELK), are offered with
+ * `Layout.provide`. An engine that waits is run on each graph the drawing asks it to place, and the drawing drawn
+ * again with the placements, until it asks for none it lacks.
  */
 export const draw =
   <M>(self: Drawable<M>) => (model: M, options?: DrawOptions): Effect.Effect<Drawn, never, Text.TextMetrics> =>
     Effect.gen(function*() {
       const measure = yield* Effect.withSpan(measureFor(options?.look ?? Look.standard), "effect-diagram/measure")
-      const engines = [...Object.values((yield* Layout.Engines).engines), ...(options?.engines ?? [])]
+      const engines = Object.values((yield* Layout.Engines).engines)
+      const budget = yield* Kernel.Budget
       const known: Array<Pipeline.Wanted> = []
       for (let round = 0;; round++) {
         const p = Pipeline.prepare(self, model, { ...options, engines, measure }, Pipeline.waiting(known))
-        const fitted = yield* Kernel.run(Pipeline.fit(self, model, p), "effect-diagram/layout")
+        const fitted = yield* Effect.withSpan(sliced(Pipeline.fit(self, model, p), budget), "effect-diagram/layout")
         const unplaced = known.filter((w) => w.placed === undefined)
         const paint = Effect.sync(() => Pipeline.finish(self, model, p, fitted))
         if (unplaced.length === 0 || round === 31) return yield* Effect.withSpan(paint, "effect-diagram/paint")
@@ -240,18 +227,19 @@ export const draw =
         }
       }
     }).pipe(
-      Effect.catch((e) => Effect.succeed(Pipeline.failed(self.name, options?.width, "too-large", e.message))),
+      Effect.catch((e) => Effect.succeed(Pipeline.failed(self.name, options?.width, "too-large", e.max))),
       Effect.catchDefect((e) => Effect.succeed(Pipeline.failed(self.name, options?.width, "omitted", e))),
       Effect.withSpan("effect-diagram/draw", { attributes: { type: self.name } })
     )
 
-/** Salvages unknown input, then draws it; the problems include what salvage did. */
+/** Salvages unknown input within `Kernel.Budget`, then draws it; the problems include what salvage did. */
 export const drawUnknown =
   <M, E>(self: Diagram<M, E>) =>
   (input: unknown, options?: DrawOptions): Effect.Effect<Drawn, never, Text.TextMetrics> =>
     Effect.gen(function*() {
+      const budget = yield* Kernel.Budget
       const { model, problems } = yield* Effect.withSpan(
-        Effect.sync(() => salvage(self)(input)),
+        Effect.sync(() => salvage(self)(input, { budget })),
         "effect-diagram/check"
       )
       const drawn = yield* draw(self)(model, options)
@@ -275,7 +263,12 @@ export const responsive = <M, E>(self: Diagram<M, E>) =>
 ): Effect.Effect<ReadonlyArray<{ readonly from: number; readonly drawn: Drawn }>, never, Text.TextMetrics> =>
   Effect.gen(function*() {
     const { max, min, ...rest } = options
-    const p = Pipeline.prepare(self, model, { ...rest, measure: yield* measureFor(rest.look ?? Look.standard) })
+    const measure = yield* measureFor(rest.look ?? Look.standard)
+    const p = Pipeline.prepare(self, model, {
+      ...rest,
+      measure,
+      engines: Object.values((yield* Layout.Engines).engines)
+    })
     const cuts = Fit.boundaries(p.draw, self.forms, model, p.authored, { min, max })
     const at = ({ from }: { readonly from: number }) =>
       Effect.map(draw(self)(model, { ...rest, width: from }), (drawn) => ({ from, drawn }))

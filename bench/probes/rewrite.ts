@@ -3,16 +3,18 @@
  * Each loader asks `ctx.has` for the entries it needs and throws an Error named "Unsupported" until they exist, so
  * a measure reports `unsupported` with the missing entries as its reason; a lane whose modules land makes its rows
  * run with no change here. What each measure calls:
- *   layout      BUDGETS `time`: the graph fixture sized with Text.measure (labels at 14 px, group padding), then
- *               Kernel.runSync(Layout.layered.run(graph, spacing)), all inside the timed call; until Text.measure
- *               exists (step 3), the testing entry's fixed measure (words wrapped at 8 px per em) sizes the labels
- *   typeDraw    public entries only: Mermaid.read([codec]) (read and check), Diagram.drawSync(codec.diagram), Svg.write
- *   firstDraw   the same, in a fresh process
+ *   layout      BUDGETS `time`: the graph fixture sized with the Measure `Text.layerBuiltin` prepares (labels at 14 px,
+ *               group padding), then Effect.runSync(Kernel.run(Layout.layered.run(graph, spacing))), all inside the
+ *               timed call; the Measure is prepared once, outside it
+ *   typeDraw    public entries only: Mermaid.read([codec]) (read and check), Diagram.draw(codec.diagram) run by
+ *               Effect.runSync with Text.layerBuiltin's services built once outside the timed call, Svg.write
+ *   firstDraw   the same, in a fresh process, building the services included
  *   firstBoard  Board.make on the flowchart fixture, then Effect UI's server render of BoardView (effect-diagram/ui)
  *   hot         r5's paths on the new API: parse (Mermaid.read with all 33 codecs), check (Diagram.check), draw
- *               (Diagram.drawSync), paint (Svg.write), textWraps (Text.measure over wraps.json), boardFirstHtml
- *   drawAt      the render audit's drawing: Mermaid.read, then Diagram.drawSync at a width, then Svg.write
- *   drag        Drag.probe and Drag.preview on the hundred-node flowchart, after Diagram.drawSync
+ *               (Diagram.draw, as typeDraw runs it), paint (Svg.write), textWraps (the prepared Measure over
+ *               wraps.json), boardFirstHtml
+ *   drawAt      the render audit's drawing: Mermaid.read, then Diagram.draw at a width, then Svg.write
+ *   drag        Drag.probe and Drag.preview on the hundred-node flowchart, after Diagram.draw
  *   elements    BoardView rendered on the server, as the board ships
  *   heap        not ported until step 10's board exists (its three workloads need Board.make's session)
  * Fixture conversion (plain JSON to the rewrite's Flowchart model) happens in the loader or the prepare step.
@@ -75,12 +77,24 @@ const needs = (ctx: Context, ...entries: ReadonlyArray<string>): void => {
 const isFailure = (result: Any): boolean => result?._tag === "Failure"
 const failure = (result: Any): string => JSON.stringify(result?.failure ?? result).slice(0, 300)
 
-/** Mermaid.read with codecs, then Diagram.drawSync and Svg.write: the reader's whole path. */
+/** Diagram.draw run by Effect.runSync, with Text.layerBuiltin's services built once (outside any timed call). */
+const drawer = async (ctx: Context) => {
+  needs(ctx, "./Diagram", "./Text")
+  const { Effect, Layer } = await import(ctx.resolve("effect"))
+  const Diagram = await import(ctx.entry("./Diagram"))
+  const Text = await import(ctx.entry("./Text"))
+  const services = Effect.runSync(Effect.scoped(Layer.build(Text.layerBuiltin)))
+  return (diagram: Any, model: Any, options: Any = {}): Any =>
+    Effect.runSync(Effect.provideContext(Diagram.draw(diagram)(model, options), services))
+}
+
+/** Mermaid.read with codecs, then Diagram.draw and Svg.write: the reader's whole path. */
 const pipeline = async (ctx: Context, types: ReadonlyArray<string>) => {
   needs(ctx, "./Mermaid", "./Diagram", "./Svg", ...types.map((type) => `./types/${folder(type)}/mermaid`))
   const Mermaid = await import(ctx.entry("./Mermaid"))
   const Diagram = await import(ctx.entry("./Diagram"))
   const Svg = await import(ctx.entry("./Svg"))
+  const draw = await drawer(ctx)
   const codecs: Array<Any> = []
   for (const type of types) codecs.push((await import(ctx.entry(`./types/${folder(type)}/mermaid`))).mermaid)
   const read = Mermaid.read(codecs)
@@ -88,7 +102,7 @@ const pipeline = async (ctx: Context, types: ReadonlyArray<string>) => {
   const codecOf = (type: string): Any =>
     codecs.find((c) => c.keyword === type || c.diagram?.name === type || c.diagram?.type === type) ??
       (codecs.length === 1 ? codecs[0] : undefined)
-  return { Mermaid, Diagram, Svg, codecs, read, codecOf }
+  return { Mermaid, Diagram, Svg, codecs, read, codecOf, draw }
 }
 
 /** One Mermaid text to SVG, failing loudly so an error is never timed as a success. */
@@ -101,7 +115,7 @@ const drawText = (
   if (isFailure(read)) throw new Error(`read failed: ${failure(read)}`)
   const codec = p.codecOf(read.success.type)
   if (codec === undefined) throw new Error(`no codec for ${read.success.type}`)
-  const drawn = p.Diagram.drawSync(codec.diagram)(read.success.model, options)
+  const drawn = p.draw(codec.diagram, read.success.model, options)
   return { svg: p.Svg.write(drawn.scene), drawn }
 }
 
@@ -146,32 +160,38 @@ const boardHtml = async (ctx: Context): Promise<(model: Any) => string> => {
 }
 
 const LABEL = { family: "Geist", size: 14, weight: 500 }
+
+/** The Measure Text.layerBuiltin prepares: what Diagram.draw measures with on a page that has no font file. */
+const prepared = async (ctx: Context): Promise<(run: Any) => Any> => {
+  needs(ctx, "./Text")
+  const { Effect } = await import(ctx.resolve("effect"))
+  const Text = await import(ctx.entry("./Text"))
+  const prepare = Effect.flatMap(Text.TextMetrics, (metrics: Any) => metrics.prepare([LABEL]))
+  return Effect.runSync(Effect.provide(prepare, Text.layerBuiltin))
+}
 const SPACING = { node: 24, rank: 48, edge: 12 }
 
 const probe: Probe = {
   name: "rewrite",
   notes: {
     layout:
-      "Text.measure for every label (Testing.fixedMeasure until Text.measure exists), the Layout.Graph built, then Kernel.runSync(Layout.layered.run(graph, spacing)), inside the timed call",
-    typeDraw: "Mermaid.read([codec]) + Diagram.drawSync(codec.diagram) + Svg.write, public entries only",
+      "Text.layerBuiltin's Measure (prepared once) for every label, the Layout.Graph built, then Effect.runSync(Kernel.run(Layout.layered.run(graph, spacing))), inside the timed call",
+    typeDraw:
+      "Mermaid.read([codec]) + Diagram.draw(codec.diagram) by Effect.runSync (services built once) + Svg.write, public entries only",
     firstDraw:
       "imports effect-diagram/Mermaid, /Diagram, /Svg and /types/flowchart/mermaid, then reads, draws and writes the flowchart fixture",
     firstBoard:
       "imports effect, effect/ui/html (Effect UI), effect-diagram/Board and effect-diagram/ui; Board.make, then the server render of BoardView",
     hot:
-      "r5's paths on the new API: Mermaid.read with every codec, Diagram.check, Diagram.drawSync, Svg.write, Text.measure over wraps.json, the 200-node board's server render"
+      "r5's paths on the new API: Mermaid.read with every codec, Diagram.check, Diagram.draw by Effect.runSync, Svg.write, Text.layerBuiltin's Measure over wraps.json, the 200-node board's server render"
   },
 
   layout: async (ctx) => {
     needs(ctx, "./Layout", "./Kernel")
+    const { Effect } = await import(ctx.resolve("effect"))
     const Layout = await import(ctx.entry("./Layout"))
     const Kernel = await import(ctx.entry("./Kernel"))
-    const Text = ctx.has("./Text") ? await import(ctx.entry("./Text")) : {}
-    let measure = Text.measure
-    if (typeof measure !== "function") {
-      needs(ctx, "./testing")
-      measure = (await import(ctx.entry("./testing"))).fixedMeasure()
-    }
+    const measure = await prepared(ctx)
     return (graph: Graph) => () => {
       const box = (text: string) => measure({ text, font: LABEL, maxWidth: 200 })
       const sized = {
@@ -199,8 +219,7 @@ const probe: Probe = {
         })),
         rules: []
       }
-      const placed = Kernel.runSync(Layout.layered.run(sized, SPACING))
-      if (isFailure(placed)) throw new Error(`${graph.title} didn't place: ${failure(placed)}`)
+      Effect.runSync(Kernel.run(Layout.layered.run(sized, SPACING), "layout"))
     }
   },
 
@@ -260,11 +279,10 @@ const probe: Probe = {
       },
       draw: async (corpus): Promise<HotOp<Array<unknown>>> => {
         const { drawable, p } = await (await C(corpus)).models()
-        const draws = drawable.map((e) => p.Diagram.drawSync(e.codec.diagram))
         return {
           items: drawable.length,
           input: () => drawable.map((e) => structuredClone(e.model)),
-          run: (models) => models.forEach((m, i) => draws[i](m))
+          run: (models) => models.forEach((m, i) => p.draw(drawable[i]!.codec.diagram, m))
         }
       },
       paint: async (corpus): Promise<HotOp<ReadonlyArray<Any>>> => {
@@ -278,16 +296,13 @@ const probe: Probe = {
         }
       },
       textWraps: async ({ wraps }: Wraps): Promise<HotOp<Wraps["wraps"]>> => {
-        needs(ctx, "./Text")
-        const Text = await import(ctx.entry("./Text"))
-        // Step 2 exports ./Text with its types only; Text.measure comes with step 3's tables.
-        if (typeof Text.measure !== "function") throw new Unsupported("not exported yet: Text.measure")
-        // A Measure from the tables, made once: Text.measure keeps no cache, so each wrap is a first layout.
+        // A Measure from the tables, prepared once: it keeps no cache, so each wrap is a first layout.
+        const measure = await prepared(ctx)
         return {
           items: wraps.length,
           input: () => wraps,
           run: (ws) => {
-            for (const [text, maxWidth, size] of ws) Text.measure({ text, font: { family: "Geist", size }, maxWidth })
+            for (const [text, maxWidth, size] of ws) measure({ text, font: { family: "Geist", size }, maxWidth })
           }
         }
       },
@@ -316,11 +331,11 @@ const probe: Probe = {
   drag: async (ctx) => {
     needs(ctx, "./Drag", "./Diagram", "./types/flowchart")
     const Drag = await import(ctx.entry("./Drag"))
-    const Diagram = await import(ctx.entry("./Diagram"))
     const { Flowchart } = await import(ctx.entry("./types/flowchart"))
+    const draw = await drawer(ctx)
     return (graph: Graph, part: Part): DragSubject => {
       const model = toFlowchart(graph)
-      const { scene } = Diagram.drawSync(Flowchart)(model)
+      const { scene } = draw(Flowchart, model)
       const ref = "node" in part
         ? ["nodes", graph.nodes.findIndex((n) => n.id === part.node)]
         : ["edges", graph.edges.findIndex((e) => e.from === part.edge[0] && e.to === part.edge[1])]
@@ -382,7 +397,7 @@ const corpusOf = async (ctx: Context, corpus: Corpus) => {
       return codec === undefined ? [] : [{ codec, model: read.success.model }]
     })
     const drawable = entries.filter((e) => !isFailure(p.Diagram.check(e.codec.diagram)(e.model)))
-    const scenes = drawable.map((e) => p.Diagram.drawSync(e.codec.diagram)(e.model).scene)
+    const scenes = drawable.map((e) => p.draw(e.codec.diagram, e.model).scene)
     return { entries, drawable, scenes, p }
   }
   let models: ReturnType<typeof made> | undefined

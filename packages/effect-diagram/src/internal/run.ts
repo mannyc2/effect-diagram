@@ -1,6 +1,6 @@
 /**
- * The plain half of `Kernel`: resumable runs, their combinators and the limits, with no Effect and no Schema, so a page
- * that only draws loads none of the runtime.
+ * The plain half of `Kernel`: resumable runs, their combinators, the limits and the slicer, with no Effect and no
+ * Schema (`sliced.ts` drives the slicer in Effect).
  */
 import { dual } from "effect/Function"
 
@@ -15,8 +15,9 @@ export interface Run<Out> {
 /**
  * Limits every run reads once. Untrusted input is capped before layout: every door that takes unknown input
  * (`Diagram.check`, `problems`, `salvage`, `drawUnknown`, `Patch.applyUnknown`) checks `maxParts`, and `Mermaid.read`
- * checks `maxSource` before parsing; past a cap, `too-large`. The Effect door reads `Budget`; plain doors take a
- * `budget` option and otherwise use its default.
+ * checks `maxSource` before parsing; past a cap, `too-large`. Effects read `Budget`. The pure functions among them
+ * take a `budget` option, since no service reaches a pure call: a program passes its own,
+ * `{ budget: yield* Kernel.Budget }`, and absent the option they use the default.
  */
 export interface Limits {
   /** A cap on units of work; absent, derived from `maxParts`, so a model within `maxParts` never fails on units. */
@@ -159,12 +160,30 @@ export const slice = <Out>(run: Run<Out>, budget: number): { readonly value: Out
   return out !== undefined ? { value: out } : Math.max(1, run.units - before)
 }
 
-/** Runs to the end within `maxUnits`: the output, or undefined once the work passes the cap. Plain. */
-export const toEnd = <Out>(run: Run<Out>, maxUnits: number): { readonly value: Out } | undefined => {
-  for (let spent = 0; spent < maxUnits;) {
-    const r = slice(run, maxUnits - spent)
+/** Units spent past the cap. */
+export interface Over {
+  readonly over: number
+  readonly max: number
+}
+
+/**
+ * Slices of about `sliceMs`: the units per slice adapt to how long the last slice took. Each call steps once and
+ * returns the output, `Over` once the work passes `maxUnits`, or undefined to go on.
+ */
+export const slices = <Out>(run: Run<Out>, budget: Limits) => {
+  const { maxUnits, sliceMs } = limits(budget)
+  let per = 2_000
+  let spent = 0
+  return (): { readonly value: Out } | Over | undefined => {
+    const t0 = performance.now()
+    const r = slice(run, Math.min(per, Math.max(1, maxUnits - spent)))
     if (typeof r !== "number") return r
     spent += r
+    if (spent >= maxUnits) return { over: Math.round(spent), max: maxUnits }
+    per = Math.max(
+      100,
+      Math.min(1_000_000, Math.round(per * Math.min(4, sliceMs / Math.max(performance.now() - t0, 0.05))))
+    )
+    return undefined
   }
-  return undefined
 }

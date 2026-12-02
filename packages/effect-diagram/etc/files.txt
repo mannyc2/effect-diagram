@@ -74,6 +74,8 @@ dist/internal/scene.d.ts
 dist/internal/scene.js
 dist/internal/schemas.d.ts
 dist/internal/schemas.js
+dist/internal/sliced.d.ts
+dist/internal/sliced.js
 dist/internal/text.d.ts
 dist/internal/text.js
 dist/internal/time.d.ts

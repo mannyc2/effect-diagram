@@ -234,17 +234,17 @@ const probe: Probe = {
     const C = (corpus: Corpus) => (loaded ??= corpusOf(ctx, corpus))
     return {
       parse: async (corpus): Promise<HotOp<ReadonlyArray<string>>> => {
-        const { examples, p } = await C(corpus)
+        const { examples, read } = await C(corpus)
         return {
           items: examples.length,
           input: () => examples,
           run: (texts) => {
-            for (const text of texts) p.read(text)
+            for (const text of texts) read(text)
           }
         }
       },
       check: async (corpus): Promise<HotOp<Array<unknown>>> => {
-        const { entries, p } = await C(corpus)
+        const { entries, p } = await (await C(corpus)).models()
         const checks = entries.map((e) => p.Diagram.check(e.codec.diagram))
         return {
           items: entries.length,
@@ -253,7 +253,7 @@ const probe: Probe = {
         }
       },
       draw: async (corpus): Promise<HotOp<Array<unknown>>> => {
-        const { drawable, p } = await C(corpus)
+        const { drawable, p } = await (await C(corpus)).models()
         const draws = drawable.map((e) => p.Diagram.drawSync(e.codec.diagram))
         return {
           items: drawable.length,
@@ -262,7 +262,7 @@ const probe: Probe = {
         }
       },
       paint: async (corpus): Promise<HotOp<ReadonlyArray<Any>>> => {
-        const { scenes, p } = await C(corpus)
+        const { scenes, p } = await (await C(corpus)).models()
         return {
           items: scenes.length,
           input: () => scenes,
@@ -353,20 +353,34 @@ const probe: Probe = {
 }
 
 /** The corpus read once with every codec the package exports: what parse, check, draw and paint run over. */
+/**
+ * The corpus's texts and Mermaid.read with every type's codec: all `parse` needs (./Mermaid and the types' mermaid
+ * modules), so it runs from step 7. The models, the drawable ones and their scenes (check, draw and paint) are made
+ * when first asked, through the whole pipeline.
+ */
 const corpusOf = async (ctx: Context, corpus: Corpus) => {
   const types = TYPES.filter((type) => ctx.has(`./types/${folder(type)}/mermaid`))
   if (types.length === 0) throw new Unsupported("no type's ./types/<name>/mermaid is exported yet")
-  const p = await pipeline(ctx, types)
+  needs(ctx, "./Mermaid")
+  const Mermaid = await import(ctx.entry("./Mermaid"))
+  const codecs: Array<Any> = []
+  for (const type of types) codecs.push((await import(ctx.entry(`./types/${folder(type)}/mermaid`))).mermaid)
+  const read: (text: string) => Any = Mermaid.read(codecs)
   const examples = Object.keys(corpus.files).sort().flatMap((file) => [...(corpus.files[file] ?? [])])
-  const entries = examples.flatMap((text) => {
-    const read = p.read(text)
-    if (isFailure(read)) return []
-    const codec = p.codecOf(read.success.type)
-    return codec === undefined ? [] : [{ codec, model: read.success.model }]
-  })
-  const drawable = entries.filter((e) => !isFailure(p.Diagram.check(e.codec.diagram)(e.model)))
-  const scenes = drawable.map((e) => p.Diagram.drawSync(e.codec.diagram)(e.model).scene)
-  return { examples, entries, drawable, scenes, p }
+  const made = async () => {
+    const p = await pipeline(ctx, types)
+    const entries = examples.flatMap((text) => {
+      const read = p.read(text)
+      if (isFailure(read)) return []
+      const codec = p.codecOf(read.success.type)
+      return codec === undefined ? [] : [{ codec, model: read.success.model }]
+    })
+    const drawable = entries.filter((e) => !isFailure(p.Diagram.check(e.codec.diagram)(e.model)))
+    const scenes = drawable.map((e) => p.Diagram.drawSync(e.codec.diagram)(e.model).scene)
+    return { entries, drawable, scenes, p }
+  }
+  let models: ReturnType<typeof made> | undefined
+  return { examples, read, models: () => (models ??= made()) }
 }
 
 export default probe

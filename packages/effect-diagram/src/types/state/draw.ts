@@ -30,9 +30,8 @@ const SHAPES: Readonly<Record<string, string>> = { start: "sm-circ", end: "fr-ci
 const describe = (model: StateDiagram): string => {
   const head = model.title === undefined ? "A state diagram" : `${model.title}: a state diagram`
   const named = model.states.filter((s) => s.kind === undefined).slice(0, 4).map((s) => s.label ?? s.id).join("; ")
-  return `${head} of ${model.states.length} states and ${model.transitions.length} transitions${
-    named === "" ? "" : `: ${named}`
-  }.`
+  const counts = `${model.states.length} states and ${model.transitions.length} transitions`
+  return `${head} of ${counts}${named === "" ? "" : `: ${named}`}.`
 }
 
 export const drawing: Diagram.Drawing<StateDiagram> = (model, context) => {
@@ -77,15 +76,8 @@ export const drawing: Diagram.Drawing<StateDiagram> = (model, context) => {
     const line = { part: key, id: n.id, element: n, line: "dotted", head: "none", tail: "none" } as const
     edges.push({ ...line, key: `${key}#for`, from: key, to: `states/${n.for}` })
   }
-  const spec: Kit.Spec = {
-    type: "state",
-    title: model.title,
-    description: model.description ?? describe(model),
-    nodes,
-    edges,
-    groups,
-    shapes
-  }
+  const description = model.description ?? describe(model)
+  const spec: Kit.Spec = { type: "state", title: model.title, description, nodes, edges, groups, shapes }
   return Run.map(
     Kit.draw(spec, context),
     (scene) =>

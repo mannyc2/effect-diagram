@@ -68,6 +68,13 @@ export const headline = (r: any): Array<Headline> => {
       if (row.node?.status === "ok") add(`hot.${row.op}.node`, `hot ${row.op}, node`, row.node.medianMs, "ms")
     }
   }
+  if (ok(m.motion)) {
+    m.motion.rows.forEach((row: any, i: number) => {
+      add(`motion.${i}.setup`, `morph setup, ${row.case}`, row.setupMs, "ms")
+      add(`motion.${i}.at`, `morph frame at(t), ${row.case}`, row.atMs, "ms")
+      add(`motion.${i}.withWrite`, `morph frame with Svg.write, ${row.case}`, row.withWriteMs, "ms")
+    })
+  }
   if (ok(m.heap)) { for (const row of m.heap.rows) add(`heap.${row.key}`, `heap growth, ${row.key}`, row.moreKB, "kB") }
   if (ok(m.elements)) {
     add("elements.bytes", "board HTML, 530 examples", m.elements.shipped?.bytes, "B")

@@ -267,13 +267,6 @@ export type Collections<M> =
 /** The element type of collection `K`. */
 export type ElementOf<M, K extends keyof M> = NonNullable<M[K]> extends ReadonlyArray<infer A> ? A : never
 
-/** The index of part `id` in collection `key` of a model, -1 when there is none. */
-const indexIn = (schema: Schema.Top, model: unknown, key: string, id: string): number => {
-  const coll = Keys.collsOf(catalog(schema)).find((c) => c.key === key)
-  const elements = Keys.isRec(model) ? model[key] : undefined
-  return coll === undefined || !Array.isArray(elements) ? -1 : Keys.keysOf(elements, coll).indexOf(id)
-}
-
 /** A typed by-id optic on one part: the edit primitive for code. */
 export const at = <M, E, K extends Collections<M>>(
   diagram: Diagram.Diagram<M, E>,
@@ -284,12 +277,12 @@ export const at = <M, E, K extends Collections<M>>(
   return Optic.makeOptional<M, ElementOf<M, K>>(
     (model: M) => {
       const elements: unknown = model[collection]
-      const i = indexIn(diagram, model, collection, id)
+      const i = Keys.indexOf(Keys.collsOf(catalog(diagram)), model, collection, id)
       return i < 0 || !Array.isArray(elements) ? missing() : Result.succeed(elements[i])
     },
     (element: ElementOf<M, K>, model: M) => {
       const current: unknown = model[collection]
-      const i = indexIn(diagram, model, collection, id)
+      const i = Keys.indexOf(Keys.collsOf(catalog(diagram)), model, collection, id)
       if (i < 0 || !Array.isArray(current)) return missing()
       const elements = [...current]
       elements[i] = element
@@ -319,11 +312,9 @@ export const fromIdPointer =
 /** The part a pointer (either form) falls inside, if any. */
 export const fromPointer =
   <M, E>(diagram: Diagram.Diagram<M, E>) => (model: M, pointer: string): Option.Option<Ref> => {
-    const [collection, id] = Keys.tokens(toIdPointer(diagram)(model, pointer))
-    if (collection === undefined || id === undefined || indexIn(diagram, model, collection, id) < 0) {
-      return Option.none()
-    }
-    return Option.some({ collection, id })
+    const [collection = "", id = ""] = Keys.tokens(toIdPointer(diagram)(model, pointer))
+    const i = Keys.indexOf(Keys.collsOf(catalog(diagram)), model, collection, id)
+    return i < 0 ? Option.none() : Option.some({ collection, id })
   }
 
 /** One field test: equal to a value, one of some values, or within a range. */

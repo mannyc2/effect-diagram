@@ -46,29 +46,18 @@ const encode = <M, E>(diagram: Diagram.Diagram<M, E>, model: M): unknown => {
 
 const collsOf = <M, E>(diagram: Diagram.Diagram<M, E>) => Keys.collsOf(Part.catalog(diagram))
 
-/** An agent's operations are decoded before any applies: an unknown `op` or a missing `value` changes nothing. */
-const decoded = (patch: unknown): Result.Result<Patch, Problem.DiagramError> => {
-  const r = Schema.decodeUnknownResult(Plain.Patch, { errors: "all" })(patch)
-  return Result.isSuccess(r) ? Result.succeed(r.success) : Result.fail(Check.invalid([{
-    code: "wrong-value",
-    severity: "error",
-    at: "",
-    message: `the patch is not a list of RFC 6902 add, remove and replace operations: ${format(r.failure.issue)}`
-  }]))
-}
+type Checked<A> = Result.Result<A, Problem.DiagramError>
 
-/** Applies operations with no check; a failed one is a problem at its path. */
-const run = (
-  colls: ReadonlyArray<Keys.Coll>,
-  doc: unknown,
-  patch: Patch
-): Result.Result<unknown, Problem.DiagramError> => {
-  const r = Plain.apply(colls, doc, patch)
-  return "doc" in r
-    ? Result.succeed(r.doc)
-    : Result.fail(
-      Check.invalid([{ code: "wrong-value", severity: "error", at: patch[r.at]?.path ?? "", message: r.message }])
-    )
+/**
+ * Applies operations with no check; a failed one is a problem at its path. An agent's operations are decoded before
+ * any applies: an unknown `op` or a missing `value` changes nothing.
+ */
+const run = (colls: ReadonlyArray<Keys.Coll>, doc: unknown, patch: unknown): Checked<unknown> => {
+  const ops = Schema.decodeUnknownResult(Plain.Patch, { errors: "all" })(patch)
+  const rfc = "the patch is not a list of RFC 6902 add, remove and replace operations"
+  if (Result.isFailure(ops)) return Check.wrong("", `${rfc}: ${format(ops.failure.issue)}`)
+  const r = Plain.apply(colls, doc, ops.success)
+  return "doc" in r ? Result.succeed(r.doc) : Check.wrong(ops.success[r.at]?.path ?? "", r.message)
 }
 
 /** Applies a patch to the encoded model, then decodes through the diagram, so every check runs. */
@@ -78,9 +67,8 @@ export const apply = <M, E>(diagram: Diagram.Diagram<M, E>): {
 } =>
   dual(
     2,
-    (model: M, patch: Patch): Result.Result<M, Problem.DiagramError> =>
-      Result.flatMap(decoded(patch), (ops) =>
-        Result.flatMap(run(collsOf(diagram), encode(diagram, model), ops), (doc) => Check.check(diagram, doc)))
+    (model: M, patch: Patch): Checked<M> =>
+      Result.flatMap(run(collsOf(diagram), encode(diagram, model), patch), (doc) => Check.check(diagram, doc))
   )
 
 /**
@@ -96,10 +84,7 @@ export const applyUnknown = <M, E>(diagram: Diagram.Diagram<M, E>) =>
   const max = Run.limits(options?.budget).maxParts
   const n = Check.parts(Part.catalog(diagram), input)
   if (n > max) return Result.fail(Check.tooLarge(max, n))
-  return Result.flatMap(
-    decoded(patch),
-    (ops) => Result.flatMap(run(collsOf(diagram), input, ops), (doc) => Check.check(diagram, doc, options?.budget))
-  )
+  return Result.flatMap(run(collsOf(diagram), input, patch), (doc) => Check.check(diagram, doc, options?.budget))
 }
 
 type Writer = ReturnType<typeof Plain.writer>
@@ -141,24 +126,17 @@ export const diff = <M, E>(diagram: Diagram.Diagram<M, E>) => (before: M, after:
     const now = b[coll.key]
     if (!Array.isArray(was) || !Array.isArray(now)) continue
     delete rest[coll.key]
-    let at = 0
-    let i = 0
-    let j = 0
+    let [at, i, j] = [0, 0, 0]
     for (const edit of TextDiff.diff(Keys.keysOf(was, coll), Keys.keysOf(now, coll), { maxEdits: 2_000 })) {
       for (let n = 0; n < edit.items.length; n++) {
-        if (edit._tag === "Delete") {
-          w.push({ op: "remove", path: [coll.key, at] })
-          i++
-        } else if (edit._tag === "Insert") {
-          w.push({ op: "add", path: [coll.key, at], value: Keys.toJson(now[j++]) })
-          at++
-        } else {
-          const x = was[i++]
-          const y = now[j++]
-          if (Keys.isRec(x) && Keys.isRec(y)) fields([coll.key, at], x, y, w)
-          else if (!Keys.same(x, y)) w.push({ op: "replace", path: [coll.key, at], value: Keys.toJson(y) })
-          at++
-        }
+        const x = edit._tag === "Insert" ? undefined : was[i++]
+        const y = edit._tag === "Delete" ? undefined : now[j++]
+        const path = [coll.key, at]
+        if (edit._tag === "Delete") w.push({ op: "remove", path })
+        else if (edit._tag === "Insert") w.push({ op: "add", path, value: Keys.toJson(y) })
+        else if (Keys.isRec(x) && Keys.isRec(y)) fields(path, x, y, w)
+        else if (!Keys.same(x, y)) w.push({ op: "replace", path, value: Keys.toJson(y) })
+        if (edit._tag !== "Delete") at++
       }
     }
   }
@@ -207,27 +185,17 @@ export const rename = <M, E>(diagram: Diagram.Diagram<M, E>) => (model: M, part:
   const cat = Part.catalog(diagram)
   const colls = Keys.collsOf(cat)
   const doc = encode(diagram, model)
-  const coll = colls.find((c) => c.key === part.collection)
-  const own = Keys.isRec(doc) ? doc[part.collection] : undefined
-  if (!Keys.isRec(doc) || coll === undefined || !Array.isArray(own)) return []
-  const index = Keys.keysOf(own, coll).indexOf(part.id)
-  if (index < 0) return []
-  const old = Keys.valueAt(own, [index, coll.id])
+  const field = colls.find((c) => c.key === part.collection)?.id
+  const index = Keys.indexOf(colls, doc, part.collection, part.id)
+  if (field === undefined || index < 0) return []
+  const old = Keys.valueAt(doc, [part.collection, index, field])
   const w = Plain.writer(colls, doc)
-  w.push({
-    op: old === undefined ? "add" : "replace",
-    path: [part.collection, index, coll.id],
-    value: id,
-    description: `renames ${part.id} to ${id}`
-  })
-  for (const site of typeof old === "string" ? cat.refs : []) {
-    const elements = doc[site.from]
-    if (!site.to.includes(part.collection) || !Array.isArray(elements)) continue
-    elements.forEach((e, i) => {
-      for (const [path, v] of Keys.reach(e, site.at)) {
-        if (v === old) w.push({ op: "replace", path: [site.from, i, ...path], value: id })
-      }
-    })
+  const description = `renames ${part.id} to ${id}`
+  w.push({ op: old === undefined ? "add" : "replace", path: [part.collection, index, field], value: id, description })
+  for (const { site, i, path, v } of typeof old === "string" ? Keys.references(cat.refs, doc) : []) {
+    if (v === old && site.to.includes(part.collection)) {
+      w.push({ op: "replace", path: [site.from, i, ...path], value: id })
+    }
   }
   return w.out
 }
@@ -237,55 +205,36 @@ export const remove = <M, E>(diagram: Diagram.Diagram<M, E>) => (model: M, part:
   const cat = Part.catalog(diagram)
   const colls = Keys.collsOf(cat)
   const doc = encode(diagram, model)
-  if (!Keys.isRec(doc)) return []
-  const gone = new Map<string, Set<number>>()
-  const inner: Array<Keys.Path> = []
+  const refs = Keys.references(cat.refs, doc)
+  // The parts that go, and the references each part that stays unsets, both keyed `collection/index`.
+  const gone = new Map<string, Keys.Path>()
+  const unsets = new Map<string, { readonly key: string; readonly index: number; readonly paths: Array<Keys.Path> }>()
   const visit = (key: string, index: number): void => {
-    const coll = colls.find((c) => c.key === key)
-    const set = gone.get(key) ?? new Set<number>()
-    if (coll === undefined || index < 0 || set.has(index)) return
-    gone.set(key, set.add(index))
-    const id = Keys.valueAt(doc, [key, index, coll.id])
-    for (const site of typeof id === "string" ? cat.refs : []) {
-      const elements = doc[site.from]
-      if (!site.to.includes(key) || !Array.isArray(elements)) continue
-      elements.forEach((e, i) => {
-        for (const [path, v] of Keys.reach(e, site.at)) {
-          if (v !== id) continue
-          const holder = Check.holder(site, path)
-          if (holder.length === 0) visit(site.from, i)
-          else inner.push([site.from, i, ...holder])
-        }
-      })
+    if (index < 0 || gone.has(`${key}/${index}`)) return
+    gone.set(`${key}/${index}`, [key, index])
+    const id = Keys.valueAt(doc, [key, index, colls.find((c) => c.key === key)?.id ?? ""])
+    for (const { site, i, path, v } of typeof id === "string" ? refs : []) {
+      if (v !== id || !site.to.includes(key)) continue
+      const holder = Check.holder(site, path)
+      const at = `${site.from}/${i}`
+      if (holder.length === 0) visit(site.from, i)
+      else unsets.set(at, { key: site.from, index: i, paths: [...(unsets.get(at)?.paths ?? []), holder] })
     }
   }
-  const coll = colls.find((c) => c.key === part.collection)
-  const own = doc[part.collection]
-  if (coll === undefined || !Array.isArray(own)) return []
-  visit(part.collection, Keys.keysOf(own, coll).indexOf(part.id))
+  visit(part.collection, Keys.indexOf(colls, doc, part.collection, part.id))
   // An element its unsets would break (a reference optional in one union member, required in another) goes whole.
   const tests = Check.elementTests(diagram)
   for (let changed = true; changed;) {
     changed = false
-    const unsets = new Map<string, { readonly key: string; readonly index: number; readonly paths: Array<Keys.Path> }>()
-    for (const [key, index, ...path] of inner) {
-      if (typeof key !== "string" || typeof index !== "number" || gone.get(key)?.has(index)) continue
-      const entry = unsets.get(`${key}/${index}`) ?? { key, index, paths: [] }
-      entry.paths.push(path)
-      unsets.set(`${key}/${index}`, entry)
-    }
-    for (const { index, key, paths } of unsets.values()) {
-      if (!Check.breaks(tests, key, Keys.valueAt(doc, [key, index]), paths)) continue
+    for (const [at, { key, index, paths }] of unsets) {
+      if (gone.has(at) || !Check.breaks(tests, key, Keys.valueAt(doc, [key, index]), paths)) continue
       visit(key, index)
       changed = true
     }
   }
   const w = Plain.writer(colls, doc)
-  const stays = inner.filter(([key, i]) => typeof key !== "string" || typeof i !== "number" || !gone.get(key)?.has(i))
-  for (const path of stays.sort(Keys.descending)) w.push({ op: "remove", path })
-  for (const [key, set] of gone) {
-    for (const i of [...set].sort((x, y) => y - x)) w.push({ op: "remove", path: [key, i] })
-  }
+  const stays = [...unsets].flatMap(([at, u]) => (gone.has(at) ? [] : u.paths.map((p) => [u.key, u.index, ...p])))
+  for (const path of [...gone.values(), ...stays].sort(Keys.descending)) w.push({ op: "remove", path })
   return w.out
 }
 
@@ -297,11 +246,7 @@ export const resolve =
     const out: Array<Operation> = []
     for (const op of patch) {
       const path = Keys.resolvePath(colls, doc, op.path)
-      if (path === undefined) {
-        return Result.fail(
-          Check.invalid([{ code: "wrong-value", severity: "error", at: op.path, message: `${op.path} names no part` }])
-        )
-      }
+      if (path === undefined) return Check.wrong(op.path, `${op.path} names no part`)
       const next = run(colls, doc, [op])
       if (Result.isFailure(next)) return Result.fail(next.failure)
       out.push({ ...op, path })

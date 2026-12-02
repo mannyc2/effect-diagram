@@ -80,13 +80,16 @@ const memberOf = (union: SchemaAST.Union, value: unknown) => {
 }
 
 /** An error problem. */
-const error = (code: Problem.Problem["code"], at: string, message: string, more?: Partial<Problem.Problem>) => ({
+export const error = (code: Problem.Problem["code"], at: string, message: string, more?: Partial<Problem.Problem>) => ({
   code,
   severity: "error" as const,
   at,
   message,
   ...more
 })
+
+/** A failed result with one `wrong-value` problem. */
+export const wrong = (at: string, message: string) => Result.fail(invalid([error("wrong-value", at, message)]))
 
 /** A misspelt choice: the choices, and the nearest as the fix. */
 const choice = (at: string, value: unknown, choices: ReadonlyArray<unknown>): Problem.Problem => {
@@ -241,83 +244,55 @@ const taking = (tests: Tests | undefined, key: string, element: unknown, site: P
 }
 
 /** Duplicate ids and references that name no part, on raw or decoded input. */
-export const refProblems = (
-  cat: Part.Catalog,
-  doc: unknown,
-  tests?: Tests,
-  removals?: Array<Path>
-): Array<Problem.Problem> => {
-  if (!Keys.isRec(doc)) return []
+export const refProblems = (cat: Part.Catalog, doc: unknown, tests?: Tests, removals?: Array<Path>) => {
   const colls = Keys.collsOf(cat)
-  const ids = new Map<string, Set<string>>()
   const out: Array<Problem.Problem> = []
+  const named = new Map<string, { readonly ids: Set<string>; readonly keys: Array<string>; readonly tokens: Path }>()
   for (const c of colls) {
-    const elements = doc[c.key]
-    if (!Array.isArray(elements)) continue
+    const elements = Keys.elementsOf(doc, c.key)
     const keys = Keys.keysOf(elements, c)
     const tokens = Keys.tokensOf(keys)
     const taken = new Set(keys)
     const seen = new Set<string>()
+    named.set(c.key, { ids: new Set(keys), keys, tokens })
     keys.forEach((k, i) => {
       if (seen.has(k) && typeof Keys.valueAt(elements[i], [c.id]) === "string") {
         let n = 2
         while (taken.has(`${k}-${n}`)) n++
-        taken.add(`${k}-${n}`)
+        const value = `${k}-${n}`
         const path = Keys.pointer([c.key, tokens[i] ?? i, c.id])
-        const rename = {
-          op: "replace" as const,
-          path,
-          value: `${k}-${n}`,
-          description: `renames the later ${k} to ${k}-${n}`
-        }
-        out.push(
-          error("duplicate-id", Keys.pointer([c.key, tokens[i] ?? i]), `${c.key} ${k} is already used`, {
-            fix: [rename]
-          })
-        )
+        const fix = [{ op: "replace" as const, path, value, description: `renames the later ${k} to ${value}` }]
+        taken.add(value)
+        out.push(error("duplicate-id", Keys.pointer([c.key, tokens[i] ?? i]), `${c.key} ${k} is already used`, { fix }))
       }
       seen.add(k)
     })
-    ids.set(c.key, seen)
   }
-  for (const site of cat.refs) {
-    const elements = doc[site.from]
-    const coll = colls.find((c) => c.key === site.from)
-    if (coll === undefined || !Array.isArray(elements)) continue
-    const keys = Keys.keysOf(elements, coll)
-    const tokens = Keys.tokensOf(keys)
-    elements.forEach((e, i) => {
-      for (const [path, v] of Keys.reach(e, site.at)) {
-        if (typeof v !== "string" || site.to.some((t) => ids.get(t)?.has(v))) continue
-        const own = site.to.includes(site.from) ? keys[i] : undefined
-        const candidates = site.to.flatMap((t) => [...(ids.get(t) ?? [])]).filter((c) => c !== own)
-        const other = coll.ends?.find((f) => f !== path[0])
-        const near = Keys.nearest(v, candidates, other === undefined ? undefined : String(Keys.valueAt(e, [other])))
-        const there = Keys.pointer([site.from, tokens[i] ?? i, ...path])
-        const gone = taking(tests, site.from, e, site, path)
-        removals?.push([site.from, i, ...gone])
-        const field = site.at.filter((t) => t !== "*").join(".")
-        const fix: PlainPatch.Operation = near !== undefined
-          ? { op: "replace", path: there, value: near, description: `retargets ${v} to ${near}, the nearest id` }
-          : {
-            op: "remove",
-            path: Keys.pointer([site.from, tokens[i] ?? i, ...gone]),
-            description: gone.length === path.length ? `unsets the reference to ${v}` : `removes what must name ${v}`
-          }
-        const message = `${field} names ${v}, which is no part of ${site.to.join(" or ")}`
-        out.push(error("dangling-ref", there, message, { expected: candidates, fix: [fix] }))
-      }
-    })
+  for (const { site, e, i, path, v } of Keys.references(cat.refs, doc)) {
+    if (typeof v !== "string" || site.to.some((t) => named.get(t)?.ids.has(v))) continue
+    const own = site.to.includes(site.from) ? named.get(site.from)?.keys[i] : undefined
+    const candidates = site.to.flatMap((t) => [...(named.get(t)?.ids ?? [])]).filter((c) => c !== own)
+    const other = colls.find((c) => c.key === site.from)?.ends?.find((f) => f !== path[0])
+    const near = Keys.nearest(v, candidates, other === undefined ? undefined : String(Keys.valueAt(e, [other])))
+    const token = named.get(site.from)?.tokens[i] ?? i
+    const there = Keys.pointer([site.from, token, ...path])
+    const gone = taking(tests, site.from, e, site, path)
+    removals?.push([site.from, i, ...gone])
+    const unset = gone.length === path.length ? `unsets the reference to ${v}` : `removes what must name ${v}`
+    const fix: PlainPatch.Operation = near !== undefined
+      ? { op: "replace", path: there, value: near, description: `retargets ${v} to ${near}, the nearest id` }
+      : { op: "remove", path: Keys.pointer([site.from, token, ...gone]), description: unset }
+    const message = `${site.at.filter((t) => t !== "*").join(".")} names ${v}, which is no part of ${
+      site.to.join(" or ")
+    }`
+    out.push(error("dangling-ref", there, message, { expected: candidates, fix: [fix] }))
   }
   return out
 }
 
 /** How many parts the input holds: every element of every collection. */
 export const parts = (cat: Part.Catalog, doc: unknown): number =>
-  cat.collections.reduce((n, c) => {
-    const elements = Keys.isRec(doc) ? doc[c.key] : undefined
-    return n + (Array.isArray(elements) ? elements.length : 0)
-  }, 0)
+  cat.collections.reduce((n, c) => n + Keys.elementsOf(doc, c.key).length, 0)
 
 export const tooLarge = (max: number, actual: number): Problem.DiagramError =>
   new Problem.DiagramError({ reason: new Problem.TooLarge({ limit: "parts", max, actual }) })
@@ -393,13 +368,11 @@ export const salvage = <M>(
   const found: Array<Problem.Problem> = []
   const { maxParts } = Plain.limits(budget)
   let left = maxParts
-  const start = w.doc()
-  for (const key of Keys.isRec(start) ? Object.keys(start) : []) {
-    const elements = Keys.valueAt(w.doc(), [key])
-    if (!colls.some((c) => c.key === key) || !Array.isArray(elements)) continue
+  for (const c of colls) {
+    const elements = Keys.elementsOf(w.doc(), c.key)
     if (elements.length > left) {
       if (found.length === 0) found.push(tooLargeProblem(maxParts, parts(cat, w.doc())))
-      w.push({ op: "replace", path: [key], value: Keys.toJson(elements.slice(0, left)) })
+      w.push({ op: "replace", path: [c.key], value: Keys.toJson(elements.slice(0, left)) })
     }
     left = Math.max(0, left - elements.length)
   }

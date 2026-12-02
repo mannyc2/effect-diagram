@@ -134,12 +134,33 @@ export const reach = (value: unknown, at: ReadonlyArray<string>, path: Path = []
   return isRec(value) && Object.hasOwn(value, head) ? reach(value[head], rest, [...path, head]) : []
 }
 
-/** Orders index paths so that removing them in turn never moves one still to come: later and deeper first. */
+/** A collection's elements in a document, or none. */
+export const elementsOf = (doc: unknown, key: string): ReadonlyArray<unknown> => {
+  const elements = isRec(doc) ? doc[key] : undefined
+  return Array.isArray(elements) ? elements : []
+}
+
+/** The index of part `id` in collection `key`, -1 when there is none. */
+export const indexOf = (colls: ReadonlyArray<Coll>, doc: unknown, key: string, id: string): number => {
+  const coll = colls.find((c) => c.key === key)
+  return coll === undefined ? -1 : keysOf(elementsOf(doc, key), coll).indexOf(id)
+}
+
+/** Every value at the catalog's reference sites: the site, the element and its index, the path in it, the value. */
+export const references = (refs: ReadonlyArray<Part.RefSite>, doc: unknown) =>
+  refs.flatMap((site) =>
+    elementsOf(doc, site.from).flatMap((e, i) => reach(e, site.at).map(([path, v]) => ({ site, e, i, path, v })))
+  )
+
+/**
+ * Orders index paths so that removing them in turn never moves one still to come: later and deeper first. It is a
+ * total order (keys compare as text), so a sort over several collections stays correct.
+ */
 export const descending = (a: Path, b: Path): number => {
   for (let i = 0; i < Math.min(a.length, b.length); i++) {
     const x = a[i]
     const y = b[i]
-    if (x !== y) return typeof x === "number" && typeof y === "number" ? y - x : 0
+    if (x !== y) return typeof x === "number" && typeof y === "number" ? y - x : String(x) < String(y) ? 1 : -1
   }
   return b.length - a.length
 }

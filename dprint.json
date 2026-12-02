@@ -20,6 +20,7 @@
     "packages/effect-diagram/test/corpus/**",
     "packages/*/etc/**",
     "bench/fixtures/*.json",
+    "bench/audit/harness.js",
     "bench/budgets.json",
     "bench/ab/**",
     "bench/runs/**",

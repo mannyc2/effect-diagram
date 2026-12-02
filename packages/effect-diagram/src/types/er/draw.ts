@@ -21,15 +21,17 @@ import type { ErDiagram } from "./model.ts"
 
 const RELATIONSHIPS = { key: "relationships", id: "id", ends: ["from", "to"] as const }
 // The marks in a box 24 px along the line (1 at the entity) and across: bars 12 px, a foot 12 deep, a ring 9 px wide.
+// Each open mark is one stroke that runs back along the line (y 0.5) between its pieces, so it is one path in the
+// drawing, not one a piece; on a dashed line those stretches show solid.
 const BAR = "M0.71 0.25L0.71 0.75"
-const FOOT = "M1 0.21L0.5 0.5L1 0.79M0.5 0.5L1 0.5"
+const FOOT = "M1 0.21L0.5 0.5L1 0.5L0.5 0.5L1 0.79"
 const RING = "M0.08 0.5C0.08 0.395 0.165 0.31 0.27 0.31C0.375 0.31 0.46 0.395 0.46 0.5" +
   "C0.46 0.605 0.375 0.69 0.27 0.69C0.165 0.69 0.08 0.605 0.08 0.5Z"
 /** The ends an ER diagram draws, by cardinality. */
 const markers = {
-  "only-one": { path: `${BAR}M0.5 0.25L0.5 0.75`, size: 24, filled: false },
+  "only-one": { path: `${BAR}L0.71 0.5L0.5 0.5L0.5 0.25L0.5 0.75`, size: 24, filled: false },
   "zero-or-one": { path: BAR + RING, size: 24, filled: false },
-  "one-or-more": { path: `${FOOT}M0.33 0.25L0.33 0.75`, size: 24, filled: false },
+  "one-or-more": { path: `${FOOT}L0.5 0.5L0.33 0.5L0.33 0.25L0.33 0.75`, size: 24, filled: false },
   "zero-or-more": { path: FOOT + RING, size: 24, filled: false },
   parent: { path: BAR, size: 24, filled: false }
 }

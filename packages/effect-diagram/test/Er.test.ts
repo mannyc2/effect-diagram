@@ -98,7 +98,7 @@ describe("ErDiagram", () => {
     expect(problems).toEqual([])
     const ends = (end: string) => scene.marks.filter((k) => k.id.startsWith(`relationships/CAR->NAMED-DRIVER#${end}`))
     // A foot and a ring for zero or more at NAMED-DRIVER, two bars for exactly one at CAR.
-    expect([ends("head").length, ends("tail").length]).toEqual([3, 2])
+    expect([ends("head").length, ends("tail").length]).toEqual([2, 1])
     // At 390 px #11's attribute tables stay side by side and scroll, reported (today's draws 691 px).
     const told = ["lossy", "form-changed", "wrapped", "moved-label", "text-floor"]
     const found = [390, 768, 1440].flatMap((width) =>

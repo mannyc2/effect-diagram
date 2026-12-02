@@ -613,3 +613,31 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
 - typeDraw through the probe (fixture state-docs.json#19; load 2.6): 0.387 ms (gate 0.66). `ab`, `bun bench/ab.ts
   --rounds 5 --only typeDraw,firstDraw --types state` (loads 2.3-2.7): first call 1.001, warm 1.053, both over;
   early calls 0.908; firstDraw 0.656 (bun) and 0.332 (node). Open, as class's.
+
+### er
+
+- Four modules: model.ts 47, draw.ts 69, index.ts 18, mermaid.ts 225: 359 of the type's 380. An entity has a label,
+  attributes (type, name, keys PK/FK/UK, comment), a `frame` and a class; a relationship ends `from` and `to` at
+  entities or frames, a cardinality at each end (only-one, zero-or-one, zero-or-more, one-or-more, parent) and a
+  label, dashed when `identifying: false`; frames nest by `parent` (acyclic) and carry a direction as a `Group`
+  layout rule.
+- Reader: what the module's doc lists. An entity or a frame belongs to the first frame to close whose lines name it;
+  a quoted name an id cannot hold keeps its text as the label (`R.idOf`, shared with requirement since 19fe4993).
+  Cardinality words and symbols in any case; `{` and `}` in `o{`, `}|` are not braces.
+- Drawing: crow's-foot ends in a 24 px box, the most at the entity; each open end is one stroke that runs back along
+  the line between its pieces, so an end is one path (two with a ring), not one a piece: 15 paths on #11, not 21,
+  and 14,130 B of SVG, not 15,139. On a dashed line the stretches between two bars show solid.
+- Parity, `bun $S/parity.ts er er`: read 25 of 25, read back equal 25, parts equal to today's 25 (the map compares
+  a sanitized id's label with today's id). On purpose: a quoted name an id cannot hold has a sanitized id and the
+  label (#4, #16); `stroke-dasharray: 5 5` is the dash [5, 5] (today's keeps "55"); frames' styles and classes are
+  not kept; `accTitle` and `accDescr` are the title and description; some malformed lines read leniently.
+- Width, `bun $S/draw-all.ts er er <out> 390,768,1440`: 75 drawings; one wider than its room: #11 at 390 (the
+  attribute tables side by side, the narrow form, 251 px over at scale 0.86), reported `form-changed` and
+  `scrolls`; today's draws it 691 px wide with no warning. `form-changed` also at #13, #14 and #21 at 390.
+- r11's audit (`bun bench/audit/audit.ts --out <dir> --corpus er`, load 2.1-3.1): 0 overflow, 0 overlap, Geist 0
+  overflow, overlap or clipping.
+- Laws pass; the corpus law holds on 25.
+- Bytes (`bun $S/entry.ts`, as the gate builds, at 19fe4993): index 34,858 of 38,400, /draw 31,066 of 34,200,
+  /mermaid 46,915 of 51,700, /model 3,035 of 3,400.
+- typeDraw through the probe (fixture er-docs.json#11): 0.628 ms at load 3 (gate 0.66), 0.741 ms at load 3.2-4.0.
+  ab at the end, for the family, in FRICTION.md.

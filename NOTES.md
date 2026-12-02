@@ -146,3 +146,6 @@ named that way; it is not the user's pick.
 - Part sits at its byte row (2,800 of 2,800 B gzip by `bun bench/gates/bytes.ts`); the next change to Part or the
   parts of `internal/keys.ts` it loads needs a cut or a FRICTION entry.
 - bench/probes/rewrite.ts reports `hot` textWraps unsupported until `Text.measure` exists, as the other rows do.
+- PLAN's step-2 target "heap steady ≤ 100 kB per 1000 diagrams" is measured once its workload can run: the probe's
+  three heap workloads (diagrams, measures, drags) are built on Board sessions, so step 10's gate measures all three
+  against BUDGETS `heap`. No model-only proxy row is added before then (the lead's choice).

@@ -884,3 +884,16 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
 - Win it back: the core's first run (the model's first check builds its parser) and its warm pipeline (the overlap
   check, Scenes, `Svg.write`) are where a chart's first call and warm time go. A core change there is the lead's
   call.
+
+## 2026-12-02: ab, typeDraw radar's first call 1 -> 1.25
+
+- Step and commit: 8e, the radar commit; the row (`ab.accepted`) in the same commit
+- Measurement: `bun bench/ab.ts --rounds 5 --only typeDraw,firstDraw --types radar` (load 2.97-4.79,
+  ab-2026-12-02T22-20-24-689Z): radar's first call 7.545 against 6.330 ms, 1.192; early calls 0.844; warm 0.918.
+  With `--types pie,radar` (load 3.57-3.69, ab-2026-12-02T22-22-01-899Z) pie draws first, and radar's first call is
+  1.851 against 1.852, 0.999.
+- Cause: the one the xychart entry above names. Alone in its process a type's first call is mostly the core's first
+  run (the read's Schema check, Mermaid's core, the draw pipeline); radar's own first run is at parity.
+- Smaller changes tried: none, since radar's share is at parity and there is nothing in it to take back.
+- Win it back: the core's first run, the lead's call. quadrantChart, sankey and venn will likely ask the same; one
+  accepted key for any chart's first call alone would save a row a type.

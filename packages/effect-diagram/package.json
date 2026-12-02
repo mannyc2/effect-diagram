@@ -175,6 +175,26 @@
       "types": "./dist/types/xychart/model.d.ts",
       "default": "./dist/types/xychart/model.js"
     },
+    "./types/radar": {
+      "@effect-diagram/source": "./src/types/radar/index.ts",
+      "types": "./dist/types/radar/index.d.ts",
+      "default": "./dist/types/radar/index.js"
+    },
+    "./types/radar/draw": {
+      "@effect-diagram/source": "./src/types/radar/draw.ts",
+      "types": "./dist/types/radar/draw.d.ts",
+      "default": "./dist/types/radar/draw.js"
+    },
+    "./types/radar/mermaid": {
+      "@effect-diagram/source": "./src/types/radar/mermaid.ts",
+      "types": "./dist/types/radar/mermaid.d.ts",
+      "default": "./dist/types/radar/mermaid.js"
+    },
+    "./types/radar/model": {
+      "@effect-diagram/source": "./src/types/radar/model.ts",
+      "types": "./dist/types/radar/model.d.ts",
+      "default": "./dist/types/radar/model.js"
+    },
     "./fonts/geist": {
       "@effect-diagram/source": "./src/fonts/geist.ts",
       "types": "./dist/fonts/geist.d.ts",

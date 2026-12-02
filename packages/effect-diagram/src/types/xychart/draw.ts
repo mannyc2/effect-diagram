@@ -20,31 +20,11 @@ import type * as Scene from "../../Scene.ts"
 import { type Label, layout } from "./layout.ts"
 import type { XyChart } from "./model.ts"
 
-/** A warning at `at`, with the fix that replaces what is there by `value` when there is one. */
-const warn = (
-  code: Problem.Problem["code"],
-  at: string,
-  message: string,
-  value?: Problem.Problem["expected"]
-): Array<Problem.Problem> => [
-  {
-    code,
-    severity: "warning",
-    at,
-    message,
-    ...(value === undefined ? {} : { fix: [{ op: "replace", path: at, value }] })
-  }
-]
-/** A list cut or padded to `n`. */
-const fitted = <A>(
-  list: ReadonlyArray<A>,
-  n: number,
-  fill: A
-) => [...list.slice(0, n), ...Array<A>(Math.max(0, n - list.length)).fill(fill)]
-
 export const lint: ReadonlyArray<Diagram.Lint<XyChart>> = [
-  (model) => (model.series.length === 0 ? warn("xychart/no-series", "/series", "the chart has no bar or line") : []),
-  (model) => (model.rows.length === 0 ? warn("xychart/no-rows", "/rows", "the chart has no rows to draw") : []),
+  (
+    model
+  ) => (model.series.length === 0 ? Chart.warn("xychart/no-series", "/series", "the chart has no bar or line") : []),
+  (model) => (model.rows.length === 0 ? Chart.warn("xychart/no-rows", "/rows", "the chart has no rows to draw") : []),
   (model) =>
     model.rows.flatMap((row) => {
       const [n, at, [v, notes]] = [model.series.length, `/rows/${escape(row.label)}`, [row.values, row.notes]]
@@ -52,19 +32,19 @@ export const lint: ReadonlyArray<Diagram.Lint<XyChart>> = [
       return [
         ...(v.length === n
           ? []
-          : warn(
+          : Chart.warn(
             "xychart/values",
             `${at}/values`,
             `${row.label} has ${v.length} values for ${n} series: ${past}`,
-            fitted(v, n, null)
+            Chart.fitted(v, n, null)
           )),
         ...(notes === undefined || notes.length === n
           ? []
-          : warn(
+          : Chart.warn(
             "xychart/notes",
             `${at}/notes`,
             `${row.label} has ${notes.length} notes for ${n} series`,
-            fitted(notes, n, "")
+            Chart.fitted(notes, n, "")
           ))
       ]
     }),
@@ -74,12 +54,12 @@ export const lint: ReadonlyArray<Diagram.Lint<XyChart>> = [
       if (axis?.min === undefined && axis?.max === undefined) return []
       if (axis.min === undefined || axis.max === undefined) {
         const then = name === "x" ? "it is drawn as categories" : "the data sets the range"
-        return warn("xychart/axis", `/${name}`, `the ${name} axis has one end and not the other; ${then}`)
+        return Chart.warn("xychart/axis", `/${name}`, `the ${name} axis has one end and not the other; ${then}`)
       }
       const message = `the ${name} axis runs from ${axis.min} to ${axis.max}: its min must be below its max`
       return axis.min < axis.max
         ? []
-        : warn("xychart/axis", `/${name}`, message, { ...axis, min: axis.max, max: axis.min })
+        : Chart.warn("xychart/axis", `/${name}`, message, { ...axis, min: axis.max, max: axis.min })
     })
 ]
 

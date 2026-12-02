@@ -479,12 +479,13 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
 
 ## Step 8e: Charts
 
-- The chart kit: internal/chart.ts (325 code lines: fonts and room, numbers, colours by contrast job, the rules a
+- The chart kit: internal/chart.ts (337 code lines: fonts and room, numbers, colours by contrast job, the rules a
   chart honours, marks, legends, the scene record), internal/chartText.ts (43: title, accTitle, accDescr, quoting,
   front matter) and internal/chartModel.ts (8: `range`, the models' number check; FRICTION.md). Lines by
-  `bun bench/gates/lines.ts`: pie 464 of 550 (model 30, draw 352, index 18, mermaid 64), xychart 1,102 of 1,020
-  (+25%: 1,275; model 65, layout 512, draw 279, index 39, mermaid 207); the charts family 1,566 of the present rows'
-  1,570.
+  `bun bench/gates/lines.ts`: pie 464 of 550 (model 30, draw 352, index 18, mermaid 64), xychart 1,085 of 1,020
+  (+25%: 1,275; model 65, layout 512, draw 262, index 39, mermaid 207; its `warn` and `fitted` moved to the kit with
+  radar), radar 472 of 780 (model 46, draw 230, index 41, mermaid 155); the charts family 2,021 of the present rows'
+  2,350.
 - The scripts and outputs below are in the lane's scratch folder, `$S`:
   /private/tmp/claude-501/-Users-cjpher-Documents-effect-diagram/3ac98837-bea6-4086-bc6f-dac56a85d932/scratchpad/lane8e.
 - Pie: two forms, beside and below (`tight: false`); past eight slices the shares sit outside with leaders; Order,
@@ -545,6 +546,28 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   us), pie's drawing 14.9 -> 10.4 us, xychart's 22-26 -> 16.3 us (`$S/drawonly.ts`). Left for later: a cached box
   per mark in `boxed` for every caller; text.ts's `wrap`, a fifth of xychart's drawing; object spreads in the chart
   marks (`copyDataProperties`, a tenth).
+- Radar: axes and curves are keyed collections, a curve's values in the axes' order; `ticks` (0 to 32), `min`,
+  `max`, `graticule`, `legend`, and Mermaid's front-matter width and height. Two forms, the legend beside then below
+  (`tight: false`); Size, Gap and Nudge rules. Names wrap to a quarter of the room (or their widest word) and the
+  radius shrinks by today's reach until they fit, so none is dropped. Heights by `$S/heights.ts` (run from the worktree's
+  bench/fixtures): at 390 the docs' #0 and #1 take below (445 and 435 high) and #2 stays beside (347);
+  at 768 and 1440, 549x500, 636x500 and 475x432. Checks: `radar/empty`, `radar/axes` (fewer than 3 axes),
+  `radar/range` (a top at or under the min, values past the scale); values that miss the axes are `omitted` with a fix
+  that pads them with the min; a curve under 3:1 is `low-contrast`. CSV: the header names the axes, each row a curve.
+- Radar, reading: `radar-beta`, `title`, `accTitle`, `accDescr`, `axis` (ids, labels), `curve` (values in order or
+  by axis) and the options showLegend, ticks, min, max and graticule, comma-separated; front matter `config.radar`
+  width and height. Said `lossy`: other config keys (curveTension, axisScaleFactor and the rest), a value for an axis
+  that is not there (a warning), and ticks that are not a whole number from 0 to 32 (Mermaid draws a ring for each
+  step it begins, so 2.5 is 3). A curve by axis that misses an axis fails, as Mermaid's does. Writing: a negative
+  number or an id Mermaid cannot read is an `unsupported` error. `$S/parity.ts` through `$S/norm-radar.ts`: 3 of 3
+  read, read back equal, parts equal to today's. Audit: 3 diagrams clean at 390, 768 and 1440, 0 lost words (load
+  2.76); 17 of 39 lines under 3:1, the rings and spokes. typeDraw (`--types radar`, load 2.80-2.97): 0.271 ms (gate
+  0.30), warm 0.083, alone in its process. ab (`--types radar`, load 2.97-4.79): early calls 0.844, first call 1.192,
+  warm 0.918; with `--types pie,radar` (load 3.57-3.69) radar's first call is 0.999, so alone it is the core's first
+  run, accepted at 1.25 through FRICTION.md. Bytes: ./types/radar 12,714 B (draw 8,964, mermaid 22,599, model
+  2,723), the estimated rows lowered to the measurement plus 10%: 32,300 -> 14,000, 28,000 -> 9,900, 40,900 ->
+  24,900, 18,500 -> 3,000. A page that reads pie, xychart and radar (`$S/charts3.ts`, not a row; the charts page
+  stays s4's pie and xychart) is 52,728 B, Effect inside +43,893 of 44,000.
 - Bytes (`bun bench/gates/bytes.ts`, load 1.6): ./types/pie 13,455 of 26,500 (draw 10,167, mermaid 22,438, model
   2,453); ./types/xychart 20,160 of 32,300 (draw 16,180, mermaid 30,345, model 2,958); the draw-only pages, pie
   22,519 of 29,800 and xychart 28,401 of 35,100, each with Effect inside under 16,000 (+14,486, +14,527) and 0 Schema

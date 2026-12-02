@@ -186,6 +186,22 @@ export const problem = (code: Problem.Problem["code"], at: string, message: stri
   ({ code, severity: INFO.includes(code) ? "info" : "warning", at, message, ...more }) satisfies Problem.Problem
 const INFO: ReadonlyArray<string> = ["moved-label", "form-changed", "thinned-ticks", "wrapped"]
 
+/** A lint's warning at `at`, with the fix that puts `value` there when there is one. */
+export const warn = (
+  code: Problem.Problem["code"],
+  at: string,
+  message: string,
+  value?: Problem.Problem["expected"]
+) => [
+  problem(code, at, message, value === undefined ? {} : { fix: [{ op: "replace" as const, path: at, value }] })
+]
+
+/** A list cut or padded to `n`. */
+export const fitted = <A>(list: ReadonlyArray<A>, n: number, fill: A): Array<A> => [
+  ...list.slice(0, n),
+  ...Array<A>(Math.max(0, n - list.length)).fill(fill)
+]
+
 /**
  * A chart's rules: the tags it does not honour (`unhonored`) and an engine it has none of (`unknown-engine`; its own
  * `layouts`, which its forms name, are not) said once; targets as part keys; numbers held to a sane range and said

@@ -110,6 +110,14 @@ dist/types/pie/mermaid.d.ts
 dist/types/pie/mermaid.js
 dist/types/pie/model.d.ts
 dist/types/pie/model.js
+dist/types/radar/draw.d.ts
+dist/types/radar/draw.js
+dist/types/radar/index.d.ts
+dist/types/radar/index.js
+dist/types/radar/mermaid.d.ts
+dist/types/radar/mermaid.js
+dist/types/radar/model.d.ts
+dist/types/radar/model.js
 dist/types/xychart/draw.d.ts
 dist/types/xychart/draw.js
 dist/types/xychart/index.d.ts

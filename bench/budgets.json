@@ -212,16 +212,21 @@
     "from": "s4 RESULTS: 2.088 against 1.698 ms"
    },
    "typeDraw xychart, first call": {
-   "max": 1.25,
-   "measured": 1.197,
-   "from": "step 8e ab-2026-12-02T21-50-37-494Z (--types xychart, load 2.47-3.65): 7.999 against 6.682 ms, alone in its process, where the first call is mostly the core's first run; 1.011 after pie's first draw (ab-2026-12-02T21-56-05-006Z). Raised through FRICTION.md, 2026-12-02: ab, typeDraw xychart's first call and pie's warm"
-  },
-  "typeDraw pie, warm": {
-   "max": 1.15,
-   "measured": 1.128,
-   "from": "step 8e, six runs at 0.985 to 1.128 (B 0.0747-0.0937 ms, A 0.0708-0.0831 ms), the last ab-2026-12-02T21-56-05-006Z at 1.118: parity within the runs' spread, the core's read, pipeline and write about 60 of the path's 71 us. Raised through FRICTION.md, 2026-12-02: ab, typeDraw xychart's first call and pie's warm"
-  },
-  "typeDraw xychart and its first call": {
+    "max": 1.25,
+    "measured": 1.197,
+    "from": "step 8e ab-2026-12-02T21-50-37-494Z (--types xychart, load 2.47-3.65): 7.999 against 6.682 ms, alone in its process, where the first call is mostly the core's first run; 1.011 after pie's first draw (ab-2026-12-02T21-56-05-006Z). Raised through FRICTION.md, 2026-12-02: ab, typeDraw xychart's first call and pie's warm"
+   },
+   "typeDraw radar, first call": {
+    "max": 1.25,
+    "measured": 1.192,
+    "from": "step 8e ab-2026-12-02T22-20-24-689Z (--types radar, load 2.97-4.79): 7.545 against 6.330 ms, alone in its process, where the first call is mostly the core's first run; 0.999 after pie's first draw (ab-2026-12-02T22-22-01-899Z). Raised through FRICTION.md, 2026-12-02: ab, typeDraw radar's first call"
+   },
+   "typeDraw pie, warm": {
+    "max": 1.15,
+    "measured": 1.128,
+    "from": "step 8e, six runs at 0.985 to 1.128 (B 0.0747-0.0937 ms, A 0.0708-0.0831 ms), the last ab-2026-12-02T21-56-05-006Z at 1.118: parity within the runs' spread, the core's read, pipeline and write about 60 of the path's 71 us. Raised through FRICTION.md, 2026-12-02: ab, typeDraw xychart's first call and pie's warm"
+   },
+   "typeDraw xychart and its first call": {
     "max": 1.1,
     "measured": 1.067,
     "from": "s4 RESULTS: 0.292 against 0.274 ms; first call 2.156 against 2.029"
@@ -922,28 +927,40 @@
     "basis": "family charts: the largest spiked /model entry among pie, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/radar": {
+    "budget": 14000,
+    "kind": "measured",
+    "measured": 12714,
+    "from": "step 8e radar 12,714, by bun bench/gates/bytes.ts",
+    "headroom": 0.1,
     "file": "src/types/radar/index.ts",
-    "budget": 32300,
-    "kind": "estimated",
-    "basis": "family charts: the largest spiked index entry among pie, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+    "lowered": "2026-12-02, lane/8e-charts: the estimate's ceiling 32,300 falls to the measurement plus 10%, rounded up to 100 B"
    },
    "./types/radar/draw": {
+    "budget": 9900,
+    "kind": "measured",
+    "measured": 8964,
+    "from": "step 8e radar 8,964, by bun bench/gates/bytes.ts",
+    "headroom": 0.1,
     "file": "src/types/radar/draw.ts",
-    "budget": 28000,
-    "kind": "estimated",
-    "basis": "family charts: the largest spiked /draw entry among pie, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+    "lowered": "2026-12-02, lane/8e-charts: the estimate's ceiling 28,000 falls to the measurement plus 10%, rounded up to 100 B"
    },
    "./types/radar/mermaid": {
+    "budget": 24900,
+    "kind": "measured",
+    "measured": 22599,
+    "from": "step 8e radar 22,599, by bun bench/gates/bytes.ts",
+    "headroom": 0.1,
     "file": "src/types/radar/mermaid.ts",
-    "budget": 40900,
-    "kind": "estimated",
-    "basis": "family charts: the largest spiked /mermaid entry among pie, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+    "lowered": "2026-12-02, lane/8e-charts: the estimate's ceiling 40,900 falls to the measurement plus 10%, rounded up to 100 B"
    },
    "./types/radar/model": {
+    "budget": 3000,
+    "kind": "measured",
+    "measured": 2723,
+    "from": "step 8e radar 2,723, by bun bench/gates/bytes.ts",
+    "headroom": 0.1,
     "file": "src/types/radar/model.ts",
-    "budget": 18500,
-    "kind": "estimated",
-    "basis": "family charts: the largest spiked /model entry among pie, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+    "lowered": "2026-12-02, lane/8e-charts: the estimate's ceiling 18,500 falls to the measurement plus 10%, rounded up to 100 B"
    },
    "./types/railroad": {
     "file": "src/types/railroad/index.ts",

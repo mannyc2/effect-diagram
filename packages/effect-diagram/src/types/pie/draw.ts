@@ -69,8 +69,16 @@ const inside = (x: number, y: number, w: number, h: number, hole: number, r: num
     return Math.hypot(px, py) <= r && Math.hypot(px, py) >= hole && (to - from >= TAU - 1e-9 || turn <= to - from)
   })
 
-/** Alt text: the title, the kind, the total and each slice with its share. */
+/** Alt text: the title, the kind, the total and each slice with its share; once per model, which redraws share. */
 export const describe = (model: Pie): string => {
+  const known = DESCRIBED.get(model)
+  if (known !== undefined) return known
+  const said = described(model)
+  DESCRIBED.set(model, said)
+  return said
+}
+const DESCRIBED = /*#__PURE__*/ new WeakMap<Pie, string>()
+const described = (model: Pie): string => {
   const total = model.slices.reduce((s, x) => s + x.value, 0)
   const share = (v: number) => (total > 0 ? ` (${Chart.percent(v / total)})` : "")
   const each = model.slices.map((s) => `${s.label} ${Chart.formatNumber(s.value)}${share(s.value)}`).join(", ")
@@ -100,6 +108,9 @@ interface Slot {
   readonly to: number
   readonly fill: string
   readonly style: Look.Style
+  /** The value and the share as written, once. */
+  readonly value: string
+  readonly percent: string
   /** The slice's radius as a share of the pie's, from a `Size` rule, and its pull in px, from a `Nudge`. */
   readonly scale: number
   readonly pull: number
@@ -154,22 +165,23 @@ const prepare = (model: Pie, context: Diagram.Context) => {
     const rank = (s: { readonly slice: { readonly label: string } }) => picked.indexOf(`slices/${s.slice.label}`) >>> 0
     list = [...list].sort((a, b) => r.by === "value" ? b.slice.value - a.slice.value : rank(a) - rank(b))
   }
-  const shown = list.filter((s) => style("slices", s.slice.label, s.slice, "series").hidden !== true)
+  const shown = list.map((s) => ({ ...s, st: style("slices", s.slice.label, s.slice, "series") }))
+    .filter((s) => s.st.hidden !== true)
   const total = shown.reduce((t, s) => t + Math.max(0, s.slice.value), 0)
   let angle = 0
-  const slots = shown.map(({ index, slice }): Slot => {
-    const [part, size, st] = [
-      `slices/${slice.label}`,
-      sized(`slices/${slice.label}`),
-      style("slices", slice.label, slice, "series")
-    ]
-    const share = total > 0 ? Math.max(0, slice.value) / total : 0
-    const from = angle
+  const slots = shown.map(({ index, slice, st }): Slot => {
+    const [part, share, from] = [`slices/${slice.label}`, total > 0 ? Math.max(0, slice.value) / total : 0, angle]
+    const size = sized(part)
     angle += share * TAU
     const scale = size === undefined ? 1 : rules.hold(size, (size.width ?? size.height ?? natural) / natural, [0, 4])
     const fill = st.fill ?? Chart.SLICES[index % Chart.SLICES.length] ?? "accent"
-    const tags = { part, key: slice.label, row: index }
-    return { slice, index, part, tags, share, from, to: angle, fill, style: st, scale, pull: pulls.get(part) ?? 0 }
+    const [tags, value, percent] = [
+      { part, key: slice.label, row: index },
+      Chart.formatNumber(slice.value),
+      Chart.percent(share)
+    ]
+    // dprint-ignore
+    return { slice, index, part, tags, share, from, to: angle, fill, style: st, value, percent, scale, pull: pulls.get(part) ?? 0 }
   })
   const [kMax, pMax] = [Math.max(1, ...slots.map((s) => s.scale)), Math.max(0, ...slots.map((s) => s.pull))]
   const { width: room, margin } = Chart.room(context, "pie", Infinity)
@@ -183,8 +195,9 @@ const prepare = (model: Pie, context: Diagram.Context) => {
     const d = Math.min(natural, Math.max((natural * 2) / 3, (free - 2 * pMax) / kMax))
     return { d, frame: d * kMax + 2 * pMax }
   }
+  const ink = Chart.paints(look)
   // dprint-ignore
-  return { model, context, m, g, style, rules, slots, total, moved, natural, gap, kMax, pMax, room, margin, fonts, title, top, fit, inner: room - 2 * margin }
+  return { model, context, m, g, style, ink, rules, slots, total, moved, natural, gap, kMax, pMax, room, margin, fonts, title, top, fit, inner: room - 2 * margin }
 }
 
 /** Past eight slices: each labelled outside, its name over its figure, joined to its rim by a leader. */
@@ -192,8 +205,7 @@ const direct = (p: Prep): Placed => {
   const { m, g, slots, margin, inner, fonts, top } = p
   const measure = p.context.measure
   const [space, elbow] = [6 * g, 3 * g]
-  const figure = (s: Slot) =>
-    `${p.model.showData === true ? `${Chart.formatNumber(s.slice.value)}  ` : ""}${Chart.percent(s.share)}`
+  const figure = (s: Slot) => `${p.model.showData === true ? `${s.value}  ` : ""}${s.percent}`
   const figures = slots.map((s) => measure({ text: figure(s), font: fonts.figure }))
   const need = (w: (s: Slot) => number) => Math.max(...slots.map((s, i) => Math.max(w(s), figures[i]?.width ?? 0)))
   const colMax = need((s) => measure({ text: s.slice.label, font: fonts.name }).width)
@@ -247,24 +259,24 @@ const table = (p: Prep, problems: Array<Problem.Problem>): Placed => {
   const side = model.legend ?? (direction === "TB" || direction === "BT" ? "bottom" : "right")
   const beside = side === "left" || side === "right"
   const pieGap = p.gap("legend", 8 * g)
-  const shares = slots.map((s) => measure({ text: Chart.percent(s.share), font: fonts.name }))
-  const values = slots.map((s) => measure({ text: Chart.formatNumber(s.slice.value), font: fonts.name }))
+  const shares = slots.map((s) => measure({ text: s.percent, font: fonts.name }))
+  const values = model.showData === true ? slots.map((s) => measure({ text: s.value, font: fonts.name })) : []
   const shareW = Math.max(0, ...shares.map((b) => b.width))
-  const valueW = model.showData === true ? Math.max(0, ...values.map((b) => b.width)) + 4 * g : 0
+  const valueW = values.length > 0 ? Math.max(...values.map((b) => b.width)) + 4 * g : 0
   const columns = 9 * g + valueW + shareW
   const nameRoom = (beside ? inner - ((p.natural * 2) / 3) * p.kMax - 2 * p.pMax - pieGap : inner) - columns
-  const nameMax = Math.max(Chart.widest(measure, fonts.name, slots.map((s) => s.slice.label).join(" ")), nameRoom)
-  const names = slots.map((s) => measure({ text: s.slice.label, font: fonts.name, maxWidth: nameMax }))
+  // Names as written when they fit the room; else wrapped to it, never inside a word.
+  let names = slots.map((s) => measure({ text: s.slice.label, font: fonts.name }))
+  if (names.some((b) => b.width > nameRoom)) {
+    const nameMax = Math.max(Chart.widest(measure, fonts.name, slots.map((s) => s.slice.label).join(" ")), nameRoom)
+    names = slots.map((s) => measure({ text: s.slice.label, font: fonts.name, maxWidth: nameMax }))
+  }
   const legendW = Math.max(0, ...names.map((b) => b.width)) + columns
   const { d, frame } = p.fit(beside ? inner - pieGap - legendW : inner)
   const width = 2 * margin + (beside ? frame + pieGap + legendW : Math.max(frame, legendW))
   if (width > p.room + 0.5 && model.legend !== undefined && beside) {
-    const fix = [{ op: "remove" as const, path: "/legend" }]
-    problems.push(
-      Chart.problem("too-narrow", "/legend", `the legend at the ${side} keeps the pie from fitting ${p.room} px`, {
-        fix
-      })
-    )
+    const [fix, why] = [[{ op: "remove" as const, path: "/legend" }], `keeps the pie from fitting ${p.room} px`]
+    problems.push(Chart.problem("too-narrow", "/legend", `the legend at the ${side} ${why}`, { fix }))
   }
   const rowH = (i: number) => Math.max(names[i]?.height ?? 0, m.type.body.line) + 2 * g
   const legendH = slots.reduce((h, _, i) => h + rowH(i), 0) - (slots.length > 0 ? 2 * g : 0)
@@ -281,28 +293,24 @@ const table = (p: Prep, problems: Array<Problem.Problem>): Placed => {
   if (side === "center") {
     // In the ring's hole when the table fits there; else below, said.
     const hole = (model.ring ?? 0) * d * Math.SQRT1_2
+    const below = Chart.problem("moved-label", "/legend", "the legend does not fit in the ring's hole; it is below")
     if (legendW <= hole && legendH <= hole) [lx, ly] = [cx - legendW / 2, cy - legendH / 2]
-    else {problems.push(
-        Chart.problem("moved-label", "/legend", `the legend does not fit in the ring's hole; it is below`)
-      )}
+    else problems.push(below)
   }
-  const ink = Chart.paints(p.context.look)
   let y = ly
   const marks = slots.flatMap((s, i) => {
     const [top, right, legend] = [y, lx + legendW, p.style("slices", s.slice.label, s.slice, "legend")]
     y += rowH(i)
     const sw = { x: lx, y: top + (m.type.body.line - 3 * g) / 2, width: 3 * g, height: 3 * g }
-    const cell = (id: string, box: Text.Box | undefined, at: Chart.At) =>
-      box === undefined ? [] : [Chart.text(`${s.part}.${id}`, box, fonts.name, { role: "legend", ...at }, s.tags)]
+    const cell = (id: string, box: Text.Box | undefined, x: number, anchor?: "end", fill?: string) =>
+      box === undefined
+        ? []
+        : [Chart.text(`${s.part}.${id}`, box, fonts.name, { x, top, role: "legend", anchor, fill }, s.tags)]
     return [
-      Chart.rect(`${s.part}.swatch`, "legend", sw, ink.outline(s.fill), s.tags, m.radius.bar),
-      ...cell("name", names[i], { x: lx + 5 * g, top, fill: legend.color }),
-      ...cell("value", model.showData === true ? values[i] : undefined, {
-        x: right - shareW - 4 * g,
-        top,
-        anchor: "end"
-      }),
-      ...cell("legend-share", shares[i], { x: right, top, anchor: "end", fill: "text2" })
+      Chart.rect(`${s.part}.swatch`, "legend", sw, p.ink.outline(s.fill), s.tags, m.radius.bar),
+      ...cell("name", names[i], lx + 5 * g, undefined, legend.color),
+      ...cell("value", values[i], right - shareW - 4 * g, "end"),
+      ...cell("legend-share", shares[i], right, "end", "text2")
     ]
   })
   return { cx, cy, d, width, bottom: Math.max(cy + frame / 2, ly + legendH), marks }
@@ -310,8 +318,7 @@ const table = (p: Prep, problems: Array<Problem.Problem>): Placed => {
 
 export const drawing: Diagram.Drawing<Pie> = (model, context) => {
   const p = prepare(model, context)
-  const { m, g, slots, margin, title } = p
-  const ink = Chart.paints(context.look)
+  const { m, g, slots, margin, title, ink } = p
   const problems: Array<Problem.Problem> = []
   const isDirect = slots.length > 8
   if (isDirect && model.legend !== undefined) {
@@ -341,46 +348,28 @@ export const drawing: Diagram.Drawing<Pie> = (model, context) => {
       strokeWidth: typeof w === "number" ? w : m.stroke[w ?? "edge"]
     }
     const paint = { fill: s.fill, ...stroke, ...(s.style.opacity === undefined ? {} : { opacity: s.style.opacity }) }
-    const label = `${s.slice.label}: ${Chart.formatNumber(s.slice.value)} (${Chart.percent(s.share)})`
-    marks.push({ ...Chart.path(s.part, "series", wedge(sx, sy, rs, ring * r, s.from, to), paint, s.tags), label })
+    const label = `${s.slice.label}: ${s.value} (${s.percent})`
+    const outline = wedge(sx, sy, rs, ring * r, s.from, to)
+    marks.push({ _tag: "Path", id: s.part, role: "series", ...s.tags, outline, paint, label })
     if (ink.ratio(s.fill, "canvas") < 3) {
       const rim = { points: arc(at(sx, sy, rs, s.from), sx, sy, rs, s.from, to), closed: false }
-      marks.push(
-        Chart.path(
-          `${s.part}.rim`,
-          "decoration",
-          rim,
-          { fill: "none", stroke: "edge", strokeWidth: m.stroke.border },
-          s.tags
-        )
-      )
+      const edge = { fill: "none", stroke: "edge", strokeWidth: m.stroke.border }
+      marks.push(Chart.path(`${s.part}.rim`, "decoration", rim, edge, s.tags))
     }
     if (isDirect) continue
-    const box = context.measure({ text: Chart.percent(s.share), font })
+    const box = context.measure({ text: s.percent, font })
     const [lx, ly] = [Math.sin(mid) * rs * labelAt, -Math.cos(mid) * rs * labelAt]
     const fill = s.style.color ?? ink.onFill(s.fill)
+    const top = sy + ly - box.height / 2
     if (fill === undefined || !inside(lx, ly, box.width + 2 * g, box.height, ring * r, rs, s.from, s.to)) {
       off.push(s.slice.label)
-    } else {shares.push(
-        Chart.text(
-          `${s.part}.share`,
-          box,
-          font,
-          { x: sx + lx, top: sy + ly - box.height / 2, anchor: "middle", fill },
-          s.tags
-        )
-      )}
+    } else shares.push(Chart.text(`${s.part}.share`, box, font, { x: sx + lx, top, anchor: "middle", fill }, s.tags))
   }
   if (off.length > 0) {
-    const where = off.length === 1 ? "its slice" : "their slices"
-    problems.push(
-      Chart.problem(
-        "moved-label",
-        "/slices",
-        `the share of ${off.join(", ")} does not fit on ${where}; it is in the legend`,
-        { related: off }
-      )
-    )
+    const where = `${off.length === 1 ? "its slice" : "their slices"}; it is in the legend`
+    problems.push(Chart.problem("moved-label", "/slices", `the share of ${off.join(", ")} does not fit on ${where}`, {
+      related: off
+    }))
   }
   const heading = title === undefined
     ? []

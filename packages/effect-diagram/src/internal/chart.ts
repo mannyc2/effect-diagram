@@ -64,13 +64,20 @@ export const formatNumber = (v: number, digits = 2): string => {
     const up = part.charCodeAt(digits) >= 53
     part = part.slice(0, digits)
     if (up) {
-      const n = (BigInt(whole + part) + 1n).toString().padStart(whole.length + digits, "0")
+      // Add one in the last kept place: trailing nines carry into the whole number, which may grow a digit.
+      let n = whole + part
+      let i = n.length - 1
+      while (i >= 0 && n[i] === "9") i--
+      n = i < 0
+        ? `1${"0".repeat(n.length)}`
+        : `${n.slice(0, i)}${String.fromCharCode(n.charCodeAt(i) + 1)}${"0".repeat(n.length - i - 1)}`
       ;[whole, part] = [n.slice(0, n.length - digits), n.slice(n.length - digits)]
     }
   }
-  part = part.replace(/0+$/, "")
+  while (part.endsWith("0")) part = part.slice(0, -1)
   const sign = v < 0 || Object.is(v, -0) ? "-" : ""
-  return `${sign}${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}${part === "" ? "" : `.${part}`}`
+  const grouped = whole.length > 3 ? whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",") : whole
+  return `${sign}${grouped}${part === "" ? "" : `.${part}`}`
 }
 
 /** A share as a percentage: one decimal under 10%, none above. */
@@ -88,8 +95,9 @@ const SERIES = ["accent", "strong", "categorical.5", "categorical.2", "categoric
 export const SLICES = ["categorical.4", "categorical.0", "categorical.2", "categorical.5", "categorical.6", "categorical.1", "categorical.3", "categorical.7"]
 const DASHES: ReadonlyArray<ReadonlyArray<number> | undefined> = [undefined, [6, 3], [2, 3], [8, 3, 2, 3]]
 
-/** Contrast per look: a look is a value, and its colours' ratios never change. */
-const RATIOS = /*#__PURE__*/ new WeakMap<Look.Look, Map<string, { readonly ratio: number; readonly scheme: string }>>()
+/** Contrast per look, by colour pair: a look is a value, and its colours' ratios never change. */
+type Worst = { readonly ratio: number; readonly scheme: string }
+const RATIOS = /*#__PURE__*/ new WeakMap<Look.Look, Map<string, Map<string, Worst>>>()
 
 export interface Paints {
   /** The scheme where two colours (tokens or CSS) are closest in contrast: the lowest ratio, Infinity when unknown. */
@@ -107,20 +115,20 @@ export interface Paints {
 }
 
 export const paints = (look: Look.Look): Paints => {
-  const cache = RATIOS.get(look) ?? new Map<string, { readonly ratio: number; readonly scheme: string }>()
+  const cache = RATIOS.get(look) ?? new Map<string, Map<string, Worst>>()
   RATIOS.set(look, cache)
   const schemes = Looks.schemesOf(look)
   const css = (c: string, p: Look.Palette) => Looks.colorOf(p, c) ?? Looks.colorOf(look.light, c) ?? c
   const worst = (a: string, b: string) => {
-    const key = `${a}\u0000${b}`
-    let low = cache.get(key)
+    const row = cache.get(a) ?? new Map<string, Worst>()
+    let low = row.get(b)
     if (low !== undefined) return low
     low = { ratio: Infinity, scheme: "light" }
     for (const [scheme, p] of schemes) {
       const r = Color.ratio(css(a, p), css(b, p))
       if (r !== undefined && r < low.ratio) low = { ratio: r, scheme }
     }
-    cache.set(key, low)
+    cache.set(a, row.set(b, low))
     return low
   }
   const ratio = (a: string, b: string) => worst(a, b).ratio
@@ -241,11 +249,17 @@ export interface Tags {
   readonly row?: number | undefined
 }
 
-const tags = (t: Tags | undefined) => ({
-  ...(t?.part === undefined ? {} : { part: t.part }),
-  ...(t?.key === undefined ? {} : { key: t.key }),
-  ...(t?.row === undefined ? {} : { row: t.row })
-})
+/** The tags a mark carries, the unset left out; most marks carry all three. */
+const tags = (t: Tags | undefined): Tags =>
+  t === undefined
+    ? {}
+    : t.part !== undefined && t.key !== undefined && t.row !== undefined
+    ? { part: t.part, key: t.key, row: t.row }
+    : {
+      ...(t.part === undefined ? {} : { part: t.part }),
+      ...(t.key === undefined ? {} : { key: t.key }),
+      ...(t.row === undefined ? {} : { row: t.row })
+    }
 
 /** Where a label goes and how it reads: its box's top, `x` at its start (the default), middle or end. */
 export interface At {

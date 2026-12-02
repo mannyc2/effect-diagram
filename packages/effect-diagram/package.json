@@ -130,6 +130,26 @@
       "types": "./dist/types/flowchart/model.d.ts",
       "default": "./dist/types/flowchart/model.js"
     },
+    "./types/pie": {
+      "@effect-diagram/source": "./src/types/pie/index.ts",
+      "types": "./dist/types/pie/index.d.ts",
+      "default": "./dist/types/pie/index.js"
+    },
+    "./types/pie/draw": {
+      "@effect-diagram/source": "./src/types/pie/draw.ts",
+      "types": "./dist/types/pie/draw.d.ts",
+      "default": "./dist/types/pie/draw.js"
+    },
+    "./types/pie/mermaid": {
+      "@effect-diagram/source": "./src/types/pie/mermaid.ts",
+      "types": "./dist/types/pie/mermaid.d.ts",
+      "default": "./dist/types/pie/mermaid.js"
+    },
+    "./types/pie/model": {
+      "@effect-diagram/source": "./src/types/pie/model.ts",
+      "types": "./dist/types/pie/model.d.ts",
+      "default": "./dist/types/pie/model.js"
+    },
     "./fonts/geist": {
       "@effect-diagram/source": "./src/fonts/geist.ts",
       "types": "./dist/fonts/geist.d.ts",

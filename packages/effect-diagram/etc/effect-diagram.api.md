@@ -139,10 +139,10 @@ class Budget extends /*#__PURE__*/ Budget_base {
 }
 
 // @public
-const build: <M, E>(diagram: Diagram_2.Diagram<M, E>) => (model: M, options?: Diagram_2.DrawOptions & {
+const build: (scene: Scene_2.Scene, options?: {
     readonly order?: ReadonlyArray<string> | undefined;
     readonly step?: number | undefined;
-}) => Effect.Effect<Timeline, never, Text_3.TextMetrics>;
+}) => Timeline;
 
 // @public
 const builtin: Table;

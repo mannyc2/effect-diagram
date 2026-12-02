@@ -176,13 +176,18 @@ describe("Motion", () => {
     expect(tr.at(199).marks.every((m) => (m.paint?.opacity ?? 1) > 0.98)).toBe(true)
   })
 
-  it.effect("a build reveals the toy part by part in reading order, lines growing, on one layout", () =>
+  it.effect("a build reveals a drawn scene part by part in reading order, lines growing, on its one layout", () =>
     Effect.gen(function*() {
-      const tl = yield* Motion.build(Toy)(example, { step: 100 })
-      const first = tl.steps[0]
-      if (first?._tag !== "Show") throw new Error("a build shows its drawing first")
-      const scene = first.scene
+      const { scene } = yield* Diagram.draw(Toy)(example)
+      const tl = Motion.build(scene, { step: 100 })
+      expect(tl.steps[0]).toEqual({ _tag: "Show", scene })
       const parts = Scene.parts(scene).map((p) => p.part)
+      // `order` replaces reading order; a part's reveal takes 400 ms by default.
+      expect(Motion.build(scene, { order: ["x"] }).steps.slice(1)).toEqual([{
+        _tag: "Reveal",
+        parts: ["x"],
+        duration: 400
+      }])
       expect(tl.steps.slice(1).map((s) => (s._tag === "Reveal" ? s.parts : []))).toEqual(parts.map((p) => [p]))
       expect(tl.duration).toBe(parts.length * 100)
       expect(tl.at(tl.duration)).toBe(scene)

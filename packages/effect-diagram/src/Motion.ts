@@ -25,11 +25,9 @@ import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
 import * as Queue from "effect/Queue"
 import * as Stream from "effect/Stream"
-import * as Diagram from "./Diagram.ts"
 import * as Plain from "./internal/motion.ts"
 import * as Scenes from "./internal/scene.ts"
 import type * as Scene from "./Scene.ts"
-import type * as Text from "./Text.ts"
 
 /** How marks pair across two scenes; `near` pairs what is left by nearest position (R-CHAR-18). */
 export type Match = "id" | "part" | "key" | "row" | "near"
@@ -193,24 +191,16 @@ export const live = (first?: ReadonlyArray<Step>): Effect.Effect<{
   })
 
 /**
- * Reveals a model part by part in reading order (or `order`), on one layout of the whole: each part takes `step`
- * ms (default 400), lines growing from their start. Drawing measures text, so it needs `Text.TextMetrics`.
+ * Reveals a drawn scene part by part in reading order (or `order`): the scene is one layout of the whole, so nothing
+ * jumps. Each part takes `step` ms (default 400), lines growing from their start. Plain.
  */
-export const build = <M, E>(diagram: Diagram.Diagram<M, E>) =>
-(
-  model: M,
-  options?: Diagram.DrawOptions & {
-    readonly order?: ReadonlyArray<string> | undefined
-    readonly step?: number | undefined
-  }
-): Effect.Effect<Timeline, never, Text.TextMetrics> => {
-  const { order, step = 400, ...draw }: NonNullable<typeof options> = options ?? {}
-  const reveal = (part: string): Step => ({ _tag: "Reveal", parts: [part], duration: step })
-  return Effect.map(
-    Diagram.draw(diagram)(model, draw),
-    ({ scene }) =>
-      Plain.timeline([{ _tag: "Show", scene }, ...(order ?? Scenes.parts(scene).map((p) => p.part)).map(reveal)])
-  )
+export const build = (
+  scene: Scene.Scene,
+  options?: { readonly order?: ReadonlyArray<string> | undefined; readonly step?: number | undefined }
+): Timeline => {
+  const reveal = (part: string): Step => ({ _tag: "Reveal", parts: [part], duration: options?.step ?? 400 })
+  const parts = options?.order ?? Scenes.parts(scene).map((p) => p.part)
+  return Plain.timeline([{ _tag: "Show", scene }, ...parts.map(reveal)])
 }
 
 /**

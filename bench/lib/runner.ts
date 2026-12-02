@@ -5,7 +5,7 @@
  *   bun [--conditions=<source>] lib/runner.ts <spec.json>
  *   node [--conditions=<source>] [--expose-gc] lib/runner.ts <spec.json>     (hot rows on node, allocation)
  *
- * spec: { measure: "layout" | "drag" | "heap" | "elements" | "typeDraw" | "hot", probe, run (lib/context.ts RunSpec),
+ * spec: { measure: "layout" | "drag" | "heap" | "elements" | "typeDraw" | "hot" | "motion", probe, run (lib/context.ts RunSpec),
  * fixtures (dir), quick, out, op? (hot), types? (typeDraw filter), warm? (typeDraw warm rule) }. Writes one JSON
  * result to `out`. The timing loops are today's bench's, ported from research/baseline/lib/runner.ts:
  * layout = bench/run.ts `inTurn` (warm min(10, runs) calls, then `runs` timed, median with the two middles averaged),
@@ -13,7 +13,9 @@
  * drag = bench/drag.ts `time()` (upper median), then s1's p95.ts percentiles;
  * heap = bench/heap.ts `held()`; elements = bench/ui/elements.ts's counting and totals; typeDraw = the first call,
  * the early calls (the quick probe's 7 after 2 warm), the baseline's 30 after 5 warm, and the warm rule (2,000 after
- * 200); hot = r5's prof/hot.ts (median of `runs` after `warm`, fresh inputs made before timing where r5 says so).
+ * 200); hot = r5's prof/hot.ts (median of `runs` after `warm`, fresh inputs made before timing where r5 says so);
+ * motion = s4's morph-bench.ts (research/spikes/s4-charts-morph) on flowchart morphs: the fixture re-formed and
+ * edited, and graphs.json's 20-node graph re-formed (73 marks or so, the size of s4's chart morphs).
  */
 import * as fs from "node:fs"
 import * as path from "node:path"
@@ -21,7 +23,7 @@ import type { Corpus, Graph, HotOp, Shown, Wraps } from "../probe.ts"
 import { makeContext, probeOf, type RunSpec } from "./context.ts"
 
 interface Spec {
-  readonly measure: "layout" | "drag" | "heap" | "elements" | "typeDraw" | "hot"
+  readonly measure: "layout" | "drag" | "heap" | "elements" | "typeDraw" | "hot" | "motion"
   readonly probe: string
   readonly run: RunSpec
   readonly fixtures: string
@@ -93,6 +95,23 @@ type RandomGraph = { readonly nodes: number; readonly groups: number; readonly d
 const LAYOUT_RUNS: Readonly<Record<string, number>> = { 8: 200, 20: 120, 50: 60, 100: 30, 200: 20 }
 const STRESS_RUNS = 3
 const TYPE_RUNS = { warm: 5, runs: 30 }
+/** s4's morph bench: the transition made 30 times (the median: setup), then passes of 120 frames over 600 ms. */
+const MORPH = { duration: 600, frames: 120, setups: 30, warm: 5, passes: 15 }
+const QUICK_MORPH = { duration: 600, frames: 120, setups: 10, warm: 2, passes: 5 }
+
+/** A graphs.json graph as Mermaid flowchart text: each group a subgraph holding its nodes and its child groups. */
+const mermaidOf = (graph: Graph): string => {
+  const inside = (parent: string | undefined, indent: string): Array<string> => [
+    ...(graph.groups ?? []).filter((g) => g.group === parent).flatMap((g) => [
+      `${indent}subgraph ${g.id}[${g.label ?? g.id}]`,
+      ...inside(g.id, `${indent}  `),
+      `${indent}end`
+    ]),
+    ...graph.nodes.filter((n) => n.group === parent).map((n) => `${indent}${n.id}[${n.label}]`)
+  ]
+  const edges = graph.edges.map((e) => `  ${e.from} -->${e.label === undefined ? "" : `|${e.label}|`} ${e.to}`)
+  return ["flowchart TB", ...inside(undefined, "  "), ...edges].join("\n")
+}
 const QUICK_TYPE_RUNS = { warm: 2, runs: 7 }
 
 const timedLoad = async <A>(load: () => Promise<A>): Promise<{ value: A; ms: number }> => {
@@ -585,6 +604,64 @@ const measures = {
       ...(spec.alloc ? { alloc: await allocated(op, plan.fresh) } : {}),
       note: probe.notes?.hot
     }
+  },
+
+  /**
+   * BUDGETS `motion`: per case, the setup (the median of the transition made `setups` times), then `warm` and
+   * `passes` timed passes of `frames` frames spread over the duration, each pass's mean frame time, and the median of
+   * the passes: the frame alone, then written as SVG.
+   */
+  motion: async () => {
+    const probe = probeOf(await import(spec.probe))
+    if (probe.motion === undefined) return { status: "unsupported" }
+    const { value: morph, ms: loadMs } = await timedLoad(() => probe.motion!(ctx))
+    const types = fixture("types.json").types as ReadonlyArray<{ name: string; fixture: { mermaid: string } }>
+    const flowchart = types.find((t) => t.name === "flowchart")!.fixture.mermaid
+    const edited = flowchart.replace("  Orders --> DB", "  Orders --> Queue[Message queue]\n  Queue --> DB")
+    if (edited === flowchart) throw new Error("the flowchart fixture has no `Orders --> DB` line to edit")
+    const random = fixture("graphs.json").random as ReadonlyArray<RandomGraph>
+    const twenty = mermaidOf(random.find((g) => g.nodes === 20)!.diagram)
+    const cases = [
+      { name: "flowchart fixture, wide to rail (1440 to 390 px)", from: [flowchart, 1440], to: [flowchart, 390] },
+      { name: "flowchart fixture at 768 px, a queue put before DB", from: [flowchart, 768], to: [edited, 768] },
+      { name: "graphs.json's 20-node graph, wide to rail (1440 to 390 px)", from: [twenty, 1440], to: [twenty, 390] }
+    ] as const
+    const plan = spec.quick ? QUICK_MORPH : MORPH
+    const rows = cases.map((c) => {
+      const m = morph({ mermaid: c.from[0], width: c.from[1] }, { mermaid: c.to[0], width: c.to[1] })
+      const setup = Array.from({ length: plan.setups }, () => {
+        const started = performance.now()
+        m.make(plan.duration)
+        return performance.now() - started
+      })
+      const at = m.make(plan.duration)
+      const times = Array.from({ length: plan.frames }, (_, i) => ((i + 0.5) * plan.duration) / plan.frames)
+      const pass = (write: boolean): number => {
+        let sink = 0
+        const started = performance.now()
+        for (const t of times) sink += write ? m.write(at(t)).length : m.marks(at(t))
+        const ms = (performance.now() - started) / plan.frames
+        if (sink === 0) throw new Error("the morph drew no frames")
+        return ms
+      }
+      const passes = (write: boolean): Array<number> => {
+        for (let i = 0; i < plan.warm; i++) pass(write)
+        return Array.from({ length: plan.passes }, () => pass(write))
+      }
+      const [alone, written] = [passes(false), passes(true)]
+      const mid = at(plan.duration / 2)
+      return {
+        case: c.name,
+        marks: { from: m.marks(at(0)), to: m.marks(at(plan.duration)), mid: m.marks(mid) },
+        setupMs: median(setup),
+        atMs: median(alone),
+        atSpreadMs: spread(alone),
+        withWriteMs: median(written),
+        withWriteSpreadMs: spread(written),
+        svgBytesMid: m.write(mid).length
+      }
+    })
+    return { status: "ok", loadMs, ...plan, rows, note: probe.notes?.motion }
   }
 } as const
 

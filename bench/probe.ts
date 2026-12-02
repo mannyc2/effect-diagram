@@ -265,6 +265,24 @@ export type DrawAt = (
   options: { readonly width?: number; readonly scheme?: "light" | "dark" | "auto" }
 ) => Drawn | undefined
 
+/**
+ * 14. motion: BUDGETS `motion`, s4's morph bench. Given two Mermaid texts and the widths to draw them at, the probe
+ * draws both (untimed) and returns the morph between the drawings. Public entries only.
+ */
+export interface Morph {
+  /** The transition over `duration` ms, as its frame at a time (the runner times this call: the setup a page pays). */
+  readonly make: (duration: number) => (t: number) => unknown
+  /** A frame written as SVG. */
+  readonly write: (frame: unknown) => string
+  /** Marks in a frame, for the report. */
+  readonly marks: (frame: unknown) => number
+}
+
+export type Motion = (
+  from: { readonly mermaid: string; readonly width: number },
+  to: { readonly mermaid: string; readonly width: number }
+) => Morph
+
 export interface Probe {
   /** A short name for the reports. */
   readonly name: string
@@ -279,4 +297,5 @@ export interface Probe {
   readonly firstBoard?: Loader<First>
   readonly hot?: Loader<Hot>
   readonly drawAt?: Loader<DrawAt>
+  readonly motion?: Loader<Motion>
 }

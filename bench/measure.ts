@@ -40,13 +40,14 @@ const ALL = [
   "firstDraw",
   "firstBoard",
   "hot",
+  "motion",
   "tests",
   "ready"
 ] as const
 type MeasureName = (typeof ALL)[number]
 const GROUPS: Record<string, ReadonlyArray<MeasureName>> = {
   generic: ["loc", "examples", "exports", "bytes", "tests", "ready"],
-  probe: ["layout", "drag", "typeDraw", "elements", "heap", "firstDraw", "firstBoard", "hot"]
+  probe: ["layout", "drag", "typeDraw", "elements", "heap", "firstDraw", "firstBoard", "hot", "motion"]
 }
 const HOT_PATHS = ["check", "draw", "paint", "textWraps", "boardFirstHtml", "parse"] as const
 
@@ -1027,7 +1028,7 @@ const conditionFlags = (
 
 let probeRuns = 0
 const runProbeMeasure = async (
-  measure: "layout" | "drag" | "typeDraw" | "elements" | "heap" | "hot",
+  measure: "layout" | "drag" | "typeDraw" | "elements" | "heap" | "hot" | "motion",
   extra: { readonly op?: string; readonly runtime?: "bun" | "node"; readonly alloc?: boolean } = {}
 ) => {
   if (probeFile === undefined) {
@@ -1288,6 +1289,7 @@ const MEASURES: Record<MeasureName, () => Promise<any>> = {
   firstDraw: () => measureFirst("firstDraw"),
   firstBoard: () => measureFirst("firstBoard"),
   hot: measureHot,
+  motion: () => runProbeMeasure("motion"),
   tests: measureTests,
   ready: measureReady
 }

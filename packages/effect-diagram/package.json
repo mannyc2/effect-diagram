@@ -70,6 +70,11 @@
       "types": "./dist/Mermaid.d.ts",
       "default": "./dist/Mermaid.js"
     },
+    "./Motion": {
+      "@effect-diagram/source": "./src/Motion.ts",
+      "types": "./dist/Motion.d.ts",
+      "default": "./dist/Motion.js"
+    },
     "./Part": {
       "@effect-diagram/source": "./src/Part.ts",
       "types": "./dist/Part.d.ts",

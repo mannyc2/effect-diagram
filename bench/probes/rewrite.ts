@@ -17,9 +17,24 @@
  *   drag        Drag.probe and Drag.preview on the hundred-node flowchart, after Diagram.draw
  *   elements    BoardView rendered on the server, as the board ships
  *   heap        not ported until step 10's board exists (its three workloads need Board.make's session)
+ *   motion      BUDGETS `motion`: both drawings by typeDraw's path at their widths (untimed), Motion.between (the
+ *               setup), then Transition.at(t) per frame, alone and with Svg.write
  * Fixture conversion (plain JSON to the rewrite's Flowchart model) happens in the loader or the prepare step.
  */
-import type { Context, Corpus, DragSubject, Elements, First, Graph, Hot, HotOp, Part, Probe, Wraps } from "../probe.ts"
+import type {
+  Context,
+  Corpus,
+  DragSubject,
+  Elements,
+  First,
+  Graph,
+  Hot,
+  HotOp,
+  Motion,
+  Part,
+  Probe,
+  Wraps
+} from "../probe.ts"
 
 // The rewrite's modules are reached by computed paths, so they are typed loosely here: the probe is an adapter.
 type Any = any
@@ -183,7 +198,9 @@ const probe: Probe = {
     firstBoard:
       "imports effect, effect/ui/html (Effect UI), effect-diagram/Board and effect-diagram/ui; Board.make, then the server render of BoardView",
     hot:
-      "r5's paths on the new API: Mermaid.read with every codec, Diagram.check, Diagram.draw by Effect.runSync, Svg.write, Text.layerBuiltin's Measure over wraps.json, the 200-node board's server render"
+      "r5's paths on the new API: Mermaid.read with every codec, Diagram.check, Diagram.draw by Effect.runSync, Svg.write, Text.layerBuiltin's Measure over wraps.json, the 200-node board's server render",
+    motion:
+      "both texts read and drawn as typeDraw does (untimed), Motion.between(from, to, { duration }) as the setup, then Transition.at(t) per frame, alone and with Svg.write; public entries only"
   },
 
   layout: async (ctx) => {
@@ -357,6 +374,20 @@ const probe: Probe = {
     }
   },
 
+  motion: async (ctx): Promise<Motion> => {
+    needs(ctx, "./Motion")
+    const Motion = await import(ctx.entry("./Motion"))
+    const p = await pipeline(ctx, ["flowchart"])
+    return (from, to) => {
+      const a = drawText(p, from.mermaid, { width: from.width }).drawn.scene
+      const b = drawText(p, to.mermaid, { width: to.width }).drawn.scene
+      return {
+        make: (duration) => Motion.between(a, b, { duration }).at,
+        write: (frame) => p.Svg.write(frame),
+        marks: (frame: Any) => frame.marks.length
+      }
+    }
+  },
   elements: async (ctx): Promise<Elements> => {
     needs(ctx, "./Board", "./types/flowchart", "./types/flowchart/mermaid", "./Mermaid", "./Diagram", "./Svg")
     const first = await probe.firstBoard!(ctx)

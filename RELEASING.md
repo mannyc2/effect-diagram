@@ -1,8 +1,8 @@
 # Releasing
 
-`effect-diagram` is released by `.github/workflows/publish.yml`. The workflow runs on a `v<version>` tag that is on
-`main`. It runs `bun run ready`, packs the package, checks the archive in a clean project
-(`scripts/check-packed.sh`), and publishes the archive it checked through npm trusted publishing. There's no npm token,
+`effect-diagram` (the workspace's `packages/effect-diagram`) is released by `.github/workflows/publish.yml`. The
+workflow runs on a `v<version>` tag that is on `main`. It runs `bun run ready`, packs the package with `bun pm pack`,
+checks the archive in a clean project (`bun bench/gates/packed.ts --tarball <archive>`), and publishes the archive it checked through npm trusted publishing. There's no npm token,
 and npm signs the release's provenance. CI never publishes, and preparing or testing a release doesn't authorize
 publishing, tagging or changing account settings.
 
@@ -14,8 +14,8 @@ that will own the package. It's the archive `bun run check-packed` checked:
 ```sh
 bun install --frozen-lockfile
 bun run ready
-npm pack
-bash scripts/check-packed.sh .
+(cd packages/effect-diagram && bun pm pack --destination ../..)
+bun bench/gates/packed.ts --tarball effect-diagram-0.1.0-beta.0.tgz
 npm publish effect-diagram-0.1.0-beta.0.tgz --tag beta
 ```
 

@@ -1,12 +1,13 @@
-# One job for every pull request and every push to main: typecheck, lint, test, the command's check over the
-# examples, the byte and heap budgets, the board's elements, and the build; then the packed check, which installs
-# the packed package in a clean consumer as npm would. Nothing here publishes.
+# Every pull request and every push to main or rewrite: `bun run ready` on Effect 4.1.7 (types, lint, tests, laws,
+# the removed paths, lines, bytes, PURE marks, the API report and check-packed); the same package against Effect's
+# main branch, pinned through pkg.pr.new (bench/effect-main.ts); and r11's render audit in Chrome (width and looks;
+# it reports unsupported until a type draws). Nothing here publishes.
 name: CI
 
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, rewrite]
 
 permissions:
   contents: read
@@ -23,6 +24,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # Node hosts vitest (DECISIONS 10, the lead's default).
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .node-version
@@ -31,4 +33,39 @@ jobs:
           bun-version: "1.4.2"
       - run: bun install --frozen-lockfile
       - run: bun run ready
-      - run: bun run check-packed
+
+  effect-main:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: "1.4.2"
+      - run: bun install --frozen-lockfile
+      # Swaps effect and @effect/vitest for the pinned main commit, reports the peer range, runs the Effect stages.
+      - run: bun bench/effect-main.ts --in-place
+
+  chrome:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: "1.4.2"
+      - run: bun install --frozen-lockfile
+      # The runner image's Google Chrome; the audit draws the flowchart corpus at 390, 768 and 1440 px.
+      - run: bun run audit --corpus flowchart --chrome /usr/bin/google-chrome --out bench/runs/audit
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: audit
+          path: bench/runs/audit/audit.json
+          if-no-files-found: ignore

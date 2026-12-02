@@ -104,7 +104,13 @@ if (!argv.includes("--skip-draw")) {
     })
     const probe = probeOf(await import(probeFile))
     if (probe.drawAt === undefined) throw new Error(`${probeFile} has no drawAt`)
-    const drawAt = await probe.drawAt(ctx)
+    const drawAt = await probe.drawAt(ctx).catch((error: unknown) => {
+      if (error instanceof Error && error.name === "Unsupported") {
+        console.log(`audit: unsupported, nothing to draw yet (${error.message})`)
+        process.exit(0)
+      }
+      throw error
+    })
     for (const name of names) {
       const text = fs.readFileSync(path.join(inputsDir, `${name}.mmd`), "utf8")
       for (const [variant, width] of VARIANTS) {

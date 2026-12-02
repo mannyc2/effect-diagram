@@ -1,5 +1,6 @@
-# Publishes effect-diagram to npm with provenance, through npm trusted publishing. Dispatch it on a v<version> tag
-# that is on main; RELEASING.md has the steps. A dry run, the default, never reaches the npm environment.
+# Publishes effect-diagram (packages/effect-diagram) to npm with provenance, through npm trusted publishing. Dispatch
+# it on a v<version> tag that is on main; RELEASING.md has the steps. A dry run, the default, never reaches the npm
+# environment.
 name: Publish
 
 on:
@@ -34,10 +35,10 @@ jobs:
           set -euo pipefail
           test "$GITHUB_REF_TYPE" = tag || { echo "Dispatch this on a version tag, not a branch." >&2; exit 1; }
           git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "$GITHUB_REF_NAME is not on main." >&2; exit 1; }
-          version="$(jq -r .version package.json)"
-          test "$GITHUB_REF_NAME" = "v$version" || { echo "package.json is at $version, not $GITHUB_REF_NAME." >&2; exit 1; }
+          version="$(jq -r .version packages/effect-diagram/package.json)"
+          test "$GITHUB_REF_NAME" = "v$version" || { echo "packages/effect-diagram/package.json is at $version, not $GITHUB_REF_NAME." >&2; exit 1; }
           # npm refuses provenance for a package whose repository is not the one publishing it.
-          repository="$(jq -r .repository.url package.json)"
+          repository="$(jq -r .repository.url packages/effect-diagram/package.json)"
           test "$repository" = "git+https://github.com/$GITHUB_REPOSITORY.git" || { echo "package.json names $repository as its repository." >&2; exit 1; }
           # A prerelease goes to its own dist-tag, never to latest.
           if [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+-(alpha|beta|rc)\.[0-9]+$ ]]; then dist_tag="${BASH_REMATCH[1]}"
@@ -55,14 +56,15 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run ready
       - name: Pack
+        working-directory: packages/effect-diagram
         run: |
           set -euo pipefail
           mkdir "$RUNNER_TEMP/packages"
-          npm pack --pack-destination "$RUNNER_TEMP/packages"
+          bun pm pack --destination "$RUNNER_TEMP/packages"
       - name: Check the archive in a clean consumer
         env:
           TMPDIR: ${{ runner.temp }}
-        run: bash scripts/check-packed.sh "$RUNNER_TEMP/packages"
+        run: bun bench/gates/packed.ts --tarball "$RUNNER_TEMP/packages/effect-diagram-${GITHUB_REF_NAME#v}.tgz"
       - name: npm publish --dry-run
         env:
           DIST_TAG: ${{ steps.tag.outputs.dist-tag }}

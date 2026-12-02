@@ -1,7 +1,7 @@
 /**
  * check-packed: the package as npm will ship it, used by a consumer (today's scripts/check-packed.sh, on bun).
  *
- *   bun bench/gates/packed.ts [--local] [--keep]
+ *   bun bench/gates/packed.ts [--local] [--keep] [--tarball <file.tgz>]
  *
  * 1. `bun pm pack` (its prepack builds dist/) and the tarball's file list against packages/<name>/etc/files.txt
  *    (`--local` rewrites the list after an intended change).
@@ -18,6 +18,10 @@ import { entries, finish, packages, ROOT } from "../lib/workspace.ts"
 
 const local = process.argv.includes("--local")
 const keep = process.argv.includes("--keep")
+// --tarball <file>: check that archive (the one a release will publish) instead of packing one.
+const given = process.argv.includes("--tarball")
+  ? path.resolve(process.argv[process.argv.indexOf("--tarball") + 1]!)
+  : undefined
 const failures: Array<string> = []
 const notes: Array<string> = []
 const run = (cmd: ReadonlyArray<string>, cwd: string) => {
@@ -32,7 +36,9 @@ for (const pkg of packages().filter((p) => p.json.private !== true)) {
   const work = fs.mkdtempSync(path.join(os.tmpdir(), "ed-packed-"))
   try {
     // 1. The tarball and its file list.
-    const packed = run([process.execPath, "pm", "pack", "--destination", work, "--quiet"], pkg.dir)
+    const packed = given !== undefined
+      ? { code: 0, text: given }
+      : run([process.execPath, "pm", "pack", "--destination", work, "--quiet"], pkg.dir)
     const tarball = packed.text.split("\n").map((line) => line.trim()).filter((line) => line.endsWith(".tgz")).pop()
     if (packed.code !== 0 || tarball === undefined) {
       failures.push(`${pkg.name}: bun pm pack failed\n${packed.text}`)

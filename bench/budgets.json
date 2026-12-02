@@ -286,8 +286,10 @@
   },
   "effectBundledFromMermaid": {
    "note": "What bundling Effect adds to a page that reads Mermaid text (Effect inside minus outside): the Schema for the reader's check and its parsers.",
-   "budget": 37700,
+   "budget": 45900,
    "kind": "measured",
+   "measured": 45814,
+   "raised": "FRICTION.md, 2026-12-02: effectBundledFromMermaid, 37,700 -> 45,900 (step 7: the flowchart page through Diagram.draw at 97889ecc, 45,814 by bytes.ts, rounded up to 100 B; 39,397 of it through drawSync at d83ad0c7, from step 6's Mermaid core and Diagram.fields' look: and layout:; the rest Diagram.draw's runtime, U-effect-only)",
    "from": "sequence 89,457 - 55,663 = 33,794 B and flowchart 92,993 - 59,020 = 33,973 B (s2 bytes.json; 52 Effect modules, 12 of them Schema); flowchart 92,461 - 58,383 = 34,078 B and gantt 79,257 - 45,528 = 33,729 B (s3 RESULTS:49-51); charts 83,169 - 48,977 = 34,192 B (s4 RESULTS:60). Budget: the largest, 34,192, plus 10%"
   },
   "entries": {
@@ -397,9 +399,10 @@
     "file": "src/Part.ts"
    },
    "./Patch": {
-    "budget": 6800,
+    "budget": 6900,
     "kind": "measured",
-    "measured": 6149,
+    "measured": 6835,
+    "raised": "FRICTION.md, 2026-12-02: bytes ./Patch, 6,800 -> 6,900 (step 7 at 4dc63ea0: 6,835 by bytes.ts, rounded up to 100 B; Patch writes an object's undefined values absent, for laws(Flowchart)'s patchInverse)",
     "from": "s0-core 6,040, s3-gantt 6,149, s2-sequence 6,107, s4-charts-morph 6,040, s1-board-drag 4,920 (at 89f5479e)",
     "headroom": 0.1,
     "file": "src/Patch.ts"
@@ -632,6 +635,22 @@
     "from": "s0-core 43,755, s3-gantt 39,300, s2-sequence 39,311, s4-charts-morph 39,330, s1-board-drag 27,148 (at 89f5479e)",
     "headroom": 0.15,
     "file": "src/types/flowchart/draw.ts"
+   },
+   "./types/flowchart/mermaid": {
+    "file": "src/types/flowchart/mermaid.ts",
+    "budget": 52700,
+    "kind": "estimated",
+    "measured": 48059,
+    "measuredAt": "step 7, bun bench/gates/bytes.ts at 6bcf993b: the lower of the ceiling and 48,059 plus 10% (52,900) is the ceiling",
+    "basis": "family graphs: the largest spiked /mermaid entry among flowchart, gantt, pie, sequence, xychart, plus 10% (the grid family's row); a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/flowchart/model": {
+    "file": "src/types/flowchart/model.ts",
+    "budget": 3500,
+    "kind": "estimated",
+    "measured": 3131,
+    "measuredAt": "step 7, bun bench/gates/bytes.ts at 6bcf993b: the lower of the ceiling (18,500) and 3,131 plus 10% is 3,500",
+    "basis": "family graphs: the largest spiked /model entry among flowchart, gantt, pie, sequence, xychart, plus 10% (the grid family's row); a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/gantt": {
     "budget": 33100,

@@ -27,7 +27,8 @@ A change to the declared API (research/synthesis/api, plan/API.md) that a lane n
 ```
 
 Budgets risen: bytes `./Mermaid` and `./Data` (step 6); bytes `./Scene` and `.` (step 3); bytes `effectBundled`
-(U-effect-only, step 5).
+(U-effect-only, step 5); bytes `./Patch` and `effectBundledFromMermaid` (step 7, the latter U-effect-only's above
+39,400).
 
 ## 2026-12-02: effect-diagram-ui → effect-diagram/ui, the views join the package
 
@@ -129,6 +130,9 @@ Budgets risen: bytes `./Mermaid` and `./Data` (step 6); bytes `./Scene` and `.` 
 - Win it back: internal/check.ts, the larger share: step 2's stack weighs 641 B more under Mermaid than s2's did; the
   next lane to touch check.ts (step 7, with the types' codes) should weigh what `inspect` loads that s2's `check`
   did not. In Mermaid.ts, the front matter and directive handling is the next place to look.
+- Step 7, a86e0fcc: `write` keeps a grammar's own `layout:` and `look:` (one condition; the `Grammar.writeFront`
+  entry). 9,366 B by `bun bench/gates/bytes.ts` at 97889ecc (load 1.52), against 9,358 on rewrite at 30c7c013
+  (load 2.05), +8 B. Step 7 left check.ts alone (the types' codes did not need it) and won nothing back.
 
 ## 2026-12-02: bytes ./Data, 5,600 -> 8,100
 
@@ -222,6 +226,11 @@ Budgets risen: bytes `./Mermaid` and `./Data` (step 6); bytes `./Scene` and `.` 
   prefixes); let `bounds` and `lint` reuse `flat`'s boxes without the outline code where a mark is a plain box. A
   page pays only what it calls: the scene page (Scene.empty, overlay, repaint, Svg.write) holds 592 B of
   internal/scene.ts.
+- Step 7, e84aaa6c, b9aeabcd and d83ad0c7, for typeDraw's early calls: a box-shaped mark gives `bounds`, the lint's
+  grid and its overlap test its box without flattening; `flatten` and `boxOf` allocate nothing per point; `line` is
+  exported for the graph kit. 8,851 B by `bun bench/gates/bytes.ts` at 97889ecc (load 1.52), against 8,676 on
+  rewrite at 30c7c013 (load 2.05), +175 B. The box path sits beside the outline code, which `bounds` still calls for
+  paths and ellipses, so nothing was won back.
 
 ## 2026-12-02: Svg module doc, a token's rule without a fallback colour
 
@@ -271,6 +280,9 @@ Budgets risen: bytes `./Mermaid` and `./Data` (step 6); bytes `./Scene` and `.` 
 - Smaller changes tried: the cuts in the `./Scene` entry; the barrel has no code of its own to cut.
 - Win it back: whatever wins back `./Scene`, `./Data` or `./Mermaid` wins it here. The barrel is for documentation
   and quick scripts (src/index.ts); pages import by path and are held by their own rows.
+- Step 7: 78,311 B by `bun bench/gates/bytes.ts` at 97889ecc (load 1.52), against 77,689 on rewrite at 30c7c013
+  (load 2.05), +622 B: `Diagram.fields` (declared), the seven outlines in internal/look.ts, and the ./Scene, ./Patch
+  and ./Mermaid lines in their entries (+175, +45, +8); the flowchart modules are not in the barrel.
 
 ## 2026-12-02: Diagram.drawSync, Kernel.runSync, Testing.fixedMeasure, Text.measure and DrawOptions.engines leave
 
@@ -582,3 +594,121 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   with nothing provided, saving the Layer machinery (about 3,700 B) and the provide call. It is an API change, so
   it is left to the lead. The flowchart, gantt, sequence, pie and xychart draw-only pages re-measure this row when
   they draw through `Diagram.draw`.
+- Step 7, 97889ecc (rewrite merged into lane/7-flowchart): the flowchart draw-only page adds 17,593 B with Effect
+  inside, 0 Schema modules, by `bun bench/gates/bytes.ts` (load 1.52), so the row holds. Before the fix it added
+  34,091 with 12 (0cf8f343, load 2.05). Nothing to win back in the type: its drawing and the graph kit import no
+  Effect; the page's Effect is the runtime, the spans and the layer above.
+
+## 2026-12-02: Flowchart.Shape, the seven shapes Mermaid draws beyond its table (47 -> 54)
+
+- Step and commit: 7, a86e0fcc
+- Why: PLAN step 7 asks for the parity work s0 did not start, seven shapes among it (s0 RESULTS 6.1). Mermaid
+  draws folder, bucket, console, browser, person, bang and cloud though its documented table omits them, so the
+  declared 47 literals refuse models the reader builds from such texts (test/Flowchart.test.ts, "reads shapes by
+  bracket, by name and by alias, and the seven beyond Mermaid's table"). Their outlines are seven entries in the
+  look's shape table (internal/look.ts), data and not declarations. Node, Edge, Group, Model and Flowchart are each
+  built inside one `/*#__PURE__*/ (() => ...)()`, since `/*#__PURE__*/ Schema.Struct(...).annotate(...)` marks only
+  the first call (the pure gate); no name or type changes.
+- Declaration diff:
+
+  ```diff
+   // types/flowchart/model.ts, module doc
+  - * holds what the corpus writes (s0): 47 shapes, edges that end at a node or a group, `~~~` lines, tails and lengths.
+  + * holds 54 shapes, edges that end at a node or a group, `~~~` lines, tails and lengths.
+
+   // types/flowchart/model.ts
+  -/** The ten shapes the look draws by name, then Mermaid's short names; the reader maps Mermaid's aliases onto them. */
+  +/**
+  + * The ten shapes the look draws by name, then Mermaid's short names, then the seven Mermaid draws that are not in
+  + * its documented table (folder to cloud); the reader maps Mermaid's aliases onto them.
+  + */
+   export const Shape = /*#__PURE__*/ Schema.Literals([
+     ...
+  -  "cross-circ", "tag-doc", "tag-rect", "datastore"
+  +  "cross-circ", "tag-doc", "tag-rect", "datastore", "folder", "bucket", "console", "browser", "person", "bang", "cloud"
+   ])
+  ```
+
+- API.md: the lead applies the diff at merge (research/synthesis/api/types/flowchart/model.ts), then regenerates with
+  `python3 -I research/tools/api_md.py research/synthesis plan/API.md`.
+
+## 2026-12-02: Grammar.writeFront and Mermaid.write, a grammar's own `layout:` and `look:` are kept
+
+- Step and commit: 7, a86e0fcc
+- Why: flowchart's writer puts the direction in the header, subgraph directions as `direction` lines and styles as
+  `classDef`, `class`, `style` and `linkStyle` lines, so the model's whole `layout:` and `look:` in front matter
+  would state each of those rules twice, and the text read back would hold them twice. Its `writeFront` returns only
+  what its lines do not carry, and `Mermaid.write` wrote the model's own over it. Now `Mermaid.write` adds the
+  model's `layout:` and `look:` only when `writeFront` returned no such key (test/Flowchart.test.ts, "writes what it
+  reads and reads it back equal"; the corpus law reads back equal 116 of 116).
+- Declaration diff:
+
+  ```diff
+   // Grammar.ts, Grammar
+  -  /** The inverse of `readFront`: the front matter to write, nested; `Mermaid.write` adds `layout:` and `look:`. */
+  +  /**
+  +   * The inverse of `readFront`: the front matter to write, nested. `Mermaid.write` adds `layout:` and `look:` unless
+  +   * this returns them itself: what its lines do not carry (a direction in the header, a style as a `style` line).
+  +   */
+     readonly writeFront?: ((model: M) => Readonly<Record<string, unknown>>) | undefined
+  ```
+
+  The implementation, in Mermaid.ts's `write`:
+
+  ```diff
+  -    for (const k of ["layout", "look"]) if (own[k] !== undefined) front[k] = own[k]
+  +    for (const k of ["layout", "look"]) if (own[k] !== undefined && !(k in front)) front[k] = own[k]
+  ```
+
+- API.md: the lead applies the diff at merge (research/synthesis/api/Grammar.ts), then regenerates with
+  `python3 -I research/tools/api_md.py research/synthesis plan/API.md`.
+
+## 2026-12-02: bytes ./Patch, 6,800 -> 6,900
+
+- Step and commit: 7, 4dc63ea0 (Patch.ts); the row in the commit that adds this line
+- Measurement: 6,835 B gzip, by `bun bench/gates/bytes.ts` (load 2.05); 6,788 with step 6's Patch.ts in today's tree
+  (the same command, Patch.ts from 6039af7d put back for the run)
+- Cause: `laws(Flowchart)`'s patchInverse. Flowchart is the first type whose model holds `look:` (`Diagram.fields`,
+  `Look.override`), whose fields are `Schema.optional`, so the declared `Override` allows an undefined value, and
+  `metrics.maxWidth`'s values are `UndefinedOr` outright. Arbitrary models carry `key: undefined`; `Patch.diff` put
+  them in op values through `Keys.toJson`, which passes an object with undefined values as JSON, and the patch's
+  own Schema (`Schema.Json`) refuses them. Patch.ts now writes a value as JSON text carries it, an object's undefined
+  values absent: 7 lines, 47 B gzip.
+- Smaller changes tried: a JSON text round trip (refused by effect-tsgo's globalJson rule); dropping undefined
+  values in `Keys.toJson` itself, so check.ts's fix values gain too (./Patch 6,813 and ./Mermaid 9,402 of 9,400: two
+  rows over instead of one); `Schema.optionalKey` in `Look.override` (a change to the declared `Override` type, and
+  `maxWidth` declares its undefined values; not taken).
+- Win it back: internal/check.ts is most of ./Patch (Patch imports it for `apply`'s re-check), as under `./Mermaid`;
+  a lane that makes `Look.override`'s fields `optionalKey` lets Patch.ts drop `json` and its 47 B.
+
+## 2026-12-02: bytes effectBundledFromMermaid, 37,700 -> 45,900 (39,400 before U-effect-only)
+
+- Step and commit: 7, 277cf3f7 (the page through drawSync), 0cf8f343 (through `Diagram.draw`), 97889ecc (rewrite
+  merged, with the effect-only lane's fix); the row to 39,400 in 54e20bc0, to 45,900 in the commit that adds this
+  line
+- Measurement: through drawSync, Effect inside adds 39,356 B gzip at 277cf3f7 and 39,397 at d83ad0c7, by
+  `bun bench/gates/bytes.ts` (load 2.68 and 2.05); the first page to weigh this row. Through `Diagram.draw` under
+  `Text.layerBuiltin` (U-effect-only), 45,841 at 0cf8f343 and 45,814 at 97889ecc, the same command (load 2.05 and
+  1.52).
+- Cause, before the ruling (1,656 B over the row at 277cf3f7, 1,697 at d83ad0c7), weighed as bytes.ts weighs a
+  page (Effect inside less outside) by `bun inside.ts <fixture>` with the scratch fixtures in
+  /private/tmp/claude-501/-Users-cjpher-Documents-effect-diagram/3ac98837-bea6-4086-bc6f-dac56a85d932/scratchpad/lane7/fixtures:
+  - step 6's Mermaid core alone is over the row: the toy grammar (test/toy-mermaid.ts) read and drawn the same way,
+    no flowchart code, adds 38,550 B (850 over);
+  - `Diagram.fields`' `look:` and `layout:`, which every built-in model declares and the toy model lacks: the page
+    with the flowchart Model's fields written as title and description alone adds 38,599 (798 B less); they bring
+    the Schema.js and SchemaAST.js paths for Record, Tuple, Union and mapped fields (+1,701 and +1,034 B minified,
+    effect/Struct.js +136, by `bun effect-diff.ts toy-mermaid-page.ts flowchart-mermaid-sync.ts`);
+  - the flowchart Model's own Schemas: 49 B.
+- Cause of the rise, U-effect-only: `Diagram.draw`'s runtime, 45,814 against d83ad0c7's 39,397 through drawSync
+  (+6,417 B; +6,444 side by side before the merge); by minified bytes
+  (`bun effect-diff.ts flowchart-mermaid-sync.ts flowchart-mermaid-draw.ts`) internal/effect.js +7,836,
+  Duration.js 5,245, Layer.js 1,653, Tracer.js 1,224, encoding/Hex.js 1,050, Context.js +933, Deferred.js 497,
+  internal/tracer.js 441, Order.js 302.
+- Smaller changes tried: none in the core, step 6's; the declared fields stay. The row is 45,814 rounded up to
+  100 B, as ./Mermaid and ./Patch were raised; the part over 39,400 is U-effect-only's. The effect-only lane's fix
+  took 27 B off this page: the Schema it kept off the draw path is here anyway, for `Mermaid.read`.
+- Win it back: Mermaid's front matter loads encoding/Yaml (28,288 B minified) on every from-Mermaid page; a page
+  whose texts have no front matter needs none of it. internal/patch.ts brings JsonPatch and Base64 (4,154 B
+  minified) through Problem.ts and check.ts. On the draw path, Duration, Tracer and Hex come with the spans and the
+  kernel's yields.

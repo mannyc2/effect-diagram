@@ -41,6 +41,14 @@ const encode = <M, E>(diagram: Diagram.Diagram<M, E>, model: M): unknown => {
   return Result.isSuccess(r) ? r.success : model
 }
 
+/** A value as JSON text carries it: an object's undefined values are absent keys (a look override's unset fields). */
+const json = (u: unknown): Schema.Json =>
+  Array.isArray(u)
+    ? u.map(json)
+    : Keys.isRec(u)
+    ? Object.fromEntries(Object.entries(u).flatMap(([k, v]) => (v === undefined ? [] : [[k, json(v)]])))
+    : Keys.toJson(u)
+
 const collsOf = <M, E>(diagram: Diagram.Diagram<M, E>) => Keys.collsOf(Part.catalog(diagram))
 
 type Checked<A> = Result.Result<A, Problem.DiagramError>
@@ -97,9 +105,9 @@ const fields = (base: Keys.Path, a: Keys.Rec, b: Keys.Rec, w: Writer): void => {
   for (const k of has) {
     const was = a[k]
     const now = b[k]
-    if (!had.has(k)) w.push({ op: "add", path: [...base, k], value: Keys.toJson(now) })
+    if (!had.has(k)) w.push({ op: "add", path: [...base, k], value: json(now) })
     else if (Keys.isRec(was) && Keys.isRec(now)) fields([...base, k], was, now, w)
-    else if (!Keys.same(was, now)) w.push({ op: "replace", path: [...base, k], value: Keys.toJson(now) })
+    else if (!Keys.same(was, now)) w.push({ op: "replace", path: [...base, k], value: json(now) })
   }
 }
 
@@ -108,7 +116,7 @@ const between = (colls: ReadonlyArray<Keys.Coll>, a: unknown, b: unknown): Patch
   if (!Keys.isRec(a) || !Keys.isRec(b)) {
     return Keys.same(a, b)
       ? []
-      : [{ op: "replace", path: "", value: Keys.toJson(b) }]
+      : [{ op: "replace", path: "", value: json(b) }]
   }
   const w = Plain.writer(colls, a)
   const rest: Record<string, unknown> = { ...b }
@@ -124,9 +132,9 @@ const between = (colls: ReadonlyArray<Keys.Coll>, a: unknown, b: unknown): Patch
         const y = edit._tag === "Delete" ? undefined : now[j++]
         const path = [coll.key, at]
         if (edit._tag === "Delete") w.push({ op: "remove", path })
-        else if (edit._tag === "Insert") w.push({ op: "add", path, value: Keys.toJson(y) })
+        else if (edit._tag === "Insert") w.push({ op: "add", path, value: json(y) })
         else if (Keys.isRec(x) && Keys.isRec(y)) fields(path, x, y, w)
-        else if (!Keys.same(x, y)) w.push({ op: "replace", path, value: Keys.toJson(y) })
+        else if (!Keys.same(x, y)) w.push({ op: "replace", path, value: json(y) })
         if (edit._tag !== "Delete") at++
       }
     }

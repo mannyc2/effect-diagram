@@ -1,4 +1,6 @@
 {
+  "bench/fixtures/flowchart-draw.ts": "c6349ad0e86c7201",
+  "bench/fixtures/flowchart-mermaid.ts": "0a75bb4494ecf713",
   "bench/fixtures/toy-draw.ts": "fa2d0a429595da37",
   "bench/fixtures/scene-page.ts": "965d15a56b91c5a9"
 }

@@ -108,7 +108,10 @@ export interface Grammar<M> {
    * `displayMode`), or returns `undefined` to have it reported `lossy` (see `Mermaid.read`).
    */
   readonly readFront?: ((model: M, path: string, value: unknown, report: Report) => M | undefined) | undefined
-  /** The inverse of `readFront`: the front matter to write, nested; `Mermaid.write` adds `layout:` and `look:`. */
+  /**
+   * The inverse of `readFront`: the front matter to write, nested. `Mermaid.write` adds `layout:` and `look:` unless
+   * this returns them itself: what its lines do not carry (a direction in the header, a style as a `style` line).
+   */
   readonly writeFront?: ((model: M) => Readonly<Record<string, unknown>>) | undefined
   /**
    * The model's lines in order, nested (a block's body and its dividers' parts as children), reporting what the text

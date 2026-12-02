@@ -217,8 +217,9 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>, grammar: Grammar.Gram
   const write = (model: M): Written => {
     const body = Plain.print(grammar)(model)
     const own: Keys.Rec = Keys.isRec(model) ? model : {}
+    // A grammar that returns `layout:` or `look:` itself writes the rest its lines do not carry.
     const front: Record<string, unknown> = { ...grammar.writeFront?.(model) }
-    for (const k of ["layout", "look"]) if (own[k] !== undefined) front[k] = own[k]
+    for (const k of ["layout", "look"]) if (own[k] !== undefined && !(k in front)) front[k] = own[k]
     const yaml = Object.keys(front).length === 0 ? Result.succeed("") : Yaml.stringify(front)
     const problems = [...body.problems]
     if (Result.isFailure(yaml)) {

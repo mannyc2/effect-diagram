@@ -54,6 +54,8 @@ dist/internal/geist.d.ts
 dist/internal/geist.js
 dist/internal/grammar.d.ts
 dist/internal/grammar.js
+dist/internal/graph.d.ts
+dist/internal/graph.js
 dist/internal/hash.d.ts
 dist/internal/hash.js
 dist/internal/keys.d.ts
@@ -82,5 +84,13 @@ dist/internal/time.d.ts
 dist/internal/time.js
 dist/testing/index.d.ts
 dist/testing/index.js
+dist/types/flowchart/draw.d.ts
+dist/types/flowchart/draw.js
+dist/types/flowchart/index.d.ts
+dist/types/flowchart/index.js
+dist/types/flowchart/mermaid.d.ts
+dist/types/flowchart/mermaid.js
+dist/types/flowchart/model.d.ts
+dist/types/flowchart/model.js
 fonts/OFL.txt
 package.json

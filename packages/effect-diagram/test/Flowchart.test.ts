@@ -1,0 +1,155 @@
+import { describe, expect, it } from "@effect/vitest"
+import * as Diagram from "effect-diagram/Diagram"
+import * as Mermaid from "effect-diagram/Mermaid"
+import type * as Scene from "effect-diagram/Scene"
+import * as Testing from "effect-diagram/testing"
+import { Flowchart, Model as FlowchartModel } from "effect-diagram/types/flowchart"
+import type { Model_ as Model } from "effect-diagram/types/flowchart"
+import { mermaid } from "effect-diagram/types/flowchart/mermaid"
+import * as Effect from "effect/Effect"
+import * as Result from "effect/Result"
+import * as Schema from "effect/Schema"
+import docs from "./corpus/flowchart-docs.json" with { type: "json" }
+import real from "./corpus/flowchart-real.json" with { type: "json" }
+
+const isModel = Schema.is(FlowchartModel)
+const read = (text: string): Model => {
+  const r = Mermaid.read([mermaid])(text)
+  if (Result.isFailure(r)) throw new Error(JSON.stringify(r.failure.reason))
+  const model = r.success.model
+  if (!isModel(model)) throw new Error("reads to a model the type refuses")
+  return model
+}
+const draw = (model: Model, width = 1440) =>
+  Effect.runSync(Diagram.draw(Flowchart)(model, { width }).pipe(Effect.provide(Testing.fixedText())))
+const codes = (problems: ReadonlyArray<{ readonly code: string }>) => problems.map((p) => p.code)
+const marks = (scene: Scene.Scene, part: string) => scene.marks.filter((m) => m.part === part)
+
+describe("Flowchart", () => {
+  it.effect("passes every law", () =>
+    Effect.gen(function*() {
+      // An invisible line (`~~~`) only spaces its ends, as Mermaid's does: fitSound expects no mark for it.
+      const invisible = (id: string, model: Model) =>
+        model.edges.some((e) =>
+          e.line === "invisible" && [e.id, `${e.from}->${e.to}`].includes(id.replace(/#\d+$/, ""))
+        )
+      const results = yield* Testing.laws(Flowchart, {
+        drawn: (part, model) => !(part.collection === "edges" && isModel(model) && invisible(part.id, model))
+      })
+      expect(results.map((r) => r.law)).toEqual(["drawTotal", "fitSound", "patchInverse", "roundTrip", "contrast"])
+      expect(results.filter((r) => !r.ok).map((r) => `${r.law}: ${r.message}`)).toEqual([])
+    }).pipe(Effect.provide(Testing.fixedText())))
+
+  it.effect("the corpus law holds on Mermaid's 114 examples and the two real flowcharts", () =>
+    Effect.gen(function*() {
+      const examples = [...docs, ...real].map((text, i) => ({ name: `flowchart #${i}`, text }))
+      const result = yield* Testing.corpus(mermaid, examples)
+      expect(result).toEqual({ law: "corpus", ok: true, held: 116, total: 116 })
+    }))
+
+  it("reads shapes by bracket, by name and by alias, and the seven beyond Mermaid's table", () => {
+    const m = read(`flowchart LR
+  a{{six}} --> b[(db)] --> c@{ shape: folder, label: "Files" } --> d@{ shape: docs } --> e@{ shape: cloud }
+  f[plain] --> g@{ shape: nope }`)
+    expect(m.nodes.map((n) => n.shape)).toEqual([
+      "hexagon",
+      "cylinder",
+      "folder",
+      "docs",
+      "cloud",
+      undefined,
+      undefined
+    ])
+    expect(m.nodes[2]?.label).toBe("Files")
+    const { problems } = Mermaid.read([mermaid])(`flowchart LR\n  g@{ shape: nope }`).pipe(Result.getOrThrow)
+    expect(codes(problems)).toContain("unsupported")
+  })
+
+  it("reads lines that end at groups, invisible lines, tails, lengths and links", () => {
+    const m = read(`flowchart TB
+  subgraph one [The first]
+    a
+  end
+  z --> one
+  b ~~~ c
+  c <--> d
+  d o--x e
+  e ----> f
+  click f href "https://example.org" _blank`)
+    expect(m.groups?.[0]).toEqual({ id: "one", label: "The first" })
+    expect(m.edges[0]).toEqual({ from: "z", to: "one" })
+    expect(m.edges[1]).toMatchObject({ line: "invisible" })
+    expect(m.edges[2]).toEqual({ from: "c", to: "d", tail: "arrow" })
+    expect(m.edges[3]).toMatchObject({ head: "cross", tail: "circle" })
+    expect(m.edges[4]).toMatchObject({ length: 3 })
+    expect(m.nodes.find((n) => n.id === "f")?.link).toBe("https://example.org")
+    const { scene, problems } = draw(m)
+    expect(codes(problems)).not.toContain("omitted")
+    expect(marks(scene, "edges/z->one").length).toBeGreaterThan(0)
+    expect(marks(scene, "edges/b->c").filter((k) => k.role === "edge")).toEqual([])
+    expect(scene.marks.find((k) => k.id === "nodes/f")).toMatchObject({ link: "https://example.org" })
+  })
+
+  it("writes what it reads and reads it back equal", () => {
+    const text = `flowchart LR
+  a([start]) -->|go| b{choose}
+  b -. no .-> c[[sub]]
+  b == yes ==> d>flag]
+  classDef hot fill:#f96
+  class d hot`
+    const m = read(text)
+    const written = Mermaid.write(mermaid)(m)
+    expect(written.problems).toEqual([])
+    expect(read(written.text)).toEqual(m)
+  })
+
+  it("draws in each of its forms, and an engine still to come with layered, reported", () => {
+    const m = read(`flowchart\n  a --> b --> c\n  b --> d`)
+    for (const form of ["wide", "tall", "narrow", "rail"]) {
+      const { scene } = draw({ ...m, layout: { forms: [form] } })
+      expect(scene.fit.form).toBe(form)
+    }
+    const stress = draw({ ...m, layout: { engine: "stress" } })
+    expect(stress.scene.engine).toBe("layered")
+    expect(codes(stress.problems)).toContain("unknown-engine")
+    // Nudge is the drawing's to apply: no engine moves a part after placement.
+    const label = (s: Scene.Scene) => s.marks.find((k) => k.part === "nodes/b" && k._tag === "Text")
+    const before = label(draw(m).scene)
+    const after = label(draw({ ...m, layout: { rules: [{ _tag: "Nudge", targets: ["b"], dy: 1 }] } }).scene)
+    expect(before?._tag === "Text" && after?._tag === "Text" && after.y - before.y).toBe(
+      before?._tag === "Text" && before.font.size
+    )
+  })
+
+  it("gives parallel lines and self loops each their own label place, in every engine and form", () => {
+    const m: Model = {
+      nodes: [{ id: "a", label: "Alpha" }, { id: "b", label: "Beta" }, { id: "c", label: "Gamma" }],
+      edges: [
+        { from: "a", to: "b", label: "one" },
+        { from: "a", to: "b", label: "two" },
+        { from: "a", to: "b", label: "three" },
+        { from: "b", to: "b", label: "again" },
+        { from: "b", to: "c", label: "on" }
+      ]
+    }
+    for (const layout of [{}, { engine: "grid" }, { forms: ["rail"] }, { forms: ["tall"] }]) {
+      for (const width of [390, 1440]) {
+        const { problems } = draw({ ...m, layout }, width)
+        expect(codes(problems), JSON.stringify({ layout, width })).not.toContain("overlap")
+      }
+    }
+  })
+
+  it("draws nested groups in alternating tints, and each shape's details", () => {
+    const m = read(`flowchart TB
+  subgraph outer
+    subgraph inner
+      a@{ shape: cross-circ }
+    end
+  end`)
+    const { scene } = draw(m)
+    const fill = (id: string) => scene.marks.find((k) => k.id === id)?.paint?.fill
+    expect([fill("groups/outer"), fill("groups/inner")]).toEqual(["subtle", "muted"])
+    expect(scene.marks.filter((k) => k.part === "nodes/a" && k.role === "decoration")).toHaveLength(2)
+  })
+})

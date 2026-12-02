@@ -35,15 +35,17 @@ const add = <K, V>(map: Map<K, Array<V>>, key: K, value: V): unknown =>
 const boxOf = (p: ReadonlyArray<number>): Box => {
   let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity]
   for (let i = 0; i + 1 < p.length; i += 2) {
-    const [x, y] = [p[i] ?? 0, p[i + 1] ?? 0]
-    ;[x0, y0, x1, y1] = [Math.min(x0, x), Math.min(y0, y), Math.max(x1, x), Math.max(y1, y)]
+    x0 = Math.min(x0, p[i] ?? 0)
+    x1 = Math.max(x1, p[i] ?? 0)
+    y0 = Math.min(y0, p[i + 1] ?? 0)
+    y1 = Math.max(y1, p[i + 1] ?? 0)
   }
   return p.length < 2 ? { x: NaN, y: NaN, width: NaN, height: NaN } : { x: x0, y: y0, width: x1 - x0, height: y1 - y0 }
 }
 const finite = (b: Box) => [b.x, b.y, b.width, b.height].every(Number.isFinite)
 
 /** Appends a straight segment as a cubic, its handles at the thirds. */
-const line = (out: Array<number>, x: number, y: number): void => {
+export const line = (out: Array<number>, x: number, y: number): void => {
   const [px, py] = [out[out.length - 2] ?? x, out[out.length - 1] ?? y]
   out.push(px + (x - px) / 3, py + (y - py) / 3, px + ((x - px) * 2) / 3, py + ((y - py) * 2) / 3, x, y)
 }
@@ -102,6 +104,10 @@ const cubic = (p: ReadonlyArray<number>, seg: number, t: number) => {
 }
 const segmentsOf = (o: Outline) => Math.max(0, Math.floor((o.points.length - 2) / 6))
 
+/** The box of a mark drawn as one: a rectangle, a text or an icon. */
+const square = (m: Scene.Rect | Scene.Text | Scene.Icon): Box =>
+  m._tag === "Rect" ? m : m._tag === "Text" ? textBox(m) : { ...m, width: m.size, height: m.size }
+
 /** Any mark as an outline with `segments` cubic segments, for morphing; rectangles keep their round corners. */
 export const outline = (mark: Mark, segments?: number): Outline => {
   let [points, closed] = [new Array<number>(), true]
@@ -116,11 +122,7 @@ export const outline = (mark: Mark, segments?: number): Outline => {
       cx - rx, cy - ky, cx - kx, cy - ry, cx, cy - ry,
       cx + kx, cy - ry, cx + rx, cy - ky, cx + rx, cy]
   } else {
-    const b = mark._tag === "Rect"
-      ? mark
-      : mark._tag === "Text"
-      ? textBox(mark)
-      : { ...mark, width: mark.size, height: mark.size }
+    const b = square(mark)
     points = rectOutline(b.x, b.y, b.width, b.height, mark._tag === "Rect" ? mark.radius ?? 0 : 0)
   }
   // Split the longest segment at its middle until there are enough.
@@ -141,8 +143,8 @@ const flatten = (o: Outline, t?: Matrix): Array<number> => {
   const p = o.points
   const v = (i: number) => p[i] ?? 0
   const out: Array<number> = []
-  const push = (q: Point) => out.push(...pair(apply(t, q.x, q.y)))
-  if (p.length >= 2) push({ x: v(0), y: v(1) })
+  const push = (x: number, y: number) => (t === undefined ? out.push(x, y) : out.push(...pair(apply(t, x, y))))
+  if (p.length >= 2) push(v(0), v(1))
   for (let seg = 0; seg < segmentsOf(o); seg++) {
     const i = seg * 6
     const m = Math.max(
@@ -150,7 +152,10 @@ const flatten = (o: Outline, t?: Matrix): Array<number> => {
       Math.hypot(v(i + 2) - 2 * v(i + 4) + v(i + 6), v(i + 3) - 2 * v(i + 5) + v(i + 7))
     )
     const n = Math.min(256, Math.max(1, Math.ceil(Math.sqrt(1.5 * m))))
-    for (let k = 1; k <= n; k++) push(cubic(p, seg, k / n))
+    // The point at s as cubic() computes it, without its derivative or an object per chord.
+    const at = (j: number, s: number, u = 1 - s) =>
+      u * u * u * v(i + j) + 3 * u * u * s * v(i + j + 2) + 3 * u * s * s * v(i + j + 4) + s * s * s * v(i + j + 6)
+    for (let k = 1; k <= n; k++) push(at(0, k / n), at(1, k / n))
   }
   return out
 }
@@ -173,8 +178,12 @@ const flat = (mark: Mark): Flat => {
   return out
 }
 
+/** A mark's box: a square mark's own when it has no transform, the flattened outline's otherwise. */
+const boxed = (m: Mark): Box =>
+  m.transform !== undefined || m._tag === "Path" || m._tag === "Ellipse" ? flat(m).box : square(m)
+
 export const bounds = (marks: ReadonlyArray<Mark>): Box => {
-  const corners = marks.map((m) => flat(m).box).filter(finite).flatMap((b) => [b.x, b.y, b.x + b.width, b.y + b.height])
+  const corners = marks.map(boxed).filter(finite).flatMap((b) => [b.x, b.y, b.x + b.width, b.y + b.height])
   return corners.length === 0 ? { x: 0, y: 0, width: 0, height: 0 } : boxOf(corners)
 }
 
@@ -213,7 +222,9 @@ const grids = /*#__PURE__*/ new WeakMap<Scene.Scene, Map<number, Array<number>>>
 const cellsOf = (b: Box, pad: number): Array<number> => {
   const [cx0, cy0] = [Math.floor((b.x - pad) / CELL), Math.floor((b.y - pad) / CELL)]
   const [cx1, cy1] = [Math.floor((b.x + b.width + pad) / CELL), Math.floor((b.y + b.height + pad) / CELL)]
-  if (!finite(b) || (cx1 - cx0 + 1) * (cy1 - cy0 + 1) > 1024) return [WIDE]
+  // Past 2^20 cells from the origin a step of one cell is lost to rounding, so such a box counts as wide.
+  const far = Math.max(Math.abs(cx0), Math.abs(cx1), Math.abs(cy0), Math.abs(cy1)) > 2 ** 20
+  if (!finite(b) || far || (cx1 - cx0 + 1) * (cy1 - cy0 + 1) > 1024) return [WIDE]
   const out: Array<number> = []
   for (let cx = cx0; cx <= cx1; cx++) for (let cy = cy0; cy <= cy1; cy++) out.push(cx * 65_536 + cy)
   return out
@@ -225,7 +236,7 @@ const candidates = (scene: Scene.Scene, b: Box, pad: number): ReadonlyArray<numb
   if (grid === undefined) {
     grid = new Map()
     for (const [i, m] of scene.marks.entries()) {
-      for (const k of cellsOf(flat(m).box, 0)) add(grid, k, i)
+      for (const k of cellsOf(boxed(m), 0)) add(grid, k, i)
     }
     grids.set(scene, grid)
   }
@@ -496,10 +507,17 @@ const crosses = (p: ReadonlyArray<number>, b: Box): boolean => {
   return false
 }
 
+/** Inside a rectangle with no transform, by its box; undefined in a rounded corner, where only its outline tells. */
+const inRect = (m: Scene.Rect, at: Point): boolean | undefined => {
+  const [dx, dy] = [Math.min(at.x - m.x, m.x + m.width - at.x), Math.min(at.y - m.y, m.y + m.height - at.y)]
+  return dx < 0 || dy < 0 ? false : dx >= (m.radius ?? 0) || dy >= (m.radius ?? 0) ? true : undefined
+}
+
 /** Whether a mark is a filled shape over a point, hiding what is drawn before it. */
 const covers = (m: Mark | undefined, at: Point) =>
-  m !== undefined && m._tag !== "Text" && m.paint?.fill !== undefined && m.paint.fill !== "none" && flat(m).closed &&
-  distance(m, at) === 0
+  m !== undefined && m._tag !== "Text" && m.paint?.fill !== undefined && m.paint.fill !== "none" &&
+  ((m._tag === "Rect" && m.transform === undefined ? inRect(m, at) : undefined) ??
+    (flat(m).closed && distance(m, at) === 0))
 
 /**
  * Checks any scene, whatever drew it: duplicate ids, non-finite numbers, marks outside the scene, text over text
@@ -527,7 +545,7 @@ export const lint = (scene: Scene.Scene): ReadonlyArray<Problem.Problem> => {
   for (const [i, m] of scene.marks.entries()) {
     if (ids.has(m.id)) say("duplicate-id", m, `mark id ${m.id} is used twice`, { severity: "error" })
     ids.add(m.id)
-    const b = flat(m).box
+    const b = boxed(m)
     if (!finite(b)) {
       say("wrong-value", m, `mark ${m.id} has a number that is not finite`, { severity: "error" })
       continue
@@ -546,7 +564,7 @@ export const lint = (scene: Scene.Scene): ReadonlyArray<Problem.Problem> => {
     const behind = candidates(scene, b, 0).filter((j) => j < i)
     for (const j of behind) {
       const o = scene.marks[j]
-      if (o === undefined || !overlaps(b, flat(o).box)) continue
+      if (o === undefined || !overlaps(b, boxed(o))) continue
       if (o._tag === "Text") say("overlap", m, `${m.id} overlaps the text ${o.id}`, { related: [o.id] })
       else if (
         o._tag === "Path" && !o.outline.closed && crosses(flat(o).points, b) &&

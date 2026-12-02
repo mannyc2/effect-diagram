@@ -526,11 +526,8 @@ const covers = (m: Mark | undefined, at: Point) =>
  */
 export const lint = (scene: Scene.Scene): ReadonlyArray<Problem.Problem> => check(scene, true)
 
-/** Text over text or over lines, the one check a draw reports (the pipeline's finish), without the rest. */
+/** Text over text or over lines, the one check a draw reports (the pipeline's finish), without the contrast. */
 export const overlapsOf = (scene: Scene.Scene): ReadonlyArray<Problem.Problem> => check(scene, false)
-
-/** Up to this many marks, finding overlaps by every mark before a label beats building the grid. */
-const SMALL = 128
 
 const check = (scene: Scene.Scene, all: boolean): ReadonlyArray<Problem.Problem> => {
   const out: Array<Problem.Problem> = []
@@ -550,20 +547,18 @@ const check = (scene: Scene.Scene, all: boolean): ReadonlyArray<Problem.Problem>
     ? ["light", "dark"] as const
     : ["light"] as const
   const ids = new Set<string>()
-  // Overlaps alone in a small scene: every mark before a label, which needs no grid (and no shape's box).
-  const every = all || scene.marks.length > SMALL ? undefined : scene.marks.map((_, j) => j)
-  const boxes: Array<Box | undefined> = []
+  const boxes: Array<Box> = []
   const box = (j: number, mark: Mark) => (boxes[j] ??= boxed(mark))
   for (const [i, m] of scene.marks.entries()) {
     if (!all && m._tag !== "Text") continue
-    if (ids.has(m.id) && all) say("duplicate-id", m, `mark id ${m.id} is used twice`, { severity: "error" })
+    if (ids.has(m.id)) say("duplicate-id", m, `mark id ${m.id} is used twice`, { severity: "error" })
     ids.add(m.id)
     const b = box(i, m)
     if (!finite(b)) {
-      if (all) say("wrong-value", m, `mark ${m.id} has a number that is not finite`, { severity: "error" })
+      say("wrong-value", m, `mark ${m.id} has a number that is not finite`, { severity: "error" })
       continue
     }
-    if (all && (b.x < -1 || b.y < -1 || b.x + b.width > scene.width + 1 || b.y + b.height > scene.height + 1)) {
+    if (b.x < -1 || b.y < -1 || b.x + b.width > scene.width + 1 || b.y + b.height > scene.height + 1) {
       say("wrong-value", m, `mark ${m.id} runs outside the scene`)
     }
     const small = Math.min(b.width, b.height) * scene.fit.scale < 24
@@ -572,17 +567,18 @@ const check = (scene: Scene.Scene, all: boolean): ReadonlyArray<Problem.Problem>
     }
     if (m._tag !== "Text") continue
     const size = m.font.size * scene.fit.scale
-    if (size < 11 && all) say("small-text", m, `${m.id} is ${size.toFixed(1)} px, under 11`)
+    if (size < 11) say("small-text", m, `${m.id} is ${size.toFixed(1)} px, under 11`)
     const centre = { x: b.x + b.width / 2, y: b.y + b.height / 2 }
-    const behind = every ?? candidates(scene, b, 0).filter((j) => j < i)
+    // Overlaps alone in a small scene: every mark before the label, which needs no grid (and no shape's box).
+    const behind = all || scene.marks.length > 128 ? candidates(scene, b, 0).filter((j) => j < i) : [...Array(i).keys()]
     for (const j of behind) {
-      if (j >= i) break
       // Only text and open lines can be overlapped; a filled shape under a label only covers a line.
       const o = scene.marks[j]
-      const line = o?._tag === "Path" && !o.outline.closed
-      if (o === undefined || (o._tag !== "Text" && !line) || !overlaps(b, box(j, o))) continue
+      if (
+        o === undefined || (o._tag !== "Text" && (o._tag !== "Path" || o.outline.closed)) || !overlaps(b, box(j, o))
+      ) continue
       if (o._tag === "Text") say("overlap", m, `${m.id} overlaps the text ${o.id}`, { related: [o.id] })
-      else if (crosses(flat(o).points, b) && !behind.some((k) => k > j && k < i && covers(scene.marks[k], centre))) {
+      else if (crosses(flat(o).points, b) && !behind.some((k) => k > j && covers(scene.marks[k], centre))) {
         say("overlap", m, `${m.id} lies over the line ${o.id}`, { related: [o.id] })
       }
     }

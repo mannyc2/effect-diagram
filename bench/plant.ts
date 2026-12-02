@@ -175,6 +175,37 @@ const PLANTS: ReadonlyArray<Plant> = [
       /pure: FAIL packages\/effect-diagram\/src\/internal\/planted\.ts:3:18: module-level call without[\s\S]*planted\.ts:4:70: module-level call without/
   },
   {
+    name: "a property read on a marked call's result",
+    stage: "pure",
+    apply: (at) =>
+      write(
+        at("packages/effect-diagram/src/internal/planted.ts"),
+        "import * as Schema from \"effect/Schema\"\n\nexport const Read = /*#__PURE__*/ Schema.Struct({ b: Schema.String }).fields\n"
+      ),
+    expect: /pure: FAIL packages\/effect-diagram\/src\/internal\/planted\.ts:3:71: module-level read of a call's result/
+  },
+  {
+    name: "a module-level object spread",
+    stage: "pure",
+    apply: (at) =>
+      write(
+        at("packages/effect-diagram/src/internal/planted.ts"),
+        "import * as Schema from \"effect/Schema\"\n\nconst base = /*#__PURE__*/ Schema.Struct({ a: Schema.String })\nexport const Spread = { ...base.fields }\n"
+      ),
+    expect: /pure: FAIL packages\/effect-diagram\/src\/internal\/planted\.ts:4:25: module-level object spread/
+  },
+  {
+    name: "a module-level read off an imported binding",
+    stage: "pure",
+    apply: (at) =>
+      write(
+        at("packages/effect-diagram/src/internal/planted.ts"),
+        "import { Struct } from \"effect/Schema\"\n\nexport const Name = Struct.name\n"
+      ),
+    expect:
+      /pure: FAIL packages\/effect-diagram\/src\/internal\/planted\.ts:3:28: module-level read off a local or imported binding/
+  },
+  {
     name: "a removed path brought back (src/index.ts)",
     stage: "gone",
     apply: (at) => write(at("src/index.ts"), "export {}\n"),

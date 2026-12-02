@@ -864,3 +864,25 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   43,827 to 43,809 and the sequence page from 43,822 to 43,798.
 - Smaller changes tried: none that change what Effect is bundled; the pages import what flowchart's imports.
 - Win it back: as the entry that raised it to 45,900 says: encoding/Yaml on every from-Mermaid page.
+
+## 2026-12-02: ab, the order family's typeDraw against today's (sequence, gantt, gitGraph over 1; the lead's call)
+
+- Step and commit: 8c, at a95a5023; no row changed
+- Measurement: `bun bench/ab.ts --rounds 5 --only typeDraw --types sequence,gantt` (load 2.1-2.3), new over
+  today: sequence warm 0.204 against 0.116 ms (1.755), early calls 0.526 against 0.374 (1.405, accepted 1.2), first
+  call 1.289 (accepted 1.45); gantt warm 0.168 against 0.104 (1.616), early 1.293, first 1.304. `--types gitGraph
+  --only typeDraw,firstDraw` (load 3.6-4.2, before a95a5023): warm 0.190 against 0.0935 (2.036), early 1.355, first
+  1.452; firstDraw bun 0.659, node 0.337. Flowchart, for scale: warm 0.895, early 0.908 (3 rounds, load 2.3). The
+  absolute gate holds: typeDraw sequence 0.378, gantt 0.380 ms (load 6), gitGraph 0.396 (load 4.4), each under
+  twice its quiet figure.
+- Cause: the shared stages, not the types' code. Warm on gitGraph's git-docs #8 after a95a5023 (scratch
+  `stages.ts`, 2,000 calls after 200): Mermaid.read 0.030 ms, Diagram.draw 0.065, Svg.write 0.056, against today's
+  whole path at 0.0935: with the drawing at nothing, reading and writing alone take 0.086. By `bun --cpu-prof` over
+  the whole path, Svg.write is 39% (attr's `Object.entries` 8% by itself, the FNV hash of the whole text for the id
+  prefix 6%), Mermaid.read 22% (the grammar 14%, `Check.inspect` 7%), the pipeline's Scene.lint 15% (each text's
+  grid candidates, covers and contrast parsing), the type's own drawing 15%. Today's simple types have lean
+  writers; flowchart passes because today's flowchart is slow.
+- Smaller changes tried: in gitGraph, dots as round rects (the lint flattens no ellipse) and halos only under a
+  crossing line: draw 0.080 -> 0.065 ms, write 0.064 -> 0.056, 50 -> 43 marks.
+- Decision for the lead: accept the order family's warm and early ratios in `ab.accepted`, or a core pass on
+  Svg.write and Scene.lint (shared, so not this lane's without a go) before step 8c closes.

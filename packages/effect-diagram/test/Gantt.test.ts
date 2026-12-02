@@ -274,8 +274,11 @@ describe("Gantt drawing", () => {
     expect(problems.filter((p) => p.code === "unhonored").map((p) => p.at)).toEqual(["/layout/rules/0"])
     const thinned = problems.filter((p) => p.code === "thinned-ticks")
     expect(thinned.map((p) => [p.severity, p.at])).toEqual([["info", "/tickInterval"]])
-    const auto = draw({ ...(inputs[1] ?? { tasks: [] }) }, 390).problems.filter((p) => p.code === "thinned-ticks")
-    expect(auto.every((p) => p.severity === "info")).toBe(true)
+    const auto = draw({ ...(inputs[2] ?? { tasks: [] }) }, 390).problems.filter((p) => p.code === "thinned-ticks")
+    expect(auto.map((p) => [p.severity, p.message])).toEqual([[
+      "info",
+      expect.stringMatching(/a coarser step is taken$/)
+    ]])
     expect(scene.marks.filter((k) => k._tag === "Text" && k.lines.some((l) => l.endsWith("…")))).toEqual([])
   })
 

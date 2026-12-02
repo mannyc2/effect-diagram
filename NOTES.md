@@ -441,3 +441,9 @@ named that way; it is not the user's pick.
   effectBundledFromMermaid 45,841 (39,356 through drawSync before the ruling, explained there); the draw-only page's
   effectBundled 34,091 of 1,100 with 12 Schema modules, from `Problem.DiagramError` on `Kernel.run`'s path, which
   the effect-only lane fixes.
+- `bun run ready` at 0895230f (load 1.79-1.90): FAIL on bytes alone, those four (./Patch, the two Effect-inside
+  rows, the Schema modules), in 17.2 s (types 1.9, lint 0.1, tests 2.5, laws 1.2, gone 0.3, lines 2.6, bytes 0.1,
+  pure 0.1, api 7.5, packed 1.0). `bun bench/plant.ts` needs a green baseline, so it ran from a throwaway branch
+  off 0895230f (8387a380, deleted, never merged) that put the draw-only fixture back on drawSync and the ./Patch and
+  effectBundledFromMermaid rows at 6,900 and 45,900, and changed nothing else: 17 of 17 plants failed their gate
+  (baseline ready 20.0 s, after the plants 17.6 s). Both run again after the effect-only merge.

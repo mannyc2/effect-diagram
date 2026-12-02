@@ -75,10 +75,20 @@
       "types": "./dist/Scene.d.ts",
       "default": "./dist/Scene.js"
     },
+    "./Svg": {
+      "@effect-diagram/source": "./src/Svg.ts",
+      "types": "./dist/Svg.d.ts",
+      "default": "./dist/Svg.js"
+    },
     "./Text": {
       "@effect-diagram/source": "./src/Text.ts",
       "types": "./dist/Text.d.ts",
       "default": "./dist/Text.js"
+    },
+    "./fonts/geist": {
+      "@effect-diagram/source": "./src/fonts/geist.ts",
+      "types": "./dist/fonts/geist.d.ts",
+      "default": "./dist/fonts/geist.js"
     },
     "./testing": {
       "@effect-diagram/source": "./src/testing/index.ts",

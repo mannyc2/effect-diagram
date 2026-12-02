@@ -1,0 +1,265 @@
+{
+ "source": {
+  "repo": "effect-diagram",
+  "sha": "9fed63dceca305cbbf7b50baf58404c71a92c691",
+  "file": "bench/heap.ts",
+  "what": "FLOW (lines 66-73, copied), ROOMS, Ptr.feeds (examples/ptr.ts), held()'s warm and times"
+ },
+ "flow": {
+  "title": "A flow of twelve steps",
+  "nodes": {
+   "n0": {
+    "label": "Step 1 of the flow"
+   },
+   "n1": {
+    "label": "Step 2 of the flow"
+   },
+   "n2": {
+    "label": "Step 3 of the flow"
+   },
+   "n3": {
+    "label": "Step 4 of the flow"
+   },
+   "n4": {
+    "label": "Step 5 of the flow"
+   },
+   "n5": {
+    "label": "Step 6 of the flow"
+   },
+   "n6": {
+    "label": "Step 7 of the flow"
+   },
+   "n7": {
+    "label": "Step 8 of the flow"
+   },
+   "n8": {
+    "label": "Step 9 of the flow"
+   },
+   "n9": {
+    "label": "Step 10 of the flow"
+   },
+   "n10": {
+    "label": "Step 11 of the flow"
+   },
+   "n11": {
+    "label": "Step 12 of the flow"
+   }
+  },
+  "edges": [
+   {
+    "from": "n0",
+    "to": "n1",
+    "label": "and then"
+   },
+   {
+    "from": "n1",
+    "to": "n2"
+   },
+   {
+    "from": "n2",
+    "to": "n3"
+   },
+   {
+    "from": "n3",
+    "to": "n4"
+   },
+   {
+    "from": "n4",
+    "to": "n5",
+    "label": "and then"
+   },
+   {
+    "from": "n5",
+    "to": "n6"
+   },
+   {
+    "from": "n6",
+    "to": "n7"
+   },
+   {
+    "from": "n7",
+    "to": "n8"
+   },
+   {
+    "from": "n8",
+    "to": "n9",
+    "label": "and then"
+   },
+   {
+    "from": "n9",
+    "to": "n10"
+   },
+   {
+    "from": "n10",
+    "to": "n11"
+   }
+  ]
+ },
+ "steps": 12,
+ "feeds": {
+  "title": "What feeds Product Tracking and Reporting, and what it feeds",
+  "nodes": [
+   {
+    "id": "files",
+    "label": "Mailers’ files",
+    "kind": "file",
+    "lane": "in"
+   },
+   {
+    "id": "scanners",
+    "label": "Handheld scanners",
+    "kind": "scan",
+    "lane": "in"
+   },
+   {
+    "id": "retail",
+    "label": "Retail equipment",
+    "kind": "package",
+    "lane": "in"
+   },
+   {
+    "id": "machines",
+    "label": "Processing machines",
+    "kind": "layers",
+    "lane": "in"
+   },
+   {
+    "id": "systems",
+    "label": "Other USPS systems",
+    "kind": "link",
+    "lane": "in"
+   },
+   {
+    "id": "ptr",
+    "label": "PTR",
+    "note": "Product Tracking and Reporting",
+    "kind": "system",
+    "lane": "system"
+   },
+   {
+    "id": "site",
+    "label": "USPS.com and Informed Delivery",
+    "kind": "globe",
+    "lane": "out"
+   },
+   {
+    "id": "api",
+    "label": "Tracking API and webhooks",
+    "kind": "share",
+    "lane": "out"
+   },
+   {
+    "id": "extracts",
+    "label": "Extract files to mailers",
+    "kind": "file",
+    "lane": "out"
+   },
+   {
+    "id": "apv",
+    "label": "Automated Package Verification",
+    "kind": "target",
+    "lane": "out"
+   }
+  ],
+  "edges": [
+   {
+    "from": "files",
+    "to": "ptr",
+    "source": "PostalPro, Product Tracking and Reporting"
+   },
+   {
+    "from": "scanners",
+    "to": "ptr",
+    "source": "PostalPro, Product Tracking and Reporting"
+   },
+   {
+    "from": "retail",
+    "to": "ptr",
+    "source": "PostalPro, Product Tracking and Reporting"
+   },
+   {
+    "from": "machines",
+    "to": "ptr",
+    "source": "PostalPro, Product Tracking and Reporting"
+   },
+   {
+    "from": "systems",
+    "to": "ptr",
+    "source": "PostalPro, Product Tracking and Reporting"
+   },
+   {
+    "from": "ptr",
+    "to": "site",
+    "source": "PostalPro, Product Tracking and Reporting"
+   },
+   {
+    "from": "ptr",
+    "to": "api",
+    "source": "PostalPro, Product Tracking and Reporting"
+   },
+   {
+    "from": "ptr",
+    "to": "extracts",
+    "source": "PostalPro, Product Tracking and Reporting"
+   },
+   {
+    "from": "ptr",
+    "to": "apv",
+    "source": "OIG, Automated Package Verification, 2026"
+   }
+  ],
+  "lanes": [
+   {
+    "id": "in"
+   },
+   {
+    "id": "system"
+   },
+   {
+    "id": "out"
+   }
+  ],
+  "layout": {
+   "type": "columns",
+   "align": "center",
+   "margin": 10,
+   "gap": 120,
+   "row": 52,
+   "rowGap": 18,
+   "sizes": {
+    "ptr": {
+     "height": 172
+    }
+   },
+   "widths": {
+    "in": 230,
+    "system": 280,
+    "out": 272
+   }
+  }
+ },
+ "rooms": [
+  null,
+  1200,
+  700,
+  390
+ ],
+ "readings": 3,
+ "work": {
+  "diagrams": {
+   "input": "a thousand diagrams read and drawn on a board",
+   "warm": 100,
+   "times": 1000
+  },
+  "measures": {
+   "input": "one board measured a thousand times",
+   "warm": 100,
+   "times": 1000
+  },
+  "drags": {
+   "input": "a hundred drags of a node, PTR's feeds",
+   "warm": 10,
+   "times": 100
+  }
+ }
+}

@@ -1,0 +1,626 @@
+{
+ "source": {
+  "repo": "effect-diagram",
+  "sha": "9fed63dceca305cbbf7b50baf58404c71a92c691",
+  "file": "src/types/index.ts, src/mermaid/Keywords.ts, test/corpus/*-docs.json",
+  "what": "the 33 types, their Mermaid keywords, one fixture each"
+ },
+ "rule": "per type: of the corpus texts today's renderMermaid draws (read + check + draw + SVG) as that type, the longest of at most 25 lines (by newline count + 1), ties to the lower file name then index; the shortest when none is that small",
+ "undrawable": [],
+ "types": [
+  {
+   "module": "Agentflow",
+   "name": "agentflow",
+   "keywords": [
+    {
+     "mermaid": "agentflow",
+     "source": "^\\s*agentflow-beta\\b",
+     "flags": ""
+    }
+   ],
+   "drawable": 12,
+   "fixture": {
+    "file": "agentflow-docs.json",
+    "index": 2,
+    "lines": 25,
+    "mermaid": "---\nconfig:\n  theme: default\n  look: classic\n  layout: dagre\n---\nagentflow-beta TB\n  brief[\"Release brief\"]@{ shape: input }\n  flow writer[\"Drafting Agent\"]\n    draft[\"Draft the notes\"]@{ shape: task }\n    lookup[\"changelog_search\"]@{ shape: tool }\n    guide[\"Tone of voice\"]@{ shape: refdoc }\n    draft --> lookup\n    draft -.- guide\n  end\n  flow reviewer[\"Review Agent\"]\n    check[\"Check the claims\"]@{ shape: task }\n    ok[\"Accurate?\"]@{ shape: decision }\n    check --> ok\n  end\n  publish[\"Publish\"]@{ shape: action }\n  brief --> writer\n  writer --> reviewer\n  ok --> publish\n"
+   }
+  },
+  {
+   "module": "Architecture",
+   "name": "architecture",
+   "keywords": [
+    {
+     "mermaid": "architecture",
+     "source": "^\\s*architecture",
+     "flags": ""
+    }
+   ],
+   "drawable": 6,
+   "fixture": {
+    "file": "architecture-docs.json",
+    "index": 4,
+    "lines": 16,
+    "mermaid": "architecture-beta\n    service left_disk(disk)[Disk]\n    service top_disk(disk)[Disk]\n    service bottom_disk(disk)[Disk]\n    service top_gateway(internet)[Gateway]\n    service bottom_gateway(internet)[Gateway]\n    junction junctionCenter\n    junction junctionRight\n\n    left_disk:R -- L:junctionCenter\n    top_disk:B -- T:junctionCenter\n    bottom_disk:T -- B:junctionCenter\n    junctionCenter:R -- L:junctionRight\n    top_gateway:B -- T:junctionRight\n    bottom_gateway:T -- B:junctionRight\n"
+   }
+  },
+  {
+   "module": "Block",
+   "name": "block",
+   "keywords": [
+    {
+     "mermaid": "block",
+     "source": "^\\s*block(-beta)?",
+     "flags": ""
+    }
+   ],
+   "drawable": 30,
+   "fixture": {
+    "file": "block-docs.json",
+    "index": 0,
+    "lines": 15,
+    "mermaid": "block\ncolumns 1\n  db((\"DB\"))\n  blockArrowId6<[\"&nbsp;&nbsp;&nbsp;\"]>(down)\n  block:ID\n    A\n    B[\"A wide one in the middle\"]\n    C\n  end\n  space\n  D\n  ID --> D\n  C --> D\n  style B fill:#969,stroke:#333,stroke-width:4px\n"
+   }
+  },
+  {
+   "module": "C4",
+   "name": "c4",
+   "keywords": [
+    {
+     "mermaid": "c4",
+     "source": "^\\s*(?:C4Context|C4Container|C4Component|C4Dynamic|C4Deployment)",
+     "flags": ""
+    }
+   ],
+   "drawable": 6,
+   "fixture": {
+    "file": "c4-docs.json",
+    "index": 4,
+    "lines": 18,
+    "mermaid": "    C4Dynamic\n    title Dynamic diagram for Internet Banking System - API Application\n\n    ContainerDb(c4, \"Database\", \"Relational Database Schema\", \"Stores user registration information, hashed authentication credentials, access logs, etc.\")\n    Container(c1, \"Single-Page Application\", \"JavaScript and Angular\", \"Provides all of the Internet banking functionality to customers via their web browser.\")\n    Container_Boundary(b, \"API Application\") {\n      Component(c3, \"Security Component\", \"Spring Bean\", \"Provides functionality Related to signing in, changing passwords, etc.\")\n      Component(c2, \"Sign In Controller\", \"Spring MVC Rest Controller\", \"Allows users to sign in to the Internet Banking System.\")\n    }\n    Rel(c1, c2, \"Submits credentials to\", \"JSON/HTTPS\")\n    Rel(c2, c3, \"Calls isAuthenticated() on\")\n    Rel(c3, c4, \"select * from users where username = ?\", \"JDBC\")\n\n    UpdateRelStyle(c1, c2, $textColor=\"red\", $offsetY=\"-40\")\n    UpdateRelStyle(c2, c3, $textColor=\"red\", $offsetX=\"-40\", $offsetY=\"60\")\n    UpdateRelStyle(c3, c4, $textColor=\"red\", $offsetY=\"-40\", $offsetX=\"10\")\n\n"
+   }
+  },
+  {
+   "module": "Class",
+   "name": "class",
+   "keywords": [
+    {
+     "mermaid": "classDiagram",
+     "source": "^\\s*classDiagram",
+     "flags": ""
+    }
+   ],
+   "drawable": 38,
+   "fixture": {
+    "file": "class-docs.json",
+    "index": 21,
+    "lines": 24,
+    "mermaid": "---\nconfig:\n  class:\n    hierarchicalNamespaces: false\n---\nclassDiagram\n    namespace Company.Engineering.Backend {\n        class Developer {\n            +writeCode()\n        }\n    }\n    namespace Company.Engineering.Frontend {\n        class Designer {\n            +createMockup()\n        }\n    }\n    namespace Company {\n        class CEO {\n            +makeDecisions()\n        }\n    }\n    CEO --> Developer : oversees\n    CEO --> Designer : oversees\n"
+   }
+  },
+  {
+   "module": "Cynefin",
+   "name": "cynefin",
+   "keywords": [
+    {
+     "mermaid": "cynefin",
+     "source": "^\\s*cynefin-beta(?:[\\s:]|$)",
+     "flags": ""
+    }
+   ],
+   "drawable": 3,
+   "fixture": {
+    "file": "cynefin-docs.json",
+    "index": 0,
+    "lines": 21,
+    "mermaid": "cynefin-beta\n  title Incident Response\n\n  complex\n    \"Investigate root cause\"\n    \"Run chaos experiment\"\n\n  complicated\n    \"Analyze performance data\"\n    \"Expert review needed\"\n\n  clear\n    \"Restart service\"\n    \"Apply known fix\"\n\n  chaotic\n    \"Page on-call immediately\"\n\n  confusion\n    \"Unknown failure mode\"\n"
+   }
+  },
+  {
+   "module": "Er",
+   "name": "er",
+   "keywords": [
+    {
+     "mermaid": "er",
+     "source": "^\\s*erDiagram",
+     "flags": ""
+    }
+   ],
+   "drawable": 25,
+   "fixture": {
+    "file": "er-docs.json",
+    "index": 11,
+    "lines": 22,
+    "mermaid": "erDiagram\n    CAR ||--o{ NAMED-DRIVER : allows\n    CAR {\n        string registrationNumber PK\n        string make\n        string model\n        string[] parts\n    }\n    PERSON ||--o{ NAMED-DRIVER : is\n    PERSON {\n        string driversLicense PK \"The license #\"\n        string(99) firstName \"Only 99 characters are allowed\"\n        string lastName\n        string phone UK\n        int age\n    }\n    NAMED-DRIVER {\n        string carRegistrationNumber PK, FK\n        string driverLicence PK, FK\n    }\n    MANUFACTURER only one to zero or more CAR : makes\n"
+   }
+  },
+  {
+   "module": "EventModeling",
+   "name": "eventmodeling",
+   "keywords": [
+    {
+     "mermaid": "eventmodeling",
+     "source": "^\\s*eventmodeling",
+     "flags": ""
+    }
+   ],
+   "drawable": 12,
+   "fixture": {
+    "file": "eventmodeling-docs.json",
+    "index": 5,
+    "lines": 11,
+    "mermaid": "eventmodeling\n\ntf 01 ui CartUI\ntf 02 cmd AddItem\ntf 03 evt ItemAdded\n\nrf 04 evt External.InventoryChanged\ntf 05 pcr InventoryProcessor\ntf 06 cmd ChangeInventory\ntf 07 evt Cart.InventoryChanged\n"
+   }
+  },
+  {
+   "module": "Flowchart",
+   "name": "flowchart",
+   "keywords": [
+    {
+     "mermaid": "flowchart-elk",
+     "source": "^\\s*flowchart-elk",
+     "flags": ""
+    },
+    {
+     "mermaid": "flowchart-v2",
+     "source": "^\\s*(graph|flowchart)",
+     "flags": ""
+    }
+   ],
+   "drawable": 114,
+   "fixture": {
+    "file": "flowchart-docs.json",
+    "index": 6,
+    "lines": 20,
+    "mermaid": "flowchart LR\n  subgraph Client\n    UI[Web app]\n    Cache[(Local cache)]\n  end\n  subgraph Services\n    API[API gateway]\n    Auth[Auth service]\n    Orders[Order service]\n  end\n  subgraph Storage\n    DB[(Orders DB)]\n  end\n  UI --> API\n  UI --> Cache\n  API --> Auth\n  API --> Orders\n  Orders --> DB\n  Auth -. token .-> UI\n"
+   }
+  },
+  {
+   "module": "Gantt",
+   "name": "gantt",
+   "keywords": [
+    {
+     "mermaid": "gantt",
+     "source": "^\\s*gantt",
+     "flags": ""
+    }
+   ],
+   "drawable": 11,
+   "fixture": {
+    "file": "gantt-docs.json",
+    "index": 9,
+    "lines": 15,
+    "mermaid": "gantt\n    title Git Issues - days since last update\n    dateFormat X\n    axisFormat %s\n    section Issue19062\n    71   : 0, 71\n    section Issue19401\n    36   : 0, 36\n    section Issue193\n    34   : 0, 34\n    section Issue7441\n    9    : 0, 9\n    section Issue1300\n    5    : 0, 5\n"
+   }
+  },
+  {
+   "module": "GitGraph",
+   "name": "gitGraph",
+   "keywords": [
+    {
+     "mermaid": "gitGraph",
+     "source": "^\\s*gitGraph",
+     "flags": ""
+    }
+   ],
+   "drawable": 35,
+   "fixture": {
+    "file": "git-docs.json",
+    "index": 8,
+    "lines": 23,
+    "mermaid": "    gitGraph\n       commit id: \"1\"\n       commit id: \"2\"\n       branch nice_feature\n       checkout nice_feature\n       commit id: \"3\"\n       checkout main\n       commit id: \"4\"\n       checkout nice_feature\n       branch very_nice_feature\n       checkout very_nice_feature\n       commit id: \"5\"\n       checkout main\n       commit id: \"6\"\n       checkout nice_feature\n       commit id: \"7\"\n       checkout main\n       merge nice_feature id: \"customID\" tag: \"customTag\" type: REVERSE\n       checkout very_nice_feature\n       commit id: \"8\"\n       checkout main\n       commit id: \"9\"\n"
+   }
+  },
+  {
+   "module": "Info",
+   "name": "info",
+   "keywords": [
+    {
+     "mermaid": "info",
+     "source": "^\\s*info",
+     "flags": ""
+    }
+   ],
+   "drawable": 2,
+   "fixture": {
+    "file": "info-docs.json",
+    "index": 0,
+    "lines": 2,
+    "mermaid": "info\n"
+   }
+  },
+  {
+   "module": "Ishikawa",
+   "name": "ishikawa",
+   "keywords": [
+    {
+     "mermaid": "ishikawa",
+     "source": "^\\s*ishikawa(-beta)?\\b",
+     "flags": "i"
+    }
+   ],
+   "drawable": 1,
+   "fixture": {
+    "file": "ishikawa-docs.json",
+    "index": 0,
+    "lines": 21,
+    "mermaid": "ishikawa-beta\n    Blurry Photo\n    Process\n        Out of focus\n        Shutter speed too slow\n        Protective film not removed\n        Beautification filter applied\n    User\n        Shaky hands\n    Equipment\n        LENS\n            Inappropriate lens\n            Damaged lens\n            Dirty lens\n        SENSOR\n            Damaged sensor\n            Dirty sensor\n    Environment\n        Subject moved too quickly\n        Too dark\n"
+   }
+  },
+  {
+   "module": "Journey",
+   "name": "journey",
+   "keywords": [
+    {
+     "mermaid": "journey",
+     "source": "^\\s*journey",
+     "flags": ""
+    }
+   ],
+   "drawable": 1,
+   "fixture": {
+    "file": "journey-docs.json",
+    "index": 0,
+    "lines": 10,
+    "mermaid": "journey\n    title My working day\n    section Go to work\n      Make tea: 5: Me\n      Go upstairs: 3: Me\n      Do work: 1: Me, Cat\n    section Go home\n      Go downstairs: 5: Me\n      Sit down: 5: Me\n"
+   }
+  },
+  {
+   "module": "Kanban",
+   "name": "kanban",
+   "keywords": [
+    {
+     "mermaid": "kanban",
+     "source": "^\\s*kanban",
+     "flags": ""
+    }
+   ],
+   "drawable": 3,
+   "fixture": {
+    "file": "kanban-docs.json",
+    "index": 2,
+    "lines": 24,
+    "mermaid": "---\nconfig:\n  kanban:\n    ticketBaseUrl: 'https://mermaidchart.atlassian.net/browse/#TICKET#'\n---\nkanban\n  Todo\n    [Create Documentation]\n    docs[Create Blog about the new diagram]\n  [In progress]\n    id6[Create renderer so that it works in all cases. We also add some extra text here for testing purposes. And some more just for the extra flare.]\n  id9[Ready for deploy]\n    id8[Design grammar]@{ assigned: 'knsv' }\n  id10[Ready for test]\n    id4[Create parsing tests]@{ ticket: MC-2038, assigned: 'K.Sveidqvist', priority: 'High' }\n    id66[last item]@{ priority: 'Very Low', assigned: 'knsv' }\n  id11[Done]\n    id5[define getData]\n    id2[Title of diagram is more than 100 chars when user duplicates diagram with 100 char]@{ ticket: MC-2036, priority: 'Very High'}\n    id3[Update DB function]@{ ticket: MC-2037, assigned: knsv, priority: 'High' }\n\n  id12[Can't reproduce]\n    id3[Weird flickering in Firefox]\n"
+   }
+  },
+  {
+   "module": "Mindmap",
+   "name": "mindmap",
+   "keywords": [
+    {
+     "mermaid": "mindmap",
+     "source": "^\\s*mindmap",
+     "flags": ""
+    }
+   ],
+   "drawable": 13,
+   "fixture": {
+    "file": "mindmap-docs.json",
+    "index": 0,
+    "lines": 19,
+    "mermaid": "mindmap\n  root((mindmap))\n    Origins\n      Long history\n      ::icon(fa fa-book)\n      Popularisation\n        British popular psychology author Tony Buzan\n    Research\n      On effectiveness<br/>and features\n      On Automatic creation\n        Uses\n            Creative techniques\n            Strategic planning\n            Argument mapping\n    Tools\n      Pen and paper\n      Mermaid\n\n"
+   }
+  },
+  {
+   "module": "Packet",
+   "name": "packet",
+   "keywords": [
+    {
+     "mermaid": "packet",
+     "source": "^\\s*packet(-beta)?",
+     "flags": ""
+    }
+   ],
+   "drawable": 4,
+   "fixture": {
+    "file": "packet-docs.json",
+    "index": 0,
+    "lines": 22,
+    "mermaid": "---\ntitle: \"TCP Packet\"\n---\npacket\n0-15: \"Source Port\"\n16-31: \"Destination Port\"\n32-63: \"Sequence Number\"\n64-95: \"Acknowledgment Number\"\n96-99: \"Data Offset\"\n100-105: \"Reserved\"\n106: \"URG\"\n107: \"ACK\"\n108: \"PSH\"\n109: \"RST\"\n110: \"SYN\"\n111: \"FIN\"\n112-127: \"Window\"\n128-143: \"Checksum\"\n144-159: \"Urgent Pointer\"\n160-191: \"(Options and Padding)\"\n192-255: \"Data (variable length)\"\n"
+   }
+  },
+  {
+   "module": "Pie",
+   "name": "pie",
+   "keywords": [
+    {
+     "mermaid": "pie",
+     "source": "^\\s*pie",
+     "flags": ""
+    }
+   ],
+   "drawable": 2,
+   "fixture": {
+    "file": "pie-docs.json",
+    "index": 1,
+    "lines": 16,
+    "mermaid": "---\nconfig:\n  pie:\n    textPosition: 0.5\n    donutHole: 0.2\n    highlightSlice: Potassium\n  themeVariables:\n    pieOuterStrokeWidth: \"5px\"\n---\npie showData\n    title Key elements in Product X\n    \"Calcium\" : 42.96\n    \"Potassium\" : 50.05\n    \"Magnesium\" : 10.01\n    \"Iron\" :  5\n"
+   }
+  },
+  {
+   "module": "Quadrant",
+   "name": "quadrantChart",
+   "keywords": [
+    {
+     "mermaid": "quadrantChart",
+     "source": "^\\s*quadrantChart",
+     "flags": ""
+    }
+   ],
+   "drawable": 3,
+   "fixture": {
+    "file": "quadrant-docs.json",
+    "index": 2,
+    "lines": 18,
+    "mermaid": "quadrantChart\n  title Reach and engagement of campaigns\n  x-axis Low Reach --> High Reach\n  y-axis Low Engagement --> High Engagement\n  quadrant-1 We should expand\n  quadrant-2 Need to promote\n  quadrant-3 Re-evaluate\n  quadrant-4 May be improved\n  Campaign A: [0.9, 0.0] radius: 12\n  Campaign B:::class1: [0.8, 0.1] color: #ff3300, radius: 10\n  Campaign C: [0.7, 0.2] radius: 25, color: #00ff33, stroke-color: #10f0f0\n  Campaign D: [0.6, 0.3] radius: 15, stroke-color: #00ff0f, stroke-width: 5px ,color: #ff33f0\n  Campaign E:::class2: [0.5, 0.4]\n  Campaign F:::class3: [0.4, 0.5] color: #0000ff\n  classDef class1 color: #109060\n  classDef class2 color: #908342, radius : 10, stroke-color: #310085, stroke-width: 10px\n  classDef class3 color: #f00fff, radius : 10\n"
+   }
+  },
+  {
+   "module": "Radar",
+   "name": "radar",
+   "keywords": [
+    {
+     "mermaid": "radar",
+     "source": "^\\s*radar-beta",
+     "flags": ""
+    }
+   ],
+   "drawable": 3,
+   "fixture": {
+    "file": "radar-docs.json",
+    "index": 2,
+    "lines": 19,
+    "mermaid": "---\nconfig:\n  radar:\n    axisScaleFactor: 0.25\n    curveTension: 0.1\n  theme: base\n  themeVariables:\n    cScale0: \"#FF0000\"\n    cScale1: \"#00FF00\"\n    cScale2: \"#0000FF\"\n    radar:\n      curveOpacity: 0\n---\nradar-beta\n  axis A, B, C, D, E\n  curve c1{1,2,3,4,5}\n  curve c2{5,4,3,2,1}\n  curve c3{3,3,3,3,3}\n"
+   }
+  },
+  {
+   "module": "Railroad",
+   "name": "railroad",
+   "keywords": [
+    {
+     "mermaid": "railroad",
+     "source": "^\\s*railroad-beta",
+     "flags": "i"
+    },
+    {
+     "mermaid": "railroadEbnf",
+     "source": "^\\s*railroad-ebnf-beta",
+     "flags": "i"
+    },
+    {
+     "mermaid": "railroadAbnf",
+     "source": "^\\s*railroad-abnf-beta",
+     "flags": "i"
+    },
+    {
+     "mermaid": "railroadPeg",
+     "source": "^\\s*railroad-peg-beta",
+     "flags": "i"
+    }
+   ],
+   "drawable": 14,
+   "fixture": {
+    "file": "railroad-docs.json",
+    "index": 13,
+    "lines": 24,
+    "mermaid": "railroad-beta\ntitle Expression Grammar\n\nexpression = sequence(\n    nonterminal(\"term\"),\n    zeroOrMore(sequence(\n        choice(terminal(\"+\"), terminal(\"-\")),\n        nonterminal(\"term\")\n    ))\n) ;\nterm = sequence(\n    nonterminal(\"factor\"),\n    zeroOrMore(sequence(\n        choice(terminal(\"*\"), terminal(\"/\")),\n        nonterminal(\"factor\")\n    ))\n) ;\nfactor = choice(\n    nonterminal(\"number\"),\n    sequence(terminal(\"(\"), nonterminal(\"expression\"), terminal(\")\"))\n) ;\nnumber = oneOrMore(nonterminal(\"digit\")) ;\ndigit = choice(terminal(\"0\"), terminal(\"1\"), terminal(\"2\"), terminal(\"3\"), terminal(\"4\"), terminal(\"5\"), terminal(\"6\"), terminal(\"7\"), terminal(\"8\"), terminal(\"9\")) ;\n"
+   }
+  },
+  {
+   "module": "Requirement",
+   "name": "requirement",
+   "keywords": [
+    {
+     "mermaid": "requirement",
+     "source": "^\\s*requirement(Diagram)?",
+     "flags": ""
+    }
+   ],
+   "drawable": 9,
+   "fixture": {
+    "file": "requirement-docs.json",
+    "index": 2,
+    "lines": 25,
+    "mermaid": "---\nconfig:\n  theme: default\n  look: classic\n  layout: dagre\n---\nrequirementDiagram\n  requirement checkout_req {\n    id: 1\n    text: Orders must be payable online.\n    risk: high\n    verifymethod: test\n  }\n  functionalRequirement payment_req {\n    id: 1.1\n    text: Card payments must be authorised.\n    risk: high\n    verifymethod: test\n  }\n  element checkout_service {\n    type: service\n  }\n  checkout_req - contains -> payment_req\n  checkout_service - satisfies -> payment_req\n"
+   }
+  },
+  {
+   "module": "Sankey",
+   "name": "sankey",
+   "keywords": [
+    {
+     "mermaid": "sankey",
+     "source": "^\\s*sankey(-beta)?",
+     "flags": ""
+    }
+   ],
+   "drawable": 8,
+   "fixture": {
+    "file": "sankey-docs.json",
+    "index": 7,
+    "lines": 15,
+    "mermaid": "---\nconfig:\n  sankey:\n    showValues: false\n    nodeColors:\n      Electricity grid: \"#4e79a7\"\n      Industry: \"#e15759\"\n      Losses: \"#bab0ab\"\n---\nsankey\n\nElectricity grid,Heating and cooling - homes,113.726\nElectricity grid,Industry,342.165\nElectricity grid,Losses,56.691\n"
+   }
+  },
+  {
+   "module": "Sequence",
+   "name": "sequence",
+   "keywords": [
+    {
+     "mermaid": "sequence",
+     "source": "^\\s*sequenceDiagram",
+     "flags": ""
+    }
+   ],
+   "drawable": 38,
+   "fixture": {
+    "file": "sequence-docs.json",
+    "index": 2,
+    "lines": 21,
+    "mermaid": "---\nconfig:\n  theme: default\n  look: classic\n---\nsequenceDiagram\n  autonumber\n  actor Customer\n  participant Web as Web app\n  participant API as API gateway\n  participant Bank\n  Customer->>Web: Place order\n  Web->>API: POST /orders\n  activate API\n  API->>Bank: Authorise payment\n  Bank-->>API: Approved\n  API-->>Web: 201 Created\n  deactivate API\n  Web-->>Customer: Order confirmed\n  Note over Customer,Bank: One order, one transaction\n"
+   }
+  },
+  {
+   "module": "State",
+   "name": "state",
+   "keywords": [
+    {
+     "mermaid": "stateDiagram",
+     "source": "^\\s*stateDiagram",
+     "flags": ""
+    }
+   ],
+   "drawable": 22,
+   "fixture": {
+    "file": "state-docs.json",
+    "index": 19,
+    "lines": 22,
+    "mermaid": "   stateDiagram\n   direction TB\n\n   accTitle: This is the accessible title\n   accDescr: This is an accessible description\n\n   classDef notMoving fill:white\n   classDef movement font-style:italic\n   classDef badBadEvent fill:#f00,color:white,font-weight:bold,stroke-width:2px,stroke:yellow\n\n   [*]--> Still\n   Still --> [*]\n   Still --> Moving\n   Moving --> Still\n   Moving --> Crash\n   Crash --> [*]\n\n   class Still notMoving\n   class Moving, Crash movement\n   class Crash badBadEvent\n   class end badBadEvent\n"
+   }
+  },
+  {
+   "module": "Swimlane",
+   "name": "swimlane",
+   "keywords": [
+    {
+     "mermaid": "swimlane",
+     "source": "^\\s*swimlane-beta\\b",
+     "flags": ""
+    }
+   ],
+   "drawable": 13,
+   "fixture": {
+    "file": "swimlane-docs.json",
+    "index": 1,
+    "lines": 22,
+    "mermaid": "---\nconfig:\n  theme: default\n  look: classic\n---\nswimlane-beta LR\n  subgraph Customer\n    Browse[Browse catalogue]\n    Pay[Pay]\n  end\n  subgraph Warehouse\n    Pick[Pick items]\n    Ship[Ship order]\n  end\n  subgraph Finance\n    Invoice[Raise invoice]\n  end\n  Browse --> Pay\n  Pay --> Pick\n  Pick --> Ship\n  Pay --> Invoice\n"
+   }
+  },
+  {
+   "module": "Timeline",
+   "name": "timeline",
+   "keywords": [
+    {
+     "mermaid": "timeline",
+     "source": "^\\s*timeline",
+     "flags": ""
+    }
+   ],
+   "drawable": 14,
+   "fixture": {
+    "file": "timeline-docs.json",
+    "index": 8,
+    "lines": 22,
+    "mermaid": "---\nconfig:\n  logLevel: 'debug'\n  theme: 'default'\n  themeVariables:\n    cScale0: '#ff0000'\n    cScaleLabel0: '#ffffff'\n    cScale1: '#00ff00'\n    cScale2: '#0000ff'\n    cScaleLabel2: '#ffffff'\n---\n       timeline\n        title History of Social Media Platform\n          2002 : LinkedIn\n          2004 : Facebook : Google\n          2005 : YouTube\n          2006 : Twitter\n          2007 : Tumblr\n          2008 : Instagram\n          2010 : Pinterest\n\n"
+   }
+  },
+  {
+   "module": "Treemap",
+   "name": "treemap",
+   "keywords": [
+    {
+     "mermaid": "treemap",
+     "source": "^\\s*treemap",
+     "flags": ""
+    }
+   ],
+   "drawable": 8,
+   "fixture": {
+    "file": "treemap-docs.json",
+    "index": 6,
+    "lines": 15,
+    "mermaid": "---\nconfig:\n  treemap:\n    valueFormat: '$0,0'\n---\ntreemap-beta\n\"Budget\"\n    \"Operations\"\n        \"Salaries\": 700000\n        \"Equipment\": 200000\n        \"Supplies\": 100000\n    \"Marketing\"\n        \"Advertising\": 400000\n        \"Events\": 100000\n"
+   }
+  },
+  {
+   "module": "TreeView",
+   "name": "treeView",
+   "keywords": [
+    {
+     "mermaid": "treeView",
+     "source": "^\\s*treeView-beta",
+     "flags": ""
+    }
+   ],
+   "drawable": 13,
+   "fixture": {
+    "file": "treeview-docs.json",
+    "index": 6,
+    "lines": 20,
+    "mermaid": "---\nconfig:\n  treeView:\n    showIcons: true\n    defaultIconPack: material-icon-theme\n    filenameIcons:\n      Dockerfile: docker\n    extensionIcons:\n      .ts: typescript\n      .tsx: react-ts\n      .txt: none\n---\ntreeView-beta\n    src/\n        App.tsx\n        utils.ts\n    Dockerfile\n    notes.txt\n    README.md\n"
+   }
+  },
+  {
+   "module": "Usecase",
+   "name": "usecase",
+   "keywords": [
+    {
+     "mermaid": "usecase",
+     "source": "^\\s*usecase-beta(?:\\s|$)",
+     "flags": ""
+    }
+   ],
+   "drawable": 24,
+   "fixture": {
+    "file": "usecase-docs.json",
+    "index": 2,
+    "lines": 23,
+    "mermaid": "---\nconfig:\n  theme: default\n  look: classic\n  layout: dagre\n---\nusecase-beta\ndirection LR\nactor Customer\nactor Support\nsystemBoundary Storefront\n  Browse(\"Browse catalogue\")\n  Checkout(\"Checkout\")\nend\nsystemBoundary Fulfilment\n  Track(\"Track delivery\")\nend\nCustomer --> Browse\nCustomer --> Checkout\nCustomer --> Track\nSupport --> Track\nCheckout ..> : include Browse\n"
+   }
+  },
+  {
+   "module": "Venn",
+   "name": "venn",
+   "keywords": [
+    {
+     "mermaid": "venn",
+     "source": "^\\s*venn-beta",
+     "flags": ""
+    }
+   ],
+   "drawable": 8,
+   "fixture": {
+    "file": "venn-docs.json",
+    "index": 1,
+    "lines": 15,
+    "mermaid": "---\nconfig:\n  theme: default\n  look: classic\n---\nvenn-beta\n  title What makes a good feature\n  set Desirable\n  set Feasible\n  set Viable\n  union Desirable,Feasible[\"Buildable\"]\n  union Feasible,Viable[\"Sustainable\"]\n  union Desirable,Viable[\"Marketable\"]\n  union Desirable,Feasible,Viable[\"Ship it\"]\n"
+   }
+  },
+  {
+   "module": "Wardley",
+   "name": "wardley",
+   "keywords": [
+    {
+     "mermaid": "wardley",
+     "source": "^\\s*wardley-beta",
+     "flags": "i"
+    }
+   ],
+   "drawable": 19,
+   "fixture": {
+    "file": "wardley-docs.json",
+    "index": 0,
+    "lines": 21,
+    "mermaid": "wardley-beta\ntitle Tea Shop Value Chain\n\nanchor Business [0.95, 0.63]\ncomponent Cup of Tea [0.79, 0.61]\ncomponent Tea [0.63, 0.81]\ncomponent Hot Water [0.52, 0.80]\ncomponent Kettle [0.43, 0.35]\ncomponent Power [0.10, 0.70]\n\nBusiness -> Cup of Tea\nCup of Tea -> Tea\nCup of Tea -> Hot Water\nHot Water -> Kettle\nKettle -> Power\n\nevolve Kettle 0.62\nevolve Power 0.89\n\nnote \"Standardising power allows Kettles to evolve faster\" [0.30, 0.49]\n"
+   }
+  },
+  {
+   "module": "XyChart",
+   "name": "xychart",
+   "keywords": [
+    {
+     "mermaid": "xychart",
+     "source": "^\\s*xychart(-beta)?",
+     "flags": ""
+    }
+   ],
+   "drawable": 8,
+   "fixture": {
+    "file": "xychart-docs.json",
+    "index": 2,
+    "lines": 19,
+    "mermaid": "---\nconfig:\n  themeVariables:\n    xyChart:\n      plotColorPalette: '#000000, #0000FF, #00FF00, #FF0000'\n---\nxychart\ntitle \"Different Colors in xyChart\"\nx-axis \"categoriesX\" [\"Category 1\", \"Category 2\", \"Category 3\", \"Category 4\"]\ny-axis \"valuesY\" 0 --> 50\n%% Black line\nline [10,20,30,40]\n%% Blue bar\nbar [20,30,25,35]\n%% Green bar\nbar [15,25,20,30]\n%% Red line\nline [5,15,25,35]\n"
+   }
+  }
+ ]
+}

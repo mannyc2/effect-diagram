@@ -1,0 +1,1643 @@
+{
+ "note": "Reads each spike's measure.json, the yardstick's bytes rows (s1 has none, so its yardstick run at its last commit is read for the entries other spikes measured), research/work/extrapolation/final.json (or trial.json) for lines, and the tables below for the figures a spike reported outside the yardstick. The shape keeps today's bench/budgets.json keys (time, worst, drag, heap, bytes, types), so baseline/measure.ts reads bytes.entries as it does today, and adds parse, hot, typeDraw, ab, firstBoard, motion, firstDraw, lines, width, looks and corpus. Rule: a byte or line budget is the measured figure plus 10%, rounded up (bytes to 100 B, lines to 10); flowchart's byte rows take 15%, since its spike covered 64% of its features (its line row takes 10% of the coverage-scaled point). A time budget is the quiet measurement rounded up, and a run passes at `ratio` times it on a shared machine; regressions against today are gated by the interleaved ratios in `ab`. \"kind\" is measured when a spike measured the figure, estimated (with its basis) when none did, and target where the figure is a goal no run has met yet. An estimated row is a ceiling until its step measures it; then it becomes the lower of that ceiling and the measurement plus 10%, kind measured. A budget falls when a measurement allows it. It rises only with an entry in FRICTION.md at the repository root that gives the measurement, the cause and the smaller changes tried; the next lane to touch that module tries to win it back (PLAN.md, \"Where and how to work\").",
+ "source": {
+  "lines": "work/extrapolation/final.json",
+  "bytes": [
+   "spikes/s0-core/measure.json",
+   "spikes/s3-gantt/measure.json",
+   "spikes/s2-sequence/measure.json",
+   "spikes/s4-charts-morph/measure.json",
+   "work/s1-board-drag/yard/bytes-89f5479e.json",
+   "work/s4-charts-morph/bytes-index.json",
+   "spikes/s1-board-drag/RESULTS.md section 2 (s1's own rows)",
+   "spikes/*/RESULTS.md and bytes.json (fontModule, effectBundled, effectBundledFromMermaid)"
+  ]
+ },
+ "time": {
+  "note": "Layout time, as the layered engine draws a fresh graph: a gated size passes when its median is at most `ratio` times its `quiet` figure.",
+  "ratio": 2,
+  "gated": [
+   20,
+   50,
+   200
+  ],
+  "quiet": {
+   "20": 0.25,
+   "50": 0.5,
+   "200": 2.5
+  },
+  "runs": {
+   "8": 200,
+   "20": 120,
+   "50": 60,
+   "100": 30,
+   "200": 20
+  },
+  "freshObjects": true,
+  "kind": "measured",
+  "from": "s0 r5, fresh graphs, bun: 0.195 / 0.406 / 2.190 ms (today's Flow 0.215 / 0.602 / 3.086); today's budget 2 / 5 / 15 ms. The quiet values sit 1-28% over these; at ratio 2 a run may be up to 2.3 times today's Flow, so `ab` gates the ratio to today",
+  "allocMB": {
+   "20": 0.83,
+   "50": 1.98,
+   "200": 7.55
+  },
+  "allocFrom": "s0: node MB allocated per layout 0.754 / 1.80 / 6.86 (Flow 0.85 / 2.04 / 7.55; Sugiyama 9.04 / 21.6 / 101), plus 10%"
+ },
+ "parse": {
+  "note": "Reading every corpus input with the Mermaid readers, in one process, warm.",
+  "corpusMs": 20,
+  "kind": "estimated",
+  "basis": "r5's target (today 19.1 ms by prof/hot.ts parse); no spike timed the whole corpus"
+ },
+ "hot": {
+  "note": "r5's hot paths over the corpus, by r5's probes (research/r5-perf/prof/hot.ts, which step 1 ports into bench/measure.ts against the new API): the median of 3 process medians, bun and node interleaved, fresh objects where marked. Each is a target until a step measures it, then the lower of the target and the measurement plus 10%.",
+  "check": {
+   "ms": {
+    "bun": 10
+   },
+   "probe": "check --fresh",
+   "today": {
+    "bun": 9.78,
+    "node": 12.1
+   },
+   "kind": "target"
+  },
+  "draw": {
+   "ms": {
+    "bun": 28
+   },
+   "probe": "draw --fresh",
+   "today": {
+    "bun": 27.7,
+    "node": 35.1
+   },
+   "lessAllocationThanMB": 86,
+   "kind": "target"
+  },
+  "paint": {
+   "ms": {
+    "bun": 15,
+    "node": 17.5
+   },
+   "probe": "paint",
+   "today": {
+    "bun": 16.0,
+    "node": 19.6
+   },
+   "kind": "target"
+  },
+  "textWraps": {
+   "ms": {
+    "bun": 2.2
+   },
+   "probe": "label-cold",
+   "per": "4,402 uncached wraps",
+   "today": {
+    "bun": 2.13,
+    "node": 3.67
+   },
+   "kind": "target"
+  },
+  "boardFirstHtml": {
+   "ms": {
+    "bun": 12.5,
+    "node": 15.5
+   },
+   "probe": "ssr-200 --fresh",
+   "today": {
+    "bun": 17.5,
+    "node": 22.1
+   },
+   "kind": "target"
+  },
+  "from": "research/r5-perf/report.md, Targets (:456-460). r5's layered target (15 ms and 25 MB at 200 nodes) is held by `time` instead: the new layered engine's 2.5 ms quiet and allocMB 7.55"
+ },
+ "worst": {
+  "note": "Every stress graph draws in under this, as a median of runs.",
+  "ms": 1000,
+  "runs": 3,
+  "kind": "estimated",
+  "basis": "today's budget kept: no spike ran the stress graphs"
+ },
+ "drag": {
+  "note": "A drag in Bun on the hundred-node graph: a start (the press resolved, zones built) and a step (one move) as medians; the start's p95 over 200 fresh presses per part after 10 warm (s1's p95.ts, ported in step 1); a frame (step plus any preview layout) at p95 and at worst. The yardstick's own drag figure is the upper median of 3 presses.",
+  "start": 1,
+  "startP95": 2,
+  "step": 0.05,
+  "frameP95": 1,
+  "worstFrame": 5,
+  "presses": 200,
+  "rounds": 5,
+  "kind": "measured",
+  "from": "s1 ab-drag3 at c779a299 (5 interleaved rounds of 200 presses per part): start p50 node 0.081 ms, line 0.107 (today 8.386, 25.679); p95 0.153 / 0.135 (today 10.033 / 28.247); step p95 0.001 / 0.002; frame p95 0.689 / 0.541 (today 0.761 / 0.004, since s1 lays a drop out when the pointer picks it); worst frame 4.150 / 2.176 (today 5.556 / 0.579). The yardstick's quick start, an upper median of 3 presses: 0.248 / 0.240 (today 11.618 / 27.381). Today's budget start 50 ms, step 2 ms"
+ },
+ "heap": {
+  "note": "Heap growth in kB, read after a collection, per the yardstick's counts: 1000 diagrams, 1000 measures, 100 drags. `kB` is today's method, one pass from a cold process; `steadyKB` is the second pass, which leaves warm-up out (s0 RESULTS section 1: measures 371.8, 40.5, -61.2 kB on three passes).",
+  "kB": {
+   "diagrams": 470,
+   "measures": 450,
+   "drags": 1200
+  },
+  "steadyKB": {
+   "diagrams": 100,
+   "measures": 100,
+   "drags": 100
+  },
+  "kind": "measured for diagrams and measures, estimated for drags",
+  "kinds": {
+   "diagrams": "measured",
+   "measures": "measured",
+   "drags": "estimated"
+  },
+  "from": "first pass, the yardstick's heap rows (measure.json): diagrams s0 345.7, s2 285.5, s3 423.7 kB per 1000 (today 759-917); measures s0 408.6, s2 88.5, s3 199.5 per 1000 (today 74.8-77.8: the new code fills its tables on the first pass); each budget is the largest plus 10%. Steady: 2.5-25.7, and s0's measures 40.5 / -61.2 on later passes. Drags: today 1,112 kB per 100; no spike measured drag heap (s0 has no drag, s2's and s3's probe drags do nothing, s1 ran the quick mode), so the drags row (1,200) is today's figure, estimated, until step 10 measures it. Today's budgets 2000 / 300 / 2500"
+ },
+ "types": {
+  "note": "What the 50-node Diagram.make adds to tsc's total time, as the difference of medians.",
+  "ms": 100,
+  "runs": 5,
+  "kind": "estimated",
+  "basis": "today's budget kept: no spike timed tsc"
+ },
+ "typeDraw": {
+  "note": "Read, check, draw and write one corpus input, median per type: passes at most `ratio` times `quiet`.",
+  "ratio": 2,
+  "quiet": {
+   "flowchart": 0.33,
+   "sequence": 0.24,
+   "gantt": 0.22,
+   "pie": 0.13,
+   "xychart": 0.15
+  },
+  "warm": {
+   "rule": "the median of 2,000 calls after 200 warm (read, check, draw and write), interleaved with today's: no slower than today's for each type",
+   "kind": "measured for sequence; the rule holds every type",
+   "from": "s2 stage-bench, 3 interleaved pairs: 0.071 ms against today's 0.114 (-38%); quick probe +17% on the same commit (s2 FRICTION 13)"
+  },
+  "families": {
+   "graphs": 0.33,
+   "grid": 0.33,
+   "order": 0.22,
+   "charts": 0.15,
+   "trees": 0.33,
+   "maps": 0.33,
+   "strips": 0.33,
+   "info": 0.13
+  },
+  "kind": "measured for the five spiked types; estimated for the rest: the family's spiked figure, or flowchart's for a family with none, except info, one text box, which takes pie's as its byte rows do",
+  "from": "full yardsticks at low load: flowchart 0.282-0.327 ms (s0, s4), sequence 0.235 (s2 at 1f625f58, load 5.7, with authors' tints; 0.207 at b0085fc9; today 0.206), gantt 0.211 (s3; today 0.194), pie 0.127 (s4; today 0.129), xychart 0.147 (s4; today's 0.164 is from the baseline taken at load 20-52, and s4's same-session A/B gives +6.7%). The quiet values sit 1-5% over these, so the ratio to today is gated by `ab`"
+ },
+ "ab": {
+  "note": "Interleaved runs against today's main (9fed63dc, a pinned worktree that step 1 keeps), median of the run medians, new over today. Every pair passes at `max` or under; the accepted regressions are listed, each with the run that set it.",
+  "max": 1.0,
+  "pairs": [
+   "typeDraw per type: early calls (the quick probe), first call, warm (2,000 after 200)",
+   "layered layout at 8, 20, 50 and 200 nodes, fresh graphs",
+   "firstDraw and firstBoard, bun and node",
+   "drag start, step and frame p95"
+  ],
+  "accepted": {
+   "typeDraw sequence, early calls": {
+    "max": 1.2,
+    "measured": 1.17,
+    "from": "s2 ab-final and ab-final2, 24 pairs: 0.381 against 0.325 ms; warm 0.62x (0.071 against 0.114)"
+   },
+   "typeDraw sequence, first call": {
+    "max": 1.45,
+    "measured": 1.4,
+    "from": "s2, the same runs: 4.28 against 3.05 ms"
+   },
+   "typeDraw pie, first call": {
+    "max": 1.25,
+    "measured": 1.23,
+    "from": "s4 RESULTS: 2.088 against 1.698 ms"
+   },
+   "typeDraw xychart and its first call": {
+    "max": 1.1,
+    "measured": 1.067,
+    "from": "s4 RESULTS: 0.292 against 0.274 ms; first call 2.156 against 2.029"
+   },
+   "layered layout at 8 nodes": {
+    "max": 1.4,
+    "measured": 1.34,
+    "from": "s0: 0.0607 against Flow's 0.0453 ms; step 4 looks at the fixed cost per call"
+   },
+   "drag frame p95, a line": {
+    "max": 150,
+    "measured": 135,
+    "from": "s1 ab-drag3: 0.541 against 0.004 ms, the cost of laying a drop out when the pointer picks it; the absolute gate is frameP95 1 ms"
+   }
+  },
+  "kind": "measured"
+ },
+ "firstBoard": {
+  "note": "The first board in a fresh process, from source, net of the runtime's start.",
+  "ratio": 2,
+  "quiet": {
+   "bun": 70,
+   "node": 170
+  },
+  "kind": "measured",
+  "from": "s1 yardstick A/B at c779a299 (ab-yard2, 5 interleaved rounds): bun 67.01 ms, node 162.99 ms; today 114.53 and 541.94"
+ },
+ "motion": {
+  "note": "A morph frame: at(t) alone, and with Svg.write; the median of 15 passes of 120 frames.",
+  "atMs": 0.05,
+  "withWriteMs": 0.5,
+  "setupMs": 1.5,
+  "kind": "measured",
+  "from": "s4 morph-bench: at(t) 12.5-16.2 us, with Svg.write 157.9-248.7 us, setup 0.446-0.625 ms"
+ },
+ "firstDraw": {
+  "note": "The first drawing in a fresh process, from source, net of the runtime's start.",
+  "ratio": 2,
+  "quiet": {
+   "bun": 45,
+   "node": 125
+  },
+  "kind": "measured",
+  "from": "bun medians 40.8-44.2 ms: s2 40.8 (full run) and 42.3 (interleaved), s3 41.66 (interleaved), s0 42.5 and 44.2 (two interleaved chains, RESULTS:60 and :606); node 110.6-124 ms: s3 110.55 (interleaved), s2 112.3 (full run) and 113.9 (interleaved), s0 124 and 115. s4's busier session gave 49.8 / 130.5 against today's 101.7 / 524.5 there (today's baseline 93.7 / 482.5), so the ratio holds and `ab` gates it. s3's full yardstick gave 82.7 ms in bun from noisy spawns (78.1-96.1 ms wall)"
+ },
+ "bytes": {
+  "note": "Gzipped bytes of each entry point and page, minified by Bun.build with Effect and Effect UI outside. A row with a fixture is measured as that page. Page fixtures embed the Geist subset, as the spikes measured them; a page on the default (no font data, s0-1) is smaller by `fontModule`.",
+  "outside": {
+   "./Cli": "the command, run in a terminal",
+   "./Agent": "the agent surface, served by the bins and the docs app",
+   "./FontFiles": "reads font files with FileSystem, which no page can",
+   "./Png": "the WASM rasterizer, loaded by the bins",
+   "./testing": "what a test checks a diagram with; no page that ships loads it"
+  },
+  "fontModule": {
+   "file": "src/fonts/geist.ts",
+   "budget": 15100,
+   "kind": "measured",
+   "from": "the embedded subset's share of each page (`fontShare` on the bench/fixtures rows): 12,538-13,724 B in s2 and 12,546-13,696 B in s4 (bytes.json); s0 13,124 (RESULTS:274). Budget: the largest, 13,724, plus 10%"
+  },
+  "effectBundled": {
+   "note": "What bundling Effect adds to a draw-only page (Effect inside minus outside).",
+   "budget": 1100,
+   "kind": "measured",
+   "from": "flowchart 810 B (s0), 934 (s2) and 977 (s3), both on s0's type before its step-7 fixes; gantt 912 (s3); sequence 748 (s2); pie 884, xychart 878, morph 829 (s4). Budget: the largest, 977, plus 10%"
+  },
+  "schemaOnDrawPages": {
+   "budget": 0,
+   "kind": "measured",
+   "from": "0 effect/Schema modules in every draw-only page (s0, s2, s3, s4)"
+  },
+  "effectBundledFromMermaid": {
+   "note": "What bundling Effect adds to a page that reads Mermaid text (Effect inside minus outside): the Schema for the reader's check and its parsers.",
+   "budget": 37700,
+   "kind": "measured",
+   "from": "sequence 89,457 - 55,663 = 33,794 B and flowchart 92,993 - 59,020 = 33,973 B (s2 bytes.json; 52 Effect modules, 12 of them Schema); flowchart 92,461 - 58,383 = 34,078 B and gantt 79,257 - 45,528 = 33,729 B (s3 RESULTS:49-51); charts 83,169 - 48,977 = 34,192 B (s4 RESULTS:60). Budget: the largest, 34,192, plus 10%"
+  },
+  "entries": {
+   ".": {
+    "budget": 73100,
+    "kind": "measured",
+    "measured": 66393,
+    "from": "s0-core 64,864, s3-gantt 61,564, s2-sequence 62,104, s4-charts-morph 65,850 (at e4d79771, with Data, Motion and Scale, by bytes.ts; 61,552 at 3b6a9f06), s1-board-drag 66,393 (at 89f5479e)",
+    "headroom": 0.1,
+    "file": "src/index.ts"
+   },
+   "./Board": {
+    "budget": 22100,
+    "kind": "measured",
+    "measured": 20032,
+    "from": "s1 RESULTS section 2 at 89f5479e (whole entry, Effect external; Schema inside, for checking drops)",
+    "headroom": 0.1,
+    "fixture": "src/Board.ts"
+   },
+   "./Data": {
+    "budget": 5600,
+    "kind": "measured",
+    "measured": 5039,
+    "from": "s4-charts-morph 5,039",
+    "headroom": 0.1,
+    "file": "src/Data.ts"
+   },
+   "./Diagram": {
+    "budget": 57500,
+    "kind": "measured",
+    "measured": 52247,
+    "from": "s0-core 52,247, s3-gantt 48,349, s2-sequence 48,318, s4-charts-morph 48,274, s1-board-drag 33,922 (at 89f5479e)",
+    "headroom": 0.1,
+    "file": "src/Diagram.ts"
+   },
+   "./Drag": {
+    "budget": 10800,
+    "kind": "measured",
+    "measured": 9783,
+    "from": "s1 RESULTS section 2 at 89f5479e (no Schema)",
+    "headroom": 0.1,
+    "fixture": "src/Drag.ts"
+   },
+   "./Fit": {
+    "budget": 2100,
+    "kind": "measured",
+    "measured": 1821,
+    "from": "s0-core 1,796, s3-gantt 1,796, s2-sequence 1,796, s4-charts-morph 1,813, s1-board-drag 1,821 (at 89f5479e)",
+    "headroom": 0.1,
+    "file": "src/Fit.ts"
+   },
+   "./Grammar": {
+    "budget": 2300,
+    "kind": "measured",
+    "measured": 2074,
+    "from": "s0-core 1,686, s3-gantt 1,755, s2-sequence 2,074, s4-charts-morph 1,686, s1-board-drag 1,686 (at 89f5479e)",
+    "headroom": 0.1,
+    "file": "src/Grammar.ts"
+   },
+   "./Kernel": {
+    "budget": 3300,
+    "kind": "measured",
+    "measured": 2918,
+    "from": "s0-core 2,918, s3-gantt 2,918, s2-sequence 2,918, s4-charts-morph 2,918, s1-board-drag 1,962 (at 89f5479e)",
+    "headroom": 0.1,
+    "file": "src/Kernel.ts"
+   },
+   "./Layout": {
+    "budget": 20100,
+    "kind": "measured",
+    "measured": 18195,
+    "from": "s0-core 18,195, s3-gantt 15,037, s2-sequence 15,038, s4-charts-morph 15,037, s1-board-drag 14,985 (at 89f5479e)",
+    "headroom": 0.1,
+    "file": "src/Layout.ts"
+   },
+   "./Look": {
+    "budget": 18100,
+    "kind": "measured",
+    "measured": 16371,
+    "from": "s0-core 16,371, s3-gantt 16,371, s2-sequence 16,371, s4-charts-morph 16,371, s1-board-drag 4,369 (at 89f5479e)",
+    "headroom": 0.1,
+    "file": "src/Look.ts"
+   },
+   "./Mermaid": {
+    "budget": 8700,
+    "kind": "measured",
+    "measured": 7872,
+    "from": "s0-core 7,099, s3-gantt 7,454, s2-sequence 7,872, s4-charts-morph 7,180, s1-board-drag 5,988 (at 89f5479e)",
+    "headroom": 0.1,
+    "file": "src/Mermaid.ts"
+   },
+   "./Motion": {
+    "budget": 4300,
+    "kind": "measured",
+    "measured": 3838,
+    "from": "s4-charts-morph 3,838",
+    "headroom": 0.1,
+    "file": "src/Motion.ts"
+   },
+   "./Part": {
+    "budget": 2800,
+    "kind": "measured",
+    "measured": 2526,
+    "from": "s0-core 2,452, s3-gantt 2,473, s2-sequence 2,526, s4-charts-morph 2,452, s1-board-drag 2,452 (at 89f5479e)",
+    "headroom": 0.1,
+    "file": "src/Part.ts"
+   },
+   "./Patch": {
+    "budget": 6800,
+    "kind": "measured",
+    "measured": 6149,
+    "from": "s0-core 6,040, s3-gantt 6,149, s2-sequence 6,107, s4-charts-morph 6,040, s1-board-drag 4,920 (at 89f5479e)",
+    "headroom": 0.1,
+    "file": "src/Patch.ts"
+   },
+   "./Problem": {
+    "budget": 2100,
+    "kind": "measured",
+    "measured": 1897,
+    "from": "s0-core 1,897, s3-gantt 1,897, s2-sequence 1,897, s4-charts-morph 1,897, s1-board-drag 1,897 (at 89f5479e)",
+    "headroom": 0.1,
+    "file": "src/Problem.ts"
+   },
+   "./Scale": {
+    "budget": 3300,
+    "kind": "measured",
+    "measured": 2935,
+    "from": "s3-gantt 2,935, s4-charts-morph 1,326",
+    "headroom": 0.1,
+    "file": "src/Scale.ts"
+   },
+   "./Scene": {
+    "budget": 3300,
+    "kind": "measured",
+    "measured": 2963,
+    "from": "s0-core 2,783, s3-gantt 2,783, s2-sequence 2,788, s4-charts-morph 2,907, s1-board-drag 2,963 (at 89f5479e)",
+    "headroom": 0.1,
+    "file": "src/Scene.ts"
+   },
+   "./Svg": {
+    "budget": 3100,
+    "kind": "measured",
+    "measured": 2757,
+    "from": "s0-core 2,757, s3-gantt 2,587, s2-sequence 2,684, s4-charts-morph 2,706, s1-board-drag 2,639 (at 89f5479e)",
+    "headroom": 0.1,
+    "file": "src/Svg.ts"
+   },
+   "./Text": {
+    "budget": 15700,
+    "kind": "measured",
+    "measured": 14241,
+    "from": "s0-core 14,225, s3-gantt 14,225, s2-sequence 14,225, s4-charts-morph 14,225, s1-board-drag 14,241 (at 89f5479e)",
+    "headroom": 0.1,
+    "file": "src/Text.ts"
+   },
+   "./Track": {
+    "budget": 1500,
+    "kind": "measured",
+    "measured": 1305,
+    "from": "s3-gantt 1,247, s2-sequence 1,305",
+    "headroom": 0.1,
+    "file": "src/Track.ts"
+   },
+   "./testing": {
+    "budget": 27400,
+    "kind": "measured",
+    "measured": 24893,
+    "from": "s0-core 24,799, s3-gantt 24,822, s2-sequence 24,893, s4-charts-morph 24,194, s1-board-drag 10,326 (at 89f5479e)",
+    "headroom": 0.1,
+    "file": "src/testing/index.ts"
+   },
+   "./types/agentflow": {
+    "file": "src/types/agentflow/index.ts",
+    "budget": 60500,
+    "kind": "estimated",
+    "basis": "family graphs: the largest spiked index entry among flowchart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/agentflow/draw": {
+    "file": "src/types/agentflow/draw.ts",
+    "budget": 48200,
+    "kind": "estimated",
+    "basis": "family graphs: the largest spiked /draw entry among flowchart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/architecture": {
+    "file": "src/types/architecture/index.ts",
+    "budget": 60500,
+    "kind": "estimated",
+    "basis": "family grid: the largest spiked index entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/architecture/draw": {
+    "file": "src/types/architecture/draw.ts",
+    "budget": 48200,
+    "kind": "estimated",
+    "basis": "family grid: the largest spiked /draw entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/architecture/mermaid": {
+    "file": "src/types/architecture/mermaid.ts",
+    "budget": 52700,
+    "kind": "estimated",
+    "basis": "family grid: the largest spiked /mermaid entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/architecture/model": {
+    "file": "src/types/architecture/model.ts",
+    "budget": 18500,
+    "kind": "estimated",
+    "basis": "family grid: the largest spiked /model entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/block": {
+    "file": "src/types/block/index.ts",
+    "budget": 60500,
+    "kind": "estimated",
+    "basis": "family grid: the largest spiked index entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/block/draw": {
+    "file": "src/types/block/draw.ts",
+    "budget": 48200,
+    "kind": "estimated",
+    "basis": "family grid: the largest spiked /draw entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/block/mermaid": {
+    "file": "src/types/block/mermaid.ts",
+    "budget": 52700,
+    "kind": "estimated",
+    "basis": "family grid: the largest spiked /mermaid entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/block/model": {
+    "file": "src/types/block/model.ts",
+    "budget": 18500,
+    "kind": "estimated",
+    "basis": "family grid: the largest spiked /model entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/c4": {
+    "file": "src/types/c4/index.ts",
+    "budget": 60500,
+    "kind": "estimated",
+    "basis": "family grid: the largest spiked index entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/c4/draw": {
+    "file": "src/types/c4/draw.ts",
+    "budget": 48200,
+    "kind": "estimated",
+    "basis": "family grid: the largest spiked /draw entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/c4/mermaid": {
+    "file": "src/types/c4/mermaid.ts",
+    "budget": 52700,
+    "kind": "estimated",
+    "basis": "family grid: the largest spiked /mermaid entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/c4/model": {
+    "file": "src/types/c4/model.ts",
+    "budget": 18500,
+    "kind": "estimated",
+    "basis": "family grid: the largest spiked /model entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/class": {
+    "file": "src/types/class/index.ts",
+    "budget": 60500,
+    "kind": "estimated",
+    "basis": "family graphs: the largest spiked index entry among flowchart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/class/draw": {
+    "file": "src/types/class/draw.ts",
+    "budget": 48200,
+    "kind": "estimated",
+    "basis": "family graphs: the largest spiked /draw entry among flowchart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/cynefin": {
+    "file": "src/types/cynefin/index.ts",
+    "budget": 60500,
+    "kind": "estimated",
+    "basis": "family maps: the largest spiked index entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/cynefin/draw": {
+    "file": "src/types/cynefin/draw.ts",
+    "budget": 48200,
+    "kind": "estimated",
+    "basis": "family maps: the largest spiked /draw entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/cynefin/mermaid": {
+    "file": "src/types/cynefin/mermaid.ts",
+    "budget": 52700,
+    "kind": "estimated",
+    "basis": "family maps: the largest spiked /mermaid entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/cynefin/model": {
+    "file": "src/types/cynefin/model.ts",
+    "budget": 18500,
+    "kind": "estimated",
+    "basis": "family maps: the largest spiked /model entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/er": {
+    "file": "src/types/er/index.ts",
+    "budget": 60500,
+    "kind": "estimated",
+    "basis": "family graphs: the largest spiked index entry among flowchart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/er/draw": {
+    "file": "src/types/er/draw.ts",
+    "budget": 48200,
+    "kind": "estimated",
+    "basis": "family graphs: the largest spiked /draw entry among flowchart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/eventmodeling": {
+    "file": "src/types/eventmodeling/index.ts",
+    "budget": 40500,
+    "kind": "estimated",
+    "basis": "family order: the largest spiked index entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/eventmodeling/draw": {
+    "file": "src/types/eventmodeling/draw.ts",
+    "budget": 38300,
+    "kind": "estimated",
+    "basis": "family order: the largest spiked /draw entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/eventmodeling/mermaid": {
+    "file": "src/types/eventmodeling/mermaid.ts",
+    "budget": 52700,
+    "kind": "estimated",
+    "basis": "family order: the largest spiked /mermaid entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/eventmodeling/model": {
+    "file": "src/types/eventmodeling/model.ts",
+    "budget": 18300,
+    "kind": "estimated",
+    "basis": "family order: the largest spiked /model entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/flowchart": {
+    "budget": 63200,
+    "kind": "measured",
+    "measured": 54910,
+    "from": "s0-core 54,910, s3-gantt 50,384, s2-sequence 50,971, s4-charts-morph 50,195, s1-board-drag 33,647 (at 89f5479e)",
+    "headroom": 0.15,
+    "file": "src/types/flowchart/index.ts"
+   },
+   "./types/flowchart/draw": {
+    "budget": 50400,
+    "kind": "measured",
+    "measured": 43755,
+    "from": "s0-core 43,755, s3-gantt 39,300, s2-sequence 39,311, s4-charts-morph 39,330, s1-board-drag 27,148 (at 89f5479e)",
+    "headroom": 0.15,
+    "file": "src/types/flowchart/draw.ts"
+   },
+   "./types/gantt": {
+    "budget": 33100,
+    "kind": "measured",
+    "measured": 30089,
+    "from": "s3-gantt 30,089",
+    "headroom": 0.1,
+    "file": "src/types/gantt/index.ts"
+   },
+   "./types/gantt/draw": {
+    "budget": 34100,
+    "kind": "measured",
+    "measured": 30928,
+    "from": "s3-gantt 30,928",
+    "headroom": 0.1,
+    "file": "src/types/gantt/draw.ts"
+   },
+   "./types/gantt/mermaid": {
+    "budget": 41900,
+    "kind": "measured",
+    "measured": 38065,
+    "from": "s3-gantt 38,065",
+    "headroom": 0.1,
+    "file": "src/types/gantt/mermaid.ts"
+   },
+   "./types/gantt/model": {
+    "budget": 18300,
+    "kind": "measured",
+    "measured": 16556,
+    "from": "s3-gantt 16,556",
+    "headroom": 0.1,
+    "file": "src/types/gantt/model.ts"
+   },
+   "./types/gitgraph": {
+    "file": "src/types/gitgraph/index.ts",
+    "budget": 40500,
+    "kind": "estimated",
+    "basis": "family order: the largest spiked index entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/gitgraph/draw": {
+    "file": "src/types/gitgraph/draw.ts",
+    "budget": 38300,
+    "kind": "estimated",
+    "basis": "family order: the largest spiked /draw entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/gitgraph/mermaid": {
+    "file": "src/types/gitgraph/mermaid.ts",
+    "budget": 52700,
+    "kind": "estimated",
+    "basis": "family order: the largest spiked /mermaid entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/gitgraph/model": {
+    "file": "src/types/gitgraph/model.ts",
+    "budget": 18300,
+    "kind": "estimated",
+    "basis": "family order: the largest spiked /model entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/info": {
+    "file": "src/types/info/index.ts",
+    "budget": 26500,
+    "kind": "estimated",
+    "basis": "family info: the largest spiked index entry among pie, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/info/draw": {
+    "file": "src/types/info/draw.ts",
+    "budget": 22700,
+    "kind": "estimated",
+    "basis": "family info: the largest spiked /draw entry among pie, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/info/mermaid": {
+    "file": "src/types/info/mermaid.ts",
+    "budget": 33300,
+    "kind": "estimated",
+    "basis": "family info: the largest spiked /mermaid entry among pie, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/info/model": {
+    "file": "src/types/info/model.ts",
+    "budget": 18300,
+    "kind": "estimated",
+    "basis": "family info: the largest spiked /model entry among pie, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/ishikawa": {
+    "file": "src/types/ishikawa/index.ts",
+    "budget": 60500,
+    "kind": "estimated",
+    "basis": "family trees: the largest spiked index entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/ishikawa/draw": {
+    "file": "src/types/ishikawa/draw.ts",
+    "budget": 48200,
+    "kind": "estimated",
+    "basis": "family trees: the largest spiked /draw entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/ishikawa/mermaid": {
+    "file": "src/types/ishikawa/mermaid.ts",
+    "budget": 52700,
+    "kind": "estimated",
+    "basis": "family trees: the largest spiked /mermaid entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/ishikawa/model": {
+    "file": "src/types/ishikawa/model.ts",
+    "budget": 18500,
+    "kind": "estimated",
+    "basis": "family trees: the largest spiked /model entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/journey": {
+    "file": "src/types/journey/index.ts",
+    "budget": 40500,
+    "kind": "estimated",
+    "basis": "family order: the largest spiked index entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/journey/draw": {
+    "file": "src/types/journey/draw.ts",
+    "budget": 38300,
+    "kind": "estimated",
+    "basis": "family order: the largest spiked /draw entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/journey/mermaid": {
+    "file": "src/types/journey/mermaid.ts",
+    "budget": 52700,
+    "kind": "estimated",
+    "basis": "family order: the largest spiked /mermaid entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/journey/model": {
+    "file": "src/types/journey/model.ts",
+    "budget": 18300,
+    "kind": "estimated",
+    "basis": "family order: the largest spiked /model entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/kanban": {
+    "file": "src/types/kanban/index.ts",
+    "budget": 40500,
+    "kind": "estimated",
+    "basis": "family order: the largest spiked index entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/kanban/draw": {
+    "file": "src/types/kanban/draw.ts",
+    "budget": 38300,
+    "kind": "estimated",
+    "basis": "family order: the largest spiked /draw entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/kanban/mermaid": {
+    "file": "src/types/kanban/mermaid.ts",
+    "budget": 52700,
+    "kind": "estimated",
+    "basis": "family order: the largest spiked /mermaid entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/kanban/model": {
+    "file": "src/types/kanban/model.ts",
+    "budget": 18300,
+    "kind": "estimated",
+    "basis": "family order: the largest spiked /model entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/mindmap": {
+    "file": "src/types/mindmap/index.ts",
+    "budget": 60500,
+    "kind": "estimated",
+    "basis": "family trees: the largest spiked index entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/mindmap/draw": {
+    "file": "src/types/mindmap/draw.ts",
+    "budget": 48200,
+    "kind": "estimated",
+    "basis": "family trees: the largest spiked /draw entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/mindmap/mermaid": {
+    "file": "src/types/mindmap/mermaid.ts",
+    "budget": 52700,
+    "kind": "estimated",
+    "basis": "family trees: the largest spiked /mermaid entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/mindmap/model": {
+    "file": "src/types/mindmap/model.ts",
+    "budget": 18500,
+    "kind": "estimated",
+    "basis": "family trees: the largest spiked /model entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/packet": {
+    "file": "src/types/packet/index.ts",
+    "budget": 60500,
+    "kind": "estimated",
+    "basis": "family strips: the largest spiked index entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/packet/draw": {
+    "file": "src/types/packet/draw.ts",
+    "budget": 48200,
+    "kind": "estimated",
+    "basis": "family strips: the largest spiked /draw entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/packet/mermaid": {
+    "file": "src/types/packet/mermaid.ts",
+    "budget": 52700,
+    "kind": "estimated",
+    "basis": "family strips: the largest spiked /mermaid entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/packet/model": {
+    "file": "src/types/packet/model.ts",
+    "budget": 18500,
+    "kind": "estimated",
+    "basis": "family strips: the largest spiked /model entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/pie": {
+    "budget": 26500,
+    "kind": "measured",
+    "measured": 24048,
+    "from": "s4-charts-morph 24,048",
+    "headroom": 0.1,
+    "file": "src/types/pie/index.ts"
+   },
+   "./types/pie/draw": {
+    "budget": 22700,
+    "kind": "measured",
+    "measured": 20567,
+    "from": "s4-charts-morph 20,567",
+    "headroom": 0.1,
+    "file": "src/types/pie/draw.ts"
+   },
+   "./types/pie/mermaid": {
+    "budget": 33300,
+    "kind": "measured",
+    "measured": 30240,
+    "from": "s4-charts-morph 30,240",
+    "headroom": 0.1,
+    "file": "src/types/pie/mermaid.ts"
+   },
+   "./types/pie/model": {
+    "budget": 18300,
+    "kind": "measured",
+    "measured": 16589,
+    "from": "s4-charts-morph 16,589",
+    "headroom": 0.1,
+    "file": "src/types/pie/model.ts"
+   },
+   "./types/quadrant": {
+    "file": "src/types/quadrant/index.ts",
+    "budget": 32300,
+    "kind": "estimated",
+    "basis": "family charts: the largest spiked index entry among pie, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/quadrant/draw": {
+    "file": "src/types/quadrant/draw.ts",
+    "budget": 28000,
+    "kind": "estimated",
+    "basis": "family charts: the largest spiked /draw entry among pie, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/quadrant/mermaid": {
+    "file": "src/types/quadrant/mermaid.ts",
+    "budget": 40900,
+    "kind": "estimated",
+    "basis": "family charts: the largest spiked /mermaid entry among pie, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/quadrant/model": {
+    "file": "src/types/quadrant/model.ts",
+    "budget": 18500,
+    "kind": "estimated",
+    "basis": "family charts: the largest spiked /model entry among pie, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/radar": {
+    "file": "src/types/radar/index.ts",
+    "budget": 32300,
+    "kind": "estimated",
+    "basis": "family charts: the largest spiked index entry among pie, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/radar/draw": {
+    "file": "src/types/radar/draw.ts",
+    "budget": 28000,
+    "kind": "estimated",
+    "basis": "family charts: the largest spiked /draw entry among pie, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/radar/mermaid": {
+    "file": "src/types/radar/mermaid.ts",
+    "budget": 40900,
+    "kind": "estimated",
+    "basis": "family charts: the largest spiked /mermaid entry among pie, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/radar/model": {
+    "file": "src/types/radar/model.ts",
+    "budget": 18500,
+    "kind": "estimated",
+    "basis": "family charts: the largest spiked /model entry among pie, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/railroad": {
+    "file": "src/types/railroad/index.ts",
+    "budget": 60500,
+    "kind": "estimated",
+    "basis": "family strips: the largest spiked index entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/railroad/draw": {
+    "file": "src/types/railroad/draw.ts",
+    "budget": 48200,
+    "kind": "estimated",
+    "basis": "family strips: the largest spiked /draw entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/railroad/mermaid": {
+    "file": "src/types/railroad/mermaid.ts",
+    "budget": 52700,
+    "kind": "estimated",
+    "basis": "family strips: the largest spiked /mermaid entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/railroad/model": {
+    "file": "src/types/railroad/model.ts",
+    "budget": 18500,
+    "kind": "estimated",
+    "basis": "family strips: the largest spiked /model entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/requirement": {
+    "file": "src/types/requirement/index.ts",
+    "budget": 60500,
+    "kind": "estimated",
+    "basis": "family graphs: the largest spiked index entry among flowchart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/requirement/draw": {
+    "file": "src/types/requirement/draw.ts",
+    "budget": 48200,
+    "kind": "estimated",
+    "basis": "family graphs: the largest spiked /draw entry among flowchart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/sankey": {
+    "file": "src/types/sankey/index.ts",
+    "budget": 32300,
+    "kind": "estimated",
+    "basis": "family charts: the largest spiked index entry among pie, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/sankey/draw": {
+    "file": "src/types/sankey/draw.ts",
+    "budget": 28000,
+    "kind": "estimated",
+    "basis": "family charts: the largest spiked /draw entry among pie, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/sankey/mermaid": {
+    "file": "src/types/sankey/mermaid.ts",
+    "budget": 40900,
+    "kind": "estimated",
+    "basis": "family charts: the largest spiked /mermaid entry among pie, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/sankey/model": {
+    "file": "src/types/sankey/model.ts",
+    "budget": 18500,
+    "kind": "estimated",
+    "basis": "family charts: the largest spiked /model entry among pie, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/sequence": {
+    "budget": 40500,
+    "kind": "measured",
+    "measured": 36765,
+    "from": "s2-sequence 36,765",
+    "headroom": 0.1,
+    "file": "src/types/sequence/index.ts"
+   },
+   "./types/sequence/draw": {
+    "budget": 38300,
+    "kind": "measured",
+    "measured": 34791,
+    "from": "s2-sequence 34,791",
+    "headroom": 0.1,
+    "file": "src/types/sequence/draw.ts"
+   },
+   "./types/sequence/mermaid": {
+    "budget": 52700,
+    "kind": "measured",
+    "measured": 47836,
+    "from": "s2-sequence 47,836",
+    "headroom": 0.1,
+    "file": "src/types/sequence/mermaid.ts"
+   },
+   "./types/state": {
+    "file": "src/types/state/index.ts",
+    "budget": 60500,
+    "kind": "estimated",
+    "basis": "family graphs: the largest spiked index entry among flowchart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/state/draw": {
+    "file": "src/types/state/draw.ts",
+    "budget": 48200,
+    "kind": "estimated",
+    "basis": "family graphs: the largest spiked /draw entry among flowchart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/swimlane": {
+    "file": "src/types/swimlane/index.ts",
+    "budget": 60500,
+    "kind": "estimated",
+    "basis": "family graphs: the largest spiked index entry among flowchart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/swimlane/draw": {
+    "file": "src/types/swimlane/draw.ts",
+    "budget": 48200,
+    "kind": "estimated",
+    "basis": "family graphs: the largest spiked /draw entry among flowchart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/timeline": {
+    "file": "src/types/timeline/index.ts",
+    "budget": 40500,
+    "kind": "estimated",
+    "basis": "family order: the largest spiked index entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/timeline/draw": {
+    "file": "src/types/timeline/draw.ts",
+    "budget": 38300,
+    "kind": "estimated",
+    "basis": "family order: the largest spiked /draw entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/timeline/mermaid": {
+    "file": "src/types/timeline/mermaid.ts",
+    "budget": 52700,
+    "kind": "estimated",
+    "basis": "family order: the largest spiked /mermaid entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/timeline/model": {
+    "file": "src/types/timeline/model.ts",
+    "budget": 18300,
+    "kind": "estimated",
+    "basis": "family order: the largest spiked /model entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/treemap": {
+    "file": "src/types/treemap/index.ts",
+    "budget": 60500,
+    "kind": "estimated",
+    "basis": "family trees: the largest spiked index entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/treemap/draw": {
+    "file": "src/types/treemap/draw.ts",
+    "budget": 48200,
+    "kind": "estimated",
+    "basis": "family trees: the largest spiked /draw entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/treemap/mermaid": {
+    "file": "src/types/treemap/mermaid.ts",
+    "budget": 52700,
+    "kind": "estimated",
+    "basis": "family trees: the largest spiked /mermaid entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/treemap/model": {
+    "file": "src/types/treemap/model.ts",
+    "budget": 18500,
+    "kind": "estimated",
+    "basis": "family trees: the largest spiked /model entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/treeview": {
+    "file": "src/types/treeview/index.ts",
+    "budget": 60500,
+    "kind": "estimated",
+    "basis": "family trees: the largest spiked index entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/treeview/draw": {
+    "file": "src/types/treeview/draw.ts",
+    "budget": 48200,
+    "kind": "estimated",
+    "basis": "family trees: the largest spiked /draw entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/treeview/mermaid": {
+    "file": "src/types/treeview/mermaid.ts",
+    "budget": 52700,
+    "kind": "estimated",
+    "basis": "family trees: the largest spiked /mermaid entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/treeview/model": {
+    "file": "src/types/treeview/model.ts",
+    "budget": 18500,
+    "kind": "estimated",
+    "basis": "family trees: the largest spiked /model entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/usecase": {
+    "file": "src/types/usecase/index.ts",
+    "budget": 60500,
+    "kind": "estimated",
+    "basis": "family graphs: the largest spiked index entry among flowchart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/usecase/draw": {
+    "file": "src/types/usecase/draw.ts",
+    "budget": 48200,
+    "kind": "estimated",
+    "basis": "family graphs: the largest spiked /draw entry among flowchart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/venn": {
+    "file": "src/types/venn/index.ts",
+    "budget": 32300,
+    "kind": "estimated",
+    "basis": "family charts: the largest spiked index entry among pie, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/venn/draw": {
+    "file": "src/types/venn/draw.ts",
+    "budget": 28000,
+    "kind": "estimated",
+    "basis": "family charts: the largest spiked /draw entry among pie, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/venn/mermaid": {
+    "file": "src/types/venn/mermaid.ts",
+    "budget": 40900,
+    "kind": "estimated",
+    "basis": "family charts: the largest spiked /mermaid entry among pie, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/venn/model": {
+    "file": "src/types/venn/model.ts",
+    "budget": 18500,
+    "kind": "estimated",
+    "basis": "family charts: the largest spiked /model entry among pie, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/wardley": {
+    "file": "src/types/wardley/index.ts",
+    "budget": 60500,
+    "kind": "estimated",
+    "basis": "family maps: the largest spiked index entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/wardley/draw": {
+    "file": "src/types/wardley/draw.ts",
+    "budget": 48200,
+    "kind": "estimated",
+    "basis": "family maps: the largest spiked /draw entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/wardley/mermaid": {
+    "file": "src/types/wardley/mermaid.ts",
+    "budget": 52700,
+    "kind": "estimated",
+    "basis": "family maps: the largest spiked /mermaid entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/wardley/model": {
+    "file": "src/types/wardley/model.ts",
+    "budget": 18500,
+    "kind": "estimated",
+    "basis": "family maps: the largest spiked /model entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/xychart": {
+    "budget": 32300,
+    "kind": "measured",
+    "measured": 29302,
+    "from": "s4-charts-morph 29,302",
+    "headroom": 0.1,
+    "file": "src/types/xychart/index.ts"
+   },
+   "./types/xychart/draw": {
+    "budget": 28000,
+    "kind": "measured",
+    "measured": 25368,
+    "from": "s4-charts-morph 25,368",
+    "headroom": 0.1,
+    "file": "src/types/xychart/draw.ts"
+   },
+   "./types/xychart/mermaid": {
+    "budget": 40900,
+    "kind": "measured",
+    "measured": 37141,
+    "from": "s4-charts-morph 37,141",
+    "headroom": 0.1,
+    "file": "src/types/xychart/mermaid.ts"
+   },
+   "./types/xychart/model": {
+    "budget": 18500,
+    "kind": "measured",
+    "measured": 16804,
+    "from": "s4-charts-morph 16,804",
+    "headroom": 0.1,
+    "file": "src/types/xychart/model.ts"
+   },
+   "board page": {
+    "budget": 50900,
+    "kind": "measured",
+    "measured": 46216,
+    "from": "s1 RESULTS section 2 at 89f5479e (46,212 at c779a299): flowchart type, session, drag, view, tables and hydration; 61,126 B before the PURE marks; today's ./ui board 24,283 B holds no type",
+    "headroom": 0.1,
+    "fixture": "bench/fixtures/board-page.ts"
+   },
+   "charts page, from Mermaid": {
+    "budget": 53900,
+    "kind": "measured",
+    "measured": 48977,
+    "from": "s4-charts-morph 48,977",
+    "headroom": 0.1,
+    "fixture": "bench/fixtures/charts-mermaid.ts"
+   },
+   "effect-diagram-ui ./BoardView": {
+    "budget": 4700,
+    "kind": "measured",
+    "measured": 4185,
+    "from": "s1 RESULTS section 2 at 89f5479e (Effect and Effect UI external; 4,184 at c779a299)",
+    "headroom": 0.1,
+    "fixture": "ui/BoardView.ts"
+   },
+   "flowchart page, draw only": {
+    "budget": 53100,
+    "kind": "measured",
+    "measured": 46173,
+    "from": "s0-core 46,173, s3-gantt 41,677, s2-sequence 41,831",
+    "headroom": 0.15,
+    "fixture": "bench/fixtures/flowchart-draw.ts"
+   },
+   "flowchart page, from Mermaid": {
+    "budget": 72000,
+    "kind": "measured",
+    "measured": 62527,
+    "from": "s0-core 62,527, s3-gantt 58,383, s2-sequence 59,020",
+    "headroom": 0.15,
+    "fixture": "bench/fixtures/flowchart-mermaid.ts"
+   },
+   "gantt page, draw only": {
+    "budget": 36800,
+    "kind": "measured",
+    "measured": 33382,
+    "from": "s3-gantt 33,382",
+    "headroom": 0.1,
+    "fixture": "bench/fixtures/gantt-draw.ts"
+   },
+   "gantt page, from Mermaid": {
+    "budget": 50100,
+    "kind": "measured",
+    "measured": 45528,
+    "from": "s3-gantt 45,528",
+    "headroom": 0.1,
+    "fixture": "bench/fixtures/gantt-mermaid.ts"
+   },
+   "morph page, bars to pie": {
+    "budget": 42500,
+    "kind": "measured",
+    "measured": 38613,
+    "from": "s4-charts-morph 38,613",
+    "headroom": 0.1,
+    "fixture": "bench/fixtures/morph.ts"
+   },
+   "pie page, draw only": {
+    "budget": 29800,
+    "kind": "measured",
+    "measured": 27048,
+    "from": "s4-charts-morph 27,048",
+    "headroom": 0.1,
+    "fixture": "bench/fixtures/pie-draw.ts"
+   },
+   "sequence page, draw only": {
+    "budget": 41200,
+    "kind": "measured",
+    "measured": 37405,
+    "from": "s2-sequence 37,405",
+    "headroom": 0.1,
+    "fixture": "bench/fixtures/sequence-draw.ts"
+   },
+   "sequence page, from Mermaid": {
+    "budget": 61300,
+    "kind": "measured",
+    "measured": 55663,
+    "from": "s2-sequence 55,663",
+    "headroom": 0.1,
+    "fixture": "bench/fixtures/sequence-mermaid.ts"
+   },
+   "xychart page, draw only": {
+    "budget": 35100,
+    "kind": "measured",
+    "measured": 31821,
+    "from": "s4-charts-morph 31,821",
+    "headroom": 0.1,
+    "fixture": "bench/fixtures/xychart-draw.ts"
+   }
+  }
+ },
+ "lines": {
+  "note": "Code lines (loc.py: no blanks, no comments). The package total is the sum of the rows; a type may run up to 25% over its row while its family's sum holds.",
+  "package": {
+   "budget": 39880,
+   "point": 36311,
+   "band": [
+    25054,
+    52743
+   ],
+   "today": 62310,
+   "simulated": {
+    "F": {
+     "p10": 35910,
+     "p50": 38609,
+     "p90": 41558
+    },
+    "B": {
+     "p10": 34776,
+     "p50": 39030,
+     "p90": 43546
+    }
+   },
+   "kind": "estimated from measured spikes",
+   "basis": "extrapolate.py over the spiked types (pooled family ratios, coverage-adjusted, today's kit shares included), measured core, kits and testing, and estimated modules, core growth for the 28 unspiked types, unbuilt declared names and the line form (see source.lines). `simulated` draws the unknown ratios per family from the spiked types (F: families with no spiked type; B: every family) and the estimates over their ranges; re-run after each family's first port",
+   "rule": "the sum of the step rows (lines.steps); each row is measured lines (plus later spikes' growth) or the extrapolated point, plus 10%"
+  },
+  "types": {
+   "flowchart": {
+    "budget": 1540,
+    "kind": "measured / coverage",
+    "point": 1394,
+    "today": 2355,
+    "family": "graphs"
+   },
+   "swimlane": {
+    "budget": 190,
+    "kind": "estimated",
+    "point": 168,
+    "today": 393,
+    "family": "graphs"
+   },
+   "state": {
+    "budget": 560,
+    "kind": "estimated",
+    "point": 508,
+    "today": 909,
+    "family": "graphs"
+   },
+   "class": {
+    "budget": 770,
+    "kind": "estimated",
+    "point": 700,
+    "today": 1123,
+    "family": "graphs"
+   },
+   "er": {
+    "budget": 540,
+    "kind": "estimated",
+    "point": 490,
+    "today": 807,
+    "family": "graphs"
+   },
+   "requirement": {
+    "budget": 440,
+    "kind": "estimated",
+    "point": 400,
+    "today": 661,
+    "family": "graphs"
+   },
+   "usecase": {
+    "budget": 1210,
+    "kind": "estimated",
+    "point": 1097,
+    "today": 1705,
+    "family": "graphs"
+   },
+   "agentflow": {
+    "budget": 700,
+    "kind": "estimated",
+    "point": 636,
+    "today": 1015,
+    "family": "graphs"
+   },
+   "block": {
+    "budget": 1040,
+    "kind": "estimated",
+    "point": 939,
+    "today": 1696,
+    "family": "grid"
+   },
+   "c4": {
+    "budget": 1060,
+    "kind": "estimated",
+    "point": 961,
+    "today": 1700,
+    "family": "grid"
+   },
+   "architecture": {
+    "budget": 1210,
+    "kind": "estimated",
+    "point": 1093,
+    "today": 1657,
+    "family": "grid"
+   },
+   "sequence": {
+    "budget": 2070,
+    "kind": "measured / coverage",
+    "point": 1875,
+    "today": 3266,
+    "family": "order"
+   },
+   "gantt": {
+    "budget": 1180,
+    "kind": "measured / coverage",
+    "point": 1068,
+    "today": 2653,
+    "family": "order"
+   },
+   "gitGraph": {
+    "budget": 620,
+    "kind": "estimated",
+    "point": 555,
+    "today": 1025,
+    "family": "order"
+   },
+   "timeline": {
+    "budget": 300,
+    "kind": "estimated",
+    "point": 270,
+    "today": 524,
+    "family": "order"
+   },
+   "journey": {
+    "budget": 320,
+    "kind": "estimated",
+    "point": 285,
+    "today": 535,
+    "family": "order"
+   },
+   "eventmodeling": {
+    "budget": 500,
+    "kind": "estimated",
+    "point": 446,
+    "today": 814,
+    "family": "order"
+   },
+   "kanban": {
+    "budget": 260,
+    "kind": "estimated",
+    "point": 234,
+    "today": 437,
+    "family": "order"
+   },
+   "mindmap": {
+    "budget": 340,
+    "kind": "estimated",
+    "point": 303,
+    "today": 460,
+    "family": "trees"
+   },
+   "treeView": {
+    "budget": 370,
+    "kind": "estimated",
+    "point": 329,
+    "today": 555,
+    "family": "trees"
+   },
+   "ishikawa": {
+    "budget": 350,
+    "kind": "estimated",
+    "point": 316,
+    "today": 494,
+    "family": "trees"
+   },
+   "treemap": {
+    "budget": 460,
+    "kind": "estimated",
+    "point": 417,
+    "today": 657,
+    "family": "trees"
+   },
+   "pie": {
+    "budget": 550,
+    "kind": "measured / coverage",
+    "point": 495,
+    "today": 301,
+    "family": "charts"
+   },
+   "xychart": {
+    "budget": 1020,
+    "kind": "measured / coverage",
+    "point": 919,
+    "today": 414,
+    "family": "charts"
+   },
+   "radar": {
+    "budget": 780,
+    "kind": "estimated",
+    "point": 709,
+    "today": 570,
+    "family": "charts"
+   },
+   "quadrantChart": {
+    "budget": 750,
+    "kind": "estimated",
+    "point": 673,
+    "today": 505,
+    "family": "charts"
+   },
+   "sankey": {
+    "budget": 1390,
+    "kind": "estimated",
+    "point": 1261,
+    "today": 909,
+    "family": "charts"
+   },
+   "venn": {
+    "budget": 1500,
+    "kind": "estimated",
+    "point": 1360,
+    "today": 1066,
+    "family": "charts"
+   },
+   "wardley": {
+    "budget": 1040,
+    "kind": "estimated",
+    "point": 945,
+    "today": 1525,
+    "family": "maps"
+   },
+   "cynefin": {
+    "budget": 490,
+    "kind": "estimated",
+    "point": 439,
+    "today": 672,
+    "family": "maps"
+   },
+   "railroad": {
+    "budget": 940,
+    "kind": "estimated",
+    "point": 847,
+    "today": 1403,
+    "family": "strips"
+   },
+   "packet": {
+    "budget": 360,
+    "kind": "estimated",
+    "point": 321,
+    "today": 502,
+    "family": "strips"
+   },
+   "info": {
+    "budget": 90,
+    "kind": "estimated",
+    "point": 73,
+    "today": 126,
+    "family": "info"
+   }
+  },
+  "steps": {
+   "2 Model": {
+    "budget": 1860,
+    "kind": "measured 1,632 + estimated 58 (29-117)"
+   },
+   "3 Paint": {
+    "budget": 1920,
+    "kind": "measured 1,208 + estimated 537 (303-1,014)"
+   },
+   "4 Layout": {
+    "budget": 4030,
+    "kind": "measured 3,315 + estimated 345 (227-599)"
+   },
+   "5 Fit": {
+    "budget": 310,
+    "kind": "measured"
+   },
+   "6 Read": {
+    "budget": 810,
+    "kind": "measured 474 + estimated 260 (150-420)"
+   },
+   "7 Flowchart": {
+    "budget": 1540,
+    "kind": "measured / coverage (spike built 922 lines at 64% of features)"
+   },
+   "8a Graphs": {
+    "budget": 4780,
+    "kind": "estimated: swimlane, state, class, er, requirement, usecase, agentflow; core growth allowance 370 (estimated: 47 lines a type, as the spikes measured)"
+   },
+   "8b Grid": {
+    "budget": 3470,
+    "kind": "estimated: block, c4, architecture; core growth allowance 160 (estimated: 47 lines a type, as the spikes measured)"
+   },
+   "8c Order": {
+    "budget": 5510,
+    "kind": "measured / coverage: sequence, gantt; estimated: gitGraph, timeline, journey, eventmodeling, kanban; core growth allowance 260 (estimated: 47 lines a type, as the spikes measured)"
+   },
+   "8d Trees": {
+    "budget": 1730,
+    "kind": "estimated: mindmap, treeView, ishikawa, treemap; core growth allowance 210 (estimated: 47 lines a type, as the spikes measured)"
+   },
+   "8e Charts": {
+    "budget": 6610,
+    "kind": "measured / coverage: pie, xychart; estimated: radar, quadrantChart, sankey, venn; core growth allowance 210 (estimated: 47 lines a type, as the spikes measured); chart kit measured 364 (s4)"
+   },
+   "8f Maps, strips, info": {
+    "budget": 3180,
+    "kind": "estimated: wardley, cynefin, railroad, packet, info; core growth allowance 260 (estimated: 47 lines a type, as the spikes measured)"
+   },
+   "9 Motion": {
+    "budget": 580,
+    "kind": "measured 360 + estimated 160 (100-300)"
+   },
+   "10 Drag and Board": {
+    "budget": 1240,
+    "kind": "measured 677 + estimated 450 (356-584)"
+   },
+   "11 Png, Agent, Cli": {
+    "budget": 1380,
+    "kind": "estimated"
+   },
+   "12 UI": {
+    "budget": 930,
+    "kind": "measured 376 + estimated 466 (351-639)"
+   }
+  }
+ },
+ "width": {
+  "note": "r11's method (Chrome, 390 / 768 / 1440 px rooms, natural and fitted), every corpus input of each type.",
+  "silentLosses": 0,
+  "textUnderPx": 12,
+  "scrollsSaysPx": true,
+  "clean390AtLeast": {
+   "flowchart": "113 of 116 (s0; s1's run of the same harness: 112, 113 counting hyphens)",
+   "sequence": "38 of 38",
+   "gantt": "6 of 16 by r11's word rule; 16 of 16 with generated tick labels left out, each thinning reported at severity info (L-ticks)",
+   "pie and xychart": "13 of 14 by r11's rule (1 word lost); 14 of 14 with punctuation left out"
+  },
+  "thinnedTicks": "a coarser automatic step reports `thinned-ticks` at severity info; dropping an authored tick reports it as a warning",
+  "reportHeightAt390": true,
+  "kind": "measured",
+  "from": "s0 step 7, s1 RESULTS section 5, s2 step 4c, s3 RESULTS section 4, s4 RESULTS 'Width'. Today 105 / 31 / 1 / 4 clean at 390 by s0's, s2's, s3's and s4's runs; s1's run counts today 8 of 116 flowcharts (108 carry 16 px of padding added after the fit test, r11 finding 4), or 114 with that padding forgiven. Gantt loses 153 tick words in 10 drawings at 390 (today 86 in 12), all generated ticks"
+ },
+ "looks": {
+  "note": "r11's render audit in light, dark, mismatch (light page, dark OS) and auto; strokes judged by role.",
+  "labelsUnder4.5": 0,
+  "identifyingLinesUnder3": 0,
+  "gridlinesExempt": true,
+  "boundaryAgainstWhatItSeparates": true,
+  "lookAudit": 0,
+  "classCollisionsOnOnePage": 0,
+  "duplicateIds": 0,
+  "kind": "measured for labels in s2, s3 and s4; a target for lines, and for flowchart, until step 7 audits flowchart and step 8e audits charts again",
+  "from": "labels under 4.5:1: 0 in every run of s2, s3 and s4; s0 did not run the audit. Today: gantt 5 / 1 / 235 (light, dark, mismatch; s3), charts 9 / 0 / 244 of 257 (s4), sequence 10 in light (s2). Lines under 3:1: s2 0 after per-scheme tints; s3 0 once gridlines are exempt (129 of its 132 are gridlines); s4 79 of 103 raw, 1 in light and 2 in dark after the role rules (a series line over a bar, now on a casing the method cannot see, and an author's black line in dark, which the drawing reports); today's sequence 144 of 262 in light"
+ },
+ "corpus": {
+  "note": "Every corpus input reads, writes and reads back equal; parts equal today's reader except the listed intended differences.",
+  "roundTrip": "all",
+  "kind": "measured",
+  "from": "flowchart 116 of 116 (115 identical), sequence 38 of 38, gantt (s3 section 5), pie 4 of 4, xychart 10 of 10 with 0 part differences"
+ }
+}

@@ -517,7 +517,7 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   (`~/Documents/effect-diagram-pinned-main`, normalised from its nested items by the lane's `parity-seq.ts`), 36 of
   38 examples give the same parts; #23 and #24 differ only by intent: a `<br/>` in a message or note is a line
   break (`\n`) in the model, where today's reader keeps the markup.
-- Gantt (1,007 of its 1,180 row): every law, the corpus law 11 of 11, and the same parts as today's reader on 11 of
+- Gantt (1,008 of its 1,180 row): every law, the corpus law 11 of 11, and the same parts as today's reader on 11 of
   11 (`parity-gantt.ts`, from its nested sections), with three differences by intent: `config.gantt`'s sizes other
   than `barHeight` and `barGap` (Mermaid's look) are reported lossy rather than kept as options, `accTitle` is the
   title when there is none, and `weekend saturday` is kept when written. `barHeight` becomes a `Size` rule on the
@@ -525,7 +525,7 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   pack rows: each label has the room's width above its own bar.
 - L-ticks: gantt's ticks pass through `Scale.ticks` and `Scale.thin`, so a coarser step and an authored tick that
   drops are `thinned-ticks` at severity info (the authored ones at `/tickInterval`); no tick label is cut.
-- GitGraph (587 of its 620 row): every law, the corpus law 35 of 35, and the same graph as today's reader on 34 of
+- GitGraph (568 of its 620 row): every law, the corpus law 35 of 35, and the same graph as today's reader on 34 of
   35 (`parity-git.ts`: lanes in order, each commit's branch, id, message, kind, tags and parents, from today's
   `resolve`). #14 differs by intent: a commit id written twice (`Boston`) is a second commit with the same label
   (`id: Boston-2, label: Boston`), where Mermaid's map, and so today's reader, keeps only the later one; a merge

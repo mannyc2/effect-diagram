@@ -828,7 +828,8 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
 
 - Step and commit: 8d, the commit that adds this entry (engines/tree.ts, `Layout.tree`)
 - Measurement: 20,677 B gzip, by `bun bench/gates/bytes.ts` (load 3.06), against 19,506 at 7ed295a8 by the same
-  command (compose.ts and Layout.ts put back for the run); rounded up to 100 B
+  command (compose.ts and Layout.ts put back for the run); rounded up to 100 B. 20,694 after the outline's 1 px
+  trunk stub (mindmap's commit: a drawing that trims a round parent's outline keeps the trunk straight)
 - Cause: `Layout.tree`, the declared tree engine (plan/API.md: "Trees and mind maps: honours Order, Port, Group,
   Size, Nudge"), 162 code lines: parents from the first line into each node that closes no loop, the tidy tree
   along LR and RL with `Port` sides growing a branch against the flow, the indented outline for TB and BT, and its

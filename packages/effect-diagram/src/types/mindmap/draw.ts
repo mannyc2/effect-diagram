@@ -9,7 +9,8 @@
  *
  * Forms, widest first; each fills only what the author left unset:
  * - `two-sided`: LR, each root's branches split between its two sides by their leaves, the later half growing on
- *   the `before` side (`Port` rules on their lines, which an author's own rule on a line overrides).
+ *   the `before` side (`Port` rules on their lines, which an author's own rule on a line overrides). Its spacing
+ *   is already tight, so the ladder lays it out once.
  * - `down`: TB, an indented outline, one idea a row.
  *
  * @since 1.0.0
@@ -141,7 +142,7 @@ export const drawing: Diagram.Drawing<Mindmap> = (model, context) => {
 }
 
 export const forms: ReadonlyArray<Fit.Form<Mindmap>> = [
-  { name: "two-sided", settings: () => ({ direction: "LR", spacing: { node: 10, rank: 36 } }) },
+  { name: "two-sided", settings: () => ({ direction: "LR", spacing: { node: 10, rank: 28 } }), tight: false },
   { name: "down", settings: () => ({ direction: "TB", spacing: { node: 8, rank: 24 } }) }
 ]
 

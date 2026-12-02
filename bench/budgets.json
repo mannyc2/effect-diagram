@@ -363,8 +363,8 @@
    "./Layout": {
     "budget": 20700,
     "kind": "measured",
-    "measured": 20677,
-    "raised": "FRICTION.md, 2026-12-02: bytes ./Layout, 20,100 -> 20,700 (step 8d: Layout.tree, the declared tree engine; 20,677 by bytes.ts, rounded up to 100 B)",
+    "measured": 20694,
+    "raised": "FRICTION.md, 2026-12-02: bytes ./Layout, 20,100 -> 20,700 (step 8d: Layout.tree, the declared tree engine; 20,694 by bytes.ts, rounded up to 100 B)",
     "from": "s0-core 18,195, s3-gantt 15,037, s2-sequence 15,038, s4-charts-morph 15,037, s1-board-drag 14,985 (at 89f5479e)",
     "headroom": 0.1,
     "file": "src/Layout.ts"
@@ -810,27 +810,35 @@
    },
    "./types/mindmap": {
     "file": "src/types/mindmap/index.ts",
-    "budget": 60500,
+    "budget": 38600,
     "kind": "estimated",
-    "basis": "family trees: the largest spiked index entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+    "basis": "family trees: the largest spiked index entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%",
+    "measured": 35055,
+    "measuredAt": "step 8d, bun bench/gates/bytes.ts on the mindmap commit: the lower of the ceiling (60,500) and 35,055 plus 10% is 38,600"
    },
    "./types/mindmap/draw": {
     "file": "src/types/mindmap/draw.ts",
-    "budget": 48200,
+    "budget": 34600,
     "kind": "estimated",
-    "basis": "family trees: the largest spiked /draw entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+    "basis": "family trees: the largest spiked /draw entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%",
+    "measured": 31430,
+    "measuredAt": "step 8d, bun bench/gates/bytes.ts on the mindmap commit: the lower of the ceiling (48,200) and 31,430 plus 10% is 34,600"
    },
    "./types/mindmap/mermaid": {
     "file": "src/types/mindmap/mermaid.ts",
-    "budget": 52700,
+    "budget": 49000,
     "kind": "estimated",
-    "basis": "family trees: the largest spiked /mermaid entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+    "basis": "family trees: the largest spiked /mermaid entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%",
+    "measured": 44502,
+    "measuredAt": "step 8d, bun bench/gates/bytes.ts on the mindmap commit: the lower of the ceiling (52,700) and 44,502 plus 10% is 49,000"
    },
    "./types/mindmap/model": {
     "file": "src/types/mindmap/model.ts",
-    "budget": 18500,
+    "budget": 3100,
     "kind": "estimated",
-    "basis": "family trees: the largest spiked /model entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+    "basis": "family trees: the largest spiked /model entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%",
+    "measured": 2808,
+    "measuredAt": "step 8d, bun bench/gates/bytes.ts on the mindmap commit: the lower of the ceiling (18,500) and 2,808 plus 10% is 3,100"
    },
    "./types/packet": {
     "file": "src/types/packet/index.ts",

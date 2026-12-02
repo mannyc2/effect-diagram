@@ -141,34 +141,16 @@ const place = (graph: Layout.Graph, spacing: Layout.Spacing): Layout.Placed => {
       routes[k] = link(at(p, [s, 0]), at(c, [-s, 0]))
       continue
     }
-    // Down the parent's trunk, round an elbow, and across to the child's start.
+    // Down the parent's trunk, round an elbow, and across to the child's start. The trunk starts with a 1 px stub, so
+    // a drawing that trims the start to a round outline keeps the trunk straight.
     const [sx, sy] = [v(x, p) - v(w, p) / 2 + Math.min(rank / 2, v(w, p) / 2), v(y, p) + (fy * v(h, p)) / 2]
     const [ex, ey] = [v(x, c) - v(w, c) / 2, v(y, c)]
     const bend = Math.min(8, (ex - sx) / 2, Math.abs(ey - sy) / 2)
-    const ty = ey - fy * bend
-    const k1 = bend * 0.45
-    routes[k] = Float64Array.of(
-      sx,
-      sy,
-      sx,
-      sy + (ty - sy) / 3,
-      sx,
-      sy + (2 * (ty - sy)) / 3,
-      sx,
-      ty,
-      sx,
-      ty + fy * k1,
-      sx + bend - k1,
-      ey,
-      sx + bend,
-      ey,
-      sx + bend + (ex - sx - bend) / 3,
-      ey,
-      sx + bend + (2 * (ex - sx - bend)) / 3,
-      ey,
-      ex,
-      ey
-    )
+    const [ty, k1, mx, s1] = [ey - fy * bend, bend * 0.45, sx + bend, sy + fy]
+    // The stub and the trunk keep their handles on their ends; the run to the child keeps thirds, for a head.
+    const out = [sx, sy, sx, sy, sx, s1, sx, s1, sx, s1, sx, ty, sx, ty, sx, ty + fy * k1, mx - k1, ey, mx, ey]
+    out.push(mx + (ex - mx) / 3, ey, mx + (2 * (ex - mx)) / 3, ey, ex, ey)
+    routes[k] = Float64Array.from(out)
   }
   return { width, height, x, y, routes, groups: new Float64Array(0), unmet: [] }
 }

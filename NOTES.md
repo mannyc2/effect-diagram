@@ -477,6 +477,39 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   After it, `bun bench/plant.ts` at dd866a89 (load 2.69-3.45): baseline ready ok in 20.1 s, 17 of 17 plants failed
   their gate, ready ok again in 17.7 s after the reset.
 
+## Step 8d: Trees
+
+- The scripts and outputs below are in the lane's scratch folder, `$S`:
+  /private/tmp/claude-501/-Users-cjpher-Documents-effect-diagram/3ac98837-bea6-4086-bc6f-dac56a85d932/scratchpad/lane8d.
+- `Layout.tree` (engines/tree.ts, 142 code lines; FRICTION for ./Layout and the barrel): parents from the first line
+  into each node that closes no loop, roots in `Order`; LR and RL a tidy tree, each parent centred on its children,
+  a `Port` rule's `from` side on a line growing that branch against the flow (a mind map's two sides); TB and BT an
+  indented outline in preorder with trunk-and-elbow routes (a tree view's rows). Not in `Compose.builtins` or the
+  trusted set, so a graph page that does not ask for it never loads it (flowchart's draw page +1 B).
+- extrapolate.py, read-only, on step 7's input (`$S/extrap/measured-step7.json`, reproducing step 7's output) with
+  mindmap set to 165 and 160 (complete, no coverage scaling) and the engines estimate's tree measured at 142
+  (`$S/extrap/step8d.md`): the trees family's pooled ratios are 0.45 (type) and 1.68 (reader); types and readers
+  move from 19,672 to 20,425 lines (band 11,060-44,899) and the package point from 33,413 to 34,158 (band
+  22,941-61,712). It estimates treeView at 116 + 504, ishikawa 155 + 254 and treemap 192 + 406, against rows of 370,
+  350 and 460. The reader ratio rests on mindmap alone, whose reader today is 95 lines on the shared Outline and
+  Tokenizer readers the map counts apart, while the new one holds its writer too; the rows are not raised on it.
+  Each type's row is reset by its measurement when it lands (a fall only).
+- Mind map: nodes are a flat collection with `parent` (acyclic), so every idea is a part; shapes are Mermaid's six,
+  and no shape draws a branch as a pill and a leaf as its words. Two forms: `two-sided` (LR, each root's branches
+  split between its sides by their leaves, the later half on the `before` side by `Port` rules on their lines,
+  which an author's own rule on a line overrides; spacing 10 and 28, laid out once) and `down` (TB, an outline). The
+  look is neutral: the root in the accent tint at heading size, no categorical branch colours (today's are
+  per-branch); a node's `depth` is in the element, so `where: { depth: { is: 1 } }` styles the first branches. An
+  icon is kept and written back, not drawn (`omitted`, info). Lines are keyed `lines/<id>` (the child's id) so a
+  `Port` or look rule can name one; their marks report as the child node's part.
+- Mind map, reading: ids are Mermaid's id or the words made a part id (letters, digits, `_`, `.`, `-`; a repeat
+  `_2`), the words kept as the label when they differ, where today keys a node by its place; `#quot;` is read as a
+  quote; a markdown string keeps its lines; `config.mindmap.maxNodeWidth` sets where words wrap; a second root is
+  refused, as Mermaid refuses it. The corpus 13/13 reads, writes and reads back equal, with parts equal to today's
+  (`$S/parity-mindmap.ts`). Widths 390/768/1440 (`$S/draw-all.ts`): 0 wider than room, 0 overlaps; `down` at 390
+  and 768 on the docs example (two-sided needs 1,013 px), `two-sided` at 1440. `bun bench/audit/audit.ts --corpus
+  mindmap`: clean 13/13 at each width, 0 contrast failures, 0 overflow.
+
 ## Step 9: Motion
 
 - Motion.ts (the declared module, plus `lerp`) on internal/motion.ts, the plain core; internal/scene.ts exports

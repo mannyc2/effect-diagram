@@ -200,3 +200,56 @@ named that way; it is not the user's pick.
   r5's window reading as the hot draw row has it; node runs there as the measured consumer runtime allocMB names.
 - The probe's layout measure sizes labels with `Testing.fixedMeasure` until step 3's `Text.measure` lands, so this
   step's layout times and MB are measured that way; they are re-measured once `Text.measure` exists.
+
+## Step 6: Read
+
+- Effect 4.2.0: `effect/encoding/Yaml` exports `parse`, `parseAll`, `stringify` and `stringifyAll`; `parse` returns
+  `Result<unknown, EncodingError>` (`{ module, kind: "Decode", input, message }`), `stringify` a `Result` whose text
+  ends in a newline, quotes `n` and `yes` and writes multi-line strings as `|-`. `Json5`, `Jsonc` and `Toml` export
+  only `parse`, each a `Result`: there is no TOML, JSON5 or JSONC writer, so Data writes JSON5 and JSONC as JSON and
+  TOML with its own writer.
+- Effect 4.2.0's `Toml.parse` refuses integers past 2^53 ("Integer out of range") and reads `inf`, `nan` and `-inf`;
+  Data's TOML writer writes such an integer in exponent form (it reads back as the same number), Infinity and NaN as
+  `inf` and `nan`, and refuses a null ("TOML has no null (at <pointer>)"). `Jsonc.parse` refuses trailing commas
+  (`detect` calls such text JSON5). An empty YAML document reads as null.
+- Every Data format codes the model's encoded side (`Schema.decodeTo(diagram)` from String), so the Schema checks
+  what was read; a parse failure is an `InvalidValue` issue with `"diagram/code": "syntax"`.
+- `detect`: the file extension first (`yml` is YAML); else `{` with a JSON5 feature (a single quote, a bare key, a
+  trailing comma) is JSON5, `{` with a comment line JSONC, `{` otherwise JSON; `---` or `key:` YAML; `[table]` or
+  `key =` TOML; anything else the line form.
+- `csv`: the type's `table` when it has one; else the first collection, by header or `columns`, with numbers in every
+  column but the collection's id and label (thousands commas dropped). A quote never closed is `Unreadable` syntax
+  at its line; the rows end in `Check.check`.
+- The line form: a header line (the type's name, a quoted title, other top-level fields as `key=value`, `key=[]` for
+  an empty collection), then one line per part in catalog order: the first collection without ends by its bare id,
+  the first with ends as `from -> to`, any other collection by its key first; a quoted label, then `key=value`
+  fields, a value bare when it reads back as the same string, else JSON. No indentation containment: a group is a
+  field. It reads back exactly on the encoded side (200 arbitrary models), and `laws` round-trips it instead of JSON.
+- A grammar builds the model as its Schema encodes it (for every built-in type, the model itself); `Mermaid.read`
+  checks it with `Check.inspect` and builds the fixes there, on the reading path, so no draw page loads JsonPatch
+  through Mermaid (s4-9d).
+- `Mermaid.read` fails `Unreadable` when the text has any error (the grammar's, the front matter's or a directive's),
+  with the check's problems after it, else `Invalid` on check errors. A check problem takes the span of the line that
+  added its part (`spans` from the plain Grammar read, by collection and index).
+- Front matter: the core takes `title` (only when the text has none), `description`, `layout:` and `look:` when the
+  type's Schema has that field, else the key is lossy; front `layout:`/`look:` go under the text's own, their `rules`
+  joined, the front's first. Every other leaf (an array or an empty record is one) goes to `readFront` by dotted
+  path; what no reader takes is lossy, one problem per highest unread branch, at the front matter's span.
+- `%%{init}%%`, `%%{initialize}%%` (YAML) and `%%{wrap}%%` merge into `config` leaf by leaf, later over earlier;
+  another directive is lossy and one that does not parse is syntax, at its line. The s3-5 retry folds a refused
+  front matter's multi-line double-quoted values onto one line and reads it once more.
+- `maxSource` fails before anything is parsed (`Mermaid.read`, and the codec's decode at the default budget);
+  `maxParts` after the grammar and the front matter, before the check.
+- `Mermaid.write` reads its own text back with the grammar: an error is `unsupported` ("Mermaid would not read this
+  back: ..."), with the front matter's lines counted so line numbers are the written text's.
+- The corpus law reads with `Mermaid.read([codec])`, writes, reads back, compares the encoded models (`Keys.same`)
+  and draws with `fixedMeasure` through `Run.toEnd` in drawTotal's provisional context (step 5 replaces it); it
+  returns `held` of `total` and the first failure. test/toy-mermaid.ts is its test-only toy grammar (groups as
+  nested blocks, statements read from `Rest` slots that throw, a writer reporting lossy and unsupported); its 8
+  examples hold.
+- BUDGETS `parse` is timed from step 7, when a type reads Mermaid: bench/probes/rewrite.ts's `parse` now needs only
+  ./Mermaid and the types' readers. Early figure, bench/probes/toy-read.ts (the toy grammar over 522 toy texts with
+  the corpus's 5,109 lines): 7.06 ms on bun, 7.00 on node, 1.38 us a line (load 2.03), against `corpusMs` 20.
+- `effectBundledFromMermaid` stays pending until a "from Mermaid" page fixture exists (step 7's types).
+- Grammar is at 2,291 of its 2,300 B row; the next change to internal/grammar.ts needs a cut or a FRICTION entry.
+  `./Mermaid` and `./Data` rose through FRICTION.md (9,359 and 8,035 B).

@@ -130,5 +130,13 @@ dist/types/treeview/mermaid.d.ts
 dist/types/treeview/mermaid.js
 dist/types/treeview/model.d.ts
 dist/types/treeview/model.js
+dist/types/wardley/draw.d.ts
+dist/types/wardley/draw.js
+dist/types/wardley/index.d.ts
+dist/types/wardley/index.js
+dist/types/wardley/mermaid.d.ts
+dist/types/wardley/mermaid.js
+dist/types/wardley/model.d.ts
+dist/types/wardley/model.js
 fonts/OFL.txt
 package.json

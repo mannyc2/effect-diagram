@@ -215,6 +215,26 @@
       "types": "./dist/types/treeview/model.d.ts",
       "default": "./dist/types/treeview/model.js"
     },
+    "./types/wardley": {
+      "@effect-diagram/source": "./src/types/wardley/index.ts",
+      "types": "./dist/types/wardley/index.d.ts",
+      "default": "./dist/types/wardley/index.js"
+    },
+    "./types/wardley/draw": {
+      "@effect-diagram/source": "./src/types/wardley/draw.ts",
+      "types": "./dist/types/wardley/draw.d.ts",
+      "default": "./dist/types/wardley/draw.js"
+    },
+    "./types/wardley/mermaid": {
+      "@effect-diagram/source": "./src/types/wardley/mermaid.ts",
+      "types": "./dist/types/wardley/mermaid.d.ts",
+      "default": "./dist/types/wardley/mermaid.js"
+    },
+    "./types/wardley/model": {
+      "@effect-diagram/source": "./src/types/wardley/model.ts",
+      "types": "./dist/types/wardley/model.d.ts",
+      "default": "./dist/types/wardley/model.js"
+    },
     "./fonts/geist": {
       "@effect-diagram/source": "./src/fonts/geist.ts",
       "types": "./dist/fonts/geist.d.ts",

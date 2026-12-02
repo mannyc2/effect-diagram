@@ -8,7 +8,7 @@
  * Honours: Pin (exact, per axis), Order (across within ranks; along as rank order), Rank (same, first, last),
  * Align (across as a shared position, along as a shared rank), Port (side and order), Size.
  */
-import { indexOf, members, sizes, targetIds } from "../internal/place.ts"
+import { indexOf, members, NONE, sizes, targetIds } from "../internal/place.ts"
 import type * as Run from "../internal/run.ts"
 import type * as Layout from "../Layout.ts"
 
@@ -105,20 +105,22 @@ const acyclic = (g: Layout.Graph, index: ReadonlyMap<string, number>): Dag => {
   const es: Array<number> = []
   const from = new Int32Array(m).fill(-1)
   const to = new Int32Array(m).fill(-1)
-  g.edges.forEach((e, k) => {
-    const a = index.get(e.from)
-    const b = index.get(e.to)
-    if (a === undefined || b === undefined) return
+  for (let k = 0; k < m; k++) {
+    const e = g.edges[k]
+    const a = e === undefined ? undefined : index.get(e.from)
+    const b = e === undefined ? undefined : index.get(e.to)
+    if (a === undefined || b === undefined) continue
     from[k] = a
     to[k] = b
     if (a !== b) es.push(k)
-  })
+  }
   const outStart = new Int32Array(n + 1)
-  for (const k of es) bump(outStart, (from[k] ?? 0) + 1)
+  for (let i = 0; i < es.length; i++) bump(outStart, (from[es[i] ?? 0] ?? 0) + 1)
   prefix(outStart)
   const outEdges = new Int32Array(es.length)
   const fill = outStart.slice(0, n)
-  for (const k of es) {
+  for (let i = 0; i < es.length; i++) {
+    const k = es[i] ?? 0
     const a = from[k] ?? 0
     const at = fill[a] ?? 0
     outEdges[at] = k
@@ -167,12 +169,13 @@ const target = (d: Dag, k: number): number => (d.rev[k] ? d.from[k] : d.to[k]) ?
 const ranks = (g: Layout.Graph, index: ReadonlyMap<string, number>, dag: Dag, unit: number, tb: boolean) => {
   const n = g.nodes.length
   const unmet: Array<Rule> = []
-  const extra: Array<readonly [number, number]> = []
+  // Extra precedence from Order rules along the flow, as pairs: before, after.
+  const extra: Array<number> = []
   const same: Array<Targeted> = []
   for (const r of g.rules) {
     if (r._tag === "Order" && r.axis === "flow") {
       const t = members(r.targets, index)
-      for (let i = 1; i < t.length; i++) extra.push([t[i - 1] ?? 0, t[i] ?? 0])
+      for (let i = 1; i < t.length; i++) extra.push(t[i - 1] ?? 0, t[i] ?? 0)
     }
     if ((r._tag === "Rank" && r.rank === "same") || (r._tag === "Align" && (r.axis === "y") === tb)) {
       same.push({ rule: r, t: members(r.targets, index) })
@@ -181,23 +184,22 @@ const ranks = (g: Layout.Graph, index: ReadonlyMap<string, number>, dag: Dag, un
   // Successors and predecessors as CSR: each node's list in edge order, then the rules' precedence.
   const sStart = new Int32Array(n + 1)
   const pStart = new Int32Array(n + 1)
-  for (const k of dag.es) {
+  for (let i = 0; i < dag.es.length; i++) {
+    const k = dag.es[i] ?? 0
     bump(sStart, source(dag, k) + 1)
     bump(pStart, target(dag, k) + 1)
   }
-  for (const [a, b] of extra) {
-    bump(sStart, a + 1)
-    bump(pStart, b + 1)
+  for (let i = 0; i + 1 < extra.length; i += 2) {
+    bump(sStart, (extra[i] ?? 0) + 1)
+    bump(pStart, (extra[i + 1] ?? 0) + 1)
   }
   prefix(sStart)
   prefix(pStart)
   const total = sStart[n] ?? 0
-  const [sTo, sLen, pTo, pLen] = [
-    new Int32Array(total),
-    new Int32Array(total),
-    new Int32Array(total),
-    new Int32Array(total)
-  ]
+  const sTo = new Int32Array(total)
+  const sLen = new Int32Array(total)
+  const pTo = new Int32Array(total)
+  const pLen = new Int32Array(total)
   const sf = sStart.slice(0, n)
   const pf = pStart.slice(0, n)
   const join = (a: number, b: number, l: number) => {
@@ -210,8 +212,11 @@ const ranks = (g: Layout.Graph, index: ReadonlyMap<string, number>, dag: Dag, un
     sf[a] = i + 1
     pf[b] = j + 1
   }
-  for (const k of dag.es) join(source(dag, k), target(dag, k), unit * Math.max(1, g.edges[k]?.minlen ?? 1))
-  for (const [a, b] of extra) join(a, b, unit)
+  for (let i = 0; i < dag.es.length; i++) {
+    const k = dag.es[i] ?? 0
+    join(source(dag, k), target(dag, k), unit * Math.max(1, g.edges[k]?.minlen ?? 1))
+  }
+  for (let i = 0; i + 1 < extra.length; i += 2) join(extra[i] ?? 0, extra[i + 1] ?? 0, unit)
   const outs = (v: number) => (sStart[v + 1] ?? 0) - (sStart[v] ?? 0)
   const ins = (v: number) => (pStart[v + 1] ?? 0) - (pStart[v] ?? 0)
   const indeg = new Int32Array(n)
@@ -232,7 +237,8 @@ const ranks = (g: Layout.Graph, index: ReadonlyMap<string, number>, dag: Dag, un
   if (topo.length < n) { for (let v = 0; v < n; v++) if ((indeg[v] ?? 0) > 0) topo.push(v) }
   const rank = new Int32Array(n)
   const propagate = () => {
-    for (const v of topo) {
+    for (let i = 0; i < topo.length; i++) {
+      const v = topo[i] ?? 0
       for (let j = sStart[v] ?? 0; j < (sStart[v + 1] ?? 0); j++) {
         const t = sTo[j] ?? 0
         const want = (rank[v] ?? 0) + (sLen[j] ?? 0)
@@ -251,7 +257,8 @@ const ranks = (g: Layout.Graph, index: ReadonlyMap<string, number>, dag: Dag, un
       }
       if (hi > (rank[v] ?? 0)) rank[v] = hi
     }
-    for (const v of topo) {
+    for (let i = 0; i < topo.length; i++) {
+      const v = topo[i] ?? 0
       if (ins(v) === 0 || outs(v) >= ins(v)) continue
       let lo = -Infinity
       for (let j = pStart[v] ?? 0; j < (pStart[v + 1] ?? 0); j++) {
@@ -296,7 +303,10 @@ const chains = (g: Layout.Graph, dag: Dag, rank: Int32Array, size: ReturnType<ty
   const n = g.nodes.length
   const m = g.edges.length
   let N = n
-  for (const k of dag.es) N += Math.max(0, (rank[target(dag, k)] ?? 0) - (rank[source(dag, k)] ?? 0) - 1)
+  for (let i = 0; i < dag.es.length; i++) {
+    const k = dag.es[i] ?? 0
+    N += Math.max(0, (rank[target(dag, k)] ?? 0) - (rank[source(dag, k)] ?? 0) - 1)
+  }
   const W = new Float64Array(N)
   const H = new Float64Array(N)
   for (let v = 0; v < n; v++) {
@@ -313,8 +323,10 @@ const chains = (g: Layout.Graph, dag: Dag, rank: Int32Array, size: ReturnType<ty
   for (let k = 0; k < m; k++) {
     chainStart[k] = c
     if (dag.from[k] === -1 || dag.from[k] === dag.to[k]) continue
-    const [a, b] = [source(dag, k), target(dag, k)]
-    const [ra, rb] = [rank[a] ?? 0, rank[b] ?? 0]
+    const a = source(dag, k)
+    const b = target(dag, k)
+    const ra = rank[a] ?? 0
+    const rb = rank[b] ?? 0
     chain[c++] = a
     const mid = ra + Math.max(1, Math.floor((rb - ra) / 2))
     const label = g.edges[k]?.label
@@ -347,8 +359,10 @@ const chains = (g: Layout.Graph, dag: Dag, rank: Int32Array, size: ReturnType<ty
   const df = downStart.slice(0, N)
   for (let k = 0; k < m; k++) {
     for (let i = chainStart[k] ?? 0; i + 1 < (chainStart[k + 1] ?? 0); i++) {
-      const [a, b] = [chain[i] ?? 0, chain[i + 1] ?? 0]
-      const [p, q] = [df[a] ?? 0, uf[b] ?? 0]
+      const a = chain[i] ?? 0
+      const b = chain[i + 1] ?? 0
+      const p = df[a] ?? 0
+      const q = uf[b] ?? 0
       down[p] = b
       up[q] = a
       df[a] = p + 1
@@ -365,9 +379,19 @@ const initialOrder = (n: number, c: ReturnType<typeof chains>): Array<Array<numb
   for (let v = 0; v < N; v++) layerCount = Math.max(layerCount, (R[v] ?? 0) + 1)
   const layers: Array<Array<number>> = Array.from({ length: layerCount }, () => [])
   const seen = new Uint8Array(N)
-  const roots = Array.from({ length: n }, (_, i) => i).sort((a, b) => (R[a] ?? 0) - (R[b] ?? 0) || a - b)
+  // Roots in rank, then input, order: a counting sort over ranks keeps input order within a rank.
+  const rootStart = new Int32Array(layerCount + 1)
+  for (let v = 0; v < n; v++) bump(rootStart, (R[v] ?? 0) + 1)
+  prefix(rootStart)
+  const roots = new Int32Array(n)
+  for (let v = 0; v < n; v++) {
+    const r = R[v] ?? 0
+    roots[rootStart[r] ?? 0] = v
+    rootStart[r] = (rootStart[r] ?? 0) + 1
+  }
   const dfs: Array<number> = []
-  for (const root of roots) {
+  for (let ri = 0; ri < n; ri++) {
+    const root = roots[ri] ?? 0
     if (seen[root]) continue
     dfs.push(root)
     for (let v = dfs.pop(); v !== undefined; v = dfs.pop()) {
@@ -396,7 +420,10 @@ const setup = (g: Layout.Graph, s: Layout.Spacing): State => {
   const { N } = c
   const layers = initialOrder(n, c)
   const pos = new Int32Array(N)
-  for (const layer of layers) layer.forEach((v, i) => (pos[v] = i))
+  for (let l = 0; l < layers.length; l++) {
+    const layer = layers[l] ?? []
+    for (let i = 0; i < layer.length; i++) pos[layer[i] ?? 0] = i
+  }
   // Pins, in internal units from the drawing's origin.
   const pinU = new Float64Array(N).fill(NaN)
   const pinV = new Float64Array(N).fill(NaN)
@@ -510,7 +537,8 @@ const sweep = (st: State, downward: boolean): number => {
     for (let j = 0; j < k; j++) {
       const v = layer[j] ?? 0
       let sum = 0
-      const [a, b] = [start[v] ?? 0, start[v + 1] ?? 0]
+      const a = start[v] ?? 0
+      const b = start[v + 1] ?? 0
       for (let i = a; i < b; i++) sum += pos[list[i] ?? 0] ?? 0
       bary[v] = b === a ? pos[v] ?? 0 : sum / (b - a)
       work += b - a + 1
@@ -620,13 +648,15 @@ const advance = (st: State): { readonly units: number; readonly done?: Layout.Pl
     st.sweep++
     if (st.sweep >= 12 || st.stale >= 4 || st.bestCross === 0) {
       st.layers = st.best
-      for (const layer of st.layers) {
+      for (let l = 0; l < st.layers.length; l++) {
+        const layer = st.layers[l] ?? []
         let at = 0
-        layer.forEach((v, i) => {
+        for (let i = 0; i < layer.length; i++) {
+          const v = layer[i] ?? 0
           st.pos[v] = i
           if (i > 0) at += gap(st, layer[i - 1] ?? 0, v)
           st.x[v] = at
-        })
+        }
       }
       st.phase = 1
     }
@@ -651,7 +681,8 @@ const alignAcross = (st: State): void => {
     const at = r.at ?? "center"
     let shared = at === "start" ? Infinity : at === "end" ? -Infinity : 0
     for (const v of t) {
-      const [xv, wv] = [x[v] ?? 0, W[v] ?? 0]
+      const xv = x[v] ?? 0
+      const wv = W[v] ?? 0
       shared = at === "start"
         ? Math.min(shared, xv - wv / 2)
         : at === "end"
@@ -699,7 +730,9 @@ const along = (st: State) => {
   let left = Infinity
   for (let v = 0; v < N; v++) left = Math.min(left, (x[v] ?? 0) - (W[v] ?? 0) / 2)
   // Left edge at zero, unless a pin fixed the frame.
-  if (!st.pinU.some((p) => !Number.isNaN(p)) && left !== Infinity) {
+  let pinned = false
+  for (let v = 0; v < N && !pinned; v++) pinned = !Number.isNaN(st.pinU[v] ?? NaN)
+  if (!pinned && left !== Infinity) {
     for (let v = 0; v < N; v++) x[v] = (x[v] ?? 0) - left
   }
   const rankGap = st.half ? st.s.rank / 2 : st.s.rank
@@ -707,18 +740,24 @@ const along = (st: State) => {
   const layerH = new Float64Array(st.layers.length)
   let top = 0
   let first = true
-  st.layers.forEach((layer, l) => {
+  for (let l = 0; l < st.layers.length; l++) {
+    const layer = st.layers[l] ?? []
     let h = 0
-    for (const v of layer) h = Math.max(h, H[v] ?? 0)
+    for (let i = 0; i < layer.length; i++) h = Math.max(h, H[layer[i] ?? 0] ?? 0)
     layerH[l] = h
     // The first layer may sit above the origin: pins place centres from it, and nothing comes before.
     if (first && layer.length > 0) {
-      for (const v of layer) if (!Number.isNaN(pinV[v] ?? NaN)) top = Math.min(top, (pinV[v] ?? 0) - (H[v] ?? 0) / 2)
+      for (let i = 0; i < layer.length; i++) {
+        const v = layer[i] ?? 0
+        if (!Number.isNaN(pinV[v] ?? NaN)) top = Math.min(top, (pinV[v] ?? 0) - (H[v] ?? 0) / 2)
+      }
       first = false
     }
     let bottom = top + h
-    for (const v of layer) {
-      const [p, hv] = [pinV[v] ?? NaN, H[v] ?? 0]
+    for (let i = 0; i < layer.length; i++) {
+      const v = layer[i] ?? 0
+      const p = pinV[v] ?? NaN
+      const hv = H[v] ?? 0
       if (!Number.isNaN(p) && p - hv / 2 >= top - 0.5) {
         y[v] = p
         bottom = Math.max(bottom, p + hv / 2)
@@ -729,7 +768,7 @@ const along = (st: State) => {
       y[v] = top + h / 2
     }
     top = bottom + (layer.length > 0 ? rankGap : 0)
-  })
+  }
   let right = 0
   let low = 0
   for (let v = 0; v < N; v++) {
@@ -740,18 +779,13 @@ const along = (st: State) => {
   return { layerH, width: tb ? right : low, height: tb ? low : right }
 }
 
-interface End {
-  readonly k: number
-  readonly toward: number
-  readonly order: number
-}
-
 /**
  * Ports: each edge end's side (flow-relative or fixed) and its order among the ends on that side, spread along
- * the side. `portAt` holds per edge the start's x, y and the finish's x, y (internal units).
+ * the side. `portAt` holds per edge the start's x, y and the finish's x, y (internal units); `endSide` each end's
+ * side as an index into SIDES (the start at k * 2, the finish at k * 2 + 1).
  */
 const ports = (st: State) => {
-  const { g, x, y, W, H } = st
+  const { g, x, y, W, H, m } = st
   const sides = new Map<string, Side>()
   const orders = new Map<string, number>()
   for (const r of g.rules) {
@@ -764,39 +798,74 @@ const ports = (st: State) => {
       }
     }
   }
-  // Each node side's ends, keyed node * 4 + side; an end is k * 2 (the start) or k * 2 + 1 (the finish).
-  const ends = new Map<number, Array<End>>()
-  const endSide: Array<readonly [Side, Side]> = []
-  const add = (node: number, side: Side, other: number, k: number, order: number) => {
-    const key = node * 4 + SIDES.indexOf(side)
-    const entry = { k, toward: side === "v-" || side === "v+" ? x[other] ?? 0 : y[other] ?? 0, order }
-    const list = ends.get(key)
-    if (list === undefined) ends.set(key, [entry])
-    else list.push(entry)
+  // Each end's node side (node * 4 + side), the coordinate it looks toward, and its asked order.
+  const endSide = new Uint8Array(m * 2)
+  const key = new Int32Array(m * 2).fill(-1)
+  const toward = new Float64Array(m * 2)
+  const order = new Float64Array(m * 2).fill(Infinity)
+  const add = (e: number, node: number, side: number, other: number) => {
+    endSide[e] = side
+    key[e] = node * 4 + side
+    toward[e] = side >= 2 ? x[other] ?? 0 : y[other] ?? 0
   }
-  for (let k = 0; k < st.m; k++) {
-    const [a, b] = [st.chainStart[k] ?? 0, st.chainStart[k + 1] ?? 0]
+  for (let k = 0; k < m; k++) {
+    const a = st.chainStart[k] ?? 0
+    const b = st.chainStart[k + 1] ?? 0
     if (b - a < 2) continue
-    const id = sides.size > 0 ? g.edges[k]?.id ?? "" : ""
-    const [first, last] = st.rev[k] ? ["to", "from"] : ["from", "to"]
-    const s0 = sides.get(`${id}\u0000${first}`) ?? "v+"
-    const s1 = sides.get(`${id}\u0000${last}`) ?? "v-"
-    endSide[k] = [s0, s1]
-    add(st.chain[a] ?? 0, s0, st.chain[a + 1] ?? 0, k * 2, orders.get(`${id}\u0000${first}`) ?? Infinity)
-    add(st.chain[b - 1] ?? 0, s1, st.chain[b - 2] ?? 0, k * 2 + 1, orders.get(`${id}\u0000${last}`) ?? Infinity)
+    let s0 = 3
+    let s1 = 2
+    if (sides.size > 0 || orders.size > 0) {
+      const id = g.edges[k]?.id ?? ""
+      const first = st.rev[k] ? "to" : "from"
+      const last = st.rev[k] ? "from" : "to"
+      s0 = SIDES.indexOf(sides.get(`${id}\u0000${first}`) ?? "v+")
+      s1 = SIDES.indexOf(sides.get(`${id}\u0000${last}`) ?? "v-")
+      order[k * 2] = orders.get(`${id}\u0000${first}`) ?? Infinity
+      order[k * 2 + 1] = orders.get(`${id}\u0000${last}`) ?? Infinity
+    }
+    add(k * 2, st.chain[a] ?? 0, s0, st.chain[a + 1] ?? 0)
+    add(k * 2 + 1, st.chain[b - 1] ?? 0, s1, st.chain[b - 2] ?? 0)
   }
-  const portAt = new Float64Array(st.m * 4).fill(NaN)
-  for (const [key, list] of ends) {
-    const v = Math.floor(key / 4)
-    const side = SIDES[key % 4] ?? "v+"
-    if (list.length > 1) list.sort((p, q) => p.order - q.order || p.toward - q.toward)
-    const [xv, yv, wv, hv] = [x[v] ?? 0, y[v] ?? 0, W[v] ?? 0, H[v] ?? 0]
+  // The ends on each node side, grouped by counting sort, then ordered: asked order, then where they look.
+  const keys = st.N * 4
+  const start = new Int32Array(keys + 1)
+  for (let e = 0; e < m * 2; e++) if ((key[e] ?? -1) >= 0) bump(start, (key[e] ?? 0) + 1)
+  prefix(start)
+  const fill = start.slice(0, keys)
+  const ends = new Int32Array(start[keys] ?? 0)
+  for (let e = 0; e < m * 2; e++) {
+    const kk = key[e] ?? -1
+    if (kk < 0) continue
+    const at = fill[kk] ?? 0
+    ends[at] = e
+    fill[kk] = at + 1
+  }
+  const before = (p: number, q: number) =>
+    (order[p] ?? 0) < (order[q] ?? 0) || ((order[p] ?? 0) === (order[q] ?? 0) && (toward[p] ?? 0) < (toward[q] ?? 0))
+  const portAt = new Float64Array(m * 4).fill(NaN)
+  for (let kk = 0; kk < keys; kk++) {
+    const lo = start[kk] ?? 0
+    const count = (start[kk + 1] ?? 0) - lo
+    if (count === 0) continue
+    for (let i = lo + 1; i < lo + count; i++) {
+      const e = ends[i] ?? 0
+      let j = i - 1
+      for (; j >= lo && before(e, ends[j] ?? 0); j--) ends[j + 1] = ends[j] ?? 0
+      ends[j + 1] = e
+    }
+    const v = Math.floor(kk / 4)
+    const side = SIDES[kk % 4] ?? "v+"
+    const xv = x[v] ?? 0
+    const yv = y[v] ?? 0
+    const wv = W[v] ?? 0
+    const hv = H[v] ?? 0
     const span = side === "v-" || side === "v+" ? wv : hv
-    list.forEach((entry, i) => {
-      const t = list.length === 1 ? 0 : (i / (list.length - 1) - 0.5) * Math.min(span * 0.6, (list.length - 1) * 16)
-      portAt[entry.k * 2] = side === "u-" ? xv - wv / 2 : side === "u+" ? xv + wv / 2 : xv + t
-      portAt[entry.k * 2 + 1] = side === "v+" ? yv + hv / 2 : side === "v-" ? yv - hv / 2 : yv + t
-    })
+    for (let i = 0; i < count; i++) {
+      const e = ends[lo + i] ?? 0
+      const t = count === 1 ? 0 : (i / (count - 1) - 0.5) * Math.min(span * 0.6, (count - 1) * 16)
+      portAt[e * 2] = side === "u-" ? xv - wv / 2 : side === "u+" ? xv + wv / 2 : xv + t
+      portAt[e * 2 + 1] = side === "v+" ? yv + hv / 2 : side === "v-" ? yv - hv / 2 : yv + t
+    }
   }
   return { portAt, endSide }
 }
@@ -804,12 +873,12 @@ const ports = (st: State) => {
 const nx = (side: Side): number => (side === "u-" ? -1 : side === "u+" ? 1 : 0)
 const ny = (side: Side): number => (side === "v+" ? 1 : side === "v-" ? -1 : 0)
 
-/** Internal (u across, v along) to drawing coordinates, for the direction. */
-const push = (st: State, size: readonly [number, number], pts: Array<number>, u: number, v: number): void => {
-  if (st.dir === "TB") pts.push(u, v)
-  else if (st.dir === "BT") pts.push(u, size[1] - v)
-  else if (st.dir === "LR") pts.push(v, u)
-  else pts.push(size[0] - v, u)
+/** Internal (u across, v along) to drawing coordinates, for the direction, written at `at`. */
+const put = (st: State, size: readonly [number, number], out: Float64Array, at: number, u: number, v: number) => {
+  const tb = st.dir === "TB" || st.dir === "BT"
+  out[at] = tb ? u : st.dir === "LR" ? v : size[0] - v
+  out[at + 1] = !tb ? u : st.dir === "TB" ? v : size[1] - v
+  return at + 2
 }
 
 /** One edge's route: from the start port through each dummy to the finish port, one cubic per segment. */
@@ -819,40 +888,55 @@ const routeOf = (
   layerH: Float64Array,
   p: ReturnType<typeof ports>,
   size: readonly [number, number]
-) => {
+): Float64Array => {
   const { x, y } = st
   const a = st.chainStart[k] ?? 0
   const count = (st.chainStart[k + 1] ?? 0) - a
-  const pts: Array<number> = []
-  const [s0, s1] = p.endSide[k] ?? ["v+", "v-"]
-  let [ux, uy, t0x, t0y] = [p.portAt[k * 4] ?? 0, p.portAt[k * 4 + 1] ?? 0, nx(s0), ny(s0)]
-  push(st, size, pts, ux, uy)
+  // Three points a segment, three more down each band a dummy's layer has.
+  let length = 2 + 6 * (count - 1)
+  for (let i = 1; i < count - 1; i++) if ((layerH[st.rank[st.chain[a + i] ?? 0] ?? 0] ?? 0) > 0) length += 6
+  const r = new Float64Array(length)
+  const s0 = SIDES[p.endSide[k * 2] ?? 3] ?? "v+"
+  const s1 = SIDES[p.endSide[k * 2 + 1] ?? 2] ?? "v-"
+  let ux = p.portAt[k * 4] ?? 0
+  let uy = p.portAt[k * 4 + 1] ?? 0
+  let t0x = nx(s0)
+  let t0y = ny(s0)
+  let at = put(st, size, r, 0, ux, uy)
   for (let i = 1; i < count; i++) {
     const c = st.chain[a + i] ?? 0
     const inner = i < count - 1
     const band = inner ? (layerH[st.rank[c] ?? 0] ?? 0) / 2 : 0
     const vx = inner ? x[c] ?? 0 : p.portAt[k * 4 + 2] ?? 0
     const vy = inner ? (y[c] ?? 0) - band : p.portAt[k * 4 + 3] ?? 0
-    const [t1x, t1y] = inner ? [0, 1] : [-nx(s1), -ny(s1)]
+    const t1x = inner ? 0 : -nx(s1)
+    const t1y = inner ? 1 : -ny(s1)
     const reach = Math.max(12, Math.abs(t0y !== 0 ? vy - uy : vx - ux) / 2)
     const reach1 = Math.max(12, Math.abs(t1y !== 0 ? vy - uy : vx - ux) / 2)
-    push(st, size, pts, ux + t0x * reach, uy + t0y * reach)
-    push(st, size, pts, vx - t1x * reach1, vy - t1y * reach1)
-    push(st, size, pts, vx, vy)
-    ;[ux, uy, t0x, t0y] = [vx, vy, t1x, t1y]
+    at = put(st, size, r, at, ux + t0x * reach, uy + t0y * reach)
+    at = put(st, size, r, at, vx - t1x * reach1, vy - t1y * reach1)
+    at = put(st, size, r, at, vx, vy)
+    ux = vx
+    uy = vy
+    t0x = t1x
+    t0y = t1y
     if (band > 0) {
       // Straight down the layer's band to its far edge.
-      push(st, size, pts, vx, vy + (2 * band) / 3)
-      push(st, size, pts, vx, vy + (4 * band) / 3)
-      push(st, size, pts, vx, vy + 2 * band)
+      at = put(st, size, r, at, vx, vy + (2 * band) / 3)
+      at = put(st, size, r, at, vx, vy + (4 * band) / 3)
+      at = put(st, size, r, at, vx, vy + 2 * band)
       uy = vy + 2 * band
     }
   }
-  if (!st.rev[k]) return Float64Array.from(pts)
-  const r = new Float64Array(pts.length)
-  for (let i = 0; i < pts.length; i += 2) {
-    r[i] = pts[pts.length - 2 - i] ?? 0
-    r[i + 1] = pts[pts.length - 1 - i] ?? 0
+  if (st.rev[k]) {
+    for (let i = 0, j = length - 2; i < j; i += 2, j -= 2) {
+      const px = r[i] ?? 0
+      const py = r[i + 1] ?? 0
+      r[i] = r[j] ?? 0
+      r[i + 1] = r[j + 1] ?? 0
+      r[j] = px
+      r[j + 1] = py
+    }
   }
   return r
 }
@@ -864,43 +948,42 @@ const finish = (st: State): Layout.Placed => {
   const { layerH, width, height } = along(st)
   const size = [width, height] as const
   const p = ports(st)
-  const routes: Array<Float64Array> = []
+  const routes: Array<Float64Array> = new Array(st.m)
   const labels = new Float64Array(st.m * 2).fill(NaN)
-  const turned: Array<number> = []
   for (let k = 0; k < st.m; k++) {
     const count = (st.chainStart[k + 1] ?? 0) - (st.chainStart[k] ?? 0)
-    routes.push(count < 2 ? selfLoop(st, k, size) : routeOf(st, k, layerH, p, size))
+    routes[k] = count < 2 ? selfLoop(st, k, size) : routeOf(st, k, layerH, p, size)
     const d = st.labelAt[k] ?? -1
-    if (d < 0) continue
-    turned.length = 0
-    push(st, size, turned, x[d] ?? 0, y[d] ?? 0)
-    labels[k * 2] = turned[0] ?? 0
-    labels[k * 2 + 1] = turned[1] ?? 0
+    if (d >= 0) put(st, size, labels, k * 2, x[d] ?? 0, y[d] ?? 0)
   }
+  const turned = new Float64Array(n * 2)
   const px = new Float64Array(n)
   const py = new Float64Array(n)
   for (let v = 0; v < n; v++) {
-    turned.length = 0
-    push(st, size, turned, x[v] ?? 0, y[v] ?? 0)
-    px[v] = turned[0] ?? 0
-    py[v] = turned[1] ?? 0
+    put(st, size, turned, v * 2, x[v] ?? 0, y[v] ?? 0)
+    px[v] = turned[v * 2] ?? 0
+    py[v] = turned[v * 2 + 1] ?? 0
   }
-  return { width, height, x: px, y: py, routes, groups: new Float64Array(0), unmet: [...new Set(st.unmet)], labels }
+  const unmet = st.unmet.length === 0 ? st.unmet : [...new Set(st.unmet)]
+  return { width, height, x: px, y: py, routes, groups: NONE, unmet, labels }
 }
 
 /** A loop on the node's far side across the flow. */
 const selfLoop = (st: State, k: number, size: readonly [number, number]): Float64Array => {
   const e = st.g.edges[k]
   const v = e === undefined || e.from !== e.to ? undefined : st.index.get(e.from)
-  if (v === undefined) return new Float64Array(0)
-  const [cx, cy, w, h] = [st.x[v] ?? 0, st.y[v] ?? 0, st.W[v] ?? 0, st.H[v] ?? 0]
+  if (v === undefined) return NONE
+  const cx = st.x[v] ?? 0
+  const cy = st.y[v] ?? 0
+  const w = st.W[v] ?? 0
+  const h = st.H[v] ?? 0
   const r = Math.max(14, h / 2)
-  const pts: Array<number> = []
-  push(st, size, pts, cx + w / 2, cy - h / 4)
-  push(st, size, pts, cx + w / 2 + r, cy - h / 4 - r / 2)
-  push(st, size, pts, cx + w / 2 + r, cy + h / 4 + r / 2)
-  push(st, size, pts, cx + w / 2, cy + h / 4)
-  return Float64Array.from(pts)
+  const out = new Float64Array(8)
+  put(st, size, out, 0, cx + w / 2, cy - h / 4)
+  put(st, size, out, 2, cx + w / 2 + r, cy - h / 4 - r / 2)
+  put(st, size, out, 4, cx + w / 2 + r, cy + h / 4 + r / 2)
+  put(st, size, out, 6, cx + w / 2, cy + h / 4)
+  return out
 }
 
 const makeRun = (graph: Layout.Graph, spacing: Layout.Spacing): Run.Run<Layout.Placed> => {
@@ -919,9 +1002,8 @@ const makeRun = (graph: Layout.Graph, spacing: Layout.Spacing): Run.Run<Layout.P
         units += cost
         budget -= cost
         if (st.n === 0) {
-          const routes = graph.edges.map(() => new Float64Array(0))
-          const none = new Float64Array(0)
-          return (out = { width: 0, height: 0, x: none, y: none, routes, groups: none, unmet: [], labels: none })
+          const routes = graph.edges.map(() => NONE)
+          return (out = { width: 0, height: 0, x: NONE, y: NONE, routes, groups: NONE, unmet: [], labels: NONE })
         }
       }
       while (budget > 0) {

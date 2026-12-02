@@ -14,6 +14,9 @@ export type Box = readonly [number, number, number, number]
 /** A point on a box's border and the direction a line leaves it by: x, y, dx, dy. */
 export type End = readonly [number, number, number, number]
 
+/** No points: the route of a line not drawn, and empty positions; never written to. */
+export const NONE: Float64Array = /*#__PURE__*/ new Float64Array(0)
+
 const isIds = (t: Layout.Targets): t is ReadonlyArray<string> => Array.isArray(t)
 
 /** A rule's target ids. The caller expanded selectors to ids already, so a selector here names only its `ids`. */
@@ -172,7 +175,7 @@ export const routeAll = (
   return graph.edges.map((e) => {
     const a = index.get(e.from)
     const b = index.get(e.to)
-    if (a === undefined || b === undefined) return new Float64Array(0)
+    if (a === undefined || b === undefined) return NONE
     if (a === b) return loop(...box(a))
     const end = (i: number, other: number, which: string): End => {
       const [cx, cy, bw, bh] = box(i)
@@ -193,7 +196,7 @@ export const withRoutes = (graph: Graph, placed: Placed): Placed => {
   const fill = routeAll(graph, index, placed.x, placed.y, w, h)
   const routes = graph.edges.map((_, k) => {
     const r = placed.routes[k]
-    return r !== undefined && r.length >= 4 ? r : fill[k] ?? new Float64Array(0)
+    return r !== undefined && r.length >= 4 ? r : fill[k] ?? NONE
   })
   return { ...placed, routes }
 }
@@ -237,7 +240,7 @@ export const finishPlaced = (
     bottom = Math.max(bottom, (y[i] ?? 0) + (h[i] ?? 0) / 2)
   }
   const routes = routeAll(graph, index, x, y, w, h)
-  return { width: right, height: bottom, x, y, routes, groups: new Float64Array(0), unmet }
+  return { width: right, height: bottom, x, y, routes, groups: NONE, unmet }
 }
 
 /** An engine that places in one step. */
@@ -251,9 +254,9 @@ export const once = (graph: Graph, place: () => Placed): Run.Run<Placed> =>
 export const empty = (graph: Graph): Placed => ({
   width: 0,
   height: 0,
-  x: new Float64Array(0),
-  y: new Float64Array(0),
-  routes: graph.edges.map(() => new Float64Array(0)),
-  groups: new Float64Array(0),
+  x: NONE,
+  y: NONE,
+  routes: graph.edges.map(() => NONE),
+  groups: NONE,
   unmet: []
 })

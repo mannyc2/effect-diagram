@@ -3,18 +3,22 @@ import * as Diagram from "effect-diagram/Diagram"
 import * as Mermaid from "effect-diagram/Mermaid"
 import type * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
-import { Flowchart } from "effect-diagram/types/flowchart"
+import { Flowchart, Model as FlowchartModel } from "effect-diagram/types/flowchart"
 import type { Model_ as Model } from "effect-diagram/types/flowchart"
 import { mermaid } from "effect-diagram/types/flowchart/mermaid"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
+import * as Schema from "effect/Schema"
 import docs from "./corpus/flowchart-docs.json" with { type: "json" }
 import real from "./corpus/flowchart-real.json" with { type: "json" }
 
+const isModel = Schema.is(FlowchartModel)
 const read = (text: string): Model => {
   const r = Mermaid.read([mermaid])(text)
   if (Result.isFailure(r)) throw new Error(JSON.stringify(r.failure.reason))
-  return r.success.model
+  const model = r.success.model
+  if (!isModel(model)) throw new Error("reads to a model the type refuses")
+  return model
 }
 const draw = (model: Model, width = 1440) =>
   Diagram.drawSync(Flowchart)(model, { width, measure: Testing.fixedMeasure() })
@@ -24,7 +28,14 @@ const marks = (scene: Scene.Scene, part: string) => scene.marks.filter((m) => m.
 describe("Flowchart", () => {
   it.effect("passes every law", () =>
     Effect.gen(function*() {
-      const results = yield* Testing.laws(Flowchart)
+      // An invisible line (`~~~`) only spaces its ends, as Mermaid's does: fitSound expects no mark for it.
+      const invisible = (id: string, model: Model) =>
+        model.edges.some((e) =>
+          e.line === "invisible" && [e.id, `${e.from}->${e.to}`].includes(id.replace(/#\d+$/, ""))
+        )
+      const results = yield* Testing.laws(Flowchart, {
+        drawn: (part, model) => !(part.collection === "edges" && isModel(model) && invisible(part.id, model))
+      })
       expect(results.map((r) => r.law)).toEqual(["drawTotal", "fitSound", "patchInverse", "roundTrip", "contrast"])
       expect(results.filter((r) => !r.ok).map((r) => `${r.law}: ${r.message}`)).toEqual([])
     }).pipe(Effect.provide(Testing.fixedText())))

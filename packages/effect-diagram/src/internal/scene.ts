@@ -213,7 +213,9 @@ const grids = /*#__PURE__*/ new WeakMap<Scene.Scene, Map<number, Array<number>>>
 const cellsOf = (b: Box, pad: number): Array<number> => {
   const [cx0, cy0] = [Math.floor((b.x - pad) / CELL), Math.floor((b.y - pad) / CELL)]
   const [cx1, cy1] = [Math.floor((b.x + b.width + pad) / CELL), Math.floor((b.y + b.height + pad) / CELL)]
-  if (!finite(b) || (cx1 - cx0 + 1) * (cy1 - cy0 + 1) > 1024) return [WIDE]
+  // Past 2^20 cells from the origin a step of one cell is lost to rounding, so such a box counts as wide.
+  const far = Math.max(Math.abs(cx0), Math.abs(cx1), Math.abs(cy0), Math.abs(cy1)) > 2 ** 20
+  if (!finite(b) || far || (cx1 - cx0 + 1) * (cy1 - cy0 + 1) > 1024) return [WIDE]
   const out: Array<number> = []
   for (let cx = cx0; cx <= cx1; cx++) for (let cy = cy0; cy <= cy1; cy++) out.push(cx * 65_536 + cy)
   return out

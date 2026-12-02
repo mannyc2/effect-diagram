@@ -1,5 +1,7 @@
 LICENSE
 README.md
+dist/Data.d.ts
+dist/Data.js
 dist/Diagram.d.ts
 dist/Diagram.js
 dist/Fit.d.ts
@@ -32,6 +34,8 @@ dist/internal/grammar.d.ts
 dist/internal/grammar.js
 dist/internal/keys.d.ts
 dist/internal/keys.js
+dist/internal/lines.d.ts
+dist/internal/lines.js
 dist/internal/patch.d.ts
 dist/internal/patch.js
 dist/internal/run.d.ts

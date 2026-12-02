@@ -65,6 +65,11 @@
       "types": "./dist/Look.d.ts",
       "default": "./dist/Look.js"
     },
+    "./Mermaid": {
+      "@effect-diagram/source": "./src/Mermaid.ts",
+      "types": "./dist/Mermaid.d.ts",
+      "default": "./dist/Mermaid.js"
+    },
     "./Part": {
       "@effect-diagram/source": "./src/Part.ts",
       "types": "./dist/Part.d.ts",

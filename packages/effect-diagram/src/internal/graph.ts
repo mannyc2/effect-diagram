@@ -413,6 +413,13 @@ const prepare = (spec: Spec, context: Diagram.Context) => {
   const nudges = (settings.rules ?? []).flatMap((r) =>
     r._tag === "Nudge" ? [{ dx: (r.dx ?? 0) * em, dy: (r.dy ?? 0) * em, keys: targets(r.targets) }] : []
   )
+  // A line's label rides the engine's half rank; end labels widen that room along the line, one at each end.
+  const labelRoom = (e: (typeof edges)[number]) => {
+    const ends = [e.fromText, e.toText].flatMap((t) => (t === undefined ? [] : [(tb ? t.height : t.width) + 12]))
+    if (e.text === undefined && ends.length === 0) return {}
+    const [w, h, more] = [(e.text?.width ?? 0) + 8, (e.text?.height ?? 0) + 4, 2 * Math.max(0, ...ends)]
+    return { label: tb ? { width: Math.max(1, w), height: h + more } : { width: w + more, height: Math.max(1, h) } }
+  }
   const graph: Layout.Graph = {
     direction: settings.direction ?? "TB",
     nodes: nodes.map((n) => ({ id: n.key, width: n.w, height: n.h, group: n.group })),
@@ -420,7 +427,7 @@ const prepare = (spec: Spec, context: Diagram.Context) => {
       id: e.key,
       from: e.from,
       to: e.to,
-      ...(e.text === undefined ? {} : { label: { width: e.text.width + 8, height: e.text.height + 4 } }),
+      ...labelRoom(e),
       ...(e.length === undefined ? {} : { minlen: e.length })
     })),
     groups: groups.map((g) => ({
@@ -702,6 +709,29 @@ const paintNodes = (p: Prep, at: Placed, c: Canvas) => {
 const placeLabels = (p: Prep, at: Placed, c: Canvas) => {
   const placedLabels: Array<Box> = []
   const free = (b: Box) => !c.blocked.some((o) => hits(b, o)) && !placedLabels.some((o) => hits(b, o))
+  // End labels first, beside the line and its end mark, on whichever side is clear; the line's label then keeps
+  // clear of them.
+  p.edges.forEach((e, k) => {
+    const r = at.routes[k] ?? []
+    for (const [end, t] of [[false, e.fromText], [true, e.toText]] as const) {
+      if (t === undefined || e.s.hidden === true || r.length < 4) continue
+      const [w, h] = [t.width + 6, t.height + 2]
+      const [tx, ty] = tangent(r, end)
+      const [ex, ey] = end ? [v(r, r.length - 2), v(r, r.length - 1)] : [v(r, 0), v(r, 1)]
+      const flat = Math.abs(tx) > Math.abs(ty)
+      const boxes = [4, 16, 30].flatMap((d) =>
+        [1, -1].map((side): Box => {
+          const [along, off] = [d + (flat ? w : h) / 2, side * ((flat ? h : w) / 2 + 8)]
+          return [ex - tx * along - ty * off - w / 2, ey - ty * along + tx * off - h / 2, w, h]
+        })
+      )
+      const box = boxes.find(free) ?? boxes[0] ?? [ex, ey, w, h]
+      placedLabels.push(box)
+      const id = `${e.key}#${end ? "to" : "from"}`
+      const label = textAt(id, e.part, t, e.font, box[0] + w / 2, box[1] + 1)
+      c.late.push(rect(`${id}-back`, e.part, "label", box, { fill: "canvas" }, 3), label)
+    }
+  })
   p.edges.forEach((e, k) => {
     const r = at.routes[k] ?? []
     if (e.text === undefined || e.s.hidden === true || r.length < 4) return
@@ -726,28 +756,6 @@ const placeLabels = (p: Prep, at: Placed, c: Canvas) => {
     placedLabels.push(box)
     const label = textAt(`${e.key}#label`, e.part, e.text, e.font, q[0], box[1] + 2)
     c.late.push(rect(`${e.key}#back`, e.part, "label", box, { fill: "canvas" }, 3), label)
-  })
-  // End labels: beside the line, past its end mark, on whichever side is clear.
-  p.edges.forEach((e, k) => {
-    const r = at.routes[k] ?? []
-    for (const [end, t] of [[false, e.fromText], [true, e.toText]] as const) {
-      if (t === undefined || e.s.hidden === true || r.length < 4) continue
-      const [w, h] = [t.width + 6, t.height + 2]
-      const [tx, ty] = tangent(r, end)
-      const [ex, ey] = end ? [v(r, r.length - 2), v(r, r.length - 1)] : [v(r, 0), v(r, 1)]
-      const flat = Math.abs(tx) > Math.abs(ty)
-      const boxes = [16, 30, 48].flatMap((d) =>
-        [1, -1].map((side): Box => {
-          const [along, off] = [d + (flat ? w : h) / 2, side * ((flat ? h : w) / 2 + 3)]
-          return [ex - tx * along - ty * off - w / 2, ey - ty * along + tx * off - h / 2, w, h]
-        })
-      )
-      const box = boxes.find(free) ?? boxes[0] ?? [ex, ey, w, h]
-      placedLabels.push(box)
-      const id = `${e.key}#${end ? "to" : "from"}`
-      const label = textAt(id, e.part, t, e.font, box[0] + w / 2, box[1] + 1)
-      c.late.push(rect(`${id}-back`, e.part, "label", box, { fill: "canvas" }, 3), label)
-    }
   })
 }
 

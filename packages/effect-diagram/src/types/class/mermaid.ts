@@ -313,7 +313,8 @@ const lines = (text: string): Array<Grammar.Line> => {
       }
       start = end
     }
-    for (let j = 0; j < t.length && !t.trimStart().startsWith("%%"); j++) {
+    const split = (t.includes("{") || t.includes("}")) && !t.trimStart().startsWith("%%")
+    for (let j = 0; split && j < t.length; j++) {
       const c = t.charAt(j)
       if (c === "\"") quoted = !quoted
       else if (!quoted && c === "{") push(j + 1)

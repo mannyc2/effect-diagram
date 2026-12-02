@@ -74,9 +74,13 @@ named that way; it is not the user's pick.
   blocks, and tagged templates at module level. Since 2026-12-02 it also flags two shapes Bun 1.4.2 keeps however
   they are marked: a read of a call's result (`make().fields`, `make()[0]`; a chain that calls the member,
   `make().annotate({})`, is dropped and passes) and a spread (`{ ...x }`, even of a literal, which Bun keeps too;
-  `[...x]` and `f(...x)` unless x is an array literal). Bun 1.4.2 also keeps a module-level read off anything but a
-  namespace import (a local `base.x`, an imported binding `g.x`, `Ns.a.b`, even `Number.MAX_SAFE_INTEGER`); the
-  gate does not flag that yet, and the package has one, `const WIDE = Number.MAX_SAFE_INTEGER` in internal/scene.ts.
+  `[...x]` and `f(...x)` unless x is an array literal). It flags a module-level read off the module's own bindings
+  too, which Bun 1.4.2 keeps: a local (`base.fields`), an imported binding other than a namespace import (`g.x`, a
+  default import's `d.x`), and a read two or more levels into a namespace (`Ns.a.b`, `Ns.a[0]`; one finding per
+  chain). A single-level namespace read (`Schema.String`, `Ns["a"]`) passes, as does a call on any member
+  (`base.pipe(...)`, `Ns.a.pipe(...)`, marked), which Bun drops. Reads off globals (`Number.MAX_SAFE_INTEGER`,
+  `Math.PI`, any name the module neither declares nor imports) are exempt, the lead's default: Bun keeps them too,
+  but they keep no package code, so `const WIDE = Number.MAX_SAFE_INTEGER` in internal/scene.ts stays.
 - API report: one API Extractor run per package over a generated `dist/__api__.d.ts` that re-exports each entry as
   a namespace (API Extractor takes one entry point); the report is `packages/<name>/etc/<name>.api.md`.
 - check-packed: the tarball's file list is held in `etc/files.txt`; bun imports each entry; TypeScript 7 alone

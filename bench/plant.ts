@@ -195,6 +195,17 @@ const PLANTS: ReadonlyArray<Plant> = [
     expect: /pure: FAIL packages\/effect-diagram\/src\/internal\/planted\.ts:4:25: module-level object spread/
   },
   {
+    name: "a module-level read off an imported binding",
+    stage: "pure",
+    apply: (at) =>
+      write(
+        at("packages/effect-diagram/src/internal/planted.ts"),
+        "import { Struct } from \"effect/Schema\"\n\nexport const Name = Struct.name\n"
+      ),
+    expect:
+      /pure: FAIL packages\/effect-diagram\/src\/internal\/planted\.ts:3:28: module-level read off a local or imported binding/
+  },
+  {
     name: "a removed path brought back (src/index.ts)",
     stage: "gone",
     apply: (at) => write(at("src/index.ts"), "export {}\n"),

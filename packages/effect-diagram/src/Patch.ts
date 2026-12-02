@@ -49,7 +49,7 @@ const collsOf = <M, E>(diagram: Diagram.Diagram<M, E>) => Keys.collsOf(Part.cata
 /** An agent's operations are decoded before any applies: an unknown `op` or a missing `value` changes nothing. */
 const decoded = (patch: unknown): Result.Result<Patch, Problem.DiagramError> => {
   const r = Schema.decodeUnknownResult(Plain.Patch, { errors: "all" })(patch)
-  return Result.isSuccess(r) ? r : Result.fail(Check.invalid([{
+  return Result.isSuccess(r) ? Result.succeed(r.success) : Result.fail(Check.invalid([{
     code: "wrong-value",
     severity: "error",
     at: "",
@@ -244,7 +244,7 @@ export const resolve = <M, E>(diagram: Diagram.Diagram<M, E>) =>
     const path = Keys.resolvePath(colls, doc, op.path)
     if (path === undefined) return Result.fail(Check.invalid([{ code: "wrong-value", severity: "error", at: op.path, message: `${op.path} names no part` }]))
     const next = run(colls, doc, [{ ...op, path }])
-    if (Result.isFailure(next)) return next
+    if (Result.isFailure(next)) return Result.fail(next.failure)
     out.push({ ...op, path })
     doc = next.success
   }

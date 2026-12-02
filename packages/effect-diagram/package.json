@@ -30,6 +30,61 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./Diagram": {
+      "@effect-diagram/source": "./src/Diagram.ts",
+      "types": "./dist/Diagram.d.ts",
+      "default": "./dist/Diagram.js"
+    },
+    "./Fit": {
+      "@effect-diagram/source": "./src/Fit.ts",
+      "types": "./dist/Fit.d.ts",
+      "default": "./dist/Fit.js"
+    },
+    "./Kernel": {
+      "@effect-diagram/source": "./src/Kernel.ts",
+      "types": "./dist/Kernel.d.ts",
+      "default": "./dist/Kernel.js"
+    },
+    "./Layout": {
+      "@effect-diagram/source": "./src/Layout.ts",
+      "types": "./dist/Layout.d.ts",
+      "default": "./dist/Layout.js"
+    },
+    "./Look": {
+      "@effect-diagram/source": "./src/Look.ts",
+      "types": "./dist/Look.d.ts",
+      "default": "./dist/Look.js"
+    },
+    "./Part": {
+      "@effect-diagram/source": "./src/Part.ts",
+      "types": "./dist/Part.d.ts",
+      "default": "./dist/Part.js"
+    },
+    "./Patch": {
+      "@effect-diagram/source": "./src/Patch.ts",
+      "types": "./dist/Patch.d.ts",
+      "default": "./dist/Patch.js"
+    },
+    "./Problem": {
+      "@effect-diagram/source": "./src/Problem.ts",
+      "types": "./dist/Problem.d.ts",
+      "default": "./dist/Problem.js"
+    },
+    "./Scene": {
+      "@effect-diagram/source": "./src/Scene.ts",
+      "types": "./dist/Scene.d.ts",
+      "default": "./dist/Scene.js"
+    },
+    "./Text": {
+      "@effect-diagram/source": "./src/Text.ts",
+      "types": "./dist/Text.d.ts",
+      "default": "./dist/Text.js"
+    },
+    "./testing": {
+      "@effect-diagram/source": "./src/testing/index.ts",
+      "types": "./dist/testing/index.d.ts",
+      "default": "./dist/testing/index.js"
+    },
     "./internal/*": null
   },
   "files": [

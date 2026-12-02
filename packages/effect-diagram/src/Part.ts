@@ -262,7 +262,7 @@ export const at = <M, E, K extends Collections<M>>(
   id: string
 ): Optic.Optional<M, ElementOf<M, K>> => {
   const missing = () => Result.fail(new SchemaIssue.InvalidValue({ message: `no ${collection}/${id}` }))
-  return Optic.makeOptional(
+  return Optic.makeOptional<M, ElementOf<M, K>>(
     (model: M) => {
       const i = indexIn(diagram, model, collection, id)
       return i < 0 ? missing() : Result.succeed((model[collection] as ReadonlyArray<ElementOf<M, K>>)[i]!)
@@ -272,7 +272,7 @@ export const at = <M, E, K extends Collections<M>>(
       if (i < 0) return missing()
       const elements = [...(model[collection] as ReadonlyArray<unknown>)]
       elements[i] = element
-      return Result.succeed({ ...model, [collection]: elements })
+      return Result.succeed({ ...model, [collection]: elements } as M)
     }
   )
 }

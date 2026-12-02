@@ -50,6 +50,7 @@ export interface Measure {
   (run: Run): Box
 }
 
+// @effect-diagnostics-next-line schemaClassMissingBrand:off
 export class FontError extends /*#__PURE__*/ Schema.TaggedError<FontError>()("FontError", {
   family: Schema.String,
   reason: Schema.String

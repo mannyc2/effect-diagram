@@ -65,13 +65,13 @@ export const pointer = (parts: ReadonlyArray<string | number>): string =>
  * that is no key is an index. A path outside the collections is returned as it is; undefined when a part is missing.
  */
 export const resolvePath = (colls: ReadonlyArray<Coll>, doc: unknown, path: string): string | undefined => {
-  const t = tokens(path)
-  const coll = colls.find((c) => c.key === t[0])
-  const elements = isRec(doc) ? doc[t[0] ?? ""] : undefined
-  if (t.length < 2 || coll === undefined || !Array.isArray(elements)) return path
-  const i = keysOf(elements, coll).indexOf(t[1]!)
-  if (i >= 0) return pointer([t[0]!, i, ...t.slice(2)])
-  return t[1] === "-" || /^\d+$/.test(t[1]!) ? path : undefined
+  const [head, token, ...rest] = tokens(path)
+  const coll = colls.find((c) => c.key === head)
+  const elements = isRec(doc) && head !== undefined ? doc[head] : undefined
+  if (head === undefined || token === undefined || coll === undefined || !Array.isArray(elements)) return path
+  const i = keysOf(elements, coll).indexOf(token)
+  if (i >= 0) return pointer([head, i, ...rest])
+  return token === "-" || /^\d+$/.test(token) ? path : undefined
 }
 
 /** A path inside an element or a document: keys and array indexes. */
@@ -79,20 +79,22 @@ export type Path = ReadonlyArray<string | number>
 
 /** The value at a path, undefined when the path leaves the document. */
 export const valueAt = (doc: unknown, path: ReadonlyArray<PropertyKey>): unknown =>
-  path.reduce<unknown>((at, k) => (isRec(at) || Array.isArray(at) ? (at as Rec)[k as string] : undefined), doc)
+  path.reduce<unknown>((at, k) => ((isRec(at) || Array.isArray(at)) && Object.hasOwn(at, k) ? Reflect.get(at, k) : undefined), doc)
 
 /** Every value a ref site's path reaches in one element, with its concrete path (`"*"` expands over an array). */
 export const reach = (value: unknown, at: ReadonlyArray<string>, path: Path = []): Array<readonly [Path, unknown]> => {
-  if (at.length === 0) return [[path, value]]
   const [head, ...rest] = at
+  if (head === undefined) return [[path, value]]
   if (head === "*") return Array.isArray(value) ? value.flatMap((v, i) => reach(v, rest, [...path, i])) : []
-  return isRec(value) && head! in value ? reach(value[head!], rest, [...path, head!]) : []
+  return isRec(value) && Object.hasOwn(value, head) ? reach(value[head], rest, [...path, head]) : []
 }
 
 /** Orders index paths so that removing them in turn never moves one still to come: later and deeper first. */
 export const descending = (a: Path, b: Path): number => {
   for (let i = 0; i < Math.min(a.length, b.length); i++) {
-    if (a[i] !== b[i]) return typeof a[i] === "number" && typeof b[i] === "number" ? (b[i] as number) - (a[i] as number) : 0
+    const x = a[i]
+    const y = b[i]
+    if (x !== y) return typeof x === "number" && typeof y === "number" ? y - x : 0
   }
   return b.length - a.length
 }
@@ -141,7 +143,7 @@ export const picks = (selector: Selector, type: string, collection: string, key:
   if (selector.class !== undefined && (typeof own !== "string" || !own.split(/\s+/).includes(selector.class))) {
     return false
   }
-  for (const field in selector.where) if (!passes(element[field], selector.where[field]!)) return false
+  for (const [field, test] of Object.entries(selector.where ?? {})) if (!passes(element[field], test)) return false
   return true
 }
 
@@ -152,24 +154,23 @@ export const selectIn = (model: unknown, colls: ReadonlyArray<Coll>, selector: S
     const elements = isRec(model) ? model[coll.key] : undefined
     if (!Array.isArray(elements)) continue
     const keys = keysOf(elements, coll)
-    elements.forEach((e, i) => picks(selector, type, coll.key, keys[i]!, e) && out.push({ collection: coll.key, id: keys[i]! }))
+    keys.forEach((key, i) => picks(selector, type, coll.key, key, elements[i]) && out.push({ collection: coll.key, id: key }))
   }
   return out
 }
 
 /** Levenshtein distance, for "the nearest id" in fixes. */
 export const distance = (a: string, b: string): number => {
-  const row = Array.from({ length: b.length + 1 }, (_, i) => i)
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i)
   for (let i = 1; i <= a.length; i++) {
-    let prev = row[0]!
-    row[0] = i
+    const next = [i]
     for (let j = 1; j <= b.length; j++) {
-      const was = row[j]!
-      row[j] = Math.min(row[j]! + 1, row[j - 1]! + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1))
-      prev = was
+      const sub = (row[j - 1] ?? 0) + (a[i - 1] === b[j - 1] ? 0 : 1)
+      next.push(Math.min((row[j] ?? 0) + 1, (next[j - 1] ?? 0) + 1, sub))
     }
+    row = next
   }
-  return row[b.length]!
+  return row[b.length] ?? 0
 }
 
 /** The nearest candidate by edit distance, ties to the first; `avoid` loses ties; undefined when there are none. */

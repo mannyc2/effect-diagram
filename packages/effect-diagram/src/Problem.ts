@@ -174,16 +174,19 @@ export const fixes = (problems: Iterable<Problem>): PatchSchema.Patch => {
 }
 
 /** The model failed its checks. */
+// @effect-diagnostics-next-line schemaClassMissingBrand:off
 export class Invalid extends /*#__PURE__*/ Schema.TaggedClass<Invalid>()("Invalid", {
   problems: /*#__PURE__*/ Schema.NonEmptyArray(Problem)
 }) {}
 
 /** Text could not be read (syntax, an unknown keyword). */
+// @effect-diagnostics-next-line schemaClassMissingBrand:off
 export class Unreadable extends /*#__PURE__*/ Schema.TaggedClass<Unreadable>()("Unreadable", {
   problems: /*#__PURE__*/ Schema.NonEmptyArray(Problem)
 }) {}
 
 /** Input past `Kernel.Budget`: too many parts, too much text, a layout over its effort cap. */
+// @effect-diagnostics-next-line schemaClassMissingBrand:off
 export class TooLarge extends /*#__PURE__*/ Schema.TaggedClass<TooLarge>()("TooLarge", {
   limit: /*#__PURE__*/ Schema.Literals(["parts", "source", "units"]),
   max: Schema.Int,
@@ -194,6 +197,7 @@ export class TooLarge extends /*#__PURE__*/ Schema.TaggedClass<TooLarge>()("TooL
  * A failure, with a tagged `reason` so `Effect.catchReason("DiagramError", "Invalid", ...)` works and no problem
  * is hidden behind another. Input mistakes are expected, so the error reporter ignores it. Nothing throws.
  */
+// @effect-diagnostics-next-line schemaClassMissingBrand:off
 export class DiagramError extends /*#__PURE__*/ Schema.TaggedError<DiagramError>()("DiagramError", {
   reason: /*#__PURE__*/ Schema.Union([Invalid, Unreadable, TooLarge])
 }) {

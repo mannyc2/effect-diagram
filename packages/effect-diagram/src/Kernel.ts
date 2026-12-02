@@ -68,15 +68,17 @@ const slices = <Out>(run: Plain.Run<Out>, budget: Plain.Limits) => {
   const { maxUnits, sliceMs } = Plain.limits(budget)
   let per = 2_000
   let spent = 0
-  return (): { readonly value: Out } | Problem.DiagramError | undefined => {
+  return (): { readonly value: Out } | { readonly error: Problem.DiagramError } | undefined => {
     const t0 = performance.now()
     const r = Plain.slice(run, Math.min(per, Math.max(1, maxUnits - spent)))
     if (typeof r !== "number") return r
     spent += r
     if (spent >= maxUnits) {
-      return new Problem.DiagramError({
-        reason: new Problem.TooLarge({ limit: "units", max: maxUnits, actual: Math.round(spent) })
-      })
+      return {
+        error: new Problem.DiagramError({
+          reason: new Problem.TooLarge({ limit: "units", max: maxUnits, actual: Math.round(spent) })
+        })
+      }
     }
     per = Math.max(100, Math.min(1_000_000, Math.round(per * Math.min(4, sliceMs / Math.max(performance.now() - t0, 0.05)))))
     return undefined
@@ -85,26 +87,26 @@ const slices = <Out>(run: Plain.Run<Out>, budget: Plain.Limits) => {
 
 /** Runs in slices of about `sliceMs`, yielding between them: an interrupt lands within one slice. */
 export const run = <Out>(self: Plain.Run<Out>, name: string): Effect.Effect<Out, Problem.DiagramError> =>
-  Effect.flatMap(Budget.asEffect(), (budget) => {
+  Effect.flatMap(Budget, (budget) => {
     const next = slices(self, budget)
     const loop: Effect.Effect<Out, Problem.DiagramError> = Effect.suspend(() => {
       const r = next()
       if (r === undefined) return Effect.andThen(Effect.yieldNow, loop)
-      return r instanceof Problem.DiagramError ? Effect.fail(r) : Effect.succeed(r.value)
+      return "error" in r ? Effect.fail(r.error) : Effect.succeed(r.value)
     })
     return loop
   }).pipe(Effect.withSpan(name))
 
 /** Like `run`, and emits the best output after each slice that changed it, then the final one. */
 export const progress = <Out>(self: Plain.Run<Out>, name: string): Stream.Stream<Progress<Out>, Problem.DiagramError> =>
-  Stream.unwrap(Effect.map(Budget.asEffect(), (budget) => {
+  Stream.unwrap(Effect.map(Budget, (budget) => {
     const next = slices(self, budget)
     let last: Out | undefined
     let finished = false
     const pull: Effect.Effect<readonly [Progress<Out>, void] | undefined, Problem.DiagramError> = Effect.suspend(() => {
       if (finished) return Effect.succeed(undefined)
       const r = next()
-      if (r instanceof Problem.DiagramError) return Effect.fail(r)
+      if (r !== undefined && "error" in r) return Effect.fail(r.error)
       if (r !== undefined) {
         finished = true
         return Effect.succeed([{ _tag: "Done", value: r.value, units: self.units }, undefined] as const)

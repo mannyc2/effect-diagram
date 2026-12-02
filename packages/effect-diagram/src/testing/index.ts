@@ -186,7 +186,7 @@ const broken = (cat: Part.Catalog, doc: Keys.Rec): Array<unknown> => [
 /** Drawing never throws and always returns a scene, for valid, salvaged and prefix-streamed models at every width. */
 export const drawTotal = <M, E>(diagram: Diagram.Diagram<M, E>, options?: LawOptions): Effect.Effect<LawResult, never, Text.TextMetrics> =>
   Effect.gen(function*() {
-    const measure = yield* Effect.flatMap(Text.TextMetrics.asEffect(), (metrics) => metrics.prepare([]))
+    const measure = yield* Effect.flatMap(Text.TextMetrics, (metrics) => metrics.prepare([]))
     const models = yield* samples(diagram, options)
     const { maxUnits } = Run.limits()
     const draw = (model: M, width: number | undefined): string | undefined => {
@@ -277,4 +277,4 @@ export const laws = <M, E>(diagram: Diagram.Diagram<M, E>, options?: LawOptions)
     drawTotal(diagram, options),
     patchInverse(diagram, options),
     roundTrip(Schema.fromJsonString(diagram as Schema.Codec<M, E>) as unknown as Schema.Codec<M, string>, arbitrary(diagram), options)
-  ])
+  ], { concurrency: 1 })

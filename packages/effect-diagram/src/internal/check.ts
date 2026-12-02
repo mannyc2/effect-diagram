@@ -3,6 +3,7 @@
  * problems with id-pointers, the catalog's duplicate and dangling id checks with their fixes, the part cap, and
  * salvage.
  */
+import * as Formatter from "effect/Formatter"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import type * as SchemaAST from "effect/SchemaAST"
@@ -71,7 +72,7 @@ const choice = (at: string, value: unknown, choices: ReadonlyArray<unknown>): Pr
     code: "wrong-value",
     severity: "error",
     at,
-    message: `${JSON.stringify(value) ?? "nothing"} is not one of ${names.join(", ")}; the nearest is ${near}`,
+    message: `${value === undefined ? "nothing" : Formatter.format(value)} is not one of ${names.join(", ")}; the nearest is ${near}`,
     expected: names,
     fix: [{ op: "replace", path: at, value: choices[names.indexOf(near)] as Schema.Json, description: `replaces it with ${near}` }]
   }
@@ -99,7 +100,7 @@ const fromIssue = (
       const value = Keys.valueAt(doc, path)
       const m = memberOf(issue.ast, value)
       if (m !== undefined && "member" in m) {
-        const r = Schema.decodeUnknownResult(Schema.make(m.member), { errors: "all" })(value)
+        const r = Schema.decodeUnknownResult(Schema.make<Schema.Codec<unknown, unknown>>(m.member), { errors: "all" })(value)
         return Result.isFailure(r) ? fromIssue(r.failure.issue, path, doc, colls, out) : undefined
       }
       if (m !== undefined) return void out.push(choice(idPointer(colls, doc, [...path, m.key]), (value as Keys.Rec)[m.key], m.choices))

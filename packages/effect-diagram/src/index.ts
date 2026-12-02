@@ -1,5 +1,21 @@
 /**
- * effect-diagram: one subpath per module (`effect-diagram/Diagram`, `effect-diagram/types/flowchart`). This barrel
- * is for documentation and scripts, never for pages. Each step of the rewrite adds its modules here as namespaces;
- * until step 2 it exports nothing.
+ * effect-diagram: diagrams as Effect Schemas. Checked, laid out with real freedom, drawn in a designed look that
+ * adapts to its width, animated, dragged, read from Mermaid and served to agents.
+ *
+ * Import modules by path (`effect-diagram/Diagram`, `effect-diagram/types/flowchart`): every module is side-effect
+ * free and the package sets `sideEffects: false`. This barrel exists for documentation and quick scripts; library
+ * code and pages use deep imports. `testing` is reached by its path only. Each step of the rewrite adds its modules
+ * here.
+ *
+ * @since 1.0.0
  */
+export * as Diagram from "./Diagram.ts"
+export * as Fit from "./Fit.ts"
+export * as Kernel from "./Kernel.ts"
+export * as Layout from "./Layout.ts"
+export * as Look from "./Look.ts"
+export * as Part from "./Part.ts"
+export * as Patch from "./Patch.ts"
+export * as Problem from "./Problem.ts"
+export * as Scene from "./Scene.ts"
+export * as Text from "./Text.ts"

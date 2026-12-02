@@ -430,11 +430,12 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   (#114 at 390: the rail engine does not honour a `Group` rule). After merging rewrite at 30c7c013 the 348 SVGs are
   byte for byte the ones before, with the same problems.
 - r11's render audit (`bun bench/audit/audit.ts --out <dir> --corpus flowchart`, and `--inputs` with the two real
-  texts; at d83ad0c7): clean at 390 for 115 of 116 (the miss loses the words "fa:fa-camera-" and "retro" to a
-  hyphen break), 116 at 768 and 1440; 0 text under 4.5:1 and 0 lines under 3:1 in light, dark, a light page on a
-  dark OS and the auto schemes; Verdana, Arial, system-ui and Times: 0 overflowing labels, 0 overlapping pairs;
-  Geist: 0 overflow, overlap or clipping. Run again after the merge (load 2.25-4.45): the same results for both
-  runs, apart from load and duration.
+  texts; at d83ad0c7): clean at 390 for 115 of 116, 116 at 768 and 1440. The miss, #111, loses no word: the default
+  drawing breaks "A fa:fa-camera-retro perhaps?" at the hyphen and the 390 drawing keeps it on one line, so the
+  audit's count against the default finds "fa:fa-camera-" and "retro" missing. 0 text under 4.5:1 and 0 lines under
+  3:1 in light, dark, a light page on a dark OS and the auto schemes; Verdana, Arial, system-ui and Times: 0
+  overflowing labels, 0 overlapping pairs; Geist: 0 overflow, overlap or clipping. Run again after the merge (load
+  2.25-4.45): the same results for both runs, apart from load and duration.
 - Speed: early calls were mostly flattening every mark for bounds and lint. A box-shaped mark now gives its bounds
   without flattening, flatten and boxOf allocate nothing per point, the drawing paints from the margin (the frame
   shifts marks only when one lies past it), markers parse once per path, and the lint asks a rectangle whether it

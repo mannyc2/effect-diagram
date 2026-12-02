@@ -538,6 +538,34 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   as the label when they differ. The corpus 1/1 reads, writes and reads back equal, parts equal to today's
   (`$S/parity-ishikawa.ts`). Widths: `fish` at 768 and 1440 (724 px), `list` at 390; 0 wider than room, 0 overlaps;
   the audit clean at each width, 0 contrast failures.
+- Treemap: nodes a flat collection with `parent` (acyclic) and `value`; a node with nodes in it is a section, as
+  large as they are together (its own value unused, and the writer says so `lossy`); `showValues`, `valueFormat`
+  (today's subset of d3's specifier) and `width` and `height` (integers, 10 to 4000) beside them. One form,
+  `squarified`: the type draws its own marks, no engine and no kit, so its entries weigh a third of the other
+  three's (index 10,821 B). Today's squarify and insets (headers 28 and 18 px, gap and inset by crowding), a
+  section headed by its name (caption, 600) and value (muted), a leaf's name wrapped in its box at body size, else
+  caption size, then cut (`overflow`), its value under it where it fits. Each top-level branch takes a categorical
+  colour as `Look.tint`'s wash under a `tint-<hash>` token in the scene's palette, so text and text2 keep 4.5:1 on
+  it; sections are subtle or muted by depth with a border. Today fills leaves with the full series colour and
+  picks white or dark words on it. A class's own colours are drawn as given, its words in its `color:` or by
+  contrast. A node with no area and a name with no room are `omitted` (info).
+- Treemap, reading: `treemap-beta` or `treemap`, a node a line in the nearest section above it indented less,
+  quoted in `"` or `'`, `: n` or `, n` (commas dropped, as today), `:::class`; `classDef` as a look rule on the
+  class (fill, stroke, stroke-width, color, stroke-dasharray, opacity, font-weight; the rest `lossy`, where today
+  keeps every declaration and draws `font-size`); `title`, `accTitle:` and `accDescr:` (a line or a block); front
+  matter's `config.treemap` `valueFormat`, `showValues`, `nodeWidth` and `nodeHeight` (ten times, as today), the rest
+  `lossy` where today drops it unsaid (#4's theme, #5's diagramPadding). Ids are the name made a part id, a repeat
+  `_2`, where today keys a node by its place. The writer puts a rule as a `classDef` line when its CSS reads back
+  as the same style and every rule after it does too, the rest in front matter's `look:`. The corpus 8/8 reads,
+  writes and reads back equal, parts equal to today's 8 of 8 (`$S/parity-treemap.ts`). Widths 390/768/1440: 0
+  wider than room, 0 overlaps, no problem; the audit clean 8/8 at each width, 4 texts under 4.5:1, all #2's
+  author's own `color:blue` on `fill:red` (2.15:1), which today draws the same.
+- Found on the way, not changed (shared; the lead's): `Diagram.Context.look` says the model's `look` is merged, but
+  `Pipeline.prepare` passes `options.look` alone, so rules a model carries are not drawn: flowchart's `classDef`
+  and `style` read into the model draw nothing (`classDef hot fill:#f96` with `class a hot` draws `nodes/a` in
+  surface). Treemap merges `model.look` itself in one line, to draw its classes as today does; the line goes when
+  the pipeline merges. And `Mermaid.write` writes an empty front matter (`---`, `{}`, `---`) when a grammar's
+  `writeFront` returns only undefined values, as flowchart's and treemap's do for a look all in `classDef` lines.
 - Writers of the tree view and Ishikawa say `lossy` for each id the text cannot carry (Mermaid's syntax for them has
   no ids, and the reader makes ids from words): `Mermaid.write`'s check re-reads for errors, not for the model.
 

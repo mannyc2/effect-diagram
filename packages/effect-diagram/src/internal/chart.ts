@@ -305,6 +305,21 @@ export const text = (id: string, box: Text.Box, font: Text.Font, at: At, t?: Tag
   paint: { fill: at.fill ?? "text" }
 })
 
+/**
+ * An arc as cubics of at most a quarter turn, appended to `out` (which ends at the arc's start). Angles in radians
+ * from twelve o'clock, clockwise.
+ */
+export const arc = (out: Array<number>, cx: number, cy: number, r: number, a0: number, a1: number): Array<number> => {
+  const n = Math.max(1, Math.ceil(Math.abs(a1 - a0) / (Math.PI / 2) - 1e-9))
+  for (let i = 0; i < n; i++) {
+    const [s, e] = [a0 + ((a1 - a0) * i) / n, a0 + ((a1 - a0) * (i + 1)) / n]
+    const k = (4 / 3) * Math.tan((e - s) / 4) * r
+    const [x0, y0, x3, y3] = [cx + Math.sin(s) * r, cy - Math.cos(s) * r, cx + Math.sin(e) * r, cy - Math.cos(e) * r]
+    out.push(x0 + k * Math.cos(s), y0 + k * Math.sin(s), x3 - k * Math.cos(e), y3 - k * Math.sin(e), x3, y3)
+  }
+  return out
+}
+
 /** An outline as a mark. */
 export const path = (
   id: string,

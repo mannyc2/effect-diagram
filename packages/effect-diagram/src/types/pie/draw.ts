@@ -32,18 +32,6 @@ const at = (cx: number, cy: number, r: number, a: number): [number, number] => [
   cy - Math.cos(a) * r
 ]
 
-/** An arc as cubics of at most a quarter turn, appended to `out` (which ends at the arc's start). */
-const arc = (out: Array<number>, cx: number, cy: number, r: number, a0: number, a1: number): Array<number> => {
-  const n = Math.max(1, Math.ceil(Math.abs(a1 - a0) / (Math.PI / 2) - 1e-9))
-  for (let i = 0; i < n; i++) {
-    const [s, e] = [a0 + ((a1 - a0) * i) / n, a0 + ((a1 - a0) * (i + 1)) / n]
-    const k = (4 / 3) * Math.tan((e - s) / 4) * r
-    const [[x0, y0], [x3, y3]] = [at(cx, cy, r, s), at(cx, cy, r, e)]
-    out.push(x0 + k * Math.cos(s), y0 + k * Math.sin(s), x3 - k * Math.cos(e), y3 - k * Math.sin(e), x3, y3)
-  }
-  return out
-}
-
 /** A wedge (or a ring's segment) as a closed outline. */
 export const wedge = (cx: number, cy: number, r: number, hole: number, from: number, to: number): Scene.Outline => {
   const out: Array<number> = hole > 0 ? at(cx, cy, r, from) : [cx, cy]
@@ -52,10 +40,10 @@ export const wedge = (cx: number, cy: number, r: number, hole: number, from: num
     out.push(px + (x - px) / 3, py + (y - py) / 3, px + ((x - px) * 2) / 3, py + ((y - py) * 2) / 3, x, y)
   }
   if (hole <= 0) lineTo(at(cx, cy, r, from))
-  arc(out, cx, cy, r, from, to)
+  Chart.arc(out, cx, cy, r, from, to)
   if (hole > 0) {
     lineTo(at(cx, cy, hole, to))
-    arc(out, cx, cy, hole, to, from)
+    Chart.arc(out, cx, cy, hole, to, from)
   }
   lineTo(hole > 0 ? at(cx, cy, r, from) : [cx, cy])
   return { points: out, closed: true }
@@ -352,7 +340,7 @@ export const drawing: Diagram.Drawing<Pie> = (model, context) => {
     const outline = wedge(sx, sy, rs, ring * r, s.from, to)
     marks.push({ _tag: "Path", id: s.part, role: "series", ...s.tags, outline, paint, label })
     if (ink.ratio(s.fill, "canvas") < 3) {
-      const rim = { points: arc(at(sx, sy, rs, s.from), sx, sy, rs, s.from, to), closed: false }
+      const rim = { points: Chart.arc(at(sx, sy, rs, s.from), sx, sy, rs, s.from, to), closed: false }
       const edge = { fill: "none", stroke: "edge", strokeWidth: m.stroke.border }
       marks.push(Chart.path(`${s.part}.rim`, "decoration", rim, edge, s.tags))
     }

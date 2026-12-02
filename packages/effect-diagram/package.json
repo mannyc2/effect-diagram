@@ -235,6 +235,26 @@
       "types": "./dist/types/sankey/model.d.ts",
       "default": "./dist/types/sankey/model.js"
     },
+    "./types/venn": {
+      "@effect-diagram/source": "./src/types/venn/index.ts",
+      "types": "./dist/types/venn/index.d.ts",
+      "default": "./dist/types/venn/index.js"
+    },
+    "./types/venn/draw": {
+      "@effect-diagram/source": "./src/types/venn/draw.ts",
+      "types": "./dist/types/venn/draw.d.ts",
+      "default": "./dist/types/venn/draw.js"
+    },
+    "./types/venn/mermaid": {
+      "@effect-diagram/source": "./src/types/venn/mermaid.ts",
+      "types": "./dist/types/venn/mermaid.d.ts",
+      "default": "./dist/types/venn/mermaid.js"
+    },
+    "./types/venn/model": {
+      "@effect-diagram/source": "./src/types/venn/model.ts",
+      "types": "./dist/types/venn/model.d.ts",
+      "default": "./dist/types/venn/model.js"
+    },
     "./fonts/geist": {
       "@effect-diagram/source": "./src/fonts/geist.ts",
       "types": "./dist/fonts/geist.d.ts",

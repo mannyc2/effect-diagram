@@ -1189,28 +1189,40 @@
     "basis": "family graphs: the largest spiked /draw entry among flowchart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/venn": {
+    "budget": 15200,
+    "kind": "measured",
+    "measured": 13736,
+    "from": "step 8e venn 13,736, by bun bench/gates/bytes.ts",
+    "headroom": 0.1,
     "file": "src/types/venn/index.ts",
-    "budget": 32300,
-    "kind": "estimated",
-    "basis": "family charts: the largest spiked index entry among pie, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+    "lowered": "2026-12-02, lane/8e-charts: the estimate's ceiling 32,300 falls to the measurement plus 10%, rounded up to 100 B"
    },
    "./types/venn/draw": {
+    "budget": 11400,
+    "kind": "measured",
+    "measured": 10320,
+    "from": "step 8e venn 10,320, by bun bench/gates/bytes.ts",
+    "headroom": 0.1,
     "file": "src/types/venn/draw.ts",
-    "budget": 28000,
-    "kind": "estimated",
-    "basis": "family charts: the largest spiked /draw entry among pie, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+    "lowered": "2026-12-02, lane/8e-charts: the estimate's ceiling 28,000 falls to the measurement plus 10%, rounded up to 100 B"
    },
    "./types/venn/mermaid": {
+    "budget": 26000,
+    "kind": "measured",
+    "measured": 23599,
+    "from": "step 8e venn 23,599, by bun bench/gates/bytes.ts",
+    "headroom": 0.1,
     "file": "src/types/venn/mermaid.ts",
-    "budget": 40900,
-    "kind": "estimated",
-    "basis": "family charts: the largest spiked /mermaid entry among pie, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+    "lowered": "2026-12-02, lane/8e-charts: the estimate's ceiling 40,900 falls to the measurement plus 10%, rounded up to 100 B"
    },
    "./types/venn/model": {
+    "budget": 2900,
+    "kind": "measured",
+    "measured": 2558,
+    "from": "step 8e venn 2,558, by bun bench/gates/bytes.ts",
+    "headroom": 0.1,
     "file": "src/types/venn/model.ts",
-    "budget": 18500,
-    "kind": "estimated",
-    "basis": "family charts: the largest spiked /model entry among pie, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+    "lowered": "2026-12-02, lane/8e-charts: the estimate's ceiling 18,500 falls to the measurement plus 10%, rounded up to 100 B"
    },
    "./types/wardley": {
     "file": "src/types/wardley/index.ts",

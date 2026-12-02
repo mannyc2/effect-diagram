@@ -479,14 +479,15 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
 
 ## Step 8e: Charts
 
-- The chart kit: internal/chart.ts (337 code lines: fonts and room, numbers, colours by contrast job, the rules a
+- The chart kit: internal/chart.ts (347 code lines: fonts and room, numbers, colours by contrast job, the rules a
   chart honours, marks, legends, the scene record), internal/chartText.ts (43: title, accTitle, accDescr, quoting,
   front matter) and internal/chartModel.ts (8: `range`, the models' number check; FRICTION.md). Lines by
-  `bun bench/gates/lines.ts`: pie 464 of 550 (model 30, draw 352, index 18, mermaid 64), xychart 1,085 of 1,020
+  `bun bench/gates/lines.ts`: pie 454 of 550 (model 30, draw 342, index 18, mermaid 64; its `arc` moved to the kit
+  for venn), xychart 1,085 of 1,020
   (+25%: 1,275; model 65, layout 512, draw 262, index 39, mermaid 207; its `warn` and `fitted` moved to the kit with
   radar), radar 472 of 780 (model 46, draw 230, index 41, mermaid 155), quadrantChart 424 of 750 (model 59, draw 214,
-  index 21, mermaid 130), sankey 642 of 1,390 (model 44, layout 179, draw 255, index 39, mermaid 125); the charts
-  family 3,087 of the present rows' 4,490.
+  index 21, mermaid 130), sankey 642 of 1,390 (model 44, layout 179, draw 255, index 39, mermaid 125), venn 841 of
+  1,500 (model 51, layout 246, draw 320, index 19, mermaid 205); the charts family 3,918 of the present rows' 5,990.
 - The scripts and outputs below are in the lane's scratch folder, `$S`:
   /private/tmp/claude-501/-Users-cjpher-Documents-effect-diagram/3ac98837-bea6-4086-bc6f-dac56a85d932/scratchpad/lane8e.
 - Pie: two forms, beside and below (`tight: false`); past eight slices the shares sit outside with leaders; Order,
@@ -623,6 +624,33 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   typeDraw (`--types sankey`, load 3.73-3.91): 0.240 ms (gate 0.30), warm 0.066. ab (load 3.91-5.60): early calls
   0.768, first call 1.184, warm 0.893; after pie's first draw (load 3.91-4.54) the first call is 0.566, so alone it
   is the core's first run, accepted at 1.25 through FRICTION.md.
+- Venn: sets (an id, a label, a size), overlaps (two or more sets, keyed `#i`), texts (an id, a label, the sets
+  they sit in) and style rules. Today's placer is ported plain in layout.ts: areas in proportion to the sizes (10 for
+  a set with none, 10/n² for an overlap of n), one to three sets exactly, more on a ring (a grid past 64) relaxed for
+  300 rounds; a region's outline is arcs from the kit's `arc` (moved there from pie). Words sit at their region's
+  roomiest point, as today (the smallest circle sampled on a 21-by-21 grid, then a walk uphill); the search now
+  takes square roots for `Math.hypot` and allocates nothing, which takes typeDraw from 0.607 to 0.420 ms with the
+  same drawings. One form (`circles`, `tight: false`): the largest circle's radius is 100 px, grown up to 1.6 times
+  for its words and shrunk to the room, to 220 px wide at the least. Styles: a set's `fill`, `fill-opacity` (0.2),
+  `stroke` and `stroke-width` (a circle and its outline as two marks), an overlap's (no fill unless styled), a
+  text's `color` and `font-weight`; a colour under 4.5:1 is said as `low-contrast` at its part. Left out and said as
+  `omitted`: an overlap of fewer than two sets, of a set not there, or stated again (the earlier); a text in no set
+  or in a region nothing states. Checks: `venn/empty`, `venn/size`, `venn/big` (an overlap larger than a set of it),
+  `venn/style` (a rule that names nothing), `venn/color`. CSV: a row per set. Nudge rules.
+- Venn, reading (`$S/law-venn.ts`, `$S/parity.ts`): as Mermaid's lexer reads a line, so `stroke-width:2px` is
+  `2 px`; a text indented under a set or union is in it, else its sets come first; a set or union stated twice keeps
+  the later statement where the first stood; `title "Team overlap"` keeps its quotes, as today. Writing puts texts
+  after the sets and unions, naming their sets, and refuses with `unsupported` a quote or line break in an id, label
+  or style and an overlap or text in fewer sets than Mermaid takes. Mermaid lets two texts share an id; the model
+  keys texts by id, so that is the core's `duplicate-id`. Parity: 8 of 8 read, read back equal, parts equal to
+  today's. Audit (load 5): 8 diagrams clean at 390, 768 and 1440, 0 lost words, 0 overlapping pairs in the four
+  faces; 1 text of 42 under 4.5:1 (3.27), #7's own `color`, which the drawing says as `low-contrast`. Sizes (built-in
+  metrics): 333-390 wide at 390, 365-549 past it. Bytes: ./types/venn 13,736 B (draw 10,320, mermaid 23,599, model
+  2,558), the estimated rows lowered 32,300 -> 15,200, 28,000 -> 11,400, 40,900 -> 26,000, 18,500 -> 2,900. typeDraw
+  (`--types venn`, load 6.2-6.5): 0.420 ms alone in its process, warm 0.191; after pie and xychart in one process
+  (load 5.0) 0.285-0.293, with pie at 0.258-0.274 against its quiet 0.127 (gate 0.30). ab (load 4.4-6.1, before the
+  search change): early calls 1.268, first call 1.260, warm 1.583, the first call 1.132 after pie's; the family's
+  ratios go to one FRICTION.md entry at the end, as the lead asked.
 - Bytes (`bun bench/gates/bytes.ts`, load 1.6): ./types/pie 13,455 of 26,500 (draw 10,167, mermaid 22,438, model
   2,453); ./types/xychart 20,160 of 32,300 (draw 16,180, mermaid 30,345, model 2,958); the draw-only pages, pie
   22,519 of 29,800 and xychart 28,401 of 35,100, each with Effect inside under 16,000 (+14,486, +14,527) and 0 Schema

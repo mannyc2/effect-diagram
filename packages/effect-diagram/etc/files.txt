@@ -136,6 +136,16 @@ dist/types/sankey/mermaid.d.ts
 dist/types/sankey/mermaid.js
 dist/types/sankey/model.d.ts
 dist/types/sankey/model.js
+dist/types/venn/draw.d.ts
+dist/types/venn/draw.js
+dist/types/venn/index.d.ts
+dist/types/venn/index.js
+dist/types/venn/layout.d.ts
+dist/types/venn/layout.js
+dist/types/venn/mermaid.d.ts
+dist/types/venn/mermaid.js
+dist/types/venn/model.d.ts
+dist/types/venn/model.js
 dist/types/xychart/draw.d.ts
 dist/types/xychart/draw.js
 dist/types/xychart/index.d.ts

@@ -215,6 +215,26 @@
       "types": "./dist/types/quadrant/model.d.ts",
       "default": "./dist/types/quadrant/model.js"
     },
+    "./types/sankey": {
+      "@effect-diagram/source": "./src/types/sankey/index.ts",
+      "types": "./dist/types/sankey/index.d.ts",
+      "default": "./dist/types/sankey/index.js"
+    },
+    "./types/sankey/draw": {
+      "@effect-diagram/source": "./src/types/sankey/draw.ts",
+      "types": "./dist/types/sankey/draw.d.ts",
+      "default": "./dist/types/sankey/draw.js"
+    },
+    "./types/sankey/mermaid": {
+      "@effect-diagram/source": "./src/types/sankey/mermaid.ts",
+      "types": "./dist/types/sankey/mermaid.d.ts",
+      "default": "./dist/types/sankey/mermaid.js"
+    },
+    "./types/sankey/model": {
+      "@effect-diagram/source": "./src/types/sankey/model.ts",
+      "types": "./dist/types/sankey/model.d.ts",
+      "default": "./dist/types/sankey/model.js"
+    },
     "./fonts/geist": {
       "@effect-diagram/source": "./src/fonts/geist.ts",
       "types": "./dist/fonts/geist.d.ts",

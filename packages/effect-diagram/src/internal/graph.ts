@@ -775,6 +775,7 @@ const frame = (p: Prep, at: Placed, c: Canvas): Scene.Scene => {
     ? all
     : [...Scenes.translate({ ...Scenes.empty(0, 0), marks: all }, { x: dx, y: dy }).marks]
   if (title !== undefined) {
+    width = Math.max(width, title.width + 2 * margin)
     out.unshift({
       ...textAt("title", "", title, titleFont, margin, margin),
       role: "title",

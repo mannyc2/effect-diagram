@@ -4,7 +4,8 @@
  * a measure reports `unsupported` with the missing entries as its reason; a lane whose modules land makes its rows
  * run with no change here. What each measure calls:
  *   layout      BUDGETS `time`: the graph fixture sized with Text.measure (labels at 14 px, group padding), then
- *               Kernel.runSync(Layout.layered.run(graph, spacing)), all inside the timed call
+ *               Kernel.runSync(Layout.layered.run(graph, spacing)), all inside the timed call; until Text.measure
+ *               exists (step 3), the testing entry's fixed measure (words wrapped at 8 px per em) sizes the labels
  *   typeDraw    public entries only: Mermaid.read([codec]) (read and check), Diagram.drawSync(codec.diagram), Svg.write
  *   firstDraw   the same, in a fresh process
  *   firstBoard  Board.make on the flowchart fixture, then Effect UI's server render of BoardView (effect-diagram/ui)
@@ -151,7 +152,7 @@ const probe: Probe = {
   name: "rewrite",
   notes: {
     layout:
-      "Text.measure for every label, the Layout.Graph built, then Kernel.runSync(Layout.layered.run(graph, spacing)), inside the timed call",
+      "Text.measure for every label (Testing.fixedMeasure until Text.measure exists), the Layout.Graph built, then Kernel.runSync(Layout.layered.run(graph, spacing)), inside the timed call",
     typeDraw: "Mermaid.read([codec]) + Diagram.drawSync(codec.diagram) + Svg.write, public entries only",
     firstDraw:
       "imports effect-diagram/Mermaid, /Diagram, /Svg and /types/flowchart/mermaid, then reads, draws and writes the flowchart fixture",
@@ -162,14 +163,19 @@ const probe: Probe = {
   },
 
   layout: async (ctx) => {
-    needs(ctx, "./Layout", "./Kernel", "./Text")
+    needs(ctx, "./Layout", "./Kernel")
     const Layout = await import(ctx.entry("./Layout"))
     const Kernel = await import(ctx.entry("./Kernel"))
-    const Text = await import(ctx.entry("./Text"))
+    const Text = ctx.has("./Text") ? await import(ctx.entry("./Text")) : {}
+    let measure = Text.measure
+    if (typeof measure !== "function") {
+      needs(ctx, "./testing")
+      measure = (await import(ctx.entry("./testing"))).fixedMeasure()
+    }
     return (graph: Graph) => () => {
-      const box = (text: string) => Text.measure({ text, font: LABEL, maxWidth: 200 })
+      const box = (text: string) => measure({ text, font: LABEL, maxWidth: 200 })
       const sized = {
-        direction: "down",
+        direction: "TB",
         nodes: graph.nodes.map((n) => {
           const b = box(n.label)
           return {

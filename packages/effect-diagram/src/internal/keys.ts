@@ -29,19 +29,8 @@ export const isJson = (u: unknown): u is Schema.Json => {
   return isRec(u) && Object.values(u).every((v) => v === undefined || isJson(v))
 }
 
-/**
- * A value for a patch, as JSON text would carry it: an object's undefined values dropped, a number that is not
- * finite as null, nothing as null, anything else as its text (a bigint literal).
- */
-export const toJson = (u: unknown): Schema.Json => {
-  if (u === null || typeof u === "string" || typeof u === "boolean") return u
-  if (typeof u === "number") return Number.isFinite(u) ? u : null
-  if (Array.isArray(u)) return u.map(toJson)
-  if (isRec(u)) {
-    return Object.fromEntries(Object.entries(u).flatMap(([k, v]) => (v === undefined ? [] : [[k, toJson(v)]])))
-  }
-  return u === undefined ? null : String(u)
-}
+/** A value for a patch: itself when it is JSON, null for nothing, else its text (a bigint literal). */
+export const toJson = (u: unknown): Schema.Json => (isJson(u) ? u : u === undefined ? null : String(u))
 
 const cache = /*#__PURE__*/ new WeakMap<Part.Catalog, ReadonlyArray<Coll>>()
 

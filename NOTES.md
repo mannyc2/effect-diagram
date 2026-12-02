@@ -396,7 +396,7 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   `_` dropped). Two differences from today's reader, on purpose: a group's id drops a markdown title's markers
   (`subgraph **Two**` is id `Two`, label `**Two**`; #102, the one reader difference in s0 RESULTS 6.1), and a link
   stays as written (today's adds a `/`: #103, #104). By `bun $S/parity.ts $S` from packages/effect-diagram: read 116
-  of 116, read back equal 116, parts equal to today's 113, the three above.
+  of 116, read back equal 116, parts equal to today's 113, the three above (the same after the merge).
 - Curves: front matter `config.flowchart.curve` and `linkStyle default interpolate` set `layout.routes`. No engine
   reads `routes`; the kit restyles each route (straight segments between its joints, or right angles).
 - The writer puts in the text what Mermaid reads (direction, subgraph directions, classes, styles, links) and in
@@ -427,27 +427,33 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   (`Look.override`'s optional fields; FRICTION, `./Patch`).
 - Width, by `bun $S/draw-all.ts <out> 390,768,1440` through `Diagram.draw` under `Text.layerBuiltin`: 348
   drawings, none wider than its room; problems besides `lossy` and `wrapped`: `form-changed` 6 and `unhonored` 1
-  (#114 at 390: the rail engine does not honour a `Group` rule).
+  (#114 at 390: the rail engine does not honour a `Group` rule). After merging rewrite at 30c7c013 the 348 SVGs are
+  byte for byte the ones before, with the same problems.
 - r11's render audit (`bun bench/audit/audit.ts --out <dir> --corpus flowchart`, and `--inputs` with the two real
   texts; at d83ad0c7): clean at 390 for 115 of 116 (the miss loses the words "fa:fa-camera-" and "retro" to a
   hyphen break), 116 at 768 and 1440; 0 text under 4.5:1 and 0 lines under 3:1 in light, dark, a light page on a
   dark OS and the auto schemes; Verdana, Arial, system-ui and Times: 0 overflowing labels, 0 overlapping pairs;
-  Geist: 0 overflow, overlap or clipping.
+  Geist: 0 overflow, overlap or clipping. Run again after the merge (load 2.25-4.45): the same results for both
+  runs, apart from load and duration.
 - Speed: early calls were mostly flattening every mark for bounds and lint. A box-shaped mark now gives its bounds
   without flattening, flatten and boxOf allocate nothing per point, the drawing paints from the margin (the frame
   shifts marks only when one lies past it), markers parse once per path, and the lint asks a rectangle whether it
   covers a point by its box. Same SVG for all 348 drawings at each step.
-- Timing at eed78569 through the probe as it stands (drawSync), `bun bench/measure.ts --worktree . --probe
-  bench/probes/rewrite.ts --only typeDraw,firstDraw,hot --types flowchart` (load 1.68-2.17): typeDraw 0.537 ms
-  (gate 0.66), warm 0.223; firstDraw 45.2 ms on bun and 114.4 on node; hot check 0.515 and 0.619, draw 3.822 and
-  4.992, paint 1.628 and 2.465, textWraps 1.819 and 3.187, parse 2.554 and 3.422 (bun and node), all under their
-  targets, which can fall to these plus 10%. `ab` against pinned main (`bun bench/ab.ts --rounds 5 --only
-  typeDraw,firstDraw,layout --types flowchart`, load 3.46-3.93): every pair under 1; typeDraw early 0.806, first
-  call 0.730, warm 0.883; firstDraw 0.511 (bun) and 0.258 (node).
-- Through `Diagram.draw` (U-effect-only), interleaved against drawSync with the text metrics built once outside the
-  timing (6 pairs, load 2.34-2.52): early calls +4.3% (0.603 against 0.579 ms), warm +4.7% (0.239 against 0.228);
-  a fresh process's first drawing, net of an empty one and building the layer inside, 45.5 against 43.7 ms (12
-  runs). The probe's rows move to `Diagram.draw` with the effect-only lane; re-measure after that merge.
+- Timing after the merge, through the probe on `Diagram.draw` (services built once outside the timing; firstDraw's
+  fresh process builds the layer), at 06adaf41: `bun bench/measure.ts --worktree . --probe bench/probes/rewrite.ts
+  --out <file> --only typeDraw,firstDraw,hot --types flowchart` (load 1.79-1.82): typeDraw 0.586 ms (gate 0.66),
+  warm 0.234; firstDraw 57.4 ms on bun (gate 90) and 146.2 on node (gate 250); hot check 0.479 and 0.543, draw 4.668
+  and 6.941, paint 1.651 and 2.422, textWraps 1.698 and 3.269, parse 2.591 and 3.445 (bun and node), all under their
+  targets. Through drawSync at eed78569 (load 1.68-2.17): typeDraw 0.537, warm 0.223, firstDraw 45.2 and 114.4, hot
+  draw 3.822 and 4.992. The hot targets stand: their rule lowers each to its measurement plus 10%, but the probe
+  covers flowchart alone, and the later types add to the corpus it draws.
+- `ab` against pinned main after the merge (`bun bench/ab.ts --rounds 5 --only typeDraw,firstDraw,layout --types
+  flowchart`, load 1.55-2.50): every pair under its limit; typeDraw early 0.891, first call 0.753, warm 0.929 (0.238
+  against 0.257 ms); firstDraw 0.655 on bun (59.8 against 91.3 ms) and 0.331 on node; layered layout at 8, 20, 50,
+  100 and 200 nodes 0.645, 0.554, 0.375, 0.282 and 0.454. Through drawSync before the merge (load 3.46-3.93):
+  typeDraw early 0.806, first call 0.730, warm 0.883; firstDraw 0.511 and 0.258.
+- `Diagram.draw` against drawSync before the merge, interleaved, with the text metrics built once outside the timing
+  (6 pairs, load 2.34-2.52): early calls +4.3% (0.603 against 0.579 ms), warm +4.7% (0.239 against 0.228).
 - Bytes (`bun bench/gates/bytes.ts` after merging rewrite at 30c7c013, load 1.52): ./types/flowchart 33,896 of
   63,200, /draw 29,999 of 50,400, /mermaid 48,059 of 52,700 and /model 3,131 of 18,500 (the last two rows added as
   estimated, from the family rule; research/tools/budgets.py has no rows for a type's /mermaid and /model entries

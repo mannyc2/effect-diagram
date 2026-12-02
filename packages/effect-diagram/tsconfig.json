@@ -1,0 +1,5 @@
+{
+  // The library's source: no platform types (the bins hold the platform code).
+  "extends": "../../tsconfig.base.json",
+  "include": ["src"]
+}

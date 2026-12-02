@@ -1,0 +1,6 @@
+{
+  // The tests import the package by its name; the source condition resolves each entry to its TypeScript file.
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": { "types": ["node"] },
+  "include": ["."]
+}

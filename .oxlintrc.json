@@ -1,0 +1,98 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  // Plain oxlint keeps the non-Effect rules; Effect's rules run inside the type check (tsconfig.base.json).
+  "plugins": ["typescript"],
+  "categories": {
+    "correctness": "error"
+  },
+  "ignorePatterns": [
+    "**/dist/**",
+    "packages/effect-diagram/test/corpus/**",
+    "bench/fixtures/**",
+    "bench/audit/harness.js"
+  ],
+  "rules": {
+    "no-throw-literal": "error",
+    "no-unused-vars": [
+      "error",
+      {
+        "argsIgnorePattern": "^_",
+        "varsIgnorePattern": "^_",
+        "caughtErrorsIgnorePattern": "^_",
+        "destructuredArrayIgnorePattern": "^_"
+      }
+    ],
+    "typescript/ban-ts-comment": "error",
+    // Deep imports only: the effect barrel is 88% of the root import time and hides unstable modules.
+    "no-restricted-imports": [
+      "error",
+      {
+        "paths": [{ "name": "effect", "message": "Import Effect by subpath (effect/Schema), never the effect barrel." }]
+      }
+    ]
+  },
+  "overrides": [
+    {
+      // The library: no platform code (the bins hold it), no Effect UI outside effect-diagram-ui.
+      "files": ["packages/effect-diagram/src/**"],
+      "rules": {
+        "max-lines-per-function": ["error", { "max": 200 }],
+        "typescript/consistent-type-assertions": ["error", { "assertionStyle": "never" }],
+        "typescript/no-explicit-any": "error",
+        "typescript/no-non-null-assertion": "error",
+        "no-restricted-globals": [
+          "error",
+          { "name": "fetch", "message": "Platform code lives in packages/effect-diagram/bin." },
+          { "name": "process", "message": "Platform code lives in packages/effect-diagram/bin." },
+          { "name": "Bun", "message": "Platform code lives in packages/effect-diagram/bin." }
+        ],
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              { "name": "effect", "message": "Import Effect by subpath (effect/Schema), never the effect barrel." },
+              { "name": "bun", "message": "Platform code lives in packages/effect-diagram/bin." }
+            ],
+            "patterns": [
+              {
+                "group": ["node:*", "bun:*", "@effect/platform-*"],
+                "message": "Platform code lives in packages/effect-diagram/bin."
+              },
+              {
+                "group": ["@effect/ui", "@effect/ui/*", "effect/ui", "effect/ui/*"],
+                "message": "Effect UI belongs to effect-diagram-ui."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/effect-diagram-ui/src/**"],
+      "rules": {
+        "typescript/no-explicit-any": "error",
+        "typescript/no-non-null-assertion": "error",
+        "no-restricted-globals": [
+          "error",
+          { "name": "process", "message": "Platform code lives in packages/effect-diagram/bin." },
+          { "name": "Bun", "message": "Platform code lives in packages/effect-diagram/bin." }
+        ],
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              { "name": "effect", "message": "Import Effect by subpath (effect/Schema), never the effect barrel." },
+              { "name": "bun", "message": "Platform code lives in packages/effect-diagram/bin." }
+            ],
+            "patterns": [
+              {
+                "group": ["node:*", "bun:*", "@effect/platform-*"],
+                "message": "Platform code lives in packages/effect-diagram/bin."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

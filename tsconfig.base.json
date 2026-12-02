@@ -1,0 +1,138 @@
+{
+  // The compiler options and the Effect language service's severity map, shared by every project of the workspace.
+  // `effect-tsgo patch` (the root `prepare` script) patches tsc so these diagnostics run inside the type check.
+  "$schema": "./node_modules/@effect/tsgo/schema.json",
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "preserve",
+    "moduleResolution": "bundler",
+    "moduleDetection": "force",
+    "customConditions": ["@effect-diagram/source"],
+    "lib": ["ES2023", "DOM"],
+    "types": [],
+    "strict": true,
+    "exactOptionalPropertyTypes": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "verbatimModuleSyntax": true,
+    "erasableSyntaxOnly": true,
+    "allowImportingTsExtensions": true,
+    "skipLibCheck": true,
+    "noErrorTruncation": true,
+    "noEmit": true,
+    "plugins": [
+      {
+        "name": "@effect/language-service",
+        "namespaceImportPackages": ["effect"],
+        "includeSuggestionsInTsc": false,
+        "ignoreEffectWarningsInTscExitCode": false,
+        "ignoreEffectErrorsInTscExitCode": false,
+        // tsgo's defaults (13 errors, 20 warnings; a warning fails the check), with 30 rules raised to error.
+        "diagnosticSeverity": {
+          // The user's ruling: unstable modules may be used.
+          "unstableApiUsage": "off",
+          // Experimental is Later: an experimental import needs an allow entry with its reason (overrides below).
+          "experimentalApiUsage": "error",
+          "schemaClassMissingBrand": "error",
+          "anyUnknownInErrorContext": "error",
+          "unsafeEffectTypeAssertion": "error",
+          "extendsNativeError": "error",
+          "effectTryWithoutCatch": "error",
+          "instanceOfSchema": "error",
+          "newPromise": "error",
+          "asyncFunction": "error",
+          "nodeBuiltinImport": "error",
+          "processEnv": "error",
+          "processEnvInEffect": "error",
+          "globalDate": "error",
+          "globalDateInEffect": "error",
+          "globalRandom": "error",
+          "globalRandomInEffect": "error",
+          "globalTimers": "error",
+          "globalTimersInEffect": "error",
+          "globalConsole": "error",
+          "globalConsoleInEffect": "error",
+          "globalFetch": "error",
+          "globalFetchInEffect": "error",
+          "cryptoRandomUUID": "error",
+          "cryptoRandomUUIDInEffect": "error",
+          "missingConcurrencyOption": "error",
+          "preferSchemaTaggedError": "error",
+          "strictEffectProvide": "error",
+          "effectFnOpportunity": "error",
+          "globalJson": "error",
+          "floatingEffectInVitest": "error"
+        },
+        "overrides": [
+          {
+            // Public modules: an export that exposes a less stable type carries the tag itself.
+            "include": ["**/effect-diagram/src/**/*.ts", "**/effect-diagram-ui/src/**/*.ts"],
+            "exclude": ["**/src/internal/**/*", "**/src/index.ts"],
+            "options": { "diagnosticSeverity": { "apiStabilityLeak": "error" } }
+          },
+          {
+            // The core: effect/TextDiff behind Patch.diff matches list elements by id (14.4 operations against 92.0
+            // by position on 60-node lists, measured in research). The unstable modules the declared API imports.
+            "include": ["**/effect-diagram/src/**/*.ts"],
+            "options": {
+              "allowedExperimentalApis": ["effect/TextDiff"],
+              "allowedUnstableApis": [
+                "effect/Graph",
+                "effect/Arbitrary",
+                "effect/FileSystem",
+                "effect/Path",
+                "effect/Terminal",
+                "effect/encoding",
+                "effect/cli",
+                "effect/rpc",
+                "effect/ai"
+              ]
+            }
+          },
+          {
+            // Effect UI is experimental until it ships; only effect-diagram-ui may import it.
+            "include": ["**/effect-diagram-ui/src/**/*.ts"],
+            "options": { "allowedExperimentalApis": ["@effect/ui", "effect/ui"] }
+          },
+          {
+            // The bins are the only platform code: they provide layers and read the process.
+            "include": ["**/effect-diagram/bin/**/*.ts"],
+            "options": {
+              "allowedUnstableApis": ["effect", "@effect/platform-bun"],
+              "diagnosticSeverity": {
+                "strictEffectProvide": "off",
+                "nodeBuiltinImport": "off",
+                "processEnv": "off",
+                "globalConsole": "off"
+              }
+            }
+          },
+          {
+            // Tests, the gates and the yardstick are not the library: they read files, time things and print.
+            "include": ["**/test/**/*.ts", "**/bench/**/*.ts", "**/vitest.config.ts"],
+            "options": {
+              "diagnosticSeverity": {
+                "nodeBuiltinImport": "off",
+                "processEnv": "off",
+                "globalConsole": "off",
+                "globalDate": "off",
+                "globalTimers": "off",
+                "globalRandom": "off",
+                "globalFetch": "off",
+                "globalJson": "off",
+                "asyncFunction": "off",
+                "newPromise": "off",
+                "cryptoRandomUUID": "off",
+                "effectFnOpportunity": "off",
+                "strictEffectProvide": "off"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

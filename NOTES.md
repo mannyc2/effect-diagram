@@ -462,7 +462,9 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   Effect inside +45,814. Risen through FRICTION: ./Patch to 6,900 (6,833), and effectBundledFromMermaid to 45,900,
   of which 39,397 through drawSync before the ruling (step 6's Mermaid core and `Diagram.fields`) and the rest
   `Diagram.draw`'s runtime (U-effect-only). Against rewrite at 30c7c013, step 7 adds 175 B to ./Scene, 45 to
-  ./Patch, 8 to ./Mermaid and 622 to the barrel (lines under their FRICTION entries).
+  ./Patch, 8 to ./Mermaid and 622 to the barrel (lines under their FRICTION entries), and 366 to every draw-only
+  page: the toy page is 34,484 of 36,800 against 34,118, of which the look's seven new outlines are 287 and
+  scene.ts's box path 79 (each put back to rewrite's in a scratch copy, the same command; `Diagram.fields` 0).
 - `bun run ready` after the merge, at 06adaf41 (load 1.05-1.42): ok in 16.5 s (types 2.1, lint 0.1, tests 2.5, laws
   1.2, gone 0.3, lines 2.7, bytes 0.1, pure 0.1, api 6.5, packed 1.0). Before it, ready failed on bytes alone and
   `bun bench/plant.ts` ran from a throwaway branch with those rows green (8387a380, deleted, never merged): 17 of 17.

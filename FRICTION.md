@@ -881,6 +881,7 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   --types mindmap,treeView,ishikawa,treemap` at 113b600e (the merge), load 8.0-8.3: mindmap warm 3.810, early
   3.785, first 2.280; ishikawa warm 2.165, early 1.118, first 1.467; treemap warm 1.416, early 0.816, first 0.725;
   treeView warm 1.219, early 0.816, first 0.569.
+
 ## 2026-12-02: internal/check.ts, a reference names an id, not a key by place (bytes . +27)
 
 - Step and commit: 8c; the commit that adds this entry (internal/check.ts, 3 lines)
@@ -963,3 +964,13 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   kanban's pages will be as small; a page past 44,000 brings its own line.
 - Smaller changes tried: none that change what Effect is bundled; the page imports what gitGraph's imports.
 - Win it back: as the entry that raised it to 45,900 says: encoding/Yaml on every from-Mermaid page.
+
+## 2026-12-02: bytes ., 85,000 -> 85,100
+
+- Step and commit: 8c, the commit that adds this entry, after merging step 8c into rewrite with step 8d in it
+- Measurement: 85,002 B gzip, by `bun bench/gates/bytes.ts` at d4e73659 (the merge), against 84,950 with step 8d
+  alone (its entry above) and 83,590 with step 8c alone; rounded up to 100 B
+- Cause: the two steps' additions together: `Layout.tree` (step 8d, 1,388 B here) and check.ts's references by id
+  and time.ts's exports (step 8c, 28 B by its entries above); each step fitted under 85,000 alone.
+- Smaller changes tried: none; the barrel has no code of its own.
+- Win it back: the core speed lane's work on the shared stages, or the tree engine's elbow helper (step 8d's entry).

@@ -5,7 +5,7 @@
 import * as fs from "node:fs"
 import * as path from "node:path"
 
-export const ROOT = path.resolve(import.meta.dir, "../..")
+export const ROOT = path.resolve(import.meta.dirname, "../..")
 export const SOURCE = "@effect-diagram/source"
 
 export interface Package {

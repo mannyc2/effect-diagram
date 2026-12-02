@@ -1,0 +1,38 @@
+{
+  "note": "Paths today's main (9fed63dc) had and step 1 removed. bench/test/gone.test.ts fails if any comes back: a folder by any file under it, a file by name. test/corpus lives on at packages/effect-diagram/test/corpus, the fonts at packages/effect-diagram/fonts.",
+  "base": "9fed63dc",
+  "removed": 705,
+  "dirs": [
+    "src",
+    "test",
+    "examples",
+    "scripts",
+    "docs",
+    "lint",
+    "fonts",
+    "bench/ui",
+    "bench/corpus"
+  ],
+  "files": [
+    ".oxlintrc.effect.json",
+    ".oxlintrc.imports.json",
+    "HISTORY.md",
+    "MAP.md",
+    "bench/bytes.ts",
+    "bench/chunks.ts",
+    "bench/compare-layered.md",
+    "bench/compare-layered.ts",
+    "bench/drag.ts",
+    "bench/fixtures/data-lazy.ts",
+    "bench/fixtures/layered-page.ts",
+    "bench/fixtures/mermaid-lazy.ts",
+    "bench/frames.ts",
+    "bench/graphs.ts",
+    "bench/heap.ts",
+    "bench/make50.ts",
+    "bench/mermaid.ts",
+    "bench/near.ts",
+    "bench/run.ts",
+    "tsconfig.build.json"
+  ]
+}

@@ -4,7 +4,7 @@
  */
 import * as path from "node:path"
 
-const ROOT = path.resolve(import.meta.dir, "../..")
+const ROOT = path.resolve(import.meta.dirname, "../..")
 
 // The checker's types are not worth carrying here: the gates use a handful of its functions.
 // oxlint-disable-next-line typescript/no-explicit-any

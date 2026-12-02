@@ -525,3 +525,15 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   pack rows: each label has the room's width above its own bar.
 - L-ticks: gantt's ticks pass through `Scale.ticks` and `Scale.thin`, so a coarser step and an authored tick that
   drops are `thinned-ticks` at severity info (the authored ones at `/tickInterval`); no tick label is cut.
+- GitGraph (587 of its 620 row): every law, the corpus law 35 of 35, and the same graph as today's reader on 34 of
+  35 (`parity-git.ts`: lanes in order, each commit's branch, id, message, kind, tags and parents, from today's
+  `resolve`). #14 differs by intent: a commit id written twice (`Boston`) is a second commit with the same label
+  (`id: Boston-2, label: Boston`), where Mermaid's map, and so today's reader, keeps only the later one; a merge
+  or cherry-pick by that id names the later, as in Mermaid. The model is flat: `branches` (each starts `from` a
+  branch after its first `at` commits, `at` written only where it is not the default) and `commits` in order (a
+  merge names the branch it takes in, a cherry-pick the commit it copies). A checkout of a name no branch has is
+  the main branch under `mainBranchName`, which front matter gives only after the lines are read. `rotateCommitLabel:
+  true` is lossy (labels are drawn level). A commit with no id has no label, where Mermaid draws a random hash.
+  The narrow form is a rail, as `git log --graph` prints it: a row per commit, branch names at their tips, and
+  `parallelCommits` shares columns in the wide form only.
+- The kit gained `titles`: Mermaid's `title`, `accTitle` and `accDescr` lines, for the order types still to come.

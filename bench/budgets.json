@@ -689,26 +689,38 @@
    },
    "./types/gitgraph": {
     "file": "src/types/gitgraph/index.ts",
-    "budget": 40500,
-    "kind": "estimated",
+    "budget": 11000,
+    "kind": "measured",
+    "measured": 9994,
+    "from": "step 8c 9,994 (bun bench/gates/bytes.ts): the lower of the ceiling (40,500) and the measurement plus 10%",
+    "headroom": 0.1,
     "basis": "family order: the largest spiked index entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/gitgraph/draw": {
     "file": "src/types/gitgraph/draw.ts",
-    "budget": 38300,
-    "kind": "estimated",
+    "budget": 7300,
+    "kind": "measured",
+    "measured": 6564,
+    "from": "step 8c 6,564 (bun bench/gates/bytes.ts): the lower of the ceiling (38,300) and the measurement plus 10%",
+    "headroom": 0.1,
     "basis": "family order: the largest spiked /draw entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/gitgraph/mermaid": {
     "file": "src/types/gitgraph/mermaid.ts",
-    "budget": 52700,
-    "kind": "estimated",
+    "budget": 22800,
+    "kind": "measured",
+    "measured": 20649,
+    "from": "step 8c 20,649 (bun bench/gates/bytes.ts): the lower of the ceiling (52,700) and the measurement plus 10%",
+    "headroom": 0.1,
     "basis": "family order: the largest spiked /mermaid entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/gitgraph/model": {
     "file": "src/types/gitgraph/model.ts",
-    "budget": 18300,
-    "kind": "estimated",
+    "budget": 3200,
+    "kind": "measured",
+    "measured": 2837,
+    "from": "step 8c 2,837 (bun bench/gates/bytes.ts): the lower of the ceiling (18,300) and the measurement plus 10%",
+    "headroom": 0.1,
     "basis": "family order: the largest spiked /model entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/info": {
@@ -1270,6 +1282,22 @@
     "from": "s3-gantt 45,528",
     "headroom": 0.1,
     "fixture": "bench/fixtures/gantt-mermaid.ts"
+   },
+   "gitgraph page, draw only": {
+    "budget": 23300,
+    "kind": "measured",
+    "measured": 21171,
+    "from": "step 8c 21,171 (bun bench/gates/bytes.ts)",
+    "headroom": 0.1,
+    "fixture": "bench/fixtures/gitgraph-draw.ts"
+   },
+   "gitgraph page, from Mermaid": {
+    "budget": 38900,
+    "kind": "measured",
+    "measured": 35345,
+    "from": "step 8c 35,345 (bun bench/gates/bytes.ts)",
+    "headroom": 0.1,
+    "fixture": "bench/fixtures/gitgraph-mermaid.ts"
    },
    "morph page, bars to pie": {
     "budget": 42500,

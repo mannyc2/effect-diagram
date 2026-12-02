@@ -110,6 +110,16 @@ dist/types/gantt/model.d.ts
 dist/types/gantt/model.js
 dist/types/gantt/plan.d.ts
 dist/types/gantt/plan.js
+dist/types/gitgraph/draw.d.ts
+dist/types/gitgraph/draw.js
+dist/types/gitgraph/index.d.ts
+dist/types/gitgraph/index.js
+dist/types/gitgraph/mermaid.d.ts
+dist/types/gitgraph/mermaid.js
+dist/types/gitgraph/model.d.ts
+dist/types/gitgraph/model.js
+dist/types/gitgraph/plan.d.ts
+dist/types/gitgraph/plan.js
 dist/types/sequence/check.d.ts
 dist/types/sequence/check.js
 dist/types/sequence/draw.d.ts

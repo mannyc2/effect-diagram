@@ -3,6 +3,8 @@
   "bench/fixtures/flowchart-mermaid.ts": "f6fd5f5581198c47",
   "bench/fixtures/gantt-draw.ts": "ae13205584d2af10",
   "bench/fixtures/gantt-mermaid.ts": "6e280eddc42e7b99",
+  "bench/fixtures/gitgraph-draw.ts": "8b6fb502632e517c",
+  "bench/fixtures/gitgraph-mermaid.ts": "9f958832f3a98683",
   "bench/fixtures/sequence-draw.ts": "69b51373592360f7",
   "bench/fixtures/sequence-mermaid.ts": "f7be4fc7e9a55413",
   "bench/fixtures/toy-draw.ts": "c557234456705ad4",

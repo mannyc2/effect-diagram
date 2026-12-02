@@ -6,6 +6,7 @@
  *
  * @since 1.0.0
  */
+import type * as Grammar from "../Grammar.ts"
 import type * as Layout from "../Layout.ts"
 import type * as Look from "../Look.ts"
 import type * as Problem from "../Problem.ts"
@@ -218,6 +219,32 @@ export const solve = (
     ]
   }
 }
+
+/**
+ * Mermaid's `title`, `accTitle` and `accDescr` lines, read only: writers put both in front matter. `accTitle` stands
+ * in for a missing title; `accDescr` takes the rest of its line or a `{ ... }` block.
+ */
+export const titles = <
+  M extends { readonly title?: string | undefined; readonly description?: string | undefined }
+>(): ReadonlyArray<Grammar.Pattern<M>> => [{
+  pattern: "{kw}{text:Rest}",
+  slots: { kw: { _tag: "Word", of: ["title", "accTitle"] } },
+  read: (m, v, cx) => {
+    if (v["kw"] === "title" || m.title === undefined) {
+      return { ...m, title: String(v["text"] ?? "").trim().replace(/^:\s*/, "") }
+    }
+    cx.report(problem("lossy", "info", "", "accTitle is kept only when there is no title"))
+    return m
+  }
+}, {
+  pattern: "accDescr{text:Rest}",
+  slots: {},
+  read: (m, v) => {
+    const t = String(v["text"] ?? "").trim()
+    const block = /^\{([\s\S]*)\}$/.exec(t)?.[1]?.split("\n").map((l) => l.trim()).filter((l) => l !== "")
+    return { ...m, description: block?.join("\n") ?? t.replace(/^:\s*/, "") }
+  }
+}]
 
 /** The scene a drawing returns: the pipeline fits, repaints and lints it. */
 export const scene = (

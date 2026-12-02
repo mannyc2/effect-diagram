@@ -1,0 +1,240 @@
+/**
+ * GitGraph, the plain drawing and its forms. Type-only imports of the model: no Schema here.
+ *
+ * Lanes and times are tracks: one line per branch and one per commit (per distance from the root with
+ * `parallelCommits`), solved by `Track.solve` with the author's rules as written (targets named by branch and
+ * commit ids or selectors), so `Order` sorts lanes, `Gap` and `Size` widen them and `Nudge` moves them; the rest
+ * come back `unhonored`. A commit is a dot on its lane with its label and tags beside it as items, so lanes and
+ * times sit as far apart as their words need.
+ *
+ * Forms, widest first; each fills only what the author left unset:
+ * - `wide` (`direction: LR`): lanes across and time to the right, branch names at the left, labels under the dots
+ *   and tags over them, as Mermaid draws it.
+ * - `narrow` (`direction: TB`, or `BT` newest first), gitGraph's rail: lanes down and a row per commit, each row's
+ *   branch names (at each branch's tip), tags and label in a column at the right, as `git log --graph` prints it.
+ *
+ * A dot takes its lane's categorical colour: a merge is a ring, a reversal a ring crossed, a highlight a square.
+ * Lines run behind in the edge colour; labels sit on halos, so lines stop short of their words.
+ *
+ * @since 1.0.0
+ */
+import type * as Diagram from "../../Diagram.ts"
+import type * as Fit from "../../Fit.ts"
+import * as K from "../../internal/order.ts"
+import * as Run from "../../internal/run.ts"
+import type * as Layout from "../../Layout.ts"
+import type * as Scene from "../../Scene.ts"
+import type * as Text from "../../Text.ts"
+import type * as Track from "../../Track.ts"
+import type { Commit, GitGraph } from "./model.ts"
+import { lint, plan } from "./plan.ts"
+
+type Chip = { readonly m: K.Measured; readonly part: string; readonly name: boolean }
+
+const textOf = (c: Commit) => [c.label ?? c.id, c.message].filter((t) => t !== undefined && t !== "").join(" ")
+const tagsOf = (c: Commit) =>
+  c.tags ??
+    (c.pick === undefined ? [] : [`cherry-pick:${c.pick}${c.parent === undefined ? "" : `|parent:${c.parent}`}`])
+
+/** A line from parent to child: along the parent's lane into a merge, else across at the parent's time (a branch, a pick). */
+const link = ([px, py]: readonly [number, number], [cx, cy]: readonly [number, number], alongX: boolean, R: number) => {
+  const out = [px, py]
+  const r = Math.min(R, Math.abs(cx - px), Math.abs(cy - py))
+  if (r <= 0) return K.lines(out, cx, cy)
+  const [sx, sy] = [Math.sign(cx - px), Math.sign(cy - py)]
+  if (alongX) K.quarter(K.lines(out, cx - sx * r, py), cx, py + sy * r, true)
+  else K.quarter(K.lines(out, px, cy - sy * r), px + sx * r, cy, false)
+  return K.lines(out, cx, cy)
+}
+
+export const drawing: Diagram.Drawing<GitGraph> = (model, context) => {
+  const [m, room, dir, p] = [context.look.metrics, context.width, context.settings.direction, plan(model)]
+  const margin = room !== undefined && room < 600 ? m.space.margin.narrow : m.space.margin.wide
+  const [stacked, grid, n] = [dir === "TB" || dir === "BT", m.space.grid, model.commits.length]
+  const [R, pad, marks, behind]: [number, number, Array<Scene.Mark>, Array<Scene.Mark>] = [2 * grid, grid, [], []]
+  const fonts = { title: K.fontOf(m, "title"), name: K.fontOf(m, "body", 600), label: K.fontOf(m, "caption") }
+  const measure = (text: string, font: Text.Font, maxWidth?: number): K.Measured => ({
+    box: context.measure(maxWidth === undefined ? { text, font } : { text, font, maxWidth }),
+    font
+  })
+  const title = (model.title ?? "") === ""
+    ? undefined
+    : measure(model.title ?? "", fonts.title, room === undefined ? undefined : Math.max(1, room - 2 * margin))
+  if (title !== undefined) marks.push(K.text("title", undefined, "title", title, [margin, margin]))
+  const top = margin + (title === undefined ? 0 : title.box.height + 4 * grid)
+  const show = { names: model.showBranches !== false, labels: model.showCommitLabel !== false }
+  const nameOf = (id: string) => model.branches.find((b) => b.id === id)?.name ?? id
+  const lane = (id: string) => `branches/${id}`
+  const time: Array<number> = []
+  const parallel = model.parallelCommits === true && !stacked
+  for (let i = 0; i < n; i++) {
+    time[i] = parallel
+      ? Math.max(-1, ...(p.parents[i] ?? []).map((q) => time[q] ?? -1)) + 1
+      : i
+  }
+  const times = Array.from({ length: Math.max(1, ...time.map((t) => t + 1)) }, (_, t) => `t${t}`)
+  if (dir === "BT") times.reverse()
+  const on = (l: string, t: string) => (stacked ? { x: { on: l }, y: { on: t } } : { x: { on: t }, y: { on: l } })
+  const items: Array<Track.Item> = []
+  const rows: Array<{ readonly key: string; readonly lab?: K.Measured; readonly chips: ReadonlyArray<Chip> }> = []
+  for (let i = 0; i < Math.max(1, n); i++) {
+    const [c, t, key] = [model.commits[i], `t${time[i] ?? 0}`, `commits/${p.keys[i]}`]
+    const heads = !stacked || !show.names ? [] : p.lanes.filter((id) => Math.max(0, p.tips.get(id) ?? 0) === i)
+    const chips: Array<Chip> = [
+      ...heads.map((id) => ({ m: measure(nameOf(id), fonts.label), part: lane(id), name: true })),
+      ...(c === undefined ? [] : tagsOf(c)).map((s) => ({ m: measure(s, fonts.label), part: key, name: false }))
+    ]
+    const text = c === undefined || !show.labels ? "" : textOf(c)
+    const lab = text === "" ? undefined : measure(text, fonts.label)
+    rows.push(lab === undefined ? { key, chips } : { key, lab, chips })
+    if (c !== undefined) items.push({ id: key, ...on(lane(c.branch), t), width: 2 * R, height: 2 * R })
+    const [cw, ch] = [chips.map((k) => k.m.box.width + 2 * pad), chips.map((k) => k.m.box.height + pad)]
+    if (stacked && (cw.length > 0 || lab !== undefined)) {
+      const width = cw.reduce((a, w) => a + w + grid, 0) + (lab?.box.width ?? 0)
+      const height = Math.max(lab?.box.height ?? 0, ...ch)
+      items.push({ id: `text/${i}`, x: { on: "text", side: "after", gap: 0 }, y: { on: t }, width, height })
+    }
+    if (stacked || c === undefined) continue
+    const [y, gap] = [{ on: lane(c.branch), side: "after" as const, gap: R / 2 + grid }, R / 2 + grid]
+    if (lab !== undefined) {
+      items.push({ id: `${key}/label`, x: { on: t }, y, width: lab.box.width, height: lab.box.height })
+    }
+    if (chips.length === 0) continue
+    const height = ch.reduce((a, h) => a + h + 2, 0)
+    items.push({ id: `${key}/tags`, x: { on: t }, y: { ...y, side: "before", gap }, width: Math.max(...cw), height })
+  }
+  const named = new Map(p.lanes.map((id) => [id, measure(nameOf(id), fonts.name)]))
+  if (!stacked && show.names) {
+    for (const [id, nm] of named) {
+      items.push({
+        id: `${lane(id)}/name`,
+        x: { on: "names" },
+        y: { on: lane(id) },
+        ...{ width: nm.box.width, height: nm.box.height }
+      })
+    }
+  }
+  const ids = (id: string) =>
+    p.lanes.includes(id)
+      ? [lane(id)]
+      : p.keys.includes(id)
+      ? [`commits/${id}`]
+      : /^(branches|commits)\//.test(id)
+      ? [id]
+      : []
+  const names = K.namer("gitGraph", ids, [
+    ...model.branches.map((b) => ["branches", b.id, b, lane(b.id)] as const),
+    ...model.commits.map((c, i) => ["commits", p.keys[i] ?? "", c, `commits/${p.keys[i]}`] as const)
+  ])
+  const tracks: Track.Tracks = stacked
+    ? { x: [...p.lanes.map(lane), "text"], y: times, gap: { x: grid, y: grid } }
+    : { x: show.names ? ["names", ...times] : times, y: p.lanes.map(lane), gap: { x: 2 * grid, y: 2 * grid } }
+  const rules = context.settings.rules ?? []
+  const { solved, problems } = K.solve(tracks, items, rules, { type: "gitGraph", names, em: fonts.label.size })
+  const X = (l: string) => margin + (solved.lines.x.get(l) ?? 0)
+  const Y = (l: string) => top + (solved.lines.y.get(l) ?? 0)
+  const box = (id: string): K.Box => {
+    const b = solved.boxes.get(id) ?? { x: 0, y: 0, width: 0, height: 0 }
+    return [margin + b.x, top + b.y, b.width, b.height]
+  }
+  const at = (i: number): readonly [number, number] => {
+    const [l, t] = [lane(model.commits[i]?.branch ?? ""), `t${time[i] ?? 0}`]
+    return stacked ? [X(l), Y(t)] : [X(t), Y(l)]
+  }
+  const [first = "t0", last = "t0"] = [times[0], times[times.length - 1]]
+  for (const [id, nm] of named) {
+    const [x0, y0] = stacked ? [X(lane(id)), Y(first)] : [X(first), Y(lane(id))]
+    const [x1, y1] = stacked ? [x0, Y(last) + 2 * R] : [X(last) + 2 * R, y0]
+    const paint = { stroke: "border", strokeWidth: m.stroke.grid, dash: [2, 4] }
+    behind.push(K.path(`${lane(id)}/lane`, "lane", lane(id), K.poly([x0, y0, x1, y1]), paint))
+    if (stacked || !show.names) continue
+    const [bx, by] = box(`${lane(id)}/name`)
+    marks.push(K.text(`${lane(id)}/name`, lane(id), "label", nm, [bx, by]))
+  }
+  const halo = (id: string, part: string, lab: K.Measured, [x = 0, y = 0]: ReadonlyArray<number>, ink: string) => {
+    marks.push(
+      K.rect(`${id}/halo`, "label", part, [x - 2, y, lab.box.width + 4, lab.box.height], { fill: "canvas" }, 2)
+    )
+    marks.push(K.text(id, part, "label", lab, [x, y], ink))
+  }
+  const chip = (k: Chip, id: string, [x, y]: readonly [number, number]) => {
+    const [w, h] = [k.m.box.width + 2 * pad, k.m.box.height + pad]
+    const paint = k.name ? { fill: "accentTint", stroke: "accentLine" } : { fill: "subtle", stroke: "border" }
+    marks.push(K.rect(`${id}/chip`, "label", k.part, [x, y, w, h], { ...paint, strokeWidth: m.stroke.border }, 2))
+    marks.push(K.text(id, k.part, "label", k.m, [x + pad, y + pad / 2], k.name ? "accentText" : "text"))
+    return w
+  }
+  model.commits.forEach((c, i) => {
+    const [[x, y], part, fill] = [at(i), `commits/${p.keys[i]}`, `categorical.${p.lanes.indexOf(c.branch) % 8}`]
+    for (const [k, q] of (p.parents[i] ?? []).entries()) {
+      const paint = { stroke: "edge", strokeWidth: m.stroke.edge }
+      behind.push(
+        K.path(
+          `${part}/from/${k}`,
+          "edge",
+          part,
+          link(at(q), [x, y], (k === 1 && c.merge !== undefined) !== stacked, R),
+          paint
+        )
+      )
+    }
+    if (c.kind === "highlight") {
+      marks.push(K.rect(`${part}/dot`, "node", part, [x - R, y - R, 2 * R, 2 * R], { fill }, 2))
+    } else if (c.kind === undefined && c.merge === undefined) {
+      marks.push(K.circle(`${part}/dot`, "node", part, x, y, R, { fill }))
+    } else {marks.push(
+        K.circle(`${part}/dot`, "node", part, x, y, R - pad / 2, { fill: "canvas", stroke: fill, strokeWidth: pad })
+      )}
+    if (c.kind !== "reverse") return
+    for (const s of [1, -1]) {
+      const pts = K.poly([x - R / 2, y - (s * R) / 2, x + R / 2, y + (s * R) / 2])
+      marks.push(K.path(`${part}/cross/${s}`, "node", part, pts, { stroke: "text", strokeWidth: m.stroke.edge }))
+    }
+  })
+  rows.forEach(({ key, lab, chips }, i) => {
+    if (stacked) {
+      let [x, y] = box(`text/${i}`)
+      for (const [j, k] of chips.entries()) x += chip(k, `${key}/chip/${j}`, [x, y]) + grid
+      if (lab !== undefined) marks.push(K.text(`${key}/label`, key, "label", lab, [x, y + pad / 2], "text2"))
+      return
+    }
+    if (lab !== undefined) halo(`${key}/label`, key, lab, box(`${key}/label`), "text2")
+    const [tx, ty, tw] = box(`${key}/tags`)
+    let y = ty
+    for (const [j, k] of chips.entries()) {
+      chip(k, `${key}/chip/${j}`, [tx + (tw - k.m.box.width - 2 * pad) / 2, y])
+      y += k.m.box.height + pad + 2
+    }
+  })
+  const width = Math.max(margin + solved.width + margin, title === undefined ? 0 : title.box.width + 2 * margin)
+  return Run.done(
+    K.scene("gitGraph", [width, top + solved.height + margin], [...behind, ...marks], {
+      title: model.title,
+      description: model.description ?? describe(model),
+      given: room,
+      engine: "tracks",
+      problems
+    })
+  )
+}
+
+/** Alt text: the title, the counts, the branches, the merges. */
+export const describe = (model: GitGraph): string => {
+  const head = model.title === undefined ? "A git graph" : `${model.title}: a git graph`
+  const merges = model.commits.filter((c) => c.merge !== undefined).length
+  const names = model.branches.slice(0, 6).map((b) => b.name ?? b.id).join(", ")
+  const of = `${model.commits.length} commits on ${model.branches.length} branches`
+  return `${head} of ${of}${names === "" ? "" : ` (${names})`}${merges > 0 ? `, ${merges} of them merges` : ""}.`
+}
+
+/** Wide, then the rail; neither has anything to tighten. */
+export const forms: ReadonlyArray<Fit.Form<GitGraph>> = [
+  { name: "wide", settings: () => ({ direction: "LR" }), tight: false },
+  { name: "narrow", settings: () => ({ direction: "TB" }), tight: false }
+]
+
+/** None: gitGraph lays out on tracks. */
+export const engines: ReadonlyArray<Layout.Engine> = []
+
+/** The Schema-free members, the lint with them: `Diagram.draw(drawable)` draws with them. */
+export const drawable: Diagram.Drawable<GitGraph> = { name: "gitGraph", drawing, forms, engines, lint: [lint] }

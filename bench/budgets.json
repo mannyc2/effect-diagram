@@ -292,9 +292,10 @@
   },
   "entries": {
    ".": {
-    "budget": 73100,
+    "budget": 82500,
     "kind": "measured",
-    "measured": 66393,
+    "measured": 74957,
+    "raised": "FRICTION.md, 2026-12-02: bytes ., 73,100 -> 82,500 (step 3 with steps 4 and 6 merged: the barrel holds every module, and ./Scene, ./Data and ./Mermaid rose)",
     "from": "s0-core 64,864, s3-gantt 61,564, s2-sequence 62,104, s4-charts-morph 65,850 (at e4d79771, with Data, Motion and Scale, by bytes.ts; 61,552 at 3b6a9f06), s1-board-drag 66,393 (at 89f5479e)",
     "headroom": 0.1,
     "file": "src/index.ts"

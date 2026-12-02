@@ -1634,6 +1634,7 @@ declare namespace Layout {
         Engine,
         EffectEngine,
         layered,
+        tree,
         grid,
         rail,
         manual,
@@ -1663,6 +1664,7 @@ declare namespace Layout_3 {
         Engine,
         EffectEngine,
         layered,
+        tree,
         grid,
         rail,
         manual,
@@ -4309,6 +4311,9 @@ interface TransitionOptions {
 
 // @public (undocumented)
 const translate: (scene: Scene_3, by: Point) => Scene_3;
+
+// @public
+const tree: Engine;
 
 // @public
 const trim: (outline: Outline, from: number, to: number) => Outline;

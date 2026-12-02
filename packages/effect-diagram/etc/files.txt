@@ -42,6 +42,8 @@ dist/engines/manual.d.ts
 dist/engines/manual.js
 dist/engines/rail.d.ts
 dist/engines/rail.js
+dist/engines/tree.d.ts
+dist/engines/tree.js
 dist/fonts/geist.d.ts
 dist/fonts/geist.js
 dist/index.d.ts

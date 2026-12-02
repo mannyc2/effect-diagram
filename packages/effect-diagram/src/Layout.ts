@@ -203,6 +203,8 @@ export interface EffectEngine {
 
 /** Layered (Sugiyama): honours Pin (as rank and order), Order, Rank, Align, Port, Group, Size, Nudge. */
 export const layered: Engine = Compose.layered
+/** Trees and mind maps: honours Order, Port, Group, Size, Nudge. */
+export const tree: Engine = Compose.tree
 /** Rows and columns, with wire sides (today's Architecture placer, ported): honours Pin (to a cell), Order, Align, Port, Group, Size, Nudge. */
 export const grid: Engine = Compose.grid
 /** The phone rail: one column of stops with branches as indented runs. Honours Order, Nudge. */

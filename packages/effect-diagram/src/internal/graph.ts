@@ -517,10 +517,13 @@ const place = (p: Prep, placed: Layout.Placed) => {
   // A repeated pair bows aside so each line shows, and gets its own label place.
   // Only a line the engine laid over an earlier one of its pair (straight-line engines) moves.
   const pairs = new Map<string, Array<Pt>>()
+  const lone = (k: number, e = edges[k], r = routes[k]) =>
+    r === undefined || r.length < 8 || e === undefined || e.from === e.to ? undefined : [e.from, e.to].sort().join(" ")
+  // A pair's middles are found only when it is repeated.
+  const repeated = new Set(edges.map((_, k) => lone(k)).filter((p, k, all) => p !== undefined && all.indexOf(p) < k))
   edges.forEach((e, k) => {
-    const r = routes[k]
-    if (r === undefined || r.length < 8 || e.from === e.to) return
-    const pair = [e.from, e.to].sort().join(" ")
+    const [r, pair] = [routes[k], lone(k)]
+    if (r === undefined || pair === undefined || !repeated.has(pair)) return
     const mids = pairs.get(pair) ?? []
     const [mx, my] = along(r, 0.5)
     const n = mids.filter(([qx, qy]) => Math.hypot(qx - mx, qy - my) < 6).length
@@ -536,7 +539,9 @@ const place = (p: Prep, placed: Layout.Placed) => {
     labels[k * 2] = NaN
   })
   // Ends on the outline: a line meeting a non-rectangular shape stops at its border.
-  const outlineOf = (i: number) => {
+  const outlines = new Map<number, Array<number> | undefined>()
+  const outlineOf = (i: number) => (outlines.has(i) ? outlines.get(i) : outlines.set(i, shapeOf(i)).get(i))
+  const shapeOf = (i: number) => {
     const n = nodes[i]
     if (n === undefined || SQUARE.includes(n.shape) || DOTS.includes(n.shape) || n.figure !== undefined) {
       return undefined

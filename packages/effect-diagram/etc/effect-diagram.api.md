@@ -27,6 +27,7 @@ import * as Reducer from 'effect/Reducer';
 import * as Result from 'effect/Result';
 import * as Schema from 'effect/Schema';
 import type * as SchemaAST from 'effect/SchemaAST';
+import type * as Scope from 'effect/Scope';
 import * as Stream from 'effect/Stream';
 import { String as String_2 } from 'effect/Schema';
 import { Struct } from 'effect/Schema';
@@ -2770,6 +2771,19 @@ const Edge_2: Schema.Struct<{
 }>;
 
 // @public
+interface Edit<M> {
+    // (undocumented)
+    readonly model: M;
+    // (undocumented)
+    readonly patch: Patch_3.Patch;
+}
+
+// @public
+const edits: <M, E>(diagram: Diagram_2.Diagram<M, E>, model: M, options?: {
+    readonly count?: number | undefined;
+}) => Arbitrary.Arbitrary<ReadonlyArray<Edit<M>>>;
+
+// @public
 interface EffectEngine {
     // (undocumented)
     readonly effect: (graph: Graph, spacing: Spacing) => Effect.Effect<Placed>;
@@ -5283,6 +5297,15 @@ readonly call: optionalKey<String_2>;
 
 // @public
 const geist: Text_3.FontFace;
+
+// @public
+const geometry: (scene: Scene_2.Scene, part: string, expect: {
+    readonly near: Scene_2.Point | string;
+} | {
+    readonly inside: Scene_2.Box | string;
+} | {
+    readonly apart: ReadonlyArray<string>;
+}, tolerance?: number) => LawResult;
 
 // @public (undocumented)
 type GitGraph = typeof Model_9.Type;
@@ -24337,6 +24360,11 @@ const plan_2: (m: GitGraph) => Plan_2;
 // @public
 const play: <E, R>(timeline: Timeline, times: Stream.Stream<number, E, R>) => Stream.Stream<Scene_2.Scene, E, R>;
 
+// @public
+const play_2: (motion: Motion_4.Timeline | Motion_4.Transition | Stream.Stream<Scene_2.Scene>, options?: {
+    readonly fps?: number | undefined;
+}) => Effect.Effect<TestMotion_2, never, Scope.Scope>;
+
 // @public (undocumented)
 interface Point {
     // (undocumented)
@@ -28274,6 +28302,9 @@ type Slot = {
 };
 
 // @public
+const snapshot: (scene: Scene_2.Scene) => string;
+
+// @public
 const solve: (tracks: Tracks, items: ReadonlyArray<Item>, rules?: ReadonlyArray<Layout_2.Rule>, options?: Options_4) => Solved;
 
 // @public
@@ -29594,9 +29625,29 @@ declare namespace testing {
         roundTrip,
         patchInverse,
         contrast_2 as contrast,
+        geometry,
+        TestMotion,
+        Edit,
+        edits,
+        snapshot,
         laws,
         corpus
     }
+}
+
+declare namespace TestMotion {
+    export {
+        TestMotion_2 as TestMotion,
+        play_2 as play
+    }
+}
+
+// @public
+interface TestMotion_2 {
+    readonly advance: (ms: number) => Effect.Effect<Scene_2.Scene>;
+    readonly done: Effect.Effect<boolean>;
+    readonly frames: () => ReadonlyArray<Scene_2.Scene>;
+    readonly scene: Effect.Effect<Scene_2.Scene>;
 }
 
 declare namespace Text_2 {

@@ -104,6 +104,8 @@ dist/internal/time.d.ts
 dist/internal/time.js
 dist/testing/index.d.ts
 dist/testing/index.js
+dist/testing/motion.d.ts
+dist/testing/motion.js
 dist/types/agentflow/draw.d.ts
 dist/types/agentflow/draw.js
 dist/types/agentflow/index.d.ts

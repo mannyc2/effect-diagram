@@ -61,6 +61,8 @@ export interface EdgeSpec extends Part {
 export interface GroupSpec extends Part {
   readonly label?: string | undefined
   readonly parent?: string | undefined
+  /** A shape drawn as line art before the caption, a line of it high: an architecture group's icon. */
+  readonly icon?: string | undefined
 }
 export interface Spec {
   readonly type: string
@@ -106,6 +108,9 @@ const once = <A>(cache: Map<string, A>, key: string, make: (key: string) => A): 
   cache.set(key, hit)
   return hit
 }
+/** The room a group's icon takes before its caption: a line of the caption, and 4 px. */
+const icon = (g: { readonly icon?: string | undefined; readonly text?: Text.Box | undefined }): number =>
+  g.icon === undefined || g.text === undefined ? 0 : g.text.height + 4
 /** Shapes whose lines end at their box, not at an outline. */
 const SQUARE: ReadonlyArray<string> = ["box", "rail", "text", "round", "stadium"]
 const CIRCLE = "M0.5 0C0.78 0 1 0.22 1 0.5C1 0.78 0.78 1 0.5 1C0.22 1 0 0.78 0 0.5C0 0.22 0.22 0 0.5 0Z"
@@ -245,7 +250,14 @@ const along = (p: ReadonlyArray<number>, t: number): Pt => {
   return bezier(p, s * 6, t * segs - s)
 }
 
-/** A route restyled: straight segments between its joints, or right angles. */
+/** Whether a handle at (hx, hy) leaves (x, y) across (true), along (false), or neither clearly. */
+const across = (hx: number, hy: number, x: number, y: number): boolean | undefined =>
+  Math.abs(hx - x) > Math.abs(hy - y) + 0.5 ? true : Math.abs(hy - y) > Math.abs(hx - x) + 0.5 ? false : undefined
+
+/**
+ * A route restyled: straight segments between its joints, or right angles that leave and enter each joint the way
+ * its handles do (a side port's line leaves across), else down the flow.
+ */
 const restyle = (p: ArrayLike<number>, routes: string, tb: boolean): Array<number> => {
   if (routes === "curved" || p.length < 8) return Array.from(p)
   const out = [v(p, 0), v(p, 1)]
@@ -253,9 +265,13 @@ const restyle = (p: ArrayLike<number>, routes: string, tb: boolean): Array<numbe
     const [x, y] = [v(p, i + 4), v(p, i + 5)]
     const [x0 = 0, y0 = 0] = out.slice(-2)
     if (routes === "orthogonal" && Math.abs(x - x0) > 1 && Math.abs(y - y0) > 1) {
-      const mid: ReadonlyArray<Pt> = tb
-        ? [[x0, (y0 + y) / 2], [x, (y0 + y) / 2]]
-        : [[(x0 + x) / 2, y0], [(x0 + x) / 2, y]]
+      const leaves = across(v(p, i), v(p, i + 1), x0, y0) ?? !tb
+      const enters = across(v(p, i + 2), v(p, i + 3), x, y) ?? !tb
+      const mid: ReadonlyArray<Pt> = leaves && enters
+        ? [[(x0 + x) / 2, y0], [(x0 + x) / 2, y]]
+        : leaves || enters
+        ? [leaves ? [x, y0] : [x0, y]]
+        : [[x0, (y0 + y) / 2], [x, (y0 + y) / 2]]
       for (const [mx, my] of mid) Scenes.line(out, mx, my)
     }
     Scenes.line(out, x, y)
@@ -369,7 +385,9 @@ export const prepare = (spec: Spec, context: Diagram.Context) => {
       const inner = cols.reduce((a, b) => a + b + em, -em)
       size = { w: Math.max(tw, inner + 2 * pi), h, cx: 0.5, cy: th / 2 / h }
     } else if (n.figure !== undefined) {
-      size = { w: Math.max(n.figure[0], text.width), h: n.figure[1] + 4 + text.height, cx: 0.5, cy: 1 }
+      // No words: the figure alone, a junction's dot.
+      const under = n.label === "" ? 0 : 4 + text.height
+      size = { w: Math.max(n.figure[0], text.width), h: n.figure[1] + under, cx: 0.5, cy: 1 }
     } else if (DOTS.includes(shape)) size = { w: Math.max(20, text.width), h: 24 + text.height, cx: 0.5, cy: 1 }
     else if (shape === "circle" || shape === "dbl-circ") {
       const d = Math.hypot(tw, th) + (shape === "dbl-circ" ? 8 : 0)
@@ -444,7 +462,7 @@ export const prepare = (spec: Spec, context: Diagram.Context) => {
       id: g.key,
       parent: g.parent,
       padding: m.space.groupPadding / 2 + 4,
-      ...(g.text === undefined ? {} : { label: { width: g.text.width + 12, height: g.text.height + 4 } })
+      ...(g.text === undefined ? {} : { label: { width: g.text.width + 12 + icon(g), height: g.text.height + 4 } })
     })),
     rules,
     form: undefined
@@ -464,6 +482,21 @@ export const prepare = (spec: Spec, context: Diagram.Context) => {
   return { spec, look, m, room, settings, rail, tb, wrap, measure, unit, problems, say, nodes, edges, groups, numbered, edgeFont, nudges, graph, picked, spacing, margin, titleFont, title, top, pathOf }
 }
 type Prep = ReturnType<typeof prepare>
+export type Prepared = Prep
+/** What a type settles once its parts are measured, before layout: sizes to grow nodes to, and rules by part key. */
+export interface Arranged {
+  readonly sizes?: ReadonlyMap<string, readonly [number, number]> | undefined
+  readonly rules?: ReadonlyArray<Layout.Rule> | undefined
+}
+/** Each node grown to at least the size `a` gives it, and `a`'s rules ahead of the author's. */
+const arranged = (p: Prep, a: Arranged): Prep => {
+  const nodes = p.nodes.map((n) => {
+    const [w, h] = a.sizes?.get(n.key) ?? [0, 0]
+    return w > n.w || h > n.h ? { ...n, w: Math.max(n.w, w), h: Math.max(n.h, h) } : n
+  })
+  const sized = p.graph.nodes.map((g, i) => ({ ...g, width: nodes[i]?.w ?? g.width, height: nodes[i]?.h ?? g.height }))
+  return { ...p, nodes, graph: { ...p.graph, nodes: sized, rules: [...(a.rules ?? []), ...p.graph.rules] } }
+}
 
 /**
  * The engine's places from the margin and below the title, nudged, with repeated pairs bowed apart and line ends
@@ -477,16 +510,33 @@ const place = (p: Prep, placed: Layout.Placed) => {
   const labels = Float64Array.from(placed.labels ?? [], shift)
   const index = new Map(nodes.map((n, i) => [n.key, i] as const))
   const gIndex = new Map(groups.map((g, i) => [g.key, i] as const))
-  const routes = placed.routes.map((r, k) =>
-    restyle(r.map(shift), p.settings.routes ?? p.m.curve, edges[k]?.from === edges[k]?.to || p.tb)
-  )
-  // Nudge, in em, after layout (no engine applies it): nodes move with their lines' ends, labels move alone.
   const moveEnd = (r: Array<number>, js: ReadonlyArray<number>, dx: number, dy: number) => {
     for (const j of js) {
       r[j] = v(r, j) + dx
       r[j + 1] = v(r, j + 1) + dy
     }
   }
+  // A square line that meets a figure from the side meets the figure, not the box its words widen: at its middle.
+  // (A curve that did would cut across the words under it.)
+  const square = (p.settings.routes ?? p.m.curve) === "orthogonal"
+  const meet = (r: Array<number>, end: boolean, key: string): Array<number> => {
+    const i = index.get(key) ?? -1
+    const n = nodes[i]
+    const [j, k] = end ? [r.length - 2, r.length - 4] : [0, 2]
+    const side = !square || n?.figure === undefined || n.label === "" || r.length < 8 ? undefined : n.figure
+    if (side === undefined || !across(v(r, k), v(r, k + 1), v(r, j), v(r, j + 1))) return r
+    const at = v(x, i) + (Math.sign(v(r, j) - v(x, i)) * side[0]) / 2
+    moveEnd(r, [j, k], at - v(r, j), v(y, i) - (n?.h ?? 0) / 2 + side[1] / 2 - v(r, j + 1))
+    return r
+  }
+  const routes = placed.routes.map((r, k) =>
+    restyle(
+      meet(meet(Array.from(r, shift), false, edges[k]?.from ?? ""), true, edges[k]?.to ?? ""),
+      p.settings.routes ?? p.m.curve,
+      edges[k]?.from === edges[k]?.to || p.tb
+    )
+  )
+  // Nudge, in em, after layout (no engine applies it): nodes move with their lines' ends, labels move alone.
   for (const { dx, dy, keys } of p.nudges) {
     for (const key of keys) {
       const i = index.get(key)
@@ -543,7 +593,8 @@ const place = (p: Prep, placed: Layout.Placed) => {
   const outlineOf = (i: number) => (outlines.has(i) ? outlines.get(i) : outlines.set(i, shapeOf(i)).get(i))
   const shapeOf = (i: number) => {
     const n = nodes[i]
-    if (n === undefined || SQUARE.includes(n.shape) || DOTS.includes(n.shape) || n.figure !== undefined) {
+    // A figure with words ends its lines at its box; one without (a junction's dot) at its outline.
+    if (n === undefined || SQUARE.includes(n.shape) || DOTS.includes(n.shape) || (n.figure && n.label !== "")) {
       return undefined
     }
     const d = n.shape === "circle" || n.shape === "dbl-circ" ? CIRCLE : pathOf(n.shape)
@@ -597,9 +648,33 @@ const paintGroupsAndLines = (p: Prep, at: Placed, c: Canvas) => {
     const edge = g.s.stroke === undefined ? {} : { stroke: g.s.stroke, strokeWidth: strokeOf(m, g.s, m.stroke.border) }
     c.marks.push(rect(g.key, g.key, "group", b, { fill: tint, ...edge }, m.radius.group))
     if (g.text === undefined) continue
-    const cap: Box = [b[0] + 8, b[1] + 4, g.text.width, g.text.height]
-    c.blocked.push(cap)
-    const caption = textAt(`${g.key}#label`, g.key, g.text, g.font, cap[0], cap[1], g.s.color ?? "text2")
+    const [ink, h, wide] = [g.s.color ?? "text2", g.text.height, g.text.width + icon(g)]
+    // The caption starts at the left, or after the lines that pass down through its corner.
+    const passing = at.routes.flatMap((r) => {
+      const xs: Array<number> = []
+      for (let i = 0; i + 7 < r.length; i += 6) {
+        for (let t = 0; t <= 1; t += 0.125) {
+          const [qx, qy] = bezier(r, i, t)
+          if (qx > b[0] && qx < b[0] + b[2] && qy > b[1] && qy < b[1] + h + 8) xs.push(qx)
+        }
+      }
+      return xs
+    }).sort((p, q) => p - q)
+    let start = b[0] + 8
+    for (const q of [...passing, b[0] + b[2] - 4]) {
+      if (q - 6 - start >= wide) break
+      start = Math.max(start, q + 6)
+    }
+    if (start + wide > b[0] + b[2] - 4) start = b[0] + 8
+    const cap: Box = [start + icon(g), b[1] + 4, g.text.width, h]
+    c.blocked.push([start, cap[1], wide, h])
+    for (const [j, sub] of (g.icon === undefined ? [] : p.unit(g.icon)).entries()) {
+      const points = sub.points.map((q, k) => (k % 2 === 0 ? start + q * h : cap[1] + q * h))
+      c.late.push(
+        path(`${g.key}#icon${j}`, g.key, "decoration", { points, closed: false }, { stroke: ink, fill: "none" })
+      )
+    }
+    const caption = textAt(`${g.key}#label`, g.key, g.text, g.font, cap[0], cap[1], ink)
     c.late.push(rect(`${g.key}#back`, g.key, "label", [cap[0] - 2, cap[1], cap[2] + 4, cap[3]], { fill: tint }))
     c.late.push({ ...caption, anchor: "start" })
   }
@@ -704,7 +779,7 @@ const paintNodes = (p: Prep, at: Placed, c: Canvas) => {
       ? by + (n.h - n.text.height) / 2
       : by + (DOTS.includes(n.shape) ? 24 : n.figure === undefined ? n.cy * n.h - n.text.height / 2 : n.figure[1] + 4)
     const cx = rail ? bx + 24 + n.text.width / 2 : bx + n.cx * n.w
-    c.late.push(textAt(`${n.key}#label`, n.key, n.text, n.font, cx, top, ink))
+    if (n.label !== "") c.late.push(textAt(`${n.key}#label`, n.key, n.text, n.font, cx, top, ink))
     // Compartments: a rule above each, its rows' cells in columns from the left padding.
     let y0 = by + n.head
     n.rows?.forEach((sec, k) => {
@@ -839,9 +914,17 @@ const frame = (p: Prep, at: Placed, c: Canvas): Scene.Scene => {
   }
 }
 
-/** Draws a graph spec: measure and size, lay out as one resumable run, place, paint, frame. */
-export const draw = (spec: Spec, context: Diagram.Context): Run.Run<Scene.Scene> => {
-  const p = prepare(spec, context)
+/**
+ * Draws a graph spec: measure and size, lay out as one resumable run, place, paint, frame. `arrange` sees the
+ * measured parts and the engine picked, and may grow nodes and add rules before layout (block's cells).
+ */
+export const draw = (
+  spec: Spec,
+  context: Diagram.Context,
+  arrange?: (p: Prepared) => Arranged
+): Run.Run<Scene.Scene> => {
+  const first = prepare(spec, context)
+  const p = arrange === undefined ? first : arranged(first, arrange(first))
   return Run.map(p.picked.engine.run(p.graph, p.spacing), (placed) => {
     const at = place(p, placed)
     const c: Canvas = { marks: [], late: [], blocked: [] }
@@ -862,6 +945,12 @@ export const forms: ReadonlyArray<Fit.Form<unknown>> = [
 /** A graph's engines: layered first (the default), then grid and manual. */
 export const engines: ReadonlyArray<Layout.Engine> = [Compose.layered, Compose.grid, Compose.manual]
 
-/** Text on an author's fill: whichever of the look's dark text or white reads better, the same in both schemes. */
-const inkOn = (fill: string): string =>
-  (Color.ratio("#ffffff", fill) ?? 0) > (Color.ratio("#1a2028", fill) ?? 21) ? "#ffffff" : "#1a2028"
+/**
+ * Text on an author's fill: whichever of the look's dark text or white reads better, the same in both schemes; black
+ * where white reads better but under 4.5:1 and black reaches it (Mermaid's `#969`).
+ */
+const inkOn = (fill: string): string => {
+  const white = Color.ratio("#ffffff", fill) ?? 0
+  if (white <= (Color.ratio("#1a2028", fill) ?? 21)) return "#1a2028"
+  return white < 4.5 && (Color.ratio("#000000", fill) ?? 0) >= 4.5 ? "#000000" : "#ffffff"
+}

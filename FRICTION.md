@@ -36,7 +36,9 @@ and ab for 13 pairs of the maps, strips and info (step 8f); bytes `./Fit`, `./Sv
 and `effectBundledFromMermaid`, and ab ishikawa's early calls (the core speed lane, step 5, which lowered or removed
 most ab rows); ab agentflow's first call (step 8a); lines steps 2, 9 and 3 and the package, and bytes `./testing`
 (the test kits, U-recommended); bytes `.`, `./Svg` and the scene page, and ab for 20 pairs
-(lane speed-2, its shared speedups and the id hash, by the lead's run).
+(lane speed-2, its shared speedups and the id hash, by the lead's run); bytes `./Layout`, `.` and
+`./types/flowchart/mermaid` (step 8b, the last for step 7's engines), and ab architecture's three pairs and
+agentflow's first call (step 8b, the lead's call).
 
 ## 2026-12-02: effect-diagram-ui → effect-diagram/ui, the views join the package
 
@@ -1935,3 +1937,78 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   costs first and early calls a little (cynefin early, ishikawa first, journey, info). Three lanes and other sessions kept
   the machine at load 8-36, and first and early calls carry most of that noise. Each row falls freely once a quiet run
   reads lower; the lead re-measures every row before step 15.
+
+## 2026-12-02: bytes ./Layout, 23,400 -> 26,500
+
+- Step and commit: 8b, f1a40d90 (engines/grid.ts, `Layout.grid`, with architecture); the row in the commit that
+  adds this entry
+- Measurement: 26,446 B gzip, by `bun bench/gates/bytes.ts` at abf292c4 (the lane after merging rewrite 8a208388;
+  bytes do not depend on load), against 23,321 at the lane's start (f335ba1b) and 26,388 at e3d7dbe3 before the
+  merge, by the same command; rounded up to 100 B
+- Cause: `Layout.grid`, the declared grid engine, today's Architecture placer ported: engines/grid.ts 79 to 337 code
+  lines, 3,777 B gzip alone where the placeholder was 827. Every part takes a cell and every group a solid rectangle
+  of cells, innermost first; a line's sides (`Port`) put its far end in the next cell that way; `Align` joins parts
+  the same way; a taken place moves the block on or aside; joined sets pack in rows; a pin takes the nearest free
+  cell; columns and rows are sized across groups. With it, the composer's registry: each built-in lists itself
+  where it is made.
+- Declaration diff: none against plan/API.md (`Layout.grid` as declared). Internal: `Compose.withGroups(engine, own,
+  as)` and `Compose.builtins` (the built-ins a page holds); the kit's `draw(spec, context, arrange?)`, a step that sees
+  the measured parts before layout, which block and c4 use to pin their cells (internal/cells.ts).
+- Smaller changes tried: the engine without its large-block list and slide cache, -151 B (kept). Grid in the
+  composer's built-in, trusted and whole sets, as the others were: every page that composes a layout loaded it (the
+  toy page 38,762 of 36,800 B; mindmap, ishikawa and treeview over their rows), so each built-in now lists itself where
+  it is made, and a page that never names grid never loads it (the toy page 34,922, 762 under the lane's start).
+  Inside ./Layout everything is exported, so nothing shakes out.
+- Win it back: engines/grid.ts is today's placer ported nearly whole; the next lane to touch it should try a smaller
+  search for a taken place (the slide that moves a block on or aside), checked by architecture's parity, its lines
+  test and r11's audit.
+
+## 2026-12-02: bytes ., 88,900 -> 92,000
+
+- Step and commit: 8b, the commit that adds this entry
+- Measurement: 91,921 B gzip, by `bun bench/gates/bytes.ts` at abf292c4, against 88,874 on rewrite at 8a208388 (the
+  row's last raise) and 91,662 at e3d7dbe3 before the merge; rounded up to 100 B
+- Cause: the barrel exports `Layout.grid` (the entry above): +3,047 B here, about ./Layout's +3,050.
+- Smaller changes tried: the barrel has no code of its own; ./Layout's above.
+- Win it back: whatever wins back the engine wins it here.
+
+## 2026-12-02: bytes ./types/flowchart/mermaid, 52,700 -> 56,000
+
+- Step and commit: step 7's piece in step 8b: 38349677 (`Step: 7`, tree and stress in flowchart's engines) and
+  f1a40d90 (the grid engine itself); the row in the commit that adds this entry
+- Measurement: 55,935 B gzip, by `bun bench/gates/bytes.ts` at abf292c4, against 49,231 at the lane's start
+  (f335ba1b), 51,999 at 38349677 (grid still the placeholder) and 55,772 at e3d7dbe3; rounded up to 100 B
+- Cause: flowchart's engines are the declared list ("Layered first (the default), then stress, grid, tree, manual
+  and rail", plan/API.md), and the reader's entry carries the drawable: tree and stress +2,768 B, then the grid
+  engine past its placeholder and the kit's changes for architecture and block. The pages hold: flowchart's
+  draw-only page 49,832 of 53,100 B (43,000 at the lane's start, 45,811 after tree and stress), from Mermaid 68,198
+  of 72,000.
+- Smaller changes tried: none that keeps the declared engines.
+- Win it back: the grid engine's (./Layout's above).
+
+## 2026-12-02: ab, the grid family's typeDraw against today's (architecture over 1; the lead's call)
+
+- Step and commit: 8b, at abf292c4 (the lane after merging rewrite 8a208388); no row changed
+- Measurement: `bun bench/ab.ts --rounds 5 --only typeDraw --types block,c4,architecture,flowchart` at abf292c4
+  (load 12.5-19.8), new over today, early calls, first call, warm: architecture 1.398, 1.216, 1.664; block 0.556,
+  0.721, 0.780; c4 0.588, 0.914, 0.798; flowchart 0.719, 0.448, 0.794. Warm, new against today: architecture 0.116
+  against 0.0697 ms. The run before the merge, at f83e66b9 (load 6.9-7.6): architecture 1.328, 1.251, 1.790; block
+  0.594, 0.747, 0.896; c4 0.675, 0.971, 0.878; flowchart 0.665, 0.475, 0.874.
+- The absolute gate holds: `bun bench/measure.ts --worktree . --probe bench/probes/rewrite.ts --out <f> --only
+  typeDraw,firstDraw --types <t>` at abf292c4 (load 10.2 to 8.5), medians of 30 calls after 5 (warm, 2,000 after
+  200): architecture 0.335 (0.111), block 0.305 (0.079), c4 0.382 (0.121) ms, each under 2 x 0.33.
+- Cause: the shared stages, not the grid engine. Architecture's draw and write on its typeDraw fixture (#4), 2,000
+  calls after 200 at f83e66b9 (load about 9): the grid engine 0.106 ms, layered 0.104, manual 0.100. A CPU profile
+  of 20,000 (`bun --cpu-prof`): Svg.write 32% (its id hash 10.8% self, before the merge brought the four-lane hash),
+  the kit's frame 12%, the grid engine's place 12%, Scene.bounds 11%. Today's whole path is 0.070 ms warm.
+- Smaller changes tried: none in the shared stages, as the lead asked.
+- Decision for the lead: accept architecture's three pairs in `ab.accepted` tightly (the higher of the two runs
+  rounded up to the next 0.05: early calls 1.4, first call 1.3, warm 1.8), or hold step 8b for a speed pass.
+- The lead's call: accepted tightly, from the lane's final run and the lead's, the higher rounded up to the next
+  0.05. The lead's `bun bench/ab.ts --rounds 9 --only typeDraw --types block,c4,architecture,flowchart,state,class,er,
+  requirement,usecase,swimlane,agentflow` at 873ab8ad (load 17.3-7.2, ab-2026-12-03T04-38-20-192Z): architecture
+  1.104, 0.820, 1.527; block 0.535, 0.714, 0.768; c4 0.623, 0.966, 0.773; flowchart 0.593, 0.514, 0.698; the graph
+  types after the kit's `inkOn` and `arrange` all under 1 (warm 0.490-0.734) but agentflow's first call, 1.075.
+  Rows: architecture early calls 1.4, first call 1.25, warm 1.7 (the run before the merge, at f83e66b9, is the state
+  before the speed lane and is left out); agentflow's first call 1.05 -> 1.1 (its readings since step 8a: 1.019,
+  1.028, 1.011, 1.075). Architecture joins the next speed pass's list: Svg.write, the kit's frame, Scene.bounds.

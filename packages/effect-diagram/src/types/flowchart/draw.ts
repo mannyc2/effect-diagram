@@ -14,8 +14,8 @@
  * - `narrow`: direction TB, edge labels as numbered notes under the drawing (reported `moved-label`).
  * - `rail`: the `rail` engine, one column of stops, branches as indented runs (reported `form-changed`).
  *
- * Engines: layered (the default), grid, manual and rail. `stress` and `tree` are asked for by name and arrive with
- * steps 8f and 8d; until then a model naming one is drawn with layered and reported `unknown-engine`.
+ * Engines: layered (the default), then stress, grid, tree, manual and rail, asked for by name in `layout.engine`; a
+ * name not among them is drawn with layered and reported `unknown-engine`.
  *
  * @since 1.0.0
  */
@@ -35,8 +35,15 @@ export const forms: ReadonlyArray<Fit.Form<Flowchart>> = [
   { name: "rail", settings: () => ({ engine: "rail", edgeLabels: "inline" }) }
 ]
 
-/** Layered first (the default), then grid, manual and rail; stress and tree arrive with steps 8f and 8d. */
-export const engines: ReadonlyArray<Layout.Engine> = [Compose.layered, Compose.grid, Compose.manual, Compose.rail]
+/** Layered first (the default), then stress, grid, tree, manual and rail. */
+export const engines: ReadonlyArray<Layout.Engine> = [
+  Compose.layered,
+  Compose.stress,
+  Compose.grid,
+  Compose.tree,
+  Compose.manual,
+  Compose.rail
+]
 
 /** The Schema-free members: `Diagram.draw(drawable)` draws with them; `index.ts` builds the type from them. */
 export const drawable: Diagram.Drawable<Flowchart> = { name: "flowchart", drawing, forms, engines }

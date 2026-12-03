@@ -135,6 +135,66 @@
       "types": "./dist/types/agentflow/model.d.ts",
       "default": "./dist/types/agentflow/model.js"
     },
+    "./types/architecture": {
+      "@effect-diagram/source": "./src/types/architecture/index.ts",
+      "types": "./dist/types/architecture/index.d.ts",
+      "default": "./dist/types/architecture/index.js"
+    },
+    "./types/architecture/draw": {
+      "@effect-diagram/source": "./src/types/architecture/draw.ts",
+      "types": "./dist/types/architecture/draw.d.ts",
+      "default": "./dist/types/architecture/draw.js"
+    },
+    "./types/architecture/mermaid": {
+      "@effect-diagram/source": "./src/types/architecture/mermaid.ts",
+      "types": "./dist/types/architecture/mermaid.d.ts",
+      "default": "./dist/types/architecture/mermaid.js"
+    },
+    "./types/architecture/model": {
+      "@effect-diagram/source": "./src/types/architecture/model.ts",
+      "types": "./dist/types/architecture/model.d.ts",
+      "default": "./dist/types/architecture/model.js"
+    },
+    "./types/block": {
+      "@effect-diagram/source": "./src/types/block/index.ts",
+      "types": "./dist/types/block/index.d.ts",
+      "default": "./dist/types/block/index.js"
+    },
+    "./types/block/draw": {
+      "@effect-diagram/source": "./src/types/block/draw.ts",
+      "types": "./dist/types/block/draw.d.ts",
+      "default": "./dist/types/block/draw.js"
+    },
+    "./types/block/mermaid": {
+      "@effect-diagram/source": "./src/types/block/mermaid.ts",
+      "types": "./dist/types/block/mermaid.d.ts",
+      "default": "./dist/types/block/mermaid.js"
+    },
+    "./types/block/model": {
+      "@effect-diagram/source": "./src/types/block/model.ts",
+      "types": "./dist/types/block/model.d.ts",
+      "default": "./dist/types/block/model.js"
+    },
+    "./types/c4": {
+      "@effect-diagram/source": "./src/types/c4/index.ts",
+      "types": "./dist/types/c4/index.d.ts",
+      "default": "./dist/types/c4/index.js"
+    },
+    "./types/c4/draw": {
+      "@effect-diagram/source": "./src/types/c4/draw.ts",
+      "types": "./dist/types/c4/draw.d.ts",
+      "default": "./dist/types/c4/draw.js"
+    },
+    "./types/c4/mermaid": {
+      "@effect-diagram/source": "./src/types/c4/mermaid.ts",
+      "types": "./dist/types/c4/mermaid.d.ts",
+      "default": "./dist/types/c4/mermaid.js"
+    },
+    "./types/c4/model": {
+      "@effect-diagram/source": "./src/types/c4/model.ts",
+      "types": "./dist/types/c4/model.d.ts",
+      "default": "./dist/types/c4/model.js"
+    },
     "./types/class": {
       "@effect-diagram/source": "./src/types/class/index.ts",
       "types": "./dist/types/class/index.d.ts",

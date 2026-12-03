@@ -119,7 +119,9 @@ export const drawing: Diagram.Drawing<Swimlane> = (model, context) =>
 export const forms: ReadonlyArray<Fit.Form<Swimlane>> = /*#__PURE__*/ Flowchart.forms.slice(0, 3)
 
 /** Flowchart's layered (the default), grid and manual, each with lanes. */
-export const engines: ReadonlyArray<Layout.Engine> = /*#__PURE__*/ Compose.builtins.slice(0, 3).map(laned)
+export const engines: ReadonlyArray<Layout.Engine> = /*#__PURE__*/ [Compose.layered, Compose.grid, Compose.manual].map(
+  laned
+)
 
 /** The Schema-free members: `Diagram.draw(drawable)` draws with them; `index.ts` builds the type from them. */
 export const drawable: Diagram.Drawable<Swimlane> = { name: "swimlane", drawing, forms, engines }

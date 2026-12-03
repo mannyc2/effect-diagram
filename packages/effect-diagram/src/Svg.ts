@@ -28,6 +28,7 @@
  */
 import * as Effect from "effect/Effect"
 import { digest, hash } from "./internal/hash.ts"
+import { pathData, safeHref } from "./internal/scene.ts"
 import type * as Look from "./Look.ts"
 import type * as Scene from "./Scene.ts"
 import * as Text from "./Text.ts"
@@ -87,13 +88,6 @@ const escapeOutside = (dot: boolean) => (s: string): string => {
 const ESCAPES = /*#__PURE__*/ Array.from({ length: 128 }, (_, c) => `_${c.toString(16)}_`)
 const ident = /*#__PURE__*/ escapeOutside(false)
 const idOf = /*#__PURE__*/ escapeOutside(true)
-
-/** A link's address if it is http, https, mailto, tel or relative; otherwise none. Spaces and controls are dropped. */
-const safeHref = (href: string): string | undefined => {
-  // oxlint-disable-next-line no-control-regex
-  const h = href.replace(/[\u0000-\u0020\u007f]/g, "")
-  return /^(https?:|mailto:|tel:|(?![a-z][a-z0-9+.-]*:))/i.test(h) ? h : undefined
-}
 
 /** A family name quoted for CSS, with nothing that could leave the string, then its fallbacks. */
 // oxlint-disable-next-line no-control-regex
@@ -171,21 +165,6 @@ const attrs = (w: Writer, m: Scene.Mark, fill: string | undefined, faceOf: strin
     attr("stroke-dasharray", p?.dash?.map(num).join(" ") || undefined) + attr("opacity", p?.opacity) +
     attr("transform", m.transform && `matrix(${m.transform.map(num).join(" ")})`) +
     attr("style", family && `font-family:${stack(family).replace(/"/g, "'")}`)
-}
-
-/** Path data for an outline; a cubic whose handles lie on its chord is written as a line. */
-const pathData = ({ points: p, closed }: Scene.Outline): string => {
-  const v = (i: number) => p[i] ?? 0
-  let d = p.length < 2 ? "" : `M${num(v(0))} ${num(v(1))}`
-  for (let i = 2; i + 5 < p.length; i += 6) {
-    const [x0, y0, x1, y1] = [v(i - 2), v(i - 1), v(i + 4), v(i + 5)]
-    const off = (j: number) =>
-      Math.abs((x1 - x0) * (v(j + 1) - y0) - (y1 - y0) * (v(j) - x0)) > 0.01 * Math.max(1, Math.hypot(x1 - x0, y1 - y0))
-    d += off(i) || off(i + 2)
-      ? `C${p.slice(i, i + 6).map(num).join(" ")}`
-      : `L${num(x1)} ${num(y1)}`
-  }
-  return closed && d !== "" ? d + "Z" : d
 }
 
 const element = (w: Writer, m: Scene.Mark, faceOf: string): string => {

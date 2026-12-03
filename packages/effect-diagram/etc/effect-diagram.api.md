@@ -21869,6 +21869,9 @@ type Slot = {
 };
 
 // @public
+const snapshot: (scene: Scene_2.Scene) => string;
+
+// @public
 const solve: (tracks: Tracks, items: ReadonlyArray<Item>, rules?: ReadonlyArray<Layout_2.Rule>, options?: Options_4) => Solved;
 
 // @public
@@ -22260,6 +22263,7 @@ declare namespace testing {
         TestMotion,
         Edit,
         edits,
+        snapshot,
         laws,
         corpus
     }

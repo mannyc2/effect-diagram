@@ -3,7 +3,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Mermaid from "effect-diagram/Mermaid"
 import * as Patch from "effect-diagram/Patch"
-import type * as Scene from "effect-diagram/Scene"
+import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import { mermaid as flowchart } from "effect-diagram/types/flowchart/mermaid"
@@ -35,6 +35,13 @@ const talk = read(
   sequence as Mermaid.Codec<SequenceModel>,
   "sequenceDiagram\n  Alice->>Bob: Hi\n  Bob-->>Alice: Hello\n  Note over Alice: thinks\n  Alice->>Bob: Bye"
 )
+
+/** The three types the kits are shown on. */
+const types = [
+  ["a flowchart", Flowchart, flow],
+  ["a chart", Pie, pie],
+  ["an order type", Sequence, talk]
+] as const
 
 describe("geometry", () => {
   const scene = draw(Flowchart, flow)
@@ -82,12 +89,6 @@ describe("geometry", () => {
 })
 
 describe("edits", () => {
-  const types = [
-    ["a flowchart", Flowchart, flow],
-    ["a chart", Pie, pie],
-    ["an order type", Sequence, talk]
-  ] as const
-
   for (const [name, diagram, model] of types) {
     it.effect(`every edit of ${name} applies and checks, leaving the model it gives`, () =>
       Effect.gen(function*() {
@@ -152,4 +153,117 @@ describe("edits", () => {
       expect(result._tag).toBe("Falsified")
       if (result._tag === "Falsified") expect(result.shrunkInput).toHaveLength(1)
     }))
+})
+
+describe("snapshot", () => {
+  const scene = draw(Flowchart, flow)
+  /** A mark said another way: what it is for, and paint and font as they are drawn anyway. */
+  const same = (m: Scene.Mark): Scene.Mark => {
+    const p = m.paint
+    const paint = {
+      ...p,
+      opacity: p?.opacity ?? 1,
+      dash: p?.dash ?? [],
+      head: "arrow",
+      tail: "dot",
+      ...(p?.stroke === undefined ? { strokeWidth: 9 } : {})
+    }
+    const quiet = { class: "c", layer: "l", key: "k", row: 9, part: "p", label: "said", paint }
+    if (m._tag !== "Text") return { ...m, ...quiet }
+    const font = { ...m.font, weight: m.font.weight ?? 400, lineHeight: m.lines.length > 1 ? m.font.lineHeight : 3 }
+    return { ...m, ...quiet, font, paint: { ...paint, fill: p?.fill === "text" ? undefined : p?.fill } }
+  }
+  /** The lines of `b`'s snapshot that `a`'s does not hold. */
+  const changed = (a: Scene.Scene, b: Scene.Scene) => {
+    const before = new Set(Testing.snapshot(a).split("\n"))
+    return Testing.snapshot(b).split("\n").filter((line) => !before.has(line))
+  }
+
+  it("writes a scene as stable text: its size, the colours used, then each mark by id, to a tenth of a pixel", () => {
+    expect(Testing.snapshot(scene)).toMatchInlineSnapshot(`
+      "flowchart 97x296
+      border #808790 #6e757e
+      canvas #ffffff #111418
+      edge #565e69 #989fa8
+      strong #202730 #dadee5
+      surface #ffffff #191d23
+      text #1a2028 #eceff2
+      edges/a->b Path 40.5 56 40.5 68 37 68 37 80 37 88 37 96 37 104 37 116 40.5 110.2 40.5 122.2 fill=none stroke=edge strokeWidth=1.5
+      edges/a->b#head0 Path 44.1 120.8 42.9 123.2 41.7 125.6 40.5 128 39.3 125.6 38.1 123.2 36.9 120.8 39.3 120.8 41.7 120.8 44.1 120.8 z fill=edge
+      edges/b->c Path 48.5 168 48.5 180 48.5 180 48.5 192 48.5 200 48.5 208 48.5 216 48.5 228 48.5 222.2 48.5 234.2 fill=none stroke=edge strokeWidth=1.5
+      edges/b->c#head0 Path 52.1 232.8 50.9 235.2 49.7 237.6 48.5 240 47.3 237.6 46.1 235.2 44.9 232.8 47.3 232.8 49.7 232.8 52.1 232.8 z fill=edge
+      edges/b->a Path 56.5 128 56.5 116 60 116 60 104 60 96 60 88 60 80 60 68 56.5 73.8 56.5 61.8 fill=none stroke=edge strokeWidth=1.5
+      edges/b->a#head0 Path 52.9 63.2 54.1 60.8 55.3 58.4 56.5 56 57.7 58.4 58.9 60.8 60.1 63.2 57.7 63.2 55.3 63.2 52.9 63.2 z fill=edge
+      nodes/a Rect 17 16 63 40 r3 fill=surface stroke=border strokeWidth=1
+      nodes/b Path 23.8 128 40.3 128 56.7 128 73.2 128 75.8 134.7 78.4 141.3 81 148 78.4 154.7 75.8 161.3 73.2 168 56.7 168 40.3 168 23.8 168 21.2 161.3 18.6 154.7 16 148 18.6 141.3 21.2 134.7 23.8 128 z fill=surface stroke=strong strokeWidth=1.5
+      nodes/c Rect 20.5 240 56 40 r3 fill=surface stroke=border strokeWidth=1
+      nodes/a#label Text 48.5 38.6 middle "Start" widths=35 font=14/400 "Geist ED" fill=text
+      nodes/b#label Text 48.5 150.6 middle "Ok?" widths=21 font=14/400 "Geist ED" fill=text
+      nodes/c#label Text 48.5 262.6 middle "Done" widths=28 font=14/400 "Geist ED" fill=text
+      edges/b->c#back Rect 34 192 29 24 r3 fill=canvas
+      edges/b->c#label Text 48.5 206.6 middle "yes" widths=21 font=14/400 "Geist ED" fill=text
+      edges/b->a#back Rect 49 80 22 24 r3 fill=canvas
+      edges/b->a#label Text 60 94.6 middle "no" widths=14 font=14/400 "Geist ED" fill=text"
+    `)
+    // A corner rounder than its box allows is drawn as round as the box allows.
+    const round = (r: number) => ({
+      ...scene,
+      marks: scene.marks.map((m) => (m.id === "nodes/a" && m._tag === "Rect" ? { ...m, radius: r } : m))
+    })
+    expect(Testing.snapshot(round(1000))).toBe(Testing.snapshot(round(20)))
+    expect(Testing.snapshot(round(19))).not.toBe(Testing.snapshot(round(20)))
+  })
+
+  for (const [name, diagram, model] of types) {
+    it(`does not change for ${name} when nothing visible changes`, () => {
+      const d = diagram as Diagram.Diagram<unknown, unknown>
+      const drawn = draw(d, model)
+      const text = Testing.snapshot(drawn)
+      expect(Testing.snapshot(draw(d, model))).toBe(text)
+      // A description for screen readers, in the model.
+      const described = draw(d, { ...(model as object), description: "Said another way" })
+      expect(described.description).toBe("Said another way")
+      expect(Testing.snapshot(described)).toBe(text)
+      // What the drawing reports, a colour no mark uses, each mark said another way; a millionth of a pixel.
+      const quiet: Scene.Scene = {
+        ...drawn,
+        title: "Another title",
+        engine: "another",
+        layout: [],
+        points: {},
+        palette: { ...drawn.palette, unused: { light: "#123456" } },
+        look: "another",
+        provisional: true,
+        marks: drawn.marks.map(same)
+      }
+      expect(Testing.snapshot(quiet)).toBe(text)
+      expect(Testing.snapshot(Scene.translate(drawn, { x: 1e-6, y: -1e-6 }))).toBe(text)
+    })
+  }
+
+  it("changes where something visible changes, in the lines that show it", () => {
+    // A label's words.
+    const renamed = draw(Flowchart, {
+      ...flow,
+      nodes: flow.nodes.map((n) => n.id === "c" ? { ...n, label: "Shipped" } : n)
+    })
+    expect(changed(scene, renamed).filter((line) => line.startsWith("nodes/c#label Text"))).toHaveLength(1)
+    expect(changed(scene, renamed).join("\n")).toContain("\"Shipped\"")
+    // A colour's value: the palette's line, not the marks'.
+    const [token = ""] = Object.keys(scene.palette).filter((t) => Testing.snapshot(scene).includes(`=${t} `))
+    const recoloured = { ...scene, palette: { ...scene.palette, [token]: { light: "#ff0000" } } }
+    expect(changed(scene, recoloured)).toEqual([`${token} #ff0000`])
+    // A box moved by a pixel: its line.
+    const moved = {
+      ...scene,
+      marks: scene.marks.map((m) => (m.id === "nodes/a" && m._tag === "Rect" ? { ...m, y: m.y + 1 } : m))
+    }
+    expect(changed(scene, moved)).toHaveLength(1)
+    expect(changed(scene, moved)[0]).toMatch(/^nodes\/a Rect /)
+    // A chart's value, and an order type's message.
+    const smaller = { slices: pie.slices.map((s) => (s.label === "c" ? { ...s, value: 1 } : s)) }
+    expect(changed(draw(Pie, pie), draw(Pie, smaller)).some((line) => line.startsWith("slices/c Path"))).toBe(true)
+    const said = { ...talk, steps: talk.steps.map((s) => ("text" in s && s.text === "Hi" ? { ...s, text: "Hey" } : s)) }
+    expect(changed(draw(Sequence, talk), draw(Sequence, said)).join("\n")).toContain("\"Hey\"")
+  })
 })

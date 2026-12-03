@@ -18,7 +18,7 @@
  *
  * The test kits (U-recommended): `geometry` checks where a part is drawn, on the scene shown; `edits` makes random
  * valid edits of a model, for property tests of an app's own edit handling; `TestMotion` plays a motion on the
- * TestClock and reads the scene on screen at any moment.
+ * TestClock and reads the scene on screen at any moment; `snapshot` writes a scene as stable text for snapshot tests.
  *
  * `arbitrary`, `roundTrip` and `edits` expose `effect/Arbitrary`, which Effect 4 marks unstable, so they and the
  * module are tagged unstable; the module is reached by its path, never through the root barrel.
@@ -557,6 +557,66 @@ export const edits = <M, E>(
       }
       return out
     }))
+
+// ---------------------------------------------------------------------------------------------------------------
+// Scene snapshots (the test kits, U-recommended)
+// ---------------------------------------------------------------------------------------------------------------
+
+/**
+ * A scene as stable text for snapshot tests, in place of raw SVG: its type and drawn size, the colour tokens it
+ * paints with (light, then dark; the canvas always), then a line per mark in drawing order, led by its id: its kind,
+ * its geometry to a tenth of a pixel (half pixels, common in layouts, sit clear of the rounding's edges), its words
+ * with their widths and font, and its paint, each as `Svg.write` draws it (an unset fill as its default, a stroke's
+ * width only with a stroke, a corner no rounder than the box allows). What no one sees (parts, keys, rows, roles,
+ * classes, layers, labels for screen readers, arrowhead names, the title and description, the rest of the fit
+ * report, the look's name, the engine) is left out, so a drawing that shows the same gives the same text; ids stay,
+ * as the lines' names. Plain.
+ * @stability unstable
+ */
+export const snapshot = (scene: Scene.Scene): string => {
+  const at = (ns: ReadonlyArray<number>, k = 10) => ns.map((n) => `${Math.round(n * k) / k}`).join(" ")
+  const quote = (t: string) => `"${t.replace(/\\/g, "\\\\").replace(/"/g, "\\\"").replace(/\n/g, "\\n")}"`
+  const token = (t: string | undefined): t is string => t !== undefined && Object.hasOwn(scene.palette, t)
+  const used = new Set(token("canvas") ? ["canvas"] : [])
+  const shape = (m: Scene.Mark): ReadonlyArray<unknown> => {
+    switch (m._tag) {
+      case "Rect": {
+        const r = Math.min(m.radius ?? 0, m.width / 2, m.height / 2)
+        return [at([m.x, m.y, m.width, m.height]), r > 0 && `r${at([r])}`]
+      }
+      case "Ellipse":
+        return [at([m.cx, m.cy, m.rx, m.ry])]
+      case "Path":
+        return [at(m.outline.points), m.outline.closed && "z"]
+      case "Icon":
+        return [at([m.x, m.y, m.size]), m.name]
+      case "Text": {
+        const f = m.font
+        const font = `font=${at([f.size])}/${f.weight ?? 400}${f.style === "italic" ? "/italic" : ""}`
+        const leading = m.lines.length > 1 && `leading=${at([(f.lineHeight ?? 1.25) * f.size])}`
+        const widths = m.widths.some((w) => w > 0) && `widths=${at(m.widths.map((w) => Math.max(0, w)))}`
+        return [at([m.x, m.y]), m.anchor, quote(m.lines.join("\n")), widths, font, leading, quote(f.family)]
+      }
+    }
+  }
+  const line = (m: Scene.Mark): string => {
+    const p = m.paint
+    const ink = m._tag === "Text" ? "text" : m._tag === "Icon" ? "text2" : "none"
+    const fill = p?.fill ?? (ink === "none" || token(ink) ? ink : undefined)
+    const stroke = p?.stroke === "none" ? undefined : p?.stroke
+    for (const t of [fill, stroke]) if (token(t)) used.add(t)
+    const words = [m.id, m._tag, ...shape(m), fill !== undefined && `fill=${fill}`]
+    if (stroke !== undefined) words.push(`stroke=${stroke}`, `strokeWidth=${at([p?.strokeWidth ?? 1], 100)}`)
+    if (p?.dash?.length) words.push(`dash=${at(p.dash, 100)}`)
+    if (p?.opacity !== undefined && p.opacity !== 1) words.push(`opacity=${at([p.opacity], 100)}`)
+    words.push(m.transform && `transform=${at(m.transform, 100)}`, m.link !== undefined && `link=${m.link}`)
+    return words.filter((w) => typeof w === "string").join(" ")
+  }
+  const marks = scene.marks.map(line)
+  const palette = [...used].sort().map((t) => [t, scene.palette[t]?.light, scene.palette[t]?.dark].join(" ").trim())
+  const scale = scene.fit.scale === 1 ? "" : ` scale ${at([scene.fit.scale], 100)}`
+  return [`${scene.type} ${at([scene.width])}x${at([scene.height])}${scale}`, ...palette, ...marks].join("\n")
+}
 
 /**
  * Every law for a type, with the line form as its round trip and `contrast` on its look; `corpus` runs apart, on

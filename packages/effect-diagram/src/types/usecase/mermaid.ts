@@ -58,7 +58,7 @@ const REL = /*#__PURE__*/ new RegExp(
   `^${NAME}\\s*(?:(\\w+)@)?([<ox])?(-{2,}|\\.{2,})(?:\\s*("[^"]*"|[^"\\s-][^"]*?)\\s*(-{2,}))?(\\|>|[>ox])?\\s*` +
     `(?::\\s*(include|extend)\\s+)?${NAME}$`
 )
-const JSON_OBJECT = /*#__PURE__*/ Schema.fromJsonString(Schema.Record(Schema.String, Schema.Json))
+const JSON_OBJECT = /*#__PURE__*/ Schema.fromJsonString(/*#__PURE__*/ Schema.Record(Schema.String, Schema.Json))
 const ENDS: Readonly<Record<string, End>> = { ">": "arrow", "<": "arrow", o: "circle", x: "cross" }
 
 const idOf = (raw: string) => R.idOf(raw.trim(), "usecase")
@@ -312,7 +312,19 @@ const lineOf = (m: Model) => (r: Look.Rule) => {
 export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model>({
   keyword: "usecase-beta",
   empty: () => ({ useCases: [], relationships: [] }),
-  patterns: [header, direction, actor, json, note, classDef, classLine, style, R.accTitle(), R.accDescr(), stmt],
+  patterns: [
+    header,
+    direction,
+    actor,
+    json,
+    note,
+    classDef,
+    classLine,
+    style,
+    /*#__PURE__*/ R.accTitle(),
+    /*#__PURE__*/ R.accDescr(),
+    stmt
+  ],
   blocks: [boundary],
   finish,
   writeFront: (m) => ({ ...R.front(m, "useCases", () => false), look: R.carry(m.look, lineOf(m)).look }),

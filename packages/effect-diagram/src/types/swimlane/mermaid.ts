@@ -14,15 +14,16 @@ import type { Swimlane as Model } from "./model.ts"
 const KEYWORD = "swimlane-beta"
 
 /** Flowchart's grammar, its header (the first pattern, and the first row it writes) the word `swimlane-beta`. */
-export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model>({
-  ...flowchart,
-  keyword: KEYWORD,
-  aliases: [],
-  patterns: flowchart.patterns.map((p, i): Grammar.Pattern<Model> =>
-    i === 0 ? { ...p, slots: { kw: { _tag: "Word", of: [KEYWORD] } } } : p
-  ),
-  rows: (m, report) =>
-    (flowchart.rows?.(m, report) ?? []).map((r, i) => (i === 0 ? { ...r, values: { ...r.values, kw: KEYWORD } } : r))
-})
+export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ (() =>
+  Grammar.make<Model>({
+    ...flowchart,
+    keyword: KEYWORD,
+    aliases: [],
+    patterns: flowchart.patterns.map((p, i): Grammar.Pattern<Model> =>
+      i === 0 ? { ...p, slots: { kw: { _tag: "Word", of: [KEYWORD] } } } : p
+    ),
+    rows: (m, report) =>
+      (flowchart.rows?.(m, report) ?? []).map((r, i) => (i === 0 ? { ...r, values: { ...r.values, kw: KEYWORD } } : r))
+  }))()
 
 export const mermaid = /*#__PURE__*/ Mermaid.make(Swimlane, grammar)

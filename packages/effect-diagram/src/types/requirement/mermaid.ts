@@ -92,6 +92,8 @@ const classLine = /*#__PURE__*/ R.rest<Model>("class", (m, t, cx) => {
   return (classify(stateOf(cx), ids, names), m)
 })
 const stmt: P = { pattern: "{s:Rest}", slots: {}, read: (m, v, cx) => (statement(String(v["s"]), cx), m) }
+const accTitle = /*#__PURE__*/ R.accTitle<Model>()
+const accDescr = /*#__PURE__*/ R.accDescr<Model>()
 
 /** A body's line: `text: ...`, the first of a field counting. */
 const field: P = {
@@ -115,7 +117,7 @@ const field: P = {
 const part: Grammar.Block<Model> = {
   open: {
     pattern: "{kind:Word} {rest:Rest}{",
-    slots: { kind: { _tag: "Word", of: [...Object.keys(KINDS), "element"] } },
+    slots: { kind: { _tag: "Word", of: /*#__PURE__*/ Object.keys(KINDS).concat("element") } },
     read: (m, v, cx) => {
       const s = stateOf(cx)
       const [, raw = "", names] = /^("[^"]*"|[^:]+?)\s*(?::::\s*(.+))?$/.exec(String(v["rest"]).trim()) ??
@@ -171,11 +173,8 @@ const rows = (m: Model, report: Grammar.Report): Array<Row> => {
   if (m.description !== undefined && !m.description.includes("\n")) lines.push(say(`accDescr: ${m.description}`))
   if (m.layout?.direction !== undefined) lines.push({ pattern: direction, values: { d: m.layout.direction } })
   for (const r of m.requirements) {
-    const children = fields([["id", r.number], ["text", r.text], ["risk", r.risk, true], [
-      "verifymethod",
-      r.verification,
-      true
-    ]])
+    const [risk, verify] = [["risk", r.risk, true], ["verifymethod", r.verification, true]] as const
+    const children = fields([["id", r.number], ["text", r.text], risk, verify])
     lines.push({ pattern: part.open, values: { kind: wordOf(r.kind), rest: head(r) }, children })
   }
   for (const e of m.elements ?? []) {
@@ -199,7 +198,7 @@ const fieldRow: P = { pattern: "{k:Word}: {v:Rest}", slots: {}, read: (m) => m }
 export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model>({
   keyword: "requirementDiagram",
   empty: () => ({ requirements: [], relations: [] }),
-  patterns: [header, direction, classDef, style, classLine, R.accTitle(), R.accDescr(), stmt],
+  patterns: [header, direction, classDef, style, classLine, accTitle, accDescr, stmt],
   blocks: [part],
   lines: R.braced,
   ignoreCase: true,

@@ -46,16 +46,16 @@ const stateOf = (cx: Cx): State => {
 }
 
 const KEYWORD = "agentflow-beta"
-const NAME = String.raw`[\p{L}\p{N}_][\p{L}\p{N}_.]*(?:-[\p{L}\p{N}_][\p{L}\p{N}_.]*)*`
+const NAME = `[\\p{L}\\p{N}_][\\p{L}\\p{N}_.]*(?:-[\\p{L}\\p{N}_][\\p{L}\\p{N}_.]*)*`
 /** A step or a flow: name, `["label"]`, `@{ meta }`, `:::classes`. */
-const NODE = String.raw`(${NAME})(?:\s*\[\s*("[^"]*"|[^\]]*?)\s*\])?(?:\s*@\{([^}]*)\})?(?:\s*:::\s*([\w,-]+))?`
+const NODE = `(${NAME})(?:\\s*\\[\\s*("[^"]*"|[^\\]]*?)\\s*\\])?(?:\\s*@\\{([^}]*)\\})?(?:\\s*:::\\s*([\\w,-]+))?`
 /** A link of a chain: a step, then perhaps a line: its id, a label between dashes, the line, a label in pipes. */
 const LINK = /*#__PURE__*/ new RegExp(
-  String.raw`\s*${NODE}(?:\s*(?:(\w+)@)?(?:--(?:\s+|(?=[^-xo>\s]))("[^"]*"|[^"\s][^"]*?)\s*)?` +
-    String.raw`(-{2,}[>xo]?|-\.+-[>xo]?|={2,}[>xo]?)(?:\s*\|("[^"]*"|[^|]*)\|)?)?`,
+  `\\s*${NODE}(?:\\s*(?:(\\w+)@)?(?:--(?:\\s+|(?=[^-xo>\\s]))("[^"]*"|[^"\\s][^"]*?)\\s*)?` +
+    `(-{2,}[>xo]?|-\\.+-[>xo]?|={2,}[>xo]?)(?:\\s*\\|("[^"]*"|[^|]*)\\|)?)?`,
   "uy"
 )
-const WHOLE = /*#__PURE__*/ new RegExp(String.raw`^\s*${NODE}\s*$`, "u")
+const WHOLE = /*#__PURE__*/ new RegExp(`^\\s*${NODE}\\s*$`, "u")
 const ID = /*#__PURE__*/ new RegExp(`^${NAME}$`, "u")
 const isKind = /*#__PURE__*/ Schema.is(Kind)
 
@@ -313,10 +313,10 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model>
     classDef,
     classLine,
     style,
-    skip("click"),
-    skip("linkStyle"),
-    R.accTitle(),
-    R.accDescr(),
+    /*#__PURE__*/ skip("click"),
+    /*#__PURE__*/ skip("linkStyle"),
+    /*#__PURE__*/ R.accTitle(),
+    /*#__PURE__*/ R.accDescr(),
     stmt
   ],
   blocks: [flowBlock, globalBlock],

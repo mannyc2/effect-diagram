@@ -368,30 +368,31 @@ const click = /*#__PURE__*/ link("click")
 const describeLine: P = /*#__PURE__*/ R.accDescr<Model>()
 
 /** The class diagram grammar. */
-export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model>({
-  keyword: "classDiagram",
-  aliases: ["classDiagram-v2"],
-  empty: () => ({ classes: [], relations: [] }),
-  patterns: [
-    header,
-    direction,
-    looks.classDef,
-    looks.style,
-    cssClass,
-    note,
-    classLine,
-    click,
-    /*#__PURE__*/ link("link"),
-    /*#__PURE__*/ link("callback"),
-    /*#__PURE__*/ R.accTitle<Model>(),
-    describeLine,
-    stmt
-  ],
-  blocks: [bodyBlock, spaceBlock],
-  lines: R.braced,
-  finish,
-  writeFront: (m) => R.front(m, "classes", (id) => m.classes.some((c) => c.id === id)),
-  rows
-})
+export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ (() =>
+  Grammar.make<Model>({
+    keyword: "classDiagram",
+    aliases: ["classDiagram-v2"],
+    empty: () => ({ classes: [], relations: [] }),
+    patterns: [
+      header,
+      direction,
+      looks.classDef,
+      looks.style,
+      cssClass,
+      note,
+      classLine,
+      click,
+      /*#__PURE__*/ link("link"),
+      /*#__PURE__*/ link("callback"),
+      /*#__PURE__*/ R.accTitle<Model>(),
+      describeLine,
+      stmt
+    ],
+    blocks: [bodyBlock, spaceBlock],
+    lines: R.braced,
+    finish,
+    writeFront: (m) => R.front(m, "classes", (id) => m.classes.some((c) => c.id === id)),
+    rows
+  }))()
 
 export const mermaid = /*#__PURE__*/ Mermaid.make(ClassDiagram, grammar)

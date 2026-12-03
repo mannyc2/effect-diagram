@@ -66,7 +66,14 @@ describe("ErDiagram", () => {
         toCardinality: "zero-or-more",
         label: "places many"
       },
-      { from: "p", to: "ORDER", fromCardinality: "one-or-more", toCardinality: "zero-or-one", label: "has", identifying: false }
+      {
+        from: "p",
+        to: "ORDER",
+        fromCardinality: "one-or-more",
+        toCardinality: "zero-or-one",
+        label: "has",
+        identifying: false
+      }
     ])
     expect(m.look).toEqual({ rules: [{ when: { class: "warm" }, set: { fill: "#f96" } }] })
   })

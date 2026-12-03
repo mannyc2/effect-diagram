@@ -266,9 +266,9 @@ export const command: Command.Command<"effect-diagram", {}, {}, Errors, CliRequi
     { verbs: file("verbs", "The verbs to serve, comma-separated (guide,check,draw,edit)") },
     ({ verbs }) =>
       Layer.launch(Agent.mcpStdio({
-        verbs: Option.getOrUndefined(Option.map(verbs, (v) => v.split(",").filter((x) => x in Agent.descriptions))) as
-          | ReadonlyArray<Agent.Verb>
-          | undefined
+        verbs: Option.getOrUndefined(
+          Option.map(verbs, (v) => v.split(",").filter((x): x is Agent.Verb => x in Agent.descriptions))
+        )
       }))
   ).pipe(Command.withDescription("Serves the verbs over MCP on stdio, for an agent to add as a server."))
   const types = Command.make(

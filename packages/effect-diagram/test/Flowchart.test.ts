@@ -109,7 +109,9 @@ describe("Flowchart", () => {
     const node = (id: string) => scene.marks.find((k) => k.part === `nodes/${id}` && k.role === "node")
     expect(node("a")?.paint).toMatchObject({ fill: "#f96", stroke: "#333" })
     expect(node("b")?.paint).toMatchObject({ fill: "#bbf" })
-    expect(draw({ ...m, look: undefined }).scene.marks.some((k) => k.paint?.fill === "#f96")).toBe(false)
+    const { look, ...plain } = m
+    expect(look).toBeDefined()
+    expect(draw(plain).scene.marks.some((k) => k.paint?.fill === "#f96")).toBe(false)
   })
 
   it("draws in each of its forms, and an engine still to come with layered, reported", () => {

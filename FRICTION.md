@@ -46,7 +46,7 @@ follow-ups); ab architecture's first call (the lead's run after merging lane fol
 a line` (step 10); bytes the board page, `.`, `./Board`, `./Drag`, `./types/flowchart/mermaid`,
 `./types/swimlane/mermaid` and the eventmodeling page (step 10 merged with rewrite); bytes `.`, the board page and the
 kanban page, draw only (step 10, the conditional paint yield); ab for eight pairs of small types (step 10 merged,
-the lead's run).
+the lead's run); bytes `./ui`, the board page, `.`, `./Board` and `./Drag` (step 12).
 
 ## 2026-12-02: effect-diagram-ui → effect-diagram/ui, the views join the package
 
@@ -2688,3 +2688,141 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   first call 1.1 -> 1.2, gitGraph first call 1.05 -> 1.1, gitGraph early calls 1 -> 1.1 (new), railroad early calls
   1.9 -> 2.15, treeView early calls 1 -> 1.15 (new), packet early calls 1.2 -> 1.25, radar first call 1 -> 1.1 (new)
   and timeline early calls 1.1 -> 1.2. Every pair falls freely after the quiet re-measure planned before step 15.
+
+## 2026-12-03: bytes ./ui, 4,700 -> 29,800 (step 12, the entry's first measurement plus 10%)
+
+- Step and commit: 12; the row in the commit that adds this entry
+- Measurement: 27,078 B (65,346 B minified) by `bun bench/gates/bytes.ts` (load 21.4; the gate's bytes do not move
+  with load), plus 10%, 29,786, rounded up to 100 B. The 4,700 was s1's view, 4,184 B plus 10%: one form, the
+  session's commands, no Figure, no motion, no zoom, cards or builds.
+- Cause: by module, minified (Bun.build's metafile with the gate's options, Effect and Effect UI outside):
+  ui/BoardView.ts 16.7 kB; internal/scene.ts 11.4 kB (Scene's functions: bounds, hit, near, parts, paths, links);
+  internal/motion.ts 9.1 kB (the build, and Figure's moves between forms); look.ts and color.ts 12.4 kB; Fit, the
+  pipeline, text, the Geist tables, Diagram and run 12.4 kB. Figure draws its forms from a diagram and a model, as
+  declared, and so does BoardView for a board given no width (`Diagram.responsive`), so the entry alone holds a
+  drawing pipeline, about 25 kB of the 65 minified.
+- Smaller changes tried: the forms of a board given no width drawn by the view rather than the session (./Board
+  43,512 -> 43,162, the entry after next); the rest is the declared surface and the brief's features.
+- Win it back: a page pays less than the entry: on the board page the pipeline is the session's already, and the
+  view adds 8,997 B (the next entry). In BoardView.ts the zoom, the build and the cards ship with every board whether
+  its page uses them or not.
+
+## 2026-12-03: bytes board page, 78,000 -> 87,000 (step 12, BoardView hydrating)
+
+- Step and commit: 12; the row and the fixture's lock (`bun run bytes --lock`) in the commit that adds this entry
+- Measurement: 86,927 B by `bun bench/gates/bytes.ts` (load 21.4) on the new fixture (158074c18dc23dfe), rounded up
+  to 100 B, against 77,930 at the base 4bc28172. The old fixture (f29483ee7c97adb6, the page before its view) on this
+  lane's source weighs 78,407.
+- Cause: bench/fixtures/board-page.ts now hydrates `BoardView` over the session, as the row's note always described
+  ("flowchart type, session, drag, view, tables and hydration"). Minified, against the old fixture on the base:
+  ui/BoardView.ts +14,776 B, internal/motion.ts +2,983 (the build), internal/scene.ts +2,371, Fit +327, Diagram +315;
+  477 B gzipped of the rise is the session's changes under the old page (the next entry). s1's page with its view
+  weighed 46,212 B on s1's smaller drawing; today's ./ui board is 24,283 B with no type in it.
+- Smaller changes tried: the forms drawn by the view (the previous entry).
+- Win it back: ui/BoardView.ts. The zoom and pan, the build's walk and the cards' overlay and copies are in every
+  board page; options that pull them in only when a page passes them (separate modules behind each option) are the
+  lever, at the cost of a less simple signature.
+
+## 2026-12-03: bytes ., 106,900 -> 107,300, ./Board, 42,600 -> 43,200, and ./Drag, 29,900 -> 30,000 (step 12)
+
+- Step and commit: 12; the rows in the commit that adds this entry
+- Measurement: 107,225, 43,162 and 29,916 B by `bun bench/gates/bytes.ts` (load 21.4), each rounded up to 100 B,
+  against 106,809, 42,584 and 29,913 at the base 4bc28172 by the same bundling (the gate's options on that commit's
+  source): +416, +578 and +3. ./Drag was 13 B over its row at the base.
+- Cause: internal/board.ts, +1,133 B minified: the pin (`Options.pin`, next entries), the 24 px press plates
+  (`pressedAt`), the view's registry (`viewOf`: the scene on screen, the type and model to draw forms with, the
+  cost counter) and the first measure emitted at once; internal/scene.ts +697 B, Svg -465 B (`pathData` and
+  `safeHref` moved there for the views). ./Drag: dragStart's `drew` hook, which counts a drag's renders for
+  TestBoard's `cost`.
+- Smaller changes tried: the forms of a board given no width moved from internal/board.ts to the view: ./Board
+  43,512 -> 43,162.
+- Win it back: internal/board.ts's registry is the view's door into the session; a view that read only the declared
+  `Board` would need the scene on screen and the draggable test declared there (an API change).
+
+## 2026-12-03: Board.Options.pin, a press pins any part (features 53, 54 and 76)
+
+- Step and commit: 12, f106858d
+- Why: feature 53 pins a mark on a press, fades the rest and lets go on a second press, Escape or the ground; 54
+  pins on any type; 76 was today's `pin` prop. Step 10's press selects only a part that moves (its tests expect a
+  press on a fixed part to select nothing), so the pin is a session option, off by default, not a change to
+  `select`. test/ui/BoardView.test.ts: a flowchart's node pinned, the rest at 0.2, the words said, and let go three
+  ways; a pie's slice and a kanban card, its column kept.
+- Declaration diff, research/synthesis/api/Board.ts (src/Board.ts has it):
+
+  ```diff
+     readonly history?: number | undefined
+  +  /**
+  +   * A press pins any part, as the selection, a part that does not move too; a second press, Escape or the ground
+  +   * lets it go. Off by default: a press selects only a part that moves.
+  +   */
+  +  readonly pin?: boolean | undefined
+     /** The page's drags over the type's: compose, override or replace the generated specs. */
+  ```
+- API.md: regenerated by `python3 -I research/tools/api_md.py research/synthesis plan/API.md` once applied (lead).
+
+## 2026-12-03: BoardView's build and cards options (features 56, 57, 58 and 77; 61 and 68)
+
+- Step and commit: 12, f106858d
+- Why: the brief's steps and holds through `Motion.build` (56 lights a step's parts, 57 walks them holding each, 58
+  ends the walk on a reader's press, 77 was today's `step` and `hold` props) and page cards through the overlay layer
+  (61), each measured out of sight into `Board.resize`'s sizes (68). The declared options have neither. `cards` is
+  generic in its message, so a card can hold no handler that would reach the board's own messages; a page's handlers
+  go on the page's own elements. test/ui/BoardView.test.ts and test/ui/server.test.ts.
+- Declaration diff, research/synthesis/api/ui/BoardView.ts (src/ui/BoardView.ts has it):
+
+  ```diff
+       readonly zoom?: boolean | undefined
+  +    /**
+  +     * Plays `Motion.build` on the board's scene, each part `step` ms (default 400) in `order`, held `hold` ms
+  +     * (default none) between parts; a reader's press or key ends it.
+  +     */
+  +    readonly build?: {
+  +      readonly order?: ReadonlyArray<string> | undefined
+  +      readonly step?: number | undefined
+  +      readonly hold?: number | undefined
+  +    } | undefined
+  +    /**
+  +     * The page's card for a part, drawn over its mark, the overlay letting every pointer event through to the board;
+  +     * each is measured out of sight at its mark's width into `Board.resize`'s sizes.
+  +     */
+  +    readonly cards?: (<A>(part: string, h: Html.H<A>) => View.Content<A> | undefined) | undefined
+     }
+  ```
+- API.md: regenerated by `python3 -I research/tools/api_md.py research/synthesis plan/API.md` once applied (lead).
+
+## 2026-12-03: TestBoard, resize with sizes, said and cost; make takes the view's options
+
+- Step and commit: 12, 90d04fe2 and the commit that adds this entry
+- Why: the kept features' tests drive the board through TestBoard, and three of them need more than the declared
+  hands: 68 resizes with the sizes the hidden copies measured (`resize(width, sizes)`), 53 reads the live region's
+  words (`said`), 75 and 78 count what a press or an edit cost (`cost`, the plan's "press-cost counter, in
+  TestBoard"). `make` takes the view's options (zoom, build, cards, label) beside the session's, so a test mounts the
+  view a page would. `wheel`, `pinch` and `zoomKey` are the brief's (NOTES.md, step 12), shown here for the whole
+  interface.
+- Declaration diff, research/synthesis/api/ui/testing.ts (src/ui/testing.ts has it):
+
+  ```diff
+  -  /** The box resized: what the view's `ResizeObserver` would report. */
+  -  readonly resize: (width: number) => Effect.Effect<void, Play.StepError>
+  +  /** The box resized, with the sizes the hidden copies of the page's cards measured at. */
+  +  readonly resize: (width: number, sizes?: Readonly<Record<string, Board.Size>>) => Effect.Effect<void, Play.StepError>
+     ...
+     readonly svg: () => Readonly<Record<string, string>>
+  +  /** Control or Command with the wheel, `deltaY` px at a point, as the gesture mount sends it. */
+  +  readonly wheel: (at: Scene.Point, deltaY: number) => Effect.Effect<void, Play.StepError>
+  +  /** Two fingers spread `by` times about a point, as the gesture mount sends it. */
+  +  readonly pinch: (at: Scene.Point, by: number) => Effect.Effect<void, Play.StepError>
+  +  /** `+` zooms in about the middle; `0` resets. */
+  +  readonly zoomKey: (key: "+" | "0") => Effect.Effect<void, Play.StepError>
+  +  /** The live region's words. */
+  +  readonly said: () => string
+  +  /** What the last action cost: the draws it ran (a drag's renders among them), the frames it showed, and the states the last press reached. */
+  +  readonly cost: () => { readonly draws: number; readonly frames: number; readonly states: number }
+   }
+   ...
+     model: M,
+  -  options?: Board.Options<M> & { readonly scheme?: Look.Scheme | undefined }
+  +  options?: Board.Options<M> & NonNullable<Parameters<typeof BoardView>[2]>
+   ) => Effect.Effect<
+  ```
+- API.md: regenerated by `python3 -I research/tools/api_md.py research/synthesis plan/API.md` once applied (lead).

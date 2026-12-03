@@ -1936,3 +1936,86 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   and -0 as the text does, and every other number keys as its text would.
 - The overlap check's crossing test returns at the first parameter off its segment; it computes the same two
   parameters in the same order, so it says the same.
+
+## Step 12: UI
+
+- ui/BoardView.ts holds DiagramView, Responsive, BoardView and Figure as declared, with BoardView's `build` and
+  `cards` options (FRICTION.md); ui/testing.ts holds TestBoard. The kept features' tests: test/ui/BoardView.test.ts
+  (13, through TestBoard, no DOM) has 20, 21 and 59, 53 and 54, 56, 57, 58 and 77, 62, 68's sizes, 75 and 78, and
+  the gate's drive (a kanban card pressed, dragged to Done, Escape); test/ui/server.test.ts (9, happy-dom) has the
+  server render and hydration, 52, 61 and 68's copies, 64, 74, Responsive and Figure.
+- Hydration: the session rides in BoardView's props through `Schema.declare`, and the board component's model is a
+  change counter with the zoom, the pan, the walk and the words said. The state shipped is 128 B for a flowchart of
+  12 or 100 nodes, with a width or none (`HtmlServer.serializeState` of `renderToHtml`'s state, a scratch script);
+  the tests hold it under 400 B through `ssr`, which adopts `/Page/DiagramBoard[]` and finds no `<script`.
+- Every form: given no width, the server writes each form of `Diagram.responsive` (320 to 1440 px) under container
+  queries in the board's own box (`container-type: inline-size`). The view draws them itself through the board's
+  registry (`viewOf(board).drawing`: the type, the model, the look and the text metrics the session measures with),
+  kept per look and model, so ./Board carries no forms code. The live board's first measure takes the form for its
+  box at once, with no transition (TestBoard: `resize(400)` shows one frame, the next frame none).
+- Server and browser measure with `Text.layerBuiltin` (the board page fixture and the tests). Figure, which takes no
+  layer as declared, draws with `Text.metricsBuiltin` itself, so a page's own font tables do not reach it.
+- Paints stay inline (s1 F7): a token is `style="fill:var(--ed-accent, light-dark(#l, #d))"` on its mark and a literal
+  colour an attribute. Checked in Chrome 158.0.8127.89 (puppeteer-core, `$S/f7/run.ts`): a `<style>` inside the
+  `svg` hydrates there (adopted, nothing replaced, the markers gone, the rule applied), so the browser does not force
+  inline paints; happy-dom 21.0.4 under `ssr` still fails it ("Server rendering and hydration disagree") and the
+  inline form hydrates in both. Kept inline so the hydration tests run; classes would shorten a big board's HTML (the
+  lead's call; upstream list below).
+- Press plates (20): in the board's press (internal/board.ts `pressedAt`), after `Scene.hit` misses: a mark under 24
+  CSS px either way is pressed within 24 px about its middle, an open line within 12 px of its curve; a side of 24 px
+  or more gets no margin. `Scene.hit` stays exact, as declared. The plate is 24 px at the fit's scale, so zoomed in it
+  grows with the drawing.
+- Zoom and pan (21, 59): the view's own placement, a transform on `g.ed-plane`, scale 1 to 8, off unless `zoom`.
+  Ctrl or Cmd with the wheel zooms about the pointer, by e^(-deltaY/200) a wheel event; two pointers pinch, the second
+  cancelling the first's press; `+` or `=` zooms 1.25 about the middle, `0` resets; dragging the ground pans, the
+  offset held within [room/4 - room·scale, 0.75·room], so a quarter of the room always shows the drawing. A board
+  without `zoom` passes those keys and the ground to the session.
+- The brief's zoom hands in TestBoard: `wheel(at, deltaY)` and `pinch(at, by)` answer the gesture mount with the
+  `Zoomed` message it sends once it has turned the browser's wheel or two pointers into a factor at a point of the
+  drawing's box; `zoomKey("+" | "0")` fires the key at the board's box. Effect UI has no wheel event, so the mount
+  listens on its element (`passive: false`, only with Ctrl or Cmd, so a plain wheel scrolls the page).
+- Pin (53, 54, 76) is `Board.Options.pin`, off by default (FRICTION.md): a press on any part pins it as the
+  selection, a second press, Escape or the ground lets it go, and a part that moves selects and drags as before.
+  Told by the state and in words: a selection, pinned or walked to with the keys, marks its part `data-state=
+  "selected"` and fades every mark not tied to it to 0.2 (not during a drag); the live region says "Draw, pinned."
+  and "Draw, unpinned.". Tied: the part's own marks, its lines and their other ends, the lanes and groups holding it,
+  marks naming it among their `parts`.
+- Builds (56, 57, 58, 77): `build: { order, step, hold }` plays `Motion.build` on the board's scene with a hold of
+  `hold` ms after each reveal from the second on, frame by frame on `HtmlSubscription.onAnimationFrame` while it
+  walks; a press or a key ends it. Today's `Board.next` (57) is not a session command here: the walk is the view's.
+- Cards (61, 68): `cards(part, h)` is generic in its message, so a card holds no handler that reaches the board; the
+  overlay (`.ed-cards`, `pointer-events: none`) places each card over its part in percentages of the drawing, and
+  `.ed-measure` (`aria-hidden`, `inert`) holds a copy of each at its part's drawn width, whose sizes the
+  ResizeObserver sends with the width into `Board.resize`.
+- Draggable markup (62): a draggable mark has `data-drag`, `cursor: grab` (`grabbing` while held) and
+  `touch-action: none`, and only those marks do; the box takes `user-select: none` during a drag, the held part's
+  marks `data-state="dragging"`. No `aria-roledescription` on marks, which take no focus: the box is
+  `role="application"` with `aria-roledescription="diagram board"`, and the live region says what is selected and
+  held.
+- 65 (copy as an image) is left to the step 11 merge: Png was not on rewrite when the lane branched (4bc28172), and
+  the lane does not depend on step 11. Png landed on rewrite at 0f3f57b5 while the lane ran; building 65 there is a
+  key on the board through `Png.write` of the scene on screen with the page's `Rasterizer` and `Text.Fonts`, the bytes
+  to the clipboard (the lead's call: the lane can merge rewrite and build it).
+- 74: today's `Board.create(figure)` is `Board.make(diagram)(model)` on server and browser, presented by
+  `BoardView(h, board)`; server.test.ts and the board page fixture make their boards so.
+- 75 and 78, TestBoard's `cost()`: the draws, frames and states since the last action, from the session's counters
+  (`Live.cost`: internal/board.ts's draws, dragStart's renders through its `drew` hook, `Core.reach` at a press) and
+  TestSession's frames. 75: a page's edit plays frame by frame; 78: a press on a 100-node flowchart costs no draw and
+  no frame.
+- The r11 audit on DiagramView's server output, in Chrome 158 (`bun bench/audit/audit.ts --out $S/audit/view --inputs
+  $S/audit/inputs --probe $S/audit/ui-probe.ts`, 23 inputs, 12 types in two sizes), against the same run on
+  `Svg.write` (`--out $S/audit/svg`): the same on every count (clean at 390 px 21, lost words at 390 px 15, clean at
+  768 and 1440 px 23, text under 4.5:1 none, lines under 3:1 34 of 145, faces 0); the view's lowest text contrast is
+  7.06 against 5.19, its paints following the scheme.
+- bench/probes/rewrite.ts `boardHtml` had never run on rewrite (no ./ui before this step). Its page now has a model
+  Schema (`Schema.Null`; Effect UI's server serializer fails on a component without one) and it provides
+  `Text.metricsBuiltin`, which `Board.make` needs as declared. firstBoard by `bun bench/measure.ts --worktree <lane>
+  --probe bench/probes/rewrite.ts --only firstBoard` at 4f2b9c4b (load 2.5 to 2.7): bun 106.2 ms net, node 279.4,
+  against 140 and 340.
+- Upstream, for the user to file (none filed): Effect UI has no wheel event (the mount listens itself); an element
+  takes one `onMount`, so the gestures and the ResizeObserver share one mount (s1 F6; a ResizeObserver subscription
+  in `HtmlSubscription` would split them); happy-dom 21.0.4 fails Effect UI's hydration of a `<style>` inside an
+  `svg` that Chrome 158 hydrates (s1 F7); Effect UI's server render of a component with no model Schema fails inside
+  `stateCodecOf` ("schema.ast" undefined) instead of naming the missing Schema.
+- `$S` is this lane's scratch folder,
+  /private/tmp/claude-501/-Users-cjpher-Documents-effect-diagram/3ac98837-bea6-4086-bc6f-dac56a85d932/scratchpad/lane12.

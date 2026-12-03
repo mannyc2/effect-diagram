@@ -616,7 +616,8 @@
     "effect-diagram": "./bin/effect-diagram.ts"
   },
   "files": [
-    "bin",
+    "bin/effect-diagram.ts",
+    "bin/types.ts",
     "dist",
     "fonts/OFL.txt",
     "fonts/geist-400.ttf",

@@ -57,6 +57,11 @@ const line: P = {
   }
 }
 
+/** The keys whose values are given; undefined when none is. */
+const defined = (o: Record<string, unknown>) => {
+  const given = Object.entries(o).filter(([, v]) => v !== undefined)
+  return given.length === 0 ? undefined : Object.fromEntries(given)
+}
 const quote = (s: string) => `"${s.replace(/\\/g, "\\\\").replace(/"/g, "\\\"").replace(/\n/g, "\\n")}"`
 
 /** The packet grammar: the header, then a field a line from bit 0. */
@@ -71,22 +76,17 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model>
     if (key === "bitsPerRow" && n !== undefined) return { ...m, bitsPerRow: Math.floor(Math.min(n, 4096)) }
     if (key === "bitWidth" && n !== undefined) return { ...m, bitWidth: Math.min(n, 1024) }
     if (key === "showBits" && typeof value === "boolean") return { ...m, showBits: value }
-    return key === "bitOrder" && (value === "ascending" || value === "descending")
-      ? { ...m, bitOrder: value }
-      : undefined
+    if (key === "bitOrder" && (value === "ascending" || value === "descending")) return { ...m, bitOrder: value }
+    return undefined
   },
   writeFront: (m) => {
-    const config = {
-      ...(m.bitsPerRow === undefined ? {} : { bitsPerRow: m.bitsPerRow }),
-      ...(m.bitWidth === undefined ? {} : { bitWidth: m.bitWidth }),
-      ...(m.showBits === undefined ? {} : { showBits: m.showBits }),
-      ...(m.bitOrder === undefined ? {} : { bitOrder: m.bitOrder })
-    }
-    return {
-      ...(m.title === undefined ? {} : { title: m.title }),
-      ...(m.description === undefined ? {} : { description: m.description }),
-      ...(Object.keys(config).length === 0 ? {} : { config: { packet: config } })
-    }
+    const config = defined({
+      bitsPerRow: m.bitsPerRow,
+      bitWidth: m.bitWidth,
+      showBits: m.showBits,
+      bitOrder: m.bitOrder
+    })
+    return defined({ title: m.title, description: m.description, config: config && { packet: config } }) ?? {}
   },
   rows: (m, report) => {
     const given = new Set<string>()

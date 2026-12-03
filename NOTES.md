@@ -611,10 +611,33 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   #18 at each width).
 - Wardley, widths (`bun $S/draw-all.ts wardley wardley <dir>`): 19 texts at 390, 768 and 1440, 0 wider than the
   room, 0 lint overlaps, 4 reported overlaps (the notes above). `bun bench/audit/audit.ts --out <dir> --corpus
-  wardley`: clean 18/19 at 390, 19 at 768 and 1440; the miss, #18, loses no word: its note "Build mobile-first
-  experience" breaks after the hyphen at 390, so the count against the default finds "mobile-first" missing, as with
-  flowchart's #111. 0 text under 4.5:1 in every scheme; the 57 lines under 3:1 are all the `grid` token's (stage and
+  wardley`: clean 18/19 at 390, 19 at 768 and 1440; the miss, #18, loses no word: its notes "Build mobile-first
+  experience" and "Migrate to cloud-native database" break after their hyphens at 390, so the count against the
+  default finds "mobile-first" and "cloud-native" missing, as with flowchart's #111. 0 text under 4.5:1 in every scheme; the 57 lines under 3:1 are all the `grid` token's (stage and
   grid lines, 1.29:1), as every grid; four faces 0 overflow, 0 overlapping pairs; Geist 0 overflow, overlap or clip.
+
+- Packet: `fields` in order from bit 0, each `id`, `label` and `bits` (at least 1), so a field's place is where the one
+  before it ends and no gap or overlap can be written; `bitsPerRow` (1-4096, 32 absent), `bitWidth` (1-1024, 32
+  absent), `showBits` and `bitOrder` are optional; a model past 10,000 rows is refused by a check, as today's
+  `packet-too-long`. Today's `unit` (bits or digits, for the words of a field's title) has no Mermaid syntax and is
+  not kept. Ids are the label made a part id, a repeat `_2`, as treemap's.
+- Packet, reading: `packet` or `packet-beta`; `0-15: "Label"`, `106: "Label"` and `+16: "Label"`, each starting where the
+  one before ends (a gap, an overlap or an end before its start is a read error on the line, as today); labels in
+  `"` or `'` with backslash escapes; `title`, `accTitle` (the title) and `accDescr` (the description), where today
+  drops the last two; `config.packet`'s four keys. Other front matter (corpus #3's `themeVariables.packet`) is
+  reported `lossy` (info), where today ignores it. Corpus 4/4 reads, writes and reads back equal, with parts equal to
+  today's (`bun $S/parity.ts packet Packet $S`, normalised by `$S/norm-packet.ts`).
+- Packet, drawing: two forms, `grid` and `list` (direction TB, as ishikawa's list is its form by a setting). The grid
+  narrows a bit to the room down to 14 px; a field is a box in `surface`, its label inside at the body size or the
+  caption size on two lines at most and never cut in a word, else under its row on the first line with room
+  (`moved-label`, info); bit numbers above are caption size in `text2` (today 10 px), left out where one would touch
+  the one before (`thinned-ticks`, info). The list writes each field's label and its bits (`0-15`) over a bar of its
+  row with its place in the accent tint; the whole entry is the field's press target. Widths: 0 wider than the room,
+  0 overlaps; the grid at 768 and 1440, the list at 390 (#2, 16 bits a row, a grid at 390).
+- Packet, audit (`--corpus packet`): clean 1/4 at 390, 3/4 at 768, 4/4 at 1440; 0 text under 4.5:1 and 0 lines under
+  3:1 in every scheme, 0 overflow or overlap in every face. No word is lost: the misses are the list's ranges (`0-15`
+  where the grid writes 0 and 15), a field split over two rows named once in the list where the grid names each
+  piece, and two bit numbers thinned at 768 (106 and 108, reported `thinned-ticks`).
 
 ## Step 9: Motion
 

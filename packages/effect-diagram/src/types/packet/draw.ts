@@ -22,6 +22,8 @@ import type * as Text from "../../Text.ts"
 import type { Packet } from "./model.ts"
 
 /** A field's piece in one row: its bits there, and which of the field's pieces it is, 0 for the first. */
+type Anchor = Scene.Text["anchor"]
+
 interface Piece {
   readonly field: number
   readonly id: string
@@ -67,66 +69,43 @@ export const describe = (model: Packet): string => {
 
 /** What both forms draw with: fonts, the margin, marks and their words. */
 const canvas = (model: Packet, context: Diagram.Context) => {
-  const m = context.look.metrics
-  const font = (step: keyof Look.Metrics["type"], weight?: number): Text.Font => {
+  const [m, room, measure] = [context.look.metrics, context.width, context.measure]
+  const font = (step: keyof Look.Metrics["type"]): Text.Font => {
     const t = m.type[step]
-    return { ...m.font, size: t.size, lineHeight: t.line / t.size, weight: weight ?? t.weight }
+    return { ...m.font, size: t.size, lineHeight: t.line / t.size, weight: t.weight }
   }
-  const room = context.width
   const margin = room !== undefined && room < 480 ? m.space.margin.narrow : m.space.margin.wide / 2
   const marks: Array<Scene.Mark> = []
   const problems: Array<Problem.Problem> = []
   const points: Record<string, Scene.Point> = {}
-  const text = (
-    id: string,
-    part: string | undefined,
-    role: Scene.Role,
-    b: Text.Box,
-    f: Text.Font,
-    x: number,
-    top: number,
-    anchor: Scene.Text["anchor"],
-    fill = "text"
-  ) =>
-    void marks.push({
-      _tag: "Text",
-      id,
-      role,
-      part,
-      x,
-      y: top + b.ascent,
-      lines: b.lines,
-      widths: b.widths,
-      font: f,
-      anchor,
-      paint: { fill }
-    })
+  const partOf = (id: string) => (id === "title" ? undefined : id.split("#")[0])
+  /** Words whose box's top is at `t`; a bit number (role axis) muted. */
+  const text = (id: string, role: Scene.Role, b: Text.Box, font: Text.Font, x: number, t: number, anchor: Anchor) => {
+    const [{ lines, widths }, paint, part] = [b, { fill: role === "axis" ? "text2" : "text" }, partOf(id)]
+    marks.push({ _tag: "Text", id, role, part, x, y: t + b.ascent, lines, widths, font, anchor, paint })
+  }
   const rect = (
     id: string,
-    part: string | undefined,
     role: Scene.Role,
     x: number,
     y: number,
     width: number,
     height: number,
     paint: Scene.Paint
-  ) => void marks.push({ _tag: "Rect", id, role, part, x, y, width, height, radius: 4, paint })
+  ) => void marks.push({ _tag: "Rect", id, role, part: partOf(id), x, y, width, height, radius: 4, paint })
+  const say = (code: Problem.Problem["code"], message: string) =>
+    void problems.push({ code, severity: "info", at: "/fields", message })
   const fonts = { body: font("body"), cap: font("caption"), head: font("title") }
-  const title = model.title
-    ? context.measure({
-      text: model.title,
-      font: fonts.head,
-      maxWidth: room === undefined ? undefined : room - 2 * margin
-    })
-    : undefined
-  if (title !== undefined) text("title", undefined, "title", title, fonts.head, 0, 0, "start")
+  const most = room === undefined ? undefined : room - 2 * margin
+  const title = model.title ? measure({ text: model.title, font: fonts.head, maxWidth: most }) : undefined
+  if (title !== undefined) text("title", "title", title, fonts.head, 0, 0, "start")
+  /** Words in `w`, at the body size or the caption size, on two lines at most and never cut in a word. */
+  const fit = (s: string, w: number) =>
+    [fonts.body, fonts.cap].map((f) => ({ f, b: measure({ text: s, font: f, maxWidth: w }) })).find(({ b, f }) =>
+      b.lines.length <= 2 && b.width <= w && s.split(/\s+/).every((x) => measure({ text: x, font: f }).width <= w)
+    )
   const top = title === undefined ? 0 : title.height + 12
-  const fit = (s: string, f: Text.Font, w: number): Text.Box | undefined => {
-    const b = context.measure({ text: s, font: f, maxWidth: w })
-    const words = s.split(/\s+/).every((x) => context.measure({ text: x, font: f }).width <= w)
-    return b.lines.length <= 2 && b.width <= w && words ? b : undefined
-  }
-  return { m, room, margin, marks, problems, points, text, rect, fonts, title, top, fit, measure: context.measure }
+  return { m, room, margin, marks, problems, points, text, rect, say, fonts, top, fit, measure }
 }
 type Canvas = ReturnType<typeof canvas>
 
@@ -134,11 +113,12 @@ const finish = (model: Packet, c: Canvas) => {
   const b = Scenes.bounds(c.marks)
   const empty = Scenes.empty(Math.max(0, b.x + b.width) + 2 * c.margin, Math.max(0, b.y + b.height) + 2 * c.margin)
   const base = Scenes.translate({ ...empty, marks: c.marks, points: c.points }, { x: c.margin, y: c.margin })
+  const description = model.description ?? describe(model)
   return Run.done({
     ...base,
     type: "packet",
     title: model.title ?? "",
-    description: model.description ?? describe(model),
+    description,
     fit: { ...base.fit, problems: c.problems }
   })
 }
@@ -146,50 +126,39 @@ const finish = (model: Packet, c: Canvas) => {
 const grid = (model: Packet, c: Canvas) => {
   const { fonts, fit, measure, rect, text } = c
   const [wide, most, shows] = [model.bitsPerRow ?? 32, model.bitWidth ?? 32, model.showBits !== false]
-  const bit = c.room === undefined
-    ? most
-    : Math.max(Math.min(LEAST, most), Math.min(most, (c.room - 2 * c.margin + GAP) / wide))
-  const xOf = (p: Piece) =>
-    (model.bitOrder === "descending" ? wide - (p.start % wide) - (p.end - p.start + 1) : p.start % wide) * bit
+  const room = c.room === undefined ? most : (c.room - 2 * c.margin + GAP) / wide
+  const bit = Math.max(Math.min(LEAST, most), Math.min(most, room))
+  const down = model.bitOrder === "descending"
+  const xOf = (p: Piece) => (down ? wide - (p.start % wide) - (p.end - p.start + 1) : p.start % wide) * bit
   const moved: Array<string> = []
-  let thinned = 0
-  let y = c.top
+  let [y, thinned] = [c.top, 0]
   for (const row of rows(model)) {
     const cells = row.map((p) => {
       const w = (p.end - p.start + 1) * bit - GAP
-      const f = fit(label(model, p), fonts.body, w - 8) === undefined ? fonts.cap : fonts.body
-      return { p, x: xOf(p), w, f, inside: fit(label(model, p), f, w - 8) }
+      return { p, x: xOf(p), w, inside: fit(label(model, p), w - 8) }
     })
-    if (shows) {
-      // The bits each field starts and ends at, left out where a number would touch the one before.
-      let right = -Infinity
-      for (const { p, w, x } of cells.toSorted((a, b) => a.x - b.x)) {
-        const [lo, hi] = model.bitOrder === "descending" ? [p.end, p.start] : [p.start, p.end]
-        const ends = p.start === p.end ? [[`${lo}`, x + w / 2, "middle"] as const] : [
-          [`${lo}`, x, "start"] as const,
-          [`${hi}`, x + w, "end"] as const
-        ]
-        for (const [s, at, anchor] of ends) {
-          const b = measure({ text: s, font: fonts.cap })
-          const left = anchor === "start" ? at : anchor === "end" ? at - b.width : at - b.width / 2
-          if (left < right + 4) {
-            thinned++
-            continue
-          }
-          right = left + b.width
-          text(`fields/${p.id}#bit-${s}`, `fields/${p.id}`, "axis", b, fonts.cap, at, y, anchor, "text2")
-        }
+    // The bits each field starts and ends at, left out where a number would touch the one before.
+    let right = -Infinity
+    for (const { p, w, x } of shows ? cells.toSorted((a, b) => a.x - b.x) : []) {
+      const [lo, hi] = down ? [p.end, p.start] : [p.start, p.end]
+      const one: Array<[number, number, Anchor]> = [[lo, x + w / 2, "middle"]]
+      for (const [n, at, anchor] of p.start === p.end ? one : [[lo, x, "start"], [hi, x + w, "end"]] as const) {
+        const b = measure({ text: `${n}`, font: fonts.cap })
+        const left = at - (anchor === "start" ? 0 : anchor === "end" ? b.width : b.width / 2)
+        if (left < right + 4) thinned++
+        else text(`fields/${p.id}#bit-${n}`, "axis", b, fonts.cap, at, y, anchor)
+        right = left < right + 4 ? right : left + b.width
       }
-      y += 18
     }
-    const h = Math.max(ROW, ...cells.map((k) => (k.inside?.height ?? 0) + 12))
+    y += shows ? 18 : 0
+    const h = Math.max(ROW, ...cells.map((k) => (k.inside?.b.height ?? 0) + 12))
     const under: Array<number> = []
-    for (const { p, x, w, f, inside } of cells) {
+    for (const { p, x, w, inside } of cells) {
       const [part, id] = [`fields/${p.id}`, p.part === 0 ? `fields/${p.id}` : `fields/${p.id}#${p.part + 1}`]
-      rect(id, part, "node", x, y, w, h, { fill: "surface", stroke: "border", strokeWidth: c.m.stroke.border })
+      rect(id, "node", x, y, w, h, { fill: "surface", stroke: "border", strokeWidth: c.m.stroke.border })
       if (p.part === 0) c.points[part] = { x: x + w / 2, y: y + h / 2 }
       if (inside !== undefined) {
-        text(`${id}#label`, part, "label", inside, f, x + w / 2, y + (h - inside.height) / 2, "middle")
+        text(`${id}#label`, "label", inside.b, inside.f, x + w / 2, y + (h - inside.b.height) / 2, "middle")
       } else if (label(model, p) !== "") {
         // Under the row, on the first line there with room.
         const b = measure({ text: label(model, p), font: fonts.cap })
@@ -197,28 +166,14 @@ const grid = (model: Packet, c: Canvas) => {
         let line = 0
         while (line < under.length && left < (under[line] ?? 0) + 8) line++
         under[line] = left + b.width
-        text(`${id}#label`, part, "label", b, fonts.cap, left, y + h + 4 + line * (b.height + 2), "start")
+        text(`${id}#label`, "label", b, fonts.cap, left, y + h + 4 + line * (b.height + 2), "start")
         moved.push(p.id)
       }
     }
     y += h + (under.length === 0 ? 0 : 4 + under.length * 18) + GAP
   }
-  if (moved.length > 0) {
-    c.problems.push({
-      code: "moved-label",
-      severity: "info",
-      at: "/fields",
-      message: `${moved.join(", ")}: labels under their rows`
-    })
-  }
-  if (thinned > 0) {
-    c.problems.push({
-      code: "thinned-ticks",
-      severity: "info",
-      at: "/fields",
-      message: `${thinned} bit numbers left out where they would touch`
-    })
-  }
+  if (moved.length > 0) c.say("moved-label", `${moved.join(", ")}: labels under their rows`)
+  if (thinned > 0) c.say("thinned-ticks", `${thinned} bit numbers left out where they would touch`)
   return finish(model, c)
 }
 
@@ -228,41 +183,28 @@ const list = (model: Packet, c: Canvas) => {
   const { fonts, measure, rect, text } = c
   const wide = model.bitsPerRow ?? 32
   const inner = Math.max(160, (c.room ?? 360) - 2 * c.margin)
-  const unit = inner / wide
-  const all = rows(model).flat()
+  const [unit, all] = [inner / wide, rows(model).flat()]
+  const tint = { fill: "accentTint", stroke: "accentLine", strokeWidth: c.m.stroke.border }
   let y = c.top
   model.fields.forEach((f, i) => {
-    const [mine, part] = [all.filter((p) => p.field === i), `fields/${f.id}`]
-    const [first, last] = [mine[0]?.start ?? 0, mine.at(-1)?.end ?? 0]
+    const [mine, part, start] = [all.filter((p) => p.field === i), `fields/${f.id}`, y]
     const words = measure({ text: f.label, font: fonts.body, maxWidth: inner })
-    const bits = measure({ text: span({ start: first, end: last }), font: fonts.cap })
+    const bits = measure({ text: span({ start: mine[0]?.start ?? 0, end: mine.at(-1)?.end ?? 0 }), font: fonts.cap })
     const together = words.width + 8 + bits.width <= inner
-    const start = y
-    text(`${part}#label`, part, "label", words, fonts.body, 0, y, "start")
-    text(
-      `${part}#bits`,
-      part,
-      "axis",
-      bits,
-      fonts.cap,
-      together ? words.width + 8 : 0,
-      together ? y + words.height - words.ascent - bits.height + bits.ascent : y + words.height,
-      "start",
-      "text2"
-    )
+    const [bx, by] = together
+      ? [words.width + 8, y + words.height - words.ascent - bits.height + bits.ascent]
+      : [0, y + words.height]
+    text(`${part}#label`, "label", words, fonts.body, 0, y, "start")
+    text(`${part}#bits`, "axis", bits, fonts.cap, bx, by, "start")
     y += words.height + (together ? 0 : bits.height) + 4
     for (const p of mine) {
       const count = p.end - p.start + 1
       const at = model.bitOrder === "descending" ? wide - (p.start % wide) - count : p.start % wide
-      rect(`${part}#row-${p.part + 1}`, part, "decoration", 0, y, inner, BAR, { fill: "subtle" })
-      rect(`${part}#bar-${p.part + 1}`, part, "decoration", at * unit, y, Math.max(2, count * unit), BAR, {
-        fill: "accentTint",
-        stroke: "accentLine",
-        strokeWidth: c.m.stroke.border
-      })
+      rect(`${part}#row-${p.part + 1}`, "decoration", 0, y, inner, BAR, { fill: "subtle" })
+      rect(`${part}#bar-${p.part + 1}`, "decoration", at * unit, y, Math.max(2, count * unit), BAR, tint)
       y += BAR + 2
     }
-    rect(part, part, "node", 0, start - 2, inner, y - start + 2, { fill: "none" })
+    rect(part, "node", 0, start - 2, inner, y - start + 2, { fill: "none" })
     c.points[part] = { x: inner / 2, y: (start + y) / 2 }
     y += 10
   })

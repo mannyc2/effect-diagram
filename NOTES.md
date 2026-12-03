@@ -999,13 +999,15 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
 
 ### swimlane
 
-- Four modules: model.ts 4, draw.ts 97, index.ts 23, mermaid.ts 17: 141 of the type's 150. The model is flowchart's
+- Four modules: model.ts 4, draw.ts 98, index.ts 23, mermaid.ts 18: 143 of the type's 150. The model is flowchart's
   under the identifier `Swimlane`: its top-level groups are the lanes (`groups`, a node's `group`), a group inside a
   lane is a group in it, and a node in no group sits in a band of its own after the lanes. Today's names them `lanes`
-  and a node's `lane`; keeping those names would take a reader of its own, about a hundred lines more (for the lead).
+  and a node's `lane`; keeping those names would take a reader of its own, about a hundred lines more (the lead kept
+  flowchart's).
 - Reader: flowchart's grammar under the `swimlane-beta` header (its first pattern, and the first row it writes, take
   the word), so it reads, keeps and reports what flowchart's does.
-- Drawing: flowchart's under its own name (`drawingOf("swimlane")`, 373cf8ae), with lanes from its engines: layered,
+- Drawing: flowchart's under its own name (`drawingOf("swimlane")` from flowchart's drawing.ts, a module the package
+  does not export, the lead's call; 373cf8ae), with lanes from its engines: layered,
   grid and manual each run with lanes. The engine places the flow with the lanes taken out; each lane's parts then
   move across into its band, in the groups' order 8 px apart, keeping their places along the flow and among
   themselves, and the titles take the start of the flow (a column left of rows, a row above columns). The engine

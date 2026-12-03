@@ -136,6 +136,8 @@ dist/types/eventmodeling/model.d.ts
 dist/types/eventmodeling/model.js
 dist/types/flowchart/draw.d.ts
 dist/types/flowchart/draw.js
+dist/types/flowchart/drawing.d.ts
+dist/types/flowchart/drawing.js
 dist/types/flowchart/index.d.ts
 dist/types/flowchart/index.js
 dist/types/flowchart/mermaid.d.ts

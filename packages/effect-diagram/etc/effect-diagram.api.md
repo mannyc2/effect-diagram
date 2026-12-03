@@ -1747,9 +1747,6 @@ const drawing_8: Diagram_2.Drawing<XyChart>;
 const drawing_9: Diagram_2.Drawing<Radar>;
 
 // @public
-const drawingOf: (type: string) => Diagram_2.Drawing<Flowchart>;
-
-// @public
 interface Drawn {
     // (undocumented)
     readonly problems: ReadonlyArray<Problem_2.Problem>;
@@ -26158,7 +26155,6 @@ declare namespace types_flowchart {
 
 declare namespace types_flowchart_draw {
     export {
-        drawingOf,
         drawing_2 as drawing,
         forms_2 as forms,
         engines_2 as engines,

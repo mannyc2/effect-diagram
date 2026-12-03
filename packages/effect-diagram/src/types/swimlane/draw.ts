@@ -19,6 +19,7 @@ import { indexOf, sizes } from "../../internal/place.ts"
 import * as Run from "../../internal/run.ts"
 import type * as Layout from "../../Layout.ts"
 import * as Flowchart from "../flowchart/draw.ts"
+import { drawingOf } from "../flowchart/drawing.ts"
 import type { Swimlane } from "./model.ts"
 
 const at = (a: ArrayLike<number>, i: number): number => a[i] ?? 0
@@ -110,7 +111,7 @@ const describe = (model: Swimlane): string => {
   }.`
 }
 
-const flowchart = /*#__PURE__*/ Flowchart.drawingOf("swimlane")
+const flowchart = /*#__PURE__*/ drawingOf("swimlane")
 
 export const drawing: Diagram.Drawing<Swimlane> = (model, context) =>
   flowchart({ ...model, description: model.description ?? describe(model) }, context)

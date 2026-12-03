@@ -179,8 +179,8 @@ export const read = <M>(grammar: Grammar.Grammar<M>) => (text: string) => {
       syntax(`line ${l.line}: ${e instanceof Error ? e.message : String(e)}`)
     }
     // Each top-level array's new elements get this line's span (an array that shrank drops the spans past its end).
-    for (const k of Object.keys(model ?? {})) {
-      const v: unknown = (model as Record<string, unknown>)[k]
+    for (const k in model) {
+      const v: unknown = model[k]
       if (!Array.isArray(v)) continue
       const list = spans.get(k) ?? spans.set(k, []).get(k) ?? []
       list.length = Math.min(list.length, v.length)

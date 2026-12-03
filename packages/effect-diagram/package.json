@@ -175,6 +175,26 @@
       "types": "./dist/types/block/model.d.ts",
       "default": "./dist/types/block/model.js"
     },
+    "./types/c4": {
+      "@effect-diagram/source": "./src/types/c4/index.ts",
+      "types": "./dist/types/c4/index.d.ts",
+      "default": "./dist/types/c4/index.js"
+    },
+    "./types/c4/draw": {
+      "@effect-diagram/source": "./src/types/c4/draw.ts",
+      "types": "./dist/types/c4/draw.d.ts",
+      "default": "./dist/types/c4/draw.js"
+    },
+    "./types/c4/mermaid": {
+      "@effect-diagram/source": "./src/types/c4/mermaid.ts",
+      "types": "./dist/types/c4/mermaid.d.ts",
+      "default": "./dist/types/c4/mermaid.js"
+    },
+    "./types/c4/model": {
+      "@effect-diagram/source": "./src/types/c4/model.ts",
+      "types": "./dist/types/c4/model.d.ts",
+      "default": "./dist/types/c4/model.js"
+    },
     "./types/class": {
       "@effect-diagram/source": "./src/types/class/index.ts",
       "types": "./dist/types/class/index.d.ts",

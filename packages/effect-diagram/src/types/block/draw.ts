@@ -15,6 +15,7 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
+import * as Cells from "../../internal/cells.ts"
 import * as Compose from "../../internal/compose.ts"
 import * as Kit from "../../internal/graph.ts"
 import { keysOf } from "../../internal/keys.ts"
@@ -58,88 +59,6 @@ const describe = (model: BlockDiagram): string => {
   return `${head} of ${shown.length} blocks and ${model.edges.length} edges${first === "" ? "" : `: ${first}`}.`
 }
 
-interface Item {
-  readonly key: string
-  readonly b: Block
-  span: number
-  col: number
-  row: number
-  w: number
-  h: number
-}
-interface Grid {
-  readonly C: number
-  readonly colW: number
-  readonly rowH: ReadonlyArray<number>
-  readonly w: number
-  readonly h: number
-}
-
-/** Each block's cell as a pin at its middle, and its size when it fills the cell: for the manual engine only. */
-const cells = (
-  columns: ReadonlyMap<string, number | undefined>,
-  kids: ReadonlyMap<string, Array<Item>>,
-  p: Kit.Prepared
-): Kit.Arranged => {
-  if (p.picked.engine.name !== "manual") return {}
-  const gap = p.spacing.node
-  const size = new Map(p.nodes.map((n) => [n.key, [n.w, n.h] as const]))
-  const box = new Map(p.graph.groups.map((g) => [g.id, g] as const))
-  const room = (key: string) => {
-    const g = box.get(key)
-    return [g?.padding ?? 0, g?.label === undefined ? 0 : g.label.height + 4, g?.label?.width ?? 0] as const
-  }
-  const grids = new Map<string, Grid>()
-  const natural = (c: string, seen: ReadonlySet<string>): Grid => {
-    const items = kids.get(c) ?? []
-    for (const it of items) {
-      if (it.b.kind === "group" && !seen.has(it.key)) {
-        const inner = natural(it.key, new Set(seen).add(it.key))
-        const [pad, cap, wide] = room(it.key)
-        ;[it.w, it.h] = [Math.max(inner.w, wide) + 2 * pad, inner.h + 2 * pad + cap]
-      } else [it.w, it.h] = size.get(it.key) ?? [0, 0]
-    }
-    const C = Math.max(1, columns.get(c) ?? items.reduce((n, it) => n + it.span, 0))
-    let [col, row] = [0, 0]
-    for (const it of items) {
-      it.span = Math.min(it.span, C)
-      if (col + it.span > C) [col, row] = [0, row + 1]
-      ;[it.col, it.row, col] = [col, row, col + it.span]
-    }
-    const colW = Math.max(0, ...items.map((it) => (it.w - (it.span - 1) * gap) / it.span))
-    const rowH = items.length === 0 ? [] : Array.from({ length: row + 1 }, () => 0)
-    for (const it of items) rowH[it.row] = Math.max(rowH[it.row] ?? 0, it.h)
-    const h = rowH.reduce((a, b) => a + b, 0) + Math.max(0, rowH.length - 1) * gap
-    const grid = { C, colW, rowH, w: C * colW + (C - 1) * gap, h }
-    grids.set(c, grid)
-    return grid
-  }
-  const sizes = new Map<string, readonly [number, number]>()
-  const rules: Array<Layout.Rule> = []
-  const place = (c: string, x0: number, y0: number, W: number, H: number) => {
-    const g = grids.get(c)
-    if (g === undefined) return
-    const colW = Math.max(g.colW, (W - (g.C - 1) * gap) / g.C)
-    const extra = g.rowH.length === 0 ? 0 : Math.max(0, H - g.h) / g.rowH.length
-    const tops = g.rowH.map((_, r) => y0 + g.rowH.slice(0, r).reduce((a, b) => a + b + extra + gap, 0))
-    for (const it of kids.get(c) ?? []) {
-      const [x, y] = [x0 + it.col * (colW + gap), tops[it.row] ?? y0]
-      const [w, h] = [it.span * colW + (it.span - 1) * gap, (g.rowH[it.row] ?? 0) + extra]
-      if (it.b.kind === "group") {
-        const [pad, cap] = room(it.key)
-        if (grids.has(it.key)) place(it.key, x + pad, y + pad + cap, w - 2 * pad, h - 2 * pad - cap)
-        grids.delete(it.key)
-      } else if (size.has(it.key)) {
-        if (it.b.points === undefined && !KEEP.includes(it.b.shape)) sizes.set(it.key, [w, h])
-        rules.push({ _tag: "Pin", part: it.key, x: x + w / 2, y: y + h / 2 })
-      }
-    }
-  }
-  const top = natural("", new Set())
-  place("", 0, 0, top.w, top.h)
-  return { sizes, rules }
-}
-
 export const drawing: Diagram.Drawing<BlockDiagram> = (model, context) => {
   const problems: Array<Problem.Problem> = []
   const keys = keysOf(model.blocks, BLOCKS)
@@ -153,13 +72,14 @@ export const drawing: Diagram.Drawing<BlockDiagram> = (model, context) => {
   const shapes: Record<string, Look.ShapeDef> = {}
   const nodes: Array<Kit.NodeSpec> = []
   const boxes: Array<Kit.GroupSpec> = []
-  const kids = new Map<string, Array<Item>>([["", []]])
+  const kids = new Map<string, Array<Cells.Item>>([["", []]])
   const columns = new Map<string, number | undefined>([["", model.columns]])
   model.blocks.forEach((b, i) => {
     const key = `blocks/${keys[i] ?? ""}`
     const group = inside(b, key)
     const list = kids.get(group ?? "") ?? kids.set(group ?? "", []).get(group ?? "")
-    list?.push({ key, b, span: Math.max(1, Math.min(b.span ?? 1, 1000)), col: 0, row: 0, w: 0, h: 0 })
+    const fill = b.points === undefined && !KEEP.includes(b.shape)
+    list?.push(Cells.item(key, b.kind === "group", fill, Math.max(1, Math.min(b.span ?? 1, 1000))))
     if (b.kind === "space") return
     if (b.id === undefined) {
       const message = `a ${b.kind ?? "block"} without an id is not drawn`
@@ -204,7 +124,7 @@ export const drawing: Diagram.Drawing<BlockDiagram> = (model, context) => {
     shapes,
     problems
   }
-  return Kit.draw(spec, context, (p) => cells(columns, kids, p))
+  return Kit.draw(spec, context, (p) => Cells.arrange(kids, columns, true, p))
 }
 
 export const forms: ReadonlyArray<Fit.Form<BlockDiagram>> = [

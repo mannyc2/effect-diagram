@@ -443,13 +443,15 @@ export const timeline = (steps: ReadonlyArray<Motion.Step>, narration: Narration
 }
 
 type Fade = { readonly fade?: number | undefined }
+
+/** A transition's reduced form, for a caller (the board) that plays no timeline and so bundles none. */
+export const reducedTransition = (m: Motion.Transition, o?: Fade): Motion.Transition =>
+  softly(m.from, m.to, { duration: m.duration }, Math.max(0, o?.fade ?? FADE))
+
 export function reduced(motion: Motion.Transition, options?: Fade): Motion.Transition
 export function reduced(motion: Motion.Timeline, options?: Fade): Motion.Timeline
 export function reduced(m: Motion.Transition | Motion.Timeline, o?: Fade): Motion.Transition | Motion.Timeline {
-  const fade = Math.max(0, o?.fade ?? FADE)
-  return "steps" in m
-    ? timeline(m.steps, narrations.get(m), fade)
-    : softly(m.from, m.to, { duration: m.duration }, fade)
+  return "steps" in m ? timeline(m.steps, narrations.get(m), Math.max(0, o?.fade ?? FADE)) : reducedTransition(m, o)
 }
 
 // A live timeline ---------------------------------------------------------------------------------------------------

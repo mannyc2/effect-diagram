@@ -32,6 +32,7 @@ import type * as Text from "../Text.ts"
 import * as Core from "./drag.ts"
 import * as Engine from "./dragStart.ts"
 import * as Keys from "./keys.ts"
+import { reducedTransition } from "./motion.ts"
 import * as Plain from "./patch.ts"
 
 const SLOP = 3
@@ -171,7 +172,7 @@ const play = <M, E>(live: Live<M, E>, to: () => Scene.Scene, motion?: Motion.Tra
     const frames = Effect.gen(function*() {
       if (live.options.animate !== false) {
         const full = Motion.between(live.onScreen, to(), { duration: 200, ...motion })
-        const t = live.options.reduced === true ? Motion.reduced(full) : full
+        const t = live.options.reduced === true ? reducedTransition(full) : full
         const t0 = yield* Clock.currentTimeMillis
         for (let at = 0; at < t.duration; at = (yield* Clock.currentTimeMillis) - t0) {
           yield* emit(live, keep(t.at(at), to(), part))

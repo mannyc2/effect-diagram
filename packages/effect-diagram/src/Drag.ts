@@ -9,20 +9,42 @@
  *   `withBranchTransition`.
  *
  * Distance is read from rendered states, as in the paper: a state's target is where the grabbed point sits when that
- * state is drawn. Reflow and nested zones come out right by construction, with no zone geometry written per type.
+ * state is drawn. Reflow (a list that grows when an item joins it) and nested zones (lists in lists, groups in
+ * groups) come out right by construction, with no zone geometry written per type.
  *
  * The catalog's drags are specs in this algebra (`generate`): into a parent, a place in an ordered collection, a move
- * that writes a layout rule the engine that drew the scene honours, a value along a scale, a line's end. A type
- * (`Draggable.drag`), a page (`Board.Options.drag`) or an agent composes and overrides them.
+ * that writes a layout rule the engine that drew the scene honours (`Order` and `Rank` in a layered engine, only
+ * where it keeps the part in place (U-recommended); `Pin` in a free one; `Order` in reading order in a sequence
+ * engine such as the rail), a value along a scale, a line's end. A type (`Draggable.drag`), a page
+ * (`Board.Options.drag`) or an agent composes and overrides them; free drawings and widgets write theirs from the
+ * same primitives.
  *
- * The engine (`start`) renders the states optimistically: the first frames draw nothing and match the guesses read
- * from the scene on screen; behind the pointer one fiber draws the states, nearest first, in the kernel's slices,
- * interrupting a render the pointer has left behind; each landed render is admitted at the pointer's pace, so
- * nothing the drag shows moves while the pointer is still.
+ * The engine (`start`) renders the states optimistically:
+ *
+ * - The first frames draw nothing. Every generated state carries a guess of its target, read in one plain pass over
+ *   the scene on screen (s1's zones), so the first feedback costs what s1's probe did.
+ * - Behind the pointer a fiber draws the states, nearest the pointer first, in the kernel's slices so no frame waits.
+ *   Each state's target is kept for the drag, and its scene in a cache of the nearest. A render the pointer has left
+ *   behind is interrupted; ending the drag interrupts all.
+ * - The pointer pays for every change. A target read from a render glides from its guess at most as far as the
+ *   pointer travels, and a newly drawn state's weight in a blend fades in the same way. Nothing the drag shows moves
+ *   while the pointer is still: no render landing makes the preview jump. Once every render has landed and glided in,
+ *   the drag is the settled spec, whichever render finished first.
+ *
+ * Why Dragology's start is quadratic: it renders every state in full when the drag starts, before the first frame
+ * (a `fixed` renders its state to find the grabbed element; `between` renders all of its states and triangulates;
+ * `dropTarget` renders its state for the target's bounds). That is k renders of a drawing of n marks, and k grows
+ * with n (n places in a list, n parts a line's end can reach): O(n²), over 1,500 ms at 512 states. Here the start
+ * reads k guesses in one O(n + k) pass, and the k renders run after the first frame, nearest first, off the pointer's
+ * path.
  *
  * Effect where it adds value (U-effect-value): the engine's fiber, its interruption, the frame's SubscriptionRef and
  * Stream. The specs, the matching, the glide, the blend and the `vary` solve are plain (L-plain). The feel laws are
  * checked with no browser by `dragFeel` in `effect-diagram/testing`.
+ *
+ * Sources: Dragology (the algebra, distance from rendered states), today's `src/drag` (stickiness, guesses kept in
+ * plain memory, the fuzzer), d1 (drags from the catalog), d3 (drops write layout rules per engine), d4 (`moves` for
+ * agents, the keyboard), s1 (line ends, `Draggable`, zones read from the scene).
  *
  * @since 1.0.0
  */

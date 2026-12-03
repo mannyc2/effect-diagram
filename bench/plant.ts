@@ -25,9 +25,10 @@ interface Plant {
   readonly before?: ReadonlyArray<ReadonlyArray<string>>
 }
 
-const stepRow: number =
-  JSON.parse(fs.readFileSync(path.join(ROOT, "bench/budgets.json"), "utf8")).lines.steps["2 Model"]
-    .budget
+const budgetsJson = JSON.parse(fs.readFileSync(path.join(ROOT, "bench/budgets.json"), "utf8"))
+const stepRow: number = budgetsJson.lines.steps["2 Model"].budget
+/** ./Fit's byte row, read as the lines plant reads its step's, so a raise through FRICTION.md moves the plant too. */
+const fitRow: string = budgetsJson.bytes.entries["./Fit"].budget.toLocaleString("en-US")
 
 const write = (file: string, text: string): void => {
   fs.mkdirSync(path.dirname(file), { recursive: true })
@@ -134,13 +135,13 @@ const PLANTS: ReadonlyArray<Plant> = [
     expect: new RegExp(`lines: FAIL step 2 Model: [\\d,]+ code lines > ${stepRow.toLocaleString("en-US")}`)
   },
   {
-    name: "entry over its byte budget (./Fit, 2,100 B)",
+    name: `entry over its byte budget (./Fit, ${fitRow} B)`,
     stage: "bytes",
     apply: (at) => {
       write(at("packages/effect-diagram/src/Fit.ts"), `export const planted = "${noise(4000)}"\n`)
       exportsAdd(at, "./Fit", "./src/Fit.ts")
     },
-    expect: /bytes: FAIL entry \.\/Fit: [\d,]+ B gzip > 2,100/
+    expect: new RegExp(`bytes: FAIL entry \\./Fit: [\\d,]+ B gzip > ${fitRow}`)
   },
   {
     name: "entry missing from budgets.json",

@@ -570,6 +570,52 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
 - Writers of the tree view and Ishikawa say `lossy` for each id the text cannot carry (Mermaid's syntax for them has
   no ids, and the reader makes ids from words): `Mermaid.write`'s check re-reads for errors, not for the model.
 
+## Step 8f: Maps, strips, info
+
+- The scripts and outputs below are in the lane's scratch folder, `$S`:
+  /private/tmp/claude-501/-Users-cjpher-Documents-effect-diagram/3ac98837-bea6-4086-bc6f-dac56a85d932/scratchpad/lane8f.
+- extrapolate.py, read-only, after the first type: step 8d's input (`measured-8d.json`) with wardley set to 473 and
+  357 (complete, no coverage scaling), `uv run --no-project python -I research/tools/extrapolate.py
+  research/baseline/baseline.json $S/extrap/measured-8f.json $S/extrap/step8f.md $S/extrap/step8f.json` from the
+  plan folder. The maps family's pooled ratios are 0.53 (type) and 0.56 (reader); strips and info have no measured
+  type and take the pool of all measured types (0.64 and 0.45). Types and readers move from 20,425 to 20,342 lines
+  (band 11,550-43,246) and the package point from 34,158 to 34,075 (band 23,431-60,059; simulated P50 35,582 and
+  37,278, P90 38,455 and 42,013). It estimates cynefin at 273 + 87 (row 490), railroad 466 + 301 (row 940), packet
+  225 + 67 (row 360) and info 31 + 34 (row 90). The rows are not lowered on it; each is reset by its measurement.
+- Wardley map: `nodes` (an anchor or a component, `kind` absent for a component) with `visibility` and `evolution` in
+  percent, 0 to 100; `links` with `flow` (forward, backward, bidirectional), `dashed` and `label`. Today's trends
+  (`evolve X 0.8`) are the node's `evolve`; a pipeline is its components' `pipeline` ref to their parent (acyclic);
+  accelerators and deaccelerators are one `forces` collection with `slows`; notes, annotations and forces have
+  optional ids and are keyed by place. `stages` (Mermaid's `evolution` line, a boundary each when every stage has
+  one), `size`, `showGrid` (`config.wardley-beta.showGrid`) and `annotationsAt` complete the model.
+- Wardley, reading: a node's id is its name made a part id (letters, digits, `_`, `.`, `-`; anything else `_`), the
+  name kept as the label when they differ; a name written twice is one node, the later line merging into the first,
+  as today's map does; a pipeline's component is `<parent>_<name>`, with its parent's visibility. A place up to 1 is
+  a fraction, above it a percentage; past 100 is refused (a read error on the line), as Mermaid refuses it; the writer
+  writes fractions. A link or `evolve` naming no node is dropped and reported `omitted` (warning), where today keeps
+  it and draws nothing; `size` outside 200-10000 is kept within it, reported `lossy`. Corpus 19/19 reads, writes and
+  reads back equal, with parts equal to today's under the mapping above (`$S/parity-wardley.ts`).
+- Wardley, drawing: one form, `map`. The plot is the map's size less 96 (900 by 600 absent); where the room is
+  narrower, the plot gives up the width the drawing lacks (by the share of the drawing that moves with it, at most
+  six passes, not under 160), its height down to 75%, and words wrap at half the plot (64-120 px) but never in a word.
+  A component is a dot with a transparent 24 px press target (role node; the dot is decoration), an anchor its words
+  in bold padded to 24 px, a pipeline's component a square on the top edge of the box round its parts (the parts'
+  link to it is the box, reported `omitted`, info). Sourcing rings are tokens (build `subtle`, buy `accentTint`,
+  outsource `muted`, market `canvas` with a triangle of three dots), where today paints fixed greys. Heads for flows
+  and the evolve arrow (dashed, `accent`, to a ring) are filled marks, as the graph kit draws them: the SVG writer
+  paints no `Paint.head`. The y axis's title is level above the plot's top left, where today turns it.
+- Wardley, words: every label, link label, note and force name sits on a canvas halo painted after every line, as the
+  graph kit's labels do, so a line under words is hidden there; a component's words take the first corner (up and
+  right, down and right, up and left, down and left) that no line leaves by and no placed words cover; a note stays
+  where its author put it, and one whose halo lies over a component reports `overlap` (warning; corpus #14 at 390,
+  #18 at each width).
+- Wardley, widths (`bun $S/draw-all.ts wardley wardley <dir>`): 19 texts at 390, 768 and 1440, 0 wider than the
+  room, 0 lint overlaps, 4 reported overlaps (the notes above). `bun bench/audit/audit.ts --out <dir> --corpus
+  wardley`: clean 18/19 at 390, 19 at 768 and 1440; the miss, #18, loses no word: its note "Build mobile-first
+  experience" breaks after the hyphen at 390, so the count against the default finds "mobile-first" missing, as with
+  flowchart's #111. 0 text under 4.5:1 in every scheme; the 57 lines under 3:1 are all the `grid` token's (stage and
+  grid lines, 1.29:1), as every grid; four faces 0 overflow, 0 overlapping pairs; Geist 0 overflow, overlap or clip.
+
 ## Step 9: Motion
 
 - Motion.ts (the declared module, plus `lerp`) on internal/motion.ts, the plain core; internal/scene.ts exports

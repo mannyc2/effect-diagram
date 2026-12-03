@@ -35,17 +35,18 @@ const SHAPES: ReadonlyArray<readonly [string, string, B["shape"]]> = [
 const esc = (s: string) => s.replace(/[[\]()/\\{}]/g, "\\$&")
 const ID = "[\\p{L}\\p{N}_](?:[\\p{L}\\p{N}_.]|-(?=[\\p{L}\\p{N}_]))*"
 /** A block: its id, its words in a shape's brackets or an arrow's `<[...]>(ways)`, and its span. */
-const NODE = new RegExp(
-  `(${ID})(?:${
-    SHAPES.map(([o, c]) => `${esc(o)}\\s*("[^"]*"|[^"]*?)\\s*${esc(c)}`).join("|")
-  }|<\\[\\s*("[^"]*"|[^"]*?)\\s*\\]>\\(([\\w\\s,]*)\\))?(?::(\\S*))?`,
-  "uy"
-)
+const NODE = /*#__PURE__*/ (() =>
+  new RegExp(
+    `(${ID})(?:${
+      SHAPES.map(([o, c]) => `${esc(o)}\\s*("[^"]*"|[^"]*?)\\s*${esc(c)}`).join("|")
+    }|<\\[\\s*("[^"]*"|[^"]*?)\\s*\\]>\\(([\\w\\s,]*)\\))?(?::(\\S*))?`,
+    "uy"
+  ))()
 /** An edge: an end mark, a line (`--`, `==`, `-.`), its words (`-- "x" -->` or `-->|x|`), and a head. */
 const EDGE =
   /([<xo]?)(?:(--|==|-\.)\s*("[^"]*"|[^\s"-][^"]*?)\s*(-{2,}|={2,}|\.+-)|(-{3,}|-{2}(?=[>xo])|={2,}|-?\.+-))([>xo]?)(?:\s*\|([^|]*)\|)?/y
 const SPACE = /space(?::(\S+))?(?![\p{L}\p{N}_.-])/uy
-const WAYS = new Set(["right", "left", "up", "down", "x", "y"])
+const WAYS = /*#__PURE__*/ new Set(["right", "left", "up", "down", "x", "y"])
 const ENTITY = /&(#\d+|nbsp|amp|lt|gt|quot|apos);/g
 const CHARS: Readonly<Record<string, string>> = { nbsp: " ", amp: "&", lt: "<", gt: ">", quot: "\"", apos: "'" }
 const words = (raw: string) =>
@@ -227,9 +228,8 @@ const finish = (m: Model, cx: Cx): Model => {
 // Writing
 // ---------------------------------------------------------------------------------------------------------------
 
-const OPEN: Partial<Record<NonNullable<B["shape"]> | "box", readonly [string, string]>> = Object.fromEntries(
-  SHAPES.map(([o, c, shape]) => [shape ?? "box", [o, c]])
-)
+const OPEN: Partial<Record<NonNullable<B["shape"]> | "box", readonly [string, string]>> =
+  /*#__PURE__*/ (() => Object.fromEntries(SHAPES.map(([o, c, shape]) => [shape ?? "box", [o, c]])))()
 const text = (b: Model["blocks"][number]): string => {
   const said = b.label === undefined ? "" : R.quote(b.label).replace(/&/g, "&amp;")
   const [o, c] = OPEN[b.shape ?? "box"] ?? ["[", "]"]
@@ -277,6 +277,8 @@ const rows = (m: Model): Array<Grammar.Row<Model>> => {
 }
 
 const header = /*#__PURE__*/ R.header<Model>("block", "block-beta")
+const accTitle = /*#__PURE__*/ R.accTitle<Model>()
+const accDescr = /*#__PURE__*/ R.accDescr<Model>()
 const group = /*#__PURE__*/ opened(false)
 const bare = /*#__PURE__*/ opened(true)
 
@@ -296,7 +298,7 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model>
   keyword: "block",
   aliases: ["block-beta"],
   empty: () => ({ blocks: [], edges: [] }),
-  patterns: [header, R.accTitle(), R.accDescr(), columns, classDef, style, cls, items],
+  patterns: [header, accTitle, accDescr, columns, classDef, style, cls, items],
   blocks: [bare, group],
   finish,
   lines,

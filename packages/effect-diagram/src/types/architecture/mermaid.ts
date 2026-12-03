@@ -60,7 +60,9 @@ const declared = (word: "group" | "service" | "junction"): P => ({
     return { ...m, services: [...m.services, { id, ...label, ...(icon && { icon }), ...said, ...at }] }
   }
 })
-const [group, service, junction] = [declared("group"), declared("service"), declared("junction")]
+const group = /*#__PURE__*/ declared("group")
+const service = /*#__PURE__*/ declared("service")
+const junction = /*#__PURE__*/ declared("junction")
 
 const align: P = {
   pattern: "align {way:Word} {ids:Rest}",

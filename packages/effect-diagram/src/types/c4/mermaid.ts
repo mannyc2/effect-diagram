@@ -39,11 +39,11 @@ const KINDS: Readonly<Record<string, El["kind"]>> = {
   Container: "container",
   Component: "component"
 }
-const ELEMENTS = [
+const ELEMENTS = /*#__PURE__*/ (() => [
   "Person",
   "Person_Ext",
   ...["System", "Container", "Component"].flatMap((k) => ["", "Db", "Queue"].flatMap((v) => [k + v, `${k}${v}_Ext`]))
-]
+])()
 const WAYS: Readonly<Record<string, Rl["way"] | "">> = {
   Rel: "",
   RelIndex: "",
@@ -197,9 +197,10 @@ const title: Grammar.Pattern<Model> = {
   slots: {},
   read: (m, v) => ({ ...m, title: R.clean(String(v["t"])) })
 }
+const STATEMENTS = /*#__PURE__*/ (() => [...ELEMENTS, ...Object.keys(WAYS), "UpdateElementStyle", "UpdateRelStyle"])()
 const statement: Grammar.Pattern<Model> = {
   pattern: "{kw}({args:Rest})",
-  slots: { kw: { _tag: "Word", of: [...ELEMENTS, ...Object.keys(WAYS), "UpdateElementStyle", "UpdateRelStyle"] } },
+  slots: { kw: { _tag: "Word", of: STATEMENTS } },
   read: (m, v, cx) => {
     const [kw, raw] = [String(v["kw"]), String(v["args"])]
     if (WAYS[kw] !== undefined) relation(cx, kw, raw)
@@ -213,11 +214,12 @@ const config: Grammar.Pattern<Model> = {
   slots: {},
   read: (m, v, cx) => layoutConfig(m, cx, String(v["args"]))
 }
+const FRAME_WORDS = /*#__PURE__*/ Object.keys(BOUNDS)
 /** A boundary, round its lines to its `}`. */
 const frame: Grammar.Block<Model> = {
   open: {
     pattern: "{kw}({args:Rest}) {",
-    slots: { kw: { _tag: "Word", of: Object.keys(BOUNDS) } },
+    slots: { kw: { _tag: "Word", of: FRAME_WORDS } },
     read: (m, v, cx) => {
       const kw = String(v["kw"])
       const [kind, places] = BOUNDS[kw] ?? [undefined, PLAIN]
@@ -270,10 +272,11 @@ const argsOf = (places: ReadonlyArray<string>, f: Fields): string => {
   ].join(", ")
 }
 const plain = (t: string) => t === t.trim() && !/[#;{}<\n]|^["`]|["`]$/.test(t)
-const KW: Readonly<Record<string, string>> = Object.fromEntries(Object.entries(KINDS).map(([k, v]) => [v, k]))
-const FRAMES: Readonly<Record<string, string>> = Object.fromEntries(
-  Object.entries(BOUNDS).flatMap(([k, [kind]]) => (k === "Node" ? [] : [[kind ?? "", k]]))
-)
+const KW: Readonly<Record<string, string>> =
+  /*#__PURE__*/ (() => Object.fromEntries(Object.entries(KINDS).map(([k, v]) => [v, k])))()
+const FRAMES: Readonly<Record<string, string>> =
+  /*#__PURE__*/ (() =>
+    Object.fromEntries(Object.entries(BOUNDS).flatMap(([k, [kind]]) => (k === "Node" ? [] : [[kind ?? "", k]]))))()
 
 /** A style rule as an `UpdateElementStyle` or `UpdateRelStyle` line, where one can hold it. */
 const styleLine = (m: Model) => (r: Look.Rule): string | undefined => {
@@ -394,6 +397,7 @@ const rows = (m: Model): Array<Row> => {
   return [{ pattern: header, values: { kw: level }, children: body }]
 }
 
+const accTitle = /*#__PURE__*/ R.accTitle<Model>()
 const acc = /*#__PURE__*/ R.accDescr<Model>()
 
 /** Lines as written, a boundary's `{` on the line after it joined to it. */
@@ -408,9 +412,9 @@ const lines = (text: string): Array<Grammar.Line> =>
 /** The C4 grammar. */
 export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model>({
   keyword: "C4Context",
-  aliases: HEADERS.slice(1),
+  aliases: /*#__PURE__*/ HEADERS.slice(1),
   empty: () => ({ elements: [], relations: [] }),
-  patterns: [header, title, R.accTitle(), acc, config, statement],
+  patterns: [header, title, accTitle, acc, config, statement],
   blocks: [frame],
   finish,
   lines,

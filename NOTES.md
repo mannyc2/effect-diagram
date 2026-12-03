@@ -1376,7 +1376,7 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
 
 ### architecture
 
-- Four modules: model.ts 49, draw.ts 130, index.ts 26, mermaid.ts 132 (reader and writer): 337 of the type's
+- Four modules: model.ts 49, draw.ts 135, index.ts 26, mermaid.ts 134 (reader and writer): 344 of the type's
   1,210.
 - The model: services (label, icon or words, group), junctions, groups (label, icon, parent; acyclic), edges (two
   ends with their sides, label, arrowheads to, from or both, and `{group}` at either end), title, description, layout
@@ -1411,7 +1411,7 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
 
 ### block
 
-- Four modules: model.ts 40, draw.ts 109, index.ts 26, mermaid.ts 266 (reader and writer): 441 of the type's 1,040.
+- Four modules: model.ts 40, draw.ts 109, index.ts 26, mermaid.ts 268 (reader and writer): 443 of the type's 1,040.
   The rows and columns are internal/cells.ts (93 lines, in the step's row, not the type's), which c4 shares.
 - The model: one ordered collection of cells, `blocks` (a block, a space with `kind: "space"` and no id, or a group
   with `kind: "group"` holding a grid of its own), each with its words, shape (the look's names: `round`, `stadium`,
@@ -1449,7 +1449,7 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
 
 ### c4
 
-- Four modules: model.ts 54, draw.ts 97, index.ts 30, mermaid.ts 372 (reader and writer): 553 of the type's 1,060.
+- Four modules: model.ts 54, draw.ts 97, index.ts 30, mermaid.ts 376 (reader and writer): 557 of the type's 1,060.
 - The model: `elements` (person, system, container or component; a `database` or `queue` variant; `external`;
   technology, description, tags, link; the boundary it is in), `boundaries` (enterprise, system, container, node,
   node-left or node-right, absent for a plain `Boundary`; technology, description, tags, link, parent; acyclic),

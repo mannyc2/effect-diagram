@@ -171,7 +171,11 @@ named that way; it is not the user's pick.
   and only `Look.audit` says so (`small-text`). With floors drawn up to 32 px, 14 types failed fitSound that way, each
   for the look and none for itself; the arbitrary's bounds keep it out of the laws, and whether the pipeline should
   raise the steps to the floor is the lead's call. A rule's `Style` keeps any finite number, as Mermaid's CSS reaches
-  it through three Schema-free readers that keep `stroke-width:200px`.
+  it through three Schema-free readers that keep `stroke-width:200px`; the styles the arbitrary draws keep strokes to
+  8 px, dashes to 16 and opacity 0 to 1 (a 1.6e227 px stroke left an architecture service undrawn, unsaid).
+- An override's fields are `optionalKey` (FRICTION.md, 2026-12-03, Look.Override): a model's look holds no
+  undefined value, so Patch writes op values by `Keys.toJson` again, and `combine` builds no undefined keys. A look's
+  markers and shapes are looked up as its own entries (the graph kit), so a line end named `toString` is unknown.
 
 ## Step 3: Paint
 

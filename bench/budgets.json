@@ -962,12 +962,12 @@
    },
    "./types/flowchart/mermaid": {
     "file": "src/types/flowchart/mermaid.ts",
-    "budget": 56200,
+    "budget": 56300,
     "kind": "measured",
-    "measured": 56185,
+    "measured": 56209,
     "measuredAt": "step 7, bun bench/gates/bytes.ts at 6bcf993b: 48,059, under the ceiling; raised at step 8b (see raised)",
     "basis": "family graphs: the largest spiked /mermaid entry among flowchart, gantt, pie, sequence, xychart, plus 10% (the grid family's row); a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%",
-    "raised": "FRICTION.md, 2026-12-03: bytes ., 92,000 -> 92,200, ./types/flowchart/mermaid, 56,000 -> 56,200, ./types/journey/model, 2,500 -> 2,600, and ./types/swimlane/mermaid, 52,700 -> 52,800 (lane follow-ups, step 3: Look's ranges; 56,185 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ./types/flowchart/mermaid, 52,700 -> 56,000 (step 7's piece in step 8b: flowchart's engines hold stress, grid, tree, manual and rail after layered, as plan/API.md declares; 55,935 by bytes.ts after merging rewrite 8a208388, rounded up to 100 B)"
+    "raised": "FRICTION.md, 2026-12-03: bytes ./types/flowchart/mermaid, 56,200 -> 56,300, and ./types/timeline/model, 2,500 -> 2,600 (lane follow-ups, steps 3 and 7: optionalKey overrides, the arbitrary's style bounds and the kit's own lookups; 56,209 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ., 92,000 -> 92,200, ./types/flowchart/mermaid, 56,000 -> 56,200, ./types/journey/model, 2,500 -> 2,600, and ./types/swimlane/mermaid, 52,700 -> 52,800 (lane follow-ups, step 3: Look's ranges; 56,185 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ./types/flowchart/mermaid, 52,700 -> 56,000 (step 7's piece in step 8b: flowchart's engines hold stress, grid, tree, manual and rail after layered, as plan/API.md declares; 55,935 by bytes.ts after merging rewrite 8a208388, rounded up to 100 B)"
    },
    "./types/flowchart/model": {
     "file": "src/types/flowchart/model.ts",
@@ -1552,12 +1552,13 @@
    },
    "./types/timeline/model": {
     "file": "src/types/timeline/model.ts",
-    "budget": 2500,
+    "budget": 2600,
     "kind": "measured",
     "measured": 2245,
     "from": "step 8c 2,245 (bun bench/gates/bytes.ts): the lower of the ceiling (18,300) and the measurement plus 10%",
     "headroom": 0.1,
-    "basis": "family order: the largest spiked /model entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+    "basis": "family order: the largest spiked /model entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%",
+    "raised": "FRICTION.md, 2026-12-03: bytes ./types/flowchart/mermaid, 56,200 -> 56,300, and ./types/timeline/model, 2,500 -> 2,600 (lane follow-ups, step 3: Look's ranges, then optionalKey overrides and the arbitrary's style bounds; 2,513 by bytes.ts, rounded up to 100 B)"
    },
    "./types/treemap": {
     "file": "src/types/treemap/index.ts",

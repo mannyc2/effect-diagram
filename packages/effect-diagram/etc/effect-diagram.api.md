@@ -1543,6 +1543,7 @@ const find: (scene: Scene_3, id: string) => Mark | undefined;
 declare namespace Fit {
     export {
         Form,
+        Need,
         Options,
         run_2 as run,
         boundaries
@@ -1573,6 +1574,7 @@ interface Fit_2 {
 declare namespace Fit_4 {
     export {
         Form,
+        Need,
         Options,
         run_2 as run,
         boundaries
@@ -2098,6 +2100,7 @@ declare namespace fonts_geist {
 interface Form<in M> {
     // (undocumented)
     readonly name: string;
+    readonly needs?: ((model: M, context: Diagram_2.Context) => Need) | undefined;
     readonly restate?: ((model: M, width: number) => Patch_3.Patch) | undefined;
     readonly settings?: ((model: M, width: number) => Layout_2.Settings) | undefined;
     readonly tight?: false | undefined;
@@ -13816,6 +13819,14 @@ const near: (scene: Scene_3, at: Point, radius: number) => ReadonlyArray<{
     readonly distance: number;
 }>;
 
+// @public
+interface Need {
+    // (undocumented)
+    readonly smallestText: number;
+    // (undocumented)
+    readonly width: number;
+}
+
 // @public (undocumented)
 const Node_2: Schema.Struct<{
     readonly id: Schema.String;
@@ -13919,6 +13930,7 @@ type Operation = typeof Operation.Type;
 
 // @public
 interface Options {
+    readonly context?: ((settings: Layout_2.Settings, width: number | undefined) => Diagram_2.Context) | undefined;
     readonly minText?: number | undefined;
     readonly width?: number | undefined;
 }

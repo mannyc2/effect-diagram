@@ -35,7 +35,8 @@ warm`, the first calls of xychart, radar, quadrantChart and sankey, and venn (st
 and ab for 13 pairs of the maps, strips and info (step 8f); bytes `./Fit`, `./Svg`, `./Grammar`, `./Mermaid`, `.`
 and `effectBundledFromMermaid`, and ab ishikawa's early calls (the core speed lane, step 5, which lowered or removed
 most ab rows); ab agentflow's first call (step 8a); lines steps 2, 9 and 3 and the package, and bytes `./testing`
-(the test kits, U-recommended).
+(the test kits, U-recommended); bytes `.`, `./Svg` and the scene page, and ab for 20 pairs
+(lane speed-2, its shared speedups and the id hash, by the lead's run).
 
 ## 2026-12-02: effect-diagram-ui → effect-diagram/ui, the views join the package
 
@@ -1774,3 +1775,163 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   0).
 - Smaller changes tried: none; no page loads it.
 - Win it back: none planned.
+
+## 2026-12-02: ab after the follow-up speed pass (lane speed-2): eleven rows lowered, info's warm out
+
+- Step and commit: 8c, 3, 5, 4, 8d, 8f and 7, lane speed-2's commits ed1b509a to 250bb549; the rows in the commit
+  that adds this entry
+- What the lane changed, every drawing byte for byte the same (scratch svgdump.ts: 1,482 drawings, the 30 built
+  types' corpora at 390, 768 and 1440 and each typeDraw fixture, with their problems and fit):
+  - kanban and eventmodeling (8c): the wide form says what it needs (`Fit.Form.needs`), its exact width and smallest
+    text (scratch needcheck.ts, 21 and 84 of 21 and 84 at 200 to 1440 px), so `fit.tried` is unchanged too; every
+    corpus drawing at 300 to 1600 px by 10 is the same with and without it (scratch sweep.ts, 393 and 1,572). The
+    fixtures at 816 lay out once: draw 67.0 -> 43.2 and 70.9 -> 48.3 us warm (scratch twice.ts, load 2-4).
+  - the overlap check (3): each mark's kind read once, a crossing test stopped at its first miss, a line flattened
+    without a copy. The check alone, new over the base in one process (scratch abcheck.ts, load 8-10): railroad
+    0.550, er 0.681, gantt 0.690, sequence 0.754, mindmap 0.765, ishikawa 0.771, wardley 0.790, packet 0.921,
+    cynefin 0.918.
+  - Fit's smallest text in one pass (5); `routeAll` leaves the tree engine's own lines alone (4, 8d); the graph kit
+    finds a line's middle only for a repeated pair and a node's outline once a drawing (7); railroad's tracks found
+    by number, packet's caption size measured only when the body size does not fit (8f).
+- Measurement: `bun bench/ab.ts --rounds 5 --only typeDraw --types mindmap,railroad,eventmodeling,cynefin,wardley,
+  kanban,ishikawa,packet,sequence,gitGraph,venn,info,gantt,agentflow --report-only`, three runs as three other
+  lanes ran: at eefb8246 (load 19.3-36) and at 250bb549 (10.5-19.8, 10.2-16.2). New over today, early calls, first
+  call, warm, each the median of the three:
+
+  ```
+  agentflow     0.666, 1.028, 0.517
+  cynefin       1.324, 1.097, 1.577
+  eventmodeling 1.441, 1.444, 1.491
+  gantt         1.051, 0.983, 1.031
+  gitGraph      0.956, 0.979, 1.201
+  info          1.113, 1.319, 0.960
+  ishikawa      1.146, 1.062, 1.289
+  kanban        1.105, 0.735, 1.233
+  mindmap       2.881, 1.880, 2.450
+  packet        1.123, 0.892, 1.175
+  railroad      1.884, 1.393, 2.200
+  sequence      1.015, 1.212, 1.169
+  venn          1.520, 1.251, 1.063
+  wardley       1.362, 0.906, 1.456
+  ```
+
+- Rows lowered, each to its median rounded up to the next 0.05: railroad warm 2.45 -> 2.25 and early calls 2.25 ->
+  1.9; eventmodeling warm 1.7 -> 1.5; kanban warm 1.4 -> 1.25; ishikawa warm 1.35 -> 1.3 and early calls 1.3 ->
+  1.15; packet warm 1.3 -> 1.2 and early calls 1.4 -> 1.15; sequence first call 1.35 -> 1.25; info early calls 1.2
+  -> 1.15; gantt warm 1.1 -> 1.05. Info's warm comes out (0.960). The lead's own run sets each row to the higher of
+  the two.
+- Over their row, or over 1 with none, in these runs, and left as they are (no row rises): mindmap's three, venn's
+  three, eventmodeling's early calls and first call, cynefin's early calls, wardley's early calls and warm,
+  sequence's early calls and warm, ishikawa's, info's and gantt's first or early calls (the table). The lane took
+  work out of every one of these paths and added none (typeDraw against the base in one process, scratch ab2.ts:
+  eventmodeling 0.852, cynefin 0.971, mindmap 0.985); at load 10 to 36 a first or early call shares the machine with
+  the JIT's own threads. A quieter run decides.
+- What keeps the types over: Svg.write, 25-39% of each path, a third of it the id prefix's hash (below); the reader
+  and Check's Schema decode, 6-17%; mindmap's graph kit and tree engine, spread over many small steps; venn's label
+  search (unchanged: it keeps today's spots); a third of cynefin's overlap check is its wave regions flattened.
+- Decision for the lead: the default id prefix's hash, not committed. FNV-1a over every UTF-16 unit takes 1.15 ns a
+  character; four interleaved FNV lanes over two units each take 0.28 (scratch hashbench.ts, each typeDraw fixture's
+  SVG, load 17): 300.6 against 72.5 us over the 30 built types' fixtures, per drawing railroad 27.1 -> 6.4 us (23,490
+  characters), packet 19.2 -> 6.0, er 16.6 -> 3.5, cynefin 13.7 -> 2.9, ishikawa 13.0 -> 2.9, sequence 12.2 -> 3.5,
+  mindmap 11.9 -> 3.4, wardley 11.1 -> 2.6, gantt 10.3 -> 2.0, eventmodeling 10.3 -> 2.3, kanban 10.4 -> 2.4,
+  gitGraph 10.6 -> 2.7, info 1.0 -> 0.2: 7-9% of the warm path of each type over 1. Every default id would change.
+
+## 2026-12-02: bytes ., 88,600 -> 88,800
+
+- Step and commit: 3, 5, 4 and 8d, lane speed-2's ce08fe50, 4c35dca6, f0f4b0cd and 29d4f0ed (with 4ccc373a and
+  0c585222); the row in the commit that adds this entry
+- Measurement: 88,702 B gzip, by `bun bench/gates/bytes.ts` at 0c585222, against 88,569 at the lane's base f335ba1b
+  (step 8a's merge had left 31 B of the row); rounded up to 100 B. Each commit's tree weighed alone by
+  bench/lib/bytes.ts's `build` (scratch weigh.ts): the overlap check (3) +53, Fit's smallest text in one pass (5)
+  +11, `routeAll` leaving a caller's lines alone (4) +13, the tree engine's own lines kept out of `routeAll` (8d) +62,
+  the rough test's narrowing (3) -1, the finite test back as it was (3) -5. Kanban's and eventmodeling's `needs` (8c),
+  railroad, packet (8f) and the graph kit (7) add nothing to the barrel.
+- Cause: the speedups in the entry above that sit in shared modules; every drawing is the same.
+- Smaller changes weighed, not taken: the tree's own lines gathered by a loop (-6 B) and `routeAll` given the set it
+  skips instead of a test (-12 more), a text's width by spread again (-4). None brings the barrel under 88,600;
+  without the tree engine's change and `routeAll`'s, it is about 88,627 (the commits' sum).
+- Win it back: the lead's call whether the tree engine's change (treeView 0.910, mindmap 0.990 of the base in one
+  process) is worth its 75 B; the overlap check's 52 B buy the check alone at 0.55-0.92 of the base.
+
+## 2026-12-02: bytes ., 88,800 -> 88,900, ./Svg, 3,300 -> 3,500, and the scene page, 5,700 -> 5,800
+
+- Step and commit: 3, the commit that adds this entry (lane speed-2, on a4498f52)
+- Measurement: `bun bench/gates/bytes.ts` against a4498f52: . 88,717 -> 88,874, ./Svg 3,292 -> 3,435, the scene page
+  (draw only) 5,581 -> 5,720; each rounded up to 100 B. Every other page that writes a drawing grows 136-180 B
+  within its row (the least room left: the kanban page, draw only, 312 B).
+- Cause: `digest` (internal/hash.ts), the default id prefix's hash, as the lead asked: four FNV-1a lanes of two
+  units each, whose multiplies overlap, the last few units by FNV-1a from the lanes mixed. 265.3 against 48.2 us
+  over the 30 built types' fixture SVGs (scratch hashbench2.ts, load 25-42): railroad 23.8 -> 4.2 us, packet 17.0 ->
+  3.0, er 14.4 -> 2.5, cynefin 12.1 -> 2.1, info 0.9 -> 0.2. Every default id changes; with the ids normalised, all
+  1,482 drawings and their problem reports are the same (scratch idnorm.ts over svgdump.ts's dumps at a4498f52 and
+  after), with 706 distinct prefixes before and after. Class names keep `hash`; no test or fixture pins a default id.
+- Smaller changes tried, by bytes alone: the lanes through a closure (-2 B on ./Svg, -4 on .), through a multiply
+  step shared with `hash` (-0, -18), in an Int32Array (-24, -23), two lanes in place of four (-59, -64); the last
+  two untimed. In bun, destructuring the lanes with `i` made the loop 40 times slower, and starting each lane as a
+  32-bit integer made it a third faster.
+- Win it back: two lanes, if the lead weighs the bytes over the speed.
+
+## 2026-12-02: ab after lane speed-2, the lead's run: twenty rows up, eleven down, info's warm out
+
+- Step and commit: lane speed-2 at 5c2df0ca (its speedups and the id hash); the rows in the commit that adds this
+  entry, which supersede the lane's own (the entry "ab after the follow-up speed pass" above)
+- Measurement: the lead's `bun bench/ab.ts --rounds 9 --only typeDraw --types <the 30 built types>` at 5c2df0ca, load
+  8-19 (ab-2026-12-03T04-02-43-443Z); before it, 5 rounds at a4498f52 (before the hash), load 8-13
+  (ab-2026-12-03T03-21-15-364Z). Each row takes the higher of the lead's 9-round figure and the lane's median of three
+  (loads 10-36), rounded up to the next 0.05; a pair at or under 1 in both has no row. Rows (old -> new; the lead's
+  figure, the lane's):
+
+  ```
+  cynefin, early calls           1.1 -> 1.4   lead 1.362, lane 1.324
+  eventmodeling, early calls    1.35 -> 1.8   lead 1.789, lane 1.441
+  eventmodeling, first call      1.2 -> 1.45  lead 1.392, lane 1.444
+  gantt, early calls               1 -> 1.1   lead 0.901, lane 1.051
+  gantt, first call                1 -> 1.05  lead 1.024, lane -
+  gitGraph, first call             1 -> 1.05  lead 1.012, lane -
+  info, first call                 1 -> 1.35  lead 1.273, lane 1.319
+  ishikawa, first call             1 -> 1.25  lead 1.200, lane 1.062
+  journey, first call              1 -> 1.05  lead 1.017, lane -
+  mindmap, early calls           2.8 -> 2.9   lead 2.252, lane 2.881
+  mindmap, first call           1.85 -> 1.9   lead 1.847, lane 1.880
+  mindmap, warm                 2.25 -> 2.5   lead 2.194, lane 2.450
+  sequence, early calls            1 -> 1.05  lead 0.987, lane 1.015
+  sequence, warm                1.15 -> 1.2   lead 1.136, lane 1.169
+  timeline, early calls            1 -> 1.1   lead 1.054, lane -
+  timeline, warm                   1 -> 1.05  lead 1.005, lane -
+  venn, early calls             1.25 -> 1.55  lead 1.269, lane 1.520
+  venn, first call              1.05 -> 1.3   lead 1.106, lane 1.251
+  venn, warm                       1 -> 1.1   lead 1.041, lane 1.063
+  wardley, early calls           1.3 -> 1.4   lead 1.288, lane 1.362
+  wardley, warm                 1.45 -> 1.5   lead 1.444, lane 1.456
+  eventmodeling, warm            1.7 -> 1.55  lead 1.542, lane 1.491
+  gantt, warm                    1.1 -> 1.05  lead 1.020, lane 1.031
+  ishikawa, early calls          1.3 -> 1.2   lead 1.176, lane 1.146
+  ishikawa, warm                1.35 -> 1.3   lead 1.151, lane 1.289
+  kanban, warm                   1.4 -> 1.25  lead 1.017, lane 1.233
+  packet, early calls            1.4 -> 1.2   lead 1.162, lane 1.123
+  packet, warm                   1.3 -> 1.2   lead 0.996, lane 1.175
+  railroad, early calls         2.25 -> 1.9   lead 1.887, lane 1.884
+  railroad, warm                2.45 -> 2.25  lead 1.736, lane 2.200
+  sequence, first call          1.35 -> 1.3   lead 1.273, lane 1.212
+  info, warm                    1.05 -> out   lead 0.951, lane 0.960
+  agentflow, first call         1.05 -> 1.05  lead 1.011, lane 1.028
+  cynefin, first call            1.1 -> 1.1   lead 1.091, lane 1.097
+  cynefin, warm                  1.6 -> 1.6   lead 1.450, lane 1.577
+  gitGraph, warm                1.25 -> 1.25  lead 1.080, lane 1.201
+  info, early calls              1.2 -> 1.2   lead 1.162, lane 1.113
+  kanban, early calls           1.15 -> 1.15  lead 1.010, lane 1.105
+  railroad, first call           1.4 -> 1.4   lead 1.227, lane 1.393
+  ```
+
+- The lane's own effect, A/B against rewrite in one session: `bun bench/ab.ts --a ~/Documents/effect-diagram --a-probe
+  ~/Documents/effect-diagram/bench/probes/rewrite.ts --rounds 9 --only typeDraw --types cynefin,eventmodeling,info,
+  ishikawa,journey,timeline,venn,kanban,railroad` (A rewrite at 58720de2, B the lane at 5c2df0ca; load 8-15). Warm,
+  the lane over rewrite: kanban 0.783, eventmodeling 0.825, railroad 0.872, timeline 0.908, ishikawa 0.953, cynefin
+  0.969, venn 0.988 (untouched), journey 1.022, info 1.055. First and early calls: up to 1.16 (cynefin early 1.118,
+  ishikawa first 1.151, journey early 1.159 and first 1.077, info early 1.103), the cost of the shared code's new paths;
+  eventmodeling early 0.815, venn 1.002-1.003.
+- Why the rows rise: against rows set at load 4.7-4.9 (25be8687), the readings rose on pairs the lane leaves alone or
+  speeds up (venn's three, eventmodeling's early calls, timeline, mindmap, wardley) as well as where its shared code
+  costs first and early calls a little (cynefin early, ishikawa first, journey, info). Three lanes and other sessions kept
+  the machine at load 8-36, and first and early calls carry most of that noise. Each row falls freely once a quiet run
+  reads lower; the lead re-measures every row before step 15.

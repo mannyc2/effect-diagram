@@ -286,8 +286,11 @@ type Outline = { readonly points: ReadonlyArray<number>; readonly closed: boolea
 const path = (id: string, part: string, role: Scene.Role, outline: Outline, paint: Scene.Paint) =>
   ({ _tag: "Path", id, role, part, outline, paint }) satisfies Scene.Mark
 
-/** Measures every label, sizes every shape round its label, and builds the engine's graph keyed by part keys. */
-const prepare = (spec: Spec, context: Diagram.Context) => {
+/**
+ * Measures every label, sizes every shape round its label, and builds the engine's graph keyed by part keys; a form
+ * that says what it needs before layout (`Fit.Form.needs`) reads its sizes from here.
+ */
+export const prepare = (spec: Spec, context: Diagram.Context) => {
   const { look, settings, width: room } = context
   const m = look.metrics
   const style: Styler = Looks.styler(look, spec.type)

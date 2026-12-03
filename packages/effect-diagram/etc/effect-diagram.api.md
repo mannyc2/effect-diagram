@@ -32,9 +32,9 @@ import * as Path_3 from 'effect/Path';
 import type * as Pipeable from 'effect/Pipeable';
 import type * as PlatformError from 'effect/PlatformError';
 import * as Reducer from 'effect/Reducer';
-import { Reference } from 'effect/Context';
 import * as Result from 'effect/Result';
 import * as Rpc from 'effect/rpc/Rpc';
+import type * as RpcClient from 'effect/rpc/RpcClient';
 import * as RpcGroup from 'effect/rpc/RpcGroup';
 import * as Schema from 'effect/Schema';
 import type * as SchemaAST from 'effect/SchemaAST';
@@ -91,6 +91,8 @@ declare namespace Agent {
         EditResult,
         DiffParams,
         DiffResult,
+        MovesParams,
+        MovesResult,
         Verb,
         descriptions,
         Verbs,
@@ -102,6 +104,7 @@ declare namespace Agent {
         draw_2 as draw,
         edit,
         diff_2 as diff,
+        moves,
         handlers,
         VerbTool,
         Tools,
@@ -582,6 +585,14 @@ readonly class: optionalKey<String_2>;
 
 // @public
 const anchor: (mark: Mark, toward: Point | "top" | "right" | "bottom" | "left") => Point;
+
+// @public
+interface Answer {
+    // (undocumented)
+    readonly ok: boolean;
+    readonly problems: ReadonlyArray<Problem_2.Problem>;
+    readonly version: number;
+}
 
 // @public (undocumented)
 type Any = Diagram_3<any, any>;
@@ -3592,6 +3603,8 @@ const detect: (name: string | undefined, text: string) => Format;
 
 declare namespace Diagram {
     export {
+        Types,
+        types,
         TypeId,
         Context_2 as Context,
         Drawing,
@@ -3604,7 +3617,7 @@ declare namespace Diagram {
         Any,
         fields,
         Options_2 as Options,
-        make_3 as make,
+        make_5 as make,
         isDiagram,
         check,
         problems,
@@ -3615,9 +3628,7 @@ declare namespace Diagram {
         drawUnknown,
         atWidths,
         responsive,
-        toJsonSchema,
-        Types,
-        types
+        toJsonSchema
     }
 }
 
@@ -3627,6 +3638,8 @@ interface Diagram_3<M, E = M> extends Schema.Codec<M, E>, Members<M> {
 
 declare namespace Diagram_4 {
     export {
+        Types,
+        types,
         TypeId,
         Context_2 as Context,
         Drawing,
@@ -3639,7 +3652,7 @@ declare namespace Diagram_4 {
         Any,
         fields,
         Options_2 as Options,
-        make_3 as make,
+        make_5 as make,
         isDiagram,
         check,
         problems,
@@ -3650,9 +3663,7 @@ declare namespace Diagram_4 {
         drawUnknown,
         atWidths,
         responsive,
-        toJsonSchema,
-        Types,
-        types
+        toJsonSchema
     }
 }
 
@@ -7388,7 +7399,7 @@ declare namespace Grammar {
         Row,
         Line,
         Grammar_3 as Grammar,
-        make_5 as make,
+        make_4 as make,
         read,
         print_3 as print
     }
@@ -8644,7 +8655,7 @@ declare namespace Grammar_4 {
         Row,
         Line,
         Grammar_3 as Grammar,
-        make_5 as make,
+        make_4 as make,
         read,
         print_3 as print
     }
@@ -11224,17 +11235,17 @@ const make_2: <S, Out>(options: {
     readonly peek?: ((state: S) => Out | undefined) | undefined;
 }) => Plain.Run<Out>;
 
+// @public
+const make_3: <M, E>(diagram: Diagram_2.Diagram<M, E>, grammar: Grammar_2.Grammar<M>) => Codec<M>;
+
 // @public (undocumented)
-const make_3: {
+const make_4: <M>(grammar: Grammar_3<M>) => Grammar_3<M>;
+
+// @public (undocumented)
+const make_5: {
     <M>(options: Options_2<M>): <S extends Schema.Codec<M, any>>(model: S) => S & Members<M>;
     <S extends Schema.Codec<any, any>>(model: S, options: Options_2<S["Type"]>): S & Members<S["Type"]>;
 };
-
-// @public
-const make_4: <M, E>(diagram: Diagram_2.Diagram<M, E>, grammar: Grammar_2.Grammar<M>) => Codec<M>;
-
-// @public (undocumented)
-const make_5: <M>(grammar: Grammar_3<M>) => Grammar_3<M>;
 
 // @public
 const make_6: <M, E>(diagram: Diagram_2.Diagram<M, E>) => (model: M, options?: Options_3<M>) => Effect.Effect<Board_3<M>, never, Scope.Scope | Text_3.TextMetrics>;
@@ -11250,6 +11261,11 @@ const make_7: (options: {
 
 // @public
 const make_8: <M, E>(diagram: Diagram_2.Diagram<M, E>) => (model: M, options?: Board_4.Options<M>) => Effect.Effect<TestSession_2<M>, never, Scope.Scope | Text_3.TextMetrics>;
+
+// @public
+const make_9: <M, E>(diagram: Diagram_2.Diagram<M, E>) => (session: TestSession_2<M>, options?: {
+    readonly name?: string | undefined;
+}) => Effect.Effect<TestAgent_2, never, Scope.Scope | Agent_2.Refs | Rpc.ToHandler<Agent_2.Verbs>>;
 
 // @public
 const manual: Engine;
@@ -11330,7 +11346,7 @@ const merge: (look: Look_3, ...overrides: ReadonlyArray<Override | undefined>) =
 declare namespace Mermaid {
     export {
         Codec,
-        make_4 as make,
+        make_3 as make,
         read_2 as read,
         write
     }
@@ -15300,7 +15316,7 @@ const mermaid_29: Mermaid_2.Codec<{
 declare namespace Mermaid_3 {
     export {
         Codec,
-        make_4 as make,
+        make_3 as make,
         read_2 as read,
         write
     }
@@ -25589,6 +25605,78 @@ const Move: Schema.Struct<{
     readonly label: Schema.optionalKey<Schema.String>;
 }>;
 
+// @public (undocumented)
+const moves: (params: MovesParams) => Effect.Effect<MovesResult, never, Refs | Text_3.TextMetrics>;
+
+// @public (undocumented)
+const MovesParams: Schema.Struct<{
+    readonly diagram: Schema.Union<readonly [Schema.Struct<{
+        readonly type: Schema.String;
+        readonly model: Schema.Unknown;
+    }>, Schema.String, Schema.Struct<{
+        readonly ref: Schema.String;
+    }>]>;
+    readonly part: Schema.String;
+}>;
+
+// @public (undocumented)
+type MovesParams = typeof MovesParams.Type;
+
+// @public (undocumented)
+const MovesResult: Schema.Struct<{
+    readonly problems: Schema.$Array<Schema.Struct<{
+        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
+        readonly severity: Schema.Literals<readonly ["error", "warning", "info"]>;
+        readonly at: Schema.String;
+        readonly message: Schema.String;
+        readonly expected: Schema.optionalKey<Schema.Codec<Schema.Json, Schema.Json, never, never>>;
+        readonly fix: Schema.optionalKey<Schema.$Array<Schema.Union<readonly [Schema.Struct<{
+            readonly op: Schema.Literal<"add">;
+            readonly path: Schema.String;
+            readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>, Schema.Struct<{
+            readonly op: Schema.Literal<"remove">;
+            readonly path: Schema.String;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>, Schema.Struct<{
+            readonly op: Schema.Literal<"replace">;
+            readonly path: Schema.String;
+            readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>]>>>;
+        readonly span: Schema.optionalKey<Schema.Struct<{
+            readonly line: Schema.Int;
+            readonly column: Schema.Int;
+            readonly endLine: Schema.Int;
+            readonly endColumn: Schema.Int;
+        }>>;
+        readonly related: Schema.optionalKey<Schema.$Array<Schema.String>>;
+    }>>;
+    readonly choices: Schema.$Array<Schema.Struct<{
+        readonly key: Schema.String;
+        readonly label: Schema.String;
+        readonly patch: Schema.$Array<Schema.Union<readonly [Schema.Struct<{
+            readonly op: Schema.Literal<"add">;
+            readonly path: Schema.String;
+            readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>, Schema.Struct<{
+            readonly op: Schema.Literal<"remove">;
+            readonly path: Schema.String;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>, Schema.Struct<{
+            readonly op: Schema.Literal<"replace">;
+            readonly path: Schema.String;
+            readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>]>>;
+    }>>;
+}>;
+
+// @public (undocumented)
+type MovesResult = typeof MovesResult.Type;
+
 // @public
 const Name: Schema.Literals<readonly ["complex", "complicated", "clear", "chaotic", "confusion"]>;
 
@@ -32460,9 +32548,28 @@ const Test: Schema.Union<readonly [Schema.Struct<{
     readonly to: Schema.optionalKey<Schema.Finite>;
 }>]>;
 
+declare namespace TestAgent {
+    export {
+        Answer,
+        TestAgent_2 as TestAgent,
+        make_9 as make
+    }
+}
+
+// @public
+interface TestAgent_2 {
+    readonly look: Effect.Effect<{
+        readonly ref: string;
+        readonly version: number;
+    }>;
+    readonly propose: (patch: Patch_3.Patch, base?: number) => Effect.Effect<Answer>;
+    readonly verbs: RpcClient.RpcClient<Agent_2.Verbs>;
+}
+
 declare namespace testing {
     export {
         TestSession,
+        TestAgent,
         fixedText,
         arbitrary,
         LawOptions,
@@ -33112,6 +33219,7 @@ type Tools = {
     readonly draw: VerbTool<"draw", DrawResult>;
     readonly edit: VerbTool<"edit", EditResult>;
     readonly diff: VerbTool<"diff", DiffResult>;
+    readonly moves: VerbTool<"moves", MovesResult>;
 };
 
 // @public
@@ -36593,6 +36701,63 @@ const Verbs: RpcGroup.RpcGroup<Rpc.Rpc<"check", Schema.Struct<{
         readonly summary: Schema.String;
         readonly fix: Schema.optional<Schema.String>;
     }>>>;
+}>, Schema.Never, never, never> | Rpc.Rpc<"moves", Schema.Struct<{
+    readonly diagram: Schema.Union<readonly [Schema.Struct<{
+        readonly type: Schema.String;
+        readonly model: Schema.Unknown;
+    }>, Schema.String, Schema.Struct<{
+        readonly ref: Schema.String;
+    }>]>;
+    readonly part: Schema.String;
+}>, Schema.Struct<{
+    readonly problems: Schema.$Array<Schema.Struct<{
+        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
+        readonly severity: Schema.Literals<readonly ["error", "warning", "info"]>;
+        readonly at: Schema.String;
+        readonly message: Schema.String;
+        readonly expected: Schema.optionalKey<Schema.Codec<Schema.Json, Schema.Json, never, never>>;
+        readonly fix: Schema.optionalKey<Schema.$Array<Schema.Union<readonly [Schema.Struct<{
+            readonly op: Schema.Literal<"add">;
+            readonly path: Schema.String;
+            readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>, Schema.Struct<{
+            readonly op: Schema.Literal<"remove">;
+            readonly path: Schema.String;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>, Schema.Struct<{
+            readonly op: Schema.Literal<"replace">;
+            readonly path: Schema.String;
+            readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>]>>>;
+        readonly span: Schema.optionalKey<Schema.Struct<{
+            readonly line: Schema.Int;
+            readonly column: Schema.Int;
+            readonly endLine: Schema.Int;
+            readonly endColumn: Schema.Int;
+        }>>;
+        readonly related: Schema.optionalKey<Schema.$Array<Schema.String>>;
+    }>>;
+    readonly choices: Schema.$Array<Schema.Struct<{
+        readonly key: Schema.String;
+        readonly label: Schema.String;
+        readonly patch: Schema.$Array<Schema.Union<readonly [Schema.Struct<{
+            readonly op: Schema.Literal<"add">;
+            readonly path: Schema.String;
+            readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>, Schema.Struct<{
+            readonly op: Schema.Literal<"remove">;
+            readonly path: Schema.String;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>, Schema.Struct<{
+            readonly op: Schema.Literal<"replace">;
+            readonly path: Schema.String;
+            readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
+            readonly description: Schema.optionalKey<Schema.String>;
+        }>]>>;
+    }>>;
 }>, Schema.Never, never, never>>;
 
 // @public

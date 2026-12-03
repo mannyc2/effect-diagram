@@ -8,7 +8,7 @@
  * | `draw`  | a PNG to look at, SVG, the scene, the parts with their boxes, or words; `widths` for a contact sheet |
  * | `edit`  | JSON Patch (id-pointers welcome) or line-form lines in; the new diagram, problems, the undo |
  * | `diff`  | two diagrams compared by key, in words, as a patch or as a picture            |
- * | `moves` | the states a drag of one part can reach, each with its patch (with step 10's drags) |
+ * | `moves` | the states a drag of one part can reach, each with its key, label and patch          |
  *
  * The contract is the `RpcGroup` (`Verbs`): served in a worker or over HTTP, called with RpcClient, tested with
  * RpcTest. The effect/ai `Toolkit` is derived from it for MCP and for any LanguageModel; the CLI's commands are
@@ -35,17 +35,21 @@ import * as Effect from "effect/Effect"
 import type * as HttpRouter from "effect/http/HttpRouter"
 import type * as JsonSchema from "effect/JsonSchema"
 import * as Layer from "effect/Layer"
+import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import * as Rpc from "effect/rpc/Rpc"
 import * as RpcGroup from "effect/rpc/RpcGroup"
 import * as Schema from "effect/Schema"
 import type * as Stdio from "effect/Stdio"
 import * as Diagram from "./Diagram.ts"
+import * as Core from "./internal/drag.ts"
+import * as Engine from "./internal/dragStart.ts"
 import { hash } from "./internal/hash.ts"
 import * as Keys from "./internal/keys.ts"
 import * as Lines from "./internal/lines.ts"
 import * as Look from "./Look.ts"
 import * as Mermaid from "./Mermaid.ts"
+import * as Part from "./Part.ts"
 import * as Patch from "./Patch.ts"
 import * as Png from "./Png.ts"
 import * as Problem from "./Problem.ts"
@@ -185,6 +189,20 @@ export type DiffParams = typeof DiffParams.Type
 export const DiffResult = /*#__PURE__*/ Schema.Struct({ problems, words: Schema.String, patch: Patch.Patch, png })
 export type DiffResult = typeof DiffResult.Type
 
+export const MovesParams = /*#__PURE__*/ Schema.Struct({
+  diagram: Input,
+  part: /*#__PURE__*/ about(Schema.String, "The part to drag: an id-pointer (/nodes/review) or its id")
+})
+export type MovesParams = typeof MovesParams.Type
+
+export const MovesResult = /*#__PURE__*/ Schema.Struct({
+  problems,
+  choices: /*#__PURE__*/ Schema.Array(
+    /*#__PURE__*/ Schema.Struct({ key: Schema.String, label: Schema.String, patch: Patch.Patch })
+  )
+})
+export type MovesResult = typeof MovesResult.Type
+
 export type Verb = "guide" | "check" | "draw" | "edit" | "diff" | "moves"
 
 /** One sentence per verb: the MCP tool description, the CLI help and the docs table. */
@@ -206,7 +224,8 @@ export const Verbs = /*#__PURE__*/ RpcGroup.make(
   /*#__PURE__*/ Rpc.make("check", { payload: CheckParams, success: CheckResult }),
   /*#__PURE__*/ Rpc.make("draw", { payload: DrawParams, success: DrawResult }),
   /*#__PURE__*/ Rpc.make("edit", { payload: EditParams, success: EditResult }),
-  /*#__PURE__*/ Rpc.make("diff", { payload: DiffParams, success: DiffResult })
+  /*#__PURE__*/ Rpc.make("diff", { payload: DiffParams, success: DiffResult }),
+  /*#__PURE__*/ Rpc.make("moves", { payload: MovesParams, success: MovesResult })
 )
 /** @stability unstable */
 export type Verbs = RpcGroup.Rpcs<typeof Verbs>
@@ -515,6 +534,28 @@ export const diff = (params: DiffParams): Effect.Effect<DiffResult, never, Requi
     return "png" in out ? { ...result, png: out.png } : { ...result, problems: [...result.problems, out.problem] }
   })
 
+/** A press at the part's centre, as the board tests whether a part moves. */
+const CENTRE = { u: 0.5, v: 0.5, end: undefined }
+
+export const moves = (params: MovesParams): Effect.Effect<MovesResult, never, Refs | Text.TextMetrics> =>
+  Effect.gen(function*() {
+    const r = yield* read(params.diagram)
+    if (!isRead(r)) return { problems: r, choices: [] }
+    const { model, problems } = Diagram.salvage(r.diagram)(r.model)
+    const { scene } = yield* Diagram.draw(r.diagram)(model)
+    const keys = Scene.parts(scene).map((p) => p.part)
+    const key = params.part.startsWith("/")
+      ? Option.getOrUndefined(Option.map(Part.fromPointer(r.diagram)(model, params.part), Part.key))
+      : keys.find((k) => k === params.part || k.slice(k.indexOf("/") + 1) === params.part)
+    const found = [...r.problems, ...problems]
+    if (key === undefined || !keys.includes(key)) {
+      return { problems: [...found, said("dangling-ref", `no part here is ${params.part}`)], choices: [] }
+    }
+    // The engine's own spec for a press (the type's drags over the generated ones), and the states it reaches.
+    const reached = Core.reach(Engine.specFor(r.diagram, undefined, CENTRE)(model, scene, key))
+    return { problems: found, choices: reached.map(({ key, label, patch }) => ({ key, label, patch })) }
+  })
+
 /**
  * The handlers of `Verbs`, for RpcServer and RpcTest.
  * @stability unstable
@@ -524,7 +565,8 @@ export const handlers: Layer.Layer<Rpc.ToHandler<Verbs>, never, Requirements> = 
   check,
   draw,
   edit,
-  diff
+  diff,
+  moves
 })
 
 /** @stability unstable */
@@ -542,6 +584,7 @@ export type Tools = {
   readonly draw: VerbTool<"draw", DrawResult>
   readonly edit: VerbTool<"edit", EditResult>
   readonly diff: VerbTool<"diff", DiffResult>
+  readonly moves: VerbTool<"moves", MovesResult>
 }
 
 const tool = <const Name extends Verb, S>(name: Name, params: Schema.Top, success: Schema.Codec<S, unknown>) => {
@@ -561,7 +604,8 @@ export const toolkit: Toolkit.Toolkit<Tools> = /*#__PURE__*/ Toolkit.make(
   /*#__PURE__*/ tool("check", CheckParams, CheckResult),
   /*#__PURE__*/ tool("draw", DrawParams, DrawResult),
   /*#__PURE__*/ tool("edit", EditParams, EditResult),
-  /*#__PURE__*/ tool("diff", DiffParams, DiffResult)
+  /*#__PURE__*/ tool("diff", DiffParams, DiffResult),
+  /*#__PURE__*/ tool("moves", MovesParams, MovesResult)
 )
 
 /** A tool's arguments through the verb's Schema; arguments it refuses are a problem in the verb's own answer. */
@@ -594,7 +638,8 @@ export const toolkitLayer: Layer.Layer<Tool.HandlersFor<Tools>, never, Requireme
       check: run(CheckParams, check, (p) => ({ ok: false, problems: [p], summary: p.message, ref: "" })),
       draw: run(DrawParams, draw, (p) => ({ problems: [p], words: p.message, ref: "" })),
       edit: run(EditParams, edit, (p) => ({ ok: false, problems: [p], changes: p.message, undo: [], ref: "" })),
-      diff: run(DiffParams, diff, (p) => ({ problems: [p], words: p.message, patch: [] }))
+      diff: run(DiffParams, diff, (p) => ({ problems: [p], words: p.message, patch: [] })),
+      moves: run(MovesParams, moves, (p) => ({ problems: [p], choices: [] }))
     }
   })
 )
@@ -625,10 +670,11 @@ const registrations = (options: McpOptions | undefined) => {
     check: McpServer.toolkit(Toolkit.make(toolkit.tools.check)),
     draw: McpServer.toolkit(Toolkit.make(toolkit.tools.draw), { content: { draw: pictured(DrawResult) } }),
     edit: McpServer.toolkit(Toolkit.make(toolkit.tools.edit)),
-    diff: McpServer.toolkit(Toolkit.make(toolkit.tools.diff), { content: { diff: pictured(DiffResult) } })
+    diff: McpServer.toolkit(Toolkit.make(toolkit.tools.diff), { content: { diff: pictured(DiffResult) } }),
+    moves: McpServer.toolkit(Toolkit.make(toolkit.tools.moves))
   }
   const verbs = options?.verbs ?? ["guide", "check", "draw", "edit"]
-  const chosen = verbs.flatMap((v) => (v === "moves" ? [] : [one[v]]))
+  const chosen = verbs.map((v) => one[v])
   return Layer.provide(Layer.mergeAll(Layer.empty, ...chosen), toolkitLayer)
 }
 

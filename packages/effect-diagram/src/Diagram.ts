@@ -19,11 +19,9 @@
  *
  * @since 1.0.0
  */
-import { Reference } from "effect/Context"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import type * as JsonSchema from "effect/JsonSchema"
-import * as Layer from "effect/Layer"
 import type * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
@@ -36,12 +34,15 @@ import * as Texts from "./internal/text.ts"
 import * as Kernel from "./Kernel.ts"
 import * as Layout from "./Layout.ts"
 import * as Look from "./Look.ts"
-import type * as Mermaid from "./Mermaid.ts"
 import * as Part from "./Part.ts"
 import type * as Patch from "./Patch.ts"
 import type * as Problem from "./Problem.ts"
 import type * as Scene from "./Scene.ts"
 import * as Text from "./Text.ts"
+
+// Types and types live in their own module: a page that never serves types loads no import of Context or Layer for
+// them, as an external import Diagram itself made would stay in every bundle that draws.
+export { Types, types } from "./internal/served.ts"
 
 export const TypeId = "~effect-diagram/Diagram" as const
 export type TypeId = typeof TypeId
@@ -309,16 +310,3 @@ export const responsive = <M, E>(self: Diagram<M, E>) =>
 /** The JSON Schema an LLM writes models against (draft 2020-12), from the model Schema and its annotations. */
 export const toJsonSchema = <M, E>(self: Diagram<M, E>): JsonSchema.Document<"draft-2020-12"> =>
   Schema.toJsonSchemaDocument(self)
-
-/**
- * The types a host serves (agents, the CLI, Mermaid detection): each a type, or its Mermaid codec, which carries the
- * type and reads its text. Nothing registers on import.
- */
-// oxlint-disable-next-line typescript/no-explicit-any -- declared: one list holds every type's codec
-export class Types extends /*#__PURE__*/ Reference<ReadonlyArray<Any | Mermaid.Codec<any>>>(
-  "effect-diagram/Diagram/Types",
-  { defaultValue: () => [] }
-) {}
-
-// oxlint-disable-next-line typescript/no-explicit-any -- as `Types`
-export const types = (types: ReadonlyArray<Any | Mermaid.Codec<any>>): Layer.Layer<never> => Layer.succeed(Types, types)

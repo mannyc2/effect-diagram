@@ -1,0 +1,85 @@
+/**
+ * `TestAgent`: the agent verbs in memory (RpcTest), connected to a TestSession's board, for flows such as "the agent
+ * proposes a move, the page refuses it". The agent reads the board's diagram as a ref any verb takes, and proposes a
+ * patch as `agent:<name>` against the version it read: the patch lands through the page's `accept` like any edit,
+ * and the answer says what the page did with it.
+ *
+ * @stability unstable
+ * @since 1.0.0
+ */
+import * as Effect from "effect/Effect"
+import * as Result from "effect/Result"
+import type * as Rpc from "effect/rpc/Rpc"
+import type * as RpcClient from "effect/rpc/RpcClient"
+import * as RpcTest from "effect/rpc/RpcTest"
+import * as Schema from "effect/Schema"
+import type * as Scope from "effect/Scope"
+import * as Agent from "../Agent.ts"
+import type * as Diagram from "../Diagram.ts"
+import type * as Patch from "../Patch.ts"
+import type * as Problem from "../Problem.ts"
+import type { TestSession } from "./session.ts"
+
+/** What the page did with a proposal. */
+export interface Answer {
+  readonly ok: boolean
+  /** The board's version after it: the new one, or the one it stays at. */
+  readonly version: number
+  /** Why the page did not take it: its refusal, or what was wrong with the patch. */
+  readonly problems: ReadonlyArray<Problem.Problem>
+}
+
+/**
+ * An agent at a page.
+ * @stability unstable
+ */
+export interface TestAgent {
+  /** The verbs in memory, against the types the layer serves. */
+  readonly verbs: RpcClient.RpcClient<Agent.Verbs>
+  /** The board's diagram as the agent reads it: a ref every verb takes, and the version it was read at. */
+  readonly look: Effect.Effect<{ readonly ref: string; readonly version: number }>
+  /** A patch made against `base` (by default the version last looked at), sent to the board as `agent:<name>`. */
+  readonly propose: (patch: Patch.Patch, base?: number) => Effect.Effect<Answer>
+}
+
+const problemsOf = (e: Problem.DiagramError): ReadonlyArray<Problem.Problem> =>
+  e.reason._tag === "TooLarge"
+    ? [{
+      code: "too-large",
+      severity: "error",
+      at: "",
+      message: `past the budget of ${e.reason.max} ${e.reason.limit}`
+    }]
+    : e.reason.problems
+
+/**
+ * An agent connected to a session's board for the life of the scope, its verbs served by the handlers in context.
+ * @stability unstable
+ */
+export const make = <M, E>(diagram: Diagram.Diagram<M, E>) =>
+(
+  session: TestSession<M>,
+  options?: { readonly name?: string | undefined }
+): Effect.Effect<TestAgent, never, Scope.Scope | Agent.Refs | Rpc.ToHandler<Agent.Verbs>> =>
+  Effect.gen(function*() {
+    const [verbs, refs] = [yield* RpcTest.makeClient(Agent.Verbs), yield* Agent.Refs]
+    const encode = Schema.encodeSync(diagram)
+    const by = `agent:${options?.name ?? "test"}`
+    let seen = 0
+    return {
+      verbs,
+      look: Effect.map(session.state, (s) => {
+        seen = s.version
+        return { ref: refs.put({ type: diagram.name, model: encode(s.model) }), version: s.version }
+      }),
+      propose: (patch, base) =>
+        Effect.gen(function*() {
+          const r = yield* Effect.result(session.board.edit(patch, { base: base ?? seen, by }))
+          yield* session.settle
+          const { version } = yield* session.state
+          return Result.isSuccess(r)
+            ? { ok: true, version, problems: [] }
+            : { ok: false, version, problems: problemsOf(r.failure) }
+        })
+    }
+  })

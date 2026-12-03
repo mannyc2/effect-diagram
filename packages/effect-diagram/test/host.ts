@@ -4,6 +4,7 @@ import * as Diagram from "effect-diagram/Diagram"
 import * as Png from "effect-diagram/Png"
 import * as Text from "effect-diagram/Text"
 import { mermaid as flowchart } from "effect-diagram/types/flowchart/mermaid"
+import { mermaid as kanban } from "effect-diagram/types/kanban/mermaid"
 import { mermaid as pie } from "effect-diagram/types/pie/mermaid"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
@@ -27,6 +28,9 @@ export const host = Layer.mergeAll(
   rasterizer,
   Diagram.types([flowchart, pie])
 )
+
+/** The host serving a type with drags: flowchart and kanban. */
+export const boards = Layer.merge(host, Diagram.types([flowchart, kanban]))
 
 /** A PNG's size, from its IHDR chunk. */
 export const sizeOf = (png: Uint8Array | undefined): readonly [number, number] => {

@@ -57,7 +57,8 @@ const PARAMS = {
   check: Agent.CheckParams,
   draw: Agent.DrawParams,
   edit: Agent.EditParams,
-  diff: Agent.DiffParams
+  diff: Agent.DiffParams,
+  moves: Agent.MovesParams
 }
 const OWN = ["type", "fix", "png", "svg", "write"]
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cli-"))
@@ -137,6 +138,26 @@ layer(Layer.merge(host, environment))("Cli", (it) => {
       const before = fs.readFileSync(mmd, "utf8")
       expect((yield* run("edit", mmd, "--lines", "-A", "--write")).exit._tag).toBe("Failure")
       expect(fs.readFileSync(mmd, "utf8")).toBe(before)
+    }))
+
+  it.effect("moves lists a part's moves; its part is a flag the command requires, as the Schema does", () =>
+    Effect.gen(function*() {
+      const flow = at(
+        "branch.txt",
+        "flowchart\na \"Start\"\nb \"Mid\"\nc \"Other\"\nd \"End\"\na -> b\na -> c\nb -> d\nc -> d\n"
+      )
+      const { exit, printed } = yield* run("moves", flow, "--part", "b")
+      expect(exit._tag).toBe("Success")
+      expect(JSON.parse(printed)).toEqual({
+        problems: [],
+        choices: [{
+          key: expect.any(String),
+          label: "Move Mid after Other",
+          patch: [expect.objectContaining({ path: "/layout" })]
+        }]
+      })
+      expect((yield* run("moves", flow)).exit._tag).toBe("Failure")
+      expect((yield* run("moves", "--help")).help?.flags.find((f) => f.name === "part")?.required).toBe(true)
     }))
 
   it.effect("flags of JSON take a file or inline JSON; numbers may be listed", () =>

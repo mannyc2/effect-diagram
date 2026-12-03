@@ -66,8 +66,12 @@ const flagOf = (name: string, field: { readonly ast: SchemaAST.AST }): Flag.Flag
     : isJson(ast)
     ? Flag.withMetavar(Flag.String(name), "json")
     : Flag.String(name)
-  const description = SchemaAST.resolveDescription(field.ast) ?? SchemaAST.resolveDescription(ast) ?? name
-  return Flag.optional(Flag.withDescription(flag, description))
+  const described = Flag.withDescription(
+    flag,
+    SchemaAST.resolveDescription(field.ast) ?? SchemaAST.resolveDescription(ast) ?? name
+  )
+  // A field the Schema requires is a flag the command requires.
+  return SchemaAST.isOptional(field.ast) ? Flag.optional(described) : Flag.map(described, Option.some)
 }
 
 /** A JSON flag's value: inline JSON, a list of numbers, or a JSON file. */
@@ -144,7 +148,7 @@ const some = (value: unknown): string | undefined =>
 
 /** A verb as a subcommand: its Schema's fields as arguments and flags, plus the CLI's own flags. */
 const verb = <P, A>(
-  name: Exclude<Agent.Verb, "moves">,
+  name: Agent.Verb,
   params: Schema.Codec<P, unknown> & { readonly fields: Schema.Struct.Fields },
   result: Schema.Codec<A, unknown>,
   run: (params: P) => Effect.Effect<A, never, Agent.Requirements>,
@@ -273,9 +277,10 @@ export const command: Command.Command<
         } else if (png !== undefined) yield* undrawn(answer.problems)
       })
   )
+  const moves = verb("moves", Agent.MovesParams, Agent.MovesResult, Agent.moves)
   const mcp = Command.make(
     "mcp",
-    { verbs: file("verbs", "The verbs to serve, comma-separated (guide,check,draw,edit)") },
+    { verbs: file("verbs", "The verbs to serve, comma-separated (default guide,check,draw,edit; diff and moves too)") },
     ({ verbs }) =>
       Layer.launch(Agent.mcpStdio({
         verbs: Option.getOrUndefined(
@@ -301,9 +306,10 @@ export const command: Command.Command<
   ).pipe(Command.withDescription("Lists the types served, and writes the Agent Skill for them."))
   return Command.make("effect-diagram").pipe(
     Command.withDescription(
-      "Diagrams as data: guide, check, draw, edit and diff them, or serve the verbs over MCP. The bin also takes " +
+      "Diagrams as data: guide, check, draw, edit and diff them, list a part's moves, or serve the verbs over MCP. " +
+        "The bin also takes " +
         "--devtools[=url] to send traces to Effect DevTools."
     ),
-    Command.withSubcommands([guide, check, draw, edit, diff, mcp, types])
+    Command.withSubcommands([guide, check, draw, edit, diff, moves, mcp, types])
   )
 })()

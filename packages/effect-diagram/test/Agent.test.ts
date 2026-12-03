@@ -4,16 +4,19 @@ import * as Agent from "effect-diagram/Agent"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Png from "effect-diagram/Png"
 import * as Problem from "effect-diagram/Problem"
+import * as Testing from "effect-diagram/testing"
 import * as Text from "effect-diagram/Text"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import { mermaid as flowchart } from "effect-diagram/types/flowchart/mermaid"
+import { Kanban } from "effect-diagram/types/kanban"
+import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
 import * as Skill from "effect/ai/Skill"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
 import * as RpcTest from "effect/rpc/RpcTest"
-import { host, isPng, sizeOf } from "./host.ts"
+import { boards, host, isPng, sizeOf } from "./host.ts"
 
 const live = Agent.handlers.pipe(Layer.provideMerge(host))
 const client = RpcTest.makeClient(Agent.Verbs)
@@ -148,5 +151,74 @@ layer(Agent.handlers.pipe(Layer.provideMerge(bare)))("Agent without resvg", (it)
       expect(drawn.words).toMatch(/^A flowchart/)
       expect(drawn.problems).toEqual([expect.objectContaining({ code: "unsupported", severity: "warning" })])
       expect(drawn.problems[0]?.message).toMatch(/^no PNG: /)
+    }))
+})
+
+const example = Kanban.guide.example as KanbanModel
+const DOCS = {
+  key: "into:column:columns/done",
+  label: "Move Write the docs into Done",
+  patch: [{ op: "replace", path: "/cards/docs/column", value: "done" }]
+}
+const columnOf = (m: KanbanModel, id: string) => m.cards.find((c) => c.id === id)?.column
+
+layer(Agent.handlers.pipe(Layer.provideMerge(boards)))("Agent moves, and TestAgent at a page", (it) => {
+  it.effect("moves lists the states a drag of one part reaches, each with its key, label and patch", () =>
+    Effect.gen(function*() {
+      const verbs = yield* client
+      const diagram = { type: "kanban", model: example }
+      const byPointer = yield* verbs.moves({ diagram, part: "/cards/docs" })
+      expect(byPointer).toEqual({ problems: [], choices: [DOCS] })
+      expect(yield* verbs.moves({ diagram, part: "docs" })).toEqual(byPointer)
+      expect((yield* verbs.moves({ diagram, part: "/columns/done" })).choices.map((c) => c.label)).toEqual([
+        "Put Done before Todo"
+      ])
+      // A choice's patch is an edit to send.
+      const edited = yield* verbs.edit({ diagram, ops: byPointer.choices[0]?.patch ?? [], reply: "json" })
+      expect([edited.ok, columnOf(edited.diagram as KanbanModel, "docs")]).toEqual([true, "done"])
+      // On a layered drawing a move stays in the part's rank, written as an order rule.
+      const flow = "flowchart\na \"Start\"\nb \"Mid\"\nc \"Other\"\nd \"End\"\na -> b\na -> c\nb -> d\nc -> d"
+      const across = yield* verbs.moves({ diagram: flow, part: "b" })
+      expect(across.choices.map((c) => [c.label, c.patch[0]?.path])).toEqual([["Move Mid after Other", "/layout"]])
+      expect((yield* verbs.moves({ diagram, part: "zz" })).problems).toEqual([
+        expect.objectContaining({ code: "dangling-ref", message: "no part here is zz" })
+      ])
+    }))
+
+  it.effect("the agent proposes a move and the page refuses it: the agent sees the refusal, the board stays", () =>
+    Effect.gen(function*() {
+      const session = yield* Testing.TestSession.make(Kanban)(example, {
+        animate: false,
+        accept: (change) => Effect.succeed(change.by !== "agent:planner")
+      })
+      const agent = yield* Testing.TestAgent.make(Kanban)(session, { name: "planner" })
+      const { ref, version } = yield* agent.look
+      const { choices } = yield* agent.verbs.moves({ diagram: { ref }, part: "/cards/docs" })
+      expect(choices).toEqual([DOCS])
+      const answer = yield* agent.propose(choices[0]?.patch ?? [])
+      expect(answer).toEqual({
+        ok: false,
+        version,
+        problems: [expect.objectContaining({ message: "the page refused the change" })]
+      })
+      expect(session.events()).toEqual([{ _tag: "Refused", patch: DOCS.patch, problems: [], by: "agent:planner" }])
+      expect(columnOf((yield* session.state).model, "docs")).toBe("todo")
+    }))
+
+  it.effect("a page that takes the agent's move lands it, and the agent reads the new board", () =>
+    Effect.gen(function*() {
+      const session = yield* Testing.TestSession.make(Kanban)(example, { animate: false })
+      const agent = yield* Testing.TestAgent.make(Kanban)(session)
+      const { ref } = yield* agent.look
+      const [move] = (yield* agent.verbs.moves({ diagram: { ref }, part: "docs" })).choices
+      expect(yield* agent.propose(move?.patch ?? [])).toEqual({ ok: true, version: 1, problems: [] })
+      expect(session.events()).toContainEqual({ _tag: "Edited", version: 1, patch: DOCS.patch, by: "agent:test" })
+      const now = yield* agent.look
+      expect(now.version).toBe(1)
+      expect((yield* agent.verbs.moves({ diagram: { ref: now.ref }, part: "docs" })).choices.map((c) => c.label))
+        .not.toContain(DOCS.label)
+      // A patch made against a version the board has moved past, that no longer applies, is refused.
+      const stale = yield* agent.propose([{ op: "remove", path: "/cards/nope" }], 0)
+      expect([stale.ok, stale.version]).toEqual([false, 1])
     }))
 })

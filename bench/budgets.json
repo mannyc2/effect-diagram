@@ -1418,11 +1418,12 @@
    },
    "./types/requirement/model": {
     "file": "src/types/requirement/model.ts",
-    "budget": 2800,
+    "budget": 2900,
     "kind": "estimated",
     "measured": 2522,
     "measuredAt": "step 8a, bun bench/gates/bytes.ts at 95b17609: the lower of the ceiling (18,500) and 2,522 plus 10% is 2,800",
-    "basis": "family graphs: the largest spiked /model entry among flowchart, gantt, pie, sequence, xychart, plus 10% (the grid family's row); a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+    "basis": "family graphs: the largest spiked /model entry among flowchart, gantt, pie, sequence, xychart, plus 10% (the grid family's row); a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%",
+    "raised": "FRICTION.md, 2026-12-03: bytes ./types/requirement/model, 2,800 -> 2,900 (step 11 merged with rewrite 4bc28172: 2,803 by bytes.ts, rounded up to 100 B; rewrite weighs 2,800 at the same 7,577 minified bytes, and the 3 B are gzip context from identifier names after internal/served.ts joined the module graph)"
    },
    "./types/sankey": {
     "budget": 14900,
@@ -1985,7 +1986,7 @@
  "lines": {
   "note": "Code lines (loc.py: no blanks, no comments). The package total is the sum of the rows; a type may run up to 25% over its row while its family's sum holds.",
   "package": {
-   "budget": 40770,
+   "budget": 40840,
    "point": 36311,
    "band": [
     25054,
@@ -2309,8 +2310,8 @@
     "kind": "measured 2,099 (s5 drag algebra 1,755: Drag 278, internal/drag 785, internal/dragGen 339, testing/drag 351, testing/index 2; s1 board 344) + estimated 620 (456-884): board 283, drag's two motion features 167, what the declarations promise beyond s5 170 (U-drag-algebra); plus TestSession's own row, 100 (its first measurement, 87 code lines in testing/session.ts, plus 10%, rounded up to 10; FRICTION.md, 2026-12-02: lines, step 10 Drag and Board, 3,000 -> 3,100)"
    },
    "11 Png, Agent, Cli": {
-    "budget": 1380,
-    "kind": "estimated"
+    "budget": 1450,
+    "kind": "estimated; plus TestAgent's own row, 70 (its first measurement, 59 code lines: testing/agent.ts 58, its export 1, plus 10%, rounded up to 10; FRICTION.md, 2026-12-03: lines, step 11 Png, Agent, Cli, 1,380 -> 1,450)"
    },
    "12 UI": {
     "budget": 930,

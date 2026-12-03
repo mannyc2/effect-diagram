@@ -1851,3 +1851,21 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   without the tree engine's change and `routeAll`'s, it is about 88,627 (the commits' sum).
 - Win it back: the lead's call whether the tree engine's change (treeView 0.910, mindmap 0.990 of the base in one
   process) is worth its 75 B; the overlap check's 52 B buy the check alone at 0.55-0.92 of the base.
+
+## 2026-12-02: bytes ., 88,800 -> 88,900, ./Svg, 3,300 -> 3,500, and the scene page, 5,700 -> 5,800
+
+- Step and commit: 3, the commit that adds this entry (lane speed-2, on a4498f52)
+- Measurement: `bun bench/gates/bytes.ts` against a4498f52: . 88,717 -> 88,874, ./Svg 3,292 -> 3,435, the scene page
+  (draw only) 5,581 -> 5,720; each rounded up to 100 B. Every other page that writes a drawing grows 136-180 B
+  within its row (the least room left: the kanban page, draw only, 312 B).
+- Cause: `digest` (internal/hash.ts), the default id prefix's hash, as the lead asked: four FNV-1a lanes of two
+  units each, whose multiplies overlap, the last few units by FNV-1a from the lanes mixed. 265.3 against 48.2 us
+  over the 30 built types' fixture SVGs (scratch hashbench2.ts, load 25-42): railroad 23.8 -> 4.2 us, packet 17.0 ->
+  3.0, er 14.4 -> 2.5, cynefin 12.1 -> 2.1, info 0.9 -> 0.2. Every default id changes; with the ids normalised, all
+  1,482 drawings and their problem reports are the same (scratch idnorm.ts over svgdump.ts's dumps at a4498f52 and
+  after), with 706 distinct prefixes before and after. Class names keep `hash`; no test or fixture pins a default id.
+- Smaller changes tried, by bytes alone: the lanes through a closure (-2 B on ./Svg, -4 on .), through a multiply
+  step shared with `hash` (-0, -18), in an Int32Array (-24, -23), two lanes in place of four (-59, -64); the last
+  two untimed. In bun, destructuring the lanes with `i` made the loop 40 times slower, and starting each lane as a
+  32-bit integer made it a third faster.
+- Win it back: two lanes, if the lead weighs the bytes over the speed.

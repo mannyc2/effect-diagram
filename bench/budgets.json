@@ -451,10 +451,10 @@
   },
   "entries": {
    ".": {
-    "budget": 88800,
+    "budget": 88900,
     "kind": "measured",
-    "measured": 88702,
-    "raised": "FRICTION.md, 2026-12-02: bytes ., 88,600 -> 88,800 (lane speed-2's overlap check, Fit's smallest text, routeAll's lines left to the caller and the tree engine's own lines: 88,702 by bytes.ts at 0c585222, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 87,900 -> 88,600 (step 8f's stress engine and the core speed lane merged: 88,554 by bytes.ts at the merge, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 86,100 -> 87,900 (step 8f: the barrel holds Layout.stress, 87,880 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 85,200 -> 86,100 (step 8e: the barrel holds Layout.radial, 86,086 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 85,100 -> 85,200 (step 8e merged with rewrite at 1a159a4e: 85,119 by bytes.ts, rounded up to 100 B; step 8e's overlap check, Svg loop and lines fix on top of steps 8c and 8d); earlier FRICTION.md, 2026-12-02: bytes ., 85,000 -> 85,100 (steps 8c and 8d merged: 85,002 by bytes.ts at d4e73659, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 83,600 -> 85,000 (step 8d: the barrel holds Layout.tree, 84,950 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 82,500 -> 83,600 (step 9 at c42d4e9e: the barrel holds Motion, 83,562 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 73,100 -> 82,500 (step 3 with steps 4 and 6 merged: the barrel holds every module, and ./Scene, ./Data and ./Mermaid rose)",
+    "measured": 88874,
+    "raised": "FRICTION.md, 2026-12-02: bytes ., 88,800 -> 88,900, ./Svg, 3,300 -> 3,500, and the scene page, 5,700 -> 5,800 (the id prefix's four-lane hash: 88,874 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 88,600 -> 88,800 (lane speed-2's overlap check, Fit's smallest text, routeAll's lines left to the caller and the tree engine's own lines: 88,702 by bytes.ts at 0c585222, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 87,900 -> 88,600 (step 8f's stress engine and the core speed lane merged: 88,554 by bytes.ts at the merge, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 86,100 -> 87,900 (step 8f: the barrel holds Layout.stress, 87,880 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 85,200 -> 86,100 (step 8e: the barrel holds Layout.radial, 86,086 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 85,100 -> 85,200 (step 8e merged with rewrite at 1a159a4e: 85,119 by bytes.ts, rounded up to 100 B; step 8e's overlap check, Svg loop and lines fix on top of steps 8c and 8d); earlier FRICTION.md, 2026-12-02: bytes ., 85,000 -> 85,100 (steps 8c and 8d merged: 85,002 by bytes.ts at d4e73659, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 83,600 -> 85,000 (step 8d: the barrel holds Layout.tree, 84,950 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 82,500 -> 83,600 (step 9 at c42d4e9e: the barrel holds Motion, 83,562 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 73,100 -> 82,500 (step 3 with steps 4 and 6 merged: the barrel holds every module, and ./Scene, ./Data and ./Mermaid rose)",
     "from": "s0-core 64,864, s3-gantt 61,564, s2-sequence 62,104, s4-charts-morph 65,850 (at e4d79771, with Data, Motion and Scale, by bytes.ts; 61,552 at 3b6a9f06), s1-board-drag 66,393 (at 89f5479e)",
     "headroom": 0.1,
     "file": "src/index.ts"
@@ -595,13 +595,13 @@
     "file": "src/Scene.ts"
    },
    "./Svg": {
-    "budget": 3300,
+    "budget": 3500,
     "kind": "measured",
-    "measured": 3292,
+    "measured": 3435,
     "from": "s0-core 2,757, s3-gantt 2,587, s2-sequence 2,684, s4-charts-morph 2,706, s1-board-drag 2,639 (at 89f5479e)",
     "headroom": 0.1,
     "file": "src/Svg.ts",
-    "raised": "FRICTION.md, 2026-12-02: bytes ./Svg, 3,100 -> 3,300 (the core speed lane, Svg.write: 3,292 by bytes.ts, rounded up to 100 B)"
+    "raised": "FRICTION.md, 2026-12-02: bytes ., 88,800 -> 88,900, ./Svg, 3,300 -> 3,500, and the scene page, 5,700 -> 5,800 (the id prefix's four-lane hash: 3,435 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ./Svg, 3,100 -> 3,300 (the core speed lane, Svg.write: 3,292 by bytes.ts, rounded up to 100 B)"
    },
    "./Text": {
     "budget": 15700,
@@ -1840,12 +1840,13 @@
     "fixture": "bench/fixtures/toy-draw.ts"
    },
    "scene page, draw only": {
-    "budget": 5700,
+    "budget": 5800,
     "kind": "measured",
-    "measured": 5112,
+    "measured": 5720,
     "from": "step 3, bench/fixtures/scene-page.ts: Scene.empty, overlay and repaint in Look.standard, written by Svg.write; 0 effect/Schema modules, Effect inside adds -77 B",
     "headroom": 0.1,
-    "fixture": "bench/fixtures/scene-page.ts"
+    "fixture": "bench/fixtures/scene-page.ts",
+    "raised": "FRICTION.md, 2026-12-02: bytes ., 88,800 -> 88,900, ./Svg, 3,300 -> 3,500, and the scene page, 5,700 -> 5,800 (the id prefix's four-lane hash: 5,720 by bytes.ts, rounded up to 100 B)"
    }
   }
  },

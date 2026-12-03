@@ -230,11 +230,13 @@ named that way; it is not the user's pick.
   canvas passes, a navy cover over that band fails, text at 0.3 fails.
 - The builtin text's break-after rule breaks a word after `-`, `/`, `–`, `—`, `_`, `:`, `,`, `;` and `|`, never at a
   full stop: `Britain.Some` and `Format.read` stay whole (timeline-docs #3 at 390 audits clean).
-- Svg.write's cost: about a quarter of it is the FNV-1a hash of the whole text for the default id prefix, which is
-  latency-bound (one multiply a character, 1.25 ns); the rest is per mark. Each colour's class is found once a
-  drawing, attributes are written one by one (no object), markup is escaped only in a string that has some, and ids
-  are escaped by one loop with a table. The output is byte for byte what it was (the lane's scratch `wbench.ts` and
-  `svgdump.ts`).
+- Svg.write's cost: about a quarter of it was the FNV-1a hash of the whole text for the default id prefix, which is
+  latency-bound (one multiply a character, 1.25 ns); the rest is per mark. Each colour's class is found once a drawing,
+  attributes are written one by one (no object), markup is escaped only in a string that has some, and ids are escaped
+  by one loop with a table. The output is byte for byte what it was (the lane's scratch `wbench.ts` and `svgdump.ts`).
+  Lane speed-2 then hashed the prefix by `digest` (internal/hash.ts): four FNV-1a lanes of two units each, whose
+  multiplies overlap, the last few units by FNV-1a from the lanes mixed; 265 against 48 us over the 30 built types'
+  fixtures. Every default id changed with it and nothing else in a drawing did; class names keep `hash`.
 
 ## Step 4: Layout
 

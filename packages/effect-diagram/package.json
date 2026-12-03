@@ -235,6 +235,126 @@
       "types": "./dist/types/requirement/model.d.ts",
       "default": "./dist/types/requirement/model.js"
     },
+    "./types/pie": {
+      "@effect-diagram/source": "./src/types/pie/index.ts",
+      "types": "./dist/types/pie/index.d.ts",
+      "default": "./dist/types/pie/index.js"
+    },
+    "./types/pie/draw": {
+      "@effect-diagram/source": "./src/types/pie/draw.ts",
+      "types": "./dist/types/pie/draw.d.ts",
+      "default": "./dist/types/pie/draw.js"
+    },
+    "./types/pie/mermaid": {
+      "@effect-diagram/source": "./src/types/pie/mermaid.ts",
+      "types": "./dist/types/pie/mermaid.d.ts",
+      "default": "./dist/types/pie/mermaid.js"
+    },
+    "./types/pie/model": {
+      "@effect-diagram/source": "./src/types/pie/model.ts",
+      "types": "./dist/types/pie/model.d.ts",
+      "default": "./dist/types/pie/model.js"
+    },
+    "./types/xychart": {
+      "@effect-diagram/source": "./src/types/xychart/index.ts",
+      "types": "./dist/types/xychart/index.d.ts",
+      "default": "./dist/types/xychart/index.js"
+    },
+    "./types/xychart/draw": {
+      "@effect-diagram/source": "./src/types/xychart/draw.ts",
+      "types": "./dist/types/xychart/draw.d.ts",
+      "default": "./dist/types/xychart/draw.js"
+    },
+    "./types/xychart/mermaid": {
+      "@effect-diagram/source": "./src/types/xychart/mermaid.ts",
+      "types": "./dist/types/xychart/mermaid.d.ts",
+      "default": "./dist/types/xychart/mermaid.js"
+    },
+    "./types/xychart/model": {
+      "@effect-diagram/source": "./src/types/xychart/model.ts",
+      "types": "./dist/types/xychart/model.d.ts",
+      "default": "./dist/types/xychart/model.js"
+    },
+    "./types/radar": {
+      "@effect-diagram/source": "./src/types/radar/index.ts",
+      "types": "./dist/types/radar/index.d.ts",
+      "default": "./dist/types/radar/index.js"
+    },
+    "./types/radar/draw": {
+      "@effect-diagram/source": "./src/types/radar/draw.ts",
+      "types": "./dist/types/radar/draw.d.ts",
+      "default": "./dist/types/radar/draw.js"
+    },
+    "./types/radar/mermaid": {
+      "@effect-diagram/source": "./src/types/radar/mermaid.ts",
+      "types": "./dist/types/radar/mermaid.d.ts",
+      "default": "./dist/types/radar/mermaid.js"
+    },
+    "./types/radar/model": {
+      "@effect-diagram/source": "./src/types/radar/model.ts",
+      "types": "./dist/types/radar/model.d.ts",
+      "default": "./dist/types/radar/model.js"
+    },
+    "./types/quadrant": {
+      "@effect-diagram/source": "./src/types/quadrant/index.ts",
+      "types": "./dist/types/quadrant/index.d.ts",
+      "default": "./dist/types/quadrant/index.js"
+    },
+    "./types/quadrant/draw": {
+      "@effect-diagram/source": "./src/types/quadrant/draw.ts",
+      "types": "./dist/types/quadrant/draw.d.ts",
+      "default": "./dist/types/quadrant/draw.js"
+    },
+    "./types/quadrant/mermaid": {
+      "@effect-diagram/source": "./src/types/quadrant/mermaid.ts",
+      "types": "./dist/types/quadrant/mermaid.d.ts",
+      "default": "./dist/types/quadrant/mermaid.js"
+    },
+    "./types/quadrant/model": {
+      "@effect-diagram/source": "./src/types/quadrant/model.ts",
+      "types": "./dist/types/quadrant/model.d.ts",
+      "default": "./dist/types/quadrant/model.js"
+    },
+    "./types/sankey": {
+      "@effect-diagram/source": "./src/types/sankey/index.ts",
+      "types": "./dist/types/sankey/index.d.ts",
+      "default": "./dist/types/sankey/index.js"
+    },
+    "./types/sankey/draw": {
+      "@effect-diagram/source": "./src/types/sankey/draw.ts",
+      "types": "./dist/types/sankey/draw.d.ts",
+      "default": "./dist/types/sankey/draw.js"
+    },
+    "./types/sankey/mermaid": {
+      "@effect-diagram/source": "./src/types/sankey/mermaid.ts",
+      "types": "./dist/types/sankey/mermaid.d.ts",
+      "default": "./dist/types/sankey/mermaid.js"
+    },
+    "./types/sankey/model": {
+      "@effect-diagram/source": "./src/types/sankey/model.ts",
+      "types": "./dist/types/sankey/model.d.ts",
+      "default": "./dist/types/sankey/model.js"
+    },
+    "./types/venn": {
+      "@effect-diagram/source": "./src/types/venn/index.ts",
+      "types": "./dist/types/venn/index.d.ts",
+      "default": "./dist/types/venn/index.js"
+    },
+    "./types/venn/draw": {
+      "@effect-diagram/source": "./src/types/venn/draw.ts",
+      "types": "./dist/types/venn/draw.d.ts",
+      "default": "./dist/types/venn/draw.js"
+    },
+    "./types/venn/mermaid": {
+      "@effect-diagram/source": "./src/types/venn/mermaid.ts",
+      "types": "./dist/types/venn/mermaid.d.ts",
+      "default": "./dist/types/venn/mermaid.js"
+    },
+    "./types/venn/model": {
+      "@effect-diagram/source": "./src/types/venn/model.ts",
+      "types": "./dist/types/venn/model.d.ts",
+      "default": "./dist/types/venn/model.js"
+    },
     "./types/gantt": {
       "@effect-diagram/source": "./src/types/gantt/index.ts",
       "types": "./dist/types/gantt/index.d.ts",

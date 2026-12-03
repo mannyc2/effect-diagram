@@ -246,6 +246,31 @@
     "measured": 1.23,
     "from": "s4 RESULTS: 2.088 against 1.698 ms"
    },
+   "typeDraw xychart, first call": {
+    "max": 1.25,
+    "measured": 1.197,
+    "from": "step 8e ab-2026-12-02T21-50-37-494Z (--types xychart, load 2.47-3.65): 7.999 against 6.682 ms, alone in its process, where the first call is mostly the core's first run; 1.011 after pie's first draw (ab-2026-12-02T21-56-05-006Z). Raised through FRICTION.md, 2026-12-02: ab, typeDraw xychart's first call and pie's warm"
+   },
+   "typeDraw radar, first call": {
+    "max": 1.25,
+    "measured": 1.192,
+    "from": "step 8e ab-2026-12-02T22-20-24-689Z (--types radar, load 2.97-4.79): 7.545 against 6.330 ms, alone in its process, where the first call is mostly the core's first run; 0.999 after pie's first draw (ab-2026-12-02T22-22-01-899Z). Raised through FRICTION.md, 2026-12-02: ab, typeDraw radar's first call"
+   },
+   "typeDraw quadrantChart, first call": {
+    "max": 1.25,
+    "measured": 1.173,
+    "from": "step 8e ab-2026-12-02T22-43-44-490Z (--types quadrantChart, load 4.98-6.54): 8.114 against 6.919 ms, alone in its process, where the first call is mostly the core's first run; 0.799 after pie's first draw (ab-2026-12-02T22-45-15-182Z). Raised through FRICTION.md, 2026-12-02: ab, typeDraw quadrantChart's first call"
+   },
+   "typeDraw sankey, first call": {
+    "max": 1.25,
+    "measured": 1.184,
+    "from": "step 8e ab-2026-12-02T23-08-08-868Z (--types sankey, load 3.91-5.60): 9.017 against 7.614 ms, alone in its process, where the first call is mostly the core's first run; 0.566 after pie's first draw (ab-2026-12-02T23-09-50-802Z). Raised through FRICTION.md, 2026-12-02: ab, typeDraw sankey's first call"
+   },
+   "typeDraw pie, warm": {
+    "max": 1.15,
+    "measured": 1.128,
+    "from": "step 8e, six runs at 0.985 to 1.128 (B 0.0747-0.0937 ms, A 0.0708-0.0831 ms), the last ab-2026-12-02T21-56-05-006Z at 1.118: parity within the runs' spread, the core's read, pipeline and write about 60 of the path's 71 us. Raised through FRICTION.md, 2026-12-02: ab, typeDraw xychart's first call and pie's warm"
+   },
    "typeDraw xychart and its first call": {
     "max": 1.1,
     "measured": 1.067,
@@ -410,6 +435,21 @@
     "max": 1.35,
     "measured": 1.314,
     "from": "step 8c, until the core speed lane: the lane's ab 1.314, the lead's at 05a69b2c (5 rounds, load 6.2-7.0) 1.282, 6.444 against 5.026 ms"
+   },
+   "typeDraw venn, early calls": {
+    "max": 1.45,
+    "measured": 1.402,
+    "from": "step 8e, until the core speed lane: the lead's ab at d9097bf7 (5 rounds, load 3.4-3.9) 0.432 against 0.308 ms; the lane's 1.300"
+   },
+   "typeDraw venn, first call": {
+    "max": 1.1,
+    "measured": 1.073,
+    "from": "step 8e, until the core speed lane: the lead's ab at d9097bf7 2.697 against 2.513 ms; the lane's 1.052"
+   },
+   "typeDraw venn, warm": {
+    "max": 1.1,
+    "measured": 1.073,
+    "from": "step 8e, until the core speed lane: the lead's ab at d9097bf7 0.177 against 0.165 ms; the lane's 1.070"
    }
   },
   "kind": "measured"
@@ -474,17 +514,17 @@
    "note": "What bundling Effect adds to a page that reads Mermaid text (Effect inside minus outside): the Schema for the reader's check and its parsers.",
    "budget": 44000,
    "kind": "measured",
-   "measured": 43944,
+   "measured": 43955,
    "lowered": "2026-12-02, lane/5-text-service: the flowchart page from Mermaid provides Text.metricsBuiltin with Effect.provideService and adds 43,780 B (was 45,809), by bun bench/gates/bytes.ts; the row falls to that, rounded up to 100 B, as it was raised",
-   "raised": "FRICTION.md, 2026-12-02: effectBundledFromMermaid, 43,900 -> 44,000 (step 8c: the timeline page from Mermaid 43,944 by bytes.ts, rounded up to 100 B; the same Effect modules as gitGraph's page, 16 B fewer, gzip context); before that, 43,800 -> 43,900 (step 8c: the gantt page from Mermaid 43,809 by bytes.ts, rounded up to 100 B; the same Effect modules as flowchart's 43,780, gzip context); before that, 37,700 -> 45,900 (step 7: the flowchart page through Diagram.draw at 97889ecc, 45,814 by bytes.ts, rounded up to 100 B; 39,397 of it through drawSync at d83ad0c7, from step 6's Mermaid core and Diagram.fields' look: and layout:; the rest Diagram.draw's runtime, U-effect-only)",
+   "raised": "FRICTION.md, 2026-12-02: effectBundledFromMermaid, 43,900 -> 44,000 (step 8c: the timeline page from Mermaid 43,944 by bytes.ts, rounded up to 100 B; the same Effect modules as gitGraph's page, 16 B fewer, gzip context); and FRICTION.md, 2026-12-02: effectBundledFromMermaid, 43,800 -> 44,000 (step 8e: the charts page from Mermaid, pie and xychart, 43,925 by bytes.ts; Boolean and a nullable number the flowchart page does not read); before that, 43,800 -> 43,900 (step 8c: the gantt page from Mermaid 43,809 by bytes.ts, rounded up to 100 B; the same Effect modules as flowchart's 43,780, gzip context); before that, 37,700 -> 45,900 (step 7: the flowchart page through Diagram.draw at 97889ecc, 45,814 by bytes.ts, rounded up to 100 B; 39,397 of it through drawSync at d83ad0c7, from step 6's Mermaid core and Diagram.fields' look: and layout:; the rest Diagram.draw's runtime, U-effect-only)",
    "from": "sequence 89,457 - 55,663 = 33,794 B and flowchart 92,993 - 59,020 = 33,973 B (s2 bytes.json; 52 Effect modules, 12 of them Schema); flowchart 92,461 - 58,383 = 34,078 B and gantt 79,257 - 45,528 = 33,729 B (s3 RESULTS:49-51); charts 83,169 - 48,977 = 34,192 B (s4 RESULTS:60). Budget: the largest, 34,192, plus 10%"
   },
   "entries": {
    ".": {
-    "budget": 85100,
+    "budget": 86100,
     "kind": "measured",
-    "measured": 85002,
-    "raised": "FRICTION.md, 2026-12-02: bytes ., 85,000 -> 85,100 (steps 8c and 8d merged: 85,002 by bytes.ts at d4e73659, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 83,600 -> 85,000 (step 8d: the barrel holds Layout.tree, 84,950 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 82,500 -> 83,600 (step 9 at c42d4e9e: the barrel holds Motion, 83,562 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 73,100 -> 82,500 (step 3 with steps 4 and 6 merged: the barrel holds every module, and ./Scene, ./Data and ./Mermaid rose)",
+    "measured": 86086,
+    "raised": "FRICTION.md, 2026-12-02: bytes ., 85,200 -> 86,100 (step 8e: the barrel holds Layout.radial, 86,086 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 85,100 -> 85,200 (step 8e merged with rewrite at 1a159a4e: 85,119 by bytes.ts, rounded up to 100 B; step 8e's overlap check, Svg loop and lines fix on top of steps 8c and 8d); earlier FRICTION.md, 2026-12-02: bytes ., 85,000 -> 85,100 (steps 8c and 8d merged: 85,002 by bytes.ts at d4e73659, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 83,600 -> 85,000 (step 8d: the barrel holds Layout.tree, 84,950 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 82,500 -> 83,600 (step 9 at c42d4e9e: the barrel holds Motion, 83,562 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 73,100 -> 82,500 (step 3 with steps 4 and 6 merged: the barrel holds every module, and ./Scene, ./Data and ./Mermaid rose)",
     "from": "s0-core 64,864, s3-gantt 61,564, s2-sequence 62,104, s4-charts-morph 65,850 (at e4d79771, with Data, Motion and Scale, by bytes.ts; 61,552 at 3b6a9f06), s1-board-drag 66,393 (at 89f5479e)",
     "headroom": 0.1,
     "file": "src/index.ts"
@@ -546,10 +586,10 @@
     "file": "src/Kernel.ts"
    },
    "./Layout": {
-    "budget": 20700,
+    "budget": 21700,
     "kind": "measured",
-    "measured": 20694,
-    "raised": "FRICTION.md, 2026-12-02: bytes ./Layout, 20,100 -> 20,700 (step 8d: Layout.tree, the declared tree engine; 20,694 by bytes.ts, rounded up to 100 B)",
+    "measured": 21640,
+    "raised": "FRICTION.md, 2026-12-02: bytes ./Layout, 20,700 -> 21,700 (step 8e: Layout.radial, the declared radial engine; 21,640 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ./Layout, 20,100 -> 20,700 (step 8d: Layout.tree, the declared tree engine; 20,694 by bytes.ts, rounded up to 100 B)",
     "from": "s0-core 18,195, s3-gantt 15,037, s2-sequence 15,038, s4-charts-morph 15,037, s1-board-drag 14,985 (at 89f5479e)",
     "headroom": 0.1,
     "file": "src/Layout.ts"
@@ -1198,52 +1238,76 @@
     "file": "src/types/pie/model.ts"
    },
    "./types/quadrant": {
+    "budget": 14600,
+    "kind": "measured",
+    "measured": 13264,
+    "from": "step 8e quadrantChart 13,264, by bun bench/gates/bytes.ts",
+    "headroom": 0.1,
     "file": "src/types/quadrant/index.ts",
-    "budget": 32300,
-    "kind": "estimated",
-    "basis": "family charts: the largest spiked index entry among pie, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+    "lowered": "2026-12-02, lane/8e-charts: the estimate's ceiling 32,300 falls to the measurement plus 10%, rounded up to 100 B"
    },
    "./types/quadrant/draw": {
+    "budget": 10600,
+    "kind": "measured",
+    "measured": 9610,
+    "from": "step 8e quadrantChart 9,610, by bun bench/gates/bytes.ts",
+    "headroom": 0.1,
     "file": "src/types/quadrant/draw.ts",
-    "budget": 28000,
-    "kind": "estimated",
-    "basis": "family charts: the largest spiked /draw entry among pie, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+    "lowered": "2026-12-02, lane/8e-charts: the estimate's ceiling 28,000 falls to the measurement plus 10%, rounded up to 100 B"
    },
    "./types/quadrant/mermaid": {
+    "budget": 25500,
+    "kind": "measured",
+    "measured": 23136,
+    "from": "step 8e quadrantChart 23,136, by bun bench/gates/bytes.ts",
+    "headroom": 0.1,
     "file": "src/types/quadrant/mermaid.ts",
-    "budget": 40900,
-    "kind": "estimated",
-    "basis": "family charts: the largest spiked /mermaid entry among pie, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+    "lowered": "2026-12-02, lane/8e-charts: the estimate's ceiling 40,900 falls to the measurement plus 10%, rounded up to 100 B"
    },
    "./types/quadrant/model": {
+    "budget": 3100,
+    "kind": "measured",
+    "measured": 2746,
+    "from": "step 8e quadrantChart 2,746, by bun bench/gates/bytes.ts",
+    "headroom": 0.1,
     "file": "src/types/quadrant/model.ts",
-    "budget": 18500,
-    "kind": "estimated",
-    "basis": "family charts: the largest spiked /model entry among pie, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+    "lowered": "2026-12-02, lane/8e-charts: the estimate's ceiling 18,500 falls to the measurement plus 10%, rounded up to 100 B"
    },
    "./types/radar": {
+    "budget": 14000,
+    "kind": "measured",
+    "measured": 12714,
+    "from": "step 8e radar 12,714, by bun bench/gates/bytes.ts",
+    "headroom": 0.1,
     "file": "src/types/radar/index.ts",
-    "budget": 32300,
-    "kind": "estimated",
-    "basis": "family charts: the largest spiked index entry among pie, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+    "lowered": "2026-12-02, lane/8e-charts: the estimate's ceiling 32,300 falls to the measurement plus 10%, rounded up to 100 B"
    },
    "./types/radar/draw": {
+    "budget": 9900,
+    "kind": "measured",
+    "measured": 8964,
+    "from": "step 8e radar 8,964, by bun bench/gates/bytes.ts",
+    "headroom": 0.1,
     "file": "src/types/radar/draw.ts",
-    "budget": 28000,
-    "kind": "estimated",
-    "basis": "family charts: the largest spiked /draw entry among pie, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+    "lowered": "2026-12-02, lane/8e-charts: the estimate's ceiling 28,000 falls to the measurement plus 10%, rounded up to 100 B"
    },
    "./types/radar/mermaid": {
+    "budget": 24900,
+    "kind": "measured",
+    "measured": 22599,
+    "from": "step 8e radar 22,599, by bun bench/gates/bytes.ts",
+    "headroom": 0.1,
     "file": "src/types/radar/mermaid.ts",
-    "budget": 40900,
-    "kind": "estimated",
-    "basis": "family charts: the largest spiked /mermaid entry among pie, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+    "lowered": "2026-12-02, lane/8e-charts: the estimate's ceiling 40,900 falls to the measurement plus 10%, rounded up to 100 B"
    },
    "./types/radar/model": {
+    "budget": 3000,
+    "kind": "measured",
+    "measured": 2723,
+    "from": "step 8e radar 2,723, by bun bench/gates/bytes.ts",
+    "headroom": 0.1,
     "file": "src/types/radar/model.ts",
-    "budget": 18500,
-    "kind": "estimated",
-    "basis": "family charts: the largest spiked /model entry among pie, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+    "lowered": "2026-12-02, lane/8e-charts: the estimate's ceiling 18,500 falls to the measurement plus 10%, rounded up to 100 B"
    },
    "./types/railroad": {
     "file": "src/types/railroad/index.ts",
@@ -1302,28 +1366,40 @@
     "basis": "family graphs: the largest spiked /model entry among flowchart, gantt, pie, sequence, xychart, plus 10% (the grid family's row); a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/sankey": {
+    "budget": 14900,
+    "kind": "measured",
+    "measured": 13524,
+    "from": "step 8e sankey 13,524, by bun bench/gates/bytes.ts",
+    "headroom": 0.1,
     "file": "src/types/sankey/index.ts",
-    "budget": 32300,
-    "kind": "estimated",
-    "basis": "family charts: the largest spiked index entry among pie, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+    "lowered": "2026-12-02, lane/8e-charts: the estimate's ceiling 32,300 falls to the measurement plus 10%, rounded up to 100 B"
    },
    "./types/sankey/draw": {
+    "budget": 10700,
+    "kind": "measured",
+    "measured": 9716,
+    "from": "step 8e sankey 9,716, by bun bench/gates/bytes.ts",
+    "headroom": 0.1,
     "file": "src/types/sankey/draw.ts",
-    "budget": 28000,
-    "kind": "estimated",
-    "basis": "family charts: the largest spiked /draw entry among pie, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+    "lowered": "2026-12-02, lane/8e-charts: the estimate's ceiling 28,000 falls to the measurement plus 10%, rounded up to 100 B"
    },
    "./types/sankey/mermaid": {
+    "budget": 25100,
+    "kind": "measured",
+    "measured": 22818,
+    "from": "step 8e sankey 22,818, by bun bench/gates/bytes.ts",
+    "headroom": 0.1,
     "file": "src/types/sankey/mermaid.ts",
-    "budget": 40900,
-    "kind": "estimated",
-    "basis": "family charts: the largest spiked /mermaid entry among pie, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+    "lowered": "2026-12-02, lane/8e-charts: the estimate's ceiling 40,900 falls to the measurement plus 10%, rounded up to 100 B"
    },
    "./types/sankey/model": {
+    "budget": 3100,
+    "kind": "measured",
+    "measured": 2796,
+    "from": "step 8e sankey 2,796, by bun bench/gates/bytes.ts",
+    "headroom": 0.1,
     "file": "src/types/sankey/model.ts",
-    "budget": 18500,
-    "kind": "estimated",
-    "basis": "family charts: the largest spiked /model entry among pie, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+    "lowered": "2026-12-02, lane/8e-charts: the estimate's ceiling 18,500 falls to the measurement plus 10%, rounded up to 100 B"
    },
    "./types/sequence": {
     "budget": 40500,
@@ -1554,28 +1630,40 @@
     "basis": "family graphs: the largest spiked /model entry among flowchart, gantt, pie, sequence, xychart, plus 10% (the grid family's row); a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/venn": {
+    "budget": 15200,
+    "kind": "measured",
+    "measured": 13736,
+    "from": "step 8e venn 13,736, by bun bench/gates/bytes.ts",
+    "headroom": 0.1,
     "file": "src/types/venn/index.ts",
-    "budget": 32300,
-    "kind": "estimated",
-    "basis": "family charts: the largest spiked index entry among pie, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+    "lowered": "2026-12-02, lane/8e-charts: the estimate's ceiling 32,300 falls to the measurement plus 10%, rounded up to 100 B"
    },
    "./types/venn/draw": {
+    "budget": 11400,
+    "kind": "measured",
+    "measured": 10320,
+    "from": "step 8e venn 10,320, by bun bench/gates/bytes.ts",
+    "headroom": 0.1,
     "file": "src/types/venn/draw.ts",
-    "budget": 28000,
-    "kind": "estimated",
-    "basis": "family charts: the largest spiked /draw entry among pie, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+    "lowered": "2026-12-02, lane/8e-charts: the estimate's ceiling 28,000 falls to the measurement plus 10%, rounded up to 100 B"
    },
    "./types/venn/mermaid": {
+    "budget": 26000,
+    "kind": "measured",
+    "measured": 23599,
+    "from": "step 8e venn 23,599, by bun bench/gates/bytes.ts",
+    "headroom": 0.1,
     "file": "src/types/venn/mermaid.ts",
-    "budget": 40900,
-    "kind": "estimated",
-    "basis": "family charts: the largest spiked /mermaid entry among pie, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+    "lowered": "2026-12-02, lane/8e-charts: the estimate's ceiling 40,900 falls to the measurement plus 10%, rounded up to 100 B"
    },
    "./types/venn/model": {
+    "budget": 2900,
+    "kind": "measured",
+    "measured": 2558,
+    "from": "step 8e venn 2,558, by bun bench/gates/bytes.ts",
+    "headroom": 0.1,
     "file": "src/types/venn/model.ts",
-    "budget": 18500,
-    "kind": "estimated",
-    "basis": "family charts: the largest spiked /model entry among pie, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+    "lowered": "2026-12-02, lane/8e-charts: the estimate's ceiling 18,500 falls to the measurement plus 10%, rounded up to 100 B"
    },
    "./types/wardley": {
     "file": "src/types/wardley/index.ts",

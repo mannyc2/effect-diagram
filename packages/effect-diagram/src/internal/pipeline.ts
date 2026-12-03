@@ -91,7 +91,7 @@ export const fit = <M>(self: Diagram.Drawable<M>, model: M, p: Prepared<M>): Run
 /** The fitted scene painted in the look, with every problem found on the way. */
 export const finish = <M>(self: Diagram.Drawable<M>, model: M, p: Prepared<M>, fitted: Scene.Scene): Diagram.Drawn => {
   const scene = Scenes.repaint(fitted, p.look)
-  const overlaps = Scenes.lint(scene).filter((problem) => problem.code === "overlap")
+  const overlaps = Scenes.overlapsOf(scene).filter((problem) => problem.code === "overlap")
   const lint = (self.lint ?? []).flatMap((rule) => rule(model))
   return { scene, problems: [...lint, ...scene.layout, ...scene.fit.problems, ...overlaps] }
 }

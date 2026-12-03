@@ -570,6 +570,209 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
 - Writers of the tree view and Ishikawa say `lossy` for each id the text cannot carry (Mermaid's syntax for them has
   no ids, and the reader makes ids from words): `Mermaid.write`'s check re-reads for errors, not for the model.
 
+## Step 8e: Charts
+
+- The chart kit: internal/chart.ts (347 code lines: fonts and room, numbers, colours by contrast job, the rules a
+  chart honours, marks, legends, the scene record), internal/chartText.ts (43: title, accTitle, accDescr, quoting,
+  front matter) and internal/chartModel.ts (8: `range`, the models' number check; FRICTION.md). Lines by
+  `bun bench/gates/lines.ts`: pie 454 of 550 (model 30, draw 342, index 18, mermaid 64; its `arc` moved to the kit
+  for venn), xychart 1,085 of 1,020
+  (+25%: 1,275; model 65, layout 512, draw 262, index 39, mermaid 207; its `warn` and `fitted` moved to the kit with
+  radar), radar 472 of 780 (model 46, draw 230, index 41, mermaid 155), quadrantChart 424 of 750 (model 59, draw 214,
+  index 21, mermaid 130), sankey 642 of 1,390 (model 44, layout 179, draw 255, index 39, mermaid 125), venn 841 of
+  1,500 (model 51, layout 246, draw 320, index 19, mermaid 205); the charts family 3,918 of the present rows' 5,990.
+- The scripts and outputs below are in the lane's scratch folder, `$S`:
+  /private/tmp/claude-501/-Users-cjpher-Documents-effect-diagram/3ac98837-bea6-4086-bc6f-dac56a85d932/scratchpad/lane8e.
+- Pie: two forms, beside and below (`tight: false`); past eight slices the shares sit outside with leaders; Order,
+  Size, Nudge and Gap rules; `ring` and `labelAt` as shares of the radius; `showData`; the legend's side. The corpus
+  law holds on Mermaid's two examples and the two real pies (4 of 4); `$S/parity.ts` finds the docs' parts equal to
+  today's. lines.ts writes a part labelled by its id once, as its id (95f7bd2f), so a slice reads back equal.
+- XY chart, model: rows-major. A row per category holds one value per series (null for a gap) and a series holds
+  its kind and title, so a bar and a pie slice of one row share the key `rows/<label>` and the morph pairs them.
+  Today's model is series-major; `$S/parity.ts` compares through `$S/norm-xychart.ts`: 8 of 8 read, read back equal,
+  and parts equal to today's.
+- XY chart, forms: columns (categories across; horizontal puts them down beside a label column of at most a third of
+  the width, on two lines), then compact (bars across, each label on one line beside a plot of at least 30 grid
+  units), then rows (each bar under its label, labels and values on halos): the compact rows form before the full
+  one (L-tall-rails). No category label is dropped at any width: a label wraps to its band on at most two lines, and
+  a word wider than that widens the band or moves the chart to compact or rows. Heights at 390 (the width gate, the
+  corpus): #0 compact 468, #1 columns 472, #2 columns 472, #3 compact 328, #4 compact 328, #5 columns 548, #6 columns
+  448, #7 compact 468. Every input is drawn in columns at 768 and 1440.
+- XY chart, reading: `xychart` and `xychart-beta` with an orientation; `title`, `x-axis` (categories, or
+  `min --> max`), `y-axis`, `bar` and `line` with titles and point labels, `accTitle` and `accDescr`; front matter
+  `config.xyChart` width, height, showDataLabel, showLegend and chartOrientation (showDataLabelOutsideBar: true is
+  accepted). Said `lossy` where today drops them silently: values past the categories, point labels on bars, and
+  theme palettes (looks set colours). Writing: Mermaid has no gap, so a gap before a value is written 0 and said
+  `lossy`, and trailing gaps are left off.
+- XY chart, drawing: point labels that would collide move under the chart as footnotes (`moved-label`); fewer ticks
+  at a narrow width are said (`thinned-ticks`); a line under 3:1 on the canvas is `low-contrast`; a series or row
+  with nothing to draw is `omitted`. Numbers past 1e300 either way are held there and said (`xychart/range`):
+  `Scale.values` loops forever when a step underflows its numbers' precision, which is shared core, for the lead.
+- Audit (`bun bench/audit/audit.ts --corpus <type> --out $S/audit-<type>`): pie, 2 diagrams clean at 390, 768 and
+  1440 (load 4.05); xychart, 8 diagrams with 0 overflow, 0 text under 11 px and 0 Geist overflow, overlap or clip,
+  clean at 768 and 1440 and 5 of 8 at 390 (load 1.5-2.6). The three lose no label: in two the value axis steps by
+  2,000 at 390 where it steps by 1,000 at full width, and in one a point label moved to a footnote, where the audit's
+  word split keeps a colon ("7B:"). The lines under 3:1 are the grid's (65 of 85 on xychart, 2 of 2 on pie).
+- typeDraw (`bun bench/measure.ts --worktree . --probe bench/probes/rewrite.ts --out <file> --only typeDraw --types
+  pie,xychart`, load 2.19): pie 0.244 ms (gate 0.26), warm 0.0801; xychart 0.165 (gate 0.30), warm 0.105; xychart
+  alone in its process 0.292 (load 2.5).
+- ab (`bun bench/ab.ts --rounds 5 --only typeDraw,firstDraw --types pie,xychart`, load 2.03-2.29): pie early calls
+  0.939, first call 1.187 (accepted 1.25), warm 1.118; xychart 0.853, 1.011 and 0.952. With `--types xychart` its
+  first call is 1.197, mostly the core's first run. Both are accepted through FRICTION.md (xychart's first call 1.25,
+  pie's warm 1.15, which ranged 0.985-1.128 over six runs).
+- The bars-to-pie morph page (bench/fixtures/morph.ts; step 9 left it to the second of 9 and 8e to land): both charts
+  through `Diagram.draw`, then `Motion.timeline` with a transition and `Svg.write` per frame. 37,417 B of 42,500
+  (s4: 38,613); Effect inside +14,449 of 16,000, 0 Schema modules. A bar pairs with its slice by the row's key, and
+  the category label with the slice's name; a line's dots fade out. Frame costs: the motion measure gains the case
+  (bench/lib/runner.ts; the probe reads pie and xychart when they are exported): xychart-docs #0's bars to a pie of
+  the same rows at 768 px, 57 -> 53 marks (109 mid-way). By `bun bench/measure.ts --worktree . --probe
+  bench/probes/rewrite.ts --out <file> --only motion`, three runs (load 1.74-1.76): setup 0.397-0.412 ms, at(t)
+  7.9-8.5 us, with Svg.write 234-256 us. All inside BUDGETS `motion` (1.5 ms, 0.05 and 0.5); s4 measured
+  0.446-0.625 ms, 12.5-16.2 us and 158-249 us.
+- extrapolate.py, read-only, on step 7's input (`$S/extrap/measured-step7.json`, which reproduces step 7's output)
+  with pie set to 400 and 64, xychart to 895 and 207 (complete, so no coverage scaling; today's kit shares kept) and
+  the chart kit to 655 (internal/chart 325, chartText 43, chartModel 8, Scale 159, Data 120; s4's 551), in
+  `$S/extrap`: the charts' pooled ratios move from 1.58 to 1.89 (type) and 0.69 to 0.56 (reader); types and readers
+  from 19,672 to 20,463 lines (band 10,977-36,675); the package point from 33,413 to 34,308 (band 22,920-53,700;
+  simulated P50 36,843 and 38,152, P90 40,410 and 43,621) against the 39,880 budget. The rest of the family is
+  estimated at radar 538 + 211, quadrantChart 559 + 168, sankey 1,329 + 123 and venn 1,320 + 210 against rows of
+  780, 750, 1,390 and 1,500: the ratio rests on xychart's three forms and pie's leaders, which the four may not need.
+- Speed kept: Scene's overlap check run alone (8 against 17 us on a pie), Svg's attributes by a loop (31 against 41
+  us), pie's drawing 14.9 -> 10.4 us, xychart's 22-26 -> 16.3 us (`$S/drawonly.ts`). Left for later: a cached box
+  per mark in `boxed` for every caller; text.ts's `wrap`, a fifth of xychart's drawing; object spreads in the chart
+  marks (`copyDataProperties`, a tenth).
+- Radar: axes and curves are keyed collections, a curve's values in the axes' order; `ticks` (0 to 32), `min`,
+  `max`, `graticule`, `legend`, and Mermaid's front-matter width and height. Two forms, the legend beside then below
+  (`tight: false`); Size, Gap and Nudge rules. Names wrap to a quarter of the room (or their widest word) and the
+  radius shrinks by today's reach until they fit, so none is dropped. Heights by `$S/heights.ts` (run from the worktree's
+  bench/fixtures): at 390 the docs' #0 and #1 take below (445 and 435 high) and #2 stays beside (347);
+  at 768 and 1440, 549x500, 636x500 and 475x432. Checks: `radar/empty`, `radar/axes` (fewer than 3 axes),
+  `radar/range` (a top at or under the min, values past the scale); values that miss the axes are `omitted` with a fix
+  that pads them with the min; a curve under 3:1 is `low-contrast`. CSV: the header names the axes, each row a curve.
+- Radar, reading: `radar-beta`, `title`, `accTitle`, `accDescr`, `axis` (ids, labels), `curve` (values in order or
+  by axis) and the options showLegend, ticks, min, max and graticule, comma-separated; front matter `config.radar`
+  width and height. Said `lossy`: other config keys (curveTension, axisScaleFactor and the rest), a value for an axis
+  that is not there (a warning), and ticks that are not a whole number from 0 to 32 (Mermaid draws a ring for each
+  step it begins, so 2.5 is 3). A curve by axis that misses an axis fails, as Mermaid's does. Writing: a negative
+  number or an id Mermaid cannot read is an `unsupported` error. `$S/parity.ts` through `$S/norm-radar.ts`: 3 of 3
+  read, read back equal, parts equal to today's. Audit: 3 diagrams clean at 390, 768 and 1440, 0 lost words (load
+  2.76); 17 of 39 lines under 3:1, the rings and spokes. typeDraw (`--types radar`, load 2.80-2.97): 0.271 ms (gate
+  0.30), warm 0.083, alone in its process. ab (`--types radar`, load 2.97-4.79): early calls 0.844, first call 1.192,
+  warm 0.918; with `--types pie,radar` (load 3.57-3.69) radar's first call is 0.999, so alone it is the core's first
+  run, accepted at 1.25 through FRICTION.md. Bytes: ./types/radar 12,714 B (draw 8,964, mermaid 22,599, model
+  2,723), the estimated rows lowered to the measurement plus 10%: 32,300 -> 14,000, 28,000 -> 9,900, 40,900 ->
+  24,900, 18,500 -> 3,000. A page that reads pie, xychart and radar (`$S/charts3.ts`, not a row; the charts page
+  stays s4's pie and xychart) is 52,728 B, Effect inside +43,893 of 44,000.
+- Quadrant chart (folder `quadrant`, type `quadrantChart`): today's model (axes' ends, the four names, points keyed
+  by label with their radius and colours, `classes`, width and height). A point's style stays in the model, not look
+  rules: Mermaid's classDef carries a radius, which a look rule cannot. One form (`square`, `tight: false`): the
+  chart is width by height (500 by 500) plus a column for the y axis's ends, written across and wrapped, since a
+  scene has no turned text; it shrinks to its room keeping the plot's shape, and dots shrink with it (as Mermaid's
+  whole chart does in a narrow column) while words keep their size. A label takes the first of 16 spots (below,
+  above, right, left, the corners; near, then a line away) that covers the fewest names and labels, then dots; labels
+  draw over the dots, on a halo where they cover one. Sizes (`$S/heights.ts`): at 390, 390x348, 390x308 and 390x348;
+  at 768 and 1440, 610x500, 489x400 and 610x500. Size and Nudge rules; checks `quadrantChart/empty`,
+  `quadrantChart/class` (with the nearest class as a fix) and `quadrantChart/color`. A point named twice is the
+  core's `duplicate-id` error with its rename fix, as an xychart category is (today numbers the second).
+- Quadrant chart, reading: Mermaid's lines, with points quoted or bare and styles checked as Mermaid checks them (a
+  bad style fails the read); front matter `config.quadrantChart` chartWidth and chartHeight. Said `lossy`: the rest
+  of the quadrant config and theme variables, which today drops silently. Writing quotes words that are not plain
+  words or that hold one of Mermaid's keywords (its lexer takes `title` wherever a word starts), and refuses with
+  `unsupported` what Mermaid cannot read back. `$S/parity.ts` through `$S/norm-quadrant.ts`: 3 of 3 read, read back
+  equal, parts equal to today's. Audit: 3 diagrams clean at 390, 768 and 1440, 0 lost words, 0 lines under 3:1 (load
+  7.6). Bytes: ./types/quadrant 13,264 B (draw 9,610, mermaid 23,136, model 2,746), the estimated rows lowered to
+  the measurement plus 10%: 32,300 -> 14,600, 28,000 -> 10,600, 40,900 -> 25,500, 18,500 -> 3,100. A page reading the
+  four charts so far (`$S/charts4.ts`) is 57,249 B, Effect inside +43,904 of 44,000. typeDraw (`--types
+  quadrantChart`, load 5.12-5.27, another lane measuring alongside): 0.337 ms alone in its process, warm 0.116;
+  in ab its 30 calls after 5 are 0.328 against today's 0.382. ab (load 4.98-6.54): early calls 0.791, first call
+  1.173, warm 0.838; after pie's first draw (load 6.8) the first call is 0.799, so alone it is the core's first run,
+  accepted at 1.25 through FRICTION.md.
+- Sankey: nodes are keyed by name and links `source->target` (`#2` for a repeat) through the refs' `end`
+  annotations, so look and layout rules address both; a name used twice is the core's `duplicate-id` and a flow to
+  no node its `dangling-ref`. Today's placer (columns by distance from a source, `alignment`, six settling passes each
+  way) is ported plain in layout.ts; its flows are summed in units of the largest, so a value near the largest double
+  or the least no longer runs a size to NaN (the drawTotal law found both). One form (`flow`, `tight: false`): the
+  chart is width by height (600 by 400). A label (the name, and the flow with `prefix` and `suffix` unless
+  `showValues` is false) sits beside its bar towards the middle and takes the first of 18 spots (up or down by half
+  a line to two lines, either side) that covers no label and no bar, else the one that covers least. In a narrow
+  room labels past the chart's sides take width from it, to half the room at the least, and the chart grows taller
+  by as much (three times at the most). Sizes (`$S/ov.ts`, built-in metrics): Mermaid's 48-node example 384x808 at
+  390, 766x576 at 768, 955x471 at 1440; the seven small ones 390x432, then 664x464. Bands take their source's colour
+  (`linkColor`: target, or one CSS colour); `gradient` draws as source and reads as `lossy`. Checks: `sankey/empty`,
+  `sankey/zero`, `sankey/self` (at the link) or `sankey/cycle` (bands into a loop drawn thin), `sankey/color`. CSV:
+  a row per flow, the nodes in first use. Size and Nudge rules.
+- Sankey, reading: `sankey` or `sankey-beta` (an alias), then CSV rows (quoted fields hold commas, line breaks and
+  `""`; names trimmed; a value's leading number, as Mermaid's `parseFloat`). Front matter `config.sankey`: width,
+  height, nodeWidth, nodePadding, showValues, prefix, suffix, labelStyle outlined, nodeAlignment, linkColor and
+  nodeColors (kept on the nodes, where today keeps a map by name). Writing refuses with `unsupported` nodes in an order
+  other than the rows' first use (so a node no flow names) and a name that is empty or has spaces at its ends.
+  `$S/parity.ts` through `$S/norm-sankey.ts`: 8 of 8 read, read back equal, parts equal to today's. Audit (load
+  3.5-4.0): 8 diagrams clean at 390, 768 and 1440, 0 lost words, 0 text under 4.5:1 (the least 6.92); Chrome finds one
+  pair of labels overlapping on the 48-node example at 390 (Solar Thermal, Hydro) and at 768 and the reading width
+  (UK land based bioenergy, Coal imports), each said by the drawing as `overlap`, so 0 unsaid. `Scene.lint`'s contrast
+  check takes a band's colour without its 0.4 opacity, so a label on a band reads 3.02:1 there against the audit's
+  6.92:1 on the drawn page; the test leaves `low-contrast` to the audit. Bytes: ./types/sankey 13,524 B (draw 9,716,
+  mermaid 22,818, model 2,796), the estimated rows lowered 32,300 -> 14,900, 28,000 -> 10,700, 40,900 -> 25,100,
+  18,500 -> 3,100. A page reading the five charts (`$S/charts5.ts`) is 62,738 B, Effect inside +43,842 of 44,000.
+  typeDraw (`--types sankey`, load 3.73-3.91): 0.240 ms (gate 0.30), warm 0.066. ab (load 3.91-5.60): early calls
+  0.768, first call 1.184, warm 0.893; after pie's first draw (load 3.91-4.54) the first call is 0.566, so alone it
+  is the core's first run, accepted at 1.25 through FRICTION.md.
+- Venn: sets (an id, a label, a size), overlaps (two or more sets, keyed `#i`), texts (an id, a label, the sets
+  they sit in) and style rules. Today's placer is ported plain in layout.ts: areas in proportion to the sizes (10 for
+  a set with none, 10/n² for an overlap of n), one to three sets exactly, more on a ring (a grid past 64) relaxed for
+  300 rounds; a region's outline is arcs from the kit's `arc` (moved there from pie). Words sit at their region's
+  roomiest point, as today (the smallest circle sampled on a 21-by-21 grid, then a walk uphill); the search now
+  takes square roots for `Math.hypot` and allocates nothing, which takes typeDraw from 0.607 to 0.420 ms with the
+  same drawings. One form (`circles`, `tight: false`): the largest circle's radius is 100 px, grown up to 1.6 times
+  for its words and shrunk to the room, to 220 px wide at the least. Styles: a set's `fill`, `fill-opacity` (0.2),
+  `stroke` and `stroke-width` (a circle and its outline as two marks), an overlap's (no fill unless styled), a
+  text's `color` and `font-weight`; a colour under 4.5:1 is said as `low-contrast` at its part. Left out and said as
+  `omitted`: an overlap of fewer than two sets, of a set not there, or stated again (the earlier); a text in no set
+  or in a region nothing states. Checks: `venn/empty`, `venn/size`, `venn/big` (an overlap larger than a set of it),
+  `venn/style` (a rule that names nothing), `venn/color`. CSV: a row per set. Nudge rules.
+- Venn, reading (`$S/law-venn.ts`, `$S/parity.ts`): as Mermaid's lexer reads a line, so `stroke-width:2px` is
+  `2 px`; a text indented under a set or union is in it, else its sets come first; a set or union stated twice keeps
+  the later statement where the first stood; `title "Team overlap"` keeps its quotes, as today. Writing puts texts
+  after the sets and unions, naming their sets, and refuses with `unsupported` a quote or line break in an id, label
+  or style and an overlap or text in fewer sets than Mermaid takes. Mermaid lets two texts share an id; the model
+  keys texts by id, so that is the core's `duplicate-id`. Parity: 8 of 8 read, read back equal, parts equal to
+  today's. Audit (load 5): 8 diagrams clean at 390, 768 and 1440, 0 lost words, 0 overlapping pairs in the four
+  faces; 1 text of 42 under 4.5:1 (3.27), #7's own `color`, which the drawing says as `low-contrast`. Sizes (built-in
+  metrics): 333-390 wide at 390, 365-549 past it. Bytes: ./types/venn 13,736 B (draw 10,320, mermaid 23,599, model
+  2,558), the estimated rows lowered 32,300 -> 15,200, 28,000 -> 11,400, 40,900 -> 26,000, 18,500 -> 2,900. typeDraw
+  (`--types venn`, load 6.2-6.5): 0.420 ms alone in its process, warm 0.191; after pie and xychart in one process
+  (load 5.0) 0.285-0.293, with pie at 0.258-0.274 against its quiet 0.127 (gate 0.30). ab (load 4.4-6.1, before the
+  search change): early calls 1.268, first call 1.260, warm 1.583, the first call 1.132 after pie's; the family's
+  ratios go to one FRICTION.md entry at the end, as the lead asked.
+- The radial engine, `Layout.radial` (engines/radial.ts, 110 code lines; test/RadialEngine.test.ts): the first node,
+  or those a `Rank` first names, in the middle; the rest on rings by how many lines away they are (breadth first in
+  node order), what no line reaches on a ring outside the rest; `Rank` last puts parts on the outermost ring and
+  `Rank` same puts them on the outermost of theirs. Each part's first line from the ring inside makes it a child
+  there; a child's wedge of the circle is cut from its parent's in proportion to what it holds (its own diagonal and
+  the node spacing, or its children's wedges, whichever is more), and a part whose parent is not inside it takes a
+  wedge of its own after the rest. A ring is as far out as its largest parts need from the one inside it (the rank
+  spacing between) and as the chord between neighbours needs; the first part on the first ring out sits at twelve
+  o'clock, and the rest go clockwise in node order (so `Order` rules hold among siblings). The first version gave
+  each ring an even share by size, turned toward the parents, which put siblings on opposite sides of a small ring.
+  Not in `Compose.builtins` or the trusted set, as the tree engine is not; no chart uses it, and flowchart lists its
+  engines, so no page loads it unasked: ./Layout 20,694 -> 21,640 and the barrel 85,119 -> 86,086 B, raised through
+  FRICTION.md. `$S/radial-svg.ts` draws four placements (a fan, a 16-leaf star with two parts alone, a 30-node tree,
+  a group) for a look: no boxes overlap.
+- The step's gate at d33f5d15: `bun run ready` ok in 164 s; `bun bench/plant.ts` 17 of 17; laws on every type and
+  the corpus law on pie 4/4, xychart 8/8, radar 3/3, quadrantChart 3/3, sankey 8/8, venn 8/8; every category
+  labelled at 390, 768 and 1440 (XyChart and Radar tests); XY's compact rows form before the full one; a pie past
+  eight slices labelled at its slices with leaders; pages inside their rows (charts page from Mermaid 48,047 of
+  53,900, Effect inside +43,955 of 44,000; pie draw 22,511 of 29,800; xychart draw 28,434 of 35,100; morph 37,400 of
+  42,500, Effect inside +14,439). typeDraw (`--types pie,xychart,radar,quadrantChart,sankey,venn`, load 5.3-5.6):
+  pie 0.260, xychart 0.167, radar 0.118, quadrantChart 0.198, sankey 0.096, venn 0.269 ms. The family's ab is in
+  FRICTION.md ("ab, the charts family's typeDraw"): venn over 1, the rest at or under their limits.
+- Bytes (`bun bench/gates/bytes.ts`, load 1.6): ./types/pie 13,455 of 26,500 (draw 10,167, mermaid 22,438, model
+  2,453); ./types/xychart 20,160 of 32,300 (draw 16,180, mermaid 30,345, model 2,958); the draw-only pages, pie
+  22,519 of 29,800 and xychart 28,401 of 35,100, each with Effect inside under 16,000 (+14,486, +14,527) and 0 Schema
+  modules. The charts page from Mermaid is 48,017 of 53,900; Effect inside adds 43,925, which is over 43,800, so the
+  row is raised to 44,000 (FRICTION.md) once `range` took it down from 44,472. The barrel is 83,705, raised 83,600 ->
+  83,800 (FRICTION.md).
+
 ## Step 9: Motion
 
 - Motion.ts (the declared module, plus `lerp`) on internal/motion.ts, the plain core; internal/scene.ts exports

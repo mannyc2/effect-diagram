@@ -1,0 +1,224 @@
+import { describe, expect, it } from "@effect/vitest"
+import * as Data from "effect-diagram/Data"
+import * as Diagram from "effect-diagram/Diagram"
+import * as Mermaid from "effect-diagram/Mermaid"
+import * as Scene from "effect-diagram/Scene"
+import * as Testing from "effect-diagram/testing"
+import { Sankey } from "effect-diagram/types/sankey"
+import type { Model_ as Model } from "effect-diagram/types/sankey"
+import { mermaid } from "effect-diagram/types/sankey/mermaid"
+import * as Effect from "effect/Effect"
+import * as Result from "effect/Result"
+import docs from "./corpus/sankey-docs.json" with { type: "json" }
+
+const read = (text: string) => {
+  const r = Mermaid.read([mermaid])(text)
+  if (Result.isFailure(r)) throw new Error(JSON.stringify(r.failure.reason))
+  return { model: r.success.model as Model, problems: r.success.problems }
+}
+const examples = docs.map((text, i) => ({ name: `sankey #${i}`, text }))
+const models = examples.map((e) => read(e.text).model)
+const draw = (model: Model, width = 768) =>
+  Effect.runSync(Diagram.draw(Sankey)(model, { width }).pipe(Effect.provide(Testing.fixedText())))
+const codes = (problems: ReadonlyArray<{ readonly code: string }>) => problems.map((p) => p.code)
+const mark = (scene: Scene.Scene, id: string) => {
+  const m = scene.marks.find((k) => k.id === id)
+  if (m === undefined) throw new Error(`no mark ${id}`)
+  return m
+}
+const box = (scene: Scene.Scene, id: string) => Scene.bounds([mark(scene, id)])
+const flow: Model = {
+  nodes: [{ name: "a" }, { name: "b" }, { name: "c" }],
+  links: [{ source: "a", target: "b", value: 3 }, { source: "b", target: "c", value: 2 }]
+}
+
+describe("Sankey", () => {
+  it.effect("passes every law, on its own models and the corpus's", () =>
+    Effect.gen(function*() {
+      for (const options of [{}, { models }]) {
+        const results = yield* Testing.laws(Sankey, options)
+        expect(results.filter((r) => !r.ok).map((r) => `${r.law}: ${r.message}`)).toEqual([])
+      }
+    }).pipe(Effect.provide(Testing.fixedText())))
+
+  it.effect("the corpus law holds on Mermaid's eight examples", () =>
+    Effect.gen(function*() {
+      expect(yield* Testing.corpus(mermaid, examples)).toEqual({ law: "corpus", ok: true, held: 8, total: 8 })
+    }))
+
+  it("reads either header, quoted fields, a value's leading number, and the config", () => {
+    const { model, problems } = read(
+      "---\ntitle: Energy\nconfig:\n  sankey:\n    width: 500\n    nodePadding: 0\n    showValues: true\n" +
+        "    prefix: \"$\"\n    suffix: \" TWh\"\n    labelStyle: outlined\n    nodeAlignment: left\n    linkColor: target\n" +
+        "    nodeColors:\n      Coal: \"#333\"\n---\nsankey-beta\n\nCoal,\"Power, \"\"grid\"\"\",5.5kg\n  Gas , Power , 2\n" +
+        "Power,\"two\nlines\",7\n"
+    )
+    expect(problems).toEqual([])
+    expect(model).toEqual({
+      title: "Energy",
+      nodes: [{ name: "Coal", color: "#333" }, { name: "Power, \"grid\"" }, { name: "Gas" }, { name: "Power" }, {
+        name: "two\nlines"
+      }],
+      links: [
+        { source: "Coal", target: "Power, \"grid\"", value: 5.5 },
+        { source: "Gas", target: "Power", value: 2 },
+        { source: "Power", target: "two\nlines", value: 7 }
+      ],
+      width: 500,
+      nodePadding: 0,
+      prefix: "$",
+      suffix: " TWh",
+      outlined: true,
+      alignment: "left",
+      linkColor: "target"
+    })
+  })
+
+  it("refuses what Mermaid refuses, and says what it cannot hold", () => {
+    const fails = (text: string) => Result.isFailure(Mermaid.read([mermaid])(`sankey\n${text}`))
+    expect(["A,B", "A,B,-1", "A,B,x", "\"A,B,1", "A,B,1,2"].map(fails)).toEqual([true, true, true, true, true])
+    const { model, problems } = read(
+      "---\nconfig:\n  sankey:\n    linkColor: gradient\n    height: 0\n---\nsankey\nA,B,1"
+    )
+    expect([model.linkColor, model.height, problems.map((p) => [p.code, p.severity])]).toEqual([
+      undefined,
+      undefined,
+      [["lossy", "info"], ["lossy", "info"]]
+    ])
+  })
+
+  it("writes what the model holds back as Mermaid and config, and refuses what Mermaid cannot read", () => {
+    const model: Model = {
+      ...models[7]!,
+      title: "Energy",
+      width: 500,
+      nodePadding: 0,
+      prefix: "$",
+      suffix: " TWh",
+      outlined: true,
+      alignment: "left",
+      linkColor: "#ccc"
+    }
+    const { text, problems } = Mermaid.write(mermaid)(model)
+    expect([problems, text.includes("nodePadding: 0"), text.includes("Electricity grid: \"#4e79a7\"")]).toEqual([
+      [],
+      true,
+      true
+    ])
+    expect(read(text).model).toEqual(model)
+    const quoted: Model = {
+      nodes: [{ name: "Heat, \"homes\"" }, { name: "two\nlines" }],
+      links: [{ source: "Heat, \"homes\"", target: "two\nlines", value: 1.5 }]
+    }
+    expect(read(Mermaid.write(mermaid)(quoted).text).model).toEqual(quoted)
+    const refused = Mermaid.write(mermaid)({
+      nodes: [{ name: "b" }, { name: " a" }, { name: "lonely" }],
+      links: [{ source: " a", target: "b", value: 1 }]
+    })
+    expect(refused.problems.map((p) => [p.code, p.severity, p.message.slice(0, 32)])).toEqual([
+      ["unsupported", "error", "Mermaid's sankey names nodes by "],
+      ["unsupported", "error", "Mermaid's sankey trims the name "]
+    ])
+  })
+
+  it("checks for nothing to draw, flows into themselves or round a loop, colours, and names", () => {
+    const at = (m: Model) => draw(m).problems.filter((p) => p.code.startsWith("sankey/")).map((p) => [p.code, p.at])
+    const two = [{ name: "a" }, { name: "b" }]
+    expect(at({ nodes: [], links: [] })).toEqual([["sankey/empty", "/links"]])
+    expect(at({ nodes: two, links: [{ source: "a", target: "b", value: 0 }] })).toEqual([["sankey/zero", "/links"]])
+    const self = { source: "a", target: "a", value: 1 }
+    expect(at({ nodes: two, links: [{ source: "a", target: "b", value: 1 }, self] })).toEqual([
+      ["sankey/self", "/links/a->a"]
+    ])
+    const loop = [{ source: "a", target: "b", value: 1 }, { source: "b", target: "a", value: 1 }]
+    expect(at({ nodes: two, links: loop })).toEqual([["sankey/cycle", "/links"]])
+    expect(at({
+      nodes: [{ name: "a/b", color: "nope" }, { name: "c" }],
+      links: [{ source: "a/b", target: "c", value: 1 }],
+      linkColor: "rainbow"
+    })).toEqual([["sankey/color", "/nodes/a~1b/color"], ["sankey/color", "/linkColor"]])
+    const named = Diagram.problems(Sankey)({ nodes: [{ name: "a" }, { name: "a" }], links: [{ ...self, target: "z" }] })
+    expect(named.map((p) => [p.code, p.at])).toEqual([["duplicate-id", "/nodes/1"], [
+      "dangling-ref",
+      "/links/a->z/target"
+    ]])
+  })
+
+  it("reads CSV as its flows, the nodes in the order the rows name them", () => {
+    const ok = Data.csv(Sankey)("from,to,amount\nCoal,Power,40\nGas,Power,\"1,250\"\nPower,Homes,45\n")
+    expect(Result.isSuccess(ok) && ok.success).toEqual({
+      nodes: [{ name: "Coal" }, { name: "Power" }, { name: "Gas" }, { name: "Homes" }],
+      links: [
+        { source: "Coal", target: "Power", value: 40 },
+        { source: "Gas", target: "Power", value: 1250 },
+        { source: "Power", target: "Homes", value: 45 }
+      ]
+    })
+    const bad = Data.csv(Sankey)("from,to,amount\nCoal,Power,lots\n")
+    expect(Result.isFailure(bad) && bad.failure.reason).toMatchObject({
+      problems: [{ code: "wrong-value", at: "/links/Coal->Power/value" }]
+    })
+  })
+
+  it("draws every input at 390, 768 and 1440 inside the room, every node's bar and label, overlaps said", () => {
+    models.forEach((model, i) => {
+      for (const width of [390, 768, 1440]) {
+        const { problems, scene } = draw(model, width)
+        expect(scene.width * scene.fit.scale).toBeLessThanOrEqual(width)
+        expect(codes(problems)).not.toContain("scrolls")
+        // The lint takes a band's colour without its opacity, so a label on a band reads as low contrast; the
+        // audit measures the drawn page instead (6.9:1 at the least on the corpus).
+        const found = Scene.lint(scene).filter((p) => p.code !== "small-target" && p.code !== "low-contrast")
+        const said = problems.map((p) => `${p.code} ${p.message}`)
+        for (const p of found) expect(said).toContain(`${p.code} ${p.message}`)
+        // Only the 48 nodes of Mermaid's first example crowd 390 and 768: a pair of labels, said.
+        expect(found.length).toBeLessThanOrEqual(i === 0 && width < 1440 ? 1 : 0)
+        for (const n of model.nodes) {
+          expect([mark(scene, `nodes/${n.name}`)._tag, mark(scene, `nodes/${n.name}.label`)._tag])
+            .toEqual(["Rect", "Text"])
+        }
+      }
+    })
+  })
+
+  it("writes each node's flow with its prefix and suffix unless showValues is false, and outlines on asking", () => {
+    const lines = (m: Model) => {
+      const k = mark(draw(m).scene, "nodes/b.label")
+      return k._tag === "Text" ? k.lines : []
+    }
+    expect(lines({ ...flow, prefix: "$", suffix: " k" })).toEqual(["b $3 k"])
+    expect(lines({ ...flow, showValues: false })).toEqual(["b"])
+    expect(draw({ ...flow, outlined: true }).scene.marks.some((k) => k.id === "nodes/b.halo")).toBe(true)
+    expect(draw(flow).scene.description).toBe("a Sankey diagram of 3 nodes and 2 flows: a to b 3; b to c 2.")
+  })
+
+  it("colours a band by its source, its target or one colour, and a bar by its node's colour", () => {
+    const fill = (s: Scene.Scene, id: string) => mark(s, id).paint?.fill
+    const coloured: Model = { ...flow, nodes: [{ name: "a", color: "#e15759" }, { name: "b" }, { name: "c" }] }
+    const source = draw(coloured).scene
+    expect([fill(source, "nodes/a"), fill(source, "links/a->b")]).toEqual(["#e15759", "#e15759"])
+    expect(fill(draw({ ...coloured, linkColor: "target" }).scene, "links/a->b")).toBe(fill(source, "nodes/b"))
+    expect(fill(draw({ ...coloured, linkColor: "#888" }).scene, "links/b->c")).toBe("#888")
+  })
+
+  it("sizes the chart and nudges a node or a band with layout rules", () => {
+    const rules = (...r: NonNullable<NonNullable<Model["layout"]>["rules"]>) => draw({ ...flow, layout: { rules: r } })
+    const plain = draw(flow).scene
+    const sized = rules({ _tag: "Size", targets: ["sankey"], width: 300, height: 200 }).scene
+    expect([plain.width - sized.width, plain.height - sized.height]).toEqual([300, 200])
+    const nudged = rules({ _tag: "Nudge", targets: ["nodes/a"], dx: 1 }).scene
+    expect(box(nudged, "nodes/a").x - box(plain, "nodes/a").x).toBeCloseTo(14, 6)
+    expect(box(nudged, "nodes/a.label").x - box(plain, "nodes/a.label").x).toBeCloseTo(14, 6)
+    const band = rules({ _tag: "Nudge", targets: ["links/a->b"], dy: 1 }).scene
+    expect(box(band, "links/a->b").y - box(plain, "links/a->b").y).toBeCloseTo(14, 6)
+    expect(codes(rules({ _tag: "Size", targets: ["a"], width: 300 }).problems)).toContain("unmet")
+  })
+
+  it("reports a rule it does not honour and an engine that is not its own", () => {
+    const { problems } = draw({ ...flow, layout: { engine: "layered", rules: [{ _tag: "Order", targets: ["a"] }] } })
+    expect(problems.map((p) => [p.code, p.at])).toEqual([
+      ["unknown-engine", "/layout/engine"],
+      ["unhonored", "/layout/rules/0"]
+    ])
+  })
+})

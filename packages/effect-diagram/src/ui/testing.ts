@@ -24,7 +24,6 @@ import * as TestSession from "../testing/session.ts"
 import type * as Text from "../Text.ts"
 import { BoardView } from "./BoardView.ts"
 
-type Step = Effect.Effect<void, Play.StepError>
 const KEY = { code: "", shift: false, ctrl: false, alt: false, meta: false, composing: false, repeat: false }
 
 /**
@@ -35,24 +34,24 @@ const KEY = { code: "", shift: false, ctrl: false, alt: false, meta: false, comp
 export interface TestBoard<M> {
   readonly board: Board.Board<M>
   /** A press and release at a point. */
-  readonly press: (at: Scene.Point) => Step
+  readonly press: (at: Scene.Point) => Effect.Effect<void, Play.StepError>
   /** A pointer drag in `steps` moves (default 8), each settled, as a hand makes it. */
-  readonly drag: (from: Scene.Point, to: Scene.Point, steps?: number) => Step
-  readonly key: (key: TestSession.Key) => Step
+  readonly drag: (from: Scene.Point, to: Scene.Point, steps?: number) => Effect.Effect<void, Play.StepError>
+  readonly key: (key: Extract<Board.Input, { readonly _tag: "Key" }>["key"]) => Effect.Effect<void, Play.StepError>
   /** The box resized, with the sizes the hidden copies of the page's cards measured at. */
-  readonly resize: (width: number, sizes?: Readonly<Record<string, Board.Size>>) => Step
+  readonly resize: (width: number, sizes?: Readonly<Record<string, Board.Size>>) => Effect.Effect<void, Play.StepError>
   /** One animation frame, `delta` ms after the last (default 16): the TestClock moves and the frame fires. */
-  readonly frame: (delta?: number) => Step
+  readonly frame: (delta?: number) => Effect.Effect<void, Play.StepError>
   /** The marks on screen by id, with their attributes. */
   readonly marks: () => ReadonlyMap<string, Readonly<Record<string, string>>>
   /** The drawing's `svg` element's attributes. */
   readonly svg: () => Readonly<Record<string, string>>
   /** Control or Command with the wheel, `deltaY` px at a point, as the gesture mount sends it. */
-  readonly wheel: (at: Scene.Point, deltaY: number) => Step
+  readonly wheel: (at: Scene.Point, deltaY: number) => Effect.Effect<void, Play.StepError>
   /** Two fingers spread `by` times about a point, as the gesture mount sends it. */
-  readonly pinch: (at: Scene.Point, by: number) => Step
+  readonly pinch: (at: Scene.Point, by: number) => Effect.Effect<void, Play.StepError>
   /** `+` zooms in about the middle; `0` resets. */
-  readonly zoomKey: (key: "+" | "0") => Step
+  readonly zoomKey: (key: "+" | "0") => Effect.Effect<void, Play.StepError>
   /** The live region's words. */
   readonly said: () => string
   /** What the last action cost: the draws it ran (a drag's renders among them), the frames it showed, and the states the last press reached. */
@@ -112,7 +111,7 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>) =>
     yield* settle
     const counts = () => ({ ...(viewOf(board)?.cost() ?? { draws: 0, reached: 0 }), frames: session.frames().length })
     let base = counts()
-    const act = (send: Effect.Effect<void>): Step =>
+    const act = (send: Effect.Effect<void>): Effect.Effect<void, Play.StepError> =>
       Effect.suspend(() => {
         base = counts()
         return Effect.andThen(send, settle)

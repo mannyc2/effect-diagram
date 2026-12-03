@@ -85,15 +85,26 @@ const ruleOf = (rule: Rule, context: Diagram.Context, marks: Array<Scene.Mark>, 
   const part = `rules/${rule.id}`
   let n = 0
   const id = () => `${part}#${++n}`
-  const track = (p: ReturnType<typeof pen>) =>
-    void marks.push({
-      _tag: "Path",
-      id: id(),
-      role: "edge",
-      part,
-      outline: { points: p.out, closed: false },
-      paint: { stroke: "edge", strokeWidth: m.stroke.edge, fill: "none" }
-    })
+  /** A track that starts where another ends goes on in that one's path: fewer marks, the same lines. */
+  const ends = new Map<string, Array<number>>()
+  const track = (p: ReturnType<typeof pen>) => {
+    const [x0, y0, ...rest] = p.out
+    const open = ends.get(`${x0},${y0}`)
+    ends.delete(`${x0},${y0}`)
+    if (open !== undefined) open.push(...rest)
+    else {
+      marks.push({
+        _tag: "Path",
+        id: id(),
+        role: "edge",
+        part,
+        outline: { points: p.out, closed: false },
+        paint: { stroke: "edge", strokeWidth: m.stroke.edge, fill: "none" }
+      })
+    }
+    const points = open ?? p.out
+    ends.set(`${points.at(-2)},${points.at(-1)}`, points)
+  }
   const line = (x0: number, y0: number, x1: number, y1: number) => x1 - x0 > 0.01 && track(pen(x0, y0).to(x1, y1))
   const font = (step: keyof Look.Metrics["type"], base = m.font): Text.Font => {
     const t = m.type[step]
@@ -116,11 +127,15 @@ const ruleOf = (rule: Rule, context: Diagram.Context, marks: Array<Scene.Mark>, 
       paint: { fill: "text" }
     })
   }
-  /** Words wrapped at `most` but never in a word: the widest word sets the least width. */
-  const measure = (s: string, f: Text.Font, most: number) => {
-    const words = Math.max(...s.split(/\s+/).map((w) => context.measure({ text: w, font: f }).width))
-    return context.measure({ text: s, font: f, maxWidth: stack ? Math.max(most, words) : undefined })
-  }
+  /** Words wrapped at `most` but never in a word: the widest word sets the least width. One word never wraps. */
+  const measure = (s: string, f: Text.Font, most: number) =>
+    context.measure({
+      text: s,
+      font: f,
+      maxWidth: stack && /\s/.test(s)
+        ? Math.max(most, ...s.split(/\s+/).map((w) => context.measure({ text: w, font: f }).width))
+        : undefined
+    })
   const leaf = (s: string, kind: "terminal" | "nonterminal" | "special", avail: number): Box => {
     const f = kind === "terminal" ? mono : kind === "special" ? { ...body, style: "italic" as const } : body
     const b = measure(s, f, avail - 2 * PAD)

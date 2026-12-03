@@ -126,6 +126,9 @@ const within = (min: number, max: number, lo = min, hi = max) =>
     toJsonSchema: () => ({ minimum: min, maximum: max }),
     arbitraryConstraint: { minimum: lo, maximum: hi, order: Order.Number }
   }))
+/** Any finite number, as Mermaid's CSS writes one; `Testing.arbitrary` draws only from `minimum` to `maximum`. */
+const drawn = (minimum: number, maximum: number) =>
+  Schema.Finite.check(Schema.makeFilter(() => true, { arbitraryConstraint: { minimum, maximum, order: Order.Number } }))
 
 /** A line end as SVG path data in a unit box, tip at (1, 0.5), drawn at `size` times the line width. */
 export const MarkerDef = /*#__PURE__*/ Schema.Struct({
@@ -141,8 +144,8 @@ export const Style = /*#__PURE__*/ (() =>
   Schema.Struct({
     fill: opt(Schema.String), stroke: opt(Schema.String),
     /** A stroke token, or px (Mermaid's `stroke-width:2px`). */
-    strokeWidth: opt(Schema.Union([Schema.Literals(["grid", "border", "edge", "emphasis"]), Schema.Finite])),
-    dash: opt(Schema.Array(Schema.Finite)), opacity: opt(Schema.Finite),
+    strokeWidth: opt(Schema.Union([Schema.Literals(["grid", "border", "edge", "emphasis"]), drawn(0, 8)])),
+    dash: opt(Schema.Array(drawn(0, 16))), opacity: opt(drawn(0, 1)),
     shape: opt(Schema.String), head: opt(Schema.String), tail: opt(Schema.String), icon: opt(Schema.String),
     /** Leaves the part undrawn (hide a series, a slice); the part stays in the model. */
     hidden: opt(Schema.Boolean),
@@ -184,14 +187,14 @@ export interface Look {
 
 /** What a model's `look` field, a file, Mermaid front matter or an LLM writes: any field, one level deep. */
 export interface Override {
-  readonly name?: string | undefined
-  readonly metrics?: { readonly [K in keyof Metrics]?: Partial<Metrics[K]> | undefined } | undefined
-  readonly light?: Partial<Palette> | undefined
-  readonly dark?: Partial<Palette> | undefined
-  readonly sketch?: Sketch | undefined
-  readonly shapes?: Readonly<Record<string, ShapeDef>> | undefined
-  readonly markers?: Readonly<Record<string, MarkerDef>> | undefined
-  readonly rules?: ReadonlyArray<Rule> | undefined
+  readonly name?: string
+  readonly metrics?: { readonly [K in keyof Metrics]?: K extends "maxWidth" ? Metrics[K] : Partial<Metrics[K]> }
+  readonly light?: Partial<Palette>
+  readonly dark?: Partial<Palette>
+  readonly sketch?: Sketch
+  readonly shapes?: Readonly<Record<string, ShapeDef>>
+  readonly markers?: Readonly<Record<string, MarkerDef>>
+  readonly rules?: ReadonlyArray<Rule>
 }
 
 /** Which palette a writer uses: one, both switched by `data-theme` on an ancestor, or both by the OS ("auto"). */
@@ -200,7 +203,7 @@ export type Scheme = "light" | "dark" | "attribute" | "auto"
 /** The look and override Schemas, built on first use of either. */
 // dprint-ignore: the fields of `Metrics` and `Palette`, a few per line
 const codecs = () => {
-  const [str, may] = [Schema.String, Schema.optional]
+  const [str, may] = [Schema.String, opt]
   const part = <F extends Schema.Struct.Fields>(s: Schema.Struct<F>) => may(s.mapFields(Struct.map(opt)))
   // Generated looks keep the floor at or under 12 px and steps from 12, every built-in look's floor and least step,
   // so a merged look's text stays over its floor as `audit` asks; decoding keeps the wider ranges.
@@ -230,7 +233,7 @@ const codecs = () => {
     name: may(str), metrics: may(Schema.Struct({
       font: part(font), mono: part(font), type: part(type), space: part(space), density: may(density),
       stroke: part(stroke), radius: part(radius), arrowhead: part(arrowhead), curve: may(curve), label: part(label),
-      minText: may(floor), maxWidth: may(Schema.Record(str, Schema.UndefinedOr(room))), readingWidth: may(room)
+      minText: may(floor), maxWidth: may(maxWidth), readingWidth: may(room)
     })),
     light: part(palette), dark: part(palette), sketch: may(sketch), shapes: may(shapes), markers: may(markers),
     rules: may(rules)
@@ -242,8 +245,8 @@ const codecs = () => {
       font, mono: font, type, space, density, stroke, radius, arrowhead, curve, label, minText: floor, maxWidth,
       readingWidth: room
     }),
-    light: palette, dark: may(palette), sketch: may(sketch), shapes, markers, motion, rules,
-    types: may(Schema.Record(str, override))
+    light: palette, dark: Schema.optional(palette), sketch: Schema.optional(sketch), shapes, markers, motion, rules,
+    types: Schema.optional(Schema.Record(str, override))
   }).annotate({ identifier: "Look" })
   return { look, override }
 }
@@ -254,7 +257,8 @@ const built = /*#__PURE__*/ codecs()
  * from the 11 px floor to 48 px (line heights to 96, weights 100 to 900, a font's line height 1 to 2.5), the floor to
  * 32 px, spaces, paddings and corners 0 to 64 px (the grid 1 to 16), strokes 0.5 to 8 px, arrowheads 1 to 16 and 0.5
  * to 8 strokes, a label's wrap 4 to 80 and its lines 1 to 20, widths 320 to 4,096 px, roughness 0 to 4, motion 0 to
- * 10,000 ms, and a marker 1 to 16 line widths. A rule's style keeps any finite number, as Mermaid's CSS does.
+ * 10,000 ms, and a marker 1 to 16 line widths. A rule's style keeps any finite number, as Mermaid's CSS does (the
+ * styles `Testing.arbitrary` draws keep strokes to 8 px, dashes to 16 and opacity 0 to 1).
  */
 export const schema: Schema.Codec<Look, unknown> = /*#__PURE__*/ (() => built.look)()
 

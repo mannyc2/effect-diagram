@@ -521,10 +521,10 @@
   },
   "entries": {
    ".": {
-    "budget": 86100,
+    "budget": 87900,
     "kind": "measured",
-    "measured": 86086,
-    "raised": "FRICTION.md, 2026-12-02: bytes ., 85,200 -> 86,100 (step 8e: the barrel holds Layout.radial, 86,086 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 85,100 -> 85,200 (step 8e merged with rewrite at 1a159a4e: 85,119 by bytes.ts, rounded up to 100 B; step 8e's overlap check, Svg loop and lines fix on top of steps 8c and 8d); earlier FRICTION.md, 2026-12-02: bytes ., 85,000 -> 85,100 (steps 8c and 8d merged: 85,002 by bytes.ts at d4e73659, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 83,600 -> 85,000 (step 8d: the barrel holds Layout.tree, 84,950 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 82,500 -> 83,600 (step 9 at c42d4e9e: the barrel holds Motion, 83,562 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 73,100 -> 82,500 (step 3 with steps 4 and 6 merged: the barrel holds every module, and ./Scene, ./Data and ./Mermaid rose)",
+    "measured": 87880,
+    "raised": "FRICTION.md, 2026-12-02: bytes ., 86,100 -> 87,900 (step 8f: the barrel holds Layout.stress, 87,880 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 85,200 -> 86,100 (step 8e: the barrel holds Layout.radial, 86,086 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 85,100 -> 85,200 (step 8e merged with rewrite at 1a159a4e: 85,119 by bytes.ts, rounded up to 100 B; step 8e's overlap check, Svg loop and lines fix on top of steps 8c and 8d); earlier FRICTION.md, 2026-12-02: bytes ., 85,000 -> 85,100 (steps 8c and 8d merged: 85,002 by bytes.ts at d4e73659, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 83,600 -> 85,000 (step 8d: the barrel holds Layout.tree, 84,950 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 82,500 -> 83,600 (step 9 at c42d4e9e: the barrel holds Motion, 83,562 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 73,100 -> 82,500 (step 3 with steps 4 and 6 merged: the barrel holds every module, and ./Scene, ./Data and ./Mermaid rose)",
     "from": "s0-core 64,864, s3-gantt 61,564, s2-sequence 62,104, s4-charts-morph 65,850 (at e4d79771, with Data, Motion and Scale, by bytes.ts; 61,552 at 3b6a9f06), s1-board-drag 66,393 (at 89f5479e)",
     "headroom": 0.1,
     "file": "src/index.ts"
@@ -586,10 +586,10 @@
     "file": "src/Kernel.ts"
    },
    "./Layout": {
-    "budget": 21700,
+    "budget": 23400,
     "kind": "measured",
-    "measured": 21640,
-    "raised": "FRICTION.md, 2026-12-02: bytes ./Layout, 20,700 -> 21,700 (step 8e: Layout.radial, the declared radial engine; 21,640 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ./Layout, 20,100 -> 20,700 (step 8d: Layout.tree, the declared tree engine; 20,694 by bytes.ts, rounded up to 100 B)",
+    "measured": 23321,
+    "raised": "FRICTION.md, 2026-12-02: bytes ./Layout, 21,700 -> 23,400 (step 8f: Layout.stress, the declared stress engine; 23,321 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ./Layout, 20,700 -> 21,700 (step 8e: Layout.radial, the declared radial engine; 21,640 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ./Layout, 20,100 -> 20,700 (step 8d: Layout.tree, the declared tree engine; 20,694 by bytes.ts, rounded up to 100 B)",
     "from": "s0-core 18,195, s3-gantt 15,037, s2-sequence 15,038, s4-charts-morph 15,037, s1-board-drag 14,985 (at 89f5479e)",
     "headroom": 0.1,
     "file": "src/Layout.ts"

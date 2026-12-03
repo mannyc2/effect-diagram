@@ -1259,3 +1259,60 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   merge), load 3.4-3.9: venn early calls 1.402, first call 1.073, warm 1.073; every other pair at or under its limit
   (pie warm 1.112 under its 1.15, xychart's first call 1.078 under its 1.25; radar, quadrantChart and sankey under 1
   warm and early).
+
+## 2026-12-02: bytes ./Layout, 21,700 -> 23,400
+
+- Step and commit: 8f, the commit that adds this entry (engines/stress.ts, `Layout.stress`)
+- Measurement: 23,321 B gzip, by `bun bench/gates/bytes.ts` (load 5.9; bytes do not depend on it), against 21,640
+  at f84752a6 by the same command (Layout.ts and compose.ts put back and engines/stress.ts out for the run); rounded
+  up to 100 B
+- Cause: `Layout.stress`, the declared stress engine (plan/API.md: "Stress majorization: honours Pin (exact), Align,
+  Distribute, Gap, Near, Group, Size, Nudge"), 170 code lines: hop distances breadth first from each part, Near's
+  shorter pulls, a spiral start, the rounds, Align (by centre, start or end), Distribute and Gap projected after
+  each, the overlap sweep, and pins kept. Everything else it uses (`indexOf`, `members`, `ordered`, `pinsOf`,
+  `sizes`, `finishPlaced`, `empty`) was in the entry already. 1,681 B.
+- Declaration diff: none against plan/API.md (`Layout.stress` as declared). Internal: `Compose.withGroups(engine,
+  own = false)`, where `own` trusts the flat engine (it routes every line and reports what it misses) from the moment
+  the composed one is made, and `Compose.stress = withGroups(stressFlat, true)`.
+- Smaller changes tried: the engine in the trusted set's literal, as the four built-ins are: every graph page loaded
+  it (flowchart's draw page 43,070 B against 41,438), so `own` instead (41,450, +12 B; the graph types' draw entries
+  +11 to +28 B). Untrusted, as tree and radial are: the composer's check reads Align by centres, so an Align at start
+  or end over parts of different widths came back unmet though met. Each honoured rule is declared, so none is cut.
+- Win it back: the projections (Align, Distribute, Gap) could be shared with any engine that honours them after it
+  places; the composer's check reading Align's `at` would let the engine go untrusted and drop `own`.
+
+## 2026-12-02: bytes ., 86,100 -> 87,900
+
+- Step and commit: 8f, the commit that adds this entry
+- Measurement: 87,880 B gzip, by `bun bench/gates/bytes.ts`, against 86,086 at f84752a6 by the same command (the
+  entry above's run); rounded up to 100 B
+- Cause: the barrel exports `Layout.stress` (the entry above), 1,794 B here.
+- Smaller changes tried: the barrel has no code of its own; ./Layout's above.
+- Win it back: whatever wins back the engine wins it here.
+
+## 2026-12-02: ab, the maps, strips and info families' typeDraw against today's (13 pairs over 1; the lead's call)
+
+- Step and commit: 8f, at 6ea821b5; no row changed
+- Measurement: `bun bench/ab.ts --rounds 5 --only typeDraw --types wardley,cynefin,railroad,packet,info` at
+  6ea821b5 (load 6.16-18.69, rising in the last two rounds; bench/runs/ab-2026-12-03T01-22-30-612Z), new over today,
+  early calls, first call, warm: wardley 1.728, 0.974, 2.069; cynefin 1.406, 1.104, 1.911; railroad 2.725, 1.377,
+  3.165; packet 1.735, 1.282, 1.741; info 1.244, 0.960, 1.126. Warm, new against today: wardley 0.219 against 0.106
+  ms, cynefin 0.174 against 0.0910, railroad 0.401 against 0.127, packet 0.233 against 0.134, info 0.0158 against
+  0.0140. The run before at bf7bc8c9 (load 7.16-8.43; ab-2026-12-03T01-20-38-219Z): wardley 1.652, 0.931, 1.890;
+  cynefin 1.468, 1.164, 1.887; railroad 2.487, 1.432, 3.433; packet 1.550, 1.166, 1.670; info 1.218, 1.004, 1.098.
+  The absolute gate holds: `bun bench/measure.ts --worktree . --probe bench/probes/rewrite.ts --out <f> --only
+  typeDraw,firstDraw --types wardley,cynefin,railroad,packet,info` at bf7bc8c9 (AC power, load 7.7): medians wardley
+  0.415, cynefin 0.379, railroad 0.496, packet 0.409 ms, each under 2 x 0.33, and info 0.020 under 2 x 0.13.
+- Cause: the shared stages, and railroad's size. Warm by stages on each typeDraw fixture (scratch `stages.ts`,
+  2,000 calls after 200, load 6.8): wardley read 0.032, draw 0.084, write 0.048 ms (47 marks); cynefin 0.024, 0.067,
+  0.065 (41); railroad 0.071 (0.047 after its scanner change), 0.144, 0.136 (112); packet 0.026, 0.090, 0.084 (67);
+  info 0.001, 0.008, 0.004 (1). Today's whole path is 0.106, 0.091, 0.127, 0.134 and 0.014. The read includes the
+  check, the draw the pipeline's Scene.lint and repaint; Svg.write alone is about today's whole path for railroad
+  and packet. Railroad's fixture, the expression grammar, is 23,490 B of SVG where today's is 19,145.
+- Smaller changes tried: railroad's tracks go on in one path where one starts at another's end (140 -> 112 marks,
+  write 0.146 -> 0.126 ms), a one-word label is measured once, and its scanner stops at the first token that matches
+  (read 0.064 -> 0.047 ms); the ratios above are after them. Svg.write, Mermaid.read, Check and Scene.lint are left
+  to the core speed lane, as the lead asked. A rule's whole track as one mark needs a Path of more than one outline
+  (a core change), not tried.
+- Decision for the lead: accept the 13 pairs over 1 in `ab.accepted` tightly until the core speed lane, as for the
+  trees, order and charts families, or hold step 8f for it.

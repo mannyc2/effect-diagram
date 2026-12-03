@@ -103,6 +103,15 @@ describe("Flowchart", () => {
     expect(read(written.text)).toEqual(m)
   })
 
+  it("draws its classDef, class and style lines: the pipeline merges the model's look", () => {
+    const m = read(`flowchart LR\n  a --> b\n  classDef hot fill:#f96,stroke:#333\n  class a hot\n  style b fill:#bbf`)
+    const { scene } = draw(m)
+    const node = (id: string) => scene.marks.find((k) => k.part === `nodes/${id}` && k.role === "node")
+    expect(node("a")?.paint).toMatchObject({ fill: "#f96", stroke: "#333" })
+    expect(node("b")?.paint).toMatchObject({ fill: "#bbf" })
+    expect(draw({ ...m, look: undefined }).scene.marks.some((k) => k.paint?.fill === "#f96")).toBe(false)
+  })
+
   it("draws in each of its forms, and an engine still to come with layered, reported", () => {
     const m = read(`flowchart\n  a --> b --> c\n  b --> d`)
     for (const form of ["wide", "tall", "narrow", "rail"]) {

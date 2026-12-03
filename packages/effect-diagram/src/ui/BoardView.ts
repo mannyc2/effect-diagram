@@ -28,7 +28,6 @@ import { Html, HtmlSubscription, Markdown, MarkdownParser } from "effect/ui/html
 import type * as Board from "../Board.ts"
 import * as Diagram from "../Diagram.ts"
 import { pressedAt, viewOf } from "../internal/board.ts"
-import { mainMarks } from "../internal/drag.ts"
 import { pathData, safeHref } from "../internal/scene.ts"
 import type * as Look from "../Look.ts"
 import * as Motion from "../Motion.ts"
@@ -49,12 +48,10 @@ interface Paints {
 
 /** A token through its variable, the scheme's colour the fallback; `auto` and `attribute` take both by `light-dark()`. */
 const colour = (p: Paints, token: string, s: Scene.Swatch): string => {
-  const lit = p.scheme === "light"
-    ? s.light
-    : p.scheme === "dark"
-    ? s.dark ?? s.light
-    : `light-dark(${s.light},${s.dark ?? s.light})`
-  return `var(--ed-${ident(token)},${lit})`
+  const d = s.dark ?? s.light
+  return `var(--ed-${ident(token)},${
+    p.scheme === "light" ? s.light : p.scheme === "dark" ? d : `light-dark(${s.light},${d})`
+  })`
 }
 
 /** A mark's paint: tokens inline, literals as attributes (which no CSS can leave), `fill` its colour when unpainted. */
@@ -96,9 +93,7 @@ const markOf = <Msg>(h: Html.H<Msg>, p: Paints, m: Scene.Mark, face: string, k: 
   }
   switch (m._tag) {
     case "Rect": {
-      const rx = m.radius === undefined || m.radius <= 0
-        ? undefined
-        : num(Math.min(m.radius, m.width / 2, m.height / 2))
+      const rx = (m.radius ?? 0) > 0 ? num(Math.min(m.radius ?? 0, m.width / 2, m.height / 2)) : undefined
       return h.rect.attrs({ x: num(m.x), y: num(m.y), width: num(m.width), height: num(m.height), rx, ...a })
     }
     case "Ellipse":
@@ -139,31 +134,27 @@ interface Options {
   readonly fill?: boolean | undefined
   /** The live board: its marking, the selection's ring and the view's placement (zoom and pan). */
   readonly live?: { readonly marking: Marking; readonly ring: ReadonlyArray<string>; readonly zoom: Zoom } | undefined
+  /** The live board's state per part (`selected`, `dragging`), on every mark of the part. */
+  readonly parts?: ReadonlyMap<string, string> | undefined
 }
 
 const svgOf = <Msg>(h: Html.H<Msg>, scene: Scene.Scene, o: Options) => {
   const p: Paints = { palette: scene.palette, scheme: o.scheme ?? "light" }
   const face = scene.marks.find((m): m is Scene.Text => m._tag === "Text")?.font.family ?? "Geist"
   const marks = scene.marks.map((m) => {
-    const node = markOf(h, p, m, face, o.live?.marking).attr("data-state", o.state?.get(m.id))
+    const state = o.state?.get(m.id) ?? (m.part === undefined ? undefined : o.parts?.get(m.part))
+    const node = markOf(h, p, m, face, o.live?.marking).attr("data-state", state)
     const href = m.link === undefined ? undefined : safeHref(m.link)
     return href === undefined ? node.key(m.id) : h.a.key(m.id).attrs({ href, rel: "noopener" }).children(node)
   })
   const accent = p.palette["accent"]
   const rings = (o.live?.ring ?? []).flatMap((part) => {
-    const main = mainMarks(scene).get(part)
-    if (main === undefined) return []
-    const b = Scene.bounds([main])
+    const b = boxesOf(scene).get(part)?.box
+    if (b === undefined) return []
     const stroke = accent === undefined ? "#3764cd" : colour(p, "accent", accent)
-    const box = { x: num(b.x - 4), y: num(b.y - 4), width: num(b.width + 8), height: num(b.height + 8) }
-    return [
-      h.rect.key(`ed-ring:${part}`).attrs({
-        ...box,
-        rx: "6",
-        fill: "none",
-        style: `stroke:${stroke};stroke-width:2;stroke-dasharray:5 3`
-      })
-    ]
+    const box = { x: num(b.x - 4), y: num(b.y - 4), width: num(b.width + 8), height: num(b.height + 8), rx: "6" }
+    const style = `stroke:${stroke};stroke-width:2;stroke-dasharray:5 3`
+    return [h.rect.key(`ed-ring:${part}`).attrs({ ...box, fill: "none", style })]
   })
   const [width, height] = [scene.width * scene.fit.scale, scene.height * scene.fit.scale]
   const title = o.label ?? (scene.title === "" ? scene.type : scene.title)
@@ -366,39 +357,45 @@ const SAID = { held: "Arrow keys choose a place, Space drops, Escape cancels.", 
 /** The part's words for the live region: its label, else its key. */
 const labelOf = (scene: Scene.Scene, part: string) => Scene.parts(scene).find((p) => p.part === part)?.label ?? part
 
-/** What changed, in words: the place a drop lands, the part held, or the part pinned. */
-const sayOf = (s: Board.State<unknown>): string => {
+/** What changed, in words: the place a drop lands, the part held, the part pinned or selected, or the pin let go. */
+const sayOf = (s: Board.State<unknown>, pin: boolean, gone: string | undefined): string => {
   if (s.drag !== undefined) {
     return s.drag.frame.choice?.label ?? `Holding ${labelOf(s.scene, s.drag.part)}. ${SAID.held}`
   }
   const part = s.selection[0]
-  return part === undefined ? "" : `${labelOf(s.scene, part)} selected. ${SAID.picked}`
+  if (part !== undefined) return `${labelOf(s.scene, part)}${pin ? ", pinned." : ` selected. ${SAID.picked}`}`
+  return pin && gone !== undefined ? `${labelOf(s.scene, gone)}, unpinned.` : ""
 }
 
 /** The parts a pin keeps lit: the part, the lines that touch it and their other ends, the parts that hold it. */
+/** Each part's role and box (all its marks), in reading order, once per scene. */
+const boxes = /*#__PURE__*/ new WeakMap<
+  Scene.Scene,
+  Map<string, { readonly role: Scene.Role; readonly box: Scene.Box }>
+>()
+const boxesOf = (scene: Scene.Scene) => {
+  const known = boxes.get(scene) ?? new Map(Scene.parts(scene).map((p) => [p.part, p]))
+  boxes.set(scene, known)
+  return known
+}
+
 const tiesOf = (scene: Scene.Scene, part: string): ReadonlySet<string> => {
   const keep = new Set([part])
-  const mains = mainMarks(scene)
+  const all = boxesOf(scene)
   const idOf = (key: string) => key.slice(key.indexOf("/") + 1)
   const ends = (key: string) => idOf(key).split("->")
-  const box = mains.get(part) === undefined ? undefined : Scene.bounds(Scene.ofPart(scene, part))
-  for (const [key, m] of mains) {
+  const box = all.get(part)?.box
+  for (const [key, { role, box: b }] of all) {
     const [from, to] = ends(key)
     if (to !== undefined && (from === idOf(part) || to === idOf(part))) keep.add(key)
     if (to === undefined && ends(part).includes(idOf(key))) keep.add(key)
-    const b = (m.role === "group" || m.role === "lane") && box !== undefined ? Scene.bounds([m]) : undefined
-    if (
-      b && box && b.x <= box.x && b.y <= box.y && b.x + b.width >= box.x + box.width &&
-      b.y + b.height >= box.y + box.height
-    ) {
-      keep.add(key)
-    }
+    const holds = (role === "group" || role === "lane") && box !== undefined && b.x <= box.x && b.y <= box.y &&
+      b.x + b.width >= box.x + box.width && b.y + b.height >= box.y + box.height
+    if (holds) keep.add(key)
   }
   for (const key of [...keep]) {
     const [from, to] = ends(key)
-    if (to !== undefined && key !== part) {
-      for (const k of mains.keys()) if ([from, to].includes(idOf(k))) keep.add(k)
-    }
+    if (to !== undefined && key !== part) { for (const k of all.keys()) if ([from, to].includes(idOf(k))) keep.add(k) }
   }
   for (const m of scene.marks) if (m.part !== undefined && m.parts?.includes(part)) keep.add(m.part)
   return keep
@@ -430,8 +427,8 @@ const walkOf = (scene: Scene.Scene, build: Build): Motion.Timeline => {
 }
 
 /**
- * The pointer on the board's box in drawing units, coalesced to a move per frame and captured for a press; Control
- * or Command with the wheel, and two fingers, zoom; the box's width and the measured copies of the page's cards.
+ * The pointer on the board's box in drawing units, captured for a press; Control or Command with the wheel, and two
+ * fingers, zoom; the box's width and the measured copies of the page's cards.
  * One mount, since an element takes one. Never runs on the server; `TestHost` records it and `TestBoard` answers.
  */
 const Gestures = /*#__PURE__*/ Mount.makeStream(
@@ -448,42 +445,27 @@ const Gestures = /*#__PURE__*/ Mount.makeStream(
 )
 
 const listen = (node: HTMLElement, send: (m: LiveMessage) => void): () => void => {
-  const svgs = new Map<number, SVGSVGElement>()
   const points = new Map<number, { x: number; y: number }>()
-  const svgOfEvent = (e: Event, id: number) =>
-    svgs.get(id) ?? (e.target instanceof Element ? e.target.closest("svg") : null) ?? undefined
-  // The viewBox drawn into the box with `xMidYMid meet`: one scale, centred.
-  const at = (svg: SVGSVGElement | undefined, cx: number, cy: number) => {
+  // The viewBox drawn into the shown form's box with `xMidYMid meet`: one scale, centred. A hidden form is 0 wide.
+  const at = (cx: number, cy: number) => {
+    const svg = [...node.querySelectorAll<SVGSVGElement>("svg.ed-root")].find((s) => s.clientWidth > 0)
     if (svg === undefined) return { x: cx, y: cy }
-    const r = svg.getBoundingClientRect()
-    const v = svg.viewBox.baseVal
-    const k = r.width > 0 && r.height > 0 ? Math.max(v.width / r.width, v.height / r.height) : 1
-    return {
-      x: v.x + (cx - r.left - (r.width - v.width / k) / 2) * k,
-      y: v.y + (cy - r.top - (r.height - v.height / k) / 2) * k
-    }
+    const [r, v] = [svg.getBoundingClientRect(), svg.viewBox.baseVal]
+    const k = Math.max(v.width / r.width, v.height / r.height)
+    return { x: (cx - r.left - (r.width - v.width / k) / 2) * k, y: (cy - r.top - (r.height - v.height / k) / 2) * k }
   }
   const point = (e: PointerEvent, phase: "Down" | "Move" | "Up" | "Cancel") =>
-    send(LiveMessage.Pointed({ phase, ...at(svgOfEvent(e, e.pointerId), e.clientX, e.clientY), pointer: e.pointerId }))
+    send(LiveMessage.Pointed({ phase, ...at(e.clientX, e.clientY), pointer: e.pointerId }))
   let pinch: number | undefined
   const spread = () => {
     const [a, b] = [...points.values()]
     return a && b ? { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } : undefined
   }
-  const pending = new Map<number, PointerEvent>()
-  let frame = 0
-  const flush = () => {
-    frame = 0
-    for (const e of pending.values()) point(e, "Move")
-    pending.clear()
-  }
   const down = (e: PointerEvent) => {
     if (e.button !== 0) return
-    const svg = e.target instanceof Element ? e.target.closest("svg") : null
-    if (svg !== null) svgs.set(e.pointerId, svg)
     points.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    // A second finger: the first one's press is no press, and the two pinch.
     if (points.size === 2) {
-      // A second finger: the first one's press is no press, and the two pinch.
       for (const id of points.keys()) {
         if (id !== e.pointerId) send(LiveMessage.Pointed({ phase: "Cancel", x: 0, y: 0, pointer: id }))
       }
@@ -496,26 +478,20 @@ const listen = (node: HTMLElement, send: (m: LiveMessage) => void): () => void =
   const move = (e: PointerEvent) => {
     if (points.has(e.pointerId)) points.set(e.pointerId, { x: e.clientX, y: e.clientY })
     const s = pinch === undefined ? undefined : spread()
-    if (s !== undefined && pinch !== undefined && pinch > 0) {
-      send(LiveMessage.Zoomed({ by: s.d / pinch, ...at(svgOfEvent(e, e.pointerId), s.x, s.y) }))
-      pinch = s.d
-      return
-    }
-    pending.set(e.pointerId, e)
-    if (frame === 0) frame = requestAnimationFrame(flush)
+    if (s === undefined || pinch === undefined) return point(e, "Move")
+    send(LiveMessage.Zoomed({ by: s.d / pinch, ...at(s.x, s.y) }))
+    pinch = s.d
   }
   const end = (e: PointerEvent) => {
     const pinching = pinch !== undefined
     points.delete(e.pointerId)
     if (points.size < 2) pinch = undefined
-    if (pending.delete(e.pointerId) && e.type === "pointerup") point(e, "Move")
     if (!pinching) point(e, e.type === "pointerup" ? "Up" : "Cancel")
-    svgs.delete(e.pointerId)
   }
   const wheel = (e: WheelEvent) => {
     if (!e.ctrlKey && !e.metaKey) return
     e.preventDefault()
-    send(LiveMessage.Zoomed({ by: Math.exp(-e.deltaY / 200), ...at(svgOfEvent(e, -1), e.clientX, e.clientY) }))
+    send(LiveMessage.Zoomed({ by: Math.exp(-e.deltaY / 200), ...at(e.clientX, e.clientY) }))
   }
   let width = -1
   const observer = new ResizeObserver((entries) => {
@@ -532,7 +508,6 @@ const listen = (node: HTMLElement, send: (m: LiveMessage) => void): () => void =
   for (const [name, f] of on) node.addEventListener(name, f)
   node.addEventListener("wheel", wheel, { passive: false })
   return () => {
-    cancelAnimationFrame(frame)
     observer.disconnect()
     for (const [name, f] of on) node.removeEventListener(name, f)
     node.removeEventListener("wheel", wheel)
@@ -556,11 +531,14 @@ const Live = /*#__PURE__*/ Html.component({
     seen: Schema.Number,
     zoom: ZoomModel,
     pan: /*#__PURE__*/ Schema.optional(/*#__PURE__*/ Schema.Struct({ x: Schema.Finite, y: Schema.Finite })),
-    walk: /*#__PURE__*/ Schema.optional(Schema.Finite)
+    walk: /*#__PURE__*/ Schema.optional(Schema.Finite),
+    /** The part the live region last named as selected, and its words. */
+    last: /*#__PURE__*/ Schema.optional(Schema.String),
+    said: Schema.String
   }),
   message: LiveMessage
 }).make({
-  init: ($) => ({ seen: 0, zoom: UNZOOMED, walk: $.props.build === undefined ? undefined : 0 }),
+  init: ($) => ({ seen: 0, zoom: UNZOOMED, walk: $.props.build === undefined ? undefined : 0, said: "" }),
   update: {
     Pointed: ($, { phase, x, y, pointer }) => {
       const v = viewOf($.props.board)
@@ -590,7 +568,14 @@ const Live = /*#__PURE__*/ Html.component({
     },
     Unzoomed: ($) => $.evolve({ zoom: () => UNZOOMED }),
     Resized: ($, { width, sizes }) => $.run(commandsOf($.props.board).resize.make({ width, sizes })),
-    Changed: ($, { seen }) => $.evolve({ seen: () => seen }),
+    Changed: ($, { seen }) => {
+      const v = viewOf($.props.board)
+      const s = v?.state()
+      if (v === undefined || s === undefined) return $.evolve({ seen: () => seen })
+      const part = s.drag === undefined ? s.selection[0] : undefined
+      const said = sayOf(s, v.pin, part === undefined ? $.model.last : undefined)
+      return $.evolve({ seen: () => seen, last: () => part, said: () => said })
+    },
     Ticked: ($, { delta }) => {
       const s = viewOf($.props.board)?.state()
       const walk = ($.model.walk ?? 0) + Math.min(delta, 100)
@@ -619,12 +604,12 @@ const Live = /*#__PURE__*/ Html.component({
       grab: (part) => part !== undefined && v.moves(part),
       held: s.drag?.part
     }
-    const state = new Map<string, string>(s.selection.map((part) => [part, "selected"]))
-    if (s.drag !== undefined) state.set(s.drag.part, "dragging")
+    const states = new Map<string, string>(s.selection.map((part) => [part, "selected"]))
+    if (s.drag !== undefined) states.set(s.drag.part, "dragging")
     const o: Options = {
       label,
       scheme,
-      state,
+      parts: states,
       fill: true,
       desc: false,
       live: { marking, ring: pinned, zoom: model.zoom }
@@ -632,9 +617,9 @@ const Live = /*#__PURE__*/ Html.component({
     const z = model.zoom
     const W = (n: number) => `${num((n / scene.width) * 100)}%`
     const H = (n: number) => `${num((n / scene.height) * 100)}%`
-    const parts = cards === undefined ? [] : [...mainMarks(scene)].flatMap(([part, m]) => {
+    const parts = cards === undefined ? [] : [...boxesOf(scene)].flatMap(([part, { box: b }]) => {
       const card = cards(part, h)
-      return card === undefined ? [] : [{ part, b: Scene.bounds([m]), card }]
+      return card === undefined ? [] : [{ part, b, card }]
     })
     const overlay = h.div.attrs({
       class: "ed-cards",
@@ -670,7 +655,7 @@ const Live = /*#__PURE__*/ Html.component({
       ? forms(h, v.forms(), o)
       : [
         h.div.attrs({ class: "ed-plane", style: "position:relative" }).children(
-          svgOf(h, scene, o),
+          svgOf(h, scene, o).attr("data-zoom", zoom === true ? `${num(z.scale)} ${num(z.x)} ${num(z.y)}` : undefined),
           ...(parts.length === 0 ? [] : [overlay])
         )
       ]
@@ -688,7 +673,7 @@ const Live = /*#__PURE__*/ Html.component({
       .children(
         ...drawing,
         ...(parts.length === 0 ? [] : [copies]),
-        h.div.attrs({ role: "status", "aria-live": "polite", style: HIDDEN }).children(sayOf(s)),
+        h.div.attrs({ role: "status", "aria-live": "polite", style: HIDDEN }).children(model.said),
         ...said(h, scene)
       )
   }

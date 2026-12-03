@@ -148,6 +148,8 @@ interface Live<M, E> {
   /** The transition playing, if any, and whether it is computing a frame (not waiting for the next). */
   play: object | undefined
   busy: boolean
+  /** What presses cost (`TestBoard`): the draws run, a drag's renders among them, and the states the last press reached. */
+  readonly cost: { draws: number; reached: number }
 }
 
 /** Every event and frame, oldest first, as they happen (for `TestSession`). */
@@ -158,7 +160,11 @@ export interface Log {
 
 const draw = <M, E>(live: Live<M, E>, model: M, look: Look.Look, width: number | undefined, previous?: Scene.Scene) =>
   Diagram.draw(live.diagram)(model, { look, width, previous, layout: previous && sized(previous, live.sizes) }).pipe(
-    Effect.provideContext(live.services)
+    Effect.provideContext(live.services),
+    Effect.map((drawn) => {
+      live.cost.draws++
+      return drawn
+    })
   )
 
 const update = <M, E>(live: Live<M, E>, f: (s: State<M>) => State<M>) => SubscriptionRef.update(live.ref, f)
@@ -406,7 +412,10 @@ const begin = <M, E>(live: Live<M, E>, h: Held<M>, s: State<M>) =>
     h.scope = scope
     const options = { drag: live.options.drag, draw: { look: s.look, width: s.width } }
     const built = h.start === s.scene ? h.spec : undefined
-    const session = yield* Engine.start(live.diagram, s.model, s.scene, part.value, h.from, options, built).pipe(
+    const drew = () => {
+      live.cost.draws++
+    }
+    const session = yield* Engine.start(live.diagram, s.model, s.scene, part.value, h.from, options, built, drew).pipe(
       Scope.provide(scope),
       Effect.provideContext(live.services)
     )
@@ -505,6 +514,7 @@ const handle = <M, E>(live: Live<M, E>, input: Input) =>
           const pin = live.options.pin === true && part !== undefined && !was ? [part] : []
           return yield* update(live, (x) => ({ ...x, selection: pin }))
         }
+        live.cost.reached = Core.reach(spec).length
         live.held = {
           part,
           pointer: input.pointer,
@@ -559,6 +569,9 @@ export interface Viewed {
   /** One drawing per form range, for a board given no width (memoized per model and look). */
   readonly forms: () => ReadonlyArray<{ readonly from: number; readonly scene: Scene.Scene }>
   readonly moves: (part: string) => boolean
+  /** Whether a press pins any part (`Options.pin`). */
+  readonly pin: boolean
+  readonly cost: () => { readonly draws: number; readonly reached: number }
 }
 const viewed = /*#__PURE__*/ new WeakMap<object, Viewed>()
 /** The view's reading of a board `make` made. */
@@ -604,6 +617,7 @@ export const make = <M, E>(
       sizes: {},
       landed: [],
       moves: new WeakMap(),
+      cost: { draws: 0, reached: 0 },
       pending: 0,
       play: undefined,
       busy: false
@@ -676,7 +690,9 @@ export const make = <M, E>(
         }
         return forms[1]
       },
-      moves: (part) => movable(live, now(), part)
+      moves: (part) => movable(live, now(), part),
+      pin: options.pin === true,
+      cost: () => ({ ...live.cost })
     })
     return { board, idle }
   })

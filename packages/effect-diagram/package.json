@@ -795,6 +795,16 @@
       "types": "./dist/testing/index.d.ts",
       "default": "./dist/testing/index.js"
     },
+    "./ui": {
+      "@effect-diagram/source": "./src/ui/BoardView.ts",
+      "types": "./dist/ui/BoardView.d.ts",
+      "default": "./dist/ui/BoardView.js"
+    },
+    "./ui/testing": {
+      "@effect-diagram/source": "./src/ui/testing.ts",
+      "types": "./dist/ui/testing.d.ts",
+      "default": "./dist/ui/testing.js"
+    },
     "./internal/*": null
   },
   "files": [

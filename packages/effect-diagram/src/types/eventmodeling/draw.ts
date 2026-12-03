@@ -80,6 +80,25 @@ const resolve = (model: EventModeling) => {
   return { lanes, laneOf, arrows, later }
 }
 
+const fontsOf = (m: Diagram.Context["look"]["metrics"]) =>
+  ({ name: K.fontOf(m, "label", 600), small: K.fontOf(m, "caption"), lane: K.fontOf(m, "caption", 600) }) as const
+
+/** A frame's caption, name and data, each measured on one line, and its card's width across: its words', 6 to 12 em. */
+const texts = (
+  model: EventModeling,
+  f: EventModeling["frames"][number],
+  measure: ReturnType<typeof K.measurer>,
+  fonts: ReturnType<typeof fontsOf>
+) => {
+  const [{ ns, name }, data, em] = [split(f.entity), model.data ?? [], fonts.name.size]
+  const block = data.findIndex((d) => d.id === f.ref)
+  const said = data[block]?.value ?? f.data
+  const caption = `${f.id} · ${NAMES[f.kind]}${ns === undefined ? "" : ` · ${ns}`}`
+  const [c, n, d] = [measure(caption, fonts.small), measure(name, fonts.name), measure(said ?? "", fonts.small)]
+  const across = Math.min(12 * em, Math.max(6 * em, c.box.width, n.box.width, d.box.width))
+  return { name, block, said, caption, c, n, d, across }
+}
+
 /** Rails for runs [a, b] (a < b), each the first free since its last run ended; and how many. */
 const rails = (runs: ReadonlyArray<readonly [number, number]>) => {
   const [ends, of] = [new Array<number>(), new Array<number>(runs.length)]
@@ -98,7 +117,7 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, context) => {
   const [grid, marks, behind] = [m.space.grid, new Array<Scene.Mark>(), new Array<Scene.Mark>()]
   const problems: Array<Problem.Problem> = []
   const [px, py, gap, step] = [3 * grid, 2 * grid, { x: 4 * grid, y: 6 * grid }, 3 * grid]
-  const fonts = { name: K.fontOf(m, "label", 600), small: K.fontOf(m, "caption"), lane: K.fontOf(m, "caption", 600) }
+  const fonts = fontsOf(m)
   const [em, frames, data, measure] = [fonts.name.size, model.frames, model.data ?? [], K.measurer(context.measure)]
   const [title, top] = K.heading(measure, m, model.title, [margin, room], marks)
   const { lanes, laneOf, arrows, later } = resolve(model)
@@ -110,11 +129,8 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, context) => {
   const W = Math.max(6 * em, Math.min(2 * m.label.wrap * em, fits))
   // Wide: each card as wide as its words, from 6 to 12 em; narrow: all the room's.
   const shown = frames.map((f) => {
-    const [{ ns, name }, block] = [split(f.entity), data.findIndex((d) => d.id === f.ref)]
-    const said = data[block]?.value ?? f.data
-    const caption = `${f.id} · ${NAMES[f.kind]}${ns === undefined ? "" : ` · ${ns}`}`
-    const [c, n, d] = [measure(caption, fonts.small), measure(name, fonts.name), measure(said ?? "", fonts.small)]
-    const w = stacked ? W : Math.min(12 * em, Math.max(6 * em, c.box.width, n.box.width, d.box.width))
+    const { name, block, said, caption, c, n, d, across } = texts(model, f, measure, fonts)
+    const w = stacked ? W : across
     const again = (t: K.Measured, text: string) => (t.box.width <= w ? t : measure(text, t.font, w))
     const [cap, words, more] = [again(c, caption), again(n, name), said === undefined ? undefined : again(d, said)]
     const height = 2 * py + cap.box.height + grid + words.box.height + (more === undefined ? 0 : grid + more.box.height)
@@ -274,9 +290,55 @@ export const describe = (model: EventModeling): string => {
   }.`
 }
 
+/**
+ * What the wide form needs, before a card is wrapped or a note measured: the lanes' names and the cards across as the
+ * drawing solves them, the title, and the smallest text it draws. Unknown (0) under layout rules or a direction down
+ * the page.
+ */
+const wide = (model: EventModeling, context: Diagram.Context): Fit.Need => {
+  const [m, room, { rules = [], direction }] = [context.look.metrics, context.width, context.settings]
+  if (rules.length > 0 || direction === "TB") return { width: 0, smallestText: 0 }
+  const [margin, grid, measure, fonts] = [
+    room !== undefined && room < 600 ? m.space.margin.narrow : m.space.margin.wide,
+    m.space.grid,
+    K.measurer(context.measure),
+    fontsOf(m)
+  ]
+  const [title] = K.heading(measure, m, model.title, [margin, room], [])
+  const [{ lanes, laneOf }, keys] = [resolve(model), keysOf(model.frames, { key: "frames", id: "id" })]
+  const lw = Math.max(0, ...lanes.map((l) => measure(l.name, fonts.lane).box.width)) + 6 * grid
+  const items = [
+    ...lanes.map((_, k): Track.Item => ({
+      id: `lanes/${k}`,
+      x: { on: "lanes" },
+      y: { on: `lanes/${k}` },
+      width: lw,
+      height: 0
+    })),
+    ...model.frames.map((f, i): Track.Item => ({
+      id: `frames/${keys[i]}`,
+      x: { on: `frames/${keys[i]}` },
+      y: { on: `lanes/${laneOf[i] ?? 0}` },
+      width: texts(model, f, measure, fonts).across + 6 * grid,
+      height: 0
+    }))
+  ]
+  const x = ["lanes", ...model.frames.map((_, i) => `frames/${keys[i]}`)]
+  const tracks = { x, y: [...lanes.map((_, k) => `lanes/${k}`), "notes"], gap: { x: 4 * grid, y: 6 * grid } }
+  const { solved } = K.solve(tracks, items, [], { type: "eventmodeling" })
+  const sizes = [
+    ...(title?.box.lines.some((l) => l !== "") === true ? [title.font.size] : []),
+    ...(model.frames.length > 0 ? [fonts.small.size] : []),
+    ...(model.frames.some((f) => /[^\n]/.test(split(f.entity).name)) ? [fonts.name.size] : [])
+  ]
+  // As the scene rounds it.
+  const width = Math.ceil(Math.max(solved.width + 2 * grid, title?.box.width ?? 0) + 2 * margin)
+  return { width, smallestText: sizes.length === 0 ? 0 : Math.min(...sizes) }
+}
+
 /** Across, then down; neither has anything to tighten. */
 export const forms: ReadonlyArray<Fit.Form<EventModeling>> = [
-  { name: "wide", settings: () => ({ direction: "LR" }), tight: false },
+  { name: "wide", settings: () => ({ direction: "LR" }), tight: false, needs: wide },
   { name: "narrow", settings: () => ({ direction: "TB" }), tight: false }
 ]
 

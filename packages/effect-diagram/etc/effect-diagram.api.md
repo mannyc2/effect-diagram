@@ -1108,6 +1108,9 @@ const drawable_16: Diagram_2.Drawable<TreeView>;
 const drawable_17: Diagram_2.Drawable<UseCaseDiagram>;
 
 // @public
+const drawable_18: Diagram_2.Drawable<Swimlane>;
+
+// @public
 const drawable_2: Diagram_2.Drawable<Flowchart>;
 
 // @public (undocumented)
@@ -1163,6 +1166,9 @@ const drawing_16: Diagram_2.Drawing<TreeView>;
 
 // @public (undocumented)
 const drawing_17: Diagram_2.Drawing<UseCaseDiagram>;
+
+// @public (undocumented)
+const drawing_18: Diagram_2.Drawing<Swimlane>;
 
 // @public (undocumented)
 const drawing_2: Diagram_2.Drawing<Flowchart>;
@@ -1323,6 +1329,9 @@ const engines_15: ReadonlyArray<Layout_2.Engine>;
 
 // @public (undocumented)
 const engines_16: ReadonlyArray<Layout_2.Engine>;
+
+// @public
+const engines_17: ReadonlyArray<Layout_2.Engine>;
 
 // @public
 const engines_2: ReadonlyArray<Layout_2.Engine>;
@@ -3113,6 +3122,9 @@ const forms_16: ReadonlyArray<Fit_3.Form<TreeView>>;
 
 // @public
 const forms_17: ReadonlyArray<Fit_3.Form<UseCaseDiagram>>;
+
+// @public (undocumented)
+const forms_18: ReadonlyArray<Fit_3.Form<Swimlane>>;
 
 // @public (undocumented)
 const forms_2: ReadonlyArray<Fit_3.Form<Flowchart>>;
@@ -5082,6 +5094,9 @@ const grammar_16: Grammar_4.Grammar<TreeView>;
 
 // @public
 const grammar_17: Grammar_4.Grammar<UseCaseDiagram>;
+
+// @public
+const grammar_18: Grammar_4.Grammar<Swimlane>;
 
 declare namespace Grammar_2 {
     export {
@@ -9543,6 +9558,244 @@ const mermaid_18: Mermaid_3.Codec<{
     }[];
 }>;
 
+// @public (undocumented)
+const mermaid_19: Mermaid_3.Codec<{
+    readonly title?: string;
+    readonly description?: string;
+    readonly look?: Override;
+    readonly layout?: {
+        readonly engine?: string;
+        readonly direction?: "BT" | "LR" | "RL" | "TB";
+        readonly spacing?: {
+            readonly node?: number;
+            readonly rank?: number;
+        };
+        readonly routes?: "curved" | "orthogonal" | "straight";
+        readonly edgeLabels?: "beside" | "inline" | "notes";
+        readonly forms?: readonly string[];
+        readonly rules?: readonly ({
+            readonly _tag: "Distribute";
+            readonly targets: readonly string[] | {
+                readonly type?: string;
+                readonly collection?: string;
+                readonly role?: string;
+                readonly ids?: readonly string[];
+                readonly class?: string;
+                readonly where?: {
+                    readonly [x: string]: {
+                        readonly is: Json;
+                    } | {
+                        readonly in: readonly Json[];
+                    } | {
+                        readonly from?: number;
+                        readonly to?: number;
+                    };
+                };
+                readonly state?: string;
+            };
+            readonly axis: "x" | "y";
+        } | {
+            readonly _tag: "Gap";
+            readonly from: string;
+            readonly to: string;
+            readonly axis: "x" | "y";
+            readonly min: number;
+        } | {
+            readonly _tag: "Rank";
+            readonly targets: readonly string[] | {
+                readonly type?: string;
+                readonly collection?: string;
+                readonly role?: string;
+                readonly ids?: readonly string[];
+                readonly class?: string;
+                readonly where?: {
+                    readonly [x: string]: {
+                        readonly is: Json;
+                    } | {
+                        readonly in: readonly Json[];
+                    } | {
+                        readonly from?: number;
+                        readonly to?: number;
+                    };
+                };
+                readonly state?: string;
+            };
+            readonly rank: "first" | "last" | "same";
+        } | {
+            readonly _tag: "Align";
+            readonly targets: readonly string[] | {
+                readonly type?: string;
+                readonly collection?: string;
+                readonly role?: string;
+                readonly ids?: readonly string[];
+                readonly class?: string;
+                readonly where?: {
+                    readonly [x: string]: {
+                        readonly is: Json;
+                    } | {
+                        readonly in: readonly Json[];
+                    } | {
+                        readonly from?: number;
+                        readonly to?: number;
+                    };
+                };
+                readonly state?: string;
+            };
+            readonly axis: "x" | "y";
+            readonly at?: "center" | "end" | "start";
+        } | {
+            readonly _tag: "Group";
+            readonly group: string;
+            readonly direction?: "BT" | "LR" | "RL" | "TB";
+            readonly engine?: string;
+            readonly gap?: number;
+        } | {
+            readonly _tag: "Near";
+            readonly targets: readonly string[] | {
+                readonly type?: string;
+                readonly collection?: string;
+                readonly role?: string;
+                readonly ids?: readonly string[];
+                readonly class?: string;
+                readonly where?: {
+                    readonly [x: string]: {
+                        readonly is: Json;
+                    } | {
+                        readonly in: readonly Json[];
+                    } | {
+                        readonly from?: number;
+                        readonly to?: number;
+                    };
+                };
+                readonly state?: string;
+            };
+            readonly gap?: number;
+        } | {
+            readonly _tag: "Nudge";
+            readonly targets: readonly string[] | {
+                readonly type?: string;
+                readonly collection?: string;
+                readonly role?: string;
+                readonly ids?: readonly string[];
+                readonly class?: string;
+                readonly where?: {
+                    readonly [x: string]: {
+                        readonly is: Json;
+                    } | {
+                        readonly in: readonly Json[];
+                    } | {
+                        readonly from?: number;
+                        readonly to?: number;
+                    };
+                };
+                readonly state?: string;
+            };
+            readonly dx?: number;
+            readonly dy?: number;
+        } | {
+            readonly _tag: "Order";
+            readonly targets: readonly string[] | {
+                readonly type?: string;
+                readonly collection?: string;
+                readonly role?: string;
+                readonly ids?: readonly string[];
+                readonly class?: string;
+                readonly where?: {
+                    readonly [x: string]: {
+                        readonly is: Json;
+                    } | {
+                        readonly in: readonly Json[];
+                    } | {
+                        readonly from?: number;
+                        readonly to?: number;
+                    };
+                };
+                readonly state?: string;
+            };
+            readonly axis?: "across" | "flow";
+            readonly by?: string;
+        } | {
+            readonly _tag: "Pin";
+            readonly part: string;
+            readonly x?: number;
+            readonly y?: number;
+            readonly form?: string;
+        } | {
+            readonly _tag: "Port";
+            readonly lines: readonly string[] | {
+                readonly type?: string;
+                readonly collection?: string;
+                readonly role?: string;
+                readonly ids?: readonly string[];
+                readonly class?: string;
+                readonly where?: {
+                    readonly [x: string]: {
+                        readonly is: Json;
+                    } | {
+                        readonly in: readonly Json[];
+                    } | {
+                        readonly from?: number;
+                        readonly to?: number;
+                    };
+                };
+                readonly state?: string;
+            };
+            readonly end: "both" | "from" | "to";
+            readonly side: "after" | "before" | "bottom" | "end" | "left" | "right" | "start" | "top";
+            readonly order?: number;
+        } | {
+            readonly _tag: "Size";
+            readonly targets: readonly string[] | {
+                readonly type?: string;
+                readonly collection?: string;
+                readonly role?: string;
+                readonly ids?: readonly string[];
+                readonly class?: string;
+                readonly where?: {
+                    readonly [x: string]: {
+                        readonly is: Json;
+                    } | {
+                        readonly in: readonly Json[];
+                    } | {
+                        readonly from?: number;
+                        readonly to?: number;
+                    };
+                };
+                readonly state?: string;
+            };
+            readonly width?: number;
+            readonly height?: number;
+            readonly minWidth?: number;
+            readonly aspect?: number;
+        })[];
+    };
+    readonly nodes: readonly {
+        readonly id: string;
+        readonly label?: string;
+        readonly shape?: "bang" | "bolt" | "bow-rect" | "box" | "brace" | "brace-r" | "braces" | "browser" | "bucket" | "circle" | "cloud" | "console" | "cross-circ" | "curv-trap" | "cylinder" | "datastore" | "dbl-circ" | "delay" | "diamond" | "div-rect" | "doc" | "docs" | "f-circ" | "flag" | "flip-tri" | "folder" | "fork" | "fr-circ" | "h-cyl" | "hexagon" | "hourglass" | "lean-l" | "lin-cyl" | "lin-doc" | "lin-rect" | "notch-pent" | "notch-rect" | "note" | "odd" | "parallelogram" | "person" | "round" | "sl-rect" | "sm-circ" | "st-rect" | "stadium" | "subroutine" | "tag-doc" | "tag-rect" | "text" | "trap-b" | "trap-t" | "tri" | "win-pane";
+        readonly group?: string;
+        readonly class?: string;
+        readonly link?: string;
+    }[];
+    readonly edges: readonly {
+        readonly id?: string;
+        readonly from: string;
+        readonly to: string;
+        readonly label?: string;
+        readonly line?: "dotted" | "invisible" | "solid" | "thick";
+        readonly head?: "arrow" | "circle" | "cross" | "none";
+        readonly tail?: "arrow" | "circle" | "cross" | "none";
+        readonly length?: number;
+        readonly class?: string;
+    }[];
+    readonly groups?: readonly {
+        readonly id: string;
+        readonly label?: string;
+        readonly parent?: string;
+        readonly class?: string;
+    }[];
+}>;
+
 declare namespace Mermaid_2 {
     export {
         Codec,
@@ -13967,6 +14220,229 @@ const Model_17: Schema.Struct<{
         readonly length: Schema.optionalKey<Schema.Int>;
         readonly class: Schema.optionalKey<Schema.String>;
     }>>;
+}>;
+
+// @public (undocumented)
+const Model_18: Struct<    {
+readonly title: optionalKey<String_2>;
+readonly description: optionalKey<String_2>;
+readonly look: optionalKey<Codec_2<Override, unknown, never, never>>;
+readonly layout: optionalKey<Struct<    {
+readonly engine: optionalKey<String_2>;
+readonly direction: optionalKey<Literals<readonly ["TB", "BT", "LR", "RL"]>>;
+readonly spacing: optionalKey<Struct<    {
+readonly node: optionalKey<Finite>;
+readonly rank: optionalKey<Finite>;
+}>>;
+readonly routes: optionalKey<Literals<readonly ["curved", "orthogonal", "straight"]>>;
+readonly edgeLabels: optionalKey<Literals<readonly ["inline", "beside", "notes"]>>;
+readonly forms: optionalKey<$Array<String_2>>;
+readonly rules: optionalKey<$Array<TaggedUnion<    {
+readonly Align: TaggedStruct<"Align", {
+readonly targets: Union<readonly [$Array<String_2>, Struct<    {
+readonly type: optionalKey<String_2>;
+readonly collection: optionalKey<String_2>;
+readonly role: optionalKey<String_2>;
+readonly ids: optionalKey<$Array<String_2>>;
+readonly class: optionalKey<String_2>;
+readonly where: optionalKey<$Record<String_2, Union<readonly [Struct<    {
+readonly is: Codec_2<Json, Json, never, never>;
+}>, Struct<    {
+readonly in: $Array<Codec_2<Json, Json, never, never>>;
+}>, Struct<    {
+readonly from: optionalKey<Finite>;
+readonly to: optionalKey<Finite>;
+}>]>>>;
+readonly state: optionalKey<String_2>;
+}>]>;
+readonly axis: Literals<readonly ["x", "y"]>;
+readonly at: optionalKey<Literals<readonly ["start", "center", "end"]>>;
+}>;
+readonly Distribute: TaggedStruct<"Distribute", {
+readonly targets: Union<readonly [$Array<String_2>, Struct<    {
+readonly type: optionalKey<String_2>;
+readonly collection: optionalKey<String_2>;
+readonly role: optionalKey<String_2>;
+readonly ids: optionalKey<$Array<String_2>>;
+readonly class: optionalKey<String_2>;
+readonly where: optionalKey<$Record<String_2, Union<readonly [Struct<    {
+readonly is: Codec_2<Json, Json, never, never>;
+}>, Struct<    {
+readonly in: $Array<Codec_2<Json, Json, never, never>>;
+}>, Struct<    {
+readonly from: optionalKey<Finite>;
+readonly to: optionalKey<Finite>;
+}>]>>>;
+readonly state: optionalKey<String_2>;
+}>]>;
+readonly axis: Literals<readonly ["x", "y"]>;
+}>;
+readonly Gap: TaggedStruct<"Gap", {
+readonly from: String_2;
+readonly to: String_2;
+readonly axis: Literals<readonly ["x", "y"]>;
+readonly min: Finite;
+}>;
+readonly Group: TaggedStruct<"Group", {
+readonly group: String_2;
+readonly direction: optionalKey<Literals<readonly ["TB", "BT", "LR", "RL"]>>;
+readonly engine: optionalKey<String_2>;
+readonly gap: optionalKey<Finite>;
+}>;
+readonly Near: TaggedStruct<"Near", {
+readonly targets: Union<readonly [$Array<String_2>, Struct<    {
+readonly type: optionalKey<String_2>;
+readonly collection: optionalKey<String_2>;
+readonly role: optionalKey<String_2>;
+readonly ids: optionalKey<$Array<String_2>>;
+readonly class: optionalKey<String_2>;
+readonly where: optionalKey<$Record<String_2, Union<readonly [Struct<    {
+readonly is: Codec_2<Json, Json, never, never>;
+}>, Struct<    {
+readonly in: $Array<Codec_2<Json, Json, never, never>>;
+}>, Struct<    {
+readonly from: optionalKey<Finite>;
+readonly to: optionalKey<Finite>;
+}>]>>>;
+readonly state: optionalKey<String_2>;
+}>]>;
+readonly gap: optionalKey<Finite>;
+}>;
+readonly Nudge: TaggedStruct<"Nudge", {
+readonly targets: Union<readonly [$Array<String_2>, Struct<    {
+readonly type: optionalKey<String_2>;
+readonly collection: optionalKey<String_2>;
+readonly role: optionalKey<String_2>;
+readonly ids: optionalKey<$Array<String_2>>;
+readonly class: optionalKey<String_2>;
+readonly where: optionalKey<$Record<String_2, Union<readonly [Struct<    {
+readonly is: Codec_2<Json, Json, never, never>;
+}>, Struct<    {
+readonly in: $Array<Codec_2<Json, Json, never, never>>;
+}>, Struct<    {
+readonly from: optionalKey<Finite>;
+readonly to: optionalKey<Finite>;
+}>]>>>;
+readonly state: optionalKey<String_2>;
+}>]>;
+readonly dx: optionalKey<Finite>;
+readonly dy: optionalKey<Finite>;
+}>;
+readonly Order: TaggedStruct<"Order", {
+readonly targets: Union<readonly [$Array<String_2>, Struct<    {
+readonly type: optionalKey<String_2>;
+readonly collection: optionalKey<String_2>;
+readonly role: optionalKey<String_2>;
+readonly ids: optionalKey<$Array<String_2>>;
+readonly class: optionalKey<String_2>;
+readonly where: optionalKey<$Record<String_2, Union<readonly [Struct<    {
+readonly is: Codec_2<Json, Json, never, never>;
+}>, Struct<    {
+readonly in: $Array<Codec_2<Json, Json, never, never>>;
+}>, Struct<    {
+readonly from: optionalKey<Finite>;
+readonly to: optionalKey<Finite>;
+}>]>>>;
+readonly state: optionalKey<String_2>;
+}>]>;
+readonly axis: optionalKey<Literals<readonly ["flow", "across"]>>;
+readonly by: optionalKey<String_2>;
+}>;
+readonly Pin: TaggedStruct<"Pin", {
+readonly part: String_2;
+readonly x: optionalKey<Finite>;
+readonly y: optionalKey<Finite>;
+readonly form: optionalKey<String_2>;
+}>;
+readonly Port: TaggedStruct<"Port", {
+readonly lines: Union<readonly [$Array<String_2>, Struct<    {
+readonly type: optionalKey<String_2>;
+readonly collection: optionalKey<String_2>;
+readonly role: optionalKey<String_2>;
+readonly ids: optionalKey<$Array<String_2>>;
+readonly class: optionalKey<String_2>;
+readonly where: optionalKey<$Record<String_2, Union<readonly [Struct<    {
+readonly is: Codec_2<Json, Json, never, never>;
+}>, Struct<    {
+readonly in: $Array<Codec_2<Json, Json, never, never>>;
+}>, Struct<    {
+readonly from: optionalKey<Finite>;
+readonly to: optionalKey<Finite>;
+}>]>>>;
+readonly state: optionalKey<String_2>;
+}>]>;
+readonly end: Literals<readonly ["from", "to", "both"]>;
+readonly side: Literals<readonly ["before", "after", "start", "end", "top", "right", "bottom", "left"]>;
+readonly order: optionalKey<Finite>;
+}>;
+readonly Rank: TaggedStruct<"Rank", {
+readonly targets: Union<readonly [$Array<String_2>, Struct<    {
+readonly type: optionalKey<String_2>;
+readonly collection: optionalKey<String_2>;
+readonly role: optionalKey<String_2>;
+readonly ids: optionalKey<$Array<String_2>>;
+readonly class: optionalKey<String_2>;
+readonly where: optionalKey<$Record<String_2, Union<readonly [Struct<    {
+readonly is: Codec_2<Json, Json, never, never>;
+}>, Struct<    {
+readonly in: $Array<Codec_2<Json, Json, never, never>>;
+}>, Struct<    {
+readonly from: optionalKey<Finite>;
+readonly to: optionalKey<Finite>;
+}>]>>>;
+readonly state: optionalKey<String_2>;
+}>]>;
+readonly rank: Literals<readonly ["same", "first", "last"]>;
+}>;
+readonly Size: TaggedStruct<"Size", {
+readonly targets: Union<readonly [$Array<String_2>, Struct<    {
+readonly type: optionalKey<String_2>;
+readonly collection: optionalKey<String_2>;
+readonly role: optionalKey<String_2>;
+readonly ids: optionalKey<$Array<String_2>>;
+readonly class: optionalKey<String_2>;
+readonly where: optionalKey<$Record<String_2, Union<readonly [Struct<    {
+readonly is: Codec_2<Json, Json, never, never>;
+}>, Struct<    {
+readonly in: $Array<Codec_2<Json, Json, never, never>>;
+}>, Struct<    {
+readonly from: optionalKey<Finite>;
+readonly to: optionalKey<Finite>;
+}>]>>>;
+readonly state: optionalKey<String_2>;
+}>]>;
+readonly width: optionalKey<Finite>;
+readonly height: optionalKey<Finite>;
+readonly minWidth: optionalKey<Finite>;
+readonly aspect: optionalKey<Finite>;
+}>;
+}>>>;
+}>>;
+readonly nodes: $Array<Struct<    {
+readonly id: String_2;
+readonly label: optionalKey<String_2>;
+readonly shape: optionalKey<Literals<readonly ["box", "round", "stadium", "diamond", "hexagon", "circle", "cylinder", "parallelogram", "subroutine", "note", "odd", "lean-l", "trap-b", "trap-t", "dbl-circ", "text", "notch-rect", "lin-rect", "sm-circ", "fr-circ", "fork", "hourglass", "brace", "brace-r", "braces", "bolt", "doc", "delay", "h-cyl", "lin-cyl", "curv-trap", "div-rect", "tri", "win-pane", "f-circ", "lin-doc", "notch-pent", "flip-tri", "sl-rect", "docs", "st-rect", "flag", "bow-rect", "cross-circ", "tag-doc", "tag-rect", "datastore", "folder", "bucket", "console", "browser", "person", "bang", "cloud"]>>;
+readonly group: optionalKey<String_2>;
+readonly class: optionalKey<String_2>;
+readonly link: optionalKey<String_2>;
+}>>;
+readonly edges: $Array<Struct<    {
+readonly id: optionalKey<String_2>;
+readonly from: String_2;
+readonly to: String_2;
+readonly label: optionalKey<String_2>;
+readonly line: optionalKey<Literals<readonly ["solid", "dotted", "thick", "invisible"]>>;
+readonly head: optionalKey<Literals<readonly ["arrow", "none", "circle", "cross"]>>;
+readonly tail: optionalKey<Literals<readonly ["arrow", "none", "circle", "cross"]>>;
+readonly length: optionalKey<Int>;
+readonly class: optionalKey<String_2>;
+}>>;
+readonly groups: optionalKey<$Array<Struct<    {
+readonly id: String_2;
+readonly label: optionalKey<String_2>;
+readonly parent: optionalKey<String_2>;
+readonly class: optionalKey<String_2>;
+}>>>;
 }>;
 
 // @public (undocumented)
@@ -19091,6 +19567,467 @@ interface Swatch {
     readonly light: string;
 }
 
+// @public (undocumented)
+type Swimlane = typeof Model_18.Type;
+
+// @public (undocumented)
+const Swimlane_2: Struct<    {
+readonly title: optionalKey<String_2>;
+readonly description: optionalKey<String_2>;
+readonly look: optionalKey<Codec_2<Override, unknown, never, never>>;
+readonly layout: optionalKey<Struct<    {
+readonly engine: optionalKey<String_2>;
+readonly direction: optionalKey<Literals<readonly ["TB", "BT", "LR", "RL"]>>;
+readonly spacing: optionalKey<Struct<    {
+readonly node: optionalKey<Finite>;
+readonly rank: optionalKey<Finite>;
+}>>;
+readonly routes: optionalKey<Literals<readonly ["curved", "orthogonal", "straight"]>>;
+readonly edgeLabels: optionalKey<Literals<readonly ["inline", "beside", "notes"]>>;
+readonly forms: optionalKey<$Array<String_2>>;
+readonly rules: optionalKey<$Array<TaggedUnion<    {
+readonly Align: TaggedStruct<"Align", {
+readonly targets: Union<readonly [$Array<String_2>, Struct<    {
+readonly type: optionalKey<String_2>;
+readonly collection: optionalKey<String_2>;
+readonly role: optionalKey<String_2>;
+readonly ids: optionalKey<$Array<String_2>>;
+readonly class: optionalKey<String_2>;
+readonly where: optionalKey<$Record<String_2, Union<readonly [Struct<    {
+readonly is: Codec_2<Json, Json, never, never>;
+}>, Struct<    {
+readonly in: $Array<Codec_2<Json, Json, never, never>>;
+}>, Struct<    {
+readonly from: optionalKey<Finite>;
+readonly to: optionalKey<Finite>;
+}>]>>>;
+readonly state: optionalKey<String_2>;
+}>]>;
+readonly axis: Literals<readonly ["x", "y"]>;
+readonly at: optionalKey<Literals<readonly ["start", "center", "end"]>>;
+}>;
+readonly Distribute: TaggedStruct<"Distribute", {
+readonly targets: Union<readonly [$Array<String_2>, Struct<    {
+readonly type: optionalKey<String_2>;
+readonly collection: optionalKey<String_2>;
+readonly role: optionalKey<String_2>;
+readonly ids: optionalKey<$Array<String_2>>;
+readonly class: optionalKey<String_2>;
+readonly where: optionalKey<$Record<String_2, Union<readonly [Struct<    {
+readonly is: Codec_2<Json, Json, never, never>;
+}>, Struct<    {
+readonly in: $Array<Codec_2<Json, Json, never, never>>;
+}>, Struct<    {
+readonly from: optionalKey<Finite>;
+readonly to: optionalKey<Finite>;
+}>]>>>;
+readonly state: optionalKey<String_2>;
+}>]>;
+readonly axis: Literals<readonly ["x", "y"]>;
+}>;
+readonly Gap: TaggedStruct<"Gap", {
+readonly from: String_2;
+readonly to: String_2;
+readonly axis: Literals<readonly ["x", "y"]>;
+readonly min: Finite;
+}>;
+readonly Group: TaggedStruct<"Group", {
+readonly group: String_2;
+readonly direction: optionalKey<Literals<readonly ["TB", "BT", "LR", "RL"]>>;
+readonly engine: optionalKey<String_2>;
+readonly gap: optionalKey<Finite>;
+}>;
+readonly Near: TaggedStruct<"Near", {
+readonly targets: Union<readonly [$Array<String_2>, Struct<    {
+readonly type: optionalKey<String_2>;
+readonly collection: optionalKey<String_2>;
+readonly role: optionalKey<String_2>;
+readonly ids: optionalKey<$Array<String_2>>;
+readonly class: optionalKey<String_2>;
+readonly where: optionalKey<$Record<String_2, Union<readonly [Struct<    {
+readonly is: Codec_2<Json, Json, never, never>;
+}>, Struct<    {
+readonly in: $Array<Codec_2<Json, Json, never, never>>;
+}>, Struct<    {
+readonly from: optionalKey<Finite>;
+readonly to: optionalKey<Finite>;
+}>]>>>;
+readonly state: optionalKey<String_2>;
+}>]>;
+readonly gap: optionalKey<Finite>;
+}>;
+readonly Nudge: TaggedStruct<"Nudge", {
+readonly targets: Union<readonly [$Array<String_2>, Struct<    {
+readonly type: optionalKey<String_2>;
+readonly collection: optionalKey<String_2>;
+readonly role: optionalKey<String_2>;
+readonly ids: optionalKey<$Array<String_2>>;
+readonly class: optionalKey<String_2>;
+readonly where: optionalKey<$Record<String_2, Union<readonly [Struct<    {
+readonly is: Codec_2<Json, Json, never, never>;
+}>, Struct<    {
+readonly in: $Array<Codec_2<Json, Json, never, never>>;
+}>, Struct<    {
+readonly from: optionalKey<Finite>;
+readonly to: optionalKey<Finite>;
+}>]>>>;
+readonly state: optionalKey<String_2>;
+}>]>;
+readonly dx: optionalKey<Finite>;
+readonly dy: optionalKey<Finite>;
+}>;
+readonly Order: TaggedStruct<"Order", {
+readonly targets: Union<readonly [$Array<String_2>, Struct<    {
+readonly type: optionalKey<String_2>;
+readonly collection: optionalKey<String_2>;
+readonly role: optionalKey<String_2>;
+readonly ids: optionalKey<$Array<String_2>>;
+readonly class: optionalKey<String_2>;
+readonly where: optionalKey<$Record<String_2, Union<readonly [Struct<    {
+readonly is: Codec_2<Json, Json, never, never>;
+}>, Struct<    {
+readonly in: $Array<Codec_2<Json, Json, never, never>>;
+}>, Struct<    {
+readonly from: optionalKey<Finite>;
+readonly to: optionalKey<Finite>;
+}>]>>>;
+readonly state: optionalKey<String_2>;
+}>]>;
+readonly axis: optionalKey<Literals<readonly ["flow", "across"]>>;
+readonly by: optionalKey<String_2>;
+}>;
+readonly Pin: TaggedStruct<"Pin", {
+readonly part: String_2;
+readonly x: optionalKey<Finite>;
+readonly y: optionalKey<Finite>;
+readonly form: optionalKey<String_2>;
+}>;
+readonly Port: TaggedStruct<"Port", {
+readonly lines: Union<readonly [$Array<String_2>, Struct<    {
+readonly type: optionalKey<String_2>;
+readonly collection: optionalKey<String_2>;
+readonly role: optionalKey<String_2>;
+readonly ids: optionalKey<$Array<String_2>>;
+readonly class: optionalKey<String_2>;
+readonly where: optionalKey<$Record<String_2, Union<readonly [Struct<    {
+readonly is: Codec_2<Json, Json, never, never>;
+}>, Struct<    {
+readonly in: $Array<Codec_2<Json, Json, never, never>>;
+}>, Struct<    {
+readonly from: optionalKey<Finite>;
+readonly to: optionalKey<Finite>;
+}>]>>>;
+readonly state: optionalKey<String_2>;
+}>]>;
+readonly end: Literals<readonly ["from", "to", "both"]>;
+readonly side: Literals<readonly ["before", "after", "start", "end", "top", "right", "bottom", "left"]>;
+readonly order: optionalKey<Finite>;
+}>;
+readonly Rank: TaggedStruct<"Rank", {
+readonly targets: Union<readonly [$Array<String_2>, Struct<    {
+readonly type: optionalKey<String_2>;
+readonly collection: optionalKey<String_2>;
+readonly role: optionalKey<String_2>;
+readonly ids: optionalKey<$Array<String_2>>;
+readonly class: optionalKey<String_2>;
+readonly where: optionalKey<$Record<String_2, Union<readonly [Struct<    {
+readonly is: Codec_2<Json, Json, never, never>;
+}>, Struct<    {
+readonly in: $Array<Codec_2<Json, Json, never, never>>;
+}>, Struct<    {
+readonly from: optionalKey<Finite>;
+readonly to: optionalKey<Finite>;
+}>]>>>;
+readonly state: optionalKey<String_2>;
+}>]>;
+readonly rank: Literals<readonly ["same", "first", "last"]>;
+}>;
+readonly Size: TaggedStruct<"Size", {
+readonly targets: Union<readonly [$Array<String_2>, Struct<    {
+readonly type: optionalKey<String_2>;
+readonly collection: optionalKey<String_2>;
+readonly role: optionalKey<String_2>;
+readonly ids: optionalKey<$Array<String_2>>;
+readonly class: optionalKey<String_2>;
+readonly where: optionalKey<$Record<String_2, Union<readonly [Struct<    {
+readonly is: Codec_2<Json, Json, never, never>;
+}>, Struct<    {
+readonly in: $Array<Codec_2<Json, Json, never, never>>;
+}>, Struct<    {
+readonly from: optionalKey<Finite>;
+readonly to: optionalKey<Finite>;
+}>]>>>;
+readonly state: optionalKey<String_2>;
+}>]>;
+readonly width: optionalKey<Finite>;
+readonly height: optionalKey<Finite>;
+readonly minWidth: optionalKey<Finite>;
+readonly aspect: optionalKey<Finite>;
+}>;
+}>>>;
+}>>;
+readonly nodes: $Array<Struct<    {
+readonly id: String_2;
+readonly label: optionalKey<String_2>;
+readonly shape: optionalKey<Literals<readonly ["box", "round", "stadium", "diamond", "hexagon", "circle", "cylinder", "parallelogram", "subroutine", "note", "odd", "lean-l", "trap-b", "trap-t", "dbl-circ", "text", "notch-rect", "lin-rect", "sm-circ", "fr-circ", "fork", "hourglass", "brace", "brace-r", "braces", "bolt", "doc", "delay", "h-cyl", "lin-cyl", "curv-trap", "div-rect", "tri", "win-pane", "f-circ", "lin-doc", "notch-pent", "flip-tri", "sl-rect", "docs", "st-rect", "flag", "bow-rect", "cross-circ", "tag-doc", "tag-rect", "datastore", "folder", "bucket", "console", "browser", "person", "bang", "cloud"]>>;
+readonly group: optionalKey<String_2>;
+readonly class: optionalKey<String_2>;
+readonly link: optionalKey<String_2>;
+}>>;
+readonly edges: $Array<Struct<    {
+readonly id: optionalKey<String_2>;
+readonly from: String_2;
+readonly to: String_2;
+readonly label: optionalKey<String_2>;
+readonly line: optionalKey<Literals<readonly ["solid", "dotted", "thick", "invisible"]>>;
+readonly head: optionalKey<Literals<readonly ["arrow", "none", "circle", "cross"]>>;
+readonly tail: optionalKey<Literals<readonly ["arrow", "none", "circle", "cross"]>>;
+readonly length: optionalKey<Int>;
+readonly class: optionalKey<String_2>;
+}>>;
+readonly groups: optionalKey<$Array<Struct<    {
+readonly id: String_2;
+readonly label: optionalKey<String_2>;
+readonly parent: optionalKey<String_2>;
+readonly class: optionalKey<String_2>;
+}>>>;
+}> & Diagram_2.Members<{
+    readonly title?: string;
+    readonly description?: string;
+    readonly look?: Override;
+    readonly layout?: {
+        readonly engine?: string;
+        readonly direction?: "BT" | "LR" | "RL" | "TB";
+        readonly spacing?: {
+            readonly node?: number;
+            readonly rank?: number;
+        };
+        readonly routes?: "curved" | "orthogonal" | "straight";
+        readonly edgeLabels?: "beside" | "inline" | "notes";
+        readonly forms?: readonly string[];
+        readonly rules?: readonly ({
+            readonly _tag: "Distribute";
+            readonly targets: readonly string[] | {
+                readonly type?: string;
+                readonly collection?: string;
+                readonly role?: string;
+                readonly ids?: readonly string[];
+                readonly class?: string;
+                readonly where?: {
+                    readonly [x: string]: {
+                        readonly is: Json;
+                    } | {
+                        readonly in: readonly Json[];
+                    } | {
+                        readonly from?: number;
+                        readonly to?: number;
+                    };
+                };
+                readonly state?: string;
+            };
+            readonly axis: "x" | "y";
+        } | {
+            readonly _tag: "Gap";
+            readonly from: string;
+            readonly to: string;
+            readonly axis: "x" | "y";
+            readonly min: number;
+        } | {
+            readonly _tag: "Rank";
+            readonly targets: readonly string[] | {
+                readonly type?: string;
+                readonly collection?: string;
+                readonly role?: string;
+                readonly ids?: readonly string[];
+                readonly class?: string;
+                readonly where?: {
+                    readonly [x: string]: {
+                        readonly is: Json;
+                    } | {
+                        readonly in: readonly Json[];
+                    } | {
+                        readonly from?: number;
+                        readonly to?: number;
+                    };
+                };
+                readonly state?: string;
+            };
+            readonly rank: "first" | "last" | "same";
+        } | {
+            readonly _tag: "Align";
+            readonly targets: readonly string[] | {
+                readonly type?: string;
+                readonly collection?: string;
+                readonly role?: string;
+                readonly ids?: readonly string[];
+                readonly class?: string;
+                readonly where?: {
+                    readonly [x: string]: {
+                        readonly is: Json;
+                    } | {
+                        readonly in: readonly Json[];
+                    } | {
+                        readonly from?: number;
+                        readonly to?: number;
+                    };
+                };
+                readonly state?: string;
+            };
+            readonly axis: "x" | "y";
+            readonly at?: "center" | "end" | "start";
+        } | {
+            readonly _tag: "Group";
+            readonly group: string;
+            readonly direction?: "BT" | "LR" | "RL" | "TB";
+            readonly engine?: string;
+            readonly gap?: number;
+        } | {
+            readonly _tag: "Near";
+            readonly targets: readonly string[] | {
+                readonly type?: string;
+                readonly collection?: string;
+                readonly role?: string;
+                readonly ids?: readonly string[];
+                readonly class?: string;
+                readonly where?: {
+                    readonly [x: string]: {
+                        readonly is: Json;
+                    } | {
+                        readonly in: readonly Json[];
+                    } | {
+                        readonly from?: number;
+                        readonly to?: number;
+                    };
+                };
+                readonly state?: string;
+            };
+            readonly gap?: number;
+        } | {
+            readonly _tag: "Nudge";
+            readonly targets: readonly string[] | {
+                readonly type?: string;
+                readonly collection?: string;
+                readonly role?: string;
+                readonly ids?: readonly string[];
+                readonly class?: string;
+                readonly where?: {
+                    readonly [x: string]: {
+                        readonly is: Json;
+                    } | {
+                        readonly in: readonly Json[];
+                    } | {
+                        readonly from?: number;
+                        readonly to?: number;
+                    };
+                };
+                readonly state?: string;
+            };
+            readonly dx?: number;
+            readonly dy?: number;
+        } | {
+            readonly _tag: "Order";
+            readonly targets: readonly string[] | {
+                readonly type?: string;
+                readonly collection?: string;
+                readonly role?: string;
+                readonly ids?: readonly string[];
+                readonly class?: string;
+                readonly where?: {
+                    readonly [x: string]: {
+                        readonly is: Json;
+                    } | {
+                        readonly in: readonly Json[];
+                    } | {
+                        readonly from?: number;
+                        readonly to?: number;
+                    };
+                };
+                readonly state?: string;
+            };
+            readonly axis?: "across" | "flow";
+            readonly by?: string;
+        } | {
+            readonly _tag: "Pin";
+            readonly part: string;
+            readonly x?: number;
+            readonly y?: number;
+            readonly form?: string;
+        } | {
+            readonly _tag: "Port";
+            readonly lines: readonly string[] | {
+                readonly type?: string;
+                readonly collection?: string;
+                readonly role?: string;
+                readonly ids?: readonly string[];
+                readonly class?: string;
+                readonly where?: {
+                    readonly [x: string]: {
+                        readonly is: Json;
+                    } | {
+                        readonly in: readonly Json[];
+                    } | {
+                        readonly from?: number;
+                        readonly to?: number;
+                    };
+                };
+                readonly state?: string;
+            };
+            readonly end: "both" | "from" | "to";
+            readonly side: "after" | "before" | "bottom" | "end" | "left" | "right" | "start" | "top";
+            readonly order?: number;
+        } | {
+            readonly _tag: "Size";
+            readonly targets: readonly string[] | {
+                readonly type?: string;
+                readonly collection?: string;
+                readonly role?: string;
+                readonly ids?: readonly string[];
+                readonly class?: string;
+                readonly where?: {
+                    readonly [x: string]: {
+                        readonly is: Json;
+                    } | {
+                        readonly in: readonly Json[];
+                    } | {
+                        readonly from?: number;
+                        readonly to?: number;
+                    };
+                };
+                readonly state?: string;
+            };
+            readonly width?: number;
+            readonly height?: number;
+            readonly minWidth?: number;
+            readonly aspect?: number;
+        })[];
+    };
+    readonly nodes: readonly {
+        readonly id: string;
+        readonly label?: string;
+        readonly shape?: "bang" | "bolt" | "bow-rect" | "box" | "brace" | "brace-r" | "braces" | "browser" | "bucket" | "circle" | "cloud" | "console" | "cross-circ" | "curv-trap" | "cylinder" | "datastore" | "dbl-circ" | "delay" | "diamond" | "div-rect" | "doc" | "docs" | "f-circ" | "flag" | "flip-tri" | "folder" | "fork" | "fr-circ" | "h-cyl" | "hexagon" | "hourglass" | "lean-l" | "lin-cyl" | "lin-doc" | "lin-rect" | "notch-pent" | "notch-rect" | "note" | "odd" | "parallelogram" | "person" | "round" | "sl-rect" | "sm-circ" | "st-rect" | "stadium" | "subroutine" | "tag-doc" | "tag-rect" | "text" | "trap-b" | "trap-t" | "tri" | "win-pane";
+        readonly group?: string;
+        readonly class?: string;
+        readonly link?: string;
+    }[];
+    readonly edges: readonly {
+        readonly id?: string;
+        readonly from: string;
+        readonly to: string;
+        readonly label?: string;
+        readonly line?: "dotted" | "invisible" | "solid" | "thick";
+        readonly head?: "arrow" | "circle" | "cross" | "none";
+        readonly tail?: "arrow" | "circle" | "cross" | "none";
+        readonly length?: number;
+        readonly class?: string;
+    }[];
+    readonly groups?: readonly {
+        readonly id: string;
+        readonly label?: string;
+        readonly parent?: string;
+        readonly class?: string;
+    }[];
+}>;
+
 // @public
 interface Table {
     readonly advance: (codePoint: number, weight?: number) => number;
@@ -21211,6 +22148,45 @@ declare namespace types_state_model {
         Note_3 as Note,
         Model_4 as Model,
         StateDiagram
+    }
+}
+
+declare namespace types_swimlane {
+    export {
+        Edge,
+        Group,
+        Model_18 as Model,
+        Node_2 as Node,
+        Shape,
+        Swimlane as Model_,
+        Swimlane_2 as Swimlane
+    }
+}
+
+declare namespace types_swimlane_draw {
+    export {
+        drawing_18 as drawing,
+        forms_18 as forms,
+        engines_17 as engines,
+        drawable_18 as drawable
+    }
+}
+
+declare namespace types_swimlane_mermaid {
+    export {
+        grammar_18 as grammar,
+        mermaid_19 as mermaid
+    }
+}
+
+declare namespace types_swimlane_model {
+    export {
+        Edge,
+        Group,
+        Node_2 as Node,
+        Shape,
+        Model_18 as Model,
+        Swimlane
     }
 }
 

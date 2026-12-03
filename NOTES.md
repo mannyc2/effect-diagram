@@ -794,6 +794,38 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   60 B to each graph type's /draw; the barrel is unchanged (85,016).
 - typeDraw through the probe (fixture usecase-docs.json#2, load 7.1-7.2): 0.521 ms (gate 0.66).
 
+### swimlane
+
+- Four modules: model.ts 4, draw.ts 97, index.ts 23, mermaid.ts 17: 141 of the type's 150. The model is flowchart's
+  under the identifier `Swimlane`: its top-level groups are the lanes (`groups`, a node's `group`), a group inside a
+  lane is a group in it, and a node in no group sits in a band of its own after the lanes. Today's names them `lanes`
+  and a node's `lane`; keeping those names would take a reader of its own, about a hundred lines more (for the lead).
+- Reader: flowchart's grammar under the `swimlane-beta` header (its first pattern, and the first row it writes, take
+  the word), so it reads, keeps and reports what flowchart's does.
+- Drawing: flowchart's under its own name (`drawingOf("swimlane")`, 373cf8ae), with lanes from its engines: layered,
+  grid and manual each run with lanes. The engine places the flow with the lanes taken out; each lane's parts then
+  move across into its band, in the groups' order 8 px apart, keeping their places along the flow and among
+  themselves, and the titles take the start of the flow (a column left of rows, a row above columns). The engine
+  then runs again with every node pinned where its lane put it and an `Order` across, so it routes the lines and
+  places their labels between the nodes' final places. Routing again with the straight router instead
+  (internal/place.ts `routeAll`) drew lines through boxes (#10's back edge across "Review request"). A line to a lane
+  goes to its first node. No kit change.
+- Parity, `bun $S/parity.ts swimlane swimlane`: read 13 of 13, read back equal 13, parts equal to today's 13 (the map
+  compares today's `lanes` and `lane` with `groups` and `group`, a lane with no title labelled by its id).
+- Width, `bun $S/draw-all.ts swimlane swimlane <out> 390,768,1440`: 39 drawings; seven wider than their room, all at
+  390, whose author holds the direction (`LR`, #10 `TB`): #0 and #1 161 px over, #2 512, #8 466, #9 601, #10 127 and
+  #12 366, at scale 0.86 in the narrow form, reported `form-changed` and `scrolls`; today's draws them 750, 750,
+  1,377, 1,181, 1,595, 640 and 1,016 px wide with no warning. `form-changed` also at #4 to #7 and #11 at 390 (the
+  tall form turned, the lanes as columns) and at #2, #8, #9 (turned) and #12 (narrow) at 768.
+- r11's audit (`bun bench/audit/audit.ts --out <dir> --corpus swimlane`, load 4.5-5.0): 13 drawings, 0 errors, clean
+  at 768 and 1440 and 7 wider at 390 (the scrolls above); 0 contrast under 4.5 and 0 lines under 3 in every scheme;
+  0 overflow or overlap in four faces; Geist 0 overflow, overlap or clipping.
+- Laws pass (fitSound told that an invisible line draws nothing, as flowchart's test tells it); the corpus law
+  holds on 13.
+- Bytes (`bun bench/gates/bytes.ts`, load 5.1): index 35,962 of 39,600, /draw 31,999 of 35,200, /mermaid 50,321 of
+  52,700 (the family's ceiling, under the measurement plus 10%), /model 3,150 of 3,500.
+- typeDraw through the probe (fixture swimlane-docs.json#1, load 4.6): 0.444 ms (gate 0.66).
+
 ## Step 8c: Order
 
 - The order kit, internal/order.ts (217 code lines): fonts from the type scale, mark builders, straight runs and

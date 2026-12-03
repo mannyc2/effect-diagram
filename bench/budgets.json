@@ -1371,15 +1371,35 @@
    },
    "./types/swimlane": {
     "file": "src/types/swimlane/index.ts",
-    "budget": 60500,
+    "budget": 39600,
     "kind": "estimated",
+    "measured": 35962,
+    "measuredAt": "step 8a, bun bench/gates/bytes.ts at 373cf8ae: the lower of the ceiling (60,500) and 35,962 plus 10% is 39,600",
     "basis": "family graphs: the largest spiked index entry among flowchart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/swimlane/draw": {
     "file": "src/types/swimlane/draw.ts",
-    "budget": 48200,
+    "budget": 35200,
     "kind": "estimated",
+    "measured": 31999,
+    "measuredAt": "step 8a, bun bench/gates/bytes.ts at 373cf8ae: the lower of the ceiling (48,200) and 31,999 plus 10% is 35,200",
     "basis": "family graphs: the largest spiked /draw entry among flowchart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/swimlane/mermaid": {
+    "file": "src/types/swimlane/mermaid.ts",
+    "budget": 52700,
+    "kind": "estimated",
+    "measured": 50321,
+    "measuredAt": "step 8a, bun bench/gates/bytes.ts at 373cf8ae: the lower of the ceiling (52,700) and 50,321 plus 10% is the ceiling",
+    "basis": "family graphs: the largest spiked /mermaid entry among flowchart, gantt, pie, sequence, xychart, plus 10% (the grid family's row); a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/swimlane/model": {
+    "file": "src/types/swimlane/model.ts",
+    "budget": 3500,
+    "kind": "estimated",
+    "measured": 3150,
+    "measuredAt": "step 8a, bun bench/gates/bytes.ts at 373cf8ae: the lower of the ceiling (18,500) and 3,150 plus 10% is 3,500",
+    "basis": "family graphs: the largest spiked /model entry among flowchart, gantt, pie, sequence, xychart, plus 10% (the grid family's row); a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/timeline": {
     "file": "src/types/timeline/index.ts",

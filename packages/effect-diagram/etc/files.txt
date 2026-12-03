@@ -208,6 +208,14 @@ dist/types/state/mermaid.d.ts
 dist/types/state/mermaid.js
 dist/types/state/model.d.ts
 dist/types/state/model.js
+dist/types/swimlane/draw.d.ts
+dist/types/swimlane/draw.js
+dist/types/swimlane/index.d.ts
+dist/types/swimlane/index.js
+dist/types/swimlane/mermaid.d.ts
+dist/types/swimlane/mermaid.js
+dist/types/swimlane/model.d.ts
+dist/types/swimlane/model.js
 dist/types/timeline/draw.d.ts
 dist/types/timeline/draw.js
 dist/types/timeline/index.d.ts

@@ -2025,11 +2025,11 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
 
 ## Step 12: UI
 
-- ui/BoardView.ts holds DiagramView, Responsive, BoardView and Figure as declared, with BoardView's `build` and
-  `cards` options (FRICTION.md); ui/testing.ts holds TestBoard. The kept features' tests: test/ui/BoardView.test.ts
-  (13, through TestBoard, no DOM) has 20, 21 and 59, 53 and 54, 56, 57, 58 and 77, 62, 68's sizes, 75 and 78, and
-  the gate's drive (a kanban card pressed, dragged to Done, Escape); test/ui/server.test.ts (9, happy-dom) has the
-  server render and hydration, 52, 61 and 68's copies, 64, 74, Responsive and Figure.
+- ui/BoardView.ts holds DiagramView, Responsive, BoardView and Figure as declared, with BoardView's `build`,
+  `cards` and `copy` options (FRICTION.md); ui/testing.ts holds TestBoard. The kept features' tests:
+  test/ui/BoardView.test.ts (15, through TestBoard, no DOM) has 20, 21 and 59, 53 and 54, 56, 57, 58 and 77, 62, 65,
+  68's sizes, 75 and 78, and the gate's drive (a kanban card pressed, dragged to Done, Escape); test/ui/server.test.ts
+  (9, happy-dom) has the server render and hydration, 52, 61 and 68's copies, 64, 74, Responsive and Figure.
 - Hydration: the session rides in BoardView's props through `Schema.declare`, and the board component's model is a
   change counter with the zoom, the pan, the walk and the words said. The state shipped is 128 B for a flowchart of
   12 or 100 nodes, with a width or none (`HtmlServer.serializeState` of `renderToHtml`'s state, a scratch script);
@@ -2078,10 +2078,15 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   marks `data-state="dragging"`. No `aria-roledescription` on marks, which take no focus: the box is
   `role="application"` with `aria-roledescription="diagram board"`, and the live region says what is selected and
   held.
-- 65 (copy as an image) is left to the step 11 merge: Png was not on rewrite when the lane branched (4bc28172), and
-  the lane does not depend on step 11. Png landed on rewrite at 0f3f57b5 while the lane ran; building 65 there is a
-  key on the board through `Png.write` of the scene on screen with the page's `Rasterizer` and `Text.Fonts`, the bytes
-  to the clipboard (the lead's call: the lane can merge rewrite and build it).
+- 65, copy as an image, through `Png`: Png reached rewrite while the lane ran, and rewrite (41628b88) is merged into
+  the lane (237a3a2e) as the lead asked. BoardView's `copy` option is the page's PNG maker, such as `Png.write` with
+  its `Rasterizer` and `Text.Fonts` provided, so a page that never copies loads no rasterizer (Png has no page
+  rasterizer yet: only resvg in WASM, for the bins). Control or Command with C on the board starts the clipboard's
+  write inside the key's listener, while it has the user's activation, with the image as a promise the PNG settles,
+  at the screen's scale (`devicePixelRatio`, else 2), in the scheme shown (`auto` and `attribute` read
+  `prefers-color-scheme`), on the board's look's canvas; the live region says "Picture copied." or why not. With
+  Control or Command any other key is left to the browser. The test copies through `Png.write` with resvg in WASM
+  (test/host.ts) onto a stubbed clipboard and reads the PNG back: 2x the drawing.
 - 74: today's `Board.create(figure)` is `Board.make(diagram)(model)` on server and browser, presented by
   `BoardView(h, board)`; server.test.ts and the board page fixture make their boards so.
 - 75 and 78, TestBoard's `cost()`: the draws, frames and states since the last action, from the session's counters
@@ -2096,8 +2101,8 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
 - bench/probes/rewrite.ts `boardHtml` had never run on rewrite (no ./ui before this step). Its page now has a model
   Schema (`Schema.Null`; Effect UI's server serializer fails on a component without one) and it provides
   `Text.metricsBuiltin`, which `Board.make` needs as declared. firstBoard by `bun bench/measure.ts --worktree <lane>
-  --probe bench/probes/rewrite.ts --only firstBoard` at 4f2b9c4b (load 2.5 to 2.7): bun 106.2 ms net, node 279.4,
-  against 140 and 340.
+  --probe bench/probes/rewrite.ts --only firstBoard` at f4cacd6b, merged with rewrite 41628b88 (load 5.0 to 5.2):
+  bun 104.9 ms net, node 245.3, against 140 and 340 (at 4f2b9c4b, before the merge: 106.2 and 279.4, load 2.5).
 - Upstream, for the user to file (none filed): Effect UI has no wheel event (the mount listens itself); an element
   takes one `onMount`, so the gestures and the ResizeObserver share one mount (s1 F6; a ResizeObserver subscription
   in `HtmlSubscription` would split them); happy-dom 21.0.4 fails Effect UI's hydration of a `<style>` inside an

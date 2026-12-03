@@ -300,8 +300,8 @@ const Keys = ["Space", "Enter", "Escape", "ArrowUp", "ArrowDown", "ArrowLeft", "
 const Key = /*#__PURE__*/ Schema.Literals(Keys)
 const Phase = /*#__PURE__*/ Schema.Literals(["Down", "Move", "Up", "Cancel"])
 const Size = /*#__PURE__*/ Schema.Struct({
-  width: Schema.optional(Schema.Finite),
-  height: Schema.optional(Schema.Finite)
+  width: /*#__PURE__*/ Schema.optional(Schema.Finite),
+  height: /*#__PURE__*/ Schema.optional(Schema.Finite)
 })
 const Sizes = /*#__PURE__*/ Schema.Record(Schema.String, Size)
 

@@ -53,7 +53,9 @@ export const ordered = (graph: Graph, index: ReadonlyMap<string, number>): Array
   return seq
 }
 
-/** Each node's size with `Size` rules applied. */
+/** The largest size a `Size` rule may give, in px: no sum of sizes overflows. */
+const MOST = 2 ** 16
+/** Each node's size with `Size` rules applied, each kept within 0..65,536 px. */
 export const sizes = (graph: Graph, index: ReadonlyMap<string, number>): { w: Float64Array; h: Float64Array } => {
   const w = new Float64Array(graph.nodes.length)
   const h = new Float64Array(graph.nodes.length)
@@ -61,13 +63,14 @@ export const sizes = (graph: Graph, index: ReadonlyMap<string, number>): { w: Fl
     w[i] = node.width
     h[i] = node.height
   })
+  const fit = (n: number) => Math.min(MOST, Math.max(0, n))
   for (const r of graph.rules) {
     if (r._tag !== "Size") continue
     for (const i of members(r.targets, index)) {
-      if (r.width !== undefined) w[i] = r.width
-      if (r.minWidth !== undefined) w[i] = Math.max(w[i] ?? 0, r.minWidth)
-      if (r.height !== undefined) h[i] = r.height
-      if (r.aspect !== undefined) h[i] = (w[i] ?? 0) / r.aspect
+      if (r.width !== undefined) w[i] = fit(r.width)
+      if (r.minWidth !== undefined) w[i] = fit(Math.max(w[i] ?? 0, r.minWidth))
+      if (r.height !== undefined) h[i] = fit(r.height)
+      if (r.aspect !== undefined) h[i] = fit((w[i] ?? 0) / r.aspect)
     }
   }
   return { w, h }
@@ -201,22 +204,24 @@ export const withRoutes = (graph: Graph, placed: Placed): Placed => {
   return { ...placed, routes }
 }
 
-/** `Align` rules a placement misses. */
+/** `Align` rules a placement misses: its parts' centres, or their starts or ends (`at`), apart. */
 export const misaligned = (
   graph: Graph,
   index: ReadonlyMap<string, number>,
   x: Float64Array,
-  y: Float64Array
+  y: Float64Array,
+  size: { readonly w: Float64Array; readonly h: Float64Array }
 ): Array<Rule> => {
   const out: Array<Rule> = []
   for (const r of graph.rules) {
     if (r._tag !== "Align") continue
-    const at = r.axis === "x" ? x : y
+    const [at, extent] = r.axis === "x" ? [x, size.w] : [y, size.h]
+    const side = r.at === "start" ? -0.5 : r.at === "end" ? 0.5 : 0
     let lo = Infinity
     let hi = -Infinity
     for (const i of members(r.targets, index)) {
-      lo = Math.min(lo, at[i] ?? 0)
-      hi = Math.max(hi, at[i] ?? 0)
+      lo = Math.min(lo, (at[i] ?? 0) + side * (extent[i] ?? 0))
+      hi = Math.max(hi, (at[i] ?? 0) + side * (extent[i] ?? 0))
     }
     if (hi - lo > 0.5) out.push(r)
   }

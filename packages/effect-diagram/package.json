@@ -135,6 +135,26 @@
       "types": "./dist/types/agentflow/model.d.ts",
       "default": "./dist/types/agentflow/model.js"
     },
+    "./types/architecture": {
+      "@effect-diagram/source": "./src/types/architecture/index.ts",
+      "types": "./dist/types/architecture/index.d.ts",
+      "default": "./dist/types/architecture/index.js"
+    },
+    "./types/architecture/draw": {
+      "@effect-diagram/source": "./src/types/architecture/draw.ts",
+      "types": "./dist/types/architecture/draw.d.ts",
+      "default": "./dist/types/architecture/draw.js"
+    },
+    "./types/architecture/mermaid": {
+      "@effect-diagram/source": "./src/types/architecture/mermaid.ts",
+      "types": "./dist/types/architecture/mermaid.d.ts",
+      "default": "./dist/types/architecture/mermaid.js"
+    },
+    "./types/architecture/model": {
+      "@effect-diagram/source": "./src/types/architecture/model.ts",
+      "types": "./dist/types/architecture/model.d.ts",
+      "default": "./dist/types/architecture/model.js"
+    },
     "./types/class": {
       "@effect-diagram/source": "./src/types/class/index.ts",
       "types": "./dist/types/class/index.d.ts",

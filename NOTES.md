@@ -1336,6 +1336,75 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   1, class's and state's (over 1 by a little before the merge) now 0.599 to 0.903; typeDraw through the probe 0.171
   to 0.488 ms.
 
+## Step 8b: Grid
+
+- The scripts and outputs below are in the lane's scratch folder, `$S`:
+  /private/tmp/claude-501/-Users-cjpher-Documents-effect-diagram/3ac98837-bea6-4086-bc6f-dac56a85d932/scratchpad/lane8b.
+- Flowchart's engines (38349677, `Step: 7`): layered (the default), stress, grid, tree, manual and rail, as
+  plan/API.md declares; Flowchart.test draws one flowchart under each.
+- The grid engine (engines/grid.ts, 79 to 337 code lines) is today's Architecture placer ported, as plan/API.md
+  declares `Layout.grid`. Every part takes a cell and every group a solid rectangle of cells, laid out innermost
+  first and placed in its parent whole. A line whose two ends have sides (`Port` rules) puts its far end, or the
+  block holding it, in the next cell that way: facing sides in line, a bend one cell along and one back, like sides
+  side by side. `Align` rules join parts the same way and are followed first. A taken place moves the block on, or
+  aside to the nearer free place when its line runs straight; a part several placed parts reach through the same
+  sides lines up with the middle one. Each joined set, and each part joined to none, is packed in rows about as long
+  as they are deep (today's square root of the area). A pin takes the nearest cell when it is free and inside the
+  part's own groups only; else it is unmet. Columns are as wide as their widest part and rows as tall as their
+  tallest, the same across groups, so `align column` holds across groups as today's does; a group's padding and
+  caption take room at its edge columns and rows.
+- The composer hands an engine that boxes its groups itself (grid) the whole graph, unless a `Group` rule asks for
+  another engine or a gap; then it lays groups out on their own as before.
+- `misaligned` (internal/place.ts) takes the parts' sizes and an Align's `at`: start checks tops (or left edges), end
+  bottoms, centre middles. Part sizes are clamped to 0..65,536: the drawTotal law drew Infinity when a selector,
+  which ignores `role`, picked a Size rule with an unbounded minimum (flowchart did the same before).
+- The graph kit (internal/graph.ts, 749 to 795): a group's icon before its caption (`GroupSpec.icon`); on orthogonal
+  routes, a line into a part drawn as a figure with words under it (an icon) ends at the figure's side, level with
+  its middle, and a restyled route keeps the direction its end handles leave in; a group's caption moves along its
+  top edge past the lines that cross it (to the left edge when there is no room after them).
+- Bytes: the grid engine alone is 3,777 B gzip (the placeholder was 827; dropping its large-block list and slide
+  cache saved 151). The composer named grid in its built-ins and its trusted and whole sets, so every page that
+  composes a layout carried it: the toy page went to 38,762 of 36,800 B, mindmap, ishikawa and treeview over their
+  rows. Each built-in wrapper now lists itself where it is made (`withGroups(engine, own, as)`), so a page that
+  never names grid never loads it: the toy page is 34,922 (762 under the lane's start), mindmap, ishikawa and
+  treeview 1,700 under. `Compose.builtins` holds the built-ins the page holds, and swimlane names its three engines
+  instead of slicing it. Tests load every module, so nothing changes there; in a page without grid, a `Group` rule
+  naming grid falls back to its parent's engine with unknown-engine, which `pick` already reported. The graph types
+  that offer grid (Kit.engines: layered, grid, manual) grew 1,800 B, inside their rows.
+
+### architecture
+
+- Four modules: model.ts 49, draw.ts 130, index.ts 26, mermaid.ts 132 (reader and writer): 337 of the type's
+  1,210.
+- The model: services (label, icon or words, group), junctions, groups (label, icon, parent; acyclic), edges (two
+  ends with their sides, label, arrowheads to, from or both, and `{group}` at either end), title, description, layout
+  and look. `align row a b c` is an Align rule on axis y at start (a row lines up tops, so the icons sit in line),
+  `align column a b` one on axis x (middles); other Align rules go to the front matter.
+- The drawing: icons in 48 px squares (database, server, disk, internet, cloud, and a card), named `icon-*` so the
+  look's own `cloud` shape does not replace them; an icon the look lacks (`logos:aws-ec2`) is a card, reported
+  (unknown-shape, info). A junction is a 10 px dot in the line colour that lines meet at. The sides go to an engine
+  as `Port` rules only when it honours Port (grid, layered), so stress and manual do not report them. Forms: grid
+  (orthogonal lines), compact (tighter, line labels as notes), narrow (layered, top to bottom, notes). Engines: grid
+  (the default), layered, stress, manual.
+- Parity, `bun $S/parity.ts architecture architecture`: read 6 of 6, read back equal 6, parts equal to today's 6 of 6.
+- Widths, `bun $S/draw-all.ts architecture architecture $S/w-arch 390,768,1440`: 18 drawn, none wider than its room;
+  problems: #5's five icon-pack icons, unknown-shape at each width.
+- Lines cross no labels: the test samples every line at 97 points against every other part's text, the six
+  examples at 390, 768 and 1440; none crosses, and the drawings report no problem but unknown-shape.
+- r11's audit, `bun bench/audit/audit.ts --out $S/audit-arch --corpus architecture` (load 15.4): 6 clean at 390, 768
+  and 1440, 0 lost words, contrast 0 under (36 texts, 181 lines, least 6.33), 0 overflow or overlap in four faces,
+  Geist 0.
+- typeDraw, `bun bench/measure.ts --worktree . --probe bench/probes/rewrite.ts --out $S/m-arch.json --only
+  typeDraw,firstDraw --types architecture` (load 13.2 to 12.5): 0.343 ms (the gate 0.66, the grid family's 0.33 at
+  ratio 2), first call 7.83, warm 0.134; firstDraw bun 61.8 ms, node 163.6 ms.
+- extrapolate.py, read-only: step 8f's input with 8a's class and graph kit, 8e's pie and xychart, the graph kit
+  3,170 (grid 79 to 337, graph.ts 749 to 795) and architecture at 205 and 132 (complete, no coverage scaling), `uv run
+  --no-project python -I research/tools/extrapolate.py research/baseline/baseline.json $S/extrap/measured-8b.json
+  $S/extrap/step8b.md $S/extrap/step8b.json` from the plan folder. The grid family's pooled ratios are 0.15 (type)
+  and 0.40 (reader); it estimates block at 69 + 502 and c4 at 85 + 463. Types and readers 20,197 lines (band
+  11,924-43,055), the package point 34,434 (band 24,309-60,372; simulated P50 35,023 and 35,476, P90 36,395 and
+  39,818). The rows are not lowered on it; each is reset by its measurement.
+
 ## Step 8c: Order
 
 - The order kit, internal/order.ts (217 code lines): fonts from the type scale, mark builders, straight runs and

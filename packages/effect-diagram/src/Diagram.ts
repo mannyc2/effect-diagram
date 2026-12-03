@@ -237,6 +237,7 @@ export const draw =
       const budget = yield* Kernel.Budget
       const known: Array<Pipeline.Wanted> = []
       for (let round = 0;; round++) {
+        const began = performance.now()
         const p = Pipeline.prepare(self, model, { ...options, engines, measure }, Pipeline.waiting(known))
         const fitted = yield* Effect.withSpan(
           sliced(Pipeline.fit(self, model, p), budget),
@@ -244,8 +245,9 @@ export const draw =
           SPAN
         )
         const unplaced = known.filter((w) => w.placed === undefined)
-        // Painting is a slice of its own after the layout's.
-        const paint = Effect.andThen(Effect.yieldNow, Effect.sync(() => Pipeline.finish(self, model, p, fitted)))
+        // Painting is a slice of its own after a layout that ran past half a slice.
+        const finish = Effect.sync(() => Pipeline.finish(self, model, p, fitted))
+        const paint = performance.now() - began > budget.sliceMs / 2 ? Effect.andThen(Effect.yieldNow, finish) : finish
         if (unplaced.length === 0 || round === 31) return yield* Effect.withSpan(paint, "effect-diagram/paint", SPAN)
         for (const w of unplaced) {
           w.placed = yield* Effect.withSpan(w.engine.effect(w.graph, w.spacing), "effect-diagram/engine", SPAN)

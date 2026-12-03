@@ -1857,7 +1857,11 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   against the round's start, 3 lines) measures 1.000, 1.008 and 1.025 against none, and the full run with it has 6
   over, rewrite alone's level. The stretch no longer needs the yield on the merged tree: at 500 nodes 14.89 and 12.53
   ms with it, 13.37 and 14.45 with the cheaper one, 12.57 and 13.56 without (load 4.1-3.0; at 100 nodes 3.50 to 5.58).
-  Not changed, and no ab row raised: the lead's call.
+  No ab row raised.
+- Diagram.draw yields before paint only when the round's prepare and layout ran past half a slice (2 ms; the lead's
+  call): the yield on every draw cost small types about 5%, and a big drawing still paints in a slice of its own.
+  Against no yield 1.000 / 1.008 / 1.025 (warm / early calls / first call); at 500 nodes waits of 14.45 and 13.37 ms,
+  against 12.57 and 13.56 without.
 - The yardstick: bench/probes/drag-algebra.ts measures the drag and heap rows; bench/probes/rewrite.ts's drag
   delegates to it, so ab compares the engine that runs; bench/behind.ts (s5's background.ts on the step's engine)
   measures what runs behind the pointer, with `readyRenders` (the renders until the nearest are drawn) beside the

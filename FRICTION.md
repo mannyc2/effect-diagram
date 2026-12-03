@@ -33,18 +33,19 @@ and `effectBundledFromMermaid`, and ab for the order types over 1 (step 8c); lin
 `drags` (step 10, U-drag-algebra); bytes `.`, `./Layout` and `effectBundledFromMermaid`, ab `typeDraw pie, warm`, the
 first calls of xychart, radar, quadrantChart and sankey, and venn (step 8e); bytes `./Layout` and `.`, and ab for 13
 pairs of the maps, strips and info (step 8f); bytes `./Fit`, `./Svg`, `./Grammar`, `./Mermaid`, `.` and
-`effectBundledFromMermaid`, and ab ishikawa's early calls (the core speed lane, step 5, which lowered or removed most ab
-rows); ab agentflow's first call (step 8a); lines steps 2, 9 and 3 and the package, and bytes `./testing` (the test
-kits, U-recommended); bytes `.`, `./Svg` and the scene page, and ab for 20 pairs (lane speed-2, its shared speedups and
-the id hash, by the lead's run); bytes `./Layout`, `.` and `./types/flowchart/mermaid` (step 8b, the last for step 7's
-engines), and ab architecture's three pairs and agentflow's first call (step 8b, the lead's call); bytes `.`,
+`effectBundledFromMermaid`, and ab ishikawa's early calls (the core speed lane, step 5, which lowered or removed most
+ab rows); ab agentflow's first call (step 8a); lines steps 2, 9 and 3 and the package, and bytes `./testing` (the test
+kits, U-recommended); bytes `.`, `./Svg` and the scene page, and ab for 20 pairs (lane speed-2, its shared speedups
+and the id hash, by the lead's run); bytes `./Layout`, `.` and `./types/flowchart/mermaid` (step 8b, the last for step
+7's engines), and ab architecture's three pairs and agentflow's first call (step 8b, the lead's call); bytes `.`,
 `./types/flowchart/mermaid`, `./types/journey/model` and `./types/swimlane/mermaid` (Look's ranges, lane follow-ups);
-bytes `./types/flowchart/mermaid` and `./types/timeline/model` (optionalKey overrides, lane follow-ups); bytes `.`, the
-eventmodeling, kanban and timeline pages, and lines step 5 and the package (the pipeline's range check, lane
+bytes `./types/flowchart/mermaid` and `./types/timeline/model` (optionalKey overrides, lane follow-ups); bytes `.`,
+the eventmodeling, kanban and timeline pages, and lines step 5 and the package (the pipeline's range check, lane
 follow-ups); ab architecture's first call (the lead's run after merging lane follow-ups); bytes `./Drag`, `./Board`,
-`.`, `./Part` and the board page (the lead's call), lines step 10 for TestSession and the package, ab `drag step p95, a
-line` (step 10); bytes the board page, `.`, `./Board`, `./Drag`, `./types/flowchart/mermaid`, `./types/swimlane/mermaid`
-and the eventmodeling page (step 10 merged with rewrite).
+`.`, `./Part` and the board page (the lead's call), lines step 10 for TestSession and the package, ab `drag step p95,
+a line` (step 10); bytes the board page, `.`, `./Board`, `./Drag`, `./types/flowchart/mermaid`,
+`./types/swimlane/mermaid` and the eventmodeling page (step 10 merged with rewrite); bytes `.`, the board page and the
+kanban page, draw only (step 10, the conditional paint yield).
 
 ## 2026-12-02: effect-diagram-ui → effect-diagram/ui, the views join the package
 
@@ -2649,3 +2650,14 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   graph's `Size` (internal/graph.ts, 9 lines).
 - Smaller changes tried: none.
 - Win it back: none planned; rewrite set these rows within 100 B of its own figures.
+
+## 2026-12-03: bytes ., 106,800 -> 106,900, the board page, 77,900 -> 78,000, and the kanban page, draw only, 21,500 -> 21,600 (step 10, the conditional paint yield)
+
+- Step and commit: 10; the rows in the commit that adds this entry
+- Measurement: 106,809, 77,930 and 21,503 B by `bun bench/gates/bytes.ts` on that commit, rounded up to 100 B, against
+  106,775, 77,893 and 21,469 at 8790b116 by the same gate (+34, +37 and +34).
+- Cause: Diagram.draw yields before paint only when the round's prepare and layout ran past half a slice (the lead's
+  call): the round's start time and the test, in every bundle that draws. These rows sat within 40 B of their figures.
+- Smaller changes tried: none; the yield on every draw, which these bytes replace, cost small types about 5% in ab
+  typeDraw (NOTES, step 10).
+- Win it back: none planned.

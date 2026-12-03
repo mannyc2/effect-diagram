@@ -161,10 +161,17 @@ named that way; it is not the user's pick.
 - `Diagram.draw`'s spans (the draw, measure, layout, paint and engine spans) capture no stack
   (`captureStackTrace: false`): each span cost an `Error` a draw and pointed only into this library. The core speed
   lane's scratch loop over the 18 built types' typeDraw: Errors 0.85% -> 0.18% of the path's samples.
-- The laws sample models without a `look` of their own: since the pipeline merges a model's look (step 5's note), an
-  arbitrary `Look.Override` draws nonsense metrics (an 0.2 px floor, hidden rules), which is not the type's fault.
-  Looks are tested by their own laws and tests. fitSound's floor reads the look merged with the model's own, at least
-  11 px.
+- The laws sample models with a `look` of their own (lane follow-ups; until then they dropped it, as an arbitrary
+  `Look.Override` drew an 0.2 px floor and 5e-324 px type). `Look.override`'s numbers keep the ranges a real look
+  keeps, and the overrides `Testing.arbitrary` draws keep their floor at or under 12 px and their steps and fonts from
+  12, so the look they make with a built-in one keeps its text over its floor (FRICTION.md, 2026-12-03, Look's
+  ranges). fitSound's floor reads the look merged with the model's own, at least 11 px; a part that look hides (a rule
+  on the whole part, in no state) needs no mark, as a hidden series or slice is a choice, not a loss.
+- A look whose floor is above its own steps draws text under its floor: the pipeline draws a look's steps as they are,
+  and only `Look.audit` says so (`small-text`). With floors drawn up to 32 px, 14 types failed fitSound that way, each
+  for the look and none for itself; the arbitrary's bounds keep it out of the laws, and whether the pipeline should
+  raise the steps to the floor is the lead's call. A rule's `Style` keeps any finite number, as Mermaid's CSS reaches
+  it through three Schema-free readers that keep `stroke-width:200px`.
 
 ## Step 3: Paint
 

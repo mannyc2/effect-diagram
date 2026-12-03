@@ -2190,3 +2190,54 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   would carry `-Infinity`, which JSON writes as null; not taken.
 - Win it back: Look.ts's `drawn` goes if Style takes real ranges (the readers then say an out-of-range CSS value is
   lossy, the lead's call above).
+
+## 2026-12-03: Compose.stress untrusted, and the composer's check reads an Align by centres, starts or ends
+
+- Step and commit: 8f, the commit that adds this entry (stress untrusted), with 0e5d0c68 (step 4: the check), lane
+  follow-ups
+- Why: the 8f entry's "Win it back" (2026-12-02, bytes ./Layout, 21,700 -> 23,400: "the composer's check reading
+  Align's `at` would let the engine go untrusted and drop `own`") and NOTES.md, "Stress and the composer". The
+  composer's check on an engine it does not trust (`verify`) read an Align by its parts' centres only, so an Align at
+  start or end over parts of different widths came back unmet though met; stress went in trusted through
+  `withGroups`' `own` flag to dodge it. The check now asks place.ts's `misaligned` (grid's own check) at the sizes
+  the level's rules give, once a level has an honoured Align to check, and stress is `withGroups(stressFlat)`, as
+  tree and radial are. `own` stays: layered, grid, manual and rail route every line and report their misses.
+  StressEngine.test's Align of `b` and `c` at start fails with the old check and stress untrusted; Layout.test's
+  custom engine `lefts` (starts lined up, a Size rule making one part 120 px) is met at start, unmet by centre and
+  at end.
+- Lines routed twice: no. Stress routes every line (`finishPlaced`), so `withRoutes` returns its placement as it is:
+  763 of 763 stress levels in 372 drawings (flowchart's two corpora, architecture's, and both fixtures, with
+  `engine: "stress"` at 390, 768 and 1440), counted in a scratch copy of the source. The composer now copies its
+  routes before moving them, as for any engine it does not trust.
+- Drawings: none changed. The 1,611 corpus and fixture drawings and the 372 with stress are byte for byte the same
+  as at ff91b56a, problems and fit included: no stress placement had an Align, Pin or Gap the engine missed unsaid.
+- Bytes, by `bun bench/gates/bytes.ts` against ff91b56a: flowchart's draw page 49,836 -> 49,813 B of 53,100 (Effect
+  inside +14,543 -> +14,530); the pages that hold grid had `misaligned` and lose the old check, -3 to -53 B; the
+  tree pages gain it: mindmap/draw +60 (31,458 of 34,600), treeview/draw +69 (30,945 of 34,400), ishikawa/draw +74
+  (32,358 of 36,000), the toy page +64 (35,192 of 36,800). No row rises.
+- Lines, by `bun bench/gates/lines.ts`: step 4 +3,311 -> +3,324 of 4,030 (dprint wraps the longer place.ts import);
+  step 8f +2,797 of 3,180, unchanged.
+- Declaration diff: none against research/synthesis. `Compose` is internal (src/internal/compose.ts; research/
+  synthesis/api declares no Compose), and `Layout.stress` ("honours Pin (exact), Align, Distribute, Gap, Near,
+  Group, Size, Nudge") and `Layout.engine` stay as declared. The internal diff:
+
+  ```diff
+  @@ src/internal/compose.ts, verify
+  -  const index = new Map(graph.nodes.map((n, i) => [n.id, i] as const))
+  +  const index = indexOf(graph)
+     const { x, y } = placed
+     const out: Array<Rule> = []
+  +  let off: ReadonlyArray<Rule> | undefined
+  @@
+       } else if (r._tag === "Align") {
+  -      const at = members(r.targets, index).map((i) => (r.axis === "x" ? x[i] : y[i]) ?? 0)
+  -      if (Math.max(...at) - Math.min(...at) > 0.5) out.push(r)
+  +      // By centres, or by starts or ends (`at`), at the sizes the engine placed.
+  +      off ??= misaligned(graph, index, x, y, sizes(graph, index))
+  +      if (off.includes(r)) out.push(r)
+  @@ the engines
+  -export const stress: Engine = /*#__PURE__*/ withGroups(stressFlat, true)
+  +export const stress: Engine = /*#__PURE__*/ withGroups(stressFlat)
+  ```
+
+- API.md: nothing to regenerate.

@@ -979,15 +979,20 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   leaves free, a pixel past half the node spacing (each pass sweeps the parts by left edge; at most 400 passes), the
   rules are projected once more, and each axis no pin holds starts at 0. A rule the pins leave no room for comes back
   unmet (an Align over two parts pinned apart, a Gap between two pinned parts).
-- Stress and the composer: `Compose.stress` is `withGroups(stressFlat, true)`; `withGroups` takes `own`, which adds
-  the flat engine to the trusted set when the composed one is made, so it is trusted only on a page that uses it. In
-  the set's literal, as the four built-ins are, every graph page would load it (flowchart's draw page 43,070 B
-  against 41,438; now 41,450); untrusted, as tree and radial are, the composer's check reads an Align by centres, so
-  an Align at start or end over parts of different widths would come back unmet though met, and its lines would be
-  routed twice. Pins are exact in the engine's frame; the composer's `normalise` moves a level whose parts reach
-  below 0 (as it does for manual), so in a composed drawing pins hold relative to each other, as the test checks. Not
-  in `Compose.builtins`, and flowchart's engines (plan/API.md: "Layered first (the default), then stress, grid, tree,
-  manual and rail") do not list it or tree yet: the lead's call, as flowchart is step 7's.
+- Stress and the composer: `Compose.stress` is `withGroups(stressFlat)`, untrusted as tree and radial are (lane
+  follow-ups; at 8f it was `withGroups(stressFlat, true)`, trusted through `own`, since the check read an Align by
+  centres only). The composer's check (`verify`) reads an Align by centres, starts or ends through place.ts's
+  `misaligned`, grid's own check, at the sizes the level's rules give, so an Align at start or end over parts of
+  different widths comes back met (StressEngine.test's `b` and `c` at start; Layout.test's custom engine `lefts`).
+  Its lines are not routed twice: the engine routes every line (`finishPlaced`), so `withRoutes` hands its placement
+  back as it is (763 of 763 stress levels in the 372 drawings of flowchart's and architecture's corpora and fixtures
+  with `engine: "stress"` at 390, 768 and 1440, counted in a scratch copy); the composer copies its routes before
+  moving them, as for any engine it does not trust. Those 372 drawings and their problems are the same before and
+  after, and flowchart's draw page went 49,836 -> 49,813 B (it holds grid, so `misaligned` was there; the tree pages
+  gain it, +60 to +74 B). `own` stays for layered, grid, manual and rail. Pins are exact in the engine's frame; the
+  composer's `normalise` moves a level whose parts reach below 0 (as it does for manual), so in a composed drawing
+  pins hold relative to each other, as the test checks. Not in `Compose.builtins`; flowchart's and architecture's
+  engines list it (step 8b).
 - Stress, timings (`bun $S/stress/time.ts`, load 5.92; random connected graphs, a spanning tree plus n/4 more lines,
   parts 60-140 by 36 px, the median of five runs): 10 parts 0.4 ms, 30 1.0, 100 12.4, 200 66.3, 400 189.9, with 0
   overlapping parts at each; rounds (`bun $S/stress/rounds.ts`) 54, 77, 238, 300 and 199. The first overlap pass,

@@ -1200,7 +1200,7 @@ export const manual: Engine = /*#__PURE__*/ withGroups(manualFlat, true, "builti
 export const rail: Engine = /*#__PURE__*/ withGroups(railFlat, true, "builtin")
 export const tree: Engine = /*#__PURE__*/ withGroups(treeFlat)
 export const radial: Engine = /*#__PURE__*/ withGroups(radialFlat)
-export const stress: Engine = /*#__PURE__*/ withGroups(stressFlat, true)
+export const stress: Engine = /*#__PURE__*/ withGroups(stressFlat)
 /**
  * The built-in engines (layered, grid, manual and rail) the page holds: those a `Group` rule may name when the
  * caller offers none. A page that never names grid never loads it.

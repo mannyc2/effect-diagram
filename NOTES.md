@@ -1267,3 +1267,17 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   tries the next part and donor part, eight times (today: the next list), then the edit is left out, so a run may
   hold fewer than its choices. On 40 runs a type (seed 1): a flowchart, a pie and a sequence each get adds, removes
   and replaces, every edit applying and checking.
+- TestMotion (testing/motion.ts, `Testing.TestMotion`): `play(motion, { fps })` forks the motion's frames on the
+  scope, a timeline or transition through `Motion.frames` at 60 fps by default (a transition as a timeline of no
+  steps), any other stream as it is (a live timeline's `frames`), and yields until the first frame shows (64
+  yields at most: a stream that waits shows none yet, and `scene` dies until one does, rather than guess).
+  `advance(ms)` is `TestClock.adjust`, which under `TestClock.layer` (what `it.effect` provides) runs each woken
+  frame until its fiber sleeps again, so every frame due shows, in order; `ms` has no default, since a default
+  frame of 1000 / 60 ms added up drifts off the frames. `frames()` keeps every frame shown, as TestSession does.
+- Motion.frames, paced: frame i shows time i·1000/fps (no longer i·(1000/fps), which at 60 fps put the 18th frame
+  at 300.00000000000006 ms) and is due at that time rounded to the whole ms, a clock's own grain. A fractional
+  sleep becomes whole nanoseconds (Duration), so a frame due at 100 ms after one at 83.33 woke at 100.0000003 and
+  `advance(100)` showed the 83 ms frame; whole-ms sleeps land exactly, so at 60 fps every 50 ms shows its own
+  frame. What each frame shows, and how many there are, is as before; unpaced frames are untouched. A live
+  timeline's frames still sleep 1000/60 ms each, so on the TestClock a live frame can fall a hair after a round
+  time: the sequence test checks its live scene between the two ends, not at an exact time.

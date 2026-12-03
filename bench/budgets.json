@@ -1848,7 +1848,7 @@
  "lines": {
   "note": "Code lines (loc.py: no blanks, no comments). The package total is the sum of the rows; a type may run up to 25% over its row while its family's sum holds.",
   "package": {
-   "budget": 41730,
+   "budget": 41770,
    "point": 36311,
    "band": [
     25054,
@@ -2164,8 +2164,8 @@
     "kind": "estimated: wardley, cynefin, railroad, packet, info; core growth allowance 260 (estimated: 47 lines a type, as the spikes measured)"
    },
    "9 Motion": {
-    "budget": 580,
-    "kind": "measured 360 + estimated 160 (100-300)"
+    "budget": 620,
+    "kind": "measured 360 + estimated 160 (100-300); plus TestMotion's own row, 40 (its first measurement, 36 code lines: testing/motion.ts 34, its export 1, Motion.frames 1, plus 10%, rounded up to 10; FRICTION.md, 2026-12-02: lines, step 9 Motion, 580 -> 620)"
    },
    "10 Drag and Board": {
     "budget": 3000,

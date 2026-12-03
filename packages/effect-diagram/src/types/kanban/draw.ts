@@ -133,9 +133,46 @@ export const describe = (model: Kanban): string => {
   }.`
 }
 
+/**
+ * What the wide form needs, before a card is measured: the columns across as the drawing solves them (their one
+ * width), the title, and the smallest text it draws. Unknown (0) under layout rules or a direction down the page.
+ */
+const wide = (model: Kanban, context: Diagram.Context): Fit.Need => {
+  const [m, room, { rules = [], direction }] = [context.look.metrics, context.width, context.settings]
+  if (rules.length > 0 || direction === "TB") return { width: 0, smallestText: 0 }
+  const [margin, grid, cols] = [
+    room !== undefined && room < 600 ? m.space.margin.narrow : m.space.margin.wide,
+    m.space.grid,
+    model.columns
+  ]
+  const [title] = K.heading(K.measurer(context.measure), m, model.title, [margin, room], [])
+  const [lineOf, colW] = [(id: string) => `columns/${id}`, 12 * K.fontOf(m, "body", 600).size + 6 * grid]
+  const items = cols.flatMap((c): Array<Track.Item> =>
+    [lineOf(c.id), `${lineOf(c.id)}/cards`].map((id, k) => ({
+      id,
+      x: { on: lineOf(c.id) },
+      y: { on: k === 0 ? "heads" : "cards", side: "after" },
+      width: colW,
+      height: 0
+    }))
+  )
+  const tracks = { x: cols.map((c) => lineOf(c.id)), y: ["heads", "cards"], gap: { x: 3 * grid, y: 0 } }
+  const { solved } = K.solve(tracks, items, [], { type: "kanban" })
+  // The sizes of the texts it draws with a character on a line: the title, the names, and the cards' details.
+  const [has, drawn] = [(t: string) => /[^\n]/.test(t), model.cards.filter((d) => cols.some((c) => c.id === d.column))]
+  const sizes = [
+    ...(title?.box.lines.some((l) => l !== "") === true ? [title.font.size] : []),
+    ...(cols.some((c) => has(c.name)) || drawn.some((d) => has(d.name)) ? [K.fontOf(m, "body").size] : []),
+    ...(drawn.some((d) => has(metaOf(d).join(" · "))) ? [K.fontOf(m, "caption").size] : [])
+  ]
+  // As the scene rounds it.
+  const width = Math.ceil(Math.max(solved.width + 2 * grid, title?.box.width ?? 0) + 2 * margin)
+  return { width, smallestText: sizes.length === 0 ? 0 : Math.min(...sizes) }
+}
+
 /** Across, then down; neither has anything to tighten. */
 export const forms: ReadonlyArray<Fit.Form<Kanban>> = [
-  { name: "wide", settings: () => ({ direction: "LR" }), tight: false },
+  { name: "wide", settings: () => ({ direction: "LR" }), tight: false, needs: wide },
   { name: "narrow", settings: () => ({ direction: "TB" }), tight: false }
 ]
 

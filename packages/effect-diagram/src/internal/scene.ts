@@ -69,7 +69,7 @@ const rectOutline = (x: number, y: number, w: number, h: number, radius: number)
 
 /** A text mark's box: from above the first baseline to below the last. */
 const textBox = (m: Scene.Text): Box => {
-  const w = Math.max(0, ...m.widths)
+  const w = m.widths.reduce((a, b) => Math.max(a, b), 0)
   const x = m.anchor === "start" ? m.x : m.anchor === "middle" ? m.x - w / 2 : m.x - w
   const lh = (m.font.lineHeight ?? 1.25) * m.font.size
   return { x, y: m.y - m.font.size * 0.95, width: w, height: lh * (m.lines.length - 1) + m.font.size * 1.2 }
@@ -171,7 +171,7 @@ const flats = /*#__PURE__*/ new WeakMap<Mark, Flat>()
 const flat = (mark: Mark): Flat => {
   const known = flats.get(mark)
   if (known !== undefined) return known
-  const o = outline(mark)
+  const o = mark._tag === "Path" ? mark.outline : outline(mark)
   const points = flatten(o, mark.transform)
   const out = { points, closed: o.closed, box: boxOf(points) }
   flats.set(mark, out)
@@ -489,11 +489,10 @@ const overlaps = (a: Box, b: Box, s = 0.5) =>
 /** Whether segments AB and CD cross. */
 const meets = (ax: number, ay: number, bx: number, by: number, cx: number, cy: number, dx: number, dy: number) => {
   const den = (bx - ax) * (dy - cy) - (by - ay) * (dx - cx)
-  const [t, u] = [
-    ((cx - ax) * (dy - cy) - (cy - ay) * (dx - cx)) / den,
-    ((cx - ax) * (by - ay) - (cy - ay) * (bx - ax)) / den
-  ]
-  return den !== 0 && t >= 0 && t <= 1 && u >= 0 && u <= 1
+  const t = ((cx - ax) * (dy - cy) - (cy - ay) * (dx - cx)) / den
+  if (den === 0 || !(t >= 0 && t <= 1)) return false
+  const u = ((cx - ax) * (by - ay) - (cy - ay) * (bx - ax)) / den
+  return u >= 0 && u <= 1
 }
 
 /** Whether a polyline crosses a box: a point inside, or a chord across one of its diagonals. */
@@ -552,6 +551,8 @@ const check = (scene: Scene.Scene, all: boolean): ReadonlyArray<Problem.Problem>
   // A line's curve lies within its control points, so their box rules out a line far off without flattening it.
   const hulls: Array<Box> = []
   const order = [...scene.marks.keys()]
+  // What a label can overlap, by index: 1 for a text, 2 for an open line, 0 for anything else.
+  const can = scene.marks.map((o) => (o._tag === "Text" ? 1 : o._tag === "Path" && !o.outline.closed ? 2 : 0))
   const rough = (j: number, o: Mark, b: Box) =>
     o._tag !== "Path" || o.transform !== undefined || overlaps(b, hulls[j] ??= boxOf(o.outline.points), -1)
   for (const [i, m] of scene.marks.entries()) {
@@ -582,10 +583,7 @@ const check = (scene: Scene.Scene, all: boolean): ReadonlyArray<Problem.Problem>
     for (const j of behind) {
       // Only text and open lines can be overlapped; a filled shape under a label only covers a line.
       const o = scene.marks[j]
-      if (
-        o === undefined || (o._tag !== "Text" && (o._tag !== "Path" || o.outline.closed)) || !rough(j, o, b) ||
-        !overlaps(b, box(j, o))
-      ) continue
+      if (o === undefined || can[j] === 0 || !rough(j, o, b) || !overlaps(b, box(j, o))) continue
       if (o._tag === "Text") say("overlap", m, `${m.id} overlaps the text ${o.id}`, { related: [o.id] })
       else if (crosses(flat(o).points, b) && over() <= j) {
         say("overlap", m, `${m.id} lies over the line ${o.id}`, { related: [o.id] })

@@ -120,7 +120,7 @@
   "basis": "today's budget kept: no spike ran the stress graphs"
  },
  "drag": {
-  "note": "U-drag-algebra (s5): a drag in Bun on the yardstick's hundred-node chain. `start` is the first feedback: the press (the grab, the catalog's spec with a guess per state, the drag's memory, the first match), nothing drawn; `startP95` over 200 fresh presses per part after 10 warm. `step` is one pointer move (the glide, the match, adopting landed targets); a frame is a step plus composing what it shows from renders already made, at p95 and at worst; a frame never draws. `at500`: the same on a 500-node chain. `behind`, what runs behind the pointer (spike/background.ts: Drag.start under a setTimeout ticker; the engine's order with the pointer still; the heap after a full collection): `stretchMs` the longest wait between frames while every state renders, at 100 nodes and (`stretchMsAt500`) at 500; `nearReadyMs` the render work until the 8 states whose rendered targets are nearest the pointer are drawn; `allReadyMs` until every state is; `heldKB` what one drag holds with every state drawn. The yardstick's own drag figure is the upper median of 9 fresh presses (3 in --quick).",
+  "note": "U-drag-algebra (s5): a drag in Bun on the yardstick's hundred-node chain. `start` is the first feedback: the press (the grab, the catalog's spec with a guess per state, the drag's memory, the first match), nothing drawn; `startP95` over 200 fresh presses per part after 10 warm. `step` is one pointer move (the glide, the match, adopting landed targets); a frame is a step plus composing what it shows from renders already made, at p95 and at worst; a frame never draws. `at500`: the same on a 500-node chain. `behind`, what runs behind the pointer (bench/behind.ts, s5's spike/background.ts on step 10's engine: Drag.start under a setTimeout ticker; the engine's order with the pointer still; the heap after a full collection): `stretchMs` the longest wait between frames while every state renders, at 100 nodes and (`stretchMsAt500`) at 500; `nearReadyMs` the render work until the 8 states whose rendered targets are nearest the pointer are drawn; `allReadyMs` until every state is; `heldKB` what one drag holds with every state drawn. The yardstick's own drag figure is the upper median of 9 fresh presses (3 in --quick).",
   "start": 1,
   "startP95": 2,
   "step": 0.05,
@@ -142,7 +142,7 @@
    "allReadyMs": 500,
    "heldKB": 14180
   },
-  "kind": "measured, with two targets (behind.stretchMsAt500, behind.nearReadyMs)",
+  "kind": "measured, with two targets (behind.stretchMsAt500, behind.nearReadyMs); nearReadyMs is open by the user's ruling U-near8-open (option 3): step 10 merges with a line's end missing it, 134.6 ms (82 of 99 renders) at 100 nodes and 3,003.4 ms (410 of 499) at 500, and later work takes it up",
   "kinds": {
    "start": "measured",
    "startP95": "measured",
@@ -164,14 +164,15 @@
    "frameP95": 1,
    "worstFrame": 5,
    "from": "s1 ab-drag3 at c779a299 (5 interleaved rounds of 200 presses per part): start p50 node 0.081 ms, line 0.107 (today 8.386, 25.679); p95 0.153 / 0.135 (today 10.033 / 28.247); step p95 0.001 / 0.002; frame p95 0.689 / 0.541 (today 0.761 / 0.004, since s1 lays a drop out when the pointer picks it); worst frame 4.150 / 2.176 (today 5.556 / 0.579). The yardstick's quick start, an upper median of 3 presses: 0.248 / 0.240 (today 11.618 / 27.381). Today's budget start 50 ms, step 2 ms"
-  }
+  },
+  "step10": "step 10 at 905e46a3, U-recommended's option (a): a node of the chain has no moves, so the node rows measure a drag with its start state only; a line's end reaches every node (100 and 500 states). By `DRAG_MODEL=chain DRAG_NODES=<n> bun bench/measure.ts --worktree . --probe bench/probes/drag-algebra.ts --config bench/configs/rewrite.json --only drag --out <file>` (load 5.57-5.52 at 100, 5.52-11.45 at 500), a node / a line: 100 nodes start 0.135 / 0.131 ms, p95 0.095 / 0.105, step 0.0007 / 0.0046, frame p95 0.0052 / 0.0143, worst 0.212 / 0.044; 500 nodes start 0.415 / 1.100, p95 0.837 / 1.089, step 0.0008 / 0.0230, frame p95 0.0314 / 0.0730, worst 0.958 / 1.788. Behind, `bun bench/behind.ts <n> chain line` (load 11.45-9.88): 100 nodes a render p50 1.38 ms, stretch 5.18, the 8 nearest after 134.6 ms (82 of 99 renders), any 8 within 8 px of the 8th (41 are) after 25.5 (16 renders), all after 170.1, held 3,150 kB; 500 nodes p50 5.86, stretch 11.68, nearest 3,003.4 ms (410 of 499 renders), within 8 px (101 are) 109.9 (16 renders), all 3,745.7, held 11,731 kB. A first sitting at b23a6882 (load 7.3-11.5) agrees but for the stretch at 500 nodes, 17.87 ms, and the times of the nearest, 304.9 and 3,873.3 ms for the same renders"
  },
  "heap": {
   "note": "Heap growth in kB, read after a collection, per the yardstick's counts: 1000 diagrams, 1000 measures, 100 drags. `kB` is today's method, one pass from a cold process; `steadyKB` is the second pass, which leaves warm-up out (s0 RESULTS section 1: measures 371.8, 40.5, -61.2 kB on three passes).",
   "kB": {
    "diagrams": 470,
    "measures": 450,
-   "drags": 2120
+   "drags": 1960
   },
   "steadyKB": {
    "diagrams": 100,
@@ -184,7 +185,8 @@
    "measures": "measured",
    "drags": "measured"
   },
-  "from": "first pass, the yardstick's heap rows (measure.json): diagrams s0 345.7, s2 285.5, s3 423.7 kB per 1000 (today 759-917); measures s0 408.6, s2 88.5, s3 199.5 per 1000 (today 74.8-77.8: the new code fills its tables on the first pass); each budget is the largest plus 10%. Steady: 2.5-25.7, and s0's measures 40.5 / -61.2 on later passes. Drags: today 1,112 kB per 100; no spike measured drag heap (s0 has no drag, s2's and s3's probe drags do nothing, s1 ran the quick mode), so the drags row (1,200) is today's figure, estimated, until step 10 measures it. Today's budgets 2000 / 300 / 2500 Drags under U-drag-algebra (s5 ee50f9d7): 1,920.3 kB per 100 through Drag.start's engine, its renderer fiber running between moves and each drop kept, by `bun bench/measure.ts --worktree . --probe bench/probes/drag-algebra.ts --config bench/configs/rewrite.json --only heap --out <file>` (load 3.58; 1,935.7 at 7cbf2f91, load 5.42), so the row is 2,120 (FRICTION.md); read in three passes in one process (the design lane's heap-passes.ts): 1,992.1, 470.9 and -11.8 kB, so a drag retains nothing once the code is warm. steadyKB.drags stays estimated: the yardstick has no second pass."
+  "from": "first pass, the yardstick's heap rows (measure.json): diagrams s0 345.7, s2 285.5, s3 423.7 kB per 1000 (today 759-917); measures s0 408.6, s2 88.5, s3 199.5 per 1000 (today 74.8-77.8: the new code fills its tables on the first pass); each budget is the largest plus 10%. Steady: 2.5-25.7, and s0's measures 40.5 / -61.2 on later passes. Drags: today 1,112 kB per 100; no spike measured drag heap (s0 has no drag, s2's and s3's probe drags do nothing, s1 ran the quick mode), so the drags row (1,200) is today's figure, estimated, until step 10 measures it. Today's budgets 2000 / 300 / 2500 Drags under U-drag-algebra (s5 ee50f9d7): 1,920.3 kB per 100 through Drag.start's engine, its renderer fiber running between moves and each drop kept, by `bun bench/measure.ts --worktree . --probe bench/probes/drag-algebra.ts --config bench/configs/rewrite.json --only heap --out <file>` (load 3.58; 1,935.7 at 7cbf2f91, load 5.42), so the row was 2,120 (FRICTION.md), and falls to 1,960 at step 10: ten readings with every render landed, at most 1,781.8 kB, plus 10%, rounded up to 10 (`heap.step10`); read in three passes in one process (the design lane's heap-passes.ts): 1,992.1, 470.9 and -11.8 kB, so a drag retains nothing once the code is warm. steadyKB.drags stays estimated: the yardstick has no second pass.",
+  "step10": "step 10, drags, by `DRAG_MODEL=chain DRAG_NODES=100 bun bench/measure.ts --worktree . --probe bench/probes/drag-algebra.ts --config bench/configs/rewrite.json --only heap --out <file>`, each drag on the event loop and every render landed after each move (every state drawn at every drop, the drops the same at any load): 1,623.8, 1,781.8 and 1,624.8 kB at 4d217447 (load 7.39); with the same workload before its commit 1,516.6, 1,584.1 and 1,651.4 (load 5.70), 1,616.8, 1,561.5 and 1,548.6 (load 4.42; the workload before it, beside them, 2,087.6, 2,097.1 and 2,043.8) and 1,602.5 (load 10.71). The spread is the reading's: the runs do the same work. Before 4d217447 each drag ran in `runSync`, where its renderer fiber never runs, so no render landed and each drop went by guesses: 2,030.3 to 2,208.2 over eight runs, over the row in the four at load 10 and above (NOTES.md, step 10)"
  },
  "types": {
   "note": "What the 50-node Diagram.make adds to tsc's total time, as the difference of medians.",
@@ -232,9 +234,9 @@
   ],
   "accepted": {
    "typeDraw sequence, first call": {
-    "max": 1.35,
-    "measured": 1.327,
-    "from": "the core speed lane at 1d23fff8 (fc3e881e after adds only the API report), the median of three runs of `bun bench/ab.ts --rounds 5 --only typeDraw --types <the 18 built>`: ab-2026-12-03T01-12-41-492Z (load 15.6-28.2), ab-2026-12-03T01-20-52-223Z (6.8-8.1) and ab-2026-12-03T01-22-18-605Z (6.2-18.7): 1.327, 1.262, 1.343"
+    "max": 1.3,
+    "measured": 1.273,
+    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.273; the lane's median of three (loads 10-36): 1.212; the higher, rounded up to the next 0.05"
    },
    "layered layout at 8 nodes": {
     "max": 1.4,
@@ -247,39 +249,39 @@
     "from": "s1 ab-drag3: 0.541 against 0.004 ms, the cost of laying a drop out when the pointer picks it; the absolute gate is frameP95 1 ms"
    },
    "typeDraw mindmap, warm": {
-    "max": 2.25,
-    "measured": 2.243,
-    "from": "the core speed lane at 1d23fff8 (fc3e881e after adds only the API report), the median of three runs of `bun bench/ab.ts --rounds 5 --only typeDraw --types <the 18 built>`: ab-2026-12-03T01-12-41-492Z (load 15.6-28.2), ab-2026-12-03T01-20-52-223Z (6.8-8.1) and ab-2026-12-03T01-22-18-605Z (6.2-18.7): 2.305, 2.186, 2.243"
+    "max": 2.5,
+    "measured": 2.45,
+    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 2.194; the lane's median of three (loads 10-36): 2.45; the higher, rounded up to the next 0.05"
    },
    "typeDraw mindmap, early calls": {
-    "max": 2.8,
-    "measured": 2.778,
-    "from": "the core speed lane at 1d23fff8 (fc3e881e after adds only the API report), the median of three runs of `bun bench/ab.ts --rounds 5 --only typeDraw --types <the 18 built>`: ab-2026-12-03T01-12-41-492Z (load 15.6-28.2), ab-2026-12-03T01-20-52-223Z (6.8-8.1) and ab-2026-12-03T01-22-18-605Z (6.2-18.7): 3.085, 2.778, 2.654"
+    "max": 2.9,
+    "measured": 2.881,
+    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 2.252; the lane's median of three (loads 10-36): 2.881; the higher, rounded up to the next 0.05"
    },
    "typeDraw mindmap, first call": {
-    "max": 1.85,
-    "measured": 1.839,
-    "from": "the core speed lane at 1d23fff8 (fc3e881e after adds only the API report), the median of three runs of `bun bench/ab.ts --rounds 5 --only typeDraw --types <the 18 built>`: ab-2026-12-03T01-12-41-492Z (load 15.6-28.2), ab-2026-12-03T01-20-52-223Z (6.8-8.1) and ab-2026-12-03T01-22-18-605Z (6.2-18.7): 1.839, 1.771, 1.858"
+    "max": 1.9,
+    "measured": 1.88,
+    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.847; the lane's median of three (loads 10-36): 1.88; the higher, rounded up to the next 0.05"
    },
    "typeDraw ishikawa, warm": {
-    "max": 1.35,
-    "measured": 1.331,
-    "from": "the lead's ab at 25be8687 after the core speed lane (5 rounds, load 4.7-4.9): 0.106 against 0.0798 ms; was 1.5"
+    "max": 1.3,
+    "measured": 1.289,
+    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.151; the lane's median of three (loads 10-36): 1.289; the higher, rounded up to the next 0.05"
    },
    "typeDraw ishikawa, early calls": {
-    "max": 1.3,
-    "measured": 1.281,
-    "from": "the lead's ab at 25be8687 after the core speed lane (5 rounds, load 4.7-4.9): 0.205 against 0.16 ms; was 1.15"
+    "max": 1.2,
+    "measured": 1.176,
+    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.176; the lane's median of three (loads 10-36): 1.146; the higher, rounded up to the next 0.05"
    },
    "typeDraw sequence, warm": {
-    "max": 1.15,
-    "measured": 1.128,
-    "from": "the core speed lane at 1d23fff8 (fc3e881e after adds only the API report), the median of three runs of `bun bench/ab.ts --rounds 5 --only typeDraw --types <the 18 built>`: ab-2026-12-03T01-12-41-492Z (load 15.6-28.2), ab-2026-12-03T01-20-52-223Z (6.8-8.1) and ab-2026-12-03T01-22-18-605Z (6.2-18.7): 1.114, 1.128, 1.263"
+    "max": 1.2,
+    "measured": 1.169,
+    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.136; the lane's median of three (loads 10-36): 1.169; the higher, rounded up to the next 0.05"
    },
    "typeDraw gantt, warm": {
-    "max": 1.1,
-    "measured": 1.084,
-    "from": "the core speed lane at 1d23fff8 (fc3e881e after adds only the API report), the median of three runs of `bun bench/ab.ts --rounds 5 --only typeDraw --types <the 18 built>`: ab-2026-12-03T01-12-41-492Z (load 15.6-28.2), ab-2026-12-03T01-20-52-223Z (6.8-8.1) and ab-2026-12-03T01-22-18-605Z (6.2-18.7): 0.858, 1.084, 1.085"
+    "max": 1.05,
+    "measured": 1.031,
+    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.02; the lane's median of three (loads 10-36): 1.031; the higher, rounded up to the next 0.05"
    },
    "typeDraw gitGraph, warm": {
     "max": 1.25,
@@ -287,9 +289,9 @@
     "from": "the core speed lane at 1d23fff8 (fc3e881e after adds only the API report), the median of three runs of `bun bench/ab.ts --rounds 5 --only typeDraw --types <the 18 built>`: ab-2026-12-03T01-12-41-492Z (load 15.6-28.2), ab-2026-12-03T01-20-52-223Z (6.8-8.1) and ab-2026-12-03T01-22-18-605Z (6.2-18.7): 1.179, 1.227, 1.241"
    },
    "typeDraw kanban, warm": {
-    "max": 1.4,
-    "measured": 1.39,
-    "from": "the core speed lane at 1d23fff8 (fc3e881e after adds only the API report), the median of three runs of `bun bench/ab.ts --rounds 5 --only typeDraw --types <the 18 built>`: ab-2026-12-03T01-12-41-492Z (load 15.6-28.2), ab-2026-12-03T01-20-52-223Z (6.8-8.1) and ab-2026-12-03T01-22-18-605Z (6.2-18.7): 1.390, 1.377, 1.444"
+    "max": 1.25,
+    "measured": 1.233,
+    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.017; the lane's median of three (loads 10-36): 1.233; the higher, rounded up to the next 0.05"
    },
    "typeDraw kanban, early calls": {
     "max": 1.15,
@@ -297,49 +299,49 @@
     "from": "the core speed lane at 1d23fff8 (fc3e881e after adds only the API report), the median of three runs of `bun bench/ab.ts --rounds 5 --only typeDraw --types <the 18 built>`: ab-2026-12-03T01-12-41-492Z (load 15.6-28.2), ab-2026-12-03T01-20-52-223Z (6.8-8.1) and ab-2026-12-03T01-22-18-605Z (6.2-18.7): 1.048, 1.149, 1.209"
    },
    "typeDraw eventmodeling, warm": {
-    "max": 1.7,
-    "measured": 1.666,
-    "from": "the core speed lane at 1d23fff8 (fc3e881e after adds only the API report), the median of three runs of `bun bench/ab.ts --rounds 5 --only typeDraw --types <the 18 built>`: ab-2026-12-03T01-12-41-492Z (load 15.6-28.2), ab-2026-12-03T01-20-52-223Z (6.8-8.1) and ab-2026-12-03T01-22-18-605Z (6.2-18.7): 1.722, 1.642, 1.666"
+    "max": 1.55,
+    "measured": 1.542,
+    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.542; the lane's median of three (loads 10-36): 1.491; the higher, rounded up to the next 0.05"
    },
    "typeDraw eventmodeling, early calls": {
-    "max": 1.35,
-    "measured": 1.349,
-    "from": "the core speed lane at 1d23fff8 (fc3e881e after adds only the API report), the median of three runs of `bun bench/ab.ts --rounds 5 --only typeDraw --types <the 18 built>`: ab-2026-12-03T01-12-41-492Z (load 15.6-28.2), ab-2026-12-03T01-20-52-223Z (6.8-8.1) and ab-2026-12-03T01-22-18-605Z (6.2-18.7): 1.500, 1.349, 1.341"
+    "max": 1.8,
+    "measured": 1.789,
+    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.789; the lane's median of three (loads 10-36): 1.441; the higher, rounded up to the next 0.05"
    },
    "typeDraw eventmodeling, first call": {
-    "max": 1.2,
-    "measured": 1.168,
-    "from": "the core speed lane at 1d23fff8 (fc3e881e after adds only the API report), the median of three runs of `bun bench/ab.ts --rounds 5 --only typeDraw --types <the 18 built>`: ab-2026-12-03T01-12-41-492Z (load 15.6-28.2), ab-2026-12-03T01-20-52-223Z (6.8-8.1) and ab-2026-12-03T01-22-18-605Z (6.2-18.7): 1.232, 1.168, 1.124"
+    "max": 1.45,
+    "measured": 1.444,
+    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.392; the lane's median of three (loads 10-36): 1.444; the higher, rounded up to the next 0.05"
    },
    "typeDraw venn, early calls": {
-    "max": 1.25,
-    "measured": 1.215,
-    "from": "the core speed lane at 1d23fff8 (fc3e881e after adds only the API report), the median of three runs of `bun bench/ab.ts --rounds 5 --only typeDraw --types <the 18 built>`: ab-2026-12-03T01-12-41-492Z (load 15.6-28.2), ab-2026-12-03T01-20-52-223Z (6.8-8.1) and ab-2026-12-03T01-22-18-605Z (6.2-18.7): 1.125, 1.215, 1.406"
+    "max": 1.55,
+    "measured": 1.52,
+    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.269; the lane's median of three (loads 10-36): 1.52; the higher, rounded up to the next 0.05"
    },
    "typeDraw venn, first call": {
-    "max": 1.05,
-    "measured": 1.048,
-    "from": "the core speed lane at 1d23fff8 (fc3e881e after adds only the API report), the median of three runs of `bun bench/ab.ts --rounds 5 --only typeDraw --types <the 18 built>`: ab-2026-12-03T01-12-41-492Z (load 15.6-28.2), ab-2026-12-03T01-20-52-223Z (6.8-8.1) and ab-2026-12-03T01-22-18-605Z (6.2-18.7): 0.938, 1.048, 1.216"
+    "max": 1.3,
+    "measured": 1.251,
+    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.106; the lane's median of three (loads 10-36): 1.251; the higher, rounded up to the next 0.05"
    },
    "typeDraw wardley, early calls": {
-    "max": 1.3,
-    "measured": 1.295,
-    "from": "the lead's ab at 25be8687 after the core speed lane (5 rounds, load 4.7-4.9): 0.243 against 0.188 ms; was 1.9"
+    "max": 1.4,
+    "measured": 1.362,
+    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.288; the lane's median of three (loads 10-36): 1.362; the higher, rounded up to the next 0.05"
    },
    "typeDraw wardley, warm": {
-    "max": 1.45,
-    "measured": 1.437,
-    "from": "the lead's ab at 25be8687 after the core speed lane (5 rounds, load 4.7-4.9): 0.125 against 0.0871 ms; was 2.1"
+    "max": 1.5,
+    "measured": 1.456,
+    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.444; the lane's median of three (loads 10-36): 1.456; the higher, rounded up to the next 0.05"
    },
    "typeDraw cynefin, early calls": {
-    "max": 1.1,
-    "measured": 1.091,
-    "from": "the lead's ab at 25be8687 after the core speed lane (5 rounds, load 4.7-4.9): 0.441 against 0.404 ms; was 1.45"
+    "max": 1.4,
+    "measured": 1.362,
+    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.362; the lane's median of three (loads 10-36): 1.324; the higher, rounded up to the next 0.05"
    },
    "typeDraw cynefin, first call": {
-    "max": 1.1,
-    "measured": 1.073,
-    "from": "the lead's ab at 25be8687 after the core speed lane (5 rounds, load 4.7-4.9): 5.523 against 5.147 ms; was 1.15"
+    "max": 1.2,
+    "measured": 1.157,
+    "from": "step 10 merged (f7b3457f): the lead's `bun bench/ab.ts --rounds 5 --only typeDraw --types agentflow,cynefin,eventmodeling,gitGraph,packet,radar,railroad,timeline,treeView --report-only`, load 10.7-8.1 (ab-2026-12-03T15-57-58-497Z): 1.157; the lane's full run on the same code (`--b <copy of 3618668b with the conditional yield> --b-probe bench/probes/rewrite.ts --rounds 5 --only typeDraw --report-only`, load 4.7-5.5): 1.115; rewrite d9bdffb0 alone in the lane's run: 1.108; the higher, rounded up to the next 0.05 strictly above; was 1.1"
    },
    "typeDraw cynefin, warm": {
     "max": 1.6,
@@ -347,9 +349,9 @@
     "from": "the lead's ab at 25be8687 after the core speed lane (5 rounds, load 4.7-4.9): 0.124 against 0.078 ms; was 1.95"
    },
    "typeDraw railroad, early calls": {
-    "max": 2.25,
-    "measured": 2.21,
-    "from": "the lead's ab at 25be8687 after the core speed lane (5 rounds, load 4.7-4.9): 0.456 against 0.207 ms; was 2.75"
+    "max": 2.15,
+    "measured": 2.114,
+    "from": "step 10 merged (f7b3457f): the lead's `bun bench/ab.ts --rounds 5 --only typeDraw --types agentflow,cynefin,eventmodeling,gitGraph,packet,radar,railroad,timeline,treeView --report-only`, load 10.7-8.1 (ab-2026-12-03T15-57-58-497Z): 2.050; the lane's full run on the same code (`--b <copy of 3618668b with the conditional yield> --b-probe bench/probes/rewrite.ts --rounds 5 --only typeDraw --report-only`, load 4.7-5.5): 2.114; rewrite d9bdffb0 alone in the lane's run: inside 1.9; the higher, rounded up to the next 0.05 strictly above; was 1.9"
    },
    "typeDraw railroad, first call": {
     "max": 1.4,
@@ -357,29 +359,114 @@
     "from": "the lead's ab at 25be8687 after the core speed lane (5 rounds, load 4.7-4.9): 2.469 against 1.775 ms; was 1.4"
    },
    "typeDraw railroad, warm": {
-    "max": 2.45,
-    "measured": 2.406,
-    "from": "the lead's ab at 25be8687 after the core speed lane (5 rounds, load 4.7-4.9): 0.251 against 0.104 ms; was 3.2"
+    "max": 2.25,
+    "measured": 2.2,
+    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.736; the lane's median of three (loads 10-36): 2.2; the higher, rounded up to the next 0.05"
    },
    "typeDraw packet, early calls": {
-    "max": 1.4,
-    "measured": 1.376,
-    "from": "the lead's ab at 25be8687 after the core speed lane (5 rounds, load 4.7-4.9): 0.265 against 0.193 ms; was 1.8"
+    "max": 1.25,
+    "measured": 1.218,
+    "from": "step 10 merged (f7b3457f): the lead's `bun bench/ab.ts --rounds 5 --only typeDraw --types agentflow,cynefin,eventmodeling,gitGraph,packet,radar,railroad,timeline,treeView --report-only`, load 10.7-8.1 (ab-2026-12-03T15-57-58-497Z): 0.910; the lane's full run on the same code (`--b <copy of 3618668b with the conditional yield> --b-probe bench/probes/rewrite.ts --rounds 5 --only typeDraw --report-only`, load 4.7-5.5): 1.218; rewrite d9bdffb0 alone in the lane's run: inside 1.2; the higher, rounded up to the next 0.05 strictly above; was 1.2"
    },
    "typeDraw packet, warm": {
-    "max": 1.3,
-    "measured": 1.27,
-    "from": "the lead's ab at 25be8687 after the core speed lane (5 rounds, load 4.7-4.9): 0.141 against 0.111 ms; was 1.75"
+    "max": 1.2,
+    "measured": 1.175,
+    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 0.996; the lane's median of three (loads 10-36): 1.175; the higher, rounded up to the next 0.05"
    },
    "typeDraw info, early calls": {
     "max": 1.2,
-    "measured": 1.183,
-    "from": "the lead's ab at 25be8687 after the core speed lane (5 rounds, load 4.7-4.9): 0.0196 against 0.0166 ms; was 1.35"
+    "measured": 1.162,
+    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.162; the lane's median of three (loads 10-36): 1.113; the higher, rounded up to the next 0.05"
    },
-   "typeDraw info, warm": {
+   "typeDraw agentflow, first call": {
+    "max": 1.1,
+    "measured": 1.075,
+    "from": "step 8b, after the kit's `inkOn` and `arrange`: the lead's `bun bench/ab.ts --rounds 9 --only typeDraw --types block,c4,architecture,flowchart,state,class,er,requirement,usecase,swimlane,agentflow` at 873ab8ad, load 17.3-7.2 (ab-2026-12-03T04-38-20-192Z): 1.075 (the lead's at 5c2df0ca read 1.011, the speed lane's 1.028, the lead's at 7d615635 1.019); rounded up to the next 0.05"
+   },
+   "typeDraw gantt, early calls": {
+    "max": 1.1,
+    "measured": 1.051,
+    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 0.901; the lane's median of three (loads 10-36): 1.051; the higher, rounded up to the next 0.05"
+   },
+   "typeDraw gantt, first call": {
     "max": 1.05,
-    "measured": 1.021,
-    "from": "the lead's ab at 25be8687 after the core speed lane (5 rounds, load 4.7-4.9): 0.0122 against 0.0119 ms; was 1.15"
+    "measured": 1.024,
+    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.024; the lane did not measure it"
+   },
+   "typeDraw gitGraph, first call": {
+    "max": 1.1,
+    "measured": 1.07,
+    "from": "step 10 merged (f7b3457f): the lead's `bun bench/ab.ts --rounds 5 --only typeDraw --types agentflow,cynefin,eventmodeling,gitGraph,packet,radar,railroad,timeline,treeView --report-only`, load 10.7-8.1 (ab-2026-12-03T15-57-58-497Z): 1.070; the lane's full run on the same code (`--b <copy of 3618668b with the conditional yield> --b-probe bench/probes/rewrite.ts --rounds 5 --only typeDraw --report-only`, load 4.7-5.5): 1.051; rewrite d9bdffb0 alone in the lane's run: 1.059; the higher, rounded up to the next 0.05 strictly above; was 1.05"
+   },
+   "typeDraw info, first call": {
+    "max": 1.35,
+    "measured": 1.319,
+    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.273; the lane's median of three (loads 10-36): 1.319; the higher, rounded up to the next 0.05"
+   },
+   "typeDraw ishikawa, first call": {
+    "max": 1.25,
+    "measured": 1.2,
+    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.2; the lane's median of three (loads 10-36): 1.062; the higher, rounded up to the next 0.05"
+   },
+   "typeDraw journey, first call": {
+    "max": 1.05,
+    "measured": 1.017,
+    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.017; the lane did not measure it"
+   },
+   "typeDraw sequence, early calls": {
+    "max": 1.05,
+    "measured": 1.015,
+    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 0.987; the lane's median of three (loads 10-36): 1.015; the higher, rounded up to the next 0.05"
+   },
+   "typeDraw timeline, early calls": {
+    "max": 1.2,
+    "measured": 1.161,
+    "from": "step 10 merged (f7b3457f): the lead's `bun bench/ab.ts --rounds 5 --only typeDraw --types agentflow,cynefin,eventmodeling,gitGraph,packet,radar,railroad,timeline,treeView --report-only`, load 10.7-8.1 (ab-2026-12-03T15-57-58-497Z): 0.962; the lane's full run on the same code (`--b <copy of 3618668b with the conditional yield> --b-probe bench/probes/rewrite.ts --rounds 5 --only typeDraw --report-only`, load 4.7-5.5): 1.161; rewrite d9bdffb0 alone in the lane's run: 1.183; the higher, rounded up to the next 0.05 strictly above; was 1.1"
+   },
+   "typeDraw timeline, warm": {
+    "max": 1.05,
+    "measured": 1.005,
+    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.005; the lane did not measure it"
+   },
+   "typeDraw venn, warm": {
+    "max": 1.1,
+    "measured": 1.063,
+    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.041; the lane's median of three (loads 10-36): 1.063; the higher, rounded up to the next 0.05"
+   },
+   "drag step p95, a line": {
+    "max": 2.35,
+    "measured": 2.115,
+    "from": "step 10, the lead's call: `bun bench/ab.ts --rounds 5 --only drag` at 905e46a3 (load 8.8-21.9) 0.0077 against today's 0.0036 ms; at b23a6882 (load 5.1-21.0) 1.894; the algebra's step is O(states) by design, where today's line drag does almost nothing a move; the absolute gate is step 0.05 ms (FRICTION.md, 2026-12-02: ab, drag step p95 a line)"
+   },
+   "typeDraw architecture, early calls": {
+    "max": 1.4,
+    "measured": 1.398,
+    "from": "step 8b: the lane's `bun bench/ab.ts --rounds 5` at abf292c4, load 12.5-19.8: 1.398; the lead's `bun bench/ab.ts --rounds 9 --only typeDraw --types block,c4,architecture,flowchart,state,class,er,requirement,usecase,swimlane,agentflow` at 873ab8ad, load 17.3-7.2 (ab-2026-12-03T04-38-20-192Z): 1.104; the higher, rounded up to the next 0.05 (the lead's call)"
+   },
+   "typeDraw architecture, first call": {
+    "max": 1.3,
+    "measured": 1.268,
+    "from": "lane follow-ups merged: the lead's `bun bench/ab.ts --rounds 5 --only typeDraw --types architecture,flowchart,state,class,er,c4,block` at 74534fc6, load 3.4-4.1 (ab-2026-12-03T08-28-30-170Z): 1.268; the merge's own share, against the tree of 561815ea (`--rounds 9 --a <lane 8b-grid> --a-probe <lane 8b-grid>/bench/probes/rewrite.ts`, load 2.5-2.6): 1.018, warm 0.998; rounded up to the next 0.05 (FRICTION.md, 2026-12-03: ab typeDraw architecture, first call, 1.25 -> 1.3); earlier step 8b: the lane's `bun bench/ab.ts --rounds 5` at abf292c4, load 12.5-19.8: 1.216; the lead's `bun bench/ab.ts --rounds 9` at 873ab8ad, load 17.3-7.2 (ab-2026-12-03T04-38-20-192Z): 0.82"
+   },
+   "typeDraw architecture, warm": {
+    "max": 1.7,
+    "measured": 1.664,
+    "from": "step 8b: the lane's `bun bench/ab.ts --rounds 5` at abf292c4, load 12.5-19.8: 1.664; the lead's `bun bench/ab.ts --rounds 9 --only typeDraw --types block,c4,architecture,flowchart,state,class,er,requirement,usecase,swimlane,agentflow` at 873ab8ad, load 17.3-7.2 (ab-2026-12-03T04-38-20-192Z): 1.527; the higher, rounded up to the next 0.05 (the lead's call)"
+   },
+   "typeDraw gitGraph, early calls": {
+    "max": 1.1,
+    "measured": 1.058,
+    "from": "step 10 merged (f7b3457f): the lead's `bun bench/ab.ts --rounds 5 --only typeDraw --types agentflow,cynefin,eventmodeling,gitGraph,packet,radar,railroad,timeline,treeView --report-only`, load 10.7-8.1 (ab-2026-12-03T15-57-58-497Z): 1.058; the lane's full run on the same code (`--b <copy of 3618668b with the conditional yield> --b-probe bench/probes/rewrite.ts --rounds 5 --only typeDraw --report-only`, load 4.7-5.5): inside 1; rewrite d9bdffb0 alone in the lane's run: inside 1; the higher, rounded up to the next 0.05 strictly above; was 1 (ab.max)"
+   },
+   "typeDraw treeView, early calls": {
+    "max": 1.15,
+    "measured": 1.119,
+    "from": "step 10 merged (f7b3457f): the lead's `bun bench/ab.ts --rounds 5 --only typeDraw --types agentflow,cynefin,eventmodeling,gitGraph,packet,radar,railroad,timeline,treeView --report-only`, load 10.7-8.1 (ab-2026-12-03T15-57-58-497Z): 1.119; the lane's full run on the same code (`--b <copy of 3618668b with the conditional yield> --b-probe bench/probes/rewrite.ts --rounds 5 --only typeDraw --report-only`, load 4.7-5.5): inside 1; rewrite d9bdffb0 alone in the lane's run: inside 1; the higher, rounded up to the next 0.05 strictly above; was 1 (ab.max)"
+   },
+   "typeDraw radar, first call": {
+    "max": 1.1,
+    "measured": 1.052,
+    "from": "step 10 merged (f7b3457f): the lead's `bun bench/ab.ts --rounds 5 --only typeDraw --types agentflow,cynefin,eventmodeling,gitGraph,packet,radar,railroad,timeline,treeView --report-only`, load 10.7-8.1 (ab-2026-12-03T15-57-58-497Z): 0.815; the lane's full run on the same code (`--b <copy of 3618668b with the conditional yield> --b-probe bench/probes/rewrite.ts --rounds 5 --only typeDraw --report-only`, load 4.7-5.5): 1.052; rewrite d9bdffb0 alone in the lane's run: inside 1; the higher, rounded up to the next 0.05 strictly above; was 1 (ab.max)"
    }
   },
   "kind": "measured"
@@ -451,18 +538,19 @@
   },
   "entries": {
    ".": {
-    "budget": 88700,
+    "budget": 106900,
     "kind": "measured",
-    "measured": 88691,
-    "raised": "FRICTION.md, 2026-12-02: bytes ., 88,600 -> 88,700 (step 11: Diagram's declared toJsonSchema, Types and types, +125 B, and Mermaid.write's front matter without undefined keys, +12 B: 88,691 by bytes.ts at the lane, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 87,900 -> 88,600 (step 8f's stress engine and the core speed lane merged: 88,554 by bytes.ts at the merge, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 86,100 -> 87,900 (step 8f: the barrel holds Layout.stress, 87,880 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 85,200 -> 86,100 (step 8e: the barrel holds Layout.radial, 86,086 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 85,100 -> 85,200 (step 8e merged with rewrite at 1a159a4e: 85,119 by bytes.ts, rounded up to 100 B; step 8e's overlap check, Svg loop and lines fix on top of steps 8c and 8d); earlier FRICTION.md, 2026-12-02: bytes ., 85,000 -> 85,100 (steps 8c and 8d merged: 85,002 by bytes.ts at d4e73659, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 83,600 -> 85,000 (step 8d: the barrel holds Layout.tree, 84,950 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 82,500 -> 83,600 (step 9 at c42d4e9e: the barrel holds Motion, 83,562 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 73,100 -> 82,500 (step 3 with steps 4 and 6 merged: the barrel holds every module, and ./Scene, ./Data and ./Mermaid rose)",
+    "measured": 106809,
+    "raised": "FRICTION.md, 2026-12-03: bytes ., 106,800 -> 106,900, the board page, 77,900 -> 78,000, and the kanban page, draw only, 21,500 -> 21,600 (step 10, Diagram.draw's paint yield made conditional, the lead's call: 106,809 by bytes.ts on that commit, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ., 99,300 -> 106,800 (step 10 merged with rewrite d9bdffb0: rewrite's barrel 92,572 with step 10's Board and Drag; 100,120 on the lane alone at e36d67a0, the key walk and `base` included; 106,775 by bytes.ts at 2455f544, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 86,100 -> 99,300 (step 10: the barrel holds Board and Drag, the drag algebra and the session; 99,236 by bytes.ts at 5569d702, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 85,200 -> 86,100 (step 8e: the barrel holds Layout.radial, 86,086 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 85,100 -> 85,200 (step 8e merged with rewrite at 1a159a4e: 85,119 by bytes.ts, rounded up to 100 B; step 8e's overlap check, Svg loop and lines fix on top of steps 8c and 8d); earlier FRICTION.md, 2026-12-02: bytes ., 85,000 -> 85,100 (steps 8c and 8d merged: 85,002 by bytes.ts at d4e73659, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 83,600 -> 85,000 (step 8d: the barrel holds Layout.tree, 84,950 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 82,500 -> 83,600 (step 9 at c42d4e9e: the barrel holds Motion, 83,562 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 73,100 -> 82,500 (step 3 with steps 4 and 6 merged: the barrel holds every module, and ./Scene, ./Data and ./Mermaid rose)",
     "from": "s0-core 64,864, s3-gantt 61,564, s2-sequence 62,104, s4-charts-morph 65,850 (at e4d79771, with Data, Motion and Scale, by bytes.ts; 61,552 at 3b6a9f06), s1-board-drag 66,393 (at 89f5479e)",
     "headroom": 0.1,
     "file": "src/index.ts"
    },
    "./Board": {
-    "budget": 22100,
+    "budget": 42600,
     "kind": "measured",
-    "measured": 20032,
+    "measured": 42559,
+    "raised": "FRICTION.md, 2026-12-03: bytes ./Board, 40,200 -> 42,600 (step 10 merged with rewrite d9bdffb0: 41,036 on the lane alone at e36d67a0 (the key walk and `base`, +866), and rewrite's core under the session; 42,559 by bytes.ts at 2455f544, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ./Board, 22,100 -> 40,200 (step 10: the session with the drag algebra and its renders, the transitions and the type's check; 40,170 by bytes.ts at 5569d702, rounded up to 100 B)",
     "from": "s1 RESULTS section 2 at 89f5479e (whole entry, Effect external; Schema inside, for checking drops)",
     "headroom": 0.1,
     "fixture": "src/Board.ts"
@@ -484,9 +572,10 @@
     "file": "src/Diagram.ts"
    },
    "./Drag": {
-    "budget": 10800,
+    "budget": 29900,
     "kind": "measured",
-    "measured": 9783,
+    "measured": 29864,
+    "raised": "FRICTION.md, 2026-12-03: bytes ./Drag, 28,300 -> 29,900 (step 10 merged with rewrite d9bdffb0: 28,298 on the lane alone at e36d67a0, and rewrite's core under the drag; 29,864 by bytes.ts at 2455f544, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ./Drag, 10,800 -> 28,300 (step 10, U-drag-algebra: the algebra, its generator and an engine that draws the states, so the drawing pipeline is in the entry; 28,277 by bytes.ts at 5569d702, rounded up to 100 B)",
     "from": "s1 RESULTS section 2 at 89f5479e (no Schema)",
     "headroom": 0.1,
     "fixture": "src/Drag.ts"
@@ -526,10 +615,10 @@
     "file": "src/Kernel.ts"
    },
    "./Layout": {
-    "budget": 23400,
+    "budget": 26500,
     "kind": "measured",
-    "measured": 23321,
-    "raised": "FRICTION.md, 2026-12-02: bytes ./Layout, 21,700 -> 23,400 (step 8f: Layout.stress, the declared stress engine; 23,321 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ./Layout, 20,700 -> 21,700 (step 8e: Layout.radial, the declared radial engine; 21,640 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ./Layout, 20,100 -> 20,700 (step 8d: Layout.tree, the declared tree engine; 20,694 by bytes.ts, rounded up to 100 B)",
+    "measured": 26446,
+    "raised": "FRICTION.md, 2026-12-02: bytes ./Layout, 23,400 -> 26,500 (step 8b: Layout.grid, the declared grid engine; 26,446 by bytes.ts after merging rewrite 8a208388, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ./Layout, 21,700 -> 23,400 (step 8f: Layout.stress, the declared stress engine; 23,321 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ./Layout, 20,700 -> 21,700 (step 8e: Layout.radial, the declared radial engine; 21,640 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ./Layout, 20,100 -> 20,700 (step 8d: Layout.tree, the declared tree engine; 20,694 by bytes.ts, rounded up to 100 B)",
     "from": "s0-core 18,195, s3-gantt 15,037, s2-sequence 15,038, s4-charts-morph 15,037, s1-board-drag 14,985 (at 89f5479e)",
     "headroom": 0.1,
     "file": "src/Layout.ts"
@@ -561,9 +650,10 @@
     "file": "src/Motion.ts"
    },
    "./Part": {
-    "budget": 2800,
+    "budget": 2900,
     "kind": "measured",
-    "measured": 2526,
+    "measured": 2809,
+    "raised": "FRICTION.md, 2026-12-02: bytes ./Part, 2,800 -> 2,900 (step 10: a collection's `value`, the field a value drag sets; 2,809 by bytes.ts at 5569d702, rounded up to 100 B)",
     "from": "s0-core 2,452, s3-gantt 2,473, s2-sequence 2,526, s4-charts-morph 2,452, s1-board-drag 2,452 (at 89f5479e)",
     "headroom": 0.1,
     "file": "src/Part.ts"
@@ -603,13 +693,13 @@
     "file": "src/Scene.ts"
    },
    "./Svg": {
-    "budget": 3300,
+    "budget": 3500,
     "kind": "measured",
-    "measured": 3292,
+    "measured": 3435,
     "from": "s0-core 2,757, s3-gantt 2,587, s2-sequence 2,684, s4-charts-morph 2,706, s1-board-drag 2,639 (at 89f5479e)",
     "headroom": 0.1,
     "file": "src/Svg.ts",
-    "raised": "FRICTION.md, 2026-12-02: bytes ./Svg, 3,100 -> 3,300 (the core speed lane, Svg.write: 3,292 by bytes.ts, rounded up to 100 B)"
+    "raised": "FRICTION.md, 2026-12-02: bytes ., 88,800 -> 88,900, ./Svg, 3,300 -> 3,500, and the scene page, 5,700 -> 5,800 (the id prefix's four-lane hash: 3,435 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ./Svg, 3,100 -> 3,300 (the core speed lane, Svg.write: 3,292 by bytes.ts, rounded up to 100 B)"
    },
    "./Text": {
     "budget": 15700,
@@ -628,108 +718,172 @@
     "file": "src/Track.ts"
    },
    "./testing": {
-    "budget": 27400,
+    "budget": 31400,
     "kind": "measured",
-    "measured": 24893,
-    "from": "s0-core 24,799, s3-gantt 24,822, s2-sequence 24,893, s4-charts-morph 24,194, s1-board-drag 10,326 (at 89f5479e)",
-    "headroom": 0.1,
+    "measured": 31374,
+    "from": "the test kits at 2bb533c8: 31,374 by bytes.ts (28,178 at 444a9055 before them), raised to it rounded up to 100 B (FRICTION.md, 2026-12-02; the entry is outside the gate, bytes.outside); was s0-core 24,799, s3-gantt 24,822, s2-sequence 24,893, s4-charts-morph 24,194, s1-board-drag 10,326 (at 89f5479e) plus 10%",
+    "headroom": 0,
     "file": "src/testing/index.ts"
    },
    "./types/agentflow": {
     "file": "src/types/agentflow/index.ts",
-    "budget": 60500,
+    "budget": 38500,
     "kind": "estimated",
+    "measured": 34998,
+    "measuredAt": "step 8a, bun bench/gates/bytes.ts at 968131cc: the lower of the ceiling (60,500) and 34,998 plus 10% is 38,500",
     "basis": "family graphs: the largest spiked index entry among flowchart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/agentflow/draw": {
     "file": "src/types/agentflow/draw.ts",
-    "budget": 48200,
+    "budget": 34400,
     "kind": "estimated",
+    "measured": 31229,
+    "measuredAt": "step 8a, bun bench/gates/bytes.ts at 968131cc: the lower of the ceiling (48,200) and 31,229 plus 10% is 34,400",
     "basis": "family graphs: the largest spiked /draw entry among flowchart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/agentflow/mermaid": {
+    "file": "src/types/agentflow/mermaid.ts",
+    "budget": 51900,
+    "kind": "estimated",
+    "measured": 47160,
+    "measuredAt": "step 8a, bun bench/gates/bytes.ts at 968131cc: the lower of the ceiling (52,700) and 47,160 plus 10% is 51,900",
+    "basis": "family graphs: the largest spiked /mermaid entry among flowchart, gantt, pie, sequence, xychart, plus 10% (the grid family's row); a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/agentflow/model": {
+    "file": "src/types/agentflow/model.ts",
+    "budget": 3300,
+    "kind": "estimated",
+    "measured": 2959,
+    "measuredAt": "step 8a, bun bench/gates/bytes.ts at 968131cc: the lower of the ceiling (18,500) and 2,959 plus 10% is 3,300",
+    "basis": "family graphs: the largest spiked /model entry among flowchart, gantt, pie, sequence, xychart, plus 10% (the grid family's row); a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/architecture": {
     "file": "src/types/architecture/index.ts",
-    "budget": 60500,
+    "budget": 43300,
     "kind": "estimated",
+    "measured": 39343,
+    "measuredAt": "step 8b, bun bench/gates/bytes.ts at e3d7dbe3: the lower of the ceiling (60,500) and 39,343 plus 10% is 43,300",
     "basis": "family grid: the largest spiked index entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/architecture/draw": {
     "file": "src/types/architecture/draw.ts",
-    "budget": 48200,
+    "budget": 39000,
     "kind": "estimated",
+    "measured": 35429,
+    "measuredAt": "step 8b, bun bench/gates/bytes.ts at e3d7dbe3: the lower of the ceiling (48,200) and 35,429 plus 10% is 39,000",
     "basis": "family grid: the largest spiked /draw entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/architecture/mermaid": {
     "file": "src/types/architecture/mermaid.ts",
     "budget": 52700,
     "kind": "estimated",
+    "measured": 48809,
+    "measuredAt": "step 8b, bun bench/gates/bytes.ts at e3d7dbe3: the lower of the ceiling and 48,809 plus 10% (53,700) is the ceiling",
     "basis": "family grid: the largest spiked /mermaid entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/architecture/model": {
     "file": "src/types/architecture/model.ts",
-    "budget": 18500,
+    "budget": 3400,
     "kind": "estimated",
+    "measured": 3004,
+    "measuredAt": "step 8b, bun bench/gates/bytes.ts at e3d7dbe3: the lower of the ceiling (18,500) and 3,004 plus 10% is 3,400",
     "basis": "family grid: the largest spiked /model entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/block": {
     "file": "src/types/block/index.ts",
-    "budget": 60500,
+    "budget": 41700,
     "kind": "estimated",
+    "measured": 37892,
+    "measuredAt": "step 8b, bun bench/gates/bytes.ts at e3d7dbe3: the lower of the ceiling (60,500) and 37,892 plus 10% is 41,700",
     "basis": "family grid: the largest spiked index entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/block/draw": {
     "file": "src/types/block/draw.ts",
-    "budget": 48200,
+    "budget": 37500,
     "kind": "estimated",
+    "measured": 34021,
+    "measuredAt": "step 8b, bun bench/gates/bytes.ts at e3d7dbe3: the lower of the ceiling (48,200) and 34,021 plus 10% is 37,500",
     "basis": "family grid: the largest spiked /draw entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/block/mermaid": {
     "file": "src/types/block/mermaid.ts",
     "budget": 52700,
     "kind": "estimated",
+    "measured": 49785,
+    "measuredAt": "step 8b, bun bench/gates/bytes.ts at e3d7dbe3: the lower of the ceiling and 49,785 plus 10% (54,800) is the ceiling",
     "basis": "family grid: the largest spiked /mermaid entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/block/model": {
     "file": "src/types/block/model.ts",
-    "budget": 18500,
+    "budget": 3400,
     "kind": "estimated",
+    "measured": 3035,
+    "measuredAt": "step 8b, bun bench/gates/bytes.ts at e3d7dbe3: the lower of the ceiling (18,500) and 3,035 plus 10% is 3,400",
     "basis": "family grid: the largest spiked /model entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/c4": {
     "file": "src/types/c4/index.ts",
-    "budget": 60500,
+    "budget": 42100,
     "kind": "estimated",
+    "measured": 38223,
+    "measuredAt": "step 8b, bun bench/gates/bytes.ts at e3d7dbe3: the lower of the ceiling (60,500) and 38,223 plus 10% is 42,100",
     "basis": "family grid: the largest spiked index entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/c4/draw": {
     "file": "src/types/c4/draw.ts",
-    "budget": 48200,
+    "budget": 37600,
     "kind": "estimated",
+    "measured": 34181,
+    "measuredAt": "step 8b, bun bench/gates/bytes.ts at e3d7dbe3: the lower of the ceiling (48,200) and 34,181 plus 10% is 37,600",
     "basis": "family grid: the largest spiked /draw entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/c4/mermaid": {
     "file": "src/types/c4/mermaid.ts",
     "budget": 52700,
     "kind": "estimated",
+    "measured": 50251,
+    "measuredAt": "step 8b, bun bench/gates/bytes.ts at e3d7dbe3: the lower of the ceiling and 50,251 plus 10% (55,300) is the ceiling",
     "basis": "family grid: the largest spiked /mermaid entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/c4/model": {
     "file": "src/types/c4/model.ts",
-    "budget": 18500,
+    "budget": 3500,
     "kind": "estimated",
+    "measured": 3112,
+    "measuredAt": "step 8b, bun bench/gates/bytes.ts at e3d7dbe3: the lower of the ceiling (18,500) and 3,112 plus 10% is 3,500",
     "basis": "family grid: the largest spiked /model entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/class": {
     "file": "src/types/class/index.ts",
-    "budget": 60500,
+    "budget": 38400,
     "kind": "estimated",
+    "measured": 34903,
+    "measuredAt": "step 8a, bun bench/gates/bytes.ts at 62f1625e: the lower of the ceiling (60,500) and 34,903 plus 10% is 38,400",
     "basis": "family graphs: the largest spiked index entry among flowchart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/class/draw": {
     "file": "src/types/class/draw.ts",
-    "budget": 48200,
+    "budget": 34300,
     "kind": "estimated",
+    "measured": 31140,
+    "measuredAt": "step 8a, bun bench/gates/bytes.ts at 62f1625e: the lower of the ceiling (48,200) and 31,140 plus 10% is 34,300",
     "basis": "family graphs: the largest spiked /draw entry among flowchart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/class/mermaid": {
+    "file": "src/types/class/mermaid.ts",
+    "budget": 52100,
+    "kind": "estimated",
+    "measured": 47280,
+    "measuredAt": "step 8a, bun bench/gates/bytes.ts at 62f1625e: the lower of the ceiling (52,700) and 47,280 plus 10% is 52,100",
+    "basis": "family graphs: the largest spiked /mermaid entry among flowchart, gantt, pie, sequence, xychart, plus 10% (the grid family's row); a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/class/model": {
+    "file": "src/types/class/model.ts",
+    "budget": 3400,
+    "kind": "estimated",
+    "measured": 3003,
+    "measuredAt": "step 8a, bun bench/gates/bytes.ts at 62f1625e: the lower of the ceiling (18,500) and 3,003 plus 10% is 3,400",
+    "basis": "family graphs: the largest spiked /model entry among flowchart, gantt, pie, sequence, xychart, plus 10% (the grid family's row); a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/cynefin": {
     "file": "src/types/cynefin/index.ts",
@@ -757,15 +911,35 @@
    },
    "./types/er": {
     "file": "src/types/er/index.ts",
-    "budget": 60500,
+    "budget": 38400,
     "kind": "estimated",
+    "measured": 34847,
+    "measuredAt": "step 8a, bun bench/gates/bytes.ts at f3ae5375: the lower of the ceiling (60,500) and 34,847 plus 10% is 38,400",
     "basis": "family graphs: the largest spiked index entry among flowchart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/er/draw": {
     "file": "src/types/er/draw.ts",
-    "budget": 48200,
+    "budget": 34200,
     "kind": "estimated",
+    "measured": 31054,
+    "measuredAt": "step 8a, bun bench/gates/bytes.ts at f3ae5375: the lower of the ceiling (48,200) and 31,054 plus 10% is 34,200",
     "basis": "family graphs: the largest spiked /draw entry among flowchart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/er/mermaid": {
+    "file": "src/types/er/mermaid.ts",
+    "budget": 51700,
+    "kind": "estimated",
+    "measured": 46910,
+    "measuredAt": "step 8a, bun bench/gates/bytes.ts at f3ae5375: the lower of the ceiling (52,700) and 46,910 plus 10% is 51,700",
+    "basis": "family graphs: the largest spiked /mermaid entry among flowchart, gantt, pie, sequence, xychart, plus 10% (the grid family's row); a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/er/model": {
+    "file": "src/types/er/model.ts",
+    "budget": 3400,
+    "kind": "estimated",
+    "measured": 3035,
+    "measuredAt": "step 8a, bun bench/gates/bytes.ts at f3ae5375: the lower of the ceiling (18,500) and 3,035 plus 10% is 3,400",
+    "basis": "family graphs: the largest spiked /model entry among flowchart, gantt, pie, sequence, xychart, plus 10% (the grid family's row); a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/eventmodeling": {
     "file": "src/types/eventmodeling/index.ts",
@@ -821,11 +995,12 @@
    },
    "./types/flowchart/mermaid": {
     "file": "src/types/flowchart/mermaid.ts",
-    "budget": 52700,
-    "kind": "estimated",
-    "measured": 48059,
-    "measuredAt": "step 7, bun bench/gates/bytes.ts at 6bcf993b: the lower of the ceiling and 48,059 plus 10% (52,900) is the ceiling",
-    "basis": "family graphs: the largest spiked /mermaid entry among flowchart, gantt, pie, sequence, xychart, plus 10% (the grid family's row); a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+    "budget": 56400,
+    "kind": "measured",
+    "measured": 56328,
+    "measuredAt": "step 7, bun bench/gates/bytes.ts at 6bcf993b: 48,059, under the ceiling; raised at step 8b (see raised)",
+    "basis": "family graphs: the largest spiked /mermaid entry among flowchart, gantt, pie, sequence, xychart, plus 10% (the grid family's row); a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%",
+    "raised": "FRICTION.md, 2026-12-03: bytes ./types/flowchart/mermaid, 56,300 -> 56,400 (step 10 merged with rewrite d9bdffb0: 56,219 on rewrite alone; step 10's Diagram.ts, Part.ts and internal/graph.ts; 56,328 by bytes.ts at 2455f544, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ./types/flowchart/mermaid, 56,200 -> 56,300, and ./types/timeline/model, 2,500 -> 2,600 (lane follow-ups, steps 3 and 7: optionalKey overrides, the arbitrary's style bounds and the kit's own lookups; 56,209 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ., 92,000 -> 92,200, ./types/flowchart/mermaid, 56,000 -> 56,200, ./types/journey/model, 2,500 -> 2,600, and ./types/swimlane/mermaid, 52,700 -> 52,800 (lane follow-ups, step 3: Look's ranges; 56,185 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ./types/flowchart/mermaid, 52,700 -> 56,000 (step 7's piece in step 8b: flowchart's engines hold stress, grid, tree, manual and rail after layered, as plan/API.md declares; 55,935 by bytes.ts after merging rewrite 8a208388, rounded up to 100 B)"
    },
    "./types/flowchart/model": {
     "file": "src/types/flowchart/model.ts",
@@ -988,12 +1163,14 @@
    },
    "./types/journey/model": {
     "file": "src/types/journey/model.ts",
-    "budget": 2500,
+    "budget": 2600,
     "kind": "measured",
-    "measured": 2272,
+    "measured": 2547,
     "from": "step 8c 2,272 (bun bench/gates/bytes.ts): the lower of the ceiling (18,300) and the measurement plus 10%",
     "headroom": 0.1,
-    "basis": "family order: the largest spiked /model entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+    "basis": "family order: the largest spiked /model entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%",
+    "raised": "FRICTION.md, 2026-12-03: bytes ., 92,000 -> 92,200, ./types/flowchart/mermaid, 56,000 -> 56,200, ./types/journey/model, 2,500 -> 2,600, and ./types/swimlane/mermaid, 52,700 -> 52,800 (lane follow-ups, step 3: Look's ranges; 2,522 by bytes.ts, rounded up to 100 B)",
+    "measuredAt": "bun bench/gates/bytes.ts at f7b3457f (step 10 merged)"
    },
    "./types/kanban": {
     "file": "src/types/kanban/index.ts",
@@ -1217,15 +1394,35 @@
    },
    "./types/requirement": {
     "file": "src/types/requirement/index.ts",
-    "budget": 60500,
+    "budget": 38100,
     "kind": "estimated",
+    "measured": 34580,
+    "measuredAt": "step 8a, bun bench/gates/bytes.ts at 95b17609: the lower of the ceiling (60,500) and 34,580 plus 10% is 38,100",
     "basis": "family graphs: the largest spiked index entry among flowchart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/requirement/draw": {
     "file": "src/types/requirement/draw.ts",
-    "budget": 48200,
+    "budget": 34300,
     "kind": "estimated",
+    "measured": 31164,
+    "measuredAt": "step 8a, bun bench/gates/bytes.ts at 95b17609: the lower of the ceiling (48,200) and 31,164 plus 10% is 34,300",
     "basis": "family graphs: the largest spiked /draw entry among flowchart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/requirement/mermaid": {
+    "file": "src/types/requirement/mermaid.ts",
+    "budget": 50800,
+    "kind": "estimated",
+    "measured": 46112,
+    "measuredAt": "step 8a, bun bench/gates/bytes.ts at 95b17609: the lower of the ceiling (52,700) and 46,112 plus 10% is 50,800",
+    "basis": "family graphs: the largest spiked /mermaid entry among flowchart, gantt, pie, sequence, xychart, plus 10% (the grid family's row); a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/requirement/model": {
+    "file": "src/types/requirement/model.ts",
+    "budget": 2800,
+    "kind": "estimated",
+    "measured": 2522,
+    "measuredAt": "step 8a, bun bench/gates/bytes.ts at 95b17609: the lower of the ceiling (18,500) and 2,522 plus 10% is 2,800",
+    "basis": "family graphs: the largest spiked /model entry among flowchart, gantt, pie, sequence, xychart, plus 10% (the grid family's row); a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/sankey": {
     "budget": 14900,
@@ -1297,27 +1494,68 @@
    },
    "./types/state": {
     "file": "src/types/state/index.ts",
-    "budget": 60500,
+    "budget": 38300,
     "kind": "estimated",
+    "measured": 34750,
+    "measuredAt": "step 8a, bun bench/gates/bytes.ts at 0458aa0b: the lower of the ceiling (38,300) and 34,750 plus 10% is the ceiling",
     "basis": "family graphs: the largest spiked index entry among flowchart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/state/draw": {
     "file": "src/types/state/draw.ts",
-    "budget": 48200,
+    "budget": 34200,
     "kind": "estimated",
+    "measured": 31049,
+    "measuredAt": "step 8a, bun bench/gates/bytes.ts at 0458aa0b: the lower of the ceiling (34,200) and 31,049 plus 10% is the ceiling",
     "basis": "family graphs: the largest spiked /draw entry among flowchart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/state/mermaid": {
+    "file": "src/types/state/mermaid.ts",
+    "budget": 52100,
+    "kind": "estimated",
+    "measured": 47442,
+    "measuredAt": "step 8a, bun bench/gates/bytes.ts at 0458aa0b: the lower of the ceiling (52,100) and 47,442 plus 10% is the ceiling",
+    "basis": "family graphs: the largest spiked /mermaid entry among flowchart, gantt, pie, sequence, xychart, plus 10% (the grid family's row); a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/state/model": {
+    "file": "src/types/state/model.ts",
+    "budget": 3300,
+    "kind": "estimated",
+    "measured": 2918,
+    "measuredAt": "step 8a, bun bench/gates/bytes.ts at 0458aa0b: the lower of the ceiling (3,300) and 2,918 plus 10% is the ceiling",
+    "basis": "family graphs: the largest spiked /model entry among flowchart, gantt, pie, sequence, xychart, plus 10% (the grid family's row); a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/swimlane": {
     "file": "src/types/swimlane/index.ts",
-    "budget": 60500,
+    "budget": 39600,
     "kind": "estimated",
+    "measured": 35962,
+    "measuredAt": "step 8a, bun bench/gates/bytes.ts at 373cf8ae: the lower of the ceiling (60,500) and 35,962 plus 10% is 39,600",
     "basis": "family graphs: the largest spiked index entry among flowchart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/swimlane/draw": {
     "file": "src/types/swimlane/draw.ts",
-    "budget": 48200,
+    "budget": 35200,
     "kind": "estimated",
+    "measured": 31999,
+    "measuredAt": "step 8a, bun bench/gates/bytes.ts at 373cf8ae: the lower of the ceiling (48,200) and 31,999 plus 10% is 35,200",
     "basis": "family graphs: the largest spiked /draw entry among flowchart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/swimlane/mermaid": {
+    "file": "src/types/swimlane/mermaid.ts",
+    "budget": 53000,
+    "kind": "estimated",
+    "measured": 52904,
+    "measuredAt": "step 8a, bun bench/gates/bytes.ts at 373cf8ae: the lower of the ceiling (52,700) and 50,321 plus 10% is the ceiling",
+    "basis": "family graphs: the largest spiked /mermaid entry among flowchart, gantt, pie, sequence, xychart, plus 10% (the grid family's row); a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%",
+    "raised": "FRICTION.md, 2026-12-03: bytes ./types/swimlane/mermaid, 52,800 -> 53,000 (step 10 merged with rewrite d9bdffb0: 52,785 on rewrite alone; step 10's Diagram.ts, Part.ts and internal/graph.ts; 52,904 by bytes.ts at 2455f544, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ., 92,000 -> 92,200, ./types/flowchart/mermaid, 56,000 -> 56,200, ./types/journey/model, 2,500 -> 2,600, and ./types/swimlane/mermaid, 52,700 -> 52,800 (lane follow-ups, step 3: Look's ranges; 52,725 by bytes.ts, rounded up to 100 B)"
+   },
+   "./types/swimlane/model": {
+    "file": "src/types/swimlane/model.ts",
+    "budget": 3500,
+    "kind": "estimated",
+    "measured": 3150,
+    "measuredAt": "step 8a, bun bench/gates/bytes.ts at 373cf8ae: the lower of the ceiling (18,500) and 3,150 plus 10% is 3,500",
+    "basis": "family graphs: the largest spiked /model entry among flowchart, gantt, pie, sequence, xychart, plus 10% (the grid family's row); a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/timeline": {
     "file": "src/types/timeline/index.ts",
@@ -1348,12 +1586,14 @@
    },
    "./types/timeline/model": {
     "file": "src/types/timeline/model.ts",
-    "budget": 2500,
+    "budget": 2600,
     "kind": "measured",
-    "measured": 2245,
+    "measured": 2520,
     "from": "step 8c 2,245 (bun bench/gates/bytes.ts): the lower of the ceiling (18,300) and the measurement plus 10%",
     "headroom": 0.1,
-    "basis": "family order: the largest spiked /model entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+    "basis": "family order: the largest spiked /model entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%",
+    "raised": "FRICTION.md, 2026-12-03: bytes ./types/flowchart/mermaid, 56,200 -> 56,300, and ./types/timeline/model, 2,500 -> 2,600 (lane follow-ups, step 3: Look's ranges, then optionalKey overrides and the arbitrary's style bounds; 2,513 by bytes.ts, rounded up to 100 B)",
+    "measuredAt": "bun bench/gates/bytes.ts at f7b3457f (step 10 merged)"
    },
    "./types/treemap": {
     "file": "src/types/treemap/index.ts",
@@ -1421,15 +1661,35 @@
    },
    "./types/usecase": {
     "file": "src/types/usecase/index.ts",
-    "budget": 60500,
+    "budget": 38800,
     "kind": "estimated",
+    "measured": 35202,
+    "measuredAt": "step 8a, bun bench/gates/bytes.ts at f661e9de: the lower of the ceiling (60,500) and 35,202 plus 10% is 38,800",
     "basis": "family graphs: the largest spiked index entry among flowchart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/usecase/draw": {
     "file": "src/types/usecase/draw.ts",
-    "budget": 48200,
+    "budget": 34800,
     "kind": "estimated",
+    "measured": 31631,
+    "measuredAt": "step 8a, bun bench/gates/bytes.ts at f661e9de: the lower of the ceiling (48,200) and 31,631 plus 10% is 34,800",
     "basis": "family graphs: the largest spiked /draw entry among flowchart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/usecase/mermaid": {
+    "file": "src/types/usecase/mermaid.ts",
+    "budget": 52300,
+    "kind": "estimated",
+    "measured": 47512,
+    "measuredAt": "step 8a, bun bench/gates/bytes.ts at f661e9de: the lower of the ceiling (52,700) and 47,512 plus 10% is 52,300",
+    "basis": "family graphs: the largest spiked /mermaid entry among flowchart, gantt, pie, sequence, xychart, plus 10% (the grid family's row); a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/usecase/model": {
+    "file": "src/types/usecase/model.ts",
+    "budget": 3000,
+    "kind": "estimated",
+    "measured": 2657,
+    "measuredAt": "step 8a, bun bench/gates/bytes.ts at f661e9de: the lower of the ceiling (18,500) and 2,657 plus 10% is 3,000",
+    "basis": "family graphs: the largest spiked /model entry among flowchart, gantt, pie, sequence, xychart, plus 10% (the grid family's row); a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/venn": {
     "budget": 15200,
@@ -1524,9 +1784,10 @@
     "file": "src/types/xychart/model.ts"
    },
    "board page": {
-    "budget": 50900,
+    "budget": 78000,
     "kind": "measured",
-    "measured": 46216,
+    "measured": 77930,
+    "raised": "FRICTION.md, 2026-12-03: bytes ., 106,800 -> 106,900, the board page, 77,900 -> 78,000, and the kanban page, draw only, 21,500 -> 21,600 (step 10, Diagram.draw's paint yield made conditional, the lead's call: 77,930 by bytes.ts on that commit, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes board page, 67,600 -> 77,900 (step 10 merged with rewrite d9bdffb0: the flowchart's drawing grew in rewrite, its page 41,542 -> 50,429 (step 8b's declared engines, the follow-ups' range check), and 68,495 on the lane alone at e36d67a0; 77,893 by bytes.ts at 2455f544, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes board page, 50,900 -> 67,600 (step 10, the lead's call: the page before its view, the flowchart's drawing (the flowchart page alone is 41,542) with the session, the drag algebra and the transitions; 67,595 by bytes.ts at 5569d702, rounded up to 100 B)",
     "from": "s1 RESULTS section 2 at 89f5479e (46,212 at c779a299): flowchart type, session, drag, view, tables and hydration; 61,126 B before the PURE marks; today's ./ui board 24,283 B holds no type",
     "headroom": 0.1,
     "fixture": "bench/fixtures/board-page.ts"
@@ -1564,12 +1825,13 @@
     "fixture": "bench/fixtures/flowchart-mermaid.ts"
    },
    "eventmodeling page, draw only": {
-    "budget": 23600,
+    "budget": 23800,
     "kind": "measured",
-    "measured": 21374,
+    "measured": 23702,
     "from": "step 8c 21,374 (bun bench/gates/bytes.ts)",
     "headroom": 0.1,
-    "fixture": "bench/fixtures/eventmodeling-draw.ts"
+    "fixture": "bench/fixtures/eventmodeling-draw.ts",
+    "raised": "FRICTION.md, 2026-12-03: bytes eventmodeling page, draw only, 23,700 -> 23,800 (step 10 merged with rewrite d9bdffb0: 23,695 on rewrite alone; step 10's Diagram.ts and Part.ts; 23,702 by bytes.ts at 2455f544, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ., 92,200 -> 92,600, and the eventmodeling, kanban and timeline pages, draw only, 23,600 -> 23,700, 21,200 -> 21,500 and 22,000 -> 22,200 (lane follow-ups, step 5: the pipeline's range check; 23,695 by bytes.ts, rounded up to 100 B)"
    },
    "eventmodeling page, from Mermaid": {
     "budget": 38000,
@@ -1628,12 +1890,13 @@
     "fixture": "bench/fixtures/journey-mermaid.ts"
    },
    "kanban page, draw only": {
-    "budget": 21200,
+    "budget": 21600,
     "kind": "measured",
-    "measured": 19225,
+    "measured": 21503,
     "from": "step 8c 19,225 (bun bench/gates/bytes.ts)",
     "headroom": 0.1,
-    "fixture": "bench/fixtures/kanban-draw.ts"
+    "fixture": "bench/fixtures/kanban-draw.ts",
+    "raised": "FRICTION.md, 2026-12-03: bytes ., 106,800 -> 106,900, the board page, 77,900 -> 78,000, and the kanban page, draw only, 21,500 -> 21,600 (step 10, Diagram.draw's paint yield made conditional, the lead's call: 21,503 by bytes.ts on that commit, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ., 92,200 -> 92,600, and the eventmodeling, kanban and timeline pages, draw only, 23,600 -> 23,700, 21,200 -> 21,500 and 22,000 -> 22,200 (lane follow-ups, step 5: the pipeline's range check; 21,469 by bytes.ts, rounded up to 100 B)"
    },
    "kanban page, from Mermaid": {
     "budget": 34500,
@@ -1644,12 +1907,13 @@
     "fixture": "bench/fixtures/kanban-mermaid.ts"
    },
    "timeline page, draw only": {
-    "budget": 22000,
+    "budget": 22200,
     "kind": "measured",
-    "measured": 19936,
+    "measured": 22118,
     "from": "step 8c 19,936 (bun bench/gates/bytes.ts)",
     "headroom": 0.1,
-    "fixture": "bench/fixtures/timeline-draw.ts"
+    "fixture": "bench/fixtures/timeline-draw.ts",
+    "raised": "FRICTION.md, 2026-12-03: bytes ., 92,200 -> 92,600, and the eventmodeling, kanban and timeline pages, draw only, 23,600 -> 23,700, 21,200 -> 21,500 and 22,000 -> 22,200 (lane follow-ups, step 5: the pipeline's range check; 22,118 by bytes.ts, rounded up to 100 B)"
    },
    "timeline page, from Mermaid": {
     "budget": 35500,
@@ -1708,19 +1972,20 @@
     "fixture": "bench/fixtures/toy-draw.ts"
    },
    "scene page, draw only": {
-    "budget": 5700,
+    "budget": 5800,
     "kind": "measured",
-    "measured": 5112,
+    "measured": 5720,
     "from": "step 3, bench/fixtures/scene-page.ts: Scene.empty, overlay and repaint in Look.standard, written by Svg.write; 0 effect/Schema modules, Effect inside adds -77 B",
     "headroom": 0.1,
-    "fixture": "bench/fixtures/scene-page.ts"
+    "fixture": "bench/fixtures/scene-page.ts",
+    "raised": "FRICTION.md, 2026-12-02: bytes ., 88,800 -> 88,900, ./Svg, 3,300 -> 3,500, and the scene page, 5,700 -> 5,800 (the id prefix's four-lane hash: 5,720 by bytes.ts, rounded up to 100 B)"
    }
   }
  },
  "lines": {
   "note": "Code lines (loc.py: no blanks, no comments). The package total is the sum of the rows; a type may run up to 25% over its row while its family's sum holds.",
   "package": {
-   "budget": 41640,
+   "budget": 40770,
    "point": 36311,
    "band": [
     25054,
@@ -1752,51 +2017,51 @@
     "family": "graphs"
    },
    "swimlane": {
-    "budget": 190,
+    "budget": 150,
     "kind": "estimated",
-    "point": 168,
+    "point": 132,
     "today": 393,
     "family": "graphs"
    },
    "state": {
-    "budget": 560,
+    "budget": 410,
     "kind": "estimated",
-    "point": 508,
+    "point": 364,
     "today": 909,
     "family": "graphs"
    },
    "class": {
-    "budget": 770,
-    "kind": "estimated",
-    "point": 700,
+    "budget": 700,
+    "kind": "measured / coverage",
+    "point": 636,
     "today": 1123,
     "family": "graphs"
    },
    "er": {
-    "budget": 540,
+    "budget": 380,
     "kind": "estimated",
-    "point": 490,
+    "point": 342,
     "today": 807,
     "family": "graphs"
    },
    "requirement": {
-    "budget": 440,
+    "budget": 310,
     "kind": "estimated",
-    "point": 400,
+    "point": 280,
     "today": 661,
     "family": "graphs"
    },
    "usecase": {
-    "budget": 1210,
+    "budget": 840,
     "kind": "estimated",
-    "point": 1097,
+    "point": 755,
     "today": 1705,
     "family": "graphs"
    },
    "agentflow": {
-    "budget": 700,
+    "budget": 490,
     "kind": "estimated",
-    "point": 636,
+    "point": 441,
     "today": 1015,
     "family": "graphs"
    },
@@ -1986,20 +2251,20 @@
   },
   "steps": {
    "2 Model": {
-    "budget": 1860,
-    "kind": "measured 1,632 + estimated 58 (29-117)"
+    "budget": 1950,
+    "kind": "measured 1,632 + estimated 58 (29-117); plus random edits' own row, 90 (its first measurement, 74 code lines in testing/index.ts, plus 10%, rounded up to 10; FRICTION.md, 2026-12-02: lines, step 2 Model, 1,860 -> 1,950)"
    },
    "3 Paint": {
-    "budget": 1920,
-    "kind": "measured 1,208 + estimated 537 (303-1,014)"
+    "budget": 1970,
+    "kind": "measured 1,208 + estimated 537 (303-1,014); plus scene snapshots' own row, 50 (its first measurement, 44 code lines in testing/index.ts, plus 10%, rounded up to 10; FRICTION.md, 2026-12-02: lines, step 3 Paint, 1,920 -> 1,970)"
    },
    "4 Layout": {
     "budget": 4030,
     "kind": "measured 3,315 + estimated 345 (227-599)"
    },
    "5 Fit": {
-    "budget": 310,
-    "kind": "measured"
+    "budget": 340,
+    "kind": "measured; FRICTION.md, 2026-12-03: lines, step 5 Fit, 310 -> 340 (lane follow-ups: the pipeline's range check, 338 code lines by lines.ts, rounded up to 10)"
    },
    "6 Read": {
     "budget": 810,
@@ -2010,8 +2275,8 @@
     "kind": "measured / coverage (spike built 922 lines at 64% of features)"
    },
    "8a Graphs": {
-    "budget": 4780,
-    "kind": "estimated: swimlane, state, class, er, requirement, usecase, agentflow; core growth allowance 370 (estimated: 47 lines a type, as the spikes measured)"
+    "budget": 3600,
+    "kind": "measured / coverage: class; estimated: swimlane, state, er, requirement, usecase, agentflow; core growth allowance 320 (estimated: 47 lines a type, as the spikes measured); reset at step 8a by extrapolate.py with class measured (graphs' pooled ratios 0.27 type, 0.52 reader; NOTES, Step 8a)"
    },
    "8b Grid": {
     "budget": 3470,
@@ -2036,12 +2301,12 @@
     "kind": "estimated: wardley, cynefin, railroad, packet, info; core growth allowance 260 (estimated: 47 lines a type, as the spikes measured)"
    },
    "9 Motion": {
-    "budget": 580,
-    "kind": "measured 360 + estimated 160 (100-300)"
+    "budget": 620,
+    "kind": "measured 360 + estimated 160 (100-300); plus TestMotion's own row, 40 (its first measurement, 36 code lines: testing/motion.ts 34, its export 1, Motion.frames 1, plus 10%, rounded up to 10; FRICTION.md, 2026-12-02: lines, step 9 Motion, 580 -> 620)"
    },
    "10 Drag and Board": {
-    "budget": 3000,
-    "kind": "measured 2,099 (s5 drag algebra 1,755: Drag 278, internal/drag 785, internal/dragGen 339, testing/drag 351, testing/index 2; s1 board 344) + estimated 620 (456-884): board 283, drag's two motion features 167, what the declarations promise beyond s5 170 (U-drag-algebra)"
+    "budget": 3100,
+    "kind": "measured 2,099 (s5 drag algebra 1,755: Drag 278, internal/drag 785, internal/dragGen 339, testing/drag 351, testing/index 2; s1 board 344) + estimated 620 (456-884): board 283, drag's two motion features 167, what the declarations promise beyond s5 170 (U-drag-algebra); plus TestSession's own row, 100 (its first measurement, 87 code lines in testing/session.ts, plus 10%, rounded up to 10; FRICTION.md, 2026-12-02: lines, step 10 Drag and Board, 3,000 -> 3,100)"
    },
    "11 Png, Agent, Cli": {
     "budget": 1380,

@@ -217,6 +217,33 @@ describe("layout freedom: a custom engine", () => {
     expect(place(diagonal, fan, [rule]).unmet).toEqual([rule])
   })
 
+  it("reads an Align by the parts' centres, starts or ends, at the sizes the rules give", () => {
+    // Every part's left edge at 0, c 120 wide by its Size rule: the starts line up, the centres and ends do not.
+    const lefts = Layout.engine({
+      name: "lefts",
+      honors: ["Align", "Size"],
+      run: (graph) =>
+        Kernel.done({
+          width: 120,
+          height: graph.nodes.length * 100,
+          x: Float64Array.from(graph.nodes, (n) => (n.id === "c" ? 60 : W / 2)),
+          y: Float64Array.from(graph.nodes, (_, i) => i * 100 + H / 2),
+          routes: [],
+          groups: new Float64Array(0),
+          unmet: []
+        })
+    })
+    const sized: Layout.Rule = { _tag: "Size", targets: ["c"], width: 120 }
+    const align = (at?: "start" | "end"): Layout.Rule => ({
+      _tag: "Align",
+      targets: ["a", "c"],
+      axis: "x",
+      ...(at && { at })
+    })
+    const unmet = (rule: Layout.Rule) => place(lefts, fan, [sized, rule]).unmet
+    expect([unmet(align("start")), unmet(align()), unmet(align("end"))]).toEqual([[], [align()], [align("end")]])
+  })
+
   it("boxes groups round their members, since it does not honour Group", () => {
     const placed = place(diagonal, grouped)
     expect(placed.groups[2]).toBeGreaterThan(0)

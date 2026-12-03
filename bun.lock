@@ -25,9 +25,18 @@
     "packages/effect-diagram": {
       "name": "effect-diagram",
       "version": "0.1.0-beta.0",
+      "bin": {
+        "effect-diagram": "./bin/effect-diagram.ts",
+      },
       "peerDependencies": {
+        "@effect/platform-bun": "~4.2.0",
+        "@resvg/resvg-wasm": "^2.6.2",
         "effect": "~4.2.0",
       },
+      "optionalPeers": [
+        "@effect/platform-bun",
+        "@resvg/resvg-wasm",
+      ],
     },
   },
   "packages": {

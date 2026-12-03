@@ -1,0 +1,175 @@
+import { describe, expect, it } from "@effect/vitest"
+import * as Diagram from "effect-diagram/Diagram"
+import * as Mermaid from "effect-diagram/Mermaid"
+import * as Scene from "effect-diagram/Scene"
+import * as Testing from "effect-diagram/testing"
+import { ArchitectureDiagram, Model as ArchitectureModel } from "effect-diagram/types/architecture"
+import type { Model_ as Model } from "effect-diagram/types/architecture"
+import { mermaid } from "effect-diagram/types/architecture/mermaid"
+import * as Effect from "effect/Effect"
+import * as Result from "effect/Result"
+import * as Schema from "effect/Schema"
+import docs from "./corpus/architecture-docs.json" with { type: "json" }
+
+const isModel = Schema.is(ArchitectureModel)
+const read = (text: string): Model => {
+  const r = Mermaid.read([mermaid])(text)
+  if (Result.isFailure(r)) throw new Error(JSON.stringify(r.failure.reason))
+  if (!isModel(r.success.model)) throw new Error("reads to a model the type refuses")
+  return r.success.model
+}
+const draw = (model: Model, width = 1440, layout: Model["layout"] = undefined) =>
+  Effect.runSync(
+    Diagram.draw(ArchitectureDiagram)({ ...model, ...(layout && { layout }) }, { width }).pipe(
+      Effect.provide(Testing.fixedText())
+    )
+  )
+const centre = (scene: Scene.Scene, id: string) => {
+  const b = Scene.bounds(scene.marks.filter((m) => m.id === id))
+  return [b.x + b.width / 2, b.y + b.height / 2] as const
+}
+/** Each line that runs through a label other than its own. */
+const crossings = (scene: Scene.Scene): Array<string> => {
+  const texts = scene.marks.filter((m) => m._tag === "Text")
+  return scene.marks.flatMap((l) => {
+    if (l._tag !== "Path" || l.role !== "edge" || l.id.includes("#")) return []
+    const at = Array.from({ length: 97 }, (_, i) => Scene.pointAt(Scene.outline(l), { share: i / 96 }).point)
+    return texts.flatMap((t) => {
+      const b = Scene.bounds([t])
+      const inside = at.some((p) => p.x > b.x && p.x < b.x + b.width && p.y > b.y && p.y < b.y + b.height)
+      return t.part !== l.part && inside ? [`${l.id} x ${t.id}`] : []
+    })
+  })
+}
+
+const SAMPLE = `architecture-beta
+  title Stack
+  group api(cloud)[API]
+  group inner[Inner] in api
+  service db(database)[Database] in api
+  service server(server)[Server] in inner
+  service text "Hi" [Text]
+  junction j
+  junction k in api
+  db:R -[reads]-> L:server
+  server{group}:B <--> T:text{group}
+  j:R -- L:k
+  align row db text`
+
+describe("ArchitectureDiagram", () => {
+  it.effect("passes every law", () =>
+    Effect.gen(function*() {
+      const results = yield* Testing.laws(ArchitectureDiagram)
+      expect(results.filter((r) => !r.ok).map((r) => `${r.law}: ${r.message}`)).toEqual([])
+    }).pipe(Effect.provide(Testing.fixedText())))
+
+  it.effect("the corpus law holds on Mermaid's 6 examples", () =>
+    Effect.gen(function*() {
+      const result = yield* Testing.corpus(mermaid, docs.map((text, i) => ({ name: `architecture #${i}`, text })))
+      expect(result).toEqual({ law: "corpus", ok: true, held: 6, total: 6 })
+    }))
+
+  it("reads groups, services, junctions, edges by their sides, and alignments", () => {
+    const m = read(SAMPLE)
+    expect(m.title).toBe("Stack")
+    expect(m.groups).toEqual([{ id: "api", icon: "cloud", label: "API" }, {
+      id: "inner",
+      label: "Inner",
+      parent: "api"
+    }])
+    expect(m.services).toEqual([
+      { id: "db", icon: "database", label: "Database", group: "api" },
+      { id: "server", icon: "server", label: "Server", group: "inner" },
+      { id: "text", text: "Hi", label: "Text" }
+    ])
+    expect(m.junctions).toEqual([{ id: "j" }, { id: "k", group: "api" }])
+    expect(m.edges).toEqual([
+      { from: "db", fromSide: "right", to: "server", toSide: "left", label: "reads", arrow: "to" },
+      { from: "server", fromSide: "bottom", to: "text", toSide: "top", arrow: "both", fromGroup: true, toGroup: true },
+      { from: "j", fromSide: "right", to: "k", toSide: "left" }
+    ])
+    // A row lines up its parts' tops, so their icons sit in line.
+    expect(m.layout).toEqual({ rules: [{ _tag: "Align", targets: ["db", "text"], axis: "y", at: "start" }] })
+    // A part's group may come after it; what Mermaid refuses is refused.
+    expect(read("architecture-beta\n  service a in g\n  group g\n").services).toEqual([{ id: "a", group: "g" }])
+    const refused = [
+      "architecture-beta\n  service a in nope",
+      "architecture-beta\n  service a\n  service a",
+      "architecture-beta\n  group g\n  a:L -- R:g",
+      "architecture-beta\n  service a\n  service b\n  a:L{group} -- R:b",
+      "architecture-beta\n  group"
+    ]
+    expect(refused.filter((text) => Result.isSuccess(Mermaid.read([mermaid])(text)))).toEqual([])
+  })
+
+  it("places parts by their edges' sides and groups whole, and its lines cross no labels at 390, 768 or 1440", () => {
+    // #0: db:L -- R:server puts the server left of the database, disk1:T -- B:server the disk under the server.
+    const { scene } = draw(read(docs[0] ?? ""))
+    const [server, db, disk1] = ["services/server", "services/db", "services/disk1"].map((id) => centre(scene, id))
+    expect(server?.[0]).toBeLessThan(db?.[0] ?? NaN)
+    expect(server?.[1]).toBeCloseTo(db?.[1] ?? NaN)
+    expect(disk1?.[0]).toBeCloseTo(server?.[0] ?? NaN)
+    expect(disk1?.[1]).toBeGreaterThan(server?.[1] ?? NaN)
+    // #3: the columns line up across groups, as its `align column` lines across them ask.
+    const three = draw(read(docs[3] ?? "")).scene
+    expect(centre(three, "services/src_b")[0]).toBeCloseTo(centre(three, "services/db_two")[0])
+    expect(centre(three, "services/db_two")[0]).toBeCloseTo(centre(three, "services/brief")[0])
+    const found = [390, 768, 1440].flatMap((width) =>
+      docs.flatMap((text, i) => {
+        const drawn = draw(read(text), width)
+        const said = drawn.problems.filter((p) => !["unknown-shape", "wrapped"].includes(p.code))
+        return [...crossings(drawn.scene), ...said.map((p) => p.code)].map((s) => `#${i}@${width} ${s}`)
+      })
+    )
+    expect(found).toEqual([])
+  })
+
+  it("draws icons in squares, a pack's icon the look lacks as a card, reported, and junctions as dots", () => {
+    const { problems, scene } = draw(read(docs[5] ?? ""))
+    expect(problems.map((p) => [p.code, p.severity, p.at])).toEqual([
+      ["unknown-shape", "info", "/services/db/icon"],
+      ["unknown-shape", "info", "/services/disk1/icon"],
+      ["unknown-shape", "info", "/services/disk2/icon"],
+      ["unknown-shape", "info", "/services/server/icon"],
+      ["unknown-shape", "info", "/groups/api/icon"]
+    ])
+    expect(scene.marks.some((m) => m.id === "groups/api#icon0")).toBe(true)
+    // #4: both lines through a junction meet at its dot, from opposite sides.
+    const four = draw(read(docs[4] ?? "")).scene
+    const dot = centre(four, "junctions/junctionCenter")
+    const ends = ["edges/left_disk->junctionCenter", "edges/junctionCenter->junctionRight"].map((id) => {
+      const m = four.marks.find((k) => k.id === id)
+      const p = m?._tag === "Path" ? m.outline.points : []
+      return id.endsWith("junctionCenter") ? [p.at(-2), p.at(-1)] : [p[0], p[1]]
+    })
+    expect(ends.map(([x, y]) => [Math.abs((x ?? 0) - dot[0]) <= 6, Math.abs((y ?? 0) - dot[1]) < 0.5])).toEqual([
+      [true, true],
+      [true, true]
+    ])
+  })
+
+  it("draws with each of its engines, the sides handed only to those that read them", () => {
+    const model = read(docs[1] ?? "")
+    const found = ["grid", "layered", "stress", "manual"].map((engine) => {
+      const { problems, scene } = draw(model, 1440, { ...model.layout, engine })
+      const drawn = scene.marks.filter((m) => m.role === "node" && m.id.startsWith("services/")).length
+      return [engine, drawn, problems.filter((p) => p.code === "unhonored").map((p) => p.message)]
+    })
+    // The `align column` line is the author's: an engine that does not honour Align says so.
+    expect(found).toEqual([
+      ["grid", 4, []],
+      ["layered", 4, []],
+      ["stress", 4, []],
+      ["manual", 4, ["the manual engine does not honour Align"]]
+    ])
+  })
+
+  it("writes what it reads", () => {
+    const m = read(SAMPLE)
+    const written = Mermaid.write(mermaid)(m)
+    expect(written.problems).toEqual([])
+    expect(read(written.text)).toEqual(m)
+    const odd = { ...m, layout: { rules: [{ _tag: "Align", targets: ["db", "text"], axis: "y" }] } } as const
+    expect(read(Mermaid.write(mermaid)(odd).text)).toEqual(odd)
+  })
+})

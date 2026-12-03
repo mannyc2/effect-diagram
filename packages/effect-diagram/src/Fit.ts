@@ -62,8 +62,11 @@ export interface Options {
 
 /** The smallest text drawn, before scaling; 0 when there is none. */
 const smallest = (scene: Scene.Scene): number => {
-  const sizes = scene.marks.flatMap((m) => (m._tag === "Text" && m.lines.some((l) => l !== "") ? [m.font.size] : []))
-  return sizes.reduce((a, b) => Math.min(a, b), sizes[0] ?? 0)
+  let small: number | undefined
+  for (const m of scene.marks) {
+    if (m._tag === "Text" && m.lines.some((l) => l !== "")) small = Math.min(small ?? m.font.size, m.font.size)
+  }
+  return small ?? 0
 }
 
 /** One density step tighter than the engines' defaults. */

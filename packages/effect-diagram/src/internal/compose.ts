@@ -15,7 +15,19 @@ import { tree as treeFlat } from "../engines/tree.ts"
 import type * as Layout from "../Layout.ts"
 import type * as Problem from "../Problem.ts"
 import { nearest } from "./keys.ts"
-import { type Box, type End, facing, link, members, NONE, straight, targetIds, withRoutes } from "./place.ts"
+import {
+  type Box,
+  type End,
+  facing,
+  indexOf,
+  link,
+  misaligned,
+  NONE,
+  sizes,
+  straight,
+  targetIds,
+  withRoutes
+} from "./place.ts"
 import * as Run from "./run.ts"
 
 type Rule = Layout.Rule
@@ -245,7 +257,11 @@ const spreadLegs = (legs: ReadonlyArray<Leg>) => {
 const flatOf = /*#__PURE__*/ new WeakMap<Engine, Engine>()
 const flat = (e: Engine): Engine => flatOf.get(e) ?? e
 /** Engines whose placements need no checking: they route every line and report what they miss themselves. */
-const trusted = /*#__PURE__*/ new WeakSet<Engine>([layeredFlat, gridFlat, manualFlat, railFlat])
+const trusted = /*#__PURE__*/ new WeakSet<Engine>()
+/** Engines that box groups themselves: they get the whole graph, unless a `Group` rule asks for another engine or gap. */
+const whole = /*#__PURE__*/ new WeakSet<Engine>()
+/** The built-in engines a page holds, each listed as it is made: a page that never names one never loads it. */
+const held: Array<Engine> = []
 
 /** Rules the composer and the drawing honour for every engine: sizes are applied before layout, nudges after. */
 const ALWAYS: ReadonlyArray<Tag> = ["Size", "Nudge"]
@@ -282,9 +298,10 @@ export const unhonored = (
 
 /** Checks a custom engine's placement against the rules it says it honours; what it missed is `unmet`. */
 const verify = (graph: Graph, placed: Placed, honors: ReadonlyArray<Tag>): Array<Rule> => {
-  const index = new Map(graph.nodes.map((n, i) => [n.id, i] as const))
+  const index = indexOf(graph)
   const { x, y } = placed
   const out: Array<Rule> = []
+  let off: ReadonlyArray<Rule> | undefined
   for (const r of graph.rules) {
     if (!honors.includes(r._tag) || placed.unmet.includes(r)) continue
     if (r._tag === "Pin") {
@@ -295,8 +312,9 @@ const verify = (graph: Graph, placed: Placed, honors: ReadonlyArray<Tag>): Array
         (r.y !== undefined && Math.abs((y[i] ?? 0) - r.y) > 0.5)
       ) out.push(r)
     } else if (r._tag === "Align") {
-      const at = members(r.targets, index).map((i) => (r.axis === "x" ? x[i] : y[i]) ?? 0)
-      if (Math.max(...at) - Math.min(...at) > 0.5) out.push(r)
+      // By centres, or by starts or ends (`at`), at the sizes the engine placed.
+      off ??= misaligned(graph, index, x, y, sizes(graph, index))
+      if (off.includes(r)) out.push(r)
     } else if (r._tag === "Gap") {
       const [a, b] = [index.get(r.from), index.get(r.to)]
       if (a === undefined || b === undefined) continue
@@ -433,13 +451,15 @@ const structure = (engine: Engine, given: Graph, spacing: Layout.Spacing, option
     parentOf,
     chains: new Map(),
     groupRules,
-    recursive: graph.groups.length > 0 && flat(engine).honors.includes("Group"),
+    recursive: graph.groups.length > 0 && flat(engine).honors.includes("Group") &&
+      (!whole.has(flat(engine)) ||
+        [...groupRules.values()].some((r) => r.gap !== undefined || (r.engine ?? engine.name) !== engine.name)),
     levelOfEdge: [],
     children: new Map(),
     order: [],
     levels: new Map()
   }
-  if (!k.recursive) {
+  if (!k.recursive && !whole.has(flat(engine))) {
     for (const r of groupRules.values()) k.problems.push(unhonored(r, k.pointer(r), engine, k.available))
   }
   const levelOfEdge = graph.edges.map((e) => {
@@ -556,7 +576,9 @@ const build = (k: K, id: string): Level => {
   }
   const memberSet = new Set([...memberNodes.map((n) => n.id), ...memberGroups])
   const edgeIds = new Set(levelEdges.map((e) => e.id))
-  const kept = graph.rules.flatMap((r) => narrow(r, (x) => memberSet.has(x), edgeIds) ?? [])
+  const kept = graph.rules.flatMap((r) =>
+    r._tag === "Group" && !recursive && whole.has(flat(eng)) ? [r] : narrow(r, (x) => memberSet.has(x), edgeIds) ?? []
+  )
   for (const r of kept) {
     if (flat(eng).honors.includes(r._tag) || ALWAYS.includes(r._tag)) continue
     const original = graph.rules.find((o) => o === r) ?? graph.rules.find((o) => o._tag === r._tag) ?? r
@@ -1156,9 +1178,10 @@ export const compose = (
 /**
  * An engine run through the composer: groups laid out on their own when it honours Group, lines it leaves out
  * routed, and the rules it says it honours checked. `own`: a built-in engine that routes every line and reports what
- * it misses itself, trusted only where it is used.
+ * it misses itself, trusted only where it is used. `as`: a built-in a `Group` rule may name, listed where it is
+ * used; "whole", one that boxes groups itself.
  */
-export const withGroups = (engine: Engine, own = false): Engine => {
+export const withGroups = (engine: Engine, own = false, as?: "builtin" | "whole"): Engine => {
   const wrapped: Engine = {
     name: engine.name,
     honors: engine.honors,
@@ -1166,18 +1189,23 @@ export const withGroups = (engine: Engine, own = false): Engine => {
   }
   flatOf.set(wrapped, flat(engine))
   if (own) trusted.add(flat(engine))
+  if (as === "whole") whole.add(flat(engine))
+  if (as !== undefined) held.push(wrapped)
   return wrapped
 }
 
-export const layered: Engine = /*#__PURE__*/ withGroups(layeredFlat)
-export const grid: Engine = /*#__PURE__*/ withGroups(gridFlat)
-export const manual: Engine = /*#__PURE__*/ withGroups(manualFlat)
-export const rail: Engine = /*#__PURE__*/ withGroups(railFlat)
+export const layered: Engine = /*#__PURE__*/ withGroups(layeredFlat, true, "builtin")
+export const grid: Engine = /*#__PURE__*/ withGroups(gridFlat, true, "whole")
+export const manual: Engine = /*#__PURE__*/ withGroups(manualFlat, true, "builtin")
+export const rail: Engine = /*#__PURE__*/ withGroups(railFlat, true, "builtin")
 export const tree: Engine = /*#__PURE__*/ withGroups(treeFlat)
 export const radial: Engine = /*#__PURE__*/ withGroups(radialFlat)
-export const stress: Engine = /*#__PURE__*/ withGroups(stressFlat, true)
-/** The built-in engines: those a `Group` rule may name when the caller offers none. */
-export const builtins: ReadonlyArray<Engine> = [layered, grid, manual, rail]
+export const stress: Engine = /*#__PURE__*/ withGroups(stressFlat)
+/**
+ * The built-in engines (layered, grid, manual and rail) the page holds: those a `Group` rule may name when the
+ * caller offers none. A page that never names grid never loads it.
+ */
+export const builtins: ReadonlyArray<Engine> = held
 
 const SETTLE: Layout.Spacing = { node: 24, rank: 48, edge: 12 }
 

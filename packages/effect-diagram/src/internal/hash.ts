@@ -1,6 +1,26 @@
-/** A short stable name for a string: FNV-1a over its UTF-16 units, 32 bits, as seven base-36 digits. */
-export const hash = (s: string): string => {
-  let h = 0x811c9dc5
+/**
+ * A short stable name for a string: FNV-1a over its UTF-16 units, 32 bits, as seven base-36 digits. `h` is the state
+ * to start from (FNV-1a's offset basis unless given).
+ */
+export const hash = (s: string, h = 0x811c9dc5): string => {
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193)
   return (h >>> 0).toString(36).padStart(7, "0")
+}
+
+/**
+ * The same kind of name for a long string, five to seven times as fast: four FNV-1a lanes, each taking two units at
+ * a time, so their multiplies overlap instead of waiting on one another. A different value from `hash`.
+ */
+export const digest = (s: string): string => {
+  // Plain lets, each lane a 32-bit integer from the start (a third faster); destructured with `i`, the loop ran 40 times
+  // slower in bun.
+  let a = 0x811c9dc5 | 0, b = 0x01000193, c = 0x9e3779b9 | 0, d = 0x85ebca6b | 0, i = 0
+  for (; i + 7 < s.length; i += 8) {
+    a = Math.imul(a ^ (s.charCodeAt(i) | (s.charCodeAt(i + 1) << 16)), 0x01000193)
+    b = Math.imul(b ^ (s.charCodeAt(i + 2) | (s.charCodeAt(i + 3) << 16)), 0x01000193)
+    c = Math.imul(c ^ (s.charCodeAt(i + 4) | (s.charCodeAt(i + 5) << 16)), 0x01000193)
+    d = Math.imul(d ^ (s.charCodeAt(i + 6) | (s.charCodeAt(i + 7) << 16)), 0x01000193)
+  }
+  // The last few units, by FNV-1a from the four lanes mixed.
+  return hash(s.slice(i), Math.imul(Math.imul(Math.imul(a ^ b, 0x01000193) ^ c, 0x01000193) ^ d, 0x01000193))
 }

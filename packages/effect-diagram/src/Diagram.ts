@@ -27,6 +27,7 @@ import * as Layer from "effect/Layer"
 import type * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
+import type * as Drag from "./Drag.ts"
 import * as Fit from "./Fit.ts"
 import * as Check from "./internal/check.ts"
 import * as Pipeline from "./internal/pipeline.ts"
@@ -103,6 +104,7 @@ export interface Members<M> extends Drawable<M> {
   readonly describe: ((model: M) => string) | undefined
   readonly guide: Guide
   readonly table: Table | undefined
+  readonly drag: Drag.Override<M> | undefined
 }
 
 /** A diagram type: a model Schema plus its members. */
@@ -132,6 +134,8 @@ export interface Options<M> {
   readonly guide: { readonly use: string; readonly avoid: string; readonly example: M }
   /** How a table maps onto the model; absent, columns map onto the first collection's fields by header. */
   readonly table?: Table | undefined
+  /** The type's own drags over the generated ones (`Drag.generate`); absent, the generated `all`. */
+  readonly drag?: Drag.Override<M> | undefined
 }
 
 const attach = <S extends Schema.Top>(model: S, options: Options<S["Type"]>) => {
@@ -145,7 +149,8 @@ const attach = <S extends Schema.Top>(model: S, options: Options<S["Type"]>) => 
     lint: options.lint ?? [],
     describe: options.describe,
     guide: options.guide,
-    table: options.table
+    table: options.table,
+    drag: options.drag
   }
   const self = model.annotate({})
   // Schemas are functions in Effect 4, so `name` is a read-only own property: define it before the members land.
@@ -206,7 +211,11 @@ export interface DrawOptions {
   readonly previous?: Scene.Scene | undefined
 }
 
-/** A drawing and everything found on the way: the type's lint, layout and fit problems. */
+/**
+ * A drawing and everything found on the way: the type's lint, layout and fit problems. Every number in the scene is
+ * one SVG draws, within single precision's ±3.4028235e38: a mark holding one past it is left out, and said `omitted`
+ * at each part it draws or shows; a named point holding one is dropped; a size past it is the size of the marks kept.
+ */
 export interface Drawn {
   readonly scene: Scene.Scene
   readonly problems: ReadonlyArray<Problem.Problem>
@@ -232,6 +241,7 @@ export const draw =
       const budget = yield* Kernel.Budget
       const known: Array<Pipeline.Wanted> = []
       for (let round = 0;; round++) {
+        const began = performance.now()
         const p = Pipeline.prepare(self, model, { ...options, engines, measure }, Pipeline.waiting(known))
         const fitted = yield* Effect.withSpan(
           sliced(Pipeline.fit(self, model, p), budget),
@@ -239,7 +249,9 @@ export const draw =
           SPAN
         )
         const unplaced = known.filter((w) => w.placed === undefined)
-        const paint = Effect.sync(() => Pipeline.finish(self, model, p, fitted))
+        // Painting is a slice of its own after a layout that ran past half a slice.
+        const finish = Effect.sync(() => Pipeline.finish(self, model, p, fitted))
+        const paint = performance.now() - began > budget.sliceMs / 2 ? Effect.andThen(Effect.yieldNow, finish) : finish
         if (unplaced.length === 0 || round === 31) return yield* Effect.withSpan(paint, "effect-diagram/paint", SPAN)
         for (const w of unplaced) {
           w.placed = yield* Effect.withSpan(w.engine.effect(w.graph, w.spacing), "effect-diagram/engine", SPAN)

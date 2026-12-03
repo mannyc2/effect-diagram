@@ -1493,3 +1493,17 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   colour compositing and `Fit.Form.needs` (710 B over 86,086); each fitted its own row alone.
 - Smaller changes tried: none; the barrel has no code of its own.
 - Win it back: whatever wins back the engine or the look merge.
+
+## 2026-12-02: ab after the core speed lane, step 8f's rows lowered and ishikawa's early calls 1.15 -> 1.3
+
+- Step and commit: 8f and 8d, the commit that adds this entry; after the core speed lane's merge (25be8687)
+- Measurement: `bun bench/ab.ts --rounds 5 --only typeDraw --types wardley,cynefin,railroad,packet,info,ishikawa`
+  at 25be8687, load 4.7-4.9, new over today, early calls, first call, warm: wardley 1.295, 0.871, 1.437; cynefin
+  1.091, 1.073, 1.593; railroad 2.210, 1.391, 2.406; packet 1.376, 0.945, 1.270; info 1.183, 0.964, 1.021; ishikawa
+  1.281, 0.981, 1.331.
+- Rows: step 8f's (set before the core speed lane, which measured on 205a441d without them) fall to these figures
+  rounded up to the next 0.05, and come out where they reach 1 (wardley's and packet's first calls); ishikawa's
+  first call comes out and its warm falls to 1.35. Ishikawa's early calls rise 1.15 -> 1.3: the core speed lane kept
+  them at 1.15 against its own median of 1.213 (its decision 2), and this run reads 1.281.
+- Cause: the shared stages (step 8d's and 8f's entries); the core speed lane's NOTES say where the rest goes.
+- Win it back: the follow-up speed pass (the id prefix's hash, the forms' `needs`).

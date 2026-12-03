@@ -1835,8 +1835,29 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
 - Feature 51 follows the declaration, not today's words: a reader who asks for less motion sees the change's reduced
   form (a cut, or a cross-fade where the part was and where it lands), not the change at once.
 - MIGRATING.md: the specs 29, 38, 39 and 80, a page's own board kind (2) and the ways at forks on the rail (71).
-- The lead's calls on the risen rows: the board page stays at 67,600 B, reported to the user, and ab's `drag step
-  p95, a line` is accepted at 2.35 (FRICTION.md).
+- The lead's calls on the risen rows: the board page stays at 67,600 B on the lane, reported to the user, and ab's
+  `drag step p95, a line` is accepted at 2.35 (FRICTION.md). Merged with rewrite d9bdffb0 the board page is 77,893 B
+  and its row 77,900, with six more bytes rows (FRICTION.md, 2026-12-03): the flowchart's drawing grew in rewrite.
+- The merged tree (step 10 with rewrite d9bdffb0, at 3618668b), by the commands in budgets.json `drag.step10`: a
+  node / a line at 100 nodes start 0.063 / 0.082 ms, p95 0.042 / 0.072, step 0.0006 / 0.0043, frame p95 0.0052 /
+  0.0136, worst 1.34 / 0.041 (load 5.2-5.3); at 500 start 0.146 / 0.319, p95 0.117 / 0.281, step 0.0007 / 0.0175,
+  frame p95 0.0147 / 0.0489, worst 0.222 / 0.099 (load 5.3-4.8). Behind (load 4.8-4.2): stretch 3.33 and 12.54 ms,
+  the 8 nearest after 121.6 ms (82 of 99 renders) and 3,188.2 (410 of 499), all after 148.7 and 3,922, held 891 and
+  11,404 kB (891 in this worktree; scratch copies of the commit read about 3,000, as the lane did alone, 3,150).
+  Heap 1,643.5, 1,641.4 and 1,762.7 kB per 100 drags (load 4.2). `bun bench/ab.ts --rounds 5 --only drag
+  --report-only`: every pair inside (a line's step p95 1.753 against 2.35, frame p95 5.07 against 150).
+- typeDraw on the merged tree (`bun bench/ab.ts --rounds 5 --only typeDraw --report-only`, all 33 types, load 7.3 to
+  4.3): 25 of 99 pairs over their limits, all in 16 small types (cynefin, eventmodeling, gantt, info, ishikawa,
+  mindmap, packet, radar, railroad, sequence, timeline, treeView, treemap, venn, wardley, xychart); the graph types
+  are far inside. In later sittings (load 2.9 to 5.7) rewrite d9bdffb0 alone has 8 over, the merged tree again 18.
+  Diagram.draw's yield before paint (step 10's, so a drag's renders paint in a slice of their own) runs on every draw:
+  on those 16 types (`--types`, scratch copies of 3618668b with `--a <tree> --a-probe bench/probes/rewrite.ts`), with
+  it against without, the median pair is 1.054 warm, 1.042 early calls and 0.962 first call; step 10 whole against
+  rewrite alone, 1.091, 1.082 and 1.029. A yield only after a layout that ran past half a slice (`performance.now()`
+  against the round's start, 3 lines) measures 1.000, 1.008 and 1.025 against none, and the full run with it has 6
+  over, rewrite alone's level. The stretch no longer needs the yield on the merged tree: at 500 nodes 14.89 and 12.53
+  ms with it, 13.37 and 14.45 with the cheaper one, 12.57 and 13.56 without (load 4.1-3.0; at 100 nodes 3.50 to 5.58).
+  Not changed, and no ab row raised: the lead's call.
 - The yardstick: bench/probes/drag-algebra.ts measures the drag and heap rows; bench/probes/rewrite.ts's drag
   delegates to it, so ab compares the engine that runs; bench/behind.ts (s5's background.ts on the step's engine)
   measures what runs behind the pointer, with `readyRenders` (the renders until the nearest are drawn) beside the

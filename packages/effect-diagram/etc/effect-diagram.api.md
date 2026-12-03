@@ -7120,6 +7120,7 @@ declare namespace Layout {
         tree,
         grid,
         radial,
+        stress,
         rail,
         manual,
         engine,
@@ -7151,6 +7152,7 @@ declare namespace Layout_3 {
         tree,
         grid,
         radial,
+        stress,
         rail,
         manual,
         engine,
@@ -22054,6 +22056,9 @@ const Step_2: Schema.Union<readonly [Schema.Struct<{
 
 // @public (undocumented)
 type Step_2 = Sequence["steps"][number];
+
+// @public
+const stress: Engine;
 
 // @public
 const Style: Schema.Struct<{

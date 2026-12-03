@@ -73,11 +73,14 @@ const SPECS: Record<Notation, ReadonlyArray<readonly [string, RegExp]>> = {
 const scan = (src: string, specs: ReadonlyArray<readonly [string, RegExp]>): Array<Tok> => {
   const out: Array<Tok> = []
   for (let at = 0; at < src.length;) {
-    const hit = specs.map(([k, re]) => {
+    let hit: Tok = { k: "bad", v: src.charAt(at), at }
+    for (const [k, re] of specs) {
       re.lastIndex = at
       const m = re.exec(src)
-      return m === null || m[0] === "" ? undefined : { k: k === "=" ? m[0] : k, v: m[0], at }
-    }).find((t) => t !== undefined) ?? { k: "bad", v: src.charAt(at), at }
+      if (m === null || m[0] === "") continue
+      hit = { k: k === "=" ? m[0] : k, v: m[0], at }
+      break
+    }
     if (hit.k !== "") out.push(hit)
     at += hit.v.length
   }

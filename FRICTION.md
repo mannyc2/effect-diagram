@@ -1567,3 +1567,63 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
 - Cause: a first call of 14.5 ms against 14.8 is within this machine's noise at load 10; the row is that run
   rounded up to the next 0.05
 - Win it back: a quieter run, or the follow-up speed pass
+
+## 2026-12-02: ab after the follow-up speed pass (lane speed-2): eleven rows lowered, info's warm out
+
+- Step and commit: 8c, 3, 5, 4, 8d, 8f and 7, lane speed-2's commits ed1b509a to 250bb549; the rows in the commit
+  that adds this entry
+- What the lane changed, every drawing byte for byte the same (scratch svgdump.ts: 1,482 drawings, the 30 built
+  types' corpora at 390, 768 and 1440 and each typeDraw fixture, with their problems and fit):
+  - kanban and eventmodeling (8c): the wide form says what it needs (`Fit.Form.needs`), its exact width and smallest
+    text (scratch needcheck.ts, 21 and 84 of 21 and 84 at 200 to 1440 px), so `fit.tried` is unchanged too; every
+    corpus drawing at 300 to 1600 px by 10 is the same with and without it (scratch sweep.ts, 393 and 1,572). The
+    fixtures at 816 lay out once: draw 67.0 -> 43.2 and 70.9 -> 48.3 us warm (scratch twice.ts, load 2-4).
+  - the overlap check (3): each mark's kind read once, a crossing test stopped at its first miss, a line flattened
+    without a copy. The check alone, new over the base in one process (scratch abcheck.ts, load 8-10): railroad
+    0.550, er 0.681, gantt 0.690, sequence 0.754, mindmap 0.765, ishikawa 0.771, wardley 0.790, packet 0.921,
+    cynefin 0.918.
+  - Fit's smallest text in one pass (5); `routeAll` leaves the tree engine's own lines alone (4, 8d); the graph kit
+    finds a line's middle only for a repeated pair and a node's outline once a drawing (7); railroad's tracks found
+    by number, packet's caption size measured only when the body size does not fit (8f).
+- Measurement: `bun bench/ab.ts --rounds 5 --only typeDraw --types mindmap,railroad,eventmodeling,cynefin,wardley,
+  kanban,ishikawa,packet,sequence,gitGraph,venn,info,gantt,agentflow --report-only`, three runs as three other
+  lanes ran: at eefb8246 (load 19.3-36) and at 250bb549 (10.5-19.8, 10.2-16.2). New over today, early calls, first
+  call, warm, each the median of the three:
+
+  ```
+  agentflow     0.666, 1.028, 0.517
+  cynefin       1.324, 1.097, 1.577
+  eventmodeling 1.441, 1.444, 1.491
+  gantt         1.051, 0.983, 1.031
+  gitGraph      0.956, 0.979, 1.201
+  info          1.113, 1.319, 0.960
+  ishikawa      1.146, 1.062, 1.289
+  kanban        1.105, 0.735, 1.233
+  mindmap       2.881, 1.880, 2.450
+  packet        1.123, 0.892, 1.175
+  railroad      1.884, 1.393, 2.200
+  sequence      1.015, 1.212, 1.169
+  venn          1.520, 1.251, 1.063
+  wardley       1.362, 0.906, 1.456
+  ```
+
+- Rows lowered, each to its median rounded up to the next 0.05: railroad warm 2.45 -> 2.25 and early calls 2.25 ->
+  1.9; eventmodeling warm 1.7 -> 1.5; kanban warm 1.4 -> 1.25; ishikawa warm 1.35 -> 1.3 and early calls 1.3 ->
+  1.15; packet warm 1.3 -> 1.2 and early calls 1.4 -> 1.15; sequence first call 1.35 -> 1.25; info early calls 1.2
+  -> 1.15; gantt warm 1.1 -> 1.05. Info's warm comes out (0.960). The lead's own run sets each row to the higher of
+  the two.
+- Over their row, or over 1 with none, in these runs, and left as they are (no row rises): mindmap's three, venn's
+  three, eventmodeling's early calls and first call, cynefin's early calls, wardley's early calls and warm,
+  sequence's early calls and warm, ishikawa's, info's and gantt's first or early calls (the table). The lane took
+  work out of every one of these paths and added none (typeDraw against the base in one process, scratch ab2.ts:
+  eventmodeling 0.852, cynefin 0.971, mindmap 0.985); at load 10 to 36 a first or early call shares the machine with
+  the JIT's own threads. A quieter run decides.
+- What keeps the types over: Svg.write, 25-39% of each path, a third of it the id prefix's hash (below); the reader
+  and Check's Schema decode, 6-17%; mindmap's graph kit and tree engine, spread over many small steps; venn's label
+  search (unchanged: it keeps today's spots); a third of cynefin's overlap check is its wave regions flattened.
+- Decision for the lead: the default id prefix's hash, not committed. FNV-1a over every UTF-16 unit takes 1.15 ns a
+  character; four interleaved FNV lanes over two units each take 0.28 (scratch hashbench.ts, each typeDraw fixture's
+  SVG, load 17): 300.6 against 72.5 us over the 30 built types' fixtures, per drawing railroad 27.1 -> 6.4 us (23,490
+  characters), packet 19.2 -> 6.0, er 16.6 -> 3.5, cynefin 13.7 -> 2.9, ishikawa 13.0 -> 2.9, sequence 12.2 -> 3.5,
+  mindmap 11.9 -> 3.4, wardley 11.1 -> 2.6, gantt 10.3 -> 2.0, eventmodeling 10.3 -> 2.3, kanban 10.4 -> 2.4,
+  gitGraph 10.6 -> 2.7, info 1.0 -> 0.2: 7-9% of the warm path of each type over 1. Every default id would change.

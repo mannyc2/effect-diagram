@@ -1557,3 +1557,14 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   target needs finer slices in the layered engine and in Fit's attempts (a Worker would put a platform runtime
   inside the library); a drag holds 115 MB at 500 nodes (each state's checked model is kept after its render lands,
   and 32 scenes); a candidate's render could start at the form on screen.
+
+## Follow-up speed pass (lane speed-2)
+
+- A form's `needs` gives the form's exact width and smallest text where it can (kanban's and eventmodeling's wide
+  forms: the drawing's own track solve without the cards' heights, the title, and the fonts of the texts drawn),
+  not merely a bound, so `fit.tried` reads the same as when the form was laid out. Under layout rules or an authored
+  direction down the page it says nothing (0), and the form is laid out as before.
+- Railroad keys a track's open end by its two numbers in nested Maps rather than by their text: a Map's keys equate 0
+  and -0 as the text does, and every other number keys as its text would.
+- The overlap check's crossing test returns at the first parameter off its segment; it computes the same two
+  parameters in the same order, so it says the same.

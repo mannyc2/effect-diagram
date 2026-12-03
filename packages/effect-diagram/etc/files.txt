@@ -122,6 +122,14 @@ dist/types/architecture/mermaid.d.ts
 dist/types/architecture/mermaid.js
 dist/types/architecture/model.d.ts
 dist/types/architecture/model.js
+dist/types/block/draw.d.ts
+dist/types/block/draw.js
+dist/types/block/index.d.ts
+dist/types/block/index.js
+dist/types/block/mermaid.d.ts
+dist/types/block/mermaid.js
+dist/types/block/model.d.ts
+dist/types/block/model.js
 dist/types/class/draw.d.ts
 dist/types/class/draw.js
 dist/types/class/index.d.ts

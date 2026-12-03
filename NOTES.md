@@ -826,6 +826,40 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   52,700 (the family's ceiling, under the measurement plus 10%), /model 3,150 of 3,500.
 - typeDraw through the probe (fixture swimlane-docs.json#1, load 4.6): 0.444 ms (gate 0.66).
 
+### agentflow
+
+- Four modules: model.ts 43, draw.ts 69, index.ts 23, mermaid.ts 303: 438 of the type's 490. Steps (a `kind`: task,
+  the default, tool, input, decision, refdoc, action or connector; `meta`, the other keys of Mermaid's `@{ ... }` as
+  written), flows (an agent: a `parent`, `shared` for Mermaid's `global`, `collapsed`, `meta`) and lines (`from` and
+  `to` a step or a flow, a `kind`: sequence, the default, reference or failure; a label; an optional id). A step sits
+  in a flow by `flow`.
+- Reader: what the module's doc lists. A step is in the first flow to close that names it, the innermost, as
+  Mermaid's flowchart does with subgraphs: #9 declares `city` in Coffee Team and names it in Researcher's chain, and
+  both readers put it in Researcher. A name a flow has is that flow wherever it was met first; the `global` blocks
+  are one flow, `global`, `shared`; `config.agentflow`'s `nodeSpacing` and `rankSpacing` are the layout's spacing,
+  and the writer writes them back there. The writer declares every step first and names it in its flow's block
+  after, so a read keeps the steps in the order written.
+- Drawing: the graph kit's. A step's kind is its shape (a task rounded, a tool a subroutine, an input a
+  parallelogram, a decision a diamond, a refdoc a lined document, an action a hexagon, a connector a cylinder); a
+  flow is a group; a collapsed flow is one box that counts its steps, the lines to what it hides drawn to it, and
+  the steps, flows and lines inside it reported `omitted` (info). A line that follows is solid with an arrow, one
+  that reads dotted with no ends, one that fails solid with a cross. No kit change.
+- Parity, `bun $S/parity.ts agentflow agentflow`: read 12 of 12, read back equal 12, parts equal to today's 12. On
+  purpose, and filled in by the map: today's gives every step a label (its id) and a kind (task) and every flow a
+  label, the shared one `global`, a title of "Agent flow", a line's kind as `semantic`, and lists a flow after the
+  flows inside it; here what the text leaves out stays out, and flows are in the order opened. Kept here and
+  dropped by today's: classes, `style` lines and a line's id; `click` and `linkStyle` are `lossy`.
+- Width, `bun $S/draw-all.ts agentflow agentflow <out> 390,768,1440`: 36 drawings, none wider than its room;
+  `form-changed` at #3 at 390 (its `LR` turned), and #7 reports what its collapsed flow hides at every width.
+- r11's audit (`bun bench/audit/audit.ts --out <dir> --corpus agentflow`, load 7.3-7.5): 12 drawings, 0 errors,
+  clean at 390, 768 and 1440; 0 contrast under 4.5 and 0 lines under 3 in every scheme; 0 overflow or overlap in
+  four faces; Geist 0 overflow, overlap or clipping.
+- Laws pass; the corpus law holds on 12.
+- Bytes (`bun $S/entry.ts`, the bytes gate's build, at load 7): index 34,998 of 38,500, /draw 31,229 of 34,400,
+  /mermaid 47,160 of 51,900, /model 2,959 of 3,300 (the estimated rows lowered to their measurement plus 10%).
+- typeDraw through the probe (fixture agentflow-docs.json#2, load 7.0-7.1): 0.624 to 0.650 ms in three runs (gate
+  0.66).
+
 ## Step 8c: Order
 
 - The order kit, internal/order.ts (217 code lines): fonts from the type scale, mark builders, straight runs and

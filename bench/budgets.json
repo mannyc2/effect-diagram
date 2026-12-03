@@ -655,15 +655,35 @@
    },
    "./types/agentflow": {
     "file": "src/types/agentflow/index.ts",
-    "budget": 60500,
+    "budget": 38500,
     "kind": "estimated",
+    "measured": 34998,
+    "measuredAt": "step 8a, bun bench/gates/bytes.ts at 968131cc: the lower of the ceiling (60,500) and 34,998 plus 10% is 38,500",
     "basis": "family graphs: the largest spiked index entry among flowchart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/agentflow/draw": {
     "file": "src/types/agentflow/draw.ts",
-    "budget": 48200,
+    "budget": 34400,
     "kind": "estimated",
+    "measured": 31229,
+    "measuredAt": "step 8a, bun bench/gates/bytes.ts at 968131cc: the lower of the ceiling (48,200) and 31,229 plus 10% is 34,400",
     "basis": "family graphs: the largest spiked /draw entry among flowchart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/agentflow/mermaid": {
+    "file": "src/types/agentflow/mermaid.ts",
+    "budget": 51900,
+    "kind": "estimated",
+    "measured": 47160,
+    "measuredAt": "step 8a, bun bench/gates/bytes.ts at 968131cc: the lower of the ceiling (52,700) and 47,160 plus 10% is 51,900",
+    "basis": "family graphs: the largest spiked /mermaid entry among flowchart, gantt, pie, sequence, xychart, plus 10% (the grid family's row); a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/agentflow/model": {
+    "file": "src/types/agentflow/model.ts",
+    "budget": 3300,
+    "kind": "estimated",
+    "measured": 2959,
+    "measuredAt": "step 8a, bun bench/gates/bytes.ts at 968131cc: the lower of the ceiling (18,500) and 2,959 plus 10% is 3,300",
+    "basis": "family graphs: the largest spiked /model entry among flowchart, gantt, pie, sequence, xychart, plus 10% (the grid family's row); a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/architecture": {
     "file": "src/types/architecture/index.ts",

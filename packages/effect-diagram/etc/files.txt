@@ -202,6 +202,14 @@ dist/types/radar/mermaid.d.ts
 dist/types/radar/mermaid.js
 dist/types/radar/model.d.ts
 dist/types/radar/model.js
+dist/types/railroad/draw.d.ts
+dist/types/railroad/draw.js
+dist/types/railroad/index.d.ts
+dist/types/railroad/index.js
+dist/types/railroad/mermaid.d.ts
+dist/types/railroad/mermaid.js
+dist/types/railroad/model.d.ts
+dist/types/railroad/model.js
 dist/types/sankey/draw.d.ts
 dist/types/sankey/draw.js
 dist/types/sankey/index.d.ts

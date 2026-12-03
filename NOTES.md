@@ -842,6 +842,37 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   where the grid writes 0 and 15), a field split over two rows named once in the list where the grid names each
   piece, and two bit numbers thinned at 768 (106 and 108, reported `thinned-ticks`).
 
+- Railroad: one tree whatever the notation: a rule is `id`, `name` and a `definition` of terminals, nonterminals and
+  specials joined in sequences and choices, made optional or repeated (`min`, and `max` when there is one), as today's
+  IR; `notation` keeps the one it was read in (railroad, ebnf, abnf or peg; ebnf when absent), so a model writes back
+  as it came. Ids are the rule's name made a part id, a repeat `_2`, as the text has none.
+- Railroad, reading: `railroad-beta` (the constructor calls), `railroad-ebnf-beta`, `railroad-abnf-beta` and
+  `railroad-peg-beta`, any case; each notation's tokens, comments and operators as today's scanners (EBNF's exception
+  `a - b` a sequence with the `-` as a terminal between, ABNF's counts and `0*1` an optional, PEG's `&` and `!` a
+  special); a rule may run over lines and ends at its `;`; an unknown character or a rule that does not end is a read
+  error on its line. `title`, `accTitle:` and `accDescr` (one line or a block) come before the rules: `title` and
+  `accTitle:` both set the title, the later winning, and `accDescr` is the description, where today keeps accTitle
+  and accDescr apart from the title and draws neither. Writing back: today's writers, with what a notation cannot hold
+  written as the nearest it can and reported `lossy` (warning): a count other than optional, one or more and none or
+  more outside ABNF, a special in ABNF (a terminal), a terminal ABNF cannot quote, a name that is not one, an id that
+  will not read back. Corpus 14/14 reads, writes and reads back equal, with parts equal to today's (`bun $S/parity.ts
+  railroad Railroad $S`, normalised by `$S/norm-railroad.ts`: today's accTitle is the title when there is none, its
+  accDescr the description).
+- Railroad, drawing: each rule is its name (label size, 600) over its track from a start dot to an end dot; a
+  terminal is a pill in the accent tint with its text in mono, a nonterminal a box in `surface`, a special a dashed
+  box in `subtle` with its text in italics; a sequence runs side by side, a choice stacks its alternatives under the
+  first, an optional has a bypass over it, a repetition a loop back under it and a bypass when it may be skipped, and
+  a count other than one or more is written under the loop at the caption size (`2 to 5 times`, `3 or more`). One
+  form, `tracks`, as wardley's map: in a room, a rule's top sequence wider than it breaks into rows joined by a line
+  back, and a box's words wrap inside it, never in a word; a choice or loop is never broken, so one wider than the
+  room would leave its rule wider, for the ladder to scale (none in the corpus). Two forms (a wide one and a stacked
+  one) did not work: the ladder scales the first form to the floor before it tries the second, so the stacked form
+  was never reached at 390.
+- Railroad, widths (`bun $S/draw-all.ts railroad railroad <dir>`): 14 texts at 390, 768 and 1440, 0 wider than the
+  room, 0 overlaps, no problem reported, every drawing at scale 1. `bun bench/audit/audit.ts --out <dir> --corpus
+  railroad`: clean 14/14 at each width, no word lost; 0 text under 4.5:1 and 0 lines under 3:1 in every scheme; four
+  faces 0 overflow, 0 overlapping pairs; Geist 0 overflow, overlap or clip.
+
 ## Step 9: Motion
 
 - Motion.ts (the declared module, plus `lerp`) on internal/motion.ts, the plain core; internal/scene.ts exports

@@ -355,6 +355,26 @@
       "types": "./dist/types/radar/model.d.ts",
       "default": "./dist/types/radar/model.js"
     },
+    "./types/railroad": {
+      "@effect-diagram/source": "./src/types/railroad/index.ts",
+      "types": "./dist/types/railroad/index.d.ts",
+      "default": "./dist/types/railroad/index.js"
+    },
+    "./types/railroad/draw": {
+      "@effect-diagram/source": "./src/types/railroad/draw.ts",
+      "types": "./dist/types/railroad/draw.d.ts",
+      "default": "./dist/types/railroad/draw.js"
+    },
+    "./types/railroad/mermaid": {
+      "@effect-diagram/source": "./src/types/railroad/mermaid.ts",
+      "types": "./dist/types/railroad/mermaid.d.ts",
+      "default": "./dist/types/railroad/mermaid.js"
+    },
+    "./types/railroad/model": {
+      "@effect-diagram/source": "./src/types/railroad/model.ts",
+      "types": "./dist/types/railroad/model.d.ts",
+      "default": "./dist/types/railroad/model.js"
+    },
     "./types/sankey": {
       "@effect-diagram/source": "./src/types/sankey/index.ts",
       "types": "./dist/types/sankey/index.d.ts",

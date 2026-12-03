@@ -202,7 +202,10 @@ export interface DrawOptions {
   readonly previous?: Scene.Scene | undefined
 }
 
-/** A drawing and everything found on the way: the type's lint, layout and fit problems. */
+/**
+ * A drawing and everything found on the way: the type's lint, layout and fit problems. No mark holds a number that
+ * is not finite: one that would is left out, and said `omitted` at each part it draws or shows.
+ */
 export interface Drawn {
   readonly scene: Scene.Scene
   readonly problems: ReadonlyArray<Problem.Problem>

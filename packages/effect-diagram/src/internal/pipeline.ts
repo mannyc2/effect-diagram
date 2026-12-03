@@ -2,8 +2,9 @@
  * The pipeline `Diagram.draw` runs, plainly: the settings layered (the model's `layout`, then the draw's), the look and the
  * room chosen (the look's reading width when no width is given, capped by the type's `maxWidth`), the type's drawing
  * fitted by `Fit.run`, the scene painted in the look, and every problem gathered: the type's lint, the layout's,
- * fitting's, and each label overlap the drawing leaves (`overlap`, by `Scene.lint`'s rule). `draw` adds spans,
- * slices and the engines that wait; nothing here loads Schema.
+ * fitting's, each mark left out for a number that is not finite (`omitted`), and each label overlap the drawing
+ * leaves (`overlap`, by `Scene.lint`'s rule). `draw` adds spans, slices and the engines that wait; nothing here
+ * loads Schema.
  */
 import type * as Diagram from "../Diagram.ts"
 import * as Fit from "../Fit.ts"
@@ -93,12 +94,30 @@ export const waiting = (known: Array<Wanted>) => (engine: Layout.EffectEngine): 
 export const fit = <M>(self: Diagram.Drawable<M>, model: M, p: Prepared<M>): Run.Run<Scene.Scene> =>
   Fit.run(p.draw, self.forms, model, p.authored, p)
 
-/** The fitted scene painted in the look, with every problem found on the way. */
+/** An array as it is (no copy of an outline's points), or an object's values. */
+const values = (u: object): ReadonlyArray<unknown> => (Array.isArray(u) ? u : Object.values(u))
+/** Whether every number in a mark is finite, wherever it sits: its place and size, outline, transform and stroke. */
+const finite = (u: unknown): boolean =>
+  typeof u === "number" ? Number.isFinite(u) : typeof u !== "object" || u === null || values(u).every(finite)
+
+/** A mark left out: `omitted` at each part it draws or shows (the id a pointer token), naming its field not finite. */
+const unfinite = (m: Scene.Mark): Array<Problem.Problem> => {
+  const message = `${m.id} is not drawn: its ${Object.entries(m).find(([, v]) => !finite(v))?.[0]} is not finite`
+  const at = (part = "") => part && `/${part.replace(/(?<=\/).*/s, Keys.escape)}`
+  return [m.part, ...m.parts ?? []].map((part) => ({ code: "omitted", severity: "warning", at: at(part), message }))
+}
+
+/**
+ * The fitted scene painted in the look, with every problem found on the way. A mark drawn with a number that is not
+ * finite (a stroke too wide to hold, or any other) draws nowhere: it is left out, and said `omitted` at each part it
+ * drew or showed.
+ */
 export const finish = <M>(self: Diagram.Drawable<M>, model: M, p: Prepared<M>, fitted: Scene.Scene): Diagram.Drawn => {
-  const scene = Scenes.repaint(fitted, p.look)
+  const lost = fitted.marks.filter((m) => !finite(m)).flatMap(unfinite)
+  const scene = Scenes.repaint(lost.length === 0 ? fitted : Scenes.filter(fitted, finite), p.look)
   const overlaps = Scenes.overlapsOf(scene).filter((problem) => problem.code === "overlap")
   const lint = (self.lint ?? []).flatMap((rule) => rule(model))
-  return { scene, problems: [...lint, ...scene.layout, ...scene.fit.problems, ...overlaps] }
+  return { scene, problems: [...lint, ...scene.layout, ...scene.fit.problems, ...lost, ...overlaps] }
 }
 
 /** A drawing that threw (`omitted`) or ran past its units (`too-large`): an empty scene and why, so no door throws. */

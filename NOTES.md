@@ -758,6 +758,14 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   engines, so no page loads it unasked: ./Layout 20,694 -> 21,640 and the barrel 85,119 -> 86,086 B, raised through
   FRICTION.md. `$S/radial-svg.ts` draws four placements (a fan, a 16-leaf star with two parts alone, a 30-node tree,
   a group) for a look: no boxes overlap.
+- The step's gate at d33f5d15: `bun run ready` ok in 164 s; `bun bench/plant.ts` 17 of 17; laws on every type and
+  the corpus law on pie 4/4, xychart 8/8, radar 3/3, quadrantChart 3/3, sankey 8/8, venn 8/8; every category
+  labelled at 390, 768 and 1440 (XyChart and Radar tests); XY's compact rows form before the full one; a pie past
+  eight slices labelled at its slices with leaders; pages inside their rows (charts page from Mermaid 48,047 of
+  53,900, Effect inside +43,955 of 44,000; pie draw 22,511 of 29,800; xychart draw 28,434 of 35,100; morph 37,400 of
+  42,500, Effect inside +14,439). typeDraw (`--types pie,xychart,radar,quadrantChart,sankey,venn`, load 5.3-5.6):
+  pie 0.260, xychart 0.167, radar 0.118, quadrantChart 0.198, sankey 0.096, venn 0.269 ms. The family's ab is in
+  FRICTION.md ("ab, the charts family's typeDraw"): venn over 1, the rest at or under their limits.
 - Bytes (`bun bench/gates/bytes.ts`, load 1.6): ./types/pie 13,455 of 26,500 (draw 10,167, mermaid 22,438, model
   2,453); ./types/xychart 20,160 of 32,300 (draw 16,180, mermaid 30,345, model 2,958); the draw-only pages, pie
   22,519 of 29,800 and xychart 28,401 of 35,100, each with Effect inside under 16,000 (+14,486, +14,527) and 0 Schema

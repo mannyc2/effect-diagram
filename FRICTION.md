@@ -1229,3 +1229,27 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
 - Cause: the barrel exports `Layout.radial` (the entry above), 967 B here.
 - Smaller changes tried: the barrel has no code of its own; ./Layout's above.
 - Win it back: whatever wins back the engine wins it here.
+
+## 2026-12-02: ab, the charts family's typeDraw against today's (venn over 1; the lead's call)
+
+- Step and commit: 8e, at d33f5d15; no row changed
+- Measurement: `bun bench/ab.ts --rounds 5 --only typeDraw --types pie,xychart,radar,quadrantChart,sankey,venn`
+  (load 4.65-5.32; bench/runs/ab-2026-12-03T00-06-39-445Z), new over today, early calls, first call, warm: pie
+  0.952, 0.912, 1.124 (its warm accepted at 1.15); xychart 0.934, 1.091, 0.995; radar 0.907, 0.988, 0.935;
+  quadrantChart 0.756, 0.739, 0.825; sankey 0.808, 0.534, 0.841; venn 1.300, 1.052, 1.070, the three over 1. In one
+  process after pie's, each chart's first call is 0.53 to 1.09, where alone it was 1.17 to 1.26 (the four entries
+  above that accept 1.25 for it). The absolute gate holds: `bun bench/measure.ts --worktree . --probe
+  bench/probes/rewrite.ts --only typeDraw,firstDraw --types pie,xychart,radar,quadrantChart,sankey,venn` (load
+  5.32-5.61, d33f5d15): medians pie 0.260 (its gate 2 x 0.13), xychart 0.167, radar 0.118, quadrantChart 0.198,
+  sankey 0.096, venn 0.269 ms (2 x 0.15); firstDraw bun 61.3 ms, node 162.8.
+- Cause: venn's words. Each region's label goes to its roomiest point as today's `findSpot` finds it, a 21-by-21
+  grid on the region's smallest circle and a walk uphill: on venn-docs #1 (three sets, four unions) about 4,500
+  margin tests a draw, more than half the drawing's time warm, and slower still in the early calls before the JIT
+  settles. Warm, scratch `split-venn.ts` (2,000 calls after 200, load 5): read 0.025, draw 0.139 to 0.236 (circles
+  0.013, outlines 0.003), write 0.023 to 0.032 ms. The rest is the shared stages the lead names.
+- Smaller changes tried: the search with square roots for `Math.hypot`, the eight steps as a table and no arrays a
+  test (9786c9a9): typeDraw alone 0.607 -> 0.420 ms, warm 0.276 -> 0.191, the drawings byte for byte the same
+  (`$S/svg2.ts` on the corpus at 390 and 768); ab warm 1.583 -> 1.070. Not tried: a coarser grid, or a walk that
+  stops sooner, each of which moves words off today's spots.
+- Decision for the lead: accept venn's early, first and warm ratios tightly in `ab.accepted` until the core speed
+  lane, or a pass on the label search that may move words from today's spots.

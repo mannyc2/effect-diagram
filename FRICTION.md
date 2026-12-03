@@ -40,7 +40,8 @@ most ab rows); ab agentflow's first call (step 8a); lines steps 2, 9 and 3 and t
 `./types/flowchart/mermaid` (step 8b, the last for step 7's engines), and ab architecture's three pairs and
 agentflow's first call (step 8b, the lead's call); bytes `.`, `./types/flowchart/mermaid`,
 `./types/journey/model` and `./types/swimlane/mermaid` (Look's ranges, lane follow-ups); bytes
-`./types/flowchart/mermaid` and `./types/timeline/model` (optionalKey overrides, lane follow-ups).
+`./types/flowchart/mermaid` and `./types/timeline/model` (optionalKey overrides, lane follow-ups); bytes `.` (the
+pipeline's finite check, lane follow-ups).
 
 ## 2026-12-02: effect-diagram-ui → effect-diagram/ui, the views join the package
 
@@ -2123,9 +2124,11 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   keys; decoding refuses `{ name: undefined }` where it took it.
 - Style: its numbers keep decoding any finite number (the entry on Look's ranges above), and `Testing.arbitrary` now
   draws strokes to 8 px, dashes to 16 and opacity 0 to 1 (a second, always-true filter with the arbitrary's
-  bounds). The new samples met a rule setting a 1.6e227 px stroke on everything: architecture left a service undrawn
-  without a word (fitSound), so decoding a page that writes such a stroke still does; the lead's call with Style's
-  ranges above.
+  bounds). The new samples met a look under which architecture left a service undrawn without a word (fitSound).
+  It was put here on the look's rule setting a 1.6e227 px stroke on everything; the cause is the look's shape that
+  draws nothing, named by the unlabelled service's icon (the entry "Diagram.Drawn, no mark holds a number that is not
+  finite" below; such a stroke draws). Decoding a page that writes any finite stroke still works; the lead's call
+  with Style's ranges above.
 - Declaration diff, research/synthesis/api/Look.ts:
 
   ```diff
@@ -2247,3 +2250,85 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   ```
 
 - API.md: nothing to regenerate.
+
+## 2026-12-03: Diagram.Drawn, no mark holds a number that is not finite; a look's shape that draws nothing is a box
+
+- Step and commit: 5, d0b599ac (the pipeline's guard, test/Extremes.test.ts), with 38738634 (step 7, the graph kit),
+  lane follow-ups
+- Why: the lead's item 4: a part whose geometry turns non-finite comes back reported, never silently dropped; one
+  guard where the pipeline would lose the mark, not ranges in every reader.
+- The misreading corrected: the architecture service fitSound found undrawn (the Look.Override entry above) was not
+  the 1.6e227 px stroke's doing. Minimised (the counterexample's look alone, then two services), it is an unlabelled
+  service whose icon names a look's shape whose path draws nothing (`9`, an empty path, a lone `M0 0`): the kit's
+  `outline` pushes one mark per subpath, that path has none, and the service had no mark and no problem. A
+  1.6e227 px stroke draws: its geometry is huge but finite.
+- The pipeline (src/internal/pipeline.ts, `finish`, the last stage of every door): a mark holding a number that is
+  not finite anywhere in it (place, size, outline, transform, paint, a text's widths) is left out before the scene is
+  painted, and said `omitted` (warning) at each part it draws or shows (`part` and `parts`), naming the mark and
+  the field: "edges/write->check#head0 is not drawn: its outline is not finite". A look keeps decoding any finite
+  stroke.
+- The graph kit (src/internal/graph.ts): a look's shape counts only if its path has a subpath. One that draws nothing
+  is drawn as a box and said `unknown-shape` (warning), "the shape x draws nothing; a is drawn as a box", as a shape
+  the look lacks is.
+- What lost parts before (3bd3bc8e):
+  - A part with no words drawn by a look's shape alone, when that shape draws nothing: no mark and no problem.
+    Architecture's unlabelled services (their icon) and junctions (`icon-dot`), and state's forks and joins
+    (`fork`). With every shape in the look drawing nothing, fitSound on the 33 types' guide examples and corpora
+    (390 and 1440 px) failed on architecture (junctions/junctionCenter) and state (states/fork_state), and holds now.
+    Any other node drawn by such a shape kept its label and lost its outline, unsaid.
+  - A stroke of Number.MAX_VALUE px: the kit's arrowheads are the stroke times `lengthPerStroke`, and a line's end is
+    pulled back by its head, so flowchart, state, class, er, requirement, usecase, swimlane, agentflow, block, c4 and
+    architecture drew lines and heads whose points were Infinity or NaN (requirement and usecase at
+    -Number.MAX_VALUE too). fitSound counted them drawn; no SVG draws them. The corpora in ten extreme looks (16,770
+    draws at 390, 768 and 1440): those 11 types had such marks before, none after, and every part is drawn or said.
+  - The other 22 types lost nothing, and no drawing in a look of sane numbers changes.
+- Test: test/Extremes.test.ts. The 33 types' guide examples in ten looks that decode, alone (`Look.override`) and in
+  the type's model: strokes of ±Number.MAX_VALUE and 1.6e227 px, dashes [MAX, MAX] and [-MAX, 1], opacity
+  ±Number.MAX_VALUE, the title size with every metric at its ceiling, all of those at once, and every standard shape
+  drawing nothing. fitSound holds at 390, 768 and 1440, and no mark holds a number that is not finite. Then
+  flowchart's four reports under the MAX stroke, its diamond drawing nothing (a box, said), and architecture's
+  unlabelled service and junction and state's fork, each with `9`, an empty path and `M0 0`. At 3bd3bc8e the finite
+  check fails on the 11 types and the three parts drawn by a shape alone have no mark; fitSound passed there.
+- The laws keep Style's sane ranges (`Testing.arbitrary` draws strokes to 8 px, dashes to 16, opacity 0 to 1). With
+  them unbounded (a scratch copy, 60 runs a type), fitSound and drawTotal hold on all 33 types but for the parts the
+  type tests exempt (flowchart's and swimlane's invisible edges, block's spaces).
+- Drawings: none changed. The 1,611 corpus and fixture drawings, problems and fit included, are byte for byte those
+  of 3bd3bc8e.
+- Lines, by `bun bench/gates/lines.ts`: step 5 +301 -> +310 of 310; step 7 +1,523 -> +1,528 of 1,540.
+- Bytes, by `bun bench/gates/bytes.ts` against 3bd3bc8e: every page that draws +164 to +237 B, ./Diagram +195, the
+  graph family's entries +23 to +71 (`ownPath`); `.` +163, over its row (the next entry).
+- Time: the check walks every mark once a draw: 5.6 µs on architecture's fixture scene (33 marks), 16.6 in a first
+  cut that copied each array with `Object.values`. Warm draws of the bench fixtures, both trees interleaved in one
+  process (15 rounds of 300 draws): architecture 64.3 -> 68.9 µs (+7%), flowchart 136.8 -> 143.2 (+5%), state 40.6 ->
+  44.3 (+9%). `bun bench/measure.ts
+  --only typeDraw,firstDraw --types flowchart,architecture`, a copy of 3bd3bc8e then the lane (load 2.3 to 2.9):
+  typeDraw architecture 0.330 -> 0.345 ms (warm 0.108 -> 0.113), flowchart 0.383 -> 0.384 (warm 0.201 -> 0.210);
+  firstDraw net 58.3 -> 58.4 ms on bun, 154.4 -> 155.8 on node. ab not run (the lead's measure); architecture's rows
+  were accepted tightly. A check by field (each number a mark kind holds, no generic walk) costs a quarter as much
+  (1.4 µs on architecture's scene against 5.6) and three more step-5 lines than its row has: the lead's call if ab
+  goes over.
+- Declaration diff, research/synthesis/api/Diagram.ts (src/Diagram.ts has it):
+
+  ```diff
+  @@ Drawn
+  -/** A drawing and everything found on the way: the type's lint, layout and fit problems. */
+  +/**
+  + * A drawing and everything found on the way: the type's lint, layout and fit problems. No mark holds a number that
+  + * is not finite: one that would is left out, and said `omitted` at each part it draws or shows.
+  + */
+   export interface Drawn {
+  ```
+
+  Problem.ts's `unknown-shape` ("A shape the look does not define; drawn as a box") stands: a shape that draws
+  nothing defines no outline. The graph kit is internal.
+- API.md: regenerated by `python3 -I research/tools/api_md.py research/synthesis plan/API.md` once applied (lead).
+
+## 2026-12-03: bytes ., 92,200 -> 92,300
+
+- Step and commit: 5, the commit that adds this entry, for d0b599ac (step 5) and 38738634 (step 7)
+- Measurement: 92,243 B gzip by `bun bench/gates/bytes.ts` (92,080 at 3bd3bc8e); rounded up to 100 B
+- Cause: the pipeline's guard (`values`, `finite`, `unfinite` and `finish`'s filter), all of the +163 B: the
+  barrel holds no graph kit.
+- Smaller changes tried: the walk copying every array (`Object.values`, one line less): 92,234 B, 9 less, at three
+  times the check's time; not taken. Not weighed: the report without the field's name.
+- Win it back: none planned; the field's name in the report is the likeliest cut if `.` must fall.

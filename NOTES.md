@@ -172,7 +172,9 @@ named that way; it is not the user's pick.
   for the look and none for itself; the arbitrary's bounds keep it out of the laws, and whether the pipeline should
   raise the steps to the floor is the lead's call. A rule's `Style` keeps any finite number, as Mermaid's CSS reaches
   it through three Schema-free readers that keep `stroke-width:200px`; the styles the arbitrary draws keep strokes to
-  8 px, dashes to 16 and opacity 0 to 1 (a 1.6e227 px stroke left an architecture service undrawn, unsaid).
+  8 px, dashes to 16 and opacity 0 to 1. A stroke of any finite width draws or is said: the marks it overflows are
+  left out and said `omitted` (Step 5). The architecture service once put on a 1.6e227 px stroke was lost to a
+  look's shape that draws nothing, drawn as a box now (Step 7).
 - An override's fields are `optionalKey` (FRICTION.md, 2026-12-03, Look.Override): a model's look holds no
   undefined value, so Patch writes op values by `Keys.toJson` again, and `combine` builds no undefined keys. A look's
   markers and shapes are looked up as its own entries (the graph kit), so a line end named `toString` is unknown.
@@ -325,6 +327,13 @@ named that way; it is not the user's pick.
   bundled tables if that fails. `responsive` bisects at 8 px and draws each range at its `from` width, one at a time.
 - No door throws: a drawing that throws gives an empty scene and an `omitted` error, one past its units `too-large`;
   `drawTotal` and `corpus` read those. Every `overlap` Scene.lint finds in the painted scene is in `problems`.
+- No mark holds a number that is not finite (`Diagram.Drawn`): `finish` leaves out a mark with one anywhere in it
+  (place, size, outline, transform, paint, a text's widths) before painting, and says `omitted` (warning) at each
+  part it draws or shows, naming the mark and the field ("edges/a->b#head0 is not drawn: its outline is not
+  finite"). A look's style keeps any finite number, so a stroke of Number.MAX_VALUE px reaches the graph kit's
+  arrowheads (the stroke times `lengthPerStroke`) and the line ends they pull back: their points overflow in the 11
+  graph types, and only those marks go. test/Extremes.test.ts draws the 33 types in ten extreme looks that decode;
+  the walk costs 4 to 6 µs a draw on the graph fixtures (FRICTION.md, 2026-12-03, Diagram.Drawn).
 - `fitSound` draws at 390, 768 and 320 to 1440 every 80 px with a floor of max(11, the look's minText); a part is
   drawn when a mark's `part` or `parts` names its key, and omitted when an `omitted` problem is at `/collection/id`.
 - The toy's drawing moved to test/toy-draw.ts, with no Schema, so the draw-only page loads none. Labels wrap to
@@ -466,6 +475,9 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   fr-circ, cross-circ, hourglass and bolt are small marks with the label underneath. Lines end on non-rectangular
   outlines. The standard look draws `diamond` with hexagon's outline (look.ts, from step 3); the mermaid look draws
   a rhombus.
+- A look's shape whose path has no subpath (`9`, an empty path, a lone `M0 0`) draws nothing: the node is drawn as a
+  box and said `unknown-shape` ("the shape x draws nothing"), as for a shape the look lacks. A part with no words
+  drawn by such a shape alone (an unlabelled architecture service, a junction, a state's fork) had no mark at all.
 - Repeated pairs: only a line the engine laid over an earlier one of its pair (midpoints within 6 px, as the
   straight-line engines do) bows aside, 14 px a step, and gets its own label place. A label tries the engine's
   place, then t = 0.5, 0.35, 0.65, 0.2 and 0.8 along the line and beside it, then up to 8 steps across and below

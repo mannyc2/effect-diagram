@@ -81,6 +81,36 @@ describe("Fit.run: the ladder", () => {
     expect(loose.fit.tried.map((t) => t.form)).toEqual(["wide", "tall"])
   })
 
+  it("passes by unlaid a form whose need can neither fit nor scale within the floor, never the last held", () => {
+    const laid: Array<string> = []
+    const counted = (model: unknown, s: Layout.Settings) => {
+      laid.push(s.engine ?? s.direction ?? "")
+      return draw(14)(model, s)
+    }
+    const context = () => ({}) as Diagram.Context
+    const told = (width: number, smallestText: number, at = 0): ReadonlyArray<Fit.Form<unknown>> =>
+      forms.map((f, i) => (i === at ? { ...f, tight: false, needs: () => ({ width, smallestText }) } : f))
+    const run = (width: number, list: ReadonlyArray<Fit.Form<unknown>>) => {
+      laid.length = 0
+      return Effect.runSync(Kernel.run(Fit.run(counted, list, {}, {}, { width, context }), "fit"))
+    }
+    // 900 in 700 scales to 0.78, under the floor's 12 / 14: passed by, its estimate kept.
+    expect(run(700, told(900, 14)).fit).toMatchObject({ form: "tall", tried: [{ form: "wide", needed: 900 }, {}] })
+    expect(laid).toEqual(["TB"])
+    // In 800 it scales to 0.89, within the floor: laid out and drawn scaled, as with no need said.
+    expect(run(800, told(900, 14)).fit).toMatchObject({ form: "wide", scale: 800 / 900 })
+    expect(laid).toEqual(["LR"])
+    // A need with no text to go by, or on the last form, is laid out all the same.
+    expect(run(700, told(900, 0)).fit.form).toBe("tall")
+    expect(laid).toEqual(["LR", "TB"])
+    expect(run(200, told(300, 14, 2)).fit.form).toBe("rail")
+    expect(laid).toEqual(["LR", "LR", "TB", "TB", "rail"])
+    // Without a context to give it, a form's need is not asked.
+    expect(Effect.runSync(Kernel.run(Fit.run(counted, told(900, 14), {}, {}, { width: 700 }), "fit")).fit.form).toBe(
+      "tall"
+    )
+  })
+
   it("scrolls at the floor when no form fits, with the overflow in px", () => {
     const s = fit(200, 14)
     expect(s.fit.form).toBe("rail")

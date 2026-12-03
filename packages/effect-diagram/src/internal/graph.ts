@@ -9,6 +9,7 @@
  * deduplicated by code and `at`. Schema-free.
  */
 import type * as Diagram from "../Diagram.ts"
+import type * as Fit from "../Fit.ts"
 import type * as Layout from "../Layout.ts"
 import type * as Look from "../Look.ts"
 import type * as Problem from "../Problem.ts"
@@ -32,6 +33,15 @@ export interface NodeSpec extends Part {
   readonly shape: string
   readonly group?: string | undefined
   readonly link?: string | undefined
+  /**
+   * Compartments under the label, each a list of rows, each row its cells set in columns, left-aligned: a class's
+   * attributes and methods, an entity's attributes. The node is a box; an empty compartment keeps a thin band.
+   */
+  readonly sections?: ReadonlyArray<ReadonlyArray<ReadonlyArray<string>>> | undefined
+  /** The type's own style for the node, under the look's rules: a fork's filled bar, an interface's open ring. */
+  readonly style?: Look.Style | undefined
+  /** The shape drawn this wide and high above the label, not round it: an actor's figure. */
+  readonly figure?: readonly [number, number] | undefined
 }
 export interface EdgeSpec extends Part {
   /** Part keys of the ends: a node or a group. */
@@ -42,6 +52,11 @@ export interface EdgeSpec extends Part {
   readonly head: string
   readonly tail: string
   readonly length?: number | undefined
+  /** Labels beside the ends (a class relation's multiplicities), placed clear of nodes and other labels. */
+  readonly fromLabel?: string | undefined
+  readonly toLabel?: string | undefined
+  /** The part its marks belong to when the line is not a part itself (a note's line to what it is for). */
+  readonly part?: string | undefined
 }
 export interface GroupSpec extends Part {
   readonly label?: string | undefined
@@ -54,6 +69,11 @@ export interface Spec {
   readonly nodes: ReadonlyArray<NodeSpec>
   readonly edges: ReadonlyArray<EdgeSpec>
   readonly groups: ReadonlyArray<GroupSpec>
+  /** The type's own shapes and line ends (a class's triangle and diamonds), under the look's. */
+  readonly shapes?: Readonly<Record<string, Look.ShapeDef>> | undefined
+  readonly markers?: Readonly<Record<string, Look.MarkerDef>> | undefined
+  /** What the type found before drawing (a line to no node), listed first. */
+  readonly problems?: ReadonlyArray<Problem.Problem> | undefined
 }
 
 type Box = readonly [x: number, y: number, w: number, h: number]
@@ -257,6 +277,8 @@ const shorten = (p: Array<number>, end: boolean, d: number) => {
 type Styler = (collection: string, key: string, element: unknown, role: string) => Look.Style
 
 const isList = (t: Layout.Targets): t is ReadonlyArray<string> => Array.isArray(t)
+/** A part key's collection: `nodes` in `nodes/review`. */
+const coll = (key: string): string => key.slice(0, key.indexOf("/"))
 
 const strokeOf = (m: Look.Metrics, s: Look.Style, fallback: number): number =>
   typeof s.strokeWidth === "number" ? s.strokeWidth : s.strokeWidth === undefined ? fallback : m.stroke[s.strokeWidth]
@@ -286,9 +308,17 @@ type Outline = { readonly points: ReadonlyArray<number>; readonly closed: boolea
 const path = (id: string, part: string, role: Scene.Role, outline: Outline, paint: Scene.Paint) =>
   ({ _tag: "Path", id, role, part, outline, paint }) satisfies Scene.Mark
 
-/** Measures every label, sizes every shape round its label, and builds the engine's graph keyed by part keys. */
-const prepare = (spec: Spec, context: Diagram.Context) => {
-  const { look, settings, width: room } = context
+/**
+ * Measures every label, sizes every shape round its label, and builds the engine's graph keyed by part keys; a form
+ * that says what it needs before layout (`Fit.Form.needs`) reads its sizes from here.
+ */
+export const prepare = (spec: Spec, context: Diagram.Context) => {
+  const { settings, width: room } = context
+  const look = spec.shapes === undefined && spec.markers === undefined ? context.look : {
+    ...context.look,
+    shapes: { ...spec.shapes, ...context.look.shapes },
+    markers: { ...spec.markers, ...context.look.markers }
+  }
   const m = look.metrics
   const style: Styler = Looks.styler(look, spec.type)
   const rail = settings.engine === "rail"
@@ -312,21 +342,35 @@ const prepare = (spec: Spec, context: Diagram.Context) => {
   const [pb, pi] = m.space.nodePadding
   const pathOf = (shape: string) => look.shapes[shape]?.path ?? "M0 0L1 0L1 1L0 1Z"
   const unit = (shape: string) => once(PARSED, pathOf(shape), parse)
-  const problems: Array<Problem.Problem> = []
+  const problems: Array<Problem.Problem> = [...(spec.problems ?? [])]
   const say = (code: Problem.Code, at: string, message: string) =>
     problems.push({ code, severity: code === "moved-label" ? "info" : "warning", at: `/${at}`, message })
 
   const nodes = spec.nodes.map((n) => {
-    const s = style("nodes", n.id, n.element, "node")
-    const font = fontOf(s, "body")
+    const s = { ...n.style, ...style(coll(n.key), n.id, n.element, "node") }
+    const font = fontOf(s, n.sections === undefined ? "body" : "label")
     const text = measure(n.label, font)
     const known = NATIVE.includes(n.shape) || look.shapes[n.shape] !== undefined
     if (!known) say("unknown-shape", n.key, `the shape ${n.shape} is not in the look; ${n.id} is drawn as a box`)
-    const shape = rail ? "rail" : known ? n.shape : "box"
+    const shape = rail ? "rail" : n.sections !== undefined ? "box" : known ? n.shape : "box"
     const [tw, th] = [text.width + 2 * pi, text.height + 2 * pb]
+    // Compartments: cells measured once, set in columns one em apart; a band is its rows and 4 px above and below.
+    const rowFont = fontOf(s, "body")
+    const rows = n.sections?.map((sec) =>
+      sec.map((row) => row.map((t) => measure(t, rowFont, Math.max(wrap, 20 * em))))
+    )
+    const cols: Array<number> = []
+    for (const row of rows?.flat() ?? []) row.forEach((t, k) => (cols[k] = Math.max(cols[k] ?? 0, t.width)))
+    const bands = rows?.map((sec) => sec.reduce((h, row) => h + Math.max(0, ...row.map((t) => t.height)), 8)) ?? []
     let size: { w: number; h: number; cx: number; cy: number }
     if (shape === "rail") size = { w: text.width + 28, h: Math.max(20, text.height + 4), cx: 0, cy: 0 }
-    else if (DOTS.includes(shape)) size = { w: Math.max(20, text.width), h: 24 + text.height, cx: 0.5, cy: 1 }
+    else if (rows !== undefined) {
+      const h = th + bands.reduce((a, b) => a + b, 0)
+      const inner = cols.reduce((a, b) => a + b + em, -em)
+      size = { w: Math.max(tw, inner + 2 * pi), h, cx: 0.5, cy: th / 2 / h }
+    } else if (n.figure !== undefined) {
+      size = { w: Math.max(n.figure[0], text.width), h: n.figure[1] + 4 + text.height, cx: 0.5, cy: 1 }
+    } else if (DOTS.includes(shape)) size = { w: Math.max(20, text.width), h: 24 + text.height, cx: 0.5, cy: 1 }
     else if (shape === "circle" || shape === "dbl-circ") {
       const d = Math.hypot(tw, th) + (shape === "dbl-circ" ? 8 : 0)
       size = { w: d, h: d, cx: 0.5, cy: 0.5 }
@@ -335,9 +379,10 @@ const prepare = (spec: Spec, context: Diagram.Context) => {
       const f = once(FITS, pathOf(shape), () => sizeOf(unit(shape)))
       size = { w: tw / 2 / f.bx, h: th / 2 / f.by, cx: f.cx, cy: f.cy }
     }
-    return { ...n, s, font, text, shape, w: Math.ceil(size.w), h: Math.ceil(size.h), cx: size.cx, cy: size.cy }
+    const [w, h] = [Math.ceil(size.w), Math.ceil(size.h)]
+    return { ...n, s, font, text, shape, w, h, cx: size.cx, cy: size.cy, rows, rowFont, cols, bands, head: th }
   })
-  const edgeFont = (e: EdgeSpec) => fontOf(style("edges", e.id, e.element, "label"), "body")
+  const edgeFont = (e: EdgeSpec) => fontOf(style(coll(e.key), e.id, e.element, "label"), "body")
   const numbered = notes ? spec.edges.filter((e) => e.label !== undefined && e.line !== "invisible") : []
   const edges = spec.edges.map((e) => {
     const font = edgeFont(e)
@@ -348,10 +393,14 @@ const prepare = (spec: Spec, context: Diagram.Context) => {
     if (e.label !== undefined && e.line === "invisible") {
       say("omitted", e.key, `the invisible line ${e.id} draws no label`)
     }
-    return { ...e, s: style("edges", e.id, e.element, "edge"), font, text }
+    const [fromText, toText] = [e.fromLabel, e.toLabel].map((t) =>
+      t === undefined || e.line === "invisible" ? undefined : measure(t, font, 10 * em)
+    )
+    const s = style(coll(e.key), e.id, e.element, "edge")
+    return { ...e, part: e.part ?? e.key, s, font, text, fromText, toText }
   })
   const groups = spec.groups.map((g) => {
-    const s = style("groups", g.id, g.element, "group")
+    const s = style(coll(g.key), g.id, g.element, "group")
     const font = fontOf(s, "label")
     return { ...g, s, font, text: g.label === undefined ? undefined : measure(g.label, font, Math.max(wrap, 12 * em)) }
   })
@@ -360,14 +409,10 @@ const prepare = (spec: Spec, context: Diagram.Context) => {
   }
 
   // Rules name parts by id or select them; the engine sees part keys.
-  const all: ReadonlyArray<Part & { readonly coll: string }> = [
-    ...spec.nodes.map((n) => ({ ...n, coll: "nodes" })),
-    ...spec.edges.map((e) => ({ ...e, coll: "edges" })),
-    ...spec.groups.map((g) => ({ ...g, coll: "groups" }))
-  ]
+  const all: ReadonlyArray<Part> = [...spec.nodes, ...spec.edges, ...spec.groups]
   const keyOf = (id: string) => all.find((p) => p.key === id)?.key ?? all.find((p) => p.id === id)?.key ?? id
   const targets = (t: Layout.Targets): Array<string> =>
-    isList(t) ? t.map(keyOf) : all.filter((p) => picks(t, spec.type, p.coll, p.id, p.element)).map((p) => p.key)
+    isList(t) ? t.map(keyOf) : all.filter((p) => picks(t, spec.type, coll(p.key), p.id, p.element)).map((p) => p.key)
   const rules = (settings.rules ?? []).map((r): Layout.Rule => {
     if (r._tag === "Pin") return { ...r, part: keyOf(r.part) }
     if (r._tag === "Gap") return { ...r, from: keyOf(r.from), to: keyOf(r.to) }
@@ -378,6 +423,13 @@ const prepare = (spec: Spec, context: Diagram.Context) => {
   const nudges = (settings.rules ?? []).flatMap((r) =>
     r._tag === "Nudge" ? [{ dx: (r.dx ?? 0) * em, dy: (r.dy ?? 0) * em, keys: targets(r.targets) }] : []
   )
+  // A line's label rides the engine's half rank; end labels widen that room along the line, one at each end.
+  const labelRoom = (e: (typeof edges)[number]) => {
+    const ends = [e.fromText, e.toText].flatMap((t) => (t === undefined ? [] : [(tb ? t.height : t.width) + 12]))
+    if (e.text === undefined && ends.length === 0) return {}
+    const [w, h, more] = [(e.text?.width ?? 0) + 8, (e.text?.height ?? 0) + 4, 2 * Math.max(0, ...ends)]
+    return { label: tb ? { width: Math.max(1, w), height: h + more } : { width: w + more, height: Math.max(1, h) } }
+  }
   const graph: Layout.Graph = {
     direction: settings.direction ?? "TB",
     nodes: nodes.map((n) => ({ id: n.key, width: n.w, height: n.h, group: n.group })),
@@ -385,7 +437,7 @@ const prepare = (spec: Spec, context: Diagram.Context) => {
       id: e.key,
       from: e.from,
       to: e.to,
-      ...(e.text === undefined ? {} : { label: { width: e.text.width + 8, height: e.text.height + 4 } }),
+      ...labelRoom(e),
       ...(e.length === undefined ? {} : { minlen: e.length })
     })),
     groups: groups.map((g) => ({
@@ -405,7 +457,9 @@ const prepare = (spec: Spec, context: Diagram.Context) => {
     : measure(spec.title, titleFont, Math.max(wrap, (room ?? 800) - 2 * margin))
   const top = margin + (title === undefined ? 0 : title.height + 12)
   const picked = Compose.pick(context.engines, settings, context.engines[0] ?? Compose.layered)
-  const spacing = { node: settings.spacing?.node ?? 24, rank: settings.spacing?.rank ?? 48, edge: 12 }
+  // An author's spacing is held between none and 1,000 px: past that a layout's sums leave the finite numbers.
+  const gap = (v: number | undefined, or: number) => Math.min(Math.max(v ?? or, 0), 1000)
+  const spacing = { node: gap(settings.spacing?.node, 24), rank: gap(settings.spacing?.rank, 48), edge: 12 }
   // dprint-ignore
   return { spec, look, m, room, settings, rail, tb, wrap, measure, unit, problems, say, nodes, edges, groups, numbered, edgeFont, nudges, graph, picked, spacing, margin, titleFont, title, top, pathOf }
 }
@@ -484,7 +538,9 @@ const place = (p: Prep, placed: Layout.Placed) => {
   // Ends on the outline: a line meeting a non-rectangular shape stops at its border.
   const outlineOf = (i: number) => {
     const n = nodes[i]
-    if (n === undefined || SQUARE.includes(n.shape) || DOTS.includes(n.shape)) return undefined
+    if (n === undefined || SQUARE.includes(n.shape) || DOTS.includes(n.shape) || n.figure !== undefined) {
+      return undefined
+    }
     const d = n.shape === "circle" || n.shape === "dbl-circ" ? CIRCLE : pathOf(n.shape)
     const pts = once(FLAT, d, () => flatten(once(PARSED, d, parse)[0]?.points ?? []))
     const [bx, by] = [v(x, i) - n.w / 2, v(y, i) - n.h / 2]
@@ -569,16 +625,19 @@ const paintGroupsAndLines = (p: Prep, at: Placed, c: Canvas) => {
           const [a, b] = [(u - 1) * len, (s - 0.5) * len]
           return i % 2 === 0 ? ex + tx * a - ty * b : ey + ty * a + tx * b
         })
+        // An unfilled closed end (a hollow triangle or diamond) is backed by the canvas, so the line stops at it.
         const filled = def.filled !== false && sub.closed
-        const ink = filled ? { fill: color } : { fill: "none", stroke: color, strokeWidth: w }
-        ends.push(path(`${e.key}#${end ? "head" : "tail"}${j}`, e.key, "edge", { points: pts, closed: filled }, ink))
+        const ink = filled ? { fill: color } : { fill: sub.closed ? "canvas" : "none", stroke: color, strokeWidth: w }
+        ends.push(
+          path(`${e.key}#${end ? "head" : "tail"}${j}`, e.part, "edge", { points: pts, closed: sub.closed }, ink)
+        )
       }
       if (def.filled !== false) shorten(r, end, len * 0.8)
     }
     const dash = e.s.dash ?? (e.line === "dotted" ? [3 * w, 2.5 * w] : undefined)
     const fade = e.s.opacity === undefined ? {} : { opacity: e.s.opacity }
     const ink = { fill: "none", stroke: color, strokeWidth: w, ...(dash && { dash }), ...fade }
-    c.marks.push(path(e.key, e.key, "edge", { points: r, closed: false }, ink), ...ends)
+    c.marks.push(path(e.key, e.part, "edge", { points: r, closed: false }, ink), ...ends)
   })
 }
 
@@ -618,7 +677,8 @@ const paintNodes = (p: Prep, at: Placed, c: Canvas) => {
     }
     if (n.shape === "rail") {
       c.marks.push(ring(n.key, bx + 10, by + 10, 5, { fill: n.s.fill ?? "edge", stroke: "canvas" }))
-    } else if (DOTS.includes(n.shape)) {
+    } else if (n.figure !== undefined) outline([v(x, i) - n.figure[0] / 2, by, n.figure[0], n.figure[1]])
+    else if (DOTS.includes(n.shape)) {
       if (!NATIVE.includes(n.shape)) outline([v(x, i) - 9, by + 1, 18, 18])
       else c.marks.push(ring(n.key, v(x, i), by + 10, 9, n.shape === "sm-circ" ? { fill: n.s.fill ?? "strong" } : {}))
       if (n.shape === "fr-circ") {
@@ -634,18 +694,59 @@ const paintNodes = (p: Prep, at: Placed, c: Canvas) => {
       const radius = n.shape === "stadium" ? n.h / 2 : n.shape === "round" ? m.radius.group : m.radius.bar
       c.marks.push({ ...base, ...rect(n.key, n.key, "node", [bx, by, n.w, n.h], paint, radius) })
     } else outline([bx, by, n.w, n.h])
-    const ink = n.s.color ?? (n.s.fill === undefined ? "text" : inkOn(n.s.fill))
+    const ink = n.s.color ?? (n.s.fill === undefined || n.figure !== undefined ? "text" : inkOn(n.s.fill))
     const top = rail
       ? by + (n.h - n.text.height) / 2
-      : by + (DOTS.includes(n.shape) ? 24 : n.cy * n.h - n.text.height / 2)
+      : by + (DOTS.includes(n.shape) ? 24 : n.figure === undefined ? n.cy * n.h - n.text.height / 2 : n.figure[1] + 4)
     const cx = rail ? bx + 24 + n.text.width / 2 : bx + n.cx * n.w
     c.late.push(textAt(`${n.key}#label`, n.key, n.text, n.font, cx, top, ink))
+    // Compartments: a rule above each, its rows' cells in columns from the left padding.
+    let y0 = by + n.head
+    n.rows?.forEach((sec, k) => {
+      const rule = [bx, y0]
+      Scenes.line(rule, bx + n.w, y0)
+      c.marks.push(path(`${n.key}#rule${k}`, n.key, "decoration", { points: rule, closed: false }, detail))
+      let ry = y0 + 4
+      sec.forEach((row, j) => {
+        let rx = bx + m.space.nodePadding[1]
+        row.forEach((t, q) => {
+          c.late.push({ ...textAt(`${n.key}#${k}.${j}.${q}`, n.key, t, n.rowFont, rx, ry, ink), anchor: "start" })
+          rx += (n.cols[q] ?? 0) + m.font.size
+        })
+        ry += Math.max(0, ...row.map((t) => t.height))
+      })
+      y0 += n.bands[k] ?? 0
+    })
   })
 }
 
 /** Edge labels: the engine's place first, then along the line and beside it, clear of nodes and each other. */
 const placeLabels = (p: Prep, at: Placed, c: Canvas) => {
   const placedLabels: Array<Box> = []
+  const free = (b: Box) => !c.blocked.some((o) => hits(b, o)) && !placedLabels.some((o) => hits(b, o))
+  // End labels first, beside the line and its end mark, on whichever side is clear; the line's label then keeps
+  // clear of them.
+  p.edges.forEach((e, k) => {
+    const r = at.routes[k] ?? []
+    for (const [end, t] of [[false, e.fromText], [true, e.toText]] as const) {
+      if (t === undefined || e.s.hidden === true || r.length < 4) continue
+      const [w, h] = [t.width + 6, t.height + 2]
+      const [tx, ty] = tangent(r, end)
+      const [ex, ey] = end ? [v(r, r.length - 2), v(r, r.length - 1)] : [v(r, 0), v(r, 1)]
+      const flat = Math.abs(tx) > Math.abs(ty)
+      const boxes = [4, 16, 30].flatMap((d) =>
+        [1, -1].map((side): Box => {
+          const [along, off] = [d + (flat ? w : h) / 2, side * ((flat ? h : w) / 2 + 8)]
+          return [ex - tx * along - ty * off - w / 2, ey - ty * along + tx * off - h / 2, w, h]
+        })
+      )
+      const box = boxes.find(free) ?? boxes[0] ?? [ex, ey, w, h]
+      placedLabels.push(box)
+      const id = `${e.key}#${end ? "to" : "from"}`
+      const label = textAt(id, e.part, t, e.font, box[0] + w / 2, box[1] + 1)
+      c.late.push(rect(`${id}-back`, e.part, "label", box, { fill: "canvas" }, 3), label)
+    }
+  })
   p.edges.forEach((e, k) => {
     const r = at.routes[k] ?? []
     if (e.text === undefined || e.s.hidden === true || r.length < 4) return
@@ -661,15 +762,15 @@ const placeLabels = (p: Prep, at: Placed, c: Canvas) => {
       tries.push([px, py], [px - ty * side * (loop ? -1 : 1), py + tx * side], [px + ty * side, py - tx * side])
     }
     const boxAt = (q: Pt): Box => [q[0] - w / 2, q[1] - h / 2, w, h]
-    const clear = (q: Pt) => !c.blocked.some((o) => hits(boxAt(q), o)) && !placedLabels.some((o) => hits(boxAt(q), o))
+    const clear = (q: Pt) => free(boxAt(q))
     // Crowded (a rail's short segment, a bundle of lines): side by side from the first place, then below it.
     const [fx, fy] = tries[0] ?? [0, 0]
     for (let s = 1; s <= 8; s++) tries.push([fx + s * (w + 4), fy], [fx, fy + s * (h + 2)])
     const q = tries.find(clear) ?? tries[0] ?? [0, 0]
     const box = boxAt(q)
     placedLabels.push(box)
-    const label = textAt(`${e.key}#label`, e.key, e.text, e.font, q[0], box[1] + 2)
-    c.late.push(rect(`${e.key}#back`, e.key, "label", box, { fill: "canvas" }, 3), label)
+    const label = textAt(`${e.key}#label`, e.part, e.text, e.font, q[0], box[1] + 2)
+    c.late.push(rect(`${e.key}#back`, e.part, "label", box, { fill: "canvas" }, 3), label)
   })
 }
 
@@ -687,6 +788,7 @@ const frame = (p: Prep, at: Placed, c: Canvas): Scene.Scene => {
     ? all
     : [...Scenes.translate({ ...Scenes.empty(0, 0), marks: all }, { x: dx, y: dy }).marks]
   if (title !== undefined) {
+    width = Math.max(width, title.width + 2 * margin)
     out.unshift({
       ...textAt("title", "", title, titleFont, margin, margin),
       role: "title",
@@ -697,7 +799,11 @@ const frame = (p: Prep, at: Placed, c: Canvas): Scene.Scene => {
   p.numbered.forEach((e, n) => {
     const font = p.edgeFont(e)
     const box = measure(`${n + 1}  ${e.label ?? ""}`, font, Math.max(wrap, (room ?? 800) - 2 * margin))
-    out.push({ ...textAt(`${e.key}#note`, e.key, box, font, margin, bottom + 8), role: "note", anchor: "start" })
+    out.push({
+      ...textAt(`${e.key}#note`, e.part ?? e.key, box, font, margin, bottom + 8),
+      role: "note",
+      anchor: "start"
+    })
     bottom += box.height + 8
     width = Math.max(width, box.width + 2 * margin)
   })
@@ -740,6 +846,16 @@ export const draw = (spec: Spec, context: Diagram.Context): Run.Run<Scene.Scene>
     return frame(p, at, c)
   })
 }
+
+/** A graph's forms, each filling only what the author left unset: tall, wide, and narrow (labels as notes). */
+export const forms: ReadonlyArray<Fit.Form<unknown>> = [
+  { name: "tall", settings: () => ({ direction: "TB", edgeLabels: "inline" }) },
+  { name: "wide", settings: () => ({ direction: "LR", edgeLabels: "inline" }) },
+  { name: "narrow", settings: () => ({ direction: "TB", edgeLabels: "notes" }) }
+]
+
+/** A graph's engines: layered first (the default), then grid and manual. */
+export const engines: ReadonlyArray<Layout.Engine> = [Compose.layered, Compose.grid, Compose.manual]
 
 /** Text on an author's fill: whichever of the look's dark text or white reads better, the same in both schemes. */
 const inkOn = (fill: string): string =>

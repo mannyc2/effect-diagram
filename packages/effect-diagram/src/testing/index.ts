@@ -129,12 +129,22 @@ const failed = (law: string, counterexample: unknown, message: string): LawResul
   message
 })
 
+/**
+ * Generated models without a look of their own: the pipeline merges a model's look, and an arbitrary one (type
+ * sizes of 5e-324, rules that hide every part) only draws nonsense; the contrast law checks looks.
+ */
 const samples = <M, E>(diagram: Diagram.Diagram<M, E>, options: LawOptions | undefined) => {
   if (options?.models !== undefined) return Effect.succeed(options.models.map((m) => Diagram.salvage(diagram)(m).model))
   const example = diagram.guide.example
   const first = Schema.is(diagram)(example) ? [example] : []
+  const own = (m: M): M => {
+    if (!Keys.isRec(m)) return m
+    const copy = { ...m }
+    Reflect.deleteProperty(copy, "look")
+    return copy
+  }
   return Arbitrary.sampleEffect(arbitrary(diagram), { count: options?.runs ?? 50, seed: 1, size: 8 }).pipe(
-    Effect.map((models) => [...first, ...models])
+    Effect.map((models) => [...first, ...models.map(own)])
   )
 }
 
@@ -231,8 +241,10 @@ export const fitSound = <M, E>(
 ): Effect.Effect<LawResult, never, Text.TextMetrics> =>
   Effect.gen(function*() {
     const look = options?.look ?? Look.standard
-    const floor = Math.max(11, look.metrics.minText)
     for (const model of yield* samples(diagram, options)) {
+      // The model's own look may set the floor, as the pipeline merges it.
+      const own = Keys.isRec(model) && Keys.isRec(model["look"]) ? model["look"] : undefined
+      const floor = Math.max(11, Looks.merge(look, own).metrics.minText)
       for (const width of options?.widths ?? [390, 768, ...Array.from({ length: 15 }, (_, i) => 320 + 80 * i)]) {
         const { problems, scene } = yield* Diagram.draw(diagram)(model, { look, width })
         const at = { model, width }

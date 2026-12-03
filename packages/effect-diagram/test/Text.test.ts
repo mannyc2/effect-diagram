@@ -23,6 +23,12 @@ describe("layerBuiltin's measure", () => {
     expect(Text.builtin.advance(0x57, 600)).toBeGreaterThan(Text.builtin.advance(0x57, 400))
   })
 
+  it("breaks after a dash or a slash but never at a full stop, so `Britain.Some` stays one word", () => {
+    const lines = (text: string, maxWidth: number) => measure({ text, font, maxWidth }).lines
+    expect(lines("settle in Britain.Some other nice", 90)).toContainEqual(expect.stringContaining("Britain.Some"))
+    expect(lines("one/two/three/four/five", 60).length).toBeGreaterThan(1)
+  })
+
   it("wraps within the width, balancing the lines", () => {
     const box = measure({ text: "a label long enough to need three lines here", font, maxWidth: 120 })
     expect(box.lines.length).toBeGreaterThan(1)

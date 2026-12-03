@@ -208,6 +208,9 @@ export interface Drawn {
   readonly problems: ReadonlyArray<Problem.Problem>
 }
 
+/** Spans without a captured stack: each would cost an Error a draw, and point only into this library. */
+const SPAN = { captureStackTrace: false } as const
+
 const measureFor = (look: Look.Look): Effect.Effect<Text.Measure, never, Text.TextMetrics> =>
   Effect.flatMap(Text.TextMetrics, (m) => Effect.orElseSucceed(m.prepare([look.metrics.font]), () => Texts.measure))
 
@@ -220,24 +223,28 @@ const measureFor = (look: Look.Look): Effect.Effect<Text.Measure, never, Text.Te
 export const draw =
   <M>(self: Drawable<M>) => (model: M, options?: DrawOptions): Effect.Effect<Drawn, never, Text.TextMetrics> =>
     Effect.gen(function*() {
-      const measure = yield* Effect.withSpan(measureFor(options?.look ?? Look.standard), "effect-diagram/measure")
+      const measure = yield* Effect.withSpan(measureFor(options?.look ?? Look.standard), "effect-diagram/measure", SPAN)
       const engines = Object.values((yield* Layout.Engines).engines)
       const budget = yield* Kernel.Budget
       const known: Array<Pipeline.Wanted> = []
       for (let round = 0;; round++) {
         const p = Pipeline.prepare(self, model, { ...options, engines, measure }, Pipeline.waiting(known))
-        const fitted = yield* Effect.withSpan(sliced(Pipeline.fit(self, model, p), budget), "effect-diagram/layout")
+        const fitted = yield* Effect.withSpan(
+          sliced(Pipeline.fit(self, model, p), budget),
+          "effect-diagram/layout",
+          SPAN
+        )
         const unplaced = known.filter((w) => w.placed === undefined)
         const paint = Effect.sync(() => Pipeline.finish(self, model, p, fitted))
-        if (unplaced.length === 0 || round === 31) return yield* Effect.withSpan(paint, "effect-diagram/paint")
+        if (unplaced.length === 0 || round === 31) return yield* Effect.withSpan(paint, "effect-diagram/paint", SPAN)
         for (const w of unplaced) {
-          w.placed = yield* Effect.withSpan(w.engine.effect(w.graph, w.spacing), "effect-diagram/engine")
+          w.placed = yield* Effect.withSpan(w.engine.effect(w.graph, w.spacing), "effect-diagram/engine", SPAN)
         }
       }
     }).pipe(
       Effect.catch((e) => Effect.succeed(Pipeline.failed(self.name, options?.width, "too-large", e.max))),
       Effect.catchDefect((e) => Effect.succeed(Pipeline.failed(self.name, options?.width, "omitted", e))),
-      Effect.withSpan("effect-diagram/draw", { attributes: { type: self.name } })
+      Effect.withSpan("effect-diagram/draw", { ...SPAN, attributes: { type: self.name } })
     )
 
 /** Salvages unknown input within `Kernel.Budget`, then draws it; the problems include what salvage did. */

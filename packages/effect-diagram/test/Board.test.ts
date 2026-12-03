@@ -309,6 +309,33 @@ describe("a board, driven by TestSession", () => {
       ])
     })))
 
+  // The declaration's `base` (Board.ts `edit`): a patch made against an older version lands past the edits since.
+  it.effect("lands an edit made against an older version past the edits since, and refuses one they removed", () =>
+    scoped(Effect.gen(function*() {
+      const model = {
+        title: "Three",
+        nodes: ["a", "b", "c"].map((id) => ({ id, label: id.toUpperCase() })),
+        edges: [{ from: "a", to: "b" }, { from: "b", to: "c" }]
+      } as FlowModel
+      const s = yield* TestSession.make(Flowchart)(model, { animate: false })
+      // Three writers read version 0: one adds a node in front, one renames the third by position, one by id.
+      expect(yield* s.board.edit([{ op: "add", path: "/nodes/0", value: { id: "z", label: "Z" } }], { base: 0 })).toBe(
+        1
+      )
+      expect(yield* s.board.edit([{ op: "replace", path: "/nodes/2/label", value: "C2" }], { base: 0 })).toBe(2)
+      expect(yield* s.board.edit([{ op: "replace", path: "/nodes/a/label", value: "A2" }], { base: 0 })).toBe(3)
+      expect((yield* s.state).model.nodes.map((n) => `${n.id} ${n.label}`)).toEqual(["z Z", "a A2", "b B", "c C2"])
+      const edited = s.events().flatMap((e) => (e._tag === "Edited" ? [e.patch[0]?.path] : []))
+      expect(edited).toEqual(["/nodes/0", "/nodes/3/label", "/nodes/a/label"])
+      // A line removed since version 3 cannot be relabelled by its old position; a version not reached is refused.
+      expect(yield* s.board.edit([{ op: "remove", path: "/edges/1" }], { base: 3 })).toBe(4)
+      yield* Effect.flip(s.board.edit([{ op: "replace", path: "/edges/1/label", value: "x" }], { base: 3 }))
+      yield* Effect.flip(s.board.edit([{ op: "replace", path: "/title", value: "x" }], { base: 9 }))
+      const refused = s.events().flatMap((e) => (e._tag === "Refused" ? e.problems.map((p) => p.at) : []))
+      expect(refused).toEqual(["/edges/1/label", ""])
+      expect((yield* s.state).version).toBe(4)
+    })))
+
   // A key tests a part when the walk reaches it, once a drawing: a press builds the drags it passes, not every part's.
   it.effect("asks for the drags of the parts a key walks over, not of every part", () =>
     scoped(Effect.gen(function*() {

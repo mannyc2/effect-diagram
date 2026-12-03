@@ -43,9 +43,9 @@ const DIRS = {
   ArrowRight: { x: 1, y: 0 }
 }
 
-const invalid = (message: string) =>
+const invalid = (message: string, at = "") =>
   new Problem.DiagramError({
-    reason: new Problem.Invalid({ problems: [{ code: "wrong-value", severity: "error", at: "", message }] })
+    reason: new Problem.Invalid({ problems: [{ code: "wrong-value", severity: "error", at, message }] })
   })
 
 /** The parts in walking order: the scene's, nodes and groups before lines. */
@@ -100,6 +100,12 @@ interface Step {
   readonly target: "model" | "look"
 }
 
+/** An operation as a rebase reads it: its kind and its path's tokens. */
+type Moved = { readonly op: Plain.Operation["op"]; readonly path: ReadonlyArray<string> }
+
+/** A landed change, each path a position in the document as its operation found it: what a rebase moves past. */
+type Landed = { readonly version: number; readonly target: "model" | "look"; readonly ops: ReadonlyArray<Moved> }
+
 /** The drag the board holds: by a pointer (`pointer` its id) or by the keys (`pointer` -1). */
 interface Held<M> {
   readonly part: string
@@ -129,6 +135,8 @@ interface Live<M, E> {
   onScreen: Scene.Scene
   held: Held<M> | undefined
   sizes: Readonly<Record<string, Size>>
+  /** The changes landed lately, as many as the history keeps, for a patch made against an older version. */
+  readonly landed: Array<Landed>
   /** Which parts move, by scene, as far as the keys have walked. */
   readonly moves: WeakMap<Scene.Scene, Map<string, boolean>>
   /** Inputs offered and not yet handled. */
@@ -218,17 +226,101 @@ const apply = <M, E>(live: Live<M, E>, s: State<M>, target: "model" | "look", pa
 }
 const isLook = /*#__PURE__*/ Schema.is(Look.schema)
 
+const isIndex = (token: string | undefined): boolean => token !== undefined && /^\d+$/.test(token)
+
+/**
+ * `a` moved past `b`, both made against one document: a position on the array `b` adds to or removes from shifts
+ * (an insert at `b`'s own position goes after it when `after`); undefined when `b` removed what `a` reaches.
+ */
+const past = (a: Moved, b: Moved, after: boolean): Moved | undefined => {
+  const d = b.path.length - 1
+  const k = b.path[d]
+  const t = a.path[d]
+  if (k === undefined || t === undefined || b.op === "replace" || b.path.some((x, i) => i < d && x !== a.path[i])) {
+    return a
+  }
+  const insert = a.op === "add" && a.path.length === b.path.length
+  if (!isIndex(k) || !isIndex(t)) return b.op === "remove" && t === k && !insert ? undefined : a
+  const [j, n] = [Number(t), Number(k)]
+  if (b.op === "remove" && j === n && !insert) return undefined
+  const to = b.op === "add" ? (j > n || (j === n && (!insert || after)) ? j + 1 : j) : j > n ? j - 1 : j
+  return to === j ? a : { op: a.op, path: a.path.map((x, i) => (i === d ? String(to) : x)) }
+}
+
+/** What a patch on the target is written against: the encoded model and its collections, or the look. */
+const docOf = <M, E>(live: Live<M, E>, s: State<M>, target: "model" | "look") =>
+  target === "look" ? { colls: [], doc: s.look } : {
+    colls: Keys.collsOf(Part.catalog(live.diagram)),
+    doc: Result.getOrElse(Schema.encodeUnknownResult(live.diagram)(s.model), () => s.model)
+  }
+
+/**
+ * A patch made against version `base`, moved past the changes landed since. A path naming a part by its id is kept
+ * as written (an id names the part wherever it moved); a position shifts past the adds and removes before it.
+ */
+const since = <M, E>(
+  live: Live<M, E>,
+  s: State<M>,
+  target: "model" | "look",
+  patch: Patch.Patch,
+  base = s.version
+): Patch.Patch | { readonly at: string; readonly message: string } => {
+  if (base === s.version) return patch
+  const later = live.landed.filter((l) => l.version > base)
+  if (base > s.version) return { at: "", message: `made against version ${base}, past the board's ${s.version}` }
+  if (later.length < s.version - base) return { at: "", message: `made against version ${base}, older than kept` }
+  const { colls, doc } = docOf(live, s, target)
+  const byId = ([head = "", token]: ReadonlyArray<string>) =>
+    token !== undefined && colls.some((c) => c.key === head) &&
+    (!isIndex(token) || Keys.indexOf(colls, doc, head, token) >= 0)
+  const made = patch.map((op): Moved => ({ op: op.op, path: Keys.tokens(op.path) }))
+  const ops = [...made]
+  for (const landed of later.filter((l) => l.target === target).flatMap((l) => l.ops)) {
+    let b: Moved | undefined = landed
+    for (let i = 0; i < ops.length && b !== undefined; i++) {
+      const a = ops[i]
+      if (a === undefined || byId(a.path)) continue
+      const moved = past(a, b, true)
+      if (moved === undefined) return { at: patch[i]?.path ?? "", message: "removed by a change since its version" }
+      b = past(b, a, false)
+      ops[i] = moved
+    }
+  }
+  return patch.map((op, i) => {
+    const moved = ops[i]
+    return moved === undefined || moved === made[i] ? op : { ...op, path: Keys.pointer(moved.path) }
+  })
+}
+
+/** A patch's paths as positions, each against the document as its operation finds it. */
+const positions = (colls: ReadonlyArray<Keys.Coll>, doc: unknown, patch: Patch.Patch): Array<Moved> => {
+  let at = doc
+  return patch.map((op) => {
+    const path = Keys.resolvePath(colls, at, op.path) ?? op.path
+    const r = Plain.apply([], at, [{ ...op, path }])
+    if ("doc" in r) at = r.doc
+    return { op: op.op, path: Keys.tokens(path) }
+  })
+}
+
 /** Lands a change to the model or the look, after the veto; `record` keeps it for undo. */
 const land = <M, E>(
   live: Live<M, E>,
   target: "model" | "look",
-  patch: Patch.Patch,
+  made: Patch.Patch,
   by: Author,
   record: "do" | "undo" | "redo",
-  motion?: Motion.TransitionOptions
+  motion?: Motion.TransitionOptions,
+  base?: number
 ) =>
   live.lock.withPermit(Effect.gen(function*() {
     const s = yield* SubscriptionRef.get(live.ref)
+    const patch = since(live, s, target, made, base)
+    if ("message" in patch) {
+      const problems = [{ code: "wrong-value", severity: "error", ...patch }] as const
+      yield* tell(live, { _tag: "Refused", patch: made, problems, by })
+      return yield* Effect.fail(invalid(patch.message, patch.at))
+    }
     const next = apply(live, s, target, patch)
     if ("error" in next) {
       yield* tell(live, { _tag: "Refused", patch, problems: next.problems, by })
@@ -239,6 +331,9 @@ const land = <M, E>(
       yield* tell(live, { _tag: "Refused", patch, problems: [], by })
       return yield* Effect.fail(invalid("the page refused the change"))
     }
+    const { colls, doc } = docOf(live, s, target)
+    live.landed.push({ version: s.version + 1, target, ops: positions(colls, doc, patch) })
+    if (live.landed.length > (live.options.history ?? 100)) live.landed.shift()
     if (record === "do") live.undone.length = 0
     const stack = record === "undo" ? live.undone : live.done
     stack.push({ redo: patch, undo: next.undo, target })
@@ -466,6 +561,7 @@ export const make = <M, E>(
       log,
       held: undefined,
       sizes: {},
+      landed: [],
       moves: new WeakMap(),
       pending: 0,
       play: undefined,
@@ -500,8 +596,8 @@ export const make = <M, E>(
       state: live.ref,
       frames: Stream.fromPubSub(live.frames),
       events: Stream.fromPubSub(live.events),
-      edit: (patch, o) => land(live, "model", patch, o?.by ?? "user", "do"),
-      restyle: (patch, o) => land(live, "look", patch, o?.by ?? "user", "do"),
+      edit: (patch, o) => land(live, "model", patch, o?.by ?? "user", "do", undefined, o?.base),
+      restyle: (patch, o) => land(live, "look", patch, o?.by ?? "user", "do", undefined, o?.base),
       undo: back(live.done, "undo"),
       redo: back(live.undone, "redo"),
       select: (ids) => update(live, (s) => ({ ...s, selection: ids })),

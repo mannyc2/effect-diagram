@@ -946,7 +946,9 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   overlapping parts at each; rounds (`bun $S/stress/rounds.ts`) 54, 77, 238, 300 and 199. The first overlap pass,
   over every pair with no tolerance and at most 50 passes, left 29 overlapping parts at 400; with a half-pixel
   tolerance, a pixel's overshoot and the sweep, 100 parts settle in 5 passes, 200 in 139, and 400 stop at the 400th
-  with only gaps narrower than the spacing left.
+  with only gaps narrower than the spacing left. At 1,000 parts (`$S/stress/time1000.ts`, the same graphs, three
+  runs, load 15.9) it takes 1,676 ms and leaves 99 overlapping parts at the 400th pass: every round and the distances
+  are n², so the engine is for graphs of a few hundred parts; a larger one wants sparse stress (pivots), not built.
 
 - Railroad, speed: a track that starts where another ends goes on in that one's path (a module-level `tracker`), so
   typeDraw's fixture (#13, the expression grammar) draws in 112 marks where it drew 140, the same lines; a label of
@@ -958,7 +960,9 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   lines, bytes, pure, api, packed ok; 359 s), where Packet's and Sequence's law tests ran past vitest's 30 s with
   the machine on battery at 1% and load 11-20; `bun bench/ready.ts --only tests` on AC power at load 5: ok in 32 s,
   421 tests. Packet's laws are the slowest of the five (18 s alone at load 15-26, Sequence's 16.7, Wardley's 9.9,
-  Railroad's 5.4): arbitrary packets up to today's 10,000 rows draw 20,000 to 40,000 marks (80-120 ms each).
+  Railroad's 5.4): arbitrary packets up to today's 10,000 rows draw 20,000 to 40,000 marks (80-120 ms each). `bun
+  run ready` at a983a020 on AC power (load 18.5 -> 14.2): ok in 196.2 s (types 3.4, lint 0.1, tests 13.4, laws 1.5,
+  gone 0.3, lines 6.8, bytes 0.7, pure 0.2, api 167.9, packed 1.9); `bun bench/plant.ts` at a983a020: 17 of 17.
 - Laws on each type and the stress engine (29 tests in six files); the corpus law with parity against today's reader
   (`bun $S/parity-wardley.ts $S`; `bun $S/parity.ts <type> <Module> $S`), read, read back equal and parts equal to
   today's: wardley 19/19/19, packet 4/4/4, railroad 14/14/14, cynefin 3/3/3, info 2/2/2, the intended differences
@@ -979,9 +983,9 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
 - typeDraw (`bun bench/measure.ts --worktree . --probe bench/probes/rewrite.ts --out <f> --only typeDraw,firstDraw
   --types wardley,cynefin,railroad,packet,info` at bf7bc8c9, AC power, load 7.7): medians wardley 0.415, cynefin
   0.379, railroad 0.496, packet 0.409 ms, each under the maps' and strips' 2 x 0.33, and info 0.020 under 2 x 0.13;
-  warm 0.208, 0.167, 0.403, 0.217 and 0.015; firstDraw bun 78.9 ms, node 182.1. The same at f84752a6's tree plus
-  the stress engine, on battery at 2% and load 14.7: 0.703, 0.592, 1.143, 0.682 and 0.033, over 2 x 0.33 for three;
-  at load 19.4 on AC: 0.251, 0.875, 0.947, 0.488 and 0.049. The family's ab is in FRICTION.md ("ab, the maps, strips
+  warm 0.208, 0.167, 0.403, 0.217 and 0.015; firstDraw bun 78.9 ms, node 182.1. The same at 61d2a90f (before
+  railroad's tracker), on battery at 2% and load 14.7: 0.703, 0.592, 1.143, 0.682 and 0.033, over 2 x 0.33 for
+  three; at load 19.4 on AC: 0.251, 0.875, 0.947, 0.488 and 0.049. The family's ab is in FRICTION.md ("ab, the maps, strips
   and info families' typeDraw").
 
 ## Step 9: Motion

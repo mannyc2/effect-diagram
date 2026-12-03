@@ -129,8 +129,7 @@ const describe = (model: Treemap, roots: ReadonlyArray<Box>, fmt: (v: number) =>
 }
 
 export const drawing: Diagram.Drawing<Treemap> = (model, context) => {
-  // The model's own look (its classes' rules), which the pipeline does not merge yet.
-  const [look, measure] = [Looks.merge(context.look, model.look), context.measure]
+  const [look, measure] = [context.look, context.measure]
   const m = look.metrics
   const style = Looks.styler(look, "treemap")
   const font = (step: keyof Look.Metrics["type"], weight?: number): Text.Font => {

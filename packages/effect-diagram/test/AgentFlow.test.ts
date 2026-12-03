@@ -1,0 +1,133 @@
+import { describe, expect, it } from "@effect/vitest"
+import * as Diagram from "effect-diagram/Diagram"
+import * as Mermaid from "effect-diagram/Mermaid"
+import * as Testing from "effect-diagram/testing"
+import { AgentFlow, Model as AgentFlowModel } from "effect-diagram/types/agentflow"
+import type { Model_ as Model } from "effect-diagram/types/agentflow"
+import { mermaid } from "effect-diagram/types/agentflow/mermaid"
+import * as Effect from "effect/Effect"
+import * as Result from "effect/Result"
+import * as Schema from "effect/Schema"
+import docs from "./corpus/agentflow-docs.json" with { type: "json" }
+
+const isModel = Schema.is(AgentFlowModel)
+const read = (text: string) => {
+  const r = Mermaid.read([mermaid])(text)
+  if (Result.isFailure(r)) throw new Error(JSON.stringify(r.failure.reason))
+  if (!isModel(r.success.model)) throw new Error("reads to a model the type refuses")
+  return { model: r.success.model, problems: r.success.problems.map((p) => p.message) }
+}
+const draw = (model: Model, width = 1440) =>
+  Effect.runSync(Diagram.draw(AgentFlow)(model, { width }).pipe(Effect.provide(Testing.fixedText())))
+
+describe("AgentFlow", () => {
+  it.effect("passes every law", () =>
+    Effect.gen(function*() {
+      const results = yield* Testing.laws(AgentFlow)
+      expect(results.filter((r) => !r.ok).map((r) => `${r.law}: ${r.message}`)).toEqual([])
+    }).pipe(Effect.provide(Testing.fixedText())))
+
+  it.effect("the corpus law holds on Mermaid's 12 examples", () =>
+    Effect.gen(function*() {
+      const result = yield* Testing.corpus(mermaid, docs.map((text, i) => ({ name: `agentflow #${i}`, text })))
+      expect(result).toEqual({ law: "corpus", ok: true, held: 12, total: 12 })
+    }))
+
+  it("reads steps where the first flow to close names them, connectors, meta, folds and every line", () => {
+    const { model: m, problems } = read(`---
+config:
+  agentflow:
+    nodeSpacing: 70
+---
+agentflow-beta LR
+  connector api["Chat API"]
+  api@{ protocol: "http" }
+  ask["Question"]@{ shape: input }:::warm
+  flow team["Team"]
+    direction TB
+    plan["Plan"]@{ shape: decision }
+    flow worker
+      plan --> act["Act"]@{ shape: tool, connectorRef: "api.chat" }
+    end
+  end
+  team@{ view: "collapsed", instruction: "Be brief" }
+  global
+    guide["Guide"]@{ shape: refdoc, owner: ops }
+  end
+  ask -- go --> plan
+  act e1@--x|"retry"| plan
+  act -.- guide
+  e1@{ animate: true }
+  class e1 warm
+  style plan fill:#f96
+  click ask "https://example.com"`)
+    expect(m.steps).toEqual([
+      { id: "api", label: "Chat API", kind: "connector", meta: { protocol: "http" } },
+      { id: "ask", label: "Question", kind: "input", class: "warm" },
+      { id: "plan", label: "Plan", kind: "decision", flow: "worker" },
+      { id: "act", label: "Act", kind: "tool", meta: { connectorRef: "api.chat" }, flow: "worker" },
+      { id: "guide", label: "Guide", kind: "refdoc", meta: { owner: "ops" }, flow: "global" }
+    ])
+    expect(m.flows).toEqual([
+      { id: "team", label: "Team", collapsed: true, meta: { instruction: "Be brief" } },
+      { id: "worker", parent: "team" },
+      { id: "global", shared: true }
+    ])
+    expect(m.lines).toEqual([
+      { from: "plan", to: "act" },
+      { from: "ask", to: "plan", label: "go" },
+      { from: "act", to: "plan", id: "e1", kind: "failure", label: "retry", class: "warm" },
+      { from: "act", to: "guide", kind: "reference" }
+    ])
+    expect(m.layout).toEqual({
+      direction: "LR",
+      spacing: { node: 70 },
+      rules: [{ _tag: "Group", group: "team", direction: "TB" }]
+    })
+    expect(m.look).toEqual({ rules: [{ when: { ids: ["steps/plan"] }, set: { fill: "#f96" } }] })
+    expect(problems).toEqual(["animate on the line e1 is not kept", "click lines are not kept"])
+    // Written and read again, the same model: steps declared first, then the flows that hold them.
+    const w = Mermaid.write(mermaid)(m)
+    expect(w.problems).toEqual([])
+    expect(read(w.text).model).toEqual(m)
+    expect(w.text).toContain("config:\n  agentflow:\n    nodeSpacing: 70\n")
+    expect(w.text).toContain(`agentflow-beta LR
+  connector api["Chat API"]
+  api@{ protocol: "http" }
+  ask["Question"]@{ shape: input }`)
+    expect(w.text).toContain(`  flow team["Team"]
+    direction TB
+    flow worker
+      plan
+      act
+    end
+  end
+  global
+    guide
+  end
+  team@{ view: "collapsed", instruction: "Be brief" }
+  plan --> act
+  ask -->|"go"| plan
+  act e1@--x|"retry"| plan`)
+  })
+
+  it("draws a folded flow as one box that counts its steps, its lines to it, and reports what it hides", () => {
+    const { scene, problems } = draw(read(docs[7] ?? "").model)
+    expect(problems.map((p) => `${p.code} ${p.at}`)).toEqual([
+      "omitted /steps/validate",
+      "omitted /steps/enrich",
+      "omitted /lines/validate->enrich"
+    ])
+    const parts = new Set(scene.marks.map((k) => k.part))
+    expect([...parts].filter((p) => p !== undefined && !p.startsWith("flows/intake")).sort()).toEqual([
+      "flows/output",
+      "flows/processing",
+      "lines/enrich->publish",
+      "lines/receive->validate",
+      "steps/publish",
+      "steps/receive"
+    ])
+    const said = scene.marks.flatMap((k) => (k._tag === "Text" && k.part === "flows/processing" ? k.lines : []))
+    expect(said).toEqual(["Processing", "2 steps"])
+  })
+})

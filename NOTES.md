@@ -948,6 +948,42 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   tolerance, a pixel's overshoot and the sweep, 100 parts settle in 5 passes, 200 in 139, and 400 stop at the 400th
   with only gaps narrower than the spacing left.
 
+- Railroad, speed: a track that starts where another ends goes on in that one's path (a module-level `tracker`), so
+  typeDraw's fixture (#13, the expression grammar) draws in 112 marks where it drew 140, the same lines; a label of
+  one word, or any label when no room is given, is measured once. Warm by stages (`bun $S/gate/stages.ts
+  railroad:13`, 2,000 calls after 200, load 17, before and after twice): Svg.write 0.146 -> 0.126 ms, the draw 0.125
+  -> 0.111-0.125. Its scanner stops at the first token that matches (it tried every pattern at each place): warm read
+  0.064 -> 0.047 ms. Audit clean 14/14 at each width after both.
+- The step's gate at 6ea821b5: `bun run ready` at b52da26e passed every stage but tests (types, lint, laws, gone,
+  lines, bytes, pure, api, packed ok; 359 s), where Packet's and Sequence's law tests ran past vitest's 30 s with
+  the machine on battery at 1% and load 11-20; `bun bench/ready.ts --only tests` on AC power at load 5: ok in 32 s,
+  421 tests. Packet's laws are the slowest of the five (18 s alone at load 15-26, Sequence's 16.7, Wardley's 9.9,
+  Railroad's 5.4): arbitrary packets up to today's 10,000 rows draw 20,000 to 40,000 marks (80-120 ms each).
+- Laws on each type and the stress engine (29 tests in six files); the corpus law with parity against today's reader
+  (`bun $S/parity-wardley.ts $S`; `bun $S/parity.ts <type> <Module> $S`), read, read back equal and parts equal to
+  today's: wardley 19/19/19, packet 4/4/4, railroad 14/14/14, cynefin 3/3/3, info 2/2/2, the intended differences
+  in the entries above. Widths (`bun $S/draw-all.ts <type> <type> <dir>`, 390, 768 and 1440): 0 drawings wider than
+  the room and 0 lint overlaps in any type; reported: wardley's 4 `overlap` (notes their author put over a
+  component), packet's 3 `form-changed`, 3 `moved-label` and 1 `thinned-ticks`. Audit (`bun bench/audit/audit.ts
+  --out <dir> --corpus <type>`): railroad, cynefin and info clean at each width; wardley 18/19 at 390, packet 1/4 at
+  390 and 3/4 at 768, no word lost (the entries above); 0 text under 4.5:1 in every scheme; four faces and Geist 0
+  overflow, overlap or clip.
+- Bytes (`bun bench/gates/bytes.ts`), entry, /draw, /mermaid and /model: wardley 10,966 of 60,500, 7,022 of 48,200,
+  22,220 of 52,700, 3,141 of 18,500; cynefin 8,588, 5,155, 18,086, 2,506 (maps rows); railroad 6,815, 3,383, 18,097,
+  2,485 at b52da26e (6,907, 3,482, 18,196, 2,485 at 6ea821b5); packet 7,645, 4,192, 16,745, 2,571 (strips rows, as
+  maps'); info 3,896 of 26,500, 1,108 of 22,700, 12,424 of
+  33,300, 1,946 of 18,300. No page row names these types. ./Layout 23,321 of 23,400 and the barrel 87,880 of 87,900
+  (raised, FRICTION.md). Lines (`bun bench/gates/lines.ts`): wardley 896 of 1,040, cynefin 490 of 490, railroad 811
+  of 940, packet 331 of 360, info 86 of 90; maps 1,386 of 1,530, strips 1,142 of 1,300; step 8f +2,788 of 3,180;
+  package 24,133 of 41,640.
+- typeDraw (`bun bench/measure.ts --worktree . --probe bench/probes/rewrite.ts --out <f> --only typeDraw,firstDraw
+  --types wardley,cynefin,railroad,packet,info` at bf7bc8c9, AC power, load 7.7): medians wardley 0.415, cynefin
+  0.379, railroad 0.496, packet 0.409 ms, each under the maps' and strips' 2 x 0.33, and info 0.020 under 2 x 0.13;
+  warm 0.208, 0.167, 0.403, 0.217 and 0.015; firstDraw bun 78.9 ms, node 182.1. The same at f84752a6's tree plus
+  the stress engine, on battery at 2% and load 14.7: 0.703, 0.592, 1.143, 0.682 and 0.033, over 2 x 0.33 for three;
+  at load 19.4 on AC: 0.251, 0.875, 0.947, 0.488 and 0.049. The family's ab is in FRICTION.md ("ab, the maps, strips
+  and info families' typeDraw").
+
 ## Step 9: Motion
 
 - Motion.ts (the declared module, plus `lerp`) on internal/motion.ts, the plain core; internal/scene.ts exports

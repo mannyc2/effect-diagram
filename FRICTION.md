@@ -1289,3 +1289,30 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
 - Cause: the barrel exports `Layout.stress` (the entry above), 1,794 B here.
 - Smaller changes tried: the barrel has no code of its own; ./Layout's above.
 - Win it back: whatever wins back the engine wins it here.
+
+## 2026-12-02: ab, the maps, strips and info families' typeDraw against today's (13 pairs over 1; the lead's call)
+
+- Step and commit: 8f, at 6ea821b5; no row changed
+- Measurement: `bun bench/ab.ts --rounds 5 --only typeDraw --types wardley,cynefin,railroad,packet,info` at
+  6ea821b5 (load 6.16-18.69, rising in the last two rounds; bench/runs/ab-2026-12-03T01-22-30-612Z), new over today,
+  early calls, first call, warm: wardley 1.728, 0.974, 2.069; cynefin 1.406, 1.104, 1.911; railroad 2.725, 1.377,
+  3.165; packet 1.735, 1.282, 1.741; info 1.244, 0.960, 1.126. Warm, new against today: wardley 0.219 against 0.106
+  ms, cynefin 0.174 against 0.0910, railroad 0.401 against 0.127, packet 0.233 against 0.134, info 0.0158 against
+  0.0140. The run before at bf7bc8c9 (load 7.16-8.43; ab-2026-12-03T01-20-38-219Z): wardley 1.652, 0.931, 1.890;
+  cynefin 1.468, 1.164, 1.887; railroad 2.487, 1.432, 3.433; packet 1.550, 1.166, 1.670; info 1.218, 1.004, 1.098.
+  The absolute gate holds: `bun bench/measure.ts --worktree . --probe bench/probes/rewrite.ts --out <f> --only
+  typeDraw,firstDraw --types wardley,cynefin,railroad,packet,info` at bf7bc8c9 (AC power, load 7.7): medians wardley
+  0.415, cynefin 0.379, railroad 0.496, packet 0.409 ms, each under 2 x 0.33, and info 0.020 under 2 x 0.13.
+- Cause: the shared stages, and railroad's size. Warm by stages on each typeDraw fixture (scratch `stages.ts`,
+  2,000 calls after 200, load 6.8): wardley read 0.032, draw 0.084, write 0.048 ms (47 marks); cynefin 0.024, 0.067,
+  0.065 (41); railroad 0.071 (0.047 after its scanner change), 0.144, 0.136 (112); packet 0.026, 0.090, 0.084 (67);
+  info 0.001, 0.008, 0.004 (1). Today's whole path is 0.106, 0.091, 0.127, 0.134 and 0.014. The read includes the
+  check, the draw the pipeline's Scene.lint and repaint; Svg.write alone is about today's whole path for railroad
+  and packet. Railroad's fixture, the expression grammar, is 23,490 B of SVG where today's is 19,145.
+- Smaller changes tried: railroad's tracks go on in one path where one starts at another's end (140 -> 112 marks,
+  write 0.146 -> 0.126 ms), a one-word label is measured once, and its scanner stops at the first token that matches
+  (read 0.064 -> 0.047 ms); the ratios above are after them. Svg.write, Mermaid.read, Check and Scene.lint are left
+  to the core speed lane, as the lead asked. A rule's whole track as one mark needs a Path of more than one outline
+  (a core change), not tried.
+- Decision for the lead: accept the 13 pairs over 1 in `ab.accepted` tightly until the core speed lane, as for the
+  trees, order and charts families, or hold step 8f for it.

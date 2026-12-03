@@ -146,6 +146,14 @@ dist/types/gitgraph/model.d.ts
 dist/types/gitgraph/model.js
 dist/types/gitgraph/plan.d.ts
 dist/types/gitgraph/plan.js
+dist/types/info/draw.d.ts
+dist/types/info/draw.js
+dist/types/info/index.d.ts
+dist/types/info/index.js
+dist/types/info/mermaid.d.ts
+dist/types/info/mermaid.js
+dist/types/info/model.d.ts
+dist/types/info/model.js
 dist/types/ishikawa/draw.d.ts
 dist/types/ishikawa/draw.js
 dist/types/ishikawa/index.d.ts

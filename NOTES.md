@@ -904,6 +904,21 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
 - Cynefin, lines: 609 at the first cut, 490 after it (the row 490): the quarters' and the oval's boxes from one layout
   value, the text boxes kept as they are placed, today's helpers folded.
 
+- Info: `showInfo` (absent where the text does not ask, where today writes false), `title` and `description`; no
+  parts. `VERSION` lives in the Schema-free draw module (so a page that only draws loads no Schema), the index
+  re-exports it, and a test holds it to package.json, as today.
+- Info, reading: `info`, then `showInfo` on its line or a later one (today only straight after `info`), `title`,
+  `accTitle:` (the title) and `accDescr` (the description, a line or a block), where today keeps accTitle and
+  accDescr apart. The writer puts the title and description in front matter, as packet's and cynefin's do. Corpus
+  2/2 reads, writes and reads back equal, with parts equal to today's (`bun $S/parity.ts info Info $S`, normalised by
+  `$S/norm-info.ts`: showInfo as a boolean).
+- Info, drawing: the title (title size) and `effect-diagram v0.1.0-beta.0` (body, `text2`) under it, from the left
+  margin, where today centres the version; one form, `card`, whose words wrap in a narrow room. Widths (`bun
+  $S/draw-all.ts info info <dir>`): 2 texts at 390, 768 and 1440, 219 by 52 px each, 0 wider than the room, 0
+  overlaps. `bun bench/audit/audit.ts --out <dir> --corpus info`: clean 2/2 at each width; 0 text under 4.5:1 in
+  every scheme; four faces and Geist 0 overflow, overlap or clip.
+- Info, lines: 95 at the first cut, 86 after it (the row 90; the info family is info alone, so the row is the gate).
+
 ## Step 9: Motion
 
 - Motion.ts (the declared module, plus `lerp`) on internal/motion.ts, the plain core; internal/scene.ts exports

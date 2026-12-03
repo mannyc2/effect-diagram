@@ -215,6 +215,26 @@
       "types": "./dist/types/gitgraph/model.d.ts",
       "default": "./dist/types/gitgraph/model.js"
     },
+    "./types/info": {
+      "@effect-diagram/source": "./src/types/info/index.ts",
+      "types": "./dist/types/info/index.d.ts",
+      "default": "./dist/types/info/index.js"
+    },
+    "./types/info/draw": {
+      "@effect-diagram/source": "./src/types/info/draw.ts",
+      "types": "./dist/types/info/draw.d.ts",
+      "default": "./dist/types/info/draw.js"
+    },
+    "./types/info/mermaid": {
+      "@effect-diagram/source": "./src/types/info/mermaid.ts",
+      "types": "./dist/types/info/mermaid.d.ts",
+      "default": "./dist/types/info/mermaid.js"
+    },
+    "./types/info/model": {
+      "@effect-diagram/source": "./src/types/info/model.ts",
+      "types": "./dist/types/info/model.d.ts",
+      "default": "./dist/types/info/model.js"
+    },
     "./types/ishikawa": {
       "@effect-diagram/source": "./src/types/ishikawa/index.ts",
       "types": "./dist/types/ishikawa/index.d.ts",

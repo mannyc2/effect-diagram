@@ -8,6 +8,7 @@
 import type * as Diagram from "../Diagram.ts"
 import * as Fit from "../Fit.ts"
 import * as Layout from "../Layout.ts"
+import type * as Look from "../Look.ts"
 import type * as Problem from "../Problem.ts"
 import type * as Scene from "../Scene.ts"
 import type * as Text from "../Text.ts"
@@ -26,6 +27,8 @@ export type Prepared<M> = ReturnType<typeof prepare<M>>
 
 /** A model's `layout` field: its type's Schema has checked it, so an object there is settings. */
 const isSettings = (u: unknown): u is Layout.Settings => Keys.isRec(u)
+/** A model's `look` field, checked by its type's Schema as an override. */
+const isOverride = (u: unknown): u is Look.Override => Keys.isRec(u)
 
 /**
  * What fitting needs: the drawing as one attempt per settings, the author's settings, the room and the floor. Each
@@ -34,8 +37,8 @@ const isSettings = (u: unknown): u is Layout.Settings => Keys.isRec(u)
  * places.
  */
 export const prepare = <M>(self: Diagram.Drawable<M>, model: M, options: Options, waiting?: Waiting) => {
-  const look = options.look ?? Looks.standard
-  const own = Keys.isRec(model) ? model["layout"] : undefined
+  const [own, theirs] = Keys.isRec(model) ? [model["layout"], model["look"]] : []
+  const look = Looks.merge(options.look ?? Looks.standard, isOverride(theirs) ? theirs : undefined)
   const asked = Layout.combiner.combine(isSettings(own) ? own : {}, options.layout ?? {})
   const offered = options.engines ?? []
   const waits = waiting === undefined && offered.some((e) => "effect" in e && e.name === asked.engine)
@@ -44,13 +47,15 @@ export const prepare = <M>(self: Diagram.Drawable<M>, model: M, options: Options
   const engines = [...self.engines, ...offered.flatMap((e) => ("run" in e ? [e] : waiting ? [waiting(e)] : []))]
   const { maxWidth, minText, readingWidth } = look.metrics
   const { measure, previous } = options
+  const base = { look, measure, engines, previous }
+  const context = (settings: Layout.Settings, width?: number): Diagram.Context => ({ ...base, settings, width })
   return {
     look,
     authored: waits ? rest : asked,
     width: Math.min(options.width ?? readingWidth, maxWidth[self.name] ?? Infinity),
     minText: options.minText ?? minText,
-    draw: (m: M, settings: Layout.Settings, width: number | undefined) =>
-      self.drawing(m, { look, width, measure, settings, engines, previous })
+    context,
+    draw: (m: M, settings: Layout.Settings, width: number | undefined) => self.drawing(m, context(settings, width))
   }
 }
 

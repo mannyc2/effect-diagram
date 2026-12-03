@@ -50,7 +50,8 @@ export interface Options {
 }
 
 type Palette = Scene.Scene["palette"]
-interface Writer {
+/** A drawing's palette and rules, and each colour's class by property (`fill`, `stroke`), each found once. */
+interface Writer extends Readonly<Record<"fill" | "stroke", Map<string, string>>> {
   readonly palette: Palette
   readonly rules: Map<string, string>
 }
@@ -62,19 +63,30 @@ const SAFE = /^[\w#%(),./ +-]*$/
 /** Stands for the id prefix until the drawing's hash is known; control characters never reach the output. */
 const PREFIX = "\u0001"
 
-/** Text for XML: markup characters as character references, characters XML 1.0 forbids dropped. */
+// oxlint-disable-next-line no-control-regex
+const MARKUP = /[\u0000-\u0008\u000b\u000c\u000e-\u001f&<>"]/
+const MARKUPS = /*#__PURE__*/ new RegExp(MARKUP, "g")
+
+/** Text for XML: markup characters as character references, characters XML 1.0 forbids dropped. Most text has none. */
 const xml = (s: string): string =>
-  // oxlint-disable-next-line no-control-regex
-  s.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f&<>"]/g, (c) => (c < " " ? "" : `&#${c.charCodeAt(0)};`))
+  MARKUP.test(s) ? s.replace(MARKUPS, (c) => (c < " " ? "" : `&#${c.charCodeAt(0)};`)) : s
 
 /** One plain number format: two decimals at most, no negative zero. */
 const num = (v: number): string => String(Math.round(v * 100) / 100 || 0)
 
 /** Injective escapes: every character outside the kept set becomes `_<hex>_`, so `"a b"` and `"a-b"` stay apart. */
-const escapeOutside = (keep: RegExp) => (s: string): string =>
-  s.replace(keep, (c) => `_${c.charCodeAt(0).toString(16)}_`)
-const ident = /*#__PURE__*/ escapeOutside(/[^A-Za-z0-9-]/g)
-const idOf = /*#__PURE__*/ escapeOutside(/[^A-Za-z0-9.-]/g)
+const escapeOutside = (dot: boolean) => (s: string): string => {
+  let [out, from] = ["", 0]
+  for (let i = 0, c = 0; i < s.length; i++) {
+    if ((((c = s.charCodeAt(i)) | 32) - 97) >>> 0 < 26 || (c - 48) >>> 0 < 10 || c === 45 || (dot && c === 46)) continue
+    out += s.slice(from, i) + (ESCAPES[c] ?? `_${c.toString(16)}_`)
+    from = i + 1
+  }
+  return from === 0 ? s : out + s.slice(from)
+}
+const ESCAPES = /*#__PURE__*/ Array.from({ length: 128 }, (_, c) => `_${c.toString(16)}_`)
+const ident = /*#__PURE__*/ escapeOutside(false)
+const idOf = /*#__PURE__*/ escapeOutside(true)
 
 /** A link's address if it is http, https, mailto, tel or relative; otherwise none. Spaces and controls are dropped. */
 const safeHref = (href: string): string | undefined => {
@@ -130,23 +142,21 @@ const facesOf = (fonts: ReadonlyArray<Text.Font>): Array<Text.FontFace> => {
 
 /** A colour as a class: a token's names its variable; a literal's is named by a hash of its rule. */
 const paintClass = (w: Writer, property: "fill" | "stroke", value: string | undefined): string => {
-  const token = value !== undefined && Object.hasOwn(w.palette, value)
-  if (value === undefined || value === "none" || !(token || SAFE.test(value))) return ""
+  if (value === undefined || value === "none") return ""
+  const known = w[property].get(value)
+  if (known !== undefined) return known
+  const token = Object.hasOwn(w.palette, value)
   const rule = `{${property}:${token ? `var(--ed-${ident(value)})` : value}}`
-  const name = `ed-${property[0]}${token ? `-${ident(value)}` : hash(rule)}`
-  w.rules.set(name, rule)
+  const name = token || SAFE.test(value) ? `ed-${property[0]}${token ? `-${ident(value)}` : hash(rule)}` : ""
+  if (name !== "") w.rules.set(name, rule)
+  w[property].set(value, name)
   return name
 }
 
-/** Attributes, the unset left out: numbers in the one format, strings escaped. */
-const attr = (o: Record<string, string | number | undefined>): string => {
-  let out = ""
-  for (const k in o) {
-    const v = o[k]
-    if (v !== undefined) out += ` ${k}="${typeof v === "number" ? num(v) : xml(v)}"`
-  }
-  return out
-}
+/** An attribute, none when unset: a number in the one format, a string escaped. */
+const attr = (k: string, v: string | number | undefined): string =>
+  v === undefined ? "" : ` ${k}="${typeof v === "number" ? num(v) : xml(v)}"`
+const at = (x: number, y: number): string => attr("x", x) + attr("y", y)
 
 /** A mark's id, paint and transform; `fill` is its colour when its paint names none. */
 const attrs = (w: Writer, m: Scene.Mark, fill: string | undefined, faceOf: string): string => {
@@ -154,16 +164,13 @@ const attrs = (w: Writer, m: Scene.Mark, fill: string | undefined, faceOf: strin
   const [f, s] = [p?.fill ?? fill, p?.stroke === "none" ? undefined : p?.stroke]
   const classes = `${paintClass(w, "fill", f)} ${paintClass(w, "stroke", s)}`.trim()
   const family = m._tag === "Text" && m.font.family !== faceOf ? m.font.family : undefined
-  return ` id="${PREFIX}${idOf(m.id)}"` + attr({
-    "data-mark": m.id,
-    class: classes || undefined,
-    fill: f === "none" ? f : undefined,
-    "stroke-width": s === undefined ? undefined : p?.strokeWidth ?? 1,
-    "stroke-dasharray": p?.dash?.map(num).join(" ") || undefined,
-    opacity: p?.opacity,
-    transform: m.transform && `matrix(${m.transform.map(num).join(" ")})`,
-    style: family && `font-family:${stack(family).replace(/"/g, "'")}`
-  })
+  // Class names are made of letters, digits, `-` and `_`: nothing to escape.
+  return ` id="${PREFIX}${idOf(m.id)}"${attr("data-mark", m.id)}${classes && ` class="${classes}"`}` +
+    attr("fill", f === "none" ? f : undefined) +
+    attr("stroke-width", s === undefined ? undefined : p?.strokeWidth ?? 1) +
+    attr("stroke-dasharray", p?.dash?.map(num).join(" ") || undefined) + attr("opacity", p?.opacity) +
+    attr("transform", m.transform && `matrix(${m.transform.map(num).join(" ")})`) +
+    attr("style", family && `font-family:${stack(family).replace(/"/g, "'")}`)
 }
 
 /** Path data for an outline; a cubic whose handles lie on its chord is written as a line. */
@@ -186,29 +193,25 @@ const element = (w: Writer, m: Scene.Mark, faceOf: string): string => {
   switch (m._tag) {
     case "Rect": {
       const rx = m.radius === undefined || m.radius <= 0 ? undefined : Math.min(m.radius, m.width / 2, m.height / 2)
-      return `<rect${attr({ x: m.x, y: m.y, width: m.width, height: m.height, rx })}${a("none")}/>`
+      return `<rect${at(m.x, m.y)}${attr("width", m.width)}${attr("height", m.height)}${attr("rx", rx)}${a("none")}/>`
     }
     case "Ellipse":
-      return `<ellipse${attr({ cx: m.cx, cy: m.cy, rx: m.rx, ry: m.ry })}${a("none")}/>`
+      return `<ellipse${attr("cx", m.cx)}${attr("cy", m.cy)}${attr("rx", m.rx)}${attr("ry", m.ry)}${a("none")}/>`
     case "Path":
       return `<path d="${pathData(m.outline)}"${a("none")}/>`
     case "Icon":
-      return `<text${attr({ x: m.x, y: m.y + m.size * 0.8, "font-size": m.size })}${a("text2")}>${xml(m.name)}</text>`
+      return `<text${at(m.x, m.y + m.size * 0.8)}${attr("font-size", m.size)}${a("text2")}>${xml(m.name)}</text>`
     case "Text": {
       const f = m.font
       const lh = (f.lineHeight ?? 1.25) * f.size
       const spans = m.lines.map((line, i) => {
         const width = (m.widths[i] ?? 0) > 0 ? m.widths[i] : undefined
-        const fit = attr({ textLength: width, lengthAdjust: width && "spacingAndGlyphs" })
-        return `<tspan${attr({ x: m.x, y: m.y + i * lh })}${fit}>${xml(line)}</tspan>`
+        const fit = attr("textLength", width) + attr("lengthAdjust", width && "spacingAndGlyphs")
+        return `<tspan${at(m.x, m.y + i * lh)}${fit}>${xml(line)}</tspan>`
       })
-      return `<text${
-        attr({
-          "font-size": f.size,
-          "font-weight": f.weight === 400 ? undefined : f.weight,
-          "font-style": f.style === "italic" ? f.style : undefined,
-          "text-anchor": m.anchor === "start" ? undefined : m.anchor
-        })
+      const style = attr("font-style", f.style === "italic" ? f.style : undefined)
+      return `<text${attr("font-size", f.size)}${attr("font-weight", f.weight === 400 ? undefined : f.weight)}${style}${
+        attr("text-anchor", m.anchor === "start" ? undefined : m.anchor)
       }${a("text")}>${spans.join("")}</text>`
     }
   }
@@ -216,7 +219,7 @@ const element = (w: Writer, m: Scene.Mark, faceOf: string): string => {
 
 /** The SVG text. Plain. */
 export const write = (scene: Scene.Scene, options: Options = {}): string => {
-  const w: Writer = { palette: scene.palette, rules: new Map() }
+  const w: Writer = { palette: scene.palette, rules: new Map(), fill: new Map(), stroke: new Map() }
   const fonts = fontsOf(scene)
   const faceOf = fonts[0]?.family ?? ""
   let body = ""

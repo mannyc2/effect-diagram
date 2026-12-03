@@ -483,8 +483,8 @@ export const repaint = (scene: Scene.Scene, look: Look.Look): Scene.Scene => {
   return { ...scene, look: look.name, palette }
 }
 
-const overlaps = (a: Box, b: Box) =>
-  a.x < b.x + b.width - 0.5 && b.x < a.x + a.width - 0.5 && a.y < b.y + b.height - 0.5 && b.y < a.y + a.height - 0.5
+const overlaps = (a: Box, b: Box, s = 0.5) =>
+  a.x < b.x + b.width - s && b.x < a.x + a.width - s && a.y < b.y + b.height - s && b.y < a.y + a.height - s
 
 /** Whether segments AB and CD cross. */
 const meets = (ax: number, ay: number, bx: number, by: number, cx: number, cy: number, dx: number, dy: number) => {
@@ -549,6 +549,11 @@ const check = (scene: Scene.Scene, all: boolean): ReadonlyArray<Problem.Problem>
   const ids = new Set<string>()
   const boxes: Array<Box> = []
   const box = (j: number, mark: Mark) => (boxes[j] ??= boxed(mark))
+  // A line's curve lies within its control points, so their box rules out a line far off without flattening it.
+  const hulls: Array<Box> = []
+  const order = [...scene.marks.keys()]
+  const rough = (j: number, o: Mark, b: Box) =>
+    o._tag !== "Path" || o.transform !== undefined || overlaps(b, hulls[j] ??= boxOf(o.outline.points), -1)
   for (const [i, m] of scene.marks.entries()) {
     if (!all && m._tag !== "Text") continue
     if (ids.has(m.id)) say("duplicate-id", m, `mark id ${m.id} is used twice`, { severity: "error" })
@@ -570,23 +575,29 @@ const check = (scene: Scene.Scene, all: boolean): ReadonlyArray<Problem.Problem>
     if (size < 11) say("small-text", m, `${m.id} is ${size.toFixed(1)} px, under 11`)
     const centre = { x: b.x + b.width / 2, y: b.y + b.height / 2 }
     // Overlaps alone in a small scene: every mark before the label, which needs no grid (and no shape's box).
-    const behind = all || scene.marks.length > 128 ? candidates(scene, b, 0).filter((j) => j < i) : [...Array(i).keys()]
+    const behind = all || scene.marks.length > 128 ? candidates(scene, b, 0).filter((j) => j < i) : order.slice(0, i)
+    // The topmost filled shape under the label's centre (-1 for none), found once when first asked.
+    let top: number | undefined
+    const over = () => (top ??= behind.findLast((k) => covers(scene.marks[k], centre)) ?? -1)
     for (const j of behind) {
       // Only text and open lines can be overlapped; a filled shape under a label only covers a line.
       const o = scene.marks[j]
       if (
-        o === undefined || (o._tag !== "Text" && (o._tag !== "Path" || o.outline.closed)) || !overlaps(b, box(j, o))
+        o === undefined || (o._tag !== "Text" && (o._tag !== "Path" || o.outline.closed)) || !rough(j, o, b) ||
+        !overlaps(b, box(j, o))
       ) continue
       if (o._tag === "Text") say("overlap", m, `${m.id} overlaps the text ${o.id}`, { related: [o.id] })
-      else if (crosses(flat(o).points, b) && !behind.some((k) => k > j && covers(scene.marks[k], centre))) {
+      else if (crosses(flat(o).points, b) && over() <= j) {
         say("overlap", m, `${m.id} lies over the line ${o.id}`, { related: [o.id] })
       }
     }
     if (!all) continue
-    const top = behind.filter((j) => covers(scene.marks[j], centre)).pop()
-    const under = (top === undefined ? undefined : scene.marks[top]?.paint?.fill) ?? "canvas"
+    // What the label sits on: each filled shape under its centre over the last, by its opacity, from the canvas up.
+    const unders = behind.flatMap((k) => (covers(scene.marks[k], centre) ? [scene.marks[k]?.paint] : []))
     for (const scheme of schemes) {
-      const [fg, bg] = [colour(m.paint?.fill ?? "text", scheme), colour(under, scheme)]
+      const on = (bg: string, p?: Scene.Paint) => Color.over(colour(p?.fill ?? "canvas", scheme), bg, p?.opacity)
+      const bg = unders.reduce(on, colour("canvas", scheme))
+      const fg = Color.over(colour(m.paint?.fill ?? "text", scheme), bg, m.paint?.opacity)
       const r = Color.ratio(fg, bg)
       if (r !== undefined && r < 4.5) {
         say("low-contrast", m, `${m.id} (${fg}) on ${bg} in ${scheme} is ${r.toFixed(2)}:1, under 4.5:1`, {

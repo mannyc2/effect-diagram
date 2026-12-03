@@ -521,7 +521,7 @@ const place = (p: Prep, placed: Layout.Placed) => {
     r === undefined || r.length < 8 || e === undefined || e.from === e.to ? undefined : [e.from, e.to].sort().join(" ")
   // A pair's middles are found only when it is repeated.
   const repeated = new Set(edges.map((_, k) => lone(k)).filter((p, k, all) => p !== undefined && all.indexOf(p) < k))
-  edges.forEach((e, k) => {
+  edges.forEach((_, k) => {
     const [r, pair] = [routes[k], lone(k)]
     if (r === undefined || pair === undefined || !repeated.has(pair)) return
     const mids = pairs.get(pair) ?? []

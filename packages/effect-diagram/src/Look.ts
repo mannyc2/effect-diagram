@@ -18,6 +18,7 @@
  * @since 1.0.0
  */
 import * as Combiner from "effect/Combiner"
+import * as Order from "effect/Order"
 import * as Schema from "effect/Schema"
 import * as Struct from "effect/Struct"
 import * as Plain from "./internal/look.ts"
@@ -117,31 +118,32 @@ export interface Sketch {
 export const ShapeDef = /*#__PURE__*/ Schema.Struct({ path: Schema.String })
 export type ShapeDef = typeof ShapeDef.Type
 
+const opt = Schema.optionalKey
+/** A number a real look keeps, `min` to `max`; `Testing.arbitrary` draws only from `lo` to `hi` within it. */
+const within = (min: number, max: number, lo = min, hi = max) =>
+  Schema.Finite.check(Schema.makeFilter((n: number) => n >= min && n <= max, {
+    expected: `from ${min} to ${max}`,
+    toJsonSchema: () => ({ minimum: min, maximum: max }),
+    arbitraryConstraint: { minimum: lo, maximum: hi, order: Order.Number }
+  }))
+
 /** A line end as SVG path data in a unit box, tip at (1, 0.5), drawn at `size` times the line width. */
 export const MarkerDef = /*#__PURE__*/ Schema.Struct({
   path: Schema.String,
-  size: /*#__PURE__*/ Schema.optionalKey(Schema.Finite),
-  filled: /*#__PURE__*/ Schema.optionalKey(Schema.Boolean)
+  size: /*#__PURE__*/ opt(/*#__PURE__*/ within(1, 16)),
+  filled: /*#__PURE__*/ opt(Schema.Boolean)
 })
 export type MarkerDef = typeof MarkerDef.Type
 
-const opt = Schema.optionalKey
-
 /** What a rule sets. Colours are palette names (`accent`, `categorical.3`, `danger`) or CSS colours. */
+// dprint-ignore: the fields without a comment, a few per line
 export const Style = /*#__PURE__*/ (() =>
   Schema.Struct({
-    fill: opt(Schema.String),
-    stroke: opt(Schema.String),
+    fill: opt(Schema.String), stroke: opt(Schema.String),
     /** A stroke token, or px (Mermaid's `stroke-width:2px`). */
-    strokeWidth: opt(
-      Schema.Union([Schema.Literals(["grid", "border", "edge", "emphasis"]), Schema.Finite])
-    ),
-    dash: opt(Schema.Array(Schema.Finite)),
-    opacity: opt(Schema.Finite),
-    shape: opt(Schema.String),
-    head: opt(Schema.String),
-    tail: opt(Schema.String),
-    icon: opt(Schema.String),
+    strokeWidth: opt(Schema.Union([Schema.Literals(["grid", "border", "edge", "emphasis"]), Schema.Finite])),
+    dash: opt(Schema.Array(Schema.Finite)), opacity: opt(Schema.Finite),
+    shape: opt(Schema.String), head: opt(Schema.String), tail: opt(Schema.String), icon: opt(Schema.String),
     /** Leaves the part undrawn (hide a series, a slice); the part stays in the model. */
     hidden: opt(Schema.Boolean),
     /** Text colour (Mermaid's `color:`). */
@@ -198,45 +200,47 @@ export type Scheme = "light" | "dark" | "attribute" | "auto"
 /** The look and override Schemas, built on first use of either. */
 // dprint-ignore: the fields of `Metrics` and `Palette`, a few per line
 const codecs = () => {
-  const [num, str] = [Schema.Finite, Schema.String]
-  const may = Schema.optional
+  const [str, may] = [Schema.String, Schema.optional]
   const part = <F extends Schema.Struct.Fields>(s: Schema.Struct<F>) => may(s.mapFields(Struct.map(opt)))
-  const step = Schema.Struct({ size: num, line: num, weight: num })
+  // Generated looks keep the floor at or under 12 px and steps from 12, every built-in look's floor and least step,
+  // so a merged look's text stays over its floor as `audit` asks; decoding keeps the wider ranges.
+  const [px, floor] = [within(11, 48, 12), within(11, 32, 11, 12)]
+  const [pad, weight, room, line] = [within(0, 64), within(100, 900), within(320, 4096), within(0.5, 8)]
+  const step = Schema.Struct({ size: px, line: within(11, 96), weight })
   const type = Schema.Struct({ caption: step, body: step, label: step, heading: step, title: step })
-  const space = Schema.Struct({
-    grid: num, nodePadding: Schema.Tuple([num, num]), groupPadding: num, margin: Schema.Struct({ wide: num, narrow: num })
-  })
+  const margin = Schema.Struct({ wide: pad, narrow: pad })
+  const space = Schema.Struct({ grid: within(1, 16), nodePadding: Schema.Tuple([pad, pad]), groupPadding: pad, margin })
   const density = Schema.Literals(["compact", "regular", "airy"])
-  const stroke = Schema.Struct({ grid: num, border: num, edge: num, emphasis: num })
-  const radius = Schema.Struct({ node: num, group: num, bar: num })
-  const arrowhead = Schema.Struct({ lengthPerStroke: num, halfWidthPerStroke: num })
+  const stroke = Schema.Struct({ grid: line, border: line, edge: line, emphasis: line })
+  const radius = Schema.Struct({ node: pad, group: pad, bar: pad })
+  const arrowhead = Schema.Struct({ lengthPerStroke: within(1, 16), halfWidthPerStroke: within(0.5, 8) })
   const curve = Schema.Literals(["curved", "orthogonal", "straight"])
-  const label = Schema.Struct({ wrap: num, maxLines: num })
-  const [font, maxWidth, list] = [Schemas.Font, Schema.Record(str, num), Schema.Array(str)]
+  const label = Schema.Struct({ wrap: within(4, 80), maxLines: within(1, 20).check(Schema.isInt()) })
+  const font = Schemas.Font.mapFields((f) => ({ ...f, size: px, weight: opt(weight), lineHeight: opt(within(1, 2.5)) }))
+  const [maxWidth, list] = [Schema.Record(str, room), Schema.Array(str)]
   const palette = Schema.Struct({
     canvas: str, surface: str, subtle: str, muted: str, grid: str, border: str, edge: str, strong: str, text: str,
     text2: str, textOnAccent: str, accent: str, accentTint: str, accentLine: str, accentText: str, danger: str,
     dangerTint: str, warning: str, success: str, categorical: list, sequential: list, diverging: list,
     dash: Schema.Struct({ reply: str, deadEnd: str })
   })
-  const sketch = Schema.Struct({ roughness: num, fill: Schema.Literals(["solid", "hachure", "cross"]) })
+  const sketch = Schema.Struct({ roughness: within(0, 4), fill: Schema.Literals(["solid", "hachure", "cross"]) })
   const [shapes, markers, rules] = [Schema.Record(str, ShapeDef), Schema.Record(str, MarkerDef), Schema.Array(Rule)]
   const override = Schema.Struct({
-    name: may(str),
-    metrics: may(Schema.Struct({
+    name: may(str), metrics: may(Schema.Struct({
       font: part(font), mono: part(font), type: part(type), space: part(space), density: may(density),
       stroke: part(stroke), radius: part(radius), arrowhead: part(arrowhead), curve: may(curve), label: part(label),
-      minText: may(num), maxWidth: may(Schema.Record(str, Schema.UndefinedOr(num))), readingWidth: may(num)
+      minText: may(floor), maxWidth: may(Schema.Record(str, Schema.UndefinedOr(room))), readingWidth: may(room)
     })),
     light: part(palette), dark: part(palette), sketch: may(sketch), shapes: may(shapes), markers: may(markers),
     rules: may(rules)
   }).annotate({ identifier: "LookOverride" })
-  const motion = Schema.Struct({ duration: num, easing: Schema.Literals(["linear", "ease", "ease-in-out", "spring"]) })
+  const easing = Schema.Literals(["linear", "ease", "ease-in-out", "spring"])
+  const motion = Schema.Struct({ duration: within(0, 10_000), easing })
   const look = Schema.Struct({
-    name: str,
-    metrics: Schema.Struct({
-      font, mono: font, type, space, density, stroke, radius, arrowhead, curve, label, minText: num, maxWidth,
-      readingWidth: num
+    name: str, metrics: Schema.Struct({
+      font, mono: font, type, space, density, stroke, radius, arrowhead, curve, label, minText: floor, maxWidth,
+      readingWidth: room
     }),
     light: palette, dark: may(palette), sketch: may(sketch), shapes, markers, motion, rules,
     types: may(Schema.Record(str, override))
@@ -245,10 +249,21 @@ const codecs = () => {
 }
 const built = /*#__PURE__*/ codecs()
 
-/** The Schema of a look, for files, tools and a board's restyle. */
+/**
+ * The Schema of a look, for files, tools and a board's restyle. Its numbers keep the ranges a real look keeps: text
+ * from the 11 px floor to 48 px (line heights to 96, weights 100 to 900, a font's line height 1 to 2.5), the floor to
+ * 32 px, spaces, paddings and corners 0 to 64 px (the grid 1 to 16), strokes 0.5 to 8 px, arrowheads 1 to 16 and 0.5
+ * to 8 strokes, a label's wrap 4 to 80 and its lines 1 to 20, widths 320 to 4,096 px, roughness 0 to 4, motion 0 to
+ * 10,000 ms, and a marker 1 to 16 line widths. A rule's style keeps any finite number, as Mermaid's CSS does.
+ */
 export const schema: Schema.Codec<Look, unknown> = /*#__PURE__*/ (() => built.look)()
 
-/** The Schema of an override. Its JSON Schema stays small enough for an agent's context. */
+/**
+ * The Schema of an override. Its JSON Schema stays small enough for an agent's context. Its numbers keep `schema`'s
+ * ranges; the overrides `Testing.arbitrary` draws also keep their floor at or under 12 px and their type steps and
+ * fonts from 12, every built-in look's floor and least step, so the look they make with any built-in one keeps its
+ * text over its floor.
+ */
 export const override: Schema.Codec<Override, unknown> = /*#__PURE__*/ (() => built.override)()
 
 /** The designed default (r11's tokens), light and dark. */

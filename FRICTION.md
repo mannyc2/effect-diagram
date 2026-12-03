@@ -38,7 +38,8 @@ most ab rows); ab agentflow's first call (step 8a); lines steps 2, 9 and 3 and t
 (the test kits, U-recommended); bytes `.`, `./Svg` and the scene page, and ab for 20 pairs
 (lane speed-2, its shared speedups and the id hash, by the lead's run); bytes `./Layout`, `.` and
 `./types/flowchart/mermaid` (step 8b, the last for step 7's engines), and ab architecture's three pairs and
-agentflow's first call (step 8b, the lead's call).
+agentflow's first call (step 8b, the lead's call); bytes `.`, `./types/flowchart/mermaid`,
+`./types/journey/model` and `./types/swimlane/mermaid` (Look's ranges, lane follow-ups).
 
 ## 2026-12-02: effect-diagram-ui → effect-diagram/ui, the views join the package
 
@@ -2012,3 +2013,77 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   Rows: architecture early calls 1.4, first call 1.25, warm 1.7 (the run before the merge, at f83e66b9, is the state
   before the speed lane and is left out); agentflow's first call 1.05 -> 1.1 (its readings since step 8a: 1.019,
   1.028, 1.011, 1.075). Architecture joins the next speed pass's list: Svg.write, the kit's frame, Scene.bounds.
+
+## 2026-12-03: Look.schema and Look.override, the ranges a real look keeps
+
+- Step and commit: 3, the commit that adds this entry (lane follow-ups)
+- Why: the laws sample models with a look of their own again (NOTES.md, step 2, and the testing entry below). Every
+  number of a look was `Schema.Finite`, so an arbitrary override drew an 0.2 px floor, 5e-324 px type and 1e300 px
+  strokes, which no page writes and the pipeline draws as given. Each number now keeps a range a real look keeps
+  (`schema`'s doc below), and decoding refuses the rest (`{ metrics: { minText: 0.2 } }`: "Expected from 11 to 32 at
+  ["metrics"]["minText"]"). Ranges alone left 14 types failing fitSound (cynefin, ishikawa, xychart, treeview,
+  gitgraph, venn, journey, agentflow, architecture, eventmodeling, mindmap, sequence, er, railroad): an override
+  drew a floor above the steps it kept (`minText` 32 over `standard`'s 14 px label) or a step under the floor it
+  kept (an 11.6 px step under `standard`'s 12), and the pipeline draws a look's steps as they are, so the text came
+  out under the floor; `Look.audit` reports that look (`small-text`). The overrides the arbitrary draws now keep
+  their floor at or under 12 px and their steps and fonts from 12 (every built-in look's floor and least step);
+  decoding keeps the wider ranges. All 33 pass.
+- Not ranged: a rule's `Style` (`strokeWidth`, `dash`, `opacity`). Mermaid's CSS reaches it through three readers
+  that keep any finite number and are Schema-free (internal/reader.ts, flowchart's and treemap's own `styleOf`), so a
+  range there fails reads that work today: `style A stroke-width:200px,opacity:1.5` read to a model before and to
+  `DiagramError Invalid` with the range (scratch outofrange.ts). The laws pass without it.
+- Declaration diff, research/synthesis/api/Look.ts:
+
+  ```diff
+  @@ MarkerDef
+     path: Schema.String,
+  -  size: /*#__PURE__*/ Schema.optionalKey(Schema.Finite),
+  +  size: /*#__PURE__*/ Schema.optionalKey(Schema.Finite.check(Schema.isBetween({ minimum: 1, maximum: 16 }))),
+     filled: /*#__PURE__*/ Schema.optionalKey(Schema.Boolean)
+  @@ schema
+  -/** The Schema of a look, for files, tools and a board's restyle. */
+  +/**
+  + * The Schema of a look, for files, tools and a board's restyle. Its numbers keep the ranges a real look keeps: text
+  + * from the 11 px floor to 48 px (line heights to 96, weights 100 to 900, a font's line height 1 to 2.5), the floor to
+  + * 32 px, spaces, paddings and corners 0 to 64 px (the grid 1 to 16), strokes 0.5 to 8 px, arrowheads 1 to 16 and 0.5
+  + * to 8 strokes, a label's wrap 4 to 80 and its lines 1 to 20, widths 320 to 4,096 px, roughness 0 to 4, motion 0 to
+  + * 10,000 ms, and a marker 1 to 16 line widths. A rule's style keeps any finite number, as Mermaid's CSS does.
+  + */
+   export declare const schema: Schema.Codec<Look, unknown>
+  @@ override
+  -/** The Schema of an override. Its JSON Schema stays small enough for an agent's context. */
+  +/**
+  + * The Schema of an override. Its JSON Schema stays small enough for an agent's context. Its numbers keep `schema`'s
+  + * ranges; the overrides `Testing.arbitrary` draws also keep their floor at or under 12 px and their type steps and
+  + * fonts from 12, every built-in look's floor and least step, so the look they make with any built-in one keeps its
+  + * text over its floor.
+  + */
+   export declare const override: Schema.Codec<Override, unknown>
+  ```
+
+  Built as one filter a range (the check, its message, the JSON Schema's `minimum` and `maximum`, the arbitrary's
+  bounds), as internal/chartModel.ts's `range` is, with the arbitrary's bounds apart from the check's; the
+  declaration keeps Effect's `isBetween`, which says the same. Types are unchanged; `Style` is packed a few fields a
+  line (no change) to hold step 3's lines row.
+- API.md: regenerated by `python3 -I research/tools/api_md.py research/synthesis plan/API.md` once applied (lead).
+- The lead's call: a look whose floor is above its own steps still draws text under its floor (above). The pipeline
+  could raise each step to the floor as it merges a look (no built-in look changes; bytes on every draw page), or
+  leave it to `Look.audit`. And `Style`'s ranges: the three readers would say an out-of-range value is lossy
+  (`stroke-width:0..100`, `opacity:0..1`), three steps' code (7, 8a, 8d).
+
+## 2026-12-03: bytes ., 92,000 -> 92,200, ./types/flowchart/mermaid, 56,000 -> 56,200, ./types/journey/model, 2,500 -> 2,600, and ./types/swimlane/mermaid, 52,700 -> 52,800
+
+- Step and commit: 3, the commit that adds this entry (lane follow-ups)
+- Measurement: by `bun bench/gates/bytes.ts` (bytes do not depend on load): `.` 92,116 B gzip (91,921 at
+  561815ea, the lane's start), ./types/flowchart/mermaid 56,185 (55,935), ./types/journey/model 2,522 (2,272),
+  ./types/swimlane/mermaid 52,725 (52,499); each rounded up to 100 B
+- Cause: Look's ranges (the entry above), on every entry that holds a model's Schema (a model's `look:` is
+  `Look.override`): 102 entries +166 to +271 B (mean 229), ./Look +228, ./Diagram +224; the pages from Mermaid +198
+  to +228 B with Effect inside -19 to +31; the draw-only pages hold (+5 to +16 B with Effect outside, the same less
+  with it inside: the `effect/Order` import). Every number takes its range through one 6-line filter, 16 calls.
+- Smaller changes tried: Effect's `isBetween` (and `isInt`): +161 to +241 B, and Effect inside +307 to +342 B on
+  every page from Mermaid, over `effectBundledFromMermaid` on eight; chartModel's `range` with a second,
+  always-true filter for the arbitrary's bounds: +300 to +319 B where no chart had loaded `range`; the filter
+  without `toJsonSchema` and `expected` was not tried (the JSON Schema an agent writes looks from would lose its
+  ranges).
+- Win it back: Look.ts's codecs; fewer distinct ranges, or one filter for the struct of a metrics group.

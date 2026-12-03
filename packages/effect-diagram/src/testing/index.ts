@@ -28,6 +28,7 @@ import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as Data from "../Data.ts"
 import * as Diagram from "../Diagram.ts"
+import type * as Drag from "../Drag.ts"
 import * as Check from "../internal/check.ts"
 import * as Color from "../internal/color.ts"
 import * as Keys from "../internal/keys.ts"
@@ -39,6 +40,7 @@ import * as Part from "../Part.ts"
 import * as Patch from "../Patch.ts"
 import * as Problem from "../Problem.ts"
 import * as Text from "../Text.ts"
+import * as Feel from "./drag.ts"
 
 const fixedMeasure = (advance: number): Text.Measure => (run) => {
   const em = (advance * run.font.size) / 16
@@ -417,5 +419,21 @@ export const corpus = <M>(
     }
     return { ...(failure ?? { law: "corpus", ok: true }), held, total: examples.length }
   }).pipe(Effect.provideService(Text.TextMetrics, fixed(8)))
-export { dragFeel } from "./drag.ts"
-export type { FeelOptions, FeelResult } from "./drag.ts"
+
+// ---------------------------------------------------------------------------------------------------------------
+// The feel laws (step 10)
+// ---------------------------------------------------------------------------------------------------------------
+
+/**
+ * The feel laws of a type's drags (U-drag-algebra), by a drag fuzzer with no browser: random parts of random models,
+ * pointer paths in steps of at most 2 px, pauses, and renders landing nearest first, in random orders and slower
+ * than the pointer. One result per law: `reach`, `still`, `small`, `follow`, `blend`, `order` and `escape`.
+ */
+export const dragFeel = <M, E>(
+  diagram: Diagram.Diagram<M, E>,
+  options?: LawOptions & { readonly drag?: Drag.Override<M> | undefined }
+): Effect.Effect<ReadonlyArray<LawResult>, never, Text.TextMetrics> =>
+  Effect.flatMap(
+    samples(diagram, { ...options, runs: options?.runs ?? 12 }),
+    (models) => Feel.feel(diagram, models, { runs: Math.max(24, models.length), drag: options?.drag })
+  ).pipe(Effect.catch((e) => Effect.succeed([failed("dragFeel", undefined, thrown(e))])))

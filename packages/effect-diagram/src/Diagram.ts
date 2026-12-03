@@ -24,6 +24,7 @@ import { dual } from "effect/Function"
 import type * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
+import type * as Drag from "./Drag.ts"
 import * as Fit from "./Fit.ts"
 import * as Check from "./internal/check.ts"
 import * as Pipeline from "./internal/pipeline.ts"
@@ -99,6 +100,7 @@ export interface Members<M> extends Drawable<M> {
   readonly describe: ((model: M) => string) | undefined
   readonly guide: Guide
   readonly table: Table | undefined
+  readonly drag: Drag.Override<M> | undefined
 }
 
 /** A diagram type: a model Schema plus its members. */
@@ -128,6 +130,8 @@ export interface Options<M> {
   readonly guide: { readonly use: string; readonly avoid: string; readonly example: M }
   /** How a table maps onto the model; absent, columns map onto the first collection's fields by header. */
   readonly table?: Table | undefined
+  /** The type's own drags over the generated ones (`Drag.generate`); absent, the generated `all`. */
+  readonly drag?: Drag.Override<M> | undefined
 }
 
 const attach = <S extends Schema.Top>(model: S, options: Options<S["Type"]>) => {
@@ -141,7 +145,8 @@ const attach = <S extends Schema.Top>(model: S, options: Options<S["Type"]>) => 
     lint: options.lint ?? [],
     describe: options.describe,
     guide: options.guide,
-    table: options.table
+    table: options.table,
+    drag: options.drag
   }
   const self = model.annotate({})
   // Schemas are functions in Effect 4, so `name` is a read-only own property: define it before the members land.

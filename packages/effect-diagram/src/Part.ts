@@ -44,6 +44,8 @@ export interface CollectionAnnotation {
   readonly label?: string | undefined
   /** A drag may reorder the elements. */
   readonly order?: boolean | undefined
+  /** The number a value drag varies along the type's scale (a bar's `value`, a slice's `share`). */
+  readonly value?: string | undefined
 }
 
 /** What `ref` records on an id field. */
@@ -71,10 +73,17 @@ export const collection = <S extends Schema.Top>(
     readonly id?: string | undefined
     readonly label?: string | undefined
     readonly order?: boolean | undefined
+    readonly value?: string | undefined
   }
 ): Schema.$Array<S> =>
   Schema.Array(item).annotate({
-    "diagram/collection": { id: options.id ?? "id", role: options.role, label: options.label, order: options.order }
+    "diagram/collection": {
+      id: options.id ?? "id",
+      role: options.role,
+      label: options.label,
+      order: options.order,
+      value: options.value
+    }
   })
 
 /** An id field that names a part of the collection `to` (or of one of several). */
@@ -136,6 +145,7 @@ export interface Collection {
   readonly role: Role
   readonly label: string | undefined
   readonly order: boolean
+  readonly value: string | undefined
 }
 
 /**
@@ -223,7 +233,7 @@ export const catalog = (schema: Schema.Top): Catalog => {
       const c = ps.type.annotations?.["diagram/collection"]
       const key = String(ps.name)
       if (!isCollectionAnnotation(c) || ps.type._tag !== "Arrays" || collections.some((x) => x.key === key)) continue
-      collections.push({ key, id: c.id, role: c.role, label: c.label, order: c.order === true })
+      collections.push({ key, id: c.id, role: c.role, label: c.label, order: c.order === true, value: c.value })
       for (const t of ps.type.rest) walk(t, key, [], false)
     }
   }

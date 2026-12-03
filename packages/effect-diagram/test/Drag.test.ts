@@ -6,6 +6,8 @@ import { Flowchart } from "effect-diagram/types/flowchart"
 import type { Model_ as Model } from "effect-diagram/types/flowchart"
 import * as Effect from "effect/Effect"
 import * as SubscriptionRef from "effect/SubscriptionRef"
+import * as Core from "../src/internal/drag.ts"
+import * as Engine from "../src/internal/dragStart.ts"
 import { branching, nested } from "./drag-models.ts"
 
 const settle = (n: number) =>
@@ -22,8 +24,9 @@ describe("Drag.start, the engine", () => {
     Effect.scoped(Effect.gen(function*() {
       const model = branching(12) as Model
       const { scene } = yield* Draw.draw(Flowchart)(model)
-      const at = centre(scene, "nodes/n5")
-      const session = yield* Drag.start(Flowchart)(model, scene, { collection: "nodes", id: "n5" }, at)
+      // A line's end reaches every other node: eleven states.
+      const at = Core.grabIn(scene, "edges/n2->n5", { u: 0, v: 0, end: "to" })!
+      const session = yield* Engine.start(Flowchart, model, scene, { collection: "edges", id: "n2->n5" }, at)
       const memory = session.memory()
       // The guesses as the drag started, before any render landed.
       const guesses = memory.list.filter((l) => l.choice.patch.length > 0 && l.eff !== undefined).map((l) => ({
@@ -49,7 +52,7 @@ describe("Drag.start, the engine", () => {
       const model = nested(14) as Model
       const { scene } = yield* Draw.draw(Flowchart)(model)
       const at = centre(scene, "nodes/n4")
-      const session = yield* Drag.start(Flowchart)(model, scene, { collection: "nodes", id: "n4" }, at)
+      const session = yield* Engine.start(Flowchart, model, scene, { collection: "nodes", id: "n4" }, at)
       for (let k = 1; k <= 30; k++) {
         yield* session.move({ x: at.x + 3 * k, y: at.y + 2 * k })
         yield* settle(5)
@@ -68,7 +71,7 @@ describe("Drag.start, the engine", () => {
       const model = nested(14) as Model
       const { scene } = yield* Draw.draw(Flowchart)(model)
       const at = centre(scene, "nodes/n4")
-      const session = yield* Drag.start(Flowchart)(model, scene, { collection: "nodes", id: "n4" }, at)
+      const session = yield* Engine.start(Flowchart, model, scene, { collection: "nodes", id: "n4" }, at)
       yield* settle(2000)
       const memory = session.memory()
       const into = memory.list.find((l) => l.key.startsWith("into:") && l.target !== undefined && l.check === "ok")!

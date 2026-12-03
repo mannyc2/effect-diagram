@@ -1,45 +1,62 @@
 /**
- * One drag algebra (U-drag-algebra, after Dragology: Horowitz, Blinn and Heer, UIST 2026). Primitives (`fixed`,
- * `vary`, `dropTarget`), combinators over how zones and distance are derived (`closest`, `between`, `whenFar`,
- * `switchToStateAndFollow`) and modifiers (`withFloating`, `withSnapRadius`, `onDrop`, `during`, `withChaining`,
- * `withDropTransition`, `withBranchTransition`). Distance is read from rendered states: a state's target is where
- * the grabbed point sits when that state is drawn.
+ * One drag algebra (U-drag-algebra, after Dragology: Horowitz, Blinn and Heer, UIST 2026). A spec says which states
+ * a drag can reach and how the pointer is matched to them:
  *
- * The catalog's drags are specs in the algebra (`generate`), each state with a guess read from the scene on screen.
- * The engine (`start`) matches the first frames against the guesses and draws the states behind the pointer,
- * nearest first; each landed render is admitted at the pointer's pace, so nothing jumps when one lands.
+ * - primitives: `fixed` (one state), `vary` (a continuous family the pointer solves for), `dropTarget` (one state
+ *   while the pointer is inside a mark);
+ * - combinators, over how zones and distance are derived: `closest`, `between`, `whenFar`, `switchToStateAndFollow`;
+ * - modifiers: `withFloating`, `withSnapRadius`, `onDrop`, `during`, `withChaining`, `withDropTransition`,
+ *   `withBranchTransition`.
  *
- * Effect where it adds value: the renderer fiber, its interruption, the frame's SubscriptionRef and Stream. The
- * specs, the match, the glide, the blend and the solve are plain (`internal/drag.ts`).
+ * Distance is read from rendered states, as in the paper: a state's target is where the grabbed point sits when that
+ * state is drawn. Reflow and nested zones come out right by construction, with no zone geometry written per type.
+ *
+ * The catalog's drags are specs in this algebra (`generate`): into a parent, a place in an ordered collection, a move
+ * that writes a layout rule the engine that drew the scene honours, a value along a scale, a line's end. A type
+ * (`Draggable.drag`), a page (`Board.Options.drag`) or an agent composes and overrides them.
+ *
+ * The engine (`start`) renders the states optimistically: the first frames draw nothing and match the guesses read
+ * from the scene on screen; behind the pointer one fiber draws the states, nearest first, in the kernel's slices,
+ * interrupting a render the pointer has left behind; each landed render is admitted at the pointer's pace, so
+ * nothing the drag shows moves while the pointer is still.
+ *
+ * Effect where it adds value (U-effect-value): the engine's fiber, its interruption, the frame's SubscriptionRef and
+ * Stream. The specs, the matching, the glide, the blend and the `vary` solve are plain (L-plain). The feel laws are
+ * checked with no browser by `dragFeel` in `effect-diagram/testing`.
  *
  * @since 1.0.0
  */
-import * as Effect from "effect/Effect"
-import * as Exit from "effect/Exit"
-import * as Fiber from "effect/Fiber"
+import type * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
-import * as Latch from "effect/Latch"
-import * as Option from "effect/Option"
 import type * as Pipeable from "effect/Pipeable"
-import * as Result from "effect/Result"
 import type * as Scope from "effect/Scope"
 import type * as Stream from "effect/Stream"
-import * as SubscriptionRef from "effect/SubscriptionRef"
-import * as Diagram from "./Diagram.ts"
+import type * as SubscriptionRef from "effect/SubscriptionRef"
+import type * as Diagram from "./Diagram.ts"
 import * as Core from "./internal/drag.ts"
 import * as Gen from "./internal/dragGen.ts"
-import * as Part from "./Part.ts"
-import * as Patch from "./Patch.ts"
+import * as Engine from "./internal/dragStart.ts"
+import type * as Layout from "./Layout.ts"
+import type * as Motion from "./Motion.ts"
+import type * as Part from "./Part.ts"
+import type * as Patch from "./Patch.ts"
 import type * as Scene from "./Scene.ts"
 import type * as Text from "./Text.ts"
 
 /** `end`: a line's end moves to another part. `custom`: a state an author wrote. */
-export type Gesture = Core.Gesture
+export type Gesture = "into" | "order" | "move" | "value" | "end" | "custom"
 
 /** One reachable state: what a drop there does. */
-export type Choice = Core.Choice
+export interface Choice {
+  readonly key: string
+  readonly gesture: Gesture
+  /** In words, for screen readers, the keyboard and agents: "Move Review into Approvals". */
+  readonly label: string
+  readonly patch: Patch.Patch
+  readonly layout: ReadonlyArray<Layout.Rule>
+}
 
-export const SpecTypeId = Core.SpecTypeId
+export const SpecTypeId: "~effect-diagram/Drag/Spec" = Core.SpecTypeId
 export type SpecTypeId = typeof SpecTypeId
 
 /** A drag's states and how the pointer is matched to them. Plain data; pipe it through the modifiers. */
@@ -47,7 +64,7 @@ export interface Spec<M> extends Pipeable.Pipeable {
   readonly [SpecTypeId]: (model: M) => M
 }
 
-/** A type's or a page's own drags, from the generated ones. */
+/** A type's or a page's own drags, from the generated ones: compose, override or replace them. */
 export interface Override<M> {
   (generated: Generated<M>, model: M, part: Part.Ref): Spec<M>
 }
@@ -55,195 +72,190 @@ export interface Override<M> {
 /** What a drag needs of a type: its Schema-free members and its catalog. A `Diagram.Diagram` is one. */
 export interface Draggable<M> extends Diagram.Drawable<M> {
   readonly catalog: Part.Catalog
+  /** The type's own drags; absent, `generated.all`. */
   readonly drag?: Override<M> | undefined
 }
 
-const core = <M>(spec: Spec<M>): Core.Spec => spec as unknown as Core.Spec
-const typed = <M>(spec: Core.Spec): Spec<M> => spec as unknown as Spec<M>
+const node = Core.nodeOf
+const isSpec = (u: unknown): boolean => u instanceof Core.SpecImpl
 
-/** One state; `guess` is where its target is expected before its render lands. */
+/** One state. Its target is where the grabbed point sits when it is drawn; `guess`, where it is expected till then. */
 export const fixed = <M>(state: Choice, options?: { readonly guess?: Scene.Point | undefined }): Spec<M> =>
-  typed(Core.make({ _tag: "Fixed", state, guess: options?.guess }))
+  Core.make({ _tag: "Fixed", state, guess: options?.guess })
 
-/** A continuous family of states whose numbers the drag solves so the grabbed point sits under the pointer. */
+/**
+ * A continuous family of states whose numbers the drag solves each frame so the grabbed point sits under the
+ * pointer, within `constraint` (each entry at most 0): Gauss-Newton on `guess`, corrected by the last landed render,
+ * or with no `guess` on the slope read from landed renders (Broyden). The newest solution is drawn behind the pointer.
+ */
 export const vary = <M>(options: {
   readonly params: ReadonlyArray<number>
   readonly state: (params: ReadonlyArray<number>) => Choice
   readonly constraint?: ((params: ReadonlyArray<number>) => ReadonlyArray<number>) | undefined
+  /** The grabbed point for some numbers, when it is known without drawing (a pinned node sits at its pin). */
   readonly guess?: ((params: ReadonlyArray<number>) => Scene.Point) | undefined
+  /** The keyboard's nudge per number; default 8 (40 with Shift). */
   readonly step?: ReadonlyArray<number> | undefined
 }): Spec<M> =>
-  typed(Core.make({
+  Core.make({
     _tag: "Vary",
     params: options.params,
     state: options.state,
     constraint: options.constraint,
     guess: options.guess,
     step: options.step
-  }))
+  })
 
-/** One state while the pointer is inside `zone`, as that state draws it (or as the scene on screen does). */
+/** One state while the pointer is inside `zone` as that state draws it, or as the scene on screen does (`start`). */
 export const dropTarget = <M>(
   zone: string,
   state: Choice,
   options?: { readonly in?: "state" | "start" | undefined }
-): Spec<M> => typed(Core.make({ _tag: "DropTarget", zone, state, in: options?.in ?? "state" }))
+): Spec<M> => Core.make({ _tag: "DropTarget", zone, state, in: options?.in ?? "state" })
 
-/** The spec whose target is nearest; the one shown keeps winning until another is `stickiness` px nearer. */
+/** The spec whose target is nearest; the one shown keeps winning until another is `stickiness` px nearer (8). */
 export const closest = <M>(
   specs: ReadonlyArray<Spec<M>>,
   options?: { readonly stickiness?: number | undefined }
-): Spec<M> => typed(Core.make({ _tag: "Closest", specs: specs.map(core), stickiness: options?.stickiness ?? 8 }))
+): Spec<M> => Core.make({ _tag: "Closest", nodes: specs.map(node), stickiness: options?.stickiness ?? 8 })
 
-/** A blend of states weighted by inverse distance to the power `sharpness`; a drop lands on the heaviest. */
+/** A blend of states weighted by inverse distance to the power `sharpness` (2); a drop lands on the heaviest. */
 export const between = <M>(
   specs: ReadonlyArray<Spec<M>>,
   options?: { readonly sharpness?: number | undefined }
-): Spec<M> => typed(Core.make({ _tag: "Between", specs: specs.map(core), sharpness: options?.sharpness ?? 2 }))
+): Spec<M> => Core.make({ _tag: "Between", nodes: specs.map(node), sharpness: options?.sharpness ?? 2 })
 
-/** `background` while the pointer is more than `gap` px from the spec's nearest target. */
+/** `background` while the pointer is more than `gap` px (48) from the spec's nearest target. */
 export const whenFar: {
   <M>(background: Spec<M>, options?: { readonly gap?: number | undefined }): (self: Spec<M>) => Spec<M>
   <M>(self: Spec<M>, background: Spec<M>, options?: { readonly gap?: number | undefined }): Spec<M>
 } = dual(
-  (args) => args.length >= 2 && Core.SpecTypeId in (args[1] as object),
+  (args) => isSpec(args[1]),
   <M>(self: Spec<M>, background: Spec<M>, options?: { readonly gap?: number | undefined }): Spec<M> =>
-    typed(Core.make({ _tag: "WhenFar", spec: core(self), background: core(background), gap: options?.gap ?? 48 }))
+    Core.make({ _tag: "WhenFar", node: node(self), background: node(background), gap: options?.gap ?? 48 })
 )
 
-/** When the drag reaches `state` it goes on from there, with the spec `follow(model)`. */
+/** When the drag reaches `state` it goes on from there: the start becomes that state and the spec `follow(model)`. */
 export const switchToStateAndFollow = <M>(state: Choice, follow: (model: M) => Spec<M>): Spec<M> =>
-  typed(Core.make({ _tag: "Switch", state, follow: (m) => core(follow(m as M)) }))
+  Core.make({ _tag: "Switch", state, follow })
 
-/** The grabbed part drawn at the pointer over the state behind it. */
+/** The grabbed part drawn at the pointer over the state behind it, so it never leaves the pointer. */
 export const withFloating = <M>(self: Spec<M>): Spec<M> =>
-  typed(Core.make({ _tag: "Floating", spec: core(self), snap: undefined }))
+  Core.make({ _tag: "Floating", node: node(self), snap: undefined })
 
-/** Within `radius` px of the winning state's target, a floating part snaps to its place. */
+/** Within `radius` px of the winning state's target, a floating part snaps to its place in that state. */
 export const withSnapRadius: {
   (radius: number): <M>(self: Spec<M>) => Spec<M>
   <M>(self: Spec<M>, radius: number): Spec<M>
 } = dual(2, <M>(self: Spec<M>, radius: number): Spec<M> => {
-  const s = core(self)
-  return typed(Core.make(s._tag === "Floating" ? { ...s, snap: radius } : { _tag: "Floating", spec: s, snap: radius }))
+  const s = node(self)
+  return Core.make(s._tag === "Floating" ? { ...s, snap: radius } : { _tag: "Floating", node: s, snap: radius })
 })
 
-/** Maps the state a drop lands on; still checked when it lands. */
+/** Maps the state a drop lands on (one more edit: a label, a tidy-up); still checked when it lands. */
 export const onDrop: {
   <M>(f: (choice: Choice, model: M) => Choice): (self: Spec<M>) => Spec<M>
   <M>(self: Spec<M>, f: (choice: Choice, model: M) => Choice): Spec<M>
 } = dual(
   2,
   <M>(self: Spec<M>, f: (choice: Choice, model: M) => Choice): Spec<M> =>
-    typed(Core.make({ _tag: "OnDrop", spec: core(self), f: (c, m) => f(c, m as M) }))
+    Core.make<M>({ _tag: "OnDrop", node: node(self), f })
 )
 
-/** Maps what the drag shows, never what a drop does. */
+/** Maps what the drag shows (a highlighted target, a measuring line), never what a drop does. */
 export const during: {
   <M>(f: (scene: Scene.Scene, frame: Frame) => Scene.Scene): (self: Spec<M>) => Spec<M>
   <M>(self: Spec<M>, f: (scene: Scene.Scene, frame: Frame) => Scene.Scene): Spec<M>
 } = dual(
   2,
   <M>(self: Spec<M>, f: (scene: Scene.Scene, frame: Frame) => Scene.Scene): Spec<M> =>
-    typed(Core.make({ _tag: "During", spec: core(self), f: (s, fr) => f(s, fr as Frame) }))
+    Core.make<M>({ _tag: "During", node: node(self), f })
 )
 
-/** Each fixed state the drag reaches becomes the start, with the spec generated again from there. */
-export const withChaining = <M>(self: Spec<M>): Spec<M> => typed(Core.make({ _tag: "Chaining", spec: core(self) }))
+/** Each `fixed` state the drag reaches becomes the start (`switchToStateAndFollow` on each), with the same spec. */
+export const withChaining = <M>(self: Spec<M>): Spec<M> => Core.make({ _tag: "Chaining", node: node(self) })
 
 const transition = (which: "drop" | "branch") =>
   dual(
     2,
-    <M>(self: Spec<M>, options: unknown): Spec<M> =>
-      typed(Core.make({ _tag: "Transition", spec: core(self), which, options }))
+    <M>(self: Spec<M>, options: Motion.TransitionOptions): Spec<M> =>
+      Core.make({ _tag: "Transition", node: node(self), which, options })
   )
 
-/** How the drop and a change of state play; the states are unchanged. */
+/** How the drop and a change of state play (`Motion.between`'s options); the states are unchanged. */
 export const withDropTransition: {
-  (options: unknown): <M>(self: Spec<M>) => Spec<M>
-  <M>(self: Spec<M>, options: unknown): Spec<M>
+  (options: Motion.TransitionOptions): <M>(self: Spec<M>) => Spec<M>
+  <M>(self: Spec<M>, options: Motion.TransitionOptions): Spec<M>
 } = transition("drop")
 export const withBranchTransition: {
-  (options: unknown): <M>(self: Spec<M>) => Spec<M>
-  <M>(self: Spec<M>, options: unknown): Spec<M>
+  (options: Motion.TransitionOptions): <M>(self: Spec<M>) => Spec<M>
+  <M>(self: Spec<M>, options: Motion.TransitionOptions): Spec<M>
 } = transition("branch")
 
-/** A part's drags from the catalog, one spec per gesture it has. */
+/** A part's drags from the catalog, one spec per gesture it has; each `fixed` carries a guess from the scene. */
 export interface Generated<M> {
+  /** The part where it is: a drop there changes nothing. */
   readonly stay: Spec<M>
   readonly into: Spec<M> | undefined
   readonly order: Spec<M> | undefined
   readonly move: Spec<M> | undefined
   readonly value: Spec<M> | undefined
   readonly end: Spec<M> | undefined
+  /** The default: `closest` of the gestures the part has, floating, back to `stay` past 48 px. */
   readonly all: Spec<M>
 }
 
-const generated = <M>(
-  catalog: Part.Catalog,
-  model: M,
-  scene: Scene.Scene,
-  part: Part.Ref,
-  grab: Core.Grab,
-  honors: ReadonlyArray<string>
-): Generated<M> => Gen.generate(catalog, model, scene, part, grab, honors) as unknown as Generated<M>
-
-/** What the engine that drew `scene` honours, so a generated move offers only what that engine can meet. */
-const honorsOf = (
-  diagram: { readonly engines: ReadonlyArray<{ readonly name: string; readonly honors: ReadonlyArray<string> }> },
-  scene: Scene.Scene
-): ReadonlyArray<string> => diagram.engines.find((e) => e.name === scene.engine)?.honors ?? []
-
-/** A part's generated drags on the scene on screen, grabbed at its middle. Plain. */
+/**
+ * A part's generated drags on the scene on screen. Plain; one pass over the scene and the model. On a layered
+ * drawing a move offers only the places the layout meets in place: another place in the part's rank, or a later
+ * rank before its next line's end; an author adds re-layout moves to a spec.
+ */
 export const generate = <M>(diagram: Draggable<M>) => (model: M, scene: Scene.Scene, part: Part.Ref): Generated<M> =>
-  generated(diagram.catalog, model, scene, part, { u: 0.5, v: 0.5, end: undefined }, honorsOf(diagram, scene))
+  Gen.generate(diagram, model, scene, part, { u: 0.5, v: 0.5, end: undefined })
 
-/** Every state a spec reaches, in the order the keyboard offers them. Plain. */
-export const reach = <M>(spec: Spec<M>): ReadonlyArray<Choice> => Core.reach(core(spec))
+/** Every state a spec reaches, in the order the keyboard offers them; a `vary` offers its state nudged. Plain. */
+export const reach = <M>(spec: Spec<M>): ReadonlyArray<Choice> => Core.reach(node(spec))
 
 /** What a drag shows on one frame. */
-export type Frame = Core.Frame
+export interface Frame {
+  /** What a drop now lands on; undefined is the start, where a drop puts the part back. */
+  readonly choice: Choice | undefined
+  /** The choice's render, or a blend; the scene on screen until that render lands. A floating part is at the pointer. */
+  readonly scene: Scene.Scene
+  readonly pointer: Scene.Point
+  /** States drawn so far, of all those the spec reaches (a `vary` counts as one). */
+  readonly drawn: number
+  readonly states: number
+  /** Every render has landed and every target glided in: the drag is the settled spec. */
+  readonly settled: boolean
+}
 
-/** A drag in progress. */
+/** A drag in progress; it lives as long as its scope, and `drop` or `cancel` end it early. */
 export interface Session<M> {
   readonly spec: Spec<M>
   readonly frame: SubscriptionRef.SubscriptionRef<Frame>
+  /** One frame per pointer move, and one when the shown state's render lands. */
   readonly frames: Stream.Stream<Frame>
+  /** A pointer move, matched at once and plainly; it never waits for a render. */
   readonly move: (at: Scene.Point) => Effect.Effect<Frame>
+  /** Ends the drag on the frame's state, checked, and interrupts the renders; undefined is the start. */
   readonly drop: Effect.Effect<Choice | undefined>
+  /** Ends the drag on the start state, exactly as it was. */
   readonly cancel: Effect.Effect<void>
-  /** The plain memory, for the feel laws (spike only). */
-  readonly memory: () => Core.Memory
 }
 
 export interface StartOptions<M> {
+  /** The draw's own options (look, width), since a scene records only its look's name. */
   readonly draw?: Diagram.DrawOptions | undefined
+  /** A page's drags over the type's (`Board.Options.drag`). */
   readonly drag?: Override<M> | undefined
+  /** Scenes kept beside the targets, the nearest the pointer; default 32. Targets are kept for every state. */
   readonly keep?: number | undefined
 }
 
-/** The check a state passes before it is shown: the diagram's own when it has a Schema, else the patch applies. */
-export const checkOf = <M>(diagram: Draggable<M>): Core.Check =>
-  Diagram.isDiagram(diagram)
-    ? (model, patch) => {
-      const r = Patch.apply(diagram)(model, patch)
-      return Result.isSuccess(r) ? { next: r.success } : undefined
-    }
-    : Core.applies(diagram.catalog)
-
-/** The spec for a part: the type's drags over the generated ones, then the page's over the type's. */
-export const specFor =
-  <M>(diagram: Draggable<M>, options: StartOptions<M> | undefined, grab: Core.Grab) =>
-  (model: unknown, scene: Scene.Scene, key: string): Core.Spec => {
-    const ref = Option.getOrThrow(Part.fromKey(key))
-    const g = generated(diagram.catalog, model as M, scene, ref, grab, honorsOf(diagram, scene))
-    const own = diagram.drag === undefined ? g.all : diagram.drag(g, model as M, ref)
-    return core(options?.drag === undefined ? own : options.drag({ ...g, all: own }, model as M, ref))
-  }
-
 /**
- * Starts a drag of `part` grabbed at `at`. The first frame is matched against the guesses; the renders run behind
- * the pointer, nearest first, each admitted at the pointer's pace, until every state is drawn or the drag ends.
+ * Starts a drag of `part`, grabbed at `at` on `scene`. The first frame is matched against the guesses; the renders
+ * run behind the pointer, nearest first, until every state is drawn or the drag ends.
  */
 export const start = <M>(diagram: Draggable<M>) =>
 (
@@ -253,108 +265,4 @@ export const start = <M>(diagram: Draggable<M>) =>
   at: Scene.Point,
   options?: StartOptions<M>
 ): Effect.Effect<Session<M>, never, Scope.Scope | Text.TextMetrics> =>
-  Effect.gen(function*() {
-    const key = Part.key(part)
-    const grab = Core.grabOf(scene, key, at)
-    const respec = specFor(diagram, options, grab)
-    const check = checkOf(diagram)
-    const spec = respec(model, scene, key)
-    let memory = Core.press({ model, scene, part: key, at, spec, check, keep: options?.keep, grab })
-    const startFrame = Core.frame(memory)
-    const ref = yield* SubscriptionRef.make(startFrame)
-    const latch = yield* Latch.make(true)
-    const services = yield* Effect.context<Text.TextMetrics>()
-    const draw = (next: unknown): Effect.Effect<Scene.Scene> =>
-      Diagram.draw(diagram)(next as M, { width: scene.fit.given, previous: scene, ...options?.draw }).pipe(
-        Effect.map((d) => d.scene),
-        Effect.provideContext(services)
-      )
-    let inFlight: { readonly leaf: Core.Leaf; readonly fiber: Fiber.Fiber<Scene.Scene> } | undefined
-    const show = Effect.suspend(() => SubscriptionRef.set(ref, Core.frame(memory)))
-    const renderer = Effect.gen(function*() {
-      while (true) {
-        const job = Core.next(memory)
-        if (job === undefined) {
-          latch.closeUnsafe()
-          yield* latch.await
-          continue
-        }
-        const mem = memory
-        if ("vary" in job) {
-          const v = job.vary
-          const params = v.wanted!
-          const r = check(mem.model, v.node.state(params).patch)
-          if (r === undefined) {
-            if (v.wanted === params) v.wanted = undefined
-            continue
-          }
-          const drawn = yield* draw(r.next)
-          if (mem !== memory) continue
-          Core.landVary(memory, v, params, drawn)
-          if (memory.shown.vary === v) yield* show
-          continue
-        }
-        const leaf = job.leaf
-        const next = Core.nextModel(mem, leaf)
-        if (next === undefined) {
-          Core.land(mem, leaf, undefined)
-          continue
-        }
-        const fiber = yield* Effect.forkChild(draw(next))
-        inFlight = { leaf, fiber }
-        const exit = yield* Effect.exit(Fiber.join(fiber))
-        inFlight = undefined
-        if (mem !== memory || !Exit.isSuccess(exit)) continue
-        Core.land(memory, leaf, exit.value)
-        const shown = memory.shown
-        if (shown.leaf === leaf && shown.weights === undefined) {
-          const switched = Core.switched(memory, respec)
-          if (switched !== undefined) memory = switched
-          yield* show
-        }
-      }
-    })
-    const rendering = yield* Effect.forkScoped(renderer)
-    // A render the pointer has left behind: a state far nearer is still waiting.
-    const stale = (): boolean => {
-      if (inFlight === undefined) return false
-      const job = Core.next(memory)
-      if (job === undefined || !("leaf" in job) || job.leaf === inFlight.leaf) return false
-      const far = Core.gapOf(inFlight.leaf, memory.pointer)
-      const near = Core.gapOf(job.leaf, memory.pointer)
-      return far > 2 * near + 48
-    }
-    const move = (to: Scene.Point): Effect.Effect<Frame> =>
-      Effect.gen(function*() {
-        Core.step(memory, to)
-        const switched = Core.switched(memory, respec)
-        if (switched !== undefined) memory = switched
-        if (stale()) yield* Effect.forkDetach(Fiber.interrupt(inFlight!.fiber))
-        latch.openUnsafe()
-        const frame = Core.frame(memory)
-        yield* SubscriptionRef.set(ref, frame)
-        return frame
-      })
-    const drop = Effect.gen(function*() {
-      yield* Fiber.interrupt(rendering)
-      const frame = Core.frame(memory)
-      const choice = frame.choice
-      if (choice === undefined) return undefined
-      // A vary's newest state, or a chained patch, is checked whole; a discrete state was checked when first shown.
-      return check(model, choice.patch) === undefined ? undefined : choice
-    })
-    const cancel = Effect.gen(function*() {
-      yield* Fiber.interrupt(rendering)
-      // Exactly the start: the model untouched and the scene on screen, not a copy shifted by nothing.
-      yield* SubscriptionRef.set(ref, { ...startFrame, choice: undefined, scene, pointer: at })
-    })
-    return {
-      spec: typed<M>(spec),
-      frame: ref,
-      frames: SubscriptionRef.changes(ref),
-      move,
-      drop,
-      cancel,
-      memory: () => memory
-    }
-  })
+  Engine.start(diagram, model, scene, part, at, options)

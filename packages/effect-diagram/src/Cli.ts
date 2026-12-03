@@ -12,7 +12,7 @@
  * fits best; other text is Mermaid or the line form) and the rest of its Schema as flags: strings, numbers and choices
  * as they are, anything else JSON, inline or in a file (numbers may be listed as `300,600`). The answer is printed as
  * JSON. `--png` and `--svg` write the picture to a file; `check --fix` and `edit --write` write the diagram back in its
- * file's own form (JSON, the line form or Mermaid). A check with errors, or a refused edit, exits 1.
+ * file's own form (JSON, the line form or Mermaid). A check with errors (unless --fix wrote the fix), or a refused edit, exits 1.
  *
  * `effect/cli` is unstable in Effect 4, so the module and `command` are tagged unstable and the root barrel does
  * not re-export them.
@@ -65,7 +65,8 @@ const flagOf = (name: string, field: { readonly ast: SchemaAST.AST }): Flag.Flag
     : isJson(ast)
     ? Flag.withMetavar(Flag.String(name), "json")
     : Flag.String(name)
-  return Flag.optional(Flag.withDescription(flag, SchemaAST.resolveDescription(ast) ?? name))
+  const description = SchemaAST.resolveDescription(field.ast) ?? SchemaAST.resolveDescription(ast) ?? name
+  return Flag.optional(Flag.withDescription(flag, description))
 }
 
 /** A JSON flag's value: inline JSON, a list of numbers, or a JSON file. */
@@ -207,11 +208,11 @@ export const command: Command.Command<"effect-diagram", {}, {}, Errors, CliRequi
     Agent.check,
     { fix: toggle("fix", "Write the fixed diagram back to its file") },
     (given) => (given["fix"] === true ? { reply: "json" } : {}),
+    // What --fix wrote is the salvaged diagram, so the check passes; without it, errors exit 1.
     (answer, given, [read]) =>
-      Effect.andThen(
-        given["fix"] === true && read !== undefined ? writeBack(read, answer.type, answer.diagram) : Effect.void,
-        refuse(answer.problems)
-      )
+      given["fix"] === true && read !== undefined
+        ? writeBack(read, answer.type, answer.diagram)
+        : refuse(answer.problems)
   )
   const draw = verb(
     "draw",

@@ -68,8 +68,9 @@ export const Input = /*#__PURE__*/ Schema.Union([
 export type Input = typeof Input.Type
 
 /** How an answer carries the diagram back. */
-export const Reply = /*#__PURE__*/ about(
-  /*#__PURE__*/ Schema.Literals(["lines", "json", "none"]),
+export const Reply = /*#__PURE__*/ Schema.Literals(["lines", "json", "none"])
+const reply = /*#__PURE__*/ about(
+  /*#__PURE__*/ opt(Reply),
   "How the answer carries the diagram: lines (the line form, the default), json, or none"
 )
 export type Reply = typeof Reply.Type
@@ -80,8 +81,8 @@ const png = /*#__PURE__*/ opt(Schema.Uint8Array)
 const Codes = /*#__PURE__*/ Schema.Literals(/*#__PURE__*/ Problem.codes.map((c) => c.code))
 
 export const GuideParams = /*#__PURE__*/ Schema.Struct({
-  type: /*#__PURE__*/ opt(/*#__PURE__*/ about(Schema.String, "A type's name: its JSON Schema, example and codes")),
-  need: /*#__PURE__*/ opt(/*#__PURE__*/ about(Schema.String, "What the picture must show, in words: which type fits"))
+  type: /*#__PURE__*/ about(/*#__PURE__*/ opt(Schema.String), "A type's name: its JSON Schema, example and codes"),
+  need: /*#__PURE__*/ about(/*#__PURE__*/ opt(Schema.String), "What the picture must show, in words: which type fits")
 })
 export type GuideParams = typeof GuideParams.Type
 
@@ -105,7 +106,7 @@ export const GuideResult = /*#__PURE__*/ Schema.Struct({
 })
 export type GuideResult = typeof GuideResult.Type
 
-export const CheckParams = /*#__PURE__*/ Schema.Struct({ diagram: Input, reply: /*#__PURE__*/ opt(Reply) })
+export const CheckParams = /*#__PURE__*/ Schema.Struct({ diagram: Input, reply })
 export type CheckParams = typeof CheckParams.Type
 
 export const CheckResult = /*#__PURE__*/ Schema.Struct({
@@ -120,17 +121,17 @@ export type CheckResult = typeof CheckResult.Type
 
 export const DrawParams = /*#__PURE__*/ Schema.Struct({
   diagram: Input,
-  as: /*#__PURE__*/ opt(/*#__PURE__*/ about(
-    /*#__PURE__*/ Schema.Literals(["png", "svg", "scene", "parts", "words"]),
+  as: /*#__PURE__*/ about(
+    /*#__PURE__*/ opt(/*#__PURE__*/ Schema.Literals(["png", "svg", "scene", "parts", "words"])),
     "What to draw: a png to look at (the default), svg, the scene, the parts with their boxes, or words"
-  )),
-  width: /*#__PURE__*/ opt(/*#__PURE__*/ about(Schema.Finite, "The room in CSS px; the diagram re-forms to fit it")),
-  widths: /*#__PURE__*/ opt(/*#__PURE__*/ about(
-    /*#__PURE__*/ Schema.Array(Schema.Finite),
+  ),
+  width: /*#__PURE__*/ about(/*#__PURE__*/ opt(Schema.Finite), "The room in CSS px; the diagram re-forms to fit it"),
+  widths: /*#__PURE__*/ about(
+    /*#__PURE__*/ opt(/*#__PURE__*/ Schema.Array(Schema.Finite)),
     "Up to six widths side by side in one image, to see how the diagram re-forms"
-  )),
-  look: /*#__PURE__*/ opt(/*#__PURE__*/ about(Look.override, "A look override: palette, metrics and rules")),
-  scheme: /*#__PURE__*/ opt(/*#__PURE__*/ about(/*#__PURE__*/ Schema.Literals(["light", "dark"]), "light or dark"))
+  ),
+  look: /*#__PURE__*/ about(/*#__PURE__*/ opt(Look.override), "A look override: palette, metrics and rules"),
+  scheme: /*#__PURE__*/ about(/*#__PURE__*/ opt(/*#__PURE__*/ Schema.Literals(["light", "dark"])), "light or dark")
 })
 export type DrawParams = typeof DrawParams.Type
 
@@ -152,12 +153,12 @@ export type DrawResult = typeof DrawResult.Type
 
 export const EditParams = /*#__PURE__*/ Schema.Struct({
   diagram: Input,
-  ops: /*#__PURE__*/ opt(/*#__PURE__*/ about(Patch.Patch, "JSON Patch: add, remove, replace; id-pointers welcome")),
-  lines: /*#__PURE__*/ opt(/*#__PURE__*/ about(
-    Schema.String,
+  ops: /*#__PURE__*/ about(/*#__PURE__*/ opt(Patch.Patch), "JSON Patch: add, remove, replace; id-pointers welcome"),
+  lines: /*#__PURE__*/ about(
+    /*#__PURE__*/ opt(Schema.String),
     "Line-form lines: each upserts one part by its key, and -key removes one"
-  )),
-  reply: /*#__PURE__*/ opt(Reply)
+  ),
+  reply
 })
 export type EditParams = typeof EditParams.Type
 
@@ -174,10 +175,10 @@ export type EditResult = typeof EditResult.Type
 export const DiffParams = /*#__PURE__*/ Schema.Struct({
   before: Input,
   after: Input,
-  as: /*#__PURE__*/ opt(/*#__PURE__*/ about(
-    /*#__PURE__*/ Schema.Literals(["words", "patch", "png"]),
+  as: /*#__PURE__*/ about(
+    /*#__PURE__*/ opt(/*#__PURE__*/ Schema.Literals(["words", "patch", "png"])),
     "words and the patch (the default), or a png of both side by side as well"
-  ))
+  )
 })
 export type DiffParams = typeof DiffParams.Type
 
@@ -316,13 +317,18 @@ const errors = (problems: ReadonlyArray<Problem.Problem>): string => {
 const sizeOf = (d: Diagram.Any, model: unknown): string =>
   d.catalog.collections.map((c) => `${Keys.elementsOf(model, c.key).length} ${c.key}`).join(", ")
 
-/** The patch's changes in words: each operation's own description, else what it does where. */
-const changesOf = (patch: Patch.Patch): string =>
-  patch.length === 0 ?
-    "no change" :
-    patch.map((op) =>
-      op.description ?? `${op.op === "add" ? "added" : op.op === "remove" ? "removed" : "changed"} ${op.path.slice(1)}`
-    ).join("; ")
+/** The patch's changes in words: each operation's own description, else what it does to which part. */
+const changesOf = (d: Diagram.Any, patch: Patch.Patch): string => {
+  const colls = Keys.collsOf(d.catalog)
+  const part = (op: Patch.Operation) => {
+    const [coll = "", id = "", ...rest] = Keys.tokens(op.path)
+    const c = colls.find((k) => k.key === coll)
+    const key = id === "-" && "value" in op && c !== undefined ? Keys.keysOf([op.value], c)[0] ?? id : id
+    return [coll, key, ...rest].join("/")
+  }
+  const done = (op: Patch.Operation) => (op.op === "add" ? "added" : op.op === "remove" ? "removed" : "changed")
+  return patch.length === 0 ? "no change" : patch.map((op) => op.description ?? `${done(op)} ${part(op)}`).join("; ")
+}
 
 /** Line-form edit lines as a patch against a model: each line upserts one part by its key, `-key` removes one. */
 const linesPatch = (d: Diagram.Any, model: unknown, text: string): Patch.Patch | Problem.Problem => {
@@ -483,7 +489,7 @@ export const edit = (params: EditParams): Effect.Effect<EditResult, never, Refs>
       ok: true,
       problems: [...r.problems, ...Diagram.problems(r.diagram)(encoded(r.diagram, next.success))],
       diagram: replyOf(r.diagram, next.success, params.reply),
-      changes: changesOf(ops),
+      changes: changesOf(r.diagram, ops),
       undo: Patch.invert(r.diagram)(r.model, ops),
       ref: refs.put({ type: r.diagram.name, model: encoded(r.diagram, next.success) })
     }
@@ -502,7 +508,7 @@ export const diff = (params: DiffParams): Effect.Effect<DiffResult, never, Requi
     }
     const [x, y] = [Diagram.salvage(a.diagram)(a.model).model, Diagram.salvage(b.diagram)(b.model).model]
     const patch = Patch.diff(a.diagram)(x, y)
-    const result = { problems: [...a.problems, ...b.problems], words: changesOf(patch), patch }
+    const result = { problems: [...a.problems, ...b.problems], words: changesOf(a.diagram, patch), patch }
     if (params.as !== "png") return result
     const sides = yield* Effect.forEach([x, y], (m) => Diagram.draw(a.diagram)(m), { concurrency: 1 })
     const out = yield* pngOf(sheet(sides.map((s) => s.scene)), undefined, undefined)

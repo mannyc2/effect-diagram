@@ -139,15 +139,20 @@ const paintClass = (w: Writer, property: "fill" | "stroke", value: string | unde
 }
 
 /** Attributes, the unset left out: numbers in the one format, strings escaped. */
-const attr = (o: Record<string, string | number | undefined>): string =>
-  Object.entries(o).map(([k, v]) => (v === undefined ? "" : ` ${k}="${typeof v === "number" ? num(v) : xml(v)}"`))
-    .join("")
+const attr = (o: Record<string, string | number | undefined>): string => {
+  let out = ""
+  for (const k in o) {
+    const v = o[k]
+    if (v !== undefined) out += ` ${k}="${typeof v === "number" ? num(v) : xml(v)}"`
+  }
+  return out
+}
 
 /** A mark's id, paint and transform; `fill` is its colour when its paint names none. */
 const attrs = (w: Writer, m: Scene.Mark, fill: string | undefined, faceOf: string): string => {
   const p = m.paint
   const [f, s] = [p?.fill ?? fill, p?.stroke === "none" ? undefined : p?.stroke]
-  const classes = [paintClass(w, "fill", f), paintClass(w, "stroke", s)].filter((c) => c !== "").join(" ")
+  const classes = `${paintClass(w, "fill", f)} ${paintClass(w, "stroke", s)}`.trim()
   const family = m._tag === "Text" && m.font.family !== faceOf ? m.font.family : undefined
   return ` id="${PREFIX}${idOf(m.id)}"` + attr({
     "data-mark": m.id,

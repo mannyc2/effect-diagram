@@ -15,7 +15,8 @@
  * the early calls (the quick probe's 7 after 2 warm), the baseline's 30 after 5 warm, and the warm rule (2,000 after
  * 200); hot = r5's prof/hot.ts (median of `runs` after `warm`, fresh inputs made before timing where r5 says so);
  * motion = s4's morph-bench.ts (research/spikes/s4-charts-morph) on flowchart morphs: the fixture re-formed and
- * edited, and graphs.json's 20-node graph re-formed (73 marks or so, the size of s4's chart morphs).
+ * edited, and graphs.json's 20-node graph re-formed (73 marks or so, the size of s4's chart morphs); and, once pie
+ * and xychart are exported, s4's first chart morph: xychart-docs #0's bars to a pie of the same rows at 768 px.
  */
 import * as fs from "node:fs"
 import * as path from "node:path"
@@ -621,11 +622,21 @@ const measures = {
     if (edited === flowchart) throw new Error("the flowchart fixture has no `Orders --> DB` line to edit")
     const random = fixture("graphs.json").random as ReadonlyArray<RandomGraph>
     const twenty = mermaidOf(random.find((g) => g.nodes === 20)!.diagram)
-    const cases = [
+    // s4's first chart morph: the corpus's first XY chart (12 months, bars and a line) to a pie of its bars.
+    const sales: string = (fixture("corpus.json") as Corpus).files["xychart-docs.json"]?.[0] ?? ""
+    const [months, values] = [/x-axis \[([^\]]*)\]/, /bar \[([^\]]*)\]/].map((re) =>
+      (re.exec(sales)?.[1] ?? "").split(",").map((s) => s.trim())
+    )
+    const slices = `pie title Sales Revenue\n${(months ?? []).map((m, i) => `  "${m}" : ${values?.[i]}`).join("\n")}`
+    const charts = ctx.has("./types/pie/mermaid") && ctx.has("./types/xychart/mermaid") && sales !== ""
+    const cases: ReadonlyArray<{ name: string; from: readonly [string, number]; to: readonly [string, number] }> = [
       { name: "flowchart fixture, wide to rail (1440 to 390 px)", from: [flowchart, 1440], to: [flowchart, 390] },
       { name: "flowchart fixture at 768 px, a queue put before DB", from: [flowchart, 768], to: [edited, 768] },
-      { name: "graphs.json's 20-node graph, wide to rail (1440 to 390 px)", from: [twenty, 1440], to: [twenty, 390] }
-    ] as const
+      { name: "graphs.json's 20-node graph, wide to rail (1440 to 390 px)", from: [twenty, 1440], to: [twenty, 390] },
+      ...(charts
+        ? [{ name: "xychart-docs #0's bars to their pie at 768 px", from: [sales, 768], to: [slices, 768] }] as const
+        : [])
+    ]
     const plan = spec.quick ? QUICK_MORPH : MORPH
     const rows = cases.map((c) => {
       const m = morph({ mermaid: c.from[0], width: c.from[1] }, { mermaid: c.to[0], width: c.to[1] })

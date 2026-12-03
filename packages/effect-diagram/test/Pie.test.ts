@@ -1,0 +1,187 @@
+import { describe, expect, it } from "@effect/vitest"
+import * as Data from "effect-diagram/Data"
+import * as Diagram from "effect-diagram/Diagram"
+import * as Mermaid from "effect-diagram/Mermaid"
+import * as Scene from "effect-diagram/Scene"
+import * as Testing from "effect-diagram/testing"
+import { Pie } from "effect-diagram/types/pie"
+import type { Model_ as Model } from "effect-diagram/types/pie"
+import { mermaid } from "effect-diagram/types/pie/mermaid"
+import * as Effect from "effect/Effect"
+import * as Result from "effect/Result"
+import docs from "./corpus/pie-docs.json" with { type: "json" }
+import real from "./corpus/pie-real.json" with { type: "json" }
+
+const read = (text: string) => {
+  const r = Mermaid.read([mermaid])(text)
+  if (Result.isFailure(r)) throw new Error(JSON.stringify(r.failure.reason))
+  return { model: r.success.model as Model, problems: r.success.problems }
+}
+const examples = [...docs, ...real].map((text, i) => ({ name: `pie #${i}`, text }))
+const models = examples.map((e) => read(e.text).model)
+const draw = (model: Model, width = 768) =>
+  Effect.runSync(Diagram.draw(Pie)(model, { width }).pipe(Effect.provide(Testing.fixedText())))
+const codes = (problems: ReadonlyArray<{ readonly code: string }>) => problems.map((p) => p.code)
+const mark = (scene: Scene.Scene, id: string) => {
+  const m = scene.marks.find((k) => k.id === id)
+  if (m === undefined) throw new Error(`no mark ${id}`)
+  return m
+}
+/** A slice's radius: the farthest point of its outline (control points aside) from the pie's centre. */
+const radius = (scene: Scene.Scene, id: string) => {
+  const m = mark(scene, id)
+  const c = scene.points["center"] ?? { x: 0, y: 0 }
+  const p = m._tag === "Path" ? m.outline.points : []
+  let r = 0
+  for (let i = 0; i + 1 < p.length; i += 6) r = Math.max(r, Math.hypot((p[i] ?? 0) - c.x, (p[i + 1] ?? 0) - c.y))
+  return r
+}
+
+describe("Pie", () => {
+  it.effect("passes every law, on its own models and the corpus's", () =>
+    Effect.gen(function*() {
+      for (const options of [{}, { models }]) {
+        const results = yield* Testing.laws(Pie, options)
+        expect(results.filter((r) => !r.ok).map((r) => `${r.law}: ${r.message}`)).toEqual([])
+      }
+    }).pipe(Effect.provide(Testing.fixedText())))
+
+  it.effect("the corpus law holds on Mermaid's two examples and the two real pies", () =>
+    Effect.gen(function*() {
+      expect(yield* Testing.corpus(mermaid, examples)).toEqual({ law: "corpus", ok: true, held: 4, total: 4 })
+    }))
+
+  it("reads the header, title, showData and slices; a repeated slice keeps its first value", () => {
+    const { model, problems } = read(
+      "pie showData title Pets adopted\n  \"Dogs\" : 386\n  \"Cats\" : 85.5\n  \"Dogs\" : 1"
+    )
+    expect(model).toEqual({
+      title: "Pets adopted",
+      showData: true,
+      slices: [{ label: "Dogs", value: 386 }, { label: "Cats", value: 85.5 }]
+    })
+    expect(codes(problems)).toEqual(["lossy"])
+    expect(read("pie\n  accTitle: Pets\n  accDescr: By kind\n  \"a\" : 1").model).toMatchObject({
+      title: "Pets",
+      description: "By kind"
+    })
+  })
+
+  it("holds a hole over 0.9 at 0.9 and says so; a negative hole is a whole pie, said too", () => {
+    const over = read("---\nconfig:\n  pie:\n    donutHole: 0.95\n---\npie\n  \"a\" : 1\n  \"b\" : 2")
+    expect(over.model.ring).toBe(0.9)
+    expect(codes(over.problems)).toEqual(["unsupported"])
+    const under = read("---\nconfig:\n  pie:\n    donutHole: -0.2\n---\npie\n  \"a\" : 1")
+    expect(under.model.ring).toBeUndefined()
+    expect(codes(under.problems)).toEqual(["unsupported"])
+  })
+
+  it("reports what the model cannot hold, and refuses a negative value", () => {
+    const { problems } = read(
+      "---\nconfig:\n  pie:\n    highlightSlice: a\n  themeVariables:\n    pie1: '#ff0000'\n---\npie\n  \"a\" : 1"
+    )
+    expect(problems.map((p) => [p.code, p.severity, p.message])).toEqual([[
+      "lossy",
+      "info",
+      "front matter config is not kept"
+    ]])
+    expect(Result.isFailure(Mermaid.read([mermaid])("pie\n  \"a\" : -1"))).toBe(true)
+  })
+
+  it("writes a ring, the shares' place and the legend's back as config", () => {
+    const model: Model = { ring: 0.5, labelAt: 0.6, legend: "bottom", slices: [{ label: "a \"b\"", value: 1 }] }
+    const { text } = Mermaid.write(mermaid)(model)
+    expect(text).toContain("donutHole: 0.5")
+    expect(read(text).model).toEqual(model)
+  })
+
+  it("checks a hole past 0.9 and a negative value at their places", () => {
+    expect(Diagram.problems(Pie)({ ring: 0.95, slices: [{ label: "a", value: 1 }] }).map((p) => p.at)).toEqual([
+      "/ring"
+    ])
+    const twice = Diagram.problems(Pie)({
+      slices: [{ label: "a", value: -1 }, { label: "b", value: 1 }, { label: "b", value: 2 }]
+    })
+    expect(twice.map((p) => [p.code, p.at])).toEqual([["wrong-value", "/slices/a/value"], [
+      "duplicate-id",
+      "/slices/2"
+    ]])
+  })
+
+  it("reads CSV by header", () => {
+    const ok = Data.csv(Pie)("label,value\nDogs,386\n\"Cats, indoor\",\"1,085\"\n")
+    expect(Result.isSuccess(ok) && ok.success).toEqual({
+      slices: [{ label: "Dogs", value: 386 }, { label: "Cats, indoor", value: 1085 }]
+    })
+  })
+
+  it("draws every input at 390, 768 and 1440 inside the room, with no overlap and nothing outside", () => {
+    for (const model of models) {
+      for (const width of [390, 768, 1440]) {
+        const { problems, scene } = draw(model, width)
+        expect(scene.width * scene.fit.scale).toBeLessThanOrEqual(width)
+        expect(Scene.lint(scene).filter((p) => p.code !== "small-target")).toEqual([])
+        expect(codes(problems)).not.toContain("scrolls")
+      }
+    }
+  })
+
+  it("moves the legend below when it does not fit beside, and says so", () => {
+    const model = models[1] as Model
+    const narrow = draw(model, 390)
+    expect(narrow.scene.fit.form).toBe("below")
+    expect(codes(narrow.problems)).toContain("form-changed")
+    expect(draw(model, 1440).scene.fit.form).toBe("beside")
+  })
+
+  it("puts a share that does not fit its slice in the legend, and says so", () => {
+    const { problems, scene } = draw({ slices: [{ label: "big", value: 99 }, { label: "tiny", value: 1 }] })
+    expect(codes(problems)).toEqual(["moved-label"])
+    expect(scene.marks.some((m) => m.id === "slices/tiny.legend-share")).toBe(true)
+    expect(scene.marks.some((m) => m.id === "slices/tiny.share")).toBe(false)
+  })
+
+  it("labels a pie past eight slices at its slices, with leaders, and draws no legend", () => {
+    const slices = Array.from({ length: 10 }, (_, i) => ({ label: `part ${i}`, value: 10 - i }))
+    for (const width of [390, 1440]) {
+      const { problems, scene } = draw({ slices }, width)
+      expect(problems).toEqual([])
+      for (const s of slices) {
+        expect(mark(scene, `slices/${s.label}.leader`).role).toBe("decoration")
+        expect(mark(scene, `slices/${s.label}.name`)._tag).toBe("Text")
+      }
+      expect(scene.marks.filter((m) => m.role === "legend")).toEqual([])
+    }
+  })
+
+  it("sizes the pie and a slice with Size rules, pulls a slice with Nudge, and sets gaps with Gap", () => {
+    const slices = [{ label: "a", value: 3 }, { label: "b", value: 2 }]
+    const plain = draw({ slices }).scene
+    const rules = (...r: NonNullable<NonNullable<Model["layout"]>["rules"]>) => draw({ slices, layout: { rules: r } })
+    const sized = rules({ _tag: "Size", targets: ["pie"], width: 160 }).scene
+    expect(2 * radius(sized, "slices/a")).toBeCloseTo(160, 6)
+    expect(2 * radius(plain, "slices/a")).not.toBeCloseTo(160, 0)
+    const grown = rules({ _tag: "Size", targets: ["pie"], width: 160 }, { _tag: "Size", targets: ["b"], width: 200 })
+    expect(2 * radius(grown.scene, "slices/b")).toBeCloseTo(200, 6)
+    // A pie's wedge starts at its tip: pulled 1 em (14 px) from the centre along its bisector.
+    const pulled = rules({ _tag: "Nudge", targets: ["a"], dx: 1 }).scene
+    const tip = mark(pulled, "slices/a")
+    const c = pulled.points["center"] ?? { x: 0, y: 0 }
+    const p = tip._tag === "Path" ? tip.outline.points : []
+    expect(Math.hypot((p[0] ?? 0) - c.x, (p[1] ?? 0) - c.y)).toBeCloseTo(14, 6)
+    const gapped = rules({ _tag: "Gap", from: "pie", to: "legend", axis: "x", min: 80 }).scene
+    expect(Scene.bounds([mark(gapped, "slices/a.swatch")]).x - Scene.bounds([mark(plain, "slices/a.swatch")]).x)
+      .toBeCloseTo(80 - 32, 0)
+  })
+
+  it("reports a rule it does not honour, and an engine it does not have", () => {
+    const { problems } = draw({
+      slices: [{ label: "a", value: 1 }],
+      layout: { engine: "layered", rules: [{ _tag: "Pin", part: "slices/a", x: 0, y: 0 }] }
+    })
+    expect(problems.map((p) => [p.code, p.at])).toEqual([
+      ["unknown-engine", "/layout/engine"],
+      ["unhonored", "/layout/rules/0"]
+    ])
+  })
+})

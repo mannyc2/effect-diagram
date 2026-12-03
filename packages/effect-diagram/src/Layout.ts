@@ -207,6 +207,8 @@ export const layered: Engine = Compose.layered
 export const tree: Engine = Compose.tree
 /** Rows and columns, with wire sides (today's Architecture placer, ported): honours Pin (to a cell), Order, Align, Port, Group, Size, Nudge. */
 export const grid: Engine = Compose.grid
+/** Rings around a centre: honours Order, Rank, Group, Size, Nudge. */
+export const radial: Engine = Compose.radial
 /** The phone rail: one column of stops with branches as indented runs. Honours Order, Nudge. */
 export const rail: Engine = Compose.rail
 /** Pinned parts where they are pinned, the rest in a grid after them. Honours Pin, Size, Nudge. */

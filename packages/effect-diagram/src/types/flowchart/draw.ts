@@ -42,7 +42,8 @@ const describe = (model: Flowchart): string => {
   return `${head} of ${counts}${first === "" ? "" : `, starting: ${first}`}.`
 }
 
-export const drawing: Diagram.Drawing<Flowchart> = (model, context) => {
+/** The drawing under a type's name: flowchart's, and swimlane's, whose model is a flowchart's. */
+export const drawingOf = (type: string): Diagram.Drawing<Flowchart> => (model, context) => {
   const problems: Array<Problem.Problem> = []
   const groupIds = new Set((model.groups ?? []).map((g) => g.id))
   const nodeIds = new Set(model.nodes.map((n) => n.id))
@@ -86,7 +87,7 @@ export const drawing: Diagram.Drawing<Flowchart> = (model, context) => {
   })
   const group = (g: string | undefined) => (g !== undefined && groupIds.has(g) ? `groups/${g}` : undefined)
   const spec: Kit.Spec = {
-    type: "flowchart",
+    type,
     title: model.title,
     description: model.description ?? describe(model),
     nodes: model.nodes.map((n) => ({
@@ -115,6 +116,8 @@ export const drawing: Diagram.Drawing<Flowchart> = (model, context) => {
         : { ...scene, fit: { ...scene.fit, problems: [...problems, ...scene.fit.problems] } }
   )
 }
+
+export const drawing: Diagram.Drawing<Flowchart> = /*#__PURE__*/ drawingOf("flowchart")
 
 export const forms: ReadonlyArray<Fit.Form<Flowchart>> = [
   { name: "wide", settings: () => ({ direction: "LR", edgeLabels: "inline" }) },

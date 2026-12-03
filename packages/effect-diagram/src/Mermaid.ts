@@ -220,7 +220,9 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>, grammar: Grammar.Gram
     // A grammar that returns `layout:` or `look:` itself writes the rest its lines do not carry.
     const front: Record<string, unknown> = { ...grammar.writeFront?.(model) }
     for (const k of ["layout", "look"]) if (own[k] !== undefined && !(k in front)) front[k] = own[k]
-    const yaml = Object.keys(front).length === 0 ? Result.succeed("") : Yaml.stringify(front)
+    // A key the grammar writes as undefined is one its lines carry: neither it nor the model's own is written.
+    const shown = Object.fromEntries(Object.entries(front).filter(([, v]) => v !== undefined))
+    const yaml = Object.keys(shown).length === 0 ? Result.succeed("") : Yaml.stringify(shown)
     const problems = [...body.problems]
     if (Result.isFailure(yaml)) {
       problems.push(problem("unsupported", `the front matter does not write: ${yaml.failure.message}`))

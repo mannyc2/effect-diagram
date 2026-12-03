@@ -1,0 +1,6 @@
+{
+  // The bins: the platform code (Bun), run by bun from their TypeScript.
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": { "types": ["bun"], "resolveJsonModule": true },
+  "include": ["."]
+}

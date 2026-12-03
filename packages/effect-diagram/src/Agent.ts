@@ -271,7 +271,7 @@ interface Read {
 }
 
 /** A line-form header: a type's name, then nothing, a quoted title or `key=value` fields. */
-const HEADER = /^\s*([\w-]+)(?:\s*$|\s+(?:"|[A-Za-z_$][\w$-]*=))/
+const HEADER = /^([\w-]+)(?:\s*$|\s+(?:"|[A-Za-z_$][\w$-]*=))/
 
 /** A request's diagram, or the problems that kept it from being read. */
 const read = (input: Input): Effect.Effect<Read | ReadonlyArray<Problem.Problem>, never, Refs> =>
@@ -286,7 +286,7 @@ const read = (input: Input): Effect.Effect<Read | ReadonlyArray<Problem.Problem>
       const diagram = named(given.type)
       return diagram === undefined ? [unknown(given.type)] : { diagram, model: given.model, problems: [] }
     }
-    const lines = named(HEADER.exec(input)?.[1] ?? "")
+    const lines = named(HEADER.exec(input.trimStart().split(/\r?\n/, 1)[0] ?? "")?.[1] ?? "")
     const asLines = lines === undefined ? undefined : Lines.read(lines.catalog, lines.name)(input)
     if (lines !== undefined && asLines !== undefined && Result.isSuccess(asLines)) {
       return { diagram: lines, model: asLines.success, problems: [] }
@@ -602,9 +602,11 @@ export interface McpOptions {
 
 /** An answer with a PNG as an image the model can look at, and the rest as JSON text (through its JSON codec). */
 const pictured = <A extends { readonly png?: Uint8Array | undefined }>(schema: Schema.Codec<A, unknown>) => {
-  const text = Schema.encodeSync(Schema.fromJsonString(Schema.toCodecJson(schema)))
+  const encode = Schema.encodeSync(Schema.toCodecJson(schema))
   return (result: A) => {
-    const rest = { type: "text" as const, text: text({ ...result, png: undefined }) }
+    const encoded = encode(result)
+    const shown = Keys.isRec(encoded) ? Object.entries(encoded).filter(([k]) => k !== "png") : []
+    const rest = { type: "text" as const, text: json(Object.fromEntries(shown)) }
     return result.png === undefined
       ? [rest]
       : [{ type: "image" as const, data: result.png, mimeType: "image/png" }, rest]

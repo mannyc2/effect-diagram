@@ -37,14 +37,16 @@ const source = (slot: Slot): string => {
 interface Compiled {
   readonly regex: RegExp
   readonly names: ReadonlyArray<readonly [string, Slot]>
+  /** The ASCII the pattern starts with, before any slot or space: a line that cannot start so is no match. */
+  readonly lead: string
 }
 
-const compiled = /*#__PURE__*/ new WeakMap<object, Map<string, Compiled>>()
+const compiled = /*#__PURE__*/ new WeakMap<object, Array<Compiled>>()
 
 /** A space between two words (or slots) needs one there; elsewhere it is optional. */
-const compile = <M>(pattern: Grammar.Pattern<M>, flags: string, semi: boolean): Compiled => {
-  const key = flags + semi
-  const known = compiled.get(pattern)?.get(key)
+const compile = <M>(pattern: Grammar.Pattern<M>, ignoreCase: boolean, semi: boolean): Compiled => {
+  const key = (ignoreCase ? 2 : 0) + (semi ? 1 : 0)
+  const known = compiled.get(pattern)?.[key]
   if (known !== undefined) return known
   const names: Array<readonly [string, Slot]> = []
   const parts = pattern.pattern.split(/(\{[A-Za-z_$][\w$]*(?::[A-Za-z]+)?\})/)
@@ -62,15 +64,22 @@ const compile = <M>(pattern: Grammar.Pattern<M>, flags: string, semi: boolean): 
     names.push([name, slot])
     return source(slot)
   }).join("")
-  const out = { regex: new RegExp(`^\\s*${body}\\s*${semi ? ";?\\s*" : ""}$`, flags), names }
-  compiled.set(pattern, (compiled.get(pattern) ?? new Map()).set(key, out))
+  const lead = /^[!-~]*/.exec(parts[0]?.trimStart() ?? "")?.[0] ?? ""
+  const out = { regex: new RegExp(`^\\s*${body}\\s*${semi ? ";?\\s*" : ""}$`, ignoreCase ? "sui" : "su"), names, lead }
+  compiled.set(pattern, Object.assign(compiled.get(pattern) ?? [], { [key]: out }))
   return out
+}
+
+/** Whether a line may start with a lead: ignoring case, a head past ASCII is left to the expression (`K` is `k`). */
+const leads = (line: string, lead: string, ignoreCase: boolean): boolean => {
+  const head = line.trimStart().slice(0, lead.length)
+  return head === lead || (ignoreCase && (/[^\0-\x7f]/.test(head) || head.toLowerCase() === lead.toLowerCase()))
 }
 
 /** The values a line gives a pattern, or undefined; a line may end in `;` unless the grammar cuts its own lines. */
 export const match = <M>(pattern: Grammar.Pattern<M>, line: string, ignoreCase = false, semi = true) => {
-  const { regex, names } = compile(pattern, ignoreCase ? "sui" : "su", semi)
-  const m = regex.exec(line)
+  const { regex, names, lead } = compile(pattern, ignoreCase, semi)
+  const m = leads(line, lead, ignoreCase) ? regex.exec(line) : null
   if (m === null) return undefined
   const out: Record<string, unknown> = {}
   names.forEach(([name, slot], i) => {
@@ -92,6 +101,7 @@ export const format = <M>(pattern: Grammar.Pattern<M>, values: Grammar.Values): 
 
 /** A quote or a `{` left open: braces count outside quotes, and a `%%` comment not at all. */
 const open = (s: string): boolean => {
+  if (!s.includes("\"") && !s.includes("{")) return false
   let quotes = 0
   let braces = 0
   for (const c of s.replace(/%%.*$/, "")) {
@@ -108,7 +118,7 @@ export const lines = (text: string): Array<Grammar.Line> => {
   for (let i = 0; i < raw.length; i++) {
     const start = i
     let t = raw[i] ?? ""
-    while (!t.trimStart().startsWith("%%") && open(t) && i + 1 < raw.length && i - start < 50) t += "\n" + raw[++i]
+    while (open(t) && !t.trimStart().startsWith("%%") && i + 1 < raw.length && i - start < 50) t += "\n" + raw[++i]
     out.push({ line: start + 1, text: t, endLine: i + 1 })
   }
   return out
@@ -169,11 +179,12 @@ export const read = <M>(grammar: Grammar.Grammar<M>) => (text: string) => {
       syntax(`line ${l.line}: ${e instanceof Error ? e.message : String(e)}`)
     }
     // Each top-level array's new elements get this line's span (an array that shrank drops the spans past its end).
-    for (const [k, v] of Object.entries(model ?? {})) {
+    for (const k of Object.keys(model ?? {})) {
+      const v: unknown = (model as Record<string, unknown>)[k]
       if (!Array.isArray(v)) continue
-      const list = (spans.get(k) ?? []).slice(0, v.length)
+      const list = spans.get(k) ?? spans.set(k, []).get(k) ?? []
+      list.length = Math.min(list.length, v.length)
       for (let i = list.length; i < v.length; i++) list[i] = span
-      spans.set(k, list)
     }
   }
   for (let top = open.at(-1); top !== undefined; top = open.at(-1)) {

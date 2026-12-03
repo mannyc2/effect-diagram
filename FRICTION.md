@@ -1446,3 +1446,24 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
 - Smaller changes tried: the reduced transition without the timeline (69,724 -> 67,595 B, 16131e3f).
 - Decision for the lead: raise the row to the page as built, or hold it and win the difference back in the
   flowchart's drawing (the core speed lane) and in step 12. Raised here so `ready` passes; it is the lead's call.
+
+## 2026-12-02: ab, drag step p95 a line against today's, 1 -> 2.35 (accepted; the lead's call)
+
+- Step and commit: 10, 6ec5d700 and 2c2a7729 (the step made faster); the row in the commit that adds this entry
+- Measurement: `bun bench/ab.ts --rounds 5 --only drag --out <dir>`, new over today: 2.115 at 905e46a3 (load
+  8.8-21.9; B 0.0077 against A 0.0036 ms), 1.907 at 905e46a3 (load 8.5-12.2; 0.0051 against 0.0027), 1.894 at
+  b23a6882 (load 5.1-21.0; 0.0089 against 0.0047). Of the other five drag pairs four are under 1, and a line's frame,
+  accepted at 150 by the design lane, is 5.4 to 7.0. The absolute row holds: `drag.step` 0.05 ms, a line's step 0.0046 ms at
+  100 nodes and 0.0230 at 500 (`bench/budgets.json` `drag.step10`).
+- Cause: the algebra's step is O(states) by design (internal/drag.ts `step`: the glide of every landed target, the
+  match over every state, adopting the targets that no longer change it), 100 states on the yardstick's line drag;
+  today's line drag does almost nothing a move. On the probe's own walk (`bun $S/probewalk.ts`, 30 drags of 40
+  moves with renders landing between) a step was glide 0.96, match 2.0, adopt 0.71 µs at p50 before the changes
+  below; the match is 1.5 µs after them (`bun $S/stepcost.ts`).
+- Smaller changes tried: the 8 nearest adopted in one pass, no sort of every state (6ec5d700); a square root for
+  Math.hypot (10 ns a call), a closest's states read straight and its winner by a plain loop (2c2a7729). The ratio
+  went 5.801 (2004f3a8, load about 10) -> 2.163 (6ec5d700, load 5.2-6.6) -> 1.894-2.115.
+- Win it back: the glide passes over every state each move; a list of the targets still gliding would make it
+  O(gliding). Adopting decides the match again per candidate (internal/drag.ts `adopt`), up to 8 times a step.
+- Decision for the lead: accept the ratio (the higher of the runs plus 10%, rounded up to 0.05: 2.35), as the frame's
+  pair was, or ask for the two changes above.

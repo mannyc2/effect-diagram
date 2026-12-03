@@ -1043,6 +1043,16 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   keeps it); 8 scenes are kept, not 32 (`StartOptions.keep`). Fit and engines/layered.ts are unchanged: with paint
   and the check yielding, the longest slices left at 500 nodes are Fit's last attempt (about 10 ms) and the check
   (up to 8.7 ms), by `bun $S/slices.ts`.
+- The targets at 100 and 500 nodes (budgets.json `drag.step10` has every figure and command): the first feedback,
+  the step and the frames inside their rows at both sizes, and no frame draws. While every state of a line's end
+  renders, the longest wait for a frame is 5.18 ms at 100 nodes and 11.68 at 500 (17.87 in a sitting at load 7.3);
+  one drag holds 3,150 and 11,731 kB. The 8 states whose rendered targets are nearest are drawn after 82 of 99
+  renders at 100 nodes (134.6 ms of render work, against 100) and 410 of 499 at 500, since the engine draws nearest
+  by guess and a reflowed chain's guesses are poor; any 8 within 8 px of the 8th nearest, which the pointer cannot
+  tell apart, after 16 renders at both sizes (25.5 and 109.9 ms). The heap row (2,120 kB per 100 drags) reads
+  2,030 to 2,208 over eight runs, over it in the four at load 10 and above. Not taken apart; a likely cause,
+  unchecked: which state each drop lands on depends on how many renders land between the moves, and the kernel's
+  slices are timed.
 - A pointer step is O(states) by design (the glide, the match, adopting landed targets). It reads each gap once, by
   a square root (Math.hypot cost 10 ns a call); a closest reads its states straight and its winner by a plain loop;
   adopting sorts nothing (the 8 nearest in one pass). On the yardstick's line drag the match fell from 3.4 to 1.5 µs

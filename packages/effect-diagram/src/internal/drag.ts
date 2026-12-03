@@ -166,9 +166,24 @@ const inBox = (b: Box, p: Point) => p.x >= b.x && p.x <= b.x + b.width && p.y >=
 const boxOf = (m: Mark | undefined): Box | undefined => (m === undefined ? undefined : Scenes.bounds([m]))
 
 /** The part's main mark: the one whose id is the part's key. */
+/** A part's main mark: the mark named as the part, else its first node mark (a commit's dot). */
 export const mainMark = (scene: Scene.Scene, part: string): Mark | undefined => {
-  for (const m of scene.marks) if (m.id === part) return m
-  return undefined
+  let node: Mark | undefined
+  for (const m of scene.marks) {
+    if (m.id === part) return m
+    if (node === undefined && m.part === part && m.role === "node") node = m
+  }
+  return node
+}
+
+/** Every part's main mark, in one pass and in the scene's order. */
+export const mainMarks = (scene: Scene.Scene): Map<string, Mark> => {
+  const out = new Map<string, Mark>()
+  for (const m of scene.marks) {
+    if (m.part === undefined) continue
+    if (m.id === m.part || (m.role === "node" && !out.has(m.part))) out.set(m.part, m)
+  }
+  return out
 }
 
 /** Where the grabbed point sits in a scene. */
@@ -184,9 +199,10 @@ export const grabIn = (scene: Scene.Scene, part: string, grab: Grab): Point | un
   return { x: b.x + grab.u * b.width, y: b.y + grab.v * b.height }
 }
 
-export const grabOf = (scene: Scene.Scene, part: string, at: Point): Grab => {
+/** Where a press fell on a part: a line's end, when the part has ends (`ends`) and is drawn as a line; else its box. */
+export const grabOf = (scene: Scene.Scene, part: string, at: Point, ends = true): Grab => {
   const m = mainMark(scene, part)
-  if (m?._tag === "Path") {
+  if (m?._tag === "Path" && ends) {
     const p = m.outline.points
     const from = { x: p[0] ?? 0, y: p[1] ?? 0 }
     const to = { x: p[p.length - 2] ?? 0, y: p[p.length - 1] ?? 0 }
@@ -528,7 +544,8 @@ const evaluate = <M>(m: Memory<M>, s: Node<M>, path: string, p: Point, commit: b
       if (commit && q !== v.params) {
         v.params = q
         v.choice = s.state(q)
-        v.wanted = q
+        // The first render, at the start's numbers, calibrates the guess; it is not displaced by a newer solution.
+        if (v.scene !== undefined || v.wanted === undefined) v.wanted = q
       }
       const at = predict(v, q) ?? v.grab ?? v.anchor?.grab
       const gap = at === undefined ? Infinity : hyp(at, p)

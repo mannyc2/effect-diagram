@@ -33,13 +33,17 @@ const expectAll = (results: ReadonlyArray<Testing.LawResult>, laws: ReadonlyArra
 const always = ["reach", "still", "small", "order", "escape"]
 
 describe("the feel laws, by the drag fuzzer", () => {
-  it.effect("hold for the generated drags of a flowchart: ranks, groups in groups, the rail", () =>
-    Effect.gen(function*() {
-      const rail = { ...nested(14), layout: { engine: "rail" } } as Model
-      const grid = { ...branching(12), layout: { engine: "grid" } } as Model
-      const models = [branching(14), nested(14), rail, grid].map((m) => m as Model)
-      expectAll(yield* Testing.dragFeel(Flowchart, { models, runs: 48 }), always)
-    }).pipe(Effect.provide(Testing.fixedText())), 240_000)
+  it.effect(
+    "hold for the generated drags of a flowchart: ranks, groups in groups, the rail",
+    () =>
+      Effect.gen(function*() {
+        const rail = { ...nested(14), layout: { engine: "rail" } } as Model
+        const grid = { ...branching(12), layout: { engine: "grid" } } as Model
+        const models = [branching(14), nested(14), rail, grid].map((m) => m as Model)
+        expectAll(yield* Testing.dragFeel(Flowchart, { models, runs: 48 }), always)
+      }).pipe(Effect.provide(Testing.fixedText())),
+    240_000
+  )
 
   it.effect("follow: a free move keeps the grabbed point under the pointer", () =>
     Effect.gen(function*() {
@@ -58,7 +62,19 @@ describe("the feel laws, by the drag fuzzer", () => {
       expectAll(results, ["reach", "still", "blend"])
     }).pipe(Effect.provide(Testing.fixedText())), 120_000)
 
-  const types = { EventModeling, Gantt, GitGraph, Ishikawa, Journey, Kanban, Mindmap, Sequence, Timeline, Treemap, TreeView }
+  const types = {
+    EventModeling,
+    Gantt,
+    GitGraph,
+    Ishikawa,
+    Journey,
+    Kanban,
+    Mindmap,
+    Sequence,
+    Timeline,
+    Treemap,
+    TreeView
+  }
   for (const [name, type] of Object.entries(types)) {
     it.effect(`hold for ${name}'s generated drags, on its example and generated models`, () =>
       Effect.gen(function*() {

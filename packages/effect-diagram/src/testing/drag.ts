@@ -9,6 +9,7 @@ import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as Diagram from "../Diagram.ts"
 import type * as Drag from "../Drag.ts"
 import * as Core from "../internal/drag.ts"
+import * as Gen from "../internal/dragGen.ts"
 import * as Engine from "../internal/dragStart.ts"
 import * as Part from "../Part.ts"
 import type * as Scene from "../Scene.ts"
@@ -354,15 +355,13 @@ export const feel = <M>(
       const model = models[n % models.length]
       if (model === undefined) continue
       const scene = (yield* Diagram.draw(diagram)(model, { width: options?.width })).scene
-      const parts = scene.marks.filter((mk) =>
-        mk.part !== undefined && mk.id === mk.part && (mk.role === "node" || mk.role === "edge" || mk.role === "group")
-      )
-      const key = parts[Math.floor(rng() * parts.length)]?.part
+      const parts = [...Core.mainMarks(scene).keys()]
+      const key = parts[Math.floor(rng() * parts.length)]
       const at = key === undefined
         ? undefined
         : Core.grabIn(scene, key, { u: 0.2 + rng() * 0.6, v: 0.2 + rng() * 0.6, end: rng() < 0.5 ? "from" : "to" })
       if (key === undefined || at === undefined) continue
-      const grab = Core.grabOf(scene, key, at)
+      const grab = Core.grabOf(scene, key, at, Gen.hasEnds(diagram.catalog, key.slice(0, key.indexOf("/"))))
       const root = Engine.specFor(diagram, { drag: options?.drag }, grab)(model, scene, key)
       const draw = (next: M) =>
         Effect.map(Diagram.draw(diagram)(next, { width: scene.fit.given, previous: scene }), (d) => d.scene)

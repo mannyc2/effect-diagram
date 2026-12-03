@@ -35,6 +35,11 @@
       "types": "./dist/Data.d.ts",
       "default": "./dist/Data.js"
     },
+    "./Board": {
+      "@effect-diagram/source": "./src/Board.ts",
+      "types": "./dist/Board.d.ts",
+      "default": "./dist/Board.js"
+    },
     "./Diagram": {
       "@effect-diagram/source": "./src/Diagram.ts",
       "types": "./dist/Diagram.d.ts",

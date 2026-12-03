@@ -414,7 +414,7 @@ const contextOf = (
   if (own === undefined || i === undefined) return undefined
   // One pass over the scene: each part's main mark box.
   const boxes = new Map<string, Box>()
-  for (const m of scene.marks) if (m.part !== undefined && m.id === m.part) boxes.set(m.part, Scenes.bounds([m]))
+  for (const [p, m] of Core.mainMarks(scene)) boxes.set(p, Scenes.bounds([m]))
   const e = own.elements[i]
   const element: Rec = Keys.isRec(e) ? e : {}
   const parentRef = catalog.refs.find((r) => r.from === part.collection && r.parent && r.at.length === 1)?.at[0]
@@ -477,6 +477,10 @@ export const generate = <M>(
     all: Core.make(all)
   }
 }
+
+/** Whether a collection's parts have ends a drag can move (a line's `from` and `to`). */
+export const hasEnds = (catalog: Part.Catalog, collection: string): boolean =>
+  catalog.refs.some((r) => r.from === collection && r.end !== undefined)
 
 /** The plain check a Schema-free drawable has: the patch applies. */
 export const applies = <M>(diagram: Draggable<M>): Core.Check<M> => (model, patch) => {

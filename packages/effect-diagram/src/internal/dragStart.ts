@@ -58,7 +58,7 @@ export const start = <M>(
 ): Effect.Effect<Started<M>, never, Scope.Scope | Text.TextMetrics> =>
   Effect.gen(function*() {
     const key = Part.key(part)
-    const grab = Core.grabOf(scene, key, at)
+    const grab = Core.grabOf(scene, key, at, Gen.hasEnds(diagram.catalog, part.collection))
     const respec = specFor(diagram, options, grab)
     const check = checkOf(diagram)
     const root = respec(model, scene, key)

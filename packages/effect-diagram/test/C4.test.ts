@@ -1,0 +1,163 @@
+import { describe, expect, it } from "@effect/vitest"
+import * as Diagram from "effect-diagram/Diagram"
+import * as Mermaid from "effect-diagram/Mermaid"
+import * as Scene from "effect-diagram/Scene"
+import * as Testing from "effect-diagram/testing"
+import { C4Diagram, Model as C4Model } from "effect-diagram/types/c4"
+import type { Model_ as Model } from "effect-diagram/types/c4"
+import { mermaid } from "effect-diagram/types/c4/mermaid"
+import * as Effect from "effect/Effect"
+import * as Result from "effect/Result"
+import * as Schema from "effect/Schema"
+import docs from "./corpus/c4-docs.json" with { type: "json" }
+
+const isModel = Schema.is(C4Model)
+const read = (text: string): Model => {
+  const r = Mermaid.read([mermaid])(text)
+  if (Result.isFailure(r)) throw new Error(JSON.stringify(r.failure.reason))
+  if (!isModel(r.success.model)) throw new Error("reads to a model the type refuses")
+  return r.success.model
+}
+const draw = (model: Model, width = 1440, layout: Model["layout"] = undefined) =>
+  Effect.runSync(
+    Diagram.draw(C4Diagram)({ ...model, ...(layout && { layout }) }, { width }).pipe(
+      Effect.provide(Testing.fixedText())
+    )
+  )
+const centre = (scene: Scene.Scene, id: string) => {
+  const b = Scene.bounds(scene.marks.filter((m) => m.id === id))
+  return [b.x + b.width / 2, b.y + b.height / 2] as const
+}
+
+const SAMPLE = `C4Container
+  title Sample
+  UpdateLayoutConfig($c4ShapeInRow="2", $c4BoundaryInRow="1")
+  Person(user, "User", "Holds an account", $tags="v1")
+  System_Boundary(sys, "System") {
+    Container(web, "Web", "React", "The site")
+    ContainerDb(db, "Store", "Postgres")
+    Deployment_Node(node, "Node", "Ubuntu")
+    {
+      Component_Ext(c, "Cache")
+    }
+  }
+  SystemQueue_Ext(q, Queue)
+  Rel(user, web, "Uses", "HTTPS")
+  BiRel(web, db, "Reads")
+  Rel_Back(q, web, "Feeds")
+  RelIndex(1, web, q, "Calls", $tags="x")
+  Rel(user, web, "Visits")
+  UpdateElementStyle(user, $bgColor="grey")
+  UpdateRelStyle(user, web, $lineColor="red", $offsetX="5")`
+
+describe("C4Diagram", () => {
+  it.effect("passes every law", () =>
+    Effect.gen(function*() {
+      const results = yield* Testing.laws(C4Diagram)
+      expect(results.filter((r) => !r.ok).map((r) => `${r.law}: ${r.message}`)).toEqual([])
+    }).pipe(Effect.provide(Testing.fixedText())))
+
+  it.effect("the corpus law holds on Mermaid's 6 examples", () =>
+    Effect.gen(function*() {
+      const result = yield* Testing.corpus(mermaid, docs.map((text, i) => ({ name: `c4 #${i}`, text })))
+      expect(result).toEqual({ law: "corpus", ok: true, held: 6, total: 6 })
+    }))
+
+  it("reads elements, boundaries, relations by their keywords and places, styles and the rows", () => {
+    const r = Mermaid.read([mermaid])(SAMPLE)
+    if (Result.isFailure(r)) throw new Error("does not read")
+    const m = read(SAMPLE)
+    expect([m.level, m.title, m.elementsInRow, m.boundariesInRow]).toEqual(["container", "Sample", 2, 1])
+    expect(m.elements).toEqual([
+      { id: "user", label: "User", kind: "person", description: "Holds an account", tags: "v1" },
+      { id: "web", label: "Web", kind: "container", technology: "React", description: "The site", boundary: "sys" },
+      { id: "db", label: "Store", kind: "container", variant: "database", technology: "Postgres", boundary: "sys" },
+      { id: "c", label: "Cache", kind: "component", external: true, boundary: "node" },
+      { id: "q", label: "Queue", kind: "system", variant: "queue", external: true }
+    ])
+    expect(m.boundaries).toEqual([
+      { id: "sys", label: "System", kind: "system" },
+      { id: "node", label: "Node", kind: "node", technology: "Ubuntu", boundary: "sys" }
+    ])
+    // The second `Rel(user, web, ...)` changes the first: its words, its technology kept.
+    expect(m.relations).toEqual([
+      { from: "user", to: "web", label: "Visits", technology: "HTTPS" },
+      { from: "web", to: "db", label: "Reads", way: "both" },
+      { from: "q", to: "web", label: "Feeds", way: "back" },
+      { from: "web", to: "q", label: "Calls" }
+    ])
+    expect(m.look?.rules).toEqual([
+      { when: { ids: ["elements/user"] }, set: { fill: "grey" } },
+      { when: { ids: ["relations/user->web"] }, set: { stroke: "red" } }
+    ])
+    // What the model has no room for is said, not dropped silently.
+    expect(r.success.problems.map((p) => [p.code, p.message])).toEqual([
+      ["lossy", "RelIndex's tags \"x\" is not kept"],
+      ["lossy", "UpdateRelStyle's offsetX \"5\" is not kept"]
+    ])
+    const refused = [
+      "C4Context\n  Person()",
+      "C4Context\n  Persons(a, \"A\")",
+      "C4Context\n  System_Boundary(b, \"B\")",
+      "C4Context\n  Boundary(b, \"B\") {\n    Person(a, \"A\")"
+    ]
+    expect(refused.filter((text) => Result.isSuccess(Mermaid.read([mermaid])(text)))).toEqual([])
+  })
+
+  it("puts each frame's elements in rows, then its boundaries, and says what does not fit", () => {
+    // #2: the boundary's four to a row, its fifth under its first; the boundary under the top's row of three.
+    const { scene } = draw(read(docs[2] ?? ""))
+    const [email, customer, spa, web, db, api] = [
+      "email_system",
+      "customer",
+      "spa",
+      "web_app",
+      "database",
+      "backend_api"
+    ]
+      .map((id) => centre(scene, `elements/${id}`))
+    expect(customer?.[1]).toBeCloseTo(email?.[1] ?? NaN)
+    expect(spa?.[1]).toBeGreaterThan(customer?.[1] ?? NaN)
+    expect(web?.[1]).toBeCloseTo(spa?.[1] ?? NaN)
+    expect(db?.[1]).toBeCloseTo(spa?.[1] ?? NaN)
+    expect(api?.[0]).toBeCloseTo(spa?.[0] ?? NaN)
+    expect(api?.[1]).toBeGreaterThan(spa?.[1] ?? NaN)
+    const found = [390, 768, 1440].flatMap((width) =>
+      docs.flatMap((text, k) =>
+        draw(read(text), width).problems.filter((p) => !["form-changed", "moved-label"].includes(p.code))
+          .map((p) => `#${k}@${width} ${p.code}`)
+      )
+    )
+    expect(found).toEqual([])
+  })
+
+  it("draws with each of its engines", () => {
+    const model = read(docs[2] ?? "")
+    const found = ["manual", "layered", "grid"].map((engine) => {
+      const { problems, scene } = draw(model, 1440, { engine })
+      const drawn = scene.marks.filter((m) => m.role === "node" && m.id.startsWith("elements/")).length
+      return [engine, drawn, problems.filter((p) => p.severity !== "info").map((p) => p.code)]
+    })
+    expect(found).toEqual([["manual", 8, []], ["layered", 8, []], ["grid", 8, []]])
+  })
+
+  it("writes what it reads", () => {
+    const m = read(SAMPLE)
+    const written = Mermaid.write(mermaid)(m)
+    expect(written.problems).toEqual([])
+    expect(read(written.text)).toEqual(m)
+    const odd: Model = {
+      boundariesInRow: 3,
+      elements: [
+        { id: "a.b", label: "say \"hi\"\nthere", kind: "person", technology: "Java", external: true },
+        { id: "x", kind: "component", variant: "queue", link: "https://example.com", boundary: "n" }
+      ],
+      boundaries: [
+        { id: "n", kind: "node-left", technology: "K8s", description: "A cluster" },
+        { id: "e", kind: "enterprise", label: "Empty", description: "d" }
+      ],
+      relations: [{ from: "x", to: "a.b", way: "left", description: "why" }]
+    }
+    expect(read(Mermaid.write(mermaid)(odd).text)).toEqual(odd)
+  })
+})

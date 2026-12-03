@@ -1,0 +1,126 @@
+import { describe, expect, it } from "@effect/vitest"
+import * as Diagram from "effect-diagram/Diagram"
+import * as Mermaid from "effect-diagram/Mermaid"
+import * as Testing from "effect-diagram/testing"
+import { Model as RequirementModel, RequirementDiagram } from "effect-diagram/types/requirement"
+import type { Model_ as Model } from "effect-diagram/types/requirement"
+import { mermaid } from "effect-diagram/types/requirement/mermaid"
+import * as Effect from "effect/Effect"
+import * as Result from "effect/Result"
+import * as Schema from "effect/Schema"
+import docs from "./corpus/requirement-docs.json" with { type: "json" }
+
+const isModel = Schema.is(RequirementModel)
+const read = (text: string): Model => {
+  const r = Mermaid.read([mermaid])(text)
+  if (Result.isFailure(r)) throw new Error(JSON.stringify(r.failure.reason))
+  if (!isModel(r.success.model)) throw new Error("reads to a model the type refuses")
+  return r.success.model
+}
+const draw = (model: Model, width = 1440) =>
+  Effect.runSync(Diagram.draw(RequirementDiagram)(model, { width }).pipe(Effect.provide(Testing.fixedText())))
+
+describe("RequirementDiagram", () => {
+  it.effect("passes every law", () =>
+    Effect.gen(function*() {
+      const results = yield* Testing.laws(RequirementDiagram)
+      expect(results.filter((r) => !r.ok).map((r) => `${r.law}: ${r.message}`)).toEqual([])
+    }).pipe(Effect.provide(Testing.fixedText())))
+
+  it.effect("the corpus law holds on Mermaid's 9 examples", () =>
+    Effect.gen(function*() {
+      const result = yield* Testing.corpus(mermaid, docs.map((text, i) => ({ name: `requirement #${i}`, text })))
+      expect(result).toEqual({ law: "corpus", ok: true, held: 9, total: 9 })
+    }))
+
+  it("reads kinds, fields (the first of each counting), names, both arrows, classes and styles", () => {
+    const m = read(`requirementDiagram
+  direction LR
+  performanceRequirement "fast pay":::hot {
+    ID: 1.2
+    text: "Pays in a second"
+    risk: Medium
+    verifyMethod: Test
+    text: ignored
+  }
+  element shop {
+    type: "web app"
+    docRef: shop.md
+  }
+  shop - satisfies -> "fast pay"
+  "fast pay" <- verifies - shop
+  shop:::cool
+  classDef hot fill:#f96
+  style shop,nobody stroke:#000`)
+    expect(m.requirements).toEqual([
+      {
+        id: "fast_pay",
+        label: "fast pay",
+        kind: "performance",
+        number: "1.2",
+        text: "Pays in a second",
+        risk: "medium",
+        verification: "test",
+        class: "hot"
+      }
+    ])
+    expect(m.elements).toEqual([{ id: "shop", type: "web app", reference: "shop.md", class: "cool" }])
+    expect(m.relations).toEqual([
+      { from: "shop", to: "fast_pay", type: "satisfies" },
+      { from: "shop", to: "fast_pay", type: "verifies" }
+    ])
+    expect(m.layout).toEqual({ direction: "LR" })
+    expect(m.look).toEqual({
+      rules: [
+        { when: { class: "hot" }, set: { fill: "#f96" } },
+        { when: { ids: ["elements/shop"] }, set: { stroke: "#000" } }
+      ]
+    })
+  })
+
+  it("draws boxes and ends, and reports nothing on the docs' examples but three scrolls", () => {
+    const { scene, problems } = draw(read(docs[2] ?? ""))
+    expect(problems).toEqual([])
+    const ends = (id: string) => scene.marks.map((k) => k.id).filter((k) => /#(head|tail)/.test(k) && k.includes(id))
+    // Contains ends in a circled cross at the container and nothing at the part, the others in an arrow.
+    expect(ends("checkout_req->payment_req")).toEqual(
+      ["#tail0", "#tail1"].map((e) => `relations/checkout_req->payment_req${e}`)
+    )
+    expect(ends("checkout_service->payment_req")).toEqual(["relations/checkout_service->payment_req#head0"])
+    const told = ["lossy", "form-changed", "wrapped", "moved-label", "text-floor"]
+    const found = [390, 768, 1440].flatMap((width) =>
+      docs.flatMap((text, i) =>
+        draw(read(text), width).problems.filter((p) => !told.includes(p.code)).map((p) => `#${i}@${width} ${p.code}`)
+      )
+    )
+    // At 390 px two boxes side by side scroll, reported (today's draws #1 and #2 505 px wide and #4 549 px).
+    expect(found).toEqual(["#1@390 scrolls", "#2@390 scrolls", "#4@390 scrolls"])
+  })
+
+  it("writes what it reads", () => {
+    const text = `requirementDiagram
+  accDescr: what the shop must do
+  direction LR
+  designConstraint "the limit" {
+    id: "7"
+    text: "Under 1 MB"
+    risk: low
+    verifymethod: inspection
+  }
+  requirement plain {
+  }
+  element shop {
+    type: "web app"
+    docref: "shop.md"
+  }
+  shop - satisfies -> "the limit"
+  plain - derives -> "the limit"
+  class shop cool
+  classDef cool fill:#9cf
+  style plain stroke:#000`
+    const m = read(text)
+    const written = Mermaid.write(mermaid)(m)
+    expect(written.problems).toEqual([])
+    expect(read(written.text)).toEqual(m)
+  })
+})

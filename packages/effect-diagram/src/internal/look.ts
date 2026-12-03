@@ -10,6 +10,7 @@ import * as Keys from "./keys.ts"
 
 type Palette = Look.Palette
 type Metrics = Look.Metrics
+type Metric = NonNullable<Look.Override["metrics"]>
 /** An override that may carry per-type refinements: a whole look passed to `merge` does. */
 type Over = Look.Override & { readonly types?: Readonly<Record<string, Look.Override>> | undefined }
 type Key = Exclude<keyof Palette, "categorical" | "sequential" | "diverging" | "dash">
@@ -204,46 +205,42 @@ export const mermaid: Look.Look = /*#__PURE__*/ (() => ({
   shapes: { ...shapes, diamond: { path: "M0.5 0L1 0.5L0.5 1L0 0.5Z" } }
 }))()
 
-const both = <T extends object>(a: T | undefined, b: T | undefined): T | undefined =>
-  a === undefined ? b : b === undefined ? a : { ...a, ...b }
-
-const widths = (a: Readonly<Record<string, number>>, b: Partial<Record<string, number>> | undefined) => {
-  const out = { ...a }
-  for (const [k, v] of Object.entries(b ?? {})) if (v !== undefined) out[k] = v
-  return out
-}
-
 // dprint-ignore: one line per group of metrics
 const metricsOf = (m: Metrics, o: Look.Override["metrics"]): Metrics =>
   o === undefined ? m : {
     font: { ...m.font, ...o.font }, mono: { ...m.mono, ...o.mono }, type: { ...m.type, ...o.type },
     space: { ...m.space, ...o.space }, density: o.density ?? m.density, stroke: { ...m.stroke, ...o.stroke },
     radius: { ...m.radius, ...o.radius }, arrowhead: { ...m.arrowhead, ...o.arrowhead }, curve: o.curve ?? m.curve,
-    label: { ...m.label, ...o.label }, minText: o.minText ?? m.minText, maxWidth: widths(m.maxWidth, o.maxWidth),
+    label: { ...m.label, ...o.label }, minText: o.minText ?? m.minText, maxWidth: { ...m.maxWidth, ...o.maxWidth },
     readingWidth: o.readingWidth ?? m.readingWidth
   }
 
-/** Two overrides as one: objects one level deep, the later winning; rules concatenated. Associative. */
+/** Two overrides' metrics as one: a group both set, one level deep; the rest, the later's. */
 // dprint-ignore: one line per group of metrics
-export const combine = (a: Look.Override, b: Look.Override): Look.Override => {
-  const [x, y] = [a.metrics, b.metrics]
-  return {
-    ...a,
-    ...b,
-    metrics: x === undefined || y === undefined ? y ?? x : {
-      font: both(x.font, y.font), mono: both(x.mono, y.mono), type: both(x.type, y.type),
-      space: both(x.space, y.space), density: y.density ?? x.density, stroke: both(x.stroke, y.stroke),
-      radius: both(x.radius, y.radius), arrowhead: both(x.arrowhead, y.arrowhead), curve: y.curve ?? x.curve,
-      label: both(x.label, y.label), minText: y.minText ?? x.minText, maxWidth: both(x.maxWidth, y.maxWidth),
-      readingWidth: y.readingWidth ?? x.readingWidth
-    },
-    light: both(a.light, b.light),
-    dark: both(a.dark, b.dark),
-    shapes: both(a.shapes, b.shapes),
-    markers: both(a.markers, b.markers),
-    rules: a.rules === undefined || b.rules === undefined ? b.rules ?? a.rules : [...a.rules, ...b.rules]
-  }
-}
+const both = (x: Metric, y: Metric): Metric => ({
+  ...x, ...y,
+  ...(x.font && y.font && { font: { ...x.font, ...y.font } }),
+  ...(x.mono && y.mono && { mono: { ...x.mono, ...y.mono } }),
+  ...(x.type && y.type && { type: { ...x.type, ...y.type } }),
+  ...(x.space && y.space && { space: { ...x.space, ...y.space } }),
+  ...(x.stroke && y.stroke && { stroke: { ...x.stroke, ...y.stroke } }),
+  ...(x.radius && y.radius && { radius: { ...x.radius, ...y.radius } }),
+  ...(x.arrowhead && y.arrowhead && { arrowhead: { ...x.arrowhead, ...y.arrowhead } }),
+  ...(x.label && y.label && { label: { ...x.label, ...y.label } }),
+  ...(x.maxWidth && y.maxWidth && { maxWidth: { ...x.maxWidth, ...y.maxWidth } })
+})
+
+/** Two overrides as one: objects one level deep, the later winning; rules concatenated. Associative. */
+// dprint-ignore: one line per field both may set
+export const combine = (a: Look.Override, b: Look.Override): Look.Override => ({
+  ...a, ...b,
+  ...(a.metrics && b.metrics && { metrics: both(a.metrics, b.metrics) }),
+  ...(a.light && b.light && { light: { ...a.light, ...b.light } }),
+  ...(a.dark && b.dark && { dark: { ...a.dark, ...b.dark } }),
+  ...(a.shapes && b.shapes && { shapes: { ...a.shapes, ...b.shapes } }),
+  ...(a.markers && b.markers && { markers: { ...a.markers, ...b.markers } }),
+  ...(a.rules && b.rules && { rules: [...a.rules, ...b.rules] })
+})
 
 /** Overrides merged left to right: objects one level deep, rules concatenated, types merged per type. */
 export const merge = (look: Look.Look, ...overrides: ReadonlyArray<Over | undefined>): Look.Look =>
@@ -449,8 +446,8 @@ export const derive = (from: Parameters<typeof Look.derive>[0]): Look.Look => {
     name: from.name ?? "derived",
     light,
     dark,
-    metrics: { font: from.font, density: from.density },
-    rules: from.rules
+    metrics: { ...(from.font && { font: from.font }), ...(from.density && { density: from.density }) },
+    ...(from.rules && { rules: from.rules })
   })
 }
 

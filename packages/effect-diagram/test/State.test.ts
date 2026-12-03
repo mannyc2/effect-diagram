@@ -1,0 +1,174 @@
+import { describe, expect, it } from "@effect/vitest"
+import * as Diagram from "effect-diagram/Diagram"
+import * as Mermaid from "effect-diagram/Mermaid"
+import * as Testing from "effect-diagram/testing"
+import { Model as StateModel, StateDiagram } from "effect-diagram/types/state"
+import type { Model_ as Model } from "effect-diagram/types/state"
+import { mermaid } from "effect-diagram/types/state/mermaid"
+import * as Effect from "effect/Effect"
+import * as Result from "effect/Result"
+import * as Schema from "effect/Schema"
+import docs from "./corpus/state-docs.json" with { type: "json" }
+
+const isModel = Schema.is(StateModel)
+const read = (text: string, budget?: { readonly maxParts: number }): Model => {
+  const r = Mermaid.read([mermaid])(text, { budget })
+  if (Result.isFailure(r)) throw new Error(JSON.stringify(r.failure.reason))
+  if (!isModel(r.success.model)) throw new Error("reads to a model the type refuses")
+  return r.success.model
+}
+const draw = (model: Model, width = 1440) =>
+  Effect.runSync(Diagram.draw(StateDiagram)(model, { width }).pipe(Effect.provide(Testing.fixedText())))
+
+describe("StateDiagram", () => {
+  it.effect("passes every law", () =>
+    Effect.gen(function*() {
+      const results = yield* Testing.laws(StateDiagram)
+      expect(results.filter((r) => !r.ok).map((r) => `${r.law}: ${r.message}`)).toEqual([])
+    }).pipe(Effect.provide(Testing.fixedText())))
+
+  it.effect("the corpus law holds on Mermaid's 22 examples", () =>
+    Effect.gen(function*() {
+      const result = yield* Testing.corpus(mermaid, docs.map((text, i) => ({ name: `state #${i}`, text })))
+      expect(result).toEqual({ law: "corpus", ok: true, held: 22, total: 22 })
+    }))
+
+  it("reads composites, starts and ends by scope, kinds, labels and details", () => {
+    const m = read(`stateDiagram-v2
+  [*] --> Idle
+  state "Waiting a while" as Idle
+  Idle : one detail
+  state Busy {
+    [*] --> working
+    working --> [*] : done %% a comment
+    state Inner {
+      x --> y
+    }
+  }
+  state pick <<choice>>
+  Idle --> Busy
+  Busy --> pick
+  pick --> [*]
+  class Idle, nobody warm`)
+    expect(m.states).toEqual([
+      { id: "Idle", label: "Waiting a while", details: ["one detail"], class: "warm" },
+      { id: "Busy" },
+      { id: "working", parent: "Busy" },
+      { id: "Inner", parent: "Busy" },
+      { id: "x", parent: "Inner" },
+      { id: "y", parent: "Inner" },
+      { id: "Busy_start", kind: "start", parent: "Busy" },
+      { id: "Busy_end", kind: "end", parent: "Busy" },
+      { id: "pick", kind: "choice" },
+      { id: "root_start", kind: "start" },
+      { id: "root_end", kind: "end" }
+    ])
+    expect(m.transitions).toEqual([
+      { from: "root_start", to: "Idle" },
+      { from: "Idle", to: "Busy" },
+      { from: "Busy", to: "pick" },
+      { from: "pick", to: "root_end" },
+      { from: "Busy_start", to: "working" },
+      { from: "working", to: "Busy_end", label: "done" },
+      { from: "x", to: "y" }
+    ])
+  })
+
+  it("numbers regions as Mermaid does, and keeps a composite's direction only where Mermaid reads another way", () => {
+    const m = read(`stateDiagram-v2
+  direction LR
+  state A {
+    state B {
+      x
+      --
+      direction LR
+      y
+    }
+    --
+    z
+  }
+  state C {
+    p --> q
+  }`)
+    const regions = m.states.filter((s) => s.kind === "region").map((s) => [s.id, s.parent])
+    expect(regions).toEqual([
+      ["divider-id-2", "A"],
+      ["divider-id-1", "B"],
+      ["divider-id-4", "B"],
+      ["divider-id-3", "A"]
+    ])
+    expect(m.layout).toEqual({
+      direction: "LR",
+      rules: [
+        { _tag: "Group", group: "A", direction: "TB" },
+        { _tag: "Group", group: "divider-id-4", direction: "LR" },
+        { _tag: "Group", group: "C", direction: "TB" }
+      ]
+    })
+  })
+
+  it("reads notes on one line, to `end note`, and on no state", () => {
+    const m = read(`stateDiagram-v2
+  a --> b
+  note left of a : one line
+  note right of b
+    two
+    lines
+  end note
+  note "free" as N1`)
+    expect(m.notes).toEqual([
+      { id: "note0", text: "one line", for: "a", side: "left" },
+      { id: "note1", text: "two\nlines", for: "b", side: "right" },
+      { id: "N1", text: "free" }
+    ])
+  })
+
+  it("reads 1,903 transitions in linear time (today's reader took 45.5 s)", () => {
+    const chain = (n: number) =>
+      ["stateDiagram-v2", "  [*] --> S0", ...Array.from({ length: n - 1 }, (_, i) => `  S${i} --> S${i + 1}`)].join(
+        "\n"
+      )
+    const t0 = performance.now()
+    expect(read(chain(1903), { maxParts: 10_000 }).transitions).toHaveLength(1903)
+    expect(performance.now() - t0).toBeLessThan(2000)
+  })
+
+  it("draws starts, ends, choices, forks and composites, and reports nothing on the docs' examples", () => {
+    const { scene, problems } = draw(read(docs[14] ?? ""))
+    expect(problems.filter((p) => p.code !== "lossy")).toEqual([])
+    expect(scene.marks.some((k) => k.id === "states/fork_state")).toBe(true)
+    // At 390 px the three concurrent regions of #16 stay side by side and scroll, reported (today's draws 1,044 px).
+    const told = ["lossy", "form-changed", "wrapped", "moved-label", "text-floor"]
+    const found = [390, 768, 1440].flatMap((width) =>
+      docs.flatMap((text, i) =>
+        draw(read(text), width).problems.filter((p) => !told.includes(p.code)).map((p) => `#${i}@${width} ${p.code}`)
+      )
+    )
+    expect(found).toEqual(["#16@390 scrolls"])
+  })
+
+  it("writes what it reads", () => {
+    const text = `stateDiagram-v2
+  direction LR
+  state "Long label" as L
+  L : a detail
+  state Busy {
+    [*] --> a
+    a --> b : go
+    --
+    c --> [*]
+  }
+  state f <<fork>>
+  L --> Busy
+  Busy --> f
+  note right of L : a note
+  click L href "https://example.org"
+  classDef warm fill:#f96
+  class L warm
+  style f fill:#000`
+    const m = read(text)
+    const written = Mermaid.write(mermaid)(m)
+    expect(written.problems).toEqual([])
+    expect(read(written.text)).toEqual(m)
+  })
+})

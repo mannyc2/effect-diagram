@@ -103,15 +103,32 @@ describe("Flowchart", () => {
     expect(read(written.text)).toEqual(m)
   })
 
-  it("draws in each of its forms, and an engine still to come with layered, reported", () => {
+  it("draws its classDef, class and style lines: the pipeline merges the model's look", () => {
+    const m = read(`flowchart LR\n  a --> b\n  classDef hot fill:#f96,stroke:#333\n  class a hot\n  style b fill:#bbf`)
+    const { scene } = draw(m)
+    const node = (id: string) => scene.marks.find((k) => k.part === `nodes/${id}` && k.role === "node")
+    expect(node("a")?.paint).toMatchObject({ fill: "#f96", stroke: "#333" })
+    expect(node("b")?.paint).toMatchObject({ fill: "#bbf" })
+    const { look, ...plain } = m
+    expect(look).toBeDefined()
+    expect(draw(plain).scene.marks.some((k) => k.paint?.fill === "#f96")).toBe(false)
+  })
+
+  it("draws in each of its forms and with each of its engines, and an engine it lacks with layered, reported", () => {
     const m = read(`flowchart\n  a --> b --> c\n  b --> d`)
     for (const form of ["wide", "tall", "narrow", "rail"]) {
       const { scene } = draw({ ...m, layout: { forms: [form] } })
       expect(scene.fit.form).toBe(form)
     }
-    const stress = draw({ ...m, layout: { engine: "stress" } })
-    expect(stress.scene.engine).toBe("layered")
-    expect(codes(stress.problems)).toContain("unknown-engine")
+    for (const engine of ["layered", "stress", "grid", "tree", "manual", "rail"]) {
+      const { problems, scene } = draw({ ...m, layout: { engine } })
+      expect([scene.engine, codes(problems)]).toEqual([engine, []])
+      const nodes = scene.marks.filter((k) => k.role === "node").map((k) => k.part)
+      expect(nodes, engine).toEqual(["nodes/a", "nodes/b", "nodes/c", "nodes/d"])
+    }
+    const radial = draw({ ...m, layout: { engine: "radial" } })
+    expect(radial.scene.engine).toBe("layered")
+    expect(codes(radial.problems)).toContain("unknown-engine")
     // Nudge is the drawing's to apply: no engine moves a part after placement.
     const label = (s: Scene.Scene) => s.marks.find((k) => k.part === "nodes/b" && k._tag === "Text")
     const before = label(draw(m).scene)
@@ -132,7 +149,8 @@ describe("Flowchart", () => {
         { from: "b", to: "c", label: "on" }
       ]
     }
-    for (const layout of [{}, { engine: "grid" }, { forms: ["rail"] }, { forms: ["tall"] }]) {
+    const engines = ["stress", "grid", "tree"].map((engine) => ({ engine }))
+    for (const layout of [{}, ...engines, { forms: ["rail"] }, { forms: ["tall"] }]) {
       for (const width of [390, 1440]) {
         const { problems } = draw({ ...m, layout }, width)
         expect(codes(problems), JSON.stringify({ layout, width })).not.toContain("overlap")

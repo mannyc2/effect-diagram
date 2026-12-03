@@ -15,6 +15,7 @@
  *
  * @since 1.0.0
  */
+import type * as Diagram from "./Diagram.ts"
 import * as Keys from "./internal/keys.ts"
 import * as Run from "./internal/run.ts"
 import type * as Kernel from "./Kernel.ts"
@@ -35,6 +36,18 @@ export interface Form<in M> {
   readonly restate?: ((model: M, width: number) => Patch.Patch) | undefined
   /** `false`: the form has nothing to tighten (a chart, a track type), so the ladder does not lay it out twice. */
   readonly tight?: false | undefined
+  /**
+   * What the form needs, when the type can tell before laying it out (from the attempt's own context, so it can
+   * measure). An attempt that could then neither fit nor scale within the text floor is passed by unlaid, its
+   * estimate kept in `fit.tried`; the last form the author's direction holds is always laid out.
+   */
+  readonly needs?: ((model: M, context: Diagram.Context) => Need) | undefined
+}
+
+/** What a form needs: at least `width`, and its smallest text at most `smallestText` (0 when it may draw none). */
+export interface Need {
+  readonly width: number
+  readonly smallestText: number
 }
 
 /** What fitting needs besides the model. */
@@ -43,12 +56,17 @@ export interface Options {
   readonly width?: number | undefined
   /** Overrides the look's floor. */
   readonly minText?: number | undefined
+  /** The drawing's context for an attempt's settings and room, which a form's `needs` is given. */
+  readonly context?: ((settings: Layout.Settings, width: number | undefined) => Diagram.Context) | undefined
 }
 
 /** The smallest text drawn, before scaling; 0 when there is none. */
 const smallest = (scene: Scene.Scene): number => {
-  const sizes = scene.marks.flatMap((m) => (m._tag === "Text" && m.lines.some((l) => l !== "") ? [m.font.size] : []))
-  return sizes.reduce((a, b) => Math.min(a, b), sizes[0] ?? 0)
+  let small: number | undefined
+  for (const m of scene.marks) {
+    if (m._tag === "Text" && m.lines.some((l) => l !== "")) small = Math.min(small ?? m.font.size, m.font.size)
+  }
+  return small ?? 0
 }
 
 /** One density step tighter than the engines' defaults. */
@@ -134,6 +152,17 @@ export const run = <M>(
     if (a.tight) changes.push({ op: "add", path: "/layout/spacing", value: (settings["spacing"] = TIGHT) })
     const patch = width === undefined ? undefined : a.form.restate?.(model, width)
     changes.push(...(patch ?? []))
+    const [drawn, next] = [patch === undefined ? model : restated(model, patch), attempts[k + 1]]
+    const lastRung = next === undefined || next.index !== a.index || next.turn !== a.turn
+    const ask = width !== undefined && !a.turn && next?.turn === false ? options.context : undefined
+    const need = ask === undefined ? undefined : a.form.needs?.(drawn, ask(settings, width))
+    const least = need === undefined || need.smallestText <= 0 ? 0 : minText / need.smallestText
+    if (
+      need !== undefined && width !== undefined && need.width > width + 0.5 && (!lastRung || width / need.width < least)
+    ) {
+      tried.push({ form: name, needed: need.width, smallestText: need.smallestText })
+      return attempt(k + 1)
+    }
     const done = (scene: Scene.Scene, scale: number, lost: ReadonlyArray<Problem.Problem>) => {
       const message = `drawn in the ${name} form to fit ${width} px`
       // The form change, and each part the form's restatement changed or left out.
@@ -146,14 +175,12 @@ export const run = <M>(
       const fit = { ...record, smallestText: smallest(scene) * scale, changes: [...changes, ...scene.fit.changes] }
       return Run.done({ ...scene, fit: { ...fit, problems: [...moved, ...lost, ...scene.fit.problems] } })
     }
-    return Run.flatMap(draw(patch === undefined ? model : restated(model, patch), settings, width), (scene) => {
+    return Run.flatMap(draw(drawn, settings, width), (scene) => {
       const small = smallest(scene)
       tried.push({ form: name, needed: scene.width, smallestText: small })
       const floor = small > 0 ? minText / small : 0
       const fits = width === undefined || scene.width <= width + 0.5
       const scale = fits ? 1 : width / scene.width
-      const next = attempts[k + 1]
-      const lastRung = next === undefined || next.index !== a.index || next.turn !== a.turn
       if (fits || (lastRung && scale >= floor)) return done(scene, scale, [])
       const least = Math.min(1, floor)
       const needs = Math.ceil(scene.width * least)

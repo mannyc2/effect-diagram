@@ -158,6 +158,27 @@ named that way; it is not the user's pick.
 - PLAN's step-2 target "heap steady ≤ 100 kB per 1000 diagrams" is measured once its workload can run: the probe's
   three heap workloads (diagrams, measures, drags) are built on Board sessions, so step 10's gate measures all three
   against BUDGETS `heap`. No model-only proxy row is added before then (the lead's choice).
+- `Diagram.draw`'s spans (the draw, measure, layout, paint and engine spans) capture no stack
+  (`captureStackTrace: false`): each span cost an `Error` a draw and pointed only into this library. The core speed
+  lane's scratch loop over the 18 built types' typeDraw: Errors 0.85% -> 0.18% of the path's samples.
+- The laws sample models with a `look` of their own (lane follow-ups; until then they dropped it, as an arbitrary
+  `Look.Override` drew an 0.2 px floor and 5e-324 px type). `Look.override`'s numbers keep the ranges a real look
+  keeps, and the overrides `Testing.arbitrary` draws keep their floor at or under 12 px and their steps and fonts from
+  12, so the look they make with a built-in one keeps its text over its floor (FRICTION.md, 2026-12-03, Look's
+  ranges). fitSound's floor reads the look merged with the model's own, at least 11 px; a part that look hides (a rule
+  on the whole part, in no state) needs no mark, as a hidden series or slice is a choice, not a loss.
+- A look whose floor is above its own steps draws text under its floor: the pipeline draws a look's steps as they are,
+  and only `Look.audit` says so (`small-text`). With floors drawn up to 32 px, 14 types failed fitSound that way, each
+  for the look and none for itself; the arbitrary's bounds keep it out of the laws, and whether the pipeline should
+  raise the steps to the floor is the lead's call. A rule's `Style` keeps any finite number, as Mermaid's CSS reaches
+  it through three Schema-free readers that keep `stroke-width:200px`; the styles the arbitrary draws keep strokes to
+  8 px, dashes to 16 and opacity 0 to 1. A stroke of any finite width draws or is said: a mark it puts past SVG's range
+  (±3.4028235e38) is left out and said `omitted`, and under a 1.6e227 px stroke the graph types' layouts lie past
+  it, their scenes empty with every part said (Step 5). The architecture service once put on a 1.6e227 px stroke was
+  lost to a look's shape that draws nothing, drawn as a box now (Step 7).
+- An override's fields are `optionalKey` (FRICTION.md, 2026-12-03, Look.Override): a model's look holds no
+  undefined value, so Patch writes op values by `Keys.toJson` again, and `combine` builds no undefined keys. A look's
+  markers and shapes are looked up as its own entries (the graph kit), so a line end named `toString` is unknown.
 
 ## Step 3: Paint
 
@@ -217,6 +238,19 @@ named that way; it is not the user's pick.
   leaves 24 B bundled and only the bare import with Effect external, and so does a double-marked chain. The derived
   looks, `Look.Style`, `Look.Rule` and the look codecs are built in marked functions for it. `Part.Select` and
   `Problem.Span`/`Problem.Problem` are plain chains, so a page that does not use them drops them.
+- Scene.lint's contrast weighs opacity: what a label sits on is each filled shape under its centre, behind it in
+  paint order, laid over the last by its paint's opacity (and its colour's own alpha) from the canvas up, and the
+  label's own fill over that by its opacity, all in sRGB (`Color.over`); then the ratio. A band at 0.2 over the
+  canvas passes, a navy cover over that band fails, text at 0.3 fails.
+- The builtin text's break-after rule breaks a word after `-`, `/`, `–`, `—`, `_`, `:`, `,`, `;` and `|`, never at a
+  full stop: `Britain.Some` and `Format.read` stay whole (timeline-docs #3 at 390 audits clean).
+- Svg.write's cost: about a quarter of it was the FNV-1a hash of the whole text for the default id prefix, which is
+  latency-bound (one multiply a character, 1.25 ns); the rest is per mark. Each colour's class is found once a drawing,
+  attributes are written one by one (no object), markup is escaped only in a string that has some, and ids are escaped
+  by one loop with a table. The output is byte for byte what it was (the lane's scratch `wbench.ts` and `svgdump.ts`).
+  Lane speed-2 then hashed the prefix by `digest` (internal/hash.ts): four FNV-1a lanes of two units each, whose
+  multiplies overlap, the last few units by FNV-1a from the lanes mixed; 265 against 48 us over the 30 built types'
+  fixtures. Every default id changed with it and nothing else in a drawing did; class names keep `hash`.
 
 ## Step 4: Layout
 
@@ -294,6 +328,18 @@ named that way; it is not the user's pick.
   bundled tables if that fails. `responsive` bisects at 8 px and draws each range at its `from` width, one at a time.
 - No door throws: a drawing that throws gives an empty scene and an `omitted` error, one past its units `too-large`;
   `drawTotal` and `corpus` read those. Every `overlap` Scene.lint finds in the painted scene is in `problems`.
+- Every number in a drawn scene is one SVG draws (`Diagram.Drawn`): SVG promises single precision only, so
+  `finish` checks each mark's numbers by field against ±3.4028235e38 (NaN and the infinities fail): its paint's
+  stroke width, opacity and dash, its transform and row, then its kind's own, by a switch over `_tag` that a new
+  kind fails to compile without. A mark with one past the range is left out before painting and said `omitted`
+  (warning) at each part it draws or shows, naming the mark and the field, paint first ("nodes/a is not drawn: its
+  stroke width is out of SVG's range"); a named point past it is dropped, and a width or height past it is the kept
+  marks' extent (0 with none). A look's style keeps any finite number: a stroke, dash or opacity of
+  Number.MAX_VALUE leaves out each mark carrying it, and under a 1.6e227 px stroke the graph types' layouts grow past
+  the range, their scenes empty with every part said; the fit's numbers still tell what the drawing needed.
+  test/Extremes.test.ts draws the 33 types in ten extreme looks that decode and puts each number of each mark kind
+  past the range in turn; the check costs under 1 µs a draw on the graph fixtures (FRICTION.md, 2026-12-03,
+  Diagram.Drawn).
 - `fitSound` draws at 390, 768 and 320 to 1440 every 80 px with a floor of max(11, the look's minText); a part is
   drawn when a mark's `part` or `parts` names its key, and omitted when an `omitted` problem is at `/collection/id`.
 - The toy's drawing moved to test/toy-draw.ts, with no Schema, so the draw-only page loads none. Labels wrap to
@@ -320,6 +366,16 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   `Effect.provideService(Text.TextMetrics, Text.metricsBuiltin)`, rather than `Effect.provide(Text.layerBuiltin)`:
   the same tables without Layer's machinery, 3.2 KB less Effect on each such page (FRICTION.md). The page fixtures
   and the examples do so; new types' draw-only pages should too (the lead's choice).
+- `Pipeline.prepare` merges a model's own `look` (`Looks.merge(options.look ?? Look.standard, model.look)`), as
+  `Diagram.Context` says: flowchart's `classDef`, `class` and `style` lines draw (test/Flowchart.test.ts), and
+  treemap's own merge went.
+- `Fit.Form.needs`: a form may say before layout what it needs, a lower bound on its width and an upper bound on its
+  smallest text, measured through the attempt's own context (`Fit.Options.context`, which the pipeline gives). The
+  ladder passes an attempt by unlaid only when it could not be accepted: its width is known, neither it nor the next
+  attempt is turned, the need's width is over the room (by more than 0.5 px), and it is not the last rung of its
+  form, or it is but `room / need.width < minText / need.smallestText` (it could not scale within the floor). The
+  estimate goes in `fit.tried`. So a drawing is the same with the hook as without; mindmap's two-sided form uses it
+  (1,703 corpus drawings the same, 83 attempts passed by; test/Mindmap.test.ts).
 
 ## Step 6: Read
 
@@ -373,6 +429,12 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
 - `effectBundledFromMermaid` stays pending until a "from Mermaid" page fixture exists (step 7's types).
 - Grammar is at 2,291 of its 2,300 B row; the next change to internal/grammar.ts needs a cut or a FRICTION entry.
   `./Mermaid` and `./Data` rose through FRICTION.md (9,359 and 8,035 B).
+- Grammar: a pattern's leading ASCII word (before any slot or space) rules a line out before its expression runs,
+  case folded when the grammar ignores case (a head past ASCII is left to the expression). The compiled patterns are
+  kept per pattern and per (ignoreCase, semi). A line that opens no quote or brace skips the open count. Every
+  corpus text reads the same (299 reads, the lane's scratch `readdump.ts`).
+- Grammar is at 2,417 of its 2,500 B row and ./Mermaid at 9,511 of 9,600, raised through FRICTION.md for the
+  leading-word check (the core speed lane).
 
 ## Step 7: Flowchart
 
@@ -419,6 +481,9 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   fr-circ, cross-circ, hourglass and bolt are small marks with the label underneath. Lines end on non-rectangular
   outlines. The standard look draws `diamond` with hexagon's outline (look.ts, from step 3); the mermaid look draws
   a rhombus.
+- A look's shape whose path has no subpath (`9`, an empty path, a lone `M0 0`) draws nothing: the node is drawn as a
+  box and said `unknown-shape` ("the shape x draws nothing"), as for a shape the look lacks. A part with no words
+  drawn by such a shape alone (an unlabelled architecture service, a junction, a state's fork) had no mark at all.
 - Repeated pairs: only a line the engine laid over an earlier one of its pair (midpoints within 6 px, as the
   straight-line engines do) bows aside, 14 px a step, and gets its own label place. A label tries the engine's
   place, then t = 0.5, 0.35, 0.65, 0.2 and 0.8 along the line and beside it, then up to 8 steps across and below
@@ -773,6 +838,228 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   row is raised to 44,000 (FRICTION.md) once `range` took it down from 44,472. The barrel is 83,705, raised 83,600 ->
   83,800 (FRICTION.md).
 
+## Step 8f: Maps, strips, info
+
+- The scripts and outputs below are in the lane's scratch folder, `$S`:
+  /private/tmp/claude-501/-Users-cjpher-Documents-effect-diagram/3ac98837-bea6-4086-bc6f-dac56a85d932/scratchpad/lane8f.
+- extrapolate.py, read-only, after the first type: step 8d's input (`measured-8d.json`) with wardley set to 473 and
+  357 (complete, no coverage scaling), `uv run --no-project python -I research/tools/extrapolate.py
+  research/baseline/baseline.json $S/extrap/measured-8f.json $S/extrap/step8f.md $S/extrap/step8f.json` from the
+  plan folder. The maps family's pooled ratios are 0.53 (type) and 0.56 (reader); strips and info have no measured
+  type and take the pool of all measured types (0.64 and 0.45). Types and readers move from 20,425 to 20,342 lines
+  (band 11,550-43,246) and the package point from 34,158 to 34,075 (band 23,431-60,059; simulated P50 35,582 and
+  37,278, P90 38,455 and 42,013). It estimates cynefin at 273 + 87 (row 490), railroad 466 + 301 (row 940), packet
+  225 + 67 (row 360) and info 31 + 34 (row 90). The rows are not lowered on it; each is reset by its measurement.
+- Wardley map: `nodes` (an anchor or a component, `kind` absent for a component) with `visibility` and `evolution` in
+  percent, 0 to 100; `links` with `flow` (forward, backward, bidirectional), `dashed` and `label`. Today's trends
+  (`evolve X 0.8`) are the node's `evolve`; a pipeline is its components' `pipeline` ref to their parent (acyclic);
+  accelerators and deaccelerators are one `forces` collection with `slows`; notes, annotations and forces have
+  optional ids and are keyed by place. `stages` (Mermaid's `evolution` line, a boundary each when every stage has
+  one), `size`, `showGrid` (`config.wardley-beta.showGrid`) and `annotationsAt` complete the model.
+- Wardley, reading: a node's id is its name made a part id (letters, digits, `_`, `.`, `-`; anything else `_`), the
+  name kept as the label when they differ; a name written twice is one node, the later line merging into the first,
+  as today's map does; a pipeline's component is `<parent>_<name>`, with its parent's visibility. A place up to 1 is
+  a fraction, above it a percentage; past 100 is refused (a read error on the line), as Mermaid refuses it; the writer
+  writes fractions. A link or `evolve` naming no node is dropped and reported `omitted` (warning), where today keeps
+  it and draws nothing; `size` outside 200-10000 is kept within it, reported `lossy`. Corpus 19/19 reads, writes and
+  reads back equal, with parts equal to today's under the mapping above (`$S/parity-wardley.ts`).
+- Wardley, drawing: one form, `map`. The plot is the map's size less 96 (900 by 600 absent); where the room is
+  narrower, the plot gives up the width the drawing lacks (by the share of the drawing that moves with it, at most
+  six passes, not under 160), its height down to 75%, and words wrap at half the plot (64-120 px) but never in a word.
+  A component is a dot with a transparent 24 px press target (role node; the dot is decoration), an anchor its words
+  in bold padded to 24 px, a pipeline's component a square on the top edge of the box round its parts (the parts'
+  link to it is the box, reported `omitted`, info). Sourcing rings are tokens (build `subtle`, buy `accentTint`,
+  outsource `muted`, market `canvas` with a triangle of three dots), where today paints fixed greys. Heads for flows
+  and the evolve arrow (dashed, `accent`, to a ring) are filled marks, as the graph kit draws them: the SVG writer
+  paints no `Paint.head`. The y axis's title is level above the plot's top left, where today turns it.
+- Wardley, words: every label, link label, note and force name sits on a canvas halo painted after every line, as the
+  graph kit's labels do, so a line under words is hidden there; a component's words take the first corner (up and
+  right, down and right, up and left, down and left) that no line leaves by and no placed words cover; a note stays
+  where its author put it, and one whose halo lies over a component reports `overlap` (warning; corpus #14 at 390,
+  #18 at each width).
+- Wardley, widths (`bun $S/draw-all.ts wardley wardley <dir>`): 19 texts at 390, 768 and 1440, 0 wider than the
+  room, 0 lint overlaps, 4 reported overlaps (the notes above). `bun bench/audit/audit.ts --out <dir> --corpus
+  wardley`: clean 18/19 at 390, 19 at 768 and 1440; the miss, #18, loses no word: its notes "Build mobile-first
+  experience" and "Migrate to cloud-native database" break after their hyphens at 390, so the count against the
+  default finds "mobile-first" and "cloud-native" missing, as with flowchart's #111. 0 text under 4.5:1 in every scheme; the 57 lines under 3:1 are all the `grid` token's (stage and
+  grid lines, 1.29:1), as every grid; four faces 0 overflow, 0 overlapping pairs; Geist 0 overflow, overlap or clip.
+
+- Packet: `fields` in order from bit 0, each `id`, `label` and `bits` (at least 1), so a field's place is where the one
+  before it ends and no gap or overlap can be written; `bitsPerRow` (1-4096, 32 absent), `bitWidth` (1-1024, 32
+  absent), `showBits` and `bitOrder` are optional; a model past 10,000 rows is refused by a check, as today's
+  `packet-too-long`. Today's `unit` (bits or digits, for the words of a field's title) has no Mermaid syntax and is
+  not kept. Ids are the label made a part id, a repeat `_2`, as treemap's.
+- Packet, reading: `packet` or `packet-beta`; `0-15: "Label"`, `106: "Label"` and `+16: "Label"`, each starting where the
+  one before ends (a gap, an overlap or an end before its start is a read error on the line, as today); labels in
+  `"` or `'` with backslash escapes; `title`, `accTitle` (the title) and `accDescr` (the description), where today
+  drops the last two; `config.packet`'s four keys. Other front matter (corpus #3's `themeVariables.packet`) is
+  reported `lossy` (info), where today ignores it. Corpus 4/4 reads, writes and reads back equal, with parts equal to
+  today's (`bun $S/parity.ts packet Packet $S`, normalised by `$S/norm-packet.ts`).
+- Packet, drawing: two forms, `grid` and `list` (direction TB, as ishikawa's list is its form by a setting). The grid
+  narrows a bit to the room down to 14 px; a field is a box in `surface`, its label inside at the body size or the
+  caption size on two lines at most and never cut in a word, else under its row on the first line with room
+  (`moved-label`, info); bit numbers above are caption size in `text2` (today 10 px), left out where one would touch
+  the one before (`thinned-ticks`, info). The list writes each field's label and its bits (`0-15`) over a bar of its
+  row with its place in the accent tint; the whole entry is the field's press target. Widths: 0 wider than the room,
+  0 overlaps; the grid at 768 and 1440, the list at 390 (#2, 16 bits a row, a grid at 390).
+- Packet, audit (`--corpus packet`): clean 1/4 at 390, 3/4 at 768, 4/4 at 1440; 0 text under 4.5:1 and 0 lines under
+  3:1 in every scheme, 0 overflow or overlap in every face. No word is lost: the misses are the list's ranges (`0-15`
+  where the grid writes 0 and 15), a field split over two rows named once in the list where the grid names each
+  piece, and two bit numbers thinned at 768 (106 and 108, reported `thinned-ticks`).
+
+- Railroad: one tree whatever the notation: a rule is `id`, `name` and a `definition` of terminals, nonterminals and
+  specials joined in sequences and choices, made optional or repeated (`min`, and `max` when there is one), as today's
+  IR; `notation` keeps the one it was read in (railroad, ebnf, abnf or peg; ebnf when absent), so a model writes back
+  as it came. Ids are the rule's name made a part id, a repeat `_2`, as the text has none.
+- Railroad, reading: `railroad-beta` (the constructor calls), `railroad-ebnf-beta`, `railroad-abnf-beta` and
+  `railroad-peg-beta`, any case; each notation's tokens, comments and operators as today's scanners (EBNF's exception
+  `a - b` a sequence with the `-` as a terminal between, ABNF's counts and `0*1` an optional, PEG's `&` and `!` a
+  special); a rule may run over lines and ends at its `;`; an unknown character or a rule that does not end is a read
+  error on its line. `title`, `accTitle:` and `accDescr` (one line or a block) come before the rules: `title` and
+  `accTitle:` both set the title, the later winning, and `accDescr` is the description, where today keeps accTitle
+  and accDescr apart from the title and draws neither. Writing back: today's writers, with what a notation cannot hold
+  written as the nearest it can and reported `lossy` (warning): a count other than optional, one or more and none or
+  more outside ABNF, a special in ABNF (a terminal), a terminal ABNF cannot quote, a name that is not one, an id that
+  will not read back. Corpus 14/14 reads, writes and reads back equal, with parts equal to today's (`bun $S/parity.ts
+  railroad Railroad $S`, normalised by `$S/norm-railroad.ts`: today's accTitle is the title when there is none, its
+  accDescr the description).
+- Railroad, drawing: each rule is its name (label size, 600) over its track from a start dot to an end dot; a
+  terminal is a pill in the accent tint with its text in mono, a nonterminal a box in `surface`, a special a dashed
+  box in `subtle` with its text in italics; a sequence runs side by side, a choice stacks its alternatives under the
+  first, an optional has a bypass over it, a repetition a loop back under it and a bypass when it may be skipped, and
+  a count other than one or more is written under the loop at the caption size (`2 to 5 times`, `3 or more`). One
+  form, `tracks`, as wardley's map: in a room, a rule's top sequence wider than it breaks into rows joined by a line
+  back, and a box's words wrap inside it, never in a word; a choice or loop is never broken, so one wider than the
+  room would leave its rule wider, for the ladder to scale (none in the corpus). Two forms (a wide one and a stacked
+  one) did not work: the ladder scales the first form to the floor before it tries the second, so the stacked form
+  was never reached at 390.
+- Railroad, widths (`bun $S/draw-all.ts railroad railroad <dir>`): 14 texts at 390, 768 and 1440, 0 wider than the
+  room, 0 overlaps, no problem reported, every drawing at scale 1. `bun bench/audit/audit.ts --out <dir> --corpus
+  railroad`: clean 14/14 at each width, no word lost; 0 text under 4.5:1 and 0 lines under 3:1 in every scheme; four
+  faces 0 overflow, 0 overlapping pairs; Geist 0 overflow, overlap or clip.
+
+- Cynefin: `domains` (each `id` and `name`, one of the five; the reader gives a domain its name as its id), `items`
+  (each in its domain by a parent ref, so a drag drops an item into another domain, as kanban's cards), `moves`
+  (edges whose ends are domains), `seed` and `showDescriptions`. A domain need not be named to be drawn: all five are,
+  a region of no part where none names it. Ids: an item's are its words made a part id, a move's `from-to`, a repeat
+  `_2`.
+- Cynefin, reading: `cynefin-beta`; `title`, `accTitle:` (the title) and `accDescr` (the description), where today
+  keeps accTitle and accDescr apart; a domain's name with its items quoted under it or after it on its line;
+  `from --> to : "why"`; `config.cynefin`'s `seed` and `showDomainDescriptions`, read as given (today drops a seed of
+  0 and a `true`, which draw the same). Intended differences, none in the corpus: a domain a move names with no block
+  of its own joins `domains`, empty (the refs need it; written back as a bare block, which draws the same); a later
+  block for a domain drops the earlier block's items as today does, but reported `lossy` (warning), where today is
+  silent; a move from a domain to itself is kept, where today drops it silently, and the drawing reports it `omitted`.
+  Corpus 3/3 reads, writes and reads back equal, with parts equal to today's (`bun $S/parity.ts cynefin Cynefin $S`,
+  normalised by `$S/norm-cynefin.ts`: today's accTitle is the title when there is none, its accDescr the description).
+- Cynefin, drawing: today's picture on the new tokens. Four quarters tinted `categorical.0` to `.3` at 0.14 and the
+  oval `categorical.4` at 0.18, split by dashed wavy boundaries in `edge` (seeded, a fixed seed when none or 0 is
+  given) and the cliff in `text2` at the emphasis stroke; a domain's name (heading, 600), its way of deciding and kind
+  of practice (caption, italic, `text2`), its items as boxes (body, never cut in a word). Confusion shows three items
+  and a dashed `+N more`, each item past three reported `omitted` (warning), where today counts them silently. A move
+  is today's curve, its head a filled mark (the SVG writer paints no `Paint.head`), its words on a pill painted after
+  every line: the pill takes the first spot along the curve and then further out from it that covers no words or item,
+  else the least covered, reported `overlap` (warning). One form, `quarters`: in a room a quarter is at most half of
+  it and grows taller, not wider, to keep its words off the oval, as today.
+- Cynefin, widths (`bun $S/draw-all.ts cynefin cynefin <dir>`): 3 texts at 390, 768 and 1440, 0 wider than the room,
+  0 overlaps, no problem reported, each at scale 1; at 390 two of #1's move pills sit out past their curves, where
+  between two quarters 179 px wide there is no room. `bun bench/audit/audit.ts --out <dir> --corpus cynefin`: clean 3/3 at each width, no word
+  lost; 0 text under 4.5:1 and 0 lines under 3:1 in every scheme; four faces 0 overflow, 0 overlapping pairs; Geist 0
+  overflow, overlap or clip.
+- Cynefin, lines: 609 at the first cut, 490 after it (the row 490): the quarters' and the oval's boxes from one layout
+  value, the text boxes kept as they are placed, today's helpers folded.
+
+- Info: `showInfo` (absent where the text does not ask, where today writes false), `title` and `description`; no
+  parts. `VERSION` lives in the Schema-free draw module (so a page that only draws loads no Schema), the index
+  re-exports it, and a test holds it to package.json, as today.
+- Info, reading: `info`, then `showInfo` on its line or a later one (today only straight after `info`), `title`,
+  `accTitle:` (the title) and `accDescr` (the description, a line or a block), where today keeps accTitle and
+  accDescr apart. The writer puts the title and description in front matter, as packet's and cynefin's do. Corpus
+  2/2 reads, writes and reads back equal, with parts equal to today's (`bun $S/parity.ts info Info $S`, normalised by
+  `$S/norm-info.ts`: showInfo as a boolean).
+- Info, drawing: the title (title size) and `effect-diagram v0.1.0-beta.0` (body, `text2`) under it, from the left
+  margin, where today centres the version; one form, `card`, whose words wrap in a narrow room. Widths (`bun
+  $S/draw-all.ts info info <dir>`): 2 texts at 390, 768 and 1440, 219 by 52 px each, 0 wider than the room, 0
+  overlaps. `bun bench/audit/audit.ts --out <dir> --corpus info`: clean 2/2 at each width; 0 text under 4.5:1 in
+  every scheme; four faces and Geist 0 overflow, overlap or clip.
+- Info, lines: 95 at the first cut, 86 after it (the row 90; the info family is info alone, so the row is the gate).
+
+- The stress engine, `Layout.stress` (engines/stress.ts, 170 code lines; test/StressEngine.test.ts, 5 tests):
+  stress majorization (Gansner, Koren and North, 2004) on one flat level. Each pair wants to sit the fewest lines
+  between them apart, a line being the mean of the parts' larger sides plus the rank spacing (a pair no path joins,
+  one line past the longest path), weighted 1/d². From a golden-angle spiral in node order (`ordered`), so a graph
+  draws the same each run, each round (one Run slice, n² units) moves each free part to the weighted average of where
+  its pairs want it, then projects Align (to a pinned target's line or the targets' mean, by centre, start or end
+  edge), Distribute (evenly between the outermost) and Gap (the shortfall split between the free ends). It stops when
+  no part moves 0.1 px, the stress falls by under 1e-4 of itself, or at 300 rounds. Near shortens the wanted distance
+  between its targets to their half sizes plus its gap (or the node spacing), weighted 4/d²; a pin sets its axis,
+  which never moves. Then overlapping parts are pushed apart, each pair along the axis it overlaps least that a pin
+  leaves free, a pixel past half the node spacing (each pass sweeps the parts by left edge; at most 400 passes), the
+  rules are projected once more, and each axis no pin holds starts at 0. A rule the pins leave no room for comes back
+  unmet (an Align over two parts pinned apart, a Gap between two pinned parts).
+- Stress and the composer: `Compose.stress` is `withGroups(stressFlat)`, untrusted as tree and radial are (lane
+  follow-ups; at 8f it was `withGroups(stressFlat, true)`, trusted through `own`, since the check read an Align by
+  centres only). The composer's check (`verify`) reads an Align by centres, starts or ends through place.ts's
+  `misaligned`, grid's own check, at the sizes the level's rules give, so an Align at start or end over parts of
+  different widths comes back met (StressEngine.test's `b` and `c` at start; Layout.test's custom engine `lefts`).
+  Its lines are not routed twice: the engine routes every line (`finishPlaced`), so `withRoutes` hands its placement
+  back as it is (763 of 763 stress levels in the 372 drawings of flowchart's and architecture's corpora and fixtures
+  with `engine: "stress"` at 390, 768 and 1440, counted in a scratch copy); the composer copies its routes before
+  moving them, as for any engine it does not trust. Those 372 drawings and their problems are the same before and
+  after, and flowchart's draw page went 49,836 -> 49,813 B (it holds grid, so `misaligned` was there; the tree pages
+  gain it, +60 to +74 B). `bun bench/measure.ts` before and after (load 4): firstDraw net 60.3 -> 60.4 ms on bun,
+  165.5 -> 162.0 on node; typeDraw flowchart 0.390 -> 0.377 ms, architecture 0.334 -> 0.349 (neither runs the
+  check). `own` stays for layered, grid, manual and rail. Pins are exact in the engine's frame; the composer's
+  `normalise` moves a level whose parts reach below 0 (as it does for manual), so in a composed drawing pins hold
+  relative to each other, as the test checks. Not in `Compose.builtins`; flowchart's and architecture's engines
+  list it (step 8b).
+- Stress, timings (`bun $S/stress/time.ts`, load 5.92; random connected graphs, a spanning tree plus n/4 more lines,
+  parts 60-140 by 36 px, the median of five runs): 10 parts 0.4 ms, 30 1.0, 100 12.4, 200 66.3, 400 189.9, with 0
+  overlapping parts at each; rounds (`bun $S/stress/rounds.ts`) 54, 77, 238, 300 and 199. The first overlap pass,
+  over every pair with no tolerance and at most 50 passes, left 29 overlapping parts at 400; with a half-pixel
+  tolerance, a pixel's overshoot and the sweep, 100 parts settle in 5 passes, 200 in 139, and 400 stop at the 400th
+  with only gaps narrower than the spacing left. At 1,000 parts (`$S/stress/time1000.ts`, the same graphs, three
+  runs, load 15.9) it takes 1,676 ms and leaves 99 overlapping parts at the 400th pass: every round and the distances
+  are n², so the engine is for graphs of a few hundred parts; a larger one wants sparse stress (pivots), not built.
+
+- Railroad, speed: a track that starts where another ends goes on in that one's path (a module-level `tracker`), so
+  typeDraw's fixture (#13, the expression grammar) draws in 112 marks where it drew 140, the same lines; a label of
+  one word, or any label when no room is given, is measured once. Warm by stages (`bun $S/gate/stages.ts
+  railroad:13`, 2,000 calls after 200, load 17, before and after twice): Svg.write 0.146 -> 0.126 ms, the draw 0.125
+  -> 0.111-0.125. Its scanner stops at the first token that matches (it tried every pattern at each place): warm read
+  0.064 -> 0.047 ms. Audit clean 14/14 at each width after both.
+- The step's gate at 6ea821b5: `bun run ready` at b52da26e passed every stage but tests (types, lint, laws, gone,
+  lines, bytes, pure, api, packed ok; 359 s), where Packet's and Sequence's law tests ran past vitest's 30 s with
+  the machine on battery at 1% and load 11-20; `bun bench/ready.ts --only tests` on AC power at load 5: ok in 32 s,
+  421 tests. Packet's laws are the slowest of the five (18 s alone at load 15-26, Sequence's 16.7, Wardley's 9.9,
+  Railroad's 5.4): arbitrary packets up to today's 10,000 rows draw 20,000 to 40,000 marks (80-120 ms each). `bun
+  run ready` at a983a020 on AC power (load 18.5 -> 14.2): ok in 196.2 s (types 3.4, lint 0.1, tests 13.4, laws 1.5,
+  gone 0.3, lines 6.8, bytes 0.7, pure 0.2, api 167.9, packed 1.9); `bun bench/plant.ts` at a983a020: 17 of 17.
+- Laws on each type and the stress engine (29 tests in six files); the corpus law with parity against today's reader
+  (`bun $S/parity-wardley.ts $S`; `bun $S/parity.ts <type> <Module> $S`), read, read back equal and parts equal to
+  today's: wardley 19/19/19, packet 4/4/4, railroad 14/14/14, cynefin 3/3/3, info 2/2/2, the intended differences
+  in the entries above. Widths (`bun $S/draw-all.ts <type> <type> <dir>`, 390, 768 and 1440): 0 drawings wider than
+  the room and 0 lint overlaps in any type; reported: wardley's 4 `overlap` (notes their author put over a
+  component), packet's 3 `form-changed`, 3 `moved-label` and 1 `thinned-ticks`. Audit (`bun bench/audit/audit.ts
+  --out <dir> --corpus <type>`): railroad, cynefin and info clean at each width; wardley 18/19 at 390, packet 1/4 at
+  390 and 3/4 at 768, no word lost (the entries above); 0 text under 4.5:1 in every scheme; four faces and Geist 0
+  overflow, overlap or clip.
+- Bytes (`bun bench/gates/bytes.ts`), entry, /draw, /mermaid and /model: wardley 10,966 of 60,500, 7,022 of 48,200,
+  22,220 of 52,700, 3,141 of 18,500; cynefin 8,588, 5,155, 18,086, 2,506 (maps rows); railroad 6,815, 3,383, 18,097,
+  2,485 at b52da26e (6,907, 3,482, 18,196, 2,485 at 6ea821b5); packet 7,645, 4,192, 16,745, 2,571 (strips rows, as
+  maps'); info 3,896 of 26,500, 1,108 of 22,700, 12,424 of
+  33,300, 1,946 of 18,300. No page row names these types. ./Layout 23,321 of 23,400 and the barrel 87,880 of 87,900
+  (raised, FRICTION.md). Lines (`bun bench/gates/lines.ts`): wardley 896 of 1,040, cynefin 490 of 490, railroad 811
+  of 940, packet 331 of 360, info 86 of 90; maps 1,386 of 1,530, strips 1,142 of 1,300; step 8f +2,788 of 3,180;
+  package 24,133 of 41,640.
+- typeDraw (`bun bench/measure.ts --worktree . --probe bench/probes/rewrite.ts --out <f> --only typeDraw,firstDraw
+  --types wardley,cynefin,railroad,packet,info` at bf7bc8c9, AC power, load 7.7): medians wardley 0.415, cynefin
+  0.379, railroad 0.496, packet 0.409 ms, each under the maps' and strips' 2 x 0.33, and info 0.020 under 2 x 0.13;
+  warm 0.208, 0.167, 0.403, 0.217 and 0.015; firstDraw bun 78.9 ms, node 182.1. The same at 61d2a90f (before
+  railroad's tracker), on battery at 2% and load 14.7: 0.703, 0.592, 1.143, 0.682 and 0.033, over 2 x 0.33 for
+  three; at load 19.4 on AC: 0.251, 0.875, 0.947, 0.488 and 0.049. The family's ab is in FRICTION.md ("ab, the maps, strips
+  and info families' typeDraw").
+
 ## Step 9: Motion
 
 - Motion.ts (the declared module, plus `lerp`) on internal/motion.ts, the plain core; internal/scene.ts exports
@@ -802,6 +1089,444 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
 - Bytes (`bun bench/gates/bytes.ts` at c42d4e9e, load 2.93): ./Motion 8,030 B, risen 4,300 -> 8,100, and the barrel
   83,562, risen 82,500 -> 83,600, each rounded up to 100 B (FRICTION.md, with the declared-API entries for `build`
   over a drawn scene and for `lerp`).
+
+## Step 8a: Graphs
+
+- The scripts and outputs below are in the lane's scratch folder, `$S`:
+  /private/tmp/claude-501/-Users-cjpher-Documents-effect-diagram/3ac98837-bea6-4086-bc6f-dac56a85d932/scratchpad/lane8a.
+- The graph kit (internal/graph.ts, 656 to 731 code lines) gained what the family needs beyond flowchart, each
+  general: compartments (a node's sections of rows, cells in columns), labels at a line's two ends (placed first, the
+  half rank given room for them), a type's own shapes and line ends merged under the look's, a node's own style
+  under the look's rules, and hollow ends backed by the canvas. internal/reader.ts (107) holds the helpers the
+  graph readers share (directions, `classDef`/`style`/`cssClass` lines as look rules, `accTitle`/`accDescr`).
+  Flowchart's reader keeps its own copies: moving them out moved the flowchart page from Mermaid's Effect-inside
+  count over its row (43,826 against 43,800). `Mermaid.write` writes no front matter when every key `writeFront`
+  returns is undefined.
+- Kit cost to flowchart's pages: draw only 41,380 to 42,242 B outside (Effect inside +14,460 of 16,000); from Mermaid
+  60,332 (Effect inside +43,760 of 43,800). Backing a group's caption only where a line passes (4 fewer marks on the
+  class fixture) was reverted: it moved that count to 43,806-43,827 B in three formulations.
+
+### class
+
+- Four modules: model.ts 48, draw.ts 115, index.ts 25, mermaid.ts 423 (reader and writer): 611 of the type's 700.
+  A class keeps its members as written (`+deposit(amount) bool`; one with `(` is a method), its generic and its
+  annotations; a relation names its two ends (`head` at `to`, `tail` at `from`: none, arrow, triangle, diamond,
+  filled-diamond), its line, its label and the counts at its ends; a lollipop is a class of kind `lollipop`;
+  namespaces nest by `parent` (acyclic); a note may be `for` a class. `classDef`, `style` and `cssClass` lines are
+  look rules; `direction` is `layout.direction`.
+- Reader: both member forms, generics (`~T~`), both annotation forms, every relation arrow both ways with labels
+  and counts, lollipops (`()--`, `--()`), namespaces nested and dotted (`A.B` is B in A), labels (`class A["x"]`),
+  backticked names, notes, `click`/`link` hrefs, `:::`, accTitle/accDescr, comments. Lossy: callbacks, tooltips,
+  front matter the type doesn't take (`class.hierarchicalNamespaces`). The writer writes what it reads; a member
+  holding a brace is reported unsupported.
+- Not drawn (the type's coverage, 15 of 17): a member's classifier (`*` italic, `$` underlined) shows as written;
+  `hideEmptyMembersBox`.
+- Parity, `bun $S/parity.ts $S class` from packages/effect-diagram: read 38 of 38, read back equal 38, parts equal to
+  today's 35. On purpose: #6, a backticked name's id keeps what `Part.Id` holds (`Odd Name!` is id `Odd_Name`, label
+  `Odd Name!`); #29 and #31, a link stays as written (today's adds a `/`, as flowchart's #103 and #104).
+- Width, `bun $S/draw-all.ts class class <out> 390,768,1440`: 114 drawings, none wider than its room; problems
+  besides `lossy` and `wrapped`: `form-changed` 3 (#0, #11, #12 at 390, the wide form). No `overlap`.
+- r11's render audit (`bun bench/audit/audit.ts --out <dir> --corpus class`, load 4.9): clean at 390, 768 and 1440
+  for 38 of 38; 0 text under 4.5:1 and 0 lines under 3:1 in every scheme; Verdana, Arial, system-ui and Times: 0
+  overflowing labels, 0 overlapping pairs; Geist: 0 overflow, overlap or clipping.
+- Lines: extrapolate.py, read-only (`$S/extrap`), with lane 7's measured-step7.json, class at 188 and 423 with
+  coverage 0.8824 (type) and 1.0 (reader), and the graph kit at 2,866 (graph.ts 749 and reader.ts 107 at f4c4cb7f):
+  graphs' pooled ratios move from 0.17 to 0.27 (type) and 0.49 to 0.52 (reader); types and readers 20,305 lines
+  (band 12,502-33,383). The family's rows, reset by plan_targets' rule (each type's point plus 10%, rounded up to
+  10, and 47 lines a type for core growth over the six estimated): class 700, swimlane 150, state 410, er 380,
+  requirement 310, usecase 840, agentflow 490, allowance 320; the step row 4,780 to 3,600 (`$S/reset8a.py`).
+- Bytes (`bun bench/gates/bytes.ts` at 62f1625e): index 34,903 of 38,400, /draw 31,140 of 34,300, /mermaid 47,280 of
+  52,100, /model 3,003 of 3,400 (each row its measurement plus 10%).
+- Speed: the reader scanned every line for braces and ran its comment test per character; now a line without a
+  brace isn't scanned (read 0.025 to 0.021 ms warm on the fixture). typeDraw through the probe (load 2.48-2.52):
+  0.462 ms (gate 0.66), warm 0.162.
+- `ab`, `bun bench/ab.ts --rounds 5 --only typeDraw --types class`: over by a little in three runs. First call 1.028,
+  1.046, 1.029; warm 1.044, 1.028, 1.009 (loads 2.4-4.4, 2.3-4.1, 3.1); early calls 0.963, 0.840, 0.987. firstDraw
+  0.668 (bun) and 0.337 (node). In a fresh process after a flowchart, the class fixture's first read still takes
+  2.5 ms against 0.23 warm: its patterns, its reader's first run and `\p{L}` expressions (0.06 ms each to compile),
+  and the class model's Schema compiled by `Check.inspect`; warm, Svg.write is 35% of a call and the scene lint 17%.
+- Later in the step (0458aa0b) class took the shared reader and kit helpers below: 526 code lines (mermaid.ts 349,
+  draw.ts 104), parity unchanged.
+
+### Kit changes after class
+
+- 3d24960c: an author's `spacing` is held between 0 and 1,000 px. State's generated models (the laws' seed 1) gave
+  `spacing.node` -1.8e308 and the layered sums went NaN (drawTotal). Flowchart and class never drew such a model.
+- 8ef64f5c: a title widens the scene to hold it. State #19 and #20 put accTitle's title over a 126 px chain, past the
+  canvas: r11's dark contrast 1.08 and 3 clipped texts.
+- 0458aa0b: graph.ts `Spec.problems` (a type's own, listed first; each type wrapped `Run.map` for them), `forms` (tall,
+  wide, narrow) and `engines` (layered, grid, manual); reader.ts `fail`, `header`, `direction`, `looks` (`classDef`
+  and `style` as look rules on a collection) and `front` (the front matter a graph's lines don't carry).
+- Bytes over the three: no barrel change (83,583); the flowchart page from Mermaid's Effect inside 43,760 to 43,770
+  of 43,800 (43,787 between), draw only 42,242 to 42,284.
+
+### state
+
+- Four modules: model.ts 35, draw.ts 64, index.ts 18, mermaid.ts 292: 409 of the type's 410. A state has a `kind`
+  (start, end, choice, fork, join, region; none for a plain state), a `parent` (acyclic), a label and details, a
+  class and a link; a transition `from` and `to` with a label; a note `for` a state on a `side`, or alone. A
+  composite's direction is a `Group` layout rule.
+- Reader: what the module's doc lists. A state belongs to the last composite whose lines name it; `[*]` is its
+  scope's `<id>_start` or `<id>_end`; regions are `divider-id-<n>`, numbered as Mermaid numbers them, the trailing
+  ones in the order their composites open, an empty one dropped. A composite reads top to bottom unless its lines
+  say otherwise and keeps a direction only where it differs from what holds it (today's rule). `class` and `click`
+  lines change states other lines name; `%%` ends a line. Lossy: `hide empty description`, `scale`, click
+  callbacks, tooltips and targets.
+- The step gate, linear reading: `bun $S/linear.ts` (Mermaid.read with the part budget raised; the 1,903-transition
+  text holds 3,807 parts, over the default 2,000, so by default it fails at once `TooLarge`), median of 3, load 1.9:
+  flat chains of 112, 212, 412, 812, 1,903, 3,806 and 7,612 transitions read in 0.6, 0.8, 1.4, 2.2, 5.1, 9.3 and
+  17.8 ms (2.3-2.8 µs a transition from 812 on); nested composites, 73 to 2,800 deep, in 0.5, 0.7, 1.7, 3.8, 9.9
+  and 21.1 ms. Today's reader on the same texts (`bun $S/linear.ts today`): 13.4, 59.0, 401 and 3,719 ms to 812
+  transitions, 36.5, 216 and 1,253 ms to 278 composites; r4's figure for 1,903 is 45.5 s. State.test.ts reads the
+  1,903 under 2 s.
+- Parity, `bun $S/parity.ts state state`: read 22 of 22, read back equal 22, parts equal to today's 20. On purpose:
+  #19 and #20, accTitle is the title (as flowchart's). Ten more texts (`bun $S/cmp.ts State state state
+  $S/state-cases.json`: nested regions, an empty trailing region, directions at three depths, comments, notes,
+  kinds) read as today's does and read back.
+- Width, `bun $S/draw-all.ts state state <out> 390,768,1440`: 66 drawings; one wider than its room: #16 at 390
+  (three concurrent regions side by side, the narrow form, 59 px over), reported `form-changed` and `scrolls`.
+  Today's draws it 1,044 px wide at every width, with no warning.
+- r11's audit (`bun bench/audit/audit.ts --out <dir> --corpus state`, load 2.6-2.9): clean at 390 for 21 of 22 (#16),
+  at 768 and 1440 for 22; 0 text under 4.5:1 and 0 lines under 3:1 in every scheme; the four faces 0 overflow and 0
+  overlap; Geist 0 overflow, overlap or clipping (3 clipped and dark text at 1.08 before 8ef64f5c).
+- Laws pass (after 3d24960c); the corpus law holds on 22.
+- Bytes (`bun bench/gates/bytes.ts` at 0458aa0b): index 34,750 of 38,300, /draw 31,049 of 34,200, /mermaid 47,442 of
+  52,100, /model 2,918 of 3,300 (the estimated rows lowered to their measurement plus 10%; /mermaid stays at its
+  ceiling).
+- typeDraw through the probe (fixture state-docs.json#19; load 2.6): 0.387 ms (gate 0.66). `ab`, `bun bench/ab.ts
+  --rounds 5 --only typeDraw,firstDraw --types state` (loads 2.3-2.7): first call 1.001, warm 1.053, both over;
+  early calls 0.908; firstDraw 0.656 (bun) and 0.332 (node). Open, as class's.
+
+### er
+
+- Four modules: model.ts 47, draw.ts 69, index.ts 18, mermaid.ts 225: 359 of the type's 380. An entity has a label,
+  attributes (type, name, keys PK/FK/UK, comment), a `frame` and a class; a relationship ends `from` and `to` at
+  entities or frames, a cardinality at each end (only-one, zero-or-one, zero-or-more, one-or-more, parent) and a
+  label, dashed when `identifying: false`; frames nest by `parent` (acyclic) and carry a direction as a `Group`
+  layout rule.
+- Reader: what the module's doc lists. An entity or a frame belongs to the first frame to close whose lines name it;
+  a quoted name an id cannot hold keeps its text as the label (`R.idOf`, shared with requirement since 19fe4993).
+  Cardinality words and symbols in any case; `{` and `}` in `o{`, `}|` are not braces.
+- Drawing: crow's-foot ends in a 24 px box, the most at the entity; each open end is one stroke that runs back along
+  the line between its pieces, so an end is one path (two with a ring), not one a piece: 15 paths on #11, not 21,
+  and 14,130 B of SVG, not 15,139. On a dashed line the stretches between two bars show solid.
+- Parity, `bun $S/parity.ts er er`: read 25 of 25, read back equal 25, parts equal to today's 25 (the map compares
+  a sanitized id's label with today's id). On purpose: a quoted name an id cannot hold has a sanitized id and the
+  label (#4, #16); `stroke-dasharray: 5 5` is the dash [5, 5] (today's keeps "55"); frames' styles and classes are
+  not kept; `accTitle` and `accDescr` are the title and description; some malformed lines read leniently.
+- Width, `bun $S/draw-all.ts er er <out> 390,768,1440`: 75 drawings; one wider than its room: #11 at 390 (the
+  attribute tables side by side, the narrow form, 251 px over at scale 0.86), reported `form-changed` and
+  `scrolls`; today's draws it 691 px wide with no warning. `form-changed` also at #13, #14 and #21 at 390.
+- r11's audit (`bun bench/audit/audit.ts --out <dir> --corpus er`, load 2.1-3.1): 0 overflow, 0 overlap, Geist 0
+  overflow, overlap or clipping.
+- Laws pass; the corpus law holds on 25.
+- Bytes (`bun $S/entry.ts`, as the gate builds, at 19fe4993): index 34,858 of 38,400, /draw 31,066 of 34,200,
+  /mermaid 46,915 of 51,700, /model 3,035 of 3,400.
+- typeDraw through the probe (fixture er-docs.json#11): 0.628 ms at load 3 (gate 0.66), 0.741 ms at load 3.2-4.0.
+  ab at the end, for the family, in FRICTION.md.
+
+### requirement
+
+- Four modules: model.ts 42, draw.ts 77, index.ts 19, mermaid.ts 171: 309 of the type's 310. A requirement has a
+  `kind` (functional, interface, performance, physical, design-constraint; none for a plain one), a label, a
+  `number`, `text`, `risk` and `verification`, and a class; an element a label, `type`, `reference` and a class; a
+  relation `from` and `to` (requirements or elements) and its `type`.
+- Reader: what the module's doc lists. As Mermaid has it, of a field given twice the first counts, and `class`, `:::`
+  and `style` lines style the parts named before them, a `style` line up to its first name that is none;
+  `b <- type - a` is `a - type -> b`. Risk and verify method in any case; an unknown one fails the line.
+- Drawing: a box, «kind» over the name, then a row per field. `contains` is solid with a circled cross at the
+  container and nothing at the part, as Mermaid draws it; the rest dotted with an arrow. The cross is one stroke.
+- Parity, `bun $S/parity.ts requirement requirement`: read 9 of 9, read back equal 9, parts equal to today's 9. On
+  purpose: `accTitle` and `accDescr` are the title and description (today's drops them); a quoted name an id cannot
+  hold has a sanitized id and the label.
+- Width, `bun $S/draw-all.ts requirement requirement <out> 390,768,1440`: 27 drawings; three wider than their room,
+  all at 390 in the narrow form (two boxes side by side): #1 and #2 52 px over, #4 311 px over (scale 0.86),
+  reported `form-changed` and `scrolls`. Today's draws them 505, 505 and 549 px wide with no warning.
+  `form-changed` also at #5 at 390.
+- r11's audit (`bun bench/audit/audit.ts --out <dir> --corpus requirement`, load 3.5-4.1): 0 overflow, 0 overlap,
+  Geist 0 overflow, overlap or clipping.
+- Laws pass; the corpus law holds on 9.
+- Bytes (`bun bench/gates/bytes.ts`, the type's tree on 95b17609): index 34,580 of 38,100, /draw 31,164 of 34,300,
+  /mermaid 46,112 of 50,800, /model 2,522 of 2,800 (the estimated rows lowered to their measurement plus 10%).
+- typeDraw through the probe (fixture requirement-docs.json#2, load 3.2-4.0): 0.433 ms (gate 0.66). ab (loads
+  4.5-6.5): early calls 0.739, first call 0.959, warm 0.844; the family's figures at the end, in FRICTION.md.
+
+### usecase
+
+- Four modules: model.ts 68, draw.ts 123, index.ts 20, mermaid.ts 276: 487 of the type's 840. Actors (a `kind`,
+  hollow or awesome, an `icon`, `business`, a stereotype), use cases (`shape: "rect"`, `business`, a stereotype),
+  boundaries (`kind: "package"`), data (a `json` object) and notes (`for` a part); a part sits in a boundary by
+  `boundary`, and a relationship ends `from` and `to` at actors, use cases, boundaries or data, with a `type`
+  (include, extend, generalization), a label, `head` and `tail` ends (arrow, none, circle, cross) and a `length`.
+- Reader: what the module's doc lists. A name first met in a line is a use case, in the boundary open at the time
+  (an actor only by `actor`); `Id@{...}` dresses a part already met; `json`'s text is read by
+  `Schema.fromJsonString`, not `JSON.parse`, which the language service refuses.
+- Drawing: an actor is a figure over its label, the kit's `figure` (f661e9de: a node's shape drawn at a fixed size
+  above its label, not round it, so a long name widens the node and not the figure): a stick figure in two paths
+  (the head, then the limbs in one stroke), the hollow and awesome silhouettes, a business actor's slash. A use case
+  is an ellipse (a business one slashed; `rect` a rounded box), a boundary a group, data a box with a row a key, a
+  note a note with a dotted line to its part; generalization ends in a hollow triangle, include and extend are
+  dotted with «include» and «extend».
+- Parity, `bun $S/parity.ts usecase usecase`: read 24 of 24, read back equal 24, parts equal to today's 22. #21 and
+  #22 differ in `accTitle` alone, the title here (today's drops it). On purpose too: an icon is kept by name and
+  drawn as the stick figure; a data part's JSON is an object in its own key order; a line's `@{ animation }` is
+  reported `lossy`.
+- Width, `bun $S/draw-all.ts usecase usecase <out> 390,768,1440`: 72 drawings; four wider than their room, all at
+  390 in the narrow form at scale 0.86: #1 and #2 57 px over, #7 163 px, #22 526 px (1,068 px wide), reported
+  `form-changed` and `scrolls`; today's draws them 735, 735, 729 and 1,262 px wide with no warning. `form-changed`
+  also at ten more at 390 and at #22 at 768 (the tall form, turned). With `Testing.fixedText()` #22 at 768 also
+  reports an `overlap`: the "starts" line crosses Staff's label (test/UseCase.test.ts).
+- r11's audit (`bun bench/audit/audit.ts --out <dir> --corpus usecase`, load 5.1-7.2): 0 overflow, 0 overlap, 0
+  contrast under 4.5, 0 lines under 3, Geist 0 overflow, overlap or clipping.
+- Laws pass; the corpus law holds on 24.
+- Bytes (`bun bench/gates/bytes.ts`, load 7.6): index 35,202 of 38,800, /draw 31,631 of 34,800, /mermaid 47,512 of
+  52,300, /model 2,657 of 3,000 (the estimated rows lowered to their measurement plus 10%). The figure adds about
+  60 B to each graph type's /draw; the barrel is unchanged (85,016).
+- typeDraw through the probe (fixture usecase-docs.json#2, load 7.1-7.2): 0.521 ms (gate 0.66).
+
+### swimlane
+
+- Four modules: model.ts 4, draw.ts 98, index.ts 23, mermaid.ts 18: 143 of the type's 150. The model is flowchart's
+  under the identifier `Swimlane`: its top-level groups are the lanes (`groups`, a node's `group`), a group inside a
+  lane is a group in it, and a node in no group sits in a band of its own after the lanes. Today's names them `lanes`
+  and a node's `lane`; keeping those names would take a reader of its own, about a hundred lines more (the lead kept
+  flowchart's).
+- Reader: flowchart's grammar under the `swimlane-beta` header (its first pattern, and the first row it writes, take
+  the word), so it reads, keeps and reports what flowchart's does.
+- Drawing: flowchart's under its own name (`drawingOf("swimlane")` from flowchart's drawing.ts, a module the package
+  does not export, the lead's call; 373cf8ae), with lanes from its engines: layered,
+  grid and manual each run with lanes. The engine places the flow with the lanes taken out; each lane's parts then
+  move across into its band, in the groups' order 8 px apart, keeping their places along the flow and among
+  themselves, and the titles take the start of the flow (a column left of rows, a row above columns). The engine
+  then runs again with every node pinned where its lane put it and an `Order` across, so it routes the lines and
+  places their labels between the nodes' final places. Routing again with the straight router instead
+  (internal/place.ts `routeAll`) drew lines through boxes (#10's back edge across "Review request"). A line to a lane
+  goes to its first node. No kit change.
+- Parity, `bun $S/parity.ts swimlane swimlane`: read 13 of 13, read back equal 13, parts equal to today's 13 (the map
+  compares today's `lanes` and `lane` with `groups` and `group`, a lane with no title labelled by its id).
+- Width, `bun $S/draw-all.ts swimlane swimlane <out> 390,768,1440`: 39 drawings; seven wider than their room, all at
+  390, whose author holds the direction (`LR`, #10 `TB`): #0 and #1 161 px over, #2 512, #8 466, #9 601, #10 127 and
+  #12 366, at scale 0.86 in the narrow form, reported `form-changed` and `scrolls`; today's draws them 750, 750,
+  1,377, 1,181, 1,595, 640 and 1,016 px wide with no warning. `form-changed` also at #4 to #7 and #11 at 390 (the
+  tall form turned, the lanes as columns) and at #2, #8, #9 (turned) and #12 (narrow) at 768.
+- r11's audit (`bun bench/audit/audit.ts --out <dir> --corpus swimlane`, load 4.5-5.0): 13 drawings, 0 errors, clean
+  at 768 and 1440 and 7 wider at 390 (the scrolls above); 0 contrast under 4.5 and 0 lines under 3 in every scheme;
+  0 overflow or overlap in four faces; Geist 0 overflow, overlap or clipping.
+- Laws pass (fitSound told that an invisible line draws nothing, as flowchart's test tells it); the corpus law
+  holds on 13.
+- Bytes (`bun bench/gates/bytes.ts`, load 5.1): index 35,962 of 39,600, /draw 31,999 of 35,200, /mermaid 50,321 of
+  52,700 (the family's ceiling, under the measurement plus 10%), /model 3,150 of 3,500.
+- typeDraw through the probe (fixture swimlane-docs.json#1, load 4.6): 0.444 ms (gate 0.66).
+
+### agentflow
+
+- Four modules: model.ts 43, draw.ts 69, index.ts 23, mermaid.ts 303: 438 of the type's 490. Steps (a `kind`: task,
+  the default, tool, input, decision, refdoc, action or connector; `meta`, the other keys of Mermaid's `@{ ... }` as
+  written), flows (an agent: a `parent`, `shared` for Mermaid's `global`, `collapsed`, `meta`) and lines (`from` and
+  `to` a step or a flow, a `kind`: sequence, the default, reference or failure; a label; an optional id). A step sits
+  in a flow by `flow`.
+- Reader: what the module's doc lists. A step is in the first flow to close that names it, the innermost, as
+  Mermaid's flowchart does with subgraphs: #9 declares `city` in Coffee Team and names it in Researcher's chain, and
+  both readers put it in Researcher. A name a flow has is that flow wherever it was met first; the `global` blocks
+  are one flow, `global`, `shared`; `config.agentflow`'s `nodeSpacing` and `rankSpacing` are the layout's spacing,
+  and the writer writes them back there. The writer declares every step first and names it in its flow's block
+  after, so a read keeps the steps in the order written.
+- Drawing: the graph kit's. A step's kind is its shape (a task rounded, a tool a subroutine, an input a
+  parallelogram, a decision a diamond, a refdoc a lined document, an action a hexagon, a connector a cylinder); a
+  flow is a group; a collapsed flow is one box that counts its steps, the lines to what it hides drawn to it, and
+  the steps, flows and lines inside it reported `omitted` (info). A line that follows is solid with an arrow, one
+  that reads dotted with no ends, one that fails solid with a cross. No kit change.
+- Parity, `bun $S/parity.ts agentflow agentflow`: read 12 of 12, read back equal 12, parts equal to today's 12. On
+  purpose, and filled in by the map: today's gives every step a label (its id) and a kind (task) and every flow a
+  label, the shared one `global`, a title of "Agent flow", a line's kind as `semantic`, and lists a flow after the
+  flows inside it; here what the text leaves out stays out, and flows are in the order opened. Kept here and
+  dropped by today's: classes, `style` lines and a line's id; `click` and `linkStyle` are `lossy`.
+- Width, `bun $S/draw-all.ts agentflow agentflow <out> 390,768,1440`: 36 drawings, none wider than its room;
+  `form-changed` at #3 at 390 (its `LR` turned), and #7 reports what its collapsed flow hides at every width.
+- r11's audit (`bun bench/audit/audit.ts --out <dir> --corpus agentflow`, load 7.3-7.5): 12 drawings, 0 errors,
+  clean at 390, 768 and 1440; 0 contrast under 4.5 and 0 lines under 3 in every scheme; 0 overflow or overlap in
+  four faces; Geist 0 overflow, overlap or clipping.
+- Laws pass; the corpus law holds on 12.
+- Bytes (`bun $S/entry.ts`, the bytes gate's build, at load 7): index 34,998 of 38,500, /draw 31,229 of 34,400,
+  /mermaid 47,160 of 51,900, /model 2,959 of 3,300 (the estimated rows lowered to their measurement plus 10%).
+- typeDraw through the probe (fixture agentflow-docs.json#2, load 7.0-7.1): 0.624 to 0.650 ms in three runs (gate
+  0.66).
+
+### The step's gate, after merging rewrite 205a441d
+
+- Laws and the corpus law per type: the eight graph test files (the seven and flowchart's), 48 tests, pass.
+  Parity with today's reader, `bun $S/parity.ts <type> <type>`, as each section records: state 20 of 22, class 35 of
+  38, er 25, requirement 9, usecase 22 of 24, swimlane 13, agentflow 12, each difference one its section lists.
+- The state reader, linear (`bun $S/linear.ts`, load 17): flat chains of 112 to 7,612 transitions in 2.5 to 41.8 ms,
+  the 1,903-transition text in 15.6 ms (8.2 µs a transition, falling as the chains grow); nested composites 73 to
+  2,800 deep in 1.2 to 53.2 ms.
+- Widths, `bun $S/draw-all.ts <type> <type> <out> 390,768,1440`: the drawings wider than their room are the ones
+  each section records (state 1, er 1, requirement 3, usecase 4, swimlane 7, class and agentflow none; all at 390,
+  reported `scrolls`). Rewrite's pipeline now adds `text-floor` (info) to each of those and `moved-label` (info, the
+  line labels as numbered notes) to the narrow form's.
+- r11's audit on the seven corpora (load 11.8-30.3): 0 errors, 0 lost words, 0 contrast under 4.5 or lines under 3
+  in every scheme, 0 overflow or overlap in four faces, Geist 0; wider only at 390, the scrolls above.
+- The PURE gate's rules from rewrite (b3dabad1, 09c38027) found module-level calls, spreads, reads and tagged
+  templates in five of the readers; 34f2ea1c makes them droppable (requirement 308 of its 310 lines after).
+- Lines: the step +2,958 of 3,600, the graphs family 3,513 of 4,820. Pages and bytes: the bytes gate holds (142
+  weighed).
+- ab for the family, in one run (FRICTION.md, "ab, the graphs family's typeDraw against today's"): every pair under
+  1, class's and state's (over 1 by a little before the merge) now 0.599 to 0.903; typeDraw through the probe 0.171
+  to 0.488 ms.
+
+## Step 8b: Grid
+
+- The scripts and outputs below are in the lane's scratch folder, `$S`:
+  /private/tmp/claude-501/-Users-cjpher-Documents-effect-diagram/3ac98837-bea6-4086-bc6f-dac56a85d932/scratchpad/lane8b.
+- Flowchart's engines (38349677, `Step: 7`): layered (the default), stress, grid, tree, manual and rail, as
+  plan/API.md declares; Flowchart.test draws one flowchart under each.
+- The grid engine (engines/grid.ts, 79 to 337 code lines) is today's Architecture placer ported, as plan/API.md
+  declares `Layout.grid`. Every part takes a cell and every group a solid rectangle of cells, laid out innermost
+  first and placed in its parent whole. A line whose two ends have sides (`Port` rules) puts its far end, or the
+  block holding it, in the next cell that way: facing sides in line, a bend one cell along and one back, like sides
+  side by side. `Align` rules join parts the same way and are followed first. A taken place moves the block on, or
+  aside to the nearer free place when its line runs straight; a part several placed parts reach through the same
+  sides lines up with the middle one. Each joined set, and each part joined to none, is packed in rows about as long
+  as they are deep (today's square root of the area). A pin takes the nearest cell when it is free and inside the
+  part's own groups only; else it is unmet. Columns are as wide as their widest part and rows as tall as their
+  tallest, the same across groups, so `align column` holds across groups as today's does; a group's padding and
+  caption take room at its edge columns and rows.
+- The composer hands an engine that boxes its groups itself (grid) the whole graph, unless a `Group` rule asks for
+  another engine or a gap; then it lays groups out on their own as before.
+- `misaligned` (internal/place.ts) takes the parts' sizes and an Align's `at`: start checks tops (or left edges), end
+  bottoms, centre middles. Part sizes are clamped to 0..65,536: the drawTotal law drew Infinity when a selector,
+  which ignores `role`, picked a Size rule with an unbounded minimum (flowchart did the same before).
+- The graph kit (internal/graph.ts, 749 to 795): a group's icon before its caption (`GroupSpec.icon`); on orthogonal
+  routes, a line into a part drawn as a figure with words under it (an icon) ends at the figure's side, level with
+  its middle, and a restyled route keeps the direction its end handles leave in; a group's caption moves along its
+  top edge past the lines that cross it (to the left edge when there is no room after them).
+- Bytes: the grid engine alone is 3,777 B gzip (the placeholder was 827; dropping its large-block list and slide
+  cache saved 151). The composer named grid in its built-ins and its trusted and whole sets, so every page that
+  composes a layout carried it: the toy page went to 38,762 of 36,800 B, mindmap, ishikawa and treeview over their
+  rows. Each built-in wrapper now lists itself where it is made (`withGroups(engine, own, as)`), so a page that
+  never names grid never loads it: the toy page is 34,922 (762 under the lane's start), mindmap, ishikawa and
+  treeview 1,700 under. `Compose.builtins` holds the built-ins the page holds, and swimlane names its three engines
+  instead of slicing it. Tests load every module, so nothing changes there; in a page without grid, a `Group` rule
+  naming grid falls back to its parent's engine with unknown-engine, which `pick` already reported. The graph types
+  that offer grid (Kit.engines: layered, grid, manual) grew 1,800 B, inside their rows.
+
+### architecture
+
+- Four modules: model.ts 49, draw.ts 135, index.ts 26, mermaid.ts 134 (reader and writer): 344 of the type's
+  1,210.
+- The model: services (label, icon or words, group), junctions, groups (label, icon, parent; acyclic), edges (two
+  ends with their sides, label, arrowheads to, from or both, and `{group}` at either end), title, description, layout
+  and look. `align row a b c` is an Align rule on axis y at start (a row lines up tops, so the icons sit in line),
+  `align column a b` one on axis x (middles); other Align rules go to the front matter.
+- The drawing: icons in 48 px squares (database, server, disk, internet, cloud, and a card), named `icon-*` so the
+  look's own `cloud` shape does not replace them; an icon the look lacks (`logos:aws-ec2`) is a card, reported
+  (unknown-shape, info). A junction is a 10 px dot in the line colour that lines meet at. The sides go to an engine
+  as `Port` rules only when it honours Port (grid, layered), so stress and manual do not report them. Forms: grid
+  (orthogonal lines), compact (tighter, line labels as notes), narrow (layered, top to bottom, notes). Engines: grid
+  (the default), layered, stress, manual.
+- Parity, `bun $S/parity.ts architecture architecture`: read 6 of 6, read back equal 6, parts equal to today's 6 of 6.
+- Widths, `bun $S/draw-all.ts architecture architecture $S/w-arch 390,768,1440`: 18 drawn, none wider than its room;
+  problems: #5's five icon-pack icons, unknown-shape at each width.
+- Lines cross no labels: the test samples every line at 97 points against every other part's text, the six
+  examples at 390, 768 and 1440; none crosses, and the drawings report no problem but unknown-shape.
+- r11's audit, `bun bench/audit/audit.ts --out $S/audit-arch --corpus architecture` (load 15.4): 6 clean at 390, 768
+  and 1440, 0 lost words, contrast 0 under (36 texts, 181 lines, least 6.33), 0 overflow or overlap in four faces,
+  Geist 0.
+- typeDraw, `bun bench/measure.ts --worktree . --probe bench/probes/rewrite.ts --out $S/m-arch.json --only
+  typeDraw,firstDraw --types architecture` (load 13.2 to 12.5): 0.343 ms (the gate 0.66, the grid family's 0.33 at
+  ratio 2), first call 7.83, warm 0.134; firstDraw bun 61.8 ms, node 163.6 ms. After merging rewrite 8a208388
+  (abf292c4, load 10.2 to 9.7): 0.335 ms, first call 7.70, warm 0.111, the module's load 95.6 ms; firstDraw bun 62.7,
+  node 162.0.
+- extrapolate.py, read-only: step 8f's input with 8a's class and graph kit, 8e's pie and xychart, the graph kit
+  3,170 (grid 79 to 337, graph.ts 749 to 795) and architecture at 205 and 132 (complete, no coverage scaling), `uv run
+  --no-project python -I research/tools/extrapolate.py research/baseline/baseline.json $S/extrap/measured-8b.json
+  $S/extrap/step8b.md $S/extrap/step8b.json` from the plan folder. The grid family's pooled ratios are 0.15 (type)
+  and 0.40 (reader); it estimates block at 69 + 502 and c4 at 85 + 463. Types and readers 20,197 lines (band
+  11,924-43,055), the package point 34,434 (band 24,309-60,372; simulated P50 35,023 and 35,476, P90 36,395 and
+  39,818). The rows are not lowered on it; each is reset by its measurement.
+
+### block
+
+- Four modules: model.ts 40, draw.ts 109, index.ts 26, mermaid.ts 268 (reader and writer): 443 of the type's 1,040.
+  The rows and columns are internal/cells.ts (93 lines, in the step's row, not the type's), which c4 shares.
+- The model: one ordered collection of cells, `blocks` (a block, a space with `kind: "space"` and no id, or a group
+  with `kind: "group"` holding a grid of its own), each with its words, shape (the look's names: `round`, `stadium`,
+  `subroutine`, `cylinder`, `circle`, `dbl-circ`, `odd`, `diamond`, `hexagon`, `parallelogram`, `lean-l`, `trap-b`,
+  `trap-t`; absent a box), an arrow block's `points`, `span`, a group's `columns`, `parent` (acyclic) and `class`;
+  the top grid's `columns`; edges with words, line (solid, dotted, thick), head and tail. Today's model nests items
+  in groups; the order of the cells is the grid, so one list with parents keeps it.
+- Reading: a block takes its place where a line names it first, unless an edge named it first and a later line
+  places it (today's rule); a group without an id is `group-1`, `group-2`, ... in the order written. The header
+  `block` is the same word as a group's open line, so the grammar's lines write it `block-beta`. Intended differences
+  from today's reader: `&nbsp;` and the other entities are decoded (`&nbsp;&nbsp;&nbsp;` is three spaces), and a
+  line with an arrowhead only at its start (`<---`) keeps its ends with a tail, where today's swaps them.
+- The drawing: the manual engine (the default) gets each block's cell as a pin and its size when it fills its cell;
+  the kit's `draw` takes an `arrange` step that sees the measured parts before layout (internal/graph.ts, 21 lines),
+  so the type sizes its cells from what the kit measured (`Cells.arrange`, columns stretched to the group's room).
+  Columns are as wide as the widest block's share, rows as tall as their tallest; blocks grow to fill their cells,
+  circles, diamonds and arrows keep their size. A group's padding and caption are the composer's, so its box is its
+  cell. Arrow blocks are the type's own shapes (a bar on each axis it points on, a head at each end), an upright one
+  broader. layered and grid lay the blocks out as a graph. A space is empty cells: the laws are told it is not drawn
+  (as flowchart's invisible lines).
+- The kit's text on an author's fill takes black where white reads better but under 4.5:1 and black reaches it:
+  Mermaid's `#969` fill (white 4.45, black 4.71).
+- Parity, `bun $S/parity.ts block block`: read 30 of 30, read back equal 30, parts equal to today's 30 of 30 (the
+  map decodes today's `&nbsp;`).
+- Widths, `bun $S/draw-all.ts block block $S/w-block 390,768,1440`: the wider ones scroll, reported: #0, #15, #17,
+  #22 and #26 at 390, #15 at 768 (a row of four long labels, 127 px over).
+- r11's audit, `bun bench/audit/audit.ts --out $S/audit-block --corpus block` (load 26.8): 0 errors, 0 lost words,
+  0 overflow or overlap in four faces, Geist 0; wider at 390 the five above, at 768 #15. Contrast: 2 texts of 94
+  under 4.5 (#23 and #24 write white text on `#bbf` themselves, 1.8) and 1 line of 15 under 3 (#25's `#333` stroke
+  on its `#969` cylinder), as the author wrote them; nothing reports an author's colours (`low-contrast` is not
+  raised for them).
+- typeDraw, `bun bench/measure.ts --worktree . --probe bench/probes/rewrite.ts --out $S/m3-block.json --only
+  typeDraw,firstDraw --types block` at abf292c4 (load 9.7 to 9.1): 0.305 ms (the gate 0.66), first call 8.40, warm
+  0.079, the module's load 75.3 ms; firstDraw bun 61.0 ms, node 160.1. Before the merge (f83e66b9, load 9.5): 0.302.
+
+### c4
+
+- Four modules: model.ts 54, draw.ts 97, index.ts 30, mermaid.ts 376 (reader and writer): 557 of the type's 1,060.
+- The model: `elements` (person, system, container or component; a `database` or `queue` variant; `external`;
+  technology, description, tags, link; the boundary it is in), `boundaries` (enterprise, system, container, node,
+  node-left or node-right, absent for a plain `Boundary`; technology, description, tags, link, parent; acyclic),
+  `relations` (from and to an element or a boundary, label, technology, description, `way`: up, down, left, right,
+  back or both), the `level` (context, the default, container, component, dynamic, deployment), and
+  `elementsInRow` and `boundariesInRow` (UpdateLayoutConfig's `c4ShapeInRow` and `c4BoundaryInRow`).
+- Reading: each element keyword (Person, System, Container, Component, with Db, Queue and `_Ext`) and each boundary
+  keyword (Enterprise_Boundary, System_Boundary, Container_Boundary, Boundary, Node, Deployment_Node, Node_L,
+  Node_R) by its places, positional then `$name="value"`; a boundary opens with `{` on its line or the next. Rel,
+  BiRel, Rel_U/Up, Rel_D/Down, Rel_L/Left, Rel_R/Right, Rel_Back and RelIndex (its index dropped). A second
+  relation between the same two ends changes the first, as Mermaid's `addRel` does. UpdateElementStyle and
+  UpdateRelStyle are look rules (fill, text colour, stroke) by part key; what the model has no room for (tags,
+  sprites, shapes, legend words, offsets) is said (`lossy`), not dropped silently.
+- Intended differences from today's reader, in the parity map ($S/maps.ts): a label of `""` is absent, `<br>` is a
+  new line, a plain boundary has no kind, a node's side is its kind (node-left, node-right), BiRel is `way: both`,
+  and the row counts are absent where today's holds Mermaid's defaults (4 and 2). The writer writes `Node` as
+  `Deployment_Node`, a person's or system's technology as `$techn`, and an empty boundary with a placeholder`UpdateElementStyle(id)` line inside its braces so that it reads back.
+- The drawing: an element is a card with its kind in guillemets, its name, its technology in brackets and its
+  description; a person or a system in the accent, a container tinted, a component plain, an external one grey; a
+  database a cylinder, a queue a tube. A boundary is a frame with its name and technology. The manual engine (the
+  default) places each frame's elements in rows (four, or `elementsInRow`), then its boundaries in rows (two, or
+  `boundariesInRow`), by `Cells.arrange` (internal/cells.ts, block's, without stretching: columns as wide as their
+  widest card, as Mermaid's). The room between cards is the widest line label plus 24 px across and the tallest plus
+  32 down (at least 48 and 56), so a line's words sit between the cards it joins. Forms: `rows`, then `column` (one
+  to a row), then `notes` (the column with its line labels as numbered notes). Engines: manual, layered, grid.
+- The notes form came after the column late: with the column drawing its labels as notes, the default drawing (816
+  px) took it, and the rooms at 1440 lost its note numbers (r11's audit counted 66 lost words, all numbers).
+- Known: the manual engine draws a line between cards not side by side as a direct curve, so it can cross the cards
+  between (Mermaid's and today's do too); the composer reroutes only lines between groups. Not changed here.
+- Parity, `bun $S/parity.ts c4 c4`: read 6 of 6, read back equal 6, parts equal to today's 6 of 6.
+- Widths, `bun $S/draw-all.ts c4 c4 $S/w-c4 390,768,1440`: 18 drawn, none wider than its room; problems only
+  form-changed and moved-label (info).
+- r11's audit, `bun bench/audit/audit.ts --out $S/audit-c4 --corpus c4` (load 14.3): 0 errors, 6 clean at 390, 768
+  and 1440, 0 lost words, 0 overflow or overlap in four faces, Geist 0. Contrast: 2 texts of 114 under 4.5 and 4
+  lines of 49 under 3, all in #0 and #1, whose authors write red text on grey (`UpdateElementStyle(customerA,
+  $fontColor="red", $bgColor="grey", $borderColor="red")`, 1.01) and colour their lines; as block's, an author's
+  colours are not reported.
+- typeDraw, `bun bench/measure.ts --worktree . --probe bench/probes/rewrite.ts --out $S/m3-c4.json --only
+  typeDraw,firstDraw --types c4` at abf292c4 (load 9.1 to 8.5): 0.382 ms (the gate 0.66), first call 9.39, warm
+  0.121, the module's load 75.5 ms; firstDraw bun 60.9 ms, node 160.4. Before the merge (f83e66b9, load 9.5): 0.373.
+- The family against today's: FRICTION.md, "ab, the grid family's typeDraw".
 
 ## Step 8c: Order
 
@@ -1118,3 +1843,71 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   milliseconds, since the machine's load changes the second and not the first; bench/fixtures/board-page.ts is the
   board page before its view. `$S` is this lane's scratch folder,
   /private/tmp/claude-501/-Users-cjpher-Documents-effect-diagram/3ac98837-bea6-4086-bc6f-dac56a85d932/scratchpad/lane10.
+
+## Test kits: geometry, random edits, TestMotion, scene snapshots (U-recommended)
+
+- Built in lane/test-kits, each kit's lines committed under the step it tests (TestMotion 9, random edits 2, scene
+  snapshots 3) with its own row through FRICTION.md. The PLAN calls each kit "a test service plus a driver, as
+  Effect's TestClock is"; under U-effect-value only TestMotion is one (the TestClock is its service, `advance` its
+  driver). Random edits are an `effect/Arbitrary`, driven by its `sampleEffect` and `checkEffect`, and snapshots a
+  plain function: neither has state or time for a service to hold. The lead's call.
+- `geometry`, step 2's declared testing name (plan_targets.py puts it in step 2's estimate), is built as declared,
+  since TestMotion's mid-animation check needs it; it fits step 2's row as it stood. A name is a mark id first, else
+  a part key: a part's key is also its main mark's id, so `nodes/a` is the node's box (and a label inside it checks
+  against the box, not against itself), while a part with no mark of its key's id (an xychart row) picks all its
+  marks. Outlines are measured as drawn (`Scene.distance`, transforms applied) at points a quarter pixel apart, at
+  most 4,096 a mark. `near` a part is the gap between the outlines, 0 where they touch or overlap; `inside` is how
+  far any point of the outline lies outside the target's shapes (a box counts as a rect); `apart` is how deep any
+  point of either outline lies inside the other's closed shapes (its distance to the rim), so touching shapes are
+  apart and a line, having no inside, never overlaps another line. A miss rounds the distance to 0.1 px; a name
+  that draws nothing fails "is not drawn"; the counterexample is the part with its expectation.
+- `edits(diagram, model, { count })` (default 8): each edit reads four choices from 0 to 255 counted round, as
+  today's TestStates.Edit does: its kind (add, remove, move, rename, change, set), a part, a donor's part and a
+  place. One model `arbitrary` draws per run is the donor: an add inserts any of its parts under an unused id (its
+  own, else `_2`, `_3`, characters `Part.Id` refuses becoming `_`); a change gives a part the fields of a donor part
+  of its collection, keeping its id; a set takes one of the model's own fields as the donor has it (absent: gone).
+  Documents become patches by `Patch.diff` once the checker's fixes connect their references and `Check.check`
+  accepts them; removes and renames are `Patch.remove` and `Patch.rename`. A pick that fails or changes nothing
+  tries the next part and donor part, eight times (today: the next list), then the edit is left out, so a run may
+  hold fewer than its choices. On 40 runs a type (seed 1): a flowchart, a pie and a sequence each get adds, removes
+  and replaces, every edit applying and checking.
+- TestMotion (testing/motion.ts, `Testing.TestMotion`): `play(motion, { fps })` forks the motion's frames on the
+  scope, a timeline or transition through `Motion.frames` at 60 fps by default (a transition as a timeline of no
+  steps), any other stream as it is (a live timeline's `frames`), and yields until the first frame shows (64
+  yields at most: a stream that waits shows none yet, and `scene` dies until one does, rather than guess).
+  `advance(ms)` is `TestClock.adjust`, which under `TestClock.layer` (what `it.effect` provides) runs each woken
+  frame until its fiber sleeps again, so every frame due shows, in order; `ms` has no default, since a default
+  frame of 1000 / 60 ms added up drifts off the frames. `frames()` keeps every frame shown, as TestSession does.
+- Motion.frames, paced: frame i shows time i·1000/fps (no longer i·(1000/fps), which at 60 fps put the 18th frame
+  at 300.00000000000006 ms) and is due at that time rounded to the whole ms, a clock's own grain. A fractional
+  sleep becomes whole nanoseconds (Duration), so a frame due at 100 ms after one at 83.33 woke at 100.0000003 and
+  `advance(100)` showed the 83 ms frame; whole-ms sleeps land exactly, so at 60 fps every 50 ms shows its own
+  frame. What each frame shows, and how many there are, is as before; unpaced frames are untouched. A live
+  timeline's frames still sleep 1000/60 ms each, so on the TestClock a live frame can fall a hair after a round
+  time: the sequence test checks its live scene between the two ends, not at an exact time.
+- `snapshot(scene)` writes what `Svg.write` draws, one line a mark in drawing order, so a test reads its diff by
+  id: a header (the type, the size, the fit's scale when it is not 1), each colour token painted with and its light
+  and dark values (the canvas always, since its background rect is drawn), then each mark's id, kind, geometry,
+  words and paint. Numbers go to 0.1 px (0.01 for widths of strokes, dashes, opacity and transforms): half pixels
+  and thirds are common in layouts and sit clear of the rounding's edges, where whole pixels would put every half
+  on one. Defaults are written as drawn, so naming one or leaving it unset gives the same text: a fill left unset is
+  `none` for shapes and the `text` (words) or `text2` (icons) token when the palette has it; a stroke of `none` is
+  none, and a stroke's width shows only with a stroke (1 when unset); opacity 1 and an empty dash are none; a
+  corner is no rounder than half the box; weight 400 is the default; line height shows only on words of more than
+  one line (as the leading `Svg.write` draws, 1.25 when unset); text widths show, since `Svg.write` draws each line
+  to its width with `textLength`. Left out: parts, keys, rows, roles, classes, layers, a mark's label (for screen
+  readers), the paint's arrowhead names (the head is a mark of its own), the title and description, the rest of the
+  fit report, the look's name, the engine, the layout reports and `points`. Ids stay: they name the lines, and a
+  renamed part is a change a test should see. Strings are quoted with `\"`, `\\` and `\n` escaped (the Effect
+  language service refuses `JSON.stringify`).
+
+## Follow-up speed pass (lane speed-2)
+
+- A form's `needs` gives the form's exact width and smallest text where it can (kanban's and eventmodeling's wide
+  forms: the drawing's own track solve without the cards' heights, the title, and the fonts of the texts drawn),
+  not merely a bound, so `fit.tried` reads the same as when the form was laid out. Under layout rules or an authored
+  direction down the page it says nothing (0), and the form is laid out as before.
+- Railroad keys a track's open end by its two numbers in nested Maps rather than by their text: a Map's keys equate 0
+  and -0 as the text does, and every other number keys as its text would.
+- The overlap check's crossing test returns at the first parameter off its segment; it computes the same two
+  parameters in the same order, so it says the same.

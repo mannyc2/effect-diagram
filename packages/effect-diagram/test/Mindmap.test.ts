@@ -109,6 +109,22 @@ a second line\`"]`)
     rows.slice(1).forEach((y, i) => expect(y).toBeGreaterThan(rows[i] ?? 0))
   })
 
+  it("passes its two-sided form by unlaid where it can neither fit nor scale, drawing what the full ladder draws", () => {
+    const m = model(docs[0] ?? "")
+    let laid = 0
+    const counted = { ...Mindmap, drawing: (mm: Model, c: Diagram.Context) => (laid++, Mindmap.drawing(mm, c)) }
+    const bare = { ...counted, forms: Mindmap.forms.map(({ needs: _, ...f }) => f) }
+    const at = (d: Diagram.Drawable<Model>, width: number) =>
+      Effect.runSync(Diagram.draw(d)(m, { width }).pipe(Effect.provide(Testing.fixedText())))
+    for (const width of [390, 816, 1440]) {
+      laid = 0
+      const told = at(counted, width)
+      const [once, all] = [laid, (laid = 0, at(bare, width))]
+      expect(told).toEqual(all)
+      expect(once).toBe(width === 1440 ? 1 : laid - 1)
+    }
+  })
+
   it("puts the root in the accent tint, joins each idea to its parent, and reports icons omitted", () => {
     const m = model("mindmap\n  root((Topic))\n    a\n    ::icon(fa fa-book)\n    b")
     const { problems, scene } = draw(m)

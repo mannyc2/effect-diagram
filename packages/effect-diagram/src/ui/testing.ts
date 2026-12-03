@@ -52,6 +52,8 @@ export interface TestBoard<M> {
   readonly pinch: (at: Scene.Point, by: number) => Effect.Effect<void, Play.StepError>
   /** `+` zooms in about the middle; `0` resets. */
   readonly zoomKey: (key: "+" | "0") => Effect.Effect<void, Play.StepError>
+  /** Control or Command with C at the board's box: its picture to the clipboard through the view's `copy`. */
+  readonly copy: () => Effect.Effect<void, Play.StepError>
   /** The live region's words. */
   readonly said: () => string
   /** What the last action cost: the draws it ran (a drag's renders among them), the frames it showed, and the states the last press reached. */
@@ -95,7 +97,8 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>) =>
       label: options?.label,
       zoom: options?.zoom,
       build: options?.build,
-      cards: options?.cards
+      cards: options?.cards,
+      copy: options?.copy
     }
     const Page = Html.component({ name: "TestBoard", model: Schema.Null, message: Schema.Never }).make({
       init: () => null,
@@ -132,8 +135,8 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>) =>
       y: at.y,
       pointer: 1
     })
-    const fire = (key: string) =>
-      Effect.sync(() => Locator.fire(root.get(Locator.attr("role", "application")), "keydown", { key, ...KEY }))
+    const fire = (key: string, ctrl = false) =>
+      Effect.sync(() => Locator.fire(root.get(Locator.attr("role", "application")), "keydown", { ...KEY, key, ctrl }))
     const zoom = (at: Scene.Point, by: number) => act(answer({ _tag: "Zoomed", by, x: at.x, y: at.y }))
     const tb: TestBoard<M> = {
       board,
@@ -170,6 +173,7 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>) =>
       wheel: (at, deltaY) => zoom(at, Math.exp(-deltaY / 200)),
       pinch: zoom,
       zoomKey: (key) => act(fire(key)),
+      copy: () => act(fire("c", true)),
       said: () => Locator.textOf(root.get(Locator.attr("role", "status"))),
       cost: () => {
         const now = counts()

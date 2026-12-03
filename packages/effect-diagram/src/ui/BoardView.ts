@@ -32,6 +32,7 @@ import type { Viewed } from "../internal/board.ts"
 import { pathData, safeHref } from "../internal/scene.ts"
 import type * as Look from "../Look.ts"
 import * as Motion from "../Motion.ts"
+import type * as Png from "../Png.ts"
 import * as Scene from "../Scene.ts"
 import * as Text from "../Text.ts"
 
@@ -288,7 +289,14 @@ interface Build {
 /** A page's card for a part, drawn over its mark; the overlay lets every pointer event through to the board. */
 type Cards = <Msg>(part: string, h: Html.H<Msg>) => View.Content<Msg> | undefined
 
-const isFunction = (u: unknown): u is Cards => typeof u === "function"
+/** A page's PNG of a scene, such as `Png.write` with the page's rasterizer and fonts provided. */
+type Copy = (
+  scene: Scene.Scene,
+  options: { readonly scale: number; readonly scheme: "light" | "dark"; readonly look: Look.Look }
+) => Effect.Effect<Uint8Array, Png.PngError | Text.FontError>
+
+const isCards = (u: unknown): u is Cards => typeof u === "function"
+const isCopy = (u: unknown): u is Copy => typeof u === "function"
 const Keys = ["Space", "Enter", "Escape", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End"] as const
 const Key = /*#__PURE__*/ Schema.Literals(Keys)
 const Phase = /*#__PURE__*/ Schema.Literals(["Down", "Move", "Up", "Cancel"])
@@ -308,7 +316,8 @@ const LiveProps = /*#__PURE__*/ Schema.Struct({
     step: /*#__PURE__*/ Schema.optional(Schema.Finite),
     hold: /*#__PURE__*/ Schema.optional(Schema.Finite)
   })),
-  cards: /*#__PURE__*/ Schema.optional(/*#__PURE__*/ Schema.declare(isFunction, { expected: "cards" }))
+  cards: /*#__PURE__*/ Schema.optional(/*#__PURE__*/ Schema.declare(isCards, { expected: "cards" })),
+  copy: /*#__PURE__*/ Schema.optional(/*#__PURE__*/ Schema.declare(isCopy, { expected: "copy" }))
 })
 
 const ZoomModel = /*#__PURE__*/ Schema.Struct({ x: Schema.Finite, y: Schema.Finite, scale: Schema.Finite })
@@ -324,7 +333,9 @@ const LiveMessage = /*#__PURE__*/ UiSchema.TaggedEnum({
   Unzoomed: {},
   Resized: { width: Schema.Finite, sizes: Sizes },
   Changed: { seen: Schema.Number },
-  Ticked: { delta: Schema.Finite }
+  Ticked: { delta: Schema.Finite },
+  Copy: {},
+  Copied: { said: Schema.String }
 })
 type LiveMessage = typeof LiveMessage.Type
 
@@ -353,7 +364,46 @@ const commandsOf = (board: Session) => {
 }
 
 let seen = 0
-const SAID = { held: "Arrow keys choose a place, Space drops, Escape cancels.", picked: "Space picks it up." }
+const SAID = {
+  held: "Arrow keys choose a place, Space drops, Escape cancels.",
+  picked: "Space picks it up.",
+  copied: "Picture copied.",
+  unCopied: "Couldn't copy the picture: "
+}
+
+const reasonOf = (e: unknown): string =>
+  typeof e === "object" && e !== null && "reason" in e ? String(e.reason) : e instanceof Error ? e.message : String(e)
+
+/**
+ * Feature 65: the picture on the clipboard as a PNG. The clipboard's write starts first, inside the key's listener and
+ * its user activation, with the image as a promise the PNG settles; then the page's `copy` makes the PNG.
+ */
+const copied = (png: () => Effect.Effect<Uint8Array, Png.PngError | Text.FontError>): Effect.Effect<LiveMessage> =>
+  Effect.suspend(() => {
+    const clipboard = globalThis.navigator?.clipboard
+    if (clipboard === undefined || typeof ClipboardItem !== "function") {
+      return Effect.succeed(LiveMessage.Copied({ said: `${SAID.unCopied}this page has no clipboard.` }))
+    }
+    let made = (_: Blob) => {}
+    let failed = (_: unknown) => {}
+    // ClipboardItem takes the image as a Promise, made here so the write can start before the PNG exists.
+    // @effect-diagnostics-next-line newPromise:off
+    const image = new Promise<Blob>((resolve, reject) => ([made, failed] = [resolve, reject]))
+    const written = clipboard.write([new ClipboardItem({ "image/png": image })])
+    // A PNG that fails rejects the write too; the PNG's failure is the one told.
+    written.catch(() => undefined)
+    return png().pipe(
+      Effect.tapError((e) => Effect.sync(() => failed(e))),
+      Effect.flatMap((bytes) => {
+        made(new Blob([bytes.slice()], { type: "image/png" }))
+        return Effect.tryPromise({ try: () => written, catch: reasonOf })
+      }),
+      Effect.match({
+        onSuccess: () => LiveMessage.Copied({ said: SAID.copied }),
+        onFailure: (e) => LiveMessage.Copied({ said: SAID.unCopied + reasonOf(e) })
+      })
+    )
+  })
 
 /** The part's words for the live region: its label, else its key. */
 const labelOf = (scene: Scene.Scene, part: string) => Scene.parts(scene).find((p) => p.part === part)?.label ?? part
@@ -529,8 +579,16 @@ const listen = (node: HTMLElement, send: (m: LiveMessage) => void): () => void =
   }
 }
 
-const keyOf = (key: string, shift: boolean, zoom: boolean, scene: Scene.Scene): LiveMessage | undefined => {
+const keyOf = (
+  key: string,
+  shift: boolean,
+  command: boolean,
+  o: { readonly zoom: boolean; readonly copy: boolean },
+  scene: Scene.Scene
+): LiveMessage | undefined => {
   const k = key === " " ? "Space" : key
+  if (command) return o.copy && k.toLowerCase() === "c" ? LiveMessage.Copy() : undefined
+  const zoom = o.zoom
   if (zoom && (k === "+" || k === "=")) return LiveMessage.Zoomed({ by: 1.25, x: scene.width / 2, y: scene.height / 2 })
   if (zoom && k === "0") return LiveMessage.Unzoomed()
   // Tab stays the browser's: focus moves on, and the arrow keys walk the parts instead.
@@ -582,6 +640,16 @@ const Live = /*#__PURE__*/ Html.component({
         : $.evolve({ zoom: (z) => zoomed(z, scene, by, { x, y }) })
     },
     Unzoomed: ($) => $.evolve({ zoom: () => UNZOOMED }),
+    Copy: ($) => {
+      const [v, copy, scheme] = [viewOf($.props.board), $.props.copy, $.props.scheme]
+      if (v === undefined || copy === undefined) return $.model
+      const dark = scheme === "dark" ||
+        (scheme !== "light" && typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)").matches)
+      const scale = typeof devicePixelRatio === "number" && devicePixelRatio > 0 ? devicePixelRatio : 2
+      const options = { scale, scheme: dark ? "dark" as const : "light" as const, look: v.drawing((_d, _m, l) => l) }
+      return $.run(Command.make("BoardCopy", {}, () => copied(() => copy(v.onScreen(), options))).make({}))
+    },
+    Copied: ($, { said }) => $.evolve({ said: () => said }),
     Resized: ($, { width, sizes }) => $.run(commandsOf($.props.board).resize.make({ width, sizes })),
     Changed: ($, { seen }) => {
       const v = viewOf($.props.board)
@@ -683,7 +751,14 @@ const Live = /*#__PURE__*/ Html.component({
       role: "application",
       "aria-roledescription": "diagram board",
       "aria-label": label ?? (scene.title === "" ? scene.type : scene.title)
-    }).on("keydown", ({ key, shift }) => keyOf(key, shift, zoom === true, scene), { preventDefault: true })
+    }).on(
+      "keydown",
+      ({ key, shift, ctrl, meta }) =>
+        keyOf(key, shift, ctrl || meta, { zoom: zoom === true, copy: h.props.copy !== undefined }, scene),
+      {
+        preventDefault: true
+      }
+    )
       .onMount(Gestures())
       .children(
         ...drawing,
@@ -731,6 +806,17 @@ export const BoardView = <M, Msg>(
      * each is measured out of sight at its mark's width into `Board.resize`'s sizes.
      */
     readonly cards?: (<A>(part: string, h: Html.H<A>) => View.Content<A> | undefined) | undefined
+    /**
+     * Copy as an image: Ctrl or Cmd with C on the board puts its picture on the clipboard as the PNG this makes, such
+     * as `Png.write` with the page's `Rasterizer` and `Text.Fonts` provided; the live region says whether it was
+     * copied. Off without it, so a page that never copies loads no rasterizer.
+     */
+    readonly copy?:
+      | ((
+        scene: Scene.Scene,
+        options: { readonly scale: number; readonly scheme: "light" | "dark"; readonly look: Look.Look }
+      ) => Effect.Effect<Uint8Array, Png.PngError | Text.FontError>)
+      | undefined
   }
 ): View.Content<Msg> => Live(h, { props: { board, ...options } })
 

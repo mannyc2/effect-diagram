@@ -1690,6 +1690,11 @@ const BoardView: <M, Msg>(h: Html.H<Msg>, board: Board_4.Board<M>, options?: {
         readonly hold?: number | undefined;
     } | undefined;
     readonly cards?: (<A>(part: string, h: Html.H<A>) => View.Content<A> | undefined) | undefined;
+    readonly copy?: ((scene: Scene_2.Scene, options: {
+        readonly scale: number;
+        readonly scheme: "light" | "dark";
+        readonly look: Look_2.Look;
+    }) => Effect.Effect<Uint8Array, Png_2.PngError | Text_3.FontError>) | undefined;
 }) => View.Content<Msg>;
 
 // @public
@@ -32605,6 +32610,7 @@ interface TestAgent {
 interface TestBoard<M> {
     // (undocumented)
     readonly board: Board_4.Board<M>;
+    readonly copy: () => Effect.Effect<void, Play.StepError>;
     readonly cost: () => {
         readonly draws: number;
         readonly frames: number;

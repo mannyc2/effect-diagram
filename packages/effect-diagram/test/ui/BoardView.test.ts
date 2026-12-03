@@ -2,9 +2,9 @@
  * The views' kept features (PLAN step notes, s1 RESULTS section 6, by today's numbers), each driven through
  * `TestBoard` as a hand drives the view, time on the TestClock. Each test names today's test it follows.
  */
-import { describe, expect, it } from "@effect/vitest"
+import { describe, expect, it, vi } from "@effect/vitest"
+import * as Png from "effect-diagram/Png"
 import * as Scene from "effect-diagram/Scene"
-
 import * as Text from "effect-diagram/Text"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import type { Model_ as FlowModel } from "effect-diagram/types/flowchart"
@@ -20,6 +20,7 @@ import * as SubscriptionRef from "effect/SubscriptionRef"
 import { TestAnimationFrames } from "effect/ui/html/testing"
 import { TestHost } from "effect/ui/testing"
 import { branching } from "../drag-models.ts"
+import { isPng, rasterizer, sizeOf } from "../host.ts"
 
 const kanban = Kanban.guide.example as KanbanModel
 const flow = Flowchart.guide.example as FlowModel
@@ -263,5 +264,50 @@ describe("the page's cards (feature 68, today's BoardElements:320)", () => {
       yield* frames(t, 20)
       const after = markBox((yield* state(t)).scene, "nodes/draw")
       expect(after.height).toBeGreaterThanOrEqual(before.height + 60)
+    })))
+})
+
+describe("copy as an image (feature 65, today's ui/Copy:20)", () => {
+  it.effect("puts the board's picture on the clipboard as a PNG through Png.write, says so, and says why it can't", () =>
+    run(Effect.gen(function*() {
+      // The page's PNG: Png.write with resvg in WASM and the default face, loaded once, as a page's runtime holds them.
+      const services = yield* Layer.build(Layer.merge(rasterizer, Text.layerFontsBuiltin))
+      const t = yield* TestBoard.make(Flowchart)(flow, {
+        width: 640,
+        copy: (scene, o) => Effect.provide(Png.write(scene, o), services)
+      })
+      const { scene } = yield* state(t)
+      yield* Effect.provide(Png.write(scene), services)
+      const items: Array<{ readonly data: Readonly<Record<string, Promise<Blob>>> }> = []
+      const clipboard = { write: (xs: typeof items) => Promise.resolve(void items.push(...xs)) }
+      vi.stubGlobal(
+        "ClipboardItem",
+        class {
+          readonly data: Readonly<Record<string, Promise<Blob>>>
+          constructor(data: Readonly<Record<string, Promise<Blob>>>) {
+            this.data = data
+          }
+        }
+      )
+      vi.stubGlobal("navigator", { clipboard })
+      yield* t.copy().pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllGlobals())))
+      const blob = yield* Effect.promise(() => items[0]?.data["image/png"] ?? Promise.reject(new Error("no image")))
+      const png = new Uint8Array(yield* Effect.promise(() => blob.arrayBuffer()))
+      // At the screen's scale: twice the drawing where the platform says none.
+      const [width, height] = sizeOf(png)
+      expect([isPng(png), blob.type, items.length]).toEqual([true, "image/png", 1])
+      expect(Math.abs(width - scene.width * 2)).toBeLessThanOrEqual(1)
+      expect(Math.abs(height - scene.height * 2)).toBeLessThanOrEqual(1)
+      expect(t.said()).toBe("Picture copied.")
+      // With no clipboard (this process has none), the live region says why.
+      yield* t.copy()
+      expect(t.said()).toBe("Couldn't copy the picture: this page has no clipboard.")
+    })))
+
+  it.effect("leaves Control or Command with C alone on a board without a copy", () =>
+    run(Effect.gen(function*() {
+      const t = yield* TestBoard.make(Flowchart)(flow, { width: 640 })
+      yield* t.copy()
+      expect(t.said()).toBe("")
     })))
 })

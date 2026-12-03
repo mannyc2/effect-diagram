@@ -1042,17 +1042,23 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   own after the layout's (Diagram.draw, one line); a landed state's checked model is let go (a switch or a chain
   keeps it); 8 scenes are kept, not 32 (`StartOptions.keep`). Fit and engines/layered.ts are unchanged: with paint
   and the check yielding, the longest slices left at 500 nodes are Fit's last attempt (about 10 ms) and the check
-  (up to 8.7 ms), by `bun $S/slices.ts`.
+  (up to 8.7 ms), by `bun $S/slices.ts`. Both go to a follow-up after the core speed lane merges (the lead's call).
 - The targets at 100 and 500 nodes (budgets.json `drag.step10` has every figure and command): the first feedback,
   the step and the frames inside their rows at both sizes, and no frame draws. While every state of a line's end
   renders, the longest wait for a frame is 5.18 ms at 100 nodes and 11.68 at 500 (17.87 in a sitting at load 7.3);
   one drag holds 3,150 and 11,731 kB. The 8 states whose rendered targets are nearest are drawn after 82 of 99
   renders at 100 nodes (134.6 ms of render work, against 100) and 410 of 499 at 500, since the engine draws nearest
   by guess and a reflowed chain's guesses are poor; any 8 within 8 px of the 8th nearest, which the pointer cannot
-  tell apart, after 16 renders at both sizes (25.5 and 109.9 ms). The heap row (2,120 kB per 100 drags) reads
-  2,030 to 2,208 over eight runs, over it in the four at load 10 and above. Not taken apart; a likely cause,
-  unchecked: which state each drop lands on depends on how many renders land between the moves, and the kernel's
-  slices are timed.
+  tell apart, after 16 renders at both sizes (25.5 and 109.9 ms); the lead has put that miss to the user.
+- The heap row (2,120 kB per 100 drags) read 2,030 to 2,208 over eight runs, over it in the four at load 10 and
+  above. The probe ran each drag in `runSync`, where the drag's renderer fiber never runs (a forked fiber's first
+  task waits for a microtask, and the synchronous run flushes only its own fiber's), so no render landed in those
+  readings and each drop went by guesses. The probe now runs each drag on the event loop (the runner waits for a
+  drag's promise) and, after each move, until every render has landed: every state is drawn at every drop (5 of 5,
+  4 of 4 or 1 of 1), the drops are the same at any load (88 keep the model, 22 add or move an Order rule), and the
+  row reads 1,516.6 to 1,781.8 kB over ten runs at load 4.4 to 10.7, under its 2,120 (budgets.json `heap.step10`);
+  the old workload read 2,043.8 to 2,097.1 beside three of them. The spread left is the reading's: the runs do the
+  same work.
 - A pointer step is O(states) by design (the glide, the match, adopting landed targets). It reads each gap once, by
   a square root (Math.hypot cost 10 ns a call); a closest reads its states straight and its winner by a plain loop;
   adopting sorts nothing (the 8 nearest in one pass). On the yardstick's line drag the match fell from 3.4 to 1.5 µs
@@ -1071,13 +1077,15 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
 - TestSession (testing/session.ts) drives a board as a hand does, with no Effect UI: each input settles (every input
   handled, the drag's renders landed, a transition waiting for its next frame), and time moves only by `frame` on
   the TestClock. test/Board.test.ts holds the kept features' tests through it: 1, 5, 7, 8, 9, 11, 12, 13, 16, 17,
-  41, 42, 44, 47, 51 and 67. Not built: 52 (the description as HTML for a board allowed nothing) and 68 (hidden
-  copies of the cards, to measure) are the views' markup, step 12's (68's headless half, measured sizes to `Size`
-  rules, is 67); 71 (ways at forks on the rail) has no fork to choose at, since step 7's rail draws every branch
-  indented under its stop. The lead's call (the report).
+  41, 42, 44, 47, 51 and 67. Not built, by the lead's call: 52 (the description as HTML for a board allowed
+  nothing) and 68 (hidden copies of the cards, to measure) are the views' markup and go to step 12 (68's headless
+  half, measured sizes to `Size` rules, is 67); 71 (ways at forks on the rail) is in MIGRATING.md, since step 7's
+  rail draws every branch indented under its stop and has no fork to choose at.
 - Feature 51 follows the declaration, not today's words: a reader who asks for less motion sees the change's reduced
   form (a cut, or a cross-fade where the part was and where it lands), not the change at once.
-- MIGRATING.md: the specs 29, 38, 39 and 80, and a page's own board kind (2).
+- MIGRATING.md: the specs 29, 38, 39 and 80, a page's own board kind (2) and the ways at forks on the rail (71).
+- The lead's calls on the risen rows: the board page stays at 67,600 B, reported to the user, and ab's `drag step
+  p95, a line` is accepted at 2.35 (FRICTION.md).
 - The yardstick: bench/probes/drag-algebra.ts measures the drag and heap rows; bench/probes/rewrite.ts's drag
   delegates to it, so ab compares the engine that runs; bench/behind.ts (s5's background.ts on the step's engine)
   measures what runs behind the pointer, with `readyRenders` (the renders until the nearest are drawn) beside the

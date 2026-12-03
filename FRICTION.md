@@ -1446,6 +1446,7 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
 - Smaller changes tried: the reduced transition without the timeline (69,724 -> 67,595 B, 16131e3f).
 - Decision for the lead: raise the row to the page as built, or hold it and win the difference back in the
   flowchart's drawing (the core speed lane) and in step 12. Raised here so `ready` passes; it is the lead's call.
+- The lead's call: the row stands at 67,600, reported to the user.
 
 ## 2026-12-02: ab, drag step p95 a line against today's, 1 -> 2.35 (accepted; the lead's call)
 
@@ -1467,3 +1468,4 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   O(gliding). Adopting decides the match again per candidate (internal/drag.ts `adopt`), up to 8 times a step.
 - Decision for the lead: accept the ratio (the higher of the runs plus 10%, rounded up to 0.05: 2.35), as the frame's
   pair was, or ask for the two changes above.
+- The lead's call: accepted at 2.35.

@@ -87,3 +87,15 @@ Instead, the board is a headless session the page drives (`effect-diagram/Board`
 (`Edited`, `Restyled`, `Refused`, `Drawn`, `Hovered`). A page that answers some presses itself does so in its own
 handler before or instead of `Board.input`, and its veto of any change is `Board.Options.accept`. The type's drags,
 and the page's over them (`Board.Options.drag`), are the only drags a board runs.
+
+### 71. Ways at forks on the rail (`PickedWay`, the board's `ways`)
+
+Today a board narrow enough for the reader's form drew one way at each fork, and the reader picked another by a
+press, Enter or Space on its mark. The board kept the ways picked (`ways`, each fork's way) through hovers, pins and
+measures, let the pin go when the way picked left the pinned part off, and let the ways go on a new step. They were
+the board's own, so a page that allowed no pin had them too.
+
+Instead, the rail (`engines/rail.ts`, step 7) draws every branch, indented under its stop, so every way shows at once
+and there is no fork to pick at. A page that follows one way draws a model with that way alone, or names the way's
+parts with the board's `select` (read back as `Board.State`'s `selection`). Left out by the lead's call (2026-12-02),
+since the rail has no forks.

@@ -199,7 +199,13 @@ export type CliRequirements = Agent.Requirements | FileSystem.FileSystem | Stdio
  * The root command with one subcommand per verb, plus `mcp` and `types`.
  * @stability unstable
  */
-export const command: Command.Command<"effect-diagram", {}, {}, Errors, CliRequirements> = /*#__PURE__*/ (() => {
+export const command: Command.Command<
+  "effect-diagram",
+  {},
+  {},
+  Problem.DiagramError | Schema.SchemaError | PlatformError.PlatformError,
+  CliRequirements
+> = /*#__PURE__*/ (() => {
   const guide = verb("guide", Agent.GuideParams, Agent.GuideResult, Agent.guide)
   const check = verb(
     "check",

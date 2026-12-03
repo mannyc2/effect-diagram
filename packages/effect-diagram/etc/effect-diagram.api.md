@@ -461,7 +461,7 @@ const combiner: Combiner.Combiner<Settings>;
 const CombinerOverride: Combiner.Combiner<Override>;
 
 // @public
-const command: Command.Command<"effect-diagram", {}, {}, Errors, CliRequirements>;
+const command: Command.Command<"effect-diagram", {}, {}, Problem_2.DiagramError | Schema.SchemaError | PlatformError.PlatformError, CliRequirements>;
 
 // @public (undocumented)
 const Commit: Schema.Struct<{

@@ -1507,3 +1507,134 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   them at 1.15 against its own median of 1.213 (its decision 2), and this run reads 1.281.
 - Cause: the shared stages (step 8d's and 8f's entries); the core speed lane's NOTES say where the rest goes.
 - Win it back: the follow-up speed pass (the id prefix's hash, the forms' `needs`).
+
+## 2026-12-02: bytes ., 88,600 -> 88,700
+
+- Step and commit: 11, 72a15f8b (lane/11-png-agent-cli)
+- Measurement: 88,691 B gzip, by `bun bench/gates/bytes.ts` on the lane (load 14), rounded up to 100 B. The barrel
+  weighed 88,554 with step 11's Diagram.ts and Mermaid.ts both at 215bb542, 88,679 with Diagram.ts alone (weighed by
+  bench/lib/bytes.ts `build` on src/index.ts, the gate's own function, with each file swapped back in turn).
+- Cause: Diagram's declared `toJsonSchema`, `Types` and `types` (+125 B: a Reference class, its key and a layer),
+  and Mermaid.write leaving out a grammar's undefined front-matter keys (+12 B: a flowchart with its direction in the
+  header wrote `---\n{}\n---`, which `check --fix` and `edit --write` would write into a user's .mmd file).
+- Smaller changes tried: none that keep the declared exports; the three are one line each.
+- Win it back: Mermaid's writer, by building `front` without the undefined keys instead of filtering them.
+
+## 2026-12-02: bytes ./GraphView, a row, 1,000
+
+- Step and commit: 11, 72a15f8b
+- Measurement: 862 B gzip, by `bun bench/gates/bytes.ts` (load 14); the row is that plus 10%, rounded up to 100 B,
+  as other measured rows were set. The module had no row: the gate fails an export without one, and GraphView is
+  not outside (a page may run graph algorithms over a model).
+- Cause: `GraphView.of`, 39 code lines over effect/Graph, which stays outside.
+- Win it back: nothing planned; the row falls to the next measurement.
+
+## 2026-12-02: Png.layerWasm, needs FileSystem and Path
+
+- Step and commit: 11, 1afb85e8
+- Why: the layer reads resvg's WASM file and the default face's TrueType files, and the library may not import a
+  platform runtime: the bins' platform layer provides the reads.
+- Diff (research/synthesis/api/Png.ts):
+  ```diff
+  +import type * as FileSystem from "effect/FileSystem"
+  +import type * as Path from "effect/Path"
+  -export declare const layerWasm: Layer.Layer<Rasterizer, PngError>
+  +export declare const layerWasm: Layer.Layer<Rasterizer, PngError, FileSystem.FileSystem | Path.Path>
+  ```
+- API.md: the lead regenerates it after applying the diff (`python3 -I research/tools/api_md.py research/synthesis
+  plan/API.md`).
+
+## 2026-12-02: Diagram.Types and Diagram.types, hold Mermaid codecs as well as types
+
+- Step and commit: 11, 1afb85e8
+- Why: a verb's `Input` may be Mermaid text, and `Mermaid.read` takes codecs; a codec carries its type
+  (`codec.diagram`), so one list serves both, where a second list of codecs could disagree with the types.
+- Diff (research/synthesis/api/Diagram.ts):
+  ```diff
+  +import type * as Mermaid from "./Mermaid.ts"
+  -export class Types extends /*#__PURE__*/ Reference<ReadonlyArray<Any>>("effect-diagram/Diagram/Types", {
+  +// oxlint-disable-next-line typescript/no-explicit-any -- declared: one list holds every type's codec
+  +export class Types extends /*#__PURE__*/ Reference<ReadonlyArray<Any | Mermaid.Codec<any>>>("effect-diagram/Diagram/Types", {
+  -export declare const types: (types: ReadonlyArray<Any>) => Layer.Layer<never>
+  +export declare const types: (types: ReadonlyArray<Any | Mermaid.Codec<any>>) => Layer.Layer<never>
+  ```
+- API.md: as above.
+
+## 2026-12-02: Agent, the Schemas are the Structs, VerbTool's success encodes to unknown, Refs is a class
+
+- Step and commit: 11, 1afb85e8 and a5ed11f1
+- Why: `Schema.Codec<GuideParams>` hides the Struct's `fields`, which the CLI reads its flags from, and claims the
+  encoded side is the type, which DrawResult's `png` (base64 over JSON) and Problem's `expected` are not; the
+  interfaces repeated the Structs by hand. `Input` and `Reply` are exported as Schemas too (the CLI tells a diagram
+  argument by `Agent.Input`). The guide's `schema` is typed as the Struct that carries it (a JSON Schema document's
+  three fields). `Refs` is a class, as every other service in the package. `moves`, `MovesParams`, `MovesResult` and
+  the `moves` tool wait for step 10, unchanged.
+- Diff (research/synthesis/api/Agent.ts), each pair alike (shown for GuideParams):
+  ```diff
+  -export interface GuideParams {
+  -  readonly type?: string | undefined
+  -  readonly need?: string | undefined
+  -}
+  -export declare const GuideParams: Schema.Codec<GuideParams>
+  +export declare const GuideParams: Schema.Struct<{
+  +  readonly type: Schema.optional<Schema.String>
+  +  readonly need: Schema.optional<Schema.String>
+  +}>
+  +export type GuideParams = typeof GuideParams.Type
+  ```
+  ```diff
+  -export type Input = { readonly type: string; readonly model: unknown } | string | { readonly ref: string }
+  +export declare const Input: Schema.Union<readonly [Schema.Struct<{ readonly type: Schema.String; readonly model: Schema.Unknown }>, Schema.String, Schema.Struct<{ readonly ref: Schema.String }>]>
+  +export type Input = typeof Input.Type
+  -export type Reply = "lines" | "json" | "none"
+  +export declare const Reply: Schema.Literals<readonly ["lines", "json", "none"]>
+  +export type Reply = typeof Reply.Type
+  -  readonly schema?: JsonSchema.Document<"draft-2020-12"> | undefined
+  +  readonly schema?: { readonly dialect: "draft-2020-12"; readonly schema: { readonly [x: string]: unknown }; readonly definitions: { readonly [x: string]: { readonly [x: string]: unknown } } } | undefined
+  -export type Verbs =
+  -  | Rpc.Rpc<"guide", Schema.Codec<GuideParams>, Schema.Codec<GuideResult>>
+  -  | ...
+  +export type Verbs = RpcGroup.Rpcs<typeof Verbs>
+  -export interface Refs {
+  -  readonly put: (input: { readonly type: string; readonly model: unknown }) => string
+  -  readonly get: (ref: string) => { readonly type: string; readonly model: unknown } | undefined
+  -}
+  -export declare const Refs: Context.Service<Refs, Refs>
+  +export class Refs extends /*#__PURE__*/ Context.Service<Refs, {
+  +  readonly put: (input: { readonly type: string; readonly model: unknown }) => string
+  +  readonly get: (ref: string) => { readonly type: string; readonly model: unknown } | undefined
+  +}>()("effect-diagram/Agent/Refs") {}
+  -  readonly success: Schema.Codec<Success>
+  +  readonly success: Schema.Codec<Success, unknown>
+  ```
+- API.md: as above.
+
+## 2026-12-02: Cli.command, Effect 4.2's five type parameters, and CliRequirements
+
+- Step and commit: 11, ec7b1d5c
+- Why: Effect 4.2's `Command<Name, Input, ContextInput = {}, E = never, R = never>` has five parameters, so the
+  declared four put `Agent.Requirements` in the error channel. The command reads and writes files, and `mcp` serves
+  on stdio; a check with errors fails with DiagramError (the bin exits 1), a flag's JSON with SchemaError, a file
+  with PlatformError.
+- Diff (research/synthesis/api/Cli.ts):
+  ```diff
+  +import type * as FileSystem from "effect/FileSystem"
+  +import type * as PlatformError from "effect/PlatformError"
+  +import type * as Schema from "effect/Schema"
+  +import type * as Stdio from "effect/Stdio"
+  +import type * as Problem from "./Problem.ts"
+  +/**
+  + * What the subcommands need beyond the verbs: files, and stdio for `mcp`.
+  + * @stability unstable
+  + */
+  +export type CliRequirements = Agent.Requirements | FileSystem.FileSystem | Stdio.Stdio
+  -export declare const command: Command.Command<"effect-diagram", unknown, unknown, Agent.Requirements>
+  +export declare const command: Command.Command<
+  +  "effect-diagram",
+  +  {},
+  +  {},
+  +  Problem.DiagramError | Schema.SchemaError | PlatformError.PlatformError,
+  +  CliRequirements
+  +>
+  ```
+- API.md: as above.

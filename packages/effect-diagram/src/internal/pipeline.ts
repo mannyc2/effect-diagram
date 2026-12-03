@@ -47,13 +47,15 @@ export const prepare = <M>(self: Diagram.Drawable<M>, model: M, options: Options
   const engines = [...self.engines, ...offered.flatMap((e) => ("run" in e ? [e] : waiting ? [waiting(e)] : []))]
   const { maxWidth, minText, readingWidth } = look.metrics
   const { measure, previous } = options
+  const base = { look, measure, engines, previous }
+  const context = (settings: Layout.Settings, width?: number): Diagram.Context => ({ ...base, settings, width })
   return {
     look,
     authored: waits ? rest : asked,
     width: Math.min(options.width ?? readingWidth, maxWidth[self.name] ?? Infinity),
     minText: options.minText ?? minText,
-    draw: (m: M, settings: Layout.Settings, width: number | undefined) =>
-      self.drawing(m, { look, width, measure, settings, engines, previous })
+    context,
+    draw: (m: M, settings: Layout.Settings, width: number | undefined) => self.drawing(m, context(settings, width))
   }
 }
 

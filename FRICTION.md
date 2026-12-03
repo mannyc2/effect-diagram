@@ -1557,3 +1557,13 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
 - Before the merge class's and state's first call and warm were over 1 by a little (class 1.009 to 1.046, state
   1.001 and 1.053; NOTES); with rewrite's stages they are 0.599 to 0.903. No work in the shared stages (the core
   speed lane's).
+
+## 2026-12-02: ab, typeDraw agentflow's first call 1 -> 1.05 (the lead's call)
+
+- Step and commit: 8a, the commit that adds this entry, after merging step 8a (7d615635)
+- Measurement: `bun bench/ab.ts --rounds 5 --only typeDraw --types
+  state,class,er,requirement,usecase,swimlane,agentflow` at 7d615635, load 8.6-10.7: every pair under 1 but
+  agentflow's first call, 1.019 (14.8 against 14.5 ms); the lane's run at 34f2ea1c had every graph pair under 1
+- Cause: a first call of 14.5 ms against 14.8 is within this machine's noise at load 10; the row is that run
+  rounded up to the next 0.05
+- Win it back: a quieter run, or the follow-up speed pass

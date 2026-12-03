@@ -380,6 +380,11 @@
     "max": 1.05,
     "measured": 1.021,
     "from": "the lead's ab at 25be8687 after the core speed lane (5 rounds, load 4.7-4.9): 0.0122 against 0.0119 ms; was 1.15"
+   },
+   "typeDraw agentflow, first call": {
+    "max": 1.05,
+    "measured": 1.019,
+    "from": "step 8a: the lead's ab at 7d615635 (5 rounds, load 8.6-10.7) 14.8 against 14.5 ms; the lane's at 34f2ea1c under 1 (every graph pair, worst er warm 0.986)"
    }
   },
   "kind": "measured"

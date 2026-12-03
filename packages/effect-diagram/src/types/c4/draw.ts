@@ -9,7 +9,8 @@
  * has a head at each end.
  *
  * The manual engine (the default) puts each element in its row; layered and grid lay the elements out as a graph
- * instead. Forms: `rows`, then `column`, one element and one boundary to a row, its line labels as numbered notes.
+ * instead. Forms: `rows`, then `column`, one element and one boundary to a row, then `notes`, the column with its line
+ * labels as numbered notes.
  *
  * @since 1.0.0
  */
@@ -109,13 +110,14 @@ export const drawing: Diagram.Drawing<C4Diagram> = (model, context) => {
   })
 }
 
+const COLUMN: Fit.Form<C4Diagram>["restate"] = () => [
+  { op: "add", path: "/elementsInRow", value: 1 },
+  { op: "add", path: "/boundariesInRow", value: 1 }
+]
 export const forms: ReadonlyArray<Fit.Form<C4Diagram>> = [
   { name: "rows", settings: () => ({ engine: "manual" }) },
-  {
-    name: "column",
-    settings: () => ({ engine: "manual", edgeLabels: "notes" }),
-    restate: () => [{ op: "add", path: "/elementsInRow", value: 1 }, { op: "add", path: "/boundariesInRow", value: 1 }]
-  }
+  { name: "column", settings: () => ({ engine: "manual" }), restate: COLUMN },
+  { name: "notes", settings: () => ({ engine: "manual", edgeLabels: "notes" }), restate: COLUMN }
 ]
 
 /** The manual engine first (each element in its row), then layered and grid. */

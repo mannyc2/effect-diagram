@@ -52,6 +52,8 @@ dist/fonts/geist.d.ts
 dist/fonts/geist.js
 dist/index.d.ts
 dist/index.js
+dist/internal/cells.d.ts
+dist/internal/cells.js
 dist/internal/chart.d.ts
 dist/internal/chart.js
 dist/internal/chartModel.d.ts
@@ -130,6 +132,14 @@ dist/types/block/mermaid.d.ts
 dist/types/block/mermaid.js
 dist/types/block/model.d.ts
 dist/types/block/model.js
+dist/types/c4/draw.d.ts
+dist/types/c4/draw.js
+dist/types/c4/index.d.ts
+dist/types/c4/index.js
+dist/types/c4/mermaid.d.ts
+dist/types/c4/mermaid.js
+dist/types/c4/model.d.ts
+dist/types/c4/model.js
 dist/types/class/draw.d.ts
 dist/types/class/draw.js
 dist/types/class/index.d.ts

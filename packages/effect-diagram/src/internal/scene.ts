@@ -42,8 +42,7 @@ const boxOf = (p: ReadonlyArray<number>): Box => {
   }
   return p.length < 2 ? { x: NaN, y: NaN, width: NaN, height: NaN } : { x: x0, y: y0, width: x1 - x0, height: y1 - y0 }
 }
-/** Whether a box's four numbers are finite: each times 0 is 0 only if it is. */
-const finite = (b: Box) => b.x * 0 + b.y * 0 + b.width * 0 + b.height * 0 === 0
+const finite = (b: Box) => [b.x, b.y, b.width, b.height].every(Number.isFinite)
 
 /** Appends a straight segment as a cubic, its handles at the thirds. */
 export const line = (out: Array<number>, x: number, y: number): void => {

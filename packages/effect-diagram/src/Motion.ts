@@ -220,15 +220,18 @@ export const frames = (
   timeline: Timeline,
   options?: { readonly fps?: number | undefined; readonly paced?: boolean | undefined }
 ): Stream.Stream<Scene.Scene> => {
-  // Frame i shows time i / fps; the last shows the end itself, the settled scene.
-  const every = 1000 / Math.max(1, options?.fps ?? 60)
-  const at = (i: number) => timeline.at(Math.min(i * every, timeline.duration))
-  const indexes = Stream.range(0, Math.ceil(timeline.duration / every))
+  // Frame i shows time i / fps (exactly, where that is a whole ms: 18 times 1000 / 60 is a hair past 300); the
+  // last shows the end itself, the settled scene. Paced, it is due at that time to the whole ms, a clock's grain:
+  // a fractional sleep rounds to whole ns (Duration), so a TestClock moved to 300 ms would miss a frame due then.
+  const fps = Math.max(1, options?.fps ?? 60)
+  const time = (i: number) => (i * 1000) / fps
+  const at = (i: number) => timeline.at(Math.min(time(i), timeline.duration))
+  const indexes = Stream.range(0, Math.ceil((timeline.duration * fps) / 1000))
   if (options?.paced === false) return Stream.map(indexes, at)
   const pace = (start: number) => (i: number) =>
     Effect.flatMap(
       Clock.currentTimeMillis,
-      (now) => Effect.as(Effect.sleep(Math.max(0, start + i * every - now)), at(i))
+      (now) => Effect.as(Effect.sleep(Math.max(0, start + Math.round(time(i)) - now)), at(i))
     )
   return Stream.unwrap(Effect.map(Clock.currentTimeMillis, (start) => Stream.mapEffect(indexes, pace(start))))
 }

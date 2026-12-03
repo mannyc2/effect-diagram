@@ -42,7 +42,7 @@ agentflow's first call (step 8b, the lead's call); bytes `.`, `./types/flowchart
 `./types/journey/model` and `./types/swimlane/mermaid` (Look's ranges, lane follow-ups); bytes
 `./types/flowchart/mermaid` and `./types/timeline/model` (optionalKey overrides, lane follow-ups); bytes `.`, the
 eventmodeling, kanban and timeline pages, and lines step 5 and the package (the pipeline's range check, lane
-follow-ups).
+follow-ups); ab architecture's first call (the lead's run after merging lane follow-ups).
 
 ## 2026-12-02: effect-diagram-ui → effect-diagram/ui, the views join the package
 
@@ -2382,3 +2382,22 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
 - Smaller changes tried: dprint's own layout of the switch, 343. Not built: a check that names no field, about 4
   lines less, and the report without its field.
 - Win it back: none planned.
+
+## 2026-12-03: ab typeDraw architecture, first call, 1.25 -> 1.3 (lane follow-ups merged; the lead's run)
+
+- Step and commit: 5, the commit that adds this entry, on rewrite after merging lane/follow-ups at 74534fc6
+- Measurement: `bun bench/ab.ts --rounds 5 --only typeDraw --types architecture,flowchart,state,class,er,c4,block
+  --report-only` at 74534fc6 (load 3.4-4.1, bench/runs/ab-2026-12-03T08-28-30-170Z), new over today: architecture
+  early calls 1.328 (row 1.4), first call 1.268 (row 1.25, over), warm 1.587 (row 1.7); block, c4, class, er,
+  flowchart and state 0.381 to 0.965, under 1 in every pair.
+- Cause: the merge, about 2% on architecture's first and early calls and nothing warm. `bun bench/ab.ts --rounds 9
+  --only typeDraw --types architecture --a ~/Documents/effect-diagram-lanes/8b-grid --a-probe
+  ~/Documents/effect-diagram-lanes/8b-grid/bench/probes/rewrite.ts --report-only`, A the tree of 561815ea (lane
+  8b-grid at fba70a0e, no diff), B 74534fc6, load 2.5 to 2.6: early calls 1.015, first call 1.018 (7.521 -> 7.653
+  ms), warm 0.998. The pipeline's range check runs cold on the first draw (0.77 µs a draw warm, the entry
+  "Diagram.Drawn, every number in the scene within SVG's range" above). The row was set from the lane's 1.216 at
+  abf292c4; the lead's run there gave 0.82, so the pair spreads widely between runs.
+- Smaller changes tried: none; the check's warm cost is under 1 µs, and its first-call share (+0.13 ms) is a
+  fraction of the pair's spread between runs.
+- The row: the lead's 1.268 (the lane ran no ab), rounded up to the next 0.05: 1.3. The pair falls freely after the
+  quiet re-measure planned before step 15.

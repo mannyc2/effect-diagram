@@ -1627,3 +1627,20 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   characters), packet 19.2 -> 6.0, er 16.6 -> 3.5, cynefin 13.7 -> 2.9, ishikawa 13.0 -> 2.9, sequence 12.2 -> 3.5,
   mindmap 11.9 -> 3.4, wardley 11.1 -> 2.6, gantt 10.3 -> 2.0, eventmodeling 10.3 -> 2.3, kanban 10.4 -> 2.4,
   gitGraph 10.6 -> 2.7, info 1.0 -> 0.2: 7-9% of the warm path of each type over 1. Every default id would change.
+
+## 2026-12-02: bytes ., 88,600 -> 88,800
+
+- Step and commit: 3, 5, 4 and 8d, lane speed-2's ce08fe50, 4c35dca6, f0f4b0cd and 29d4f0ed (with 4ccc373a and
+  0c585222); the row in the commit that adds this entry
+- Measurement: 88,702 B gzip, by `bun bench/gates/bytes.ts` at 0c585222, against 88,569 at the lane's base f335ba1b
+  (step 8a's merge had left 31 B of the row); rounded up to 100 B. Each commit's tree weighed alone by
+  bench/lib/bytes.ts's `build` (scratch weigh.ts): the overlap check (3) +53, Fit's smallest text in one pass (5)
+  +11, `routeAll` leaving a caller's lines alone (4) +13, the tree engine's own lines kept out of `routeAll` (8d) +62,
+  the rough test's narrowing (3) -1, the finite test back as it was (3) -5. Kanban's and eventmodeling's `needs` (8c),
+  railroad, packet (8f) and the graph kit (7) add nothing to the barrel.
+- Cause: the speedups in the entry above that sit in shared modules; every drawing is the same.
+- Smaller changes weighed, not taken: the tree's own lines gathered by a loop (-6 B) and `routeAll` given the set it
+  skips instead of a test (-12 more), a text's width by spread again (-4). None brings the barrel under 88,600;
+  without the tree engine's change and `routeAll`'s, it is about 88,627 (the commits' sum).
+- Win it back: the lead's call whether the tree engine's change (treeView 0.910, mindmap 0.990 of the base in one
+  process) is worth its 75 B; the overlap check's 52 B buy the check alone at 0.55-0.92 of the base.

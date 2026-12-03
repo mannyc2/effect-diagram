@@ -1049,7 +1049,11 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   one drag holds 3,150 and 11,731 kB. The 8 states whose rendered targets are nearest are drawn after 82 of 99
   renders at 100 nodes (134.6 ms of render work, against 100) and 410 of 499 at 500, since the engine draws nearest
   by guess and a reflowed chain's guesses are poor; any 8 within 8 px of the 8th nearest, which the pointer cannot
-  tell apart, after 16 renders at both sizes (25.5 and 109.9 ms); the lead has put that miss to the user.
+  tell apart, after 16 renders at both sizes (25.5 and 109.9 ms). The user's ruling U-near8-open (option 3, "stick
+  with opt 3"): step 10 merges with that miss recorded, a line's end at 134.6 ms (82 of 99 renders) at 100 nodes and
+  3,003.4 ms (410 of 499) at 500, and the target keeps its wording, open (`drag.behind.nearReadyMs` 100, kind
+  "target"); options 1 (line ends to in-place moves) and 2 (any 8 within 8 px) are not taken, and later work takes
+  the target up.
 - The heap row (2,120 kB per 100 drags) read 2,030 to 2,208 over eight runs, over it in the four at load 10 and
   above. The probe ran each drag in `runSync`, where the drag's renderer fiber never runs (a forked fiber's first
   task waits for a microtask, and the synchronous run flushes only its own fiber's), so no render landed in those
@@ -1071,6 +1075,28 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   change. The keys walk the parts that move (nodes and groups before lines), Home and End to the ends, stopping
   there; Space or Enter picks up; the arrows go to the next target their way (a `vary` nudged by its step, 8 px where
   it has none, five steps with Shift); Space or Enter drops and Escape cancels.
+- A key with nothing held built every part's drag to list the parts that move (an outside audit's find: about 200
+  drags a press at 100 nodes, 1,000 at 500). The walk now tests a part when it reaches it, from the selection in the
+  key's direction or from an end (Home, End, or a selection that does not move), in the same order and with the
+  same stops, and keeps each part's answer per scene; a part's drag reads the scene's boxes once per scene
+  (internal/dragGen.ts `boxesOf`). By `bun bench/press.ts <n> <rounds>` (the yardstick chain, each round a fresh
+  board), the median press, ArrowDown with nothing selected / ArrowDown with a line selected / ArrowUp with nothing
+  selected / End: at 09a65a19, 12.71 / 11.03 / 11.56 / 11.55 ms at 100 nodes (load 1.74) and 251.8 / 228.9 / 244.5 /
+  243.0 at 500 (load 1.85); at b3d97973, 3.66 / 0.14 / 0.18 / 0.11 and 41.4 / 0.46 / 0.55 / 0.38 (load 7.35). The
+  first is what is left: on a layered chain no node moves, so it passes every node, and a node's drag still reads
+  the whole drawing (internal/dragGen.ts: `contextOf` keys every element, `layeredNodes` sorts every sibling), about
+  70 µs at 500 nodes; keeping those per scene is the speed pass's.
+- A press built its drag twice: `movable` on Down (with the centre's grab), then `Engine.start` past the slop (with
+  the pointer's). Down now tests with the pointer's grab (`Engine.grabAt`, as the drag takes it) and hands that drag
+  to `Engine.start` while the scene is the press's; Space or Enter does the same. Internal, no declared change.
+- `edit` and `restyle` read `base` as Board.ts declares (it was never read): a base newer than the board's version is
+  refused with a problem; none, or the version, applies as before; an older one is rebased through the changes
+  landed since, kept as many as the history (each path as a position against the document its operation found): a
+  path naming a part by its id stays as written, a position on an array shifts past the later adds and removes on
+  it, and a path whose target a later change removed is refused, its problem at that path. Two limits, both rare: an
+  id-pointer's own inner positions (`/nodes/n3/tags/1`) are kept as written, and a patch's id-pointer operations do
+  not move the positions of its later operations. 76 code lines (internal/board.ts), inside step 10's row; Patch's
+  API is unchanged.
 - `resize(width, sizes)`: a page's measured card sizes become `Size` rules, each card at least as big as drawn. The
   layered engine's graph (internal/graph.ts) ignored `Size`; it now sizes a node's box from the rule before placing
   it (9 lines; not slicing, so the core speed lane should know).

@@ -142,7 +142,7 @@
    "allReadyMs": 500,
    "heldKB": 14180
   },
-  "kind": "measured, with two targets (behind.stretchMsAt500, behind.nearReadyMs)",
+  "kind": "measured, with two targets (behind.stretchMsAt500, behind.nearReadyMs); nearReadyMs is open by the user's ruling U-near8-open (option 3): step 10 merges with a line's end missing it, 134.6 ms (82 of 99 renders) at 100 nodes and 3,003.4 ms (410 of 499) at 500, and later work takes it up",
   "kinds": {
    "start": "measured",
    "startP95": "measured",

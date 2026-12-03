@@ -1531,10 +1531,10 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
 
 ## 2026-12-02: Png.layerWasm, needs FileSystem and Path
 
-- Step and commit: 11, 1afb85e8
+- Step and commit: 11, 1afb85e8 and 91e95435
 - Why: the layer reads resvg's WASM file and the default face's TrueType files, and the library may not import a
-  platform runtime: the bins' platform layer provides the reads. The reads happen on the first PNG (`Effect.cached`), so the
-  layer itself no longer fails; it keeps `PngError` in its type as declared, and the first PNG fails with it.
+  platform runtime: the bins' platform layer provides the reads. The reads happen on the first PNG (`Effect.cached`),
+  so the layer itself no longer fails; it keeps `PngError` in its type as declared, and the first PNG fails with it.
 - Diff (research/synthesis/api/Png.ts):
   ```diff
   +import type * as FileSystem from "effect/FileSystem"

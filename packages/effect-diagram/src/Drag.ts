@@ -151,7 +151,7 @@ export const between = <M>(
 export const whenFar: {
   <M>(background: Spec<M>, options?: { readonly gap?: number | undefined }): (self: Spec<M>) => Spec<M>
   <M>(self: Spec<M>, background: Spec<M>, options?: { readonly gap?: number | undefined }): Spec<M>
-} = dual(
+} = /*#__PURE__*/ dual(
   (args) => isSpec(args[1]),
   <M>(self: Spec<M>, background: Spec<M>, options?: { readonly gap?: number | undefined }): Spec<M> =>
     Core.make({ _tag: "WhenFar", node: node(self), background: node(background), gap: options?.gap ?? 48 })
@@ -169,7 +169,7 @@ export const withFloating = <M>(self: Spec<M>): Spec<M> =>
 export const withSnapRadius: {
   (radius: number): <M>(self: Spec<M>) => Spec<M>
   <M>(self: Spec<M>, radius: number): Spec<M>
-} = dual(2, <M>(self: Spec<M>, radius: number): Spec<M> => {
+} = /*#__PURE__*/ dual(2, <M>(self: Spec<M>, radius: number): Spec<M> => {
   const s = node(self)
   return Core.make(s._tag === "Floating" ? { ...s, snap: radius } : { _tag: "Floating", node: s, snap: radius })
 })
@@ -178,7 +178,7 @@ export const withSnapRadius: {
 export const onDrop: {
   <M>(f: (choice: Choice, model: M) => Choice): (self: Spec<M>) => Spec<M>
   <M>(self: Spec<M>, f: (choice: Choice, model: M) => Choice): Spec<M>
-} = dual(
+} = /*#__PURE__*/ dual(
   2,
   <M>(self: Spec<M>, f: (choice: Choice, model: M) => Choice): Spec<M> =>
     Core.make<M>({ _tag: "OnDrop", node: node(self), f })
@@ -188,7 +188,7 @@ export const onDrop: {
 export const during: {
   <M>(f: (scene: Scene.Scene, frame: Frame) => Scene.Scene): (self: Spec<M>) => Spec<M>
   <M>(self: Spec<M>, f: (scene: Scene.Scene, frame: Frame) => Scene.Scene): Spec<M>
-} = dual(
+} = /*#__PURE__*/ dual(
   2,
   <M>(self: Spec<M>, f: (scene: Scene.Scene, frame: Frame) => Scene.Scene): Spec<M> =>
     Core.make<M>({ _tag: "During", node: node(self), f })
@@ -208,11 +208,11 @@ const transition = (which: "drop" | "branch") =>
 export const withDropTransition: {
   (options: Motion.TransitionOptions): <M>(self: Spec<M>) => Spec<M>
   <M>(self: Spec<M>, options: Motion.TransitionOptions): Spec<M>
-} = transition("drop")
+} = /*#__PURE__*/ transition("drop")
 export const withBranchTransition: {
   (options: Motion.TransitionOptions): <M>(self: Spec<M>) => Spec<M>
   <M>(self: Spec<M>, options: Motion.TransitionOptions): Spec<M>
-} = transition("branch")
+} = /*#__PURE__*/ transition("branch")
 
 /** A part's drags from the catalog, one spec per gesture it has; each `fixed` carries a guess from the scene. */
 export interface Generated<M> {

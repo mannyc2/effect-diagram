@@ -3,6 +3,7 @@
  * renders nearest first, in a random order and slower than the pointer, by turns; each law must check something.
  */
 import { describe, expect, it } from "@effect/vitest"
+import type * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
 import * as Testing from "effect-diagram/testing"
 import { EventModeling } from "effect-diagram/types/eventmodeling"
@@ -64,24 +65,21 @@ describe("the feel laws, by the drag fuzzer", () => {
     }).pipe(Effect.provide(Testing.fixedText())), 120_000)
 
   // The types whose generated drags reach a state; the charts (pie, xychart, radar, quadrant, venn) drag nothing.
-  const types = {
-    EventModeling,
-    Gantt,
-    GitGraph,
-    Ishikawa,
-    Journey,
-    Kanban,
-    Mindmap,
-    Sankey,
-    Sequence,
-    Timeline,
-    Treemap,
-    TreeView
-  }
-  for (const [name, type] of Object.entries(types)) {
+  const feel = <M, E>(name: string, type: Diagram.Diagram<M, E>) =>
     it.effect(`hold for ${name}'s generated drags, on its example and generated models`, () =>
       Effect.gen(function*() {
         expectAll(yield* Testing.dragFeel(type, { runs: 8 }), ["reach", "still", "small"])
       }).pipe(Effect.provide(Testing.fixedText())), 240_000)
-  }
+  feel("EventModeling", EventModeling)
+  feel("Gantt", Gantt)
+  feel("GitGraph", GitGraph)
+  feel("Ishikawa", Ishikawa)
+  feel("Journey", Journey)
+  feel("Kanban", Kanban)
+  feel("Mindmap", Mindmap)
+  feel("Sankey", Sankey)
+  feel("Sequence", Sequence)
+  feel("Timeline", Timeline)
+  feel("Treemap", Treemap)
+  feel("TreeView", TreeView)
 })

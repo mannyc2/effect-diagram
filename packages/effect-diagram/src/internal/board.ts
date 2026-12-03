@@ -212,7 +212,7 @@ const apply = <M, E>(live: Live<M, E>, s: State<M>, target: "model" | "look", pa
   }
   return { model: s.model, look, undo: lookBack(s.look, look) }
 }
-const isLook = Schema.is(Look.schema)
+const isLook = /*#__PURE__*/ Schema.is(Look.schema)
 
 /** Lands a change to the model or the look, after the veto; `record` keeps it for undo. */
 const land = <M, E>(

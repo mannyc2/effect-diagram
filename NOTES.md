@@ -1024,3 +1024,53 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   target needs finer slices in the layered engine and in Fit's attempts (a Worker would put a platform runtime
   inside the library); a drag holds 115 MB at 500 nodes (each state's checked model is kept after its render lands,
   and 32 scenes); a candidate's render could start at the form on screen.
+
+## Step 10: Drag and Board
+
+- The drag algebra is the design lane's spike written afresh, lint-clean and as declared (Drag.ts on
+  internal/drag.ts, the plain engine; internal/dragGen.ts, `generate`; internal/dragStart.ts, `start`'s fiber),
+  with what the spike did not build: `vary` with no `guess` (Broyden, from landed renders), the value gesture (a
+  collection names its `value` field), grid moves by cell, the keyboard by direction. Generated drags take
+  U-recommended's option (a): on a layered drawing only the moves the engine makes in place, so a node of the
+  yardstick's chain has none (each would reflow the chain); an author adds re-layout moves through `Options.drag`.
+  The yardstick's "move a node" rows therefore measure a drag with only its start state.
+- A line's end keeps every reattachment on a layered drawing (100 states at 100 nodes, 500 at 500). Each reflows
+  the chain, so its guess is poor and many rendered targets tie: at 100 nodes 41 of 99 lie within 8 px of the 8th
+  nearest, at 500 nodes 101. Whether option (a) covers line ends too is the lead's call (the report).
+- The levers for the targets, all behind the pointer, none reading zones from the scene on screen or dropping a
+  render: the renderer yields after each job and after each check (`Effect.yieldNow`); painting is a slice of its
+  own after the layout's (Diagram.draw, one line); a landed state's checked model is let go (a switch or a chain
+  keeps it); 8 scenes are kept, not 32 (`StartOptions.keep`). Fit and engines/layered.ts are unchanged: with paint
+  and the check yielding, the longest slices left at 500 nodes are Fit's last attempt (about 10 ms) and the check
+  (up to 8.7 ms), by `bun $S/slices.ts`.
+- A pointer step is O(states) by design (the glide, the match, adopting landed targets). It reads each gap once, by
+  a square root (Math.hypot cost 10 ns a call); a closest reads its states straight and its winner by a plain loop;
+  adopting sorts nothing (the 8 nearest in one pass). On the yardstick's line drag the match fell from 3.4 to 1.5 µs
+  a step (`bun $S/stepcost.ts`). The render order is the same either way (bench/behind.ts's `readyRenders`).
+- Board (Board.ts declares, internal/board.ts runs): one mailbox fiber takes the inputs in order; edits, restyles,
+  undo and redo land through `accept`; a change plays from the scene on screen for 200 ms (a drag's change of branch
+  for 120 ms, the held part kept at the pointer) on the Clock, a frame every 16 ms; `reduced` plays
+  `Motion.reduced`'s form (internal/motion.ts's `reducedTransition`, so the board bundles no timeline) and
+  `animate: false` none. Hover is an input while nothing is held: `State.hover`, and a `Hovered` event once per
+  change. The keys walk the parts that move (nodes and groups before lines), Home and End to the ends, stopping
+  there; Space or Enter picks up; the arrows go to the next target their way (a `vary` nudged by its step, 8 px where
+  it has none, five steps with Shift); Space or Enter drops and Escape cancels.
+- `resize(width, sizes)`: a page's measured card sizes become `Size` rules, each card at least as big as drawn. The
+  layered engine's graph (internal/graph.ts) ignored `Size`; it now sizes a node's box from the rule before placing
+  it (9 lines; not slicing, so the core speed lane should know).
+- TestSession (testing/session.ts) drives a board as a hand does, with no Effect UI: each input settles (every input
+  handled, the drag's renders landed, a transition waiting for its next frame), and time moves only by `frame` on
+  the TestClock. test/Board.test.ts holds the kept features' tests through it: 1, 5, 7, 8, 9, 11, 12, 13, 16, 17,
+  41, 42, 44, 47, 51 and 67. Not built: 52 (the description as HTML for a board allowed nothing) and 68 (hidden
+  copies of the cards, to measure) are the views' markup, step 12's (68's headless half, measured sizes to `Size`
+  rules, is 67); 71 (ways at forks on the rail) has no fork to choose at, since step 7's rail draws every branch
+  indented under its stop. The lead's call (the report).
+- Feature 51 follows the declaration, not today's words: a reader who asks for less motion sees the change's reduced
+  form (a cut, or a cross-fade where the part was and where it lands), not the change at once.
+- MIGRATING.md: the specs 29, 38, 39 and 80, and a page's own board kind (2).
+- The yardstick: bench/probes/drag-algebra.ts measures the drag and heap rows; bench/probes/rewrite.ts's drag
+  delegates to it, so ab compares the engine that runs; bench/behind.ts (s5's background.ts on the step's engine)
+  measures what runs behind the pointer, with `readyRenders` (the renders until the nearest are drawn) beside the
+  milliseconds, since the machine's load changes the second and not the first; bench/fixtures/board-page.ts is the
+  board page before its view. `$S` is this lane's scratch folder,
+  /private/tmp/claude-501/-Users-cjpher-Documents-effect-diagram/3ac98837-bea6-4086-bc6f-dac56a85d932/scratchpad/lane10.

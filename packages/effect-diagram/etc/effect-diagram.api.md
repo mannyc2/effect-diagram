@@ -32610,7 +32610,7 @@ interface TestAgent {
 interface TestBoard<M> {
     // (undocumented)
     readonly board: Board_4.Board<M>;
-    readonly copy: () => Effect.Effect<void, Play.StepError>;
+    readonly copy: Effect.Effect<void, Play.StepError>;
     readonly cost: () => {
         readonly draws: number;
         readonly frames: number;

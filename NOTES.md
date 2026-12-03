@@ -2110,3 +2110,15 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   `stateCodecOf` ("schema.ast" undefined) instead of naming the missing Schema.
 - `$S` is this lane's scratch folder,
   /private/tmp/claude-501/-Users-cjpher-Documents-effect-diagram/3ac98837-bea6-4086-bc6f-dac56a85d932/scratchpad/lane12.
+- The lead's calls at the merge (61dd384d), on the lane's five. The `./ui` and board page raises stand as FRICTION.md
+  records them: the 4,700 was s1's view of one form with no Figure, and the declared `Figure` draws, so the entry
+  carries a drawing pipeline. The lines row 980 stands: feature 65 came with the step 11 merge, after the row was set.
+  `copy` stays the page's PNG maker, so a page loads a rasterizer only if it copies. Paints stay inline while
+  happy-dom fails a `<style>` inside an `svg`; classes would shorten a big board's HTML (a flowchart of 100 nodes
+  ships 85,040 characters of HTML at 640 px and 166,433 given no width, every form; its state 128 B in all four
+  cases, 12 nodes too: the lead's scratch script over `renderToHtml` and `HtmlServer.serializeState`). The fix to
+  bench/probes/rewrite.ts's `boardHtml` stands.
+- The lead's change at the merge: `TestBoard.copy` is an Effect, not a function returning one, as `TestAgent.look`
+  is (Effect's language service, lazyEffect).
+- The press plates grow with the view's zoom (the lane's note above): in the drawing's units they stay as unzoomed,
+  so they cover the same share of the ground at every zoom, and the ground pans as well zoomed in as out.

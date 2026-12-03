@@ -10,10 +10,10 @@
  * - `Figure` is a static diagram that re-forms when its box resizes, animating between forms.
  *
  * The views paint inline (`fill:var(--ed-accent,#3764cd)`, both schemes through `light-dark()` for `auto` and
- * `attribute`), not with classes in a `style` element: one inside an `svg` broke hydration (s1 F7). A live session
- * rides in the props through `Schema.declare`, never serialized, and the Model is a change counter, the view's
- * zoom and how far a build has played: hydration ships no scene. One element takes one mount, so one mount on the
- * board's box takes the pointer, the wheel, a pinch and the box's size.
+ * `attribute`), not with classes in a `style` element: happy-dom fails to hydrate one inside an `svg` (s1 F7; Chrome
+ * 158 hydrates it). A live session rides in the props through `Schema.declare`, never serialized, and the Model is
+ * a change counter, the view's zoom and how far a build has played: hydration ships no scene. One element takes one
+ * mount, so one mount on the board's box takes the pointer, the wheel, a pinch and the box's size.
  *
  * @stability unstable
  * @since 1.0.0

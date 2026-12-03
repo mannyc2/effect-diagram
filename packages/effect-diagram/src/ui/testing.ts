@@ -53,7 +53,7 @@ export interface TestBoard<M> {
   /** `+` zooms in about the middle; `0` resets. */
   readonly zoomKey: (key: "+" | "0") => Effect.Effect<void, Play.StepError>
   /** Control or Command with C at the board's box: its picture to the clipboard through the view's `copy`. */
-  readonly copy: () => Effect.Effect<void, Play.StepError>
+  readonly copy: Effect.Effect<void, Play.StepError>
   /** The live region's words. */
   readonly said: () => string
   /** What the last action cost: the draws it ran (a drag's renders among them), the frames it showed, and the states the last press reached. */
@@ -173,7 +173,7 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>) =>
       wheel: (at, deltaY) => zoom(at, Math.exp(-deltaY / 200)),
       pinch: zoom,
       zoomKey: (key) => act(fire(key)),
-      copy: () => act(fire("c", true)),
+      copy: act(fire("c", true)),
       said: () => Locator.textOf(root.get(Locator.attr("role", "status"))),
       cost: () => {
         const now = counts()

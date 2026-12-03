@@ -290,7 +290,7 @@ describe("copy as an image (feature 65, today's ui/Copy:20)", () => {
         }
       )
       vi.stubGlobal("navigator", { clipboard })
-      yield* t.copy().pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllGlobals())))
+      yield* t.copy.pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllGlobals())))
       const blob = yield* Effect.promise(() => items[0]?.data["image/png"] ?? Promise.reject(new Error("no image")))
       const png = new Uint8Array(yield* Effect.promise(() => blob.arrayBuffer()))
       // At the screen's scale: twice the drawing where the platform says none.
@@ -300,14 +300,14 @@ describe("copy as an image (feature 65, today's ui/Copy:20)", () => {
       expect(Math.abs(height - scene.height * 2)).toBeLessThanOrEqual(1)
       expect(t.said()).toBe("Picture copied.")
       // With no clipboard (this process has none), the live region says why.
-      yield* t.copy()
+      yield* t.copy
       expect(t.said()).toBe("Couldn't copy the picture: this page has no clipboard.")
     })))
 
   it.effect("leaves Control or Command with C alone on a board without a copy", () =>
     run(Effect.gen(function*() {
       const t = yield* TestBoard.make(Flowchart)(flow, { width: 640 })
-      yield* t.copy()
+      yield* t.copy
       expect(t.said()).toBe("")
     })))
 })

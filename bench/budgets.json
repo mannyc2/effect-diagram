@@ -377,9 +377,9 @@
     "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.162; the lane's median of three (loads 10-36): 1.113; the higher, rounded up to the next 0.05"
    },
    "typeDraw agentflow, first call": {
-    "max": 1.05,
-    "measured": 1.019,
-    "from": "step 8a: the lead's ab at 7d615635 (5 rounds, load 8.6-10.7) 14.8 against 14.5 ms; the lane's at 34f2ea1c under 1 (every graph pair, worst er warm 0.986)"
+    "max": 1.1,
+    "measured": 1.075,
+    "from": "step 8b, after the kit's `inkOn` and `arrange`: the lead's `bun bench/ab.ts --rounds 9 --only typeDraw --types block,c4,architecture,flowchart,state,class,er,requirement,usecase,swimlane,agentflow` at 873ab8ad, load 17.3-7.2 (ab-2026-12-03T04-38-20-192Z): 1.075 (the lead's at 5c2df0ca read 1.011, the speed lane's 1.028, the lead's at 7d615635 1.019); rounded up to the next 0.05"
    },
    "typeDraw gantt, early calls": {
     "max": 1.1,
@@ -430,6 +430,21 @@
     "max": 1.1,
     "measured": 1.063,
     "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.041; the lane's median of three (loads 10-36): 1.063; the higher, rounded up to the next 0.05"
+   },
+   "typeDraw architecture, early calls": {
+    "max": 1.4,
+    "measured": 1.398,
+    "from": "step 8b: the lane's `bun bench/ab.ts --rounds 5` at abf292c4, load 12.5-19.8: 1.398; the lead's `bun bench/ab.ts --rounds 9 --only typeDraw --types block,c4,architecture,flowchart,state,class,er,requirement,usecase,swimlane,agentflow` at 873ab8ad, load 17.3-7.2 (ab-2026-12-03T04-38-20-192Z): 1.104; the higher, rounded up to the next 0.05 (the lead's call)"
+   },
+   "typeDraw architecture, first call": {
+    "max": 1.25,
+    "measured": 1.216,
+    "from": "step 8b: the lane's `bun bench/ab.ts --rounds 5` at abf292c4, load 12.5-19.8: 1.216; the lead's `bun bench/ab.ts --rounds 9 --only typeDraw --types block,c4,architecture,flowchart,state,class,er,requirement,usecase,swimlane,agentflow` at 873ab8ad, load 17.3-7.2 (ab-2026-12-03T04-38-20-192Z): 0.82; the higher, rounded up to the next 0.05 (the lead's call)"
+   },
+   "typeDraw architecture, warm": {
+    "max": 1.7,
+    "measured": 1.664,
+    "from": "step 8b: the lane's `bun bench/ab.ts --rounds 5` at abf292c4, load 12.5-19.8: 1.664; the lead's `bun bench/ab.ts --rounds 9 --only typeDraw --types block,c4,architecture,flowchart,state,class,er,requirement,usecase,swimlane,agentflow` at 873ab8ad, load 17.3-7.2 (ab-2026-12-03T04-38-20-192Z): 1.527; the higher, rounded up to the next 0.05 (the lead's call)"
    }
   },
   "kind": "measured"

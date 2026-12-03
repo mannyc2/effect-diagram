@@ -37,7 +37,8 @@ and `effectBundledFromMermaid`, and ab ishikawa's early calls (the core speed la
 most ab rows); ab agentflow's first call (step 8a); lines steps 2, 9 and 3 and the package, and bytes `./testing`
 (the test kits, U-recommended); bytes `.`, `./Svg` and the scene page, and ab for 20 pairs
 (lane speed-2, its shared speedups and the id hash, by the lead's run); bytes `./Layout`, `.` and
-`./types/flowchart/mermaid` (step 8b, the last for step 7's engines).
+`./types/flowchart/mermaid` (step 8b, the last for step 7's engines), and ab architecture's three pairs and
+agentflow's first call (step 8b, the lead's call).
 
 ## 2026-12-02: effect-diagram-ui → effect-diagram/ui, the views join the package
 
@@ -2003,3 +2004,11 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
 - Smaller changes tried: none in the shared stages, as the lead asked.
 - Decision for the lead: accept architecture's three pairs in `ab.accepted` tightly (the higher of the two runs
   rounded up to the next 0.05: early calls 1.4, first call 1.3, warm 1.8), or hold step 8b for a speed pass.
+- The lead's call: accepted tightly, from the lane's final run and the lead's, the higher rounded up to the next
+  0.05. The lead's `bun bench/ab.ts --rounds 9 --only typeDraw --types block,c4,architecture,flowchart,state,class,er,
+  requirement,usecase,swimlane,agentflow` at 873ab8ad (load 17.3-7.2, ab-2026-12-03T04-38-20-192Z): architecture
+  1.104, 0.820, 1.527; block 0.535, 0.714, 0.768; c4 0.623, 0.966, 0.773; flowchart 0.593, 0.514, 0.698; the graph
+  types after the kit's `inkOn` and `arrange` all under 1 (warm 0.490-0.734) but agentflow's first call, 1.075.
+  Rows: architecture early calls 1.4, first call 1.25, warm 1.7 (the run before the merge, at f83e66b9, is the state
+  before the speed lane and is left out); agentflow's first call 1.05 -> 1.1 (its readings since step 8a: 1.019,
+  1.028, 1.011, 1.075). Architecture joins the next speed pass's list: Svg.write, the kit's frame, Scene.bounds.

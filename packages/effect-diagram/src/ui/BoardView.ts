@@ -295,8 +295,7 @@ type Copy = (
   options: { readonly scale: number; readonly scheme: "light" | "dark"; readonly look: Look.Look }
 ) => Effect.Effect<Uint8Array, Png.PngError | Text.FontError>
 
-const isCards = (u: unknown): u is Cards => typeof u === "function"
-const isCopy = (u: unknown): u is Copy => typeof u === "function"
+const isFunction = <F>(u: unknown): u is F => typeof u === "function"
 const Keys = ["Space", "Enter", "Escape", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End"] as const
 const Key = /*#__PURE__*/ Schema.Literals(Keys)
 const Phase = /*#__PURE__*/ Schema.Literals(["Down", "Move", "Up", "Cancel"])
@@ -316,8 +315,8 @@ const LiveProps = /*#__PURE__*/ Schema.Struct({
     step: /*#__PURE__*/ Schema.optional(Schema.Finite),
     hold: /*#__PURE__*/ Schema.optional(Schema.Finite)
   })),
-  cards: /*#__PURE__*/ Schema.optional(/*#__PURE__*/ Schema.declare(isCards, { expected: "cards" })),
-  copy: /*#__PURE__*/ Schema.optional(/*#__PURE__*/ Schema.declare(isCopy, { expected: "copy" }))
+  cards: /*#__PURE__*/ Schema.optional(/*#__PURE__*/ Schema.declare(isFunction<Cards>, { expected: "cards" })),
+  copy: /*#__PURE__*/ Schema.optional(/*#__PURE__*/ Schema.declare(isFunction<Copy>, { expected: "copy" }))
 })
 
 const ZoomModel = /*#__PURE__*/ Schema.Struct({ x: Schema.Finite, y: Schema.Finite, scale: Schema.Finite })
@@ -364,12 +363,7 @@ const commandsOf = (board: Session) => {
 }
 
 let seen = 0
-const SAID = {
-  held: "Arrow keys choose a place, Space drops, Escape cancels.",
-  picked: "Space picks it up.",
-  copied: "Picture copied.",
-  unCopied: "Couldn't copy the picture: "
-}
+const SAID = { held: "Arrow keys choose a place, Space drops, Escape cancels.", picked: "Space picks it up." }
 
 const reasonOf = (e: unknown): string =>
   typeof e === "object" && e !== null && "reason" in e ? String(e.reason) : e instanceof Error ? e.message : String(e)
@@ -382,10 +376,9 @@ const copied = (png: () => Effect.Effect<Uint8Array, Png.PngError | Text.FontErr
   Effect.suspend(() => {
     const clipboard = globalThis.navigator?.clipboard
     if (clipboard === undefined || typeof ClipboardItem !== "function") {
-      return Effect.succeed(LiveMessage.Copied({ said: `${SAID.unCopied}this page has no clipboard.` }))
+      return Effect.succeed(LiveMessage.Copied({ said: "Couldn't copy the picture: this page has no clipboard." }))
     }
-    let made = (_: Blob) => {}
-    let failed = (_: unknown) => {}
+    let [made, failed] = [(_: Blob) => {}, (_: unknown) => {}]
     // ClipboardItem takes the image as a Promise, made here so the write can start before the PNG exists.
     // @effect-diagnostics-next-line newPromise:off
     const image = new Promise<Blob>((resolve, reject) => ([made, failed] = [resolve, reject]))
@@ -399,8 +392,8 @@ const copied = (png: () => Effect.Effect<Uint8Array, Png.PngError | Text.FontErr
         return Effect.tryPromise({ try: () => written, catch: reasonOf })
       }),
       Effect.match({
-        onSuccess: () => LiveMessage.Copied({ said: SAID.copied }),
-        onFailure: (e) => LiveMessage.Copied({ said: SAID.unCopied + reasonOf(e) })
+        onSuccess: () => LiveMessage.Copied({ said: "Picture copied." }),
+        onFailure: (e) => LiveMessage.Copied({ said: `Couldn't copy the picture: ${reasonOf(e)}` })
       })
     )
   })
@@ -579,16 +572,8 @@ const listen = (node: HTMLElement, send: (m: LiveMessage) => void): () => void =
   }
 }
 
-const keyOf = (
-  key: string,
-  shift: boolean,
-  command: boolean,
-  o: { readonly zoom: boolean; readonly copy: boolean },
-  scene: Scene.Scene
-): LiveMessage | undefined => {
+const keyOf = (key: string, shift: boolean, zoom: boolean, scene: Scene.Scene): LiveMessage | undefined => {
   const k = key === " " ? "Space" : key
-  if (command) return o.copy && k.toLowerCase() === "c" ? LiveMessage.Copy() : undefined
-  const zoom = o.zoom
   if (zoom && (k === "+" || k === "=")) return LiveMessage.Zoomed({ by: 1.25, x: scene.width / 2, y: scene.height / 2 })
   if (zoom && k === "0") return LiveMessage.Unzoomed()
   // Tab stays the browser's: focus moves on, and the arrow keys walk the parts instead.
@@ -644,10 +629,13 @@ const Live = /*#__PURE__*/ Html.component({
       const [v, copy, scheme] = [viewOf($.props.board), $.props.copy, $.props.scheme]
       if (v === undefined || copy === undefined) return $.model
       const dark = scheme === "dark" ||
-        (scheme !== "light" && typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)").matches)
-      const scale = typeof devicePixelRatio === "number" && devicePixelRatio > 0 ? devicePixelRatio : 2
-      const options = { scale, scheme: dark ? "dark" as const : "light" as const, look: v.drawing((_d, _m, l) => l) }
-      return $.run(Command.make("BoardCopy", {}, () => copied(() => copy(v.onScreen(), options))).make({}))
+        (scheme !== "light" && globalThis.matchMedia?.("(prefers-color-scheme: dark)").matches)
+      const o = {
+        scale: globalThis.devicePixelRatio || 2,
+        scheme: dark ? "dark" : "light",
+        look: v.drawing((_d, _m, l) => l)
+      } as const
+      return $.run(Command.make("BoardCopy", {}, () => copied(() => copy(v.onScreen(), o))).make({}))
     },
     Copied: ($, { said }) => $.evolve({ said: () => said }),
     Resized: ($, { width, sizes }) => $.run(commandsOf($.props.board).resize.make({ width, sizes })),
@@ -674,7 +662,7 @@ const Live = /*#__PURE__*/ Html.component({
     ]
   },
   view: (h, model) => {
-    const { board, label, scheme, zoom, build, cards } = h.props
+    const { board, label, scheme, zoom, build, cards, copy } = h.props
     const v = viewOf(board)
     if (v === undefined) return h.div
     const s = v.state()
@@ -751,14 +739,10 @@ const Live = /*#__PURE__*/ Html.component({
       role: "application",
       "aria-roledescription": "diagram board",
       "aria-label": label ?? (scene.title === "" ? scene.type : scene.title)
-    }).on(
-      "keydown",
-      ({ key, shift, ctrl, meta }) =>
-        keyOf(key, shift, ctrl || meta, { zoom: zoom === true, copy: h.props.copy !== undefined }, scene),
-      {
-        preventDefault: true
-      }
-    )
+    }).on("keydown", ({ key, shift, ctrl, meta }) =>
+      ctrl || meta
+        ? (copy !== undefined && key.toLowerCase() === "c" ? LiveMessage.Copy() : undefined)
+        : keyOf(key, shift, zoom === true, scene), { preventDefault: true })
       .onMount(Gestures())
       .children(
         ...drawing,

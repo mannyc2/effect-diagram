@@ -1,0 +1,221 @@
+// @vitest-environment happy-dom
+/**
+ * The views on the server and in hydration: the drawing ships with no script, hydration adopts every node with a
+ * state under 400 B, a board given no width ships every form, and the page's cards and the description are HTML.
+ * Each test names today's test it follows.
+ */
+import { describe, expect, it } from "@effect/vitest"
+import * as Board from "effect-diagram/Board"
+import * as Diagram from "effect-diagram/Diagram"
+import * as Scene from "effect-diagram/Scene"
+import * as Svg from "effect-diagram/Svg"
+import * as Text from "effect-diagram/Text"
+import { Flowchart } from "effect-diagram/types/flowchart"
+import type { Model_ as FlowModel } from "effect-diagram/types/flowchart"
+import { BoardView, DiagramView, Figure, Responsive } from "effect-diagram/ui"
+import * as TestBoard from "effect-diagram/ui/testing"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as Schema from "effect/Schema"
+import type * as Scope from "effect/Scope"
+import * as SubscriptionRef from "effect/SubscriptionRef"
+import type { View } from "effect/ui"
+import { Html, HtmlServer } from "effect/ui/html"
+import { ssr, TestAnimationFrames } from "effect/ui/html/testing"
+import { Locator, TestHost } from "effect/ui/testing"
+import { branching } from "../drag-models.ts"
+
+const flow = Flowchart.guide.example as FlowModel
+type Needs = TestHost.TestHost | TestAnimationFrames.TestAnimationFrames | Scope.Scope | Text.TextMetrics
+const run = <A, E>(f: Effect.Effect<A, E, Needs>) =>
+  f.pipe(Effect.scoped, Effect.provide(Layer.mergeAll(TestHost.layer(), TestAnimationFrames.layer, Text.layerBuiltin)))
+
+const page = (view: (h: Html.H<never>) => View.Content<never>) =>
+  Html.component({ name: "Page", model: Schema.Null, message: Schema.Never }).make({
+    init: () => null,
+    update: ($) => $.model,
+    view
+  })
+const server = (view: (h: Html.H<never>) => View.Content<never>) =>
+  Effect.map(HtmlServer.renderToHtml(page(view), {}, { budget: 0 }), (r) => r.html)
+const parse = (html: string) => new DOMParser().parseFromString(`<body>${html}</body>`, "text/html")
+const drawn = <M, E>(diagram: Diagram.Diagram<M, E>, model: M, width?: number) =>
+  Effect.map(Diagram.draw(diagram)(model, { width }), (d) => d.scene)
+
+describe("BoardView on the server and in hydration", () => {
+  // Feature 64 (today's Presenters:257, s1 board-ssr.test.ts:34).
+  it.effect("ships the drawing with no script and hydrates by adopting every node, a state under 400 B", () =>
+    run(Effect.gen(function*() {
+      const board = yield* Board.make(Flowchart)(branching(12), { width: 640 })
+      const result = yield* ssr(page((h) => BoardView(h, board)), {})
+      expect(result.adopted).toContain("/Page/DiagramBoard[]")
+      expect(result.html).toContain(`data-mark="nodes/n3"`)
+      expect(result.html).not.toContain("<script")
+      expect(HtmlServer.serializeState(result.state).length).toBeLessThan(400)
+    })))
+
+  it.effect("given no width, ships every form under container queries, and the first measure re-forms at once", () =>
+    run(Effect.gen(function*() {
+      const board = yield* Board.make(Flowchart)(branching(12))
+      const result = yield* ssr(page((h) => BoardView(h, board)), {})
+      const doc = parse(result.html)
+      const forms = doc.querySelectorAll(".ed-board > div[class^=ed-r]")
+      expect(forms.length).toBeGreaterThan(1)
+      expect(doc.querySelector(".ed-board > style")?.textContent).toContain("@container")
+      expect(result.adopted).toContain("/Page/DiagramBoard[]")
+      expect(HtmlServer.serializeState(result.state).length).toBeLessThan(400)
+      // The live board measures its box: the form for it, drawn at once, with no transition after.
+      const t = yield* TestBoard.make(Flowchart)(branching(12))
+      yield* t.resize(400)
+      expect(t.cost().frames).toBe(1)
+      yield* t.frame(100)
+      expect(t.cost().frames).toBe(0)
+      expect((yield* SubscriptionRef.get(t.board.state)).width).toBe(400)
+    })))
+
+  // s1 board-ssr.test.ts:45: the text floor holds and the box scrolls.
+  it.effect("keeps the text floor for a scene that cannot fit its room, and its box scrolls", () =>
+    run(Effect.gen(function*() {
+      const board = yield* Board.make(Flowchart)(branching(12), { width: 120 })
+      const s = yield* SubscriptionRef.get(board.state)
+      expect(s.scene.fit.given).toBe(120)
+      const html = yield* server((h) => BoardView(h, board))
+      const svg = parse(html).querySelector("svg")
+      expect(svg?.getAttribute("style")).toMatch(/min-width:\d+(\.\d+)?px/)
+      expect(parse(html).querySelector(".ed-board")?.getAttribute("style")).toContain("overflow-x:auto")
+    })))
+
+  // Feature 52 (today's BoardElements:60): the description as HTML, headings from h3, a list from its number.
+  it.effect("writes the description as HTML beside the drawing: headings from h3, lists and a table", () =>
+    run(Effect.gen(function*() {
+      const description =
+        "# Steps\n\n- write\n- check\n\n| Step | Who |\n| --- | --- |\n| write | me |\n\n3. three\n4. four"
+      const board = yield* Board.make(Flowchart)({ ...flow, description }, { width: 640 })
+      const said = parse(yield* server((h) => BoardView(h, board))).querySelector(".ed-said")
+      expect(said?.querySelector("h3")?.textContent).toBe("Steps")
+      expect(said?.querySelectorAll("ul li").length).toBe(2)
+      expect(said?.querySelector("table td")?.textContent).toBe("write")
+      expect(said?.querySelector("ol")?.getAttribute("start")).toBe("3")
+    })))
+
+  // Features 61 and 68 (today's BoardElements:122 and :172).
+  it.effect("draws the page's cards over their parts, letting the pointer through, and a copy of each out of sight", () =>
+    run(Effect.gen(function*() {
+      const board = yield* Board.make(Flowchart)(flow, { width: 640 })
+      const s = yield* SubscriptionRef.get(board.state)
+      const html = yield* server((h) =>
+        BoardView(h, board, {
+          cards: (part, h) => (part.startsWith("nodes/") ? h.span.children(`card ${part}`) : undefined)
+        })
+      )
+      const doc = parse(html)
+      expect(doc.querySelector(".ed-cards")?.getAttribute("style")).toContain("pointer-events:none")
+      const card = doc.querySelector(`[data-card="nodes/draw"]`)
+      const b = Scene.bounds(Scene.ofPart(s.scene, "nodes/draw"))
+      const pct = (n: number, of: number) => `${Math.round((n / of) * 10000) / 100}%`
+      expect(card?.getAttribute("style")).toContain(`left:${pct(b.x, s.scene.width)}`)
+      expect(card?.textContent).toBe("card nodes/draw")
+      expect(doc.querySelectorAll("[data-card]").length).toBe(3)
+      const copies = doc.querySelector(".ed-measure")
+      expect([copies?.getAttribute("aria-hidden"), copies?.hasAttribute("inert")]).toEqual(["true", true])
+      expect(copies?.querySelector(`[data-measure="nodes/draw"]`)?.getAttribute("style")).toContain(
+        `width:${b.width}px`
+      )
+    })))
+})
+
+describe("DiagramView, Responsive and Figure", () => {
+  // Feature 64 (today's Presenters:200): every mark where `Svg.write` puts it.
+  it.effect("puts every mark where Svg.write puts it", () =>
+    run(Effect.gen(function*() {
+      const scene = yield* drawn(Flowchart, branching(8), 640)
+      const view = parse(yield* server((h) => DiagramView(h, scene)))
+      const svg = new DOMParser().parseFromString(Svg.write(scene), "image/svg+xml")
+      const geometry = (doc: Document) =>
+        [...doc.querySelectorAll("[data-mark]")].map((e) => {
+          const at = (name: string) => e.getAttribute(name) ?? ""
+          const spans = [...e.querySelectorAll("tspan")].map((t) => `${t.getAttribute("x")},${t.getAttribute("y")}`)
+          return [
+            at("data-mark"),
+            e.tagName.toLowerCase(),
+            at("x"),
+            at("y"),
+            at("width"),
+            at("height"),
+            at("d"),
+            ...spans
+          ].join(" ")
+        })
+      expect(geometry(view)).toEqual(geometry(svg))
+    })))
+
+  // Feature 20 (today's BoardElements:161): a linked mark keeps its link; a script's is dropped.
+  it.effect("draws a scene with its title, description, links and presenter states", () =>
+    run(Effect.gen(function*() {
+      const scene = yield* drawn(Flowchart, flow, 640)
+      const linked: Scene.Scene = {
+        ...scene,
+        marks: scene.marks.map((m) =>
+          m.id === "nodes/write"
+            ? { ...m, link: "https://example.com/write" }
+            : m.id === "nodes/draw"
+            ? { ...m, link: "javascript:alert(1)" }
+            : m
+        )
+      }
+      const state = new Map([["nodes/check", "active"]])
+      const doc = parse(yield* server((h) => DiagramView(h, linked, { label: "Flow", scheme: "auto", state })))
+      expect(doc.querySelector("svg")?.getAttribute("aria-label")).toBe("Flow")
+      expect(doc.querySelector("svg title")?.textContent).toBe("Flow")
+      expect(doc.querySelector(`a[href="https://example.com/write"] [data-mark="nodes/write"]`)).not.toBeNull()
+      expect(doc.querySelector(`[data-mark="nodes/draw"]`)?.parentElement?.tagName.toLowerCase()).toBe("svg")
+      expect(doc.querySelector(`[data-mark="nodes/check"]`)?.getAttribute("data-state")).toBe("active")
+      expect(doc.querySelector(`[data-mark="nodes/write"]`)?.getAttribute("style")).toContain("light-dark(")
+      expect(doc.querySelector("svg")?.getAttribute("style")).toContain("color-scheme:light dark")
+    })))
+
+  it.effect("ships every form of a drawing under container queries, with no script", () =>
+    run(Effect.gen(function*() {
+      const forms = yield* Diagram.responsive(Flowchart)(branching(12), { min: 320, max: 1440 })
+      const drawings = forms.map((f) => ({ from: f.from, scene: f.drawn.scene }))
+      const result = yield* ssr(page((h) => Responsive(h, drawings)), {})
+      const doc = parse(result.html)
+      expect(doc.querySelectorAll(".ed-responsive svg").length).toBe(drawings.length)
+      expect(doc.querySelector(".ed-responsive style")?.textContent).toContain("@container")
+      expect(result.html).not.toContain("<script")
+    })))
+
+  it.effect("re-forms a figure when its box resizes, moving between the forms", () =>
+    run(Effect.gen(function*() {
+      const host = yield* TestHost.TestHost
+      const root = yield* TestHost.mount(page((h) => Figure(h, Flowchart, branching(12))), {})
+      yield* TestHost.settle
+      expect(root.all(Locator.tag("svg")).length).toBeGreaterThan(1)
+      const measure = (width: number) => {
+        host.host.mounts().find((m) => m.mount.name === "FigureMeasure")?.answer({
+          _tag: "Resized",
+          width,
+          reduced: false
+        })
+        return TestHost.settle
+      }
+      const viewBox = () => {
+        const svg = root.all(Locator.tag("svg"))[0]
+        return svg?._tag === "Element" ? svg.attrs["viewBox"] : undefined
+      }
+      // The rail under 343 px, the wide form from there.
+      yield* measure(330)
+      expect(root.all(Locator.tag("svg")).length).toBe(1)
+      const narrow = viewBox()
+      yield* measure(1200)
+      yield* TestAnimationFrames.fire(100)
+      yield* TestHost.settle
+      const between = viewBox()
+      yield* TestAnimationFrames.fire(150)
+      yield* TestHost.settle
+      const wide = viewBox()
+      expect(narrow).toMatch(/^0 0 157 /)
+      expect(wide).toMatch(/^0 0 395 /)
+      expect(between).not.toBe(narrow)
+    })))
+})

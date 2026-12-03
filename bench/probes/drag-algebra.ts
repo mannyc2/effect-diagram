@@ -9,9 +9,11 @@
  *       adoption of landed targets). frame = the step plus composing what the frame shows (a cached render, the
  *       floating part). Between moves, untimed, up to three renders land, nearest first, as the background fiber
  *       would land them.
- * heap  drags only: a hundred drags of a node on PTR's feeds through `Drag.start` (the Effect engine, its renderer
- *       fiber running between the moves), the drop kept. `diagrams` and `measures` are not this probe's (they run
- *       nothing and read about 0).
+ * heap  drags only: a hundred drags of a node on PTR's feeds through `Drag.start`'s engine (internal/dragStart.ts),
+ *       each on the event loop (under `runSync` the renderer fiber never runs, so no render lands) and each move
+ *       followed by every render landing (the engine idle) before the next move and the drop, so the drag holds
+ *       every state's render, the worst case, and what it drops is the same at any load; the drop kept.
+ *       `diagrams` and `measures` are not this probe's (they run nothing and read about 0).
  *
  * DRAG_NODES (default the fixture's 100) draws a chain of that many nodes, as the fixture is; DRAG_MODEL=nested
  * spreads them over groups in groups (3 outer groups of 2 inner ones per 100 nodes).
@@ -62,15 +64,17 @@ const load = async (ctx: Context) => {
   const Engine = await import(ctx.file("src/internal/dragStart.ts"))
   const services = Effect.runSync(Effect.scoped(Layer.build(Text.layerBuiltin)))
   const run = <A>(e: Any): A => Effect.runSync(Effect.provideContext(e, services))
+  // On the event loop: a forked fiber (the drag's renderer, its draws) runs only there, never inside `runSync`.
+  const runLoop = <A>(e: Any): Promise<A> => Effect.runPromise(Effect.provideContext(e, services))
   const draw = (model: Any, options: Any = {}): Any => run<Any>(Diagram.draw(Flowchart)(model, options)).scene
-  return { Effect, Result, Drag, Patch, Flowchart, Core, Engine, services, run, draw }
+  return { Effect, Result, Drag, Patch, Flowchart, Core, Engine, services, run, runLoop, draw }
 }
 
 export const probe: Probe = {
   name: "drag-algebra",
   notes: {
     drag: `the drag algebra's engine (s5): start is the first feedback, nothing drawn; ${MODEL} of ${NODES} nodes`,
-    heap: "drags only, through Drag.start's Effect engine; diagrams and measures run nothing"
+    heap: "drags only, on the event loop, every render landed after each move; diagrams and measures run nothing"
   },
 
   drag: async (ctx) => {
@@ -126,16 +130,20 @@ export const probe: Probe = {
           edges: feeds.edges.map((e: Any) => ({ from: e.from, to: e.to }))
         }
         const ids: ReadonlyArray<string> = model.nodes.map((n: Any) => n.id)
-        return (index) => {
+        return async (index) => {
           const scene = L.draw(model)
           const [part, onto] = [ids[index % ids.length]!, ids[(index + 2) % ids.length]!]
           const from = L.Core.grabIn(scene, `nodes/${part}`, { u: 0.5, v: 0.5, end: undefined })
           const to = L.Core.grabIn(scene, `nodes/${onto}`, { u: 0.5, v: 0.5, end: undefined })
-          const dropped = L.run<Any>(Effect.scoped(Effect.gen(function*() {
-            const session = yield* L.Drag.start(L.Flowchart)(model, scene, { collection: "nodes", id: part }, from)
+          const dropped = await L.runLoop<Any>(Effect.scoped(Effect.gen(function*() {
+            const session = yield* L.Engine.start(L.Flowchart, model, scene, { collection: "nodes", id: part }, from)
             for (const at of [{ x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 }, to]) {
               yield* session.move(at)
-              for (let k = 0; k < 20; k++) yield* Effect.yieldNow
+              // Every render lands before the pointer goes on: the most the drag holds, whatever the machine's load.
+              for (let k = 0; !session.idle(); k++) {
+                if (k > 100_000) throw new Error("the drag's renders did not settle")
+                yield* Effect.yieldNow
+              }
             }
             return yield* session.drop
           })))

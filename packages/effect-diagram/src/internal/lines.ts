@@ -63,7 +63,8 @@ const partLine = (s: ReturnType<typeof shape>, c: Keys.Coll, e: Keys.Rec): strin
   const named = c.ends === undefined && bare(e[c.id]) && !s.colls.some((k) => k.key === e[c.id])
   const text = label === undefined ? undefined : e[label]
   const out = ends ? [String(e[from]), "->", String(e[to])] : named ? [String(e[c.id])] : []
-  if (typeof text === "string") out.push(quote(text))
+  // A part labelled by its id (a slice by its label) is written once, as its id, when that is bare.
+  if (typeof text === "string" && !(named && label === c.id)) out.push(quote(text))
   const used = new Set([...(ends ? [from, to] : named ? [c.id] : []), typeof text === "string" ? label : undefined])
   for (const [k, v] of Object.entries(e)) if (!used.has(k) && v !== undefined) out.push(`${k}=${token(v)}`)
   return (out.length > 0 && (c === s.main || (c === s.edge && ends)) ? out : [c.key, ...out]).join(" ")

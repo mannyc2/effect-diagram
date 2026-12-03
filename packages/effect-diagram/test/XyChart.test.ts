@@ -1,0 +1,189 @@
+import { describe, expect, it } from "@effect/vitest"
+import * as Data from "effect-diagram/Data"
+import * as Diagram from "effect-diagram/Diagram"
+import * as Mermaid from "effect-diagram/Mermaid"
+import * as Scene from "effect-diagram/Scene"
+import * as Testing from "effect-diagram/testing"
+import { XyChart } from "effect-diagram/types/xychart"
+import type { Model_ as Model } from "effect-diagram/types/xychart"
+import { mermaid } from "effect-diagram/types/xychart/mermaid"
+import * as Effect from "effect/Effect"
+import * as Result from "effect/Result"
+import docs from "./corpus/xychart-docs.json" with { type: "json" }
+
+const read = (text: string) => {
+  const r = Mermaid.read([mermaid])(text)
+  if (Result.isFailure(r)) throw new Error(JSON.stringify(r.failure.reason))
+  return { model: r.success.model as Model, problems: r.success.problems }
+}
+const examples = docs.map((text, i) => ({ name: `xychart #${i}`, text }))
+const models = examples.map((e) => read(e.text).model)
+const draw = (model: Model, width = 768) =>
+  Effect.runSync(Diagram.draw(XyChart)(model, { width }).pipe(Effect.provide(Testing.fixedText())))
+const codes = (problems: ReadonlyArray<{ readonly code: string }>) => problems.map((p) => p.code)
+const mark = (scene: Scene.Scene, id: string) => {
+  const m = scene.marks.find((k) => k.id === id)
+  if (m === undefined) throw new Error(`no mark ${id}`)
+  return m
+}
+const months = (n: number, long = false) =>
+  Array.from(
+    { length: n },
+    (_, i) => ({ label: long ? `the month called number ${i + 1}` : `m${i + 1}`, values: [i + 1] })
+  )
+
+describe("XyChart", () => {
+  it.effect("passes every law, on its own models and the corpus's", () =>
+    Effect.gen(function*() {
+      for (const options of [{}, { models }]) {
+        const results = yield* Testing.laws(XyChart, options)
+        expect(results.filter((r) => !r.ok).map((r) => `${r.law}: ${r.message}`)).toEqual([])
+      }
+    }).pipe(Effect.provide(Testing.fixedText())))
+
+  it.effect("the corpus law holds on Mermaid's eight examples", () =>
+    Effect.gen(function*() {
+      expect(yield* Testing.corpus(mermaid, examples)).toEqual({ law: "corpus", ok: true, held: 8, total: 8 })
+    }))
+
+  it("reads both headers, the orientation, axes, series with titles and point labels, and gaps", () => {
+    const { model, problems } = read(
+      "xychart-beta horizontal\n  title \"Sales\"\n  x-axis \"Month\" [jan, \"feb 2\", mar]\n  y-axis \"Revenue\" 0 --> 10\n" +
+        "  bar \"rev\" [1, 2.5, 3]\n  line [4 \"peak\", 5]"
+    )
+    expect(problems).toEqual([])
+    expect(model).toEqual({
+      orientation: "horizontal",
+      title: "Sales",
+      x: { title: "Month" },
+      y: { title: "Revenue", min: 0, max: 10 },
+      series: [{ kind: "bar", title: "rev" }, { kind: "line" }],
+      rows: [
+        { label: "jan", values: [1, 4], notes: ["", "peak"] },
+        { label: "feb 2", values: [2.5, 5], notes: ["", ""] },
+        { label: "mar", values: [3, null], notes: ["", ""] }
+      ]
+    })
+    expect(read("xychart\n  x-axis 0 --> 10\n  line [1, 2, 3]").model.rows.map((r) => r.label)).toEqual([
+      "0",
+      "5",
+      "10"
+    ])
+  })
+
+  it("reports values past the last category and front matter it cannot hold", () => {
+    const { model, problems } = read(
+      "---\nconfig:\n  xyChart:\n    showLegend: false\n  themeVariables:\n    xyChart:\n      plotColorPalette: '#000'\n---\n" +
+        "xychart\n  x-axis [a, b]\n  bar [1, 2, 3]"
+    )
+    expect(model.legend).toBe(false)
+    expect(model.rows.map((r) => r.values)).toEqual([[1], [2]])
+    expect(codes(problems).sort()).toEqual(["lossy", "lossy"])
+  })
+
+  it("writes what the model holds back as Mermaid and config", () => {
+    const model: Model = {
+      orientation: "vertical",
+      title: "A \"quoted\" title",
+      showValues: false,
+      legend: true,
+      width: 500,
+      series: [{ kind: "bar" }],
+      rows: [{ label: "a b", values: [1] }, { label: "c", values: [2e21] }]
+    }
+    const { text } = Mermaid.write(mermaid)(model)
+    expect(text).toContain("showLegend: true")
+    expect(read(text).model).toEqual(model)
+  })
+
+  it("checks values and notes against the series, and axes, each with a fix", () => {
+    const { problems } = draw({
+      x: { min: 3, max: 1 },
+      y: { min: 0 },
+      series: [{ kind: "bar" }],
+      rows: [{ label: "a", values: [1, 2], notes: [] }, { label: "b", values: [] }]
+    })
+    expect(problems.filter((p) => p.code.startsWith("xychart/")).map((p) => [p.code, p.at, p.fix !== undefined]))
+      .toEqual([
+        ["xychart/values", "/rows/a/values", true],
+        ["xychart/notes", "/rows/a/notes", true],
+        ["xychart/values", "/rows/b/values", true],
+        ["xychart/axis", "/x", true],
+        ["xychart/axis", "/y", false]
+      ])
+    const twice = Diagram.problems(XyChart)({
+      series: [],
+      rows: [{ label: "a", values: [] }, { label: "a", values: [] }]
+    })
+    expect(twice.map((p) => [p.code, p.at])).toEqual([["duplicate-id", "/rows/1"]])
+  })
+
+  it("reads CSV: the first column names the rows, a `line:` header makes a line, an empty cell is a gap", () => {
+    const ok = Data.csv(XyChart)("month,revenue,line: target\njan,\"1,000\",900\nfeb,,950\n")
+    expect(Result.isSuccess(ok) && ok.success).toEqual({
+      x: { title: "month" },
+      series: [{ kind: "bar", title: "revenue" }, { kind: "line", title: "target" }],
+      rows: [{ label: "jan", values: [1000, 900] }, { label: "feb", values: [null, 950] }]
+    })
+  })
+
+  it("draws every input at 390, 768 and 1440 inside the room, every category labelled, nothing overlapping", () => {
+    for (const model of models) {
+      for (const width of [390, 768, 1440]) {
+        const { problems, scene } = draw(model, width)
+        expect(scene.width * scene.fit.scale).toBeLessThanOrEqual(width)
+        expect(Scene.lint(scene).filter((p) => p.code !== "small-target")).toEqual([])
+        expect(codes(problems)).not.toContain("scrolls")
+        if (model.x?.min === undefined) { for (const row of model.rows) mark(scene, `rows/${row.label}.label`) }
+      }
+    }
+  })
+
+  it("tries the compact rows form before the full rows form, keeping every label", () => {
+    const short = { series: [{ kind: "bar" as const }], rows: months(24) }
+    expect(draw(short, 1440).scene.fit.form).toBe("columns")
+    const compact = draw(short, 390)
+    expect(compact.scene.fit.form).toBe("compact")
+    expect(codes(compact.problems)).toContain("form-changed")
+    const long = { series: [{ kind: "bar" as const }], rows: months(6, true) }
+    const rows = draw(long, 320)
+    expect(rows.scene.fit.form).toBe("rows")
+    for (const row of long.rows) expect(mark(rows.scene, `rows/${row.label}.label`)._tag).toBe("Text")
+  })
+
+  it("lists a point label with no room by its point under the chart, and says so", () => {
+    const model: Model = {
+      series: [{ kind: "line" }],
+      rows: months(12).map((r, i) => ({ ...r, values: [5], notes: [i % 2 === 0 ? "a rather long note here" : ""] }))
+    }
+    const { problems, scene } = draw(model, 390)
+    expect(codes(problems)).toContain("moved-label")
+    expect(scene.marks.filter((m) => m.role === "note").length).toBeGreaterThan(0)
+  })
+
+  it("sizes the plot and bars, sets gaps, orders rows and nudges with layout rules", () => {
+    const base = { series: [{ kind: "bar" as const }], rows: months(3) }
+    const rules = (...r: NonNullable<NonNullable<Model["layout"]>["rules"]>) => draw({ ...base, layout: { rules: r } })
+    const bar = (s: Scene.Scene, row: string) => Scene.bounds([mark(s, `rows/${row}.#0`)])
+    expect(bar(rules({ _tag: "Size", targets: ["m2"], width: 10 }).scene, "m2").width).toBeCloseTo(10, 6)
+    const ordered = rules({ _tag: "Order", targets: ["rows/m3", "rows/m1", "rows/m2"] }).scene
+    expect(bar(ordered, "m3").x).toBeLessThan(bar(ordered, "m1").x)
+    const plain = draw(base).scene
+    const gapped = rules({ _tag: "Gap", from: "m1", to: "m2", axis: "x", min: 40 }).scene
+    expect(bar(gapped, "m2").x - bar(gapped, "m1").x).toBeGreaterThan(bar(plain, "m2").x - bar(plain, "m1").x)
+    const nudged = rules({ _tag: "Nudge", targets: ["m1"], dy: 1 }).scene
+    expect(bar(nudged, "m1").y - bar(plain, "m1").y).toBeCloseTo(14, 6)
+  })
+
+  it("reports a rule it does not honour and an engine that is not its own", () => {
+    const { problems } = draw({
+      series: [{ kind: "bar" }],
+      rows: months(2),
+      layout: { engine: "layered", rules: [{ _tag: "Pin", part: "rows/m1", x: 0, y: 0 }] }
+    })
+    expect(problems.map((p) => [p.code, p.at])).toEqual([
+      ["unknown-engine", "/layout/engine"],
+      ["unhonored", "/layout/rules/0"]
+    ])
+  })
+})

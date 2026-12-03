@@ -1,0 +1,181 @@
+import { describe, expect, it } from "@effect/vitest"
+import * as Data from "effect-diagram/Data"
+import * as Diagram from "effect-diagram/Diagram"
+import * as Mermaid from "effect-diagram/Mermaid"
+import * as Scene from "effect-diagram/Scene"
+import * as Testing from "effect-diagram/testing"
+import { QuadrantChart } from "effect-diagram/types/quadrant"
+import type { Model_ as Model } from "effect-diagram/types/quadrant"
+import { mermaid } from "effect-diagram/types/quadrant/mermaid"
+import * as Effect from "effect/Effect"
+import * as Result from "effect/Result"
+import docs from "./corpus/quadrant-docs.json" with { type: "json" }
+
+const read = (text: string) => {
+  const r = Mermaid.read([mermaid])(text)
+  if (Result.isFailure(r)) throw new Error(JSON.stringify(r.failure.reason))
+  return { model: r.success.model as Model, problems: r.success.problems }
+}
+const examples = docs.map((text, i) => ({ name: `quadrantChart #${i}`, text }))
+const models = examples.map((e) => read(e.text).model)
+const draw = (model: Model, width = 768) =>
+  Effect.runSync(Diagram.draw(QuadrantChart)(model, { width }).pipe(Effect.provide(Testing.fixedText())))
+const codes = (problems: ReadonlyArray<{ readonly code: string }>) => problems.map((p) => p.code)
+const mark = (scene: Scene.Scene, id: string) => {
+  const m = scene.marks.find((k) => k.id === id)
+  if (m === undefined) throw new Error(`no mark ${id}`)
+  return m
+}
+const box = (scene: Scene.Scene, id: string) => Scene.bounds([mark(scene, id)])
+const two: Model = { points: [{ label: "a", x: 0.25, y: 0.75 }, { label: "b", x: 0.75, y: 0.25 }] }
+
+describe("QuadrantChart", () => {
+  it.effect("passes every law, on its own models and the corpus's", () =>
+    Effect.gen(function*() {
+      for (const options of [{}, { models }]) {
+        const results = yield* Testing.laws(QuadrantChart, options)
+        expect(results.filter((r) => !r.ok).map((r) => `${r.law}: ${r.message}`)).toEqual([])
+      }
+    }).pipe(Effect.provide(Testing.fixedText())))
+
+  it.effect("the corpus law holds on Mermaid's three examples", () =>
+    Effect.gen(function*() {
+      expect(yield* Testing.corpus(mermaid, examples)).toEqual({ law: "corpus", ok: true, held: 3, total: 3 })
+    }))
+
+  it("reads axes, quadrants, points with classes and styles, and classDef", () => {
+    const { model, problems } = read(
+      "quadrantChart\n  title Bets\n  accDescr: four bets\n  x-axis Low effort --> \"High: effort\"\n  y-axis Low -->\n" +
+        "  quadrant-1 Big bets\n  quadrant-3 \"Fill-ins\"\n  A: [0.3, 0.6]\n  \"B: two\":::hot: [1, 0] radius: 12, color: f00\n" +
+        "  C: [0.05, .5] stroke-color: #00ff0f, stroke-width: 5px\n  classDef hot color: #109060, radius : 10"
+    )
+    expect(problems).toEqual([])
+    expect(model).toEqual({
+      title: "Bets",
+      description: "four bets",
+      xAxis: { low: "Low effort", high: "High: effort" },
+      yAxis: { low: "Low ⟶" },
+      quadrants: { topRight: "Big bets", bottomLeft: "Fill-ins" },
+      points: [
+        { label: "A", x: 0.3, y: 0.6 },
+        { label: "B: two", x: 1, y: 0, class: "hot", radius: 12, color: "#f00" },
+        { label: "C", x: 0.05, y: 0.5, strokeColor: "#00ff0f", strokeWidth: 5 }
+      ],
+      classes: { hot: { color: "#109060", radius: 10 } }
+    })
+  })
+
+  it("refuses what Mermaid refuses, and says what it cannot hold", () => {
+    const fails = (text: string) => Result.isFailure(Mermaid.read([mermaid])(`quadrantChart\n  ${text}`))
+    expect(
+      ["A: [1.5, 0.2]", "A: [0.2]", "A: [0.1, 0.2] size: 3", "A: [0.1, 0.2] color: red", "classDef hot"].map(fails)
+    )
+      .toEqual([true, true, true, true, true])
+    const { model, problems } = read(
+      "---\nconfig:\n  quadrantChart:\n    chartWidth: 400\n    pointRadius: 9\n  themeVariables:\n    quadrant1Fill: \"#f00\"\n" +
+        "---\nquadrantChart\n  A: [0.1, 0.2]"
+    )
+    expect([model.width, codes(problems)]).toEqual([400, ["lossy", "lossy"]])
+  })
+
+  it("writes what the model holds back as Mermaid and config, and refuses what Mermaid cannot read", () => {
+    const model: Model = {
+      ...models[2]!,
+      title: "A \"quoted\" title",
+      xAxis: { low: "title is a keyword", high: "x" },
+      quadrants: { topLeft: "Re-evaluate", bottomRight: "can't: wait" },
+      width: 400,
+      height: 300
+    }
+    const { text, problems } = Mermaid.write(mermaid)(model)
+    expect([problems, text.includes("chartWidth: 400"), text.includes("\"title is a keyword\"")]).toEqual([
+      [],
+      true,
+      true
+    ])
+    expect(read(text).model).toEqual(model)
+    const refused = Mermaid.write(mermaid)({
+      points: [{ label: "say \"hi\"", x: 0.5, y: 0.5, radius: 2.5, color: "red" }],
+      yAxis: { high: "up" },
+      classes: { "a-b": {} }
+    })
+    expect(refused.problems.map((p) => [p.code, p.severity])).toContainEqual(["unsupported", "error"])
+    expect(refused.problems.map((p) => p.message.replace(/^Mermaid's quadrant chart reads no /, "").slice(0, 22)))
+      .toEqual([
+        "y-axis with a high end",
+        "class name a-b; a poin",
+        "class a-b with no styl",
+        "radius 2.5; it takes w",
+        "colour red; it takes #",
+        "\"say \\\"hi\\\"\"",
+        "Mermaid would not read",
+        "Mermaid would not read"
+      ])
+  })
+
+  it("checks for nothing to draw, a class not defined (with the nearest as a fix) and colours", () => {
+    const at = (m: Model) =>
+      draw(m).problems.filter((p) => p.code.startsWith("quadrantChart/")).map((p) => [p.code, p.at, p.fix?.[0]])
+    expect(at({ points: [] })).toEqual([["quadrantChart/empty", "/points", undefined]])
+    expect(at({ quadrants: { topLeft: "Do" }, points: [] })).toEqual([])
+    const classes = { hot: { color: "#f00" }, cold: { strokeColor: "blue-ish" } }
+    expect(at({ points: [{ label: "a/b", x: 0, y: 1, class: "hott", color: "nope" }], classes })).toEqual([
+      ["quadrantChart/class", "/points/a~1b/class", { op: "replace", path: "/points/a~1b/class", value: "hot" }],
+      ["quadrantChart/color", "/points/a~1b/color", undefined],
+      ["quadrantChart/color", "/classes/cold/strokeColor", undefined]
+    ])
+    const twice = Diagram.problems(QuadrantChart)({ points: [{ label: "a", x: 0, y: 0 }, { label: "a", x: 1, y: 1 }] })
+    expect(twice.map((p) => [p.code, p.at])).toEqual([["duplicate-id", "/points/1"]])
+  })
+
+  it("reads CSV as its points, by header", () => {
+    const ok = Data.csv(QuadrantChart)("label,x,y\nDocs,0.2,0.8\nRewrite,0.85,0.7\n")
+    expect(Result.isSuccess(ok) && ok.success).toEqual({
+      points: [{ label: "Docs", x: 0.2, y: 0.8 }, { label: "Rewrite", x: 0.85, y: 0.7 }]
+    })
+  })
+
+  it("draws every input at 390, 768 and 1440 inside the room, every point and its label, nothing overlapping", () => {
+    for (const model of models) {
+      for (const width of [390, 768, 1440]) {
+        const { problems, scene } = draw(model, width)
+        expect(scene.width * scene.fit.scale).toBeLessThanOrEqual(width)
+        expect(Scene.lint(scene).filter((p) => p.code !== "small-target")).toEqual([])
+        expect(codes(problems)).not.toContain("scrolls")
+        for (const p of model.points) {
+          expect([mark(scene, `points/${p.label}`)._tag, mark(scene, `points/${p.label}.label`)._tag])
+            .toEqual(["Ellipse", "Text"])
+        }
+      }
+    }
+  })
+
+  it("puts the x axis's ends above and the names in the middle when there are no points", () => {
+    const { scene } = draw(models[1]!)
+    expect(box(scene, "xAxis.low").y).toBeLessThan(box(scene, "quadrant.topLeft").y)
+    const [tile, name] = [box(scene, "quadrant.topLeft"), box(scene, "quadrant.topLeft.name")]
+    expect(Math.abs(name.y + name.height / 2 - (tile.y + tile.height / 2))).toBeLessThan(4)
+    const full = draw(models[0]!).scene
+    expect(box(full, "xAxis.low").y).toBeGreaterThan(box(full, "quadrant.bottomLeft").y)
+  })
+
+  it("sizes the chart and nudges a point with layout rules", () => {
+    const rules = (...r: NonNullable<NonNullable<Model["layout"]>["rules"]>) => draw({ ...two, layout: { rules: r } })
+    const sized = rules({ _tag: "Size", targets: ["quadrantChart"], width: 300, height: 200 }).scene
+    expect([sized.width, sized.height]).toEqual([300, 200])
+    const plain = draw(two).scene
+    const nudged = rules({ _tag: "Nudge", targets: ["points/a"], dx: 1 }).scene
+    expect(box(nudged, "points/a").x - box(plain, "points/a").x).toBeCloseTo(14, 6)
+    expect(box(nudged, "points/a.label").x - box(plain, "points/a.label").x).toBeCloseTo(14, 6)
+    const { problems } = rules({ _tag: "Size", targets: ["a"], width: 300 })
+    expect(codes(problems)).toContain("unmet")
+  })
+
+  it("reports a rule it does not honour and an engine that is not its own", () => {
+    const { problems } = draw({ ...two, layout: { engine: "layered", rules: [{ _tag: "Order", targets: ["a"] }] } })
+    expect(problems.map((p) => [p.code, p.at])).toEqual([
+      ["unknown-engine", "/layout/engine"],
+      ["unhonored", "/layout/rules/0"]
+    ])
+  })
+})

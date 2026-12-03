@@ -29,7 +29,8 @@ A change to the declared API (research/synthesis/api, plan/API.md) that a lane n
 Budgets risen: bytes `./Mermaid` and `./Data` (step 6); bytes `./Scene` and `.` (step 3); bytes `effectBundled`
 (U-effect-only, step 5); bytes `./Patch` and `effectBundledFromMermaid` (step 7, the latter U-effect-only's above
 39,400); bytes `./Motion` and `.` (step 9); lines step 10 and the package, and heap `drags` (step 10,
-U-drag-algebra).
+U-drag-algebra); bytes `.` and `effectBundledFromMermaid`, ab `typeDraw pie, warm` and the first calls of
+xychart, radar, quadrantChart and sankey (step 8e).
 
 ## 2026-12-02: effect-diagram-ui → effect-diagram/ui, the views join the package
 
@@ -1092,3 +1093,169 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   render could start at the form on screen, where the fit now tries its forms in order (31 ms a render at 500
   nodes in groups, drawn on the rail). The guesses' levers change what a drag offers, so they are the user's call
   (NOTES, "Design: drag algebra").
+
+## 2026-12-02: bytes ., 83,600 -> 83,800
+
+- Step and commit: 8e, 95f7bd2f (lines), 2962385d and f04a92db (Scene's overlap check), 92dd63c4 (Svg); the row in
+  the commit that adds this entry
+- Measurement: 83,705 B gzip, by `bun bench/gates/bytes.ts` (load 2.87), against 83,562 at step 9; rounded up to
+  100 B
+- Cause: three shared-core changes step 8e needed, each weighed by putting rewrite's file back alone (a scratch
+  entry through bench/lib/bytes.ts): the draw's overlap check (internal/scene.ts `overlapsOf` and its use in
+  internal/pipeline.ts) +121 B; Svg's attributes written by a loop +9 B (and its classes by one string, -3 B);
+  lines.ts writing a part labelled by its id once, as its id, +15 B (a pie slice read, written and read back
+  equal). Each buys time or a law: a draw checked the whole lint and kept its overlaps, and the check alone is
+  8 against 17 us on a pie and 11.5 against 18 on a flowchart (warm, `parts.ts` in the lane's scratch folder); the
+  loop writes a pie in 31 against 41 us and a flowchart in 40 against 54 (3 rounds each).
+- Smaller changes tried: the check as first committed (2962385d) 83,729 B; without its guards, filtered by the
+  pipeline as lint's overlaps were (f04a92db) 83,705; without the cached box per mark 83,657, but a pie's draw
+  29.4 against 26.0 us (4 rounds, interleaved), so the cache stays; five spellings of the test and the lines fix,
+  83,704 to 83,708; Svg's classes alone, without the loop, 83,695 and 10 us slower per write.
+- Win it back: internal/scene.ts's check; the cached box could live in `boxed` for every caller (the grid, `at`,
+  `bounds`) if they all want it, and `textBox`'s `Math.max(0, ...widths)` is the cost the cache avoids.
+
+## 2026-12-02: bytes effectBundledFromMermaid, 43,800 -> 44,000
+
+- Step and commit: 8e, the xychart commit (the charts page from Mermaid, bench/fixtures/charts-mermaid.ts, and
+  internal/chartModel.ts); the row in the same commit
+- Measurement: the charts page from Mermaid (pie and xychart codecs, `Diagram.draw`, `Svg.write`) adds 43,925 B gzip
+  with Effect inside, by `bun bench/gates/bytes.ts` (load 1.6), against the flowchart page's 43,788 that set the
+  row; rounded up to 100 B
+- Cause: the charts' models read what the flowchart's does not. Weighed one at a time on a scratch Schema page
+  (Effect inside, through bench/lib/bytes.ts): `isGreaterThanOrEqualTo` and `isBetween` together +476 B, `Schema.Boolean`
+  +54 (pie's `showData`, xychart's `showValues` and `legend`), `Schema.NullOr` +51 (xychart's gaps),
+  `isGreaterThan` +58. The checks went: internal/chartModel.ts's `range` is one `Schema.makeFilter` with the same
+  JSON Schema (`minimum`, `maximum`) and arbitrary constraint, +25 B, and the page fell from 44,472 to 43,925. A pie
+  page alone adds 43,943, an xychart page alone 43,889.
+- Smaller changes tried: dispatching on the read's `type` instead of `Schema.is` (+50 B, kept: it is the read's
+  own answer); xychart's width and height `isGreaterThanOrEqualTo(1)` sharing pie's check, -49 B, superseded by
+  `range(1)`.
+- Win it back: Boolean and NullOr are the models' own; the next chart that needs a number check uses `range`, not
+  Effect's comparison checks, and the four types still to come are weighed on this page as they land.
+
+## 2026-12-02: ab, typeDraw xychart's first call 1.1 -> 1.25 and pie's warm 1.0 -> 1.15
+
+- Step and commit: 8e, the xychart commit; the rows (`ab.accepted`) in the same commit
+- Measurement: `bun bench/ab.ts --rounds 5 --only typeDraw,firstDraw --types xychart` (load 2.47-3.65): xychart's
+  first call 7.999 against 6.682 ms, 1.197; early calls 0.999; warm 1.002, then 0.952 after the drawing's speedup
+  below (`--types pie,xychart`, load 2.03-2.29, ab-2026-12-02T21-56-05-006Z). In that run pie draws first, and
+  xychart's first call is 2.870 against 2.840, 1.011. Pie's warm over six runs: 0.985, 1.000, 1.024, 1.049, 1.128 and
+  1.118 (B 0.0747-0.0937 ms, A 0.0708-0.0831).
+- Cause: a type's first call alone in a process is mostly the core's first run: the read's Schema check, Mermaid's
+  core and the draw pipeline. Split over 7 fresh processes each (`first.ts`, in the lane's scratch folder): xychart
+  read 2.75 ms, draw 2.96, write 0.56; pie 2.30, 2.48 and 0.51. The type's own share is the difference, about 0.5 ms
+  for each of xychart's read and draw: a larger grammar and layout, run once. Pie's warm path is 71 us (`warm.ts`:
+  read 12.5, draw 29.8 with the drawing 10.4 of it, write 30). The core's read, pipeline and write are about 60 of
+  those 71 us, and the ratio moves with today's side.
+- Smaller changes tried: xychart's drawing went from 22-26 to 16.3 us: each label's widest word is cached, each label
+  is measured once, the drawn set is built without arrays, and an omitted part's pointer is built only when it is
+  said. That took its warm ratio from 1.002 to 0.952. Pie's drawing went from 14.9 to 10.4 us at 367a46eb.
+- Win it back: the core's first run (the model's first check builds its parser) and its warm pipeline (the overlap
+  check, Scenes, `Svg.write`) are where a chart's first call and warm time go. A core change there is the lead's
+  call.
+
+## 2026-12-02: ab, typeDraw radar's first call 1 -> 1.25
+
+- Step and commit: 8e, the radar commit; the row (`ab.accepted`) in the same commit
+- Measurement: `bun bench/ab.ts --rounds 5 --only typeDraw,firstDraw --types radar` (load 2.97-4.79,
+  ab-2026-12-02T22-20-24-689Z): radar's first call 7.545 against 6.330 ms, 1.192; early calls 0.844; warm 0.918.
+  With `--types pie,radar` (load 3.57-3.69, ab-2026-12-02T22-22-01-899Z) pie draws first, and radar's first call is
+  1.851 against 1.852, 0.999.
+- Cause: the one the xychart entry above names. Alone in its process a type's first call is mostly the core's first
+  run (the read's Schema check, Mermaid's core, the draw pipeline); radar's own first run is at parity.
+- Smaller changes tried: none, since radar's share is at parity and there is nothing in it to take back.
+- Win it back: the core's first run, the lead's call. quadrantChart, sankey and venn will likely ask the same; one
+  accepted key for any chart's first call alone would save a row a type.
+
+## 2026-12-02: ab, typeDraw quadrantChart's first call 1 -> 1.25
+
+- Step and commit: 8e, the quadrantChart commit; the row (`ab.accepted`) in the same commit
+- Measurement: `bun bench/ab.ts --rounds 5 --only typeDraw,firstDraw --types quadrantChart` (load 4.98-6.54, another
+  lane measuring alongside; ab-2026-12-02T22-43-44-490Z): the first call 8.114 against 6.919 ms, 1.173; early calls
+  0.791; warm 0.838. With `--types pie,quadrantChart` (load 6.80-6.87, ab-2026-12-02T22-45-15-182Z) pie draws first,
+  and quadrantChart's first call is 2.671 against 3.341, 0.799.
+- Cause: the one the xychart and radar entries above name: alone in its process the first call is mostly the
+  core's first run; quadrantChart's own is faster than today's.
+- Smaller changes tried: none; there is nothing in the type to take back.
+- Win it back: the core's first run, the lead's call; with radar's, the case for one accepted key for any chart's
+  first call alone.
+
+## 2026-12-02: ab, typeDraw sankey's first call 1 -> 1.25
+
+- Step and commit: 8e, the sankey commit; the row (`ab.accepted`) in the same commit
+- Measurement: `bun bench/ab.ts --rounds 5 --only typeDraw,firstDraw --types sankey` (load 3.91-5.60;
+  ab-2026-12-02T23-08-08-868Z): the first call 9.017 against 7.614 ms, 1.184; early calls 0.768; warm 0.893. With
+  `--types pie,sankey` (load 3.91-4.54, ab-2026-12-02T23-09-50-802Z) pie draws first, and sankey's first call is
+  1.980 against 3.495, 0.566.
+- Cause: the one the xychart, radar and quadrantChart entries above name: alone in its process the first call is
+  mostly the core's first run; sankey's own is faster than today's.
+- Smaller changes tried: none; there is nothing in the type to take back.
+- Win it back: the core's first run, the lead's call; the fourth chart to need it, so the case for one accepted key
+  for any chart's first call alone grows.
+
+## 2026-12-02: bytes ., 85,100 -> 85,200
+
+- Step and commit: 8e, the commit that adds this entry, after merging rewrite (steps 8c and 8d) into lane/8e-charts
+  (1a159a4e)
+- Measurement: 85,119 B gzip, by `bun bench/gates/bytes.ts` at 1a159a4e, against 85,002 at rewrite's d4e73659 and
+  83,705 with step 8e alone (its entry above, 83,600 -> 83,800); rounded up to 100 B
+- Cause: the three steps' additions together: step 8e's shared-core changes (the draw's overlap check, Svg's
+  attributes by a loop, lines.ts writing a part labelled by its id once: +143 B against step 9, weighed in its entry
+  above) on top of `Layout.tree` and step 8c's check and time exports; each lane fitted its own row alone.
+- Smaller changes tried: none in the merge; step 8e's entry above lists what was tried on its three changes.
+- Win it back: the core speed lane's work on the shared stages; internal/scene.ts's overlap check (step 8e's entry).
+
+## 2026-12-02: bytes ./Layout, 20,700 -> 21,700
+
+- Step and commit: 8e, the commit that adds this entry (engines/radial.ts, `Layout.radial`)
+- Measurement: 21,640 B gzip, by `bun bench/gates/bytes.ts` (load 10.6; bytes do not depend on it), against 20,694
+  at 9a68e9fe by the same command (compose.ts and Layout.ts put back for the run); rounded up to 100 B
+- Cause: `Layout.radial`, the declared radial engine (plan/API.md: "Rings around a centre: honours Order, Rank,
+  Group, Size, Nudge"), 110 code lines: rings by breadth from the middle with `Rank` first, last and same, each
+  part's wedge cut from its parent's by what it holds, and ring radii from the ring inside and the chords between
+  neighbours. Everything else it uses (`ordered`, `members`, `sizes`, `finishPlaced`, `once`) was in the entry
+  already. 946 B.
+- Smaller changes tried: an even share of each ring by size, turned toward the parents (95 code lines, not weighed):
+  it put siblings on opposite sides of a small ring, so the wedges stay. The engine is not in `Compose.builtins` or
+  the trusted set, as the tree engine is not, so a graph page that does not ask for it never loads it: flowchart's
+  draw page is 41,438 B with and without it.
+- Win it back: the rings and parents could share a breadth-first helper with the tree engine's parents (both walk
+  the lines in node order from their roots).
+
+## 2026-12-02: bytes ., 85,200 -> 86,100
+
+- Step and commit: 8e, the commit that adds this entry
+- Measurement: 86,086 B gzip, by `bun bench/gates/bytes.ts`, against 85,119 at 9a68e9fe; rounded up to 100 B
+- Cause: the barrel exports `Layout.radial` (the entry above), 967 B here.
+- Smaller changes tried: the barrel has no code of its own; ./Layout's above.
+- Win it back: whatever wins back the engine wins it here.
+
+## 2026-12-02: ab, the charts family's typeDraw against today's (venn over 1; the lead's call)
+
+- Step and commit: 8e, at d33f5d15; no row changed
+- Measurement: `bun bench/ab.ts --rounds 5 --only typeDraw --types pie,xychart,radar,quadrantChart,sankey,venn`
+  (load 4.65-5.32; bench/runs/ab-2026-12-03T00-06-39-445Z), new over today, early calls, first call, warm: pie
+  0.952, 0.912, 1.124 (its warm accepted at 1.15); xychart 0.934, 1.091, 0.995; radar 0.907, 0.988, 0.935;
+  quadrantChart 0.756, 0.739, 0.825; sankey 0.808, 0.534, 0.841; venn 1.300, 1.052, 1.070, the three over 1. In one
+  process after pie's, each chart's first call is 0.53 to 1.09, where alone it was 1.17 to 1.26 (the four entries
+  above that accept 1.25 for it). The absolute gate holds: `bun bench/measure.ts --worktree . --probe
+  bench/probes/rewrite.ts --only typeDraw,firstDraw --types pie,xychart,radar,quadrantChart,sankey,venn` (load
+  5.32-5.61, d33f5d15): medians pie 0.260 (its gate 2 x 0.13), xychart 0.167, radar 0.118, quadrantChart 0.198,
+  sankey 0.096, venn 0.269 ms (2 x 0.15); firstDraw bun 61.3 ms, node 162.8.
+- Cause: venn's words. Each region's label goes to its roomiest point as today's `findSpot` finds it, a 21-by-21
+  grid on the region's smallest circle and a walk uphill: on venn-docs #1 (three sets, four unions) about 4,500
+  margin tests a draw, more than half the drawing's time warm, and slower still in the early calls before the JIT
+  settles. Warm, scratch `split-venn.ts` (2,000 calls after 200, load 5): read 0.025, draw 0.139 to 0.236 (circles
+  0.013, outlines 0.003), write 0.023 to 0.032 ms. The rest is the shared stages the lead names.
+- Smaller changes tried: the search with square roots for `Math.hypot`, the eight steps as a table and no arrays a
+  test (9786c9a9): typeDraw alone 0.607 -> 0.420 ms, warm 0.276 -> 0.191, the drawings byte for byte the same
+  (`$S/svg2.ts` on the corpus at 390 and 768); ab warm 1.583 -> 1.070. Not tried: a coarser grid, or a walk that
+  stops sooner, each of which moves words off today's spots.
+- Decision for the lead: accept venn's early, first and warm ratios tightly in `ab.accepted` until the core speed
+  lane, or a pass on the label search that may move words from today's spots.
+- The lead's call: accepted tightly, three rows in `ab.accepted` (each the higher of the lane's run and the lead's,
+  rounded up to the next 0.05), until the core speed lane; the label search keeps today's spots. The lead's run: `bun
+  bench/ab.ts --rounds 5 --only typeDraw --types pie,xychart,radar,quadrantChart,sankey,venn` at d9097bf7 (the
+  merge), load 3.4-3.9: venn early calls 1.402, first call 1.073, warm 1.073; every other pair at or under its limit
+  (pie warm 1.112 under its 1.15, xychart's first call 1.078 under its 1.25; radar, quadrantChart and sankey under 1
+  warm and early).

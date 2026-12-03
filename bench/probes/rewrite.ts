@@ -377,7 +377,10 @@ const probe: Probe = {
   motion: async (ctx): Promise<Motion> => {
     needs(ctx, "./Motion")
     const Motion = await import(ctx.entry("./Motion"))
-    const p = await pipeline(ctx, ["flowchart"])
+    const p = await pipeline(
+      ctx,
+      ["flowchart", "pie", "xychart"].filter((t) => ctx.has(`./types/${folder(t)}/mermaid`))
+    )
     return (from, to) => {
       const a = drawText(p, from.mermaid, { width: from.width }).drawn.scene
       const b = drawText(p, to.mermaid, { width: to.width }).drawn.scene

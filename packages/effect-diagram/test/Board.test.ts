@@ -210,13 +210,28 @@ describe("a board, driven by TestSession", () => {
       expect(s.frames().length).toBe(14)
     })))
 
-  // Feature 51 (today's BoardUpdate:353): a reader who asks for less motion sees the change at once.
-  it.effect("shows a reader who asks for less motion the change at once", () =>
+  // Feature 51 (today's BoardUpdate:353): a reader who asks for less motion sees no part travel, the change's
+  // reduced form (`Motion.reduced`: a cut, or a cross-fade where the card was and where it lands).
+  it.effect("shows a reader who asks for less motion the change's reduced form, nothing travelling", () =>
     scoped(Effect.gen(function*() {
       const s = yield* TestSession.make(Kanban)(board, { reduced: true })
+      const from = (yield* s.state).scene
       yield* s.board.edit([{ op: "replace", path: "/cards/docs/column", value: "done" }])
-      yield* s.settle
-      expect(s.frames()).toEqual([(yield* s.state).scene])
+      const to = (yield* s.state).scene
+      const plan = Motion.reduced(Motion.between(from, to, { duration: 200 }))
+      yield* s.frame(208)
+      expect(s.frames()).toEqual([...Array.from({ length: 13 }, (_, i) => plan.at(i * 16)), to])
+      // The card is only ever where it was (fading out) or where it lands (fading in).
+      const at = new Set([from, to].map((scene) => JSON.stringify(box(scene, "cards/docs/box"))))
+      const seen = s.frames().flatMap((f) =>
+        f.marks.flatMap((m) =>
+          (m.id === "cards/docs/box" || m.id === "cards/docs/box~from") && m._tag === "Rect"
+            ? [JSON.stringify({ x: m.x, y: m.y, width: m.width, height: m.height })]
+            : []
+        )
+      )
+      expect(seen.length).toBeGreaterThan(13)
+      expect(seen.filter((b) => !at.has(b))).toEqual([])
     })))
 
   // Features 16, 41 and 42 (today's BoardDrag:111, :124 and :148): the drag's motion.

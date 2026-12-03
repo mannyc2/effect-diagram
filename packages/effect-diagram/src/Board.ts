@@ -14,7 +14,7 @@
  * the page's `drag` over them. Its frames are the board's while it lasts, a change of state playing from the scene
  * on screen; a release drops through `accept` like any edit and the drop travels to its place, and Escape or a
  * pointer cancel puts the start state back, the part travelling home. Changes play for 200 ms on the Clock (a
- * page or a test that keeps the clock steps them), and at once for a reader who asks for less motion.
+ * page or a test that keeps the clock steps them), in their reduced form for a reader who asks for less motion.
  *
  * Sources: d3 (session with SubscriptionRef, mailbox, PubSub, versioned patches, veto, restyle by patch, resize
  * re-forms), d2 (drag states drive gestures), d4 (snapshot for agents), s1 (the session), today's board (motion).
@@ -131,10 +131,13 @@ export interface Board<M> {
 
 export interface Options<M> {
   readonly look?: Look.Look | undefined
-  /** The room in CSS px; with none, the look's reading width. */
+  /**
+   * The room in CSS px. A page that knows its column passes it, and the server ships that form; with none,
+   * `BoardView` writes every form and starts in the one for the box it measures, so nothing re-forms on load.
+   */
   readonly width?: number | undefined
   readonly animate?: boolean | undefined
-  /** Transitions in their reduced form: a change ends at once (R-CHAR-36). Pass the platform's preference. */
+  /** Transitions in their reduced form (`Motion.reduced`, R-CHAR-36): pass the platform's preference, or force it. */
   readonly reduced?: boolean | undefined
   readonly history?: number | undefined
   /** The page's drags over the type's: compose, override or replace the generated specs. */

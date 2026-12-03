@@ -159,15 +159,19 @@ const tell = <M, E>(live: Live<M, E>, event: Event) =>
     return PubSub.publish(live.events, event)
   })
 
-/** Plays from the scene on screen to `to()` for the transition's time on the Clock; at once when reduced. */
+/**
+ * Plays from the scene on screen to `to()` for the transition's time on the Clock: in its reduced form
+ * (`Motion.reduced`, a cut or a cross-fade) for a reader who asks for less motion, at once with `animate: false`.
+ */
 const play = <M, E>(live: Live<M, E>, to: () => Scene.Scene, motion?: Motion.TransitionOptions, part?: string) =>
   Effect.suspend(() => {
     const token = {}
     live.play = token
     live.busy = true
     const frames = Effect.gen(function*() {
-      if (live.options.animate !== false && live.options.reduced !== true) {
-        const t = Motion.between(live.onScreen, to(), { duration: 200, ...motion })
+      if (live.options.animate !== false) {
+        const full = Motion.between(live.onScreen, to(), { duration: 200, ...motion })
+        const t = live.options.reduced === true ? Motion.reduced(full) : full
         const t0 = yield* Clock.currentTimeMillis
         for (let at = 0; at < t.duration; at = (yield* Clock.currentTimeMillis) - t0) {
           yield* emit(live, keep(t.at(at), to(), part))

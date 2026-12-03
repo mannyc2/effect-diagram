@@ -27,7 +27,7 @@
  * @since 1.0.0
  */
 import * as Effect from "effect/Effect"
-import { hash } from "./internal/hash.ts"
+import { digest, hash } from "./internal/hash.ts"
 import type * as Look from "./Look.ts"
 import type * as Scene from "./Scene.ts"
 import * as Text from "./Text.ts"
@@ -257,7 +257,7 @@ export const write = (scene: Scene.Scene, options: Options = {}): string => {
     num(scene.height)
   }" role="img" aria-labelledby="${labels}">${inner}</svg>`.replaceAll(
     PREFIX,
-    idOf(options.idPrefix ?? `ed${hash(inner)}-`)
+    idOf(options.idPrefix ?? `ed${digest(inner)}-`)
   )
 }
 

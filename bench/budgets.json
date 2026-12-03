@@ -232,9 +232,9 @@
   ],
   "accepted": {
    "typeDraw sequence, first call": {
-    "max": 1.35,
-    "measured": 1.327,
-    "from": "the core speed lane at 1d23fff8 (fc3e881e after adds only the API report), the median of three runs of `bun bench/ab.ts --rounds 5 --only typeDraw --types <the 18 built>`: ab-2026-12-03T01-12-41-492Z (load 15.6-28.2), ab-2026-12-03T01-20-52-223Z (6.8-8.1) and ab-2026-12-03T01-22-18-605Z (6.2-18.7): 1.327, 1.262, 1.343"
+    "max": 1.3,
+    "measured": 1.273,
+    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.273; the lane's median of three (loads 10-36): 1.212; the higher, rounded up to the next 0.05"
    },
    "layered layout at 8 nodes": {
     "max": 1.4,
@@ -247,39 +247,39 @@
     "from": "s1 ab-drag3: 0.541 against 0.004 ms, the cost of laying a drop out when the pointer picks it; the absolute gate is frameP95 1 ms"
    },
    "typeDraw mindmap, warm": {
-    "max": 2.25,
-    "measured": 2.243,
-    "from": "the core speed lane at 1d23fff8 (fc3e881e after adds only the API report), the median of three runs of `bun bench/ab.ts --rounds 5 --only typeDraw --types <the 18 built>`: ab-2026-12-03T01-12-41-492Z (load 15.6-28.2), ab-2026-12-03T01-20-52-223Z (6.8-8.1) and ab-2026-12-03T01-22-18-605Z (6.2-18.7): 2.305, 2.186, 2.243"
+    "max": 2.5,
+    "measured": 2.45,
+    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 2.194; the lane's median of three (loads 10-36): 2.45; the higher, rounded up to the next 0.05"
    },
    "typeDraw mindmap, early calls": {
-    "max": 2.8,
-    "measured": 2.778,
-    "from": "the core speed lane at 1d23fff8 (fc3e881e after adds only the API report), the median of three runs of `bun bench/ab.ts --rounds 5 --only typeDraw --types <the 18 built>`: ab-2026-12-03T01-12-41-492Z (load 15.6-28.2), ab-2026-12-03T01-20-52-223Z (6.8-8.1) and ab-2026-12-03T01-22-18-605Z (6.2-18.7): 3.085, 2.778, 2.654"
+    "max": 2.9,
+    "measured": 2.881,
+    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 2.252; the lane's median of three (loads 10-36): 2.881; the higher, rounded up to the next 0.05"
    },
    "typeDraw mindmap, first call": {
-    "max": 1.85,
-    "measured": 1.839,
-    "from": "the core speed lane at 1d23fff8 (fc3e881e after adds only the API report), the median of three runs of `bun bench/ab.ts --rounds 5 --only typeDraw --types <the 18 built>`: ab-2026-12-03T01-12-41-492Z (load 15.6-28.2), ab-2026-12-03T01-20-52-223Z (6.8-8.1) and ab-2026-12-03T01-22-18-605Z (6.2-18.7): 1.839, 1.771, 1.858"
+    "max": 1.9,
+    "measured": 1.88,
+    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.847; the lane's median of three (loads 10-36): 1.88; the higher, rounded up to the next 0.05"
    },
    "typeDraw ishikawa, warm": {
-    "max": 1.35,
-    "measured": 1.331,
-    "from": "the lead's ab at 25be8687 after the core speed lane (5 rounds, load 4.7-4.9): 0.106 against 0.0798 ms; was 1.5"
+    "max": 1.3,
+    "measured": 1.289,
+    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.151; the lane's median of three (loads 10-36): 1.289; the higher, rounded up to the next 0.05"
    },
    "typeDraw ishikawa, early calls": {
-    "max": 1.3,
-    "measured": 1.281,
-    "from": "the lead's ab at 25be8687 after the core speed lane (5 rounds, load 4.7-4.9): 0.205 against 0.16 ms; was 1.15"
+    "max": 1.2,
+    "measured": 1.176,
+    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.176; the lane's median of three (loads 10-36): 1.146; the higher, rounded up to the next 0.05"
    },
    "typeDraw sequence, warm": {
-    "max": 1.15,
-    "measured": 1.128,
-    "from": "the core speed lane at 1d23fff8 (fc3e881e after adds only the API report), the median of three runs of `bun bench/ab.ts --rounds 5 --only typeDraw --types <the 18 built>`: ab-2026-12-03T01-12-41-492Z (load 15.6-28.2), ab-2026-12-03T01-20-52-223Z (6.8-8.1) and ab-2026-12-03T01-22-18-605Z (6.2-18.7): 1.114, 1.128, 1.263"
+    "max": 1.2,
+    "measured": 1.169,
+    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.136; the lane's median of three (loads 10-36): 1.169; the higher, rounded up to the next 0.05"
    },
    "typeDraw gantt, warm": {
-    "max": 1.1,
-    "measured": 1.084,
-    "from": "the core speed lane at 1d23fff8 (fc3e881e after adds only the API report), the median of three runs of `bun bench/ab.ts --rounds 5 --only typeDraw --types <the 18 built>`: ab-2026-12-03T01-12-41-492Z (load 15.6-28.2), ab-2026-12-03T01-20-52-223Z (6.8-8.1) and ab-2026-12-03T01-22-18-605Z (6.2-18.7): 0.858, 1.084, 1.085"
+    "max": 1.05,
+    "measured": 1.031,
+    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.02; the lane's median of three (loads 10-36): 1.031; the higher, rounded up to the next 0.05"
    },
    "typeDraw gitGraph, warm": {
     "max": 1.25,
@@ -287,9 +287,9 @@
     "from": "the core speed lane at 1d23fff8 (fc3e881e after adds only the API report), the median of three runs of `bun bench/ab.ts --rounds 5 --only typeDraw --types <the 18 built>`: ab-2026-12-03T01-12-41-492Z (load 15.6-28.2), ab-2026-12-03T01-20-52-223Z (6.8-8.1) and ab-2026-12-03T01-22-18-605Z (6.2-18.7): 1.179, 1.227, 1.241"
    },
    "typeDraw kanban, warm": {
-    "max": 1.4,
-    "measured": 1.39,
-    "from": "the core speed lane at 1d23fff8 (fc3e881e after adds only the API report), the median of three runs of `bun bench/ab.ts --rounds 5 --only typeDraw --types <the 18 built>`: ab-2026-12-03T01-12-41-492Z (load 15.6-28.2), ab-2026-12-03T01-20-52-223Z (6.8-8.1) and ab-2026-12-03T01-22-18-605Z (6.2-18.7): 1.390, 1.377, 1.444"
+    "max": 1.25,
+    "measured": 1.233,
+    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.017; the lane's median of three (loads 10-36): 1.233; the higher, rounded up to the next 0.05"
    },
    "typeDraw kanban, early calls": {
     "max": 1.15,
@@ -297,44 +297,44 @@
     "from": "the core speed lane at 1d23fff8 (fc3e881e after adds only the API report), the median of three runs of `bun bench/ab.ts --rounds 5 --only typeDraw --types <the 18 built>`: ab-2026-12-03T01-12-41-492Z (load 15.6-28.2), ab-2026-12-03T01-20-52-223Z (6.8-8.1) and ab-2026-12-03T01-22-18-605Z (6.2-18.7): 1.048, 1.149, 1.209"
    },
    "typeDraw eventmodeling, warm": {
-    "max": 1.7,
-    "measured": 1.666,
-    "from": "the core speed lane at 1d23fff8 (fc3e881e after adds only the API report), the median of three runs of `bun bench/ab.ts --rounds 5 --only typeDraw --types <the 18 built>`: ab-2026-12-03T01-12-41-492Z (load 15.6-28.2), ab-2026-12-03T01-20-52-223Z (6.8-8.1) and ab-2026-12-03T01-22-18-605Z (6.2-18.7): 1.722, 1.642, 1.666"
+    "max": 1.55,
+    "measured": 1.542,
+    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.542; the lane's median of three (loads 10-36): 1.491; the higher, rounded up to the next 0.05"
    },
    "typeDraw eventmodeling, early calls": {
-    "max": 1.35,
-    "measured": 1.349,
-    "from": "the core speed lane at 1d23fff8 (fc3e881e after adds only the API report), the median of three runs of `bun bench/ab.ts --rounds 5 --only typeDraw --types <the 18 built>`: ab-2026-12-03T01-12-41-492Z (load 15.6-28.2), ab-2026-12-03T01-20-52-223Z (6.8-8.1) and ab-2026-12-03T01-22-18-605Z (6.2-18.7): 1.500, 1.349, 1.341"
+    "max": 1.8,
+    "measured": 1.789,
+    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.789; the lane's median of three (loads 10-36): 1.441; the higher, rounded up to the next 0.05"
    },
    "typeDraw eventmodeling, first call": {
-    "max": 1.2,
-    "measured": 1.168,
-    "from": "the core speed lane at 1d23fff8 (fc3e881e after adds only the API report), the median of three runs of `bun bench/ab.ts --rounds 5 --only typeDraw --types <the 18 built>`: ab-2026-12-03T01-12-41-492Z (load 15.6-28.2), ab-2026-12-03T01-20-52-223Z (6.8-8.1) and ab-2026-12-03T01-22-18-605Z (6.2-18.7): 1.232, 1.168, 1.124"
+    "max": 1.45,
+    "measured": 1.444,
+    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.392; the lane's median of three (loads 10-36): 1.444; the higher, rounded up to the next 0.05"
    },
    "typeDraw venn, early calls": {
-    "max": 1.25,
-    "measured": 1.215,
-    "from": "the core speed lane at 1d23fff8 (fc3e881e after adds only the API report), the median of three runs of `bun bench/ab.ts --rounds 5 --only typeDraw --types <the 18 built>`: ab-2026-12-03T01-12-41-492Z (load 15.6-28.2), ab-2026-12-03T01-20-52-223Z (6.8-8.1) and ab-2026-12-03T01-22-18-605Z (6.2-18.7): 1.125, 1.215, 1.406"
+    "max": 1.55,
+    "measured": 1.52,
+    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.269; the lane's median of three (loads 10-36): 1.52; the higher, rounded up to the next 0.05"
    },
    "typeDraw venn, first call": {
-    "max": 1.05,
-    "measured": 1.048,
-    "from": "the core speed lane at 1d23fff8 (fc3e881e after adds only the API report), the median of three runs of `bun bench/ab.ts --rounds 5 --only typeDraw --types <the 18 built>`: ab-2026-12-03T01-12-41-492Z (load 15.6-28.2), ab-2026-12-03T01-20-52-223Z (6.8-8.1) and ab-2026-12-03T01-22-18-605Z (6.2-18.7): 0.938, 1.048, 1.216"
+    "max": 1.3,
+    "measured": 1.251,
+    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.106; the lane's median of three (loads 10-36): 1.251; the higher, rounded up to the next 0.05"
    },
    "typeDraw wardley, early calls": {
-    "max": 1.3,
-    "measured": 1.295,
-    "from": "the lead's ab at 25be8687 after the core speed lane (5 rounds, load 4.7-4.9): 0.243 against 0.188 ms; was 1.9"
+    "max": 1.4,
+    "measured": 1.362,
+    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.288; the lane's median of three (loads 10-36): 1.362; the higher, rounded up to the next 0.05"
    },
    "typeDraw wardley, warm": {
-    "max": 1.45,
-    "measured": 1.437,
-    "from": "the lead's ab at 25be8687 after the core speed lane (5 rounds, load 4.7-4.9): 0.125 against 0.0871 ms; was 2.1"
+    "max": 1.5,
+    "measured": 1.456,
+    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.444; the lane's median of three (loads 10-36): 1.456; the higher, rounded up to the next 0.05"
    },
    "typeDraw cynefin, early calls": {
-    "max": 1.1,
-    "measured": 1.091,
-    "from": "the lead's ab at 25be8687 after the core speed lane (5 rounds, load 4.7-4.9): 0.441 against 0.404 ms; was 1.45"
+    "max": 1.4,
+    "measured": 1.362,
+    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.362; the lane's median of three (loads 10-36): 1.324; the higher, rounded up to the next 0.05"
    },
    "typeDraw cynefin, first call": {
     "max": 1.1,
@@ -347,9 +347,9 @@
     "from": "the lead's ab at 25be8687 after the core speed lane (5 rounds, load 4.7-4.9): 0.124 against 0.078 ms; was 1.95"
    },
    "typeDraw railroad, early calls": {
-    "max": 2.25,
-    "measured": 2.21,
-    "from": "the lead's ab at 25be8687 after the core speed lane (5 rounds, load 4.7-4.9): 0.456 against 0.207 ms; was 2.75"
+    "max": 1.9,
+    "measured": 1.887,
+    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.887; the lane's median of three (loads 10-36): 1.884; the higher, rounded up to the next 0.05"
    },
    "typeDraw railroad, first call": {
     "max": 1.4,
@@ -357,34 +357,79 @@
     "from": "the lead's ab at 25be8687 after the core speed lane (5 rounds, load 4.7-4.9): 2.469 against 1.775 ms; was 1.4"
    },
    "typeDraw railroad, warm": {
-    "max": 2.45,
-    "measured": 2.406,
-    "from": "the lead's ab at 25be8687 after the core speed lane (5 rounds, load 4.7-4.9): 0.251 against 0.104 ms; was 3.2"
+    "max": 2.25,
+    "measured": 2.2,
+    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.736; the lane's median of three (loads 10-36): 2.2; the higher, rounded up to the next 0.05"
    },
    "typeDraw packet, early calls": {
-    "max": 1.4,
-    "measured": 1.376,
-    "from": "the lead's ab at 25be8687 after the core speed lane (5 rounds, load 4.7-4.9): 0.265 against 0.193 ms; was 1.8"
+    "max": 1.2,
+    "measured": 1.162,
+    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.162; the lane's median of three (loads 10-36): 1.123; the higher, rounded up to the next 0.05"
    },
    "typeDraw packet, warm": {
-    "max": 1.3,
-    "measured": 1.27,
-    "from": "the lead's ab at 25be8687 after the core speed lane (5 rounds, load 4.7-4.9): 0.141 against 0.111 ms; was 1.75"
+    "max": 1.2,
+    "measured": 1.175,
+    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 0.996; the lane's median of three (loads 10-36): 1.175; the higher, rounded up to the next 0.05"
    },
    "typeDraw info, early calls": {
     "max": 1.2,
-    "measured": 1.183,
-    "from": "the lead's ab at 25be8687 after the core speed lane (5 rounds, load 4.7-4.9): 0.0196 against 0.0166 ms; was 1.35"
-   },
-   "typeDraw info, warm": {
-    "max": 1.05,
-    "measured": 1.021,
-    "from": "the lead's ab at 25be8687 after the core speed lane (5 rounds, load 4.7-4.9): 0.0122 against 0.0119 ms; was 1.15"
+    "measured": 1.162,
+    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.162; the lane's median of three (loads 10-36): 1.113; the higher, rounded up to the next 0.05"
    },
    "typeDraw agentflow, first call": {
     "max": 1.05,
     "measured": 1.019,
     "from": "step 8a: the lead's ab at 7d615635 (5 rounds, load 8.6-10.7) 14.8 against 14.5 ms; the lane's at 34f2ea1c under 1 (every graph pair, worst er warm 0.986)"
+   },
+   "typeDraw gantt, early calls": {
+    "max": 1.1,
+    "measured": 1.051,
+    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 0.901; the lane's median of three (loads 10-36): 1.051; the higher, rounded up to the next 0.05"
+   },
+   "typeDraw gantt, first call": {
+    "max": 1.05,
+    "measured": 1.024,
+    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.024; the lane did not measure it"
+   },
+   "typeDraw gitGraph, first call": {
+    "max": 1.05,
+    "measured": 1.012,
+    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.012; the lane did not measure it"
+   },
+   "typeDraw info, first call": {
+    "max": 1.35,
+    "measured": 1.319,
+    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.273; the lane's median of three (loads 10-36): 1.319; the higher, rounded up to the next 0.05"
+   },
+   "typeDraw ishikawa, first call": {
+    "max": 1.25,
+    "measured": 1.2,
+    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.2; the lane's median of three (loads 10-36): 1.062; the higher, rounded up to the next 0.05"
+   },
+   "typeDraw journey, first call": {
+    "max": 1.05,
+    "measured": 1.017,
+    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.017; the lane did not measure it"
+   },
+   "typeDraw sequence, early calls": {
+    "max": 1.05,
+    "measured": 1.015,
+    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 0.987; the lane's median of three (loads 10-36): 1.015; the higher, rounded up to the next 0.05"
+   },
+   "typeDraw timeline, early calls": {
+    "max": 1.1,
+    "measured": 1.054,
+    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.054; the lane did not measure it"
+   },
+   "typeDraw timeline, warm": {
+    "max": 1.05,
+    "measured": 1.005,
+    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.005; the lane did not measure it"
+   },
+   "typeDraw venn, warm": {
+    "max": 1.1,
+    "measured": 1.063,
+    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.041; the lane's median of three (loads 10-36): 1.063; the higher, rounded up to the next 0.05"
    }
   },
   "kind": "measured"
@@ -456,10 +501,10 @@
   },
   "entries": {
    ".": {
-    "budget": 88600,
+    "budget": 88900,
     "kind": "measured",
-    "measured": 88554,
-    "raised": "FRICTION.md, 2026-12-02: bytes ., 87,900 -> 88,600 (step 8f's stress engine and the core speed lane merged: 88,554 by bytes.ts at the merge, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 86,100 -> 87,900 (step 8f: the barrel holds Layout.stress, 87,880 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 85,200 -> 86,100 (step 8e: the barrel holds Layout.radial, 86,086 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 85,100 -> 85,200 (step 8e merged with rewrite at 1a159a4e: 85,119 by bytes.ts, rounded up to 100 B; step 8e's overlap check, Svg loop and lines fix on top of steps 8c and 8d); earlier FRICTION.md, 2026-12-02: bytes ., 85,000 -> 85,100 (steps 8c and 8d merged: 85,002 by bytes.ts at d4e73659, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 83,600 -> 85,000 (step 8d: the barrel holds Layout.tree, 84,950 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 82,500 -> 83,600 (step 9 at c42d4e9e: the barrel holds Motion, 83,562 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 73,100 -> 82,500 (step 3 with steps 4 and 6 merged: the barrel holds every module, and ./Scene, ./Data and ./Mermaid rose)",
+    "measured": 88874,
+    "raised": "FRICTION.md, 2026-12-02: bytes ., 88,800 -> 88,900, ./Svg, 3,300 -> 3,500, and the scene page, 5,700 -> 5,800 (the id prefix's four-lane hash: 88,874 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 88,600 -> 88,800 (lane speed-2's overlap check, Fit's smallest text, routeAll's lines left to the caller and the tree engine's own lines: 88,702 by bytes.ts at 0c585222, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 87,900 -> 88,600 (step 8f's stress engine and the core speed lane merged: 88,554 by bytes.ts at the merge, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 86,100 -> 87,900 (step 8f: the barrel holds Layout.stress, 87,880 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 85,200 -> 86,100 (step 8e: the barrel holds Layout.radial, 86,086 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 85,100 -> 85,200 (step 8e merged with rewrite at 1a159a4e: 85,119 by bytes.ts, rounded up to 100 B; step 8e's overlap check, Svg loop and lines fix on top of steps 8c and 8d); earlier FRICTION.md, 2026-12-02: bytes ., 85,000 -> 85,100 (steps 8c and 8d merged: 85,002 by bytes.ts at d4e73659, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 83,600 -> 85,000 (step 8d: the barrel holds Layout.tree, 84,950 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 82,500 -> 83,600 (step 9 at c42d4e9e: the barrel holds Motion, 83,562 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 73,100 -> 82,500 (step 3 with steps 4 and 6 merged: the barrel holds every module, and ./Scene, ./Data and ./Mermaid rose)",
     "from": "s0-core 64,864, s3-gantt 61,564, s2-sequence 62,104, s4-charts-morph 65,850 (at e4d79771, with Data, Motion and Scale, by bytes.ts; 61,552 at 3b6a9f06), s1-board-drag 66,393 (at 89f5479e)",
     "headroom": 0.1,
     "file": "src/index.ts"
@@ -600,13 +645,13 @@
     "file": "src/Scene.ts"
    },
    "./Svg": {
-    "budget": 3300,
+    "budget": 3500,
     "kind": "measured",
-    "measured": 3292,
+    "measured": 3435,
     "from": "s0-core 2,757, s3-gantt 2,587, s2-sequence 2,684, s4-charts-morph 2,706, s1-board-drag 2,639 (at 89f5479e)",
     "headroom": 0.1,
     "file": "src/Svg.ts",
-    "raised": "FRICTION.md, 2026-12-02: bytes ./Svg, 3,100 -> 3,300 (the core speed lane, Svg.write: 3,292 by bytes.ts, rounded up to 100 B)"
+    "raised": "FRICTION.md, 2026-12-02: bytes ., 88,800 -> 88,900, ./Svg, 3,300 -> 3,500, and the scene page, 5,700 -> 5,800 (the id prefix's four-lane hash: 3,435 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ./Svg, 3,100 -> 3,300 (the core speed lane, Svg.write: 3,292 by bytes.ts, rounded up to 100 B)"
    },
    "./Text": {
     "budget": 15700,
@@ -1845,12 +1890,13 @@
     "fixture": "bench/fixtures/toy-draw.ts"
    },
    "scene page, draw only": {
-    "budget": 5700,
+    "budget": 5800,
     "kind": "measured",
-    "measured": 5112,
+    "measured": 5720,
     "from": "step 3, bench/fixtures/scene-page.ts: Scene.empty, overlay and repaint in Look.standard, written by Svg.write; 0 effect/Schema modules, Effect inside adds -77 B",
     "headroom": 0.1,
-    "fixture": "bench/fixtures/scene-page.ts"
+    "fixture": "bench/fixtures/scene-page.ts",
+    "raised": "FRICTION.md, 2026-12-02: bytes ., 88,800 -> 88,900, ./Svg, 3,300 -> 3,500, and the scene page, 5,700 -> 5,800 (the id prefix's four-lane hash: 5,720 by bytes.ts, rounded up to 100 B)"
    }
   }
  },

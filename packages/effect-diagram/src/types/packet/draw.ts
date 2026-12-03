@@ -78,7 +78,7 @@ const canvas = (model: Packet, context: Diagram.Context) => {
   const marks: Array<Scene.Mark> = []
   const problems: Array<Problem.Problem> = []
   const points: Record<string, Scene.Point> = {}
-  const partOf = (id: string) => (id === "title" ? undefined : id.split("#")[0])
+  const partOf = (id: string) => (id === "title" ? undefined : id.includes("#") ? id.slice(0, id.indexOf("#")) : id)
   /** Words whose box's top is at `t`; a bit number (role axis) muted. */
   const text = (id: string, role: Scene.Role, b: Text.Box, font: Text.Font, x: number, t: number, anchor: Anchor) => {
     const [{ lines, widths }, paint, part] = [b, { fill: role === "axis" ? "text2" : "text" }, partOf(id)]
@@ -100,10 +100,18 @@ const canvas = (model: Packet, context: Diagram.Context) => {
   const title = model.title ? measure({ text: model.title, font: fonts.head, maxWidth: most }) : undefined
   if (title !== undefined) text("title", "title", title, fonts.head, 0, 0, "start")
   /** Words in `w`, at the body size or the caption size, on two lines at most and never cut in a word. */
-  const fit = (s: string, w: number) =>
-    [fonts.body, fonts.cap].map((f) => ({ f, b: measure({ text: s, font: f, maxWidth: w }) })).find(({ b, f }) =>
-      b.lines.length <= 2 && b.width <= w && s.split(/\s+/).every((x) => measure({ text: x, font: f }).width <= w)
-    )
+  const fit = (s: string, w: number) => {
+    // The caption size is measured only when the body size does not fit.
+    for (const f of [fonts.body, fonts.cap]) {
+      const b = measure({ text: s, font: f, maxWidth: w })
+      if (
+        b.lines.length <= 2 && b.width <= w && s.split(/\s+/).every((x) => measure({ text: x, font: f }).width <= w)
+      ) {
+        return { f, b }
+      }
+    }
+    return undefined
+  }
   const top = title === undefined ? 0 : title.height + 12
   return { m, room, margin, marks, problems, points, text, rect, say, fonts, top, fit, measure }
 }

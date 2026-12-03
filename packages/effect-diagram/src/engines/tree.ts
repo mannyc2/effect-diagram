@@ -125,7 +125,11 @@ const place = (graph: Layout.Graph, spacing: Layout.Spacing): Layout.Placed => {
     width = Math.max(width, v(x, i) + v(w, i) / 2)
     height = Math.max(height, v(y, i) + v(h, i) / 2)
   }
-  const routes = routeAll(graph, index, x, y, w, h)
+  // A node's line from its parent with no port is the tree's own, routed below; `routeAll` routes the rest.
+  const own = (c: number, id = edges[v(via, c)]?.id) =>
+    v(parent, c) >= 0 && !ports.has(`${id}\u0000from`) && !ports.has(`${id}\u0000to`)
+  const mine = new Set(Array.from({ length: n }, (_, c) => c).filter((c) => own(c)).map((c) => v(via, c)))
+  const routes = routeAll(graph, index, x, y, w, h, (k) => !mine.has(k))
   const at = (i: number, [vx, vy]: readonly [number, number]): End => [
     v(x, i) + (vx * v(w, i)) / 2,
     v(y, i) + (vy * v(h, i)) / 2,
@@ -134,8 +138,7 @@ const place = (graph: Layout.Graph, spacing: Layout.Spacing): Layout.Placed => {
   ]
   for (let c = 0; c < n; c++) {
     const [p, k] = [v(parent, c), v(via, c)]
-    const id = edges[k]?.id
-    if (p < 0 || ports.has(`${id}\u0000from`) || ports.has(`${id}\u0000to`)) continue
+    if (!own(c)) continue
     if (!outline) {
       const s = v(side, c) * fx
       routes[k] = link(at(p, [s, 0]), at(c, [-s, 0]))

@@ -168,14 +168,16 @@ export const routeAll = (
   x: Float64Array,
   y: Float64Array,
   w: Float64Array,
-  h: Float64Array
+  h: Float64Array,
+  keep: (k: number) => boolean = () => true
 ): Array<Float64Array> => {
   const sides = portSides(graph)
   const box = (i: number): Box => [x[i] ?? 0, y[i] ?? 0, w[i] ?? 0, h[i] ?? 0]
-  return graph.edges.map((e) => {
+  // Each line alone: a line the caller routes itself (`keep` false) is left unrouted.
+  return graph.edges.map((e, k) => {
     const a = index.get(e.from)
     const b = index.get(e.to)
-    if (a === undefined || b === undefined) return NONE
+    if (a === undefined || b === undefined || !keep(k)) return NONE
     if (a === b) return loop(...box(a))
     const end = (i: number, other: number, which: string): End => {
       const [cx, cy, bw, bh] = box(i)

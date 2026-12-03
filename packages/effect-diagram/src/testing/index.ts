@@ -462,9 +462,9 @@ export interface Edit<M> {
   readonly model: M
 }
 
-const Choice = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 255 }))
+const Choice = /*#__PURE__*/ Schema.Int.check(/*#__PURE__*/ Schema.isBetween({ minimum: 0, maximum: 255 }))
 /** One edit's choices, each counted round the places there are (today's TestStates). */
-const Choices = Schema.Struct({ kind: Choice, part: Choice, given: Choice, to: Choice })
+const Choices = /*#__PURE__*/ Schema.Struct({ kind: Choice, part: Choice, given: Choice, to: Choice })
 
 const rec = (u: unknown): Keys.Rec => (Keys.isRec(u) ? u : {})
 

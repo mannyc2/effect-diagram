@@ -131,9 +131,12 @@ const samples = <M, E>(diagram: Diagram.Diagram<M, E>, options: LawOptions | und
   if (options?.models !== undefined) return Effect.succeed(options.models.map((m) => Diagram.salvage(diagram)(m).model))
   const example = diagram.guide.example
   const first = Schema.is(diagram)(example) ? [example] : []
-  const own = (
-    m: M
-  ): M => (Keys.isRec(m) ? Object.fromEntries(Object.entries(m).filter(([k]) => k !== "look")) as M : m)
+  const own = (m: M): M => {
+    if (!Keys.isRec(m)) return m
+    const copy = { ...m }
+    Reflect.deleteProperty(copy, "look")
+    return copy
+  }
   return Arbitrary.sampleEffect(arbitrary(diagram), { count: options?.runs ?? 50, seed: 1, size: 8 }).pipe(
     Effect.map((models) => [...first, ...models.map(own)])
   )

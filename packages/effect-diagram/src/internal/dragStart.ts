@@ -90,6 +90,9 @@ export const start = <M>(
         const leaf = job.leaf
         const next = Core.nextModel(mem, leaf)
         if (next === undefined) return Core.land(mem, leaf, undefined)
+        // The check was a slice of its own: a frame may come before the render starts.
+        yield* Effect.yieldNow
+        if (mem !== memory) return
         const fiber = yield* Effect.forkChild(draw(next))
         inFlight = { leaf, fiber }
         const exit = yield* Effect.exit(Fiber.join(fiber))
@@ -109,6 +112,7 @@ export const start = <M>(
           busy = true
           yield* renderOne(job)
           busy = false
+          yield* Effect.yieldNow
           continue
         }
         latch.closeUnsafe()

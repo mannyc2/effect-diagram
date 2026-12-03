@@ -233,7 +233,8 @@ export const draw =
         const p = Pipeline.prepare(self, model, { ...options, engines, measure }, Pipeline.waiting(known))
         const fitted = yield* Effect.withSpan(sliced(Pipeline.fit(self, model, p), budget), "effect-diagram/layout")
         const unplaced = known.filter((w) => w.placed === undefined)
-        const paint = Effect.sync(() => Pipeline.finish(self, model, p, fitted))
+        // Painting is a slice of its own after the layout's.
+        const paint = Effect.andThen(Effect.yieldNow, Effect.sync(() => Pipeline.finish(self, model, p, fitted)))
         if (unplaced.length === 0 || round === 31) return yield* Effect.withSpan(paint, "effect-diagram/paint")
         for (const w of unplaced) {
           w.placed = yield* Effect.withSpan(w.engine.effect(w.graph, w.spacing), "effect-diagram/engine")

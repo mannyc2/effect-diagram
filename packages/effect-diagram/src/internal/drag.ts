@@ -351,7 +351,7 @@ export const press = <M>(options: {
     varies,
     winners: new Map(),
     check: options.check,
-    keep: options.keep ?? 32,
+    keep: options.keep ?? 8,
     chains,
     before: options.before ?? [],
     beforeKeys: options.beforeKeys ?? [],

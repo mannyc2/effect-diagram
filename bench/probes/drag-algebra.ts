@@ -59,10 +59,11 @@ const load = async (ctx: Context) => {
   const Text = await import(ctx.entry("./Text"))
   const { Flowchart } = await import(ctx.entry("./types/flowchart"))
   const Core = await import(ctx.file("src/internal/drag.ts"))
+  const Engine = await import(ctx.file("src/internal/dragStart.ts"))
   const services = Effect.runSync(Effect.scoped(Layer.build(Text.layerBuiltin)))
   const run = <A>(e: Any): A => Effect.runSync(Effect.provideContext(e, services))
   const draw = (model: Any, options: Any = {}): Any => run<Any>(Diagram.draw(Flowchart)(model, options)).scene
-  return { Effect, Result, Drag, Patch, Flowchart, Core, services, run, draw }
+  return { Effect, Result, Drag, Patch, Flowchart, Core, Engine, services, run, draw }
 }
 
 export const probe: Probe = {
@@ -81,11 +82,11 @@ export const probe: Probe = {
       const mark = L.Core.mainMark(scene, key)
       if (mark === undefined) throw new Error(`no mark for ${key}`)
       const from = L.Core.grabIn(scene, key, { u: 0.5, v: 0.5, end: "to" })
-      const check = L.Drag.checkOf(L.Flowchart)
+      const check = L.Engine.checkOf(L.Flowchart)
       const press = () => {
         const grab = L.Core.grabOf(scene, key, from)
-        const spec = L.Drag.specFor(L.Flowchart, undefined, grab)(model, scene, key)
-        return L.Core.press({ model, scene, part: key, at: from, spec, check, grab })
+        const root = L.Engine.specFor(L.Flowchart, undefined, grab)(model, scene, key)
+        return L.Core.press({ model, scene, part: key, at: from, root, check, grab })
       }
       // Renders land between moves, untimed: nearest first, as the background fiber lands them.
       const landSome = (m: Any) => {

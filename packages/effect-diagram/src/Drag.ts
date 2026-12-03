@@ -249,7 +249,7 @@ export interface StartOptions<M> {
   readonly draw?: Diagram.DrawOptions | undefined
   /** A page's drags over the type's (`Board.Options.drag`). */
   readonly drag?: Override<M> | undefined
-  /** Scenes kept beside the targets, the nearest the pointer; default 32. Targets are kept for every state. */
+  /** Scenes kept beside the targets, the nearest the pointer; default 8. Targets are kept for every state. */
   readonly keep?: number | undefined
 }
 

@@ -1253,6 +1253,19 @@ const Edge: Schema.Struct<{
 }>;
 
 // @public
+interface Edit<M> {
+    // (undocumented)
+    readonly model: M;
+    // (undocumented)
+    readonly patch: Patch_3.Patch;
+}
+
+// @public
+const edits: <M, E>(diagram: Diagram_2.Diagram<M, E>, model: M, options?: {
+    readonly count?: number | undefined;
+}) => Arbitrary.Arbitrary<ReadonlyArray<Edit<M>>>;
+
+// @public
 interface EffectEngine {
     // (undocumented)
     readonly effect: (graph: Graph, spacing: Spacing) => Effect.Effect<Placed>;
@@ -22238,6 +22251,8 @@ declare namespace testing {
         patchInverse,
         contrast_2 as contrast,
         geometry,
+        Edit,
+        edits,
         laws,
         corpus
     }

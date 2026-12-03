@@ -16,10 +16,11 @@
  * trip in `laws`, and step 5 `fitSound`, with every law drawing through `Diagram.draw`; `layoutHonest` comes with
  * the step that builds what it checks.
  *
- * `geometry` checks where a part is drawn, on the scene shown (R-CHAR-39).
+ * The test kits (U-recommended): `geometry` checks where a part is drawn, on the scene shown; `edits` makes random
+ * valid edits of a model, for property tests of an app's own edit handling.
  *
- * `arbitrary` and `roundTrip` expose `effect/Arbitrary`, which Effect 4 marks unstable, so they and the module are
- * tagged unstable; the module is reached by its path, never through the root barrel.
+ * `arbitrary`, `roundTrip` and `edits` expose `effect/Arbitrary`, which Effect 4 marks unstable, so they and the
+ * module are tagged unstable; the module is reached by its path, never through the root barrel.
  *
  * @stability unstable
  * @since 1.0.0
@@ -450,6 +451,108 @@ export const geometry = (
   }
   return { law: "geometry", ok: true }
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Random edits (the test kits, U-recommended)
+// ---------------------------------------------------------------------------------------------------------------
+
+/** A random edit: a patch, and the model it leaves. */
+export interface Edit<M> {
+  readonly patch: Patch.Patch
+  readonly model: M
+}
+
+const Choice = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 255 }))
+/** One edit's choices, each counted round the places there are (today's TestStates). */
+const Choices = Schema.Struct({ kind: Choice, part: Choice, given: Choice, to: Choice })
+
+const rec = (u: unknown): Keys.Rec => (Keys.isRec(u) ? u : {})
+
+/** `id` if no part holds it, else `id_2`, `id_3` and on; ids keep only the characters `Part.Id` allows. */
+const unused = (taken: ReadonlySet<string>, id: string): string => {
+  const base = id.replace(/[^\p{L}\p{N}_.-]/gu, "_").replace(/^-/, "_")
+  let out = base
+  for (let n = 2; taken.has(out); n++) out = `${base}_${n}`
+  return out
+}
+
+/**
+ * One edit its choices pick, as a patch that applies and checks, else none: a part of `donor` added under an id of
+ * its own, a part removed with what depends on it, moved in its list, renamed with every reference to it, given the
+ * fields of a donor's part of its collection, or a field of the model's own set as the donor has it. A pick that
+ * fails tries the next part and the next donor's part, eight times.
+ */
+const edit = <M, E>(diagram: Diagram.Diagram<M, E>, model: M, donor: Keys.Rec, c: typeof Choices.Type) => {
+  const colls = Keys.collsOf(diagram.catalog)
+  const doc = rec(encode(diagram, model))
+  const parts = colls.flatMap((coll) =>
+    Keys.keysOf(Keys.elementsOf(doc, coll.key), coll).map((id, i) => ({ coll, id, i }))
+  )
+  const taken = new Set(parts.map((p) => p.id))
+  const fields = Object.keys({ ...doc, ...donor }).filter((k) => !colls.some((coll) => coll.key === k))
+  const after = (next: Keys.Rec): Patch.Patch | undefined => {
+    const r = Check.check(diagram, connect(diagram, next))
+    return Result.isSuccess(r) ? Patch.diff(diagram)(model, r.success) : undefined
+  }
+  const put = (key: string, change: (list: Array<unknown>) => unknown) => {
+    const list = [...Keys.elementsOf(doc, key)]
+    change(list)
+    return after({ ...doc, [key]: list })
+  }
+  const named = (e: Keys.Rec, coll: Keys.Coll, id: unknown) => (typeof id === "string" ? { ...e, [coll.id]: id } : e)
+  const kind = c.kind % 6
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const p = parts[(c.part + attempt) % parts.length]
+    // A change takes a donor's part of the part's own collection; an add takes any.
+    const given = colls.flatMap((coll) =>
+      kind === 4 && coll !== p?.coll ? [] : Keys.elementsOf(donor, coll.key).map((e) => ({ coll, e: rec(e) }))
+    )
+    const g = given[(c.given + attempt) % given.length]
+    const field = fields[(c.part + attempt) % fields.length]
+    const patch = kind === 0
+      ? g && put(g.coll.key, (l) => {
+        const id = g.e[g.coll.id]
+        l.splice(c.to % (l.length + 1), 0, named(g.e, g.coll, typeof id === "string" ? unused(taken, id) : id))
+      })
+      : kind === 1
+      ? p && Patch.remove(diagram)(model, { collection: p.coll.key, id: p.id })
+      : kind === 2
+      ? p && put(p.coll.key, (l) => l.splice(c.to % l.length, 0, ...l.splice(p.i, 1)))
+      : kind === 3
+      ? p && Patch.rename(diagram)(model, { collection: p.coll.key, id: p.id }, unused(taken, `${p.id}_${c.to}`))
+      : kind === 4
+      ? p && g && put(p.coll.key, (l) => (l[p.i] = named(g.e, p.coll, rec(l[p.i])[p.coll.id])))
+      : field &&
+        after(Object.fromEntries(Object.entries({ ...doc, [field]: donor[field] }).filter(([, v]) => v !== undefined)))
+    if (!patch || patch.length === 0) continue
+    const r = Patch.apply(diagram)(model, patch)
+    if (Result.isSuccess(r)) return { patch, model: r.success }
+  }
+  return undefined
+}
+
+/**
+ * Random edits of a model, for property tests of an app's own edit handling (today's TestStates): at most `count`
+ * (default 8), each a patch that `Patch.apply` applies to the model the edits before it leave and that checks
+ * there, given with that model. What an edit adds or sets comes from a model `arbitrary` draws, so it is the
+ * Schema's own, its references connected by the checker's fixes; an edit no part allows is left out. A failing
+ * property shrinks to fewer edits, each nearer the first kind (an add) and the first part.
+ * @stability unstable
+ */
+export const edits = <M, E>(
+  diagram: Diagram.Diagram<M, E>,
+  model: M,
+  options?: { readonly count?: number | undefined }
+): Arbitrary.Arbitrary<ReadonlyArray<Edit<M>>> =>
+  Arbitrary.all([arbitrary(diagram), Arbitrary.array(Arbitrary.schema(Choices), { maxLength: options?.count ?? 8 })])
+    .pipe(Arbitrary.map(([donor, choices]) => {
+      const out: Array<Edit<M>> = []
+      for (const c of choices) {
+        const next = edit(diagram, out.at(-1)?.model ?? model, rec(encode(diagram, donor)), c)
+        if (next !== undefined) out.push(next)
+      }
+      return out
+    }))
 
 /**
  * Every law for a type, with the line form as its round trip and `contrast` on its look; `corpus` runs apart, on

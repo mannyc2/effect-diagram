@@ -1,7 +1,8 @@
-/** The test kits on real types (a flowchart, a chart, an order type): `geometry`. */
+/** The test kits on real types (a flowchart, a chart, an order type): `geometry`, random edits, scene snapshots. */
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Mermaid from "effect-diagram/Mermaid"
+import * as Patch from "effect-diagram/Patch"
 import type * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
 import { Flowchart } from "effect-diagram/types/flowchart"
@@ -12,8 +13,10 @@ import type { Model_ as PieModel } from "effect-diagram/types/pie"
 import { Sequence } from "effect-diagram/types/sequence"
 import type { Model_ as SequenceModel } from "effect-diagram/types/sequence"
 import { mermaid as sequence } from "effect-diagram/types/sequence/mermaid"
+import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
+import * as Schema from "effect/Schema"
 
 const read = <M>(codec: Mermaid.Codec<M>, text: string): M => {
   const r = Mermaid.read([codec])(text)
@@ -76,4 +79,77 @@ describe("geometry", () => {
       .toBe(true)
     expect(Testing.geometry(lines, "steps/Alice->Bob#2", { inside: "steps/Alice->Bob" }).ok).toBe(false)
   })
+})
+
+describe("edits", () => {
+  const types = [
+    ["a flowchart", Flowchart, flow],
+    ["a chart", Pie, pie],
+    ["an order type", Sequence, talk]
+  ] as const
+
+  for (const [name, diagram, model] of types) {
+    it.effect(`every edit of ${name} applies and checks, leaving the model it gives`, () =>
+      Effect.gen(function*() {
+        const d = diagram as Diagram.Diagram<unknown, unknown>
+        const runs = yield* Arbitrary.sampleEffect(Testing.edits(d, model), { count: 40, seed: 1 })
+        const ops = new Set<string>()
+        let count = 0
+        for (const run of runs) {
+          let at: unknown = model
+          for (const edit of run) {
+            const applied = Patch.apply(d)(at, edit.patch)
+            expect(Result.isSuccess(applied) && applied.success).toEqual(edit.model)
+            expect(edit.patch.length).toBeGreaterThan(0)
+            for (const op of edit.patch) ops.add(op.op)
+            ;[at, count] = [edit.model, count + 1]
+          }
+        }
+        expect(count).toBeGreaterThan(60)
+        expect([...ops].sort()).toEqual(["add", "remove", "replace"])
+        // The same seed gives the same edits.
+        expect(yield* Arbitrary.sampleEffect(Testing.edits(d, model), { count: 40, seed: 1 })).toEqual(runs)
+      }))
+  }
+
+  it.effect("serve an app's own edit handling as a property: its undo gives back the model before each edit", () =>
+    Effect.gen(function*() {
+      // A toy app that keeps a model and an undo stack of inverse patches.
+      const app = (start: FlowchartModel) => {
+        let [model, undo] = [start, [] as Array<Patch.Patch>]
+        return {
+          apply: (patch: Patch.Patch) => {
+            const next = Patch.apply(Flowchart)(model, patch)
+            if (Result.isSuccess(next)) [undo, model] = [[...undo, Patch.invert(Flowchart)(model, patch)], next.success]
+          },
+          undo: () => {
+            const next = Patch.apply(Flowchart)(model, undo.pop() ?? [])
+            if (Result.isSuccess(next)) model = next.success
+          },
+          model: () => model
+        }
+      }
+      const same = Schema.toEquivalence(Flowchart)
+      const result = yield* Arbitrary.checkEffect(Testing.edits(Flowchart, flow), (run) => {
+        const it = app(flow)
+        for (const edit of run) it.apply(edit.patch)
+        for (const edit of [...run].reverse()) {
+          if (!same(it.model(), edit.model)) return false
+          it.undo()
+        }
+        return same(it.model(), flow)
+      }, { seed: 2, runs: 30 })
+      expect(result._tag).toBe("Passed")
+    }))
+
+  it.effect("a failing property shrinks to one edit", () =>
+    Effect.gen(function*() {
+      const result = yield* Arbitrary.checkEffect(
+        Testing.edits(Flowchart, flow),
+        (run) => run.every((edit) => edit.model.nodes.some((n) => n.id === "a")),
+        { seed: 3, runs: 200 }
+      )
+      expect(result._tag).toBe("Falsified")
+      if (result._tag === "Falsified") expect(result.shrunkInput).toHaveLength(1)
+    }))
 })

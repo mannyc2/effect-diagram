@@ -3208,6 +3208,15 @@ readonly call: optionalKey<String_2>;
 // @public
 const geist: Text_3.FontFace;
 
+// @public
+const geometry: (scene: Scene_2.Scene, part: string, expect: {
+    readonly near: Scene_2.Point | string;
+} | {
+    readonly inside: Scene_2.Box | string;
+} | {
+    readonly apart: ReadonlyArray<string>;
+}, tolerance?: number) => LawResult;
+
 // @public (undocumented)
 type GitGraph = typeof Model_5.Type;
 
@@ -22228,6 +22237,7 @@ declare namespace testing {
         roundTrip,
         patchInverse,
         contrast_2 as contrast,
+        geometry,
         laws,
         corpus
     }

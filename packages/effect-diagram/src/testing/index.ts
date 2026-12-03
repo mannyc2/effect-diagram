@@ -13,10 +13,13 @@
  *   draws. Fidelity per type is a budget (j1: the four designs hold 30-42 of 55 hard-type examples).
  *
  * Step 2 builds the first three, `arbitrary` and the fixed measure, step 6 `corpus` and the line form's round
- * trip in `laws`, and step 5 `fitSound`, with every law drawing through `Diagram.draw`; `layoutHonest` and
- * `geometry` come with the steps that build what they check. `arbitrary` and `roundTrip` expose
- * `effect/Arbitrary`, which Effect 4 marks unstable, so they and the module are tagged unstable; the module is
- * reached by its path, never through the root barrel.
+ * trip in `laws`, and step 5 `fitSound`, with every law drawing through `Diagram.draw`; `layoutHonest` comes with
+ * the step that builds what it checks.
+ *
+ * `geometry` checks where a part is drawn, on the scene shown (R-CHAR-39).
+ *
+ * `arbitrary` and `roundTrip` expose `effect/Arbitrary`, which Effect 4 marks unstable, so they and the module are
+ * tagged unstable; the module is reached by its path, never through the root barrel.
  *
  * @stability unstable
  * @since 1.0.0
@@ -38,6 +41,7 @@ import * as Mermaid from "../Mermaid.ts"
 import * as Part from "../Part.ts"
 import * as Patch from "../Patch.ts"
 import * as Problem from "../Problem.ts"
+import * as Scene from "../Scene.ts"
 import * as Text from "../Text.ts"
 
 const fixedMeasure = (advance: number): Text.Measure => (run) => {
@@ -353,6 +357,98 @@ export const contrast = (look: Look.Look): LawResult => {
     }
   }
   return { law: "contrast", ok: true }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Where a part is drawn (R-CHAR-39)
+// ---------------------------------------------------------------------------------------------------------------
+
+/** The marks a name picks: the mark of that id, else the marks that show that part. */
+const marksOf = (scene: Scene.Scene, name: string): ReadonlyArray<Scene.Mark> => {
+  const mark = Scene.find(scene, name)
+  return mark === undefined ? Scene.ofPart(scene, name) : [mark]
+}
+
+/** Points along a mark's outline as drawn, its transform applied, at most a quarter pixel apart. */
+const along = (mark: Scene.Mark): Array<Scene.Point> => {
+  const o = Scene.outline(mark)
+  const n = Math.min(4096, Math.max(8, Math.ceil(Scene.length(o) * 4)))
+  const [a, b, c, d, e, f] = mark.transform ?? [1, 0, 0, 1, 0, 0]
+  return Array.from({ length: n + 1 }, (_, i) => {
+    const { x, y } = Scene.pointAt(o, { share: i / n }).point
+    return { x: a * x + c * y + e, y: b * x + d * y + f }
+  })
+}
+
+const nearest = (marks: ReadonlyArray<Scene.Mark>, p: Scene.Point): number =>
+  marks.reduce((d, m) => Math.min(d, Scene.distance(m, p)), Infinity)
+
+/** How deep a point lies in the closed marks: its distance to the rim of one it is inside, else 0. */
+const depth = (marks: ReadonlyArray<Scene.Mark>) => {
+  const rims = marks.filter((m) => Scene.outline(m).closed).map((m) => {
+    const p = Scene.outline(m).points
+    const points = [...p, ...p.slice(-2), ...p.slice(0, 2), ...p.slice(0, 2)]
+    return [m, { ...m, _tag: "Path", outline: { points, closed: false } }] as const
+  })
+  return (p: Scene.Point) =>
+    rims.reduce((d, [m, rim]) => (Scene.distance(m, p) > 0 ? d : Math.max(d, Scene.distance(rim, p))), 0)
+}
+
+/** The largest of `f` over the points along some marks. */
+const most = (marks: ReadonlyArray<Scene.Mark>, f: (p: Scene.Point) => number): number =>
+  marks.flatMap(along).reduce((d, p) => Math.max(d, f(p)), 0)
+
+/** The least distance from the points along some marks to others. */
+const least = (from: ReadonlyArray<Scene.Mark>, to: ReadonlyArray<Scene.Mark>): number =>
+  from.flatMap(along).reduce((d, p) => Math.min(d, nearest(to, p)), Infinity)
+
+/**
+ * Checks where a part is drawn, on the scene that is shown rather than in the model (R-CHAR-39): `part` (a mark id
+ * or part key) in `scene`, or in `timeline.at(t)` for a time, against a target within `tolerance` px (default 0.5).
+ * `near`: its outline reaches a point or another part; `inside`: it lies within a box or another part; `apart`: it
+ * overlaps none of the parts named. A miss reports the distance in `message`. Plain.
+ *
+ * Outlines are measured as drawn (`Scene.distance`), at points a quarter pixel apart; a line has no inside, so it
+ * overlaps a shape it runs into, never another line.
+ */
+export const geometry = (
+  scene: Scene.Scene,
+  part: string,
+  expect:
+    | { readonly near: Scene.Point | string }
+    | { readonly inside: Scene.Box | string }
+    | { readonly apart: ReadonlyArray<string> },
+  tolerance = 0.5
+): LawResult => {
+  const own = marksOf(scene, part)
+  const targets = "apart" in expect ? expect.apart : "near" in expect ? [expect.near] : [expect.inside]
+  const missing = [part, ...targets].find((t) => typeof t === "string" && marksOf(scene, t).length === 0)
+  if (missing !== undefined) return failed("geometry", { part, ...expect }, `${String(missing)} is not drawn`)
+  const name = (t: Scene.Point | Scene.Box | string) =>
+    typeof t === "string" ? t : "width" in t ? `${t.x}, ${t.y}, ${t.width} x ${t.height}` : `${t.x}, ${t.y}`
+  const check = (d: number, miss: (d: number) => string): LawResult =>
+    d <= tolerance
+      ? { law: "geometry", ok: true }
+      : failed("geometry", { part, ...expect }, `${part} ${miss(Math.round(d * 10) / 10)}`)
+  if ("near" in expect) {
+    const to = expect.near
+    const theirs = typeof to === "string" ? marksOf(scene, to) : []
+    const d = typeof to === "string" ? Math.min(least(own, theirs), least(theirs, own)) : nearest(own, to)
+    return check(d, (d) => `is ${d} px from ${name(to)}`)
+  }
+  if ("inside" in expect) {
+    const box = expect.inside
+    const within = typeof box === "string"
+      ? marksOf(scene, box)
+      : [{ _tag: "Rect", id: "", role: "note", ...box } as const]
+    return check(most(own, (p) => nearest(within, p)), (d) => `reaches ${d} px outside ${name(box)}`)
+  }
+  for (const other of expect.apart) {
+    const theirs = marksOf(scene, other)
+    const d = Math.max(most(own, depth(theirs)), most(theirs, depth(own)))
+    if (d > tolerance) return check(d, (d) => `overlaps ${other} by ${d} px`)
+  }
+  return { law: "geometry", ok: true }
 }
 
 /**

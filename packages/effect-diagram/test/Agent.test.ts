@@ -1,11 +1,17 @@
 /** Agent: every verb through RpcTest against the types a host serves, the Toolkit's refusals, and the skill. */
 import { describe, expect, it, layer } from "@effect/vitest"
 import * as Agent from "effect-diagram/Agent"
+import * as Diagram from "effect-diagram/Diagram"
+import * as Png from "effect-diagram/Png"
 import * as Problem from "effect-diagram/Problem"
+import * as Text from "effect-diagram/Text"
 import { Flowchart } from "effect-diagram/types/flowchart"
+import { mermaid as flowchart } from "effect-diagram/types/flowchart/mermaid"
 import * as Skill from "effect/ai/Skill"
 import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
+import * as Path from "effect/Path"
 import * as RpcTest from "effect/rpc/RpcTest"
 import { host, isPng, sizeOf } from "./host.ts"
 
@@ -122,4 +128,25 @@ describe("Agent.skill", () => {
     expect(files["SKILL.md"]).toContain("types/flowchart.md")
     expect(files["types/flowchart.md"]).toMatch(/```\nflowchart\n[\s\S]*"dialect": "draft-2020-12"/)
   })
+})
+
+/** A host whose files hold no resvg: the rasterizer loads on the first PNG, so only PNGs fail, as warnings. */
+const bare = Layer.mergeAll(
+  Agent.refs(),
+  Text.layerTables.pipe(Layer.provideMerge(Text.layerFontsBuiltin)),
+  Png.layerWasm.pipe(Layer.provide(Layer.merge(FileSystem.layerNoop({}), Path.layer))),
+  Diagram.types([flowchart])
+)
+
+layer(Agent.handlers.pipe(Layer.provideMerge(bare)))("Agent without resvg", (it) => {
+  it.effect("checks and draws words, and a PNG it cannot draw is a warning", () =>
+    Effect.gen(function*() {
+      const verbs = yield* client
+      expect((yield* verbs.check({ diagram: "flowchart\na\nb\na -> b" })).ok).toBe(true)
+      const drawn = yield* verbs.draw({ diagram: "flowchart\na\nb\na -> b" })
+      expect(drawn.png).toBeUndefined()
+      expect(drawn.words).toMatch(/^A flowchart/)
+      expect(drawn.problems).toEqual([expect.objectContaining({ code: "unsupported", severity: "warning" })])
+      expect(drawn.problems[0]?.message).toMatch(/^no PNG: /)
+    }))
 })

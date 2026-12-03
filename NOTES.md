@@ -1276,12 +1276,16 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
 
 ## Step 11: Png, Agent, Cli
 
-- Png: resvg compiled to WASM (`@resvg/resvg-wasm` 2.6.2), read once per layer through FileSystem and Path; `initWasm`
-  runs once per process (a second layer finds it loaded). resvg reads no WOFF2, no font variations and no face
-  without a PostScript name, so bench/fonts.py also writes the default face as three static TrueType instances
-  (`Geist ED`, weights 400, 500 and 600, 16.5 kB each, packed in `fonts/`), handed to resvg as the default, sans and
-  mono family. It reads no CSS custom properties either: each `var(--ed-x)` becomes the value the drawing's palette
-  class gives it. Faces the SVG embeds as TrueType or OpenType data URLs are handed over too.
+- Png: resvg compiled to WASM (`@resvg/resvg-wasm` 2.6.2), read on the first PNG, once per layer (`Effect.cached`),
+  through FileSystem and Path; `initWasm` runs once per process (a second layer finds it loaded). A host without the
+  optional peer fails only its PNGs (a warning in the verb's answer; the CLI's `--png` exits 1), and a command that
+  draws none never loads it: `check` 126 -> 120 ms, `draw --png` 156 -> 154 ms (the median of 15 runs after a warm-up
+  of `bun packages/effect-diagram/bin/effect-diagram.ts check` on a three-line flowchart, from dist, eager then lazy,
+  load average 26). resvg reads no WOFF2, no font variations and no face without a PostScript name, so bench/fonts.py
+  also writes the default face as three static TrueType instances (`Geist ED`, weights 400, 500 and 600, 16.5 kB each,
+  packed in `fonts/`), handed to resvg as the default, sans and mono family. It reads no CSS custom properties either:
+  each `var(--ed-x)` becomes the value the drawing's palette class gives it. Faces the SVG embeds as TrueType or
+  OpenType data URLs are handed over too.
 - Png.write lays a full-size rect in the look's canvas colour (the scene's own palette without a look) under the
   drawing; a colour that could leave its attribute is drawn as `#fff`. The scale is 2 by default, and a PNG's longer
   side stays within 8,000 px (re-drawn at a smaller zoom), the most a vision model takes.
@@ -1294,6 +1298,7 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
 - Agent, reading: a text whose first word names a served type is read as the line form first, then as Mermaid
   through the served codecs; when both fail, the line form's error is the problem if the first word named a type.
   `{type, model}` and `{ref}` name their type. An unknown type is `unsupported`, a lost ref `dangling-ref`.
+  Every reader gives the model's JSON form (Mermaid's model is encoded), as patches and refs take it.
 - Agent, refs: an LRU of 64 per layer, keyed by the hash (internal/hash) of `[type, the encoded model]`; the CLI's
   refs last one call.
 - Agent, edit: one patch, applied whole or refused. `lines` become the patch: each line upserts one part by its key
@@ -1321,6 +1326,7 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   `--svg` wrote it. `check --fix` and `edit --write` write the diagram back in the file's own form: JSON as given
   (bare or `{type, model}`), the line form, or Mermaid through Mermaid.write (refused when Mermaid cannot hold it).
   A check with errors exits 1, unless `--fix` wrote the salvaged diagram; a refused edit exits 1 and writes nothing.
+  A `--png` or `--svg` that was not drawn exits 1, the answer's warning saying why.
   `types` lists the served types and `--skill <dir>` writes the Agent Skill.
 - bin: `bin/effect-diagram.ts`, run by bun (`#!/usr/bin/env bun`; package.json `bin` names the TypeScript file),
   provides BunServices, Text.layerTables over layerFontsBuiltin (the Geist subset measured and embedded in its SVG

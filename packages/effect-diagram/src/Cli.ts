@@ -12,7 +12,8 @@
  * fits best; other text is Mermaid or the line form) and the rest of its Schema as flags: strings, numbers and choices
  * as they are, anything else JSON, inline or in a file (numbers may be listed as `300,600`). The answer is printed as
  * JSON. `--png` and `--svg` write the picture to a file; `check --fix` and `edit --write` write the diagram back in its
- * file's own form (JSON, the line form or Mermaid). A check with errors (unless --fix wrote the fix), or a refused edit, exits 1.
+ * file's own form (JSON, the line form or Mermaid). A check with errors (unless --fix wrote the fix), a refused edit,
+ * or a picture asked for and not drawn, exits 1.
  *
  * `effect/cli` is unstable in Effect 4, so the module and `command` are tagged unstable and the root barrel does
  * not re-export them.
@@ -113,6 +114,9 @@ const refuse = (problems: ReadonlyArray<Problem.Problem> | undefined) => {
     ? Effect.void
     : Effect.fail(new Problem.DiagramError({ reason: new Problem.Invalid({ problems: [first, ...rest] }) }))
 }
+/** A picture asked for and not drawn exits 1: the warning that says why becomes an error. */
+const undrawn = (problems: ReadonlyArray<Problem.Problem>) =>
+  refuse(problems.map((p) => (p.code === "unsupported" ? { ...p, severity: "error" as const } : p)))
 
 /** A diagram (its JSON form) written back to its file in the file's own form. */
 const writeBack = (read: Read, type: string | undefined, model: unknown) =>
@@ -235,6 +239,7 @@ export const command: Command.Command<
         const [fs, svg, png] = [yield* FileSystem.FileSystem, some(given["svg"]), some(given["png"])]
         if (svg !== undefined && answer.svg !== undefined) yield* fs.writeFileString(svg, answer.svg)
         else if (png !== undefined && answer.png !== undefined) yield* fs.writeFile(png, answer.png)
+        else if (svg !== undefined || png !== undefined) yield* undrawn(answer.problems)
       })
   )
   const edit = verb(
@@ -265,7 +270,7 @@ export const command: Command.Command<
         const png = some(given["png"])
         if (png !== undefined && answer.png !== undefined) {
           yield* (yield* FileSystem.FileSystem).writeFile(png, answer.png)
-        }
+        } else if (png !== undefined) yield* undrawn(answer.problems)
       })
   )
   const mcp = Command.make(

@@ -3,11 +3,11 @@
  * look at what it drew), the browser's canvas in pages. Fonts are embedded before rasterizing: `write` writes the SVG
  * with every font inlined through `Text.Fonts`, on the look's canvas colour.
  *
- * `layerWasm` is resvg compiled to WASM (`@resvg/resvg-wasm`, an optional peer dependency the bins install). It reads
- * the WASM file and the default face as TrueType (resvg reads no WOFF2) once per layer, through `FileSystem` and
- * `Path`, so the bins' platform layer provides them. It resolves the drawing's CSS custom properties, which resvg
- * does not read, sets faces the SVG embeds as TrueType or OpenType, and keeps a PNG's longer side within 8,000 px,
- * the most a vision model takes.
+ * `layerWasm` is resvg compiled to WASM (`@resvg/resvg-wasm`, an optional peer dependency the bins install). On the
+ * first PNG, once per layer, it reads the WASM file and the default face as TrueType (resvg reads no WOFF2) through
+ * `FileSystem` and `Path`, which the bins' platform layer provides; a host without them fails only its PNGs. It
+ * resolves the drawing's CSS custom properties, which resvg does not read, sets faces the SVG embeds as TrueType or
+ * OpenType, and keeps a PNG's longer side within 8,000 px, the most a vision model takes.
  *
  * @stability unstable
  * @since 1.0.0
@@ -76,7 +76,8 @@ const embedded = (svg: string): Array<Uint8Array> =>
 const failed = (cause: unknown) => new PngError({ reason: cause instanceof Error ? cause.message : String(cause) })
 
 /**
- * resvg in WASM, with the default face: the module, its WASM and the face's three weights read once per layer.
+ * resvg in WASM, with the default face: the module, its WASM and the face's three weights are read on the first PNG,
+ * once per layer, so a command that draws none never loads them, and a host without them fails only its PNGs.
  * @stability unstable
  */
 export const layerWasm: Layer.Layer<Rasterizer, PngError, FileSystem.FileSystem | Path.Path> = /*#__PURE__*/ Layer
@@ -85,38 +86,41 @@ export const layerWasm: Layer.Layer<Rasterizer, PngError, FileSystem.FileSystem 
     /*#__PURE__*/ Effect.gen(function*() {
       const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
       const read = (url: URL) => Effect.mapError(Effect.flatMap(path.fromFileUrl(url), fs.readFile), failed)
-      const resvg = yield* Effect.tryPromise({ try: () => import("@resvg/resvg-wasm"), catch: failed })
-      const wasm = yield* read(new URL(import.meta.resolve("@resvg/resvg-wasm/index_bg.wasm")))
-      // One WASM instance per process: a second layer finds it loaded.
-      yield* Effect.tryPromise({
-        try: () =>
-          resvg.initWasm(wasm).catch((
-            e
-          ) => (String(e).includes("Already initialized") ? undefined : Promise.reject(e))),
-        catch: failed
-      })
-      const faces = yield* Effect.forEach(
-        [400, 500, 600],
-        (w) => read(new URL(`../fonts/geist-${w}.ttf`, import.meta.url)),
-        { concurrency: 1 }
-      )
-      const draw = (svg: string, fonts: Array<Uint8Array>, value: number) =>
-        new resvg.Resvg(svg, {
-          fitTo: { mode: "zoom", value },
-          font: { fontBuffers: fonts, defaultFontFamily: FACE, sansSerifFamily: FACE, monospaceFamily: FACE }
-        })
+      const loaded = yield* Effect.cached(Effect.gen(function*() {
+        const resvg = yield* Effect.tryPromise({ try: () => import("@resvg/resvg-wasm"), catch: failed })
+        const wasm = yield* read(new URL(import.meta.resolve("@resvg/resvg-wasm/index_bg.wasm")))
+        // One WASM instance per process: a second layer finds it loaded.
+        const again = (e: unknown) => (String(e).includes("Already initialized") ? undefined : Promise.reject(e))
+        yield* Effect.tryPromise({ try: () => resvg.initWasm(wasm).catch(again), catch: failed })
+        const faces = yield* Effect.forEach(
+          [400, 500, 600],
+          (w) => read(new URL(`../fonts/geist-${w}.ttf`, import.meta.url)),
+          { concurrency: 1 }
+        )
+        return (svg: string, fonts: Array<Uint8Array>, value: number) =>
+          new resvg.Resvg(svg, {
+            fitTo: { mode: "zoom", value },
+            font: {
+              fontBuffers: [...fonts, ...faces],
+              defaultFontFamily: FACE,
+              sansSerifFamily: FACE,
+              monospaceFamily: FACE
+            }
+          })
+      }))
       return Rasterizer.of({
         rasterize: (text, { scale }) =>
-          Effect.try({
-            try: () => {
-              const [svg, fonts] = [literal(text), [...embedded(text), ...faces]]
-              const first = draw(svg, fonts, scale)
-              const longest = Math.max(first.width, first.height) * scale
-              const fitted = longest <= LONGEST ? first : draw(svg, fonts, (scale * LONGEST) / longest)
-              return fitted.render().asPng()
-            },
-            catch: failed
-          })
+          Effect.flatMap(loaded, (draw) =>
+            Effect.try({
+              try: () => {
+                const [svg, fonts] = [literal(text), embedded(text)]
+                const first = draw(svg, fonts, scale)
+                const longest = Math.max(first.width, first.height) * scale
+                const fitted = longest <= LONGEST ? first : draw(svg, fonts, (scale * LONGEST) / longest)
+                return fitted.render().asPng()
+              },
+              catch: failed
+            }))
       })
     })
   )

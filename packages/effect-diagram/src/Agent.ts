@@ -274,7 +274,7 @@ interface Read {
 /** A line-form header: a type's name, then nothing, a quoted title or `key=value` fields. */
 const HEADER = /^([\w-]+)(?:\s*$|\s+(?:"|[A-Za-z_$][\w$-]*=))/
 
-/** A request's diagram, or the problems that kept it from being read. */
+/** A request's diagram (its JSON form, as every reader gives it), or the problems that kept it from being read. */
 const read = (input: Input): Effect.Effect<Read | ReadonlyArray<Problem.Problem>, never, Refs> =>
   Effect.gen(function*() {
     const served = yield* Diagram.Types
@@ -299,7 +299,7 @@ const read = (input: Input): Effect.Effect<Read | ReadonlyArray<Problem.Problem>
       const diagram = named(mermaid.success.type)
       return diagram === undefined
         ? [unknown(mermaid.success.type)]
-        : { diagram, model: mermaid.success.model, problems: mermaid.success.problems }
+        : { diagram, model: encoded(diagram, mermaid.success.model), problems: mermaid.success.problems }
     }
     return asLines !== undefined && Result.isFailure(asLines)
       ? [said("syntax", `the line form does not read: ${asLines.failure.message}`)]

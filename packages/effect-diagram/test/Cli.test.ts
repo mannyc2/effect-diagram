@@ -2,6 +2,7 @@
 import { expect, layer } from "@effect/vitest"
 import * as Agent from "effect-diagram/Agent"
 import * as Cli from "effect-diagram/Cli"
+import * as Png from "effect-diagram/Png"
 import * as CliOutput from "effect/cli/CliOutput"
 import * as Command from "effect/cli/Command"
 import type * as HelpDoc from "effect/cli/HelpDoc"
@@ -107,6 +108,14 @@ layer(Layer.merge(host, environment))("Cli", (it) => {
         words: expect.stringMatching(/^A flowchart/),
         ref: expect.any(String)
       })
+      // Without a rasterizer (no resvg on this host) the PNG is a warning in the answer, and the command exits 1.
+      const none = Png.Rasterizer.of({ rasterize: () => Effect.fail(new Png.PngError({ reason: "no resvg here" })) })
+      const failed = yield* run("draw", flow, "--png", at("none.png")).pipe(Effect.provideService(Png.Rasterizer, none))
+      expect(failed.exit._tag).toBe("Failure")
+      expect(fs.existsSync(at("none.png"))).toBe(false)
+      expect(JSON.parse(failed.printed).problems).toEqual([
+        expect.objectContaining({ message: "no PNG: no resvg here" })
+      ])
     }))
 
   it.effect("check exits 1 on errors, takes a bare model's type from its fit, and --fix writes the fix back", () =>

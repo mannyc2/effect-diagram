@@ -309,9 +309,9 @@
     "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.789; the lane's median of three (loads 10-36): 1.441; the higher, rounded up to the next 0.05"
    },
    "typeDraw eventmodeling, first call": {
-    "max": 1.45,
-    "measured": 1.444,
-    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.392; the lane's median of three (loads 10-36): 1.444; the higher, rounded up to the next 0.05"
+    "max": 1.55,
+    "measured": 1.532,
+    "from": "step 11 merged (0f3f57b5): the lead's `bun bench/ab.ts --rounds 5 --only typeDraw,drag --report-only` over every type, load 7.3-16.8 (ab-2026-12-03T17-12-11-282Z): 1.532; step 11's own share, against the tree before it (`--rounds 9 --a <lane 10-drag-board at 4d435f23> --a-probe <its bench/probes/rewrite.ts> --types cynefin,eventmodeling,wardley`, load 9.3-9.7, ab-2026-12-03T17-15-40-207Z): 0.998; the lane ran no ab; rounded up to the next 0.05 strictly above; was 1.45"
    },
    "typeDraw venn, early calls": {
     "max": 1.55,
@@ -324,9 +324,9 @@
     "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.106; the lane's median of three (loads 10-36): 1.251; the higher, rounded up to the next 0.05"
    },
    "typeDraw wardley, early calls": {
-    "max": 1.4,
-    "measured": 1.362,
-    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.288; the lane's median of three (loads 10-36): 1.362; the higher, rounded up to the next 0.05"
+    "max": 1.45,
+    "measured": 1.408,
+    "from": "step 11 merged (0f3f57b5): the lead's `bun bench/ab.ts --rounds 5 --only typeDraw,drag --report-only` over every type, load 7.3-16.8 (ab-2026-12-03T17-12-11-282Z): 1.408; step 11's own share, against the tree before it (`--rounds 9 --a <lane 10-drag-board at 4d435f23> --a-probe <its bench/probes/rewrite.ts> --types cynefin,eventmodeling,wardley`, load 9.3-9.7, ab-2026-12-03T17-15-40-207Z): 0.983; the lane ran no ab; rounded up to the next 0.05 strictly above; was 1.4"
    },
    "typeDraw wardley, warm": {
     "max": 1.5,
@@ -334,9 +334,9 @@
     "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.444; the lane's median of three (loads 10-36): 1.456; the higher, rounded up to the next 0.05"
    },
    "typeDraw cynefin, early calls": {
-    "max": 1.4,
-    "measured": 1.362,
-    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.362; the lane's median of three (loads 10-36): 1.324; the higher, rounded up to the next 0.05"
+    "max": 1.45,
+    "measured": 1.449,
+    "from": "step 11 merged (0f3f57b5): the lead's `bun bench/ab.ts --rounds 5 --only typeDraw,drag --report-only` over every type, load 7.3-16.8 (ab-2026-12-03T17-12-11-282Z): 1.449; step 11's own share, against the tree before it (`--rounds 9 --a <lane 10-drag-board at 4d435f23> --a-probe <its bench/probes/rewrite.ts> --types cynefin,eventmodeling,wardley`, load 9.3-9.7, ab-2026-12-03T17-15-40-207Z): 1.010; the lane ran no ab; rounded up to the next 0.05 strictly above; was 1.4"
    },
    "typeDraw cynefin, first call": {
     "max": 1.2,
@@ -718,10 +718,10 @@
     "file": "src/Track.ts"
    },
    "./testing": {
-    "budget": 31400,
+    "budget": 56500,
     "kind": "measured",
-    "measured": 31374,
-    "from": "the test kits at 2bb533c8: 31,374 by bytes.ts (28,178 at 444a9055 before them), raised to it rounded up to 100 B (FRICTION.md, 2026-12-02; the entry is outside the gate, bytes.outside); was s0-core 24,799, s3-gantt 24,822, s2-sequence 24,893, s4-charts-morph 24,194, s1-board-drag 10,326 (at 89f5479e) plus 10%",
+    "measured": 56442,
+    "from": "step 11 merged (0f3f57b5): 56,442 B by bench/lib/bytes.ts's build with the gate's options (Effect outside, the source condition), 56,440 at 4bc28172, raised to it rounded up to 100 B (FRICTION.md, 2026-12-03: bytes ./testing; the entry is outside the gate, bytes.outside); before step 10, the test kits at 2bb533c8: 31,374; was s0-core 24,799, s3-gantt 24,822, s2-sequence 24,893, s4-charts-morph 24,194, s1-board-drag 10,326 (at 89f5479e) plus 10%",
     "headroom": 0,
     "file": "src/testing/index.ts"
    },

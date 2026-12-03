@@ -47,7 +47,8 @@ a line` (step 10); bytes the board page, `.`, `./Board`, `./Drag`, `./types/flow
 `./types/swimlane/mermaid` and the eventmodeling page (step 10 merged with rewrite); bytes `.`, the board page and the
 kanban page, draw only (step 10, the conditional paint yield); ab for eight pairs of small types (step 10 merged,
 the lead's run); bytes `./GraphView` and `./testing/agent` (new rows), lines step 11 for TestAgent and the package,
-and bytes `./types/requirement/model` (step 11 merged with rewrite).
+and bytes `./types/requirement/model` (step 11 merged with rewrite); bytes `./testing` (step 10's TestSession, outside
+the gate) and ab for three pairs of small types (step 11 merged, the lead's run).
 
 ## 2026-12-02: effect-diagram-ui → effect-diagram/ui, the views join the package
 
@@ -2726,6 +2727,11 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   ```
 - API.md: the lead regenerates it after applying the diff (`python3 -I research/tools/api_md.py research/synthesis
   plan/API.md`).
+- And (the lead, at the merge 0f3f57b5): `FileSystem` and `Path` are modules Effect 4 marks unstable, so Png is tagged
+  unstable, the module and `layerWasm`, and is imported by its path, not through the root barrel, as FontFiles is.
+  Declaration diff: research/synthesis/api/Png.ts's module doc and `layerWasm` gain `@stability unstable`;
+  research/synthesis/api/index.ts drops `export * as Png from "./Png.ts"` and names `Png` (FileSystem, Path) among the
+  modules imported by path. The package's barrel never exported Png; its doc now names the modules reached by path.
 
 ## 2026-12-02: Diagram.Types and Diagram.types, hold Mermaid codecs as well as types
 
@@ -2933,3 +2939,35 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   ```
 - API.md: the lead regenerates it after applying the diff (`python3 -I research/tools/api_md.py research/synthesis
   plan/API.md`).
+
+## 2026-12-03: bytes ./testing, 31,400 -> 56,500 (step 10's TestSession; outside the gate)
+
+- Step and commit: 11, the commit that adds this entry, on rewrite after merging lane/11-png-agent-cli at 0f3f57b5; the
+  growth came with step 10 (f7b3457f)
+- Measurement: 56,442 B by bench/lib/bytes.ts's `build` with the gate's options (Effect outside, the source condition)
+  at 0f3f57b5, rounded up to 100 B; 56,440 at 4bc28172 (the step 11 lane's reading). The row's 31,374 is the test
+  kits' at 2bb533c8, before step 10. The gate leaves the entry outside (bytes.outside: no page that ships loads it), so
+  nothing failed.
+- Cause: step 10's `TestSession` (testing/session.ts, with the board session and the drag engine under it) and
+  `dragFeel` (testing/drag.ts) in the testing barrel.
+- Smaller changes tried: TestAgent, which would have taken the barrel to 59,478, has its own entry, `testing/agent`
+  (5,201 B; the lead's call).
+- Win it back: none planned.
+
+## 2026-12-03: ab typeDraw, three pairs of small types (step 11 merged; the lead's run)
+
+- Step and commit: 11, the commit that adds this entry, on rewrite after merging lane/11-png-agent-cli at 0f3f57b5
+- Measurement: `bun bench/ab.ts --rounds 5 --only typeDraw,drag --report-only` over every type at 0f3f57b5 (load 7.3
+  to 16.8, bench/runs/ab-2026-12-03T17-12-11-282Z): over, cynefin early calls 1.449 (row 1.4), eventmodeling first
+  call 1.532 (1.45), wardley early calls 1.408 (1.4); every other pair, the drag's included, inside. The lane ran no ab.
+- Cause: the spread between runs of pairs of a few calls, at the highest load of any run so far (step 12's lane was
+  building). Step 11's own share is none: `bun bench/ab.ts --rounds 9 --only typeDraw --types
+  cynefin,eventmodeling,wardley --a ~/Documents/effect-diagram-lanes/10-drag-board --a-probe
+  ~/Documents/effect-diagram-lanes/10-drag-board/bench/probes/rewrite.ts --report-only`, A the tree before step 11
+  (4d435f23, the tree of 4bc28172), B 0f3f57b5, load 9.3 to 9.7 (ab-2026-12-03T17-15-40-207Z): 0.983 to 1.014 in
+  all nine pairs. Two of the three were over on rewrite alone before step 10 too (cynefin early calls 1.494,
+  eventmodeling first call 1.558, in the step 10 lane's run).
+- Smaller changes tried: none; step 11 changes no draw.
+- The rows: the lead's figures, rounded up to the next 0.05 strictly above: cynefin early calls 1.4 -> 1.45,
+  eventmodeling first call 1.45 -> 1.55, wardley early calls 1.4 -> 1.45. They fall freely after the quiet re-measure
+  planned before step 15.

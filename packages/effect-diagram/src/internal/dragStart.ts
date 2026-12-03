@@ -61,7 +61,8 @@ export const start = <M>(
   part: Part.Ref,
   at: Scene.Point,
   options?: StartOptions<M>,
-  built?: Core.Node<M>
+  built?: Core.Node<M>,
+  drew?: () => void
 ): Effect.Effect<Started<M>, never, Scope.Scope | Text.TextMetrics> =>
   Effect.gen(function*() {
     const key = Part.key(part)
@@ -77,7 +78,10 @@ export const start = <M>(
     const services = yield* Effect.context<Text.TextMetrics>()
     const draw = (next: M): Effect.Effect<Scene.Scene> =>
       Diagram.draw(diagram)(next, { width: scene.fit.given, previous: scene, ...options?.draw }).pipe(
-        Effect.map((d) => d.scene),
+        Effect.map((d) => {
+          drew?.()
+          return d.scene
+        }),
         Effect.provideContext(services)
       )
     let inFlight: { readonly leaf: Core.Leaf<M>; readonly fiber: Fiber.Fiber<Scene.Scene> } | undefined

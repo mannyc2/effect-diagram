@@ -140,6 +140,11 @@ export interface Options<M> {
   /** Transitions in their reduced form (`Motion.reduced`, R-CHAR-36): pass the platform's preference, or force it. */
   readonly reduced?: boolean | undefined
   readonly history?: number | undefined
+  /**
+   * A press pins any part, as the selection, a part that does not move too; a second press, Escape or the ground
+   * lets it go. Off by default: a press selects only a part that moves.
+   */
+  readonly pin?: boolean | undefined
   /** The page's drags over the type's: compose, override or replace the generated specs. */
   readonly drag?: Drag.Override<M> | undefined
   /** The page's veto, run before any change lands; a refusal is a `Refused` event. */

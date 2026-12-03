@@ -422,6 +422,10 @@ dist/types/xychart/mermaid.d.ts
 dist/types/xychart/mermaid.js
 dist/types/xychart/model.d.ts
 dist/types/xychart/model.js
+dist/ui/BoardView.d.ts
+dist/ui/BoardView.js
+dist/ui/testing.d.ts
+dist/ui/testing.js
 fonts/OFL.txt
 fonts/geist-400.ttf
 fonts/geist-500.ttf

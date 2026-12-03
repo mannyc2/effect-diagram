@@ -17,6 +17,7 @@ import * as ErrorReporter from 'effect/ErrorReporter';
 import * as FileSystem_2 from 'effect/FileSystem';
 import { Finite } from 'effect/Schema';
 import * as Graph_2 from 'effect/Graph';
+import { Html } from 'effect/ui/html';
 import type * as HttpRouter from 'effect/http/HttpRouter';
 import { Int } from 'effect/Schema';
 import { Json } from 'effect/Schema';
@@ -31,6 +32,7 @@ import { optionalKey } from 'effect/Schema';
 import * as Path_3 from 'effect/Path';
 import type * as Pipeable from 'effect/Pipeable';
 import type * as PlatformError from 'effect/PlatformError';
+import type { Play } from 'effect/ui/testing';
 import * as Reducer from 'effect/Reducer';
 import * as Result from 'effect/Result';
 import * as Rpc from 'effect/rpc/Rpc';
@@ -47,9 +49,12 @@ import { Struct } from 'effect/Schema';
 import type * as SubscriptionRef from 'effect/SubscriptionRef';
 import { TaggedStruct } from 'effect/Schema';
 import { TaggedUnion } from 'effect/Schema';
+import { TestAnimationFrames } from 'effect/ui/html/testing';
+import { TestHost } from 'effect/ui/testing';
 import * as Tool from 'effect/ai/Tool';
 import * as Toolkit from 'effect/ai/Toolkit';
 import { Union } from 'effect/Schema';
+import type { View } from 'effect/ui';
 import { YieldableError } from 'effect/Cause';
 
 // @public (undocumented)
@@ -1673,6 +1678,24 @@ interface Board_3<M> {
     // (undocumented)
     readonly undo: Effect.Effect<void>;
 }
+
+// @public
+const BoardView: <M, Msg>(h: Html.H<Msg>, board: Board_4.Board<M>, options?: {
+    readonly scheme?: Look_2.Scheme | undefined;
+    readonly label?: string | undefined;
+    readonly zoom?: boolean | undefined;
+    readonly build?: {
+        readonly order?: ReadonlyArray<string> | undefined;
+        readonly step?: number | undefined;
+        readonly hold?: number | undefined;
+    } | undefined;
+    readonly cards?: (<A>(part: string, h: Html.H<A>) => View.Content<A> | undefined) | undefined;
+    readonly copy?: ((scene: Scene_2.Scene, options: {
+        readonly scale: number;
+        readonly scheme: "light" | "dark";
+        readonly look: Look_2.Look;
+    }) => Effect.Effect<Uint8Array, Png_2.PngError | Text_3.FontError>) | undefined;
+}) => View.Content<Msg>;
 
 // @public
 const boundaries: <M>(draw: (model: M, settings: Layout_2.Settings, width: number | undefined) => Kernel_2.Run<Scene_2.Scene>, forms: ReadonlyArray<Form<M>>, model: M, authored: Layout_2.Settings, range: {
@@ -3673,6 +3696,13 @@ class DiagramError extends /*#__PURE__*/ DiagramError_base {
 }
 
 // @public
+const DiagramView: <Msg>(h: Html.H<Msg>, scene: Scene_2.Scene, options?: {
+    readonly label?: string | undefined;
+    readonly scheme?: Look_2.Scheme | undefined;
+    readonly state?: ReadonlyMap<string, string> | undefined;
+}) => View.Content<Msg>;
+
+// @public
 const diff: <M, E>(diagram: Diagram_2.Diagram<M, E>) => (before: M, after: M) => Patch_4;
 
 // @public (undocumented)
@@ -5656,6 +5686,12 @@ const fields: {
         }>>>;
     }>>;
 };
+
+// @public
+const Figure: <M, E, Msg>(h: Html.H<Msg>, diagram: Diagram_2.Diagram<M, E>, model: M, options?: Diagram_2.DrawOptions & {
+    readonly scheme?: Look_2.Scheme | undefined;
+    readonly reduced?: boolean | undefined;
+}) => View.Content<Msg>;
 
 // @public (undocumented)
 const filter: (scene: Scene_3, keep: (mark: Mark) => boolean) => Scene_3;
@@ -11223,6 +11259,9 @@ declare namespace Look_4 {
         styler
     }
 }
+
+// @public
+const make_10: <M, E>(diagram: Diagram_2.Diagram<M, E>) => (model: M, options?: Board_4.Options<M> & NonNullable<Parameters<typeof BoardView>[2]>) => Effect.Effect<TestBoard<M>, Play.StepError, TestHost.TestHost | TestAnimationFrames.TestAnimationFrames | Scope.Scope | Text_3.TextMetrics>;
 
 // @public
 const make_2: <S, Out>(options: {
@@ -25925,6 +25964,7 @@ interface Options_3<M> {
     readonly history?: number | undefined;
     // (undocumented)
     readonly look?: Look_2.Look | undefined;
+    readonly pin?: boolean | undefined;
     readonly reduced?: boolean | undefined;
     readonly width?: number | undefined;
 }
@@ -29317,6 +29357,15 @@ type Requirements = Refs | Text_3.TextMetrics | Text_3.Fonts | Png_2.Rasterizer;
 const resolve: <M, E>(diagram: Diagram_2.Diagram<M, E>) => (model: M, patch: Patch_4) => Result.Result<Patch_4, Problem_2.DiagramError>;
 
 // @public
+const Responsive: <Msg>(h: Html.H<Msg>, drawings: ReadonlyArray<{
+    readonly from: number;
+    readonly scene: Scene_2.Scene;
+}>, options?: {
+    readonly label?: string | undefined;
+    readonly scheme?: Look_2.Scheme | undefined;
+}) => View.Content<Msg>;
+
+// @public
 const responsive: <M, E>(self: Diagram_3<M, E>) => (model: M, options: DrawOptions & {
     readonly min: number;
     readonly max: number;
@@ -32557,6 +32606,32 @@ interface TestAgent {
     readonly verbs: RpcClient.RpcClient<Agent_2.Verbs>;
 }
 
+// @public
+interface TestBoard<M> {
+    // (undocumented)
+    readonly board: Board_4.Board<M>;
+    readonly copy: () => Effect.Effect<void, Play.StepError>;
+    readonly cost: () => {
+        readonly draws: number;
+        readonly frames: number;
+        readonly states: number;
+    };
+    readonly drag: (from: Scene_2.Point, to: Scene_2.Point, steps?: number) => Effect.Effect<void, Play.StepError>;
+    readonly frame: (delta?: number) => Effect.Effect<void, Play.StepError>;
+    // (undocumented)
+    readonly key: (key: Extract<Board_4.Input, {
+        readonly _tag: "Key";
+    }>["key"]) => Effect.Effect<void, Play.StepError>;
+    readonly marks: () => ReadonlyMap<string, Readonly<Record<string, string>>>;
+    readonly pinch: (at: Scene_2.Point, by: number) => Effect.Effect<void, Play.StepError>;
+    readonly press: (at: Scene_2.Point) => Effect.Effect<void, Play.StepError>;
+    readonly resize: (width: number, sizes?: Readonly<Record<string, Board_4.Size>>) => Effect.Effect<void, Play.StepError>;
+    readonly said: () => string;
+    readonly svg: () => Readonly<Record<string, string>>;
+    readonly wheel: (at: Scene_2.Point, deltaY: number) => Effect.Effect<void, Play.StepError>;
+    readonly zoomKey: (key: "+" | "0") => Effect.Effect<void, Play.StepError>;
+}
+
 declare namespace testing {
     export {
         TestSession,
@@ -35448,6 +35523,22 @@ interface TypeStep {
     readonly size: number;
     // (undocumented)
     readonly weight: number;
+}
+
+declare namespace ui {
+    export {
+        DiagramView,
+        Responsive,
+        BoardView,
+        Figure
+    }
+}
+
+declare namespace ui_testing {
+    export {
+        TestBoard,
+        make_10 as make
+    }
 }
 
 // @public

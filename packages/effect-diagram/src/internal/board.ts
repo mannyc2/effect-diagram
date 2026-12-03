@@ -36,6 +36,8 @@ import { reducedTransition } from "./motion.ts"
 import * as Plain from "./patch.ts"
 
 const SLOP = 3
+/** A press target's least size in CSS px (WCAG 2.5.8): a press beside a small mark or a line goes to it. */
+const PLATE = 24
 const DIRS = {
   ArrowUp: { x: 0, y: -1 },
   ArrowDown: { x: 0, y: 1 },
@@ -114,6 +116,8 @@ interface Held<M> {
   readonly start: Scene.Scene
   /** The part's drag for this press on `start`, built to test the press and handed to the session. */
   readonly spec: Core.Node<M>
+  /** The part was the selection before this press: with `pin`, a press that drags nothing lets it go. */
+  readonly was: boolean
   session: Engine.Started<M> | undefined
   scope: Scope.Closeable | undefined
   frame: Drag.Frame | undefined
@@ -144,6 +148,8 @@ interface Live<M, E> {
   /** The transition playing, if any, and whether it is computing a frame (not waiting for the next). */
   play: object | undefined
   busy: boolean
+  /** What presses cost (`TestBoard`): the draws run, a drag's renders among them, and the states the last press reached. */
+  readonly cost: { draws: number; reached: number }
 }
 
 /** Every event and frame, oldest first, as they happen (for `TestSession`). */
@@ -154,7 +160,11 @@ export interface Log {
 
 const draw = <M, E>(live: Live<M, E>, model: M, look: Look.Look, width: number | undefined, previous?: Scene.Scene) =>
   Diagram.draw(live.diagram)(model, { look, width, previous, layout: previous && sized(previous, live.sizes) }).pipe(
-    Effect.provideContext(live.services)
+    Effect.provideContext(live.services),
+    Effect.map((drawn) => {
+      live.cost.draws++
+      return drawn
+    })
   )
 
 const update = <M, E>(live: Live<M, E>, f: (s: State<M>) => State<M>) => SubscriptionRef.update(live.ref, f)
@@ -402,7 +412,10 @@ const begin = <M, E>(live: Live<M, E>, h: Held<M>, s: State<M>) =>
     h.scope = scope
     const options = { drag: live.options.drag, draw: { look: s.look, width: s.width } }
     const built = h.start === s.scene ? h.spec : undefined
-    const session = yield* Engine.start(live.diagram, s.model, s.scene, part.value, h.from, options, built).pipe(
+    const drew = () => {
+      live.cost.draws++
+    }
+    const session = yield* Engine.start(live.diagram, s.model, s.scene, part.value, h.from, options, built, drew).pipe(
       Scope.provide(scope),
       Effect.provideContext(live.services)
     )
@@ -448,6 +461,7 @@ const key = <M, E>(live: Live<M, E>, input: Extract<Input, { readonly _tag: "Key
         from: at,
         start: s.scene,
         spec,
+        was: false,
         session: undefined,
         scope: undefined,
         frame: undefined
@@ -492,15 +506,22 @@ const handle = <M, E>(live: Live<M, E>, input: Input) =>
     switch (input._tag) {
       case "Down": {
         if (h !== undefined) return
-        const part = Scene.hit(s.scene, input.at)?.part
+        const part = pressedAt(s.scene, input.at)
         const spec = part === undefined ? undefined : pressed(live, s, part, input.at)
-        if (part === undefined || spec === undefined) return yield* update(live, (x) => ({ ...x, selection: [] }))
+        const was = part !== undefined && s.selection.length === 1 && s.selection[0] === part
+        if (part === undefined || spec === undefined) {
+          // A part that does not move is pinned by a press where the page allows it, and let go by the next.
+          const pin = live.options.pin === true && part !== undefined && !was ? [part] : []
+          return yield* update(live, (x) => ({ ...x, selection: pin }))
+        }
+        live.cost.reached = Core.reach(spec).length
         live.held = {
           part,
           pointer: input.pointer,
           from: input.at,
           start: s.scene,
           spec,
+          was,
           session: undefined,
           scope: undefined,
           frame: undefined
@@ -516,12 +537,52 @@ const handle = <M, E>(live: Live<M, E>, input: Input) =>
       case "Up":
         if (mine && h.session !== undefined) return yield* end(live, h, "drop")
         if (mine) live.held = undefined
+        if (mine && live.options.pin === true && h.was) yield* update(live, (x) => ({ ...x, selection: [] }))
         return
       case "Cancel":
         if (mine) return yield* end(live, h, "cancel")
         if (h === undefined) yield* hover(live, s, undefined)
     }
   })
+
+/** A press's part: the mark under it, else the nearest whose 24 px press plate holds the point. */
+export const pressedAt = (scene: Scene.Scene, at: Scene.Point): string | undefined => {
+  const under = Scene.hit(scene, at)?.part
+  const r = PLATE / 2 / (scene.fit.scale || 1)
+  if (under !== undefined) return under
+  for (const { mark } of Scene.near(scene, at, r)) {
+    if (mark.part === undefined || mark.role === "decoration") continue
+    const b = Scene.bounds([mark])
+    const plate = Math.abs(at.x - b.x - b.width / 2) <= Math.max(b.width / 2, r) &&
+      Math.abs(at.y - b.y - b.height / 2) <= Math.max(b.height / 2, r)
+    if (plate || (mark._tag === "Path" && !mark.outline.closed)) return mark.part
+  }
+  return undefined
+}
+
+/** What a view reads that `Board` does not declare: the scene on screen, the type and its model, what moves. */
+export interface Viewed {
+  readonly state: () => State<unknown>
+  readonly onScreen: () => Scene.Scene
+  /** Every change of state and every frame. */
+  readonly changes: Stream.Stream<unknown>
+  /** Calls `f` with the board's type, model and look and the text metrics it measures with (every form, no width). */
+  readonly drawing: <A>(
+    f: <M, E>(
+      diagram: Diagram.Diagram<M, E>,
+      model: M,
+      look: Look.Look,
+      services: Context.Context<Text.TextMetrics>
+    ) => A
+  ) => A
+  readonly moves: (part: string) => boolean
+  /** Whether a press pins any part (`Options.pin`). */
+  readonly pin: boolean
+  readonly cost: () => { readonly draws: number; readonly reached: number }
+}
+const viewed = /*#__PURE__*/ new WeakMap<object, Viewed>()
+/** The view's reading of a board `make` made. */
+export const viewOf = (board: object): Viewed | undefined => viewed.get(board)
 
 /** A board for a model, and whether it is idle; it lives as long as the scope. */
 export const make = <M, E>(
@@ -563,6 +624,7 @@ export const make = <M, E>(
       sizes: {},
       landed: [],
       moves: new WeakMap(),
+      cost: { draws: 0, reached: 0 },
       pending: 0,
       play: undefined,
       busy: false
@@ -589,7 +651,10 @@ export const make = <M, E>(
         const s = yield* SubscriptionRef.get(live.ref)
         const drawn = yield* draw(live, s.model, s.look, width, s.scene)
         yield* SubscriptionRef.set(live.ref, { ...s, width, scene: drawn.scene, problems: drawn.problems })
-        yield* play(live, () => drawn.scene)
+        // The first width a view measures re-forms at once: its page showed that form already, by container queries.
+        yield* s.width === undefined
+          ? Effect.andThen(FiberHandle.clear(live.playing), emit(live, drawn.scene))
+          : play(live, () => drawn.scene)
         yield* tell(live, { _tag: "Drawn", version: s.version, provisional: false })
       }))
     const board: Board<M> = {
@@ -617,5 +682,15 @@ export const make = <M, E>(
       }))
     }
     const idle = () => live.pending === 0 && !live.busy && (live.held?.session?.idle() ?? true)
+    const now = () => SubscriptionRef.getUnsafe(live.ref)
+    viewed.set(board, {
+      state: now,
+      onScreen: () => live.onScreen,
+      changes: Stream.merge(SubscriptionRef.changes(live.ref), Stream.fromPubSub(live.frames)),
+      drawing: (f) => f(diagram, now().model, now().look, services),
+      moves: (part) => movable(live, now(), part),
+      pin: options.pin === true,
+      cost: () => ({ ...live.cost })
+    })
     return { board, idle }
   })

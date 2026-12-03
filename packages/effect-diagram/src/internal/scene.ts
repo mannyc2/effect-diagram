@@ -592,9 +592,12 @@ const check = (scene: Scene.Scene, all: boolean): ReadonlyArray<Problem.Problem>
       }
     }
     if (!all) continue
-    const under = scene.marks[over()]?.paint?.fill ?? "canvas"
+    // What the label sits on: each filled shape under its centre over the last, by its opacity, from the canvas up.
+    const unders = behind.flatMap((k) => (covers(scene.marks[k], centre) ? [scene.marks[k]?.paint] : []))
     for (const scheme of schemes) {
-      const [fg, bg] = [colour(m.paint?.fill ?? "text", scheme), colour(under, scheme)]
+      const on = (bg: string, p?: Scene.Paint) => Color.over(colour(p?.fill ?? "canvas", scheme), bg, p?.opacity)
+      const bg = unders.reduce(on, colour("canvas", scheme))
+      const fg = Color.over(colour(m.paint?.fill ?? "text", scheme), bg, m.paint?.opacity)
       const r = Color.ratio(fg, bg)
       if (r !== undefined && r < 4.5) {
         say("low-contrast", m, `${m.id} (${fg}) on ${bg} in ${scheme} is ${r.toFixed(2)}:1, under 4.5:1`, {

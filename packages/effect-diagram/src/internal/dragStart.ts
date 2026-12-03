@@ -43,6 +43,10 @@ export const specFor =
     return Core.nodeOf(options?.drag === undefined ? own : options.drag({ ...g, all: own }, model, ref))
   }
 
+/** The grab of a press at `at`: a line's end where the part's collection has ends, else a point in its box. */
+export const grabAt = <M>(diagram: Draggable<M>, scene: Scene.Scene, part: Part.Ref, at: Scene.Point): Core.Grab =>
+  Core.grabOf(scene, Part.key(part), at, Gen.hasEnds(diagram.catalog, part.collection))
+
 export interface Started<M> extends Session<M> {
   /** The plain memory, for the feel laws and the engine's tests. */
   readonly memory: () => Core.Memory<M>
@@ -56,14 +60,16 @@ export const start = <M>(
   scene: Scene.Scene,
   part: Part.Ref,
   at: Scene.Point,
-  options?: StartOptions<M>
+  options?: StartOptions<M>,
+  built?: Core.Node<M>
 ): Effect.Effect<Started<M>, never, Scope.Scope | Text.TextMetrics> =>
   Effect.gen(function*() {
     const key = Part.key(part)
-    const grab = Core.grabOf(scene, key, at, Gen.hasEnds(diagram.catalog, part.collection))
+    const grab = grabAt(diagram, scene, part, at)
     const respec = specFor(diagram, options, grab)
     const check = checkOf(diagram)
-    const root = respec(model, scene, key)
+    // `built`: the spec for this press and scene, when the caller made it already (the board, testing the press).
+    const root = built ?? respec(model, scene, key)
     let memory = Core.press({ model, scene, part: key, at, root, check, keep: options?.keep, grab })
     const startFrame = Core.frame(memory)
     const ref = yield* SubscriptionRef.make(startFrame)

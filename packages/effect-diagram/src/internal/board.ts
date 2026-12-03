@@ -106,6 +106,8 @@ interface Held<M> {
   readonly pointer: number
   readonly from: Scene.Point
   readonly start: Scene.Scene
+  /** The part's drag for this press on `start`, built to test the press and handed to the session. */
+  readonly spec: Core.Node<M>
   session: Engine.Started<M> | undefined
   scope: Scope.Closeable | undefined
   frame: Drag.Frame | undefined
@@ -127,6 +129,8 @@ interface Live<M, E> {
   onScreen: Scene.Scene
   held: Held<M> | undefined
   sizes: Readonly<Record<string, Size>>
+  /** Which parts move, by scene, as far as the keys have walked. */
+  readonly moves: WeakMap<Scene.Scene, Map<string, boolean>>
   /** Inputs offered and not yet handled. */
   pending: number
   /** The transition playing, if any, and whether it is computing a frame (not waiting for the next). */
@@ -260,11 +264,26 @@ const land = <M, E>(
     return version
   }))
 
-/** Whether a part moves: its spec reaches a state. */
+const CENTRE: Core.Grab = { u: 0.5, v: 0.5, end: undefined }
+
+/** The part's drag for a press at `at`, as `Drag.start` builds it; undefined when it reaches no state. */
+const pressed = <M, E>(live: Live<M, E>, s: State<M>, part: string, at: Scene.Point): Core.Node<M> | undefined => {
+  const ref = Part.fromKey(part)
+  if (ref._tag === "None") return undefined
+  const grab = Engine.grabAt(live.diagram, s.scene, ref.value, at)
+  const spec = Engine.specFor(live.diagram, { drag: live.options.drag }, grab)(s.model, s.scene, part)
+  return Core.reach(spec).length > 0 ? spec : undefined
+}
+
+/** Whether a part moves, pressed at its centre; kept per scene, so a walk tests each part once while it is drawn. */
 const movable = <M, E>(live: Live<M, E>, s: State<M>, part: string): boolean => {
-  const at = Core.grabIn(s.scene, part, { u: 0.5, v: 0.5, end: undefined }) ?? { x: 0, y: 0 }
-  const grab = Core.grabOf(s.scene, part, at)
-  return Core.reach(Engine.specFor(live.diagram, { drag: live.options.drag }, grab)(s.model, s.scene, part)).length > 0
+  const known = live.moves.get(s.scene) ?? new Map<string, boolean>()
+  live.moves.set(s.scene, known)
+  const was = known.get(part)
+  if (was !== undefined) return was
+  const moves = pressed(live, s, part, Core.grabIn(s.scene, part, CENTRE) ?? { x: 0, y: 0 }) !== undefined
+  known.set(part, moves)
+  return moves
 }
 
 /** A drag frame: a change of state plays from the scene on screen, the part held at the pointer throughout. */
@@ -287,7 +306,8 @@ const begin = <M, E>(live: Live<M, E>, h: Held<M>, s: State<M>) =>
     const scope = yield* Scope.make()
     h.scope = scope
     const options = { drag: live.options.drag, draw: { look: s.look, width: s.width } }
-    const session = yield* Engine.start(live.diagram, s.model, s.scene, part.value, h.from, options).pipe(
+    const built = h.start === s.scene ? h.spec : undefined
+    const session = yield* Engine.start(live.diagram, s.model, s.scene, part.value, h.from, options, built).pipe(
       Scope.provide(scope),
       Effect.provideContext(live.services)
     )
@@ -324,13 +344,15 @@ const key = <M, E>(live: Live<M, E>, input: Extract<Input, { readonly _tag: "Key
     if (input.key === "Space" || input.key === "Enter") {
       if (h !== undefined) return yield* end(live, h, "drop")
       const part = s.selection[0]
-      const at = part === undefined ? undefined : Core.grabIn(s.scene, part, { u: 0.5, v: 0.5, end: undefined })
-      if (part === undefined || at === undefined || !movable(live, s, part)) return
+      const at = part === undefined ? undefined : Core.grabIn(s.scene, part, CENTRE)
+      const spec = part === undefined || at === undefined ? undefined : pressed(live, s, part, at)
+      if (part === undefined || at === undefined || spec === undefined) return
       const held: Held<M> = {
         part,
         pointer: -1,
         from: at,
         start: s.scene,
+        spec,
         session: undefined,
         scope: undefined,
         frame: undefined
@@ -343,18 +365,17 @@ const key = <M, E>(live: Live<M, E>, input: Extract<Input, { readonly _tag: "Key
       if (to !== undefined) yield* show(live, h, yield* h.session.move(to))
       return
     }
-    // With nothing held, the keys walk the parts that move, in order, and stop at an end.
-    const list = partsOf(s.scene).filter((p) => movable(live, s, p))
-    const at = list.indexOf(s.selection[0] ?? "")
-    const back = input.key === "ArrowUp" || input.key === "ArrowLeft"
-    const i = input.key === "Home"
-      ? 0
-      : input.key === "End"
-      ? list.length - 1
-      : at < 0
-      ? (back ? list.length - 1 : 0)
-      : at + (back ? -1 : 1)
-    const next = list[Math.max(0, Math.min(list.length - 1, i))]
+    // With nothing held, the keys walk the parts that move, in order, and stop at an end. A part is tested when the
+    // walk reaches it: from the selection on, or from an end (Home, End, or a selection that does not move).
+    const parts = partsOf(s.scene)
+    const selected = s.selection[0]
+    const from = selected === undefined ? -1 : parts.indexOf(selected)
+    const back = input.key === "ArrowUp" || input.key === "ArrowLeft" || input.key === "End"
+    const on = selected !== undefined && from >= 0 && input.key !== "Home" && input.key !== "End" &&
+      movable(live, s, selected)
+    let i = on ? from + (back ? -1 : 1) : back ? parts.length - 1 : 0
+    for (let p = parts[i]; p !== undefined && !movable(live, s, p); p = parts[i]) i += back ? -1 : 1
+    const next = parts[i]
     if (next !== undefined && next !== s.selection[0]) yield* update(live, (x) => ({ ...x, selection: [next] }))
   })
 
@@ -375,14 +396,16 @@ const handle = <M, E>(live: Live<M, E>, input: Input) =>
     const mine = h !== undefined && h.pointer === input.pointer
     switch (input._tag) {
       case "Down": {
-        const part = h === undefined ? Scene.hit(s.scene, input.at)?.part : undefined
         if (h !== undefined) return
-        if (part === undefined || !movable(live, s, part)) return yield* update(live, (x) => ({ ...x, selection: [] }))
+        const part = Scene.hit(s.scene, input.at)?.part
+        const spec = part === undefined ? undefined : pressed(live, s, part, input.at)
+        if (part === undefined || spec === undefined) return yield* update(live, (x) => ({ ...x, selection: [] }))
         live.held = {
           part,
           pointer: input.pointer,
           from: input.at,
           start: s.scene,
+          spec,
           session: undefined,
           scope: undefined,
           frame: undefined
@@ -443,6 +466,7 @@ export const make = <M, E>(
       log,
       held: undefined,
       sizes: {},
+      moves: new WeakMap(),
       pending: 0,
       play: undefined,
       busy: false

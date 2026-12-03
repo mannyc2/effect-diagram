@@ -387,6 +387,18 @@ const valueNode = (cx: Context): Core.VaryNode | undefined => {
   }
 }
 
+const drawnBoxes = /*#__PURE__*/ new WeakMap<Scene.Scene, ReadonlyMap<string, Box>>()
+
+/** Each part's main mark box, one pass per scene: the board's walk of the keys and each drag on it share it. */
+const boxesOf = (scene: Scene.Scene): ReadonlyMap<string, Box> => {
+  const known = drawnBoxes.get(scene)
+  if (known !== undefined) return known
+  const boxes = new Map<string, Box>()
+  for (const [p, m] of Core.mainMarks(scene)) boxes.set(p, Scenes.bounds([m]))
+  drawnBoxes.set(scene, boxes)
+  return boxes
+}
+
 const contextOf = (
   catalog: Part.Catalog,
   model: unknown,
@@ -412,9 +424,7 @@ const contextOf = (
   const own = coll(part.collection)
   const i = own?.index.get(part.id)
   if (own === undefined || i === undefined) return undefined
-  // One pass over the scene: each part's main mark box.
-  const boxes = new Map<string, Box>()
-  for (const [p, m] of Core.mainMarks(scene)) boxes.set(p, Scenes.bounds([m]))
+  const boxes = boxesOf(scene)
   const e = own.elements[i]
   const element: Rec = Keys.isRec(e) ? e : {}
   const parentRef = catalog.refs.find((r) => r.from === part.collection && r.parent && r.at.length === 1)?.at[0]

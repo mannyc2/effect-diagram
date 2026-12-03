@@ -309,6 +309,34 @@ describe("a board, driven by TestSession", () => {
       ])
     })))
 
+  // A key tests a part when the walk reaches it, once a drawing: a press builds the drags it passes, not every part's.
+  it.effect("asks for the drags of the parts a key walks over, not of every part", () =>
+    scoped(Effect.gen(function*() {
+      const ids = ["a", "b", "c", "d"]
+      const chain = {
+        title: "Chain",
+        nodes: ids.map((id) => ({ id, label: id.toUpperCase() })),
+        edges: ids.slice(1).map((to, i) => ({ from: ids[i]!, to }))
+      } as FlowModel
+      const asked: Array<string> = []
+      const drag: Drag.Override<FlowModel> = (g, _, part) => {
+        asked.push(`${part.collection}/${part.id}`)
+        return g.all
+      }
+      const s = yield* TestSession.make(Flowchart)(chain, { animate: false, drag })
+      const press = (key: "ArrowUp" | "Home" | "End") =>
+        Effect.gen(function*() {
+          asked.length = 0
+          yield* s.key(key)
+          return [(yield* s.state).selection[0], [...asked]]
+        })
+      // A node of a layered chain has no move, so Home passes the nodes to the first line; End knows the last.
+      expect(yield* press("ArrowUp")).toEqual(["edges/c->d", ["edges/c->d"]])
+      expect(yield* press("ArrowUp")).toEqual(["edges/b->c", ["edges/b->c"]])
+      expect(yield* press("Home")).toEqual(["edges/a->b", ["nodes/a", "nodes/b", "nodes/c", "nodes/d", "edges/a->b"]])
+      expect(yield* press("End")).toEqual(["edges/c->d", []])
+    })))
+
   // Feature 47 (today's Drag:144): with a part held, an arrow goes to the next target its way, or nudges 8 px (40).
   it.effect("picks up with Space, goes to the next target in an arrow's direction, and drops with Enter", () =>
     scoped(Effect.gen(function*() {

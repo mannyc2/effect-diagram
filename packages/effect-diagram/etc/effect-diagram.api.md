@@ -588,7 +588,6 @@ const anchor: (mark: Mark, toward: Point | "top" | "right" | "bottom" | "left") 
 
 // @public
 interface Answer {
-    // (undocumented)
     readonly ok: boolean;
     readonly problems: ReadonlyArray<Problem_2.Problem>;
     readonly version: number;
@@ -11265,7 +11264,7 @@ const make_8: <M, E>(diagram: Diagram_2.Diagram<M, E>) => (model: M, options?: B
 // @public
 const make_9: <M, E>(diagram: Diagram_2.Diagram<M, E>) => (session: TestSession_2<M>, options?: {
     readonly name?: string | undefined;
-}) => Effect.Effect<TestAgent_2, never, Scope.Scope | Agent_2.Refs | Rpc.ToHandler<Agent_2.Verbs>>;
+}) => Effect.Effect<TestAgent, never, Scope.Scope | Agent_2.Refs | Rpc.ToHandler<Agent_2.Verbs>>;
 
 // @public
 const manual: Engine;
@@ -32548,16 +32547,8 @@ const Test: Schema.Union<readonly [Schema.Struct<{
     readonly to: Schema.optionalKey<Schema.Finite>;
 }>]>;
 
-declare namespace TestAgent {
-    export {
-        Answer,
-        TestAgent_2 as TestAgent,
-        make_9 as make
-    }
-}
-
 // @public
-interface TestAgent_2 {
+interface TestAgent {
     readonly look: Effect.Effect<{
         readonly ref: string;
         readonly version: number;
@@ -32569,7 +32560,6 @@ interface TestAgent_2 {
 declare namespace testing {
     export {
         TestSession,
-        TestAgent,
         fixedText,
         arbitrary,
         LawOptions,
@@ -32587,6 +32577,14 @@ declare namespace testing {
         laws,
         corpus,
         dragFeel
+    }
+}
+
+declare namespace testing_agent {
+    export {
+        Answer,
+        TestAgent,
+        make_9 as make
     }
 }
 

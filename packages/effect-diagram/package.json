@@ -820,6 +820,11 @@
       "types": "./dist/testing/index.d.ts",
       "default": "./dist/testing/index.js"
     },
+    "./testing/agent": {
+      "@effect-diagram/source": "./src/testing/agent.ts",
+      "types": "./dist/testing/agent.d.ts",
+      "default": "./dist/testing/agent.js"
+    },
     "./internal/*": null
   },
   "bin": {

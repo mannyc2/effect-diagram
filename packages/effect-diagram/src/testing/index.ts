@@ -13,8 +13,9 @@
  *   draws. Fidelity per type is a budget (j1: the four designs hold 30-42 of 55 hard-type examples).
  * - `dragFeel`: the feel laws of the type's drags (U-drag-algebra), by a drag fuzzer with no browser.
  *
- * `TestSession` drives the headless `Board` as a hand drives a view, with time on the TestClock; `TestAgent` is the
- * agent verbs in memory, connected to a TestSession's board.
+ * `TestSession` drives the headless `Board` as a hand drives a view, with time on the TestClock. `TestAgent`, the
+ * agent verbs on a TestSession, is its own entry (`effect-diagram/testing/agent`), so only the tests that use it load
+ * the verbs.
  *
  * Step 2 builds the first three, `arbitrary` and the fixed measure, step 6 `corpus` and the line form's round
  * trip in `laws`, and step 5 `fitSound`, with every law drawing through `Diagram.draw`; `layoutHonest` comes with
@@ -54,12 +55,6 @@ import * as Feel from "./drag.ts"
 
 /** The headless `Board` driven with no Effect UI, on the TestClock: presses, drags, keys, resizes and frames. */
 export * as TestSession from "./session.ts"
-
-/**
- * The agent verbs in memory (RpcTest), reading and proposing to a TestSession's board as `agent:<name>`.
- * @stability unstable
- */
-export * as TestAgent from "./agent.ts"
 
 const fixedMeasure = (advance: number): Text.Measure => (run) => {
   const em = (advance * run.font.size) / 16

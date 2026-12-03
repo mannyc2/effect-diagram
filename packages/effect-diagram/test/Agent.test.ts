@@ -5,6 +5,7 @@ import * as Diagram from "effect-diagram/Diagram"
 import * as Png from "effect-diagram/Png"
 import * as Problem from "effect-diagram/Problem"
 import * as Testing from "effect-diagram/testing"
+import * as TestAgent from "effect-diagram/testing/agent"
 import * as Text from "effect-diagram/Text"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import { mermaid as flowchart } from "effect-diagram/types/flowchart/mermaid"
@@ -180,6 +181,18 @@ layer(Agent.handlers.pipe(Layer.provideMerge(boards)))("Agent moves, and TestAge
       const flow = "flowchart\na \"Start\"\nb \"Mid\"\nc \"Other\"\nd \"End\"\na -> b\na -> c\nb -> d\nc -> d"
       const across = yield* verbs.moves({ diagram: flow, part: "b" })
       expect(across.choices.map((c) => [c.label, c.patch[0]?.path])).toEqual([["Move Mid after Other", "/layout"]])
+      // A line moves by its ends: pressed at each, each end's states named by it.
+      const line = "flowchart\na \"Start\"\nb \"Mid\"\nc \"End\"\na -> b\nb -> c"
+      const ends = (yield* verbs.moves({ diagram: line, part: "/edges/a->b" })).choices
+      expect(ends.map((c) => [c.key, c.label]).sort()).toEqual([
+        ["end:from:nodes/b", "Connect a->b from Mid"],
+        ["end:from:nodes/c", "Connect a->b from End"],
+        ["end:to:nodes/a", "Connect a->b to Start"],
+        ["end:to:nodes/c", "Connect a->b to End"]
+      ])
+      expect(ends.find((c) => c.key === "end:to:nodes/c")?.patch).toEqual([
+        { op: "replace", path: "/edges/a->b/to", value: "c" }
+      ])
       expect((yield* verbs.moves({ diagram, part: "zz" })).problems).toEqual([
         expect.objectContaining({ code: "dangling-ref", message: "no part here is zz" })
       ])
@@ -191,7 +204,7 @@ layer(Agent.handlers.pipe(Layer.provideMerge(boards)))("Agent moves, and TestAge
         animate: false,
         accept: (change) => Effect.succeed(change.by !== "agent:planner")
       })
-      const agent = yield* Testing.TestAgent.make(Kanban)(session, { name: "planner" })
+      const agent = yield* TestAgent.make(Kanban)(session, { name: "planner" })
       const { ref, version } = yield* agent.look
       const { choices } = yield* agent.verbs.moves({ diagram: { ref }, part: "/cards/docs" })
       expect(choices).toEqual([DOCS])
@@ -208,7 +221,7 @@ layer(Agent.handlers.pipe(Layer.provideMerge(boards)))("Agent moves, and TestAge
   it.effect("a page that takes the agent's move lands it, and the agent reads the new board", () =>
     Effect.gen(function*() {
       const session = yield* Testing.TestSession.make(Kanban)(example, { animate: false })
-      const agent = yield* Testing.TestAgent.make(Kanban)(session)
+      const agent = yield* TestAgent.make(Kanban)(session)
       const { ref } = yield* agent.look
       const [move] = (yield* agent.verbs.moves({ diagram: { ref }, part: "docs" })).choices
       expect(yield* agent.propose(move?.patch ?? [])).toEqual({ ok: true, version: 1, problems: [] })

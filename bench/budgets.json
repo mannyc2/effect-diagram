@@ -718,13 +718,20 @@
     "file": "src/Track.ts"
    },
    "./testing": {
-    "budget": 59500,
+    "budget": 31400,
     "kind": "measured",
-    "measured": 59478,
+    "measured": 31374,
     "from": "the test kits at 2bb533c8: 31,374 by bytes.ts (28,178 at 444a9055 before them), raised to it rounded up to 100 B (FRICTION.md, 2026-12-02; the entry is outside the gate, bytes.outside); was s0-core 24,799, s3-gantt 24,822, s2-sequence 24,893, s4-charts-morph 24,194, s1-board-drag 10,326 (at 89f5479e) plus 10%",
     "headroom": 0,
-    "file": "src/testing/index.ts",
-    "raised": "FRICTION.md, 2026-12-03: bytes ./testing, 31,400 -> 59,500 (step 11: TestAgent in the barrel brings Agent's verbs and all they draw with; 59,478 by bench/lib/bytes.ts `build`, the gate's own, on the merged lane, rounded up to 100 B; the entry is outside the gate, bytes.outside)"
+    "file": "src/testing/index.ts"
+   },
+   "./testing/agent": {
+    "budget": 5800,
+    "kind": "measured",
+    "measured": 5201,
+    "from": "step 11, bun bench/gates/bytes.ts: TestAgent, the verbs' Schemas and Refs (the handlers come from the test's context), Effect outside, 5,201 B; the row is the measurement plus 10%, rounded up to 100 B",
+    "headroom": 0.1,
+    "file": "src/testing/agent.ts"
    },
    "./types/agentflow": {
     "file": "src/types/agentflow/index.ts",
@@ -2312,7 +2319,7 @@
    },
    "11 Png, Agent, Cli": {
     "budget": 1450,
-    "kind": "estimated; plus TestAgent's own row, 70 (its first measurement, 59 code lines: testing/agent.ts 58, its export 1, plus 10%, rounded up to 10; FRICTION.md, 2026-12-03: lines, step 11 Png, Agent, Cli, 1,380 -> 1,450)"
+    "kind": "estimated; plus TestAgent's own row, 70 (its first measurement, 58 code lines in testing/agent.ts, its entry in package.json, plus 10%, rounded up to 10; FRICTION.md, 2026-12-03: lines, step 11 Png, Agent, Cli, 1,380 -> 1,450)"
    },
    "12 UI": {
     "budget": 930,

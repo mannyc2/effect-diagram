@@ -2,7 +2,8 @@
  * `TestAgent`: the agent verbs in memory (RpcTest), connected to a TestSession's board, for flows such as "the agent
  * proposes a move, the page refuses it". The agent reads the board's diagram as a ref any verb takes, and proposes a
  * patch as `agent:<name>` against the version it read: the patch lands through the page's `accept` like any edit,
- * and the answer says what the page did with it.
+ * and the answer says what the page did with it. Its own entry, `effect-diagram/testing/agent`: the testing barrel
+ * does not load the verbs.
  *
  * @stability unstable
  * @since 1.0.0
@@ -22,6 +23,7 @@ import type { TestSession } from "./session.ts"
 
 /** What the page did with a proposal. */
 export interface Answer {
+  /** Whether the page took it. */
   readonly ok: boolean
   /** The board's version after it: the new one, or the one it stays at. */
   readonly version: number

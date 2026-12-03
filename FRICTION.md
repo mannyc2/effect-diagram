@@ -46,8 +46,8 @@ follow-ups); ab architecture's first call (the lead's run after merging lane fol
 a line` (step 10); bytes the board page, `.`, `./Board`, `./Drag`, `./types/flowchart/mermaid`,
 `./types/swimlane/mermaid` and the eventmodeling page (step 10 merged with rewrite); bytes `.`, the board page and the
 kanban page, draw only (step 10, the conditional paint yield); ab for eight pairs of small types (step 10 merged,
-the lead's run); bytes `./GraphView` (a new row) and lines step 11 for TestAgent and the package, and bytes
-`./types/requirement/model` and `./testing` (step 11 merged with rewrite).
+the lead's run); bytes `./GraphView` and `./testing/agent` (new rows), lines step 11 for TestAgent and the package,
+and bytes `./types/requirement/model` (step 11 merged with rewrite).
 
 ## 2026-12-02: effect-diagram-ui → effect-diagram/ui, the views join the package
 
@@ -2825,10 +2825,10 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
 ## 2026-12-03: lines, step 11 Png, Agent, Cli, 1,380 -> 1,450, and the package, 40,770 -> 40,840
 
 - Step and commit: 11, lane/11-png-agent-cli after the merge of rewrite 4bc28172
-- Measurement: TestAgent's first measurement, 59 code lines (testing/agent.ts 58, its export in testing/index.ts 1,
-  by bench/lib/loc.ts `countText`); plus 10%, rounded up to 10, is 70, on top of step 11's row (U-recommended,
-  PLAN.md's test kits note). The package is the sum of the step rows.
-- Where it stands: `bun bench/gates/lines.ts`, step 11 +1,257 of 1,450; 1,198 of them step 11's own (Png, Agent with
+- Measurement: TestAgent's first measurement, 58 code lines in testing/agent.ts (its entry is package.json's), by
+  bench/lib/loc.ts `countText`; plus 10%, rounded up to 10, is 70, on top of step 11's row (U-recommended, PLAN.md's
+  test kits note). The package is the sum of the step rows.
+- Where it stands: `bun bench/gates/lines.ts`, step 11 +1,265 of 1,450; 1,207 of them step 11's own (Png, Agent with
   `moves`, Cli, FontFiles, GraphView, the bins), of the estimated 1,380.
 - Win it back: step 11's estimated row falls to its measurement plus 10% when the step closes.
 
@@ -2850,7 +2850,8 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
 - Why: as the other verbs' Schemas (the entry "Agent, the Schemas are the Structs"): the CLI reads its flags from the
   Struct's fields, and a choice is `Pick<Drag.Choice, "key" | "label" | "patch">` as a Struct. `moves` keeps its
   declared requirements, and joins `Verbs`, `Tools`, `toolkit` and the MCP registrations (served when asked:
-  `mcp --verbs ...,moves`).
+  `mcp --verbs ...,moves`). A line (a part whose collection has ends) is pressed at each end, as the board grabs it
+  there, and the answer is both ends' states, whose keys and labels name the end (the lead's call).
 - Diff (research/synthesis/api/Agent.ts):
   ```diff
   -export interface MovesParams {
@@ -2881,23 +2882,24 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
 - API.md: the lead regenerates it after applying the diff (`python3 -I research/tools/api_md.py research/synthesis
   plan/API.md`).
 
-## 2026-12-03: testing.TestAgent, the agent verbs in memory on a TestSession (an addition)
+## 2026-12-03: testing/agent, TestAgent: the agent verbs in memory on a TestSession (an addition)
 
 - Step and commit: 11, lane/11-png-agent-cli after the merge of rewrite 4bc28172
 - Why: PLAN.md's test kits note (U-recommended): "TestAgent (step 11): an in-memory client for the agent verbs,
   connected to a TestSession, for flows such as 'the agent proposes a move, the page refuses it'". The verbs are an
   RpcTest client served by the handlers in context, sharing their Refs, so `look` puts the board's model where every
   verb reads it; `propose` sends a patch through `Board.edit` as `agent:<name>`, against the version last looked at,
-  so the page's `accept` and the board's own checks answer it.
-- Diff (research/synthesis/api/testing/index.ts, and a new research/synthesis/api/testing/agent.ts):
-  ```diff
-  +/**
-  + * The agent verbs in memory (RpcTest), reading and proposing to a TestSession's board as `agent:<name>`.
-  + * @stability unstable
-  + */
-  +export * as TestAgent from "./agent.ts"
-  ```
+  so the page's `accept` and the board's own checks answer it. It is its own entry, `effect-diagram/testing/agent`
+  (the lead's call): in the testing barrel it would load the verbs into every test that imports the barrel, step 12's
+  `ui/testing` among them. The entry's bytes row is 5,800, from its first measurement, 5,201 B (the verbs' Schemas and
+  Refs; the handlers come from the test's context), plus 10%, rounded up to 100 B.
+- Diff: package.json gains the entry `./testing/agent` (source src/testing/agent.ts); research/synthesis/api/testing/
+  index.ts is unchanged; a new module research/synthesis/api/testing/agent.ts at that entry:
   ```ts
+  /**
+   * `TestAgent`: the agent verbs in memory (RpcTest), connected to a TestSession's board.
+   * @stability unstable
+   */
   import type * as Effect from "effect/Effect"
   import type * as Rpc from "effect/rpc/Rpc"
   import type * as RpcClient from "effect/rpc/RpcClient"
@@ -2910,6 +2912,7 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
 
   /** What the page did with a proposal. */
   export interface Answer {
+    /** Whether the page took it. */
     readonly ok: boolean
     /** The board's version after it: the new one, or the one it stays at. */
     readonly version: number
@@ -2928,17 +2931,5 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
     options?: { readonly name?: string | undefined }
   ) => Effect.Effect<TestAgent, never, Scope.Scope | Agent.Refs | Rpc.ToHandler<Agent.Verbs>>
   ```
-- API.md: as above.
-
-## 2026-12-03: bytes ./testing, 31,400 -> 59,500
-
-- Step and commit: 11, lane/11-png-agent-cli after the merge of rewrite 4bc28172
-- Measurement: 59,478 B gzip by bench/lib/bytes.ts `build` (the gate's own, Effect outside) on src/testing/index.ts,
-  rounded up to 100 B. The entry is outside the gate (bytes.outside: no page that ships loads it); the row keeps its
-  measurement, as the test kits' raise did.
-- Cause: `TestAgent` in the barrel brings Agent's verbs and all they read and draw with (the line form, Mermaid,
-  Png.write, the drag engine for `moves`), 28,104 B over the test kits' 31,374.
-- Smaller changes tried: none on the lane. TestAgent as its own subpath (`effect-diagram/testing/agent`) would keep
-  the barrel at 31,374, at the cost of one more package entry; the lead's call (the barrel follows TestSession's
-  placement).
-- Win it back: the subpath above, if the lead prefers it.
+- API.md: the lead regenerates it after applying the diff (`python3 -I research/tools/api_md.py research/synthesis
+  plan/API.md`).

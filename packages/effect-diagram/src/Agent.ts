@@ -43,6 +43,7 @@ import * as Schema from "effect/Schema"
 import type * as Stdio from "effect/Stdio"
 import * as Diagram from "./Diagram.ts"
 import * as Core from "./internal/drag.ts"
+import * as Gen from "./internal/dragGen.ts"
 import * as Engine from "./internal/dragStart.ts"
 import { hash } from "./internal/hash.ts"
 import * as Keys from "./internal/keys.ts"
@@ -534,8 +535,9 @@ export const diff = (params: DiffParams): Effect.Effect<DiffResult, never, Requi
     return "png" in out ? { ...result, png: out.png } : { ...result, problems: [...result.problems, out.problem] }
   })
 
-/** A press at the part's centre, as the board tests whether a part moves. */
+/** A press at a part's centre, as the board tests whether a part moves. */
 const CENTRE = { u: 0.5, v: 0.5, end: undefined }
+const ENDS = [{ u: 0, v: 0, end: "from" }, { u: 0, v: 0, end: "to" }] as const
 
 export const moves = (params: MovesParams): Effect.Effect<MovesResult, never, Refs | Text.TextMetrics> =>
   Effect.gen(function*() {
@@ -551,9 +553,17 @@ export const moves = (params: MovesParams): Effect.Effect<MovesResult, never, Re
     if (key === undefined || !keys.includes(key)) {
       return { problems: [...found, said("dangling-ref", `no part here is ${params.part}`)], choices: [] }
     }
-    // The engine's own spec for a press (the type's drags over the generated ones), and the states it reaches.
-    const reached = Core.reach(Engine.specFor(r.diagram, undefined, CENTRE)(model, scene, key))
-    return { problems: found, choices: reached.map(({ key, label, patch }) => ({ key, label, patch })) }
+    // A line is pressed at each end, as the board grabs it there (each end's states name it: `end:from:nodes/b`);
+    // any other part at its centre. The engine's spec for each press (the type's drags over the generated ones).
+    const ref = Option.getOrElse(Part.fromKey(key), () => ({ collection: "", id: key }))
+    const choices = new Map<string, MovesResult["choices"][number]>()
+    for (const press of Gen.hasEnds(r.diagram.catalog, ref.collection) ? ENDS : [CENTRE]) {
+      const grab = Engine.grabAt(r.diagram, scene, ref, Core.grabIn(scene, key, press) ?? { x: 0, y: 0 })
+      for (const c of Core.reach(Engine.specFor(r.diagram, undefined, grab)(model, scene, key))) {
+        if (!choices.has(c.key)) choices.set(c.key, { key: c.key, label: c.label, patch: c.patch })
+      }
+    }
+    return { problems: found, choices: [...choices.values()] }
   })
 
 /**

@@ -2000,18 +2000,21 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
 - package.json: `@effect/platform-bun` ~4.2.0 and `@resvg/resvg-wasm` ^2.6.2 are optional peer dependencies (the
   bins need them; a page or a library user does not), and root devDependencies for the tests.
 - Agent, moves: the part is an id-pointer (Part.fromPointer, either form), a part key, or a bare id matched against
-  the drawn scene's parts; none is `dangling-ref`. The drag is a press at the part's centre, as the board tests
-  whether a part moves: the engine's spec (internal/dragStart.ts `specFor`, the type's drags over the generated ones,
-  no page drags) on the salvaged model and its scene, and its states by `Core.reach`, each as its key, label and
-  patch (the start, where a drop changes nothing, is not among them). MCP serves `moves` when asked (`--verbs`).
+  the drawn scene's parts; none is `dangling-ref`. A line (a part whose collection has ends) is pressed at each end,
+  as the board grabs it there (`Engine.grabAt` at the end's point), and the answer is both ends' states, whose keys and
+  labels name the end (`end:from:nodes/b`, "Connect a->b from Mid"); any other part is pressed at its centre, as the
+  board tests whether a part moves. Each press is the engine's spec (internal/dragStart.ts `specFor`, the type's drags
+  over the generated ones, no page drags) on the salvaged model and its scene, and its states by `Core.reach`, each as
+  its key, label and patch (the start, where a drop changes nothing, is not among them); a state reached from both
+  ends is listed once. MCP serves `moves` when asked (`--verbs`).
 - Cli: a field the Schema requires is a flag the command requires (`moves --part`); the others stay optional.
 - testing.TestAgent (U-recommended): `verbs` is an RpcTest client made in the caller's scope and served by the
   handlers in context, so it shares their Refs; `look` puts the board's model there (encoded by the diagram's
   Schema) and answers its ref and version; `propose` sends a patch through `Board.edit` as `agent:<name>` (`test` by
   default) against the version last looked at, settles the session, and answers `ok`, the board's version and the
-  problems (a page's refusal is the board's own `wrong-value`, "the page refused the change"). It sits in
-  `effect-diagram/testing` beside TestSession, so that entry now loads Agent, effect/rpc and effect/ai; `./testing`
-  is outside the bytes gate.
+  problems (a page's refusal is the board's own `wrong-value`, "the page refused the change"). It is its own entry,
+  `effect-diagram/testing/agent` (the lead's call), so the testing barrel does not load the verbs; the entry weighs
+  5,201 B (the verbs' Schemas and Refs; the handlers come from the test's context).
 - Diagram.Types and Diagram.types are defined in internal/served.ts and re-exported: Bun keeps an external import a
   module makes in every bundle that includes the module, so Diagram's own imports of Context and Layer cost every
   drawing page (FRICTION.md, bytes ./types/requirement/model).

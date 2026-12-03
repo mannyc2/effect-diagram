@@ -856,15 +856,14 @@
   "scripts": {
     "prepack": "bun ../../bench/build.ts effect-diagram"
   },
+  "dependencies": {
+    "@effect/platform-bun": "~4.2.0"
+  },
   "peerDependencies": {
-    "@effect/platform-bun": "~4.2.0",
     "@resvg/resvg-wasm": "^2.6.2",
     "effect": "~4.2.0"
   },
   "peerDependenciesMeta": {
-    "@effect/platform-bun": {
-      "optional": true
-    },
     "@resvg/resvg-wasm": {
       "optional": true
     }

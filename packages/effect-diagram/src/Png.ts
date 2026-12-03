@@ -3,9 +3,10 @@
  * look at what it drew), the browser's canvas in pages. Fonts are embedded before rasterizing: `write` writes the SVG
  * with every font inlined through `Text.Fonts`, on the look's canvas colour.
  *
- * `layerWasm` is resvg compiled to WASM (`@resvg/resvg-wasm`, an optional peer dependency the bins install). On the
- * first PNG, once per layer, it reads the WASM file and the default face as TrueType (resvg reads no WOFF2) through
- * `FileSystem` and `Path`, which the bins' platform layer provides; a host without them fails only its PNGs. It
+ * `layerWasm` is resvg compiled to WASM (`@resvg/resvg-wasm`, an optional peer dependency: without it a PNG fails
+ * with a `PngError` that names the package to install). On the first PNG, once per layer, it reads the WASM file and
+ * the default face as TrueType (resvg reads no WOFF2) through `FileSystem` and `Path`, which the bins' platform layer
+ * provides; a host without them fails only its PNGs. It
  * resolves the drawing's CSS custom properties, which resvg does not read, sets faces the SVG embeds as TrueType or
  * OpenType, and keeps a PNG's longer side within 8,000 px, the most a vision model takes.
  *
@@ -75,6 +76,14 @@ const embedded = (svg: string): Array<Uint8Array> =>
 
 const failed = (cause: unknown) => new PngError({ reason: cause instanceof Error ? cause.message : String(cause) })
 
+/** resvg is an optional peer dependency: a host without it is told which package to install. */
+const missing = (cause: unknown) =>
+  new PngError({
+    reason: `PNGs need @resvg/resvg-wasm, an optional peer dependency that did not load (${
+      failed(cause).reason
+    }): install it beside effect-diagram, as \`bun add @resvg/resvg-wasm\``
+  })
+
 /**
  * resvg in WASM, with the default face: the module, its WASM and the face's three weights are read on the first PNG,
  * once per layer, so a command that draws none never loads them, and a host without them fails only its PNGs.
@@ -87,8 +96,9 @@ export const layerWasm: Layer.Layer<Rasterizer, PngError, FileSystem.FileSystem 
       const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
       const read = (url: URL) => Effect.mapError(Effect.flatMap(path.fromFileUrl(url), fs.readFile), failed)
       const loaded = yield* Effect.cached(Effect.gen(function*() {
-        const resvg = yield* Effect.tryPromise({ try: () => import("@resvg/resvg-wasm"), catch: failed })
-        const wasm = yield* read(new URL(import.meta.resolve("@resvg/resvg-wasm/index_bg.wasm")))
+        const resvg = yield* Effect.tryPromise({ try: () => import("@resvg/resvg-wasm"), catch: missing })
+        const where = (spec: string) => Effect.try({ try: () => new URL(import.meta.resolve(spec)), catch: missing })
+        const wasm = yield* Effect.flatMap(where("@resvg/resvg-wasm/index_bg.wasm"), read)
         // One WASM instance per process: a second layer finds it loaded.
         const again = (e: unknown) => (String(e).includes("Already initialized") ? undefined : Promise.reject(e))
         yield* Effect.tryPromise({ try: () => resvg.initWasm(wasm).catch(again), catch: failed })

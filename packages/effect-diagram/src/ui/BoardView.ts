@@ -28,6 +28,7 @@ import { Html, HtmlSubscription, Markdown, MarkdownParser } from "effect/ui/html
 import type * as Board from "../Board.ts"
 import * as Diagram from "../Diagram.ts"
 import { pressedAt, viewOf } from "../internal/board.ts"
+import type { Viewed } from "../internal/board.ts"
 import { pathData, safeHref } from "../internal/scene.ts"
 import type * as Look from "../Look.ts"
 import * as Motion from "../Motion.ts"
@@ -410,6 +411,20 @@ const tied = (scene: Scene.Scene, part: string) => {
   return got
 }
 
+/** Every form of a board given no width, drawn once per look and model with the board's text metrics. */
+type Forms = ReadonlyArray<{ readonly from: number; readonly scene: Scene.Scene }>
+const drawings = /*#__PURE__*/ new WeakMap<object, WeakMap<object, Forms>>()
+const formsOf = (v: Viewed) =>
+  v.drawing((diagram, model, look, services) => {
+    const byModel = drawings.get(look) ?? new WeakMap<object, Forms>()
+    const key = typeof model === "object" && model !== null ? model : v
+    const all = Diagram.responsive(diagram)(model, { look, min: 320, max: 1440 })
+    const known = byModel.get(key) ??
+      Effect.runSync(Effect.provideContext(all, services)).map((d) => ({ from: d.from, scene: d.drawn.scene }))
+    drawings.set(look, byModel.set(key, known))
+    return known
+  })
+
 /** The build's timeline on a scene, holds between its parts, laid out once per scene and build. */
 const walks = /*#__PURE__*/ new WeakMap<Scene.Scene, Motion.Timeline>()
 const walkOf = (scene: Scene.Scene, build: Build): Motion.Timeline => {
@@ -652,7 +667,7 @@ const Live = /*#__PURE__*/ Html.component({
       )
     // Given no width and not yet measured, every form, switched by container queries, so nothing re-forms on load.
     const drawing = s.width === undefined && !walking
-      ? forms(h, v.forms(), o)
+      ? forms(h, formsOf(v), o)
       : [
         h.div.attrs({ class: "ed-plane", style: "position:relative" }).children(
           svgOf(h, scene, o).attr("data-zoom", zoom === true ? `${num(z.scale)} ${num(z.x)} ${num(z.y)}` : undefined),

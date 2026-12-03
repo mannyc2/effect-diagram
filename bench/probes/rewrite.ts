@@ -137,12 +137,16 @@ const toFlowchart = (graph: Graph): Any => ({
     })
 })
 
-/** A flowchart's board rendered on the server before it measures its room: Board.make, then BoardView's HTML. */
+/**
+ * A flowchart's board rendered on the server before it measures its room: Board.make, then BoardView's HTML, both
+ * measuring with the bundled tables, as server and browser must (step 12).
+ */
 const boardHtml = async (ctx: Context): Promise<(model: Any) => string> => {
-  needs(ctx, "./Board", "./types/flowchart", "./ui")
-  const { Effect } = await import(ctx.resolve("effect"))
+  needs(ctx, "./Board", "./types/flowchart", "./ui", "./Text")
+  const { Effect, Schema } = await import(ctx.resolve("effect"))
   const { Html, HtmlServer } = await import(ctx.resolve("effect/ui/html"))
   const Board = await import(ctx.entry("./Board"))
+  const Text = await import(ctx.entry("./Text"))
   const { Flowchart } = await import(ctx.entry("./types/flowchart"))
   const { BoardView } = await import(ctx.entry("./ui"))
   return (model) =>
@@ -150,14 +154,15 @@ const boardHtml = async (ctx: Context): Promise<(model: Any) => string> => {
       Effect.scoped(
         Effect.gen(function*() {
           const board = yield* Board.make(Flowchart)(model)
-          const Page = Html.component({ name: "Board" }).make({
+          // Effect UI serializes every instance's Model by its Schema: a page with none fails to render.
+          const Page = Html.component({ name: "Board", model: Schema.Null, message: Schema.Never }).make({
             init: () => null,
             update: ($: Any) => $.model,
             view: (h: Any) => BoardView(h, board)
           })
           return (yield* HtmlServer.renderToHtml(Page, {}, { budget: 0 })).html as string
         })
-      )
+      ).pipe(Effect.provideService(Text.TextMetrics, Text.metricsBuiltin))
     )
 }
 

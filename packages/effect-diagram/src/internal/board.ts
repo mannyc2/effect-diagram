@@ -560,14 +560,21 @@ export const pressedAt = (scene: Scene.Scene, at: Scene.Point): string | undefin
   return undefined
 }
 
-/** What a view reads that `Board` does not declare: the scene on screen, every form with no width, what moves. */
+/** What a view reads that `Board` does not declare: the scene on screen, the type and its model, what moves. */
 export interface Viewed {
   readonly state: () => State<unknown>
   readonly onScreen: () => Scene.Scene
   /** Every change of state and every frame. */
   readonly changes: Stream.Stream<unknown>
-  /** One drawing per form range, for a board given no width (memoized per model and look). */
-  readonly forms: () => ReadonlyArray<{ readonly from: number; readonly scene: Scene.Scene }>
+  /** Calls `f` with the board's type, model and look and the text metrics it measures with (every form, no width). */
+  readonly drawing: <A>(
+    f: <M, E>(
+      diagram: Diagram.Diagram<M, E>,
+      model: M,
+      look: Look.Look,
+      services: Context.Context<Text.TextMetrics>
+    ) => A
+  ) => A
   readonly moves: (part: string) => boolean
   /** Whether a press pins any part (`Options.pin`). */
   readonly pin: boolean
@@ -676,20 +683,11 @@ export const make = <M, E>(
     }
     const idle = () => live.pending === 0 && !live.busy && (live.held?.session?.idle() ?? true)
     const now = () => SubscriptionRef.getUnsafe(live.ref)
-    let forms: readonly [State<M>, ReadonlyArray<{ readonly from: number; readonly scene: Scene.Scene }>] | undefined
     viewed.set(board, {
       state: now,
       onScreen: () => live.onScreen,
       changes: Stream.merge(SubscriptionRef.changes(live.ref), Stream.fromPubSub(live.frames)),
-      forms: () => {
-        const s = now()
-        if (forms?.[0].model !== s.model || forms[0].look !== s.look) {
-          const all = Diagram.responsive(diagram)(s.model, { look: s.look, min: 320, max: 1440 })
-          const drawn = Effect.runSync(Effect.provideContext(all, services))
-          forms = [s, drawn.map(({ from, drawn }) => ({ from, scene: drawn.scene }))]
-        }
-        return forms[1]
-      },
+      drawing: (f) => f(diagram, now().model, now().look, services),
       moves: (part) => movable(live, now(), part),
       pin: options.pin === true,
       cost: () => ({ ...live.cost })

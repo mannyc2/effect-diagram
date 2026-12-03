@@ -55,7 +55,8 @@ interface Seg {
   readonly space: boolean
 }
 
-const BREAK_AFTER = /(?<=[-/–—_.:,;|])(?=\S)/
+/** Where a word may break: after a dash, a slash, an underscore, `:`, `,`, `;` or `|`; never at a full stop (`Britain.Some`). */
+const BREAK_AFTER = /(?<=[-/–—_:,;|])(?=\S)/
 const SLACK = 0.01
 
 /** Greedy lines at `max`; a segment wider than `max` is cut with a hyphen where it no longer fits. */

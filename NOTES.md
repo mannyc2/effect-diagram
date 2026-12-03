@@ -158,6 +158,13 @@ named that way; it is not the user's pick.
 - PLAN's step-2 target "heap steady ≤ 100 kB per 1000 diagrams" is measured once its workload can run: the probe's
   three heap workloads (diagrams, measures, drags) are built on Board sessions, so step 10's gate measures all three
   against BUDGETS `heap`. No model-only proxy row is added before then (the lead's choice).
+- `Diagram.draw`'s spans (the draw, measure, layout, paint and engine spans) capture no stack
+  (`captureStackTrace: false`): each span cost an `Error` a draw and pointed only into this library. The core speed
+  lane's scratch loop over the 18 built types' typeDraw: Errors 0.85% -> 0.18% of the path's samples.
+- The laws sample models without a `look` of their own: since the pipeline merges a model's look (step 5's note), an
+  arbitrary `Look.Override` draws nonsense metrics (an 0.2 px floor, hidden rules), which is not the type's fault.
+  Looks are tested by their own laws and tests. fitSound's floor reads the look merged with the model's own, at least
+  11 px.
 
 ## Step 3: Paint
 
@@ -217,6 +224,17 @@ named that way; it is not the user's pick.
   leaves 24 B bundled and only the bare import with Effect external, and so does a double-marked chain. The derived
   looks, `Look.Style`, `Look.Rule` and the look codecs are built in marked functions for it. `Part.Select` and
   `Problem.Span`/`Problem.Problem` are plain chains, so a page that does not use them drops them.
+- Scene.lint's contrast weighs opacity: what a label sits on is each filled shape under its centre, behind it in
+  paint order, laid over the last by its paint's opacity (and its colour's own alpha) from the canvas up, and the
+  label's own fill over that by its opacity, all in sRGB (`Color.over`); then the ratio. A band at 0.2 over the
+  canvas passes, a navy cover over that band fails, text at 0.3 fails.
+- The builtin text's break-after rule breaks a word after `-`, `/`, `–`, `—`, `_`, `:`, `,`, `;` and `|`, never at a
+  full stop: `Britain.Some` and `Format.read` stay whole (timeline-docs #3 at 390 audits clean).
+- Svg.write's cost: about a quarter of it is the FNV-1a hash of the whole text for the default id prefix, which is
+  latency-bound (one multiply a character, 1.25 ns); the rest is per mark. Each colour's class is found once a
+  drawing, attributes are written one by one (no object), markup is escaped only in a string that has some, and ids
+  are escaped by one loop with a table. The output is byte for byte what it was (the lane's scratch `wbench.ts` and
+  `svgdump.ts`).
 
 ## Step 4: Layout
 
@@ -320,6 +338,16 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   `Effect.provideService(Text.TextMetrics, Text.metricsBuiltin)`, rather than `Effect.provide(Text.layerBuiltin)`:
   the same tables without Layer's machinery, 3.2 KB less Effect on each such page (FRICTION.md). The page fixtures
   and the examples do so; new types' draw-only pages should too (the lead's choice).
+- `Pipeline.prepare` merges a model's own `look` (`Looks.merge(options.look ?? Look.standard, model.look)`), as
+  `Diagram.Context` says: flowchart's `classDef`, `class` and `style` lines draw (test/Flowchart.test.ts), and
+  treemap's own merge went.
+- `Fit.Form.needs`: a form may say before layout what it needs, a lower bound on its width and an upper bound on its
+  smallest text, measured through the attempt's own context (`Fit.Options.context`, which the pipeline gives). The
+  ladder passes an attempt by unlaid only when it could not be accepted: its width is known, neither it nor the next
+  attempt is turned, the need's width is over the room (by more than 0.5 px), and it is not the last rung of its
+  form, or it is but `room / need.width < minText / need.smallestText` (it could not scale within the floor). The
+  estimate goes in `fit.tried`. So a drawing is the same with the hook as without; mindmap's two-sided form uses it
+  (1,703 corpus drawings the same, 83 attempts passed by; test/Mindmap.test.ts).
 
 ## Step 6: Read
 
@@ -373,6 +401,12 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
 - `effectBundledFromMermaid` stays pending until a "from Mermaid" page fixture exists (step 7's types).
 - Grammar is at 2,291 of its 2,300 B row; the next change to internal/grammar.ts needs a cut or a FRICTION entry.
   `./Mermaid` and `./Data` rose through FRICTION.md (9,359 and 8,035 B).
+- Grammar: a pattern's leading ASCII word (before any slot or space) rules a line out before its expression runs,
+  case folded when the grammar ignores case (a head past ASCII is left to the expression). The compiled patterns are
+  kept per pattern and per (ignoreCase, semi). A line that opens no quote or brace skips the open count. Every
+  corpus text reads the same (299 reads, the lane's scratch `readdump.ts`).
+- Grammar is at 2,417 of its 2,500 B row and ./Mermaid at 9,511 of 9,600, raised through FRICTION.md for the
+  leading-word check (the core speed lane).
 
 ## Step 7: Flowchart
 

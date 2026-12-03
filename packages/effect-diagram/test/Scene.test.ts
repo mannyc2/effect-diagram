@@ -167,6 +167,17 @@ describe("Scene.lint", () => {
     expect(codes([rect("dark", 10, 10, { paint: { fill: "navy" } }), text("t", 20, 40)])).toEqual(["low-contrast"])
     expect(codes([rect("small", 10, 10, { width: 20, height: 20 })])).toEqual(["small-target"])
   })
+
+  it("weighs contrast by opacity: a shape's over the one below it, and the text's own", () => {
+    const codes = (marks: ReadonlyArray<Scene.Mark>) => Scene.lint(Scene.overlay(base, marks)).map((p) => p.code)
+    const band = (opacity?: number) => rect("band", 10, 10, { paint: { fill: "#1f4e99", opacity } })
+    expect(codes([band(), text("t", 20, 40)])).toEqual(["low-contrast"])
+    expect(codes([band(0.2), text("t", 20, 40)])).toEqual([])
+    expect(codes([band(0.2), rect("navy", 10, 10, { paint: { fill: "navy" } }), text("t", 20, 40)])).toEqual([
+      "low-contrast"
+    ])
+    expect(codes([text("faint", 20, 40, { paint: { fill: "text", opacity: 0.3 } })])).toEqual(["low-contrast"])
+  })
 })
 
 describe("Scene.schema", () => {

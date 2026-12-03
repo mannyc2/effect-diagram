@@ -1321,3 +1321,175 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   The lead's run: `bun bench/ab.ts --rounds 5 --only typeDraw --types wardley,cynefin,railroad,packet,info` at
   f84c1dc6 (the merge), load 6.7-12.1, early calls, first call, warm: wardley 1.897, 1.027, 2.013; cynefin 1.314,
   1.083, 1.887; railroad 2.572, 1.356, 3.122; packet 1.781, 1.042, 1.653; info 1.311, 0.887, 1.088.
+
+## 2026-12-02: Fit.Form.needs, Fit.Need and Fit.Options.context: a form may say what it needs before layout
+
+- Step and commit: 5, 6c64d8fb (the API report fc3e881e); mindmap's two-sided form uses it in 21654b6e (8d), with
+  internal/graph.ts's `prepare` exported for it in a8b8c3d3 (7, internal)
+- Why: the lead's B4. Mindmap's two-sided form knows its width before layout (the widest branch on each side, from
+  the sizes the kit measures), and at rooms under that width the ladder laid it out only to turn it down. A form may
+  now say what it needs; the ladder passes an attempt by unlaid only when the attempt could not have been accepted
+  (NOTES, step 5), so a drawing is the same with the hook as without: 1,703 corpus drawings the same and 83 attempts
+  passed by (the lane's scratch `fithook.ts`), test/Mindmap.test.ts at 390, 816 and 1440 px, test/Fit.test.ts.
+- Declaration diff:
+
+  ```diff
+   // Fit.ts
+  +import type * as Diagram from "./Diagram.ts"
+   export interface Form<in M> {
+     ...
+     readonly tight?: false | undefined
+  +  /**
+  +   * What the form needs, when the type can tell before laying it out (from the attempt's own context, so it can
+  +   * measure). An attempt that could then neither fit nor scale within the text floor is passed by unlaid, its
+  +   * estimate kept in `fit.tried`; the last form the author's direction holds is always laid out.
+  +   */
+  +  readonly needs?: ((model: M, context: Diagram.Context) => Need) | undefined
+   }
+  +
+  +/** What a form needs: at least `width`, and its smallest text at most `smallestText` (0 when it may draw none). */
+  +export interface Need {
+  +  readonly width: number
+  +  readonly smallestText: number
+  +}
+   export interface Options {
+     ...
+     readonly minText?: number | undefined
+  +  /** The drawing's context for an attempt's settings and room, which a form's `needs` is given. */
+  +  readonly context?: ((settings: Layout.Settings, width: number | undefined) => Diagram.Context) | undefined
+   }
+  ```
+
+- Kept small for step 10's Fit change: the check is one block before an attempt's draw in `run`, and nothing else in
+  the ladder moved. Eventmodeling, kanban and timeline lay out twice at 816 px for the same reason; their forms
+  could say what they need too (types' code, outside this lane).
+- API.md: not regenerated here (the lead's tool, research/tools/api_md.py).
+
+## 2026-12-02: bytes ./Fit, 2,100 -> 2,300
+
+- Step and commit: 5, 6c64d8fb
+- Measurement: 2,212 B gzip, by `bun bench/gates/bytes.ts`, against 2,099 at 205a441d (measured in a scratch copy
+  of 205a441d whose workspace packages link to themselves); rounded up to 100 B
+- Cause: `Form.needs`, the entry above: the check before each attempt's draw, 113 B.
+- Smaller changes tried: none; the rule is the least that keeps every drawing the same.
+- Win it back: if step 10's time slicing reworks `run`, the check can share its attempt bookkeeping.
+
+## 2026-12-02: bytes ./Svg, 3,100 -> 3,300
+
+- Step and commit: 3, 77bffc4b and 91913d5f
+- Measurement: 3,292 B gzip, by `bun bench/gates/bytes.ts`, against 3,099 at 205a441d; rounded up to 100 B
+- Cause: the lead's A for `Svg.write`, which the order family's profile put at 39% of typeDraw. Ids and class
+  names are escaped by one loop and a table of escapes where two expressions were; each colour's class is found once
+  a drawing; attributes are written one by one, not through an object; a string is escaped only when it has markup.
+  Writing the 18 built types' fixture scenes takes 0.77 of 53cfb11c's time (scratch `wab.ts`, 60 alternating rounds
+  each, twice), every drawing byte for byte the same (scratch `wbench.ts` against the saved text, and `svgdump.ts`
+  over every built type's corpus at 390, 768 and 1440). 193 B.
+- Smaller changes tried: one global regular expression for the test and the replace (fewer lines, slower: 22-28
+  against 17 ns a string); array destructuring in the escape loop (58-82 against 38-39 ns an id).
+- Win it back: a quarter of the write is still the FNV hash for the id prefix, which is the lead's call (the ab
+  entry below).
+
+## 2026-12-02: bytes ./Grammar, 2,300 -> 2,500, and ./Mermaid, 9,400 -> 9,600
+
+- Step and commit: 6, 7e90a5c6
+- Measurement: ./Grammar 2,417 B gzip and ./Mermaid 9,511, by `bun bench/gates/bytes.ts`, against 2,291 and 9,383
+  at 205a441d; rounded up to 100 B. Each type's ./mermaid entry rose 109 to 129 B, within its row.
+- Cause: the lead's A for Mermaid.read, which the profile put at 22% of typeDraw, 14% the grammar: a pattern's
+  leading word rules a line out before its expression runs; the compiled patterns are kept per (ignoreCase, semi);
+  a line with no quote or brace skips the open count. Every corpus text reads to the same model and spans (299 reads,
+  scratch `readdump.ts`). 126 B.
+- Win it back: none planned.
+
+## 2026-12-02: bytes ., 86,100 -> 86,800
+
+- Step and commit: the core speed lane, its commits since 205a441d
+- Measurement: 86,796 B gzip, by `bun bench/gates/bytes.ts`, against 86,086 at 205a441d; rounded up to 100 B
+- Cause: what the lane adds to a drawing, all of it in ./Diagram (20,800 -> 21,686, within its 57,500 row) and so in
+  every page: B1's merge of the model's look (`Look`'s `merge`, `metricsOf` and `combine`, which no draw-only page
+  loaded before), B2's colour over colour (`Color.over` and `hex` in Scene.lint), the overlap check's hull test, and
+  ./Fit, ./Svg and the grammar above. Draw-only pages rose 553 to 1,078 B, each within its row.
+- Win it back: none planned; B1 and B2 are fixes the lead asked for.
+
+## 2026-12-02: bytes effectBundledFromMermaid, 44,000 -> 44,100
+
+- Step and commit: the core speed lane, its commits since 205a441d
+- Measurement: by `bun bench/gates/bytes.ts`, Effect inside adds 44,007 B gzip to the eventmodeling page from
+  Mermaid, 44,022 to journey's, 44,004 to kanban's and 44,016 to timeline's, against 43,944, 43,924, 43,952 and
+  43,935 at 205a441d; the flowchart and sequence pages fell (43,774 -> 43,753, 43,803 -> 43,770); rounded up to
+  100 B
+- Cause: no Effect module or call is added (each page's Effect imports are the same at 205a441d and HEAD, and the
+  lane's only Effect change is `captureStackTrace: false` on the spans `Diagram.draw` already had). The pages' own
+  code grew about 1.1 KB (the entry above), and the difference between Effect inside and outside moves with it by
+  gzip's sharing, both ways.
+- Win it back: none planned.
+
+## 2026-12-02: ab, every built type's typeDraw after the core speed lane (10 of 18 meet 1; ab.accepted lowered)
+
+- Step and commit: the core speed lane, measured at 1d23fff8 (fc3e881e adds only the API report); the rows in the
+  commit that adds this entry
+- Measurement: `bun bench/ab.ts --rounds 5 --only typeDraw --types flowchart,sequence,gantt,gitGraph,timeline,
+  journey,kanban,eventmodeling,mindmap,treeView,ishikawa,treemap,pie,xychart,radar,quadrantChart,sankey,venn`. The
+  start, at 205a441d: one run, load 6.0-7.7 (ab-2026-12-03T00-10-51-416Z). The end: three runs as other lanes
+  ran, loads 15.6-28.2, 6.8-8.1 and 6.2-18.7 (ab-2026-12-03T01-12-41-492Z, ab-2026-12-03T01-20-52-223Z,
+  ab-2026-12-03T01-22-18-605Z), each pair the median of the three. New over today, early calls, first call, warm:
+
+  ```
+  eventmodeling 1.555, 1.178, 2.012 -> 1.349, 1.168, 1.666
+  flowchart     0.766, 0.707, 0.837 -> 0.654, 0.631, 0.719
+  gantt         0.989, 0.952, 1.355 -> 0.986, 0.922, 1.084
+  gitGraph      1.157, 0.969, 1.530 -> 0.971, 0.947, 1.227
+  ishikawa      1.457, 1.077, 1.843 -> 1.213, 1.017, 1.498
+  journey       0.964, 0.825, 1.251 -> 0.843, 0.805, 0.947
+  kanban        1.134, 0.722, 1.450 -> 1.149, 0.700, 1.390
+  mindmap       3.303, 1.994, 3.214 -> 2.778, 1.839, 2.243
+  pie           1.007, 1.026, 1.144 -> 0.844, 0.936, 0.955
+  quadrantChart 0.772, 0.834, 0.853 -> 0.652, 0.832, 0.680
+  radar         0.840, 1.122, 0.898 -> 0.736, 0.980, 0.780
+  sankey        0.908, 0.598, 0.871 -> 0.819, 0.643, 0.792
+  sequence      1.086, 1.318, 1.419 -> 0.971, 1.327, 1.128
+  timeline      1.378, 0.908, 1.221 -> 0.933, 0.882, 0.951
+  treeView      0.960, 1.020, 1.001 -> 0.775, 0.954, 0.823
+  treemap       0.976, 1.005, 0.955 -> 0.765, 0.939, 0.788
+  venn          1.430, 1.090, 1.080 -> 1.215, 1.048, 0.987
+  xychart       0.845, 1.016, 0.907 -> 0.728, 0.997, 0.704
+  ```
+
+- Rows: ten types meet 1 in every pair (flowchart, journey, pie, quadrantChart, radar, sankey, timeline, treemap,
+  treeView, xychart), and their rows came out. For the other eight, a pair at or under 1 came out and the rest fell
+  to the median rounded up to the next 0.05. Ishikawa's early calls, 1.213 against its 1.15 row (1.457 at the
+  start), stays at its row for the lead.
+- What keeps the eight over (the lane's scratch `split.ts` on a CPU profile per type, and `twice.ts`, load 9):
+  - eventmodeling and kanban: at 816 px each lays out its wide form (1,267 and 1,284 px) before the narrow one it
+    draws, 38 of eventmodeling's 73 µs draw and 33 of kanban's 72. Their forms could say what they need
+    (`Form.needs`), in the types' own code, which this lane was not to touch. Timeline does the same (21 of 55 µs)
+    and meets 1 anyway.
+  - mindmap: its own kit and the tree engine, about a third of its path, against today's 0.079 ms for the whole;
+    the two-sided form's estimate costs 21 of its 114 µs draw.
+  - venn: its label search (step 8e's entry).
+  - sequence's first call: its reader (the largest grammar) and its layout run for the first time; warm, its own
+    layout is about a fifth of its path.
+  - ishikawa, and gantt's and gitGraph's warm pair: the shared stages, not their own code (10-17% of the path).
+    Svg.write is 30-40% of their path and Scene.lint's overlap check 10-19% (ishikawa's bones are lines under its
+    labels), against today's whole path of 0.08-0.12 ms.
+- Left in the shared stages, warm over the 18 types before 91913d5f (scratch `loop.ts`, 0.149 ms a call):
+  Svg.write 18% and its id hash 9%, Scene's overlap check 8%, Effect's runtime 8%, the grammar 4%, the text 3%,
+  Check's Schema decode about 3%. 91913d5f then took Svg.write to 0.77 of its time.
+- Step 9's morph frame, the 20-node graph with Svg.write (`bun bench/measure.ts --worktree . --probe
+  bench/probes/rewrite.ts --only motion`): 0.399 ms at 53cfb11c (load 5.7-6.0) and 0.446 at fc3e881e (load
+  11.6-12.4), under its 0.5 row (0.541 at the lead's load 3.8).
+- firstDraw, alternating a scratch copy of 205a441d with the worktree, three runs each (`bun bench/measure.ts
+  --worktree <tree> --probe bench/probes/rewrite.ts --only firstDraw`, load 9.6-10.6): bun 70.2 against 69.0 ms,
+  node 194.1 against 190.1 (medians), the same within the runs' spread.
+- Decision for the lead: the default id prefix's hash. FNV-1a over the whole drawing is latency-bound, 174 µs for
+  the 18 fixtures' 139,580 characters, a quarter of Svg.write; four interleaved FNV lanes take 34-41 µs (scratch
+  `hashbench.ts`), about 7 µs a drawing, but every default id would change, so no drawing would stay byte for byte.
+
+## 2026-12-02: bytes ., 87,900 -> 88,600
+
+- Step and commit: 5, the merge of lane/core-speed into rewrite (after step 8f's merge)
+- Measurement: 88,554 B gzip, by `bun bench/gates/bytes.ts` on the merge's tree, against 87,880 with step 8f alone
+  and 86,796 with the core speed lane alone (their entries above); rounded up to 100 B
+- Cause: the two together: `Layout.stress` (step 8f, 1,794 B over 86,086) and the core speed lane's look merge,
+  colour compositing and `Fit.Form.needs` (710 B over 86,086); each fitted its own row alone.
+- Smaller changes tried: none; the barrel has no code of its own.
+- Win it back: whatever wins back the engine or the look merge.

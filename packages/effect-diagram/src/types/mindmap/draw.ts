@@ -50,7 +50,10 @@ const describe = (model: Mindmap, root: Node | undefined, branches: ReadonlyArra
   return `${head} of ${model.nodes.length} ideas${around}${first === "" ? "" : `, branching into ${first}`}.`
 }
 
-export const drawing: Diagram.Drawing<Mindmap> = (model, context) => {
+const NONE: Fit.Need = { width: 0, smallestText: 0 }
+
+/** The kit's spec and context for a model, with each idea's children, the roots and the branches grown before. */
+const kit = (model: Mindmap, context: Diagram.Context) => {
   const ids = new Set(model.nodes.map((n) => n.id))
   const parentOf = (n: Node) => (n.parent !== n.id && ids.has(n.parent ?? "") ? n.parent : undefined)
   const kids = new Map<string, Array<Node>>()
@@ -78,7 +81,7 @@ export const drawing: Diagram.Drawing<Mindmap> = (model, context) => {
     return k
   }
   const { settings } = context
-  const rules: Array<Layout.Rule> = []
+  const [rules, before] = [new Array<Layout.Rule>(), new Set<string>()]
   if (settings.direction === "LR" || settings.direction === "RL") {
     for (const root of roots) {
       const list = kids.get(root.id) ?? []
@@ -88,6 +91,7 @@ export const drawing: Diagram.Drawing<Mindmap> = (model, context) => {
         sum += leaves(c)
         if (Math.abs(2 * sum - total) <= best) [best, cut] = [Math.abs(2 * sum - total), k + 1]
       })
+      for (const c of list.slice(cut)) before.add(c.id)
       const back = list.slice(cut).map((c) => `lines/${c.id}`)
       if (back.length > 0) rules.push({ _tag: "Port", lines: back, end: "from", side: "before" })
     }
@@ -127,12 +131,13 @@ export const drawing: Diagram.Drawing<Mindmap> = (model, context) => {
       message: `the icon ${n.icon} on ${n.id} is not drawn`
     }]
   )
-  const run = Kit.draw(spec, {
-    ...context,
-    look,
-    settings: { ...settings, rules: [...rules, ...(settings.rules ?? [])] }
-  })
-  return Run.map(run, (scene) => ({
+  const ruled = { ...context, look, settings: { ...settings, rules: [...rules, ...(settings.rules ?? [])] } }
+  return { spec, context: ruled, icons, kids, roots, before }
+}
+
+export const drawing: Diagram.Drawing<Mindmap> = (model, context) => {
+  const { spec, context: ruled, icons } = kit(model, context)
+  return Run.map(Kit.draw(spec, ruled), (scene) => ({
     ...scene,
     marks: scene.marks.map((mark) =>
       mark.part?.startsWith("lines/") === true ? { ...mark, part: `nodes/${mark.part.slice(6)}` } : mark
@@ -141,8 +146,35 @@ export const drawing: Diagram.Drawing<Mindmap> = (model, context) => {
   }))
 }
 
+/**
+ * What the two-sided form needs, from its sizes before layout: on each side of a root its longest chain of ideas
+ * as the tree engine spaces them (a root's first ring 1.5 ranks out), and the smallest label. Unknown (0) when the
+ * author's settings could move ideas (layout rules, an engine other than the tree, a direction down the page), or two
+ * ideas share an id.
+ */
+const twoSided = (model: Mindmap, context: Diagram.Context): Fit.Need => {
+  const { rules = [], engine = "tree", direction } = context.settings
+  const unique = new Set(model.nodes.map((n) => n.id)).size === model.nodes.length
+  if (rules.length > 0 || engine !== "tree" || !(direction === "LR" || direction === "RL") || !unique) return NONE
+  const k = kit(model, context)
+  const { nodes, margin, spacing } = Kit.prepare(k.spec, k.context)
+  const w = new Map(nodes.map((n) => [n.id, n.w / 2]))
+  const reach = (n: Node, gap: number, of = k.kids.get(n.id) ?? []): number =>
+    Math.max(0, ...of.map((c) => gap + 2 * (w.get(c.id) ?? 0) + reach(c, spacing.rank)))
+  const side = (r: Node, back: boolean) =>
+    reach(r, spacing.rank * 1.5, k.kids.get(r.id)?.filter((c) => k.before.has(c.id) === back)) + (w.get(r.id) ?? 0)
+  const texts = nodes.flatMap((n) => (n.text.lines.some((l) => l !== "") ? [n.font.size] : []))
+  const width = Math.max(0, ...k.roots.map((r) => side(r, true) + side(r, false))) + 2 * margin
+  return { width, smallestText: texts.length === 0 ? 0 : Math.min(...texts) }
+}
+
 export const forms: ReadonlyArray<Fit.Form<Mindmap>> = [
-  { name: "two-sided", settings: () => ({ direction: "LR", spacing: { node: 10, rank: 28 } }), tight: false },
+  {
+    name: "two-sided",
+    settings: () => ({ direction: "LR", spacing: { node: 10, rank: 28 } }),
+    tight: false,
+    needs: twoSided
+  },
   { name: "down", settings: () => ({ direction: "TB", spacing: { node: 8, rank: 24 } }) }
 ]
 

@@ -120,7 +120,7 @@
   "basis": "today's budget kept: no spike ran the stress graphs"
  },
  "drag": {
-  "note": "U-drag-algebra (s5): a drag in Bun on the yardstick's hundred-node chain. `start` is the first feedback: the press (the grab, the catalog's spec with a guess per state, the drag's memory, the first match), nothing drawn; `startP95` over 200 fresh presses per part after 10 warm. `step` is one pointer move (the glide, the match, adopting landed targets); a frame is a step plus composing what it shows from renders already made, at p95 and at worst; a frame never draws. `at500`: the same on a 500-node chain. `behind`, what runs behind the pointer (spike/background.ts: Drag.start under a setTimeout ticker; the engine's order with the pointer still; the heap after a full collection): `stretchMs` the longest wait between frames while every state renders, at 100 nodes and (`stretchMsAt500`) at 500; `nearReadyMs` the render work until the 8 states whose rendered targets are nearest the pointer are drawn; `allReadyMs` until every state is; `heldKB` what one drag holds with every state drawn. The yardstick's own drag figure is the upper median of 9 fresh presses (3 in --quick).",
+  "note": "U-drag-algebra (s5): a drag in Bun on the yardstick's hundred-node chain. `start` is the first feedback: the press (the grab, the catalog's spec with a guess per state, the drag's memory, the first match), nothing drawn; `startP95` over 200 fresh presses per part after 10 warm. `step` is one pointer move (the glide, the match, adopting landed targets); a frame is a step plus composing what it shows from renders already made, at p95 and at worst; a frame never draws. `at500`: the same on a 500-node chain. `behind`, what runs behind the pointer (bench/behind.ts, s5's spike/background.ts on step 10's engine: Drag.start under a setTimeout ticker; the engine's order with the pointer still; the heap after a full collection): `stretchMs` the longest wait between frames while every state renders, at 100 nodes and (`stretchMsAt500`) at 500; `nearReadyMs` the render work until the 8 states whose rendered targets are nearest the pointer are drawn; `allReadyMs` until every state is; `heldKB` what one drag holds with every state drawn. The yardstick's own drag figure is the upper median of 9 fresh presses (3 in --quick).",
   "start": 1,
   "startP95": 2,
   "step": 0.05,
@@ -142,7 +142,7 @@
    "allReadyMs": 500,
    "heldKB": 14180
   },
-  "kind": "measured, with two targets (behind.stretchMsAt500, behind.nearReadyMs)",
+  "kind": "measured, with two targets (behind.stretchMsAt500, behind.nearReadyMs); nearReadyMs is open by the user's ruling U-near8-open (option 3): step 10 merges with a line's end missing it, 134.6 ms (82 of 99 renders) at 100 nodes and 3,003.4 ms (410 of 499) at 500, and later work takes it up",
   "kinds": {
    "start": "measured",
    "startP95": "measured",
@@ -164,14 +164,15 @@
    "frameP95": 1,
    "worstFrame": 5,
    "from": "s1 ab-drag3 at c779a299 (5 interleaved rounds of 200 presses per part): start p50 node 0.081 ms, line 0.107 (today 8.386, 25.679); p95 0.153 / 0.135 (today 10.033 / 28.247); step p95 0.001 / 0.002; frame p95 0.689 / 0.541 (today 0.761 / 0.004, since s1 lays a drop out when the pointer picks it); worst frame 4.150 / 2.176 (today 5.556 / 0.579). The yardstick's quick start, an upper median of 3 presses: 0.248 / 0.240 (today 11.618 / 27.381). Today's budget start 50 ms, step 2 ms"
-  }
+  },
+  "step10": "step 10 at 905e46a3, U-recommended's option (a): a node of the chain has no moves, so the node rows measure a drag with its start state only; a line's end reaches every node (100 and 500 states). By `DRAG_MODEL=chain DRAG_NODES=<n> bun bench/measure.ts --worktree . --probe bench/probes/drag-algebra.ts --config bench/configs/rewrite.json --only drag --out <file>` (load 5.57-5.52 at 100, 5.52-11.45 at 500), a node / a line: 100 nodes start 0.135 / 0.131 ms, p95 0.095 / 0.105, step 0.0007 / 0.0046, frame p95 0.0052 / 0.0143, worst 0.212 / 0.044; 500 nodes start 0.415 / 1.100, p95 0.837 / 1.089, step 0.0008 / 0.0230, frame p95 0.0314 / 0.0730, worst 0.958 / 1.788. Behind, `bun bench/behind.ts <n> chain line` (load 11.45-9.88): 100 nodes a render p50 1.38 ms, stretch 5.18, the 8 nearest after 134.6 ms (82 of 99 renders), any 8 within 8 px of the 8th (41 are) after 25.5 (16 renders), all after 170.1, held 3,150 kB; 500 nodes p50 5.86, stretch 11.68, nearest 3,003.4 ms (410 of 499 renders), within 8 px (101 are) 109.9 (16 renders), all 3,745.7, held 11,731 kB. A first sitting at b23a6882 (load 7.3-11.5) agrees but for the stretch at 500 nodes, 17.87 ms, and the times of the nearest, 304.9 and 3,873.3 ms for the same renders"
  },
  "heap": {
   "note": "Heap growth in kB, read after a collection, per the yardstick's counts: 1000 diagrams, 1000 measures, 100 drags. `kB` is today's method, one pass from a cold process; `steadyKB` is the second pass, which leaves warm-up out (s0 RESULTS section 1: measures 371.8, 40.5, -61.2 kB on three passes).",
   "kB": {
    "diagrams": 470,
    "measures": 450,
-   "drags": 2120
+   "drags": 1960
   },
   "steadyKB": {
    "diagrams": 100,
@@ -184,7 +185,8 @@
    "measures": "measured",
    "drags": "measured"
   },
-  "from": "first pass, the yardstick's heap rows (measure.json): diagrams s0 345.7, s2 285.5, s3 423.7 kB per 1000 (today 759-917); measures s0 408.6, s2 88.5, s3 199.5 per 1000 (today 74.8-77.8: the new code fills its tables on the first pass); each budget is the largest plus 10%. Steady: 2.5-25.7, and s0's measures 40.5 / -61.2 on later passes. Drags: today 1,112 kB per 100; no spike measured drag heap (s0 has no drag, s2's and s3's probe drags do nothing, s1 ran the quick mode), so the drags row (1,200) is today's figure, estimated, until step 10 measures it. Today's budgets 2000 / 300 / 2500 Drags under U-drag-algebra (s5 ee50f9d7): 1,920.3 kB per 100 through Drag.start's engine, its renderer fiber running between moves and each drop kept, by `bun bench/measure.ts --worktree . --probe bench/probes/drag-algebra.ts --config bench/configs/rewrite.json --only heap --out <file>` (load 3.58; 1,935.7 at 7cbf2f91, load 5.42), so the row is 2,120 (FRICTION.md); read in three passes in one process (the design lane's heap-passes.ts): 1,992.1, 470.9 and -11.8 kB, so a drag retains nothing once the code is warm. steadyKB.drags stays estimated: the yardstick has no second pass."
+  "from": "first pass, the yardstick's heap rows (measure.json): diagrams s0 345.7, s2 285.5, s3 423.7 kB per 1000 (today 759-917); measures s0 408.6, s2 88.5, s3 199.5 per 1000 (today 74.8-77.8: the new code fills its tables on the first pass); each budget is the largest plus 10%. Steady: 2.5-25.7, and s0's measures 40.5 / -61.2 on later passes. Drags: today 1,112 kB per 100; no spike measured drag heap (s0 has no drag, s2's and s3's probe drags do nothing, s1 ran the quick mode), so the drags row (1,200) is today's figure, estimated, until step 10 measures it. Today's budgets 2000 / 300 / 2500 Drags under U-drag-algebra (s5 ee50f9d7): 1,920.3 kB per 100 through Drag.start's engine, its renderer fiber running between moves and each drop kept, by `bun bench/measure.ts --worktree . --probe bench/probes/drag-algebra.ts --config bench/configs/rewrite.json --only heap --out <file>` (load 3.58; 1,935.7 at 7cbf2f91, load 5.42), so the row was 2,120 (FRICTION.md), and falls to 1,960 at step 10: ten readings with every render landed, at most 1,781.8 kB, plus 10%, rounded up to 10 (`heap.step10`); read in three passes in one process (the design lane's heap-passes.ts): 1,992.1, 470.9 and -11.8 kB, so a drag retains nothing once the code is warm. steadyKB.drags stays estimated: the yardstick has no second pass.",
+  "step10": "step 10, drags, by `DRAG_MODEL=chain DRAG_NODES=100 bun bench/measure.ts --worktree . --probe bench/probes/drag-algebra.ts --config bench/configs/rewrite.json --only heap --out <file>`, each drag on the event loop and every render landed after each move (every state drawn at every drop, the drops the same at any load): 1,623.8, 1,781.8 and 1,624.8 kB at 4d217447 (load 7.39); with the same workload before its commit 1,516.6, 1,584.1 and 1,651.4 (load 5.70), 1,616.8, 1,561.5 and 1,548.6 (load 4.42; the workload before it, beside them, 2,087.6, 2,097.1 and 2,043.8) and 1,602.5 (load 10.71). The spread is the reading's: the runs do the same work. Before 4d217447 each drag ran in `runSync`, where its renderer fiber never runs, so no render landed and each drop went by guesses: 2,030.3 to 2,208.2 over eight runs, over the row in the four at load 10 and above (NOTES.md, step 10)"
  },
  "types": {
   "note": "What the 50-node Diagram.make adds to tsc's total time, as the difference of medians.",
@@ -431,6 +433,11 @@
     "measured": 1.063,
     "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.041; the lane's median of three (loads 10-36): 1.063; the higher, rounded up to the next 0.05"
    },
+   "drag step p95, a line": {
+    "max": 2.35,
+    "measured": 2.115,
+    "from": "step 10, the lead's call: `bun bench/ab.ts --rounds 5 --only drag` at 905e46a3 (load 8.8-21.9) 0.0077 against today's 0.0036 ms; at b23a6882 (load 5.1-21.0) 1.894; the algebra's step is O(states) by design, where today's line drag does almost nothing a move; the absolute gate is step 0.05 ms (FRICTION.md, 2026-12-02: ab, drag step p95 a line)"
+   },
    "typeDraw architecture, early calls": {
     "max": 1.4,
     "measured": 1.398,
@@ -516,18 +523,19 @@
   },
   "entries": {
    ".": {
-    "budget": 92600,
+    "budget": 106900,
     "kind": "measured",
-    "measured": 92572,
-    "raised": "FRICTION.md, 2026-12-03: bytes ., 92,200 -> 92,600, and the eventmodeling, kanban and timeline pages, draw only, 23,600 -> 23,700, 21,200 -> 21,500 and 22,000 -> 22,200 (lane follow-ups, step 5: the pipeline's check that every number in the scene is within SVG's range; 92,572 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ., 92,000 -> 92,200, ./types/flowchart/mermaid, 56,000 -> 56,200, ./types/journey/model, 2,500 -> 2,600, and ./types/swimlane/mermaid, 52,700 -> 52,800 (lane follow-ups, step 3: Look's ranges; 92,116 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 88,900 -> 92,000 (step 8b: the barrel holds Layout.grid, the declared grid engine, and the composer's engine registry; 91,921 by bytes.ts after merging rewrite 8a208388, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 88,800 -> 88,900, ./Svg, 3,300 -> 3,500, and the scene page, 5,700 -> 5,800 (the id prefix's four-lane hash: 88,874 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 88,600 -> 88,800 (lane speed-2's overlap check, Fit's smallest text, routeAll's lines left to the caller and the tree engine's own lines: 88,702 by bytes.ts at 0c585222, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 87,900 -> 88,600 (step 8f's stress engine and the core speed lane merged: 88,554 by bytes.ts at the merge, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 86,100 -> 87,900 (step 8f: the barrel holds Layout.stress, 87,880 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 85,200 -> 86,100 (step 8e: the barrel holds Layout.radial, 86,086 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 85,100 -> 85,200 (step 8e merged with rewrite at 1a159a4e: 85,119 by bytes.ts, rounded up to 100 B; step 8e's overlap check, Svg loop and lines fix on top of steps 8c and 8d); earlier FRICTION.md, 2026-12-02: bytes ., 85,000 -> 85,100 (steps 8c and 8d merged: 85,002 by bytes.ts at d4e73659, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 83,600 -> 85,000 (step 8d: the barrel holds Layout.tree, 84,950 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 82,500 -> 83,600 (step 9 at c42d4e9e: the barrel holds Motion, 83,562 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 73,100 -> 82,500 (step 3 with steps 4 and 6 merged: the barrel holds every module, and ./Scene, ./Data and ./Mermaid rose)",
+    "measured": 106809,
+    "raised": "FRICTION.md, 2026-12-03: bytes ., 106,800 -> 106,900, the board page, 77,900 -> 78,000, and the kanban page, draw only, 21,500 -> 21,600 (step 10, Diagram.draw's paint yield made conditional, the lead's call: 106,809 by bytes.ts on that commit, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ., 99,300 -> 106,800 (step 10 merged with rewrite d9bdffb0: rewrite's barrel 92,572 with step 10's Board and Drag; 100,120 on the lane alone at e36d67a0, the key walk and `base` included; 106,775 by bytes.ts at 2455f544, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 86,100 -> 99,300 (step 10: the barrel holds Board and Drag, the drag algebra and the session; 99,236 by bytes.ts at 5569d702, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 85,200 -> 86,100 (step 8e: the barrel holds Layout.radial, 86,086 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 85,100 -> 85,200 (step 8e merged with rewrite at 1a159a4e: 85,119 by bytes.ts, rounded up to 100 B; step 8e's overlap check, Svg loop and lines fix on top of steps 8c and 8d); earlier FRICTION.md, 2026-12-02: bytes ., 85,000 -> 85,100 (steps 8c and 8d merged: 85,002 by bytes.ts at d4e73659, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 83,600 -> 85,000 (step 8d: the barrel holds Layout.tree, 84,950 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 82,500 -> 83,600 (step 9 at c42d4e9e: the barrel holds Motion, 83,562 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 73,100 -> 82,500 (step 3 with steps 4 and 6 merged: the barrel holds every module, and ./Scene, ./Data and ./Mermaid rose)",
     "from": "s0-core 64,864, s3-gantt 61,564, s2-sequence 62,104, s4-charts-morph 65,850 (at e4d79771, with Data, Motion and Scale, by bytes.ts; 61,552 at 3b6a9f06), s1-board-drag 66,393 (at 89f5479e)",
     "headroom": 0.1,
     "file": "src/index.ts"
    },
    "./Board": {
-    "budget": 22100,
+    "budget": 42600,
     "kind": "measured",
-    "measured": 20032,
+    "measured": 42559,
+    "raised": "FRICTION.md, 2026-12-03: bytes ./Board, 40,200 -> 42,600 (step 10 merged with rewrite d9bdffb0: 41,036 on the lane alone at e36d67a0 (the key walk and `base`, +866), and rewrite's core under the session; 42,559 by bytes.ts at 2455f544, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ./Board, 22,100 -> 40,200 (step 10: the session with the drag algebra and its renders, the transitions and the type's check; 40,170 by bytes.ts at 5569d702, rounded up to 100 B)",
     "from": "s1 RESULTS section 2 at 89f5479e (whole entry, Effect external; Schema inside, for checking drops)",
     "headroom": 0.1,
     "fixture": "src/Board.ts"
@@ -549,9 +557,10 @@
     "file": "src/Diagram.ts"
    },
    "./Drag": {
-    "budget": 10800,
+    "budget": 29900,
     "kind": "measured",
-    "measured": 9783,
+    "measured": 29864,
+    "raised": "FRICTION.md, 2026-12-03: bytes ./Drag, 28,300 -> 29,900 (step 10 merged with rewrite d9bdffb0: 28,298 on the lane alone at e36d67a0, and rewrite's core under the drag; 29,864 by bytes.ts at 2455f544, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ./Drag, 10,800 -> 28,300 (step 10, U-drag-algebra: the algebra, its generator and an engine that draws the states, so the drawing pipeline is in the entry; 28,277 by bytes.ts at 5569d702, rounded up to 100 B)",
     "from": "s1 RESULTS section 2 at 89f5479e (no Schema)",
     "headroom": 0.1,
     "fixture": "src/Drag.ts"
@@ -618,9 +627,10 @@
     "file": "src/Motion.ts"
    },
    "./Part": {
-    "budget": 2800,
+    "budget": 2900,
     "kind": "measured",
-    "measured": 2526,
+    "measured": 2809,
+    "raised": "FRICTION.md, 2026-12-02: bytes ./Part, 2,800 -> 2,900 (step 10: a collection's `value`, the field a value drag sets; 2,809 by bytes.ts at 5569d702, rounded up to 100 B)",
     "from": "s0-core 2,452, s3-gantt 2,473, s2-sequence 2,526, s4-charts-morph 2,452, s1-board-drag 2,452 (at 89f5479e)",
     "headroom": 0.1,
     "file": "src/Part.ts"
@@ -962,12 +972,12 @@
    },
    "./types/flowchart/mermaid": {
     "file": "src/types/flowchart/mermaid.ts",
-    "budget": 56300,
+    "budget": 56400,
     "kind": "measured",
-    "measured": 56209,
+    "measured": 56328,
     "measuredAt": "step 7, bun bench/gates/bytes.ts at 6bcf993b: 48,059, under the ceiling; raised at step 8b (see raised)",
     "basis": "family graphs: the largest spiked /mermaid entry among flowchart, gantt, pie, sequence, xychart, plus 10% (the grid family's row); a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%",
-    "raised": "FRICTION.md, 2026-12-03: bytes ./types/flowchart/mermaid, 56,200 -> 56,300, and ./types/timeline/model, 2,500 -> 2,600 (lane follow-ups, steps 3 and 7: optionalKey overrides, the arbitrary's style bounds and the kit's own lookups; 56,209 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ., 92,000 -> 92,200, ./types/flowchart/mermaid, 56,000 -> 56,200, ./types/journey/model, 2,500 -> 2,600, and ./types/swimlane/mermaid, 52,700 -> 52,800 (lane follow-ups, step 3: Look's ranges; 56,185 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ./types/flowchart/mermaid, 52,700 -> 56,000 (step 7's piece in step 8b: flowchart's engines hold stress, grid, tree, manual and rail after layered, as plan/API.md declares; 55,935 by bytes.ts after merging rewrite 8a208388, rounded up to 100 B)"
+    "raised": "FRICTION.md, 2026-12-03: bytes ./types/flowchart/mermaid, 56,300 -> 56,400 (step 10 merged with rewrite d9bdffb0: 56,219 on rewrite alone; step 10's Diagram.ts, Part.ts and internal/graph.ts; 56,328 by bytes.ts at 2455f544, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ./types/flowchart/mermaid, 56,200 -> 56,300, and ./types/timeline/model, 2,500 -> 2,600 (lane follow-ups, steps 3 and 7: optionalKey overrides, the arbitrary's style bounds and the kit's own lookups; 56,209 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ., 92,000 -> 92,200, ./types/flowchart/mermaid, 56,000 -> 56,200, ./types/journey/model, 2,500 -> 2,600, and ./types/swimlane/mermaid, 52,700 -> 52,800 (lane follow-ups, step 3: Look's ranges; 56,185 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ./types/flowchart/mermaid, 52,700 -> 56,000 (step 7's piece in step 8b: flowchart's engines hold stress, grid, tree, manual and rail after layered, as plan/API.md declares; 55,935 by bytes.ts after merging rewrite 8a208388, rounded up to 100 B)"
    },
    "./types/flowchart/model": {
     "file": "src/types/flowchart/model.ts",
@@ -1508,12 +1518,12 @@
    },
    "./types/swimlane/mermaid": {
     "file": "src/types/swimlane/mermaid.ts",
-    "budget": 52800,
+    "budget": 53000,
     "kind": "estimated",
-    "measured": 50321,
+    "measured": 52904,
     "measuredAt": "step 8a, bun bench/gates/bytes.ts at 373cf8ae: the lower of the ceiling (52,700) and 50,321 plus 10% is the ceiling",
     "basis": "family graphs: the largest spiked /mermaid entry among flowchart, gantt, pie, sequence, xychart, plus 10% (the grid family's row); a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%",
-    "raised": "FRICTION.md, 2026-12-03: bytes ., 92,000 -> 92,200, ./types/flowchart/mermaid, 56,000 -> 56,200, ./types/journey/model, 2,500 -> 2,600, and ./types/swimlane/mermaid, 52,700 -> 52,800 (lane follow-ups, step 3: Look's ranges; 52,725 by bytes.ts, rounded up to 100 B)"
+    "raised": "FRICTION.md, 2026-12-03: bytes ./types/swimlane/mermaid, 52,800 -> 53,000 (step 10 merged with rewrite d9bdffb0: 52,785 on rewrite alone; step 10's Diagram.ts, Part.ts and internal/graph.ts; 52,904 by bytes.ts at 2455f544, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ., 92,000 -> 92,200, ./types/flowchart/mermaid, 56,000 -> 56,200, ./types/journey/model, 2,500 -> 2,600, and ./types/swimlane/mermaid, 52,700 -> 52,800 (lane follow-ups, step 3: Look's ranges; 52,725 by bytes.ts, rounded up to 100 B)"
    },
    "./types/swimlane/model": {
     "file": "src/types/swimlane/model.ts",
@@ -1749,9 +1759,10 @@
     "file": "src/types/xychart/model.ts"
    },
    "board page": {
-    "budget": 50900,
+    "budget": 78000,
     "kind": "measured",
-    "measured": 46216,
+    "measured": 77930,
+    "raised": "FRICTION.md, 2026-12-03: bytes ., 106,800 -> 106,900, the board page, 77,900 -> 78,000, and the kanban page, draw only, 21,500 -> 21,600 (step 10, Diagram.draw's paint yield made conditional, the lead's call: 77,930 by bytes.ts on that commit, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes board page, 67,600 -> 77,900 (step 10 merged with rewrite d9bdffb0: the flowchart's drawing grew in rewrite, its page 41,542 -> 50,429 (step 8b's declared engines, the follow-ups' range check), and 68,495 on the lane alone at e36d67a0; 77,893 by bytes.ts at 2455f544, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes board page, 50,900 -> 67,600 (step 10, the lead's call: the page before its view, the flowchart's drawing (the flowchart page alone is 41,542) with the session, the drag algebra and the transitions; 67,595 by bytes.ts at 5569d702, rounded up to 100 B)",
     "from": "s1 RESULTS section 2 at 89f5479e (46,212 at c779a299): flowchart type, session, drag, view, tables and hydration; 61,126 B before the PURE marks; today's ./ui board 24,283 B holds no type",
     "headroom": 0.1,
     "fixture": "bench/fixtures/board-page.ts"
@@ -1789,13 +1800,13 @@
     "fixture": "bench/fixtures/flowchart-mermaid.ts"
    },
    "eventmodeling page, draw only": {
-    "budget": 23700,
+    "budget": 23800,
     "kind": "measured",
-    "measured": 23695,
+    "measured": 23702,
     "from": "step 8c 21,374 (bun bench/gates/bytes.ts)",
     "headroom": 0.1,
     "fixture": "bench/fixtures/eventmodeling-draw.ts",
-    "raised": "FRICTION.md, 2026-12-03: bytes ., 92,200 -> 92,600, and the eventmodeling, kanban and timeline pages, draw only, 23,600 -> 23,700, 21,200 -> 21,500 and 22,000 -> 22,200 (lane follow-ups, step 5: the pipeline's range check; 23,695 by bytes.ts, rounded up to 100 B)"
+    "raised": "FRICTION.md, 2026-12-03: bytes eventmodeling page, draw only, 23,700 -> 23,800 (step 10 merged with rewrite d9bdffb0: 23,695 on rewrite alone; step 10's Diagram.ts and Part.ts; 23,702 by bytes.ts at 2455f544, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ., 92,200 -> 92,600, and the eventmodeling, kanban and timeline pages, draw only, 23,600 -> 23,700, 21,200 -> 21,500 and 22,000 -> 22,200 (lane follow-ups, step 5: the pipeline's range check; 23,695 by bytes.ts, rounded up to 100 B)"
    },
    "eventmodeling page, from Mermaid": {
     "budget": 38000,
@@ -1854,13 +1865,13 @@
     "fixture": "bench/fixtures/journey-mermaid.ts"
    },
    "kanban page, draw only": {
-    "budget": 21500,
+    "budget": 21600,
     "kind": "measured",
-    "measured": 21469,
+    "measured": 21503,
     "from": "step 8c 19,225 (bun bench/gates/bytes.ts)",
     "headroom": 0.1,
     "fixture": "bench/fixtures/kanban-draw.ts",
-    "raised": "FRICTION.md, 2026-12-03: bytes ., 92,200 -> 92,600, and the eventmodeling, kanban and timeline pages, draw only, 23,600 -> 23,700, 21,200 -> 21,500 and 22,000 -> 22,200 (lane follow-ups, step 5: the pipeline's range check; 21,469 by bytes.ts, rounded up to 100 B)"
+    "raised": "FRICTION.md, 2026-12-03: bytes ., 106,800 -> 106,900, the board page, 77,900 -> 78,000, and the kanban page, draw only, 21,500 -> 21,600 (step 10, Diagram.draw's paint yield made conditional, the lead's call: 21,503 by bytes.ts on that commit, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ., 92,200 -> 92,600, and the eventmodeling, kanban and timeline pages, draw only, 23,600 -> 23,700, 21,200 -> 21,500 and 22,000 -> 22,200 (lane follow-ups, step 5: the pipeline's range check; 21,469 by bytes.ts, rounded up to 100 B)"
    },
    "kanban page, from Mermaid": {
     "budget": 34500,
@@ -1949,7 +1960,7 @@
  "lines": {
   "note": "Code lines (loc.py: no blanks, no comments). The package total is the sum of the rows; a type may run up to 25% over its row while its family's sum holds.",
   "package": {
-   "budget": 40670,
+   "budget": 40770,
    "point": 36311,
    "band": [
     25054,
@@ -2269,8 +2280,8 @@
     "kind": "measured 360 + estimated 160 (100-300); plus TestMotion's own row, 40 (its first measurement, 36 code lines: testing/motion.ts 34, its export 1, Motion.frames 1, plus 10%, rounded up to 10; FRICTION.md, 2026-12-02: lines, step 9 Motion, 580 -> 620)"
    },
    "10 Drag and Board": {
-    "budget": 3000,
-    "kind": "measured 2,099 (s5 drag algebra 1,755: Drag 278, internal/drag 785, internal/dragGen 339, testing/drag 351, testing/index 2; s1 board 344) + estimated 620 (456-884): board 283, drag's two motion features 167, what the declarations promise beyond s5 170 (U-drag-algebra)"
+    "budget": 3100,
+    "kind": "measured 2,099 (s5 drag algebra 1,755: Drag 278, internal/drag 785, internal/dragGen 339, testing/drag 351, testing/index 2; s1 board 344) + estimated 620 (456-884): board 283, drag's two motion features 167, what the declarations promise beyond s5 170 (U-drag-algebra); plus TestSession's own row, 100 (its first measurement, 87 code lines in testing/session.ts, plus 10%, rounded up to 10; FRICTION.md, 2026-12-02: lines, step 10 Drag and Board, 3,000 -> 3,100)"
    },
    "11 Png, Agent, Cli": {
     "budget": 1380,

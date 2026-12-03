@@ -28,21 +28,24 @@ A change to the declared API (research/synthesis/api, plan/API.md) that a lane n
 
 Budgets risen: bytes `./Mermaid` and `./Data` (step 6); bytes `./Scene` and `.` (step 3); bytes `effectBundled`
 (U-effect-only, step 5); bytes `./Patch` and `effectBundledFromMermaid` (step 7, the latter U-effect-only's above
-39,400); bytes `./Motion` and `.` (step 9); bytes `./Layout` and `.`, and ab for the trees over 1 (step 8d); bytes
-`.` and `effectBundledFromMermaid`, and ab for the order types over 1 (step 8c); lines step 10 and the package, and
-heap `drags` (step 10, U-drag-algebra); bytes `.`, `./Layout` and `effectBundledFromMermaid`, ab `typeDraw pie,
-warm`, the first calls of xychart, radar, quadrantChart and sankey, and venn (step 8e); bytes `./Layout` and `.`,
-and ab for 13 pairs of the maps, strips and info (step 8f); bytes `./Fit`, `./Svg`, `./Grammar`, `./Mermaid`, `.`
-and `effectBundledFromMermaid`, and ab ishikawa's early calls (the core speed lane, step 5, which lowered or removed
-most ab rows); ab agentflow's first call (step 8a); lines steps 2, 9 and 3 and the package, and bytes `./testing`
-(the test kits, U-recommended); bytes `.`, `./Svg` and the scene page, and ab for 20 pairs
-(lane speed-2, its shared speedups and the id hash, by the lead's run); bytes `./Layout`, `.` and
-`./types/flowchart/mermaid` (step 8b, the last for step 7's engines), and ab architecture's three pairs and
-agentflow's first call (step 8b, the lead's call); bytes `.`, `./types/flowchart/mermaid`,
-`./types/journey/model` and `./types/swimlane/mermaid` (Look's ranges, lane follow-ups); bytes
-`./types/flowchart/mermaid` and `./types/timeline/model` (optionalKey overrides, lane follow-ups); bytes `.`, the
-eventmodeling, kanban and timeline pages, and lines step 5 and the package (the pipeline's range check, lane
-follow-ups); ab architecture's first call (the lead's run after merging lane follow-ups).
+39,400); bytes `./Motion` and `.` (step 9); bytes `./Layout` and `.`, and ab for the trees over 1 (step 8d); bytes `.`
+and `effectBundledFromMermaid`, and ab for the order types over 1 (step 8c); lines step 10 and the package, and heap
+`drags` (step 10, U-drag-algebra); bytes `.`, `./Layout` and `effectBundledFromMermaid`, ab `typeDraw pie, warm`, the
+first calls of xychart, radar, quadrantChart and sankey, and venn (step 8e); bytes `./Layout` and `.`, and ab for 13
+pairs of the maps, strips and info (step 8f); bytes `./Fit`, `./Svg`, `./Grammar`, `./Mermaid`, `.` and
+`effectBundledFromMermaid`, and ab ishikawa's early calls (the core speed lane, step 5, which lowered or removed most
+ab rows); ab agentflow's first call (step 8a); lines steps 2, 9 and 3 and the package, and bytes `./testing` (the test
+kits, U-recommended); bytes `.`, `./Svg` and the scene page, and ab for 20 pairs (lane speed-2, its shared speedups
+and the id hash, by the lead's run); bytes `./Layout`, `.` and `./types/flowchart/mermaid` (step 8b, the last for step
+7's engines), and ab architecture's three pairs and agentflow's first call (step 8b, the lead's call); bytes `.`,
+`./types/flowchart/mermaid`, `./types/journey/model` and `./types/swimlane/mermaid` (Look's ranges, lane follow-ups);
+bytes `./types/flowchart/mermaid` and `./types/timeline/model` (optionalKey overrides, lane follow-ups); bytes `.`,
+the eventmodeling, kanban and timeline pages, and lines step 5 and the package (the pipeline's range check, lane
+follow-ups); ab architecture's first call (the lead's run after merging lane follow-ups); bytes `./Drag`, `./Board`,
+`.`, `./Part` and the board page (the lead's call), lines step 10 for TestSession and the package, ab `drag step p95,
+a line` (step 10); bytes the board page, `.`, `./Board`, `./Drag`, `./types/flowchart/mermaid`,
+`./types/swimlane/mermaid` and the eventmodeling page (step 10 merged with rewrite); bytes `.`, the board page and the
+kanban page, draw only (step 10, the conditional paint yield).
 
 ## 2026-12-02: effect-diagram-ui → effect-diagram/ui, the views join the package
 
@@ -1288,6 +1291,215 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   (pie warm 1.112 under its 1.15, xychart's first call 1.078 under its 1.25; radar, quadrantChart and sankey under 1
   warm and early).
 
+## 2026-12-02: Board.State.hover, Board.Event `Hovered`, Board.Input `Home`, `End` and `shift`, Board.Size and Board.resize's sizes
+
+- Step and commit: 10, 373234fd (the session), 46bc62ff (the kept features' tests), a3ea7c75 (the declared docs
+  again)
+- Why: four kept features (PLAN.md, steps 10 and 12) need what the declaration has no word for, each tested in
+  test/Board.test.ts through TestSession: 17, hover as an input (the part under a mouse that holds nothing, told
+  once per change); 44, Home and End walk to the ends of the parts, and the walk stops at an end; 47, Shift with an
+  arrow nudges five steps (today's 40 px against 8); 67, cards drawn at least as big as the page measured them,
+  which `resize` takes by part key and the board turns into `Size` rules (the layered engine now honours `Size`,
+  internal/graph.ts, 9 lines).
+- Declaration diff, against research/synthesis/api/Board.ts (signatures by `$S/decl/sig.ts`, `$S` the lane's
+  scratch folder /private/tmp/claude-501/-Users-cjpher-Documents-effect-diagram/3ac98837-bea6-4086-bc6f-dac56a85d932/scratchpad/lane10;
+  the module doc's keyboard and motion paragraphs say the same in words):
+
+  ```diff
+   export interface State<M> {
+     ...
+  +  /** The part under a mouse that holds nothing. */
+  +  readonly hover: string | undefined
+   }
+   export type Event =
+     ...
+     | { readonly _tag: "Drawn"; readonly version: number; readonly provisional: boolean }
+  +  /** The part under the mouse changed: told once per change. */
+  +  | { readonly _tag: "Hovered"; readonly part: string | undefined }
+   export type Input =
+     | { readonly _tag: "Down" | "Move" | "Up" | "Cancel"; readonly at: Scene.Point; readonly pointer: number }
+  -  | { readonly _tag: "Key"; readonly key: "Space" | "Enter" | "Escape" | "ArrowUp" | "ArrowDown" | "ArrowLeft" | "ArrowRight" | "Tab" }
+  +  | {
+  +    readonly _tag: "Key"
+  +    readonly key: "Space" | "Enter" | "Escape" | "ArrowUp" | "ArrowDown" | "ArrowLeft" | "ArrowRight" | "Tab" | "Home" | "End"
+  +    /** With Shift, an arrow nudges a `vary` five steps. */
+  +    readonly shift?: boolean | undefined
+  +  }
+  +/** A part's size as the page measured it (a card's own content), in CSS px. */
+  +export interface Size {
+  +  readonly width?: number | undefined
+  +  readonly height?: number | undefined
+  +}
+   export interface Board<M> {
+     ...
+  -  /** The box changed: re-forms for the new width; a newer size interrupts the stale layout. */
+  -  readonly resize: (width: number) => Effect.Effect<void>
+  +  /**
+  +   * The box changed: re-forms for the new width, each card at least as big as the page measured it (by part key);
+  +   * a newer size interrupts the stale layout.
+  +   */
+  +  readonly resize: (width: number, sizes?: Readonly<Record<string, Size>>) => Effect.Effect<void>
+   }
+  ```
+
+  Drag, Part, Diagram and testing's `dragFeel` are as declared (the design lane's declarations); `reduced` plays
+  `Motion.reduced`'s form, as declared.
+- API.md: regenerated by `python3 -I research/tools/api_md.py research/synthesis plan/API.md` once the lead applies
+  the diff to research/synthesis; packages/effect-diagram/etc/effect-diagram.api.md by `bun run api --local`.
+
+## 2026-12-02: testing.TestSession, the headless board driven on the TestClock
+
+- Step and commit: 10, 46bc62ff
+- Why: U-recommended builds the test kits, TestSession first; the declarations name none. A test drives a board as
+  a hand does, with no Effect UI: each press, drag, move, key and resize goes to `Board.input` or `Board.resize` and
+  settles before it returns (every input handled, the drag's renders landed, a transition waiting for its next
+  frame); time moves only by `frame`, on the TestClock, so a change is stepped frame by frame; every event and frame
+  is kept. Every kept feature's test (test/Board.test.ts, 13 tests) runs through it.
+- Declaration diff: a new file, research/synthesis/api/testing/session.ts, and one line in testing/index.ts:
+
+  ```diff
+  +/** `TestSession`: the headless board driven as a hand drives a view, with no Effect UI (testing/session.ts). */
+  +export * as TestSession from "./session.ts"
+  ```
+
+  ```ts
+  export type Key = Extract<Board.Input, { readonly _tag: "Key" }>["key"]
+  /** A board and the hands that drive it. */
+  export interface TestSession<M> {
+    readonly board: Board.Board<M>
+    /** A press and release at a point. */
+    readonly press: (at: Scene.Point) => Effect.Effect<void>
+    /** A pointer drag in `steps` moves (default 8), settled after each, then a release unless `release` is false. */
+    readonly drag: (
+      from: Scene.Point,
+      to: Scene.Point,
+      options?: { readonly steps?: number | undefined; readonly release?: boolean | undefined }
+    ) => Effect.Effect<void>
+    /** The pointer moves: a part held follows it, else the mouse hovers. */
+    readonly move: (at: Scene.Point) => Effect.Effect<void>
+    readonly release: (at: Scene.Point) => Effect.Effect<void>
+    /** The pointer is cancelled (the page lost it), where it last was. */
+    readonly cancel: Effect.Effect<void>
+    readonly key: (key: Key, shift?: boolean) => Effect.Effect<void>
+    /** The box resized, with the sizes the page measured its cards at. */
+    readonly resize: (width: number, sizes?: Readonly<Record<string, Board.Size>>) => Effect.Effect<void>
+    /** Animation frames: the TestClock moves `ms` (default 16), a frame every 16 ms of it, then the board settles. */
+    readonly frame: (ms?: number) => Effect.Effect<void>
+    /** Every input handled, the drag's renders landed, a transition waiting for its next frame. */
+    readonly settle: Effect.Effect<void>
+    readonly state: Effect.Effect<Board.State<M>>
+    /** The middle of a part's main mark on the board's scene. */
+    readonly at: (part: string) => Effect.Effect<Scene.Point>
+    /** Every event and every frame so far, oldest first. */
+    readonly events: () => ReadonlyArray<Board.Event>
+    readonly frames: () => ReadonlyArray<Scene.Scene>
+  }
+  /** A board for a model, driven by a TestSession for the life of the scope. */
+  export declare const make: <M, E>(
+    diagram: Diagram.Diagram<M, E>
+  ) => (model: M, options?: Board.Options<M>) => Effect.Effect<TestSession<M>, never, Scope.Scope | Text.TextMetrics>
+  ```
+- API.md: regenerated by `python3 -I research/tools/api_md.py research/synthesis plan/API.md` once applied.
+- Lines: its own row on top of step 10's, the next entry.
+
+## 2026-12-02: lines, step 10 Drag and Board, 3,000 -> 3,100 (TestSession's row; the package 41,640 -> 41,740)
+
+- Step and commit: 10, 46bc62ff (TestSession); the row in the commit that adds this entry
+- Measurement: testing/session.ts, 87 code lines by loc.py's method (bench/lib/loc.ts `countText`); the step is
+  +2,660 of 3,000 by `bun bench/gates/lines.ts` at 5569d702, TestSession's 87 inside it.
+- Cause: the brief gives the API addition its own row, its first measurement plus 10%, on top of the step's: 95.7,
+  rounded up to 10, 100. The package budget is the sum of the rows.
+- Smaller changes tried: none; the step's own code (2,573 lines) is inside its 3,000 without the new row.
+- Win it back: TestBoard (step 12) is a TestSession plus the DOM, so it should add the DOM only.
+
+## 2026-12-02: bytes ./Drag, 10,800 -> 28,300
+
+- Step and commit: 10 (U-drag-algebra), 8cbccb9e and on; the row in the commit that adds this entry
+- Measurement: 28,277 B by `bun bench/gates/bytes.ts` at 5569d702, rounded up to 100 B (the brief: by
+  measurement, tight). By module (Bun.build's metafile, minified, Effect outside; `bun $S/composition.ts
+  packages/effect-diagram/src/Drag.ts`): 69,893 B minified, of which the algebra is 26,380 (internal/drag.ts
+  14,125, internal/dragGen.ts 8,869, internal/dragStart.ts 2,299, Drag.ts 1,087) and the drawing `start` runs
+  behind the pointer the rest (internal/scene.ts 7,792, internal/look.ts 6,524, internal/check.ts 5,913,
+  internal/color.ts 3,882, internal/keys.ts 3,130, Fit.ts 3,126, internal/text.ts 2,111, ...).
+- Cause: U-drag-algebra. s1's Drag (9,783 B, the row's source) read zones from the scene and drew nothing; this one
+  composes specs, generates them from the catalog, and its engine draws the states (`Diagram.draw` through Fit and
+  the look) and checks each with the type's Schema.
+- Smaller changes tried: none that keep the entry whole; the row weighs every export, `start` included.
+- Win it back: a page that composes specs without `start` would not bundle the drawing if Drag.ts reached
+  internal/dragStart.ts only through `start`; the entry row would not see it.
+
+## 2026-12-02: bytes ./Board, 22,100 -> 40,200
+
+- Step and commit: 10, 373234fd and on (16131e3f took the timeline out); the row in the commit that adds this entry
+- Measurement: 40,170 B by `bun bench/gates/bytes.ts` at 5569d702, rounded up to 100 B. By module (`bun
+  $S/composition.ts packages/effect-diagram/src/Board.ts`): 100,384 B minified: the drag algebra 25,906
+  (internal/drag.ts 14,711, internal/dragGen.ts 8,897, internal/dragStart.ts 2,298), internal/board.ts 8,642, the
+  transitions 6,014 (internal/motion.ts), Svg.ts 5,159 (the snapshot's SVG), and the drawing and check as above
+  (internal/look.ts 11,371, internal/scene.ts 8,043, internal/check.ts 5,928, internal/color.ts 5,119, ...).
+- Cause: s1's session (20,032 B) held a drag that drew nothing and no motion. This one holds the drag algebra and
+  its renders, and plays each change (kept features 12, 13, 16, 41, 42, 51).
+- Smaller changes tried: `Motion.reduced` reached the timeline's code for a Timeline, 2,057 B the board never
+  runs; internal/motion.ts's `reducedTransition` is the transition's half (42,227 -> 40,170 B, 16131e3f).
+- Win it back: internal/board.ts writes the snapshot's SVG with Svg.write; a snapshot that left the SVG to the
+  caller would take Svg.ts out of the entry (the declaration has `Snapshot.svg`).
+
+## 2026-12-02: bytes ., 86,100 -> 99,300
+
+- Step and commit: 10; the row in the commit that adds this entry
+- Measurement: 99,236 B by `bun bench/gates/bytes.ts` at 5569d702 (86,086 at rewrite 205a441d), rounded up to 100 B.
+- Cause: the barrel exports Board and Drag (`export * as Board`, `export * as Drag`), so it holds the drag algebra,
+  the session and the transitions: +13,150 B, the two entries' own code beyond what the barrel held.
+- Smaller changes tried: the same as ./Board's.
+- Win it back: as ./Drag's and ./Board's.
+
+## 2026-12-02: bytes ./Part, 2,800 -> 2,900
+
+- Step and commit: 10, 8cbccb9e; the row in the commit that adds this entry
+- Measurement: 2,809 B by `bun bench/gates/bytes.ts` at 5569d702, rounded up to 100 B.
+- Cause: the declared `value` on a collection (the field a value drag sets), in the annotation, the options and
+  the catalog.
+- Smaller changes tried: none (9 B over).
+- Win it back: none expected.
+
+## 2026-12-02: bytes board page, 50,900 -> 67,600 (the lead's call)
+
+- Step and commit: 10, 6ba8ae3e (the fixture, the first the row has had); the row in the commit that adds this entry
+- Measurement: 67,595 B by `bun bench/gates/bytes.ts` at 5569d702, rounded up to 100 B. bench/fixtures/board-page.ts
+  is the page before its view: a flowchart board (`Board.make`, its drag behind the pointer, the type's Schema
+  checking each drop) writing each frame with Svg.write. By module (`bun $S/composition.ts
+  bench/fixtures/board-page.ts`): the flowchart's drawing is most of it (the flowchart page, draw only, is 41,542 B
+  by the same gate; layout: internal/compose.ts 19,546, internal/graph.ts 16,751, engines/layered.ts 15,892,
+  engines/rail.ts 5,117 minified), the drag algebra 25,906 minified, the session 8,653 and the transitions 6,014.
+- Cause: the row is s1's page (46,216 B) with its view, tables and hydration, whose flowchart drew with s1's engine
+  and whose drag drew nothing. The rewrite's flowchart page alone is 41,542 B, and the drag algebra and the
+  transitions are new; step 12 adds BoardView on top.
+- Smaller changes tried: the reduced transition without the timeline (69,724 -> 67,595 B, 16131e3f).
+- Decision for the lead: raise the row to the page as built, or hold it and win the difference back in the
+  flowchart's drawing (the core speed lane) and in step 12. Raised here so `ready` passes; it is the lead's call.
+- The lead's call: the row stands at 67,600, reported to the user.
+
+## 2026-12-02: ab, drag step p95 a line against today's, 1 -> 2.35 (accepted; the lead's call)
+
+- Step and commit: 10, 6ec5d700 and 2c2a7729 (the step made faster); the row in the commit that adds this entry
+- Measurement: `bun bench/ab.ts --rounds 5 --only drag --out <dir>`, new over today: 2.115 at 905e46a3 (load
+  8.8-21.9; B 0.0077 against A 0.0036 ms), 1.907 at 905e46a3 (load 8.5-12.2; 0.0051 against 0.0027), 1.894 at
+  b23a6882 (load 5.1-21.0; 0.0089 against 0.0047). Of the other five drag pairs four are under 1, and a line's frame,
+  accepted at 150 by the design lane, is 5.4 to 7.0. The absolute row holds: `drag.step` 0.05 ms, a line's step 0.0046 ms at
+  100 nodes and 0.0230 at 500 (`bench/budgets.json` `drag.step10`).
+- Cause: the algebra's step is O(states) by design (internal/drag.ts `step`: the glide of every landed target, the
+  match over every state, adopting the targets that no longer change it), 100 states on the yardstick's line drag;
+  today's line drag does almost nothing a move. On the probe's own walk (`bun $S/probewalk.ts`, 30 drags of 40
+  moves with renders landing between) a step was glide 0.96, match 2.0, adopt 0.71 µs at p50 before the changes
+  below; the match is 1.5 µs after them (`bun $S/stepcost.ts`).
+- Smaller changes tried: the 8 nearest adopted in one pass, no sort of every state (6ec5d700); a square root for
+  Math.hypot (10 ns a call), a closest's states read straight and its winner by a plain loop (2c2a7729). The ratio
+  went 5.801 (2004f3a8, load about 10) -> 2.163 (6ec5d700, load 5.2-6.6) -> 1.894-2.115.
+- Win it back: the glide passes over every state each move; a list of the targets still gliding would make it
+  O(gliding). Adopting decides the match again per candidate (internal/drag.ts `adopt`), up to 8 times a step.
+- Decision for the lead: accept the ratio (the higher of the runs plus 10%, rounded up to 0.05: 2.35), as the frame's
+  pair was, or ask for the two changes above.
+- The lead's call: accepted at 2.35.
+
 ## 2026-12-02: bytes ./Layout, 21,700 -> 23,400
 
 - Step and commit: 8f, the commit that adds this entry (engines/stress.ts, `Layout.stress`)
@@ -2401,3 +2613,51 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   fraction of the pair's spread between runs.
 - The row: the lead's 1.268 (the lane ran no ab), rounded up to the next 0.05: 1.3. The pair falls freely after the
   quiet re-measure planned before step 15.
+
+## 2026-12-03: bytes board page, 67,600 -> 77,900 (step 10 merged with rewrite)
+
+- Step and commit: 10, the merge 2455f544; the row in the commit that adds this entry
+- Measurement: 77,893 B by `bun bench/gates/bytes.ts` at 2455f544, rounded up to 100 B. Apart, by the same gate on
+  each tree (`git archive` with its own package linked): the lane alone at e36d67a0, 68,495 (67,595 at 5569d702,
+  then +900 for the key walk and `base`); rewrite alone at d9bdffb0 has no board page, and its flowchart page, draw
+  only, is 50,429 against 41,542 on the lane (+8,887).
+- Cause: the page is the flowchart's drawing with the drag and the session, and most of the rise is the drawing's,
+  from rewrite: step 8b's declared engines for the flowchart and the follow-ups' range check (internal/pipeline.ts
+  `finish`, about 600 B on every drawing page). The rest is step 10's own key walk and `base`.
+- Smaller changes tried: none; the drawing's share is the flowchart's and the core's, not the board's.
+- Win it back: the flowchart's drawing (which engines a flowchart page bundles), then step 12's view on top. More
+  than the lead expected (the range check alone was to cost about 600 B): the lead's call.
+
+## 2026-12-03: bytes ., 99,300 -> 106,800, ./Board, 40,200 -> 42,600, and ./Drag, 28,300 -> 29,900 (step 10 merged with rewrite)
+
+- Step and commit: 10, the merge 2455f544; the rows in the commit that adds this entry
+- Measurement: 106,775, 42,559 and 29,864 B by `bun bench/gates/bytes.ts` at 2455f544, each rounded up to 100 B.
+  Apart, by the same gate: the lane alone at e36d67a0, 100,120, 41,036 and 28,298 (over its . and ./Board rows by
+  the key walk and `base`: 99,236 -> 100,120 and 40,170 -> 41,036); rewrite alone at d9bdffb0, . 92,572.
+- Cause: the barrel is rewrite's with step 10's Board and Drag in it; ./Board and ./Drag hold rewrite's core under
+  the session and the drag (the core speed lane, the range check, the look drawn), +1,523 and +1,566 B, and
+  ./Board the key walk and `base` (internal/board.ts, +105 code lines with dragGen's and dragStart's).
+- Smaller changes tried: none.
+- Win it back: internal/board.ts's rebase is 76 lines of the 105; the core's share is the core speed lane's.
+
+## 2026-12-03: bytes ./types/flowchart/mermaid, 56,300 -> 56,400, ./types/swimlane/mermaid, 52,800 -> 53,000, and the eventmodeling page, draw only, 23,700 -> 23,800 (step 10 merged with rewrite)
+
+- Step and commit: 10, the merge 2455f544; the rows in the commit that adds this entry
+- Measurement: 56,328, 52,904 and 23,702 B by `bun bench/gates/bytes.ts` at 2455f544, rounded up to 100 B, against
+  56,219, 52,785 and 23,695 on rewrite alone at d9bdffb0 by the same gate (+109, +119 and +7).
+- Cause: the step 10 code these bundles hold, the only difference between the trees for them: Diagram.ts (a type's
+  `drag` member, the paint slice's yield), Part.ts (a collection's `value`) and, for the two readers, the layered
+  graph's `Size` (internal/graph.ts, 9 lines).
+- Smaller changes tried: none.
+- Win it back: none planned; rewrite set these rows within 100 B of its own figures.
+
+## 2026-12-03: bytes ., 106,800 -> 106,900, the board page, 77,900 -> 78,000, and the kanban page, draw only, 21,500 -> 21,600 (step 10, the conditional paint yield)
+
+- Step and commit: 10; the rows in the commit that adds this entry
+- Measurement: 106,809, 77,930 and 21,503 B by `bun bench/gates/bytes.ts` on that commit, rounded up to 100 B, against
+  106,775, 77,893 and 21,469 at 8790b116 by the same gate (+34, +37 and +34).
+- Cause: Diagram.draw yields before paint only when the round's prepare and layout ran past half a slice (the lead's
+  call): the round's start time and the test, in every bundle that draws. These rows sat within 40 B of their figures.
+- Smaller changes tried: none; the yield on every draw, which these bytes replace, cost small types about 5% in ab
+  typeDraw (NOTES, step 10).
+- Win it back: none planned.

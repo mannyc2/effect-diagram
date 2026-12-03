@@ -9,8 +9,10 @@
  *
  * @since 1.0.0
  */
+export * as Board from "./Board.ts"
 export * as Data from "./Data.ts"
 export * as Diagram from "./Diagram.ts"
+export * as Drag from "./Drag.ts"
 export * as Fit from "./Fit.ts"
 export * as Grammar from "./Grammar.ts"
 export * as Kernel from "./Kernel.ts"

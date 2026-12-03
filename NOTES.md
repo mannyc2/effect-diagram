@@ -1750,6 +1750,125 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   inside the library); a drag holds 115 MB at 500 nodes (each state's checked model is kept after its render lands,
   and 32 scenes); a candidate's render could start at the form on screen.
 
+## Step 10: Drag and Board
+
+- The drag algebra is the design lane's spike written afresh, lint-clean and as declared (Drag.ts on
+  internal/drag.ts, the plain engine; internal/dragGen.ts, `generate`; internal/dragStart.ts, `start`'s fiber),
+  with what the spike did not build: `vary` with no `guess` (Broyden, from landed renders), the value gesture (a
+  collection names its `value` field), grid moves by cell, the keyboard by direction. Generated drags take
+  U-recommended's option (a): on a layered drawing only the moves the engine makes in place, so a node of the
+  yardstick's chain has none (each would reflow the chain); an author adds re-layout moves through `Options.drag`.
+  The yardstick's "move a node" rows therefore measure a drag with only its start state.
+- A line's end keeps every reattachment on a layered drawing (100 states at 100 nodes, 500 at 500). Each reflows
+  the chain, so its guess is poor and many rendered targets tie: at 100 nodes 41 of 99 lie within 8 px of the 8th
+  nearest, at 500 nodes 101. Whether option (a) covers line ends too is the lead's call (the report).
+- The levers for the targets, all behind the pointer, none reading zones from the scene on screen or dropping a
+  render: the renderer yields after each job and after each check (`Effect.yieldNow`); painting is a slice of its
+  own after the layout's (Diagram.draw, one line); a landed state's checked model is let go (a switch or a chain
+  keeps it); 8 scenes are kept, not 32 (`StartOptions.keep`). Fit and engines/layered.ts are unchanged: with paint
+  and the check yielding, the longest slices left at 500 nodes are Fit's last attempt (about 10 ms) and the check
+  (up to 8.7 ms), by `bun $S/slices.ts`. Both go to a follow-up after the core speed lane merges (the lead's call).
+- The targets at 100 and 500 nodes (budgets.json `drag.step10` has every figure and command): the first feedback,
+  the step and the frames inside their rows at both sizes, and no frame draws. While every state of a line's end
+  renders, the longest wait for a frame is 5.18 ms at 100 nodes and 11.68 at 500 (17.87 in a sitting at load 7.3);
+  one drag holds 3,150 and 11,731 kB. The 8 states whose rendered targets are nearest are drawn after 82 of 99
+  renders at 100 nodes (134.6 ms of render work, against 100) and 410 of 499 at 500, since the engine draws nearest
+  by guess and a reflowed chain's guesses are poor; any 8 within 8 px of the 8th nearest, which the pointer cannot
+  tell apart, after 16 renders at both sizes (25.5 and 109.9 ms). The user's ruling U-near8-open (option 3, "stick
+  with opt 3"): step 10 merges with that miss recorded, a line's end at 134.6 ms (82 of 99 renders) at 100 nodes and
+  3,003.4 ms (410 of 499) at 500, and the target keeps its wording, open (`drag.behind.nearReadyMs` 100, kind
+  "target"); options 1 (line ends to in-place moves) and 2 (any 8 within 8 px) are not taken, and later work takes
+  the target up.
+- The heap row (2,120 kB per 100 drags) read 2,030 to 2,208 over eight runs, over it in the four at load 10 and
+  above. The probe ran each drag in `runSync`, where the drag's renderer fiber never runs (a forked fiber's first
+  task waits for a microtask, and the synchronous run flushes only its own fiber's), so no render landed in those
+  readings and each drop went by guesses. The probe now runs each drag on the event loop (the runner waits for a
+  drag's promise) and, after each move, until every render has landed: every state is drawn at every drop (5 of 5,
+  4 of 4 or 1 of 1), the drops are the same at any load (88 keep the model, 22 add or move an Order rule), and the
+  row reads 1,516.6 to 1,781.8 kB over ten runs at load 4.4 to 10.7, under its 2,120 (budgets.json `heap.step10`);
+  the old workload read 2,043.8 to 2,097.1 beside three of them. The spread left is the reading's: the runs do the
+  same work.
+- A pointer step is O(states) by design (the glide, the match, adopting landed targets). It reads each gap once, by
+  a square root (Math.hypot cost 10 ns a call); a closest reads its states straight and its winner by a plain loop;
+  adopting sorts nothing (the 8 nearest in one pass). On the yardstick's line drag the match fell from 3.4 to 1.5 µs
+  a step (`bun $S/stepcost.ts`). The render order is the same either way (bench/behind.ts's `readyRenders`).
+- Board (Board.ts declares, internal/board.ts runs): one mailbox fiber takes the inputs in order; edits, restyles,
+  undo and redo land through `accept`; a change plays from the scene on screen for 200 ms (a drag's change of branch
+  for 120 ms, the held part kept at the pointer) on the Clock, a frame every 16 ms; `reduced` plays
+  `Motion.reduced`'s form (internal/motion.ts's `reducedTransition`, so the board bundles no timeline) and
+  `animate: false` none. Hover is an input while nothing is held: `State.hover`, and a `Hovered` event once per
+  change. The keys walk the parts that move (nodes and groups before lines), Home and End to the ends, stopping
+  there; Space or Enter picks up; the arrows go to the next target their way (a `vary` nudged by its step, 8 px where
+  it has none, five steps with Shift); Space or Enter drops and Escape cancels.
+- A key with nothing held built every part's drag to list the parts that move (an outside audit's find: about 200
+  drags a press at 100 nodes, 1,000 at 500). The walk now tests a part when it reaches it, from the selection in the
+  key's direction or from an end (Home, End, or a selection that does not move), in the same order and with the
+  same stops, and keeps each part's answer per scene; a part's drag reads the scene's boxes once per scene
+  (internal/dragGen.ts `boxesOf`). By `bun bench/press.ts <n> <rounds>` (the yardstick chain, each round a fresh
+  board), the median press, ArrowDown with nothing selected / ArrowDown with a line selected / ArrowUp with nothing
+  selected / End: at 09a65a19, 12.71 / 11.03 / 11.56 / 11.55 ms at 100 nodes (load 1.74) and 251.8 / 228.9 / 244.5 /
+  243.0 at 500 (load 1.85); at b3d97973, 3.66 / 0.14 / 0.18 / 0.11 and 41.4 / 0.46 / 0.55 / 0.38 (load 7.35). The
+  first is what is left: on a layered chain no node moves, so it passes every node, and a node's drag still reads
+  the whole drawing (internal/dragGen.ts: `contextOf` keys every element, `layeredNodes` sorts every sibling), about
+  70 µs at 500 nodes; keeping those per scene is the speed pass's.
+- A press built its drag twice: `movable` on Down (with the centre's grab), then `Engine.start` past the slop (with
+  the pointer's). Down now tests with the pointer's grab (`Engine.grabAt`, as the drag takes it) and hands that drag
+  to `Engine.start` while the scene is the press's; Space or Enter does the same. Internal, no declared change.
+- `edit` and `restyle` read `base` as Board.ts declares (it was never read): a base newer than the board's version is
+  refused with a problem; none, or the version, applies as before; an older one is rebased through the changes
+  landed since, kept as many as the history (each path as a position against the document its operation found): a
+  path naming a part by its id stays as written, a position on an array shifts past the later adds and removes on
+  it, and a path whose target a later change removed is refused, its problem at that path. Two limits, both rare: an
+  id-pointer's own inner positions (`/nodes/n3/tags/1`) are kept as written, and a patch's id-pointer operations do
+  not move the positions of its later operations. 76 code lines (internal/board.ts), inside step 10's row; Patch's
+  API is unchanged.
+- `resize(width, sizes)`: a page's measured card sizes become `Size` rules, each card at least as big as drawn. The
+  layered engine's graph (internal/graph.ts) ignored `Size`; it now sizes a node's box from the rule before placing
+  it (9 lines; not slicing, so the core speed lane should know).
+- TestSession (testing/session.ts) drives a board as a hand does, with no Effect UI: each input settles (every input
+  handled, the drag's renders landed, a transition waiting for its next frame), and time moves only by `frame` on
+  the TestClock. test/Board.test.ts holds the kept features' tests through it: 1, 5, 7, 8, 9, 11, 12, 13, 16, 17,
+  41, 42, 44, 47, 51 and 67. Not built, by the lead's call: 52 (the description as HTML for a board allowed
+  nothing) and 68 (hidden copies of the cards, to measure) are the views' markup and go to step 12 (68's headless
+  half, measured sizes to `Size` rules, is 67); 71 (ways at forks on the rail) is in MIGRATING.md, since step 7's
+  rail draws every branch indented under its stop and has no fork to choose at.
+- Feature 51 follows the declaration, not today's words: a reader who asks for less motion sees the change's reduced
+  form (a cut, or a cross-fade where the part was and where it lands), not the change at once.
+- MIGRATING.md: the specs 29, 38, 39 and 80, a page's own board kind (2) and the ways at forks on the rail (71).
+- The lead's calls on the risen rows: the board page stays at 67,600 B on the lane, reported to the user, and ab's
+  `drag step p95, a line` is accepted at 2.35 (FRICTION.md). Merged with rewrite d9bdffb0 the board page is 77,893 B
+  and its row 77,900, with six more bytes rows (FRICTION.md, 2026-12-03): the flowchart's drawing grew in rewrite.
+- The merged tree (step 10 with rewrite d9bdffb0, at 3618668b), by the commands in budgets.json `drag.step10`: a
+  node / a line at 100 nodes start 0.063 / 0.082 ms, p95 0.042 / 0.072, step 0.0006 / 0.0043, frame p95 0.0052 /
+  0.0136, worst 1.34 / 0.041 (load 5.2-5.3); at 500 start 0.146 / 0.319, p95 0.117 / 0.281, step 0.0007 / 0.0175,
+  frame p95 0.0147 / 0.0489, worst 0.222 / 0.099 (load 5.3-4.8). Behind (load 4.8-4.2): stretch 3.33 and 12.54 ms,
+  the 8 nearest after 121.6 ms (82 of 99 renders) and 3,188.2 (410 of 499), all after 148.7 and 3,922, held 891 and
+  11,404 kB (891 in this worktree; scratch copies of the commit read about 3,000, as the lane did alone, 3,150).
+  Heap 1,643.5, 1,641.4 and 1,762.7 kB per 100 drags (load 4.2). `bun bench/ab.ts --rounds 5 --only drag
+  --report-only`: every pair inside (a line's step p95 1.753 against 2.35, frame p95 5.07 against 150).
+- typeDraw on the merged tree (`bun bench/ab.ts --rounds 5 --only typeDraw --report-only`, all 33 types, load 7.3 to
+  4.3): 25 of 99 pairs over their limits, all in 16 small types (cynefin, eventmodeling, gantt, info, ishikawa,
+  mindmap, packet, radar, railroad, sequence, timeline, treeView, treemap, venn, wardley, xychart); the graph types
+  are far inside. In later sittings (load 2.9 to 5.7) rewrite d9bdffb0 alone has 8 over, the merged tree again 18.
+  Diagram.draw's yield before paint (step 10's, so a drag's renders paint in a slice of their own) runs on every draw:
+  on those 16 types (`--types`, scratch copies of 3618668b with `--a <tree> --a-probe bench/probes/rewrite.ts`), with
+  it against without, the median pair is 1.054 warm, 1.042 early calls and 0.962 first call; step 10 whole against
+  rewrite alone, 1.091, 1.082 and 1.029. A yield only after a layout that ran past half a slice (`performance.now()`
+  against the round's start, 3 lines) measures 1.000, 1.008 and 1.025 against none, and the full run with it has 6
+  over, rewrite alone's level. The stretch no longer needs the yield on the merged tree: at 500 nodes 14.89 and 12.53
+  ms with it, 13.37 and 14.45 with the cheaper one, 12.57 and 13.56 without (load 4.1-3.0; at 100 nodes 3.50 to 5.58).
+  No ab row raised.
+- Diagram.draw yields before paint only when the round's prepare and layout ran past half a slice (2 ms; the lead's
+  call): the yield on every draw cost small types about 5%, and a big drawing still paints in a slice of its own.
+  Against no yield 1.000 / 1.008 / 1.025 (warm / early calls / first call); at 500 nodes waits of 14.45 and 13.37 ms,
+  against 12.57 and 13.56 without.
+- The yardstick: bench/probes/drag-algebra.ts measures the drag and heap rows; bench/probes/rewrite.ts's drag
+  delegates to it, so ab compares the engine that runs; bench/behind.ts (s5's background.ts on the step's engine)
+  measures what runs behind the pointer, with `readyRenders` (the renders until the nearest are drawn) beside the
+  milliseconds, since the machine's load changes the second and not the first; bench/fixtures/board-page.ts is the
+  board page before its view. `$S` is this lane's scratch folder,
+  /private/tmp/claude-501/-Users-cjpher-Documents-effect-diagram/3ac98837-bea6-4086-bc6f-dac56a85d932/scratchpad/lane10.
+
 ## Test kits: geometry, random edits, TestMotion, scene snapshots (U-recommended)
 
 - Built in lane/test-kits, each kit's lines committed under the step it tests (TestMotion 9, random edits 2, scene

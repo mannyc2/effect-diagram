@@ -1,0 +1,502 @@
+/**
+ * The catalog's drags as specs (s1's generator, on the algebra): every state is a `fixed` with a guess read from the
+ * scene on screen in one pass, or a `vary`. A move offers only what the engine that drew the scene meets: on a
+ * layered drawing the places it keeps in place (U-recommended: another place in the part's rank, or a later rank
+ * before any of its lines' far ends), a free engine's pin, a sequence engine's places in reading order, a grid's
+ * cells. Plain.
+ */
+import type { Choice, Draggable, Generated } from "../Drag.ts"
+import type * as Layout from "../Layout.ts"
+import type * as Part from "../Part.ts"
+import type * as Scene from "../Scene.ts"
+import * as Core from "./drag.ts"
+import * as Keys from "./keys.ts"
+import * as Plain from "./patch.ts"
+import * as Scenes from "./scene.ts"
+
+type Box = Scene.Box
+type Point = Scene.Point
+type Rec = Keys.Rec
+type Node<M> = Core.Node<M>
+
+interface Coll {
+  readonly info: Part.Collection
+  readonly elements: ReadonlyArray<unknown>
+  readonly keys: ReadonlyArray<string>
+  readonly index: ReadonlyMap<string, number>
+}
+
+interface Placed {
+  readonly j: number
+  readonly id: string
+  readonly box: Box
+}
+
+/** What every gesture reads: the model, the scene's boxes and the grabbed part, in one pass. */
+interface Context {
+  readonly catalog: Part.Catalog
+  readonly rec: Rec
+  readonly scene: Scene.Scene
+  readonly part: Part.Ref
+  readonly grab: Core.Grab
+  readonly boxes: ReadonlyMap<string, Box>
+  readonly coll: (key: string) => Coll | undefined
+  readonly own: Coll
+  readonly i: number
+  readonly element: Rec
+  readonly label: string
+  readonly home: Box | undefined
+  /** The part's siblings (sharing its parent) that the scene draws, the part among them. */
+  readonly placed: ReadonlyArray<Placed>
+}
+
+const fixed = <M>(state: Choice, guess: Point | undefined): Node<M> => ({ _tag: "Fixed", state, guess })
+const closest = <M>(nodes: ReadonlyArray<Node<M>>): Node<M> => ({ _tag: "Closest", nodes, stickiness: 8 })
+const center = (b: Box): Point => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 })
+const nameOf = (c: Coll, j: number): string => {
+  const e = c.elements[j]
+  const v = c.info.label !== undefined && Keys.isRec(e) ? e[c.info.label] : undefined
+  return typeof v === "string" && v !== "" ? v : (c.keys[j] ?? "")
+}
+const at = (cx: Context, field: string) => Keys.pointer([cx.part.collection, cx.part.id, field])
+/** The grabbed point when the part's box is centred on `c`. */
+const grabAt = (cx: Context, home: Box, c: Point): Point => ({
+  x: c.x + (cx.grab.u - 0.5) * home.width,
+  y: c.y + (cx.grab.v - 0.5) * home.height
+})
+
+/** Layout rules written into the model: earlier move rules on the same parts give way. */
+const ruleOps = (rec: Rec, rules: ReadonlyArray<Layout.Rule>, parts: ReadonlySet<string>): Plain.Patch => {
+  const values = rules.map(Keys.toJson)
+  const layout = rec["layout"]
+  if (!Keys.isRec(layout)) return [{ op: "add", path: "/layout", value: { rules: values } }]
+  const existing = layout["rules"]
+  if (!Array.isArray(existing)) return [{ op: "add", path: "/layout/rules", value: values }]
+  const ops: Array<Plain.Operation> = []
+  for (let i = existing.length - 1; i >= 0; i--) {
+    const r: unknown = existing[i]
+    if (!Keys.isRec(r)) continue
+    const targets = r["targets"]
+    const pinned = r["_tag"] === "Pin" && typeof r["part"] === "string" && parts.has(r["part"])
+    const placing = (r["_tag"] === "Order" || r["_tag"] === "Rank") && Keys.isStrings(targets)
+    if (pinned || (placing && targets.some((t) => parts.has(t)))) ops.push({ op: "remove", path: `/layout/rules/${i}` })
+  }
+  for (const value of values) ops.push({ op: "add", path: "/layout/rules/-", value })
+  return ops
+}
+
+const moveChoice = (
+  cx: Context,
+  key: string,
+  label: string,
+  rules: ReadonlyArray<Layout.Rule>,
+  parts: ReadonlySet<string>
+): Choice => ({
+  key,
+  gesture: "move",
+  label,
+  patch: ruleOps(cx.rec, rules, parts),
+  layout: rules
+})
+
+/** Into: a parent reference takes each part of its collections (never the part itself or what it holds), or none. */
+const intoNodes = <M>(cx: Context): Array<Node<M>> => {
+  const out: Array<Node<M>> = []
+  for (const r of cx.catalog.refs) {
+    const field = r.at[0]
+    if (
+      r.from !== cx.part.collection || !r.parent || r.at.length !== 1 || field === undefined ||
+      cx.grab.end !== undefined
+    ) continue
+    const current = cx.element[field]
+    const held = new Set<string>([cx.part.id])
+    for (let grew = r.to.includes(cx.part.collection); grew;) {
+      grew = false
+      cx.own.elements.forEach((e, j) => {
+        const v = Keys.isRec(e) ? e[field] : undefined
+        const k = cx.own.keys[j]
+        if (typeof v !== "string" || k === undefined || !held.has(v) || held.has(k)) return
+        held.add(k)
+        grew = true
+      })
+    }
+    for (const t of r.to) {
+      const target = cx.coll(t)
+      target?.keys.forEach((k, j) => {
+        if (k === current || (t === cx.part.collection && held.has(k))) return
+        const box = cx.boxes.get(`${t}/${k}`)
+        const patch: Plain.Patch = [{ op: current === undefined ? "add" : "replace", path: at(cx, field), value: k }]
+        const label = `Move ${cx.label} into ${nameOf(target, j)}`
+        out.push(
+          fixed({ key: `into:${field}:${t}/${k}`, gesture: "into", label, patch, layout: [] }, box && center(box))
+        )
+      })
+    }
+    if (!r.optional || typeof current !== "string") continue
+    const parent = r.to.flatMap((t) => {
+      const c = cx.coll(t)
+      const j = c?.index.get(current)
+      return c === undefined || j === undefined ? [] : [{ t, c, j }]
+    })[0]
+    const box = parent === undefined ? undefined : cx.boxes.get(`${parent.t}/${current}`)
+    const label = `Move ${cx.label} out of ${parent === undefined ? current : nameOf(parent.c, parent.j)}`
+    const guess = box === undefined || cx.home === undefined
+      ? undefined
+      : { x: center(cx.home).x, y: box.y + box.height + cx.home.height / 2 + 16 }
+    out.push(
+      fixed({
+        key: `into:${field}:-`,
+        gesture: "into",
+        label,
+        patch: [{ op: "remove", path: at(cx, field) }],
+        layout: []
+      }, guess)
+    )
+  }
+  return out
+}
+
+/** Order: an ordered collection puts the part before each sibling, or after the last. */
+const orderNodes = <M>(cx: Context): Array<Node<M>> => {
+  const siblings = cx.placed
+  if (!cx.own.info.order || siblings.length < 2 || cx.grab.end !== undefined) return []
+  const spread = (axis: "x" | "y") => {
+    const v = siblings.map((s) => center(s.box)[axis])
+    return Math.max(...v) - Math.min(...v)
+  }
+  const along: "x" | "y" = spread("x") >= spread("y") ? "x" : "y"
+  const size = along === "x" ? "width" : "height"
+  const others = siblings.filter((s) => s.j !== cx.i).sort((a, b) => a.box[along] - b.box[along])
+  const out: Array<Node<M>> = []
+  for (let s = 0; s <= others.length; s++) {
+    const before = others[s]
+    const after = others[s - 1]
+    const ref = before ?? after
+    if (ref === undefined) continue
+    const to = before !== undefined ? (before.j > cx.i ? before.j - 1 : before.j) : ref.j > cx.i ? ref.j : ref.j + 1
+    if (to === cx.i) continue
+    const pos = after === undefined
+      ? ref.box[along] - 8
+      : before === undefined
+      ? after.box[along] + after.box[size] + 8
+      : (after.box[along] + after.box[size] + before.box[along]) / 2
+    const c = center(ref.box)
+    const patch: Plain.Patch = [
+      { op: "remove", path: Keys.pointer([cx.part.collection, cx.i]) },
+      { op: "add", path: Keys.pointer([cx.part.collection, to]), value: Keys.toJson(cx.own.elements[cx.i]) }
+    ]
+    const label = before !== undefined
+      ? `Put ${cx.label} before ${nameOf(cx.own, before.j)}`
+      : `Put ${cx.label} after ${nameOf(cx.own, ref.j)}`
+    out.push(
+      fixed(
+        { key: `order:${s}`, gesture: "order", label, patch, layout: [] },
+        along === "x" ? { x: pos, y: c.y } : { x: c.x, y: pos }
+      )
+    )
+  }
+  return out
+}
+
+/** End: the grabbed end of a line goes to each other part its reference may name. */
+const endNodes = <M>(cx: Context): Array<Node<M>> => {
+  const out: Array<Node<M>> = []
+  for (const r of cx.catalog.refs) {
+    const field = r.at[0]
+    if (
+      r.from !== cx.part.collection || r.end === undefined || r.end !== cx.grab.end || r.at.length !== 1 ||
+      field === undefined
+    ) {
+      continue
+    }
+    const current = cx.element[field]
+    for (const t of r.to) {
+      const target = cx.coll(t)
+      target?.keys.forEach((k, j) => {
+        if (k === current) return
+        const box = cx.boxes.get(`${t}/${k}`)
+        const label = `Connect ${cx.label} ${r.end === "from" ? "from" : "to"} ${nameOf(target, j)}`
+        const patch: Plain.Patch = [{ op: "replace", path: at(cx, field), value: k }]
+        out.push(fixed({ key: `end:${field}:${t}/${k}`, gesture: "end", label, patch, layout: [] }, box && center(box)))
+      })
+    }
+  }
+  return out
+}
+
+/** The direction the scene was drawn in: the author's, else the form's, else top to bottom. */
+const directionOf = (rec: Rec, scene: Scene.Scene): string => {
+  const layout = rec["layout"]
+  const own = Keys.isRec(layout) ? layout["direction"] : undefined
+  if (typeof own === "string") return own
+  const change = scene.fit.changes.find((c) => c.path === "/layout/direction")
+  return typeof change?.value === "string" ? change.value : "TB"
+}
+
+/** The ids at the far end of the part's lines, where it is the line's `from`. */
+const successors = (cx: Context): Array<string> => {
+  const out: Array<string> = []
+  for (const c of Keys.collsOf(cx.catalog)) {
+    const [from, to] = c.ends ?? []
+    if (from === undefined || to === undefined) continue
+    for (const e of Keys.elementsOf(cx.rec, c.key)) {
+      const r = Keys.isRec(e) ? e : {}
+      if (r[from] === cx.part.id && typeof r[to] === "string") out.push(r[to])
+    }
+  }
+  return out
+}
+
+/**
+ * A layered drawing's moves that the layout meets in place: another place in the part's rank (`Order` across), or a
+ * place in a later rank that still comes before every part its lines lead to (`Rank` same, then `Order`). A rank the
+ * longest path would not put the part in reflows the drawing, so it is not offered (U-recommended).
+ */
+const layeredNodes = <M>(cx: Context, home: Box): Array<Node<M>> => {
+  const dir = directionOf(cx.rec, cx.scene)
+  const flow: "x" | "y" = dir === "TB" || dir === "BT" ? "y" : "x"
+  const across: "x" | "y" = flow === "y" ? "x" : "y"
+  const sign = dir === "BT" || dir === "RL" ? -1 : 1
+  const size = (b: Box, axis: "x" | "y") => (axis === "x" ? b.width : b.height)
+  const mid = (b: Box, axis: "x" | "y") => b[axis] + size(b, axis) / 2
+  const bands: Array<{ readonly at: number; readonly members: Array<Placed> }> = []
+  for (const s of [...cx.placed].sort((a, b) => mid(a.box, flow) - mid(b.box, flow))) {
+    const last = bands[bands.length - 1]
+    if (last !== undefined && Math.abs(mid(s.box, flow) - last.at) <= 2) last.members.push(s)
+    else bands.push({ at: mid(s.box, flow), members: [s] })
+  }
+  const ownAt = mid(home, flow)
+  const ends = successors(cx).map((id) => cx.boxes.get(`${cx.part.collection}/${id}`))
+  const later = (b: number) =>
+    sign * (b - ownAt) > 2 && ends.every((e) => e !== undefined && sign * (mid(e, flow) - b) > 2)
+  const out: Array<Node<M>> = []
+  for (const band of bands) {
+    const mine = band.members.some((s) => s.j === cx.i)
+    if (!mine && !later(band.at)) continue
+    const members = band.members.filter((s) => s.j !== cx.i).sort((a, b) => mid(a.box, across) - mid(b.box, across))
+    const ids = members.map((s) => s.id)
+    const current = mine
+      ? [...band.members].sort((a, b) => mid(a.box, across) - mid(b.box, across)).map((s) => s.id)
+      : []
+    for (let s = 0; s <= members.length; s++) {
+      const ord = [...ids.slice(0, s), cx.part.id, ...ids.slice(s)]
+      const prev = members[s - 1]
+      const nxt = members[s]
+      const first = members[0]
+      if ((mine && ord.join("\u0000") === current.join("\u0000")) || (!mine && first === undefined)) continue
+      const pos = prev === undefined
+        ? nxt === undefined ? mid(home, across) : nxt.box[across] - 12 - size(home, across) / 2
+        : nxt === undefined
+        ? prev.box[across] + size(prev.box, across) + 12 + size(home, across) / 2
+        : (prev.box[across] + size(prev.box, across) + nxt.box[across]) / 2
+      const rules: Array<Layout.Rule> = []
+      if (!mine && first !== undefined) rules.push({ _tag: "Rank", targets: [cx.part.id, first.id], rank: "same" })
+      if (ord.length > 1) rules.push({ _tag: "Order", targets: ord, axis: "across" })
+      const where = nxt !== undefined
+        ? `before ${nameOf(cx.own, nxt.j)}`
+        : prev !== undefined
+        ? `after ${nameOf(cx.own, prev.j)}`
+        : "alone"
+      const label = mine || first === undefined
+        ? `Move ${cx.label} ${where}`
+        : `Move ${cx.label} to the rank of ${nameOf(cx.own, first.j)}, ${where}`
+      const c = flow === "y" ? { x: pos, y: band.at } : { x: band.at, y: pos }
+      out.push(
+        fixed(moveChoice(cx, `move:${band.at.toFixed(1)}:${s}`, label, rules, new Set(ord)), grabAt(cx, home, c))
+      )
+    }
+  }
+  return out
+}
+
+/**
+ * A sequence engine's moves (the rail, a tree's siblings): another place in reading order, an `Order` rule. On a
+ * grid each place is a cell, and the part lands in the cell that place holds now.
+ */
+const sequenceNodes = <M>(cx: Context, home: Box, cells: boolean): Array<Node<M>> => {
+  const seq = [...cx.placed].sort((a, b) => a.box.y - b.box.y || a.box.x - b.box.x)
+  const others = seq.filter((s) => s.j !== cx.i)
+  const ids = others.map((s) => s.id)
+  const holds = seq.findIndex((s) => s.j === cx.i)
+  const out: Array<Node<M>> = []
+  for (let s = 0; s <= others.length && others.length > 0; s++) {
+    const prev = others[s - 1]
+    const nxt = others[s]
+    const ref = nxt ?? prev
+    const cell = seq[s]
+    if (s === holds || ref === undefined) continue
+    const ord = [...ids.slice(0, s), cx.part.id, ...ids.slice(s)]
+    const y = prev === undefined
+      ? ref.box.y - 12 - home.height / 2
+      : nxt === undefined
+      ? prev.box.y + prev.box.height + 12 + home.height / 2
+      : (prev.box.y + prev.box.height + nxt.box.y) / 2
+    const c = cells && cell !== undefined ? center(cell.box) : { x: ref.box.x + home.width / 2, y }
+    const label = nxt !== undefined
+      ? `Move ${cx.label} before ${nameOf(cx.own, nxt.j)}`
+      : `Move ${cx.label} after ${nameOf(cx.own, ref.j)}`
+    const rules: Array<Layout.Rule> = [{ _tag: "Order", targets: ord, axis: "flow" }]
+    out.push(fixed(moveChoice(cx, `move:seq:${s}`, label, rules, new Set(ord)), grabAt(cx, home, c)))
+  }
+  return out
+}
+
+/** A free engine moves the part anywhere: a pin it meets exactly, so the guess is exact up to the drawing's offset. */
+const pinNode = (cx: Context, home: Box): Core.VaryNode => {
+  const c0 = center(home)
+  return {
+    _tag: "Vary",
+    params: [c0.x, c0.y],
+    state: ([x = 0, y = 0]) => {
+      const rule: Layout.Rule = {
+        _tag: "Pin",
+        part: cx.part.id,
+        x: Math.round(x * 10) / 10,
+        y: Math.round(y * 10) / 10
+      }
+      return moveChoice(
+        cx,
+        `move:pin:${rule.x}:${rule.y}`,
+        `Move ${cx.label} to ${rule.x}, ${rule.y}`,
+        [rule],
+        new Set([cx.part.id])
+      )
+    },
+    constraint: ([x = 0, y = 0]) => [home.width / 2 - x, home.height / 2 - y],
+    guess: ([x = 0, y = 0]) => grabAt(cx, home, { x, y }),
+    step: undefined
+  }
+}
+
+/** A value along the type's scale: a vary with no guess, its slope read from the renders. */
+const valueNode = (cx: Context): Core.VaryNode | undefined => {
+  const field = cx.own.info.value
+  const v0 = field === undefined ? undefined : cx.element[field]
+  if (field === undefined || typeof v0 !== "number" || cx.grab.end !== undefined) return undefined
+  return {
+    _tag: "Vary",
+    params: [v0],
+    state: ([v = v0]) => {
+      const value = Math.round(v * 100) / 100
+      const patch: Plain.Patch = [{ op: "replace", path: at(cx, field), value }]
+      return { key: `value:${value}`, gesture: "value", label: `Set ${cx.label} to ${value}`, patch, layout: [] }
+    },
+    constraint: undefined,
+    guess: undefined,
+    step: [Math.max(1, Math.abs(v0) / 10)]
+  }
+}
+
+const drawnBoxes = /*#__PURE__*/ new WeakMap<Scene.Scene, ReadonlyMap<string, Box>>()
+
+/** Each part's main mark box, one pass per scene: the board's walk of the keys and each drag on it share it. */
+const boxesOf = (scene: Scene.Scene): ReadonlyMap<string, Box> => {
+  const known = drawnBoxes.get(scene)
+  if (known !== undefined) return known
+  const boxes = new Map<string, Box>()
+  for (const [p, m] of Core.mainMarks(scene)) boxes.set(p, Scenes.bounds([m]))
+  drawnBoxes.set(scene, boxes)
+  return boxes
+}
+
+const contextOf = (
+  catalog: Part.Catalog,
+  model: unknown,
+  scene: Scene.Scene,
+  part: Part.Ref,
+  grab: Core.Grab
+): Context | undefined => {
+  const rec: Rec = Keys.isRec(model) ? model : {}
+  const colls = Keys.collsOf(catalog)
+  const cache = new Map<string, Coll>()
+  const coll = (key: string): Coll | undefined => {
+    const known = cache.get(key)
+    if (known !== undefined) return known
+    const info = catalog.collections.find((c) => c.key === key)
+    const shape = colls.find((c) => c.key === key)
+    const elements = rec[key]
+    if (info === undefined || shape === undefined || !Array.isArray(elements)) return undefined
+    const keys = Keys.keysOf(elements, shape)
+    const c: Coll = { info, elements, keys, index: new Map(keys.map((k, i) => [k, i] as const)) }
+    cache.set(key, c)
+    return c
+  }
+  const own = coll(part.collection)
+  const i = own?.index.get(part.id)
+  if (own === undefined || i === undefined) return undefined
+  const boxes = boxesOf(scene)
+  const e = own.elements[i]
+  const element: Rec = Keys.isRec(e) ? e : {}
+  const parentRef = catalog.refs.find((r) => r.from === part.collection && r.parent && r.at.length === 1)?.at[0]
+  const parentOf = (x: unknown) => (parentRef !== undefined && Keys.isRec(x) ? x[parentRef] : undefined)
+  const placed: Array<Placed> = []
+  own.elements.forEach((x, j) => {
+    const id = own.keys[j]
+    const box = id === undefined ? undefined : boxes.get(`${part.collection}/${id}`)
+    if (id !== undefined && box !== undefined && parentOf(x) === parentOf(e)) placed.push({ j, id, box })
+  })
+  const home = boxes.get(`${part.collection}/${part.id}`)
+  return { catalog, rec, scene, part, grab, boxes, coll, own, i, element, label: nameOf(own, i), home, placed }
+}
+
+export const generate = <M>(
+  diagram: Draggable<M>,
+  model: M,
+  scene: Scene.Scene,
+  part: Part.Ref,
+  grab: Core.Grab
+): Generated<M> => {
+  const stay = fixed<M>({ key: "stay", gesture: "custom", label: "Put it back", patch: [], layout: [] }, undefined)
+  const cx = contextOf(diagram.catalog, model, scene, part, grab)
+  if (cx === undefined) {
+    const s = Core.make(stay)
+    return { stay: s, into: undefined, order: undefined, move: undefined, value: undefined, end: undefined, all: s }
+  }
+  const engine = diagram.engines.find((e) => e.name === scene.engine)
+  const honors = engine?.honors ?? []
+  const home = cx.home
+  const node = cx.own.info.role === "node" && home !== undefined && cx.grab.end === undefined
+  const free = node && scene.engine === "manual" && home !== undefined ? pinNode(cx, home) : undefined
+  const moves = !node || home === undefined || free !== undefined
+    ? []
+    : scene.engine === "layered"
+    ? layeredNodes<M>(cx, home)
+    : scene.engine === "grid" || (!honors.includes("Pin") && honors.includes("Order"))
+    ? sequenceNodes<M>(cx, home, scene.engine === "grid")
+    : []
+  const into = intoNodes<M>(cx)
+  const order = orderNodes<M>(cx)
+  const end = endNodes<M>(cx)
+  const value = valueNode(cx)
+  const some = (nodes: ReadonlyArray<Node<M>>) => (nodes.length === 0 ? undefined : Core.make(closest(nodes)))
+  const discrete = [...into, ...order, ...moves, ...end]
+  // One flat closest over every discrete state, so its stickiness is the only boundary between two of them; past
+  // 48 px from all of them the part floats where it was, or moves freely (a pin, a value).
+  const background: Node<M> = free ?? value ?? { _tag: "Floating", node: stay, snap: undefined }
+  const near: Node<M> = { _tag: "Floating", node: closest([stay, ...discrete]), snap: undefined }
+  const all: Node<M> = discrete.length === 0 && background._tag === "Vary"
+    ? background
+    : { _tag: "WhenFar", node: near, background, gap: 48 }
+  return {
+    stay: Core.make(stay),
+    into: some(into),
+    order: some(order),
+    move: free === undefined ? some(moves) : Core.make(free),
+    value: value === undefined ? undefined : Core.make(value),
+    end: some(end),
+    all: Core.make(all)
+  }
+}
+
+/** Whether a collection's parts have ends a drag can move (a line's `from` and `to`). */
+export const hasEnds = (catalog: Part.Catalog, collection: string): boolean =>
+  catalog.refs.some((r) => r.from === collection && r.end !== undefined)
+
+/** The plain check a Schema-free drawable has: the patch applies. */
+export const applies = <M>(diagram: Draggable<M>): Core.Check<M> => (model, patch) => {
+  const r = Plain.apply(Keys.collsOf(diagram.catalog), model, patch)
+  return "doc" in r && isLike(model, r.doc) ? { next: r.doc } : undefined
+}
+
+/** A patched document has its model's shape: a record for a record. */
+const isLike = <M>(model: M, doc: unknown): doc is M => Keys.isRec(doc) === Keys.isRec(model)

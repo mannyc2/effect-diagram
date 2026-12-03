@@ -446,6 +446,15 @@ export const prepare = (spec: Spec, context: Diagram.Context) => {
     if (r._tag === "Group") return { ...r, group: keyOf(r.group) }
     return { ...r, targets: targets(r.targets) }
   })
+  // A Size rule sizes a node's box as drawn and placed (the card a page measured, `Board.resize`).
+  for (const r of rules) {
+    if (r._tag !== "Size" || !isList(r.targets)) continue
+    for (const n of nodes) {
+      if (!r.targets.includes(n.key)) continue
+      n.w = Math.max(r.width ?? n.w, r.minWidth ?? 0)
+      n.h = r.height ?? (r.aspect === undefined ? n.h : n.w / r.aspect)
+    }
+  }
   const nudges = (settings.rules ?? []).flatMap((r) =>
     r._tag === "Nudge" ? [{ dx: (r.dx ?? 0) * em, dy: (r.dy ?? 0) * em, keys: targets(r.targets) }] : []
   )

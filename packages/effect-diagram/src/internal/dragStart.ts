@@ -1,0 +1,168 @@
+/**
+ * The drag engine (`Drag.start`): one fiber renders the states behind the pointer, nearest first, in the kernel's
+ * slices; a render the pointer has left behind is interrupted, and ending the drag interrupts all. The memory is
+ * plain (`internal/drag.ts`); this module only schedules and publishes frames.
+ */
+import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
+import * as Fiber from "effect/Fiber"
+import * as Latch from "effect/Latch"
+import * as Option from "effect/Option"
+import * as Result from "effect/Result"
+import type * as Scope from "effect/Scope"
+import * as SubscriptionRef from "effect/SubscriptionRef"
+import * as Diagram from "../Diagram.ts"
+import type { Choice, Draggable, Frame, Session, StartOptions } from "../Drag.ts"
+import * as Part from "../Part.ts"
+import * as Patch from "../Patch.ts"
+import type * as Scene from "../Scene.ts"
+import type * as Text from "../Text.ts"
+import * as Core from "./drag.ts"
+import * as Gen from "./dragGen.ts"
+
+/** The check a state passes before it is shown: the diagram's own when it has a Schema, else the patch applies. */
+export const checkOf = <M>(diagram: Draggable<M>): Core.Check<M> => {
+  if (Diagram.isDiagram(diagram)) {
+    const apply = Patch.apply(diagram)
+    return (model, patch) => {
+      const r = apply(model, patch)
+      return Result.isSuccess(r) ? { next: r.success } : undefined
+    }
+  }
+  return Gen.applies(diagram)
+}
+
+/** The spec for a part: the type's drags over the generated ones, then the page's over the type's. */
+export const specFor =
+  <M>(diagram: Draggable<M>, options: StartOptions<M> | undefined, grab: Core.Grab) =>
+  (model: M, scene: Scene.Scene, key: string): Core.Node<M> => {
+    const ref = Option.getOrUndefined(Part.fromKey(key))
+    if (ref === undefined) return Core.nodeOf(Core.make({ _tag: "Closest", nodes: [], stickiness: 8 }))
+    const g = Gen.generate(diagram, model, scene, ref, grab)
+    const own = diagram.drag === undefined ? g.all : diagram.drag(g, model, ref)
+    return Core.nodeOf(options?.drag === undefined ? own : options.drag({ ...g, all: own }, model, ref))
+  }
+
+/** The grab of a press at `at`: a line's end where the part's collection has ends, else a point in its box. */
+export const grabAt = <M>(diagram: Draggable<M>, scene: Scene.Scene, part: Part.Ref, at: Scene.Point): Core.Grab =>
+  Core.grabOf(scene, Part.key(part), at, Gen.hasEnds(diagram.catalog, part.collection))
+
+export interface Started<M> extends Session<M> {
+  /** The plain memory, for the feel laws and the engine's tests. */
+  readonly memory: () => Core.Memory<M>
+  /** No render running and none waiting (for `TestSession`). */
+  readonly idle: () => boolean
+}
+
+export const start = <M>(
+  diagram: Draggable<M>,
+  model: M,
+  scene: Scene.Scene,
+  part: Part.Ref,
+  at: Scene.Point,
+  options?: StartOptions<M>,
+  built?: Core.Node<M>
+): Effect.Effect<Started<M>, never, Scope.Scope | Text.TextMetrics> =>
+  Effect.gen(function*() {
+    const key = Part.key(part)
+    const grab = grabAt(diagram, scene, part, at)
+    const respec = specFor(diagram, options, grab)
+    const check = checkOf(diagram)
+    // `built`: the spec for this press and scene, when the caller made it already (the board, testing the press).
+    const root = built ?? respec(model, scene, key)
+    let memory = Core.press({ model, scene, part: key, at, root, check, keep: options?.keep, grab })
+    const startFrame = Core.frame(memory)
+    const ref = yield* SubscriptionRef.make(startFrame)
+    const latch = yield* Latch.make(true)
+    const services = yield* Effect.context<Text.TextMetrics>()
+    const draw = (next: M): Effect.Effect<Scene.Scene> =>
+      Diagram.draw(diagram)(next, { width: scene.fit.given, previous: scene, ...options?.draw }).pipe(
+        Effect.map((d) => d.scene),
+        Effect.provideContext(services)
+      )
+    let inFlight: { readonly leaf: Core.Leaf<M>; readonly fiber: Fiber.Fiber<Scene.Scene> } | undefined
+    const show = Effect.suspend(() => SubscriptionRef.set(ref, Core.frame(memory)))
+    const renderOne = (job: Core.Job<M>) =>
+      Effect.gen(function*() {
+        const mem = memory
+        if ("vary" in job) {
+          const r = check(mem.model, job.vary.node.state(job.params).patch)
+          const drawn = r === undefined ? undefined : yield* draw(r.next)
+          if (mem !== memory) return
+          Core.landVary(memory, job.vary, job.params, drawn)
+          if (memory.shown.vary === job.vary) yield* show
+          return
+        }
+        const leaf = job.leaf
+        const next = Core.nextModel(mem, leaf)
+        if (next === undefined) return Core.land(mem, leaf, undefined)
+        // The check was a slice of its own: a frame may come before the render starts.
+        yield* Effect.yieldNow
+        if (mem !== memory) return
+        const fiber = yield* Effect.forkChild(draw(next))
+        inFlight = { leaf, fiber }
+        const exit = yield* Effect.exit(Fiber.join(fiber))
+        inFlight = undefined
+        if (mem !== memory || !Exit.isSuccess(exit)) return
+        Core.land(memory, leaf, exit.value)
+        if (memory.shown.leaf === leaf && memory.shown.weights === undefined) {
+          memory = Core.switched(memory, respec) ?? memory
+          yield* show
+        }
+      })
+    let busy = false
+    const renderer = Effect.gen(function*() {
+      while (true) {
+        const job = Core.next(memory)
+        if (job !== undefined) {
+          busy = true
+          yield* renderOne(job)
+          busy = false
+          yield* Effect.yieldNow
+          continue
+        }
+        latch.closeUnsafe()
+        yield* latch.await
+      }
+    })
+    const rendering = yield* Effect.forkScoped(renderer)
+    // A render the pointer has left behind: a state far nearer is still waiting.
+    const stale = (): Fiber.Fiber<Scene.Scene> | undefined => {
+      const job = Core.next(memory)
+      if (inFlight === undefined || job === undefined || !("leaf" in job) || job.leaf === inFlight.leaf) return
+      const far = Core.distance(memory, inFlight.leaf)
+      return far > 2 * Core.distance(memory, job.leaf) + 48 ? inFlight.fiber : undefined
+    }
+    const move = (to: Scene.Point): Effect.Effect<Frame> =>
+      Effect.gen(function*() {
+        Core.step(memory, to)
+        memory = Core.switched(memory, respec) ?? memory
+        const left = stale()
+        if (left !== undefined) yield* Effect.forkDetach(Fiber.interrupt(left))
+        latch.openUnsafe()
+        const frame = Core.frame(memory)
+        yield* SubscriptionRef.set(ref, frame)
+        return frame
+      })
+    const drop: Effect.Effect<Choice | undefined> = Effect.gen(function*() {
+      yield* Fiber.interrupt(rendering)
+      const choice = Core.frame(memory).choice
+      // A vary's newest state, or a switched patch, is checked whole; a discrete state was checked when first shown.
+      return choice === undefined || check(model, choice.patch) === undefined ? undefined : choice
+    })
+    const cancel = Effect.gen(function*() {
+      yield* Fiber.interrupt(rendering)
+      // Exactly the start: the model untouched and the scene on screen, not a copy shifted by nothing.
+      yield* SubscriptionRef.set(ref, { ...startFrame, choice: undefined, scene, pointer: at })
+    })
+    return {
+      spec: Core.make(root),
+      frame: ref,
+      frames: SubscriptionRef.changes(ref),
+      move,
+      drop,
+      cancel,
+      memory: () => memory,
+      idle: () => !busy && Core.next(memory) === undefined
+    }
+  })

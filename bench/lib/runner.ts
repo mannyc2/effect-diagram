@@ -358,11 +358,24 @@ const measures = {
       }
       return least
     }
-    const held = async (key: string, input: string, warm: number, times: number, work: (index: number) => void) => {
-      for (let index = 0; index < warm; index++) work(index)
+    const held = async (
+      key: string,
+      input: string,
+      warm: number,
+      times: number,
+      work: (index: number) => void | Promise<void>
+    ) => {
+      // A work on the event loop is waited for, one at a time; a synchronous one runs straight through, as before.
+      const each = async (from: number, count: number) => {
+        for (let index = from; index < from + count; index++) {
+          const pending = work(index)
+          if (pending !== undefined) await pending
+        }
+      }
+      await each(0, warm)
       const before = await settled()
       const began = performance.now()
-      for (let index = 0; index < times; index++) work(warm + index)
+      await each(warm, times)
       const ms = performance.now() - began
       const after = await settled()
       return {

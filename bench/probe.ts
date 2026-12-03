@@ -167,8 +167,11 @@ export interface HeapWork {
   readonly diagrams: () => (index: number) => void
   /** "one board measured a thousand times": the same diagram drawn with one card measured another size, in each room in turn. */
   readonly measures: () => (index: number) => void
-  /** "a hundred drags of a node, PTR's feeds": a node grabbed, moved twice onto the node two after it, released, and its drop kept. */
-  readonly drags: () => (index: number) => void
+  /**
+   * "a hundred drags of a node, PTR's feeds": a node grabbed, moved twice onto the node two after it, released, and
+   * its drop kept. A drag whose renders run on the event loop returns a promise, and the runner waits for it.
+   */
+  readonly drags: () => (index: number) => void | Promise<void>
 }
 
 export type Heap = (fixture: HeapFixture) => HeapWork

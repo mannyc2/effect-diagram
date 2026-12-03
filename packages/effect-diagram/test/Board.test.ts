@@ -1,0 +1,420 @@
+/**
+ * The board's kept features (PLAN step notes, s1 RESULTS section 6, by today's numbers), each driven through
+ * `TestSession` as a hand drives a view, with time on the TestClock. Each test names today's test it follows.
+ */
+import { describe, expect, it } from "@effect/vitest"
+import type * as Board from "effect-diagram/Board"
+import * as Drag from "effect-diagram/Drag"
+import * as Motion from "effect-diagram/Motion"
+import type * as Patch from "effect-diagram/Patch"
+import type * as Scene from "effect-diagram/Scene"
+import * as Testing from "effect-diagram/testing"
+import type * as Text from "effect-diagram/Text"
+import { Flowchart } from "effect-diagram/types/flowchart"
+import type { Model_ as FlowModel } from "effect-diagram/types/flowchart"
+import { Kanban } from "effect-diagram/types/kanban"
+import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
+import * as Effect from "effect/Effect"
+import type * as Scope from "effect/Scope"
+import { setFlagsFromString } from "node:v8"
+import { runInNewContext } from "node:vm"
+import { branching, free } from "./drag-models.ts"
+
+const { TestSession } = Testing
+const board = Kanban.guide.example as KanbanModel
+const scoped = <A, E>(f: Effect.Effect<A, E, Scope.Scope | Text.TextMetrics>) =>
+  f.pipe(Effect.scoped, Effect.provide(Testing.fixedText()))
+
+const box = (scene: Scene.Scene, id: string) => {
+  const m = scene.marks.find((x) => x.id === id)
+  if (m === undefined || m._tag !== "Rect") throw new Error(`${id} is no box`)
+  return { x: m.x, y: m.y, width: m.width, height: m.height }
+}
+const middle = (b: { x: number; y: number; width: number; height: number }) => ({
+  x: b.x + b.width / 2,
+  y: b.y + b.height / 2
+})
+/** Where the card `docs` drops into the column Done: that column's lane, at the card's height. */
+const doneAt = (s: Testing.TestSession.TestSession<KanbanModel>) =>
+  Effect.gen(function*() {
+    const st = yield* s.state
+    return { x: middle(box(st.scene, "columns/done/lane")).x, y: (yield* s.at("cards/docs")).y }
+  })
+const tags = (events: ReadonlyArray<Board.Event>) => events.map((e) => e._tag)
+const columnOf = (m: KanbanModel, id: string) => m.cards.find((c) => c.id === id)?.column
+
+describe("a board, driven by TestSession", () => {
+  // Feature 1 (today's BoardUpdate:110): with nothing allowed no mark is a control.
+  it.effect("holds no control when the page's drags allow nothing: a press, a drag and the keys change nothing", () =>
+    scoped(Effect.gen(function*() {
+      const still = yield* TestSession.make(Kanban)(board, { drag: (g) => g.stay, animate: false })
+      const card = yield* still.at("cards/docs")
+      yield* still.press(card)
+      yield* still.key("ArrowDown")
+      yield* still.drag(card, yield* doneAt(still))
+      const s = yield* still.state
+      // The pointer only hovers.
+      const told = tags(still.events()).filter((t) => t !== "Hovered")
+      expect([s.selection, s.drag, s.version, told]).toEqual([[], undefined, 0, []])
+      // The same board with the type's drags: the press selects the card.
+      const live = yield* TestSession.make(Kanban)(board, { animate: false })
+      yield* live.press(card)
+      expect((yield* live.state).selection).toEqual(["cards/docs"])
+    })))
+
+  // Feature 5 (today's BoardDrag:74 and :84): asked once at a release; nothing asked when the drop is the start.
+  it.effect("asks the page once to keep a drop, lands it for undo, and asks nothing when the drop is the start", () =>
+    scoped(Effect.gen(function*() {
+      const asked: Array<{ readonly patch: Patch.Patch; readonly by: string }> = []
+      const s = yield* TestSession.make(Kanban)(board, {
+        animate: false,
+        accept: (change) => Effect.sync(() => asked.push(change)).pipe(Effect.as(true))
+      })
+      const card = yield* s.at("cards/docs")
+      yield* s.drag(card, { x: card.x, y: card.y + 30 }, { release: false })
+      yield* s.release(card)
+      expect([asked.length, tags(s.events())]).toEqual([0, []])
+      yield* s.drag(card, yield* doneAt(s), { release: false })
+      const choice = (yield* s.state).drag?.frame.choice
+      expect(choice?.label).toBe("Move Write the docs into Done")
+      yield* s.release(yield* doneAt(s))
+      expect(asked).toEqual([{ target: "model", patch: choice?.patch, by: "user", next: (yield* s.state).model }])
+      const after = yield* s.state
+      expect([columnOf(after.model, "docs"), after.version, after.canUndo]).toEqual(["done", 1, true])
+      expect(s.events().filter((e) => e._tag === "Edited")).toEqual([
+        { _tag: "Edited", version: 1, patch: choice?.patch, by: "user" }
+      ])
+      yield* s.board.undo
+      expect(columnOf((yield* s.state).model, "docs")).toBe("todo")
+    })))
+
+  // Feature 7 (today's DragClosest:192): a drag never shows a failing state; the page's veto refuses at the drop.
+  it.effect("never shows a state the check refuses, and a refused drop puts the part back", () =>
+    scoped(Effect.gen(function*() {
+      const bad: Drag.Choice = {
+        key: "nowhere",
+        label: "Move Write the docs into a column that is not there",
+        gesture: "into",
+        patch: [{ op: "replace", path: "/cards/docs/column", value: "nowhere" }],
+        layout: []
+      }
+      const s = yield* TestSession.make(Kanban)(board, {
+        animate: false,
+        drag: (g) => Drag.closest([g.all, Drag.fixed<KanbanModel>(bad)]),
+        accept: () => Effect.succeed(false)
+      })
+      const card = yield* s.at("cards/docs")
+      const st0 = yield* s.state
+      // Over the whole board, row by row: no frame shows the state the check refuses.
+      const shown = new Set<string | undefined>()
+      yield* s.move(card)
+      yield* s.board.input({ _tag: "Down", at: card, pointer: 1 })
+      for (let y = 0; y <= st0.scene.height; y += 12) {
+        for (let x = 0; x <= st0.scene.width; x += 12) {
+          yield* s.move({ x, y })
+          shown.add((yield* s.state).drag?.frame.choice?.key)
+        }
+      }
+      expect([...shown]).not.toContain("nowhere")
+      expect([...shown]).toContain("into:column:columns/done")
+      yield* s.move(yield* doneAt(s))
+      yield* s.release(yield* doneAt(s))
+      const after = yield* s.state
+      const told = tags(s.events()).filter((t) => t !== "Hovered")
+      expect([after.version, columnOf(after.model, "docs"), told]).toEqual([0, "todo", ["Refused"]])
+      expect(s.frames().at(-1)).toEqual(st0.scene)
+    })))
+
+  // Feature 8 (today's BoardDrag:135): the drag as data a page can write down and read back, dropping the same.
+  it.effect("keeps a drag in progress as plain data that survives JSON, and a board drops the same from it", () =>
+    scoped(Effect.gen(function*() {
+      const s = yield* TestSession.make(Kanban)(board, { animate: false })
+      yield* s.drag(yield* s.at("cards/docs"), yield* doneAt(s), { release: false })
+      const drag = (yield* s.state).drag
+      const read: unknown = JSON.parse(JSON.stringify(drag))
+      expect(read).toEqual(drag)
+      const again = yield* TestSession.make(Kanban)(board, { animate: false })
+      yield* again.board.edit(drag?.frame.choice?.patch ?? [])
+      yield* s.release(yield* doneAt(s))
+      expect((yield* again.state).model).toEqual((yield* s.state).model)
+    })))
+
+  // Feature 9 (today's BoardKept:43): what the board draws equals a fresh drawing, in any order.
+  it.effect("draws each room and each set of measured sizes as a fresh board does, in any order", () =>
+    scoped(Effect.gen(function*() {
+      const model = branching(9) as FlowModel
+      const sizes = { "nodes/n3": { width: 260, height: 90 } }
+      const rooms: ReadonlyArray<readonly [number, typeof sizes | undefined]> = [
+        [1400, undefined],
+        [900, undefined],
+        [360, undefined],
+        [1400, sizes]
+      ]
+      const fresh = new Map<string, Scene.Scene>()
+      for (const [width, measured] of rooms) {
+        const f = yield* TestSession.make(Flowchart)(model, { animate: false, width })
+        if (measured !== undefined) yield* f.resize(width, measured)
+        fresh.set(`${width} ${measured !== undefined}`, (yield* f.state).scene)
+      }
+      const s = yield* TestSession.make(Flowchart)(model, { animate: false })
+      for (const i of [3, 0, 2, 1, 0, 3, 2]) {
+        const [width, measured] = rooms[i] ?? [1400, undefined]
+        yield* s.resize(width, measured ?? {})
+        expect((yield* s.state).scene, `${width} ${measured !== undefined}`).toEqual(
+          fresh.get(`${width} ${measured !== undefined}`)
+        )
+      }
+      expect(fresh.get("1400 true")).not.toEqual(fresh.get("1400 false"))
+    })))
+
+  // Feature 11 (today's DragMemory:34): what a drag reached and the board moved on from is let go.
+  it.effect("lets go of each model a drop moved on from", () =>
+    scoped(Effect.gen(function*() {
+      const s = yield* TestSession.make(Kanban)(board, { reduced: true })
+      const dropped: Array<WeakRef<object>> = []
+      for (let i = 0; i < 6; i++) {
+        const st = yield* s.state
+        const to = i % 2 === 0 ? yield* doneAt(s) : {
+          x: middle(box(st.scene, "columns/todo/lane")).x,
+          y: (yield* s.at("cards/docs")).y
+        }
+        yield* s.drag(yield* s.at("cards/docs"), to)
+        const now = (yield* s.state).model
+        expect(now).not.toBe(st.model)
+        dropped.push(new WeakRef(now))
+      }
+      const still = yield* Effect.promise(() => held(dropped.slice(0, 4)))
+      expect(still).toEqual([false, false, false, false])
+      expect(dropped.at(-1)?.deref()).toBe((yield* s.state).model)
+    })))
+
+  // Features 12 and 13 (today's BoardUpdate:335 and :320): a change plays for 200 ms, stepped by the clock only.
+  it.effect("plays a change from the scene on screen for 200 ms, a frame each 16 ms of the clock, ending on the new", () =>
+    scoped(Effect.gen(function*() {
+      const s = yield* TestSession.make(Kanban)(board)
+      const from = (yield* s.state).scene
+      yield* s.board.edit([{ op: "replace", path: "/cards/docs/column", value: "done" }])
+      const to = (yield* s.state).scene
+      const plan = Motion.between(from, to, { duration: 200 })
+      // Nothing moves until the clock does.
+      yield* s.settle
+      expect(s.frames()).toEqual([plan.at(0)])
+      yield* s.frame(100)
+      expect(s.frames().length).toBe(7)
+      expect(s.frames().at(-1)).toEqual(plan.at(96))
+      yield* s.frame(100)
+      expect(s.frames().at(-1)).not.toEqual(to)
+      yield* s.frame(16)
+      expect([s.frames().length, s.frames().at(-1)]).toEqual([14, to])
+      yield* s.frame(500)
+      expect(s.frames().length).toBe(14)
+    })))
+
+  // Feature 51 (today's BoardUpdate:353): a reader who asks for less motion sees no part travel, the change's
+  // reduced form (`Motion.reduced`: a cut, or a cross-fade where the card was and where it lands).
+  it.effect("shows a reader who asks for less motion the change's reduced form, nothing travelling", () =>
+    scoped(Effect.gen(function*() {
+      const s = yield* TestSession.make(Kanban)(board, { reduced: true })
+      const from = (yield* s.state).scene
+      yield* s.board.edit([{ op: "replace", path: "/cards/docs/column", value: "done" }])
+      const to = (yield* s.state).scene
+      const plan = Motion.reduced(Motion.between(from, to, { duration: 200 }))
+      yield* s.frame(208)
+      expect(s.frames()).toEqual([...Array.from({ length: 13 }, (_, i) => plan.at(i * 16)), to])
+      // The card is only ever where it was (fading out) or where it lands (fading in).
+      const at = new Set([from, to].map((scene) => JSON.stringify(box(scene, "cards/docs/box"))))
+      const seen = s.frames().flatMap((f) =>
+        f.marks.flatMap((m) =>
+          (m.id === "cards/docs/box" || m.id === "cards/docs/box~from") && m._tag === "Rect"
+            ? [JSON.stringify({ x: m.x, y: m.y, width: m.width, height: m.height })]
+            : []
+        )
+      )
+      expect(seen.length).toBeGreaterThan(13)
+      expect(seen.filter((b) => !at.has(b))).toEqual([])
+    })))
+
+  // Features 16, 41 and 42 (today's BoardDrag:111, :124 and :148): the drag's motion.
+  it.effect("plays a change of branch frame by frame with the part held at the pointer, the drop to its place, and a cancel home", () =>
+    scoped(Effect.gen(function*() {
+      const s = yield* TestSession.make(Kanban)(board)
+      const start = (yield* s.state).scene
+      const card = yield* s.at("cards/docs")
+      yield* s.drag(card, yield* doneAt(s), { release: false })
+      // The branch changed on the way: the board plays from the scene on screen to the new state's, for 120 ms.
+      const target = (yield* s.state).drag?.frame.scene
+      const before = s.frames().length
+      yield* s.frame(48)
+      const mid = s.frames().slice(before)
+      expect(mid.length).toBe(3)
+      for (const f of mid) {
+        expect(f).not.toEqual(target)
+        expect(f.marks.filter((m) => m.part === "cards/docs")).toEqual(
+          target?.marks.filter((m) => m.part === "cards/docs")
+        )
+      }
+      yield* s.frame(100)
+      expect(s.frames().at(-1)).toEqual(target)
+      // The drop travels from where it was let go to its place over 200 ms.
+      yield* s.release(yield* doneAt(s))
+      const landed = (yield* s.state).scene
+      yield* s.frame(100)
+      expect(s.frames().at(-1)).not.toEqual(landed)
+      yield* s.frame(116)
+      expect(s.frames().at(-1)).toEqual(landed)
+      // A cancel puts the part back, travelling home, and lands nothing.
+      const home = landed
+      yield* s.drag(yield* s.at("cards/docs"), { x: 20, y: 20 }, { release: false })
+      yield* s.frame(200)
+      yield* s.cancel
+      yield* s.frame(100)
+      expect(s.frames().at(-1)).not.toEqual(home)
+      yield* s.frame(116)
+      expect(s.frames().at(-1)).toEqual(home)
+      expect([(yield* s.state).version, tags(s.events()).filter((t) => t === "Edited").length]).toEqual([1, 1])
+      expect(start).not.toEqual(home)
+    })))
+
+  // Feature 17 (today's BoardUpdate:178): the part under a mouse, told once per change.
+  it.effect("follows the part under a mouse that holds nothing, and tells the page once per change", () =>
+    scoped(Effect.gen(function*() {
+      const s = yield* TestSession.make(Kanban)(board, { animate: false })
+      const card = yield* s.at("cards/docs")
+      yield* s.move(card)
+      yield* s.move({ x: card.x + 1, y: card.y })
+      expect((yield* s.state).hover).toBe("cards/docs")
+      yield* s.move({ x: -50, y: -50 })
+      yield* s.move({ x: -60, y: -50 })
+      expect((yield* s.state).hover).toBe(undefined)
+      expect(s.events()).toEqual([{ _tag: "Hovered", part: "cards/docs" }, { _tag: "Hovered", part: undefined }])
+    })))
+
+  // Feature 44 (today's BoardUpdate:122): the arrows, Home and End walk the parts in reading order; an end stops.
+  it.effect("walks the parts that move with the arrows, Home and End, in order, and stops at an end", () =>
+    scoped(Effect.gen(function*() {
+      const s = yield* TestSession.make(Kanban)(board, { animate: false })
+      const walked: Array<string | undefined> = []
+      for (const key of ["ArrowDown", "ArrowDown", "End", "ArrowDown", "Home", "ArrowUp", "ArrowRight"] as const) {
+        yield* s.key(key)
+        walked.push((yield* s.state).selection[0])
+      }
+      expect(walked).toEqual([
+        "columns/todo",
+        "cards/docs",
+        "cards/#1",
+        "cards/#1",
+        "columns/todo",
+        "columns/todo",
+        "cards/docs"
+      ])
+    })))
+
+  // The declaration's `base` (Board.ts `edit`): a patch made against an older version lands past the edits since.
+  it.effect("lands an edit made against an older version past the edits since, and refuses one they removed", () =>
+    scoped(Effect.gen(function*() {
+      const model = {
+        title: "Three",
+        nodes: ["a", "b", "c"].map((id) => ({ id, label: id.toUpperCase() })),
+        edges: [{ from: "a", to: "b" }, { from: "b", to: "c" }]
+      } as FlowModel
+      const s = yield* TestSession.make(Flowchart)(model, { animate: false })
+      // Three writers read version 0: one adds a node in front, one renames the third by position, one by id.
+      expect(yield* s.board.edit([{ op: "add", path: "/nodes/0", value: { id: "z", label: "Z" } }], { base: 0 })).toBe(
+        1
+      )
+      expect(yield* s.board.edit([{ op: "replace", path: "/nodes/2/label", value: "C2" }], { base: 0 })).toBe(2)
+      expect(yield* s.board.edit([{ op: "replace", path: "/nodes/a/label", value: "A2" }], { base: 0 })).toBe(3)
+      expect((yield* s.state).model.nodes.map((n) => `${n.id} ${n.label}`)).toEqual(["z Z", "a A2", "b B", "c C2"])
+      const edited = s.events().flatMap((e) => (e._tag === "Edited" ? [e.patch[0]?.path] : []))
+      expect(edited).toEqual(["/nodes/0", "/nodes/3/label", "/nodes/a/label"])
+      // A line removed since version 3 cannot be relabelled by its old position; a version not reached is refused.
+      expect(yield* s.board.edit([{ op: "remove", path: "/edges/1" }], { base: 3 })).toBe(4)
+      yield* Effect.flip(s.board.edit([{ op: "replace", path: "/edges/1/label", value: "x" }], { base: 3 }))
+      yield* Effect.flip(s.board.edit([{ op: "replace", path: "/title", value: "x" }], { base: 9 }))
+      const refused = s.events().flatMap((e) => (e._tag === "Refused" ? e.problems.map((p) => p.at) : []))
+      expect(refused).toEqual(["/edges/1/label", ""])
+      expect((yield* s.state).version).toBe(4)
+    })))
+
+  // A key tests a part when the walk reaches it, once a drawing: a press builds the drags it passes, not every part's.
+  it.effect("asks for the drags of the parts a key walks over, not of every part", () =>
+    scoped(Effect.gen(function*() {
+      const ids = ["a", "b", "c", "d"]
+      const chain = {
+        title: "Chain",
+        nodes: ids.map((id) => ({ id, label: id.toUpperCase() })),
+        edges: ids.slice(1).map((to, i) => ({ from: ids[i]!, to }))
+      } as FlowModel
+      const asked: Array<string> = []
+      const drag: Drag.Override<FlowModel> = (g, _, part) => {
+        asked.push(`${part.collection}/${part.id}`)
+        return g.all
+      }
+      const s = yield* TestSession.make(Flowchart)(chain, { animate: false, drag })
+      const press = (key: "ArrowUp" | "Home" | "End") =>
+        Effect.gen(function*() {
+          asked.length = 0
+          yield* s.key(key)
+          return [(yield* s.state).selection[0], [...asked]]
+        })
+      // A node of a layered chain has no move, so Home passes the nodes to the first line; End knows the last.
+      expect(yield* press("ArrowUp")).toEqual(["edges/c->d", ["edges/c->d"]])
+      expect(yield* press("ArrowUp")).toEqual(["edges/b->c", ["edges/b->c"]])
+      expect(yield* press("Home")).toEqual(["edges/a->b", ["nodes/a", "nodes/b", "nodes/c", "nodes/d", "edges/a->b"]])
+      expect(yield* press("End")).toEqual(["edges/c->d", []])
+    })))
+
+  // Feature 47 (today's Drag:144): with a part held, an arrow goes to the next target its way, or nudges 8 px (40).
+  it.effect("picks up with Space, goes to the next target in an arrow's direction, and drops with Enter", () =>
+    scoped(Effect.gen(function*() {
+      const s = yield* TestSession.make(Kanban)(board, { animate: false })
+      yield* s.board.select(["cards/docs"])
+      yield* s.key("Space")
+      yield* s.key("ArrowRight")
+      expect((yield* s.state).drag?.frame.choice?.key).toBe("into:column:columns/done")
+      yield* s.key("Enter")
+      expect(columnOf((yield* s.state).model, "docs")).toBe("done")
+      // A part that moves freely is nudged: 8 px, and 40 with Shift.
+      const f = yield* TestSession.make(Flowchart)(free(4) as FlowModel, { animate: false })
+      yield* f.board.select(["nodes/n1"])
+      yield* f.key("Space")
+      const at = (yield* f.state).drag?.frame.pointer
+      yield* f.key("ArrowRight")
+      yield* f.key("ArrowDown", true)
+      const to = (yield* f.state).drag?.frame.pointer
+      expect(to === undefined || at === undefined ? undefined : { x: to.x - at.x, y: to.y - at.y }).toEqual({
+        x: 8,
+        y: 40
+      })
+      yield* f.key("Escape")
+      expect([(yield* f.state).drag, (yield* f.state).version]).toEqual([undefined, 0])
+    })))
+
+  // Feature 67 (today's BoardUpdate:450): each card at least as big as the page measured it.
+  it.effect("draws each card at least as big as the page measured it", () =>
+    scoped(Effect.gen(function*() {
+      const s = yield* TestSession.make(Flowchart)(branching(5) as FlowModel, { animate: false })
+      const before = box((yield* s.state).scene, "nodes/n2")
+      yield* s.resize(900, { "nodes/n2": { height: before.height + 40, width: 10 } })
+      const after = box((yield* s.state).scene, "nodes/n2")
+      expect(after.height).toBeGreaterThanOrEqual(before.height + 40)
+      expect(after.width).toBe(before.width)
+    })))
+})
+
+/**
+ * Which of these something still holds, as Node's collector finds once the flag is set: run after a turn of the
+ * event loop, and again after a longer wait while any is still there, up to twenty times (today's DragMemory test).
+ */
+const held = async (refs: ReadonlyArray<WeakRef<object>>): Promise<ReadonlyArray<boolean>> => {
+  setFlagsFromString("--expose-gc")
+  const collect: unknown = runInNewContext("gc")
+  if (typeof collect !== "function") throw new Error("Node gave no collector")
+  let still = refs.map(() => true)
+  for (let pass = 0; pass < 20 && still.includes(true); pass++) {
+    await new Promise((resolve) => setTimeout(resolve, pass))
+    collect()
+    still = refs.map((each) => each.deref() !== undefined)
+  }
+  return still
+}

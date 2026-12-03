@@ -9,7 +9,7 @@
  *   states whose rendered targets are nearest the pointer are drawn, in the engine's own order (nearest by guess,
  *   adopted targets after), and until all are; the engine's fiber does exactly this work, in slices. `near8Tied`:
  *   until any 8 are drawn within 8 px of the 8th nearest's distance (`within8` states are), which the pointer
- *   cannot tell apart;
+ *   cannot tell apart. `readyRenders` counts the renders until each, which the machine's load does not change;
  * - stretch (`stretchMs`): the real engine (`Drag.start`, run by Effect.runPromise) drawing every state while a
  *   setTimeout ticker runs: the longest and the 99th-percentile gap between ticks, what a frame would wait. It runs
  *   first, after a full collection, so the other measures' garbage is not collected inside it;
@@ -106,21 +106,25 @@ const targets = new Map(ranked.map((l) => [l.key, l.target]))
 const tie = Core.hyp(ranked[Math.min(7, ranked.length - 1)]?.target ?? at, at)
 let tied = 0
 let tiedDone = ranked.length === 0 ? 0 : NaN
+let tiedRenders = ranked.length === 0 ? 0 : NaN
 
 // The engine's order with the pointer still: render work until the 8 nearest are in, and until all are.
 const m = fresh()
 let spent = 0
+let renders = 0
 let nearDone = near.length === 0 ? 0 : NaN
+let nearRenders = near.length === 0 ? 0 : NaN
 const want = new Set(near)
 for (let job = Core.next(m); job !== undefined && "leaf" in job; job = Core.next(m)) {
   const leaf = job.leaf
   spent += cost.get(leaf.key) ?? 0
+  renders++
   Core.land(m, leaf, Core.nextModel(m, leaf) === undefined ? undefined : scenes.get(leaf.key) ?? scene)
   want.delete(leaf.key)
-  if (want.size === 0 && Number.isNaN(nearDone)) nearDone = spent
+  if (want.size === 0 && Number.isNaN(nearDone)) [nearDone, nearRenders] = [spent, renders]
   // Ties: any 8 drawn as near as the 8th nearest (within 8 px of it), which the pointer cannot tell apart.
   const d = Core.hyp(truth.leaves.get(leaf.key)?.target ?? targets.get(leaf.key) ?? at, at)
-  if (d <= tie + 8 && ++tied === 8) tiedDone = spent
+  if (d <= tie + 8 && ++tied === 8) [tiedDone, tiedRenders] = [spent, renders]
 }
 scenes.clear()
 
@@ -136,6 +140,8 @@ console.log(JSON.stringify({
     sum: +draws.reduce((a, b) => a + b, 0).toFixed(1)
   },
   readyMs: { near8: +nearDone.toFixed(1), near8Tied: +tiedDone.toFixed(1), all: +spent.toFixed(1) },
+  // The same in renders, which the machine's load does not change.
+  readyRenders: { near8: nearRenders, near8Tied: tiedRenders, all: renders },
   within8: ranked.filter((l) => Core.hyp(l.target ?? at, at) <= tie + 8).length,
   engineWallMs: +wall.toFixed(1),
   stretchMs: { max: +Math.max(0, ...g).toFixed(2), p99: +pct(g, 0.99).toFixed(2), ticks: g.length },

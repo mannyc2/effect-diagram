@@ -11,6 +11,9 @@
  *   floor, and draws every part or reports it `omitted`.
  * - `corpus`: every one of the 522 Mermaid corpus examples of a type reads, writes and reads back equal, and
  *   draws. Fidelity per type is a budget (j1: the four designs hold 30-42 of 55 hard-type examples).
+ * - `dragFeel`: the feel laws of the type's drags (U-drag-algebra), by a drag fuzzer with no browser.
+ *
+ * `TestSession` drives the headless `Board` as a hand drives a view, with time on the TestClock.
  *
  * Step 2 builds the first three, `arbitrary` and the fixed measure, step 6 `corpus` and the line form's round
  * trip in `laws`, and step 5 `fitSound`, with every law drawing through `Diagram.draw`; `layoutHonest` and
@@ -41,6 +44,9 @@ import * as Patch from "../Patch.ts"
 import * as Problem from "../Problem.ts"
 import * as Text from "../Text.ts"
 import * as Feel from "./drag.ts"
+
+/** The headless `Board` driven with no Effect UI, on the TestClock: presses, drags, keys, resizes and frames. */
+export * as TestSession from "./session.ts"
 
 const fixedMeasure = (advance: number): Text.Measure => (run) => {
   const em = (advance * run.font.size) / 16

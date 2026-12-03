@@ -14,6 +14,7 @@ import { Ishikawa } from "effect-diagram/types/ishikawa"
 import { Journey } from "effect-diagram/types/journey"
 import { Kanban } from "effect-diagram/types/kanban"
 import { Mindmap } from "effect-diagram/types/mindmap"
+import { Sankey } from "effect-diagram/types/sankey"
 import { Sequence } from "effect-diagram/types/sequence"
 import { Timeline } from "effect-diagram/types/timeline"
 import { Treemap } from "effect-diagram/types/treemap"
@@ -62,6 +63,7 @@ describe("the feel laws, by the drag fuzzer", () => {
       expectAll(results, ["reach", "still", "blend"])
     }).pipe(Effect.provide(Testing.fixedText())), 120_000)
 
+  // The types whose generated drags reach a state; the charts (pie, xychart, radar, quadrant, venn) drag nothing.
   const types = {
     EventModeling,
     Gantt,
@@ -70,6 +72,7 @@ describe("the feel laws, by the drag fuzzer", () => {
     Journey,
     Kanban,
     Mindmap,
+    Sankey,
     Sequence,
     Timeline,
     Treemap,

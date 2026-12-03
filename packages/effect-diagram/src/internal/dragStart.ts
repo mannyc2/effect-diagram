@@ -46,6 +46,8 @@ export const specFor =
 export interface Started<M> extends Session<M> {
   /** The plain memory, for the feel laws and the engine's tests. */
   readonly memory: () => Core.Memory<M>
+  /** No render running and none waiting (for `TestSession`). */
+  readonly idle: () => boolean
 }
 
 export const start = <M>(
@@ -99,11 +101,14 @@ export const start = <M>(
           yield* show
         }
       })
+    let busy = false
     const renderer = Effect.gen(function*() {
       while (true) {
         const job = Core.next(memory)
         if (job !== undefined) {
+          busy = true
           yield* renderOne(job)
+          busy = false
           continue
         }
         latch.closeUnsafe()
@@ -147,6 +152,7 @@ export const start = <M>(
       move,
       drop,
       cancel,
-      memory: () => memory
+      memory: () => memory,
+      idle: () => !busy && Core.next(memory) === undefined
     }
   })

@@ -756,11 +756,11 @@
     "file": "src/Track.ts"
    },
    "./testing": {
-    "budget": 27400,
+    "budget": 31400,
     "kind": "measured",
-    "measured": 24893,
-    "from": "s0-core 24,799, s3-gantt 24,822, s2-sequence 24,893, s4-charts-morph 24,194, s1-board-drag 10,326 (at 89f5479e)",
-    "headroom": 0.1,
+    "measured": 31374,
+    "from": "the test kits at 2bb533c8: 31,374 by bytes.ts (28,178 at 444a9055 before them), raised to it rounded up to 100 B (FRICTION.md, 2026-12-02; the entry is outside the gate, bytes.outside); was s0-core 24,799, s3-gantt 24,822, s2-sequence 24,893, s4-charts-morph 24,194, s1-board-drag 10,326 (at 89f5479e) plus 10%",
+    "headroom": 0,
     "file": "src/testing/index.ts"
    },
    "./types/agentflow": {
@@ -1848,7 +1848,7 @@
  "lines": {
   "note": "Code lines (loc.py: no blanks, no comments). The package total is the sum of the rows; a type may run up to 25% over its row while its family's sum holds.",
   "package": {
-   "budget": 41770,
+   "budget": 41820,
    "point": 36311,
    "band": [
     25054,
@@ -2118,8 +2118,8 @@
     "kind": "measured 1,632 + estimated 58 (29-117); plus random edits' own row, 90 (its first measurement, 74 code lines in testing/index.ts, plus 10%, rounded up to 10; FRICTION.md, 2026-12-02: lines, step 2 Model, 1,860 -> 1,950)"
    },
    "3 Paint": {
-    "budget": 1920,
-    "kind": "measured 1,208 + estimated 537 (303-1,014)"
+    "budget": 1970,
+    "kind": "measured 1,208 + estimated 537 (303-1,014); plus scene snapshots' own row, 50 (its first measurement, 44 code lines in testing/index.ts, plus 10%, rounded up to 10; FRICTION.md, 2026-12-02: lines, step 3 Paint, 1,920 -> 1,970)"
    },
    "4 Layout": {
     "budget": 4030,

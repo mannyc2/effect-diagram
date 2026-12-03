@@ -1281,3 +1281,18 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   frame. What each frame shows, and how many there are, is as before; unpaced frames are untouched. A live
   timeline's frames still sleep 1000/60 ms each, so on the TestClock a live frame can fall a hair after a round
   time: the sequence test checks its live scene between the two ends, not at an exact time.
+- `snapshot(scene)` writes what `Svg.write` draws, one line a mark in drawing order, so a test reads its diff by
+  id: a header (the type, the size, the fit's scale when it is not 1), each colour token painted with and its light
+  and dark values (the canvas always, since its background rect is drawn), then each mark's id, kind, geometry,
+  words and paint. Numbers go to 0.1 px (0.01 for widths of strokes, dashes, opacity and transforms): half pixels
+  and thirds are common in layouts and sit clear of the rounding's edges, where whole pixels would put every half
+  on one. Defaults are written as drawn, so naming one or leaving it unset gives the same text: a fill left unset is
+  `none` for shapes and the `text` (words) or `text2` (icons) token when the palette has it; a stroke of `none` is
+  none, and a stroke's width shows only with a stroke (1 when unset); opacity 1 and an empty dash are none; a
+  corner is no rounder than half the box; weight 400 is the default; line height shows only on words of more than
+  one line (as the leading `Svg.write` draws, 1.25 when unset); text widths show, since `Svg.write` draws each line
+  to its width with `textLength`. Left out: parts, keys, rows, roles, classes, layers, a mark's label (for screen
+  readers), the paint's arrowhead names (the head is a mark of its own), the title and description, the rest of the
+  fit report, the look's name, the engine, the layout reports and `points`. Ids stay: they name the lines, and a
+  renamed part is a change a test should see. Strings are quoted with `\"`, `\\` and `\n` escaped (the Effect
+  language service refuses `JSON.stringify`).

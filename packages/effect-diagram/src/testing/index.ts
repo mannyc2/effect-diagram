@@ -17,7 +17,8 @@
  * the step that builds what it checks.
  *
  * The test kits (U-recommended): `geometry` checks where a part is drawn, on the scene shown; `edits` makes random
- * valid edits of a model, for property tests of an app's own edit handling.
+ * valid edits of a model, for property tests of an app's own edit handling; `TestMotion` plays a motion on the
+ * TestClock and reads the scene on screen at any moment.
  *
  * `arbitrary`, `roundTrip` and `edits` expose `effect/Arbitrary`, which Effect 4 marks unstable, so they and the
  * module are tagged unstable; the module is reached by its path, never through the root barrel.
@@ -451,6 +452,9 @@ export const geometry = (
   }
   return { law: "geometry", ok: true }
 }
+
+/** `TestMotion`: a motion played on the TestClock, frame by frame, and the scene on screen (testing/motion.ts). */
+export * as TestMotion from "./motion.ts"
 
 // ---------------------------------------------------------------------------------------------------------------
 // Random edits (the test kits, U-recommended)

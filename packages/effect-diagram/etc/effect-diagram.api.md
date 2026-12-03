@@ -25143,23 +25143,23 @@ const overlay: (scene: Scene_3, marks: ReadonlyArray<Mark>) => Scene_3;
 // @public
 interface Override {
     // (undocumented)
-    readonly dark?: Partial<Palette> | undefined;
+    readonly dark?: Partial<Palette>;
     // (undocumented)
-    readonly light?: Partial<Palette> | undefined;
+    readonly light?: Partial<Palette>;
     // (undocumented)
-    readonly markers?: Readonly<Record<string, MarkerDef>> | undefined;
+    readonly markers?: Readonly<Record<string, MarkerDef>>;
     // (undocumented)
     readonly metrics?: {
-        readonly [K in keyof Metrics]?: Partial<Metrics[K]> | undefined;
-    } | undefined;
+        readonly [K in keyof Metrics]?: K extends "maxWidth" ? Metrics[K] : Partial<Metrics[K]>;
+    };
     // (undocumented)
-    readonly name?: string | undefined;
+    readonly name?: string;
     // (undocumented)
-    readonly rules?: ReadonlyArray<Rule> | undefined;
+    readonly rules?: ReadonlyArray<Rule>;
     // (undocumented)
-    readonly shapes?: Readonly<Record<string, ShapeDef>> | undefined;
+    readonly shapes?: Readonly<Record<string, ShapeDef>>;
     // (undocumented)
-    readonly sketch?: Sketch | undefined;
+    readonly sketch?: Sketch;
 }
 
 // @public

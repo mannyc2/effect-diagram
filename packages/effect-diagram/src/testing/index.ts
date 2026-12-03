@@ -8,7 +8,7 @@
  * - `roundTrip`: decode then encode is stable for every codec (Mermaid, line form, data formats).
  * - `patchInverse`: applying a diff then its inverse gives back the model.
  * - `fitSound`: at every width from 320 to 1440 px the drawing fits or reports `scrolls`, keeps its text at the
- *   floor, and draws every part or reports it `omitted`.
+ *   floor, and draws every part or reports it `omitted`, but a part the model's own look hides.
  * - `corpus`: every one of the 522 Mermaid corpus examples of a type reads, writes and reads back equal, and
  *   draws. Fidelity per type is a budget (j1: the four designs hold 30-42 of 55 hard-type examples).
  *
@@ -130,21 +130,15 @@ const failed = (law: string, counterexample: unknown, message: string): LawResul
 })
 
 /**
- * Generated models without a look of their own: the pipeline merges a model's look, and an arbitrary one (type
- * sizes of 5e-324, rules that hide every part) only draws nonsense; the contrast law checks looks.
+ * The guide example and generated models, each with any look of its own: `Look.override`'s ranges keep a generated
+ * look one a real page could write, and the pipeline merges it as it merges any model's look.
  */
 const samples = <M, E>(diagram: Diagram.Diagram<M, E>, options: LawOptions | undefined) => {
   if (options?.models !== undefined) return Effect.succeed(options.models.map((m) => Diagram.salvage(diagram)(m).model))
   const example = diagram.guide.example
   const first = Schema.is(diagram)(example) ? [example] : []
-  const own = (m: M): M => {
-    if (!Keys.isRec(m)) return m
-    const copy = { ...m }
-    Reflect.deleteProperty(copy, "look")
-    return copy
-  }
   return Arbitrary.sampleEffect(arbitrary(diagram), { count: options?.runs ?? 50, seed: 1, size: 8 }).pipe(
-    Effect.map((models) => [...first, ...models.map(own)])
+    Effect.map((models) => [...first, ...models])
   )
 }
 
@@ -233,7 +227,7 @@ export const drawTotal = <M, E>(
 /**
  * At every width from 320 to 1440 px (every 80, and 390 and 768), the drawing fits or reports `scrolls`, its smallest
  * text is at least `minText`, and every part of the model is drawn (a mark's `part` or `parts` names it) or reported
- * `omitted` (no silent loss).
+ * `omitted` (no silent loss), but a part the model's own look hides (a rule on the whole part, in no state).
  */
 export const fitSound = <M, E>(
   diagram: Diagram.Diagram<M, E>,
@@ -242,9 +236,13 @@ export const fitSound = <M, E>(
   Effect.gen(function*() {
     const look = options?.look ?? Look.standard
     for (const model of yield* samples(diagram, options)) {
-      // The model's own look may set the floor, as the pipeline merges it.
+      // The model's own look may set the floor, as the pipeline merges it, and hide parts: those need no mark.
       const own = Keys.isRec(model) && Keys.isRec(model["look"]) ? model["look"] : undefined
-      const floor = Math.max(11, Looks.merge(look, own).metrics.minText)
+      const merged = Looks.forType(Looks.merge(look, own), diagram.name)
+      const floor = Math.max(11, merged.metrics.minText)
+      const whole = (w: Part.Select) => w.role === undefined && w.state === undefined
+      const hides = merged.rules.filter((r) => r.set.hidden === true && whole(r.when))
+      const hidden = new Set(hides.flatMap((r) => Part.select(diagram)(model, r.when).map(Part.key)))
       for (const width of options?.widths ?? [390, 768, ...Array.from({ length: 15 }, (_, i) => 320 + 80 * i)]) {
         const { problems, scene } = yield* Diagram.draw(diagram)(model, { look, width })
         const at = { model, width }
@@ -257,7 +255,7 @@ export const fitSound = <M, E>(
         const drawn = new Set(scene.marks.flatMap((m) => [m.part, ...(m.parts ?? [])]))
         const lost = new Set(problems.flatMap((p) => (p.code === "omitted" ? [p.at] : [])))
         const missing = Part.select(diagram)(model, {}).find((part) =>
-          options?.drawn?.(part, model) !== false && !drawn.has(Part.key(part)) &&
+          options?.drawn?.(part, model) !== false && !drawn.has(Part.key(part)) && !hidden.has(Part.key(part)) &&
           !lost.has(Keys.pointer([part.collection, part.id]))
         )
         if (missing !== undefined) {

@@ -202,7 +202,11 @@ export interface DrawOptions {
   readonly previous?: Scene.Scene | undefined
 }
 
-/** A drawing and everything found on the way: the type's lint, layout and fit problems. */
+/**
+ * A drawing and everything found on the way: the type's lint, layout and fit problems. Every number in the scene is
+ * one SVG draws, within single precision's ±3.4028235e38: a mark holding one past it is left out, and said `omitted`
+ * at each part it draws or shows; a named point holding one is dropped; a size past it is the size of the marks kept.
+ */
 export interface Drawn {
   readonly scene: Scene.Scene
   readonly problems: ReadonlyArray<Problem.Problem>

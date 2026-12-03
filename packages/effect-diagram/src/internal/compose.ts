@@ -15,7 +15,19 @@ import { tree as treeFlat } from "../engines/tree.ts"
 import type * as Layout from "../Layout.ts"
 import type * as Problem from "../Problem.ts"
 import { nearest } from "./keys.ts"
-import { type Box, type End, facing, link, members, NONE, straight, targetIds, withRoutes } from "./place.ts"
+import {
+  type Box,
+  type End,
+  facing,
+  indexOf,
+  link,
+  misaligned,
+  NONE,
+  sizes,
+  straight,
+  targetIds,
+  withRoutes
+} from "./place.ts"
 import * as Run from "./run.ts"
 
 type Rule = Layout.Rule
@@ -286,9 +298,10 @@ export const unhonored = (
 
 /** Checks a custom engine's placement against the rules it says it honours; what it missed is `unmet`. */
 const verify = (graph: Graph, placed: Placed, honors: ReadonlyArray<Tag>): Array<Rule> => {
-  const index = new Map(graph.nodes.map((n, i) => [n.id, i] as const))
+  const index = indexOf(graph)
   const { x, y } = placed
   const out: Array<Rule> = []
+  let off: ReadonlyArray<Rule> | undefined
   for (const r of graph.rules) {
     if (!honors.includes(r._tag) || placed.unmet.includes(r)) continue
     if (r._tag === "Pin") {
@@ -299,8 +312,9 @@ const verify = (graph: Graph, placed: Placed, honors: ReadonlyArray<Tag>): Array
         (r.y !== undefined && Math.abs((y[i] ?? 0) - r.y) > 0.5)
       ) out.push(r)
     } else if (r._tag === "Align") {
-      const at = members(r.targets, index).map((i) => (r.axis === "x" ? x[i] : y[i]) ?? 0)
-      if (Math.max(...at) - Math.min(...at) > 0.5) out.push(r)
+      // By centres, or by starts or ends (`at`), at the sizes the engine placed.
+      off ??= misaligned(graph, index, x, y, sizes(graph, index))
+      if (off.includes(r)) out.push(r)
     } else if (r._tag === "Gap") {
       const [a, b] = [index.get(r.from), index.get(r.to)]
       if (a === undefined || b === undefined) continue
@@ -1186,7 +1200,7 @@ export const manual: Engine = /*#__PURE__*/ withGroups(manualFlat, true, "builti
 export const rail: Engine = /*#__PURE__*/ withGroups(railFlat, true, "builtin")
 export const tree: Engine = /*#__PURE__*/ withGroups(treeFlat)
 export const radial: Engine = /*#__PURE__*/ withGroups(radialFlat)
-export const stress: Engine = /*#__PURE__*/ withGroups(stressFlat, true)
+export const stress: Engine = /*#__PURE__*/ withGroups(stressFlat)
 /**
  * The built-in engines (layered, grid, manual and rail) the page holds: those a `Group` rule may name when the
  * caller offers none. A page that never names grid never loads it.

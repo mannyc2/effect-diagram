@@ -115,6 +115,8 @@ const icon = (g: { readonly icon?: string | undefined; readonly text?: Text.Box 
 const SQUARE: ReadonlyArray<string> = ["box", "rail", "text", "round", "stadium"]
 const CIRCLE = "M0.5 0C0.78 0 1 0.22 1 0.5C1 0.78 0.78 1 0.5 1C0.22 1 0 0.78 0 0.5C0 0.22 0.22 0 0.5 0Z"
 const v = (a: ArrayLike<number> | undefined, i: number): number => a?.[i] ?? 0
+/** A look's own marker or shape: `toString` names none. */
+const own = <T>(r: Readonly<Record<string, T>>, k: string) => (Object.hasOwn(r, k) ? r[k] : undefined)
 const hits = (a: Box, b: Box) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3]
 
 /** SVG path data with M, L, C and Z in a unit box, as subpaths of flat cubics; a leading `!` strokes only. */
@@ -356,7 +358,12 @@ export const prepare = (spec: Spec, context: Diagram.Context) => {
   const measure = (text: string, font: Text.Font, maxWidth = wrap) =>
     context.measure({ text: words(text), font, maxWidth })
   const [pb, pi] = m.space.nodePadding
-  const pathOf = (shape: string) => look.shapes[shape]?.path ?? "M0 0L1 0L1 1L0 1Z"
+  /** The look's outline for a shape, when it draws anything: a path with no subpath is no shape, drawn as a box. */
+  const ownPath = (shape: string) => {
+    const d = own(look.shapes, shape)?.path
+    return d !== undefined && once(PARSED, d, parse).length > 0 ? d : undefined
+  }
+  const pathOf = (shape: string) => ownPath(shape) ?? "M0 0L1 0L1 1L0 1Z"
   const unit = (shape: string) => once(PARSED, pathOf(shape), parse)
   const problems: Array<Problem.Problem> = [...(spec.problems ?? [])]
   const say = (code: Problem.Code, at: string, message: string) =>
@@ -366,8 +373,9 @@ export const prepare = (spec: Spec, context: Diagram.Context) => {
     const s = { ...n.style, ...style(coll(n.key), n.id, n.element, "node") }
     const font = fontOf(s, n.sections === undefined ? "body" : "label")
     const text = measure(n.label, font)
-    const known = NATIVE.includes(n.shape) || look.shapes[n.shape] !== undefined
-    if (!known) say("unknown-shape", n.key, `the shape ${n.shape} is not in the look; ${n.id} is drawn as a box`)
+    const known = NATIVE.includes(n.shape) || ownPath(n.shape) !== undefined
+    const why = own(look.shapes, n.shape) === undefined ? "is not in the look" : "draws nothing"
+    if (!known) say("unknown-shape", n.key, `the shape ${n.shape} ${why}; ${n.id} is drawn as a box`)
     const shape = rail ? "rail" : n.sections !== undefined ? "box" : known ? n.shape : "box"
     const [tw, th] = [text.width + 2 * pi, text.height + 2 * pb]
     // Compartments: cells measured once, set in columns one em apart; a band is its rows and 4 px above and below.
@@ -691,9 +699,9 @@ const paintGroupsAndLines = (p: Prep, at: Placed, c: Canvas) => {
     const color = e.s.stroke ?? "edge"
     const ends: Array<Scene.Mark> = []
     for (const [end, name] of [[true, e.s.head ?? e.head], [false, e.s.tail ?? e.tail]] as const) {
-      const def = name === "none" ? undefined : look.markers[name] ?? look.markers["arrow"]
+      const def = name === "none" ? undefined : own(look.markers, name) ?? look.markers["arrow"]
       if (def === undefined) continue
-      if (look.markers[name] === undefined) {
+      if (own(look.markers, name) === undefined) {
         p.say("unknown-marker", e.key, `the line end ${name} is not in the look; drawn as an arrow`)
       }
       const len = Math.min(24, Math.max(0, def.size ?? 6)) * Math.max(1, w * 0.8)
@@ -744,7 +752,7 @@ const paintNodes = (p: Prep, at: Placed, c: Canvas) => {
     }
     // The look's outline for the shape in a box; later subpaths are stroked details.
     const outline = ([ox, oy, ow, oh]: Box) => {
-      const open = (look.shapes[n.shape]?.path ?? "").startsWith("!")
+      const open = (own(look.shapes, n.shape)?.path ?? "").startsWith("!")
       unit(n.shape).forEach((sub, j) => {
         const points = sub.points.map((q, k) => (k % 2 === 0 ? ox + q * ow : oy + q * oh))
         const fill = j === 0 && !open && sub.closed

@@ -2,8 +2,9 @@
  * The pipeline `Diagram.draw` runs, plainly: the settings layered (the model's `layout`, then the draw's), the look and the
  * room chosen (the look's reading width when no width is given, capped by the type's `maxWidth`), the type's drawing
  * fitted by `Fit.run`, the scene painted in the look, and every problem gathered: the type's lint, the layout's,
- * fitting's, and each label overlap the drawing leaves (`overlap`, by `Scene.lint`'s rule). `draw` adds spans,
- * slices and the engines that wait; nothing here loads Schema.
+ * fitting's, each mark left out for a number past SVG's range (`omitted`), and each label overlap the drawing
+ * leaves (`overlap`, by `Scene.lint`'s rule). `draw` adds spans, slices and the engines that wait; nothing here
+ * loads Schema.
  */
 import type * as Diagram from "../Diagram.ts"
 import * as Fit from "../Fit.ts"
@@ -93,12 +94,74 @@ export const waiting = (known: Array<Wanted>) => (engine: Layout.EffectEngine): 
 export const fit = <M>(self: Diagram.Drawable<M>, model: M, p: Prepared<M>): Run.Run<Scene.Scene> =>
   Fit.run(p.draw, self.forms, model, p.authored, p)
 
-/** The fitted scene painted in the look, with every problem found on the way. */
+/**
+ * SVG promises single precision only (SVG 1.1, basic data types): a number past ±3.4028235e38 draws in no viewer one
+ * can count on, as NaN and the infinities draw in none.
+ */
+const RANGE = 3.4028235e38
+/** Whether SVG draws a number (an absent one is none). */
+const holds = (n: number | undefined) => n === undefined || (n >= -RANGE && n <= RANGE)
+/** `name` when SVG can't draw a number, else "". */
+const out = (name: string, n: number | undefined) => (holds(n) ? "" : name)
+/** `name` when SVG can't draw a number of a list, else "": by index (`every` costs three times as much). */
+const outs = (name: string, ns: ReadonlyArray<number> | undefined) => {
+  for (let i = 0; ns !== undefined && i < ns.length; i++) if (!holds(ns[i])) return name
+  return ""
+}
+/** `x` or `y` when SVG can't draw a mark's place, else "". */
+const place = (m: Scene.Rect | Scene.Text | Scene.Icon) => out("x", m.x) || out("y", m.y)
+
+/** The field of a mark's own kind holding a number SVG can't draw, else "". A kind added fails to compile here. */
+// dprint-ignore: one kind a line
+const own = (m: Scene.Mark): string => {
+  switch (m._tag) {
+    case "Rect": return place(m) || out("width", m.width) || out("height", m.height) || out("radius", m.radius)
+    case "Ellipse": return out("cx", m.cx) || out("cy", m.cy) || out("rx", m.rx) || out("ry", m.ry)
+    case "Path": return outs("outline", m.outline.points)
+    case "Text": return place(m) || outs("text width", m.widths) || out("font size", m.font.size) ||
+      out("font weight", m.font.weight) || out("line height", m.font.lineHeight)
+    case "Icon": return place(m) || out("size", m.size)
+  }
+}
+/** The field of a mark holding a number SVG can't draw, its paint's first, else "". */
+const outside = (m: Scene.Mark): string =>
+  out("stroke width", m.paint?.strokeWidth) || out("opacity", m.paint?.opacity) || outs("dash", m.paint?.dash) ||
+  outs("transform", m.transform) || out("row", m.row) || own(m)
+/** Whether SVG draws a named point. */
+const held = (q: Scene.Point) => holds(q.x) && holds(q.y)
+
+/**
+ * What SVG draws of a scene: the marks and named points it can draw, and its size, or where that is past the range,
+ * the size of the marks kept (0 with none).
+ */
+const drawable = (s: Scene.Scene): Scene.Scene => {
+  const marks = s.marks.filter((m) => outside(m) === "")
+  const box = Scenes.bounds(marks)
+  const edge = (size: number, far: number) => (holds(size) ? size : Math.min(Math.max(far, 0), RANGE))
+  const points = Object.fromEntries(Object.entries(s.points).filter(([, q]) => held(q)))
+  return { ...s, marks, points, width: edge(s.width, box.x + box.width), height: edge(s.height, box.y + box.height) }
+}
+
+/** A mark left out: `omitted` at each part it draws or shows (the id a pointer token), naming its field. */
+const unseen = (m: Scene.Mark): Array<Problem.Problem> => {
+  const message = `${m.id} is not drawn: its ${outside(m)} is out of SVG's range`
+  const at = (part = "") => part && `/${part.replace(/(?<=\/).*/s, Keys.escape)}`
+  return [m.part, ...m.parts ?? []].map((part) => ({ code: "omitted", severity: "warning", at: at(part), message }))
+}
+
+/**
+ * The fitted scene painted in the look, with every problem found on the way. A number past SVG's range (a stroke too
+ * wide to hold, or any other) draws nowhere: a mark holding one is left out, and said `omitted` at each part it drew
+ * or showed; a named point holding one is dropped; a size past the range is the size of the marks kept.
+ */
 export const finish = <M>(self: Diagram.Drawable<M>, model: M, p: Prepared<M>, fitted: Scene.Scene): Diagram.Drawn => {
-  const scene = Scenes.repaint(fitted, p.look)
+  const lost = fitted.marks.filter((m) => outside(m) !== "")
+  const whole = lost.length === 0 && holds(fitted.width) && holds(fitted.height) &&
+    Object.values(fitted.points).every(held)
+  const scene = Scenes.repaint(whole ? fitted : drawable(fitted), p.look)
   const overlaps = Scenes.overlapsOf(scene).filter((problem) => problem.code === "overlap")
   const lint = (self.lint ?? []).flatMap((rule) => rule(model))
-  return { scene, problems: [...lint, ...scene.layout, ...scene.fit.problems, ...overlaps] }
+  return { scene, problems: [...lint, ...scene.layout, ...scene.fit.problems, ...lost.flatMap(unseen), ...overlaps] }
 }
 
 /** A drawing that threw (`omitted`) or ran past its units (`too-large`): an empty scene and why, so no door throws. */

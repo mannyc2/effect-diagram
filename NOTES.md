@@ -161,10 +161,24 @@ named that way; it is not the user's pick.
 - `Diagram.draw`'s spans (the draw, measure, layout, paint and engine spans) capture no stack
   (`captureStackTrace: false`): each span cost an `Error` a draw and pointed only into this library. The core speed
   lane's scratch loop over the 18 built types' typeDraw: Errors 0.85% -> 0.18% of the path's samples.
-- The laws sample models without a `look` of their own: since the pipeline merges a model's look (step 5's note), an
-  arbitrary `Look.Override` draws nonsense metrics (an 0.2 px floor, hidden rules), which is not the type's fault.
-  Looks are tested by their own laws and tests. fitSound's floor reads the look merged with the model's own, at least
-  11 px.
+- The laws sample models with a `look` of their own (lane follow-ups; until then they dropped it, as an arbitrary
+  `Look.Override` drew an 0.2 px floor and 5e-324 px type). `Look.override`'s numbers keep the ranges a real look
+  keeps, and the overrides `Testing.arbitrary` draws keep their floor at or under 12 px and their steps and fonts from
+  12, so the look they make with a built-in one keeps its text over its floor (FRICTION.md, 2026-12-03, Look's
+  ranges). fitSound's floor reads the look merged with the model's own, at least 11 px; a part that look hides (a rule
+  on the whole part, in no state) needs no mark, as a hidden series or slice is a choice, not a loss.
+- A look whose floor is above its own steps draws text under its floor: the pipeline draws a look's steps as they are,
+  and only `Look.audit` says so (`small-text`). With floors drawn up to 32 px, 14 types failed fitSound that way, each
+  for the look and none for itself; the arbitrary's bounds keep it out of the laws, and whether the pipeline should
+  raise the steps to the floor is the lead's call. A rule's `Style` keeps any finite number, as Mermaid's CSS reaches
+  it through three Schema-free readers that keep `stroke-width:200px`; the styles the arbitrary draws keep strokes to
+  8 px, dashes to 16 and opacity 0 to 1. A stroke of any finite width draws or is said: a mark it puts past SVG's range
+  (±3.4028235e38) is left out and said `omitted`, and under a 1.6e227 px stroke the graph types' layouts lie past
+  it, their scenes empty with every part said (Step 5). The architecture service once put on a 1.6e227 px stroke was
+  lost to a look's shape that draws nothing, drawn as a box now (Step 7).
+- An override's fields are `optionalKey` (FRICTION.md, 2026-12-03, Look.Override): a model's look holds no
+  undefined value, so Patch writes op values by `Keys.toJson` again, and `combine` builds no undefined keys. A look's
+  markers and shapes are looked up as its own entries (the graph kit), so a line end named `toString` is unknown.
 
 ## Step 3: Paint
 
@@ -314,6 +328,18 @@ named that way; it is not the user's pick.
   bundled tables if that fails. `responsive` bisects at 8 px and draws each range at its `from` width, one at a time.
 - No door throws: a drawing that throws gives an empty scene and an `omitted` error, one past its units `too-large`;
   `drawTotal` and `corpus` read those. Every `overlap` Scene.lint finds in the painted scene is in `problems`.
+- Every number in a drawn scene is one SVG draws (`Diagram.Drawn`): SVG promises single precision only, so
+  `finish` checks each mark's numbers by field against ±3.4028235e38 (NaN and the infinities fail): its paint's
+  stroke width, opacity and dash, its transform and row, then its kind's own, by a switch over `_tag` that a new
+  kind fails to compile without. A mark with one past the range is left out before painting and said `omitted`
+  (warning) at each part it draws or shows, naming the mark and the field, paint first ("nodes/a is not drawn: its
+  stroke width is out of SVG's range"); a named point past it is dropped, and a width or height past it is the kept
+  marks' extent (0 with none). A look's style keeps any finite number: a stroke, dash or opacity of
+  Number.MAX_VALUE leaves out each mark carrying it, and under a 1.6e227 px stroke the graph types' layouts grow past
+  the range, their scenes empty with every part said; the fit's numbers still tell what the drawing needed.
+  test/Extremes.test.ts draws the 33 types in ten extreme looks that decode and puts each number of each mark kind
+  past the range in turn; the check costs under 1 µs a draw on the graph fixtures (FRICTION.md, 2026-12-03,
+  Diagram.Drawn).
 - `fitSound` draws at 390, 768 and 320 to 1440 every 80 px with a floor of max(11, the look's minText); a part is
   drawn when a mark's `part` or `parts` names its key, and omitted when an `omitted` problem is at `/collection/id`.
 - The toy's drawing moved to test/toy-draw.ts, with no Schema, so the draw-only page loads none. Labels wrap to
@@ -455,6 +481,9 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   fr-circ, cross-circ, hourglass and bolt are small marks with the label underneath. Lines end on non-rectangular
   outlines. The standard look draws `diamond` with hexagon's outline (look.ts, from step 3); the mermaid look draws
   a rhombus.
+- A look's shape whose path has no subpath (`9`, an empty path, a lone `M0 0`) draws nothing: the node is drawn as a
+  box and said `unknown-shape` ("the shape x draws nothing"), as for a shape the look lacks. A part with no words
+  drawn by such a shape alone (an unlabelled architecture service, a junction, a state's fork) had no mark at all.
 - Repeated pairs: only a line the engine laid over an earlier one of its pair (midpoints within 6 px, as the
   straight-line engines do) bows aside, 14 px a step, and gets its own label place. A label tries the engine's
   place, then t = 0.5, 0.35, 0.65, 0.2 and 0.8 along the line and beside it, then up to 8 steps across and below
@@ -968,15 +997,22 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   leaves free, a pixel past half the node spacing (each pass sweeps the parts by left edge; at most 400 passes), the
   rules are projected once more, and each axis no pin holds starts at 0. A rule the pins leave no room for comes back
   unmet (an Align over two parts pinned apart, a Gap between two pinned parts).
-- Stress and the composer: `Compose.stress` is `withGroups(stressFlat, true)`; `withGroups` takes `own`, which adds
-  the flat engine to the trusted set when the composed one is made, so it is trusted only on a page that uses it. In
-  the set's literal, as the four built-ins are, every graph page would load it (flowchart's draw page 43,070 B
-  against 41,438; now 41,450); untrusted, as tree and radial are, the composer's check reads an Align by centres, so
-  an Align at start or end over parts of different widths would come back unmet though met, and its lines would be
-  routed twice. Pins are exact in the engine's frame; the composer's `normalise` moves a level whose parts reach
-  below 0 (as it does for manual), so in a composed drawing pins hold relative to each other, as the test checks. Not
-  in `Compose.builtins`, and flowchart's engines (plan/API.md: "Layered first (the default), then stress, grid, tree,
-  manual and rail") do not list it or tree yet: the lead's call, as flowchart is step 7's.
+- Stress and the composer: `Compose.stress` is `withGroups(stressFlat)`, untrusted as tree and radial are (lane
+  follow-ups; at 8f it was `withGroups(stressFlat, true)`, trusted through `own`, since the check read an Align by
+  centres only). The composer's check (`verify`) reads an Align by centres, starts or ends through place.ts's
+  `misaligned`, grid's own check, at the sizes the level's rules give, so an Align at start or end over parts of
+  different widths comes back met (StressEngine.test's `b` and `c` at start; Layout.test's custom engine `lefts`).
+  Its lines are not routed twice: the engine routes every line (`finishPlaced`), so `withRoutes` hands its placement
+  back as it is (763 of 763 stress levels in the 372 drawings of flowchart's and architecture's corpora and fixtures
+  with `engine: "stress"` at 390, 768 and 1440, counted in a scratch copy); the composer copies its routes before
+  moving them, as for any engine it does not trust. Those 372 drawings and their problems are the same before and
+  after, and flowchart's draw page went 49,836 -> 49,813 B (it holds grid, so `misaligned` was there; the tree pages
+  gain it, +60 to +74 B). `bun bench/measure.ts` before and after (load 4): firstDraw net 60.3 -> 60.4 ms on bun,
+  165.5 -> 162.0 on node; typeDraw flowchart 0.390 -> 0.377 ms, architecture 0.334 -> 0.349 (neither runs the
+  check). `own` stays for layered, grid, manual and rail. Pins are exact in the engine's frame; the composer's
+  `normalise` moves a level whose parts reach below 0 (as it does for manual), so in a composed drawing pins hold
+  relative to each other, as the test checks. Not in `Compose.builtins`; flowchart's and architecture's engines
+  list it (step 8b).
 - Stress, timings (`bun $S/stress/time.ts`, load 5.92; random connected graphs, a spanning tree plus n/4 more lines,
   parts 60-140 by 36 px, the median of five runs): 10 parts 0.4 ms, 30 1.0, 100 12.4, 200 66.3, 400 189.9, with 0
   overlapping parts at each; rounds (`bun $S/stress/rounds.ts`) 54, 77, 238, 300 and 199. The first overlap pass,

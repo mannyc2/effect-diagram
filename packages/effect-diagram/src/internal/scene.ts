@@ -524,7 +524,12 @@ const covers = (m: Mark | undefined, at: Point) =>
  * or over lines, text under the floor (11 px at the scene's scale), press targets under 24 px, and text contrast
  * against what it sits on, in each scheme the palette has.
  */
-export const lint = (scene: Scene.Scene): ReadonlyArray<Problem.Problem> => {
+export const lint = (scene: Scene.Scene): ReadonlyArray<Problem.Problem> => check(scene, true)
+
+/** Text over text or over lines, the one check a draw reports (the pipeline's finish), without the contrast. */
+export const overlapsOf = (scene: Scene.Scene): ReadonlyArray<Problem.Problem> => check(scene, false)
+
+const check = (scene: Scene.Scene, all: boolean): ReadonlyArray<Problem.Problem> => {
   const out: Array<Problem.Problem> = []
   const say = (code: Problem.Problem["code"], m: Mark, message: string, more?: Partial<Problem.Problem>) =>
     out.push({
@@ -542,10 +547,13 @@ export const lint = (scene: Scene.Scene): ReadonlyArray<Problem.Problem> => {
     ? ["light", "dark"] as const
     : ["light"] as const
   const ids = new Set<string>()
+  const boxes: Array<Box> = []
+  const box = (j: number, mark: Mark) => (boxes[j] ??= boxed(mark))
   for (const [i, m] of scene.marks.entries()) {
+    if (!all && m._tag !== "Text") continue
     if (ids.has(m.id)) say("duplicate-id", m, `mark id ${m.id} is used twice`, { severity: "error" })
     ids.add(m.id)
-    const b = boxed(m)
+    const b = box(i, m)
     if (!finite(b)) {
       say("wrong-value", m, `mark ${m.id} has a number that is not finite`, { severity: "error" })
       continue
@@ -561,18 +569,20 @@ export const lint = (scene: Scene.Scene): ReadonlyArray<Problem.Problem> => {
     const size = m.font.size * scene.fit.scale
     if (size < 11) say("small-text", m, `${m.id} is ${size.toFixed(1)} px, under 11`)
     const centre = { x: b.x + b.width / 2, y: b.y + b.height / 2 }
-    const behind = candidates(scene, b, 0).filter((j) => j < i)
+    // Overlaps alone in a small scene: every mark before the label, which needs no grid (and no shape's box).
+    const behind = all || scene.marks.length > 128 ? candidates(scene, b, 0).filter((j) => j < i) : [...Array(i).keys()]
     for (const j of behind) {
+      // Only text and open lines can be overlapped; a filled shape under a label only covers a line.
       const o = scene.marks[j]
-      if (o === undefined || !overlaps(b, boxed(o))) continue
+      if (
+        o === undefined || (o._tag !== "Text" && (o._tag !== "Path" || o.outline.closed)) || !overlaps(b, box(j, o))
+      ) continue
       if (o._tag === "Text") say("overlap", m, `${m.id} overlaps the text ${o.id}`, { related: [o.id] })
-      else if (
-        o._tag === "Path" && !o.outline.closed && crosses(flat(o).points, b) &&
-        !behind.some((k) => k > j && covers(scene.marks[k], centre))
-      ) {
+      else if (crosses(flat(o).points, b) && !behind.some((k) => k > j && covers(scene.marks[k], centre))) {
         say("overlap", m, `${m.id} lies over the line ${o.id}`, { related: [o.id] })
       }
     }
+    if (!all) continue
     const top = behind.filter((j) => covers(scene.marks[j], centre)).pop()
     const under = (top === undefined ? undefined : scene.marks[top]?.paint?.fill) ?? "canvas"
     for (const scheme of schemes) {

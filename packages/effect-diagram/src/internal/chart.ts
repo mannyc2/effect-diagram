@@ -1,0 +1,461 @@
+/**
+ * The chart kit: what pie, XY, radar, quadrant, sankey and venn share (L-chart-lines). Fonts and margins from the
+ * look; colours by contrast job (series that pass 3:1 as lines, light fills outlined, label colours that pass 4.5:1 on
+ * their fill in both schemes); look rules through the one styler; the layout rules a chart honours, and nudges;
+ * legends that wrap rather than drop; the scene record. Plain: no Effect, no Schema.
+ */
+import type * as Diagram from "../Diagram.ts"
+import type * as Layout from "../Layout.ts"
+import type * as Look from "../Look.ts"
+import type * as Problem from "../Problem.ts"
+import type * as Scene from "../Scene.ts"
+import type * as Text from "../Text.ts"
+import * as Color from "./color.ts"
+import { picks } from "./keys.ts"
+import * as Looks from "./look.ts"
+import * as Scenes from "./scene.ts"
+
+export type Step = keyof Look.Metrics["type"]
+type Box = { readonly x: number; readonly y: number; readonly width: number; readonly height: number }
+
+/** A type step as a font, with what a look rule sets on text (size step, weight, the mono face). */
+export const fontOf = (m: Look.Metrics, step: Step, s: Look.Style = {}): Text.Font => {
+  const t = m.type[s.size ?? step]
+  return {
+    ...(s.font === "mono" ? m.mono : m.font),
+    size: t.size,
+    lineHeight: t.line / t.size,
+    weight: s.weight ?? t.weight
+  }
+}
+
+/**
+ * The drawing's width (the room, else `natural`, never past the look's max width for the type) and its margin:
+ * phones and narrow columns (under 600 px) take the narrow margin (r11).
+ */
+export const room = (context: Diagram.Context, type: string, natural: number) => {
+  const m = context.look.metrics
+  const width = Math.min(context.width ?? natural, m.maxWidth[type] ?? Infinity)
+  return { width, margin: width < 600 ? m.space.margin.narrow : m.space.margin.wide }
+}
+
+/** The pieces a label never breaks inside: words, split after punctuation as wrapping does. */
+export const pieces = (text: string): Array<string> =>
+  text.split(/\s+/).filter((w) => w !== "").flatMap((w) => w.split(/(?<=[-/–—_.:,;|])(?=\S)/))
+
+/** The widest piece of a label: what a column must hold so no word breaks. */
+export const widest = (measure: Text.Measure, font: Text.Font, text: string): number =>
+  pieces(text).reduce((w, p) => Math.max(w, measure({ text: p, font }).width), 0)
+
+/**
+ * Numbers as people write them: thousands grouped, at most `digits` decimals, trailing zeros dropped (what
+ * `toLocaleString("en-US", { maximumFractionDigits })` writes). Plain: a formatter per call took 84% of a pie's
+ * draw (s4-9e), and the first `Intl.NumberFormat` of a process costs about 0.8 ms.
+ */
+export const formatNumber = (v: number, digits = 2): string => {
+  const shortest = String(Math.abs(v))
+  if (!Number.isFinite(v) || shortest.includes("e")) {
+    return Number.isFinite(v) ? v.toLocaleString("en-US", { maximumFractionDigits: digits }) : String(v)
+  }
+  // Round the shortest decimal that reads back as `v`, half away from zero, as ICU does (1.005 is 1.01, not 1).
+  const dot = shortest.indexOf(".")
+  let [whole, part] = dot < 0 ? [shortest, ""] : [shortest.slice(0, dot), shortest.slice(dot + 1)]
+  if (part.length > digits) {
+    const up = part.charCodeAt(digits) >= 53
+    part = part.slice(0, digits)
+    if (up) {
+      // Add one in the last kept place: trailing nines carry into the whole number, which may grow a digit.
+      let n = whole + part
+      let i = n.length - 1
+      while (i >= 0 && n[i] === "9") i--
+      n = i < 0
+        ? `1${"0".repeat(n.length)}`
+        : `${n.slice(0, i)}${String.fromCharCode(n.charCodeAt(i) + 1)}${"0".repeat(n.length - i - 1)}`
+      ;[whole, part] = [n.slice(0, n.length - digits), n.slice(n.length - digits)]
+    }
+  }
+  while (part.endsWith("0")) part = part.slice(0, -1)
+  const sign = v < 0 || Object.is(v, -0) ? "-" : ""
+  const grouped = whole.length > 3 ? whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",") : whole
+  return `${sign}${grouped}${part === "" ? "" : `.${part}`}`
+}
+
+/** A share as a percentage: one decimal under 10%, none above. */
+export const percent = (share: number): string => `${formatNumber(share * 100, share < 0.1 ? 1 : 0)}%`
+
+// ---------------------------------------------------------------------------------------------------------------
+// Colours by contrast job
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Series colours in order: the accent, the strong neutral, then Okabe-Ito hues apart from the accent's blue. */
+// dprint-ignore: a list of tokens
+const SERIES = ["accent", "strong", "categorical.5", "categorical.2", "categorical.6", "categorical.0", "categorical.1", "categorical.3"]
+/** Slice colours: the Okabe-Ito order, blue first. */
+// dprint-ignore: a list of tokens
+export const SLICES = ["categorical.4", "categorical.0", "categorical.2", "categorical.5", "categorical.6", "categorical.1", "categorical.3", "categorical.7"]
+const DASHES: ReadonlyArray<ReadonlyArray<number> | undefined> = [undefined, [6, 3], [2, 3], [8, 3, 2, 3]]
+
+/** Contrast per look, by colour pair: a look is a value, and its colours' ratios never change. */
+type Worst = { readonly ratio: number; readonly scheme: string }
+const RATIOS = /*#__PURE__*/ new WeakMap<Look.Look, Map<string, Map<string, Worst>>>()
+
+export interface Paints {
+  /** The scheme where two colours (tokens or CSS) are closest in contrast: the lowest ratio, Infinity when unknown. */
+  readonly worst: (a: string, b: string) => { readonly ratio: number; readonly scheme: string }
+  readonly ratio: (a: string, b: string) => number
+  /** Colours for series; lines take only colours that pass 3:1 on the canvas in every scheme. */
+  readonly series: (kinds: ReadonlyArray<"bar" | "line">) => ReadonlyArray<{
+    readonly colour: string
+    readonly dash?: ReadonlyArray<number> | undefined
+  }>
+  /** A fill under 3:1 on the canvas takes a 1 px edge outline (r11). */
+  readonly outline: (fill: string) => Scene.Paint
+  /** The first label colour that passes 4.5:1 on `fill` in every scheme, or undefined. */
+  readonly onFill: (fill: string) => string | undefined
+}
+
+export const paints = (look: Look.Look): Paints => {
+  const cache = RATIOS.get(look) ?? new Map<string, Map<string, Worst>>()
+  RATIOS.set(look, cache)
+  const schemes = Looks.schemesOf(look)
+  const css = (c: string, p: Look.Palette) => Looks.colorOf(p, c) ?? Looks.colorOf(look.light, c) ?? c
+  const worst = (a: string, b: string) => {
+    const row = cache.get(a) ?? new Map<string, Worst>()
+    let low = row.get(b)
+    if (low !== undefined) return low
+    low = { ratio: Infinity, scheme: "light" }
+    for (const [scheme, p] of schemes) {
+      const r = Color.ratio(css(a, p), css(b, p))
+      if (r !== undefined && r < low.ratio) low = { ratio: r, scheme }
+    }
+    cache.set(a, row.set(b, low))
+    return low
+  }
+  const ratio = (a: string, b: string) => worst(a, b).ratio
+  const strong = (t: string) => ratio(t, "canvas") >= 3
+  return {
+    worst,
+    ratio,
+    series: (kinds) => {
+      // One sequence for bars and lines, so no two series share a colour; a line skips colours under 3:1. Once every
+      // colour is taken the sequence starts again, and lines then take a dash so they stay apart.
+      const used = new Set<string>()
+      let round = 0
+      return kinds.map((k) => {
+        const free = (t: string) => !used.has(t) && (k === "bar" || strong(t))
+        if (!SERIES.some(free)) {
+          used.clear()
+          round++
+        }
+        const colour = SERIES.find(free) ?? "accent"
+        used.add(colour)
+        const dash = k === "line" ? DASHES[round % DASHES.length] : undefined
+        return dash === undefined ? { colour } : { colour, dash }
+      })
+    },
+    outline: (fill) =>
+      ratio(fill, "canvas") < 3 ? { fill, stroke: "edge", strokeWidth: look.metrics.stroke.border } : { fill },
+    onFill: (fill) => ["textOnAccent", "text", "#000000", "#ffffff"].find((c) => ratio(c, fill) >= 4.5)
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Layout rules
+// ---------------------------------------------------------------------------------------------------------------
+
+/** A part a rule may name: its collection, its key and its element (for selectors). */
+export interface Named {
+  readonly collection: string
+  readonly key: string
+  readonly element: unknown
+}
+
+const isList = (t: Layout.Targets): t is ReadonlyArray<string> => Array.isArray(t)
+
+/** The parts a rule's targets pick (as `collection/key`), plus plain names the chart knows (`pie`, `plot`). */
+export const targetsOf = (targets: Layout.Targets, parts: ReadonlyArray<Named>, type: string): Array<string> =>
+  isList(targets)
+    ? targets.map((t) => {
+      const p = parts.find((q) => t === q.key || t === `${q.collection}/${q.key}`)
+      return p === undefined ? t : `${p.collection}/${p.key}`
+    })
+    : parts.filter((p) => picks(targets, type, p.collection, p.key, p.element)).map((p) => `${p.collection}/${p.key}`)
+
+/** A problem, at `info` for what a form moved and `warning` for the rest. */
+export const problem = (code: Problem.Problem["code"], at: string, message: string, more?: Partial<Problem.Problem>) =>
+  ({ code, severity: INFO.includes(code) ? "info" : "warning", at, message, ...more }) satisfies Problem.Problem
+const INFO: ReadonlyArray<string> = ["moved-label", "form-changed", "thinned-ticks", "wrapped"]
+
+/** A lint's warning at `at`, with the fix that puts `value` there when there is one. */
+export const warn = (
+  code: Problem.Problem["code"],
+  at: string,
+  message: string,
+  value?: Problem.Problem["expected"]
+) => [
+  problem(code, at, message, value === undefined ? {} : { fix: [{ op: "replace" as const, path: at, value }] })
+]
+
+/** A list cut or padded to `n`. */
+export const fitted = <A>(list: ReadonlyArray<A>, n: number, fill: A): Array<A> => [
+  ...list.slice(0, n),
+  ...Array<A>(Math.max(0, n - list.length)).fill(fill)
+]
+
+/**
+ * A chart's rules: the tags it does not honour (`unhonored`) and an engine it has none of (`unknown-engine`; its own
+ * `layouts`, which its forms name, are not) said once; targets as part keys; numbers held to a sane range and said
+ * as `unmet` when they were not (a Size of 10⁹ px).
+ */
+export const rules = (
+  settings: Layout.Settings,
+  parts: ReadonlyArray<Named>,
+  type: string,
+  honors: ReadonlyArray<Layout.Tag>,
+  layouts: ReadonlyArray<string> = []
+) => {
+  const problems: Array<Problem.Problem> = []
+  const all = settings.rules ?? []
+  if (settings.engine !== undefined && !layouts.includes(settings.engine)) {
+    const fix = [{ op: "remove" as const, path: "/layout/engine" }]
+    problems.push(
+      problem("unknown-engine", "/layout/engine", `a ${type} has its own layout, not ${settings.engine}`, { fix })
+    )
+  }
+  all.forEach((r, i) => {
+    if (!honors.includes(r._tag)) {
+      problems.push(
+        problem(
+          "unhonored",
+          `/layout/rules/${i}`,
+          `a ${type} does not honour ${r._tag}; it honours ${honors.join(", ")}`
+        )
+      )
+    }
+  })
+  const unmet = (r: Layout.Rule, why: string) =>
+    void problems.push(problem("unmet", `/layout/rules/${Math.max(0, all.indexOf(r))}`, `${r._tag} not met: ${why}`))
+  return {
+    problems,
+    unmet,
+    targets: (t: Layout.Targets) => targetsOf(t, parts, type),
+    of: <T extends Layout.Tag>(tag: T) =>
+      all.filter((r): r is Extract<Layout.Rule, { readonly _tag: T }> => r._tag === tag),
+    hold: (r: Layout.Rule, v: number, [lo, hi]: readonly [number, number]) => {
+      const h = Math.min(hi, Math.max(lo, v))
+      if (h !== v) unmet(r, `${v} is held to ${h}`)
+      return h
+    }
+  }
+}
+
+/** A mark moved by `dx`, `dy`. */
+export const move = (m: Scene.Mark, dx: number, dy: number): Scene.Mark => {
+  if (m._tag === "Ellipse") return { ...m, cx: m.cx + dx, cy: m.cy + dy }
+  if (m._tag !== "Path") return { ...m, x: m.x + dx, y: m.y + dy }
+  return { ...m, outline: { ...m.outline, points: m.outline.points.map((v, i) => v + (i % 2 === 0 ? dx : dy)) } }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Marks
+// ---------------------------------------------------------------------------------------------------------------
+
+/** The model part, morph key and data row a mark draws, and other parts it draws too (a bar's series). */
+export interface Tags {
+  readonly part?: string | undefined
+  readonly key?: string | undefined
+  readonly row?: number | undefined
+  readonly parts?: ReadonlyArray<string> | undefined
+}
+
+/** The tags a mark carries, the unset left out; most marks carry all three. */
+const tags = (t: Tags | undefined): Tags =>
+  t === undefined
+    ? {}
+    : t.part !== undefined && t.key !== undefined && t.row !== undefined && t.parts === undefined
+    ? { part: t.part, key: t.key, row: t.row }
+    : {
+      ...(t.part === undefined ? {} : { part: t.part }),
+      ...(t.key === undefined ? {} : { key: t.key }),
+      ...(t.row === undefined ? {} : { row: t.row }),
+      ...(t.parts === undefined ? {} : { parts: t.parts })
+    }
+
+/** Where a label goes and how it reads: its box's top, `x` at its start (the default), middle or end. */
+export interface At {
+  readonly x: number
+  readonly top: number
+  readonly anchor?: Scene.Text["anchor"] | undefined
+  readonly role?: Scene.Role | undefined
+  readonly fill?: string | undefined
+}
+
+/** A measured label: a `label` in `text` colour unless `at` says otherwise. */
+export const text = (id: string, box: Text.Box, font: Text.Font, at: At, t?: Tags): Scene.Text => ({
+  _tag: "Text",
+  id,
+  role: at.role ?? "label",
+  ...tags(t),
+  x: at.x,
+  y: at.top + box.ascent,
+  lines: box.lines,
+  widths: box.widths,
+  font,
+  anchor: at.anchor ?? "start",
+  paint: { fill: at.fill ?? "text" }
+})
+
+/**
+ * An arc as cubics of at most a quarter turn, appended to `out` (which ends at the arc's start). Angles in radians
+ * from twelve o'clock, clockwise.
+ */
+export const arc = (out: Array<number>, cx: number, cy: number, r: number, a0: number, a1: number): Array<number> => {
+  const n = Math.max(1, Math.ceil(Math.abs(a1 - a0) / (Math.PI / 2) - 1e-9))
+  for (let i = 0; i < n; i++) {
+    const [s, e] = [a0 + ((a1 - a0) * i) / n, a0 + ((a1 - a0) * (i + 1)) / n]
+    const k = (4 / 3) * Math.tan((e - s) / 4) * r
+    const [x0, y0, x3, y3] = [cx + Math.sin(s) * r, cy - Math.cos(s) * r, cx + Math.sin(e) * r, cy - Math.cos(e) * r]
+    out.push(x0 + k * Math.cos(s), y0 + k * Math.sin(s), x3 - k * Math.cos(e), y3 - k * Math.sin(e), x3, y3)
+  }
+  return out
+}
+
+/** An outline as a mark. */
+export const path = (
+  id: string,
+  role: Scene.Role,
+  outline: Scene.Outline,
+  paint: Scene.Paint,
+  t?: Tags
+): Scene.Path => ({ _tag: "Path", id, role, ...tags(t), outline, paint })
+
+export const rect = (id: string, role: Scene.Role, b: Box, paint: Scene.Paint, t?: Tags, radius = 0): Scene.Rect => ({
+  _tag: "Rect",
+  id,
+  role,
+  ...tags(t),
+  x: b.x,
+  y: b.y,
+  width: b.width,
+  height: b.height,
+  ...(radius === 0 ? {} : { radius }),
+  paint
+})
+
+/** A polyline as an open outline of straight cubics. */
+export const line = (id: string, role: Scene.Role, xy: ReadonlyArray<number>, paint: Scene.Paint, t?: Tags) => {
+  const points = xy.slice(0, 2)
+  for (let i = 2; i + 1 < xy.length; i += 2) Scenes.line(points, xy[i] ?? 0, xy[i + 1] ?? 0)
+  return path(id, role, { points, closed: false }, paint, t)
+}
+
+/** A canvas-coloured box under a label that crosses grid lines (r11). */
+export const halo = (id: string, b: Box, pad: number, t?: Tags): Scene.Rect =>
+  rect(id, "label", { ...b, x: b.x - pad, width: b.width + 2 * pad }, { fill: "canvas" }, t, pad)
+
+/**
+ * Places boxes along one axis, in order and `gap` apart, as near their wished starts as that allows (least squares,
+ * by pooling adjacent violators): a crowd spreads both ways round where it wants to be.
+ */
+export const spread = (wish: ReadonlyArray<number>, size: ReadonlyArray<number>, gap: number): Array<number> => {
+  const offset: Array<number> = []
+  let sum = 0
+  for (const s of size) [offset[offset.length], sum] = [sum, sum + s + gap]
+  const blocks: Array<{ total: number; n: number }> = []
+  wish.forEach((w, i) => {
+    blocks.push({ total: w - (offset[i] ?? 0), n: 1 })
+    for (let b = blocks.length; b > 1; b = blocks.length) {
+      const [x, y] = [blocks[b - 2] ?? { total: 0, n: 1 }, blocks[b - 1] ?? { total: 0, n: 1 }]
+      if (x.total / x.n <= y.total / y.n) break
+      blocks.splice(b - 2, 2, { total: x.total + y.total, n: x.n + y.n })
+    }
+  })
+  return blocks.flatMap((b) => Array.from({ length: b.n }, () => b.total / b.n)).map((v, i) => v + (offset[i] ?? 0))
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Legends
+// ---------------------------------------------------------------------------------------------------------------
+
+export interface LegendItem extends Tags {
+  readonly id: string
+  readonly text: string
+  readonly swatch: "box" | "line"
+  readonly paint: Scene.Paint
+}
+
+/** Where legend items go in rows from `x`, wrapping at `maxWidth`, and the height they take. Nothing is left out. */
+export const legendFlow = (
+  texts: ReadonlyArray<string>,
+  at: { readonly x: number; readonly top: number; readonly maxWidth: number },
+  m: Look.Metrics,
+  measure: Text.Measure
+) => {
+  const [font, g] = [fontOf(m, "caption"), m.space.grid]
+  const out: Array<{ readonly x: number; readonly top: number; readonly box: Text.Box }> = []
+  let [cx, cy, rowH] = [at.x, at.top, 0]
+  for (const t of texts) {
+    const box = measure({ text: t, font, maxWidth: Math.max(3 * g, at.maxWidth - 5 * g) })
+    const w = 5 * g + box.width
+    if (cx > at.x && cx + w > at.x + at.maxWidth) [cx, cy, rowH] = [at.x, cy + rowH + g, 0]
+    out.push({ x: cx, top: cy, box })
+    cx += w + 5 * g
+    rowH = Math.max(rowH, box.height)
+  }
+  return { at: out, height: texts.length === 0 ? 0 : cy + rowH - at.top }
+}
+
+/** Legend marks: a swatch (a box, or a line for a line series) and the series' name for each item. */
+export const legend = (
+  items: ReadonlyArray<LegendItem>,
+  at: { readonly x: number; readonly top: number; readonly maxWidth: number },
+  m: Look.Metrics,
+  measure: Text.Measure
+) => {
+  const [font, g] = [fontOf(m, "caption"), m.space.grid]
+  const flow = legendFlow(items.map((i) => i.text), at, m, measure)
+  const marks: Array<Scene.Mark> = []
+  items.forEach((it, i) => {
+    const { x, top, box } = flow.at[i] ?? { x: 0, top: 0, box: measure({ text: "", font }) }
+    const mid = top + m.type.caption.line / 2
+    if (it.swatch === "box") {
+      marks.push(rect(`${it.id}.swatch`, "legend", { x, y: mid - g, width: 3 * g, height: 2 * g }, it.paint, it, 2))
+    } else {
+      const stroke = it.paint.stroke ?? it.paint.fill
+      const paint = { stroke, strokeWidth: m.stroke.emphasis, ...(it.paint.dash ? { dash: it.paint.dash } : {}) }
+      marks.push(line(`${it.id}.swatch`, "legend", [x, mid, x + 3 * g, mid], paint, it))
+    }
+    marks.push(text(`${it.id}.text`, box, font, { x: x + 5 * g, top, role: "legend", fill: "text2" }, it))
+  })
+  return { marks, height: flow.height }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The scene
+// ---------------------------------------------------------------------------------------------------------------
+
+/** The scene a chart returns: rule problems on `layout`, what the drawing moved on `fit`; fitting fills the rest. */
+export const finish = (o: {
+  readonly type: string
+  readonly width: number
+  readonly height: number
+  readonly marks: ReadonlyArray<Scene.Mark>
+  readonly title: string | undefined
+  readonly description: string
+  readonly layout: ReadonlyArray<Problem.Problem>
+  readonly problems: ReadonlyArray<Problem.Problem>
+  readonly points?: Readonly<Record<string, Scene.Point>> | undefined
+}): Scene.Scene => {
+  const base = Scenes.empty(Math.ceil(o.width), Math.ceil(o.height))
+  return {
+    ...base,
+    type: o.type,
+    marks: o.marks,
+    title: o.title ?? "",
+    description: o.description,
+    engine: o.type,
+    layout: o.layout,
+    points: o.points ?? {},
+    fit: { ...base.fit, problems: o.problems }
+  }
+}

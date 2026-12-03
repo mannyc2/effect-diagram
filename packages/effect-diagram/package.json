@@ -115,6 +115,26 @@
       "types": "./dist/Track.d.ts",
       "default": "./dist/Track.js"
     },
+    "./types/eventmodeling": {
+      "@effect-diagram/source": "./src/types/eventmodeling/index.ts",
+      "types": "./dist/types/eventmodeling/index.d.ts",
+      "default": "./dist/types/eventmodeling/index.js"
+    },
+    "./types/eventmodeling/draw": {
+      "@effect-diagram/source": "./src/types/eventmodeling/draw.ts",
+      "types": "./dist/types/eventmodeling/draw.d.ts",
+      "default": "./dist/types/eventmodeling/draw.js"
+    },
+    "./types/eventmodeling/mermaid": {
+      "@effect-diagram/source": "./src/types/eventmodeling/mermaid.ts",
+      "types": "./dist/types/eventmodeling/mermaid.d.ts",
+      "default": "./dist/types/eventmodeling/mermaid.js"
+    },
+    "./types/eventmodeling/model": {
+      "@effect-diagram/source": "./src/types/eventmodeling/model.ts",
+      "types": "./dist/types/eventmodeling/model.d.ts",
+      "default": "./dist/types/eventmodeling/model.js"
+    },
     "./types/flowchart": {
       "@effect-diagram/source": "./src/types/flowchart/index.ts",
       "types": "./dist/types/flowchart/index.d.ts",
@@ -135,6 +155,46 @@
       "types": "./dist/types/flowchart/model.d.ts",
       "default": "./dist/types/flowchart/model.js"
     },
+    "./types/gantt": {
+      "@effect-diagram/source": "./src/types/gantt/index.ts",
+      "types": "./dist/types/gantt/index.d.ts",
+      "default": "./dist/types/gantt/index.js"
+    },
+    "./types/gantt/draw": {
+      "@effect-diagram/source": "./src/types/gantt/draw.ts",
+      "types": "./dist/types/gantt/draw.d.ts",
+      "default": "./dist/types/gantt/draw.js"
+    },
+    "./types/gantt/mermaid": {
+      "@effect-diagram/source": "./src/types/gantt/mermaid.ts",
+      "types": "./dist/types/gantt/mermaid.d.ts",
+      "default": "./dist/types/gantt/mermaid.js"
+    },
+    "./types/gantt/model": {
+      "@effect-diagram/source": "./src/types/gantt/model.ts",
+      "types": "./dist/types/gantt/model.d.ts",
+      "default": "./dist/types/gantt/model.js"
+    },
+    "./types/gitgraph": {
+      "@effect-diagram/source": "./src/types/gitgraph/index.ts",
+      "types": "./dist/types/gitgraph/index.d.ts",
+      "default": "./dist/types/gitgraph/index.js"
+    },
+    "./types/gitgraph/draw": {
+      "@effect-diagram/source": "./src/types/gitgraph/draw.ts",
+      "types": "./dist/types/gitgraph/draw.d.ts",
+      "default": "./dist/types/gitgraph/draw.js"
+    },
+    "./types/gitgraph/mermaid": {
+      "@effect-diagram/source": "./src/types/gitgraph/mermaid.ts",
+      "types": "./dist/types/gitgraph/mermaid.d.ts",
+      "default": "./dist/types/gitgraph/mermaid.js"
+    },
+    "./types/gitgraph/model": {
+      "@effect-diagram/source": "./src/types/gitgraph/model.ts",
+      "types": "./dist/types/gitgraph/model.d.ts",
+      "default": "./dist/types/gitgraph/model.js"
+    },
     "./types/ishikawa": {
       "@effect-diagram/source": "./src/types/ishikawa/index.ts",
       "types": "./dist/types/ishikawa/index.d.ts",
@@ -154,6 +214,46 @@
       "@effect-diagram/source": "./src/types/ishikawa/model.ts",
       "types": "./dist/types/ishikawa/model.d.ts",
       "default": "./dist/types/ishikawa/model.js"
+    },
+    "./types/journey": {
+      "@effect-diagram/source": "./src/types/journey/index.ts",
+      "types": "./dist/types/journey/index.d.ts",
+      "default": "./dist/types/journey/index.js"
+    },
+    "./types/journey/draw": {
+      "@effect-diagram/source": "./src/types/journey/draw.ts",
+      "types": "./dist/types/journey/draw.d.ts",
+      "default": "./dist/types/journey/draw.js"
+    },
+    "./types/journey/mermaid": {
+      "@effect-diagram/source": "./src/types/journey/mermaid.ts",
+      "types": "./dist/types/journey/mermaid.d.ts",
+      "default": "./dist/types/journey/mermaid.js"
+    },
+    "./types/journey/model": {
+      "@effect-diagram/source": "./src/types/journey/model.ts",
+      "types": "./dist/types/journey/model.d.ts",
+      "default": "./dist/types/journey/model.js"
+    },
+    "./types/kanban": {
+      "@effect-diagram/source": "./src/types/kanban/index.ts",
+      "types": "./dist/types/kanban/index.d.ts",
+      "default": "./dist/types/kanban/index.js"
+    },
+    "./types/kanban/draw": {
+      "@effect-diagram/source": "./src/types/kanban/draw.ts",
+      "types": "./dist/types/kanban/draw.d.ts",
+      "default": "./dist/types/kanban/draw.js"
+    },
+    "./types/kanban/mermaid": {
+      "@effect-diagram/source": "./src/types/kanban/mermaid.ts",
+      "types": "./dist/types/kanban/mermaid.d.ts",
+      "default": "./dist/types/kanban/mermaid.js"
+    },
+    "./types/kanban/model": {
+      "@effect-diagram/source": "./src/types/kanban/model.ts",
+      "types": "./dist/types/kanban/model.d.ts",
+      "default": "./dist/types/kanban/model.js"
     },
     "./types/mindmap": {
       "@effect-diagram/source": "./src/types/mindmap/index.ts",
@@ -195,6 +295,126 @@
       "types": "./dist/types/packet/model.d.ts",
       "default": "./dist/types/packet/model.js"
     },
+    "./types/pie": {
+      "@effect-diagram/source": "./src/types/pie/index.ts",
+      "types": "./dist/types/pie/index.d.ts",
+      "default": "./dist/types/pie/index.js"
+    },
+    "./types/pie/draw": {
+      "@effect-diagram/source": "./src/types/pie/draw.ts",
+      "types": "./dist/types/pie/draw.d.ts",
+      "default": "./dist/types/pie/draw.js"
+    },
+    "./types/pie/mermaid": {
+      "@effect-diagram/source": "./src/types/pie/mermaid.ts",
+      "types": "./dist/types/pie/mermaid.d.ts",
+      "default": "./dist/types/pie/mermaid.js"
+    },
+    "./types/pie/model": {
+      "@effect-diagram/source": "./src/types/pie/model.ts",
+      "types": "./dist/types/pie/model.d.ts",
+      "default": "./dist/types/pie/model.js"
+    },
+    "./types/quadrant": {
+      "@effect-diagram/source": "./src/types/quadrant/index.ts",
+      "types": "./dist/types/quadrant/index.d.ts",
+      "default": "./dist/types/quadrant/index.js"
+    },
+    "./types/quadrant/draw": {
+      "@effect-diagram/source": "./src/types/quadrant/draw.ts",
+      "types": "./dist/types/quadrant/draw.d.ts",
+      "default": "./dist/types/quadrant/draw.js"
+    },
+    "./types/quadrant/mermaid": {
+      "@effect-diagram/source": "./src/types/quadrant/mermaid.ts",
+      "types": "./dist/types/quadrant/mermaid.d.ts",
+      "default": "./dist/types/quadrant/mermaid.js"
+    },
+    "./types/quadrant/model": {
+      "@effect-diagram/source": "./src/types/quadrant/model.ts",
+      "types": "./dist/types/quadrant/model.d.ts",
+      "default": "./dist/types/quadrant/model.js"
+    },
+    "./types/radar": {
+      "@effect-diagram/source": "./src/types/radar/index.ts",
+      "types": "./dist/types/radar/index.d.ts",
+      "default": "./dist/types/radar/index.js"
+    },
+    "./types/radar/draw": {
+      "@effect-diagram/source": "./src/types/radar/draw.ts",
+      "types": "./dist/types/radar/draw.d.ts",
+      "default": "./dist/types/radar/draw.js"
+    },
+    "./types/radar/mermaid": {
+      "@effect-diagram/source": "./src/types/radar/mermaid.ts",
+      "types": "./dist/types/radar/mermaid.d.ts",
+      "default": "./dist/types/radar/mermaid.js"
+    },
+    "./types/radar/model": {
+      "@effect-diagram/source": "./src/types/radar/model.ts",
+      "types": "./dist/types/radar/model.d.ts",
+      "default": "./dist/types/radar/model.js"
+    },
+    "./types/sankey": {
+      "@effect-diagram/source": "./src/types/sankey/index.ts",
+      "types": "./dist/types/sankey/index.d.ts",
+      "default": "./dist/types/sankey/index.js"
+    },
+    "./types/sankey/draw": {
+      "@effect-diagram/source": "./src/types/sankey/draw.ts",
+      "types": "./dist/types/sankey/draw.d.ts",
+      "default": "./dist/types/sankey/draw.js"
+    },
+    "./types/sankey/mermaid": {
+      "@effect-diagram/source": "./src/types/sankey/mermaid.ts",
+      "types": "./dist/types/sankey/mermaid.d.ts",
+      "default": "./dist/types/sankey/mermaid.js"
+    },
+    "./types/sankey/model": {
+      "@effect-diagram/source": "./src/types/sankey/model.ts",
+      "types": "./dist/types/sankey/model.d.ts",
+      "default": "./dist/types/sankey/model.js"
+    },
+    "./types/sequence": {
+      "@effect-diagram/source": "./src/types/sequence/index.ts",
+      "types": "./dist/types/sequence/index.d.ts",
+      "default": "./dist/types/sequence/index.js"
+    },
+    "./types/sequence/draw": {
+      "@effect-diagram/source": "./src/types/sequence/draw.ts",
+      "types": "./dist/types/sequence/draw.d.ts",
+      "default": "./dist/types/sequence/draw.js"
+    },
+    "./types/sequence/mermaid": {
+      "@effect-diagram/source": "./src/types/sequence/mermaid.ts",
+      "types": "./dist/types/sequence/mermaid.d.ts",
+      "default": "./dist/types/sequence/mermaid.js"
+    },
+    "./types/sequence/model": {
+      "@effect-diagram/source": "./src/types/sequence/model.ts",
+      "types": "./dist/types/sequence/model.d.ts",
+      "default": "./dist/types/sequence/model.js"
+    },
+    "./types/timeline": {
+      "@effect-diagram/source": "./src/types/timeline/index.ts",
+      "types": "./dist/types/timeline/index.d.ts",
+      "default": "./dist/types/timeline/index.js"
+    },
+    "./types/timeline/draw": {
+      "@effect-diagram/source": "./src/types/timeline/draw.ts",
+      "types": "./dist/types/timeline/draw.d.ts",
+      "default": "./dist/types/timeline/draw.js"
+    },
+    "./types/timeline/mermaid": {
+      "@effect-diagram/source": "./src/types/timeline/mermaid.ts",
+      "types": "./dist/types/timeline/mermaid.d.ts",
+      "default": "./dist/types/timeline/mermaid.js"
+    },
+    "./types/timeline/model": {
+      "@effect-diagram/source": "./src/types/timeline/model.ts",
+      "types": "./dist/types/timeline/model.d.ts",
+      "default": "./dist/types/timeline/model.js"
+    },
     "./types/treemap": {
       "@effect-diagram/source": "./src/types/treemap/index.ts",
       "types": "./dist/types/treemap/index.d.ts",
@@ -235,6 +455,26 @@
       "types": "./dist/types/treeview/model.d.ts",
       "default": "./dist/types/treeview/model.js"
     },
+    "./types/venn": {
+      "@effect-diagram/source": "./src/types/venn/index.ts",
+      "types": "./dist/types/venn/index.d.ts",
+      "default": "./dist/types/venn/index.js"
+    },
+    "./types/venn/draw": {
+      "@effect-diagram/source": "./src/types/venn/draw.ts",
+      "types": "./dist/types/venn/draw.d.ts",
+      "default": "./dist/types/venn/draw.js"
+    },
+    "./types/venn/mermaid": {
+      "@effect-diagram/source": "./src/types/venn/mermaid.ts",
+      "types": "./dist/types/venn/mermaid.d.ts",
+      "default": "./dist/types/venn/mermaid.js"
+    },
+    "./types/venn/model": {
+      "@effect-diagram/source": "./src/types/venn/model.ts",
+      "types": "./dist/types/venn/model.d.ts",
+      "default": "./dist/types/venn/model.js"
+    },
     "./types/wardley": {
       "@effect-diagram/source": "./src/types/wardley/index.ts",
       "types": "./dist/types/wardley/index.d.ts",
@@ -254,6 +494,26 @@
       "@effect-diagram/source": "./src/types/wardley/model.ts",
       "types": "./dist/types/wardley/model.d.ts",
       "default": "./dist/types/wardley/model.js"
+    },
+    "./types/xychart": {
+      "@effect-diagram/source": "./src/types/xychart/index.ts",
+      "types": "./dist/types/xychart/index.d.ts",
+      "default": "./dist/types/xychart/index.js"
+    },
+    "./types/xychart/draw": {
+      "@effect-diagram/source": "./src/types/xychart/draw.ts",
+      "types": "./dist/types/xychart/draw.d.ts",
+      "default": "./dist/types/xychart/draw.js"
+    },
+    "./types/xychart/mermaid": {
+      "@effect-diagram/source": "./src/types/xychart/mermaid.ts",
+      "types": "./dist/types/xychart/mermaid.d.ts",
+      "default": "./dist/types/xychart/mermaid.js"
+    },
+    "./types/xychart/model": {
+      "@effect-diagram/source": "./src/types/xychart/model.ts",
+      "types": "./dist/types/xychart/model.d.ts",
+      "default": "./dist/types/xychart/model.js"
     },
     "./fonts/geist": {
       "@effect-diagram/source": "./src/fonts/geist.ts",

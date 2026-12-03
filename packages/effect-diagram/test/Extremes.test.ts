@@ -1,12 +1,16 @@
 /**
  * Every type's guide example in looks whose numbers are extreme but decode: strokes of ±Number.MAX_VALUE and 1.6e227
  * px, dashes as long, opacity far past 0 and 1, the title size with every metric at its ceiling. Every part is drawn
- * or reported `omitted` (`fitSound`), and no mark holds a number that is not finite: the pipeline leaves such a mark
- * out and reports each part it drew. A look's shape that draws nothing is drawn as a box, reported (the tenth look).
+ * or reported `omitted` (`fitSound`), and every number in the scene is within SVG's range, single precision's
+ * ±3.4028235e38: the pipeline leaves out a mark holding one past it and reports each part it drew, drops such a named
+ * point, and takes a size past it from the marks kept. A look's shape that draws nothing is drawn as a box, reported
+ * (the tenth look).
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
+import * as Kernel from "effect-diagram/Kernel"
 import * as Look from "effect-diagram/Look"
+import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
 import { AgentFlow } from "effect-diagram/types/agentflow"
 import { ArchitectureDiagram } from "effect-diagram/types/architecture"
@@ -110,13 +114,33 @@ const LOOKS: Record<string, Look.Override> = {
   }
 }
 
-/** Whether every number in a value is finite, however deep. */
-const finite = (u: unknown): boolean =>
-  typeof u === "number" ? Number.isFinite(u) : typeof u !== "object" || u === null || Object.values(u).every(finite)
+/** Whether every number in a value, however deep, is within SVG's range (NaN and the infinities are not). */
+const holds = (u: unknown): boolean =>
+  typeof u === "number"
+    ? Math.abs(u) <= 3.4028235e38
+    : typeof u !== "object" || u === null || Object.values(u).every(holds)
+/** Each number in a value, by its path. */
+const numbers = (u: unknown, path: ReadonlyArray<string> = []): Array<ReadonlyArray<string>> => {
+  if (typeof u === "number") return [path]
+  return typeof u === "object" && u !== null ? Object.entries(u).flatMap(([k, v]) => numbers(v, [...path, k])) : []
+}
+/** A copy of a value with the number at a path set to `n`. */
+const setAt = (u: unknown, [k, ...rest]: ReadonlyArray<string>, n: number): unknown => {
+  if (k === undefined) return n
+  if (Array.isArray(u)) return u.map((v, i) => (String(i) === k ? setAt(v, rest, n) : v))
+  return { ...(u as object), [k]: setAt((u as Record<string, unknown>)[k], rest, n) }
+}
 /** A type's guide example in a look of its own. */
 const styled = (type: Diagram.Any, look: Look.Override) => ({ ...(type.guide.example as object), look })
-const draw = (type: Diagram.Any, model: unknown, width = 390) =>
+const draw = (type: Diagram.Any | Diagram.Drawable<unknown>, model: unknown, width = 390) =>
   Effect.runSync(Diagram.draw(type)(model, { width }).pipe(Effect.provide(Testing.fixedText())))
+/** A drawing of a 20 by 20 px scene with given marks and named points, or another size. */
+const given = (marks: ReadonlyArray<unknown>, more: Partial<Scene.Scene> = {}): Diagram.Drawable<unknown> => ({
+  name: "given",
+  drawing: () => Kernel.done({ ...Scene.empty(20, 20), marks: marks as ReadonlyArray<Scene.Mark>, ...more }),
+  forms: [],
+  engines: []
+})
 
 describe("extreme looks", () => {
   it("decode, alone and in each type's model", () => {
@@ -126,7 +150,7 @@ describe("extreme looks", () => {
     }
   })
 
-  it.effect("every type draws each part or reports it omitted, and no mark holds a number that is not finite", () =>
+  it.effect("every type draws each part or reports it omitted, and every number in its scene is within SVG's range", () =>
     Effect.gen(function*() {
       for (const type of TYPES) {
         for (const [name, look] of Object.entries(LOOKS)) {
@@ -135,30 +159,100 @@ describe("extreme looks", () => {
           expect(law, `${type.name} in ${name}`).toEqual({ law: "fitSound", ok: true })
           for (const width of [390, 1440]) {
             const { scene } = yield* Diagram.draw(type)(model, { width })
-            expect(scene.marks.filter((m) => !finite(m)).map((m) => m.id), `${type.name} in ${name}`).toEqual([])
+            const at = `${type.name} in ${name} at ${width} px`
+            expect(scene.marks.filter((m) => !holds(m)).map((m) => m.id), at).toEqual([])
+            expect(holds([scene.width, scene.height, scene.points]), at).toBe(true)
           }
         }
       }
     }).pipe(Effect.provide(Testing.fixedText())))
 
-  it("leave out each mark whose numbers overflow and report it at its part, naming the field", () => {
-    // A stroke of Number.MAX_VALUE px sizes each arrowhead past it, and pulls its line's end back as far.
+  const said = (part: string, mark: string, field: string) => ({
+    code: "omitted",
+    severity: "warning",
+    at: `/${part}`,
+    message: `${part}${mark} is not drawn: its ${field} is out of SVG's range`
+  })
+
+  it("leave out each mark holding a number past SVG's range and report it at its part, naming the field", () => {
+    // A stroke of Number.MAX_VALUE px is past the range, and sizes each arrowhead past it.
     const { problems, scene } = draw(Flowchart, styled(Flowchart, set({ strokeWidth: M })))
-    const said = (key: string, mark: string) => ({
-      code: "omitted",
-      severity: "warning",
-      at: `/edges/${key}`,
-      message: `edges/${key}${mark} is not drawn: its outline is not finite`
-    })
     expect(problems.filter((p) => p.code === "omitted")).toEqual([
-      said("write->check", ""),
-      said("write->check", "#head0"),
-      said("check->draw", ""),
-      said("check->draw", "#head0")
+      said("edges/write->check", "", "stroke width"),
+      said("edges/write->check", "#head0", "outline"),
+      said("edges/check->draw", "", "stroke width"),
+      said("edges/check->draw", "#head0", "outline"),
+      said("nodes/write", "", "stroke width"),
+      said("nodes/check", "", "stroke width"),
+      said("nodes/draw", "", "stroke width")
     ])
-    const ids = scene.marks.map((m) => m.id)
-    expect(ids).not.toContain("edges/write->check")
-    expect(ids).toEqual(expect.arrayContaining(["nodes/write", "nodes/check", "nodes/draw", "edges/check->draw#label"]))
+    expect(scene.marks.map((m) => m.id)).toEqual([
+      "nodes/write#label",
+      "nodes/check#label",
+      "nodes/draw#label",
+      "edges/check->draw#back",
+      "edges/check->draw#label"
+    ])
+    expect([scene.width, scene.height]).toEqual([374, 72])
+  })
+
+  it("under a stroke of 1.6e227 px, whose layout lies past the range, draw nothing and report every part", () => {
+    const { problems, scene } = draw(Flowchart, styled(Flowchart, set({ strokeWidth: 1.6e227 })))
+    expect([scene.marks, scene.width, scene.height, scene.points]).toEqual([[], 0, 0, {}])
+    const parts = ["/edges/write->check", "/edges/check->draw", "/nodes/write", "/nodes/check", "/nodes/draw"]
+    expect(new Set(problems.flatMap((p) => (p.code === "omitted" ? [p.at] : [])))).toEqual(new Set(parts))
+  })
+
+  it("leave out a mark of each kind when any one of its numbers is past the range, naming the field", () => {
+    const common = { id: "nodes/a", role: "node", part: "nodes/a", row: 0, transform: [1, 0, 0, 1, 0, 0] }
+    const paint = { strokeWidth: 1, opacity: 1, dash: [2, 2] }
+    const font = { family: "Inter", size: 12, weight: 400, lineHeight: 1.2 }
+    const marks = [
+      { ...common, paint, _tag: "Rect", x: 1, y: 1, width: 10, height: 10, radius: 2 },
+      { ...common, paint, _tag: "Ellipse", cx: 5, cy: 5, rx: 4, ry: 4 },
+      { ...common, paint, _tag: "Path", outline: { points: [0, 0, 1, 1, 2, 2, 3, 3], closed: false } },
+      { ...common, paint, _tag: "Text", x: 1, y: 10, lines: ["a"], widths: [8], font, anchor: "start" },
+      { ...common, paint, _tag: "Icon", x: 1, y: 1, size: 10, name: "x" }
+    ]
+    // The message's name for a field, where it is not the field's key (an index in a list is dropped).
+    const names: Record<string, string> = {
+      "paint.strokeWidth": "stroke width",
+      "paint.opacity": "opacity",
+      "paint.dash": "dash",
+      "outline.points": "outline",
+      widths: "text width",
+      "font.size": "font size",
+      "font.weight": "font weight",
+      "font.lineHeight": "line height"
+    }
+    for (const mark of marks) {
+      expect(draw(given([mark]), undefined).scene.marks, mark._tag).toEqual([mark])
+      for (const path of numbers(mark)) {
+        const key = path.filter((k) => !/^\d+$/.test(k)).join(".")
+        for (const n of [3.5e38, -3.5e38, Number.NaN, Infinity, -Infinity]) {
+          const { problems, scene } = draw(given([setAt(mark, path, n)]), undefined)
+          const at = `${mark._tag} ${path.join(".")} ${n}`
+          expect(scene.marks, at).toEqual([])
+          expect(problems, at).toContainEqual(said("nodes/a", "", names[key] ?? key))
+        }
+        for (const n of [3.4028235e38, -3.4028235e38]) {
+          const bound = draw(given([setAt(mark, path, n)]), undefined)
+          expect(bound.scene.marks.length, `${mark._tag} ${path.join(".")} at ${n}`).toBe(1)
+        }
+      }
+    }
+  })
+
+  it("keep the scene's own numbers within the range: a size past it is the marks kept's, a point past it dropped", () => {
+    const box = { _tag: "Rect", id: "nodes/b", role: "node", part: "nodes/b", x: 1, y: 2, width: 10, height: 20 }
+    const far = { ...box, id: "nodes/c", part: "nodes/c", x: 3.5e38 }
+    const points = { b: { x: 6, y: 12 }, c: { x: 3.5e38, y: 12 }, d: { x: 0, y: Number.NaN } }
+    const wide = draw(given([box, far], { width: 3.5e38, height: 30, points }), undefined)
+    expect([wide.scene.marks.length, wide.scene.width, wide.scene.height]).toEqual([1, 11, 30])
+    expect(wide.scene.points).toEqual({ b: { x: 6, y: 12 } })
+    expect(wide.problems).toContainEqual(said("nodes/c", "", "x"))
+    const lost = draw(given([far], { width: Infinity, height: Number.NaN }), undefined)
+    expect([lost.scene.marks, lost.scene.width, lost.scene.height]).toEqual([[], 0, 0])
   })
 
   it("draw a node whose look's shape draws nothing as a box, reported", () => {

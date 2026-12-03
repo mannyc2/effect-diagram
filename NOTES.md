@@ -989,10 +989,12 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   with `engine: "stress"` at 390, 768 and 1440, counted in a scratch copy); the composer copies its routes before
   moving them, as for any engine it does not trust. Those 372 drawings and their problems are the same before and
   after, and flowchart's draw page went 49,836 -> 49,813 B (it holds grid, so `misaligned` was there; the tree pages
-  gain it, +60 to +74 B). `own` stays for layered, grid, manual and rail. Pins are exact in the engine's frame; the
-  composer's `normalise` moves a level whose parts reach below 0 (as it does for manual), so in a composed drawing
-  pins hold relative to each other, as the test checks. Not in `Compose.builtins`; flowchart's and architecture's
-  engines list it (step 8b).
+  gain it, +60 to +74 B). `bun bench/measure.ts` before and after (load 4): firstDraw net 60.3 -> 60.4 ms on bun,
+  165.5 -> 162.0 on node; typeDraw flowchart 0.390 -> 0.377 ms, architecture 0.334 -> 0.349 (neither runs the
+  check). `own` stays for layered, grid, manual and rail. Pins are exact in the engine's frame; the composer's
+  `normalise` moves a level whose parts reach below 0 (as it does for manual), so in a composed drawing pins hold
+  relative to each other, as the test checks. Not in `Compose.builtins`; flowchart's and architecture's engines
+  list it (step 8b).
 - Stress, timings (`bun $S/stress/time.ts`, load 5.92; random connected graphs, a spanning tree plus n/4 more lines,
   parts 60-140 by 36 px, the median of five runs): 10 parts 0.4 ms, 30 1.0, 100 12.4, 200 66.3, 400 189.9, with 0
   overlapping parts at each; rounds (`bun $S/stress/rounds.ts`) 54, 77, 238, 300 and 199. The first overlap pass,

@@ -2215,6 +2215,12 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   inside +14,543 -> +14,530); the pages that hold grid had `misaligned` and lose the old check, -3 to -53 B; the
   tree pages gain it: mindmap/draw +60 (31,458 of 34,600), treeview/draw +69 (30,945 of 34,400), ishikawa/draw +74
   (32,358 of 36,000), the toy page +64 (35,192 of 36,800). No row rises.
+- Measured, by `bun bench/measure.ts --worktree <tree> --probe bench/probes/rewrite.ts --only
+  bytes,typeDraw,firstDraw --types flowchart,architecture`, ff91b56a (a copy of the tree) then 15b61f8c, load 3.9 to
+  4.0: ./types/flowchart/draw 37,677 -> 37,643 B; firstDraw (start to flowchart's first SVG, 7,798 B both) net 60.3
+  -> 60.4 ms on bun and 165.5 -> 162.0 on node; typeDraw flowchart 0.390 -> 0.377 ms (warm 0.207 -> 0.209),
+  architecture 0.334 -> 0.349 (warm 0.108 both). Neither fixture runs the check (layered and grid are trusted), so
+  the times are noise. ab not run (the lead's measure).
 - Lines, by `bun bench/gates/lines.ts`: step 4 +3,311 -> +3,324 of 4,030 (dprint wraps the longer place.ts import);
   step 8f +2,797 of 3,180, unchanged.
 - Declaration diff: none against research/synthesis. `Compose` is internal (src/internal/compose.ts; research/

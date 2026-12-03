@@ -435,6 +435,26 @@
       "types": "./dist/types/treeview/model.d.ts",
       "default": "./dist/types/treeview/model.js"
     },
+    "./types/usecase": {
+      "@effect-diagram/source": "./src/types/usecase/index.ts",
+      "types": "./dist/types/usecase/index.d.ts",
+      "default": "./dist/types/usecase/index.js"
+    },
+    "./types/usecase/draw": {
+      "@effect-diagram/source": "./src/types/usecase/draw.ts",
+      "types": "./dist/types/usecase/draw.d.ts",
+      "default": "./dist/types/usecase/draw.js"
+    },
+    "./types/usecase/mermaid": {
+      "@effect-diagram/source": "./src/types/usecase/mermaid.ts",
+      "types": "./dist/types/usecase/mermaid.d.ts",
+      "default": "./dist/types/usecase/mermaid.js"
+    },
+    "./types/usecase/model": {
+      "@effect-diagram/source": "./src/types/usecase/model.ts",
+      "types": "./dist/types/usecase/model.d.ts",
+      "default": "./dist/types/usecase/model.js"
+    },
     "./fonts/geist": {
       "@effect-diagram/source": "./src/fonts/geist.ts",
       "types": "./dist/fonts/geist.d.ts",

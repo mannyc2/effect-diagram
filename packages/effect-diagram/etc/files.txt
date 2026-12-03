@@ -232,5 +232,13 @@ dist/types/treeview/mermaid.d.ts
 dist/types/treeview/mermaid.js
 dist/types/treeview/model.d.ts
 dist/types/treeview/model.js
+dist/types/usecase/draw.d.ts
+dist/types/usecase/draw.js
+dist/types/usecase/index.d.ts
+dist/types/usecase/index.js
+dist/types/usecase/mermaid.d.ts
+dist/types/usecase/mermaid.js
+dist/types/usecase/model.d.ts
+dist/types/usecase/model.js
 fonts/OFL.txt
 package.json

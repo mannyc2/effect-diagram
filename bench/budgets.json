@@ -1483,15 +1483,35 @@
    },
    "./types/usecase": {
     "file": "src/types/usecase/index.ts",
-    "budget": 60500,
+    "budget": 38800,
     "kind": "estimated",
+    "measured": 35202,
+    "measuredAt": "step 8a, bun bench/gates/bytes.ts at f661e9de: the lower of the ceiling (60,500) and 35,202 plus 10% is 38,800",
     "basis": "family graphs: the largest spiked index entry among flowchart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/usecase/draw": {
     "file": "src/types/usecase/draw.ts",
-    "budget": 48200,
+    "budget": 34800,
     "kind": "estimated",
+    "measured": 31631,
+    "measuredAt": "step 8a, bun bench/gates/bytes.ts at f661e9de: the lower of the ceiling (48,200) and 31,631 plus 10% is 34,800",
     "basis": "family graphs: the largest spiked /draw entry among flowchart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/usecase/mermaid": {
+    "file": "src/types/usecase/mermaid.ts",
+    "budget": 52300,
+    "kind": "estimated",
+    "measured": 47512,
+    "measuredAt": "step 8a, bun bench/gates/bytes.ts at f661e9de: the lower of the ceiling (52,700) and 47,512 plus 10% is 52,300",
+    "basis": "family graphs: the largest spiked /mermaid entry among flowchart, gantt, pie, sequence, xychart, plus 10% (the grid family's row); a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+   },
+   "./types/usecase/model": {
+    "file": "src/types/usecase/model.ts",
+    "budget": 3000,
+    "kind": "estimated",
+    "measured": 2657,
+    "measuredAt": "step 8a, bun bench/gates/bytes.ts at f661e9de: the lower of the ceiling (18,500) and 2,657 plus 10% is 3,000",
+    "basis": "family graphs: the largest spiked /model entry among flowchart, gantt, pie, sequence, xychart, plus 10% (the grid family's row); a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/venn": {
     "file": "src/types/venn/index.ts",

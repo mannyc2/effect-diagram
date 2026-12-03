@@ -742,8 +742,8 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   `number`, `text`, `risk` and `verification`, and a class; an element a label, `type`, `reference` and a class; a
   relation `from` and `to` (requirements or elements) and its `type`.
 - Reader: what the module's doc lists. As Mermaid has it, of a field given twice the first counts, and `class`, `:::`
-  and `style` lines style the parts named before them, a `style` line up to its first name that is none; `b <- type
-  - a` is `a - type -> b`. Risk and verify method in any case; an unknown one fails the line.
+  and `style` lines style the parts named before them, a `style` line up to its first name that is none;
+  `b <- type - a` is `a - type -> b`. Risk and verify method in any case; an unknown one fails the line.
 - Drawing: a box, «kind» over the name, then a row per field. `contains` is solid with a circled cross at the
   container and nothing at the part, as Mermaid draws it; the rest dotted with an arrow. The cross is one stroke.
 - Parity, `bun $S/parity.ts requirement requirement`: read 9 of 9, read back equal 9, parts equal to today's 9. On
@@ -760,6 +760,39 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   /mermaid 46,112 of 50,800, /model 2,522 of 2,800 (the estimated rows lowered to their measurement plus 10%).
 - typeDraw through the probe (fixture requirement-docs.json#2, load 3.2-4.0): 0.433 ms (gate 0.66). ab (loads
   4.5-6.5): early calls 0.739, first call 0.959, warm 0.844; the family's figures at the end, in FRICTION.md.
+
+### usecase
+
+- Four modules: model.ts 68, draw.ts 123, index.ts 20, mermaid.ts 276: 487 of the type's 840. Actors (a `kind`,
+  hollow or awesome, an `icon`, `business`, a stereotype), use cases (`shape: "rect"`, `business`, a stereotype),
+  boundaries (`kind: "package"`), data (a `json` object) and notes (`for` a part); a part sits in a boundary by
+  `boundary`, and a relationship ends `from` and `to` at actors, use cases, boundaries or data, with a `type`
+  (include, extend, generalization), a label, `head` and `tail` ends (arrow, none, circle, cross) and a `length`.
+- Reader: what the module's doc lists. A name first met in a line is a use case, in the boundary open at the time
+  (an actor only by `actor`); `Id@{...}` dresses a part already met; `json`'s text is read by
+  `Schema.fromJsonString`, not `JSON.parse`, which the language service refuses.
+- Drawing: an actor is a figure over its label, the kit's `figure` (f661e9de: a node's shape drawn at a fixed size
+  above its label, not round it, so a long name widens the node and not the figure): a stick figure in two paths
+  (the head, then the limbs in one stroke), the hollow and awesome silhouettes, a business actor's slash. A use case
+  is an ellipse (a business one slashed; `rect` a rounded box), a boundary a group, data a box with a row a key, a
+  note a note with a dotted line to its part; generalization ends in a hollow triangle, include and extend are
+  dotted with «include» and «extend».
+- Parity, `bun $S/parity.ts usecase usecase`: read 24 of 24, read back equal 24, parts equal to today's 22. #21 and
+  #22 differ in `accTitle` alone, the title here (today's drops it). On purpose too: an icon is kept by name and
+  drawn as the stick figure; a data part's JSON is an object in its own key order; a line's `@{ animation }` is
+  reported `lossy`.
+- Width, `bun $S/draw-all.ts usecase usecase <out> 390,768,1440`: 72 drawings; four wider than their room, all at
+  390 in the narrow form at scale 0.86: #1 and #2 57 px over, #7 163 px, #22 526 px (1,068 px wide), reported
+  `form-changed` and `scrolls`; today's draws them 735, 735, 729 and 1,262 px wide with no warning. `form-changed`
+  also at ten more at 390 and at #22 at 768 (the tall form, turned). With `Testing.fixedText()` #22 at 768 also
+  reports an `overlap`: the "starts" line crosses Staff's label (test/UseCase.test.ts).
+- r11's audit (`bun bench/audit/audit.ts --out <dir> --corpus usecase`, load 5.1-7.2): 0 overflow, 0 overlap, 0
+  contrast under 4.5, 0 lines under 3, Geist 0 overflow, overlap or clipping.
+- Laws pass; the corpus law holds on 24.
+- Bytes (`bun bench/gates/bytes.ts`, load 7.6): index 35,202 of 38,800, /draw 31,631 of 34,800, /mermaid 47,512 of
+  52,300, /model 2,657 of 3,000 (the estimated rows lowered to their measurement plus 10%). The figure adds about
+  60 B to each graph type's /draw; the barrel is unchanged (85,016).
+- typeDraw through the probe (fixture usecase-docs.json#2, load 7.1-7.2): 0.521 ms (gate 0.66).
 
 ## Step 8c: Order
 

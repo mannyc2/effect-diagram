@@ -919,6 +919,35 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   every scheme; four faces and Geist 0 overflow, overlap or clip.
 - Info, lines: 95 at the first cut, 86 after it (the row 90; the info family is info alone, so the row is the gate).
 
+- The stress engine, `Layout.stress` (engines/stress.ts, 170 code lines; test/StressEngine.test.ts, 5 tests):
+  stress majorization (Gansner, Koren and North, 2004) on one flat level. Each pair wants to sit the fewest lines
+  between them apart, a line being the mean of the parts' larger sides plus the rank spacing (a pair no path joins,
+  one line past the longest path), weighted 1/d². From a golden-angle spiral in node order (`ordered`), so a graph
+  draws the same each run, each round (one Run slice, n² units) moves each free part to the weighted average of where
+  its pairs want it, then projects Align (to a pinned target's line or the targets' mean, by centre, start or end
+  edge), Distribute (evenly between the outermost) and Gap (the shortfall split between the free ends). It stops when
+  no part moves 0.1 px, the stress falls by under 1e-4 of itself, or at 300 rounds. Near shortens the wanted distance
+  between its targets to their half sizes plus its gap (or the node spacing), weighted 4/d²; a pin sets its axis,
+  which never moves. Then overlapping parts are pushed apart, each pair along the axis it overlaps least that a pin
+  leaves free, a pixel past half the node spacing (each pass sweeps the parts by left edge; at most 400 passes), the
+  rules are projected once more, and each axis no pin holds starts at 0. A rule the pins leave no room for comes back
+  unmet (an Align over two parts pinned apart, a Gap between two pinned parts).
+- Stress and the composer: `Compose.stress` is `withGroups(stressFlat, true)`; `withGroups` takes `own`, which adds
+  the flat engine to the trusted set when the composed one is made, so it is trusted only on a page that uses it. In
+  the set's literal, as the four built-ins are, every graph page would load it (flowchart's draw page 43,070 B
+  against 41,438; now 41,450); untrusted, as tree and radial are, the composer's check reads an Align by centres, so
+  an Align at start or end over parts of different widths would come back unmet though met, and its lines would be
+  routed twice. Pins are exact in the engine's frame; the composer's `normalise` moves a level whose parts reach
+  below 0 (as it does for manual), so in a composed drawing pins hold relative to each other, as the test checks. Not
+  in `Compose.builtins`, and flowchart's engines (plan/API.md: "Layered first (the default), then stress, grid, tree,
+  manual and rail") do not list it or tree yet: the lead's call, as flowchart is step 7's.
+- Stress, timings (`bun $S/stress/time.ts`, load 5.92; random connected graphs, a spanning tree plus n/4 more lines,
+  parts 60-140 by 36 px, the median of five runs): 10 parts 0.4 ms, 30 1.0, 100 12.4, 200 66.3, 400 189.9, with 0
+  overlapping parts at each; rounds (`bun $S/stress/rounds.ts`) 54, 77, 238, 300 and 199. The first overlap pass,
+  over every pair with no tolerance and at most 50 passes, left 29 overlapping parts at 400; with a half-pixel
+  tolerance, a pixel's overshoot and the sweep, 100 parts settle in 5 passes, 200 in 139, and 400 stop at the 400th
+  with only gaps narrower than the spacing left.
+
 ## Step 9: Motion
 
 - Motion.ts (the declared module, plus `lerp`) on internal/motion.ts, the plain core; internal/scene.ts exports

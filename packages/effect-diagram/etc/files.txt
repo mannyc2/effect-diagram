@@ -44,6 +44,8 @@ dist/engines/radial.d.ts
 dist/engines/radial.js
 dist/engines/rail.d.ts
 dist/engines/rail.js
+dist/engines/stress.d.ts
+dist/engines/stress.js
 dist/engines/tree.d.ts
 dist/engines/tree.js
 dist/fonts/geist.d.ts

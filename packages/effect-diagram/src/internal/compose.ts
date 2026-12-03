@@ -10,6 +10,7 @@ import { layered as layeredFlat } from "../engines/layered.ts"
 import { manual as manualFlat } from "../engines/manual.ts"
 import { radial as radialFlat } from "../engines/radial.ts"
 import { rail as railFlat } from "../engines/rail.ts"
+import { stress as stressFlat } from "../engines/stress.ts"
 import { tree as treeFlat } from "../engines/tree.ts"
 import type * as Layout from "../Layout.ts"
 import type * as Problem from "../Problem.ts"
@@ -1154,15 +1155,17 @@ export const compose = (
 
 /**
  * An engine run through the composer: groups laid out on their own when it honours Group, lines it leaves out
- * routed, and the rules it says it honours checked.
+ * routed, and the rules it says it honours checked. `own`: a built-in engine that routes every line and reports what
+ * it misses itself, trusted only where it is used.
  */
-export const withGroups = (engine: Engine): Engine => {
+export const withGroups = (engine: Engine, own = false): Engine => {
   const wrapped: Engine = {
     name: engine.name,
     honors: engine.honors,
     run: (graph, spacing) => Run.map(compose(wrapped, graph, spacing), (c) => c.placed)
   }
   flatOf.set(wrapped, flat(engine))
+  if (own) trusted.add(flat(engine))
   return wrapped
 }
 
@@ -1172,6 +1175,7 @@ export const manual: Engine = /*#__PURE__*/ withGroups(manualFlat)
 export const rail: Engine = /*#__PURE__*/ withGroups(railFlat)
 export const tree: Engine = /*#__PURE__*/ withGroups(treeFlat)
 export const radial: Engine = /*#__PURE__*/ withGroups(radialFlat)
+export const stress: Engine = /*#__PURE__*/ withGroups(stressFlat, true)
 /** The built-in engines: those a `Group` rule may name when the caller offers none. */
 export const builtins: ReadonlyArray<Engine> = [layered, grid, manual, rail]
 

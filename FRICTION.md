@@ -1259,3 +1259,33 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   merge), load 3.4-3.9: venn early calls 1.402, first call 1.073, warm 1.073; every other pair at or under its limit
   (pie warm 1.112 under its 1.15, xychart's first call 1.078 under its 1.25; radar, quadrantChart and sankey under 1
   warm and early).
+
+## 2026-12-02: bytes ./Layout, 21,700 -> 23,400
+
+- Step and commit: 8f, the commit that adds this entry (engines/stress.ts, `Layout.stress`)
+- Measurement: 23,321 B gzip, by `bun bench/gates/bytes.ts` (load 5.9; bytes do not depend on it), against 21,640
+  at f84752a6 by the same command (Layout.ts and compose.ts put back and engines/stress.ts out for the run); rounded
+  up to 100 B
+- Cause: `Layout.stress`, the declared stress engine (plan/API.md: "Stress majorization: honours Pin (exact), Align,
+  Distribute, Gap, Near, Group, Size, Nudge"), 170 code lines: hop distances breadth first from each part, Near's
+  shorter pulls, a spiral start, the rounds, Align (by centre, start or end), Distribute and Gap projected after
+  each, the overlap sweep, and pins kept. Everything else it uses (`indexOf`, `members`, `ordered`, `pinsOf`,
+  `sizes`, `finishPlaced`, `empty`) was in the entry already. 1,681 B.
+- Declaration diff: none against plan/API.md (`Layout.stress` as declared). Internal: `Compose.withGroups(engine,
+  own = false)`, where `own` trusts the flat engine (it routes every line and reports what it misses) from the moment
+  the composed one is made, and `Compose.stress = withGroups(stressFlat, true)`.
+- Smaller changes tried: the engine in the trusted set's literal, as the four built-ins are: every graph page loaded
+  it (flowchart's draw page 43,070 B against 41,438), so `own` instead (41,450, +12 B; the graph types' draw entries
+  +11 to +28 B). Untrusted, as tree and radial are: the composer's check reads Align by centres, so an Align at start
+  or end over parts of different widths came back unmet though met. Each honoured rule is declared, so none is cut.
+- Win it back: the projections (Align, Distribute, Gap) could be shared with any engine that honours them after it
+  places; the composer's check reading Align's `at` would let the engine go untrusted and drop `own`.
+
+## 2026-12-02: bytes ., 86,100 -> 87,900
+
+- Step and commit: 8f, the commit that adds this entry
+- Measurement: 87,880 B gzip, by `bun bench/gates/bytes.ts`, against 86,086 at f84752a6 by the same command (the
+  entry above's run); rounded up to 100 B
+- Cause: the barrel exports `Layout.stress` (the entry above), 1,794 B here.
+- Smaller changes tried: the barrel has no code of its own; ./Layout's above.
+- Win it back: whatever wins back the engine wins it here.

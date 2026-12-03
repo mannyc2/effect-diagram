@@ -209,6 +209,8 @@ export const tree: Engine = Compose.tree
 export const grid: Engine = Compose.grid
 /** Rings around a centre: honours Order, Rank, Group, Size, Nudge. */
 export const radial: Engine = Compose.radial
+/** Stress majorization: honours Pin (exact), Align, Distribute, Gap, Near, Group, Size, Nudge. */
+export const stress: Engine = Compose.stress
 /** The phone rail: one column of stops with branches as indented runs. Honours Order, Nudge. */
 export const rail: Engine = Compose.rail
 /** Pinned parts where they are pinned, the rest in a grid after them. Honours Pin, Size, Nudge. */

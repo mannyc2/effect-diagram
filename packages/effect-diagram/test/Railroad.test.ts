@@ -1,0 +1,81 @@
+import { describe, expect, it } from "@effect/vitest"
+import * as Diagram from "effect-diagram/Diagram"
+import * as Mermaid from "effect-diagram/Mermaid"
+import * as Testing from "effect-diagram/testing"
+import { Railroad } from "effect-diagram/types/railroad"
+import type { Model_ as Model } from "effect-diagram/types/railroad"
+import { mermaid } from "effect-diagram/types/railroad/mermaid"
+import * as Effect from "effect/Effect"
+import * as Result from "effect/Result"
+import docs from "./corpus/railroad-docs.json" with { type: "json" }
+
+const read = (text: string) => Mermaid.read([mermaid])(text).pipe(Result.getOrThrow)
+const model = (text: string) => read(text).model as Model
+const draw = (m: Model, width?: number) =>
+  Effect.runSync(Diagram.draw(Railroad)(m, { width }).pipe(Effect.provide(Testing.fixedText())))
+const t = (value: string) => ({ type: "terminal", value })
+const nt = (name: string) => ({ type: "nonterminal", name })
+
+describe("Railroad", () => {
+  it.effect("passes every law", () =>
+    Effect.gen(function*() {
+      const results = yield* Testing.laws(Railroad)
+      expect(results.filter((r) => !r.ok).map((r) => `${r.law}: ${r.message}`)).toEqual([])
+    }).pipe(Effect.provide(Testing.fixedText())))
+
+  it.effect("the corpus law holds on Mermaid's 14 examples", () =>
+    Effect.gen(function*() {
+      const examples = docs.map((text, i) => ({ name: `railroad #${i}`, text }))
+      expect(yield* Testing.corpus(mermaid, examples)).toEqual({ law: "corpus", ok: true, held: 14, total: 14 })
+    }))
+
+  it("reads one tree from each notation, and writes each back in its own", () => {
+    const want = {
+      type: "sequence",
+      elements: [{ type: "optional", element: t("-") }, { type: "repetition", element: nt("digit"), min: 1 }]
+    }
+    const texts = [
+      "railroad-ebnf-beta\nnumber = [ \"-\" ] digit+ ;",
+      "railroad-abnf-beta\nnumber = [ \"-\" ] 1*digit ;",
+      "railroad-peg-beta\nnumber <- \"-\"? digit+ ;",
+      "railroad-beta\nnumber = sequence(optional(terminal(\"-\")), oneOrMore(nonterminal(\"digit\"))) ;"
+    ]
+    for (const text of texts) {
+      const m = model(text)
+      expect(m.rules).toEqual([{ id: "number", name: "number", definition: want }])
+      expect(read(Mermaid.write(mermaid)(m).text).model).toEqual(m)
+    }
+  })
+
+  it("reads ABNF's counts, EBNF's exceptions and PEG's predicates, and says what a notation cannot hold", () => {
+    expect(model("railroad-abnf-beta\nx = 2*5DIGIT / 3\"a\" / *1b ;").rules[0]?.definition).toEqual({
+      type: "choice",
+      alternatives: [{ type: "repetition", element: nt("DIGIT"), min: 2, max: 5 }, {
+        type: "repetition",
+        element: t("a"),
+        min: 3,
+        max: 3
+      }, { type: "optional", element: nt("b") }]
+    })
+    expect(model("railroad-ebnf-beta\nx = a - b ;").rules[0]?.definition).toEqual({
+      type: "sequence",
+      elements: [nt("a"), t("-"), nt("b")]
+    })
+    expect(model("railroad-peg-beta\nx <- !\"if\" . ;").rules[0]?.definition).toEqual({
+      type: "sequence",
+      elements: [{ type: "special", text: "!\"if\"" }, { type: "special", text: "." }]
+    })
+    const counted = model("railroad-abnf-beta\nx = 2*5DIGIT ;")
+    const ebnf = Mermaid.write(mermaid)({ ...counted, notation: "ebnf" })
+    expect(ebnf.problems.map((p) => p.code)).toContain("lossy")
+    expect(Result.isFailure(Mermaid.read([mermaid])("railroad-ebnf-beta\nx = ( a ;"))).toBe(true)
+  })
+
+  it("draws a track per rule and, in a narrow room, breaks a long sequence into rows", () => {
+    const m = model(docs[8] ?? "")
+    const wide = draw(m).scene
+    expect(wide.marks.filter((k) => k.role === "group").map((k) => k.id)).toContain("rules/json")
+    const narrow = draw(m, 390)
+    expect(narrow.scene.width).toBeLessThanOrEqual(390)
+  })
+})

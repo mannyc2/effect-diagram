@@ -450,6 +450,76 @@
     "max": 1.1,
     "measured": 1.073,
     "from": "step 8e, until the core speed lane: the lead's ab at d9097bf7 0.177 against 0.165 ms; the lane's 1.070"
+   },
+   "typeDraw wardley, early calls": {
+    "max": 1.9,
+    "measured": 1.897,
+    "from": "step 8f, until the core speed lane: the lane's ab at 6ea821b5 1.728, the lead's at f84c1dc6 (5 rounds, load 6.7-12.1) 1.897, 0.353 against 0.186 ms"
+   },
+   "typeDraw wardley, first call": {
+    "max": 1.05,
+    "measured": 1.027,
+    "from": "step 8f, until the core speed lane: the lane's ab at 6ea821b5 0.974, the lead's at f84c1dc6 (5 rounds, load 6.7-12.1) 1.027, 2.689 against 2.62 ms"
+   },
+   "typeDraw wardley, warm": {
+    "max": 2.1,
+    "measured": 2.069,
+    "from": "step 8f, until the core speed lane: the lane's ab at 6ea821b5 2.069, the lead's at f84c1dc6 (5 rounds, load 6.7-12.1) 2.013, 0.189 against 0.094 ms"
+   },
+   "typeDraw cynefin, early calls": {
+    "max": 1.45,
+    "measured": 1.406,
+    "from": "step 8f, until the core speed lane: the lane's ab at 6ea821b5 1.406, the lead's at f84c1dc6 (5 rounds, load 6.7-12.1) 1.314, 0.561 against 0.427 ms"
+   },
+   "typeDraw cynefin, first call": {
+    "max": 1.15,
+    "measured": 1.104,
+    "from": "step 8f, until the core speed lane: the lane's ab at 6ea821b5 1.104, the lead's at f84c1dc6 (5 rounds, load 6.7-12.1) 1.083, 5.877 against 5.427 ms"
+   },
+   "typeDraw cynefin, warm": {
+    "max": 1.95,
+    "measured": 1.911,
+    "from": "step 8f, until the core speed lane: the lane's ab at 6ea821b5 1.911, the lead's at f84c1dc6 (5 rounds, load 6.7-12.1) 1.887, 0.158 against 0.0837 ms"
+   },
+   "typeDraw railroad, early calls": {
+    "max": 2.75,
+    "measured": 2.725,
+    "from": "step 8f, until the core speed lane: the lane's ab at 6ea821b5 2.725, the lead's at f84c1dc6 (5 rounds, load 6.7-12.1) 2.572, 0.589 against 0.229 ms"
+   },
+   "typeDraw railroad, first call": {
+    "max": 1.4,
+    "measured": 1.377,
+    "from": "step 8f, until the core speed lane: the lane's ab at 6ea821b5 1.377, the lead's at f84c1dc6 (5 rounds, load 6.7-12.1) 1.356, 2.825 against 2.084 ms"
+   },
+   "typeDraw railroad, warm": {
+    "max": 3.2,
+    "measured": 3.165,
+    "from": "step 8f, until the core speed lane: the lane's ab at 6ea821b5 3.165, the lead's at f84c1dc6 (5 rounds, load 6.7-12.1) 3.122, 0.352 against 0.113 ms"
+   },
+   "typeDraw packet, early calls": {
+    "max": 1.8,
+    "measured": 1.781,
+    "from": "step 8f, until the core speed lane: the lane's ab at 6ea821b5 1.735, the lead's at f84c1dc6 (5 rounds, load 6.7-12.1) 1.781, 0.395 against 0.222 ms"
+   },
+   "typeDraw packet, first call": {
+    "max": 1.3,
+    "measured": 1.282,
+    "from": "step 8f, until the core speed lane: the lane's ab at 6ea821b5 1.282, the lead's at f84c1dc6 (5 rounds, load 6.7-12.1) 1.042, 2.223 against 2.133 ms"
+   },
+   "typeDraw packet, warm": {
+    "max": 1.75,
+    "measured": 1.741,
+    "from": "step 8f, until the core speed lane: the lane's ab at 6ea821b5 1.741, the lead's at f84c1dc6 (5 rounds, load 6.7-12.1) 1.653, 0.202 against 0.122 ms"
+   },
+   "typeDraw info, early calls": {
+    "max": 1.35,
+    "measured": 1.311,
+    "from": "step 8f, until the core speed lane: the lane's ab at 6ea821b5 1.244, the lead's at f84c1dc6 (5 rounds, load 6.7-12.1) 1.311, 0.024 against 0.0183 ms"
+   },
+   "typeDraw info, warm": {
+    "max": 1.15,
+    "measured": 1.126,
+    "from": "step 8f, until the core speed lane: the lane's ab at 6ea821b5 1.126, the lead's at f84c1dc6 (5 rounds, load 6.7-12.1) 1.088, 0.0144 against 0.0132 ms"
    }
   },
   "kind": "measured"
@@ -521,10 +591,10 @@
   },
   "entries": {
    ".": {
-    "budget": 86100,
+    "budget": 87900,
     "kind": "measured",
-    "measured": 86086,
-    "raised": "FRICTION.md, 2026-12-02: bytes ., 85,200 -> 86,100 (step 8e: the barrel holds Layout.radial, 86,086 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 85,100 -> 85,200 (step 8e merged with rewrite at 1a159a4e: 85,119 by bytes.ts, rounded up to 100 B; step 8e's overlap check, Svg loop and lines fix on top of steps 8c and 8d); earlier FRICTION.md, 2026-12-02: bytes ., 85,000 -> 85,100 (steps 8c and 8d merged: 85,002 by bytes.ts at d4e73659, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 83,600 -> 85,000 (step 8d: the barrel holds Layout.tree, 84,950 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 82,500 -> 83,600 (step 9 at c42d4e9e: the barrel holds Motion, 83,562 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 73,100 -> 82,500 (step 3 with steps 4 and 6 merged: the barrel holds every module, and ./Scene, ./Data and ./Mermaid rose)",
+    "measured": 87880,
+    "raised": "FRICTION.md, 2026-12-02: bytes ., 86,100 -> 87,900 (step 8f: the barrel holds Layout.stress, 87,880 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 85,200 -> 86,100 (step 8e: the barrel holds Layout.radial, 86,086 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 85,100 -> 85,200 (step 8e merged with rewrite at 1a159a4e: 85,119 by bytes.ts, rounded up to 100 B; step 8e's overlap check, Svg loop and lines fix on top of steps 8c and 8d); earlier FRICTION.md, 2026-12-02: bytes ., 85,000 -> 85,100 (steps 8c and 8d merged: 85,002 by bytes.ts at d4e73659, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 83,600 -> 85,000 (step 8d: the barrel holds Layout.tree, 84,950 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 82,500 -> 83,600 (step 9 at c42d4e9e: the barrel holds Motion, 83,562 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 73,100 -> 82,500 (step 3 with steps 4 and 6 merged: the barrel holds every module, and ./Scene, ./Data and ./Mermaid rose)",
     "from": "s0-core 64,864, s3-gantt 61,564, s2-sequence 62,104, s4-charts-morph 65,850 (at e4d79771, with Data, Motion and Scale, by bytes.ts; 61,552 at 3b6a9f06), s1-board-drag 66,393 (at 89f5479e)",
     "headroom": 0.1,
     "file": "src/index.ts"
@@ -586,10 +656,10 @@
     "file": "src/Kernel.ts"
    },
    "./Layout": {
-    "budget": 21700,
+    "budget": 23400,
     "kind": "measured",
-    "measured": 21640,
-    "raised": "FRICTION.md, 2026-12-02: bytes ./Layout, 20,700 -> 21,700 (step 8e: Layout.radial, the declared radial engine; 21,640 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ./Layout, 20,100 -> 20,700 (step 8d: Layout.tree, the declared tree engine; 20,694 by bytes.ts, rounded up to 100 B)",
+    "measured": 23321,
+    "raised": "FRICTION.md, 2026-12-02: bytes ./Layout, 21,700 -> 23,400 (step 8f: Layout.stress, the declared stress engine; 23,321 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ./Layout, 20,700 -> 21,700 (step 8e: Layout.radial, the declared radial engine; 21,640 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ./Layout, 20,100 -> 20,700 (step 8d: Layout.tree, the declared tree engine; 20,694 by bytes.ts, rounded up to 100 B)",
     "from": "s0-core 18,195, s3-gantt 15,037, s2-sequence 15,038, s4-charts-morph 15,037, s1-board-drag 14,985 (at 89f5479e)",
     "headroom": 0.1,
     "file": "src/Layout.ts"

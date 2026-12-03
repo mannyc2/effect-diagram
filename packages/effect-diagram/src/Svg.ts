@@ -71,10 +71,16 @@ const xml = (s: string): string =>
 const num = (v: number): string => String(Math.round(v * 100) / 100 || 0)
 
 /** Injective escapes: every character outside the kept set becomes `_<hex>_`, so `"a b"` and `"a-b"` stay apart. */
-const escapeOutside = (keep: RegExp) => (s: string): string =>
-  s.replace(keep, (c) => `_${c.charCodeAt(0).toString(16)}_`)
-const ident = /*#__PURE__*/ escapeOutside(/[^A-Za-z0-9-]/g)
-const idOf = /*#__PURE__*/ escapeOutside(/[^A-Za-z0-9.-]/g)
+const escapeOutside = (dot: boolean) => (s: string): string => {
+  let [out, from] = ["", 0]
+  for (let i = 0, c = 0; i < s.length; i++) {
+    if ((((c = s.charCodeAt(i)) | 32) - 97) >>> 0 < 26 || (c - 48) >>> 0 < 10 || c === 45 || (dot && c === 46)) continue
+    ;[out, from] = [`${out}${s.slice(from, i)}_${c.toString(16)}_`, i + 1]
+  }
+  return from === 0 ? s : out + s.slice(from)
+}
+const ident = /*#__PURE__*/ escapeOutside(false)
+const idOf = /*#__PURE__*/ escapeOutside(true)
 
 /** A link's address if it is http, https, mailto, tel or relative; otherwise none. Spaces and controls are dropped. */
 const safeHref = (href: string): string | undefined => {

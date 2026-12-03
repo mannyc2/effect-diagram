@@ -435,6 +435,21 @@
     "max": 1.35,
     "measured": 1.314,
     "from": "step 8c, until the core speed lane: the lane's ab 1.314, the lead's at 05a69b2c (5 rounds, load 6.2-7.0) 1.282, 6.444 against 5.026 ms"
+   },
+   "typeDraw venn, early calls": {
+    "max": 1.45,
+    "measured": 1.402,
+    "from": "step 8e, until the core speed lane: the lead's ab at d9097bf7 (5 rounds, load 3.4-3.9) 0.432 against 0.308 ms; the lane's 1.300"
+   },
+   "typeDraw venn, first call": {
+    "max": 1.1,
+    "measured": 1.073,
+    "from": "step 8e, until the core speed lane: the lead's ab at d9097bf7 2.697 against 2.513 ms; the lane's 1.052"
+   },
+   "typeDraw venn, warm": {
+    "max": 1.1,
+    "measured": 1.073,
+    "from": "step 8e, until the core speed lane: the lead's ab at d9097bf7 0.177 against 0.165 ms; the lane's 1.070"
    }
   },
   "kind": "measured"

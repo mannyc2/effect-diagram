@@ -1253,3 +1253,9 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   stops sooner, each of which moves words off today's spots.
 - Decision for the lead: accept venn's early, first and warm ratios tightly in `ab.accepted` until the core speed
   lane, or a pass on the label search that may move words from today's spots.
+- The lead's call: accepted tightly, three rows in `ab.accepted` (each the higher of the lane's run and the lead's,
+  rounded up to the next 0.05), until the core speed lane; the label search keeps today's spots. The lead's run: `bun
+  bench/ab.ts --rounds 5 --only typeDraw --types pie,xychart,radar,quadrantChart,sankey,venn` at d9097bf7 (the
+  merge), load 3.4-3.9: venn early calls 1.402, first call 1.073, warm 1.073; every other pair at or under its limit
+  (pie warm 1.112 under its 1.15, xychart's first call 1.078 under its 1.25; radar, quadrantChart and sankey under 1
+  warm and early).

@@ -45,7 +45,8 @@ follow-ups); ab architecture's first call (the lead's run after merging lane fol
 `.`, `./Part` and the board page (the lead's call), lines step 10 for TestSession and the package, ab `drag step p95,
 a line` (step 10); bytes the board page, `.`, `./Board`, `./Drag`, `./types/flowchart/mermaid`,
 `./types/swimlane/mermaid` and the eventmodeling page (step 10 merged with rewrite); bytes `.`, the board page and the
-kanban page, draw only (step 10, the conditional paint yield).
+kanban page, draw only (step 10, the conditional paint yield); ab for eight pairs of small types (step 10 merged,
+the lead's run).
 
 ## 2026-12-02: effect-diagram-ui → effect-diagram/ui, the views join the package
 
@@ -2661,3 +2662,29 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
 - Smaller changes tried: none; the yield on every draw, which these bytes replace, cost small types about 5% in ab
   typeDraw (NOTES, step 10).
 - Win it back: none planned.
+
+## 2026-12-03: ab typeDraw, eight pairs of small types (step 10 merged; the lead's run)
+
+- Step and commit: 10, the commit that adds this entry, on rewrite after merging lane/10-drag-board at f7b3457f
+- Measurement: `bun bench/ab.ts --rounds 5 --only typeDraw --types
+  agentflow,cynefin,eventmodeling,gitGraph,packet,radar,railroad,timeline,treeView --report-only` at f7b3457f (load
+  10.7 to 8.1, bench/runs/ab-2026-12-03T15-57-58-497Z), the nine types over in either of the lane's runs: over,
+  cynefin first call 1.157 (row 1.1), gitGraph early calls 1.058 (1) and first call 1.070 (1.05), railroad early
+  calls 2.050 (1.9), treeView early calls 1.119 (1); the other 22 pairs inside. The lane's full run on the same code
+  (`bun bench/ab.ts --b <a copy of 3618668b with the conditional yield> --b-probe bench/probes/rewrite.ts --rounds 5
+  --only typeDraw --report-only`, load 4.7 to 5.5): over, cynefin first call 1.115, gitGraph first call 1.051, packet
+  early calls 1.218 (1.2), radar first call 1.052 (1), railroad early calls 2.114, timeline early calls 1.161 (1.1).
+  Rewrite d9bdffb0 alone in the lane's run (load about 2.9): 8 over, agentflow first call 1.123, cynefin early calls
+  1.494 and first call 1.108, eventmodeling first call 1.558, gitGraph first call 1.059, timeline early calls 1.183
+  and warm 1.052, treeView warm 1.034.
+- Cause: the spread between runs of pairs of a few calls (a first call of about 2 ms, early calls of 0.15 to 0.5 ms),
+  over what rewrite already carried: 8 pairs over before the merge, after the follow-ups lane's range check, whose ab
+  the lead measured on the graph types only. Step 10's own share on the 16 small types, by the lane's A/B (`--a <a
+  copy without the yield> --a-probe bench/probes/rewrite.ts`): the conditional paint yield 1.000 warm, 1.008 early
+  calls and 1.025 first call against no yield; the yield on every draw, not landed, cost 1.054, 1.042 and 0.962.
+- Smaller changes tried: the paint yield made conditional (4d435f23, the lead's call) in place of a yield on every
+  draw.
+- The rows: each the higher of the lead's and the lane's figure, rounded up to the next 0.05 strictly above: cynefin
+  first call 1.1 -> 1.2, gitGraph first call 1.05 -> 1.1, gitGraph early calls 1 -> 1.1 (new), railroad early calls
+  1.9 -> 2.15, treeView early calls 1 -> 1.15 (new), packet early calls 1.2 -> 1.25, radar first call 1 -> 1.1 (new)
+  and timeline early calls 1.1 -> 1.2. Every pair falls freely after the quiet re-measure planned before step 15.

@@ -339,9 +339,9 @@
     "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.362; the lane's median of three (loads 10-36): 1.324; the higher, rounded up to the next 0.05"
    },
    "typeDraw cynefin, first call": {
-    "max": 1.1,
-    "measured": 1.073,
-    "from": "the lead's ab at 25be8687 after the core speed lane (5 rounds, load 4.7-4.9): 5.523 against 5.147 ms; was 1.15"
+    "max": 1.2,
+    "measured": 1.157,
+    "from": "step 10 merged (f7b3457f): the lead's `bun bench/ab.ts --rounds 5 --only typeDraw --types agentflow,cynefin,eventmodeling,gitGraph,packet,radar,railroad,timeline,treeView --report-only`, load 10.7-8.1 (ab-2026-12-03T15-57-58-497Z): 1.157; the lane's full run on the same code (`--b <copy of 3618668b with the conditional yield> --b-probe bench/probes/rewrite.ts --rounds 5 --only typeDraw --report-only`, load 4.7-5.5): 1.115; rewrite d9bdffb0 alone in the lane's run: 1.108; the higher, rounded up to the next 0.05 strictly above; was 1.1"
    },
    "typeDraw cynefin, warm": {
     "max": 1.6,
@@ -349,9 +349,9 @@
     "from": "the lead's ab at 25be8687 after the core speed lane (5 rounds, load 4.7-4.9): 0.124 against 0.078 ms; was 1.95"
    },
    "typeDraw railroad, early calls": {
-    "max": 1.9,
-    "measured": 1.887,
-    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.887; the lane's median of three (loads 10-36): 1.884; the higher, rounded up to the next 0.05"
+    "max": 2.15,
+    "measured": 2.114,
+    "from": "step 10 merged (f7b3457f): the lead's `bun bench/ab.ts --rounds 5 --only typeDraw --types agentflow,cynefin,eventmodeling,gitGraph,packet,radar,railroad,timeline,treeView --report-only`, load 10.7-8.1 (ab-2026-12-03T15-57-58-497Z): 2.050; the lane's full run on the same code (`--b <copy of 3618668b with the conditional yield> --b-probe bench/probes/rewrite.ts --rounds 5 --only typeDraw --report-only`, load 4.7-5.5): 2.114; rewrite d9bdffb0 alone in the lane's run: inside 1.9; the higher, rounded up to the next 0.05 strictly above; was 1.9"
    },
    "typeDraw railroad, first call": {
     "max": 1.4,
@@ -364,9 +364,9 @@
     "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.736; the lane's median of three (loads 10-36): 2.2; the higher, rounded up to the next 0.05"
    },
    "typeDraw packet, early calls": {
-    "max": 1.2,
-    "measured": 1.162,
-    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.162; the lane's median of three (loads 10-36): 1.123; the higher, rounded up to the next 0.05"
+    "max": 1.25,
+    "measured": 1.218,
+    "from": "step 10 merged (f7b3457f): the lead's `bun bench/ab.ts --rounds 5 --only typeDraw --types agentflow,cynefin,eventmodeling,gitGraph,packet,radar,railroad,timeline,treeView --report-only`, load 10.7-8.1 (ab-2026-12-03T15-57-58-497Z): 0.910; the lane's full run on the same code (`--b <copy of 3618668b with the conditional yield> --b-probe bench/probes/rewrite.ts --rounds 5 --only typeDraw --report-only`, load 4.7-5.5): 1.218; rewrite d9bdffb0 alone in the lane's run: inside 1.2; the higher, rounded up to the next 0.05 strictly above; was 1.2"
    },
    "typeDraw packet, warm": {
     "max": 1.2,
@@ -394,9 +394,9 @@
     "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.024; the lane did not measure it"
    },
    "typeDraw gitGraph, first call": {
-    "max": 1.05,
-    "measured": 1.012,
-    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.012; the lane did not measure it"
+    "max": 1.1,
+    "measured": 1.07,
+    "from": "step 10 merged (f7b3457f): the lead's `bun bench/ab.ts --rounds 5 --only typeDraw --types agentflow,cynefin,eventmodeling,gitGraph,packet,radar,railroad,timeline,treeView --report-only`, load 10.7-8.1 (ab-2026-12-03T15-57-58-497Z): 1.070; the lane's full run on the same code (`--b <copy of 3618668b with the conditional yield> --b-probe bench/probes/rewrite.ts --rounds 5 --only typeDraw --report-only`, load 4.7-5.5): 1.051; rewrite d9bdffb0 alone in the lane's run: 1.059; the higher, rounded up to the next 0.05 strictly above; was 1.05"
    },
    "typeDraw info, first call": {
     "max": 1.35,
@@ -419,9 +419,9 @@
     "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 0.987; the lane's median of three (loads 10-36): 1.015; the higher, rounded up to the next 0.05"
    },
    "typeDraw timeline, early calls": {
-    "max": 1.1,
-    "measured": 1.054,
-    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.054; the lane did not measure it"
+    "max": 1.2,
+    "measured": 1.161,
+    "from": "step 10 merged (f7b3457f): the lead's `bun bench/ab.ts --rounds 5 --only typeDraw --types agentflow,cynefin,eventmodeling,gitGraph,packet,radar,railroad,timeline,treeView --report-only`, load 10.7-8.1 (ab-2026-12-03T15-57-58-497Z): 0.962; the lane's full run on the same code (`--b <copy of 3618668b with the conditional yield> --b-probe bench/probes/rewrite.ts --rounds 5 --only typeDraw --report-only`, load 4.7-5.5): 1.161; rewrite d9bdffb0 alone in the lane's run: 1.183; the higher, rounded up to the next 0.05 strictly above; was 1.1"
    },
    "typeDraw timeline, warm": {
     "max": 1.05,
@@ -452,6 +452,21 @@
     "max": 1.7,
     "measured": 1.664,
     "from": "step 8b: the lane's `bun bench/ab.ts --rounds 5` at abf292c4, load 12.5-19.8: 1.664; the lead's `bun bench/ab.ts --rounds 9 --only typeDraw --types block,c4,architecture,flowchart,state,class,er,requirement,usecase,swimlane,agentflow` at 873ab8ad, load 17.3-7.2 (ab-2026-12-03T04-38-20-192Z): 1.527; the higher, rounded up to the next 0.05 (the lead's call)"
+   },
+   "typeDraw gitGraph, early calls": {
+    "max": 1.1,
+    "measured": 1.058,
+    "from": "step 10 merged (f7b3457f): the lead's `bun bench/ab.ts --rounds 5 --only typeDraw --types agentflow,cynefin,eventmodeling,gitGraph,packet,radar,railroad,timeline,treeView --report-only`, load 10.7-8.1 (ab-2026-12-03T15-57-58-497Z): 1.058; the lane's full run on the same code (`--b <copy of 3618668b with the conditional yield> --b-probe bench/probes/rewrite.ts --rounds 5 --only typeDraw --report-only`, load 4.7-5.5): inside 1; rewrite d9bdffb0 alone in the lane's run: inside 1; the higher, rounded up to the next 0.05 strictly above; was 1 (ab.max)"
+   },
+   "typeDraw treeView, early calls": {
+    "max": 1.15,
+    "measured": 1.119,
+    "from": "step 10 merged (f7b3457f): the lead's `bun bench/ab.ts --rounds 5 --only typeDraw --types agentflow,cynefin,eventmodeling,gitGraph,packet,radar,railroad,timeline,treeView --report-only`, load 10.7-8.1 (ab-2026-12-03T15-57-58-497Z): 1.119; the lane's full run on the same code (`--b <copy of 3618668b with the conditional yield> --b-probe bench/probes/rewrite.ts --rounds 5 --only typeDraw --report-only`, load 4.7-5.5): inside 1; rewrite d9bdffb0 alone in the lane's run: inside 1; the higher, rounded up to the next 0.05 strictly above; was 1 (ab.max)"
+   },
+   "typeDraw radar, first call": {
+    "max": 1.1,
+    "measured": 1.052,
+    "from": "step 10 merged (f7b3457f): the lead's `bun bench/ab.ts --rounds 5 --only typeDraw --types agentflow,cynefin,eventmodeling,gitGraph,packet,radar,railroad,timeline,treeView --report-only`, load 10.7-8.1 (ab-2026-12-03T15-57-58-497Z): 0.815; the lane's full run on the same code (`--b <copy of 3618668b with the conditional yield> --b-probe bench/probes/rewrite.ts --rounds 5 --only typeDraw --report-only`, load 4.7-5.5): 1.052; rewrite d9bdffb0 alone in the lane's run: inside 1; the higher, rounded up to the next 0.05 strictly above; was 1 (ab.max)"
    }
   },
   "kind": "measured"
@@ -1142,11 +1157,12 @@
     "file": "src/types/journey/model.ts",
     "budget": 2600,
     "kind": "measured",
-    "measured": 2272,
+    "measured": 2547,
     "from": "step 8c 2,272 (bun bench/gates/bytes.ts): the lower of the ceiling (18,300) and the measurement plus 10%",
     "headroom": 0.1,
     "basis": "family order: the largest spiked /model entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%",
-    "raised": "FRICTION.md, 2026-12-03: bytes ., 92,000 -> 92,200, ./types/flowchart/mermaid, 56,000 -> 56,200, ./types/journey/model, 2,500 -> 2,600, and ./types/swimlane/mermaid, 52,700 -> 52,800 (lane follow-ups, step 3: Look's ranges; 2,522 by bytes.ts, rounded up to 100 B)"
+    "raised": "FRICTION.md, 2026-12-03: bytes ., 92,000 -> 92,200, ./types/flowchart/mermaid, 56,000 -> 56,200, ./types/journey/model, 2,500 -> 2,600, and ./types/swimlane/mermaid, 52,700 -> 52,800 (lane follow-ups, step 3: Look's ranges; 2,522 by bytes.ts, rounded up to 100 B)",
+    "measuredAt": "bun bench/gates/bytes.ts at f7b3457f (step 10 merged)"
    },
    "./types/kanban": {
     "file": "src/types/kanban/index.ts",
@@ -1564,11 +1580,12 @@
     "file": "src/types/timeline/model.ts",
     "budget": 2600,
     "kind": "measured",
-    "measured": 2245,
+    "measured": 2520,
     "from": "step 8c 2,245 (bun bench/gates/bytes.ts): the lower of the ceiling (18,300) and the measurement plus 10%",
     "headroom": 0.1,
     "basis": "family order: the largest spiked /model entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%",
-    "raised": "FRICTION.md, 2026-12-03: bytes ./types/flowchart/mermaid, 56,200 -> 56,300, and ./types/timeline/model, 2,500 -> 2,600 (lane follow-ups, step 3: Look's ranges, then optionalKey overrides and the arbitrary's style bounds; 2,513 by bytes.ts, rounded up to 100 B)"
+    "raised": "FRICTION.md, 2026-12-03: bytes ./types/flowchart/mermaid, 56,200 -> 56,300, and ./types/timeline/model, 2,500 -> 2,600 (lane follow-ups, step 3: Look's ranges, then optionalKey overrides and the arbitrary's style bounds; 2,513 by bytes.ts, rounded up to 100 B)",
+    "measuredAt": "bun bench/gates/bytes.ts at f7b3457f (step 10 merged)"
    },
    "./types/treemap": {
     "file": "src/types/treemap/index.ts",

@@ -14,13 +14,16 @@
  * Effect (U-effect-only), so there is no door without a runtime; Effect is used where it adds something
  * (U-effect-value): the stages' inner loops stay plain, and so do the pure functions (`check`, `problems`,
  * `salvage`). Step 2 builds the type, its members and the checks of unknown input; step 5 `draw`, `drawUnknown`,
- * `atWidths` and `responsive`. `scenes`, `prefixes`, `describe`, `toJsonSchema`,
- * `network`, `Types` and `types` come with the steps that need them.
+ * `atWidths` and `responsive`; step 11 `toJsonSchema`, `Types` and `types`. `scenes`, `prefixes`, `describe` and
+ * `network` come with the steps that need them.
  *
  * @since 1.0.0
  */
+import { Reference } from "effect/Context"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import type * as JsonSchema from "effect/JsonSchema"
+import * as Layer from "effect/Layer"
 import type * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
@@ -32,6 +35,7 @@ import * as Texts from "./internal/text.ts"
 import * as Kernel from "./Kernel.ts"
 import * as Layout from "./Layout.ts"
 import * as Look from "./Look.ts"
+import type * as Mermaid from "./Mermaid.ts"
 import * as Part from "./Part.ts"
 import type * as Patch from "./Patch.ts"
 import type * as Problem from "./Problem.ts"
@@ -289,3 +293,20 @@ export const responsive = <M, E>(self: Diagram<M, E>) =>
       Effect.map(draw(self)(model, { ...rest, width: from }), (drawn) => ({ from, drawn }))
     return yield* Effect.forEach(cuts, at, { concurrency: 1 })
   })
+
+/** The JSON Schema an LLM writes models against (draft 2020-12), from the model Schema and its annotations. */
+export const toJsonSchema = <M, E>(self: Diagram<M, E>): JsonSchema.Document<"draft-2020-12"> =>
+  Schema.toJsonSchemaDocument(self)
+
+/**
+ * The types a host serves (agents, the CLI, Mermaid detection): each a type, or its Mermaid codec, which carries the
+ * type and reads its text. Nothing registers on import.
+ */
+// oxlint-disable-next-line typescript/no-explicit-any -- declared: one list holds every type's codec
+export class Types extends /*#__PURE__*/ Reference<ReadonlyArray<Any | Mermaid.Codec<any>>>(
+  "effect-diagram/Diagram/Types",
+  { defaultValue: () => [] }
+) {}
+
+// oxlint-disable-next-line typescript/no-explicit-any -- as `Types`
+export const types = (types: ReadonlyArray<Any | Mermaid.Codec<any>>): Layer.Layer<never> => Layer.succeed(Types, types)

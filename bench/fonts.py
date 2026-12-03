@@ -3,7 +3,9 @@ the variable face instanced to wght 400-600, Basic Latin plus no-break space, mi
 quotes and the ellipsis):
 
 - packages/effect-diagram/src/internal/geist.ts: the advance widths at wght 400, 500 and 600, for Text.builtin;
-- packages/effect-diagram/src/fonts/geist.ts: the face as a WOFF2 data URL, `effect-diagram/fonts/geist`.
+- packages/effect-diagram/src/fonts/geist.ts: the face as a WOFF2 data URL, `effect-diagram/fonts/geist`;
+- packages/effect-diagram/fonts/geist-{400,500,600}.ttf: the face as TrueType instances, for `Png.layerWasm`: resvg
+  reads no WOFF2 and no variations, and loads a face only when it has a PostScript name.
 
 Usage: uv run --with fonttools --with brotli python3 -I bench/fonts.py
 """
@@ -48,4 +50,11 @@ data = base64.b64encode(SRC.read_bytes()).decode()
     'export const geist: Text.FontFace = {\n  family: "Geist ED",\n  weight: [400, 600],\n  style: "normal",\n'
     f'  src:\n    "data:font/woff2;base64,{data}"\n}}\n'
 )
+for wght, style in ((400, "Regular"), (500, "Medium"), (600, "SemiBold")):
+    font = instancer.instantiateVariableFont(TTFont(str(SRC), recalcTimestamp=False), {"wght": wght})
+    font.flavor = None
+    for nid, value in ((1, "Geist ED"), (2, "Regular"), (4, f"Geist ED {style}"), (6, f"GeistED-{style}"),
+                       (16, "Geist ED"), (17, style)):
+        font["name"].setName(value, nid, 3, 1, 0x409)
+    font.save(str(PKG / f"fonts/geist-{wght}.ttf"))
 print(f"{len(cps)} chars, {SRC.stat().st_size} B of WOFF2, {len(data)} B of base64")

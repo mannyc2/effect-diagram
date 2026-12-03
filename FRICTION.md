@@ -1316,3 +1316,8 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   (a core change), not tried.
 - Decision for the lead: accept the 13 pairs over 1 in `ab.accepted` tightly until the core speed lane, as for the
   trees, order and charts families, or hold step 8f for it.
+- The lead's call: accepted tightly, 14 rows in `ab.accepted` (each the higher of the lane's run and the lead's,
+  rounded up to the next 0.05; wardley's first call is over 1 in the lead's run alone), until the core speed lane.
+  The lead's run: `bun bench/ab.ts --rounds 5 --only typeDraw --types wardley,cynefin,railroad,packet,info` at
+  f84c1dc6 (the merge), load 6.7-12.1, early calls, first call, warm: wardley 1.897, 1.027, 2.013; cynefin 1.314,
+  1.083, 1.887; railroad 2.572, 1.356, 3.122; packet 1.781, 1.042, 1.653; info 1.311, 0.887, 1.088.

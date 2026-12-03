@@ -1848,7 +1848,7 @@
  "lines": {
   "note": "Code lines (loc.py: no blanks, no comments). The package total is the sum of the rows; a type may run up to 25% over its row while its family's sum holds.",
   "package": {
-   "budget": 41640,
+   "budget": 41730,
    "point": 36311,
    "band": [
     25054,
@@ -2114,8 +2114,8 @@
   },
   "steps": {
    "2 Model": {
-    "budget": 1860,
-    "kind": "measured 1,632 + estimated 58 (29-117)"
+    "budget": 1950,
+    "kind": "measured 1,632 + estimated 58 (29-117); plus random edits' own row, 90 (its first measurement, 74 code lines in testing/index.ts, plus 10%, rounded up to 10; FRICTION.md, 2026-12-02: lines, step 2 Model, 1,860 -> 1,950)"
    },
    "3 Paint": {
     "budget": 1920,

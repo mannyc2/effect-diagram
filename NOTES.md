@@ -1239,3 +1239,31 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   target needs finer slices in the layered engine and in Fit's attempts (a Worker would put a platform runtime
   inside the library); a drag holds 115 MB at 500 nodes (each state's checked model is kept after its render lands,
   and 32 scenes); a candidate's render could start at the form on screen.
+
+## Test kits: geometry, random edits, TestMotion, scene snapshots (U-recommended)
+
+- Built in lane/test-kits, each kit's lines committed under the step it tests (TestMotion 9, random edits 2, scene
+  snapshots 3) with its own row through FRICTION.md. The PLAN calls each kit "a test service plus a driver, as
+  Effect's TestClock is"; under U-effect-value only TestMotion is one (the TestClock is its service, `advance` its
+  driver). Random edits are an `effect/Arbitrary`, driven by its `sampleEffect` and `checkEffect`, and snapshots a
+  plain function: neither has state or time for a service to hold. The lead's call.
+- `geometry`, step 2's declared testing name (plan_targets.py puts it in step 2's estimate), is built as declared,
+  since TestMotion's mid-animation check needs it; it fits step 2's row as it stood. A name is a mark id first, else
+  a part key: a part's key is also its main mark's id, so `nodes/a` is the node's box (and a label inside it checks
+  against the box, not against itself), while a part with no mark of its key's id (an xychart row) picks all its
+  marks. Outlines are measured as drawn (`Scene.distance`, transforms applied) at points a quarter pixel apart, at
+  most 4,096 a mark. `near` a part is the gap between the outlines, 0 where they touch or overlap; `inside` is how
+  far any point of the outline lies outside the target's shapes (a box counts as a rect); `apart` is how deep any
+  point of either outline lies inside the other's closed shapes (its distance to the rim), so touching shapes are
+  apart and a line, having no inside, never overlaps another line. A miss rounds the distance to 0.1 px; a name
+  that draws nothing fails "is not drawn"; the counterexample is the part with its expectation.
+- `edits(diagram, model, { count })` (default 8): each edit reads four choices from 0 to 255 counted round, as
+  today's TestStates.Edit does: its kind (add, remove, move, rename, change, set), a part, a donor's part and a
+  place. One model `arbitrary` draws per run is the donor: an add inserts any of its parts under an unused id (its
+  own, else `_2`, `_3`, characters `Part.Id` refuses becoming `_`); a change gives a part the fields of a donor part
+  of its collection, keeping its id; a set takes one of the model's own fields as the donor has it (absent: gone).
+  Documents become patches by `Patch.diff` once the checker's fixes connect their references and `Check.check`
+  accepts them; removes and renames are `Patch.remove` and `Patch.rename`. A pick that fails or changes nothing
+  tries the next part and donor part, eight times (today: the next list), then the edit is left out, so a run may
+  hold fewer than its choices. On 40 runs a type (seed 1): a flowchart, a pie and a sequence each get adds, removes
+  and replaces, every edit applying and checking.

@@ -555,7 +555,7 @@ const check = (scene: Scene.Scene, all: boolean): ReadonlyArray<Problem.Problem>
   // What a label can overlap, by index: 1 for a text, 2 for an open line, 0 for anything else.
   const can = scene.marks.map((o) => (o._tag === "Text" ? 1 : o._tag === "Path" && !o.outline.closed ? 2 : 0))
   const rough = (j: number, o: Mark, b: Box) =>
-    can[j] === 1 || o.transform !== undefined || overlaps(b, hulls[j] ??= boxOf((o as Scene.Path).outline.points), -1)
+    o._tag !== "Path" || o.transform !== undefined || overlaps(b, hulls[j] ??= boxOf(o.outline.points), -1)
   for (const [i, m] of scene.marks.entries()) {
     if (!all && m._tag !== "Text") continue
     if (ids.has(m.id)) say("duplicate-id", m, `mark id ${m.id} is used twice`, { severity: "error" })

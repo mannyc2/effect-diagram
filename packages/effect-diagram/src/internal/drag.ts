@@ -161,7 +161,13 @@ export interface Shown<M> {
   readonly far: string
 }
 
-export const hyp = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y)
+// A step measures every state's gap: the square root is several times faster than Math.hypot, and pixels never
+// overflow it.
+export const hyp = (a: Point, b: Point): number => {
+  const dx = a.x - b.x
+  const dy = a.y - b.y
+  return Math.sqrt(dx * dx + dy * dy)
+}
 const inBox = (b: Box, p: Point) => p.x >= b.x && p.x <= b.x + b.width && p.y >= b.y && p.y <= b.y + b.height
 const boxOf = (m: Mark | undefined): Box | undefined => (m === undefined ? undefined : Scenes.bounds([m]))
 
@@ -493,9 +499,14 @@ interface Mods<M> {
 /** The nearest result, ties to the smaller zone; the one shown keeps winning within the stickiness. */
 const pick = <M>(m: Memory<M>, results: ReadonlyArray<Result<M>>, path: string, stickiness: number): number => {
   let best = -1
-  for (const [i, r] of results.entries()) {
-    const b = results[best]
-    if (r.gap !== Infinity && (b === undefined || r.gap < b.gap || (r.gap === b.gap && r.area < b.area))) best = i
+  let gap = Infinity
+  let area = Infinity
+  for (let i = 0; i < results.length; i++) {
+    const r = results[i]
+    if (r === undefined || r.gap === Infinity || r.gap > gap || (r.gap === gap && r.area >= area)) continue
+    best = i
+    gap = r.gap
+    area = r.area
   }
   const was = m.winners.get(path)
   const w = was === undefined ? undefined : results[was]
@@ -527,18 +538,24 @@ const blendOf = <M>(m: Memory<M>, results: ReadonlyArray<Result<M>>, sharpness: 
   return { gap, near, area: Infinity, leaf: heaviest[0], vary: undefined, weights: normal }
 }
 
-const isState = <M>(s: Node<M>): boolean => s._tag === "Fixed" || s._tag === "Switch" || s._tag === "DropTarget"
+type StateNode<M> = Extract<Node<M>, { readonly state: Choice }>
+const isState = <M>(s: Node<M>): s is StateNode<M> =>
+  s._tag === "Fixed" || s._tag === "Switch" || s._tag === "DropTarget"
+
+/** A state's match: its leaf's gap. A state's own path is never read: only a vary's and a combinator's name memory. */
+const stateResult = <M>(m: Memory<M>, s: StateNode<M>, p: Point): Result<M> => {
+  const leaf = m.leaves.get(s.state.key)
+  if (leaf === undefined) return nothing
+  const gap = gapOf(leaf, p)
+  return { gap, near: gap, area: areaOf(leaf), leaf, vary: undefined, weights: undefined }
+}
 
 const evaluate = <M>(m: Memory<M>, s: Node<M>, path: string, p: Point, commit: boolean, out: Mods<M>): Result<M> => {
   switch (s._tag) {
     case "Fixed":
     case "Switch":
-    case "DropTarget": {
-      const leaf = m.leaves.get(s.state.key)
-      if (leaf === undefined) return nothing
-      const gap = gapOf(leaf, p)
-      return { gap, near: gap, area: areaOf(leaf), leaf, vary: undefined, weights: undefined }
-    }
+    case "DropTarget":
+      return stateResult(m, s, p)
     case "Vary": {
       const v = m.varies.get(path)
       if (v === undefined) return nothing
@@ -554,8 +571,9 @@ const evaluate = <M>(m: Memory<M>, s: Node<M>, path: string, p: Point, commit: b
       return { gap, near: gap, area: Infinity, leaf: undefined, vary: v, weights: undefined }
     }
     case "Closest": {
-      // A state's own path is never read: only a vary's and a combinator's name their memory.
-      const results = s.nodes.map((c, i) => evaluate(m, c, isState(c) ? path : `${path}.${i}`, p, commit, out))
+      const results = s.nodes.map((c, i) =>
+        isState(c) ? stateResult(m, c, p) : evaluate(m, c, `${path}.${i}`, p, commit, out)
+      )
       let best = pick(m, results, path, s.stickiness)
       // A state is checked before it is first shown; one that fails is out, and the next nearest is tried.
       for (

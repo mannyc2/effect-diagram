@@ -1,0 +1,179 @@
+/** Cli: each verb's subcommand is its Schema (the help read off the AST is the JSON Schema MCP serves), and runs. */
+import { expect, layer } from "@effect/vitest"
+import * as Agent from "effect-diagram/Agent"
+import * as Cli from "effect-diagram/Cli"
+import * as Png from "effect-diagram/Png"
+import * as CliOutput from "effect/cli/CliOutput"
+import * as Command from "effect/cli/Command"
+import type * as HelpDoc from "effect/cli/HelpDoc"
+import * as Console from "effect/Console"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as Option from "effect/Option"
+import * as Path from "effect/Path"
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
+import * as Schema from "effect/Schema"
+import * as Stdio from "effect/Stdio"
+import * as Terminal from "effect/Terminal"
+import * as fs from "node:fs"
+import * as os from "node:os"
+import * as path from "node:path"
+import { files, host, isPng } from "./host.ts"
+
+const terminal = Terminal.make({
+  columns: Effect.succeed(100),
+  rows: Effect.succeed(40),
+  size: Effect.die("unused"),
+  readInput: Effect.die("unused"),
+  readLine: Effect.die("unused"),
+  display: () => Effect.void
+})
+const environment = Layer.mergeAll(
+  files,
+  Path.layer,
+  Stdio.layerTest({}),
+  Layer.succeed(Terminal.Terminal, terminal),
+  Layer.succeed(ChildProcessSpawner.ChildProcessSpawner, ChildProcessSpawner.make(() => Effect.die("unused")))
+)
+
+/** Runs the command, and what it printed. */
+const run = (...argv: ReadonlyArray<string>) =>
+  Effect.gen(function*() {
+    const [printed, help]: [Array<string>, Array<HelpDoc.HelpDoc>] = [[], []]
+    const console = { ...globalThis.console, log: (...args: ReadonlyArray<unknown>) => printed.push(args.join(" ")) }
+    const presenter = {
+      present: (e: CliOutput.Presenter.Event) => Effect.sync(() => e._tag === "Help" && help.push(e.helpDoc))
+    }
+    const exit = yield* Command.runWith(Cli.command, { version: "0" })(argv).pipe(
+      Effect.provideService(Console.Console, console),
+      Effect.provide(CliOutput.layerPresenter(presenter)),
+      Effect.exit
+    )
+    return { exit, printed: printed.join("\n"), help: help[0] }
+  })
+
+const PARAMS = {
+  guide: Agent.GuideParams,
+  check: Agent.CheckParams,
+  draw: Agent.DrawParams,
+  edit: Agent.EditParams,
+  diff: Agent.DiffParams,
+  moves: Agent.MovesParams
+}
+const OWN = ["type", "fix", "png", "svg", "write"]
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cli-"))
+const at = (name: string, text?: string) => {
+  const file = path.join(dir, name)
+  if (text !== undefined) fs.writeFileSync(file, text)
+  return file
+}
+
+layer(Layer.merge(host, environment))("Cli", (it) => {
+  it.effect("help: a verb's diagrams are arguments, its other fields flags described as its JSON Schema", () =>
+    Effect.gen(function*() {
+      for (const [verb, params] of Object.entries(PARAMS)) {
+        const { help } = yield* run(verb, "--help")
+        const schema = Schema.toJsonSchemaDocument(params).schema
+        type Property = {
+          readonly description?: string
+          readonly anyOf?: ReadonlyArray<{ readonly enum?: Array<string> }>
+        }
+        const properties: Record<string, Property> = Object(schema)["properties"] ?? {}
+        const inputs = Object.entries(params.fields).filter(([, f]) => f === Agent.Input).map(([k]) => k)
+        expect((help?.args ?? []).map((a) => a.name)).toEqual(inputs)
+        // `--type` is the CLI's own where a verb reads diagrams; guide's `type` is its Schema's.
+        const own = inputs.length === 0 ? OWN.filter((n) => n !== "type") : OWN
+        const flags = (help?.flags ?? []).filter((f) => !own.includes(f.name))
+        expect(flags.map((f) => f.name).sort()).toEqual(
+          Object.keys(properties).filter((k) => !inputs.includes(k)).sort()
+        )
+        for (const flag of flags) {
+          // A choice's help lists its choices after the description; the JSON Schema has them as an enum.
+          const choices = properties[flag.name]?.anyOf?.find((a) => a.enum !== undefined)?.enum
+          const described = properties[flag.name]?.description
+          const listed = choices === undefined ? described : `${described} (choices: ${choices.join(", ")})`
+          expect([verb, flag.name, Option.getOrUndefined(flag.description)]).toEqual([verb, flag.name, listed])
+          expect(flag.type).toBe(choices !== undefined ? "choice" : flag.type)
+        }
+      }
+    }))
+
+  it.effect("draw writes the PNG to --png's file and prints the rest", () =>
+    Effect.gen(function*() {
+      const flow = at("flow.txt", "flowchart\na \"Start\"\nb \"End\"\na -> b\n")
+      const { exit, printed } = yield* run("draw", flow, "--png", at("flow.png"), "--width", "300")
+      expect(exit._tag).toBe("Success")
+      expect(isPng(fs.readFileSync(at("flow.png")))).toBe(true)
+      expect(JSON.parse(printed)).toEqual({
+        problems: [],
+        words: expect.stringMatching(/^A flowchart/),
+        ref: expect.any(String)
+      })
+      // Without a rasterizer (no resvg on this host) the PNG is a warning in the answer, and the command exits 1.
+      const none = Png.Rasterizer.of({ rasterize: () => Effect.fail(new Png.PngError({ reason: "no resvg here" })) })
+      const failed = yield* run("draw", flow, "--png", at("none.png")).pipe(Effect.provideService(Png.Rasterizer, none))
+      expect(failed.exit._tag).toBe("Failure")
+      expect(fs.existsSync(at("none.png"))).toBe(false)
+      expect(JSON.parse(failed.printed).problems).toEqual([
+        expect.objectContaining({ message: "no PNG: no resvg here" })
+      ])
+    }))
+
+  it.effect("check exits 1 on errors, takes a bare model's type from its fit, and --fix writes the fix back", () =>
+    Effect.gen(function*() {
+      const bare = at("bare.json", JSON.stringify({ nodes: [{ id: "a" }], edges: [{ from: "a", to: "zz" }] }))
+      const failed = yield* run("check", bare)
+      expect(failed.exit._tag).toBe("Failure")
+      expect(JSON.parse(failed.printed)).toMatchObject({ ok: false, type: "flowchart" })
+      expect((yield* run("check", bare, "--fix")).exit._tag).toBe("Success")
+      expect(JSON.parse(fs.readFileSync(bare, "utf8"))).toMatchObject({ nodes: [{ id: "a" }], edges: [] })
+      expect((yield* run("check", bare)).exit._tag).toBe("Success")
+    }))
+
+  it.effect("edit --write keeps a Mermaid file Mermaid; a refused edit exits 1 and writes nothing", () =>
+    Effect.gen(function*() {
+      const mmd = at("flow.mmd", "flowchart LR\n  A[Start] --> B[End]\n")
+      expect((yield* run("edit", mmd, "--lines", "C \"Done\"\nB -> C", "--write")).exit._tag).toBe("Success")
+      expect(fs.readFileSync(mmd, "utf8")).toMatch(/^flowchart LR\n[\s\S]*C\["Done"\][\s\S]*B --> C/)
+      const before = fs.readFileSync(mmd, "utf8")
+      expect((yield* run("edit", mmd, "--lines", "-A", "--write")).exit._tag).toBe("Failure")
+      expect(fs.readFileSync(mmd, "utf8")).toBe(before)
+    }))
+
+  it.effect("moves lists a part's moves; its part is a flag the command requires, as the Schema does", () =>
+    Effect.gen(function*() {
+      const flow = at(
+        "branch.txt",
+        "flowchart\na \"Start\"\nb \"Mid\"\nc \"Other\"\nd \"End\"\na -> b\na -> c\nb -> d\nc -> d\n"
+      )
+      const { exit, printed } = yield* run("moves", flow, "--part", "b")
+      expect(exit._tag).toBe("Success")
+      expect(JSON.parse(printed)).toEqual({
+        problems: [],
+        choices: [{
+          key: expect.any(String),
+          label: "Move Mid after Other",
+          patch: [expect.objectContaining({ path: "/layout" })]
+        }]
+      })
+      expect((yield* run("moves", flow)).exit._tag).toBe("Failure")
+      expect((yield* run("moves", "--help")).help?.flags.find((f) => f.name === "part")?.required).toBe(true)
+    }))
+
+  it.effect("flags of JSON take a file or inline JSON; numbers may be listed", () =>
+    Effect.gen(function*() {
+      const flow = at("ops.txt", "flowchart\na\nb\na -> b\n")
+      const ops = at("ops.json", JSON.stringify([{ op: "remove", path: "/edges/a->b" }]))
+      expect(JSON.parse((yield* run("edit", flow, "--ops", ops)).printed).changes).toBe("removed edges/a->b")
+      const inline = yield* run(
+        "edit",
+        flow,
+        "--ops",
+        "[{\"op\":\"remove\",\"path\":\"/nodes/b\"},{\"op\":\"remove\",\"path\":\"/edges/a->b\"}]"
+      )
+      expect(JSON.parse(inline.printed).ok).toBe(true)
+      const sheet = yield* run("draw", flow, "--widths", "500,200", "--png", at("sheet.png"))
+      expect(sheet.exit._tag).toBe("Success")
+      expect(JSON.parse((yield* run("guide", "--type", "flowchart")).printed).schema.dialect).toBe("draft-2020-12")
+    }))
+})

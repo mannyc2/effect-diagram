@@ -14,13 +14,14 @@
  * Effect (U-effect-only), so there is no door without a runtime; Effect is used where it adds something
  * (U-effect-value): the stages' inner loops stay plain, and so do the pure functions (`check`, `problems`,
  * `salvage`). Step 2 builds the type, its members and the checks of unknown input; step 5 `draw`, `drawUnknown`,
- * `atWidths` and `responsive`. `scenes`, `prefixes`, `describe`, `toJsonSchema`,
- * `network`, `Types` and `types` come with the steps that need them.
+ * `atWidths` and `responsive`; step 11 `toJsonSchema`, `Types` and `types`. `scenes`, `prefixes`, `describe` and
+ * `network` come with the steps that need them.
  *
  * @since 1.0.0
  */
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import type * as JsonSchema from "effect/JsonSchema"
 import type * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
@@ -38,6 +39,10 @@ import type * as Patch from "./Patch.ts"
 import type * as Problem from "./Problem.ts"
 import type * as Scene from "./Scene.ts"
 import * as Text from "./Text.ts"
+
+// Types and types live in their own module: a page that never serves types loads no import of Context or Layer for
+// them, as an external import Diagram itself made would stay in every bundle that draws.
+export { Types, types } from "./internal/served.ts"
 
 export const TypeId = "~effect-diagram/Diagram" as const
 export type TypeId = typeof TypeId
@@ -301,3 +306,7 @@ export const responsive = <M, E>(self: Diagram<M, E>) =>
       Effect.map(draw(self)(model, { ...rest, width: from }), (drawn) => ({ from, drawn }))
     return yield* Effect.forEach(cuts, at, { concurrency: 1 })
   })
+
+/** The JSON Schema an LLM writes models against (draft 2020-12), from the model Schema and its annotations. */
+export const toJsonSchema = <M, E>(self: Diagram<M, E>): JsonSchema.Document<"draft-2020-12"> =>
+  Schema.toJsonSchemaDocument(self)

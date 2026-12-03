@@ -309,9 +309,9 @@
     "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.789; the lane's median of three (loads 10-36): 1.441; the higher, rounded up to the next 0.05"
    },
    "typeDraw eventmodeling, first call": {
-    "max": 1.45,
-    "measured": 1.444,
-    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.392; the lane's median of three (loads 10-36): 1.444; the higher, rounded up to the next 0.05"
+    "max": 1.55,
+    "measured": 1.532,
+    "from": "step 11 merged (0f3f57b5): the lead's `bun bench/ab.ts --rounds 5 --only typeDraw,drag --report-only` over every type, load 7.3-16.8 (ab-2026-12-03T17-12-11-282Z): 1.532; step 11's own share, against the tree before it (`--rounds 9 --a <lane 10-drag-board at 4d435f23> --a-probe <its bench/probes/rewrite.ts> --types cynefin,eventmodeling,wardley`, load 9.3-9.7, ab-2026-12-03T17-15-40-207Z): 0.998; the lane ran no ab; rounded up to the next 0.05 strictly above; was 1.45"
    },
    "typeDraw venn, early calls": {
     "max": 1.55,
@@ -324,9 +324,9 @@
     "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.106; the lane's median of three (loads 10-36): 1.251; the higher, rounded up to the next 0.05"
    },
    "typeDraw wardley, early calls": {
-    "max": 1.4,
-    "measured": 1.362,
-    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.288; the lane's median of three (loads 10-36): 1.362; the higher, rounded up to the next 0.05"
+    "max": 1.45,
+    "measured": 1.408,
+    "from": "step 11 merged (0f3f57b5): the lead's `bun bench/ab.ts --rounds 5 --only typeDraw,drag --report-only` over every type, load 7.3-16.8 (ab-2026-12-03T17-12-11-282Z): 1.408; step 11's own share, against the tree before it (`--rounds 9 --a <lane 10-drag-board at 4d435f23> --a-probe <its bench/probes/rewrite.ts> --types cynefin,eventmodeling,wardley`, load 9.3-9.7, ab-2026-12-03T17-15-40-207Z): 0.983; the lane ran no ab; rounded up to the next 0.05 strictly above; was 1.4"
    },
    "typeDraw wardley, warm": {
     "max": 1.5,
@@ -334,9 +334,9 @@
     "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.444; the lane's median of three (loads 10-36): 1.456; the higher, rounded up to the next 0.05"
    },
    "typeDraw cynefin, early calls": {
-    "max": 1.4,
-    "measured": 1.362,
-    "from": "the lead's ab at 5c2df0ca (lane speed-2 with the id hash): `bun bench/ab.ts --rounds 9 --only typeDraw` over the 30 built types, load 8-19 (ab-2026-12-03T04-02-43-443Z): 1.362; the lane's median of three (loads 10-36): 1.324; the higher, rounded up to the next 0.05"
+    "max": 1.45,
+    "measured": 1.449,
+    "from": "step 11 merged (0f3f57b5): the lead's `bun bench/ab.ts --rounds 5 --only typeDraw,drag --report-only` over every type, load 7.3-16.8 (ab-2026-12-03T17-12-11-282Z): 1.449; step 11's own share, against the tree before it (`--rounds 9 --a <lane 10-drag-board at 4d435f23> --a-probe <its bench/probes/rewrite.ts> --types cynefin,eventmodeling,wardley`, load 9.3-9.7, ab-2026-12-03T17-15-40-207Z): 1.010; the lane ran no ab; rounded up to the next 0.05 strictly above; was 1.4"
    },
    "typeDraw cynefin, first call": {
     "max": 1.2,
@@ -598,6 +598,14 @@
     "file": "src/Grammar.ts",
     "raised": "FRICTION.md, 2026-12-02: bytes ./Grammar, 2,300 -> 2,500, and ./Mermaid, 9,400 -> 9,600 (the core speed lane, the leading-word check: 2,417 by bytes.ts, rounded up to 100 B)"
    },
+   "./GraphView": {
+    "budget": 1000,
+    "kind": "measured",
+    "measured": 862,
+    "from": "step 11, bun bench/gates/bytes.ts: GraphView.of over effect/Graph (outside), 862 B; the row is the measurement plus 10%, rounded up to 100 B",
+    "headroom": 0.1,
+    "file": "src/GraphView.ts"
+   },
    "./Kernel": {
     "budget": 3300,
     "kind": "measured",
@@ -710,12 +718,20 @@
     "file": "src/Track.ts"
    },
    "./testing": {
-    "budget": 31400,
+    "budget": 56500,
     "kind": "measured",
-    "measured": 31374,
-    "from": "the test kits at 2bb533c8: 31,374 by bytes.ts (28,178 at 444a9055 before them), raised to it rounded up to 100 B (FRICTION.md, 2026-12-02; the entry is outside the gate, bytes.outside); was s0-core 24,799, s3-gantt 24,822, s2-sequence 24,893, s4-charts-morph 24,194, s1-board-drag 10,326 (at 89f5479e) plus 10%",
+    "measured": 56442,
+    "from": "step 11 merged (0f3f57b5): 56,442 B by bench/lib/bytes.ts's build with the gate's options (Effect outside, the source condition), 56,440 at 4bc28172, raised to it rounded up to 100 B (FRICTION.md, 2026-12-03: bytes ./testing; the entry is outside the gate, bytes.outside); before step 10, the test kits at 2bb533c8: 31,374; was s0-core 24,799, s3-gantt 24,822, s2-sequence 24,893, s4-charts-morph 24,194, s1-board-drag 10,326 (at 89f5479e) plus 10%",
     "headroom": 0,
     "file": "src/testing/index.ts"
+   },
+   "./testing/agent": {
+    "budget": 5800,
+    "kind": "measured",
+    "measured": 5201,
+    "from": "step 11, bun bench/gates/bytes.ts: TestAgent, the verbs' Schemas and Refs (the handlers come from the test's context), Effect outside, 5,201 B; the row is the measurement plus 10%, rounded up to 100 B",
+    "headroom": 0.1,
+    "file": "src/testing/agent.ts"
    },
    "./types/agentflow": {
     "file": "src/types/agentflow/index.ts",
@@ -1410,11 +1426,12 @@
    },
    "./types/requirement/model": {
     "file": "src/types/requirement/model.ts",
-    "budget": 2800,
+    "budget": 2900,
     "kind": "estimated",
     "measured": 2522,
     "measuredAt": "step 8a, bun bench/gates/bytes.ts at 95b17609: the lower of the ceiling (18,500) and 2,522 plus 10% is 2,800",
-    "basis": "family graphs: the largest spiked /model entry among flowchart, gantt, pie, sequence, xychart, plus 10% (the grid family's row); a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+    "basis": "family graphs: the largest spiked /model entry among flowchart, gantt, pie, sequence, xychart, plus 10% (the grid family's row); a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%",
+    "raised": "FRICTION.md, 2026-12-03: bytes ./types/requirement/model, 2,800 -> 2,900 (step 11 merged with rewrite 4bc28172: 2,803 by bytes.ts, rounded up to 100 B; rewrite weighs 2,800 at the same 7,577 minified bytes, and the 3 B are gzip context from identifier names after internal/served.ts joined the module graph)"
    },
    "./types/sankey": {
     "budget": 14900,
@@ -1978,7 +1995,7 @@
  "lines": {
   "note": "Code lines (loc.py: no blanks, no comments). The package total is the sum of the rows; a type may run up to 25% over its row while its family's sum holds.",
   "package": {
-   "budget": 40770,
+   "budget": 40840,
    "point": 36311,
    "band": [
     25054,
@@ -2302,8 +2319,8 @@
     "kind": "measured 2,099 (s5 drag algebra 1,755: Drag 278, internal/drag 785, internal/dragGen 339, testing/drag 351, testing/index 2; s1 board 344) + estimated 620 (456-884): board 283, drag's two motion features 167, what the declarations promise beyond s5 170 (U-drag-algebra); plus TestSession's own row, 100 (its first measurement, 87 code lines in testing/session.ts, plus 10%, rounded up to 10; FRICTION.md, 2026-12-02: lines, step 10 Drag and Board, 3,000 -> 3,100)"
    },
    "11 Png, Agent, Cli": {
-    "budget": 1380,
-    "kind": "estimated"
+    "budget": 1450,
+    "kind": "estimated; plus TestAgent's own row, 70 (its first measurement, 58 code lines in testing/agent.ts, its entry in package.json, plus 10%, rounded up to 10; FRICTION.md, 2026-12-03: lines, step 11 Png, Agent, Cli, 1,380 -> 1,450)"
    },
    "12 UI": {
     "budget": 930,

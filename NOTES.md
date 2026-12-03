@@ -1937,6 +1937,92 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
 - The overlap check's crossing test returns at the first parameter off its segment; it computes the same two
   parameters in the same order, so it says the same.
 
+## Step 11: Png, Agent, Cli
+
+- Png: resvg compiled to WASM (`@resvg/resvg-wasm` 2.6.2), read on the first PNG, once per layer (`Effect.cached`),
+  through FileSystem and Path; `initWasm` runs once per process (a second layer finds it loaded). A host without the
+  optional peer fails only its PNGs (a warning in the verb's answer; the CLI's `--png` exits 1), and a command that
+  draws none never loads it: `check` 126 -> 120 ms, `draw --png` 156 -> 154 ms (the median of 15 runs after a warm-up
+  of `bun packages/effect-diagram/bin/effect-diagram.ts check` on a three-line flowchart, from dist, eager then lazy,
+  load average 26). resvg reads no WOFF2, no font variations and no face without a PostScript name, so bench/fonts.py
+  also writes the default face as three static TrueType instances (`Geist ED`, weights 400, 500 and 600, 16.5 kB each,
+  packed in `fonts/`), handed to resvg as the default, sans and mono family. It reads no CSS custom properties either:
+  each `var(--ed-x)` becomes the value the drawing's palette class gives it. Faces the SVG embeds as TrueType or
+  OpenType data URLs are handed over too.
+- Png.write lays a full-size rect in the look's canvas colour (the scene's own palette without a look) under the
+  drawing; a colour that could leave its attribute is drawn as `#fff`. The scale is 2 by default, and a PNG's longer
+  side stays within 8,000 px (re-drawn at a smaller zoom), the most a vision model takes.
+- FontFiles reads TrueType and OpenType only (a WOFF or WOFF2 file is a FontError naming it), cmap format 12 else
+  4, no kerning; the data URL's MIME type comes from the extension. Families the files do not name measure and
+  embed as the bundled default face.
+- GraphView: the vertices are the parts of every collection some ref site targets, the edges the parts of every
+  collection with ends, their ends resolved through the ref sites' target collections; one graph per model object
+  (a WeakMap).
+- Agent, reading: a text whose first word names a served type is read as the line form first, then as Mermaid
+  through the served codecs; when both fail, the line form's error is the problem if the first word named a type.
+  `{type, model}` and `{ref}` name their type. An unknown type is `unsupported`, a lost ref `dangling-ref`.
+  Every reader gives the model's JSON form (Mermaid's model is encoded), as patches and refs take it.
+- Agent, refs: an LRU of 64 per layer, keyed by the hash (internal/hash) of `[type, the encoded model]`; the CLI's
+  refs last one call.
+- Agent, edit: one patch, applied whole or refused. `lines` become the patch: each line upserts one part by its key
+  (`replace` when the key is known, else an append), and `-key`, `-collection key` or `-a -> b` removes one. A patch
+  that leaves errors changes nothing: the answer is the old diagram, `ok: false` and the problems with their fixes.
+  `undo` is Patch.invert. The changes name the part an append adds (`added nodes/c`).
+- Agent, draw and diff: `widths` keeps its first six; `look` merges over Look.standard; `parts` gives `/collection/id`
+  pointers. diff salvages both sides, diffs them by key, and draws them side by side 24 px apart for `png`, as the
+  contact sheet does. A PNG or SVG that fails is a warning in `problems`, not a failure.
+- Agent, guide by need: each type scores the need's words (three letters or more) found in its `use`, less those in
+  its `avoid`, plus 3 for its own name; the best three answer, and none means no diagram (prose or a table).
+- Agent, Toolkit: each tool decodes its arguments with the verb's JSON codec, so arguments it refuses are a
+  `wrong-value` problem in the verb's own answer (MCP `isError: false`). A tool handler has no requirements of its
+  own, so `toolkitLayer` captures the context it is built in (types, fonts, rasterizer) and runs each verb in it.
+- Agent, MCP: protocols 2025-11-25, 2025-06-18, 2025-03-26 and 2024-11-05 (not the stateless 2026-07-28). draw and
+  diff answer with an image block (the PNG) and a text block with the rest of the answer as JSON; the other tools
+  with McpServer's default (structured content and its text).
+- Agent, Schemas: an optional field carries its description on the optional (`about(opt(X), d)`), so a tool's JSON
+  Schema shows it at the property, beside `anyOf [X, null]`; a model's `null` decodes as absent.
+- Cli: a verb's `Input` fields are positional file arguments; its other fields are flags read off the Schema AST:
+  strings, numbers and literal unions (`choice`) as they are, anything else `json`: inline JSON, a list of numbers
+  (`300,600`), else a file's path. A JSON file is `{type, model}`, or a model of `--type`, else of the served type
+  it fits with the fewest errors; other text is Mermaid or the line form, told apart as the verbs do.
+- Cli, output: the answer is printed as JSON, without `png` (it goes to `--png`'s file) and without `svg` when
+  `--svg` wrote it. `check --fix` and `edit --write` write the diagram back in the file's own form: JSON as given
+  (bare or `{type, model}`), the line form, or Mermaid through Mermaid.write (refused when Mermaid cannot hold it).
+  A check with errors exits 1, unless `--fix` wrote the salvaged diagram; a refused edit exits 1 and writes nothing.
+  A `--png` or `--svg` that was not drawn exits 1, the answer's warning saying why.
+  `types` lists the served types and `--skill <dir>` writes the Agent Skill.
+- bin: `bin/effect-diagram.ts`, run by bun (`#!/usr/bin/env bun`; package.json `bin` names the TypeScript file),
+  provides BunServices, Text.layerTables over layerFontsBuiltin (the Geist subset measured and embedded in its SVG
+  files and PNGs, DECISIONS 2), Png.layerWasm and every type's Mermaid codec (bin/types.ts, 23 today: a type that
+  lands adds its line). `--devtools[=url]` is taken off argv by the bin, which adds DevTools.layer (the global
+  WebSocket, ws://localhost:34437 by default); the root command's description names it, as it is not a parsed flag.
+  The package publishes the bin's two modules, not its tsconfig.
+- package.json: `@effect/platform-bun` ~4.2.0 and `@resvg/resvg-wasm` ^2.6.2 are optional peer dependencies (the
+  bins need them; a page or a library user does not), and root devDependencies for the tests.
+- Agent, moves: the part is an id-pointer (Part.fromPointer, either form), a part key, or a bare id matched against
+  the drawn scene's parts; none is `dangling-ref`. A line (a part whose collection has ends) is pressed at each end,
+  as the board grabs it there (`Engine.grabAt` at the end's point), and the answer is both ends' states, whose keys and
+  labels name the end (`end:from:nodes/b`, "Connect a->b from Mid"); any other part is pressed at its centre, as the
+  board tests whether a part moves. Each press is the engine's spec (internal/dragStart.ts `specFor`, the type's drags
+  over the generated ones, no page drags) on the salvaged model and its scene, and its states by `Core.reach`, each as
+  its key, label and patch (the start, where a drop changes nothing, is not among them); a state reached from both
+  ends is listed once. MCP serves `moves` when asked (`--verbs`).
+- Cli: a field the Schema requires is a flag the command requires (`moves --part`); the others stay optional.
+- testing.TestAgent (U-recommended): `verbs` is an RpcTest client made in the caller's scope and served by the
+  handlers in context, so it shares their Refs; `look` puts the board's model there (encoded by the diagram's
+  Schema) and answers its ref and version; `propose` sends a patch through `Board.edit` as `agent:<name>` (`test` by
+  default) against the version last looked at, settles the session, and answers `ok`, the board's version and the
+  problems (a page's refusal is the board's own `wrong-value`, "the page refused the change"). It is its own entry,
+  `effect-diagram/testing/agent` (the lead's call), so the testing barrel does not load the verbs; the entry weighs
+  5,201 B (the verbs' Schemas and Refs; the handlers come from the test's context).
+- Diagram.Types and Diagram.types are defined in internal/served.ts and re-exported: Bun keeps an external import a
+  module makes in every bundle that includes the module, so Diagram's own imports of Context and Layer cost every
+  drawing page (FRICTION.md, bytes ./types/requirement/model).
+- Decision for the lead: whether `bunx effect-diagram` should work with nothing else installed (the user's call is
+  open; the lead's default, optional peers, stands). Optional peers are not installed with the package, so today the
+  CLI needs `bun add effect-diagram @effect/platform-bun @resvg/resvg-wasm`; as dependencies they would come with
+  every library install (resvg's WASM is 2.5 MB).
+
 ## Step 12: UI
 
 - ui/BoardView.ts holds DiagramView, Responsive, BoardView and Figure as declared, with BoardView's `build` and

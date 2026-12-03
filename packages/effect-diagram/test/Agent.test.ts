@@ -1,0 +1,237 @@
+/** Agent: every verb through RpcTest against the types a host serves, the Toolkit's refusals, and the skill. */
+import { describe, expect, it, layer } from "@effect/vitest"
+import * as Agent from "effect-diagram/Agent"
+import * as Diagram from "effect-diagram/Diagram"
+import * as Png from "effect-diagram/Png"
+import * as Problem from "effect-diagram/Problem"
+import * as Testing from "effect-diagram/testing"
+import * as TestAgent from "effect-diagram/testing/agent"
+import * as Text from "effect-diagram/Text"
+import { Flowchart } from "effect-diagram/types/flowchart"
+import { mermaid as flowchart } from "effect-diagram/types/flowchart/mermaid"
+import { Kanban } from "effect-diagram/types/kanban"
+import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
+import * as Skill from "effect/ai/Skill"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import * as Layer from "effect/Layer"
+import * as Path from "effect/Path"
+import * as RpcTest from "effect/rpc/RpcTest"
+import { boards, host, isPng, sizeOf } from "./host.ts"
+
+const live = Agent.handlers.pipe(Layer.provideMerge(host))
+const client = RpcTest.makeClient(Agent.Verbs)
+const PIE = "pie title Pets\n  \"Dogs\" : 386\n  \"Cats\" : 85\n"
+const BAD = { type: "flowchart", model: { nodes: [{ id: "a" }], edges: [{ from: "a", to: "zz" }] } }
+
+layer(live)("Agent", (it) => {
+  it.effect("guide lists the types, picks one for a need, and gives one type's schema, example and codes", () =>
+    Effect.gen(function*() {
+      const verbs = yield* client
+      const all = yield* verbs.guide({})
+      expect(all.types?.map((t) => t.type)).toEqual(["flowchart", "pie"])
+      expect(all.advice).toBe(Agent.instructions)
+      const need = yield* verbs.guide({ need: "the shares of our budget split by team" })
+      expect(need.types?.[0]?.type).toBe("pie")
+      expect((yield* verbs.guide({ need: "zzz qqq" })).advice).toMatch(/^No type fits/)
+      const one = yield* verbs.guide({ type: "flowchart" })
+      expect(one.schema?.dialect).toBe("draft-2020-12")
+      expect(Object.keys(one.schema?.definitions ?? {}).length).toBeGreaterThan(0)
+      expect(one.example).toMatch(/^flowchart\n/)
+      expect(one.codes?.map((c) => c.code)).toEqual(Problem.codes.map((c) => c.code))
+      expect((yield* verbs.guide({ type: "nope" })).advice).toMatch(/No type here is named nope/)
+    }))
+
+  it.effect("check reads the line form, Mermaid, JSON and refs; mistakes are problems with fixes", () =>
+    Effect.gen(function*() {
+      const verbs = yield* client
+      const example = (yield* verbs.guide({ type: "flowchart" })).example ?? ""
+      const lines = yield* verbs.check({ diagram: example })
+      expect(lines).toMatchObject({ ok: true, type: "flowchart", problems: [], diagram: example })
+      expect(lines.summary).toBe("flowchart, 3 nodes, 2 edges, 0 groups: no problems")
+      expect((yield* verbs.check({ diagram: { ref: lines.ref } })).summary).toBe(lines.summary)
+      const pie = yield* verbs.check({ diagram: PIE, reply: "json" })
+      expect(pie).toMatchObject({ ok: true, type: "pie", diagram: { title: "Pets" } })
+      expect((yield* verbs.check({ diagram: PIE, reply: "none" })).diagram).toBeUndefined()
+      const bad = yield* verbs.check({ diagram: BAD })
+      expect(bad.ok).toBe(false)
+      expect(bad.problems[0]).toMatchObject({ code: "dangling-ref", at: "/edges/a->zz/to" })
+      expect(bad.problems[0]?.fix?.length).toBeGreaterThan(0)
+      expect(bad.diagram).toMatch(/^flowchart/)
+      const gone = yield* verbs.check({ diagram: { ref: "0000000" } })
+      expect(gone.problems.map((p) => p.code)).toEqual(["dangling-ref"])
+      const unknown = yield* verbs.check({ diagram: { type: "nope", model: {} } })
+      expect(unknown.problems.map((p) => p.code)).toEqual(["unsupported"])
+      expect((yield* verbs.check({ diagram: "zzz\nwhat is this" })).ok).toBe(false)
+    }))
+
+  it.effect("draw gives a PNG, SVG with its fonts, the scene, the parts with boxes, words, and a contact sheet", () =>
+    Effect.gen(function*() {
+      const verbs = yield* client
+      const { ref } = yield* verbs.check({ diagram: (yield* verbs.guide({ type: "flowchart" })).example ?? "" })
+      const png = yield* verbs.draw({ diagram: { ref } })
+      expect(isPng(png.png)).toBe(true)
+      expect(png.words).toMatch(/^A flowchart of 3 steps/)
+      const svg = yield* verbs.draw({ diagram: { ref }, as: "svg", scheme: "dark" })
+      expect(svg.svg).toMatch(/^<svg[^>]*>[\s\S]*@font-face/)
+      expect(svg.png).toBeUndefined()
+      const parts = yield* verbs.draw({ diagram: { ref }, as: "parts" })
+      expect(parts.parts).toContainEqual(expect.objectContaining({ at: "/nodes/write", label: "Write the model" }))
+      expect(parts.parts?.every((p) => p.box.length === 4 && p.box[2] > 0)).toBe(true)
+      const [wide, narrow] = [
+        yield* verbs.draw({ diagram: { ref }, as: "scene", width: 900 }),
+        yield* verbs.draw({ diagram: { ref }, as: "scene", width: 200 })
+      ]
+      expect(narrow.scene?.height ?? 0).toBeGreaterThan(wide.scene?.height ?? 0)
+      const words = yield* verbs.draw({ diagram: { ref }, as: "words" })
+      expect([words.png, words.svg, words.scene]).toEqual([undefined, undefined, undefined])
+      const sheet = yield* verbs.draw({ diagram: { ref }, widths: [900, 200] })
+      expect(sizeOf(sheet.png)[0]).toBeGreaterThan(sizeOf(png.png)[0])
+    }))
+
+  it.effect("edit upserts and removes by line or patch, refuses what would break, and its undo steps back", () =>
+    Effect.gen(function*() {
+      const verbs = yield* client
+      const example = (yield* verbs.guide({ type: "flowchart" })).example ?? ""
+      const added = yield* verbs.edit({ diagram: example, lines: "ship \"Ship\"\ndraw -> ship" })
+      expect(added.ok).toBe(true)
+      expect(added.diagram).toMatch(/\nship "Ship"\n[\s\S]*\ndraw -> ship\n/)
+      expect(added.changes).toMatch(/added/)
+      const back = yield* verbs.edit({ diagram: { ref: added.ref }, ops: added.undo })
+      expect(back).toMatchObject({ ok: true, diagram: example })
+      const refused = yield* verbs.edit({ diagram: example, lines: "-write" })
+      expect(refused).toMatchObject({ ok: false, diagram: example, undo: [] })
+      expect(refused.problems[0]?.code).toBe("dangling-ref")
+      const fixed = yield* verbs.edit({
+        diagram: example,
+        ops: [{ op: "remove", path: "/edges/write->check" }, { op: "remove", path: "/nodes/write" }]
+      })
+      expect(fixed.ok).toBe(true)
+      expect(fixed.diagram).not.toMatch(/write/)
+      expect((yield* verbs.edit({ diagram: example, lines: "x \"unclosed" })).problems[0]?.code).toBe("syntax")
+    }))
+
+  it.effect("diff compares two diagrams of a type in words, as a patch and as a picture", () =>
+    Effect.gen(function*() {
+      const verbs = yield* client
+      const example = (yield* verbs.guide({ type: "flowchart" })).example ?? ""
+      const after = yield* verbs.edit({ diagram: example, lines: "ship \"Ship\"" })
+      const diff = yield* verbs.diff({ before: example, after: { ref: after.ref }, as: "png" })
+      expect(diff.patch).toEqual([expect.objectContaining({ op: "add", value: { id: "ship", label: "Ship" } })])
+      expect(diff.words).toMatch(/ship/)
+      expect(isPng(diff.png)).toBe(true)
+      expect((yield* verbs.diff({ before: example, after: example })).words).toBe("no change")
+      expect((yield* verbs.diff({ before: example, after: PIE })).problems[0]?.code).toBe("wrong-value")
+    }))
+})
+
+describe("Agent.skill", () => {
+  it("writes the loop and a page per type with its example and JSON Schema", () => {
+    const files = Skill.toFiles(Agent.skill([Flowchart]))
+    expect(files["SKILL.md"]).toMatch(/^---\n"name": "effect-diagram"[\s\S]*Draw diagrams with effect-diagram/)
+    expect(files["SKILL.md"]).toContain("types/flowchart.md")
+    expect(files["types/flowchart.md"]).toMatch(/```\nflowchart\n[\s\S]*"dialect": "draft-2020-12"/)
+  })
+})
+
+/** A host whose files hold no resvg: the rasterizer loads on the first PNG, so only PNGs fail, as warnings. */
+const bare = Layer.mergeAll(
+  Agent.refs(),
+  Text.layerTables.pipe(Layer.provideMerge(Text.layerFontsBuiltin)),
+  Png.layerWasm.pipe(Layer.provide(Layer.merge(FileSystem.layerNoop({}), Path.layer))),
+  Diagram.types([flowchart])
+)
+
+layer(Agent.handlers.pipe(Layer.provideMerge(bare)))("Agent without resvg", (it) => {
+  it.effect("checks and draws words, and a PNG it cannot draw is a warning", () =>
+    Effect.gen(function*() {
+      const verbs = yield* client
+      expect((yield* verbs.check({ diagram: "flowchart\na\nb\na -> b" })).ok).toBe(true)
+      const drawn = yield* verbs.draw({ diagram: "flowchart\na\nb\na -> b" })
+      expect(drawn.png).toBeUndefined()
+      expect(drawn.words).toMatch(/^A flowchart/)
+      expect(drawn.problems).toEqual([expect.objectContaining({ code: "unsupported", severity: "warning" })])
+      expect(drawn.problems[0]?.message).toMatch(/^no PNG: /)
+    }))
+})
+
+const example = Kanban.guide.example as KanbanModel
+const DOCS = {
+  key: "into:column:columns/done",
+  label: "Move Write the docs into Done",
+  patch: [{ op: "replace", path: "/cards/docs/column", value: "done" }]
+}
+const columnOf = (m: KanbanModel, id: string) => m.cards.find((c) => c.id === id)?.column
+
+layer(Agent.handlers.pipe(Layer.provideMerge(boards)))("Agent moves, and TestAgent at a page", (it) => {
+  it.effect("moves lists the states a drag of one part reaches, each with its key, label and patch", () =>
+    Effect.gen(function*() {
+      const verbs = yield* client
+      const diagram = { type: "kanban", model: example }
+      const byPointer = yield* verbs.moves({ diagram, part: "/cards/docs" })
+      expect(byPointer).toEqual({ problems: [], choices: [DOCS] })
+      expect(yield* verbs.moves({ diagram, part: "docs" })).toEqual(byPointer)
+      expect((yield* verbs.moves({ diagram, part: "/columns/done" })).choices.map((c) => c.label)).toEqual([
+        "Put Done before Todo"
+      ])
+      // A choice's patch is an edit to send.
+      const edited = yield* verbs.edit({ diagram, ops: byPointer.choices[0]?.patch ?? [], reply: "json" })
+      expect([edited.ok, columnOf(edited.diagram as KanbanModel, "docs")]).toEqual([true, "done"])
+      // On a layered drawing a move stays in the part's rank, written as an order rule.
+      const flow = "flowchart\na \"Start\"\nb \"Mid\"\nc \"Other\"\nd \"End\"\na -> b\na -> c\nb -> d\nc -> d"
+      const across = yield* verbs.moves({ diagram: flow, part: "b" })
+      expect(across.choices.map((c) => [c.label, c.patch[0]?.path])).toEqual([["Move Mid after Other", "/layout"]])
+      // A line moves by its ends: pressed at each, each end's states named by it.
+      const line = "flowchart\na \"Start\"\nb \"Mid\"\nc \"End\"\na -> b\nb -> c"
+      const ends = (yield* verbs.moves({ diagram: line, part: "/edges/a->b" })).choices
+      expect(ends.map((c) => [c.key, c.label]).sort()).toEqual([
+        ["end:from:nodes/b", "Connect a->b from Mid"],
+        ["end:from:nodes/c", "Connect a->b from End"],
+        ["end:to:nodes/a", "Connect a->b to Start"],
+        ["end:to:nodes/c", "Connect a->b to End"]
+      ])
+      expect(ends.find((c) => c.key === "end:to:nodes/c")?.patch).toEqual([
+        { op: "replace", path: "/edges/a->b/to", value: "c" }
+      ])
+      expect((yield* verbs.moves({ diagram, part: "zz" })).problems).toEqual([
+        expect.objectContaining({ code: "dangling-ref", message: "no part here is zz" })
+      ])
+    }))
+
+  it.effect("the agent proposes a move and the page refuses it: the agent sees the refusal, the board stays", () =>
+    Effect.gen(function*() {
+      const session = yield* Testing.TestSession.make(Kanban)(example, {
+        animate: false,
+        accept: (change) => Effect.succeed(change.by !== "agent:planner")
+      })
+      const agent = yield* TestAgent.make(Kanban)(session, { name: "planner" })
+      const { ref, version } = yield* agent.look
+      const { choices } = yield* agent.verbs.moves({ diagram: { ref }, part: "/cards/docs" })
+      expect(choices).toEqual([DOCS])
+      const answer = yield* agent.propose(choices[0]?.patch ?? [])
+      expect(answer).toEqual({
+        ok: false,
+        version,
+        problems: [expect.objectContaining({ message: "the page refused the change" })]
+      })
+      expect(session.events()).toEqual([{ _tag: "Refused", patch: DOCS.patch, problems: [], by: "agent:planner" }])
+      expect(columnOf((yield* session.state).model, "docs")).toBe("todo")
+    }))
+
+  it.effect("a page that takes the agent's move lands it, and the agent reads the new board", () =>
+    Effect.gen(function*() {
+      const session = yield* Testing.TestSession.make(Kanban)(example, { animate: false })
+      const agent = yield* TestAgent.make(Kanban)(session)
+      const { ref } = yield* agent.look
+      const [move] = (yield* agent.verbs.moves({ diagram: { ref }, part: "docs" })).choices
+      expect(yield* agent.propose(move?.patch ?? [])).toEqual({ ok: true, version: 1, problems: [] })
+      expect(session.events()).toContainEqual({ _tag: "Edited", version: 1, patch: DOCS.patch, by: "agent:test" })
+      const now = yield* agent.look
+      expect(now.version).toBe(1)
+      expect((yield* agent.verbs.moves({ diagram: { ref: now.ref }, part: "docs" })).choices.map((c) => c.label))
+        .not.toContain(DOCS.label)
+      // A patch made against a version the board has moved past, that no longer applies, is refused.
+      const stale = yield* agent.propose([{ op: "remove", path: "/cards/nope" }], 0)
+      expect([stale.ok, stale.version]).toEqual([false, 1])
+    }))
+})

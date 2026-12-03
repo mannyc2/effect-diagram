@@ -30,6 +30,16 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./Agent": {
+      "@effect-diagram/source": "./src/Agent.ts",
+      "types": "./dist/Agent.d.ts",
+      "default": "./dist/Agent.js"
+    },
+    "./Cli": {
+      "@effect-diagram/source": "./src/Cli.ts",
+      "types": "./dist/Cli.d.ts",
+      "default": "./dist/Cli.js"
+    },
     "./Data": {
       "@effect-diagram/source": "./src/Data.ts",
       "types": "./dist/Data.d.ts",
@@ -55,10 +65,20 @@
       "types": "./dist/Fit.d.ts",
       "default": "./dist/Fit.js"
     },
+    "./FontFiles": {
+      "@effect-diagram/source": "./src/FontFiles.ts",
+      "types": "./dist/FontFiles.d.ts",
+      "default": "./dist/FontFiles.js"
+    },
     "./Grammar": {
       "@effect-diagram/source": "./src/Grammar.ts",
       "types": "./dist/Grammar.d.ts",
       "default": "./dist/Grammar.js"
+    },
+    "./GraphView": {
+      "@effect-diagram/source": "./src/GraphView.ts",
+      "types": "./dist/GraphView.d.ts",
+      "default": "./dist/GraphView.js"
     },
     "./Kernel": {
       "@effect-diagram/source": "./src/Kernel.ts",
@@ -94,6 +114,11 @@
       "@effect-diagram/source": "./src/Patch.ts",
       "types": "./dist/Patch.d.ts",
       "default": "./dist/Patch.js"
+    },
+    "./Png": {
+      "@effect-diagram/source": "./src/Png.ts",
+      "types": "./dist/Png.d.ts",
+      "default": "./dist/Png.js"
     },
     "./Problem": {
       "@effect-diagram/source": "./src/Problem.ts",
@@ -795,11 +820,24 @@
       "types": "./dist/testing/index.d.ts",
       "default": "./dist/testing/index.js"
     },
+    "./testing/agent": {
+      "@effect-diagram/source": "./src/testing/agent.ts",
+      "types": "./dist/testing/agent.d.ts",
+      "default": "./dist/testing/agent.js"
+    },
     "./internal/*": null
   },
+  "bin": {
+    "effect-diagram": "./bin/effect-diagram.ts"
+  },
   "files": [
+    "bin/effect-diagram.ts",
+    "bin/types.ts",
     "dist",
-    "fonts/OFL.txt"
+    "fonts/OFL.txt",
+    "fonts/geist-400.ttf",
+    "fonts/geist-500.ttf",
+    "fonts/geist-600.ttf"
   ],
   "publishConfig": {
     "access": "public",
@@ -809,6 +847,16 @@
     "prepack": "bun ../../bench/build.ts effect-diagram"
   },
   "peerDependencies": {
+    "@effect/platform-bun": "~4.2.0",
+    "@resvg/resvg-wasm": "^2.6.2",
     "effect": "~4.2.0"
+  },
+  "peerDependenciesMeta": {
+    "@effect/platform-bun": {
+      "optional": true
+    },
+    "@resvg/resvg-wasm": {
+      "optional": true
+    }
   }
 }

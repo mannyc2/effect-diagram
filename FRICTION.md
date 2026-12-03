@@ -46,7 +46,8 @@ follow-ups); ab architecture's first call (the lead's run after merging lane fol
 a line` (step 10); bytes the board page, `.`, `./Board`, `./Drag`, `./types/flowchart/mermaid`,
 `./types/swimlane/mermaid` and the eventmodeling page (step 10 merged with rewrite); bytes `.`, the board page and the
 kanban page, draw only (step 10, the conditional paint yield); ab for eight pairs of small types (step 10 merged,
-the lead's run).
+the lead's run); bytes `./GraphView` and `./testing/agent` (new rows), lines step 11 for TestAgent and the package,
+and bytes `./types/requirement/model` (step 11 merged with rewrite).
 
 ## 2026-12-02: effect-diagram-ui → effect-diagram/ui, the views join the package
 
@@ -2688,3 +2689,247 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   first call 1.1 -> 1.2, gitGraph first call 1.05 -> 1.1, gitGraph early calls 1 -> 1.1 (new), railroad early calls
   1.9 -> 2.15, treeView early calls 1 -> 1.15 (new), packet early calls 1.2 -> 1.25, radar first call 1 -> 1.1 (new)
   and timeline early calls 1.1 -> 1.2. Every pair falls freely after the quiet re-measure planned before step 15.
+
+## 2026-12-02: bytes ., 88,600 -> 88,700
+
+- Step and commit: 11, 72a15f8b (lane/11-png-agent-cli)
+- Measurement: 88,691 B gzip, by `bun bench/gates/bytes.ts` on the lane (load 14), rounded up to 100 B. The barrel
+  weighed 88,554 with step 11's Diagram.ts and Mermaid.ts both at 215bb542, 88,679 with Diagram.ts alone (weighed by
+  bench/lib/bytes.ts `build` on src/index.ts, the gate's own function, with each file swapped back in turn).
+- Cause: Diagram's declared `toJsonSchema`, `Types` and `types` (+125 B: a Reference class, its key and a layer),
+  and Mermaid.write leaving out a grammar's undefined front-matter keys (+12 B: a flowchart with its direction in the
+  header wrote `---\n{}\n---`, which `check --fix` and `edit --write` would write into a user's .mmd file).
+- Smaller changes tried: none that keep the declared exports; the three are one line each.
+- Win it back: Mermaid's writer, by building `front` without the undefined keys instead of filtering them.
+
+## 2026-12-02: bytes ./GraphView, a row, 1,000
+
+- Step and commit: 11, 72a15f8b
+- Measurement: 862 B gzip, by `bun bench/gates/bytes.ts` (load 14); the row is that plus 10%, rounded up to 100 B,
+  as other measured rows were set. The module had no row: the gate fails an export without one, and GraphView is
+  not outside (a page may run graph algorithms over a model).
+- Cause: `GraphView.of`, 39 code lines over effect/Graph, which stays outside.
+- Win it back: nothing planned; the row falls to the next measurement.
+
+## 2026-12-02: Png.layerWasm, needs FileSystem and Path
+
+- Step and commit: 11, 1afb85e8 and 91e95435
+- Why: the layer reads resvg's WASM file and the default face's TrueType files, and the library may not import a
+  platform runtime: the bins' platform layer provides the reads. The reads happen on the first PNG (`Effect.cached`),
+  so the layer itself no longer fails; it keeps `PngError` in its type as declared, and the first PNG fails with it.
+- Diff (research/synthesis/api/Png.ts):
+  ```diff
+  +import type * as FileSystem from "effect/FileSystem"
+  +import type * as Path from "effect/Path"
+  -export declare const layerWasm: Layer.Layer<Rasterizer, PngError>
+  +export declare const layerWasm: Layer.Layer<Rasterizer, PngError, FileSystem.FileSystem | Path.Path>
+  ```
+- API.md: the lead regenerates it after applying the diff (`python3 -I research/tools/api_md.py research/synthesis
+  plan/API.md`).
+
+## 2026-12-02: Diagram.Types and Diagram.types, hold Mermaid codecs as well as types
+
+- Step and commit: 11, 1afb85e8
+- Why: a verb's `Input` may be Mermaid text, and `Mermaid.read` takes codecs; a codec carries its type
+  (`codec.diagram`), so one list serves both, where a second list of codecs could disagree with the types.
+- Diff (research/synthesis/api/Diagram.ts):
+  ```diff
+  +import type * as Mermaid from "./Mermaid.ts"
+  -export class Types extends /*#__PURE__*/ Reference<ReadonlyArray<Any>>("effect-diagram/Diagram/Types", {
+  +// oxlint-disable-next-line typescript/no-explicit-any -- declared: one list holds every type's codec
+  +export class Types extends /*#__PURE__*/ Reference<ReadonlyArray<Any | Mermaid.Codec<any>>>("effect-diagram/Diagram/Types", {
+  -export declare const types: (types: ReadonlyArray<Any>) => Layer.Layer<never>
+  +export declare const types: (types: ReadonlyArray<Any | Mermaid.Codec<any>>) => Layer.Layer<never>
+  ```
+- API.md: as above.
+
+## 2026-12-02: Agent, the Schemas are the Structs, VerbTool's success encodes to unknown, Refs is a class
+
+- Step and commit: 11, 1afb85e8 and a5ed11f1
+- Why: `Schema.Codec<GuideParams>` hides the Struct's `fields`, which the CLI reads its flags from, and claims the
+  encoded side is the type, which DrawResult's `png` (base64 over JSON) and Problem's `expected` are not; the
+  interfaces repeated the Structs by hand. `Input` and `Reply` are exported as Schemas too (the CLI tells a diagram
+  argument by `Agent.Input`). The guide's `schema` is typed as the Struct that carries it (a JSON Schema document's
+  three fields). `Refs` is a class, as every other service in the package. `moves`, `MovesParams`, `MovesResult` and
+  the `moves` tool wait for step 10, unchanged.
+- Diff (research/synthesis/api/Agent.ts), each pair alike (shown for GuideParams):
+  ```diff
+  -export interface GuideParams {
+  -  readonly type?: string | undefined
+  -  readonly need?: string | undefined
+  -}
+  -export declare const GuideParams: Schema.Codec<GuideParams>
+  +export declare const GuideParams: Schema.Struct<{
+  +  readonly type: Schema.optional<Schema.String>
+  +  readonly need: Schema.optional<Schema.String>
+  +}>
+  +export type GuideParams = typeof GuideParams.Type
+  ```
+  ```diff
+  -export type Input = { readonly type: string; readonly model: unknown } | string | { readonly ref: string }
+  +export declare const Input: Schema.Union<readonly [Schema.Struct<{ readonly type: Schema.String; readonly model: Schema.Unknown }>, Schema.String, Schema.Struct<{ readonly ref: Schema.String }>]>
+  +export type Input = typeof Input.Type
+  -export type Reply = "lines" | "json" | "none"
+  +export declare const Reply: Schema.Literals<readonly ["lines", "json", "none"]>
+  +export type Reply = typeof Reply.Type
+  -  readonly schema?: JsonSchema.Document<"draft-2020-12"> | undefined
+  +  readonly schema?: { readonly dialect: "draft-2020-12"; readonly schema: { readonly [x: string]: unknown }; readonly definitions: { readonly [x: string]: { readonly [x: string]: unknown } } } | undefined
+  -export type Verbs =
+  -  | Rpc.Rpc<"guide", Schema.Codec<GuideParams>, Schema.Codec<GuideResult>>
+  -  | ...
+  +export type Verbs = RpcGroup.Rpcs<typeof Verbs>
+  -export interface Refs {
+  -  readonly put: (input: { readonly type: string; readonly model: unknown }) => string
+  -  readonly get: (ref: string) => { readonly type: string; readonly model: unknown } | undefined
+  -}
+  -export declare const Refs: Context.Service<Refs, Refs>
+  +export class Refs extends /*#__PURE__*/ Context.Service<Refs, {
+  +  readonly put: (input: { readonly type: string; readonly model: unknown }) => string
+  +  readonly get: (ref: string) => { readonly type: string; readonly model: unknown } | undefined
+  +}>()("effect-diagram/Agent/Refs") {}
+  -  readonly success: Schema.Codec<Success>
+  +  readonly success: Schema.Codec<Success, unknown>
+  ```
+- API.md: as above.
+
+## 2026-12-02: Cli.command, Effect 4.2's five type parameters, and CliRequirements
+
+- Step and commit: 11, ec7b1d5c
+- Why: Effect 4.2's `Command<Name, Input, ContextInput = {}, E = never, R = never>` has five parameters, so the
+  declared four put `Agent.Requirements` in the error channel. The command reads and writes files, and `mcp` serves
+  on stdio; a check with errors fails with DiagramError (the bin exits 1), a flag's JSON with SchemaError, a file
+  with PlatformError.
+- Diff (research/synthesis/api/Cli.ts):
+  ```diff
+  +import type * as FileSystem from "effect/FileSystem"
+  +import type * as PlatformError from "effect/PlatformError"
+  +import type * as Schema from "effect/Schema"
+  +import type * as Stdio from "effect/Stdio"
+  +import type * as Problem from "./Problem.ts"
+  +/**
+  + * What the subcommands need beyond the verbs: files, and stdio for `mcp`.
+  + * @stability unstable
+  + */
+  +export type CliRequirements = Agent.Requirements | FileSystem.FileSystem | Stdio.Stdio
+  -export declare const command: Command.Command<"effect-diagram", unknown, unknown, Agent.Requirements>
+  +export declare const command: Command.Command<
+  +  "effect-diagram",
+  +  {},
+  +  {},
+  +  Problem.DiagramError | Schema.SchemaError | PlatformError.PlatformError,
+  +  CliRequirements
+  +>
+  ```
+- API.md: as above.
+
+## 2026-12-03: lines, step 11 Png, Agent, Cli, 1,380 -> 1,450, and the package, 40,770 -> 40,840
+
+- Step and commit: 11, lane/11-png-agent-cli after the merge of rewrite 4bc28172
+- Measurement: TestAgent's first measurement, 58 code lines in testing/agent.ts (its entry is package.json's), by
+  bench/lib/loc.ts `countText`; plus 10%, rounded up to 10, is 70, on top of step 11's row (U-recommended, PLAN.md's
+  test kits note). The package is the sum of the step rows.
+- Where it stands: `bun bench/gates/lines.ts`, step 11 +1,265 of 1,450; 1,207 of them step 11's own (Png, Agent with
+  `moves`, Cli, FontFiles, GraphView, the bins), of the estimated 1,380.
+- Win it back: step 11's estimated row falls to its measurement plus 10% when the step closes.
+
+## 2026-12-03: bytes ./types/requirement/model, 2,800 -> 2,900
+
+- Step and commit: 11, the merge of rewrite 4bc28172
+- Measurement: 2,803 B gzip by `bun bench/gates/bytes.ts` on the merged lane, rounded up to 100 B. Rewrite weighs
+  2,800, at its row, with the same 7,577 minified bytes: the 3 B are gzip context from identifier names, since
+  internal/served.ts (Diagram.Types and Diagram.types) joined the module graph.
+- Smaller changes tried: Diagram.ts's own imports of Context and Layer for Types and types, which Bun keeps in every
+  bundle as external imports, put ./Board (+12 B), ./Drag (+2 B) and the eventmodeling, ishikawa and requirement
+  models (+2 to +24 B) over their rows; a namespace import halved that; moving both into internal/served.ts, re-exported
+  by Diagram, brings every entry back but this one. The re-export placed first or last weighs the same.
+- Win it back: the row falls to the next measurement.
+
+## 2026-12-03: Agent.moves, MovesParams and MovesResult, the Structs
+
+- Step and commit: 11, lane/11-png-agent-cli after the merge of rewrite 4bc28172
+- Why: as the other verbs' Schemas (the entry "Agent, the Schemas are the Structs"): the CLI reads its flags from the
+  Struct's fields, and a choice is `Pick<Drag.Choice, "key" | "label" | "patch">` as a Struct. `moves` keeps its
+  declared requirements, and joins `Verbs`, `Tools`, `toolkit` and the MCP registrations (served when asked:
+  `mcp --verbs ...,moves`). A line (a part whose collection has ends) is pressed at each end, as the board grabs it
+  there, and the answer is both ends' states, whose keys and labels name the end (the lead's call).
+- Diff (research/synthesis/api/Agent.ts):
+  ```diff
+  -export interface MovesParams {
+  -  readonly diagram: Input
+  -  /** An id-pointer or a part id. */
+  -  readonly part: string
+  -}
+  -export interface MovesResult {
+  -  readonly problems: ReadonlyArray<Problem.Problem>
+  -  readonly choices: ReadonlyArray<Pick<Drag.Choice, "key" | "label" | "patch">>
+  -}
+  -export declare const MovesParams: Schema.Codec<MovesParams>
+  -export declare const MovesResult: Schema.Codec<MovesResult>
+  +export declare const MovesParams: Schema.Struct<{
+  +  readonly diagram: typeof Input
+  +  /** The part to drag: an id-pointer (/nodes/review) or its id. */
+  +  readonly part: Schema.String
+  +}>
+  +export type MovesParams = typeof MovesParams.Type
+  +export declare const MovesResult: Schema.Struct<{
+  +  readonly problems: Schema.$Array<typeof Problem.Problem>
+  +  readonly choices: Schema.$Array<
+  +    Schema.Struct<{ readonly key: Schema.String; readonly label: Schema.String; readonly patch: typeof Patch.Patch }>
+  +  >
+  +}>
+  +export type MovesResult = typeof MovesResult.Type
+  ```
+- API.md: the lead regenerates it after applying the diff (`python3 -I research/tools/api_md.py research/synthesis
+  plan/API.md`).
+
+## 2026-12-03: testing/agent, TestAgent: the agent verbs in memory on a TestSession (an addition)
+
+- Step and commit: 11, lane/11-png-agent-cli after the merge of rewrite 4bc28172
+- Why: PLAN.md's test kits note (U-recommended): "TestAgent (step 11): an in-memory client for the agent verbs,
+  connected to a TestSession, for flows such as 'the agent proposes a move, the page refuses it'". The verbs are an
+  RpcTest client served by the handlers in context, sharing their Refs, so `look` puts the board's model where every
+  verb reads it; `propose` sends a patch through `Board.edit` as `agent:<name>`, against the version last looked at,
+  so the page's `accept` and the board's own checks answer it. It is its own entry, `effect-diagram/testing/agent`
+  (the lead's call): in the testing barrel it would load the verbs into every test that imports the barrel, step 12's
+  `ui/testing` among them. The entry's bytes row is 5,800, from its first measurement, 5,201 B (the verbs' Schemas and
+  Refs; the handlers come from the test's context), plus 10%, rounded up to 100 B.
+- Diff: package.json gains the entry `./testing/agent` (source src/testing/agent.ts); research/synthesis/api/testing/
+  index.ts is unchanged; a new module research/synthesis/api/testing/agent.ts at that entry:
+  ```ts
+  /**
+   * `TestAgent`: the agent verbs in memory (RpcTest), connected to a TestSession's board.
+   * @stability unstable
+   */
+  import type * as Effect from "effect/Effect"
+  import type * as Rpc from "effect/rpc/Rpc"
+  import type * as RpcClient from "effect/rpc/RpcClient"
+  import type * as Scope from "effect/Scope"
+  import type * as Agent from "../Agent.ts"
+  import type * as Diagram from "../Diagram.ts"
+  import type * as Patch from "../Patch.ts"
+  import type * as Problem from "../Problem.ts"
+  import type { TestSession } from "./session.ts"
+
+  /** What the page did with a proposal. */
+  export interface Answer {
+    /** Whether the page took it. */
+    readonly ok: boolean
+    /** The board's version after it: the new one, or the one it stays at. */
+    readonly version: number
+    /** Why the page did not take it: its refusal, or what was wrong with the patch. */
+    readonly problems: ReadonlyArray<Problem.Problem>
+  }
+  /** An agent at a page. @stability unstable */
+  export interface TestAgent {
+    readonly verbs: RpcClient.RpcClient<Agent.Verbs>
+    readonly look: Effect.Effect<{ readonly ref: string; readonly version: number }>
+    readonly propose: (patch: Patch.Patch, base?: number) => Effect.Effect<Answer>
+  }
+  /** An agent connected to a session's board for the life of the scope. @stability unstable */
+  export declare const make: <M, E>(diagram: Diagram.Diagram<M, E>) => (
+    session: TestSession<M>,
+    options?: { readonly name?: string | undefined }
+  ) => Effect.Effect<TestAgent, never, Scope.Scope | Agent.Refs | Rpc.ToHandler<Agent.Verbs>>
+  ```
+- API.md: the lead regenerates it after applying the diff (`python3 -I research/tools/api_md.py research/synthesis
+  plan/API.md`).

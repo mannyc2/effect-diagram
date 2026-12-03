@@ -40,8 +40,9 @@ most ab rows); ab agentflow's first call (step 8a); lines steps 2, 9 and 3 and t
 `./types/flowchart/mermaid` (step 8b, the last for step 7's engines), and ab architecture's three pairs and
 agentflow's first call (step 8b, the lead's call); bytes `.`, `./types/flowchart/mermaid`,
 `./types/journey/model` and `./types/swimlane/mermaid` (Look's ranges, lane follow-ups); bytes
-`./types/flowchart/mermaid` and `./types/timeline/model` (optionalKey overrides, lane follow-ups); bytes `.` (the
-pipeline's finite check, lane follow-ups).
+`./types/flowchart/mermaid` and `./types/timeline/model` (optionalKey overrides, lane follow-ups); bytes `.`, the
+eventmodeling, kanban and timeline pages, and lines step 5 and the package (the pipeline's range check, lane
+follow-ups).
 
 ## 2026-12-02: effect-diagram-ui → effect-diagram/ui, the views join the package
 
@@ -2251,22 +2252,33 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
 
 - API.md: nothing to regenerate.
 
-## 2026-12-03: Diagram.Drawn, no mark holds a number that is not finite; a look's shape that draws nothing is a box
+## 2026-12-03: Diagram.Drawn, every number in the scene within SVG's range; a look's shape that draws nothing is a box
 
-- Step and commit: 5, d0b599ac (the pipeline's guard, test/Extremes.test.ts), with 38738634 (step 7, the graph kit),
-  lane follow-ups
-- Why: the lead's item 4: a part whose geometry turns non-finite comes back reported, never silently dropped; one
-  guard where the pipeline would lose the mark, not ranges in every reader.
+- Step and commit: 5, d0b599ac and 744019bb (the pipeline's check, test/Extremes.test.ts), with 38738634 (step 7, the
+  graph kit), lane follow-ups
+- Why: the lead's item 4: a part whose geometry turns undrawable comes back reported, never silently dropped; one
+  check where the pipeline would lose the mark, not ranges in every reader. Its second round: SVG promises single
+  precision only (SVG 1.1, basic data types), so a number past ±3.4028235e38 draws in no viewer one can count on, as
+  Infinity draws in none. A finite check let the case item 4 named through: under a 1.6e227 px stroke agentflow,
+  architecture, block, c4, class, er, flowchart, requirement, state, swimlane and usecase drew scenes 7.7e227 to
+  4.4e228 px wide at 390, 768 and 1440 px, every mark finite, none drawable, nothing said (the lead's scratch run).
 - The misreading corrected: the architecture service fitSound found undrawn (the Look.Override entry above) was not
   the 1.6e227 px stroke's doing. Minimised (the counterexample's look alone, then two services), it is an unlabelled
   service whose icon names a look's shape whose path draws nothing (`9`, an empty path, a lone `M0 0`): the kit's
-  `outline` pushes one mark per subpath, that path has none, and the service had no mark and no problem. A
-  1.6e227 px stroke draws: its geometry is huge but finite.
-- The pipeline (src/internal/pipeline.ts, `finish`, the last stage of every door): a mark holding a number that is
-  not finite anywhere in it (place, size, outline, transform, paint, a text's widths) is left out before the scene is
-  painted, and said `omitted` (warning) at each part it draws or shows (`part` and `parts`), naming the mark and
-  the field: "edges/write->check#head0 is not drawn: its outline is not finite". A look keeps decoding any finite
-  stroke.
+  `outline` pushes one mark per subpath, that path has none, and the service had no mark and no problem. The
+  1.6e227 px stroke's geometry is finite, so fitSound counted it drawn; it is past SVG's range, and said now.
+- The pipeline (src/internal/pipeline.ts, `finish`, the last stage of every door), before the scene is painted:
+  - Each mark's numbers, by field: its paint's stroke width, opacity and dash, its transform and row, then its own
+    kind's, by a switch over `_tag` with no default, so that a kind added to `Scene.Mark` fails to compile until it
+    is checked: a rect's x, y, width, height and radius, an ellipse's centre and radii, a path's outline, a text's
+    x, y, widths and font size, weight and line height, an icon's x, y and size. A mark with one past the range (NaN
+    and ±Infinity are) is left out and said `omitted` (warning) at each part it draws or shows (`part` and
+    `parts`), naming the mark and its first such field, paint first: "nodes/write is not drawn: its stroke width is
+    out of SVG's range", "edges/write->check#head0 is not drawn: its outline is out of SVG's range".
+  - A named point past the range is dropped. A width or height past it is the extent of the marks kept (within the
+    range; 0 with none), so the scene is one a viewer draws, each part drawn or said.
+  - The fit's own numbers (`needed`, `tried`) and problems (`scrolls`, `text-floor`) still tell what the fitted
+    drawing needed: under the 1.6e227 px stroke, 7.7e227 px and more. A look keeps decoding any finite number.
 - The graph kit (src/internal/graph.ts): a look's shape counts only if its path has a subpath. One that draws nothing
   is drawn as a box and said `unknown-shape` (warning), "the shape x draws nothing; a is drawn as a box", as a shape
   the look lacks is.
@@ -2276,45 +2288,61 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
     (`fork`). With every shape in the look drawing nothing, fitSound on the 33 types' guide examples and corpora
     (390 and 1440 px) failed on architecture (junctions/junctionCenter) and state (states/fork_state), and holds now.
     Any other node drawn by such a shape kept its label and lost its outline, unsaid.
-  - A stroke of Number.MAX_VALUE px: the kit's arrowheads are the stroke times `lengthPerStroke`, and a line's end is
-    pulled back by its head, so flowchart, state, class, er, requirement, usecase, swimlane, agentflow, block, c4 and
-    architecture drew lines and heads whose points were Infinity or NaN (requirement and usecase at
-    -Number.MAX_VALUE too). fitSound counted them drawn; no SVG draws them. The corpora in ten extreme looks (16,770
-    draws at 390, 768 and 1440): those 11 types had such marks before, none after, and every part is drawn or said.
-  - The other 22 types lost nothing, and no drawing in a look of sane numbers changes.
+  - Marks no viewer draws, counted drawn by fitSound: in the ten looks below, 18 types' guide examples (at 390, 768
+    and 1440 px) held numbers past the range, at 3bd3bc8e and with round one's finite check alike. Under the
+    1.6e227 px stroke the 11 graph types' every mark, size and named point (their layout grows with the stroke), and
+    the stroked marks of mindmap, pie, treemap and treeview; under a stroke of ±Number.MAX_VALUE px every stroked
+    mark, the graph types' lines and heads with points that were Infinity or NaN (the kit's arrowheads are the stroke
+    times `lengthPerStroke`, and a line's end is pulled back by its head); under a dash or opacity of
+    ±Number.MAX_VALUE each mark carrying it (xychart's and radar's dashed series, ishikawa's lines among them).
+  - The other 15 types lost nothing, and no drawing in a look of sane numbers changes.
+- What draws now in those looks: at 390 px under the 1.6e227 px stroke, the 11 graph types draw an empty scene, 0 by
+  0, every part said (12 to 28 `omitted` a type); mindmap keeps 7 of its 14 marks, pie 13 of 16, treemap 9 of 13,
+  treeview 8 of 11, the rest said. Under the MAX stroke flowchart keeps its labels and its edge label's backing, at
+  374 by 72 px, and says its three nodes, two lines and two heads. The corpora in the ten looks (16,770 draws at 390,
+  768 and 1440 px): every part drawn or said, and no mark, size or named point past the range.
 - Test: test/Extremes.test.ts. The 33 types' guide examples in ten looks that decode, alone (`Look.override`) and in
   the type's model: strokes of ±Number.MAX_VALUE and 1.6e227 px, dashes [MAX, MAX] and [-MAX, 1], opacity
   ±Number.MAX_VALUE, the title size with every metric at its ceiling, all of those at once, and every standard shape
-  drawing nothing. fitSound holds at 390, 768 and 1440, and no mark holds a number that is not finite. Then
-  flowchart's four reports under the MAX stroke, its diamond drawing nothing (a box, said), and architecture's
-  unlabelled service and junction and state's fork, each with `9`, an empty path and `M0 0`. At 3bd3bc8e the finite
-  check fails on the 11 types and the three parts drawn by a shape alone have no mark; fitSound passed there.
+  drawing nothing. fitSound holds at 390, 768 and 1440, and every number in each scene, its marks, width, height and
+  points, is within the range: a generic walk, the net for any field the check does not list. Then flowchart's seven
+  reports under the MAX stroke, with its labels kept; flowchart under the 1.6e227 px stroke, an empty 0 by 0 scene
+  with every part said; each mark kind with each of its numbers in turn at 3.5e38, -3.5e38, NaN and ±Infinity, left
+  out and said naming the field, and kept at ±3.4028235e38; a scene whose width, one of two marks and two of three
+  points are past the range, drawn 11 px wide with one mark and one point, and one with nothing kept, 0 by 0;
+  flowchart's diamond drawing nothing (a box, said), and architecture's unlabelled service and junction and state's
+  fork, each with `9`, an empty path and `M0 0`. Round one's tree fails the five range tests, 3bd3bc8e those and
+  the shapes'. Dropping any one field from the check fails the kind test (tried with a rect's radius).
 - The laws keep Style's sane ranges (`Testing.arbitrary` draws strokes to 8 px, dashes to 16, opacity 0 to 1). With
   them unbounded (a scratch copy, 60 runs a type), fitSound and drawTotal hold on all 33 types but for the parts the
   type tests exempt (flowchart's and swimlane's invisible edges, block's spaces).
 - Drawings: none changed. The 1,611 corpus and fixture drawings, problems and fit included, are byte for byte those
   of 3bd3bc8e.
-- Lines, by `bun bench/gates/lines.ts`: step 5 +301 -> +310 of 310; step 7 +1,523 -> +1,528 of 1,540.
-- Bytes, by `bun bench/gates/bytes.ts` against 3bd3bc8e: every page that draws +164 to +237 B, ./Diagram +195, the
-  graph family's entries +23 to +71 (`ownPath`); `.` +163, over its row (the next entry).
-- Time: the check walks every mark once a draw: 5.6 µs on architecture's fixture scene (33 marks), 16.6 in a first
-  cut that copied each array with `Object.values`. Warm draws of the bench fixtures, both trees interleaved in one
-  process (15 rounds of 300 draws): architecture 64.3 -> 68.9 µs (+7%), flowchart 136.8 -> 143.2 (+5%), state 40.6 ->
-  44.3 (+9%). `bun bench/measure.ts
-  --only typeDraw,firstDraw --types flowchart,architecture`, a copy of 3bd3bc8e then the lane (load 2.3 to 2.9):
-  typeDraw architecture 0.330 -> 0.345 ms (warm 0.108 -> 0.113), flowchart 0.383 -> 0.384 (warm 0.201 -> 0.210);
-  firstDraw net 58.3 -> 58.4 ms on bun, 154.4 -> 155.8 on node. ab not run (the lead's measure); architecture's rows
-  were accepted tightly. A check by field (each number a mark kind holds, no generic walk) costs a quarter as much
-  (1.4 µs on architecture's scene against 5.6) and three more step-5 lines than its row has: the lead's call if ab
-  goes over.
+- Lines, by `bun bench/gates/lines.ts`: step 5 +301 -> +338, its row 310 -> 340 (the entry below); step 7 +1,523 ->
+  +1,528 of 1,540.
+- Bytes, by `bun bench/gates/bytes.ts` against 3bd3bc8e: every page that draws +564 to +626 B, ./Diagram +584, the
+  graph family's entries +23 to +71 (`ownPath`); `.` +492. `.` and three draw-only pages rise (the entry below).
+- Time: the check over architecture's fixture scene (33 marks) costs 0.55 µs, and `finish`'s whole check, size and
+  points included, 0.77 (flowchart 0.59 and 0.77, state 0.36 and 0.42, er 0.85 and 0.99); round one's walk 4.69 and
+  the lead's by-field finite model 0.64, in the same run. Warm draws of the bench fixtures, 3bd3bc8e, round one and
+  this interleaved in one process (three runs of 15 to 21 rounds of 300 draws, load 3.0 to 3.8): architecture 66.2
+  to 67.4 µs, round one +3.9 to +6.6%, this -2.7 to -3.7%; flowchart 140.5 to 143.7, +3.4 to +5.4%, +0.9 to +2.9%;
+  state 43.4 to 44.2, +6.7 to +7.3%, -1.9 to -0.1%. `bun bench/measure.ts --only typeDraw,firstDraw --types
+  flowchart,architecture,state`, twice on each of a copy of 3bd3bc8e, a copy of round one (adeebca2) and this (load
+  3.2 to 3.8): typeDraw architecture 0.329 and 0.492 ms, 0.335 and 0.326, 0.335 and 0.337 (warm 0.106 and 0.110,
+  0.111 and 0.113, 0.107 and 0.110); flowchart 0.432 and 0.391, 0.378 and 0.368, 0.402 and 0.415 (warm 0.201 and
+  0.208, 0.208 and 0.214, 0.206 and 0.207); state 0.168 and 0.146, 0.153 and 0.182, 0.171 and 0.173 (warm 0.092 and
+  0.094, 0.095 and 0.098, 0.095 and 0.096); firstDraw net on bun 58.9 and 58.9, 58.4 and 59.2, 58.7 and 59.8 ms, on
+  node 157.2 and 159.4, 157.3 and 163.1, 159.4 and 163.6. ab not run (the lead's measure).
 - Declaration diff, research/synthesis/api/Diagram.ts (src/Diagram.ts has it):
 
   ```diff
   @@ Drawn
   -/** A drawing and everything found on the way: the type's lint, layout and fit problems. */
   +/**
-  + * A drawing and everything found on the way: the type's lint, layout and fit problems. No mark holds a number that
-  + * is not finite: one that would is left out, and said `omitted` at each part it draws or shows.
+  + * A drawing and everything found on the way: the type's lint, layout and fit problems. Every number in the scene is
+  + * one SVG draws, within single precision's ±3.4028235e38: a mark holding one past it is left out, and said `omitted`
+  + * at each part it draws or shows; a named point holding one is dropped; a size past it is the size of the marks kept.
   + */
    export interface Drawn {
   ```
@@ -2323,12 +2351,34 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   nothing defines no outline. The graph kit is internal.
 - API.md: regenerated by `python3 -I research/tools/api_md.py research/synthesis plan/API.md` once applied (lead).
 
-## 2026-12-03: bytes ., 92,200 -> 92,300
+## 2026-12-03: bytes ., 92,200 -> 92,600, and the eventmodeling, kanban and timeline pages, draw only, 23,600 -> 23,700, 21,200 -> 21,500 and 22,000 -> 22,200
 
-- Step and commit: 5, the commit that adds this entry, for d0b599ac (step 5) and 38738634 (step 7)
-- Measurement: 92,243 B gzip by `bun bench/gates/bytes.ts` (92,080 at 3bd3bc8e); rounded up to 100 B
-- Cause: the pipeline's guard (`values`, `finite`, `unfinite` and `finish`'s filter), all of the +163 B: the
-  barrel holds no graph kit.
-- Smaller changes tried: the walk copying every array (`Object.values`, one line less): 92,234 B, 9 less, at three
-  times the check's time; not taken. Not weighed: the report without the field's name.
-- Win it back: none planned; the field's name in the report is the likeliest cut if `.` must fall.
+- Step and commit: 5, the commit that adds this entry, for the pipeline's range check (d0b599ac and 744019bb) and
+  38738634 (step 7)
+- Measurement, by `bun bench/gates/bytes.ts`: `.` 92,572 B gzip (92,080 at 3bd3bc8e, 92,243 with round
+  one's finite walk); the eventmodeling page 23,695 (23,074, 23,251), kanban 21,469 (20,883, 21,058), timeline
+  22,118 (21,494, 21,673); each rounded up to 100 B. Every page that draws grows 564 to 626 B over 3bd3bc8e (358 to
+  456 over round one), the others within their rows; ./Diagram +584 of its 57,500. The type entries hold no
+  pipeline: round one's +23 to +71 (`ownPath`), no more.
+- Cause: the pipeline's check, all of it: the check by field with its fields' names (`holds`, `out`, `outs`,
+  `place`, `own`, `outside`), the scene's size and points (`drawable`, `held`, `finish`'s test), and the
+  report (`unseen`). The barrel holds no graph kit.
+- Smaller changes tried, each weighed as the gate weighs it (the eventmodeling, kanban and timeline pages, `.`):
+  without the size and points, -174, -135, -167 and -97 B; without the fields' names (a check by field that names
+  none: "a number is out of SVG's range"), -120, -81, -99 and -101; both, 23,437, 21,242, 21,861 and 92,385, the
+  kanban page and `.` still over their rows. Without `Scenes.bounds` (the size of the marks kept), -40, -33, -47
+  and +6. Round one (its generic walk, and no size or points) weighed 329 B less on `.`, the walk at eight times the
+  check's time.
+- Win it back: none planned; the fields' names are the likeliest cut if a page must fall.
+
+## 2026-12-03: lines, step 5 Fit, 310 -> 340 (the pipeline's range check; the package 40,640 -> 40,670)
+
+- Step and commit: 5, the commit that adds this entry
+- Measurement: step 5 +338 code lines by `bun bench/gates/lines.ts --step 5` (+301 at 3bd3bc8e, +310 with round
+  one's finite walk), rounded up to 10: 340. The package budget is the sum of the step rows.
+- Cause: the check by field the lead asked for, for its speed: 21 lines (a switch over the five kinds, one line a
+  kind under `dprint-ignore`, each field named) against the walk's 3; the scene's size and points, 10 (`drawable`,
+  `held`, `finish`'s test).
+- Smaller changes tried: dprint's own layout of the switch, 343. Not built: a check that names no field, about 4
+  lines less, and the report without its field.
+- Win it back: none planned.

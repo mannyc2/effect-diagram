@@ -43,7 +43,8 @@ bytes `./types/flowchart/mermaid` and `./types/timeline/model` (optionalKey over
 eventmodeling, kanban and timeline pages, and lines step 5 and the package (the pipeline's range check, lane
 follow-ups); ab architecture's first call (the lead's run after merging lane follow-ups); bytes `./Drag`, `./Board`,
 `.`, `./Part` and the board page (the lead's call), lines step 10 for TestSession and the package, ab `drag step p95, a
-line` (step 10).
+line` (step 10); bytes the board page, `.`, `./Board`, `./Drag`, `./types/flowchart/mermaid`, `./types/swimlane/mermaid`
+and the eventmodeling page (step 10 merged with rewrite).
 
 ## 2026-12-02: effect-diagram-ui → effect-diagram/ui, the views join the package
 
@@ -2611,3 +2612,40 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   fraction of the pair's spread between runs.
 - The row: the lead's 1.268 (the lane ran no ab), rounded up to the next 0.05: 1.3. The pair falls freely after the
   quiet re-measure planned before step 15.
+
+## 2026-12-03: bytes board page, 67,600 -> 77,900 (step 10 merged with rewrite)
+
+- Step and commit: 10, the merge 2455f544; the row in the commit that adds this entry
+- Measurement: 77,893 B by `bun bench/gates/bytes.ts` at 2455f544, rounded up to 100 B. Apart, by the same gate on
+  each tree (`git archive` with its own package linked): the lane alone at e36d67a0, 68,495 (67,595 at 5569d702,
+  then +900 for the key walk and `base`); rewrite alone at d9bdffb0 has no board page, and its flowchart page, draw
+  only, is 50,429 against 41,542 on the lane (+8,887).
+- Cause: the page is the flowchart's drawing with the drag and the session, and most of the rise is the drawing's,
+  from rewrite: step 8b's declared engines for the flowchart and the follow-ups' range check (internal/pipeline.ts
+  `finish`, about 600 B on every drawing page). The rest is step 10's own key walk and `base`.
+- Smaller changes tried: none; the drawing's share is the flowchart's and the core's, not the board's.
+- Win it back: the flowchart's drawing (which engines a flowchart page bundles), then step 12's view on top. More
+  than the lead expected (the range check alone was to cost about 600 B): the lead's call.
+
+## 2026-12-03: bytes ., 99,300 -> 106,800, ./Board, 40,200 -> 42,600, and ./Drag, 28,300 -> 29,900 (step 10 merged with rewrite)
+
+- Step and commit: 10, the merge 2455f544; the rows in the commit that adds this entry
+- Measurement: 106,775, 42,559 and 29,864 B by `bun bench/gates/bytes.ts` at 2455f544, each rounded up to 100 B.
+  Apart, by the same gate: the lane alone at e36d67a0, 100,120, 41,036 and 28,298 (over its . and ./Board rows by
+  the key walk and `base`: 99,236 -> 100,120 and 40,170 -> 41,036); rewrite alone at d9bdffb0, . 92,572.
+- Cause: the barrel is rewrite's with step 10's Board and Drag in it; ./Board and ./Drag hold rewrite's core under
+  the session and the drag (the core speed lane, the range check, the look drawn), +1,523 and +1,566 B, and
+  ./Board the key walk and `base` (internal/board.ts, +105 code lines with dragGen's and dragStart's).
+- Smaller changes tried: none.
+- Win it back: internal/board.ts's rebase is 76 lines of the 105; the core's share is the core speed lane's.
+
+## 2026-12-03: bytes ./types/flowchart/mermaid, 56,300 -> 56,400, ./types/swimlane/mermaid, 52,800 -> 53,000, and the eventmodeling page, draw only, 23,700 -> 23,800 (step 10 merged with rewrite)
+
+- Step and commit: 10, the merge 2455f544; the rows in the commit that adds this entry
+- Measurement: 56,328, 52,904 and 23,702 B by `bun bench/gates/bytes.ts` at 2455f544, rounded up to 100 B, against
+  56,219, 52,785 and 23,695 on rewrite alone at d9bdffb0 by the same gate (+109, +119 and +7).
+- Cause: the step 10 code these bundles hold, the only difference between the trees for them: Diagram.ts (a type's
+  `drag` member, the paint slice's yield), Part.ts (a collection's `value`) and, for the two readers, the layered
+  graph's `Size` (internal/graph.ts, 9 lines).
+- Smaller changes tried: none.
+- Win it back: none planned; rewrite set these rows within 100 B of its own figures.

@@ -1063,6 +1063,28 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
 - typeDraw through the probe (fixture agentflow-docs.json#2, load 7.0-7.1): 0.624 to 0.650 ms in three runs (gate
   0.66).
 
+### The step's gate, after merging rewrite 205a441d
+
+- Laws and the corpus law per type: the eight graph test files (the seven and flowchart's), 48 tests, pass.
+  Parity with today's reader, `bun $S/parity.ts <type> <type>`, as each section records: state 20 of 22, class 35 of
+  38, er 25, requirement 9, usecase 22 of 24, swimlane 13, agentflow 12, each difference one its section lists.
+- The state reader, linear (`bun $S/linear.ts`, load 17): flat chains of 112 to 7,612 transitions in 2.5 to 41.8 ms,
+  the 1,903-transition text in 15.6 ms (8.2 µs a transition, falling as the chains grow); nested composites 73 to
+  2,800 deep in 1.2 to 53.2 ms.
+- Widths, `bun $S/draw-all.ts <type> <type> <out> 390,768,1440`: the drawings wider than their room are the ones
+  each section records (state 1, er 1, requirement 3, usecase 4, swimlane 7, class and agentflow none; all at 390,
+  reported `scrolls`). Rewrite's pipeline now adds `text-floor` (info) to each of those and `moved-label` (info, the
+  line labels as numbered notes) to the narrow form's.
+- r11's audit on the seven corpora (load 11.8-30.3): 0 errors, 0 lost words, 0 contrast under 4.5 or lines under 3
+  in every scheme, 0 overflow or overlap in four faces, Geist 0; wider only at 390, the scrolls above.
+- The PURE gate's rules from rewrite (b3dabad1, 09c38027) found module-level calls, spreads, reads and tagged
+  templates in five of the readers; 34f2ea1c makes them droppable (requirement 308 of its 310 lines after).
+- Lines: the step +2,958 of 3,600, the graphs family 3,513 of 4,820. Pages and bytes: the bytes gate holds (142
+  weighed).
+- ab for the family, in one run (FRICTION.md, "ab, the graphs family's typeDraw against today's"): every pair under
+  1, class's and state's (over 1 by a little before the merge) now 0.599 to 0.903; typeDraw through the probe 0.171
+  to 0.488 ms.
+
 ## Step 8c: Order
 
 - The order kit, internal/order.ts (217 code lines): fonts from the type scale, mark builders, straight runs and

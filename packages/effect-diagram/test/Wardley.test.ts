@@ -88,7 +88,10 @@ deaccelerator "Inertia" [0.2, 0.3]`)
     const narrow = draw(m, 390).scene
     expect(narrow.width).toBeLessThanOrEqual(390)
     const flows = draw(model("wardley-beta\ncomponent A [0.8, 0.2]\ncomponent B [0.2, 0.8]\nA +<> B")).scene
-    const line = flows.marks.find((k) => k.role === "edge")
-    expect([line?.paint?.head, line?.paint?.tail]).toEqual(["arrow", "arrow"])
+    expect(flows.marks.filter((k) => k.part === "links/A->B").map((k) => k.id)).toEqual([
+      "links/A->B",
+      "links/A->B#head",
+      "links/A->B#tail"
+    ])
   })
 })

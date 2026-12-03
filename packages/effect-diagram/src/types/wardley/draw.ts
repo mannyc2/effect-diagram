@@ -29,7 +29,7 @@ type Node = Wardley["nodes"][number]
 type Pt = { x: number; y: number }
 
 const LINKS = { key: "links", id: "id", ends: ["from", "to"] as const }
-const [R, SQUARE, PRESS, PAD, FORCE, HEAD] = [6, 10, 24, 15, 60, 20]
+const [R, SQUARE, PRESS, PAD, FORCE, HEAD, ARROW] = [6, 10, 24, 15, 60, 20, 7]
 const STAGES = ["Genesis", "Custom Built", "Product", "Commodity"]
 const RING = { build: "subtle", buy: "accentTint", outsource: "muted", market: "canvas" } as const
 const DASH = [5, 4]
@@ -98,6 +98,13 @@ const canvas = (model: Wardley, context: Diagram.Context, plotW: number, natural
     anchor,
     paint: { fill }
   })
+  /** Words measured, wrapped at `maxWidth` but never cut: the widest word sets the least width. */
+  const box = (text: string, f: Text.Font, maxWidth = wrap): Text.Box => {
+    const t = context.measure({ text, font: f, maxWidth })
+    if (maxWidth === undefined || t.lines.length < 2) return t
+    const most = Math.max(...text.split(/\s+/).map((w) => context.measure({ text: w, font: f }).width))
+    return most <= maxWidth ? t : context.measure({ text, font: f, maxWidth: most })
+  }
   return {
     model,
     marks,
@@ -113,7 +120,7 @@ const canvas = (model: Wardley, context: Diagram.Context, plotW: number, natural
     edge: { stroke: "edge", strokeWidth: m.stroke.border },
     X: (e: number) => (e / 100) * plotW,
     Y: (v: number) => plotH - (v / 100) * plotH,
-    box: (text: string, f: Text.Font, maxWidth = wrap) => context.measure({ text, font: f, maxWidth }),
+    box,
     put: (...args: Parameters<typeof text>) => add(text(...args)),
     /** Words on a canvas halo, painted after every line so that a line under them is hidden there. */
     halo: (...args: Parameters<typeof text>) => {
@@ -244,12 +251,14 @@ const links = (c: Canvas, p: Places) => {
       l.flow === "forward" || l.flow === "bidirectional",
       l.flow === "backward" || l.flow === "bidirectional"
     ]
-    c.path(part, part, "edge", [a.x + ux * s, a.y + uy * s, b.x - ux * e, b.y - uy * e], {
+    const [x0, y0, x1, y1, cut] = [a.x + ux * s, a.y + uy * s, b.x - ux * e, b.y - uy * e, ARROW * 0.8]
+    const [h, t0] = [fw ? cut : 0, bw ? cut : 0]
+    c.path(part, part, "edge", [x0 + ux * t0, y0 + uy * t0, x1 - ux * h, y1 - uy * h], {
       ...c.edge,
-      ...(l.dashed === true ? { dash: DASH } : {}),
-      ...(fw ? { head: "arrow" } : {}),
-      ...(bw ? { tail: "arrow" } : {})
+      ...(l.dashed === true ? { dash: DASH } : {})
     })
+    if (fw) arrow(c, `${part}#head`, part, "edge", x1, y1, ux, uy, "edge")
+    if (bw) arrow(c, `${part}#tail`, part, "edge", x0, y0, -ux, -uy, "edge")
     if (l.label === undefined || l.label === "") return
     // Beside the middle of the line, on its upper side.
     const t = box(l.label, fonts.cap, 200)
@@ -261,6 +270,23 @@ const links = (c: Canvas, p: Places) => {
   })
 }
 
+/** A filled arrowhead, its tip at x, y, pointing along ux, uy (Look's arrow marker, drawn as a mark). */
+const arrow = (
+  c: Canvas,
+  id: string,
+  part: string,
+  role: Scene.Role,
+  x: number,
+  y: number,
+  ux: number,
+  uy: number,
+  fill: string
+) => {
+  const [bx, by, nx, ny] = [x - ux * ARROW, y - uy * ARROW, (-uy * ARROW) / 2, (ux * ARROW) / 2]
+  const outline = poly([x, y, bx + nx, by + ny, bx - nx, by - ny], true)
+  c.add({ _tag: "Path", id, role, part, outline, paint: { fill } })
+}
+
 /** Where it is heading: a dashed arrow in the accent to a ring there. */
 const heading = (c: Canvas, p: Places, n: Node, x: number, y: number, part: string, evolve: number) => {
   const [tx, ty] = [c.X(evolve), c.Y(n.visibility)]
@@ -268,13 +294,13 @@ const heading = (c: Canvas, p: Places, n: Node, x: number, y: number, part: stri
   const [ux, uy] = d > 0 ? [(tx - x) / d, (ty - y) / d] : [0, 0]
   const s = p.reach(n.id, ux, uy)
   const accent = { stroke: "accent", strokeWidth: c.edge.strokeWidth }
-  const end = [tx - ux * (R + 2), ty - uy * (R + 2)]
-  if (d > s + R + 4) {
-    c.path(`${part}#evolve`, part, "decoration", [x + ux * s, y + uy * s, ...end], {
+  const [ex, ey, cut] = [tx - ux * (R + 2), ty - uy * (R + 2), ARROW * 0.8]
+  if (d > s + R + 4 + ARROW) {
+    c.path(`${part}#evolve`, part, "decoration", [x + ux * s, y + uy * s, ex - ux * cut, ey - uy * cut], {
       ...accent,
-      dash: DASH,
-      head: "arrow"
+      dash: DASH
     })
+    arrow(c, `${part}#evolve-head`, part, "decoration", ex, ey, ux, uy, "accent")
   }
   c.ring(`${part}#heading`, part, "decoration", tx, ty, R, { fill: "canvas", ...accent })
 }
@@ -351,7 +377,7 @@ const nodes = (c: Canvas, p: Places) => {
 }
 
 /** Notes, where their authors put them: first, so that a component's words keep clear of them. */
-const notes = (c: Canvas) => {
+const notes = (c: Canvas, p: Places) => {
   const { X, Y, box, fonts, model, plotW } = c
   const notes = model.notes ?? []
   keysOf(notes, { key: "notes", id: "id" }).forEach((key, i) => {
@@ -359,8 +385,16 @@ const notes = (c: Canvas) => {
     if (n === undefined) return
     const part = `notes/${key}`
     const t = box(n.text, fonts.bold, Math.min(360, plotW * 0.6))
-    c.halo(part, part, "note", t, fonts.bold, X(n.evolution), Y(n.visibility) - t.ascent, "start")
-    c.points[part] = { x: X(n.evolution), y: Y(n.visibility) }
+    const [x, top] = [X(n.evolution), Y(n.visibility) - t.ascent]
+    c.halo(part, part, "note", t, fonts.bold, x, top, "start")
+    c.points[part] = { x, y: Y(n.visibility) }
+    // Its halo hides what it is put over; a component there is said, not lost in silence.
+    for (const [id, q] of p.pos) {
+      if (q.x + R > x - 3 && q.x - R < x + t.width + 3 && q.y + R > top - 1 && q.y - R < top + t.height + 1) {
+        const message = `${part} lies over nodes/${id}, where its author put it`
+        c.problems.push({ code: "overlap", severity: "warning", at: `/${part}`, message })
+      }
+    }
   })
 }
 
@@ -416,7 +450,7 @@ const plot = (model: Wardley, context: Diagram.Context, plotW: number, naturalW:
   const c = canvas(model, context, plotW, naturalW)
   const legend = frame(c)
   const p = places(c)
-  notes(c)
+  notes(c, p)
   links(c, p)
   nodes(c, p)
   extras(c, legend)

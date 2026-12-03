@@ -358,7 +358,12 @@ export const prepare = (spec: Spec, context: Diagram.Context) => {
   const measure = (text: string, font: Text.Font, maxWidth = wrap) =>
     context.measure({ text: words(text), font, maxWidth })
   const [pb, pi] = m.space.nodePadding
-  const pathOf = (shape: string) => own(look.shapes, shape)?.path ?? "M0 0L1 0L1 1L0 1Z"
+  /** The look's outline for a shape, when it draws anything: a path with no subpath is no shape, drawn as a box. */
+  const ownPath = (shape: string) => {
+    const d = own(look.shapes, shape)?.path
+    return d !== undefined && once(PARSED, d, parse).length > 0 ? d : undefined
+  }
+  const pathOf = (shape: string) => ownPath(shape) ?? "M0 0L1 0L1 1L0 1Z"
   const unit = (shape: string) => once(PARSED, pathOf(shape), parse)
   const problems: Array<Problem.Problem> = [...(spec.problems ?? [])]
   const say = (code: Problem.Code, at: string, message: string) =>
@@ -368,8 +373,9 @@ export const prepare = (spec: Spec, context: Diagram.Context) => {
     const s = { ...n.style, ...style(coll(n.key), n.id, n.element, "node") }
     const font = fontOf(s, n.sections === undefined ? "body" : "label")
     const text = measure(n.label, font)
-    const known = NATIVE.includes(n.shape) || own(look.shapes, n.shape) !== undefined
-    if (!known) say("unknown-shape", n.key, `the shape ${n.shape} is not in the look; ${n.id} is drawn as a box`)
+    const known = NATIVE.includes(n.shape) || ownPath(n.shape) !== undefined
+    const why = own(look.shapes, n.shape) === undefined ? "is not in the look" : "draws nothing"
+    if (!known) say("unknown-shape", n.key, `the shape ${n.shape} ${why}; ${n.id} is drawn as a box`)
     const shape = rail ? "rail" : n.sections !== undefined ? "box" : known ? n.shape : "box"
     const [tw, th] = [text.width + 2 * pi, text.height + 2 * pb]
     // Compartments: cells measured once, set in columns one em apart; a band is its rows and 4 px above and below.

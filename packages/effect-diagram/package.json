@@ -115,6 +115,26 @@
       "types": "./dist/Track.d.ts",
       "default": "./dist/Track.js"
     },
+    "./types/cynefin": {
+      "@effect-diagram/source": "./src/types/cynefin/index.ts",
+      "types": "./dist/types/cynefin/index.d.ts",
+      "default": "./dist/types/cynefin/index.js"
+    },
+    "./types/cynefin/draw": {
+      "@effect-diagram/source": "./src/types/cynefin/draw.ts",
+      "types": "./dist/types/cynefin/draw.d.ts",
+      "default": "./dist/types/cynefin/draw.js"
+    },
+    "./types/cynefin/mermaid": {
+      "@effect-diagram/source": "./src/types/cynefin/mermaid.ts",
+      "types": "./dist/types/cynefin/mermaid.d.ts",
+      "default": "./dist/types/cynefin/mermaid.js"
+    },
+    "./types/cynefin/model": {
+      "@effect-diagram/source": "./src/types/cynefin/model.ts",
+      "types": "./dist/types/cynefin/model.d.ts",
+      "default": "./dist/types/cynefin/model.js"
+    },
     "./types/eventmodeling": {
       "@effect-diagram/source": "./src/types/eventmodeling/index.ts",
       "types": "./dist/types/eventmodeling/index.d.ts",

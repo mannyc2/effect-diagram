@@ -100,6 +100,14 @@ dist/internal/time.d.ts
 dist/internal/time.js
 dist/testing/index.d.ts
 dist/testing/index.js
+dist/types/cynefin/draw.d.ts
+dist/types/cynefin/draw.js
+dist/types/cynefin/index.d.ts
+dist/types/cynefin/index.js
+dist/types/cynefin/mermaid.d.ts
+dist/types/cynefin/mermaid.js
+dist/types/cynefin/model.d.ts
+dist/types/cynefin/model.js
 dist/types/eventmodeling/draw.d.ts
 dist/types/eventmodeling/draw.js
 dist/types/eventmodeling/index.d.ts

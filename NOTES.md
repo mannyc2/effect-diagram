@@ -873,6 +873,37 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   railroad`: clean 14/14 at each width, no word lost; 0 text under 4.5:1 and 0 lines under 3:1 in every scheme; four
   faces 0 overflow, 0 overlapping pairs; Geist 0 overflow, overlap or clip.
 
+- Cynefin: `domains` (each `id` and `name`, one of the five; the reader gives a domain its name as its id), `items`
+  (each in its domain by a parent ref, so a drag drops an item into another domain, as kanban's cards), `moves`
+  (edges whose ends are domains), `seed` and `showDescriptions`. A domain need not be named to be drawn: all five are,
+  a region of no part where none names it. Ids: an item's are its words made a part id, a move's `from-to`, a repeat
+  `_2`.
+- Cynefin, reading: `cynefin-beta`; `title`, `accTitle:` (the title) and `accDescr` (the description), where today
+  keeps accTitle and accDescr apart; a domain's name with its items quoted under it or after it on its line;
+  `from --> to : "why"`; `config.cynefin`'s `seed` and `showDomainDescriptions`, read as given (today drops a seed of
+  0 and a `true`, which draw the same). Intended differences, none in the corpus: a domain a move names with no block
+  of its own joins `domains`, empty (the refs need it; written back as a bare block, which draws the same); a later
+  block for a domain drops the earlier block's items as today does, but reported `lossy` (warning), where today is
+  silent; a move from a domain to itself is kept, where today drops it silently, and the drawing reports it `omitted`.
+  Corpus 3/3 reads, writes and reads back equal, with parts equal to today's (`bun $S/parity.ts cynefin Cynefin $S`,
+  normalised by `$S/norm-cynefin.ts`: today's accTitle is the title when there is none, its accDescr the description).
+- Cynefin, drawing: today's picture on the new tokens. Four quarters tinted `categorical.0` to `.3` at 0.14 and the
+  oval `categorical.4` at 0.18, split by dashed wavy boundaries in `edge` (seeded, a fixed seed when none or 0 is
+  given) and the cliff in `text2` at the emphasis stroke; a domain's name (heading, 600), its way of deciding and kind
+  of practice (caption, italic, `text2`), its items as boxes (body, never cut in a word). Confusion shows three items
+  and a dashed `+N more`, each item past three reported `omitted` (warning), where today counts them silently. A move
+  is today's curve, its head a filled mark (the SVG writer paints no `Paint.head`), its words on a pill painted after
+  every line: the pill takes the first spot along the curve and then further out from it that covers no words or item,
+  else the least covered, reported `overlap` (warning). One form, `quarters`: in a room a quarter is at most half of
+  it and grows taller, not wider, to keep its words off the oval, as today.
+- Cynefin, widths (`bun $S/draw-all.ts cynefin cynefin <dir>`): 3 texts at 390, 768 and 1440, 0 wider than the room,
+  0 overlaps, no problem reported, each at scale 1; at 390 two of #1's move pills sit out past their curves, where
+  between two quarters 179 px wide there is no room. `bun bench/audit/audit.ts --out <dir> --corpus cynefin`: clean 3/3 at each width, no word
+  lost; 0 text under 4.5:1 and 0 lines under 3:1 in every scheme; four faces 0 overflow, 0 overlapping pairs; Geist 0
+  overflow, overlap or clip.
+- Cynefin, lines: 609 at the first cut, 490 after it (the row 490): the quarters' and the oval's boxes from one layout
+  value, the text boxes kept as they are placed, today's helpers folded.
+
 ## Step 9: Motion
 
 - Motion.ts (the declared module, plus `lerp`) on internal/motion.ts, the plain core; internal/scene.ts exports

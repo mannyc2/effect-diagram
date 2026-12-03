@@ -1398,7 +1398,9 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   Geist 0.
 - typeDraw, `bun bench/measure.ts --worktree . --probe bench/probes/rewrite.ts --out $S/m-arch.json --only
   typeDraw,firstDraw --types architecture` (load 13.2 to 12.5): 0.343 ms (the gate 0.66, the grid family's 0.33 at
-  ratio 2), first call 7.83, warm 0.134; firstDraw bun 61.8 ms, node 163.6 ms.
+  ratio 2), first call 7.83, warm 0.134; firstDraw bun 61.8 ms, node 163.6 ms. After merging rewrite 8a208388
+  (abf292c4, load 10.2 to 9.7): 0.335 ms, first call 7.70, warm 0.111, the module's load 95.6 ms; firstDraw bun 62.7,
+  node 162.0.
 - extrapolate.py, read-only: step 8f's input with 8a's class and graph kit, 8e's pie and xychart, the graph kit
   3,170 (grid 79 to 337, graph.ts 749 to 795) and architecture at 205 and 132 (complete, no coverage scaling), `uv run
   --no-project python -I research/tools/extrapolate.py research/baseline/baseline.json $S/extrap/measured-8b.json
@@ -1409,7 +1411,8 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
 
 ### block
 
-- Four modules: model.ts 40, draw.ts 186, index.ts 26, mermaid.ts 266 (reader and writer): 518 of the type's 1,040.
+- Four modules: model.ts 40, draw.ts 109, index.ts 26, mermaid.ts 266 (reader and writer): 441 of the type's 1,040.
+  The rows and columns are internal/cells.ts (93 lines, in the step's row, not the type's), which c4 shares.
 - The model: one ordered collection of cells, `blocks` (a block, a space with `kind: "space"` and no id, or a group
   with `kind: "group"` holding a grid of its own), each with its words, shape (the look's names: `round`, `stadium`,
   `subroutine`, `cylinder`, `circle`, `dbl-circ`, `odd`, `diamond`, `hexagon`, `parallelogram`, `lean-l`, `trap-b`,
@@ -1423,11 +1426,12 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   line with an arrowhead only at its start (`<---`) keeps its ends with a tail, where today's swaps them.
 - The drawing: the manual engine (the default) gets each block's cell as a pin and its size when it fills its cell;
   the kit's `draw` takes an `arrange` step that sees the measured parts before layout (internal/graph.ts, 21 lines),
-  so the type sizes its cells from what the kit measured. Columns are as wide as the widest block's share, rows as
-  tall as their tallest; blocks grow to fill their cells, circles, diamonds and arrows keep their size. A group's
-  padding and caption are the composer's, so its box is its cell. Arrow blocks are the type's own shapes (a bar on
-  each axis it points on, a head at each end), an upright one broader. layered and grid lay the blocks out as a
-  graph. A space is empty cells: the laws are told it is not drawn (as flowchart's invisible lines).
+  so the type sizes its cells from what the kit measured (`Cells.arrange`, columns stretched to the group's room).
+  Columns are as wide as the widest block's share, rows as tall as their tallest; blocks grow to fill their cells,
+  circles, diamonds and arrows keep their size. A group's padding and caption are the composer's, so its box is its
+  cell. Arrow blocks are the type's own shapes (a bar on each axis it points on, a head at each end), an upright one
+  broader. layered and grid lay the blocks out as a graph. A space is empty cells: the laws are told it is not drawn
+  (as flowchart's invisible lines).
 - The kit's text on an author's fill takes black where white reads better but under 4.5:1 and black reaches it:
   Mermaid's `#969` fill (white 4.45, black 4.71).
 - Parity, `bun $S/parity.ts block block`: read 30 of 30, read back equal 30, parts equal to today's 30 of 30 (the
@@ -1439,6 +1443,54 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   under 4.5 (#23 and #24 write white text on `#bbf` themselves, 1.8) and 1 line of 15 under 3 (#25's `#333` stroke
   on its `#969` cylinder), as the author wrote them; nothing reports an author's colours (`low-contrast` is not
   raised for them).
+- typeDraw, `bun bench/measure.ts --worktree . --probe bench/probes/rewrite.ts --out $S/m3-block.json --only
+  typeDraw,firstDraw --types block` at abf292c4 (load 9.7 to 9.1): 0.305 ms (the gate 0.66), first call 8.40, warm
+  0.079, the module's load 75.3 ms; firstDraw bun 61.0 ms, node 160.1. Before the merge (f83e66b9, load 9.5): 0.302.
+
+### c4
+
+- Four modules: model.ts 54, draw.ts 97, index.ts 30, mermaid.ts 372 (reader and writer): 553 of the type's 1,060.
+- The model: `elements` (person, system, container or component; a `database` or `queue` variant; `external`;
+  technology, description, tags, link; the boundary it is in), `boundaries` (enterprise, system, container, node,
+  node-left or node-right, absent for a plain `Boundary`; technology, description, tags, link, parent; acyclic),
+  `relations` (from and to an element or a boundary, label, technology, description, `way`: up, down, left, right,
+  back or both), the `level` (context, the default, container, component, dynamic, deployment), and
+  `elementsInRow` and `boundariesInRow` (UpdateLayoutConfig's `c4ShapeInRow` and `c4BoundaryInRow`).
+- Reading: each element keyword (Person, System, Container, Component, with Db, Queue and `_Ext`) and each boundary
+  keyword (Enterprise_Boundary, System_Boundary, Container_Boundary, Boundary, Node, Deployment_Node, Node_L,
+  Node_R) by its places, positional then `$name="value"`; a boundary opens with `{` on its line or the next. Rel,
+  BiRel, Rel_U/Up, Rel_D/Down, Rel_L/Left, Rel_R/Right, Rel_Back and RelIndex (its index dropped). A second
+  relation between the same two ends changes the first, as Mermaid's `addRel` does. UpdateElementStyle and
+  UpdateRelStyle are look rules (fill, text colour, stroke) by part key; what the model has no room for (tags,
+  sprites, shapes, legend words, offsets) is said (`lossy`), not dropped silently.
+- Intended differences from today's reader, in the parity map ($S/maps.ts): a label of `""` is absent, `<br>` is a
+  new line, a plain boundary has no kind, a node's side is its kind (node-left, node-right), BiRel is `way: both`,
+  and the row counts are absent where today's holds Mermaid's defaults (4 and 2). The writer writes `Node` as
+  `Deployment_Node`, a person's or system's technology as `$techn`, and an empty boundary with a placeholder`UpdateElementStyle(id)` line inside its braces so that it reads back.
+- The drawing: an element is a card with its kind in guillemets, its name, its technology in brackets and its
+  description; a person or a system in the accent, a container tinted, a component plain, an external one grey; a
+  database a cylinder, a queue a tube. A boundary is a frame with its name and technology. The manual engine (the
+  default) places each frame's elements in rows (four, or `elementsInRow`), then its boundaries in rows (two, or
+  `boundariesInRow`), by `Cells.arrange` (internal/cells.ts, block's, without stretching: columns as wide as their
+  widest card, as Mermaid's). The room between cards is the widest line label plus 24 px across and the tallest plus
+  32 down (at least 48 and 56), so a line's words sit between the cards it joins. Forms: `rows`, then `column` (one
+  to a row), then `notes` (the column with its line labels as numbered notes). Engines: manual, layered, grid.
+- The notes form came after the column late: with the column drawing its labels as notes, the default drawing (816
+  px) took it, and the rooms at 1440 lost its note numbers (r11's audit counted 66 lost words, all numbers).
+- Known: the manual engine draws a line between cards not side by side as a direct curve, so it can cross the cards
+  between (Mermaid's and today's do too); the composer reroutes only lines between groups. Not changed here.
+- Parity, `bun $S/parity.ts c4 c4`: read 6 of 6, read back equal 6, parts equal to today's 6 of 6.
+- Widths, `bun $S/draw-all.ts c4 c4 $S/w-c4 390,768,1440`: 18 drawn, none wider than its room; problems only
+  form-changed and moved-label (info).
+- r11's audit, `bun bench/audit/audit.ts --out $S/audit-c4 --corpus c4` (load 14.3): 0 errors, 6 clean at 390, 768
+  and 1440, 0 lost words, 0 overflow or overlap in four faces, Geist 0. Contrast: 2 texts of 114 under 4.5 and 4
+  lines of 49 under 3, all in #0 and #1, whose authors write red text on grey (`UpdateElementStyle(customerA,
+  $fontColor="red", $bgColor="grey", $borderColor="red")`, 1.01) and colour their lines; as block's, an author's
+  colours are not reported.
+- typeDraw, `bun bench/measure.ts --worktree . --probe bench/probes/rewrite.ts --out $S/m3-c4.json --only
+  typeDraw,firstDraw --types c4` at abf292c4 (load 9.1 to 8.5): 0.382 ms (the gate 0.66), first call 9.39, warm
+  0.121, the module's load 75.5 ms; firstDraw bun 60.9 ms, node 160.4. Before the merge (f83e66b9, load 9.5): 0.373.
+- The family against today's: FRICTION.md, "ab, the grid family's typeDraw".
 
 ## Step 8c: Order
 

@@ -155,6 +155,26 @@
       "types": "./dist/types/architecture/model.d.ts",
       "default": "./dist/types/architecture/model.js"
     },
+    "./types/block": {
+      "@effect-diagram/source": "./src/types/block/index.ts",
+      "types": "./dist/types/block/index.d.ts",
+      "default": "./dist/types/block/index.js"
+    },
+    "./types/block/draw": {
+      "@effect-diagram/source": "./src/types/block/draw.ts",
+      "types": "./dist/types/block/draw.d.ts",
+      "default": "./dist/types/block/draw.js"
+    },
+    "./types/block/mermaid": {
+      "@effect-diagram/source": "./src/types/block/mermaid.ts",
+      "types": "./dist/types/block/mermaid.d.ts",
+      "default": "./dist/types/block/mermaid.js"
+    },
+    "./types/block/model": {
+      "@effect-diagram/source": "./src/types/block/model.ts",
+      "types": "./dist/types/block/model.d.ts",
+      "default": "./dist/types/block/model.js"
+    },
     "./types/class": {
       "@effect-diagram/source": "./src/types/class/index.ts",
       "types": "./dist/types/class/index.d.ts",

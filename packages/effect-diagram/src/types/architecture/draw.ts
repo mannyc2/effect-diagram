@@ -101,8 +101,13 @@ export const drawing: Diagram.Drawing<ArchitectureDiagram> = (model, context) =>
     const key = `edges/${keys[i] ?? ""}`
     const [a, b] = [parts.get(e.from), parts.get(e.to)]
     if (a === undefined || b === undefined) {
-      const at = `/${key}/${a === undefined ? "from" : "to"}`
-      problems.push({ code: "omitted", severity: "warning", at, message: `the edge ${keys[i]} names no service` })
+      const end = a === undefined ? e.from : e.to
+      problems.push({
+        code: "omitted",
+        severity: "warning",
+        at: `/${key}`,
+        message: `the edge's end ${end} is no service`
+      })
       return []
     }
     ports.push({ _tag: "Port", lines: [key], end: "from", side: e.fromSide })

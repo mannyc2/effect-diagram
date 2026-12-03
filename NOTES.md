@@ -1405,6 +1405,39 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   11,924-43,055), the package point 34,434 (band 24,309-60,372; simulated P50 35,023 and 35,476, P90 36,395 and
   39,818). The rows are not lowered on it; each is reset by its measurement.
 
+### block
+
+- Four modules: model.ts 40, draw.ts 186, index.ts 26, mermaid.ts 266 (reader and writer): 518 of the type's 1,040.
+- The model: one ordered collection of cells, `blocks` (a block, a space with `kind: "space"` and no id, or a group
+  with `kind: "group"` holding a grid of its own), each with its words, shape (the look's names: `round`, `stadium`,
+  `subroutine`, `cylinder`, `circle`, `dbl-circ`, `odd`, `diamond`, `hexagon`, `parallelogram`, `lean-l`, `trap-b`,
+  `trap-t`; absent a box), an arrow block's `points`, `span`, a group's `columns`, `parent` (acyclic) and `class`;
+  the top grid's `columns`; edges with words, line (solid, dotted, thick), head and tail. Today's model nests items
+  in groups; the order of the cells is the grid, so one list with parents keeps it.
+- Reading: a block takes its place where a line names it first, unless an edge named it first and a later line
+  places it (today's rule); a group without an id is `group-1`, `group-2`, ... in the order written. The header
+  `block` is the same word as a group's open line, so the grammar's lines write it `block-beta`. Intended differences
+  from today's reader: `&nbsp;` and the other entities are decoded (`&nbsp;&nbsp;&nbsp;` is three spaces), and a
+  line with an arrowhead only at its start (`<---`) keeps its ends with a tail, where today's swaps them.
+- The drawing: the manual engine (the default) gets each block's cell as a pin and its size when it fills its cell;
+  the kit's `draw` takes an `arrange` step that sees the measured parts before layout (internal/graph.ts, 21 lines),
+  so the type sizes its cells from what the kit measured. Columns are as wide as the widest block's share, rows as
+  tall as their tallest; blocks grow to fill their cells, circles, diamonds and arrows keep their size. A group's
+  padding and caption are the composer's, so its box is its cell. Arrow blocks are the type's own shapes (a bar on
+  each axis it points on, a head at each end), an upright one broader. layered and grid lay the blocks out as a
+  graph. A space is empty cells: the laws are told it is not drawn (as flowchart's invisible lines).
+- The kit's text on an author's fill takes black where white reads better but under 4.5:1 and black reaches it:
+  Mermaid's `#969` fill (white 4.45, black 4.71).
+- Parity, `bun $S/parity.ts block block`: read 30 of 30, read back equal 30, parts equal to today's 30 of 30 (the
+  map decodes today's `&nbsp;`).
+- Widths, `bun $S/draw-all.ts block block $S/w-block 390,768,1440`: the wider ones scroll, reported: #0, #15, #17,
+  #22 and #26 at 390, #15 at 768 (a row of four long labels, 127 px over).
+- r11's audit, `bun bench/audit/audit.ts --out $S/audit-block --corpus block` (load 26.8): 0 errors, 0 lost words,
+  0 overflow or overlap in four faces, Geist 0; wider at 390 the five above, at 768 #15. Contrast: 2 texts of 94
+  under 4.5 (#23 and #24 write white text on `#bbf` themselves, 1.8) and 1 line of 15 under 3 (#25's `#333` stroke
+  on its `#969` cylinder), as the author wrote them; nothing reports an author's colours (`low-contrast` is not
+  raised for them).
+
 ## Step 8c: Order
 
 - The order kit, internal/order.ts (217 code lines): fonts from the type scale, mark builders, straight runs and

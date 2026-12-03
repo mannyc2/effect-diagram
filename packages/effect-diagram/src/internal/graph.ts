@@ -482,6 +482,21 @@ export const prepare = (spec: Spec, context: Diagram.Context) => {
   return { spec, look, m, room, settings, rail, tb, wrap, measure, unit, problems, say, nodes, edges, groups, numbered, edgeFont, nudges, graph, picked, spacing, margin, titleFont, title, top, pathOf }
 }
 type Prep = ReturnType<typeof prepare>
+export type Prepared = Prep
+/** What a type settles once its parts are measured, before layout: sizes to grow nodes to, and rules by part key. */
+export interface Arranged {
+  readonly sizes?: ReadonlyMap<string, readonly [number, number]> | undefined
+  readonly rules?: ReadonlyArray<Layout.Rule> | undefined
+}
+/** Each node grown to at least the size `a` gives it, and `a`'s rules ahead of the author's. */
+const arranged = (p: Prep, a: Arranged): Prep => {
+  const nodes = p.nodes.map((n) => {
+    const [w, h] = a.sizes?.get(n.key) ?? [0, 0]
+    return w > n.w || h > n.h ? { ...n, w: Math.max(n.w, w), h: Math.max(n.h, h) } : n
+  })
+  const sized = p.graph.nodes.map((g, i) => ({ ...g, width: nodes[i]?.w ?? g.width, height: nodes[i]?.h ?? g.height }))
+  return { ...p, nodes, graph: { ...p.graph, nodes: sized, rules: [...(a.rules ?? []), ...p.graph.rules] } }
+}
 
 /**
  * The engine's places from the margin and below the title, nudged, with repeated pairs bowed apart and line ends
@@ -894,9 +909,17 @@ const frame = (p: Prep, at: Placed, c: Canvas): Scene.Scene => {
   }
 }
 
-/** Draws a graph spec: measure and size, lay out as one resumable run, place, paint, frame. */
-export const draw = (spec: Spec, context: Diagram.Context): Run.Run<Scene.Scene> => {
-  const p = prepare(spec, context)
+/**
+ * Draws a graph spec: measure and size, lay out as one resumable run, place, paint, frame. `arrange` sees the
+ * measured parts and the engine picked, and may grow nodes and add rules before layout (block's cells).
+ */
+export const draw = (
+  spec: Spec,
+  context: Diagram.Context,
+  arrange?: (p: Prepared) => Arranged
+): Run.Run<Scene.Scene> => {
+  const first = prepare(spec, context)
+  const p = arrange === undefined ? first : arranged(first, arrange(first))
   return Run.map(p.picked.engine.run(p.graph, p.spacing), (placed) => {
     const at = place(p, placed)
     const c: Canvas = { marks: [], late: [], blocked: [] }
@@ -917,6 +940,12 @@ export const forms: ReadonlyArray<Fit.Form<unknown>> = [
 /** A graph's engines: layered first (the default), then grid and manual. */
 export const engines: ReadonlyArray<Layout.Engine> = [Compose.layered, Compose.grid, Compose.manual]
 
-/** Text on an author's fill: whichever of the look's dark text or white reads better, the same in both schemes. */
-const inkOn = (fill: string): string =>
-  (Color.ratio("#ffffff", fill) ?? 0) > (Color.ratio("#1a2028", fill) ?? 21) ? "#ffffff" : "#1a2028"
+/**
+ * Text on an author's fill: whichever of the look's dark text or white reads better, the same in both schemes; black
+ * where white reads better but under 4.5:1 and black reaches it (Mermaid's `#969`).
+ */
+const inkOn = (fill: string): string => {
+  const white = Color.ratio("#ffffff", fill) ?? 0
+  if (white <= (Color.ratio("#1a2028", fill) ?? 21)) return "#1a2028"
+  return white < 4.5 && (Color.ratio("#000000", fill) ?? 0) >= 4.5 ? "#000000" : "#ffffff"
+}

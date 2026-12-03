@@ -527,6 +527,8 @@ const blendOf = <M>(m: Memory<M>, results: ReadonlyArray<Result<M>>, sharpness: 
   return { gap, near, area: Infinity, leaf: heaviest[0], vary: undefined, weights: normal }
 }
 
+const isState = <M>(s: Node<M>): boolean => s._tag === "Fixed" || s._tag === "Switch" || s._tag === "DropTarget"
+
 const evaluate = <M>(m: Memory<M>, s: Node<M>, path: string, p: Point, commit: boolean, out: Mods<M>): Result<M> => {
   switch (s._tag) {
     case "Fixed":
@@ -552,7 +554,8 @@ const evaluate = <M>(m: Memory<M>, s: Node<M>, path: string, p: Point, commit: b
       return { gap, near: gap, area: Infinity, leaf: undefined, vary: v, weights: undefined }
     }
     case "Closest": {
-      const results = s.nodes.map((c, i) => evaluate(m, c, `${path}.${i}`, p, commit, out))
+      // A state's own path is never read: only a vary's and a combinator's name their memory.
+      const results = s.nodes.map((c, i) => evaluate(m, c, isState(c) ? path : `${path}.${i}`, p, commit, out))
       let best = pick(m, results, path, s.stickiness)
       // A state is checked before it is first shown; one that fails is out, and the next nearest is tried.
       for (
@@ -564,7 +567,8 @@ const evaluate = <M>(m: Memory<M>, s: Node<M>, path: string, p: Point, commit: b
         best = pick(m, results, path, s.stickiness)
       }
       if (commit && best >= 0) m.winners.set(path, best)
-      const near = Math.min(...results.map((r) => r.near))
+      let near = Infinity
+      for (const r of results) near = Math.min(near, r.near)
       const won = results[best]
       return won === undefined ? { ...nothing, near } : { ...won, near }
     }
@@ -637,8 +641,20 @@ const owes = <M>(l: Leaf<M>) =>
 
 /** Targets still gliding are adopted the moment adopting them no longer changes the match: nearest first, a few. */
 export const adoptPending = <M>(m: Memory<M>): void => {
-  const pending = m.list.filter(owes).sort((a, b) => gapOf(a, m.pointer) - gapOf(b, m.pointer))
-  for (const leaf of pending.slice(0, 8)) adopt(m, leaf)
+  // The 8 nearest in one pass, each gap read once: a step never sorts every state.
+  const near: Array<{ readonly gap: number; readonly leaf: Leaf<M> }> = []
+  for (const leaf of m.list) {
+    if (!owes(leaf)) continue
+    const gap = gapOf(leaf, m.pointer)
+    if (near.length === 8) {
+      if (gap >= (near[7]?.gap ?? Infinity)) continue
+      near.pop()
+    }
+    let i = near.length
+    while (i > 0 && (near[i - 1]?.gap ?? 0) > gap) i--
+    near.splice(i, 0, { gap, leaf })
+  }
+  for (const { leaf } of near) adopt(m, leaf)
 }
 
 const snappedOf = <M>(m: Memory<M>, s: Shown<M>): boolean =>

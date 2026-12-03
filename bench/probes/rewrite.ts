@@ -14,27 +14,14 @@
  *               (Diagram.draw, as typeDraw runs it), paint (Svg.write), textWraps (the prepared Measure over
  *               wraps.json), boardFirstHtml
  *   drawAt      the render audit's drawing: Mermaid.read, then Diagram.draw at a width, then Svg.write
- *   drag        Drag.probe and Drag.preview on the hundred-node flowchart, after Diagram.draw
+ *   drag        the drag algebra's engine on the hundred-node flowchart (bench/probes/drag-algebra.ts)
  *   elements    BoardView rendered on the server, as the board ships
  *   heap        not ported until step 10's board exists (its three workloads need Board.make's session)
  *   motion      BUDGETS `motion`: both drawings by typeDraw's path at their widths (untimed), Motion.between (the
  *               setup), then Transition.at(t) per frame, alone and with Svg.write
  * Fixture conversion (plain JSON to the rewrite's Flowchart model) happens in the loader or the prepare step.
  */
-import type {
-  Context,
-  Corpus,
-  DragSubject,
-  Elements,
-  First,
-  Graph,
-  Hot,
-  HotOp,
-  Motion,
-  Part,
-  Probe,
-  Wraps
-} from "../probe.ts"
+import type { Context, Corpus, Elements, First, Graph, Hot, HotOp, Motion, Probe, Wraps } from "../probe.ts"
 
 // The rewrite's modules are reached by computed paths, so they are typed loosely here: the probe is an adapter.
 type Any = any
@@ -345,33 +332,12 @@ const probe: Probe = {
     }
   },
 
+  // The drag algebra's engine (step 10): the drag-algebra probe's subject, on the chain the fixture is.
   drag: async (ctx) => {
     needs(ctx, "./Drag", "./Diagram", "./types/flowchart")
-    const Drag = await import(ctx.entry("./Drag"))
-    const { Flowchart } = await import(ctx.entry("./types/flowchart"))
-    const draw = await drawer(ctx)
-    return (graph: Graph, part: Part): DragSubject => {
-      const model = toFlowchart(graph)
-      const { scene } = draw(Flowchart, model)
-      const ref = "node" in part
-        ? ["nodes", graph.nodes.findIndex((n) => n.id === part.node)]
-        : ["edges", graph.edges.findIndex((e) => e.from === part.edge[0] && e.to === part.edge[1])]
-      const mark = scene.marks.find((m: Any) => JSON.stringify(m.of ?? m.part) === JSON.stringify(ref))
-      if (mark === undefined) throw new Unsupported("the scene's marks carry no part reference yet")
-      const from = { x: mark.x + (mark.width ?? 0) / 2, y: mark.y + (mark.height ?? 0) / 2 }
-      const probeAt = Drag.probe(Flowchart)
-      const preview = Drag.preview(Flowchart)
-      return {
-        from,
-        press: () => ({ states: Drag.states(Flowchart)(model, scene, ref), at: from }),
-        candidates: (held: Any) => held.states.length,
-        move: (_held: Any, pointer) => probeAt(model, scene, ref, pointer),
-        next: (moved: Any) => ({ states: [], at: moved }),
-        preview: (moved: Any) => {
-          if (moved !== undefined) preview(model, scene, moved)
-        }
-      }
-    }
+    const { probe: algebra } = await import("./drag-algebra.ts")
+    if (algebra.drag === undefined) throw new Unsupported("the drag-algebra probe has no drag")
+    return algebra.drag(ctx)
   },
 
   motion: async (ctx): Promise<Motion> => {

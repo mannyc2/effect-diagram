@@ -72,7 +72,8 @@ const pen = (x: number, y: number) => {
     turn: (x1: number, y1: number, across: boolean) => {
       const [x0, y0] = [out[out.length - 2] ?? 0, out[out.length - 1] ?? 0]
       const [dx, dy] = [K * (x1 - x0), K * (y1 - y0)]
-      out.push(...(across ? [x0 + dx, y0, x1, y1 - dy] : [x0, y0 + dy, x1 - dx, y1]), x1, y1)
+      if (across) out.push(x0 + dx, y0, x1, y1 - dy, x1, y1)
+      else out.push(x0, y0 + dy, x1 - dx, y1, x1, y1)
       return self
     }
   }
@@ -81,15 +82,17 @@ const pen = (x: number, y: number) => {
 
 /** A track that starts where another ends goes on in that one's path: fewer marks, the same lines. */
 const tracker = (marks: Array<Scene.Mark>, mark: (points: Array<number>) => Scene.Mark) => {
-  const ends = new Map<string, Array<number>>()
-  return (p: ReturnType<typeof pen>) => {
-    const [x0, y0, ...rest] = p.out
-    const open = ends.get(`${x0},${y0}`)
-    ends.delete(`${x0},${y0}`)
-    if (open === undefined) marks.push(mark(p.out))
-    else open.push(...rest)
-    const points = open ?? p.out
-    ends.set(`${points.at(-2)},${points.at(-1)}`, points)
+  // Each open track by its end, x then y (numbers as keys: the same ends as their text, 0 and -0 alike).
+  const ends = new Map<number, Map<number, Array<number>>>()
+  return ({ out }: ReturnType<typeof pen>) => {
+    const at = ends.get(out[0] ?? 0)
+    const open = at?.get(out[1] ?? 0)
+    at?.delete(out[1] ?? 0)
+    if (open === undefined) marks.push(mark(out))
+    else for (let i = 2; i < out.length; i++) open.push(out[i] ?? 0)
+    const points = open ?? out
+    const [x1, y1] = [points[points.length - 2] ?? 0, points[points.length - 1] ?? 0]
+    ;(ends.get(x1) ?? ends.set(x1, new Map()).get(x1))?.set(y1, points)
   }
 }
 

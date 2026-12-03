@@ -718,12 +718,13 @@
     "file": "src/Track.ts"
    },
    "./testing": {
-    "budget": 31400,
+    "budget": 59500,
     "kind": "measured",
-    "measured": 31374,
+    "measured": 59478,
     "from": "the test kits at 2bb533c8: 31,374 by bytes.ts (28,178 at 444a9055 before them), raised to it rounded up to 100 B (FRICTION.md, 2026-12-02; the entry is outside the gate, bytes.outside); was s0-core 24,799, s3-gantt 24,822, s2-sequence 24,893, s4-charts-morph 24,194, s1-board-drag 10,326 (at 89f5479e) plus 10%",
     "headroom": 0,
-    "file": "src/testing/index.ts"
+    "file": "src/testing/index.ts",
+    "raised": "FRICTION.md, 2026-12-03: bytes ./testing, 31,400 -> 59,500 (step 11: TestAgent in the barrel brings Agent's verbs and all they draw with; 59,478 by bench/lib/bytes.ts `build`, the gate's own, on the merged lane, rounded up to 100 B; the entry is outside the gate, bytes.outside)"
    },
    "./types/agentflow": {
     "file": "src/types/agentflow/index.ts",

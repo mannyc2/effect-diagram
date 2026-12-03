@@ -47,7 +47,7 @@ a line` (step 10); bytes the board page, `.`, `./Board`, `./Drag`, `./types/flow
 `./types/swimlane/mermaid` and the eventmodeling page (step 10 merged with rewrite); bytes `.`, the board page and the
 kanban page, draw only (step 10, the conditional paint yield); ab for eight pairs of small types (step 10 merged,
 the lead's run); bytes `./GraphView` (a new row) and lines step 11 for TestAgent and the package, and bytes
-`./types/requirement/model` (step 11 merged with rewrite).
+`./types/requirement/model` and `./testing` (step 11 merged with rewrite).
 
 ## 2026-12-02: effect-diagram-ui → effect-diagram/ui, the views join the package
 
@@ -2929,3 +2929,16 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   ) => Effect.Effect<TestAgent, never, Scope.Scope | Agent.Refs | Rpc.ToHandler<Agent.Verbs>>
   ```
 - API.md: as above.
+
+## 2026-12-03: bytes ./testing, 31,400 -> 59,500
+
+- Step and commit: 11, lane/11-png-agent-cli after the merge of rewrite 4bc28172
+- Measurement: 59,478 B gzip by bench/lib/bytes.ts `build` (the gate's own, Effect outside) on src/testing/index.ts,
+  rounded up to 100 B. The entry is outside the gate (bytes.outside: no page that ships loads it); the row keeps its
+  measurement, as the test kits' raise did.
+- Cause: `TestAgent` in the barrel brings Agent's verbs and all they read and draw with (the line form, Mermaid,
+  Png.write, the drag engine for `moves`), 28,104 B over the test kits' 31,374.
+- Smaller changes tried: none on the lane. TestAgent as its own subpath (`effect-diagram/testing/agent`) would keep
+  the barrel at 31,374, at the cost of one more package entry; the lead's call (the barrel follows TestSession's
+  placement).
+- Win it back: the subpath above, if the lead prefers it.

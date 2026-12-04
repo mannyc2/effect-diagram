@@ -18,7 +18,7 @@ import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "no
 import { dirname, join } from "node:path"
 import { plain, types as plainTypes } from "../guides/plain.ts"
 import catalogRows from "./catalog.json" with { type: "json" }
-import { alsoAs, at, drawBlocks, type Drawing, forms, type Prepared, prepareExample, widths } from "./draw.ts"
+import { alsoOf, at, drawBlocks, type Drawing, forms, type Prepared, prepareExample, widths } from "./draw.ts"
 import { custom, type Example, formats, type From, ownTypeName } from "./Example.ts"
 import { appDir, examples as loadExamples, read } from "./files.ts"
 import * as Board from "./islands/Board.ts"
@@ -308,10 +308,13 @@ for (const [i, b] of built.entries()) {
   write(`e/${e.id}.svg`, Svg.write(b.at[0]!.drawn.scene, { scheme: "auto" }))
   write(`e/${e.id}.${extension[e.format]}`, `${e.text}\n`)
   for (const d of e.data ?? []) write(`data/${d.file}`, d.text)
-  const also = (e.also ?? []).map((a) => ({
-    caption: a.caption,
-    drawing: { _tag: "forms", forms: forms(alsoAs(b.prepared, a.diagram)) } as const
-  }))
+  const also = (e.also ?? []).map((a) => {
+    const p = alsoOf(e, b.prepared, a)
+    const drawing: Drawing = a.width === undefined
+      ? { _tag: "forms", forms: forms(p) }
+      : { _tag: "at", width: a.width, scene: at(p, a.width).scene }
+    return { caption: a.caption, drawing, ...(a.scheme === undefined ? {} : { scheme: a.scheme }) }
+  })
   await emit(
     {
       path: `/e/${e.id}`,

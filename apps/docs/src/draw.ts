@@ -78,6 +78,12 @@ export const prepareExample = (e: Example): Prepared => {
 /** The same model drawn by another type (an example's `also`), in the example's look. */
 export const alsoAs = (p: Prepared, diagram: Diagram.Any): Prepared => ({ ...p, diagram })
 
+/** One of an example's `also` drawings: its text or another in its format, by its type or another, in its look. */
+export const alsoOf = (e: Example, p: Prepared, also: NonNullable<Example["also"]>[number]): Prepared => {
+  const q = also.text === undefined ? p : prepareExample({ ...e, text: also.text })
+  return also.diagram === undefined ? q : alsoAs(q, also.diagram)
+}
+
 /** One drawing at a width. */
 export const at = (p: Prepared, width: number): Diagram.Drawn =>
   run(Diagram.draw(p.diagram)(p.checked, { width, ...(p.look === undefined ? {} : { look: p.look }) }))

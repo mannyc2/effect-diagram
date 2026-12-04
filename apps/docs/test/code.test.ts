@@ -11,10 +11,14 @@ import { describe, expect, it } from "vitest"
 import { RouteNetwork } from "../examples/code/custom-route-strip.ts"
 import * as kanbanDrag from "../examples/code/drag-kanban-cards.ts"
 import * as roundtrip from "../examples/code/format-mermaid-roundtrip.ts"
+import * as lightDark from "../examples/code/look-light-dark-system.ts"
 import * as uswds from "../examples/code/look-uswds-tokens.ts"
 import * as agentFix from "../examples/code/mcp-agent-fix.ts"
 import * as morph from "../examples/code/morph-bars-pie-donut.ts"
+import * as edit from "../examples/code/motion-edit-plays.ts"
+import * as reduced from "../examples/code/motion-reduced.ts"
 import * as pngCli from "../examples/code/png-cli-draw.ts"
+import * as room from "../examples/code/room-phone-desktop.ts"
 import { alsoAs, at, prepareExample } from "../src/draw.ts"
 import type { Example } from "../src/Example.ts"
 import { data, examples, read } from "../src/files.ts"
@@ -40,6 +44,42 @@ const inFolder = <A>(f: (dir: string) => A): A => {
 const recorded = (file: string): unknown => JSON.parse(data(file).text).turns
 
 const checks: Readonly<Record<string, () => void | Promise<void>>> = {
+  "look-light-dark-system": () => {
+    // One scene written three ways: the same marks in the same places, only the colours differ.
+    expect(lightDark.marks(lightDark.svg.dark)).toBe(lightDark.marks(lightDark.svg.light))
+    expect(lightDark.marks(lightDark.svg.auto)).toBe(lightDark.marks(lightDark.svg.light))
+    expect(lightDark.svg.dark).not.toBe(lightDark.svg.light)
+    expect(lightDark.svg.auto).toContain("prefers-color-scheme:dark")
+  },
+  "motion-edit-plays": () => {
+    const { came, went, moved } = edit.changes(edit.from, edit.to)
+    expect(went).toEqual(["edges/vary->asked", "nodes/asked", "edges/asked->validate", "edges/asked->nocache"])
+    expect(came).toEqual(["edges/vary->nocache"])
+    expect(moved).toContain("nodes/fresh")
+    // Halfway, what went is half faded; the transition starts and ends on the two drawings exactly.
+    const half = edit.transition.at(edit.transition.duration / 2).marks.filter((m) => m.part === "nodes/asked")
+    expect(half.length).toBeGreaterThan(0)
+    for (const m of half) expect(m.paint?.opacity).toBeCloseTo(0.5)
+    expect(edit.transition.at(0)).toEqual(edit.from)
+    expect(edit.transition.at(edit.transition.duration)).toEqual(edit.to)
+  },
+  "motion-reduced": () => {
+    // Both plans end on the same scene and take as long; halfway, only the staged one has marks between their ends.
+    const { reduced: less, staged } = reduced
+    expect(less.duration).toBe(staged.duration)
+    expect(less.at(less.duration)).toEqual(staged.at(staged.duration))
+    const [from, to] = [reduced.placed(staged.from), reduced.placed(staged.to)]
+    const between = (t: typeof staged) =>
+      [...reduced.placed(t.at(t.duration / 2))].filter(([id, at]) => at !== from.get(id) && at !== to.get(id))
+    expect(between(staged).length).toBeGreaterThan(0)
+    expect(between(less)).toEqual([])
+  },
+  "room-phone-desktop": () => {
+    // Two forms between 320 and 1440 px: the narrow one on a phone, wide at 1200; neither sets text under 12 px.
+    expect(room.forms.map((f) => f.form)).toEqual(["rail", "wide"])
+    expect([room.formAt(390), room.formAt(1200)]).toEqual(["rail", "wide"])
+    for (const f of room.forms) expect(f.smallestText).toBeGreaterThanOrEqual(12)
+  },
   "look-uswds-tokens": () => {
     // Every pair the look promises passes, and six types draw in it with no problem but the narrow form's notes.
     expect(uswds.audit).toEqual([])

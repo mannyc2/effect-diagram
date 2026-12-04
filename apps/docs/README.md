@@ -46,8 +46,9 @@ Four optional fields serve the feature examples (catalog §B):
   agent's session). The sheet shows it whole, and `test/code.test.ts` runs it: add the example's check there.
 - `diagram`: a type of the example's own, when its first type is `custom` (`Diagram.make` in its code file); the
   text is that type's JSON, and the sheet links the plain guide's section on making a type.
-- `also`: the same model drawn by other types, each under the drawing with a caption (a type's `Diagram.network`
-  drawing before it has one of its own).
+- `also`: more drawings under the first, each with a caption: the same text drawn by another type (`diagram`, a
+  type's `Diagram.network` drawing before it has one of its own), another text in the example's format (`text`,
+  the model after an edit), in one scheme (`scheme`), or at one width (`width`).
 
 Data files are JSON, CSV or text (`data("bart-yellow-line.csv")`); a dataset fetched from the web is committed with
 where and when it was read, and nothing is fetched again.

@@ -123,8 +123,17 @@ export const Body = Schema.Struct({
   code: Schema.optionalKey(Schema.Struct({ file: Schema.String, text: Schema.String })),
   /** The example's own type, when its first type is `custom`: a `Diagram.make` value that draws its JSON text. */
   diagram: Schema.optionalKey(Schema.Any),
-  /** The same text drawn by other types, each under the drawing with its caption (a type's network drawing). */
-  also: Schema.optionalKey(Schema.Array(Schema.Struct({ caption: Schema.String, diagram: Schema.Any })))
+  /**
+   * More drawings under the first, each with its caption: the same text drawn by another type (a type's network
+   * drawing), another text in the example's format (the model after an edit), in one scheme, or at one width.
+   */
+  also: Schema.optionalKey(Schema.Array(Schema.Struct({
+    caption: Schema.String,
+    diagram: Schema.optionalKey(Schema.Any),
+    text: Schema.optionalKey(Schema.String),
+    scheme: Schema.optionalKey(Schema.Literals(["light", "dark"])),
+    width: Schema.optionalKey(Schema.Finite)
+  })))
 })
 export type Body = typeof Body.Type
 

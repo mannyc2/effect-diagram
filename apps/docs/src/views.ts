@@ -39,11 +39,16 @@ export const island = (h: H, name: string, key: string): View.Content<never> =>
 
 const prose = (h: H, text: string) => Markdown.view(h, MarkdownParser.parseMarkdownLenient(text).document)
 
-export const drawing = (h: H, d: Drawing, label: string): View.Content<never> =>
+export const drawing = (
+  h: H,
+  d: Drawing,
+  label: string,
+  scheme: "light" | "dark" | "auto" = "auto"
+): View.Content<never> =>
   d._tag === "forms"
-    ? Responsive(h, d.forms, { label, scheme: "auto" })
+    ? Responsive(h, d.forms, { label, scheme })
     : h.div.attrs({ class: "fixed", style: `width:${d.width}px` }).children(
-      DiagramView(h, d.scene, { label, scheme: "auto" })
+      DiagramView(h, d.scene, { label, scheme })
     )
 
 const shell = (h: H, site: Site, ...main: ReadonlyArray<View.Content<never>>) =>
@@ -127,8 +132,10 @@ export interface SheetInput {
   readonly example: Example
   readonly key: Key | typeof custom
   readonly drawing: Drawing
-  /** The same model drawn by other types (the example's `also`), each with its caption. */
-  readonly also?: ReadonlyArray<{ readonly caption: string; readonly drawing: Drawing }>
+  /** The example's `also` drawings, each with its caption, in one scheme when it names one. */
+  readonly also?: ReadonlyArray<
+    { readonly caption: string; readonly drawing: Drawing; readonly scheme?: "light" | "dark" }
+  >
   /** What reading the text and checking its model found, each with its path and fix. */
   readonly found: ReadonlyArray<Problem.Problem>
   /** What drawing found at each snapshot width. */
@@ -224,7 +231,7 @@ export const SheetPage = (site: Site, input: SheetInput) => {
           ),
           ...(input.also ?? []).map((a, i) =>
             h.figure.attrs({ class: "drawing", id: `also-${i + 1}` }).children(
-              drawing(h, a.drawing, a.caption),
+              drawing(h, a.drawing, a.caption, a.scheme),
               h.figcaption(a.caption)
             )
           ),

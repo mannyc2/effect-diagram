@@ -3888,8 +3888,10 @@ before it. Choices the declarations leave open:
   a press on a closed outline (a Sankey band) holds the shape, not an end, so the band is a value drag. A quadrant
   point's two numbers are a `Drag.vary` of the type's own (quadrant/drag.ts), no declaration added: x and y kept to
   0..1, the keyboard's nudge 0.05, the renders drawing the solved numbers to a billionth so the slope the vary reads
-  off them is exact, the drop rounded to thousandths by `Drag.onDrop` (under a pixel). The feel laws found four
-  faults in the engine (internal/drag.ts), each fixed and said in Drag.vary's doc (FRICTION.md):
+  off them is exact, the drop rounded to thousandths by `Drag.onDrop` (under a pixel). A page's `Drag.onDrop`
+  around it maps the drop first (an outer map runs before an inner one, and Drag.onDrop's doc names no order), so
+  drag-quadrant-guess rounds its guess itself. The feel laws found four faults in the engine
+  (internal/drag.ts), each fixed and said in Drag.vary's doc (FRICTION.md):
   - A vary with no constraint is kept to what the check accepts, as a discrete state is: a solve whose state the
     model refuses (a slice below 0, a value not finite) keeps the numbers it had. That is one whole-model check per
     solve for such a vary (the value drags); a vary with a constraint (pins, the quadrant) checks nothing more.

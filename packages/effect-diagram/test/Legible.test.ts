@@ -46,7 +46,8 @@ describe("legible", () => {
   it("a fill the author names from the palette: the label reads on that token's colour in each scheme", () => {
     // The tokens' own colours, light and dark: the look's text reads on muted in both, on accent in neither.
     const named = (fill: string) => ({
-      flowchart: `flowchart TD\n  a[Named] --> b\n  style a fill:${fill}\n`
+      flowchart: `flowchart TD\n  a[Named] --> b\n  style a fill:${fill}\n`,
+      treemap: `treemap-beta\n"Agencies"\n  "Defense": 800:::named\n  "Health": 1700\nclassDef named fill:${fill}\n`
     })
     const found = ["muted", "accent", "danger", "accentTint"].flatMap((fill) =>
       Object.entries(named(fill)).flatMap(([type, text]) =>
@@ -55,6 +56,10 @@ describe("legible", () => {
     )
     expect(found).toEqual([])
     expect(ink(draw(named("accent").flowchart).scene, "nodes/a#label")).toEqual({ light: "#ffffff", dark: "#03060d" })
+    expect(ink(draw(named("muted").treemap).scene, "nodes/Defense#label")).toEqual({
+      light: "#1a2028",
+      dark: "#eceff2"
+    })
   })
 
   it("a fill and a text colour the author sets: kept, and said low-contrast with the part and the ratio", () => {

@@ -2596,6 +2596,9 @@ whose rows the library can draw, W5 to W11 among them. Choices the guide and the
 - **Custom types:** custom-route-strip (W5) and one grid type (examples/code/custom-grid.ts) for
   custom-commit-calendar and custom-coverage-matrix, all through `Part.collection` and `Part.ref` and the public
   entries only. The grid numbers its columns and writes a key below when their names don't fit above them.
+- **The CLI examples run the bin from the repository's node_modules** (`node_modules/effect-diagram/bin`), not the
+  docs app's: bench/plant.ts's scratch clone copies only the root node_modules, and with the docs app's path four
+  code checks failed in its baseline.
 
 Findings, each kept as an example (id, type, width):
 

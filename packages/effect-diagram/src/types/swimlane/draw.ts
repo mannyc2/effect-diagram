@@ -18,7 +18,6 @@ import * as Compose from "../../internal/compose.ts"
 import { indexOf, sizes } from "../../internal/place.ts"
 import * as Run from "../../internal/run.ts"
 import type * as Layout from "../../Layout.ts"
-import * as Flowchart from "../flowchart/draw.ts"
 import { drawingOf } from "../flowchart/drawing.ts"
 import type { Swimlane } from "./model.ts"
 
@@ -116,7 +115,12 @@ const flowchart = /*#__PURE__*/ drawingOf("swimlane")
 export const drawing: Diagram.Drawing<Swimlane> = (model, context) =>
   flowchart({ ...model, description: model.description ?? describe(model) }, context)
 
-export const forms: ReadonlyArray<Fit.Form<Swimlane>> = /*#__PURE__*/ Flowchart.forms.slice(0, 3)
+/** Flowchart's first three forms: wide, tall and narrow. */
+export const forms: ReadonlyArray<Fit.Form<Swimlane>> = [
+  { name: "wide", settings: () => ({ direction: "LR", edgeLabels: "inline" }) },
+  { name: "tall", settings: () => ({ direction: "TB", edgeLabels: "inline" }) },
+  { name: "narrow", settings: () => ({ direction: "TB", edgeLabels: "notes" }) }
+]
 
 /** Flowchart's layered (the default), grid and manual, each with lanes. */
 export const engines: ReadonlyArray<Layout.Engine> = /*#__PURE__*/ [Compose.layered, Compose.grid, Compose.manual].map(

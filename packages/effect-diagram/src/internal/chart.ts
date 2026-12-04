@@ -111,11 +111,11 @@ export interface Paints {
   /** A fill under 3:1 on the canvas takes a 1 px edge outline (r11). */
   readonly outline: (fill: string) => Scene.Paint
   /**
-   * A label's colour on `fill`: the first of the look's text colours that passes 4.5:1 on it in every scheme, else
-   * `ink`, which the paint picks in each scheme (`Scenes.legible`). Tokens only, never a literal colour, which the
-   * paint would take for an author's.
+   * A label's colour on `fill`: the first of the look's text colours that passes 4.5:1 on it in every scheme, else a
+   * swatch of the first that does in each scheme, black and white after the look's, named as `Scenes.legible` names
+   * its own. A token either way, never a literal colour, which the paint would take for an author's.
    */
-  readonly onFill: (fill: string) => string
+  readonly onFill: (fill: string) => readonly [token: string, swatch?: Scene.Swatch]
 }
 
 export const paints = (look: Look.Look): Paints => {
@@ -159,7 +159,14 @@ export const paints = (look: Look.Look): Paints => {
     },
     outline: (fill) =>
       ratio(fill, "canvas") < 3 ? { fill, stroke: "edge", strokeWidth: look.metrics.stroke.border } : { fill },
-    onFill: (fill) => ["textOnAccent", "text"].find((c) => ratio(c, fill) >= 4.5) ?? "ink"
+    onFill: (fill) => {
+      const token = ["textOnAccent", "text"].find((c) => ratio(c, fill) >= 4.5)
+      const reads = (p: Look.Palette) => (c: string) => (Color.ratio(css(c, p), css(fill, p)) ?? 0) >= 4.5
+      const [light = "#000000", dark = light] = schemes.map(([, p]) =>
+        css(["text", "textOnAccent", "#000000", "#ffffff"].find(reads(p)) ?? "#000000", p)
+      )
+      return token !== undefined ? [token] : [`ink-${(light + dark).replace(/\W/g, "")}`, { light, dark }]
+    }
   }
 }
 
@@ -449,6 +456,7 @@ export const finish = (o: {
   readonly layout: ReadonlyArray<Problem.Problem>
   readonly problems: ReadonlyArray<Problem.Problem>
   readonly points?: Readonly<Record<string, Scene.Point>> | undefined
+  readonly palette?: Readonly<Record<string, Scene.Swatch>> | undefined
 }): Scene.Scene => {
   const base = Scenes.empty(Math.ceil(o.width), Math.ceil(o.height))
   return {
@@ -460,6 +468,7 @@ export const finish = (o: {
     engine: o.type,
     layout: o.layout,
     points: o.points ?? {},
+    palette: o.palette ?? base.palette,
     fit: { ...base.fit, problems: o.problems }
   }
 }

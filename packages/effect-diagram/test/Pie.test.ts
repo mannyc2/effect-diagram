@@ -143,9 +143,9 @@ describe("Pie", () => {
 
   it("paints each share in the look's colours, never a literal one the paint would take for an author's", () => {
     // Five slices in the palette's first five colours. On blue the look's textOnAccent reads in both schemes; on the
-    // other four no text token does, so their shares are `ink`, which the paint picks in each scheme: the look's
-    // text, or black on vermilion, in light, and textOnAccent in dark. They were black, a colour the paint took for the
-    // author's, in both.
+    // other four no text token does, so each share is a swatch of the first that reads in each scheme, named as the
+    // paint names its own: the look's text, or black on vermilion, in light, and textOnAccent in dark. They were
+    // black in both, a colour the paint took for the author's.
     const slices = ["a", "b", "c", "d", "e"].map((label) => ({ label, value: 20 }))
     const { problems, scene } = draw({ slices })
     const shares = scene.marks.filter((m) => m.id.endsWith(".share"))

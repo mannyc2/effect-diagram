@@ -304,6 +304,8 @@ dist/types/pie/mermaid.d.ts
 dist/types/pie/mermaid.js
 dist/types/pie/model.d.ts
 dist/types/pie/model.js
+dist/types/quadrant/drag.d.ts
+dist/types/quadrant/drag.js
 dist/types/quadrant/draw.d.ts
 dist/types/quadrant/draw.js
 dist/types/quadrant/index.d.ts

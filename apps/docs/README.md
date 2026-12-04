@@ -97,8 +97,16 @@ file it shows (`runs`), and the tests run that file, so the code on the page is 
 
 Pages render once, on the server, and ship no script of their own: every drawing is SVG. Four things hydrate: the
 gallery's search, the playground, a type page's room slider and a board (an example with `drag`, drawn at the sheet's
-960 px column). Each renders as its own root inside its place on the page (`data-island`), with its state beside it.
-Its entry is bundled with the `production` condition, so Effect UI's development code never ships.
+960 px column). Each renders as its own root inside its place on the page (`data-island`). Its entry is bundled with
+the `production` condition, so Effect UI's development code never ships.
+
+A board hydrates at once, its state in a script beside it. The other three start on first use (`src/islands/load.ts`):
+the page loads a loader of under 1 KB, and the island's code and its state (a file the place names in `data-state`)
+load when a reader first focuses or presses one of its controls, or at once when the URL asks for what it shows
+(`/?q=...`, `/play?text=...`). Until then the page is the server's HTML, its links working; what a reader types or
+slides meanwhile is kept. The room's forms are drawn at build time, so it ships no drawing code, and the playground
+loads a type's reader when a text first names that type (`src/readers.ts`). Each group of entries is bundled on its
+own (the boards together, each first-use island alone), so no island's chunks split the boards'.
 
 ## The character
 

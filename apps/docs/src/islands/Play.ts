@@ -3,15 +3,16 @@
  * The text, its format and its type live in the URL (`/play?format=mermaid&text=...`), written with
  * `Router.patchSearch`, so a sheet's "Open in the playground" link and a reload show the same text.
  *
- * Its first load carries no type. The text it starts with is read and drawn at build time (its forms and problems
- * ride in the props); a type's reader and drawing load when a text names that type (readers.ts), each once, from
- * the build's generated entry (`Loaders`). Until a text's readers have loaded, the output shows the last one read.
+ * Its first load carries none of it: the page is the server's until a reader first uses a control, or at once when
+ * the URL asks for a text (islands/load.ts). Nor does it carry a type when it starts. The text it starts with is read
+ * and drawn at build time (its forms and problems ride in the props); a type's reader and drawing load when a text
+ * names that type (readers.ts), each once, from the build's generated entry (`Loaders`). Until a text's readers have
+ * loaded, the output shows the last one read.
  */
 import type * as Mermaid from "effect-diagram/Mermaid"
 import type * as Scene from "effect-diagram/Scene"
 import { Responsive } from "effect-diagram/ui"
 import * as Effect from "effect/Effect"
-import * as Layer from "effect/Layer"
 import * as Schema from "effect/Schema"
 import { Command, Route, Router, UiSchema } from "effect/ui"
 import type { Renderer, View } from "effect/ui"
@@ -25,6 +26,8 @@ import type * as PlayRead from "./PlayRead.ts"
 
 const opt = Schema.optional(Schema.String)
 const search = { text: opt, format: opt, type: opt }
+/** The search parameters the playground reads: a URL that gives one a value starts it at once. */
+export const searchKeys: ReadonlyArray<keyof typeof search> = ["text", "format", "type"]
 export const PlayRoute = Route.union({
   Play: Route.make("/play", { search }),
   PlayFile: Route.make("/play.html", { search })
@@ -270,23 +273,32 @@ export const render = (key: string, props: Omit<Props, "route">) =>
   }).pipe(Effect.provide(Router.static({ routes: PlayRoute, url: "/play" })))
 
 /**
- * Hydrates the playground at whatever query the URL has. A URL that asks for a text loads its readers first, so the
- * first render draws it; the page keeps the server's nodes meanwhile.
+ * Hydrates the playground at whatever query the URL has, calling `live` once it has adopted the page. A URL that
+ * asks for a text loads its readers first, so the first render draws it; the page keeps the server's nodes
+ * meanwhile. At the first text, its readers load beside the hydration: a reader who started it is about to type.
  */
-export const hydrate = (from: Loaders) => (container: Element, state: Renderer.State): void => {
+export const start = (from: Loaders) => (place: HTMLElement, state: unknown, live: () => void): void => {
   loaders = from
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- the server wrote it with serializeState
+  const s = state as Renderer.State
   const props = Effect.zipWith(
-    HtmlHydrate.decodeProps(Play, state),
+    HtmlHydrate.decodeProps(Play, s),
     Router.props(PlayRoute),
     (p, { route }) => ({ ...p, route })
   ).pipe(
-    Effect.tap((p) =>
-      asked(p, p.route).first ? Effect.void : Effect.promise(() => load(wantOf(p, p.route)).catch(() => undefined))
-    )
+    Effect.tap((p) => {
+      const loading = load(wantOf(p, p.route)).catch(() => undefined)
+      return asked(p, p.route).first ? Effect.void : Effect.promise(() => loading)
+    })
   )
-  HtmlHydrate.hydrate(Play, props, container, state).pipe(
-    Layer.provide(BrowserRouter.layer({ routes: PlayRoute, focus: false, scroll: false })),
-    Layer.launch,
+  Effect.gen(function*() {
+    const root = yield* HtmlHydrate.hydrateEffect(Play, props, place, s)
+    yield* root.adopted
+    live()
+    return yield* Effect.never
+  }).pipe(
+    Effect.scoped,
+    Effect.provide(BrowserRouter.layer({ routes: PlayRoute, focus: false, scroll: false })),
     Effect.runFork
   )
 }

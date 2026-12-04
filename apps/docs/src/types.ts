@@ -129,7 +129,7 @@ export const typeNames = Object.fromEntries(keys.map((k) => [k, codecs[k].diagra
 >
 
 /** How a text names each type, for the playground to know before it loads one (readers.ts). */
-export const words = Object.fromEntries(keys.map((k) => {
+export const words = Object.fromEntries(keys.map((k): readonly [Key, Words] => {
   const g = grammars[k]
   return [k, { words: [g.keyword, ...(g.aliases ?? [])], ignoreCase: g.ignoreCase === true, name: typeNames[k] }]
 })) as Readonly<Record<Key, Words>>

@@ -2,8 +2,9 @@
  * `bun run docs:build`: every route prerendered with `HtmlServer.renderToHtml` into apps/docs/dist, each with its
  * `.md` twin, and `/llms.txt` listing them. Pages render once on the server and ship no script of their own:
  * drawings are SVG. Only islands hydrate (the gallery's search, the playground, a type page's room, a board): each
- * renders as its own keyed root, spliced into the place its page left, with its state in a
- * script beside it, and its generated entry is bundled by Bun with the production condition (no devtools).
+ * renders as its own keyed root, spliced into the place its page left, with its state in a script beside it (or, for
+ * an island that starts on first use, in a file the place names), and its generated entry is bundled by Bun with the
+ * production condition (no devtools).
  *
  * dist/pages.json maps each page to the files it loads, for the bytes gate (bench/gates/bytes.ts --docs).
  */
@@ -14,6 +15,7 @@ import * as Svg from "effect-diagram/Svg"
 import * as Effect from "effect/Effect"
 import { HtmlServer } from "effect/ui/html"
 import { execSync } from "node:child_process"
+import { createHash } from "node:crypto"
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { plain, types as plainTypes } from "../guides/plain.ts"
@@ -29,10 +31,11 @@ import * as Play from "./islands/Play.ts"
 import * as Room from "./islands/Room.ts"
 import { exampleMd, galleryMd, type Listed, llms, pageMd, playMd } from "./markdown.ts"
 import type * as Page from "./Page.ts"
+import { playProps } from "./playStart.ts"
 import type { Entry } from "./search.ts"
 import { typePage } from "./typePage.ts"
 import { isKey, type Key, keys, names } from "./types.ts"
-import { DocumentPage, extension, GalleryPage, island, PlayPage, sheetColumn, SheetPage, type Site } from "./views.ts"
+import { DocumentPage, extension, GalleryPage, PlayPage, room, sheetColumn, SheetPage, type Site } from "./views.ts"
 
 const started = performance.now()
 const repo = join(appDir, "../..")
@@ -193,6 +196,11 @@ interface Island {
   readonly rendered: HtmlServer.Rendered<unknown>
   /** A script of its own beside the state (a board's props). */
   readonly props?: string
+  /**
+   * It starts on first use (islands/load.ts): its state is a file of its own, which the place names in
+   * `data-state` and the island fetches when it starts, so the page's first load carries none of it.
+   */
+  readonly deferred?: boolean
 }
 
 interface Route {
@@ -206,15 +214,27 @@ interface Route {
 }
 
 const routes: Array<Route> = []
-const entryFiles = new Map<string, string>()
-const entry = (name: string, body: string): string => {
-  entryFiles.set(name, body)
+/** Each generated entry, by the group it is bundled with (`bundles` below): its own name unless it shares one. */
+const entryFiles = new Map<string, { readonly body: string; readonly group: string }>()
+const entry = (name: string, body: string, group = name): string => {
+  entryFiles.set(name, { body, group })
   return name
 }
 
 const run = <A>(effect: Effect.Effect<A>): Promise<A> => Effect.runPromise(effect)
 
-/** Fills each island's place with its rendered root; every place must be filled, and every island placed. */
+/** An island's state as a file of its own, named by its content so a browser may keep it: its URL. */
+const stateFile = (i: Island): string => {
+  const text = HtmlServer.serializeState(i.rendered.state)
+  const file = `assets/${i.key}-${createHash("sha256").update(text).digest("hex").slice(0, 10)}.json`
+  write(file, text)
+  return `/${file}`
+}
+
+/**
+ * Fills each island's place with its rendered root; every place must be filled, and every island placed. The place
+ * of an island that starts on first use names its state's file.
+ */
 const splice = (html: string, islands: ReadonlyArray<Island>): string => {
   const byKey = new Map(islands.map((i) => [i.key, i]))
   const used = new Set<string>()
@@ -223,7 +243,8 @@ const splice = (html: string, islands: ReadonlyArray<Island>): string => {
     const i = byKey.get(id)
     if (i === undefined) throw new Error(`no island rendered for the place ${id}`)
     used.add(id)
-    return `<div ${attrs}>${i.rendered.html}</div>`
+    const state = i.deferred === true ? ` data-state="${stateFile(i)}"` : ""
+    return `<div ${attrs}${state}>${i.rendered.html}</div>`
   })
   for (const i of islands) if (!used.has(i.key)) throw new Error(`the island ${i.key} has no place`)
   return out
@@ -239,7 +260,7 @@ const icon = `<link rel="icon" href="data:image/svg+xml,${
 }">`
 
 const document = (page: HtmlServer.Rendered<unknown>, islands: ReadonlyArray<Island>, route: Route): string => {
-  const states = islands.map((i) =>
+  const states = islands.filter((i) => i.deferred !== true).map((i) =>
     `<script type="application/json" id="${i.key}-state">${HtmlServer.serializeState(i.rendered.state)}</script>` +
     (i.props === undefined ? "" : `<script type="application/json" id="${i.key}-props">${i.props}</script>`)
   ).join("\n")
@@ -330,7 +351,8 @@ for (const [i, b] of built.entries()) {
         exportOf[boardKey]
       } } from "effect-diagram/types/${boardKey}"\nimport { hydrateAll } from "../src/islands/Board.ts"\nhydrateAll(${
         exportOf[boardKey]
-      })\n`
+      })\n`,
+      "boards"
     ))
   }
   write(`e/${e.id}.svg`, Svg.write(b.at[0]!.drawn.scene, { scheme: "auto" }))
@@ -395,6 +417,13 @@ const place = (b: Built): number => catalogIndex.get(b.example.id) ?? rows.lengt
 const oneLinerOf = (key: Key): Built | undefined =>
   built.filter((b) => b.key === key && b.example.level === 1).sort((x, y) => place(x) - place(y))[0]
 
+// The room's island is the slider alone (its forms are the one-liner's, drawn here): every type page shares it.
+const roomProps = { width: 640, label: "Width" }
+const roomEntry = entry(
+  "room",
+  `import { onFirstUse } from "../src/islands/load.ts"\nonFirstUse("Room", false, () => import("../src/islands/Room.ts"))\n`
+)
+
 const typeDocs: Array<Page.Page> = []
 for (const key of keys) {
   const oneLiner = oneLinerOf(key)
@@ -415,25 +444,11 @@ for (const key of keys) {
   })
   typeDocs.push(doc)
   const drawings = drawBlocks(doc, {})
-  const islands: Array<Island> = []
-  islands.push({
-    key: "room",
-    rendered: await run(
-      Room.render("room", oneLiner.prepared.diagram, { model: oneLiner.prepared.checked, width: 640, label: "Width" })
-    )
-  })
-  const room = entry(
-    `room-${key}`,
-    `import { ${
-      exportOf[key]
-    } } from "effect-diagram/types/${key}"\nimport { hydrate } from "../src/islands/Room.ts"\nimport { each } from "../src/islands/each.ts"\neach("Room", hydrate(${
-      exportOf[key]
-    }))\n`
-  )
+  const islands: Array<Island> = [{ key: "room", rendered: await run(Room.render("room", roomProps)), deferred: true }]
   await emit(
-    { path: `/t/${key}`, file: `t/${key}.html`, entries: [room], mdText: pageMd(doc) },
+    { path: `/t/${key}`, file: `t/${key}.html`, entries: [roomEntry], mdText: pageMd(doc) },
     HtmlServer.renderToHtml(
-      DocumentPage(site, doc, drawings, new Map([["at-1440", (h) => island(h, "Room", "room")]])),
+      DocumentPage(site, doc, drawings, new Map([["at-1440", (h) => room(h, oneLiner.forms)]])),
       {},
       once
     ),
@@ -451,7 +466,9 @@ await emit(
     entries: [
       entry(
         "gallery",
-        `import { hydrate } from "../src/islands/Gallery.ts"\nimport { each } from "../src/islands/each.ts"\neach("Gallery", hydrate)\n`
+        `import { asked, onFirstUse } from "../src/islands/load.ts"\nonFirstUse("Gallery", asked(${
+          JSON.stringify(Gallery.searchKeys)
+        }), () => import("../src/islands/Gallery.ts"))\n`
       )
     ],
     mdText: galleryMd(entries, names)
@@ -466,9 +483,16 @@ await emit(
     {},
     once
   ),
-  [{ key: "gallery", rendered: await run(Gallery.render("gallery", { entries, names })) }],
+  [{ key: "gallery", rendered: await run(Gallery.render("gallery", { entries, names })), deferred: true }],
   Character.galleryFacts
 )
+
+/** A type's reader for the playground, a module of its own that its entry imports when a text names the type. */
+const playType = (key: Key): string => {
+  const name = `play-${key}`
+  writeFileSync(join(gen, `${name}.ts`), `export { mermaid as codec } from "effect-diagram/types/${key}/mermaid"\n`)
+  return name
+}
 
 await emit(
   {
@@ -477,13 +501,17 @@ await emit(
     entries: [
       entry(
         "play",
-        `import { hydrate } from "../src/islands/Play.ts"\nimport { each } from "../src/islands/each.ts"\neach("Play", hydrate)\n`
+        `import { asked, onFirstUse } from "../src/islands/load.ts"\nconst loaders = {\n  read: () => import("../src/islands/PlayRead.ts"),\n  types: {\n${
+          keys.map((k) => `    ${JSON.stringify(k)}: () => import("./${playType(k)}.ts")`).join(",\n")
+        }\n  }\n}\nonFirstUse("Play", asked(${
+          JSON.stringify(Play.searchKeys)
+        }), () => import("../src/islands/Play.ts").then((m) => ({ start: m.start(loaders) })))\n`
       )
     ],
     mdText: playMd(formats)
   },
   HtmlServer.renderToHtml(PlayPage(site), {}, once),
-  [{ key: "play", rendered: await run(Play.render("play")) }],
+  [{ key: "play", rendered: await run(Play.render("play", playProps())), deferred: true }],
   Character.playFacts
 )
 
@@ -503,7 +531,7 @@ write(
 
 // The browser's files ------------------------------------------------------------------------------------------------
 
-for (const [name, body] of entryFiles) writeFileSync(join(gen, `${name}.ts`), body)
+for (const [name, { body }] of entryFiles) writeFileSync(join(gen, `${name}.ts`), body)
 const browser = {
   outdir: join(dist, "assets"),
   target: "browser" as const,
@@ -511,13 +539,21 @@ const browser = {
   minify: true,
   conditions: ["@effect-diagram/source", "production"]
 }
-const bundled = await Bun.build({
-  ...browser,
-  entrypoints: [...entryFiles.keys()].map((name) => join(gen, `${name}.ts`)),
-  splitting: true,
-  naming: { entry: "[name].js", chunk: "chunk-[hash].js" }
-})
-if (!bundled.success) throw new AggregateError(bundled.logs, "the browser bundle failed")
+// Each group on its own, with its chunks split among its entries: the boards' pages share theirs, and an island that
+// starts on first use (the gallery, the room, the playground with its readers) splits only its own. Built together,
+// the islands' chunks (the playground's 33 readers above all) cut the boards' shared code into more and smaller
+// chunks, about 5 KB more on each board's page. The price is a copy of Effect for each group.
+const groups = new Map<string, Array<string>>()
+for (const [name, { group }] of entryFiles) groups.set(group, [...(groups.get(group) ?? []), name])
+const bundles = await Promise.all([...groups.values()].map((names) =>
+  Bun.build({
+    ...browser,
+    entrypoints: names.map((name) => join(gen, `${name}.ts`)),
+    splitting: true,
+    naming: { entry: "[name].js", chunk: "chunk-[hash].js" }
+  })
+))
+for (const b of bundles) if (!b.success) throw new AggregateError(b.logs, "the browser bundle failed")
 // The character's chunk: one file of its own, which the inline loader imports after idle and no page loads
 // statically. It is bundled apart from the pages' scripts so that it leaves their chunks as they were: built with
 // them, it split the chunks the islands share and added about 4 KB to each island page's first load (r10 §10's rule
@@ -566,7 +602,7 @@ write("pages.json", `${JSON.stringify({ commit: site.commit, pages, chunks }, nu
 const total = Object.values(pages).reduce((sum, p) => sum + p.bytes, 0)
 console.log(
   `docs: ${routes.length} pages (${built.length} examples, ${typeDocs.length} types, ${guides.length} guide), ` +
-    `${bundled.outputs.length + character.outputs.length} scripts, ${
+    `${bundles.reduce((n, b) => n + b.outputs.length, character.outputs.length)} scripts, ${
       Math.round(total / routes.length)
     } B gzip a page on average, ${casts} casts, ` +
     `in ${((performance.now() - started) / 1000).toFixed(1)} s`

@@ -2,10 +2,10 @@
  * A type page's room: a slider sets the width of a box, and the type's one-liner inside it re-forms as the box
  * narrows past each form's edge. The forms are drawn at build time and shipped as SVG under container queries
  * (`Responsive`, views.ts's `room`), so the page carries no drawing code: the island is the slider alone, and it
- * sizes the box it sits beside with a style rule of its own (`#room-box`).
+ * sizes the box it sits beside with a style rule of its own (`#room-box`). It starts when a reader first touches the
+ * slider (islands/load.ts); a width slid to before it was live is kept, and the box takes it once it is.
  */
 import * as Effect from "effect/Effect"
-import * as Layer from "effect/Layer"
 import * as Schema from "effect/Schema"
 import { UiSchema } from "effect/ui"
 import type { Renderer } from "effect/ui"
@@ -40,6 +40,14 @@ export const Room = Html.component({
 export const render = (key: string, props: Props) =>
   HtmlServer.renderToHtml(Room, props, { budget: 0, key, includeProps: true, static: true })
 
-export const hydrate = (container: Element, state: Renderer.State): void => {
-  Layer.launch(HtmlHydrate.hydrate(Room, HtmlHydrate.decodeProps(Room, state), container, state)).pipe(Effect.runFork)
+/** Hydrates the room from its server state, calling `live` once it has adopted the page. */
+export const start = (place: HTMLElement, state: unknown, live: () => void): void => {
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- the server wrote it with serializeState
+  const s = state as Renderer.State
+  Effect.gen(function*() {
+    const root = yield* HtmlHydrate.hydrateEffect(Room, HtmlHydrate.decodeProps(Room, s), place, s)
+    yield* root.adopted
+    live()
+    return yield* Effect.never
+  }).pipe(Effect.scoped, Effect.runFork)
 }

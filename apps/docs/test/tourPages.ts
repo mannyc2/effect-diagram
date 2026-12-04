@@ -22,6 +22,7 @@ import type { Example } from "../src/Example.ts"
 import { appDir, examplesOf, read } from "../src/files.ts"
 import * as Gallery from "../src/islands/Gallery.ts"
 import * as Play from "../src/islands/Play.ts"
+import { playProps } from "../src/playStart.ts"
 import { typePage } from "../src/typePage.ts"
 import { isKey, type Key, names } from "../src/types.ts"
 import { DocumentPage, GalleryPage, PlayPage, SheetPage, type Site } from "../src/views.ts"
@@ -70,7 +71,7 @@ const page = async (key: string, all: ReadonlyArray<Example>): Promise<TourPage>
   }
   if (key === "play") {
     const frame = await Effect.runPromise(HtmlServer.renderToHtml(PlayPage(site), {}, once))
-    const play = await Effect.runPromise(Play.render("play"))
+    const play = await Effect.runPromise(Play.render("play", playProps()))
     return { facts: Character.playFacts, html: splice(frame.html, { play: play.html }) }
   }
   if (key === "g-plain") {

@@ -25,7 +25,8 @@ const member = (p: { readonly name: string; readonly range: string }): string =>
 const notes = value.types.flatMap((t) =>
   t.name === "Link" ? (t.disjointWith ?? []).map((d) => ({ for: t.name, text: `disjoint with ${d}` })) : []
 )
-const quote = (s: string): string => JSON.stringify(s)
+// A YAML double-quoted scalar: a member holds `|` and `:`.
+const quote = (s: string): string => `"${s.replace(/[\\"]/g, (c) => `\\${c}`)}"`
 
 export default Example.make({
   id: "class-activitystreams",

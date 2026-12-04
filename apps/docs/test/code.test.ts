@@ -32,6 +32,7 @@ import * as roundtrip from "../examples/code/format-mermaid-roundtrip.ts"
 import * as genui from "../examples/code/genui-answers.ts"
 import * as paste from "../examples/code/genui-paste-text.ts"
 import * as cards from "../examples/code/layout-page-cards.ts"
+import * as zoomLarge from "../examples/code/layout-zoom-large.ts"
 import * as govuk from "../examples/code/look-govuk-colours.ts"
 import * as lightDark from "../examples/code/look-light-dark-system.ts"
 import * as uswds from "../examples/code/look-uswds-tokens.ts"
@@ -82,10 +83,15 @@ const checks: Readonly<Record<string, () => void | Promise<void>>> = {
     // Every key is said: the arrows pin the parts they reach, Enter holds, Escape lets go.
     const said = await Effect.runPromise(keyboardBoard.session)
     expect(said.map(([key]) => key)).toEqual([...keyboardBoard.keys])
-    expect(said[1]?.[1]).toBe("2. Determine if you are eligible, pinned.")
-    expect(said[2]?.[1]).toMatch(/^Holding 2\. Determine if you are eligible\./)
-    expect(said[3]?.[1]).toBe("2. Determine if you are eligible, pinned.")
+    // At 390 px the walk goes from step 1 to its "no" answer, which Enter picks up and Escape puts back.
+    expect(said[1]?.[1]).toBe("No need to apply, pinned.")
+    expect(said[2]?.[1]).toMatch(/^Holding No need to apply\./)
+    expect(said[3]?.[1]).toBe("No need to apply, pinned.")
     for (const [key, words] of said) expect(words, key).not.toBe("")
+    // + zooms in a quarter about the middle and 0 resets; the live region says nothing new for either.
+    expect(said[6]?.[2]).toMatch(/^1\.25 /)
+    expect(said[6]?.[1]).toBe(said[5]?.[1])
+    expect(said[7]?.[2]).toBe("1 0 0")
   },
   "perf-large-sequence": () => {
     // All 300 messages drawn, narrow and wide, and no word shrinks: the drawing grows down instead.
@@ -96,6 +102,15 @@ const checks: Readonly<Record<string, () => void | Promise<void>>> = {
       expect(d.height, `${width}`).toBeGreaterThan(width)
       expect(d.problems.filter((p) => p.severity !== "info"), `${width}`).toEqual([])
     }
+  },
+  "layout-zoom-large": async () => {
+    // + twice is 1.25 squared; the wheel zooms on about the pointer; 0 resets. No zoom and no pin lays out again.
+    const steps = await Effect.runPromise(zoomLarge.session)
+    const scale = (s: zoomLarge.Step | undefined) => Number(s?.zoom.split(" ")[0])
+    expect(steps.map(scale)).toEqual([1, 1.25, 1.56, expect.any(Number), expect.any(Number), 1])
+    expect(scale(steps[3])).toBeGreaterThan(scale(steps[2]))
+    expect(steps[4]?.said).toMatch(/, pinned\.$/)
+    for (const s of steps) expect(s.draws, s.did).toBe(0)
   },
   "look-govuk-colours": () => {
     // Every promised pair passes; both models draw in the look; the sheet paints with GOV.UK's black and blue.

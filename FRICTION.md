@@ -3565,9 +3565,10 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   50692449 (a box with compartments wraps its name at its rows, 0), 34479dca (the stacked form stacks groups, +19);
   8a, df7e559c (swimlane's lanes as wide as their rows, the narrow form, lanes widened for a line)
 - Measurement: step 7 1,639 code lines and type swimlane 222 (its row 150 plus 25%: 187), by `bun bench/gates/lines.ts
-  --step 7` at 62ed60dd, against 1,556 and 161 at 068eca16 by the same command (a worktree at that commit); each
-  commit's share by loc.py's method over packages/effect-diagram/src at the commit and its parent. Rounded up to 10:
-  step 7 1,640; swimlane's row 180 (225 with its 25%)
+  --step 7` at 62ed60dd and again at 4a564ccd (rewrite eaa52ad3 merged, the kit's engines changed), against 1,556 and
+  161 at 068eca16 by the same command (a worktree at that commit); each commit's share by loc.py's method over
+  packages/effect-diagram/src at the commit and its parent. Rounded up to 10: step 7 1,640; swimlane's row 180 (225
+  with its 25%)
 - Cause: the lead's items 1 and 8 (the stacked form, last, for every graph kit type, where boxes side by side
   scroll; four swimlane lanes of real words within 390 px and no line outside the lanes), and two the held rows
   found: a class name broken inside a word with room to spare (`OrderedCollectionP-` over `age`), and flows or
@@ -3578,34 +3579,83 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
 - Win it back: swimlane's compaction and its lane growth are two passes over the routed scene that a laned engine
   doing both inside the layout would not need.
 
-## 2026-12-04: bytes, the graph kit's types, ./Layout, ., and the pages that hold them (about +4.3 KB each)
+## 2026-12-04: the graph kit's engines, layered, grid and manual -> layered and manual, grid offered by the host
+
+- Step and commit: 7, 12167b1d (`Kit.engines`); 8a, 4a564ccd (the six kit types' module docs say their engines)
+- The engines a graph kit type ships (agentflow, class, er, requirement, state and use case alike:
+  `ClassDiagram.engines` and its drawable's): before `["layered", "grid", "manual"]`, after `["layered", "manual"]`.
+  The types that run grid keep listing it themselves: architecture (grid, layered, stress, manual), block and c4
+  (manual, layered, grid), swimlane (layered, grid, manual, each with lanes) and flowchart (layered, stress, grid,
+  tree, manual, rail, as plan/API.md declares).
+- Declaration diff: none in the declared types (`engines: ReadonlyArray<Layout.Engine>` either way; the API report is
+  unchanged). The value, in internal/graph.ts:
+  ```diff
+  -/** A graph's engines: layered first (the default), then grid and manual. */
+  -export const engines: ReadonlyArray<Layout.Engine> = [Compose.layered, Compose.grid, Compose.manual]
+  +/**
+  + * A graph's engines: layered first (the default), then manual. Grid is the host's to offer by name
+  + * (`Layout.provide([Layout.grid])`) for a model that names it, so a class diagram never loads it; the types that run
+  + * it (architecture, block, c4, swimlane, flowchart) list it themselves.
+  + */
+  +export const engines: ReadonlyArray<Layout.Engine> = [Compose.layered, Compose.manual]
+  ```
+- Behaviour: a model of a kit type that names `engine: "grid"` (or a `Group` rule that names it) is drawn by grid
+  when the host offers it, `Diagram.draw(ClassDiagram)(model).pipe(Effect.provide(Layout.provide([Layout.grid])))`,
+  as Layout.Engines declares ("each type brings the engines it uses"; "engines a host offers by name, for models and
+  files that name one the type does not ship"). Without the offer the name is said as `unknown-engine` (a warning at
+  /layout/engine, its fix naming layered) and layered draws, the scene otherwise the one the model naming no engine
+  gets. test/KitEngines.test.ts holds both for each of the six on its guide example, the offered drawing equal to the
+  one a drawable that ships grid makes. No docs example, corpus input or test named grid for these types.
+- Precedent: Mermaid 11 ships ELK as a package the host registers (`mermaid.registerLayoutLoaders(elkLayouts)`); a
+  diagram that names `layout: elk` without it is drawn with dagre and a logged warning. Effect's optional services
+  (a `Context.Reference` with a default, which Layout.Engines is).
+- Bytes, gzip, `bun bench/gates/bytes.ts`: before at 62ed60dd (these types' sources as at bc7f2517, the merge just
+  before the change; only gitgraph and treemap changed between them), after at 4a564ccd:
+  - agentflow 42,068 -> 36,818, draw 38,041 -> 32,829, mermaid 54,326 -> 49,070
+  - class 42,036 -> 36,793, draw 38,030 -> 32,812, mermaid 54,586 -> 49,335
+  - er 41,998 -> 36,747, draw 37,959 -> 32,738, mermaid 54,150 -> 48,903
+  - requirement 41,678 -> 36,460, draw 38,041 -> 32,825, mermaid 53,389 -> 48,136
+  - state 41,865 -> 36,616, draw 37,936 -> 32,698, mermaid 54,637 -> 49,424
+  - use case 42,280 -> 37,034, draw 38,483 -> 33,241, mermaid 54,678 -> 49,426
+
+  About 5.2 KB from each: the whole grid engine (its placement and router, and the gap router 6d097709 added), not only
+  the follow-up's 1.7 KB. Each is under its row from before the follow-up and under its own measurement at 068eca16
+  (class 37,755), so the follow-up's raises of these 18 rows are withdrawn (the entry below). Unchanged: `.` and
+  `./Layout` (they export `Layout.grid`), the types that run grid, the board, flowchart and toy pages, and the docs
+  pages (within a few bytes: /t/class 228,127 -> 228,138).
+- Lines: none (internal/graph.ts keeps its count; the types' docs are comments).
+- Win it back: nothing to win back; this entry is a fall.
+
+## 2026-12-04: bytes, the types that run grid, ./Layout, ., and the pages that hold them (about +4.3 KB each)
 
 - Step and commit: 4, 89891232, 6738e29c, 6d097709; 7, a76dd7e7, 9a7535bf, 34479dca; 8a, df7e559c; 8b, f9157903
-- Measurement: `bun bench/gates/bytes.ts` at 62ed60dd, against 068eca16 by the same command in a worktree at that
-  commit, every row there passing; the commits between measured the same way. New rows, the measurement rounded up to
-  100 B (was, measured at 068eca16 -> now):
-  - `.` 116,800 (116,746 -> 121,887): 121,900; `./Layout` 26,600 (26,570 -> 30,045): 30,100
+- Measurement: `bun bench/gates/bytes.ts` at 4a564ccd (rewrite eaa52ad3 merged, the kit's engines as the entry above
+  leaves them), against 068eca16 by the same command in a worktree at that commit, every row there passing; the
+  commits between measured the same way. New rows, the measurement rounded up to 100 B (row, measured at 068eca16 ->
+  now: new row):
+  - `.` 116,800 (116,746 -> 121,892): 121,900; `./Layout` 26,600 (26,570 -> 30,045): 30,100
   - `./types/flowchart/mermaid` 57,000 (56,980 -> 61,349): 61,400 (`./types/flowchart` and `/draw` stay in their rows)
-  - agentflow 42,100, draw 38,100, mermaid 54,400; architecture 45,500, 41,000, 55,000; block 43,200, 39,100,
-    55,100; c4 43,300, 39,100, 55,400; class 42,100, 38,100, 54,600; er 42,000, 38,000, 54,200; requirement 41,700,
-    38,100, 53,400; state 41,900, 38,000, 54,700; swimlane 44,000, 39,700, 58,400; use case 42,300, 38,500, 54,700
-    (each about 4.3 KB over its measurement at 068eca16: class 37,755 -> 42,036)
-  - pages: board 89,500 (84,889 -> 89,404); flowchart draw only 55,900 (51,448 -> 55,878); flowchart from Mermaid
-    74,400 (69,924 -> 74,394); toy draw only 38,400 (36,049 -> 38,312)
-  - docs pages: /e/png-cli-draw 16,300 (13,652 -> 16,257); /e/format-mermaid-roundtrip 16,000 (13,337 -> 15,966);
-    /e/genui-paste-text 17,000 (14,337 -> 16,946); /e/state-tcp-connection 14,600 (12,092 -> 14,567);
-    /e/usecase-gtfs-realtime 11,200 (9,884 -> 11,160)
-- Cause, by commit (`./types/class` and `./Layout`, gzip): 89891232 +783 and +783 (step 4's items 4 to 7: the clash,
-  the pin against the flow, the rule naming no part, `flowOrder`, the problems withGroups passed on); a76dd7e7 +614
-  (the stacked form); 6738e29c +951 and +1,008 (the manual engine's lines beside the parts they would cross, nested,
-  and their labels: c4's column and notes forms, item 2); 6d097709 +1,701 and +1,684 (the grid engine's route by the
-  gaps round a part, item 3); 9a7535bf +83; 34479dca +151. Swimlane's own df7e559c +680, architecture's f9157903
-  +173; requirement's 8a8224b2 -313 (its own stacked form gone). Every graph kit type carries the grid engine and the
-  composer, so each item lands in each of them and in every page that draws one.
+  - architecture 43,300, draw 39,000, mermaid 52,700 (40,979, 36,457, 50,411 -> 45,477, 40,931, 54,906): 45,500,
+    41,000, 55,000; block 41,700, 37,500, 52,700 (38,875, 34,773, 50,696 -> 43,143, 39,025, 55,022): 43,200, 39,100,
+    55,100; c4 42,100, 37,600, 52,700 (39,009, 34,744, 51,059 -> 43,249, 39,004, 55,352): 43,300, 39,100, 55,400;
+    swimlane 39,600, 35,200, 53,500 (38,963, 34,709, 53,414 -> 43,932, 39,640, 58,385): 44,000, 39,700, 58,400
+  - pages: board 84,900 (84,889 -> 89,400, exactly a hundred, so the next): 89,500; flowchart draw only 53,100
+    (51,448 -> 55,876): 55,900; flowchart from Mermaid 72,000 (69,924 -> 74,399): 74,400; toy draw only 36,800
+    (36,049 -> 38,312): 38,400
+  - docs pages: /e/png-cli-draw 15,100 (13,652 -> 16,257): 16,300; /e/format-mermaid-roundtrip 14,700 (13,337 ->
+    15,966): 16,000; /e/genui-paste-text 15,800 (14,337 -> 16,946): 17,000; /e/state-tcp-connection 13,400 (12,092 ->
+    14,567): 14,600; /e/usecase-gtfs-realtime 10,900 (9,884 -> 11,161): 11,200
+  - Not raised: agentflow, class, er, requirement, state and use case, each under its row (class 36,793 of 38,400)
+    since the grid engine left them (the entry above).
+- Cause, by commit (`./types/architecture` and `./Layout`, gzip): 89891232 +782 and +783 (step 4's items 4 to 7: the
+  clash, the pin against the flow, the rule naming no part, `flowOrder`, the problems withGroups passed on); a76dd7e7
+  +606 and 0 (the stacked form); 6738e29c +956 and +1,008 (the manual engine's lines beside the parts they would cross,
+  nested, and their labels: c4's column and notes forms, item 2); f9157903 +173 (architecture's narrow form);
+  6d097709 +1,693 and +1,684 (the grid engine's route by the gaps round a part, item 3); 9a7535bf +116; 50692449 +9;
+  34479dca +162. Swimlane's own df7e559c +680. Each lands in every type that runs grid and the composer and in every
+  page that draws one; `.` and `./Layout` export every engine.
 - Smaller changes tried: the gap router reuses grid's `routeAll` and the kit's square restyle and draws only the
   lines the square way would run through a part (none of the other examples' routes changed); the composer's detours
-  run for the manual engine only.
-- Win it back, the lead's call: the grid engine is in `Kit.engines`, so every graph kit type ships it though only a
-  type that asks for it (architecture's default, an author's `engine: "grid"`) routes by it; loaded on demand, about
-  1.7 KB of this (and the grid engine's own older share) leaves every other type and page. The composer's detours
-  (about 1 KB) could live with the manual engine the same way.
+  run for the manual engine only; the grid engine left the six kit types that never asked for it (the entry above).
+- Win it back: none planned. The composer's detours (about 1 KB) serve the manual engine alone, but every graph type
+  ships manual, so moving them out of the composer would spare no type.

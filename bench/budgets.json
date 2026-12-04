@@ -530,8 +530,8 @@
    ".": {
     "budget": 121900,
     "kind": "measured",
-    "measured": 121887,
-    "raised": "FRICTION.md, 2026-12-04: bytes, the graph kit's types, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 121,887 by bytes.ts at 62ed60dd, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes ., 116,700 -> 116,800, ./types/flowchart/mermaid, 56,800 -> 57,000, and ./types/swimlane/mermaid, 53,400 -> 53,500 (the lead's merge of lane speed-3 into rewrite aa05223d: lane exports' and lane speed-3's raises, each through its own entry, added together; 116,746 by bytes.ts on the merged tree, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ., 107,300 -> 116,700 (lane exports: the declared describe, scenes, prefixes and network, network on the graph kit by the lead's call, all of which the barrel holds as it re-exports Diagram whole, and layoutHonest's layout fixes; 116,694 by bytes.ts at 6e99d1dc, rounded up to 100 B, against 107,284 at b6c68a2b and rewrite's b8d4defd); earlier FRICTION.md, 2026-12-03: bytes ., 106,900 -> 107,300 (step 12: the board's pin, press plates and view registry; 107,225 by bytes.ts, rounded up to 100 B; 107,284 merged with rewrite 41628b88, whose own is 106,867); earlier FRICTION.md, 2026-12-03: bytes ., 106,800 -> 106,900, the board page, 77,900 -> 78,000, and the kanban page, draw only, 21,500 -> 21,600 (step 10, Diagram.draw's paint yield made conditional, the lead's call: 106,809 by bytes.ts on that commit, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ., 99,300 -> 106,800 (step 10 merged with rewrite d9bdffb0: rewrite's barrel 92,572 with step 10's Board and Drag; 100,120 on the lane alone at e36d67a0, the key walk and `base` included; 106,775 by bytes.ts at 2455f544, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 86,100 -> 99,300 (step 10: the barrel holds Board and Drag, the drag algebra and the session; 99,236 by bytes.ts at 5569d702, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 85,200 -> 86,100 (step 8e: the barrel holds Layout.radial, 86,086 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 85,100 -> 85,200 (step 8e merged with rewrite at 1a159a4e: 85,119 by bytes.ts, rounded up to 100 B; step 8e's overlap check, Svg loop and lines fix on top of steps 8c and 8d); earlier FRICTION.md, 2026-12-02: bytes ., 85,000 -> 85,100 (steps 8c and 8d merged: 85,002 by bytes.ts at d4e73659, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 83,600 -> 85,000 (step 8d: the barrel holds Layout.tree, 84,950 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 82,500 -> 83,600 (step 9 at c42d4e9e: the barrel holds Motion, 83,562 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 73,100 -> 82,500 (step 3 with steps 4 and 6 merged: the barrel holds every module, and ./Scene, ./Data and ./Mermaid rose)",
+    "measured": 121892,
+    "raised": "FRICTION.md, 2026-12-04: bytes, the types that run grid, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 121,892 by bytes.ts at 4a564ccd, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes ., 116,700 -> 116,800, ./types/flowchart/mermaid, 56,800 -> 57,000, and ./types/swimlane/mermaid, 53,400 -> 53,500 (the lead's merge of lane speed-3 into rewrite aa05223d: lane exports' and lane speed-3's raises, each through its own entry, added together; 116,746 by bytes.ts on the merged tree, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ., 107,300 -> 116,700 (lane exports: the declared describe, scenes, prefixes and network, network on the graph kit by the lead's call, all of which the barrel holds as it re-exports Diagram whole, and layoutHonest's layout fixes; 116,694 by bytes.ts at 6e99d1dc, rounded up to 100 B, against 107,284 at b6c68a2b and rewrite's b8d4defd); earlier FRICTION.md, 2026-12-03: bytes ., 106,900 -> 107,300 (step 12: the board's pin, press plates and view registry; 107,225 by bytes.ts, rounded up to 100 B; 107,284 merged with rewrite 41628b88, whose own is 106,867); earlier FRICTION.md, 2026-12-03: bytes ., 106,800 -> 106,900, the board page, 77,900 -> 78,000, and the kanban page, draw only, 21,500 -> 21,600 (step 10, Diagram.draw's paint yield made conditional, the lead's call: 106,809 by bytes.ts on that commit, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ., 99,300 -> 106,800 (step 10 merged with rewrite d9bdffb0: rewrite's barrel 92,572 with step 10's Board and Drag; 100,120 on the lane alone at e36d67a0, the key walk and `base` included; 106,775 by bytes.ts at 2455f544, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 86,100 -> 99,300 (step 10: the barrel holds Board and Drag, the drag algebra and the session; 99,236 by bytes.ts at 5569d702, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 85,200 -> 86,100 (step 8e: the barrel holds Layout.radial, 86,086 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 85,100 -> 85,200 (step 8e merged with rewrite at 1a159a4e: 85,119 by bytes.ts, rounded up to 100 B; step 8e's overlap check, Svg loop and lines fix on top of steps 8c and 8d); earlier FRICTION.md, 2026-12-02: bytes ., 85,000 -> 85,100 (steps 8c and 8d merged: 85,002 by bytes.ts at d4e73659, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 83,600 -> 85,000 (step 8d: the barrel holds Layout.tree, 84,950 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 82,500 -> 83,600 (step 9 at c42d4e9e: the barrel holds Motion, 83,562 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 73,100 -> 82,500 (step 3 with steps 4 and 6 merged: the barrel holds every module, and ./Scene, ./Data and ./Mermaid rose)",
     "from": "s0-core 64,864, s3-gantt 61,564, s2-sequence 62,104, s4-charts-morph 65,850 (at e4d79771, with Data, Motion and Scale, by bytes.ts; 61,552 at 3b6a9f06), s1-board-drag 66,393 (at 89f5479e)",
     "headroom": 0.1,
     "file": "src/index.ts"
@@ -608,7 +608,7 @@
     "budget": 30100,
     "kind": "measured",
     "measured": 30045,
-    "raised": "FRICTION.md, 2026-12-04: bytes, the graph kit's types, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 30,045 by bytes.ts at 62ed60dd, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ./Layout, 26,500 -> 26,600, ./types/flowchart/mermaid, 56,400 -> 56,600, ./types/swimlane/mermaid, 53,000 -> 53,400, and the board page, 87,500 -> 87,600 (lane exports: layoutHonest's fixes, the grid's pin check and compose's rule across a group; 26,569 by bytes.ts at 6e99d1dc, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ./Layout, 23,400 -> 26,500 (step 8b: Layout.grid, the declared grid engine; 26,446 by bytes.ts after merging rewrite 8a208388, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ./Layout, 21,700 -> 23,400 (step 8f: Layout.stress, the declared stress engine; 23,321 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ./Layout, 20,700 -> 21,700 (step 8e: Layout.radial, the declared radial engine; 21,640 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ./Layout, 20,100 -> 20,700 (step 8d: Layout.tree, the declared tree engine; 20,694 by bytes.ts, rounded up to 100 B)",
+    "raised": "FRICTION.md, 2026-12-04: bytes, the types that run grid, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 30,045 by bytes.ts at 4a564ccd, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ./Layout, 26,500 -> 26,600, ./types/flowchart/mermaid, 56,400 -> 56,600, ./types/swimlane/mermaid, 53,000 -> 53,400, and the board page, 87,500 -> 87,600 (lane exports: layoutHonest's fixes, the grid's pin check and compose's rule across a group; 26,569 by bytes.ts at 6e99d1dc, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ./Layout, 23,400 -> 26,500 (step 8b: Layout.grid, the declared grid engine; 26,446 by bytes.ts after merging rewrite 8a208388, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ./Layout, 21,700 -> 23,400 (step 8f: Layout.stress, the declared stress engine; 23,321 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ./Layout, 20,700 -> 21,700 (step 8e: Layout.radial, the declared radial engine; 21,640 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ./Layout, 20,100 -> 20,700 (step 8d: Layout.tree, the declared tree engine; 20,694 by bytes.ts, rounded up to 100 B)",
     "from": "s0-core 18,195, s3-gantt 15,037, s2-sequence 15,038, s4-charts-morph 15,037, s1-board-drag 14,985 (at 89f5479e)",
     "headroom": 0.1,
     "file": "src/Layout.ts"
@@ -725,28 +725,25 @@
    },
    "./types/agentflow": {
     "file": "src/types/agentflow/index.ts",
-    "budget": 42100,
+    "budget": 38500,
     "kind": "estimated",
-    "measured": 42068,
-    "raised": "FRICTION.md, 2026-12-04: bytes, the graph kit's types, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 42,068 by bytes.ts at 62ed60dd, rounded up to 100 B)",
+    "measured": 34998,
     "measuredAt": "step 8a, bun bench/gates/bytes.ts at 968131cc: the lower of the ceiling (60,500) and 34,998 plus 10% is 38,500",
     "basis": "family graphs: the largest spiked index entry among flowchart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/agentflow/draw": {
     "file": "src/types/agentflow/draw.ts",
-    "budget": 38100,
+    "budget": 34400,
     "kind": "estimated",
-    "measured": 38041,
-    "raised": "FRICTION.md, 2026-12-04: bytes, the graph kit's types, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 38,041 by bytes.ts at 62ed60dd, rounded up to 100 B)",
+    "measured": 31229,
     "measuredAt": "step 8a, bun bench/gates/bytes.ts at 968131cc: the lower of the ceiling (48,200) and 31,229 plus 10% is 34,400",
     "basis": "family graphs: the largest spiked /draw entry among flowchart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/agentflow/mermaid": {
     "file": "src/types/agentflow/mermaid.ts",
-    "budget": 54400,
+    "budget": 51900,
     "kind": "estimated",
-    "measured": 54326,
-    "raised": "FRICTION.md, 2026-12-04: bytes, the graph kit's types, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 54,326 by bytes.ts at 62ed60dd, rounded up to 100 B)",
+    "measured": 47160,
     "measuredAt": "step 8a, bun bench/gates/bytes.ts at 968131cc: the lower of the ceiling (52,700) and 47,160 plus 10% is 51,900",
     "basis": "family graphs: the largest spiked /mermaid entry among flowchart, gantt, pie, sequence, xychart, plus 10% (the grid family's row); a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
@@ -762,8 +759,8 @@
     "file": "src/types/architecture/index.ts",
     "budget": 45500,
     "kind": "estimated",
-    "measured": 45476,
-    "raised": "FRICTION.md, 2026-12-04: bytes, the graph kit's types, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 45,476 by bytes.ts at 62ed60dd, rounded up to 100 B)",
+    "measured": 45477,
+    "raised": "FRICTION.md, 2026-12-04: bytes, the types that run grid, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 45,477 by bytes.ts at 4a564ccd, rounded up to 100 B)",
     "measuredAt": "step 8b, bun bench/gates/bytes.ts at e3d7dbe3: the lower of the ceiling (60,500) and 39,343 plus 10% is 43,300",
     "basis": "family grid: the largest spiked index entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
@@ -771,8 +768,8 @@
     "file": "src/types/architecture/draw.ts",
     "budget": 41000,
     "kind": "estimated",
-    "measured": 40930,
-    "raised": "FRICTION.md, 2026-12-04: bytes, the graph kit's types, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 40,930 by bytes.ts at 62ed60dd, rounded up to 100 B)",
+    "measured": 40931,
+    "raised": "FRICTION.md, 2026-12-04: bytes, the types that run grid, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 40,931 by bytes.ts at 4a564ccd, rounded up to 100 B)",
     "measuredAt": "step 8b, bun bench/gates/bytes.ts at e3d7dbe3: the lower of the ceiling (48,200) and 35,429 plus 10% is 39,000",
     "basis": "family grid: the largest spiked /draw entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
@@ -780,8 +777,8 @@
     "file": "src/types/architecture/mermaid.ts",
     "budget": 55000,
     "kind": "estimated",
-    "measured": 54904,
-    "raised": "FRICTION.md, 2026-12-04: bytes, the graph kit's types, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 54,904 by bytes.ts at 62ed60dd, rounded up to 100 B)",
+    "measured": 54906,
+    "raised": "FRICTION.md, 2026-12-04: bytes, the types that run grid, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 54,906 by bytes.ts at 4a564ccd, rounded up to 100 B)",
     "measuredAt": "step 8b, bun bench/gates/bytes.ts at e3d7dbe3: the lower of the ceiling and 48,809 plus 10% (53,700) is the ceiling",
     "basis": "family grid: the largest spiked /mermaid entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
@@ -799,7 +796,7 @@
     "budget": 43200,
     "kind": "estimated",
     "measured": 43143,
-    "raised": "FRICTION.md, 2026-12-04: bytes, the graph kit's types, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 43,143 by bytes.ts at 62ed60dd, rounded up to 100 B)",
+    "raised": "FRICTION.md, 2026-12-04: bytes, the types that run grid, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 43,143 by bytes.ts at 4a564ccd, rounded up to 100 B)",
     "measuredAt": "step 8b, bun bench/gates/bytes.ts at e3d7dbe3: the lower of the ceiling (60,500) and 37,892 plus 10% is 41,700",
     "basis": "family grid: the largest spiked index entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
@@ -807,8 +804,8 @@
     "file": "src/types/block/draw.ts",
     "budget": 39100,
     "kind": "estimated",
-    "measured": 39020,
-    "raised": "FRICTION.md, 2026-12-04: bytes, the graph kit's types, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 39,020 by bytes.ts at 62ed60dd, rounded up to 100 B)",
+    "measured": 39025,
+    "raised": "FRICTION.md, 2026-12-04: bytes, the types that run grid, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 39,025 by bytes.ts at 4a564ccd, rounded up to 100 B)",
     "measuredAt": "step 8b, bun bench/gates/bytes.ts at e3d7dbe3: the lower of the ceiling (48,200) and 34,021 plus 10% is 37,500",
     "basis": "family grid: the largest spiked /draw entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
@@ -816,8 +813,8 @@
     "file": "src/types/block/mermaid.ts",
     "budget": 55100,
     "kind": "estimated",
-    "measured": 55028,
-    "raised": "FRICTION.md, 2026-12-04: bytes, the graph kit's types, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 55,028 by bytes.ts at 62ed60dd, rounded up to 100 B)",
+    "measured": 55022,
+    "raised": "FRICTION.md, 2026-12-04: bytes, the types that run grid, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 55,022 by bytes.ts at 4a564ccd, rounded up to 100 B)",
     "measuredAt": "step 8b, bun bench/gates/bytes.ts at e3d7dbe3: the lower of the ceiling and 49,785 plus 10% (54,800) is the ceiling",
     "basis": "family grid: the largest spiked /mermaid entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
@@ -833,8 +830,8 @@
     "file": "src/types/c4/index.ts",
     "budget": 43300,
     "kind": "estimated",
-    "measured": 43254,
-    "raised": "FRICTION.md, 2026-12-04: bytes, the graph kit's types, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 43,254 by bytes.ts at 62ed60dd, rounded up to 100 B)",
+    "measured": 43249,
+    "raised": "FRICTION.md, 2026-12-04: bytes, the types that run grid, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 43,249 by bytes.ts at 4a564ccd, rounded up to 100 B)",
     "measuredAt": "step 8b, bun bench/gates/bytes.ts at e3d7dbe3: the lower of the ceiling (60,500) and 38,223 plus 10% is 42,100",
     "basis": "family grid: the largest spiked index entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
@@ -842,8 +839,8 @@
     "file": "src/types/c4/draw.ts",
     "budget": 39100,
     "kind": "estimated",
-    "measured": 39002,
-    "raised": "FRICTION.md, 2026-12-04: bytes, the graph kit's types, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 39,002 by bytes.ts at 62ed60dd, rounded up to 100 B)",
+    "measured": 39004,
+    "raised": "FRICTION.md, 2026-12-04: bytes, the types that run grid, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 39,004 by bytes.ts at 4a564ccd, rounded up to 100 B)",
     "measuredAt": "step 8b, bun bench/gates/bytes.ts at e3d7dbe3: the lower of the ceiling (48,200) and 34,181 plus 10% is 37,600",
     "basis": "family grid: the largest spiked /draw entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
@@ -851,8 +848,8 @@
     "file": "src/types/c4/mermaid.ts",
     "budget": 55400,
     "kind": "estimated",
-    "measured": 55354,
-    "raised": "FRICTION.md, 2026-12-04: bytes, the graph kit's types, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 55,354 by bytes.ts at 62ed60dd, rounded up to 100 B)",
+    "measured": 55352,
+    "raised": "FRICTION.md, 2026-12-04: bytes, the types that run grid, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 55,352 by bytes.ts at 4a564ccd, rounded up to 100 B)",
     "measuredAt": "step 8b, bun bench/gates/bytes.ts at e3d7dbe3: the lower of the ceiling and 50,251 plus 10% (55,300) is the ceiling",
     "basis": "family grid: the largest spiked /mermaid entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
@@ -866,28 +863,25 @@
    },
    "./types/class": {
     "file": "src/types/class/index.ts",
-    "budget": 42100,
+    "budget": 38400,
     "kind": "estimated",
-    "measured": 42036,
-    "raised": "FRICTION.md, 2026-12-04: bytes, the graph kit's types, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 42,036 by bytes.ts at 62ed60dd, rounded up to 100 B)",
+    "measured": 34903,
     "measuredAt": "step 8a, bun bench/gates/bytes.ts at 62f1625e: the lower of the ceiling (60,500) and 34,903 plus 10% is 38,400",
     "basis": "family graphs: the largest spiked index entry among flowchart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/class/draw": {
     "file": "src/types/class/draw.ts",
-    "budget": 38100,
+    "budget": 34300,
     "kind": "estimated",
-    "measured": 38030,
-    "raised": "FRICTION.md, 2026-12-04: bytes, the graph kit's types, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 38,030 by bytes.ts at 62ed60dd, rounded up to 100 B)",
+    "measured": 31140,
     "measuredAt": "step 8a, bun bench/gates/bytes.ts at 62f1625e: the lower of the ceiling (48,200) and 31,140 plus 10% is 34,300",
     "basis": "family graphs: the largest spiked /draw entry among flowchart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/class/mermaid": {
     "file": "src/types/class/mermaid.ts",
-    "budget": 54600,
+    "budget": 52100,
     "kind": "estimated",
-    "measured": 54586,
-    "raised": "FRICTION.md, 2026-12-04: bytes, the graph kit's types, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 54,586 by bytes.ts at 62ed60dd, rounded up to 100 B)",
+    "measured": 47280,
     "measuredAt": "step 8a, bun bench/gates/bytes.ts at 62f1625e: the lower of the ceiling (52,700) and 47,280 plus 10% is 52,100",
     "basis": "family graphs: the largest spiked /mermaid entry among flowchart, gantt, pie, sequence, xychart, plus 10% (the grid family's row); a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
@@ -925,28 +919,25 @@
    },
    "./types/er": {
     "file": "src/types/er/index.ts",
-    "budget": 42000,
+    "budget": 38400,
     "kind": "estimated",
-    "measured": 41998,
-    "raised": "FRICTION.md, 2026-12-04: bytes, the graph kit's types, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 41,998 by bytes.ts at 62ed60dd, rounded up to 100 B)",
+    "measured": 34847,
     "measuredAt": "step 8a, bun bench/gates/bytes.ts at f3ae5375: the lower of the ceiling (60,500) and 34,847 plus 10% is 38,400",
     "basis": "family graphs: the largest spiked index entry among flowchart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/er/draw": {
     "file": "src/types/er/draw.ts",
-    "budget": 38000,
+    "budget": 34200,
     "kind": "estimated",
-    "measured": 37959,
-    "raised": "FRICTION.md, 2026-12-04: bytes, the graph kit's types, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 37,959 by bytes.ts at 62ed60dd, rounded up to 100 B)",
+    "measured": 31054,
     "measuredAt": "step 8a, bun bench/gates/bytes.ts at f3ae5375: the lower of the ceiling (48,200) and 31,054 plus 10% is 34,200",
     "basis": "family graphs: the largest spiked /draw entry among flowchart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/er/mermaid": {
     "file": "src/types/er/mermaid.ts",
-    "budget": 54200,
+    "budget": 51700,
     "kind": "estimated",
-    "measured": 54150,
-    "raised": "FRICTION.md, 2026-12-04: bytes, the graph kit's types, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 54,150 by bytes.ts at 62ed60dd, rounded up to 100 B)",
+    "measured": 46910,
     "measuredAt": "step 8a, bun bench/gates/bytes.ts at f3ae5375: the lower of the ceiling (52,700) and 46,910 plus 10% is 51,700",
     "basis": "family graphs: the largest spiked /mermaid entry among flowchart, gantt, pie, sequence, xychart, plus 10% (the grid family's row); a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
@@ -1017,7 +1008,7 @@
     "measured": 61349,
     "measuredAt": "step 7, bun bench/gates/bytes.ts at 6bcf993b: 48,059, under the ceiling; raised at step 8b (see raised)",
     "basis": "family graphs: the largest spiked /mermaid entry among flowchart, gantt, pie, sequence, xychart, plus 10% (the grid family's row); a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%",
-    "raised": "FRICTION.md, 2026-12-04: bytes, the graph kit's types, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 61,349 by bytes.ts at 62ed60dd, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes ., 116,700 -> 116,800, ./types/flowchart/mermaid, 56,800 -> 57,000, and ./types/swimlane/mermaid, 53,400 -> 53,500 (the lead's merge of lane speed-3 into rewrite aa05223d: lane exports' and lane speed-3's raises, each through its own entry, added together; 56,980 by bytes.ts on the merged tree, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ./types/flowchart/mermaid, 56,400 -> 56,800, and lines, step 7 Flowchart, 1,540 -> 1,550 (lane speed-3, steps 4 and 7: the forms' needs, the kit's bound from the ranks and the measured parts kept for the attempt's draw; 56,783 by bytes.ts at 6fa8ece0..f5151d37, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ./types/flowchart/mermaid, 56,300 -> 56,400 (step 10 merged with rewrite d9bdffb0: 56,219 on rewrite alone; step 10's Diagram.ts, Part.ts and internal/graph.ts; 56,328 by bytes.ts at 2455f544, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ./types/flowchart/mermaid, 56,200 -> 56,300, and ./types/timeline/model, 2,500 -> 2,600 (lane follow-ups, steps 3 and 7: optionalKey overrides, the arbitrary's style bounds and the kit's own lookups; 56,209 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ., 92,000 -> 92,200, ./types/flowchart/mermaid, 56,000 -> 56,200, ./types/journey/model, 2,500 -> 2,600, and ./types/swimlane/mermaid, 52,700 -> 52,800 (lane follow-ups, step 3: Look's ranges; 56,185 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ./types/flowchart/mermaid, 52,700 -> 56,000 (step 7's piece in step 8b: flowchart's engines hold stress, grid, tree, manual and rail after layered, as plan/API.md declares; 55,935 by bytes.ts after merging rewrite 8a208388, rounded up to 100 B)"
+    "raised": "FRICTION.md, 2026-12-04: bytes, the types that run grid, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 61,349 by bytes.ts at 4a564ccd, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes ., 116,700 -> 116,800, ./types/flowchart/mermaid, 56,800 -> 57,000, and ./types/swimlane/mermaid, 53,400 -> 53,500 (the lead's merge of lane speed-3 into rewrite aa05223d: lane exports' and lane speed-3's raises, each through its own entry, added together; 56,980 by bytes.ts on the merged tree, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ./types/flowchart/mermaid, 56,400 -> 56,800, and lines, step 7 Flowchart, 1,540 -> 1,550 (lane speed-3, steps 4 and 7: the forms' needs, the kit's bound from the ranks and the measured parts kept for the attempt's draw; 56,783 by bytes.ts at 6fa8ece0..f5151d37, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ./types/flowchart/mermaid, 56,300 -> 56,400 (step 10 merged with rewrite d9bdffb0: 56,219 on rewrite alone; step 10's Diagram.ts, Part.ts and internal/graph.ts; 56,328 by bytes.ts at 2455f544, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ./types/flowchart/mermaid, 56,200 -> 56,300, and ./types/timeline/model, 2,500 -> 2,600 (lane follow-ups, steps 3 and 7: optionalKey overrides, the arbitrary's style bounds and the kit's own lookups; 56,209 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ., 92,000 -> 92,200, ./types/flowchart/mermaid, 56,000 -> 56,200, ./types/journey/model, 2,500 -> 2,600, and ./types/swimlane/mermaid, 52,700 -> 52,800 (lane follow-ups, step 3: Look's ranges; 56,185 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ./types/flowchart/mermaid, 52,700 -> 56,000 (step 7's piece in step 8b: flowchart's engines hold stress, grid, tree, manual and rail after layered, as plan/API.md declares; 55,935 by bytes.ts after merging rewrite 8a208388, rounded up to 100 B)"
    },
    "./types/flowchart/model": {
     "file": "src/types/flowchart/model.ts",
@@ -1411,28 +1402,25 @@
    },
    "./types/requirement": {
     "file": "src/types/requirement/index.ts",
-    "budget": 41700,
+    "budget": 38100,
     "kind": "estimated",
-    "measured": 41678,
-    "raised": "FRICTION.md, 2026-12-04: bytes, the graph kit's types, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 41,678 by bytes.ts at 62ed60dd, rounded up to 100 B)",
+    "measured": 34580,
     "measuredAt": "step 8a, bun bench/gates/bytes.ts at 95b17609: the lower of the ceiling (60,500) and 34,580 plus 10% is 38,100",
     "basis": "family graphs: the largest spiked index entry among flowchart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/requirement/draw": {
     "file": "src/types/requirement/draw.ts",
-    "budget": 38100,
+    "budget": 34300,
     "kind": "estimated",
-    "measured": 38041,
-    "raised": "FRICTION.md, 2026-12-04: bytes, the graph kit's types, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 38,041 by bytes.ts at 62ed60dd, rounded up to 100 B)",
+    "measured": 31164,
     "measuredAt": "step 8a, bun bench/gates/bytes.ts at 95b17609: the lower of the ceiling (48,200) and 31,164 plus 10% is 34,300",
     "basis": "family graphs: the largest spiked /draw entry among flowchart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/requirement/mermaid": {
     "file": "src/types/requirement/mermaid.ts",
-    "budget": 53400,
+    "budget": 50800,
     "kind": "estimated",
-    "measured": 53389,
-    "raised": "FRICTION.md, 2026-12-04: bytes, the graph kit's types, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 53,389 by bytes.ts at 62ed60dd, rounded up to 100 B)",
+    "measured": 46112,
     "measuredAt": "step 8a, bun bench/gates/bytes.ts at 95b17609: the lower of the ceiling (52,700) and 46,112 plus 10% is 50,800",
     "basis": "family graphs: the largest spiked /mermaid entry among flowchart, gantt, pie, sequence, xychart, plus 10% (the grid family's row); a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
@@ -1515,28 +1503,25 @@
    },
    "./types/state": {
     "file": "src/types/state/index.ts",
-    "budget": 41900,
+    "budget": 38300,
     "kind": "estimated",
-    "measured": 41865,
-    "raised": "FRICTION.md, 2026-12-04: bytes, the graph kit's types, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 41,865 by bytes.ts at 62ed60dd, rounded up to 100 B)",
+    "measured": 34750,
     "measuredAt": "step 8a, bun bench/gates/bytes.ts at 0458aa0b: the lower of the ceiling (38,300) and 34,750 plus 10% is the ceiling",
     "basis": "family graphs: the largest spiked index entry among flowchart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/state/draw": {
     "file": "src/types/state/draw.ts",
-    "budget": 38000,
+    "budget": 34200,
     "kind": "estimated",
-    "measured": 37936,
-    "raised": "FRICTION.md, 2026-12-04: bytes, the graph kit's types, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 37,936 by bytes.ts at 62ed60dd, rounded up to 100 B)",
+    "measured": 31049,
     "measuredAt": "step 8a, bun bench/gates/bytes.ts at 0458aa0b: the lower of the ceiling (34,200) and 31,049 plus 10% is the ceiling",
     "basis": "family graphs: the largest spiked /draw entry among flowchart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/state/mermaid": {
     "file": "src/types/state/mermaid.ts",
-    "budget": 54700,
+    "budget": 52100,
     "kind": "estimated",
-    "measured": 54637,
-    "raised": "FRICTION.md, 2026-12-04: bytes, the graph kit's types, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 54,637 by bytes.ts at 62ed60dd, rounded up to 100 B)",
+    "measured": 47442,
     "measuredAt": "step 8a, bun bench/gates/bytes.ts at 0458aa0b: the lower of the ceiling (52,100) and 47,442 plus 10% is the ceiling",
     "basis": "family graphs: the largest spiked /mermaid entry among flowchart, gantt, pie, sequence, xychart, plus 10% (the grid family's row); a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
@@ -1552,8 +1537,8 @@
     "file": "src/types/swimlane/index.ts",
     "budget": 44000,
     "kind": "estimated",
-    "measured": 43936,
-    "raised": "FRICTION.md, 2026-12-04: bytes, the graph kit's types, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 43,936 by bytes.ts at 62ed60dd, rounded up to 100 B)",
+    "measured": 43932,
+    "raised": "FRICTION.md, 2026-12-04: bytes, the types that run grid, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 43,932 by bytes.ts at 4a564ccd, rounded up to 100 B)",
     "measuredAt": "step 8a, bun bench/gates/bytes.ts at 373cf8ae: the lower of the ceiling (60,500) and 35,962 plus 10% is 39,600",
     "basis": "family graphs: the largest spiked index entry among flowchart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
@@ -1561,8 +1546,8 @@
     "file": "src/types/swimlane/draw.ts",
     "budget": 39700,
     "kind": "estimated",
-    "measured": 39643,
-    "raised": "FRICTION.md, 2026-12-04: bytes, the graph kit's types, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 39,643 by bytes.ts at 62ed60dd, rounded up to 100 B)",
+    "measured": 39640,
+    "raised": "FRICTION.md, 2026-12-04: bytes, the types that run grid, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 39,640 by bytes.ts at 4a564ccd, rounded up to 100 B)",
     "measuredAt": "step 8a, bun bench/gates/bytes.ts at 373cf8ae: the lower of the ceiling (48,200) and 31,999 plus 10% is 35,200",
     "basis": "family graphs: the largest spiked /draw entry among flowchart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
@@ -1570,10 +1555,10 @@
     "file": "src/types/swimlane/mermaid.ts",
     "budget": 58400,
     "kind": "estimated",
-    "measured": 58387,
+    "measured": 58385,
     "measuredAt": "step 8a, bun bench/gates/bytes.ts at 373cf8ae: the lower of the ceiling (52,700) and 50,321 plus 10% is the ceiling",
     "basis": "family graphs: the largest spiked /mermaid entry among flowchart, gantt, pie, sequence, xychart, plus 10% (the grid family's row); a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%",
-    "raised": "FRICTION.md, 2026-12-04: bytes, the graph kit's types, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 58,387 by bytes.ts at 62ed60dd, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes ., 116,700 -> 116,800, ./types/flowchart/mermaid, 56,800 -> 57,000, and ./types/swimlane/mermaid, 53,400 -> 53,500 (the lead's merge of lane speed-3 into rewrite aa05223d: lane exports' and lane speed-3's raises, each through its own entry, added together; 53,414 by bytes.ts on the merged tree, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ./Layout, 26,500 -> 26,600, ./types/flowchart/mermaid, 56,400 -> 56,600, ./types/swimlane/mermaid, 53,000 -> 53,400, and the board page, 87,500 -> 87,600 (lane exports: layoutHonest's fixes in the grid, the graph kit, compose and swimlane's lanes; 53,314 by bytes.ts at 6e99d1dc, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ./types/swimlane/mermaid, 52,800 -> 53,000 (step 10 merged with rewrite d9bdffb0: 52,785 on rewrite alone; step 10's Diagram.ts, Part.ts and internal/graph.ts; 52,904 by bytes.ts at 2455f544, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ., 92,000 -> 92,200, ./types/flowchart/mermaid, 56,000 -> 56,200, ./types/journey/model, 2,500 -> 2,600, and ./types/swimlane/mermaid, 52,700 -> 52,800 (lane follow-ups, step 3: Look's ranges; 52,725 by bytes.ts, rounded up to 100 B)"
+    "raised": "FRICTION.md, 2026-12-04: bytes, the types that run grid, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 58,385 by bytes.ts at 4a564ccd, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes ., 116,700 -> 116,800, ./types/flowchart/mermaid, 56,800 -> 57,000, and ./types/swimlane/mermaid, 53,400 -> 53,500 (the lead's merge of lane speed-3 into rewrite aa05223d: lane exports' and lane speed-3's raises, each through its own entry, added together; 53,414 by bytes.ts on the merged tree, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ./Layout, 26,500 -> 26,600, ./types/flowchart/mermaid, 56,400 -> 56,600, ./types/swimlane/mermaid, 53,000 -> 53,400, and the board page, 87,500 -> 87,600 (lane exports: layoutHonest's fixes in the grid, the graph kit, compose and swimlane's lanes; 53,314 by bytes.ts at 6e99d1dc, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ./types/swimlane/mermaid, 52,800 -> 53,000 (step 10 merged with rewrite d9bdffb0: 52,785 on rewrite alone; step 10's Diagram.ts, Part.ts and internal/graph.ts; 52,904 by bytes.ts at 2455f544, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ., 92,000 -> 92,200, ./types/flowchart/mermaid, 56,000 -> 56,200, ./types/journey/model, 2,500 -> 2,600, and ./types/swimlane/mermaid, 52,700 -> 52,800 (lane follow-ups, step 3: Look's ranges; 52,725 by bytes.ts, rounded up to 100 B)"
    },
    "./types/swimlane/model": {
     "file": "src/types/swimlane/model.ts",
@@ -1687,28 +1672,25 @@
    },
    "./types/usecase": {
     "file": "src/types/usecase/index.ts",
-    "budget": 42300,
+    "budget": 38800,
     "kind": "estimated",
-    "measured": 42280,
-    "raised": "FRICTION.md, 2026-12-04: bytes, the graph kit's types, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 42,280 by bytes.ts at 62ed60dd, rounded up to 100 B)",
+    "measured": 35202,
     "measuredAt": "step 8a, bun bench/gates/bytes.ts at f661e9de: the lower of the ceiling (60,500) and 35,202 plus 10% is 38,800",
     "basis": "family graphs: the largest spiked index entry among flowchart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/usecase/draw": {
     "file": "src/types/usecase/draw.ts",
-    "budget": 38500,
+    "budget": 34800,
     "kind": "estimated",
-    "measured": 38483,
-    "raised": "FRICTION.md, 2026-12-04: bytes, the graph kit's types, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 38,483 by bytes.ts at 62ed60dd, rounded up to 100 B)",
+    "measured": 31631,
     "measuredAt": "step 8a, bun bench/gates/bytes.ts at f661e9de: the lower of the ceiling (48,200) and 31,631 plus 10% is 34,800",
     "basis": "family graphs: the largest spiked /draw entry among flowchart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
    "./types/usecase/mermaid": {
     "file": "src/types/usecase/mermaid.ts",
-    "budget": 54700,
+    "budget": 52300,
     "kind": "estimated",
-    "measured": 54678,
-    "raised": "FRICTION.md, 2026-12-04: bytes, the graph kit's types, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 54,678 by bytes.ts at 62ed60dd, rounded up to 100 B)",
+    "measured": 47512,
     "measuredAt": "step 8a, bun bench/gates/bytes.ts at f661e9de: the lower of the ceiling (52,700) and 47,512 plus 10% is 52,300",
     "basis": "family graphs: the largest spiked /mermaid entry among flowchart, gantt, pie, sequence, xychart, plus 10% (the grid family's row); a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
    },
@@ -1815,8 +1797,8 @@
    "board page": {
     "budget": 89500,
     "kind": "measured",
-    "measured": 89404,
-    "raised": "FRICTION.md, 2026-12-04: bytes, the graph kit's types, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 89,404 by bytes.ts at 62ed60dd, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ./Layout, 26,500 -> 26,600, ./types/flowchart/mermaid, 56,400 -> 56,600, ./types/swimlane/mermaid, 53,000 -> 53,400, and the board page, 87,500 -> 87,600 (lane exports: layoutHonest's fixes in the grid, the graph kit and compose; 87,581 by bytes.ts at 6e99d1dc, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes board page, 78,000 -> 87,500 (step 12: the page with BoardView hydrating, copy as an image in it; 87,489 by bytes.ts merged with rewrite 41628b88, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ., 106,800 -> 106,900, the board page, 77,900 -> 78,000, and the kanban page, draw only, 21,500 -> 21,600 (step 10, Diagram.draw's paint yield made conditional, the lead's call: 77,930 by bytes.ts on that commit, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes board page, 67,600 -> 77,900 (step 10 merged with rewrite d9bdffb0: the flowchart's drawing grew in rewrite, its page 41,542 -> 50,429 (step 8b's declared engines, the follow-ups' range check), and 68,495 on the lane alone at e36d67a0; 77,893 by bytes.ts at 2455f544, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes board page, 50,900 -> 67,600 (step 10, the lead's call: the page before its view, the flowchart's drawing (the flowchart page alone is 41,542) with the session, the drag algebra and the transitions; 67,595 by bytes.ts at 5569d702, rounded up to 100 B)",
+    "measured": 89400,
+    "raised": "FRICTION.md, 2026-12-04: bytes, the types that run grid, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 89,400 by bytes.ts at 4a564ccd, exactly a hundred, so the next 100 B); earlier FRICTION.md, 2026-12-03: bytes ./Layout, 26,500 -> 26,600, ./types/flowchart/mermaid, 56,400 -> 56,600, ./types/swimlane/mermaid, 53,000 -> 53,400, and the board page, 87,500 -> 87,600 (lane exports: layoutHonest's fixes in the grid, the graph kit and compose; 87,581 by bytes.ts at 6e99d1dc, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes board page, 78,000 -> 87,500 (step 12: the page with BoardView hydrating, copy as an image in it; 87,489 by bytes.ts merged with rewrite 41628b88, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ., 106,800 -> 106,900, the board page, 77,900 -> 78,000, and the kanban page, draw only, 21,500 -> 21,600 (step 10, Diagram.draw's paint yield made conditional, the lead's call: 77,930 by bytes.ts on that commit, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes board page, 67,600 -> 77,900 (step 10 merged with rewrite d9bdffb0: the flowchart's drawing grew in rewrite, its page 41,542 -> 50,429 (step 8b's declared engines, the follow-ups' range check), and 68,495 on the lane alone at e36d67a0; 77,893 by bytes.ts at 2455f544, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes board page, 50,900 -> 67,600 (step 10, the lead's call: the page before its view, the flowchart's drawing (the flowchart page alone is 41,542) with the session, the drag algebra and the transitions; 67,595 by bytes.ts at 5569d702, rounded up to 100 B)",
     "from": "s1 RESULTS section 2 at 89f5479e (46,212 at c779a299): flowchart type, session, drag, view, tables and hydration; 61,126 B before the PURE marks; today's ./ui board 24,283 B holds no type",
     "headroom": 0.1,
     "fixture": "bench/fixtures/board-page.ts"
@@ -1841,8 +1823,8 @@
    "flowchart page, draw only": {
     "budget": 55900,
     "kind": "measured",
-    "measured": 55878,
-    "raised": "FRICTION.md, 2026-12-04: bytes, the graph kit's types, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 55,878 by bytes.ts at 62ed60dd, rounded up to 100 B)",
+    "measured": 55876,
+    "raised": "FRICTION.md, 2026-12-04: bytes, the types that run grid, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 55,876 by bytes.ts at 4a564ccd, rounded up to 100 B)",
     "from": "s0-core 46,173, s3-gantt 41,677, s2-sequence 41,831",
     "headroom": 0.15,
     "fixture": "bench/fixtures/flowchart-draw.ts"
@@ -1850,8 +1832,8 @@
    "flowchart page, from Mermaid": {
     "budget": 74400,
     "kind": "measured",
-    "measured": 74394,
-    "raised": "FRICTION.md, 2026-12-04: bytes, the graph kit's types, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 74,394 by bytes.ts at 62ed60dd, rounded up to 100 B)",
+    "measured": 74399,
+    "raised": "FRICTION.md, 2026-12-04: bytes, the types that run grid, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 74,399 by bytes.ts at 4a564ccd, rounded up to 100 B)",
     "from": "s0-core 62,527, s3-gantt 58,383, s2-sequence 59,020",
     "headroom": 0.15,
     "fixture": "bench/fixtures/flowchart-mermaid.ts"
@@ -1999,7 +1981,7 @@
     "budget": 38400,
     "kind": "measured",
     "measured": 38312,
-    "raised": "FRICTION.md, 2026-12-04: bytes, the graph kit's types, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 38,312 by bytes.ts at 62ed60dd, rounded up to 100 B)",
+    "raised": "FRICTION.md, 2026-12-04: bytes, the types that run grid, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 38,312 by bytes.ts at 4a564ccd, rounded up to 100 B)",
     "from": "step 5, bench/fixtures/toy-draw.ts: the toy's drawable (layered and rail, bundled font tables) through Diagram.drawSync, written by Svg.write; 0 effect/Schema modules, Effect inside adds -11 B. Through Diagram.draw by Effect.runSync with Text.layerBuiltin (U-effect-only): 34,118 B, Effect inside adds 17,652 B, 0 Schema modules",
     "headroom": 0.1,
     "fixture": "bench/fixtures/toy-draw.ts"
@@ -2051,7 +2033,7 @@
    },
    "swimlane": {
     "budget": 180,
-    "raised": "FRICTION.md, 2026-12-04: lines, step 7 Flowchart, 1,560 -> 1,640, and type swimlane, 150 -> 180 (lane ex-graphs-grid's follow-up: step 8a, lanes as wide as their rows, the narrow form, lanes widened for a line; 222 by lines.ts at 62ed60dd, rounded up to 10 so its row plus 25% (225) holds it)",
+    "raised": "FRICTION.md, 2026-12-04: lines, step 7 Flowchart, 1,560 -> 1,640, and type swimlane, 150 -> 180 (lane ex-graphs-grid's follow-up: step 8a, lanes as wide as their rows, the narrow form, lanes widened for a line; 222 by lines.ts at 4a564ccd, rounded up to 10 so its row plus 25% (225) holds it)",
     "kind": "estimated",
     "point": 132,
     "today": 393,
@@ -2307,7 +2289,7 @@
    },
    "7 Flowchart": {
     "budget": 1640,
-    "raised": "FRICTION.md, 2026-12-04: lines, step 7 Flowchart, 1,560 -> 1,640, and type swimlane, 150 -> 180 (lane ex-graphs-grid's follow-up: the stacked form, its groups, Kit.Spec.narrow and a name wrapped at its rows; 1,639 by lines.ts at 62ed60dd, rounded up to 10); earlier FRICTION.md, 2026-12-04: lines, step 7 Flowchart, 1,550 -> 1,560 (the lead's merge of lanes exports and speed-3: 1,556 by lines.ts on the merged tree, rounded up to 10)",
+    "raised": "FRICTION.md, 2026-12-04: lines, step 7 Flowchart, 1,560 -> 1,640, and type swimlane, 150 -> 180 (lane ex-graphs-grid's follow-up: the stacked form, its groups, Kit.Spec.narrow and a name wrapped at its rows; 1,639 by lines.ts at 4a564ccd, rounded up to 10); earlier FRICTION.md, 2026-12-04: lines, step 7 Flowchart, 1,550 -> 1,560 (the lead's merge of lanes exports and speed-3: 1,556 by lines.ts on the merged tree, rounded up to 10)",
     "kind": "measured / coverage (spike built 922 lines at 64% of features); FRICTION.md, 2026-12-03: bytes ./types/flowchart/mermaid, 56,400 -> 56,800, and lines, step 7 Flowchart, 1,540 -> 1,550 (lane speed-3: the forms' needs and the measured parts kept for the attempt's draw, 1,549 code lines by lines.ts, rounded up to 10)"
    },
    "8a Graphs": {
@@ -2959,19 +2941,19 @@
       "/e/png-cli-draw": {
         "budget": 16300,
         "measured": 16257,
-        "raised": "FRICTION.md, 2026-12-04: bytes, the graph kit's types, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 16,257 by bytes.ts at 62ed60dd, rounded up to 100 B)",
+        "raised": "FRICTION.md, 2026-12-04: bytes, the types that run grid, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 16,257 by bytes.ts at 4a564ccd, rounded up to 100 B)",
         "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
       },
       "/e/format-mermaid-roundtrip": {
         "budget": 16000,
         "measured": 15966,
-        "raised": "FRICTION.md, 2026-12-04: bytes, the graph kit's types, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 15,966 by bytes.ts at 62ed60dd, rounded up to 100 B)",
+        "raised": "FRICTION.md, 2026-12-04: bytes, the types that run grid, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 15,966 by bytes.ts at 4a564ccd, rounded up to 100 B)",
         "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
       },
       "/e/genui-paste-text": {
         "budget": 17000,
         "measured": 16946,
-        "raised": "FRICTION.md, 2026-12-04: bytes, the graph kit's types, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 16,946 by bytes.ts at 62ed60dd, rounded up to 100 B)",
+        "raised": "FRICTION.md, 2026-12-04: bytes, the types that run grid, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 16,946 by bytes.ts at 4a564ccd, rounded up to 100 B)",
         "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
       },
       "/e/perf-bytes-per-import": {
@@ -3192,7 +3174,7 @@
       "/e/state-tcp-connection": {
         "budget": 14600,
         "measured": 14567,
-        "raised": "FRICTION.md, 2026-12-04: bytes, the graph kit's types, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 14,567 by bytes.ts at 62ed60dd, rounded up to 100 B)",
+        "raised": "FRICTION.md, 2026-12-04: bytes, the types that run grid, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 14,567 by bytes.ts at 4a564ccd, rounded up to 100 B)",
         "from": "step 13, first measured at dfd7014e (bun bench/gates/bytes.ts --docs-rows)"
       },
       "/e/swimlane-drag-roles": {
@@ -3212,8 +3194,8 @@
       },
       "/e/usecase-gtfs-realtime": {
         "budget": 11200,
-        "measured": 11160,
-        "raised": "FRICTION.md, 2026-12-04: bytes, the graph kit's types, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 11,160 by bytes.ts at 62ed60dd, rounded up to 100 B)",
+        "measured": 11161,
+        "raised": "FRICTION.md, 2026-12-04: bytes, the types that run grid, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 11,161 by bytes.ts at 4a564ccd, rounded up to 100 B)",
         "from": "step 13, first measured at dfd7014e (bun bench/gates/bytes.ts --docs-rows)"
       },
       "/e/agentflow-effective-agents": {

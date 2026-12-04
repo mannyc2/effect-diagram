@@ -2365,14 +2365,18 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   `MediaQueries` from the document's window and ignores ones provided in the context, so a test of a DOM mount cannot
   use `TestAnimationFrames` or `TestMediaQueries` (they reach `TestHost` and `HtmlScene` mounts only).
 - The in-browser trace (r10 §10): headless Chrome 4x CPU-throttled, the plain guide's "Watch that text being drawn"
-  (a build of the drawing part by part, then a point, a trace and a cheer), 708 frames over 12 s at a 16.7 ms median
+  (a build of the drawing part by part, then a point, a trace and a cheer), 709 frames over 12 s at a 16.7 ms median
   frame gap (scratch script: puppeteer-core's tracing, the renderer main thread's script events against its
-  UpdateLayoutTree, Layout, PrePaint, Paint, Layerize and Commit, per interval between animation frames). Script a
-  frame: median 0.68 ms, p95 1.73, most 6.2 (the heaviest: the first frame, as the tour starts and the page scrolls
-  to it, then frames with a minor GC or a long Effect UI scheduler task). Style, layout and paint a
-  frame: median 0.99 ms, p95 1.82, most 2.6. No forced layout (no Layout with a script stack). r10's target is 1 ms
-  and 1 ms: the medians meet it, the p95s are past it. Most of the script is Effect UI's update and render of the
+  UpdateLayoutTree, Layout, PrePaint, Paint, Layerize and Commit, per interval between animation frames). On the
+  character's own bundle (163b2e59), two runs: script a frame median 0.45 and 0.48 ms, p95 1.17 and 1.24, most 3.6
+  and 4.6 (the heaviest: the first frame, as the tour starts and the page scrolls to it, then frames with a minor GC
+  or a long Effect UI scheduler task); style, layout and paint a frame median 0.84 ms, p95 1.44, most 2.1 and 6.3.
+  The flowchart type page's "Build this flowchart step by step", its island running its own Effect beside the
+  character's (834 frames): script median 0.29 ms, p95 1.08, most 3.5; style, layout and paint median 0.82, p95
+  1.43, most 2.1. No forced layout in any (no Layout with a script stack). r10's target is 1 ms and 1 ms: the medians
+  meet it, the p95s are past it by 0.1 to 0.4 ms. Most of the script is Effect UI's update and render of the
   component each frame (the model's time changes every frame); the character's own frame is 0.016 ms unthrottled
-  (the bench above). The first trace read 1.03 ms of script a frame: the view built its stylesheet and the dock's
-  resting character every render, which now happen once. The layout each frame is the overlay's (SVG geometry);
-  the page is not laid out again by the character.
+  (the bench above). Earlier traces of the guide's tour: 1.03 ms of script a frame while the view built its
+  stylesheet and the dock's resting character every render (now once); then 0.68 ms (p95 1.73; style, layout and
+  paint 0.99 and 1.82) while the character shared the pages' chunks, a difference the shared Mac's load may share in.
+  The layout each frame is the overlay's (SVG geometry); the page is not laid out again by the character.

@@ -4,7 +4,9 @@
  *   below in pairs, each cause on a twig off its parent's bone, the twigs turning at each level (Pele's fish).
  * - `list`: an indented outline on the tree engine, the effect first and each cause under the one it explains.
  *
- * A model that names an engine (`layout.engine`) is drawn as the list on that engine.
+ * A model that names an engine (`layout.engine`) is drawn as the list on that engine. In the fish, `Nudge` moves a
+ * cause with its words, its bone bending from where it leaves its parent's, and every other rule is `unhonored`; the
+ * look's rules paint a cause's box, words and bone.
  *
  * @since 1.0.0
  */
@@ -13,9 +15,10 @@ import type * as Fit from "../../Fit.ts"
 import * as Compose from "../../internal/compose.ts"
 import * as Kit from "../../internal/graph.ts"
 import { counted } from "../../internal/keys.ts"
+import { styled } from "../../internal/order.ts"
 import * as Run from "../../internal/run.ts"
 import * as Scenes from "../../internal/scene.ts"
-import { honorsNone } from "../../internal/unhonored.ts"
+import { nudge } from "../../internal/unhonored.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
 import type * as Scene from "../../Scene.ts"
@@ -182,6 +185,19 @@ const fish = (model: Ishikawa, context: Diagram.Context, kids: Kids): Scene.Scen
   const titleFont = { ...m.font, size: t.size, lineHeight: t.line / t.size, weight: t.weight }
   const title = model.title === undefined || model.title === "" ? undefined : measure(model.title, titleFont, 4000)
   const top = margin + (title === undefined ? 0 : title.height + 12)
+  // The author's nudges, a cause and its words moved with its bone's end, the bone bent from where it leaves its
+  // parent's; a category's arrowhead stays on the spine. Then the look's rules: a box and its words, a bone's line.
+  const up = new Map([...kids].flatMap(([p, cs]) => (p === undefined ? [] : cs.map((c) => [c.id, `causes/${p}`]))))
+  const keyed = model.causes.map((c) =>
+    ["causes", c.id, up.has(c.id) ? c : { ...c, category: true }, `causes/${c.id}`] as const
+  )
+  const moved = nudge("ishikawa", context, { marks, points: {} }, {
+    parts: keyed,
+    ends: (k) => (k.id === k.part ? [up.get(k.id.slice(7)) ?? "", k.id] : undefined),
+    fixed: (k) => k.id.endsWith("#head")
+  })
+  const look = styled(context.look, "ishikawa", () => keyed, model.look?.rules, /^#box$/)
+  marks.splice(0, marks.length, ...look.paint(moved.marks))
   const b = Scenes.bounds(marks)
   marks.splice(
     0,
@@ -196,7 +212,8 @@ const fish = (model: Ishikawa, context: Diagram.Context, kids: Kids): Scene.Scen
     title: model.title ?? "",
     description: model.description ?? describe(model),
     marks,
-    layout: honorsNone("ishikawa", context.settings.rules)
+    layout: moved.problems,
+    fit: { ...Scenes.empty(0, 0).fit, problems: look.problems }
   }
 }
 

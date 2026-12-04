@@ -30,7 +30,7 @@ nodes/others Rect 817 56 150 181 r4 fill=muted
 nodes/others#label Text 892 133.5 middle "The other\n96 agencies" widths=62 78.3 font=14/400 leading=20 "Geist ED" fill=text
 nodes/others#value Text 892 170.8 middle "$641" widths=27.4 font=12/500 "Geist ED" fill=text
 nodes/dhs Rect 971 56 145 181 r4 fill=subtle stroke=border strokeWidth=1
-nodes/dhs#label Text 979 74.3 start "Homeland…" widths=66.7 font=12/600 "Geist ED" fill=text
+nodes/dhs#label Text 979 74.3 start "Homeland Se…" widths=84.6 font=12/600 "Geist ED" fill=text
 nodes/dhs#value Text 1108 74.3 end "$616" widths=27.1 font=12/500 "Geist ED" fill=text2
 nodes/va Rect 817 241 163 134 r4 fill=subtle stroke=border strokeWidth=1
 nodes/va#label Text 825 259.3 start "Veterans Affairs" widths=96.9 font=12/600 "Geist ED" fill=text
@@ -92,7 +92,7 @@ nodes/dod-3 Rect 705 224 102 133 r4 fill=tint-1w3a7di
 nodes/dod-3#label Text 756 277.5 middle "Navy, Marine\nCorps" widths=84.2 38.8 font=14/400 leading=20 "Geist ED" fill=text
 nodes/dod-3#value Text 756 314.8 middle "$380" widths=30.8 font=12/500 "Geist ED" fill=text2
 nodes/dhs-rest Rect 977 84 65 90 r4 fill=muted
-nodes/dhs-rest#label Text 1009.5 101.3 middle "Rest of\nHomelan-\nd\nSecurity" widths=41.4 55.5 7.3 47.9 font=12/500 leading=16 "Geist ED" fill=text
+nodes/dhs-rest#label Text 1009.5 101.3 middle "Rest of\nHomel-\nand\nSecurity" widths=41.4 41.6 21.2 47.9 font=12/500 leading=16 "Geist ED" fill=text
 nodes/dhs-rest#value Text 1009.5 165.3 middle "$192" widths=27.4 font=12/500 "Geist ED" fill=text
 nodes/dhs-1 Rect 1046 84 64 90 r4 fill=tint-06j9klz
 nodes/dhs-1#label Text 1078 101.3 middle "Security,\nEnforce-\nment,\nand\nInvestig…" widths=50.5 49.8 32.1 21.2 53.2 font=12/500 leading=16 "Geist ED" fill=text

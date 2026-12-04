@@ -2713,7 +2713,7 @@ No issue for an upstream project came up.
   below). Code lines by bench/lib/loc.ts: Rig 125, Shapes 284, Script 202, Verbs 630, Performer 214, Offers 73,
   Document 79, Stage 40 (r10 §13's modules: 1,647, inside its estimate); the presenter View 718, Dom 191 and main 42
   (951, which r10's table does not list); pages.ts 340, which only the build and the tests run. 2,938 in all, over
-  the brief's 1,500 to 2,400 by the presenter and the build's side. The tests: 868 lines in six files.
+  the brief's 1,500 to 2,400 by the presenter and the build's side. The tests: 892 lines in six files.
 - The tours: 17 in 11 files under apps/docs/tours, the home page (2), the playground (1), the plain guide (3), the
   flowchart and sequence type pages (2 each) and the six character sheets (1 each, 2 for draws-diagram), every step
   kind used. The plain guide's "Add a step to this page" uses `edit`: it adds a flowchart with a check before Draw it
@@ -2841,3 +2841,12 @@ No issue for an upstream project came up.
   stylesheet and the dock's resting character every render (now once); then 0.68 ms (p95 1.73; style, layout and
   paint 0.99 and 1.82) while the character shared the pages' chunks, a difference the shared Mac's load may share in.
   The layout each frame is the overlay's (SVG geometry); the page is not laid out again by the character.
+- rewrite b4f79e19 merged into the lane (ca254d8e; conflicts in NOTES.md, bench/budgets.json, examples.test.ts and
+  build.ts's imports, each the two sides kept). After it, by `bun bench/gates/bytes.ts`: the 127 pages within their
+  rows, the home page the tightest at 166,350 of 174,900 B (95.1%, with rewrite's 42 feature cards and the six
+  character cards), the chunk 123,482 B as before. The tests' form of a type page now draws the example the build
+  draws (its type's first level-1 row in the catalog; it had taken the first file by name, now a feature example),
+  and the tests load only the examples their pages draw: in happy-dom an example that makes a file URL at load
+  (`fileURLToPath(new URL(...))`, drag-choices-sheet's code) gets the DOM's `URL` and fails.
+- Not built here: the catalog's genui-page-edit, which ex-features left for "step 14's patches"; the brief's rows
+  are the six above (character-live-edit stays "Not drawn yet", character-recast out).

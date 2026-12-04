@@ -2614,8 +2614,12 @@ treemap that the docs lane left: 22 drawn, 6 planned. Where the guide and the ca
 
 Findings in the types, each kept in its example (or in a draft of it) and reported:
 
-- Gantt and ishikawa ignore look rules with no problem said (a rule on tasks or causes changes no mark); likely the
-  whole order family. Nothing silent says it should be `unhonored`.
+- Look rules: of this lane's ten types only mindmap, treeView and treemap honour them. Gantt, gitGraph, timeline,
+  journey, eventmodeling and kanban read only the look's metrics (the order kit, internal/order.ts, takes author
+  colours as tints and never reads `look.rules`; sequence shares it, not probed), and ishikawa hands the rules to
+  Kit.draw yet no cause's mark changes. A rule setting fill, colour and stroke to `danger` on each type's items
+  (tasks, commits, periods, tasks, frames, cards, causes) changes no mark at 1440 and raises no problem, where a
+  layout rule a type cannot honour is said `unhonored`.
 - mindmap's two-sided form (1440): a line into a branch on the `before` side above or below its root ends at the
   branch's bottom or top centre and runs behind its siblings (mindmap-owasp-top10's lines to A06 and A07 cross A07's
   and A08's labels; also mindmap-wcag22, mindmap-effect-areas, and the docs lane's mindmap-library-entrypoints).

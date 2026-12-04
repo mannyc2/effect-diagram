@@ -937,46 +937,35 @@ const frame = (p: Prep, at: Placed, c: Canvas): Scene.Scene => {
 }
 
 /**
- * What `needs` measured, which the same attempt's draw takes: Fit hands one attempt's `needs` and draw the same model
- * and settings object, and the context's other members are the pipeline's own.
+ * What a graph needs (`Fit.Form.needs`), from its measured parts before layout: laid out left to right by the
+ * layered engine, with no groups and no rules, at least its ranks' extent or its title, and the margins (the frame
+ * never draws narrower); its smallest text at most its nodes' labels'. Otherwise nothing.
  */
-const laid = /*#__PURE__*/ new WeakMap<object, { key: object; context: Diagram.Context; p: Prep }>()
-const same = (a: Diagram.Context, b: Diagram.Context) =>
-  a.width === b.width && a.look === b.look && a.measure === b.measure && a.engines === b.engines &&
-  a.previous === b.previous
-
-/**
- * What a graph needs (`Fit.Form.needs`) before layout: laid out left to right by the layered engine, with no groups
- * and no rules, at least its ranks' extent or its title, and the margins (the frame never draws narrower); its
- * smallest text at most its nodes' labels'. Otherwise nothing. `key` is the model the spec came from; the attempt's
- * draw takes what this measured.
- */
-export const needs = (spec: Spec, context: Diagram.Context, key: object): Fit.Need => {
-  const p = prepare(spec, context)
-  laid.set(context.settings, { key, context, p })
+export const needs = (p: Prepared): Fit.Need => {
   const { graph: g, margin, title } = p
   if (p.picked.engine !== Compose.layered || g.groups.length + g.rules.length > 0 || p.tb) {
     return { width: 0, smallestText: 0 }
   }
-  const texts = p.nodes.flatMap((n) => (n.s.hidden !== true && n.text.lines.some((l) => l !== "") ? [n.font.size] : []))
+  let smallest = Infinity
+  for (const n of p.nodes) {
+    if (n.s.hidden !== true && n.text.lines.some((l) => l !== "")) smallest = Math.min(smallest, n.font.size)
+  }
   const width = Math.max(Layered.flowExtent(g, p.spacing), title?.width ?? 0) + 2 * margin
-  return { width, smallestText: texts.length === 0 ? 0 : Math.min(...texts) }
+  return { width, smallestText: smallest === Infinity ? 0 : smallest }
 }
 
 /**
  * Draws a graph spec: measure and size, lay out as one resumable run, place, paint, frame. `arrange` sees the
- * measured parts and the engine picked, and may grow nodes and add rules before layout (block's cells). Given the
- * model as `key`, it takes what this attempt's `needs` measured.
+ * measured parts and the engine picked, and may grow nodes and add rules before layout (block's cells). `prepared`:
+ * the spec already measured in this context, as a form's `needs` measured it.
  */
 export const draw = (
   spec: Spec,
   context: Diagram.Context,
   arrange?: (p: Prepared) => Arranged,
-  key?: object
+  prepared?: Prepared
 ): Run.Run<Scene.Scene> => {
-  const hit = key === undefined || arrange !== undefined ? undefined : laid.get(context.settings)
-  if (hit !== undefined) laid.delete(context.settings)
-  const first = hit !== undefined && hit.key === key && same(hit.context, context) ? hit.p : prepare(spec, context)
+  const first = prepared ?? prepare(spec, context)
   const p = arrange === undefined ? first : arranged(first, arrange(first))
   return Run.map(p.picked.engine.run(p.graph, p.spacing), (placed) => {
     const at = place(p, placed)

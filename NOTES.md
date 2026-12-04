@@ -2349,3 +2349,15 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
 - For upstream, the user's to file (not filed): Effect UI, `BrowserHost.mount` takes `AnimationFrames` and
   `MediaQueries` from the document's window and ignores ones provided in the context, so a test of a DOM mount cannot
   use `TestAnimationFrames` or `TestMediaQueries` (they reach `TestHost` and `HtmlScene` mounts only).
+- The in-browser trace (r10 §10): headless Chrome 4x CPU-throttled, the plain guide's "Watch that text being drawn"
+  (a build of the drawing part by part, then a point, a trace and a cheer), 708 frames over 12 s at a 16.7 ms median
+  frame gap (scratch script: puppeteer-core's tracing, the renderer main thread's script events against its
+  UpdateLayoutTree, Layout, PrePaint, Paint, Layerize and Commit, per interval between animation frames). Script a
+  frame: median 0.68 ms, p95 1.73, most 6.2 (the heaviest: the first frame, as the tour starts and the page scrolls
+  to it, then frames with a minor GC or a long Effect UI scheduler task). Style, layout and paint a
+  frame: median 0.99 ms, p95 1.82, most 2.6. No forced layout (no Layout with a script stack). r10's target is 1 ms
+  and 1 ms: the medians meet it, the p95s are past it. Most of the script is Effect UI's update and render of the
+  component each frame (the model's time changes every frame); the character's own frame is 0.016 ms unthrottled
+  (the bench above). The first trace read 1.03 ms of script a frame: the view built its stylesheet and the dock's
+  resting character every render, which now happen once. The layout each frame is the overlay's (SVG geometry);
+  the page is not laid out again by the character.

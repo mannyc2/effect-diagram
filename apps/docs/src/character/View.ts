@@ -164,6 +164,9 @@ const restingPaths = (): ReadonlyArray<{ readonly id: string; readonly d: string
   )
 
 export const make = (rt: Runtime) => {
+  // Made once: the view runs every frame a tour plays, and neither changes.
+  const style = CSS + Shapes.overlayCss("ink") + Shapes.overlayCss("pencil")
+  const resting = restingPaths()
   const tours = rt.cast.tours
   const tourOf = (id: string | null) => tours.find((t) => t.id === id)
   const page: Offers.Page = { diagrams: rt.cast.offers.diagrams, codes: rt.cast.offers.codes, tours }
@@ -282,6 +285,8 @@ export const make = (rt: Runtime) => {
 
   // MOUNTS ------------------------------------------------------------------------------------------------------
   let painted = { run: -1, t: 0 }
+  /** The overlay's elements by id, found once. */
+  const drawn = new Map<string, Element>()
   const paint = (
     svg: Element,
     a: {
@@ -308,8 +313,10 @@ export const make = (rt: Runtime) => {
     const ms = a.shown ? Performer.marksAt(perf, a.t, a.reduced) : []
     const byId = new Map(ms.map((m) => [m.id, m]))
     for (const id of Shapes.ids) {
-      const el = svg.querySelector(`#${id}`)
+      const known = drawn.get(id)
+      const el = known?.isConnected === true ? known : svg.querySelector(`#${id}`)
       if (el === null) continue
+      drawn.set(id, el)
       const m = byId.get(id)
       const vis = m === undefined ? "hidden" : "visible"
       if (el.getAttribute("visibility") !== vis) el.setAttribute("visibility", vis)
@@ -694,7 +701,7 @@ export const make = (rt: Runtime) => {
           : h.button.attrs({ type: "button" }).on("click", Msg.StoppedOffering()).children("Stop offering")
       )
       return h.div.attrs({ class: `ch ${how === "full" ? "" : "ch-still"}` }).children(
-        h.el("style").children(CSS + Shapes.overlayCss("ink") + Shapes.overlayCss("pencil")),
+        h.el("style").children(style),
         h.svg.attrs({
           id: "ch-overlay",
           class: `ch-${look}${out ? "" : " ch-away"}`,
@@ -741,7 +748,7 @@ export const make = (rt: Runtime) => {
                   "aria-hidden": "true"
                 }).children(
                   h.g.attrs({ class: "ch-rest" }).children(
-                    ...restingPaths().map((p) => h.path.key(p.id).attrs({ d: p.d, class: p.cls }))
+                    ...resting.map((p) => h.path.key(p.id).attrs({ d: p.d, class: p.cls }))
                   )
                 )
               )

@@ -4,6 +4,7 @@
  * source in a fenced block, since the source is what an agent can read and change.
  */
 import type * as Problem from "effect-diagram/Problem"
+import { dataHead } from "./Example.ts"
 import type { Example } from "./Example.ts"
 import type { Page } from "./Page.ts"
 import type { Entry } from "./search.ts"
@@ -20,6 +21,19 @@ const problemLines = (rows: ReadonlyArray<{ readonly when: string; readonly prob
     ? "Read, checked and drawn at 390 and 1440 px with no problems."
     : rows.map(({ problem: p, when }) => `- ${when}: \`${p.code}\` at \`${p.at === "" ? "/" : p.at}\`: ${p.message}`)
       .join("\n")
+
+const dataMd = (files: NonNullable<Example["data"]>): ReadonlyArray<string> => [
+  "## Its data",
+  ...files.flatMap((data) => {
+    const { head, more } = dataHead(data.text)
+    return [
+      more === 0
+        ? `examples/data/${data.file}, served whole at [/data/${data.file}](/data/${data.file}):`
+        : `examples/data/${data.file}, its first lines; ${more} more are in [the whole file](/data/${data.file}):`,
+      fence(data.file.endsWith(".json") ? "json" : "", head)
+    ]
+  })
+]
 
 export interface ExampleFacts {
   readonly example: Example
@@ -40,7 +54,7 @@ export const exampleMd = ({ example: e, fit, found, key, name }: ExampleFacts): 
     }`,
     `## The text (${e.format})`,
     fence(langOf(e.format), e.text),
-    ...(e.data === undefined ? [] : [`## Its data: examples/data/${e.data.file}`, fence("", e.data.text)]),
+    ...(e.data === undefined ? [] : dataMd(e.data)),
     "## Where it comes from",
     [
       `${s.url === undefined ? s.cite : `[${s.cite}](${s.url})`} (${s.from}).`,
@@ -121,7 +135,5 @@ export const llms = (sections: ReadonlyArray<{ readonly name: string; readonly p
     "# effect-diagram",
     "> Thirty-three kinds of diagram as Effect Schema models, read from Mermaid and data files and drawn as SVG " +
     "that re-forms to its width. Every page below has a Markdown twin.",
-    ...sections.map((s) =>
-      `## ${s.name}\n\n${s.pages.map((p) => `- [${p.title}](${p.path}): ${p.about}`).join("\n")}`
-    )
+    ...sections.map((s) => `## ${s.name}\n\n${s.pages.map((p) => `- [${p.title}](${p.path}): ${p.about}`).join("\n")}`)
   ].join("\n\n") + "\n"

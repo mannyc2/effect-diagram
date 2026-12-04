@@ -30,9 +30,13 @@ for (const line of fs.readFileSync(file, "utf8").split("\n")) {
     source: { cite, ...(urls.length > 0 ? { url: urls[0] } : {}) },
     story: story.replace(/\s*\*\*W\d+\*\*/g, "").replace(/\s*\(\*\*NEW\*\*[^)]*\)/g, "").replace(/\*\*/g, "").trim(),
     group,
-    needs: /\*\*NEW\*\*/.test(line) ? (/\(\*\*NEW\*\*:?\s*([^)]*)\)/.exec(line)?.[1]?.trim() || "a capability not built") : undefined
+    needs: /\*\*NEW\*\*/.test(line)
+      ? (/\(\*\*NEW\*\*:?\s*([^)]*)\)/.exec(line)?.[1]?.trim() || "a capability not built")
+      : undefined
   })
 }
 const out = path.join(import.meta.dirname, "../src/catalog.json")
 fs.writeFileSync(out, `${JSON.stringify(rows, null, 1)}\n`)
-console.log(`${rows.length} catalog rows (${rows.filter((r) => r.needs !== undefined).length} need a capability) -> ${out}`)
+console.log(
+  `${rows.length} catalog rows (${rows.filter((r) => r.needs !== undefined).length} need a capability) -> ${out}`
+)

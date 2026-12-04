@@ -68,8 +68,18 @@ export const plain = (read: (file: string) => string): Page.Page =>
           "390 px wide, and `Svg.write` writes the SVG."
       },
       { _tag: "code", id: "draw-code", lang: "ts", code: read(files.draw), runs: files.draw },
-      { _tag: "diagram", id: "draw-drawn", diagram: { format: "mermaid", text: drawText }, caption: "That text, drawn." },
-      { _tag: "heading", id: "parts", level: 2, text: "A diagram is made of parts. Why is there no Part in that code?" },
+      {
+        _tag: "diagram",
+        id: "draw-drawn",
+        diagram: { format: "mermaid", text: drawText },
+        caption: "That text, drawn."
+      },
+      {
+        _tag: "heading",
+        id: "parts",
+        level: 2,
+        text: "A diagram is made of parts. Why is there no Part in that code?"
+      },
       {
         _tag: "text",
         id: "parts-why",

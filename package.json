@@ -27,7 +27,7 @@
     "audit": "bun bench/audit/audit.ts",
     "plant": "bun bench/plant.ts",
     "effect-main": "bun bench/effect-main.ts",
-    "docs:build": "bun --cwd apps/docs run build"
+    "docs:build": "bun run --cwd apps/docs build"
   },
   "devDependencies": {
     "@effect/platform-bun": "4.2.0",

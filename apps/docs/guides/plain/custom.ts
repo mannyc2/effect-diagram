@@ -25,13 +25,41 @@ const drawing: Diagram.Drawing<Model> = (model, cx) => {
     // A hop to a stop that isn't there is skipped, never thrown: drawing is total.
     if (a === undefined || b === undefined) continue
     const part = `hops/${hop.id ?? `${hop.from}-${hop.to}`}`
-    marks.push({ _tag: "Path", id: part, part, role: "edge", outline: { points: [a, y, b, y], closed: false }, paint: { stroke: "accent", strokeWidth: 4 } })
+    marks.push({
+      _tag: "Path",
+      id: part,
+      part,
+      role: "edge",
+      outline: { points: [a, y, b, y], closed: false },
+      paint: { stroke: "accent", strokeWidth: 4 }
+    })
   }
   for (const stop of model.stops) {
     const [at, part] = [x.get(stop.id) ?? 0, `stops/${stop.id}`]
     const label = cx.measure({ text: stop.name, font: cx.look.metrics.font })
-    marks.push({ _tag: "Ellipse", id: part, part, role: "node", cx: at, cy: y, rx: r, ry: r, paint: { fill: "canvas", stroke: "accent", strokeWidth: 3 } })
-    marks.push({ _tag: "Text", id: `${part}:name`, part, role: "label", x: at, y: y + 30, lines: label.lines, widths: label.widths, font: cx.look.metrics.font, anchor: "middle" })
+    marks.push({
+      _tag: "Ellipse",
+      id: part,
+      part,
+      role: "node",
+      cx: at,
+      cy: y,
+      rx: r,
+      ry: r,
+      paint: { fill: "canvas", stroke: "accent", strokeWidth: 3 }
+    })
+    marks.push({
+      _tag: "Text",
+      id: `${part}:name`,
+      part,
+      role: "label",
+      x: at,
+      y: y + 30,
+      lines: label.lines,
+      widths: label.widths,
+      font: cx.look.metrics.font,
+      anchor: "middle"
+    })
   }
   const width = 100 + Math.max(0, model.stops.length - 1) * gap
   return Kernel.done({ ...Scene.empty(width, 70), type: "line", title: model.title ?? "", marks })

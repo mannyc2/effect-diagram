@@ -2,6 +2,7 @@
  * The 33 types the docs draw, each by its Mermaid codec, which carries the type itself (`codec.diagram`). The
  * playground reads any of them; a page that draws one type imports only that type.
  */
+import type * as Mermaid from "effect-diagram/Mermaid"
 import { mermaid as agentflow } from "effect-diagram/types/agentflow/mermaid"
 import { mermaid as architecture } from "effect-diagram/types/architecture/mermaid"
 import { mermaid as block } from "effect-diagram/types/block/mermaid"
@@ -35,7 +36,6 @@ import { mermaid as usecase } from "effect-diagram/types/usecase/mermaid"
 import { mermaid as venn } from "effect-diagram/types/venn/mermaid"
 import { mermaid as wardley } from "effect-diagram/types/wardley/mermaid"
 import { mermaid as xychart } from "effect-diagram/types/xychart/mermaid"
-import type * as Mermaid from "effect-diagram/Mermaid"
 
 /** The folder name of each type, as its subpath and its docs page (`/t/<key>`) name it. */
 export const keys = [
@@ -71,7 +71,7 @@ export const keys = [
   "usecase",
   "venn",
   "wardley",
-  "xychart",
+  "xychart"
 ] as const
 export type Key = (typeof keys)[number]
 
@@ -109,7 +109,7 @@ export const codecs: Readonly<Record<Key, Mermaid.Codec<any>>> = {
   usecase,
   venn,
   wardley,
-  xychart,
+  xychart
 }
 
 // oxlint-disable-next-line typescript/no-explicit-any -- as `codecs`

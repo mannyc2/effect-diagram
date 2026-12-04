@@ -1,5 +1,5 @@
 {
-  "at": "b6c68a2b",
+  "at": "7501d5c2",
   "command": "git log --first-parent --merges rewrite",
   "merges": [
     {

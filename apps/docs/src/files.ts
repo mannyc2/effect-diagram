@@ -2,6 +2,7 @@
  * The files the docs read: the example modules, the data they draw (committed under `examples/data`, never fetched),
  * and the guides' code. Read by the build and the tests only: no browser bundle imports this module.
  */
+import * as Schema from "effect/Schema"
 import { readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -18,6 +19,18 @@ export const data = (file: string): { readonly file: string; readonly text: stri
   file,
   text: read(join("examples/data", file))
 })
+
+/**
+ * A JSON data file decoded with the Schema of the fields an example reads (others are ignored), with the file as
+ * the example carries it.
+ */
+export const dataJson = <S extends Schema.Decoder<unknown>>(
+  file: string,
+  schema: S
+): { readonly data: { readonly file: string; readonly text: string }; readonly value: S["Type"] } => {
+  const d = data(file)
+  return { data: d, value: Schema.decodeUnknownSync(Schema.fromJsonString(schema))(d.text) }
+}
 
 /** The example files, by name, in order. */
 export const exampleFiles = (): ReadonlyArray<string> =>

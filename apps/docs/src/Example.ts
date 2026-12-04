@@ -103,8 +103,10 @@ export const Body = Schema.Struct({
   format: Schema.Literals(formats),
   /** The exact text drawn: what the sheet shows, copies and opens in the playground. */
   text: Schema.String.check(Schema.isMinLength(1)),
-  /** The data file the text was written from, committed beside the example (never fetched at test time). */
-  data: Schema.optionalKey(Schema.Struct({ file: Schema.String, text: Schema.String })),
+  /** The data files the text was written from, committed under `examples/data` (never fetched at test time). */
+  data: Schema.optionalKey(
+    Schema.Array(Schema.Struct({ file: Schema.String, text: Schema.String })).check(Schema.isMinLength(1))
+  ),
   /** The problem codes the example means to show; reading and drawing must raise exactly these. Default none. */
   problems: Schema.optionalKey(Schema.Array(Schema.String))
 })
@@ -112,6 +114,15 @@ export type Body = typeof Body.Type
 
 export const Example = Schema.Struct({ ...Meta.fields, ...Body.fields })
 export type Example = typeof Example.Type
+
+/** How many lines of an example's data its sheet shows; the whole file is served at `/data/<file>`. */
+export const dataLines = 40
+
+/** The first `dataLines` lines of a data file, and how many lines follow them. */
+export const dataHead = (text: string): { readonly head: string; readonly more: number } => {
+  const lines = text.replace(/\n$/, "").split("\n")
+  return { head: lines.slice(0, dataLines).join("\n"), more: Math.max(0, lines.length - dataLines) }
+}
 
 /** Decodes an example when its file loads: a field that fails throws here, naming the example. */
 export const make = (input: Example): Example => {

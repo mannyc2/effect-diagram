@@ -24,6 +24,8 @@
     "bench/budgets.json",
     "bench/ab/**",
     "bench/runs/**",
+    "apps/docs/examples/data/**",
+    "apps/docs/src/catalog.json",
     "**/.*",
     "!.github",
     "!.github/**/*",

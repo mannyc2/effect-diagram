@@ -7,22 +7,21 @@
  *
  * dist/pages.json maps each page to the files it loads, for the bytes gate (bench/gates/bytes.ts --docs).
  */
-import { execSync } from "node:child_process"
-import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
-import { dirname, join } from "node:path"
 import type * as Diagram from "effect-diagram/Diagram"
 import * as Problem from "effect-diagram/Problem"
 import type * as Scene from "effect-diagram/Scene"
 import * as Svg from "effect-diagram/Svg"
 import * as Effect from "effect/Effect"
 import { HtmlServer } from "effect/ui/html"
+import { execSync } from "node:child_process"
+import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { dirname, join } from "node:path"
 import { plain, types as plainTypes } from "../guides/plain.ts"
 import catalogRows from "./catalog.json" with { type: "json" }
-import { at, forms, type Prepared, prepare, prepareWith, widths } from "./draw.ts"
+import { at, forms, prepare, type Prepared, prepareWith, widths } from "./draw.ts"
 import { type Example, formats, type From } from "./Example.ts"
 import { appDir, examples as loadExamples, read } from "./files.ts"
 import * as Board from "./islands/Board.ts"
-import * as Copy from "./islands/Copy.ts"
 import { exportOf } from "./islands/exports.ts"
 import * as Gallery from "./islands/Gallery.ts"
 import * as Play from "./islands/Play.ts"
@@ -31,8 +30,18 @@ import { exampleMd, galleryMd, type Listed, llms, pageMd, playMd } from "./markd
 import type * as Page from "./Page.ts"
 import type { Entry } from "./search.ts"
 import { typePage } from "./typePage.ts"
-import { isKey, keys, type Key, names } from "./types.ts"
-import { DocumentPage, type Drawing, GalleryPage, island, PlayPage, SheetPage, type Site, sheetColumn } from "./views.ts"
+import { isKey, type Key, keys, names } from "./types.ts"
+import {
+  DocumentPage,
+  type Drawing,
+  extension,
+  GalleryPage,
+  island,
+  PlayPage,
+  sheetColumn,
+  SheetPage,
+  type Site
+} from "./views.ts"
 
 const started = performance.now()
 const repo = join(appDir, "../..")
@@ -187,9 +196,6 @@ const entry = (name: string, body: string): string => {
   return name
 }
 
-const copyEntry = () =>
-  entry("copy", `import { hydrate } from "../src/islands/Copy.ts"\nimport { each } from "../src/islands/each.ts"\neach("Copy", hydrate)\n`)
-
 const run = <A>(effect: Effect.Effect<A>): Promise<A> => Effect.runPromise(effect)
 
 /** Fills each island's place with its rendered root; every place must be filled, and every island placed. */
@@ -207,8 +213,14 @@ const splice = (html: string, islands: ReadonlyArray<Island>): string => {
   return out
 }
 
-const fontPreload =
-  `<link rel="preload" href="/assets/fonts/geist-sub.woff2" as="font" type="font/woff2" crossorigin>`
+const fontPreload = `<link rel="preload" href="/assets/fonts/geist-sub.woff2" as="font" type="font/woff2" crossorigin>`
+
+/** Two boxes and an arrow, in the page itself, so no page asks for /favicon.ico. */
+const icon = `<link rel="icon" href="data:image/svg+xml,${
+  encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect x="2" y="9" width="10" height="14" rx="2" fill="#1d1b16"/><path d="M13 16h7" stroke="#1d1b16" stroke-width="2.5"/><rect x="20" y="9" width="10" height="14" rx="2" fill="none" stroke="#1d1b16" stroke-width="2.5"/></svg>`
+  )
+}">`
 
 const document = (page: HtmlServer.Rendered<unknown>, islands: ReadonlyArray<Island>, route: Route): string => {
   const states = islands.map((i) =>
@@ -225,6 +237,7 @@ const document = (page: HtmlServer.Rendered<unknown>, islands: ReadonlyArray<Isl
     page.head,
     `<link rel="stylesheet" href="/assets/site.css">`,
     fontPreload,
+    icon,
     `<link rel="alternate" type="text/markdown" href="${route.md}">`,
     ...route.entries.map((e) => `<script type="module" src="/assets/${e}.js"></script>`),
     "</head>",
@@ -254,11 +267,6 @@ const emit = async (
   routes.push(r)
 }
 
-const copyIsland = async (key: string, text: string, label = "Copy"): Promise<Island> => ({
-  key,
-  rendered: await run(Copy.render(key, { text, label }))
-})
-
 const drawingsOf = (b: Built): Drawing => ({ _tag: "forms", forms: b.forms })
 
 // An example's sheet ------------------------------------------------------------------------------------------------
@@ -266,8 +274,8 @@ const drawingsOf = (b: Built): Drawing => ({ _tag: "forms", forms: b.forms })
 for (const [i, b] of built.entries()) {
   const e = b.example
   const isBoard = e.features.includes("drag")
-  const islands: Array<Island> = [await copyIsland("copy-source", e.text, "Copy the text")]
-  const used = [copyEntry()]
+  const islands: Array<Island> = []
+  const used: Array<string> = []
   if (isBoard) {
     const props: Board.Props = { model: b.prepared.checked, width: sheetColumn, label: e.title }
     islands.push({
@@ -277,12 +285,16 @@ for (const [i, b] of built.entries()) {
     })
     used.push(entry(
       `board-${b.key}`,
-      `import { ${exportOf[b.key]} } from "effect-diagram/types/${b.key}"\nimport { hydrateAll } from "../src/islands/Board.ts"\nhydrateAll(${
+      `import { ${
+        exportOf[b.key]
+      } } from "effect-diagram/types/${b.key}"\nimport { hydrateAll } from "../src/islands/Board.ts"\nhydrateAll(${
         exportOf[b.key]
       })\n`
     ))
   }
   write(`e/${e.id}.svg`, Svg.write(b.at[0]!.drawn.scene, { scheme: "auto" }))
+  write(`e/${e.id}.${extension[e.format]}`, `${e.text}\n`)
+  for (const d of e.data ?? []) write(`data/${d.file}`, d.text)
   await emit(
     {
       path: `/e/${e.id}`,
@@ -329,24 +341,15 @@ const drawBlocks = (doc: Page.Page, own: Readonly<Record<string, Diagram.Any>>):
   return out
 }
 
-const codeIslands = (doc: Page.Page): Promise<ReadonlyArray<Island>> =>
-  Promise.all(doc.blocks.flatMap((b) => (b._tag === "code" ? [copyIsland(`copy-${b.id}`, b.code)] : [])))
-
 const guides: ReadonlyArray<{ readonly doc: Page.Page; readonly own: Readonly<Record<string, Diagram.Any>> }> = [
   { doc: plain(read), own: plainTypes }
 ]
 
 for (const { doc, own } of guides) {
-  const islands = await codeIslands(doc)
   await emit(
-    {
-      path: `/g/${doc.id}`,
-      file: `g/${doc.id}.html`,
-      entries: islands.length === 0 ? [] : [copyEntry()],
-      mdText: pageMd(doc)
-    },
+    { path: `/g/${doc.id}`, file: `g/${doc.id}.html`, entries: [], mdText: pageMd(doc) },
     HtmlServer.renderToHtml(DocumentPage(site, doc, drawBlocks(doc, own)), {}, once),
-    islands
+    []
   )
 }
 
@@ -370,7 +373,7 @@ for (const key of keys) {
   })
   typeDocs.push(doc)
   const drawings = drawBlocks(doc, {})
-  const islands: Array<Island> = [...await codeIslands(doc)]
+  const islands: Array<Island> = []
   islands.push({
     key: "room",
     rendered: await run(
@@ -379,12 +382,14 @@ for (const key of keys) {
   })
   const room = entry(
     `room-${key}`,
-    `import { ${exportOf[key]} } from "effect-diagram/types/${key}"\nimport { hydrate } from "../src/islands/Room.ts"\nimport { each } from "../src/islands/each.ts"\neach("Room", hydrate(${
+    `import { ${
+      exportOf[key]
+    } } from "effect-diagram/types/${key}"\nimport { hydrate } from "../src/islands/Room.ts"\nimport { each } from "../src/islands/each.ts"\neach("Room", hydrate(${
       exportOf[key]
     }))\n`
   )
   await emit(
-    { path: `/t/${key}`, file: `t/${key}.html`, entries: [copyEntry(), room], mdText: pageMd(doc) },
+    { path: `/t/${key}`, file: `t/${key}.html`, entries: [room], mdText: pageMd(doc) },
     HtmlServer.renderToHtml(
       DocumentPage(site, doc, drawings, new Map([["at-1440", (h) => island(h, "Room", "room")]])),
       {},
@@ -400,7 +405,12 @@ await emit(
   {
     path: "/",
     file: "index.html",
-    entries: [entry("gallery", `import { hydrate } from "../src/islands/Gallery.ts"\nimport { each } from "../src/islands/each.ts"\neach("Gallery", hydrate)\n`)],
+    entries: [
+      entry(
+        "gallery",
+        `import { hydrate } from "../src/islands/Gallery.ts"\nimport { each } from "../src/islands/each.ts"\neach("Gallery", hydrate)\n`
+      )
+    ],
     mdText: galleryMd(entries, names)
   },
   HtmlServer.renderToHtml(
@@ -420,7 +430,12 @@ await emit(
   {
     path: "/play",
     file: "play.html",
-    entries: [entry("play", `import { hydrate } from "../src/islands/Play.ts"\nimport { each } from "../src/islands/each.ts"\neach("Play", hydrate)\n`)],
+    entries: [
+      entry(
+        "play",
+        `import { hydrate } from "../src/islands/Play.ts"\nimport { each } from "../src/islands/each.ts"\neach("Play", hydrate)\n`
+      )
+    ],
     mdText: playMd(formats)
   },
   HtmlServer.renderToHtml(PlayPage(site), {}, once),

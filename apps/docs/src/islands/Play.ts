@@ -103,6 +103,10 @@ export const Play = Html.component({
   view: (h, model) => {
     const s = model.route.search
     const text = s.text ?? start()
+    // The page serves the text with a newline after it, which the browser's first render takes away. Hydration
+    // skips writing a textarea's value that equals what the page shows, then drops the served text, which empties
+    // the field (an Effect UI issue in NOTES.md); a value that differs is written and kept.
+    const shown = typeof document === "undefined" ? `${text}\n` : text
     const format: Format = isFormat(s.format) ? s.format : detect(text)
     const type = isKey(s.type ?? "") ? (s.type as Key) : undefined
     const out = outcomeOf(text, format, type)
@@ -135,7 +139,7 @@ export const Play = Html.component({
           spellcheck: "false",
           autocomplete: "off",
           rows: "18"
-        }).value(text).on("input", ({ value }) => PlayMessage.EditedText({ text: value }))
+        }).value(shown).on("input", ({ value }) => PlayMessage.EditedText({ text: value }))
       ),
       h.div.attrs({ class: "out" }).children(
         h.figure.attrs({ class: "drawing" }).children(

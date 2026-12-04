@@ -1,11 +1,11 @@
 {
-  "at": "b6c68a2b",
+  "at": "7501d5c2",
   "command": "wc -l over packages/effect-diagram/src/**/*.ts",
   "areas": [
     {
       "area": "public modules",
       "files": 25,
-      "lines": 5908
+      "lines": 5918
     },
     {
       "area": "engines",

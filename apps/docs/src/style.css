@@ -83,8 +83,6 @@ p code, li code, td code { background: var(--paper-2); padding: 1px 5px; border-
 }
 .btn:hover, .views button:hover, .chip:hover { border-color: var(--ink-3); }
 [aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
-.copy { display: inline-flex; align-items: center; gap: 8px; }
-.said { color: var(--ink-3); font-size: 14px; }
 
 /* The gallery */
 .lede { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 32px; align-items: end; max-width: 1200px; margin: 0 auto; padding: 40px 24px 16px; width: 100%; }
@@ -138,12 +136,13 @@ a.card:hover { border-color: var(--ink-3); }
 .drawing figcaption { color: var(--ink-3); font-size: 14px; margin-top: 8px; }
 .fixed { max-width: none; }
 pre.code { background: var(--card); border: 1px solid var(--rule); border-radius: 10px; padding: 14px 16px; overflow-x: auto; line-height: 1.5; margin: 12px 0; }
-.codeblock { position: relative; margin: 16px 0; }
-.codeblock .island-copy { display: block; margin-top: -4px; }
+pre.whole code { user-select: all; -webkit-user-select: all; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .note { border-left: 3px solid var(--rule-2); padding: 2px 0 2px 16px; margin: 20px 0; color: var(--ink-2); }
 .problems { width: 100%; border-collapse: collapse; font-size: 14px; }
 .problems th, .problems td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--rule); }
+.problems td code { overflow-wrap: anywhere; }
+.problems, .problems-out { font-feature-settings: "calt" 0; }
 .next { display: flex; flex-wrap: wrap; gap: 12px 24px; margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--rule); font-size: 15px; }
 .room { margin: 8px 0 24px; }
 .room-control { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 14px; color: var(--ink-2); }
@@ -172,4 +171,9 @@ pre.code { background: var(--card); border: 1px solid var(--rule); border-radius
   .play { grid-template-columns: 1fr; }
   .play textarea { min-height: 220px; }
   h2 { font-size: 21px; }
+  /* A table's rows as lines: four columns do not fit 390 px. */
+  .list thead, .problems thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .list tr, .problems tr { display: block; padding: 10px 0; border-bottom: 1px solid var(--rule); }
+  .list td, .problems td { display: inline; padding: 0 10px 0 0; border: 0; }
+  .list td:first-child, .problems td:last-child { display: block; padding-top: 2px; }
 }

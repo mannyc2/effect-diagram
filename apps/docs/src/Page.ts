@@ -85,4 +85,6 @@ export const make = (input: Page): Page => {
 
 /** Every anchor a page offers the character: each block, and each part its drawings draw (`<block>#<part>`). */
 export const anchors = (page: Page, parts: (block: string) => ReadonlyArray<string>): ReadonlyArray<string> =>
-  page.blocks.flatMap((b) => [b.id, ...(b._tag === "diagram" || b._tag === "example" ? parts(b.id) : []).map((p) => `${b.id}#${p}`)])
+  page.blocks.flatMap((
+    b
+  ) => [b.id, ...(b._tag === "diagram" || b._tag === "example" ? parts(b.id) : []).map((p) => `${b.id}#${p}`)])

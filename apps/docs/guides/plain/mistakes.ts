@@ -16,7 +16,9 @@ export const checked = Diagram.check(Flowchart)(input) // a failure: dangling-re
 export const problems = Diagram.problems(Flowchart)(input)
 
 // Can I see it anyway? Repairs what it safely can, draws, and lists what it fixed.
-export const drawn = Diagram.drawUnknown(Flowchart)(input, { width: 390 }).pipe(Effect.provideService(Text.TextMetrics, Text.metricsBuiltin))
+export const drawn = Diagram.drawUnknown(Flowchart)(input, { width: 390 }).pipe(
+  Effect.provideService(Text.TextMetrics, Text.metricsBuiltin)
+)
 
 // Can I have the repaired model, without a drawing? For `check --fix`, editors and agents.
 export const repaired = Diagram.salvage(Flowchart)(input) // { model, applied, problems }

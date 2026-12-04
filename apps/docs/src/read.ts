@@ -61,7 +61,13 @@ export const read = (format: Format, text: string, key?: Key): Outcome => {
     if (Result.isFailure(r)) return Result.fail(failed(r.failure))
     const found = keyOf(r.success.type)
     if (found === undefined) return Result.fail([said("unsupported", `no docs page draws ${r.success.type}`)])
-    return Result.succeed({ key: found, diagram: codecs[found].diagram, model: r.success.model, problems: r.success.problems, format })
+    return Result.succeed({
+      key: found,
+      diagram: codecs[found].diagram,
+      model: r.success.model,
+      problems: r.success.problems,
+      format
+    })
   }
   if (format === "json") {
     const doc = parseJson(text)
@@ -80,13 +86,18 @@ export const read = (format: Format, text: string, key?: Key): Outcome => {
   return decoded(given, format, text)
 }
 
-/** The format a text looks like: Mermaid when its first word is a Mermaid keyword, else what `Data.detect` says. */
+/**
+ * The format a text looks like: Mermaid when its first word is a Mermaid keyword, else what `Data.detect` says. A
+ * line form header names the type the way a Mermaid keyword may (`pie "Pets"`), so such a text is the line form only
+ * when it reads as one and not as Mermaid; a text that reads as neither is Mermaid, so its problems are Mermaid's.
+ */
 export const detect = (text: string): Format => {
   const first = text.trimStart().split("\n", 1)[0] ?? ""
   const word = /^[\w-]+/.exec(first)?.[0] ?? ""
   if (word !== "" && all.some((c) => c.keyword === word || c.keyword.toLowerCase() === word.toLowerCase())) {
-    // A line form header names the type the way a Mermaid keyword may (`pie "Pets"`): Mermaid wins when it reads.
-    return Result.isSuccess(Mermaid.read(all)(text)) || keyOf(word) === undefined ? "mermaid" : "lines"
+    const key = keyOf(word)
+    if (key === undefined || Result.isSuccess(Mermaid.read(all)(text))) return "mermaid"
+    return Result.isSuccess(decoded(key, "lines", text)) ? "lines" : "mermaid"
   }
   const d = Data.detect(undefined, text)
   return d === "yaml" || d === "json" || d === "lines" ? d : "json"

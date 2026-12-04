@@ -38,8 +38,7 @@ export const typePage = ({ codes, example, examples, key }: TypeInput): Page.Pag
     title: name,
     lede: d.guide.use,
     blocks: [
-      { _tag: "heading", id: "draws", level: 2, text: "What it draws" },
-      { _tag: "text", id: "use", text: `${d.guide.use}\n\nNot for: ${d.guide.avoid}` },
+      { _tag: "text", id: "avoid", text: `Not for: ${d.guide.avoid}` },
       { _tag: "heading", id: "parts", level: 2, text: "The parts its model names" },
       {
         _tag: "text",
@@ -51,7 +50,11 @@ export const typePage = ({ codes, example, examples, key }: TypeInput): Page.Pag
           }`
       },
       { _tag: "heading", id: "mermaid", level: 2, text: "Its Mermaid" },
-      { _tag: "text", id: "keyword", text: `A text whose first word is \`${codec.keyword}\` reads as a ${name.toLowerCase()}.` },
+      {
+        _tag: "text",
+        id: "keyword",
+        text: `A text whose first word is \`${codec.keyword}\` reads as a ${name.toLowerCase()}.`
+      },
       { _tag: "code", id: "mermaid-text", lang: "mermaid", code: mermaid },
       { _tag: "heading", id: "forms", level: 2, text: "At 390 and 1440 px" },
       { _tag: "diagram", id: "at-390", diagram: source, caption: `${example.title}, at 390 px`, width: 390 },

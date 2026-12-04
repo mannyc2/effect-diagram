@@ -13,6 +13,7 @@ import * as Schema from "effect/Schema"
 import { Head } from "effect/ui"
 import type { View } from "effect/ui"
 import { Html, HtmlHead, Markdown, MarkdownParser } from "effect/ui/html"
+import { dataHead } from "./Example.ts"
 import type { Example } from "./Example.ts"
 import { fromLabel } from "./islands/Gallery.ts"
 import type { Page } from "./Page.ts"
@@ -149,6 +150,14 @@ const formatName: Readonly<Record<Example["format"], string>> = {
   lines: "The line form"
 }
 
+/** The file an example's text is offered as, by its format. */
+export const extension: Readonly<Record<Example["format"], string>> = {
+  mermaid: "mmd",
+  yaml: "yaml",
+  json: "json",
+  lines: "txt"
+}
+
 /** The playground's address with a text loaded. */
 export const playHref = (format: string, text: string, type?: string): string =>
   `/play?format=${format}${type === undefined ? "" : `&type=${type}`}&text=${encodeURIComponent(text)}`
@@ -175,6 +184,22 @@ const problemRows = (h: H, input: SheetInput) => {
     )
 }
 
+/** An example's data: its first lines, and the whole file to download. */
+const dataSection = (h: H, files: NonNullable<Example["data"]>) =>
+  h.section.attrs({ class: "data", "aria-labelledby": "data-h" }).children(
+    h.h2.attr("id", "data-h").children("Its data"),
+    ...files.flatMap((data) => {
+      const { head, more } = dataHead(data.text)
+      return [
+        h.p(h.code(`examples/data/${data.file}`), more === 0 ? "" : `, its first lines (${more} more in the file)`),
+        h.pre.attrs({ class: "code" }).children(h.code(head)),
+        h.div.attrs({ class: "actions" }).children(
+          h.a.attrs({ class: "btn", href: `/data/${data.file}`, download: data.file }).children(`Download ${data.file}`)
+        )
+      ]
+    })
+  )
+
 export const SheetPage = (site: Site, input: SheetInput) => {
   const { example: e, key } = input
   const name = site.names[key]
@@ -200,18 +225,19 @@ export const SheetPage = (site: Site, input: SheetInput) => {
           ),
           h.section.attrs({ class: "source", "aria-labelledby": "source-h" }).children(
             h.h2.attr("id", "source-h").children(formatName[e.format]),
-            h.pre.attrs({ class: "code", id: "source" }).children(h.code(e.text)),
+            h.pre.attrs({ class: "code whole", id: "source" }).children(h.code(e.text)),
             h.div.attrs({ class: "actions" }).children(
-              island(h, "Copy", "copy-source"),
+              h.a.attrs({
+                class: "btn",
+                href: `/e/${e.id}.${extension[e.format]}`,
+                download: `${e.id}.${extension[e.format]}`
+              })
+                .children("Download"),
               h.a.attrs({ class: "btn", href: playHref(e.format, e.text, e.format === "mermaid" ? undefined : key) })
                 .children("Open in the playground")
             )
           ),
-          e.data === undefined ? null : h.section.attrs({ class: "data", "aria-labelledby": "data-h" }).children(
-            h.h2.attr("id", "data-h").children("Its data"),
-            h.p(h.code(`examples/data/${e.data.file}`)),
-            h.pre.attrs({ class: "code" }).children(h.code(e.data.text))
-          ),
+          e.data === undefined ? null : dataSection(h, e.data),
           h.section.attrs({ class: "cite", "aria-labelledby": "cite-h" }).children(
             h.h2.attr("id", "cite-h").children("Where it comes from"),
             h.p(
@@ -260,37 +286,39 @@ export const DocumentPage = (
       )
     ))
 
-const block = (h: H, doc: Page, drawings: ReadonlyMap<string, Drawing>, b: Page["blocks"][number]): View.Content<never> => {
-          switch (b._tag) {
-            case "heading":
-              return (b.level === 2 ? h.h2 : h.h3).key(b.id).attrs({ id: b.id }).children(b.text)
-            case "text":
-              return h.div.key(b.id).attrs({ id: b.id, class: "text" }).children(prose(h, b.text))
-            case "note":
-              return h.aside.key(b.id).attrs({ id: b.id, class: "note" }).children(prose(h, b.text))
-            case "code":
-              return h.div.key(b.id).attrs({ id: b.id, class: "codeblock" }).children(
-                h.pre.attrs({ class: `code lang-${b.lang}` }).children(h.code(b.code)),
-                island(h, "Copy", `copy-${b.id}`)
-              )
-            case "diagram": {
-              const d = drawings.get(b.id)
-              return h.figure.key(b.id).attrs({ id: b.id, class: "drawing" }).children(
-                d === undefined ? null : drawing(h, d, b.caption ?? doc.title),
-                b.caption === undefined ? null : h.figcaption(b.caption)
-              )
-            }
-            case "example": {
-              const d = drawings.get(b.id)
-              return h.div.key(b.id).attrs({ id: b.id, class: "example" }).children(
-                h.pre.attrs({ class: `code lang-${b.lang}` }).children(h.code(b.code)),
-                h.figure.attrs({ class: "drawing" }).children(d === undefined ? null : drawing(h, d, doc.title)),
-                b.ref === undefined ? null : h.p(h.a.attr("href", `/e/${b.ref}`).children("Its sheet"))
-              )
-            }
-            case "blank":
-              return h.div.key(b.id).attrs({ id: b.id, class: "blank" }).children(h.p(b.prompt))
-          }
+const block = (
+  h: H,
+  doc: Page,
+  drawings: ReadonlyMap<string, Drawing>,
+  b: Page["blocks"][number]
+): View.Content<never> => {
+  switch (b._tag) {
+    case "heading":
+      return (b.level === 2 ? h.h2 : h.h3).key(b.id).attrs({ id: b.id }).children(b.text)
+    case "text":
+      return h.div.key(b.id).attrs({ id: b.id, class: "text" }).children(prose(h, b.text))
+    case "note":
+      return h.aside.key(b.id).attrs({ id: b.id, class: "note" }).children(prose(h, b.text))
+    case "code":
+      return h.pre.key(b.id).attrs({ id: b.id, class: `code lang-${b.lang}` }).children(h.code(b.code))
+    case "diagram": {
+      const d = drawings.get(b.id)
+      return h.figure.key(b.id).attrs({ id: b.id, class: "drawing" }).children(
+        d === undefined ? null : drawing(h, d, b.caption ?? doc.title),
+        b.caption === undefined ? null : h.figcaption(b.caption)
+      )
+    }
+    case "example": {
+      const d = drawings.get(b.id)
+      return h.div.key(b.id).attrs({ id: b.id, class: "example" }).children(
+        h.pre.attrs({ class: `code lang-${b.lang}` }).children(h.code(b.code)),
+        h.figure.attrs({ class: "drawing" }).children(d === undefined ? null : drawing(h, d, doc.title)),
+        b.ref === undefined ? null : h.p(h.a.attr("href", `/e/${b.ref}`).children("Its sheet"))
+      )
+    }
+    case "blank":
+      return h.div.key(b.id).attrs({ id: b.id, class: "blank" }).children(h.p(b.prompt))
+  }
 }
 
 // THE PLAYGROUND ---------------------------------------------------------------------------------------------------

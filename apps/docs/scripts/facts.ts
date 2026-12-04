@@ -27,19 +27,21 @@ const tsFiles = (dir: string): ReadonlyArray<string> =>
 const sum = (files: ReadonlyArray<string>): number => files.reduce((n, f) => n + lines(f), 0)
 
 // The rewrite's lanes: each merge into `rewrite`, from the lane's first commit to the merge.
-const merges = sh("git log --first-parent --merges --reverse --format=%H%x09%cI%x09%s rewrite").split("\n").map((row) => {
-  const [hash, merged, subject] = row.split("\t") as [string, string, string]
-  const lane = /^Merge (?:branch '?)?(?:lane\/)?([\w.-]+)/.exec(subject)?.[1] ?? subject
-  const commits = sh(`git log --format=%cI ${hash}^1..${hash}^2`).split("\n").filter((s) => s !== "")
-  return {
-    lane,
-    subject: subject.replace(/^Merge lane\/[\w.-]+:\s*/, ""),
-    first: commits[commits.length - 1] ?? merged,
-    merged,
-    commits: commits.length,
-    hash: hash.slice(0, 8)
+const merges = sh("git log --first-parent --merges --reverse --format=%H%x09%cI%x09%s rewrite").split("\n").map(
+  (row) => {
+    const [hash, merged, subject] = row.split("\t") as [string, string, string]
+    const lane = /^Merge (?:branch '?)?(?:lane\/)?([\w.-]+)/.exec(subject)?.[1] ?? subject
+    const commits = sh(`git log --format=%cI ${hash}^1..${hash}^2`).split("\n").filter((s) => s !== "")
+    return {
+      lane,
+      subject: subject.replace(/^Merge lane\/[\w.-]+:\s*/, ""),
+      first: commits[commits.length - 1] ?? merged,
+      merged,
+      commits: commits.length,
+      hash: hash.slice(0, 8)
+    }
   }
-})
+)
 save("rewrite-merges.json", { command: "git log --first-parent --merges rewrite", merges })
 
 // Lines by folder of packages/effect-diagram/src, and each type's model and drawing against its Mermaid reader.
@@ -81,8 +83,12 @@ const exportsList = Object.keys(pkg.exports).filter((k) => !k.startsWith("./type
 const typeEntries = Object.keys(pkg.exports).filter((k) => k.startsWith("./types/")).length
 save("exports.json", { command: "packages/effect-diagram/package.json exports", exports: exportsList, typeEntries })
 save("peers.json", {
-  command: "packages/effect-diagram/package.json peerDependencies",
+  command: "packages/effect-diagram/package.json peerDependencies and dependencies",
   version: pkg.version,
+  dependencies: Object.entries((pkg.dependencies ?? {}) as Record<string, string>).map(([name, range]) => ({
+    name,
+    range
+  })),
   peers: Object.entries(pkg.peerDependencies as Record<string, string>).map(([name, range]) => ({
     name,
     range,
@@ -137,7 +143,11 @@ const graph = modules.map((m) => ({
     )
   ].filter((x) => modules.includes(x) && x !== m).sort()
 }))
-save("effect-modules.json", { command: "the imports between node_modules/effect/dist/*.js", version: effectVersion, graph })
+save("effect-modules.json", {
+  command: "the imports between node_modules/effect/dist/*.js",
+  version: effectVersion,
+  graph
+})
 
 // The command line, timed: each step of drawing a first PNG, on the machine that ran this script.
 const scratch = mkdtempSync(join(tmpdir(), "facts-"))
@@ -153,15 +163,27 @@ const png = join(scratch, "steps.png")
 const steps = [
   { step: "Read the help", command: "effect-diagram --help", ms: timed(["--help"]) },
   { step: "Check the text", command: "effect-diagram check steps.mmd", ms: timed(["check", text]) },
-  { step: "Draw it as SVG", command: "effect-diagram draw steps.mmd --as svg", ms: timed(["draw", text, "--as", "svg"]) },
-  { step: "Draw it as a PNG", command: "effect-diagram draw steps.mmd --png steps.png", ms: timed(["draw", text, "--png", png]) },
+  {
+    step: "Draw it as SVG",
+    command: "effect-diagram draw steps.mmd --as svg",
+    ms: timed(["draw", text, "--as", "svg"])
+  },
+  {
+    step: "Draw it as a PNG",
+    command: "effect-diagram draw steps.mmd --png steps.png",
+    ms: timed(["draw", text, "--png", png])
+  },
   {
     step: "See three widths",
     command: "effect-diagram draw steps.mmd --widths [320,640,960] --png widths.png",
     ms: timed(["draw", text, "--widths", "[320,640,960]", "--png", join(scratch, "widths.png")])
   }
 ]
-save("cli-timings.json", { command: "apps/docs/scripts/facts.ts, each step run once by bun", machine: `${process.platform} ${process.arch}`, steps })
+save("cli-timings.json", {
+  command: "apps/docs/scripts/facts.ts, each step run once by bun",
+  machine: `${process.platform} ${process.arch}`,
+  steps
+})
 
 // The PNG the bin just wrote: its signature and its IHDR chunk.
 const bytes = readFileSync(png)

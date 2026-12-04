@@ -95,7 +95,9 @@ export const Gallery = Html.component({
           h.h3(e.title),
           h.p.attrs({ class: "sub" }).children(`${sub} · Not drawn yet`),
           h.p(e.story),
-          h.p.attrs({ class: "cite" }).children(e.url === undefined ? e.cite : h.a.attr("href", e.url).children(e.cite)),
+          h.p.attrs({ class: "cite" }).children(
+            e.url === undefined ? e.cite : h.a.attr("href", e.url).children(e.cite)
+          ),
           e.needs === undefined ? null : h.p.attrs({ class: "needs" }).children(`Needs ${e.needs}`)
         )
       }
@@ -152,7 +154,9 @@ export const Gallery = Html.component({
 
     const near = () => {
       const words = query.words
-      const hints = typeKeys.filter((k) => words.some((w) => k.startsWith(w) || (names[k] ?? "").toLowerCase().includes(w)))
+      const hints = typeKeys.filter((k) =>
+        words.some((w) => k.startsWith(w) || (names[k] ?? "").toLowerCase().includes(w))
+      )
       return h.section.attrs({ class: "empty" }).children(
         h.h2(`Nothing matches “${s.q ?? ""}”.`),
         hints.length === 0
@@ -182,7 +186,10 @@ export const Gallery = Html.component({
 
     const typeCounts = counts(entries, query, "type")
     const features = [...new Set(entries.flatMap((e) => e.features))].sort()
-    const views: ReadonlyArray<readonly [string, string]> = [["cards", "Drawings"], ["source", "Text"], ["list", "List"]]
+    const views: ReadonlyArray<readonly [string, string]> = [["cards", "Drawings"], ["source", "Text"], [
+      "list",
+      "List"
+    ]]
 
     return h.div.attrs({ class: "gallery" }).children(
       h.nav.attrs({ class: "types", "aria-label": "Types" }).children(

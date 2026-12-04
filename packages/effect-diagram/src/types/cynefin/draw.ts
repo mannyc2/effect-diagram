@@ -13,6 +13,7 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
+import * as Compose from "../../internal/compose.ts"
 import * as Run from "../../internal/run.ts"
 import * as Scenes from "../../internal/scene.ts"
 import type * as Look from "../../Look.ts"
@@ -356,6 +357,7 @@ export const drawing: Diagram.Drawing<Cynefin> = (model, context) => {
     title: model.title ?? "",
     description: model.description ?? describe(model),
     marks: [...heading.map((h): Scene.Mark => ({ ...h, role: "title", anchor: "start" })), ...body.marks],
+    layout: Compose.honorsNone("cynefin", context.settings.rules),
     fit: { ...body.fit, problems: g.k.problems }
   })
 }

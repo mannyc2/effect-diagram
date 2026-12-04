@@ -13,6 +13,7 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
+import * as Compose from "../../internal/compose.ts"
 import * as Run from "../../internal/run.ts"
 import * as Scenes from "../../internal/scene.ts"
 import type * as Look from "../../Look.ts"
@@ -418,7 +419,8 @@ export const drawing: Diagram.Drawing<Railroad> = (model, context) => {
     ...base,
     type: "railroad",
     title: model.title ?? "",
-    description: model.description ?? describe(model)
+    description: model.description ?? describe(model),
+    layout: Compose.honorsNone("railroad", context.settings.rules)
   })
 }
 

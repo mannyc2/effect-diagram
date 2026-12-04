@@ -124,7 +124,7 @@ export const answer = (tours: ReadonlyArray<Tour>, text: string): ReadonlyArray<
 }
 
 const CSS = `#ch-overlay{position:absolute;left:0;top:0;pointer-events:none;overflow:visible;z-index:40}
-#ch-overlay.ch-away{display:none}#ch-overlay path{visibility:hidden}
+#ch-overlay.ch-away{display:none}
 .ch-building [data-mark]:not(.ch-shown){opacity:0}.ch-shown{animation:ch-pop .32s ease-out}
 @keyframes ch-pop{from{opacity:0}}
 .ch-pressed{animation:ch-press .34s ease-out;transform-box:fill-box;transform-origin:50% 100%}
@@ -136,7 +136,7 @@ const CSS = `#ch-overlay{position:absolute;left:0;top:0;pointer-events:none;over
 .ch-panel{background:Canvas;color:CanvasText;border:1px solid GrayText;border-radius:8px;padding:10px;max-width:280px;display:grid;gap:8px}
 .ch-panel ul{list-style:none;margin:0;padding:0;display:grid;gap:4px}.ch-panel fieldset{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
 .ch-panel input[type=text]{font:inherit;padding:4px 6px;width:100%;box-sizing:border-box}
-.ch-me{width:48px;height:48px;display:block;border:0;background:none;padding:0}
+.ch-dock .ch-me{width:48px;height:48px;display:block;border:0;background:none;padding:0;overflow:visible}
 .ch-rest{animation:ch-breathe 2.6s ease-in-out infinite;transform-origin:24px 42px}
 @keyframes ch-breathe{50%{transform:scale(1.02,.96)}}
 .ch-rest .ch-eye{animation:ch-blink 3.1s infinite;transform-box:fill-box;transform-origin:center}
@@ -261,9 +261,21 @@ export const make = (rt: Runtime) => {
     }))
 
   // MOUNTS ------------------------------------------------------------------------------------------------------
-  const paint = (svg: Element, a: { readonly run: number; readonly t: number; readonly reduced: boolean; readonly shown: boolean }) => {
+  let painted = { run: -1, t: 0 }
+  const paint = (
+    svg: Element,
+    a: { readonly run: number; readonly t: number; readonly reduced: boolean; readonly shown: boolean; readonly scroll: boolean }
+  ) => {
     const perf = rt.perfs.get(a.run)
     if (perf === undefined) return
+    // A step starting off screen scrolls the page to show it: one scroll per step, from the boxes read at scroll end.
+    const from = painted.run === a.run ? painted.t : -1
+    painted = { run: a.run, t: a.t }
+    const view = rt.stage?.view
+    const focus = a.shown && a.t > from ? Performer.focusesBetween(perf, from, a.t).at(-1) : undefined
+    if (focus !== undefined && view !== undefined && !a.scroll && (focus.y < view.y + 40 || focus.y + Math.min(focus.height, view.height * 0.6) > view.y + view.height - 40)) {
+      rt.win.scrollTo({ top: Math.max(0, focus.y - view.height * 0.3), behavior: a.reduced ? "auto" : "smooth" })
+    }
     const ms = a.shown ? Performer.marksAt(perf, a.t, a.reduced) : []
     const byId = new Map(ms.map((m) => [m.id, m]))
     for (const id of Shapes.ids) {
@@ -311,7 +323,7 @@ export const make = (rt: Runtime) => {
   }
   const Overlay = Mount.make(
     "Overlay",
-    { args: { run: Schema.Number, t: Schema.Number, reduced: Schema.Boolean, shown: Schema.Boolean } },
+    { args: { run: Schema.Number, t: Schema.Number, reduced: Schema.Boolean, shown: Schema.Boolean, scroll: Schema.Boolean } },
     (node: Element, _args, changes) =>
       Stream.runForEach(changes, (a) => Effect.sync(() => paint(node, a))).pipe(Effect.as(Component.noop))
   )
@@ -577,8 +589,8 @@ export const make = (rt: Runtime) => {
           width: String(Math.round(m.width)),
           height: String(Math.round(m.height)),
           "aria-hidden": "true"
-        }).onMount(Overlay({ run: m.run, t: m.t, reduced: how !== "full", shown: out })).children(
-          ...Shapes.ids.map((id) => h.path.key(id).attrs({ id, class: `ch-${Shapes.role(id)}` }))
+        }).onMount(Overlay({ run: m.run, t: m.t, reduced: how !== "full", shown: out, scroll: m.scroll })).children(
+          ...Shapes.ids.map((id) => h.path.key(id).attrs({ id, class: `ch-${Shapes.role(id)}`, visibility: "hidden" }))
         ),
         h.div.attrs({ id: "ch-bubble", class: "ch-bubble", "aria-hidden": "true", ...(m.saying === null || !out ? { hidden: "" } : {}) })
           .children(m.saying ?? ""),

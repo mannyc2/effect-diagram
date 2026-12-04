@@ -15,6 +15,7 @@ import { boxOutline, type Stage, type Target } from "./Stage.ts"
 export const controls: Readonly<Record<string, string>> = {
   search: "#gallery input",
   play: "#play textarea",
+  "play-out": "#play .out",
   dock: "#ch-dock",
   undo: "#ch-undo"
 }

@@ -173,6 +173,10 @@ export const touchesAt = (perf: Performance, time: number, reduced = false): Rea
     })
   )
 
+/** The boxes of the steps that start after `from`, up to and including `to`: what the page scrolls to show. */
+export const focusesBetween = (perf: Performance, from: number, to: number): ReadonlyArray<Scene.Box> =>
+  perf.steps.flatMap((p) => (p.start > from && p.start <= to && p.played.focus !== undefined ? [p.played.focus] : []))
+
 /** The line said at a time, if any. */
 export const sayingAt = (perf: Performance, time: number): string | undefined =>
   perf.steps.find((p) => p.played.says !== undefined && p.start <= time && time < p.start + lengthOf(p))?.played.says

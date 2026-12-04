@@ -285,7 +285,10 @@ const renderBlocks = (own: Readonly<Record<string, Diagram.Any>>) =>
   return Object.fromEntries(
     doc.blocks.filter((x) => ids.includes(x.id)).map((b) => [
       b.id,
+      // A drawing's form classes (`ed-r<i>-<from>`) are the same on every drawing, so a block put into a page that
+      // has other drawings gets its own, or their container rules would show its forms too.
       Effect.runSync(HtmlServer.renderToHtml(BlockView(doc, drawings, b), {}, once)).html
+        .replace(/\bed-r(\d+)-(\d+)\b/g, (_, i: string, from: string) => `ed-r${i}-${from}-${b.id}`)
     ])
   )
 }

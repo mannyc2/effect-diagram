@@ -61,6 +61,8 @@ export interface Played {
   readonly reducedTouches: ReadonlyArray<Touch>
   /** What a reader is told in words (a line said). */
   readonly says?: string | undefined
+  /** The part of the page it plays on, which the page scrolls to show when the step starts off screen. */
+  readonly focus?: Scene.Box | undefined
 }
 
 const R = REST.radius
@@ -203,7 +205,8 @@ const go = (s: Extract<Step, { _tag: "go" }>, from: State, tg: Target): Played =
     reduced: fadeMove(at(from), to, from.mood, m.duration, m.arrive),
     end,
     touches: [],
-    reducedTouches: []
+    reducedTouches: [],
+    focus: tg.box
   }
 }
 
@@ -240,7 +243,8 @@ const trace = (tg: Target, from: State): Played => {
     reduced: fadeMove(at(from), p1, from.mood, duration),
     end: still(from, p1),
     touches: [touch(t2, tg.anchor, "ch-pulse")],
-    reducedTouches: [touch(0, tg.anchor, "ch-pulse")]
+    reducedTouches: [touch(0, tg.anchor, "ch-pulse")],
+    focus: tg.box
   }
 }
 
@@ -313,7 +317,8 @@ const point = (tg: Target, from: State, hold: number): Played => {
     reduced,
     end: still(from, stand),
     touches: [],
-    reducedTouches: []
+    reducedTouches: [],
+    focus: tg.box
   }
 }
 
@@ -328,7 +333,8 @@ const press = (tg: Target, from: State): Played => {
     reduced: fadeMove(at(from), to, from.mood, h.duration, h.arrive),
     end: still(from, to),
     touches: [touch(h.arrive, tg.anchor, "ch-pressed")],
-    reducedTouches: [touch(h.arrive, tg.anchor, "ch-pulse")]
+    reducedTouches: [touch(h.arrive, tg.anchor, "ch-pulse")],
+    focus: tg.box
   }
 }
 
@@ -357,7 +363,8 @@ const become = (tg: Target, from: State, hold: number): Played => {
     reduced,
     end: still(from, to),
     touches: [],
-    reducedTouches: []
+    reducedTouches: [],
+    focus: tg.box
   }
 }
 
@@ -382,7 +389,8 @@ const split = (targets: ReadonlyArray<Target>, from: State): Played => {
     reduced: (t) => (t < FADE ? [...breathe(at(from), from.mood, t, [], 1 - t / FADE), ...dots(t / FADE)] : dots(1)),
     end: { ...still(from, at(from)), pieces },
     touches: [],
-    reducedTouches: []
+    reducedTouches: [],
+    focus: Scene.bounds(targets.map((tg) => ({ _tag: "Rect", id: tg.anchor, role: "decoration", ...tg.box })))
   }
 }
 
@@ -537,7 +545,8 @@ const build = (block: string, stage: Stage, from: State, budget = 8000): Played 
     reduced,
     end: still(from, endAt),
     touches: [touch(0, block, "ch-building"), ...targets.map((tg, i) => touch(shownAt[i]!, tg.anchor, "ch-shown"))],
-    reducedTouches: [touch(0, block, "ch-building"), ...targets.map((tg, i) => touch(reducedAt[i]!, tg.anchor, "ch-shown"))]
+    reducedTouches: [touch(0, block, "ch-building"), ...targets.map((tg, i) => touch(reducedAt[i]!, tg.anchor, "ch-shown"))],
+    focus: stage.target(block)?.box
   }
 }
 

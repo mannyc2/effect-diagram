@@ -2779,7 +2779,10 @@ docs lane left: 19 drawn, 12 planned. The choices the guide and the catalog leav
   overwrites a pin (89891232); withGroups passes the composer's problems on (`Layout.Placed.problems`, FRICTION.md);
   swimlane's lanes are as wide as their rows, four fit 390 px in the narrow form, and a line the engine ran past the
   outer lane widens it (9a7535bf, df7e559c); a box with compartments wraps its name no narrower than its rows
-  (50692449, class-activitystreams' finding 9).
+  (50692449, class-activitystreams' finding 9). Requirement's test of the stacked form (2b1a3e04) passes at 068eca16
+  too: its own copy, gone in 8a8224b2, did the same. The stacked form states no `needs`: it is the ladder's last, as
+  flowchart's rail is, which states none; only its own tight attempt follows it unturned, so needs would spare one layout, and
+  only where the drawing scrolls anyway.
 - Clash and pin against the flow: both raised, nothing cut. A clash is a later rule owning the same dimension of one
   of an earlier rule's parts (a Pin's x and an Align along x, two Pins): the two are met together where they agree,
   else the later wins and the earlier is `unmet` with the later as related. A pin against the flow is a Pin along the
@@ -2812,6 +2815,10 @@ docs lane left: 19 drawn, 12 planned. The choices the guide and the catalog leav
   px; RFC 2026's own lanes would fit now.
   14. The stacked form gives each long line its own channel: a parent with many children, or a dense graph, needs
   more than 390 px (the three rows above).
+  15. requirement, 390: a field row does not wrap. WCAG 1.4.10's text, "Content reflows without scrolling in two
+  dimensions", makes a box 350 px; four criteria with their texts, satisfied by one page, draw 610 px stacked (523 at
+  the 12 px floor), the three lines that pass a box each in its own channel and the label notes beside the column.
+  By the criteria's names they fit (352 px; 2b1a3e04's test).
 - Budgets: FRICTION.md, "lines, step 7 Flowchart, 1,560 -> 1,640, and type swimlane, 150 -> 180" and "bytes, the
   graph kit's types, ./Layout, ., and the pages that hold them": about 4.3 KB gzip on every graph kit type, the grid
   engine's gap router 1.7 KB of it; the lead's call whether to load the grid engine on demand. 24a0e0ab writes the

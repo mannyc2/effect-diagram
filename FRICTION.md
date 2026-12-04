@@ -50,7 +50,8 @@ the lead's run); bytes `./GraphView` and `./testing/agent` (new rows), lines ste
 and bytes `./types/requirement/model` (step 11 merged with rewrite); bytes `./testing` (step 10's TestSession, outside
 the gate) and ab for three pairs of small types (step 11 merged, the lead's run); bytes `./ui`, the board page, `.`,
 `./Board` and `./Drag`, and lines step 12 and the package (step 12); ab for four pairs of small types (step 12
-merged, the lead's run).
+merged, the lead's run); bytes `.`, `./Layout`, `./types/flowchart/mermaid`, `./types/swimlane/mermaid` and the board
+page, and lines steps 2 and 5, the package and treemap's row (the five declared exports, lane exports).
 
 ## 2026-12-02: effect-diagram-ui → effect-diagram/ui, the views join the package
 
@@ -3166,3 +3167,84 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
 - The rows: the lead's figures, rounded up to the next 0.05 strictly above: agentflow first call 1.1 -> 1.15, cynefin
   first call 1.2 -> 1.25, packet early calls 1.25 -> 1.3, timeline warm 1.05 -> 1.1. They fall freely after the quiet
   re-measure planned before step 15.
+
+## 2026-12-03: lines, step 2 Model, 1,950 -> 2,250 (the five declared exports; the package 40,890 -> 41,190)
+
+- Step and commit: 2, d9166e1d (`layoutHonest`), 9292899e (`describe`), 9c98090a (`network`), d80af0fb
+  (`drawTotal` through `prefixes`); the row in the commit that adds this entry
+- Measurement: step 2 +2,248 code lines by `bun bench/gates/lines.ts` at abaf4457 (load 28), against +1,935 at
+  b6c68a2b where the lane began: +313, rounded up to 10, 2,250. By commit (bench/lib/loc.ts `countText` before and
+  after each): `layoutHonest` 137 (testing/index.ts: the probes, the measure, the law), `network` 137
+  (internal/network.ts 131, Diagram.ts 6), `describe` 28, `drawTotal`'s prefix-streamed input 11. The package budget
+  is the sum of the step rows.
+- Cause: plan/API.md declares Diagram's `describe` and `network` and testing's `layoutHonest`, and step 2's row was
+  set from their measured code: the names were in the rows' measured basis (research/tools/plan_targets.py's step
+  split and measured.json: s0's Diagram, 337, and testing, 154, both in step 2) and were never built. Lanes then
+  filled the row with other code, so the five's share came on top of it.
+- Smaller changes tried: `network` on the graph kit, as s0 built it, is about 40 lines but 8.8 KB gzipped on `.`;
+  the plain drawing is 131. Its label falls back to `Scene.pointAt` rather than its own midpoint (4 lines less).
+  `describe` and `network` share the catalog words (`said`).
+- Win it back: none planned; testing/index.ts's `dishonest` measures four kinds of rule, and a kind it stops
+  measuring counts as honoured unless reported.
+
+## 2026-12-03: lines, step 5 Fit, 340 -> 470 (the five declared exports; the package 41,190 -> 41,320)
+
+- Step and commit: 5, ec5fa59c and 9ec2ad04; the row in the commit that adds this entry
+- Measurement: step 5 +467 code lines by `bun bench/gates/lines.ts` at abaf4457 (load 28), against +338 at b6c68a2b:
+  +129, rounded up to 10, 470. By commit: `scenes` and `prefixes` 118 (ec5fa59c: internal/json.ts 61, the reader of
+  streamed JSON; Diagram.ts 57, the two streams and the watched drawing they share), their own module 11 (9ec2ad04,
+  its imports). The package budget is the sum of the step rows.
+- Cause: plan/API.md declares Diagram's `scenes` and `prefixes`, the streaming forms beside `atWidths`: the names
+  were in the rows' measured basis (research/tools/plan_targets.py's step split and measured.json) and were never
+  built. The module of their own keeps `effect/Queue` off every page that draws (next entries).
+- Smaller changes tried: in Diagram.ts, 456 lines, but 16 to 19 B more on every draw-only page. The provisional
+  scenes watch each attempt's run inside the stream rather than in `draw` or Fit, so neither changed; JSON values are
+  read by Schema's decode, as effect-tsgo forbids `JSON.parse`.
+- Win it back: none planned.
+
+## 2026-12-03: lines, type treemap, 460 -> 480 (the trees family, 1,450 -> 1,470)
+
+- Step and commit: 8d, 438d2b94, ecfe69a8 and 02dfbbe8; the row in the commit that adds this entry
+- Measurement: the trees family 1,462 code lines by `bun bench/gates/lines.ts` at abaf4457, against its rows' 1,450,
+  rounded up to 10: 1,470. From b6c68a2b: mindmap 347 -> 349, treeView 267 -> 273, ishikawa 349 -> 351, treemap 483
+  -> 489.
+- Cause: each type's alt text exported as its `describe` hook and the author's description drawn as given (438d2b94,
+  +12), mindmap's ports as `arrange` rules and ishikawa's and treemap's rules said `unhonored` (ecfe69a8, +2), and
+  treemap's and treeview's hooks taking the model alone (02dfbbe8, +2), for the five declared exports (`describe`,
+  `layoutHonest`). Treemap's row takes the 20, the type furthest over.
+- Smaller changes tried: none.
+- Win it back: none planned.
+
+## 2026-12-03: bytes ., 107,300 -> 110,500 (the five declared exports)
+
+- Step and commit: 2 and 5, the lane's commits from 9292899e to abaf4457; the row in the commit that adds this entry
+- Measurement: 110,405 B by `bun bench/gates/bytes.ts` at abaf4457 (load 28), against 107,284 at b6c68a2b by the
+  same gate: +3,121, rounded up to 100 B. By commit, bench/lib/bytes.ts's `build` in a worktree of each: `describe`
+  +472 (9292899e), the board's snapshot taking the scene's description -8 (3631fd1f), the grid's pin check +71
+  (26e2cc26), compose's rule across a group +121 (0509eaf1), salvage's `add` -1, `scenes` and `prefixes` +827
+  (ec5fa59c), `network` +1,545 (9c98090a), the streams' own module +94 (9ec2ad04, its imports).
+- Cause: `.` re-exports Diagram whole (`export * as Diagram`), so every Diagram export is in it, however a page
+  shakes them: the five cannot stay off `.`. The draw-only pages hold none of them: the flowchart page, draw only,
+  +271 B, is the layout fixes of the next entry, the toy page's +165 those and the toy's own drawing, the xychart
+  page's +25 its series nudge; the others move by 13 B or less.
+- Smaller changes tried: `network` on the graph kit, 117,606 B; on its own, 110,311. The streams in Diagram.ts,
+  94 B less here, put `effect/Queue` on every page that draws (+19 B on the timeline page, draw only, which has 37
+  left).
+- Win it back: `network` and the streaming forms could live at their own paths, off the barrel (an API change, the
+  lead's call).
+
+## 2026-12-03: bytes ./Layout, 26,500 -> 26,600, ./types/flowchart/mermaid, 56,400 -> 56,600, ./types/swimlane/mermaid, 53,000 -> 53,400, and the board page, 87,500 -> 87,700 (layoutHonest's fixes)
+
+- Step and commit: 4, 7 and 8a, 26e2cc26, 8b21b351, 0509eaf1 and eeece807; the rows in the commit that adds this
+  entry
+- Measurement: 26,570, 56,585, 53,346 and 87,684 B by `bun bench/gates/bytes.ts` at abaf4457 (load 28), against
+  26,414, 56,328, 52,903 and 87,489 at b6c68a2b (+156, +257, +443, +195), each rounded up to 100 B. By commit, as in
+  the entry above: the grid's pin check and `honorsNone` (26e2cc26) +62, +47, +54 and +58; the graph kit's unmet
+  pointer and group nudge (8b21b351) 0, +108, +122 and +100; compose's rule across a group (0509eaf1) +94, +110,
+  +105 and +105; swimlane's lane rules (eeece807) +178 on its reader; the rest, the describe hooks (0, +4, -10, -9),
+  the board's snapshot (-5 on the board page), `describe` (0, -4, 0, +3), the streams (0, +4, +19, +13), `network`
+  (0, -3, -3, -52) and the streams' module (0, -9, -22, -18).
+- Cause: the fixes `layoutHonest` asked for (NOTES.md, "The five declared exports"): a rule each engine or kit
+  dropped silently now comes back `unmet` or `unhonored`.
+- Smaller changes tried: none measured; compose's check is one loop over the rules in `finish`.
+- Win it back: none planned.

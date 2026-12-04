@@ -60,6 +60,7 @@ type Axis = { readonly x: (t: number) => number; readonly px0: number; readonly 
 }
 /** A row: a section's heading (`head`), or the tasks on one line. */
 type Row = { readonly line: string; readonly head?: string; readonly tasks: ReadonlyArray<number> }
+type Span = readonly [number, number]
 type Rows = { readonly rows: ReadonlyArray<Row>; readonly labels: ReadonlyMap<number, K.Measured> } & {
   readonly box: (id: string) => K.Box
   readonly top: number
@@ -84,11 +85,43 @@ const haloed = (G: G, part: string, lab: K.Measured, [x, y]: readonly [number, n
   G.marks.push(K.text(`${part}/label`, part, "label", lab, [x, y], ink))
 }
 
+/** Whether a run across meets one taken, within `pad`. */
+const meets = (taken: ReadonlyArray<Span>, [a, b]: Span, pad: number) =>
+  taken.some(([u, v]) => a < v + pad && u < b + pad)
+
+/** A task's bar across, none while it is unscheduled; a milestone is a diamond `h` wide. */
+const spanOf = (G: G, A: Axis, i: number, h: number, dx = 0): Span | undefined => {
+  const q = G.p.tasks[i]
+  if (q?.start === undefined || q.end === undefined) return undefined
+  const [s, e, mid] = [A.x(q.start) + dx, A.x(q.shownEnd ?? q.end) + dx, (A.x(q.start) + A.x(q.end)) / 2 + dx]
+  return G.model.tasks[i]?.milestone === true ? [mid - h / 2, mid + h / 2] : [s, Math.max(e, s + 2)]
+}
+
+/** Where a label `w` wide goes, wide: right of its bar, else left, meeting nothing taken; else inside; else none. */
+const beside = (G: G, taken: ReadonlyArray<Span>, [x0, x1]: Span, w: number, t: Task | undefined) => {
+  const [pad, free] = [G.m.space.nodePadding[0], (a: number) => !meets(taken, [a, a + w], G.grid)]
+  if (x1 + pad + w <= G.W - G.margin && free(x1 + pad)) return x1 + pad
+  if (x0 - pad - w >= G.margin && free(x0 - pad - w)) return x0 - pad - w
+  return t?.milestone !== true && t?.done !== true && x1 - x0 >= w + 2 * pad ? x0 + pad : undefined
+}
+
 /**
- * Rows in order: tasks with no section, then each section's heading and tasks. Compact packs a section's tasks
- * where they do not overlap, in the wide form only: narrow, each label has the room's width above its own bar.
+ * Rows in order: tasks with no section, then each section's heading and tasks. Compact, in the wide form only (narrow,
+ * each label has the room's width above its own bar), puts a task on the first row where its bar meets no bar and
+ * every label of the row still goes beside or inside its bar meeting nothing, placed as `bars` places them (every bar
+ * first, then each label in turn); else on a row of its own.
  */
-const rowsOf = (model: Gantt, p: Plan, stacked: boolean): Array<Row> => {
+const rowsOf = (G: G, A: Axis, labels: ReadonlyMap<number, K.Measured>, h: number): Array<Row> => {
+  const { model, p, stacked } = G
+  const fits = (spans: ReadonlyArray<Span>, tasks: ReadonlyArray<number>) => {
+    const taken = [...spans]
+    return tasks.every((i, k) => {
+      const [span, w] = [spans[k] ?? [0, 0], labels.get(i)?.box.width ?? 0]
+      const lx = beside(G, taken, span, w, model.tasks[i])
+      if (lx !== undefined && lx !== span[0] + G.m.space.nodePadding[0]) taken.push([lx, lx + w])
+      return lx !== undefined
+    })
+  }
   const groups: Array<{ readonly id?: string; readonly name: string; readonly tasks: Array<number> }> = [
     { name: "", tasks: [] },
     ...(model.sections ?? []).map((s) => ({ id: s.id, name: s.name, tasks: [] }))
@@ -101,15 +134,16 @@ const rowsOf = (model: Gantt, p: Plan, stacked: boolean): Array<Row> => {
     if (model.compact !== true || stacked) {
       return [...head, ...g.tasks.map((i) => ({ line: `tasks/${p.keys[i]}`, tasks: [i] }))]
     }
-    const packed: Array<{ end: number; tasks: Array<number> }> = []
+    const packed: Array<{ spans: Array<Span>; tasks: Array<number> }> = []
     for (const i of g.tasks) {
-      const [s, e] = [p.tasks[i]?.start, p.tasks[i]?.end]
-      const free = s === undefined ? undefined : packed.find((r) => r.end <= s)
-      if (free === undefined || e === undefined) packed.push({ end: e ?? Infinity, tasks: [i] })
-      else {
-        free.tasks.push(i)
-        free.end = e
-      }
+      const span = spanOf(G, A, i, h)
+      const row = span === undefined
+        ? undefined
+        : packed.find((r) => !meets(r.spans, span, 0) && fits([...r.spans, span], [...r.tasks, i]))
+      if (span !== undefined && row !== undefined) {
+        row.spans.push(span)
+        row.tasks.push(i)
+      } else packed.push({ spans: [span ?? [-Infinity, Infinity]], tasks: [i] }) // unscheduled: shares nothing
     }
     return [...head, ...packed.map((r, n) => ({ line: `rows/${g.id ?? ""}/${n}`, tasks: r.tasks }))]
   })
@@ -150,19 +184,17 @@ const axisOf = (G: G): Axis => {
 }
 
 /** The rows as tracks: one line per row, the bars and (narrow) the labels above them as items, the rules solved. */
-const tracksOf = (G: G, top: number): Rows => {
+const tracksOf = (G: G, A: Axis, top: number): Rows => {
   const { model, p, fonts, grid, stacked } = G
   const [barH, headH] = [stacked ? 3 * grid : K.lineHeight(fonts.label), K.lineHeight(fonts.section)]
-  const rows = rowsOf(model, p, stacked)
-  const labels = new Map<number, K.Measured>()
+  const labels = new Map(model.tasks.map((t, i) => [i, label(G, t.name, fonts.label, stacked ? G.inner : undefined)]))
+  const rows = rowsOf(G, A, labels, barH)
   const items = rows.flatMap((row): Array<Track.Item> => {
     if (row.head !== undefined) {
       return [{ id: row.line, x: { on: "plot" }, y: { on: row.line }, width: 0, height: headH + 2 * grid }]
     }
     return row.tasks.flatMap((i): Array<Track.Item> => {
-      const lab = label(G, model.tasks[i]?.name ?? "", fonts.label, stacked ? G.inner : undefined)
-      const id = `tasks/${p.keys[i]}`
-      labels.set(i, lab)
+      const [lab = label(G, "", fonts.label), id] = [labels.get(i), `tasks/${p.keys[i]}`]
       const bar: Track.Item = { id, x: { on: "plot" }, y: { on: row.line }, width: 0, height: barH }
       if (!stacked) return [bar]
       const y = { on: row.line, side: "before" as const, gap: barH / 2 + grid }
@@ -211,20 +243,15 @@ const paintOf = (t: Task, m: Look.Metrics): Scene.Paint => {
 
 /** Bars and milestones, each label beside its bar (narrow: above it) where nothing else is, and a press target. */
 const bars = (G: G, A: Axis, R: Rows) => {
-  const { model, p, m, grid, margin, W, stacked, fonts } = G
-  const taken = new Map<string, Array<readonly [number, number]>>()
-  const free = (line: string, a: number, b: number) =>
-    !(taken.get(line) ?? []).some(([u, v]) => a < v + grid && u < b + grid)
+  const { model, p, m, grid, margin, stacked, fonts } = G
+  const taken = new Map<string, Array<Span>>()
   const take = (line: string, a: number, b: number) => taken.set(line, [...(taken.get(line) ?? []), [a, b]])
-  const spans = new Map<number, readonly [number, number]>()
+  const spans = new Map<number, Span>()
   for (const row of R.rows) {
     for (const i of row.tasks) {
-      const [q, [dx, , , h]] = [p.tasks[i], R.box(`tasks/${p.keys[i]}`)]
-      if (q?.start === undefined || q.end === undefined) continue
-      const [s, e, mid] = [A.x(q.start) + dx, A.x(q.shownEnd ?? q.end) + dx, (A.x(q.start) + A.x(q.end)) / 2 + dx]
-      const span = model.tasks[i]?.milestone === true
-        ? [mid - h / 2, mid + h / 2] as const
-        : [s, Math.max(e, s + 2)] as const
+      const [dx, , , h] = R.box(`tasks/${p.keys[i]}`)
+      const span = spanOf(G, A, i, h, dx)
+      if (span === undefined) continue
       spans.set(i, span)
       take(row.line, ...span)
     }
@@ -253,15 +280,14 @@ const bars = (G: G, A: Axis, R: Rows) => {
       }
       let [lx, ly, ink, halo] = [margin, y - grid - lab.box.height, span === undefined ? "text2" : "text", true]
       if (!stacked) {
-        const [pad, right] = [m.space.nodePadding[0], x1 + m.space.nodePadding[0]]
-        const left = x0 - pad - w
+        const [pad, mine] = [m.space.nodePadding[0], taken.get(row.line) ?? []]
         ly = cy - lab.box.height / 2
-        if (span === undefined) lx = A.px0
-        else if (right + w <= W - margin && free(row.line, right, right + w)) lx = right
-        else if (left >= margin && free(row.line, left, left + w)) lx = left
-        else if (t.milestone !== true && t.done !== true && x1 - x0 >= w + 2 * pad) {
-          ;[lx, halo, ink] = [x0 + pad, false, t.active === true ? "text" : "textOnAccent"]
-        } else lx = right
+        lx = span === undefined ? A.px0 : beside(G, mine, span, w, t) ?? x1 + pad
+        if (span !== undefined && lx === x0 + pad) [halo, ink] = [false, t.active === true ? "text" : "textOnAccent"]
+        else if (span !== undefined && meets(mine, [lx, lx + w], 0)) {
+          const message = `${key}'s label meets another bar or label on its row, with no room beside its bar`
+          G.problems.push({ code: "overlap", severity: "warning", at: `/${key}/label`, message })
+        }
       }
       if (halo) take(row.line, lx, lx + w)
       G.needed = Math.max(G.needed, Math.ceil(lx + w + margin))
@@ -394,7 +420,7 @@ export const drawing: Diagram.Drawing<Gantt> = (model, context) => {
   const top = margin + (title === undefined ? 0 : title.box.height + 4 * G.grid)
   G.needed = Math.max(W, title === undefined ? 0 : title.box.width + 2 * margin)
   const A = axisOf(G)
-  const R = tracksOf(G, top)
+  const R = tracksOf(G, A, top)
   const y0 = top + K.lineHeight(fonts.axis) + G.grid
   bars(G, A, R)
   const bottom = axis(G, A, R, [top, y0, verts(G, A, R, y0)])

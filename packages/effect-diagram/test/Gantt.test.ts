@@ -269,6 +269,26 @@ describe("Gantt drawing", () => {
     expect(box(narrow, "tasks/a3/bar").y).toBeGreaterThan(box(narrow, "tasks/a1/bar").y)
   })
 
+  it("shares a compact row only where labels meet nothing: a bar whose label would meet another's takes a new row", () => {
+    const rides = [["n0", "05-22", "07-03"], ["n1", "07-03", "08-14"], ["n2", "08-14", "09-25"], [
+      "n3",
+      "09-25",
+      "11-06"
+    ]]
+    const m = read([
+      "---\ndisplayMode: compact\n---\ngantt\n  dateFormat YYYY-MM-DD\n  section Nightly",
+      ...rides.map(([id, a, b], i) => `    1.${98 + i} :done, ${id}, 2026-${a}, 2026-${b}`),
+      "  section Stable\n    1.98 :done, s0, 2026-08-20, 2026-10-01\n    1.99 :s1, 2026-10-01, 2026-11-12",
+      "    1.100 :s2, 2026-11-12, 2026-12-24"
+    ].join("\n"))
+    for (const width of [390, 1440]) {
+      const { scene, problems } = draw(m, width)
+      expect(problems.filter((p) => p.code === "overlap")).toEqual([])
+      expect(box(scene, "tasks/n2/bar").y).toBe(box(scene, "tasks/n0/bar").y)
+      expect(box(scene, "tasks/n1/bar").y).toBeGreaterThan(box(scene, "tasks/n0/bar").y)
+    }
+  })
+
   it("takes the row gap from a Gap rule, the bar height from a Size rule, and a Nudge in em", () => {
     const base = inputs[0] ?? { tasks: [] }
     const y = (s: Scene.Scene, id: string) => box(s, id).y

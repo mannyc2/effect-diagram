@@ -44,11 +44,24 @@ export const buildDocs = (): string | undefined => {
   return out.exitCode === 0 ? undefined : `${out.stdout.toString()}${out.stderr.toString()}`.trim().slice(-2000)
 }
 
-/** Every built page with its bytes, as dist/pages.json lists them. */
-export const measureDocs = (): { readonly commit: string; readonly pages: ReadonlyArray<DocsPage> } => {
-  const manifest: { commit: string; pages: Record<string, { files: ReadonlyArray<string> }> } = JSON.parse(
-    fs.readFileSync(path.join(DIST, "pages.json"), "utf8")
-  )
+/** A script chunk that loads after a page (step 14's character): its files, and their bytes as a page's are weighed. */
+export interface DocsChunk {
+  readonly name: string
+  readonly files: ReadonlyArray<string>
+  readonly bytes: number
+}
+
+/** Every built page with its bytes, as dist/pages.json lists them, and each chunk it lists. */
+export const measureDocs = (): {
+  readonly commit: string
+  readonly pages: ReadonlyArray<DocsPage>
+  readonly chunks: ReadonlyArray<DocsChunk>
+} => {
+  const manifest: {
+    commit: string
+    pages: Record<string, { files: ReadonlyArray<string> }>
+    chunks?: Record<string, { files: ReadonlyArray<string> }>
+  } = JSON.parse(fs.readFileSync(path.join(DIST, "pages.json"), "utf8"))
   const gz = new Map<string, number>()
   const weigh = (file: string): number => {
     const known = gz.get(file)
@@ -66,14 +79,19 @@ export const measureDocs = (): { readonly commit: string; readonly pages: Readon
       return DEVELOPMENT.filter((d) => text.includes(d.marker)).map((d) => `${file} holds ${d.what}`)
     })
   }))
-  return { commit: manifest.commit, pages }
+  const chunks = Object.entries(manifest.chunks ?? {}).map(([name, { files }]) => ({
+    name,
+    files,
+    bytes: files.reduce((sum, file) => sum + weigh(file), 0)
+  }))
+  return { commit: manifest.commit, pages, chunks }
 }
 
 /** A first row: the measurement plus 10%, rounded up to the next 100 B. */
-export const firstRow = (bytes: number, commit: string): DocsRow => ({
+export const firstRow = (bytes: number, commit: string, step = "13"): DocsRow => ({
   budget: Math.ceil((bytes * 1.1) / 100) * 100,
   measured: bytes,
-  from: `step 13, first measured at ${commit} (bun bench/gates/bytes.ts --docs-rows)`
+  from: `step ${step}, first measured at ${commit} (bun bench/gates/bytes.ts --docs-rows)`
 })
 
 /**

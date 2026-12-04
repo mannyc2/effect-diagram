@@ -164,20 +164,6 @@ const restingPaths = (): ReadonlyArray<{ readonly id: string; readonly d: string
       : []
   )
 
-/** A mark's drawn outline as path data, its transform baked in. */
-const drawnD = (m: Scene.Mark): string => {
-  const o = m._tag === "Path" ? m.outline : Scene.outline(m)
-  const t = m.transform
-  if (t === undefined) return Shapes.pathD(o)
-  const p = o.points
-  const out = new Array<number>(p.length)
-  for (let i = 0; i + 1 < p.length; i += 2) {
-    out[i] = t[0] * p[i]! + t[2] * p[i + 1]! + t[4]
-    out[i + 1] = t[1] * p[i]! + t[3] * p[i + 1]! + t[5]
-  }
-  return Shapes.pathD({ points: out, closed: o.closed })
-}
-
 export const make = (rt: Runtime) => {
   const tours = rt.cast.tours
   const tourOf = (id: string | null) => tours.find((t) => t.id === id)
@@ -329,7 +315,7 @@ export const make = (rt: Runtime) => {
       const vis = m === undefined ? "hidden" : "visible"
       if (el.getAttribute("visibility") !== vis) el.setAttribute("visibility", vis)
       if (m === undefined) continue
-      const d = drawnD(m)
+      const d = Shapes.drawnD(m)
       if (el.getAttribute("d") !== d) el.setAttribute("d", d)
       const op = String(Math.round((m.paint?.opacity ?? 1) * 100) / 100)
       if (el.getAttribute("opacity") !== op) el.setAttribute("opacity", op)

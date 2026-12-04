@@ -249,6 +249,20 @@ export const marks = (b: Body, extra: ReadonlyArray<Mark> = []): ReadonlyArray<M
   return squashed.marks
 }
 
+/** A mark's drawn outline as path data, its transform baked in: what the overlay sets on its element each frame. */
+export const drawnD = (m: Mark): string => {
+  const o = m._tag === "Path" ? m.outline : Scene.outline(m)
+  const t = m.transform
+  if (t === undefined) return pathD(o)
+  const p = o.points
+  const out = new Array<number>(p.length)
+  for (let i = 0; i + 1 < p.length; i += 2) {
+    out[i] = t[0] * p[i]! + t[2] * p[i + 1]! + t[4]
+    out[i + 1] = t[1] * p[i]! + t[3] * p[i + 1]! + t[5]
+  }
+  return pathD({ points: out, closed: o.closed })
+}
+
 /** A mark's points with its transform applied: what is drawn. */
 export const drawnPoints = (m: Mark): Array<number> => {
   const o = m._tag === "Path" ? m.outline : Scene.outline(m)

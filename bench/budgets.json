@@ -2362,6 +2362,16 @@
   "kind": "measured",
   "from": "flowchart 116 of 116 (115 identical), sequence 38 of 38, gantt (s3 section 5), pie 4 of 4, xychart 10 of 10 with 0 part differences"
  },
+  "character": {
+    "note": "Step 14: what a frame of the docs character costs to compute (R-CHAR-41), timed by apps/docs/test/cost.test.ts in `bun run ready`'s tests: every tour on its page's test layout, each frame at 60 fps computed as the overlay's painter computes it (the marks at that time, each element's path data and opacity, the touches due), before the DOM writes. The median and the 95th percentile frame, each the median of 5 passes after a warm one, pass at most `ratio` times their quiet figures. r10's target is 1 ms of script and 1 ms of style and paint a frame on a mid-range phone; the throttled Chrome trace in NOTES.md measures the whole frame.",
+    "frame": {
+      "quietMs": 0.0173,
+      "p95QuietMs": 0.0253,
+      "ratio": 2,
+      "kind": "measured",
+      "from": "step 14, first measured at 0c65ef06 on the shared Mac at load 5 to 10: median 0.0173 / 0.0172 / 0.0174 ms and p95 0.0252 / 0.0256 / 0.0253 ms in three runs, over 11,407 frames of 17 tours (./node_modules/.bin/vitest run --project docs apps/docs/test/cost.test.ts)"
+    }
+  },
   "docs": {
     "note": "Step 13: each docs page's bytes, measured by bench/gates/bytes.ts after `bun run docs:build` (bench/lib/docs.ts): its HTML, assets/site.css and the closure of its entry scripts over their static imports, each gzipped at level 6 and summed; fonts and thumbnails, which load after the page, are not counted. A row starts at its first measurement plus 10%, rounded up to the next 100 B (--docs-rows writes it); it falls freely and rises only through FRICTION.md.",
     "pages": {

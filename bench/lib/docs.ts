@@ -11,7 +11,7 @@
  */
 import * as fs from "node:fs"
 import * as path from "node:path"
-import { ROOT } from "./workspace.ts"
+import { n, ROOT } from "./workspace.ts"
 
 export const APP = path.join(ROOT, "apps/docs")
 const DIST = path.join(APP, "dist")
@@ -104,7 +104,7 @@ export const lowered = (row: DocsRow, bytes: number, commit: string, step: strin
   const next = firstRow(bytes, commit, step)
   return next.budget >= row.budget ? undefined : {
     ...next,
-    from: `step ${step}, lowered from ${row.budget} at ${commit} (bun bench/gates/bytes.ts --docs-rows)`
+    from: `step ${step}, lowered from ${n(row.budget)} B at ${commit} (bun bench/gates/bytes.ts --docs-rows)`
   }
 }
 

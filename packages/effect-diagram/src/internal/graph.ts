@@ -765,7 +765,9 @@ const paintGroupsAndLines = (p: Prep, at: Placed, c: Canvas) => {
     // A group inside a group takes the next tint, so the inner box shows.
     const tint = g.s.fill ?? (depth(g) % 2 === 0 ? "subtle" : "muted")
     const edge = g.s.stroke === undefined ? {} : { stroke: g.s.stroke, strokeWidth: strokeOf(m, g.s, m.stroke.border) }
-    c.marks.push(rect(g.key, g.key, "group", b, { fill: tint, ...edge }, m.radius.group))
+    // A group with no caption is named by its id, as a node with no label is.
+    const box = rect(g.key, g.key, "group", b, { fill: tint, ...edge }, m.radius.group)
+    c.marks.push(g.text === undefined ? { ...box, label: g.id } : box)
     if (g.text === undefined) continue
     const [ink, h, wide] = [g.s.color ?? "text2", g.text.height, g.text.width + icon(g)]
     // The caption starts at the left, or after the lines that pass down through its corner.

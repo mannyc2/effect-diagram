@@ -1,0 +1,147 @@
+er 412x1236 scale 0.95
+border #808790 #6e757e
+canvas #ffffff #111418
+edge #565e69 #989fa8
+surface #ffffff #191d23
+text #1a2028 #eceff2
+relationships/artist->release_group Path 118 144 118 156 118 144 118 156 118 170.7 118 185.3 118 200 118 212 118 200 118 212 fill=none stroke=edge strokeWidth=1.5
+relationships/artist->release_group#head0 Path 126.4 212 123.6 207.2 120.8 202.4 118 197.6 118 202.4 118 207.2 118 212 118 207.2 118 202.4 118 197.6 115.2 202.4 112.4 207.2 109.6 212 fill=none stroke=edge strokeWidth=1.5
+relationships/artist->release_group#head1 Path 118 185.5 121 185.5 123.5 188 123.5 191 123.5 194 121 196.4 118 196.4 115 196.4 112.5 194 112.5 191 112.5 188 115 185.5 118 185.5 z fill=canvas stroke=edge strokeWidth=1.5
+relationships/artist->release_group#tail0 Path 109.6 144 112.4 148.8 115.2 153.6 118 158.4 118 153.6 118 148.8 118 144 118 148.8 118 153.6 118 158.4 120.8 153.6 123.6 148.8 126.4 144 123.6 148.8 120.8 153.6 118 158.4 118 160 118 161.7 118 163.3 115.6 163.3 113.2 163.3 110.8 163.3 115.6 163.3 120.4 163.3 125.2 163.3 fill=none stroke=edge strokeWidth=1.5
+relationships/release_group->release Path 118 340 118 352 165.3 340 165.3 352 165.3 366.7 165.3 381.3 165.3 396 165.3 408 209 396 209 408 fill=none stroke=edge strokeWidth=1.5
+relationships/release_group->release#head0 Path 217.4 408 214.6 403.2 211.8 398.4 209 393.6 209 398.4 209 403.2 209 408 209 403.2 209 398.4 209 393.6 206.2 398.4 203.4 403.2 200.6 408 203.4 403.2 206.2 398.4 209 393.6 209 392 209 390.3 209 388.7 211.4 388.7 213.8 388.7 216.2 388.7 211.4 388.7 206.6 388.7 201.8 388.7 fill=none stroke=edge strokeWidth=1.5
+relationships/release_group->release#tail0 Path 110.8 348.4 115.6 348.4 120.4 348.4 125.2 348.4 122.8 348.4 120.4 348.4 118 348.4 118 350.4 118 352.4 118 354.4 115.6 354.4 113.2 354.4 110.8 354.4 115.6 354.4 120.4 354.4 125.2 354.4 fill=none stroke=edge strokeWidth=1.5
+relationships/release->medium Path 217 536 217 548 217 536 217 548 217 556 217 564 217 572 217 584 217 572 217 584 fill=none stroke=edge strokeWidth=1.5
+relationships/release->medium#head0 Path 225.4 584 222.6 579.2 219.8 574.4 217 569.6 217 574.4 217 579.2 217 584 217 579.2 217 574.4 217 569.6 214.2 574.4 211.4 579.2 208.6 584 fill=none stroke=edge strokeWidth=1.5
+relationships/release->medium#head1 Path 217 557.5 220 557.5 222.5 560 222.5 563 222.5 566 220 568.4 217 568.4 214 568.4 211.5 566 211.5 563 211.5 560 214 557.5 217 557.5 z fill=canvas stroke=edge strokeWidth=1.5
+relationships/release->medium#tail0 Path 209.8 544.4 214.6 544.4 219.4 544.4 224.2 544.4 221.8 544.4 219.4 544.4 217 544.4 217 546.4 217 548.4 217 550.4 214.6 550.4 212.2 550.4 209.8 550.4 214.6 550.4 219.4 550.4 224.2 550.4 fill=none stroke=edge strokeWidth=1.5
+relationships/label->release Path 316 330 316 342 268.7 340 268.7 352 268.7 366.7 268.7 381.3 268.7 396 268.7 408 225 396 225 408 fill=none stroke=edge strokeWidth=1.5
+relationships/label->release#head0 Path 233.4 408 230.6 403.2 227.8 398.4 225 393.6 225 398.4 225 403.2 225 408 225 403.2 225 398.4 225 393.6 222.2 398.4 219.4 403.2 216.6 408 fill=none stroke=edge strokeWidth=1.5
+relationships/label->release#head1 Path 225 381.5 228 381.5 230.5 384 230.5 387 230.5 390 228 392.4 225 392.4 222 392.4 219.5 390 219.5 387 219.5 384 222 381.5 225 381.5 z fill=canvas stroke=edge strokeWidth=1.5
+relationships/label->release#tail0 Path 307.6 330 310.4 334.8 313.2 339.6 316 344.4 316 339.6 316 334.8 316 330 316 334.8 316 339.6 316 344.4 318.8 339.6 321.6 334.8 324.4 330 fill=none stroke=edge strokeWidth=1.5
+relationships/label->release#tail1 Path 316 356.5 313 356.5 310.5 354 310.5 351 310.5 348 313 345.6 316 345.6 319 345.6 321.5 348 321.5 351 321.5 354 319 356.5 316 356.5 z fill=canvas stroke=edge strokeWidth=1.5
+relationships/medium->track Path 217 712 217 724 217 712 217 724 217 732 217 740 217 748 217 760 217 748 217 760 fill=none stroke=edge strokeWidth=1.5
+relationships/medium->track#head0 Path 225.4 760 222.6 755.2 219.8 750.4 217 745.6 217 750.4 217 755.2 217 760 217 755.2 217 750.4 217 745.6 214.2 750.4 211.4 755.2 208.6 760 fill=none stroke=edge strokeWidth=1.5
+relationships/medium->track#head1 Path 217 733.5 220 733.5 222.5 736 222.5 739 222.5 742 220 744.4 217 744.4 214 744.4 211.5 742 211.5 739 211.5 736 214 733.5 217 733.5 z fill=canvas stroke=edge strokeWidth=1.5
+relationships/medium->track#tail0 Path 209.8 720.4 214.6 720.4 219.4 720.4 224.2 720.4 221.8 720.4 219.4 720.4 217 720.4 217 722.4 217 724.4 217 726.4 214.6 726.4 212.2 726.4 209.8 726.4 214.6 726.4 219.4 726.4 224.2 726.4 fill=none stroke=edge strokeWidth=1.5
+relationships/track->recording Path 217 888 217 900 217 888 217 900 217 908 217 916 217 924 217 936 217 924 217 936 fill=none stroke=edge strokeWidth=1.5
+relationships/track->recording#head0 Path 224.2 927.6 219.4 927.6 214.6 927.6 209.8 927.6 212.2 927.6 214.6 927.6 217 927.6 217 925.6 217 923.6 217 921.6 219.4 921.6 221.8 921.6 224.2 921.6 219.4 921.6 214.6 921.6 209.8 921.6 fill=none stroke=edge strokeWidth=1.5
+relationships/track->recording#tail0 Path 208.6 888 211.4 892.8 214.2 897.6 217 902.4 217 897.6 217 892.8 217 888 217 892.8 217 897.6 217 902.4 219.8 897.6 222.6 892.8 225.4 888 fill=none stroke=edge strokeWidth=1.5
+relationships/track->recording#tail1 Path 217 914.5 214 914.5 211.5 912 211.5 909 211.5 906 214 903.6 217 903.6 220 903.6 222.5 906 222.5 909 222.5 912 220 914.5 217 914.5 z fill=canvas stroke=edge strokeWidth=1.5
+relationships/recording->work Path 217 1064 217 1076 217 1064 217 1076 217 1084 217 1092 217 1100 217 1112 217 1100 217 1112 fill=none stroke=edge strokeWidth=1.5
+relationships/recording->work#head0 Path 225.4 1112 222.6 1107.2 219.8 1102.4 217 1097.6 217 1102.4 217 1107.2 217 1112 217 1107.2 217 1102.4 217 1097.6 214.2 1102.4 211.4 1107.2 208.6 1112 fill=none stroke=edge strokeWidth=1.5
+relationships/recording->work#head1 Path 217 1085.5 220 1085.5 222.5 1088 222.5 1091 222.5 1094 220 1096.4 217 1096.4 214 1096.4 211.5 1094 211.5 1091 211.5 1088 214 1085.5 217 1085.5 z fill=canvas stroke=edge strokeWidth=1.5
+relationships/recording->work#tail0 Path 208.6 1064 211.4 1068.8 214.2 1073.6 217 1078.4 217 1073.6 217 1068.8 217 1064 217 1068.8 217 1073.6 217 1078.4 219.8 1073.6 222.6 1068.8 225.4 1064 fill=none stroke=edge strokeWidth=1.5
+relationships/recording->work#tail1 Path 217 1090.5 214 1090.5 211.5 1088 211.5 1085 211.5 1082 214 1079.6 217 1079.6 220 1079.6 222.5 1082 222.5 1085 222.5 1088 220 1090.5 217 1090.5 z fill=canvas stroke=edge strokeWidth=1.5
+entities/artist Rect 21 16 194 128 r3 fill=surface stroke=border strokeWidth=1
+entities/artist#rule0 Path 21 56 85.7 56 150.3 56 215 56 fill=none stroke=border strokeWidth=1
+entities/release_group Rect 16 212 204 128 r3 fill=surface stroke=border strokeWidth=1
+entities/release_group#rule0 Path 16 252 84 252 152 252 220 252 fill=none stroke=border strokeWidth=1
+entities/release Rect 108.5 408 217 128 r3 fill=surface stroke=border strokeWidth=1
+entities/release#rule0 Path 108.5 448 180.8 448 253.2 448 325.5 448 fill=none stroke=border strokeWidth=1
+entities/medium Rect 145 584 144 128 r3 fill=surface stroke=border strokeWidth=1
+entities/medium#rule0 Path 145 624 193 624 241 624 289 624 fill=none stroke=border strokeWidth=1
+entities/label Rect 236 222 160 108 r3 fill=surface stroke=border strokeWidth=1
+entities/label#rule0 Path 236 262 289.3 262 342.7 262 396 262 fill=none stroke=border strokeWidth=1
+entities/track Rect 134.5 760 165 128 r3 fill=surface stroke=border strokeWidth=1
+entities/track#rule0 Path 134.5 800 189.5 800 244.5 800 299.5 800 fill=none stroke=border strokeWidth=1
+entities/recording Rect 134 936 166 128 r3 fill=surface stroke=border strokeWidth=1
+entities/recording#rule0 Path 134 976 189.3 976 244.7 976 300 976 fill=none stroke=border strokeWidth=1
+entities/work Rect 137 1112 160 108 r3 fill=surface stroke=border strokeWidth=1
+entities/work#rule0 Path 137 1152 190.3 1152 243.7 1152 297 1152 fill=none stroke=border strokeWidth=1
+entities/artist#label Text 118 41 middle "artist" widths=36 font=14/500 "Geist ED" fill=text
+entities/artist#0.0.0 Text 35 75 start "int" widths=17 font=14/400 "Geist ED" fill=text
+entities/artist#0.0.1 Text 98.3 75 start "id" widths=11.7 font=14/400 "Geist ED" fill=text
+entities/artist#0.0.2 Text 182.2 75 start "PK" widths=18.1 font=14/400 "Geist ED" fill=text
+entities/artist#0.1.0 Text 35 95 start "uuid" widths=27.8 font=14/400 "Geist ED" fill=text
+entities/artist#0.1.1 Text 98.3 95 start "gid" widths=20.1 font=14/400 "Geist ED" fill=text
+entities/artist#0.2.0 Text 35 115 start "varchar" widths=49.3 font=14/400 "Geist ED" fill=text
+entities/artist#0.2.1 Text 98.3 115 start "name" widths=36 font=14/400 "Geist ED" fill=text
+entities/artist#0.3.0 Text 35 135 start "varchar" widths=49.3 font=14/400 "Geist ED" fill=text
+entities/artist#0.3.1 Text 98.3 135 start "sort_name" widths=69.9 font=14/400 "Geist ED" fill=text
+entities/release_group#label Text 118 237 middle "release_group" widths=95.9 font=14/500 "Geist ED" fill=text
+entities/release_group#0.0.0 Text 30 271 start "int" widths=17 font=14/400 "Geist ED" fill=text
+entities/release_group#0.0.1 Text 93.3 271 start "id" widths=11.7 font=14/400 "Geist ED" fill=text
+entities/release_group#0.0.2 Text 187.9 271 start "PK" widths=18.1 font=14/400 "Geist ED" fill=text
+entities/release_group#0.1.0 Text 30 291 start "uuid" widths=27.8 font=14/400 "Geist ED" fill=text
+entities/release_group#0.1.1 Text 93.3 291 start "gid" widths=20.1 font=14/400 "Geist ED" fill=text
+entities/release_group#0.2.0 Text 30 311 start "varchar" widths=49.3 font=14/400 "Geist ED" fill=text
+entities/release_group#0.2.1 Text 93.3 311 start "name" widths=36 font=14/400 "Geist ED" fill=text
+entities/release_group#0.3.0 Text 30 331 start "int" widths=17 font=14/400 "Geist ED" fill=text
+entities/release_group#0.3.1 Text 93.3 331 start "artist_credit" widths=80.5 font=14/400 "Geist ED" fill=text
+entities/release_group#0.3.2 Text 187.9 331 start "FK" widths=17.2 font=14/400 "Geist ED" fill=text
+entities/release#label Text 217 433 middle "release" widths=49.1 font=14/500 "Geist ED" fill=text
+entities/release#0.0.0 Text 122.5 467 start "int" widths=17 font=14/400 "Geist ED" fill=text
+entities/release#0.0.1 Text 185.8 467 start "id" widths=11.7 font=14/400 "Geist ED" fill=text
+entities/release#0.0.2 Text 293.2 467 start "PK" widths=18.1 font=14/400 "Geist ED" fill=text
+entities/release#0.1.0 Text 122.5 487 start "uuid" widths=27.8 font=14/400 "Geist ED" fill=text
+entities/release#0.1.1 Text 185.8 487 start "gid" widths=20.1 font=14/400 "Geist ED" fill=text
+entities/release#0.2.0 Text 122.5 507 start "varchar" widths=49.3 font=14/400 "Geist ED" fill=text
+entities/release#0.2.1 Text 185.8 507 start "name" widths=36 font=14/400 "Geist ED" fill=text
+entities/release#0.3.0 Text 122.5 527 start "int" widths=17 font=14/400 "Geist ED" fill=text
+entities/release#0.3.1 Text 185.8 527 start "release_group" widths=93.4 font=14/400 "Geist ED" fill=text
+entities/release#0.3.2 Text 293.2 527 start "FK" widths=17.2 font=14/400 "Geist ED" fill=text
+entities/medium#label Text 217 609 middle "medium" widths=53.2 font=14/500 "Geist ED" fill=text
+entities/medium#0.0.0 Text 159 643 start "int" widths=17 font=14/400 "Geist ED" fill=text
+entities/medium#0.0.1 Text 190 643 start "id" widths=11.7 font=14/400 "Geist ED" fill=text
+entities/medium#0.0.2 Text 256.1 643 start "PK" widths=18.1 font=14/400 "Geist ED" fill=text
+entities/medium#0.1.0 Text 159 663 start "int" widths=17 font=14/400 "Geist ED" fill=text
+entities/medium#0.1.1 Text 190 663 start "release" widths=47.6 font=14/400 "Geist ED" fill=text
+entities/medium#0.1.2 Text 256.1 663 start "FK" widths=17.2 font=14/400 "Geist ED" fill=text
+entities/medium#0.2.0 Text 159 683 start "int" widths=17 font=14/400 "Geist ED" fill=text
+entities/medium#0.2.1 Text 190 683 start "position" widths=52.1 font=14/400 "Geist ED" fill=text
+entities/medium#0.3.0 Text 159 703 start "int" widths=17 font=14/400 "Geist ED" fill=text
+entities/medium#0.3.1 Text 190 703 start "format" widths=44.3 font=14/400 "Geist ED" fill=text
+entities/medium#0.3.2 Text 256.1 703 start "FK" widths=17.2 font=14/400 "Geist ED" fill=text
+entities/label#label Text 316 247 middle "label" widths=32.4 font=14/500 "Geist ED" fill=text
+entities/label#0.0.0 Text 250 281 start "int" widths=17 font=14/400 "Geist ED" fill=text
+entities/label#0.0.1 Text 313.3 281 start "id" widths=11.7 font=14/400 "Geist ED" fill=text
+entities/label#0.0.2 Text 363.3 281 start "PK" widths=18.1 font=14/400 "Geist ED" fill=text
+entities/label#0.1.0 Text 250 301 start "uuid" widths=27.8 font=14/400 "Geist ED" fill=text
+entities/label#0.1.1 Text 313.3 301 start "gid" widths=20.1 font=14/400 "Geist ED" fill=text
+entities/label#0.2.0 Text 250 321 start "varchar" widths=49.3 font=14/400 "Geist ED" fill=text
+entities/label#0.2.1 Text 313.3 321 start "name" widths=36 font=14/400 "Geist ED" fill=text
+entities/track#label Text 217 785 middle "track" widths=35.6 font=14/500 "Geist ED" fill=text
+entities/track#0.0.0 Text 148.5 819 start "int" widths=17 font=14/400 "Geist ED" fill=text
+entities/track#0.0.1 Text 190.3 819 start "id" widths=11.7 font=14/400 "Geist ED" fill=text
+entities/track#0.0.2 Text 266.7 819 start "PK" widths=18.1 font=14/400 "Geist ED" fill=text
+entities/track#0.1.0 Text 148.5 839 start "uuid" widths=27.8 font=14/400 "Geist ED" fill=text
+entities/track#0.1.1 Text 190.3 839 start "gid" widths=20.1 font=14/400 "Geist ED" fill=text
+entities/track#0.2.0 Text 148.5 859 start "int" widths=17 font=14/400 "Geist ED" fill=text
+entities/track#0.2.1 Text 190.3 859 start "medium" widths=52.2 font=14/400 "Geist ED" fill=text
+entities/track#0.2.2 Text 266.7 859 start "FK" widths=17.2 font=14/400 "Geist ED" fill=text
+entities/track#0.3.0 Text 148.5 879 start "int" widths=17 font=14/400 "Geist ED" fill=text
+entities/track#0.3.1 Text 190.3 879 start "recording" widths=62.3 font=14/400 "Geist ED" fill=text
+entities/track#0.3.2 Text 266.7 879 start "FK" widths=17.2 font=14/400 "Geist ED" fill=text
+entities/recording#label Text 217 961 middle "recording" widths=64.1 font=14/500 "Geist ED" fill=text
+entities/recording#0.0.0 Text 148 995 start "int" widths=17 font=14/400 "Geist ED" fill=text
+entities/recording#0.0.1 Text 211.3 995 start "id" widths=11.7 font=14/400 "Geist ED" fill=text
+entities/recording#0.0.2 Text 267 995 start "PK" widths=18.1 font=14/400 "Geist ED" fill=text
+entities/recording#0.1.0 Text 148 1015 start "uuid" widths=27.8 font=14/400 "Geist ED" fill=text
+entities/recording#0.1.1 Text 211.3 1015 start "gid" widths=20.1 font=14/400 "Geist ED" fill=text
+entities/recording#0.2.0 Text 148 1035 start "varchar" widths=49.3 font=14/400 "Geist ED" fill=text
+entities/recording#0.2.1 Text 211.3 1035 start "name" widths=36 font=14/400 "Geist ED" fill=text
+entities/recording#0.3.0 Text 148 1055 start "int" widths=17 font=14/400 "Geist ED" fill=text
+entities/recording#0.3.1 Text 211.3 1055 start "length" widths=41.7 font=14/400 "Geist ED" fill=text
+entities/work#label Text 217 1137 middle "work" widths=33.9 font=14/500 "Geist ED" fill=text
+entities/work#0.0.0 Text 151 1171 start "int" widths=17 font=14/400 "Geist ED" fill=text
+entities/work#0.0.1 Text 214.3 1171 start "id" widths=11.7 font=14/400 "Geist ED" fill=text
+entities/work#0.0.2 Text 264.3 1171 start "PK" widths=18.1 font=14/400 "Geist ED" fill=text
+entities/work#0.1.0 Text 151 1191 start "uuid" widths=27.8 font=14/400 "Geist ED" fill=text
+entities/work#0.1.1 Text 214.3 1191 start "gid" widths=20.1 font=14/400 "Geist ED" fill=text
+entities/work#0.2.0 Text 151 1211 start "varchar" widths=49.3 font=14/400 "Geist ED" fill=text
+entities/work#0.2.1 Text 214.3 1211 start "name" widths=36 font=14/400 "Geist ED" fill=text
+relationships/artist->release_group#back Rect 59.4 156 117.2 44 r3 fill=canvas
+relationships/artist->release_group#label Text 118 173 middle "credited through\nartist_credit" widths=109.2 80.5 font=14/400 leading=20 "Geist ED" fill=text
+relationships/release_group->release#back Rect 138.6 362 53.3 24 r3 fill=canvas
+relationships/release_group->release#label Text 165.3 379 middle "groups" widths=45.3 font=14/400 "Geist ED" fill=text
+relationships/release->medium#back Rect 195.2 548 43.5 24 r3 fill=canvas
+relationships/release->medium#label Text 217 565 middle "holds" widths=35.5 font=14/400 "Geist ED" fill=text
+relationships/label->release#back Rect 203.9 352 129.6 44 r3 fill=canvas
+relationships/label->release#label Text 268.7 369 middle "release_label, with\na catalog_number" widths=121.6 117.6 font=14/400 leading=20 "Geist ED" fill=text
+relationships/medium->track#back Rect 199.4 724 35.2 24 r3 fill=canvas
+relationships/medium->track#label Text 217 741 middle "lists" widths=27.2 font=14/400 "Geist ED" fill=text
+relationships/track->recording#back Rect 195.7 900 42.6 24 r3 fill=canvas
+relationships/track->recording#label Text 217 917 middle "plays" widths=34.6 font=14/400 "Geist ED" fill=text
+relationships/recording->work#back Rect 155.6 1076 122.7 24 r3 fill=canvas
+relationships/recording->work#label Text 217 1093 middle "l_recording_work" widths=114.7 font=14/400 "Geist ED" fill=text

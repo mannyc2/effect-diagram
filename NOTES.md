@@ -2923,9 +2923,10 @@ docs lane left: 19 drawn, 12 planned. The choices the guide and the catalog leav
   grid, ./Layout, ., and the pages that hold them". The lead's call: grid left the kit's engines (12167b1d), so a
   class, er, state, requirement, use case or agentflow model that names grid gets it where the host offers it
   (`Layout.provide([Layout.grid])`) and is said `unknown-engine` and drawn by layered elsewhere
-  (test/KitEngines.test.ts). Those six fell about 5.2 KB gzip each, under their rows; the types that run grid, `.`,
-  ./Layout and the pages that hold them rise by about 4.3 KB. 0774a0bf sets the rows from bytes.ts and lines.ts at
-  4a564ccd (24 bytes rows and 2 lines rows; 24a0e0ab's raises of the six withdrawn).
+  (test/KitEngines.test.ts). Those six fell about 5.2 KB gzip each and their 18 rows fall to their measurement; the
+  types that run grid, `.`, ./Layout and the pages that hold them rise by about 4.3 KB. 26ab7d78 sets every row from
+  bytes.ts at c1d3f712 (24 raised, 18 lowered; step 7's lines 1,640 and swimlane's 180 stand), with FRICTION.md's
+  entry for the merge of rewrite eaa52ad3: no row rises from it (`.`: rewrite +0, this lane +5,141).
 
 ## Step 14: Character
 

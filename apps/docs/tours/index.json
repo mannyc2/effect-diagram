@@ -1,0 +1,33 @@
+{
+  "tours": [
+    {
+      "id": "home",
+      "title": "A tour of this page",
+      "words": ["tour", "home", "examples", "gallery", "search", "find"],
+      "steps": [
+        { "_tag": "go", "to": "lede" },
+        { "_tag": "say", "text": "Every drawing here is made from text, by the library itself.", "mood": "happy" },
+        { "_tag": "go", "to": "facts", "by": "hop" },
+        { "_tag": "point", "at": "facts", "hold": 800 },
+        { "_tag": "say", "text": "Thirty-three types, each read from Mermaid and drawn to fit its width." },
+        { "_tag": "press", "at": "ui:search" },
+        { "_tag": "say", "text": "Type here to find one: try type:sequence or from:spec.", "mood": "curious" },
+        { "_tag": "react", "kind": "nod" }
+      ]
+    },
+    {
+      "id": "scroll",
+      "title": "Follow along as you scroll",
+      "words": ["scroll", "follow", "shelves"],
+      "clock": "scroll",
+      "section": "lede",
+      "steps": [
+        { "_tag": "go", "to": "lede" },
+        { "_tag": "look", "at": "gallery" },
+        { "_tag": "go", "to": "gallery", "by": "hop" },
+        { "_tag": "say", "text": "Scroll on: the shelves below are every example, drawn." },
+        { "_tag": "react", "kind": "cheer" }
+      ]
+    }
+  ]
+}

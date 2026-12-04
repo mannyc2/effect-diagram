@@ -2355,6 +2355,16 @@
   "kind": "measured",
   "from": "flowchart 116 of 116 (115 identical), sequence 38 of 38, gantt (s3 section 5), pie 4 of 4, xychart 10 of 10 with 0 part differences"
  },
+  "character": {
+    "note": "Step 14: what a frame of the docs character costs to compute (R-CHAR-41), timed by apps/docs/test/cost.test.ts in `bun run ready`'s tests: every tour on its page's test layout, each frame at 60 fps computed as the overlay's painter computes it (the marks at that time, each element's path data and opacity, the touches due), before the DOM writes. Each frame is timed three times and its least kept; the median and the 95th percentile frame, each the least of 5 passes after a warm one, pass at most `ratio` times their quiet figures. r10's target is 1 ms of script and 1 ms of style and paint a frame on a mid-range phone; the throttled Chrome trace in NOTES.md measures the whole frame.",
+    "frame": {
+      "quietMs": 0.016,
+      "p95QuietMs": 0.0228,
+      "ratio": 2,
+      "kind": "measured",
+      "from": "step 14, first measured at fa7c8ebf on the shared Mac at load 7 to 17, each frame timed three times and its least kept, each figure the least of 5 passes: median 0.0159 / 0.0159 / 0.0161 ms and p95 0.0227 / 0.0229 / 0.0228 ms in three runs alone, over 11,407 frames of 17 tours (./node_modules/.bin/vitest run --project docs apps/docs/test/cost.test.ts); 0.0196 and 0.0380 ms with the effect-diagram, bench and docs projects running beside it, as in `bun run ready`"
+    }
+  },
   "docs": {
     "note": "Step 13: each docs page's bytes, measured by bench/gates/bytes.ts after `bun run docs:build` (bench/lib/docs.ts): its HTML, assets/site.css and the closure of its entry scripts over their static imports, each gzipped at level 6 and summed; fonts and thumbnails, which load after the page, are not counted. A row starts at its first measurement plus 10%, rounded up to the next 100 B (--docs-rows writes it); it falls freely and rises only through FRICTION.md.",
     "pages": {
@@ -3167,6 +3177,44 @@
         "budget": 10900,
         "measured": 9882,
         "from": "step 13, first measured at dfd7014e (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/character-draws-diagram": {
+        "budget": 8300,
+        "measured": 7510,
+        "from": "step 14 (the character's examples), first measured at ac4c3f3e (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/character-morph-split-merge": {
+        "budget": 7800,
+        "measured": 7090,
+        "from": "step 14 (the character's examples), first measured at ac4c3f3e (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/character-points-at-part": {
+        "budget": 8100,
+        "measured": 7342,
+        "from": "step 14 (the character's examples), first measured at ac4c3f3e (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/character-tour": {
+        "budget": 7300,
+        "measured": 6610,
+        "from": "step 14 (the character's examples), first measured at ac4c3f3e (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/character-reduced-motion": {
+        "budget": 7400,
+        "measured": 6650,
+        "from": "step 14 (the character's examples), first measured at ac4c3f3e (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/character-on-the-page": {
+        "budget": 6600,
+        "measured": 5936,
+        "from": "step 14 (the character's examples), first measured at ac4c3f3e (bun bench/gates/bytes.ts --docs-rows)"
+      }
+    },
+    "chunksNote": "Step 14: each script chunk a page loads after it is idle (the character), weighed as a page's scripts are: the chunk's entry and the closure of its static imports, each gzipped at level 6 and summed. The character is bundled on its own, one file with its own copy of Effect and Effect UI, so that it leaves the pages' chunks as they were. The cast file it fetches (/c/<page>.json) is not counted. A row starts at its first measurement plus 10%, rounded up to the next 100 B (--docs-rows writes it).",
+    "chunks": {
+      "character": {
+        "budget": 135900,
+        "measured": 123482,
+        "from": "step 14, first measured at 163b2e59 (bun bench/gates/bytes.ts --docs-rows)"
       }
     }
   }

@@ -1,0 +1,46 @@
+mindmap 596x242
+accentLine #587dce #5b7ec8
+accentTint #eff4fd #1a2438
+border #808790 #6e757e
+canvas #ffffff #111418
+edge #565e69 #989fa8
+surface #ffffff #191d23
+text #1a2028 #eceff2
+lines/body Path 309 131.5 323 131.5 337 131.5 351 131.5 fill=none stroke=edge strokeWidth=1.5
+lines/radius Path 404 131.5 427 131.5 409 68.5 432 68.5 fill=none stroke=edge strokeWidth=1.5
+lines/squash Path 404 131.5 416 131.5 420 110.5 432 110.5 fill=none stroke=edge strokeWidth=1.5
+lines/line Path 404 131.5 416 131.5 420 152.5 432 152.5 fill=none stroke=edge strokeWidth=1.5
+lines/arrow Path 404 131.5 427 131.5 409 194.5 432 194.5 fill=none stroke=edge strokeWidth=1.5
+lines/face Path 229 131.5 205.3 131.5 210.7 74 187 74 fill=none stroke=edge strokeWidth=1.5
+lines/lid Path 138 74 121.2 74 126.8 32 110 32 fill=none stroke=edge strokeWidth=1.5
+lines/brows Path 138 74 126 74 122 74 110 74 fill=none stroke=edge strokeWidth=1.5
+lines/moods Path 138 74 121.2 74 126.8 116 110 116 fill=none stroke=edge strokeWidth=1.5
+lines/mouth Path 229 131.5 205.3 131.5 210.7 189 187 189 fill=none stroke=edge strokeWidth=1.5
+lines/open Path 125 189 113 189 109 168 97 168 fill=none stroke=edge strokeWidth=1.5
+lines/curve Path 125 189 113 189 109 210 97 210 fill=none stroke=edge strokeWidth=1.5
+nodes/rig Ellipse 269 131.5 40 40 fill=accentTint stroke=accentLine strokeWidth=1
+nodes/body Rect 351 115.5 53 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/radius Rect 432 52.5 98 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/squash Rect 432 94.5 148 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/line Rect 432 136.5 131 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/arrow Rect 432 178.5 71 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/face Rect 138 58 49 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/lid Rect 61 16 49 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/brows Rect 21 58 89 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/moods Rect 33 100 77 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/mouth Rect 125 173 62 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/open Rect 31 152 66 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/curve Rect 16 194 81 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/rig#label Text 269 137.2 middle "the rig" widths=50.4 font=16/600 "Geist ED" fill=text
+nodes/body#label Text 377.5 136.5 middle "body" widths=32.2 font=14/400 "Geist ED" fill=text
+nodes/radius#label Text 481 73.5 middle "radius 18 px" widths=77.4 font=14/400 "Geist ED" fill=text
+nodes/squash#label Text 506 115.5 middle "squash 0, area kept" widths=127.9 font=14/400 "Geist ED" fill=text
+nodes/line#label Text 497.5 157.5 middle "a line past 3 radii" widths=110.4 font=14/400 "Geist ED" fill=text
+nodes/arrow#label Text 467.5 199.5 middle "arrow 0" widths=50.6 font=14/400 "Geist ED" fill=text
+nodes/face#label Text 162.5 79 middle "face" widths=28.7 font=14/400 "Geist ED" fill=text
+nodes/lid#label Text 85.5 37 middle "lid 0" widths=28.3 font=14/400 "Geist ED" fill=text
+nodes/brows#label Text 65.5 79 middle "brows 0, 0" widths=68.8 font=14/400 "Geist ED" fill=text
+nodes/moods#label Text 71.5 121 middle "5 moods" widths=56.2 font=14/400 "Geist ED" fill=text
+nodes/mouth#label Text 156 194 middle "mouth" widths=42 font=14/400 "Geist ED" fill=text
+nodes/open#label Text 64 173 middle "open 0" widths=45.1 font=14/400 "Geist ED" fill=text
+nodes/curve#label Text 56.5 215 middle "curve 0.2" widths=60.6 font=14/400 "Geist ED" fill=text

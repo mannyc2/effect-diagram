@@ -579,7 +579,11 @@ export const nearStill = <M, E>(
         const again = (yield* draw(scene)).scene
         if (Keys.same(again, scene)) continue
         const moved = again.marks.find((m, i) => !Keys.same(m, scene.marks[i]))
-        return failed("nearStill", { model, width }, `drawn again from its own scene, ${moved?.id ?? "the scene"} changed`)
+        return failed(
+          "nearStill",
+          { model, width },
+          `drawn again from its own scene, ${moved?.id ?? "the scene"} changed`
+        )
       }
     }
     return { law: "nearStill", ok: true }

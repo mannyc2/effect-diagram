@@ -4313,3 +4313,45 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
 - Smaller changes tried: the test written as four comparisons of the chord's ends with the box (`ax < b.x && bx < b.x`
   and so on), the same results, 0 to 5 B more a row; not kept.
 - Win it back: none planned.
+
+## 2026-12-04: lines, step 5 Fit, 490 -> 510, and bytes, seventeen rows (lane speed-4 merged with rewrite d0d457b6)
+
+- Step and commit: the merge b60d4c99 and 5, 6a97d70e; the rows in the commit that adds this entry, which sets each
+  row from the next entry's measurement where that entry raises it too.
+- Measurement: `bun bench/gates/lines.ts` at 6a97d70e: step 5 +506 code lines, against rewrite d0d457b6's 487 by the
+  same gate (the lane's share 19: 18 at a4388171, the bisection shared and the memo, and 6a97d70e's 1), rounded up to
+  10. `bun bench/gates/bytes.ts` on rewrite d0d457b6 and at 6a97d70e (gzip), the rows it failed: `.` 125,069 ->
+  125,332; ./Board 44,127 -> 44,209; ./Drag 30,753 -> 30,831; ./Fit 2,399 -> 2,456; ./ui 29,361 -> 29,565 (its row
+  29,500, the lane's); the board page 92,163 -> 92,674; the flowchart page, draw only, 57,835 -> 58,178, and from
+  Mermaid 76,311 -> 76,711; the eventmodeling page, draw only, 25,232 -> 25,309, and from Mermaid 39,060 -> 39,111;
+  the gitgraph page, draw only, 24,779 -> 24,858; the journey page from Mermaid 36,013 -> 36,107; the kanban page,
+  draw only, 22,980 -> 23,062, and from Mermaid 35,671 -> 35,767; the timeline page, draw only, 23,578 -> 23,672, and
+  from Mermaid 36,548 -> 36,638; the toy page, draw only, 39,556 -> 39,669. Each rounded up to 100 B.
+- Cause: the shares add. Lane near's (the layered engine's near passes, Fit's hand-off of the last scene) and the
+  lane's (the bisection Fit.boundaries and Diagram.responsive share, the bound for groups, the attempt's memo, the
+  chord skip; 6a97d70e keys the memo by the last scene and draws a responsive range again when one is given) were
+  each measured on its own base; on one tree they pass the rows rewrite set from near's alone.
+- Smaller change tried: none at the merge.
+- Win it back: as each lane's entries say; the memo (25d5df4c) is the lead's call (NOTES.md, "Speed, firstBoard").
+
+## 2026-12-04: lines, step 3 Paint, 2,020 -> 2,040, and bytes, nineteen rows (lane speed-4: the overlap check's spans)
+
+- Step and commit: 3, 0a0f8ee7; the rows in the commit that adds this entry.
+- Measurement: step 3 +2,031 code lines by `bun bench/gates/lines.ts` at 0a0f8ee7, against 2,011 at 6a97d70e,
+  rounded up to 10. `bun bench/gates/bytes.ts` at 6a97d70e and at 0a0f8ee7 (gzip): `.` 125,332 -> 125,504; ./Board
+  44,209 -> 44,375; ./Drag 30,831 -> 30,987; ./ui 29,565 -> 29,737; the board page 92,674 -> 92,839; the flowchart
+  page, draw only, 58,178 -> 58,351, and from Mermaid 76,711 -> 76,855; the eventmodeling page, draw only, 25,309 ->
+  25,480, and from Mermaid 39,111 -> 39,292; the gitgraph page, draw only, 24,858 -> 25,045, and from Mermaid 39,794
+  -> 40,002; the journey page, draw only, 23,487 -> 23,669, and from Mermaid 36,107 -> 36,287; the kanban page, draw
+  only, 23,062 -> 23,220, and from Mermaid 35,767 -> 35,963; the timeline page, draw only, 23,672 -> 23,844, and from
+  Mermaid 36,638 -> 36,817; the toy page, draw only, 39,669 -> 39,845. Each rounded up to 100 B.
+- Cause: item 5 of the lane's brief, on the tree with lane near (drags draw near). A drag state at 500 nodes asks the
+  overlap check (`crosses`, every draw's finish) about one long line, the reconnected end's, of about 1,400 to 1,600
+  chords, for each of 170 to 200 labels its box reaches: 240,000 to 330,000 chords a render, the chord skip only
+  making each cheaper. Each span of 16 chords now keeps its least and greatest x and y, once a line, and a span whose
+  box misses the label's is passed by: no chord in it can reach the label. Every drawing and drag state the same as
+  at rewrite d0d457b6 (NOTES.md). On every page that draws, 160 to 200 B.
+- Smaller changes tried: the spans as four running bounds a point (a loop and a helper for the test), 15 to 46 B
+  more a row; not kept.
+- Win it back: leaving 0a0f8ee7 out (the lead's call) takes 160 to 200 B off each row and gives the 500-node drag the
+  chord skip's figures back (NOTES.md, "Speed, firstBoard").

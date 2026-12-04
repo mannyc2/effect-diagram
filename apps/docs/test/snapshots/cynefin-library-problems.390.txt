@@ -19,7 +19,7 @@ boundary.cliff Path 195 450 205.7 536.8 178.9 688.7 200.4 775.5 184.3 818.9 198.
 ground.confusion Ellipse 195 450 88 64 fill=canvas stroke=edge strokeWidth=1 dash=6 4
 region.confusion Ellipse 195 450 88 64 fill=categorical.4 opacity=0.18
 label.complex Text 105.5 160.2 middle "Complex" widths=69.7 font=16/600 "Geist ED" fill=text
-note.complex.0 Text 105.5 178.8 middle "Probe → Sense\n→ Respond" widths=86.9 65.2 font=12/500/italic leading=16 "Geist ED" fill=text2
+note.complex.0 Text 105.5 178.8 middle "Probe → Sense\n→ Respond" widths=84.5 62.8 font=12/500/italic leading=16 "Geist ED" fill=text2
 note.complex.1 Text 105.5 210.8 middle "Emergent practices" widths=112.4 font=12/500/italic "Geist ED" fill=text2
 items/low-contrast Rect 53.4 224.5 104.2 29 r6 fill=canvas stroke=edge strokeWidth=1
 items/low-contrast#text Text 105.5 244 middle "low-contrast" widths=84.2 font=14/400 "Geist ED" fill=text
@@ -28,7 +28,7 @@ items/series-too-close#text Text 105.5 279 middle "series-too-close" widths=106.
 items/overlap Rect 71.3 294.5 68.5 29 r6 fill=canvas stroke=edge strokeWidth=1
 items/overlap#text Text 105.5 314 middle "overlap" widths=48.5 font=14/400 "Geist ED" fill=text
 label.complicated Text 284.5 107.7 middle "Complicated" widths=99.3 font=16/600 "Geist ED" fill=text
-note.complicated.0 Text 284.5 126.3 middle "Sense → Analyse\n→ Respond" widths=98.6 65.2 font=12/500/italic leading=16 "Geist ED" fill=text2
+note.complicated.0 Text 284.5 126.3 middle "Sense → Analyse\n→ Respond" widths=96.2 62.8 font=12/500/italic leading=16 "Geist ED" fill=text2
 note.complicated.1 Text 284.5 158.3 middle "Good practices" widths=86.6 font=12/500/italic "Geist ED" fill=text2
 items/wrong-value Rect 233.5 172 102 29 r6 fill=canvas stroke=edge strokeWidth=1
 items/wrong-value#text Text 284.5 191.5 middle "wrong-value" widths=82 font=14/400 "Geist ED" fill=text
@@ -42,15 +42,15 @@ items/unknown-engine Rect 219.6 312 129.8 29 r6 fill=canvas stroke=edge strokeWi
 items/unknown-engine#text Text 284.5 331.5 middle "unknown-engine" widths=109.8 font=14/400 "Geist ED" fill=text
 items/too-narrow Rect 237.8 347 93.3 29 r6 fill=canvas stroke=edge strokeWidth=1
 items/too-narrow#text Text 284.5 366.5 middle "too-narrow" widths=73.3 font=14/400 "Geist ED" fill=text
-label.chaotic Text 105.5 611.7 middle "Chaotic" widths=60.5 font=16/600 "Geist ED" fill=text
-note.chaotic.0 Text 105.5 630.3 middle "Act → Sense\n→ Respond" widths=73 65.2 font=12/500/italic leading=16 "Geist ED" fill=text2
-note.chaotic.1 Text 105.5 662.3 middle "Novel practices" widths=89.6 font=12/500/italic "Geist ED" fill=text2
-items/too-large Rect 65.3 676 80.3 29 r6 fill=canvas stroke=edge strokeWidth=1
-items/too-large#text Text 105.5 695.5 middle "too-large" widths=60.3 font=14/400 "Geist ED" fill=text
-items/syntax Rect 73.3 711 64.3 29 r6 fill=canvas stroke=edge strokeWidth=1
-items/syntax#text Text 105.5 730.5 middle "syntax" widths=44.3 font=14/400 "Geist ED" fill=text
+label.chaotic Text 105.5 619.7 middle "Chaotic" widths=60.5 font=16/600 "Geist ED" fill=text
+note.chaotic.0 Text 105.5 638.3 middle "Act → Sense → Respond" widths=136.2 font=12/500/italic "Geist ED" fill=text2
+note.chaotic.1 Text 105.5 654.3 middle "Novel practices" widths=89.6 font=12/500/italic "Geist ED" fill=text2
+items/too-large Rect 65.3 668 80.3 29 r6 fill=canvas stroke=edge strokeWidth=1
+items/too-large#text Text 105.5 687.5 middle "too-large" widths=60.3 font=14/400 "Geist ED" fill=text
+items/syntax Rect 73.3 703 64.3 29 r6 fill=canvas stroke=edge strokeWidth=1
+items/syntax#text Text 105.5 722.5 middle "syntax" widths=44.3 font=14/400 "Geist ED" fill=text
 label.clear Text 284.5 611.7 middle "Clear" widths=41.6 font=16/600 "Geist ED" fill=text
-note.clear.0 Text 284.5 630.3 middle "Sense → Categorise\n→ Respond" widths=115.7 65.2 font=12/500/italic leading=16 "Geist ED" fill=text2
+note.clear.0 Text 284.5 630.3 middle "Sense → Categorise\n→ Respond" widths=113.3 62.8 font=12/500/italic leading=16 "Geist ED" fill=text2
 note.clear.1 Text 284.5 662.3 middle "Best practices" widths=83.1 font=12/500/italic "Geist ED" fill=text2
 items/duplicate-id Rect 235.4 676 98.2 29 r6 fill=canvas stroke=edge strokeWidth=1
 items/duplicate-id#text Text 284.5 695.5 middle "duplicate-id" widths=78.2 font=14/400 "Geist ED" fill=text

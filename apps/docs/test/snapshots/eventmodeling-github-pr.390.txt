@@ -1,0 +1,105 @@
+eventmodeling 390x1432
+border #808790 #6e757e
+canvas #ffffff #111418
+categorical.0 #e69f00 #e69f00
+categorical.2 #009e73 #2bb98f
+categorical.4 #0072b2 #4a9fdf
+categorical.6 #cc79a7 #d98db8
+edge #565e69 #989fa8
+surface #ffffff #191d23
+text #1a2028 #eceff2
+text2 #535c66 #b5bbc2
+frames/02/from/01 Path 68 248 68 253 68 258 68 263 fill=none stroke=edge strokeWidth=1.5
+frames/02/from/01/head Path 68 272 69.5 269 71 266 72.5 263 69.5 263 66.5 263 63.5 263 65 266 66.5 269 68 272 z fill=edge
+frames/03/from/02 Path 68 348 68 353 68 358 68 363 fill=none stroke=edge strokeWidth=1.5
+frames/03/from/02/head Path 68 372 69.5 369 71 366 72.5 363 69.5 363 66.5 363 63.5 363 65 366 66.5 369 68 372 z fill=edge
+frames/04/from/03 Path 80 428 80 433 80 438 80 443 fill=none stroke=edge strokeWidth=1.5
+frames/04/from/03/head Path 80 452 81.5 449 83 446 84.5 443 81.5 443 78.5 443 75.5 443 77 446 78.5 449 80 452 z fill=edge
+frames/05/from/04 Path 80 528 80 533 80 538 80 543 fill=none stroke=edge strokeWidth=1.5
+frames/05/from/04/head Path 80 552 81.5 549 83 546 84.5 543 81.5 543 78.5 543 75.5 543 77 546 78.5 549 80 552 z fill=edge
+frames/06/from/05 Path 68 608 68 613 68 618 68 623 fill=none stroke=edge strokeWidth=1.5
+frames/06/from/05/head Path 68 632 69.5 629 71 626 72.5 623 69.5 623 66.5 623 63.5 623 65 626 66.5 629 68 632 z fill=edge
+frames/07/from/06 Path 68 708 68 713 68 718 68 723 fill=none stroke=edge strokeWidth=1.5
+frames/07/from/06/head Path 68 732 69.5 729 71 726 72.5 723 69.5 723 66.5 723 63.5 723 65 726 66.5 729 68 732 z fill=edge
+frames/08/from/07 Path 80 788 80 793 80 798 80 803 fill=none stroke=edge strokeWidth=1.5
+frames/08/from/07/head Path 80 812 81.5 809 83 806 84.5 803 81.5 803 78.5 803 75.5 803 77 806 78.5 809 80 812 z fill=edge
+frames/09/from/08 Path 80 888 80 893 80 898 80 903 fill=none stroke=edge strokeWidth=1.5
+frames/09/from/08/head Path 80 912 81.5 909 83 906 84.5 903 81.5 903 78.5 903 75.5 903 77 906 78.5 909 80 912 z fill=edge
+frames/10/from/08 Path 68 850 56 850 44 850 32 850 27.6 850 24 853.6 24 858 24 909.3 24 960.7 24 1012 24 1016.4 27.6 1020 32 1020 33 1020 34 1020 35 1020 fill=none stroke=edge strokeWidth=1.5
+frames/10/from/08/head Path 44 1020 41 1021.5 38 1023 35 1024.5 35 1021.5 35 1018.5 35 1015.5 38 1017 41 1018.5 44 1020 z fill=edge
+frames/11/from/10 Path 92 1048 92 1053 92 1058 92 1063 fill=none stroke=edge strokeWidth=1.5
+frames/11/from/10/head Path 92 1072 93.5 1069 95 1066 96.5 1063 93.5 1063 90.5 1063 87.5 1063 89 1066 90.5 1069 92 1072 z fill=edge
+frames/12/from/11 Path 92 1148 92 1153 92 1158 92 1163 fill=none stroke=edge strokeWidth=1.5
+frames/12/from/11/head Path 92 1172 93.5 1169 95 1166 96.5 1163 93.5 1163 90.5 1163 87.5 1163 89 1166 90.5 1169 92 1172 z fill=edge
+frames/13/from/12 Path 68 1228 68 1233 68 1238 68 1243 fill=none stroke=edge strokeWidth=1.5
+frames/13/from/12/head Path 68 1252 69.5 1249 71 1246 72.5 1243 69.5 1243 66.5 1243 63.5 1243 65 1246 66.5 1249 68 1252 z fill=edge
+frames/14/from/13 Path 68 1328 68 1333 68 1338 68 1343 fill=none stroke=edge strokeWidth=1.5
+frames/14/from/13/head Path 68 1352 69.5 1349 71 1346 72.5 1343 69.5 1343 66.5 1343 63.5 1343 65 1346 66.5 1349 68 1352 z fill=edge
+title Text 16 37.1 start "A pull request, by\nits webhook events" widths=168.7 191.1 font=20/600 leading=28 "Geist ED" fill=text
+lanes/0/name Text 44 100.3 start "UI/A: Actions" widths=77.9 font=12/600 "Geist ED" fill=text2
+lanes/1/name Text 56 116.3 start "C/RM: PullRequest" widths=111.5 font=12/600 "Geist ED" fill=text2
+lanes/2/name Text 68 132.3 start "Stream: pull_request" widths=123.2 font=12/600 "Geist ED" fill=text2
+lanes/3/name Text 80 148.3 start "Stream: check_suite" widths=121 font=12/600 "Geist ED" fill=text2
+lanes/4/name Text 92 164.3 start "Stream: pull_request_review" widths=169.4 font=12/600 "Geist ED" fill=text2
+frames/01/box Rect 44 192 286 56 r3 fill=surface stroke=border strokeWidth=1
+frames/01/kind Rect 44 192 4 56 fill=categorical.4
+frames/01/caption Text 56 212.3 start "01 · command · PullRequest" widths=155.3 font=12/500 "Geist ED" fill=text2
+frames/01 Text 56 235 start "Open" widths=36.1 font=14/600 "Geist ED" fill=text
+frames/02/box Rect 56 272 286 76 r3 fill=surface stroke=border strokeWidth=1
+frames/02/kind Rect 56 272 4 76 fill=categorical.0
+frames/02/caption Text 68 292.3 start "02 · event · pull_request" widths=137 font=12/500 "Geist ED" fill=text2
+frames/02 Text 68 315 start "opened" widths=50.8 font=14/600 "Geist ED" fill=text
+frames/02/data Text 68 336.3 start "action: opened" widths=84.8 font=12/500 "Geist ED" fill=text2
+frames/03/box Rect 32 372 286 56 r3 fill=surface stroke=border strokeWidth=1
+frames/03/kind Rect 32 372 4 56 fill=categorical.6
+frames/03/caption Text 44 392.3 start "03 · automation · Actions" widths=141.3 font=12/500 "Geist ED" fill=text2
+frames/03 Text 44 415 start "RunChecks" widths=77.9 font=14/600 "Geist ED" fill=text
+frames/04/box Rect 68 452 286 76 r3 fill=surface stroke=border strokeWidth=1
+frames/04/kind Rect 68 452 4 76 fill=categorical.0
+frames/04/caption Text 80 472.3 start "04 · event · check_suite" widths=134.9 font=12/500 "Geist ED" fill=text2
+frames/04 Text 80 495 start "completed" widths=73.1 font=14/600 "Geist ED" fill=text
+frames/04/data Text 80 516.3 start "conclusion: failure" widths=105.2 font=12/500 "Geist ED" fill=text2
+frames/05/box Rect 44 552 286 56 r3 fill=surface stroke=border strokeWidth=1
+frames/05/kind Rect 44 552 4 56 fill=categorical.4
+frames/05/caption Text 56 572.3 start "05 · command · PullRequest" widths=158.1 font=12/500 "Geist ED" fill=text2
+frames/05 Text 56 595 start "PushToHead" widths=85.6 font=14/600 "Geist ED" fill=text
+frames/06/box Rect 56 632 286 76 r3 fill=surface stroke=border strokeWidth=1
+frames/06/kind Rect 56 632 4 76 fill=categorical.0
+frames/06/caption Text 68 652.3 start "06 · event · pull_request" widths=136.7 font=12/500 "Geist ED" fill=text2
+frames/06 Text 68 675 start "synchronize" widths=83.2 font=14/600 "Geist ED" fill=text
+frames/06/data Text 68 696.3 start "action: synchronize" widths=111.8 font=12/500 "Geist ED" fill=text2
+frames/07/box Rect 32 732 286 56 r3 fill=surface stroke=border strokeWidth=1
+frames/07/kind Rect 32 732 4 56 fill=categorical.6
+frames/07/caption Text 44 752.3 start "07 · automation · Actions" widths=140.2 font=12/500 "Geist ED" fill=text2
+frames/07 Text 44 775 start "RunChecks" widths=77.9 font=14/600 "Geist ED" fill=text
+frames/08/box Rect 68 812 286 76 r3 fill=surface stroke=border strokeWidth=1
+frames/08/kind Rect 68 812 4 76 fill=categorical.0
+frames/08/caption Text 80 832.3 start "08 · event · check_suite" widths=134.8 font=12/500 "Geist ED" fill=text2
+frames/08 Text 80 855 start "completed" widths=73.1 font=14/600 "Geist ED" fill=text
+frames/08/data Text 80 876.3 start "conclusion: success" widths=115.1 font=12/500 "Geist ED" fill=text2
+frames/09/box Rect 44 912 286 56 r3 fill=surface stroke=border strokeWidth=1
+frames/09/kind Rect 44 912 4 56 fill=categorical.2
+frames/09/caption Text 56 932.3 start "09 · read model · PullRequest" widths=165.4 font=12/500 "Geist ED" fill=text2
+frames/09 Text 56 955 start "Checks" widths=51.5 font=14/600 "Geist ED" fill=text
+frames/10/box Rect 44 992 286 56 r3 fill=surface stroke=border strokeWidth=1
+frames/10/kind Rect 44 992 4 56 fill=categorical.4
+frames/10/caption Text 56 1012.3 start "10 · command · PullRequest" widths=155.3 font=12/500 "Geist ED" fill=text2
+frames/10 Text 56 1035 start "Review" widths=49.9 font=14/600 "Geist ED" fill=text
+frames/11/box Rect 80 1072 286 76 r3 fill=surface stroke=border strokeWidth=1
+frames/11/kind Rect 80 1072 4 76 fill=categorical.0
+frames/11/caption Text 92 1092.3 start "11 · event · pull_request_review" widths=176.1 font=12/500 "Geist ED" fill=text2
+frames/11 Text 92 1115 start "submitted" widths=70 font=14/600 "Geist ED" fill=text
+frames/11/data Text 92 1136.3 start "state: approved" widths=90.6 font=12/500 "Geist ED" fill=text2
+frames/12/box Rect 44 1172 286 56 r3 fill=surface stroke=border strokeWidth=1
+frames/12/kind Rect 44 1172 4 56 fill=categorical.4
+frames/12/caption Text 56 1192.3 start "12 · command · PullRequest" widths=154.8 font=12/500 "Geist ED" fill=text2
+frames/12 Text 56 1215 start "Merge" widths=43.6 font=14/600 "Geist ED" fill=text
+frames/13/box Rect 56 1252 286 76 r3 fill=surface stroke=border strokeWidth=1
+frames/13/kind Rect 56 1252 4 76 fill=categorical.0
+frames/13/caption Text 68 1272.3 start "13 · event · pull_request" widths=133.8 font=12/500 "Geist ED" fill=text2
+frames/13 Text 68 1295 start "closed" widths=45.4 font=14/600 "Geist ED" fill=text
+frames/13/data Text 68 1316.3 start "merged: true" widths=73.9 font=12/500 "Geist ED" fill=text2
+frames/14/box Rect 44 1352 286 56 r3 fill=surface stroke=border strokeWidth=1
+frames/14/kind Rect 44 1352 4 56 fill=categorical.2
+frames/14/caption Text 56 1372.3 start "14 · read model · PullRequest" widths=162.5 font=12/500 "Geist ED" fill=text2
+frames/14 Text 56 1395 start "Merged" widths=52.3 font=14/600 "Geist ED" fill=text

@@ -1,0 +1,47 @@
+ishikawa 276x833
+accentLine #587dce #5b7ec8
+accentTint #eff4fd #1a2438
+canvas #ffffff #111418
+edge #565e69 #989fa8
+text #1a2028 #eceff2
+lines/Down_for_about_18_hours Path 26 60 26 60 26 61 26 61 26 61 26 73 26 73 26 75.3 28.8 78 31 78 32.7 78 34.3 78 36 78 fill=none stroke=edge strokeWidth=1.5
+lines/Restoring_took_over_18_hours Path 26 60 26 60 26 61 26 61 26 61 26 438 26 438 26 440.3 28.8 443 31 443 32.7 443 34.3 443 36 443 fill=none stroke=edge strokeWidth=1.5
+lines/The_primary_s_database_directory_removed_by_accident_not_the_secondary_s Path 46 90 46 90 46 91 46 91 46 91 46 120 46 120 46 122.3 48.8 125 51 125 52.7 125 54.3 125 56 125 fill=none stroke=edge strokeWidth=1.5
+lines/Replication_stopped_rebuilding_the_secondary_was_manual_and_undocumented Path 46 90 46 90 46 91 46 91 46 91 46 187 46 187 46 189.3 48.8 192 51 192 52.7 192 54.3 192 56 192 fill=none stroke=edge strokeWidth=1.5
+lines/A_load_spike_the_primary_removed_WAL_segments_before_they_replicated Path 46 90 46 90 46 91 46 91 46 91 46 254 46 254 46 256.3 48.8 259 51 259 52.7 259 54.3 259 56 259 fill=none stroke=edge strokeWidth=1.5
+lines/More_spam_while_a_process_removed_an_employee_and_their_data Path 46 90 46 90 46 91 46 91 46 91 46 321 46 321 46 323.3 48.8 326 51 326 52.7 326 54.3 326 56 326 fill=none stroke=edge strokeWidth=1.5
+lines/A_troll_s_abuse_report_scheduled_the_employee_for_removal Path 46 90 46 90 46 91 46 91 46 91 46 388 46 388 46 390.3 48.8 393 51 393 52.7 393 54.3 393 56 393 fill=none stroke=edge strokeWidth=1.5
+lines/Restored_from_a_staging_copy_on_slower_Azure_VMs_in_another_region Path 46 455 46 455 46 456 46 456 46 456 46 485 46 485 46 487.3 48.8 490 51 490 52.7 490 54.3 490 56 490 fill=none stroke=edge strokeWidth=1.5
+lines/Azure_disk_snapshots_were_not_enabled Path 46 455 46 455 46 456 46 456 46 456 46 542 46 542 46 544.3 48.8 547 51 547 52.7 547 54.3 547 56 547 fill=none stroke=edge strokeWidth=1.5
+lines/pg_dump_backups_failed_silently_9.2_against_PostgreSQL_9.6 Path 46 455 46 455 46 456 46 456 46 456 46 599 46 599 46 601.3 48.8 604 51 604 52.7 604 54.3 604 56 604 fill=none stroke=edge strokeWidth=1.5
+lines/The_failure_emails_were_rejected_not_signed_with_DMARC Path 46 455 46 455 46 456 46 456 46 456 46 666 46 666 46 668.3 48.8 671 51 671 52.7 671 54.3 671 56 671 fill=none stroke=edge strokeWidth=1.5
+lines/The_secondary_s_data_was_wiped_while_restoring_replication Path 46 455 46 455 46 456 46 456 46 456 46 733 46 733 46 735.3 48.8 738 51 738 52.7 738 54.3 738 56 738 fill=none stroke=edge strokeWidth=1.5
+lines/No_one_owned_testing_the_backups Path 46 455 46 455 46 456 46 456 46 456 46 790 46 790 46 792.3 48.8 795 51 795 52.7 795 54.3 795 56 795 fill=none stroke=edge strokeWidth=1.5
+effect Rect 16 16 176 44 r22 fill=accentTint stroke=accentLine strokeWidth=1
+causes/Down_for_about_18_hours Rect 36 66 178 24 fill=canvas
+causes/The_primary_s_database_directory_removed_by_accident_not_the_secondary_s Rect 56 93 203 64 fill=canvas
+causes/Replication_stopped_rebuilding_the_secondary_was_manual_and_undocumented Rect 56 160 204 64 fill=canvas
+causes/A_load_spike_the_primary_removed_WAL_segments_before_they_replicated Rect 56 227 174 64 fill=canvas
+causes/More_spam_while_a_process_removed_an_employee_and_their_data Rect 56 294 170 64 fill=canvas
+causes/A_troll_s_abuse_report_scheduled_the_employee_for_removal Rect 56 361 154 64 fill=canvas
+causes/Restoring_took_over_18_hours Rect 36 431 208 24 fill=canvas
+causes/Restored_from_a_staging_copy_on_slower_Azure_VMs_in_another_region Rect 56 458 170 64 fill=canvas
+causes/Azure_disk_snapshots_were_not_enabled Rect 56 525 153 44 fill=canvas
+causes/pg_dump_backups_failed_silently_9.2_against_PostgreSQL_9.6 Rect 56 572 166 64 fill=canvas
+causes/The_failure_emails_were_rejected_not_signed_with_DMARC Rect 56 639 142 64 fill=canvas
+causes/The_secondary_s_data_was_wiped_while_restoring_replication Rect 56 706 150 64 fill=canvas
+causes/No_one_owned_testing_the_backups Rect 56 773 143 44 fill=canvas
+effect#label Text 104 33 middle "GitLab.com's outage,\n31 January 2017" widths=141.9 108.9 font=14/600 leading=20 "Geist ED" fill=#1a2028
+causes/Down_for_about_18_hours#label Text 125 83 middle "Down for about 18 hours" widths=165.2 font=14/600 "Geist ED" fill=text
+causes/The_primary_s_database_directory_removed_by_accident_not_the_secondary_s#label Text 157.5 110 middle "The primary's database\ndirectory removed by\naccident, not the secondary's" widths=150.8 138.9 190.2 font=14/400 leading=20 "Geist ED" fill=text
+causes/Replication_stopped_rebuilding_the_secondary_was_manual_and_undocumented#label Text 158 177 middle "Replication stopped;\nrebuilding the secondary was\nmanual and undocumented" widths=134.5 191.1 177 font=14/400 leading=20 "Geist ED" fill=text
+causes/A_load_spike_the_primary_removed_WAL_segments_before_they_replicated#label Text 143 244 middle "A load spike: the primary\nremoved WAL segments\nbefore they replicated" widths=161.8 159.3 144.6 font=14/400 leading=20 "Geist ED" fill=text
+causes/More_spam_while_a_process_removed_an_employee_and_their_data#label Text 141 311 middle "More spam while a\nprocess removed an\nemployee and their data" widths=121.9 131.7 157.6 font=14/400 leading=20 "Geist ED" fill=text
+causes/A_troll_s_abuse_report_scheduled_the_employee_for_removal#label Text 133 378 middle "A troll's abuse report\nscheduled the\nemployee for removal" widths=135.5 92.2 141.7 font=14/400 leading=20 "Geist ED" fill=text
+causes/Restoring_took_over_18_hours#label Text 140 448 middle "Restoring took over 18 hours" widths=195.8 font=14/600 "Geist ED" fill=text
+causes/Restored_from_a_staging_copy_on_slower_Azure_VMs_in_another_region#label Text 141 475 middle "Restored from a staging\ncopy on slower Azure\nVMs in another region" widths=157.6 139.9 142.6 font=14/400 leading=20 "Geist ED" fill=text
+causes/Azure_disk_snapshots_were_not_enabled#label Text 132.5 542 middle "Azure disk snapshots\nwere not enabled" widths=140 113.1 font=14/400 leading=20 "Geist ED" fill=text
+causes/pg_dump_backups_failed_silently_9.2_against_PostgreSQL_9.6#label Text 139 589 middle "pg_dump backups\nfailed silently: 9.2\nagainst PostgreSQL 9.6" widths=120.5 114.7 153.2 font=14/400 leading=20 "Geist ED" fill=text
+causes/The_failure_emails_were_rejected_not_signed_with_DMARC#label Text 127 656 middle "The failure emails\nwere rejected: not\nsigned with DMARC" widths=114.6 119.3 129.4 font=14/400 leading=20 "Geist ED" fill=text
+causes/The_secondary_s_data_was_wiped_while_restoring_replication#label Text 131 723 middle "The secondary's data\nwas wiped while\nrestoring replication" widths=137.5 107.5 131.7 font=14/400 leading=20 "Geist ED" fill=text
+causes/No_one_owned_testing_the_backups#label Text 127.5 790 middle "No one owned\ntesting the backups" widths=93.2 130.1 font=14/400 leading=20 "Geist ED" fill=text

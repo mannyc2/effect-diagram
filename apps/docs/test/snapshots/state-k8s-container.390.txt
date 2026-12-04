@@ -1,0 +1,63 @@
+state 383.2x868
+border #808790 #6e757e
+canvas #ffffff #111418
+danger #c92f33 #f2716a
+dangerTint #fdf0ef #351c1a
+edge #565e69 #989fa8
+strong #202730 #dadee5
+subtle #f5f7f9 #161a1f
+success #14874e #57bc80
+surface #ffffff #191d23
+text #1a2028 #eceff2
+text2 #535c66 #b5bbc2
+title Text 16 37.1 start "A Pod's phases and\nits containers' states" widths=187.1 205.2 font=20/600 leading=28 "Geist ED" fill=text
+states/Running Rect 98.1 356 187.3 344 r12 fill=subtle
+transitions/start->Pending Path 191.8 128 191.8 140 191.8 140 191.8 152 191.8 164 191.8 158.2 191.8 170.2 fill=none stroke=edge strokeWidth=1.5
+transitions/start->Pending#head0 Path 195.4 168.8 194.2 171.2 193 173.6 191.8 176 190.6 173.6 189.4 171.2 188.2 168.8 190.6 168.8 193 168.8 195.4 168.8 z fill=edge
+transitions/Pending->Running Path 191.8 244 191.8 256 191.8 256 191.8 268 191.8 289.3 191.8 310.7 191.8 332 191.8 344 191.8 338.2 191.8 350.2 fill=none stroke=edge strokeWidth=1.5
+transitions/Pending->Running#head0 Path 195.4 348.8 194.2 351.2 193 353.6 191.8 356 190.6 353.6 189.4 351.2 188.2 348.8 190.6 348.8 193 348.8 195.4 348.8 z fill=edge
+transitions/waiting->running Path 200.6 438 200.6 450 153.1 450 153.1 462 153.1 470 153.1 478 153.1 486 153.1 499 153.1 493.2 153.1 506.2 fill=none stroke=edge strokeWidth=1.5
+transitions/waiting->running#head0 Path 156.7 504.8 155.5 507.2 154.3 509.6 153.1 512 151.9 509.6 150.7 507.2 149.5 504.8 151.9 504.8 154.3 504.8 156.7 504.8 z fill=edge
+transitions/running->terminated Path 153.1 552 153.1 565 183.3 565 183.3 578 183.3 592.7 183.3 607.3 183.3 622 183.3 634 211.9 628.2 211.9 640.2 fill=none stroke=edge strokeWidth=1.5
+transitions/running->terminated#head0 Path 215.5 638.8 214.3 641.2 213.1 643.6 211.9 646 210.7 643.6 209.5 641.2 208.3 638.8 210.7 638.8 213.1 638.8 215.5 638.8 z fill=edge
+transitions/terminated->waiting Path 227.9 646 227.9 634 256.6 634 256.6 622 256.6 607.3 256.6 592.7 256.6 578 256.6 566 264.1 566 264.1 554 264.1 539.3 264.1 524.7 264.1 510 264.1 498 264.1 498 264.1 486 264.1 478 264.1 470 264.1 462 264.1 450 216.6 455.8 216.6 443.8 fill=none stroke=edge strokeWidth=1.5
+transitions/terminated->waiting#head0 Path 213 445.2 214.2 442.8 215.4 440.4 216.6 438 217.8 440.4 219 442.8 220.2 445.2 217.8 445.2 215.4 445.2 213 445.2 z fill=edge
+transitions/Running->Succeeded Path 175.8 700 175.8 712 70.6 712 70.6 724 70.6 745.3 70.6 766.7 70.6 788 70.6 800 70.6 794.2 70.6 806.2 fill=none stroke=edge strokeWidth=1.5
+transitions/Running->Succeeded#head0 Path 74.2 804.8 73 807.2 71.8 809.6 70.6 812 69.4 809.6 68.2 807.2 67 804.8 69.4 804.8 71.8 804.8 74.2 804.8 z fill=edge
+transitions/Running->Failed Path 191.8 700 191.8 712 191.9 712 191.9 724 191.9 745.3 191.9 766.7 191.9 788 191.9 800 191.9 794.2 191.9 806.2 fill=none stroke=edge strokeWidth=1.5
+transitions/Running->Failed#head0 Path 195.5 804.8 194.3 807.2 193.1 809.6 191.9 812 190.7 809.6 189.5 807.2 188.3 804.8 190.7 804.8 193.1 804.8 195.5 804.8 z fill=edge
+transitions/Running->Unknown Path 207.8 700 207.8 712 312.8 712 312.8 724 312.8 745.3 312.8 766.7 312.8 788 312.8 800 312.8 794.2 312.8 806.2 fill=none stroke=edge strokeWidth=1.5
+transitions/Running->Unknown#head0 Path 316.4 804.8 315.2 807.2 314 809.6 312.8 812 311.6 809.6 310.4 807.2 309.2 804.8 311.6 804.8 314 804.8 316.4 804.8 z fill=edge
+states/start Ellipse 191.8 94 9 9 fill=strong stroke=border strokeWidth=1
+states/Pending Rect 42.8 176 298 68 r3 fill=surface stroke=border strokeWidth=1
+states/Pending#rule0 Path 42.8 216 142.1 216 241.4 216 340.8 216 fill=none stroke=border strokeWidth=1
+states/waiting Rect 169.6 398 78 40 r12 fill=surface stroke=border strokeWidth=1
+states/running Rect 112.1 512 82 40 r12 fill=surface stroke=border strokeWidth=1
+states/terminated Rect 168.4 646 103 40 r12 fill=surface stroke=border strokeWidth=1
+states/Succeeded Rect 20.1 812 101 40 r12 fill=surface stroke=success strokeWidth=2
+states/Failed Rect 157.9 812 68 40 r12 fill=dangerTint stroke=danger strokeWidth=2
+states/Unknown Rect 267.8 812 90 40 r12 fill=surface stroke=border strokeWidth=1
+states/Running#back Rect 104.1 360 58.7 20 fill=subtle
+states/Running#label Text 106.1 375 start "Running" widths=54.7 font=14/500 "Geist ED" fill=text2
+states/Pending#label Text 191.8 201 middle "Pending" widths=54.4 font=14/500 "Geist ED" fill=text
+states/Pending#0.0.0 Text 56.8 235 start "accepted; containers not yet ready to run" widths=269.2 font=14/400 "Geist ED" fill=text
+states/waiting#label Text 208.6 423 middle "Waiting" widths=49.7 font=14/400 "Geist ED" fill=text
+states/running#label Text 153.1 537 middle "Running" widths=53.6 font=14/400 "Geist ED" fill=text
+states/terminated#label Text 219.9 671 middle "Terminated" widths=74.1 font=14/400 "Geist ED" fill=text
+states/Succeeded#label Text 70.6 837 middle "Succeeded" widths=72.5 font=14/400 "Geist ED" fill=text
+states/Failed#label Text 191.9 837 middle "Failed" widths=39.3 font=14/400 "Geist ED" fill=#1a2028
+states/Unknown#label Text 312.8 837 middle "Unknown" widths=61.8 font=14/400 "Geist ED" fill=text
+transitions/Pending->Running#back Rect 133.9 268 115.7 64 r3 fill=canvas
+transitions/Pending->Running#label Text 191.8 285 middle "bound to a node,\nevery container\ncreated" widths=107.7 101.2 50.2 font=14/400 leading=20 "Geist ED" fill=text
+transitions/waiting->running#back Rect 104.4 462 97.4 24 r3 fill=canvas
+transitions/waiting->running#label Text 153.1 479 middle "start-up done" widths=89.4 font=14/400 "Geist ED" fill=text
+transitions/running->terminated#back Rect 122 578 122.6 44 r3 fill=canvas
+transitions/running->terminated#label Text 183.3 595 middle "ran to completion\nor failed" widths=114.6 53.4 font=14/400 leading=20 "Geist ED" fill=text
+transitions/terminated->waiting#back Rect 212.1 510 104 44 r3 fill=canvas
+transitions/terminated->waiting#label Text 264.1 527 middle "restarted after\na backoff" widths=96 62.2 font=14/400 leading=20 "Geist ED" fill=text
+transitions/Running->Succeeded#back Rect 16 724 109.2 64 r3 fill=canvas
+transitions/Running->Succeeded#label Text 70.6 741 middle "every container\nterminated in\nsuccess" widths=101.2 86.9 53 font=14/400 leading=20 "Geist ED" fill=text
+transitions/Running->Failed#back Rect 137.2 724 109.2 64 r3 fill=canvas
+transitions/Running->Failed#label Text 191.9 741 middle "every container\nterminated,\none in failure" widths=101.2 74.7 84.2 font=14/400 leading=20 "Geist ED" fill=text
+transitions/Running->Unknown#back Rect 258.5 734 108.7 44 r3 fill=canvas
+transitions/Running->Unknown#label Text 312.8 751 middle "its node cannot\nbe reached" widths=100.7 72.5 font=14/400 leading=20 "Geist ED" fill=text

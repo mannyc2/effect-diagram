@@ -1,0 +1,66 @@
+architecture 424x408 scale 0.92
+border #808790 #6e757e
+canvas #ffffff #111418
+muted #edf0f5 #1d2228
+subtle #f5f7f9 #161a1f
+surface #ffffff #191d23
+text #1a2028 #eceff2
+text2 #535c66 #b5bbc2
+groups/http Rect 16 16 392 376 r12 fill=subtle
+groups/bunServices Rect 30 154 364 224 r12 fill=muted
+services/httpServer Path 56.5 58 72.5 58 88.5 58 104.5 58 104.5 74 104.5 90 104.5 106 88.5 106 72.5 106 56.5 106 56.5 90 56.5 74 56.5 58 z fill=surface stroke=border strokeWidth=1
+services/httpServer#1 Path 80.5 69.1 87.7 69.1 93.4 74.8 93.4 82 93.4 89.2 87.7 94.9 80.5 94.9 73.3 94.9 67.6 89.2 67.6 82 67.6 74.8 73.3 69.1 80.5 69.1 fill=none stroke=border strokeWidth=1
+services/httpServer#2 Path 67.6 82 76.2 82 84.8 82 93.4 82 fill=none stroke=border strokeWidth=1
+services/httpServer#3 Path 80.5 69.1 83.4 69.1 85.6 74.8 85.6 82 85.6 89.2 83.4 94.9 80.5 94.9 77.6 94.9 75.4 89.2 75.4 82 75.4 74.8 77.6 69.1 80.5 69.1 fill=none stroke=border strokeWidth=1
+services/platform Path 152.5 58 168.5 58 184.5 58 200.5 58 200.5 74 200.5 90 200.5 106 184.5 106 168.5 106 152.5 106 152.5 90 152.5 74 152.5 58 z fill=surface stroke=border strokeWidth=1
+services/platform#1 Path 163.6 70.6 172.2 70.6 180.8 70.6 189.4 70.6 189.4 73.9 189.4 77.2 189.4 80.6 180.8 80.6 172.2 80.6 163.6 80.6 163.6 77.2 163.6 73.9 163.6 70.6 fill=none stroke=border strokeWidth=1
+services/platform#2 Path 163.6 83.4 172.2 83.4 180.8 83.4 189.4 83.4 189.4 86.8 189.4 90.1 189.4 93.4 180.8 93.4 172.2 93.4 163.6 93.4 163.6 90.1 163.6 86.8 163.6 83.4 fill=none stroke=border strokeWidth=1
+services/platform#3 Path 175.1 75.6 177.9 75.6 180.8 75.6 183.7 75.6 fill=none stroke=border strokeWidth=1
+services/platform#4 Path 175.1 88.4 177.9 88.4 180.8 88.4 183.7 88.4 fill=none stroke=border strokeWidth=1
+services/platform#5 Path 167.9 75.6 168.9 75.6 169.8 75.6 170.8 75.6 fill=none stroke=border strokeWidth=1
+services/platform#6 Path 167.9 88.4 168.9 88.4 169.8 88.4 170.8 88.4 fill=none stroke=border strokeWidth=1
+services/etag Path 284 58 300 58 316 58 332 58 332 74 332 90 332 106 316 106 300 106 284 106 284 90 284 74 284 58 z fill=surface stroke=border strokeWidth=1
+services/etag#1 Path 298 69.1 304.7 69.1 311.3 69.1 318 69.1 318 77.7 318 86.3 318 94.9 311.3 94.9 304.7 94.9 298 94.9 298 86.3 298 77.7 298 69.1 fill=none stroke=border strokeWidth=1
+services/etag#2 Path 308 74.1 311.1 74.1 313.7 76.7 313.7 79.8 313.7 83 311.1 85.6 308 85.6 304.9 85.6 302.3 83 302.3 79.8 302.3 76.7 304.9 74.1 308 74.1 fill=none stroke=border strokeWidth=1
+services/etag#3 Path 302.3 90.6 303.7 90.6 305.1 90.6 306.6 90.6 fill=none stroke=border strokeWidth=1
+services/fileSystem Path 56.5 196 72.5 196 88.5 196 104.5 196 104.5 212 104.5 228 104.5 244 88.5 244 72.5 244 56.5 244 56.5 228 56.5 212 56.5 196 z fill=surface stroke=border strokeWidth=1
+services/fileSystem#1 Path 70.5 207.1 77.2 207.1 83.8 207.1 90.5 207.1 90.5 215.7 90.5 224.3 90.5 232.9 83.8 232.9 77.2 232.9 70.5 232.9 70.5 224.3 70.5 215.7 70.5 207.1 fill=none stroke=border strokeWidth=1
+services/fileSystem#2 Path 80.5 212.1 83.6 212.1 86.2 214.7 86.2 217.8 86.2 221 83.6 223.6 80.5 223.6 77.4 223.6 74.8 221 74.8 217.8 74.8 214.7 77.4 212.1 80.5 212.1 fill=none stroke=border strokeWidth=1
+services/fileSystem#3 Path 74.8 228.6 76.2 228.6 77.6 228.6 79.1 228.6 fill=none stroke=border strokeWidth=1
+services/path Path 152.5 196 168.5 196 184.5 196 200.5 196 200.5 212 200.5 228 200.5 244 184.5 244 168.5 244 152.5 244 152.5 228 152.5 212 152.5 196 z fill=surface stroke=border strokeWidth=1
+services/path#1 Path 166.5 207.1 173.2 207.1 179.8 207.1 186.5 207.1 186.5 215.7 186.5 224.3 186.5 232.9 179.8 232.9 173.2 232.9 166.5 232.9 166.5 224.3 166.5 215.7 166.5 207.1 fill=none stroke=border strokeWidth=1
+services/path#2 Path 176.5 212.1 179.6 212.1 182.2 214.7 182.2 217.8 182.2 221 179.6 223.6 176.5 223.6 173.4 223.6 170.8 221 170.8 217.8 170.8 214.7 173.4 212.1 176.5 212.1 fill=none stroke=border strokeWidth=1
+services/path#3 Path 170.8 228.6 172.2 228.6 173.6 228.6 175.1 228.6 fill=none stroke=border strokeWidth=1
+services/spawner Path 284 196 300 196 316 196 332 196 332 212 332 228 332 244 316 244 300 244 284 244 284 228 284 212 284 196 z fill=surface stroke=border strokeWidth=1
+services/spawner#1 Path 295.1 208.6 303.7 208.6 312.3 208.6 320.9 208.6 320.9 211.9 320.9 215.2 320.9 218.6 312.3 218.6 303.7 218.6 295.1 218.6 295.1 215.2 295.1 211.9 295.1 208.6 fill=none stroke=border strokeWidth=1
+services/spawner#2 Path 295.1 221.4 303.7 221.4 312.3 221.4 320.9 221.4 320.9 224.8 320.9 228.1 320.9 231.4 312.3 231.4 303.7 231.4 295.1 231.4 295.1 228.1 295.1 224.8 295.1 221.4 fill=none stroke=border strokeWidth=1
+services/spawner#3 Path 306.6 213.6 309.4 213.6 312.3 213.6 315.2 213.6 fill=none stroke=border strokeWidth=1
+services/spawner#4 Path 306.6 226.4 309.4 226.4 312.3 226.4 315.2 226.4 fill=none stroke=border strokeWidth=1
+services/spawner#5 Path 299.4 213.6 300.4 213.6 301.3 213.6 302.3 213.6 fill=none stroke=border strokeWidth=1
+services/spawner#6 Path 299.4 226.4 300.4 226.4 301.3 226.4 302.3 226.4 fill=none stroke=border strokeWidth=1
+services/stdio Path 56.5 292 72.5 292 88.5 292 104.5 292 104.5 308 104.5 324 104.5 340 88.5 340 72.5 340 56.5 340 56.5 324 56.5 308 56.5 292 z fill=surface stroke=border strokeWidth=1
+services/stdio#1 Path 67.6 304.6 76.2 304.6 84.8 304.6 93.4 304.6 93.4 307.9 93.4 311.2 93.4 314.6 84.8 314.6 76.2 314.6 67.6 314.6 67.6 311.2 67.6 307.9 67.6 304.6 fill=none stroke=border strokeWidth=1
+services/stdio#2 Path 67.6 317.4 76.2 317.4 84.8 317.4 93.4 317.4 93.4 320.8 93.4 324.1 93.4 327.4 84.8 327.4 76.2 327.4 67.6 327.4 67.6 324.1 67.6 320.8 67.6 317.4 fill=none stroke=border strokeWidth=1
+services/stdio#3 Path 79.1 309.6 81.9 309.6 84.8 309.6 87.7 309.6 fill=none stroke=border strokeWidth=1
+services/stdio#4 Path 79.1 322.4 81.9 322.4 84.8 322.4 87.7 322.4 fill=none stroke=border strokeWidth=1
+services/stdio#5 Path 71.9 309.6 72.9 309.6 73.8 309.6 74.8 309.6 fill=none stroke=border strokeWidth=1
+services/stdio#6 Path 71.9 322.4 72.9 322.4 73.8 322.4 74.8 322.4 fill=none stroke=border strokeWidth=1
+services/terminal Path 152.5 292 168.5 292 184.5 292 200.5 292 200.5 308 200.5 324 200.5 340 184.5 340 168.5 340 152.5 340 152.5 324 152.5 308 152.5 292 z fill=surface stroke=border strokeWidth=1
+services/terminal#1 Path 163.6 304.6 172.2 304.6 180.8 304.6 189.4 304.6 189.4 307.9 189.4 311.2 189.4 314.6 180.8 314.6 172.2 314.6 163.6 314.6 163.6 311.2 163.6 307.9 163.6 304.6 fill=none stroke=border strokeWidth=1
+services/terminal#2 Path 163.6 317.4 172.2 317.4 180.8 317.4 189.4 317.4 189.4 320.8 189.4 324.1 189.4 327.4 180.8 327.4 172.2 327.4 163.6 327.4 163.6 324.1 163.6 320.8 163.6 317.4 fill=none stroke=border strokeWidth=1
+services/terminal#3 Path 175.1 309.6 177.9 309.6 180.8 309.6 183.7 309.6 fill=none stroke=border strokeWidth=1
+services/terminal#4 Path 175.1 322.4 177.9 322.4 180.8 322.4 183.7 322.4 fill=none stroke=border strokeWidth=1
+services/terminal#5 Path 167.9 309.6 168.9 309.6 169.8 309.6 170.8 309.6 fill=none stroke=border strokeWidth=1
+services/terminal#6 Path 167.9 322.4 168.9 322.4 169.8 322.4 170.8 322.4 fill=none stroke=border strokeWidth=1
+groups/http#back Rect 22 20 140.5 20 fill=subtle
+groups/http#label Text 24 35 start "BunHttpServer.layer" widths=136.5 font=14/500 "Geist ED" fill=text2
+groups/bunServices#back Rect 36 158 123.9 20 fill=muted
+groups/bunServices#label Text 38 173 start "BunServices.layer" widths=119.9 font=14/500 "Geist ED" fill=text2
+services/httpServer#label Text 80.5 125 middle "HttpServer" widths=72.1 font=14/400 "Geist ED" fill=text
+services/platform#label Text 176.5 125 middle "HttpPlatform" widths=86.5 font=14/400 "Geist ED" fill=text
+services/etag#label Text 308 125 middle "Etag.Generator" widths=98.3 font=14/400 "Geist ED" fill=text
+services/fileSystem#label Text 80.5 263 middle "FileSystem" widths=72.6 font=14/400 "Geist ED" fill=text
+services/path#label Text 176.5 263 middle "Path" widths=30.4 font=14/400 "Geist ED" fill=text
+services/spawner#label Text 308 263 middle "ChildProcessSpawner" widths=143.7 font=14/400 "Geist ED" fill=text
+services/stdio#label Text 80.5 359 middle "Stdio" widths=34.2 font=14/400 "Geist ED" fill=text
+services/terminal#label Text 176.5 359 middle "Terminal" widths=56.2 font=14/400 "Geist ED" fill=text

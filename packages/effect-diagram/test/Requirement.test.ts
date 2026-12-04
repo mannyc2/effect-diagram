@@ -78,7 +78,7 @@ describe("RequirementDiagram", () => {
     })
   })
 
-  it("draws boxes and ends, and reports nothing on the docs' examples but three scrolls", () => {
+  it("draws boxes and ends, and reports nothing on the docs' examples, at 390 px either", () => {
     const { scene, problems } = draw(read(docs[2] ?? ""))
     expect(problems).toEqual([])
     const ends = (id: string) => scene.marks.map((k) => k.id).filter((k) => /#(head|tail)/.test(k) && k.includes(id))
@@ -93,8 +93,44 @@ describe("RequirementDiagram", () => {
         draw(read(text), width).problems.filter((p) => !told.includes(p.code)).map((p) => `#${i}@${width} ${p.code}`)
       )
     )
-    // At 390 px two boxes side by side scroll, reported (today's draws #1 and #2 505 px wide and #4 549 px).
-    expect(found).toEqual(["#1@390 scrolls", "#2@390 scrolls", "#4@390 scrolls"])
+    // At 390 px, boxes side by side (#1 and #2 505 px wide, #4 549 px) stack one a row instead of scrolling.
+    expect(found).toEqual([])
+  })
+
+  it("stacks one box a row where side by side would scroll: sources first, a line beside a box it passes", () => {
+    const m = read(`requirementDiagram
+  requirement contrast {
+    id: "1.4.3"
+    text: "Text has a contrast ratio of at least 4.5:1"
+  }
+  requirement nontext {
+    id: "1.4.11"
+    text: "Graphical objects have a contrast ratio of at least 3:1"
+  }
+  element check {
+    type: "testing.contrast"
+  }
+  check - verifies -> contrast
+  check - verifies -> nontext`)
+    const wide = draw(m)
+    expect(wide.scene.fit.form).toBe("tall")
+    const { scene, problems } = draw(m, 390)
+    expect(scene.fit.form).toBe("stacked")
+    expect(problems.filter((p) => p.severity !== "info")).toEqual([])
+    const box = (part: string) => {
+      const r = scene.marks.find((k) => k.part === part && k._tag === "Rect" && k.role === "node")
+      if (r?._tag !== "Rect") throw new Error(`no box for ${part}`)
+      return r
+    }
+    const [check, contrast, nontext] = ["elements/check", "requirements/contrast", "requirements/nontext"].map(box)
+    // One column, the element that verifies both above them, in the model's order after it.
+    const middles = [check, contrast, nontext].map((r) => r!.x + r!.width / 2)
+    expect(Math.max(...middles) - Math.min(...middles)).toBeLessThan(2)
+    expect(check!.y < contrast!.y && contrast!.y < nontext!.y).toBe(true)
+    // The line to nontext goes round contrast, not through it.
+    const line = scene.marks.find((k) => k.id === "relations/check->nontext")
+    const xs = line?._tag === "Path" ? line.outline.points.filter((_, i) => i % 2 === 0) : []
+    expect(Math.max(...xs)).toBeGreaterThan(contrast!.x + contrast!.width)
   })
 
   it("writes what it reads", () => {

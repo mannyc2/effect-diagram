@@ -6400,7 +6400,7 @@ const forms_20: ReadonlyArray<Fit_3.Form<Radar>>;
 // @public
 const forms_21: ReadonlyArray<Fit_3.Form<Railroad>>;
 
-// @public (undocumented)
+// @public
 const forms_22: ReadonlyArray<Fit_3.Form<RequirementDiagram>>;
 
 // @public
@@ -6424,7 +6424,7 @@ const forms_28: ReadonlyArray<Fit_3.Form<Treemap>>;
 // @public
 const forms_29: ReadonlyArray<Fit_3.Form<TreeView>>;
 
-// @public (undocumented)
+// @public
 const forms_3: ReadonlyArray<Fit_3.Form<BlockDiagram>>;
 
 // @public

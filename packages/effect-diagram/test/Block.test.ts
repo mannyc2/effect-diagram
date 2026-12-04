@@ -120,6 +120,38 @@ describe("BlockDiagram", () => {
     expect(found).toEqual([])
   })
 
+  it("re-forms a grid too wide for its room: each grid at half its columns, then at one, reported", () => {
+    const m = read(`block
+  columns 3
+  read["Mermaid.read"] check["Diagram.salvage"] model["the checked model"]
+  block:draw:3
+    columns 3
+    measure["Text.measure"] layout["Layout.layered"] paint["Look.paint"]
+  end
+  svg["Svg.write"] png["Png.write"] scene["Scene.snapshot"]
+  read --> check
+  check --> draw`)
+    expect(draw(m).scene.fit.form).toBe("cells")
+    const formed = [390, 260].map((width) => {
+      const { scene, problems } = draw(m, width)
+      expect(problems.filter((p) => p.severity !== "info")).toEqual([])
+      expect(problems.filter((p) => p.code === "form-changed").map((p) => p.at)).toEqual(
+        ["/layout", "/columns", "/blocks/draw/columns"]
+      )
+      const changes = scene.fit.changes.filter((c) => c.path.endsWith("columns"))
+      return [scene.fit.form, changes.map((c) => `${c.op} ${c.path} ${String(c.value)}`)]
+    })
+    expect(formed).toEqual([
+      ["halved", ["replace /columns 2", "replace /blocks/draw/columns 2"]],
+      ["stacked", ["replace /columns 1", "replace /blocks/draw/columns 1"]]
+    ])
+    // Order holds, row by row: at half, the third block opens the second row, under the first.
+    const halved = draw(m, 390).scene
+    const [first, third] = [boxOf(halved, "blocks/read"), boxOf(halved, "blocks/model")]
+    expect(third!.x).toBeCloseTo(first!.x)
+    expect(third!.y).toBeGreaterThan(first!.y + first!.height)
+  })
+
   it("draws with each of its engines", () => {
     const model = read(docs[0] ?? "")
     const found = ["manual", "layered", "grid"].map((engine) => {

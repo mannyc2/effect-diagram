@@ -1,0 +1,68 @@
+requirement 426.2x960 scale 0.91
+border #808790 #6e757e
+canvas #ffffff #111418
+edge #565e69 #989fa8
+surface #ffffff #191d23
+text #1a2028 #eceff2
+relations/The_five_looks->Contrast_Minimum Path 228.7 104 228.7 116 22.7 104 22.7 116 22.7 128 22.7 116 22.7 128 22.7 157.3 22.7 186.7 22.7 216 22.7 228 22.7 216 22.7 228 22.7 236 22.7 244 22.7 252 22.7 264 22.7 252 22.7 264 22.7 326.7 22.7 389.3 22.7 452 22.7 464 182.9 452 182.9 464 182.9 472 182.9 480 182.9 488 182.9 500 74.7 488 74.7 500 74.7 529.3 74.7 558.7 74.7 588 74.7 600 201.5 588 201.5 600 201.5 608 201.5 616 201.5 624 201.5 636 220.7 618.2 220.7 630.2 fill=none stroke=edge strokeWidth=1.5 dash=4.5 3.75
+relations/The_five_looks->Contrast_Minimum#head0 Path 224.3 628.8 223.1 631.2 221.9 633.6 220.7 636 219.5 633.6 218.3 631.2 217.1 628.8 219.5 628.8 221.9 628.8 224.3 628.8 z fill=edge
+relations/The_five_looks->Non-text_Contrast Path 244.7 104 244.7 116 164.5 104 164.5 116 164.5 128 72.9 116 72.9 128 72.9 157.3 72.9 186.7 72.9 216 72.9 228 186.2 216 186.2 228 186.2 236 186.2 244 186.2 252 186.2 264 228.7 246.2 228.7 258.2 fill=none stroke=edge strokeWidth=1.5 dash=4.5 3.75
+relations/The_five_looks->Non-text_Contrast#head0 Path 232.3 256.8 231.1 259.2 229.9 261.6 228.7 264 227.5 261.6 226.3 259.2 225.1 256.8 227.5 256.8 229.9 256.8 232.3 256.8 z fill=edge
+relations/Look.audit->Contrast_Minimum Path 244.7 216 244.7 228 363.4 216 363.4 228 363.4 236 363.4 244 363.4 252 363.4 264 403.7 252 403.7 264 403.7 326.7 403.7 389.3 403.7 452 403.7 464 203.2 452 203.2 464 203.2 472 203.2 480 203.2 488 203.2 500 86.7 488 86.7 500 86.7 529.3 86.7 558.7 86.7 588 86.7 600 213.5 588 213.5 600 213.5 608 213.5 616 213.5 624 213.5 636 236.7 618.2 236.7 630.2 fill=none stroke=edge strokeWidth=1.5 dash=4.5 3.75
+relations/Look.audit->Contrast_Minimum#head0 Path 240.3 628.8 239.1 631.2 237.9 633.6 236.7 636 235.5 633.6 234.3 631.2 233.1 628.8 235.5 628.8 237.9 628.8 240.3 628.8 z fill=edge
+relations/Look.audit->Non-text_Contrast Path 228.7 216 228.7 228 206.5 216 206.5 228 206.5 236 206.5 244 206.5 252 206.5 264 244.7 246.2 244.7 258.2 fill=none stroke=edge strokeWidth=1.5 dash=4.5 3.75
+relations/Look.audit->Non-text_Contrast#head0 Path 248.3 256.8 247.1 259.2 245.9 261.6 244.7 264 243.5 261.6 242.3 259.2 241.1 256.8 243.5 256.8 245.9 256.8 248.3 256.8 z fill=edge
+relations/Scene.lint->Contrast_Minimum Path 236.7 588 236.7 600 233.9 588 233.9 600 233.9 608 233.9 616 233.9 624 233.9 636 252.7 618.2 252.7 630.2 fill=none stroke=edge strokeWidth=1.5 dash=4.5 3.75
+relations/Scene.lint->Contrast_Minimum#head0 Path 256.3 628.8 255.1 631.2 253.9 633.6 252.7 636 251.5 633.6 250.3 631.2 249.1 628.8 251.5 628.8 253.9 628.8 256.3 628.8 z fill=edge
+requirements/Contrast_Minimum Rect 79.2 636 315 168 r3 fill=surface stroke=border strokeWidth=1
+requirements/Contrast_Minimum#rule0 Path 79.2 696 184.2 696 289.2 696 394.2 696 fill=none stroke=border strokeWidth=1
+requirements/Non-text_Contrast Rect 83.7 264 306 188 r3 fill=surface stroke=border strokeWidth=1
+requirements/Non-text_Contrast#rule0 Path 83.7 324 185.7 324 287.7 324 389.7 324 fill=none stroke=border strokeWidth=1
+elements/The_five_looks Rect 63.2 16 347 88 r3 fill=surface stroke=border strokeWidth=1
+elements/The_five_looks#rule0 Path 63.2 76 178.9 76 294.6 76 410.2 76 fill=none stroke=border strokeWidth=1
+elements/Look.audit Rect 95.2 128 283 88 r3 fill=surface stroke=border strokeWidth=1
+elements/Look.audit#rule0 Path 95.2 188 189.6 188 283.9 188 378.2 188 fill=none stroke=border strokeWidth=1
+elements/Scene.lint Rect 100.7 500 272 88 r3 fill=surface stroke=border strokeWidth=1
+elements/Scene.lint#rule0 Path 100.7 560 191.4 560 282.1 560 372.7 560 fill=none stroke=border strokeWidth=1
+requirements/Contrast_Minimum#label Text 236.7 661 middle "«Requirement»\nContrast (Minimum)" widths=102.5 131.4 font=14/500 leading=20 "Geist ED" fill=text
+requirements/Contrast_Minimum#0.0.0 Text 93.2 715 start "ID" widths=13.5 font=14/400 "Geist ED" fill=text
+requirements/Contrast_Minimum#0.0.1 Text 182.5 715 start "SC 1.4.3" widths=50.5 font=14/400 "Geist ED" fill=text
+requirements/Contrast_Minimum#0.1.0 Text 93.2 735 start "Text" widths=29.3 font=14/400 "Geist ED" fill=text
+requirements/Contrast_Minimum#0.1.1 Text 182.5 735 start "Text has a contrast ratio of at\nleast 4.5:1, large-scale text 3:1" widths=192.9 196.8 font=14/400 leading=20 "Geist ED" fill=text
+requirements/Contrast_Minimum#0.2.0 Text 93.2 775 start "Risk" widths=28.4 font=14/400 "Geist ED" fill=text
+requirements/Contrast_Minimum#0.2.1 Text 182.5 775 start "Low" widths=27.6 font=14/400 "Geist ED" fill=text
+requirements/Contrast_Minimum#0.3.0 Text 93.2 795 start "Verification" widths=75.3 font=14/400 "Geist ED" fill=text
+requirements/Contrast_Minimum#0.3.1 Text 182.5 795 start "Test" widths=28.4 font=14/400 "Geist ED" fill=text
+requirements/Non-text_Contrast#label Text 236.7 289 middle "«Requirement»\nNon-text Contrast" widths=102.5 123.2 font=14/500 leading=20 "Geist ED" fill=text
+requirements/Non-text_Contrast#0.0.0 Text 97.7 343 start "ID" widths=13.5 font=14/400 "Geist ED" fill=text
+requirements/Non-text_Contrast#0.0.1 Text 187 343 start "SC 1.4.11" widths=52.7 font=14/400 "Geist ED" fill=text
+requirements/Non-text_Contrast#0.1.0 Text 97.7 363 start "Text" widths=29.3 font=14/400 "Geist ED" fill=text
+requirements/Non-text_Contrast#0.1.1 Text 187 363 start "Parts of graphics required to\nunderstand the content have\n3:1 against adjacent colours" widths=186.5 188.6 181.3 font=14/400 leading=20 "Geist ED" fill=text
+requirements/Non-text_Contrast#0.2.0 Text 97.7 423 start "Risk" widths=28.4 font=14/400 "Geist ED" fill=text
+requirements/Non-text_Contrast#0.2.1 Text 187 423 start "Low" widths=27.6 font=14/400 "Geist ED" fill=text
+requirements/Non-text_Contrast#0.3.0 Text 97.7 443 start "Verification" widths=75.3 font=14/400 "Geist ED" fill=text
+requirements/Non-text_Contrast#0.3.1 Text 187 443 start "Test" widths=28.4 font=14/400 "Geist ED" fill=text
+elements/The_five_looks#label Text 236.7 41 middle "«Element»\nThe five looks" widths=71.6 92.8 font=14/500 leading=20 "Geist ED" fill=text
+elements/The_five_looks#0.0.0 Text 77.2 95 start "Type" widths=31.4 font=14/400 "Geist ED" fill=text
+elements/The_five_looks#0.0.1 Text 122.7 95 start "Look, and Look.tint for an author's colours" widths=273.4 font=14/400 "Geist ED" fill=text
+elements/Look.audit#label Text 236.7 153 middle "«Element»\nLook.audit" widths=71.6 70.1 font=14/500 leading=20 "Geist ED" fill=text
+elements/Look.audit#0.0.0 Text 109.2 207 start "Type" widths=31.4 font=14/400 "Geist ED" fill=text
+elements/Look.audit#0.0.1 Text 154.7 207 start "function, on a look's colour pairs" widths=209.2 font=14/400 "Geist ED" fill=text
+elements/Scene.lint#label Text 236.7 525 middle "«Element»\nScene.lint" widths=71.6 66 font=14/500 leading=20 "Geist ED" fill=text
+elements/Scene.lint#0.0.0 Text 114.7 579 start "Type" widths=31.4 font=14/400 "Geist ED" fill=text
+elements/Scene.lint#0.0.1 Text 160.2 579 start "function, on a drawing's words" widths=198 font=14/400 "Geist ED" fill=text
+relations/The_five_looks->Contrast_Minimum#back Rect 16 346 13.4 24 r3 fill=canvas
+relations/The_five_looks->Contrast_Minimum#label Text 22.7 363 middle "1" widths=5.4 font=14/400 "Geist ED" fill=text
+relations/The_five_looks->Non-text_Contrast#back Rect 64.6 160 16.7 24 r3 fill=canvas
+relations/The_five_looks->Non-text_Contrast#label Text 72.9 177 middle "2" widths=8.7 font=14/400 "Geist ED" fill=text
+relations/Look.audit->Contrast_Minimum#back Rect 194.9 464 16.6 24 r3 fill=canvas
+relations/Look.audit->Contrast_Minimum#label Text 203.2 481 middle "3" widths=8.6 font=14/400 "Geist ED" fill=text
+relations/Look.audit->Non-text_Contrast#back Rect 198.2 228 16.6 24 r3 fill=canvas
+relations/Look.audit->Non-text_Contrast#label Text 206.5 245 middle "4" widths=8.6 font=14/400 "Geist ED" fill=text
+relations/Scene.lint->Contrast_Minimum#back Rect 225.5 600 16.8 24 r3 fill=canvas
+relations/Scene.lint->Contrast_Minimum#label Text 233.9 617 middle "5" widths=8.8 font=14/400 "Geist ED" fill=text
+relations/The_five_looks->Contrast_Minimum#note Text 16 827 start "1  «satisfies»" widths=83.9 font=14/400 "Geist ED" fill=text
+relations/The_five_looks->Non-text_Contrast#note Text 16 855 start "2  «satisfies»" widths=87.2 font=14/400 "Geist ED" fill=text
+relations/Look.audit->Contrast_Minimum#note Text 16 883 start "3  «verifies»" widths=80 font=14/400 "Geist ED" fill=text
+relations/Look.audit->Non-text_Contrast#note Text 16 911 start "4  «verifies»" widths=80 font=14/400 "Geist ED" fill=text
+relations/Scene.lint->Contrast_Minimum#note Text 16 939 start "5  «verifies»" widths=80.2 font=14/400 "Geist ED" fill=text

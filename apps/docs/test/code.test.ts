@@ -249,8 +249,8 @@ const checks: Readonly<Record<string, () => void | Promise<void>>> = {
       expect(run.edited.status, run.edited.stderr).toBe(0)
       expect(run.again.status).toBe(0)
       expect(fromTests(run.after)).toEqual(["laws"])
-      // check --fix writes the salvaged flow instead: the dangling edge dropped, not retargeted.
-      expect(fromTests(run.salvaged)).toEqual([])
+      // check --fix makes the same fix in one step: the edge retargeted to laws, not dropped as salvage drops it.
+      expect(fromTests(run.fixed)).toEqual(["laws"])
     }),
   "cli-diff-review": () =>
     inFolder((dir) => {

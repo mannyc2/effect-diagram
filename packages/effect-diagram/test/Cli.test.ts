@@ -1,5 +1,5 @@
 /** Cli: each verb's subcommand is its Schema (the help read off the AST is the JSON Schema MCP serves), and runs. */
-import { expect, layer } from "@effect/vitest"
+import { expect, it, layer } from "@effect/vitest"
 import * as Agent from "effect-diagram/Agent"
 import * as Cli from "effect-diagram/Cli"
 import * as Png from "effect-diagram/Png"
@@ -15,6 +15,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import * as Schema from "effect/Schema"
 import * as Stdio from "effect/Stdio"
 import * as Terminal from "effect/Terminal"
+import { spawnSync } from "node:child_process"
 import * as fs from "node:fs"
 import * as os from "node:os"
 import * as path from "node:path"
@@ -36,11 +37,15 @@ const environment = Layer.mergeAll(
   Layer.succeed(ChildProcessSpawner.ChildProcessSpawner, ChildProcessSpawner.make(() => Effect.die("unused")))
 )
 
-/** Runs the command, and what it printed. */
+/** Runs the command, and what it printed: the answer, and the lines on stderr. */
 const run = (...argv: ReadonlyArray<string>) =>
   Effect.gen(function*() {
-    const [printed, help]: [Array<string>, Array<HelpDoc.HelpDoc>] = [[], []]
-    const console = { ...globalThis.console, log: (...args: ReadonlyArray<unknown>) => printed.push(args.join(" ")) }
+    const [printed, said, help]: [Array<string>, Array<string>, Array<HelpDoc.HelpDoc>] = [[], [], []]
+    const console = {
+      ...globalThis.console,
+      log: (...args: ReadonlyArray<unknown>) => printed.push(args.join(" ")),
+      error: (...args: ReadonlyArray<unknown>) => said.push(args.join(" "))
+    }
     const presenter = {
       present: (e: CliOutput.Presenter.Event) => Effect.sync(() => e._tag === "Help" && help.push(e.helpDoc))
     }
@@ -49,7 +54,7 @@ const run = (...argv: ReadonlyArray<string>) =>
       Effect.provide(CliOutput.layerPresenter(presenter)),
       Effect.exit
     )
-    return { exit, printed: printed.join("\n"), help: help[0] }
+    return { exit, printed: printed.join("\n"), said, help: help[0] }
   })
 
 const PARAMS = {
@@ -98,7 +103,7 @@ layer(Layer.merge(host, environment))("Cli", (it) => {
       }
     }))
 
-  it.effect("draw writes the PNG to --png's file and prints the rest", () =>
+  it.effect("draw writes the PNG to --png's file, else beside the diagram, and prints the rest with its path", () =>
     Effect.gen(function*() {
       const flow = at("flow.txt", "flowchart\na \"Start\"\nb \"End\"\na -> b\n")
       const { exit, printed } = yield* run("draw", flow, "--png", at("flow.png"), "--width", "300")
@@ -107,8 +112,14 @@ layer(Layer.merge(host, environment))("Cli", (it) => {
       expect(JSON.parse(printed)).toEqual({
         problems: [],
         words: expect.stringMatching(/^A flowchart/),
-        ref: expect.any(String)
+        ref: expect.any(String),
+        wrote: at("flow.png")
       })
+      // With no --png or --svg, the PNG goes beside the diagram: a.mmd to a.png.
+      const plain = yield* run("draw", at("beside.mmd", "flowchart LR\n  A --> B\n"))
+      expect([plain.exit._tag, JSON.parse(plain.printed).wrote]).toEqual(["Success", at("beside.png")])
+      expect(isPng(fs.readFileSync(at("beside.png")))).toBe(true)
+      expect(fs.existsSync(at("beside.txt.png"))).toBe(false)
       // Without a rasterizer (no resvg on this host) the PNG is a warning in the answer, and the command exits 1.
       const none = Png.Rasterizer.of({ rasterize: () => Effect.fail(new Png.PngError({ reason: "no resvg here" })) })
       const failed = yield* run("draw", flow, "--png", at("none.png")).pipe(Effect.provideService(Png.Rasterizer, none))
@@ -119,15 +130,45 @@ layer(Layer.merge(host, environment))("Cli", (it) => {
       ])
     }))
 
-  it.effect("check exits 1 on errors, takes a bare model's type from its fit, and --fix writes the fix back", () =>
+  it.effect("check exits 1 on errors with one line on stderr, and takes a bare model's type from its fit", () =>
     Effect.gen(function*() {
       const bare = at("bare.json", JSON.stringify({ nodes: [{ id: "a" }], edges: [{ from: "a", to: "zz" }] }))
       const failed = yield* run("check", bare)
       expect(failed.exit._tag).toBe("Failure")
       expect(JSON.parse(failed.printed)).toMatchObject({ ok: false, type: "flowchart" })
-      expect((yield* run("check", bare, "--fix")).exit._tag).toBe("Success")
-      expect(JSON.parse(fs.readFileSync(bare, "utf8"))).toMatchObject({ nodes: [{ id: "a" }], edges: [] })
-      expect((yield* run("check", bare)).exit._tag).toBe("Success")
+      expect(failed.said).toEqual([
+        `effect-diagram: ${bare}: 1 error, the first dangling-ref at /edges/a->zz/to: to names zz, which is no part of nodes or groups`
+      ])
+    }))
+
+  it.effect("check --fix applies each problem's fix and writes the file back in its form; salvage's removals never", () =>
+    Effect.gen(function*() {
+      // The docs' flowchart: the edge to chek is retargeted to check, as its fix says, not removed as salvage does.
+      const input = {
+        nodes: [{ id: "write", label: "Write" }, { id: "check", label: "Check" }],
+        edges: [{ from: "write", to: "chek" }]
+      }
+      const json = at("chek.json", JSON.stringify(input))
+      const fixed = yield* run("check", json, "--fix")
+      expect([fixed.exit._tag, JSON.parse(fixed.printed).problems, JSON.parse(fixed.printed).wrote]).toEqual([
+        "Success",
+        [],
+        json
+      ])
+      expect(JSON.parse(fs.readFileSync(json, "utf8"))).toEqual({ ...input, edges: [{ from: "write", to: "check" }] })
+      const lines = at("chek.txt", "flowchart\nwrite \"Write\"\ncheck \"Check\"\nwrite -> chek\n")
+      expect((yield* run("check", lines, "--fix")).exit._tag).toBe("Success")
+      expect(fs.readFileSync(lines, "utf8")).toBe("flowchart\nwrite \"Write\"\ncheck \"Check\"\nwrite -> check\n")
+      // No node to retarget to: the edge stays in the file, untouched, and its errors are what is left.
+      const lone = at("lone.json", JSON.stringify({ nodes: [], edges: [{ from: "a", to: "b" }] }))
+      const left = yield* run("check", lone, "--type", "flowchart", "--fix")
+      expect(left.exit._tag).toBe("Failure")
+      expect(JSON.parse(left.printed)).toMatchObject({
+        ok: false,
+        problems: [{ code: "dangling-ref" }, { code: "dangling-ref" }]
+      })
+      expect(JSON.parse(left.printed).wrote).toBeUndefined()
+      expect(fs.readFileSync(lone, "utf8")).toBe(JSON.stringify({ nodes: [], edges: [{ from: "a", to: "b" }] }))
     }))
 
   it.effect("edit --write keeps a Mermaid file Mermaid; a refused edit exits 1 and writes nothing", () =>
@@ -177,3 +218,28 @@ layer(Layer.merge(host, environment))("Cli", (it) => {
       expect(JSON.parse((yield* run("guide", "--type", "flowchart")).printed).schema.dialect).toBe("draft-2020-12")
     }))
 })
+
+/** The bin itself, on Bun with its own files: what it prints on stdout and stderr, and its exit code. */
+const bin = (...argv: ReadonlyArray<string>) => {
+  const BIN = new URL("../bin/effect-diagram.ts", import.meta.url).pathname
+  const r = spawnSync("bun", ["--conditions=@effect-diagram/source", BIN, ...argv], { encoding: "utf8" })
+  return { status: r.status, stdout: r.stdout, stderr: r.stderr }
+}
+
+it("the bin: a failure is one line on stderr and exit 1, never a stack; problems are the answer on stdout", () => {
+  const missing = at("missing.mmd")
+  expect(bin("check", missing)).toEqual({
+    status: 1,
+    stdout: "",
+    stderr: `effect-diagram: cannot read ${missing}: no such file or folder\n`
+  })
+  const bare = at("dangling.json", JSON.stringify({ nodes: [{ id: "a" }], edges: [{ from: "a", to: "zz" }] }))
+  const failed = bin("check", bare, "--type", "flowchart")
+  expect([failed.status, JSON.parse(failed.stdout).ok]).toEqual([1, false])
+  expect(failed.stderr).toMatch(new RegExp(`^effect-diagram: ${bare}: 1 error, the first dangling-ref at [^\n]+\n$`))
+  expect(bin("check")).toEqual({
+    status: 1,
+    stdout: "",
+    stderr: "effect-diagram: Missing required argument: diagram (see effect-diagram check --help)\n"
+  })
+}, 30_000)

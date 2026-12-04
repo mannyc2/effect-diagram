@@ -1,0 +1,19 @@
+flowchart 425x168 scale 0.92
+border #808790 #6e757e
+canvas #ffffff #111418
+edge #565e69 #989fa8
+surface #ffffff #191d23
+text #1a2028 #eceff2
+title Text 16 37.1 start "How a text becomes a picture" widths=290 font=20/600 "Geist ED" fill=text
+edges/read->draw Path 144 76 161.5 76 155.7 76 173.2 76 fill=none stroke=edge strokeWidth=1.5
+edges/read->draw#head0 Path 171.8 72.4 174.2 73.6 176.6 74.8 179 76 176.6 77.2 174.2 78.4 171.8 79.6 171.8 77.2 171.8 74.8 171.8 72.4 z fill=edge
+edges/draw->write Path 240 76 252 76 246.2 76 258.2 76 fill=none stroke=edge strokeWidth=1.5
+edges/draw->write#head0 Path 256.8 72.4 259.2 73.6 261.6 74.8 264 76 261.6 77.2 259.2 78.4 256.8 79.6 256.8 77.2 256.8 74.8 256.8 72.4 z fill=edge
+nodes/read Rect 27 56 117 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/read-2 Rect 16 112 139 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/draw Rect 179 56 61 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/write Rect 264 56 145 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/read#label Text 85.5 81 middle "Read the text" widths=88.8 font=14/400 "Geist ED" fill=text
+nodes/read-2#label Text 85.5 137 middle "Check the model" widths=110.4 font=14/400 "Geist ED" fill=text
+nodes/draw#label Text 209.5 81 middle "draw" widths=32.8 font=14/400 "Geist ED" fill=text
+nodes/write#label Text 336.5 81 middle "Write SVG or PNG" widths=116.5 font=14/400 "Geist ED" fill=text

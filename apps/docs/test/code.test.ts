@@ -4,6 +4,7 @@
  */
 import * as Diagram from "effect-diagram/Diagram"
 import * as Scene from "effect-diagram/Scene"
+import { Flowchart } from "effect-diagram/types/flowchart"
 import * as Effect from "effect/Effect"
 import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -26,6 +27,8 @@ import * as quakes from "../examples/code/effect-stream-earthquakes.ts"
 import * as csvSeries from "../examples/code/format-csv-series.ts"
 import * as five from "../examples/code/format-five-languages.ts"
 import * as roundtrip from "../examples/code/format-mermaid-roundtrip.ts"
+import * as genui from "../examples/code/genui-answers.ts"
+import * as paste from "../examples/code/genui-paste-text.ts"
 import * as lightDark from "../examples/code/look-light-dark-system.ts"
 import * as uswds from "../examples/code/look-uswds-tokens.ts"
 import * as agentFix from "../examples/code/mcp-agent-fix.ts"
@@ -70,6 +73,34 @@ const catalogGroup = (id: string): string | undefined => catalog.find((r) => r.i
 const recorded = (file: string): unknown => JSON.parse(data(file).text).turns
 
 const checks: Readonly<Record<string, () => void | Promise<void>>> = {
+  "genui-recorded-tour": async () => {
+    // One drawing per chunk, the same every replay; parts only arrive, and only the last has nothing left unread.
+    const run = () => Effect.runPromise(genui.replay(Flowchart, genui.recordings.tour.chunks))
+    const once = await run()
+    expect(once).toHaveLength(genui.recordings.tour.chunks.length)
+    expect(await run()).toEqual(once)
+    const nodes = once.map((d) => Scene.parts(d!.scene).filter((p) => p.part.startsWith("nodes/")).length)
+    expect(nodes).toEqual([...nodes].sort((a, b) => a - b))
+    expect(once.map((d) => d!.problems.some((p) => p.code === "syntax"))).toEqual(
+      once.map((_, i) => i < once.length - 1)
+    )
+  },
+  "genui-paste-text": () => {
+    // The first answer's one problem goes back with its fix; the second answer checks clean.
+    expect(paste.sentBack.map((p) => [p.code, p.at])).toEqual([["dangling-ref", "/transitions/FINWAIT_2->TIMEWAIT/to"]])
+    expect(paste.sentBack[0]?.fix?.[0]).toMatchObject({ op: "replace", value: "TIME_WAIT" })
+    expect(paste.after).toEqual([])
+  },
+  "genui-stress": async () => {
+    // Every prefix draws; the whole answer ends with salvage's three problems, each at its pointer.
+    const drawn = await Effect.runPromise(genui.replay(Flowchart, genui.recordings.stress.chunks))
+    expect(drawn.every((d) => d !== undefined)).toBe(true)
+    expect(drawn.at(-1)?.problems.filter((p) => p.severity !== "info").map((p) => [p.code, p.at])).toEqual([
+      ["unknown-field", "/nodes/draw/lable"],
+      ["duplicate-id", "/nodes/1"],
+      ["dangling-ref", "/edges/write->paint/to"]
+    ])
+  },
   "testing-picture-bounds": () => {
     // Clean at both widths: lint finds nothing, every label is inside the room and clear of the others.
     for (const scene of bounds.scenes) {

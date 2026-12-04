@@ -12,6 +12,7 @@ import { Kanban } from "effect-diagram/types/kanban"
 import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
 import { Pie } from "effect-diagram/types/pie"
 import type { Model_ as PieModel } from "effect-diagram/types/pie"
+import { build, cards, copy, zoom } from "effect-diagram/ui"
 import * as TestBoard from "effect-diagram/ui/testing"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -170,7 +171,7 @@ describe("pin (features 53 and 54, today's BoardUpdate:48 and :74)", () => {
 describe("zoom and pan (features 21 and 59, today's Browser:200 and BoardUpdate:464)", () => {
   it.effect("zooms by keys about the middle, the wheel and a pinch about the pointer, and pans by the ground, a quarter held in", () =>
     run(Effect.gen(function*() {
-      const t = yield* TestBoard.make(Flowchart)(flow, { width: 640, zoom: true })
+      const t = yield* TestBoard.make(Flowchart)(flow, { width: 640, zoom })
       const s = yield* state(t)
       const [w, h] = [s.scene.width, s.scene.height]
       expect(t.svg()["data-zoom"]).toBe("1 0 0")
@@ -203,7 +204,7 @@ describe("zoom and pan (features 21 and 59, today's Browser:200 and BoardUpdate:
 
   it.effect("presses through the zoom: a press lands on the part under it in the zoomed drawing", () =>
     run(Effect.gen(function*() {
-      const t = yield* TestBoard.make(Flowchart)(flow, { width: 640, zoom: true, pin: true })
+      const t = yield* TestBoard.make(Flowchart)(flow, { width: 640, zoom, pin: true })
       yield* t.pinch({ x: 0, y: 0 }, 2)
       const draw = yield* middleOf(t, "nodes/draw")
       yield* t.press({ x: draw.x * 2, y: draw.y * 2 })
@@ -214,7 +215,7 @@ describe("zoom and pan (features 21 and 59, today's Browser:200 and BoardUpdate:
 describe("a build (features 56, 57, 58 and 77, today's BoardUpdate:193, :360 and :389, EffectUiProps:320)", () => {
   it.effect("reveals the parts one by one, each `step` ms, held `hold` ms between them, and a reader's press ends it", () =>
     run(Effect.gen(function*() {
-      const t = yield* TestBoard.make(Flowchart)(flow, { width: 640, build: { step: 100, hold: 200 } })
+      const t = yield* TestBoard.make(Flowchart)(flow, { width: 640, build: build({ step: 100, hold: 200 }) })
       const nodes = () => [...t.marks().keys()].filter((id) => id.startsWith("nodes/") && !id.includes("#"))
       const shown = () => nodes().filter((id) => opacity(t, id) === 1)
       yield* t.frame(1)
@@ -257,7 +258,7 @@ describe("the page's cards (feature 68, today's BoardElements:320)", () => {
     run(Effect.gen(function*() {
       const t = yield* TestBoard.make(Flowchart)(flow, {
         width: 640,
-        cards: (part, h) => (part.startsWith("nodes/") ? h.span.children(`card ${part}`) : undefined)
+        cards: cards((part, h) => (part.startsWith("nodes/") ? h.span.children(`card ${part}`) : undefined))
       })
       const before = markBox((yield* state(t)).scene, "nodes/draw")
       yield* t.resize(640, { "nodes/draw": { height: before.height + 60 } })
@@ -274,7 +275,7 @@ describe("copy as an image (feature 65, today's ui/Copy:20)", () => {
       const services = yield* Layer.build(Layer.merge(rasterizer, Text.layerFontsBuiltin))
       const t = yield* TestBoard.make(Flowchart)(flow, {
         width: 640,
-        copy: (scene, o) => Effect.provide(Png.write(scene, o), services)
+        copy: copy((scene, o) => Effect.provide(Png.write(scene, o), services))
       })
       const { scene } = yield* state(t)
       yield* Effect.provide(Png.write(scene), services)

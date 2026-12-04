@@ -108,6 +108,8 @@ dist/internal/look.d.ts
 dist/internal/look.js
 dist/internal/motion.d.ts
 dist/internal/motion.js
+dist/internal/needs.d.ts
+dist/internal/needs.js
 dist/internal/network.d.ts
 dist/internal/network.js
 dist/internal/order.d.ts

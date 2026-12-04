@@ -2564,3 +2564,76 @@ their families' trailers. None was cut.
   the bundle's module order once `network` imports the kit: its minified code is 126,391 B either way, the same
   statements in another order), the toy page +185, the others 26 B or less. The rows rise through this lane's
   FRICTION.md entries.
+
+## Speed pass (lane speed-3)
+
+- The board's features are values a page passes by name (`zoom`, `build(options)`, `cards(card)`, `copy(png)` from
+  `effect-diagram/ui`, each a `BoardFeature`): each carries its own code (the zoom's placement and gestures, the build's
+  walk, the cards' overlay and hidden copies, copy's key and live region), and `BoardView` reaches it only through the
+  option, so a board loads none it is not given. The board page 87,489 -> 84,323 B at eea80010 (84,791 with the
+  flowchart's needs below); `./ui`, which exports all four, 27,553 -> 27,828. FRICTION has the declaration diff. The docs
+  pages with a board fall by up to 1,206 B (`/e/eventmodeling-board-drag` 198,739 -> 197,535, `/t/class` 224,607 ->
+  223,584, against b8d4defd).
+- What else the board page carries, by Bun.build's metafile: flowchart's engines asked for by name (stress, grid,
+  tree, manual: 6,676 B minified; rail 2,031) are the largest piece a page pays without naming one; Effect's Markdown
+  under the agent's said line (feature 52) is 108 B with Effect outside, as the gate builds, and 23,292 B gzip once a
+  page bundles Effect (211,933 -> 188,641 with it stubbed), which no row shows.
+- No bytes row is lowered: "the measurement plus 10%" lies above each row the brief names (the board page 84,791 +
+  10% = 93,270 against 87,500; `./ui` 30,611 against 29,800; `./Board` 47,476 against 43,200; `.` 118,011 against
+  107,300). The lead's call: lowered to the measurement rounded up to 100 B, the board page would be 84,800 and `./ui`
+  27,900.
+- Fit's ladder skips a form whose needs pass the room before laying it out, and flowchart's wide, tall and narrow
+  forms now say what they need (internal/needs.ts): drawn left to right by the layered engine with no groups and no rules,
+  at least the widest node of each rank plus the gaps between ranks (half gaps when lines carry labels, which ride
+  half ranks), or the title, plus the margins; anything else needs nothing (0), and is laid out as before. The bound
+  is the frame's own floor, never above the drawn width, so the same form is drawn and every drawing is
+  byte-identical; a skipped attempt's `fit.tried` reads the bound (equal to the laid-out width in the chains
+  checked). Its ranks come from the engine's own `acyclic` and `ranks` (`Layered.flowExtent`); laying the graph out
+  in `needs` was tried first and dropped: the layout ran outside the kernel's slices.
+- The attempt's draw takes the parts its needs measured (`Kit.draw`'s `prepared`): flowchart keeps them by the
+  attempt's settings object (Fit builds one per attempt and hands it to both) and takes them only when the spec and
+  every member of the context are the same, so a caller that reuses a settings object at another width or look
+  measures again. Its spec is built once per model (the last kept: a draw's forms, needs and draws take the same
+  model). Swimlane shares the drawing but not the cache, and has its own three forms without needs (lanes are
+  groups, which the bound leaves out).
+- The line end's drag (U-near8-open), interleaved base (eea80010) and lane runs of `bun bench/behind.ts <n> chain
+  line`: at 100 nodes, near8 148.1-169.5 -> 84.8-98.8 ms (load 38-41; 149.7 -> 71.4 at load 11-13), a render's p50
+  1.51 -> 0.79 ms, all 99 renders 183-205 -> 100-112 ms, stretch 4.6-10.8 -> 4.3-7.4 ms, held 3,001-3,008 ->
+  2,532-2,560 kB; at 500 nodes, near8 3,911.8-4,005.3 -> 1,680.4-1,749.7 ms (load 21-36), p50 7.8-8.0 -> 3.3 ms,
+  stretch 15.0-19.1 -> 10.5-12.1 ms, held 9,054-12,200 -> 11,241-12,950 kB. readyRenders do not move (82 of 99, 410 of
+  499): the order is the screen's guess (the target node's centre on screen), and a reattachment re-ranks the chain,
+  so a state's grabbed point lands far from its guess. 100 nodes now closes under 100 ms; 500 stays open for step
+  15's report. The order lever (each state's grabbed point estimated from its own ranks before its render; a perfect
+  order needs 8 renders) needs a hook from the type, since the drag core reads no type's layout: not built here.
+- The graph kit finds repeated node pairs in one pass with two Sets (it was `indexOf` over every line's pair, the
+  audit's quadratic parallel-edge scan); the same pairs, so the same middles.
+- Drawings checked as speed-2 did: every built type's corpus and the bench fixtures through `Diagram.draw` and
+  `Svg.write` at no width, 390, 768 and 1440 px under `Text.layerBuiltin`, before (eea80010) and after each change:
+  4,380 drawings of 1,081 texts and 10 graphs, every SVG and every problem the same.
+- Where a line end's render goes now, at 500 nodes (`bun --cpu-prof bench/behind.ts 500 chain line`, load 8.6): no
+  function passes 3.2% self but gc (11.5%). The kit's `prepare` is 18% of the run in total, three a render (the wide,
+  wide tight and tall forms' needs; tall's draw takes its own); the overlap check about 9% self (flatten, flat,
+  cellsOf, candidates, check); the drag's model check on each state 15%, outside the renders (Schema's checks). The
+  audit's other items are left: none is a large share at the plan's sizes. The next lever is one `prepare` for a
+  form's plain and tight attempts, which differ only in spacing; it needs prepare's problems kept per draw, since
+  place and paint add to them.
+- firstBoard does not reach its quiet rows. `bun bench/measure.ts --worktree <w> --probe <w>/bench/probes/rewrite.ts
+  --only firstBoard`, base (eea80010) and lane interleaved, load 16-21: bun 207.5 and 143.3 -> 202.0 and 139.4 ms,
+  node 517.3 and 322.9 -> 397.6 and 356.4 (eea80010 alone at load 2.3: bun 109.5, node 250.4). In process (the
+  lane's second run): bun 80.7 ms importing and 54.8 drawing, node 261.9 and 68.9. Effect's own modules, the probe's
+  Effect imports alone, take bun 52-60 and node 118-124 ms (load about 6), which leaves the quiet rows (70, 170) about
+  10 and 50 ms for the package's modules from source and the first board. The board is 76 full draws: Board.make's,
+  Fit.boundaries' bisection (60 over 14 widths) and `Diagram.responsive`'s redraw of each cut, which boundaries drew
+  already. The fixture's subgraphs leave the needs out (groups), and boundaries passes no context, so nothing is
+  skipped there. Levers, none built: responsive keeping boundaries' scenes for its cuts (Diagram.ts, lane/exports'
+  file), a bound for grouped graphs, the page from dist.
+- The ab rows raised at steps 10, 11 and 12, by `bun bench/ab.ts --rounds 5 --only typeDraw --types
+  agentflow,cynefin,eventmodeling,gitGraph,packet,radar,railroad,timeline,treeView,wardley --report-only` twice at
+  0766995f (loads 16.7-11.8 and 8.2-11.7), the higher rounded up to the next 0.05 strictly above: wardley early calls
+  1.45 -> 1.2, cynefin early calls 1.45 -> 1.3 and first call 1.25 -> 1.2, packet early calls 1.3 -> 1.1, timeline
+  warm 1.1 -> 1.05, treeView early calls 1.15 -> 1.05; timeline's and gitGraph's early calls come out (at or under 1
+  in both). Kept: eventmodeling's, gitGraph's and radar's first calls (1.936, 1.629 and 1.621 in one run), agentflow's
+  first call and railroad's early calls, over their rows in both (1.171 and 1.498 against 1.15; 2.164 and 2.280
+  against 2.15), which the lane leaves as they were (eea80010 against the lane, `--a <eea80010> --a-probe <its bench/probes/rewrite.ts> --types agentflow,railroad`, load 19-21: agentflow first call 1.021, early calls 0.958; railroad early calls 0.963, first call 0.955). A first run at load 22-48, on a8537579 with the needs' move uncommitted,
+  read higher (wardley early calls 1.612, packet early calls 1.326, timeline warm 1.330).
+- Upstream issues: none found.

@@ -2913,10 +2913,14 @@ docs lane left: 19 drawn, 12 planned. The choices the guide and the catalog leav
   dimensions", makes a box 350 px; four criteria with their texts, satisfied by one page, draw 610 px stacked (523 at
   the 12 px floor), the three lines that pass a box each in its own channel and the label notes beside the column.
   By the criteria's names they fit (352 px; 2b1a3e04's test).
-- Budgets: FRICTION.md, "lines, step 7 Flowchart, 1,560 -> 1,640, and type swimlane, 150 -> 180" and "bytes, the
-  graph kit's types, ./Layout, ., and the pages that hold them": about 4.3 KB gzip on every graph kit type, the grid
-  engine's gap router 1.7 KB of it; the lead's call whether to load the grid engine on demand. 24a0e0ab writes the
-  44 rows as the entries give them (bench/plant.ts clones a tree that must pass `bun run ready`); it reverts alone.
+- Budgets: FRICTION.md, "lines, step 7 Flowchart, 1,560 -> 1,640, and type swimlane, 150 -> 180", "the graph kit's
+  engines, layered, grid and manual -> layered and manual, grid offered by the host" and "bytes, the types that run
+  grid, ./Layout, ., and the pages that hold them". The lead's call: grid left the kit's engines (12167b1d), so a
+  class, er, state, requirement, use case or agentflow model that names grid gets it where the host offers it
+  (`Layout.provide([Layout.grid])`) and is said `unknown-engine` and drawn by layered elsewhere
+  (test/KitEngines.test.ts). Those six fell about 5.2 KB gzip each, under their rows; the types that run grid, `.`,
+  ./Layout and the pages that hold them rise by about 4.3 KB. 0774a0bf sets the rows from bytes.ts and lines.ts at
+  4a564ccd (24 bytes rows and 2 lines rows; 24a0e0ab's raises of the six withdrawn).
 
 ## Step 14: Character
 

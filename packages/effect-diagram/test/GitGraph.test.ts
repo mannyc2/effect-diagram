@@ -200,6 +200,22 @@ describe("GitGraph", () => {
       expect(codes(readAll("gitGraph\n  commit\n  checkout zz\n  commit").problems)).toEqual(["dangling-ref"])
     }))
 
+  it("checks out the main branch by its own name, renamed or not, with nothing after, as Mermaid does; refuses others", () => {
+    const front = (name: string) => `---\nconfig:\n  gitGraph:\n    mainBranchName: ${name}\n---\n`
+    const said = (text: string) =>
+      readAll(text).problems.flatMap((p) => p.severity === "info" ? [] : [[p.code, p.span?.line]])
+    const lines = "gitGraph\n  commit\n  branch dev\n  commit\n  checkout "
+    expect(said(`${lines}main`)).toEqual([])
+    expect(said(`${front("trunk")}${lines}trunk`)).toEqual([])
+    expect(said(`%%{init: {"gitGraph": {"mainBranchName": "trunk"}}}%%\n${lines}trunk`)).toEqual([])
+    expect(said(`${lines}trunk`)).toEqual([["gitGraph/refused", 5]])
+    expect(said(`${front("trunk")}${lines}main`)).toEqual([["gitGraph/refused", 10]])
+    expect(read(`${front("trunk")}${lines}trunk\n  commit id: "x"`).commits.at(-1)).toEqual({
+      id: "x",
+      branch: "trunk"
+    })
+  })
+
   const inputs = corpus.map(read)
 
   it("draws every docs example inside 390, 768 and 1440 px with no text under 12 px and no overlap", () => {

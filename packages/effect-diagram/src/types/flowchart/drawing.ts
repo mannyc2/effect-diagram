@@ -42,20 +42,20 @@ export const drawingOf = (type: string, measured?: typeof known): Diagram.Drawin
  */
 const measures = /*#__PURE__*/ new WeakMap<object, { spec: Kit.Spec; context: Diagram.Context; p: Kit.Prepared }>()
 
-/** What a form needs, from the measured parts before layout (`Kit.needs`), which the attempt's draw then takes. */
-export const needsOf = (type: string) => (model: Flowchart, context: Diagram.Context): Fit.Need => {
-  const { spec } = specOf(type, model)
-  const p = Kit.prepare(spec, context)
-  measures.set(context.settings, { spec, context, p })
-  return Kit.needs(p)
-}
+/** What a form needs, `bound` read from the measured parts before layout, which the attempt's draw then takes. */
+export const needsOf =
+  (type: string, bound: (p: Kit.Prepared) => Fit.Need) => (model: Flowchart, context: Diagram.Context): Fit.Need => {
+    const { spec } = specOf(type, model)
+    const p = Kit.prepare(spec, context)
+    measures.set(context.settings, { spec, context, p })
+    return bound(p)
+  }
 
 /** What the attempt's `needs` measured, when it measured this spec in a context of the same members. */
 export const known = (spec: Kit.Spec, context: Diagram.Context): Kit.Prepared | undefined => {
   const m = measures.get(context.settings)
-  return m?.spec === spec && Object.entries(context).every(([k, v]) => Reflect.get(m.context, k) === v)
-    ? m.p
-    : undefined
+  const same = m?.spec === spec && Object.entries(context).every(([k, v]) => Reflect.get(m.context, k) === v)
+  return same ? m.p : undefined
 }
 
 /**

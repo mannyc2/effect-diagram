@@ -8,9 +8,9 @@
 import * as Svg from "effect-diagram/Svg"
 import * as Testing from "effect-diagram/testing"
 import { describe, expect, it } from "vitest"
+import catalog from "../src/catalog.json" with { type: "json" }
 import { at, prepare, widths } from "../src/draw.ts"
 import { examples } from "../src/files.ts"
-import catalog from "../src/catalog.json" with { type: "json" }
 import { isKey, keys } from "../src/types.ts"
 
 const all = await examples()

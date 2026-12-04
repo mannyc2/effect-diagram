@@ -8,7 +8,8 @@ export default Example.make({
   level: 2,
   source: {
     from: "docs",
-    cite: "Kubernetes documentation, Pod Lifecycle: Pod phase, Container states, How Pods handle problems with containers",
+    cite:
+      "Kubernetes documentation, Pod Lifecycle: Pod phase, Container states, How Pods handle problems with containers",
     url: "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/",
     at: "2026-12-03",
     licence: "CC BY 4.0"

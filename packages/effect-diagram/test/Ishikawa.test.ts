@@ -86,8 +86,9 @@ describe("Ishikawa", () => {
 
   it("honours Nudge in the fish, a cause's words and bone end moved and its bone still on its parent's, and the look's rules", () => {
     // The fish reported every layout rule unhonored and ignored the look's rules silently.
+    const bare = model(docs[0] ?? "")
     const m: Model = {
-      ...model(docs[0] ?? ""),
+      ...bare,
       layout: {
         rules: [{ _tag: "Nudge", targets: ["Out_of_focus"], dx: 2, dy: -1 }, {
           _tag: "Align",
@@ -102,14 +103,14 @@ describe("Ishikawa", () => {
         }]
       }
     }
-    const plain = draw({ ...m, layout: undefined, look: undefined }).scene
+    const plain = draw(bare).scene
     const { problems, scene } = draw(m)
     expect(scene.fit.form).toBe("fish")
     const find = (s: typeof scene, id: string) => s.marks.find((k) => k.id === id)
     const [was, now] = [find(plain, "causes/Out_of_focus#label"), find(scene, "causes/Out_of_focus#label")]
     const em = 14
     // Both scenes are framed round their marks, so compare against a mark that does not move: the spine's head.
-    const base = (s: typeof scene) => {
+    const base = (s: typeof scene): readonly [number, number] => {
       const h = find(s, "spine#head")
       return h?._tag === "Path" ? [h.outline.points[0] ?? 0, h.outline.points[1] ?? 0] : [0, 0]
     }

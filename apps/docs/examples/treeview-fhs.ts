@@ -4,6 +4,7 @@ import { dataJson } from "../src/files.ts"
 
 const Row = Schema.Struct({ dir: Schema.String, description: Schema.String })
 const Table = Schema.Struct({ required: Schema.Array(Row), options: Schema.Array(Row) })
+const quote = Schema.encodeSync(Schema.fromJsonString(Schema.String))
 const { data, value } = dataJson("fhs-3.0.json", Schema.Struct({ root: Table, usr: Table, var: Table }))
 
 // The specification's tables for /, /usr and /var, in the order `ls` lists them; a specific option is muted by a look
@@ -17,7 +18,7 @@ const entries = (parent: string, t: typeof Table.Type) =>
       `    name: "${r.dir}"`,
       `    parent: ${parent === "" ? "top" : parent}`,
       "    kind: directory",
-      `    note: ${JSON.stringify(r.description)}`,
+      `    note: ${quote(r.description)}`,
       ...(r.option ? ["    class: option"] : [])
     ])
 const opened = (dir: "usr" | "var") => {

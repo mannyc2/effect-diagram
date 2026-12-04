@@ -87,7 +87,9 @@ cynefin-beta
       { _tag: "Nudge" as const, targets: ["complex"], dx: -1 },
       { _tag: "Align" as const, targets: [item], axis: "x" as const }
     ]
-    const look = { rules: [{ when: { collection: "domains", ids: ["clear"] }, set: { fill: "#dcfce7", weight: 700 } }] }
+    const look = {
+      rules: [{ when: { collection: "domains", ids: ["clear"] }, set: { fill: "#dcfce7", weight: 700 as const } }]
+    }
     const plain = draw(base, 1440).scene
     const { problems, scene } = draw({ ...base, layout: { rules }, look }, 1440)
     const box = (s: typeof scene, id: string) => {

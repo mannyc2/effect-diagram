@@ -83,7 +83,6 @@ export type Reply = typeof Reply.Type
 const problems = /*#__PURE__*/ Schema.Array(Problem.Problem)
 const ref = /*#__PURE__*/ about(Schema.String, "Send {ref} instead of the whole diagram next time")
 const png = /*#__PURE__*/ opt(Schema.Uint8Array)
-const Codes = /*#__PURE__*/ Schema.Literals(/*#__PURE__*/ Problem.codes.map((c) => c.code))
 
 export const GuideParams = /*#__PURE__*/ Schema.Struct({
   type: /*#__PURE__*/ about(/*#__PURE__*/ opt(Schema.String), "A type's name: its JSON Schema, example and codes"),
@@ -103,7 +102,7 @@ export const GuideResult = /*#__PURE__*/ Schema.Struct({
   })),
   example: /*#__PURE__*/ opt(Schema.String),
   codes: /*#__PURE__*/ opt(/*#__PURE__*/ Schema.Array(/*#__PURE__*/ Schema.Struct({
-    code: Codes,
+    code: Problem.CodeSchema,
     severity: Problem.Severity,
     summary: Schema.String,
     fix: /*#__PURE__*/ opt(Schema.String)
@@ -418,7 +417,7 @@ export const guide = (params: GuideParams): Effect.Effect<GuideResult> =>
           advice: instructions,
           schema: Diagram.toJsonSchema(d),
           example: linesOf(d, d.guide.example),
-          codes: Problem.codes
+          codes: [...Problem.codes, ...d.codes]
         }
     }
     if (params.need === undefined) return { types, advice: instructions }

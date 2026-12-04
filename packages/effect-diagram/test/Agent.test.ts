@@ -13,6 +13,7 @@ import { mermaid as flowchart } from "effect-diagram/types/flowchart/mermaid"
 import { mermaid as gitgraph } from "effect-diagram/types/gitgraph/mermaid"
 import { Kanban } from "effect-diagram/types/kanban"
 import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
+import { Pie } from "effect-diagram/types/pie"
 import { mermaid as pie } from "effect-diagram/types/pie/mermaid"
 import { mermaid as quadrant } from "effect-diagram/types/quadrant/mermaid"
 import { mermaid as timeline } from "effect-diagram/types/timeline/mermaid"
@@ -45,6 +46,10 @@ layer(live)("Agent", (it) => {
       expect(Object.keys(one.schema?.definitions ?? {}).length).toBeGreaterThan(0)
       expect(one.example).toMatch(/^flowchart\n/)
       expect(one.codes?.map((c) => c.code)).toEqual(Problem.codes.map((c) => c.code))
+      // A type's own codes follow the built-in ones, with their severity, summary and fix.
+      const pie = yield* verbs.guide({ type: "pie" })
+      expect(pie.codes).toEqual([...Problem.codes, ...Pie.codes])
+      expect(Pie.codes.map((c) => c.code)).toEqual(["pie/no-slices", "pie/empty"])
       expect((yield* verbs.guide({ type: "nope" })).advice).toMatch(/No type here is named nope/)
     }))
 

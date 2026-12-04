@@ -19,8 +19,8 @@ import * as Chart from "../../internal/chart.ts"
 import * as Color from "../../internal/color.ts"
 import { escape } from "../../internal/keys.ts"
 import * as Looks from "../../internal/look.ts"
-import { styled } from "../../internal/order.ts"
 import * as Run from "../../internal/run.ts"
+import { looksUndrawn } from "../../internal/unhonored.ts"
 import type * as Look from "../../Look.ts"
 import type * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
@@ -232,7 +232,7 @@ export const drawing: Diagram.Drawing<Venn> = (model, context) => {
   }
   // The look's rules under the styles: a set's circle and an overlap take fill, opacity (the fill's), stroke,
   // strokeWidth and dash, words `color`; `hidden` leaves a part out but keeps its place. What else a rule sets is said
-  // `unhonored` (the kit's `styled`, which paints nothing here: `(?!)` names no mark).
+  // `unhonored` (unhonored.ts's `looksUndrawn`, the report the order kit's `styled` gives with its painting).
   const style = Looks.styler(look, "venn")
   const byPart = new Map(parts.map((p) => [`${p.collection}/${p.key}`, p]))
   const looks = (part: string, role: string): Look.Style => {
@@ -240,8 +240,8 @@ export const drawing: Diagram.Drawing<Venn> = (model, context) => {
     return p === undefined ? {} : style(p.collection, p.key, p.element, role)
   }
   const width = (w: Look.Style["strokeWidth"]) => (typeof w === "string" ? m.stroke[w] : w)
-  const keyed = () => parts.map((p) => [p.collection, p.key, p.element, `${p.collection}/${p.key}`] as const)
-  const problems: Array<Problem.Problem> = [...styled(look, "venn", keyed, model.look?.rules, /(?!)/).problems]
+  const keyed = parts.map((p) => [p.collection, p.key, p.element] as const)
+  const problems: Array<Problem.Problem> = looksUndrawn("venn", look, keyed, model.look?.rules)
   const omit = (at: string, why: string) => void problems.push(Chart.problem("omitted", at, why))
   const { unique, circles, regions, styleOf } = place(model, measure, m, keys, omit)
   // Lengths so far are in the layout's units. The largest circle gets the set radius, grown (within limits) until

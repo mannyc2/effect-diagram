@@ -1,11 +1,17 @@
 /**
  * The layout rules of a type that places its parts itself (cynefin, ishikawa, packet, railroad, treemap, wardley), each
- * `unhonored`, and the look rules of a type with no parts (info). Apart from compose, which holds every engine: a page
- * of such a type loads none of them for this.
+ * `unhonored`, the look rules of a type with no parts (info), and what look rules set that a type painting its parts
+ * itself draws on no mark (venn). Apart from compose, which holds every engine, and from the order kit's painting: a
+ * page of such a type loads none of them for this.
  */
 import type * as Layout from "../Layout.ts"
 import type * as Look from "../Look.ts"
 import type * as Problem from "../Problem.ts"
+import { picks } from "./keys.ts"
+import * as Looks from "./look.ts"
+
+/** What a look rule sets that no mark takes: words are measured before, and no part takes a shape. */
+export const UNDRAWN = ["size", "weight", "font", "shape", "head", "tail", "icon"] as const
 
 /** Every rule `unhonored`, for a type that places its parts itself: none is dropped silently. */
 export const honorsNone = (type: string, rules: ReadonlyArray<Layout.Rule> = []): Array<Problem.Problem> =>
@@ -40,3 +46,30 @@ export const looksNone = (
     }]
   })
 }
+
+/**
+ * For a type that paints its parts itself (venn), what a look rule that picks one of its parts (`keyed`: collection,
+ * key, element) sets and no mark takes, each field `unhonored` at the rule in the model's own look (`own`), with a fix
+ * that removes it: the report the order kit's `styled` gives with its painting.
+ */
+export const looksUndrawn = (
+  type: string,
+  look: Look.Look,
+  keyed: ReadonlyArray<readonly [collection: string, key: string, element: unknown, ...rest: Array<unknown>]>,
+  own: ReadonlyArray<Look.Rule> = []
+): Array<Problem.Problem> =>
+  Looks.rulesOf(look, type).flatMap((r) => {
+    if (r.when.state !== undefined || !keyed.some(([c, k, e]) => picks(r.when, type, c, k, e))) return []
+    const j = own.indexOf(r)
+    return UNDRAWN.filter((f) => r.set[f] !== undefined).map((f) => {
+      const at = j < 0 ? "" : `/look/rules/${j}/set/${f}`
+      const message = `${type} does not draw a look rule's ${f}`
+      return {
+        code: "unhonored",
+        severity: "warning",
+        at,
+        message,
+        ...(j < 0 ? {} : { fix: [{ op: "remove", path: at }] })
+      }
+    })
+  })

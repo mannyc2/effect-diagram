@@ -1077,8 +1077,12 @@ export const forms: ReadonlyArray<Fit.Form<unknown>> = [
   { name: "stacked", settings: () => ({ direction: "TB", edgeLabels: "notes", rules: STACKED }) }
 ]
 
-/** A graph's engines: layered first (the default), then grid and manual. */
-export const engines: ReadonlyArray<Layout.Engine> = [Compose.layered, Compose.grid, Compose.manual]
+/**
+ * A graph's engines: layered first (the default), then manual. Grid is the host's to offer by name
+ * (`Layout.provide([Layout.grid])`) for a model that names it, so a class diagram never loads it; the types that run
+ * it (architecture, block, c4, swimlane, flowchart) list it themselves.
+ */
+export const engines: ReadonlyArray<Layout.Engine> = [Compose.layered, Compose.manual]
 
 /**
  * Text on an author's fill: whichever of the look's dark text or white reads better, the same in both schemes; black

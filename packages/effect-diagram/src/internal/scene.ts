@@ -623,9 +623,10 @@ const check = (scene: Scene.Scene, all: boolean): ReadonlyArray<Problem.Problem>
  * Text on an author's colours, where it is drawn (every draw runs it, in the pipeline's finish). A label the look
  * paints (a palette token) over a fill the palette does not name, composited by its alpha over what is behind it,
  * keeps its colour where that reads 4.5:1, else takes in each scheme the first of the look's text colours, then black
- * and white, that does (on an opaque ground one of those two always does). A label the author painted keeps its colour
- * and is said `low-contrast`, with its ratio, where it reads under 4.5:1, once a part. A scene with no colour the
- * palette does not name comes back as it is.
+ * and white, that does (on an opaque ground one of those two always does). A label a type paints `ink` (its words on
+ * a fill the author chose, a palette name or a colour) takes that pick wherever it lies, the ground's tokens read in
+ * each scheme. A label the author painted keeps its colour and is said `low-contrast`, with its ratio, where it reads
+ * under 4.5:1, once a part. A scene with no colour the palette does not name comes back as it is.
  */
 export const legible = (scene: Scene.Scene, look: Look.Look): [Scene.Scene, Array<Problem.Problem>] => {
   const own = (fill: string | undefined) => fill === undefined || fill === "none" || Object.hasOwn(scene.palette, fill)
@@ -640,8 +641,8 @@ export const legible = (scene: Scene.Scene, look: Look.Look): [Scene.Scene, Arra
     if (m._tag !== "Text" || m.lines.every((l) => l === "")) continue
     const b = boxed(m)
     const centre = { x: b.x + b.width / 2, y: b.y + b.height / 2 }
-    const fill = m.paint?.fill ?? "text"
-    if (own(fill) && !authored.some((j) => j < i && covers(scene.marks[j], centre))) continue
+    const [ink, fill] = [m.paint?.fill === "ink", m.paint?.fill === "ink" ? "text" : m.paint?.fill ?? "text"]
+    if (own(fill) && !ink && !authored.some((j) => j < i && covers(scene.marks[j], centre))) continue
     const paints = scene.marks.slice(0, i).flatMap((o) => (covers(o, centre) ? [o.paint] : []))
     const grounds = schemes.map((s) =>
       paints.reduce((on, p) => Color.over(colour(p?.fill ?? "canvas", s), on, p?.opacity), colour("canvas", s))
@@ -649,7 +650,8 @@ export const legible = (scene: Scene.Scene, look: Look.Look): [Scene.Scene, Arra
     const bg = (s: string) => grounds[schemes.indexOf(s)] ?? ""
     // NaN where a colour does not parse: it is not judged, nor picked.
     const ratio = (c: string, s: string) => Color.ratio(Color.over(colour(c, s), bg(s), m.paint?.opacity), bg(s)) ?? NaN
-    const low = schemes.find((s) => ratio(fill, s) < 4.5)
+    // Where it reads under 4.5:1; a type's `ink` is set whether it does or not.
+    const low = schemes.find((s) => ratio(fill, s) < 4.5) ?? (ink ? "light" : undefined)
     if (low === undefined) continue
     if (!own(fill)) {
       const [at, ratioOf] = [m.part ? `/${m.part}` : "", ratio(fill, low).toFixed(2)]

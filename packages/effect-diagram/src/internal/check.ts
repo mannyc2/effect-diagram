@@ -71,13 +71,17 @@ export const error = (code: Problem.Problem["code"], at: string, message: string
 /** A failed result with one `wrong-value` problem. */
 export const wrong = (at: string, message: string) => Result.fail(invalid([error("wrong-value", at, message)]))
 
-/** A misspelt choice: the choices, and the nearest as the fix. */
+/**
+ * A value none of the choices: the choices, and as the fix the nearest within `Keys.inReach` (a misspelling); past
+ * it no fix, as a dangling name has no retarget there: a far choice is a guess.
+ */
 const choice = (at: string, value: unknown, choices: ReadonlyArray<unknown>): Problem.Problem => {
   const names = choices.map(String)
-  const near = (typeof value === "string" ? Keys.nearest(value, names) : undefined) ?? names[0] ?? ""
-  const shown = value === undefined ? "nothing" : Formatter.format(value)
+  const near = typeof value === "string" ? Keys.inReach(value, Keys.nearest(value, names)) : undefined
+  const said = `${value === undefined ? "nothing" : Formatter.format(value)} is not one of ${names.join(", ")}`
+  if (near === undefined) return error("wrong-value", at, said, { expected: names })
   const value_ = Keys.toJson(choices[names.indexOf(near)])
-  return error("wrong-value", at, `${shown} is not one of ${names.join(", ")}; the nearest is ${near}`, {
+  return error("wrong-value", at, `${said}; the nearest is ${near}`, {
     expected: names,
     fix: [{ op: "replace", path: at, value: value_, description: `replaces it with ${near}` }]
   })
@@ -114,6 +118,9 @@ const fromIssue = (
       if (m !== undefined) {
         return void out.push(choice(Keys.tokenPath(colls, doc, [...path, m.key], false, memo), m.got, m.choices))
       }
+      // A plain union of literals (`Schema.Literals`): no member to pick, the value is a choice.
+      const choices = literals(issue.ast)
+      if (choices !== undefined) return void out.push(choice(at(), value, choices))
       const [only, ...others] = issue.issues
       if (only !== undefined && others.length === 0) return fromIssue(only, path, doc, colls, out, memo)
       return void out.push(error("wrong-value", at(), `matches none of the ${issue.ast.types.length} kinds here`))

@@ -3,6 +3,8 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Patch from "effect-diagram/Patch"
 import * as Problem from "effect-diagram/Problem"
+import { Flowchart } from "effect-diagram/types/flowchart"
+import { Pie } from "effect-diagram/types/pie"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import { example, options, Toy } from "./toy.ts"
@@ -74,6 +76,30 @@ describe("Diagram.check and Diagram.problems", () => {
     const [problem] = Diagram.problems(Toy)(misspelt)
     expect(problem).toMatchObject({ code: "wrong-value", at: "/notes/n1/type", expected: ["text", "link"] })
     expect(problem?.fix?.[0]).toMatchObject({ op: "replace", path: "/notes/n1/type", value: "text" })
+  })
+
+  it("fixes a misspelt Literals value to its nearest choice within reach; past it, names the choices and fixes nothing", () => {
+    const fixOf = (p: Problem.Problem | undefined) => p?.fix?.map((op) => [op.path, "value" in op ? op.value : "-"])
+    const flow = {
+      nodes: [{ id: "a", shape: "diamnd" }, { id: "b" }],
+      edges: [{ from: "a", to: "b", line: "dashd" }],
+      layout: { direction: "LRR" }
+    }
+    const [direction, shape, line] = Diagram.problems(Flowchart)(flow)
+    expect(fixOf(direction)).toEqual([["/layout/direction", "LR"]])
+    expect(direction?.message).toBe("\"LRR\" is not one of TB, BT, LR, RL; the nearest is LR")
+    expect(fixOf(shape)).toEqual([["/nodes/a/shape", "diamond"]])
+    expect(shape).toMatchObject({
+      code: "wrong-value",
+      severity: "error",
+      expected: expect.arrayContaining(["diamond"])
+    })
+    // `dashd` is two edits from every line, past its reach of one: the choices, and no guess.
+    expect(line).toMatchObject({ at: "/edges/a->b/line", expected: ["solid", "dotted", "thick", "invisible"] })
+    expect(line?.message).toBe("\"dashd\" is not one of solid, dotted, thick, invisible")
+    expect(line?.fix).toBeUndefined()
+    const [legend] = Diagram.problems(Pie)({ slices: [{ label: "a", value: 1 }], legend: "lft" })
+    expect(fixOf(legend)).toEqual([["/legend", "left"]])
   })
 
   it("fails too-large past maxParts and checks no further", () => {

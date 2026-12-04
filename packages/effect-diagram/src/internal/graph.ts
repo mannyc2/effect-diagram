@@ -538,6 +538,27 @@ export const prepare = (spec: Spec, context: Diagram.Context) => {
     const [w, h, more] = [(e.text?.width ?? 0) + 8, (e.text?.height ?? 0) + 4, 2 * Math.max(0, ...ends)]
     return { label: tb ? { width: Math.max(1, w), height: h + more } : { width: w + more, height: Math.max(1, h) } }
   }
+  const margin = room !== undefined && room < 480 ? m.space.margin.narrow : m.space.margin.wide / 2
+  const t = m.type.title
+  const titleFont = { ...m.font, size: t.size, lineHeight: t.line / t.size, weight: t.weight }
+  const title = spec.title === undefined || spec.title === ""
+    ? undefined
+    : measure(spec.title, titleFont, Math.max(wrap, (room ?? 800) - 2 * margin))
+  const top = margin + (title === undefined ? 0 : title.height + 12)
+  // Each node's and group's centre in the last scene (Fit gives it to the attempt that drew it), in the engine's
+  // coordinates: a node nudged now is left out, its nudge not the engine's.
+  const last = context.previous
+  const previous = new Map<string, { x: number; y: number }>()
+  const nudged = new Set(nudges.flatMap((r) => r.keys))
+  for (const n of last === undefined ? [] : nodes) {
+    const q = last?.points[n.key]
+    if (q !== undefined && !nudged.has(n.key)) previous.set(n.key, { x: q.x - margin, y: q.y - top })
+  }
+  const boxes = new Set(groups.map((g) => g.key))
+  for (const b of last?.marks ?? []) {
+    if (b._tag !== "Rect" || b.role !== "group" || !boxes.has(b.id)) continue
+    previous.set(b.id, { x: b.x + b.width / 2 - margin, y: b.y + b.height / 2 - top })
+  }
   const graph: Layout.Graph = {
     direction: settings.direction ?? "TB",
     nodes: nodes.map((n) => ({ id: n.key, width: n.w, height: n.h, group: n.group })),
@@ -555,15 +576,9 @@ export const prepare = (spec: Spec, context: Diagram.Context) => {
       ...(g.text === undefined ? {} : { label: { width: g.text.width + 12 + icon(g), height: g.text.height + 4 } })
     })),
     rules,
-    form: undefined
+    form: undefined,
+    ...(previous.size > 0 && { previous })
   }
-  const margin = room !== undefined && room < 480 ? m.space.margin.narrow : m.space.margin.wide / 2
-  const t = m.type.title
-  const titleFont = { ...m.font, size: t.size, lineHeight: t.line / t.size, weight: t.weight }
-  const title = spec.title === undefined || spec.title === ""
-    ? undefined
-    : measure(spec.title, titleFont, Math.max(wrap, (room ?? 800) - 2 * margin))
-  const top = margin + (title === undefined ? 0 : title.height + 12)
   // An author's spacing is held between none and 1,000 px: past that a layout's sums leave the finite numbers.
   const gap = (v: number | undefined, or: number) => Math.min(Math.max(v ?? or, 0), 1000)
   const spacing = { node: gap(settings.spacing?.node, 24), rank: gap(settings.spacing?.rank, 48), edge: 12 }

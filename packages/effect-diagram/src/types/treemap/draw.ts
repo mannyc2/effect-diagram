@@ -136,7 +136,8 @@ const grow = (model: Treemap) => {
 }
 
 /** Alt text: the leaves and the total, then the tree as an indented list, each node with its value and share. */
-export const describe = (model: Treemap, { roots, leaves } = grow(model)): string => {
+export const describe = (model: Treemap): string => {
+  const { roots, leaves } = grow(model)
   const [total, fmt] = [roots.reduce((s, b) => s + b.value, 0), formatter(model.valueFormat ?? ",")]
   const out = [`${model.title ?? "A treemap"}: ${leaves} leaves, ${fmt(total)} in all.`]
   const visit = (b: Box, depth: number): void => {
@@ -271,7 +272,7 @@ export const drawing: Diagram.Drawing<Treemap> = (model, context) => {
     ...base,
     type: "treemap",
     title: model.title ?? "",
-    description: model.description ?? describe(model, { roots, leaves }),
+    description: model.description ?? describe(model),
     marks,
     palette,
     points,

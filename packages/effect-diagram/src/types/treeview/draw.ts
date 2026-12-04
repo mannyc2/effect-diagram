@@ -37,7 +37,8 @@ const kidsOf = (model: TreeView): Map<string | undefined, Array<Entry>> => {
 }
 
 /** Alt text: the counts, then the tree as an indented list. */
-export const describe = (model: TreeView, kids = kidsOf(model)): string => {
+export const describe = (model: TreeView): string => {
+  const kids = kidsOf(model)
   const dirs = model.entries.filter((e) => e.kind === "directory").length
   const out = [`${model.title ?? "A tree view"}: ${model.entries.length - dirs} files and ${dirs} directories.`]
   const visit = (e: Entry, depth: number): void => {
@@ -124,7 +125,7 @@ export const drawing: Diagram.Drawing<TreeView> = (model, context) => {
     metrics: { ...m, space: { ...m.space, nodePadding: [2, 6] } },
     rules: [...RULES, ...context.look.rules]
   }
-  const description = model.description ?? describe(model, kids)
+  const description = model.description ?? describe(model)
   const spec = { type: "treeView", title: model.title, description, nodes, edges, groups: [] }
   return Run.map(Kit.draw(spec, { ...context, look }), (scene) => finish(scene, model, context))
 }

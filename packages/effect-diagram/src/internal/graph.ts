@@ -77,6 +77,12 @@ export interface Spec {
   readonly markers?: Readonly<Record<string, Look.MarkerDef>> | undefined
   /** What the type found before drawing (a line to no node), listed first. */
   readonly problems?: ReadonlyArray<Problem.Problem> | undefined
+  /**
+   * Narrow, in px (swimlane's lanes in its narrow form, each its share of the room): each node's words and each
+   * group's caption wrap at this width, or at their longest word where that is wider, never inside one; a node pads
+   * its words 6 px at the sides, and a group pads 4 px.
+   */
+  readonly narrow?: number | undefined
 }
 
 type Box = readonly [x: number, y: number, w: number, h: number]
@@ -327,6 +333,17 @@ type Outline = { readonly points: ReadonlyArray<number>; readonly closed: boolea
 const path = (id: string, part: string, role: Scene.Role, outline: Outline, paint: Scene.Paint) =>
   ({ _tag: "Path", id, role, part, outline, paint }) satisfies Scene.Mark
 
+/** Words in lines as wide as `max`; narrow, as the narrow width, or the longest word where that is wider. */
+const wrapIn = (
+  measure: (text: string, font: Text.Font, maxWidth: number) => ReturnType<Text.Measure>,
+  narrow: number | undefined
+) =>
+(text: string, font: Text.Font, max: number) => {
+  if (narrow === undefined) return measure(text, font, max)
+  const longest = Math.max(1, ...words(text).split(/\s+/).map((w) => measure(w, font, Infinity).width))
+  return measure(text, font, Math.max(Math.min(max, narrow), longest))
+}
+
 /**
  * Measures every label, sizes every shape round its label, and builds the engine's graph keyed by part keys; a form
  * that says what it needs before layout (`Fit.Form.needs`) reads its sizes from here.
@@ -358,7 +375,9 @@ export const prepare = (spec: Spec, context: Diagram.Context) => {
   }
   const measure = (text: string, font: Text.Font, maxWidth = wrap) =>
     context.measure({ text: words(text), font, maxWidth })
-  const [pb, pi] = m.space.nodePadding
+  const wrapped = wrapIn(measure, spec.narrow)
+  const pb = m.space.nodePadding[0]
+  const pi = spec.narrow === undefined ? m.space.nodePadding[1] : Math.min(6, m.space.nodePadding[1])
   /** The look's outline for a shape, when it draws anything: a path with no subpath is no shape, drawn as a box. */
   const ownPath = (shape: string) => {
     const d = own(look.shapes, shape)?.path
@@ -373,7 +392,7 @@ export const prepare = (spec: Spec, context: Diagram.Context) => {
   const nodes = spec.nodes.map((n) => {
     const s = { ...n.style, ...style(coll(n.key), n.id, n.element, "node") }
     const font = fontOf(s, n.sections === undefined ? "body" : "label")
-    const text = measure(n.label, font)
+    const text = wrapped(n.label, font, wrap)
     const known = NATIVE.includes(n.shape) || ownPath(n.shape) !== undefined
     const why = own(look.shapes, n.shape) === undefined ? "is not in the look" : "draws nothing"
     if (!known) say("unknown-shape", n.key, `the shape ${n.shape} ${why}; ${n.id} is drawn as a box`)
@@ -429,7 +448,7 @@ export const prepare = (spec: Spec, context: Diagram.Context) => {
   const groups = spec.groups.map((g) => {
     const s = style(coll(g.key), g.id, g.element, "group")
     const font = fontOf(s, "label")
-    return { ...g, s, font, text: g.label === undefined ? undefined : measure(g.label, font, Math.max(wrap, 12 * em)) }
+    return { ...g, s, font, text: g.label === undefined ? undefined : wrapped(g.label, font, Math.max(wrap, 12 * em)) }
   })
   if (numbered.length > 0) {
     say("moved-label", "edges", `${numbered.length} line labels are numbered notes under the drawing`)
@@ -507,7 +526,7 @@ export const prepare = (spec: Spec, context: Diagram.Context) => {
     groups: groups.map((g) => ({
       id: g.key,
       parent: g.parent,
-      padding: m.space.groupPadding / 2 + 4,
+      padding: spec.narrow !== undefined ? 4 : m.space.groupPadding / 2 + 4,
       ...(g.text === undefined ? {} : { label: { width: g.text.width + 12 + icon(g), height: g.text.height + 4 } })
     })),
     rules,

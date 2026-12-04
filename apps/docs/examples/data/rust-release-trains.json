@@ -1,0 +1,43 @@
+{
+  "source": "https://releases.rs/",
+  "fetched": "2026-12-04",
+  "note": "Each version page's \"Branched from master on\" (the day it becomes beta) and \"Released on\" or \"Will be stable on\".",
+  "versions": [
+    {
+      "version": "1.97.0",
+      "beta": "2026-05-22",
+      "stable": "2026-07-09",
+      "url": "https://releases.rs/docs/1.97.0/"
+    },
+    {
+      "version": "1.98.0",
+      "beta": "2026-07-03",
+      "stable": "2026-08-20",
+      "url": "https://releases.rs/docs/1.98.0/"
+    },
+    {
+      "version": "1.99.0",
+      "beta": "2026-08-14",
+      "stable": "2026-10-01",
+      "url": "https://releases.rs/docs/1.99.0/"
+    },
+    {
+      "version": "1.100.0",
+      "beta": "2026-09-25",
+      "stable": "2026-11-12",
+      "url": "https://releases.rs/docs/1.100.0/"
+    },
+    {
+      "version": "1.101.0",
+      "beta": "2026-11-06",
+      "stable": "2026-12-24",
+      "url": "https://releases.rs/docs/1.101.0/"
+    },
+    {
+      "version": "1.102.0",
+      "beta": "2026-12-18",
+      "stable": "2027-02-04",
+      "url": "https://releases.rs/docs/1.102.0/"
+    }
+  ]
+}

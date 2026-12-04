@@ -41,8 +41,8 @@ const kidsOf = (model: TreeView): Map<string | undefined, Array<Entry>> => {
 export const describe = (model: TreeView): string => {
   const kids = kidsOf(model)
   const dirs = model.entries.filter((e) => e.kind === "directory").length
-  const counts = `${counted(model.entries.length - dirs, "file")} and ${counted(dirs, "directory", "directories")}`
-  const out = [`${model.title ?? "A tree view"}: ${counts}.`]
+  const files = counted(model.entries.length - dirs, "file", "files")
+  const out = [`${model.title ?? "A tree view"}: ${files} and ${counted(dirs, "directory", "directories")}.`]
   const visit = (e: Entry, depth: number): void => {
     const note = e.note === undefined ? "" : `: ${e.note}`
     out.push(`${"  ".repeat(depth)}- ${e.name ?? e.id}${e.kind === "directory" ? "/" : ""}${note}`)

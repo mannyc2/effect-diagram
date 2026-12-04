@@ -54,9 +54,8 @@ export const describe = (model: Ishikawa): string => {
   const cats = model.causes.filter((c) => c.parent === c.id || !ids.has(c.parent ?? ""))
   const head = `${model.title ?? "An Ishikawa diagram"}: ${model.effect ?? "an effect"}`
   const list = cats.slice(0, 6).map((c) => c.label ?? c.id).join("; ")
-  return `${head}, from ${counted(model.causes.length - cats.length, "cause")} in ${
-    counted(cats.length, "category", "categories")
-  }${list ? `: ${list}` : ""}.`
+  const causes = counted(model.causes.length - cats.length, "cause", "causes")
+  return `${head}, from ${causes} in ${counted(cats.length, "category", "categories")}${list ? `: ${list}` : ""}.`
 }
 
 // Each category's causes as bones: an even level a row with its twig across, an odd one a twig along the

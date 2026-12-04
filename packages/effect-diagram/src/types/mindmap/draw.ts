@@ -51,7 +51,7 @@ export const describe = (model: Mindmap): string => {
   const head = model.title === undefined ? "A mind map" : `${model.title}: a mind map`
   const around = root === undefined ? "" : ` around ${root.label ?? root.id}`
   const first = branches.slice(0, 4).map((n) => n.label ?? n.id).join("; ")
-  return `${head} of ${counted(model.nodes.length, "idea")}${around}${first === "" ? "" : `, branching into ${first}`}.`
+  return `${head} of ${counted(model.nodes.length, "idea", "ideas")}${around}${first && `, branching into ${first}`}.`
 }
 
 const NONE: Fit.Need = { width: 0, smallestText: 0 }

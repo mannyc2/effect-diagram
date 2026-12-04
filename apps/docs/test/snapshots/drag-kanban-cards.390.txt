@@ -13,10 +13,10 @@ cards/lane_14_character Text 28 75 start "14-character" widths=82.7 font=14/400 
 cards/lane_14_character/meta Text 28 96.3 start "b5f64f10" widths=52.6 font=12/500 "Geist ED" fill=text2
 cards/lane_ex_features/box Rect 16 116 350 56 r3 fill=surface stroke=border strokeWidth=1
 cards/lane_ex_features Text 28 139 start "ex-features" widths=77 font=14/400 "Geist ED" fill=text
-cards/lane_ex_features/meta Text 28 160.3 start "7659ff34" widths=53.5 font=12/500 "Geist ED" fill=text2
+cards/lane_ex_features/meta Text 28 160.3 start "251d5841" widths=55 font=12/500 "Geist ED" fill=text2
 cards/lane_ex_graphs_grid/box Rect 16 180 350 56 r3 fill=surface stroke=border strokeWidth=1
 cards/lane_ex_graphs_grid Text 28 203 start "ex-graphs-grid" widths=98.2 font=14/400 "Geist ED" fill=text
-cards/lane_ex_graphs_grid/meta Text 28 224.3 start "7cf96c3b" widths=54.1 font=12/500 "Geist ED" fill=text2
+cards/lane_ex_graphs_grid/meta Text 28 224.3 start "b94b03ba" widths=59.1 font=12/500 "Geist ED" fill=text2
 cards/lane_speed_3/box Rect 16 244 350 56 r3 fill=surface stroke=border strokeWidth=1
 cards/lane_speed_3 Text 28 267 start "speed-3" widths=54.1 font=14/400 "Geist ED" fill=text
 cards/lane_speed_3/meta Text 28 288.3 start "acb1b7ae" widths=53.1 font=12/500 "Geist ED" fill=text2

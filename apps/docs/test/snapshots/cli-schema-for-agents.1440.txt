@@ -1,0 +1,44 @@
+gantt 1200x312
+accent #3764cd #94b7fe
+canvas #ffffff #111418
+grid #dfe3e8 #2c3136
+strong #202730 #dadee5
+text #1a2028 #eceff2
+text2 #535c66 #b5bbc2
+tasks/design Rect 54 146 342.1 24 fill=none
+tasks/code Rect 297.3 182 848.7 24 fill=none
+tasks/release Rect 1074.3 258 81.7 24 fill=none
+grid/0 Path 54.5 96 54.5 157.3 54.5 218.7 54.5 280 fill=none stroke=grid strokeWidth=1
+grid/1 Path 169.5 96 169.5 157.3 169.5 218.7 169.5 280 fill=none stroke=grid strokeWidth=1
+grid/2 Path 284.5 96 284.5 157.3 284.5 218.7 284.5 280 fill=none stroke=grid strokeWidth=1
+grid/3 Path 399.5 96 399.5 157.3 399.5 218.7 399.5 280 fill=none stroke=grid strokeWidth=1
+grid/4 Path 514.5 96 514.5 157.3 514.5 218.7 514.5 280 fill=none stroke=grid strokeWidth=1
+grid/5 Path 629.5 96 629.5 157.3 629.5 218.7 629.5 280 fill=none stroke=grid strokeWidth=1
+grid/6 Path 744.5 96 744.5 157.3 744.5 218.7 744.5 280 fill=none stroke=grid strokeWidth=1
+grid/7 Path 859.5 96 859.5 157.3 859.5 218.7 859.5 280 fill=none stroke=grid strokeWidth=1
+grid/8 Path 974.5 96 974.5 157.3 974.5 218.7 974.5 280 fill=none stroke=grid strokeWidth=1
+grid/9 Path 1089.5 96 1089.5 157.3 1089.5 218.7 1089.5 280 fill=none stroke=grid strokeWidth=1
+title Text 32 53.1 start "Release" widths=77.8 font=20/600 "Geist ED" fill=text
+sections/build/halo Rect 30 116 33.7 16 r2 fill=canvas
+sections/build/label Text 32 128.3 start "Build" widths=29.7 font=12/600 "Geist ED" fill=text2
+tasks/design/bar Rect 54 148 287.4 20 r3 fill=accent
+tasks/design/halo Rect 349.4 148 48.7 20 r2 fill=canvas
+tasks/design/label Text 351.4 163 start "Design" widths=44.7 font=14/400 "Geist ED" fill=text
+tasks/code/bar Rect 341.4 184 804.6 20 r3 fill=accent
+tasks/code/halo Rect 295.3 184 38 20 r2 fill=canvas
+tasks/code/label Text 297.3 199 start "Code" widths=34 font=14/400 "Geist ED" fill=text
+sections/ship/halo Rect 30 228 29.9 16 r2 fill=canvas
+sections/ship/label Text 32 240.3 start "Ship" widths=25.9 font=12/600 "Geist ED" fill=text2
+tasks/release/bar Path 1146 260 1149.3 263.3 1152.7 266.7 1156 270 1152.7 273.3 1149.3 276.7 1146 280 1142.7 276.7 1139.3 273.3 1136 270 1139.3 266.7 1142.7 263.3 1146 260 z fill=strong
+tasks/release/halo Rect 1072.3 260 55.7 20 r2 fill=canvas
+tasks/release/label Text 1074.3 275 start "Release" widths=51.7 font=14/400 "Geist ED" fill=text
+axis/top/0 Text 54 88.3 middle "Mon 05" widths=43.5 font=12/500 "Geist ED" fill=text2
+axis/top/1 Text 168.9 88.3 middle "Wed 07" widths=43.2 font=12/500 "Geist ED" fill=text2
+axis/top/2 Text 283.9 88.3 middle "Fri 09" widths=33.2 font=12/500 "Geist ED" fill=text2
+axis/top/3 Text 398.8 88.3 middle "Jan 11" widths=33.8 font=12/500 "Geist ED" fill=text2
+axis/top/4 Text 513.8 88.3 middle "Tue 13" widths=36 font=12/500 "Geist ED" fill=text2
+axis/top/5 Text 628.7 88.3 middle "Thu 15" widths=36.4 font=12/500 "Geist ED" fill=text2
+axis/top/6 Text 743.7 88.3 middle "Sat 17" widths=33.7 font=12/500 "Geist ED" fill=text2
+axis/top/7 Text 858.6 88.3 middle "Mon 19" widths=39.9 font=12/500 "Geist ED" fill=text2
+axis/top/8 Text 973.6 88.3 middle "Wed 21" widths=41.2 font=12/500 "Geist ED" fill=text2
+axis/top/9 Text 1088.5 88.3 middle "Fri 23" widths=32.9 font=12/500 "Geist ED" fill=text2

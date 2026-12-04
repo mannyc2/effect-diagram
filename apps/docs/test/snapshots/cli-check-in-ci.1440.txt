@@ -1,0 +1,35 @@
+flowchart 346.7x588
+border #808790 #6e757e
+canvas #ffffff #111418
+edge #565e69 #989fa8
+strong #202730 #dadee5
+surface #ffffff #191d23
+text #1a2028 #eceff2
+edges/event->install Path 213.8 96 213.8 108 213.8 108 213.8 120 213.8 132 213.8 126.2 213.8 138.2 fill=none stroke=edge strokeWidth=1.5
+edges/event->install#head0 Path 217.4 136.8 216.2 139.2 215 141.6 213.8 144 212.6 141.6 211.4 139.2 210.2 136.8 212.6 136.8 215 136.8 217.4 136.8 z fill=edge
+edges/install->each Path 213.8 204 213.8 216 213.8 216 213.8 228 213.8 240 213.8 234.2 213.8 246.2 fill=none stroke=edge strokeWidth=1.5
+edges/install->each#head0 Path 217.4 244.8 216.2 247.2 215 249.6 213.8 252 212.6 249.6 211.4 247.2 210.2 244.8 212.6 244.8 215 244.8 217.4 244.8 z fill=edge
+edges/each->check Path 205.8 332 205.8 344 139.9 344 139.9 356 139.9 368 139.9 362.2 139.9 374.2 fill=none stroke=edge strokeWidth=1.5
+edges/each->check#head0 Path 143.5 372.8 142.3 375.2 141.1 377.6 139.9 380 138.7 377.6 137.5 375.2 136.3 372.8 138.7 372.8 141.1 372.8 143.5 372.8 z fill=edge
+edges/check->next Path 131.9 440 131.9 452 72.1 452 72.1 464 72.1 478.7 72.1 493.3 72.1 508 72.1 520 137.2 514.2 137.2 526.2 fill=none stroke=edge strokeWidth=1.5
+edges/check->next#head0 Path 140.8 524.8 139.6 527.2 138.4 529.6 137.2 532 136 529.6 134.8 527.2 133.6 524.8 136 524.8 138.4 524.8 140.8 524.8 z fill=edge
+edges/next->each Path 153.2 532 153.2 520 287.6 520 287.6 508 287.6 493.3 287.6 478.7 287.6 464 287.6 452 287.6 452 287.6 440 287.6 420 287.6 400 287.6 380 287.6 368 287.6 368 287.6 356 287.6 344 221.8 349.8 221.8 337.8 fill=none stroke=edge strokeWidth=1.5
+edges/next->each#head0 Path 218.2 339.2 219.4 336.8 220.6 334.4 221.8 332 223 334.4 224.2 336.8 225.4 339.2 223 339.2 220.6 339.2 218.2 339.2 z fill=edge
+edges/check->fail Path 147.9 440 147.9 452 207.8 452 207.8 464 207.8 478.7 207.8 493.3 207.8 508 207.8 520 277.2 514.2 277.2 526.2 fill=none stroke=edge strokeWidth=1.5
+edges/check->fail#head0 Path 280.8 524.8 279.6 527.2 278.4 529.6 277.2 532 276 529.6 274.8 527.2 273.6 524.8 276 524.8 278.4 524.8 280.8 524.8 z fill=edge
+nodes/event Rect 150.3 16 127 80 r3 fill=surface stroke=border strokeWidth=1
+nodes/install Rect 151.3 144 125 60 r3 fill=surface stroke=border strokeWidth=1
+nodes/each Rect 141.3 252 145 80 r3 fill=surface stroke=border strokeWidth=1
+nodes/check Path 76.5 380 118.8 380 161.1 380 203.4 380 210.1 390 216.8 400 223.4 410 216.8 420 210.1 430 203.4 440 161.1 440 118.8 440 76.5 440 69.8 430 63.1 420 56.4 410 63.1 400 69.8 390 76.5 380 z fill=surface stroke=strong strokeWidth=1.5
+nodes/next Rect 90.7 532 109 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/fail Rect 223.7 532 107 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/event#label Text 213.8 41 middle "A pull request,\nor a push to\nmain or rewrite" widths=93.2 76.8 98.6 font=14/400 leading=20 "Geist ED" fill=text
+nodes/install#label Text 213.8 169 middle "bun install --\nfrozen-lockfile" widths=82.8 96.4 font=14/400 leading=20 "Geist ED" fill=text
+nodes/each#label Text 213.8 277 middle "Each diagram file:\nMermaid, JSON\nor the line form" widths=116.7 101.6 99.6 font=14/400 leading=20 "Geist ED" fill=text
+nodes/check#label Text 139.9 405 middle "effect-diagram\ncheck file" widths=98.8 63.6 font=14/400 leading=20 "Geist ED" fill=text
+nodes/next#label Text 145.2 557 middle "The next file" widths=80.9 font=14/400 "Geist ED" fill=text
+nodes/fail#label Text 277.2 557 middle "The job fails" widths=78.4 font=14/400 "Geist ED" fill=text
+edges/check->next#back Rect 16 474 112.1 24 r3 fill=canvas
+edges/check->next#label Text 72.1 491 middle "exit 0: no errors" widths=104.1 font=14/400 "Geist ED" fill=text
+edges/check->fail#back Rect 140.1 464 135.4 44 r3 fill=canvas
+edges/check->fail#label Text 207.8 481 middle "exit 1: an error, with\nits path and fix" widths=127.4 97.7 font=14/400 leading=20 "Geist ED" fill=text

@@ -1,0 +1,24 @@
+{
+  "at": "251d5841",
+  "command": "git show <commit>:bench/ready.ts: STAGES on rewrite, and the tests stage's name at each commit",
+  "stages": [
+    "types",
+    "lint",
+    "tests",
+    "laws",
+    "gone",
+    "lines",
+    "bytes",
+    "pure",
+    "api",
+    "packed"
+  ],
+  "before": {
+    "commit": "84487fe0",
+    "tests": "vitest effect-diagram, bench"
+  },
+  "after": {
+    "commit": "2a3150dc",
+    "tests": "vitest effect-diagram, bench, docs"
+  }
+}

@@ -1,5 +1,5 @@
 {
-  "at": "7659ff34",
+  "at": "251d5841",
   "command": "git for-each-ref refs/heads/lane/; git branch --merged rewrite --list 'lane/*'",
   "lanes": [
     {
@@ -119,12 +119,12 @@
     },
     {
       "lane": "ex-features",
-      "head": "7659ff34",
+      "head": "251d5841",
       "merged": false
     },
     {
       "lane": "ex-graphs-grid",
-      "head": "7cf96c3b",
+      "head": "b94b03ba",
       "merged": false
     },
     {

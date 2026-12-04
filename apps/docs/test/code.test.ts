@@ -10,6 +10,10 @@ import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import * as contrastDark from "../examples/code/check-contrast-dark.ts"
 import * as ganttCheck from "../examples/code/check-gantt-missing-dependency.ts"
+import * as ci from "../examples/code/cli-check-in-ci.ts"
+import * as review from "../examples/code/cli-diff-review.ts"
+import * as cliFix from "../examples/code/cli-fix-yaml.ts"
+import * as schemaFor from "../examples/code/cli-schema-for-agents.ts"
 import { RouteNetwork } from "../examples/code/custom-route-strip.ts"
 import * as kanbanDrag from "../examples/code/drag-kanban-cards.ts"
 import * as layers from "../examples/code/effect-layers-fonts.ts"
@@ -20,12 +24,14 @@ import * as roundtrip from "../examples/code/format-mermaid-roundtrip.ts"
 import * as lightDark from "../examples/code/look-light-dark-system.ts"
 import * as uswds from "../examples/code/look-uswds-tokens.ts"
 import * as agentFix from "../examples/code/mcp-agent-fix.ts"
+import * as mcpConfig from "../examples/code/mcp-client-config.ts"
 import * as morph from "../examples/code/morph-bars-pie-donut.ts"
 import * as edit from "../examples/code/motion-edit-plays.ts"
 import * as reduced from "../examples/code/motion-reduced.ts"
 import * as pngCli from "../examples/code/png-cli-draw.ts"
 import * as room from "../examples/code/room-phone-desktop.ts"
 import * as testFont from "../examples/code/testing-testfont.ts"
+import catalog from "../src/catalog.json" with { type: "json" }
 import { alsoAs, at, prepareExample } from "../src/draw.ts"
 import type { Example } from "../src/Example.ts"
 import { data, examples, read } from "../src/files.ts"
@@ -47,10 +53,62 @@ const inFolder = <A>(f: (dir: string) => A): A => {
   }
 }
 
+/** The catalog group a row is in. */
+const catalogGroup = (id: string): string | undefined => catalog.find((r) => r.id === id)?.group
+
 /** A recorded session's turns, as examples/data holds them. */
 const recorded = (file: string): unknown => JSON.parse(data(file).text).turns
 
 const checks: Readonly<Record<string, () => void | Promise<void>>> = {
+  "cli-check-in-ci": () =>
+    inFolder((dir) => {
+      // The flowchart group and the misspelt flow: the CLI exits 1 exactly where the diagram has an error.
+      const group = all.filter((e) => catalogGroup(e.id) === "Flowchart" || e.id === "check-misspelt-node")
+      const runs = ci.checkAll(dir, group)
+      expect(runs.length).toBeGreaterThan(6)
+      for (const r of runs) {
+        const errors = prepareExample(byId(r.id)).found.some((p) => p.severity === "error")
+        expect(r.status, r.id).toBe(errors ? 1 : 0)
+      }
+      expect(runs.filter((r) => r.status === 1).map((r) => r.id)).toEqual(["check-misspelt-node"])
+    }),
+  "cli-fix-yaml": () =>
+    inFolder((dir) => {
+      // check finds the dangling-ref with its retarget; edit writes that fix back, and the file checks clean.
+      const run = cliFix.fix(dir)
+      const fromTests = (text: string) =>
+        (JSON.parse(text) as { model: { edges: Array<{ from: string; to: string }> } }).model.edges
+          .filter((e) => e.from === "tests").map((e) => e.to)
+      expect(run.checked.status).toBe(1)
+      expect(run.checked.problems.map((p) => [p.code, p.at])).toEqual([["dangling-ref", "/edges/tests->lasw/to"]])
+      expect(run.edited.status, run.edited.stderr).toBe(0)
+      expect(run.again.status).toBe(0)
+      expect(fromTests(run.after)).toEqual(["laws"])
+      // check --fix writes the salvaged flow instead: the dangling edge dropped, not retargeted.
+      expect(fromTests(run.salvaged)).toEqual([])
+    }),
+  "cli-diff-review": () =>
+    inFolder((dir) => {
+      // One change: the tests stage's label, in words and as a one-operation patch; the PNG is written.
+      const run = review.diff(dir)
+      expect(run.status).toBe(0)
+      expect(run.answer.patch).toEqual([
+        { op: "replace", path: "/nodes/tests/label", value: "tests: vitest effect-diagram, bench, docs" }
+      ])
+      expect(run.answer.words).toContain("tests")
+      expect(run.png).toBe(true)
+    }),
+  "cli-schema-for-agents": () => {
+    // The bin's answer: a draft 2020-12 Schema, the codes, and the example this page draws.
+    const answer = schemaFor.guide("gantt")
+    expect(answer.schema.dialect).toBe("draft-2020-12")
+    expect(answer.codes.length).toBeGreaterThan(10)
+    expect(answer.example.trimEnd()).toBe(byId("cli-schema-for-agents").text)
+  },
+  "mcp-client-config": () => {
+    // The server answers the start of a session as it did when recorded.
+    expect(mcpConfig.exchange()).toEqual(recorded("mcp-client-config.session.json"))
+  },
   "format-five-languages": () => {
     // Each of the five texts reads back, by its own codec, to the model the Mermaid gave.
     expect(Object.keys(five.texts)).toEqual(["mermaid", "yaml", "json", "json5", "toml"])

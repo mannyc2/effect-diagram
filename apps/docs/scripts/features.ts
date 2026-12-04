@@ -36,11 +36,35 @@ const write = (file: string, value: object): void => {
   })
 }
 
+// The ready gate's stages, and what its tests stage ran before and after the docs project joined it.
+{
+  const stages = /const STAGES = \[([^\]]+)\]/.exec(sh("git show rewrite:bench/ready.ts"))?.[1]
+  const tests = (commit: string) => {
+    const name = /tests: \(\) => \[\{\s*name: "([^"]+)"/.exec(sh(`git show ${commit}:bench/ready.ts`))?.[1]
+    if (name === undefined) throw new Error(`bench/ready.ts at ${commit} has no tests stage`)
+    return { commit, tests: name }
+  }
+  if (stages === undefined) throw new Error("bench/ready.ts has no STAGES")
+  write("ready-history.json", {
+    command: "git show <commit>:bench/ready.ts: STAGES on rewrite, and the tests stage's name at each commit",
+    stages: stages.split(",").map((x) => x.trim().replace(/"/g, "")),
+    before: tests("84487fe0"),
+    after: tests("2a3150dc")
+  })
+}
+
 // The agent sessions: what each answered when recorded.
 {
   const { session } = await import("../examples/code/mcp-agent-fix.ts")
   write("mcp-agent-fix.session.json", {
     command: "the session in apps/docs/examples/code/mcp-agent-fix.ts, run once",
     turns: await Effect.runPromise(session)
+  })
+}
+{
+  const { exchange } = await import("../examples/code/mcp-client-config.ts")
+  write("mcp-client-config.session.json", {
+    command: "effect-diagram mcp, sent initialize and tools/list (apps/docs/examples/code/mcp-client-config.ts)",
+    turns: exchange()
   })
 }

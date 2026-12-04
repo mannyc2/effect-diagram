@@ -1,0 +1,35 @@
+requirement 457.5x340
+border #808790 #6e757e
+canvas #ffffff #111418
+edge #565e69 #989fa8
+surface #ffffff #191d23
+text #1a2028 #eceff2
+relations/entry->root Path 97.5 104 97.5 116 164.5 116 164.5 128 164.5 136 164.5 144 164.5 152 164.5 164 200.5 158.2 200.5 170.2 fill=none stroke=edge strokeWidth=1.5 dash=4.5 3.75
+relations/entry->root#head0 Path 204.1 168.8 202.9 171.2 201.7 173.6 200.5 176 199.3 173.6 198.1 171.2 196.9 168.8 199.3 168.8 201.7 168.8 204.1 168.8 z fill=edge
+relations/gate->root Path 319.5 104 319.5 116 252.5 116 252.5 128 252.5 136 252.5 144 252.5 152 252.5 164 216.5 158.2 216.5 170.2 fill=none stroke=edge strokeWidth=1.5 dash=4.5 3.75
+relations/gate->root#head0 Path 220.1 168.8 218.9 171.2 217.7 173.6 216.5 176 215.3 173.6 214.1 171.2 212.9 168.8 215.3 168.8 217.7 168.8 220.1 168.8 z fill=edge
+requirements/root Rect 16 176 385 148 r3 fill=surface stroke=border strokeWidth=1
+requirements/root#rule0 Path 16 236 144.3 236 272.7 236 401 236 fill=none stroke=border strokeWidth=1
+elements/entry Rect 21.5 16 152 88 r3 fill=surface stroke=border strokeWidth=1
+elements/entry#rule0 Path 21.5 76 72.2 76 122.8 76 173.5 76 fill=none stroke=border strokeWidth=1
+elements/gate Rect 197.5 16 244 88 r3 fill=surface stroke=border strokeWidth=1
+elements/gate#rule0 Path 197.5 76 278.8 76 360.2 76 441.5 76 fill=none stroke=border strokeWidth=1
+requirements/root#label Text 208.5 201 middle "«Requirement»\nroot" widths=102.5 27.7 font=14/500 leading=20 "Geist ED" fill=text
+requirements/root#0.0.0 Text 30 255 start "ID" widths=13.5 font=14/400 "Geist ED" fill=text
+requirements/root#0.0.1 Text 119.3 255 start "bytes ." widths=42.8 font=14/400 "Geist ED" fill=text
+requirements/root#0.1.0 Text 30 275 start "Text" widths=29.3 font=14/400 "Geist ED" fill=text
+requirements/root#0.1.1 Text 119.3 275 start "the root entry at most 107,300 B gzipped" widths=267 font=14/400 "Geist ED" fill=text
+requirements/root#0.2.0 Text 30 295 start "Risk" widths=28.4 font=14/400 "Geist ED" fill=text
+requirements/root#0.2.1 Text 119.3 295 start "High" widths=29.8 font=14/400 "Geist ED" fill=text
+requirements/root#0.3.0 Text 30 315 start "Verification" widths=75.3 font=14/400 "Geist ED" fill=text
+requirements/root#0.3.1 Text 119.3 315 start "Test" widths=28.4 font=14/400 "Geist ED" fill=text
+elements/entry#label Text 97.5 41 middle "«Element»\nentry" widths=71.6 35.4 font=14/500 leading=20 "Geist ED" fill=text
+elements/entry#0.0.0 Text 35.5 95 start "Type" widths=31.4 font=14/400 "Geist ED" fill=text
+elements/entry#0.0.1 Text 80.9 95 start "src/index.ts" widths=78.5 font=14/400 "Geist ED" fill=text
+elements/gate#label Text 319.5 41 middle "«Element»\ngate" widths=71.6 30.2 font=14/500 leading=20 "Geist ED" fill=text
+elements/gate#0.0.0 Text 211.5 95 start "Type" widths=31.4 font=14/400 "Geist ED" fill=text
+elements/gate#0.0.1 Text 256.9 95 start "bun bench/gates/bytes.ts" widths=170.3 font=14/400 "Geist ED" fill=text
+relations/entry->root#back Rect 124.7 128 79.5 24 r3 fill=canvas
+relations/entry->root#label Text 164.5 145 middle "«satisfies»" widths=71.5 font=14/400 "Geist ED" fill=text
+relations/gate->root#back Rect 216.3 128 72.4 24 r3 fill=canvas
+relations/gate->root#label Text 252.5 145 middle "«verifies»" widths=64.4 font=14/400 "Geist ED" fill=text

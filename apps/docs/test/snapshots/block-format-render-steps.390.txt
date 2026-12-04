@@ -1,0 +1,30 @@
+block 363x228
+border #808790 #6e757e
+canvas #ffffff #111418
+edge #565e69 #989fa8
+subtle #f5f7f9 #161a1f
+surface #ffffff #191d23
+text #1a2028 #eceff2
+blocks/draw Rect 16 80 331 68 r12 fill=subtle
+edges/read->check Path 169.5 36 181.5 36 175.7 36 187.7 36 fill=none stroke=edge strokeWidth=1.5
+edges/read->check#head0 Path 186.3 32.4 188.7 33.6 191.1 34.8 193.5 36 191.1 37.2 188.7 38.4 186.3 39.6 186.3 37.2 186.3 34.8 186.3 32.4 z fill=edge
+edges/check->draw Path 270.3 56 240.7 64 216.6 70.5 187.1 78.5 fill=none stroke=edge strokeWidth=1.5
+edges/check->draw#head0 Path 189.4 81.6 186.8 81.1 184.1 80.5 181.5 80 183.5 78.2 185.5 76.4 187.5 74.6 188.1 77 188.8 79.3 189.4 81.6 z fill=edge
+edges/draw->svg Path 181.5 148 151.9 156 127.9 162.5 98.3 170.5 fill=none stroke=edge strokeWidth=1.5
+edges/draw->svg#head0 Path 100.6 173.6 98 173.1 95.4 172.5 92.8 172 94.8 170.2 96.8 168.4 98.8 166.6 99.4 169 100 171.3 100.6 173.6 z fill=edge
+edges/draw->png Path 181.5 148 211.1 156 235.1 162.5 264.7 170.5 fill=none stroke=edge strokeWidth=1.5
+edges/draw->png#head0 Path 264.2 166.6 266.2 168.4 268.2 170.2 270.3 172 267.6 172.5 265 173.1 262.4 173.6 263 171.3 263.6 169 264.2 166.6 z fill=edge
+blocks/read Rect 16 16 153.5 40 r3 fill=surface stroke=border strokeWidth=1
+blocks/check Rect 193.5 16 153.5 40 r3 fill=surface stroke=border strokeWidth=1
+blocks/measure Rect 30 94 85 40 r3 fill=surface stroke=border strokeWidth=1
+blocks/layout Rect 139 94 85 40 r3 fill=surface stroke=border strokeWidth=1
+blocks/paint Rect 248 94 85 40 r3 fill=surface stroke=border strokeWidth=1
+blocks/svg Rect 16 172 153.5 40 r3 fill=surface stroke=border strokeWidth=1
+blocks/png Rect 193.5 172 153.5 40 r3 fill=surface stroke=border strokeWidth=1
+blocks/read#label Text 92.8 41 middle "Mermaid.read" widths=89.2 font=14/400 "Geist ED" fill=text
+blocks/check#label Text 270.3 41 middle "salvage" widths=50.1 font=14/400 "Geist ED" fill=text
+blocks/measure#label Text 72.5 119 middle "measure" widths=56.3 font=14/400 "Geist ED" fill=text
+blocks/layout#label Text 181.5 119 middle "layout" widths=40.5 font=14/400 "Geist ED" fill=text
+blocks/paint#label Text 290.5 119 middle "paint" widths=33.1 font=14/400 "Geist ED" fill=text
+blocks/svg#label Text 92.8 197 middle "Svg.write" widths=61.1 font=14/400 "Geist ED" fill=text
+blocks/png#label Text 270.3 197 middle "Png.write" widths=61.9 font=14/400 "Geist ED" fill=text

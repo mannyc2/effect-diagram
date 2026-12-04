@@ -1,0 +1,4 @@
+info 218.8x52
+canvas #ffffff #111418
+text2 #535c66 #b5bbc2
+version Text 16 31 start "effect-diagram v0.1.0-beta.0" widths=186.8 font=14/400 "Geist ED" fill=text2

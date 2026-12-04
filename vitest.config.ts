@@ -27,7 +27,9 @@ export default defineConfig({
         extends: true,
         test: { name: "bench", include: ["bench/test/**/*.test.ts"], exclude: [...skip, "bench/test/gone.test.ts"] }
       },
-      { extends: true, test: { name: "gone", include: ["bench/test/gone.test.ts"], exclude: skip } }
+      { extends: true, test: { name: "gone", include: ["bench/test/gone.test.ts"], exclude: skip } },
+      // The docs app: every example, the guides' code and the page documents (step 13).
+      { extends: true, test: { name: "docs", include: ["apps/docs/test/**/*.test.ts"], exclude: skip } }
     ]
   }
 })

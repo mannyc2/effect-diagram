@@ -1,0 +1,45 @@
+agentflow 381x568
+border #808790 #6e757e
+canvas #ffffff #111418
+edge #565e69 #989fa8
+subtle #f5f7f9 #161a1f
+surface #ffffff #191d23
+text #1a2028 #eceff2
+text2 #535c66 #b5bbc2
+flows/agent Rect 16 192 349 96 r12 fill=subtle
+lines/need->guide Path 190.5 56 190.5 80 190.5 74.2 190.5 98.2 fill=none stroke=edge strokeWidth=1.5
+lines/need->guide#head0 Path 194.1 96.8 192.9 99.2 191.7 101.6 190.5 104 189.3 101.6 188.1 99.2 186.9 96.8 189.3 96.8 191.7 96.8 194.1 96.8 z fill=edge
+lines/guide->write Path 151 124 111.3 124 71.7 124 32 124 25.4 124 20 129.4 20 136 20 173.7 20 211.3 20 249 20 251.8 22.3 254 25 254 26.7 254 22.6 254 24.2 254 fill=none stroke=edge strokeWidth=1.5
+lines/guide->write#head0 Path 22.8 250.4 25.2 251.6 27.6 252.8 30 254 27.6 255.2 25.2 256.4 22.8 257.6 22.8 255.2 22.8 252.8 22.8 250.4 z fill=edge
+lines/write->check Path 102.5 274 102.5 296 125.2 308.2 125.2 330.2 fill=none stroke=edge strokeWidth=1.5
+lines/write->check#head0 Path 128.8 328.8 127.6 331.2 126.4 333.6 125.2 336 124 333.6 122.8 331.2 121.6 328.8 124 328.8 126.4 328.8 128.8 328.8 z fill=edge
+lines/check->edit Path 125.2 376 125.2 400 125.2 394.2 125.2 418.2 fill=none stroke=edge strokeWidth=1.5
+lines/check->edit#head0 Path 128.8 416.8 127.6 419.2 126.4 421.6 125.2 424 124 421.6 122.8 419.2 121.6 416.8 124 416.8 126.4 416.8 128.8 416.8 z fill=edge
+lines/edit->draw Path 125.2 464 125.2 488 182.5 482.2 182.5 506.2 fill=none stroke=edge strokeWidth=1.5
+lines/edit->draw#head0 Path 186.1 504.8 184.9 507.2 183.7 509.6 182.5 512 181.3 509.6 180.1 507.2 178.9 504.8 181.3 504.8 183.7 504.8 186.1 504.8 z fill=edge
+lines/draw->look Path 263 532 291.7 532 320.3 532 349 532 355.6 532 361 526.6 361 520 361 433 361 346 361 259 361 256.3 358.8 254 356 254 354.3 254 358.4 254 356.8 254 fill=none stroke=edge strokeWidth=1.5
+lines/draw->look#head0 Path 358.2 257.6 355.8 256.4 353.4 255.2 351 254 353.4 252.8 355.8 251.6 358.2 250.4 358.2 252.8 358.2 255.2 358.2 257.6 z fill=edge
+steps/need Path 153.7 16 181.3 16 208.9 16 236.5 16 233.4 29.3 230.4 42.7 227.3 56 199.7 56 172.1 56 144.5 56 147.6 42.7 150.6 29.3 153.7 16 z fill=surface stroke=border strokeWidth=1
+steps/guide Path 151 104 177.3 104 203.7 104 230 104 230 117.3 230 130.7 230 144 203.7 144 177.3 144 151 144 151 130.7 151 117.3 151 104 z fill=surface stroke=border strokeWidth=1
+steps/guide#1 Path 155.7 104 155.7 117.3 155.7 130.7 155.7 144 fill=none stroke=border strokeWidth=1
+steps/guide#2 Path 225.3 104 225.3 117.3 225.3 130.7 225.3 144 fill=none stroke=border strokeWidth=1
+steps/write Rect 30 234 145 40 r12 fill=surface stroke=border strokeWidth=1
+steps/check Path 83.7 336 111.3 336 139 336 166.7 336 166.7 349.3 166.7 362.7 166.7 376 139 376 111.3 376 83.7 376 83.7 362.7 83.7 349.3 83.7 336 z fill=surface stroke=border strokeWidth=1
+steps/check#1 Path 88.6 336 88.6 349.3 88.6 362.7 88.6 376 fill=none stroke=border strokeWidth=1
+steps/check#2 Path 161.7 336 161.7 349.3 161.7 362.7 161.7 376 fill=none stroke=border strokeWidth=1
+steps/edit Path 45.2 424 98.5 424 151.8 424 205.2 424 205.2 437.3 205.2 450.7 205.2 464 151.8 464 98.5 464 45.2 464 45.2 450.7 45.2 437.3 45.2 424 z fill=surface stroke=border strokeWidth=1
+steps/edit#1 Path 54.8 424 54.8 437.3 54.8 450.7 54.8 464 fill=none stroke=border strokeWidth=1
+steps/edit#2 Path 195.6 424 195.6 437.3 195.6 450.7 195.6 464 fill=none stroke=border strokeWidth=1
+steps/draw Path 118 512 166.3 512 214.7 512 263 512 263 525.3 263 538.7 263 552 214.7 552 166.3 552 118 552 118 538.7 118 525.3 118 512 z fill=surface stroke=border strokeWidth=1
+steps/draw#1 Path 126.7 512 126.7 525.3 126.7 538.7 126.7 552 fill=none stroke=border strokeWidth=1
+steps/draw#2 Path 254.3 512 254.3 525.3 254.3 538.7 254.3 552 fill=none stroke=border strokeWidth=1
+steps/look Rect 199 234 152 40 r12 fill=surface stroke=border strokeWidth=1
+flows/agent#back Rect 24 196 70.2 20 fill=subtle
+flows/agent#label Text 26 211 start "The agent" widths=66.2 font=14/500 "Geist ED" fill=text2
+steps/need#label Text 190.5 41 middle "A need" widths=45 font=14/400 "Geist ED" fill=text
+steps/guide#label Text 190.5 129 middle "guide" widths=36 font=14/400 "Geist ED" fill=text
+steps/write#label Text 102.5 259 middle "Write the diagram" widths=116.8 font=14/400 "Geist ED" fill=text
+steps/check#label Text 125.2 361 middle "check" widths=39.5 font=14/400 "Geist ED" fill=text
+steps/edit#label Text 125.2 449 middle "edit with the fix" widths=102.7 font=14/400 "Geist ED" fill=text
+steps/draw#label Text 190.5 537 middle "draw as a png" widths=90.8 font=14/400 "Geist ED" fill=text
+steps/look#label Text 275 259 middle "Look at the picture" widths=123.7 font=14/400 "Geist ED" fill=text

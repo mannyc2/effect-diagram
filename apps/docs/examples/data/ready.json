@@ -1,0 +1,16 @@
+{
+  "at": "7501d5c2",
+  "command": "the STAGES of bench/ready.ts",
+  "stages": [
+    "types",
+    "lint",
+    "tests",
+    "laws",
+    "gone",
+    "lines",
+    "bytes",
+    "pure",
+    "api",
+    "packed"
+  ]
+}

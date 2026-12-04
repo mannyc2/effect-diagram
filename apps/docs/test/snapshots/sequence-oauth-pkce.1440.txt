@@ -1,0 +1,36 @@
+sequence 1216x508
+border #808790 #6e757e
+canvas #ffffff #111418
+edge #565e69 #989fa8
+subtle #f5f7f9 #161a1f
+surface #ffffff #191d23
+text #1a2028 #eceff2
+boxes/box1 Rect 472 32 560.3 456 r12 fill=subtle stroke=border strokeWidth=1
+boxes/box1.label Text 752.2 55 middle "Authorization server" widths=140.5 font=14/600 "Geist ED" fill=text
+participants/client.line Path 214.4 104 214.4 228 214.4 352 214.4 476 fill=none stroke=border strokeWidth=1.5
+participants/authz.line Path 578.6 104 578.6 228 578.6 352 578.6 476 fill=none stroke=border strokeWidth=1.5
+participants/token.line Path 951.3 104 951.3 228 951.3 352 951.3 476 fill=none stroke=border strokeWidth=1.5
+steps/client->authz Path 214.4 209 333.1 209 451.8 209 570.5 209 fill=none stroke=edge strokeWidth=1.5
+steps/client->authz.head Path 569.6 204.5 572.6 206 575.6 207.5 578.6 209 575.6 210.5 572.6 212 569.6 213.5 569.6 210.5 569.6 207.5 569.6 204.5 z fill=edge
+steps/authz->client Path 578.6 312 459.9 312 341.2 312 222.5 312 fill=none stroke=edge strokeWidth=1.5 dash=5 4
+steps/authz->client.head Path 223.4 316.5 220.4 315 217.4 313.5 214.4 312 217.4 310.5 220.4 309 223.4 307.5 223.4 310.5 223.4 313.5 223.4 316.5 z fill=edge
+steps/client->token Path 214.4 359 457.3 359 700.2 359 943.2 359 fill=none stroke=edge strokeWidth=1.5
+steps/client->token.head Path 942.3 354.5 945.3 356 948.3 357.5 951.3 359 948.3 360.5 945.3 362 942.3 363.5 942.3 360.5 942.3 357.5 942.3 354.5 z fill=edge
+steps/token->client Path 951.3 462 708.3 462 465.4 462 222.5 462 fill=none stroke=edge strokeWidth=1.5 dash=5 4
+steps/token->client.head Path 223.4 466.5 220.4 465 217.4 463.5 214.4 462 217.4 460.5 220.4 459 223.4 457.5 223.4 460.5 223.4 463.5 223.4 466.5 z fill=edge
+steps/#0 Rect 32 130 364.7 36 r4 fill=subtle stroke=border strokeWidth=1
+steps/#0.label Text 214.4 153 middle "makes a code_verifier, a high-entropy random string" widths=340.7 font=14/400 "Geist ED" fill=text
+steps/#2 Rect 462.1 233 233 36 r4 fill=subtle stroke=border strokeWidth=1
+steps/#2.label Text 578.6 256 middle "records t(code_verifier) and t_m" widths=209 font=14/400 "Geist ED" fill=text
+steps/#5 Rect 719.1 383 464.4 36 r4 fill=subtle stroke=border strokeWidth=1
+steps/#5.label Text 951.3 406 middle "transforms code_verifier with t_m, compares it with t(code_verifier)" widths=440.4 font=14/400 "Geist ED" fill=text
+participants/client Rect 178 64 72.7 40 r8 fill=surface stroke=border strokeWidth=1
+participants/client.label Text 214.4 89 middle "Client" widths=40.7 font=14/600 "Geist ED" fill=text
+participants/authz Rect 484 64 189.2 40 r8 fill=surface stroke=border strokeWidth=1
+participants/authz.label Text 578.6 89 middle "Authorization endpoint" widths=157.2 font=14/600 "Geist ED" fill=text
+participants/token Rect 882.3 64 138.1 40 r8 fill=surface stroke=border strokeWidth=1
+participants/token.label Text 951.3 89 middle "Token endpoint" widths=106.1 font=14/600 "Geist ED" fill=text
+steps/client->authz.label Text 230.4 197 start "(A) Authorization Request + t(code_verifier), t_m" widths=320.3 font=14/500 "Geist ED" fill=text
+steps/authz->client.label Text 230.4 300 start "(B) Authorization Code" widths=146.3 font=14/400 "Geist ED" fill=text
+steps/client->token.label Text 230.4 347 start "(C) Access Token Request + code_verifier" widths=276.7 font=14/500 "Geist ED" fill=text
+steps/token->client.label Text 230.4 450 start "(D) Access Token" widths=111.4 font=14/400 "Geist ED" fill=text

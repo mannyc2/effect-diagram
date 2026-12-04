@@ -1,0 +1,16 @@
+{
+  "at": "7501d5c2",
+  "command": "effect-diagram draw steps.mmd --png steps.png, then its first 33 bytes",
+  "bytes": 7680,
+  "signature": "89 50 4e 47 0d 0a 1a 0a",
+  "length": 13,
+  "type": "IHDR",
+  "width": 810,
+  "height": 144,
+  "depth": 8,
+  "colour": 6,
+  "compression": 0,
+  "filter": 0,
+  "interlace": 0,
+  "crc": "e7709f49"
+}

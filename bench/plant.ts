@@ -72,16 +72,6 @@ const exportsAdd = (at: (file: string) => string, subpath: string, source: strin
   }
   fs.writeFileSync(file, `${JSON.stringify(json, null, 2)}\n`)
 }
-/** Text gzip can't shrink much: a seeded generator's letters, as a string constant. */
-const noise = (length: number): string => {
-  let seed = 12345
-  let out = ""
-  for (let i = 0; i < length; i++) {
-    seed = (seed * 1103515245 + 12345) % 2147483648
-    out += "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"[seed % 62]
-  }
-  return out
-}
 
 const PLANTS: ReadonlyArray<Plant> = [
   {
@@ -163,7 +153,7 @@ const PLANTS: ReadonlyArray<Plant> = [
     name: `entry over its byte budget (./Fit, ${fitRow} B)`,
     stage: "bytes",
     apply: (at) => {
-      write(at("packages/effect-diagram/src/Fit.ts"), `export const planted = "${noise(4000)}"\n`)
+      write(at("packages/effect-diagram/src/Fit.ts"), `export const planted = "${letters(4000)}"\n`)
       exportsAdd(at, "./Fit", "./src/Fit.ts")
     },
     expect: new RegExp(`bytes: FAIL entry \\./Fit: [\\d,]+ B gzip > ${fitRow}`)
@@ -193,7 +183,7 @@ const PLANTS: ReadonlyArray<Plant> = [
     // Step 13's docs rows: a page whose stylesheet grew past its row's 10% headroom.
     name: "docs page over its byte budget",
     stage: "bytes",
-    apply: (at) => fs.appendFileSync(at("apps/docs/src/style.css"), `.planted-${noise(4000)} { color: red; }\n`),
+    apply: (at) => fs.appendFileSync(at("apps/docs/src/style.css"), `.planted-${letters(4000)} { color: red; }\n`),
     expect: /bytes: FAIL docs page \/[\w/.-]*: [\d,]+ B gzip > [\d,]+/
   },
   {
@@ -370,8 +360,8 @@ const PLANTS: ReadonlyArray<Plant> = [
     name: "character: its chunk over its byte row",
     stage: "bytes",
     // 40,000 letters from a 32-bit xorshift gzip to about 30 KB, past the row's 10% headroom over a chunk of this
-    // size. (`noise` would not do: its products pass 2^53, so its letters fall into a cycle, and 200,000 of them
-    // gzip to 13 KB.)
+    // size. (A linear congruential generator in floating point would not do: its products pass 2^53, so its letters
+    // fall into a cycle, and 200,000 of them gzip to 13 KB.)
     apply: (at) =>
       fs.appendFileSync(at("apps/docs/src/character/main.ts"), `;(globalThis as any).planted = "${letters(40000)}"\n`),
     expect: new RegExp(`bytes: FAIL docs chunk character: [\\d,]+ B gzip > ${chunkRow}`)

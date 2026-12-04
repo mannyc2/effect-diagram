@@ -172,7 +172,7 @@ if (fs.existsSync(path.join(APP, "package.json"))) {
       for (const held of page.development) failures.push(`docs page ${page.path}: ${held}`)
       const row = docsRows[page.path]
       if (row === undefined) {
-        if (adding) added[page.path] = firstRow(page.bytes, commit)
+        if (adding) added[page.path] = firstRow(page.bytes, commit, "13")
         else {
           failures.push(
             `docs page ${page.path} has no row in bench/budgets.json docs.pages (${

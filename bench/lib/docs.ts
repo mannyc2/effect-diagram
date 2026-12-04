@@ -92,8 +92,8 @@ export const measureDocs = (): {
   return { commit: manifest.commit, pages, chunks }
 }
 
-/** A first row: the measurement plus 10%, rounded up to the next 100 B. */
-export const firstRow = (bytes: number, commit: string, step = "13"): DocsRow => ({
+/** A first row: the measurement plus 10%, rounded up to the next 100 B, from the step the caller names. */
+export const firstRow = (bytes: number, commit: string, step: string): DocsRow => ({
   budget: Math.ceil((bytes * 1.1) / 100) * 100,
   measured: bytes,
   from: `step ${step}, first measured at ${commit} (bun bench/gates/bytes.ts --docs-rows)`

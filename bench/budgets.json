@@ -2761,6 +2761,101 @@
         "budget": 509100,
         "measured": 462745,
         "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/architecture-docker": {
+        "budget": 10500,
+        "measured": 9536,
+        "from": "step 13, first measured at dfd7014e (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/architecture-service-worker": {
+        "budget": 8600,
+        "measured": 7747,
+        "from": "step 13, first measured at dfd7014e (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/architecture-effect-platform": {
+        "budget": 9100,
+        "measured": 8262,
+        "from": "step 13, first measured at dfd7014e (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/block-css-box-model": {
+        "budget": 6500,
+        "measured": 5878,
+        "from": "step 13, first measured at dfd7014e (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/block-internet-layers": {
+        "budget": 8300,
+        "measured": 7484,
+        "from": "step 13, first measured at dfd7014e (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/block-sqlite-file": {
+        "budget": 8200,
+        "measured": 7380,
+        "from": "step 13, first measured at dfd7014e (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/c4-kubernetes": {
+        "budget": 11500,
+        "measured": 10380,
+        "from": "step 13, first measured at dfd7014e (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/c4-mcp-containers": {
+        "budget": 11200,
+        "measured": 10096,
+        "from": "step 13, first measured at dfd7014e (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/class-dom-interfaces": {
+        "budget": 8000,
+        "measured": 7222,
+        "from": "step 13, first measured at dfd7014e (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/er-musicbrainz": {
+        "budget": 13200,
+        "measured": 11925,
+        "from": "step 13, first measured at dfd7014e (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/requirement-mcp-tools": {
+        "budget": 10300,
+        "measured": 9343,
+        "from": "step 13, first measured at dfd7014e (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/requirement-wcag-contrast": {
+        "budget": 10800,
+        "measured": 9768,
+        "from": "step 13, first measured at dfd7014e (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/state-board-drag": {
+        "budget": 10500,
+        "measured": 9519,
+        "from": "step 13, first measured at dfd7014e (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/state-k8s-container": {
+        "budget": 9800,
+        "measured": 8854,
+        "from": "step 13, first measured at dfd7014e (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/state-tcp-connection": {
+        "budget": 13400,
+        "measured": 12102,
+        "from": "step 13, first measured at dfd7014e (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/swimlane-drag-roles": {
+        "budget": 9600,
+        "measured": 8650,
+        "from": "step 13, first measured at dfd7014e (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/swimlane-rfc-publication": {
+        "budget": 8700,
+        "measured": 7820,
+        "from": "step 13, first measured at dfd7014e (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/usecase-mcp-roles": {
+        "budget": 10200,
+        "measured": 9232,
+        "from": "step 13, first measured at dfd7014e (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/usecase-gtfs-realtime": {
+        "budget": 10900,
+        "measured": 9882,
+        "from": "step 13, first measured at dfd7014e (bun bench/gates/bytes.ts --docs-rows)"
       }
     }
   }

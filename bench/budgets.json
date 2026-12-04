@@ -1807,7 +1807,7 @@
     "from": "s1 RESULTS section 2 at 89f5479e (Effect and Effect UI external; 4,184 at c779a299)",
     "headroom": 0.1,
     "fixture": "src/ui/BoardView.ts",
-    "raised": "FRICTION.md, 2026-12-04: bytes ./ui, 28,600 -> 28,700, and the gitgraph page (draw only), 23,900 -> 24,000 (lane fixes: `ink`, a type's words on an author's fill, in legible; 28,603 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes ., 117,700 -> 117,900, ./Board, 43,900 -> 44,000, ./ui, 28,500 -> 28,600, and the board page, 85,500 -> 85,600 (lane fixes: legible made faster) (lane fixes: Scenes.legible made faster, so typeDraw holds against today's main: covers by geometry, a path flattened only near the label, each scheme's ground once; 28,490 -> 28,589 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes ., ./Board, ./Drag, ./ui, the board page and eight type pages (lane fixes: Scenes.legible, text that reads on an author's colours, in the pipeline's finish, which every draw runs; 27,897 -> 28,491 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ./ui, 4,700 -> 29,800 (step 12, the entry's first measurement plus 10%: 27,078 by bytes.ts; the views, Motion for the build and the figure's moves, and the drawing pipeline Figure draws with; 27,553 with copy as an image)"
+    "raised": "FRICTION.md, 2026-12-04: bytes ./ui, 28,600 -> 28,700 (lane fixes: `ink`, a type's words on an author's fill, in legible; 28,603 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes ., 117,700 -> 117,900, ./Board, 43,900 -> 44,000, ./ui, 28,500 -> 28,600, and the board page, 85,500 -> 85,600 (lane fixes: legible made faster) (lane fixes: Scenes.legible made faster, so typeDraw holds against today's main: covers by geometry, a path flattened only near the label, each scheme's ground once; 28,490 -> 28,589 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes ., ./Board, ./Drag, ./ui, the board page and eight type pages (lane fixes: Scenes.legible, text that reads on an author's colours, in the pipeline's finish, which every draw runs; 27,897 -> 28,491 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ./ui, 4,700 -> 29,800 (step 12, the entry's first measurement plus 10%: 27,078 by bytes.ts; the views, Motion for the build and the figure's moves, and the drawing pipeline Figure draws with; 27,553 with copy as an image)"
    },
    "flowchart page, draw only": {
     "budget": 53100,
@@ -1861,7 +1861,7 @@
    },
    "gitgraph page, draw only": {
     "budget": 24000,
-    "raised": "FRICTION.md, 2026-12-04: bytes ./ui, 28,600 -> 28,700, and the gitgraph page (draw only), 23,900 -> 24,000 (lane fixes: `ink` in legible, and rewrite eaa52ad3's gitGraph changes merged into a page that carries legible; 23,948 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes ., ./Board, ./Drag, ./ui, the board page and eight type pages (lane fixes: Scenes.legible, text that reads on an author's colours, in the pipeline's finish, which every draw runs; 23,233 -> 23,841 by bytes.ts, rounded up to 100 B)",
+    "raised": "FRICTION.md, 2026-12-04: the merge of rewrite eaa52ad3: lines, type treemap, 480 -> 490 (the trees family's rows, 1,470 -> 1,480), and bytes, the gitgraph page (draw only), 23,900 -> 24,000 (lane fixes: rewrite's gitGraph changes, +32 B from the base, merged into a page that carries the lane's legible, +599 B; 23,928 at the merge by bytes.ts, rounded up to 100 B, and 23,948 with `ink`); earlier FRICTION.md, 2026-12-04: bytes ., ./Board, ./Drag, ./ui, the board page and eight type pages (lane fixes: Scenes.legible, text that reads on an author's colours, in the pipeline's finish, which every draw runs; 23,233 -> 23,841 by bytes.ts, rounded up to 100 B)",
     "kind": "measured",
     "measured": 23948,
     "from": "step 8c 21,171 (bun bench/gates/bytes.ts)",
@@ -2169,8 +2169,8 @@
     "measuredAt": "step 8d, bun bench/gates/lines.ts at eb155ff5: the lower of the row (350) and 349 plus 10% (390) is 350"
    },
    "treemap": {
-    "budget": 480,
-    "raised": "FRICTION.md, 2026-12-03: lines, type treemap, 460 -> 480 (lane exports: the trees family 1,463 code lines by lines.ts at 6e99d1dc against its rows' 1,450, rounded up to 10; the describe hooks, the rules said unhonored and ishikawa's honorsNone from its own module)",
+    "budget": 490,
+    "raised": "FRICTION.md, 2026-12-04: the merge of rewrite eaa52ad3: lines, type treemap, 480 -> 490 (the trees family's rows, 1,470 -> 1,480), and bytes, the gitgraph page (draw only), 23,900 -> 24,000 (lane fixes: the trees family 1,474 code lines by lines.ts at the merge, 49993d6c, against its rows' 1,470, rounded up to 10; rewrite's share +7 in treemap, the lane's +4 in count words); earlier FRICTION.md, 2026-12-03: lines, type treemap, 460 -> 480 (lane exports: the trees family 1,463 code lines by lines.ts at 6e99d1dc against its rows' 1,450, rounded up to 10; the describe hooks, the rules said unhonored and ishikawa's honorsNone from its own module)",
     "kind": "estimated",
     "point": 417,
     "today": 657,

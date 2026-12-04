@@ -3665,21 +3665,38 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   flatten one slice, not two); pie and treemap writing their labels' colours as tokens, not literals (NOTES.md,
   "Fixes (lane fixes)"), so that a drawing with no author's colour returns at once.
 
-## 2026-12-04: bytes ./ui, 28,600 -> 28,700, and the gitgraph page (draw only), 23,900 -> 24,000 (lane fixes: `ink`, and the merge of rewrite eaa52ad3)
+## 2026-12-04: the merge of rewrite eaa52ad3: lines, type treemap, 480 -> 490 (the trees family's rows, 1,470 -> 1,480), and bytes, the gitgraph page (draw only), 23,900 -> 24,000 (lane fixes)
+
+- Step and commit: 15, 49993d6c (the merge of rewrite eaa52ad3 into lane/fixes); the rows in the commit that adds
+  this entry.
+- Measurement, each side's share counted from the base both sides share (b4f79e19):
+  - Lines, `bun bench/gates/lines.ts`, the trees family (mindmap, treeView, ishikawa, treemap): 1,463 at the base.
+    Rewrite's share +7, all in treemap (489 -> 496 at eaa52ad3: 1,470, at its rows); the lane's share +4, describe's
+    count words (mindmap +1, treeView +2, ishikawa +1 at 0f74a1bc: 1,467). At the merge 1,474, over the rows' 1,470;
+    rounded up to 10, 1,480, taken on treemap's row, where rewrite's share is. The lane's later commits bring the
+    family back to 1,470 (treemap -2 for `ink`, treeView -1 and ishikawa -1 for count words).
+  - Bytes, `bun bench/gates/bytes.ts` (2026-12-04), gzip, the gitgraph page, draw only: 23,233 at the base.
+    Rewrite's share +32 (23,265 at eaa52ad3, its row 23,300); the lane's share +599 (23,832 at 0f74a1bc, its row
+    23,900: legible, the entry for text that reads on an author's colours). At the merge 23,928; rounded up to 100 B,
+    24,000. `ink` takes it to 23,948 (the next entry).
+- Cause: two lines of work meeting in one row, neither over its own: rewrite's treemap and gitGraph changes since the
+  base, and the lane's legible and count words.
+- Smaller change tried: none for the merge; the lane's later commits trimmed the trees family to 1,470 without it.
+- Win it back: the trees family holds 1,470 today, so treemap's row can fall back to 480 once its next change
+  measures it.
+
+## 2026-12-04: bytes ./ui, 28,600 -> 28,700 (lane fixes: `ink`)
 
 - Step and commit: 3, 47a303ba (Scenes.legible takes `ink`, a type's words on an author's fill), with 545d06c8 (the
-  graph kit, step 7) and 0c8e2ee8 (treemap, step 8d) that paint it; 49993d6c merges rewrite eaa52ad3. The rows in
-  the commit that adds this entry.
-- Measurement: `bun bench/gates/bytes.ts` (2026-12-04), gzip. ./ui: 28,589 at the merge (8a0b52a3), 28,603 at
-  c12d53ef. The gitgraph page, draw only: 23,265 on rewrite eaa52ad3 alone (its row 23,300), 23,832 on the lane
-  before the merge (0f74a1bc), 23,928 at the merge, 23,948 at c12d53ef; each rounded up to 100 B. The rows that
-  hold: `.` 117,825 -> 117,836 (of 117,900), ./Board 43,925 -> 43,945 (of 44,000), ./Drag 30,576 -> 30,597 (of
-  30,600), the board page 85,550 -> 85,566 (of 85,600).
-- Cause: the merge brought rewrite's gitGraph changes since the lane's base into a page that already carried
-  legible (+96 B); `ink` (a label a type paints on a fill the author chose, judged wherever it lies and given the
-  look's text that reads on the fill's colour in each scheme, a palette name read as its colour) adds 11 to 21 B to
-  every page that draws through the pipeline.
+  graph kit, step 7) and 0c8e2ee8 (treemap, step 8d) that paint it. The row in the commit that adds this entry.
+- Measurement: `bun bench/gates/bytes.ts` (2026-12-04), gzip. ./ui: 28,589 at 8a0b52a3 (the merge's snapshots),
+  28,603 at c12d53ef; rounded up to 100 B. The gitgraph page, draw only: 23,928 -> 23,948, inside the row the merge's
+  entry sets. The rows that hold: `.` 117,825 -> 117,836 (of 117,900), ./Board 43,925 -> 43,945 (of 44,000), ./Drag
+  30,576 -> 30,597 (of 30,600), the board page 85,550 -> 85,566 (of 85,600).
+- Cause: `ink` (a label a type paints on a fill the author chose, judged wherever it lies and given the look's text
+  that reads on the fill's colour in each scheme, a palette name read as its colour) adds 11 to 21 B to every page
+  that draws through the pipeline.
 - Smaller change tried: the scheme `ink` falls back to written as `ink && "light"`, tested `!low`: ./ui 28,601, `.`
   117,841 (gzip's noise either way), not kept.
-- Win it back: as the entry above (a label's ground walked down only to the first opaque shape; pie writing its
-  labels' colours as tokens).
+- Win it back: as the entry before the merge's (a label's ground walked down only to the first opaque shape; pie
+  writing its labels' colours as tokens).

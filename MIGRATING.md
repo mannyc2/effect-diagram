@@ -58,7 +58,7 @@ In code, `Mermaid.read(codecs)(text)` reads any of the types whose codecs you pa
 
 A model is now a plain value of its type's Schema: the type's export is the Schema itself (`Pie`, `Flowchart`, ...)
 with its drawing, forms, engines, catalog and guide attached, and its encoded form is the JSON. Parts are the
-top-level collections (`nodes`, `edges`, `slices`, `tasks`), keyed by their ids; a field that names another part is a
+top-level collections (`nodes`, `edges`, `slices`, `tasks`), each part with a key; a field that names another part is a
 reference the checks follow. The shapes differ from 0.1.0-beta.0's: today's `layout`, `steps`, bands, hubs, kinds and
 `look` fields left the models (layout is rules beside the model, see `effect-diagram/Layout`). Each type's Schema, with an example and its problem codes:
 

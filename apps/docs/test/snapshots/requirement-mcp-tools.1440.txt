@@ -1,4 +1,4 @@
-requirement 1154x420
+requirement 1154x400
 border #808790 #6e757e
 canvas #ffffff #111418
 edge #565e69 #989fa8
@@ -10,43 +10,43 @@ relations/serves_guide_check_draw_edit->Validate_inputs Path 385.3 144 385.3 156
 relations/serves_guide_check_draw_edit->Validate_inputs#head0 Path 569.1 218.8 567.9 221.2 566.7 223.6 565.5 226 564.3 223.6 563.1 221.2 561.9 218.8 564.3 218.8 566.7 218.8 569.1 218.8 z fill=edge
 relations/serves_the_verbs_asked_for->Tool_names Path 953.5 144 953.5 156 953.5 156 953.5 168 953.5 176 953.5 184 953.5 192 953.5 204 953.5 198.2 953.5 210.2 fill=none stroke=edge strokeWidth=1.5 dash=4.5 3.75
 relations/serves_the_verbs_asked_for->Tool_names#head0 Path 957.1 208.8 955.9 211.2 954.7 213.6 953.5 216 952.3 213.6 951.1 211.2 949.9 208.8 952.3 208.8 954.7 208.8 957.1 208.8 z fill=edge
-requirements/inputSchema Rect 16 216 346 188 r3 fill=surface stroke=border strokeWidth=1
-requirements/inputSchema#rule0 Path 16 296 131.3 296 246.7 296 362 296 fill=none stroke=border strokeWidth=1
-requirements/Tool_names Rect 769 216 369 188 r3 fill=surface stroke=border strokeWidth=1
-requirements/Tool_names#rule0 Path 769 296 892 296 1015 296 1138 296 fill=none stroke=border strokeWidth=1
-requirements/Validate_inputs Rect 386 226 359 168 r3 fill=surface stroke=border strokeWidth=1
-requirements/Validate_inputs#rule0 Path 386 306 505.7 306 625.3 306 745 306 fill=none stroke=border strokeWidth=1
+requirements/inputSchema Rect 16 216 346 168 r3 fill=surface stroke=border strokeWidth=1
+requirements/inputSchema#rule0 Path 16 276 131.3 276 246.7 276 362 276 fill=none stroke=border strokeWidth=1
+requirements/Tool_names Rect 769 216 369 168 r3 fill=surface stroke=border strokeWidth=1
+requirements/Tool_names#rule0 Path 769 276 892 276 1015 276 1138 276 fill=none stroke=border strokeWidth=1
+requirements/Validate_inputs Rect 386 226 359 148 r3 fill=surface stroke=border strokeWidth=1
+requirements/Validate_inputs#rule0 Path 386 286 505.7 286 625.3 286 745 286 fill=none stroke=border strokeWidth=1
 elements/serves_guide_check_draw_edit Rect 277.3 16 200 128 r3 fill=surface stroke=border strokeWidth=1
 elements/serves_guide_check_draw_edit#rule0 Path 277.3 96 343.9 96 410.6 96 477.3 96 fill=none stroke=border strokeWidth=1
 elements/serves_the_verbs_asked_for Rect 853.5 16 200 128 r3 fill=surface stroke=border strokeWidth=1
 elements/serves_the_verbs_asked_for#rule0 Path 853.5 96 920.2 96 986.8 96 1053.5 96 fill=none stroke=border strokeWidth=1
-requirements/inputSchema#label Text 189 241 middle "«Interface\nRequirement»\ninputSchema" widths=69.4 94.2 88 font=14/500 leading=20 "Geist ED" fill=text
-requirements/inputSchema#0.0.0 Text 30 315 start "ID" widths=13.5 font=14/400 "Geist ED" fill=text
-requirements/inputSchema#0.0.1 Text 119.3 315 start "Tool" widths=27.5 font=14/400 "Geist ED" fill=text
-requirements/inputSchema#0.1.0 Text 30 335 start "Text" widths=29.3 font=14/400 "Geist ED" fill=text
-requirements/inputSchema#0.1.1 Text 119.3 335 start "MUST: a tool's inputSchema is a\nvalid JSON Schema object, not null" widths=207.4 227.9 font=14/400 leading=20 "Geist ED" fill=text
-requirements/inputSchema#0.2.0 Text 30 375 start "Risk" widths=28.4 font=14/400 "Geist ED" fill=text
-requirements/inputSchema#0.2.1 Text 119.3 375 start "Low" widths=27.6 font=14/400 "Geist ED" fill=text
-requirements/inputSchema#0.3.0 Text 30 395 start "Verification" widths=75.3 font=14/400 "Geist ED" fill=text
-requirements/inputSchema#0.3.1 Text 119.3 395 start "Test" widths=28.4 font=14/400 "Geist ED" fill=text
-requirements/Tool_names#label Text 953.5 241 middle "«Interface\nRequirement»\nTool names" widths=69.4 94.2 75.9 font=14/500 leading=20 "Geist ED" fill=text
-requirements/Tool_names#0.0.0 Text 783 315 start "ID" widths=13.5 font=14/400 "Geist ED" fill=text
-requirements/Tool_names#0.0.1 Text 872.3 315 start "Tool Names" widths=76.5 font=14/400 "Geist ED" fill=text
-requirements/Tool_names#0.1.0 Text 783 335 start "Text" widths=29.3 font=14/400 "Geist ED" fill=text
-requirements/Tool_names#0.1.1 Text 872.3 335 start "SHOULD: tool names are unique within\na server, of letters, digits, _, - and ." widths=251.7 221.5 font=14/400 leading=20 "Geist ED" fill=text
-requirements/Tool_names#0.2.0 Text 783 375 start "Risk" widths=28.4 font=14/400 "Geist ED" fill=text
-requirements/Tool_names#0.2.1 Text 872.3 375 start "Low" widths=27.6 font=14/400 "Geist ED" fill=text
-requirements/Tool_names#0.3.0 Text 783 395 start "Verification" widths=75.3 font=14/400 "Geist ED" fill=text
-requirements/Tool_names#0.3.1 Text 872.3 395 start "Test" widths=28.4 font=14/400 "Geist ED" fill=text
-requirements/Validate_inputs#label Text 565.5 251 middle "«Functional\nRequirement»\nValidate inputs" widths=78.7 94.2 100.6 font=14/500 leading=20 "Geist ED" fill=text
-requirements/Validate_inputs#0.0.0 Text 400 325 start "ID" widths=13.5 font=14/400 "Geist ED" fill=text
-requirements/Validate_inputs#0.0.1 Text 489.3 325 start "Security Considerations" widths=156 font=14/400 "Geist ED" fill=text
-requirements/Validate_inputs#0.1.0 Text 400 345 start "Text" widths=29.3 font=14/400 "Geist ED" fill=text
-requirements/Validate_inputs#0.1.1 Text 489.3 345 start "MUST: servers validate all tool inputs" widths=241.6 font=14/400 "Geist ED" fill=text
-requirements/Validate_inputs#0.2.0 Text 400 365 start "Risk" widths=28.4 font=14/400 "Geist ED" fill=text
-requirements/Validate_inputs#0.2.1 Text 489.3 365 start "Medium" widths=52.2 font=14/400 "Geist ED" fill=text
-requirements/Validate_inputs#0.3.0 Text 400 385 start "Verification" widths=75.3 font=14/400 "Geist ED" fill=text
-requirements/Validate_inputs#0.3.1 Text 489.3 385 start "Test" widths=28.4 font=14/400 "Geist ED" fill=text
+requirements/inputSchema#label Text 189 241 middle "«Interface Requirement»\ninputSchema" widths=167.1 88 font=14/500 leading=20 "Geist ED" fill=text
+requirements/inputSchema#0.0.0 Text 30 295 start "ID" widths=13.5 font=14/400 "Geist ED" fill=text
+requirements/inputSchema#0.0.1 Text 119.3 295 start "Tool" widths=27.5 font=14/400 "Geist ED" fill=text
+requirements/inputSchema#0.1.0 Text 30 315 start "Text" widths=29.3 font=14/400 "Geist ED" fill=text
+requirements/inputSchema#0.1.1 Text 119.3 315 start "MUST: a tool's inputSchema is a\nvalid JSON Schema object, not null" widths=207.4 227.9 font=14/400 leading=20 "Geist ED" fill=text
+requirements/inputSchema#0.2.0 Text 30 355 start "Risk" widths=28.4 font=14/400 "Geist ED" fill=text
+requirements/inputSchema#0.2.1 Text 119.3 355 start "Low" widths=27.6 font=14/400 "Geist ED" fill=text
+requirements/inputSchema#0.3.0 Text 30 375 start "Verification" widths=75.3 font=14/400 "Geist ED" fill=text
+requirements/inputSchema#0.3.1 Text 119.3 375 start "Test" widths=28.4 font=14/400 "Geist ED" fill=text
+requirements/Tool_names#label Text 953.5 241 middle "«Interface Requirement»\nTool names" widths=167.1 75.9 font=14/500 leading=20 "Geist ED" fill=text
+requirements/Tool_names#0.0.0 Text 783 295 start "ID" widths=13.5 font=14/400 "Geist ED" fill=text
+requirements/Tool_names#0.0.1 Text 872.3 295 start "Tool Names" widths=76.5 font=14/400 "Geist ED" fill=text
+requirements/Tool_names#0.1.0 Text 783 315 start "Text" widths=29.3 font=14/400 "Geist ED" fill=text
+requirements/Tool_names#0.1.1 Text 872.3 315 start "SHOULD: tool names are unique within\na server, of letters, digits, _, - and ." widths=251.7 221.5 font=14/400 leading=20 "Geist ED" fill=text
+requirements/Tool_names#0.2.0 Text 783 355 start "Risk" widths=28.4 font=14/400 "Geist ED" fill=text
+requirements/Tool_names#0.2.1 Text 872.3 355 start "Low" widths=27.6 font=14/400 "Geist ED" fill=text
+requirements/Tool_names#0.3.0 Text 783 375 start "Verification" widths=75.3 font=14/400 "Geist ED" fill=text
+requirements/Tool_names#0.3.1 Text 872.3 375 start "Test" widths=28.4 font=14/400 "Geist ED" fill=text
+requirements/Validate_inputs#label Text 565.5 251 middle "«Functional Requirement»\nValidate inputs" widths=176.3 100.6 font=14/500 leading=20 "Geist ED" fill=text
+requirements/Validate_inputs#0.0.0 Text 400 305 start "ID" widths=13.5 font=14/400 "Geist ED" fill=text
+requirements/Validate_inputs#0.0.1 Text 489.3 305 start "Security Considerations" widths=156 font=14/400 "Geist ED" fill=text
+requirements/Validate_inputs#0.1.0 Text 400 325 start "Text" widths=29.3 font=14/400 "Geist ED" fill=text
+requirements/Validate_inputs#0.1.1 Text 489.3 325 start "MUST: servers validate all tool inputs" widths=241.6 font=14/400 "Geist ED" fill=text
+requirements/Validate_inputs#0.2.0 Text 400 345 start "Risk" widths=28.4 font=14/400 "Geist ED" fill=text
+requirements/Validate_inputs#0.2.1 Text 489.3 345 start "Medium" widths=52.2 font=14/400 "Geist ED" fill=text
+requirements/Validate_inputs#0.3.0 Text 400 365 start "Verification" widths=75.3 font=14/400 "Geist ED" fill=text
+requirements/Validate_inputs#0.3.1 Text 489.3 365 start "Test" widths=28.4 font=14/400 "Geist ED" fill=text
 elements/serves_guide_check_draw_edit#label Text 377.3 41 middle "«Element»\nserves guide,\ncheck, draw, edit" widths=71.6 87.8 112.9 font=14/500 leading=20 "Geist ED" fill=text
 elements/serves_guide_check_draw_edit#0.0.0 Text 291.3 115 start "Type" widths=31.4 font=14/400 "Geist ED" fill=text
 elements/serves_guide_check_draw_edit#0.0.1 Text 356.9 115 start "test" widths=26.1 font=14/400 "Geist ED" fill=text

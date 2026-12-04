@@ -3,6 +3,7 @@ import * as Diagram from "effect-diagram/Diagram"
 import type * as Layout from "effect-diagram/Layout"
 import * as Mermaid from "effect-diagram/Mermaid"
 import * as Testing from "effect-diagram/testing"
+import * as Text from "effect-diagram/Text"
 import { ClassDiagram, Model as ClassModel } from "effect-diagram/types/class"
 import type { Model_ as Model } from "effect-diagram/types/class"
 import { mermaid } from "effect-diagram/types/class/mermaid"
@@ -158,6 +159,20 @@ describe("ClassDiagram", () => {
           .split(" ")
     ) expect(drawn).toContain(word)
   })
+  it.effect("wraps a class's name no narrower than its members, so a long name stays one word", () =>
+    Effect.gen(function*() {
+      // ActivityStreams' OrderedCollectionPage drew as "OrderedCollectionP-" over "age" at 390 and 1440.
+      const m = read(`classDiagram
+  CollectionPage <|-- OrderedCollectionPage
+  class OrderedCollectionPage {
+    startIndex: xsd:nonNegativeInteger
+  }`)
+      for (const width of [390, 1440]) {
+        const { scene } = yield* Diagram.draw(ClassDiagram)(m, { width })
+        const name = scene.marks.find((k) => k.id === "classes/OrderedCollectionPage#label")
+        expect(name?._tag === "Text" ? name.lines : []).toEqual(["OrderedCollectionPage"])
+      }
+    }).pipe(Effect.provide(Text.layerBuiltin)))
   it("says once each rule that names no part, by id or by selector", () => {
     const rules: ReadonlyArray<Layout.Rule> = [
       { _tag: "Nudge", targets: ["Nowhere"], dx: 1 },

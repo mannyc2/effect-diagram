@@ -392,12 +392,10 @@ export const prepare = (spec: Spec, context: Diagram.Context) => {
   const nodes = spec.nodes.map((n) => {
     const s = { ...n.style, ...style(coll(n.key), n.id, n.element, "node") }
     const font = fontOf(s, n.sections === undefined ? "body" : "label")
-    const text = wrapped(n.label, font, wrap)
     const known = NATIVE.includes(n.shape) || ownPath(n.shape) !== undefined
     const why = own(look.shapes, n.shape) === undefined ? "is not in the look" : "draws nothing"
     if (!known) say("unknown-shape", n.key, `the shape ${n.shape} ${why}; ${n.id} is drawn as a box`)
     const shape = rail ? "rail" : n.sections !== undefined ? "box" : known ? n.shape : "box"
-    const [tw, th] = [text.width + 2 * pi, text.height + 2 * pb]
     // Compartments: cells measured once, set in columns one em apart; a band is its rows and 4 px above and below.
     const rowFont = fontOf(s, "body")
     const rows = n.sections?.map((sec) =>
@@ -405,12 +403,15 @@ export const prepare = (spec: Spec, context: Diagram.Context) => {
     )
     const cols: Array<number> = []
     for (const row of rows?.flat() ?? []) row.forEach((t, k) => (cols[k] = Math.max(cols[k] ?? 0, t.width)))
+    const inner = cols.reduce((a, b) => a + b + em, -em)
+    // A box with compartments is as wide as its widest row: its name wraps no narrower.
+    const text = wrapped(n.label, font, Math.max(wrap, inner))
+    const [tw, th] = [text.width + 2 * pi, text.height + 2 * pb]
     const bands = rows?.map((sec) => sec.reduce((h, row) => h + Math.max(0, ...row.map((t) => t.height)), 8)) ?? []
     let size: { w: number; h: number; cx: number; cy: number }
     if (shape === "rail") size = { w: text.width + 28, h: Math.max(20, text.height + 4), cx: 0, cy: 0 }
     else if (rows !== undefined) {
       const h = th + bands.reduce((a, b) => a + b, 0)
-      const inner = cols.reduce((a, b) => a + b + em, -em)
       size = { w: Math.max(tw, inner + 2 * pi), h, cx: 0.5, cy: th / 2 / h }
     } else if (n.figure !== undefined) {
       // No words: the figure alone, a junction's dot.

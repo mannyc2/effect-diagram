@@ -38,7 +38,7 @@ export default Example.make({
     licence: "MIT (nodejs/Release)"
   },
   story:
-    "Three Node.js LTS lines, each phase after the last. Misspell one after (v24c as v24curent) and reading stops with a dangling-ref at /tasks/v24a/after/0, its exact line and columns in the text. v24curent is five edits from v24c, more than a third of its length, so the problem offers no retarget: its fix unsets the reference, which salvage makes to draw the rest and check --fix leaves for the author.",
+    "Three Node.js LTS lines, each phase after the last. Misspell one after (v24c as v24curent) and reading says dangling-ref at /tasks/v24a/after/0, its exact line and columns in the text. v24curent is five edits from v24c, more than a third of its length, so the problem offers no retarget; the read drops that after, as salvage would, and the rest draws.",
   format: "mermaid",
   text: ["gantt", "  title Node.js LTS release lines", "  dateFormat YYYY-MM-DD", ...lines].join("\n"),
   data: [data],

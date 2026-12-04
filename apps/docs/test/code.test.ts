@@ -2,11 +2,19 @@
  * The code an example shows (`examples/code`) runs here, and does what the example's story says: each example with
  * code has its check below, and the sheet shows that file whole.
  */
+import * as Data from "effect-diagram/Data"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Scene from "effect-diagram/Scene"
+import * as Testing from "effect-diagram/testing"
+import * as Text from "effect-diagram/Text"
 import { Flowchart } from "effect-diagram/types/flowchart"
+import { Model as QuadrantModel, QuadrantChart } from "effect-diagram/types/quadrant"
 import * as Effect from "effect/Effect"
-import { mkdtempSync, rmSync } from "node:fs"
+import * as Result from "effect/Result"
+import * as Schema from "effect/Schema"
+import * as Stream from "effect/Stream"
+import * as TestClock from "effect/testing/TestClock"
+import { mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
@@ -14,46 +22,72 @@ import * as describeAll from "../examples/code/a11y-describe-all.ts"
 import * as keyboardBoard from "../examples/code/a11y-keyboard-board.ts"
 import * as contrastDark from "../examples/code/check-contrast-dark.ts"
 import * as ganttCheck from "../examples/code/check-gantt-missing-dependency.ts"
+import * as limits from "../examples/code/check-limits.ts"
+import * as overlapping from "../examples/code/check-overlapping-words.ts"
 import * as ci from "../examples/code/cli-check-in-ci.ts"
+import * as cliDescribe from "../examples/code/cli-describe.ts"
 import * as review from "../examples/code/cli-diff-review.ts"
 import * as cliFix from "../examples/code/cli-fix-yaml.ts"
 import * as schemaFor from "../examples/code/cli-schema-for-agents.ts"
+import * as cliTypes from "../examples/code/cli-types-marks-look.ts"
 import { Grid } from "../examples/code/custom-grid.ts"
 import { RouteNetwork } from "../examples/code/custom-route-strip.ts"
 import * as dragChoices from "../examples/code/drag-choices-sheet.ts"
+import * as reconnect from "../examples/code/drag-flowchart-reconnect.ts"
 import * as kanbanDrag from "../examples/code/drag-kanban-cards.ts"
 import * as keyboard from "../examples/code/drag-keyboard-only.ts"
+import * as quadrantGuess from "../examples/code/drag-quadrant-guess.ts"
+import * as spansOf from "../examples/code/effect-devtools-spans.ts"
 import * as layers from "../examples/code/effect-layers-fonts.ts"
+import * as renderRepo from "../examples/code/effect-render-repo.ts"
 import * as schemaProblems from "../examples/code/effect-schema-problems.ts"
 import * as quakes from "../examples/code/effect-stream-earthquakes.ts"
+import * as csvFlows from "../examples/code/format-csv-flows.ts"
 import * as csvSeries from "../examples/code/format-csv-series.ts"
 import * as five from "../examples/code/format-five-languages.ts"
+import * as fenced from "../examples/code/format-markdown-readme.ts"
 import * as roundtrip from "../examples/code/format-mermaid-roundtrip.ts"
+import * as ownArrows from "../examples/code/format-own-arrows.ts"
 import * as genui from "../examples/code/genui-answers.ts"
 import * as paste from "../examples/code/genui-paste-text.ts"
+import * as nearEdits from "../examples/code/layout-near-edits.ts"
 import * as cards from "../examples/code/layout-page-cards.ts"
 import * as zoomLarge from "../examples/code/layout-zoom-large.ts"
 import * as govuk from "../examples/code/look-govuk-colours.ts"
 import * as lightDark from "../examples/code/look-light-dark-system.ts"
+import * as oneLook from "../examples/code/look-one-theme-all-types.ts"
 import * as uswds from "../examples/code/look-uswds-tokens.ts"
 import * as agentFix from "../examples/code/mcp-agent-fix.ts"
+import * as choices from "../examples/code/mcp-choices.ts"
 import * as mcpConfig from "../examples/code/mcp-client-config.ts"
 import * as lookPng from "../examples/code/mcp-look-png.ts"
+import * as schemaWrite from "../examples/code/mcp-schema-write.ts"
 import * as morph from "../examples/code/morph-bars-pie-donut.ts"
+import * as toLanes from "../examples/code/morph-flowchart-to-swimlane.ts"
+import * as ceremoniesMorph from "../examples/code/morph-sequence-ceremonies.ts"
 import * as edit from "../examples/code/motion-edit-plays.ts"
 import * as reduced from "../examples/code/motion-reduced.ts"
+import * as scrollScore from "../examples/code/motion-scroll-score.ts"
+import * as streaming from "../examples/code/motion-streaming-model.ts"
+import * as video from "../examples/code/motion-video-frames.ts"
 import * as bytesPer from "../examples/code/perf-bytes-per-import.ts"
 import * as longSequence from "../examples/code/perf-large-sequence.ts"
+import * as layoutLive from "../examples/code/perf-layout-budgets.ts"
 import * as pngCli from "../examples/code/png-cli-draw.ts"
 import * as room from "../examples/code/room-phone-desktop.ts"
+import * as dragStates from "../examples/code/testing-drag-states.ts"
+import * as asTest from "../examples/code/testing-every-example.ts"
 import * as transcript from "../examples/code/testing-mcp-transcript.ts"
 import * as bounds from "../examples/code/testing-picture-bounds.ts"
+import * as propertyModels from "../examples/code/testing-property-models.ts"
 import * as testFont from "../examples/code/testing-testfont.ts"
 import * as downloads from "../examples/code/xychart-effect-downloads.ts"
 import catalog from "../src/catalog.json" with { type: "json" }
-import { alsoAs, at, prepareExample } from "../src/draw.ts"
+import { alsoAs, at, drawAlso, prepareExample } from "../src/draw.ts"
 import type { Example } from "../src/Example.ts"
-import { data, examples, read } from "../src/files.ts"
+import { appDir, data, examples, read } from "../src/files.ts"
+import * as Guess from "../src/islands/Guess.ts"
+import * as Timing from "../src/islands/Timing.ts"
 import { keys } from "../src/types.ts"
 
 const all = await examples()
@@ -94,6 +128,20 @@ const checks: Readonly<Record<string, () => void | Promise<void>>> = {
     expect(said[6]?.[1]).toBe(said[5]?.[1])
     expect(said[7]?.[2]).toBe("1 0 0")
   },
+  "perf-layout-budgets": async () => {
+    // The island carries the gate's three graphs and limits; the code it runs places every node and times each one.
+    const e = byId("perf-layout-budgets")
+    const props = Timing.propsOf(e)
+    expect(props.rows.map((r) => [r.nodes, r.limitMs])).toEqual([[20, 0.5], [50, 1], [200, 5]])
+    for (const r of props.rows) {
+      const graph = r.graph as layoutLive.Graph
+      expect(layoutLive.layOut(graph).x.length, `${r.nodes}`).toBe(r.nodes)
+      expect(layoutLive.medianMs(graph, 3), `${r.nodes}`).toBeGreaterThan(0)
+    }
+    // Served, the table's browser column is empty until a reader presses the button.
+    const served = await Effect.runPromise(Timing.render("timing", e))
+    expect(served.html).toContain("Time it in this browser")
+  },
   "perf-large-sequence": () => {
     // All 300 messages drawn, narrow and wide, and no word shrinks: the drawing grows down instead.
     for (const width of [390, 1440]) {
@@ -103,6 +151,25 @@ const checks: Readonly<Record<string, () => void | Promise<void>>> = {
       expect(d.height, `${width}`).toBeGreaterThan(width)
       expect(d.problems.filter((p) => p.severity !== "info"), `${width}`).toEqual([])
     }
+  },
+  "layout-near-edits": () => {
+    // Drawn from the drawing before, the nodes an edit leaves alone move less at 1440 px; at 390 px the rail ignores
+    // the last scene, so both ways place them the same.
+    const [wide, narrow] = [nearEdits.moves(nearEdits.wide), nearEdits.moves(nearEdits.narrow)]
+    expect([1, 2, 3, 4, 5].map((k) => nearEdits.untouched(k).length)).toEqual([11, 12, 13, 14, 14])
+    expect(wide.near.median).toBeLessThan(wide.fresh.median / 10)
+    expect(wide.near.largest).toBeLessThan(wide.fresh.largest)
+    expect(narrow.near).toEqual(narrow.fresh)
+    // The story says these figures, to a tenth of a pixel.
+    const e = byId("layout-near-edits")
+    const figures = [wide.near.median, wide.near.largest, wide.fresh.median, wide.fresh.largest, narrow.near.largest]
+    for (const n of [...figures, narrow.near.median]) expect(e.story).toContain(`${n.toFixed(1)} px`)
+    // The sheet draws the same chain: each edit near the one before it, and fresh.
+    const sheet = drawAlso(e, prepareExample(e)).map((a) => (a.drawing._tag === "at" ? a.drawing.scene : undefined))
+    expect(sheet).toEqual(nearEdits.wide.near.slice(1).flatMap((near, i) => [near, nearEdits.wide.fresh[i + 1]]))
+    // The first edit plays from the drawing before it to its own.
+    expect(nearEdits.played.at(0)).toEqual(nearEdits.wide.near[0])
+    expect(nearEdits.played.at(nearEdits.played.duration)).toEqual(nearEdits.wide.near[1])
   },
   "layout-zoom-large": async () => {
     // + twice is 1.25 squared; the wheel zooms on about the pointer; 0 resets. No zoom and no pin lays out again.
@@ -228,6 +295,292 @@ const checks: Readonly<Record<string, () => void | Promise<void>>> = {
     expect(run.said[3]?.[1]).toBe("Move 14-character into Merged into rewrite")
     expect([run.column, run.version]).toEqual(["merged", 1])
   },
+  "drag-flowchart-reconnect": async () => {
+    // To Forward the request, the no reconnects and the board edits; to Reuse, where the yes goes, the page refuses.
+    const kept = await Effect.runPromise(reconnect.reconnect("edges/stale->validate", "end:to:nodes/fwd"))
+    expect(kept.told).toEqual([
+      {
+        _tag: "Edited",
+        version: 1,
+        by: "user",
+        patch: [{ op: "replace", path: "/edges/stale->validate/to", value: "fwd" }]
+      }
+    ])
+    expect(kept.from.map((e) => [e.label, e.to])).toEqual([["yes", "reuse"], ["no", "fwd"]])
+    const refused = await Effect.runPromise(reconnect.reconnect("edges/stale->validate", "end:to:nodes/reuse"))
+    expect(refused.told.map((e) => e._tag)).toEqual(["Refused"])
+    expect([refused.version, refused.from.map((e) => e.to)]).toEqual([0, ["reuse", "validate"]])
+  },
+  "drag-quadrant-guess": async () => {
+    // Rust carried from the middle: held, its dot sits under the pointer; dropped, the guess stays where it landed and
+    // Rust takes the survey's figures; a second drag of Rust is offered nothing.
+    const survey = Schema.decodeUnknownSync(QuadrantModel)(JSON.parse(byId("drag-quadrant-guess").text))
+    const truth = survey.points.find((p) => p.label === quadrantGuess.language)
+    const played = await Effect.runPromise(
+      Effect.gen(function*() {
+        const s = yield* Testing.TestSession.make(QuadrantChart)(quadrantGuess.unplaced(survey), {
+          animate: false,
+          width: 640,
+          drag: quadrantGuess.guess(survey)
+        })
+        const from = yield* s.at("points/Rust")
+        const to = { x: from.x + 150, y: from.y - 120 }
+        yield* s.drag(from, to, { release: false })
+        const held = (yield* s.state).drag?.frame.scene.marks.find((m) => m.id === "points/Rust")
+        yield* s.release(to)
+        const rust = yield* s.at("points/Rust")
+        yield* s.drag(rust, { x: rust.x - 100, y: rust.y + 100 })
+        const told = s.events().filter((e) => e._tag === "Edited" || e._tag === "Refused")
+        return { to, held: held && Scene.bounds([held]), told, state: yield* s.state }
+      }).pipe(
+        Effect.scoped,
+        Effect.provideService(Text.TextMetrics, Text.metricsBuiltin),
+        Effect.provide(TestClock.layer())
+      )
+    )
+    const held = played.held
+    expect(held).toBeDefined()
+    if (held === undefined) return
+    expect(Math.hypot(held.x + held.width / 2 - played.to.x, held.y + held.height / 2 - played.to.y)).toBeLessThan(1)
+    const mine = played.state.model.points.find((p) => p.label === quadrantGuess.yours)
+    expect([mine !== undefined && mine.x > 0.5 && mine.y > 0.5, played.state.version]).toEqual([true, 1])
+    expect(played.told).toEqual([{
+      _tag: "Edited",
+      version: 1,
+      by: "user",
+      patch: [
+        { op: "add", path: "/points/-", value: { label: quadrantGuess.yours, x: mine?.x, y: mine?.y } },
+        { op: "replace", path: "/points/Rust/x", value: truth?.x },
+        { op: "replace", path: "/points/Rust/y", value: truth?.y }
+      ]
+    }])
+    expect(played.state.model.points.find((p) => p.label === quadrantGuess.language)).toEqual(truth)
+    // The page's board renders from the survey's chart.
+    const page = await Effect.runPromise(Guess.render("board", { model: survey, width: 640, label: "guess" }))
+    expect(page.html).toContain("Rust")
+  },
+  "morph-flowchart-to-swimlane": () => {
+    // Every step and arrow is the same part in both drawings and only the lanes come in; halfway, each step lies
+    // between its two places.
+    const { came, kept, went } = toLanes.pairs(toLanes.from, toLanes.to)
+    expect([kept.length, came, went]).toEqual([11, ["groups/maintainer", "groups/workflow"], []])
+    const box = (s: Scene.Scene, id: string) => {
+      const m = s.marks.find((x) => x.id === id)
+      return m === undefined ? undefined : Scene.bounds([m])
+    }
+    const mid = toLanes.transition.at(toLanes.transition.duration / 2)
+    for (const id of kept.filter((p) => p.startsWith("nodes/"))) {
+      const [a, m, b] = [box(toLanes.from, id), box(mid, id), box(toLanes.to, id)]
+      if (a === undefined || m === undefined || b === undefined) throw new Error(`${id} is not drawn`)
+      for (const k of ["x", "y"] as const) {
+        expect(m[k], id).toBeGreaterThanOrEqual(Math.min(a[k], b[k]) - 0.5)
+        expect(m[k], id).toBeLessThanOrEqual(Math.max(a[k], b[k]) + 0.5)
+      }
+    }
+    expect(toLanes.transition.at(toLanes.transition.duration)).toBe(toLanes.to)
+  },
+  "morph-sequence-ceremonies": () => {
+    // The four parties and the six messages pair; only notes come or go.
+    const { came, kept, went } = ceremoniesMorph.pairs(ceremoniesMorph.from, ceremoniesMorph.to)
+    expect(kept.filter((p) => p.startsWith("participants/"))).toHaveLength(4)
+    expect(kept.filter((p) => p.includes("->"))).toHaveLength(6)
+    expect([...came, ...went].every((p) => /^steps\/#\d+$/.test(p))).toBe(true)
+    expect(ceremoniesMorph.transition.at(ceremoniesMorph.transition.duration)).toBe(ceremoniesMorph.to)
+  },
+  "motion-scroll-score": async () => {
+    // Scrolled from the top to the bottom, the walk's arrows grow in one after another, the camera on each step, and
+    // at the bottom the camera holds the whole drawing again.
+    const scenes = await Effect.runPromise(
+      Stream.runCollect(scrollScore.byScroll(Stream.fromIterable([0, 0.25, 0.5, 0.75, 1])))
+    )
+    expect(scenes.map((s) => scrollScore.arrows.filter((a) => s.marks.some((m) => m.id === a)).length)).toEqual([
+      0,
+      1,
+      3,
+      4,
+      5
+    ])
+    const framed = scenes.map((s) => s.marks.find((m) => m.id === "states/CLOSED")?.transform !== undefined)
+    expect(framed).toEqual([false, true, true, true, false])
+  },
+  "motion-video-frames": async () => {
+    // At 30 fps every frame of the score, at both sizes: the first shows no part yet, the last all of them, and the
+    // last written as a PNG has the video's size.
+    for (const size of video.sizes) {
+      const frames = await Effect.runPromise(video.frames(size))
+      expect(frames.length).toBe(Math.ceil((video.score(size).duration * 30) / 1000) + 1)
+      const [first, last] = [frames[0], frames[frames.length - 1]]
+      if (first === undefined || last === undefined) throw new Error("no frames")
+      expect([first.marks.length, last.marks.length > 0]).toEqual([0, true])
+      expect(video.sizeOf(await Effect.runPromise(video.png(last)))).toEqual([size.width, size.height])
+    }
+  },
+  "motion-streaming-model": async () => {
+    // Each chunk that completes a part gives a drawing with more parts; between two drawings every part that moves
+    // passes between its two places, and the timeline ends on the last drawing.
+    const scenes = await Effect.runPromise(streaming.drawings)
+    const counts = scenes.map((s) => Scene.parts(s).length)
+    expect(counts.length).toBeGreaterThan(2)
+    expect(counts.every((n, i) => i === 0 || n > (counts[i - 1] ?? 0))).toBe(true)
+    const timeline = await Effect.runPromise(streaming.played)
+    const box = (s: Scene.Scene, part: string) => Scene.parts(s).find((x) => x.part === part)?.box
+    let moved = 0
+    for (const [i, b] of scenes.entries()) {
+      const a = scenes[i - 1]
+      if (a === undefined) continue
+      const mid = timeline.at(400 * i - 200)
+      for (const { part } of Scene.parts(b)) {
+        const [from, to, now] = [box(a, part), box(b, part), box(mid, part)]
+        if (from === undefined || to === undefined) continue
+        if (Math.abs(from.x - to.x) <= 1 && Math.abs(from.y - to.y) <= 1) continue
+        moved++
+        if (now === undefined) throw new Error(`${part} is not drawn halfway`)
+        for (const k of ["x", "y"] as const) {
+          expect(now[k], part).toBeGreaterThanOrEqual(Math.min(from[k], to[k]) - 0.5)
+          expect(now[k], part).toBeLessThanOrEqual(Math.max(from[k], to[k]) + 0.5)
+        }
+      }
+    }
+    expect(moved).toBeGreaterThan(0)
+    const last = scenes[scenes.length - 1]
+    expect(last && Scene.parts(timeline.at(timeline.duration))).toEqual(last && Scene.parts(last))
+  },
+  "format-markdown-readme": async () => {
+    // Two blocks a page: the example in the line form, typed, checked and drawn in words; the JSON Schema, no diagram.
+    const all = await Effect.runPromise(fenced.every)
+    expect(all.map((b) => [b.page, b.fence, b.type ?? null])).toEqual([
+      ["types/flowchart.md", "", "flowchart"],
+      ["types/flowchart.md", "json", null],
+      ["types/pie.md", "", "pie"],
+      ["types/pie.md", "json", null]
+    ])
+    expect(all.filter((b) => b.type !== undefined).every((b) => b.summary.endsWith("no problems"))).toBe(true)
+    expect(all.find((b) => b.type === "pie")?.words).toContain("Dogs 386")
+    expect(all.find((b) => b.fence === "json")?.summary).toContain("names no diagram type")
+  },
+  "format-csv-flows": () => {
+    // The file through Data.csv and the text through Mermaid's reader give one model.
+    const fromCsv = Result.getOrThrow(csvFlows.fromCsv)
+    expect(fromCsv).toEqual(csvFlows.fromMermaid)
+    expect([fromCsv.nodes.length, fromCsv.links.length]).toEqual([17, 42])
+  },
+  "check-limits": () => {
+    // Each limit is a typed answer: two reads fail TooLarge, a capped drawing is a too-large problem and no marks.
+    const parts = limits.model.nodes.length + limits.model.edges.length
+    const reason = (r: ReturnType<typeof limits.read>) => (Result.isFailure(r) ? r.failure.reason : undefined)
+    expect(reason(limits.read({ maxParts: 100 }))).toMatchObject({ _tag: "TooLarge", limit: "parts", actual: parts })
+    expect(reason(limits.read({ maxSource: 2000 }))).toMatchObject({ _tag: "TooLarge", limit: "source", max: 2000 })
+    const capped = limits.drawn(20_000)
+    expect([capped.problems.map((p) => p.code), capped.scene.marks.length]).toEqual([["too-large"], 0])
+    const whole = limits.drawn()
+    expect([whole.problems.some((p) => p.code === "too-large"), whole.scene.marks.length > 0]).toEqual([false, true])
+  },
+  "mcp-schema-write": async () => {
+    // The YAML as text reads as no diagram; read and sent as a model, it checks clean and is drawn in words.
+    const s = await Effect.runPromise(schemaWrite.session)
+    expect(s.schema?.schema).toEqual({ $ref: "#/$defs/Gantt" })
+    expect(s.asText).toContain("no reader here takes title")
+    expect(s.checked).toMatch(/^gantt, .*: no problems$/)
+    expect(s.words).toContain("Python 3.x support")
+  },
+  "mcp-choices": async () => {
+    // The numbered states start with the moves into other columns; the agent's pick, number 1, moves the issue to Bug.
+    const s = await Effect.runPromise(choices.session)
+    expect(s.numbered[0]).toMatch(/into Bug$/)
+    expect([s.picked, s.patch, s.ok]).toEqual([
+      1,
+      [{ op: "replace", path: `/cards/${s.card}/column`, value: "bug" }],
+      true
+    ])
+  },
+  "testing-property-models": async () => {
+    // Three models of every type for the seed, each drawn with no error; the seed gives the same models again.
+    const all = await Effect.runPromise(propertyModels.every)
+    expect(all.map((r) => r.models)).toEqual(keys.map(() => 3))
+    expect(all.flatMap((r) => r.errors)).toEqual([])
+    const again = await Effect.runPromise(propertyModels.sample(Flowchart))
+    expect(again).toEqual(await Effect.runPromise(propertyModels.sample(Flowchart)))
+  },
+  "testing-drag-states": async () => {
+    // Every card's every state applies and checks clean.
+    const states = await Effect.runPromise(dragStates.walked)
+    expect(states.length).toBeGreaterThan(dragStates.model.cards.length)
+    expect(states.filter((s) => s.errors.length > 0)).toEqual([])
+  },
+  "testing-every-example": () => {
+    // The test for one example, run on this one and two others, gives what the docs' test checks: the declared
+    // problems, the committed snapshots, safe SVGs.
+    for (const id of ["testing-every-example", "flowchart-ready-gate", "check-limits"]) {
+      const run = asTest.asTest(byId(id))
+      expect(run.raised, id).toEqual(run.declared)
+      for (const s of run.snapshots) expect(s.text, id).toBe(read(`test/snapshots/${id}.${s.width}.txt`))
+      expect(run.svgs.every(Boolean), id).toBe(true)
+    }
+  },
+  "effect-devtools-spans": async () => {
+    // The program's own spans around the library's: draw, and inside it measuring, the layout and the paint.
+    const spans = await Effect.runPromise(spansOf.spans)
+    expect(spans.map((s) => [s.name, s.parent ?? null])).toEqual([
+      ["program", null],
+      ["read", "program"],
+      ["check", "program"],
+      ["effect-diagram/draw", "program"],
+      ["effect-diagram/measure", "effect-diagram/draw"],
+      ["effect-diagram/layout", "effect-diagram/draw"],
+      ["effect-diagram/paint", "effect-diagram/draw"]
+    ])
+  },
+  "effect-render-repo": async () => {
+    // Two of the corpus's files, every text a PNG in a folder of the test's own, removed after by its exact path.
+    const out = mkdtempSync(join(tmpdir(), "docs-render-"))
+    try {
+      const corpus = join(appDir, "../../packages/effect-diagram/test/corpus")
+      const done = await Effect.runPromise(
+        renderRepo.render(corpus, out, ["pie-docs.json", "gantt-docs.json"]).pipe(Effect.provide(renderRepo.platform))
+      )
+      expect(done.length).toBeGreaterThan(2)
+      expect(done.filter((d) => d.failed !== undefined)).toEqual([])
+      for (const d of done) expect(readFileSync(d.file).subarray(1, 4).toString()).toBe("PNG")
+    } finally {
+      rmSync(out, { recursive: true })
+    }
+  },
+  "check-overlapping-words": async () => {
+    // At 390 px the ClientHello wraps and the drawing says where; at 1440 nothing does; pinned, it scrolls.
+    const narrow = await Effect.runPromise(overlapping.check(390))
+    expect(narrow.width).toBe(390)
+    expect(narrow.problems.map((p) => [p.code, p.at])).toEqual([["wrapped", "/steps/c->s/text"], [
+      "form-changed",
+      "/layout"
+    ]])
+    expect((await Effect.runPromise(overlapping.check(1440))).problems).toEqual([])
+    const pinned = await Effect.runPromise(overlapping.check(390, ["as-written"]))
+    expect(pinned.width).toBeGreaterThan(390)
+    expect(pinned.problems.map((p) => p.code)).toEqual(["scrolls", "text-floor", "too-narrow"])
+    expect(byId("check-overlapping-words").story).toContain(`it needs ${pinned.width} px`)
+  },
+  "format-own-arrows": () => {
+    // The arrows read as the ready gate's flowchart: the same edges as its YAML, and they print back as written.
+    const read = ownArrows.readFile("ready.arrows", ownArrows.file)
+    if (Result.isFailure(read)) throw new Error("the arrows do not read")
+    expect(read.success.type).toBe("flowchart")
+    const model = Schema.decodeSync(ownArrows.arrows.codec)(ownArrows.file)
+    const gate = Schema.decodeSync(Data.codec(Flowchart, "yaml"))(byId("flowchart-ready-gate").text)
+    const ends = (m: typeof model) => m.edges.map((e) => [e.from, e.to, e.label])
+    expect(ends(model)).toEqual(ends(gate))
+    expect(Schema.encodeSync(ownArrows.arrows.codec)(model).trim()).toBe(ownArrows.file)
+    // Mermaid's text still reads by its first word; the .arrows table names arrows alone; dot reads as neither.
+    const reason = (r: ReturnType<typeof ownArrows.readFile>) => (Result.isFailure(r) ? r.failure.reason._tag : "read")
+    expect(Result.isSuccess(ownArrows.readFile("gate.txt", "flowchart TD\n  a --> b"))).toBe(true)
+    expect(reason(ownArrows.readFile("gate.arrows", "flowchart TD\n  a --> b"))).toBe("Unreadable")
+    expect(reason(ownArrows.readFile("gate.txt", "dot\n  a -> b"))).toBe("Unreadable")
+    const bad = ownArrows.readFile("ready.arrows", `${ownArrows.file}\npassed then merge`)
+    if (Result.isSuccess(bad) || bad.failure.reason._tag !== "Unreadable") throw new Error("a bad line reads")
+    expect(bad.failure.reason.problems.map((p) => [p.code, p.span?.line])).toEqual([[
+      "syntax",
+      ownArrows.file.split("\n").length + 1
+    ]])
+  },
   "drag-choices-sheet": () =>
     inFolder((dir) => {
       // The verbs and the bin give the same choices; the column move first, then each place in the column.
@@ -276,6 +629,32 @@ const checks: Readonly<Record<string, () => void | Promise<void>>> = {
       expect(run.answer.words).toContain("tests")
       expect(run.png).toBe(true)
     }),
+  "cli-describe": () =>
+    inFolder((dir) => {
+      // The bin's words are the description the sheet's SVG carries, and name every participant.
+      const run = cliDescribe.describe(dir)
+      expect(run.status).toBe(0)
+      expect(run.answer.words).toBe(at(prepareExample(byId("cli-describe")), 390).scene.description)
+      for (const name of ["Client", "Authorization endpoint", "Token endpoint"]) {
+        expect(run.answer.words).toContain(name)
+      }
+    }),
+  "cli-types-marks-look": () =>
+    inFolder((dir) => {
+      // 33 types listed; each area's box inside the one around it; a PNG no wider than the room at two pixels a px.
+      const run = cliTypes.run(dir)
+      expect(run.status).toEqual([0, 0, 0])
+      expect(run.types).toHaveLength(33)
+      expect(run.types).toEqual(expect.arrayContaining([expect.stringMatching(/^block: /)]))
+      type Box = readonly [number, number, number, number]
+      const boxOf = (id: string): Box => run.parts.find((p) => p.at === `/blocks/${id}`)?.box ?? [0, 0, 0, 0]
+      const inside = ([x, y, w, h]: Box, [X, Y, W, H]: Box) => x >= X && y >= Y && x + w <= X + W && y + h <= Y + H
+      expect(inside(boxOf("content"), boxOf("padding"))).toBe(true)
+      expect(inside(boxOf("padding"), boxOf("border"))).toBe(true)
+      expect(inside(boxOf("border"), boxOf("margin"))).toBe(true)
+      expect([...run.png.subarray(0, 8)]).toEqual([137, 80, 78, 71, 13, 10, 26, 10])
+      expect(pngCli.sizeOf(run.png)[0] / 2).toBeLessThanOrEqual(390)
+    }),
   "cli-schema-for-agents": () => {
     // The bin's answer: a draft 2020-12 Schema, the codes, and the example this page draws.
     const answer = schemaFor.guide("gantt")
@@ -302,15 +681,14 @@ const checks: Readonly<Record<string, () => void | Promise<void>>> = {
     expect(csvSeries.readBack).toEqual(csvSeries.model)
   },
   "check-gantt-missing-dependency": () => {
-    // One problem, at the model's path and the text's span. v24curent is five edits from v24c, past its reach of
-    // three, so its fix unsets the reference rather than guess.
+    // The read goes on with one problem, at the model's path and the text's span. v24curent is five edits from v24c,
+    // past its reach of three, so the problem offers no fix rather than guess.
     const [problem] = ganttCheck.problems
+    expect(ganttCheck.read._tag).toBe("Success")
     expect(ganttCheck.problems).toHaveLength(1)
-    expect(problem).toMatchObject({ code: "dangling-ref", at: "/tasks/v24a/after/0" })
+    expect(problem).toMatchObject({ code: "dangling-ref", severity: "warning", at: "/tasks/v24a/after/0" })
     expect(ganttCheck.underlined(problem?.span)).toBe("Active LTS :v24a, after v24curent, 2026-10-20")
-    expect(problem?.fix).toEqual([
-      { op: "remove", path: "/tasks/v24a/after/0", description: "unsets the reference to v24curent" }
-    ])
+    expect(problem?.fix).toBeUndefined()
   },
   "check-contrast-dark": () => {
     // The swapped token is the one problem, in dark only; its fix passes the audit.
@@ -337,6 +715,17 @@ const checks: Readonly<Record<string, () => void | Promise<void>>> = {
     // The same program under two Layers: Geist's tables and the test font measure the same label apart.
     expect(layers.widthOf(layers.drawn.geist.scene, "Mermaid text")).toBeCloseTo(87.7, 1)
     expect(layers.widthOf(layers.drawn.testFont.scene, "Mermaid text")).toBe(84)
+  },
+  "look-one-theme-all-types": () => {
+    // All 33 drawn in the look at both widths, each painting its text with USWDS's tokens, nothing above a note.
+    expect(new Set(oneLook.drawn.map((d) => d.key)).size).toBe(33)
+    for (const d of oneLook.drawn) {
+      expect(d.text, `${d.key} ${d.width}`).toEqual({ light: "#1b1b1b", dark: "#f0f0f0" })
+      expect(d.problems, `${d.key} ${d.width}`).toEqual([])
+    }
+    // The sheet holds the other 32 under the first; the story's count of types a rule leaves alone is measured.
+    expect(byId("look-one-theme-all-types").also).toHaveLength(32)
+    expect(byId("look-one-theme-all-types").story).toContain(`nothing in ${oneLook.ignoringRules.length} types`)
   },
   "look-light-dark-system": () => {
     // One scene written three ways: the same marks in the same places, only the colours differ.

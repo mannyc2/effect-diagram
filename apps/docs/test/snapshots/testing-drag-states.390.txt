@@ -1,0 +1,88 @@
+kanban 390x2580
+border #808790 #6e757e
+canvas #ffffff #111418
+subtle #f5f7f9 #161a1f
+surface #ffffff #191d23
+text #1a2028 #eceff2
+text2 #535c66 #b5bbc2
+columns/untriaged/lane Rect 12 56 358 2048 r12 fill=subtle
+columns/bug/lane Rect 12 2108 358 148 r12 fill=subtle
+columns/enhancement/lane Rect 12 2260 358 252 r12 fill=subtle
+columns/proposal/lane Rect 12 2516 358 44 r12 fill=subtle
+title Text 16 37.1 start "Effect's newest open issues" widths=273.2 font=20/600 "Geist ED" fill=text
+columns/untriaged Text 28 83 start "Untriaged" widths=67.4 font=14/600 "Geist ED" fill=text
+cards/i11500/box Rect 16 96 350 96 r3 fill=surface stroke=border strokeWidth=1
+cards/i11500 Text 28 119 start "`effect/ui/kit` Select: when a scroll arrow\nappears before the `list`, the list element\nis rebuilt and focus drops to `body`" widths=269 262.2 224.5 font=14/400 leading=20 "Geist ED" fill=text
+cards/i11500/meta Text 28 180.3 start "11500" widths=33.6 font=12/500 "Geist ED" fill=text2
+cards/i11489/box Rect 16 200 350 76 r3 fill=surface stroke=border strokeWidth=1
+cards/i11489 Text 28 223 start "SchemaAST: allow annotating\na live AST node directly" widths=195 151.9 font=14/400 leading=20 "Geist ED" fill=text
+cards/i11489/meta Text 28 264.3 start "11489" widths=32.1 font=12/500 "Geist ED" fill=text2
+cards/i11488/box Rect 16 284 350 76 r3 fill=surface stroke=border strokeWidth=1
+cards/i11488 Text 28 307 start "SchemaAST: expose annotation\nlayers on a live AST node" widths=207.6 161.7 font=14/400 leading=20 "Geist ED" fill=text
+cards/i11488/meta Text 28 348.3 start "11488" widths=32.3 font=12/500 "Geist ED" fill=text2
+cards/i11484/box Rect 16 368 350 96 r3 fill=surface stroke=border strokeWidth=1
+cards/i11484 Text 28 391 start "`effect/ui`: a modal `Dialog` that first\nrenders open inside `Component.lazy`\nleaves the page inert, the dialog included" widths=236.2 243.7 266.2 font=14/400 leading=20 "Geist ED" fill=text
+cards/i11484/meta Text 28 452.3 start "11484" widths=32.3 font=12/500 "Geist ED" fill=text2
+cards/i11481/box Rect 16 472 350 96 r3 fill=surface stroke=border strokeWidth=1
+cards/i11481 Text 28 495 start "RpcSerialization.jsonRpc: an option\nto put only spec JSON-RPC 2.0 on\nthe wire, for peers that aren't Effect" widths=229.8 224.1 233.1 font=14/400 leading=20 "Geist ED" fill=text
+cards/i11481/meta Text 28 556.3 start "11481" widths=29.7 font=12/500 "Geist ED" fill=text2
+cards/i11480/box Rect 16 576 350 96 r3 fill=surface stroke=border strokeWidth=1
+cards/i11480 Text 28 599 start "RpcSerialization.jsonRpc: a defect is\nencoded with `id: -32603`, the error\ncode, instead of the request id or `null`" widths=237.1 230.4 248.2 font=14/400 leading=20 "Geist ED" fill=text
+cards/i11480/meta Text 28 660.3 start "11480" widths=32.9 font=12/500 "Geist ED" fill=text2
+cards/i11477/box Rect 16 680 350 96 r3 fill=surface stroke=border strokeWidth=1
+cards/i11477 Text 28 703 start "`SqlClient.withTransaction`: `BEGIN`, `COMMIT`\nand `ROLLBACK` run outside `restore`, so neither\ninterruption nor `Effect.timeout` reaches them" widths=300.4 314.1 298.8 font=14/400 leading=20 "Geist ED" fill=text
+cards/i11477/meta Text 28 764.3 start "11477" widths=30 font=12/500 "Geist ED" fill=text2
+cards/i11475/box Rect 16 784 350 96 r3 fill=surface stroke=border strokeWidth=1
+cards/i11475 Text 28 807 start "cluster, persistence: EntityReaper and\nSQL PersistedQueue refreshLocks\nwake on every period while idle" widths=248.4 224.9 204.2 font=14/400 leading=20 "Geist ED" fill=text
+cards/i11475/meta Text 28 868.3 start "11475" widths=31.4 font=12/500 "Geist ED" fill=text2
+cards/i11474/box Rect 16 888 350 76 r3 fill=surface stroke=border strokeWidth=1
+cards/i11474 Text 28 911 start "`effect/ui` kit: ArrowRight doesn't move\nfocus into a submenu opened by hover" widths=257.8 251.5 font=14/400 leading=20 "Geist ED" fill=text
+cards/i11474/meta Text 28 952.3 start "11474" widths=31.2 font=12/500 "Geist ED" fill=text2
+cards/i11469/box Rect 16 972 350 96 r3 fill=surface stroke=border strokeWidth=1
+cards/i11469 Text 28 995 start "DateTime.zoneFromString accepts\nout-of-range and unanchored UTC\noffsets (+25:00, +05:60, +foo+03:00)" widths=225.3 223.4 244.1 font=14/400 leading=20 "Geist ED" fill=text
+cards/i11469/meta Text 28 1056.3 start "11469" widths=31.8 font=12/500 "Geist ED" fill=text2
+cards/i11465/box Rect 16 1076 350 76 r3 fill=surface stroke=border strokeWidth=1
+cards/i11465 Text 28 1099 start "effect/ui/kit Collapsible: a close snaps its height\nwhen fiber work is queued on the HtmlScheduler" widths=317.6 317.7 font=14/400 leading=20 "Geist ED" fill=text
+cards/i11465/meta Text 28 1140.3 start "11465" widths=32.2 font=12/500 "Geist ED" fill=text2
+cards/i11464/box Rect 16 1160 350 76 r3 fill=surface stroke=border strokeWidth=1
+cards/i11464 Text 28 1183 start "`effect/ui`: add a controlled\nVercel UI SDK example" widths=178.1 149.3 font=14/400 leading=20 "Geist ED" fill=text
+cards/i11464/meta Text 28 1224.3 start "11464" widths=32.1 font=12/500 "Geist ED" fill=text2
+cards/i11460/box Rect 16 1244 350 76 r3 fill=surface stroke=border strokeWidth=1
+cards/i11460 Text 28 1267 start "McpTest.callTool dies with SchemaError when\na tool pauses for input on MCP 2026-07-28" widths=299.7 284 font=14/400 leading=20 "Geist ED" fill=text
+cards/i11460/meta Text 28 1308.3 start "11460" widths=32.6 font=12/500 "Geist ED" fill=text2
+cards/i11459/box Rect 16 1328 350 76 r3 fill=surface stroke=border strokeWidth=1
+cards/i11459 Text 28 1351 start "effect/ui Markdown: HTML comments render as\ntext, and headings get no ids for `#anchor` links" widths=314.1 306.3 font=14/400 leading=20 "Geist ED" fill=text
+cards/i11459/meta Text 28 1392.3 start "11459" widths=32.3 font=12/500 "Geist ED" fill=text2
+cards/i11458/box Rect 16 1412 350 96 r3 fill=surface stroke=border strokeWidth=1
+cards/i11458 Text 28 1435 start "effect/ui Markdown: frontmatter\nrejects lists and comments, and a\nlenient parse then drops every field" widths=215.4 217.6 230.4 font=14/400 leading=20 "Geist ED" fill=text
+cards/i11458/meta Text 28 1496.3 start "11458" widths=32.5 font=12/500 "Geist ED" fill=text2
+cards/i11457/box Rect 16 1516 350 76 r3 fill=surface stroke=border strokeWidth=1
+cards/i11457 Text 28 1539 start "effect/ui Markdown: frontmatter returns the raw\nstrings instead of the schema's decoded value" widths=319.2 301.4 font=14/400 leading=20 "Geist ED" fill=text
+cards/i11457/meta Text 28 1580.3 start "11457" widths=31.4 font=12/500 "Geist ED" fill=text2
+cards/i11456/box Rect 16 1600 350 96 r3 fill=surface stroke=border strokeWidth=1
+cards/i11456 Text 28 1623 start "effect/ui Markdown: source positions\non parsed blocks, and a hook for each\ntop-level block in `view`" widths=245.8 246.1 153.6 font=14/400 leading=20 "Geist ED" fill=text
+cards/i11456/meta Text 28 1684.3 start "11456" widths=32.2 font=12/500 "Geist ED" fill=text2
+cards/i11455/box Rect 16 1704 350 96 r3 fill=surface stroke=border strokeWidth=1
+cards/i11455 Text 28 1727 start "effect/ui Markdown: `viewBlocks` drops\nan island it cannot render, so its nodes\nno longer line up with `document.blocks`" widths=261.2 249.7 261.9 font=14/400 leading=20 "Geist ED" fill=text
+cards/i11455/meta Text 28 1788.3 start "11455" widths=32.7 font=12/500 "Geist ED" fill=text2
+cards/i11447/box Rect 16 1808 350 76 r3 fill=surface stroke=border strokeWidth=1
+cards/i11447 Text 28 1831 start "effect/cli: generated shell\ncompletions omit built-in global flags" widths=170.2 242.3 font=14/400 leading=20 "Geist ED" fill=text
+cards/i11447/meta Text 28 1872.3 start "11447" widths=31.2 font=12/500 "Geist ED" fill=text2
+cards/i11442/box Rect 16 1892 350 96 r3 fill=surface stroke=border strokeWidth=1
+cards/i11442 Text 28 1915 start "effect/ui Route: one malformed percent-\nescape in any search pair, even an\nundeclared key, makes the whole URL a 404" widths=266.6 221.3 289.4 font=14/400 leading=20 "Geist ED" fill=text
+cards/i11442/meta Text 28 1976.3 start "11442" widths=32.4 font=12/500 "Geist ED" fill=text2
+cards/i11441/box Rect 16 1996 350 96 r3 fill=surface stroke=border strokeWidth=1
+cards/i11441 Text 28 2019 start "effect/ui Ssr: `ssr` succeeds when the\nroot crashes in the server render, or when\nan instance's Model can't be shipped" widths=247.1 271.2 238.3 font=14/400 leading=20 "Geist ED" fill=text
+cards/i11441/meta Text 28 2080.3 start "11441" widths=29.7 font=12/500 "Geist ED" fill=text2
+columns/bug Text 28 2135 start "Bug" widths=26.8 font=14/600 "Geist ED" fill=text
+cards/i11472/box Rect 16 2148 350 96 r3 fill=surface stroke=border strokeWidth=1
+cards/i11472 Text 28 2171 start "platform-cloudflare: a non-persisted entity\nstream waits forever for an\nacknowledgement from a caller that is gone" widths=279.8 177.4 286.8 font=14/400 leading=20 "Geist ED" fill=text
+cards/i11472/meta Text 28 2232.3 start "11472" widths=31.2 font=12/500 "Geist ED" fill=text2
+columns/enhancement Text 28 2287 start "Enhancement" widths=93.5 font=14/600 "Geist ED" fill=text
+cards/i11471/box Rect 16 2300 350 76 r3 fill=surface stroke=border strokeWidth=1
+cards/i11471 Text 28 2323 start "platform-cloudflare: WebSocket\nsupport for entity Durable Objects" widths=211.5 222.9 font=14/400 leading=20 "Geist ED" fill=text
+cards/i11471/meta Text 28 2364.3 start "11471" widths=28.5 font=12/500 "Geist ED" fill=text2
+cards/i11466/box Rect 16 2384 350 116 r3 fill=surface stroke=border strokeWidth=1
+cards/i11466 Text 28 2407 start "The ability to reject when 'excess\nproperties' are present in an input object is\nonly present while decoding an input using\na schema not while defining the schema" widths=216.3 277.8 277.8 261.4 font=14/400 leading=20 "Geist ED" fill=text
+cards/i11466/meta Text 28 2488.3 start "11466" widths=31.8 font=12/500 "Geist ED" fill=text2
+columns/proposal Text 28 2543 start "Needs proposal" widths=106.8 font=14/600 "Geist ED" fill=text

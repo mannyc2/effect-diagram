@@ -9,12 +9,15 @@
  * its kind's colour; its notes and specifications are cards under it. An arrow runs into each frame from the frames
  * it names, or from the last frame before it in another lane unless it resets; a source not before it draws none,
  * reported `omitted`, as is a data block no frame shows and a note on no frame.
+ * The look's rules paint each part's shape, lines and words (the kit's `styled`); what one sets that no mark takes,
+ * a text field, shape, line end or icon, comes back `unhonored`.
  *
  * Forms, widest first; each fills only what the author left unset:
  * - `wide` (`direction: LR`): time across and lanes down, named at the left, the notes in a row under them; an arrow
  *   runs along the lane it leaves and turns into the card it feeds, or the other way where a card stands in that lane.
- * - `narrow` (`direction: TB`): time down, a card per row stepped in by its lane; neighbours are joined straight, and
- *   other arrows run on rails at the left.
+ * - `narrow` (`direction: TB`): time down, a card per row stepped in by its lane (the steps a third of the room at
+ *   most, none when that leaves them under a grid step), the lanes named over the cards; neighbours are joined
+ *   straight, and other arrows run on rails at the left.
  *
  * @since 1.0.0
  */
@@ -116,7 +119,7 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, context) => {
   const margin = room !== undefined && room < 600 ? m.space.margin.narrow : m.space.margin.wide
   const [grid, marks, behind] = [m.space.grid, new Array<Scene.Mark>(), new Array<Scene.Mark>()]
   const problems: Array<Problem.Problem> = []
-  const [px, py, gap, step] = [3 * grid, 2 * grid, { x: 4 * grid, y: 6 * grid }, 3 * grid]
+  const [px, py, gap] = [3 * grid, 2 * grid, { x: 4 * grid, y: 6 * grid }]
   const fonts = fontsOf(m)
   const [em, frames, data, measure] = [fonts.name.size, model.frames, model.data ?? [], K.measurer(context.measure)]
   const [title, top] = K.heading(measure, m, model.title, [margin, room], marks)
@@ -125,7 +128,11 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, context) => {
   const far = arrows.filter(([a, b]) => b - a > 1)
   const rail = rails(far)
   const left = stacked && rail.count > 0 ? (rail.count + 1) * 2 * grid : 0
-  const fits = room === undefined ? 16 * em : room - 2 * (margin + px + grid) - left - (lanes.length - 1) * step
+  const rest = room === undefined ? Infinity : room - 2 * (margin + px + grid) - left
+  // Narrow, a lane steps its cards in three grid steps, the steps a third of the room at most, none if under a grid step.
+  const most = Math.min(3 * grid, rest / 3 / Math.max(1, lanes.length - 1))
+  const step = most < grid ? 0 : most
+  const fits = room === undefined ? 16 * em : rest - (lanes.length - 1) * step
   const W = Math.max(6 * em, Math.min(2 * m.label.wrap * em, fits))
   // Wide: each card as wide as its words, from 6 to 12 em; narrow: all the room's.
   const shown = frames.map((f) => {
@@ -150,15 +157,14 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, context) => {
   })
   const under = (i: number) => notes.reduce((a, n) => (n.at === i ? a + n.words.box.height + 2 * py + grid : a), 0)
   const items: Array<Track.Item> = []
-  const labels = lanes.map((l) => measure(l.name, fonts.lane))
+  const labels = lanes.map((l) => measure(l.name, fonts.lane, stacked ? W : undefined))
   const [lw, heads] = [
     Math.max(0, ...labels.map((l) => l.box.width)) + 2 * px,
     labels.reduce((a, l) => a + l.box.height, 0)
   ]
   const after = (on: string) => ({ on, side: "after" as const })
-  // Wide: each lane named at its left; narrow: the names over the cards, stepped in as the cards are.
-  const wl = lw + (lanes.length - 1) * step
-  if (stacked && heads > 0) items.push({ id: "lanes", x: after("list"), y: after("lanes"), width: wl, height: heads })
+  // Wide: each lane named at its left; narrow: the names over the cards, as wide, stepped in as the cards are.
+  if (stacked && heads > 0) items.push({ id: "lanes", x: after("list"), y: after("lanes"), width: lw, height: heads })
   for (const [k, l] of stacked ? [] : labels.entries()) {
     items.push({
       id: `lanes/${k}`,
@@ -179,7 +185,8 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, context) => {
     const i = frames.findIndex((f) => f.id === id)
     return i >= 0 ? [lineOf(i)] : /^frames\//.test(id) ? [id] : []
   }
-  const names = K.namer("eventmodeling", ids, frames.map((f, i) => ["frames", keys[i] ?? "", f, lineOf(i)] as const))
+  const framed = frames.map((f, i) => ["frames", keys[i] ?? "", f, lineOf(i)] as const)
+  const names = K.namer("eventmodeling", ids, framed)
   const tracks: Track.Tracks = stacked
     ? { x: ["list"], y: ["lanes", ...frames.map((_, i) => lineOf(i))], gap: { x: 0, y: gap.y } }
     : { x: ["lanes", ...frames.map((_, i) => lineOf(i))], y: [...lanes.map((_, k) => `lanes/${k}`), "notes"], gap }
@@ -270,13 +277,18 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, context) => {
     if (n.at < 0) problems.push(K.problem("omitted", "warning", `/${n.part}`, `${n.part} is on ${n.frame}, no frame`))
   }
   const full = Math.max(width + 2 * grid, title?.box.width ?? 0) + 2 * margin
+  const look = K.styled(context.look, "eventmodeling", () => [
+    ...framed,
+    ...(model.notes ?? []).map((n, i) => ["notes", `#${i}`, n, `notes/#${i}`] as const),
+    ...(model.specifications ?? []).map((n, i) => ["specifications", `#${i}`, n, `specifications/#${i}`] as const)
+  ], model.look?.rules)
   return Run.done(
-    K.scene("eventmodeling", [full, top + height + 2 * grid + margin], [...behind, ...marks], {
+    K.scene("eventmodeling", [full, top + height + 2 * grid + margin], look.paint([...behind, ...marks]), {
       title: model.title,
       description: model.description ?? describe(model),
       given: room,
       engine: "tracks",
-      problems: [...solve.problems, ...problems]
+      problems: [...solve.problems, ...problems, ...look.problems]
     })
   )
 }

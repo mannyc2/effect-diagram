@@ -3433,3 +3433,215 @@ Choices where the declarations are silent, by the brief's item.
   runs, so a misspelt token at any depth (`light.acent`) fails as a field of the wrong type does, in one line naming
   the file (`--look` when the JSON is inline) and the Schema's message. Any JSON flag given as a file is named by its
   file when it can't be read or parsed (the flag's name before).
+
+## Fixes (lane fixes-c)
+
+Six bugs the example lanes found in the order family (ex-order-trees' findings), fixed in step 8c's code, each with a
+test that failed before the fix.
+
+- gantt, an `after` or `until` naming no task (98c5deb8). The reader reads it: each such id is `dangling-ref`, a
+  warning, at `/tasks/<key>/after/<n>` with its line's span, and the read drops it as salvage would, so the rest
+  draws. The fix adds the list back with that id pointed at the nearest other task within `Keys.inReach` (a third of
+  the name's length); past it there is none, since the read has already unset it, as Check's removal would.
+  check-gantt-missing-dependency's code, story and test say so: v24curent is five edits from v24c, so its problem
+  offers no fix (the merge with lane fixes, whose version of the example stopped the read and offered the removal).
+- gantt, `displayMode: compact` (66de1b1a). A task joins the first row where its bar meets no bar and every label of
+  the row still has a place right, left or inside its bar, placed as the drawing places them (all bars, then each
+  label in turn); else it takes a row of its own, and an unscheduled task's row shares nothing. A label the drawing
+  still cannot place clear (a Nudge or Size rule moved a bar after the packing) is said `overlap` at
+  `/tasks/<key>/label`. gantt-python-versions' snapshots changed: at 1440 py36's bugfix label had lain over its
+  security bar, unsaid, and that row is now two (884 to 920 px tall); at 390 the wide form now fits and is drawn,
+  1,032 px tall where the narrow one was 1,556. The overlap lint sees text over text or over a line, not over a
+  filled rect, which is why this was silent; the lint is left as it is.
+- gitGraph, the rail's labels (861661bc). A label wraps to what the room leaves right of the lanes (a dot and a gap
+  each) and of its row's chips, six em at least. The text track's x is reckoned before the solve, so rules that widen
+  the lanes can still push a label out; that scrolls and is said.
+- gitGraph, `checkout <mainBranchName>` (c778d732). Mermaid reads its config first and throws on any checkout of a
+  branch not made, renamed main or not. The internal grammar read takes the state it starts from and `Mermaid.read`
+  gives it `mermaid/front`, the front matter with the init directives merged in; gitGraph reads `mainBranchName` from
+  it. A grammar of one's own read through `Mermaid.make` sees that state key, so `Grammar.read`'s doc declares it
+  (the lead's call; FRICTION.md); its signature is unchanged. Every checkout of a name no branch has, the main
+  branch's aside, is now `gitGraph/refused` at its line, a commit made after it or not (before, such a name was
+  taken for the renamed main, silently); `checkout main` under a renamed main is refused too, and its commits go on
+  `main-2`, which is no branch (`dangling-ref`). The writer's read-back check still reads the body without its front
+  matter: it keeps only errors, and refused is a warning.
+- eventmodeling, the narrow form (c2ec8a6a). The lane names' block counted the steps in once in its own width and
+  again in the drawing's; now once. The names wrap to the cards' width. The steps take three grid steps each, a
+  third of the room at most in all, and none when that leaves them under a grid step apart: 40 lanes at 390 have no
+  indent, and the names list still says which lane is which.
+- Look rules in the order family (49ea8941). The kit's `styled` paints the marks a type drew: each mark of a part
+  gets `Look.styler`'s style for the mark's own role (so `when.role` picks bars by `series`, cards by `node`, words
+  by `label`). The part's shape takes fill, stroke, strokeWidth, dash and opacity; its lines take all but fill; an
+  arrowhead takes the stroke as its fill; its words take `color`; `hidden` leaves out every mark of the part. A type
+  names its shapes by what follows the part's name: `box`, `bar`, `dot` or `lane`, and for sequence the head itself,
+  its figure's `face`, its drum's `lid`, its stack's `back`, and the same on its feet. What a rule that picks a part
+  sets and no mark takes comes back `unhonored`, a warning: size, weight and font (the order types measure words
+  before the rules apply), shape, head, tail and icon. It is at `/look/rules/<i>/set/<field>` with a fix that
+  removes it when the model's look holds the rule, and at "" when the draw's options gave it. A rule that picks no
+  part of the type says nothing, since looks are shared across types. Kanban's cards and eventmodeling's notes and
+  specifications became parts a rule can pick; the layout rules still name columns and frames only. Applying the
+  text fields would mean measuring each type's words with the rule's font first, a follow-up per type.
+- Bytes (6f0def39, f31f700a). Painting by rules cost every order type's draw entry about 1.3 KB gzip, about 40% of it
+  `merge`: `Look.styler` took its rules from `forType`, which merges the whole look. `Looks.rulesOf` gives the
+  rules one type sees (`forType`'s, in its order) with nothing else merged, and the styler and the kit read them
+  through it: about 530 B off each order entry and off every other entry whose drawing paints by rules (the graph
+  kit's, the charts', treemap's). What is left, about 0.77 KB an entry and page (the kit's `styled` 1,286 B minified,
+  the styler 467), rose through FRICTION.md; pages hold `merge` for the pipeline anyway. Fix 4's read state cost every
+  /mermaid entry 27 B minified, which put agentflow's and requirement's over by 32 and 5 B; the read now takes its
+  state as given (20 B), and both are back under their rows.
+- tsc caught three types the fixes left loose (06a5d005): two fallback spans as tuples, the reader's span always
+  given, and the new tests' models.
+- git-gitflow's comment says the post's messages make the narrow form scroll; they no longer do (the example
+  lanes' call whether to put them back).
+- Upstream issues: none found.
+
+## Step 13: examples (ex-features-2)
+
+Lane ex-features-2 built the second pass of catalog §B's feature rows: 25 examples (perf and cli rows first, then
+catalog order). Choices the guide and the catalog leave open:
+
+- **A board of a page's own** (`island` with `drag`): apps/docs/src/islands/Board.ts takes an optional `drag`
+  (`Drag.Override`) and an `Own` (props in, props and drag out), and build.ts's `boardIslands` (Guess) renders and
+  hydrates the board through the island's module in the board's place, its entry `board-<island>` in the boards
+  group. drag-quadrant-guess is the one: the quadrant offers no drag for a point, so the page writes a `Drag.vary`
+  over the point's x and y and `Drag.onDrop` turns the drop into the reveal. Example.ts and README.md say so.
+- **The `drag` feature makes the page a live board** in the drawing's place (about 166 KB), so an example that
+  measures drags without being one (perf-drag-step, an xychart of bench/measure.ts's figures) does not list it.
+- **Byte rows: this lane's alone.** `bun run bytes --docs-rows` writes first rows for this lane's 25 new pages and
+  lowers other lanes' rows by a few hundred bytes (architecture-effect-platform, c4-library-context, c4-kubernetes,
+  effect-layers-fonts, ishikawa-gitlab-2017, effect-stream-earthquakes, /t/c4); those are put back by their text, and
+  bench/budgets.json is edited as text throughout (its mixed indentation does not survive `JSON.stringify`). The
+  gallery's row rises through FRICTION.md: the head cap trims only the deferred state. testing-property-models'
+  first row is written again by `--docs-rows` after its drawing changed from an empty model to one with nodes (the
+  row was never on rewrite).
+- **The search after the head cap:** search.ts's `hay` reads title, types, features, story and cite, never `head`,
+  so capping the head at 300 characters leaves every query's results as they were (search.test.ts unchanged).
+- **The docs app imports no AI module**, so format-markdown-readme reads `Agent.skill(types).files` (the skill's
+  pages as plain strings) instead of effect/ai/Skill's `toFiles`.
+- **Code that writes files** (effect-render-repo's PNGs) writes, in its check, into a folder of the test's own from
+  `mkdtempSync` and removes that exact path in `finally`.
+- **Stories that follow the library rather than the catalog's words:** check-overlapping-words ("found, located,
+  fixed by wrapping"): the sequence never draws colliding words at 390 px; its narrow form wraps the ClientHello and
+  reports `wrapped` at the step's path, so the example shows that report and, pinned to the form as written, the
+  scroll. motion-streaming-model replays a prefix per chunk (`replay`), since `Diagram.prefixes` over a stream
+  cancels a drawing a newer prefix overtakes and shows only the last.
+- **A format of one's own is the library's codec** (format-own-arrows): `Mermaid.make(type, grammar)` pairs a
+  `Grammar` with a type; the grammar's keyword is its name, `Mermaid.read` detects it by the text's first word
+  beside Mermaid's readers, and the codec reads and writes. A table of file extensions is the page's own: the
+  library reads text, never a file's name.
+- **Sources replaced:** perf-drag-step reads bench/measure.ts (bench/drag.ts is gone); perf-layout-budgets the
+  fixture graphs; look-one-theme-all-types each type's guide example (the cli facet dropped); drag-flowchart-reconnect
+  has a page veto; motion-video-frames draws git-library-merges (git-history-replay is planned); format-markdown-readme
+  reads the Agent Skill's pages (README.md has no diagrams and docs/GUIDE.md is gone); mcp-choices and
+  testing-drag-states use kanban-effect-issues (kanban-repo-issues has no example); effect-render-repo renders the
+  Mermaid corpus (docs/*.md is gone); effect-devtools-spans draws a sequence (pkce) for "any";
+  testing-property-models and testing-every-example draw a flowchart for "all" (property models sample all 33 types).
+- **Planned, with what each lacks** (catalog.json `needs`): drag-xychart-draw-guess, drag-gantt-reschedule,
+  drag-dragology-set, morph-across-types, format-svg-reader, check-every-problem-code, custom-flowchart-kinds,
+  a11y-elements-outline, cli-sheet-types, the look rows (look-critical-path-rule, look-contrast-report, look-paints,
+  look-forced-colors), and item 4's rows (room-slide-frame, png-social-cards, layout-near-edits, motion-steps-readme,
+  png-copy-board, genui-blanks). motion-streaming-model's `needs` is gone: it is built.
+- **Left for turns, buildable:** format-lazy-grammars, genui-ghost-diagram (Agent.guide ranks types by a need's
+  words; the docs keep no record of real questions to type), genui-page-edit, effect-board-component,
+  custom-periodic-table (PubChem's table as data).
+- **Upstream issues:** none.
+
+## Near: previous drawings (lane near)
+
+`DrawOptions.previous` and `Layout.Graph.previous` are honoured: the graph kit builds `Graph.previous` from the last
+scene, the layered and stress engines start from it, a board's edit draws from the scene before it, and the
+`nearStill` law holds every type to "a drawing given its own scene is drawn the same". Choices where the declarations
+are silent:
+
+- Which attempt gets the last scene (`Fit.run`): the one that drew it, the attempt with the scene's form and the same
+  settings changes (the form's wants, the tight push, the turn) and no further `/layout/` change, so the plain attempt
+  never starts from a tight scene. Every other attempt, and so a re-form, draws fresh. `Fit.Options.previous` carries
+  the scene, and `draw` and `context` take it as a last argument; the pipeline puts it in that attempt's
+  `Context.previous` and nowhere else.
+- The kit's `Graph.previous` (internal/graph.ts `recalled`): each node's named point and each group's box centre in
+  the last scene, less the margin and the title's height, which is the engine's coordinates when the frame did not
+  shift. A part nudged now is left out (its place is the nudge's, not the engine's); a frame shift is not undone,
+  since both engines read the old places up to one shift. A scene of another type is not checked: its parts' keys
+  simply miss. `Graph.form` stays unset (Fit's match already picks the attempt).
+- What ignores it: every engine but layered and stress (rail, manual, grid, tree, radial and the rest), so a flowchart
+  on the rail at 390 px draws the same either way (layout-near-edits: median 0.0 px, largest 132.0, both ways).
+  Swimlane's `laned` hands its inner engine no `previous`: the lanes move parts after the engine, so the last scene's
+  places are the lanes' and the guard below never holds (nearStill failed on it by 3e-14 px). A follow-up could
+  translate the scene's places back through the lanes. None of these says so with a problem: `previous` is where to
+  start, not a rule, so a drawing that starts fresh drops nothing the model or the settings asked for.
+- The layered engine (engines/layered.ts), fresh first, so a drawing given its own scene is the fresh drawing to the
+  bit (nearStill): the fresh sweeps' order is kept when, in every layer, it keeps the old nodes in the last scene's
+  order; else the sweeps start again from the last scene's order (a new node at the mean of its known neighbours,
+  twice; a dummy between its line's ends by rank; the rest just after the node before them in the fresh order) and
+  keep a sweep only when it crosses less. After the fresh passes, a placement that holds every old node at its old
+  place plus one shift (within 1e-6 px, after the aligns) is kept as it is; else each node is pulled toward its old
+  place plus the mean shift of the free old nodes, at `NEAR` = 256 (a neighbour pulls 1 to 8), for 8 passes more,
+  below pins (1e9) and the aligns, which still run after. Ranks stay the graph's: a step added above a node moves it
+  down a rank, which is every large move in layout-near-edits (108 to 112 px at 1440). The shift comes from free nodes
+  only: with a pinned node in it, the free nodes were pushed past the left edge and the composer moved the pin.
+- The stress engine (engines/stress.ts): seeds from the last scene (a pinned axis keeps its pin), a new node at the
+  mean of its placed neighbours (twice), else in a column beside the drawing. When every part was in the last scene it
+  runs fresh first and keeps that when it holds the old places up to a shift per axis, else seeds and runs again: an
+  edit that only relabels costs both runs (layout-near-edits' fifth edit, 87 + 12 rounds against 87 fresh).
+- The composer gives each level's graph the whole `previous`, in the drawing's coordinates: the guard and the pull
+  read places up to a shift, so a level's own origin does not matter.
+- A board (internal/board.ts): an edit draws from the scene before it; a re-form (a resize, or the sizes of the
+  page's cards) draws fresh, as a fresh board at that width does (Feature 9).
+- The docs: an `also` drawing may be drawn `near`, from the last scene at its width (apps/docs/src/draw.ts
+  `drawAlso`); layout-near-edits, planned in step 13 for want of this (above, "`DrawOptions.previous` changes
+  nothing"), is drawn.
+- Upstream issues: none.
+- Measured (layout-near-edits, `apps/docs/examples/code/layout-near-edits.ts`, which test/code.test.ts holds to the
+  story): the nodes each of the five edits leaves alone (11 to 14 an edit, 64 moves) move on screen at 1440 px a
+  median 0.8 px and at most 112.3 px drawn near the drawing before, against 31.5 px and 127.4 px drawn fresh; at 390
+  px 0.0 and 132.0 both ways (the rail).
+- Stress rounds, by a scratch script, as no gate counts them (a round costs n² units, so a run's rounds are its units
+  over n²; the plain engine on the graph each near draw of the five edits gave it, the flowchart on the stress engine
+  at 1440 px): 121 -> 52, 112 -> 18, 102 -> 51 and 87 -> 56 for the four edits that add a part, 87 -> 99 for the
+  relabel (both runs, above); Near.test's ring of six and a seventh node 37 -> 23; the ring given its own placement 34
+  either way.
+- Timing, the ab rows: against today's main over the 14 types the graph kit draws (`bun bench/ab.ts --only
+  layout,firstDraw,typeDraw,drag,firstBoard --types agentflow,architecture,block,c4,class,er,flowchart,ishikawa,
+  mindmap,requirement,state,swimlane,treeView,usecase --rounds 5 --report-only`, load 9-25 on the shared Mac's 10
+  cores), every pair holds but three: architecture's warm draw, 1.871 (accepted 1.7), and the first calls of c4,
+  1.074, and swimlane, 1.016 (ab.max 1). The layered layout at 8 to 200 nodes is 0.24 to 0.65 of today's, the drag's
+  line step 1.821 (accepted 2.35) and its frame 5.69 (150). None of the three is the lane's. Architecture draws on the
+  grid engine and c4 on manual, which never read `previous`; in a fresh draw the lane adds only Fit's match and the
+  kit's empty recall. Rewrite e9d0c7a4 alone fails architecture's rows: today against its extract (`--b <extract>
+  --only typeDraw --types architecture,c4,swimlane --rounds 9`, load 38-61) gives architecture's warm 1.941, first
+  call 1.558 (accepted 1.3) and early calls 1.436 (accepted 1.4), and c4's warm 1.040; today against the lane the
+  same way (load 20-30) architecture's warm 2.043 and early calls 1.524 and c4's first call 1.377. Rewrite against
+  the lane, both extracted under the scratch folder with the same links (`--a <rewrite> --a-probe
+  bench/probes/rewrite.ts --b <lane> --only typeDraw`, 15 rounds, load 51-75): first calls 0.519, 0.896 and 1.004,
+  warm 0.950, 1.016 and 1.094, early calls 1.297, 1.330 and 0.937 (architecture, c4, swimlane), noise either way.
+  The same run against the lane's worktree in ~/Documents instead of its extract (load 19-52) read first calls of
+  1.252, 1.231 and 1.239, architecture's and c4's too, which run nothing the lane changed, so the folder more likely
+  than the code. A first call is one sample a process, so its median over 5 to 15 runs at these loads moves by a
+  quarter.
+- Timing, a draw with and without `previous` on the drag kit's chains (bench/probes/drag-algebra.ts
+  `modelOf(undefined, n, "chain")`, drawn at the width its own scene was fitted to): bench/measure.ts's hot `draw`
+  path (12 runs after 3 warm, a fresh copy of the model each, the median of 3 processes) with a scratch probe that
+  offers only it, `NEAR_NODES=<n> NEAR_EDIT=itself|added|moved NEAR_WAY=fresh|near bun bench/measure.ts --worktree .
+  --probe <scratch>/near-probe.ts --config <scratch>/near-probe.json --only hot`, fresh then near, twice, load
+  14-15.5. Fresh against near, and near over fresh in each pair: at 100 nodes the chain itself 2.4-2.5 against
+  2.6-2.8 ms (1.14, 1.02), a step added 41% down 2.5-3.3 against 2.7-3.2 (0.80, 1.29), a line's end moved two nodes
+  on 2.8-3.2 against 3.7-4.5 (1.39, 1.30); at 500 nodes 8.9-9.7 against 10.4 (1.07, 1.17), 8.1-8.8 against 9.4-9.6
+  (1.08, 1.18), and 9.6 against 17.6-18.2 (1.89, 1.84). Drawn near, an edit of nothing or a step added costs about
+  what a fresh drawing costs, a tenth more at 500 nodes (the fresh order and places are checked and kept); a moved
+  line costs a third more at 100 nodes and nearly twice at 500, the restart and the pull, and the overlap check's
+  share below. A first run at load 48-91 read figures up to ten times these, and pairs too scattered to use.
+- For the lead, the drag: bench/behind.ts and the drag core already draw each candidate state with the scene on
+  screen as `previous`, which now takes effect. Interleaved `bun bench/behind.ts <n> chain line`, rewrite e9d0c7a4
+  (extracted) against the lane, three rounds each, load 15-17: at 100 nodes the 8 nearest are ready after 70.8-85.4 ->
+  19.9-23.0 ms (82 -> 18 renders: a render now lands where the screen guessed it), every state after 83.5-104.5 ->
+  109.1-122.6 ms (row 500), a render's p50 0.73-0.81 -> 0.91-1.01 ms, the longest wait 3.5-3.9 -> 3.4-5.4 ms (row
+  16); at 500 nodes the 8 nearest after 1,863-2,020 -> 130-185 ms (410 -> 18 renders), every state after 2,243-2,409
+  -> 2,915-3,513 ms, p50 3.6-3.9 -> 4.7-5.5 ms, and the longest wait 8.4-10.6 -> 14.1-26.9 ms (the target is 16).
+  Where the renders' time goes (`bun --cpu-prof bench/behind.ts 500 chain line`, self time by module): the overlap
+  check, internal/scene.ts, 10.9 s of the lane's 30.1 s against 1.7 of rewrite's 10.7 (`crosses` alone 5.9 s), the
+  kit 4.1 against 1.9, gc 2.7 against 0.4, the layered engine 1.2 against 0.5. Drawn near, the chain keeps its column
+  and a moved line's long run sits beside it, in the cells of the column's labels, and `crosses` walks every segment
+  of a candidate line for each label box: 6.1 ms against 0.8 for one such state drawn fresh at 500 nodes. Skipping a
+  segment whose box misses the label's would cut that without changing a result; internal/scene.ts is outside this
+  lane's modules, so that is the lead's call, as is whether the drag keeps drawing near at this cost (U-near8-open's
+  8 nearest come 10 to 15 times sooner at 500 nodes).

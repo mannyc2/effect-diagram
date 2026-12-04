@@ -4022,3 +4022,287 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   over their sum.
 - Smaller change tried: none at the merge; each share is its side's, with what that side tried in its entries above.
 - Win it back: as each side's entries say.
+
+## 2026-12-04: bytes, the eventmodeling, gitgraph, journey, kanban and timeline entries and pages (about +0.77 KB each): the look's rules through the order kit (lane fixes-c)
+
+- Step and commit: 8c, 49ea8941 (lane fixes-c's fix 6: every order type paints by the look's rules through the kit,
+  and says `unhonored` for what it does not draw) and 6f0def39 (the styler and the kit read the rules without merging
+  the look); gitgraph's rows also hold 861661bc (fix 3, the rail wraps a commit's label), eventmodeling's c2ec8a6a
+  (fix 5, the narrow form fits however many lanes)
+- Measurement: `bun bench/gates/bytes.ts` at 6f0def39 (lane/fixes-c, rewrite 7e35b29e merged); the figures before,
+  each file weighed as bytes.ts weighs it (bench/lib/bytes.ts's `build`, Effect outside, the source condition) on the
+  same tree with 49ea8941's eight package files as they were before it. New rows, the measurement rounded up to 100 B
+  (row, before -> now: new row):
+  - entries, index and /draw: eventmodeling 11,100 and 7,500 (10,770, 7,191 -> 11,560, 7,988): 11,600, 8,000;
+    gitgraph 11,000 and 7,300 (10,542, 6,769 -> 11,300, 7,536): 11,300, 7,600; journey 9,400 and 6,000 (8,780, 5,404
+    -> 9,527, 6,163): 9,600, 6,200; kanban 8,400 and 5,000 (8,270, 4,854 -> 9,043, 5,636): 9,100, 5,700; timeline
+    9,200 and 5,900 (8,921, 5,558 -> 9,665, 6,316): 9,700, 6,400
+  - pages, draw only: eventmodeling 23,800 (23,753 -> 24,518): 24,600; gitgraph 23,300 (23,317 -> 24,053): 24,100;
+    journey 22,100 (21,972 -> 22,710): 22,800; kanban 21,600 (21,524 -> 22,287): 22,300; timeline 22,200 (22,163 ->
+    22,898): 22,900
+  - pages, from Mermaid: eventmodeling 38,000 (37,411 -> 38,217): 38,300; kanban 34,500 (34,043 -> 34,853): 34,900;
+    timeline 35,500 (34,941 -> 35,699): 35,700
+  - Not raised: gantt and sequence (their /draw entries +753 and +850, 14,708 of 34,100 and 18,881 of 38,300, and
+    every other row of theirs in its row); the five types' /mermaid entries and other pages, in their rows at
+    6f0def39; agentflow/mermaid and requirement/mermaid, which fix 4 had put 32 and 5 B over (below).
+- Cause, `./types/kanban/draw` by Bun.build's metafile (minified bytes, before -> now; 10,634 -> 12,515, gzip 4,854 ->
+  5,636): internal/order.ts 1,726 -> 3,012, the kit's `styled`: the look's rules on the marks of the parts a type
+  names, by role (fill, stroke, strokeWidth, dash and opacity on a part's shape, all but fill on its lines, the stroke
+  as an arrowhead's fill, `color` on its words, `hidden` on all of them), and an `unhonored` warning with a fix that
+  removes it for each size, weight, font, shape, head, tail or icon a rule sets on a part; internal/look.ts 0 -> 467,
+  `Look.styler` (its declaration: "Every type's drawing and every kit paints with it") and `rulesOf`; kanban's own
+  draw.ts 4,317 -> 4,476, its parts named for the rules and the paint pass. Each order type ships the same 1,286 B of
+  kit and 467 to 470 B of styler; its own share is 93 (gitgraph) to 399 B (sequence). Fix 3 adds 38 to 52 B to
+  gitgraph's rows (7,498 -> 7,536 on its /draw entry with 861661bc's diff reversed on the same tree; it alone put the
+  draw-only page 17 B over, 23,317 of 23,300), fix 5 15 to 44 B to eventmodeling's.
+- Why agentflow/mermaid and requirement/mermaid rose, neither an order type: c778d732 (fix 4) changed the Mermaid
+  reader every /mermaid entry holds. `Mermaid.read` starts the grammar's read with the front matter, directives in, at
+  `mermaid/front`, so gitGraph knows `mainBranchName` before its lines: 27 B minified, +42 and +38 B gzip on those two
+  entries (49,090 and 48,167 with c778d732's Mermaid.ts and grammar.ts diff reversed), which had 10 and 33 B to
+  spare. 6f0def39 brings it to 20 B (the read takes its state as given rather than copying a seed) and takes `merge`
+  out of the graph kit's styler: 48,580 of 49,100 and 47,645 of 48,200.
+- Smaller changes tried: `Looks.rulesOf` (6f0def39), the rules one type sees without merging the rest of the look:
+  `Look.styler` called `forType`, which merges metrics, palettes and per-type overrides (`merge`, `combine`,
+  `metricsOf`: look.ts 2,263 -> 467 B minified in kanban/draw). Each order type's entries fall about 530 B
+  (kanban/draw 6,169 -> 5,636), the five /mermaid entries back into their rows, and every entry whose drawing paints
+  by rules about as much (treemap/draw 7,261 -> 6,706, pie/draw 10,298 -> 9,751, mindmap/draw 34,531 -> 33,957; their
+  rows left as they are). The pages hold `merge` already, for the pipeline's look, so they fall by nothing. Keeping
+  the rule matching out of a type never given rules: no order type is one. Each model's `look` (`Diagram.fields`)
+  takes rules, so does front matter's `look:`, and `Look.styler`'s declaration has every type's drawing paint with
+  it. A type could report every rule `unhonored` instead (the brief allows it); the tree types and the charts apply
+  theirs.
+- Win it back: none planned. A page that holds several types (the board, the docs gallery) carries the kit's `styled`
+  and the styler once.
+
+## 2026-12-04: bytes, the merge of rewrite e9d0c7a4 into lane/fixes-c: the eventmodeling, gitgraph, journey, kanban and timeline entries and pages, both sides' shares added
+
+- Step and commit: the merge of rewrite e9d0c7a4 (lane fixes merged) into lane/fixes-c at 6db8d97d, both from
+  7e35b29e; the rows in the merge commit
+- Measurement: each row weighed as `bun bench/gates/bytes.ts` weighs it (bench/lib/bytes.ts's `build`, Effect outside,
+  the source condition, each tree's own bench/lib) in each commit's tree from `git archive`, 7e35b29e, e9d0c7a4 and
+  6db8d97d, a page's fixture reading `effect-diagram` from its own tree; the merged tree by `bun bench/gates/bytes.ts`,
+  which gives the same figures. New rows, the merged measurement rounded up to 100 B (row: the base, rewrite's share,
+  this lane's share -> merged: new row; the rows rewrite and this lane had):
+  - entries, index and /draw, which only this lane raised: eventmodeling 10,746 +30 +814 -> 11,593: 11,600 (11,100,
+    11,600), /draw 7,170 +34 +818 -> 8,022: 8,100 (7,500, 8,000); gitgraph 10,498 +45 +802 -> 11,351: 11,400 (11,000,
+    11,300), /draw 6,732 +33 +804 -> 7,575: 7,600 (7,300, 7,600); journey 8,780 +30 +747 -> 9,557: 9,600 (9,400,
+    9,600), /draw 5,404 +31 +759 -> 6,196: 6,200 (6,000, 6,200); kanban 8,270 +40 +773 -> 9,078: 9,100 (8,400,
+    9,100), /draw 4,854 +34 +782 -> 5,673: 5,700 (5,000, 5,700); timeline 8,921 +23 +744 -> 9,696: 9,700 (9,200,
+    9,700), /draw 5,558 +35 +758 -> 6,347: 6,400 (5,900, 6,400)
+  - pages, draw only, which both sides raised: eventmodeling 23,727 +665 +791 -> 25,157: 25,200 (24,500, 24,600);
+    gitgraph 23,265 +683 +788 -> 24,725: 24,800 (24,000, 24,100); journey 21,972 +676 +738 -> 23,354: 23,400 (22,700,
+    22,800); kanban 21,524 +671 +763 -> 22,919: 23,000 (22,300, 22,300); timeline 22,163 +674 +735 -> 23,542: 23,600
+    (22,900, 22,900)
+  - pages, from Mermaid: eventmodeling 37,349 +763 +868 -> 38,971: 39,000 (38,200, 38,300); kanban 34,021 +786 +832
+    -> 35,603: 35,700 (34,900, 34,900); timeline 34,921 +766 +778 -> 36,487: 36,500 (35,700, 35,700); and two that
+    neither side raised, each side under the row alone: gitgraph 38,128 +762 +743 -> 39,627: 39,700 (38,900); journey
+    34,398 +791 +805 -> 35,955: 36,000 (35,300)
+  - Every other row passes on the merged tree as rewrite or this lane left it.
+- Cause: rewrite's share is lane fixes' (its entries above): text made to read on authors' colours (`legible`,
+  `ink`) in the pipeline's finish, which every page holds, and `Keys.counted` in every describe, which the entries
+  hold. This lane's share is the look's rules through the order kit (its entry above). Merged, the shares add; gzip
+  puts the merged figure 39 B under to 22 B over their sum.
+- Smaller change tried: none at the merge; each share is its side's, with what that side tried in its entries above.
+- Win it back: as each side's entries say.
+
+## 2026-12-04: bytes, the docs page /, 28,300 -> 28,900 (lane ex-features-2: the gallery's cards)
+
+- Step and commit: 13, lane/ex-features-2 merged with rewrite e9d0c7a4; the row in the commit after it.
+- Measurement: `bun run docs:build`, then `bun run bytes --docs-rows` on the merged tree (2026-12-04): `/` 28,851 B
+  gzip (index.html, assets/site.css and assets/gallery.js; the deferred chunk is weighed outside it), against the
+  row's 28,300 (28,260 at c84cef8e). Rounded up to 100 B: 28,900. Every other row inside: 404 weighed, `/` the one
+  failing.
+- Cause: the gallery shows a card for every catalog row; a row drawn carries an img of its drawing (lazy, with its
+  size and its alt text, the drawing's summary from `Diagram.describe`) where a planned one carries its needs. This lane
+  draws 25 rows (perf, cli, drag, motion, morph, formats, checks, layout, mcp, testing and effect), and rewrite drew
+  three more since c84cef8e.
+- Smaller change tried: item 4b's cap on a card's `head` at 300 characters (apps/docs/src/build.ts `headOf`). The
+  head goes only to the deferred gallery state (55,021 -> 51,686 B gzip), which `/` loads on the first search, so the
+  first load the row weighs is unchanged; the search reads title, types, features, story and cite, never the head,
+  so it finds the same entries. The brief's "lower the row to the new measurement plus 10%" assumed the cap lowers
+  the page; it would be 31,800, so the row takes the measurement rounded up instead, as these entries do.
+- Win it back: the cards past the first screen could come with the deferred state rather than in index.html; the
+  cards' alt text, each drawing's summary, is lane docs-weight's to shorten (queued), so it stays as it is here.
+
+## 2026-12-04: lines, step 2 Model, 2,220 -> 2,250, step 5 Fit, 470 -> 490, and step 7 Flowchart, 1,640 -> 1,660 (lane near: `DrawOptions.previous`)
+
+- Step and commit: 2, b2c07fbc and 749894b9 (`nearStill`); 5, 768c9c54 (Fit and the pipeline); 7, 2eb0d556 and
+  9d09a3a8 (the kit's `Graph.previous`); the rows in the commit that adds this entry.
+- Measurement: `bun bench/gates/lines.ts` at e890fa12: step 2 +2,241, step 5 +487, step 7 +1,655, each over its row
+  and each rounded up to 10. The lane's share by commit (bench/lib/loc.ts `countText` before and after each): step 2
+  +22 (the law 18, dprint's wrapping of its message 4), step 5 +18 (Fit.ts 12: the match in `Fit.run` 4, the option
+  and the arguments 8; the pipeline's context 6), step 7 +21 (`recalled` and its call); without it 2,219, 469 and
+  1,634, inside the rows. The lane's other steps stay inside theirs: step 4 +3,943 of 4,030 (the engines +179), 8a
+  +3,057 of 3,600 (+1), 10 +2,772 of 3,100 (+5). The package 36,222 of 40,900.
+- Cause: `DrawOptions.previous` and `Layout.Graph.previous` were declared and nothing honoured them (step 13's NOTES:
+  layout-near-edits stayed planned for it). The engines' share fits step 4's row; the law, Fit's hand-off and the
+  kit's centres land on rows with 1, 1 and 6 lines left.
+- Smaller changes tried: the kit's centres inside `prepare`, 13 lines, failed oxlint's 200 lines a function (209);
+  in a function of their own, 21.
+- Win it back: none planned.
+
+## 2026-12-04: bytes ., 123,400 -> 125,100, ./Layout, 30,100 -> 31,300, ./Fit, 2,300 -> 2,400, ./Board, 44,100 -> 44,200, ./Drag, 30,700 -> 30,800, the board page, 90,800 -> 92,200, the flowchart page, draw only, 56,500 -> 57,900, and from Mermaid, 75,000 -> 76,400, the toy page, draw only, 38,800 -> 39,600, and four type pages, 100 B each (lane near: `DrawOptions.previous`)
+
+- Step and commit: 4, a3d0511d, 5e58252b and 7b2ff677 (the engines); 5, 768c9c54 (Fit and the pipeline); 7,
+  2eb0d556 and 9d09a3a8 (the kit); 10, 5543c8dd (the board); the rows in the commit that adds this entry.
+- Measurement: `bun bench/gates/bytes.ts` (2026-12-04) on the lane at e890fa12 and on rewrite e9d0c7a4, the tree the
+  lane merged (extracted with `git archive`, the lane's node_modules linked but for its own workspace package), gzip:
+  `.` 123,366 -> 125,035; ./Layout 30,058 -> 31,212; ./Fit 2,204 -> 2,399; ./Board 44,032 -> 44,126; ./Drag 30,677 ->
+  30,753; the board page 90,754 -> 92,145; the flowchart page, draw only, 56,413 -> 57,832, and from Mermaid 74,916 ->
+  76,307; the toy page, draw only, 38,793 -> 39,555; the eventmodeling page from Mermaid 38,112 -> 38,201 (its row
+  38,200 -> 38,300); the gitgraph page from Mermaid 38,890 -> 38,964 (38,900 -> 39,000); the journey page, draw only,
+  22,648 -> 22,701 (22,700 -> 22,800); the timeline page from Mermaid 35,687 -> 35,776 (35,700 -> 35,800). Each
+  rounded up to 100 B. Every other row inside: each graph type's entries 823 to 1,348 B more and inside their rows
+  (./Diagram 52,584 -> 53,523 of 57,500), every docs page inside its row, and the new page /e/layout-near-edits's row
+  written at its first measurement plus 10% (`bun run bytes --docs-rows`, which lowered eight rows their pages beat).
+- Cause: the layered engine's near passes (the last scene's order, the start again from it, the guard and the pull:
+  109 code lines) are in every graph type's bundle and in `.` and ./Layout, about 850 B gzip; the stress engine's
+  seeds (69 lines) in the bundles that hold stress (flowchart's, architecture's, `.`, ./Layout), about 480 B more;
+  Fit's hand-off and the pipeline's context, 48 to 195 B, on every page that draws.
+- Smaller changes tried: none weighed in the lane. The lead's call at the merge: keeping the near passes off pages
+  that never pass `previous` (the draw-only and from-Mermaid pages) would take a capability the host provides, as
+  the grid engine is offered through `Layout.provide`, and a draw given `previous` without it would honour nothing
+  and say nothing. About 850 B on every graph page, and 480 B more where stress is bundled, buys
+  `DrawOptions.previous` honoured wherever it is passed, as declared.
+- Win it back: the layered restart's neighbour means and stress's seeds are one idea on two shapes (chains and
+  edges); one helper in internal/place.ts would serve both, in the bundles that hold both.
+
+## 2026-12-04: Fit.Options.previous, Fit.run's `draw` and Options.context given the last scene, and testing.nearStill (lane near: `DrawOptions.previous`)
+
+- Step and commit: 5, 768c9c54 (Fit and the pipeline); 2, b2c07fbc and 749894b9 (the law, and `laws` running it);
+  the API report in the commit that adds this entry
+- Why: `DrawOptions.previous` and `Diagram.Context.previous` were declared and nothing filled the context: the
+  pipeline hands the options to `Fit.run`, which builds each attempt's context and draws it, and had no way to say
+  which attempt the last scene belongs to. A scene drawn in the narrow form, or tight, or turned, is no start for the
+  wide plain attempt (its places are another form's), so `Fit.run` gives it only to the attempt with the scene's
+  form and the same settings changes, and no further `/layout/` change (NOTES.md, "Near: previous drawings"). The
+  attempt's `draw` and `context` take it as a last, optional argument, so a caller of `Fit.run` that passes neither
+  is unchanged. `nearStill` is the law the brief asks for, a drawing given its own scene is drawn the same: `laws`
+  runs it after `layoutHonest`, every type passes it, and the five types' tests that check the names `laws` returns
+  list it (671602b7).
+- Declaration diff, Fit.ts, Diagram.ts and testing/index.ts (src/ has it; research/synthesis/api/ to follow):
+
+  ```diff
+   // Fit.ts, Options
+  -  /** The drawing's context for an attempt's settings and room, which a form's `needs` is given. */
+  -  readonly context?: ((settings: Layout.Settings, width: number | undefined) => Diagram.Context) | undefined
+  +  /** The drawing's context for an attempt's settings, room and last scene, which a form's `needs` is given. */
+  +  readonly context?:
+  +    | ((settings: Layout.Settings, width: number | undefined, previous?: Scene.Scene) => Diagram.Context)
+  +    | undefined
+  +  /** The last scene of this diagram: the attempt that drew it (its form, as tight and as turned) starts from it. */
+  +  readonly previous?: Scene.Scene | undefined
+   // Fit.ts, run
+   export const run = <M>(
+  -  draw: (model: M, settings: Layout.Settings, width: number | undefined) => Kernel.Run<Scene.Scene>,
+  +  draw: (
+  +    model: M,
+  +    settings: Layout.Settings,
+  +    width: number | undefined,
+  +    previous?: Scene.Scene
+  +  ) => Kernel.Run<Scene.Scene>,
+     ...
+   // Diagram.ts, Context
+  -  /** The last scene of this diagram, so an edit moves only what it must. */
+  +  /**
+  +   * The last scene of this diagram, so an edit moves only what it must: given only to the attempt that drew it (its
+  +   * form, as tight and as turned), else undefined.
+  +   */
+     readonly previous: Scene.Scene | undefined
+   // Diagram.ts, DrawOptions
+  +  /** The last scene of this diagram: the graph engines start from it, so an edit moves only what it must. */
+     readonly previous?: Scene.Scene | undefined
+   // testing/index.ts
+  +/**
+  + * A drawing given its own scene as `DrawOptions.previous` is drawn the same, at every width: an edit that changes
+  + * nothing moves nothing, and the engines that start from the last scene start from a drawing they would make.
+  + */
+  +export const nearStill: <M, E>(
+  +  diagram: Diagram.Diagram<M, E>,
+  +  options?: LawOptions
+  +) => Effect.Effect<LawResult, never, Text.TextMetrics>
+  ```
+- API report: packages/effect-diagram/etc/effect-diagram.api.md regenerated by `bun run api --local` (+7 -3: the two
+  signatures, `Options.previous`, `nearStill` and its line in `testing`, and `DrawOptions.previous` documented).
+  API.md: regenerated by `python3 -I research/tools/api_md.py research/synthesis plan/API.md` once applied (lead).
+
+## 2026-12-04: bytes, the eventmodeling page, draw only, 25,200 -> 25,300, and from Mermaid, 39,000 -> 39,100, the gitgraph page, from Mermaid, 39,700 -> 39,800, the journey page, draw only, 23,400 -> 23,500, and from Mermaid, 36,000 -> 36,100, and the timeline page, from Mermaid, 36,500 -> 36,600 (lanes fixes-c and near merged)
+
+- Step and commit: the lead's merge of lanes fixes-c (39bf285a), ex-features-2 (be6d014d) and near (134e1345), each
+  merged with rewrite e9d0c7a4 (merge/wave4); the rows in that merge's commit.
+- Measurement: `bun bench/gates/bytes.ts` on the merged tree (2026-12-04), gzip, against each lane's own figure on
+  its merge with e9d0c7a4: the eventmodeling page, draw only, fixes-c 25,157 -> 25,232 merged; from Mermaid, fixes-c
+  38,971 and near 38,201 (38,112 on rewrite) -> 39,060; the gitgraph page, from Mermaid, fixes-c 39,627 and near
+  38,964 (38,890 on rewrite) -> 39,709; the journey page, draw only, fixes-c 23,354 and near 22,701 (22,648 on
+  rewrite) -> 23,407; from Mermaid, fixes-c 35,955 -> 36,013; the timeline page, from Mermaid, fixes-c 36,487 and
+  near 35,776 (35,687 on rewrite) -> 36,548. Each rounded up to 100 B.
+- Cause: each lane's share, as its own entries say: fixes-c's, the look's rules through the order kit; near's, the
+  layered engine's near passes and Fit's hand-off, which every graph page carries. Merged, the shares add.
+- Smaller change tried: none at the merge.
+- Win it back: as each lane's entries say.
+
+## 2026-12-04: bytes, ./types/eventmodeling, ./types/journey/draw, ./types/timeline and the timeline page from Mermaid, 100 B each: the order kit's rules pass returns at once with no rules (lane fixes-c)
+
+- Step and commit: 8c, the commit that holds this entry (the lead's call after the typeDraw A/B on 39bf285a: with no
+  look rule for the type, the rules pass does no work)
+- Measurement: `bun bench/gates/bytes.ts` on lane/fixes-c, 39bf285a with the change, against the merged rows (the merge
+  entry above; row, before -> now: new row): eventmodeling 11,600 (11,593 -> 11,602): 11,700; journey/draw 6,200
+  (6,196 -> 6,204): 6,300; timeline 9,700 (9,696 -> 9,716): 9,800; the timeline page from Mermaid 36,500 (36,487 ->
+  36,509): 36,600. Every other row holds.
+- Cause: the kit's `styled` takes a type's parts as a function it calls only when a rule for the type is left after
+  the state filter, and its `paint` takes the marks and gives the same array back when none is; sequence keeps its
+  scene as drawn. Without rules there is no list of parts, no map of them, no array per mark and no copy of the marks.
+  About 10 to 20 B gzip on each order entry and page; these four had less than that to spare.
+- Smaller changes tried: a frozen no-rules result and a `rulesOf` that copies nothing (40 to 55 B, eleven rows over);
+  building each paint from its defined fields only (no smaller).
+- Win it back: none planned.
+
+## 2026-12-04: Grammar.read's doc declares the read's state key `mermaid/front` (lane fixes-c; a doc comment only)
+
+- Step and commit: 8c, the commit that holds this entry (the lead's call on c778d732, fix 4: custom grammars see the
+  key, so it is declared)
+- Why: since c778d732 `Mermaid.read` starts a grammar's read with the front matter, the init directives' config merged
+  under its `config`, at `Context.state["mermaid/front"]`, so gitGraph knows `mainBranchName` before its lines. A
+  grammar of one's own read through `Mermaid.make` sees that key too, and no declaration said so. `Grammar.read`
+  itself still starts the state empty; its signature is unchanged.
+- Declaration diff, Grammar.ts (src/ has it; research/synthesis/api/Grammar.ts to follow):
+
+  ```diff
+  -/** Reads text; each problem has a span. A `%%{init}%%` line is a comment here: `Mermaid.read` applies it. Plain. */
+  +/**
+  + * Reads text; each problem has a span. A `%%{init}%%` line is a comment here: `Mermaid.read` applies it. The read's
+  + * `Context.state` starts empty here; through `Mermaid.read` it starts with the front matter at the key
+  + * `mermaid/front`, the directives' config merged under its `config`, so a line can depend on it (gitGraph's
+  + * `mainBranchName`). Plain.
+  + */
+   export const read: <M>(
+  ```
+- API report: unchanged. API Extractor's report keeps release tags, not doc text, and `read` had a doc comment
+  before (`// @public` either way); `bun run ready`'s api stage checks it.
+- API.md: regenerated by `python3 -I research/tools/api_md.py research/synthesis plan/API.md` once applied (lead).
+
+## 2026-12-04: bytes, the merge of rewrite d0d457b6 into lane/fixes-c: the order rows the early return touches, re-measured on the merged tree; every row holds
+
+- Step and commit: the merge of rewrite d0d457b6 (merge/wave4: lanes fixes-c at 39bf285a, ex-features-2 and near, and
+  docs-weight part A) into lane/fixes-c at 11215d11 (eeeb797f, the rules pass's early return, and Grammar.read's doc);
+  the rows in the merge commit
+- Measurement: `bun bench/gates/bytes.ts` on the merged tree (2026-12-04): ok, 406 weighed. Each row the early return
+  touches, its figure in the row before -> merged, and the row, none raised:
+  - the timeline page, from Mermaid, which both sides raised 36,500 -> 36,600 (rewrite's merge for near's share and
+    this lane's to 39bf285a, 36,548; this lane's early return, eeeb797f, 36,509): 36,574, 36,600 held
+  - the five other order pages rewrite's merge set: the eventmodeling page, draw only, 25,232 -> 25,248 (25,300), and
+    from Mermaid, 39,060 -> 39,070 (39,100); the gitgraph page, from Mermaid, 39,709 -> 39,733 (39,800); the journey
+    page, draw only, 23,407 -> 23,421 (23,500), and from Mermaid, 36,013 -> 36,044 (36,100)
+  - the order pages neither side raised here, their figures from this lane's merge of e9d0c7a4, near's share added:
+    the gitgraph page, draw only, 24,725 -> 24,785 (24,800); the kanban page, draw only, 22,919 -> 22,994 (23,000),
+    and from Mermaid, 35,603 -> 35,698 (35,700); the timeline page, draw only, 23,542 -> 23,599 (23,600)
+  - entries: eventmodeling/draw 8,022 -> 8,030 (8,100), gitgraph 11,351 -> 11,378 (11,400), /draw 7,575 -> 7,596
+    (7,600), journey 9,557 -> 9,573 (9,600), kanban 9,078 -> 9,085 (9,100), /draw 5,673 -> 5,682 (5,700),
+    timeline/draw 6,347 -> 6,361 (6,400); the three eeeb797f raised, which near does not reach, the same as on the
+    lane: eventmodeling 11,602 (11,700), journey/draw 6,204 (6,300), timeline 9,716 (9,800); gantt's and sequence's
+    rows, far under theirs, left as they are
+- Cause: the shares add: near's on the pages (the layered engine's near passes and Fit's hand-off, which every page
+  holds), this lane's look rules through the kit, and the early return's 10 to 20 B (its entry above).
+- Smaller change tried: none at the merge. Four rows have under 16 B to spare: the timeline page, draw only (1 B), the
+  kanban page, from Mermaid (2 B), and draw only (6 B), and the gitgraph page, draw only (15 B).
+- Win it back: as each side's entries say.

@@ -125,15 +125,25 @@ export const Body = Schema.Struct({
   diagram: Schema.optionalKey(Schema.Any),
   /**
    * More drawings under the first, each with its caption: the same text drawn by another type (a type's network
-   * drawing), another text in the example's format (the model after an edit), in one scheme, or at one width.
+   * drawing), another text in the example's format (the model after an edit), in one scheme, or at one width. One
+   * drawn `near` starts from the last scene at its width (`DrawOptions.previous`): the one drawn near before it,
+   * else the example's own.
    */
   also: Schema.optionalKey(Schema.Array(Schema.Struct({
     caption: Schema.String,
     diagram: Schema.optionalKey(Schema.Any),
     text: Schema.optionalKey(Schema.String),
     scheme: Schema.optionalKey(Schema.Literals(["light", "dark"])),
-    width: Schema.optionalKey(Schema.Finite)
-  })))
+    width: Schema.optionalKey(Schema.Finite),
+    near: Schema.optionalKey(Schema.Boolean)
+  }))),
+  /**
+   * An island under the drawing, by its module's name under `src/islands` (`Timing`): the module renders it from the
+   * example (`render`) and hydrates it (`start`), and it starts on first use, so the sheet's first load carries none
+   * of it. With `drag`, a board of the page's own in the board's place (`Guess`): the module renders and hydrates
+   * the docs' board with the page's drags.
+   */
+  island: Schema.optionalKey(Schema.String)
 })
 export type Body = typeof Body.Type
 

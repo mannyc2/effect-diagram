@@ -169,7 +169,7 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>, grammar: Grammar.Gram
     const front = Object.keys(d.config).length === 0
       ? f.front
       : { ...f.front, config: deep(Keys.isRec(config) ? config : {}, d.config) }
-    const r = Plain.read(grammar)(f.body)
+    const r = Plain.read(grammar)(f.body, { "mermaid/front": front })
     const problems = [...f.problems, ...d.problems, ...r.problems]
     const span = f.span ?? d.span ?? START
     const report: Grammar.Report = (p) => void problems.push(p.span === undefined ? { ...p, span } : p)

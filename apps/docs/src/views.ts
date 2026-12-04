@@ -160,6 +160,8 @@ export interface SheetInput {
   readonly guide: { readonly id: string; readonly title: string }
   /** A live board in place of the drawing (an example with `drag`). */
   readonly board: boolean
+  /** An island under the drawing (an example's `island`), by its name. */
+  readonly island?: string | undefined
 }
 
 const formatName: Readonly<Record<Example["format"], string>> = {
@@ -243,6 +245,7 @@ export const SheetPage = (site: Site, input: SheetInput) => {
           h.figure.attrs({ class: "drawing", id: "drawing" }).children(
             input.board ? island(h, "Board", "board") : drawing(h, input.drawing, e.title)
           ),
+          input.island === undefined ? null : island(h, input.island, input.island.toLowerCase()),
           ...(input.also ?? []).map((a, i) =>
             h.figure.attrs({ class: "drawing", id: `also-${i + 1}` }).children(
               drawing(h, a.drawing, a.caption, a.scheme),

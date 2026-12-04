@@ -202,11 +202,57 @@ describe("EventModeling", () => {
     expect(later.map((p) => [p.code, p.at])).toEqual([["omitted", "/frames/02/sources/0"]])
   })
 
+  it("fits the narrow form at 390 px however many lanes: the steps in a third of the room at most, none past that", () => {
+    const rows = [
+      ["01", "command", "Author.Open"],
+      ["02", "event", "pull_request.opened"],
+      ["03", "processor", "Actions.RunChecks"],
+      ["04", "event", "check_suite.completed"],
+      ["05", "command", "Author.PushToHead"],
+      ["06", "readmodel", "PullRequest.Checks"],
+      ["07", "command", "Reviewer.Review"],
+      ["08", "event", "pull_request_review.submitted"],
+      ["09", "command", "Maintainer.Merge"]
+    ] as const
+    const pr: Model = { frames: rows.map(([id, kind, entity]) => ({ id, kind, entity })) }
+    const many: Model = {
+      frames: Array.from({ length: 40 }, (_, i) => ({ id: `f${i}`, kind: "event", entity: `stream_${i}.happened` }))
+    }
+    for (const [m, lanes] of [[pr, 8], [many, 40]] as const) {
+      const { scene, problems } = draw(m, 390)
+      expect(scene.marks.filter((k) => /^lanes\/\d+\/name$/.test(k.id)).length).toBe(lanes)
+      expect([scene.fit.form, problems.filter((p) => p.code === "scrolls"), scene.width]).toEqual(["narrow", [], 390])
+    }
+  })
+
   it("sorts frames by an Order rule and reports a rule it does not honour", () => {
     const m = inputs[0] ?? { frames: [] }
     const ordered = draw(m, 1440, { rules: [{ _tag: "Order", targets: ["03", "02"] }] }).scene
     expect(box(ordered, "frames/03/box").x).toBeLessThan(box(ordered, "frames/02/box").x)
     expect(codes(draw(m, 1440, { rules: [{ _tag: "Pin", part: "01", x: 0 }] }).problems)).toContain("unhonored")
+  })
+
+  it("paints by the look's rules: a frame's card and words, a note's box, a frame hidden; a size is unhonored", () => {
+    const m = read("eventmodeling\ntf 01 cmd A.Do\ntf 02 evt a.Done\ntf 03 rmo A.Seen")
+    const { scene, problems } = draw({
+      ...m,
+      notes: [{ frame: "02", text: "why" }],
+      look: {
+        rules: [
+          { when: { ids: ["02"] }, set: { fill: "dangerTint", color: "danger" } },
+          { when: { collection: "notes" }, set: { fill: "accentTint", size: "title" } },
+          { when: { ids: ["03"] }, set: { hidden: true } }
+        ]
+      }
+    }, 1440)
+    const paint = (id: string) => scene.marks.find((k) => k.id === id)?.paint
+    expect([paint("frames/02/box")?.fill, paint("frames/02")?.fill, paint("notes/#0/box")?.fill]).toEqual([
+      "dangerTint",
+      "danger",
+      "accentTint"
+    ])
+    expect(scene.marks.filter((k) => k.part === "frames/03")).toEqual([])
+    expect(problems.filter((p) => p.code === "unhonored").map((p) => p.at)).toEqual(["/look/rules/1/set/size"])
   })
 
   it("draws the same through the Schema-free drawable and the type, problems included", () => {

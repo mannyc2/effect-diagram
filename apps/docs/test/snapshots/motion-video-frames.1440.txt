@@ -1,0 +1,56 @@
+gitGraph 875x266
+border #808790 #6e757e
+canvas #ffffff #111418
+categorical.0 #e69f00 #e69f00
+categorical.1 #56b4e9 #56b4e9
+categorical.2 #009e73 #2bb98f
+categorical.3 #f0e442 #f0e442
+categorical.4 #0072b2 #4a9fdf
+edge #565e69 #989fa8
+text #1a2028 #eceff2
+text2 #535c66 #b5bbc2
+branches/main/lane Path 123.3 42 359.4 42 595.5 42 831.6 42 fill=none stroke=border strokeWidth=1 dash=2 4
+branches/model/lane Path 123.3 84 359.4 84 595.5 84 831.6 84 fill=none stroke=border strokeWidth=1 dash=2 4
+branches/paint/lane Path 123.3 126 359.4 126 595.5 126 831.6 126 fill=none stroke=border strokeWidth=1 dash=2 4
+branches/read/lane Path 123.3 168 359.4 168 595.5 168 831.6 168 fill=none stroke=border strokeWidth=1 dash=2 4
+branches/layout/lane Path 123.3 210 359.4 210 595.5 210 831.6 210 fill=none stroke=border strokeWidth=1 dash=2 4
+commits/model-21-commits/from/0 Path 123.3 42 123.3 53.3 123.3 64.7 123.3 76 123.3 80.4 126.9 84 131.3 84 162.4 84 193.4 84 224.4 84 fill=none stroke=edge strokeWidth=1.5
+commits/f6892e56/from/0 Path 123.3 42 186.7 42 250.1 42 313.4 42 fill=none stroke=edge strokeWidth=1.5
+commits/f6892e56/from/1 Path 224.4 84 251.4 84 278.4 84 305.4 84 309.8 84 313.4 80.4 313.4 76 313.4 64.7 313.4 53.3 313.4 42 fill=none stroke=edge strokeWidth=1.5
+commits/paint-14-commits/from/0 Path 313.4 42 313.4 67.3 313.4 92.7 313.4 118 313.4 122.4 317 126 321.4 126 347.4 126 373.4 126 399.3 126 fill=none stroke=edge strokeWidth=1.5
+commits/read-7-commits/from/0 Path 313.4 42 313.4 81.3 313.4 120.7 313.4 160 313.4 164.4 317 168 321.4 168 381.6 168 441.9 168 502.1 168 fill=none stroke=edge strokeWidth=1.5
+commits/layout-9-commits/from/0 Path 313.4 42 313.4 95.3 313.4 148.7 313.4 202 313.4 206.4 317 210 321.4 210 416.1 210 510.9 210 605.6 210 fill=none stroke=edge strokeWidth=1.5
+commits/f77ac56f/from/0 Path 313.4 42 438.8 42 564.2 42 689.6 42 fill=none stroke=edge strokeWidth=1.5
+commits/f77ac56f/from/1 Path 502.1 168 561.9 168 621.8 168 681.6 168 686.1 168 689.6 164.4 689.6 160 689.6 120.7 689.6 81.3 689.6 42 fill=none stroke=edge strokeWidth=1.5
+commits/3b8a5ce6/from/0 Path 689.6 42 710.4 42 731.2 42 752 42 fill=none stroke=edge strokeWidth=1.5
+commits/3b8a5ce6/from/1 Path 605.6 210 651.7 210 697.9 210 744 210 748.5 210 752 206.4 752 202 752 148.7 752 95.3 752 42 fill=none stroke=edge strokeWidth=1.5
+commits/741c04fd/from/0 Path 752 42 773.2 42 794.4 42 815.6 42 fill=none stroke=edge strokeWidth=1.5
+commits/741c04fd/from/1 Path 399.3 126 535.4 126 671.5 126 807.6 126 812 126 815.6 122.4 815.6 118 815.6 92.7 815.6 67.3 815.6 42 fill=none stroke=edge strokeWidth=1.5
+branches/main/name Text 37.1 47 start "main" widths=32.8 font=14/600 "Geist ED" fill=text
+branches/model/name Text 32.5 89 start "model" widths=42.1 font=14/600 "Geist ED" fill=text
+branches/paint/name Text 36 131 start "paint" widths=35 font=14/600 "Geist ED" fill=text
+branches/read/name Text 38.1 173 start "read" widths=30.8 font=14/600 "Geist ED" fill=text
+branches/layout/name Text 32 215 start "layout" widths=43 font=14/600 "Geist ED" fill=text
+commits/step-1-Ground/dot Rect 115.3 34 16 16 r8 fill=categorical.0
+commits/model-21-commits/dot Rect 216.4 76 16 16 r8 fill=categorical.1
+commits/f6892e56/dot Rect 307.4 36 12 12 r6 fill=canvas stroke=categorical.0 strokeWidth=4
+commits/paint-14-commits/dot Rect 391.3 118 16 16 r8 fill=categorical.2
+commits/read-7-commits/dot Rect 494.1 160 16 16 r8 fill=categorical.3
+commits/layout-9-commits/dot Rect 597.6 202 16 16 r8 fill=categorical.4
+commits/f77ac56f/dot Rect 683.6 36 12 12 r6 fill=canvas stroke=categorical.0 strokeWidth=4
+commits/3b8a5ce6/dot Rect 746 36 12 12 r6 fill=canvas stroke=categorical.0 strokeWidth=4
+commits/741c04fd/dot Rect 809.6 36 12 12 r6 fill=canvas stroke=categorical.0 strokeWidth=4
+commits/step-1-Ground/label/halo Rect 81 50 84.6 16 r2 fill=canvas
+commits/step-1-Ground/label Text 83 62.3 start "step 1, Ground" widths=80.6 font=12/500 "Geist ED" fill=text2
+commits/model-21-commits/label Text 171.6 104.3 start "model, 21 commits" widths=105.6 font=12/500 "Geist ED" fill=text2
+commits/f6892e56/label/halo Rect 283.2 50 60.4 16 r2 fill=canvas
+commits/f6892e56/label Text 285.2 62.3 start "f6892e56" widths=56.4 font=12/500 "Geist ED" fill=text2
+commits/paint-14-commits/label Text 349.6 146.3 start "paint, 14 commits" widths=99.5 font=12/500 "Geist ED" fill=text2
+commits/read-7-commits/label Text 457.1 188.3 start "read, 7 commits" widths=90 font=12/500 "Geist ED" fill=text2
+commits/layout-9-commits/label Text 555.1 230.3 start "layout, 9 commits" widths=101 font=12/500 "Geist ED" fill=text2
+commits/f77ac56f/label/halo Rect 662.1 50 55.1 16 r2 fill=canvas
+commits/f77ac56f/label Text 664.1 62.3 start "f77ac56f" widths=51.1 font=12/500 "Geist ED" fill=text2
+commits/3b8a5ce6/label/halo Rect 721.2 50 61.7 16 r2 fill=canvas
+commits/3b8a5ce6/label Text 723.2 62.3 start "3b8a5ce6" widths=57.7 font=12/500 "Geist ED" fill=text2
+commits/741c04fd/label/halo Rect 786.9 50 57.4 16 r2 fill=canvas
+commits/741c04fd/label Text 788.9 62.3 start "741c04fd" widths=53.4 font=12/500 "Geist ED" fill=text2

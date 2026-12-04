@@ -1,0 +1,87 @@
+flowchart 587.9x1084
+border #808790 #6e757e
+canvas #ffffff #111418
+edge #565e69 #989fa8
+strong #202730 #dadee5
+surface #ffffff #191d23
+text #1a2028 #eceff2
+edges/req->uri Path 119.7 56 119.7 68 119.7 68 119.7 80 119.7 92 119.7 86.2 119.7 98.2 fill=none stroke=edge strokeWidth=1.5
+edges/req->uri#head0 Path 123.3 96.8 122.1 99.2 120.9 101.6 119.7 104 118.5 101.6 117.3 99.2 116.1 96.8 118.5 96.8 120.9 96.8 123.3 96.8 z fill=edge
+edges/uri->fwd Path 111.7 164 111.7 176 69.9 176 69.9 188 69.9 196 69.9 204 69.9 212 69.9 224 69.9 224 69.9 236 69.9 256 69.9 276 69.9 296 69.9 308 73.7 308 73.7 320 73.7 328 73.7 336 73.7 344 73.7 356 73.7 356 73.7 368 73.7 388 73.7 408 73.7 428 73.7 440 81 440 81 452 81 460 81 468 81 476 81 493 81 487.2 81 504.2 fill=none stroke=edge strokeWidth=1.5
+edges/uri->fwd#head0 Path 84.6 502.8 83.4 505.2 82.2 507.6 81 510 79.8 507.6 78.6 505.2 77.4 502.8 79.8 502.8 82.2 502.8 84.6 502.8 z fill=edge
+edges/uri->method Path 127.7 164 127.7 176 169.4 176 169.4 188 169.4 196 169.4 204 169.4 212 169.4 224 169.4 218.2 169.4 230.2 fill=none stroke=edge strokeWidth=1.5
+edges/uri->method#head0 Path 173 228.8 171.8 231.2 170.6 233.6 169.4 236 168.2 233.6 167 231.2 165.8 228.8 168.2 228.8 170.6 228.8 173 228.8 z fill=edge
+edges/method->fwd Path 161.4 296 161.4 308 97.8 308 97.8 320 97.8 328 97.8 336 97.8 344 97.8 356 97.8 356 97.8 368 97.8 388 97.8 408 97.8 428 97.8 440 93 440 93 452 93 460 93 468 93 476 93 493 97 487.2 97 504.2 fill=none stroke=edge strokeWidth=1.5
+edges/method->fwd#head0 Path 100.6 502.8 99.4 505.2 98.2 507.6 97 510 95.8 507.6 94.6 505.2 93.4 502.8 95.8 502.8 98.2 502.8 100.6 502.8 z fill=edge
+edges/method->vary Path 177.4 296 177.4 308 225.9 308 225.9 320 225.9 328 225.9 336 225.9 344 225.9 356 225.9 350.2 225.9 362.2 fill=none stroke=edge strokeWidth=1.5
+edges/method->vary#head0 Path 229.5 360.8 228.3 363.2 227.1 365.6 225.9 368 224.7 365.6 223.5 363.2 222.3 360.8 224.7 360.8 227.1 360.8 229.5 360.8 z fill=edge
+edges/vary->fwd Path 217.9 428 217.9 440 117.1 440 117.1 452 117.1 460 117.1 468 117.1 476 117.1 493 113 487.2 113 504.2 fill=none stroke=edge strokeWidth=1.5
+edges/vary->fwd#head0 Path 116.6 502.8 115.4 505.2 114.2 507.6 113 510 111.8 507.6 110.6 505.2 109.4 502.8 111.8 502.8 114.2 502.8 116.6 502.8 z fill=edge
+edges/vary->nocache Path 233.9 428 233.9 440 324.9 440 324.9 452 324.9 460 324.9 468 324.9 476 324.9 488 324.9 482.2 324.9 494.2 fill=none stroke=edge strokeWidth=1.5
+edges/vary->nocache#head0 Path 328.5 492.8 327.3 495.2 326.1 497.6 324.9 500 323.7 497.6 322.5 495.2 321.3 492.8 323.7 492.8 326.1 492.8 328.5 492.8 z fill=edge
+edges/nocache->validate Path 316.9 560 316.9 572 281.4 572 281.4 584 281.4 592 281.4 600 281.4 608 281.4 620 281.4 620 281.4 632 281.4 645.3 281.4 658.7 281.4 672 281.4 684 302.6 684 302.6 696 302.6 704 302.6 712 302.6 720 302.6 732 302.6 732 302.6 744 302.6 764 302.6 784 302.6 804 302.6 816 316.5 816 316.5 828 316.5 836 316.5 844 316.5 852 316.5 864 320.5 858.2 320.5 870.2 fill=none stroke=edge strokeWidth=1.5
+edges/nocache->validate#head0 Path 324.1 868.8 322.9 871.2 321.7 873.6 320.5 876 319.3 873.6 318.1 871.2 316.9 868.8 319.3 868.8 321.7 868.8 324.1 868.8 z fill=edge
+edges/nocache->fresh Path 332.9 560 332.9 572 368.4 572 368.4 584 368.4 592 368.4 600 368.4 608 368.4 620 368.4 614.2 368.4 626.2 fill=none stroke=edge strokeWidth=1.5
+edges/nocache->fresh#head0 Path 372 624.8 370.8 627.2 369.6 629.6 368.4 632 367.2 629.6 366 627.2 364.8 624.8 367.2 624.8 369.6 624.8 372 624.8 z fill=edge
+edges/fresh->reuse Path 360.4 672 360.4 684 241.6 684 241.6 696 241.6 704 241.6 712 241.6 720 241.6 732 241.6 732 241.6 744 241.6 764 241.6 784 241.6 804 241.6 816 241.6 816 241.6 828 241.6 836 241.6 844 241.6 852 241.6 864 241.6 864 241.6 876 241.6 896 241.6 916 241.6 936 241.6 948 241.6 948 241.6 960 241.6 968 241.6 976 241.6 984 241.6 996 298.9 990.2 298.9 1002.2 fill=none stroke=edge strokeWidth=1.5
+edges/fresh->reuse#head0 Path 302.5 1000.8 301.3 1003.2 300.1 1005.6 298.9 1008 297.7 1005.6 296.5 1003.2 295.3 1000.8 297.7 1000.8 300.1 1000.8 302.5 1000.8 z fill=edge
+edges/fresh->stale Path 376.4 672 376.4 684 410.6 684 410.6 696 410.6 704 410.6 712 410.6 720 410.6 732 410.6 726.2 410.6 738.2 fill=none stroke=edge strokeWidth=1.5
+edges/fresh->stale#head0 Path 414.2 736.8 413 739.2 411.8 741.6 410.6 744 409.4 741.6 408.2 739.2 407 736.8 409.4 736.8 411.8 736.8 414.2 736.8 z fill=edge
+edges/stale->reuse Path 418.6 804 418.6 816 424.9 816 424.9 828 424.9 836 424.9 844 424.9 852 424.9 864 424.9 864 424.9 876 424.9 896 424.9 916 424.9 936 424.9 948 388.2 948 388.2 960 388.2 968 388.2 976 388.2 984 388.2 996 330.9 990.2 330.9 1002.2 fill=none stroke=edge strokeWidth=1.5
+edges/stale->reuse#head0 Path 334.5 1000.8 333.3 1003.2 332.1 1005.6 330.9 1008 329.7 1005.6 328.5 1003.2 327.3 1000.8 329.7 1000.8 332.1 1000.8 334.5 1000.8 z fill=edge
+edges/stale->validate Path 402.6 804 402.6 816 340.6 816 340.6 828 340.6 836 340.6 844 340.6 852 340.6 864 336.5 858.2 336.5 870.2 fill=none stroke=edge strokeWidth=1.5
+edges/stale->validate#head0 Path 340.1 868.8 338.9 871.2 337.7 873.6 336.5 876 335.3 873.6 334.1 871.2 332.9 868.8 335.3 868.8 337.7 868.8 340.1 868.8 z fill=edge
+edges/validate->reuse Path 320.5 936 320.5 948 314.9 948 314.9 960 314.9 968 314.9 976 314.9 984 314.9 996 314.9 990.2 314.9 1002.2 fill=none stroke=edge strokeWidth=1.5
+edges/validate->reuse#head0 Path 318.5 1000.8 317.3 1003.2 316.1 1005.6 314.9 1008 313.7 1005.6 312.5 1003.2 311.3 1000.8 313.7 1000.8 316.1 1000.8 318.5 1000.8 z fill=edge
+edges/validate->store Path 336.5 936 336.5 948 488.9 948 488.9 960 488.9 968 488.9 976 488.9 984 488.9 996 488.9 990.2 488.9 1002.2 fill=none stroke=edge strokeWidth=1.5
+edges/validate->store#head0 Path 492.5 1000.8 491.3 1003.2 490.1 1005.6 488.9 1008 487.7 1005.6 486.5 1003.2 485.3 1000.8 487.7 1000.8 490.1 1000.8 492.5 1000.8 z fill=edge
+nodes/req Rect 50.2 16 139 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/uri Path 63.4 104 100.9 104 138.4 104 175.9 104 181.8 114 187.7 124 193.7 134 187.7 144 181.8 154 175.9 164 138.4 164 100.9 164 63.4 164 57.5 154 51.6 144 45.7 134 51.6 124 57.5 114 63.4 104 z fill=surface stroke=strong strokeWidth=1.5
+nodes/fwd Rect 16 510 162 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/method Path 107.5 236 148.8 236 190.1 236 231.4 236 237.9 246 244.4 256 250.9 266 244.4 276 237.9 286 231.4 296 190.1 296 148.8 296 107.5 296 101 286 94.4 276 87.9 266 94.4 256 101 246 107.5 236 z fill=surface stroke=strong strokeWidth=1.5
+nodes/vary Path 151.4 368 201 368 250.7 368 300.3 368 308.2 378 316 388 323.9 398 316 408 308.2 418 300.3 428 250.7 428 201 428 151.4 428 143.5 418 135.7 408 127.9 398 135.7 388 143.5 378 151.4 368 z fill=surface stroke=strong strokeWidth=1.5
+nodes/nocache Path 251.2 500 300.3 500 349.5 500 398.6 500 406.4 510 414.2 520 421.9 530 414.2 540 406.4 550 398.6 560 349.5 560 300.3 560 251.2 560 243.4 550 235.7 540 227.9 530 235.7 520 243.4 510 251.2 500 z fill=surface stroke=strong strokeWidth=1.5
+nodes/validate Rect 265.5 876 126 60 r3 fill=surface stroke=border strokeWidth=1
+nodes/fresh Path 316 632 350.9 632 385.9 632 420.9 632 426.4 638.7 431.9 645.3 437.4 652 431.9 658.7 426.4 665.3 420.9 672 385.9 672 350.9 672 316 672 310.5 665.3 304.9 658.7 299.4 652 304.9 645.3 310.5 638.7 316 632 z fill=surface stroke=strong strokeWidth=1.5
+nodes/reuse Rect 247.9 1008 134 60 r3 fill=surface stroke=border strokeWidth=1
+nodes/stale Path 342.2 744 387.8 744 433.4 744 479 744 486.2 754 493.4 764 500.6 774 493.4 784 486.2 794 479 804 433.4 804 387.8 804 342.2 804 335 794 327.8 784 320.6 774 327.8 764 335 754 342.2 744 z fill=surface stroke=strong strokeWidth=1.5
+nodes/store Rect 405.9 1008 166 60 r3 fill=surface stroke=border strokeWidth=1
+nodes/req#label Text 119.7 41 middle "A request arrives" widths=110.9 font=14/400 "Geist ED" fill=text
+nodes/uri#label Text 119.7 129 middle "Target URI\nmatches? §4" widths=68.7 84.5 font=14/400 leading=20 "Geist ED" fill=text
+nodes/fwd#label Text 97 535 middle "Forward the request" widths=133 font=14/400 "Geist ED" fill=text
+nodes/method#label Text 169.4 261 middle "Method allows\nreuse? §4" widths=95.6 64.4 font=14/400 leading=20 "Geist ED" fill=text
+nodes/vary#label Text 225.9 393 middle "Nominated header\nfields match? §4.1" widths=120.3 117.2 font=14/400 leading=20 "Geist ED" fill=text
+nodes/nocache#label Text 324.9 525 middle "no-cache\ndirective? §5.2.2.4" widths=61 119.4 font=14/400 leading=20 "Geist ED" fill=text
+nodes/validate#label Text 328.5 901 middle "Validate it with\nthe origin §4.3" widths=98 93.2 font=14/400 leading=20 "Geist ED" fill=text
+nodes/fresh#label Text 368.4 657 middle "Fresh? §4.2" widths=76.4 font=14/400 "Geist ED" fill=text
+nodes/reuse#label Text 314.9 1033 middle "Reuse the\nstored response" widths=65.4 105.8 font=14/400 leading=20 "Geist ED" fill=text
+nodes/stale#label Text 410.6 769 middle "Allowed to serve\nstale? §4.2.4" widths=108.8 83 font=14/400 leading=20 "Geist ED" fill=text
+nodes/store#label Text 488.9 1033 middle "Use the new\nresponse and store it" widths=80.7 137.6 font=14/400 leading=20 "Geist ED" fill=text
+edges/uri->fwd#back Rect 61.6 320 24.2 24 r3 fill=canvas
+edges/uri->fwd#label Text 73.7 337 middle "no" widths=16.2 font=14/400 "Geist ED" fill=text
+edges/uri->method#back Rect 154.1 188 30.7 24 r3 fill=canvas
+edges/uri->method#label Text 169.4 205 middle "yes" widths=22.7 font=14/400 "Geist ED" fill=text
+edges/method->fwd#back Rect 85.7 386 24.2 24 r3 fill=canvas
+edges/method->fwd#label Text 97.8 403 middle "no" widths=16.2 font=14/400 "Geist ED" fill=text
+edges/method->vary#back Rect 210.5 320 30.7 24 r3 fill=canvas
+edges/method->vary#label Text 225.9 337 middle "yes" widths=22.7 font=14/400 "Geist ED" fill=text
+edges/vary->fwd#back Rect 105 452 24.2 24 r3 fill=canvas
+edges/vary->fwd#label Text 117.1 469 middle "no" widths=16.2 font=14/400 "Geist ED" fill=text
+edges/vary->nocache#back Rect 309.6 452 30.7 24 r3 fill=canvas
+edges/vary->nocache#label Text 324.9 469 middle "yes" widths=22.7 font=14/400 "Geist ED" fill=text
+edges/nocache->validate#back Rect 287.2 696 30.7 24 r3 fill=canvas
+edges/nocache->validate#label Text 302.6 713 middle "yes" widths=22.7 font=14/400 "Geist ED" fill=text
+edges/nocache->fresh#back Rect 356.3 584 24.2 24 r3 fill=canvas
+edges/nocache->fresh#label Text 368.4 601 middle "no" widths=16.2 font=14/400 "Geist ED" fill=text
+edges/fresh->reuse#back Rect 226.3 828 30.7 24 r3 fill=canvas
+edges/fresh->reuse#label Text 241.6 845 middle "yes" widths=22.7 font=14/400 "Geist ED" fill=text
+edges/fresh->stale#back Rect 398.5 696 24.2 24 r3 fill=canvas
+edges/fresh->stale#label Text 410.6 713 middle "no" widths=16.2 font=14/400 "Geist ED" fill=text
+edges/stale->reuse#back Rect 409.5 894 30.7 24 r3 fill=canvas
+edges/stale->reuse#label Text 424.9 911 middle "yes" widths=22.7 font=14/400 "Geist ED" fill=text
+edges/stale->validate#back Rect 328.5 828 24.2 24 r3 fill=canvas
+edges/stale->validate#label Text 340.6 845 middle "no" widths=16.2 font=14/400 "Geist ED" fill=text
+edges/validate->reuse#back Rect 253.6 960 122.6 24 r3 fill=canvas
+edges/validate->reuse#label Text 314.9 977 middle "304 Not Modified" widths=114.6 font=14/400 "Geist ED" fill=text
+edges/validate->store#back Rect 433.8 960 110.2 24 r3 fill=canvas
+edges/validate->store#label Text 488.9 977 middle "a new response" widths=102.2 font=14/400 "Geist ED" fill=text

@@ -8,6 +8,11 @@
  * Honours Pin exactly (a pinned axis never moves), Align and Distribute (projected after each round), Gap (the pair
  * pushed apart along its axis), Near (a shorter, stronger pull between the parts named) and Size; the composer adds
  * groups and nudges. A rule the pins leave no room for comes back unmet.
+ *
+ * With `Graph.previous` (two parts or more in it), each part starts where it was, a new one at the mean of its
+ * placed neighbours, or in a column beside the drawing when none is placed. When every part was there before, the
+ * fresh drawing comes first and is kept if it holds them where they were, up to a shift (a drawing given its own last
+ * scene); otherwise the rounds run again from there.
  */
 import { empty, finishPlaced, indexOf, members, ordered, pinsOf, sizes } from "../internal/place.ts"
 import * as Run from "../internal/run.ts"
@@ -70,9 +75,76 @@ const setup = (graph: Layout.Graph, spacing: Layout.Spacing) => {
     if (pin?.x !== undefined) [x[i], fx[i]] = [pin.x, 1]
     if (pin?.y !== undefined) [y[i], fy[i]] = [pin.y, 1]
   })
-  return { n, index, size, D, W, x, y, fx, fy, rounds: 0, last: Infinity }
+  return { n, index, size, D, W, x, y, fx, fy, rounds: 0, last: Infinity, unit }
 }
 type State = ReturnType<typeof setup>
+type Seeds = { readonly x: Float64Array; readonly y: Float64Array; readonly all: boolean }
+
+/** Where each part starts from the last scene, and whether every part was in it; none with fewer than two. */
+const recall = (graph: Layout.Graph, s: State): Seeds | undefined => {
+  const [x, y] = [new Float64Array(s.n).fill(NaN), new Float64Array(s.n).fill(NaN)]
+  let old = 0
+  graph.nodes.forEach((node, i) => {
+    const q = graph.previous?.get(node.id)
+    if (q === undefined) return
+    x[i] = q.x
+    y[i] = q.y
+    old++
+  })
+  if (old < 2) return undefined
+  const ends = graph.edges.map((e) => [s.index.get(e.from) ?? -1, s.index.get(e.to) ?? -1] as const)
+  // A new part at the mean of its placed neighbours, twice, so one beside a new part finds a place too.
+  for (let pass = 0; pass < 2; pass++) {
+    const [sx, sy, k] = [new Float64Array(s.n), new Float64Array(s.n), new Float64Array(s.n)]
+    for (const [a, b] of ends) {
+      for (const [i, j] of [[a, b], [b, a]] as const) {
+        if (i < 0 || j < 0 || Number.isNaN(x[j] ?? NaN)) continue
+        sx[i] = (sx[i] ?? 0) + (x[j] ?? 0)
+        sy[i] = (sy[i] ?? 0) + (y[j] ?? 0)
+        k[i] = (k[i] ?? 0) + 1
+      }
+    }
+    graph.nodes.forEach((node, i) => {
+      if (graph.previous?.has(node.id) || !k[i]) return
+      x[i] = (sx[i] ?? 0) / (k[i] ?? 1)
+      y[i] = (sy[i] ?? 0) / (k[i] ?? 1)
+    })
+  }
+  let [right, top, below] = [-Infinity, Infinity, 0]
+  for (let i = 0; i < s.n; i++) {
+    if (Number.isNaN(x[i] ?? NaN)) continue
+    right = Math.max(right, x[i] ?? 0)
+    top = Math.min(top, y[i] ?? 0)
+  }
+  for (let i = 0; i < s.n; i++) {
+    if (!Number.isNaN(x[i] ?? NaN)) continue
+    x[i] = right + s.unit
+    y[i] = top + s.unit * below++
+  }
+  return { x, y, all: old === s.n }
+}
+
+/** The rounds start again from the seeds, a pinned axis kept. */
+const seed = (s: State, seeds: Seeds): void => {
+  for (let i = 0; i < s.n; i++) {
+    if (s.fx[i] === 0) s.x[i] = seeds.x[i] ?? 0
+    if (s.fy[i] === 0) s.y[i] = seeds.y[i] ?? 0
+  }
+  s.rounds = 0
+  s.last = Infinity
+}
+
+/** Whether the parts sit where the seeds put them, up to a shift on each axis. */
+const held = (s: State, seeds: Seeds): boolean =>
+  [[s.x, seeds.x], [s.y, seeds.y]].every(([p, q]) => {
+    let [lo, hi] = [Infinity, -Infinity]
+    for (let i = 0; i < s.n; i++) {
+      const d = (p?.[i] ?? 0) - (q?.[i] ?? 0)
+      lo = Math.min(lo, d)
+      hi = Math.max(hi, d)
+    }
+    return hi - lo <= 1e-6
+  })
 
 /** Align, Distribute and Gap, projected: parts moved to meet them, pinned axes kept. What could not be met. */
 const project = (s: State, rules: ReadonlyArray<Layout.Rule>): Array<Layout.Rule> => {
@@ -187,13 +259,23 @@ export const stress: Layout.Engine = {
   honors: ["Pin", "Align", "Distribute", "Gap", "Near", "Group", "Size", "Nudge"],
   run: (graph, spacing) =>
     graph.nodes.length === 0 ? Run.done(empty(graph)) : Run.make({
-      init: () => setup(graph, spacing),
-      step: (s) => {
+      init: () => {
+        const s = setup(graph, spacing)
+        const seeds = recall(graph, s)
+        if (seeds !== undefined && !seeds.all) seed(s, seeds)
+        // Every part was there before: the fresh drawing first, kept if it holds them there.
+        return { s, again: seeds?.all === true ? seeds : undefined }
+      },
+      step: (at) => {
+        const s = at.s
         const [moved, stress] = round(s, graph.rules)
         const settled = moved < STILL || Math.abs(s.last - stress) < SETTLED * s.last || ++s.rounds >= ROUNDS
         s.last = stress
         const done = settled ? finish(graph, s, spacing) : undefined
-        return { units: s.n * s.n, done }
+        if (done === undefined || at.again === undefined || held(s, at.again)) return { units: s.n * s.n, done }
+        seed(s, at.again)
+        at.again = undefined
+        return { units: s.n * s.n }
       }
     })
 }

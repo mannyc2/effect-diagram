@@ -1,0 +1,126 @@
+gantt 390x1032
+accent #3764cd #94b7fe
+accentLine #587dce #5b7ec8
+accentTint #eff4fd #1a2438
+border #808790 #6e757e
+canvas #ffffff #111418
+danger #c92f33 #f2716a
+grid #dfe3e8 #2c3136
+text #1a2028 #eceff2
+text2 #535c66 #b5bbc2
+tasks/py36-bugfix Rect 31 130 96 24 fill=none
+tasks/py36-security Rect 75.2 166 128.8 24 fill=none
+tasks/py37-bugfix Rect 64.3 242 96 24 fill=none
+tasks/py37-security Rect 108.5 278 128.8 24 fill=none
+tasks/py38-bugfix Rect 41.1 354 86.1 24 fill=none
+tasks/py38-security Rect 127.3 354 138.3 24 fill=none
+tasks/py39-bugfix Rect 62.7 430 87.4 24 fill=none
+tasks/py39-security Rect 150.2 430 138.9 24 fill=none
+tasks/py310-bugfix Rect 84.7 506 85 24 fill=none
+tasks/py310-security Rect 169.7 506 139.6 24 fill=none
+tasks/py311-bugfix Rect 108 582 83.6 24 fill=none
+tasks/py311-security Rect 191.6 582 141.6 24 fill=none
+tasks/py312-bugfix Rect 128.7 658 85 24 fill=none
+tasks/py312-security Rect 213.7 658 141.6 24 fill=none
+tasks/py313-bugfix Rect 203 734 95.6 24 fill=none
+tasks/py313-security Rect 184.2 770 130.6 24 fill=none
+tasks/py314-bugfix Rect 225.1 846 95.6 24 fill=none
+tasks/py314-security Rect 206.3 882 130.6 24 fill=none
+tasks/py315-bugfix Rect 247.3 958 96 24 fill=none
+tasks/py315-security Rect 228.9 994 130.1 24 fill=none
+grid/0 Path 54.5 80 54.5 392 54.5 704 54.5 1016 fill=none stroke=grid strokeWidth=1
+grid/1 Path 98.5 80 98.5 392 98.5 704 98.5 1016 fill=none stroke=grid strokeWidth=1
+grid/2 Path 142.5 80 142.5 392 142.5 704 142.5 1016 fill=none stroke=grid strokeWidth=1
+grid/3 Path 186.5 80 186.5 392 186.5 704 186.5 1016 fill=none stroke=grid strokeWidth=1
+grid/4 Path 230.5 80 230.5 392 230.5 704 230.5 1016 fill=none stroke=grid strokeWidth=1
+grid/5 Path 274.5 80 274.5 392 274.5 704 274.5 1016 fill=none stroke=grid strokeWidth=1
+grid/6 Path 319.5 80 319.5 392 319.5 704 319.5 1016 fill=none stroke=grid strokeWidth=1
+today Path 250.7 80 250.7 392 250.7 704 250.7 1016 fill=none stroke=danger strokeWidth=2
+title Text 16 37.1 start "Python 3.x support" widths=185.2 font=20/600 "Geist ED" fill=text
+sections/py36/halo Rect 14 100 21.7 16 r2 fill=canvas
+sections/py36/label Text 16 112.3 start "3.6" widths=17.7 font=12/600 "Geist ED" fill=text2
+tasks/py36-bugfix/bar Rect 31 132 44.2 20 r3 fill=border
+tasks/py36-bugfix/halo Rect 83.2 132 45.8 20 r2 fill=canvas
+tasks/py36-bugfix/label Text 85.2 147 start "bugfix" widths=41.8 font=14/400 "Geist ED" fill=text
+tasks/py36-security/bar Rect 75.2 168 66.2 20 r3 fill=border
+tasks/py36-security/halo Rect 149.4 168 56.6 20 r2 fill=canvas
+tasks/py36-security/label Text 151.4 183 start "security" widths=52.6 font=14/400 "Geist ED" fill=text
+sections/py37/halo Rect 14 212 20.8 16 r2 fill=canvas
+sections/py37/label Text 16 224.3 start "3.7" widths=16.8 font=12/600 "Geist ED" fill=text2
+tasks/py37-bugfix/bar Rect 64.3 244 44.2 20 r3 fill=border
+tasks/py37-bugfix/halo Rect 116.5 244 45.8 20 r2 fill=canvas
+tasks/py37-bugfix/label Text 118.5 259 start "bugfix" widths=41.8 font=14/400 "Geist ED" fill=text
+tasks/py37-security/bar Rect 108.5 280 66.2 20 r3 fill=border
+tasks/py37-security/halo Rect 182.7 280 56.6 20 r2 fill=canvas
+tasks/py37-security/label Text 184.7 295 start "security" widths=52.6 font=14/400 "Geist ED" fill=text
+sections/py38/halo Rect 14 324 22.1 16 r2 fill=canvas
+sections/py38/label Text 16 336.3 start "3.8" widths=18.1 font=12/600 "Geist ED" fill=text2
+tasks/py38-bugfix/bar Rect 93 356 34.3 20 r3 fill=border
+tasks/py38-bugfix/halo Rect 39.1 356 45.8 20 r2 fill=canvas
+tasks/py38-bugfix/label Text 41.1 371 start "bugfix" widths=41.8 font=14/400 "Geist ED" fill=text
+tasks/py38-security/bar Rect 127.3 356 75.8 20 r3 fill=border
+tasks/py38-security/halo Rect 211 356 56.6 20 r2 fill=canvas
+tasks/py38-security/label Text 213 371 start "security" widths=52.6 font=14/400 "Geist ED" fill=text
+sections/py39/halo Rect 14 400 21.8 16 r2 fill=canvas
+sections/py39/label Text 16 412.3 start "3.9" widths=17.8 font=12/600 "Geist ED" fill=text2
+tasks/py39-bugfix/bar Rect 114.6 432 35.6 20 r3 fill=border
+tasks/py39-bugfix/halo Rect 60.7 432 45.8 20 r2 fill=canvas
+tasks/py39-bugfix/label Text 62.7 447 start "bugfix" widths=41.8 font=14/400 "Geist ED" fill=text
+tasks/py39-security/bar Rect 150.2 432 76.4 20 r3 fill=border
+tasks/py39-security/halo Rect 234.5 432 56.6 20 r2 fill=canvas
+tasks/py39-security/label Text 236.5 447 start "security" widths=52.6 font=14/400 "Geist ED" fill=text
+sections/py310/halo Rect 14 476 27.7 16 r2 fill=canvas
+sections/py310/label Text 16 488.3 start "3.10" widths=23.7 font=12/600 "Geist ED" fill=text2
+tasks/py310-bugfix/bar Rect 136.6 508 33.1 20 r3 fill=border
+tasks/py310-bugfix/halo Rect 82.7 508 45.8 20 r2 fill=canvas
+tasks/py310-bugfix/label Text 84.7 523 start "bugfix" widths=41.8 font=14/400 "Geist ED" fill=text
+tasks/py310-security/bar Rect 169.7 508 77.1 20 r3 fill=border
+tasks/py310-security/halo Rect 254.8 508 56.6 20 r2 fill=canvas
+tasks/py310-security/label Text 256.8 523 start "security" widths=52.6 font=14/400 "Geist ED" fill=text
+sections/py311/halo Rect 14 552 24.6 16 r2 fill=canvas
+sections/py311/label Text 16 564.3 start "3.11" widths=20.6 font=12/600 "Geist ED" fill=text2
+tasks/py311-bugfix/bar Rect 159.8 584 31.7 20 r3 fill=border
+tasks/py311-bugfix/halo Rect 106 584 45.8 20 r2 fill=canvas
+tasks/py311-bugfix/label Text 108 599 start "bugfix" widths=41.8 font=14/400 "Geist ED" fill=text
+tasks/py311-security/bar Rect 191.6 584 79.1 20 r3 fill=accentTint stroke=accentLine strokeWidth=2
+tasks/py311-security/halo Rect 278.7 584 56.6 20 r2 fill=canvas
+tasks/py311-security/label Text 280.7 599 start "security" widths=52.6 font=14/400 "Geist ED" fill=text
+sections/py312/halo Rect 14 628 27.2 16 r2 fill=canvas
+sections/py312/label Text 16 640.3 start "3.12" widths=23.2 font=12/600 "Geist ED" fill=text2
+tasks/py312-bugfix/bar Rect 180.6 660 33.1 20 r3 fill=border
+tasks/py312-bugfix/halo Rect 126.7 660 45.8 20 r2 fill=canvas
+tasks/py312-bugfix/label Text 128.7 675 start "bugfix" widths=41.8 font=14/400 "Geist ED" fill=text
+tasks/py312-security/bar Rect 213.7 660 79.1 20 r3 fill=accentTint stroke=accentLine strokeWidth=2
+tasks/py312-security/halo Rect 300.8 660 56.6 20 r2 fill=canvas
+tasks/py312-security/label Text 302.8 675 start "security" widths=52.6 font=14/400 "Geist ED" fill=text
+sections/py313/halo Rect 14 704 27.1 16 r2 fill=canvas
+sections/py313/label Text 16 716.3 start "3.13" widths=23.1 font=12/600 "Geist ED" fill=text2
+tasks/py313-bugfix/bar Rect 203 736 43.8 20 r3 fill=border
+tasks/py313-bugfix/halo Rect 254.8 736 45.8 20 r2 fill=canvas
+tasks/py313-bugfix/label Text 256.8 751 start "bugfix" widths=41.8 font=14/400 "Geist ED" fill=text
+tasks/py313-security/bar Rect 246.8 772 68.1 20 r3 fill=accentTint stroke=accentLine strokeWidth=2
+tasks/py313-security/halo Rect 182.2 772 56.6 20 r2 fill=canvas
+tasks/py313-security/label Text 184.2 787 start "security" widths=52.6 font=14/400 "Geist ED" fill=text
+sections/py314/halo Rect 14 816 27.2 16 r2 fill=canvas
+sections/py314/label Text 16 828.3 start "3.14" widths=23.2 font=12/600 "Geist ED" fill=text2
+tasks/py314-bugfix/bar Rect 225.1 848 43.8 20 r3 fill=accentTint stroke=accentLine strokeWidth=2
+tasks/py314-bugfix/halo Rect 276.9 848 45.8 20 r2 fill=canvas
+tasks/py314-bugfix/label Text 278.9 863 start "bugfix" widths=41.8 font=14/400 "Geist ED" fill=text
+tasks/py314-security/bar Rect 268.9 884 68.1 20 r3 fill=accent
+tasks/py314-security/halo Rect 204.3 884 56.6 20 r2 fill=canvas
+tasks/py314-security/label Text 206.3 899 start "security" widths=52.6 font=14/400 "Geist ED" fill=text
+sections/py315/halo Rect 14 928 27.3 16 r2 fill=canvas
+sections/py315/label Text 16 940.3 start "3.15" widths=23.3 font=12/600 "Geist ED" fill=text2
+tasks/py315-bugfix/bar Rect 247.3 960 44.2 20 r3 fill=accentTint stroke=accentLine strokeWidth=2
+tasks/py315-bugfix/halo Rect 299.5 960 45.8 20 r2 fill=canvas
+tasks/py315-bugfix/label Text 301.5 975 start "bugfix" widths=41.8 font=14/400 "Geist ED" fill=text
+tasks/py315-security/bar Rect 291.5 996 67.5 20 r3 fill=accent
+tasks/py315-security/halo Rect 226.9 996 56.6 20 r2 fill=canvas
+tasks/py315-security/label Text 228.9 1011 start "security" widths=52.6 font=14/400 "Geist ED" fill=text
+axis/top/0 Text 53.6 72.3 middle "2018" widths=28 font=12/500 "Geist ED" fill=text2
+axis/top/1 Text 97.7 72.3 middle "2020" widths=31.3 font=12/500 "Geist ED" fill=text2
+axis/top/2 Text 141.9 72.3 middle "2022" widths=30.8 font=12/500 "Geist ED" fill=text2
+axis/top/3 Text 186.1 72.3 middle "2024" widths=30.8 font=12/500 "Geist ED" fill=text2
+axis/top/4 Text 230.3 72.3 middle "2026" widths=30.5 font=12/500 "Geist ED" fill=text2
+axis/top/5 Text 274.4 72.3 middle "2028" widths=30.7 font=12/500 "Geist ED" fill=text2
+axis/top/6 Text 318.6 72.3 middle "2030" widths=31.2 font=12/500 "Geist ED" fill=text2

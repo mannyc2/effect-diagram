@@ -10,7 +10,7 @@ export default Example.make({
     from: "own",
     cite:
       "packages/effect-diagram/src/internal/board.ts (handle, key, begin, end) and src/Drag.ts (Session.drop, cancel)",
-    at: "aa14d6fb"
+    at: "aa05223d"
   },
   story:
     "A press holds a part that moves; past 3 px it drags, as Space or Enter does from the keyboard. A drop lands only on a new state that checks and that the page accepts; anything else, and Escape, puts the part back.",

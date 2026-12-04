@@ -1,5 +1,5 @@
 {
-  "at": "31ea6b52",
+  "at": "d20b2142",
   "command": "bench/lib/bytes.ts build (gzipped, Effect outside) and Bun.build's metafile (bytesInOutput per module)",
   "entries": [
     {

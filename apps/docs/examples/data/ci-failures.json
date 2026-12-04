@@ -1,5 +1,5 @@
 {
-  "at": "31ea6b52",
+  "at": "d20b2142",
   "command": "git log rewrite --no-merges: sentences saying a check failed or naming an r11 audit finding, plants left out",
   "failures": [
     {

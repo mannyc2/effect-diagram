@@ -1,5 +1,5 @@
 {
-  "at": "31ea6b52",
+  "at": "d20b2142",
   "command": "each module entry's runtime exports; import scan of apps/docs/src, packages/effect-diagram/test and apps/docs/examples",
   "modules": [
     {

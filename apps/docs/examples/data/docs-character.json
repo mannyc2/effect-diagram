@@ -1,5 +1,5 @@
 {
-  "at": "31ea6b52",
+  "at": "d20b2142",
   "command": "apps/docs/package.json; the effect and effect-diagram imports of apps/docs/src/character; apps/docs/tours/*.json",
   "docs": {
     "private": true,
@@ -34,16 +34,16 @@
     ]
   },
   "tours": {
-    "files": 11,
+    "files": 12,
     "steps": {
-      "go": 25,
-      "say": 24,
-      "point": 13,
-      "react": 13,
-      "trace": 7,
+      "say": 27,
+      "go": 26,
+      "point": 15,
+      "react": 14,
+      "trace": 8,
       "press": 4,
+      "look": 4,
       "draw": 4,
-      "look": 3,
       "split": 2,
       "merge": 2,
       "become": 2,

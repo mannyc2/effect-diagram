@@ -2251,18 +2251,20 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
 - The board's features are values a page passes by name (`zoom`, `build(options)`, `cards(card)`, `copy(png)` from
   `effect-diagram/ui`, each a `BoardFeature`): each carries its own code (the zoom's placement and gestures, the build's
   walk, the cards' overlay and hidden copies, copy's key and live region), and `BoardView` reaches it only through the
-  option, so a board loads none it is not given. The board page 87,489 -> 84,323 B at eea80010 (84,797 with the
-  flowchart's needs below); `./ui`, which exports all four, 27,553 -> 27,828. FRICTION has the declaration diff.
+  option, so a board loads none it is not given. The board page 87,489 -> 84,323 B at eea80010 (84,791 with the
+  flowchart's needs below); `./ui`, which exports all four, 27,553 -> 27,828. FRICTION has the declaration diff. The docs
+  pages with a board fall by up to 1,206 B (`/e/eventmodeling-board-drag` 198,739 -> 197,535, `/t/class` 224,607 ->
+  223,584, against b8d4defd).
 - What else the board page carries, by Bun.build's metafile: flowchart's engines asked for by name (stress, grid,
   tree, manual: 6,676 B minified; rail 2,031) are the largest piece a page pays without naming one; Effect's Markdown
   under the agent's said line (feature 52) is 108 B with Effect outside, as the gate builds, and 23,292 B gzip once a
   page bundles Effect (211,933 -> 188,641 with it stubbed), which no row shows.
-- No bytes row is lowered: "the measurement plus 10%" lies above each row the brief names (the board page 84,797 +
-  10% = 93,277 against 87,500; `./ui` 30,611 against 29,800; `./Board` 47,476 against 43,200; `.` 118,011 against
+- No bytes row is lowered: "the measurement plus 10%" lies above each row the brief names (the board page 84,791 +
+  10% = 93,270 against 87,500; `./ui` 30,611 against 29,800; `./Board` 47,476 against 43,200; `.` 118,011 against
   107,300). The lead's call: lowered to the measurement rounded up to 100 B, the board page would be 84,800 and `./ui`
   27,900.
 - Fit's ladder skips a form whose needs pass the room before laying it out, and flowchart's wide, tall and narrow
-  forms now say what they need (`Kit.needs`): drawn left to right by the layered engine with no groups and no rules,
+  forms now say what they need (internal/needs.ts): drawn left to right by the layered engine with no groups and no rules,
   at least the widest node of each rank plus the gaps between ranks (half gaps when lines carry labels, which ride
   half ranks), or the title, plus the margins; anything else needs nothing (0), and is laid out as before. The bound
   is the frame's own floor, never above the drawn width, so the same form is drawn and every drawing is

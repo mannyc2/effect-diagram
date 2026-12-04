@@ -3330,25 +3330,29 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
 
 ## 2026-12-03: bytes ./types/flowchart/mermaid, 56,400 -> 56,800, and lines, step 7 Flowchart, 1,540 -> 1,550 (the package 40,890 -> 40,900)
 
-- Step and commit: 4 and 7, 6fa8ece0 and 87a5e248 (lane speed-3, item C), on b9a66694 and a8537579
-- Measurement: 56,783 B gzip by `bun bench/gates/bytes.ts` (load 7.7; 56,328 at b6c68a2b), rounded up to 100 B:
-  56,800. Step 7 +1,549 code lines by `bun bench/gates/lines.ts` (+21 by the lane, by bench/lib/loc.ts's count over
-  b6c68a2b), rounded up to 10: 1,550; the package budget is the sum of the step rows. Every other row inside:
-  `./types/swimlane/mermaid` 52,995 of 53,000, the board page 84,797 of 87,500, the flowchart page, draw only,
-  51,051 of 53,100, the other graph types 30 to 110 B up (the repeated-pair loop and the draw's `prepared`).
+- Step and commit: 4 and 7, 6fa8ece0 and 87a5e248 (lane speed-3, item C), on b9a66694 and a8537579; the bound in its own
+  module, 613ce757 and 2579f008
+- Measurement: 56,783 B gzip by `bun bench/gates/bytes.ts` at f5151d37 (load 7.7; 56,328 at b6c68a2b), rounded up to
+  100 B: 56,800; 56,780 at 2579f008. Step 7 +1,549 code lines by `bun bench/gates/lines.ts` at f5151d37 (+21 by the
+  lane, by bench/lib/loc.ts's count over b6c68a2b), rounded up to 10: 1,550; 1,550 at 2579f008. The package budget is
+  the sum of the step rows. Every other row inside at 2579f008: `./types/swimlane/mermaid` 52,994 of 53,000, the
+  board page 84,791 of 87,500, the flowchart page, draw only, 51,034 of 53,100, the other graph types 19 to 54 B up
+  (the repeated-pair loop and the draw's `prepared`).
 - Cause: by module, minified (Bun.build's metafile with the gate's options), against b6c68a2b: engines/layered.ts
-  +276 (`flowExtent`, the least width of a left-to-right layered graph from its ranks), internal/graph.ts +352
-  (`needs`, the draw's `prepared`, the repeated-pair loop of item D), types/flowchart/drawing.ts +397 (what the
-  needs measured, kept for the attempt's draw by its settings and checked against every member of the context;
-  `needsOf`; the last spec), types/flowchart/draw.ts +49 (`needs` on wide, tall and narrow): 1,074 B minified, 455
-  B gzip. What it buys: a form that cannot fit is skipped before its layout, and the form drawn reuses the parts its
+  +276 (`flowExtent`, the least width of a left-to-right layered graph from its ranks), internal/needs.ts
+  +330 (`needs`), internal/graph.ts +26 (the draw's `prepared`, the repeated-pair loop of item D),
+  types/flowchart/drawing.ts +398 (what the needs measured, kept for the attempt's draw by its settings and checked
+  against every member of the context; `needsOf`; the last spec), types/flowchart/draw.ts +52 (`needs` on wide,
+  tall and narrow): 1,082 B minified, 452 B gzip (at 2579f008). What it buys: a form that cannot fit is skipped before its layout, and the form drawn reuses the parts its
   needs measured, so a line end's state renders 2.1 to 2.5 times cheaper (`bun bench/behind.ts 100 chain line`,
   NOTES "Speed pass (lane speed-3)").
 - Smaller changes tried: the cache in the kit's `draw` for every graph type, 56,853 here and every graph type up,
   `./types/swimlane/mermaid` 53,413; the cache in flowchart's drawing, which swimlane shares, 56,797 and swimlane
   53,059 (swimlane then also carried flowchart's needs through `Flowchart.forms.slice(0, 3)`); the lookup passed
   only by flowchart, swimlane's own three forms, `flowExtent` for its one caller's direction and the needs' text
-  loop: 56,783 and 52,995. Not built: the measured parts and the bound as a kit helper (`Kit.measuring`), which would
+  loop: 56,783 and 52,995. The bound in graph.ts itself (as at f5151d37): its import of the layered engine came
+  ahead of the kit's other modules and reordered every graph type's bundle, 21 to 112 B gzip up on each (class's draw
+  +110); in its own module, which flowchart's draw.ts hands to `needsOf`, 19 to 54 (class's draw +41). Not built: the measured parts and the bound as a kit helper (`Kit.measuring`), which would
   move about 12 of step 7's lines to step 4 at the same bytes; the needs without the cache, a second measuring of the
   form drawn.
 - Win it back: types/flowchart/draw.ts's engines asked for by name (stress, grid, tree and manual, 6,676 B minified,

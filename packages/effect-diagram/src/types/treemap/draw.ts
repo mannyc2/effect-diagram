@@ -5,7 +5,8 @@
  * branch takes a categorical colour as a wash the look's text keeps 4.5:1 on; a class's own fill is drawn as given.
  * A node with no area (a value of 0, an empty section, a box under a pixel) and a name with no room are said
  * `omitted`, a name cut short `overflow`. One form: the chart fills its width (the model's, 640 when absent, never
- * wider than its room) and its height (400 when absent).
+ * wider than its room) and its height (400 when absent). Its cells tile the room by value, so it honours no layout
+ * rule, `Nudge` included, and says each is `unhonored`.
  *
  * Portions ported from Pele 1.13.0 (src/diagrams/treemap/format.ts), Copyright (c) 2026 kepano, MIT License; the
  * licence's text is in test/corpus/LICENSE-pele.
@@ -293,7 +294,7 @@ export const drawing: Diagram.Drawing<Treemap> = (model, context) => {
     marks,
     palette,
     points,
-    layout: honorsNone("treemap", context.settings.rules),
+    layout: honorsNone("treemap", context.settings.rules, "its cells tile the room by value"),
     fit: { ...base.fit, problems }
   })
 }

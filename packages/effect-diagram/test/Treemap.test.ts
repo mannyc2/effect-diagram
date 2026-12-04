@@ -208,4 +208,13 @@ classDef hot fill:#f96,stroke-width:2px,font-size:20px;`)
       }
     }
   })
+
+  it("keeps its cells where they tile, saying why it honours no Nudge", () => {
+    // It said every rule unhonored with no reason, and the declarations said every type honours `Nudge`.
+    const m = model(docs[0] ?? "")
+    const { problems } = draw({ ...m, layout: { rules: [{ _tag: "Nudge", targets: ["x"], dx: 1 }] } })
+    expect(problems.filter((p) => p.at.startsWith("/layout/")).map((p) => [p.code, p.message])).toEqual([
+      ["unhonored", "a treemap places its parts itself and honours no Nudge rule: its cells tile the room by value"]
+    ])
+  })
 })

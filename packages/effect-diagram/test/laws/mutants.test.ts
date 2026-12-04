@@ -4,7 +4,9 @@
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
+import * as Kernel from "effect-diagram/Kernel"
 import * as Part from "effect-diagram/Part"
+import type * as Problem from "effect-diagram/Problem"
 import * as Testing from "effect-diagram/testing"
 import * as Effect from "effect/Effect"
 import * as Schema from "effect/Schema"
@@ -18,11 +20,37 @@ const ReadsEveryLabel = Diagram.make(Model, {
   drawing: (model, context) => drawing({ ...model, title: model.nodes.map((n) => n.label!.trim()).join(", ") }, context)
 })
 
+/** drawTotal's second mutant: the drawing raises a code the toy does not list in its `codes`. */
+const unlisted: Problem.Problem = { code: "toy/unlisted", severity: "info", at: "", message: "a code of no list" }
+const raisesUnlisted: Diagram.Options<Model> = {
+  ...options,
+  name: "toy-raises-unlisted",
+  drawing: (model, context) =>
+    Kernel.map(drawing(model, context), (scene) => ({ ...scene, layout: [...scene.layout, unlisted] }))
+}
+const RaisesUnlisted = Diagram.make(Model, raisesUnlisted)
+/** The same drawing, with the code listed. */
+const ListsIt = Diagram.make(Model, {
+  ...raisesUnlisted,
+  codes: [...(options.codes ?? []), { code: "toy/unlisted", severity: "info", summary: "A code of no list." }]
+})
+
 /** fitSound's mutant: the drawing leaves the notes out without a word. */
 const DropsNotes = Diagram.make(Model, {
   ...options,
   name: "toy-drops-notes",
   drawing: (model, context) => drawing({ ...model, notes: [] }, context)
+})
+
+/** layoutHonest's mutant: the drawing lays out none of the rules it is given and says so of none. */
+const SaysNoRule = Diagram.make(Model, {
+  ...options,
+  name: "toy-says-no-rule",
+  drawing: (model, context) =>
+    Kernel.map(drawing(model, context), (scene) => ({
+      ...scene,
+      layout: scene.layout.filter((p) => p.code !== "unhonored")
+    }))
 })
 
 /** patchInverse's mutant: a node's label is trimmed when it decodes, so an inverse cannot put the spaces back. */
@@ -71,8 +99,17 @@ describe("each law fails on a planted mutation", () => {
   it.effect("drawTotal: a drawing that reads an optional label", () =>
     Testing.drawTotal(ReadsEveryLabel).pipe(Effect.flatMap(fails), Effect.provide(Testing.fixedText())))
 
+  it.effect("drawTotal: a drawing that raises a code its type does not list, and passes once it does", () =>
+    Effect.gen(function*() {
+      yield* fails(yield* Testing.drawTotal(RaisesUnlisted))
+      expect(yield* Testing.drawTotal(ListsIt)).toEqual({ law: "drawTotal", ok: true })
+    }).pipe(Effect.provide(Testing.fixedText())))
+
   it.effect("fitSound: a drawing that leaves the notes out silently", () =>
     Testing.fitSound(DropsNotes).pipe(Effect.flatMap(fails), Effect.provide(Testing.fixedText())))
+
+  it.effect("layoutHonest: a drawing that drops its rules silently", () =>
+    Testing.layoutHonest(SaysNoRule).pipe(Effect.flatMap(fails), Effect.provide(Testing.fixedText())))
 
   it.effect("patchInverse: a label that trims when it decodes", () =>
     Testing.patchInverse(TrimsLabels).pipe(Effect.flatMap(fails)))

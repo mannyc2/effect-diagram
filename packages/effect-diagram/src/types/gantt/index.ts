@@ -21,6 +21,19 @@ export const Gantt = /*#__PURE__*/ (() =>
   Diagram.make(Model, {
     ...drawable,
     describe,
+    // dprint-ignore: a table, one row per code
+    codes: [
+      { code: "gantt/date", severity: "warning", summary: "A date that does not read in the chart's date format." },
+      { code: "gantt/no-end", severity: "warning", summary: "A task with no end, duration or until: it ends where it starts.", fix: "gives it one day" },
+      { code: "gantt/excluded-always", severity: "warning", summary: "Every day after a task starts is excluded, so it never ends.", fix: "removes the excludes" },
+      { code: "gantt/too-much-work", severity: "warning", summary: "The chart takes too much work to schedule: the tasks left are drawn unscheduled." },
+      { code: "gantt/never-starts", severity: "warning", summary: "A task with no start, or that waits on a task that never ends or ends at one that never starts: drawn unscheduled." },
+      { code: "gantt/no-tasks", severity: "warning", summary: "The chart has no tasks." },
+      { code: "gantt/no-name", severity: "warning", summary: "A task with no name." },
+      { code: "gantt/backwards", severity: "warning", summary: "A task that ends before it starts." },
+      { code: "gantt/vert-milestone", severity: "warning", summary: "A task that is both a line down the chart and a milestone: drawn as the line." },
+      { code: "gantt/tick-interval", severity: "warning", summary: "A tick interval that is not a count and a unit (1week, 2day): round steps are drawn.", fix: "removes it" }
+    ],
     guide: {
       use: "Work over time: tasks with dates or durations, what each waits on, milestones, grouped in sections.",
       avoid:

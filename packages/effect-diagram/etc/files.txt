@@ -98,6 +98,8 @@ dist/internal/graph.d.ts
 dist/internal/graph.js
 dist/internal/hash.d.ts
 dist/internal/hash.js
+dist/internal/json.d.ts
+dist/internal/json.js
 dist/internal/keys.d.ts
 dist/internal/keys.js
 dist/internal/lines.d.ts
@@ -106,6 +108,8 @@ dist/internal/look.d.ts
 dist/internal/look.js
 dist/internal/motion.d.ts
 dist/internal/motion.js
+dist/internal/network.d.ts
+dist/internal/network.js
 dist/internal/order.d.ts
 dist/internal/order.js
 dist/internal/patch.d.ts
@@ -126,10 +130,14 @@ dist/internal/served.d.ts
 dist/internal/served.js
 dist/internal/sliced.d.ts
 dist/internal/sliced.js
+dist/internal/streams.d.ts
+dist/internal/streams.js
 dist/internal/text.d.ts
 dist/internal/text.js
 dist/internal/time.d.ts
 dist/internal/time.js
+dist/internal/unhonored.d.ts
+dist/internal/unhonored.js
 dist/testing/agent.d.ts
 dist/testing/agent.js
 dist/testing/drag.d.ts

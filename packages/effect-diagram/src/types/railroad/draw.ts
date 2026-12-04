@@ -15,6 +15,7 @@ import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import * as Run from "../../internal/run.ts"
 import * as Scenes from "../../internal/scene.ts"
+import { honorsNone } from "../../internal/unhonored.ts"
 import type * as Look from "../../Look.ts"
 import type * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
@@ -418,7 +419,8 @@ export const drawing: Diagram.Drawing<Railroad> = (model, context) => {
     ...base,
     type: "railroad",
     title: model.title ?? "",
-    description: model.description ?? describe(model)
+    description: model.description ?? describe(model),
+    layout: honorsNone("railroad", context.settings.rules)
   })
 }
 

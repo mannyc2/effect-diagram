@@ -41,7 +41,7 @@ const row = (name: string, value: string | undefined, cap = false): Array<Array<
   value === undefined || value === "" ? [] : [[name, cap ? value.charAt(0).toUpperCase() + value.slice(1) : value]]
 
 /** Alt text: the title, the counts, and the first requirements. */
-const describe = (model: RequirementDiagram): string => {
+export const describe = (model: RequirementDiagram): string => {
   const head = model.title === undefined ? "A requirement diagram" : `${model.title}: a requirement diagram`
   const first = model.requirements.slice(0, 4).map((r) => r.label ?? r.id).join("; ")
   const counts = `${model.requirements.length} requirements, ${model.elements?.length ?? 0} elements`

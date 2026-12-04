@@ -2425,3 +2425,142 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   merged without a conflict: 21 plants, the docs lane's 3 and this lane's 18th with its `command`. release.ts reads
   plant's lines and summary as they come, with no count, so the merge changed only its header: `docs.pages` is held
   by ready's bytes gate.
+
+## The five declared exports (lane exports)
+
+plan/API.md declared five exports that no step built: Diagram's `describe`, `network`, `scenes` and `prefixes`, and
+testing's `layoutHonest`. Each is built at its declaration (the API report's signatures are the declared ones), in the
+step its code belongs to: `describe` and `network` step 2 (Diagram), `layoutHonest` step 2 (testing), `scenes` and
+`prefixes` step 5 (the pipeline's streaming forms, beside `atWidths`); the type fixes `layoutHonest` asked for carry
+their families' trailers. None was cut.
+
+- `describe`: the model's own `description`, else the type's hook, else words from the catalog (the title, each
+  collection's count, the labels of the first four parts of its first node collection, "and 2 more"). Fifteen types
+  passed `describe: undefined` while their drawings already wrote their own alt text into the scene, saying more than
+  the catalog can: a mind map's root and branches ("A mind map of 5 ideas around Launch plan, branching into People;
+  Budget; Dates." against "A mindmap diagram of 5 nodes: ..."), a treemap's total ("Budget: 3 leaves, $1,300,000 in
+  all."), a swimlane's lanes, a flowchart's start. Their hook is now that same function (agentflow, architecture,
+  block, c4, class, er, flowchart, ishikawa, mindmap, requirement, state, swimlane, treemap, treeview, usecase; the
+  other 18 had hooks), so the scene and `describe` say one thing: test/Describe.test.ts holds all 33 guide examples
+  to `describe(type)(example) === scene.description`, and a model's own description to both. Each new hook is
+  exported from its type's `/draw` module, as the 18 are, but flowchart's: its declared `/draw` has four exports and
+  its declared index `describe: undefined`, so the hook is the index's value alone (no signature changes).
+- Where the library writes a description, and what each takes (the declarations are silent):
+  - `Svg.write`'s `<title>` and `<desc>`, and BoardView's `<desc>` and its screen-reader description (feature 52):
+    unchanged, the scene's `description`. Each built-in drawing writes `describe`'s words there, so a draw-only page
+    says them without loading `describe`, the catalog or a Schema.
+  - Board's snapshot: was the type's hook alone (`diagram.describe?.(model) ?? ""`), which dropped an author's
+    description and said nothing for a type with no hook; now the scene's description, as the view and the
+    snapshot's own SVG say it (3631fd1f, step 10).
+  - The Agent's `draw` words: the scene's description, else `Diagram.describe` of the salvaged model, for a served
+    type whose drawing writes none (7f4f4b0b, step 11).
+  - `network`'s scene: what `describe` says of a type named `network`; the catalog words are one helper (`said`).
+- `network`: drawn by the graph kit (internal/graph.ts), as the graph types are and s0's was, the lead's call: what a
+  Schema's parts draw with no draw function wears the designed look, with the type's engines and the author's layout
+  rules. internal/network.ts maps the catalog onto the kit's spec: every part of an edge collection with both ends
+  (`end: "from"` and `"to"`, one field each) is a line with a head and its label; every other part a box with its
+  label (the collection's `label` field, else its id); a part whose `parent` ref names another sits inside it, which
+  becomes a group with a caption. The kit picks the engine (the type's first, or the one its settings name,
+  `Layout.layered` when it lists none), expands the rules' selectors and honours them as for a flowchart. What
+  network leaves out is `omitted`: a line whose end names no part, a parent that names none or would hold the part
+  inside itself (cut where the loop closes, as compose cuts group loops). The first build was a plain drawing of its
+  own (131 lines, every rule `unhonored`, no look's cards); on the kit it is 70 lines and 6,293 B more on `.`, which
+  re-exports Diagram whole (b8ada3d4). `./Diagram` measures 48,828 B, within its 57,500 (22,702 at rewrite); a page
+  that never calls `network` loads none of it. test/Network.test.ts draws the toy (boxes, lines, nesting, labels, the
+  description), a model with every kind of loss, six built-in types' guide examples with every part a mark or
+  `omitted`, and a type that is a Schema alone (`Part.collection` and `Part.ref`, no draw function), the docs' "a
+  schema alone already draws": every word of its model drawn, no problem above info, `drawTotal` and every law hold.
+- `scenes`: each model's drawing runs in a `Stream.callback` and `Stream.switchMap` interrupts the stale one. Kernel's
+  slices yield between slices, so a new model cancels the old layout within one slice: test/Streams.test.ts counts
+  the slices a slow toy's stale drawing steps after the new model arrives (at most 1) and sees the stale model never
+  drawn. In between, after each slice that leaves a run unfinished, the run's `peek` scene, repainted with the look
+  and `provisional`, when it differs from the last. The watch wraps the type's drawing inside the stream, so `draw`,
+  Fit and the pipeline are unchanged. No built-in drawing or engine peeks today (`Run.flatMap`'s peek asks only the
+  next run, and Fit's attempts are flatMapped), so a built-in type gives its drawing alone; a run that peeks gets
+  provisional scenes (the slow toy's "so far"). Both streams live in internal/streams.ts, which Diagram re-exports as
+  it does `Types`: Bun keeps an external import of every module it bundles, used or not, so Diagram's own
+  `effect/Queue` sat on every page that draws (+19 B on the timeline page, draw only); a page that never streams now
+  drops the module.
+- `prefixes`: internal/json.ts reads the text chunk by chunk, each character once, from its first `{`: strings,
+  numbers and literals whole, an object inside a list only when it closes (a part half written waits for the next
+  chunk), and the lists and objects still open closed. The value is read with Schema's JSON decode (effect-tsgo
+  forbids `JSON.parse` in the library). It answers only when the value or what it says changes: a `syntax` warning
+  while any text lies outside the value (before the `{`, after the close, a part half written), a `syntax` error with
+  the last value once the text does not read, then nothing. Each value is salvaged within `Kernel.Budget` and drawn
+  as `scenes` draws (a newer value cancels the stale drawing). Streaming found a salvage bug, fixed (9c24bf28, step
+  2): a required field the input lacks (a prefix with `nodes` and no `edges` yet) was filled by `replace`, which
+  failed on the missing key and reset the writer, losing every part; it is `add` now. `drawTotal` streams each
+  model's JSON through `prefixes` cut at its quarters and holds each drawing to the law (d80af0fb).
+- `layoutHonest` (in `laws`, so test/laws runs it on all 33 types, the toy and its mutants): each sample's own rules,
+  then, on the sample without its own rules (through its Schema), rules of each kind it measures given two parts of
+  its first node collection that share a frame, one kind at a time, through the draw's `layout` layer so the law's
+  rules keep their pointers: two pins, an Align on y, a Gap of 160 px on x, a Nudge. Honoured is measured on the
+  parts' boxes (a type's named points first): pins in one frame keep the distances they ask for, aligned parts share
+  their centre, start or end, a gap holds between centres or starts, a nudge moves the part's marks from where the
+  plain drawing put them; the other kinds count as honoured unless reported. Reported means `unhonored`, `unmet` or
+  `clash` at `/layout/rules/<i>` or under it. A mutant that drops every rule silently fails it
+  (test/laws/mutants.test.ts).
+- What `layoutHonest` found, each fixed under its family's trailer: the graph kit said every unmet rule at
+  `/layout/rules`, so no one could tell which (now at its index among the author's rules), and a nudge on a group
+  neither moved it nor said so (unmet now, "a nudge moves no group"); architecture's sides and mindmap's ports were kit
+  rules ahead of the author's, so they now go through `arrange` and the author's keep their pointers; the grid engine
+  snapped a pin to its cell silently (a pin more than 1 px from its cell is unmet); cynefin, ishikawa, packet, railroad,
+  treemap and wardley place their parts themselves and said nothing of rules (each rule `unhonored` now,
+  internal/unhonored.ts's `honorsNone`); xychart's nudge moved only the marks whose `part` it named, so a bar series
+  (its bars name it among their `parts`) stayed put, unsaid; swimlane's lanes are its own bands, so a rule that places a
+  lane, or relates parts of two lanes across the flow, is unmet; and compose lays each group out alone, so a rule over
+  parts inside and outside a group was dropped (two nodes aligned across a group's edge drew 14 px apart, no problem):
+  such a rule comes back unmet when the engine honours its kind. The law itself learned that an event model draws the
+  arrow into a frame as the frame's part, so a part's box leaves out its edge marks when it has others.
+- `honorsNone` moved from compose to internal/unhonored.ts (a472ee95, step 4): once Diagram reached compose through
+  `network`, the docs pages of cynefin, packet, railroad, treemap and wardley, which took only `honorsNone` from
+  compose, came out 23.5 KB heavier each, over their rows; from its own module they are 134 to 193 B over rewrite's
+  figures. ishikawa keeps compose for its engines.
+- For the lead, not changed: Layout.ts says of `Nudge` "every type honours it", and the six types above report it
+  unhonored. `withGroups`'s run returns compose's placement and drops compose's own problems (`Composed.problems`):
+  pick reports what the main engine does not honour and the drawings report a line with no route, but a rule that a
+  group's own engine (by a `Group` rule) does not honour is reported only there and so is lost (read in the code,
+  not tested; no law gives a `Group` rule).
+- An engine bug, worked around in `laws` only: V8 13.6.233.17 in Node 24.14.1 (vitest's host) misreads object keys.
+  After `JSON.parse('{"p":"x","\\\\":2}')`, `JSON.parse('{"p":"x","\\u0000":1}')` has the keys `p` and a backslash,
+  not `p` and NUL (an escaped key whose decoded length and first raw characters match a key the same place already
+  had; Bun's engine reads it right, and a garbage collection between the two can clear it). Agentflow's sample 36
+  has a record whose keys begin `""` and a backslash (a look rule's `where`), sample 29 a `meta` whose keys begin `""`
+  and NUL: `roundTrip` reads 29 before 36, but once `drawTotal` parsed all 50 samples' JSON through `prefixes`, the
+  line form (which reads values with `Jsonc.parse`) read 29's NUL as a backslash, three runs in four. `laws` now runs
+  `roundTrip` first (the six tests that pin the order with it). On that Node, the line form, the JSON formats and
+  `prefixes` can misread such keys: each reads its values with `JSON.parse`, directly or through Schema's JSON
+  decode, and no fix of ours is short of a JSON reader that does not call it. The repro, for an issue to Node or V8
+  (not filed), run in a fresh vitest worker on the Node below; Bun 1.4.2 prints `[ 112, 0 ]`:
+
+  <!-- dprint-ignore -->
+  ```js
+  // Node v24.14.1, V8 13.6.233.17-node.44, macOS arm64
+  JSON.parse('{"p":"x","\\\\":2}') // an object with the keys "p" and "\" (one backslash)
+  const o = JSON.parse('{"p":"x","\\u0000":1}') // the keys "p" and U+0000
+  console.log(Object.keys(o).map((k) => k.charCodeAt(0)))
+  // expected: [ 112, 0 ]   (without the first call, it prints this)
+  // actual:   [ 112, 92 ]  (the second key read as a backslash)
+  ```
+- `Diagram.codes`, the lead's addition for the docs' type pages (FRICTION.md, "a type's own problem codes"):
+  `Options.codes` takes the type's own rows of the codes table (`Problem.TypeCodeInfo`: a namespaced code, its
+  severity, a summary and what its fix does) and `make` attaches them, empty when none. Nine types list 46 codes:
+  gantt 10, sequence 10, xychart 7, sankey 5, venn 5, radar 3, quadrantChart 3, pie 2, gitGraph 1. The docs' count,
+  42 in seven types, missed quadrantChart's three (its camel-case name) and gitGraph's `refused` (a template
+  literal): the list is every raise site read, by grep for `<type>/<word>` in quotes and backticks. The rows sit in
+  each type's index, beside the Schema, so no draw-only page loads them (0 B on each; +45 to +458 B on the types'
+  own rows and their Mermaid pages). The law holds the list: `drawTotal` checks every problem of its draws, of
+  salvage on broken input and of the streamed prefixes, and `corpus` every problem of the read, the write, the read
+  back and the draw, against the 31 and the type's `codes`. Before the types listed theirs it failed in ten types'
+  tests (the nine and the test toy's `toy/unconnected`), each on its first unlisted code; its mutant raises
+  `toy/unlisted` and fails, then passes once the code is listed (test/laws/mutants.test.ts). A code raised only on a
+  path no sample or example reaches passes unseen; the grep above is what lists those.
+- Lines and bytes, by the gates at 6e99d1dc against b6c68a2b (rewrite's b8d4defd measures the same): step 2 +281
+  (`layoutHonest` 137, `network` 76, `describe` 28, `drawTotal`'s prefixes 11, `codes` 29), step 5 +129 (the streams
+  118, their module 11), the type fixes and codes within their steps' rows but the trees family's (+17); `.` +9,410
+  (`network` 7,838, 6,293 of it the graph kit; the streams 921, `describe` 472, the layout fixes 192), `./Diagram`
+  +26,126 (within its row), `./testing` +3,628 (outside the gate), flowchart's and swimlane's readers +183 and +411 (the
+  kit's and compose's fixes), and every draw-only page within its row, none raised: the flowchart page +408 (143 of it
+  the bundle's module order once `network` imports the kit: its minified code is 126,391 B either way, the same
+  statements in another order), the toy page +185, the others 26 B or less. The rows rise through this lane's
+  FRICTION.md entries.

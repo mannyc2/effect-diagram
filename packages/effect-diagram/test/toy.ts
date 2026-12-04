@@ -75,6 +75,7 @@ export const options: Diagram.Options<Model> = {
   forms,
   engines,
   lint: [unconnected],
+  codes: [{ code: "toy/unconnected", severity: "warning", summary: "A node no edge touches." }],
   guide: { use: "Steps and the edges between them.", avoid: "Anything else.", example }
 }
 

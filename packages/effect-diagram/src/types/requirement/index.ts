@@ -11,7 +11,7 @@
  * @since 1.0.0
  */
 import * as Diagram from "../../Diagram.ts"
-import { drawable } from "./draw.ts"
+import { describe, drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
 export { Element, Kind, Model, Relation, RelationType, Requirement } from "./model.ts"
@@ -20,7 +20,7 @@ export type { RequirementDiagram as Model_ } from "./model.ts"
 export const RequirementDiagram = /*#__PURE__*/ (() =>
   Diagram.make(Model, {
     ...drawable,
-    describe: undefined,
+    describe,
     guide: {
       use: "Requirements, how they are verified and their risk, and the parts of a system that satisfy or test them.",
       avoid: "Records and their keys (use er); steps of a process (use flowchart).",

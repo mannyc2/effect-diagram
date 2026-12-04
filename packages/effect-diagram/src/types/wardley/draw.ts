@@ -19,6 +19,7 @@ import type * as Fit from "../../Fit.ts"
 import { keysOf } from "../../internal/keys.ts"
 import * as Run from "../../internal/run.ts"
 import * as Scenes from "../../internal/scene.ts"
+import { honorsNone } from "../../internal/unhonored.ts"
 import type * as Look from "../../Look.ts"
 import type * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
@@ -502,6 +503,7 @@ export const drawing: Diagram.Drawing<Wardley> = (model, context) => {
     title: model.title ?? "",
     description: model.description ?? describe(model),
     marks: [...heading, ...base.marks],
+    layout: honorsNone("wardley", context.settings.rules),
     fit: { ...base.fit, problems: c.problems }
   })
 }

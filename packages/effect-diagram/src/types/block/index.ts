@@ -15,7 +15,7 @@
  * @since 1.0.0
  */
 import * as Diagram from "../../Diagram.ts"
-import { drawable } from "./draw.ts"
+import { describe, drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
 export { Block, Edge, Model, Shape, Way } from "./model.ts"
@@ -24,7 +24,7 @@ export type { BlockDiagram as Model_ } from "./model.ts"
 export const BlockDiagram = /*#__PURE__*/ (() =>
   Diagram.make(Model, {
     ...drawable,
-    describe: undefined,
+    describe,
     guide: {
       use: "Parts set out in rows and columns as the author places them: a system's layers, a board of blocks.",
       avoid: "Steps that follow from each other (use flowchart); services wired by their sides (use architecture).",

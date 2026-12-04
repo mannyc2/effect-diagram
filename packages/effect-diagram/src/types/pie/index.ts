@@ -21,6 +21,10 @@ export const Pie = /*#__PURE__*/ (() =>
   Diagram.make(Model, {
     ...drawable,
     describe,
+    codes: [
+      { code: "pie/no-slices", severity: "warning", summary: "The pie has no slices." },
+      { code: "pie/empty", severity: "warning", summary: "Every slice is 0: the pie is drawn empty." }
+    ],
     guide: {
       use: "Shares of one whole, a few parts: votes, a budget split, file types by size.",
       avoid: "Values that are not parts of a whole, or comparing sizes closely (an xychart's bars read more exactly).",

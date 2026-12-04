@@ -19,6 +19,7 @@ import { hash } from "../../internal/hash.ts"
 import * as Looks from "../../internal/look.ts"
 import * as Run from "../../internal/run.ts"
 import * as Scenes from "../../internal/scene.ts"
+import { honorsNone } from "../../internal/unhonored.ts"
 import type * as Look from "../../Look.ts"
 import type * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
@@ -115,9 +116,29 @@ const squarify = (
 const inkOn = (fill: string): string =>
   (Color.ratio("#ffffff", fill) ?? 0) > (Color.ratio("#1a2028", fill) ?? 21) ? "#ffffff" : "#1a2028"
 
+/** Each node's box, its nodes in order, its branch, its size: a section's is its nodes', a leaf's its value. */
+const grow = (model: Treemap) => {
+  const ids = new Set(model.nodes.map((n) => n.id))
+  const kids = new Map<string | undefined, Array<Node>>()
+  for (const n of model.nodes) {
+    const p = n.parent !== n.id && ids.has(n.parent ?? "") ? n.parent : undefined
+    kids.set(p, [...(kids.get(p) ?? []), n])
+  }
+  let leaves = 0
+  const box = (n: Node, series: number, depth: number): Box => {
+    const list = (kids.get(n.id) ?? []).map((c) => box(c, series, depth + 1))
+    const own = n.value !== undefined && n.value > 0 && Number.isFinite(n.value) ? n.value : 0
+    if (list.length === 0 && own > 0) leaves++
+    const value = list.length === 0 ? own : list.reduce((s, b) => s + b.value, 0)
+    return { n, kids: list, series, depth, value, x: 0, y: 0, w: 0, h: 0, head: 0 }
+  }
+  return { roots: (kids.get(undefined) ?? []).map((n, i) => box(n, i, 0)), leaves }
+}
+
 /** Alt text: the leaves and the total, then the tree as an indented list, each node with its value and share. */
-const describe = (model: Treemap, roots: ReadonlyArray<Box>, fmt: (v: number) => string, leaves: number): string => {
-  const total = roots.reduce((s, b) => s + b.value, 0)
+export const describe = (model: Treemap): string => {
+  const { roots, leaves } = grow(model)
+  const [total, fmt] = [roots.reduce((s, b) => s + b.value, 0), formatter(model.valueFormat ?? ",")]
   const out = [`${model.title ?? "A treemap"}: ${leaves} leaves, ${fmt(total)} in all.`]
   const visit = (b: Box, depth: number): void => {
     const share = total > 0 ? ((b.value / total) * 100).toFixed(b.value / total < 0.1 ? 1 : 0) : "0"
@@ -137,22 +158,7 @@ export const drawing: Diagram.Drawing<Treemap> = (model, context) => {
     return { ...m.font, size: t.size, lineHeight: t.line / t.size, weight: weight ?? t.weight }
   }
   const [body, small, bold, heading] = [font("body"), font("caption"), font("caption", 600), font("title")]
-  const ids = new Set(model.nodes.map((n) => n.id))
-  const kids = new Map<string | undefined, Array<Node>>()
-  for (const n of model.nodes) {
-    const p = n.parent !== n.id && ids.has(n.parent ?? "") ? n.parent : undefined
-    kids.set(p, [...(kids.get(p) ?? []), n])
-  }
-  // Each node's box, its nodes in order, its branch, its size: a section's is its nodes', a leaf's its value.
-  let leaves = 0
-  const grow = (n: Node, series: number, depth: number): Box => {
-    const list = (kids.get(n.id) ?? []).map((c) => grow(c, series, depth + 1))
-    const own = n.value !== undefined && n.value > 0 && Number.isFinite(n.value) ? n.value : 0
-    if (list.length === 0 && own > 0) leaves++
-    const value = list.length === 0 ? own : list.reduce((s, b) => s + b.value, 0)
-    return { n, kids: list, series, depth, value, x: 0, y: 0, w: 0, h: 0, head: 0 }
-  }
-  const roots = (kids.get(undefined) ?? []).map((n, i) => grow(n, i, 0))
+  const { roots, leaves } = grow(model)
   const room = context.width
   const margin = room !== undefined && room < 480 ? m.space.margin.narrow : m.space.margin.wide / 2
   const W = Math.min(model.width ?? 640, room === undefined ? Infinity : Math.max(200, room - 2 * margin))
@@ -266,10 +272,11 @@ export const drawing: Diagram.Drawing<Treemap> = (model, context) => {
     ...base,
     type: "treemap",
     title: model.title ?? "",
-    description: describe(model, roots, fmt, leaves),
+    description: model.description ?? describe(model),
     marks,
     palette,
     points,
+    layout: honorsNone("treemap", context.settings.rules),
     fit: { ...base.fit, problems }
   })
 }

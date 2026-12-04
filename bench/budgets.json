@@ -538,10 +538,10 @@
   },
   "entries": {
    ".": {
-    "budget": 107300,
+    "budget": 116700,
     "kind": "measured",
-    "measured": 107284,
-    "raised": "FRICTION.md, 2026-12-03: bytes ., 106,900 -> 107,300 (step 12: the board's pin, press plates and view registry; 107,225 by bytes.ts, rounded up to 100 B; 107,284 merged with rewrite 41628b88, whose own is 106,867); earlier FRICTION.md, 2026-12-03: bytes ., 106,800 -> 106,900, the board page, 77,900 -> 78,000, and the kanban page, draw only, 21,500 -> 21,600 (step 10, Diagram.draw's paint yield made conditional, the lead's call: 106,809 by bytes.ts on that commit, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ., 99,300 -> 106,800 (step 10 merged with rewrite d9bdffb0: rewrite's barrel 92,572 with step 10's Board and Drag; 100,120 on the lane alone at e36d67a0, the key walk and `base` included; 106,775 by bytes.ts at 2455f544, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 86,100 -> 99,300 (step 10: the barrel holds Board and Drag, the drag algebra and the session; 99,236 by bytes.ts at 5569d702, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 85,200 -> 86,100 (step 8e: the barrel holds Layout.radial, 86,086 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 85,100 -> 85,200 (step 8e merged with rewrite at 1a159a4e: 85,119 by bytes.ts, rounded up to 100 B; step 8e's overlap check, Svg loop and lines fix on top of steps 8c and 8d); earlier FRICTION.md, 2026-12-02: bytes ., 85,000 -> 85,100 (steps 8c and 8d merged: 85,002 by bytes.ts at d4e73659, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 83,600 -> 85,000 (step 8d: the barrel holds Layout.tree, 84,950 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 82,500 -> 83,600 (step 9 at c42d4e9e: the barrel holds Motion, 83,562 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 73,100 -> 82,500 (step 3 with steps 4 and 6 merged: the barrel holds every module, and ./Scene, ./Data and ./Mermaid rose)",
+    "measured": 116694,
+    "raised": "FRICTION.md, 2026-12-03: bytes ., 107,300 -> 116,700 (lane exports: the declared describe, scenes, prefixes and network, network on the graph kit by the lead's call, all of which the barrel holds as it re-exports Diagram whole, and layoutHonest's layout fixes; 116,694 by bytes.ts at 6e99d1dc, rounded up to 100 B, against 107,284 at b6c68a2b and rewrite's b8d4defd); earlier FRICTION.md, 2026-12-03: bytes ., 106,900 -> 107,300 (step 12: the board's pin, press plates and view registry; 107,225 by bytes.ts, rounded up to 100 B; 107,284 merged with rewrite 41628b88, whose own is 106,867); earlier FRICTION.md, 2026-12-03: bytes ., 106,800 -> 106,900, the board page, 77,900 -> 78,000, and the kanban page, draw only, 21,500 -> 21,600 (step 10, Diagram.draw's paint yield made conditional, the lead's call: 106,809 by bytes.ts on that commit, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ., 99,300 -> 106,800 (step 10 merged with rewrite d9bdffb0: rewrite's barrel 92,572 with step 10's Board and Drag; 100,120 on the lane alone at e36d67a0, the key walk and `base` included; 106,775 by bytes.ts at 2455f544, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 86,100 -> 99,300 (step 10: the barrel holds Board and Drag, the drag algebra and the session; 99,236 by bytes.ts at 5569d702, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 85,200 -> 86,100 (step 8e: the barrel holds Layout.radial, 86,086 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 85,100 -> 85,200 (step 8e merged with rewrite at 1a159a4e: 85,119 by bytes.ts, rounded up to 100 B; step 8e's overlap check, Svg loop and lines fix on top of steps 8c and 8d); earlier FRICTION.md, 2026-12-02: bytes ., 85,000 -> 85,100 (steps 8c and 8d merged: 85,002 by bytes.ts at d4e73659, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 83,600 -> 85,000 (step 8d: the barrel holds Layout.tree, 84,950 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 82,500 -> 83,600 (step 9 at c42d4e9e: the barrel holds Motion, 83,562 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 73,100 -> 82,500 (step 3 with steps 4 and 6 merged: the barrel holds every module, and ./Scene, ./Data and ./Mermaid rose)",
     "from": "s0-core 64,864, s3-gantt 61,564, s2-sequence 62,104, s4-charts-morph 65,850 (at e4d79771, with Data, Motion and Scale, by bytes.ts; 61,552 at 3b6a9f06), s1-board-drag 66,393 (at 89f5479e)",
     "headroom": 0.1,
     "file": "src/index.ts"
@@ -615,10 +615,10 @@
     "file": "src/Kernel.ts"
    },
    "./Layout": {
-    "budget": 26500,
+    "budget": 26600,
     "kind": "measured",
-    "measured": 26446,
-    "raised": "FRICTION.md, 2026-12-02: bytes ./Layout, 23,400 -> 26,500 (step 8b: Layout.grid, the declared grid engine; 26,446 by bytes.ts after merging rewrite 8a208388, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ./Layout, 21,700 -> 23,400 (step 8f: Layout.stress, the declared stress engine; 23,321 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ./Layout, 20,700 -> 21,700 (step 8e: Layout.radial, the declared radial engine; 21,640 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ./Layout, 20,100 -> 20,700 (step 8d: Layout.tree, the declared tree engine; 20,694 by bytes.ts, rounded up to 100 B)",
+    "measured": 26569,
+    "raised": "FRICTION.md, 2026-12-03: bytes ./Layout, 26,500 -> 26,600, ./types/flowchart/mermaid, 56,400 -> 56,600, ./types/swimlane/mermaid, 53,000 -> 53,400, and the board page, 87,500 -> 87,600 (lane exports: layoutHonest's fixes, the grid's pin check and compose's rule across a group; 26,569 by bytes.ts at 6e99d1dc, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ./Layout, 23,400 -> 26,500 (step 8b: Layout.grid, the declared grid engine; 26,446 by bytes.ts after merging rewrite 8a208388, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ./Layout, 21,700 -> 23,400 (step 8f: Layout.stress, the declared stress engine; 23,321 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ./Layout, 20,700 -> 21,700 (step 8e: Layout.radial, the declared radial engine; 21,640 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ./Layout, 20,100 -> 20,700 (step 8d: Layout.tree, the declared tree engine; 20,694 by bytes.ts, rounded up to 100 B)",
     "from": "s0-core 18,195, s3-gantt 15,037, s2-sequence 15,038, s4-charts-morph 15,037, s1-board-drag 14,985 (at 89f5479e)",
     "headroom": 0.1,
     "file": "src/Layout.ts"
@@ -1003,12 +1003,12 @@
    },
    "./types/flowchart/mermaid": {
     "file": "src/types/flowchart/mermaid.ts",
-    "budget": 56400,
+    "budget": 56600,
     "kind": "measured",
-    "measured": 56328,
+    "measured": 56511,
     "measuredAt": "step 7, bun bench/gates/bytes.ts at 6bcf993b: 48,059, under the ceiling; raised at step 8b (see raised)",
     "basis": "family graphs: the largest spiked /mermaid entry among flowchart, gantt, pie, sequence, xychart, plus 10% (the grid family's row); a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%",
-    "raised": "FRICTION.md, 2026-12-03: bytes ./types/flowchart/mermaid, 56,300 -> 56,400 (step 10 merged with rewrite d9bdffb0: 56,219 on rewrite alone; step 10's Diagram.ts, Part.ts and internal/graph.ts; 56,328 by bytes.ts at 2455f544, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ./types/flowchart/mermaid, 56,200 -> 56,300, and ./types/timeline/model, 2,500 -> 2,600 (lane follow-ups, steps 3 and 7: optionalKey overrides, the arbitrary's style bounds and the kit's own lookups; 56,209 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ., 92,000 -> 92,200, ./types/flowchart/mermaid, 56,000 -> 56,200, ./types/journey/model, 2,500 -> 2,600, and ./types/swimlane/mermaid, 52,700 -> 52,800 (lane follow-ups, step 3: Look's ranges; 56,185 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ./types/flowchart/mermaid, 52,700 -> 56,000 (step 7's piece in step 8b: flowchart's engines hold stress, grid, tree, manual and rail after layered, as plan/API.md declares; 55,935 by bytes.ts after merging rewrite 8a208388, rounded up to 100 B)"
+    "raised": "FRICTION.md, 2026-12-03: bytes ./Layout, 26,500 -> 26,600, ./types/flowchart/mermaid, 56,400 -> 56,600, ./types/swimlane/mermaid, 53,000 -> 53,400, and the board page, 87,500 -> 87,600 (lane exports: layoutHonest's fixes in the grid, the graph kit and compose; 56,511 by bytes.ts at 6e99d1dc, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ./types/flowchart/mermaid, 56,300 -> 56,400 (step 10 merged with rewrite d9bdffb0: 56,219 on rewrite alone; step 10's Diagram.ts, Part.ts and internal/graph.ts; 56,328 by bytes.ts at 2455f544, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ./types/flowchart/mermaid, 56,200 -> 56,300, and ./types/timeline/model, 2,500 -> 2,600 (lane follow-ups, steps 3 and 7: optionalKey overrides, the arbitrary's style bounds and the kit's own lookups; 56,209 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ., 92,000 -> 92,200, ./types/flowchart/mermaid, 56,000 -> 56,200, ./types/journey/model, 2,500 -> 2,600, and ./types/swimlane/mermaid, 52,700 -> 52,800 (lane follow-ups, step 3: Look's ranges; 56,185 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ./types/flowchart/mermaid, 52,700 -> 56,000 (step 7's piece in step 8b: flowchart's engines hold stress, grid, tree, manual and rail after layered, as plan/API.md declares; 55,935 by bytes.ts after merging rewrite 8a208388, rounded up to 100 B)"
    },
    "./types/flowchart/model": {
     "file": "src/types/flowchart/model.ts",
@@ -1551,12 +1551,12 @@
    },
    "./types/swimlane/mermaid": {
     "file": "src/types/swimlane/mermaid.ts",
-    "budget": 53000,
+    "budget": 53400,
     "kind": "estimated",
-    "measured": 52904,
+    "measured": 53314,
     "measuredAt": "step 8a, bun bench/gates/bytes.ts at 373cf8ae: the lower of the ceiling (52,700) and 50,321 plus 10% is the ceiling",
     "basis": "family graphs: the largest spiked /mermaid entry among flowchart, gantt, pie, sequence, xychart, plus 10% (the grid family's row); a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%",
-    "raised": "FRICTION.md, 2026-12-03: bytes ./types/swimlane/mermaid, 52,800 -> 53,000 (step 10 merged with rewrite d9bdffb0: 52,785 on rewrite alone; step 10's Diagram.ts, Part.ts and internal/graph.ts; 52,904 by bytes.ts at 2455f544, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ., 92,000 -> 92,200, ./types/flowchart/mermaid, 56,000 -> 56,200, ./types/journey/model, 2,500 -> 2,600, and ./types/swimlane/mermaid, 52,700 -> 52,800 (lane follow-ups, step 3: Look's ranges; 52,725 by bytes.ts, rounded up to 100 B)"
+    "raised": "FRICTION.md, 2026-12-03: bytes ./Layout, 26,500 -> 26,600, ./types/flowchart/mermaid, 56,400 -> 56,600, ./types/swimlane/mermaid, 53,000 -> 53,400, and the board page, 87,500 -> 87,600 (lane exports: layoutHonest's fixes in the grid, the graph kit, compose and swimlane's lanes; 53,314 by bytes.ts at 6e99d1dc, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ./types/swimlane/mermaid, 52,800 -> 53,000 (step 10 merged with rewrite d9bdffb0: 52,785 on rewrite alone; step 10's Diagram.ts, Part.ts and internal/graph.ts; 52,904 by bytes.ts at 2455f544, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ., 92,000 -> 92,200, ./types/flowchart/mermaid, 56,000 -> 56,200, ./types/journey/model, 2,500 -> 2,600, and ./types/swimlane/mermaid, 52,700 -> 52,800 (lane follow-ups, step 3: Look's ranges; 52,725 by bytes.ts, rounded up to 100 B)"
    },
    "./types/swimlane/model": {
     "file": "src/types/swimlane/model.ts",
@@ -1793,10 +1793,10 @@
     "file": "src/types/xychart/model.ts"
    },
    "board page": {
-    "budget": 87500,
+    "budget": 87600,
     "kind": "measured",
-    "measured": 87489,
-    "raised": "FRICTION.md, 2026-12-03: bytes board page, 78,000 -> 87,500 (step 12: the page with BoardView hydrating, copy as an image in it; 87,489 by bytes.ts merged with rewrite 41628b88, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ., 106,800 -> 106,900, the board page, 77,900 -> 78,000, and the kanban page, draw only, 21,500 -> 21,600 (step 10, Diagram.draw's paint yield made conditional, the lead's call: 77,930 by bytes.ts on that commit, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes board page, 67,600 -> 77,900 (step 10 merged with rewrite d9bdffb0: the flowchart's drawing grew in rewrite, its page 41,542 -> 50,429 (step 8b's declared engines, the follow-ups' range check), and 68,495 on the lane alone at e36d67a0; 77,893 by bytes.ts at 2455f544, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes board page, 50,900 -> 67,600 (step 10, the lead's call: the page before its view, the flowchart's drawing (the flowchart page alone is 41,542) with the session, the drag algebra and the transitions; 67,595 by bytes.ts at 5569d702, rounded up to 100 B)",
+    "measured": 87581,
+    "raised": "FRICTION.md, 2026-12-03: bytes ./Layout, 26,500 -> 26,600, ./types/flowchart/mermaid, 56,400 -> 56,600, ./types/swimlane/mermaid, 53,000 -> 53,400, and the board page, 87,500 -> 87,600 (lane exports: layoutHonest's fixes in the grid, the graph kit and compose; 87,581 by bytes.ts at 6e99d1dc, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes board page, 78,000 -> 87,500 (step 12: the page with BoardView hydrating, copy as an image in it; 87,489 by bytes.ts merged with rewrite 41628b88, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ., 106,800 -> 106,900, the board page, 77,900 -> 78,000, and the kanban page, draw only, 21,500 -> 21,600 (step 10, Diagram.draw's paint yield made conditional, the lead's call: 77,930 by bytes.ts on that commit, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes board page, 67,600 -> 77,900 (step 10 merged with rewrite d9bdffb0: the flowchart's drawing grew in rewrite, its page 41,542 -> 50,429 (step 8b's declared engines, the follow-ups' range check), and 68,495 on the lane alone at e36d67a0; 77,893 by bytes.ts at 2455f544, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes board page, 50,900 -> 67,600 (step 10, the lead's call: the page before its view, the flowchart's drawing (the flowchart page alone is 41,542) with the session, the drag algebra and the transitions; 67,595 by bytes.ts at 5569d702, rounded up to 100 B)",
     "from": "s1 RESULTS section 2 at 89f5479e (46,212 at c779a299): flowchart type, session, drag, view, tables and hydration; 61,126 B before the PURE marks; today's ./ui board 24,283 B holds no type",
     "headroom": 0.1,
     "fixture": "bench/fixtures/board-page.ts"
@@ -2173,7 +2173,8 @@
     "measuredAt": "step 8d, bun bench/gates/lines.ts at eb155ff5: the lower of the row (350) and 349 plus 10% (390) is 350"
    },
    "treemap": {
-    "budget": 460,
+    "budget": 480,
+    "raised": "FRICTION.md, 2026-12-03: lines, type treemap, 460 -> 480 (lane exports: the trees family 1,463 code lines by lines.ts at 6e99d1dc against its rows' 1,450, rounded up to 10; the describe hooks, the rules said unhonored and ishikawa's honorsNone from its own module)",
     "kind": "estimated",
     "point": 417,
     "today": 657,
@@ -2261,8 +2262,8 @@
   },
   "steps": {
    "2 Model": {
-    "budget": 1950,
-    "kind": "measured 1,632 + estimated 58 (29-117); plus random edits' own row, 90 (its first measurement, 74 code lines in testing/index.ts, plus 10%, rounded up to 10; FRICTION.md, 2026-12-02: lines, step 2 Model, 1,860 -> 1,950)"
+    "budget": 2220,
+    "kind": "measured 1,632 + estimated 58 (29-117); plus random edits' own row, 90 (its first measurement, 74 code lines in testing/index.ts, plus 10%, rounded up to 10; FRICTION.md, 2026-12-02: lines, step 2 Model, 1,860 -> 1,950); plus the declared describe, network and layoutHonest, in the row's measured basis and never built, and Diagram.codes, the lead's addition, 270 (lane exports: +281 code lines by lines.ts at 6e99d1dc, the row's 15 left, rounded up to 10; FRICTION.md, 2026-12-03: lines, step 2 Model, 1,950 -> 2,220)"
    },
    "3 Paint": {
     "budget": 1970,
@@ -2273,8 +2274,8 @@
     "kind": "measured 3,315 + estimated 345 (227-599)"
    },
    "5 Fit": {
-    "budget": 340,
-    "kind": "measured; FRICTION.md, 2026-12-03: lines, step 5 Fit, 310 -> 340 (lane follow-ups: the pipeline's range check, 338 code lines by lines.ts, rounded up to 10)"
+    "budget": 470,
+    "kind": "measured; FRICTION.md, 2026-12-03: lines, step 5 Fit, 310 -> 340 (lane follow-ups: the pipeline's range check, 338 code lines by lines.ts, rounded up to 10); FRICTION.md, 2026-12-03: lines, step 5 Fit, 340 -> 470 (lane exports: the declared scenes and prefixes, in the row's measured basis and never built, 467 code lines by lines.ts, rounded up to 10)"
    },
    "6 Read": {
     "budget": 810,

@@ -11,7 +11,7 @@
  * @since 1.0.0
  */
 import * as Diagram from "../../Diagram.ts"
-import { drawable } from "./draw.ts"
+import { describe, drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
 export { Model, Node, Shape } from "./model.ts"
@@ -20,7 +20,7 @@ export type { Mindmap as Model_ } from "./model.ts"
 export const Mindmap = /*#__PURE__*/ (() =>
   Diagram.make(Model, {
     ...drawable,
-    describe: undefined,
+    describe,
     guide: {
       use: "Ideas branching from one topic: a brainstorm, an outline, the parts of a subject.",
       avoid: "Steps in order or decisions (use flowchart); files and folders (use treeView); sizes (use treemap).",

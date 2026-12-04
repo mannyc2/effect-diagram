@@ -386,7 +386,8 @@ export const salvage = <M>(
     const inArray = leaf?.code === "cycle" ? path.length - 1 : path.findLastIndex((t) => typeof t === "number")
     if (inArray > 0) w.push({ op: "remove", path: path.slice(0, inArray + 1) })
     else if (typeof head === "string" && Object.hasOwn(empty, head)) {
-      w.push({ op: "replace", path: [head], value: Keys.toJson(empty[head]) })
+      // `add`, not `replace`: a field the input lacks takes the example's value too (a collection not yet written).
+      w.push({ op: "add", path: [head], value: Keys.toJson(empty[head]) })
     } else if (head !== undefined) w.push({ op: "remove", path: [head] })
     else break
   }

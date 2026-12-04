@@ -14,7 +14,7 @@
  * @since 1.0.0
  */
 import * as Diagram from "../../Diagram.ts"
-import { drawable } from "./draw.ts"
+import { describe, drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
 export { Edge, Group, Junction, Model, Service, Side } from "./model.ts"
@@ -23,7 +23,7 @@ export type { ArchitectureDiagram as Model_ } from "./model.ts"
 export const ArchitectureDiagram = /*#__PURE__*/ (() =>
   Diagram.make(Model, {
     ...drawable,
-    describe: undefined,
+    describe,
     guide: {
       use: "Services and the groups that hold them, wired side to side: cloud and data systems at a glance.",
       avoid: "Steps of a process (use flowchart); software parts and the people who use them (use c4).",

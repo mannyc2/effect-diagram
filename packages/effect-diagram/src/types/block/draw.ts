@@ -54,7 +54,7 @@ const arrow = (points: ReadonlyArray<string>): string => {
 }
 
 /** Alt text: the title, the counts, and the first blocks. */
-const describe = (model: BlockDiagram): string => {
+export const describe = (model: BlockDiagram): string => {
   const shown = model.blocks.filter((b) => b.kind !== "space")
   const head = model.title === undefined ? "A block diagram" : `${model.title}: a block diagram`
   const first = shown.slice(0, 4).map((b) => b.label ?? b.id).join("; ")

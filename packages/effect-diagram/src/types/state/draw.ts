@@ -25,7 +25,7 @@ const shapes = { choice: { path: "M0.5 0L1 0.5L0.5 1L0 0.5Z" } }
 const SHAPES: Readonly<Record<string, string>> = { start: "sm-circ", end: "fr-circ", choice: "choice", fork: "fork" }
 
 /** Alt text: the title, the counts, and the first states. */
-const describe = (model: StateDiagram): string => {
+export const describe = (model: StateDiagram): string => {
   const head = model.title === undefined ? "A state diagram" : `${model.title}: a state diagram`
   const named = model.states.filter((s) => s.kind === undefined).slice(0, 4).map((s) => s.label ?? s.id).join("; ")
   const counts = `${model.states.length} states and ${model.transitions.length} transitions`

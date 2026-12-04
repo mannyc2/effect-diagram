@@ -78,11 +78,14 @@ them, when they decide to.
    bun bench/release.ts
    ```
 
-   It runs `bun run ready`, `bun bench/plant.ts`, the yardstick rows `ready` does not hold, the A/B ratios against
-   0.1.0-beta.0 (a worktree of it at `~/Documents/effect-diagram-pinned-main`, or `--pinned <path>`), the render
-   audit in Chrome, and the hydration state, and writes `bench/runs/release-<time>.json` and `.md`. A failed gate
-   stops the release. An open target (a `target` row missed) and an unheld row (one no script measures) are listed for
-   the owner to decide; neither fails the run. `--dry-run` lists what it would run.
+   It runs `bun run ready`, `bun bench/plant.ts`, the yardstick rows `ready` does not hold (layout, each type's draw,
+   the first draw and board, the hot paths, motion, dragging and what renders behind the pointer), the A/B ratios
+   against 0.1.0-beta.0 (a worktree of it at `~/Documents/effect-diagram-pinned-main`, or `--pinned <path>`), the
+   render audit in Chrome, and the hydration state, and writes `bench/runs/release-<time>.json` and `.md`. A full run
+   took 35.2 minutes on the shared Mac (NOTES.md, "Release preparation"); its time rows are judged at their row's
+   ratio of a quiet figure, so run it when the machine is quiet. A failed gate stops the release. An open target (a
+   `target` row missed) and an unheld row (one no script measures) are listed for the owner to decide; neither fails
+   the run. `--dry-run` lists what it would run.
 
 3. Once that's on `main`, tag it and push the tag:
 

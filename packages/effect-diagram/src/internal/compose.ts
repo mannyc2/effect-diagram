@@ -1372,6 +1372,32 @@ export const compose = (
   }
 }
 
+/**
+ * The least width `compose` gives a graph whose groups it lays out on their own, before any level is laid out: each
+ * level's own (`least`, given its graph with each group in it at its least width, its spacing and its engine), a group
+ * that wide (48 px when it holds nothing) or as wide as its caption, with its padding, up to the top. Undefined when
+ * the engine lays the whole graph out at once.
+ */
+export const leastWidth = (
+  engine: Engine,
+  graph: Graph,
+  spacing: Layout.Spacing,
+  least: (level: Graph, spacing: Layout.Spacing, engine: Engine) => number
+): number | undefined => {
+  const k = structure(engine, graph, spacing, {})
+  if (!k.recursive) return undefined
+  const wide = new Map<string, number>()
+  for (const id of k.order) {
+    const l = build(k, id)
+    const nodes = l.graph.nodes.map((n) => (k.groupIx.has(n.id) ? { ...n, width: wide.get(n.id) ?? 0 } : n))
+    const own = least({ ...l.graph, nodes }, l.gap === undefined ? spacing : { ...spacing, node: l.gap }, l.engine)
+    const b = k.graph.groups[k.groupIx.get(id) ?? -1]
+    const box = (b?.padding ?? 0) * 2 + Math.max(own, nodes.length === 0 ? 48 : 0, b?.label?.width ?? 0)
+    wide.set(id, b === undefined ? own : box)
+  }
+  return wide.get("")
+}
+
 /** A rule's place in the graph's own rules, for the drawing to map to the model's. */
 const at = (graph: Graph) => (r: Rule): string => {
   const i = graph.rules.indexOf(r)

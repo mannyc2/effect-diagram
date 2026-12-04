@@ -15,7 +15,7 @@ import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
 import * as Stream from "effect/Stream"
 import { drawable } from "./toy-draw.ts"
-import { example, type Model, Toy } from "./toy.ts"
+import { drawing, example, Model, options, Toy } from "./toy.ts"
 
 /** A scene `width` px wide with one text of `size` px. */
 const scene = (width: number, size: number): Scene.Scene =>
@@ -137,6 +137,23 @@ describe("Fit.run: the ladder", () => {
     expect(turned.fit.changes).toContainEqual({ op: "replace", path: "/layout/direction", value: "TB" })
     expect(turned.fit.problems[0]).toMatchObject({ code: "form-changed", expected: "tall" })
     expect(turned.fit.problems[0]?.message).toContain("turned")
+    // Tall with the direction held has wide's settings: its two attempts take wide's scenes, not drawn again.
+    const seen: Array<unknown> = []
+    Effect.runSync(Kernel.run(Fit.run(draw(12, seen), two, {}, { direction: "LR" }, { width: 650 }), "fit"))
+    expect(seen).toHaveLength(3)
+  })
+
+  it("draws the attempt the last scene goes to from it, where an earlier attempt had its settings", () => {
+    // The last scene was drawn tall with the direction held: tall gets it, though wide's scene has tall's settings.
+    const last: Scene.Scene = { ...scene(900, 12), fit: { ...scene(900, 12).fit, form: "tall" } }
+    const given: Array<Scene.Scene | undefined> = []
+    const from = (model: unknown, s: Layout.Settings, _: number | undefined, previous?: Scene.Scene) => {
+      given.push(previous)
+      return draw(12)(model, s)
+    }
+    const options = { width: 650, previous: last }
+    Effect.runSync(Kernel.run(Fit.run(from, forms.slice(0, 2), {}, { direction: "LR" }, options), "fit"))
+    expect(given).toEqual([undefined, undefined, last, undefined])
   })
 
   it("scrolls in the last form with the author's direction held, after trying it turned", () => {
@@ -259,6 +276,28 @@ describe("Diagram.draw", () => {
       expect(ranges[0]?.from).toBe(320)
       const html = Svg.responsive(ranges.map((r) => ({ from: r.from, scene: r.drawn.scene })))
       expect(html.match(/<svg/g)).toHaveLength(2)
+    }).pipe(Effect.provide(Text.layerBuiltin)))
+
+  it.effect("take each range's drawing from the bisection that found it, as drawn again, unless a draw differs", () =>
+    Effect.gen(function*() {
+      const widths: Array<number | undefined> = []
+      const Counted = Diagram.make(Model, { ...options, drawing: (m, c) => (widths.push(c.width), drawing(m, c)) })
+      // Each range's width is laid out once per attempt its fit tried; drawing it again would lay those out twice.
+      const ranges = (extra: Diagram.DrawOptions = {}) =>
+        Effect.gen(function*() {
+          widths.length = 0
+          const got = yield* Diagram.responsive(Counted)(chain, { ...extra, min: 320, max: 1440 })
+          const again = yield* Effect.forEach(got, (r) => Diagram.draw(Toy)(chain, { ...extra, width: r.from }), {
+            concurrency: 1
+          })
+          expect(got.map((r) => [Svg.write(r.drawn.scene), r.drawn.problems])).toEqual(
+            again.map((d) => [Svg.write(d.scene), d.problems])
+          )
+          return got.map((r) => widths.filter((w) => w === r.from).length / r.drawn.scene.fit.tried.length)
+        })
+      expect(yield* ranges()).toEqual([1, 1])
+      expect(yield* ranges({ minText: 13 })).toEqual([2, 2])
+      expect(yield* Effect.provide(ranges(), Layout.provide([waits([])]))).toEqual([2, 2])
     }).pipe(Effect.provide(Text.layerBuiltin)))
 
   it.effect("report a drawing that throws instead of throwing", () =>

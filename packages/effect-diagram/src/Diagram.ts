@@ -28,9 +28,11 @@ import * as Stream from "effect/Stream"
 import type * as Drag from "./Drag.ts"
 import * as Fit from "./Fit.ts"
 import * as Check from "./internal/check.ts"
+import { cuts } from "./internal/cuts.ts"
 import * as Keys from "./internal/keys.ts"
 import * as Network from "./internal/network.ts"
 import * as Pipeline from "./internal/pipeline.ts"
+import * as Run from "./internal/run.ts"
 import { sliced } from "./internal/sliced.ts"
 import * as Texts from "./internal/text.ts"
 import * as Kernel from "./Kernel.ts"
@@ -342,7 +344,12 @@ export const atWidths = <M, E>(self: Diagram<M, E>) =>
 ): Stream.Stream<Drawn, Err, R | Text.TextMetrics> =>
   Stream.mapEffect(widths, (width) => draw(self)(model, { ...options, width }))
 
-/** One drawing per form range in `[min, max]`, for `Svg.responsive` (boundaries found by bisection). */
+/**
+ * One drawing per form range in `[min, max]`, for `Svg.responsive` (boundaries found by bisection). A range's drawing
+ * is the scene the bisection fitted at its first width, painted, where `draw` there would fit the same way: with no
+ * last scene, no engine that waits, the 12 px floor, no type's cap below the width and the default units; else it
+ * is drawn again.
+ */
 export const responsive = <M, E>(self: Diagram<M, E>) =>
 (
   model: M,
@@ -351,15 +358,23 @@ export const responsive = <M, E>(self: Diagram<M, E>) =>
   Effect.gen(function*() {
     const { max, min, ...rest } = options
     const measure = yield* measureFor(rest.look ?? Look.standard)
-    const p = Pipeline.prepare(self, model, {
-      ...rest,
-      measure,
-      engines: Object.values((yield* Layout.Engines).engines)
-    })
-    const cuts = Fit.boundaries(p.draw, self.forms, model, p.authored, { min, max })
-    const at = ({ from }: { readonly from: number }) =>
-      Effect.map(draw(self)(model, { ...rest, width: from }), (drawn) => ({ from, drawn }))
-    return yield* Effect.forEach(cuts, at, { concurrency: 1 })
+    const engines = Object.values((yield* Layout.Engines).engines)
+    const p = Pipeline.prepare(self, model, { ...rest, measure, engines })
+    const [units, fitted] = [Run.limits().maxUnits, new Map<number, Scene.Scene | undefined>()]
+    const same = p.previous === undefined && engines.every((e) => "run" in e) && Math.max(11, p.minText) === 12 &&
+      Run.limits(yield* Kernel.Budget).maxUnits >= units
+    const formAt = (w: number) =>
+      fitted.set(w, Fit.run(p.draw, self.forms, model, p.authored, { width: w, context: p.context }).step(units))
+        .get(w)?.fit.form ?? ""
+    const at = ({ from }: { readonly from: number }) => {
+      const scene = same && from <= (p.look.metrics.maxWidth[self.name] ?? Infinity) ? fitted.get(from) : undefined
+      const drawn = scene === undefined ? draw(self)(model, { ...rest, width: from }) : Effect.catchDefect(
+        Effect.sync(() => Pipeline.finish(self, model, p, scene)),
+        (e) => Effect.succeed(Pipeline.failed(self.name, from, "omitted", e))
+      )
+      return Effect.map(drawn, (drawn) => ({ from, drawn }))
+    }
+    return yield* Effect.forEach(cuts(formAt, { min, max }), at, { concurrency: 1 })
   })
 
 /** The JSON Schema an LLM writes models against (draft 2020-12), from the model Schema and its annotations. */

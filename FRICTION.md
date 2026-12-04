@@ -4123,6 +4123,10 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   the page; it would be 31,800, so the row takes the measurement rounded up instead, as these entries do.
 - Win it back: the cards past the first screen could come with the deferred state rather than in index.html; the
   cards' alt text, each drawing's summary, is lane docs-weight's to shorten (queued), so it stays as it is here.
+- Won back by lane docs-weight: each card's alt text is now `Diagram.describe`'s first sentence, at most 125
+  characters (apps/docs/src/draw.ts `altOf`, ed185a6f). Merged with rewrite d0d457b6 (1e2ace1f), `/` measures
+  23,763 B gzip against d0d457b6's 28,820 (`bun bench/gates/bytes.ts --docs-rows`), and the row is lowered to 26,200,
+  under the 28,300 it had before this entry. The 184 cards' alts hold 17,242 characters where they held 33,580.
 
 ## 2026-12-04: lines, step 2 Model, 2,220 -> 2,250, step 5 Fit, 470 -> 490, and step 7 Flowchart, 1,640 -> 1,660 (lane near: `DrawOptions.previous`)
 
@@ -4306,6 +4310,134 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
 - Smaller change tried: none at the merge. Four rows have under 16 B to spare: the timeline page, draw only (1 B), the
   kanban page, from Mermaid (2 B), and draw only (6 B), and the gitgraph page, draw only (15 B).
 - Win it back: as each side's entries say.
+
+## 2026-12-04: lines, step 5 Fit, 470 -> 490 (lane speed-4: a range's drawing is the one its bisection fitted)
+
+- Step and commit: 5, the commit that adds this entry and the row
+- Measurement: step 5 +484 code lines by `bun bench/gates/lines.ts --step 5` on lane speed-4, against +469 at rewrite
+  e9d0c7a4: +15, rounded up to 10, 490. By file: internal/cuts.ts 19 (the bisection), Fit.ts -14 (its copy of it),
+  Diagram.ts +10 (`responsive`). The package 35,991 of 40,900.
+- Cause: `Diagram.responsive` drew each range again after `Fit.boundaries` had fitted it, and the bisection passed no
+  context, so no form's `needs` passed an attempt by (NOTES, "Speed pass (lane speed-3)": the first board is 76
+  drawing calls, 15 of them its three ranges drawn again). It now runs the bisection itself through the shared
+  internal/cuts.ts, with the context `draw` gives the forms' `needs`, keeps the scene it fitted at each width, and
+  paints that scene for a range where `draw` there would fit the same way: no engine that waits offered, the 12 px
+  floor, no type's cap below the width, and the default units or more; else the range is drawn again, as before. The
+  first board makes 61 drawing calls (NOTES, "Speed, firstBoard (lane speed-4)"), every drawing of the identity
+  check the same.
+- Smaller changes tried: replaying the bisection's recorded attempts through `Fit.boundaries` as declared (no line in
+  Fit), but it passes no context, so the bisection would still lay out every attempt and the kit's bound for groups
+  (internal/needs.ts) would skip nothing there; `Fit.boundaries` taking a context and returning its scenes, a
+  declaration change for as many lines; the memo moved into the shared bisection (3 lines fewer, taken).
+- Win it back: none planned.
+
+## 2026-12-04: bytes ., 123,400 -> 123,600, ./Board, 44,100 -> 44,200, ./Drag, 30,700 -> 30,800, ./Fit, 2,300 -> 2,400, ./ui, 29,400 -> 29,500, the board page, 90,800 -> 91,200, the flowchart page, draw only, 56,500 -> 56,800, and from Mermaid, 75,000 -> 75,300, the gitgraph and timeline pages from Mermaid, 38,900 -> 39,000 and 35,700 -> 35,800, and the toy page, draw only, 38,800 -> 38,900 (lane speed-4: the first board's draws)
+
+- Step and commit: 5, 05efd2b3 (`Diagram.responsive`) and 25d5df4c (Fit.run's attempts); 4, 0fb70580 (the kit's
+  bound for groups and rows) and 57d9a2db (one least extent); the rows in the commit that adds this entry.
+- Measurement: each row weighed as `bun bench/gates/bytes.ts` weighs it (bench/lib/bytes.ts `build`, the source
+  condition, Effect outside, gzip) at rewrite e9d0c7a4 and after each of the four commits; `bun bench/gates/bytes.ts`
+  at 57d9a2db gives the last figure and fails these eleven rows alone (380 weighed). Each rounded up to 100 B:
+
+  | row                              | e9d0c7a4 | 05efd2b3 | 0fb70580 | 25d5df4c | 57d9a2db |
+  | -------------------------------- | -------- | -------- | -------- | -------- | -------- |
+  | `.`                              | 123,366  | 123,512  | 123,513  | 123,573  | 123,573  |
+  | ./Board                          | 44,032   | 44,031   | 44,031   | 44,107   | 44,107   |
+  | ./Drag                           | 30,677   | 30,677   | 30,677   | 30,745   | 30,745   |
+  | ./Fit                            | 2,204    | 2,209    | 2,209    | 2,387    | 2,387    |
+  | ./ui                             | 29,305   | 29,418   | 29,418   | 29,450   | 29,450   |
+  | the board page                   | 90,754   | 90,876   | 91,206   | 91,243   | 91,199   |
+  | the flowchart page, draw only    | 56,413   | 56,413   | 56,713   | 56,779   | 56,748   |
+  | the flowchart page, from Mermaid | 74,916   | 74,916   | 75,236   | 75,271   | 75,225   |
+  | the gitgraph page, from Mermaid  | 38,890   | 38,887   | 38,887   | 38,944   | 38,944   |
+  | the timeline page, from Mermaid  | 35,687   | 35,687   | 35,687   | 35,752   | 35,752   |
+  | the toy page, draw only          | 38,793   | 38,793   | 38,792   | 38,851   | 38,851   |
+
+- Cause: three cuts in the first board's drawing calls, 76 -> 24 (NOTES, "Speed, firstBoard (lane speed-4)"), each
+  code on every page that runs it. `Diagram.responsive` keeps and paints the scenes its bisection fitted, through
+  internal/cuts.ts and the reuse conditions (`.`, ./ui and the board page, +113 to +146 B). The kit's bound for a
+  grouped or top-to-bottom graph (`leastWidth` in internal/compose.ts, `leastExtent` in engines/layered.ts,
+  internal/needs.ts) is on the flowchart's pages and the board page (+300 to +330 B). Fit.run's attempt that takes an
+  earlier attempt's scene (`Keys.same` over its settings) is on every page and entry that draws (+32 to +76 B), and
+  +178 B on ./Fit alone, which held no `Keys.same` before.
+- Smaller changes tried: the two extents as one function (taken: 44 B off the board page, 31 off the flowchart page);
+  the attempts compared by `JSON.stringify` (the language service's `globalJson` refuses it in the library); the
+  attempts left as they were, which keeps ./Board, ./Drag, ./Fit and the gitgraph, timeline and toy pages inside
+  their rows at five more drawing calls on the first board, and a flowchart whose authored direction holds lays its
+  tall form out again at every width where wide does not fit (the lead's call, NOTES).
+- Win it back: none planned.
+
+## 2026-12-04: lines, step 3 Paint, 2,010 -> 2,020, and bytes ., 123,600 -> 123,700, the board page, 91,200 -> 91,300, the eventmodeling and kanban pages from Mermaid, 38,200 -> 38,300 and 34,900 -> 35,000, and the gitgraph and journey pages, draw only, 24,000 -> 24,100 and 22,700 -> 22,800 (lane speed-4: the overlap check's chord skip)
+
+- Step and commit: 3, 175cbaa6; the rows in the commit that adds this entry.
+- Measurement: step 3 +2,011 code lines by `bun bench/gates/lines.ts --step 3` at 175cbaa6, against 2,010 at the commit
+  before (internal/scene.ts +1), rounded up to 10. Bytes, each row weighed as `bun bench/gates/bytes.ts` weighs it
+  (bench/lib/bytes.ts `build`, gzip) at 22ef2cab and at 175cbaa6, which `bun bench/gates/bytes.ts` gives and fails on
+  these six rows alone: `.` 123,573 -> 123,610, the board page 91,199 -> 91,226, the eventmodeling page from Mermaid
+  38,190 -> 38,218, the kanban page from Mermaid 34,885 -> 34,914, the gitgraph page, draw only, 23,994 -> 24,022, the
+  journey page, draw only, 22,695 -> 22,723; each rounded up to 100 B.
+- Cause: the overlap check every draw's finish runs (`overlapsOf`) walked every chord of a line for each label box the
+  line's box overlapped; it now skips a chord whose own box misses the label's box, which can neither have a point
+  inside it nor cross a diagonal (lane near's trace: 6.1 ms of a 500-node state drawn near, against 0.8 for the rest;
+  the lead's lever for item 5). One line in scene.ts, on every page that draws (27 to 37 B).
+- Smaller changes tried: the test written as four comparisons of the chord's ends with the box (`ax < b.x && bx < b.x`
+  and so on), the same results, 0 to 5 B more a row; not kept.
+- Win it back: none planned.
+
+## 2026-12-04: lines, step 5 Fit, 490 -> 510, and bytes, seventeen rows (lane speed-4 merged with rewrite d0d457b6)
+
+- Step and commit: the merge b60d4c99 and 5, 6a97d70e; the rows in the commit that adds this entry, which sets each
+  row from the next entry's measurement where that entry raises it too.
+- Measurement: `bun bench/gates/lines.ts` at 6a97d70e: step 5 +506 code lines, against rewrite d0d457b6's 487 by the
+  same gate (the lane's share 19: 18 at a4388171, the bisection shared and the memo, and 6a97d70e's 1), rounded up to
+  10. `bun bench/gates/bytes.ts` on rewrite d0d457b6 and at 6a97d70e (gzip), the rows it failed: `.` 125,069 ->
+  125,332; ./Board 44,127 -> 44,209; ./Drag 30,753 -> 30,831; ./Fit 2,399 -> 2,456; ./ui 29,361 -> 29,565 (its row
+  29,500, the lane's); the board page 92,163 -> 92,674; the flowchart page, draw only, 57,835 -> 58,178, and from
+  Mermaid 76,311 -> 76,711; the eventmodeling page, draw only, 25,232 -> 25,309, and from Mermaid 39,060 -> 39,111;
+  the gitgraph page, draw only, 24,779 -> 24,858; the journey page from Mermaid 36,013 -> 36,107; the kanban page,
+  draw only, 22,980 -> 23,062, and from Mermaid 35,671 -> 35,767; the timeline page, draw only, 23,578 -> 23,672, and
+  from Mermaid 36,548 -> 36,638; the toy page, draw only, 39,556 -> 39,669. Each rounded up to 100 B.
+- Cause: the shares add. Lane near's (the layered engine's near passes, Fit's hand-off of the last scene) and the
+  lane's (the bisection Fit.boundaries and Diagram.responsive share, the bound for groups, the attempt's memo, the
+  chord skip; 6a97d70e keys the memo by the last scene and draws a responsive range again when one is given) were
+  each measured on its own base; on one tree they pass the rows rewrite set from near's alone.
+- Smaller change tried: none at the merge.
+- Win it back: as each lane's entries say; the memo (25d5df4c) is the lead's call (NOTES.md, "Speed, firstBoard").
+
+## 2026-12-04: lines, step 3 Paint, 2,020 -> 2,040, and bytes, nineteen rows (lane speed-4: the overlap check's spans)
+
+- Step and commit: 3, 0a0f8ee7; the rows in the commit that adds this entry.
+- Measurement: step 3 +2,031 code lines by `bun bench/gates/lines.ts` at 0a0f8ee7, against 2,011 at 6a97d70e,
+  rounded up to 10. `bun bench/gates/bytes.ts` at 6a97d70e and at 0a0f8ee7 (gzip): `.` 125,332 -> 125,504; ./Board
+  44,209 -> 44,375; ./Drag 30,831 -> 30,987; ./ui 29,565 -> 29,737; the board page 92,674 -> 92,839; the flowchart
+  page, draw only, 58,178 -> 58,351, and from Mermaid 76,711 -> 76,855; the eventmodeling page, draw only, 25,309 ->
+  25,480, and from Mermaid 39,111 -> 39,292; the gitgraph page, draw only, 24,858 -> 25,045, and from Mermaid 39,794
+  -> 40,002; the journey page, draw only, 23,487 -> 23,669, and from Mermaid 36,107 -> 36,287; the kanban page, draw
+  only, 23,062 -> 23,220, and from Mermaid 35,767 -> 35,963; the timeline page, draw only, 23,672 -> 23,844, and from
+  Mermaid 36,638 -> 36,817; the toy page, draw only, 39,669 -> 39,845. Each rounded up to 100 B.
+- Cause: item 5 of the lane's brief, on the tree with lane near (drags draw near). A drag state at 500 nodes asks the
+  overlap check (`crosses`, every draw's finish) about one long line, the reconnected end's, of about 1,400 to 1,600
+  chords, for each of 170 to 200 labels its box reaches: 240,000 to 330,000 chords a render, the chord skip only
+  making each cheaper. Each span of 16 chords now keeps its least and greatest x and y, once a line, and a span whose
+  box misses the label's is passed by: no chord in it can reach the label. Every drawing and drag state the same as
+  at rewrite d0d457b6 (NOTES.md). On every page that draws, 160 to 200 B.
+- Smaller changes tried: the spans as four running bounds a point (a loop and a helper for the test), 15 to 46 B
+  more a row; not kept.
+- Win it back: leaving 0a0f8ee7 out (the lead's call) takes 160 to 200 B off each row and gives the 500-node drag the
+  chord skip's figures back (NOTES.md, "Speed, firstBoard").
+
+## 2026-12-04: bytes, the eventmodeling and journey pages from Mermaid, lanes fixes-c and speed-4 merged (the lead's merge, merge/wave5)
+
+- What: two rows that each lane set on its own tree, fixes-c from the order kit's early return (eeeb797f, which made
+  these pages smaller) and speed-4 from the overlap check's spans (0a0f8ee7, about +230 B on every drawing page),
+  measure over their rows once both are in: the eventmodeling page from Mermaid 39,318 B gzip against 39,300, the
+  journey page from Mermaid 36,317 B against 36,300.
+- Measured: `bun bench/gates/bytes.ts` on the merge of lanes docs-weight (ae4df6bd) and speed-4 (57c5fe14) onto
+  rewrite bdce1dc2 (fixes-c merged), 407 weighed.
+- Rows: the eventmodeling page from Mermaid 39,300 -> 39,400 and the journey page from Mermaid 36,300 -> 36,400 (the
+  merged measurement rounded up to 100 B). Every other row holds on the merged tree.
+- Smaller changes tried: none; each lane's share is its own entry above (fixes-c's order kit entries, speed-4's
+  nineteen rows), and this entry only adds them up.
 
 ## 2026-12-04: Diagram.draw's doc says `maxParts` is the doors' cap, not draw's (lane fixes-e; a doc comment only)
 

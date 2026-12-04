@@ -1,0 +1,306 @@
+flowchart 205x1592
+canvas #ffffff #111418
+edge #565e69 #989fa8
+text #1a2028 #eceff2
+edges/Array->Equal Path 42 890 34 890 28.2 1082 84.2 1082 fill=none stroke=edge strokeWidth=1.5
+edges/Array->Equal#head0 Path 82.8 1078.4 85.2 1079.6 87.6 1080.8 90 1082 87.6 1083.2 85.2 1084.4 82.8 1085.6 82.8 1083.2 82.8 1080.8 82.8 1078.4 z fill=edge
+edges/Array->Equivalence Path 42 890 28 890 22.2 1418 60.2 1418 fill=none stroke=edge strokeWidth=1.5
+edges/Array->Equivalence#head0 Path 58.8 1414.4 61.2 1415.6 63.6 1416.8 66 1418 63.6 1419.2 61.2 1420.4 58.8 1421.6 58.8 1419.2 58.8 1416.8 58.8 1414.4 z fill=edge
+edges/Array->Function Path 42 890 22 890 16.2 1466 84.2 1466 fill=none stroke=edge strokeWidth=1.5
+edges/Array->Function#head0 Path 82.8 1462.4 85.2 1463.6 87.6 1464.8 90 1466 87.6 1467.2 85.2 1468.4 82.8 1469.6 82.8 1467.2 82.8 1464.8 82.8 1462.4 z fill=edge
+edges/Array->Hash Path 42 890 16 890 10.2 1130 84.2 1130 fill=none stroke=edge strokeWidth=1.5
+edges/Array->Hash#head0 Path 82.8 1126.4 85.2 1127.6 87.6 1128.8 90 1130 87.6 1131.2 85.2 1132.4 82.8 1133.6 82.8 1131.2 82.8 1128.8 82.8 1126.4 z fill=edge
+edges/Array->Iterable Path 48 896 48 924 48 946.2 48 974.2 fill=none stroke=edge strokeWidth=1.5
+edges/Array->Iterable#head0 Path 51.6 972.8 50.4 975.2 49.2 977.6 48 980 46.8 977.6 45.6 975.2 44.4 972.8 46.8 972.8 49.2 972.8 51.6 972.8 z fill=edge
+edges/Array->Option Path 42 890 34 890 28.2 1034 60.2 1034 fill=none stroke=edge strokeWidth=1.5
+edges/Array->Option#head0 Path 58.8 1030.4 61.2 1031.6 63.6 1032.8 66 1034 63.6 1035.2 61.2 1036.4 58.8 1037.6 58.8 1035.2 58.8 1032.8 58.8 1030.4 z fill=edge
+edges/Array->Order Path 42 890 28 890 22.2 1322 84.2 1322 fill=none stroke=edge strokeWidth=1.5
+edges/Array->Order#head0 Path 82.8 1318.4 85.2 1319.6 87.6 1320.8 90 1322 87.6 1323.2 85.2 1324.4 82.8 1325.6 82.8 1323.2 82.8 1320.8 82.8 1318.4 z fill=edge
+edges/Array->Record Path 48 896 48 938 42.2 938 60.2 938 fill=none stroke=edge strokeWidth=1.5
+edges/Array->Record#head0 Path 58.8 934.4 61.2 935.6 63.6 936.8 66 938 63.6 939.2 61.2 940.4 58.8 941.6 58.8 939.2 58.8 936.8 58.8 934.4 z fill=edge
+edges/Array->Reducer Path 42 890 22 890 16.2 1562 84.2 1562 fill=none stroke=edge strokeWidth=1.5
+edges/Array->Reducer#head0 Path 82.8 1558.4 85.2 1559.6 87.6 1560.8 90 1562 87.6 1563.2 85.2 1564.4 82.8 1565.6 82.8 1563.2 82.8 1560.8 82.8 1558.4 z fill=edge
+edges/Array->Result Path 42 890 16 890 10.2 1178 60.2 1178 fill=none stroke=edge strokeWidth=1.5
+edges/Array->Result#head0 Path 58.8 1174.4 61.2 1175.6 63.6 1176.8 66 1178 63.6 1179.2 61.2 1180.4 58.8 1181.6 58.8 1179.2 58.8 1176.8 58.8 1174.4 z fill=edge
+edges/Array->Tuple Path 42 890 34 890 28.2 1226 60.2 1226 fill=none stroke=edge strokeWidth=1.5
+edges/Array->Tuple#head0 Path 58.8 1222.4 61.2 1223.6 63.6 1224.8 66 1226 63.6 1227.2 61.2 1228.4 58.8 1229.6 58.8 1227.2 58.8 1224.8 58.8 1222.4 z fill=edge
+edges/Context->Effectable Path 72 608 72 650 66.2 650 84.2 650 fill=none stroke=edge strokeWidth=1.5
+edges/Context->Effectable#head0 Path 82.8 646.4 85.2 647.6 87.6 648.8 90 650 87.6 651.2 85.2 652.4 82.8 653.6 82.8 651.2 82.8 648.8 82.8 646.4 z fill=edge
+edges/Context->Equal Path 66 602 52 602 46.2 1082 84.2 1082 fill=none stroke=edge strokeWidth=1.5
+edges/Context->Equal#head0 Path 82.8 1078.4 85.2 1079.6 87.6 1080.8 90 1082 87.6 1083.2 85.2 1084.4 82.8 1085.6 82.8 1083.2 82.8 1080.8 82.8 1078.4 z fill=edge
+edges/Context->Function Path 66 602 46 602 40.2 1466 84.2 1466 fill=none stroke=edge strokeWidth=1.5
+edges/Context->Function#head0 Path 82.8 1462.4 85.2 1463.6 87.6 1464.8 90 1466 87.6 1467.2 85.2 1468.4 82.8 1469.6 82.8 1467.2 82.8 1464.8 82.8 1462.4 z fill=edge
+edges/Context->Hash Path 66 602 40 602 34.2 1130 84.2 1130 fill=none stroke=edge strokeWidth=1.5
+edges/Context->Hash#head0 Path 82.8 1126.4 85.2 1127.6 87.6 1128.8 90 1130 87.6 1131.2 85.2 1132.4 82.8 1133.6 82.8 1131.2 82.8 1128.8 82.8 1126.4 z fill=edge
+edges/Context->Option Path 66 602 58 602 52.2 1034 60.2 1034 fill=none stroke=edge strokeWidth=1.5
+edges/Context->Option#head0 Path 58.8 1030.4 61.2 1031.6 63.6 1032.8 66 1034 63.6 1035.2 61.2 1036.4 58.8 1037.6 58.8 1035.2 58.8 1032.8 58.8 1030.4 z fill=edge
+edges/Deferred->Function Path 66 746 52 746 46.2 1466 84.2 1466 fill=none stroke=edge strokeWidth=1.5
+edges/Deferred->Function#head0 Path 82.8 1462.4 85.2 1463.6 87.6 1464.8 90 1466 87.6 1467.2 85.2 1468.4 82.8 1469.6 82.8 1467.2 82.8 1464.8 82.8 1462.4 z fill=edge
+edges/Deferred->Option Path 66 746 46 746 40.2 1034 60.2 1034 fill=none stroke=edge strokeWidth=1.5
+edges/Deferred->Option#head0 Path 58.8 1030.4 61.2 1031.6 63.6 1032.8 66 1034 63.6 1035.2 61.2 1036.4 58.8 1037.6 58.8 1035.2 58.8 1032.8 58.8 1030.4 z fill=edge
+edges/Deferred->Pipeable Path 66 746 40 746 34.2 1514 84.2 1514 fill=none stroke=edge strokeWidth=1.5
+edges/Deferred->Pipeable#head0 Path 82.8 1510.4 85.2 1511.6 87.6 1512.8 90 1514 87.6 1515.2 85.2 1516.4 82.8 1517.6 82.8 1515.2 82.8 1512.8 82.8 1510.4 z fill=edge
+edges/Deferred->Predicate Path 66 746 58 746 52.2 1370 84.2 1370 fill=none stroke=edge strokeWidth=1.5
+edges/Deferred->Predicate#head0 Path 82.8 1366.4 85.2 1367.6 87.6 1368.8 90 1370 87.6 1371.2 85.2 1372.4 82.8 1373.6 82.8 1371.2 82.8 1368.8 82.8 1366.4 z fill=edge
+edges/Duration->Combiner Path 66 218 52 218 46.2 1274 84.2 1274 fill=none stroke=edge strokeWidth=1.5
+edges/Duration->Combiner#head0 Path 82.8 1270.4 85.2 1271.6 87.6 1272.8 90 1274 87.6 1275.2 85.2 1276.4 82.8 1277.6 82.8 1275.2 82.8 1272.8 82.8 1270.4 z fill=edge
+edges/Duration->Equal Path 66 218 46 218 40.2 1082 84.2 1082 fill=none stroke=edge strokeWidth=1.5
+edges/Duration->Equal#head0 Path 82.8 1078.4 85.2 1079.6 87.6 1080.8 90 1082 87.6 1083.2 85.2 1084.4 82.8 1085.6 82.8 1083.2 82.8 1080.8 82.8 1078.4 z fill=edge
+edges/Duration->Function Path 66 218 40 218 34.2 1466 84.2 1466 fill=none stroke=edge strokeWidth=1.5
+edges/Duration->Function#head0 Path 82.8 1462.4 85.2 1463.6 87.6 1464.8 90 1466 87.6 1467.2 85.2 1468.4 82.8 1469.6 82.8 1467.2 82.8 1464.8 82.8 1462.4 z fill=edge
+edges/Duration->Hash Path 66 218 58 218 52.2 1130 84.2 1130 fill=none stroke=edge strokeWidth=1.5
+edges/Duration->Hash#head0 Path 82.8 1126.4 85.2 1127.6 87.6 1128.8 90 1130 87.6 1131.2 85.2 1132.4 82.8 1133.6 82.8 1131.2 82.8 1128.8 82.8 1126.4 z fill=edge
+edges/Duration->Inspectable Path 72 224 72 236 72 242.2 72 254.2 fill=none stroke=edge strokeWidth=1.5
+edges/Duration->Inspectable#head0 Path 75.6 252.8 74.4 255.2 73.2 257.6 72 260 70.8 257.6 69.6 255.2 68.4 252.8 70.8 252.8 73.2 252.8 75.6 252.8 z fill=edge
+edges/Duration->Option Path 66 218 52 218 46.2 1034 60.2 1034 fill=none stroke=edge strokeWidth=1.5
+edges/Duration->Option#head0 Path 58.8 1030.4 61.2 1031.6 63.6 1032.8 66 1034 63.6 1035.2 61.2 1036.4 58.8 1037.6 58.8 1035.2 58.8 1032.8 58.8 1030.4 z fill=edge
+edges/Duration->Order Path 66 218 46 218 40.2 1322 84.2 1322 fill=none stroke=edge strokeWidth=1.5
+edges/Duration->Order#head0 Path 82.8 1318.4 85.2 1319.6 87.6 1320.8 90 1322 87.6 1323.2 85.2 1324.4 82.8 1325.6 82.8 1323.2 82.8 1320.8 82.8 1318.4 z fill=edge
+edges/Duration->Pipeable Path 66 218 40 218 34.2 1514 84.2 1514 fill=none stroke=edge strokeWidth=1.5
+edges/Duration->Pipeable#head0 Path 82.8 1510.4 85.2 1511.6 87.6 1512.8 90 1514 87.6 1515.2 85.2 1516.4 82.8 1517.6 82.8 1515.2 82.8 1512.8 82.8 1510.4 z fill=edge
+edges/Duration->Predicate Path 66 218 58 218 52.2 1370 84.2 1370 fill=none stroke=edge strokeWidth=1.5
+edges/Duration->Predicate#head0 Path 82.8 1366.4 85.2 1367.6 87.6 1368.8 90 1370 87.6 1371.2 85.2 1372.4 82.8 1373.6 82.8 1371.2 82.8 1368.8 82.8 1366.4 z fill=edge
+edges/Duration->Reducer Path 66 218 52 218 46.2 1562 84.2 1562 fill=none stroke=edge strokeWidth=1.5
+edges/Duration->Reducer#head0 Path 82.8 1558.4 85.2 1559.6 87.6 1560.8 90 1562 87.6 1563.2 85.2 1564.4 82.8 1565.6 82.8 1563.2 82.8 1560.8 82.8 1558.4 z fill=edge
+edges/Effect->Context Path 42 26 22 26 16.2 602 60.2 602 fill=none stroke=edge strokeWidth=1.5
+edges/Effect->Context#head0 Path 58.8 598.4 61.2 599.6 63.6 600.8 66 602 63.6 603.2 61.2 604.4 58.8 605.6 58.8 603.2 58.8 600.8 58.8 598.4 z fill=edge
+edges/Effect->Duration Path 42 26 16 26 10.2 218 60.2 218 fill=none stroke=edge strokeWidth=1.5
+edges/Effect->Duration#head0 Path 58.8 214.4 61.2 215.6 63.6 216.8 66 218 63.6 219.2 61.2 220.4 58.8 221.6 58.8 219.2 58.8 216.8 58.8 214.4 z fill=edge
+edges/Effect->Exit Path 48 32 48 74 42.2 74 60.2 74 fill=none stroke=edge strokeWidth=1.5
+edges/Effect->Exit#head0 Path 58.8 70.4 61.2 71.6 63.6 72.8 66 74 63.6 75.2 61.2 76.4 58.8 77.6 58.8 75.2 58.8 72.8 58.8 70.4 z fill=edge
+edges/Effect->Function Path 42 26 34 26 28.2 1466 84.2 1466 fill=none stroke=edge strokeWidth=1.5
+edges/Effect->Function#head0 Path 82.8 1462.4 85.2 1463.6 87.6 1464.8 90 1466 87.6 1467.2 85.2 1468.4 82.8 1469.6 82.8 1467.2 82.8 1464.8 82.8 1462.4 z fill=edge
+edges/Effect->Metric Path 48 32 48 76 48 114.2 48 158.2 fill=none stroke=edge strokeWidth=1.5
+edges/Effect->Metric#head0 Path 51.6 156.8 50.4 159.2 49.2 161.6 48 164 46.8 161.6 45.6 159.2 44.4 156.8 46.8 156.8 49.2 156.8 51.6 156.8 z fill=edge
+edges/Effect->References Path 42 26 28 26 22.2 458 60.2 458 fill=none stroke=edge strokeWidth=1.5
+edges/Effect->References#head0 Path 58.8 454.4 61.2 455.6 63.6 456.8 66 458 63.6 459.2 61.2 460.4 58.8 461.6 58.8 459.2 58.8 456.8 58.8 454.4 z fill=edge
+edges/Effect->Supervisor Path 48 32 48 122 42.2 122 60.2 122 fill=none stroke=edge strokeWidth=1.5
+edges/Effect->Supervisor#head0 Path 58.8 118.4 61.2 119.6 63.6 120.8 66 122 63.6 123.2 61.2 124.4 58.8 125.6 58.8 123.2 58.8 120.8 58.8 118.4 z fill=edge
+edges/Equal->Hash Path 96 1088 96 1100 96 1106.2 96 1118.2 fill=none stroke=edge strokeWidth=1.5
+edges/Equal->Hash#head0 Path 99.6 1116.8 98.4 1119.2 97.2 1121.6 96 1124 94.8 1121.6 93.6 1119.2 92.4 1116.8 94.8 1116.8 97.2 1116.8 99.6 1116.8 z fill=edge
+edges/Equivalence->Function Path 72 1424 72 1466 66.2 1466 84.2 1466 fill=none stroke=edge strokeWidth=1.5
+edges/Equivalence->Function#head0 Path 82.8 1462.4 85.2 1463.6 87.6 1464.8 90 1466 87.6 1467.2 85.2 1468.4 82.8 1469.6 82.8 1467.2 82.8 1464.8 82.8 1462.4 z fill=edge
+edges/Equivalence->Reducer Path 72 1424 72 1562 66.2 1562 84.2 1562 fill=none stroke=edge strokeWidth=1.5
+edges/Equivalence->Reducer#head0 Path 82.8 1558.4 85.2 1559.6 87.6 1560.8 90 1562 87.6 1563.2 85.2 1564.4 82.8 1565.6 82.8 1563.2 82.8 1560.8 82.8 1558.4 z fill=edge
+edges/Formatter->Redactable Path 72 320 72 362 66.2 362 84.2 362 fill=none stroke=edge strokeWidth=1.5
+edges/Formatter->Redactable#head0 Path 82.8 358.4 85.2 359.6 87.6 360.8 90 362 87.6 363.2 85.2 364.4 82.8 365.6 82.8 363.2 82.8 360.8 82.8 358.4 z fill=edge
+edges/Function->Pipeable Path 96 1472 96 1484 96 1490.2 96 1502.2 fill=none stroke=edge strokeWidth=1.5
+edges/Function->Pipeable#head0 Path 99.6 1500.8 98.4 1503.2 97.2 1505.6 96 1508 94.8 1505.6 93.6 1503.2 92.4 1500.8 94.8 1500.8 97.2 1500.8 99.6 1500.8 z fill=edge
+edges/Hash->Function Path 90 1130 70 1130 64.2 1466 84.2 1466 fill=none stroke=edge strokeWidth=1.5
+edges/Hash->Function#head0 Path 82.8 1462.4 85.2 1463.6 87.6 1464.8 90 1466 87.6 1467.2 85.2 1468.4 82.8 1469.6 82.8 1467.2 82.8 1464.8 82.8 1462.4 z fill=edge
+edges/Inspectable->Formatter Path 72 272 72 284 72 290.2 72 302.2 fill=none stroke=edge strokeWidth=1.5
+edges/Inspectable->Formatter#head0 Path 75.6 300.8 74.4 303.2 73.2 305.6 72 308 70.8 305.6 69.6 303.2 68.4 300.8 70.8 300.8 73.2 300.8 75.6 300.8 z fill=edge
+edges/Inspectable->Predicate Path 66 266 40 266 34.2 1370 84.2 1370 fill=none stroke=edge strokeWidth=1.5
+edges/Inspectable->Predicate#head0 Path 82.8 1366.4 85.2 1367.6 87.6 1368.8 90 1370 87.6 1371.2 85.2 1372.4 82.8 1373.6 82.8 1371.2 82.8 1368.8 82.8 1366.4 z fill=edge
+edges/Inspectable->Redactable Path 66 266 58 266 52.2 362 84.2 362 fill=none stroke=edge strokeWidth=1.5
+edges/Inspectable->Redactable#head0 Path 82.8 358.4 85.2 359.6 87.6 360.8 90 362 87.6 363.2 85.2 364.4 82.8 365.6 82.8 363.2 82.8 360.8 82.8 358.4 z fill=edge
+edges/Iterable->Equal Path 48 992 48 1082 42.2 1082 84.2 1082 fill=none stroke=edge strokeWidth=1.5
+edges/Iterable->Equal#head0 Path 82.8 1078.4 85.2 1079.6 87.6 1080.8 90 1082 87.6 1083.2 85.2 1084.4 82.8 1085.6 82.8 1083.2 82.8 1080.8 82.8 1078.4 z fill=edge
+edges/Iterable->Function Path 48 992 48 1466 42.2 1466 84.2 1466 fill=none stroke=edge strokeWidth=1.5
+edges/Iterable->Function#head0 Path 82.8 1462.4 85.2 1463.6 87.6 1464.8 90 1466 87.6 1467.2 85.2 1468.4 82.8 1469.6 82.8 1467.2 82.8 1464.8 82.8 1462.4 z fill=edge
+edges/Iterable->Option Path 48 992 48 1034 42.2 1034 60.2 1034 fill=none stroke=edge strokeWidth=1.5
+edges/Iterable->Option#head0 Path 58.8 1030.4 61.2 1031.6 63.6 1032.8 66 1034 63.6 1035.2 61.2 1036.4 58.8 1037.6 58.8 1035.2 58.8 1032.8 58.8 1030.4 z fill=edge
+edges/Iterable->Predicate Path 48 992 48 1370 42.2 1370 84.2 1370 fill=none stroke=edge strokeWidth=1.5
+edges/Iterable->Predicate#head0 Path 82.8 1366.4 85.2 1367.6 87.6 1368.8 90 1370 87.6 1371.2 85.2 1372.4 82.8 1373.6 82.8 1371.2 82.8 1368.8 82.8 1366.4 z fill=edge
+edges/Iterable->Result Path 48 992 48 1178 42.2 1178 60.2 1178 fill=none stroke=edge strokeWidth=1.5
+edges/Iterable->Result#head0 Path 58.8 1174.4 61.2 1175.6 63.6 1176.8 66 1178 63.6 1179.2 61.2 1180.4 58.8 1181.6 58.8 1179.2 58.8 1176.8 58.8 1174.4 z fill=edge
+edges/Iterable->Tuple Path 48 992 48 1226 42.2 1226 60.2 1226 fill=none stroke=edge strokeWidth=1.5
+edges/Iterable->Tuple#head0 Path 58.8 1222.4 61.2 1223.6 63.6 1224.8 66 1226 63.6 1227.2 61.2 1228.4 58.8 1229.6 58.8 1227.2 58.8 1224.8 58.8 1222.4 z fill=edge
+edges/Layer->Context Path 66 410 52 410 46.2 602 60.2 602 fill=none stroke=edge strokeWidth=1.5
+edges/Layer->Context#head0 Path 58.8 598.4 61.2 599.6 63.6 600.8 66 602 63.6 603.2 61.2 604.4 58.8 605.6 58.8 603.2 58.8 600.8 58.8 598.4 z fill=edge
+edges/Layer->Deferred Path 66 410 46 410 40.2 746 60.2 746 fill=none stroke=edge strokeWidth=1.5
+edges/Layer->Deferred#head0 Path 58.8 742.4 61.2 743.6 63.6 744.8 66 746 63.6 747.2 61.2 748.4 58.8 749.6 58.8 747.2 58.8 744.8 58.8 742.4 z fill=edge
+edges/Layer->Function Path 66 410 40 410 34.2 1466 84.2 1466 fill=none stroke=edge strokeWidth=1.5
+edges/Layer->Function#head0 Path 82.8 1462.4 85.2 1463.6 87.6 1464.8 90 1466 87.6 1467.2 85.2 1468.4 82.8 1469.6 82.8 1467.2 82.8 1464.8 82.8 1462.4 z fill=edge
+edges/Layer->Pipeable Path 66 410 58 410 52.2 1514 84.2 1514 fill=none stroke=edge strokeWidth=1.5
+edges/Layer->Pipeable#head0 Path 82.8 1510.4 85.2 1511.6 87.6 1512.8 90 1514 87.6 1515.2 85.2 1516.4 82.8 1517.6 82.8 1515.2 82.8 1512.8 82.8 1510.4 z fill=edge
+edges/Layer->Predicate Path 66 410 52 410 46.2 1370 84.2 1370 fill=none stroke=edge strokeWidth=1.5
+edges/Layer->Predicate#head0 Path 82.8 1366.4 85.2 1367.6 87.6 1368.8 90 1370 87.6 1371.2 85.2 1372.4 82.8 1373.6 82.8 1371.2 82.8 1368.8 82.8 1366.4 z fill=edge
+edges/Layer->References Path 72 416 72 428 72 434.2 72 446.2 fill=none stroke=edge strokeWidth=1.5
+edges/Layer->References#head0 Path 75.6 444.8 74.4 447.2 73.2 449.6 72 452 70.8 449.6 69.6 447.2 68.4 444.8 70.8 444.8 73.2 444.8 75.6 444.8 z fill=edge
+edges/Layer->Scope Path 66 410 46 410 40.2 698 84.2 698 fill=none stroke=edge strokeWidth=1.5
+edges/Layer->Scope#head0 Path 82.8 694.4 85.2 695.6 87.6 696.8 90 698 87.6 699.2 85.2 700.4 82.8 701.6 82.8 699.2 82.8 696.8 82.8 694.4 z fill=edge
+edges/Layer->Tracer Path 66 410 40 410 34.2 506 84.2 506 fill=none stroke=edge strokeWidth=1.5
+edges/Layer->Tracer#head0 Path 82.8 502.4 85.2 503.6 87.6 504.8 90 506 87.6 507.2 85.2 508.4 82.8 509.6 82.8 507.2 82.8 504.8 82.8 502.4 z fill=edge
+edges/Metric->Array Path 48 176 48 412 48 642.2 48 878.2 fill=none stroke=edge strokeWidth=1.5
+edges/Metric->Array#head0 Path 51.6 876.8 50.4 879.2 49.2 881.6 48 884 46.8 881.6 45.6 879.2 44.4 876.8 46.8 876.8 49.2 876.8 51.6 876.8 z fill=edge
+edges/Metric->Context Path 48 176 48 602 42.2 602 60.2 602 fill=none stroke=edge strokeWidth=1.5
+edges/Metric->Context#head0 Path 58.8 598.4 61.2 599.6 63.6 600.8 66 602 63.6 603.2 61.2 604.4 58.8 605.6 58.8 603.2 58.8 600.8 58.8 598.4 z fill=edge
+edges/Metric->Duration Path 48 176 48 218 42.2 218 60.2 218 fill=none stroke=edge strokeWidth=1.5
+edges/Metric->Duration#head0 Path 58.8 214.4 61.2 215.6 63.6 216.8 66 218 63.6 219.2 61.2 220.4 58.8 221.6 58.8 219.2 58.8 216.8 58.8 214.4 z fill=edge
+edges/Metric->Function Path 42 170 34 170 28.2 1466 84.2 1466 fill=none stroke=edge strokeWidth=1.5
+edges/Metric->Function#head0 Path 82.8 1462.4 85.2 1463.6 87.6 1464.8 90 1466 87.6 1467.2 85.2 1468.4 82.8 1469.6 82.8 1467.2 82.8 1464.8 82.8 1462.4 z fill=edge
+edges/Metric->Layer Path 48 176 48 410 42.2 410 60.2 410 fill=none stroke=edge strokeWidth=1.5
+edges/Metric->Layer#head0 Path 58.8 406.4 61.2 407.6 63.6 408.8 66 410 63.6 411.2 61.2 412.4 58.8 413.6 58.8 411.2 58.8 408.8 58.8 406.4 z fill=edge
+edges/Metric->Order Path 42 170 28 170 22.2 1322 84.2 1322 fill=none stroke=edge strokeWidth=1.5
+edges/Metric->Order#head0 Path 82.8 1318.4 85.2 1319.6 87.6 1320.8 90 1322 87.6 1323.2 85.2 1324.4 82.8 1325.6 82.8 1323.2 82.8 1320.8 82.8 1318.4 z fill=edge
+edges/Metric->Pipeable Path 42 170 22 170 16.2 1514 84.2 1514 fill=none stroke=edge strokeWidth=1.5
+edges/Metric->Pipeable#head0 Path 82.8 1510.4 85.2 1511.6 87.6 1512.8 90 1514 87.6 1515.2 85.2 1516.4 82.8 1517.6 82.8 1515.2 82.8 1512.8 82.8 1510.4 z fill=edge
+edges/Metric->Predicate Path 42 170 16 170 10.2 1370 84.2 1370 fill=none stroke=edge strokeWidth=1.5
+edges/Metric->Predicate#head0 Path 82.8 1366.4 85.2 1367.6 87.6 1368.8 90 1370 87.6 1371.2 85.2 1372.4 82.8 1373.6 82.8 1371.2 82.8 1368.8 82.8 1366.4 z fill=edge
+edges/Metric->String Path 48 176 48 794 42.2 794 60.2 794 fill=none stroke=edge strokeWidth=1.5
+edges/Metric->String#head0 Path 58.8 790.4 61.2 791.6 63.6 792.8 66 794 63.6 795.2 61.2 796.4 58.8 797.6 58.8 795.2 58.8 792.8 58.8 790.4 z fill=edge
+edges/Number->Equivalence Path 66 842 58 842 52.2 1418 60.2 1418 fill=none stroke=edge strokeWidth=1.5
+edges/Number->Equivalence#head0 Path 58.8 1414.4 61.2 1415.6 63.6 1416.8 66 1418 63.6 1419.2 61.2 1420.4 58.8 1421.6 58.8 1419.2 58.8 1416.8 58.8 1414.4 z fill=edge
+edges/Number->Function Path 66 842 52 842 46.2 1466 84.2 1466 fill=none stroke=edge strokeWidth=1.5
+edges/Number->Function#head0 Path 82.8 1462.4 85.2 1463.6 87.6 1464.8 90 1466 87.6 1467.2 85.2 1468.4 82.8 1469.6 82.8 1467.2 82.8 1464.8 82.8 1462.4 z fill=edge
+edges/Number->Option Path 66 842 46 842 40.2 1034 60.2 1034 fill=none stroke=edge strokeWidth=1.5
+edges/Number->Option#head0 Path 58.8 1030.4 61.2 1031.6 63.6 1032.8 66 1034 63.6 1035.2 61.2 1036.4 58.8 1037.6 58.8 1035.2 58.8 1032.8 58.8 1030.4 z fill=edge
+edges/Number->Order Path 66 842 40 842 34.2 1322 84.2 1322 fill=none stroke=edge strokeWidth=1.5
+edges/Number->Order#head0 Path 82.8 1318.4 85.2 1319.6 87.6 1320.8 90 1322 87.6 1323.2 85.2 1324.4 82.8 1325.6 82.8 1323.2 82.8 1320.8 82.8 1318.4 z fill=edge
+edges/Number->Predicate Path 66 842 58 842 52.2 1370 84.2 1370 fill=none stroke=edge strokeWidth=1.5
+edges/Number->Predicate#head0 Path 82.8 1366.4 85.2 1367.6 87.6 1368.8 90 1370 87.6 1371.2 85.2 1372.4 82.8 1373.6 82.8 1371.2 82.8 1368.8 82.8 1366.4 z fill=edge
+edges/Number->Reducer Path 66 842 52 842 46.2 1562 84.2 1562 fill=none stroke=edge strokeWidth=1.5
+edges/Number->Reducer#head0 Path 82.8 1558.4 85.2 1559.6 87.6 1560.8 90 1562 87.6 1563.2 85.2 1564.4 82.8 1565.6 82.8 1563.2 82.8 1560.8 82.8 1558.4 z fill=edge
+edges/Option->Combiner Path 66 1034 46 1034 40.2 1274 84.2 1274 fill=none stroke=edge strokeWidth=1.5
+edges/Option->Combiner#head0 Path 82.8 1270.4 85.2 1271.6 87.6 1272.8 90 1274 87.6 1275.2 85.2 1276.4 82.8 1277.6 82.8 1275.2 82.8 1272.8 82.8 1270.4 z fill=edge
+edges/Option->Equal Path 72 1040 72 1082 66.2 1082 84.2 1082 fill=none stroke=edge strokeWidth=1.5
+edges/Option->Equal#head0 Path 82.8 1078.4 85.2 1079.6 87.6 1080.8 90 1082 87.6 1083.2 85.2 1084.4 82.8 1085.6 82.8 1083.2 82.8 1080.8 82.8 1078.4 z fill=edge
+edges/Option->Equivalence Path 66 1034 40 1034 34.2 1418 60.2 1418 fill=none stroke=edge strokeWidth=1.5
+edges/Option->Equivalence#head0 Path 58.8 1414.4 61.2 1415.6 63.6 1416.8 66 1418 63.6 1419.2 61.2 1420.4 58.8 1421.6 58.8 1419.2 58.8 1416.8 58.8 1414.4 z fill=edge
+edges/Option->Function Path 66 1034 58 1034 52.2 1466 84.2 1466 fill=none stroke=edge strokeWidth=1.5
+edges/Option->Function#head0 Path 82.8 1462.4 85.2 1463.6 87.6 1464.8 90 1466 87.6 1467.2 85.2 1468.4 82.8 1469.6 82.8 1467.2 82.8 1464.8 82.8 1462.4 z fill=edge
+edges/Option->Order Path 66 1034 52 1034 46.2 1322 84.2 1322 fill=none stroke=edge strokeWidth=1.5
+edges/Option->Order#head0 Path 82.8 1318.4 85.2 1319.6 87.6 1320.8 90 1322 87.6 1323.2 85.2 1324.4 82.8 1325.6 82.8 1323.2 82.8 1320.8 82.8 1318.4 z fill=edge
+edges/Option->Predicate Path 66 1034 46 1034 40.2 1370 84.2 1370 fill=none stroke=edge strokeWidth=1.5
+edges/Option->Predicate#head0 Path 82.8 1366.4 85.2 1367.6 87.6 1368.8 90 1370 87.6 1371.2 85.2 1372.4 82.8 1373.6 82.8 1371.2 82.8 1368.8 82.8 1366.4 z fill=edge
+edges/Option->Reducer Path 66 1034 40 1034 34.2 1562 84.2 1562 fill=none stroke=edge strokeWidth=1.5
+edges/Option->Reducer#head0 Path 82.8 1558.4 85.2 1559.6 87.6 1560.8 90 1562 87.6 1563.2 85.2 1564.4 82.8 1565.6 82.8 1563.2 82.8 1560.8 82.8 1558.4 z fill=edge
+edges/Order->Function Path 90 1322 82 1322 76.2 1466 84.2 1466 fill=none stroke=edge strokeWidth=1.5
+edges/Order->Function#head0 Path 82.8 1462.4 85.2 1463.6 87.6 1464.8 90 1466 87.6 1467.2 85.2 1468.4 82.8 1469.6 82.8 1467.2 82.8 1464.8 82.8 1462.4 z fill=edge
+edges/Order->Reducer Path 90 1322 76 1322 70.2 1562 84.2 1562 fill=none stroke=edge strokeWidth=1.5
+edges/Order->Reducer#head0 Path 82.8 1558.4 85.2 1559.6 87.6 1560.8 90 1562 87.6 1563.2 85.2 1564.4 82.8 1565.6 82.8 1563.2 82.8 1560.8 82.8 1558.4 z fill=edge
+edges/Predicate->Function Path 90 1370 70 1370 64.2 1466 84.2 1466 fill=none stroke=edge strokeWidth=1.5
+edges/Predicate->Function#head0 Path 82.8 1462.4 85.2 1463.6 87.6 1464.8 90 1466 87.6 1467.2 85.2 1468.4 82.8 1469.6 82.8 1467.2 82.8 1464.8 82.8 1462.4 z fill=edge
+edges/Record->Equal Path 66 938 40 938 34.2 1082 84.2 1082 fill=none stroke=edge strokeWidth=1.5
+edges/Record->Equal#head0 Path 82.8 1078.4 85.2 1079.6 87.6 1080.8 90 1082 87.6 1083.2 85.2 1084.4 82.8 1085.6 82.8 1083.2 82.8 1080.8 82.8 1078.4 z fill=edge
+edges/Record->Function Path 66 938 58 938 52.2 1466 84.2 1466 fill=none stroke=edge strokeWidth=1.5
+edges/Record->Function#head0 Path 82.8 1462.4 85.2 1463.6 87.6 1464.8 90 1466 87.6 1467.2 85.2 1468.4 82.8 1469.6 82.8 1467.2 82.8 1464.8 82.8 1462.4 z fill=edge
+edges/Record->Option Path 66 938 52 938 46.2 1034 60.2 1034 fill=none stroke=edge strokeWidth=1.5
+edges/Record->Option#head0 Path 58.8 1030.4 61.2 1031.6 63.6 1032.8 66 1034 63.6 1035.2 61.2 1036.4 58.8 1037.6 58.8 1035.2 58.8 1032.8 58.8 1030.4 z fill=edge
+edges/Record->Reducer Path 66 938 46 938 40.2 1562 84.2 1562 fill=none stroke=edge strokeWidth=1.5
+edges/Record->Reducer#head0 Path 82.8 1558.4 85.2 1559.6 87.6 1560.8 90 1562 87.6 1563.2 85.2 1564.4 82.8 1565.6 82.8 1563.2 82.8 1560.8 82.8 1558.4 z fill=edge
+edges/Record->Result Path 66 938 40 938 34.2 1178 60.2 1178 fill=none stroke=edge strokeWidth=1.5
+edges/Record->Result#head0 Path 58.8 1174.4 61.2 1175.6 63.6 1176.8 66 1178 63.6 1179.2 61.2 1180.4 58.8 1181.6 58.8 1179.2 58.8 1176.8 58.8 1174.4 z fill=edge
+edges/Redactable->Pipeable Path 90 362 82 362 76.2 1514 84.2 1514 fill=none stroke=edge strokeWidth=1.5
+edges/Redactable->Pipeable#head0 Path 82.8 1510.4 85.2 1511.6 87.6 1512.8 90 1514 87.6 1515.2 85.2 1516.4 82.8 1517.6 82.8 1515.2 82.8 1512.8 82.8 1510.4 z fill=edge
+edges/Redactable->Predicate Path 90 362 76 362 70.2 1370 84.2 1370 fill=none stroke=edge strokeWidth=1.5
+edges/Redactable->Predicate#head0 Path 82.8 1366.4 85.2 1367.6 87.6 1368.8 90 1370 87.6 1371.2 85.2 1372.4 82.8 1373.6 82.8 1371.2 82.8 1368.8 82.8 1366.4 z fill=edge
+edges/References->Scheduler Path 72 464 72 492 72 514.2 72 542.2 fill=none stroke=edge strokeWidth=1.5
+edges/References->Scheduler#head0 Path 75.6 540.8 74.4 543.2 73.2 545.6 72 548 70.8 545.6 69.6 543.2 68.4 540.8 70.8 540.8 73.2 540.8 75.6 540.8 z fill=edge
+edges/References->Tracer Path 72 464 72 506 66.2 506 84.2 506 fill=none stroke=edge strokeWidth=1.5
+edges/References->Tracer#head0 Path 82.8 502.4 85.2 503.6 87.6 504.8 90 506 87.6 507.2 85.2 508.4 82.8 509.6 82.8 507.2 82.8 504.8 82.8 502.4 z fill=edge
+edges/Result->Equivalence Path 66 1178 46 1178 40.2 1418 60.2 1418 fill=none stroke=edge strokeWidth=1.5
+edges/Result->Equivalence#head0 Path 58.8 1414.4 61.2 1415.6 63.6 1416.8 66 1418 63.6 1419.2 61.2 1420.4 58.8 1421.6 58.8 1419.2 58.8 1416.8 58.8 1414.4 z fill=edge
+edges/Result->Function Path 66 1178 40 1178 34.2 1466 84.2 1466 fill=none stroke=edge strokeWidth=1.5
+edges/Result->Function#head0 Path 82.8 1462.4 85.2 1463.6 87.6 1464.8 90 1466 87.6 1467.2 85.2 1468.4 82.8 1469.6 82.8 1467.2 82.8 1464.8 82.8 1462.4 z fill=edge
+edges/Result->Predicate Path 66 1178 58 1178 52.2 1370 84.2 1370 fill=none stroke=edge strokeWidth=1.5
+edges/Result->Predicate#head0 Path 82.8 1366.4 85.2 1367.6 87.6 1368.8 90 1370 87.6 1371.2 85.2 1372.4 82.8 1373.6 82.8 1371.2 82.8 1368.8 82.8 1366.4 z fill=edge
+edges/Scheduler->Context Path 72 560 72 572 72 578.2 72 590.2 fill=none stroke=edge strokeWidth=1.5
+edges/Scheduler->Context#head0 Path 75.6 588.8 74.4 591.2 73.2 593.6 72 596 70.8 593.6 69.6 591.2 68.4 588.8 70.8 588.8 73.2 588.8 75.6 588.8 z fill=edge
+edges/String->Equivalence Path 66 794 52 794 46.2 1418 60.2 1418 fill=none stroke=edge strokeWidth=1.5
+edges/String->Equivalence#head0 Path 58.8 1414.4 61.2 1415.6 63.6 1416.8 66 1418 63.6 1419.2 61.2 1420.4 58.8 1421.6 58.8 1419.2 58.8 1416.8 58.8 1414.4 z fill=edge
+edges/String->Function Path 66 794 46 794 40.2 1466 84.2 1466 fill=none stroke=edge strokeWidth=1.5
+edges/String->Function#head0 Path 82.8 1462.4 85.2 1463.6 87.6 1464.8 90 1466 87.6 1467.2 85.2 1468.4 82.8 1469.6 82.8 1467.2 82.8 1464.8 82.8 1462.4 z fill=edge
+edges/String->Number Path 72 800 72 812 72 818.2 72 830.2 fill=none stroke=edge strokeWidth=1.5
+edges/String->Number#head0 Path 75.6 828.8 74.4 831.2 73.2 833.6 72 836 70.8 833.6 69.6 831.2 68.4 828.8 70.8 828.8 73.2 828.8 75.6 828.8 z fill=edge
+edges/String->Option Path 66 794 40 794 34.2 1034 60.2 1034 fill=none stroke=edge strokeWidth=1.5
+edges/String->Option#head0 Path 58.8 1030.4 61.2 1031.6 63.6 1032.8 66 1034 63.6 1035.2 61.2 1036.4 58.8 1037.6 58.8 1035.2 58.8 1032.8 58.8 1030.4 z fill=edge
+edges/String->Order Path 66 794 58 794 52.2 1322 84.2 1322 fill=none stroke=edge strokeWidth=1.5
+edges/String->Order#head0 Path 82.8 1318.4 85.2 1319.6 87.6 1320.8 90 1322 87.6 1323.2 85.2 1324.4 82.8 1325.6 82.8 1323.2 82.8 1320.8 82.8 1318.4 z fill=edge
+edges/String->Predicate Path 66 794 52 794 46.2 1370 84.2 1370 fill=none stroke=edge strokeWidth=1.5
+edges/String->Predicate#head0 Path 82.8 1366.4 85.2 1367.6 87.6 1368.8 90 1370 87.6 1371.2 85.2 1372.4 82.8 1373.6 82.8 1371.2 82.8 1368.8 82.8 1366.4 z fill=edge
+edges/String->Reducer Path 66 794 46 794 40.2 1562 84.2 1562 fill=none stroke=edge strokeWidth=1.5
+edges/String->Reducer#head0 Path 82.8 1558.4 85.2 1559.6 87.6 1560.8 90 1562 87.6 1563.2 85.2 1564.4 82.8 1565.6 82.8 1563.2 82.8 1560.8 82.8 1558.4 z fill=edge
+edges/Supervisor->Context Path 66 122 40 122 34.2 602 60.2 602 fill=none stroke=edge strokeWidth=1.5
+edges/Supervisor->Context#head0 Path 58.8 598.4 61.2 599.6 63.6 600.8 66 602 63.6 603.2 61.2 604.4 58.8 605.6 58.8 603.2 58.8 600.8 58.8 598.4 z fill=edge
+edges/Supervisor->Function Path 66 122 58 122 52.2 1466 84.2 1466 fill=none stroke=edge strokeWidth=1.5
+edges/Supervisor->Function#head0 Path 82.8 1462.4 85.2 1463.6 87.6 1464.8 90 1466 87.6 1467.2 85.2 1468.4 82.8 1469.6 82.8 1467.2 82.8 1464.8 82.8 1462.4 z fill=edge
+edges/Supervisor->Layer Path 66 122 52 122 46.2 410 60.2 410 fill=none stroke=edge strokeWidth=1.5
+edges/Supervisor->Layer#head0 Path 58.8 406.4 61.2 407.6 63.6 408.8 66 410 63.6 411.2 61.2 412.4 58.8 413.6 58.8 411.2 58.8 408.8 58.8 406.4 z fill=edge
+edges/Supervisor->Predicate Path 66 122 46 122 40.2 1370 84.2 1370 fill=none stroke=edge strokeWidth=1.5
+edges/Supervisor->Predicate#head0 Path 82.8 1366.4 85.2 1367.6 87.6 1368.8 90 1370 87.6 1371.2 85.2 1372.4 82.8 1373.6 82.8 1371.2 82.8 1368.8 82.8 1366.4 z fill=edge
+edges/Tracer->Context Path 90 506 40 506 34.2 602 60.2 602 fill=none stroke=edge strokeWidth=1.5
+edges/Tracer->Context#head0 Path 58.8 598.4 61.2 599.6 63.6 600.8 66 602 63.6 603.2 61.2 604.4 58.8 605.6 58.8 603.2 58.8 600.8 58.8 598.4 z fill=edge
+edges/Tracer->Function Path 90 506 82 506 76.2 1466 84.2 1466 fill=none stroke=edge strokeWidth=1.5
+edges/Tracer->Function#head0 Path 82.8 1462.4 85.2 1463.6 87.6 1464.8 90 1466 87.6 1467.2 85.2 1468.4 82.8 1469.6 82.8 1467.2 82.8 1464.8 82.8 1462.4 z fill=edge
+edges/Tracer->Option Path 90 506 52 506 46.2 1034 60.2 1034 fill=none stroke=edge strokeWidth=1.5
+edges/Tracer->Option#head0 Path 58.8 1030.4 61.2 1031.6 63.6 1032.8 66 1034 63.6 1035.2 61.2 1036.4 58.8 1037.6 58.8 1035.2 58.8 1032.8 58.8 1030.4 z fill=edge
+edges/Tuple->Combiner Path 72 1232 72 1274 66.2 1274 84.2 1274 fill=none stroke=edge strokeWidth=1.5
+edges/Tuple->Combiner#head0 Path 82.8 1270.4 85.2 1271.6 87.6 1272.8 90 1274 87.6 1275.2 85.2 1276.4 82.8 1277.6 82.8 1275.2 82.8 1272.8 82.8 1270.4 z fill=edge
+edges/Tuple->Equivalence Path 72 1232 72 1292 72 1346.2 72 1406.2 fill=none stroke=edge strokeWidth=1.5
+edges/Tuple->Equivalence#head0 Path 75.6 1404.8 74.4 1407.2 73.2 1409.6 72 1412 70.8 1409.6 69.6 1407.2 68.4 1404.8 70.8 1404.8 73.2 1404.8 75.6 1404.8 z fill=edge
+edges/Tuple->Function Path 66 1226 46 1226 40.2 1466 84.2 1466 fill=none stroke=edge strokeWidth=1.5
+edges/Tuple->Function#head0 Path 82.8 1462.4 85.2 1463.6 87.6 1464.8 90 1466 87.6 1467.2 85.2 1468.4 82.8 1469.6 82.8 1467.2 82.8 1464.8 82.8 1462.4 z fill=edge
+edges/Tuple->Order Path 72 1232 72 1322 66.2 1322 84.2 1322 fill=none stroke=edge strokeWidth=1.5
+edges/Tuple->Order#head0 Path 82.8 1318.4 85.2 1319.6 87.6 1320.8 90 1322 87.6 1323.2 85.2 1324.4 82.8 1325.6 82.8 1323.2 82.8 1320.8 82.8 1318.4 z fill=edge
+edges/Tuple->Predicate Path 72 1232 72 1370 66.2 1370 84.2 1370 fill=none stroke=edge strokeWidth=1.5
+edges/Tuple->Predicate#head0 Path 82.8 1366.4 85.2 1367.6 87.6 1368.8 90 1370 87.6 1371.2 85.2 1372.4 82.8 1373.6 82.8 1371.2 82.8 1368.8 82.8 1366.4 z fill=edge
+edges/Tuple->Reducer Path 66 1226 40 1226 34.2 1562 84.2 1562 fill=none stroke=edge strokeWidth=1.5
+edges/Tuple->Reducer#head0 Path 82.8 1558.4 85.2 1559.6 87.6 1560.8 90 1562 87.6 1563.2 85.2 1564.4 82.8 1565.6 82.8 1563.2 82.8 1560.8 82.8 1558.4 z fill=edge
+nodes/Array Ellipse 48 890 5 5 fill=edge stroke=canvas strokeWidth=1
+nodes/Combiner Ellipse 96 1274 5 5 fill=edge stroke=canvas strokeWidth=1
+nodes/Context Ellipse 72 602 5 5 fill=edge stroke=canvas strokeWidth=1
+nodes/Deferred Ellipse 72 746 5 5 fill=edge stroke=canvas strokeWidth=1
+nodes/Duration Ellipse 72 218 5 5 fill=edge stroke=canvas strokeWidth=1
+nodes/Effect Ellipse 48 26 5 5 fill=edge stroke=canvas strokeWidth=1
+nodes/Effectable Ellipse 96 650 5 5 fill=edge stroke=canvas strokeWidth=1
+nodes/Equal Ellipse 96 1082 5 5 fill=edge stroke=canvas strokeWidth=1
+nodes/Equivalence Ellipse 72 1418 5 5 fill=edge stroke=canvas strokeWidth=1
+nodes/Exit Ellipse 72 74 5 5 fill=edge stroke=canvas strokeWidth=1
+nodes/Formatter Ellipse 72 314 5 5 fill=edge stroke=canvas strokeWidth=1
+nodes/Function Ellipse 96 1466 5 5 fill=edge stroke=canvas strokeWidth=1
+nodes/Hash Ellipse 96 1130 5 5 fill=edge stroke=canvas strokeWidth=1
+nodes/Inspectable Ellipse 72 266 5 5 fill=edge stroke=canvas strokeWidth=1
+nodes/Iterable Ellipse 48 986 5 5 fill=edge stroke=canvas strokeWidth=1
+nodes/Layer Ellipse 72 410 5 5 fill=edge stroke=canvas strokeWidth=1
+nodes/Metric Ellipse 48 170 5 5 fill=edge stroke=canvas strokeWidth=1
+nodes/Number Ellipse 72 842 5 5 fill=edge stroke=canvas strokeWidth=1
+nodes/Option Ellipse 72 1034 5 5 fill=edge stroke=canvas strokeWidth=1
+nodes/Order Ellipse 96 1322 5 5 fill=edge stroke=canvas strokeWidth=1
+nodes/Pipeable Ellipse 96 1514 5 5 fill=edge stroke=canvas strokeWidth=1
+nodes/Predicate Ellipse 96 1370 5 5 fill=edge stroke=canvas strokeWidth=1
+nodes/Record Ellipse 72 938 5 5 fill=edge stroke=canvas strokeWidth=1
+nodes/Redactable Ellipse 96 362 5 5 fill=edge stroke=canvas strokeWidth=1
+nodes/Reducer Ellipse 96 1562 5 5 fill=edge stroke=canvas strokeWidth=1
+nodes/References Ellipse 72 458 5 5 fill=edge stroke=canvas strokeWidth=1
+nodes/Result Ellipse 72 1178 5 5 fill=edge stroke=canvas strokeWidth=1
+nodes/Scheduler Ellipse 72 554 5 5 fill=edge stroke=canvas strokeWidth=1
+nodes/Scope Ellipse 96 698 5 5 fill=edge stroke=canvas strokeWidth=1
+nodes/String Ellipse 72 794 5 5 fill=edge stroke=canvas strokeWidth=1
+nodes/Supervisor Ellipse 72 122 5 5 fill=edge stroke=canvas strokeWidth=1
+nodes/Tracer Ellipse 96 506 5 5 fill=edge stroke=canvas strokeWidth=1
+nodes/Tuple Ellipse 72 1226 5 5 fill=edge stroke=canvas strokeWidth=1
+nodes/Array#label Text 79.6 897 middle "Array" widths=35.2 font=14/400 "Geist ED" fill=text
+nodes/Combiner#label Text 141.6 1281 middle "Combiner" widths=63.2 font=14/400 "Geist ED" fill=text
+nodes/Context#label Text 112.5 609 middle "Context" widths=53 font=14/400 "Geist ED" fill=text
+nodes/Deferred#label Text 114.9 753 middle "Deferred" widths=57.8 font=14/400 "Geist ED" fill=text
+nodes/Duration#label Text 113.9 225 middle "Duration" widths=55.8 font=14/400 "Geist ED" fill=text
+nodes/Effect#label Text 82.2 33 middle "Effect" widths=40.5 font=14/400 "Geist ED" fill=text
+nodes/Effectable#label Text 144.1 657 middle "Effectable" widths=68.1 font=14/400 "Geist ED" fill=text
+nodes/Equal#label Text 128.1 1089 middle "Equal" widths=36.3 font=14/400 "Geist ED" fill=text
+nodes/Equivalence#label Text 125.3 1425 middle "Equivalence" widths=78.7 font=14/400 "Geist ED" fill=text
+nodes/Exit#label Text 98.8 81 middle "Exit" widths=25.5 font=14/400 "Geist ED" fill=text
+nodes/Formatter#label Text 118.9 321 middle "Formatter" widths=65.7 font=14/400 "Geist ED" fill=text
+nodes/Function#label Text 138.6 1473 middle "Function" widths=57.1 font=14/400 "Geist ED" fill=text
+nodes/Hash#label Text 126.6 1137 middle "Hash" widths=33.1 font=14/400 "Geist ED" fill=text
+nodes/Inspectable#label Text 124.1 273 middle "Inspectable" widths=76.1 font=14/400 "Geist ED" fill=text
+nodes/Iterable#label Text 87 993 middle "Iterable" widths=50.1 font=14/400 "Geist ED" fill=text
+nodes/Layer#label Text 104.3 417 middle "Layer" widths=36.5 font=14/400 "Geist ED" fill=text
+nodes/Metric#label Text 83 177 middle "Metric" widths=42 font=14/400 "Geist ED" fill=text
+nodes/Number#label Text 112.1 849 middle "Number" widths=52.2 font=14/400 "Geist ED" fill=text
+nodes/Option#label Text 107.9 1041 middle "Option" widths=43.7 font=14/400 "Geist ED" fill=text
+nodes/Order#label Text 128.6 1329 middle "Order" widths=37.1 font=14/400 "Geist ED" fill=text
+nodes/Pipeable#label Text 138.2 1521 middle "Pipeable" widths=56.3 font=14/400 "Geist ED" fill=text
+nodes/Predicate#label Text 141.4 1377 middle "Predicate" widths=62.7 font=14/400 "Geist ED" fill=text
+nodes/Record#label Text 109.3 945 middle "Record" widths=46.6 font=14/400 "Geist ED" fill=text
+nodes/Redactable#label Text 147 369 middle "Redactable" widths=74.1 font=14/400 "Geist ED" fill=text
+nodes/Reducer#label Text 137.2 1569 middle "Reducer" widths=54.4 font=14/400 "Geist ED" fill=text
+nodes/References#label Text 123.4 465 middle "References" widths=74.7 font=14/400 "Geist ED" fill=text
+nodes/Result#label Text 106.9 1185 middle "Result" widths=41.8 font=14/400 "Geist ED" fill=text
+nodes/Scheduler#label Text 118.9 561 middle "Scheduler" widths=65.9 font=14/400 "Geist ED" fill=text
+nodes/Scope#label Text 130.4 705 middle "Scope" widths=40.8 font=14/400 "Geist ED" fill=text
+nodes/String#label Text 105.8 801 middle "String" widths=39.6 font=14/400 "Geist ED" fill=text
+nodes/Supervisor#label Text 121 129 middle "Supervisor" widths=70 font=14/400 "Geist ED" fill=text
+nodes/Tracer#label Text 130.8 513 middle "Tracer" widths=41.6 font=14/400 "Geist ED" fill=text
+nodes/Tuple#label Text 103.9 1233 middle "Tuple" widths=35.7 font=14/400 "Geist ED" fill=text

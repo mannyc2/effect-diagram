@@ -5,14 +5,13 @@
  * re-forms at 390 px instead of shrinking). Each interactive part is an island: the page leaves its place
  * (`data-island`), and the build renders and splices the island's own root there, which the browser hydrates.
  */
-import type * as Diagram from "effect-diagram/Diagram"
 import type * as Problem from "effect-diagram/Problem"
-import type * as Scene from "effect-diagram/Scene"
 import { DiagramView, Responsive } from "effect-diagram/ui"
 import * as Schema from "effect/Schema"
 import { Head } from "effect/ui"
 import type { View } from "effect/ui"
 import { Html, HtmlHead, Markdown, MarkdownParser } from "effect/ui/html"
+import type { Drawing } from "./draw.ts"
 import { dataHead } from "./Example.ts"
 import type { Example } from "./Example.ts"
 import { fromLabel } from "./islands/Gallery.ts"
@@ -28,11 +27,6 @@ export interface Site {
   /** Each type's display name by key. */
   readonly names: Readonly<Record<Key, string>>
 }
-
-/** A drawing on a page: every form (re-forming with its box), or one scene at a fixed width. */
-export type Drawing =
-  | { readonly _tag: "forms"; readonly forms: ReadonlyArray<{ readonly from: number; readonly scene: Scene.Scene }> }
-  | { readonly _tag: "at"; readonly width: number; readonly scene: Scene.Scene }
 
 type H = Html.H<never>
 
@@ -335,7 +329,3 @@ export const PlayPage = (site: Site) =>
         h.main.attrs({ class: "play-page" }).children(h.h1("Playground"), island(h, "Play", "play"))
       )
   )
-
-/** What a diagram type is, for the type page's parts list: each collection by key and role. */
-export const partsOf = (diagram: Diagram.Any): ReadonlyArray<{ readonly key: string; readonly role: string }> =>
-  diagram.catalog.collections.map((c) => ({ key: c.key, role: c.role }))

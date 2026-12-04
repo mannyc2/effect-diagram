@@ -1,0 +1,62 @@
+eventmodeling 1249x472
+border #808790 #6e757e
+canvas #ffffff #111418
+categorical.0 #e69f00 #e69f00
+categorical.2 #009e73 #2bb98f
+categorical.4 #0072b2 #4a9fdf
+categorical.7 #000000 #e8e8e8
+edge #565e69 #989fa8
+subtle #f5f7f9 #161a1f
+surface #ffffff #191d23
+text #1a2028 #eceff2
+text2 #535c66 #b5bbc2
+lanes/0 Rect 28 28 1185 64 r12 fill=subtle
+lanes/1 Rect 28 108 1185 64 r12 fill=subtle
+lanes/2 Rect 28 188 1185 64 r12 fill=subtle
+lanes/3 Rect 28 268 1185 64 r12 fill=subtle
+lanes/4 Rect 28 348 1185 64 r12 fill=subtle
+frames/02/from/01 Path 313.8 60 340.6 60 367.4 60 394.2 60 398.6 60 402.2 63.6 402.2 68 402.2 106.3 402.2 144.7 402.2 183 fill=none stroke=edge strokeWidth=1.5
+frames/02/from/01/head Path 402.2 192 403.7 189 405.2 186 406.7 183 403.7 183 400.7 183 397.7 183 399.2 186 400.7 189 402.2 192 z fill=edge
+frames/03/from/01 Path 313.8 60 390.9 60 467.9 60 544.9 60 549.3 60 552.9 63.6 552.9 68 552.9 106.3 552.9 144.7 552.9 183 fill=none stroke=edge strokeWidth=1.5
+frames/03/from/01/head Path 552.9 192 554.4 189 555.9 186 557.4 183 554.4 183 551.4 183 548.4 183 549.9 186 551.4 189 552.9 192 z fill=edge
+frames/04/from/03 Path 615.3 220 638.4 220 661.6 220 684.8 220 689.2 220 692.8 223.6 692.8 228 692.8 266.3 692.8 304.7 692.8 343 fill=none stroke=edge strokeWidth=1.5
+frames/04/from/03/head Path 692.8 352 694.3 349 695.8 346 697.3 343 694.3 343 691.3 343 688.3 343 689.8 346 691.3 349 692.8 352 z fill=edge
+frames/05/from/03 Path 615.3 220 684.8 220 754.4 220 824 220 828.4 220 832 223.6 832 228 832 266.3 832 304.7 832 343 fill=none stroke=edge strokeWidth=1.5
+frames/05/from/03/head Path 832 352 833.5 349 835 346 836.5 343 833.5 343 830.5 343 827.5 343 829 346 830.5 349 832 352 z fill=edge
+frames/06/from/04 Path 692.8 352 692.8 337.3 692.8 322.7 692.8 308 692.8 303.6 696.4 300 700.8 300 767.4 300 834 300 900.6 300 fill=none stroke=edge strokeWidth=1.5
+frames/06/from/04/head Path 909.6 300 906.6 301.5 903.6 303 900.6 304.5 900.6 301.5 900.6 298.5 900.6 295.5 903.6 297 906.6 298.5 909.6 300 z fill=edge
+frames/07/from/06 Path 1063.7 300 1087.9 300 1112.1 300 1136.3 300 1140.8 300 1144.3 296.4 1144.3 292 1144.3 253.7 1144.3 215.3 1144.3 177 fill=none stroke=edge strokeWidth=1.5
+frames/07/from/06/head Path 1144.3 168 1142.8 171 1141.3 174 1139.8 177 1142.8 177 1145.8 177 1148.8 177 1147.3 174 1145.8 171 1144.3 168 z fill=edge
+lanes/0/name Text 44 52.3 start "UI/Automation" widths=86.5 font=12/600 "Geist ED" fill=text2
+lanes/1/name Text 44 132.3 start "UI/A: BoardView" widths=96.8 font=12/600 "Geist ED" fill=text2
+lanes/2/name Text 44 212.3 start "Command/Read Model" widths=133.8 font=12/600 "Geist ED" fill=text2
+lanes/3/name Text 44 292.3 start "C/RM: Board" widths=75.3 font=12/600 "Geist ED" fill=text2
+lanes/4/name Text 44 372.3 start "Stream: Board" widths=84.2 font=12/600 "Geist ED" fill=text2
+frames/01/box Rect 205.8 32 108 56 r3 fill=surface stroke=border strokeWidth=1
+frames/01/kind Rect 205.8 32 4 56 fill=categorical.7
+frames/01/caption Text 217.8 52.3 start "01 · UI" widths=33 font=12/500 "Geist ED" fill=text2
+frames/01 Text 217.8 75 start "BoardView" widths=74.4 font=14/600 "Geist ED" fill=text
+frames/02/box Rect 329.8 192 144.7 56 r3 fill=surface stroke=border strokeWidth=1
+frames/02/kind Rect 329.8 192 4 56 fill=categorical.4
+frames/02/caption Text 341.8 212.3 start "02 · command" widths=80.3 font=12/500 "Geist ED" fill=text2
+frames/02 Text 341.8 235 start "Board.input.Down" widths=120.7 font=14/600 "Geist ED" fill=text
+frames/03/box Rect 490.6 192 124.7 56 r3 fill=surface stroke=border strokeWidth=1
+frames/03/kind Rect 490.6 192 4 56 fill=categorical.4
+frames/03/caption Text 502.6 212.3 start "03 · command" widths=80.2 font=12/500 "Geist ED" fill=text2
+frames/03 Text 502.6 235 start "Board.input.Up" widths=100.7 font=14/600 "Geist ED" fill=text
+frames/04/box Rect 631.3 352 123.1 56 r3 fill=surface stroke=border strokeWidth=1
+frames/04/kind Rect 631.3 352 4 56 fill=categorical.0
+frames/04/caption Text 643.3 372.3 start "04 · event · Board" widths=99.1 font=12/500 "Geist ED" fill=text2
+frames/04 Text 643.3 395 start "Edited" widths=44 font=14/600 "Geist ED" fill=text
+frames/05/box Rect 770.3 352 123.2 56 r3 fill=surface stroke=border strokeWidth=1
+frames/05/kind Rect 770.3 352 4 56 fill=categorical.0
+frames/05/caption Text 782.3 372.3 start "05 · event · Board" widths=99.2 font=12/500 "Geist ED" fill=text2
+frames/05 Text 782.3 395 start "Drawn" widths=43.9 font=14/600 "Geist ED" fill=text
+frames/06/box Rect 909.6 272 154.1 56 r3 fill=surface stroke=border strokeWidth=1
+frames/06/kind Rect 909.6 272 4 56 fill=categorical.2
+frames/06/caption Text 921.6 292.3 start "06 · read model · Board" widths=130.1 font=12/500 "Geist ED" fill=text2
+frames/06 Text 921.6 315 start "State" widths=37.7 font=14/600 "Geist ED" fill=text
+frames/07/box Rect 1079.7 112 129.2 56 r3 fill=surface stroke=border strokeWidth=1
+frames/07/kind Rect 1079.7 112 4 56 fill=categorical.7
+frames/07/caption Text 1091.7 132.3 start "07 · UI · BoardView" widths=105.2 font=12/500 "Geist ED" fill=text2
+frames/07 Text 1091.7 155 start "next" widths=31.5 font=14/600 "Geist ED" fill=text

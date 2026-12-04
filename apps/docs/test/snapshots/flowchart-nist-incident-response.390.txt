@@ -1,0 +1,22 @@
+flowchart 312x200
+canvas #ffffff #111418
+edge #565e69 #989fa8
+text #1a2028 #eceff2
+edges/prep->detect Path 36 32 36 44 36 50.2 36 62.2 fill=none stroke=edge strokeWidth=1.5
+edges/prep->detect#head0 Path 39.6 60.8 38.4 63.2 37.2 65.6 36 68 34.8 65.6 33.6 63.2 32.4 60.8 34.8 60.8 37.2 60.8 39.6 60.8 z fill=edge
+edges/detect->contain Path 36 80 36 92 36 98.2 36 110.2 fill=none stroke=edge strokeWidth=1.5
+edges/detect->contain#head0 Path 39.6 108.8 38.4 111.2 37.2 113.6 36 116 34.8 113.6 33.6 111.2 32.4 108.8 34.8 108.8 37.2 108.8 39.6 108.8 z fill=edge
+edges/contain->detect Path 30 122 22 122 16.2 74 24.2 74 fill=none stroke=edge strokeWidth=1.5
+edges/contain->detect#head0 Path 22.8 70.4 25.2 71.6 27.6 72.8 30 74 27.6 75.2 25.2 76.4 22.8 77.6 22.8 75.2 22.8 72.8 22.8 70.4 z fill=edge
+edges/contain->post Path 36 128 36 140 36 146.2 36 158.2 fill=none stroke=edge strokeWidth=1.5
+edges/contain->post#head0 Path 39.6 156.8 38.4 159.2 37.2 161.6 36 164 34.8 161.6 33.6 159.2 32.4 156.8 34.8 156.8 37.2 156.8 39.6 156.8 z fill=edge
+edges/post->prep Path 30 170 16 170 10.2 26 24.2 26 fill=none stroke=edge strokeWidth=1.5
+edges/post->prep#head0 Path 22.8 22.4 25.2 23.6 27.6 24.8 30 26 27.6 27.2 25.2 28.4 22.8 29.6 22.8 27.2 22.8 24.8 22.8 22.4 z fill=edge
+nodes/prep Ellipse 36 26 5 5 fill=edge stroke=canvas strokeWidth=1
+nodes/detect Ellipse 36 74 5 5 fill=edge stroke=canvas strokeWidth=1
+nodes/contain Ellipse 36 122 5 5 fill=edge stroke=canvas strokeWidth=1
+nodes/post Ellipse 36 170 5 5 fill=edge stroke=canvas strokeWidth=1
+nodes/prep#label Text 88.2 33 middle "Preparation" widths=76.4 font=14/400 "Geist ED" fill=text
+nodes/detect#label Text 116.9 81 middle "Detection & Analysis" widths=133.7 font=14/400 "Geist ED" fill=text
+nodes/contain#label Text 170.6 129 middle "Containment, Eradication & Recovery" widths=241.2 font=14/400 "Geist ED" fill=text
+nodes/post#label Text 120.9 177 middle "Post-Incident Activity" widths=141.9 font=14/400 "Geist ED" fill=text

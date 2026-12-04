@@ -96,6 +96,26 @@
           }
         ]
       }
+    },
+    {
+      // The docs app: the public API only, as any app imports it (step 13).
+      "files": ["apps/docs/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              { "name": "effect", "message": "Import Effect by subpath (effect/Schema), never the effect barrel." }
+            ],
+            "patterns": [
+              {
+                "group": ["effect-diagram/internal", "effect-diagram/internal/*", "**/packages/effect-diagram/**"],
+                "message": "The docs use the public API only: effect-diagram/<entry>, never its internals or files."
+              }
+            ]
+          }
+        ]
+      }
     }
   ]
 }

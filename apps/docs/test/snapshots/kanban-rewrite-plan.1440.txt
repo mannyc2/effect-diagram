@@ -1,0 +1,55 @@
+kanban 672x896
+border #808790 #6e757e
+canvas #ffffff #111418
+subtle #f5f7f9 #161a1f
+surface #ffffff #191d23
+text #1a2028 #eceff2
+text2 #535c66 #b5bbc2
+columns/done/lane Rect 28 28 200 832 r12 fill=subtle
+columns/doing/lane Rect 232 28 200 832 r12 fill=subtle
+columns/todo/lane Rect 436 28 200 832 r12 fill=subtle
+columns/done Text 44 55 start "Merged" widths=52.3 font=14/600 "Geist ED" fill=text
+cards/s1/box Rect 32 76 192 56 r3 fill=surface stroke=border strokeWidth=1
+cards/s1 Text 44 99 start "1 Ground" widths=56.5 font=14/400 "Geist ED" fill=text
+cards/s1/meta Text 44 120.3 start "8184e555" widths=57.4 font=12/500 "Geist ED" fill=text2
+cards/s2/box Rect 32 140 192 56 r3 fill=surface stroke=border strokeWidth=1
+cards/s2 Text 44 163 start "2 Model" widths=52.4 font=14/400 "Geist ED" fill=text
+cards/s2/meta Text 44 184.3 start "f6892e56" widths=56.4 font=12/500 "Geist ED" fill=text2
+cards/s3/box Rect 32 204 192 56 r3 fill=surface stroke=border strokeWidth=1
+cards/s3 Text 44 227 start "3 Paint" widths=45.9 font=14/400 "Geist ED" fill=text
+cards/s3/meta Text 44 248.3 start "741c04fd" widths=53.4 font=12/500 "Geist ED" fill=text2
+cards/s4/box Rect 32 268 192 56 r3 fill=surface stroke=border strokeWidth=1
+cards/s4 Text 44 291 start "4 Layout" widths=57 font=14/400 "Geist ED" fill=text
+cards/s4/meta Text 44 312.3 start "3b8a5ce6" widths=57.7 font=12/500 "Geist ED" fill=text2
+cards/s5/box Rect 32 332 192 56 r3 fill=surface stroke=border strokeWidth=1
+cards/s5 Text 44 355 start "5 Fit" widths=29.4 font=14/400 "Geist ED" fill=text
+cards/s5/meta Text 44 376.3 start "6039af7d" widths=55.5 font=12/500 "Geist ED" fill=text2
+cards/s6/box Rect 32 396 192 56 r3 fill=surface stroke=border strokeWidth=1
+cards/s6 Text 44 419 start "6 Read" widths=45.1 font=14/400 "Geist ED" fill=text
+cards/s6/meta Text 44 440.3 start "f77ac56f" widths=51.1 font=12/500 "Geist ED" fill=text2
+cards/s7/box Rect 32 460 192 56 r3 fill=surface stroke=border strokeWidth=1
+cards/s7 Text 44 483 start "7 Flowchart" widths=76.6 font=14/400 "Geist ED" fill=text
+cards/s7/meta Text 44 504.3 start "e826795c" widths=57.3 font=12/500 "Geist ED" fill=text2
+cards/s8/box Rect 32 524 192 76 r3 fill=surface stroke=border strokeWidth=1
+cards/s8 Text 44 547 start "8 The other 32\ntypes, in six lanes" widths=94.7 114.9 font=14/400 leading=20 "Geist ED" fill=text
+cards/s8/meta Text 44 588.3 start "561815ea" widths=53.6 font=12/500 "Geist ED" fill=text2
+cards/s9/box Rect 32 608 192 56 r3 fill=surface stroke=border strokeWidth=1
+cards/s9 Text 44 631 start "9 Motion" widths=57.2 font=14/400 "Geist ED" fill=text
+cards/s9/meta Text 44 652.3 start "7ed295a8" widths=57.4 font=12/500 "Geist ED" fill=text2
+cards/s10/box Rect 32 672 192 56 r3 fill=surface stroke=border strokeWidth=1
+cards/s10 Text 44 695 start "10 Drag and Board" widths=119.3 font=14/400 "Geist ED" fill=text
+cards/s10/meta Text 44 716.3 start "f7b3457f" widths=52.7 font=12/500 "Geist ED" fill=text2
+cards/s11/box Rect 32 736 192 56 r3 fill=surface stroke=border strokeWidth=1
+cards/s11 Text 44 759 start "11 Png, Agent, Cli" widths=108.6 font=14/400 "Geist ED" fill=text
+cards/s11/meta Text 44 780.3 start "0f3f57b5" widths=54.5 font=12/500 "Geist ED" fill=text2
+cards/s12/box Rect 32 800 192 56 r3 fill=surface stroke=border strokeWidth=1
+cards/s12 Text 44 823 start "12 UI" widths=31 font=14/400 "Geist ED" fill=text
+cards/s12/meta Text 44 844.3 start "61dd384d" widths=56.5 font=12/500 "Geist ED" fill=text2
+columns/doing Text 248 55 start "In a lane" widths=56.2 font=14/600 "Geist ED" fill=text
+cards/s13/box Rect 236 76 192 36 r3 fill=surface stroke=border strokeWidth=1
+cards/s13 Text 248 99 start "13 Docs" widths=50.1 font=14/400 "Geist ED" fill=text
+columns/todo Text 452 55 start "Not started" widths=78.7 font=14/600 "Geist ED" fill=text
+cards/s14/box Rect 440 76 192 36 r3 fill=surface stroke=border strokeWidth=1
+cards/s14 Text 452 99 start "14 Character" widths=82.5 font=14/400 "Geist ED" fill=text
+cards/s15/box Rect 440 120 192 36 r3 fill=surface stroke=border strokeWidth=1
+cards/s15 Text 452 143 start "15 Release" widths=69.3 font=14/400 "Geist ED" fill=text

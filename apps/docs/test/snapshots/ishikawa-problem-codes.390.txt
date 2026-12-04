@@ -1,0 +1,116 @@
+ishikawa 197x1043
+accentLine #587dce #5b7ec8
+accentTint #eff4fd #1a2438
+canvas #ffffff #111418
+edge #565e69 #989fa8
+text #1a2028 #eceff2
+lines/The_model Path 26 40 26 40 26 41 26 41 26 41 26 53 26 53 26 55.3 28.8 58 31 58 32.7 58 34.3 58 36 58 fill=none stroke=edge strokeWidth=1.5
+lines/The_text Path 26 40 26 40 26 41 26 41 26 41 26 272 26 272 26 274.3 28.8 277 31 277 32.7 277 34.3 277 36 277 fill=none stroke=edge strokeWidth=1.5
+lines/Layout_rules Path 26 40 26 40 26 41 26 41 26 41 26 383 26 383 26 385.3 28.8 388 31 388 32.7 388 34.3 388 36 388 fill=none stroke=edge strokeWidth=1.5
+lines/Fitting_the_width Path 26 40 26 40 26 41 26 41 26 41 26 548 26 548 26 550.3 28.8 553 31 553 32.7 553 34.3 553 36 553 fill=none stroke=edge strokeWidth=1.5
+lines/The_picture Path 26 40 26 40 26 41 26 41 26 41 26 821 26 821 26 823.3 28.8 826 31 826 32.7 826 34.3 826 36 826 fill=none stroke=edge strokeWidth=1.5
+lines/duplicate-id Path 46 70 46 70 46 71 46 71 46 71 46 80 46 80 46 82.3 48.8 85 51 85 52.7 85 54.3 85 56 85 fill=none stroke=edge strokeWidth=1.5
+lines/dangling-ref Path 46 70 46 70 46 71 46 71 46 71 46 107 46 107 46 109.3 48.8 112 51 112 52.7 112 54.3 112 56 112 fill=none stroke=edge strokeWidth=1.5
+lines/wrong-value Path 46 70 46 70 46 71 46 71 46 71 46 134 46 134 46 136.3 48.8 139 51 139 52.7 139 54.3 139 56 139 fill=none stroke=edge strokeWidth=1.5
+lines/missing-field Path 46 70 46 70 46 71 46 71 46 71 46 161 46 161 46 163.3 48.8 166 51 166 52.7 166 54.3 166 56 166 fill=none stroke=edge strokeWidth=1.5
+lines/unknown-field Path 46 70 46 70 46 71 46 71 46 71 46 188 46 188 46 190.3 48.8 193 51 193 52.7 193 54.3 193 56 193 fill=none stroke=edge strokeWidth=1.5
+lines/cycle Path 46 70 46 70 46 71 46 71 46 71 46 215 46 215 46 217.3 48.8 220 51 220 52.7 220 54.3 220 56 220 fill=none stroke=edge strokeWidth=1.5
+lines/too-large Path 46 70 46 70 46 71 46 71 46 71 46 242 46 242 46 244.3 48.8 247 51 247 52.7 247 54.3 247 56 247 fill=none stroke=edge strokeWidth=1.5
+lines/syntax Path 46 289 46 289 46 290 46 290 46 290 46 299 46 299 46 301.3 48.8 304 51 304 52.7 304 54.3 304 56 304 fill=none stroke=edge strokeWidth=1.5
+lines/unsupported Path 46 289 46 289 46 290 46 290 46 290 46 326 46 326 46 328.3 48.8 331 51 331 52.7 331 54.3 331 56 331 fill=none stroke=edge strokeWidth=1.5
+lines/lossy Path 46 289 46 289 46 290 46 290 46 290 46 353 46 353 46 355.3 48.8 358 51 358 52.7 358 54.3 358 56 358 fill=none stroke=edge strokeWidth=1.5
+lines/unhonored Path 46 400 46 400 46 401 46 401 46 401 46 410 46 410 46 412.3 48.8 415 51 415 52.7 415 54.3 415 56 415 fill=none stroke=edge strokeWidth=1.5
+lines/unmet Path 46 400 46 400 46 401 46 401 46 401 46 437 46 437 46 439.3 48.8 442 51 442 52.7 442 54.3 442 56 442 fill=none stroke=edge strokeWidth=1.5
+lines/clash Path 46 400 46 400 46 401 46 401 46 401 46 464 46 464 46 466.3 48.8 469 51 469 52.7 469 54.3 469 56 469 fill=none stroke=edge strokeWidth=1.5
+lines/pin-against-flow Path 46 400 46 400 46 401 46 401 46 401 46 491 46 491 46 493.3 48.8 496 51 496 52.7 496 54.3 496 56 496 fill=none stroke=edge strokeWidth=1.5
+lines/unknown-engine Path 46 400 46 400 46 401 46 401 46 401 46 518 46 518 46 520.3 48.8 523 51 523 52.7 523 54.3 523 56 523 fill=none stroke=edge strokeWidth=1.5
+lines/form-changed Path 46 565 46 565 46 566 46 566 46 566 46 575 46 575 46 577.3 48.8 580 51 580 52.7 580 54.3 580 56 580 fill=none stroke=edge strokeWidth=1.5
+lines/wrapped Path 46 565 46 565 46 566 46 566 46 566 46 602 46 602 46 604.3 48.8 607 51 607 52.7 607 54.3 607 56 607 fill=none stroke=edge strokeWidth=1.5
+lines/too-narrow Path 46 565 46 565 46 566 46 566 46 566 46 629 46 629 46 631.3 48.8 634 51 634 52.7 634 54.3 634 56 634 fill=none stroke=edge strokeWidth=1.5
+lines/text-floor Path 46 565 46 565 46 566 46 566 46 566 46 656 46 656 46 658.3 48.8 661 51 661 52.7 661 54.3 661 56 661 fill=none stroke=edge strokeWidth=1.5
+lines/scrolls Path 46 565 46 565 46 566 46 566 46 566 46 683 46 683 46 685.3 48.8 688 51 688 52.7 688 54.3 688 56 688 fill=none stroke=edge strokeWidth=1.5
+lines/omitted Path 46 565 46 565 46 566 46 566 46 566 46 710 46 710 46 712.3 48.8 715 51 715 52.7 715 54.3 715 56 715 fill=none stroke=edge strokeWidth=1.5
+lines/overflow Path 46 565 46 565 46 566 46 566 46 566 46 737 46 737 46 739.3 48.8 742 51 742 52.7 742 54.3 742 56 742 fill=none stroke=edge strokeWidth=1.5
+lines/moved-label Path 46 565 46 565 46 566 46 566 46 566 46 764 46 764 46 766.3 48.8 769 51 769 52.7 769 54.3 769 56 769 fill=none stroke=edge strokeWidth=1.5
+lines/thinned-ticks Path 46 565 46 565 46 566 46 566 46 566 46 791 46 791 46 793.3 48.8 796 51 796 52.7 796 54.3 796 56 796 fill=none stroke=edge strokeWidth=1.5
+lines/low-contrast Path 46 838 46 838 46 839 46 839 46 839 46 848 46 848 46 850.3 48.8 853 51 853 52.7 853 54.3 853 56 853 fill=none stroke=edge strokeWidth=1.5
+lines/small-text Path 46 838 46 838 46 839 46 839 46 839 46 875 46 875 46 877.3 48.8 880 51 880 52.7 880 54.3 880 56 880 fill=none stroke=edge strokeWidth=1.5
+lines/series-too-close Path 46 838 46 838 46 839 46 839 46 839 46 902 46 902 46 904.3 48.8 907 51 907 52.7 907 54.3 907 56 907 fill=none stroke=edge strokeWidth=1.5
+lines/unknown-shape Path 46 838 46 838 46 839 46 839 46 839 46 929 46 929 46 931.3 48.8 934 51 934 52.7 934 54.3 934 56 934 fill=none stroke=edge strokeWidth=1.5
+lines/unknown-marker Path 46 838 46 838 46 839 46 839 46 839 46 956 46 956 46 958.3 48.8 961 51 961 52.7 961 54.3 961 56 961 fill=none stroke=edge strokeWidth=1.5
+lines/overlap Path 46 838 46 838 46 839 46 839 46 839 46 983 46 983 46 985.3 48.8 988 51 988 52.7 988 54.3 988 56 988 fill=none stroke=edge strokeWidth=1.5
+lines/small-target Path 46 838 46 838 46 839 46 839 46 839 46 1010 46 1010 46 1012.3 48.8 1015 51 1015 52.7 1015 54.3 1015 56 1015 fill=none stroke=edge strokeWidth=1.5
+effect Rect 16 16 94 24 r12 fill=accentTint stroke=accentLine strokeWidth=1
+causes/The_model Rect 36 46 83 24 fill=canvas
+causes/duplicate-id Rect 56 73 91 24 fill=canvas
+causes/dangling-ref Rect 56 100 93 24 fill=canvas
+causes/wrong-value Rect 56 127 94 24 fill=canvas
+causes/missing-field Rect 56 154 97 24 fill=canvas
+causes/unknown-field Rect 56 181 107 24 fill=canvas
+causes/cycle Rect 56 208 47 24 fill=canvas
+causes/too-large Rect 56 235 73 24 fill=canvas
+causes/The_text Rect 36 265 70 24 fill=canvas
+causes/syntax Rect 56 292 57 24 fill=canvas
+causes/unsupported Rect 56 319 96 24 fill=canvas
+causes/lossy Rect 56 346 46 24 fill=canvas
+causes/Layout_rules Rect 36 376 97 24 fill=canvas
+causes/unhonored Rect 56 403 82 24 fill=canvas
+causes/unmet Rect 56 430 54 24 fill=canvas
+causes/clash Rect 56 457 47 24 fill=canvas
+causes/pin-against-flow Rect 56 484 121 24 fill=canvas
+causes/unknown-engine Rect 56 511 122 24 fill=canvas
+causes/Fitting_the_width Rect 36 541 125 24 fill=canvas
+causes/form-changed Rect 56 568 106 24 fill=canvas
+causes/wrapped Rect 56 595 70 24 fill=canvas
+causes/too-narrow Rect 56 622 86 24 fill=canvas
+causes/text-floor Rect 56 649 76 24 fill=canvas
+causes/scrolls Rect 56 676 56 24 fill=canvas
+causes/omitted Rect 56 703 63 24 fill=canvas
+causes/overflow Rect 56 730 70 24 fill=canvas
+causes/moved-label Rect 56 757 94 24 fill=canvas
+causes/thinned-ticks Rect 56 784 100 24 fill=canvas
+causes/The_picture Rect 36 814 90 24 fill=canvas
+causes/low-contrast Rect 56 841 97 24 fill=canvas
+causes/small-text Rect 56 868 80 24 fill=canvas
+causes/series-too-close Rect 56 895 119 24 fill=canvas
+causes/unknown-shape Rect 56 922 118 24 fill=canvas
+causes/unknown-marker Rect 56 949 125 24 fill=canvas
+causes/overlap Rect 56 976 61 24 fill=canvas
+causes/small-target Rect 56 1003 93 24 fill=canvas
+effect#label Text 63 33 middle "A problem" widths=69.7 font=14/600 "Geist ED" fill=#1a2028
+causes/The_model#label Text 77.5 63 middle "The model" widths=70.2 font=14/600 "Geist ED" fill=text
+causes/duplicate-id#label Text 101.5 90 middle "duplicate-id" widths=78.2 font=14/400 "Geist ED" fill=text
+causes/dangling-ref#label Text 102.5 117 middle "dangling-ref" widths=80.7 font=14/400 "Geist ED" fill=text
+causes/wrong-value#label Text 103 144 middle "wrong-value" widths=82 font=14/400 "Geist ED" fill=text
+causes/missing-field#label Text 104.5 171 middle "missing-field" widths=84.9 font=14/400 "Geist ED" fill=text
+causes/unknown-field#label Text 109.5 198 middle "unknown-field" widths=94.9 font=14/400 "Geist ED" fill=text
+causes/cycle#label Text 79.5 225 middle "cycle" widths=34.4 font=14/400 "Geist ED" fill=text
+causes/too-large#label Text 92.5 252 middle "too-large" widths=60.3 font=14/400 "Geist ED" fill=text
+causes/The_text#label Text 71 282 middle "The text" widths=57.2 font=14/600 "Geist ED" fill=text
+causes/syntax#label Text 84.5 309 middle "syntax" widths=44.3 font=14/400 "Geist ED" fill=text
+causes/unsupported#label Text 104 336 middle "unsupported" widths=83.2 font=14/400 "Geist ED" fill=text
+causes/lossy#label Text 79 363 middle "lossy" widths=33.8 font=14/400 "Geist ED" fill=text
+causes/Layout_rules#label Text 84.5 393 middle "Layout rules" widths=84.6 font=14/600 "Geist ED" fill=text
+causes/unhonored#label Text 97 420 middle "unhonored" widths=70 font=14/400 "Geist ED" fill=text
+causes/unmet#label Text 83 447 middle "unmet" widths=41.8 font=14/400 "Geist ED" fill=text
+causes/clash#label Text 79.5 474 middle "clash" widths=34.5 font=14/400 "Geist ED" fill=text
+causes/pin-against-flow#label Text 116.5 501 middle "pin-against-flow" widths=108.4 font=14/400 "Geist ED" fill=text
+causes/unknown-engine#label Text 117 528 middle "unknown-engine" widths=109.8 font=14/400 "Geist ED" fill=text
+causes/Fitting_the_width#label Text 98.5 558 middle "Fitting the width" widths=112.9 font=14/600 "Geist ED" fill=text
+causes/form-changed#label Text 109 585 middle "form-changed" widths=93.1 font=14/400 "Geist ED" fill=text
+causes/wrapped#label Text 91 612 middle "wrapped" widths=57.3 font=14/400 "Geist ED" fill=text
+causes/too-narrow#label Text 99 639 middle "too-narrow" widths=73.3 font=14/400 "Geist ED" fill=text
+causes/text-floor#label Text 94 666 middle "text-floor" widths=63.5 font=14/400 "Geist ED" fill=text
+causes/scrolls#label Text 84 693 middle "scrolls" widths=43 font=14/400 "Geist ED" fill=text
+causes/omitted#label Text 87.5 720 middle "omitted" widths=50.9 font=14/400 "Geist ED" fill=text
+causes/overflow#label Text 91 747 middle "overflow" widths=57.4 font=14/400 "Geist ED" fill=text
+causes/moved-label#label Text 103 774 middle "moved-label" widths=81.2 font=14/400 "Geist ED" fill=text
+causes/thinned-ticks#label Text 106 801 middle "thinned-ticks" widths=87.4 font=14/400 "Geist ED" fill=text
+causes/The_picture#label Text 81 831 middle "The picture" widths=77.1 font=14/600 "Geist ED" fill=text
+causes/low-contrast#label Text 104.5 858 middle "low-contrast" widths=84.2 font=14/400 "Geist ED" fill=text
+causes/small-text#label Text 96 885 middle "small-text" widths=67.6 font=14/400 "Geist ED" fill=text
+causes/series-too-close#label Text 115.5 912 middle "series-too-close" widths=106.8 font=14/400 "Geist ED" fill=text
+causes/unknown-shape#label Text 115 939 middle "unknown-shape" widths=105.4 font=14/400 "Geist ED" fill=text
+causes/unknown-marker#label Text 118.5 966 middle "unknown-marker" widths=112.8 font=14/400 "Geist ED" fill=text
+causes/overlap#label Text 86.5 993 middle "overlap" widths=48.5 font=14/400 "Geist ED" fill=text
+causes/small-target#label Text 102.5 1020 middle "small-target" widths=80.8 font=14/400 "Geist ED" fill=text

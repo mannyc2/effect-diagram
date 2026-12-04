@@ -1,5 +1,6 @@
-// A type of your own: a line of stops, like a transit line's strip map. `Part.collection` marks each list of parts, `Part.ref`
-// each field that names a part; the library's checks and fixes follow from those two marks.
+// A type of your own: a line of stops, like a transit line's strip map. `Part.collection` marks each list of parts,
+// `Part.ref` each field that names a part; the library's checks and fixes follow from those two marks. A hop's ends
+// say which end they are, so a hop with no id is known by them (`hops/check->measure`).
 import * as Diagram from "effect-diagram/Diagram"
 import * as Kernel from "effect-diagram/Kernel"
 import * as Part from "effect-diagram/Part"
@@ -7,7 +8,11 @@ import * as Scene from "effect-diagram/Scene"
 import * as Schema from "effect/Schema"
 
 const Stop = Schema.Struct({ id: Part.Id, name: Schema.String })
-const Hop = Schema.Struct({ id: Schema.optionalKey(Part.Id), from: Part.ref("stops"), to: Part.ref("stops") })
+const Hop = Schema.Struct({
+  id: Schema.optionalKey(Part.Id),
+  from: Part.ref("stops", { end: "from" }),
+  to: Part.ref("stops", { end: "to" })
+})
 
 const Model = Schema.Struct({
   title: Schema.optionalKey(Schema.String),
@@ -24,7 +29,7 @@ const drawing: Diagram.Drawing<Model> = (model, cx) => {
     const [a, b] = [x.get(hop.from), x.get(hop.to)]
     // A hop to a stop that isn't there is skipped, never thrown: drawing is total.
     if (a === undefined || b === undefined) continue
-    const part = `hops/${hop.id ?? `${hop.from}-${hop.to}`}`
+    const part = `hops/${hop.id ?? `${hop.from}->${hop.to}`}`
     marks.push({
       _tag: "Path",
       id: part,

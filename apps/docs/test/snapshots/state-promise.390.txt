@@ -1,0 +1,32 @@
+state 325.3x412
+border #808790 #6e757e
+canvas #ffffff #111418
+edge #565e69 #989fa8
+strong #202730 #dadee5
+surface #ffffff #191d23
+text #1a2028 #eceff2
+transitions/root_start->pending Path 162.4 60 162.4 72 162.4 72 162.4 84 162.4 92 162.4 100 162.4 108 162.4 120 162.4 114.2 162.4 126.2 fill=none stroke=edge strokeWidth=1.5
+transitions/root_start->pending#head0 Path 166 124.8 164.8 127.2 163.6 129.6 162.4 132 161.2 129.6 160 127.2 158.8 124.8 161.2 124.8 163.6 124.8 166 124.8 z fill=edge
+transitions/pending->fulfilled Path 154.4 172 154.4 184 86.1 184 86.1 196 86.1 210.7 86.1 225.3 86.1 240 86.1 252 110.4 246.2 110.4 258.2 fill=none stroke=edge strokeWidth=1.5
+transitions/pending->fulfilled#head0 Path 114 256.8 112.8 259.2 111.6 261.6 110.4 264 109.2 261.6 108 259.2 106.8 256.8 109.2 256.8 111.6 256.8 114 256.8 z fill=edge
+transitions/pending->rejected Path 170.4 172 170.4 184 238.8 184 238.8 196 238.8 210.7 238.8 225.3 238.8 240 238.8 252 214.4 246.2 214.4 258.2 fill=none stroke=edge strokeWidth=1.5
+transitions/pending->rejected#head0 Path 218 256.8 216.8 259.2 215.6 261.6 214.4 264 213.2 261.6 212 259.2 210.8 256.8 213.2 256.8 215.6 256.8 218 256.8 z fill=edge
+transitions/fulfilled->root_end Path 110.4 304 110.4 316 156.4 316 156.4 328 156.4 340 156.4 334.2 156.4 346.2 fill=none stroke=edge strokeWidth=1.5
+transitions/fulfilled->root_end#head0 Path 160 344.8 158.8 347.2 157.6 349.6 156.4 352 155.2 349.6 154 347.2 152.8 344.8 155.2 344.8 157.6 344.8 160 344.8 z fill=edge
+transitions/rejected->root_end Path 214.4 304 214.4 316 168.4 316 168.4 328 168.4 340 168.4 334.2 168.4 346.2 fill=none stroke=edge strokeWidth=1.5
+transitions/rejected->root_end#head0 Path 172 344.8 170.8 347.2 169.6 349.6 168.4 352 167.2 349.6 166 347.2 164.8 344.8 167.2 344.8 169.6 344.8 172 344.8 z fill=edge
+states/pending Rect 121.9 132 81 40 r12 fill=surface stroke=border strokeWidth=1
+states/fulfilled Rect 71.4 264 78 40 r12 fill=surface stroke=border strokeWidth=1
+states/rejected Rect 173.4 264 82 40 r12 fill=surface stroke=border strokeWidth=1
+states/root_start Ellipse 162.4 26 9 9 fill=strong stroke=border strokeWidth=1
+states/root_end Ellipse 162.4 362 9 9 fill=surface stroke=border strokeWidth=1
+states/root_end#inner Ellipse 162.4 362 5 5 fill=strong
+states/pending#label Text 162.4 157 middle "pending" widths=52.5 font=14/400 "Geist ED" fill=text
+states/fulfilled#label Text 110.4 289 middle "fulfilled" widths=49.9 font=14/400 "Geist ED" fill=text
+states/rejected#label Text 214.4 289 middle "rejected" widths=54 font=14/400 "Geist ED" fill=text
+transitions/root_start->pending#back Rect 116.3 84 92.2 24 r3 fill=canvas
+transitions/root_start->pending#label Text 162.4 101 middle "new Promise" widths=84.2 font=14/400 "Geist ED" fill=text
+transitions/pending->fulfilled#back Rect 16 206 140.3 24 r3 fill=canvas
+transitions/pending->fulfilled#label Text 86.1 223 middle "FulfillPromise(value)" widths=132.3 font=14/400 "Geist ED" fill=text
+transitions/pending->rejected#back Rect 168.3 196 141 44 r3 fill=canvas
+transitions/pending->rejected#label Text 238.8 213 middle "RejectPromise(reas-\non)" widths=133 20 font=14/400 leading=20 "Geist ED" fill=text

@@ -1,0 +1,49 @@
+gantt 1200x380
+accent #3764cd #94b7fe
+canvas #ffffff #111418
+grid #dfe3e8 #2c3136
+text #1a2028 #eceff2
+text2 #535c66 #b5bbc2
+tasks/8d-trees Rect 265.6 146 250.8 24 fill=none
+tasks/8c-order Rect 102.3 182 428.3 24 fill=none
+tasks/8e-charts Rect 78.3 218 535.2 24 fill=none
+tasks/8f-maps Rect 524.9 254 353.5 24 fill=none
+tasks/8a-graphs Rect 50 290 825.5 24 fill=none
+tasks/8b-grid Rect 448.7 326 701.3 24 fill=none
+grid/0 Path 148.5 96 148.5 180 148.5 264 148.5 348 fill=none stroke=grid strokeWidth=1
+grid/1 Path 279.5 96 279.5 180 279.5 264 279.5 348 fill=none stroke=grid strokeWidth=1
+grid/2 Path 409.5 96 409.5 180 409.5 264 409.5 348 fill=none stroke=grid strokeWidth=1
+grid/3 Path 540.5 96 540.5 180 540.5 264 540.5 348 fill=none stroke=grid strokeWidth=1
+grid/4 Path 671.5 96 671.5 180 671.5 264 671.5 348 fill=none stroke=grid strokeWidth=1
+grid/5 Path 801.5 96 801.5 180 801.5 264 801.5 348 fill=none stroke=grid strokeWidth=1
+grid/6 Path 932.5 96 932.5 180 932.5 264 932.5 348 fill=none stroke=grid strokeWidth=1
+grid/7 Path 1063.5 96 1063.5 180 1063.5 264 1063.5 348 fill=none stroke=grid strokeWidth=1
+title Text 32 53.1 start "Step 8, 2 December 2026" widths=246.5 font=20/600 "Geist ED" fill=text
+sections/Lanes/halo Rect 30 116 38.9 16 r2 fill=canvas
+sections/Lanes/label Text 32 128.3 start "Lanes" widths=34.9 font=12/600 "Geist ED" fill=text2
+tasks/8d-trees/bar Rect 265.6 148 204.8 20 r3 fill=accent
+tasks/8d-trees/halo Rect 478.4 148 40 20 r2 fill=canvas
+tasks/8d-trees/label Text 480.4 163 start "Trees" widths=36 font=14/400 "Geist ED" fill=text
+tasks/8c-order/bar Rect 102.3 184 381.2 20 r3 fill=accent
+tasks/8c-order/halo Rect 491.5 184 41.1 20 r2 fill=canvas
+tasks/8c-order/label Text 493.5 199 start "Order" widths=37.1 font=14/400 "Geist ED" fill=text
+tasks/8e-charts/bar Rect 78.3 220 481.4 20 r3 fill=accent
+tasks/8e-charts/halo Rect 567.7 220 47.8 20 r2 fill=canvas
+tasks/8e-charts/label Text 569.7 235 start "Charts" widths=43.8 font=14/400 "Geist ED" fill=text
+tasks/8f-maps/bar Rect 524.9 256 233.1 20 r3 fill=accent
+tasks/8f-maps/halo Rect 765.9 256 114.4 20 r2 fill=canvas
+tasks/8f-maps/label Text 767.9 271 start "Maps, strips, info" widths=110.4 font=14/400 "Geist ED" fill=text
+tasks/8a-graphs/bar Rect 50 292 768.9 20 r3 fill=accent
+tasks/8a-graphs/halo Rect 826.9 292 50.6 20 r2 fill=canvas
+tasks/8a-graphs/label Text 828.9 307 start "Graphs" widths=46.6 font=14/400 "Geist ED" fill=text
+tasks/8b-grid/bar Rect 860.3 328 289.7 20 r3 fill=accent
+tasks/8b-grid/halo Rect 446.7 328 405.5 20 r2 fill=canvas
+tasks/8b-grid/label Text 448.7 343 start "Grid (block, c4, architecture) and flowchart's declared engines" widths=401.5 font=14/400 "Geist ED" fill=text
+axis/top/0 Text 148 88.3 middle "16:00" widths=31.9 font=12/500 "Geist ED" fill=text2
+axis/top/1 Text 278.7 88.3 middle "17:00" widths=31 font=12/500 "Geist ED" fill=text2
+axis/top/2 Text 409.4 88.3 middle "18:00" widths=32.1 font=12/500 "Geist ED" fill=text2
+axis/top/3 Text 540.1 88.3 middle "19:00" widths=31.9 font=12/500 "Geist ED" fill=text2
+axis/top/4 Text 670.8 88.3 middle "20:00" widths=35.4 font=12/500 "Geist ED" fill=text2
+axis/top/5 Text 801.5 88.3 middle "21:00" widths=32.2 font=12/500 "Geist ED" fill=text2
+axis/top/6 Text 932.2 88.3 middle "22:00" widths=34.9 font=12/500 "Geist ED" fill=text2
+axis/top/7 Text 1062.9 88.3 middle "23:00" widths=34.8 font=12/500 "Geist ED" fill=text2

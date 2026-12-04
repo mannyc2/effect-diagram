@@ -29,7 +29,7 @@ export const dataJson = <S extends Schema.Decoder<unknown>>(
   schema: S
 ): { readonly data: { readonly file: string; readonly text: string }; readonly value: S["Type"] } => {
   const d = data(file)
-  return { data: d, value: Schema.decodeUnknownSync(Schema.fromJsonString(schema))(d.text) }
+  return { data: d, value: Schema.decodeSync(Schema.fromJsonString(schema))(d.text) }
 }
 
 /** The example files, by name, in order. */

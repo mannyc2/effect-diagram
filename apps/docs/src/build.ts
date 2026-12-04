@@ -1,8 +1,8 @@
 /**
  * `bun run docs:build`: every route prerendered with `HtmlServer.renderToHtml` into apps/docs/dist, each with its
  * `.md` twin, and `/llms.txt` listing them. Pages render once on the server and ship no script of their own:
- * drawings are SVG. Only islands hydrate (the gallery's search, the playground, a type page's room, a board, the
- * copy buttons): each renders as its own keyed root, spliced into the place its page left, with its state in a
+ * drawings are SVG. Only islands hydrate (the gallery's search, the playground, a type page's room, a board): each
+ * renders as its own keyed root, spliced into the place its page left, with its state in a
  * script beside it, and its generated entry is bundled by Bun with the production condition (no devtools).
  *
  * dist/pages.json maps each page to the files it loads, for the bytes gate (bench/gates/bytes.ts --docs).
@@ -18,7 +18,7 @@ import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "no
 import { dirname, join } from "node:path"
 import { plain, types as plainTypes } from "../guides/plain.ts"
 import catalogRows from "./catalog.json" with { type: "json" }
-import { at, forms, prepare, type Prepared, prepareWith, widths } from "./draw.ts"
+import { at, drawBlocks, type Drawing, forms, prepare, type Prepared, widths } from "./draw.ts"
 import { type Example, formats, type From } from "./Example.ts"
 import { appDir, examples as loadExamples, read } from "./files.ts"
 import * as Board from "./islands/Board.ts"
@@ -31,17 +31,7 @@ import type * as Page from "./Page.ts"
 import type { Entry } from "./search.ts"
 import { typePage } from "./typePage.ts"
 import { isKey, type Key, keys, names } from "./types.ts"
-import {
-  DocumentPage,
-  type Drawing,
-  extension,
-  GalleryPage,
-  island,
-  PlayPage,
-  sheetColumn,
-  SheetPage,
-  type Site
-} from "./views.ts"
+import { DocumentPage, extension, GalleryPage, island, PlayPage, sheetColumn, SheetPage, type Site } from "./views.ts"
 
 const started = performance.now()
 const repo = join(appDir, "../..")
@@ -322,25 +312,6 @@ for (const [i, b] of built.entries()) {
 
 // Page documents: the guides and the type pages ----------------------------------------------------------------------
 
-/** Each diagram and example block drawn: every form, or one width when the block names it. */
-const drawBlocks = (doc: Page.Page, own: Readonly<Record<string, Diagram.Any>>): Map<string, Drawing> => {
-  const out = new Map<string, Drawing>()
-  for (const block of doc.blocks) {
-    if (block._tag !== "diagram" && block._tag !== "example") continue
-    const { format, text, type } = block.diagram
-    const ownType = type === undefined ? undefined : own[type]
-    const p = ownType === undefined
-      ? prepare(format, text, type !== undefined && isKey(type) ? type : undefined)
-      : prepareWith(ownType, text)
-    const width = block._tag === "diagram" ? block.width : undefined
-    out.set(
-      block.id,
-      width === undefined ? { _tag: "forms", forms: forms(p) } : { _tag: "at", width, scene: at(p, width).scene }
-    )
-  }
-  return out
-}
-
 const guides: ReadonlyArray<{ readonly doc: Page.Page; readonly own: Readonly<Record<string, Diagram.Any>> }> = [
   { doc: plain(read), own: plainTypes }
 ]
@@ -353,9 +324,15 @@ for (const { doc, own } of guides) {
   )
 }
 
+/** A type's one-liner: its first level-1 example in the catalog's order, which is the author's. */
+const catalogIndex = new Map(rows.map((r, i) => [r.id, i]))
+const place = (b: Built): number => catalogIndex.get(b.example.id) ?? rows.length
+const oneLinerOf = (key: Key): Built | undefined =>
+  built.filter((b) => b.key === key && b.example.level === 1).sort((x, y) => place(x) - place(y))[0]
+
 const typeDocs: Array<Page.Page> = []
 for (const key of keys) {
-  const oneLiner = built.find((b) => b.key === key && b.example.level === 1)
+  const oneLiner = oneLinerOf(key)
   if (oneLiner === undefined) throw new Error(`the ${key} type has no level-1 example to draw on its page`)
   const mine = built.filter((b) => b.example.types.includes(key))
   const counts = new Map<string, { code: string; severity: Problem.Severity; count: number }>()

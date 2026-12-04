@@ -5,8 +5,9 @@
  * components: no HTML, no iframes, nothing generated as markup.
  *
  * Anchors: a block's `id` is its element's id on the page, and a drawn block's marks carry `data-mark` with their
- * mark ids, which start with the part they draw (`nodes/read`, `edges/read->check#head0`). The character points at
- * `<block id>#<part>` (r10 §5's `Anchor`); `anchors(page, drawn)` lists every one a page has.
+ * mark ids. The character points at `<block id>#<part>` (r10 §5's `Anchor`); `anchors(page, drawn)` lists every one
+ * a page has, and `marksOf` (draw.ts) the marks of a part: most mark ids start with their part (`nodes/read`,
+ * `edges/read->check#head0`), but five types name some apart (a Cynefin's `region.complex` draws `domains/complex`).
  */
 import * as Schema from "effect/Schema"
 import { formats } from "./Example.ts"

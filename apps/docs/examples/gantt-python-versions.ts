@@ -2,6 +2,8 @@ import * as Schema from "effect/Schema"
 import * as Example from "../src/Example.ts"
 import { dataJson } from "../src/files.ts"
 
+const asJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown, { space: 2 }))
+
 const Cycle = Schema.Struct({
   cycle: Schema.String,
   releaseDate: Schema.String,
@@ -36,7 +38,7 @@ export default Example.make({
     "Every 3.x from 3.6: about eighteen months of bugfix releases (two years from 3.13 on), then security fixes until five years after release. On 4 December 2026, 3.14 and 3.15 take bug fixes and 3.10 has just reached its end.",
   format: "json",
   data: [data],
-  text: JSON.stringify(
+  text: asJson(
     {
       title: "Python 3.x support",
       dateFormat: "YYYY-MM-DD",
@@ -65,8 +67,6 @@ export default Example.make({
           }
         ]
       })
-    },
-    null,
-    2
+    }
   )
 })

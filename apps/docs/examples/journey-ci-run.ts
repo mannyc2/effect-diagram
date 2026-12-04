@@ -2,6 +2,8 @@ import * as Schema from "effect/Schema"
 import * as Example from "../src/Example.ts"
 import { dataJson } from "../src/files.ts"
 
+const asJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown, { space: 2 }))
+
 const { data, value } = dataJson(
   "ci-run.json",
   Schema.Struct({
@@ -52,7 +54,7 @@ export default Example.make({
     }, which takes ${Math.round(seconds(longest))} s.`,
   format: "json",
   data: [data],
-  text: JSON.stringify(
+  text: asJson(
     {
       title: `The ${job.name} job, timed`,
       sections: [{ id: "setup", name: "Set up" }, { id: "check", name: "Check" }, { id: "clean", name: "Clean up" }],
@@ -62,8 +64,6 @@ export default Example.make({
         score: score(seconds(s)),
         actors: [actor(s.name)]
       }))
-    },
-    null,
-    2
+    }
   )
 })

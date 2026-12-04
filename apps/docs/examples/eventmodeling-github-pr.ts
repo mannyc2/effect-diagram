@@ -1,4 +1,7 @@
+import * as Schema from "effect/Schema"
 import * as Example from "../src/Example.ts"
+
+const asJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown, { space: 2 }))
 
 // One pull request's life as the webhook events GitHub sends for it, each by its event and action type as the
 // reference lists them: opened, a check suite completed, synchronize when the head branch gets a new push, the suite
@@ -38,12 +41,10 @@ export default Example.make({
   story:
     "Opened, checked and failed, pushed to (synchronize), checked again, approved, merged: the events a webhook receives in the order a pull request makes them, with the commands and the automation that cause them.",
   format: "json",
-  text: JSON.stringify(
+  text: asJson(
     {
       title: "A pull request, by its webhook events",
       frames: frames.map(([id, kind, entity, data]) => ({ id, kind, entity, ...(data === undefined ? {} : { data }) }))
-    },
-    null,
-    2
+    }
   )
 })

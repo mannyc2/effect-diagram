@@ -2,6 +2,8 @@ import * as Schema from "effect/Schema"
 import * as Example from "../src/Example.ts"
 import { dataJson } from "../src/files.ts"
 
+const asJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown, { space: 2 }))
+
 const Budget = Schema.Struct({ name: Schema.String, budget: Schema.Finite })
 const { data, value } = dataJson(
   "usaspending-fy2026.json",
@@ -66,7 +68,7 @@ export default Example.make({
   problems: ["overflow"],
   format: "json",
   data: [data],
-  text: JSON.stringify(
+  text: asJson(
     {
       title: `Budgetary resources, fiscal year ${value.fiscalYear} ($ billions)`,
       valueFormat: "$,.0f",
@@ -74,8 +76,6 @@ export default Example.make({
       height: 560,
       look: { rules: [{ when: { collection: "nodes", class: "rest" }, set: { fill: "muted" } }] },
       nodes
-    },
-    null,
-    2
+    }
   )
 })

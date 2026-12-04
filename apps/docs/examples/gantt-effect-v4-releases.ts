@@ -2,6 +2,8 @@ import * as Schema from "effect/Schema"
 import * as Example from "../src/Example.ts"
 import { dataJson } from "../src/files.ts"
 
+const asJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown, { space: 2 }))
+
 const { data, value } = dataJson(
   "effect-npm-times.json",
   Schema.Struct({ time: Schema.Record(Schema.String, Schema.String) })
@@ -37,7 +39,7 @@ export default Example.make({
     `${beta.count} betas and ${rc.count} release candidates, then ${releases.length} releases from 4.0.0 on 1 October 2026 to 4.2.0 on 2 December, each on the day npm recorded it.`,
   format: "json",
   data: [data],
-  text: JSON.stringify(
+  text: asJson(
     {
       title: "Effect 4 on npm",
       dateFormat: "YYYY-MM-DD",
@@ -58,8 +60,6 @@ export default Example.make({
           milestone: true
         }))
       ]
-    },
-    null,
-    2
+    }
   )
 })

@@ -2,6 +2,8 @@ import * as Schema from "effect/Schema"
 import * as Example from "../src/Example.ts"
 import { dataJson } from "../src/files.ts"
 
+const asJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown, { space: 2 }))
+
 const Release = Schema.Struct({
   alpha: Schema.optionalKey(Schema.String),
   start: Schema.String,
@@ -59,9 +61,7 @@ export default Example.make({
     "Each line's Current, Active LTS and Maintenance phases from the file the release team keeps, with v27's alpha first; odd lines never reach LTS. Phases over by 4 December 2026 are done, the ones that day falls in are active.",
   format: "json",
   data: [data],
-  text: JSON.stringify(
-    { title: "Node.js release lines", dateFormat: "YYYY-MM-DD", axisFormat: "%Y", today, sections, tasks },
-    null,
-    2
+  text: asJson(
+    { title: "Node.js release lines", dateFormat: "YYYY-MM-DD", axisFormat: "%Y", today, sections, tasks }
   )
 })

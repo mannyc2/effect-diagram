@@ -2,6 +2,8 @@ import * as Schema from "effect/Schema"
 import * as Example from "../src/Example.ts"
 import { dataJson } from "../src/files.ts"
 
+const asJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown, { space: 2 }))
+
 const { data, value } = dataJson(
   "effect-issues.json",
   Schema.Struct({
@@ -49,7 +51,7 @@ export default Example.make({
   } of them without a triage label yet. Drag a card, or move it with Space and the arrows, to triage your own copy; each ticket opens its issue.`,
   format: "json",
   data: [data],
-  text: JSON.stringify(
+  text: asJson(
     {
       title: "Effect's newest open issues",
       ticketBaseUrl: "https://github.com/Effect-TS/effect/issues/#TICKET#",
@@ -60,8 +62,6 @@ export default Example.make({
         column: columnOf(i.labels),
         ticket: String(i.number)
       }))
-    },
-    null,
-    2
+    }
   )
 })

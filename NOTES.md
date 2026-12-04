@@ -3421,3 +3421,72 @@ Choices where the declarations are silent, by the brief's item.
   runs, so a misspelt token at any depth (`light.acent`) fails as a field of the wrong type does, in one line naming
   the file (`--look` when the JSON is inline) and the Schema's message. Any JSON flag given as a file is named by its
   file when it can't be read or parsed (the flag's name before).
+
+## Near: previous drawings (lane near)
+
+`DrawOptions.previous` and `Layout.Graph.previous` are honoured: the graph kit builds `Graph.previous` from the last
+scene, the layered and stress engines start from it, a board's edit draws from the scene before it, and the
+`nearStill` law holds every type to "a drawing given its own scene is drawn the same". Choices where the declarations
+are silent:
+
+- Which attempt gets the last scene (`Fit.run`): the one that drew it, the attempt with the scene's form and the same
+  settings changes (the form's wants, the tight push, the turn) and no further `/layout/` change, so the plain attempt
+  never starts from a tight scene. Every other attempt, and so a re-form, draws fresh. `Fit.Options.previous` carries
+  the scene, and `draw` and `context` take it as a last argument; the pipeline puts it in that attempt's
+  `Context.previous` and nowhere else.
+- The kit's `Graph.previous` (internal/graph.ts `recalled`): each node's named point and each group's box centre in
+  the last scene, less the margin and the title's height, which is the engine's coordinates when the frame did not
+  shift. A part nudged now is left out (its place is the nudge's, not the engine's); a frame shift is not undone,
+  since both engines read the old places up to one shift. A scene of another type is not checked: its parts' keys
+  simply miss. `Graph.form` stays unset (Fit's match already picks the attempt).
+- What ignores it: every engine but layered and stress (rail, manual, grid, tree, radial and the rest), so a flowchart
+  on the rail at 390 px draws the same either way (layout-near-edits: median 0.0 px, largest 132.0, both ways).
+  Swimlane's `laned` hands its inner engine no `previous`: the lanes move parts after the engine, so the last scene's
+  places are the lanes' and the guard below never holds (nearStill failed on it by 3e-14 px). A follow-up could
+  translate the scene's places back through the lanes.
+- The layered engine (engines/layered.ts), fresh first, so a drawing given its own scene is the fresh drawing to the
+  bit (nearStill): the fresh sweeps' order is kept when, in every layer, it keeps the old nodes in the last scene's
+  order; else the sweeps start again from the last scene's order (a new node at the mean of its known neighbours,
+  twice; a dummy between its line's ends by rank; the rest just after the node before them in the fresh order) and
+  keep a sweep only when it crosses less. After the fresh passes, a placement that holds every old node at its old
+  place plus one shift (within 1e-6 px, after the aligns) is kept as it is; else each node is pulled toward its old
+  place plus the mean shift of the free old nodes, at `NEAR` = 256 (a neighbour pulls 1 to 8), for 8 passes more,
+  below pins (1e9) and the aligns, which still run after. Ranks stay the graph's: a step added above a node moves it
+  down a rank, which is every large move in layout-near-edits (108 to 112 px at 1440). The shift comes from free nodes
+  only: with a pinned node in it, the free nodes were pushed past the left edge and the composer moved the pin.
+- The stress engine (engines/stress.ts): seeds from the last scene (a pinned axis keeps its pin), a new node at the
+  mean of its placed neighbours (twice), else in a column beside the drawing. When every part was in the last scene it
+  runs fresh first and keeps that when it holds the old places up to a shift per axis, else seeds and runs again: an
+  edit that only relabels costs both runs (layout-near-edits' fifth edit, 87 + 12 rounds against 87 fresh).
+- The composer gives each level's graph the whole `previous`, in the drawing's coordinates: the guard and the pull
+  read places up to a shift, so a level's own origin does not matter.
+- A board (internal/board.ts): an edit draws from the scene before it; a re-form (a resize, or the sizes of the
+  page's cards) draws fresh, as a fresh board at that width does (Feature 9).
+- The docs: an `also` drawing may be drawn `near`, from the last scene at its width (apps/docs/src/draw.ts
+  `drawAlso`); layout-near-edits, planned in step 13 for want of this (above, "`DrawOptions.previous` changes
+  nothing"), is drawn.
+- Upstream issues: none.
+- Measured (layout-near-edits, `apps/docs/examples/code/layout-near-edits.ts`, which test/code.test.ts holds to the
+  story): the nodes each of the five edits leaves alone (11 to 14 an edit, 64 moves) move on screen at 1440 px a
+  median 0.8 px and at most 112.3 px drawn near the drawing before, against 31.5 px and 127.4 px drawn fresh; at 390
+  px 0.0 and 132.0 both ways (the rail).
+- Stress rounds, by a scratch script, as no gate counts them (a round costs n² units, so a run's rounds are its units
+  over n²; the plain engine on the graph each near draw of the five edits gave it, the flowchart on the stress engine
+  at 1440 px): 121 -> 52, 112 -> 18, 102 -> 51 and 87 -> 56 for the four edits that add a part, 87 -> 99 for the
+  relabel (both runs, above); Near.test's ring of six and a seventh node 37 -> 23; the ring given its own placement 34
+  either way.
+- For the lead, the drag: bench/behind.ts and the drag core already draw each candidate state with the scene on
+  screen as `previous`, which now takes effect. Interleaved `bun bench/behind.ts <n> chain line`, rewrite e9d0c7a4
+  (extracted) against the lane, three rounds each, load 15-17: at 100 nodes the 8 nearest are ready after 70.8-85.4 ->
+  19.9-23.0 ms (82 -> 18 renders: a render now lands where the screen guessed it), every state after 83.5-104.5 ->
+  109.1-122.6 ms (row 500), a render's p50 0.73-0.81 -> 0.91-1.01 ms, the longest wait 3.5-3.9 -> 3.4-5.4 ms (row
+  16); at 500 nodes the 8 nearest after 1,863-2,020 -> 130-185 ms (410 -> 18 renders), every state after 2,243-2,409
+  -> 2,915-3,513 ms, p50 3.6-3.9 -> 4.7-5.5 ms, and the longest wait 8.4-10.6 -> 14.1-26.9 ms (the target is 16).
+  Where the renders' time goes (`bun --cpu-prof bench/behind.ts 500 chain line`, self time by module): the overlap
+  check, internal/scene.ts, 10.9 s of the lane's 30.1 s against 1.7 of rewrite's 10.7 (`crosses` alone 5.9 s), the
+  kit 4.1 against 1.9, gc 2.7 against 0.4, the layered engine 1.2 against 0.5. Drawn near, the chain keeps its column
+  and a moved line's long run sits beside it, in the cells of the column's labels, and `crosses` walks every segment
+  of a candidate line for each label box: 6.1 ms against 0.8 for one such state drawn fresh at 500 nodes. Skipping a
+  segment whose box misses the label's would cut that without changing a result; internal/scene.ts is outside this
+  lane's modules, so that is the lead's call, as is whether the drag keeps drawing near at this cost (U-near8-open's
+  8 nearest come 10 to 15 times sooner at 500 nodes).

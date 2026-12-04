@@ -55,10 +55,7 @@ export const nudge = (type: string, context: Diagram.Context, drawn: Drawn, opti
     const moves = (key: string) =>
       drawn.marks.some((m) => m.part === key && options.fixed?.(m) !== true && options.ends?.(m) === undefined)
     if (!named.some((p) => moves(p[3]))) say("unmet", i, `a ${type} keeps where it places these`)
-    for (const [, , , key] of named) {
-      const [x, y] = by.get(key) ?? [0, 0]
-      by.set(key, [x + dx * em, y + dy * em])
-    }
+    for (const [, , , key] of named) by.set(key, [(by.get(key)?.[0] ?? 0) + dx * em, (by.get(key)?.[1] ?? 0) + dy * em])
   })
   if (by.size === 0) return { ...drawn, problems }
   const off = (part: string | undefined) => (part === undefined ? undefined : by.get(part))
@@ -75,11 +72,6 @@ export const nudge = (type: string, context: Diagram.Context, drawn: Drawn, opti
     const d = options.fixed?.(m) === true ? undefined : off(m.part)
     return d === undefined ? m : move(m, d[0], d[1])
   })
-  const points = Object.fromEntries(
-    Object.entries(drawn.points).map(([k, p]) => {
-      const d = by.get(k)
-      return [k, d === undefined ? p : { x: p.x + d[0], y: p.y + d[1] }]
-    })
-  )
-  return { marks, points, problems }
+  const shift = (k: string, p: Scene.Point) => ({ x: p.x + (by.get(k)?.[0] ?? 0), y: p.y + (by.get(k)?.[1] ?? 0) })
+  return { marks, points: Object.fromEntries(Object.entries(drawn.points).map(([k, p]) => [k, shift(k, p)])), problems }
 }

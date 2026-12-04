@@ -1,0 +1,51 @@
+architecture 502x280
+border #808790 #6e757e
+canvas #ffffff #111418
+edge #565e69 #989fa8
+subtle #f5f7f9 #161a1f
+surface #ffffff #191d23
+text #1a2028 #eceff2
+text2 #535c66 #b5bbc2
+groups/browser Rect 16 16 295 248 r12 fill=subtle
+edges/page->worker Path 78 82 125 82 166.2 82 213.2 82 fill=none stroke=edge strokeWidth=1.5
+edges/page->worker#head0 Path 211.8 78.4 214.2 79.6 216.6 80.8 219 82 216.6 83.2 214.2 84.4 211.8 85.6 211.8 83.2 211.8 80.8 211.8 78.4 z fill=edge
+edges/worker->cache Path 243 130 243 146 243 156.2 243 172.2 fill=none stroke=edge strokeWidth=1.5
+edges/worker->cache#head0 Path 246.6 170.8 245.4 173.2 244.2 175.6 243 178 241.8 175.6 240.6 173.2 239.4 170.8 241.8 170.8 244.2 170.8 246.6 170.8 z fill=edge
+edges/worker->network Path 267 82 322.8 82 372.9 82 428.7 82 fill=none stroke=edge strokeWidth=1.5
+edges/worker->network#head0 Path 427.3 78.4 429.7 79.6 432.1 80.8 434.5 82 432.1 83.2 429.7 84.4 427.3 85.6 427.3 83.2 427.3 80.8 427.3 78.4 z fill=edge
+services/page Path 30 58 46 58 62 58 78 58 78 74 78 90 78 106 62 106 46 106 30 106 30 90 30 74 30 58 z fill=surface stroke=border strokeWidth=1
+services/page#1 Path 54 69.1 61.2 69.1 66.9 74.8 66.9 82 66.9 89.2 61.2 94.9 54 94.9 46.8 94.9 41.1 89.2 41.1 82 41.1 74.8 46.8 69.1 54 69.1 fill=none stroke=border strokeWidth=1
+services/page#2 Path 41.1 82 49.7 82 58.3 82 66.9 82 fill=none stroke=border strokeWidth=1
+services/page#3 Path 54 69.1 56.9 69.1 59.1 74.8 59.1 82 59.1 89.2 56.9 94.9 54 94.9 51.1 94.9 48.9 89.2 48.9 82 48.9 74.8 51.1 69.1 54 69.1 fill=none stroke=border strokeWidth=1
+services/worker Path 219 58 235 58 251 58 267 58 267 74 267 90 267 106 251 106 235 106 219 106 219 90 219 74 219 58 z fill=surface stroke=border strokeWidth=1
+services/worker#1 Path 230.1 70.6 238.7 70.6 247.3 70.6 255.9 70.6 255.9 73.9 255.9 77.2 255.9 80.6 247.3 80.6 238.7 80.6 230.1 80.6 230.1 77.2 230.1 73.9 230.1 70.6 fill=none stroke=border strokeWidth=1
+services/worker#2 Path 230.1 83.4 238.7 83.4 247.3 83.4 255.9 83.4 255.9 86.8 255.9 90.1 255.9 93.4 247.3 93.4 238.7 93.4 230.1 93.4 230.1 90.1 230.1 86.8 230.1 83.4 fill=none stroke=border strokeWidth=1
+services/worker#3 Path 241.6 75.6 244.4 75.6 247.3 75.6 250.2 75.6 fill=none stroke=border strokeWidth=1
+services/worker#4 Path 241.6 88.4 244.4 88.4 247.3 88.4 250.2 88.4 fill=none stroke=border strokeWidth=1
+services/worker#5 Path 234.4 75.6 235.4 75.6 236.3 75.6 237.3 75.6 fill=none stroke=border strokeWidth=1
+services/worker#6 Path 234.4 88.4 235.4 88.4 236.3 88.4 237.3 88.4 fill=none stroke=border strokeWidth=1
+services/cache Path 219 178 235 178 251 178 267 178 267 194 267 210 267 226 251 226 235 226 219 226 219 210 219 194 219 178 z fill=surface stroke=border strokeWidth=1
+services/cache#1 Path 233 189.1 239.7 189.1 246.3 189.1 253 189.1 253 197.7 253 206.3 253 214.9 246.3 214.9 239.7 214.9 233 214.9 233 206.3 233 197.7 233 189.1 fill=none stroke=border strokeWidth=1
+services/cache#2 Path 243 194.1 246.1 194.1 248.7 196.7 248.7 199.8 248.7 203 246.1 205.6 243 205.6 239.9 205.6 237.3 203 237.3 199.8 237.3 196.7 239.9 194.1 243 194.1 fill=none stroke=border strokeWidth=1
+services/cache#3 Path 237.3 210.6 238.7 210.6 240.1 210.6 241.6 210.6 fill=none stroke=border strokeWidth=1
+services/network Path 434.5 58 450.5 58 466.5 58 482.5 58 482.5 74 482.5 90 482.5 106 466.5 106 450.5 106 434.5 106 434.5 90 434.5 74 434.5 58 z fill=surface stroke=border strokeWidth=1
+services/network#1 Path 451.3 90.6 448.2 90.6 445.6 88 445.6 84.9 445.6 82.3 447.5 80.1 450.1 79.3 451.2 75.7 454.5 73.4 458.5 73.4 462.2 73.4 465.4 75.7 466.5 78.6 469.9 79 472.5 81.7 472.5 84.9 472.5 88 469.9 90.6 466.8 90.6 461.7 90.6 456.5 90.6 451.3 90.6 fill=none stroke=border strokeWidth=1
+groups/browser#icon0 Path 24 20 30.7 20 37.3 20 44 20 44 26.7 44 33.3 44 40 37.3 40 30.7 40 24 40 24 33.3 24 26.7 24 20 fill=none stroke=text2 strokeWidth=1
+groups/browser#icon1 Path 28.6 25.2 32.2 25.2 35.8 25.2 39.4 25.2 39.4 26.6 39.4 28 39.4 29.4 35.8 29.4 32.2 29.4 28.6 29.4 28.6 28 28.6 26.6 28.6 25.2 fill=none stroke=text2 strokeWidth=1
+groups/browser#icon2 Path 28.6 30.6 32.2 30.6 35.8 30.6 39.4 30.6 39.4 32 39.4 33.4 39.4 34.8 35.8 34.8 32.2 34.8 28.6 34.8 28.6 33.4 28.6 32 28.6 30.6 fill=none stroke=text2 strokeWidth=1
+groups/browser#icon3 Path 33.4 27.3 34.6 27.3 35.8 27.3 37 27.3 fill=none stroke=text2 strokeWidth=1
+groups/browser#icon4 Path 33.4 32.7 34.6 32.7 35.8 32.7 37 32.7 fill=none stroke=text2 strokeWidth=1
+groups/browser#icon5 Path 30.4 27.3 30.8 27.3 31.2 27.3 31.6 27.3 fill=none stroke=text2 strokeWidth=1
+groups/browser#icon6 Path 30.4 32.7 30.8 32.7 31.2 32.7 31.6 32.7 fill=none stroke=text2 strokeWidth=1
+groups/browser#back Rect 46 20 60.1 20 fill=subtle
+groups/browser#label Text 48 35 start "Browser" widths=56.1 font=14/500 "Geist ED" fill=text2
+services/page#label Text 54 125 middle "page" widths=32.2 font=14/400 "Geist ED" fill=text
+services/worker#label Text 243 125 middle "service worker" widths=96.6 font=14/400 "Geist ED" fill=text
+services/cache#label Text 243 245 middle "Cache Storage" widths=96.3 font=14/400 "Geist ED" fill=text
+services/network#label Text 458.5 125 middle "network" widths=54.5 font=14/400 "Geist ED" fill=text
+edges/page->worker#back Rect 104.1 70 83 24 r3 fill=canvas
+edges/page->worker#label Text 145.6 87 middle "fetch event" widths=75 font=14/400 "Geist ED" fill=text
+edges/worker->cache#back Rect 193.8 139.1 98.3 24 r3 fill=canvas
+edges/worker->cache#label Text 243 156.1 middle "caches.match" widths=90.3 font=14/400 "Geist ED" fill=text
+edges/worker->network#back Rect 302.1 60 91.5 44 r3 fill=canvas
+edges/worker->network#label Text 347.9 77 middle "fetch, or no\nrespondWith" widths=73.9 83.5 font=14/400 leading=20 "Geist ED" fill=text

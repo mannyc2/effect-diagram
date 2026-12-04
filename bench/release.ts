@@ -10,8 +10,8 @@
  *   ready      bun bench/ready.ts: every stage it runs (types, lint, tests, laws, gone, lines, bytes, pure, api,
  *              packed, and any a later lane adds), each with its verdict and last line
  *   plant      bun bench/plant.ts: each gate shown failing once on a planted violation
- *   yardstick  bun bench/measure.ts with probes/rewrite.ts: layout, typeDraw, firstDraw and firstBoard (bun and node),
- *              hot and parse, the motion frame
+ *   yardstick  bun bench/measure.ts with probes/rewrite.ts: layout (time, allocMB, worst), typeDraw, firstDraw and
+ *              firstBoard (bun and node), hot and parse, the motion frame; `types` (tsc's time) is unheld
  *   drag       bun bench/measure.ts with probes/drag-algebra.ts on a chain of 100 nodes (drag, heap) and 500 (drag)
  *   behind     bun bench/behind.ts on a line's end at 100 and 500 nodes: drag.behind
  *   ab         bun bench/ab.ts: every pair in `ab`, against today's main in its pinned worktree
@@ -23,7 +23,9 @@
  * run on the shared Mac passes at the row's `ratio` times it (2 where the row names none); a frame's limit (the worst
  * frame, the longest wait behind the pointer) and every kB, byte, count and ratio row pass at their figure. A row
  * whose kind is `target` is a goal no run has met yet: it is judged at its figure, and a miss is `open`, reported but
- * not failed. A row no script measures on the rewrite is `unheld`.
+ * not failed. A row no script measures on the rewrite is `unheld`. The rest of budgets.json is held inside the stages'
+ * own scripts: bytes and lines by ready's gates, corpus by its laws, the looks row's lookAudit, class collisions and
+ * duplicate ids by its tests (Look.test.ts, Svg.test.ts), and `ab` by ab.ts.
  *
  * --budgets judges against another budgets.json (a scratch copy with a planted violation, say). It moves only the rows
  * this script judges (yardstick, drag, behind, audit): ready's gates and ab.ts read bench/budgets.json, and the
@@ -426,6 +428,15 @@ const yardstick = async (): Promise<Result> => {
     rows.push(time(`motion setup, ${c.case}`, c.setupMs, B.motion.setupMs, B.motion.kind))
   }
   if ((M.motion?.rows ?? []).length === 0) rows.push(time("motion frame", undefined, B.motion.atMs, B.motion.kind))
+  // `types`: no script times tsc on the rewrite (the row's basis: "no spike timed tsc").
+  rows.push(
+    unheld(
+      "types: what the 50-node Diagram.make adds to tsc's total time",
+      "ms",
+      B.types.ms,
+      "no script measures it: measure.ts has no tsc measure"
+    )
+  )
   return {
     rows,
     runs: [ran],

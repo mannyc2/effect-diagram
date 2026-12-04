@@ -16,7 +16,6 @@ import type * as Look from "../Look.ts"
 import type * as Problem from "../Problem.ts"
 import type * as Scene from "../Scene.ts"
 import type * as Text from "../Text.ts"
-import * as Color from "./color.ts"
 import * as Compose from "./compose.ts"
 import { picks } from "./keys.ts"
 import * as Looks from "./look.ts"
@@ -867,7 +866,9 @@ const paintNodes = (p: Prep, at: Placed, c: Canvas) => {
       const radius = n.shape === "stadium" ? n.h / 2 : n.shape === "round" ? m.radius.group : m.radius.bar
       c.marks.push({ ...base, ...rect(n.key, n.key, "node", [bx, by, n.w, n.h], paint, radius) })
     } else outline([bx, by, n.w, n.h])
-    const ink = n.s.color ?? (n.s.fill === undefined || n.figure !== undefined ? "text" : inkOn(n.s.fill))
+    // `ink` on a fill the author chose: the paint picks the look's text that reads on it, in each scheme. The rail form
+    // draws no fill behind the label.
+    const ink = rail && n.s.fill !== undefined ? "text" : n.s.color ?? (n.s.fill === undefined ? "text" : "ink")
     const top = rail
       ? by + (n.h - n.text.height) / 2
       : by + (DOTS.includes(n.shape) ? 24 : n.figure === undefined ? n.cy * n.h - n.text.height / 2 : n.figure[1] + 4)
@@ -1085,13 +1086,3 @@ export const forms: ReadonlyArray<Fit.Form<unknown>> = [
  * it (architecture, block, c4, swimlane, flowchart) list it themselves.
  */
 export const engines: ReadonlyArray<Layout.Engine> = [Compose.layered, Compose.manual]
-
-/**
- * Text on an author's fill: whichever of the look's dark text or white reads better, the same in both schemes; black
- * where white reads better but under 4.5:1 and black reaches it (Mermaid's `#969`).
- */
-const inkOn = (fill: string): string => {
-  const white = Color.ratio("#ffffff", fill) ?? 0
-  if (white <= (Color.ratio("#1a2028", fill) ?? 21)) return "#1a2028"
-  return white < 4.5 && (Color.ratio("#000000", fill) ?? 0) >= 4.5 ? "#000000" : "#ffffff"
-}

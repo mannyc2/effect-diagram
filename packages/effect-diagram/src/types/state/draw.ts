@@ -16,7 +16,7 @@
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import * as Kit from "../../internal/graph.ts"
-import { keysOf } from "../../internal/keys.ts"
+import { counted, keysOf } from "../../internal/keys.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Problem from "../../Problem.ts"
 import type { StateDiagram } from "./model.ts"
@@ -30,7 +30,9 @@ const SHAPES: Readonly<Record<string, string>> = { start: "sm-circ", end: "fr-ci
 export const describe = (model: StateDiagram): string => {
   const head = model.title === undefined ? "A state diagram" : `${model.title}: a state diagram`
   const named = model.states.filter((s) => s.kind === undefined).slice(0, 4).map((s) => s.label ?? s.id).join("; ")
-  const counts = `${model.states.length} states and ${model.transitions.length} transitions`
+  const counts = `${counted(model.states.length, "state", "states")} and ${
+    counted(model.transitions.length, "transition", "transitions")
+  }`
   return `${head} of ${counts}${named === "" ? "" : `: ${named}`}.`
 }
 

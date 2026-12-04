@@ -139,13 +139,21 @@ describe("StateDiagram", () => {
     expect(scene.marks.some((k) => k.id === "states/fork_state")).toBe(true)
     // At 390 px every drawing fits: the three concurrent regions of #16, which stayed side by side and scrolled
     // (today's draws 1,044 px), stack one under another in the stacked form.
-    const told = ["lossy", "form-changed", "wrapped", "moved-label", "text-floor"]
+    const told = ["lossy", "form-changed", "wrapped", "moved-label", "text-floor", "low-contrast"]
     const found = [390, 768, 1440].flatMap((width) =>
       docs.flatMap((text, i) =>
         draw(read(text), width).problems.filter((p) => !told.includes(p.code)).map((p) => `#${i}@${width} ${p.code}`)
       )
     )
     expect(found).toEqual([])
+    // The authors' text colours under 4.5:1 on their own fills are kept and said, with the part and the ratio.
+    const low = docs.flatMap((text, k) =>
+      draw(read(text), 390).problems.flatMap((p) => (p.code === "low-contrast" ? [`#${k} ${p.message}`] : []))
+    )
+    expect(low).toEqual([
+      "#19 states/Crash#label (white) on #f00 in light is 4.00:1, under 4.5:1",
+      "#20 states/Crash#label (white) on #f00 in light is 4.00:1, under 4.5:1"
+    ])
   })
 
   it("writes what it reads", () => {

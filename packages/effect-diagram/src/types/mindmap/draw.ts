@@ -19,6 +19,7 @@ import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import * as Compose from "../../internal/compose.ts"
 import * as Kit from "../../internal/graph.ts"
+import { counted } from "../../internal/keys.ts"
 import * as Run from "../../internal/run.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
@@ -50,7 +51,7 @@ export const describe = (model: Mindmap): string => {
   const head = model.title === undefined ? "A mind map" : `${model.title}: a mind map`
   const around = root === undefined ? "" : ` around ${root.label ?? root.id}`
   const first = branches.slice(0, 4).map((n) => n.label ?? n.id).join("; ")
-  return `${head} of ${model.nodes.length} ideas${around}${first === "" ? "" : `, branching into ${first}`}.`
+  return `${head} of ${counted(model.nodes.length, "idea", "ideas")}${around}${first && `, branching into ${first}`}.`
 }
 
 const NONE: Fit.Need = { width: 0, smallestText: 0 }

@@ -77,7 +77,7 @@ causes/unknown-shape Rect 56 922 118 24 fill=canvas
 causes/unknown-marker Rect 56 949 125 24 fill=canvas
 causes/overlap Rect 56 976 61 24 fill=canvas
 causes/small-target Rect 56 1003 93 24 fill=canvas
-effect#label Text 63 33 middle "A problem" widths=69.7 font=14/600 "Geist ED" fill=#1a2028
+effect#label Text 63 33 middle "A problem" widths=69.7 font=14/600 "Geist ED" fill=text
 causes/The_model#label Text 77.5 63 middle "The model" widths=70.2 font=14/600 "Geist ED" fill=text
 causes/duplicate-id#label Text 101.5 90 middle "duplicate-id" widths=78.2 font=14/400 "Geist ED" fill=text
 causes/dangling-ref#label Text 102.5 117 middle "dangling-ref" widths=80.7 font=14/400 "Geist ED" fill=text

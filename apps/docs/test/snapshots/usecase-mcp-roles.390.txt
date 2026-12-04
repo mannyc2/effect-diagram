@@ -48,7 +48,7 @@ actors/User#label Text 37.5 185.1 middle "User" widths=30.1 font=14/400 "Geist E
 actors/Host#label Text 37.5 269.1 middle "Host" widths=30.8 font=14/400 "Geist ED" fill=text
 actors/Client#label Text 37.5 353.1 middle "Client" widths=38.5 font=14/400 "Geist ED" fill=text
 actors/Server#label Text 37.5 437.1 middle "Server" widths=42.8 font=14/400 "Geist ED" fill=text
-useCases/consent#label Text 253 91.5 middle "Decide authorization, consent" widths=193.6 font=14/400 "Geist ED" fill=#1a2028
+useCases/consent#label Text 253 91.5 middle "Decide authorization, consent" widths=193.6 font=14/400 "Geist ED" fill=text
 useCases/clients#label Text 253 164.5 middle "Create and manage clients" widths=174.3 font=14/400 "Geist ED" fill=text
 useCases/sampling#label Text 253 237.5 middle "Coordinate AI sampling" widths=151.5 font=14/400 "Geist ED" fill=text
 useCases/session#label Text 253 310.5 middle "Hold one session per server" widths=179.9 font=14/400 "Geist ED" fill=text

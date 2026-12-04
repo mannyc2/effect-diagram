@@ -1,4 +1,4 @@
-usecase 929.4x431
+usecase 928.1x431
 border #808790 #6e757e
 canvas #ffffff #111418
 edge #565e69 #989fa8
@@ -7,39 +7,39 @@ surface #ffffff #191d23
 text #1a2028 #eceff2
 text2 #535c66 #b5bbc2
 title Text 16 37.1 start "Who uses GTFS Realtime" widths=242.2 font=20/600 "Geist ED" fill=text
-boundaries/feed Rect 584.4 56 184.9 359 r12 fill=subtle
+boundaries/feed Rect 583.1 56 184.9 359 r12 fill=subtle
 relationships/app->routing Path 165 217.1 177 217.1 177 201.9 189 201.9 201 201.9 195.2 201.9 207.2 201.9 fill=none stroke=edge strokeWidth=1.5
 relationships/app->routing#head0 Path 205.8 198.3 208.2 199.5 210.6 200.7 213 201.9 210.6 203.1 208.2 204.3 205.8 205.5 205.8 203.1 205.8 200.7 205.8 198.3 z fill=edge
-relationships/routing->trips Path 465 201.9 515.3 201.9 546.9 140.5 597.2 140.5 fill=none stroke=edge strokeWidth=1.5 dash=4.5 3.75
-relationships/routing->trips#head0 Path 595.7 136.9 598.1 138.1 600.5 139.3 602.9 140.5 600.5 141.7 598.1 142.9 595.7 144.1 595.7 141.7 595.7 139.3 595.7 136.9 z fill=edge
-relationships/routing->alerts Path 465 201.9 514.6 201.9 550.6 249.5 600.2 249.5 fill=none stroke=edge strokeWidth=1.5 dash=4.5 3.75
-relationships/routing->alerts#head0 Path 598.7 245.9 601.1 247.1 603.5 248.3 605.9 249.5 603.5 250.7 601.1 251.9 598.7 253.1 598.7 250.7 598.7 248.3 598.7 245.9 z fill=edge
-relationships/app->vehicles Path 90.5 259.1 90.5 305.7 90.5 352.4 90.5 399 90.5 405.6 95.9 411 102.5 411 286.6 411 470.8 411 654.9 411 657.7 411 659.9 408.8 659.9 406 659.9 404.3 659.9 408.4 659.9 406.8 fill=none stroke=edge strokeWidth=1.5
-relationships/app->vehicles#head0 Path 656.3 408.2 657.5 405.8 658.7 403.4 659.9 401 661.1 403.4 662.3 405.8 663.5 408.2 661.1 408.2 658.7 408.2 656.3 408.2 z fill=edge
-relationships/trips->agency Path 716.9 140.5 763 140.5 771.3 235.5 817.4 235.5 fill=none stroke=edge strokeWidth=1.5
-relationships/alerts->agency Path 713.9 249.5 748.7 249.5 782.6 235.5 817.4 235.5 fill=none stroke=edge strokeWidth=1.5
-relationships/vehicles->agency Path 721.4 358.5 773.4 358.5 765.4 235.5 817.4 235.5 fill=none stroke=edge strokeWidth=1.5
-notes/noService#for Path 425.5 305.4 488.5 305.4 543 249.5 605.9 249.5 fill=none stroke=edge strokeWidth=1.5 dash=4.5 3.75
-actors/agency Path 865.4 201.5 869.3 201.5 872.4 204.6 872.4 208.5 872.4 212.5 869.3 215.6 865.4 215.6 861.5 215.6 858.4 212.5 858.4 208.5 858.4 204.6 861.5 201.5 865.4 201.5 fill=none stroke=border strokeWidth=1
-actors/agency#1 Path 855.6 245.5 858.8 240.8 862.1 236.1 865.4 231.4 868.6 236.1 871.9 240.8 875.2 245.5 871.9 240.8 868.6 236.1 865.4 231.4 865.4 228 865.4 224.7 865.4 221.3 861.6 221.3 857.9 221.3 854.2 221.3 861.6 221.3 869.1 221.3 876.6 221.3 872.8 221.3 869.1 221.3 865.4 221.3 865.4 219.4 865.4 217.5 865.4 215.6 fill=none stroke=border strokeWidth=1
+relationships/routing->trips Path 465 201.9 514.9 201.9 546 140.5 595.9 140.5 fill=none stroke=edge strokeWidth=1.5 dash=4.5 3.75
+relationships/routing->trips#head0 Path 594.4 136.9 596.8 138.1 599.2 139.3 601.6 140.5 599.2 141.7 596.8 142.9 594.4 144.1 594.4 141.7 594.4 139.3 594.4 136.9 z fill=edge
+relationships/routing->alerts Path 465 201.9 514.2 201.9 549.7 249.5 598.9 249.5 fill=none stroke=edge strokeWidth=1.5 dash=4.5 3.75
+relationships/routing->alerts#head0 Path 597.4 245.9 599.8 247.1 602.2 248.3 604.6 249.5 602.2 250.7 599.8 251.9 597.4 253.1 597.4 250.7 597.4 248.3 597.4 245.9 z fill=edge
+relationships/app->vehicles Path 90.5 259.1 90.5 305.7 90.5 352.4 90.5 399 90.5 405.6 95.9 411 102.5 411 286.2 411 469.9 411 653.6 411 656.4 411 658.6 408.8 658.6 406 658.6 404.3 658.6 408.4 658.6 406.8 fill=none stroke=edge strokeWidth=1.5
+relationships/app->vehicles#head0 Path 655 408.2 656.2 405.8 657.4 403.4 658.6 401 659.8 403.4 661 405.8 662.2 408.2 659.8 408.2 657.4 408.2 655 408.2 z fill=edge
+relationships/trips->agency Path 715.6 140.5 761.7 140.5 770 235.5 816.1 235.5 fill=none stroke=edge strokeWidth=1.5
+relationships/alerts->agency Path 712.6 249.5 747.4 249.5 781.3 235.5 816.1 235.5 fill=none stroke=edge strokeWidth=1.5
+relationships/vehicles->agency Path 720.1 358.5 772.1 358.5 764.1 235.5 816.1 235.5 fill=none stroke=edge strokeWidth=1.5
+notes/noService#for Path 425.5 305.4 488.1 305.4 542.1 249.5 604.6 249.5 fill=none stroke=edge strokeWidth=1.5 dash=4.5 3.75
+actors/agency Path 864.1 201.5 868 201.5 871.1 204.6 871.1 208.5 871.1 212.5 868 215.6 864.1 215.6 860.2 215.6 857.1 212.5 857.1 208.5 857.1 204.6 860.2 201.5 864.1 201.5 fill=none stroke=border strokeWidth=1
+actors/agency#1 Path 854.3 245.5 857.6 240.8 860.8 236.1 864.1 231.4 867.4 236.1 870.6 240.8 873.9 245.5 870.6 240.8 867.4 236.1 864.1 231.4 864.1 228 864.1 224.7 864.1 221.3 860.4 221.3 856.6 221.3 852.9 221.3 860.4 221.3 867.8 221.3 875.3 221.3 871.6 221.3 867.8 221.3 864.1 221.3 864.1 219.4 864.1 217.5 864.1 215.6 fill=none stroke=border strokeWidth=1
 actors/app Path 90.5 191.1 94.4 191.1 97.5 194.2 97.5 198.1 97.5 202.1 94.4 205.2 90.5 205.2 86.6 205.2 83.5 202.1 83.5 198.1 83.5 194.2 86.6 191.1 90.5 191.1 fill=none stroke=border strokeWidth=1
 actors/app#1 Path 80.7 235.1 84 230.4 87.2 225.7 90.5 221 93.8 225.7 97 230.4 100.3 235.1 97 230.4 93.8 225.7 90.5 221 90.5 217.7 90.5 214.3 90.5 210.9 86.8 210.9 83 210.9 79.3 210.9 86.8 210.9 94.2 210.9 101.7 210.9 98 210.9 94.2 210.9 90.5 210.9 90.5 209 90.5 207.1 90.5 205.2 fill=none stroke=border strokeWidth=1
-useCases/trips Path 659.9 98 691.9 98 716.9 116.7 716.9 140.5 716.9 164.3 691.9 183 659.9 183 628 183 602.9 164.3 602.9 140.5 602.9 116.7 628 98 659.9 98 z fill=surface stroke=border strokeWidth=1
-useCases/alerts Path 659.9 207 690.2 207 713.9 225.7 713.9 249.5 713.9 273.3 690.2 292 659.9 292 629.7 292 605.9 273.3 605.9 249.5 605.9 225.7 629.7 207 659.9 207 z fill=surface stroke=border strokeWidth=1
-useCases/vehicles Path 659.9 316 694.4 316 721.4 334.7 721.4 358.5 721.4 382.3 694.4 401 659.9 401 625.5 401 598.4 382.3 598.4 358.5 598.4 334.7 625.5 316 659.9 316 z fill=surface stroke=border strokeWidth=1
+useCases/trips Path 658.6 98 690.6 98 715.6 116.7 715.6 140.5 715.6 164.3 690.6 183 658.6 183 626.7 183 601.6 164.3 601.6 140.5 601.6 116.7 626.7 98 658.6 98 z fill=surface stroke=border strokeWidth=1
+useCases/alerts Path 658.6 207 688.9 207 712.6 225.7 712.6 249.5 712.6 273.3 688.9 292 658.6 292 628.4 292 604.6 273.3 604.6 249.5 604.6 225.7 628.4 207 658.6 207 z fill=surface stroke=border strokeWidth=1
+useCases/vehicles Path 658.6 316 693.1 316 720.1 334.7 720.1 358.5 720.1 382.3 693.1 401 658.6 401 624.2 401 597.1 382.3 597.1 358.5 597.1 334.7 624.2 316 658.6 316 z fill=surface stroke=border strokeWidth=1
 useCases/routing Path 339 173.4 409.6 173.4 465 185.9 465 201.9 465 217.8 409.6 230.4 339 230.4 268.4 230.4 213 217.8 213 201.9 213 185.9 268.4 173.4 339 173.4 z fill=surface stroke=border strokeWidth=1
 notes/noService Path 252.5 266.4 304.4 266.4 356.3 266.4 408.2 266.4 414 271.6 419.7 276.8 425.5 282 425.5 302.8 425.5 323.6 425.5 344.4 367.8 344.4 310.2 344.4 252.5 344.4 252.5 318.4 252.5 292.4 252.5 266.4 z fill=surface stroke=border strokeWidth=1
 notes/noService#1 Path 408.2 266.4 408.2 271.6 408.2 276.8 408.2 282 414 282 419.7 282 425.5 282 fill=none stroke=border strokeWidth=1
-boundaries/feed#back Rect 590.4 60 148.9 20 fill=subtle
-boundaries/feed#label Text 592.4 75 start "A GTFS Realtime feed" widths=144.9 font=14/500 "Geist ED" fill=text2
-actors/agency#label Text 865.4 264.5 middle "Transit agency" widths=95.7 font=14/400 "Geist ED" fill=text
+boundaries/feed#back Rect 589.1 60 148.9 20 fill=subtle
+boundaries/feed#label Text 591.1 75 start "A GTFS Realtime feed" widths=144.9 font=14/500 "Geist ED" fill=text2
+actors/agency#label Text 864.1 264.5 middle "Transit agency" widths=95.7 font=14/400 "Geist ED" fill=text
 actors/app#label Text 90.5 254.1 middle "Consuming application" widths=148.9 font=14/400 "Geist ED" fill=text
-useCases/trips#label Text 659.9 135.5 middle "Trip\nupdates" widths=24.8 53 font=14/400 leading=20 "Geist ED" fill=text
-useCases/alerts#label Text 659.9 244.5 middle "Service\nalerts" widths=48.5 37.4 font=14/400 leading=20 "Geist ED" fill=text
-useCases/vehicles#label Text 659.9 353.5 middle "Vehicle\npositions" widths=48 59.4 font=14/400 leading=20 "Geist ED" fill=text
+useCases/trips#label Text 658.6 135.5 middle "Trip\nupdates" widths=24.8 53 font=14/400 leading=20 "Geist ED" fill=text
+useCases/alerts#label Text 658.6 244.5 middle "Service\nalerts" widths=48.5 37.4 font=14/400 leading=20 "Geist ED" fill=text
+useCases/vehicles#label Text 658.6 353.5 middle "Vehicle\npositions" widths=48 59.4 font=14/400 leading=20 "Geist ED" fill=text
 useCases/routing#label Text 339 206.8 middle "Make routing decisions" widths=151.2 font=14/400 "Geist ED" fill=text
 notes/noService#label Text 339 309.3 middle "Only alerts whose\neffect is NO_SERVICE" widths=116.9 144.4 font=14/400 leading=20 "Geist ED" fill=text
-relationships/routing->trips#back Rect 498.3 159.2 71.4 24 r3 fill=canvas
-relationships/routing->trips#label Text 534 176.1 middle "«include»" widths=63.4 font=14/400 "Geist ED" fill=text
-relationships/routing->alerts#back Rect 499.8 213.7 71.4 24 r3 fill=canvas
-relationships/routing->alerts#label Text 535.5 230.6 middle "«include»" widths=63.4 font=14/400 "Geist ED" fill=text
+relationships/routing->trips#back Rect 498.3 159.2 70.1 24 r3 fill=canvas
+relationships/routing->trips#label Text 533.3 176.1 middle "«include»" widths=62.1 font=14/400 "Geist ED" fill=text
+relationships/routing->alerts#back Rect 499.8 213.7 70.1 24 r3 fill=canvas
+relationships/routing->alerts#label Text 534.8 230.6 middle "«include»" widths=62.1 font=14/400 "Geist ED" fill=text

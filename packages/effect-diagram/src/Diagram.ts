@@ -221,7 +221,7 @@ const said = (catalog: Part.Catalog, name: string, model: unknown): string => {
   const counts = colls.flatMap(({ key }) => {
     const n = Keys.elementsOf(doc, key).length
     const one = key.replace(/ies$/, "y").replace(/(ss|sh|ch|x)es$/, "$1").replace(/s$/, "")
-    return n === 0 ? [] : [`${n} ${spoken(n === 1 ? one : key)}`]
+    return n === 0 ? [] : [Keys.counted(n, spoken(one), spoken(key))]
   })
   const lead = catalog.collections.find((c) => c.role === "node") ?? catalog.collections[0]
   const elements = Keys.elementsOf(doc, lead?.key ?? "")

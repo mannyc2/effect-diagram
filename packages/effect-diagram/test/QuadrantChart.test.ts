@@ -55,7 +55,7 @@ describe("QuadrantChart", () => {
       title: "Bets",
       description: "four bets",
       xAxis: { low: "Low effort", high: "High: effort" },
-      yAxis: { low: "Low ⟶" },
+      yAxis: { low: "Low →" },
       quadrants: { topRight: "Big bets", bottomLeft: "Fill-ins" },
       points: [
         { label: "A", x: 0.3, y: 0.6 },

@@ -118,8 +118,13 @@ describe("ArchitectureDiagram", () => {
     expect(refused(Diagram.check(ArchitectureDiagram)(model))).toEqual(["dangling-ref error /layout/rules/0/targets/1"])
     const problems = Diagram.problems(ArchitectureDiagram)(model)
     expect(said(problems)).toEqual(["dangling-ref error /layout/rules/0/targets/1"])
+    // zz is two edits from a and from b, past its reach of one: no retarget, so its fix removes the align.
     expect(problems[0]?.fix).toEqual([
-      { op: "replace", path: "/layout/rules/0/targets/1", value: "b", description: "retargets zz to b, the nearest id" }
+      { op: "remove", path: "/layout/rules/0", description: "removes the align of zz" }
+    ])
+    const near = { ...model, layout: { rules: [{ ...model.layout.rules[0], targets: ["a", "bb"] }] } }
+    expect(Diagram.problems(ArchitectureDiagram)(near)[0]?.fix).toEqual([
+      { op: "replace", path: "/layout/rules/0/targets/1", value: "b", description: "retargets bb to b, the nearest id" }
     ])
     // Salvage drops the name and draws the rest; a part named by id or by key says nothing.
     const salvaged = Diagram.salvage(ArchitectureDiagram)(model)

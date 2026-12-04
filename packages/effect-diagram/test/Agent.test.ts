@@ -10,8 +10,13 @@ import * as TestAgent from "effect-diagram/testing/agent"
 import * as Text from "effect-diagram/Text"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import { mermaid as flowchart } from "effect-diagram/types/flowchart/mermaid"
+import { mermaid as gitgraph } from "effect-diagram/types/gitgraph/mermaid"
 import { Kanban } from "effect-diagram/types/kanban"
 import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
+import { Pie } from "effect-diagram/types/pie"
+import { mermaid as pie } from "effect-diagram/types/pie/mermaid"
+import { mermaid as quadrant } from "effect-diagram/types/quadrant/mermaid"
+import { mermaid as timeline } from "effect-diagram/types/timeline/mermaid"
 import * as Skill from "effect/ai/Skill"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
@@ -41,6 +46,10 @@ layer(live)("Agent", (it) => {
       expect(Object.keys(one.schema?.definitions ?? {}).length).toBeGreaterThan(0)
       expect(one.example).toMatch(/^flowchart\n/)
       expect(one.codes?.map((c) => c.code)).toEqual(Problem.codes.map((c) => c.code))
+      // A type's own codes follow the built-in ones, with their severity, summary and fix.
+      const pie = yield* verbs.guide({ type: "pie" })
+      expect(pie.codes).toEqual([...Problem.codes, ...Pie.codes])
+      expect(Pie.codes.map((c) => c.code)).toEqual(["pie/no-slices", "pie/empty"])
       expect((yield* verbs.guide({ type: "nope" })).advice).toMatch(/No type here is named nope/)
     }))
 
@@ -66,6 +75,24 @@ layer(live)("Agent", (it) => {
       expect(unknown.problems.map((p) => p.code)).toEqual(["unsupported"])
       expect((yield* verbs.check({ diagram: "zzz\nwhat is this" })).ok).toBe(false)
     }))
+
+  it.effect("text both readers refuse: the Mermaid reader's message first, then the line form's", () =>
+    Effect.gen(function*() {
+      const refused = {
+        "quadrantChart\n  title Reach\n  Campaign A: [1.5, 0.6]\n": "not a point (a name, then [x, y] from 0 to 1)",
+        "gitGraph\n  commit\n  branch a\n  branch a\n": "branch a exists already",
+        "pie\n  \"Dogs\" : -1\n": "Expected a valid value",
+        "timeline\n  title History\n  : an event\n": "events need a period before them"
+      }
+      for (const [text, says] of Object.entries(refused)) {
+        const { problems } = yield* Agent.check({ diagram: text })
+        expect(problems[0]?.message).toContain(says)
+        expect(problems.at(-1)?.message).toMatch(/^the line form does not read: /)
+      }
+      // No Mermaid reader takes the word: the line form's message alone.
+      const lines = yield* Agent.check({ diagram: "flowchart\na \"unclosed\n" })
+      expect(lines.problems.map((p) => p.message)).toEqual([expect.stringMatching(/^the line form does not read/)])
+    }).pipe(Effect.provide(Diagram.types([quadrant, gitgraph, pie, timeline, Flowchart]))))
 
   it.effect("draw gives a PNG, SVG with its fonts, the scene, the parts with boxes, words, and a contact sheet", () =>
     Effect.gen(function*() {

@@ -14,8 +14,8 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import * as Color from "../../internal/color.ts"
 import { hash } from "../../internal/hash.ts"
+import { counted } from "../../internal/keys.ts"
 import * as Looks from "../../internal/look.ts"
 import * as Run from "../../internal/run.ts"
 import * as Scenes from "../../internal/scene.ts"
@@ -112,10 +112,6 @@ const squarify = (
   }
 }
 
-/** Text on an author's fill: white or the look's dark text, whichever reads better. */
-const inkOn = (fill: string): string =>
-  (Color.ratio("#ffffff", fill) ?? 0) > (Color.ratio("#1a2028", fill) ?? 21) ? "#ffffff" : "#1a2028"
-
 /** Each node's box, its nodes in order, its branch, its size: a section's is its nodes', a leaf's its value. */
 const grow = (model: Treemap) => {
   const ids = new Set(model.nodes.map((n) => n.id))
@@ -139,7 +135,7 @@ const grow = (model: Treemap) => {
 export const describe = (model: Treemap): string => {
   const { roots, leaves } = grow(model)
   const [total, fmt] = [roots.reduce((s, b) => s + b.value, 0), formatter(model.valueFormat ?? ",")]
-  const out = [`${model.title ?? "A treemap"}: ${leaves} leaves, ${fmt(total)} in all.`]
+  const out = [`${model.title ?? "A treemap"}: ${counted(leaves, "leaf", "leaves")}, ${fmt(total)} in all.`]
   const visit = (b: Box, depth: number): void => {
     const share = total > 0 ? ((b.value / total) * 100).toFixed(b.value / total < 0.1 ? 1 : 0) : "0"
     out.push(`${"  ".repeat(depth)}- ${b.n.name ?? b.n.id}: ${fmt(b.value)} (${share}%)`)
@@ -233,7 +229,8 @@ export const drawing: Diagram.Drawing<Treemap> = (model, context) => {
     const shape = { x, y, width: w, height: h, radius: Math.min(4, Math.min(w, h) / 4) }
     marks.push({ _tag: "Rect", id: key, role: section ? "group" : "node", part: key, ...shape, paint })
     points[key] = { x: x + w / 2, y: y + h / 2 }
-    const ink = s.color ?? (s.fill === undefined ? "text" : inkOn(s.fill))
+    // On an author's fill, a palette name or a colour, `ink`: the paint picks the look's text that reads, in each scheme.
+    const ink = s.color ?? (s.fill === undefined ? "text" : "ink")
     const muted = s.color === undefined && s.fill === undefined ? "text2" : ink
     const [value, weight] = [shows ? fmt(b.value) : "", (f: Text.Font) => ({ ...f, weight: s.weight ?? f.weight })]
     const across = section ? w - 2 * side - 4 : w - 8

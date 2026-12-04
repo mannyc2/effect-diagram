@@ -1,6 +1,8 @@
 pie 534x356
 canvas #ffffff #111418
 edge #565e69 #989fa8
+ink-1a202803060d #1a2028 #03060d
+ink-ffffffeceff2 #ffffff #eceff2
 text #1a2028 #eceff2
 text2 #535c66 #b5bbc2
 slices/Natural gas Path 152 204 152 164 152 124 152 84 208.3 84 257 123.1 269.2 178.1 281.3 233.1 253.6 289.1 202.6 312.8 185.7 276.6 168.9 240.3 152 204 z fill=#46aaf5 stroke=canvas strokeWidth=1.5
@@ -18,10 +20,10 @@ slices/Biomass.rim Path 133.9 85.4 136.7 85 139.5 84.6 142.3 84.4 fill=none stro
 slices/Other Path 152 204 148.8 164.1 145.5 124.3 142.3 84.4 145.5 84.1 148.8 84 152 84 152 124 152 164 152 204 z fill=#b9b9b9 stroke=canvas strokeWidth=1.5
 slices/Other.rim Path 142.3 84.4 145.5 84.1 148.8 84 152 84 fill=none stroke=edge strokeWidth=1
 title Text 32 53.1 start "Utility-scale generation, 2023 (billion kWh)" widths=416.6 font=20/600 "Geist ED" fill=text
-slices/Natural gas.share Text 234 190.1 middle "43%" widths=25.2 font=12/600 "Geist ED" fill=#000000
-slices/Nuclear.share Text 139.7 291.4 middle "19%" widths=22.4 font=12/600 "Geist ED" fill=#ffffff
-slices/Coal.share Text 72.7 235.8 middle "16%" widths=22.3 font=12/600 "Geist ED" fill=#ffffff
-slices/Wind.share Text 77.9 168.6 middle "10%" widths=23.1 font=12/600 "Geist ED" fill=#ffffff
+slices/Natural gas.share Text 234 190.1 middle "43%" widths=25.2 font=12/600 "Geist ED" fill=ink-1a202803060d
+slices/Nuclear.share Text 139.7 291.4 middle "19%" widths=22.4 font=12/600 "Geist ED" fill=ink-ffffffeceff2
+slices/Coal.share Text 72.7 235.8 middle "16%" widths=22.3 font=12/600 "Geist ED" fill=ink-ffffffeceff2
+slices/Wind.share Text 77.9 168.6 middle "10%" widths=23.1 font=12/600 "Geist ED" fill=ink-ffffffeceff2
 slices/Natural gas.swatch Rect 304 100 12 12 r3 fill=#46aaf5 stroke=edge strokeWidth=1
 slices/Natural gas.name Text 324 111 start "Natural gas" widths=75.2 font=14/400 "Geist ED" fill=text
 slices/Natural gas.value Text 454.7 111 end "1,802" widths=34.6 font=14/400 "Geist ED" fill=text

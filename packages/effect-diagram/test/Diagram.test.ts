@@ -48,6 +48,27 @@ describe("Diagram.check and Diagram.problems", () => {
     expect(fixed.edges).toEqual([{ from: "draft", to: "review" }])
   })
 
+  it("retargets a dangling name only within a third of its length in edits; a far name's fix is salvage's removal", () => {
+    const fixOf = (to: string) => {
+      const broken = { ...input, nodes: [...input.nodes, { id: "check" }], edges: [{ from: "draft", to }] }
+      return Diagram.problems(Toy)(broken).find((p) => p.code === "dangling-ref")?.fix
+    }
+    // `chek` is one edit from `check`, its reach at four letters; `dnoe` one swap from `done` (a swap is one edit).
+    expect(fixOf("chek")).toEqual([
+      {
+        op: "replace",
+        path: "/edges/draft->chek/to",
+        value: "check",
+        description: "retargets chek to check, the nearest id"
+      }
+    ])
+    expect(fixOf("dnoe")?.[0]).toMatchObject({ op: "replace", value: "done" })
+    // Twelve letters, more edits from every id than its reach of four: a guess, so no retarget.
+    expect(fixOf("qqqqqqqqqqqq")).toEqual([
+      { op: "remove", path: "/edges/draft->qqqqqqqqqqqq", description: "removes what must name qqqqqqqqqqqq" }
+    ])
+  })
+
   it("names the choices of a misspelt literal and the nearest", () => {
     const misspelt = { ...input, notes: [{ type: "txt", id: "n1", text: "two steps" }] }
     const [problem] = Diagram.problems(Toy)(misspelt)

@@ -159,6 +159,14 @@ layer(Layer.merge(host, environment))("Cli", (it) => {
       const lines = at("chek.txt", "flowchart\nwrite \"Write\"\ncheck \"Check\"\nwrite -> chek\n")
       expect((yield* run("check", lines, "--fix")).exit._tag).toBe("Success")
       expect(fs.readFileSync(lines, "utf8")).toBe("flowchart\nwrite \"Write\"\ncheck \"Check\"\nwrite -> check\n")
+      // A far name is a guess, not a fix: the edge stays in the file, and its error is what is left.
+      const text = JSON.stringify({ ...input, edges: [{ from: "write", to: "qqqqqqqqqqqq" }] })
+      const far = at("far.json", text)
+      const guessed = yield* run("check", far, "--fix")
+      expect([guessed.exit._tag, JSON.parse(guessed.printed).wrote, guessed.said]).toEqual(["Failure", undefined, [
+        `effect-diagram: ${far}: 1 error, the first dangling-ref at /edges/write->qqqqqqqqqqqq/to: to names qqqqqqqqqqqq, which is no part of nodes or groups`
+      ]])
+      expect(fs.readFileSync(far, "utf8")).toBe(text)
       // No node to retarget to: the edge stays in the file, untouched, and its errors are what is left.
       const lone = at("lone.json", JSON.stringify({ nodes: [], edges: [{ from: "a", to: "b" }] }))
       const left = yield* run("check", lone, "--type", "flowchart", "--fix")

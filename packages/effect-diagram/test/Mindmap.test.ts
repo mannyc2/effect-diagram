@@ -29,7 +29,8 @@ describe("Mindmap", () => {
         "fitSound",
         "patchInverse",
         "contrast",
-        "layoutHonest"
+        "layoutHonest",
+        "nearStill"
       ])
       expect(results.filter((r) => !r.ok).map((r) => `${r.law}: ${r.message}`)).toEqual([])
     }).pipe(Effect.provide(Testing.fixedText())))

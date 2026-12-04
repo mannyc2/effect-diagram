@@ -4181,7 +4181,6 @@ interface DrawOptions {
     readonly look?: Look_2.Look | undefined;
     // (undocumented)
     readonly minText?: number | undefined;
-    // (undocumented)
     readonly previous?: Scene_2.Scene | undefined;
     readonly width?: number | undefined;
 }
@@ -25804,6 +25803,9 @@ const near: (scene: Scene_3, at: Point, radius: number) => ReadonlyArray<{
 }>;
 
 // @public
+const nearStill: <M, E>(diagram: Diagram_2.Diagram<M, E>, options?: LawOptions) => Effect.Effect<LawResult, never, Text_3.TextMetrics>;
+
+// @public
 interface Need {
     // (undocumented)
     readonly smallestText: number;
@@ -25997,8 +25999,9 @@ type Operation = typeof Operation.Type;
 
 // @public
 interface Options {
-    readonly context?: ((settings: Layout_2.Settings, width: number | undefined) => Diagram_2.Context) | undefined;
+    readonly context?: ((settings: Layout_2.Settings, width: number | undefined, previous?: Scene_2.Scene) => Diagram_2.Context) | undefined;
     readonly minText?: number | undefined;
+    readonly previous?: Scene_2.Scene | undefined;
     readonly width?: number | undefined;
 }
 
@@ -29759,7 +29762,7 @@ interface Run_2<Out> {
 }
 
 // @public
-const run_2: <M>(draw: (model: M, settings: Layout_2.Settings, width: number | undefined) => Kernel_2.Run<Scene_2.Scene>, forms: ReadonlyArray<Form<M>>, model: M, authored: Layout_2.Settings, options: Options) => Kernel_2.Run<Scene_2.Scene>;
+const run_2: <M>(draw: (model: M, settings: Layout_2.Settings, width: number | undefined, previous?: Scene_2.Scene) => Kernel_2.Run<Scene_2.Scene>, forms: ReadonlyArray<Form<M>>, model: M, authored: Layout_2.Settings, options: Options) => Kernel_2.Run<Scene_2.Scene>;
 
 // @public
 const salvage: <M, E>(self: Diagram_3<M, E>) => (input: unknown, options?: {
@@ -32729,6 +32732,7 @@ declare namespace testing {
         roundTrip,
         patchInverse,
         layoutHonest,
+        nearStill,
         contrast_2 as contrast,
         geometry,
         TestMotion,

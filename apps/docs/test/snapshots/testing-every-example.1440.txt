@@ -1,0 +1,57 @@
+flowchart 391x880
+border #808790 #6e757e
+canvas #ffffff #111418
+edge #565e69 #989fa8
+strong #202730 #dadee5
+surface #ffffff #191d23
+text #1a2028 #eceff2
+edges/file->decode Path 265.5 56 265.5 68 265.5 68 265.5 80 265.5 92 265.5 86.2 265.5 98.2 fill=none stroke=edge strokeWidth=1.5
+edges/file->decode#head0 Path 269.1 96.8 267.9 99.2 266.7 101.6 265.5 104 264.3 101.6 263.1 99.2 261.9 96.8 264.3 96.8 266.7 96.8 269.1 96.8 z fill=edge
+edges/decode->read Path 265.5 164 265.5 176 265.5 176 265.5 188 265.5 200 265.5 194.2 265.5 206.2 fill=none stroke=edge strokeWidth=1.5
+edges/decode->read#head0 Path 269.1 204.8 267.9 207.2 266.7 209.6 265.5 212 264.3 209.6 263.1 207.2 261.9 204.8 264.3 204.8 266.7 204.8 269.1 204.8 z fill=edge
+edges/read->draw Path 265.5 252 265.5 264 265.5 264 265.5 276 265.5 288 265.5 282.2 265.5 294.2 fill=none stroke=edge strokeWidth=1.5
+edges/read->draw#head0 Path 269.1 292.8 267.9 295.2 266.7 297.6 265.5 300 264.3 297.6 263.1 295.2 261.9 292.8 264.3 292.8 266.7 292.8 269.1 292.8 z fill=edge
+edges/draw->problems Path 265.5 360 265.5 372 265.5 372 265.5 384 265.5 396 265.5 390.2 265.5 402.2 fill=none stroke=edge strokeWidth=1.5
+edges/draw->problems#head0 Path 269.1 400.8 267.9 403.2 266.7 405.6 265.5 408 264.3 405.6 263.1 403.2 261.9 400.8 264.3 400.8 266.7 400.8 269.1 400.8 z fill=edge
+edges/problems->snapshot Path 257.5 468 257.5 480 203.7 480 203.7 492 203.7 500 203.7 508 203.7 516 203.7 528 203.7 522.2 203.7 534.2 fill=none stroke=edge strokeWidth=1.5
+edges/problems->snapshot#head0 Path 207.3 532.8 206.1 535.2 204.9 537.6 203.7 540 202.5 537.6 201.3 535.2 200.1 532.8 202.5 532.8 204.9 532.8 207.3 532.8 z fill=edge
+edges/snapshot->svg Path 195.7 600 195.7 612 164.9 612 164.9 624 164.9 632 164.9 640 164.9 648 164.9 660 164.9 654.2 164.9 666.2 fill=none stroke=edge strokeWidth=1.5
+edges/snapshot->svg#head0 Path 168.5 664.8 167.3 667.2 166.1 669.6 164.9 672 163.7 669.6 162.5 667.2 161.3 664.8 163.7 664.8 166.1 664.8 168.5 664.8 z fill=edge
+edges/svg->passed Path 156.9 752 156.9 764 106.5 764 106.5 776 106.5 784 106.5 792 106.5 800 106.5 812 106.5 806.2 106.5 818.2 fill=none stroke=edge strokeWidth=1.5
+edges/svg->passed#head0 Path 110.1 816.8 108.9 819.2 107.7 821.6 106.5 824 105.3 821.6 104.1 819.2 102.9 816.8 105.3 816.8 107.7 816.8 110.1 816.8 z fill=edge
+edges/problems->failed Path 273.5 468 273.5 480 327.2 480 327.2 492 327.2 500 327.2 508 327.2 516 327.2 528 327.2 528 327.2 540 327.2 560 327.2 580 327.2 600 327.2 612 315.1 612 315.1 624 315.1 632 315.1 640 315.1 648 315.1 660 315.1 660 315.1 672 315.1 698.7 315.1 725.3 315.1 752 315.1 764 303.5 764 303.5 776 303.5 784 303.5 792 303.5 800 303.5 812 303.5 806.2 303.5 818.2 fill=none stroke=edge strokeWidth=1.5
+edges/problems->failed#head0 Path 307.1 816.8 305.9 819.2 304.7 821.6 303.5 824 302.3 821.6 301.1 819.2 299.9 816.8 302.3 816.8 304.7 816.8 307.1 816.8 z fill=edge
+edges/snapshot->failed Path 211.7 600 211.7 612 291 612 291 624 291 632 291 640 291 648 291 660 291 660 291 672 291 698.7 291 725.3 291 752 291 764 291.5 764 291.5 776 291.5 784 291.5 792 291.5 800 291.5 812 287.5 806.2 287.5 818.2 fill=none stroke=edge strokeWidth=1.5
+edges/snapshot->failed#head0 Path 291.1 816.8 289.9 819.2 288.7 821.6 287.5 824 286.3 821.6 285.1 819.2 283.9 816.8 286.3 816.8 288.7 816.8 291.1 816.8 z fill=edge
+edges/svg->failed Path 172.9 752 172.9 764 267.4 764 267.4 776 267.4 784 267.4 792 267.4 800 267.4 812 271.5 806.2 271.5 818.2 fill=none stroke=edge strokeWidth=1.5
+edges/svg->failed#head0 Path 275.1 816.8 273.9 819.2 272.7 821.6 271.5 824 270.3 821.6 269.1 819.2 267.9 816.8 270.3 816.8 272.7 816.8 275.1 816.8 z fill=edge
+nodes/file Rect 196 16 139 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/decode Rect 188.5 104 154 60 r3 fill=surface stroke=border strokeWidth=1
+nodes/read Rect 191 212 149 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/draw Rect 207 300 117 60 r3 fill=surface stroke=border strokeWidth=1
+nodes/problems Path 182.2 408 237.7 408 293.2 408 348.7 408 357.4 418 366.2 428 375 438 366.2 448 357.4 458 348.7 468 293.2 468 237.7 468 182.2 468 173.5 458 164.7 448 156 438 164.7 428 173.5 418 182.2 408 z fill=surface stroke=strong strokeWidth=1.5
+nodes/snapshot Path 123.5 540 177 540 230.4 540 283.9 540 292.3 550 300.8 560 309.2 570 300.8 580 292.3 590 283.9 600 230.4 600 177 600 123.5 600 115.1 590 106.6 580 98.2 570 106.6 560 115.1 550 123.5 540 z fill=surface stroke=strong strokeWidth=1.5
+nodes/svg Path 92 672 140.6 672 189.2 672 237.9 672 245.6 685.3 253.2 698.7 260.9 712 253.2 725.3 245.6 738.7 237.9 752 189.2 752 140.6 752 92 752 84.3 738.7 76.6 725.3 68.9 712 76.6 698.7 84.3 685.3 92 672 z fill=surface stroke=strong strokeWidth=1.5
+nodes/passed Rect 16 824 181 40 r20 fill=surface stroke=border strokeWidth=1
+nodes/failed Rect 221 824 133 40 r20 fill=surface stroke=border strokeWidth=1
+nodes/file#label Text 265.5 41 middle "An example's file" widths=110.8 font=14/400 "Geist ED" fill=text
+nodes/decode#label Text 265.5 129 middle "Its metadata\ndecoded as it loads" widths=82.6 125.8 font=14/400 leading=20 "Geist ED" fill=text
+nodes/read#label Text 265.5 237 middle "Read and checked" widths=120.2 font=14/400 "Geist ED" fill=text
+nodes/draw#label Text 265.5 325 middle "Drawn at 390\nand 1440 px" widths=88.7 79.6 font=14/400 leading=20 "Geist ED" fill=text
+nodes/problems#label Text 265.5 433 middle "Exactly the problems\nit declares?" widths=138.3 76 font=14/400 leading=20 "Geist ED" fill=text
+nodes/snapshot#label Text 203.7 565 middle "Each width matches\nits snapshot?" widths=132.2 87.9 font=14/400 leading=20 "Geist ED" fill=text
+nodes/svg#label Text 164.9 697 middle "Each scheme's\nSVG on its\ncanvas, no script?" widths=96.3 67.4 117.3 font=14/400 leading=20 "Geist ED" fill=text
+nodes/passed#label Text 106.5 849 middle "The example passes" widths=132.4 font=14/400 "Geist ED" fill=text
+nodes/failed#label Text 287.5 849 middle "The test fails" widths=84.5 font=14/400 "Geist ED" fill=text
+edges/problems->snapshot#back Rect 188.4 492 30.7 24 r3 fill=canvas
+edges/problems->snapshot#label Text 203.7 509 middle "yes" widths=22.7 font=14/400 "Geist ED" fill=text
+edges/snapshot->svg#back Rect 149.6 624 30.7 24 r3 fill=canvas
+edges/snapshot->svg#label Text 164.9 641 middle "yes" widths=22.7 font=14/400 "Geist ED" fill=text
+edges/svg->passed#back Rect 91.2 776 30.7 24 r3 fill=canvas
+edges/svg->passed#label Text 106.5 793 middle "yes" widths=22.7 font=14/400 "Geist ED" fill=text
+edges/problems->failed#back Rect 303 624 24.2 24 r3 fill=canvas
+edges/problems->failed#label Text 315.1 641 middle "no" widths=16.2 font=14/400 "Geist ED" fill=text
+edges/snapshot->failed#back Rect 278.9 700 24.2 24 r3 fill=canvas
+edges/snapshot->failed#label Text 291 717 middle "no" widths=16.2 font=14/400 "Geist ED" fill=text
+edges/svg->failed#back Rect 255.4 776 24.2 24 r3 fill=canvas
+edges/svg->failed#label Text 267.4 793 middle "no" widths=16.2 font=14/400 "Geist ED" fill=text

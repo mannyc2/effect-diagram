@@ -1,0 +1,51 @@
+quadrantChart 588x500
+accent #3764cd #94b7fe
+canvas #ffffff #111418
+subtle #f5f7f9 #161a1f
+text #1a2028 #eceff2
+text2 #535c66 #b5bbc2
+title Text 32 53.1 start "Admired and desired, 2025" widths=262.5 font=20/600 "Geist ED" fill=text
+quadrant.topRight Rect 339 72 216 184 r4 fill=subtle
+quadrant.topRight.name Text 447 95 middle "Wanted and kept" widths=111.9 font=14/400 "Geist ED" fill=text2
+quadrant.topLeft Rect 119 72 216 184 r4 fill=subtle
+quadrant.topLeft.name Text 227 95 middle "Kept, less wanted" widths=115.6 font=14/400 "Geist ED" fill=text2
+quadrant.bottomLeft Rect 119 260 216 184 r4 fill=subtle
+quadrant.bottomLeft.name Text 227 283 middle "Less of both" widths=81.1 font=14/400 "Geist ED" fill=text2
+quadrant.bottomRight Rect 339 260 216 184 r4 fill=subtle
+quadrant.bottomRight.name Text 447 283 middle "Wanted, less kept" widths=116.6 font=14/400 "Geist ED" fill=text2
+xAxis.low Text 228 464.3 middle "Less desired" widths=72.4 font=12/500 "Geist ED" fill=text2
+xAxis.high Text 446 464.3 middle "More desired" widths=75 font=12/500 "Geist ED" fill=text2
+yAxis.high Text 111 169.3 end "More admired" widths=79 font=12/500 "Geist ED" fill=text2
+yAxis.low Text 111 355.3 end "Less admired" widths=76.4 font=12/500 "Geist ED" fill=text2
+points/Python Ellipse 555 220.8 5 5 fill=accent
+points/SQL Ellipse 511.4 220.8 5 5 fill=accent
+points/HTML/CSS Ellipse 489.6 261.7 5 5 fill=accent
+points/JavaScript Ellipse 485.3 310.1 5 5 fill=accent
+points/TypeScript Ellipse 463.5 205.9 5 5 fill=accent
+points/Rust Ellipse 432.9 72 5 5 fill=accent
+points/Bash/Shell Ellipse 411.1 254.3 5 5 fill=accent
+points/Go Ellipse 363.2 220.8 5 5 fill=accent
+points/C# Ellipse 310.9 228.2 5 5 fill=accent
+points/C++ Ellipse 280.3 313.8 5 5 fill=accent
+points/Java Ellipse 267.3 358.4 5 5 fill=accent
+points/C Ellipse 254.2 328.7 5 5 fill=accent
+points/Kotlin Ellipse 223.7 272.9 5 5 fill=accent
+points/PowerShell Ellipse 193.1 418 5 5 fill=accent
+points/PHP Ellipse 188.8 384.5 5 5 fill=accent
+points/Zig Ellipse 171.3 150.1 5 5 fill=accent
+points/Python.label Text 514.3 242.1 start "Python" widths=40.7 font=12/500 "Geist ED" fill=text
+points/SQL.label Text 499.5 208.1 start "SQL" widths=23.8 font=12/500 "Geist ED" fill=text
+points/HTML/CSS.label Text 420 251.7 start "HTML/CSS" widths=63.3 font=12/500 "Geist ED" fill=text
+points/JavaScript.label Text 454.2 331.3 start "JavaScript" widths=62.2 font=12/500 "Geist ED" fill=text
+points/TypeScript.label Text 432.3 227.2 start "TypeScript" widths=62.3 font=12/500 "Geist ED" fill=text
+points/Rust.label Text 419.7 113.3 start "Rust" widths=26.6 font=12/500 "Geist ED" fill=text
+points/Bash/Shell.label Text 339 258.5 start "Bash/Shell" widths=63.1 font=12/500 "Geist ED" fill=text
+points/Go.label Text 355.4 242.1 start "Go" widths=15.6 font=12/500 "Geist ED" fill=text
+points/C#.label Text 303.5 249.5 start "C#" widths=14.7 font=12/500 "Geist ED" fill=text
+points/C++.label Text 269.3 335.1 start "C++" widths=22.1 font=12/500 "Geist ED" fill=text
+points/Java.label Text 253.5 379.7 start "Java" widths=27.6 font=12/500 "Geist ED" fill=text
+points/C.label Text 249.9 349.9 start "C" widths=8.6 font=12/500 "Geist ED" fill=text
+points/Kotlin.label Text 207 260.1 start "Kotlin" widths=33.4 font=12/500 "Geist ED" fill=text
+points/PowerShell.label Text 160.6 439.2 start "PowerShell" widths=65.1 font=12/500 "Geist ED" fill=text
+points/PHP.label Text 176.6 405.7 start "PHP" widths=24.4 font=12/500 "Geist ED" fill=text
+points/Zig.label Text 162.8 171.4 start "Zig" widths=17.1 font=12/500 "Geist ED" fill=text

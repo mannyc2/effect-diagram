@@ -141,6 +141,29 @@ describe("Timeline", () => {
     expect(scene.marks.some((k) => k.id.startsWith("sections/"))).toBe(false)
   })
 
+  it("paints by the look's rules: a period's box and words, a period hidden; a weight it measures before is unhonored", () => {
+    const m: Model = {
+      sections: [{ id: "s", name: "Early" }],
+      periods: [{ id: "p1", name: "2001", section: "s", events: ["one"] }, { id: "p2", name: "2002", section: "s" }]
+    }
+    const { scene, problems } = draw({
+      ...m,
+      look: {
+        rules: [
+          { when: { ids: ["p1"] }, set: { fill: "dangerTint", stroke: "danger", color: "danger", weight: 700 } },
+          { when: { ids: ["p2"] }, set: { hidden: true } }
+        ]
+      }
+    })
+    const paint = (id: string) => scene.marks.find((k) => k.id === id)?.paint
+    expect([paint("periods/p1/box"), paint("periods/p1")?.fill]).toEqual([
+      expect.objectContaining({ fill: "dangerTint", stroke: "danger" }),
+      "danger"
+    ])
+    expect(scene.marks.filter((k) => k.part === "periods/p2")).toEqual([])
+    expect(problems.filter((p) => p.code === "unhonored").map((p) => p.at)).toEqual(["/look/rules/0/set/weight"])
+  })
+
   it("draws the same through the Schema-free drawable and the type, problems included", () => {
     const m = inputs[3] ?? { periods: [] }
     const a = Effect.runSync(Diagram.draw(drawable)(m, { width: 768 }).pipe(Effect.provide(Testing.fixedText())))

@@ -154,6 +154,31 @@ describe("Kanban", () => {
     expect(codes(draw(m, 1440, { rules: [{ _tag: "Pin", part: "a", x: 0 }] }).problems)).toContain("unhonored")
   })
 
+  it("paints by the look's rules: a card and its words, a column's lane, a card hidden; a shape is unhonored", () => {
+    const m: Model = {
+      columns: [{ id: "todo", name: "To do" }, { id: "done", name: "Done" }],
+      cards: [{ id: "c1", name: "Write", column: "todo" }, { id: "c2", name: "Ship", column: "done" }]
+    }
+    const { scene, problems } = draw({
+      ...m,
+      look: {
+        rules: [
+          { when: { ids: ["c1"] }, set: { fill: "accentTint", color: "accentText", opacity: 0.5 } },
+          { when: { collection: "columns", ids: ["done"] }, set: { fill: "muted" } },
+          { when: { collection: "cards", ids: ["c2"] }, set: { hidden: true, shape: "circle" } }
+        ]
+      }
+    })
+    const paint = (id: string) => scene.marks.find((k) => k.id === id)?.paint
+    expect([paint("cards/c1/box"), paint("cards/c1")?.fill, paint("columns/done/lane")?.fill]).toEqual([
+      expect.objectContaining({ fill: "accentTint", opacity: 0.5 }),
+      "accentText",
+      "muted"
+    ])
+    expect(scene.marks.filter((k) => k.part === "cards/c2")).toEqual([])
+    expect(problems.filter((p) => p.code === "unhonored").map((p) => p.at)).toEqual(["/look/rules/2/set/shape"])
+  })
+
   it("draws the same through the Schema-free drawable and the type, problems included", () => {
     const m = inputs[2] ?? { columns: [], cards: [] }
     const a = Effect.runSync(Diagram.draw(drawable)(m, { width: 768 }).pipe(Effect.provide(Testing.fixedText())))

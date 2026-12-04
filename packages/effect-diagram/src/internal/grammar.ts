@@ -124,12 +124,14 @@ export const lines = (text: string): Array<Grammar.Line> => {
   return out
 }
 
-/** Reads text; also the span of the line that added each element of each top-level array (for Mermaid's spans). */
-export const read = <M>(grammar: Grammar.Grammar<M>) => (text: string) => {
+/**
+ * Reads text; also the span of the line that added each element of each top-level array (for Mermaid's spans). The
+ * read's `state` starts as given: `Mermaid.read` puts the front matter, directives in, at `mermaid/front`.
+ */
+export const read = <M>(grammar: Grammar.Grammar<M>) => (text: string, state: Record<string, unknown> = {}) => {
   const problems: Array<Problem.Problem> = []
   const spans = new Map<string, Array<Span>>()
   const [ic, semi] = [grammar.ignoreCase === true, grammar.lines === undefined]
-  const state: Record<string, unknown> = {}
   const open: Array<Grammar.Open<M>> = []
   const isClose = (b: Grammar.Block<M>, t: string) => {
     const s = t.replace(/\s*;$/, "")

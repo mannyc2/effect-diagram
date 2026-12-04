@@ -1,0 +1,229 @@
+{
+  "at": "db16e086",
+  "command": "bun apps/docs/scripts/inside.ts",
+  "entry": ".",
+  "gzipped": 116694,
+  "minified": 278791,
+  "modules": [
+    {
+      "file": "internal/compose.ts",
+      "bytes": 21499
+    },
+    {
+      "file": "internal/graph.ts",
+      "bytes": 21455
+    },
+    {
+      "file": "internal/look.ts",
+      "bytes": 16710
+    },
+    {
+      "file": "engines/layered.ts",
+      "bytes": 15897
+    },
+    {
+      "file": "fonts/geist.ts",
+      "bytes": 15557
+    },
+    {
+      "file": "internal/drag.ts",
+      "bytes": 14713
+    },
+    {
+      "file": "internal/scene.ts",
+      "bytes": 13225
+    },
+    {
+      "file": "internal/board.ts",
+      "bytes": 11947
+    },
+    {
+      "file": "internal/motion.ts",
+      "bytes": 10948
+    },
+    {
+      "file": "internal/dragGen.ts",
+      "bytes": 8990
+    },
+    {
+      "file": "engines/grid.ts",
+      "bytes": 8295
+    },
+    {
+      "file": "internal/check.ts",
+      "bytes": 7846
+    },
+    {
+      "file": "Mermaid.ts",
+      "bytes": 5930
+    },
+    {
+      "file": "Svg.ts",
+      "bytes": 5909
+    },
+    {
+      "file": "internal/color.ts",
+      "bytes": 5540
+    },
+    {
+      "file": "engines/rail.ts",
+      "bytes": 5115
+    },
+    {
+      "file": "internal/grammar.ts",
+      "bytes": 4945
+    },
+    {
+      "file": "Part.ts",
+      "bytes": 4309
+    },
+    {
+      "file": "Problem.ts",
+      "bytes": 4278
+    },
+    {
+      "file": "engines/stress.ts",
+      "bytes": 4108
+    },
+    {
+      "file": "internal/keys.ts",
+      "bytes": 3867
+    },
+    {
+      "file": "Patch.ts",
+      "bytes": 3859
+    },
+    {
+      "file": "Diagram.ts",
+      "bytes": 3837
+    },
+    {
+      "file": "Fit.ts",
+      "bytes": 3760
+    },
+    {
+      "file": "Data.ts",
+      "bytes": 3612
+    },
+    {
+      "file": "Look.ts",
+      "bytes": 3470
+    },
+    {
+      "file": "internal/place.ts",
+      "bytes": 3394
+    },
+    {
+      "file": "internal/lines.ts",
+      "bytes": 3329
+    },
+    {
+      "file": "internal/time.ts",
+      "bytes": 3070
+    },
+    {
+      "file": "Track.ts",
+      "bytes": 3055
+    },
+    {
+      "file": "Scale.ts",
+      "bytes": 2932
+    },
+    {
+      "file": "internal/pipeline.ts",
+      "bytes": 2883
+    },
+    {
+      "file": "engines/tree.ts",
+      "bytes": 2740
+    },
+    {
+      "file": "engines/radial.ts",
+      "bytes": 2627
+    },
+    {
+      "file": "Layout.ts",
+      "bytes": 2616
+    },
+    {
+      "file": "internal/text.ts",
+      "bytes": 2378
+    },
+    {
+      "file": "internal/dragStart.ts",
+      "bytes": 2358
+    },
+    {
+      "file": "Scene.ts",
+      "bytes": 1940
+    },
+    {
+      "file": "internal/run.ts",
+      "bytes": 1757
+    },
+    {
+      "file": "internal/network.ts",
+      "bytes": 1699
+    },
+    {
+      "file": "Motion.ts",
+      "bytes": 1590
+    },
+    {
+      "file": "Drag.ts",
+      "bytes": 1453
+    },
+    {
+      "file": "internal/geist.ts",
+      "bytes": 1404
+    },
+    {
+      "file": "internal/json.ts",
+      "bytes": 1203
+    },
+    {
+      "file": "internal/patch.ts",
+      "bytes": 1169
+    },
+    {
+      "file": "Text.ts",
+      "bytes": 1039
+    },
+    {
+      "file": "internal/streams.ts",
+      "bytes": 970
+    },
+    {
+      "file": "Kernel.ts",
+      "bytes": 942
+    },
+    {
+      "file": "engines/manual.ts",
+      "bytes": 803
+    },
+    {
+      "file": "internal/hash.ts",
+      "bytes": 583
+    },
+    {
+      "file": "internal/schemas.ts",
+      "bytes": 240
+    },
+    {
+      "file": "internal/sliced.ts",
+      "bytes": 213
+    },
+    {
+      "file": "internal/served.ts",
+      "bytes": 180
+    },
+    {
+      "file": "Board.ts",
+      "bytes": 123
+    },
+    {
+      "file": "Grammar.ts",
+      "bytes": 82
+    }
+  ]
+}

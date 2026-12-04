@@ -1,0 +1,60 @@
+import * as Schema from "effect/Schema"
+import * as Example from "../src/Example.ts"
+import { dataJson } from "../src/files.ts"
+
+const Row = Schema.Struct({ dir: Schema.String, description: Schema.String })
+const Table = Schema.Struct({ required: Schema.Array(Row), options: Schema.Array(Row) })
+const { data, value } = dataJson("fhs-3.0.json", Schema.Struct({ root: Table, usr: Table, var: Table }))
+
+// The specification's tables for /, /usr and /var, in the order `ls` lists them; a specific option is muted by a look
+// rule. Each description stays in the data and out of the drawing: a tree view writes notes on one line after the
+// widest name, so the standard's descriptions would make it scroll 172 px at 390.
+const id = (parent: string, dir: string) => `${parent === "" ? "" : `${parent}-`}${dir.replace(/\W/g, "")}`
+const entries = (parent: string, t: typeof Table.Type) =>
+  [...t.required.map((r) => ({ ...r, option: false })), ...t.options.map((r) => ({ ...r, option: true }))]
+    .sort((a, b) => a.dir.localeCompare(b.dir))
+    .flatMap((r) => [
+      `  - id: ${id(parent, r.dir)}`,
+      `    name: "${r.dir}"`,
+      `    parent: ${parent === "" ? "top" : parent}`,
+      "    kind: directory",
+      ...(r.option ? ["    class: option"] : [])
+    ])
+const opened = (dir: "usr" | "var") => {
+  const at = entries("", value.root).indexOf(`  - id: ${dir}`)
+  if (at < 0) throw new Error(`no /${dir} at the top`)
+  return dir
+}
+
+export default Example.make({
+  id: "treeview-fhs",
+  title: "The Filesystem Hierarchy Standard: /, /usr and /var",
+  types: ["treeview"],
+  features: ["yaml", "look"],
+  level: 1,
+  source: {
+    from: "spec",
+    cite:
+      "Filesystem Hierarchy Standard 3.0, as FreeDesktop republished it: the requirements and specific options for /, /usr and /var. The Linux Foundation's copy (refspecs.linuxfoundation.org) answers automated reads with a bot check, so this is the specification's maintained home.",
+    url: "https://specifications.freedesktop.org/fhs/latest/",
+    at: "2026-12-04"
+  },
+  story:
+    `/bin to /var as the standard lays them out: ${value.root.required.length} directories required at the top and ${value.root.options.length} optional, then those inside /usr and /var, the optional ones muted.`,
+  format: "yaml",
+  data: [data],
+  text: [
+    "title: The Filesystem Hierarchy Standard 3.0",
+    "look:",
+    "  rules:",
+    "    - when: { collection: entries, class: option }",
+    "      set: { color: text2 }",
+    "entries:",
+    "  - id: top",
+    "    name: \"/\"",
+    "    kind: directory",
+    ...entries("", value.root),
+    ...entries(opened("usr"), value.usr),
+    ...entries(opened("var"), value.var)
+  ].join("\n")
+})

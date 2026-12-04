@@ -1,0 +1,77 @@
+gitGraph 262x332
+accentLine #587dce #5b7ec8
+accentText #1c45ab #acc4f6
+accentTint #eff4fd #1a2438
+border #808790 #6e757e
+canvas #ffffff #111418
+categorical.0 #e69f00 #e69f00
+categorical.1 #56b4e9 #56b4e9
+edge #565e69 #989fa8
+subtle #f5f7f9 #161a1f
+text #1a2028 #eceff2
+text2 #535c66 #b5bbc2
+branches/mainline/lane Path 24 24 24 123.3 24 222.7 24 322 fill=none stroke=border strokeWidth=1 dash=2 4
+branches/subsystem-trees/lane Path 44 24 44 123.3 44 222.7 44 322 fill=none stroke=border strokeWidth=1 dash=2 4
+commits/staged-for-5.4/from/0 Path 24 24 28 24 32 24 36 24 40.4 24 44 27.6 44 32 44 36.7 44 41.3 44 46 fill=none stroke=edge strokeWidth=1.5
+commits/Sep-15/from/0 Path 24 24 24 39.3 24 54.7 24 70 fill=none stroke=edge strokeWidth=1.5
+commits/merge-window/from/0 Path 24 70 24 77.3 24 84.7 24 92 fill=none stroke=edge strokeWidth=1.5
+commits/merge-window/from/1 Path 44 46 44 58.7 44 71.3 44 84 44 88.4 40.4 92 36 92 32 92 28 92 24 92 fill=none stroke=edge strokeWidth=1.5
+commits/Sep-30/from/0 Path 24 92 24 99.3 24 106.7 24 114 fill=none stroke=edge strokeWidth=1.5
+commits/Oct-6/from/0 Path 24 114 24 122 24 130 24 138 fill=none stroke=edge strokeWidth=1.5
+commits/Oct-13/from/0 Path 24 138 24 146 24 154 24 162 fill=none stroke=edge strokeWidth=1.5
+commits/Oct-20/from/0 Path 24 162 24 170 24 178 24 186 fill=none stroke=edge strokeWidth=1.5
+commits/Oct-27/from/0 Path 24 186 24 194 24 202 24 210 fill=none stroke=edge strokeWidth=1.5
+commits/Nov-3/from/0 Path 24 210 24 218 24 226 24 234 fill=none stroke=edge strokeWidth=1.5
+commits/Nov-10/from/0 Path 24 234 24 242 24 250 24 258 fill=none stroke=edge strokeWidth=1.5
+commits/Nov-17/from/0 Path 24 258 24 266 24 274 24 282 fill=none stroke=edge strokeWidth=1.5
+commits/Nov-24/from/0 Path 24 282 24 290 24 298 24 306 fill=none stroke=edge strokeWidth=1.5
+commits/5.3-cycle/dot Rect 16 16 16 16 r8 fill=categorical.0
+commits/staged-for-5.4/dot Rect 36 38 16 16 r8 fill=categorical.1
+commits/Sep-15/dot Rect 16 62 16 16 r8 fill=categorical.0
+commits/merge-window/dot Rect 18 86 12 12 r6 fill=canvas stroke=categorical.0 strokeWidth=4
+commits/Sep-30/dot Rect 16 106 16 16 r8 fill=categorical.0
+commits/Oct-6/dot Rect 16 130 16 16 r8 fill=categorical.0
+commits/Oct-13/dot Rect 16 154 16 16 r8 fill=categorical.0
+commits/Oct-20/dot Rect 16 178 16 16 r8 fill=categorical.0
+commits/Oct-27/dot Rect 16 202 16 16 r8 fill=categorical.0
+commits/Nov-3/dot Rect 16 226 16 16 r8 fill=categorical.0
+commits/Nov-10/dot Rect 16 250 16 16 r8 fill=categorical.0
+commits/Nov-17/dot Rect 16 274 16 16 r8 fill=categorical.0
+commits/Nov-24/dot Rect 16 298 16 16 r8 fill=categorical.0
+commits/5.3-cycle/label Text 56 30.3 start "5.3 cycle" widths=51.1 font=12/500 "Geist ED" fill=text2
+commits/staged-for-5.4/chip/0/chip Rect 56 36 105.7 20 r2 fill=accentTint stroke=accentLine strokeWidth=1
+commits/staged-for-5.4/chip/0 Text 60 50.3 start "subsystem-trees" widths=97.7 font=12/500 "Geist ED" fill=accentText
+commits/staged-for-5.4/label Text 165.7 50.3 start "staged for 5.4" widths=80 font=12/500 "Geist ED" fill=text2
+commits/Sep-15/chip/0/chip Rect 56 60 25.7 20 r2 fill=subtle stroke=border strokeWidth=1
+commits/Sep-15/chip/0 Text 60 74.3 start "5.3" widths=17.7 font=12/500 "Geist ED" fill=text
+commits/Sep-15/label Text 85.7 74.3 start "Sep 15" widths=37.5 font=12/500 "Geist ED" fill=text2
+commits/merge-window/label Text 56 98.3 start "merge window" widths=83.8 font=12/500 "Geist ED" fill=text2
+commits/Sep-30/chip/0/chip Rect 56 104 47.2 20 r2 fill=subtle stroke=border strokeWidth=1
+commits/Sep-30/chip/0 Text 60 118.3 start "5.4-rc1" widths=39.2 font=12/500 "Geist ED" fill=text
+commits/Sep-30/label Text 107.2 118.3 start "Sep 30" widths=40.5 font=12/500 "Geist ED" fill=text2
+commits/Oct-6/chip/0/chip Rect 56 128 49.9 20 r2 fill=subtle stroke=border strokeWidth=1
+commits/Oct-6/chip/0 Text 60 142.3 start "5.4-rc2" widths=41.9 font=12/500 "Geist ED" fill=text
+commits/Oct-6/label Text 109.9 142.3 start "Oct 6" widths=30.9 font=12/500 "Geist ED" fill=text2
+commits/Oct-13/chip/0/chip Rect 56 152 49.8 20 r2 fill=subtle stroke=border strokeWidth=1
+commits/Oct-13/chip/0 Text 60 166.3 start "5.4-rc3" widths=41.8 font=12/500 "Geist ED" fill=text
+commits/Oct-13/label Text 109.8 166.3 start "Oct 13" widths=36 font=12/500 "Geist ED" fill=text2
+commits/Oct-20/chip/0/chip Rect 56 176 49.9 20 r2 fill=subtle stroke=border strokeWidth=1
+commits/Oct-20/chip/0 Text 60 190.3 start "5.4-rc4" widths=41.9 font=12/500 "Geist ED" fill=text
+commits/Oct-20/label Text 109.9 190.3 start "Oct 20" widths=39.3 font=12/500 "Geist ED" fill=text2
+commits/Oct-27/chip/0/chip Rect 56 200 50 20 r2 fill=subtle stroke=border strokeWidth=1
+commits/Oct-27/chip/0 Text 60 214.3 start "5.4-rc5" widths=42 font=12/500 "Geist ED" fill=text
+commits/Oct-27/label Text 110 214.3 start "Oct 27" widths=37.5 font=12/500 "Geist ED" fill=text2
+commits/Nov-3/chip/0/chip Rect 56 224 49.6 20 r2 fill=subtle stroke=border strokeWidth=1
+commits/Nov-3/chip/0 Text 60 238.3 start "5.4-rc6" widths=41.6 font=12/500 "Geist ED" fill=text
+commits/Nov-3/label Text 109.6 238.3 start "Nov 3" widths=33.1 font=12/500 "Geist ED" fill=text2
+commits/Nov-10/chip/0/chip Rect 56 248 48.7 20 r2 fill=subtle stroke=border strokeWidth=1
+commits/Nov-10/chip/0 Text 60 262.3 start "5.4-rc7" widths=40.7 font=12/500 "Geist ED" fill=text
+commits/Nov-10/label Text 108.7 262.3 start "Nov 10" widths=38.6 font=12/500 "Geist ED" fill=text2
+commits/Nov-17/chip/0/chip Rect 56 272 49.8 20 r2 fill=subtle stroke=border strokeWidth=1
+commits/Nov-17/chip/0 Text 60 286.3 start "5.4-rc8" widths=41.8 font=12/500 "Geist ED" fill=text
+commits/Nov-17/label Text 109.8 286.3 start "Nov 17" widths=36.9 font=12/500 "Geist ED" fill=text2
+commits/Nov-24/chip/0/chip Rect 56 296 56.1 20 r2 fill=accentTint stroke=accentLine strokeWidth=1
+commits/Nov-24/chip/0 Text 60 310.3 start "mainline" widths=48.1 font=12/500 "Geist ED" fill=accentText
+commits/Nov-24/chip/1/chip Rect 116.1 296 25.8 20 r2 fill=subtle stroke=border strokeWidth=1
+commits/Nov-24/chip/1 Text 120.1 310.3 start "5.4" widths=17.8 font=12/500 "Geist ED" fill=text
+commits/Nov-24/label Text 145.9 310.3 start "Nov 24" widths=40.8 font=12/500 "Geist ED" fill=text2

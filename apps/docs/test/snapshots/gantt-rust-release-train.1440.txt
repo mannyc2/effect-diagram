@@ -1,0 +1,90 @@
+gantt 1200x748
+accent #3764cd #94b7fe
+accentLine #587dce #5b7ec8
+accentTint #eff4fd #1a2438
+border #808790 #6e757e
+canvas #ffffff #111418
+grid #dfe3e8 #2c3136
+text #1a2028 #eceff2
+text2 #535c66 #b5bbc2
+tasks/n0 Rect 45 146 215.6 24 fill=none
+tasks/n1 Rect 225.7 182 215.5 24 fill=none
+tasks/n2 Rect 406.4 218 222.8 24 fill=none
+tasks/n3 Rect 587.1 254 218.9 24 fill=none
+tasks/n4 Rect 767.8 290 222.2 24 fill=none
+tasks/b0 Rect 225.7 366 241.5 24 fill=none
+tasks/b1 Rect 406.4 402 241.3 24 fill=none
+tasks/b2 Rect 587.1 438 248.6 24 fill=none
+tasks/b3 Rect 767.8 474 244.7 24 fill=none
+tasks/b4 Rect 907 510 248 24 fill=none
+tasks/s0 Rect 432.2 586 215.6 24 fill=none
+tasks/s1 Rect 612.9 622 215.5 24 fill=none
+tasks/s2 Rect 793.6 658 222.8 24 fill=none
+tasks/s3 Rect 936.1 694 218.9 24 fill=none
+grid/0 Path 88.5 96 88.5 302.7 88.5 509.3 88.5 716 fill=none stroke=grid strokeWidth=1
+grid/1 Path 217.5 96 217.5 302.7 217.5 509.3 217.5 716 fill=none stroke=grid strokeWidth=1
+grid/2 Path 350.5 96 350.5 302.7 350.5 509.3 350.5 716 fill=none stroke=grid strokeWidth=1
+grid/3 Path 484.5 96 484.5 302.7 484.5 509.3 484.5 716 fill=none stroke=grid strokeWidth=1
+grid/4 Path 613.5 96 613.5 302.7 613.5 509.3 613.5 716 fill=none stroke=grid strokeWidth=1
+grid/5 Path 746.5 96 746.5 302.7 746.5 509.3 746.5 716 fill=none stroke=grid strokeWidth=1
+grid/6 Path 875.5 96 875.5 302.7 875.5 509.3 875.5 716 fill=none stroke=grid strokeWidth=1
+grid/7 Path 1009.5 96 1009.5 302.7 1009.5 509.3 1009.5 716 fill=none stroke=grid strokeWidth=1
+grid/8 Path 1142.5 96 1142.5 302.7 1142.5 509.3 1142.5 716 fill=none stroke=grid strokeWidth=1
+title Text 32 53.1 start "Rust 1.98 to 1.102" widths=166.4 font=20/600 "Geist ED" fill=text
+sections/Nightly/halo Rect 30 116 46.4 16 r2 fill=canvas
+sections/Nightly/label Text 32 128.3 start "Nightly" widths=42.4 font=12/600 "Geist ED" fill=text2
+tasks/n0/bar Rect 45 148 180.7 20 r3 fill=border
+tasks/n0/halo Rect 233.7 148 28.9 20 r2 fill=canvas
+tasks/n0/label Text 235.7 163 start "1.98" widths=24.9 font=14/400 "Geist ED" fill=text
+tasks/n1/bar Rect 225.7 184 180.7 20 r3 fill=border
+tasks/n1/halo Rect 414.4 184 28.8 20 r2 fill=canvas
+tasks/n1/label Text 416.4 199 start "1.99" widths=24.8 font=14/400 "Geist ED" fill=text
+tasks/n2/bar Rect 406.4 220 180.7 20 r3 fill=border
+tasks/n2/halo Rect 595.1 220 36.1 20 r2 fill=canvas
+tasks/n2/label Text 597.1 235 start "1.100" widths=32.1 font=14/400 "Geist ED" fill=text
+tasks/n3/bar Rect 587.1 256 180.7 20 r3 fill=border
+tasks/n3/halo Rect 775.8 256 32.2 20 r2 fill=canvas
+tasks/n3/label Text 777.8 271 start "1.101" widths=28.2 font=14/400 "Geist ED" fill=text
+tasks/n4/bar Rect 767.8 292 180.7 20 r3 fill=accentTint stroke=accentLine strokeWidth=2
+tasks/n4/halo Rect 956.5 292 35.5 20 r2 fill=canvas
+tasks/n4/label Text 958.5 307 start "1.102" widths=31.5 font=14/400 "Geist ED" fill=text
+sections/Beta/halo Rect 30 336 31.5 16 r2 fill=canvas
+sections/Beta/label Text 32 348.3 start "Beta" widths=27.5 font=12/600 "Geist ED" fill=text2
+tasks/b0/bar Rect 225.7 368 206.5 20 r3 fill=border
+tasks/b0/halo Rect 440.2 368 28.9 20 r2 fill=canvas
+tasks/b0/label Text 442.2 383 start "1.98" widths=24.9 font=14/400 "Geist ED" fill=text
+tasks/b1/bar Rect 406.4 404 206.5 20 r3 fill=border
+tasks/b1/halo Rect 620.9 404 28.8 20 r2 fill=canvas
+tasks/b1/label Text 622.9 419 start "1.99" widths=24.8 font=14/400 "Geist ED" fill=text
+tasks/b2/bar Rect 587.1 440 206.5 20 r3 fill=border
+tasks/b2/halo Rect 801.6 440 36.1 20 r2 fill=canvas
+tasks/b2/label Text 803.6 455 start "1.100" widths=32.1 font=14/400 "Geist ED" fill=text
+tasks/b3/bar Rect 767.8 476 206.5 20 r3 fill=accentTint stroke=accentLine strokeWidth=2
+tasks/b3/halo Rect 982.3 476 32.2 20 r2 fill=canvas
+tasks/b3/label Text 984.3 491 start "1.101" widths=28.2 font=14/400 "Geist ED" fill=text
+tasks/b4/bar Rect 948.5 512 206.5 20 r3 fill=accent
+tasks/b4/halo Rect 905 512 35.5 20 r2 fill=canvas
+tasks/b4/label Text 907 527 start "1.102" widths=31.5 font=14/400 "Geist ED" fill=text
+sections/Stable/halo Rect 30 556 42.2 16 r2 fill=canvas
+sections/Stable/label Text 32 568.3 start "Stable" widths=38.2 font=12/600 "Geist ED" fill=text2
+tasks/s0/bar Rect 432.2 588 180.7 20 r3 fill=border
+tasks/s0/halo Rect 620.9 588 28.9 20 r2 fill=canvas
+tasks/s0/label Text 622.9 603 start "1.98" widths=24.9 font=14/400 "Geist ED" fill=text
+tasks/s1/bar Rect 612.9 624 180.7 20 r3 fill=border
+tasks/s1/halo Rect 801.6 624 28.8 20 r2 fill=canvas
+tasks/s1/label Text 803.6 639 start "1.99" widths=24.8 font=14/400 "Geist ED" fill=text
+tasks/s2/bar Rect 793.6 660 180.7 20 r3 fill=accentTint stroke=accentLine strokeWidth=2
+tasks/s2/halo Rect 982.3 660 36.1 20 r2 fill=canvas
+tasks/s2/label Text 984.3 675 start "1.100" widths=32.1 font=14/400 "Geist ED" fill=text
+tasks/s3/bar Rect 974.3 696 180.7 20 r3 fill=accent
+tasks/s3/halo Rect 934.1 696 32.2 20 r2 fill=canvas
+tasks/s3/label Text 936.1 711 start "1.101" widths=28.2 font=14/400 "Geist ED" fill=text
+axis/top/0 Text 88 88.3 middle "Jun" widths=21.4 font=12/500 "Geist ED" fill=text2
+axis/top/1 Text 217.1 88.3 middle "Jul" widths=17.7 font=12/500 "Geist ED" fill=text2
+axis/top/2 Text 350.5 88.3 middle "Aug" widths=22.6 font=12/500 "Geist ED" fill=text2
+axis/top/3 Text 483.8 88.3 middle "Sep" widths=22.1 font=12/500 "Geist ED" fill=text2
+axis/top/4 Text 612.9 88.3 middle "Oct" widths=20.7 font=12/500 "Geist ED" fill=text2
+axis/top/5 Text 746.3 88.3 middle "Nov" widths=22.7 font=12/500 "Geist ED" fill=text2
+axis/top/6 Text 875.3 88.3 middle "Dec" widths=22.1 font=12/500 "Geist ED" fill=text2
+axis/top/7 Text 1008.7 88.3 middle "Jan" widths=21.2 font=12/500 "Geist ED" fill=text2
+axis/top/8 Text 1142.1 88.3 middle "Feb" widths=21.3 font=12/500 "Geist ED" fill=text2

@@ -1,0 +1,107 @@
+/**
+ * Editing the reader's copy of a page (r10 §8, R-CHAR-29, R-CHAR-47): checked JSON Patch on the page document. The
+ * policy: add, remove and replace only, every path under `/blocks`, at most 20 operations; all or nothing, so the
+ * patched page must decode and every diagram on it must have passed the library's checks. The build checks each
+ * tour's edits (reading, salvaging and checking every diagram they add) and ships the diagram sources it checked;
+ * a page in the browser accepts a patched diagram only if it is one of those. Undo plays the inverse patch.
+ */
+import * as JsonPatch from "effect/JsonPatch"
+import * as Result from "effect/Result"
+import * as Schema from "effect/Schema"
+import * as Page from "../Page.ts"
+
+const Path = Schema.String.check(Schema.isPattern(/^\/blocks\/(-|\d+)(\/[A-Za-z0-9_-]+)*$/))
+export const Op = Schema.Union([
+  Schema.Struct({ op: Schema.Literal("add"), path: Path, value: Schema.Json }),
+  Schema.Struct({ op: Schema.Literal("remove"), path: Path }),
+  Schema.Struct({ op: Schema.Literal("replace"), path: Path, value: Schema.Json })
+])
+export const Edit = Schema.Struct({
+  /** What changed, in words, for the live region. */
+  words: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(200)),
+  ops: Schema.Array(Op).check(Schema.isMinLength(1), Schema.isMaxLength(20))
+})
+export type Edit = typeof Edit.Type
+
+/** A diagram source as one string: what the build checked, and what a patched page may hold. */
+export const sourceKey = (s: Page.Page["blocks"][number]): string | undefined =>
+  s._tag === "diagram" || s._tag === "example"
+    ? `${s.diagram.format}\n${s.diagram.type ?? ""}\n${s.diagram.text}`
+    : undefined
+
+const decodePage = Schema.decodeUnknownResult(Page.Page)
+const decodeEdit = Schema.decodeUnknownResult(Edit)
+
+/**
+ * Applies an edit to a page, all or nothing: the edit decodes under the policy, the patch applies, the page
+ * decodes, and every diagram on it is one `checked` holds. The page, or why not.
+ */
+export const apply = (
+  doc: Page.Page,
+  input: unknown,
+  checked: ReadonlySet<string>
+): Result.Result<Page.Page, string> => {
+  const edit = decodeEdit(input)
+  if (Result.isFailure(edit)) return Result.fail(`the edit breaks the policy: ${String(edit.failure)}`)
+  const patched = Result.try({
+    try: () => JsonPatch.apply(edit.success.ops as JsonPatch.JsonPatch, doc as unknown as Schema.Json),
+    catch: (e) => `the patch does not apply: ${e instanceof Error ? e.message : String(e)}`
+  })
+  if (Result.isFailure(patched)) return Result.fail(patched.failure)
+  const page = decodePage(patched.success)
+  if (Result.isFailure(page)) return Result.fail(`the page no longer decodes: ${String(page.failure)}`)
+  for (const b of page.success.blocks) {
+    const key = sourceKey(b)
+    if (key !== undefined && !checked.has(key)) return Result.fail(`block ${b.id}: a diagram the library did not check`)
+  }
+  return Result.succeed(page.success)
+}
+
+const valueAt = (doc: unknown, path: string): unknown =>
+  path.split("/").slice(1).reduce<unknown>((v, k) => {
+    if (Array.isArray(v)) return v[Number(k)]
+    return typeof v === "object" && v !== null ? (v as Record<string, unknown>)[k] : undefined
+  }, doc)
+
+/**
+ * The patch that takes the edited page back to `before`: each op's inverse, read from the page as it stood when the
+ * op ran, in reverse order. So undo is as small as the edit, and passes the same policy.
+ */
+export const inverse = (before: Page.Page, edit: Edit): Edit => {
+  let doc = before as unknown as Schema.Json
+  const back: Array<typeof Op.Type> = []
+  for (const op of edit.ops) {
+    const parent = op.path.slice(0, op.path.lastIndexOf("/"))
+    const list = valueAt(doc, parent)
+    const path = op.path.endsWith("/-") && Array.isArray(list) ? `${parent}/${list.length}` : op.path
+    const was = valueAt(doc, path) as Schema.Json | undefined
+    if (op.op === "add") {
+      back.unshift(
+        Array.isArray(list) || was === undefined ? { op: "remove", path } : { op: "replace", path, value: was }
+      )
+    } else if (op.op === "remove") back.unshift({ op: "add", path, value: was ?? null })
+    else back.unshift({ op: "replace", path, value: was ?? null })
+    doc = JsonPatch.apply([op] as JsonPatch.JsonPatch, doc)
+  }
+  return { words: "Undone.", ops: back }
+}
+
+/** The diagram blocks an edit added: what `show: "draw"` builds. */
+export const added = (before: Page.Page, after: Page.Page): ReadonlyArray<string> => {
+  const had = new Set(before.blocks.map((b) => b.id))
+  return after.blocks.filter((b) => !had.has(b.id) && (b._tag === "diagram" || b._tag === "example")).map((b) => b.id)
+}
+
+const same = (a: unknown, b: unknown): boolean => {
+  if (a === b) return true
+  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false
+  const [ka, kb] = [Object.keys(a), Object.keys(b)]
+  const [ra, rb] = [a as Record<string, unknown>, b as Record<string, unknown>]
+  return ka.length === kb.length && ka.every((k) => same(ra[k], rb[k]))
+}
+
+/** The blocks of `after` that are new or changed against `before`: the ones whose markup must be put in. */
+export const changed = (before: Page.Page, after: Page.Page): ReadonlyArray<string> => {
+  const was = new Map(before.blocks.map((b) => [b.id, b]))
+  return after.blocks.filter((b) => !same(was.get(b.id), b)).map((b) => b.id)
+}

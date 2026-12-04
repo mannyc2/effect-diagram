@@ -3,7 +3,9 @@
  * `checkout` or `switch`, `merge` and `cherry-pick` with their `id:`, `msg:`, `tag:`, `type:`, `order:` and
  * `parent:`, replayed as Mermaid does: a branch starts at the head of the branch checked out, and checks itself out.
  * Front matter `config.gitGraph` gives `mainBranchName`, `mainBranchOrder`, `showBranches`, `showCommitLabel` and
- * `parallelCommits`; labels are drawn level, so `rotateCommitLabel: true` comes back `lossy`.
+ * `parallelCommits`; labels are drawn level, so `rotateCommitLabel: true` comes back `lossy`. A checkout of a name
+ * no branch has reads as the main branch under `mainBranchName` (front matter, read after the lines) when anything
+ * is made on it; one with nothing made on it is `gitGraph/refused`, as Mermaid refuses a branch not made.
  *
  * The writer replays the model: each branch is made right after the commit it starts from.
  *
@@ -13,6 +15,7 @@ import type * as Grammar from "../../Grammar.ts"
 import * as G from "../../Grammar.ts"
 import * as K from "../../internal/order.ts"
 import * as Mermaid from "../../Mermaid.ts"
+import type * as Problem from "../../Problem.ts"
 import { GitGraph as Type } from "./index.ts"
 import type { Branch, Commit, GitGraph } from "./model.ts"
 import { plan } from "./plan.ts"
@@ -21,18 +24,20 @@ type Mut<T> = { -readonly [K in keyof T]: T[K] }
 type P = Grammar.Pattern<GitGraph>
 /**
  * The branch checked out, each branch's id by name, each commit's by Mermaid id (the latest), what has a head, and
- * the names that are the main branch: a checkout of a name no branch has is `mainBranchName`, read after the lines.
+ * the names that are the main branch: a checkout of a name no branch has is `mainBranchName`, read after the lines;
+ * `unmade` keeps each such name's first checkout.
  */
 type State = { current: string; branches: Map<string, string>; commits: Map<string, string> } & {
   headed: Set<string>
   main: Set<string>
+  unmade: Map<string, { readonly name: string; readonly span: Problem.Span }>
 }
 
 const st = (cx: Grammar.Context<GitGraph>): State => {
   const s = cx.state["gitGraph"]
   if (isState(s)) return s
   const [branches, main] = [new Map([["main", "main"]]), new Set(["main"])]
-  const fresh: State = { current: "main", branches, commits: new Map(), headed: new Set(), main }
+  const fresh: State = { current: "main", branches, commits: new Map(), headed: new Set(), main, unmade: new Map() }
   cx.state["gitGraph"] = fresh
   return fresh
 }
@@ -129,12 +134,24 @@ const step: P = {
     if (k !== "" || more.length > 0 || name === "") throw new Error(`${kw} takes one branch name`)
     s.current = s.branches.get(name) ?? slug(name)
     if (!s.branches.has(name)) s.main.add(s.current)
+    if (!s.branches.has(name) && !s.unmade.has(s.current)) s.unmade.set(s.current, { name, span: cx.span })
     return m
   }
 }
 
-/** A branch's `at` left out where it is the default: all `from` had when the branch's own first commit was made. */
-const finish = (m: GitGraph, cx: Grammar.Context<GitGraph>): GitGraph => ({
+/**
+ * A branch's `at` left out where it is the default: all `from` had when the branch's own first commit was made. A
+ * checkout of a name no branch has, with nothing made on it, is said: Mermaid refuses it.
+ */
+const finish = (m: GitGraph, cx: Grammar.Context<GitGraph>): GitGraph => {
+  const made = new Set([...m.commits.flatMap((c) => [c.branch, c.merge]), ...m.branches.map((b) => b.from)])
+  for (const [id, { name, span }] of st(cx).unmade) {
+    const message = `checkout ${name} names no branch made before it, and nothing is made on it: Mermaid refuses it`
+    if (!made.has(id)) cx.report({ ...K.problem("gitGraph/refused", "warning", "", message), span })
+  }
+  return finished(m, cx)
+}
+const finished = (m: GitGraph, cx: Grammar.Context<GitGraph>): GitGraph => ({
   ...m,
   branches: m.branches.map((b) => {
     const [s, own] = [st(cx), m.commits.findIndex((c) => c.branch === b.id)]

@@ -1,0 +1,325 @@
+mindmap 1361x2998
+accentLine #587dce #5b7ec8
+accentText #1c45ab #acc4f6
+accentTint #eff4fd #1a2438
+border #808790 #6e757e
+canvas #ffffff #111418
+edge #565e69 #989fa8
+surface #ffffff #191d23
+text #1a2028 #eceff2
+text2 #535c66 #b5bbc2
+title Text 16 37.1 start "WCAG 2.2" widths=97.9 font=20/600 "Geist ED" fill=text
+lines/n1 Path 753 1883.5 767 1883.5 781 1883.5 795 1883.5 fill=none stroke=edge strokeWidth=1.5
+lines/n1.1 Path 917 1883.5 1118.7 1883.5 743.3 1279 945 1279 fill=none stroke=edge strokeWidth=1.5
+lines/n1.1.1 Path 1110 1279 1122 1279 1126 1279 1138 1279 fill=none stroke=edge strokeWidth=1.5
+lines/n1.2 Path 917 1883.5 1014 1883.5 848 1594 945 1594 fill=none stroke=edge strokeWidth=1.5
+lines/n1.2.1 Path 1122 1594 1206.8 1594 1065.2 1341 1150 1341 fill=none stroke=edge strokeWidth=1.5
+lines/n1.2.2 Path 1122 1594 1186.3 1594 1085.7 1403 1150 1403 fill=none stroke=edge strokeWidth=1.5
+lines/n1.2.3 Path 1122 1594 1162.7 1594 1109.3 1475 1150 1475 fill=none stroke=edge strokeWidth=1.5
+lines/n1.2.4 Path 1122 1594 1143.2 1594 1128.8 1537 1150 1537 fill=none stroke=edge strokeWidth=1.5
+lines/n1.2.5 Path 1122 1594 1134 1594 1138 1589 1150 1589 fill=none stroke=edge strokeWidth=1.5
+lines/n1.2.6 Path 1122 1594 1143.2 1594 1128.8 1651 1150 1651 fill=none stroke=edge strokeWidth=1.5
+lines/n1.2.7 Path 1122 1594 1166 1594 1106 1723 1150 1723 fill=none stroke=edge strokeWidth=1.5
+lines/n1.2.8 Path 1122 1594 1189.6 1594 1082.4 1795 1150 1795 fill=none stroke=edge strokeWidth=1.5
+lines/n1.2.9 Path 1122 1594 1206.8 1594 1065.2 1847 1150 1847 fill=none stroke=edge strokeWidth=1.5
+lines/n1.3 Path 917 1883.5 964.8 1883.5 897.2 2024 945 2024 fill=none stroke=edge strokeWidth=1.5
+lines/n1.3.1 Path 1069 2024 1111.7 2024 1054.3 1899 1097 1899 fill=none stroke=edge strokeWidth=1.5
+lines/n1.3.2 Path 1069 2024 1098.2 2024 1067.8 1941 1097 1941 fill=none stroke=edge strokeWidth=1.5
+lines/n1.3.3 Path 1069 2024 1082.9 2024 1083.1 1993 1097 1993 fill=none stroke=edge strokeWidth=1.5
+lines/n1.3.4 Path 1069 2024 1081 2024 1085 2045 1097 2045 fill=none stroke=edge strokeWidth=1.5
+lines/n1.3.5 Path 1069 2024 1095.1 2024 1070.9 2097 1097 2097 fill=none stroke=edge strokeWidth=1.5
+lines/n1.3.6 Path 1069 2024 1111.7 2024 1054.3 2149 1097 2149 fill=none stroke=edge strokeWidth=1.5
+lines/n1.4 Path 917 1883.5 1118.7 1883.5 743.3 2488 945 2488 fill=none stroke=edge strokeWidth=1.5
+lines/n1.4.1 Path 1102 2488 1198.1 2488 1033.9 2201 1130 2201 fill=none stroke=edge strokeWidth=1.5
+lines/n1.4.2 Path 1102 2488 1184.2 2488 1047.8 2243 1130 2243 fill=none stroke=edge strokeWidth=1.5
+lines/n1.4.3 Path 1102 2488 1170.3 2488 1061.7 2285 1130 2285 fill=none stroke=edge strokeWidth=1.5
+lines/n1.4.4 Path 1102 2488 1156.5 2488 1075.5 2327 1130 2327 fill=none stroke=edge strokeWidth=1.5
+lines/n1.4.5 Path 1102 2488 1142.7 2488 1089.3 2369 1130 2369 fill=none stroke=edge strokeWidth=1.5
+lines/n1.4.6 Path 1102 2488 1126.2 2488 1105.8 2421 1130 2421 fill=none stroke=edge strokeWidth=1.5
+lines/n1.4.7 Path 1102 2488 1114 2488 1118 2483 1130 2483 fill=none stroke=edge strokeWidth=1.5
+lines/n1.4.8 Path 1102 2488 1120.2 2488 1111.8 2535 1130 2535 fill=none stroke=edge strokeWidth=1.5
+lines/n1.4.9 Path 1102 2488 1136.3 2488 1095.7 2587 1130 2587 fill=none stroke=edge strokeWidth=1.5
+lines/n1.4.10 Path 1102 2488 1153.2 2488 1078.8 2639 1130 2639 fill=none stroke=edge strokeWidth=1.5
+lines/n1.4.11 Path 1102 2488 1167 2488 1065 2681 1130 2681 fill=none stroke=edge strokeWidth=1.5
+lines/n1.4.12 Path 1102 2488 1180.9 2488 1051.1 2723 1130 2723 fill=none stroke=edge strokeWidth=1.5
+lines/n1.4.13 Path 1102 2488 1198.1 2488 1033.9 2775 1130 2775 fill=none stroke=edge strokeWidth=1.5
+lines/n2 Path 648 1883.5 306.7 1883.5 552 1205.3 552 864 fill=none stroke=edge strokeWidth=1.5
+lines/n2.1 Path 498 848 265.1 848 702.9 150 470 150 fill=none stroke=edge strokeWidth=1.5
+lines/n2.1.1 Path 277 150 249.4 150 276.6 72 249 72 fill=none stroke=edge strokeWidth=1.5
+lines/n2.1.2 Path 277 150 261.8 150 264.2 114 249 114 fill=none stroke=edge strokeWidth=1.5
+lines/n2.1.3 Path 277 150 265 150 261 166 249 166 fill=none stroke=edge strokeWidth=1.5
+lines/n2.1.4 Path 277 150 249.4 150 276.6 228 249 228 fill=none stroke=edge strokeWidth=1.5
+lines/n2.2 Path 498 848 346.7 848 621.3 395 470 395 fill=none stroke=edge strokeWidth=1.5
+lines/n2.2.1 Path 326 395 289.8 395 334.2 290 298 290 fill=none stroke=edge strokeWidth=1.5
+lines/n2.2.2 Path 326 395 303 395 321 332 298 332 fill=none stroke=edge strokeWidth=1.5
+lines/n2.2.3 Path 326 395 314 395 310 374 298 374 fill=none stroke=edge strokeWidth=1.5
+lines/n2.2.4 Path 326 395 314 395 310 416 298 416 fill=none stroke=edge strokeWidth=1.5
+lines/n2.2.5 Path 326 395 303 395 321 458 298 458 fill=none stroke=edge strokeWidth=1.5
+lines/n2.2.6 Path 326 395 289.8 395 334.2 500 298 500 fill=none stroke=edge strokeWidth=1.5
+lines/n2.3 Path 498 848 419.4 848 548.6 614 470 614 fill=none stroke=edge strokeWidth=1.5
+lines/n2.3.1 Path 300 614 280.3 614 291.7 562 272 562 fill=none stroke=edge strokeWidth=1.5
+lines/n2.3.2 Path 300 614 288 614 284 614 272 614 fill=none stroke=edge strokeWidth=1.5
+lines/n2.3.3 Path 300 614 280.3 614 291.7 666 272 666 fill=none stroke=edge strokeWidth=1.5
+lines/n2.4 Path 498 848 439.9 848 528.1 1020 470 1020 fill=none stroke=edge strokeWidth=1.5
+lines/n2.4.1 Path 345 1020 247.2 1020 414.8 728 317 728 fill=none stroke=edge strokeWidth=1.5
+lines/n2.4.2 Path 345 1020 261.1 1020 400.9 770 317 770 fill=none stroke=edge strokeWidth=1.5
+lines/n2.4.3 Path 345 1020 275 1020 387 812 317 812 fill=none stroke=edge strokeWidth=1.5
+lines/n2.4.4 Path 345 1020 292.2 1020 369.8 864 317 864 fill=none stroke=edge strokeWidth=1.5
+lines/n2.4.5 Path 345 1020 309.1 1020 352.9 916 317 916 fill=none stroke=edge strokeWidth=1.5
+lines/n2.4.6 Path 345 1020 322.3 1020 339.7 958 317 958 fill=none stroke=edge strokeWidth=1.5
+lines/n2.4.7 Path 345 1020 333 1020 329 1000 317 1000 fill=none stroke=edge strokeWidth=1.5
+lines/n2.4.8 Path 345 1020 333 1020 329 1042 317 1042 fill=none stroke=edge strokeWidth=1.5
+lines/n2.4.9 Path 345 1020 318.6 1020 343.4 1094 317 1094 fill=none stroke=edge strokeWidth=1.5
+lines/n2.4.10 Path 345 1020 302 1020 360 1146 317 1146 fill=none stroke=edge strokeWidth=1.5
+lines/n2.4.11 Path 345 1020 284.9 1020 377.1 1198 317 1198 fill=none stroke=edge strokeWidth=1.5
+lines/n2.4.12 Path 345 1020 264.5 1020 397.5 1260 317 1260 fill=none stroke=edge strokeWidth=1.5
+lines/n2.4.13 Path 345 1020 247.2 1020 414.8 1312 317 1312 fill=none stroke=edge strokeWidth=1.5
+lines/n2.5 Path 498 848 265.1 848 702.9 1546 470 1546 fill=none stroke=edge strokeWidth=1.5
+lines/n2.5.1 Path 305 1546 243.6 1546 338.4 1364 277 1364 fill=none stroke=edge strokeWidth=1.5
+lines/n2.5.2 Path 305 1546 257.4 1546 324.6 1406 277 1406 fill=none stroke=edge strokeWidth=1.5
+lines/n2.5.3 Path 305 1546 271 1546 311 1448 277 1448 fill=none stroke=edge strokeWidth=1.5
+lines/n2.5.4 Path 305 1546 284.1 1546 297.9 1490 277 1490 fill=none stroke=edge strokeWidth=1.5
+lines/n2.5.5 Path 305 1546 293 1546 289 1542 277 1542 fill=none stroke=edge strokeWidth=1.5
+lines/n2.5.6 Path 305 1546 283.5 1546 298.5 1604 277 1604 fill=none stroke=edge strokeWidth=1.5
+lines/n2.5.7 Path 305 1546 263.9 1546 318.1 1666 277 1666 fill=none stroke=edge strokeWidth=1.5
+lines/n2.5.8 Path 305 1546 243.6 1546 338.4 1728 277 1728 fill=none stroke=edge strokeWidth=1.5
+lines/n3 Path 648 1883.5 528.4 1883.5 530 2102.9 530 2222.5 fill=none stroke=edge strokeWidth=1.5
+lines/n3.1 Path 454 2238.5 339.1 2238.5 540.9 1895 426 1895 fill=none stroke=edge strokeWidth=1.5
+lines/n3.1.1 Path 308 1895 271.8 1895 316.2 1790 280 1790 fill=none stroke=edge strokeWidth=1.5
+lines/n3.1.2 Path 308 1895 285 1895 303 1832 280 1832 fill=none stroke=edge strokeWidth=1.5
+lines/n3.1.3 Path 308 1895 296 1895 292 1874 280 1874 fill=none stroke=edge strokeWidth=1.5
+lines/n3.1.4 Path 308 1895 296 1895 292 1916 280 1916 fill=none stroke=edge strokeWidth=1.5
+lines/n3.1.5 Path 308 1895 285 1895 303 1958 280 1958 fill=none stroke=edge strokeWidth=1.5
+lines/n3.1.6 Path 308 1895 271.8 1895 316.2 2000 280 2000 fill=none stroke=edge strokeWidth=1.5
+lines/n3.2 Path 454 2238.5 434.5 2238.5 445.5 2187 426 2187 fill=none stroke=edge strokeWidth=1.5
+lines/n3.2.1 Path 291 2187 245 2187 309 2052 263 2052 fill=none stroke=edge strokeWidth=1.5
+lines/n3.2.2 Path 291 2187 258.6 2187 295.4 2094 263 2094 fill=none stroke=edge strokeWidth=1.5
+lines/n3.2.3 Path 291 2187 274.5 2187 279.5 2146 263 2146 fill=none stroke=edge strokeWidth=1.5
+lines/n3.2.4 Path 291 2187 279 2187 275 2208 263 2208 fill=none stroke=edge strokeWidth=1.5
+lines/n3.2.5 Path 291 2187 261.8 2187 292.2 2270 263 2270 fill=none stroke=edge strokeWidth=1.5
+lines/n3.2.6 Path 291 2187 245 2187 309 2322 263 2322 fill=none stroke=edge strokeWidth=1.5
+lines/n3.3 Path 454 2238.5 339.1 2238.5 540.9 2582 426 2582 fill=none stroke=edge strokeWidth=1.5
+lines/n3.3.1 Path 257 2582 187 2582 299 2374 229 2374 fill=none stroke=edge strokeWidth=1.5
+lines/n3.3.2 Path 257 2582 200.9 2582 285.1 2416 229 2416 fill=none stroke=edge strokeWidth=1.5
+lines/n3.3.3 Path 257 2582 214.6 2582 271.4 2458 229 2458 fill=none stroke=edge strokeWidth=1.5
+lines/n3.3.4 Path 257 2582 231.2 2582 254.8 2510 229 2510 fill=none stroke=edge strokeWidth=1.5
+lines/n3.3.5 Path 257 2582 245 2582 241 2562 229 2562 fill=none stroke=edge strokeWidth=1.5
+lines/n3.3.6 Path 257 2582 242.8 2582 243.2 2614 229 2614 fill=none stroke=edge strokeWidth=1.5
+lines/n3.3.7 Path 257 2582 227.5 2582 258.5 2666 229 2666 fill=none stroke=edge strokeWidth=1.5
+lines/n3.3.8 Path 257 2582 210.7 2582 275.3 2718 229 2718 fill=none stroke=edge strokeWidth=1.5
+lines/n3.3.9 Path 257 2582 187 2582 299 2790 229 2790 fill=none stroke=edge strokeWidth=1.5
+lines/n4 Path 648 1883.5 306.9 1883.5 558.5 2561.9 558.5 2903 fill=none stroke=edge strokeWidth=1.5
+lines/n4.1 Path 511 2919 499 2919 495 2919 483 2919 fill=none stroke=edge strokeWidth=1.5
+lines/n4.1.1 Path 351 2919 332.8 2919 341.2 2872 323 2872 fill=none stroke=edge strokeWidth=1.5
+lines/n4.1.2 Path 351 2919 339 2919 335 2924 323 2924 fill=none stroke=edge strokeWidth=1.5
+lines/n4.1.3 Path 351 2919 332.8 2919 341.2 2966 323 2966 fill=none stroke=edge strokeWidth=1.5
+nodes/wcag Ellipse 700.5 1883.5 52.5 52.5 fill=accentTint stroke=accentLine strokeWidth=1
+nodes/n1 Rect 795 1867.5 122 32 r16 fill=surface stroke=border strokeWidth=1
+nodes/n1.1 Rect 945 1263 165 32 r16 fill=surface stroke=border strokeWidth=1
+nodes/n1.1.1 Rect 1138 1263 177 32 fill=canvas
+nodes/n1.2 Rect 945 1578 177 32 r16 fill=surface stroke=border strokeWidth=1
+nodes/n1.2.1 Rect 1150 1315 193 52 fill=canvas
+nodes/n1.2.2 Rect 1150 1377 125 52 fill=canvas
+nodes/n1.2.3 Rect 1150 1439 168 72 fill=canvas
+nodes/n1.2.4 Rect 1150 1521 174 32 fill=canvas
+nodes/n1.2.5 Rect 1150 1563 168 52 fill=canvas
+nodes/n1.2.6 Rect 1150 1625 149 52 fill=canvas
+nodes/n1.2.7 Rect 1150 1687 143 72 fill=canvas
+nodes/n1.2.8 Rect 1150 1769 167 52 fill=canvas
+nodes/n1.2.9 Rect 1150 1831 195 32 fill=canvas
+nodes/n1.3 Rect 945 2008 124 32 r16 fill=surface stroke=border strokeWidth=1
+nodes/n1.3.1 Rect 1097 1883 209 32 fill=canvas
+nodes/n1.3.2 Rect 1097 1925 209 32 fill=canvas
+nodes/n1.3.3 Rect 1097 1967 136 52 fill=canvas
+nodes/n1.3.4 Rect 1097 2029 151 32 fill=canvas
+nodes/n1.3.5 Rect 1097 2071 137 52 fill=canvas
+nodes/n1.3.6 Rect 1097 2133 194 32 fill=canvas
+nodes/n1.4 Rect 945 2472 157 32 r16 fill=surface stroke=border strokeWidth=1
+nodes/n1.4.1 Rect 1130 2185 145 32 fill=canvas
+nodes/n1.4.2 Rect 1130 2227 157 32 fill=canvas
+nodes/n1.4.3 Rect 1130 2269 206 32 fill=canvas
+nodes/n1.4.4 Rect 1130 2311 153 32 fill=canvas
+nodes/n1.4.5 Rect 1130 2353 174 32 fill=canvas
+nodes/n1.4.6 Rect 1130 2395 127 52 fill=canvas
+nodes/n1.4.7 Rect 1130 2457 175 52 fill=canvas
+nodes/n1.4.8 Rect 1130 2519 213 32 fill=canvas
+nodes/n1.4.9 Rect 1130 2561 150 52 fill=canvas
+nodes/n1.4.10 Rect 1130 2623 129 32 fill=canvas
+nodes/n1.4.11 Rect 1130 2665 200 32 fill=canvas
+nodes/n1.4.12 Rect 1130 2707 168 32 fill=canvas
+nodes/n1.4.13 Rect 1130 2749 144 52 fill=canvas
+nodes/n2 Rect 498 832 108 32 r16 fill=surface stroke=border strokeWidth=1
+nodes/n2.1 Rect 277 134 193 32 r16 fill=surface stroke=border strokeWidth=1
+nodes/n2.1.1 Rect 122 56 127 32 fill=canvas
+nodes/n2.1.2 Rect 64 98 185 32 fill=canvas
+nodes/n2.1.3 Rect 109 140 140 52 fill=canvas
+nodes/n2.1.4 Rect 121 202 128 52 fill=canvas
+nodes/n2.2 Rect 326 379 144 32 r16 fill=surface stroke=border strokeWidth=1
+nodes/n2.2.1 Rect 113 274 185 32 fill=canvas
+nodes/n2.2.2 Rect 114 316 184 32 fill=canvas
+nodes/n2.2.3 Rect 143 358 155 32 fill=canvas
+nodes/n2.2.4 Rect 123 400 175 32 fill=canvas
+nodes/n2.2.5 Rect 90 442 208 32 fill=canvas
+nodes/n2.2.6 Rect 148 484 150 32 fill=canvas
+nodes/n2.3 Rect 300 588 170 52 r26 fill=surface stroke=border strokeWidth=1
+nodes/n2.3.1 Rect 112 536 160 52 fill=canvas
+nodes/n2.3.2 Rect 91 598 181 32 fill=canvas
+nodes/n2.3.3 Rect 116 640 156 52 fill=canvas
+nodes/n2.4 Rect 345 1004 125 32 r16 fill=surface stroke=border strokeWidth=1
+nodes/n2.4.1 Rect 153 712 164 32 fill=canvas
+nodes/n2.4.2 Rect 173 754 144 32 fill=canvas
+nodes/n2.4.3 Rect 166 796 151 32 fill=canvas
+nodes/n2.4.4 Rect 176 838 141 52 fill=canvas
+nodes/n2.4.5 Rect 144 900 173 32 fill=canvas
+nodes/n2.4.6 Rect 102 942 215 32 fill=canvas
+nodes/n2.4.7 Rect 152 984 165 32 fill=canvas
+nodes/n2.4.8 Rect 171 1026 146 32 fill=canvas
+nodes/n2.4.9 Rect 176 1068 141 52 fill=canvas
+nodes/n2.4.10 Rect 107 1130 210 32 fill=canvas
+nodes/n2.4.11 Rect 137 1172 180 52 fill=canvas
+nodes/n2.4.12 Rect 123 1234 194 52 fill=canvas
+nodes/n2.4.13 Rect 101 1296 216 32 fill=canvas
+nodes/n2.5 Rect 305 1530 165 32 r16 fill=surface stroke=border strokeWidth=1
+nodes/n2.5.1 Rect 99 1348 178 32 fill=canvas
+nodes/n2.5.2 Rect 73 1390 204 32 fill=canvas
+nodes/n2.5.3 Rect 113 1432 164 32 fill=canvas
+nodes/n2.5.4 Rect 93 1474 184 32 fill=canvas
+nodes/n2.5.5 Rect 148 1516 129 52 fill=canvas
+nodes/n2.5.6 Rect 111 1578 166 52 fill=canvas
+nodes/n2.5.7 Rect 155 1640 122 52 fill=canvas
+nodes/n2.5.8 Rect 148 1702 129 52 fill=canvas
+nodes/n3 Rect 454 2222.5 152 32 r16 fill=surface stroke=border strokeWidth=1
+nodes/n3.1 Rect 308 1879 118 32 r16 fill=surface stroke=border strokeWidth=1
+nodes/n3.1.1 Rect 98 1774 182 32 fill=canvas
+nodes/n3.1.2 Rect 83 1816 197 32 fill=canvas
+nodes/n3.1.3 Rect 95 1858 185 32 fill=canvas
+nodes/n3.1.4 Rect 103 1900 177 32 fill=canvas
+nodes/n3.1.5 Rect 102 1942 178 32 fill=canvas
+nodes/n3.1.6 Rect 103 1984 177 32 fill=canvas
+nodes/n3.2 Rect 291 2171 135 32 r16 fill=surface stroke=border strokeWidth=1
+nodes/n3.2.1 Rect 134 2036 129 32 fill=canvas
+nodes/n3.2.2 Rect 136 2078 127 32 fill=canvas
+nodes/n3.2.3 Rect 137 2120 126 52 fill=canvas
+nodes/n3.2.4 Rect 131 2182 132 52 fill=canvas
+nodes/n3.2.5 Rect 138 2244 125 52 fill=canvas
+nodes/n3.2.6 Rect 88 2306 175 32 fill=canvas
+nodes/n3.3 Rect 257 2566 169 32 r16 fill=surface stroke=border strokeWidth=1
+nodes/n3.3.1 Rect 39 2358 190 32 fill=canvas
+nodes/n3.3.2 Rect 16 2400 213 32 fill=canvas
+nodes/n3.3.3 Rect 39 2442 190 32 fill=canvas
+nodes/n3.3.4 Rect 39 2484 190 52 fill=canvas
+nodes/n3.3.5 Rect 109 2546 120 32 fill=canvas
+nodes/n3.3.6 Rect 75 2588 154 52 fill=canvas
+nodes/n3.3.7 Rect 49 2650 180 32 fill=canvas
+nodes/n3.3.8 Rect 16 2692 213 52 fill=canvas
+nodes/n3.3.9 Rect 102 2754 127 72 fill=canvas
+nodes/n4 Rect 511 2903 95 32 r16 fill=surface stroke=border strokeWidth=1
+nodes/n4.1 Rect 351 2903 132 32 r16 fill=surface stroke=border strokeWidth=1
+nodes/n4.1.1 Rect 158 2846 165 52 fill=canvas
+nodes/n4.1.2 Rect 138 2908 185 32 fill=canvas
+nodes/n4.1.3 Rect 133 2950 190 32 fill=canvas
+nodes/wcag#label Text 700.5 1889.2 middle "WCAG 2.2" widths=78.3 font=16/600 "Geist ED" fill=text
+nodes/n1#label Text 856 1888.5 middle "1 Perceivable" widths=85.2 font=14/400 "Geist ED" fill=text
+nodes/n1.1#label Text 1027.5 1284 middle "1.1 Text Alternatives" widths=129 font=14/400 "Geist ED" fill=text
+nodes/n1.1.1#label Text 1226.5 1284 middle "1.1.1 Non-text Content, A" widths=156.8 font=14/400 "Geist ED" fill=text
+nodes/n1.2#label Text 1033.5 1599 middle "1.2 Time-based Media" widths=140.1 font=14/400 "Geist ED" fill=text
+nodes/n1.2.1#label Text 1246.5 1336 middle "1.2.1 Audio-only and Video-\nonly (Prerecorded), A" widths=173 135.2 font=14/400 leading=20 "Geist ED" fill=text
+nodes/n1.2.2#label Text 1212.5 1398 middle "1.2.2 Captions\n(Prerecorded), A" widths=90.1 104.2 font=14/400 leading=20 "Geist ED" fill=text
+nodes/n1.2.3#label Text 1234 1460 middle "1.2.3 Audio Description\nor Media Alternative\n(Prerecorded), A" widths=147 131.8 104.2 font=14/400 leading=20 "Geist ED" fill=text
+nodes/n1.2.4#label Text 1237 1542 middle "1.2.4 Captions (Live), AA" widths=153.1 font=14/400 "Geist ED" fill=accentText
+nodes/n1.2.5#label Text 1234 1584 middle "1.2.5 Audio Description\n(Prerecorded), AA" widths=147.2 113.6 font=14/400 leading=20 "Geist ED" fill=accentText
+nodes/n1.2.6#label Text 1224.5 1646 middle "1.2.6 Sign Language\n(Prerecorded), AAA" widths=128 122.9 font=14/400 leading=20 "Geist ED" fill=text2
+nodes/n1.2.7#label Text 1221.5 1708 middle "1.2.7 Extended\nAudio Description\n(Prerecorded), AAA" widths=93.1 115.3 122.9 font=14/400 leading=20 "Geist ED" fill=text2
+nodes/n1.2.8#label Text 1233.5 1790 middle "1.2.8 Media Alternative\n(Prerecorded), AAA" widths=146.6 122.9 font=14/400 leading=20 "Geist ED" fill=text2
+nodes/n1.2.9#label Text 1247.5 1852 middle "1.2.9 Audio-only (Live), AAA" widths=174.4 font=14/400 "Geist ED" fill=text2
+nodes/n1.3#label Text 1007 2029 middle "1.3 Adaptable" widths=87.1 font=14/400 "Geist ED" fill=text
+nodes/n1.3.1#label Text 1201.5 1904 middle "1.3.1 Info and Relationships, A" widths=189 font=14/400 "Geist ED" fill=text
+nodes/n1.3.2#label Text 1201.5 1946 middle "1.3.2 Meaningful Sequence, A" widths=188.8 font=14/400 "Geist ED" fill=text
+nodes/n1.3.3#label Text 1165 1988 middle "1.3.3 Sensory\nCharacteristics, A" widths=84.7 115.2 font=14/400 leading=20 "Geist ED" fill=text
+nodes/n1.3.4#label Text 1172.5 2050 middle "1.3.4 Orientation, AA" widths=130 font=14/400 "Geist ED" fill=accentText
+nodes/n1.3.5#label Text 1165.5 2092 middle "1.3.5 Identify\nInput Purpose, AA" widths=81.9 116.2 font=14/400 leading=20 "Geist ED" fill=accentText
+nodes/n1.3.6#label Text 1194 2154 middle "1.3.6 Identify Purpose, AAA" widths=173.3 font=14/400 "Geist ED" fill=text2
+nodes/n1.4#label Text 1023.5 2493 middle "1.4 Distinguishable" widths=120.6 font=14/400 "Geist ED" fill=text
+nodes/n1.4.1#label Text 1202.5 2206 middle "1.4.1 Use of Color, A" widths=124.4 font=14/400 "Geist ED" fill=text
+nodes/n1.4.2#label Text 1208.5 2248 middle "1.4.2 Audio Control, A" widths=136.7 font=14/400 "Geist ED" fill=text
+nodes/n1.4.3#label Text 1233 2290 middle "1.4.3 Contrast (Minimum), AA" widths=185 font=14/400 "Geist ED" fill=accentText
+nodes/n1.4.4#label Text 1206.5 2332 middle "1.4.4 Resize Text, AA" widths=132.8 font=14/400 "Geist ED" fill=accentText
+nodes/n1.4.5#label Text 1217 2374 middle "1.4.5 Images of Text, AA" widths=153.9 font=14/400 "Geist ED" fill=accentText
+nodes/n1.4.6#label Text 1193.5 2416 middle "1.4.6 Contrast\n(Enhanced), AAA" widths=88.7 106.4 font=14/400 leading=20 "Geist ED" fill=text2
+nodes/n1.4.7#label Text 1217.5 2478 middle "1.4.7 Low or No\nBackground Audio, AAA" widths=96.8 154.3 font=14/400 leading=20 "Geist ED" fill=text2
+nodes/n1.4.8#label Text 1236.5 2540 middle "1.4.8 Visual Presentation, AAA" widths=192.8 font=14/400 "Geist ED" fill=text2
+nodes/n1.4.9#label Text 1205 2582 middle "1.4.9 Images of Text\n(No Exception), AAA" widths=128.5 129.5 font=14/400 leading=20 "Geist ED" fill=text2
+nodes/n1.4.10#label Text 1194.5 2644 middle "1.4.10 Reflow, AA" widths=108.8 font=14/400 "Geist ED" fill=accentText
+nodes/n1.4.11#label Text 1230 2686 middle "1.4.11 Non-text Contrast, AA" widths=179.1 font=14/400 "Geist ED" fill=accentText
+nodes/n1.4.12#label Text 1214 2728 middle "1.4.12 Text Spacing, AA" widths=147.4 font=14/400 "Geist ED" fill=accentText
+nodes/n1.4.13#label Text 1202 2770 middle "1.4.13 Content on\nHover or Focus, AA" widths=109.7 123.3 font=14/400 leading=20 "Geist ED" fill=accentText
+nodes/n2#label Text 552 853 middle "2 Operable" widths=71.6 font=14/400 "Geist ED" fill=text
+nodes/n2.1#label Text 373.5 155 middle "2.1 Keyboard Accessible" widths=156.3 font=14/400 "Geist ED" fill=text
+nodes/n2.1.1#label Text 185.5 77 middle "2.1.1 Keyboard, A" widths=106.2 font=14/400 "Geist ED" fill=text
+nodes/n2.1.2#label Text 156.5 119 middle "2.1.2 No Keyboard Trap, A" widths=164 font=14/400 "Geist ED" fill=text
+nodes/n2.1.3#label Text 179 161 middle "2.1.3 Keyboard (No\nException), AAA" widths=119.5 103.7 font=14/400 leading=20 "Geist ED" fill=text2
+nodes/n2.1.4#label Text 185 223 middle "2.1.4 Character\nKey Shortcuts, A" widths=96.8 107.9 font=14/400 leading=20 "Geist ED" fill=text
+nodes/n2.2#label Text 398 400 middle "2.2 Enough Time" widths=107.5 font=14/400 "Geist ED" fill=text
+nodes/n2.2.1#label Text 205.5 295 middle "2.2.1 Timing Adjustable, A" widths=164.1 font=14/400 "Geist ED" fill=text
+nodes/n2.2.2#label Text 206 337 middle "2.2.2 Pause, Stop, Hide, A" widths=163.8 font=14/400 "Geist ED" fill=text
+nodes/n2.2.3#label Text 220.5 379 middle "2.2.3 No Timing, AAA" widths=134.6 font=14/400 "Geist ED" fill=text2
+nodes/n2.2.4#label Text 210.5 421 middle "2.2.4 Interruptions, AAA" widths=154 font=14/400 "Geist ED" fill=text2
+nodes/n2.2.5#label Text 194 463 middle "2.2.5 Re-authenticating, AAA" widths=187.7 font=14/400 "Geist ED" fill=text2
+nodes/n2.2.6#label Text 223 505 middle "2.2.6 Timeouts, AAA" widths=129.2 font=14/400 "Geist ED" fill=text2
+nodes/n2.3#label Text 385 609 middle "2.3 Seizures and\nPhysical Reactions" widths=107.5 123 font=14/400 leading=20 "Geist ED" fill=text
+nodes/n2.3.1#label Text 192 557 middle "2.3.1 Three Flashes or\nBelow Threshold, A" widths=139.2 124.3 font=14/400 leading=20 "Geist ED" fill=text
+nodes/n2.3.2#label Text 181.5 619 middle "2.3.2 Three Flashes, AAA" widths=160 font=14/400 "Geist ED" fill=text2
+nodes/n2.3.3#label Text 194 661 middle "2.3.3 Animation from\nInteractions, AAA" widths=135.5 112.6 font=14/400 leading=20 "Geist ED" fill=text2
+nodes/n2.4#label Text 407.5 1025 middle "2.4 Navigable" widths=88.6 font=14/400 "Geist ED" fill=text
+nodes/n2.4.1#label Text 235 733 middle "2.4.1 Bypass Blocks, A" widths=143.1 font=14/400 "Geist ED" fill=text
+nodes/n2.4.2#label Text 245 775 middle "2.4.2 Page Titled, A" widths=123.8 font=14/400 "Geist ED" fill=text
+nodes/n2.4.3#label Text 241.5 817 middle "2.4.3 Focus Order, A" widths=130.6 font=14/400 "Geist ED" fill=text
+nodes/n2.4.4#label Text 246.5 859 middle "2.4.4 Link Purpose\n(In Context), A" widths=120.4 91.8 font=14/400 leading=20 "Geist ED" fill=text
+nodes/n2.4.5#label Text 230.5 921 middle "2.4.5 Multiple Ways, AA" widths=152.3 font=14/400 "Geist ED" fill=accentText
+nodes/n2.4.6#label Text 209.5 963 middle "2.4.6 Headings and Labels, AA" widths=195 font=14/400 "Geist ED" fill=accentText
+nodes/n2.4.7#label Text 234.5 1005 middle "2.4.7 Focus Visible, AA" widths=144.9 font=14/400 "Geist ED" fill=accentText
+nodes/n2.4.8#label Text 244 1047 middle "2.4.8 Location, AAA" widths=125.8 font=14/400 "Geist ED" fill=text2
+nodes/n2.4.9#label Text 246.5 1089 middle "2.4.9 Link Purpose\n(Link Only), AAA" widths=120.1 103.2 font=14/400 leading=20 "Geist ED" fill=text2
+nodes/n2.4.10#label Text 212 1151 middle "2.4.10 Section Headings, AAA" widths=189.5 font=14/400 "Geist ED" fill=text2
+nodes/n2.4.11#label Text 227 1193 middle "2.4.11 Focus Not\nObscured (Minimum), AA" widths=103.8 159.2 font=14/400 leading=20 "Geist ED" fill=accentText
+nodes/n2.4.12#label Text 220 1255 middle "2.4.12 Focus Not\nObscured (Enhanced), AAA" widths=107.1 173.1 font=14/400 leading=20 "Geist ED" fill=text2
+nodes/n2.4.13#label Text 209 1317 middle "2.4.13 Focus Appearance, AAA" widths=195.7 font=14/400 "Geist ED" fill=text2
+nodes/n2.5#label Text 387.5 1551 middle "2.5 Input Modalities" widths=128.6 font=14/400 "Geist ED" fill=text
+nodes/n2.5.1#label Text 188 1369 middle "2.5.1 Pointer Gestures, A" widths=157.3 font=14/400 "Geist ED" fill=text
+nodes/n2.5.2#label Text 175 1411 middle "2.5.2 Pointer Cancellation, A" widths=183.1 font=14/400 "Geist ED" fill=text
+nodes/n2.5.3#label Text 195 1453 middle "2.5.3 Label in Name, A" widths=143.4 font=14/400 "Geist ED" fill=text
+nodes/n2.5.4#label Text 185 1495 middle "2.5.4 Motion Actuation, A" widths=163 font=14/400 "Geist ED" fill=text
+nodes/n2.5.5#label Text 212.5 1537 middle "2.5.5 Target Size\n(Enhanced), AAA" widths=109 106.4 font=14/400 leading=20 "Geist ED" fill=text2
+nodes/n2.5.6#label Text 194 1599 middle "2.5.6 Concurrent Input\nMechanisms, AAA" widths=145.9 116.4 font=14/400 leading=20 "Geist ED" fill=text2
+nodes/n2.5.7#label Text 216 1661 middle "2.5.7 Dragging\nMovements, AA" widths=93.1 101.7 font=14/400 leading=20 "Geist ED" fill=accentText
+nodes/n2.5.8#label Text 212.5 1723 middle "2.5.8 Target Size\n(Minimum), AA" widths=108.7 92.5 font=14/400 leading=20 "Geist ED" fill=accentText
+nodes/n3#label Text 530 2243.5 middle "3 Understandable" widths=115.9 font=14/400 "Geist ED" fill=text
+nodes/n3.1#label Text 367 1900 middle "3.1 Readable" widths=81.2 font=14/400 "Geist ED" fill=text
+nodes/n3.1.1#label Text 189 1795 middle "3.1.1 Language of Page, A" widths=161.9 font=14/400 "Geist ED" fill=text
+nodes/n3.1.2#label Text 181.5 1837 middle "3.1.2 Language of Parts, AA" widths=176.4 font=14/400 "Geist ED" fill=accentText
+nodes/n3.1.3#label Text 187.5 1879 middle "3.1.3 Unusual Words, AAA" widths=164.3 font=14/400 "Geist ED" fill=text2
+nodes/n3.1.4#label Text 191.5 1921 middle "3.1.4 Abbreviations, AAA" widths=156.2 font=14/400 "Geist ED" fill=text2
+nodes/n3.1.5#label Text 191 1963 middle "3.1.5 Reading Level, AAA" widths=158 font=14/400 "Geist ED" fill=text2
+nodes/n3.1.6#label Text 191.5 2005 middle "3.1.6 Pronunciation, AAA" widths=156.3 font=14/400 "Geist ED" fill=text2
+nodes/n3.2#label Text 358.5 2192 middle "3.2 Predictable" widths=98.3 font=14/400 "Geist ED" fill=text
+nodes/n3.2.1#label Text 198.5 2057 middle "3.2.1 On Focus, A" widths=108.7 font=14/400 "Geist ED" fill=text
+nodes/n3.2.2#label Text 199.5 2099 middle "3.2.2 On Input, A" widths=106.5 font=14/400 "Geist ED" fill=text
+nodes/n3.2.3#label Text 200 2141 middle "3.2.3 Consistent\nNavigation, AA" widths=105.9 95.1 font=14/400 leading=20 "Geist ED" fill=accentText
+nodes/n3.2.4#label Text 197 2203 middle "3.2.4 Consistent\nIdentification, AA" widths=105.9 111.4 font=14/400 leading=20 "Geist ED" fill=accentText
+nodes/n3.2.5#label Text 200.5 2265 middle "3.2.5 Change on\nRequest, AAA" widths=104.8 88.6 font=14/400 leading=20 "Geist ED" fill=text2
+nodes/n3.2.6#label Text 175.5 2327 middle "3.2.6 Consistent Help, A" widths=154.7 font=14/400 "Geist ED" fill=text
+nodes/n3.3#label Text 341.5 2587 middle "3.3 Input Assistance" widths=132.2 font=14/400 "Geist ED" fill=text
+nodes/n3.3.1#label Text 134 2379 middle "3.3.1 Error Identification, A" widths=169.6 font=14/400 "Geist ED" fill=text
+nodes/n3.3.2#label Text 122.5 2421 middle "3.3.2 Labels or Instructions, A" widths=192 font=14/400 "Geist ED" fill=text
+nodes/n3.3.3#label Text 134 2463 middle "3.3.3 Error Suggestion, AA" widths=169.6 font=14/400 "Geist ED" fill=accentText
+nodes/n3.3.4#label Text 134 2505 middle "3.3.4 Error Prevention\n(Legal, Financial, Data), AA" widths=141.6 169.9 font=14/400 leading=20 "Geist ED" fill=accentText
+nodes/n3.3.5#label Text 169 2567 middle "3.3.5 Help, AAA" widths=99.3 font=14/400 "Geist ED" fill=text2
+nodes/n3.3.6#label Text 152 2609 middle "3.3.6 Error\nPrevention (All), AAA" widths=67 133.2 font=14/400 leading=20 "Geist ED" fill=text2
+nodes/n3.3.7#label Text 139 2671 middle "3.3.7 Redundant Entry, A" widths=159.1 font=14/400 "Geist ED" fill=text
+nodes/n3.3.8#label Text 122.5 2713 middle "3.3.8 Accessible\nAuthentication (Minimum), AA" widths=105.1 192.4 font=14/400 leading=20 "Geist ED" fill=accentText
+nodes/n3.3.9#label Text 165.5 2775 middle "3.3.9 Accessible\nAuthentication\n(Enhanced), AAA" widths=105 96.3 106.4 font=14/400 leading=20 "Geist ED" fill=text2
+nodes/n4#label Text 558.5 2924 middle "4 Robust" widths=58.7 font=14/400 "Geist ED" fill=text
+nodes/n4.1#label Text 417 2924 middle "4.1 Compatible" widths=95.3 font=14/400 "Geist ED" fill=text
+nodes/n4.1.1#label Text 240.5 2867 middle "4.1.1 Parsing (Obsolete\nand removed)" widths=144 88.7 font=14/400 leading=20 "Geist ED" fill=text
+nodes/n4.1.2#label Text 230.5 2929 middle "4.1.2 Name, Role, Value, A" widths=164 font=14/400 "Geist ED" fill=text
+nodes/n4.1.3#label Text 228 2971 middle "4.1.3 Status Messages, AA" widths=169.1 font=14/400 "Geist ED" fill=accentText

@@ -52,4 +52,5 @@ nodes/Look Rect 576 327 74 43 r4 fill=tint-1j9zzmq
 nodes/Look#label Text 613 345.5 middle "Look" widths=32.4 font=14/400 "Geist ED" fill=text
 nodes/Look#value Text 613 362.8 middle "16.4" widths=22.2 font=12/500 "Geist ED" fill=text2
 nodes/Text Rect 576 374 74 36 r4 fill=tint-1j9zzmq
-nodes/Text#label Text 613 397 middle "Text" widths=29.3 font=14/400 "Geist ED" fill=text
+nodes/Text#label Text 613 388.3 middle "Text" widths=25.9 font=12/500 "Geist ED" fill=text
+nodes/Text#value Text 613 404.3 middle "14.2" widths=22.5 font=12/500 "Geist ED" fill=text2

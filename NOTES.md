@@ -3421,3 +3421,48 @@ Choices where the declarations are silent, by the brief's item.
   runs, so a misspelt token at any depth (`light.acent`) fails as a field of the wrong type does, in one line naming
   the file (`--look` when the JSON is inline) and the Schema's message. Any JSON flag given as a file is named by its
   file when it can't be read or parsed (the flag's name before).
+
+## Step 13: examples (ex-features-2)
+
+Lane ex-features-2 built the second pass of catalog §B's feature rows: 24 examples (perf and cli rows first, then
+catalog order). Choices the guide and the catalog leave open:
+
+- **A board of a page's own** (`island` with `drag`): apps/docs/src/islands/Board.ts takes an optional `drag`
+  (`Drag.Override`) and an `Own` (props in, props and drag out), and build.ts's `boardIslands` (Guess) renders and
+  hydrates the board through the island's module in the board's place, its entry `board-<island>` in the boards
+  group. drag-quadrant-guess is the one: the quadrant offers no drag for a point, so the page writes a `Drag.vary`
+  over the point's x and y and `Drag.onDrop` turns the drop into the reveal. Example.ts and README.md say so.
+- **The `drag` feature makes the page a live board** in the drawing's place (about 166 KB), so an example that
+  measures drags without being one (perf-drag-step, an xychart of bench/measure.ts's figures) does not list it.
+- **Byte rows: this lane's alone.** `bun run bytes --docs-rows` writes first rows for this lane's 24 new pages and
+  lowers other lanes' rows by a few hundred bytes (architecture-effect-platform, c4-library-context, c4-kubernetes,
+  effect-layers-fonts, ishikawa-gitlab-2017, effect-stream-earthquakes, /t/c4); those are put back by their text, and
+  bench/budgets.json is edited as text throughout (its mixed indentation does not survive `JSON.stringify`). The
+  gallery's row rises through FRICTION.md: the head cap trims only the deferred state.
+- **The search after the head cap:** search.ts's `hay` reads title, types, features, story and cite, never `head`,
+  so capping the head at 300 characters leaves every query's results as they were (search.test.ts unchanged).
+- **The docs app imports no AI module**, so format-markdown-readme reads `Agent.skill(types).files` (the skill's
+  pages as plain strings) instead of effect/ai/Skill's `toFiles`.
+- **Code that writes files** (effect-render-repo's PNGs) writes, in its check, into a folder of the test's own from
+  `mkdtempSync` and removes that exact path in `finally`.
+- **Stories that follow the library rather than the catalog's words:** check-overlapping-words ("found, located,
+  fixed by wrapping"): the sequence never draws colliding words at 390 px; its narrow form wraps the ClientHello and
+  reports `wrapped` at the step's path, so the example shows that report and, pinned to the form as written, the
+  scroll. motion-streaming-model replays a prefix per chunk (`replay`), since `Diagram.prefixes` over a stream
+  cancels a drawing a newer prefix overtakes and shows only the last.
+- **Sources replaced:** perf-drag-step reads bench/measure.ts (bench/drag.ts is gone); perf-layout-budgets the
+  fixture graphs; look-one-theme-all-types each type's guide example (the cli facet dropped); drag-flowchart-reconnect
+  has a page veto; motion-video-frames draws git-library-merges (git-history-replay is planned); format-markdown-readme
+  reads the Agent Skill's pages (README.md has no diagrams and docs/GUIDE.md is gone); mcp-choices and
+  testing-drag-states use kanban-effect-issues (kanban-repo-issues has no example); effect-render-repo renders the
+  Mermaid corpus (docs/*.md is gone); effect-devtools-spans draws a sequence (pkce) for "any";
+  testing-property-models and testing-every-example draw a flowchart for "all" (property models sample all 33 types).
+- **Planned, with what each lacks** (catalog.json `needs`): drag-xychart-draw-guess, drag-gantt-reschedule,
+  drag-dragology-set, morph-across-types, format-svg-reader, check-every-problem-code, custom-flowchart-kinds,
+  a11y-elements-outline, cli-sheet-types, the look rows (look-critical-path-rule, look-contrast-report, look-paints,
+  look-forced-colors), and item 4's rows (room-slide-frame, png-social-cards, layout-near-edits, motion-steps-readme,
+  png-copy-board, genui-blanks). motion-streaming-model's `needs` is gone: it is built.
+- **Left for turns, buildable:** format-own-arrows (Grammar), format-lazy-grammars, genui-ghost-diagram (Agent.guide
+  ranks types by a need's words; the docs keep no record of real questions to type), genui-page-edit,
+  effect-board-component, custom-periodic-table (PubChem's table as data).
+- **Upstream issues:** none.

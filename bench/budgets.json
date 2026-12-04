@@ -2794,10 +2794,10 @@
         "from": "step 13, lowered from 229,600 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
       },
       "/": {
-        "budget": 28300,
-        "measured": 28260,
+        "budget": 28900,
+        "measured": 28819,
         "from": "step 13, lowered from 174,900 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)",
-        "raised": "FRICTION.md, 2026-12-04: bytes, the board page, 89,500 -> 90,200, and the docs page /, 28,100 -> 28,300 (the lead's merge of lanes docs-weight, ex-charts-maps and ex-graphs-grid's follow-up: the gallery grows; 28,260 by bytes.ts on the merged tree, rounded up to 100 B)"
+        "raised": "FRICTION.md, 2026-12-04: bytes, the docs page /, 28,300 -> 28,900 (lane ex-features-2: the gallery's cards for 24 examples drawn, and rewrite's three since c84cef8e; 28,819 by bytes.ts --docs-rows on the merged tree at 7d3ec878, rounded up to 100 B; the head cap at 300 characters trims only the deferred state)"
       },
       "/play": {
         "budget": 8800,
@@ -3418,6 +3418,91 @@
         "budget": 12300,
         "measured": 11140,
         "from": "step 13, first measured at cb4c5daa (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/testing-every-example": {
+        "budget": 10700,
+        "measured": 9658,
+        "from": "step 13, first measured at 7d3ec878 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/morph-flowchart-to-swimlane": {
+        "budget": 9600,
+        "measured": 8720,
+        "from": "step 13, first measured at 7d3ec878 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/format-markdown-readme": {
+        "budget": 8900,
+        "measured": 8026,
+        "from": "step 13, first measured at 7d3ec878 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/testing-property-models": {
+        "budget": 6800,
+        "measured": 6115,
+        "from": "step 13, first measured at 7d3ec878 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/motion-streaming-model": {
+        "budget": 9700,
+        "measured": 8795,
+        "from": "step 13, first measured at 7d3ec878 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/check-limits": {
+        "budget": 25400,
+        "measured": 23018,
+        "from": "step 13, first measured at 7d3ec878 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/mcp-schema-write": {
+        "budget": 11700,
+        "measured": 10553,
+        "from": "step 13, first measured at 7d3ec878 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/motion-video-frames": {
+        "budget": 9700,
+        "measured": 8769,
+        "from": "step 13, first measured at 7d3ec878 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/testing-drag-states": {
+        "budget": 187700,
+        "measured": 170590,
+        "from": "step 13, first measured at 7d3ec878 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/mcp-choices": {
+        "budget": 187900,
+        "measured": 170762,
+        "from": "step 13, first measured at 7d3ec878 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/layout-scripts": {
+        "budget": 8000,
+        "measured": 7252,
+        "from": "step 13, first measured at 7d3ec878 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/effect-render-repo": {
+        "budget": 8600,
+        "measured": 7799,
+        "from": "step 13, first measured at 7d3ec878 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/format-csv-flows": {
+        "budget": 10600,
+        "measured": 9574,
+        "from": "step 13, first measured at 7d3ec878 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/effect-devtools-spans": {
+        "budget": 9100,
+        "measured": 8269,
+        "from": "step 13, first measured at 7d3ec878 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/morph-sequence-ceremonies": {
+        "budget": 10600,
+        "measured": 9586,
+        "from": "step 13, first measured at 7d3ec878 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/check-overlapping-words": {
+        "budget": 8900,
+        "measured": 8039,
+        "from": "step 13, first measured at 7d3ec878 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/motion-scroll-score": {
+        "budget": 17200,
+        "measured": 15583,
+        "from": "step 13, first measured at 7d3ec878 (bun bench/gates/bytes.ts --docs-rows)"
       }
     },
     "chunksNote": "Step 14: each script chunk a page loads after it is idle (the character), weighed as a page's scripts are: the chunk's entry and the closure of its static imports, each gzipped at level 6 and summed. The character is bundled on its own, one file with its own copy of Effect and Effect UI, so that it leaves the pages' chunks as they were. The cast file it fetches (/c/<page>.json) is not counted. A row starts at its first measurement plus 10%, rounded up to the next 100 B (--docs-rows writes it).",

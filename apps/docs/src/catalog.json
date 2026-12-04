@@ -1779,7 +1779,8 @@
    "cite": "own: RW/research/brief/*.md"
   },
   "story": "Lead and subagents R2–R10 as flows with their inputs and outputs.",
-  "group": "Agent flow"
+  "group": "Agent flow",
+  "needs": "a public source: its briefs are private, and the docs are public"
  },
  {
   "id": "ishikawa-problem-codes",

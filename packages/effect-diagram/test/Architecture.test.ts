@@ -134,6 +134,23 @@ describe("ArchitectureDiagram", () => {
     ])
   })
 
+  it("says a line that runs through a part it does not join, as an overlap", () => {
+    const at = (y: number) => [40, 160, 280].map((x, i) => ({ _tag: "Pin" as const, part: "abc".charAt(i), x, y }))
+    const model = (b: number): Model => ({
+      services: [
+        { id: "a", icon: "server", label: "A" },
+        { id: "b", icon: "database", label: "B" },
+        { id: "c", icon: "disk", label: "C" }
+      ],
+      edges: [{ from: "a", fromSide: "right", to: "c", toSide: "left", arrow: "to" }],
+      layout: { rules: [...at(40).filter((r) => r.part !== "b"), ...at(b).filter((r) => r.part === "b")] }
+    })
+    const said = draw(model(40)).problems.map((p) => [p.code, p.at, p.related])
+    expect(said).toEqual([["overlap", "/edges/a->c", ["services/b"]]])
+    // Out of the line's way, b is no stop on it, and nothing is said.
+    expect(draw(model(200)).problems).toEqual([])
+  })
+
   it("places parts by their edges' sides and groups whole, and its lines cross no labels at 390, 768 or 1440", () => {
     // #0: db:L -- R:server puts the server left of the database, disk1:T -- B:server the disk under the server.
     const { scene } = draw(read(docs[0] ?? ""))

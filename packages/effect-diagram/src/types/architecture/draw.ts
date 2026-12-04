@@ -21,9 +21,11 @@ import type * as Fit from "../../Fit.ts"
 import * as Compose from "../../internal/compose.ts"
 import * as Kit from "../../internal/graph.ts"
 import { keysOf } from "../../internal/keys.ts"
+import * as Run from "../../internal/run.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
 import type * as Problem from "../../Problem.ts"
+import type * as Scene from "../../Scene.ts"
 import type { ArchitectureDiagram } from "./model.ts"
 
 const EDGES = { key: "edges", id: "id", ends: ["from", "to"] as const }
@@ -166,5 +168,57 @@ export const forms: ReadonlyArray<Fit.Form<ArchitectureDiagram>> = [
 /** The grid first (the default), then layered, stress and manual. */
 export const engines: ReadonlyArray<Layout.Engine> = [Compose.grid, Compose.layered, Compose.stress, Compose.manual]
 
+/** A box's corners, x0 y0 x1 y1, round a run of x y numbers. */
+const corners = (q: ReadonlyArray<number>) => {
+  const [xs, ys] = [q.filter((_, i) => i % 2 === 0), q.filter((_, i) => i % 2 === 1)]
+  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] as const
+}
+
+/**
+ * Each line that runs through a service or junction it does not join, said as an `overlap`: square lines between a
+ * dense diagram's cells can cross a part in their way, and the reader would take the part for a stop on the line.
+ */
+const through = (model: ArchitectureDiagram, scene: Scene.Scene): Scene.Scene => {
+  const keys = keysOf(model.edges, EDGES)
+  const ends = new Map(model.edges.map((e, i) => [`edges/${keys[i] ?? ""}`, [e.from, e.to]] as const))
+  const parts = scene.marks.flatMap((m) =>
+    m._tag === "Path" && m.role === "node" && m.part !== undefined
+      ? [{ part: m.part, box: corners(m.outline.points) }]
+      : []
+  )
+  const said: Array<Problem.Problem> = []
+  for (const line of scene.marks) {
+    const joins = line.part === undefined ? undefined : ends.get(line.part)
+    if (line._tag !== "Path" || line.role !== "edge" || line.id.includes("#") || joins === undefined) continue
+    const q = line.outline.points
+    const [x0, y0, x1, y1] = corners(q)
+    for (const { part, box: [a, b, c, d] } of parts) {
+      if (joins.some((id) => part.endsWith(`/${id}`)) || c < x0 || a > x1 || d < y0 || b > y1) continue
+      // Ten points along each flat cubic, any strictly inside the part's box (a pixel in from its edge).
+      let hit = false
+      for (let i = 0; i + 7 < q.length && !hit; i += 6) {
+        for (let k = 0; k <= 10 && !hit; k++) {
+          const [t, u] = [k / 10, 1 - k / 10]
+          const at = (j: number) =>
+            u ** 3 * v(q, i + j) + 3 * u * u * t * v(q, i + j + 2) +
+            3 * u * t * t * v(q, i + j + 4) + t ** 3 * v(q, i + j + 6)
+          const [x, y] = [at(0), at(1)]
+          hit = x > a + 1 && x < c - 1 && y > b + 1 && y < d - 1
+        }
+      }
+      if (!hit) continue
+      const message = `the line ${line.part} runs through ${part}, which it does not join`
+      said.push({ code: "overlap", severity: "warning", at: `/${line.part}`, message, related: [part] })
+    }
+  }
+  return said.length === 0 ? scene : { ...scene, fit: { ...scene.fit, problems: [...scene.fit.problems, ...said] } }
+}
+const v = (q: ReadonlyArray<number>, i: number): number => q[i] ?? 0
+
 /** The Schema-free members: `Diagram.draw(drawable)` draws with them; `index.ts` builds the type from them. */
-export const drawable: Diagram.Drawable<ArchitectureDiagram> = { name: "architecture", drawing, forms, engines }
+export const drawable: Diagram.Drawable<ArchitectureDiagram> = {
+  name: "architecture",
+  drawing: (model, context) => Run.map(drawing(model, context), (scene) => through(model, scene)),
+  forms,
+  engines
+}

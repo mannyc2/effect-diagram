@@ -4,6 +4,7 @@
  * a look rule's `type` selector picks the type drawn.
  */
 import type * as Diagram from "../../Diagram.ts"
+import type * as Fit from "../../Fit.ts"
 import * as Kit from "../../internal/graph.ts"
 import { keysOf } from "../../internal/keys.ts"
 import * as Run from "../../internal/run.ts"
@@ -25,6 +26,27 @@ const describe = (model: Flowchart): string => {
 
 /** The drawing under a type's name: flowchart's, and swimlane's, whose model is a flowchart's. */
 export const drawingOf = (type: string): Diagram.Drawing<Flowchart> => (model, context) => {
+  const { spec, problems } = specOf(type, model)
+  return Run.map(
+    Kit.draw(spec, context, undefined, model),
+    (scene) =>
+      problems.length === 0
+        ? scene
+        : { ...scene, fit: { ...scene.fit, problems: [...problems, ...scene.fit.problems] } }
+  )
+}
+
+/** What a form needs, from the layout before painting (`Kit.needs`), which the attempt's draw then takes. */
+export const needsOf = (type: string) => (model: Flowchart, context: Diagram.Context): Fit.Need =>
+  Kit.needs(specOf(type, model).spec, context, model)
+
+/**
+ * The kit's spec of a model and the problems found building it. The last is kept: a draw's forms, their needs and
+ * their draws, all take the same model, and a drag's states are let go once drawn.
+ */
+let last: { model: Flowchart; type: string; spec: Kit.Spec; problems: Array<Problem.Problem> } | undefined
+const specOf = (type: string, model: Flowchart) => {
+  if (last?.model === model && last.type === type) return last
   const problems: Array<Problem.Problem> = []
   const groupIds = new Set((model.groups ?? []).map((g) => g.id))
   const nodeIds = new Set(model.nodes.map((n) => n.id))
@@ -89,11 +111,5 @@ export const drawingOf = (type: string): Diagram.Drawing<Flowchart> => (model, c
       parent: group(g.parent)
     }))
   }
-  return Run.map(
-    Kit.draw(spec, context),
-    (scene) =>
-      problems.length === 0
-        ? scene
-        : { ...scene, fit: { ...scene.fit, problems: [...problems, ...scene.fit.problems] } }
-  )
+  return (last = { model, type, spec, problems })
 }

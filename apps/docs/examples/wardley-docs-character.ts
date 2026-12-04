@@ -72,6 +72,9 @@ export default Example.make({
   story:
     `The character on this page, mapped by wardley-diagram-on-page's rule with a stage for what has no release: the docs app is private, so its pages, the character (${character.modules} modules) and the score it plays (${tours.files} tour files, steps of ${kinds} kinds) sit at the far left. The character imports the library and Effect UI; the score's draw and edit steps carry diagrams the library reads and checks, so the library sits a step further down. Everything stands on the browser's standards. Ask it to show you where it is.`,
   format: "mermaid",
+  // At 390 px the labels of Score, by the visibility axis, and of effect-diagram, among its links, find no clear
+  // spot: the overlap the library reports.
+  problems: ["overlap"],
   data: [facts.data, inventory.data],
   text: [
     "wardley-beta",

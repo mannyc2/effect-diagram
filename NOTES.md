@@ -2899,20 +2899,25 @@ docs lane left: 19 drawn, 12 planned. The choices the guide and the catalog leav
   form fits, one column 8,916 px tall that no reader follows; a subset would be another row's story: a near form for
   a dense graph at phone width); c4-wikimedia (the Wikitech page is a list of links and infographics: its containers
   and relations are in pictures, not text; a source that states them); agentflow-planning-session (the lead's call:
-  its briefs are in the private planning folder, and the example would copy them into the docs).
+  its briefs are in the private planning folder, and the example would copy them into the docs; its catalog row's
+  `needs` says so, bbee882c).
 - Findings, new (example, type, width):
-  11. er, 1440: a self loop's label sits a node gap past the loop, at the layered engine's label dummy
-  (er-gtfs-schedule's parent_station).
+  11. er, 1440: a self loop's label sat a label's width past the loop (er-gtfs-schedule's parent_station, 56 px):
+  the kit's tries for a loop ran off the line's end tangent, back into the box, and the crowded fallback took it.
+  Fixed in the kit (c4030dc2, Step: 7, +1 code line): out from the loop's middle along its normal.
   12. Every graph type: a word longer than the tall form's 10 em is broken inside (snapshots hold "architect-ure",
-  "sequ-ence", "Wardl-ey", "RejectPromise(reas-on)"); only boxes with compartments wrap at their rows now.
-  13. swimlane-rfc-publication's comment and its moved author lane and `<br>` breaks predate four lanes fitting 390
-  px; RFC 2026's own lanes would fit now.
+  "sequ-ence", "Wardl-ey", "RejectPromise(reas-on)"); only boxes with compartments wrap at their rows now. The
+  lead's call: the shared word breaker's, which lane fixes-b takes.
+  13. swimlane-rfc-publication's comment and its moved author lane and `<br>` breaks predated four lanes fitting 390
+  px. Done (45514a49): RFC 2026's own four lanes, no breaks, 12.6 px text at 390 with every word.
   14. The stacked form gives each long line its own channel: a parent with many children, or a dense graph, needs
-  more than 390 px (the three rows above).
+  more than 390 px (the three rows above). A planned capability: lines beside a column sharing channels.
   15. requirement, 390: a field row does not wrap. WCAG 1.4.10's text, "Content reflows without scrolling in two
   dimensions", makes a box 350 px; four criteria with their texts, satisfied by one page, draw 610 px stacked (523 at
   the 12 px floor), the three lines that pass a box each in its own channel and the label notes beside the column.
-  By the criteria's names they fit (352 px; 2b1a3e04's test).
+  By the criteria's names they fit (352 px; 2b1a3e04's test). Left here, not small: a cell wraps at 20 em at the
+  least (internal/graph.ts, for every type with compartments), so a narrower floor in the narrow forms moves class
+  and er as well, or requirement's Text row loses its name column, which changes every requirement drawing.
 - Budgets: FRICTION.md, "lines, step 7 Flowchart, 1,560 -> 1,640, and type swimlane, 150 -> 180", "the graph kit's
   engines, layered, grid and manual -> layered and manual, grid offered by the host" and "bytes, the types that run
   grid, ./Layout, ., and the pages that hold them". The lead's call: grid left the kit's engines (12167b1d), so a

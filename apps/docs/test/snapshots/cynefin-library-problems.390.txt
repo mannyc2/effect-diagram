@@ -1,0 +1,60 @@
+cynefin 390x900
+canvas #ffffff #111418
+categorical.0 #e69f00 #e69f00
+categorical.1 #56b4e9 #56b4e9
+categorical.2 #009e73 #2bb98f
+categorical.3 #f0e442 #f0e442
+categorical.4 #0072b2 #4a9fdf
+edge #565e69 #989fa8
+text #1a2028 #eceff2
+text2 #535c66 #b5bbc2
+region.complex Path 16 16 76.7 16 137.4 16 198 16 203.7 70.3 182.2 70.3 187.9 124.5 178.3 178.8 212.4 178.8 202.9 233 208.2 287.3 196.1 287.3 201.4 341.5 194.4 395.8 202 395.8 195 450 195 450 195 450 195 450 172.6 455.8 172.6 437.3 150.3 443.2 127.9 441.2 127.9 448.3 105.5 446.3 83.1 451.1 83.1 440.8 60.8 445.6 38.4 436.6 38.4 460.3 16 451.3 z fill=categorical.0 opacity=0.14
+region.complicated Path 198 16 256.7 16 315.3 16 374 16 374 163.3 374 310.5 374 457.8 351.6 459.2 351.6 454.8 329.3 456.2 306.9 455.2 306.9 445.2 284.5 444.2 262.1 455.3 262.1 439.3 239.8 450.4 217.4 440.4 217.4 460 195 450 195 450 195 450 195 450 202 395.8 194.4 395.8 201.4 341.5 196.1 287.3 208.2 287.3 202.9 233 212.4 178.8 178.3 178.8 187.9 124.5 182.2 70.3 203.7 70.3 198 16 z fill=categorical.1 opacity=0.14
+region.chaotic Path 16 451.3 38.4 460.3 38.4 436.6 60.8 445.6 83.1 440.8 83.1 451.1 105.5 446.3 127.9 448.3 127.9 441.2 150.3 443.2 172.6 437.3 172.6 455.8 195 450 195 450 195 450 195 450 205.7 536.8 178.9 688.7 200.4 775.5 184.3 818.9 198.2 862.3 195 884 135.3 884 75.7 884 16 884 z fill=categorical.3 opacity=0.14
+region.clear Path 195 450 217.4 460 217.4 440.4 239.8 450.4 262.1 439.3 262.1 455.3 284.5 444.2 306.9 445.2 306.9 455.2 329.3 456.2 351.6 454.8 351.6 459.2 374 457.8 374 599.9 374 741.9 374 884 314.3 884 254.7 884 195 884 198.2 862.3 184.3 818.9 200.4 775.5 178.9 688.7 205.7 536.8 195 450 z fill=categorical.2 opacity=0.14
+boundary.fold Path 198 16 203.7 70.3 182.2 70.3 187.9 124.5 178.3 178.8 212.4 178.8 202.9 233 208.2 287.3 196.1 287.3 201.4 341.5 194.4 395.8 202 395.8 195 450 fill=none stroke=edge strokeWidth=1 dash=6 4
+boundary.west Path 16 451.3 38.4 460.3 38.4 436.6 60.8 445.6 83.1 440.8 83.1 451.1 105.5 446.3 127.9 448.3 127.9 441.2 150.3 443.2 172.6 437.3 172.6 455.8 195 450 fill=none stroke=edge strokeWidth=1 dash=6 4
+boundary.east Path 195 450 217.4 460 217.4 440.4 239.8 450.4 262.1 439.3 262.1 455.3 284.5 444.2 306.9 445.2 306.9 455.2 329.3 456.2 351.6 454.8 351.6 459.2 374 457.8 fill=none stroke=edge strokeWidth=1 dash=6 4
+boundary.cliff Path 195 450 205.7 536.8 178.9 688.7 200.4 775.5 184.3 818.9 198.2 862.3 195 884 fill=none stroke=text2 strokeWidth=2
+ground.confusion Ellipse 195 450 88 64 fill=canvas stroke=edge strokeWidth=1 dash=6 4
+region.confusion Ellipse 195 450 88 64 fill=categorical.4 opacity=0.18
+label.complex Text 105.5 160.2 middle "Complex" widths=69.7 font=16/600 "Geist ED" fill=text
+note.complex.0 Text 105.5 178.8 middle "Probe → Sense\n→ Respond" widths=86.9 65.2 font=12/500/italic leading=16 "Geist ED" fill=text2
+note.complex.1 Text 105.5 210.8 middle "Emergent practices" widths=112.4 font=12/500/italic "Geist ED" fill=text2
+items/low-contrast Rect 53.4 224.5 104.2 29 r6 fill=canvas stroke=edge strokeWidth=1
+items/low-contrast#text Text 105.5 244 middle "low-contrast" widths=84.2 font=14/400 "Geist ED" fill=text
+items/series-too-close Rect 42.1 259.5 126.8 29 r6 fill=canvas stroke=edge strokeWidth=1
+items/series-too-close#text Text 105.5 279 middle "series-too-close" widths=106.8 font=14/400 "Geist ED" fill=text
+items/overlap Rect 71.3 294.5 68.5 29 r6 fill=canvas stroke=edge strokeWidth=1
+items/overlap#text Text 105.5 314 middle "overlap" widths=48.5 font=14/400 "Geist ED" fill=text
+label.complicated Text 284.5 107.7 middle "Complicated" widths=99.3 font=16/600 "Geist ED" fill=text
+note.complicated.0 Text 284.5 126.3 middle "Sense → Analyse\n→ Respond" widths=98.6 65.2 font=12/500/italic leading=16 "Geist ED" fill=text2
+note.complicated.1 Text 284.5 158.3 middle "Good practices" widths=86.6 font=12/500/italic "Geist ED" fill=text2
+items/wrong-value Rect 233.5 172 102 29 r6 fill=canvas stroke=edge strokeWidth=1
+items/wrong-value#text Text 284.5 191.5 middle "wrong-value" widths=82 font=14/400 "Geist ED" fill=text
+items/unknown-field Rect 227 207 114.9 29 r6 fill=canvas stroke=edge strokeWidth=1
+items/unknown-field#text Text 284.5 226.5 middle "unknown-field" widths=94.9 font=14/400 "Geist ED" fill=text
+items/cycle Rect 257.3 242 54.4 29 r6 fill=canvas stroke=edge strokeWidth=1
+items/cycle#text Text 284.5 261.5 middle "cycle" widths=34.4 font=14/400 "Geist ED" fill=text
+items/unhonored Rect 239.5 277 90 29 r6 fill=canvas stroke=edge strokeWidth=1
+items/unhonored#text Text 284.5 296.5 middle "unhonored" widths=70 font=14/400 "Geist ED" fill=text
+items/unknown-engine Rect 219.6 312 129.8 29 r6 fill=canvas stroke=edge strokeWidth=1
+items/unknown-engine#text Text 284.5 331.5 middle "unknown-engine" widths=109.8 font=14/400 "Geist ED" fill=text
+items/too-narrow Rect 237.8 347 93.3 29 r6 fill=canvas stroke=edge strokeWidth=1
+items/too-narrow#text Text 284.5 366.5 middle "too-narrow" widths=73.3 font=14/400 "Geist ED" fill=text
+label.chaotic Text 105.5 611.7 middle "Chaotic" widths=60.5 font=16/600 "Geist ED" fill=text
+note.chaotic.0 Text 105.5 630.3 middle "Act → Sense\n→ Respond" widths=73 65.2 font=12/500/italic leading=16 "Geist ED" fill=text2
+note.chaotic.1 Text 105.5 662.3 middle "Novel practices" widths=89.6 font=12/500/italic "Geist ED" fill=text2
+items/too-large Rect 65.3 676 80.3 29 r6 fill=canvas stroke=edge strokeWidth=1
+items/too-large#text Text 105.5 695.5 middle "too-large" widths=60.3 font=14/400 "Geist ED" fill=text
+items/syntax Rect 73.3 711 64.3 29 r6 fill=canvas stroke=edge strokeWidth=1
+items/syntax#text Text 105.5 730.5 middle "syntax" widths=44.3 font=14/400 "Geist ED" fill=text
+label.clear Text 284.5 611.7 middle "Clear" widths=41.6 font=16/600 "Geist ED" fill=text
+note.clear.0 Text 284.5 630.3 middle "Sense → Categorise\n→ Respond" widths=115.7 65.2 font=12/500/italic leading=16 "Geist ED" fill=text2
+note.clear.1 Text 284.5 662.3 middle "Best practices" widths=83.1 font=12/500/italic "Geist ED" fill=text2
+items/duplicate-id Rect 235.4 676 98.2 29 r6 fill=canvas stroke=edge strokeWidth=1
+items/duplicate-id#text Text 284.5 695.5 middle "duplicate-id" widths=78.2 font=14/400 "Geist ED" fill=text
+items/dangling-ref Rect 234.2 711 100.7 29 r6 fill=canvas stroke=edge strokeWidth=1
+items/dangling-ref#text Text 284.5 730.5 middle "dangling-ref" widths=80.7 font=14/400 "Geist ED" fill=text
+label.confusion Text 195 447.7 middle "Confusion" widths=79.7 font=16/600 "Geist ED" fill=text
+note.confusion.0 Text 195 466.3 middle "Disorder" widths=48.7 font=12/500/italic "Geist ED" fill=text2

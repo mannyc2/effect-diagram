@@ -1,0 +1,91 @@
+/**
+ * A guide or a type page as one Schema document of blocks (r10's page document, R-CHAR-47), so the docs character
+ * (step 14) can edit a reader's copy through checked JSON Patch: add, remove and replace under `/blocks`, the page
+ * still decoding and every diagram passing the library's checks. The block union is the page's catalog of trusted
+ * components: no HTML, no iframes, nothing generated as markup.
+ *
+ * Anchors: a block's `id` is its element's id on the page, and a drawn block's marks carry `data-mark` with their
+ * mark ids. The character points at `<block id>#<part>` (r10 §5's `Anchor`); `anchors(page, drawn)` lists every one
+ * a page has, and `marksOf` (draw.ts) the marks of a part: most mark ids start with their part (`nodes/read`,
+ * `edges/read->check#head0`), but five types name some apart (a Cynefin's `region.complex` draws `domains/complex`).
+ */
+import * as Schema from "effect/Schema"
+import { formats } from "./Example.ts"
+
+const Id = Schema.String.check(Schema.isPattern(/^[a-z0-9-]+$/))
+/** A small Markdown subset, never HTML: paragraphs, lists, `code`, emphasis and links. */
+const Prose = Schema.String.check(Schema.isMaxLength(4000))
+
+/** Diagram text the library reads: Mermaid, the line form, JSON or YAML (`type` names the type a data format needs). */
+export const Source = Schema.Struct({
+  format: Schema.Literals(formats),
+  text: Schema.String,
+  type: Schema.optionalKey(Schema.String)
+})
+export type Source = typeof Source.Type
+
+export const Heading = Schema.TaggedStruct("heading", { id: Id, level: Schema.Literals([2, 3]), text: Schema.String })
+export const Text = Schema.TaggedStruct("text", { id: Id, text: Prose })
+export const Code = Schema.TaggedStruct("code", {
+  id: Id,
+  lang: Schema.String,
+  code: Schema.String,
+  /** The test module this code is, so it runs as a test (`guides/plain/parts.ts`). */
+  runs: Schema.optionalKey(Schema.String)
+})
+export const Diagram = Schema.TaggedStruct("diagram", {
+  id: Id,
+  diagram: Source,
+  caption: Schema.optionalKey(Schema.String),
+  /** Drawn at this width only (a type page's 390 and 1440 px forms); absent, every form re-forms with its box. */
+  width: Schema.optionalKey(Schema.Finite)
+})
+export const Example = Schema.TaggedStruct("example", {
+  id: Id,
+  diagram: Source,
+  lang: Schema.String,
+  code: Schema.String,
+  runs: Schema.optionalKey(Schema.String),
+  /** The gallery example this is, by id, linked to its sheet. */
+  ref: Schema.optionalKey(Id)
+})
+export const Blank = Schema.TaggedStruct("blank", {
+  id: Id,
+  prompt: Schema.String,
+  choices: Schema.optionalKey(Schema.Array(Schema.String))
+})
+export const Note = Schema.TaggedStruct("note", { id: Id, text: Prose })
+
+export const Block = Schema.Union([Heading, Text, Code, Diagram, Example, Blank, Note])
+export type Block = typeof Block.Type
+
+const unique = Schema.makeFilter((blocks: ReadonlyArray<{ readonly id: string }>) => {
+  const seen = new Set<string>()
+  for (const b of blocks) {
+    if (seen.has(b.id)) return `two blocks share the id ${b.id}`
+    seen.add(b.id)
+  }
+  return true
+})
+
+export const Page = Schema.Struct({
+  id: Id,
+  title: Schema.String,
+  /** One line under the title, and the page's description for search and the `.md` twin. */
+  lede: Schema.String,
+  blocks: Schema.Array(Block).check(unique)
+})
+export type Page = typeof Page.Type
+
+/** Decodes a page document, throwing with its id when a block fails. */
+export const make = (input: Page): Page => {
+  const decoded = Schema.decodeExit(Page)(input)
+  if (decoded._tag === "Success") return decoded.value
+  throw new Error(`page ${String(input.id)}: ${String(decoded.cause)}`)
+}
+
+/** Every anchor a page offers the character: each block, and each part its drawings draw (`<block>#<part>`). */
+export const anchors = (page: Page, parts: (block: string) => ReadonlyArray<string>): ReadonlyArray<string> =>
+  page.blocks.flatMap((
+    b
+  ) => [b.id, ...(b._tag === "diagram" || b._tag === "example" ? parts(b.id) : []).map((p) => `${b.id}#${p}`)])

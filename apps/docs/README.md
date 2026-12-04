@@ -1,0 +1,94 @@
+# The docs
+
+`apps/docs` is the library's site: every example drawn, a page for each of the 33 types, the plain guide and a
+playground. It is an app like any other. It imports `effect-diagram/<entry>`, never the package's internals (oxlint
+holds it to that), and Effect UI renders every page.
+
+```sh
+bun run docs:build                 # apps/docs/dist, from the repository root
+bun apps/docs/src/serve.ts         # dist at http://localhost:4321
+bun run test --project docs        # every example, the guide's code, the pages
+bun apps/docs/scripts/facts.ts     # the repository's own facts, again, into examples/data
+```
+
+## Add an example
+
+One file per example in `examples/`, named for its id. Its default export is `Example.make({ ... })`:
+
+```ts
+import * as Schema from "effect/Schema"
+import * as Example from "../src/Example.ts"
+import { dataJson } from "../src/files.ts"
+
+const { data, value } = dataJson("corpus.json", Schema.Struct({ corpus: Schema.Array(Schema.Struct({ ... })) }))
+
+export default Example.make({
+  id: "pie-corpus-by-type", // the file's name; its sheet is /e/pie-corpus-by-type
+  title: "Mermaid's documented examples, by type",
+  types: ["pie"], // the type it draws comes first
+  features: ["mermaid"], // from Example.features
+  level: 1, // 1 a one-liner, 2 a real case, 3 a showpiece
+  source: { from: "own", cite: "...", command: "bun apps/docs/scripts/facts.ts" },
+  story: "What the reader sees, and why it matters, in a sentence or two.",
+  format: "mermaid", // or "yaml", "json", "lines"
+  text: "...", // exactly what is drawn, shown, downloaded and opened in the playground
+  data: [data] // the files in examples/data it was written from
+})
+```
+
+The metadata is a Schema value (`Example.Meta`), and the gallery, its search and the tests all read it. A field that
+does not decode throws when the file loads, naming the example.
+
+- **Real data only.** A specification, a public dataset, Mermaid's documentation, or this repository's own facts
+  (`examples/data/*.json`, which `scripts/facts.ts` writes, each with the commit it read). Data is committed: nothing
+  is fetched when the site builds or the tests run.
+- **The text comes from the data.** Write it from the data in the file, and throw when the data changes shape (a
+  stage with no label, a code in no group) rather than draw something stale.
+- **It re-forms at 390 px** in the default look: no example scrolls. An example that means to show a problem, such as
+  an overlap the library reports, names its code in `problems`. Reading, checking and drawing must then raise exactly
+  those codes (errors and warnings; notes such as `form-changed` are the narrow form at work).
+- **Plain words.** No eyebrow labels, no dots before labels, and no copy that describes the interface.
+
+## The tests
+
+`test/examples.test.ts` makes each example a test. It reads; it raises exactly its `problems`; and its scene at 390
+and 1440 px matches `test/snapshots/<id>.<width>.txt`. A snapshot is `Testing.snapshot`'s text of the scene: each
+colour token in light and in dark, then every mark with its geometry, words and paint, so one file per width covers
+both schemes. The SVG of each scheme is written too, and must paint that scheme's canvas and hold no script.
+
+A new example writes its two snapshots on its first run: read them as you would code. After a change that moves
+drawings, `bun run test --project docs -u` writes them again, and the diff shows what moved.
+
+`test/guide.test.ts` runs the plain guide's code and checks its prose against what the code returns.
+`test/pages.test.ts` renders the guide and the type pages, decodes their documents and finds every anchor on the page.
+`test/search.test.ts` covers the gallery's search.
+
+## The pages
+
+| Route       | What it is                                                                                |
+| ----------- | ----------------------------------------------------------------------------------------- |
+| `/`         | The gallery: search with `type:` `from:` `feature:` `level:` `is:`, and every planned row |
+| `/e/<id>`   | An example: its drawing, its exact text, its data, where it comes from, what was found    |
+| `/t/<type>` | A type: what it draws, its parts, its Mermaid, its forms at 390 and 1440, its codes       |
+| `/g/plain`  | The plain guide                                                                           |
+| `/play`     | Text in, the drawing and its problems out, as you type                                    |
+
+Each route has a `.md` twin (`/e/<id>.md`), and `/llms.txt` lists them.
+
+Guides and type pages are page documents (`src/Page.ts`): blocks with ids, which step 14's JSON Patch edits. A
+drawing's marks carry `data-mark`, so `<block>#<part>` points at a part of a drawing. A guide's code block names the
+file it shows (`runs`), and the tests run that file, so the code on the page is code that runs.
+
+## What hydrates
+
+Pages render once, on the server, and ship no script of their own: every drawing is SVG. Four things hydrate: the
+gallery's search, the playground, a type page's room slider and a board (an example with `drag`, drawn at the sheet's
+960 px column). Each renders as its own root inside its place on the page (`data-island`), with its state beside it.
+Its entry is bundled with the `production` condition, so Effect UI's development code never ships.
+
+## Bytes
+
+Each page has a row in `bench/budgets.json` under `docs.pages`, which `bun run bytes` checks. A page's bytes are its
+HTML, `site.css` and the scripts it loads (each entry and its static imports), gzipped at level 6 and summed; fonts
+and thumbnails are not counted. A new page's row is its first measurement plus 10%: `bun run bytes --docs-rows`
+writes it. A row falls freely, and rises only through a FRICTION.md entry with the measurement.

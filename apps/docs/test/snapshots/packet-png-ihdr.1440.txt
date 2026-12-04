@@ -1,0 +1,59 @@
+packet 1052x590
+border #808790 #6e757e
+canvas #ffffff #111418
+surface #ffffff #191d23
+text #1a2028 #eceff2
+text2 #535c66 #b5bbc2
+title Text 16 37.1 start "A PNG's signature and IHDR chunk" widths=332.7 font=20/600 "Geist ED" fill=text
+fields/Signature_89_50_4e_47_0d_0a_1a_0a#bit-0 Text 16 68.3 start "0" widths=8.1 font=12/500 "Geist ED" fill=text2
+fields/Signature_89_50_4e_47_0d_0a_1a_0a#bit-31 Text 1036 68.3 end "31" widths=12.4 font=12/500 "Geist ED" fill=text2
+fields/Signature_89_50_4e_47_0d_0a_1a_0a Rect 16 74 1020 36 r4 fill=surface stroke=border strokeWidth=1
+fields/Signature_89_50_4e_47_0d_0a_1a_0a#label Text 526 97 middle "Signature 89 50 4e 47 0d 0a 1a 0a" widths=223.1 font=14/400 "Geist ED" fill=text
+fields/Signature_89_50_4e_47_0d_0a_1a_0a#bit-32 Text 16 126.3 start "32" widths=15.1 font=12/500 "Geist ED" fill=text2
+fields/Signature_89_50_4e_47_0d_0a_1a_0a#bit-63 Text 1036 126.3 end "63" widths=14.7 font=12/500 "Geist ED" fill=text2
+fields/Signature_89_50_4e_47_0d_0a_1a_0a#2 Rect 16 132 1020 36 r4 fill=surface stroke=border strokeWidth=1
+fields/Signature_89_50_4e_47_0d_0a_1a_0a#2#label Text 526 155 middle "Signature 89 50 4e 47 0d 0a 1a 0a" widths=223.1 font=14/400 "Geist ED" fill=text
+fields/Length_13#bit-64 Text 16 184.3 start "64" widths=14.8 font=12/500 "Geist ED" fill=text2
+fields/Length_13#bit-95 Text 1036 184.3 end "95" widths=15 font=12/500 "Geist ED" fill=text2
+fields/Length_13 Rect 16 190 1020 36 r4 fill=surface stroke=border strokeWidth=1
+fields/Length_13#label Text 526 213 middle "Length 13" widths=63.5 font=14/400 "Geist ED" fill=text
+fields/Type_IHDR#bit-96 Text 16 242.3 start "96" widths=14.5 font=12/500 "Geist ED" fill=text2
+fields/Type_IHDR#bit-127 Text 1036 242.3 end "127" widths=18.8 font=12/500 "Geist ED" fill=text2
+fields/Type_IHDR Rect 16 248 1020 36 r4 fill=surface stroke=border strokeWidth=1
+fields/Type_IHDR#label Text 526 271 middle "Type IHDR" widths=67.8 font=14/400 "Geist ED" fill=text
+fields/Width_810#bit-128 Text 16 300.3 start "128" widths=19.9 font=12/500 "Geist ED" fill=text2
+fields/Width_810#bit-159 Text 1036 300.3 end "159" widths=19.8 font=12/500 "Geist ED" fill=text2
+fields/Width_810 Rect 16 306 1020 36 r4 fill=surface stroke=border strokeWidth=1
+fields/Width_810#label Text 526 329 middle "Width 810" widths=65.2 font=14/400 "Geist ED" fill=text
+fields/Height_144#bit-160 Text 16 358.3 start "160" widths=20.2 font=12/500 "Geist ED" fill=text2
+fields/Height_144#bit-191 Text 1036 358.3 end "191" widths=17 font=12/500 "Geist ED" fill=text2
+fields/Height_144 Rect 16 364 1020 36 r4 fill=surface stroke=border strokeWidth=1
+fields/Height_144#label Text 526 387 middle "Height 144" widths=69.3 font=14/400 "Geist ED" fill=text
+fields/Depth_8#bit-192 Text 16 416.3 start "192" widths=19.7 font=12/500 "Geist ED" fill=text2
+fields/Depth_8#bit-199 Text 268 416.3 end "199" widths=19.4 font=12/500 "Geist ED" fill=text2
+fields/Colour_6#bit-200 Text 272 416.3 start "200" widths=23.7 font=12/500 "Geist ED" fill=text2
+fields/Colour_6#bit-207 Text 524 416.3 end "207" widths=22 font=12/500 "Geist ED" fill=text2
+fields/Compression_0#bit-208 Text 528 416.3 start "208" widths=23.1 font=12/500 "Geist ED" fill=text2
+fields/Compression_0#bit-215 Text 780 416.3 end "215" widths=20.1 font=12/500 "Geist ED" fill=text2
+fields/Filter_0#bit-216 Text 784 416.3 start "216" widths=19.7 font=12/500 "Geist ED" fill=text2
+fields/Filter_0#bit-223 Text 1036 416.3 end "223" widths=22.6 font=12/500 "Geist ED" fill=text2
+fields/Depth_8 Rect 16 422 252 36 r4 fill=surface stroke=border strokeWidth=1
+fields/Depth_8#label Text 142 445 middle "Depth 8" widths=51.5 font=14/400 "Geist ED" fill=text
+fields/Colour_6 Rect 272 422 252 36 r4 fill=surface stroke=border strokeWidth=1
+fields/Colour_6#label Text 398 445 middle "Colour 6" widths=54.8 font=14/400 "Geist ED" fill=text
+fields/Compression_0 Rect 528 422 252 36 r4 fill=surface stroke=border strokeWidth=1
+fields/Compression_0#label Text 654 445 middle "Compression 0" widths=98.5 font=14/400 "Geist ED" fill=text
+fields/Filter_0 Rect 784 422 252 36 r4 fill=surface stroke=border strokeWidth=1
+fields/Filter_0#label Text 910 445 middle "Filter 0" widths=46.8 font=14/400 "Geist ED" fill=text
+fields/Interlace_0#bit-224 Text 16 474.3 start "224" widths=22.7 font=12/500 "Geist ED" fill=text2
+fields/Interlace_0#bit-231 Text 268 474.3 end "231" widths=19.9 font=12/500 "Geist ED" fill=text2
+fields/CRC_e7709f49#bit-232 Text 272 474.3 start "232" widths=22.6 font=12/500 "Geist ED" fill=text2
+fields/CRC_e7709f49#bit-255 Text 1036 474.3 end "255" widths=23 font=12/500 "Geist ED" fill=text2
+fields/Interlace_0 Rect 16 480 252 36 r4 fill=surface stroke=border strokeWidth=1
+fields/Interlace_0#label Text 142 503 middle "Interlace 0" widths=70.3 font=14/400 "Geist ED" fill=text
+fields/CRC_e7709f49 Rect 272 480 764 36 r4 fill=surface stroke=border strokeWidth=1
+fields/CRC_e7709f49#label Text 654 503 middle "CRC e7709f49" widths=95.1 font=14/400 "Geist ED" fill=text
+fields/CRC_e7709f49#bit-256 Text 16 532.3 start "256" widths=22.5 font=12/500 "Geist ED" fill=text2
+fields/CRC_e7709f49#bit-263 Text 268 532.3 end "263" widths=22.3 font=12/500 "Geist ED" fill=text2
+fields/CRC_e7709f49#2 Rect 16 538 252 36 r4 fill=surface stroke=border strokeWidth=1
+fields/CRC_e7709f49#2#label Text 142 561 middle "CRC e7709f49" widths=95.1 font=14/400 "Geist ED" fill=text

@@ -1,0 +1,3919 @@
+[
+ {
+  "id": "flowchart-format-render",
+  "title": "What effect-diagram does with a text",
+  "types": [
+   "flowchart"
+  ],
+  "features": [
+   "mermaid",
+   "steps",
+   "pin"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "own: REPO src/draw/Format.ts"
+  },
+  "story": "Read, check, draw, write: the library's own pipeline, walked step by step.",
+  "group": "Flowchart"
+ },
+ {
+  "id": "flowchart-http-cache-reuse",
+  "title": "May a cache reuse this response?",
+  "types": [
+   "flowchart"
+  ],
+  "features": [
+   "mermaid",
+   "look",
+   "pin"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "RFC 9111 §4 \"Constructing Responses from Caches\"",
+   "url": "https://www.rfc-editor.org/rfc/rfc9111"
+  },
+  "story": "The decisions a cache makes before it reuses a stored response, each node citing its section.",
+  "group": "Flowchart"
+ },
+ {
+  "id": "flowchart-uscis-naturalization",
+  "title": "Ten steps to US naturalization",
+  "types": [
+   "flowchart"
+  ],
+  "features": [
+   "yaml",
+   "steps",
+   "room"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "USCIS",
+   "url": "https://www.uscis.gov/citizenship/learn-about-citizenship/10-steps-to-naturalization"
+  },
+  "story": "USCIS's ten steps, with its two early checks (already a citizen? eligible?) as decisions.",
+  "group": "Flowchart"
+ },
+ {
+  "id": "flowchart-nist-incident-response",
+  "title": "Incident response, NIST SP 800-61 Rev. 3",
+  "types": [
+   "flowchart"
+  ],
+  "features": [
+   "look",
+   "steps"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "NIST",
+   "url": "https://csrc.nist.gov/pubs/sp/800/61/r3/final"
+  },
+  "story": "The incident lifecycle the publication recommends, with its loop back from lessons learned.",
+  "group": "Flowchart"
+ },
+ {
+  "id": "flowchart-ready-gate",
+  "title": "What bun run ready runs",
+  "types": [
+   "flowchart"
+  ],
+  "features": [
+   "yaml",
+   "check"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "own: REPO package.json ready script, .github/workflows/ci.yml"
+  },
+  "story": "Seven steps (typecheck, lint, test, check-diagrams, bench, elements, build) and what fails the build.",
+  "group": "Flowchart"
+ },
+ {
+  "id": "flowchart-effect-module-graph",
+  "title": "Effect 4.1.7's modules and their imports",
+  "types": [
+   "flowchart"
+  ],
+  "features": [
+   "zoom",
+   "near",
+   "perf",
+   "stress"
+  ],
+  "level": 3,
+  "source": {
+   "cite": "inventory: R/inventory/effect-4.1.7.json (462 modules)"
+  },
+  "story": "The size where layout budgets bite (budgets stop at 200 nodes); pinned neighbourhoods and zoom.",
+  "group": "Flowchart"
+ },
+ {
+  "id": "sequence-mcp-tool-call",
+  "title": "An agent calls effect-diagram's MCP server",
+  "types": [
+   "sequence"
+  ],
+  "features": [
+   "mcp",
+   "steps"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "MCP spec; own: REPO src/cli/mcp/Tools.ts",
+   "url": "https://modelcontextprotocol.io/specification/2025-11-25"
+  },
+  "story": "initialize, tools/list (11 tools), check, fix, look answering with a PNG.",
+  "group": "Sequence"
+ },
+ {
+  "id": "sequence-oauth-pkce",
+  "title": "OAuth 2.0 authorization code with PKCE",
+  "types": [
+   "sequence"
+  ],
+  "features": [
+   "mermaid",
+   "steps",
+   "pin"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "RFC 7636 §1.1 Figure 2; RFC 6749 §4.1",
+   "url": "https://www.rfc-editor.org/rfc/rfc7636"
+  },
+  "story": "Where the code verifier and challenge travel, step by step.",
+  "group": "Sequence"
+ },
+ {
+  "id": "sequence-tls13-handshake",
+  "title": "TLS 1.3 full handshake",
+  "types": [
+   "sequence"
+  ],
+  "features": [
+   "look",
+   "room"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "RFC 8446 §2 Figure 1",
+   "url": "https://www.rfc-editor.org/rfc/rfc8446"
+  },
+  "story": "ClientHello + key_share to Finished, the encrypted messages styled by a look rule.",
+  "group": "Sequence"
+ },
+ {
+  "id": "sequence-dns-recursive",
+  "title": "Resolving a name, recursively",
+  "types": [
+   "sequence"
+  ],
+  "features": [
+   "yaml",
+   "steps"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "RFC 1034 §5.3.3",
+   "url": "https://www.rfc-editor.org/rfc/rfc1034"
+  },
+  "story": "Stub resolver, recursive resolver, root, TLD, authority, with the cache checked first.",
+  "group": "Sequence"
+ },
+ {
+  "id": "sequence-websocket-open-close",
+  "title": "A WebSocket opens, talks, closes",
+  "types": [
+   "sequence"
+  ],
+  "features": [
+   "mermaid"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "RFC 6455 §4, §5.2",
+   "url": "https://www.rfc-editor.org/rfc/rfc6455"
+  },
+  "story": "HTTP Upgrade, 101 Switching Protocols, frames, the closing handshake.",
+  "group": "Sequence"
+ },
+ {
+  "id": "sequence-webauthn-ceremonies",
+  "title": "Registering, then using, a passkey",
+  "types": [
+   "sequence"
+  ],
+  "features": [
+   "morph",
+   "motion"
+  ],
+  "level": 3,
+  "source": {
+   "cite": "W3C WebAuthn Level 3",
+   "url": "https://www.w3.org/TR/webauthn-3/"
+  },
+  "story": "Registration morphs into authentication; shared participants stay put, messages crossfade.",
+  "group": "Sequence"
+ },
+ {
+  "id": "class-git-objects",
+  "title": "Git's object model",
+  "types": [
+   "class"
+  ],
+  "features": [
+   "mermaid"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "Pro Git §10.2",
+   "url": "https://git-scm.com/book/en/v2/Git-Internals-Git-Objects"
+  },
+  "story": "Blob, tree, commit, tag, and which points at which.",
+  "group": "Class"
+ },
+ {
+  "id": "class-library-figure-look",
+  "title": "Figure, Look, Drawer, Type",
+  "types": [
+   "class"
+  ],
+  "features": [
+   "own-format"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "own: REPO src/draw/Figure.ts, Drawer.ts, Type.ts"
+  },
+  "story": "The library's interfaces as the compiler declares them, read from source.",
+  "group": "Class",
+  "needs": "declarations reader"
+ },
+ {
+  "id": "class-dom-interfaces",
+  "title": "DOM interfaces from EventTarget to HTMLElement",
+  "types": [
+   "class"
+  ],
+  "features": [
+   "zoom",
+   "pin"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "WHATWG DOM",
+   "url": "https://dom.spec.whatwg.org/"
+  },
+  "story": "EventTarget, Node, Element, CharacterData, Text, Document: the inheritance a browser implements.",
+  "group": "Class"
+ },
+ {
+  "id": "class-activitystreams",
+  "title": "ActivityStreams 2.0 core types",
+  "types": [
+   "class"
+  ],
+  "features": [
+   "yaml"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "W3C",
+   "url": "https://www.w3.org/TR/activitystreams-core/"
+  },
+  "story": "Object, Link, Activity, IntransitiveActivity, Collection, OrderedCollection, CollectionPage.",
+  "group": "Class"
+ },
+ {
+  "id": "class-effect-schema-ast",
+  "title": "Effect Schema's AST, as shipped",
+  "types": [
+   "class"
+  ],
+  "features": [
+   "zoom",
+   "stress"
+  ],
+  "level": 3,
+  "source": {
+   "cite": "effect 4.1.7 src/SchemaAST.ts (in effect-diagram-spikes/baseline/node_modules/effect)"
+  },
+  "story": "The node classes behind every Schema the library is built on, from the exact pinned release.",
+  "group": "Class"
+ },
+ {
+  "id": "state-promise",
+  "title": "A promise settles once",
+  "types": [
+   "state"
+  ],
+  "features": [
+   "mermaid"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "ECMAScript (Promise objects)",
+   "url": "https://tc39.es/ecma262/"
+  },
+  "story": "Pending to fulfilled or rejected, and never back.",
+  "group": "State"
+ },
+ {
+  "id": "state-board-drag",
+  "title": "A drag on a board",
+  "types": [
+   "state"
+  ],
+  "features": [
+   "drag",
+   "steps"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "own: REPO src/drag/Allow.ts"
+  },
+  "story": "Grabbed, Moved, Cancelled, Released; Dropped only when the state is new.",
+  "group": "State"
+ },
+ {
+  "id": "state-tcp-connection",
+  "title": "TCP connection states",
+  "types": [
+   "state"
+  ],
+  "features": [
+   "mermaid",
+   "pin",
+   "room"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "RFC 9293 §3.3.2 Figure 5",
+   "url": "https://www.rfc-editor.org/rfc/rfc9293"
+  },
+  "story": "The eleven states from CLOSED to TIME-WAIT, each transition labelled as Figure 5 writes it.",
+  "group": "State"
+ },
+ {
+  "id": "state-k8s-container",
+  "title": "Kubernetes container states inside pod phases",
+  "types": [
+   "state"
+  ],
+  "features": [
+   "yaml",
+   "look"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "Kubernetes",
+   "url": "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/"
+  },
+  "story": "Waiting, Running, Terminated, nested in the pod's phase.",
+  "group": "State"
+ },
+ {
+  "id": "state-html-tokenizer",
+  "title": "The HTML tokenizer",
+  "types": [
+   "state"
+  ],
+  "features": [
+   "zoom",
+   "near",
+   "stress"
+  ],
+  "level": 3,
+  "source": {
+   "cite": "WHATWG HTML (84 states defined on the page)",
+   "url": "https://html.spec.whatwg.org/multipage/parsing.html"
+  },
+  "story": "A real state machine big enough to test layout, zoom and search.",
+  "group": "State"
+ },
+ {
+  "id": "er-osm-elements",
+  "title": "OpenStreetMap's data model",
+  "types": [
+   "er"
+  ],
+  "features": [
+   "mermaid"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "OSM wiki",
+   "url": "https://wiki.openstreetmap.org/wiki/Elements"
+  },
+  "story": "Nodes, ways, relations, tags, and members with roles.",
+  "group": "Entity relationship"
+ },
+ {
+  "id": "er-picture-marks",
+  "title": "A picture and its marks, from the Schema",
+  "types": [
+   "er"
+  ],
+  "features": [
+   "effect"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "own: REPO src/model/Mark.ts"
+  },
+  "story": "The library's own Schema drawn as an ER diagram.",
+  "group": "Entity relationship",
+  "needs": "Schema to ER"
+ },
+ {
+  "id": "er-gtfs-schedule",
+  "title": "GTFS Schedule: a transit feed's tables",
+  "types": [
+   "er"
+  ],
+  "features": [
+   "yaml",
+   "json",
+   "toml"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "GTFS reference",
+   "url": "https://gtfs.org/documentation/schedule/reference/"
+  },
+  "story": "agency, routes, trips, stop_times, stops, calendar, shapes, with the reference's keys.",
+  "group": "Entity relationship"
+ },
+ {
+  "id": "er-musicbrainz",
+  "title": "MusicBrainz's core entities",
+  "types": [
+   "er"
+  ],
+  "features": [
+   "look",
+   "pin"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "MusicBrainz",
+   "url": "https://musicbrainz.org/doc/MusicBrainz_Database/Schema"
+  },
+  "story": "Artist, release group, release, medium, track, recording, work, label.",
+  "group": "Entity relationship"
+ },
+ {
+  "id": "er-postgres-catalogs",
+  "title": "PostgreSQL system catalogs",
+  "types": [
+   "er"
+  ],
+  "features": [
+   "zoom",
+   "stress"
+  ],
+  "level": 3,
+  "source": {
+   "cite": "PostgreSQL",
+   "url": "https://www.postgresql.org/docs/current/catalogs.html"
+  },
+  "story": "pg_class, pg_attribute, pg_type, pg_namespace, pg_index, pg_constraint…: a wide real schema.",
+  "group": "Entity relationship"
+ },
+ {
+  "id": "gantt-effect-v4-releases",
+  "title": "Effect 4, release by release",
+  "types": [
+   "gantt"
+  ],
+  "features": [
+   "json"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "npm registry (time)",
+   "url": "https://registry.npmjs.org/effect"
+  },
+  "story": "Each 4.x release as a milestone, read from the registry's own timestamps.",
+  "group": "Gantt"
+ },
+ {
+  "id": "gantt-rewrite-lanes",
+  "title": "The rewrite's lanes, first commit to merge",
+  "types": [
+   "gantt"
+  ],
+  "features": [
+   "mermaid",
+   "look"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "own: git log --first-parent --merges history"
+  },
+  "story": "Each lane's span from its first commit to its merge into main.",
+  "group": "Gantt"
+ },
+ {
+  "id": "gantt-node-releases",
+  "title": "Node.js release lines",
+  "types": [
+   "gantt"
+  ],
+  "features": [
+   "json",
+   "look",
+   "room"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "Node.js Release WG",
+   "url": "https://raw.githubusercontent.com/nodejs/Release/main/schedule.json"
+  },
+  "story": "Current, Active LTS and Maintenance for each major, from the release team's file.",
+  "group": "Gantt"
+ },
+ {
+  "id": "gantt-python-versions",
+  "title": "Python versions: bugfix and security phases",
+  "types": [
+   "gantt"
+  ],
+  "features": [
+   "json",
+   "look"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "Python devguide;",
+   "url": "https://devguide.python.org/versions/"
+  },
+  "story": "Every 3.x from release to end of life, phases styled by status.",
+  "group": "Gantt"
+ },
+ {
+  "id": "gantt-rust-release-train",
+  "title": "Rust's six-week release train",
+  "types": [
+   "gantt"
+  ],
+  "features": [
+   "look",
+   "drag"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "Rust book appendix G;",
+   "url": "https://doc.rust-lang.org/book/appendix-07-nightly-rust.html"
+  },
+  "story": "Nightly, beta, stable: three trains overlapping, real version dates.",
+  "group": "Gantt"
+ },
+ {
+  "id": "git-trunk-based",
+  "title": "Trunk-based development with a release branch",
+  "types": [
+   "git"
+  ],
+  "features": [
+   "mermaid"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "",
+   "url": "https://trunkbaseddevelopment.com/"
+  },
+  "story": "Short branches into trunk, a release branch cut late, one cherry-pick.",
+  "group": "Git graph"
+ },
+ {
+  "id": "git-library-merges",
+  "title": "The lanes merged into main",
+  "types": [
+   "git"
+  ],
+  "features": [
+   "look",
+   "pin"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "own: git log --first-parent --merges history"
+  },
+  "story": "Four real lanes by their tips and merges.",
+  "group": "Git graph"
+ },
+ {
+  "id": "git-gitflow",
+  "title": "git-flow: develop, feature, release, hotfix",
+  "types": [
+   "git"
+  ],
+  "features": [
+   "yaml"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "V. Driessen",
+   "url": "https://nvie.com/posts/a-successful-git-branching-model/"
+  },
+  "story": "The model's five branch kinds, one release and one hotfix.",
+  "group": "Git graph"
+ },
+ {
+  "id": "git-linux-cycle",
+  "title": "A Linux kernel development cycle",
+  "types": [
+   "git"
+  ],
+  "features": [
+   "steps"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "kernel.org",
+   "url": "https://www.kernel.org/doc/html/latest/process/2.Process.html"
+  },
+  "story": "The merge window, the -rc releases, the final release.",
+  "group": "Git graph"
+ },
+ {
+  "id": "git-history-replay",
+  "title": "The library's history, replayed",
+  "types": [
+   "git"
+  ],
+  "features": [
+   "motion",
+   "near",
+   "score",
+   "stress"
+  ],
+  "level": 3,
+  "source": {
+   "cite": "own: history (1,484 commits)"
+  },
+  "story": "The graph grows commit by commit as a score plays the real log.",
+  "group": "Git graph",
+  "needs": "stable incremental git layout"
+ },
+ {
+  "id": "xychart-bytes-vs-budget",
+  "title": "Each entry's gzipped bytes against its budget",
+  "types": [
+   "xychart"
+  ],
+  "features": [
+   "json"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "own: REPO bench/budgets.json + bun run bench --only bytes"
+  },
+  "story": "Bars for bytes, a line for the budget, per export entry.",
+  "group": "XY chart"
+ },
+ {
+  "id": "xychart-layout-ms",
+  "title": "Layout time at 20, 50 and 200 nodes",
+  "types": [
+   "xychart"
+  ],
+  "features": [
+   "perf"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "own: REPO bench/budgets.json (2/5/15 ms) + bench run"
+  },
+  "story": "Measured layout time against the budget, on the machine that ran the docs build.",
+  "group": "XY chart"
+ },
+ {
+  "id": "xychart-keeling-curve",
+  "title": "Carbon dioxide at Mauna Loa",
+  "types": [
+   "xychart"
+  ],
+  "features": [
+   "csv",
+   "room"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "NOAA GML; CSV",
+   "url": "https://gml.noaa.gov/ccgg/trends/data.html"
+  },
+  "story": "Monthly mean CO2 since 1958, the seasonal cycle on the rise.",
+  "group": "XY chart",
+  "needs": "CSV reader"
+ },
+ {
+  "id": "xychart-gistemp",
+  "title": "Global temperature anomaly",
+  "types": [
+   "xychart"
+  ],
+  "features": [
+   "csv",
+   "look"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "NASA GISTEMP; CSV",
+   "url": "https://data.giss.nasa.gov/gistemp/"
+  },
+  "story": "Annual anomaly against 1951–1980, a zero rule and a trend look.",
+  "group": "XY chart"
+ },
+ {
+  "id": "xychart-effect-downloads",
+  "title": "Daily downloads of effect over a year",
+  "types": [
+   "xychart"
+  ],
+  "features": [
+   "json",
+   "effect"
+  ],
+  "level": 3,
+  "source": {
+   "cite": "npm API",
+   "url": "https://api.npmjs.org/downloads/range/last-year/effect"
+  },
+  "story": "A year of real daily counts, fetched in an Effect program and drawn weekly.",
+  "group": "XY chart"
+ },
+ {
+  "id": "pie-corpus-by-type",
+  "title": "Mermaid's documented examples, by type",
+  "types": [
+   "pie"
+  ],
+  "features": [
+   "mermaid"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "own: REPO test/corpus/*-docs.json (522)"
+  },
+  "story": "Which types Mermaid documents most; the long tail as \"other\".",
+  "group": "Pie"
+ },
+ {
+  "id": "pie-src-by-area",
+  "title": "Where the library's lines are",
+  "types": [
+   "pie"
+  ],
+  "features": [
+   "look"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "own: R/tools/loc.py over REPO src"
+  },
+  "story": "Lines by folder, labels inside slices, no legend.",
+  "group": "Pie"
+ },
+ {
+  "id": "pie-us-electricity",
+  "title": "US electricity generation by source",
+  "types": [
+   "pie"
+  ],
+  "features": [
+   "look",
+   "contrast"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "EIA",
+   "url": "https://www.eia.gov/tools/faqs/faq.php?id=427&t=3"
+  },
+  "story": "Shares of utility-scale generation for the latest year EIA lists.",
+  "group": "Pie"
+ },
+ {
+  "id": "pie-effect-versions-in-use",
+  "title": "Which effect versions were downloaded last week",
+  "types": [
+   "pie"
+  ],
+  "features": [
+   "json",
+   "pin"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "npm API",
+   "url": "https://api.npmjs.org/versions/effect/last-week"
+  },
+  "story": "A donut of real weekly downloads by version, the total in the hole.",
+  "group": "Pie"
+ },
+ {
+  "id": "mindmap-library-entrypoints",
+  "title": "What the library does, by entry point",
+  "types": [
+   "mindmap"
+  ],
+  "features": [
+   "mermaid"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "own: REPO package.json exports (22 entries)"
+  },
+  "story": "Each entry point and what it is for.",
+  "group": "Mind map"
+ },
+ {
+  "id": "mindmap-owasp-top10",
+  "title": "OWASP Top 10",
+  "types": [
+   "mindmap"
+  ],
+  "features": [
+   "yaml"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "OWASP",
+   "url": "https://owasp.org/Top10/2025/"
+  },
+  "story": "The ten categories as published.",
+  "group": "Mind map"
+ },
+ {
+  "id": "mindmap-wcag22",
+  "title": "WCAG 2.2: principles and guidelines",
+  "types": [
+   "mindmap"
+  ],
+  "features": [
+   "look",
+   "a11y"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "W3C",
+   "url": "https://www.w3.org/TR/WCAG22/"
+  },
+  "story": "Four principles, their guidelines, success criteria by level.",
+  "group": "Mind map"
+ },
+ {
+  "id": "mindmap-effect-areas",
+  "title": "Effect 4.1.7 by area and stability",
+  "types": [
+   "mindmap"
+  ],
+  "features": [
+   "look",
+   "zoom"
+  ],
+  "level": 3,
+  "source": {
+   "cite": "inventory: R/inventory/partition.json, effect-4.1.7.json"
+  },
+  "story": "Modules by area, stable/unstable/experimental as a look rule.",
+  "group": "Mind map"
+ },
+ {
+  "id": "timeline-library-weeks",
+  "title": "What landed on main, week by week",
+  "types": [
+   "timeline"
+  ],
+  "features": [
+   "mermaid",
+   "room"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "own: git log --first-parent --merges history"
+  },
+  "story": "Runs across on a desktop, down on a phone.",
+  "group": "Timeline"
+ },
+ {
+  "id": "timeline-http-versions",
+  "title": "HTTP from 1.0 to 3",
+  "types": [
+   "timeline"
+  ],
+  "features": [
+   "yaml"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "RFC 1945, RFC 9112, RFC 9113, RFC 9114",
+   "url": "https://www.rfc-editor.org/rfc/rfc1945"
+  },
+  "story": "Each version by the RFC that defined it and its year.",
+  "group": "Timeline"
+ },
+ {
+  "id": "timeline-unicode-versions",
+  "title": "Unicode versions",
+  "types": [
+   "timeline"
+  ],
+  "features": [
+   "room"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "Unicode",
+   "url": "https://www.unicode.org/versions/enumeratedversions.html"
+  },
+  "story": "Every version and its year: a long timeline for narrow rooms.",
+  "group": "Timeline"
+ },
+ {
+  "id": "timeline-mermaid-types",
+  "title": "When each diagram type arrived in Mermaid",
+  "types": [
+   "timeline"
+  ],
+  "features": [
+   "pin"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "Mermaid releases",
+   "url": "https://github.com/mermaid-js/mermaid/releases"
+  },
+  "story": "The 33 types this library draws, placed by the release that introduced each.",
+  "group": "Timeline"
+ },
+ {
+  "id": "sankey-src-public-internal",
+  "title": "Source lines, public and internal, by area",
+  "types": [
+   "sankey"
+  ],
+  "features": [
+   "mermaid"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "own: R/tools/loc.py over REPO src"
+  },
+  "story": "Lines flow from each area into public and internal code.",
+  "group": "Sankey"
+ },
+ {
+  "id": "sankey-us-energy-flow",
+  "title": "US energy flow",
+  "types": [
+   "sankey"
+  ],
+  "features": [
+   "csv",
+   "look"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "LLNL",
+   "url": "https://flowcharts.llnl.gov/commodities/energy"
+  },
+  "story": "Sources to sectors to services and rejected energy, in quads: the canonical Sankey.",
+  "group": "Sankey"
+ },
+ {
+  "id": "sankey-federal-budget",
+  "title": "Federal revenue to spending",
+  "types": [
+   "sankey"
+  ],
+  "features": [
+   "json"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "US Treasury Fiscal Data",
+   "url": "https://fiscaldata.treasury.gov/americas-finance-guide/"
+  },
+  "story": "Receipts by source into outlays by category for the latest fiscal year.",
+  "group": "Sankey"
+ },
+ {
+  "id": "sankey-entry-bytes",
+  "title": "Where each entry's bytes come from",
+  "types": [
+   "sankey"
+  ],
+  "features": [
+   "perf",
+   "zoom"
+  ],
+  "level": 3,
+  "source": {
+   "cite": "own: REPO bench/bytes.ts + the bundler's metafile"
+  },
+  "story": "Gzipped bytes from module to export entry: the size budget as flow.",
+  "group": "Sankey"
+ },
+ {
+  "id": "quadrant-types-lines-examples",
+  "title": "Types by lines of code and documented examples",
+  "types": [
+   "quadrant"
+  ],
+  "features": [
+   "mermaid"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "own: loc.py per src/types/<T>.ts + test/corpus counts"
+  },
+  "story": "Which types cost the most code for how much Mermaid documents them.",
+  "group": "Quadrant"
+ },
+ {
+  "id": "quadrant-languages-admired-desired",
+  "title": "Languages: admired and desired",
+  "types": [
+   "quadrant"
+  ],
+  "features": [
+   "json",
+   "drag"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "Stack Overflow Developer Survey 2025",
+   "url": "https://survey.stackoverflow.co/2025/"
+  },
+  "story": "Each language by its share admired and desired; drag one to guess, then see the survey.",
+  "group": "Quadrant"
+ },
+ {
+  "id": "quadrant-life-gdp",
+  "title": "Life expectancy and GDP per capita",
+  "types": [
+   "quadrant"
+  ],
+  "features": [
+   "csv"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "Our World in Data",
+   "url": "https://ourworldindata.org/grapher/life-expectancy-vs-gdp-per-capita"
+  },
+  "story": "Countries by two normalised indicators, split at the medians.",
+  "group": "Quadrant"
+ },
+ {
+  "id": "requirement-bundle-budgets",
+  "title": "Bundle budgets as requirements",
+  "types": [
+   "requirement"
+  ],
+  "features": [
+   "json",
+   "test"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "own: REPO bench/budgets.json"
+  },
+  "story": "Each budget a requirement, verified by `bun run bench --check`.",
+  "group": "Requirement"
+ },
+ {
+  "id": "requirement-wcag-contrast",
+  "title": "Contrast requirements traced to the check",
+  "types": [
+   "requirement"
+  ],
+  "features": [
+   "contrast",
+   "a11y"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "WCAG 2.2 SC 1.4.3, 1.4.11; own: REPO src/internal/picture/Contrast.ts",
+   "url": "https://www.w3.org/TR/WCAG22/"
+  },
+  "story": "Which success criterion the library's contrast check verifies, and how.",
+  "group": "Requirement"
+ },
+ {
+  "id": "requirement-mcp-tools",
+  "title": "MCP tool requirements, met by tests",
+  "types": [
+   "requirement"
+  ],
+  "features": [
+   "mcp",
+   "test"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "MCP tools; own: REPO test/cli/mcp.test.ts",
+   "url": "https://modelcontextprotocol.io/specification/2025-11-25/server/tools"
+  },
+  "story": "The spec's MUST/SHOULD for tools, each satisfied by a named test.",
+  "group": "Requirement"
+ },
+ {
+  "id": "c4-library-context",
+  "title": "Who uses effect-diagram, and what it uses",
+  "types": [
+   "c4"
+  ],
+  "features": [
+   "mermaid"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "own: REPO package.json, docs/cli.md"
+  },
+  "story": "Authors, agents and readers; npm, MCP clients, resvg.",
+  "group": "C4"
+ },
+ {
+  "id": "c4-mcp-containers",
+  "title": "Inside the MCP server",
+  "types": [
+   "c4"
+  ],
+  "features": [
+   "pin"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "own: REPO src/cli/mcp/main.ts"
+  },
+  "story": "The bin, the stdio server, the PNG writer, the font files `--fonts` names.",
+  "group": "C4"
+ },
+ {
+  "id": "c4-kubernetes",
+  "title": "Kubernetes control plane and nodes",
+  "types": [
+   "c4"
+  ],
+  "features": [
+   "look",
+   "room"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "Kubernetes",
+   "url": "https://kubernetes.io/docs/concepts/overview/components/"
+  },
+  "story": "API server, etcd, scheduler, controller managers; kubelet, kube-proxy, runtime.",
+  "group": "C4"
+ },
+ {
+  "id": "c4-wikimedia",
+  "title": "Wikimedia's infrastructure",
+  "types": [
+   "c4"
+  ],
+  "features": [
+   "zoom",
+   "stress"
+  ],
+  "level": 3,
+  "source": {
+   "cite": "Wikitech",
+   "url": "https://wikitech.wikimedia.org/wiki/Wikimedia_infrastructure"
+  },
+  "story": "A large public system at context and container level.",
+  "group": "C4"
+ },
+ {
+  "id": "block-format-render-steps",
+  "title": "Format.render, three steps to a row",
+  "types": [
+   "block"
+  ],
+  "features": [
+   "mermaid"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "own: REPO src/draw/Format.ts"
+  },
+  "story": "The pipeline as a grid of blocks.",
+  "group": "Block"
+ },
+ {
+  "id": "block-css-box-model",
+  "title": "The CSS box model",
+  "types": [
+   "block"
+  ],
+  "features": [
+   "paint"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "W3C CSS Box 4",
+   "url": "https://www.w3.org/TR/css-box-4/"
+  },
+  "story": "Margin, border, padding, content, nested.",
+  "group": "Block"
+ },
+ {
+  "id": "block-internet-layers",
+  "title": "The Internet's protocol layers",
+  "types": [
+   "block"
+  ],
+  "features": [
+   "yaml"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "RFC 1122 §1.3",
+   "url": "https://www.rfc-editor.org/rfc/rfc1122"
+  },
+  "story": "Application, transport, internet, link, with protocols in each.",
+  "group": "Block"
+ },
+ {
+  "id": "block-sqlite-file",
+  "title": "Inside an SQLite database file",
+  "types": [
+   "block"
+  ],
+  "features": [
+   "room"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "SQLite",
+   "url": "https://www.sqlite.org/fileformat.html"
+  },
+  "story": "The 100-byte header, then pages; blocks that span columns.",
+  "group": "Block"
+ },
+ {
+  "id": "architecture-docker",
+  "title": "Docker's client, daemon and registry",
+  "types": [
+   "architecture"
+  ],
+  "features": [
+   "mermaid"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "Docker",
+   "url": "https://docs.docker.com/get-started/docker-overview/"
+  },
+  "story": "The three parts and what moves between them.",
+  "group": "Architecture"
+ },
+ {
+  "id": "architecture-board-imports",
+  "title": "What a board imports",
+  "types": [
+   "architecture"
+  ],
+  "features": [
+   "pin"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "own: REPO src/ui/Board.ts → src/draw/Board.ts → src/model/Mark.ts"
+  },
+  "story": "The import chain from the presenter to the model.",
+  "group": "Architecture"
+ },
+ {
+  "id": "architecture-effect-platform",
+  "title": "Effect platform services and their Bun layers",
+  "types": [
+   "architecture"
+  ],
+  "features": [
+   "effect",
+   "look"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "inventory: R/inventory/platform-bun-4.1.7.json, effect-4.1.7.json"
+  },
+  "story": "FileSystem, Path, HTTP and friends, and which layer provides each.",
+  "group": "Architecture"
+ },
+ {
+  "id": "architecture-service-worker",
+  "title": "A service worker between page and network",
+  "types": [
+   "architecture"
+  ],
+  "features": [
+   "steps"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "W3C Service Workers",
+   "url": "https://www.w3.org/TR/service-workers/"
+  },
+  "story": "Page, worker, cache, network: who answers a fetch.",
+  "group": "Architecture"
+ },
+ {
+  "id": "packet-png-ihdr",
+  "title": "The first 33 bytes of a PNG this library wrote",
+  "types": [
+   "packet"
+  ],
+  "features": [
+   "png"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "own: a PNG from png-cli-draw; W3C PNG",
+   "url": "https://www.w3.org/TR/png-3/"
+  },
+  "story": "Signature, IHDR, width, height, depth, colour type, CRC: read from a real file.",
+  "group": "Packet"
+ },
+ {
+  "id": "packet-ipv4-header",
+  "title": "The IPv4 header",
+  "types": [
+   "packet"
+  ],
+  "features": [
+   "mermaid"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "RFC 791 §3.1",
+   "url": "https://www.rfc-editor.org/rfc/rfc791"
+  },
+  "story": "Version to options, 32 bits a row.",
+  "group": "Packet"
+ },
+ {
+  "id": "packet-tcp-header",
+  "title": "The TCP header",
+  "types": [
+   "packet"
+  ],
+  "features": [
+   "look"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "RFC 9293 §3.1 Figure 1",
+   "url": "https://www.rfc-editor.org/rfc/rfc9293"
+  },
+  "story": "Ports, sequence, acknowledgment, flags, window, checksum.",
+  "group": "Packet"
+ },
+ {
+  "id": "packet-quic-long-header",
+  "title": "A QUIC long header",
+  "types": [
+   "packet"
+  ],
+  "features": [
+   "room"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "RFC 9000 §17.2",
+   "url": "https://www.rfc-editor.org/rfc/rfc9000"
+  },
+  "story": "Variable-length fields wrapping across rows.",
+  "group": "Packet"
+ },
+ {
+  "id": "kanban-rewrite-plan",
+  "title": "The rewrite plan by status",
+  "types": [
+   "kanban"
+  ],
+  "features": [
+   "mermaid"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "own: RW/plan steps (this planning session's output)"
+  },
+  "story": "Each plan step as a card, by its status.",
+  "group": "Kanban"
+ },
+ {
+  "id": "kanban-repo-issues",
+  "title": "effect-diagram's issues by label",
+  "types": [
+   "kanban"
+  ],
+  "features": [
+   "json"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "own: GitHub issues of REPO (gh issue list --json)"
+  },
+  "story": "Real issues by label and state.",
+  "group": "Kanban"
+ },
+ {
+  "id": "kanban-effect-issues",
+  "title": "Effect's open issues, triaged locally",
+  "types": [
+   "kanban"
+  ],
+  "features": [
+   "drag",
+   "keyboard"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "",
+   "url": "https://github.com/Effect-TS/effect/issues"
+  },
+  "story": "Real issues; a reader drags cards to triage their own copy.",
+  "group": "Kanban"
+ },
+ {
+  "id": "kanban-wip-limits",
+  "title": "A board that refuses a fourth card",
+  "types": [
+   "kanban"
+  ],
+  "features": [
+   "drag",
+   "check"
+  ],
+  "level": 3,
+  "source": {
+   "cite": "own: same data as kanban-repo-issues"
+  },
+  "story": "A WIP limit as a check: the drag that breaks it is offered but never dropped.",
+  "group": "Kanban"
+ },
+ {
+  "id": "radar-types-two-files",
+  "title": "Six types' model and grammar files, in lines",
+  "types": [
+   "radar"
+  ],
+  "features": [
+   "mermaid"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "own: loc.py on src/types/<T>.ts and src/mermaid/<T>.ts"
+  },
+  "story": "Where each type's code is: model or grammar.",
+  "group": "Radar"
+ },
+ {
+  "id": "radar-types-capabilities",
+  "title": "What six types can do",
+  "types": [
+   "radar"
+  ],
+  "features": [
+   "look"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "own: per type, counts of problem codes, layout constants, drag moves, forms in REPO src/types"
+  },
+  "story": "The library's own registry, measured per type.",
+  "group": "Radar"
+ },
+ {
+  "id": "radar-energy-mix",
+  "title": "Electricity mix of five countries",
+  "types": [
+   "radar"
+  ],
+  "features": [
+   "csv",
+   "pin"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "Our World in Data energy data",
+   "url": "https://github.com/owid/energy-data"
+  },
+  "story": "Share of coal, gas, nuclear, hydro, wind, solar for each country, one curve each.",
+  "group": "Radar"
+ },
+ {
+  "id": "treemap-src-by-folder",
+  "title": "The library's source by folder",
+  "types": [
+   "treemap"
+  ],
+  "features": [
+   "mermaid"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "own: loc.py over REPO src"
+  },
+  "story": "Nested rectangles by lines, headers summing their leaves.",
+  "group": "Treemap"
+ },
+ {
+  "id": "treemap-effect-exports",
+  "title": "Effect 4.1.7's exports by module",
+  "types": [
+   "treemap"
+  ],
+  "features": [
+   "zoom"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "inventory: R/inventory/effect-4.1.7.json (9,429 exports)"
+  },
+  "story": "Where Effect's API surface is.",
+  "group": "Treemap"
+ },
+ {
+  "id": "treemap-federal-agencies",
+  "title": "Federal spending by agency",
+  "types": [
+   "treemap"
+  ],
+  "features": [
+   "json",
+   "look"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "USAspending",
+   "url": "https://www.usaspending.gov/explorer/agency"
+  },
+  "story": "Agencies by budgetary resources, sub-agencies nested.",
+  "group": "Treemap"
+ },
+ {
+  "id": "treemap-types-bundle",
+  "title": "What's inside ./types (253,751 B gzipped)",
+  "types": [
+   "treemap"
+  ],
+  "features": [
+   "perf",
+   "zoom",
+   "stress"
+  ],
+  "level": 3,
+  "source": {
+   "cite": "own: bundler metafile of the ./types entry"
+  },
+  "story": "Bytes by module, drill in by press.",
+  "group": "Treemap"
+ },
+ {
+  "id": "railroad-mermaid-pie",
+  "title": "A pie's text, as the reader reads it",
+  "types": [
+   "railroad"
+  ],
+  "features": [
+   "mermaid"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "own: REPO src/mermaid/Pie.ts"
+  },
+  "story": "\"pie\", showData, title, accessible title, slices.",
+  "group": "Railroad"
+ },
+ {
+  "id": "railroad-json",
+  "title": "JSON's grammar",
+  "types": [
+   "railroad"
+  ],
+  "features": [
+   "look"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "RFC 8259 §2–7;",
+   "url": "https://www.rfc-editor.org/rfc/rfc8259"
+  },
+  "story": "The railroads json.org made famous, from the RFC.",
+  "group": "Railroad"
+ },
+ {
+  "id": "railroad-uri-abnf",
+  "title": "URI syntax in ABNF",
+  "types": [
+   "railroad"
+  ],
+  "features": [
+   "zoom"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "RFC 3986 Appendix A; ABNF RFC 5234",
+   "url": "https://www.rfc-editor.org/rfc/rfc3986"
+  },
+  "story": "The collected ABNF, rule by rule.",
+  "group": "Railroad"
+ },
+ {
+  "id": "railroad-semver",
+  "title": "A valid SemVer version",
+  "types": [
+   "railroad"
+  ],
+  "features": [
+   "check"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "SemVer 2.0.0 BNF",
+   "url": "https://semver.org/"
+  },
+  "story": "Major.minor.patch, pre-release, build metadata.",
+  "group": "Railroad"
+ },
+ {
+  "id": "swimlane-drag-roles",
+  "title": "Who does what in a drag",
+  "types": [
+   "swimlane"
+  ],
+  "features": [
+   "mermaid"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "own: REPO src/drag/Allow.ts, src/draw/Board.ts"
+  },
+  "story": "Board holds the grab; the page keeps the drop.",
+  "group": "Swimlane"
+ },
+ {
+  "id": "swimlane-release",
+  "title": "Releasing effect-diagram",
+  "types": [
+   "swimlane"
+  ],
+  "features": [
+   "steps"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "own: REPO docs/RELEASING.md, .github/workflows/publish.yml"
+  },
+  "story": "Maintainer, CI, npm: the release as it actually runs.",
+  "group": "Swimlane"
+ },
+ {
+  "id": "swimlane-rfc-publication",
+  "title": "How an RFC is published",
+  "types": [
+   "swimlane"
+  ],
+  "features": [
+   "look"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "RFC 2026; IETF",
+   "url": "https://www.rfc-editor.org/rfc/rfc2026"
+  },
+  "story": "Author, working group, IESG, RFC Editor.",
+  "group": "Swimlane"
+ },
+ {
+  "id": "swimlane-character-edit",
+  "title": "One page edit by the docs character",
+  "types": [
+   "swimlane"
+  ],
+  "features": [
+   "genui",
+   "character"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "own: the docs app's edit flow (RW context/CHARACTER-AND-GENUI.md, \"One edit, end to end\")"
+  },
+  "story": "Browser, agent endpoint, model, library, page: six steps.",
+  "group": "Swimlane"
+ },
+ {
+  "id": "agentflow-check-fix-look",
+  "title": "An agent's loop on the MCP server",
+  "types": [
+   "agentflow"
+  ],
+  "features": [
+   "mcp"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "own: REPO src/cli/mcp/Tools.ts"
+  },
+  "story": "check, fix where a change is written out, look.",
+  "group": "Agent flow"
+ },
+ {
+  "id": "agentflow-effective-agents",
+  "title": "Five agent workflows",
+  "types": [
+   "agentflow"
+  ],
+  "features": [
+   "look"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "Anthropic",
+   "url": "https://www.anthropic.com/engineering/building-effective-agents"
+  },
+  "story": "Prompt chaining, routing, parallelization, orchestrator-workers, evaluator-optimizer as frames.",
+  "group": "Agent flow"
+ },
+ {
+  "id": "agentflow-character-turn",
+  "title": "The docs character's turn",
+  "types": [
+   "agentflow"
+  ],
+  "features": [
+   "genui",
+   "character"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "own: docs app design (scores written by the model, validated, one retry)"
+  },
+  "story": "Read facts, write a score, validate, retry once, perform.",
+  "group": "Agent flow"
+ },
+ {
+  "id": "agentflow-planning-session",
+  "title": "This planning session's lanes",
+  "types": [
+   "agentflow"
+  ],
+  "features": [
+   "zoom",
+   "stress"
+  ],
+  "level": 3,
+  "source": {
+   "cite": "own: RW/research/brief/*.md"
+  },
+  "story": "Lead and subagents R2–R10 as flows with their inputs and outputs.",
+  "group": "Agent flow"
+ },
+ {
+  "id": "ishikawa-problem-codes",
+  "title": "Where the library's problems are found",
+  "types": [
+   "ishikawa"
+  ],
+  "features": [
+   "mermaid"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "own: REPO problem codes (180) by module"
+  },
+  "story": "Readers, model checks, limits, picture checks.",
+  "group": "Ishikawa"
+ },
+ {
+  "id": "ishikawa-gitlab-2017",
+  "title": "GitLab.com's 2017 database outage",
+  "types": [
+   "ishikawa"
+  ],
+  "features": [
+   "room"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "GitLab postmortem",
+   "url": "https://about.gitlab.com/blog/2017/02/10/postmortem-of-database-outage-of-january-31/"
+  },
+  "story": "The causes the postmortem names, by category.",
+  "group": "Ishikawa"
+ },
+ {
+  "id": "ishikawa-crowdstrike-2024",
+  "title": "CrowdStrike Channel File 291",
+  "types": [
+   "ishikawa"
+  ],
+  "features": [
+   "look"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "CrowdStrike RCA (PDF)",
+   "url": "https://www.crowdstrike.com/wp-content/uploads/2024/08/Channel-File-291-Incident-Root-Cause-Analysis-08.06.2024.pdf"
+  },
+  "story": "The findings of the published root cause analysis as bones.",
+  "group": "Ishikawa"
+ },
+ {
+  "id": "wardley-diagram-on-page",
+  "title": "What a diagram on a page needs",
+  "types": [
+   "wardley"
+  ],
+  "features": [
+   "mermaid"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "own: placed by rule (visibility by step; evolution by version: 0.x, ≥1.0, W3C standard)"
+  },
+  "story": "No judgement: every position follows from a stated rule.",
+  "group": "Wardley"
+ },
+ {
+  "id": "wardley-effect-ecosystem",
+  "title": "The Effect ecosystem by maturity",
+  "types": [
+   "wardley"
+  ],
+  "features": [
+   "look"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "npm registry versions () + inventory stability tags",
+   "url": "https://registry.npmjs.org/effect"
+  },
+  "story": "Same rule, applied to effect, platform-bun and Effect UI.",
+  "group": "Wardley"
+ },
+ {
+  "id": "wardley-docs-character",
+  "title": "The docs character's value chain",
+  "types": [
+   "wardley"
+  ],
+  "features": [
+   "character"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "own: the docs app's dependencies by version"
+  },
+  "story": "Reader, page, character, score, library, Effect UI, browser.",
+  "group": "Wardley"
+ },
+ {
+  "id": "usecase-library-actors",
+  "title": "Who does what with the library",
+  "types": [
+   "usecase"
+  ],
+  "features": [
+   "mermaid"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "own: REPO README.md, docs/cli.md"
+  },
+  "story": "An author draws, an agent checks and fixes, a reader pins and drags.",
+  "group": "Use case"
+ },
+ {
+  "id": "usecase-mcp-roles",
+  "title": "Host, client, server, user",
+  "types": [
+   "usecase"
+  ],
+  "features": [
+   "look"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "MCP architecture",
+   "url": "https://modelcontextprotocol.io/specification/2025-11-25/architecture"
+  },
+  "story": "The roles the spec defines and what each does.",
+  "group": "Use case"
+ },
+ {
+  "id": "usecase-gtfs-realtime",
+  "title": "Who uses GTFS Realtime",
+  "types": [
+   "usecase"
+  ],
+  "features": [
+   "yaml"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "GTFS Realtime",
+   "url": "https://gtfs.org/documentation/realtime/reference/"
+  },
+  "story": "Trip updates, vehicle positions, service alerts, and their consumers.",
+  "group": "Use case"
+ },
+ {
+  "id": "treeview-repo-src",
+  "title": "effect-diagram's src",
+  "types": [
+   "treeview"
+  ],
+  "features": [
+   "mermaid"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "own: git ls-tree -r main src"
+  },
+  "story": "The repo as a file explorer shows it.",
+  "group": "Tree view"
+ },
+ {
+  "id": "treeview-fhs",
+  "title": "The Filesystem Hierarchy Standard",
+  "types": [
+   "treeview"
+  ],
+  "features": [
+   "look"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "FHS 3.0",
+   "url": "https://refspecs.linuxfoundation.org/FHS_3.0/fhs/index.html"
+  },
+  "story": "/bin to /var, each with its purpose.",
+  "group": "Tree view"
+ },
+ {
+  "id": "treeview-effect-package",
+  "title": "The effect 4.1.7 package",
+  "types": [
+   "treeview"
+  ],
+  "features": [
+   "zoom",
+   "stress"
+  ],
+  "level": 3,
+  "source": {
+   "cite": "effect-diagram-spikes/baseline/node_modules/effect"
+  },
+  "story": "Hundreds of entries: collapse, search, zoom.",
+  "group": "Tree view"
+ },
+ {
+  "id": "eventmodeling-board-drag",
+  "title": "A drag as events",
+  "types": [
+   "eventmodeling"
+  ],
+  "features": [
+   "mermaid"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "own: REPO src/draw/Board.ts"
+  },
+  "story": "View, Grabbed, Released, Dropped, the page's state, the next view.",
+  "group": "Event modeling"
+ },
+ {
+  "id": "eventmodeling-github-pr",
+  "title": "A pull request's life in webhook events",
+  "types": [
+   "eventmodeling"
+  ],
+  "features": [
+   "json"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "GitHub",
+   "url": "https://docs.github.com/en/webhooks/webhook-events-and-payloads"
+  },
+  "story": "opened, synchronize, review submitted, check completed, closed and merged.",
+  "group": "Event modeling"
+ },
+ {
+  "id": "eventmodeling-page-edit",
+  "title": "A page edit, command to read model",
+  "types": [
+   "eventmodeling"
+  ],
+  "features": [
+   "genui"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "own: docs app edit flow (JSON Patch against the page Schema)"
+  },
+  "story": "proposeEdit, PatchValidated, DraftSaved, PageShown.",
+  "group": "Event modeling"
+ },
+ {
+  "id": "cynefin-library-problems",
+  "title": "The library's problems by what settles them",
+  "types": [
+   "cynefin"
+  ],
+  "features": [
+   "mermaid"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "own: REPO problem codes with change (clear), drawing checks (complicated), model choice (complex), load failures (chaotic)"
+  },
+  "story": "Placed by rule, not judgement.",
+  "group": "Cynefin"
+ },
+ {
+  "id": "cynefin-hbr-2007",
+  "title": "The framework as first published for leaders",
+  "types": [
+   "cynefin"
+  ],
+  "features": [
+   "look"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "Snowden & Boone, HBR 2007",
+   "url": "https://hbr.org/2007/11/a-leaders-framework-for-decision-making"
+  },
+  "story": "Each domain with the article's own examples and moves.",
+  "group": "Cynefin"
+ },
+ {
+  "id": "cynefin-ci-failures",
+  "title": "CI failures in the history, by domain",
+  "types": [
+   "cynefin"
+  ],
+  "features": [
+   "json"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "own: history commits that fixed a failing check, placed by the same rule"
+  },
+  "story": "Real failures, a stated rule, no opinion.",
+  "group": "Cynefin"
+ },
+ {
+  "id": "venn-peer-deps",
+  "title": "What two entry points need beside them",
+  "types": [
+   "venn"
+  ],
+  "features": [
+   "mermaid"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "own: REPO package.json peer and optional dependencies"
+  },
+  "story": "Effect UI for the board, resvg for PNG, effect for both.",
+  "group": "Venn"
+ },
+ {
+  "id": "venn-types-three-tools",
+  "title": "Which diagram types each tool draws",
+  "types": [
+   "venn"
+  ],
+  "features": [
+   "look"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "Mermaid 12.4.1 docs (syntax list); REPO test/corpus/LICENSE-pele (Pele 1.13.0); REPO src/types",
+   "url": "https://mermaid.js.org/syntax/flowchart.html"
+  },
+  "story": "Mermaid, Pele and effect-diagram as sets of types.",
+  "group": "Venn"
+ },
+ {
+  "id": "venn-exports-used",
+  "title": "Exports used by docs, tests and examples",
+  "types": [
+   "venn"
+  ],
+  "features": [
+   "test"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "own: import scan of the docs app, test/, examples/"
+  },
+  "story": "Which public names each consumer exercises; the outside of all three is untested surface.",
+  "group": "Venn"
+ },
+ {
+  "id": "journey-first-png",
+  "title": "From install to a first PNG",
+  "types": [
+   "journey"
+  ],
+  "features": [
+   "cli",
+   "png"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "own: each step timed on a clean machine; score by a stated rule from seconds"
+  },
+  "story": "Install, write, check, draw, open: where a new user waits.",
+  "group": "Journey"
+ },
+ {
+  "id": "journey-agent-session",
+  "title": "An agent's session, step by step",
+  "types": [
+   "journey"
+  ],
+  "features": [
+   "mcp"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "own: a recorded MCP transcript; score = 5 − retries per step (min 1)"
+  },
+  "story": "Where agents stumble, from a real recording.",
+  "group": "Journey"
+ },
+ {
+  "id": "journey-ci-run",
+  "title": "One CI run, job by job",
+  "types": [
+   "journey"
+  ],
+  "features": [
+   "json"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "GitHub Actions runs of REPO ()",
+   "url": "https://docs.github.com/en/rest/actions/workflow-runs"
+  },
+  "story": "Each step's duration mapped to a score by rule.",
+  "group": "Journey"
+ },
+ {
+  "id": "info-version",
+  "title": "Which version drew this",
+  "types": [
+   "info"
+  ],
+  "features": [
+   "mermaid"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "own: REPO package.json version"
+  },
+  "story": "The diagram a bug report pastes first.",
+  "group": "Info"
+ },
+ {
+  "id": "look-light-dark-system",
+  "title": "One diagram in light, dark and the reader's setting",
+  "types": [
+   "flowchart"
+  ],
+  "features": [
+   "look",
+   "theme"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "data of flowchart-format-render"
+  },
+  "story": "The same picture painted three ways, no layout change.",
+  "group": "Looks and themes"
+ },
+ {
+  "id": "look-uswds-tokens",
+  "title": "A theme from USWDS colour tokens",
+  "types": [
+   "flowchart",
+   "xychart",
+   "gantt",
+   "sequence",
+   "pie",
+   "er"
+  ],
+  "features": [
+   "theme",
+   "contrast"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "USWDS",
+   "url": "https://designsystem.digital.gov/design-tokens/color/overview/"
+  },
+  "story": "Public design tokens as a look, applied across six types.",
+  "group": "Looks and themes"
+ },
+ {
+  "id": "look-govuk-colours",
+  "title": "A theme from the GOV.UK palette",
+  "types": [
+   "c4",
+   "swimlane"
+  ],
+  "features": [
+   "theme"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "GOV.UK Design System",
+   "url": "https://design-system.service.gov.uk/styles/colour/"
+  },
+  "story": "A second real system; the same models, re-themed.",
+  "group": "Looks and themes"
+ },
+ {
+  "id": "look-critical-path-rule",
+  "title": "Highlight the critical path",
+  "types": [
+   "gantt"
+  ],
+  "features": [
+   "look"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "data of gantt-rust-release-train"
+  },
+  "story": "A rule selects parts by data; the rest fade.",
+  "group": "Looks and themes"
+ },
+ {
+  "id": "look-contrast-report",
+  "title": "Every mark's contrast, light and dark",
+  "types": [
+   "c4"
+  ],
+  "features": [
+   "contrast",
+   "a11y",
+   "check"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "data of c4-kubernetes; WCAG 2.2"
+  },
+  "story": "What the contrast check measures, mark by mark.",
+  "group": "Looks and themes"
+ },
+ {
+  "id": "look-paints",
+  "title": "Gradient, mask, blur, glow, grain",
+  "types": [
+   "block"
+  ],
+  "features": [
+   "paint"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "data of block-css-box-model"
+  },
+  "story": "Paints beyond fill and stroke, in SVG and on a board alike.",
+  "group": "Looks and themes"
+ },
+ {
+  "id": "look-forced-colors",
+  "title": "Windows high contrast and forced colours",
+  "types": [
+   "flowchart",
+   "sequence"
+  ],
+  "features": [
+   "theme",
+   "a11y"
+  ],
+  "level": 3,
+  "source": {
+   "cite": "CSS Color Adjustment",
+   "url": "https://www.w3.org/TR/css-color-adjust-1/"
+  },
+  "story": "The picture under `forced-colors: active`.",
+  "group": "Looks and themes",
+  "needs": "if unsupported"
+ },
+ {
+  "id": "look-one-theme-all-types",
+  "title": "One look over all 33 types",
+  "types": [
+   "all 33"
+  ],
+  "features": [
+   "theme",
+   "cli"
+  ],
+  "level": 3,
+  "source": {
+   "cite": "REPO test/corpus (one per type)"
+  },
+  "story": "A contact sheet (`effect-diagram sheet`) that proves a look is type-free.",
+  "group": "Looks and themes"
+ },
+ {
+  "id": "drag-kanban-cards",
+  "title": "Move cards the Schema allows",
+  "types": [
+   "kanban"
+  ],
+  "features": [
+   "drag",
+   "keyboard"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "data of kanban-repo-issues"
+  },
+  "story": "`Drag.of(Kanban)`: moves come from the Schema; the page keeps the drop.",
+  "group": "Drag"
+ },
+ {
+  "id": "drag-choices-sheet",
+  "title": "Every state one drag can leave",
+  "types": [
+   "kanban"
+  ],
+  "features": [
+   "drag",
+   "cli",
+   "mcp"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "data of kanban-repo-issues"
+  },
+  "story": "`Drag.choices` numbered on one sheet; the same answer from `effect-diagram choices`.",
+  "group": "Drag"
+ },
+ {
+  "id": "drag-flowchart-reconnect",
+  "title": "Reconnect an edge, checked",
+  "types": [
+   "flowchart"
+  ],
+  "features": [
+   "drag",
+   "check"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "data of flowchart-http-cache-reuse"
+  },
+  "story": "Drop an edge end on another node; a drop that breaks the check is refused.",
+  "group": "Drag"
+ },
+ {
+  "id": "drag-quadrant-guess",
+  "title": "Place it, then see the data",
+  "types": [
+   "quadrant"
+  ],
+  "features": [
+   "drag",
+   "motion"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "data of quadrant-languages-admired-desired"
+  },
+  "story": "The reader's guess, then the survey's value moves in.",
+  "group": "Drag"
+ },
+ {
+  "id": "drag-xychart-draw-guess",
+  "title": "Draw your guess of the curve",
+  "types": [
+   "xychart"
+  ],
+  "features": [
+   "drag",
+   "motion"
+  ],
+  "level": 3,
+  "source": {
+   "cite": "data of xychart-keeling-curve"
+  },
+  "story": "Draw the next decade, then the real line reveals.",
+  "group": "Drag",
+  "needs": "drawing a series by drag"
+ },
+ {
+  "id": "drag-gantt-reschedule",
+  "title": "Reschedule a task, dependencies kept",
+  "types": [
+   "gantt"
+  ],
+  "features": [
+   "drag",
+   "check"
+  ],
+  "level": 3,
+  "source": {
+   "cite": "data of gantt-rust-release-train"
+  },
+  "story": "Dates move by drag; constraints come from the model.",
+  "group": "Drag",
+  "needs": "if Gantt has no moves"
+ },
+ {
+  "id": "drag-dragology-set",
+  "title": "Nine declarative drags",
+  "types": [
+   "picture"
+  ],
+  "features": [
+   "drag"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "dragology; REPO examples/drag/*",
+   "url": "https://declarative-dragging.github.io"
+  },
+  "story": "Switch, three-way switch, list, slider, dial, timeline, lists in lists, nodes and noodles, chain.",
+  "group": "Drag"
+ },
+ {
+  "id": "drag-keyboard-only",
+  "title": "Drag with Space, arrows and Enter",
+  "types": [
+   "kanban"
+  ],
+  "features": [
+   "drag",
+   "keyboard",
+   "a11y"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "data of kanban-repo-issues"
+  },
+  "story": "The same drag without a pointer, announced to a screen reader.",
+  "group": "Drag"
+ },
+ {
+  "id": "morph-bars-pie-donut",
+  "title": "One dataset as bars, a pie, then a donut",
+  "types": [
+   "xychart",
+   "pie"
+  ],
+  "features": [
+   "morph",
+   "motion"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "data of pie-src-by-area"
+  },
+  "story": "Each bar becomes its slice; marks matched by id.",
+  "group": "Motion and morphs"
+ },
+ {
+  "id": "motion-edit-plays",
+  "title": "An edit plays: moved, came, went",
+  "types": [
+   "flowchart"
+  ],
+  "features": [
+   "motion",
+   "near"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "data of flowchart-http-cache-reuse"
+  },
+  "story": "Two pictures blended by mark id, staged.",
+  "group": "Motion and morphs"
+ },
+ {
+  "id": "motion-steps-readme",
+  "title": "A walkthrough that plays in a README",
+  "types": [
+   "flowchart"
+  ],
+  "features": [
+   "steps",
+   "motion",
+   "svg"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "data of flowchart-format-render"
+  },
+  "story": "CSS keyframes in one SVG: works in an `<img>`.",
+  "group": "Motion and morphs"
+ },
+ {
+  "id": "motion-reduced",
+  "title": "The same change for a reader who asks for less motion",
+  "types": [
+   "flowchart"
+  ],
+  "features": [
+   "motion",
+   "a11y"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "data of motion-edit-plays"
+  },
+  "story": "Instant and staged plans side by side.",
+  "group": "Motion and morphs"
+ },
+ {
+  "id": "morph-flowchart-to-swimlane",
+  "title": "A flow gains lanes",
+  "types": [
+   "flowchart",
+   "swimlane"
+  ],
+  "features": [
+   "morph"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "data of swimlane-release"
+  },
+  "story": "Same nodes, now in lanes; nothing jumps.",
+  "group": "Motion and morphs"
+ },
+ {
+  "id": "morph-sequence-ceremonies",
+  "title": "Registration becomes authentication",
+  "types": [
+   "sequence"
+  ],
+  "features": [
+   "morph"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "data of sequence-webauthn-ceremonies"
+  },
+  "story": "Shared participants hold; messages crossfade.",
+  "group": "Motion and morphs"
+ },
+ {
+  "id": "motion-scroll-score",
+  "title": "A score played by the page's scroll",
+  "types": [
+   "state"
+  ],
+  "features": [
+   "score",
+   "scroll"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "data of state-tcp-connection"
+  },
+  "story": "Scrolling walks the connection from CLOSED to TIME-WAIT.",
+  "group": "Motion and morphs"
+ },
+ {
+  "id": "motion-video-frames",
+  "title": "Frames for a video at 1920×1080",
+  "types": [
+   "git"
+  ],
+  "features": [
+   "score",
+   "video"
+  ],
+  "level": 3,
+  "source": {
+   "cite": "data of git-history-replay; REPO test/corpus/frames.json sizes"
+  },
+  "story": "A score rendered frame by frame, landscape and portrait.",
+  "group": "Motion and morphs"
+ },
+ {
+  "id": "motion-streaming-model",
+  "title": "A diagram drawn as its model streams in",
+  "types": [
+   "flowchart"
+  ],
+  "features": [
+   "motion",
+   "genui"
+  ],
+  "level": 3,
+  "source": {
+   "cite": "a recorded model answer (see genui-recorded-tour)"
+  },
+  "story": "Partial models drawn as they arrive, without jumps.",
+  "group": "Motion and morphs",
+  "needs": "partial-model reading as a feature"
+ },
+ {
+  "id": "morph-across-types",
+  "title": "The TCP open as a flowchart, then as states",
+  "types": [
+   "flowchart",
+   "state"
+  ],
+  "features": [
+   "morph"
+  ],
+  "level": 3,
+  "source": {
+   "cite": "RFC 9293",
+   "url": "https://www.rfc-editor.org/rfc/rfc9293"
+  },
+  "story": "The same parts, matched by id, change type.",
+  "group": "Motion and morphs",
+  "needs": "cross-type morph"
+ },
+ {
+  "id": "format-mermaid-roundtrip",
+  "title": "Mermaid in, edit the model, Mermaid out",
+  "types": [
+   "state"
+  ],
+  "features": [
+   "mermaid",
+   "check"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "data of state-tcp-connection"
+  },
+  "story": "Read, change a label, write; the text diff is one line.",
+  "group": "Formats"
+ },
+ {
+  "id": "format-five-languages",
+  "title": "One model in five languages",
+  "types": [
+   "er"
+  ],
+  "features": [
+   "mermaid",
+   "yaml",
+   "json",
+   "json5",
+   "toml"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "data of er-gtfs-schedule"
+  },
+  "story": "The same model written as Mermaid, YAML, JSON, JSON5 and TOML.",
+  "group": "Formats"
+ },
+ {
+  "id": "format-markdown-readme",
+  "title": "Every diagram in a README",
+  "types": [
+   "flowchart",
+   "pie"
+  ],
+  "features": [
+   "markdown",
+   "check"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "own: REPO README.md + docs/GUIDE.md"
+  },
+  "story": "Fenced blocks found, typed, checked, drawn.",
+  "group": "Formats"
+ },
+ {
+  "id": "format-csv-series",
+  "title": "A CSV file as an XY chart",
+  "types": [
+   "xychart"
+  ],
+  "features": [
+   "csv"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "NOAA CSV (as xychart-keeling-curve)"
+  },
+  "story": "Columns mapped to axes by a Schema.",
+  "group": "Formats",
+  "needs": "CSV reader"
+ },
+ {
+  "id": "format-csv-flows",
+  "title": "A CSV of flows as a Sankey",
+  "types": [
+   "sankey"
+  ],
+  "features": [
+   "csv"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "LLNL (as sankey-us-energy-flow)"
+  },
+  "story": "source,target,value rows; Mermaid's own sankey text is already CSV.",
+  "group": "Formats"
+ },
+ {
+  "id": "format-svg-reader",
+  "title": "Read a real SVG as a picture",
+  "types": [
+   "picture"
+  ],
+  "features": [
+   "svg-in"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "Wikimedia Commons",
+   "url": "https://commons.wikimedia.org/wiki/File:Tcp_state_diagram_fixed_new.svg"
+  },
+  "story": "An SVG from the web read into marks with ids, then restyled.",
+  "group": "Formats"
+ },
+ {
+  "id": "format-own-arrows",
+  "title": "A format of your own: a -> b",
+  "types": [
+   "flowchart"
+  ],
+  "features": [
+   "own-format"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "data of flowchart-ready-gate"
+  },
+  "story": "A format is a value: name, extensions, detection, reader.",
+  "group": "Formats"
+ },
+ {
+  "id": "format-graphviz-dot",
+  "title": "Graphviz DOT as a format",
+  "types": [
+   "flowchart"
+  ],
+  "features": [
+   "own-format"
+  ],
+  "level": 3,
+  "source": {
+   "cite": "Graphviz DOT language",
+   "url": "https://graphviz.org/doc/info/lang.html"
+  },
+  "story": "A second real notation read through the same interface.",
+  "group": "Formats",
+  "needs": "a capability not built"
+ },
+ {
+  "id": "format-lazy-grammars",
+  "title": "Load only the grammar a text needs",
+  "types": [
+   "sequence"
+  ],
+  "features": [
+   "mermaid",
+   "perf"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "own: bytes measured with and without lazy loading"
+  },
+  "story": "Which chunk loads for which header; failure is a typed LoadError.",
+  "group": "Formats"
+ },
+ {
+  "id": "check-misspelt-node",
+  "title": "An edge to a node that isn't there",
+  "types": [
+   "flowchart"
+  ],
+  "features": [
+   "yaml",
+   "check",
+   "fix"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "data of flowchart-ready-gate with one id misspelt"
+  },
+  "story": "The problem names its path and carries the JSON Patch that fixes it.",
+  "group": "Checks and fixes"
+ },
+ {
+  "id": "check-overlapping-words",
+  "title": "Words that collide at phone width",
+  "types": [
+   "sequence"
+  ],
+  "features": [
+   "check",
+   "room"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "data of sequence-tls13-handshake at 390 px"
+  },
+  "story": "A drawing check: found, located, fixed by wrapping.",
+  "group": "Checks and fixes"
+ },
+ {
+  "id": "check-contrast-dark",
+  "title": "A look that fails in dark",
+  "types": [
+   "flowchart"
+  ],
+  "features": [
+   "check",
+   "contrast"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "data of look-uswds-tokens with one token swapped"
+  },
+  "story": "The contrast problem and its fix.",
+  "group": "Checks and fixes"
+ },
+ {
+  "id": "check-gantt-missing-dependency",
+  "title": "A task after one that doesn't exist",
+  "types": [
+   "gantt"
+  ],
+  "features": [
+   "check"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "data of gantt-node-releases"
+  },
+  "story": "A model check with an exact line pointer.",
+  "group": "Checks and fixes"
+ },
+ {
+  "id": "check-limits",
+  "title": "An input past the limits",
+  "types": [
+   "flowchart"
+  ],
+  "features": [
+   "check",
+   "perf"
+  ],
+  "level": 3,
+  "source": {
+   "cite": "data of flowchart-effect-module-graph"
+  },
+  "story": "Limits as a problem, not a hang.",
+  "group": "Checks and fixes"
+ },
+ {
+  "id": "check-every-problem-code",
+  "title": "Every problem code, with an example that raises it",
+  "types": [
+   "all"
+  ],
+  "features": [
+   "check",
+   "test"
+  ],
+  "level": 3,
+  "source": {
+   "cite": "own: REPO problem codes (180)"
+  },
+  "story": "A generated page: each code, its minimal failing model, its fix.",
+  "group": "Checks and fixes"
+ },
+ {
+  "id": "room-phone-desktop",
+  "title": "The same flow at 390 and 1200 px",
+  "types": [
+   "flowchart"
+  ],
+  "features": [
+   "room"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "data of flowchart-uscis-naturalization"
+  },
+  "story": "Across, rows, down, or the narrow form, chosen by room.",
+  "group": "Layout and rooms"
+ },
+ {
+  "id": "room-slide-frame",
+  "title": "Fit a slide or a video frame",
+  "types": [
+   "flowchart"
+  ],
+  "features": [
+   "room",
+   "video"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "REPO test/corpus/frames.json (1920×1080, 1080×1920)"
+  },
+  "story": "Width and height both constrain the form.",
+  "group": "Layout and rooms"
+ },
+ {
+  "id": "layout-near-edits",
+  "title": "Edits that move only what they must",
+  "types": [
+   "flowchart"
+  ],
+  "features": [
+   "near",
+   "motion"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "data of flowchart-http-cache-reuse"
+  },
+  "story": "A drawing kept near the last one across five edits.",
+  "group": "Layout and rooms"
+ },
+ {
+  "id": "layout-page-cards",
+  "title": "Nodes drawn as the page's own cards",
+  "types": [
+   "flowchart"
+  ],
+  "features": [
+   "cards",
+   "effect"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "data of flowchart-format-render"
+  },
+  "story": "Effect UI components measured and placed by the layout.",
+  "group": "Layout and rooms"
+ },
+ {
+  "id": "layout-zoom-large",
+  "title": "Zoom and pin on a 462-node graph",
+  "types": [
+   "flowchart"
+  ],
+  "features": [
+   "zoom",
+   "pin",
+   "perf"
+  ],
+  "level": 3,
+  "source": {
+   "cite": "data of flowchart-effect-module-graph"
+  },
+  "story": "Where a large graph stays readable.",
+  "group": "Layout and rooms"
+ },
+ {
+  "id": "layout-scripts",
+  "title": "Labels in six scripts",
+  "types": [
+   "mindmap"
+  ],
+  "features": [
+   "room",
+   "look"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "UN official languages; Unicode CLDR",
+   "url": "https://www.un.org/en/our-work/official-languages"
+  },
+  "story": "Arabic (right to left), Chinese, Russian, Spanish, French, English names, measured right.",
+  "group": "Layout and rooms"
+ },
+ {
+  "id": "png-cli-draw",
+  "title": "A PNG from the command line",
+  "types": [
+   "state"
+  ],
+  "features": [
+   "cli",
+   "png"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "data of state-tcp-connection"
+  },
+  "story": "`effect-diagram draw tcp.mmd -o tcp.png`; words set in the same font files the layout measured.",
+  "group": "PNG"
+ },
+ {
+  "id": "png-social-cards",
+  "title": "A social card for every example",
+  "types": [
+   "any"
+  ],
+  "features": [
+   "png",
+   "cli"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "own: the catalog itself"
+  },
+  "story": "Each docs example gets a 1200×630 PNG at build time.",
+  "group": "PNG"
+ },
+ {
+  "id": "png-copy-board",
+  "title": "Copy a board, with the page's cards, as a PNG",
+  "types": [
+   "flowchart"
+  ],
+  "features": [
+   "png",
+   "cards"
+  ],
+  "level": 3,
+  "source": {
+   "cite": "data of layout-page-cards"
+  },
+  "story": "What the reader sees, copied (HTML-in-Canvas, with a fallback message).",
+  "group": "PNG"
+ },
+ {
+  "id": "cli-check-in-ci",
+  "title": "Check every diagram in a repo, in CI",
+  "types": [
+   "any"
+  ],
+  "features": [
+   "cli",
+   "check"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "own: the docs app's own diagrams + REPO .github/workflows/ci.yml"
+  },
+  "story": "`effect-diagram check docs/` fails the build on a problem.",
+  "group": "CLI"
+ },
+ {
+  "id": "cli-diff-review",
+  "title": "What an edit moved, for a pull request",
+  "types": [
+   "flowchart"
+  ],
+  "features": [
+   "cli",
+   "check"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "own: two versions of flowchart-ready-gate from history"
+  },
+  "story": "`effect-diagram diff` in words and one drawing.",
+  "group": "CLI"
+ },
+ {
+  "id": "cli-sheet-types",
+  "title": "All 33 types on one sheet",
+  "types": [
+   "all 33"
+  ],
+  "features": [
+   "cli",
+   "look"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "REPO test/corpus"
+  },
+  "story": "`effect-diagram sheet`.",
+  "group": "CLI"
+ },
+ {
+  "id": "cli-describe",
+  "title": "What a screen reader hears",
+  "types": [
+   "any"
+  ],
+  "features": [
+   "cli",
+   "a11y"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "data of sequence-oauth-pkce"
+  },
+  "story": "`effect-diagram describe`.",
+  "group": "CLI"
+ },
+ {
+  "id": "cli-schema-for-agents",
+  "title": "A type's Schema for an agent's prompt",
+  "types": [
+   "any"
+  ],
+  "features": [
+   "cli",
+   "mcp"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "REPO src/types/*"
+  },
+  "story": "`effect-diagram schema gantt`.",
+  "group": "CLI"
+ },
+ {
+  "id": "cli-fix-yaml",
+  "title": "Fix a YAML diagram in place",
+  "types": [
+   "flowchart"
+  ],
+  "features": [
+   "cli",
+   "fix",
+   "yaml"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "data of check-misspelt-node"
+  },
+  "story": "`effect-diagram fix`.",
+  "group": "CLI"
+ },
+ {
+  "id": "cli-types-marks-look",
+  "title": "List types, dump marks, look at a picture",
+  "types": [
+   "any"
+  ],
+  "features": [
+   "cli"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "data of block-css-box-model"
+  },
+  "story": "`types`, `marks`, `look`: the rest of the eleven commands.",
+  "group": "CLI"
+ },
+ {
+  "id": "mcp-client-config",
+  "title": "Add the server to an MCP client",
+  "types": [
+   "—"
+  ],
+  "features": [
+   "mcp"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "own: REPO docs/cli.md (the mcpServers JSON)"
+  },
+  "story": "The config, then `tools/list` answering 11 tools.",
+  "group": "MCP"
+ },
+ {
+  "id": "mcp-agent-fix",
+  "title": "An agent fixes a diagram through MCP",
+  "types": [
+   "flowchart"
+  ],
+  "features": [
+   "mcp",
+   "check",
+   "fix"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "data of check-misspelt-node; recorded transcript"
+  },
+  "story": "check, fix, look; the recording is the test.",
+  "group": "MCP"
+ },
+ {
+  "id": "mcp-look-png",
+  "title": "What look gives an agent",
+  "types": [
+   "sequence"
+  ],
+  "features": [
+   "mcp",
+   "png"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "data of sequence-tls13-handshake"
+  },
+  "story": "A PNG beside words, at two room widths.",
+  "group": "MCP"
+ },
+ {
+  "id": "mcp-schema-write",
+  "title": "An agent writes a model from the Schema",
+  "types": [
+   "gantt"
+  ],
+  "features": [
+   "mcp",
+   "yaml"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "data of gantt-python-versions"
+  },
+  "story": "schema, write YAML, check, draw.",
+  "group": "MCP"
+ },
+ {
+  "id": "mcp-choices",
+  "title": "An agent picks a drag state",
+  "types": [
+   "kanban"
+  ],
+  "features": [
+   "mcp",
+   "drag"
+  ],
+  "level": 3,
+  "source": {
+   "cite": "data of kanban-repo-issues"
+  },
+  "story": "choices answers numbered states; the agent picks one.",
+  "group": "MCP"
+ },
+ {
+  "id": "custom-route-strip",
+  "title": "A transit line as a strip of stops",
+  "types": [
+   "custom"
+  ],
+  "features": [
+   "custom-type",
+   "csv",
+   "room"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "BART GTFS",
+   "url": "https://www.bart.gov/schedules/developers/gtfs"
+  },
+  "story": "A user-defined type: stops in order, transfers, the narrow form.",
+  "group": "Custom types",
+  "needs": "a capability not built"
+ },
+ {
+  "id": "custom-flowchart-kinds",
+  "title": "New node kinds for a flowchart",
+  "types": [
+   "flowchart"
+  ],
+  "features": [
+   "custom-type",
+   "look"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "data of flowchart-ready-gate"
+  },
+  "story": "Kinds with icons and a legend, no new type needed.",
+  "group": "Custom types"
+ },
+ {
+  "id": "custom-periodic-table",
+  "title": "The periodic table as a type",
+  "types": [
+   "custom"
+  ],
+  "features": [
+   "custom-type",
+   "pin"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "PubChem; JSON",
+   "url": "https://pubchem.ncbi.nlm.nih.gov/periodic-table/"
+  },
+  "story": "A grid type with categories as a look.",
+  "group": "Custom types"
+ },
+ {
+  "id": "custom-commit-calendar",
+  "title": "Commits per day as a calendar",
+  "types": [
+   "custom"
+  ],
+  "features": [
+   "custom-type",
+   "look"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "own: history, commits per day"
+  },
+  "story": "A calendar heatmap type from real activity.",
+  "group": "Custom types"
+ },
+ {
+  "id": "custom-coverage-matrix",
+  "title": "This catalog's coverage, types × features",
+  "types": [
+   "custom"
+  ],
+  "features": [
+   "custom-type",
+   "test"
+  ],
+  "level": 3,
+  "source": {
+   "cite": "own: this catalog's metadata"
+  },
+  "story": "The examples page drawing its own coverage.",
+  "group": "Custom types"
+ },
+ {
+  "id": "genui-ghost-diagram",
+  "title": "A diagram forms as you type",
+  "types": [
+   "flowchart"
+  ],
+  "features": [
+   "genui"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "questions about the library's own docs"
+  },
+  "story": "Feedforward: a ghost model, checked, before the question is finished.",
+  "group": "Generative UI"
+ },
+ {
+  "id": "genui-blanks",
+  "title": "The model leaves blanks it can't know",
+  "types": [
+   "gantt"
+  ],
+  "features": [
+   "genui"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "a planning question about the reader's own release"
+  },
+  "story": "`[[blank:…]]` markers; filling one redraws.",
+  "group": "Generative UI"
+ },
+ {
+  "id": "genui-paste-text",
+  "title": "Paste a spec, get a checked diagram",
+  "types": [
+   "state"
+  ],
+  "features": [
+   "genui",
+   "check"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "RFC 9293 §3.5 text",
+   "url": "https://www.rfc-editor.org/rfc/rfc9293"
+  },
+  "story": "The model writes a model, the library checks it, problems go back once.",
+  "group": "Generative UI"
+ },
+ {
+  "id": "genui-page-edit",
+  "title": "Edit the page as one Schema document",
+  "types": [
+   "any"
+  ],
+  "features": [
+   "genui"
+  ],
+  "level": 3,
+  "source": {
+   "cite": "the docs page itself"
+  },
+  "story": "An edit is a JSON Patch; a visitor's copy changes, an author's goes to a draft.",
+  "group": "Generative UI"
+ },
+ {
+  "id": "genui-recorded-tour",
+  "title": "A recorded answer, replayed with no model call",
+  "types": [
+   "any"
+  ],
+  "features": [
+   "genui",
+   "test"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "recordings made against the docs"
+  },
+  "story": "Tour mode: zero cost, and the recording is a test.",
+  "group": "Generative UI"
+ },
+ {
+  "id": "genui-stress",
+  "title": "Fifteen boards while a model streams",
+  "types": [
+   "any"
+  ],
+  "features": [
+   "genui",
+   "perf",
+   "stress"
+  ],
+  "level": 3,
+  "source": {
+   "cite": "recorded streams"
+  },
+  "story": "Keystroke redraw cadence, mid-stream drags, malformed output mended.",
+  "group": "Generative UI"
+ },
+ {
+  "id": "character-draws-diagram",
+  "title": "The character draws a diagram in front of you",
+  "types": [
+   "flowchart"
+  ],
+  "features": [
+   "character",
+   "motion",
+   "score"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "data of flowchart-format-render"
+  },
+  "story": "It rolls out the line and pops each stop off its body.",
+  "group": "The character"
+ },
+ {
+  "id": "character-tour",
+  "title": "A tour with no model calls",
+  "types": [
+   "any"
+  ],
+  "features": [
+   "character",
+   "score"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "the docs pages"
+  },
+  "story": "A pre-written score walks the home page.",
+  "group": "The character"
+ },
+ {
+  "id": "character-points-at-part",
+  "title": "It points at a part of a drawn diagram",
+  "types": [
+   "sequence"
+  ],
+  "features": [
+   "character",
+   "pin"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "data of sequence-tls13-handshake"
+  },
+  "story": "Anchors and hit-testing on marks: \"this is the ServerHello\".",
+  "group": "The character"
+ },
+ {
+  "id": "character-morph-split-merge",
+  "title": "Dot to line, split into stops, merge back",
+  "types": [
+   "picture"
+  ],
+  "features": [
+   "character",
+   "morph"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "the character's own rig"
+  },
+  "story": "The primitives: morph, split/merge, squash and stretch.",
+  "group": "The character"
+ },
+ {
+  "id": "character-on-the-page",
+  "title": "It moves to a heading it doesn't own",
+  "types": [
+   "—"
+  ],
+  "features": [
+   "character",
+   "effect"
+  ],
+  "level": 3,
+  "source": {
+   "cite": "the docs page's DOM"
+  },
+  "story": "Anchors on DOM boxes of a page the library doesn't draw.",
+  "group": "The character"
+ },
+ {
+  "id": "character-reduced-motion",
+  "title": "The same tour with reduced motion",
+  "types": [
+   "any"
+  ],
+  "features": [
+   "character",
+   "a11y"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "as character-tour"
+  },
+  "story": "Staged or instant, never skipped.",
+  "group": "The character"
+ },
+ {
+  "id": "character-live-edit",
+  "title": "Ask it, and it edits the page",
+  "types": [
+   "any"
+  ],
+  "features": [
+   "character",
+   "genui"
+  ],
+  "level": 3,
+  "source": {
+   "cite": "the docs page + a live model (budget: the user's call)"
+  },
+  "story": "Question, model, patch, check, perform.",
+  "group": "The character"
+ },
+ {
+  "id": "character-recast",
+  "title": "One score, performed by another body",
+  "types": [
+   "picture"
+  ],
+  "features": [
+   "character",
+   "score"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "REPO examples/character, examples/envelope (Parcel, the envelope)"
+  },
+  "story": "Shared verbs: any scene can be recast.",
+  "group": "The character"
+ },
+ {
+  "id": "testing-every-example",
+  "title": "Every example is a test",
+  "types": [
+   "all"
+  ],
+  "features": [
+   "test"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "this catalog"
+  },
+  "story": "Decode, check, draw, snapshot (light/dark × phone/desktop); the snapshot is the thumbnail.",
+  "group": "Testing"
+ },
+ {
+  "id": "testing-testfont",
+  "title": "Exact box widths with TestFont",
+  "types": [
+   "flowchart"
+  ],
+  "features": [
+   "test"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "data of flowchart-format-render"
+  },
+  "story": "Layout assertions that never depend on the machine's fonts.",
+  "group": "Testing"
+ },
+ {
+  "id": "testing-picture-bounds",
+  "title": "Bounds and overlaps with TestPicture",
+  "types": [
+   "sequence"
+  ],
+  "features": [
+   "test"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "data of sequence-tls13-handshake"
+  },
+  "story": "No words overlap, nothing leaves the room.",
+  "group": "Testing"
+ },
+ {
+  "id": "testing-property-models",
+  "title": "Seeded valid models for every type",
+  "types": [
+   "all 33"
+  ],
+  "features": [
+   "test"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "generated from each type's Schema (seeded)"
+  },
+  "story": "TestStates.models: property tests with inspectable seeds.",
+  "group": "Testing"
+ },
+ {
+  "id": "testing-drag-states",
+  "title": "Walk every state a drag can reach",
+  "types": [
+   "kanban"
+  ],
+  "features": [
+   "test",
+   "drag"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "data of kanban-repo-issues"
+  },
+  "story": "TestStates.dragged: no reachable state breaks the check.",
+  "group": "Testing"
+ },
+ {
+  "id": "testing-mcp-transcript",
+  "title": "An agent transcript as a test",
+  "types": [
+   "flowchart"
+  ],
+  "features": [
+   "test",
+   "mcp"
+  ],
+  "level": 3,
+  "source": {
+   "cite": "the recording of mcp-agent-fix"
+  },
+  "story": "Replayed against the server; drift fails cleanly.",
+  "group": "Testing"
+ },
+ {
+  "id": "a11y-describe-all",
+  "title": "What each type says to a screen reader",
+  "types": [
+   "all 33"
+  ],
+  "features": [
+   "a11y"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "REPO test/corpus (one per type)"
+  },
+  "story": "The description each type gives, side by side.",
+  "group": "Accessibility"
+ },
+ {
+  "id": "a11y-keyboard-board",
+  "title": "Pin, zoom and step from the keyboard",
+  "types": [
+   "flowchart"
+  ],
+  "features": [
+   "a11y",
+   "keyboard",
+   "pin",
+   "steps"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "data of flowchart-uscis-naturalization"
+  },
+  "story": "Every board action without a pointer.",
+  "group": "Accessibility"
+ },
+ {
+  "id": "a11y-elements-outline",
+  "title": "A board's elements as a text outline",
+  "types": [
+   "pie"
+  ],
+  "features": [
+   "a11y",
+   "test"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "data of pie-src-by-area"
+  },
+  "story": "Board.elements written as lines: a presenter with no framework.",
+  "group": "Accessibility"
+ },
+ {
+  "id": "effect-board-component",
+  "title": "A board inside an Effect UI component",
+  "types": [
+   "sequence"
+  ],
+  "features": [
+   "effect",
+   "pin",
+   "steps"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "data of sequence-oauth-pkce"
+  },
+  "story": "The page keeps the pin and step; the board tells it what changed.",
+  "group": "Effect integration and boards"
+ },
+ {
+  "id": "effect-stream-earthquakes",
+  "title": "A diagram fed by a live Stream",
+  "types": [
+   "timeline",
+   "xychart"
+  ],
+  "features": [
+   "effect",
+   "motion"
+  ],
+  "level": 3,
+  "source": {
+   "cite": "USGS feed",
+   "url": "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson"
+  },
+  "story": "Polled as a Stream; each new quake plays in.",
+  "group": "Effect integration and boards",
+  "needs": "Stream-driven updates"
+ },
+ {
+  "id": "effect-layers-fonts",
+  "title": "Fonts and measurement as Layers",
+  "types": [
+   "flowchart"
+  ],
+  "features": [
+   "effect",
+   "test"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "REPO fonts/"
+  },
+  "story": "Swap the real fonts for TestFont by providing a different Layer.",
+  "group": "Effect integration and boards"
+ },
+ {
+  "id": "effect-devtools-spans",
+  "title": "Layout and drawing in Effect devtools",
+  "types": [
+   "any"
+  ],
+  "features": [
+   "effect",
+   "perf"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "Effect devtools",
+   "url": "https://effect.website/docs/v4/getting-started/devtools"
+  },
+  "story": "Spans for read, check, layout, paint.",
+  "group": "Effect integration and boards"
+ },
+ {
+  "id": "effect-schema-problems",
+  "title": "Schema decode errors as problems",
+  "types": [
+   "er"
+  ],
+  "features": [
+   "effect",
+   "check",
+   "yaml"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "data of er-gtfs-schedule with a wrong field"
+  },
+  "story": "A decode issue becomes a problem with a path.",
+  "group": "Effect integration and boards"
+ },
+ {
+  "id": "effect-render-repo",
+  "title": "Render every diagram in a repo from an Effect program",
+  "types": [
+   "any"
+  ],
+  "features": [
+   "effect",
+   "png",
+   "cli"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "own: REPO docs/*.md"
+  },
+  "story": "FileSystem from platform-bun, PNGs out, failures typed.",
+  "group": "Effect integration and boards"
+ },
+ {
+  "id": "perf-layout-budgets",
+  "title": "Layout at 20, 50 and 200 nodes, live",
+  "types": [
+   "flowchart"
+  ],
+  "features": [
+   "perf"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "own: REPO bench/budgets.json"
+  },
+  "story": "The page times layout in the reader's browser against the budget.",
+  "group": "Performance and scale"
+ },
+ {
+  "id": "perf-bytes-per-import",
+  "title": "What each import costs",
+  "types": [
+   "—"
+  ],
+  "features": [
+   "perf"
+  ],
+  "level": 1,
+  "source": {
+   "cite": "own: REPO bench/bytes.ts"
+  },
+  "story": "Gzipped bytes per entry, per type.",
+  "group": "Performance and scale"
+ },
+ {
+  "id": "perf-drag-step",
+  "title": "Drag start and step times",
+  "types": [
+   "picture"
+  ],
+  "features": [
+   "perf",
+   "drag"
+  ],
+  "level": 2,
+  "source": {
+   "cite": "own: REPO bench/drag.ts (budgets 50 ms / 2 ms)"
+  },
+  "story": "Measured on the nodes-and-noodles example.",
+  "group": "Performance and scale"
+ },
+ {
+  "id": "perf-large-sequence",
+  "title": "A sequence with 300 messages",
+  "types": [
+   "sequence"
+  ],
+  "features": [
+   "perf",
+   "stress"
+  ],
+  "level": 3,
+  "source": {
+   "cite": "a real capture: the MCP transcript of testing-mcp-transcript, repeated sessions"
+  },
+  "story": "Where sequence layout and scrolling must stay fast.",
+  "group": "Performance and scale"
+ }
+]

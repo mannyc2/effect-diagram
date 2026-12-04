@@ -1,0 +1,49 @@
+pie 525x356
+canvas #ffffff #111418
+categorical.0 #e69f00 #e69f00
+categorical.1 #56b4e9 #56b4e9
+categorical.2 #009e73 #2bb98f
+categorical.3 #f0e442 #f0e442
+categorical.4 #0072b2 #4a9fdf
+categorical.5 #d55e00 #f07b3f
+categorical.6 #cc79a7 #d98db8
+edge #565e69 #989fa8
+text #1a2028 #eceff2
+text2 #535c66 #b5bbc2
+textOnAccent #ffffff #03060d
+slices/Flowchart Path 152 204 152 164 152 124 152 84 209.1 84 258.4 124.3 269.6 180.3 230.4 188.2 191.2 196.1 152 204 z fill=categorical.4 stroke=canvas strokeWidth=1.5
+slices/Class Path 152 204 191.2 196.1 230.4 188.2 269.6 180.3 273.3 198.3 272.7 216.9 268 234.7 229.3 224.5 190.7 214.2 152 204 z fill=categorical.0 stroke=canvas strokeWidth=1.5
+slices/Class.rim Path 269.6 180.3 273.3 198.3 272.7 216.9 268 234.7 fill=none stroke=edge strokeWidth=1
+slices/Sequence Path 152 204 190.7 214.2 229.3 224.5 268 234.7 263.3 252.5 254.6 268.9 242.5 282.8 212.3 256.5 182.2 230.3 152 204 z fill=categorical.2 stroke=canvas strokeWidth=1.5
+slices/Git graph Path 152 204 182.2 230.3 212.3 256.5 242.5 282.8 231.4 295.5 217.7 305.8 202.4 312.9 185.6 276.6 168.8 240.3 152 204 z fill=categorical.5 stroke=canvas strokeWidth=1.5
+slices/Block Path 152 204 168.8 240.3 185.6 276.6 202.4 312.9 189.2 319 175.1 322.6 160.7 323.7 157.8 283.8 154.9 243.9 152 204 z fill=categorical.6 stroke=canvas strokeWidth=1.5
+slices/Entity relationship Path 152 204 154.9 243.9 157.8 283.8 160.7 323.7 148.6 324.6 136.5 323.6 124.8 320.9 133.9 281.9 142.9 243 152 204 z fill=categorical.1 stroke=canvas strokeWidth=1.5
+slices/Entity relationship.rim Path 160.7 323.7 148.6 324.6 136.5 323.6 124.8 320.9 fill=none stroke=edge strokeWidth=1
+slices/The other 27 types Path 152 204 142.9 243 133.9 281.9 124.8 320.9 65.4 307.1 25.8 250.9 32.8 190.3 39.7 129.7 91 84 152 84 152 124 152 164 152 204 z fill=categorical.3 stroke=canvas strokeWidth=1.5
+slices/The other 27 types.rim Path 124.8 320.9 65.4 307.1 25.8 250.9 32.8 190.3 39.7 129.7 91 84 152 84 fill=none stroke=edge strokeWidth=1
+title Text 32 53.1 start "Mermaid's documented examples, by type" widths=409.2 font=20/600 "Geist ED" fill=text
+slices/Flowchart.share Text 205.2 143.3 middle "22%" widths=25.2 font=12/600 "Geist ED" fill=textOnAccent
+slices/Class.share Text 236 210.8 middle "7.3%" widths=26.6 font=12/600 "Geist ED" fill=#000000
+slices/Sequence.share Text 226.2 247.6 middle "7.3%" widths=26.6 font=12/600 "Geist ED" fill=#000000
+slices/The other 27 types.share Text 68.5 198.7 middle "46%" widths=24.9 font=12/600 "Geist ED" fill=#000000
+slices/Flowchart.swatch Rect 304 114 12 12 r3 fill=categorical.4
+slices/Flowchart.name Text 324 125 start "Flowchart" widths=65.8 font=14/400 "Geist ED" fill=text
+slices/Flowchart.legend-share Text 492.6 125 end "22%" widths=28.6 font=14/400 "Geist ED" fill=text2
+slices/Class.swatch Rect 304 142 12 12 r3 fill=categorical.0 stroke=edge strokeWidth=1
+slices/Class.name Text 324 153 start "Class" widths=35.9 font=14/400 "Geist ED" fill=text
+slices/Class.legend-share Text 492.6 153 end "7.3%" widths=30 font=14/400 "Geist ED" fill=text2
+slices/Sequence.swatch Rect 304 170 12 12 r3 fill=categorical.2
+slices/Sequence.name Text 324 181 start "Sequence" widths=64.7 font=14/400 "Geist ED" fill=text
+slices/Sequence.legend-share Text 492.6 181 end "7.3%" widths=30 font=14/400 "Geist ED" fill=text2
+slices/Git graph.swatch Rect 304 198 12 12 r3 fill=categorical.5
+slices/Git graph.name Text 324 209 start "Git graph" widths=60 font=14/400 "Geist ED" fill=text
+slices/Git graph.legend-share Text 492.6 209 end "6.7%" widths=29.7 font=14/400 "Geist ED" fill=text2
+slices/Block.swatch Rect 304 226 12 12 r3 fill=categorical.6
+slices/Block.name Text 324 237 start "Block" widths=37.2 font=14/400 "Geist ED" fill=text
+slices/Block.legend-share Text 492.6 237 end "5.7%" widths=30.1 font=14/400 "Geist ED" fill=text2
+slices/Entity relationship.swatch Rect 304 254 12 12 r3 fill=categorical.1 stroke=edge strokeWidth=1
+slices/Entity relationship.name Text 324 265 start "Entity relationship" widths=118.8 font=14/400 "Geist ED" fill=text
+slices/Entity relationship.legend-share Text 492.6 265 end "4.8%" widths=31.1 font=14/400 "Geist ED" fill=text2
+slices/The other 27 types.swatch Rect 304 282 12 12 r3 fill=categorical.3 stroke=edge strokeWidth=1
+slices/The other 27 types.name Text 324 293 start "The other 27 types" widths=121.5 font=14/400 "Geist ED" fill=text
+slices/The other 27 types.legend-share Text 492.6 293 end "46%" widths=28.1 font=14/400 "Geist ED" fill=text2

@@ -168,6 +168,37 @@ const PLANTS: ReadonlyArray<Plant> = [
     expect: /bytes: FAIL page pie page, draw only: \d+ effect\/Schema modules on a draw-only page/
   },
   {
+    // Step 13's docs rows: a page whose stylesheet grew past its row's 10% headroom.
+    name: "docs page over its byte budget",
+    stage: "bytes",
+    apply: (at) => fs.appendFileSync(at("apps/docs/src/style.css"), `.planted-${noise(4000)} { color: red; }\n`),
+    expect: /bytes: FAIL docs page \/[\w/.-]*: [\d,]+ B gzip > [\d,]+/
+  },
+  {
+    name: "docs page with no row in budgets.json",
+    stage: "bytes",
+    apply: (at) => {
+      const file = at("bench/budgets.json")
+      const json = JSON.parse(fs.readFileSync(file, "utf8"))
+      delete json.docs.pages["/play"]
+      fs.writeFileSync(file, `${JSON.stringify(json, null, 2)}\n`)
+    },
+    expect: /bytes: FAIL docs page \/play has no row in bench\/budgets\.json docs\.pages/
+  },
+  {
+    // The docs bundle Effect UI without the `production` condition: its development checks come in.
+    name: "Effect UI's development code in a docs page",
+    stage: "bytes",
+    apply: (at) => {
+      const file = at("apps/docs/src/build.ts")
+      fs.writeFileSync(
+        file,
+        fs.readFileSync(file, "utf8").replace(`"@effect-diagram/source", "production"`, `"@effect-diagram/source"`)
+      )
+    },
+    expect: /bytes: FAIL docs page \/[\w/.-]*: assets\/[\w.-]+\.js holds Effect UI's development checks/
+  },
+  {
     name: "module-level call without /*#__PURE__*/, and an unmarked argument call inside a marked one",
     stage: "pure",
     apply: (at) =>

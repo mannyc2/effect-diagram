@@ -2,7 +2,7 @@
  * The bytes gate: gzipped bytes of every entry and page against bench/budgets.json `bytes`, weighed by
  * bench/lib/bytes.ts (Bun.build, minified, for a browser, Effect outside with effect/ui in it, gzip level 6).
  *
- *   bun bench/gates/bytes.ts [--lock]
+ *   bun bench/gates/bytes.ts [--lock] [--docs-rows]
  *
  * - Every export of every package needs a row (`bytes.entries`, `fontModule` for ./fonts/geist), unless
  *   `bytes.outside` names it; an export with no row fails. A row whose export or page fixture does not exist yet is
@@ -13,11 +13,16 @@
  * - Draw-only pages (and the morph page) are also built with Effect inside: 0 effect/Schema modules
  *   (`schemaOnDrawPages`), and what Effect adds within `effectBundled`. Pages that read Mermaid: what Effect adds
  *   within `effectBundledFromMermaid`.
+ * - Docs pages (step 13): `bun run docs:build`, then each page of apps/docs/dist/pages.json against its row in
+ *   `docs.pages` (bench/lib/docs.ts says what a page's bytes are). A page with no row fails, and so does a row with
+ *   no page; `--docs-rows` writes a missing row at the first measurement plus 10%. A page whose scripts hold Effect
+ *   UI's development code or Effect's devtools fails.
  */
 import { createHash } from "node:crypto"
 import * as fs from "node:fs"
 import * as path from "node:path"
 import { build, EFFECT_INSIDE, OUTSIDE, schemaModules } from "../lib/bytes.ts"
+import { APP, buildDocs, type DocsRow, firstRow, measureDocs, withDocs } from "../lib/docs.ts"
 import { budgets, entries, finish, n, ROOT, SOURCE } from "../lib/workspace.ts"
 
 const B = budgets()
@@ -116,6 +121,54 @@ for (const rel of Object.keys(lock)) {
   if (!(rel in nextLock) && fs.existsSync(path.join(ROOT, rel))) nextLock[rel] = lock[rel]!
 }
 if (relock) fs.writeFileSync(lockFile, `${JSON.stringify(nextLock, null, 2)}\n`)
+
+// Docs pages: the site as built, each page's own files (bench/lib/docs.ts).
+const DOCS_NOTE = "Step 13: each docs page's bytes, measured by bench/gates/bytes.ts after `bun run docs:build` " +
+  "(bench/lib/docs.ts): its HTML, assets/site.css and the closure of its entry scripts over their static imports, " +
+  "each gzipped at level 6 and summed; fonts and thumbnails, which load after the page, are not counted. A row " +
+  "starts at its first measurement plus 10%, rounded up to the next 100 B (--docs-rows writes it); it falls freely " +
+  "and rises only through FRICTION.md."
+const docsRows: Record<string, DocsRow> = B.docs?.pages ?? {}
+if (fs.existsSync(path.join(APP, "package.json"))) {
+  const failed = buildDocs()
+  if (failed !== undefined) failures.push(`docs: bun run docs:build failed: ${failed}`)
+  else {
+    const { commit, pages } = measureDocs()
+    const adding = process.argv.includes("--docs-rows")
+    const added: Record<string, DocsRow> = {}
+    for (const page of pages) {
+      for (const held of page.development) failures.push(`docs page ${page.path}: ${held}`)
+      const row = docsRows[page.path]
+      if (row === undefined) {
+        if (adding) added[page.path] = firstRow(page.bytes, commit)
+        else {
+          failures.push(
+            `docs page ${page.path} has no row in bench/budgets.json docs.pages (${
+              n(page.bytes)
+            } B gzip); \`bun run bytes --docs-rows\` writes its first`
+          )
+        }
+        continue
+      }
+      if (page.bytes > row.budget) failures.push(`docs page ${page.path}: ${n(page.bytes)} B gzip > ${n(row.budget)}`)
+      lines.push(`docs ${page.path}: ${n(page.bytes)} / ${n(row.budget)} B`)
+    }
+    const built = new Set(pages.map((p) => p.path))
+    for (const page of Object.keys(docsRows)) {
+      if (!built.has(page)) {
+        failures.push(`docs page ${page} has a row in bench/budgets.json but the build has no such page`)
+      }
+    }
+    if (Object.keys(added).length > 0) {
+      const file = path.join(ROOT, "bench/budgets.json")
+      const docs = { note: B.docs?.note ?? DOCS_NOTE, pages: { ...docsRows, ...added } }
+      fs.writeFileSync(file, withDocs(fs.readFileSync(file, "utf8"), docs))
+      for (const [page, row] of Object.entries(added)) {
+        lines.push(`docs ${page}: ${n(row.measured ?? 0)} / ${n(row.budget)} B (first row written)`)
+      }
+    }
+  }
+}
 
 for (const line of lines) console.log(`  ${line}`)
 console.log(`  pending (no export or fixture yet): ${pending.length} rows`)

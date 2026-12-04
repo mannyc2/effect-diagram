@@ -1,0 +1,32 @@
+{
+  "at": "7501d5c2",
+  "command": "apps/docs/scripts/facts.ts, each step run once by bun",
+  "machine": "darwin arm64",
+  "steps": [
+    {
+      "step": "Read the help",
+      "command": "effect-diagram --help",
+      "ms": 346
+    },
+    {
+      "step": "Check the text",
+      "command": "effect-diagram check steps.mmd",
+      "ms": 195
+    },
+    {
+      "step": "Draw it as SVG",
+      "command": "effect-diagram draw steps.mmd --as svg",
+      "ms": 178
+    },
+    {
+      "step": "Draw it as a PNG",
+      "command": "effect-diagram draw steps.mmd --png steps.png",
+      "ms": 249
+    },
+    {
+      "step": "See three widths",
+      "command": "effect-diagram draw steps.mmd --widths [320,640,960] --png widths.png",
+      "ms": 230
+    }
+  ]
+}

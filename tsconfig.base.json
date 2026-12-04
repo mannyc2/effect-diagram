@@ -127,6 +127,33 @@
             }
           },
           {
+            // The docs app (step 13): experimental Effect modules are allowed here and nowhere else (PLAN.md).
+            "include": ["**/apps/docs/**/*.ts"],
+            "options": { "diagnosticSeverity": { "experimentalApiUsage": "off" } }
+          },
+          {
+            // The docs build, preview server and scripts are entry points: they read and write files and print.
+            "include": [
+              "**/apps/docs/src/build.ts",
+              "**/apps/docs/src/serve.ts",
+              "**/apps/docs/src/files.ts",
+              "**/apps/docs/scripts/**/*.ts"
+            ],
+            "options": {
+              "diagnosticSeverity": {
+                "experimentalApiUsage": "off",
+                "nodeBuiltinImport": "off",
+                "globalConsole": "off",
+                "globalJson": "off",
+                "globalDate": "off",
+                "asyncFunction": "off",
+                "newPromise": "off",
+                "effectFnOpportunity": "off",
+                "strictEffectProvide": "off"
+              }
+            }
+          },
+          {
             // Tests, the gates and the yardstick are not the library: they read files, time things and print.
             "include": ["**/test/**/*.ts", "**/bench/**/*.ts", "**/vitest.config.ts"],
             "options": {

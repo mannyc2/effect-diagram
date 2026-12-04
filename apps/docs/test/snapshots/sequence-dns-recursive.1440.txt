@@ -1,0 +1,52 @@
+sequence 1150x664
+border #808790 #6e757e
+canvas #ffffff #111418
+edge #565e69 #989fa8
+subtle #f5f7f9 #161a1f
+surface #ffffff #191d23
+text #1a2028 #eceff2
+participants/stub.line Path 94.1 72 94.1 258.7 94.1 445.3 94.1 632 fill=none stroke=border strokeWidth=1.5
+participants/rr.line Path 417.6 72 417.6 258.7 417.6 445.3 417.6 632 fill=none stroke=border strokeWidth=1.5
+participants/root.line Path 735 72 735 258.7 735 445.3 735 632 fill=none stroke=border strokeWidth=1.5
+participants/tld.line Path 869 72 869 258.7 869 445.3 869 632 fill=none stroke=border strokeWidth=1.5
+participants/auth.line Path 1032.2 72 1032.2 258.7 1032.2 445.3 1032.2 632 fill=none stroke=border strokeWidth=1.5
+steps/stub->rr Path 94.1 121 199.3 121 304.4 121 409.5 121 fill=none stroke=edge strokeWidth=1.5
+steps/stub->rr.head Path 408.6 116.5 411.6 118 414.6 119.5 417.6 121 414.6 122.5 411.6 124 408.6 125.5 408.6 122.5 408.6 119.5 408.6 116.5 z fill=edge
+steps/rr->root Path 417.6 224 520.7 224 623.8 224 726.9 224 fill=none stroke=edge strokeWidth=1.5
+steps/rr->root.head Path 726 219.5 729 221 732 222.5 735 224 732 225.5 729 227 726 228.5 726 225.5 726 222.5 726 219.5 z fill=edge
+steps/root->rr Path 735 271 631.9 271 528.8 271 425.7 271 fill=none stroke=edge strokeWidth=1.5 dash=5 4
+steps/root->rr.head Path 426.6 275.5 423.6 274 420.6 272.5 417.6 271 420.6 269.5 423.6 268 426.6 266.5 426.6 269.5 426.6 272.5 426.6 275.5 z fill=edge
+steps/rr->tld Path 417.6 374 565.4 374 713.1 374 860.9 374 fill=none stroke=edge strokeWidth=1.5
+steps/rr->tld.head Path 860 369.5 863 371 866 372.5 869 374 866 375.5 863 377 860 378.5 860 375.5 860 372.5 860 369.5 z fill=edge
+steps/tld->rr Path 869 421 721.2 421 573.5 421 425.7 421 fill=none stroke=edge strokeWidth=1.5 dash=5 4
+steps/tld->rr.head Path 426.6 425.5 423.6 424 420.6 422.5 417.6 421 420.6 419.5 423.6 418 426.6 416.5 426.6 419.5 426.6 422.5 426.6 425.5 z fill=edge
+steps/rr->auth Path 417.6 468 619.8 468 821.9 468 1024.1 468 fill=none stroke=edge strokeWidth=1.5
+steps/rr->auth.head Path 1023.2 463.5 1026.2 465 1029.2 466.5 1032.2 468 1029.2 469.5 1026.2 471 1023.2 472.5 1023.2 469.5 1023.2 466.5 1023.2 463.5 z fill=edge
+steps/auth->rr Path 1032.2 515 830 515 627.9 515 425.7 515 fill=none stroke=edge strokeWidth=1.5 dash=5 4
+steps/auth->rr.head Path 426.6 519.5 423.6 518 420.6 516.5 417.6 515 420.6 513.5 423.6 512 426.6 510.5 426.6 513.5 426.6 516.5 426.6 519.5 z fill=edge
+steps/rr->stub Path 417.6 618 312.5 618 207.4 618 102.2 618 fill=none stroke=edge strokeWidth=1.5 dash=5 4
+steps/rr->stub.head Path 103.1 622.5 100.1 621 97.1 619.5 94.1 618 97.1 616.5 100.1 615 103.1 613.5 103.1 616.5 103.1 619.5 103.1 622.5 z fill=edge
+steps/#1 Rect 180.2 145 474.9 36 r4 fill=subtle stroke=border strokeWidth=1
+steps/#1.label Text 417.6 168 middle "Step 1: not in the cache. Step 2: the best servers known are the root's" widths=450.9 font=14/400 "Geist ED" fill=text
+steps/#4 Rect 258.2 295 319 36 r4 fill=subtle stroke=border strokeWidth=1
+steps/#4.label Text 417.6 318 middle "Step 4b: cache the delegation, back to step 2" widths=295 font=14/400 "Geist ED" fill=text
+steps/#9 Rect 277.1 539 281.1 36 r4 fill=subtle stroke=border strokeWidth=1
+steps/#9.label Text 417.6 562 middle "Step 4a: cache the answer and return it" widths=257.1 font=14/400 "Geist ED" fill=text
+participants/stub Rect 32 32 124.2 40 r8 fill=surface stroke=border strokeWidth=1
+participants/stub.label Text 94.1 57 middle "Stub resolver" widths=92.2 font=14/600 "Geist ED" fill=text
+participants/rr Rect 337.7 32 159.9 40 r8 fill=surface stroke=border strokeWidth=1
+participants/rr.label Text 417.6 57 middle "Recursive resolver" widths=127.9 font=14/600 "Geist ED" fill=text
+participants/root Rect 679.1 32 111.7 40 r8 fill=surface stroke=border strokeWidth=1
+participants/root.label Text 735 57 middle "Root server" widths=79.7 font=14/600 "Geist ED" fill=text
+participants/tld Rect 814.8 32 108.3 40 r8 fill=surface stroke=border strokeWidth=1
+participants/tld.label Text 869 57 middle "com server" widths=76.3 font=14/600 "Geist ED" fill=text
+participants/auth Rect 947.1 32 170.2 40 r8 fill=surface stroke=border strokeWidth=1
+participants/auth.label Text 1032.2 57 middle "example.com server" widths=138.2 font=14/600 "Geist ED" fill=text
+steps/stub->rr.label Text 110.1 109 start "www.example.com A?" widths=147.7 font=14/500 "Geist ED" fill=text
+steps/rr->root.label Text 433.6 212 start "www.example.com A?" widths=147.7 font=14/500 "Geist ED" fill=text
+steps/root->rr.label Text 433.6 259 start "A referral to the com servers" widths=186.8 font=14/400 "Geist ED" fill=text
+steps/rr->tld.label Text 433.6 362 start "www.example.com A?" widths=147.7 font=14/500 "Geist ED" fill=text
+steps/tld->rr.label Text 433.6 409 start "A referral to the example.com servers" widths=245.5 font=14/400 "Geist ED" fill=text
+steps/rr->auth.label Text 433.6 456 start "www.example.com A?" widths=147.7 font=14/500 "Geist ED" fill=text
+steps/auth->rr.label Text 433.6 503 start "The answer: an A record" widths=157.3 font=14/400 "Geist ED" fill=text
+steps/rr->stub.label Text 110.1 606 start "The answer: an A record" widths=157.3 font=14/400 "Geist ED" fill=text

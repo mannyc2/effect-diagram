@@ -1,0 +1,73 @@
+sequence 1157x1026
+border #808790 #6e757e
+canvas #ffffff #111418
+edge #565e69 #989fa8
+subtle #f5f7f9 #161a1f
+surface #ffffff #191d23
+text #1a2028 #eceff2
+tint-n9370 #f9fbff #292c31
+tint-tgvje7 #f9fefb #272b2e
+steps/rect1 Rect 32 106 949.1 458 r10 fill=tint-n9370
+steps/rect2 Rect 32 578 949.1 402 r10 fill=tint-tgvje7
+participants/user.line Path 56 90 56 391.3 56 692.7 56 994 fill=none stroke=border strokeWidth=1.5
+participants/auth.line Path 206 90 206 391.3 206 692.7 206 994 fill=none stroke=border strokeWidth=1.5
+participants/browser.line Path 538.8 90 538.8 391.3 538.8 692.7 538.8 994 fill=none stroke=border strokeWidth=1.5
+participants/rp.line Path 957.1 90 957.1 391.3 957.1 692.7 957.1 994 fill=none stroke=border strokeWidth=1.5
+steps/rp->browser Path 957.1 203 820.4 203 683.7 203 546.9 203 fill=none stroke=edge strokeWidth=1.5
+steps/rp->browser.head Path 547.8 207.5 544.8 206 541.8 204.5 538.8 203 541.8 201.5 544.8 200 547.8 198.5 547.8 201.5 547.8 204.5 547.8 207.5 z fill=edge
+steps/browser->auth Path 538.8 250 430.6 250 322.3 250 214.1 250 fill=none stroke=edge strokeWidth=1.5
+steps/browser->auth.head Path 215 254.5 212 253 209 251.5 206 250 209 248.5 212 247 215 245.5 215 248.5 215 251.5 215 254.5 z fill=edge
+steps/auth->user Path 206 297 158.7 297 111.4 297 64.1 297 fill=none stroke=edge strokeWidth=1.5
+steps/auth->user.head Path 65 301.5 62 300 59 298.5 56 297 59 295.5 62 294 65 292.5 65 295.5 65 298.5 65 301.5 z fill=edge
+steps/user->auth Path 56 344 103.3 344 150.6 344 197.9 344 fill=none stroke=edge strokeWidth=1.5 dash=5 4
+steps/user->auth.head Path 197 339.5 200 341 203 342.5 206 344 203 345.5 200 347 197 348.5 197 345.5 197 342.5 197 339.5 z fill=edge
+steps/auth->browser Path 206 447 314.2 447 422.5 447 530.7 447 fill=none stroke=edge strokeWidth=1.5 dash=5 4
+steps/auth->browser.head Path 529.8 442.5 532.8 444 535.8 445.5 538.8 447 535.8 448.5 532.8 450 529.8 451.5 529.8 448.5 529.8 445.5 529.8 442.5 z fill=edge
+steps/browser->rp Path 538.8 494 675.6 494 812.3 494 949 494 fill=none stroke=edge strokeWidth=1.5
+steps/browser->rp.head Path 948.1 489.5 951.1 491 954.1 492.5 957.1 494 954.1 495.5 951.1 497 948.1 498.5 948.1 495.5 948.1 492.5 948.1 489.5 z fill=edge
+steps/rp->browser#2 Path 957.1 675 820.4 675 683.7 675 546.9 675 fill=none stroke=edge strokeWidth=1.5
+steps/rp->browser#2.head Path 547.8 679.5 544.8 678 541.8 676.5 538.8 675 541.8 673.5 544.8 672 547.8 670.5 547.8 673.5 547.8 676.5 547.8 679.5 z fill=edge
+steps/browser->auth#2 Path 538.8 722 430.6 722 322.3 722 214.1 722 fill=none stroke=edge strokeWidth=1.5
+steps/browser->auth#2.head Path 215 726.5 212 725 209 723.5 206 722 209 720.5 212 719 215 717.5 215 720.5 215 723.5 215 726.5 z fill=edge
+steps/auth->user#2 Path 206 769 158.7 769 111.4 769 64.1 769 fill=none stroke=edge strokeWidth=1.5
+steps/auth->user#2.head Path 65 773.5 62 772 59 770.5 56 769 59 767.5 62 766 65 764.5 65 767.5 65 770.5 65 773.5 z fill=edge
+steps/user->auth#2 Path 56 816 103.3 816 150.6 816 197.9 816 fill=none stroke=edge strokeWidth=1.5 dash=5 4
+steps/user->auth#2.head Path 197 811.5 200 813 203 814.5 206 816 203 817.5 200 819 197 820.5 197 817.5 197 814.5 197 811.5 z fill=edge
+steps/auth->browser#2 Path 206 863 314.2 863 422.5 863 530.7 863 fill=none stroke=edge strokeWidth=1.5 dash=5 4
+steps/auth->browser#2.head Path 529.8 858.5 532.8 860 535.8 861.5 538.8 863 535.8 864.5 532.8 866 529.8 867.5 529.8 864.5 529.8 861.5 529.8 858.5 z fill=edge
+steps/browser->rp#2 Path 538.8 910 675.6 910 812.3 910 949 910 fill=none stroke=edge strokeWidth=1.5
+steps/browser->rp#2.head Path 948.1 905.5 951.1 907 954.1 908.5 957.1 910 954.1 911.5 951.1 913 948.1 914.5 948.1 911.5 948.1 908.5 948.1 905.5 z fill=edge
+steps/#1 Rect 40 124 933.1 36 r4 fill=subtle stroke=border strokeWidth=1
+steps/#1.label Text 506.6 147 middle "Registration" widths=79.8 font=14/400 "Geist ED" fill=text
+steps/#6 Rect 123.5 368 165 36 r4 fill=subtle stroke=border strokeWidth=1
+steps/#6.label Text 206 391 middle "makes a new key pair" widths=141 font=14/400 "Geist ED" fill=text
+steps/#9 Rect 804.2 518 306 36 r4 fill=subtle stroke=border strokeWidth=1
+steps/#9.label Text 957.1 541 middle "verifies it, stores the credential's public key" widths=282 font=14/400 "Geist ED" fill=text
+steps/#11 Rect 40 596 933.1 36 r4 fill=subtle stroke=border strokeWidth=1
+steps/#11.label Text 506.6 619 middle "Authentication" widths=96.3 font=14/400 "Geist ED" fill=text
+steps/#18 Rect 790.3 934 333.8 36 r4 fill=subtle stroke=border strokeWidth=1
+steps/#18.label Text 957.1 957 middle "checks the signature with the stored public key" widths=309.8 font=14/400 "Geist ED" fill=text
+participants/user Rect 34 32 44 58 fill=canvas opacity=0
+participants/user.label Text 56 85 middle "User" widths=31.5 font=14/600 "Geist ED" fill=text
+participants/user.face Ellipse 56 39 6 6 fill=surface stroke=edge strokeWidth=1.5
+participants/user.body Path 56 45 56 48.7 56 52.3 56 56 fill=none stroke=edge strokeWidth=1.5
+participants/user.arms Path 46 49 52.7 49 59.3 49 66 49 fill=none stroke=edge strokeWidth=1.5
+participants/user.legs Path 48 66 50.7 62.7 53.3 59.3 56 56 58.7 59.3 61.3 62.7 64 66 fill=none stroke=edge strokeWidth=1.5
+participants/auth Rect 142.2 50 127.5 40 r8 fill=surface stroke=border strokeWidth=1
+participants/auth.label Text 206 75 middle "Authenticator" widths=95.5 font=14/600 "Geist ED" fill=text
+participants/browser Rect 494.1 50 89.4 40 r8 fill=surface stroke=border strokeWidth=1
+participants/browser.label Text 538.8 75 middle "Browser" widths=57.4 font=14/600 "Geist ED" fill=text
+participants/rp Rect 895.8 50 122.7 40 r8 fill=surface stroke=border strokeWidth=1
+participants/rp.label Text 957.1 75 middle "Relying party" widths=90.7 font=14/600 "Geist ED" fill=text
+steps/rp->browser.label Text 554.8 191 start "PublicKeyCredentialCreationOptions: challenge, rp, user" widths=374.3 font=14/500 "Geist ED" fill=text
+steps/browser->auth.label Text 222 238 start "authenticatorMakeCredential" widths=197.7 font=14/500 "Geist ED" fill=text
+steps/auth->user.label Text 72 285 start "Ask for consent" widths=106 font=14/500 "Geist ED" fill=text
+steps/user->auth.label Text 72 332 start "Consent" widths=54.8 font=14/400 "Geist ED" fill=text
+steps/auth->browser.label Text 222 435 start "the new credential and its attestation object" widths=288.8 font=14/400 "Geist ED" fill=text
+steps/browser->rp.label Text 554.8 482 start "AuthenticatorAttestationResponse" widths=234.8 font=14/500 "Geist ED" fill=text
+steps/rp->browser#2.label Text 554.8 663 start "PublicKeyCredentialRequestOptions: challenge" widths=316.5 font=14/500 "Geist ED" fill=text
+steps/browser->auth#2.label Text 222 710 start "authenticatorGetAssertion" widths=179 font=14/500 "Geist ED" fill=text
+steps/auth->user#2.label Text 72 757 start "Ask for consent" widths=106 font=14/500 "Geist ED" fill=text
+steps/user->auth#2.label Text 72 804 start "Consent" widths=54.8 font=14/400 "Geist ED" fill=text
+steps/auth->browser#2.label Text 222 851 start "authenticatorData and a signature" widths=223 font=14/400 "Geist ED" fill=text
+steps/browser->rp#2.label Text 554.8 898 start "AuthenticatorAssertionResponse" widths=222.7 font=14/500 "Geist ED" fill=text

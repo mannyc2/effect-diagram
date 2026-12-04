@@ -1,0 +1,24 @@
+flowchart 792x114
+border #808790 #6e757e
+canvas #ffffff #111418
+edge #565e69 #989fa8
+surface #ffffff #191d23
+text #1a2028 #eceff2
+edges/prep->detect Path 121 70 145 70 139.2 46 163.2 46 fill=none stroke=edge strokeWidth=1.5
+edges/prep->detect#head0 Path 161.8 42.4 164.2 43.6 166.6 44.8 169 46 166.6 47.2 164.2 48.4 161.8 49.6 161.8 47.2 161.8 44.8 161.8 42.4 z fill=edge
+edges/detect->contain Path 331 38 355 38 349.2 38 373.2 38 fill=none stroke=edge strokeWidth=1.5
+edges/detect->contain#head0 Path 371.8 34.4 374.2 35.6 376.6 36.8 379 38 376.6 39.2 374.2 40.4 371.8 41.6 371.8 39.2 371.8 36.8 371.8 34.4 z fill=edge
+edges/contain->detect Path 379 54 355 54 360.8 54 336.8 54 fill=none stroke=edge strokeWidth=1.5
+edges/contain->detect#head0 Path 338.2 57.6 335.8 56.4 333.4 55.2 331 54 333.4 52.8 335.8 51.6 338.2 50.4 338.2 52.8 338.2 55.2 338.2 57.6 z fill=edge
+edges/contain->post Path 558 46 582 46 576.2 70 600.2 70 fill=none stroke=edge strokeWidth=1.5
+edges/contain->post#head0 Path 598.8 66.4 601.2 67.6 603.6 68.8 606 70 603.6 71.2 601.2 72.4 598.8 73.6 598.8 71.2 598.8 68.8 598.8 66.4 z fill=edge
+edges/post->prep Path 606 86 582 86 582 94 558 94 498.3 94 438.7 94 379 94 355 94 355 94 331 94 277 94 223 94 169 94 145 94 150.8 86 126.8 86 fill=none stroke=edge strokeWidth=1.5
+edges/post->prep#head0 Path 128.2 89.6 125.8 88.4 123.4 87.2 121 86 123.4 84.8 125.8 83.6 128.2 82.4 128.2 84.8 128.2 87.2 128.2 89.6 z fill=edge
+nodes/prep Rect 16 58 105 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/detect Rect 169 26 162 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/contain Rect 379 16 179 60 r3 fill=surface stroke=border strokeWidth=1
+nodes/post Rect 606 58 170 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/prep#label Text 68.5 83 middle "Preparation" widths=76.4 font=14/400 "Geist ED" fill=text
+nodes/detect#label Text 250 51 middle "Detection & Analysis" widths=133.7 font=14/400 "Geist ED" fill=text
+nodes/contain#label Text 468.5 41 middle "Containment,\nEradication & Recovery" widths=87.3 150.4 font=14/400 leading=20 "Geist ED" fill=text
+nodes/post#label Text 691 83 middle "Post-Incident Activity" widths=141.9 font=14/400 "Geist ED" fill=text

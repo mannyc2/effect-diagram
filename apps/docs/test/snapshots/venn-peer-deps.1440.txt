@@ -1,0 +1,20 @@
+venn 414x436
+accent #3764cd #94b7fe
+canvas #ffffff #111418
+categorical.5 #d55e00 #f07b3f
+strong #202730 #dadee5
+text #1a2028 #eceff2
+title Text 32 53.1 start "Which packages each part needs" widths=321.7 font=20/600 "Geist ED" fill=text
+sets/effect Ellipse 138.9 178.9 106.9 106.9 fill=accent opacity=0.2
+sets/effect.outline Ellipse 138.9 178.9 106.9 106.9 fill=none stroke=accent strokeWidth=1
+sets/resvg Ellipse 274.6 178.9 106.9 106.9 fill=strong opacity=0.2
+sets/resvg.outline Ellipse 274.6 178.9 106.9 106.9 fill=none stroke=strong strokeWidth=1
+sets/platform Ellipse 206.8 296.4 106.9 106.9 fill=categorical.5 opacity=0.2
+sets/platform.outline Ellipse 206.8 296.4 106.9 106.9 fill=none stroke=categorical.5 strokeWidth=1
+overlaps/#0 Path 206.8 96.3 231.5 116.6 245.8 146.9 245.8 178.9 245.8 210.9 231.5 241.2 206.8 261.5 182 241.2 167.7 210.9 167.7 178.9 167.7 146.9 182 116.6 206.8 96.3 z fill=none
+overlaps/#1 Path 169.1 196.4 193.4 187.3 220.1 187.3 244.4 196.4 240.2 221.9 226.8 245.1 206.8 261.5 186.7 245.1 173.4 221.9 169.1 196.4 z fill=none
+sets/effect.label Text 103.2 163.3 middle "effect" widths=41.3 font=14/500 "Geist ED" fill=text
+sets/resvg.label Text 310.3 163.3 middle "resvg" widths=37.4 font=14/500 "Geist ED" fill=text
+sets/platform.label Text 206.8 342.6 middle "platform" widths=58 font=14/500 "Geist ED" fill=text
+overlaps/#0.label Text 206.8 159.6 middle "Png" widths=25.6 font=14/400 "Geist ED" fill=text
+overlaps/#1.label Text 206.8 223.1 middle "the bin" widths=44.9 font=14/400 "Geist ED" fill=text

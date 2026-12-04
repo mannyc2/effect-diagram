@@ -110,6 +110,8 @@ export interface Members<M> extends Drawable<M> {
   readonly guide: Guide
   readonly table: Table | undefined
   readonly drag: Drag.Override<M> | undefined
+  /** The type's own problem codes, empty when none: each problem it raises has one of them or a built-in one. */
+  readonly codes: ReadonlyArray<Problem.TypeCodeInfo>
 }
 
 /** A diagram type: a model Schema plus its members. */
@@ -141,6 +143,8 @@ export interface Options<M> {
   readonly table?: Table | undefined
   /** The type's own drags over the generated ones (`Drag.generate`); absent, the generated `all`. */
   readonly drag?: Drag.Override<M> | undefined
+  /** The codes of the problems the type raises beyond the built-in ones, namespaced by its name: `sankey/cycle`. */
+  readonly codes?: ReadonlyArray<Problem.TypeCodeInfo> | undefined
 }
 
 const attach = <S extends Schema.Top>(model: S, options: Options<S["Type"]>) => {
@@ -155,7 +159,8 @@ const attach = <S extends Schema.Top>(model: S, options: Options<S["Type"]>) => 
     describe: options.describe,
     guide: options.guide,
     table: options.table,
-    drag: options.drag
+    drag: options.drag,
+    codes: options.codes ?? []
   }
   const self = model.annotate({})
   // Schemas are functions in Effect 4, so `name` is a read-only own property: define it before the members land.

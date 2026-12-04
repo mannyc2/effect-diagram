@@ -455,8 +455,8 @@ export const prepare = (spec: Spec, context: Diagram.Context) => {
       n.h = r.height ?? (r.aspect === undefined ? n.h : n.w / r.aspect)
     }
   }
-  const nudges = (settings.rules ?? []).flatMap((r) =>
-    r._tag === "Nudge" ? [{ dx: (r.dx ?? 0) * em, dy: (r.dy ?? 0) * em, keys: targets(r.targets) }] : []
+  const nudges = (settings.rules ?? []).flatMap((r, i) =>
+    r._tag === "Nudge" ? [{ i, dx: (r.dx ?? 0) * em, dy: (r.dy ?? 0) * em, keys: targets(r.targets) }] : []
   )
   // A line's label rides the engine's half rank; end labels widen that room along the line, one at each end.
   const labelRoom = (e: (typeof edges)[number]) => {
@@ -586,8 +586,12 @@ const place = (p: Prep, placed: Layout.Placed) => {
   const pairs = new Map<string, Array<Pt>>()
   const lone = (k: number, e = edges[k], r = routes[k]) =>
     r === undefined || r.length < 8 || e === undefined || e.from === e.to ? undefined : [e.from, e.to].sort().join(" ")
-  // A pair's middles are found only when it is repeated.
-  const repeated = new Set(edges.map((_, k) => lone(k)).filter((p, k, all) => p !== undefined && all.indexOf(p) < k))
+  // A pair's middles are found only when it is repeated: seen at an earlier line.
+  const [seen, repeated] = [new Set<string>(), new Set<string>()]
+  for (let k = 0; k < edges.length; k++) {
+    const pair = lone(k)
+    if (pair !== undefined) (seen.has(pair) ? repeated : seen).add(pair)
+  }
   edges.forEach((_, k) => {
     const [r, pair] = [routes[k], lone(k)]
     if (r === undefined || pair === undefined || !repeated.has(pair)) return
@@ -908,13 +912,20 @@ const frame = (p: Prep, at: Placed, c: Canvas): Scene.Scene => {
   p.nodes.forEach((n, i) => {
     points[n.key] = { x: v(at.x, i) + dx, y: v(at.y, i) + dy }
   })
-  const unmet = placed.unmet.map((r): Problem.Problem => ({
-    code: "unmet",
-    severity: "warning",
-    at: "/layout/rules",
-    message: `the engine could not meet a ${r._tag} rule`
-  }))
-  const layout = [...p.picked.problems, ...unmet].filter((q, i, all) =>
+  // An unmet rule at its index among the author's, which follow the type's own (`arrange`'s).
+  const own = p.graph.rules.length - (p.settings.rules?.length ?? 0)
+  const unmet = placed.unmet.map((r): Problem.Problem => {
+    const i = p.graph.rules.indexOf(r) - own
+    const at = i < 0 ? "/layout/rules" : `/layout/rules/${i}`
+    return { code: "unmet", severity: "warning", at, message: `the engine could not meet a ${r._tag} rule` }
+  })
+  // A nudge moves nodes and line labels: a group it names stays where it is, said.
+  const still = p.nudges.flatMap(({ i, keys }): Array<Problem.Problem> =>
+    keys.some((k) => p.groups.some((g) => g.key === k))
+      ? [{ code: "unmet", severity: "warning", at: `/layout/rules/${i}`, message: "a nudge moves no group" }]
+      : []
+  )
+  const layout = [...p.picked.problems, ...unmet, ...still].filter((q, i, all) =>
     all.findIndex((o) => o.code === q.code && o.at === q.at) === i
   )
   const base = Scenes.empty(width, bottom + margin)
@@ -933,14 +944,16 @@ const frame = (p: Prep, at: Placed, c: Canvas): Scene.Scene => {
 
 /**
  * Draws a graph spec: measure and size, lay out as one resumable run, place, paint, frame. `arrange` sees the
- * measured parts and the engine picked, and may grow nodes and add rules before layout (block's cells).
+ * measured parts and the engine picked, and may grow nodes and add rules before layout (block's cells). `prepared`:
+ * the spec already measured in this context, as a form's `needs` measured it.
  */
 export const draw = (
   spec: Spec,
   context: Diagram.Context,
-  arrange?: (p: Prepared) => Arranged
+  arrange?: (p: Prepared) => Arranged,
+  prepared?: Prepared
 ): Run.Run<Scene.Scene> => {
-  const first = prepare(spec, context)
+  const first = prepared ?? prepare(spec, context)
   const p = arrange === undefined ? first : arranged(first, arrange(first))
   return Run.map(p.picked.engine.run(p.graph, p.spacing), (placed) => {
     const at = place(p, placed)

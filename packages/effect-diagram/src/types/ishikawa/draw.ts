@@ -14,6 +14,7 @@ import * as Compose from "../../internal/compose.ts"
 import * as Kit from "../../internal/graph.ts"
 import * as Run from "../../internal/run.ts"
 import * as Scenes from "../../internal/scene.ts"
+import { honorsNone } from "../../internal/unhonored.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
 import type * as Scene from "../../Scene.ts"
@@ -46,8 +47,10 @@ const RULES: ReadonlyArray<Look.Rule> = [
   { when: { where: { category: { is: true } } }, set: { weight: 600 } }
 ]
 
-const describe = (model: Ishikawa, kids: Kids): string => {
-  const cats = kids.get(undefined) ?? []
+/** Alt text: the effect, the counts, and the categories. */
+export const describe = (model: Ishikawa): string => {
+  const ids = new Set(model.causes.map((c) => c.id))
+  const cats = model.causes.filter((c) => c.parent === c.id || !ids.has(c.parent ?? ""))
   const head = `${model.title ?? "An Ishikawa diagram"}: ${model.effect ?? "an effect"}`
   const list = cats.slice(0, 6).map((c) => c.label ?? c.id).join("; ")
   return `${head}, from ${model.causes.length - cats.length} causes in ${cats.length} categories${
@@ -191,8 +194,9 @@ const fish = (model: Ishikawa, context: Diagram.Context, kids: Kids): Scene.Scen
     ...Scenes.empty(width, top + b.height + margin),
     type: "ishikawa",
     title: model.title ?? "",
-    description: describe(model, kids),
-    marks
+    description: model.description ?? describe(model),
+    marks,
+    layout: honorsNone("ishikawa", context.settings.rules)
   }
 }
 
@@ -215,7 +219,7 @@ const list = (model: Ishikawa, context: Diagram.Context, kids: Kids) => {
   const m = context.look.metrics
   const space = { ...m.space, nodePadding: [2, 6] as const }
   const look = { ...context.look, metrics: { ...m, space }, rules: [...RULES, ...context.look.rules] }
-  const [title, description] = [model.title, describe(model, kids)]
+  const [title, description] = [model.title, model.description ?? describe(model)]
   const spec = { type: "ishikawa", title, description, nodes: [...top, ...nodes], edges, groups: [] }
   return Run.map(Kit.draw(spec, { ...context, look }), (scene) => ({
     ...scene,

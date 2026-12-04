@@ -1680,21 +1680,19 @@ interface Board_3<M> {
 }
 
 // @public
+interface BoardFeature<Name extends string> {
+    // (undocumented)
+    readonly _tag: Name;
+}
+
+// @public
 const BoardView: <M, Msg>(h: Html.H<Msg>, board: Board_4.Board<M>, options?: {
     readonly scheme?: Look_2.Scheme | undefined;
     readonly label?: string | undefined;
-    readonly zoom?: boolean | undefined;
-    readonly build?: {
-        readonly order?: ReadonlyArray<string> | undefined;
-        readonly step?: number | undefined;
-        readonly hold?: number | undefined;
-    } | undefined;
-    readonly cards?: (<A>(part: string, h: Html.H<A>) => View.Content<A> | undefined) | undefined;
-    readonly copy?: ((scene: Scene_2.Scene, options: {
-        readonly scale: number;
-        readonly scheme: "light" | "dark";
-        readonly look: Look_2.Look;
-    }) => Effect.Effect<Uint8Array, Png_2.PngError | Text_3.FontError>) | undefined;
+    readonly zoom?: BoardFeature<"Zoom"> | undefined;
+    readonly build?: BoardFeature<"Build"> | undefined;
+    readonly cards?: BoardFeature<"Cards"> | undefined;
+    readonly copy?: BoardFeature<"Copy"> | undefined;
 }) => View.Content<Msg>;
 
 // @public
@@ -1799,6 +1797,13 @@ const build: (scene: Scene_2.Scene, options?: {
     readonly order?: ReadonlyArray<string> | undefined;
     readonly step?: number | undefined;
 }) => Timeline;
+
+// @public
+const build_2: (options?: {
+    readonly order?: ReadonlyArray<string> | undefined;
+    readonly step?: number | undefined;
+    readonly hold?: number | undefined;
+}) => BoardFeature<"Build">;
 
 // @public
 const builtin: Table;
@@ -2297,6 +2302,9 @@ type Card = typeof Card.Type;
 
 // @public
 const Cardinality: Schema.Literals<readonly ["only-one", "zero-or-one", "zero-or-more", "one-or-more", "parent"]>;
+
+// @public
+const cards: (card: <A>(part: string, h: Html.H<A>) => View.Content<A> | undefined) => BoardFeature<"Cards">;
 
 // @public
 interface Catalog {
@@ -3036,6 +3044,13 @@ const contrast: Look_3;
 const contrast_2: (look: Look_2.Look) => LawResult;
 
 // @public
+const copy: (png: (scene: Scene_2.Scene, options: {
+    readonly scale: number;
+    readonly scheme: "light" | "dark";
+    readonly look: Look_2.Look;
+}) => Effect.Effect<Uint8Array, Png_2.PngError | Text_3.FontError>) => BoardFeature<"Copy">;
+
+// @public
 const corpus: <M>(codec: Mermaid_2.Codec<M>, examples: ReadonlyArray<{
     readonly name: string;
     readonly text: string;
@@ -3564,58 +3579,103 @@ const derive: (from: {
 }) => Look_3;
 
 // @public
-const describe: (model: Cynefin) => string;
+const describe: <M, E>(self: Diagram_3<M, E>) => (model: M) => string;
 
 // @public
-const describe_10: (model: QuadrantChart) => string;
+const describe_10: (model: Gantt) => string;
 
 // @public
-const describe_11: (model: Radar) => string;
-
-// @public
-const describe_12: (model: Railroad) => string;
-
-// @public
-const describe_13: (model: Sankey) => string;
-
-// @public
-const describe_14: (model: Sequence) => string;
-
-// @public
-const describe_15: (model: Timeline_2) => string;
-
-// @public
-const describe_16: (model: Venn) => string;
-
-// @public
-const describe_17: (model: Wardley) => string;
-
-// @public
-const describe_18: (model: XyChart) => string;
-
-// @public
-const describe_2: (model: EventModeling) => string;
-
-// @public
-const describe_3: (model: Gantt) => string;
-
-// @public
-const describe_4: (model: GitGraph) => string;
+const describe_11: (model: GitGraph) => string;
 
 // @public (undocumented)
-const describe_5: (_: Info) => string;
+const describe_12: (_: Info) => string;
 
 // @public
-const describe_6: (model: Journey) => string;
+const describe_13: (model: Ishikawa) => string;
 
 // @public
-const describe_7: (model: Kanban) => string;
+const describe_14: (model: Journey) => string;
 
 // @public
-const describe_8: (model: Packet) => string;
+const describe_15: (model: Kanban) => string;
 
 // @public
-const describe_9: (model: Pie) => string;
+const describe_16: (model: Mindmap) => string;
+
+// @public
+const describe_17: (model: Packet) => string;
+
+// @public
+const describe_18: (model: Pie) => string;
+
+// @public
+const describe_19: (model: QuadrantChart) => string;
+
+// @public
+const describe_2: (model: AgentFlow) => string;
+
+// @public
+const describe_20: (model: Radar) => string;
+
+// @public
+const describe_21: (model: Railroad) => string;
+
+// @public
+const describe_22: (model: RequirementDiagram) => string;
+
+// @public
+const describe_23: (model: Sankey) => string;
+
+// @public
+const describe_24: (model: Sequence) => string;
+
+// @public
+const describe_25: (model: StateDiagram) => string;
+
+// @public
+const describe_26: (model: Swimlane) => string;
+
+// @public
+const describe_27: (model: Timeline_2) => string;
+
+// @public
+const describe_28: (model: Treemap) => string;
+
+// @public
+const describe_29: (model: TreeView) => string;
+
+// @public
+const describe_3: (model: ArchitectureDiagram) => string;
+
+// @public
+const describe_30: (model: UseCaseDiagram) => string;
+
+// @public
+const describe_31: (model: Venn) => string;
+
+// @public
+const describe_32: (model: Wardley) => string;
+
+// @public
+const describe_33: (model: XyChart) => string;
+
+// @public
+const describe_4: (model: BlockDiagram) => string;
+
+// @public
+const describe_5: (model: C4Diagram) => string;
+
+// @public
+const describe_6: (model: ClassDiagram) => string;
+
+// @public
+const describe_7: (model: Cynefin) => string;
+
+// @public
+const describe_8: (model: ErDiagram) => string;
+
+// @public
+const describe_9: (model: EventModeling) => string;
 
 // @public
 const descriptions: Readonly<Record<Verb, string>>;
@@ -3627,6 +3687,8 @@ declare namespace Diagram {
     export {
         Types,
         types,
+        prefixes,
+        scenes,
         TypeId,
         Context_2 as Context,
         Drawing,
@@ -3644,13 +3706,15 @@ declare namespace Diagram {
         check,
         problems,
         salvage,
+        describe,
         DrawOptions,
         Drawn,
         draw,
         drawUnknown,
         atWidths,
         responsive,
-        toJsonSchema
+        toJsonSchema,
+        network
     }
 }
 
@@ -3662,6 +3726,8 @@ declare namespace Diagram_4 {
     export {
         Types,
         types,
+        prefixes,
+        scenes,
         TypeId,
         Context_2 as Context,
         Drawing,
@@ -3679,13 +3745,15 @@ declare namespace Diagram_4 {
         check,
         problems,
         salvage,
+        describe,
         DrawOptions,
         Drawn,
         draw,
         drawUnknown,
         atWidths,
         responsive,
-        toJsonSchema
+        toJsonSchema,
+        network
     }
 }
 
@@ -6344,7 +6412,7 @@ const forms_24: ReadonlyArray<Fit_3.Form<Sequence>>;
 // @public (undocumented)
 const forms_25: ReadonlyArray<Fit_3.Form<StateDiagram>>;
 
-// @public (undocumented)
+// @public
 const forms_26: ReadonlyArray<Fit_3.Form<Swimlane>>;
 
 // @public
@@ -11067,6 +11135,9 @@ declare namespace Layout_3 {
 }
 
 // @public
+const layoutHonest: <M, E>(diagram: Diagram_2.Diagram<M, E>, options?: LawOptions) => Effect.Effect<LawResult, never, Text_3.TextMetrics>;
+
+// @public
 const length_2: (outline: Outline) => number;
 
 // @public
@@ -11366,6 +11437,7 @@ interface Members<M> extends Drawable<M> {
     readonly [TypeId]: TypeId;
     // (undocumented)
     readonly catalog: Part_2.Catalog;
+    readonly codes: ReadonlyArray<Problem_2.TypeCodeInfo>;
     // (undocumented)
     readonly describe: ((model: M) => string) | undefined;
     // (undocumented)
@@ -25739,6 +25811,9 @@ interface Need {
     readonly width: number;
 }
 
+// @public
+const network: (catalog: Part_2.Catalog) => Drawing<unknown>;
+
 // @public (undocumented)
 const Node_2: Schema.Struct<{
     readonly id: Schema.String;
@@ -25929,6 +26004,7 @@ interface Options {
 
 // @public
 interface Options_2<M> {
+    readonly codes?: ReadonlyArray<Problem_2.TypeCodeInfo> | undefined;
     // (undocumented)
     readonly describe?: ((model: M) => string) | undefined;
     readonly drag?: Drag_2.Override<M> | undefined;
@@ -27245,6 +27321,9 @@ const pointAt: (outline: Outline, at: {
 };
 
 // @public
+const prefixes: <M, E>(self: Diagram_3<M, E>) => <R, Err>(text: Stream.Stream<string, Err, R>, options?: DrawOptions) => Stream.Stream<Drawn, Err, R | Text_3.TextMetrics>;
+
+// @public
 const print_2: Look_3;
 
 // @public
@@ -27258,6 +27337,7 @@ declare namespace Problem {
         Span,
         Code,
         CodeInfo,
+        TypeCodeInfo,
         codes,
         CodeSchema,
         Severity,
@@ -27310,6 +27390,7 @@ declare namespace Problem_4 {
         Span,
         Code,
         CodeInfo,
+        TypeCodeInfo,
         codes,
         CodeSchema,
         Severity,
@@ -30296,6 +30377,9 @@ declare namespace Scene_4 {
 }
 
 // @public
+const scenes: <M, E>(self: Diagram_3<M, E>) => <R, Err>(models: Stream.Stream<M, Err, R>, options?: DrawOptions) => Stream.Stream<Drawn, Err, R | Text_3.TextMetrics>;
+
+// @public
 const schema: Schema.Codec<Look_3, unknown>;
 
 // @public
@@ -32643,6 +32727,7 @@ declare namespace testing {
         fitSound,
         roundTrip,
         patchInverse,
+        layoutHonest,
         contrast_2 as contrast,
         geometry,
         TestMotion,
@@ -34239,6 +34324,12 @@ readonly note: optionalKey<String_2>;
 // @public
 const trim: (outline: Outline, from: number, to: number) => Outline;
 
+// @public
+interface TypeCodeInfo extends Omit<CodeInfo, "code"> {
+    // (undocumented)
+    readonly code: `${string}/${string}`;
+}
+
 // @public (undocumented)
 const TypeId: "~effect-diagram/Diagram";
 
@@ -34266,6 +34357,7 @@ declare namespace types_agentflow {
 
 declare namespace types_agentflow_draw {
     export {
+        describe_2 as describe,
         drawing,
         forms,
         engines,
@@ -34306,6 +34398,7 @@ declare namespace types_architecture {
 
 declare namespace types_architecture_draw {
     export {
+        describe_3 as describe,
         drawing_2 as drawing,
         forms_2 as forms,
         engines_2 as engines,
@@ -34346,6 +34439,7 @@ declare namespace types_block {
 
 declare namespace types_block_draw {
     export {
+        describe_4 as describe,
         drawing_3 as drawing,
         forms_3 as forms,
         engines_3 as engines,
@@ -34386,6 +34480,7 @@ declare namespace types_c4 {
 
 declare namespace types_c4_draw {
     export {
+        describe_5 as describe,
         drawing_4 as drawing,
         forms_4 as forms,
         engines_4 as engines,
@@ -34427,6 +34522,7 @@ declare namespace types_class {
 
 declare namespace types_class_draw {
     export {
+        describe_6 as describe,
         drawing_5 as drawing,
         forms_5 as forms,
         engines_5 as engines,
@@ -34467,7 +34563,7 @@ declare namespace types_cynefin {
 
 declare namespace types_cynefin_draw {
     export {
-        describe,
+        describe_7 as describe,
         drawing_6 as drawing,
         forms_6 as forms,
         drawable_6 as drawable
@@ -34507,6 +34603,7 @@ declare namespace types_er {
 
 declare namespace types_er_draw {
     export {
+        describe_8 as describe,
         drawing_7 as drawing,
         forms_7 as forms,
         engines_6 as engines,
@@ -34549,7 +34646,7 @@ declare namespace types_eventmodeling {
 declare namespace types_eventmodeling_draw {
     export {
         drawing_8 as drawing,
-        describe_2 as describe,
+        describe_9 as describe,
         forms_8 as forms,
         engines_7 as engines,
         drawable_8 as drawable
@@ -34629,7 +34726,7 @@ declare namespace types_gantt {
 declare namespace types_gantt_draw {
     export {
         drawing_10 as drawing,
-        describe_3 as describe,
+        describe_10 as describe,
         forms_10 as forms,
         engines_9 as engines,
         drawable_10 as drawable
@@ -34668,7 +34765,7 @@ declare namespace types_gitgraph {
 declare namespace types_gitgraph_draw {
     export {
         drawing_11 as drawing,
-        describe_4 as describe,
+        describe_11 as describe,
         forms_11 as forms,
         engines_10 as engines,
         drawable_11 as drawable
@@ -34703,7 +34800,7 @@ declare namespace types_info {
 declare namespace types_info_draw {
     export {
         VERSION,
-        describe_5 as describe,
+        describe_12 as describe,
         drawing_12 as drawing,
         forms_12 as forms,
         drawable_12 as drawable
@@ -34735,6 +34832,7 @@ declare namespace types_ishikawa {
 
 declare namespace types_ishikawa_draw {
     export {
+        describe_13 as describe,
         drawing_13 as drawing,
         forms_13 as forms,
         engines_11 as engines,
@@ -34770,7 +34868,7 @@ declare namespace types_journey {
 declare namespace types_journey_draw {
     export {
         drawing_14 as drawing,
-        describe_6 as describe,
+        describe_14 as describe,
         forms_14 as forms,
         engines_12 as engines,
         drawable_14 as drawable
@@ -34806,7 +34904,7 @@ declare namespace types_kanban {
 declare namespace types_kanban_draw {
     export {
         drawing_15 as drawing,
-        describe_7 as describe,
+        describe_15 as describe,
         forms_15 as forms,
         engines_13 as engines,
         drawable_15 as drawable
@@ -34841,6 +34939,7 @@ declare namespace types_mindmap {
 
 declare namespace types_mindmap_draw {
     export {
+        describe_16 as describe,
         drawing_16 as drawing,
         forms_16 as forms,
         engines_14 as engines,
@@ -34876,7 +34975,7 @@ declare namespace types_packet {
 declare namespace types_packet_draw {
     export {
         rows,
-        describe_8 as describe,
+        describe_17 as describe,
         drawing_17 as drawing,
         forms_17 as forms,
         drawable_17 as drawable
@@ -34911,7 +35010,7 @@ declare namespace types_pie {
 declare namespace types_pie_draw {
     export {
         wedge,
-        describe_9 as describe,
+        describe_18 as describe,
         lint_2 as lint,
         drawing_18 as drawing,
         forms_18 as forms,
@@ -34947,7 +35046,7 @@ declare namespace types_quadrant {
 declare namespace types_quadrant_draw {
     export {
         QUADRANTS,
-        describe_10 as describe,
+        describe_19 as describe,
         lint_3 as lint,
         drawing_19 as drawing,
         forms_19 as forms,
@@ -34983,7 +35082,7 @@ declare namespace types_radar {
 
 declare namespace types_radar_draw {
     export {
-        describe_11 as describe,
+        describe_20 as describe,
         lint_4 as lint,
         drawing_20 as drawing,
         forms_20 as forms,
@@ -35020,7 +35119,7 @@ declare namespace types_railroad {
 
 declare namespace types_railroad_draw {
     export {
-        describe_12 as describe,
+        describe_21 as describe,
         drawing_21 as drawing,
         forms_21 as forms,
         drawable_21 as drawable
@@ -35059,6 +35158,7 @@ declare namespace types_requirement {
 
 declare namespace types_requirement_draw {
     export {
+        describe_22 as describe,
         drawing_22 as drawing,
         forms_22 as forms,
         engines_15 as engines,
@@ -35097,7 +35197,7 @@ declare namespace types_sankey {
 
 declare namespace types_sankey_draw {
     export {
-        describe_13 as describe,
+        describe_23 as describe,
         lint_5 as lint,
         drawing_23 as drawing,
         forms_23 as forms,
@@ -35142,7 +35242,7 @@ declare namespace types_sequence {
 
 declare namespace types_sequence_draw {
     export {
-        describe_14 as describe,
+        describe_24 as describe,
         drawing_24 as drawing,
         forms_24 as forms,
         engines_16 as engines,
@@ -35190,6 +35290,7 @@ declare namespace types_state {
 
 declare namespace types_state_draw {
     export {
+        describe_25 as describe,
         drawing_25 as drawing,
         forms_25 as forms,
         engines_17 as engines,
@@ -35229,6 +35330,7 @@ declare namespace types_swimlane {
 
 declare namespace types_swimlane_draw {
     export {
+        describe_26 as describe,
         drawing_26 as drawing,
         forms_26 as forms,
         engines_18 as engines,
@@ -35267,7 +35369,7 @@ declare namespace types_timeline {
 declare namespace types_timeline_draw {
     export {
         drawing_27 as drawing,
-        describe_15 as describe,
+        describe_27 as describe,
         forms_27 as forms,
         engines_19 as engines,
         drawable_27 as drawable
@@ -35301,6 +35403,7 @@ declare namespace types_treemap {
 
 declare namespace types_treemap_draw {
     export {
+        describe_28 as describe,
         drawing_28 as drawing,
         forms_28 as forms,
         drawable_28 as drawable
@@ -35333,6 +35436,7 @@ declare namespace types_treeview {
 
 declare namespace types_treeview_draw {
     export {
+        describe_29 as describe,
         drawing_29 as drawing,
         forms_29 as forms,
         engines_20 as engines,
@@ -35372,6 +35476,7 @@ declare namespace types_usecase {
 
 declare namespace types_usecase_draw {
     export {
+        describe_30 as describe,
         drawing_30 as drawing,
         forms_30 as forms,
         engines_21 as engines,
@@ -35414,7 +35519,7 @@ declare namespace types_venn {
 
 declare namespace types_venn_draw {
     export {
-        describe_16 as describe,
+        describe_31 as describe,
         lint_6 as lint,
         drawing_31 as drawing,
         forms_31 as forms,
@@ -35453,7 +35558,7 @@ declare namespace types_wardley {
 
 declare namespace types_wardley_draw {
     export {
-        describe_17 as describe,
+        describe_32 as describe,
         drawing_32 as drawing,
         forms_32 as forms,
         drawable_32 as drawable
@@ -35491,7 +35596,7 @@ declare namespace types_xychart {
 declare namespace types_xychart_draw {
     export {
         lint_7 as lint,
-        describe_18 as describe,
+        describe_33 as describe,
         drawing_33 as drawing,
         forms_33 as forms,
         drawable_33 as drawable
@@ -35529,7 +35634,12 @@ declare namespace ui {
     export {
         DiagramView,
         Responsive,
+        BoardFeature,
         BoardView,
+        zoom,
+        build_2 as build,
+        cards,
+        copy,
         Figure
     }
 }
@@ -37917,6 +38027,9 @@ readonly height: optionalKey<Finite>;
     readonly width?: number;
     readonly height?: number;
 }>;
+
+// @public
+const zoom: BoardFeature<"Zoom">;
 
 // (No @packageDocumentation comment for this package)
 

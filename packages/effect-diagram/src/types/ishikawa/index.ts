@@ -11,7 +11,7 @@
  * @since 1.0.0
  */
 import * as Diagram from "../../Diagram.ts"
-import { drawable } from "./draw.ts"
+import { describe, drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
 export { Cause, Model } from "./model.ts"
@@ -20,7 +20,7 @@ export type { Ishikawa as Model_ } from "./model.ts"
 export const Ishikawa = /*#__PURE__*/ (() =>
   Diagram.make(Model, {
     ...drawable,
-    describe: undefined,
+    describe,
     guide: {
       use: "The causes behind one effect, sorted into categories: a problem's root causes, a fishbone for a review.",
       avoid: "Ideas around a topic (use mindmap); steps or decisions (use flowchart); sizes (use treemap).",

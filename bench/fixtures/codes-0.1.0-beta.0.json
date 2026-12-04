@@ -1,0 +1,1026 @@
+{
+ "note": "0.1.0-beta.0's problem codes, collected from 9fed63dc's source by `bun bench/codes.ts --fixture`: each code with the files under src that make it, and the code: sites the collector does not read. bench/test/codes.test.ts and the MIGRATING.md table read this file.",
+ "source": "9fed63dc",
+ "codes": {
+  "align-few": [
+   "types/Architecture.ts"
+  ],
+  "align-twice": [
+   "types/Architecture.ts"
+  ],
+  "align-unknown": [
+   "types/Architecture.ts"
+  ],
+  "animation-without-id": [
+   "types/Usecase.ts"
+  ],
+  "annotation-twice": [
+   "types/Wardley.ts"
+  ],
+  "apart": [
+   "internal/check/ModelCheck.ts"
+  ],
+  "backward-span": [
+   "internal/check/ModelCheck.ts"
+  ],
+  "bad-columns": [
+   "types/Block.ts"
+  ],
+  "bad-front-matter": [
+   "mermaid/Agentflow.ts"
+  ],
+  "bad-json": [
+   "types/Usecase.ts"
+  ],
+  "bad-row": [
+   "types/C4.ts"
+  ],
+  "bad-span": [
+   "types/Block.ts"
+  ],
+  "beat-too-soon": [
+   "score/act/Time.ts"
+  ],
+  "block-branches": [
+   "types/Sequence.ts"
+  ],
+  "boundary-cycle": [
+   "types/C4.ts"
+  ],
+  "camera-no-read": [
+   "score/scene/CameraTrack.ts"
+  ],
+  "camera-no-subject": [
+   "score/scene/CameraTrack.ts"
+  ],
+  "choice-empty": [
+   "types/Railroad.ts"
+  ],
+  "collapsed-node": [
+   "types/Flowchart.ts"
+  ],
+  "confusion-overflow": [
+   "types/Cynefin.ts"
+  ],
+  "connector-unresolved": [
+   "types/Agentflow.ts"
+  ],
+  "contact-not-drawn": [
+   "score/act/Contact.ts"
+  ],
+  "contact-off": [
+   "score/act/Contact.ts"
+  ],
+  "created-twice": [
+   "types/Sequence.ts"
+  ],
+  "crosses-node": [
+   "internal/check/DrawingCheck.ts"
+  ],
+  "date-invalid": [
+   "types/Gantt.ts"
+  ],
+  "destroyed-by-itself": [
+   "types/Sequence.ts"
+  ],
+  "direction-unused": [
+   "types/State.ts"
+  ],
+  "domain-twice": [
+   "types/Cynefin.ts"
+  ],
+  "dotted-words": [
+   "internal/check/ModelCheck.ts"
+  ],
+  "drag-data": [
+   "drag/Data.ts"
+  ],
+  "duplicate-actor": [
+   "types/Usecase.ts"
+  ],
+  "duplicate-attribute": [
+   "types/Er.ts"
+  ],
+  "duplicate-band": [
+   "internal/check/ModelCheck.ts"
+  ],
+  "duplicate-boundary": [
+   "types/Usecase.ts"
+  ],
+  "duplicate-class": [
+   "types/Class.ts",
+   "types/State.ts"
+  ],
+  "duplicate-edge-id": [
+   "internal/check/ModelCheck.ts"
+  ],
+  "duplicate-element": [
+   "types/Requirement.ts"
+  ],
+  "duplicate-entity": [
+   "types/Er.ts"
+  ],
+  "duplicate-frame": [
+   "types/Er.ts"
+  ],
+  "duplicate-group": [
+   "internal/check/ModelCheck.ts"
+  ],
+  "duplicate-id": [
+   "internal/check/ModelCheck.ts",
+   "types/Agentflow.ts",
+   "types/Block.ts",
+   "types/C4.ts"
+  ],
+  "duplicate-kind": [
+   "internal/check/ModelCheck.ts"
+  ],
+  "duplicate-lane": [
+   "internal/check/ModelCheck.ts"
+  ],
+  "duplicate-namespace": [
+   "types/Class.ts"
+  ],
+  "duplicate-participant": [
+   "types/Sequence.ts"
+  ],
+  "duplicate-relationship-id": [
+   "types/Usecase.ts"
+  ],
+  "duplicate-requirement": [
+   "types/Requirement.ts"
+  ],
+  "duplicate-state": [
+   "types/State.ts"
+  ],
+  "duplicate-style": [
+   "types/Class.ts"
+  ],
+  "duplicate-table": [
+   "types/Usecase.ts"
+  ],
+  "duplicate-use-case": [
+   "types/Usecase.ts"
+  ],
+  "duration-negative": [
+   "types/Gantt.ts"
+  ],
+  "edge-group-border": [
+   "types/Architecture.ts"
+  ],
+  "edge-to-group": [
+   "types/Architecture.ts"
+  ],
+  "edge-unknown": [
+   "types/Architecture.ts"
+  ],
+  "element-is-requirement": [
+   "types/Requirement.ts"
+  ],
+  "empty-composite": [
+   "types/State.ts"
+  ],
+  "empty-group": [
+   "internal/check/ModelCheck.ts"
+  ],
+  "empty-id": [
+   "types/Sequence.ts"
+  ],
+  "empty-item": [
+   "types/Cynefin.ts"
+  ],
+  "empty-label": [
+   "internal/check/ModelCheck.ts"
+  ],
+  "empty-route": [
+   "internal/check/ModelCheck.ts"
+  ],
+  "end-unreadable": [
+   "types/Gantt.ts"
+  ],
+  "entity-is-frame": [
+   "types/Er.ts"
+  ],
+  "eventmodeling-data": [
+   "types/EventModeling.ts"
+  ],
+  "eventmodeling-duplicate-frame": [
+   "mermaid/EventModeling.ts",
+   "types/EventModeling.ts"
+  ],
+  "eventmodeling-empty": [
+   "types/EventModeling.ts"
+  ],
+  "eventmodeling-note": [
+   "types/EventModeling.ts"
+  ],
+  "eventmodeling-source": [
+   "types/EventModeling.ts"
+  ],
+  "eventmodeling-source-later": [
+   "types/EventModeling.ts"
+  ],
+  "eventmodeling-specification": [
+   "types/EventModeling.ts"
+  ],
+  "eventmodeling-syntax": [
+   "mermaid/EventModeling.ts"
+  ],
+  "excluded-always": [
+   "types/Gantt.ts"
+  ],
+  "flow-cycle": [
+   "types/Agentflow.ts"
+  ],
+  "forms-gap": [
+   "draw/Form.ts"
+  ],
+  "frame-covers-node": [
+   "internal/check/DrawingCheck.ts"
+  ],
+  "frame-off-plane": [
+   "internal/check/DrawingCheck.ts"
+  ],
+  "frames-overlap": [
+   "internal/check/DrawingCheck.ts"
+  ],
+  "gantt-semantic": [
+   "mermaid/Gantt.ts"
+  ],
+  "gitgraph-branch-exists": [
+   "types/GitGraph.ts"
+  ],
+  "gitgraph-checkout": [
+   "types/GitGraph.ts"
+  ],
+  "gitgraph-cherry-pick": [
+   "types/GitGraph.ts"
+  ],
+  "gitgraph-duplicate-id": [
+   "types/GitGraph.ts"
+  ],
+  "gitgraph-empty": [
+   "types/GitGraph.ts"
+  ],
+  "gitgraph-merge": [
+   "types/GitGraph.ts"
+  ],
+  "gitgraph-order": [
+   "types/GitGraph.ts"
+  ],
+  "gitgraph-syntax": [
+   "mermaid/GitGraph.ts"
+  ],
+  "grid-missing-node": [
+   "internal/draw/Grid.ts"
+  ],
+  "grid-twice": [
+   "internal/draw/Grid.ts"
+  ],
+  "grid-unknown-frame": [
+   "internal/draw/Grid.ts"
+  ],
+  "grid-unknown-node": [
+   "internal/draw/Grid.ts"
+  ],
+  "group-loop": [
+   "internal/check/ModelCheck.ts"
+  ],
+  "id-twice": [
+   "types/Architecture.ts",
+   "types/Gantt.ts"
+  ],
+  "id-unknown": [
+   "types/Gantt.ts"
+  ],
+  "image-not-allowed": [
+   "types/Flowchart.ts"
+  ],
+  "in-itself": [
+   "types/Architecture.ts"
+  ],
+  "inactive-participant": [
+   "types/Sequence.ts"
+  ],
+  "inside-itself": [
+   "types/Class.ts",
+   "types/Er.ts",
+   "types/State.ts"
+  ],
+  "ishikawa-empty": [
+   "types/Ishikawa.ts"
+  ],
+  "ishikawa-syntax": [
+   "mermaid/Ishikawa.ts"
+  ],
+  "ishikawa-text": [
+   "types/Ishikawa.ts"
+  ],
+  "journey-empty": [
+   "types/Journey.ts"
+  ],
+  "journey-score": [
+   "types/Journey.ts"
+  ],
+  "journey-score-range": [
+   "types/Journey.ts"
+  ],
+  "journey-section-missing": [
+   "types/Journey.ts"
+  ],
+  "journey-syntax": [
+   "mermaid/Journey.ts"
+  ],
+  "kanban-column-width": [
+   "types/Kanban.ts"
+  ],
+  "kanban-empty": [
+   "types/Kanban.ts"
+  ],
+  "kanban-priority": [
+   "types/Kanban.ts"
+  ],
+  "kanban-syntax": [
+   "mermaid/Kanban.ts"
+  ],
+  "kanban-ticket-placeholder": [
+   "types/Kanban.ts"
+  ],
+  "kanban-ticket-url": [
+   "types/Kanban.ts"
+  ],
+  "label-covers-node": [
+   "internal/check/DrawingCheck.ts"
+  ],
+  "labels-overlap": [
+   "internal/check/DrawingCheck.ts"
+  ],
+  "layered-lanes": [
+   "draw/Layered.ts"
+  ],
+  "left-out": [
+   "mermaid/Block.ts",
+   "mermaid/Flowchart.ts"
+  ],
+  "line-crosses-frame-label": [
+   "internal/check/DrawingCheck.ts"
+  ],
+  "link-not-allowed": [
+   "types/Flowchart.ts"
+  ],
+  "link-to-itself": [
+   "types/Wardley.ts"
+  ],
+  "link-to-nowhere": [
+   "types/Wardley.ts"
+  ],
+  "low-contrast": [
+   "internal/picture/Contrast.ts"
+  ],
+  "marker-covers-node": [
+   "internal/check/DrawingCheck.ts"
+  ],
+  "meaning": [
+   "mermaid/Agentflow.ts",
+   "mermaid/Flowchart.ts",
+   "mermaid/Grammar.ts",
+   "mermaid/State.ts",
+   "mermaid/Usecase.ts"
+  ],
+  "mindmap-empty": [
+   "types/Mindmap.ts"
+  ],
+  "mindmap-node-empty": [
+   "types/Mindmap.ts"
+  ],
+  "mindmap-node-width": [
+   "types/Mindmap.ts"
+  ],
+  "mindmap-syntax": [
+   "mermaid/Mindmap.ts"
+  ],
+  "missing-band": [
+   "internal/check/ModelCheck.ts"
+  ],
+  "missing-boundary": [
+   "types/Usecase.ts"
+  ],
+  "missing-class": [
+   "types/Class.ts"
+  ],
+  "missing-entity": [
+   "types/Er.ts"
+  ],
+  "missing-frame": [
+   "types/Er.ts"
+  ],
+  "missing-group": [
+   "internal/check/ModelCheck.ts"
+  ],
+  "missing-lane": [
+   "internal/check/ModelCheck.ts"
+  ],
+  "missing-namespace": [
+   "types/Class.ts"
+  ],
+  "missing-node": [
+   "internal/check/ModelCheck.ts"
+  ],
+  "missing-part": [
+   "types/Usecase.ts"
+  ],
+  "missing-source": [
+   "internal/check/ModelCheck.ts"
+  ],
+  "missing-state": [
+   "types/State.ts"
+  ],
+  "move-to-itself": [
+   "types/Cynefin.ts"
+  ],
+  "never-starts": [
+   "types/Gantt.ts"
+  ],
+  "no-choice": [
+   "cli/internal/rpc/Answers.ts"
+  ],
+  "no-diagram": [
+   "draw/Format.ts"
+  ],
+  "no-lane": [
+   "internal/check/ModelCheck.ts",
+   "types/Swimlane.ts"
+  ],
+  "no-lanes": [
+   "internal/check/ModelCheck.ts",
+   "types/Swimlane.ts"
+  ],
+  "no-mark": [
+   "cli/internal/rpc/Answers.ts"
+  ],
+  "no-part": [
+   "cli/internal/rpc/Answers.ts"
+  ],
+  "no-participants": [
+   "types/Sequence.ts"
+  ],
+  "no-pin": [
+   "internal/check/ModelCheck.ts"
+  ],
+  "no-reader": [
+   "mermaid/Format.ts"
+  ],
+  "no-rules": [
+   "types/Railroad.ts"
+  ],
+  "no-step": [
+   "cli/internal/rpc/Answers.ts"
+  ],
+  "no-tasks": [
+   "types/Gantt.ts"
+  ],
+  "no-type": [
+   "cli/internal/rpc/Answers.ts"
+  ],
+  "node-twice": [
+   "types/Wardley.ts"
+  ],
+  "nonterminal-unnamed": [
+   "types/Railroad.ts"
+  ],
+  "not-a-number": [
+   "picture/Picture.ts"
+  ],
+  "not-agentflow": [
+   "mermaid/Agentflow.ts"
+  ],
+  "not-block": [
+   "mermaid/Block.ts"
+  ],
+  "not-c4": [
+   "mermaid/C4.ts"
+  ],
+  "not-imported": [
+   "cli/Commands.ts"
+  ],
+  "not-loaded": [
+   "model/Problem.ts"
+  ],
+  "not-read": [
+   "cli/Commands.ts"
+  ],
+  "not-swimlane": [
+   "mermaid/Swimlane.ts"
+  ],
+  "not-written": [
+   "cli/internal/rpc/Answers.ts",
+   "internal/model/Reader.ts"
+  ],
+  "note-participants": [
+   "types/Sequence.ts"
+  ],
+  "off-picture": [
+   "picture/Picture.ts"
+  ],
+  "off-plane": [
+   "internal/check/DrawingCheck.ts"
+  ],
+  "orphan-node": [
+   "internal/check/ModelCheck.ts"
+  ],
+  "out-of-range": [
+   "types/Wardley.ts"
+  ],
+  "over-without-par": [
+   "types/Sequence.ts"
+  ],
+  "overlap": [
+   "internal/check/DrawingCheck.ts"
+  ],
+  "packet-empty": [
+   "types/Packet.ts"
+  ],
+  "packet-field-label": [
+   "types/Packet.ts"
+  ],
+  "packet-field-width": [
+   "types/Packet.ts"
+  ],
+  "packet-row-width": [
+   "types/Packet.ts"
+  ],
+  "packet-syntax": [
+   "mermaid/Packet.ts"
+  ],
+  "packet-too-long": [
+   "types/Packet.ts"
+  ],
+  "page-no-layout": [
+   "score/scene/PageTrack.ts"
+  ],
+  "page-no-place": [
+   "score/scene/PageTrack.ts"
+  ],
+  "parent-not-composite": [
+   "types/State.ts"
+  ],
+  "parent-not-group": [
+   "types/Architecture.ts"
+  ],
+  "parent-unknown": [
+   "types/Architecture.ts"
+  ],
+  "parse": [
+   "formats/Data.ts"
+  ],
+  "part-of-nowhere": [
+   "types/Wardley.ts"
+  ],
+  "participant-in-two-boxes": [
+   "types/Sequence.ts"
+  ],
+  "pie-duplicate": [
+   "types/Pie.ts"
+  ],
+  "pie-empty": [
+   "types/Pie.ts"
+  ],
+  "pie-label-at": [
+   "types/Pie.ts"
+  ],
+  "pie-legend": [
+   "types/Pie.ts"
+  ],
+  "pie-no-slices": [
+   "types/Pie.ts"
+  ],
+  "pie-ring": [
+   "types/Pie.ts"
+  ],
+  "pie-syntax": [
+   "mermaid/Pie.ts"
+  ],
+  "pie-unrecognized": [
+   "mermaid/Pie.ts"
+  ],
+  "pie-value": [
+   "types/Pie.ts"
+  ],
+  "pipeline-of-nowhere": [
+   "types/Wardley.ts"
+  ],
+  "pipeline-twice": [
+   "types/Wardley.ts"
+  ],
+  "quadrant-class": [
+   "types/Quadrant.ts"
+  ],
+  "quadrant-color": [
+   "types/Quadrant.ts"
+  ],
+  "quadrant-empty": [
+   "types/Quadrant.ts"
+  ],
+  "quadrant-range": [
+   "types/Quadrant.ts"
+  ],
+  "quadrant-syntax": [
+   "mermaid/Quadrant.ts"
+  ],
+  "quadrant-unrecognized": [
+   "mermaid/Quadrant.ts"
+  ],
+  "radar-axes": [
+   "types/Radar.ts"
+  ],
+  "radar-axis-repeated": [
+   "types/Radar.ts"
+  ],
+  "radar-curve-repeated": [
+   "types/Radar.ts"
+  ],
+  "radar-empty": [
+   "types/Radar.ts"
+  ],
+  "radar-range": [
+   "types/Radar.ts"
+  ],
+  "radar-syntax": [
+   "mermaid/Radar.ts"
+  ],
+  "radar-ticks": [
+   "types/Radar.ts"
+  ],
+  "radar-unrecognized": [
+   "mermaid/Radar.ts"
+  ],
+  "radar-value": [
+   "types/Radar.ts"
+  ],
+  "radar-values": [
+   "types/Radar.ts"
+  ],
+  "region-alone": [
+   "types/State.ts"
+  ],
+  "repetition-count": [
+   "types/Railroad.ts"
+  ],
+  "route-crosses-node": [
+   "internal/check/DrawingCheck.ts"
+  ],
+  "route-step": [
+   "internal/check/ModelCheck.ts"
+  ],
+  "rule-twice": [
+   "types/Railroad.ts"
+  ],
+  "rule-unnamed": [
+   "types/Railroad.ts"
+  ],
+  "same-id": [
+   "picture/Picture.ts"
+  ],
+  "sankey-alignment": [
+   "types/Sankey.ts"
+  ],
+  "sankey-color": [
+   "types/Sankey.ts"
+  ],
+  "sankey-cycle": [
+   "types/Sankey.ts"
+  ],
+  "sankey-empty": [
+   "types/Sankey.ts"
+  ],
+  "sankey-self": [
+   "types/Sankey.ts"
+  ],
+  "sankey-syntax": [
+   "mermaid/Sankey.ts"
+  ],
+  "sankey-unrecognized": [
+   "mermaid/Sankey.ts"
+  ],
+  "sankey-value": [
+   "types/Sankey.ts"
+  ],
+  "sankey-zero": [
+   "types/Sankey.ts"
+  ],
+  "seek-draw": [
+   "score/seek/Seek.ts"
+  ],
+  "seek-enter": [
+   "score/seek/Seek.ts"
+  ],
+  "seek-key-order": [
+   "score/seek/Seek.ts"
+  ],
+  "seek-no-main": [
+   "score/seek/Seek.ts"
+  ],
+  "seek-path": [
+   "score/seek/Seek.ts"
+  ],
+  "seek-room": [
+   "score/seek/Seek.ts"
+  ],
+  "seek-spec": [
+   "score/seek/Seek.ts"
+  ],
+  "seek-unmet": [
+   "score/seek/Seek.ts"
+  ],
+  "self-edge": [
+   "internal/check/ModelCheck.ts",
+   "types/Agentflow.ts",
+   "types/C4.ts"
+  ],
+  "semantic": [
+   "mermaid/Architecture.ts",
+   "mermaid/Wardley.ts"
+  ],
+  "sequence-empty": [
+   "types/Railroad.ts"
+  ],
+  "shape": [
+   "model/Problem.ts"
+  ],
+  "shared-id": [
+   "types/Usecase.ts"
+  ],
+  "short-line": [
+   "internal/check/DrawingCheck.ts"
+  ],
+  "size-clamped": [
+   "types/Wardley.ts"
+  ],
+  "stage-boundaries-some": [
+   "types/Wardley.ts"
+  ],
+  "stages-few": [
+   "types/Wardley.ts"
+  ],
+  "style-not-allowed": [
+   "types/Flowchart.ts"
+  ],
+  "svg-not-xml": [
+   "picture/SvgReader.ts"
+  ],
+  "svg-root": [
+   "picture/SvgReader.ts"
+  ],
+  "syntax": [
+   "internal/mermaid/Tokenizer.ts"
+  ],
+  "target-size": [
+   "internal/check/DrawingCheck.ts",
+   "picture/Picture.ts"
+  ],
+  "task-unnamed": [
+   "types/Gantt.ts"
+  ],
+  "timeline-empty": [
+   "types/Timeline.ts"
+  ],
+  "timeline-period-label": [
+   "types/Timeline.ts"
+  ],
+  "timeline-section-missing": [
+   "types/Timeline.ts"
+  ],
+  "timeline-syntax": [
+   "mermaid/Timeline.ts"
+  ],
+  "today-invalid": [
+   "types/Gantt.ts"
+  ],
+  "too-deep": [
+   "draw/Limits.ts"
+  ],
+  "too-large": [
+   "draw/Limits.ts"
+  ],
+  "too-long": [
+   "draw/Limits.ts",
+   "mermaid/Block.ts",
+   "mermaid/C4.ts"
+  ],
+  "too-many-edges": [
+   "draw/Limits.ts",
+   "mermaid/Agentflow.ts",
+   "mermaid/Flowchart.ts",
+   "mermaid/Grammar.ts"
+  ],
+  "too-many-marks": [
+   "draw/Limits.ts"
+  ],
+  "too-many-nodes": [
+   "draw/Limits.ts"
+  ],
+  "too-many-spaces": [
+   "internal/mermaid/BlockParser.ts"
+  ],
+  "too-much-work": [
+   "types/Gantt.ts"
+  ],
+  "too-small": [
+   "cli/Commands.ts"
+  ],
+  "treemap-class": [
+   "types/Treemap.ts"
+  ],
+  "treemap-empty": [
+   "types/Treemap.ts"
+  ],
+  "treemap-negative": [
+   "types/Treemap.ts"
+  ],
+  "treemap-no-nodes": [
+   "types/Treemap.ts"
+  ],
+  "treemap-repeated": [
+   "types/Treemap.ts"
+  ],
+  "treemap-syntax": [
+   "mermaid/Treemap.ts"
+  ],
+  "treemap-unrecognized": [
+   "mermaid/Treemap.ts"
+  ],
+  "treemap-value": [
+   "types/Treemap.ts"
+  ],
+  "treeview-empty": [
+   "types/TreeView.ts"
+  ],
+  "treeview-name": [
+   "types/TreeView.ts"
+  ],
+  "treeview-syntax": [
+   "mermaid/TreeView.ts"
+  ],
+  "trend-of-nowhere": [
+   "types/Wardley.ts"
+  ],
+  "unexpected": [
+   "internal/mermaid/BlockParser.ts",
+   "internal/mermaid/C4Parser.ts"
+  ],
+  "unknown-boundary": [
+   "types/C4.ts"
+  ],
+  "unknown-class": [
+   "types/Block.ts"
+  ],
+  "unknown-end": [
+   "types/Agentflow.ts",
+   "types/Block.ts",
+   "types/C4.ts",
+   "types/Requirement.ts"
+  ],
+  "unknown-flow": [
+   "types/Agentflow.ts"
+  ],
+  "unknown-format": [
+   "draw/Format.ts"
+  ],
+  "unknown-key": [
+   "model/Problem.ts"
+  ],
+  "unknown-kind": [
+   "internal/check/ModelCheck.ts"
+  ],
+  "unknown-lane": [
+   "internal/check/ModelCheck.ts"
+  ],
+  "unknown-node": [
+   "internal/check/ModelCheck.ts"
+  ],
+  "unknown-participant": [
+   "types/Sequence.ts"
+  ],
+  "unknown-type": [
+   "cli/internal/rpc/Handlers.ts",
+   "formats/Data.ts",
+   "mermaid/Format.ts"
+  ],
+  "unread-lane": [
+   "internal/check/ModelCheck.ts"
+  ],
+  "unreadable": [
+   "internal/mermaid/BlockParser.ts",
+   "internal/mermaid/C4Parser.ts"
+  ],
+  "unrecognized-text": [
+   "internal/mermaid/Tokenizer.ts"
+  ],
+  "unused-bands": [
+   "internal/check/ModelCheck.ts"
+  ],
+  "unused-hub": [
+   "internal/check/ModelCheck.ts"
+  ],
+  "unused-lane": [
+   "internal/check/ModelCheck.ts"
+  ],
+  "venn-duplicate": [
+   "types/Venn.ts"
+  ],
+  "venn-duplicate-text": [
+   "types/Venn.ts"
+  ],
+  "venn-empty": [
+   "types/Venn.ts"
+  ],
+  "venn-overlap-big": [
+   "types/Venn.ts"
+  ],
+  "venn-overlap-sets": [
+   "types/Venn.ts"
+  ],
+  "venn-size": [
+   "types/Venn.ts"
+  ],
+  "venn-syntax": [
+   "mermaid/Venn.ts"
+  ],
+  "venn-text-region": [
+   "types/Venn.ts"
+  ],
+  "venn-text-sets": [
+   "types/Venn.ts"
+  ],
+  "venn-unknown-set": [
+   "types/Venn.ts"
+  ],
+  "venn-unrecognized": [
+   "mermaid/Venn.ts"
+  ],
+  "vert-milestone": [
+   "types/Gantt.ts"
+  ],
+  "which-type": [
+   "formats/Data.ts"
+  ],
+  "words-on-line": [
+   "picture/Picture.ts"
+  ],
+  "words-on-node": [
+   "picture/Picture.ts"
+  ],
+  "words-overlap": [
+   "picture/Picture.ts"
+  ],
+  "words-run-together": [
+   "picture/Picture.ts"
+  ],
+  "wrong-type": [
+   "mermaid/Grammar.ts"
+  ],
+  "xychart-empty-series": [
+   "types/XyChart.ts"
+  ],
+  "xychart-labels": [
+   "types/XyChart.ts"
+  ],
+  "xychart-no-categories": [
+   "types/XyChart.ts"
+  ],
+  "xychart-no-series": [
+   "types/XyChart.ts"
+  ],
+  "xychart-syntax": [
+   "mermaid/XyChart.ts"
+  ],
+  "xychart-unrecognized": [
+   "mermaid/XyChart.ts"
+  ],
+  "xychart-value": [
+   "types/XyChart.ts"
+  ],
+  "xychart-x-range": [
+   "types/XyChart.ts"
+  ],
+  "xychart-y-range": [
+   "types/XyChart.ts"
+  ]
+ },
+ "unread": [
+  "src/draw/Limits.ts:89 fields.code",
+  "src/internal/check/ModelCheck.ts:262 `unknown-${what}`",
+  "src/internal/mermaid/PeleText.ts:61 failure.code",
+  "src/internal/mermaid/Tokenizer.ts:368 error.code ?? code",
+  "src/internal/mermaid/chart/Run.ts:47 `${type}-${lexical ? UNRECOGNIZED : \"syntax\"}`",
+  "src/mermaid/GitGraph.ts:280 failure.code",
+  "src/mermaid/Sequence.ts:916 error.code",
+  "src/model/MarkSchema.ts:34 Schema.optional(Schema.Boolean)",
+  "src/model/Problem.ts:64 Schema.String",
+  "src/model/Problem.ts:93 fields.code",
+  "src/picture/SvgReader.ts:311 true",
+  "src/text/Label.ts:44 false",
+  "src/text/Label.ts:58 true",
+  "src/types/EventModeling.ts:428 true"
+ ]
+}

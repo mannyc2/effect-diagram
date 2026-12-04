@@ -1,0 +1,32 @@
+RFC 7234 (June 2014), Section 4, Constructing Responses from Caches: the conditions for reuse.
+Read from https://www.rfc-editor.org/rfc/rfc7234.txt on 2026-12-03 (the page break between them removed).
+
+   When presented with a request, a cache MUST NOT reuse a stored
+   response, unless:
+
+   o  The presented effective request URI (Section 5.5 of [RFC7230]) and
+      that of the stored response match, and
+
+   o  the request method associated with the stored response allows it
+      to be used for the presented request, and
+
+   o  selecting header fields nominated by the stored response (if any)
+      match those presented (see Section 4.1), and
+
+   o  the presented request does not contain the no-cache pragma
+      (Section 5.4), nor the no-cache cache directive (Section 5.2.1),
+      unless the stored response is successfully validated
+      (Section 4.3), and
+
+   o  the stored response does not contain the no-cache cache directive
+      (Section 5.2.2.2), unless it is successfully validated
+      (Section 4.3), and
+
+   o  the stored response is either:
+
+      *  fresh (see Section 4.2), or
+
+      *  allowed to be served stale (see Section 4.2.4), or
+
+      *  successfully validated (see Section 4.3).
+

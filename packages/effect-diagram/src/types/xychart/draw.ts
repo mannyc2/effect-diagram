@@ -230,7 +230,7 @@ export const drawing: Diagram.Drawing<XyChart> = (model, context) => {
   for (const n of placed.footnotes) {
     marks.push(text(n, `${idOf(n.row)}.${keyOf(n.series)}.note`, "note", "text2", rowOf(n.row)))
   }
-  // Nudges move what they name (a row's marks, a series' line, the title) by ems.
+  // Nudges move what they name (a row's marks, a series' line or bars, the title) by ems.
   const em = m.type.body.size
   const moved = new Map<string, [number, number]>()
   for (const r of placed.rules.of("Nudge")) {
@@ -241,7 +241,7 @@ export const drawing: Diagram.Drawing<XyChart> = (model, context) => {
     for (const k of placed.rules.targets(r.targets)) moved.set(k, by)
   }
   const all = moved.size === 0 ? marks : marks.map((k) => {
-    const by = moved.get(k.part ?? k.id)
+    const by = [k.part ?? k.id, ...(k.parts ?? [])].map((q) => moved.get(q)).find((b) => b !== undefined)
     return by === undefined ? k : Chart.move(k, ...by)
   })
   // A series with no value to draw, or a row with none on a numeric axis, is said rather than lost.

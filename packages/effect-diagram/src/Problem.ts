@@ -23,7 +23,7 @@ export const Span = /*#__PURE__*/ Schema.Struct({
 
 export type Span = typeof Span.Type
 
-/** The built-in codes. Types add their own, namespaced: `sequence/unbalanced-activation`. */
+/** The built-in codes. Types add their own, namespaced and listed in their `codes`: `sequence/inactive`. */
 // dprint-ignore: the declared grouping, one line per family
 export type Code =
   // model
@@ -46,6 +46,11 @@ export interface CodeInfo {
   readonly summary: string
   /** What the fix does, when problems with this code carry one. */
   readonly fix?: string | undefined
+}
+
+/** One of a type's own codes, namespaced by its name (`sankey/cycle`): the type lists each in `codes`. */
+export interface TypeCodeInfo extends Omit<CodeInfo, "code"> {
+  readonly code: `${string}/${string}`
 }
 
 // dprint-ignore: a table, one row per code

@@ -9,6 +9,7 @@ import * as Schema from "effect/Schema"
 import { HtmlServer } from "effect/ui/html"
 import { describe, expect, it } from "vitest"
 import { plain, types as own } from "../guides/plain.ts"
+import catalog from "../src/catalog.json" with { type: "json" }
 import { at, drawBlocks, forms, marksOf, partsOf, prepare, scenesOf, widths } from "../src/draw.ts"
 import type { Example } from "../src/Example.ts"
 import { examples, read } from "../src/files.ts"
@@ -29,8 +30,10 @@ const keyOf = (e: Example): Key => {
   if (!isKey(key)) throw new Error(`${e.id}: ${key} is not a type`)
   return key
 }
+// A type's one-liner, as the build picks it: its first level-1 example in the catalog's order.
+const place = (e: Example): number => catalog.findIndex((r) => r.id === e.id)
 const oneLiner = (key: Key): Example => {
-  const e = all.find((x) => keyOf(x) === key && x.level === 1)
+  const e = all.filter((x) => x.types[0] === key && x.level === 1).sort((a, b) => place(a) - place(b))[0]
   if (e === undefined) throw new Error(`no level-1 ${key} example`)
   return e
 }

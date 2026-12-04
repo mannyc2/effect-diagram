@@ -43,7 +43,10 @@ const ROOT: Look.Rule = {
 }
 
 /** Alt text: the title, the count, the root and its first branches. */
-const describe = (model: Mindmap, root: Node | undefined, branches: ReadonlyArray<Node>): string => {
+export const describe = (model: Mindmap): string => {
+  const ids = new Set(model.nodes.map((n) => n.id))
+  const root = model.nodes.find((n) => n.parent === n.id || !ids.has(n.parent ?? ""))
+  const branches = model.nodes.filter((n) => n !== root && n.parent === root?.id)
   const head = model.title === undefined ? "A mind map" : `${model.title}: a mind map`
   const around = root === undefined ? "" : ` around ${root.label ?? root.id}`
   const first = branches.slice(0, 4).map((n) => n.label ?? n.id).join("; ")
@@ -99,7 +102,7 @@ const kit = (model: Mindmap, context: Diagram.Context) => {
   const spec: Kit.Spec = {
     type: "mindmap",
     title: model.title,
-    description: model.description ?? describe(model, roots[0], kids.get(roots[0]?.id ?? "") ?? []),
+    description: model.description ?? describe(model),
     nodes: model.nodes.map((n) => ({
       key: `nodes/${n.id}`,
       id: n.id,
@@ -131,13 +134,13 @@ const kit = (model: Mindmap, context: Diagram.Context) => {
       message: `the icon ${n.icon} on ${n.id} is not drawn`
     }]
   )
-  const ruled = { ...context, look, settings: { ...settings, rules: [...rules, ...(settings.rules ?? [])] } }
-  return { spec, context: ruled, icons, kids, roots, before }
+  return { spec, context: { ...context, look }, rules, icons, kids, roots, before }
 }
 
 export const drawing: Diagram.Drawing<Mindmap> = (model, context) => {
-  const { spec, context: ruled, icons } = kit(model, context)
-  return Run.map(Kit.draw(spec, ruled), (scene) => ({
+  // The type's ports go ahead of the author's rules, which win, and whose problems keep their pointers.
+  const { spec, context: ruled, rules, icons } = kit(model, context)
+  return Run.map(Kit.draw(spec, ruled, () => ({ rules })), (scene) => ({
     ...scene,
     marks: scene.marks.map((mark) =>
       mark.part?.startsWith("lines/") === true ? { ...mark, part: `nodes/${mark.part.slice(6)}` } : mark

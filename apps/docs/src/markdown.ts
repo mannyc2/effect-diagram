@@ -4,7 +4,7 @@
  * source in a fenced block, since the source is what an agent can read and change.
  */
 import type * as Problem from "effect-diagram/Problem"
-import { dataHead } from "./Example.ts"
+import { custom, dataHead, ownTypeHref } from "./Example.ts"
 import type { Example } from "./Example.ts"
 import type { Page } from "./Page.ts"
 import type { Entry } from "./search.ts"
@@ -51,9 +51,12 @@ export const exampleMd = ({ example: e, fit, found, guide, key, name }: ExampleF
   return [
     `# ${e.title}`,
     `> ${e.story}`,
-    `A ${name.toLowerCase()} example, level ${e.level}. Its type: [${name}](/t/${key}.md). Its guide: [${guide.title}](/g/${guide.id}.md).`,
+    `A ${name.toLowerCase()} example, level ${e.level}. Its type: [${name}](${
+      key === custom ? ownTypeHref.replace("#", ".md#") : `/t/${key}.md`
+    }). Its guide: [${guide.title}](/g/${guide.id}.md).`,
     `## The text (${e.format})`,
     fence(langOf(e.format), e.text),
+    ...(e.code === undefined ? [] : [`## The code (examples/code/${e.code.file})`, fence("ts", e.code.text)]),
     ...(e.data === undefined ? [] : dataMd(e.data)),
     "## Where it comes from",
     [

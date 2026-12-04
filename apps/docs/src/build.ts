@@ -19,8 +19,8 @@ import { dirname, join } from "node:path"
 import { plain, types as plainTypes } from "../guides/plain.ts"
 import catalogRows from "./catalog.json" with { type: "json" }
 import * as Character from "./character/pages.ts"
-import { at, drawBlocks, type Drawing, forms, prepare, type Prepared, widths } from "./draw.ts"
-import { type Example, formats, type From } from "./Example.ts"
+import { alsoOf, at, drawBlocks, type Drawing, forms, type Prepared, prepareExample, widths } from "./draw.ts"
+import { custom, type Example, formats, type From, ownTypeName } from "./Example.ts"
 import { appDir, examples as loadExamples, read } from "./files.ts"
 import * as Board from "./islands/Board.ts"
 import { exportOf } from "./islands/exports.ts"
@@ -74,13 +74,18 @@ const guideOf = (e: Example): { readonly id: string; readonly title: string } =>
 
 interface Built {
   readonly example: Example
-  readonly key: Key
+  readonly key: Key | typeof custom
   readonly prepared: Prepared
   readonly forms: ReadonlyArray<{ readonly from: number; readonly scene: Scene.Scene }>
   readonly at: ReadonlyArray<{ readonly width: number; readonly drawn: Diagram.Drawn }>
 }
 
-const order = (e: Example): [number, number, string] => [keys.indexOf(e.types[0] as Key), e.level, e.title]
+// The 33 types in their order, then the examples' own types.
+const order = (e: Example): [number, number, string] => [
+  isKey(e.types[0]) ? keys.indexOf(e.types[0]) : keys.length,
+  e.level,
+  e.title
+]
 const byOrder = (a: Example, b: Example): number => {
   const [x, y] = [order(a), order(b)]
   return x[0] - y[0] || x[1] - y[1] || x[2].localeCompare(y[2])
@@ -88,9 +93,14 @@ const byOrder = (a: Example, b: Example): number => {
 
 const examples = [...(await loadExamples())].sort(byOrder)
 const built: ReadonlyArray<Built> = examples.map((example) => {
-  const key = example.types[0]
-  if (!isKey(key)) throw new Error(`example ${example.id}: ${key} is not a type`)
-  const prepared = prepare(example.format, example.text, key)
+  const first = example.types[0]
+  const key = isKey(first)
+    ? first
+    : first === custom && example.diagram !== undefined && !example.features.includes("drag")
+    ? custom
+    : undefined
+  if (key === undefined) throw new Error(`example ${example.id}: ${first} is not a type, or custom with its diagram`)
+  const prepared = prepareExample(example)
   return {
     example,
     key,
@@ -298,15 +308,16 @@ const emit = async (
 }
 
 const drawingsOf = (b: Built): Drawing => ({ _tag: "forms", forms: b.forms })
+const nameOf = (key: Key | typeof custom): string => (isKey(key) ? names[key] : ownTypeName)
 
 // An example's sheet ------------------------------------------------------------------------------------------------
 
 for (const [i, b] of built.entries()) {
   const e = b.example
-  const isBoard = e.features.includes("drag")
+  const boardKey = e.features.includes("drag") && isKey(b.key) ? b.key : undefined
   const islands: Array<Island> = []
   const used: Array<string> = []
-  if (isBoard) {
+  if (boardKey !== undefined) {
     const props: Board.Props = { model: b.prepared.checked, width: sheetColumn, label: e.title }
     islands.push({
       key: "board",
@@ -314,17 +325,24 @@ for (const [i, b] of built.entries()) {
       props: Board.encodeProps(props)
     })
     used.push(entry(
-      `board-${b.key}`,
+      `board-${boardKey}`,
       `import { ${
-        exportOf[b.key]
-      } } from "effect-diagram/types/${b.key}"\nimport { hydrateAll } from "../src/islands/Board.ts"\nhydrateAll(${
-        exportOf[b.key]
+        exportOf[boardKey]
+      } } from "effect-diagram/types/${boardKey}"\nimport { hydrateAll } from "../src/islands/Board.ts"\nhydrateAll(${
+        exportOf[boardKey]
       })\n`
     ))
   }
   write(`e/${e.id}.svg`, Svg.write(b.at[0]!.drawn.scene, { scheme: "auto" }))
   write(`e/${e.id}.${extension[e.format]}`, `${e.text}\n`)
   for (const d of e.data ?? []) write(`data/${d.file}`, d.text)
+  const also = (e.also ?? []).map((a) => {
+    const p = alsoOf(e, b.prepared, a)
+    const drawing: Drawing = a.width === undefined
+      ? { _tag: "forms", forms: forms(p) }
+      : { _tag: "at", width: a.width, scene: at(p, a.width).scene }
+    return { caption: a.caption, drawing, ...(a.scheme === undefined ? {} : { scheme: a.scheme }) }
+  })
   await emit(
     {
       path: `/e/${e.id}`,
@@ -332,7 +350,7 @@ for (const [i, b] of built.entries()) {
       entries: used,
       mdText: exampleMd({
         example: e,
-        name: names[b.key],
+        name: nameOf(b.key),
         key: b.key,
         guide: guideOf(e),
         found: b.prepared.found,
@@ -344,12 +362,13 @@ for (const [i, b] of built.entries()) {
         example: e,
         key: b.key,
         drawing: drawingsOf(b),
+        also,
         found: b.prepared.found,
         fit: fitOf(b),
         prev: built[i - 1]?.example,
         next: built[i + 1]?.example,
         guide: guideOf(e),
-        board: isBoard
+        board: boardKey !== undefined
       }),
       {},
       once

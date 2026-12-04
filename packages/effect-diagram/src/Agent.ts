@@ -459,7 +459,9 @@ export const draw = (params: DrawParams): Effect.Effect<DrawResult, never, Requi
       concurrency: 1
     })
     const scene = drawn[0]?.scene ?? Scene.empty(0, 0)
-    const result = { problems: [...r.problems, ...(drawn[0]?.problems ?? [])], words: scene.description, ref }
+    // A served type whose drawing says nothing is described from its catalog.
+    const words = scene.description || Diagram.describe(r.diagram)(Diagram.salvage(r.diagram)(r.model).model)
+    const result = { problems: [...r.problems, ...(drawn[0]?.problems ?? [])], words, ref }
     const as = params.as ?? "png"
     if (as === "words") return result
     if (as === "scene") return { ...result, scene }

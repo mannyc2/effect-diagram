@@ -1,0 +1,29 @@
+seq,station,name,lines
+1,ANTC,"Antioch",
+2,PCTR,"Pittsburg Center",
+3,PITT,"Pittsburg / Bay Point",
+4,NCON,"North Concord / Martinez",
+5,CONC,"Concord",
+6,PHIL,"Pleasant Hill / Contra Costa Centre",
+7,WCRK,"Walnut Creek",
+8,LAFY,"Lafayette",
+9,ORIN,"Orinda",
+10,ROCK,"Rockridge",
+11,MCAR,"MacArthur",Orange Red
+12,19TH,"19th Street Oakland",Orange Red
+13,12TH,"12th Street / Oakland City Center",Orange Red
+14,WOAK,"West Oakland",Blue Green Red
+15,EMBR,"Embarcadero",Blue Green Red
+16,MONT,"Montgomery Street",Blue Green Red
+17,POWL,"Powell Street",Blue Green Red
+18,CIVC,"Civic Center / UN Plaza",Blue Green Red
+19,16TH,"16th Street / Mission",Blue Green Red
+20,24TH,"24th Street / Mission",Blue Green Red
+21,GLEN,"Glen Park",Blue Green Red
+22,BALB,"Balboa Park",Blue Green Red
+23,DALY,"Daly City",Blue Green Red
+24,COLM,"Colma",Red
+25,SSAN,"South San Francisco",Red
+26,SBRN,"San Bruno",Red
+27,SFIA,"San Francisco International Airport",Red
+28,MLBR,"Millbrae",Red

@@ -1,0 +1,28 @@
+{
+  "at": "48a6f4b3",
+  "command": "effect-diagram mcp, sent initialize and tools/list (apps/docs/examples/code/mcp-client-config.ts)",
+  "turns": {
+    "server": {
+      "name": "effect-diagram",
+      "version": "1.0.0"
+    },
+    "tools": [
+      {
+        "name": "guide",
+        "description": "Which diagram type fits a need (no diagram is an answer), or one type's JSON Schema, example and codes."
+      },
+      {
+        "name": "check",
+        "description": "Checks a diagram: problems with their fixes, the salvaged diagram and a one-line summary."
+      },
+      {
+        "name": "draw",
+        "description": "Draws a diagram: a PNG to look at, SVG, the scene, the parts with their boxes, or words."
+      },
+      {
+        "name": "edit",
+        "description": "Edits a diagram with JSON Patch or line-form lines: the new diagram, its problems and the undo."
+      }
+    ]
+  }
+}

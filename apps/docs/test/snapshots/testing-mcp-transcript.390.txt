@@ -1,0 +1,38 @@
+sequence 390x439
+border #808790 #6e757e
+canvas #ffffff #111418
+edge #565e69 #989fa8
+subtle #f5f7f9 #161a1f
+surface #ffffff #191d23
+text #1a2028 #eceff2
+participants/test.line Path 38 76 38 191.7 38 307.3 38 423 fill=none stroke=border strokeWidth=1.5
+participants/rec.line Path 187.6 76 187.6 83.3 187.6 90.7 187.6 98 fill=none stroke=border strokeWidth=1.5
+participants/rec.line2 Path 187.6 118 187.6 127 187.6 136 187.6 145 fill=none stroke=border strokeWidth=1.5
+participants/rec.line3 Path 187.6 165 187.6 174 187.6 183 187.6 192 fill=none stroke=border strokeWidth=1.5
+participants/rec.line4 Path 187.6 212 187.6 236.7 187.6 261.3 187.6 286 fill=none stroke=border strokeWidth=1.5
+participants/rec.line5 Path 187.6 306 187.6 345 187.6 384 187.6 423 fill=none stroke=border strokeWidth=1.5
+participants/verbs.line Path 352 76 352 83.3 352 90.7 352 98 fill=none stroke=border strokeWidth=1.5
+participants/verbs.line2 Path 352 118 352 219.7 352 321.3 352 423 fill=none stroke=border strokeWidth=1.5
+steps/test->rec Path 38 125 85.2 125 132.4 125 179.5 125 fill=none stroke=edge strokeWidth=1.5
+steps/test->rec.head Path 178.6 120.5 181.6 122 184.6 123.5 187.6 125 184.6 126.5 181.6 128 178.6 129.5 178.6 126.5 178.6 123.5 178.6 120.5 z fill=edge
+steps/rec->test Path 187.6 172 140.5 172 93.3 172 46.1 172 fill=none stroke=edge strokeWidth=1.5 dash=5 4
+steps/rec->test.head Path 47 176.5 44 175 41 173.5 38 172 41 170.5 44 169 47 167.5 47 170.5 47 173.5 47 176.5 z fill=edge
+steps/test->verbs Path 38 219 140 219 241.9 219 343.9 219 fill=none stroke=edge strokeWidth=1.5
+steps/test->verbs.head Path 343 214.5 346 216 349 217.5 352 219 349 220.5 346 222 343 223.5 343 220.5 343 217.5 343 214.5 z fill=edge
+steps/verbs->test Path 352 266 250 266 148.1 266 46.1 266 fill=none stroke=edge strokeWidth=1.5 dash=5 4
+steps/verbs->test.head Path 47 270.5 44 269 41 267.5 38 266 41 264.5 44 263 47 261.5 47 264.5 47 267.5 47 270.5 z fill=edge
+steps/test->test Path 38 313 46.7 313 55.3 313 64 313 67.3 313 70 315.7 70 319 70 321.7 70 324.3 70 327 70 330.3 67.3 333 64 333 58 333 52.1 333 46.1 333 fill=none stroke=edge strokeWidth=1.5
+steps/test->test.head Path 47 337.5 44 336 41 334.5 38 333 41 331.5 44 330 47 328.5 47 331.5 47 334.5 47 337.5 z fill=edge
+steps/#5 Rect 16 357 213.3 56 r4 fill=subtle stroke=border strokeWidth=1
+steps/#5.label Text 122.6 380 middle "no field drifted, and a change\nfails at its JSON pointer" widths=189.3 155.7 font=14/400 leading=20 "Geist ED" fill=text
+participants/test Rect 16 36 76.1 40 r8 fill=surface stroke=border strokeWidth=1
+participants/test.label Text 54.1 61 middle "The test" widths=56.1 font=14/600 "Geist ED" fill=text
+participants/rec Rect 130.6 36 114 40 r8 fill=surface stroke=border strokeWidth=1
+participants/rec.label Text 187.6 61 middle "The recording" widths=94 font=14/600 "Geist ED" fill=text
+participants/verbs Rect 283.1 16 90.9 60 r8 fill=surface stroke=border strokeWidth=1
+participants/verbs.label Text 328.6 41 middle "The verbs,\nin memory" widths=69.9 70.9 font=14/600 leading=20 "Geist ED" fill=text
+steps/test->rec.label Text 54 113 start "read the turns of mcp-agent-fix.session.json" widths=296.5 font=14/500 "Geist ED" fill=text
+steps/rec->test.label Text 54 160 start "4 turns: check, propose, check again, draw" widths=276.8 font=14/400 "Geist ED" fill=text
+steps/test->verbs.label Text 54 207 start "make the same 4 calls on a fresh board" widths=260.4 font=14/500 "Geist ED" fill=text
+steps/verbs->test.label Text 54 254 start "4 answers" widths=67.1 font=14/400 "Geist ED" fill=text
+steps/test->test.label Text 54 301 start "compare answer by answer, field by field" widths=272 font=14/500 "Geist ED" fill=text

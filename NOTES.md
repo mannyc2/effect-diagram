@@ -2246,6 +2246,467 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   lane's run, State's, UseCase's and XyChart's at load 34 to 46 in lane migrating's first plant run. A timeout only
   guards against a hang; how fast a draw is belongs to the bench's rows.
 
+## Release preparation (lane migrating)
+
+### The one run: bench/release.ts
+
+- `bun bench/release.ts [--only <stage,...>] [--skip <stage,...>] [--dry-run] [--budgets <file>] [--quick]` runs
+  the stages ready, plant, yardstick, drag, behind, ab, audit and hydration, each through its existing script
+  (bench/ready.ts, plant.ts, measure.ts, behind.ts, ab.ts, audit/audit.ts, hydration.ts), and writes
+  `bench/runs/release-<time>.json` and `.md` with each stage's rows, figures and commands, the commit, the load and
+  the power source. It exits 1 when a stage fails. `--budgets` judges against a scratch copy of budgets.json (only the
+  rows this script judges move; ready and its gates read the repository's).
+- How a row is judged (the plan's rule): a time row whose kind is measured or estimated passes at its row's `ratio`
+  (2 where it names none) times its quiet figure; a frame's limit (drag's worst frame, behind's stretch) and the kB,
+  byte, count and ratio rows pass at their figure; a `target` row passes at its figure, and a miss is open, listed but
+  not failed (hot draw and boardFirstHtml, behind's 8 nearest by U-near8-open, the stretch at 500 nodes). A row no
+  script measures is unheld and listed: heap's diagrams and measures (the drag-algebra probe measures drags only),
+  the steady second-pass rows (the yardstick has no second pass) and `types` (no script times tsc). The rest of
+  budgets.json is held inside the stages' own scripts: bytes (with `docs.pages`, each docs page, since the docs lane)
+  and lines by ready's gates, corpus by its laws, the looks row's lookAudit, class collisions and duplicate ids by its
+  tests (Look.test.ts, Svg.test.ts), `ab` by ab.ts.
+- typeDraw rows: each type's call median (calls 7 to 36) against its own quiet figure, else its family's (the
+  families of budgets.json `typeDraw.families`).
+- The audit stage writes all 522 corpus inputs as .mmd files and runs bench/audit/audit.ts over them in Chrome at
+  390, 768 and 1440 px. Width: a drawing with words lost at a width where it reports none of `omitted`, `overflow`,
+  `moved-label`, `thinned-ticks`, `form-changed` or `lossy` is a silent loss; wider than its room with no `scrolls`
+  is unsaid; natural text under 12 px fails; clean at 390 is held against the `clean390AtLeast` rows as the next
+  section says.
+  Looks: texts under 4.5:1 and lines under 3:1 at 1440 px in each run (light, dark, mismatch, dark explicit, dark
+  auto, mismatch auto), gridlines exempt (their paint class names the grid), and a pair in a drawing that reports
+  `low-contrast` is not silent. Texts are measured rows; lines are a target by the looks row's own kind ("a target
+  for lines"), so a line miss is open: the harness measures a stroke against the paint under it, so a shape's own
+  border, a casing and a slice's rim are measured against the fill they bound, not against what they separate (the
+  row's `boundaryAgainstWhatItSeparates`), and they are listed for a reader to judge.
+- Hydration: bench/hydration.ts prints the board's serialized state for 12 and 100 nodes, at 640 px and with no
+  width (every form); the gate itself stays packages/effect-diagram/test/ui/server.test.ts in ready.
+- plant.ts takes a `command` in place of ready's stage, and its 18th plant sets `drag.behind.allReadyMs` to 1 ms in the
+  scratch clone's budgets.json and expects `bench/release.ts --only behind` to fail on it.
+
+### The full run, and the planted failure
+
+- `STEP=15 bun bench/release.ts --out $S/runs/full`, in a clone of the lane at 03066dd5 (the script's first commit;
+  the judging changed after, below): FAIL in 35.2 minutes (2,114 s: ready 373, plant 898 with 17 plants, yardstick
+  103, drag 41, behind 15, ab 387, audit 296, hydration 1), 1-minute load 4.17 to 19.86, on battery. 228 rows pass,
+  13 fail, 10 open, 6 unheld, 41 info; ready's 10 gates pass and plant holds 17 of 17. The 18th plant came after
+  (66f69801); the last bullet of this section runs `bun bench/plant.ts` with it.
+- Three time rows fail at that load: typeDraw venn 0.303 ms against 0.300 (2 x the charts family's 0.150, an estimated
+  row); drag a line at 500 nodes, the worst frame 19.2 ms against a frame's 16; ab's firstBoard on bun 1.045 against
+  1 (today 126 ms, new 132, medians of 5 rounds, 1-minute load 3.98 to 5.13 across ab's runs). Open: hot draw on bun
+  44.8 ms (target 28), boardFirstHtml 270 ms on bun and 305 on node (targets 12.5 and 15.5), behind's 8 nearest at
+  100 nodes 136 ms (target 100, open by U-near8-open), and the looks rows' lines.
+- The audit's fails: the looks rows' texts, 16 texts under 4.5:1 that their drawing does not report, the same 16 in
+  all six schemes, every one on an author's colours (the finding below; venn-007's red text is reported). The width
+  fails were the judging's, corrected after the run (b606cddc): wardley-018 at 390 breaks "mobile-first" and
+  "cloud-native" after their hyphens (as the wardley notes say); gantt-006 (no task) and git-013 (`showBranches` and
+  `showCommitLabel` false) draw no text, and a missing smallest size counted as under 12 px; gantt (5 of 11) and pie
+  and xychart (7 of 10) were held at the row's counts, which the spikes took over 16 and 14 inputs. Now a word broken
+  after its hyphen or differing only in its outer punctuation is not lost; a count is held at the row's share of the
+  corpus's drawings (flowchart 113 of 116, so 111.05 of 114); where the row says what it leaves out, that form is held
+  for every drawing (gantt "with generated tick labels left out, each thinning reported": a lost word that labels an
+  axis tick, in a drawing that reports `thinned-ticks`; pie and xychart "with punctuation left out"), with r11's own
+  count in the note.
+- Rows the first run missed, judged since: the hot draw pass's allocation (9fcfa4fb; the script read the wrong field
+  of the yardstick's node reading), layout's `time.allocMB` (9fcfa4fb) and `worst` (8e0d1b30). `types` (what a
+  50-node Diagram.make adds to tsc's time) has no measure on the rewrite and is listed unheld, with heap's diagrams
+  and measures (the drag probe runs drags only) and the steady second-pass rows (the yardstick has no second pass).
+- `bun bench/release.ts --only audit` at b606cddc (230.7 s, 1-minute load 20.75 to 15.13): the width rows pass (0
+  silent losses, wardley-018 listed as broken after its hyphens; 0 wider than the room without `scrolls`; 0 text
+  under 12 px, gantt-006 and git-013 listed as having none; flowchart 113 of 114 against 111.05; sequence 38 of 38;
+  gantt 11 of 11 with generated tick labels left out, r11's rule 5; pie and xychart 10 of 10 with punctuation left
+  out, r11's rule 7), the looks texts fail as above, the lines are open (27 under 3:1 in each scheme, 209 gridlines
+  exempt: authored strokes, the look's border on an author's fill, pie's slice rims, radar's series outlines, c4's
+  accent lines and xychart's canvas casing, each measured against the fill it bounds), 0 drawings Chrome could not
+  measure.
+- `bun bench/release.ts --only yardstick` at 8e0d1b30 (127.5 s, 1-minute load 12.51 to 9.34): layout's allocation
+  at 20, 50 and 200 nodes 0.621, 1.022 and 2.388 MB (rows 0.83, 1.98 and 7.55); the worst case, the dense stress
+  graph, 1.248 ms (row 1,000 ms, estimated, held at ratio 2); the hot draw pass's allocation 153.9 MB (a target of 86:
+  open); at that load typeDraw venn 0.814 ms and firstBoard on node 407 ms fail (0.300 and 340).
+- The planted failure, outside ready: `bun bench/release.ts --only behind --budgets $S/budgets-planted.json --out
+  $S/runs/planted`, the copy with `drag.behind.allReadyMs` set to 1 ms (at 380d5863): FAIL in 0.286 minutes, "behind
+  a line's end, 100 nodes: render work until every state is drawn: 176 ms <= 2.000 (2 x 1.000)". plant.ts's 18th plant
+  does the same in its scratch clone.
+- Before the report: `bun run ready` at 1cd85737, ok in 497.0 s (types 6.4, lint 0.2, tests 56.4, laws 5.5, gone
+  0.4, lines 18.7 (package 34,363 of 40,890, current step 15), bytes 1.4, pure 0.4, api 397.3, packed 10.2).
+  `bun bench/plant.ts` at ea9cb1d0 (RELEASING.md alone changed since): 18 of 18 in 19.2 minutes, 1-minute load 5.8
+  to 18.6; its baseline and reset `ready` ok in 360.1 and 400.7 s; the 18th plant's row read 171 ms against 2. Its
+  first attempt, at load 34 to 46, stopped at the baseline: State's, UseCase's and XyChart's "passes every law" timed
+  out at vitest's 30 s.
+
+### MIGRATING.md
+
+- Problem codes: bench/codes.ts collects 0.1.0-beta.0's codes from 9fed63dc's source, read from git's objects (any
+  clone that shares them reads the same), with TypeScript 5.9's parser: every `code:` given a string, the literals of
+  a `code` property's type, the code argument of the helpers that take one (`duplicateIds`, `missing`, GitGraph's
+  `fail` and `stop`, `new Failure`, the Tokenizer's `invalid`, `stopped` and `unread`), and the codes built from a
+  word (`unknown-<what>` at `unknownIds`, `<chart>-syntax` and `-unrecognized` at `readResult`). 324 codes; the
+  blueprint's 270 counted `code: "..."` literals alone. The rewrite's: Problem.ts's 31, and 46 types' own (the
+  `<type>/<name>` literals under src/types whose prefix is a type's name, `gitGraph/refused` among them). MAP maps 227
+  to a code and gives 97 none with what happens instead. bench/test/codes.test.ts holds every code mapped, every
+  target real, the 14 `code:` sites the collector does not read (values passed along), and MIGRATING.md's table equal
+  to the script's with its padding folded (`bun run fmt` aligns the table).
+- Since the lead's call (d) (c8bd1a72): `bun bench/codes.ts --fixture` writes 0.1.0-beta.0's codes, with the files
+  that make them and the unread sites, to bench/fixtures/codes-0.1.0-beta.0.json; the table, `--list` and the test
+  read that file and no git, so the test holds in any checkout. `--check` also compares the fixture with 9fed63dc's
+  source where git has that commit, and says so where it does not. In a depth-1 clone of c8bd1a72 (9fed63dc not
+  there), codes.test.ts passes and `--check` reports the table matching and the fixture not checked.
+- MAP is by meaning, read in both trees. Where Mermaid can write the condition, `effect-diagram check` was run on it
+  (about 60 inputs): the gantt codes, `inactive-participant`, `pie-duplicate` (lossy), `sankey-self`, `radar-axes`,
+  the empty diagrams (kanban, mindmap, packet, gitGraph, eventmodeling: `missing-field`; journey, timeline,
+  ishikawa, treemap, treeView, railroad: drawn empty), `align-*`, `edge-to-group`, `element-is-requirement`,
+  `self-edge`, `orphan-node`, `empty-group`, `direction-unused` (nothing said), the readers' refusals (`syntax`), and
+  the flowchart link and image cases.
+- Mermaid: the corpus law (testing.corpus) holds on all 522 corpus inputs, by type, as each type's test holds it.
+- Moving stored models: run with the pinned worktree: `Schema.encodeSync(Mermaid.codec(Mermaid.Pie, Pie.Model))`
+  wrote a stored pie as Mermaid, and `effect-diagram check pets.mmd --reply json` read it as the new JSON, which
+  `check` reads back (`{type, model}`, or the bare model with `--type`).
+- The blueprint's CLI list, corrected: `look` is `draw --png <file>` (a PNG is `draw`'s default), not
+  `draw --look <file>`: `--look` is a look override (JSON, or a file of it); `marks` is `draw --as parts` (each part's
+  pointer, role, label and box), or `--as scene` for every mark; `schema <type>` is `guide --type <type>` (a flag);
+  `choices --pick` is `moves --part` and then `edit --ops <patch> --write`; `fix`, `describe`, `sheet` are as the
+  blueprint says (`check --fix`, `draw --as words`, `draw --widths`). Not in the list: `check` takes one file (no
+  folders, `--strict`, `--room` or `--format`); `--theme` is `--scheme light|dark`; `-o` is `--png`/`--svg`, and
+  nothing is written without one; `--font`, `--height`, `--scale`, `--step`, `--walk`, `--pin` and `--around` have
+  none; `effect-diagram-mcp` is `effect-diagram mcp`; new: `guide --need`, `types --skill`, `--devtools`.
+
+### Package findings, for the lead
+
+- Agent.read reports the line form's failure, not Mermaid's, when a text's first line is a type's name and both
+  readers refuse it (Agent.ts 324-326): `quadrantChart` with a point at x = 1.5 says "the line form does not read:
+  line 2: T is not a quoted label ..."; so do a gitGraph `branch a` made twice, a pie value of -1 and a timeline
+  period with no label. The Mermaid reader's own message is lost.
+- An architecture `align row a zz` naming no part says nothing (0.1.0-beta.0: `align-unknown`, an error).
+- A gitGraph `checkout zz` of a branch not made yet reads and says nothing (Mermaid refuses it); so does a commit id
+  written twice.
+- Text on an author's colours under 4.5:1 is drawn without `low-contrast` in seven types, while venn, radar and
+  xychart report theirs. The release audit finds 16 such texts in 11 corpus drawings, the same in all six schemes:
+  #fff on #bbf (1.8:1) in block-023, block-024, class-032, er-020 and flowchart-107 (`style id2
+  fill:#bbf,...,color:#fff`); red on grey (1.01:1) in c4-000 and c4-001 (`UpdateElementStyle(customerA,
+  $fontColor="red", $bgColor="grey")`); class-035's `classDef default fill:#f96,color:red` and `classDef pink
+  color:#f9f` (1.9 and 1.13:1); white on #f00 (4.0:1) in state-019 and state-020; blue on red (2.15:1) in
+  treemap-002, two labels and their values. In flowchart-110 the author set only the fill (`classDef myStyle
+  fill:#ff0000`) and the drawing keeps the look's text colour, #1a2028 at 4.1:1, where black reads 5.25:1.
+  `effect-diagram check` and `draw` report no problem on class-032 or flowchart-110. The looks row (`labelsUnder4.5`:
+  0; a pair the drawing reports is not silent) fails on these in every scheme: either the types report an author's
+  pair as venn does, or the lead rules authored pairs out of the row.
+- `guide --type <type>` lists the 31 built-in codes and never the type's own (`pie/empty`, `pie/no-slices`): Agent's
+  `Codes` Schema is Problem.codes.
+- `clash` and `pin-against-flow` are in Problem.ts's table, and no code makes them.
+- `draw <file>` with its default `--as png` and no `--png` writes nothing and says nothing (0.1.0-beta.0 wrote the
+  drawing beside the file).
+- A file that does not exist ends the bin with a PlatformError and its stack (NotFound: FileSystem.readFile).
+- .github/workflows/ci.yml's `ready` job checked out at depth 1, and the lines gate runs `git rev-list 9fed63dc..HEAD`
+  (bench/lib/workspace.ts's `git` throws when it fails), so `ready` could not pass there; publish.yml checks out with
+  `fetch-depth: 0`. bench/test/codes.test.ts read 9fed63dc's objects too. Fixed by the lead's call (d): ci.yml's
+  ready job checks out with `fetch-depth: 0` (cbf56954), and the test reads a fixture (c8bd1a72).
+
+### The lead's calls (after the report)
+
+- (a) The looks row on authored colours is fixed, not ruled out: a fixes lane does it once in the shared paint path.
+  When the author sets only the fill, the look picks a text colour that reads at 4.5:1 or better; when the author
+  sets both, the author's pair is kept and reported as `low-contrast`, as venn does. This lane changes nothing for it.
+- (b) The three time fails: the lead re-measures them quiet, when no lanes run, on mains power, before step 15's one
+  run.
+- (c) This lane's readings of the budgets rows are accepted, as the rows' own words support them: lines held as a
+  target (the looks row calls lines "a target"); clean at 390 held at the row's share of the current corpus, or in
+  the row's "left out" form; a word broken at a hyphen, or differing only in punctuation (r11's rule 7), not counted
+  as lost.
+- (d) CI: `fetch-depth: 0` on ci.yml's ready job, and codes.test.ts on a committed fixture (both done, above).
+- (e) `draw` with no `--png`: the fixes lane writes the PNG beside the file (a.mmd to a.png), as 0.1.0-beta.0 did,
+  prints the path, and corrects MIGRATING.md's draw row; this lane leaves that row as it is.
+- The other findings go to lanes: Agent.read's message, `guide --type`'s codes, `clash` and `pin-against-flow`, and
+  the missing-file error to the fixes lane; architecture's `align` and gitGraph's `checkout` and duplicate commit id
+  to the example lanes for their families.
+
+### After the merge of rewrite (b8d4defd)
+
+- The merge (24dec7fb) brought the docs lane (apps/docs, bench/lib/docs.ts, `docs.pages` in budgets.json, ready's
+  scan of apps/*) and the lead's testTimeout of 120 s. NOTES keeps both sections, the docs first. bench/plant.ts
+  merged without a conflict: 21 plants, the docs lane's 3 and this lane's 18th with its `command`. release.ts reads
+  plant's lines and summary as they come, with no count, so the merge changed only its header: `docs.pages` is held
+  by ready's bytes gate.
+
+## The five declared exports (lane exports)
+
+plan/API.md declared five exports that no step built: Diagram's `describe`, `network`, `scenes` and `prefixes`, and
+testing's `layoutHonest`. Each is built at its declaration (the API report's signatures are the declared ones), in the
+step its code belongs to: `describe` and `network` step 2 (Diagram), `layoutHonest` step 2 (testing), `scenes` and
+`prefixes` step 5 (the pipeline's streaming forms, beside `atWidths`); the type fixes `layoutHonest` asked for carry
+their families' trailers. None was cut.
+
+- `describe`: the model's own `description`, else the type's hook, else words from the catalog (the title, each
+  collection's count, the labels of the first four parts of its first node collection, "and 2 more"). Fifteen types
+  passed `describe: undefined` while their drawings already wrote their own alt text into the scene, saying more than
+  the catalog can: a mind map's root and branches ("A mind map of 5 ideas around Launch plan, branching into People;
+  Budget; Dates." against "A mindmap diagram of 5 nodes: ..."), a treemap's total ("Budget: 3 leaves, $1,300,000 in
+  all."), a swimlane's lanes, a flowchart's start. Their hook is now that same function (agentflow, architecture,
+  block, c4, class, er, flowchart, ishikawa, mindmap, requirement, state, swimlane, treemap, treeview, usecase; the
+  other 18 had hooks), so the scene and `describe` say one thing: test/Describe.test.ts holds all 33 guide examples
+  to `describe(type)(example) === scene.description`, and a model's own description to both. Each new hook is
+  exported from its type's `/draw` module, as the 18 are, but flowchart's: its declared `/draw` has four exports and
+  its declared index `describe: undefined`, so the hook is the index's value alone (no signature changes).
+- Where the library writes a description, and what each takes (the declarations are silent):
+  - `Svg.write`'s `<title>` and `<desc>`, and BoardView's `<desc>` and its screen-reader description (feature 52):
+    unchanged, the scene's `description`. Each built-in drawing writes `describe`'s words there, so a draw-only page
+    says them without loading `describe`, the catalog or a Schema.
+  - Board's snapshot: was the type's hook alone (`diagram.describe?.(model) ?? ""`), which dropped an author's
+    description and said nothing for a type with no hook; now the scene's description, as the view and the
+    snapshot's own SVG say it (3631fd1f, step 10).
+  - The Agent's `draw` words: the scene's description, else `Diagram.describe` of the salvaged model, for a served
+    type whose drawing writes none (7f4f4b0b, step 11).
+  - `network`'s scene: what `describe` says of a type named `network`; the catalog words are one helper (`said`).
+- `network`: drawn by the graph kit (internal/graph.ts), as the graph types are and s0's was, the lead's call: what a
+  Schema's parts draw with no draw function wears the designed look, with the type's engines and the author's layout
+  rules. internal/network.ts maps the catalog onto the kit's spec: every part of an edge collection with both ends
+  (`end: "from"` and `"to"`, one field each) is a line with a head and its label; every other part a box with its
+  label (the collection's `label` field, else its id); a part whose `parent` ref names another sits inside it, which
+  becomes a group with a caption. The kit picks the engine (the type's first, or the one its settings name,
+  `Layout.layered` when it lists none), expands the rules' selectors and honours them as for a flowchart. What
+  network leaves out is `omitted`: a line whose end names no part, a parent that names none or would hold the part
+  inside itself (cut where the loop closes, as compose cuts group loops). The first build was a plain drawing of its
+  own (131 lines, every rule `unhonored`, no look's cards); on the kit it is 70 lines and 6,293 B more on `.`, which
+  re-exports Diagram whole (b8ada3d4). `./Diagram` measures 48,828 B, within its 57,500 (22,702 at rewrite); a page
+  that never calls `network` loads none of it. test/Network.test.ts draws the toy (boxes, lines, nesting, labels, the
+  description), a model with every kind of loss, six built-in types' guide examples with every part a mark or
+  `omitted`, and a type that is a Schema alone (`Part.collection` and `Part.ref`, no draw function), the docs' "a
+  schema alone already draws": every word of its model drawn, no problem above info, `drawTotal` and every law hold.
+- `scenes`: each model's drawing runs in a `Stream.callback` and `Stream.switchMap` interrupts the stale one. Kernel's
+  slices yield between slices, so a new model cancels the old layout within one slice: test/Streams.test.ts counts
+  the slices a slow toy's stale drawing steps after the new model arrives (at most 1) and sees the stale model never
+  drawn. In between, after each slice that leaves a run unfinished, the run's `peek` scene, repainted with the look
+  and `provisional`, when it differs from the last. The watch wraps the type's drawing inside the stream, so `draw`,
+  Fit and the pipeline are unchanged. No built-in drawing or engine peeks today (`Run.flatMap`'s peek asks only the
+  next run, and Fit's attempts are flatMapped), so a built-in type gives its drawing alone; a run that peeks gets
+  provisional scenes (the slow toy's "so far"). Both streams live in internal/streams.ts, which Diagram re-exports as
+  it does `Types`: Bun keeps an external import of every module it bundles, used or not, so Diagram's own
+  `effect/Queue` sat on every page that draws (+19 B on the timeline page, draw only); a page that never streams now
+  drops the module.
+- `prefixes`: internal/json.ts reads the text chunk by chunk, each character once, from its first `{`: strings,
+  numbers and literals whole, an object inside a list only when it closes (a part half written waits for the next
+  chunk), and the lists and objects still open closed. The value is read with Schema's JSON decode (effect-tsgo
+  forbids `JSON.parse` in the library). It answers only when the value or what it says changes: a `syntax` warning
+  while any text lies outside the value (before the `{`, after the close, a part half written), a `syntax` error with
+  the last value once the text does not read, then nothing. Each value is salvaged within `Kernel.Budget` and drawn
+  as `scenes` draws (a newer value cancels the stale drawing). Streaming found a salvage bug, fixed (9c24bf28, step
+  2): a required field the input lacks (a prefix with `nodes` and no `edges` yet) was filled by `replace`, which
+  failed on the missing key and reset the writer, losing every part; it is `add` now. `drawTotal` streams each
+  model's JSON through `prefixes` cut at its quarters and holds each drawing to the law (d80af0fb).
+- `layoutHonest` (in `laws`, so test/laws runs it on all 33 types, the toy and its mutants): each sample's own rules,
+  then, on the sample without its own rules (through its Schema), rules of each kind it measures given two parts of
+  its first node collection that share a frame, one kind at a time, through the draw's `layout` layer so the law's
+  rules keep their pointers: two pins, an Align on y, a Gap of 160 px on x, a Nudge. Honoured is measured on the
+  parts' boxes (a type's named points first): pins in one frame keep the distances they ask for, aligned parts share
+  their centre, start or end, a gap holds between centres or starts, a nudge moves the part's marks from where the
+  plain drawing put them; the other kinds count as honoured unless reported. Reported means `unhonored`, `unmet` or
+  `clash` at `/layout/rules/<i>` or under it. A mutant that drops every rule silently fails it
+  (test/laws/mutants.test.ts).
+- What `layoutHonest` found, each fixed under its family's trailer: the graph kit said every unmet rule at
+  `/layout/rules`, so no one could tell which (now at its index among the author's rules), and a nudge on a group
+  neither moved it nor said so (unmet now, "a nudge moves no group"); architecture's sides and mindmap's ports were kit
+  rules ahead of the author's, so they now go through `arrange` and the author's keep their pointers; the grid engine
+  snapped a pin to its cell silently (a pin more than 1 px from its cell is unmet); cynefin, ishikawa, packet, railroad,
+  treemap and wardley place their parts themselves and said nothing of rules (each rule `unhonored` now,
+  internal/unhonored.ts's `honorsNone`); xychart's nudge moved only the marks whose `part` it named, so a bar series
+  (its bars name it among their `parts`) stayed put, unsaid; swimlane's lanes are its own bands, so a rule that places a
+  lane, or relates parts of two lanes across the flow, is unmet; and compose lays each group out alone, so a rule over
+  parts inside and outside a group was dropped (two nodes aligned across a group's edge drew 14 px apart, no problem):
+  such a rule comes back unmet when the engine honours its kind. The law itself learned that an event model draws the
+  arrow into a frame as the frame's part, so a part's box leaves out its edge marks when it has others.
+- `honorsNone` moved from compose to internal/unhonored.ts (a472ee95, step 4): once Diagram reached compose through
+  `network`, the docs pages of cynefin, packet, railroad, treemap and wardley, which took only `honorsNone` from
+  compose, came out 23.5 KB heavier each, over their rows; from its own module they are 134 to 193 B over rewrite's
+  figures. ishikawa keeps compose for its engines.
+- For the lead, not changed: Layout.ts says of `Nudge` "every type honours it", and the six types above report it
+  unhonored. `withGroups`'s run returns compose's placement and drops compose's own problems (`Composed.problems`):
+  pick reports what the main engine does not honour and the drawings report a line with no route, but a rule that a
+  group's own engine (by a `Group` rule) does not honour is reported only there and so is lost (read in the code,
+  not tested; no law gives a `Group` rule).
+- An engine bug, worked around in `laws` only: V8 13.6.233.17 in Node 24.14.1 (vitest's host) misreads object keys.
+  After `JSON.parse('{"p":"x","\\\\":2}')`, `JSON.parse('{"p":"x","\\u0000":1}')` has the keys `p` and a backslash,
+  not `p` and NUL (an escaped key whose decoded length and first raw characters match a key the same place already
+  had; Bun's engine reads it right, and a garbage collection between the two can clear it). Agentflow's sample 36
+  has a record whose keys begin `""` and a backslash (a look rule's `where`), sample 29 a `meta` whose keys begin `""`
+  and NUL: `roundTrip` reads 29 before 36, but once `drawTotal` parsed all 50 samples' JSON through `prefixes`, the
+  line form (which reads values with `Jsonc.parse`) read 29's NUL as a backslash, three runs in four. `laws` now runs
+  `roundTrip` first (the six tests that pin the order with it). On that Node, the line form, the JSON formats and
+  `prefixes` can misread such keys: each reads its values with `JSON.parse`, directly or through Schema's JSON
+  decode, and no fix of ours is short of a JSON reader that does not call it. The repro, for an issue to Node or V8
+  (not filed), run in a fresh vitest worker on the Node below; Bun 1.4.2 prints `[ 112, 0 ]`:
+
+  <!-- dprint-ignore -->
+  ```js
+  // Node v24.14.1, V8 13.6.233.17-node.44, macOS arm64
+  JSON.parse('{"p":"x","\\\\":2}') // an object with the keys "p" and "\" (one backslash)
+  const o = JSON.parse('{"p":"x","\\u0000":1}') // the keys "p" and U+0000
+  console.log(Object.keys(o).map((k) => k.charCodeAt(0)))
+  // expected: [ 112, 0 ]   (without the first call, it prints this)
+  // actual:   [ 112, 92 ]  (the second key read as a backslash)
+  ```
+- `Diagram.codes`, the lead's addition for the docs' type pages (FRICTION.md, "a type's own problem codes"):
+  `Options.codes` takes the type's own rows of the codes table (`Problem.TypeCodeInfo`: a namespaced code, its
+  severity, a summary and what its fix does) and `make` attaches them, empty when none. Nine types list 46 codes:
+  gantt 10, sequence 10, xychart 7, sankey 5, venn 5, radar 3, quadrantChart 3, pie 2, gitGraph 1. The docs' count,
+  42 in seven types, missed quadrantChart's three (its camel-case name) and gitGraph's `refused` (a template
+  literal): the list is every raise site read, by grep for `<type>/<word>` in quotes and backticks. The rows sit in
+  each type's index, beside the Schema, so no draw-only page loads them (0 B on each; +45 to +458 B on the types'
+  own rows and their Mermaid pages). The law holds the list: `drawTotal` checks every problem of its draws, of
+  salvage on broken input and of the streamed prefixes, and `corpus` every problem of the read, the write, the read
+  back and the draw, against the 31 and the type's `codes`. Before the types listed theirs it failed in ten types'
+  tests (the nine and the test toy's `toy/unconnected`), each on its first unlisted code; its mutant raises
+  `toy/unlisted` and fails, then passes once the code is listed (test/laws/mutants.test.ts). A code raised only on a
+  path no sample or example reaches passes unseen; the grep above is what lists those.
+- Lines and bytes, by the gates at 6e99d1dc against b6c68a2b (rewrite's b8d4defd measures the same): step 2 +281
+  (`layoutHonest` 137, `network` 76, `describe` 28, `drawTotal`'s prefixes 11, `codes` 29), step 5 +129 (the streams
+  118, their module 11), the type fixes and codes within their steps' rows but the trees family's (+17); `.` +9,410
+  (`network` 7,838, 6,293 of it the graph kit; the streams 921, `describe` 472, the layout fixes 192), `./Diagram`
+  +26,126 (within its row), `./testing` +3,628 (outside the gate), flowchart's and swimlane's readers +183 and +411 (the
+  kit's and compose's fixes), and every draw-only page within its row, none raised: the flowchart page +408 (143 of it
+  the bundle's module order once `network` imports the kit: its minified code is 126,391 B either way, the same
+  statements in another order), the toy page +185, the others 26 B or less. The rows rise through this lane's
+  FRICTION.md entries.
+
+## Speed pass (lane speed-3)
+
+- The board's features are values a page passes by name (`zoom`, `build(options)`, `cards(card)`, `copy(png)` from
+  `effect-diagram/ui`, each a `BoardFeature`): each carries its own code (the zoom's placement and gestures, the build's
+  walk, the cards' overlay and hidden copies, copy's key and live region), and `BoardView` reaches it only through the
+  option, so a board loads none it is not given. The board page 87,489 -> 84,323 B at eea80010 (84,791 with the
+  flowchart's needs below); `./ui`, which exports all four, 27,553 -> 27,828. FRICTION has the declaration diff. The docs
+  pages with a board fall by up to 1,206 B (`/e/eventmodeling-board-drag` 198,739 -> 197,535, `/t/class` 224,607 ->
+  223,584, against b8d4defd).
+- What else the board page carries, by Bun.build's metafile: flowchart's engines asked for by name (stress, grid,
+  tree, manual: 6,676 B minified; rail 2,031) are the largest piece a page pays without naming one; Effect's Markdown
+  under the agent's said line (feature 52) is 108 B with Effect outside, as the gate builds, and 23,292 B gzip once a
+  page bundles Effect (211,933 -> 188,641 with it stubbed), which no row shows.
+- No bytes row is lowered: "the measurement plus 10%" lies above each row the brief names (the board page 84,791 +
+  10% = 93,270 against 87,500; `./ui` 30,611 against 29,800; `./Board` 47,476 against 43,200; `.` 118,011 against
+  107,300). The lead's call: lowered to the measurement rounded up to 100 B, the board page would be 84,800 and `./ui`
+  27,900.
+- Fit's ladder skips a form whose needs pass the room before laying it out, and flowchart's wide, tall and narrow
+  forms now say what they need (internal/needs.ts): drawn left to right by the layered engine with no groups and no rules,
+  at least the widest node of each rank plus the gaps between ranks (half gaps when lines carry labels, which ride
+  half ranks), or the title, plus the margins; anything else needs nothing (0), and is laid out as before. The bound
+  is the frame's own floor, never above the drawn width, so the same form is drawn and every drawing is
+  byte-identical; a skipped attempt's `fit.tried` reads the bound (equal to the laid-out width in the chains
+  checked). Its ranks come from the engine's own `acyclic` and `ranks` (`Layered.flowExtent`); laying the graph out
+  in `needs` was tried first and dropped: the layout ran outside the kernel's slices.
+- The attempt's draw takes the parts its needs measured (`Kit.draw`'s `prepared`): flowchart keeps them by the
+  attempt's settings object (Fit builds one per attempt and hands it to both) and takes them only when the spec and
+  every member of the context are the same, so a caller that reuses a settings object at another width or look
+  measures again. Its spec is built once per model (the last kept: a draw's forms, needs and draws take the same
+  model). Swimlane shares the drawing but not the cache, and has its own three forms without needs (lanes are
+  groups, which the bound leaves out).
+- The line end's drag (U-near8-open), interleaved base (eea80010) and lane runs of `bun bench/behind.ts <n> chain
+  line`: at 100 nodes, near8 148.1-169.5 -> 84.8-98.8 ms (load 38-41; 149.7 -> 71.4 at load 11-13), a render's p50
+  1.51 -> 0.79 ms, all 99 renders 183-205 -> 100-112 ms, stretch 4.6-10.8 -> 4.3-7.4 ms, held 3,001-3,008 ->
+  2,532-2,560 kB; at 500 nodes, near8 3,911.8-4,005.3 -> 1,680.4-1,749.7 ms (load 21-36), p50 7.8-8.0 -> 3.3 ms,
+  stretch 15.0-19.1 -> 10.5-12.1 ms, held 9,054-12,200 -> 11,241-12,950 kB. readyRenders do not move (82 of 99, 410 of
+  499): the order is the screen's guess (the target node's centre on screen), and a reattachment re-ranks the chain,
+  so a state's grabbed point lands far from its guess. 100 nodes now closes under 100 ms; 500 stays open for step
+  15's report. The order lever (each state's grabbed point estimated from its own ranks before its render; a perfect
+  order needs 8 renders) needs a hook from the type, since the drag core reads no type's layout: not built here.
+- The graph kit finds repeated node pairs in one pass with two Sets (it was `indexOf` over every line's pair, the
+  audit's quadratic parallel-edge scan); the same pairs, so the same middles.
+- Drawings checked as speed-2 did: every built type's corpus and the bench fixtures through `Diagram.draw` and
+  `Svg.write` at no width, 390, 768 and 1440 px under `Text.layerBuiltin`, before (eea80010) and after each change:
+  4,380 drawings of 1,081 texts and 10 graphs, every SVG and every problem the same.
+- Where a line end's render goes now, at 500 nodes (`bun --cpu-prof bench/behind.ts 500 chain line`, load 8.6): no
+  function passes 3.2% self but gc (11.5%). The kit's `prepare` is 18% of the run in total, three a render (the wide,
+  wide tight and tall forms' needs; tall's draw takes its own); the overlap check about 9% self (flatten, flat,
+  cellsOf, candidates, check); the drag's model check on each state 15%, outside the renders (Schema's checks). The
+  audit's other items are left: none is a large share at the plan's sizes. The next lever is one `prepare` for a
+  form's plain and tight attempts, which differ only in spacing; it needs prepare's problems kept per draw, since
+  place and paint add to them.
+- firstBoard does not reach its quiet rows. `bun bench/measure.ts --worktree <w> --probe <w>/bench/probes/rewrite.ts
+  --only firstBoard`, base (eea80010) and lane interleaved, load 16-21: bun 207.5 and 143.3 -> 202.0 and 139.4 ms,
+  node 517.3 and 322.9 -> 397.6 and 356.4 (eea80010 alone at load 2.3: bun 109.5, node 250.4). In process (the
+  lane's second run): bun 80.7 ms importing and 54.8 drawing, node 261.9 and 68.9. Effect's own modules, the probe's
+  Effect imports alone, take bun 52-60 and node 118-124 ms (load about 6), which leaves the quiet rows (70, 170) about
+  10 and 50 ms for the package's modules from source and the first board. The board is 76 full draws: Board.make's,
+  Fit.boundaries' bisection (60 over 14 widths) and `Diagram.responsive`'s redraw of each cut, which boundaries drew
+  already. The fixture's subgraphs leave the needs out (groups), and boundaries passes no context, so nothing is
+  skipped there. Levers, none built: responsive keeping boundaries' scenes for its cuts (Diagram.ts, lane/exports'
+  file), a bound for grouped graphs, the page from dist.
+- The ab rows raised at steps 10, 11 and 12, by `bun bench/ab.ts --rounds 5 --only typeDraw --types
+  agentflow,cynefin,eventmodeling,gitGraph,packet,radar,railroad,timeline,treeView,wardley --report-only` twice at
+  0766995f (loads 16.7-11.8 and 8.2-11.7), the higher rounded up to the next 0.05 strictly above: wardley early calls
+  1.45 -> 1.2, cynefin early calls 1.45 -> 1.3 and first call 1.25 -> 1.2, packet early calls 1.3 -> 1.1, timeline
+  warm 1.1 -> 1.05, treeView early calls 1.15 -> 1.05; timeline's and gitGraph's early calls come out (at or under 1
+  in both). Kept: eventmodeling's, gitGraph's and radar's first calls (1.936, 1.629 and 1.621 in one run), agentflow's
+  first call and railroad's early calls, over their rows in both (1.171 and 1.498 against 1.15; 2.164 and 2.280
+  against 2.15), which the lane leaves as they were (eea80010 against the lane, `--a <eea80010> --a-probe <its bench/probes/rewrite.ts> --types agentflow,railroad`, load 19-21: agentflow first call 1.021, early calls 0.958; railroad early calls 0.963, first call 0.955). A first run at load 22-48, on a8537579 with the needs' move uncommitted,
+  read higher (wardley early calls 1.612, packet early calls 1.326, timeline warm 1.330).
+- Upstream issues: none found.
+
+## Step 13: examples (ex-features)
+
+Lane ex-features built catalog §B's feature rows, "The character" aside: 42 examples, at least three in every group
+whose rows the library can draw, W5 to W11 among them. Choices the guide and the catalog leave open:
+
+- **The example format grew four fields** (apps/docs/src/Example.ts, README.md): `look` (a `Look.override`, used by
+  every drawing of the example), `code` (a file under `examples/code`, shown whole on the sheet and run by
+  `test/code.test.ts`, where each example with code has a check that its story holds), `diagram` (the example's own
+  type when its first type is `custom`; the sheet calls it "A type of its own" and links `/g/plain#custom`) and
+  `also` (more drawings under the first: another type, another `text` in the same format, one `scheme`, or one
+  `width`). `draw.ts`'s `alsoOf` prepares them; `build.ts` and `views.ts` draw them. Data files may be CSV or text
+  as well as JSON. tsconfig.base.json lets `examples/code` run bins and Node APIs, as `scripts` already could.
+- **Shared tests made to grow:** pages.test.ts picks a type's one-liner by catalog order, examples.test.ts checks
+  that every example is a catalog row instead of counting examples, and search.test.ts compares each query with the
+  entries its facets pick, so a new example breaks none of them.
+- **Own data is written by apps/docs/scripts/features.ts** (catalog §D), each file with the commit it read: the
+  lanes (git), the ready gate's stages (bench/ready.ts on `rewrite` and at two commits), bytes per entry (the bytes
+  gate's measured column in bench/budgets.json), commits per day (`git log --all`), the catalog's coverage, and three
+  recorded agent sessions. Replaying a session in its test must answer what was recorded; no model is called.
+- **Generative UI rows replay hand-written answers** (examples/data/genui-answers.json: chunks as a model would
+  stream them, cut mid-token on purpose) through `Diagram.prefixes`. No recording of a real model exists.
+- **Sources replaced:** gantt-node-releases became Node's own release schedule JSON; er-gtfs-schedule became
+  er-osm-elements (format-five-languages, effect-schema-problems: the corpus has no GTFS ER); docs/cli.md does not
+  exist, so mcp-client-config cites the package README; genui-paste-text draws RFC 9293's Figure 5 (§3.3.2), not
+  §3.5; perf-bytes-per-import reads bench/budgets.json's measured column (bench/bytes.ts is the gate, not a data
+  file); the CLI rows use JSON where the catalog says YAML, since the CLI reads no YAML; kanban-repo-issues has no
+  issues to read, so the kanban rows draw the rewrite's lanes from git; layout-zoom-large draws the 66 modules of
+  flowchart-effect-module-graph (effect-modules.json holds 149 modules, not the catalog's 462).
+- **Custom types:** custom-route-strip (W5) and one grid type (examples/code/custom-grid.ts) for
+  custom-commit-calendar and custom-coverage-matrix, all through `Part.collection` and `Part.ref` and the public
+  entries only. The grid numbers its columns and writes a key below when their names don't fit above them.
+- **The CLI examples run the bin from the repository's node_modules** (`node_modules/effect-diagram/bin`), not the
+  docs app's: bench/plant.ts's scratch clone copies only the root node_modules, and with the docs app's path four
+  code checks failed in its baseline.
+
+Findings, each kept as an example (id, type, width):
+
+- check-misspelt-node and cli-fix-yaml (flowchart, 390): the drawing fits at scale 0.87, text at 12.1 px.
+- room-phone-desktop (flowchart, 395 px and up): the wide form is chosen from 395 px with text at 12.13 px.
+- The rail form (flowchart, 390) keeps an author style's text colour but drops its fill: `style a
+  fill:#005ea2,color:#ffffff` puts white words on the white canvas (Scene.lint: 1.00:1), and `draw` reports
+  nothing. Found while building look-uswds-tokens, which now sets its colours as a look instead.
+- An XY chart with 67 categories (xychart, 1440) takes the compact form at 960×2068; format-csv-series uses a
+  numeric x axis instead, which fits.
+- A11y: `Diagram.describe` says "1 sections" (gantt), "1 flows" (agentflow), "1 requirements" (requirement). Tree
+  view notes never wrap (treeview, 390: 1626 px wide, scrolled, text floor) and its entries are under 24 px to press;
+  the grid's cells at 390 are too (custom-coverage-matrix, info). BoardView's live region (flowchart and kanban,
+  390): a drop is not confirmed (it still says the card is selected), an unlabeled edge is read as its key
+  ("edges/s9->s10, pinned."), Tab says nothing, and a zoom (`+`, `0`, the wheel) says nothing new.
+- Mermaid gantt with a dangling `after` is unreadable rather than salvaged (check-gantt-missing-dependency); the docs'
+  YAML field errors arrive as one syntax problem at "" where JSON gives pointers (effect-schema-problems).
+- CLI: `check --fix` writes the salvaged model, which drops the dangling edge rather than retargeting it
+  (cli-fix-yaml uses `edit --ops`); a failing `check` prints its JSON and then "ERROR (#1): DiagramError" with a
+  stack trace on stdout, and stderr stays empty (cli-check-in-ci).
+- `DrawOptions.previous` changes nothing in the built-in drawings: five edits drawn near the last match fresh ones
+  (1517 px either way), so layout-near-edits stays planned.
+- bench/budgets.json has a measured byte figure for 28 of the 33 type entries (perf-bytes-per-import draws those).
+
+Planned rows and what each lacks: room-slide-frame (no height constraint), layout-near-edits (`previous` unused),
+motion-steps-readme (no
+CSS-keyframes SVG writer), png-social-cards (no box or height for a 1200×630 card), png-copy-board (HTML-in-Canvas
+for the page's cards), a11y-elements-outline (no `Board.elements`), cli-describe, cli-sheet-types and
+cli-types-marks-look (no such commands), genui-blanks (no `[[blank]]` markers), genui-page-edit (step 14's
+patches), perf-layout-budgets (needs a docs island timing layout in the reader's browser; not built in this lane)
+and perf-drag-step (needs drag times recorded from bench/drag.ts; not built). The other rows left in each group were not reached in
+this lane's turns, and whether each needs something not built was not checked.
+
+No issue for an upstream project came up.
+
 ## Step 14: Character
 
 - The character: docs-app code under apps/docs/src/character, on the package's public exports (the import check

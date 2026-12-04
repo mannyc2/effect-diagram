@@ -91,6 +91,13 @@ describe("Diagram.salvage", () => {
     expect([salvaged.model.edges, salvaged.model.groups, salvaged.model.notes]).toEqual([[], [], []])
   })
 
+  it("gives a required collection the input lacks the example's emptied, keeping every part", () => {
+    const salvaged = Diagram.salvage(Toy)({ title: "Review", nodes: [{ id: "draft" }] })
+    expect(salvaged.model).toEqual({ title: "Review", nodes: [{ id: "draft" }], edges: [] })
+    expect(salvaged.applied.map((op) => `${op.op} ${op.path}`)).toEqual(["add /edges"])
+    expect(salvaged.problems.map((p) => p.code)).toEqual(["missing-field"])
+  })
+
   it("starts from the guide's example, emptied, when the input is no model at all", () => {
     const salvaged = Diagram.salvage(Toy)("not a diagram")
     expect(salvaged.model).toEqual({ title: "Review", nodes: [], edges: [], groups: [], notes: [] })

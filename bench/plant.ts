@@ -1,6 +1,7 @@
 /**
  * Shows each gate failing once: plants one violation at a time in a scratch clone of this commit, runs the stage of
- * `bun run ready` that must catch it, and checks that it fails with the expected line.
+ * `bun run ready` that must catch it (or, for a gate outside ready, the stage of bench/release.ts), and checks that it
+ * fails with the expected line.
  *
  *   bun bench/plant.ts [--only <plant name>] [--keep]
  *
@@ -23,6 +24,8 @@ interface Plant {
   readonly expect: RegExp
   /** Runs before the stage (a lock, say). */
   readonly before?: ReadonlyArray<ReadonlyArray<string>>
+  /** Runs in place of `bench/ready.ts --only <stage>`: a gate outside ready, such as a stage of bench/release.ts. */
+  readonly command?: ReadonlyArray<string>
 }
 
 const budgetsJson = JSON.parse(fs.readFileSync(path.join(ROOT, "bench/budgets.json"), "utf8"))
@@ -400,6 +403,19 @@ const PLANTS: ReadonlyArray<Plant> = [
     apply: (at) => fs.appendFileSync(at("packages/effect-diagram/src/index.ts"), "export const planted = 1\n"),
     expect:
       /api: FAIL effect-diagram: the public API changed and packages\/effect-diagram\/etc\/effect-diagram\.api\.md was not updated/
+  },
+  {
+    // Step 15's one run judges the yardstick rows ready does not hold: a time budget under its figure fails it.
+    name: "a time budget below its figure (drag.behind.allReadyMs at 1 ms)",
+    stage: "release.ts behind",
+    command: [process.execPath, "bench/release.ts", "--only", "behind"],
+    apply: (at) => {
+      const file = at("bench/budgets.json")
+      const json = JSON.parse(fs.readFileSync(file, "utf8"))
+      json.drag.behind.allReadyMs = 1
+      write(file, `${JSON.stringify(json, null, 2)}\n`)
+    },
+    expect: /release: FAIL behind [^\n]*render work until every state is drawn: [\d.]+ ms <= 2\.0/
   }
 ]
 
@@ -442,7 +458,11 @@ for (const plant of PLANTS) {
   if (only !== undefined && !plant.name.includes(only)) continue
   plant.apply(at)
   for (const cmd of plant.before ?? []) sh(cmd, scratch, env)
-  const ran = sh([process.execPath, "bench/ready.ts", "--only", plant.stage, ...(plant.args ?? [])], scratch, env)
+  const ran = sh(
+    plant.command ?? [process.execPath, "bench/ready.ts", "--only", plant.stage, ...(plant.args ?? [])],
+    scratch,
+    env
+  )
   const match = plant.expect.exec(ran.text)
   const ok = ran.code !== 0 && match !== null
   const line = match?.[0].split("\n").map((l) => l.trim()).filter(Boolean).join(" ... ").slice(0, 220) ??

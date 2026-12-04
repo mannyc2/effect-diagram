@@ -45,7 +45,7 @@ const said = (e: Element): string => {
 }
 
 /** Alt text: the level, the counts, and the first elements. */
-const describe = (model: C4Diagram): string => {
+export const describe = (model: C4Diagram): string => {
   const head = `${model.title === undefined ? "A" : `${model.title}: a`} C4 ${model.level ?? "context"} diagram`
   const first = model.elements.slice(0, 4).map((e) => e.label ?? e.id).join("; ")
   const counts = `${model.elements.length} elements, ${model.boundaries?.length ?? 0} boundaries`

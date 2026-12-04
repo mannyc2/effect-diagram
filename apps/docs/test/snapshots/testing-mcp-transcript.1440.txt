@@ -1,0 +1,33 @@
+sequence 897x431
+border #808790 #6e757e
+canvas #ffffff #111418
+edge #565e69 #989fa8
+subtle #f5f7f9 #161a1f
+surface #ffffff #191d23
+text #1a2028 #eceff2
+participants/test.line Path 218.2 72 218.2 181 218.2 290 218.2 399 fill=none stroke=border strokeWidth=1.5
+participants/rec.line Path 601.3 72 601.3 181 601.3 290 601.3 399 fill=none stroke=border strokeWidth=1.5
+participants/verbs.line Path 776.3 72 776.3 181 776.3 290 776.3 399 fill=none stroke=border strokeWidth=1.5
+steps/test->rec Path 218.2 121 343.2 121 468.2 121 593.2 121 fill=none stroke=edge strokeWidth=1.5
+steps/test->rec.head Path 592.3 116.5 595.3 118 598.3 119.5 601.3 121 598.3 122.5 595.3 124 592.3 125.5 592.3 122.5 592.3 119.5 592.3 116.5 z fill=edge
+steps/rec->test Path 601.3 168 476.3 168 351.3 168 226.3 168 fill=none stroke=edge strokeWidth=1.5 dash=5 4
+steps/rec->test.head Path 227.2 172.5 224.2 171 221.2 169.5 218.2 168 221.2 166.5 224.2 165 227.2 163.5 227.2 166.5 227.2 169.5 227.2 172.5 z fill=edge
+steps/test->verbs Path 218.2 215 401.6 215 584.9 215 768.2 215 fill=none stroke=edge strokeWidth=1.5
+steps/test->verbs.head Path 767.3 210.5 770.3 212 773.3 213.5 776.3 215 773.3 216.5 770.3 218 767.3 219.5 767.3 216.5 767.3 213.5 767.3 210.5 z fill=edge
+steps/verbs->test Path 776.3 262 593 262 409.7 262 226.3 262 fill=none stroke=edge strokeWidth=1.5 dash=5 4
+steps/verbs->test.head Path 227.2 266.5 224.2 265 221.2 263.5 218.2 262 221.2 260.5 224.2 259 227.2 257.5 227.2 260.5 227.2 263.5 227.2 266.5 z fill=edge
+steps/test->test Path 218.2 309 226.9 309 235.6 309 244.2 309 247.5 309 250.2 311.7 250.2 315 250.2 317.7 250.2 320.3 250.2 323 250.2 326.3 247.5 329 244.2 329 238.3 329 232.3 329 226.3 329 fill=none stroke=edge strokeWidth=1.5
+steps/test->test.head Path 227.2 333.5 224.2 332 221.2 330.5 218.2 329 221.2 327.5 224.2 326 227.2 324.5 227.2 327.5 227.2 330.5 227.2 333.5 z fill=edge
+steps/#5 Rect 32 353 372.5 36 r4 fill=subtle stroke=border strokeWidth=1
+steps/#5.label Text 218.2 376 middle "no field drifted, and a change fails at its JSON pointer" widths=348.5 font=14/400 "Geist ED" fill=text
+participants/test Rect 174.2 32 88.1 40 r8 fill=surface stroke=border strokeWidth=1
+participants/test.label Text 218.2 57 middle "The test" widths=56.1 font=14/600 "Geist ED" fill=text
+participants/rec Rect 538.3 32 126 40 r8 fill=surface stroke=border strokeWidth=1
+participants/rec.label Text 601.3 57 middle "The recording" widths=94 font=14/600 "Geist ED" fill=text
+participants/verbs Rect 688.3 32 176.1 40 r8 fill=surface stroke=border strokeWidth=1
+participants/verbs.label Text 776.3 57 middle "The verbs, in memory" widths=144.1 font=14/600 "Geist ED" fill=text
+steps/test->rec.label Text 234.2 109 start "read the turns of mcp-agent-fix.session.json" widths=296.5 font=14/500 "Geist ED" fill=text
+steps/rec->test.label Text 234.2 156 start "4 turns: check, propose, check again, draw" widths=276.8 font=14/400 "Geist ED" fill=text
+steps/test->verbs.label Text 234.2 203 start "make the same 4 calls on a fresh board" widths=260.4 font=14/500 "Geist ED" fill=text
+steps/verbs->test.label Text 234.2 250 start "4 answers" widths=67.1 font=14/400 "Geist ED" fill=text
+steps/test->test.label Text 234.2 297 start "compare answer by answer, field by field" widths=272 font=14/500 "Geist ED" fill=text

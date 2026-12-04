@@ -4,6 +4,7 @@
  * a look rule's `type` selector picks the type drawn.
  */
 import type * as Diagram from "../../Diagram.ts"
+import type * as Fit from "../../Fit.ts"
 import * as Kit from "../../internal/graph.ts"
 import { keysOf } from "../../internal/keys.ts"
 import * as Run from "../../internal/run.ts"
@@ -13,7 +14,7 @@ import type { Flowchart } from "./model.ts"
 const EDGES = { key: "edges", id: "id", ends: ["from", "to"] as const }
 
 /** Alt text: the title, the counts, and the first steps. */
-const describe = (model: Flowchart): string => {
+export const describe = (model: Flowchart): string => {
   const head = model.title === undefined ? "A flowchart" : `${model.title}: a flowchart`
   const groups = model.groups?.length ?? 0
   const first = model.nodes.slice(0, 4).map((n) => n.label ?? n.id).join("; ")
@@ -23,8 +24,47 @@ const describe = (model: Flowchart): string => {
   return `${head} of ${counts}${first === "" ? "" : `, starting: ${first}`}.`
 }
 
-/** The drawing under a type's name: flowchart's, and swimlane's, whose model is a flowchart's. */
-export const drawingOf = (type: string): Diagram.Drawing<Flowchart> => (model, context) => {
+/** The drawing under a type's name. `measured`: what the attempt's `needs` measured, when it did (flowchart's). */
+export const drawingOf = (type: string, measured?: typeof known): Diagram.Drawing<Flowchart> => (model, context) => {
+  const { spec, problems } = specOf(type, model)
+  return Run.map(
+    Kit.draw(spec, context, undefined, measured?.(spec, context)),
+    (scene) =>
+      problems.length === 0
+        ? scene
+        : { ...scene, fit: { ...scene.fit, problems: [...problems, ...scene.fit.problems] } }
+  )
+}
+
+/**
+ * What a form's `needs` measured, by the attempt's settings: Fit hands an attempt's needs and its draw the same model
+ * and the same settings object, and the pipeline the same members around them.
+ */
+const measures = /*#__PURE__*/ new WeakMap<object, { spec: Kit.Spec; context: Diagram.Context; p: Kit.Prepared }>()
+
+/** What a form needs, `bound` read from the measured parts before layout, which the attempt's draw then takes. */
+export const needsOf =
+  (type: string, bound: (p: Kit.Prepared) => Fit.Need) => (model: Flowchart, context: Diagram.Context): Fit.Need => {
+    const { spec } = specOf(type, model)
+    const p = Kit.prepare(spec, context)
+    measures.set(context.settings, { spec, context, p })
+    return bound(p)
+  }
+
+/** What the attempt's `needs` measured, when it measured this spec in a context of the same members. */
+export const known = (spec: Kit.Spec, context: Diagram.Context): Kit.Prepared | undefined => {
+  const m = measures.get(context.settings)
+  const same = m?.spec === spec && Object.entries(context).every(([k, v]) => Reflect.get(m.context, k) === v)
+  return same ? m.p : undefined
+}
+
+/**
+ * The kit's spec of a model and the problems found building it. The last is kept: a draw's forms, their needs and
+ * their draws, all take the same model, and a drag's states are let go once drawn.
+ */
+let last: { model: Flowchart; type: string; spec: Kit.Spec; problems: Array<Problem.Problem> } | undefined
+const specOf = (type: string, model: Flowchart) => {
+  if (last?.model === model && last.type === type) return last
   const problems: Array<Problem.Problem> = []
   const groupIds = new Set((model.groups ?? []).map((g) => g.id))
   const nodeIds = new Set(model.nodes.map((n) => n.id))
@@ -89,11 +129,5 @@ export const drawingOf = (type: string): Diagram.Drawing<Flowchart> => (model, c
       parent: group(g.parent)
     }))
   }
-  return Run.map(
-    Kit.draw(spec, context),
-    (scene) =>
-      problems.length === 0
-        ? scene
-        : { ...scene, fit: { ...scene.fit, problems: [...problems, ...scene.fit.problems] } }
-  )
+  return (last = { model, type, spec, problems })
 }

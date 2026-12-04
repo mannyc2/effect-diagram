@@ -50,7 +50,11 @@ the lead's run); bytes `./GraphView` and `./testing/agent` (new rows), lines ste
 and bytes `./types/requirement/model` (step 11 merged with rewrite); bytes `./testing` (step 10's TestSession, outside
 the gate) and ab for three pairs of small types (step 11 merged, the lead's run); bytes `./ui`, the board page, `.`,
 `./Board` and `./Drag`, and lines step 12 and the package (step 12); ab for four pairs of small types (step 12
-merged, the lead's run).
+merged, the lead's run); bytes `.`, `./Layout`, `./types/flowchart/mermaid`, `./types/swimlane/mermaid` and the board
+page, and lines steps 2 and 5 and treemap's row (the five declared exports and `Diagram.codes`, lane exports); bytes
+`./types/flowchart/mermaid` and lines step 7 and the package (lane speed-3, the flowchart's forms' needs for
+U-near8-open); bytes `.`, `./types/flowchart/mermaid` and `./types/swimlane/mermaid`, and lines step 7 (the lead's merge of lanes
+exports and speed-3).
 
 ## 2026-12-02: effect-diagram-ui → effect-diagram/ui, the views join the package
 
@@ -3210,3 +3214,301 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
 
   The views (DiagramView, Responsive, BoardView) would write the same attribute. No declaration changes: the
   attribute is output.
+
+## 2026-12-03: lines, step 2 Model, 1,950 -> 2,220 (the five declared exports and Diagram.codes)
+
+- Step and commit: 2, d9166e1d (`layoutHonest`), 9292899e (`describe`), 9c98090a and b8ada3d4 (`network`, the
+  second on the graph kit), d80af0fb (`drawTotal` through `prefixes`), a608fcda and 6e99d1dc (`Diagram.codes` and
+  its law); the row in the commit that adds this entry
+- Measurement: step 2 +2,216 code lines by `bun bench/gates/lines.ts` at 6e99d1dc (load 3.0), against +1,935 at
+  b6c68a2b where the lane began (and at rewrite's b8d4defd): +281; 2,216 rounded up to 10, 2,220. By commit
+  (bench/lib/loc.ts `countText` before and after each): `layoutHonest` 137 (testing/index.ts: the probes, the
+  measure, the law), `network` 76 (internal/network.ts 70 on the graph kit, where the plain drawing it replaced was
+  131; Diagram.ts 6), `describe` 28, `drawTotal`'s prefix-streamed input 11, `codes` 29 (Problem.ts 3, Diagram.ts 3,
+  testing/index.ts 23: the check in `drawTotal` and `corpus`). The package stays within its 40,890: 34,897 at
+  6e99d1dc.
+- Cause: plan/API.md declares Diagram's `describe` and `network` and testing's `layoutHonest`, and step 2's row was
+  set from their measured code: the names were in the rows' measured basis (research/tools/plan_targets.py's step
+  split and measured.json: s0's Diagram, 337, and testing, 154, both in step 2) and were never built. Lanes then
+  filled the row with other code, so the five's share came on top of it. `Diagram.codes` is the lead's addition for
+  the docs (the entry "a type's own problem codes, not declared" above), in no row's basis.
+- Smaller changes tried: `network` on the graph kit, the lead's call, is 61 lines less than the plain drawing (and
+  6,293 B more on `.`, the bytes entry below). `describe` and `network` share the catalog words (`said`); one helper
+  (`undeclared`) holds both laws to the codes.
+- Win it back: none planned; testing/index.ts's `dishonest` measures four kinds of rule, and a kind it stops
+  measuring counts as honoured unless reported.
+
+## 2026-12-03: lines, step 5 Fit, 340 -> 470 (the five declared exports)
+
+- Step and commit: 5, ec5fa59c and 9ec2ad04; the row in the commit that adds this entry
+- Measurement: step 5 +467 code lines by `bun bench/gates/lines.ts` at 6e99d1dc (load 3.0), as at abaf4457, against
+  +338 at b6c68a2b (and at rewrite's b8d4defd): +129; 467 rounded up to 10, 470. By commit: `scenes` and `prefixes` 118
+  (ec5fa59c: internal/json.ts 61, the reader of streamed JSON; Diagram.ts 57, the two streams and the watched
+  drawing they share), their own module 11 (9ec2ad04, its imports). The package stays within its 40,890.
+- Cause: plan/API.md declares Diagram's `scenes` and `prefixes`, the streaming forms beside `atWidths`: the names
+  were in the rows' measured basis (research/tools/plan_targets.py's step split and measured.json) and were never
+  built. The module of their own keeps `effect/Queue` off every page that draws (next entries).
+- Smaller changes tried: in Diagram.ts, 456 lines, but 16 to 19 B more on every draw-only page. The provisional
+  scenes watch each attempt's run inside the stream rather than in `draw` or Fit, so neither changed; JSON values are
+  read by Schema's decode, as effect-tsgo forbids `JSON.parse`.
+- Win it back: none planned.
+
+## 2026-12-03: lines, type treemap, 460 -> 480 (the trees family, 1,450 -> 1,470)
+
+- Step and commit: 8d, 438d2b94, ecfe69a8 and 02dfbbe8; the row in the commit that adds this entry
+- Measurement: the trees family 1,463 code lines by `bun bench/gates/lines.ts` at 6e99d1dc (load 3.0), against its
+  rows' 1,450, rounded up to 10: 1,470. From b6c68a2b (and rewrite's b8d4defd): mindmap 347 -> 349, treeView 267 ->
+  273, ishikawa 349 -> 352, treemap 483 -> 489.
+- Cause: each type's alt text exported as its `describe` hook and the author's description drawn as given (438d2b94,
+  +12), mindmap's ports as `arrange` rules and ishikawa's and treemap's rules said `unhonored` (ecfe69a8, +2),
+  treemap's and treeview's hooks taking the model alone (02dfbbe8, +2), for the five declared exports (`describe`,
+  `layoutHonest`), and ishikawa's `honorsNone` from its own module beside compose (a472ee95, step 4, +1). Treemap's
+  row takes the 20, the type furthest over.
+- Smaller changes tried: none.
+- Win it back: none planned.
+
+## 2026-12-03: bytes ., 107,300 -> 116,700 (the five declared exports, `network` on the graph kit)
+
+- Step and commit: 2 and 5, the lane's commits from 9292899e to 6e99d1dc; the row in the commit that adds this entry
+- Measurement: 116,694 B by `bun bench/gates/bytes.ts` at 6e99d1dc (load 2.7), against 107,284 at b6c68a2b, where the
+  lane began, and at rewrite's b8d4defd, by the same gate: +9,410, rounded up to the next 100 B. By commit,
+  bench/lib/bytes.ts's `build` in a worktree of each: `describe` +472 (9292899e), the board's snapshot taking the
+  scene's description -8 (3631fd1f), the grid's pin check +71 (26e2cc26), compose's rule across a group +121
+  (0509eaf1), salvage's `add` -1, `scenes` and `prefixes` +827 (ec5fa59c), `network` +1,545 (9c98090a) and on the
+  graph kit +6,293 more (b8ada3d4), the streams' own module +94 (9ec2ad04, its imports), `honorsNone` in its own
+  module -10 (a472ee95), `codes` +6 (a608fcda); merging rewrite b8d4defd 0. `./Diagram` measures 48,828 B, within
+  its 57,500 (22,702 at b8d4defd).
+- Cause: `.` re-exports Diagram whole (`export * as Diagram`), so every Diagram export is in it, however a page
+  shakes them, and the row could take none of them: at b6c68a2b `.` was 107,284 B of its 107,300, and a one-line
+  dummy export on Diagram put it at 107,317 (+33 B, bench/lib/bytes.ts's `build` on src/index.ts). `network` draws
+  with the graph kit, as s0's Diagram did (the rows' basis held s0's Diagram with the kit; the lead's call: a
+  Schema's parts drawn with no draw function wear the designed look), and the kit was not on `.` before. The
+  draw-only pages hold none of the five, and every one of their rows stays as it was, by the same gate (figure, row,
+  change from b8d4defd): flowchart 50,967 of 53,100, +408 (the layout fixes of the next entry +271, the bundle's
+  module order once `network` imports the kit +143: the page's minified code is 126,391 B either way, the same
+  statements in another order, and `honorsNone`'s module -6); toy 36,048 of 36,800, +185 (those fixes and the toy's
+  own drawing +165, module order +20); xychart 29,896 of 35,100, +26 (its series nudge); pie 23,936 of 29,800, +13;
+  gitgraph 23,165 of 23,300, +8; sequence 32,353 of 41,200, +5; journey 21,972 of 22,100, +4; timeline 22,163 of
+  22,200, +3; gantt 30,190 of 36,800 and the scene page 5,739 of 5,800, 0; kanban 21,524 of 21,600, -1;
+  eventmodeling 23,727 of 23,800, -13.
+- Smaller changes tried: `network` as a plain drawing of its own, 110,405 B (131 lines, every layout rule
+  `unhonored`, no look's cards). The streams in Diagram.ts, 94 B less here, put `effect/Queue` on every page that
+  draws (+19 B on the timeline page, draw only, which has 37 left).
+- Win it back: `network` and the streaming forms could live at their own paths, off the barrel (an API change, the
+  lead's call).
+
+## 2026-12-03: bytes ./Layout, 26,500 -> 26,600, ./types/flowchart/mermaid, 56,400 -> 56,600, ./types/swimlane/mermaid, 53,000 -> 53,400, and the board page, 87,500 -> 87,600 (layoutHonest's fixes)
+
+- Step and commit: 4, 7 and 8a, 26e2cc26, 8b21b351, 0509eaf1 and eeece807; the rows in the commit that adds this
+  entry
+- Measurement: 26,569, 56,511, 53,314 and 87,581 B by `bun bench/gates/bytes.ts` at 6e99d1dc (load 2.7), against
+  26,414, 56,328, 52,903 and 87,489 at b6c68a2b and rewrite's b8d4defd (+155, +183, +411, +92), each rounded up to
+  100 B. By commit, as in the entry above: the grid's pin check and `honorsNone` (26e2cc26) +62, +47, +54 and +58;
+  the graph kit's unmet pointer and group nudge (8b21b351) 0, +108, +122 and +100; compose's rule across a group
+  (0509eaf1) +94, +110, +105 and +105; swimlane's lane rules (eeece807) +178 on its reader; the rest, the describe
+  hooks (0, +4, -10, -9), the board's snapshot (-5 on the board page), `describe` (0, -4, 0, +3), the streams (0,
+  +4, +19, +13), `network` (0, -3, -3, -52), the streams' module (0, -9, -22, -18), `network` on the graph kit (0,
+  -81, -38, -110: module order, as on the flowchart page of the entry above, each one's minified code the same
+  length either way), `honorsNone`'s module (-1, 0, -1, -1) and `codes` (0, +7, +7, +8). The board's row was 87,700
+  from 87,684 at abaf4457; the kit's module order took that back.
+- Cause: the fixes `layoutHonest` asked for (NOTES.md, "The five declared exports"): a rule each engine or kit
+  dropped silently now comes back `unmet` or `unhonored`.
+- Smaller changes tried: none measured; compose's check is one loop over the rules in `finish`.
+- Win it back: none planned.
+
+## 2026-12-03: Diagram.codes and Options.codes, a type's own problem codes, and Problem.TypeCodeInfo
+
+- Step and commit: 2, a608fcda (the declarations) and 6e99d1dc (the law); 8e, faa40833, and 8c, bbdb5f77 (the
+  nine types' rows)
+- Why: the entry "a type's own problem codes, not declared" above (step 13's type pages): a type's own codes were
+  string literals in its drawing, checks and reader, and no API listed them. The lead's call: a type declares its
+  own codes and `Diagram` lists them, as that entry's diff has them. A law holds the lists: `drawTotal` and `corpus`
+  fail on a problem whose code is neither one of the 31 nor in the type's `codes`. Before the types had rows it
+  failed in ten types' tests, each on its first unlisted code: gantt's `no-tasks`, gitGraph's `refused`, pie's
+  `no-slices`, quadrantChart's, radar's, sankey's and venn's `empty`, sequence's `no-participants`, xychart's
+  `no-series` (and `resized` in its corpus), and the test toy's `toy/unconnected`. test/laws/mutants.test.ts plants
+  `toy/unlisted`: the law fails, and passes once the code is listed. The rows are 46 codes in nine types, not 42 in
+  seven: that entry's grep missed quadrantChart's three (its camel-case name) and gitGraph's one (a template
+  literal). Each row has its severity, a summary and, where its problems carry a fix, what the fix does, in the
+  plain words of the 31.
+- Declaration diff, research/synthesis/api/Problem.ts and Diagram.ts (src/ has it; `Members` is what `make`
+  attaches, and `Diagram` extends it):
+
+  ```diff
+   // Problem.ts, after CodeInfo
+  +/** One of a type's own codes, namespaced by its name (`sankey/cycle`): the type lists each in `codes`. */
+  +export interface TypeCodeInfo extends Omit<CodeInfo, "code"> {
+  +  readonly code: `${string}/${string}`
+  +}
+   // Diagram.ts, Options
+  +  /** The codes of the problems the type raises beyond the built-in ones, namespaced by its name: `sankey/cycle`. */
+  +  readonly codes?: ReadonlyArray<Problem.TypeCodeInfo> | undefined
+   // Diagram.ts, Members
+  +  /** The type's own problem codes, empty when none: each problem it raises has one of them or a built-in one. */
+  +  readonly codes: ReadonlyArray<Problem.TypeCodeInfo>
+  ```
+- API.md: regenerated by `python3 -I research/tools/api_md.py research/synthesis plan/API.md` once applied (lead).
+
+## 2026-12-03: BoardView's zoom, build, cards and copy, features a page passes by name (ui's zoom, build, cards and copy; BoardFeature)
+
+- Step and commit: 12 (lane speed-3), the commit that adds this entry
+- Why: the declared options are plain values (a boolean, a record, two functions), so `BoardView` must hold the code
+  that reads each of them, and every board page carried the zoom and pan (the gesture mount's pinch and wheel, the
+  placement's arithmetic), the build's walk (`Motion.build` and the timeline), the cards' overlay and hidden copies,
+  and copy as an image, whether it passed them or not (bytes board page, 78,000 -> 87,500, "Win it back"). A feature
+  is now a value made by the module's export of that name and carries its own code, so a page that imports none of
+  them loads none: the board page 87,489 -> 84,323 B by `bun bench/gates/bytes.ts` (load 2.1; the gate's bytes do
+  not move with load), ./ui 27,553 -> 27,828 (the entry holds all four), ./Board and `.` unchanged. A module behind
+  each option is no lever by itself: the gate bundles without splitting, and Bun.build keeps whatever the view's
+  update and view functions reach, so the view must reach no feature's code but through the props' values. Two
+  behaviours follow: a board without `zoom` no longer takes Ctrl or Cmd with the wheel (it called `preventDefault`
+  and dropped the zoom, so the page could not zoom either), and its second finger goes to the session as any second
+  pointer does (ignored while the first is held) rather than cancelling the first press for a pinch it would drop.
+  test/ui/BoardView.test.ts and test/ui/server.test.ts pass the features; `TestBoard.make` takes them through
+  `Parameters<typeof BoardView>[2]` as before.
+- Declaration diff, research/synthesis/api/ui/BoardView.ts (src/ui/BoardView.ts has it):
+
+  ```diff
+   /**
+    * A live board. ...
+  - * a swipe on the ground scrolls the page.
+  + * a swipe on the ground scrolls the page. Zoom, a build, cards and copy are features a page passes by name, each made
+  + * by this module's export of that name, so a page loads only those it uses.
+    * @stability unstable
+    */
+   export declare const BoardView: <M, Msg>(
+     h: Html.H<Msg>,
+     board: Board.Board<M>,
+     options?: {
+       readonly scheme?: Look.Scheme | undefined
+       readonly label?: string | undefined
+  -    /**
+  -     * Zoom and pan, off by default: the view's own placement (`Scene.Placement`). ...
+  -     */
+  -    readonly zoom?: boolean | undefined
+  -    /** Plays `Motion.build` on the board's scene, ... */
+  -    readonly build?: {
+  -      readonly order?: ReadonlyArray<string> | undefined
+  -      readonly step?: number | undefined
+  -      readonly hold?: number | undefined
+  -    } | undefined
+  -    /** The page's card for a part, ... */
+  -    readonly cards?: (<A>(part: string, h: Html.H<A>) => View.Content<A> | undefined) | undefined
+  -    /** Copy as an image: ... */
+  -    readonly copy?:
+  -      | ((
+  -        scene: Scene.Scene,
+  -        options: { readonly scale: number; readonly scheme: "light" | "dark"; readonly look: Look.Look }
+  -      ) => Effect.Effect<Uint8Array, Png.PngError | Text.FontError>)
+  -      | undefined
+  +    /** Zoom and pan, off by default: `zoom`. */
+  +    readonly zoom?: BoardFeature<"Zoom"> | undefined
+  +    /** A build played on the board's scene: `build(...)`. */
+  +    readonly build?: BoardFeature<"Build"> | undefined
+  +    /** The page's cards over the parts: `cards(...)`. */
+  +    readonly cards?: BoardFeature<"Cards"> | undefined
+  +    /** Copy as an image: `copy(...)`. */
+  +    readonly copy?: BoardFeature<"Copy"> | undefined
+     }
+   ) => View.Content<Msg>
+  +
+  +/**
+  + * A part of the live board a page passes under its name only when it uses it (`zoom`, `build`, `cards` and `copy`
+  + * make them), so a board that never zooms, builds, shows cards or copies loads none of their code.
+  + * @stability unstable
+  + */
+  +export interface BoardFeature<Name extends string> {
+  +  readonly _tag: Name
+  +}
+  +
+  +/**
+  + * Zoom and pan for `BoardView`'s `zoom`: the view's own placement (`Scene.Placement`). Ctrl or Cmd with the wheel zooms
+  + * about the pointer, a pinch zooms, `+` and `0` zoom and reset, and dragging the ground pans, bounded to a quarter of
+  + * the room. A board without it leaves those keys, the wheel and the ground to the page and the session.
+  + * @stability unstable
+  + */
+  +export declare const zoom: BoardFeature<"Zoom">
+  +
+  +/**
+  + * A build for `BoardView`'s `build`: plays `Motion.build` on the board's scene, each part `step` ms (default 400) in
+  + * `order`, held `hold` ms (default none) between parts; a reader's press or key ends it.
+  + * @stability unstable
+  + */
+  +export declare const build: (options?: {
+  +  readonly order?: ReadonlyArray<string> | undefined
+  +  readonly step?: number | undefined
+  +  readonly hold?: number | undefined
+  +}) => BoardFeature<"Build">
+  +
+  +/**
+  + * The page's cards for `BoardView`'s `cards`: `card` for a part, drawn over its mark, the overlay letting every
+  + * pointer event through to the board; each is measured out of sight at its mark's width into `Board.resize`'s sizes.
+  + * @stability unstable
+  + */
+  +export declare const cards: (
+  +  card: <A>(part: string, h: Html.H<A>) => View.Content<A> | undefined
+  +) => BoardFeature<"Cards">
+  +
+  +/**
+  + * Copy as an image for `BoardView`'s `copy`: Ctrl or Cmd with C on the board puts its picture on the clipboard as the
+  + * PNG `png` makes, such as `Png.write` with the page's `Rasterizer` and `Text.Fonts` provided; the live region says
+  + * whether it was copied. A page that never copies loads no rasterizer.
+  + * @stability unstable
+  + */
+  +export declare const copy: (
+  +  png: (
+  +    scene: Scene.Scene,
+  +    options: { readonly scale: number; readonly scheme: "light" | "dark"; readonly look: Look.Look }
+  +  ) => Effect.Effect<Uint8Array, Png.PngError | Text.FontError>
+  +) => BoardFeature<"Copy">
+  ```
+- API.md: regenerated by `python3 -I research/tools/api_md.py research/synthesis plan/API.md` once applied (lead).
+  etc/effect-diagram.api.md rewritten by `bun bench/gates/api.ts --local` (ui's five new names).
+
+## 2026-12-03: bytes ./types/flowchart/mermaid, 56,400 -> 56,800, and lines, step 7 Flowchart, 1,540 -> 1,550 (the package 40,890 -> 40,900)
+
+- Step and commit: 4 and 7, 6fa8ece0 and 87a5e248 (lane speed-3, item C), on b9a66694 and a8537579; the bound in its own
+  module, 613ce757 and 2579f008
+- Measurement: 56,783 B gzip by `bun bench/gates/bytes.ts` at f5151d37 (load 7.7; 56,328 at b6c68a2b), rounded up to
+  100 B: 56,800; 56,780 at 2579f008. Step 7 +1,549 code lines by `bun bench/gates/lines.ts` at f5151d37 (+21 by the
+  lane, by bench/lib/loc.ts's count over b6c68a2b), rounded up to 10: 1,550; 1,550 at 2579f008. The package budget is
+  the sum of the step rows. Every other row inside at 2579f008: `./types/swimlane/mermaid` 52,994 of 53,000, the
+  board page 84,791 of 87,500, the flowchart page, draw only, 51,034 of 53,100, the other graph types 19 to 54 B up
+  (the repeated-pair loop and the draw's `prepared`).
+- Cause: by module, minified (Bun.build's metafile with the gate's options), against b6c68a2b: engines/layered.ts
+  +276 (`flowExtent`, the least width of a left-to-right layered graph from its ranks), internal/needs.ts
+  +330 (`needs`), internal/graph.ts +26 (the draw's `prepared`, the repeated-pair loop of item D),
+  types/flowchart/drawing.ts +398 (what the needs measured, kept for the attempt's draw by its settings and checked
+  against every member of the context; `needsOf`; the last spec), types/flowchart/draw.ts +52 (`needs` on wide,
+  tall and narrow): 1,082 B minified, 452 B gzip (at 2579f008). What it buys: a form that cannot fit is skipped before its layout, and the form drawn reuses the parts its
+  needs measured, so a line end's state renders 2.1 to 2.5 times cheaper (`bun bench/behind.ts 100 chain line`,
+  NOTES "Speed pass (lane speed-3)").
+- Smaller changes tried: the cache in the kit's `draw` for every graph type, 56,853 here and every graph type up,
+  `./types/swimlane/mermaid` 53,413; the cache in flowchart's drawing, which swimlane shares, 56,797 and swimlane
+  53,059 (swimlane then also carried flowchart's needs through `Flowchart.forms.slice(0, 3)`); the lookup passed
+  only by flowchart, swimlane's own three forms, `flowExtent` for its one caller's direction and the needs' text
+  loop: 56,783 and 52,995. The bound in graph.ts itself (as at f5151d37): its import of the layered engine came
+  ahead of the kit's other modules and reordered every graph type's bundle, 21 to 112 B gzip up on each (class's draw
+  +110); in its own module, which flowchart's draw.ts hands to `needsOf`, 19 to 54 (class's draw +41). Not built: the measured parts and the bound as a kit helper (`Kit.measuring`), which would
+  move about 12 of step 7's lines to step 4 at the same bytes; the needs without the cache, a second measuring of the
+  form drawn.
+- Win it back: types/flowchart/draw.ts's engines asked for by name (stress, grid, tree and manual, 6,676 B minified,
+  rail 2,031) are the largest piece of the entry: a page that names none still loads them (plan/API.md declares
+  them; the lead's call).
+
+## 2026-12-04: bytes ., 116,700 -> 116,800, ./types/flowchart/mermaid, 56,800 -> 57,000, and ./types/swimlane/mermaid, 53,400 -> 53,500, and lines, step 7 Flowchart, 1,550 -> 1,560 (the lead's merge of lanes exports and speed-3)
+
+- Step and commit: the lead's merge of lane/speed-3 (acb1b7ae) into rewrite aa05223d, where lane exports is merged;
+  the rows in the merge commit
+- Measurement: `bun bench/gates/bytes.ts` on the merged tree (2026-12-04): `.` 116,746 B (lane exports alone 116,694;
+  speed-3's share +52), `./types/flowchart/mermaid` 56,980 (lane exports alone 56,511, lane speed-3 alone 56,783, both
+  from 56,328 at their common base: +183 and +455), `./types/swimlane/mermaid` 53,414 (lane exports alone 53,314; speed-3's
+  share +100); each rounded up to 100 B. The board page fell to 84,889 B (its row 87,600 -> 84,900).
+- Lines: step 7 +1,556 code lines by `bun bench/gates/lines.ts` on the merged tree (`bun run ready`, its lines stage),
+  against the row's 1,550: lane speed-3 filled it (+22, to 1,550, its own entry above) without lane exports' +6 in
+  flowchart (8b21b351, layoutHonest's fix), which fit the row before; together 1,556, rounded up to 10: 1,560.
+- Cause: each lane raised these rows through its own entry above (lane exports: layoutHonest's fixes in the graph kit
+  and compose, and the declared exports on `.`; lane speed-3: the forms' needs and the kit's bound), each measured
+  without the other's change. Merged, the two increments add.
+- Smaller changes tried: none at the merge; each increment is its lane's, with what that lane tried.
+- Win it back: none planned.

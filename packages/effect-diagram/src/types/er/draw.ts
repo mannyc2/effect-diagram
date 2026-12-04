@@ -37,7 +37,7 @@ const markers = {
 }
 
 /** Alt text: the title, the counts, and the first entities. */
-const describe = (model: ErDiagram): string => {
+export const describe = (model: ErDiagram): string => {
   const head = model.title === undefined ? "An entity-relationship diagram" : `${model.title}: an ER diagram`
   const first = model.entities.slice(0, 4).map((e) => e.label ?? e.id).join("; ")
   return `${head} of ${model.entities.length} entities and ${model.relationships.length} relationships${

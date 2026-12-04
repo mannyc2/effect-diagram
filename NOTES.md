@@ -2813,4 +2813,5 @@ docs lane left: 19 drawn, 12 planned. The choices the guide and the catalog leav
   more than 390 px (the three rows above).
 - Budgets: FRICTION.md, "lines, step 7 Flowchart, 1,560 -> 1,640, and type swimlane, 150 -> 180" and "bytes, the
   graph kit's types, ./Layout, ., and the pages that hold them": about 4.3 KB gzip on every graph kit type, the grid
-  engine's gap router 1.7 KB of it; the lead's call whether to load the grid engine on demand.
+  engine's gap router 1.7 KB of it; the lead's call whether to load the grid engine on demand. 24a0e0ab writes the
+  44 rows as the entries give them (bench/plant.ts clones a tree that must pass `bun run ready`); it reverts alone.

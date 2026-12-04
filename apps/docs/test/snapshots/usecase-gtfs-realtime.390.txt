@@ -1,0 +1,47 @@
+usecase 439.7x625 scale 0.89
+border #808790 #6e757e
+canvas #ffffff #111418
+edge #565e69 #989fa8
+subtle #f5f7f9 #161a1f
+surface #ffffff #191d23
+text #1a2028 #eceff2
+text2 #535c66 #b5bbc2
+title Text 16 37.1 start "Who uses GTFS Realtime" widths=242.2 font=20/600 "Geist ED" fill=text
+boundaries/feed Rect 18.7 320 405 141 r12 fill=subtle
+relationships/app->routing Path 187.7 144 187.7 156 148.4 144 148.4 156 148.4 168 148.4 159.7 148.4 171.7 fill=none stroke=edge strokeWidth=1.5
+relationships/app->routing#head0 Path 152 170.3 150.8 172.7 149.6 175.1 148.4 177.5 147.2 175.1 146 172.7 144.8 170.3 147.2 170.3 149.6 170.3 152 170.3 z fill=edge
+relationships/routing->trips Path 67.9 220 56.9 220 45.8 220 34.7 220 28.1 220 22.7 225.4 22.7 232 22.7 287.8 22.7 343.7 22.7 399.5 22.7 402.3 24.9 404.5 27.7 404.5 29.4 404.5 25.3 404.5 26.9 404.5 fill=none stroke=edge strokeWidth=1.5 dash=4.5 3.75
+relationships/routing->trips#head0 Path 25.5 400.9 27.9 402.1 30.3 403.3 32.7 404.5 30.3 405.7 27.9 406.9 25.5 408.1 25.5 405.7 25.5 403.3 25.5 400.9 z fill=edge
+relationships/routing->alerts Path 148.4 262.5 148.4 302.7 216.7 316 216.7 356.2 fill=none stroke=edge strokeWidth=1.5 dash=4.5 3.75
+relationships/routing->alerts#head0 Path 220.3 354.8 219.1 357.2 217.9 359.6 216.7 362 215.5 359.6 214.3 357.2 213.1 354.8 215.5 354.8 217.9 354.8 220.3 354.8 z fill=edge
+relationships/app->vehicles Path 232.7 100 291 100 349.4 100 407.7 100 414.3 100 419.7 105.4 419.7 112 419.7 207.8 419.7 303.7 419.7 399.5 419.7 402.3 417.4 404.5 414.7 404.5 413 404.5 417.1 404.5 415.4 404.5 fill=none stroke=edge strokeWidth=1.5
+relationships/app->vehicles#head0 Path 416.9 408.1 414.5 406.9 412.1 405.7 409.7 404.5 412.1 403.3 414.5 402.1 416.9 400.9 416.9 403.3 416.9 405.7 416.9 408.1 z fill=edge
+relationships/trips->agency Path 89.7 447 89.7 492.6 221.2 439.4 221.2 485 fill=none stroke=edge strokeWidth=1.5
+relationships/alerts->agency Path 216.7 447 216.7 459.8 221.2 472.2 221.2 485 fill=none stroke=edge strokeWidth=1.5
+relationships/vehicles->agency Path 348.2 447 348.2 491.2 221.2 440.8 221.2 485 fill=none stroke=edge strokeWidth=1.5
+notes/noService#for Path 321.4 272 321.4 318 216.7 316 216.7 362 fill=none stroke=edge strokeWidth=1.5 dash=4.5 3.75
+actors/agency Path 221.2 485 225.1 485 228.2 488.1 228.2 492 228.2 496 225.1 499.1 221.2 499.1 217.3 499.1 214.2 496 214.2 492 214.2 488.1 217.3 485 221.2 485 fill=none stroke=border strokeWidth=1
+actors/agency#1 Path 211.4 529 214.7 524.3 217.9 519.6 221.2 514.9 224.5 519.6 227.7 524.3 231 529 227.7 524.3 224.5 519.6 221.2 514.9 221.2 511.5 221.2 508.2 221.2 504.8 217.5 504.8 213.7 504.8 210 504.8 217.5 504.8 224.9 504.8 232.4 504.8 228.7 504.8 224.9 504.8 221.2 504.8 221.2 502.9 221.2 501 221.2 499.1 fill=none stroke=border strokeWidth=1
+actors/app Path 195.7 56 199.6 56 202.7 59.1 202.7 63 202.7 67 199.6 70.1 195.7 70.1 191.8 70.1 188.7 67 188.7 63 188.7 59.1 191.8 56 195.7 56 fill=none stroke=border strokeWidth=1
+actors/app#1 Path 185.9 100 189.2 95.3 192.4 90.6 195.7 85.9 199 90.6 202.2 95.3 205.5 100 202.2 95.3 199 90.6 195.7 85.9 195.7 82.5 195.7 79.2 195.7 75.8 192 75.8 188.2 75.8 184.5 75.8 192 75.8 199.4 75.8 206.9 75.8 203.2 75.8 199.4 75.8 195.7 75.8 195.7 73.9 195.7 72 195.7 70.1 fill=none stroke=border strokeWidth=1
+useCases/trips Path 89.7 362 121.6 362 146.7 380.7 146.7 404.5 146.7 428.3 121.6 447 89.7 447 57.8 447 32.7 428.3 32.7 404.5 32.7 380.7 57.8 362 89.7 362 z fill=surface stroke=border strokeWidth=1
+useCases/alerts Path 216.7 362 246.9 362 270.7 380.7 270.7 404.5 270.7 428.3 246.9 447 216.7 447 186.4 447 162.7 428.3 162.7 404.5 162.7 380.7 186.4 362 216.7 362 z fill=surface stroke=border strokeWidth=1
+useCases/vehicles Path 348.2 362 382.6 362 409.7 380.7 409.7 404.5 409.7 428.3 382.6 447 348.2 447 313.7 447 286.7 428.3 286.7 404.5 286.7 380.7 313.7 362 348.2 362 z fill=surface stroke=border strokeWidth=1
+useCases/routing Path 148.4 177.5 193.5 177.5 228.9 196.2 228.9 220 228.9 243.8 193.5 262.5 148.4 262.5 103.4 262.5 67.9 243.8 67.9 220 67.9 196.2 103.4 177.5 148.4 177.5 z fill=surface stroke=border strokeWidth=1
+notes/noService Path 256.9 168 295.6 168 334.3 168 373 168 377.3 174.9 381.6 181.9 385.9 188.8 385.9 216.5 385.9 244.3 385.9 272 342.9 272 299.9 272 256.9 272 256.9 237.3 256.9 202.7 256.9 168 z fill=surface stroke=border strokeWidth=1
+notes/noService#1 Path 373 168 373 174.9 373 181.9 373 188.8 377.3 188.8 381.6 188.8 385.9 188.8 fill=none stroke=border strokeWidth=1
+boundaries/feed#back Rect 26.7 324 148.9 20 fill=subtle
+boundaries/feed#label Text 28.7 339 start "A GTFS Realtime feed" widths=144.9 font=14/500 "Geist ED" fill=text2
+actors/agency#label Text 221.2 548 middle "Transit agency" widths=95.7 font=14/400 "Geist ED" fill=text
+actors/app#label Text 195.7 119 middle "Consuming\napplication" widths=73.5 71.9 font=14/400 leading=20 "Geist ED" fill=text
+useCases/trips#label Text 89.7 399.5 middle "Trip\nupdates" widths=24.8 53 font=14/400 leading=20 "Geist ED" fill=text
+useCases/alerts#label Text 216.7 399.5 middle "Service\nalerts" widths=48.5 37.4 font=14/400 leading=20 "Geist ED" fill=text
+useCases/vehicles#label Text 348.2 399.5 middle "Vehicle\npositions" widths=48 59.4 font=14/400 leading=20 "Geist ED" fill=text
+useCases/routing#label Text 148.4 215 middle "Make routing\ndecisions" widths=86.3 61.4 font=14/400 leading=20 "Geist ED" fill=text
+notes/noService#label Text 321.4 216.9 middle "Only alerts\nwhose effect is\nNO_SERVICE" widths=70.6 100.4 86.8 font=14/400 leading=20 "Geist ED" fill=text
+relationships/routing->trips#back Rect 16 287.8 13.4 24 r3 fill=canvas
+relationships/routing->trips#label Text 22.7 304.7 middle "1" widths=5.4 font=14/400 "Geist ED" fill=text
+relationships/routing->alerts#back Rect 174.2 300.3 16.7 24 r3 fill=canvas
+relationships/routing->alerts#label Text 182.6 317.2 middle "2" widths=8.7 font=14/400 "Geist ED" fill=text
+relationships/routing->trips#note Text 16 576 start "1  «include»" widths=75.8 font=14/400 "Geist ED" fill=text
+relationships/routing->alerts#note Text 16 604 start "2  «include»" widths=79.1 font=14/400 "Geist ED" fill=text

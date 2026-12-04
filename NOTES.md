@@ -3882,5 +3882,12 @@ Choices the declarations leave open, fix by fix (the brief's numbers).
 - 3b, Responsive's form names: `ed-r<i>-<a hash of the drawing's breakpoints>`. Two drawings with other breakpoints
   have other names; two with the same share names and rules, which is harmless, since each container query reads its
   own drawing's box. The docs build's renaming on edited blocks (apps/docs/src/character/pages.ts, `renderBlocks`)
-  is no longer needed; the lead's to remove.
+  is gone; pages.test.ts puts two drawings with other breakpoints on one page and finds each form class with one
+  rule.
+- The typeDraw ab's first and early calls depend on the types drawn before them in the runner's process: `--types`
+  moves mindmap from 16th to 3rd, and its first call from about 1.9 ms to 5 ms on rewrite and the lane alike (11 ms
+  drawn alone). The accepted rows were set by full runs, so a run with `--types` reads high on them. Against
+  rewrite 8b513f70 at load 6-8 (`bun bench/ab.ts --a <a clone of 8b513f70> --b . --only typeDraw --types
+  cynefin,ishikawa,mindmap,packet,railroad,wardley`), the lane cost only cynefin's warm call (1.164): the marks'
+  bounds, now taken only when a nudge moved a mark. Mindmap's fixture draws the same SVG with and without fix 4.
 - Upstream issues: none found.

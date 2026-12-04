@@ -4,7 +4,6 @@
  * with `Router.patchSearch`; no Model holds a copy, so a link or a reload shows the same results.
  */
 import * as Effect from "effect/Effect"
-import * as Layer from "effect/Layer"
 import * as Schema from "effect/Schema"
 import { Command, Route, Router, UiSchema } from "effect/ui"
 import type { Renderer } from "effect/ui"
@@ -13,15 +12,15 @@ import { counts, Entry, isFiltered, merge, results } from "../search.ts"
 import type { Facet, Query } from "../search.ts"
 
 const opt = Schema.optional(Schema.String)
+const search = { q: opt, type: opt, from: opt, feature: opt, level: opt, is: opt, view: opt }
+
+/** The search parameters the gallery reads: a URL with any of them hydrates the search at once (islands/load.ts). */
+export const searchKeys: ReadonlyArray<keyof typeof search> = ["q", "type", "from", "feature", "level", "is", "view"]
 
 /** The gallery's URL. No catch-all: links to other pages are not this Router's, so they load as pages. */
 export const GalleryRoute = Route.union({
-  Index: Route.make("/", {
-    search: { q: opt, type: opt, from: opt, feature: opt, level: opt, is: opt, view: opt }
-  }),
-  IndexFile: Route.make("/index.html", {
-    search: { q: opt, type: opt, from: opt, feature: opt, level: opt, is: opt, view: opt }
-  })
+  Index: Route.make("/", { search }),
+  IndexFile: Route.make("/index.html", { search })
 })
 type GalleryRoute = typeof GalleryRoute.Type
 
@@ -248,15 +247,26 @@ export const render = (key: string, props: Props) =>
     // @effect-diagnostics-next-line strictEffectProvide:off -- the build's entry point renders each island once
   }).pipe(Effect.provide(Router.static({ routes: GalleryRoute, url: "/" })))
 
-export const hydrate = (container: Element, state: Renderer.State): void => {
+/**
+ * Hydrates the gallery from its server state at whatever query the URL has, calling `live` once it has adopted the
+ * page. Its loader (islands/load.ts) runs it on first use, so the first load is the static gallery.
+ */
+export const start = (place: HTMLElement, state: unknown, live: () => void): void => {
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- the server wrote it with serializeState
+  const s = state as Renderer.State
   const props = Effect.zipWith(
-    HtmlHydrate.decodeProps(Gallery, state),
+    HtmlHydrate.decodeProps(Gallery, s),
     Router.props(GalleryRoute),
     (p, { route }) => ({ ...p, route })
   )
-  HtmlHydrate.hydrate(Gallery, props, container, state).pipe(
-    Layer.provide(BrowserRouter.layer({ routes: GalleryRoute, focus: false, scroll: false })),
-    Layer.launch,
+  Effect.gen(function*() {
+    const root = yield* HtmlHydrate.hydrateEffect(Gallery, props, place, s)
+    yield* root.adopted
+    live()
+    return yield* Effect.never
+  }).pipe(
+    Effect.scoped,
+    Effect.provide(BrowserRouter.layer({ routes: GalleryRoute, focus: false, scroll: false })),
     Effect.runFork
   )
 }

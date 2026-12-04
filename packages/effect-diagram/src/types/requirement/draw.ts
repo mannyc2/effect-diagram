@@ -7,7 +7,8 @@
  * container, the rest dotted with an arrow at the part they name.
  *
  * Forms, each filling only what the author left unset: `tall` (top to bottom, Mermaid's default), `wide` (left to
- * right), `narrow` (top to bottom, line labels as numbered notes).
+ * right), `narrow` (top to bottom, line labels as numbered notes), then `stacked` (as narrow, one box a row) where
+ * boxes side by side would scroll.
  *
  * @since 1.0.0
  */
@@ -94,7 +95,32 @@ export const drawing: Diagram.Drawing<RequirementDiagram> = (model, context) => 
   return Kit.draw(spec, context)
 }
 
-export const forms: ReadonlyArray<Fit.Form<RequirementDiagram>> = Kit.forms
+/**
+ * The boxes in one column, each after the boxes whose lines lead to it (in the model's order among equals, and where
+ * lines loop): an `Order` rule along the flow, for the layered engine (the default) only.
+ */
+const stacked = (model: RequirementDiagram): Layout.Settings => {
+  if ((model.layout?.engine ?? "layered") !== "layered") return {}
+  const reqs = new Set(model.requirements.map((r) => r.id))
+  const keyOf = (id: string) => (reqs.has(id) ? `requirements/${id}` : `elements/${id}`)
+  const left = [...model.requirements.map((r) => keyOf(r.id)), ...(model.elements ?? []).map((e) => `elements/${e.id}`)]
+  const lines = model.relations.map((r) => [keyOf(r.from), keyOf(r.to)] as const).filter(([a, b]) => a !== b)
+  const into = new Map<string, number>()
+  for (const [, b] of lines) into.set(b, (into.get(b) ?? 0) + 1)
+  const targets: Array<string> = []
+  while (left.length > 0) {
+    const [key = ""] = left.splice(Math.max(0, left.findIndex((k) => (into.get(k) ?? 0) <= 0)), 1)
+    targets.push(key)
+    for (const [a, b] of lines) if (a === key) into.set(b, (into.get(b) ?? 0) - 1)
+  }
+  return { rules: [{ _tag: "Order", targets, axis: "flow" }, { _tag: "Align", targets, axis: "x" }] }
+}
+
+/** The graph's forms, then `stacked`: one box a row, top to bottom, line labels as numbered notes. */
+export const forms: ReadonlyArray<Fit.Form<RequirementDiagram>> = [
+  ...Kit.forms,
+  { name: "stacked", settings: (model) => ({ direction: "TB", edgeLabels: "notes", ...stacked(model) }) }
+]
 
 export const engines: ReadonlyArray<Layout.Engine> = Kit.engines
 

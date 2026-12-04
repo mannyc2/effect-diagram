@@ -16,7 +16,9 @@ const { data, value } = dataJson(
 
 // The six largest agencies opened into their three largest sub-components and the rest of the agency (its other
 // sub-components, and what the API assigns to none); the next nine as they are; the remaining agencies together. In
-// billions of dollars, to one decimal. A look rule mutes the cells that hold a remainder.
+// billions of dollars, to one decimal. A look rule mutes the cells that hold a remainder, and names their text colour:
+// with a token's fill alone, a treemap inks the cell in the light scheme's dark text, which the dark scheme's fill
+// hides (1.02:1).
 const billions = (dollars: number) => Math.round(dollars / 1e8) / 10
 const short = (name: string) => name.replace(/^Department of (the )?/, "")
 const opened = value.agencies.slice(0, 6)
@@ -74,7 +76,7 @@ export default Example.make({
       valueFormat: "$,.0f",
       width: 1100,
       height: 560,
-      look: { rules: [{ when: { collection: "nodes", class: "rest" }, set: { fill: "muted" } }] },
+      look: { rules: [{ when: { collection: "nodes", class: "rest" }, set: { fill: "muted", color: "text" } }] },
       nodes
     }
   )

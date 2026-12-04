@@ -1,7 +1,7 @@
 /**
  * The phone rail: one column of stops in reading order (the longest path is the trunk, branches indented under
- * the stop they leave), groups kept together as cards, a line's label just above the stop it leads to. Honours
- * Order and Nudge.
+ * the stop they leave), groups kept together as cards, a line's label just above the stop it leads to, and each line
+ * that cannot run straight down on a lane left of the stops it passes, clear of their words. Honours Order and Nudge.
  */
 import { empty, indexOf, members, once, reorder, sizes, straight } from "../internal/place.ts"
 import type * as Layout from "../Layout.ts"
@@ -203,7 +203,46 @@ const column = (
   return { x, y, groups, labelTop, slotOf, height: Math.max(0, cursor - gap) }
 }
 
-/** Routes: the next stop straight down the rail, branches stepping in, the rest arcing on the left. */
+/**
+ * Square corners as cubics: straight between the points, each corner rounded `r` px (less where a side is short). A
+ * drawing that squares lines puts each corner back where it was.
+ */
+const squared = (pts: ReadonlyArray<readonly [number, number]>, r: number): Float64Array => {
+  const [s = [0, 0], t = [0, 0]] = [pts[0], pts.at(-1)]
+  const out: Array<number> = [s[0], s[1]]
+  const to = (qx: number, qy: number) => {
+    const [px = 0, py = 0] = out.slice(-2)
+    out.push(px + (qx - px) / 3, py + (qy - py) / 3, px + (2 * (qx - px)) / 3, py + (2 * (qy - py)) / 3, qx, qy)
+  }
+  for (let i = 1; i + 1 < pts.length; i++) {
+    const [[px, py] = s, [cx, cy] = s, [nx, ny] = t] = [pts[i - 1], pts[i], pts[i + 1]]
+    const [d0, d1] = [Math.hypot(cx - px, cy - py), Math.hypot(nx - cx, ny - cy)]
+    const k = Math.min(r, d0 / 2, d1 / 2)
+    if (!(k > 0)) {
+      to(cx, cy)
+      continue
+    }
+    const [ex, ey, fx, fy] = [
+      cx + ((px - cx) * k) / d0,
+      cy + ((py - cy) * k) / d0,
+      cx + ((nx - cx) * k) / d1,
+      cy + ((ny - cy) * k) / d1
+    ]
+    to(ex, ey)
+    out.push(ex + (cx - ex) * 0.55, ey + (cy - ey) * 0.55, fx + (cx - fx) * 0.55, fy + (cy - fy) * 0.55, fx, fy)
+  }
+  to(t[0], t[1])
+  return Float64Array.from(out)
+}
+
+/** A lane's first track: this far left of the dots it passes; each further track 6 px further out. */
+const LANE = 14
+
+/**
+ * Routes: the next stop straight down the rail, branches stepping in, and the rest on lanes left of every stop they
+ * pass, so no line crosses a stop's dot, its words or the labels above it: out of the stop downward, left in the gap
+ * under it, along the lane and in from the left. A stop's lines share one lane.
+ */
 const routes = (
   graph: Graph,
   index: Index,
@@ -217,20 +256,30 @@ const routes = (
   order.forEach((v, i) => (pos[v] = i))
   const ax = (v: number) => (x[v] ?? 0) - (w[v] ?? 0) / 2 + RAIL_ANCHOR
   const ay = (v: number) => (y[v] ?? 0) - (h[v] ?? 0) / 2 + RAIL_ANCHOR
-  const spans = (u: number, at: number) => Math.abs((x[u] ?? 0) - at) <= (w[u] ?? 0) / 2 + 1
   const labels = new Float64Array(graph.edges.length * 2).fill(NaN)
-  let lane = 0
+  // A stop's right end: its words, or a label above it that reaches further.
+  const right = Float64Array.from(x, (cx, v) => cx + (w[v] ?? 0) / 2)
+  graph.edges.forEach((e, k) => {
+    const b = index.get(e.to)
+    if (b === undefined || c.slotOf.get(k) === undefined || e.label === undefined) return
+    labels[k * 2] = ax(b) + RAIL_ANCHOR + 4 + e.label.width / 2
+    labels[k * 2 + 1] = (c.labelTop[b] ?? 0) + (c.slotOf.get(k) ?? 0) + (e.label.height + 4) / 2
+    right[b] = Math.max(right[b] ?? 0, ax(b) + RAIL_ANCHOR + 4 + e.label.width)
+  })
+  const spans = (u: number, at: number) => at >= (x[u] ?? 0) - (w[u] ?? 0) / 2 - 1 && at <= (right[u] ?? 0) + 1
+  // The lines into one stop share its lane, joining it where they leave their stops: every way along it ends there.
+  const bundles = new Map<number, {
+    reach: number
+    lo: number
+    hi: number
+    lines: Array<{ k: number; from: readonly [number, number, number]; to: readonly [number, number] }>
+  }>()
   const out = graph.edges.map((e, k) => {
     const [a, b] = [index.get(e.from), index.get(e.to)]
     if (a === undefined || b === undefined) return new Float64Array(0)
     const [x0, y0, x1, y1] = [ax(a), ay(a), ax(b), ay(b)]
     if (a === b) return Float64Array.of(x0 - 6, y0, x0 - 26, y0 - 14, x0 - 26, y0 + 14, x0 - 6, y0 + 4)
-    const slot = c.slotOf.get(k)
-    if (slot !== undefined && e.label !== undefined) {
-      labels[k * 2] = x1 + RAIL_ANCHOR + 4 + e.label.width / 2
-      labels[k * 2 + 1] = (c.labelTop[b] ?? 0) + slot + (e.label.height + 4) / 2
-    }
-    // A stop between the two whose dot or label spans the line's x blocks the straight way down.
+    // A stop between the two whose dot, words or labels span the line's x blocks the straight way down.
     const between = order.slice(Math.min(pos[a] ?? 0, pos[b] ?? 0) + 1, Math.max(pos[a] ?? 0, pos[b] ?? 0))
     const blocked = between.some((u) => spans(u, x0))
     if (y1 > y0 && Math.abs(x1 - x0) < 1 && !blocked) return straight(x0, y0 + 6, x1, y1 - 6)
@@ -240,9 +289,31 @@ const routes = (
       const mid = (y0 + y1) / 2
       return Float64Array.of(x0, y0 + 6, x0, mid, x1, mid, x1, y1 - 6)
     }
-    const side = Math.min(x0, x1) - 14 - 6 * (lane++ % 4)
-    return Float64Array.of(x0 - 6, y0, side, y0, side, y1, x1 - 6, y1)
+    // Out of the stop downward into the gap under it, then along a lane left of every dot it passes.
+    const under = (y[a] ?? 0) + (h[a] ?? 0) / 2 + 4
+    const reach = between.reduce((m, u) => Math.min(m, ax(u)), Math.min(x0, x1)) - LANE
+    const lane = bundles.get(b) ?? { reach, lo: under, hi: under, lines: [] }
+    lane.reach = Math.min(lane.reach, reach)
+    lane.lo = Math.min(lane.lo, under, y1)
+    lane.hi = Math.max(lane.hi, under, y1)
+    lane.lines.push({ k, from: [x0, y0, under], to: [x1, y1] })
+    bundles.set(b, lane)
+    return new Float64Array(0)
   })
+  // Each lane on the innermost track left of its reach that no lane beside it holds, the shortest first.
+  const held: Array<{ x: number; lo: number; hi: number }> = []
+  for (const lane of [...bundles.values()].sort((p, q) => p.hi - p.lo - (q.hi - q.lo) || p.lo - q.lo)) {
+    const beside = held.filter((q) => q.lo <= lane.hi && lane.lo <= q.hi).map((q) => q.x).sort((p, q) => q - p)
+    let lx = lane.reach
+    for (const qx of beside) {
+      if (qx <= lx - 3) break
+      if (qx < lx + 3) lx -= 6
+    }
+    held.push({ x: lx, lo: lane.lo, hi: lane.hi })
+    for (const { from: [x0, y0, under], k, to: [x1, y1] } of lane.lines) {
+      out[k] = squared([[x0, y0 + 6], [x0, under], [lx, under], [lx, y1], [x1 - 6, y1]], 4)
+    }
+  }
   return { routes: out, labels }
 }
 
@@ -264,8 +335,11 @@ const place = (graph: Graph, spacing: Layout.Spacing): Layout.Placed => {
     const lx = labels[k * 2] ?? NaN
     if (!Number.isNaN(lx)) width = Math.max(width, lx + (e.label?.width ?? 0) / 2)
   })
-  let minX = 0
-  for (const r of lines) for (let i = 0; i < r.length; i += 2) minX = Math.min(minX, r[i] ?? 0)
+  // A lane leaves its stop into the gap under it: under the last stop, that is past the column's foot.
+  let [minX, height] = [0, c.height]
+  for (const r of lines) {
+    for (let i = 0; i < r.length; i += 2) [minX, height] = [Math.min(minX, r[i] ?? 0), Math.max(height, r[i + 1] ?? 0)]
+  }
   if (minX < 0) {
     for (let v = 0; v < n; v++) x[v] = (x[v] ?? 0) - minX
     for (const r of lines) for (let i = 0; i < r.length; i += 2) r[i] = (r[i] ?? 0) - minX
@@ -275,7 +349,7 @@ const place = (graph: Graph, spacing: Layout.Spacing): Layout.Placed => {
     for (let k = 0; k < graph.edges.length; k++) labels[k * 2] = (labels[k * 2] ?? 0) - minX
     width -= minX
   }
-  return { width, height: c.height, x, y: c.y, routes: lines, groups, unmet: [], labels }
+  return { width, height, x, y: c.y, routes: lines, groups, unmet: [], labels }
 }
 
 /** The rail; it lays out groups as cards itself, so the composer runs it flat. */

@@ -180,6 +180,31 @@ describe("Flowchart", () => {
     }
   })
 
+  it("runs the rail form's lines clear of its stops' words: a line past stops nearer the rail takes a lane left of them", () => {
+    // Cut down from the layout gate's 20-node graph (perf-layout-budgets at 390, lane fixes-e): n11 -> n15 passes n1, n2
+    // and n5, nearer the rail, and its one curve crossed their words.
+    const m = read(`flowchart TB
+  n0["Node number 0"] --> n1["Node number 1"]
+  n1 --> n2["Node number 2"]
+  n0 --> n11["Node number 11"]
+  n11 --> n14["Node number 14"]
+  n11 --> n15["Node number 15"]
+  n5["Node number 5"] --> n15
+  n15 --> n0`)
+    const { problems, scene } = draw({ ...m, layout: { forms: ["rail"] } }, 390)
+    expect(scene.fit.form).toBe("rail")
+    expect(problems.filter((p) => p.code === "overlap").map((p) => p.message)).toEqual([])
+    // Each lane runs left of every dot: no point of a line that leaves its stops sideways is right of a dot it passes.
+    const dots = scene.marks.filter((k) => k._tag === "Ellipse" && k.role === "node")
+    const left = Math.min(...dots.map((k) => (k._tag === "Ellipse" ? k.cx - k.rx : Infinity)))
+    const lane = (id: string) => {
+      const line = scene.marks.find((k) => k.id === id)
+      return line?._tag === "Path" ? Math.min(...line.outline.points.filter((_, i) => i % 2 === 0)) : NaN
+    }
+    expect(lane("edges/n11->n15")).toBeLessThan(left)
+    expect(lane("edges/n15->n0")).toBeLessThan(left)
+  })
+
   it("gives parallel lines and self loops each their own label place, in every engine and form", () => {
     const m: Model = {
       nodes: [{ id: "a", label: "Alpha" }, { id: "b", label: "Beta" }, { id: "c", label: "Gamma" }],

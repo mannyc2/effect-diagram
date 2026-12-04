@@ -38,8 +38,7 @@ export default Example.make({
     licence: "MIT"
   },
   story:
-    `The ${modules.length} modules effect ${value.version}'s Effect module reaches, and the ${edges.length} imports among them: a graph too dense to lay out by hand. At 390 px it takes the rail form, and the library reports each label a line crosses.`,
-  problems: ["overlap"],
+    `The ${modules.length} modules effect ${value.version}'s Effect module reaches, and the ${edges.length} imports among them: a graph too dense to lay out by hand. At 390 px it takes the rail form: one column of modules, each import that cannot run straight down on a lane to the left, clear of the names.`,
   format: "mermaid",
   data: [data],
   text: ["flowchart TB", ...modules.map((m) => `  ${m}["${m}"]`), ...edges].join("\n")

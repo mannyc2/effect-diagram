@@ -117,10 +117,10 @@ const connect = <M, E>(diagram: Diagram.Diagram<M, E>, doc: unknown): unknown =>
 /** A lone surrogate: a high one with no low one after it, or a low one with no high one before it. */
 const LONE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g
 
-/** Every string in an encoded model, keys too, as well-formed UTF-16: a lone surrogate becomes U+FFFD. */
+/** Every string in an encoded model, keys too, as well-formed UTF-16: a lone surrogate is dropped. */
 const wellFormed = (u: unknown): unknown =>
   typeof u === "string"
-    ? u.replace(LONE, "\uFFFD")
+    ? u.replace(LONE, "")
     : Array.isArray(u)
     ? u.map(wellFormed)
     : Keys.isRec(u)
@@ -131,7 +131,7 @@ const wellFormed = (u: unknown): unknown =>
  * Random valid models of a type, with references that resolve, from the catalog: the Schema draws a model, the
  * checker's own fixes connect its references, and only models that check stay. Every string is well-formed UTF-16:
  * the Schema's strings include lone surrogates (Effect's string edge cases, and its shrinks), which no reader or
- * writer is given, so each becomes U+FFFD, as `String.prototype.toWellFormed` writes it.
+ * writer is given, so each is dropped (U+FFFD, which `String.prototype.toWellFormed` writes, is not in the face).
  * @stability unstable
  */
 export const arbitrary = <M, E>(diagram: Diagram.Diagram<M, E>): Arbitrary.Arbitrary<M> =>

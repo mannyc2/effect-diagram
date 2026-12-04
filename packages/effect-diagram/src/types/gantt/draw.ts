@@ -425,8 +425,10 @@ export const describe = (model: Gantt): string => {
     const s = p.tasks[i]?.start
     return s === undefined ? `${t.name} (no date)` : `${t.name} ${day(s)}`
   }).join("; ")
-  const within = sections > 0 ? ` in ${counted(sections, "section")}` : ""
-  return `${head} of ${counted(model.tasks.length, "task")}${within}${span}${first === "" ? "" : `: ${first}`}.`
+  const within = sections > 0 ? ` in ${counted(sections, "section", "sections")}` : ""
+  return `${head} of ${counted(model.tasks.length, "task", "tasks")}${within}${span}${
+    first === "" ? "" : `: ${first}`
+  }.`
 }
 
 /** Wide, then narrow; neither has anything to tighten. */

@@ -128,9 +128,9 @@ export const drawing: Diagram.Drawing<Kanban> = (model, context) => {
 export const describe = (model: Kanban): string => {
   const head = model.title === undefined ? "A kanban board" : `${model.title}: a kanban board`
   const each = model.columns.slice(0, 8).map((c) => `${c.name} ${model.cards.filter((d) => d.column === c.id).length}`)
-  return `${head} of ${counted(model.cards.length, "card")} in ${counted(model.columns.length, "column")}${
-    each.length > 0 ? ` (${each.join(", ")})` : ""
-  }.`
+  return `${head} of ${counted(model.cards.length, "card", "cards")} in ${
+    counted(model.columns.length, "column", "columns")
+  }${each.length > 0 ? ` (${each.join(", ")})` : ""}.`
 }
 
 /**

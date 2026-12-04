@@ -161,7 +161,9 @@ export const describe = (model: Timeline): string => {
     : first === last
     ? `, ${first.name}`
     : ` from ${first.name} to ${last.name}`
-  return `${head} of ${counted(n, "period")}${k > 0 ? ` in ${counted(k, "section")}` : ""}${span}.`
+  return `${head} of ${counted(n, "period", "periods")}${
+    k > 0 ? ` in ${counted(k, "section", "sections")}` : ""
+  }${span}.`
 }
 
 /** Across, then down; neither has anything to tighten. */

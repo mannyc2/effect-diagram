@@ -172,8 +172,8 @@ export const describe = (model: Journey): string => {
   const [n, k, scores] = [model.tasks.length, model.sections?.length ?? 0, model.tasks.map((t) => t.score)]
   const actors = [...new Set(model.tasks.flatMap((t) => t.actors ?? []))].slice(0, 6).join(", ")
   const range = n === 0 ? "" : `, scored ${Math.min(...scores)} to ${Math.max(...scores)} of 5`
-  const within = k > 0 ? ` in ${counted(k, "section")}` : ""
-  return `${head} of ${counted(n, "task")}${within}${range}${actors === "" ? "" : ` (${actors})`}.`
+  const within = k > 0 ? ` in ${counted(k, "section", "sections")}` : ""
+  return `${head} of ${counted(n, "task", "tasks")}${within}${range}${actors === "" ? "" : ` (${actors})`}.`
 }
 
 /** Across, then down; neither has anything to tighten. */

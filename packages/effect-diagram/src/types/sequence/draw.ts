@@ -627,9 +627,9 @@ export const describe = (model: Sequence): string => {
   const first = messages.slice(0, 3).map((s) => `${s.from} to ${s.to}${s.text === undefined ? "" : `: ${s.text}`}`)
     .join("; ")
   const head = model.title === undefined ? "A sequence" : `${model.title}: a sequence`
-  const between = `${counted(names.length, "participant")} (${names.join(", ")})`
-  const among = `${counted(messages.length, "message")} between ${between}`
-  const within = blocks > 0 ? ` in ${counted(blocks, "block")}` : ""
+  const between = `${counted(names.length, "participant", "participants")} (${names.join(", ")})`
+  const among = `${counted(messages.length, "message", "messages")} between ${between}`
+  const within = blocks > 0 ? ` in ${counted(blocks, "block", "blocks")}` : ""
   return `${head} of ${among}${within}${first === "" ? "" : `, starting: ${first}`}.`
 }
 

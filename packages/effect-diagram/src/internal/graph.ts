@@ -373,6 +373,30 @@ const stackOrder = (spec: Spec): Array<string> => {
 }
 
 /**
+ * Each part's centre in the last scene (Fit gives it to the attempt that drew it), in the engine's coordinates (the
+ * scene's less its margin and title, `at`), by key: a group's box's, a node's named point. A part nudged now is
+ * left out, its nudge not the engine's; none at all is undefined.
+ */
+const recalled = (
+  last: Scene.Scene | undefined,
+  parts: ReadonlyArray<{ readonly key: string }>,
+  nudged: ReadonlySet<string>,
+  at: Scene.Point
+): ReadonlyMap<string, Scene.Point> | undefined => {
+  if (last === undefined) return undefined
+  const boxes = new Map<string, Scene.Point>()
+  for (const b of last.marks) {
+    if (b._tag === "Rect" && b.role === "group") boxes.set(b.id, { x: b.x + b.width / 2, y: b.y + b.height / 2 })
+  }
+  const previous = new Map<string, Scene.Point>()
+  for (const { key } of parts) {
+    const q = boxes.get(key) ?? last.points[key]
+    if (q !== undefined && !nudged.has(key)) previous.set(key, { x: q.x - at.x, y: q.y - at.y })
+  }
+  return previous.size > 0 ? previous : undefined
+}
+
+/**
  * Measures every label, sizes every shape round its label, and builds the engine's graph keyed by part keys; a form
  * that says what it needs before layout (`Fit.Form.needs`) reads its sizes from here.
  */
@@ -545,20 +569,8 @@ export const prepare = (spec: Spec, context: Diagram.Context) => {
     ? undefined
     : measure(spec.title, titleFont, Math.max(wrap, (room ?? 800) - 2 * margin))
   const top = margin + (title === undefined ? 0 : title.height + 12)
-  // Each node's and group's centre in the last scene (Fit gives it to the attempt that drew it), in the engine's
-  // coordinates: a node nudged now is left out, its nudge not the engine's.
-  const last = context.previous
-  const previous = new Map<string, { x: number; y: number }>()
   const nudged = new Set(nudges.flatMap((r) => r.keys))
-  for (const n of last === undefined ? [] : nodes) {
-    const q = last?.points[n.key]
-    if (q !== undefined && !nudged.has(n.key)) previous.set(n.key, { x: q.x - margin, y: q.y - top })
-  }
-  const boxes = new Set(groups.map((g) => g.key))
-  for (const b of last?.marks ?? []) {
-    if (b._tag !== "Rect" || b.role !== "group" || !boxes.has(b.id)) continue
-    previous.set(b.id, { x: b.x + b.width / 2 - margin, y: b.y + b.height / 2 - top })
-  }
+  const previous = recalled(context.previous, [...nodes, ...groups], nudged, { x: margin, y: top })
   const graph: Layout.Graph = {
     direction: settings.direction ?? "TB",
     nodes: nodes.map((n) => ({ id: n.key, width: n.w, height: n.h, group: n.group })),
@@ -577,7 +589,7 @@ export const prepare = (spec: Spec, context: Diagram.Context) => {
     })),
     rules,
     form: undefined,
-    ...(previous.size > 0 && { previous })
+    ...(previous !== undefined && { previous })
   }
   // An author's spacing is held between none and 1,000 px: past that a layout's sums leave the finite numbers.
   const gap = (v: number | undefined, or: number) => Math.min(Math.max(v ?? or, 0), 1000)

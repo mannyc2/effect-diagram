@@ -2303,8 +2303,8 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
     200,463 -> 204,465 B, its two big chunks of 98,235 and 84,231 B cut into four of 93,187, 58,537, 26,968 and
     7,770), against r10 §10's rule 6 (nothing added to a first load), and its own chunk weighed 147,821 B with the
     shared files. On its own every page is back within 100 B of its step 13 measurement (the pages with tours by the
-    loader's tag), but the home page, 624 B more with the six character cards, and the chunk weighs 123,482 B,
-    smaller since nothing it leaves out is kept for another entry.
+    loader's tag), but the home page, 624 B more with the six character cards, and the chunk weighs 123,482 B
+    (row 135,900, first measured at 163b2e59), smaller since nothing it leaves out is kept for another entry.
     The price: on a page with an island the character fetches its own Effect after idle instead of reusing the
     page's, and the page runs two copies.
   - step 13's search and examples tests count step 13's set; the six character rows are counted on their own.

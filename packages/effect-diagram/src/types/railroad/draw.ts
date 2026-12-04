@@ -58,7 +58,7 @@ const said = (n: Node): string => {
 /** Alt text: the title, the count, then each rule as text. */
 export const describe = (model: Railroad): string =>
   [
-    `${model.title ?? "A railroad diagram"}: ${counted(model.rules.length, "rule")}.`,
+    `${model.title ?? "A railroad diagram"}: ${counted(model.rules.length, "rule", "rules")}.`,
     ...model.rules.map((r) => `- ${r.name} = ${said(r.definition)}`)
   ].join("\n")
 

@@ -52,7 +52,9 @@ export const describe = (model: Wardley): string => {
   const to = (n: Node) => (n.evolve === undefined ? "" : `, heading to ${Math.round(n.evolve)}`)
   const at = (n: Node) =>
     `${nameOf(n)} (visibility ${Math.round(n.visibility)}, evolution ${Math.round(n.evolution)}${to(n)})`
-  const counts = `${counted(rest.length, "component")} and ${counted(model.links.length, "link")}`
+  const counts = `${counted(rest.length, "component", "components")} and ${
+    counted(model.links.length, "link", "links")
+  }`
   return [
     `${model.title ?? "A Wardley map"}: ${counts}.`,
     ...(anchors.length === 0 ? [] : [`Anchors: ${anchors.join(", ")}.`]),

@@ -65,7 +65,9 @@ export const describe = (model: Packet): string => {
     at = end + 1
     return `- ${f.label}: bits ${span({ start, end })}`
   })
-  const head = `${model.title ?? "A packet"}: ${counted(model.fields.length, "field")} over ${counted(at, "bit")}`
+  const head = `${model.title ?? "A packet"}: ${counted(model.fields.length, "field", "fields")} over ${
+    counted(at, "bit", "bits")
+  }`
   return [`${head}, in rows of ${model.bitsPerRow ?? 32}.`, ...fields].join("\n")
 }
 

@@ -2256,7 +2256,8 @@
     "kind": "measured 1,632 + estimated 58 (29-117); plus random edits' own row, 90 (its first measurement, 74 code lines in testing/index.ts, plus 10%, rounded up to 10; FRICTION.md, 2026-12-02: lines, step 2 Model, 1,860 -> 1,950); plus the declared describe, network and layoutHonest, in the row's measured basis and never built, and Diagram.codes, the lead's addition, 270 (lane exports: +281 code lines by lines.ts at 6e99d1dc, the row's 15 left, rounded up to 10; FRICTION.md, 2026-12-03: lines, step 2 Model, 1,950 -> 2,220)"
    },
    "3 Paint": {
-    "budget": 1970,
+    "budget": 2010,
+    "raised": "FRICTION.md, 2026-12-04: lines, step 3 Paint, 1,970 -> 2,010 (lane fixes: Scenes.legible, text that reads on an author's colours, in the shared paint path; 2,004 by lines.ts, rounded up to 10)",
     "kind": "measured 1,208 + estimated 537 (303-1,014); plus scene snapshots' own row, 50 (its first measurement, 44 code lines in testing/index.ts, plus 10%, rounded up to 10; FRICTION.md, 2026-12-02: lines, step 3 Paint, 1,920 -> 1,970)"
    },
    "4 Layout": {

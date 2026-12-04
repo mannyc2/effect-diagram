@@ -607,6 +607,56 @@ const check = (scene: Scene.Scene, all: boolean): ReadonlyArray<Problem.Problem>
   return out
 }
 
+/** The look's text colours, in the order a label on an author's fill tries them, then black and white. */
+const INKS = ["text", "textOnAccent", "#000000", "#ffffff"]
+
+/**
+ * Text on an author's colours, where it is drawn (every draw runs it, in the pipeline's finish). A label the look
+ * paints (a palette token) over a fill the palette does not name, composited by its alpha over what is behind it,
+ * keeps its colour where that reads 4.5:1, else takes in each scheme the first of the look's text colours, then black
+ * and white, that does (on an opaque ground one of those two always does). A label the author painted keeps its colour
+ * and is said `low-contrast`, with its ratio, where it reads under 4.5:1, once a part. A scene with no colour the
+ * palette does not name comes back as it is.
+ */
+export const legible = (scene: Scene.Scene, look: Look.Look): [Scene.Scene, Array<Problem.Problem>] => {
+  const own = (fill: string | undefined) => fill === undefined || fill === "none" || Object.hasOwn(scene.palette, fill)
+  const problems: Array<Problem.Problem> = []
+  if (scene.marks.every((m) => own(m.paint?.fill))) return [scene, problems]
+  const [marks, palette] = [[...scene.marks], { ...scene.palette }]
+  const swatch = (c: string) => palette[c] ?? Looks.swatchOf(look, c)
+  const colour = (c: string, s: string) => (s === "dark" ? swatch(c)?.dark : undefined) ?? swatch(c)?.light ?? c
+  const schemes = Object.values(palette).some((w) => w.dark !== undefined) ? ["light", "dark"] : ["light"]
+  for (const [i, m] of scene.marks.entries()) {
+    if (m._tag !== "Text" || m.lines.every((l) => l === "")) continue
+    const b = boxed(m)
+    const centre = { x: b.x + b.width / 2, y: b.y + b.height / 2 }
+    const unders = candidates(scene, around(centre), 0).filter((j) => j < i && covers(scene.marks[j], centre))
+    const fill = m.paint?.fill ?? "text"
+    if (own(fill) && unders.every((j) => own(scene.marks[j]?.paint?.fill))) continue
+    const paints = unders.map((j) => scene.marks[j]?.paint)
+    const bg = (s: string) =>
+      paints.reduce((on, p) => Color.over(colour(p?.fill ?? "canvas", s), on, p?.opacity), colour("canvas", s))
+    // 0 where a colour does not parse: it is not judged, nor picked.
+    const ratio = (c: string, s: string) => Color.ratio(Color.over(colour(c, s), bg(s), m.paint?.opacity), bg(s)) ?? 0
+    const low = schemes.find((s) => ratio(fill, s) > 0 && ratio(fill, s) < 4.5)
+    if (low === undefined) continue
+    if (!own(fill)) {
+      const [at, ratioOf] = [m.part ? `/${m.part}` : "", ratio(fill, low).toFixed(2)]
+      const message = `${m.id} (${fill}) on ${bg(low)} in ${low} is ${ratioOf}:1, under 4.5:1`
+      if (problems.every((q) => q.at !== at)) problems.push({ code: "low-contrast", severity: "warning", at, message })
+      continue
+    }
+    const pick = (s: string) => [fill, ...INKS].find((t) => ratio(t, s) >= 4.5) ?? fill
+    const [l, d] = [pick("light"), pick(schemes.at(-1) ?? "light")]
+    const [light, dark] = [colour(l, "light"), colour(d, "dark")]
+    // Black or white in both schemes is written as itself; a pair the look has no token for, as a swatch of its own.
+    const token = l === d ? l : `ink-${(light + dark).replace(/\W/g, "")}`
+    if (!token.startsWith("#")) palette[token] ??= swatch(token) ?? { light, dark }
+    marks[i] = { ...m, paint: { ...m.paint, fill: token } }
+  }
+  return [{ ...scene, marks, palette }, problems]
+}
+
 export const overlay = (scene: Scene.Scene, marks: ReadonlyArray<Mark>): Scene.Scene => ({
   ...scene,
   marks: [...scene.marks, ...marks]

@@ -29,6 +29,8 @@ import { budgets, entries, finish, n, ROOT, SOURCE } from "../lib/workspace.ts"
 const B = budgets()
 const failures: Array<string> = []
 const lines: Array<string> = []
+/** The docs rows --docs-rows lowered, printed after the rows weighed (and not counted among them). */
+const lowerings: Array<string> = []
 const pending: Array<string> = []
 const lockFile = path.join(ROOT, "bench/pages.lock.json")
 const lock: Record<string, string> = fs.existsSync(lockFile) ? JSON.parse(fs.readFileSync(lockFile, "utf8")) : {}
@@ -149,7 +151,6 @@ if (fs.existsSync(path.join(APP, "package.json"))) {
     // Rows a page or chunk beats, lowered by --docs-rows (each with its old budget, for the report).
     const lower: Record<string, DocsRow> = {}
     const lowerChunks: Record<string, DocsRow> = {}
-    const was: Array<string> = []
     for (const chunk of chunks) {
       for (const held of chunk.development) failures.push(`docs chunk ${chunk.name}: ${held}`)
       const row = chunkRows[chunk.name]
@@ -170,7 +171,7 @@ if (fs.existsSync(path.join(APP, "package.json"))) {
       const less = adding ? lowered(row, chunk.bytes, commit, "14") : undefined
       if (less !== undefined) {
         lowerChunks[chunk.name] = less
-        was.push(`docs chunk ${chunk.name}: row ${n(row.budget)} -> ${n(less.budget)} B (lowered)`)
+        lowerings.push(`docs chunk ${chunk.name}: row ${n(row.budget)} -> ${n(less.budget)} B (lowered)`)
       }
       lines.push(`docs chunk ${chunk.name} (${chunk.files.length} files): ${n(chunk.bytes)} / ${n(row.budget)} B`)
     }
@@ -197,7 +198,7 @@ if (fs.existsSync(path.join(APP, "package.json"))) {
       const less = adding ? lowered(row, page.bytes, commit, "13") : undefined
       if (less !== undefined) {
         lower[page.path] = less
-        was.push(`docs ${page.path}: row ${n(row.budget)} -> ${n(less.budget)} B (lowered)`)
+        lowerings.push(`docs ${page.path}: row ${n(row.budget)} -> ${n(less.budget)} B (lowered)`)
       }
       lines.push(`docs ${page.path}: ${n(page.bytes)} / ${n(row.budget)} B`)
     }
@@ -225,11 +226,11 @@ if (fs.existsSync(path.join(APP, "package.json"))) {
       for (const [name, row] of Object.entries(addedChunks)) {
         lines.push(`docs chunk ${name}: ${n(row.measured ?? 0)} / ${n(row.budget)} B (first row written)`)
       }
-      lines.push(...was)
     }
   }
 }
 
 for (const line of lines) console.log(`  ${line}`)
+for (const line of lowerings) console.log(`  ${line}`)
 console.log(`  pending (no export or fixture yet): ${pending.length} rows`)
 finish("bytes", failures, `${lines.length} weighed, ${pending.length} pending`)

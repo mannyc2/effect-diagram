@@ -4104,3 +4104,19 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   puts the merged figure 39 B under to 22 B over their sum.
 - Smaller change tried: none at the merge; each share is its side's, with what that side tried in its entries above.
 - Win it back: as each side's entries say.
+
+## 2026-12-04: bytes, ./types/eventmodeling, ./types/journey/draw, ./types/timeline and the timeline page from Mermaid, 100 B each: the order kit's rules pass returns at once with no rules (lane fixes-c)
+
+- Step and commit: 8c, the commit that holds this entry (the lead's call after the typeDraw A/B on 39bf285a: with no
+  look rule for the type, the rules pass does no work)
+- Measurement: `bun bench/gates/bytes.ts` on lane/fixes-c, 39bf285a with the change, against the merged rows (the merge
+  entry above; row, before -> now: new row): eventmodeling 11,600 (11,593 -> 11,602): 11,700; journey/draw 6,200
+  (6,196 -> 6,204): 6,300; timeline 9,700 (9,696 -> 9,716): 9,800; the timeline page from Mermaid 36,500 (36,487 ->
+  36,509): 36,600. Every other row holds.
+- Cause: the kit's `styled` takes a type's parts as a function it calls only when a rule for the type is left after
+  the state filter, and its `paint` takes the marks and gives the same array back when none is; sequence keeps its
+  scene as drawn. Without rules there is no list of parts, no map of them, no array per mark and no copy of the marks.
+  About 10 to 20 B gzip on each order entry and page; these four had less than that to spare.
+- Smaller changes tried: a frozen no-rules result and a `rulesOf` that copies nothing (40 to 55 B, eleven rows over);
+  building each paint from its defined fields only (no smaller).
+- Win it back: none planned.

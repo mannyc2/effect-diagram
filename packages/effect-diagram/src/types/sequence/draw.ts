@@ -655,19 +655,15 @@ export const drawing: Diagram.Drawing<Sequence> = (model, context) => {
 
 /** The look's rules on the participants, boxes and steps either form drew (`K.styled`). */
 const looked = (model: Sequence, context: Diagram.Context, scene: Scene.Scene): Scene.Scene => {
-  const keys = keysOf(model.steps, L.STEPS)
-  const look = K.styled(
-    context.look,
-    "sequence",
-    [
-      ...model.participants.map((p) => ["participants", p.id, p, `participants/${p.id}`] as const),
-      ...(model.boxes ?? []).map((b) => ["boxes", b.id, b, `boxes/${b.id}`] as const),
-      ...model.steps.map((p, i) => ["steps", keys[i] ?? "", p, `steps/${keys[i]}`] as const)
-    ],
-    model.look?.rules,
-    /^(\.foot)?(\.(lid|back|face))?$/
-  )
-  return { ...scene, marks: scene.marks.flatMap(look.paint), layout: [...scene.layout, ...look.problems] }
+  const parts = (keys = keysOf(model.steps, L.STEPS)): K.Keyed => [
+    ...model.participants.map((p) => ["participants", p.id, p, `participants/${p.id}`] as const),
+    ...(model.boxes ?? []).map((b) => ["boxes", b.id, b, `boxes/${b.id}`] as const),
+    ...model.steps.map((p, i) => ["steps", keys[i] ?? "", p, `steps/${keys[i]}`] as const)
+  ]
+  const look = K.styled(context.look, "sequence", parts, model.look?.rules, /^(\.foot)?(\.(lid|back|face))?$/)
+  const marks = look.paint(scene.marks)
+  // No rule for sequence: the scene as drawn, not a copy.
+  return marks === scene.marks ? scene : { ...scene, marks, layout: [...scene.layout, ...look.problems] }
 }
 
 /** Wide, then narrow, then the list; the narrow form and the list have nothing to tighten. */

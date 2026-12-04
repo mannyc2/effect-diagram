@@ -136,12 +136,12 @@ export const drawing: Diagram.Drawing<Timeline> = (model, context) => {
     }
   }
   const width = Math.max(stacked ? solved.width : w, title?.box.width ?? 0) + 2 * margin
-  const look = K.styled(context.look, "timeline", keyed, model.look?.rules)
+  const look = K.styled(context.look, "timeline", () => keyed, model.look?.rules)
   return Run.done(
     K.scene(
       "timeline",
       [width, top + (stacked ? h : solved.height) + margin],
-      [...behind, ...marks].flatMap(look.paint),
+      look.paint([...behind, ...marks]),
       {
         title: model.title,
         description: model.description ?? describe(model),

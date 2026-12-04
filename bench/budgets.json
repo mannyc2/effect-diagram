@@ -961,14 +961,14 @@
    },
    "./types/eventmodeling": {
     "file": "src/types/eventmodeling/index.ts",
-    "budget": 11600,
+    "budget": 11700,
     "kind": "measured",
-    "measured": 11593,
+    "measured": 11602,
     "from": "step 8c 10,043 (bun bench/gates/bytes.ts): the lower of the ceiling (40,500) and the measurement plus 10%",
     "headroom": 0.1,
     "basis": "family order: the largest spiked index entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%",
-    "raised": "FRICTION.md, 2026-12-04: bytes, the merge of rewrite e9d0c7a4 into lane/fixes-c, 11,100 -> 11,600 (lane fixes-c's look rules through the order kit (its entry: bytes, the eventmodeling, gitgraph, journey, kanban and timeline entries and pages) on rewrite's text that reads on authors' colours; 11,593 by bytes.ts on the merged tree, rounded up to 100 B)",
-    "measuredAt": "bun bench/gates/bytes.ts on the merge of rewrite e9d0c7a4 into lane/fixes-c (6db8d97d)"
+    "raised": "FRICTION.md, 2026-12-04: bytes, ./types/eventmodeling, ./types/journey/draw, ./types/timeline and the timeline page from Mermaid, 11,600 -> 11,700 (lane fixes-c, step 8c: the order kit's rules pass returns at once with no rules; 11,602 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes, the merge of rewrite e9d0c7a4 into lane/fixes-c, 11,100 -> 11,600 (lane fixes-c's look rules through the order kit (its entry: bytes, the eventmodeling, gitgraph, journey, kanban and timeline entries and pages) on rewrite's text that reads on authors' colours; 11,593 by bytes.ts on the merged tree, rounded up to 100 B)",
+    "measuredAt": "bun bench/gates/bytes.ts on lane/fixes-c, 39bf285a with the rules pass's early return"
    },
    "./types/eventmodeling/draw": {
     "file": "src/types/eventmodeling/draw.ts",
@@ -1173,14 +1173,14 @@
    },
    "./types/journey/draw": {
     "file": "src/types/journey/draw.ts",
-    "budget": 6200,
+    "budget": 6300,
     "kind": "measured",
-    "measured": 6196,
+    "measured": 6204,
     "from": "step 8c 5,408 (bun bench/gates/bytes.ts): the lower of the ceiling (38,300) and the measurement plus 10%",
     "headroom": 0.1,
     "basis": "family order: the largest spiked /draw entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%",
-    "raised": "FRICTION.md, 2026-12-04: bytes, the merge of rewrite e9d0c7a4 into lane/fixes-c, 6,000 -> 6,200 (lane fixes-c's look rules through the order kit (its entry: bytes, the eventmodeling, gitgraph, journey, kanban and timeline entries and pages) on rewrite's text that reads on authors' colours; 6,196 by bytes.ts on the merged tree, rounded up to 100 B)",
-    "measuredAt": "bun bench/gates/bytes.ts on the merge of rewrite e9d0c7a4 into lane/fixes-c (6db8d97d)"
+    "raised": "FRICTION.md, 2026-12-04: bytes, ./types/eventmodeling, ./types/journey/draw, ./types/timeline and the timeline page from Mermaid, 6,200 -> 6,300 (lane fixes-c, step 8c: the order kit's rules pass returns at once with no rules; 6,204 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes, the merge of rewrite e9d0c7a4 into lane/fixes-c, 6,000 -> 6,200 (lane fixes-c's look rules through the order kit (its entry: bytes, the eventmodeling, gitgraph, journey, kanban and timeline entries and pages) on rewrite's text that reads on authors' colours; 6,196 by bytes.ts on the merged tree, rounded up to 100 B)",
+    "measuredAt": "bun bench/gates/bytes.ts on lane/fixes-c, 39bf285a with the rules pass's early return"
    },
    "./types/journey/mermaid": {
     "file": "src/types/journey/mermaid.ts",
@@ -1602,14 +1602,14 @@
    },
    "./types/timeline": {
     "file": "src/types/timeline/index.ts",
-    "budget": 9700,
+    "budget": 9800,
     "kind": "measured",
-    "measured": 9696,
+    "measured": 9716,
     "from": "step 8c 8,361 (bun bench/gates/bytes.ts): the lower of the ceiling (40,500) and the measurement plus 10%",
     "headroom": 0.1,
     "basis": "family order: the largest spiked index entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%",
-    "raised": "FRICTION.md, 2026-12-04: bytes, the merge of rewrite e9d0c7a4 into lane/fixes-c, 9,200 -> 9,700 (lane fixes-c's look rules through the order kit (its entry: bytes, the eventmodeling, gitgraph, journey, kanban and timeline entries and pages) on rewrite's text that reads on authors' colours; 9,696 by bytes.ts on the merged tree, rounded up to 100 B)",
-    "measuredAt": "bun bench/gates/bytes.ts on the merge of rewrite e9d0c7a4 into lane/fixes-c (6db8d97d)"
+    "raised": "FRICTION.md, 2026-12-04: bytes, ./types/eventmodeling, ./types/journey/draw, ./types/timeline and the timeline page from Mermaid, 9,700 -> 9,800 (lane fixes-c, step 8c: the order kit's rules pass returns at once with no rules; 9,716 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes, the merge of rewrite e9d0c7a4 into lane/fixes-c, 9,200 -> 9,700 (lane fixes-c's look rules through the order kit (its entry: bytes, the eventmodeling, gitgraph, journey, kanban and timeline entries and pages) on rewrite's text that reads on authors' colours; 9,696 by bytes.ts on the merged tree, rounded up to 100 B)",
+    "measuredAt": "bun bench/gates/bytes.ts on lane/fixes-c, 39bf285a with the rules pass's early return"
    },
    "./types/timeline/draw": {
     "file": "src/types/timeline/draw.ts",
@@ -1984,14 +1984,14 @@
     "measuredAt": "bun bench/gates/bytes.ts on the merge of rewrite e9d0c7a4 into lane/fixes-c (6db8d97d)"
    },
    "timeline page, from Mermaid": {
-    "budget": 36500,
-    "raised": "FRICTION.md, 2026-12-04: bytes, the merge of rewrite e9d0c7a4 into lane/fixes-c, 35,700 -> 36,500 (lane fixes-c's look rules through the order kit (its entry: bytes, the eventmodeling, gitgraph, journey, kanban and timeline entries and pages) on rewrite's text that reads on authors' colours; 36,487 by bytes.ts on the merged tree, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes, the eventmodeling page, draw only, 24,400 -> 24,500, the kanban page, draw only, 22,200 -> 22,300, and the timeline page, from Mermaid, 35,600 -> 35,700 (lane fixes: count words that agree with their number, Keys.counted in each type's describe; 35,587 -> 35,628 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes ., ./Board, ./Drag, ./ui, the board page and eight type pages (lane fixes: Scenes.legible, text that reads on an author's colours, in the pipeline's finish, which every draw runs; 34,986 -> 35,587 by bytes.ts, rounded up to 100 B)",
+    "budget": 36600,
+    "raised": "FRICTION.md, 2026-12-04: bytes, ./types/eventmodeling, ./types/journey/draw, ./types/timeline and the timeline page from Mermaid, 36,500 -> 36,600 (lane fixes-c, step 8c: the order kit's rules pass returns at once with no rules; 36,509 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes, the merge of rewrite e9d0c7a4 into lane/fixes-c, 35,700 -> 36,500 (lane fixes-c's look rules through the order kit (its entry: bytes, the eventmodeling, gitgraph, journey, kanban and timeline entries and pages) on rewrite's text that reads on authors' colours; 36,487 by bytes.ts on the merged tree, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes, the eventmodeling page, draw only, 24,400 -> 24,500, the kanban page, draw only, 22,200 -> 22,300, and the timeline page, from Mermaid, 35,600 -> 35,700 (lane fixes: count words that agree with their number, Keys.counted in each type's describe; 35,587 -> 35,628 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes ., ./Board, ./Drag, ./ui, the board page and eight type pages (lane fixes: Scenes.legible, text that reads on an author's colours, in the pipeline's finish, which every draw runs; 34,986 -> 35,587 by bytes.ts, rounded up to 100 B)",
     "kind": "measured",
-    "measured": 36487,
+    "measured": 36509,
     "from": "step 8c 32,248 (bun bench/gates/bytes.ts)",
     "headroom": 0.1,
     "fixture": "bench/fixtures/timeline-mermaid.ts",
-    "measuredAt": "bun bench/gates/bytes.ts on the merge of rewrite e9d0c7a4 into lane/fixes-c (6db8d97d)"
+    "measuredAt": "bun bench/gates/bytes.ts on lane/fixes-c, 39bf285a with the rules pass's early return"
    },
    "morph page, bars to pie": {
     "budget": 42500,

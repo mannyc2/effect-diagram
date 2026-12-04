@@ -245,27 +245,29 @@ const SHAPES = /^\/(box|bar|dot|lane)$/
  * mark whose name after the part's matches `shapes`: its `box`, `bar`, `dot` or `lane`) takes fill, stroke,
  * strokeWidth, dash and opacity, its lines all but fill, an arrowhead (`head`) the stroke as its fill, its words
  * `color`; `hidden` leaves out every mark of the part. What a rule that picks a part sets and no mark takes comes back
- * `unhonored`, at the rule in the model's `look` (`own`) where it is one, with a fix that removes it.
+ * `unhonored`, at the rule in the model's `look` (`own`) where it is one, with a fix that removes it. With no rule for
+ * the type, `keyed` is not called and `paint` gives the marks back as they are.
  */
 export const styled = (
   look: Look.Look,
   type: string,
-  keyed: Keyed,
+  keyed: () => Keyed,
   own?: ReadonlyArray<Look.Rule>,
   shapes = SHAPES
 ) => {
-  const [style, parts] = [Looks.styler(look, type), new Map(keyed.map(([c, k, e, n]) => [n, [c, k, e] as const]))]
   const rules = Looks.rulesOf(look, type).filter((r) => r.when.state === undefined)
+  const named = rules.length === 0 ? [] : keyed()
+  const [style, parts] = [Looks.styler(look, type), new Map(named.map(([c, k, e, n]) => [n, [c, k, e] as const]))]
   const problems = rules.flatMap((r) => {
-    if (!keyed.some(([c, k, e]) => picks(r.when, type, c, k, e))) return []
+    if (!named.some(([c, k, e]) => picks(r.when, type, c, k, e))) return []
     const j = own?.indexOf(r) ?? -1
     return UNDRAWN.filter((f) => r.set[f] !== undefined).map((f) => {
       const [at, message] = [j < 0 ? "" : `/look/rules/${j}/set/${f}`, `${type} does not draw a look rule's ${f}`]
       return problem("unhonored", "warning", at, message, j < 0 ? {} : { fix: [{ op: "remove", path: at }] })
     })
   })
-  const paint = (mk: Scene.Mark): ReadonlyArray<Scene.Mark> => {
-    const at = mk.part === undefined || rules.length === 0 ? undefined : parts.get(mk.part)
+  const one = (mk: Scene.Mark): ReadonlyArray<Scene.Mark> => {
+    const at = mk.part === undefined ? undefined : parts.get(mk.part)
     if (at === undefined) return [mk]
     const s = style(...at, mk.role)
     if (s.hidden === true) return []
@@ -285,7 +287,7 @@ export const styled = (
     }
     return [{ ...mk, paint }]
   }
-  return { paint, problems }
+  return { paint: (marks: ReadonlyArray<Scene.Mark>) => (rules.length === 0 ? marks : marks.flatMap(one)), problems }
 }
 
 /**

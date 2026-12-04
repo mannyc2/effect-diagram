@@ -3012,3 +3012,103 @@ docs lane left: 19 drawn, 12 planned. The choices the guide and the catalog leav
   patches": the reader's-copy half is the plain guide's edit tour, the author's draft is not built. The brief's rows
   are the six above (character-live-edit stays "Not drawn yet", character-recast out). The check that the six are
   drawn and those two are not lives in test/character.test.ts; examples.test.ts's set test is the shared one.
+
+## Step 13: examples (ex-charts-maps)
+
+The 26 §A rows of pie, xychart, radar, quadrantChart, sankey, venn, wardley, cynefin, railroad and packet that the
+docs lane left: 23 drawn, 3 planned, and item 6's quadrant fix (family 8e). The lane merged rewrite at eaa52ad3
+(the graph and grid examples and step 14's character) before its own-data rows. The choices the guide and the
+catalog leave open:
+
+- Features: as the lanes before, a format facet (`mermaid`, `yaml`, `json`) joins each, and a catalog facet stays
+  only where the page shows it: `pin` left pie-effect-versions-in-use and radar-energy-mix, `drag` left
+  quadrant-languages-admired-desired (quadrantChart's points have no value drag: Drag.generate offers only "Put it
+  back"), `zoom` left sankey-entry-bytes, and `look` left packet-tcp-header, venn-types-three-tools,
+  wardley-effect-ecosystem and cynefin-hbr-2007 (packet, venn, wardley and cynefin take no look rules). The sheet
+  does not show the `look` field, so a look these examples use is in the text, as Mermaid front matter
+  (`look: rules:`), which the reader takes.
+- Own rows cite the commit they were read at. Their facts come from apps/docs/scripts/charts.ts (one script, as
+  features.ts is for ex-features): layout time by bench/measure.ts against the time rows, each of five entries'
+  bytes by module (bench/lib/bytes.ts's build and Bun's metafile), every module export and who names it, six counts
+  per type from its public members, the checks that failed in rewrite's history, and the character's dependencies,
+  imports and tours. The catalog's "own:" sources named main (src/draw/Format.ts, the 2/5/15 ms layout budget,
+  bench/bytes.ts); each is refreshed to rewrite's: the time gate's quiet figures at ratio 2, bench/gates/bytes.ts,
+  `Diagram` members for the "registry".
+- The rules the own rows place by, each in its file: radar-types-capabilities draws radar-types-two-files' five
+  types and xychart (the type with the most lint checks of its own), and its look gives XY chart a colour of its
+  own, since radar's palette has five and draws a sixth curve in the first colour dashed (finding 7);
+  venn-exports-used counts a name as used where a file imports it or reads it off a namespace import, type-only
+  imports left out, over the module entries (the root, the 132 type entries and internal/ left out);
+  cynefin-ci-failures takes each sentence of a rewrite commit message that says a check "failed" or names a finding
+  of r11's audit, plants left out (a plant's baseline kept), and places it by cynefin-library-problems' rule read
+  off the sentence: a named fix (tsc's TS6133, the pure gate) clear, a law with its failing sample complicated, the
+  render audit complex, nothing ran (a module or function that would not load, a render that threw) chaotic;
+  wardley-docs-character keeps wardley-diagram-on-page's rule and adds a stage for what has no release (0.1: the
+  docs app is private and unversioned), so its docs page sits at genesis where the docs lane's sits at 0.3 with the
+  library; sankey-entry-bytes shares each entry's gzipped bytes out by its modules' minified bytes (gzip does not add
+  up by module), a module a tenth or more of some entry its own node.
+- The character's facet: wardley-docs-character has a tour of its own (tours/e-wardley-docs-character.json: it
+  points at itself on the map, traces the score's line to the library and points at the browser), so the page
+  shows the character; tours.test.ts and frames.test.ts play it with the others.
+- Sources replaced or read by hand, each said in its file: Snowden and Boone's HBR article is behind a paywall, so
+  cynefin-hbr-2007 takes its examples from Wikipedia's "Cynefin framework" at revision 1384074521 (CC BY-SA 4.0);
+  LLNL publishes its 2024 energy flow chart as an image only, so sankey-us-energy-flow's flows are transcribed from
+  its labels (the one unlabelled band left out); America's Finance Guide draws on the Monthly Treasury Statement,
+  so sankey-federal-budget reads Table 9 through the Fiscal Data API (its headings' amounts come as the string
+  "null" and are summed from their lines); EIA's FAQ table (pie-us-electricity) and Stack Overflow's 2025 results
+  (quadrant-languages-admired-desired) are transcribed from their pages; the rest are files as published (NOAA,
+  NASA GISS, OWID's CSVs, npm's APIs, the RFC figures, Mermaid's docs, pele's tarball).
+- apps/docs/src/figure.ts reads an RFC's header figure (RFC 791's `+-+` style) into fields, so the three packet
+  headers' widths are the figures' own; RFC 9000's figure, in its own notation, is read in its example.
+- xychart-effect-downloads is an Effect program (examples/code): HttpClient asks npm for a year of daily
+  downloads, the weeks are summed and drawn; the code test runs it on a client layer that serves the committed
+  answer, so nothing is fetched.
+- Planned, with what each lacks: railroad-json, railroad-uri-abnf and railroad-semver need a railroad that breaks a
+  sequence inside a choice, an optional or a repetition into rows (at 390 px they need 458, 563 and 575 px); the
+  catalog's `needs` says so.
+- Item 6 (quadrantChart, `Step: 8e`; 3eedc739, 89779a80): a quadrant's name may sit at its tile's top, foot or
+  middle (only the middle when no points are drawn); the placement chosen leaves the fewest names under a point's
+  label (weighed twice) or dot, then moves the fewest names. QuadrantChart.test.ts holds the docs' model at 390 and
+  1440 px and the twelve most populous countries with titles at 390. quadrant-types-lines-examples declares no
+  overlap now (bc29c9ab). typeDraw for quadrantChart 0.191 -> 0.221 ms against the charts row's 0.15 x 2 (bun
+  bench/measure.ts --only typeDraw --types quadrantChart,pie; pie, unchanged, moved 0.223 -> 0.303 between those
+  runs at load 20 to 30). With fixedText metrics at 390, quadrant-life-gdp still has a label on a name.
+- The gallery grows: the home page weighs 179,867 B against its 174,900 row (bun bench/gates/bytes.ts after bun run
+  docs:build), raised to 179,900 through FRICTION.md. Every gallery entry carries title, story, cite, url and
+  `head`, the text's first six lines; xychart-keeling-curve's six held both 824-value series lines (5,627 B gzip),
+  and with its accessible description and axis titles one (3,205 B). The 23 new pages have rows (`--docs-rows`).
+- r11's render audit over the 23 examples and quadrant-types-lines-examples (bench/audit/audit.ts --inputs, a probe
+  drawing each as its sheet does, apps/docs/src/draw.ts prepareExample, in its look): 0 errors; clean at 390 px 21
+  of 24, at 768 23, at 1440 24; no text under 11 px and none wider than its room at any width; no text under 4.5:1
+  in any scheme (lowest 5.06:1); 55 of 129 lines under 3:1 in light, 54 in dark (gridlines, graticules and
+  separators; every series line passes its type's own 3:1 check); no overflow or overlap in Verdana, Arial,
+  system-ui or Times, none clipped in Geist. The three not clean at 390 are the packets: the audit counts words
+  against the plain drawing, whose grid repeats a field's name on each row it spans and writes bit numbers, where
+  the 390 px list writes each field once with its range (2-3, 8-39); no field is lost. At 768, packet-tcp-header
+  drops three flag bit numbers (104, 106, 108).
+- Findings, silent unless said (example, type, width):
+  1. sankey-federal-budget, sankey, 390: the outlays' labels sit over the bands, and "Veterans Benefits and
+     Services" meets "12 other functions, net" (reported `overlap`, declared); the middle column's "Fiscal year
+     2026" sits partly under its own bar, unreported.
+  2. sankey-us-energy-flow, sankey, 390: the inner columns' labels run across other columns' bars, unreported.
+  3. pie-src-by-area, pie, 390 and 1440: a slice under half a percent (fonts) is written "0%".
+  4. xychart-gistemp, xychart: the Mermaid writer drops series ids and writes a gap (null) as 0, silently; the
+     example is YAML for that reason.
+  5. xychart-keeling-curve, xychart, both widths: a line draws a dot at every point, so 824 points bury the
+     seasonal cycle under dots.
+  6. xychart, numeric axis: years are written with a thousands separator ("1,960"), in xychart-gistemp,
+     xychart-keeling-curve and format-csv-series; xychart-effect-downloads' axis line sits at its lowest value
+     (about 4.1), above the 0 tick.
+  7. radar-types-capabilities, radar, both widths: a sixth curve takes the first curve's colour, dashed, and the
+     legend's swatch shows no dash, so the two read alike there (the example's look works round it). Look rules
+     set a curve's colour and dash but not its stroke width or opacity.
+  8. wardley-effect-ecosystem and wardley-docs-character, wardley, 390: a link crosses a label ("Effect UI";
+     "Score" and "effect-diagram"), and wardley-docs-character's "Character" label sits across the visibility axis,
+     unreported.
+  9. quadrant-languages-admired-desired, drag-quadrant-guess: quadrantChart has no value drag for a point.
+  10. The gallery's `head` (apps/docs/src/build.ts) takes six lines whatever their length: 17 entries' heads pass
+      300 characters, and capping them there gives the home page back 3,777 B (FRICTION.md).
+- pie-src-by-area and the docs lane's own rows read examples/data's src-lines.json at 7501d5c2; facts.ts rewrites
+  every such file at once (and the snapshots of the examples that read them), so it is not run here: the lead's
+  call.
+- Upstream issues: none found for an upstream project.

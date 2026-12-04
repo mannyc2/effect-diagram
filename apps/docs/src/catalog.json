@@ -1457,7 +1457,8 @@
    "cite": "own: same data as kanban-repo-issues"
   },
   "story": "A WIP limit as a check: the drag that breaks it is offered but never dropped.",
-  "group": "Kanban"
+  "group": "Kanban",
+  "needs": "a column limit the Kanban model checks"
  },
  {
   "id": "radar-types-two-files",
@@ -2023,7 +2024,8 @@
    "cite": "own: docs app edit flow (JSON Patch against the page Schema)"
   },
   "story": "proposeEdit, PatchValidated, DraftSaved, PageShown.",
-  "group": "Event modeling"
+  "group": "Event modeling",
+  "needs": "step 14's page edit flow"
  },
  {
   "id": "cynefin-library-problems",

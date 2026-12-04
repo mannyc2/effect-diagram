@@ -31,7 +31,8 @@ nodes/sequence Rect 316 191 52 80 r4 fill=tint-0gjj9rp
 nodes/sequence#label Text 342 218 middle "sequ-\nence" widths=37.4 31.5 font=14/400 leading=20 "Geist ED" fill=text
 nodes/sequence#value Text 342 255.3 middle "36.8" widths=24.8 font=12/500 "Geist ED" fill=text2
 nodes/ishikawa Rect 259 275 109 36 r4 fill=tint-0gjj9rp
-nodes/ishikawa#label Text 313.5 298 middle "ishikawa" widths=57.4 font=14/400 "Geist ED" fill=text
+nodes/ishikawa#label Text 313.5 289.3 middle "ishikawa" widths=50.5 font=12/500 "Geist ED" fill=text
+nodes/ishikawa#value Text 313.5 305.3 middle "36.2" widths=24.9 font=12/500 "Geist ED" fill=text2
 nodes/The_other_14_modules Rect 22 349 85 61 r4 fill=tint-1j9zzmq
 nodes/The_other_14_modules#label Text 64.5 366.5 middle "The other\n14 modules" widths=62 73 font=14/400 leading=20 "Geist ED" fill=text
 nodes/The_other_14_modules#value Text 64.5 403.8 middle "61.9" widths=21.9 font=12/500 "Geist ED" fill=text2
@@ -42,8 +43,8 @@ nodes/Board Rect 185 349 58 61 r4 fill=tint-1j9zzmq
 nodes/Board#label Text 214 376.5 middle "Board" widths=38.9 font=14/400 "Geist ED" fill=text
 nodes/Board#value Text 214 393.8 middle "43.2" widths=25.2 font=12/500 "Geist ED" fill=text2
 nodes/Drag Rect 247 349 39 61 r4 fill=tint-1j9zzmq
-nodes/Drag#label Text 266.5 366.5 middle "Dra-\ng" widths=28.6 8.3 font=14/400 leading=20 "Geist ED" fill=text
-nodes/Drag#value Text 266.5 403.8 middle "29.9" widths=24.7 font=12/500 "Geist ED" fill=text2
+nodes/Drag#label Text 266.5 375.8 middle "Drag" widths=27.2 font=12/500 "Geist ED" fill=text
+nodes/Drag#value Text 266.5 391.8 middle "29.9" widths=24.7 font=12/500 "Geist ED" fill=text2
 nodes/Layout Rect 290 349 34 61 r4 fill=tint-1j9zzmq
 nodes/Layout#label Text 307 367.8 middle "Lay-\nout" widths=25.5 19 font=12/500 leading=16 "Geist ED" fill=text
 nodes/Layout#value Text 307 399.8 middle "26.6" widths=24.6 font=12/500 "Geist ED" fill=text2

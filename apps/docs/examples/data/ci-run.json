@@ -1,0 +1,100 @@
+{
+  "source": "gh run view 46761167567 --json jobs,headSha,displayTitle,createdAt,event,headBranch,conclusion",
+  "fetched": "2026-12-04",
+  "run": {
+    "id": 46761167567,
+    "title": "effect-diagram 0.1.0-beta.0",
+    "branch": "main",
+    "sha": "9fed63dceca305cbbf7b50baf58404c71a92c691",
+    "event": "push",
+    "conclusion": "success",
+    "created": "2026-12-01T22:34:30Z"
+  },
+  "jobs": [
+    {
+      "name": "ready",
+      "started": "2026-12-01T22:34:34Z",
+      "completed": "2026-12-01T22:39:32Z",
+      "conclusion": "success",
+      "steps": [
+        {
+          "number": 1,
+          "name": "Set up job",
+          "started": "2026-12-01T22:34:34Z",
+          "completed": "2026-12-01T22:34:35Z",
+          "conclusion": "success"
+        },
+        {
+          "number": 2,
+          "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+          "started": "2026-12-01T22:34:35Z",
+          "completed": "2026-12-01T22:34:37Z",
+          "conclusion": "success"
+        },
+        {
+          "number": 3,
+          "name": "Run actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1",
+          "started": "2026-12-01T22:34:37Z",
+          "completed": "2026-12-01T22:34:41Z",
+          "conclusion": "success"
+        },
+        {
+          "number": 4,
+          "name": "Run oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6",
+          "started": "2026-12-01T22:34:41Z",
+          "completed": "2026-12-01T22:34:42Z",
+          "conclusion": "success"
+        },
+        {
+          "number": 5,
+          "name": "Run bun install --frozen-lockfile",
+          "started": "2026-12-01T22:34:42Z",
+          "completed": "2026-12-01T22:34:44Z",
+          "conclusion": "success"
+        },
+        {
+          "number": 6,
+          "name": "Run bun run ready",
+          "started": "2026-12-01T22:34:44Z",
+          "completed": "2026-12-01T22:39:20Z",
+          "conclusion": "success"
+        },
+        {
+          "number": 7,
+          "name": "Run bun run check-packed",
+          "started": "2026-12-01T22:39:20Z",
+          "completed": "2026-12-01T22:39:28Z",
+          "conclusion": "success"
+        },
+        {
+          "number": 12,
+          "name": "Post Run oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6",
+          "started": "2026-12-01T22:39:28Z",
+          "completed": "2026-12-01T22:39:30Z",
+          "conclusion": "success"
+        },
+        {
+          "number": 13,
+          "name": "Post Run actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1",
+          "started": "2026-12-01T22:39:30Z",
+          "completed": "2026-12-01T22:39:30Z",
+          "conclusion": "success"
+        },
+        {
+          "number": 14,
+          "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+          "started": "2026-12-01T22:39:30Z",
+          "completed": "2026-12-01T22:39:30Z",
+          "conclusion": "success"
+        },
+        {
+          "number": 15,
+          "name": "Complete job",
+          "started": "2026-12-01T22:39:30Z",
+          "completed": "2026-12-01T22:39:30Z",
+          "conclusion": "success"
+        }
+      ]
+    }
+  ]
+}

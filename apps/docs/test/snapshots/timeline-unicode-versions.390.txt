@@ -1,0 +1,102 @@
+timeline 390x1644
+border #808790 #6e757e
+canvas #ffffff #111418
+categorical.0 #e69f00 #e69f00
+categorical.1 #56b4e9 #56b4e9
+categorical.2 #009e73 #2bb98f
+categorical.3 #f0e442 #f0e442
+edge #565e69 #989fa8
+surface #ffffff #191d23
+text #1a2028 #eceff2
+text2 #535c66 #b5bbc2
+axis Path 195 88 195 598.3 195 1108.7 195 1619 fill=none stroke=edge strokeWidth=1.5
+axis/head Path 195 1628 196.5 1625 198 1622 199.5 1619 196.5 1619 193.5 1619 190.5 1619 192 1622 193.5 1625 195 1628 z fill=edge
+periods/#0/spine Path 179 104 189.7 104 200.3 104 211 104 fill=none stroke=border strokeWidth=1
+periods/#1/spine Path 179 508 189.7 508 200.3 508 211 508 fill=none stroke=border strokeWidth=1
+periods/#2/spine Path 179 912 189.7 912 200.3 912 211 912 fill=none stroke=border strokeWidth=1
+periods/#3/spine Path 179 1356 189.7 1356 200.3 1356 211 1356 fill=none stroke=border strokeWidth=1
+title Text 16 37.1 start "The Unicode Standard,\nversion by version" widths=218.9 177.7 font=20/600 leading=28 "Geist ED" fill=text
+periods/#0/box Rect 16 88 163 36 r8 fill=surface stroke=categorical.0 strokeWidth=2
+periods/#0 Text 97.5 111 middle "1990s" widths=40.6 font=14/600 "Geist ED" fill=text
+periods/#0/events/0/box Rect 211 88 163 32 r8 fill=canvas stroke=border strokeWidth=1
+periods/#0/events/0 Text 292.5 108.3 middle "1.0.0, 1991" widths=55.9 font=12/500 "Geist ED" fill=text2
+periods/#0/events/1/box Rect 211 128 163 32 r8 fill=canvas stroke=border strokeWidth=1
+periods/#0/events/1 Text 292.5 148.3 middle "1.0.1, 1992" widths=55.4 font=12/500 "Geist ED" fill=text2
+periods/#0/events/2/box Rect 211 168 163 32 r8 fill=canvas stroke=border strokeWidth=1
+periods/#0/events/2 Text 292.5 188.3 middle "1.1.0, 1993" widths=55.3 font=12/500 "Geist ED" fill=text2
+periods/#0/events/3/box Rect 211 208 163 32 r8 fill=canvas stroke=border strokeWidth=1
+periods/#0/events/3 Text 292.5 228.3 middle "1.1.5, 1995" widths=55.1 font=12/500 "Geist ED" fill=text2
+periods/#0/events/4/box Rect 211 248 163 32 r8 fill=canvas stroke=border strokeWidth=1
+periods/#0/events/4 Text 292.5 268.3 middle "2.0.0, 1996" widths=61 font=12/500 "Geist ED" fill=text2
+periods/#0/events/5/box Rect 211 288 163 32 r8 fill=canvas stroke=border strokeWidth=1
+periods/#0/events/5 Text 292.5 308.3 middle "2.1.2, 1998" widths=57.5 font=12/500 "Geist ED" fill=text2
+periods/#0/events/6/box Rect 211 328 163 32 r8 fill=canvas stroke=border strokeWidth=1
+periods/#0/events/6 Text 292.5 348.3 middle "2.1.5, 1998" widths=57.6 font=12/500 "Geist ED" fill=text2
+periods/#0/events/7/box Rect 211 368 163 32 r8 fill=canvas stroke=border strokeWidth=1
+periods/#0/events/7 Text 292.5 388.3 middle "2.1.8, 1998" widths=57.4 font=12/500 "Geist ED" fill=text2
+periods/#0/events/8/box Rect 211 408 163 32 r8 fill=canvas stroke=border strokeWidth=1
+periods/#0/events/8 Text 292.5 428.3 middle "2.1.9, 1999" widths=57 font=12/500 "Geist ED" fill=text2
+periods/#0/events/9/box Rect 211 448 163 32 r8 fill=canvas stroke=border strokeWidth=1
+periods/#0/events/9 Text 292.5 468.3 middle "3.0.0, 1999" widths=60.9 font=12/500 "Geist ED" fill=text2
+periods/#1/box Rect 16 492 163 36 r8 fill=surface stroke=categorical.1 strokeWidth=2
+periods/#1 Text 97.5 515 middle "2000s" widths=45.4 font=14/600 "Geist ED" fill=text
+periods/#1/events/0/box Rect 211 492 163 32 r8 fill=canvas stroke=border strokeWidth=1
+periods/#1/events/0 Text 292.5 512.3 middle "3.0.1, 2000" widths=62.8 font=12/500 "Geist ED" fill=text2
+periods/#1/events/1/box Rect 211 532 163 32 r8 fill=canvas stroke=border strokeWidth=1
+periods/#1/events/1 Text 292.5 552.3 middle "3.1.0, 2001" widths=59.6 font=12/500 "Geist ED" fill=text2
+periods/#1/events/2/box Rect 211 572 163 32 r8 fill=canvas stroke=border strokeWidth=1
+periods/#1/events/2 Text 292.5 592.3 middle "3.1.1, 2001" widths=56.4 font=12/500 "Geist ED" fill=text2
+periods/#1/events/3/box Rect 211 612 163 32 r8 fill=canvas stroke=border strokeWidth=1
+periods/#1/events/3 Text 292.5 632.3 middle "3.2.0, 2002" widths=65 font=12/500 "Geist ED" fill=text2
+periods/#1/events/4/box Rect 211 652 163 32 r8 fill=canvas stroke=border strokeWidth=1
+periods/#1/events/4 Text 292.5 672.3 middle "4.0.0, 2003" widths=65.5 font=12/500 "Geist ED" fill=text2
+periods/#1/events/5/box Rect 211 692 163 32 r8 fill=canvas stroke=border strokeWidth=1
+periods/#1/events/5 Text 292.5 712.3 middle "4.0.1, 2004" widths=62.4 font=12/500 "Geist ED" fill=text2
+periods/#1/events/6/box Rect 211 732 163 32 r8 fill=canvas stroke=border strokeWidth=1
+periods/#1/events/6 Text 292.5 752.3 middle "4.1.0, 2005" widths=62.5 font=12/500 "Geist ED" fill=text2
+periods/#1/events/7/box Rect 211 772 163 32 r8 fill=canvas stroke=border strokeWidth=1
+periods/#1/events/7 Text 292.5 792.3 middle "5.0.0, 2006" widths=65.4 font=12/500 "Geist ED" fill=text2
+periods/#1/events/8/box Rect 211 812 163 32 r8 fill=canvas stroke=border strokeWidth=1
+periods/#1/events/8 Text 292.5 832.3 middle "5.1.0, 2008" widths=62.4 font=12/500 "Geist ED" fill=text2
+periods/#1/events/9/box Rect 211 852 163 32 r8 fill=canvas stroke=border strokeWidth=1
+periods/#1/events/9 Text 292.5 872.3 middle "5.2.0, 2009" widths=64.9 font=12/500 "Geist ED" fill=text2
+periods/#2/box Rect 16 896 163 36 r8 fill=surface stroke=categorical.2 strokeWidth=2
+periods/#2 Text 97.5 919 middle "2010s" widths=41.8 font=14/600 "Geist ED" fill=text
+periods/#2/events/0/box Rect 211 896 163 32 r8 fill=canvas stroke=border strokeWidth=1
+periods/#2/events/0 Text 292.5 916.3 middle "6.0.0, 2010" widths=62.6 font=12/500 "Geist ED" fill=text2
+periods/#2/events/1/box Rect 211 936 163 32 r8 fill=canvas stroke=border strokeWidth=1
+periods/#2/events/1 Text 292.5 956.3 middle "6.1.0, 2012" widths=58.9 font=12/500 "Geist ED" fill=text2
+periods/#2/events/2/box Rect 211 976 163 32 r8 fill=canvas stroke=border strokeWidth=1
+periods/#2/events/2 Text 292.5 996.3 middle "6.2.0, 2012" widths=61.6 font=12/500 "Geist ED" fill=text2
+periods/#2/events/3/box Rect 211 1016 163 32 r8 fill=canvas stroke=border strokeWidth=1
+periods/#2/events/3 Text 292.5 1036.3 middle "6.3.0, 2013" widths=61.4 font=12/500 "Geist ED" fill=text2
+periods/#2/events/4/box Rect 211 1056 163 32 r8 fill=canvas stroke=border strokeWidth=1
+periods/#2/events/4 Text 292.5 1076.3 middle "7.0.0, 2014" widths=61.2 font=12/500 "Geist ED" fill=text2
+periods/#2/events/5/box Rect 211 1096 163 32 r8 fill=canvas stroke=border strokeWidth=1
+periods/#2/events/5 Text 292.5 1116.3 middle "8.0.0, 2015" widths=62.4 font=12/500 "Geist ED" fill=text2
+periods/#2/events/6/box Rect 211 1136 163 32 r8 fill=canvas stroke=border strokeWidth=1
+periods/#2/events/6 Text 292.5 1156.3 middle "9.0.0, 2016" widths=61.8 font=12/500 "Geist ED" fill=text2
+periods/#2/events/7/box Rect 211 1176 163 32 r8 fill=canvas stroke=border strokeWidth=1
+periods/#2/events/7 Text 292.5 1196.3 middle "10.0.0, 2017" widths=66.6 font=12/500 "Geist ED" fill=text2
+periods/#2/events/8/box Rect 211 1216 163 32 r8 fill=canvas stroke=border strokeWidth=1
+periods/#2/events/8 Text 292.5 1236.3 middle "11.0.0, 2018" widths=64.5 font=12/500 "Geist ED" fill=text2
+periods/#2/events/9/box Rect 211 1256 163 32 r8 fill=canvas stroke=border strokeWidth=1
+periods/#2/events/9 Text 292.5 1276.3 middle "12.0.0, 2019" widths=67 font=12/500 "Geist ED" fill=text2
+periods/#2/events/10/box Rect 211 1296 163 32 r8 fill=canvas stroke=border strokeWidth=1
+periods/#2/events/10 Text 292.5 1316.3 middle "12.1.0, 2019" widths=63.8 font=12/500 "Geist ED" fill=text2
+periods/#3/box Rect 16 1340 163 36 r8 fill=surface stroke=categorical.3 strokeWidth=2
+periods/#3 Text 97.5 1363 middle "2020s" widths=44.8 font=14/600 "Geist ED" fill=text
+periods/#3/events/0/box Rect 211 1340 163 32 r8 fill=canvas stroke=border strokeWidth=1
+periods/#3/events/0 Text 292.5 1360.3 middle "13.0.0, 2020" widths=70.4 font=12/500 "Geist ED" fill=text2
+periods/#3/events/1/box Rect 211 1380 163 32 r8 fill=canvas stroke=border strokeWidth=1
+periods/#3/events/1 Text 292.5 1400.3 middle "14.0.0, 2021" widths=67.2 font=12/500 "Geist ED" fill=text2
+periods/#3/events/2/box Rect 211 1420 163 32 r8 fill=canvas stroke=border strokeWidth=1
+periods/#3/events/2 Text 292.5 1440.3 middle "15.0.0, 2022" widths=70.1 font=12/500 "Geist ED" fill=text2
+periods/#3/events/3/box Rect 211 1460 163 32 r8 fill=canvas stroke=border strokeWidth=1
+periods/#3/events/3 Text 292.5 1480.3 middle "15.1.0, 2023" widths=66.8 font=12/500 "Geist ED" fill=text2
+periods/#3/events/4/box Rect 211 1500 163 32 r8 fill=canvas stroke=border strokeWidth=1
+periods/#3/events/4 Text 292.5 1520.3 middle "16.0.0, 2024" widths=69.6 font=12/500 "Geist ED" fill=text2
+periods/#3/events/5/box Rect 211 1540 163 32 r8 fill=canvas stroke=border strokeWidth=1
+periods/#3/events/5 Text 292.5 1560.3 middle "17.0.0, 2025" widths=68.9 font=12/500 "Geist ED" fill=text2
+periods/#3/events/6/box Rect 211 1580 163 32 r8 fill=canvas stroke=border strokeWidth=1
+periods/#3/events/6 Text 292.5 1600.3 middle "18.0.0, 2026" widths=69.6 font=12/500 "Geist ED" fill=text2

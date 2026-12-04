@@ -2972,6 +2972,116 @@
         "measured": 20125,
         "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
       },
+      "/e/eventmodeling-github-pr": {
+        "budget": 8600,
+        "measured": 7785,
+        "from": "step 13, first measured at 4972ff42 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/gantt-effect-v4-releases": {
+        "budget": 9600,
+        "measured": 8688,
+        "from": "step 13, first measured at 4972ff42 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/gantt-node-releases": {
+        "budget": 9600,
+        "measured": 8684,
+        "from": "step 13, first measured at 4972ff42 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/gantt-python-versions": {
+        "budget": 11600,
+        "measured": 10516,
+        "from": "step 13, first measured at 4972ff42 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/gantt-rust-release-train": {
+        "budget": 8200,
+        "measured": 7452,
+        "from": "step 13, first measured at 4972ff42 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/git-trunk-based": {
+        "budget": 8400,
+        "measured": 7564,
+        "from": "step 13, first measured at 4972ff42 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/git-gitflow": {
+        "budget": 8900,
+        "measured": 8010,
+        "from": "step 13, first measured at 4972ff42 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/git-linux-cycle": {
+        "budget": 8800,
+        "measured": 7991,
+        "from": "step 13, first measured at 4972ff42 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/ishikawa-crowdstrike-2024": {
+        "budget": 9400,
+        "measured": 8481,
+        "from": "step 13, first measured at 4972ff42 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/ishikawa-gitlab-2017": {
+        "budget": 9900,
+        "measured": 8916,
+        "from": "step 13, first measured at 4972ff42 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/journey-ci-run": {
+        "budget": 8300,
+        "measured": 7501,
+        "from": "step 13, first measured at 4972ff42 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/kanban-effect-issues": {
+        "budget": 222400,
+        "measured": 202158,
+        "from": "step 13, first measured at 4972ff42 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/mindmap-owasp-top10": {
+        "budget": 8200,
+        "measured": 7376,
+        "from": "step 13, first measured at 4972ff42 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/mindmap-wcag22": {
+        "budget": 27000,
+        "measured": 24535,
+        "from": "step 13, first measured at 4972ff42 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/mindmap-effect-areas": {
+        "budget": 17100,
+        "measured": 15475,
+        "from": "step 13, first measured at 4972ff42 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/timeline-http-versions": {
+        "budget": 8100,
+        "measured": 7361,
+        "from": "step 13, first measured at 4972ff42 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/timeline-unicode-versions": {
+        "budget": 9500,
+        "measured": 8551,
+        "from": "step 13, first measured at 4972ff42 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/treemap-effect-exports": {
+        "budget": 11000,
+        "measured": 9988,
+        "from": "step 13, first measured at 4972ff42 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/treemap-federal-agencies": {
+        "budget": 12400,
+        "measured": 11255,
+        "from": "step 13, first measured at 4972ff42 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/treemap-types-bundle": {
+        "budget": 11500,
+        "measured": 10365,
+        "from": "step 13, first measured at 4972ff42 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/treeview-fhs": {
+        "budget": 10300,
+        "measured": 9280,
+        "from": "step 13, first measured at 4972ff42 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/treeview-effect-package": {
+        "budget": 24700,
+        "measured": 22383,
+        "from": "step 13, first measured at 4972ff42 (bun bench/gates/bytes.ts --docs-rows)"
+      },
       "/e/character-draws-diagram": {
         "budget": 8300,
         "measured": 7510,

@@ -23,8 +23,8 @@ nodes/engines Rect 193 332 83 84 r4 fill=tint-0gjj9rp
 nodes/engines#label Text 234.5 371 middle "engines" widths=51 font=14/400 "Geist ED" fill=text
 nodes/engines#value Text 234.5 388.3 middle "2,230" widths=33.3 font=12/500 "Geist ED" fill=text2
 nodes/testing Rect 280 332 50 84 r4 fill=tint-06j9klz
-nodes/testing#label Text 305 361 middle "testi-\nng" widths=35.4 16.5 font=14/400 leading=20 "Geist ED" fill=text
-nodes/testing#value Text 305 398.3 middle "1,382" widths=30 font=12/500 "Geist ED" fill=text2
+nodes/testing#label Text 305 370.3 middle "testing" widths=40.7 font=12/500 "Geist ED" fill=text
+nodes/testing#value Text 305 386.3 middle "1,382" widths=30 font=12/500 "Geist ED" fill=text2
 nodes/ui Rect 334 332 40 82 r4 fill=tint-1ut3q2f
 nodes/ui#label Text 354 370 middle "ui" widths=11.5 font=14/400 "Geist ED" fill=text
 nodes/ui#value Text 354 387.3 middle "1,108" widths=27.9 font=12/500 "Geist ED" fill=text2
@@ -35,7 +35,8 @@ nodes/Sequence Rect 260 44 108 56 r4 fill=tint-0s3zp20
 nodes/Sequence#label Text 314 69 middle "Sequence" widths=64.7 font=14/400 "Geist ED" fill=text
 nodes/Sequence#value Text 314 86.3 middle "2,390" widths=33 font=12/500 "Geist ED" fill=text2
 nodes/XY_chart Rect 260 104 53 57 r4 fill=tint-0s3zp20
-nodes/XY_chart#label Text 286.5 127.5 middle "XY\nchart" widths=16.5 34.3 font=14/400 leading=20 "Geist ED" fill=text
+nodes/XY_chart#label Text 286.5 120.8 middle "XY\nchart" widths=14.7 30.3 font=12/500 leading=16 "Geist ED" fill=text
+nodes/XY_chart#value Text 286.5 152.8 middle "1,229" widths=29.8 font=12/500 "Geist ED" fill=text2
 nodes/Gantt Rect 317 104 51 57 r4 fill=tint-0s3zp20
 nodes/Gantt#label Text 342.5 129.5 middle "Gantt" widths=36.6 font=14/400 "Geist ED" fill=text
 nodes/Gantt#value Text 342.5 146.8 middle "1,205" widths=30.8 font=12/500 "Geist ED" fill=text2

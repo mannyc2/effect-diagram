@@ -14,6 +14,7 @@ import * as Compose from "../../internal/compose.ts"
 import * as Kit from "../../internal/graph.ts"
 import * as Run from "../../internal/run.ts"
 import * as Scenes from "../../internal/scene.ts"
+import { honorsNone } from "../../internal/unhonored.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
 import type * as Scene from "../../Scene.ts"
@@ -195,7 +196,7 @@ const fish = (model: Ishikawa, context: Diagram.Context, kids: Kids): Scene.Scen
     title: model.title ?? "",
     description: model.description ?? describe(model),
     marks,
-    layout: Compose.honorsNone("ishikawa", context.settings.rules)
+    layout: honorsNone("ishikawa", context.settings.rules)
   }
 }
 

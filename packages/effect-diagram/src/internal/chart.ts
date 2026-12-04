@@ -98,6 +98,9 @@ const DASHES: ReadonlyArray<ReadonlyArray<number> | undefined> = [undefined, [6,
 /** Contrast per look, by colour pair: a look is a value, and its colours' ratios never change. */
 type Worst = { readonly ratio: number; readonly scheme: string }
 const RATIOS = /*#__PURE__*/ new WeakMap<Look.Look, Map<string, Map<string, Worst>>>()
+/** A label's colour per look, by fill, as `onFill` gives it. */
+type Ink = readonly [token: string, swatch?: Scene.Swatch]
+const INKS = /*#__PURE__*/ new WeakMap<Look.Look, Map<string, Ink>>()
 
 export interface Paints {
   /** The scheme where two colours (tokens or CSS) are closest in contrast: the lowest ratio, Infinity when unknown. */
@@ -121,6 +124,8 @@ export interface Paints {
 export const paints = (look: Look.Look): Paints => {
   const cache = RATIOS.get(look) ?? new Map<string, Map<string, Worst>>()
   RATIOS.set(look, cache)
+  const inks = INKS.get(look) ?? new Map<string, Ink>()
+  INKS.set(look, inks)
   const schemes = Looks.schemesOf(look)
   const css = (c: string, p: Look.Palette) => Looks.colorOf(p, c) ?? Looks.colorOf(look.light, c) ?? c
   const worst = (a: string, b: string) => {
@@ -160,12 +165,16 @@ export const paints = (look: Look.Look): Paints => {
     outline: (fill) =>
       ratio(fill, "canvas") < 3 ? { fill, stroke: "edge", strokeWidth: look.metrics.stroke.border } : { fill },
     onFill: (fill) => {
+      const known = inks.get(fill)
+      if (known !== undefined) return known
       const token = ["textOnAccent", "text"].find((c) => ratio(c, fill) >= 4.5)
       const reads = (p: Look.Palette) => (c: string) => (Color.ratio(css(c, p), css(fill, p)) ?? 0) >= 4.5
       const [light = "#000000", dark = light] = schemes.map(([, p]) =>
         css(["text", "textOnAccent", "#000000", "#ffffff"].find(reads(p)) ?? "#000000", p)
       )
-      return token !== undefined ? [token] : [`ink-${(light + dark).replace(/\W/g, "")}`, { light, dark }]
+      const ink: Ink = token !== undefined ? [token] : [`ink-${(light + dark).replace(/\W/g, "")}`, { light, dark }]
+      inks.set(fill, ink)
+      return ink
     }
   }
 }

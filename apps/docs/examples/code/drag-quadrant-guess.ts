@@ -23,11 +23,14 @@ export const guess = (survey: Quadrant): Drag.Override<Quadrant> => (generated, 
   const shown = model.points.some((p) => p.label === yours)
   if (part.collection !== "points" || part.id !== language || truth === undefined || shown) return generated.stay
   return generated.all.pipe(
-    // The drop: the guess where it landed, and the language where the survey puts it.
+    // The drop: the guess where it landed, and the language where the survey puts it. The page's map sees the
+    // quadrant's numbers as solved (its own map, inside this one, rounds them after), so the guess is rounded here.
     Drag.onDrop((choice) => {
       const of = (field: "x" | "y") => {
         const op = choice.patch.find((o) => o.path === path(field))
-        return op !== undefined && "value" in op && typeof op.value === "number" ? op.value : 0.5
+        return op !== undefined && "value" in op && typeof op.value === "number"
+          ? Math.round(op.value * 1000) / 1000
+          : 0.5
       }
       return {
         key: "survey",

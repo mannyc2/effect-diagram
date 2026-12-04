@@ -344,6 +344,10 @@ const checks: Readonly<Record<string, () => void | Promise<void>>> = {
     expect(Math.hypot(held.x + held.width / 2 - played.to.x, held.y + held.height / 2 - played.to.y)).toBeLessThan(1)
     const mine = played.state.model.points.find((p) => p.label === quadrantGuess.yours)
     expect([mine !== undefined && mine.x > 0.5 && mine.y > 0.5, played.state.version]).toEqual([true, 1])
+    // The guess is kept in thousandths, as the quadrant's own drop is, not as the drag solved it.
+    expect([mine?.x, mine?.y].every((v) => v !== undefined && Math.abs(v * 1000 - Math.round(v * 1000)) < 1e-9)).toBe(
+      true
+    )
     expect(played.told).toEqual([{
       _tag: "Edited",
       version: 1,

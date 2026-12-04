@@ -21,7 +21,7 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import { keysOf, pointer } from "../../internal/keys.ts"
+import { counted, keysOf, pointer } from "../../internal/keys.ts"
 import * as K from "../../internal/order.ts"
 import * as Run from "../../internal/run.ts"
 import type * as Layout from "../../Layout.ts"
@@ -176,7 +176,8 @@ export const describe = (model: Journey): string => {
   const [n, k, scores] = [model.tasks.length, model.sections?.length ?? 0, model.tasks.map((t) => t.score)]
   const actors = [...new Set(model.tasks.flatMap((t) => t.actors ?? []))].slice(0, 6).join(", ")
   const range = n === 0 ? "" : `, scored ${Math.min(...scores)} to ${Math.max(...scores)} of 5`
-  return `${head} of ${n} tasks${k > 0 ? ` in ${k} sections` : ""}${range}${actors === "" ? "" : ` (${actors})`}.`
+  const within = k > 0 ? ` in ${counted(k, "section", "sections")}` : ""
+  return `${head} of ${counted(n, "task", "tasks")}${within}${range}${actors === "" ? "" : ` (${actors})`}.`
 }
 
 /** Across, then down; neither has anything to tighten. */

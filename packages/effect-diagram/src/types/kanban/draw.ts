@@ -19,7 +19,7 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import { keysOf, pointer } from "../../internal/keys.ts"
+import { counted, keysOf, pointer } from "../../internal/keys.ts"
 import * as K from "../../internal/order.ts"
 import * as Run from "../../internal/run.ts"
 import type * as Layout from "../../Layout.ts"
@@ -135,9 +135,9 @@ export const drawing: Diagram.Drawing<Kanban> = (model, context) => {
 export const describe = (model: Kanban): string => {
   const head = model.title === undefined ? "A kanban board" : `${model.title}: a kanban board`
   const each = model.columns.slice(0, 8).map((c) => `${c.name} ${model.cards.filter((d) => d.column === c.id).length}`)
-  return `${head} of ${model.cards.length} cards in ${model.columns.length} columns${
-    each.length > 0 ? ` (${each.join(", ")})` : ""
-  }.`
+  return `${head} of ${counted(model.cards.length, "card", "cards")} in ${
+    counted(model.columns.length, "column", "columns")
+  }${each.length > 0 ? ` (${each.join(", ")})` : ""}.`
 }
 
 /**

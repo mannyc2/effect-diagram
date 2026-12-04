@@ -10,7 +10,7 @@ export default Example.make({
   level: 1,
   source: { ...misspelt.source, cite: `${misspelt.source.cite} (the flow of check-misspelt-node)` },
   story:
-    "check-misspelt-node's flow, written as JSON because the CLI reads no YAML. check exits 1 with the dangling-ref and its fix; edit --ops fix.json --write applies that patch to the file, and check passes with the edge on laws. check --fix would write the salvaged flow, the edge dropped.",
+    "check-misspelt-node's flow, written as JSON because the CLI reads no YAML. check exits 1 with the dangling-ref and its fix; edit --ops fix.json --write applies that patch to the file, and check passes with the edge on laws. check --fix makes the same fix in one step.",
   format: misspelt.format,
   text: misspelt.text,
   ...(misspelt.data === undefined ? {} : { data: misspelt.data }),

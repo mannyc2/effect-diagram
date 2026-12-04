@@ -14,7 +14,7 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import * as Kit from "../../internal/graph.ts"
-import { keysOf } from "../../internal/keys.ts"
+import { counted, keysOf } from "../../internal/keys.ts"
 import type * as Problem from "../../Problem.ts"
 import type { AgentFlow } from "./model.ts"
 
@@ -29,8 +29,10 @@ const LINES = { sequence: ["solid", "arrow"], reference: ["dotted", "none"], fai
 export const describe = (model: AgentFlow): string => {
   const flows = (model.flows ?? []).map((f) => f.label ?? f.id)
   const head = model.title === undefined ? "An agent flow" : `${model.title}: an agent flow`
-  const counts = `${model.steps.length} steps and ${model.lines.length} lines`
-  return `${head} of ${counts}${flows.length === 0 ? "" : ` in ${flows.length} flows: ${flows.join(", ")}`}.`
+  const counts = `${counted(model.steps.length, "step", "steps")} and ${counted(model.lines.length, "line", "lines")}`
+  return `${head} of ${counts}${
+    flows.length === 0 ? "" : ` in ${counted(flows.length, "flow", "flows")}: ${flows.join(", ")}`
+  }.`
 }
 
 export const drawing: Diagram.Drawing<AgentFlow> = (model, context) => {

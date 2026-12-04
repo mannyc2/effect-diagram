@@ -20,5 +20,5 @@ export const drawn = Diagram.drawUnknown(Flowchart)(input, { width: 390 }).pipe(
   Effect.provideService(Text.TextMetrics, Text.metricsBuiltin)
 )
 
-// Can I have the repaired model, without a drawing? For `check --fix`, editors and agents.
+// Can I have the repaired model, without a drawing? For editors and agents.
 export const repaired = Diagram.salvage(Flowchart)(input) // { model, applied, problems }

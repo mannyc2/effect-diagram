@@ -19,7 +19,7 @@ import type * as Fit from "../../Fit.ts"
 import * as Cells from "../../internal/cells.ts"
 import * as Compose from "../../internal/compose.ts"
 import * as Kit from "../../internal/graph.ts"
-import { keysOf } from "../../internal/keys.ts"
+import { counted, keysOf } from "../../internal/keys.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
 import type * as Patch from "../../Patch.ts"
@@ -58,7 +58,8 @@ export const describe = (model: BlockDiagram): string => {
   const shown = model.blocks.filter((b) => b.kind !== "space")
   const head = model.title === undefined ? "A block diagram" : `${model.title}: a block diagram`
   const first = shown.slice(0, 4).map((b) => b.label ?? b.id).join("; ")
-  return `${head} of ${shown.length} blocks and ${model.edges.length} edges${first === "" ? "" : `: ${first}`}.`
+  const counts = `${counted(shown.length, "block", "blocks")} and ${counted(model.edges.length, "edge", "edges")}`
+  return `${head} of ${counts}${first === "" ? "" : `: ${first}`}.`
 }
 
 export const drawing: Diagram.Drawing<BlockDiagram> = (model, context) => {

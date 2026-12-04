@@ -10,6 +10,7 @@ import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import * as Compose from "../../internal/compose.ts"
 import * as Kit from "../../internal/graph.ts"
+import { counted } from "../../internal/keys.ts"
 import * as Run from "../../internal/run.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
@@ -38,9 +39,9 @@ const kidsOf = (model: TreeView): Map<string | undefined, Array<Entry>> => {
 
 /** Alt text: the counts, then the tree as an indented list. */
 export const describe = (model: TreeView): string => {
-  const kids = kidsOf(model)
-  const dirs = model.entries.filter((e) => e.kind === "directory").length
-  const out = [`${model.title ?? "A tree view"}: ${model.entries.length - dirs} files and ${dirs} directories.`]
+  const [kids, dirs] = [kidsOf(model), model.entries.filter((e) => e.kind === "directory").length]
+  const files = counted(model.entries.length - dirs, "file", "files")
+  const out = [`${model.title ?? "A tree view"}: ${files} and ${counted(dirs, "directory", "directories")}.`]
   const visit = (e: Entry, depth: number): void => {
     const note = e.note === undefined ? "" : `: ${e.note}`
     out.push(`${"  ".repeat(depth)}- ${e.name ?? e.id}${e.kind === "directory" ? "/" : ""}${note}`)

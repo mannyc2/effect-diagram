@@ -120,7 +120,7 @@ flows/evaluation#back Rect 24.1 2604 137.1 20 fill=subtle
 flows/evaluation#label Text 26.1 2619 start "Evaluator-optimizer" widths=133.1 font=14/500 "Geist ED" fill=text2
 steps/chainIn#label Text 96.5 83 middle "In" widths=11.9 font=14/400 "Geist ED" fill=text
 steps/chain1#label Text 96.5 171 middle "LLM Call 1" widths=65.9 font=14/400 "Geist ED" fill=text
-steps/gate#label Text 96.5 283 middle "Gate" widths=30.9 font=14/400 "Geist ED" fill=#1a2028
+steps/gate#label Text 96.5 283 middle "Gate" widths=30.9 font=14/400 "Geist ED" fill=text
 steps/chain2#label Text 96.5 395 middle "LLM Call 2" widths=69.2 font=14/400 "Geist ED" fill=text
 steps/chain3#label Text 96.5 507 middle "LLM Call 3" widths=69.1 font=14/400 "Geist ED" fill=text
 steps/chainOut#label Text 96.5 595 middle "Out" widths=23.9 font=14/400 "Geist ED" fill=text
@@ -135,7 +135,7 @@ steps/parIn#label Text 109 1411 middle "In" widths=11.9 font=14/400 "Geist ED" f
 steps/par1#label Text 109 1499 middle "LLM Call 1" widths=65.9 font=14/400 "Geist ED" fill=text
 steps/par2#label Text 109 1587 middle "LLM Call 2" widths=69.2 font=14/400 "Geist ED" fill=text
 steps/par3#label Text 109 1675 middle "LLM Call 3" widths=69.1 font=14/400 "Geist ED" fill=text
-steps/aggregator#label Text 109 1763 middle "Aggregator" widths=74 font=14/400 "Geist ED" fill=#1a2028
+steps/aggregator#label Text 109 1763 middle "Aggregator" widths=74 font=14/400 "Geist ED" fill=text
 steps/parOut#label Text 109 1851 middle "Out" widths=23.9 font=14/400 "Geist ED" fill=text
 steps/orchIn#label Text 109 1995 middle "In" widths=11.9 font=14/400 "Geist ED" fill=text
 steps/orchestrator#label Text 109 2083 middle "Orchestrator" widths=83.9 font=14/400 "Geist ED" fill=text

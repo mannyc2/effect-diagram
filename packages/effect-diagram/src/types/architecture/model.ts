@@ -64,7 +64,7 @@ export const Edge = /*#__PURE__*/ (() =>
 const PLACED = ["services", "junctions", "groups"]
 /**
  * An `Align` rule (Mermaid's `align`) names the parts it lines up, by id or key: a name that is no service, junction
- * or group is a dangling reference, retargeted to the nearest id or, with none, dropped with its rule.
+ * or group is a dangling reference, retargeted to the nearest id within reach or, with none, dropped with its rule.
  */
 const aligned = /*#__PURE__*/ Schema.makeFilter((input: unknown) => {
   const ids = PLACED.flatMap((c) =>
@@ -79,7 +79,7 @@ const aligned = /*#__PURE__*/ Schema.makeFilter((input: unknown) => {
     const targets = r["targets"]
     targets.forEach((v, j) => {
       if (names.has(v)) return
-      const near = Keys.nearest(v, ids.map(([, id]) => id ?? "").filter((id) => !targets.includes(id)))
+      const near = Keys.inReach(v, Keys.nearest(v, ids.map(([, id]) => id ?? "").filter((id) => !targets.includes(id))))
       const at = Keys.pointer(["layout", "rules", i, "targets", j])
       const fix = near !== undefined
         ? { op: "replace", path: at, value: near, description: `retargets ${v} to ${near}, the nearest id` }

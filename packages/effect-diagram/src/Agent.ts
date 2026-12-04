@@ -83,7 +83,6 @@ export type Reply = typeof Reply.Type
 const problems = /*#__PURE__*/ Schema.Array(Problem.Problem)
 const ref = /*#__PURE__*/ about(Schema.String, "Send {ref} instead of the whole diagram next time")
 const png = /*#__PURE__*/ opt(Schema.Uint8Array)
-const Codes = /*#__PURE__*/ Schema.Literals(/*#__PURE__*/ Problem.codes.map((c) => c.code))
 
 export const GuideParams = /*#__PURE__*/ Schema.Struct({
   type: /*#__PURE__*/ about(/*#__PURE__*/ opt(Schema.String), "A type's name: its JSON Schema, example and codes"),
@@ -103,7 +102,7 @@ export const GuideResult = /*#__PURE__*/ Schema.Struct({
   })),
   example: /*#__PURE__*/ opt(Schema.String),
   codes: /*#__PURE__*/ opt(/*#__PURE__*/ Schema.Array(/*#__PURE__*/ Schema.Struct({
-    code: Codes,
+    code: Problem.CodeSchema,
     severity: Problem.Severity,
     summary: Schema.String,
     fix: /*#__PURE__*/ opt(Schema.String)
@@ -307,7 +306,8 @@ const read = (input: Input): Effect.Effect<Read | ReadonlyArray<Problem.Problem>
       const diagram = named(given.type)
       return diagram === undefined ? [unknown(given.type)] : { diagram, model: given.model, problems: [] }
     }
-    const lines = named(HEADER.exec(input.trimStart().split(/\r?\n/, 1)[0] ?? "")?.[1] ?? "")
+    const word = HEADER.exec(input.trimStart().split(/\r?\n/, 1)[0] ?? "")?.[1] ?? ""
+    const lines = named(word)
     const asLines = lines === undefined ? undefined : Lines.read(lines.catalog, lines.name)(input)
     if (lines !== undefined && asLines !== undefined && Result.isSuccess(asLines)) {
       return { diagram: lines, model: asLines.success, problems: [] }
@@ -321,9 +321,10 @@ const read = (input: Input): Effect.Effect<Read | ReadonlyArray<Problem.Problem>
         ? [unknown(mermaid.success.type)]
         : { diagram, model: encoded(diagram, mermaid.success.model), problems: mermaid.success.problems }
     }
-    return asLines !== undefined && Result.isFailure(asLines)
-      ? [said("syntax", `the line form does not read: ${asLines.failure.message}`)]
-      : problemsOf(mermaid.failure)
+    if (asLines === undefined || Result.isSuccess(asLines)) return problemsOf(mermaid.failure)
+    // Both refused: a Mermaid reader that takes the first word says what the author needs, the line form after it.
+    const line = said("syntax", `the line form does not read: ${asLines.failure.message}`)
+    return codecs.some((c) => c.keyword === word) ? [...problemsOf(mermaid.failure), line] : [line]
   })
 
 const isRead = (r: Read | ReadonlyArray<Problem.Problem>): r is Read => !Array.isArray(r)
@@ -416,7 +417,7 @@ export const guide = (params: GuideParams): Effect.Effect<GuideResult> =>
           advice: instructions,
           schema: Diagram.toJsonSchema(d),
           example: linesOf(d, d.guide.example),
-          codes: Problem.codes
+          codes: [...Problem.codes, ...d.codes]
         }
     }
     if (params.need === undefined) return { types, advice: instructions }

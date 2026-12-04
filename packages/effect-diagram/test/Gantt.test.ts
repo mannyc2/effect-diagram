@@ -213,13 +213,14 @@ describe("Gantt checks", () => {
       tasks: [
         { id: "build", name: "Build", start: "2024-01-01", duration: "1d" },
         { id: "test", name: "Test", after: ["buidl"], duration: "1d" },
-        { id: "tset", name: "T2", after: ["tsetx"], duration: "1d" }
+        // testss is one edit from tests, itself, and two from test, within its reach of two.
+        { id: "tests", name: "T2", after: ["testss"], duration: "1d" }
       ]
     })
     expect(problems.filter((p) => p.code === "dangling-ref").map((p) => [p.at, p.fix?.[0]]))
       .toEqual([
         ["/tasks/test/after/0", expect.objectContaining({ op: "replace", value: "build" })],
-        ["/tasks/tset/after/0", expect.objectContaining({ op: "replace", value: "test" })]
+        ["/tasks/tests/after/0", expect.objectContaining({ op: "replace", value: "test" })]
       ])
   })
 

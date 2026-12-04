@@ -56,7 +56,7 @@ export interface TypeCodeInfo extends Omit<CodeInfo, "code"> {
 // dprint-ignore: a table, one row per code
 const table: ReadonlyArray<readonly [code: Code, severity: Severity, summary: string, fix?: string]> = [
   ["duplicate-id", "error", "Two parts of one collection share an id.", "renames the later one"],
-  ["dangling-ref", "error", "A reference names no part.", "retargets it to the nearest id, unsets it, or removes the part that must name it"],
+  ["dangling-ref", "error", "A reference names no part.", "retargets it to the nearest id within a third of its length in edits (at least one), else unsets it or removes the part that must name it"],
   ["wrong-value", "error", "A field holds a value its Schema refuses.", "replaces a misspelt choice with the nearest one"],
   ["missing-field", "error", "A required field is absent."],
   ["unknown-field", "warning", "A field the Schema does not know.", "moves it to the field it was likely meant for"],

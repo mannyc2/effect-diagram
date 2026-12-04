@@ -23,7 +23,7 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import { keysOf, pointer } from "../../internal/keys.ts"
+import { counted, keysOf, pointer } from "../../internal/keys.ts"
 import * as K from "../../internal/order.ts"
 import * as Run from "../../internal/run.ts"
 import type * as Layout from "../../Layout.ts"
@@ -297,7 +297,7 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, context) => {
 export const describe = (model: EventModeling): string => {
   const head = model.title === undefined ? "An event model" : `${model.title}: an event model`
   const lanes = resolve(model).lanes.map((l) => l.name)
-  return `${head} of ${model.frames.length} frames in ${lanes.length} lanes${
+  return `${head} of ${counted(model.frames.length, "frame", "frames")} in ${counted(lanes.length, "lane", "lanes")}${
     lanes.length > 0 ? ` (${lanes.slice(0, 8).join(", ")})` : ""
   }.`
 }

@@ -43,5 +43,5 @@ relationships/routing->trips#back Rect 16 287.8 13.4 24 r3 fill=canvas
 relationships/routing->trips#label Text 22.7 304.7 middle "1" widths=5.4 font=14/400 "Geist ED" fill=text
 relationships/routing->alerts#back Rect 174.2 300.3 16.7 24 r3 fill=canvas
 relationships/routing->alerts#label Text 182.6 317.2 middle "2" widths=8.7 font=14/400 "Geist ED" fill=text
-relationships/routing->trips#note Text 16 576 start "1  «include»" widths=75.8 font=14/400 "Geist ED" fill=text
-relationships/routing->alerts#note Text 16 604 start "2  «include»" widths=79.1 font=14/400 "Geist ED" fill=text
+relationships/routing->trips#note Text 16 576 start "1  «include»" widths=74.5 font=14/400 "Geist ED" fill=text
+relationships/routing->alerts#note Text 16 604 start "2  «include»" widths=77.8 font=14/400 "Geist ED" fill=text

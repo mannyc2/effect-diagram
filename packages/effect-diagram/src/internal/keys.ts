@@ -143,6 +143,14 @@ export const elementsOf = (doc: unknown, key: string): ReadonlyArray<unknown> =>
   return Array.isArray(elements) ? elements : []
 }
 
+/**
+ * A count and the word for what it counts, the one for 1 and the other for any other number, both given as ICU plural
+ * messages give them, so no plural is made from its singular: `counted(1, "section", "sections")` is "1 section",
+ * `counted(0, "category", "categories")` "0 categories". Each type's `describe` counts with it, as the catalog's
+ * words do.
+ */
+export const counted = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`
+
 /** The index of part `id` in collection `key`, -1 when there is none. */
 export const indexOf = (colls: ReadonlyArray<Coll>, doc: unknown, key: string, id: string): number => {
   const coll = colls.find((c) => c.key === key)
@@ -228,19 +236,30 @@ export const selectIn = (model: unknown, colls: ReadonlyArray<Coll>, selector: S
   return out
 }
 
-/** Levenshtein distance, for "the nearest id" in fixes. */
+/**
+ * Edit distance, for "the nearest id" in fixes: insertions, deletions, substitutions and swaps of two neighbours, one
+ * edit each (the optimal string alignment distance, as rustc's suggestions count), so `lasw` is one edit from `laws`.
+ */
 export const distance = (a: string, b: string): number => {
-  let row = Array.from({ length: b.length + 1 }, (_, i) => i)
+  let [last, row] = [new Array<number>(), Array.from({ length: b.length + 1 }, (_, i) => i)]
   for (let i = 1; i <= a.length; i++) {
     const next = [i]
     for (let j = 1; j <= b.length; j++) {
       const sub = (row[j - 1] ?? 0) + (a[i - 1] === b[j - 1] ? 0 : 1)
-      next.push(Math.min((row[j] ?? 0) + 1, (next[j - 1] ?? 0) + 1, sub))
+      const swap = a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1] ? (last[j - 2] ?? 0) + 1 : sub
+      next.push(Math.min((row[j] ?? 0) + 1, (next[j - 1] ?? 0) + 1, sub, swap))
     }
-    row = next
+    ;[last, row] = [row, next]
   }
   return row[b.length] ?? 0
 }
+
+/**
+ * `near` when it is within `most` edits of `name`, by default a third of the name's length and at least one (the
+ * reach of rustc's suggestions), else undefined: a far name is a guess, not a fix.
+ */
+export const inReach = (name: string, near: string | undefined, most = Math.max(1, Math.floor(name.length / 3))) =>
+  near !== undefined && distance(name, near) <= most ? near : undefined
 
 /** The nearest candidate by edit distance, ties to the first; `avoid` loses ties; undefined when there are none. */
 export const nearest = (to: string, candidates: Iterable<string>, avoid?: string): string | undefined => {

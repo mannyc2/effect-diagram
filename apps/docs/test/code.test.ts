@@ -11,11 +11,13 @@ import { describe, expect, it } from "vitest"
 import { RouteNetwork } from "../examples/code/custom-route-strip.ts"
 import * as kanbanDrag from "../examples/code/drag-kanban-cards.ts"
 import * as roundtrip from "../examples/code/format-mermaid-roundtrip.ts"
+import * as uswds from "../examples/code/look-uswds-tokens.ts"
+import * as agentFix from "../examples/code/mcp-agent-fix.ts"
 import * as morph from "../examples/code/morph-bars-pie-donut.ts"
 import * as pngCli from "../examples/code/png-cli-draw.ts"
 import { alsoAs, at, prepareExample } from "../src/draw.ts"
 import type { Example } from "../src/Example.ts"
-import { examples, read } from "../src/files.ts"
+import { data, examples, read } from "../src/files.ts"
 
 const all = await examples()
 const byId = (id: string): Example => {
@@ -34,7 +36,24 @@ const inFolder = <A>(f: (dir: string) => A): A => {
   }
 }
 
+/** A recorded session's turns, as examples/data holds them. */
+const recorded = (file: string): unknown => JSON.parse(data(file).text).turns
+
 const checks: Readonly<Record<string, () => void | Promise<void>>> = {
+  "look-uswds-tokens": () => {
+    // Every pair the look promises passes, and six types draw in it with no problem but the narrow form's notes.
+    expect(uswds.audit).toEqual([])
+    expect(uswds.six.map((d) => d.type)).toEqual(["flowchart", "xychart", "gantt", "sequence", "pie", "er"])
+    for (const d of uswds.six) expect(d.problems.filter((p) => p.severity !== "info"), d.id).toEqual([])
+    // The sheet draws in it: the example's scene paints with the USWDS tokens, light and dark.
+    const scene = at(prepareExample(byId("look-uswds-tokens")), 1440).scene
+    expect(scene.palette["text"]).toEqual({ light: "#1b1b1b", dark: "#f0f0f0" })
+    expect(scene.palette["border"]).toEqual({ light: "#71767a", dark: "#a9aeb1" })
+  },
+  "mcp-agent-fix": async () => {
+    // The session replayed answers what was recorded, turn by turn: drift fails here.
+    expect(await Effect.runPromise(agentFix.session)).toEqual(recorded("mcp-agent-fix.session.json"))
+  },
   "morph-bars-pie-donut": () => {
     // Every bar pairs with its own slice, by the folder they share as their key, and the morph runs between them.
     for (const pair of morph.pairs(morph.scenes.bars, morph.scenes.pie)) {

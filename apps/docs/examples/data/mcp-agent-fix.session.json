@@ -1,0 +1,68 @@
+{
+  "at": "7659ff34",
+  "command": "the session in apps/docs/examples/code/mcp-agent-fix.ts, run once",
+  "turns": [
+    {
+      "agent": "check the board's diagram",
+      "answer": {
+        "ok": false,
+        "summary": "flowchart, 13 nodes, 11 edges, 0 groups: 1 errors, 0 warnings (first: dangling-ref at /edges/tests->lasw/to: to names lasw, which is no part of nodes or groups)",
+        "problems": [
+          {
+            "code": "dangling-ref",
+            "severity": "error",
+            "at": "/edges/tests->lasw/to",
+            "message": "to names lasw, which is no part of nodes or groups",
+            "expected": [
+              "types",
+              "lint",
+              "tests",
+              "laws",
+              "gone",
+              "lines",
+              "bytes",
+              "pure",
+              "api",
+              "packed",
+              "passed",
+              "merge",
+              "fix"
+            ],
+            "fix": [
+              {
+                "op": "replace",
+                "path": "/edges/tests->lasw/to",
+                "value": "laws",
+                "description": "retargets lasw to laws, the nearest id"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "agent": "propose the problem's fix",
+      "answer": {
+        "ok": true,
+        "version": 1,
+        "problems": []
+      }
+    },
+    {
+      "agent": "check again",
+      "answer": {
+        "ok": true,
+        "summary": "flowchart, 13 nodes, 12 edges, 0 groups: no problems",
+        "problems": []
+      }
+    },
+    {
+      "agent": "look at it at 390 px",
+      "answer": {
+        "words": "bun run ready: a flowchart of 13 steps and 12 lines, starting: types: tsc, then effect-tsgo --strict, on every project; lint: oxlint and dprint check; tests: vitest: the package's tests and the bench's; laws: vitest: the laws every type passes.",
+        "problems": [],
+        "png": true
+      }
+    }
+  ]
+}

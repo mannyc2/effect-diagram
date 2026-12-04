@@ -267,7 +267,8 @@ describe.each(pages.map((p) => [p.facts.key, p] as const))("the character on %s"
         expect(run.ended, "it ends").toBe(true)
         expect(run.frames).toBeGreaterThan(10)
         expect(run.painted, "the overlay drew the character").toBeGreaterThan(0)
-        expect(run.writes, "attributes other than a class on the page").toEqual([])
+        expect(run.writes.length, `attributes other than a class on the page: ${run.writes.slice(0, 3).join("; ")}`)
+          .toBe(0)
         for (const c of run.classes) {
           expect(c.touches, `${c.el} changed with no touch`).toBeGreaterThan(0)
           expect(c.changes, `${c.el}: one class change per touch`).toBeLessThanOrEqual(c.touches)

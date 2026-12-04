@@ -2769,6 +2769,44 @@
         "budget": 509100,
         "measured": 462745,
         "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/character-draws-diagram": {
+        "budget": 8300,
+        "measured": 7510,
+        "from": "step 14 (the character's examples), first measured at ac4c3f3e (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/character-morph-split-merge": {
+        "budget": 7800,
+        "measured": 7090,
+        "from": "step 14 (the character's examples), first measured at ac4c3f3e (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/character-points-at-part": {
+        "budget": 8100,
+        "measured": 7342,
+        "from": "step 14 (the character's examples), first measured at ac4c3f3e (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/character-tour": {
+        "budget": 7300,
+        "measured": 6610,
+        "from": "step 14 (the character's examples), first measured at ac4c3f3e (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/character-reduced-motion": {
+        "budget": 7400,
+        "measured": 6650,
+        "from": "step 14 (the character's examples), first measured at ac4c3f3e (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/character-on-the-page": {
+        "budget": 6600,
+        "measured": 5936,
+        "from": "step 14 (the character's examples), first measured at ac4c3f3e (bun bench/gates/bytes.ts --docs-rows)"
+      }
+    },
+    "chunksNote": "Step 14: each script chunk a page loads after it is idle (the character), weighed as a page's scripts are: the chunk's entry and the closure of its static imports, each gzipped at level 6 and summed, the Effect UI runtime it shares with the islands included. The cast file it fetches (/c/<page>.json) is not counted. A row starts at its first measurement plus 10%, rounded up to the next 100 B (--docs-rows writes it).",
+    "chunks": {
+      "character": {
+        "budget": 162700,
+        "measured": 147821,
+        "from": "step 14, first measured at ac4c3f3e (bun bench/gates/bytes.ts --docs-rows)"
       }
     }
   }

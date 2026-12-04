@@ -10,7 +10,6 @@
  * end and page changes, by a command that waits out the frame first: never in a frame. A struck page element gets one
  * class at its touch frame; nothing else on the page is written in a frame.
  */
-import * as Scene from "effect-diagram/Scene"
 import * as Effect from "effect/Effect"
 import * as Queue from "effect/Queue"
 import * as Result from "effect/Result"

@@ -4,6 +4,7 @@
  * the marks the overlay draws, against the page's targets); stills at fixed times are byte-identical across two
  * runs; and full and reduced playback end in the same page state with the character in the same place.
  */
+import { createHash } from "node:crypto"
 import { beforeAll, describe, expect, it } from "vitest"
 import * as Character from "../src/character/pages.ts"
 import * as Performer from "../src/character/Performer.ts"
@@ -106,7 +107,8 @@ describe.each(pages.map((p) => [p.facts.key, p] as const))("the tours of %s", (_
   })
 
   it("draw byte-identical stills at fixed times on two runs", () => {
-    for (const tour of castFor(p).tours) expect(stills(p, tour)).toBe(stills(p, tour))
+    const hash = (text: string) => createHash("sha256").update(text).digest("hex").slice(0, 16)
+    for (const tour of castFor(p).tours) expect(hash(stills(p, tour)), tour.id).toBe(hash(stills(p, tour)))
   })
 
   it("end in the same page state and place in full and reduced motion", () => {

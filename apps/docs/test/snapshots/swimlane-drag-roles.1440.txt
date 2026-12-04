@@ -1,4 +1,4 @@
-swimlane 1300x256
+swimlane 1300x258
 border #808790 #6e757e
 canvas #ffffff #111418
 edge #565e69 #989fa8
@@ -8,22 +8,22 @@ surface #ffffff #191d23
 text #1a2028 #eceff2
 text2 #535c66 #b5bbc2
 groups/board Rect 16 16 1268 132 r12 fill=subtle
-groups/page Rect 16 156 1268 68 r12 fill=subtle
-edges/hold->show Path 272.8 101 284.8 101 284.8 101 296.8 101 335.6 101 374.4 101 413.2 101 425.2 101 419.5 101 431.5 101 fill=none stroke=edge strokeWidth=1.5
-edges/hold->show#head0 Path 430 97.4 432.4 98.6 434.8 99.8 437.2 101 434.8 102.2 432.4 103.4 430 104.6 430 102.2 430 99.8 430 97.4 z fill=edge
-edges/show->check Path 569.2 93 581.2 93 581.2 76 593.2 76 614.5 76 635.8 76 657.1 76 669.1 76 663.4 76 675.4 76 fill=none stroke=edge strokeWidth=1.5
-edges/show->check#head0 Path 673.9 72.4 676.3 73.6 678.7 74.8 681.1 76 678.7 77.2 676.3 78.4 673.9 79.6 673.9 77.2 673.9 74.8 673.9 72.4 z fill=edge
-edges/check->accept Path 852.1 76 864.1 76 864.1 190 876.1 190 898.6 190 921 190 943.4 190 955.4 190 949.6 190 961.6 190 fill=none stroke=edge strokeWidth=1.5
+groups/page Rect 16 156 1268 86 r12 fill=subtle
+edges/hold->show Path 272.8 82 284.8 82 284.8 82 296.8 82 335.6 82 374.4 82 413.2 82 425.2 82 419.5 82 431.5 82 fill=none stroke=edge strokeWidth=1.5
+edges/hold->show#head0 Path 430 78.4 432.4 79.6 434.8 80.8 437.2 82 434.8 83.2 432.4 84.4 430 85.6 430 83.2 430 80.8 430 78.4 z fill=edge
+edges/show->check Path 569.2 74 581.2 74 581.2 82 593.2 82 614.5 82 635.8 82 657.1 82 669.1 82 663.4 82 675.4 82 fill=none stroke=edge strokeWidth=1.5
+edges/show->check#head0 Path 673.9 78.4 676.3 79.6 678.7 80.8 681.1 82 678.7 83.2 676.3 84.4 673.9 85.6 673.9 83.2 673.9 80.8 673.9 78.4 z fill=edge
+edges/check->accept Path 852.1 82 864.1 82 864.1 190 876.1 190 898.6 190 921 190 943.4 190 955.4 190 949.6 190 961.6 190 fill=none stroke=edge strokeWidth=1.5
 edges/check->accept#head0 Path 960.2 186.4 962.6 187.6 965 188.8 967.4 190 965 191.2 962.6 192.4 960.2 193.6 960.2 191.2 960.2 188.8 960.2 186.4 z fill=edge
 edges/accept->land Path 1068.7 182.7 1080.7 182.7 1085.4 50 1097.4 50 1107.6 50 1117.8 50 1128 50 1140 50 1134.3 50 1146.3 50 fill=none stroke=edge strokeWidth=1.5
 edges/accept->land#head0 Path 1144.8 46.4 1147.2 47.6 1149.6 48.8 1152 50 1149.6 51.2 1147.2 52.4 1144.8 53.6 1144.8 51.2 1144.8 48.8 1144.8 46.4 z fill=edge
 edges/accept->home Path 1068.7 197.3 1080.7 197.3 1085.4 102 1097.4 102 1107.6 102 1117.8 102 1128 102 1144.3 102 1138.5 106 1154.8 106 fill=none stroke=edge strokeWidth=1.5
 edges/accept->home#head0 Path 1153.3 102.4 1155.7 103.6 1158.1 104.8 1160.5 106 1158.1 107.2 1155.7 108.4 1153.3 109.6 1153.3 107.2 1153.3 104.8 1153.3 102.4 z fill=edge
-edges/show->home Path 569.2 109 581.2 109 581.2 228 593.2 228 614.5 228 635.8 228 657.1 228 669.1 228 669.1 228 681.1 228 738.1 228 795.1 228 852.1 228 864.1 228 864.1 228 876.1 228 898.6 228 921 228 943.4 228 955.4 228 955.4 228 967.4 228 1002.7 228 1038 228 1073.4 228 1085.4 228 1085.4 126 1097.4 126 1107.6 126 1117.8 126 1128 126 1144.3 126 1138.5 122 1154.8 122 fill=none stroke=edge strokeWidth=1.5
+edges/show->home Path 569.2 90 581.2 90 581.2 228 593.2 228 614.5 228 635.8 228 657.1 228 669.1 228 669.1 228 681.1 228 738.1 228 795.1 228 852.1 228 864.1 228 864.1 228 876.1 228 898.6 228 921 228 943.4 228 955.4 228 955.4 228 967.4 228 1002.7 228 1038 228 1073.4 228 1085.4 228 1085.4 126 1097.4 126 1107.6 126 1117.8 126 1128 126 1144.3 126 1138.5 122 1154.8 122 fill=none stroke=edge strokeWidth=1.5
 edges/show->home#head0 Path 1153.3 118.4 1155.7 119.6 1158.1 120.8 1160.5 122 1158.1 123.2 1155.7 124.4 1153.3 125.6 1153.3 123.2 1153.3 120.8 1153.3 118.4 z fill=edge
-nodes/hold Rect 95.8 81 177 40 r3 fill=surface stroke=border strokeWidth=1
-nodes/show Rect 437.2 71 132 60 r3 fill=surface stroke=border strokeWidth=1
-nodes/check Rect 681.1 56 171 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/hold Rect 95.8 62 177 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/show Rect 437.2 52 132 60 r3 fill=surface stroke=border strokeWidth=1
+nodes/check Rect 681.1 62 171 40 r3 fill=surface stroke=border strokeWidth=1
 nodes/accept Path 980.1 170 1006.9 170 1033.8 170 1060.6 170 1064.9 176.7 1069.1 183.3 1073.4 190 1069.1 196.7 1064.9 203.3 1060.6 210 1033.8 210 1006.9 210 980.1 210 975.8 203.3 971.6 196.7 967.4 190 971.6 183.3 975.8 176.7 980.1 170 z fill=surface stroke=strong strokeWidth=1.5
 nodes/land Rect 1152 30 118 40 r3 fill=surface stroke=border strokeWidth=1
 nodes/home Rect 1160.5 94 101 40 r3 fill=surface stroke=border strokeWidth=1
@@ -31,16 +31,16 @@ groups/board#back Rect 22 20 43.8 20 fill=subtle
 groups/board#label Text 24 35 start "Board" widths=39.8 font=14/500 "Geist ED" fill=text2
 groups/page#back Rect 22 160 37.7 20 fill=subtle
 groups/page#label Text 24 175 start "Page" widths=33.7 font=14/500 "Geist ED" fill=text2
-nodes/hold#label Text 184.3 106 middle "Holds the part pressed" widths=148.4 font=14/400 "Geist ED" fill=text
-nodes/show#label Text 503.2 96 middle "Draws the state\na drop lands on" widths=103.8 99.6 font=14/400 leading=20 "Geist ED" fill=text
-nodes/check#label Text 766.6 81 middle "Checks the new state" widths=142.3 font=14/400 "Geist ED" fill=text
+nodes/hold#label Text 184.3 87 middle "Holds the part pressed" widths=148.4 font=14/400 "Geist ED" fill=text
+nodes/show#label Text 503.2 77 middle "Draws the state\na drop lands on" widths=103.8 99.6 font=14/400 leading=20 "Geist ED" fill=text
+nodes/check#label Text 766.6 87 middle "Checks the new state" widths=142.3 font=14/400 "Geist ED" fill=text
 nodes/accept#label Text 1020.4 195 middle "accept?" widths=52.5 font=14/400 "Geist ED" fill=text
 nodes/land#label Text 1211 55 middle "Lands: Edited" widths=89.1 font=14/400 "Geist ED" fill=text
 nodes/home#label Text 1211 119 middle "Goes home" widths=72.7 font=14/400 "Geist ED" fill=text
-edges/hold->show#back Rect 296.8 89 116.4 24 r3 fill=canvas
-edges/hold->show#label Text 355 106 middle "moved past 3 px" widths=108.4 font=14/400 "Geist ED" fill=text
-edges/show->check#back Rect 593.2 64 63.9 24 r3 fill=canvas
-edges/show->check#label Text 625.2 81 middle "released" widths=55.9 font=14/400 "Geist ED" fill=text
+edges/hold->show#back Rect 296.8 70 116.4 24 r3 fill=canvas
+edges/hold->show#label Text 355 87 middle "moved past 3 px" widths=108.4 font=14/400 "Geist ED" fill=text
+edges/show->check#back Rect 593.2 70 63.9 24 r3 fill=canvas
+edges/show->check#label Text 625.2 87 middle "released" widths=55.9 font=14/400 "Geist ED" fill=text
 edges/check->accept#back Rect 876.1 178 67.2 24 r3 fill=canvas
 edges/check->accept#label Text 909.8 195 middle "it checks" widths=59.2 font=14/400 "Geist ED" fill=text
 edges/accept->land#back Rect 1097.4 38 30.7 24 r3 fill=canvas

@@ -6,12 +6,12 @@
  * counted.
  *
  * The rows live in bench/budgets.json `docs.pages`, keyed by the page's path. A row starts at its first
- * measurement plus 10%, rounded up to the next 100 B (`--docs-rows` writes the rows a page lacks); it falls freely
- * and rises only through a FRICTION.md entry, as every budget does.
+ * measurement plus 10%, rounded up to the next 100 B (`--docs-rows` writes the rows a page lacks, and lowers a row its
+ * page beats to the same figure); it falls freely and rises only through a FRICTION.md entry, as every budget does.
  */
 import * as fs from "node:fs"
 import * as path from "node:path"
-import { ROOT } from "./workspace.ts"
+import { n, ROOT } from "./workspace.ts"
 
 export const APP = path.join(ROOT, "apps/docs")
 const DIST = path.join(APP, "dist")
@@ -34,7 +34,10 @@ export interface DocsPage {
   readonly path: string
   readonly files: ReadonlyArray<string>
   readonly bytes: number
-  /** Each script that holds development code, with what it holds. */
+  /**
+   * Each script that holds development code, with what it holds: those it loads and those it loads on first use
+   * (pages.json's `later`, which are not weighed).
+   */
   readonly development: ReadonlyArray<string>
 }
 
@@ -61,7 +64,7 @@ export const measureDocs = (): {
 } => {
   const manifest: {
     commit: string
-    pages: Record<string, { files: ReadonlyArray<string> }>
+    pages: Record<string, { files: ReadonlyArray<string>; later?: ReadonlyArray<string> }>
     chunks?: Record<string, { files: ReadonlyArray<string> }>
   } = JSON.parse(fs.readFileSync(path.join(DIST, "pages.json"), "utf8"))
   const gz = new Map<string, number>()
@@ -77,11 +80,11 @@ export const measureDocs = (): {
       const text = fs.readFileSync(path.join(DIST, file), "utf8")
       return DEVELOPMENT.filter((d) => text.includes(d.marker)).map((d) => `${file} holds ${d.what}`)
     })
-  const pages = Object.entries(manifest.pages).map(([page, { files }]) => ({
+  const pages = Object.entries(manifest.pages).map(([page, { files, later }]) => ({
     path: page,
     files,
     bytes: files.reduce((sum, file) => sum + weigh(file), 0),
-    development: development(files)
+    development: development([...files, ...(later ?? [])])
   }))
   const chunks = Object.entries(manifest.chunks ?? {}).map(([name, { files }]) => ({
     name,
@@ -92,12 +95,21 @@ export const measureDocs = (): {
   return { commit: manifest.commit, pages, chunks }
 }
 
-/** A first row: the measurement plus 10%, rounded up to the next 100 B. */
-export const firstRow = (bytes: number, commit: string, step = "13"): DocsRow => ({
+/** A first row: the measurement plus 10%, rounded up to the next 100 B, from the step the caller names. */
+export const firstRow = (bytes: number, commit: string, step: string): DocsRow => ({
   budget: Math.ceil((bytes * 1.1) / 100) * 100,
   measured: bytes,
   from: `step ${step}, first measured at ${commit} (bun bench/gates/bytes.ts --docs-rows)`
 })
+
+/** A row its page beats, lowered to the measurement plus 10% (as `firstRow`); undefined when that is not lower. */
+export const lowered = (row: DocsRow, bytes: number, commit: string, step: string): DocsRow | undefined => {
+  const next = firstRow(bytes, commit, step)
+  return next.budget >= row.budget ? undefined : {
+    ...next,
+    from: `step ${step}, lowered from ${n(row.budget)} B at ${commit} (bun bench/gates/bytes.ts --docs-rows)`
+  }
+}
 
 /**
  * bench/budgets.json with its `docs` section replaced, every other byte as it was: the file keeps its own layout,

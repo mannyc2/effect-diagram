@@ -2860,6 +2860,74 @@ docs lane left: 19 drawn, 12 planned. The choices the guide and the catalog leav
   routing beside the column (finding 1), architecture's narrow form (finding 2), then the planned rows that fit,
   c4-wikimedia among them. Findings 4 to 6 go to the fixes lane. The character rows wait for step 14's character.
 
+### The follow-up (2026-12-04): the layout work the findings opened, then the held rows
+
+- Done, each with a test that failed before: the kit's stacked form, last (a76dd7e7, 8a8224b2; groups one under
+  another in it, 34479dca); c4's column and notes forms route a relation beside the cards it would cross, nested,
+  its label with its line, and no 1440 diagonal through a card (6738e29c, in the composer: the manual engine's
+  detours); architecture's narrow form hands the layered engine only the sides along its flow and gives services
+  joined to nothing a rank each (f9157903), and the grid engine routes a line the square way would run through a
+  part round it by the gaps, so architecture-board-imports declares no `overlap` (6d097709); `alignAcross` no longer
+  overwrites a pin (89891232); withGroups passes the composer's problems on (`Layout.Placed.problems`, FRICTION.md);
+  swimlane's lanes are as wide as their rows, four fit 390 px in the narrow form, and a line the engine ran past the
+  outer lane widens it (9a7535bf, df7e559c); a box with compartments wraps its name no narrower than its rows
+  (50692449, class-activitystreams' finding 9). Requirement's test of the stacked form (2b1a3e04) passes at 068eca16
+  too: its own copy, gone in 8a8224b2, did the same. The stacked form states no `needs`: it is the ladder's last, as
+  flowchart's rail is, which states none; only its own tight attempt follows it unturned, so needs would spare one
+  layout, and only where the drawing scrolls anyway.
+- Clash and pin against the flow: both raised, nothing cut. A clash is a later rule owning the same dimension of one
+  of an earlier rule's parts (a Pin's x and an Align along x, two Pins): the two are met together where they agree,
+  else the later wins and the earlier is said `clash` (a warning) with the later as related. A pin against the flow
+  is a Pin along the layered engine's flow that its ranks place further along than asked. testing.layoutHonest takes
+  both as a rule reported at its pointer (6800dd0f; Flowchart's test of it, 3ca74e54, needs two pins: the law
+  measures pins against each other).
+- Rules naming no part: the composer says each once, `unmet` with a fix that removes it, for every type that lays out
+  through it (flowchart's and class's tests); the chart kit the same for a rule a chart honours (pie's test,
+  6e855b8b). Architecture keeps its own `dangling-ref`, which names the missing id: it says each name of an align
+  that is no part, beside others that are, with a fix to the nearest id, where the shared check says a rule only when
+  it names no part at all.
+- Held rows: drawn, each fitting 390 with every word kept and no problem but info: er-gtfs-schedule (the files in
+  reading order, so the column runs agency to stop_times with short lines), class-activitystreams (one note says
+  Link and Object are disjoint; IntransitiveActivity's "every property but object" and OrderedCollection's order
+  would put notes in the column's way), agentflow-effective-agents (the article's five figures, read from its
+  images: the page gives them no text). Planned, each with what it lacks (the catalog's `needs` where a capability
+  is missing): class-effect-schema-ast (21 variants under ASTNode need 1,898 px at 390, each inheritance line its
+  own channel beside the column: lines to one parent sharing a trunk; effect 4.2.0's SchemaAST, which the library
+  pins, declares the same shapes as 4.1.7's); er-postgres-catalogs (six catalogs, 18 references between them: 405
+  px at the 12 px floor, 15 px over, with the six self references left as FK columns: lines beside a column sharing
+  channels); state-html-tokenizer, my call (84 states and 167 switches: 1,278 px at 390, and at 1440 only the stacked
+  form fits, one column 8,916 px tall that no reader follows; a subset would be another row's story: a near form for
+  a dense graph at phone width); c4-wikimedia (the Wikitech page is a list of links and infographics: its containers
+  and relations are in pictures, not text; a source that states them); agentflow-planning-session (the lead's call:
+  its briefs are in the private planning folder, and the example would copy them into the docs; its catalog row's
+  `needs` says so, bbee882c).
+- Findings, new (example, type, width):
+  11. er, 1440: a self loop's label sat a label's width past the loop (er-gtfs-schedule's parent_station, 56 px):
+  the kit's tries for a loop ran off the line's end tangent, back into the box, and the crowded fallback took it.
+  Fixed in the kit (c4030dc2, Step: 7, +1 code line): out from the loop's middle along its normal.
+  12. Every graph type: a word longer than the tall form's 10 em is broken inside (snapshots hold "architect-ure",
+  "sequ-ence", "Wardl-ey", "RejectPromise(reas-on)"); only boxes with compartments wrap at their rows now. The
+  lead's call: the shared word breaker's, which lane fixes-b takes.
+  13. swimlane-rfc-publication's comment and its moved author lane and `<br>` breaks predated four lanes fitting 390
+  px. Done (45514a49): RFC 2026's own four lanes, no breaks, 12.6 px text at 390 with every word.
+  14. The stacked form gives each long line its own channel: a parent with many children, or a dense graph, needs
+  more than 390 px (the three rows above). A planned capability: lines beside a column sharing channels.
+  15. requirement, 390: a field row does not wrap. WCAG 1.4.10's text, "Content reflows without scrolling in two
+  dimensions", makes a box 350 px; four criteria with their texts, satisfied by one page, draw 610 px stacked (523 at
+  the 12 px floor), the three lines that pass a box each in its own channel and the label notes beside the column.
+  By the criteria's names they fit (352 px; 2b1a3e04's test). Left here, not small: a cell wraps at 20 em at the
+  least (internal/graph.ts, for every type with compartments), so a narrower floor in the narrow forms moves class
+  and er as well, or requirement's Text row loses its name column, which changes every requirement drawing.
+- Budgets: FRICTION.md, "lines, step 7 Flowchart, 1,560 -> 1,640, and type swimlane, 150 -> 180", "the graph kit's
+  engines, layered, grid and manual -> layered and manual, grid offered by the host" and "bytes, the types that run
+  grid, ./Layout, ., and the pages that hold them". The lead's call: grid left the kit's engines (12167b1d), so a
+  class, er, state, requirement, use case or agentflow model that names grid gets it where the host offers it
+  (`Layout.provide([Layout.grid])`) and is said `unknown-engine` and drawn by layered elsewhere
+  (test/KitEngines.test.ts). Those six fell about 5.2 KB gzip each and their 18 rows fall to their measurement; the
+  types that run grid, `.`, ./Layout and the pages that hold them rise by about 4.3 KB. 26ab7d78 sets every row from
+  bytes.ts at c1d3f712 (24 raised, 18 lowered; step 7's lines 1,640 and swimlane's 180 stand), with FRICTION.md's
+  entry for the merge of rewrite eaa52ad3: no row rises from it (`.`: rewrite +0, this lane +5,141).
+
 ## Step 14: Character
 
 - The character: docs-app code under apps/docs/src/character, on the package's public exports (the import check
@@ -3112,3 +3180,74 @@ catalog leave open:
   every such file at once (and the snapshots of the examples that read them), so it is not run here: the lead's
   call.
 - Upstream issues: none found for an upstream project.
+
+## Step 13: docs weight
+
+Lane docs-weight, from rewrite eaa52ad3. A page's bytes are weighed as bench/lib/docs.ts weighs them: its HTML,
+site.css, and each entry script with its static imports, gzipped at level 6. The "before" figures are rewrite
+eaa52ad3's build. The "after" figures are the lane's at 669ce205, by `bun bench/gates/bytes.ts --docs-rows`.
+
+- Pages, before -> after: the gallery 172,592 -> 25,504 B; the playground 467,052 -> 7,998; the 33 type pages
+  188,012-232,233 -> 5,984-14,773 each (6,944,952 -> 314,571 in all); the six boards' pages 195,949-208,080 ->
+  162,692-174,823; the plain guide 10,731 -> 10,768. The other 126 sheets are unchanged, except two custom-type sheets,
+  custom-commit-calendar (10,450 -> 10,577) and custom-coverage-matrix (20,124 -> 20,274), whose drawings now carry a
+  description. All 168 pages together: 9,974,286 -> 2,538,612 B.
+- Islands that start on first use (src/islands/load.ts). The brief asked this for the gallery's search. The room and
+  the playground use the same loader, because their first load otherwise carried Effect, Effect UI and their state.
+  On first use the room fetches 89,940 B of code and 117 of state, the playground 146,952 and 4,976, the gallery
+  112,071 and 43,330. The page itself loads the server's HTML and a loader, gzipped: 851 B for the gallery, 757 for the
+  room, 2,044 for the playground (which holds the addresses of its 33 readers). The island's code and its state (a JSON file
+  named by the place's `data-state`, with a content hash) load the first time a reader focuses or presses one of its
+  controls. They load at once when the address asks for what the island shows (`?q=`, `?text=`, `?format=`,
+  `?type=`, and the gallery's facets). Effect UI's HtmlHydrate keeps what was typed or slid in the meantime. It drops a
+  click, so the loader presses that button again once the island has adopted the page. To start an island at once,
+  call `onFirstUse(name, true, ...)`.
+- What the gate weighs is a page's first load. Code and state that load on first use are not weighed (budgets.json's
+  docs note, the README). dist/pages.json lists those scripts as the page's `later`, and the gate searches them for
+  Effect UI's development code (bd062364). A plant shows the search catching a marker in the gallery's island.
+- The room (item 1) draws its forms at build time: the scenes Diagram.responsive makes between 320 and 1440 px, in
+  Responsive's container queries (views.ts `room`). The island (islands/Room.ts) is only the slider, which sets the
+  box's width. For all 33 types the forms are the same scenes as before (a scratch comparison of the two builds). One
+  thing a reader sees changed: forms now cut from one to the next where they used to morph. The Figure's morph needed
+  Diagram, Layout and Motion in the browser. Bringing it back on first use is the lead's call.
+- The playground (item 2) splits its reading by type. src/readers.ts names the types a text can reach (a Mermaid
+  keyword, a line form's header, JSON's `type`, the type picked for JSON or YAML). Each type's codec is a chunk of its
+  own, and islands/PlayRead.ts (reading, salvage and Figure) loads with the first text read. The first text, the
+  flowchart's guide example, is read and drawn at build time (src/playStart.ts), and its forms travel in the props.
+  On first use the island loads the flowchart's reader as well, so the reader's first edit does not wait a second
+  time. test/readers.test.ts holds that reading with only the named readers gives the same outcome as reading with
+  all 33: every example, each type's guide example, and the edge cases.
+- Bundles by group. Each group of entries is built on its own: the boards together, each first-use island alone,
+  the character alone. Bun.build splits a build by module across all its entries. With the islands' dynamic chunks
+  in the boards' build, the boards' shared chunks split further, about 5 KB more on each board's page. The cost: each
+  group carries its own copy of Effect and Effect UI, so a reader who goes from a board to the gallery's search
+  downloads them again.
+- Alt text (item 4). A gallery thumbnail's alt is the first line of Diagram.describe, written into the search entry
+  at build time. That line is the drawing's summary; the lines after it list parts. The home page grew by 5,772 B for
+  it: 132 alts, a median of 114 characters, at most 561. A drawing's scene already carries Diagram.describe's text,
+  since every built-in type writes it there. draw.ts `described` fills it in for a type of an example's own, as the
+  three custom-type examples write none.
+- A type's codes (item 4b). The page lists what its type declares beyond the library's own (`Diagram.codes`: 46
+  codes in nine types), with each code's severity, summary and fix, in place of the codes its examples raised. A type
+  that declares none says so. Both forms link the plain guide's list of the library's 31.
+- BoardView's description (item 5b, Step: 12). The renderer writes the Markdown blocks the library's descriptions use
+  (paragraphs, headings, nested lists, tables) without Effect UI's parser. Marks inside a line stay literal text.
+  Effect UI's parser made www.example.com in sequence-dns-recursive's description a link; it is now plain text. Two
+  FRICTION.md entries raise step 12's lines row (980 -> 1,050) and the bytes rows `./ui` (27,900 -> 28,600) and the
+  board page (84,900 -> 85,600). Those bytes rows weigh with Effect outside, so the parser never counted in them and
+  the renderer counts in full. As the docs ship the pages, with Effect inside, each board's page is 22.9 KB lighter.
+- YAML errors (item 5c). A YAML text that does not parse reports its line and column. The line is the one Effect's
+  YAML names (`at line N`), spanned from its text to its end. Inside a flow collection the error gives an offset
+  (`at flow offset K`), and the span is the character it counts to. That character lies on the line where the fewest
+  lines that fail with the same message end, counted from the bracket whose collection, read alone, fails with the
+  same message. An error with no place gets that line. The message leaves the place to the span, and the playground
+  shows "(line N)" as it does for Mermaid. YAML that parses into a model that does not decode keeps the decoder's
+  message, with no span.
+- plant.ts (item 5d, Step: 15). Its incompressible text comes from a 32-bit xorshift, and `firstRow` takes its step
+  from the caller.
+- Rows (item 5). `--docs-rows` lowered 42 docs rows to their measurement plus 10% at 669ce205 (3c4fa7f3): the
+  gallery, the playground, the 33 type pages, the six boards' pages and custom-route-strip. No docs row rose.
+- For upstream, the user's to file (none filed): Effect's `effect/encoding/Yaml` gives an error's place only inside
+  the message text. Inside a flow collection the place is an offset from the collection's bracket that skips
+  indentation and comments. A caller that wants a line and column has to parse again (reading.ts `yamlAt`). A
+  structured line and column on the error would remove that.

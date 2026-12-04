@@ -1,4 +1,4 @@
-c4 378.9x1835
+c4 378.9x1767
 accentLine #587dce #5b7ec8
 accentTint #eff4fd #1a2438
 canvas #ffffff #111418
@@ -9,63 +9,56 @@ subtle #f5f7f9 #161a1f
 text #1a2028 #eceff2
 text2 #535c66 #b5bbc2
 title Text 16 37.1 start "A Kubernetes cluster's components" widths=346.9 font=20/600 "Geist ED" fill=text
-boundaries/plane Rect 16 172 246 907 r12 fill=subtle
-boundaries/node Rect 16 1135 247 488 r12 fill=subtle
-relations/ccm->cloud Path 139 234 139 194.3 122 161.5 122 121.8 fill=none stroke=edge strokeWidth=1.5
-relations/ccm->cloud#head0 Path 118.4 123.2 119.6 120.8 120.8 118.4 122 116 123.2 118.4 124.4 120.8 125.6 123.2 123.2 123.2 120.8 123.2 118.4 123.2 z fill=edge
-relations/api->etcd Path 139 965 139 946.3 139 933.4 139 914.7 fill=none stroke=edge strokeWidth=1.5
-relations/api->etcd#head0 Path 135.4 916.2 136.6 913.8 137.8 911.4 139 909 140.2 911.4 141.4 913.8 142.6 916.2 140.2 916.2 137.8 916.2 135.4 916.2 z fill=edge
-relations/scheduler->api Path 139 510 139 661.7 139 807.6 139 959.2 fill=none stroke=edge strokeWidth=1.5
-relations/scheduler->api#head0 Path 142.6 957.8 141.4 960.2 140.2 962.6 139 965 137.8 962.6 136.6 960.2 135.4 957.8 137.8 957.8 140.2 957.8 142.6 957.8 z fill=edge
-relations/cm->api Path 139 666 139 765.7 139 859.6 139 959.2 fill=none stroke=edge strokeWidth=1.5
-relations/cm->api#head0 Path 142.6 957.8 141.4 960.2 140.2 962.6 139 965 137.8 962.6 136.6 960.2 135.4 957.8 137.8 957.8 140.2 957.8 142.6 957.8 z fill=edge
-relations/kubelet->api Path 139.5 1333 139.5 1243.7 139 1160.1 139 1070.8 fill=none stroke=edge strokeWidth=1.5
-relations/kubelet->api#head0 Path 135.4 1072.2 136.6 1069.8 137.8 1067.4 139 1065 140.2 1067.4 141.4 1069.8 142.6 1072.2 140.2 1072.2 137.8 1072.2 135.4 1072.2 z fill=edge
-relations/proxy->api Path 139.5 1489 139.5 1347.7 139 1212.1 139 1070.8 fill=none stroke=edge strokeWidth=1.5
-relations/proxy->api#head0 Path 135.4 1072.2 136.6 1069.8 137.8 1067.4 139 1065 140.2 1067.4 141.4 1069.8 142.6 1072.2 140.2 1072.2 137.8 1072.2 135.4 1072.2 z fill=edge
-relations/kubelet->runtime Path 139.5 1333 139.5 1314.3 139.5 1301.4 139.5 1282.8 fill=none stroke=edge strokeWidth=1.5
-relations/kubelet->runtime#head0 Path 135.9 1284.2 137.1 1281.8 138.3 1279.4 139.5 1277 140.7 1279.4 141.9 1281.8 143.1 1284.2 140.7 1284.2 138.3 1284.2 135.9 1284.2 z fill=edge
+boundaries/plane Rect 16 188 246 971 r12 fill=subtle
+boundaries/node Rect 16 1231 247 520 r12 fill=subtle
+relations/ccm->cloud Path 248 310 249.7 310 251.3 310 253 310 255.8 310 258 307.8 258 305 258 236 258 167 258 98 258 91.4 252.6 86 246 86 240 86 239.8 86 233.8 86 fill=none stroke=edge strokeWidth=1.5
+relations/ccm->cloud#head0 Path 235.2 89.6 232.8 88.4 230.4 87.2 228 86 230.4 84.8 232.8 83.6 235.2 82.4 235.2 84.8 235.2 87.2 235.2 89.6 z fill=edge
+relations/api->etcd Path 139 1045 139 1021 139 1002.7 139 978.7 fill=none stroke=edge strokeWidth=1.5
+relations/api->etcd#head0 Path 135.4 980.2 136.6 977.8 137.8 975.4 139 973 140.2 975.4 141.4 977.8 142.6 980.2 140.2 980.2 137.8 980.2 135.4 980.2 z fill=edge
+relations/scheduler->api Path 248 492 257.7 492 267.3 492 277 492 283.6 492 289 497.4 289 504 289 694.3 289 884.7 289 1075 289 1081.6 283.6 1087 277 1087 267.3 1087 263.4 1087 253.8 1087 fill=none stroke=edge strokeWidth=1.5
+relations/scheduler->api#head0 Path 255.2 1090.6 252.8 1089.4 250.4 1088.2 248 1087 250.4 1085.8 252.8 1084.6 255.2 1083.4 255.2 1085.8 255.2 1088.2 255.2 1090.6 z fill=edge
+relations/cm->api Path 248 664 251.5 664 255 664 258.5 664 264.3 664 269 668.7 269 674.5 269 803.2 269 931.8 269 1060.5 269 1066.3 264.3 1071 258.5 1071 255 1071 257.3 1071 253.8 1071 fill=none stroke=edge strokeWidth=1.5
+relations/cm->api#head0 Path 255.2 1074.6 252.8 1073.4 250.4 1072.2 248 1071 250.4 1069.8 252.8 1068.6 255.2 1067.4 255.2 1069.8 255.2 1072.2 255.2 1074.6 z fill=edge
+relations/kubelet->api Path 249 1495 250.7 1495 252.3 1495 254 1495 256.8 1495 259 1492.8 259 1490 259 1368.2 259 1246.3 259 1124.5 259 1121.5 256.5 1119 253.5 1119 251.7 1119 255.6 1119 253.8 1119 fill=none stroke=edge strokeWidth=1.5
+relations/kubelet->api#head0 Path 255.2 1122.6 252.8 1121.4 250.4 1120.2 248 1119 250.4 1117.8 252.8 1116.6 255.2 1115.4 255.2 1117.8 255.2 1120.2 255.2 1122.6 z fill=edge
+relations/proxy->api Path 249 1677 255 1677 261 1677 267 1677 273.6 1677 279 1671.6 279 1665 279 1481.7 279 1298.3 279 1115 279 1108.4 273.6 1103 267 1103 260.7 1103 260.1 1103 253.8 1103 fill=none stroke=edge strokeWidth=1.5
+relations/proxy->api#head0 Path 255.2 1106.6 252.8 1105.4 250.4 1104.2 248 1103 250.4 1101.8 252.8 1100.6 255.2 1099.4 255.2 1101.8 255.2 1104.2 255.2 1106.6 z fill=edge
+relations/kubelet->runtime Path 139.5 1445 139.5 1421 139.5 1402.8 139.5 1378.8 fill=none stroke=edge strokeWidth=1.5
+relations/kubelet->runtime#head0 Path 135.9 1380.2 137.1 1377.8 138.3 1375.4 139.5 1373 140.7 1375.4 141.9 1377.8 143.1 1380.2 140.7 1380.2 138.3 1380.2 135.9 1380.2 z fill=edge
 elements/cloud Rect 16 56 212 60 r12 fill=muted stroke=strong strokeWidth=1
-elements/ccm Rect 30 234 218 120 r12 fill=accentTint stroke=accentLine strokeWidth=1 dash=5 4
-elements/scheduler Rect 30 410 218 100 r12 fill=accentTint stroke=accentLine strokeWidth=1
-elements/cm Rect 30 566 218 100 r12 fill=accentTint stroke=accentLine strokeWidth=1
-elements/etcd Path 30 740.7 30 715.8 248 715.8 248 740.7 248 790.6 248 840.4 248 890.3 248 915.2 30 915.2 30 890.3 30 840.4 30 790.6 30 740.7 z fill=accentTint stroke=accentLine strokeWidth=1
-elements/etcd#1 Path 30 740.7 30 765.6 248 765.6 248 740.7 fill=none stroke=accentLine strokeWidth=1
-elements/api Rect 30 965 218 100 r12 fill=accentTint stroke=accentLine strokeWidth=1
-elements/runtime Rect 30 1197 219 80 r12 fill=accentTint stroke=accentLine strokeWidth=1
-elements/kubelet Rect 30 1333 219 100 r12 fill=accentTint stroke=accentLine strokeWidth=1
-elements/proxy Rect 30 1489 219 120 r12 fill=accentTint stroke=accentLine strokeWidth=1 dash=5 4
-boundaries/plane#back Rect 22 176 162.3 40 fill=subtle
-boundaries/plane#label Text 24 191 start "Control plane: manages\nthe cluster's state" widths=158.3 120.9 font=14/500 leading=20 "Geist ED" fill=text2
-boundaries/node#back Rect 22 1139 126.5 40 fill=subtle
-boundaries/node#label Text 24 1154 start "Every node: keeps\nPods running" widths=122.5 87.5 font=14/500 leading=20 "Geist ED" fill=text2
+elements/ccm Rect 30 250 218 120 r12 fill=accentTint stroke=accentLine strokeWidth=1 dash=5 4
+elements/scheduler Rect 30 442 218 100 r12 fill=accentTint stroke=accentLine strokeWidth=1
+elements/cm Rect 30 614 218 100 r12 fill=accentTint stroke=accentLine strokeWidth=1
+elements/etcd Path 30 804.7 30 779.8 248 779.8 248 804.7 248 854.6 248 904.4 248 954.3 248 979.2 30 979.2 30 954.3 30 904.4 30 854.6 30 804.7 z fill=accentTint stroke=accentLine strokeWidth=1
+elements/etcd#1 Path 30 804.7 30 829.6 248 829.6 248 804.7 fill=none stroke=accentLine strokeWidth=1
+elements/api Rect 30 1045 218 100 r12 fill=accentTint stroke=accentLine strokeWidth=1
+elements/runtime Rect 30 1293 219 80 r12 fill=accentTint stroke=accentLine strokeWidth=1
+elements/kubelet Rect 30 1445 219 100 r12 fill=accentTint stroke=accentLine strokeWidth=1
+elements/proxy Rect 30 1617 219 120 r12 fill=accentTint stroke=accentLine strokeWidth=1 dash=5 4
+boundaries/plane#back Rect 22 192 162.3 40 fill=subtle
+boundaries/plane#label Text 24 207 start "Control plane: manages\nthe cluster's state" widths=158.3 120.9 font=14/500 leading=20 "Geist ED" fill=text2
+boundaries/node#back Rect 22 1235 126.5 40 fill=subtle
+boundaries/node#label Text 24 1250 start "Every node: keeps\nPods running" widths=122.5 87.5 font=14/500 leading=20 "Geist ED" fill=text2
 elements/cloud#label Text 122 81 middle "«external software system»\nCloud provider API" widths=183.9 121.3 font=14/400 leading=20 "Geist ED" fill=text
-elements/ccm#label Text 139 259 middle "«container»\ncloud-controller-manager\n[optional]\nIntegrates with\nthe cloud provider" widths=78 168.1 62.6 99.2 118.3 font=14/400 leading=20 "Geist ED" fill=text
-elements/scheduler#label Text 139 435 middle "«container»\nkube-scheduler\nAssigns each Pod not yet\nbound to a suitable node" widths=78 102.6 164.4 160.3 font=14/400 leading=20 "Geist ED" fill=text
-elements/cm#label Text 139 591 middle "«container»\nkube-controller-manager\nRuns controllers to\nimplement the API's behavior" widths=78 164.8 123.9 189.6 font=14/400 leading=20 "Geist ED" fill=text
-elements/etcd#label Text 139 802 middle "«container database»\netcd\nConsistent, highly\navailable key value store\nfor all API server data" widths=141.9 29.3 116.5 160.7 140.6 font=14/400 leading=20 "Geist ED" fill=text
-elements/api#label Text 139 990 middle "«container»\nkube-apiserver\nExposes the\nKubernetes HTTP API" widths=78 98.9 80.4 138.9 font=14/400 leading=20 "Geist ED" fill=text
-elements/runtime#label Text 139.5 1222 middle "«container»\nContainer runtime\nRuns containers" widths=78 117.9 105.4 font=14/400 leading=20 "Geist ED" fill=text
-elements/kubelet#label Text 139.5 1358 middle "«container»\nkubelet\nEnsures that Pods are\nrunning, with their containers" widths=78 49.6 143.3 190.5 font=14/400 leading=20 "Geist ED" fill=text
-elements/proxy#label Text 139.5 1514 middle "«container»\nkube-proxy\n[optional]\nMaintains network rules\nthat implement Services" widths=78 75.7 62.6 157.3 159 font=14/400 leading=20 "Geist ED" fill=text
-relations/ccm->cloud#back Rect 120.1 149.5 13.4 24 r3 fill=canvas
-relations/ccm->cloud#label Text 126.8 166.5 middle "1" widths=5.4 font=14/400 "Geist ED" fill=text
-relations/api->etcd#back Rect 130.7 927.9 16.7 24 r3 fill=canvas
-relations/api->etcd#label Text 139 944.8 middle "2" widths=8.7 font=14/400 "Geist ED" fill=text
-relations/scheduler->api#back Rect 254.2 722.6 16.6 24 r3 fill=canvas
-relations/scheduler->api#label Text 262.5 739.6 middle "3" widths=8.6 font=14/400 "Geist ED" fill=text
-relations/cm->api#back Rect 254.4 800.6 16.6 24 r3 fill=canvas
-relations/cm->api#label Text 262.7 817.6 middle "4" widths=8.6 font=14/400 "Geist ED" fill=text
-relations/kubelet->api#back Rect 130.7 1111.8 16.8 24 r3 fill=canvas
-relations/kubelet->api#label Text 139.1 1128.7 middle "5" widths=8.8 font=14/400 "Geist ED" fill=text
-relations/proxy->api#back Rect 131.1 1293.9 16.3 24 r3 fill=canvas
-relations/proxy->api#label Text 139.3 1310.9 middle "6" widths=8.3 font=14/400 "Geist ED" fill=text
-relations/kubelet->runtime#back Rect 151.2 1295.9 15.3 24 r3 fill=canvas
-relations/kubelet->runtime#label Text 158.8 1312.9 middle "7" widths=7.3 font=14/400 "Geist ED" fill=text
-relations/ccm->cloud#note Text 16 1646 start "1  Integrates with" widths=111.6 font=14/400 "Geist ED" fill=text
-relations/api->etcd#note Text 16 1674 start "2  Keeps all API data in" widths=148.2 font=14/400 "Geist ED" fill=text
-relations/scheduler->api#note Text 16 1702 start "3  Binds Pods through" widths=143.4 font=14/400 "Geist ED" fill=text
-relations/cm->api#note Text 16 1730 start "4  Implements the API through" widths=198.3 font=14/400 "Geist ED" fill=text
-relations/kubelet->api#note Text 16 1758 start "5  Talks to" widths=67.5 font=14/400 "Geist ED" fill=text
-relations/proxy->api#note Text 16 1786 start "6  Talks to" widths=67 font=14/400 "Geist ED" fill=text
-relations/kubelet->runtime#note Text 16 1814 start "7  Runs containers with" widths=151.7 font=14/400 "Geist ED" fill=text
+elements/ccm#label Text 139 275 middle "«container»\ncloud-controller-manager\n[optional]\nIntegrates with\nthe cloud provider" widths=78 168.1 62.6 99.2 118.3 font=14/400 leading=20 "Geist ED" fill=text
+elements/scheduler#label Text 139 467 middle "«container»\nkube-scheduler\nAssigns each Pod not yet\nbound to a suitable node" widths=78 102.6 164.4 160.3 font=14/400 leading=20 "Geist ED" fill=text
+elements/cm#label Text 139 639 middle "«container»\nkube-controller-manager\nRuns controllers to\nimplement the API's behavior" widths=78 164.8 123.9 189.6 font=14/400 leading=20 "Geist ED" fill=text
+elements/etcd#label Text 139 866 middle "«container database»\netcd\nConsistent, highly\navailable key value store\nfor all API server data" widths=141.9 29.3 116.5 160.7 140.6 font=14/400 leading=20 "Geist ED" fill=text
+elements/api#label Text 139 1070 middle "«container»\nkube-apiserver\nExposes the\nKubernetes HTTP API" widths=78 98.9 80.4 138.9 font=14/400 leading=20 "Geist ED" fill=text
+elements/runtime#label Text 139.5 1318 middle "«container»\nContainer runtime\nRuns containers" widths=78 117.9 105.4 font=14/400 leading=20 "Geist ED" fill=text
+elements/kubelet#label Text 139.5 1470 middle "«container»\nkubelet\nEnsures that Pods are\nrunning, with their containers" widths=78 49.6 143.3 190.5 font=14/400 leading=20 "Geist ED" fill=text
+elements/proxy#label Text 139.5 1642 middle "«container»\nkube-proxy\n[optional]\nMaintains network rules\nthat implement Services" widths=78 75.7 62.6 157.3 159 font=14/400 leading=20 "Geist ED" fill=text
+relations/ccm->cloud#back Rect 204.4 174 107.2 24 r3 fill=canvas
+relations/ccm->cloud#label Text 258 191 middle "Integrates with" widths=99.2 font=14/400 "Geist ED" fill=text
+relations/api->etcd#back Rect 68.8 999.9 140.5 24 r3 fill=canvas
+relations/api->etcd#label Text 139 1016.8 middle "Keeps all API data in" widths=132.5 font=14/400 "Geist ED" fill=text
+relations/scheduler->api#back Rect 221.1 589.5 135.9 24 r3 fill=canvas
+relations/scheduler->api#label Text 289 606.5 middle "Binds Pods through" widths=127.9 font=14/400 "Geist ED" fill=text
+relations/cm->api#back Rect 214 741.5 110 44 r3 fill=canvas
+relations/cm->api#label Text 269 758.5 middle "Implements the\nAPI through" widths=102 77.2 font=14/400 leading=20 "Geist ED" fill=text
+relations/kubelet->api#back Rect 229.1 1267 59.7 24 r3 fill=canvas
+relations/kubelet->api#label Text 259 1284 middle "Talks to" widths=51.7 font=14/400 "Geist ED" fill=text
+relations/proxy->api#back Rect 249.1 1498 59.7 24 r3 fill=canvas
+relations/proxy->api#label Text 279 1515 middle "Talks to" widths=51.7 font=14/400 "Geist ED" fill=text
+relations/kubelet->runtime#back Rect 66.8 1399.9 145.4 24 r3 fill=canvas
+relations/kubelet->runtime#label Text 139.5 1416.9 middle "Runs containers with" widths=137.4 font=14/400 "Geist ED" fill=text

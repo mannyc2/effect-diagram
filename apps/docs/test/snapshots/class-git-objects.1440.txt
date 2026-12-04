@@ -1,4 +1,4 @@
-class 223.5x884
+class 222.5x884
 border #808790 #6e757e
 canvas #ffffff #111418
 edge #565e69 #989fa8
@@ -53,8 +53,8 @@ relations/Tag->Commit#to-back Rect 48.6 256.2 11.4 22 r3 fill=canvas
 relations/Tag->Commit#to Text 54.3 272.2 middle "1" widths=5.4 font=14/400 "Geist ED" fill=text
 relations/Tree->Blob#back Rect 46.9 712 42.3 24 r3 fill=canvas
 relations/Tree->Blob#label Text 68 729 middle "entry" widths=34.3 font=14/400 "Geist ED" fill=text
-relations/Tree->Tree#back Rect 165.2 607.3 42.3 24 r3 fill=canvas
-relations/Tree->Tree#label Text 186.4 624.3 middle "entry" widths=34.3 font=14/400 "Geist ED" fill=text
+relations/Tree->Tree#back Rect 146.1 607.3 42.3 24 r3 fill=canvas
+relations/Tree->Tree#label Text 167.2 624.3 middle "entry" widths=34.3 font=14/400 "Geist ED" fill=text
 relations/Commit->Tree#back Rect 50.7 500 34.5 24 r3 fill=canvas
 relations/Commit->Tree#label Text 68 517 middle "tree" widths=26.5 font=14/400 "Geist ED" fill=text
 relations/Commit->Commit#back Rect 155.7 355.3 50.8 24 r3 fill=canvas

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
+import type * as Layout from "effect-diagram/Layout"
 import * as Mermaid from "effect-diagram/Mermaid"
 import type * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
@@ -177,4 +178,42 @@ describe("Flowchart", () => {
     expect([fill("groups/outer"), fill("groups/inner")]).toEqual(["subtle", "muted"])
     expect(scene.marks.filter((k) => k.part === "nodes/a" && k.role === "decoration")).toHaveLength(2)
   })
+  it("says a rule a group's own engine does not honour, and a rule that names no part", () => {
+    const model = read(`flowchart TB
+  s --> x
+  subgraph g
+    x --> y
+    y --> z
+  end
+  z --> t`)
+    const rules: ReadonlyArray<Layout.Rule> = [
+      { _tag: "Group", group: "g", engine: "manual" },
+      { _tag: "Align", targets: ["x", "z"], axis: "x" },
+      { _tag: "Nudge", targets: ["nowhere"], dx: 1 }
+    ]
+    const { problems } = Effect.runSync(
+      Diagram.draw(Flowchart)(model, { width: 1440, layout: { rules } }).pipe(Effect.provide(Testing.fixedText()))
+    )
+    const said = problems.filter((p) => p.at.startsWith("/layout/rules"))
+    expect(said.map((p) => [p.code, p.at]).sort()).toEqual([["unhonored", "/layout/rules/1"], [
+      "unmet",
+      "/layout/rules/2"
+    ]])
+    expect(said.find((p) => p.code === "unmet")?.fix).toEqual([{ op: "remove", path: "/layout/rules/2" }])
+  })
+
+  it.effect("holds layoutHonest on a pin against the flow, which the drawing says at the rule's pointer", () =>
+    Effect.gen(function*() {
+      // a and c pinned to one line across a chain that runs a, b, c down: the ranks keep c two below a, and say so.
+      // (layoutHonest measures pins against each other, so one pin alone is always met.)
+      const model = read("flowchart TB\n  a --> b --> c")
+      const rules: ReadonlyArray<Layout.Rule> = [{ _tag: "Pin", part: "a", y: 0 }, { _tag: "Pin", part: "c", y: 0 }]
+      const ruled: Model = { ...model, layout: { ...model.layout, rules } }
+      const { problems } = draw(ruled)
+      expect(problems.filter((p) => p.at.startsWith("/layout/rules")).map((p) => [p.code, p.at])).toEqual([
+        ["pin-against-flow", "/layout/rules/1"]
+      ])
+      const result = yield* Testing.layoutHonest(Flowchart, { models: [ruled] })
+      expect([result.ok, result.message]).toEqual([true, undefined])
+    }).pipe(Effect.provide(Testing.fixedText())))
 })

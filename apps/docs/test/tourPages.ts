@@ -1,8 +1,8 @@
 /**
  * The pages that have tours, as the character's tests see them: each page's facts (the build's own list, in
  * src/character/pages.ts) and its markup, rendered on the server as the build renders it, each island's server render
- * in its place. A type page lists no examples or codes here, so its layout is shorter than the built one; its
- * anchors are the same.
+ * in its place. A type page lists no examples here, so its layout is shorter than the built one; its anchors are the
+ * same.
  */
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
@@ -22,6 +22,7 @@ import type { Example } from "../src/Example.ts"
 import { appDir, examplesOf, read } from "../src/files.ts"
 import * as Gallery from "../src/islands/Gallery.ts"
 import * as Play from "../src/islands/Play.ts"
+import { playProps } from "../src/playStart.ts"
 import { typePage } from "../src/typePage.ts"
 import { isKey, type Key, names } from "../src/types.ts"
 import { DocumentPage, GalleryPage, PlayPage, SheetPage, type Site } from "../src/views.ts"
@@ -70,7 +71,7 @@ const page = async (key: string, all: ReadonlyArray<Example>): Promise<TourPage>
   }
   if (key === "play") {
     const frame = await Effect.runPromise(HtmlServer.renderToHtml(PlayPage(site), {}, once))
-    const play = await Effect.runPromise(Play.render("play"))
+    const play = await Effect.runPromise(Play.render("play", playProps()))
     return { facts: Character.playFacts, html: splice(frame.html, { play: play.html }) }
   }
   if (key === "g-plain") {
@@ -87,7 +88,7 @@ const page = async (key: string, all: ReadonlyArray<Example>): Promise<TourPage>
     if (example?.types[0] !== type || example.level !== 1) {
       throw new Error(`${key}: its example is not a level-1 ${type}`)
     }
-    const doc = typePage({ key: type, example, examples: [], codes: [] })
+    const doc = typePage({ key: type, example, examples: [] })
     const html = await Effect.runPromise(
       HtmlServer.renderToHtml(DocumentPage(site, doc, drawBlocks(doc, {})), {}, once)
     )

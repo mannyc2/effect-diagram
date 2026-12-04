@@ -137,14 +137,15 @@ describe("StateDiagram", () => {
     const { scene, problems } = draw(read(docs[14] ?? ""))
     expect(problems.filter((p) => p.code !== "lossy")).toEqual([])
     expect(scene.marks.some((k) => k.id === "states/fork_state")).toBe(true)
-    // At 390 px the three concurrent regions of #16 stay side by side and scroll, reported (today's draws 1,044 px).
+    // At 390 px every drawing fits: the three concurrent regions of #16, which stayed side by side and scrolled
+    // (today's draws 1,044 px), stack one under another in the stacked form.
     const told = ["lossy", "form-changed", "wrapped", "moved-label", "text-floor"]
     const found = [390, 768, 1440].flatMap((width) =>
       docs.flatMap((text, i) =>
         draw(read(text), width).problems.filter((p) => !told.includes(p.code)).map((p) => `#${i}@${width} ${p.code}`)
       )
     )
-    expect(found).toEqual(["#16@390 scrolls"])
+    expect(found).toEqual([])
   })
 
   it("writes what it reads", () => {
@@ -170,5 +171,37 @@ describe("StateDiagram", () => {
     const written = Mermaid.write(mermaid)(m)
     expect(written.problems).toEqual([])
     expect(read(written.text)).toEqual(m)
+  })
+
+  it("stacks a rank too wide for 390 px in one column, its lines beside it, every word kept", () => {
+    const { scene, problems } = draw(
+      read(`stateDiagram-v2
+  [*] --> Waiting
+  Waiting --> Downloading : fetch
+  Downloading --> Verifying : got bytes
+  Verifying --> Installing : checked
+  Waiting --> Configuring : edit settings
+  Waiting --> Uninstalling : remove
+  Waiting --> Exporting : export
+  Waiting --> Reporting : report`),
+      390
+    )
+    expect(scene.fit.form).toBe("stacked")
+    expect(scene.width * scene.fit.scale).toBeLessThanOrEqual(390)
+    expect(problems.filter((p) => p.severity !== "info")).toEqual([])
+    const boxes = scene.marks.filter((m) => m._tag === "Rect" && m.role === "node")
+    const middles = boxes.map((m) => (m._tag === "Rect" ? m.x + m.width / 2 : 0))
+    expect(Math.max(...middles) - Math.min(...middles)).toBeLessThan(2)
+    const right = Math.max(...boxes.map((m) => (m._tag === "Rect" ? m.x + m.width : 0)))
+    const xs = scene.marks.flatMap((m) =>
+      m._tag === "Path" && m.role === "edge" ? m.outline.points.filter((_, i) => i % 2 === 0) : []
+    )
+    expect(Math.max(...xs)).toBeGreaterThan(right)
+    const drawn = scene.marks.flatMap((m) => (m._tag === "Text" ? m.lines.join(" ").split(/\s+/) : []))
+    for (
+      const word
+        of "Waiting Downloading Verifying Installing Configuring Uninstalling Exporting Reporting fetch got bytes checked edit settings remove export report"
+          .split(" ")
+    ) expect(drawn).toContain(word)
   })
 })

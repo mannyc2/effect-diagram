@@ -1,10 +1,11 @@
 /**
  * A type's page as a page document, built from what the type itself says (its guide, its catalog of parts, its
- * Mermaid keyword), its one-liner example drawn at 390 and 1440 px, the problem codes its drawings raised, and its
- * examples, drawn or planned. The character edits a reader's copy of this document like any guide's.
+ * Mermaid keyword), its one-liner example drawn at 390 and 1440 px, the problem codes it declares beyond the
+ * library's own (`Diagram.codes`), and its examples, drawn or planned. The character edits a reader's copy of this
+ * document like any guide's.
  */
 import * as Mermaid from "effect-diagram/Mermaid"
-import type * as Problem from "effect-diagram/Problem"
+import * as Problem from "effect-diagram/Problem"
 import type { Example } from "./Example.ts"
 import * as Page from "./Page.ts"
 import { partLines } from "./parts.ts"
@@ -17,11 +18,13 @@ export interface TypeInput {
   /** The example the page draws: the type's one-liner. */
   readonly example: Example
   readonly examples: ReadonlyArray<Entry>
-  /** The codes its examples raised when read and drawn, with how often. */
-  readonly codes: ReadonlyArray<{ readonly code: string; readonly severity: Problem.Severity; readonly count: number }>
 }
 
-export const typePage = ({ codes, example, examples, key }: TypeInput): Page.Page => {
+/** A code as the page lists it: its name, severity and summary, and what its fix does when it has one. */
+const codeLine = (c: Problem.TypeCodeInfo): string =>
+  `- \`${c.code}\` (${c.severity}): ${c.summary}${c.fix === undefined ? "" : ` Its fix ${c.fix}.`}`
+
+export const typePage = ({ example, examples, key }: TypeInput): Page.Page => {
   const codec = codecs[key]
   const d = codec.diagram
   const name = names[key]
@@ -63,13 +66,11 @@ export const typePage = ({ codes, example, examples, key }: TypeInput): Page.Pag
       {
         _tag: "text",
         id: "codes-list",
-        text: `${
-          codes.length === 0
-            ? "Its examples read and drew with no problems."
-            : `What reading and drawing its examples at 390 and 1440 px reported:\n\n${
-              codes.map((c) => `- \`${c.code}\` (${c.severity}), ${c.count} time${c.count === 1 ? "" : "s"}`).join("\n")
-            }`
-        }\n\nEvery type can raise the library's built-in codes; [the guide lists them](/g/plain#codes).`
+        text: d.codes.length === 0
+          ? `A ${name.toLowerCase()} declares no codes of its own: it raises the library's ${Problem.codes.length}, which ` +
+            "[the guide lists](/g/plain#codes)."
+          : `Its checks and drawing raise these beyond the library's own:\n\n${d.codes.map(codeLine).join("\n")}\n\n` +
+            `It raises the library's ${Problem.codes.length} as well, which [the guide lists](/g/plain#codes).`
       },
       { _tag: "heading", id: "examples", level: 2, text: "Its examples" },
       {

@@ -184,4 +184,19 @@ describe("Pie", () => {
       ["unhonored", "/layout/rules/0"]
     ])
   })
+  it("says a rule it honours that names no slice nor the pie", () => {
+    const model = read("pie\n  \"Dogs\" : 3\n  \"Cats\" : 2").model
+    const rules = [
+      { _tag: "Nudge", targets: ["Birds"], dx: 1 },
+      { _tag: "Size", targets: ["pie"], width: 200 },
+      { _tag: "Order", targets: { ids: ["Fish"] } }
+    ] as const
+    const { problems } = Effect.runSync(
+      Diagram.draw(Pie)(model, { width: 768, layout: { rules } }).pipe(Effect.provide(Testing.fixedText()))
+    )
+    expect(problems.filter((p) => p.at.startsWith("/layout/rules")).map((p) => [p.code, p.at])).toEqual([
+      ["unmet", "/layout/rules/0"],
+      ["unmet", "/layout/rules/2"]
+    ])
+  })
 })

@@ -9,7 +9,9 @@
  * generalization a solid line to a hollow triangle.
  *
  * Forms, each filling only what the author left unset: `wide` (left to right, Mermaid's default), `tall` (top to
- * bottom), `narrow` (top to bottom, line labels as numbered notes).
+ * bottom), `narrow` (top to bottom, line labels as numbered notes), `stacked` (one box a row in one column).
+ * Engines: the graph kit's, layered (the default) and manual; grid when the host offers it by name
+ * (`Layout.provide([Layout.grid])`).
  *
  * @since 1.0.0
  */
@@ -140,8 +142,10 @@ export const drawing: Diagram.Drawing<UseCaseDiagram> = (model, context) => {
   )
 }
 
-/** Wide first: Mermaid draws a use case diagram left to right. */
-export const forms: ReadonlyArray<Fit.Form<UseCaseDiagram>> = /*#__PURE__*/ [1, 0, 2].flatMap((i) => Kit.forms[i] ?? [])
+/** The graph kit's forms, wide first: Mermaid draws a use case diagram left to right. */
+export const forms: ReadonlyArray<Fit.Form<UseCaseDiagram>> = /*#__PURE__*/ [1, 0, 2, 3].flatMap((i) =>
+  Kit.forms[i] ?? []
+)
 
 export const engines: ReadonlyArray<Layout.Engine> = Kit.engines
 

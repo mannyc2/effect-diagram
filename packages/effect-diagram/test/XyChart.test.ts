@@ -212,6 +212,19 @@ describe("XyChart", () => {
     expect(baseY(bars.scene)).toBeCloseTo(lowest(bars.scene), 6)
   })
 
+  it("draws a line's dots only where its points sit a press target apart; closer, each is a bare part and target", () => {
+    const rows = (n: number) => Array.from({ length: n }, (_, i) => ({ label: `p${i}`, values: [Math.sin(i)] }))
+    const dense = draw({ x: { min: 0, max: 119 }, series: [{ kind: "line" }], rows: rows(120) }, 390)
+    const dots = dense.scene.marks.filter((k) => k._tag === "Ellipse")
+    expect(dots.length).toBe(120)
+    expect(dots.every((k) => k.paint?.fill === "none" && k.paint.stroke === undefined)).toBe(true)
+    expect(new Set(dots.map((k) => k.part)).size).toBe(120)
+    expect(codes(dense.problems)).not.toContain("omitted")
+    const sparse = draw({ series: [{ kind: "line" }], rows: rows(6) }, 768).scene.marks.filter((k) => k._tag === "Ellipse")
+    expect(sparse.length).toBe(6)
+    expect(sparse.every((k) => k.paint?.fill !== "none")).toBe(true)
+  })
+
   it("writes to Mermaid only what it holds, says what it drops, and never writes a gap as a value", () => {
     const model: Model = {
       series: [{ id: "annual", kind: "line", title: "Annual" }, { id: "decade", kind: "line" }, { kind: "bar" }, {

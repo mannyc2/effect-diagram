@@ -178,11 +178,9 @@ export const drawing: Diagram.Drawing<XyChart> = (model, context) => {
     })
   }
   for (const d of placed.dots) {
-    const paint = {
-      fill: paintOf(d.row, d.series, "line").fill ?? "accent",
-      stroke: "canvas",
-      strokeWidth: m.stroke.border
-    }
+    const paint = placed.bare === true
+      ? { fill: "none" }
+      : { fill: paintOf(d.row, d.series, "line").fill ?? "accent", stroke: "canvas", strokeWidth: m.stroke.border }
     const [rx, ry] = [d.width / 2, d.height / 2]
     const id = `${idOf(d.row)}.${keyOf(d.series)}`
     marks.push({

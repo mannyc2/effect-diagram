@@ -86,6 +86,8 @@ interface Frame {
   readonly baseline: readonly [number, number, number, number]
   readonly valueTitle: Label | undefined
   readonly categoryTitle: Label | undefined
+  /** A line's points sit closer than a press target: their dots are bare, each still its row's part and target. */
+  readonly bare?: boolean | undefined
 }
 export type Placed = Lists & Frame & {
   readonly layout: "columns" | "compact" | "rows"
@@ -121,6 +123,8 @@ const span = (lo: number, hi: number): readonly [number, number] => {
 }
 
 const LARGEST = 1e300
+/** A press target's least size, as the board's (WCAG 2.5.8). */
+const PRESS = 24
 const lab = (box: Text.Box, x: number, top: number, anchor: Label["anchor"], font: Text.Font): Label => ({
   box,
   x,
@@ -473,6 +477,8 @@ const upright = (p: Prep, out: Lists): Frame => {
     })
   }
   const dotR = m.stroke.emphasis * 1.5
+  // A dot for each point only where points sit a press target apart, as a line draws none unless they are told apart.
+  const bare = n > 1 && Math.abs(at(1) - at(0)) < PRESS
   for (const s of lineSeries) {
     order.forEach((r, k) => {
       const v = valueOf(r, s)
@@ -506,7 +512,7 @@ const upright = (p: Prep, out: Lists): Frame => {
   const ct = p.categoryTitle
   const categoryTitle = ct && lab(ct, x0 + (x1 - x0) / 2, bottom + 2 * g, "middle", fonts.axis)
   const height = bottom + (ct === undefined ? 0 : 2 * g + ct.height)
-  return { width, height, baseline: [x0, zero, x1, zero], valueTitle, categoryTitle }
+  return { width, height, baseline: [x0, zero, x1, zero], valueTitle, categoryTitle, bare }
 }
 
 /** A line's point labels: above the point, else below, else listed under the chart. */

@@ -88,7 +88,9 @@ title UDP
       }
       const boxes = bits.map((k) => Scene.bounds([k]))
       const touching = boxes.filter((a, i) =>
-        boxes.some((b, j) => j !== i && a.x < b.x + b.width + 4 && b.x < a.x + a.width + 4 && a.y < b.y + b.height && b.y < a.y + a.height)
+        boxes.some((b, j) =>
+          j !== i && a.x < b.x + b.width + 4 && b.x < a.x + a.width + 4 && a.y < b.y + b.height && b.y < a.y + a.height
+        )
       )
       expect(touching, `${width}`).toEqual([])
     }

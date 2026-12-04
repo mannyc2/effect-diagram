@@ -207,7 +207,10 @@ describe("XyChart", () => {
       const lines = draw({ series: [{ kind: "line" }], rows: values.map((v, i) => ({ label: `w${i}`, values: [v] })) })
       expect(baseY(lines.scene)).toBeCloseTo(lowest(lines.scene), 6)
     }
-    const bars = draw({ series: [{ kind: "bar" }], rows: [{ label: "a", values: [312] }, { label: "b", values: [431] }] })
+    const bars = draw({
+      series: [{ kind: "bar" }],
+      rows: [{ label: "a", values: [312] }, { label: "b", values: [431] }]
+    })
     expect(words(bars.scene, "axis.")).toContain("0")
     expect(baseY(bars.scene)).toBeCloseTo(lowest(bars.scene), 6)
   })
@@ -220,7 +223,9 @@ describe("XyChart", () => {
     expect(dots.every((k) => k.paint?.fill === "none" && k.paint.stroke === undefined)).toBe(true)
     expect(new Set(dots.map((k) => k.part)).size).toBe(120)
     expect(codes(dense.problems)).not.toContain("omitted")
-    const sparse = draw({ series: [{ kind: "line" }], rows: rows(6) }, 768).scene.marks.filter((k) => k._tag === "Ellipse")
+    const sparse = draw({ series: [{ kind: "line" }], rows: rows(6) }, 768).scene.marks.filter((k) =>
+      k._tag === "Ellipse"
+    )
     expect(sparse.length).toBe(6)
     expect(sparse.every((k) => k.paint?.fill !== "none")).toBe(true)
   })
@@ -241,7 +246,8 @@ describe("XyChart", () => {
       }))
       const meets = boxes.flatMap((a) =>
         boxes.filter((c) =>
-          a.id < c.id && a.id.endsWith(".value") && a.b.x < c.b.x + c.b.width - 0.5 && c.b.x < a.b.x + a.b.width - 0.5 &&
+          a.id < c.id && a.id.endsWith(".value") && a.b.x < c.b.x + c.b.width - 0.5 &&
+          c.b.x < a.b.x + a.b.width - 0.5 &&
           a.b.y < c.b.y + c.b.height - 0.5 && c.b.y < a.b.y + a.b.height - 0.5 && !c.id.startsWith(a.id.slice(0, -6))
         ).map((c) => `${a.id} on ${c.id}`)
       )

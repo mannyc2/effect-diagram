@@ -624,8 +624,8 @@ const check = (scene: Scene.Scene, all: boolean): ReadonlyArray<Problem.Problem>
  * paints (a palette token) over a fill the palette does not name, composited by its alpha over what is behind it,
  * keeps its colour where that reads 4.5:1, else takes in each scheme the first of the look's text colours, then black
  * and white, that does (on an opaque ground one of those two always does). A label a type paints `ink` (its words on
- * a fill the author chose, a palette name or a colour) takes that pick wherever it lies, the ground's tokens read in
- * each scheme. A label the author painted keeps its colour and is said `low-contrast`, with its ratio, where it reads
+ * a fill it leaves the text to the paint for: one the author chose, a palette name or a colour, or a pie's slice no
+ * text token reads on in both schemes) takes that pick wherever it lies, the ground's tokens read in each scheme. A label the author painted keeps its colour and is said `low-contrast`, with its ratio, where it reads
  * under 4.5:1, once a part. A scene with no colour the palette does not name comes back as it is.
  */
 export const legible = (scene: Scene.Scene, look: Look.Look): [Scene.Scene, Array<Problem.Problem>] => {

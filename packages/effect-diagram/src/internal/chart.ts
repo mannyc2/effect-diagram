@@ -110,8 +110,12 @@ export interface Paints {
   }>
   /** A fill under 3:1 on the canvas takes a 1 px edge outline (r11). */
   readonly outline: (fill: string) => Scene.Paint
-  /** The first label colour that passes 4.5:1 on `fill` in every scheme, or undefined. */
-  readonly onFill: (fill: string) => string | undefined
+  /**
+   * A label's colour on `fill`: the first of the look's text colours that passes 4.5:1 on it in every scheme, else
+   * `ink`, which the paint picks in each scheme (`Scenes.legible`). Tokens only, never a literal colour, which the
+   * paint would take for an author's.
+   */
+  readonly onFill: (fill: string) => string
 }
 
 export const paints = (look: Look.Look): Paints => {
@@ -155,7 +159,7 @@ export const paints = (look: Look.Look): Paints => {
     },
     outline: (fill) =>
       ratio(fill, "canvas") < 3 ? { fill, stroke: "edge", strokeWidth: look.metrics.stroke.border } : { fill },
-    onFill: (fill) => ["textOnAccent", "text", "#000000", "#ffffff"].find((c) => ratio(c, fill) >= 4.5)
+    onFill: (fill) => ["textOnAccent", "text"].find((c) => ratio(c, fill) >= 4.5) ?? "ink"
   }
 }
 

@@ -141,6 +141,24 @@ describe("Pie", () => {
     expect(scene.marks.some((m) => m.id === "slices/tiny.share")).toBe(false)
   })
 
+  it("paints each share in the look's colours, never a literal one the paint would take for an author's", () => {
+    // Five slices in the palette's first five colours. On blue the look's textOnAccent reads in both schemes; on the
+    // other four no text token does, so their shares are `ink`, which the paint picks in each scheme: the look's
+    // text, or black on vermilion, in light, and textOnAccent in dark. They were black, a colour the paint took for the
+    // author's, in both.
+    const slices = ["a", "b", "c", "d", "e"].map((label) => ({ label, value: 20 }))
+    const { problems, scene } = draw({ slices })
+    const shares = scene.marks.filter((m) => m.id.endsWith(".share"))
+    expect([codes(problems), shares.length]).toEqual([[], 5])
+    expect(shares.map((m) => [m.paint?.fill, scene.palette[m.paint?.fill ?? ""]])).toEqual([
+      ["textOnAccent", { light: "#ffffff", dark: "#03060d" }],
+      ["ink-1a202803060d", { light: "#1a2028", dark: "#03060d" }],
+      ["ink-1a202803060d", { light: "#1a2028", dark: "#03060d" }],
+      ["ink-00000003060d", { light: "#000000", dark: "#03060d" }],
+      ["ink-1a202803060d", { light: "#1a2028", dark: "#03060d" }]
+    ])
+  })
+
   it("labels a pie past eight slices at its slices, with leaders, and draws no legend", () => {
     const slices = Array.from({ length: 10 }, (_, i) => ({ label: `part ${i}`, value: 10 - i }))
     for (const width of [390, 1440]) {

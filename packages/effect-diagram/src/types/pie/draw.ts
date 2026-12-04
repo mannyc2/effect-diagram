@@ -349,7 +349,7 @@ export const drawing: Diagram.Drawing<Pie> = (model, context) => {
     const [lx, ly] = [Math.sin(mid) * rs * labelAt, -Math.cos(mid) * rs * labelAt]
     const fill = s.style.color ?? ink.onFill(s.fill)
     const top = sy + ly - box.height / 2
-    if (fill === undefined || !inside(lx, ly, box.width + 2 * g, box.height, ring * r, rs, s.from, s.to)) {
+    if (!inside(lx, ly, box.width + 2 * g, box.height, ring * r, rs, s.from, s.to)) {
       off.push(s.slice.label)
     } else shares.push(Chart.text(`${s.part}.share`, box, font, { x: sx + lx, top, anchor: "middle", fill }, s.tags))
   }

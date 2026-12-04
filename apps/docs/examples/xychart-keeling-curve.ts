@@ -26,12 +26,6 @@ const read = Data.csv(XyChart, { columns: { average: "Monthly mean", deseasonali
 )
 if (Result.isFailure(read)) throw read.failure
 const dates = read.success.rows.map((r) => Number(r.label))
-const model = {
-  ...read.success,
-  title: "CO₂ at Mauna Loa (ppm)",
-  x: { min: Math.min(...dates), max: Math.max(...dates) },
-  series: read.success.series.map((s) => ({ ...s, kind: "line" as const }))
-}
 const ppm = read.success.rows.map((r) => r.values[0] ?? 0)
 const [firstRow, lastRow] = [rows[0]?.split(",") ?? [], rows.at(-1)?.split(",") ?? []]
 const months = [
@@ -49,6 +43,16 @@ const months = [
   "December"
 ]
 const month = (r: ReadonlyArray<string>) => `${months[Number(r[1]) - 1] ?? r[1]} ${r[0]}`
+const model = {
+  ...read.success,
+  title: "CO₂ at Mauna Loa",
+  description: `Monthly mean CO₂ at Mauna Loa in ppm, ${month(firstRow)} to ${
+    month(lastRow)
+  }, and the same with the seasons taken out`,
+  x: { title: "year", min: Math.min(...dates), max: Math.max(...dates) },
+  y: { title: "ppm" },
+  series: read.success.series.map((s) => ({ ...s, kind: "line" as const }))
+}
 
 export default Example.make({
   id: "xychart-keeling-curve",

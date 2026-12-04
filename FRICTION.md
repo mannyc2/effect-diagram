@@ -3529,3 +3529,21 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
 - Win it back: a shared way for layout rules to name parts (`Part.ref` on `Layout.Rule` targets, so check.ts's
   catalog checks cover every type's rules, a change to `Diagram.fields`) moves the check out of this entry and gives
   the other types the same report (NOTES.md, "Step 13: examples (ex-graphs-grid)", rules naming no part).
+
+## 2026-12-04: bytes docs page /, 174,900 -> 179,900 (the gallery grows)
+
+- Step and commit: 13 (lane ex-charts-maps), the commit that adds this entry; the row in that commit
+- Measurement: 179,867 B gzip by `bun bench/gates/bytes.ts` after `bun run docs:build` on the lane (load 35.22),
+  rounded up to 100 B. Rewrite at eaa52ad3, which the lane merged, weighs 169,144 (NOTES.md, step 14).
+- Cause: the lane's 23 drawn examples replace planned cards, and each has a gallery entry that the home page's
+  search island carries: title, story, cite, url and `head`, the first six lines of the text
+  (apps/docs/src/build.ts). Measured on the built page by cutting one entry out and gzipping again:
+  xychart-keeling-curve's entry first cost 5,627 B, its head holding both of its 824-value series lines; the others
+  about 320 B each, their stories longer than the catalog's one-liners they replace (367 characters on average
+  against 186 for the other examples).
+- Smaller changes tried: xychart-keeling-curve's model given its accessible description and axis titles (written as
+  `accDescr`, `x-axis "year"` and `y-axis "ppm"`), so its head holds one series line, not two: 182,288 -> 179,867;
+  its entry now costs 3,205 B.
+- Win it back: build.ts's `head` takes six lines whatever their length. Capped at 300 characters, the 17 heads longer
+  than that give back 3,777 B on this page (keeling's 6,732 characters the longest, the next 2,021); the lead's call,
+  since the search reads it.

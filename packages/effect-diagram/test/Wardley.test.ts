@@ -142,4 +142,24 @@ effect-diagram -> Browser`)
       "links/A->B#tail"
     ])
   })
+
+  it("paints a component's dot, a link and its arrowhead and words from look rules, and says what it does not draw", () => {
+    const m = model("wardley-beta\ncomponent A [0.8, 0.2]\ncomponent B [0.2, 0.8]\nA +> B\nnote \"n\" [0.5, 0.5]")
+    const look = {
+      rules: [
+        { when: { collection: "nodes", ids: ["A"] }, set: { fill: "danger", color: "accent", icon: "star" } },
+        { when: { collection: "links" }, set: { stroke: "accentLine", dash: [2, 2] } },
+        { when: { collection: "nodes", ids: ["B"] }, set: { hidden: true } }
+      ]
+    }
+    const { problems, scene } = draw({ ...m, look })
+    const paint = (id: string) => scene.marks.find((k) => k.id === id)?.paint
+    expect(paint("nodes/A#dot")?.fill).toBe("danger")
+    expect(paint("nodes/A#label")?.fill).toBe("accent")
+    expect(paint("nodes/A")?.fill).toBe("none")
+    expect(paint("links/A->B")).toMatchObject({ stroke: "accentLine", dash: [2, 2] })
+    expect(paint("links/A->B#head")?.fill).toBe("accentLine")
+    expect(scene.marks.some((k) => k.part === "nodes/B")).toBe(false)
+    expect(problems.filter((p) => p.code === "unhonored").map((p) => p.at)).toEqual(["/look/rules/0/set/icon"])
+  })
 })

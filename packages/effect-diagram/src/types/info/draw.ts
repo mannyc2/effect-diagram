@@ -1,5 +1,6 @@
 /**
  * Info, part 2 of 4: the drawing, Schema-free: the title, then the library's name and version under it in `text2`.
+ * It has no parts, so each look rule for it is said `unhonored`.
  *
  * @since 1.0.0
  */
@@ -7,6 +8,7 @@ import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import * as Run from "../../internal/run.ts"
 import * as Scenes from "../../internal/scene.ts"
+import { looksNone } from "../../internal/unhonored.ts"
 import type * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
 import type { Info } from "./model.ts"
@@ -36,7 +38,8 @@ export const drawing: Diagram.Drawing<Info> = (model, context) => {
   const empty = Scenes.empty(width + 2 * margin, y - 8 + 2 * margin)
   const base = Scenes.translate({ ...empty, marks }, { x: margin, y: margin })
   const said = { type: "info", title: model.title ?? "", description: model.description ?? describe(model) }
-  return Run.done({ ...base, ...said })
+  const fit = { ...base.fit, problems: looksNone("info", context.look, model.look?.rules) }
+  return Run.done({ ...base, ...said, fit })
 }
 
 /** One form: two lines of words, which wrap in a narrow room. */

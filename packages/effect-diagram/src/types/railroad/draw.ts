@@ -14,6 +14,7 @@
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import { counted } from "../../internal/keys.ts"
+import { styled } from "../../internal/order.ts"
 import * as Run from "../../internal/run.ts"
 import * as Scenes from "../../internal/scene.ts"
 import { honorsNone } from "../../internal/unhonored.ts"
@@ -416,9 +417,14 @@ export const drawing: Diagram.Drawing<Railroad> = (model, context) => {
     width = Math.max(width, r.right)
   }
   const empty = Scenes.empty(width + 2 * margin, Math.max(0, y - 20) + 2 * margin)
-  const base = Scenes.translate({ ...empty, marks }, { x: margin, y: margin })
+  // The look's rules on each rule's marks: its pieces' boxes and its start and end take fill, stroke, strokeWidth,
+  // dash and opacity, its track all but fill, its words `color`; `hidden` leaves the rule out but keeps its place.
+  const keyed = model.rules.map((r) => ["rules", r.id, r, `rules/${r.id}`] as const)
+  const look = styled(context.look, "railroad", () => keyed, model.look?.rules, /^#\d+$/)
+  const base = Scenes.translate({ ...empty, marks: look.paint(marks) }, { x: margin, y: margin })
   return Run.done({
     ...base,
+    fit: { ...base.fit, problems: look.problems },
     type: "railroad",
     title: model.title ?? "",
     description: model.description ?? describe(model),

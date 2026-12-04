@@ -78,4 +78,30 @@ describe("Railroad", () => {
     const narrow = draw(m, 390)
     expect(narrow.scene.width).toBeLessThanOrEqual(390)
   })
+
+  it("paints a rule's pieces, track and words from a look rule, hides a rule, and says what it does not draw", () => {
+    const m = model("railroad-ebnf-beta\na = \"x\" , b ;\nb = \"y\" ;")
+    const look = {
+      rules: [
+        {
+          when: { ids: ["a"] },
+          set: { fill: "danger", stroke: "accentLine", color: "accent", size: "title" as const }
+        },
+        { when: { ids: ["b"] }, set: { hidden: true } }
+      ]
+    }
+    const { problems, scene } = Effect.runSync(
+      Diagram.draw(Railroad)({ ...m, look }, { width: 768 }).pipe(Effect.provide(Testing.fixedText()))
+    )
+    const mine = scene.marks.filter((k) => k.part === "rules/a")
+    expect(mine.filter((k) => k._tag === "Rect" && k.role === "node").map((k) => k.paint?.fill)).toEqual([
+      "danger",
+      "danger"
+    ])
+    expect(mine.filter((k) => k._tag === "Path").every((k) => k.paint?.stroke === "accentLine")).toBe(true)
+    expect(mine.filter((k) => k._tag === "Text").every((k) => k.paint?.fill === "accent")).toBe(true)
+    expect(scene.marks.find((k) => k.id === "rules/a")?.paint?.fill).toBe("none")
+    expect(scene.marks.some((k) => k.part === "rules/b")).toBe(false)
+    expect(problems.filter((p) => p.code === "unhonored").map((p) => p.at)).toEqual(["/look/rules/0/set/size"])
+  })
 })

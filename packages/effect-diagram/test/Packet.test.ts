@@ -95,4 +95,30 @@ title UDP
       expect(touching, `${width}`).toEqual([])
     }
   })
+
+  it("paints a field's box and words from a look rule, hides a field, and says what it does not draw", () => {
+    const m = model("packet\n0-15: \"Source\"\n16-31: \"Target\"")
+    const look = {
+      rules: [
+        {
+          when: { ids: ["Source"] },
+          set: { fill: "danger", stroke: "accentLine", color: "accent", shape: "pill" as const }
+        },
+        { when: { ids: ["Target"] }, set: { hidden: true } }
+      ]
+    }
+    const grid = draw({ ...m, look }, 1440)
+    const paint = (s: Scene.Scene, id: string) => s.marks.find((k) => k.id === id)?.paint
+    expect(paint(grid.scene, "fields/Source")).toMatchObject({ fill: "danger", stroke: "accentLine" })
+    expect(paint(grid.scene, "fields/Source#label")?.fill).toBe("accent")
+    expect(grid.scene.marks.some((k) => k.part === "fields/Target")).toBe(false)
+    expect(grid.problems.filter((p) => p.code === "unhonored").map((p) => [p.at, p.fix?.[0]])).toEqual([
+      ["/look/rules/0/set/shape", { op: "remove", path: "/look/rules/0/set/shape" }]
+    ])
+    // In the list a field's box is its bar; the box round it stays a press target with no fill.
+    const list = draw({ ...m, look }, 200).scene
+    expect(list.fit.form).toBe("list")
+    expect(paint(list, "fields/Source#bar-1")?.fill).toBe("danger")
+    expect(paint(list, "fields/Source")?.fill).toBe("none")
+  })
 })

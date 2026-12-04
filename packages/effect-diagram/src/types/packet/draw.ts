@@ -14,6 +14,7 @@
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import { counted } from "../../internal/keys.ts"
+import { styled } from "../../internal/order.ts"
 import * as Run from "../../internal/run.ts"
 import * as Scenes from "../../internal/scene.ts"
 import { honorsNone } from "../../internal/unhonored.ts"
@@ -117,14 +118,25 @@ const canvas = (model: Packet, context: Diagram.Context) => {
     return undefined
   }
   const top = title === undefined ? 0 : title.height + 12
-  return { m, room, margin, marks, problems, points, text, rect, say, fonts, top, fit, measure }
+  return { m, look: context.look, room, margin, marks, problems, points, text, rect, say, fonts, top, fit, measure }
 }
 type Canvas = ReturnType<typeof canvas>
 
-const finish = (model: Packet, c: Canvas) => {
+/**
+ * The scene, the look's rules on each field's marks: its box (`shapes` says which marks those are in the form) takes
+ * fill, stroke, strokeWidth, dash and opacity, its words and bit numbers `color`; `hidden` leaves the field out but
+ * keeps its place; what else a rule sets is said `unhonored`.
+ */
+const finish = (model: Packet, c: Canvas, shapes: RegExp) => {
   const b = Scenes.bounds(c.marks)
+  const keyed = model.fields.map((f) => ["fields", f.id, f, `fields/${f.id}`] as const)
+  const look = styled(c.look, "packet", () => keyed, model.look?.rules, shapes)
+  c.problems.push(...look.problems)
   const empty = Scenes.empty(Math.max(0, b.x + b.width) + 2 * c.margin, Math.max(0, b.y + b.height) + 2 * c.margin)
-  const base = Scenes.translate({ ...empty, marks: c.marks, points: c.points }, { x: c.margin, y: c.margin })
+  const base = Scenes.translate({ ...empty, marks: look.paint(c.marks), points: c.points }, {
+    x: c.margin,
+    y: c.margin
+  })
   const description = model.description ?? describe(model)
   return Run.done({
     ...base,
@@ -189,7 +201,7 @@ const grid = (model: Packet, c: Canvas) => {
     y += h + (under.length === 0 ? 0 : 4 + under.length * 18) + GAP
   }
   if (moved.length > 0) c.say("moved-label", `${moved.join(", ")}: labels under their rows`)
-  return finish(model, c)
+  return finish(model, c, /^(#\d+)?$/)
 }
 
 const label = (model: Packet, p: Piece) => model.fields[p.field]?.label ?? ""
@@ -223,7 +235,7 @@ const list = (model: Packet, c: Canvas) => {
     c.points[part] = { x: inner / 2, y: (start + y) / 2 }
     y += 10
   })
-  return finish(model, c)
+  return finish(model, c, /^#bar-\d+$/)
 }
 
 export const drawing: Diagram.Drawing<Packet> = (model, context) =>

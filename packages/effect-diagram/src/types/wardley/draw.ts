@@ -19,6 +19,8 @@
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import { counted, escape, keysOf } from "../../internal/keys.ts"
+import * as Looks from "../../internal/look.ts"
+import { type Keyed, styled } from "../../internal/order.ts"
 import * as Run from "../../internal/run.ts"
 import * as Scenes from "../../internal/scene.ts"
 import { honorsNone } from "../../internal/unhonored.ts"
@@ -584,7 +586,11 @@ export const drawing: Diagram.Drawing<Wardley> = (model, context) => {
   const top = margin + (title === undefined ? 0 : title.height + 12)
   const width = Math.max(b.width, title?.width ?? 0) + 2 * margin
   const empty = Scenes.empty(width, top + b.height + margin)
-  const base = Scenes.translate({ ...empty, marks: c.marks, points: c.points }, { x: margin - b.x, y: top - b.y })
+  const look = looked(model, context.look)
+  const base = Scenes.translate({ ...empty, marks: look.paint(c.marks), points: c.points }, {
+    x: margin - b.x,
+    y: top - b.y
+  })
   const heading: ReadonlyArray<Scene.Mark> = title === undefined ? [] : [{
     _tag: "Text",
     id: "title",
@@ -604,8 +610,37 @@ export const drawing: Diagram.Drawing<Wardley> = (model, context) => {
     description: model.description ?? describe(model),
     marks: [...heading, ...base.marks],
     layout: honorsNone("wardley", context.settings.rules),
-    fit: { ...base.fit, problems: c.problems }
+    fit: { ...base.fit, problems: [...c.problems, ...look.problems] }
   })
+}
+
+/**
+ * The look's rules on each part's marks: a component's dot takes fill, stroke, strokeWidth, dash and opacity, its lines
+ * (a link, the evolve arrow) all but fill and an arrowhead the stroke as its fill, its words `color`; `hidden` leaves
+ * the part out but keeps its place; what else a rule sets is said `unhonored`.
+ */
+const looked = (model: Wardley, look: Look.Look) => {
+  const at = (key: string, list: ReadonlyArray<unknown>) =>
+    keysOf(list, { key, id: "id" }).map((k, i) => [key, k, list[i], `${key}/${k}`] as const)
+  const keyed: Keyed = [
+    ...model.nodes.map((n) => ["nodes", n.id, n, `nodes/${n.id}`] as const),
+    ...keysOf(model.links, LINKS).map((k, i) => ["links", k, model.links[i], `links/${k}`] as const),
+    ...at("notes", model.notes ?? []),
+    ...at("annotations", model.annotations ?? []),
+    ...at("forces", model.forces ?? [])
+  ]
+  const kit = styled(look, "wardley", () => keyed, model.look?.rules, /^#dot$/)
+  const [style, parts] = [Looks.styler(look, "wardley"), new Map(keyed.map(([c, k, e, n]) => [n, [c, k, e] as const]))]
+  const head = (k: Scene.Mark): Scene.Mark => {
+    const at = k.part === undefined || !/#(head|tail|evolve-head)$/.test(k.id) ? undefined : parts.get(k.part)
+    const stroke = at === undefined ? undefined : style(...at, k.role).stroke
+    return stroke === undefined ? k : { ...k, paint: { ...k.paint, fill: stroke } }
+  }
+  const any = Looks.rulesOf(look, "wardley").some((r) => r.when.state === undefined)
+  return {
+    paint: (marks: ReadonlyArray<Scene.Mark>) => (any ? kit.paint(marks).map(head) : marks),
+    problems: kit.problems
+  }
 }
 
 /** One form: the plot gives up the width the room lacks, so the ladder lays it out once. */

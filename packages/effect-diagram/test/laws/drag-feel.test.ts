@@ -15,6 +15,8 @@ import { Ishikawa } from "effect-diagram/types/ishikawa"
 import { Journey } from "effect-diagram/types/journey"
 import { Kanban } from "effect-diagram/types/kanban"
 import { Mindmap } from "effect-diagram/types/mindmap"
+import { Pie } from "effect-diagram/types/pie"
+import { QuadrantChart } from "effect-diagram/types/quadrant"
 import { Sankey } from "effect-diagram/types/sankey"
 import { Sequence } from "effect-diagram/types/sequence"
 import { Timeline } from "effect-diagram/types/timeline"
@@ -64,7 +66,8 @@ describe("the feel laws, by the drag fuzzer", () => {
       expectAll(results, ["reach", "still", "blend"])
     }).pipe(Effect.provide(Testing.fixedText())), 120_000)
 
-  // The types whose generated drags reach a state; the charts (pie, xychart, radar, quadrant, venn) drag nothing.
+  // The types whose drags reach a state: pie's and sankey's values and quadrant's points are varies; xychart, radar
+  // and venn drag nothing.
   const feel = <M, E>(name: string, type: Diagram.Diagram<M, E>) =>
     it.effect(`hold for ${name}'s generated drags, on its example and generated models`, () =>
       Effect.gen(function*() {
@@ -77,6 +80,8 @@ describe("the feel laws, by the drag fuzzer", () => {
   feel("Journey", Journey)
   feel("Kanban", Kanban)
   feel("Mindmap", Mindmap)
+  feel("Pie", Pie)
+  feel("QuadrantChart", QuadrantChart)
   feel("Sankey", Sankey)
   feel("Sequence", Sequence)
   feel("Timeline", Timeline)

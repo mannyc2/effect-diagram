@@ -15,6 +15,7 @@
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import { hash } from "../../internal/hash.ts"
+import { counted } from "../../internal/keys.ts"
 import * as Looks from "../../internal/look.ts"
 import * as Run from "../../internal/run.ts"
 import * as Scenes from "../../internal/scene.ts"
@@ -134,7 +135,7 @@ const grow = (model: Treemap) => {
 export const describe = (model: Treemap): string => {
   const { roots, leaves } = grow(model)
   const [total, fmt] = [roots.reduce((s, b) => s + b.value, 0), formatter(model.valueFormat ?? ",")]
-  const out = [`${model.title ?? "A treemap"}: ${leaves} leaves, ${fmt(total)} in all.`]
+  const out = [`${model.title ?? "A treemap"}: ${counted(leaves, "leaf", "leaves")}, ${fmt(total)} in all.`]
   const visit = (b: Box, depth: number): void => {
     const share = total > 0 ? ((b.value / total) * 100).toFixed(b.value / total < 0.1 ? 1 : 0) : "0"
     out.push(`${"  ".repeat(depth)}- ${b.n.name ?? b.n.id}: ${fmt(b.value)} (${share}%)`)

@@ -3,8 +3,14 @@
  *
  *   bun bench/codes.ts            print the table
  *   bun bench/codes.ts --write    write it into MIGRATING.md between its markers
- *   bun bench/codes.ts --check    exit 1 when MIGRATING.md's table differs from this script's
+ *   bun bench/codes.ts --check    exit 1 when MIGRATING.md's table differs from this script's, or the fixture from
+ *                                 9fed63dc's source (that part only where git has 9fed63dc's objects)
  *   bun bench/codes.ts --list     today's codes with the files that make them, and the rewrite's codes
+ *   bun bench/codes.ts --fixture  collect today's codes from 9fed63dc's source into bench/fixtures/codes-0.1.0-beta.0.json
+ *
+ * The table, --list and bench/test/codes.test.ts read today's codes from that fixture, so they hold in any checkout
+ * (CI's included, whatever its depth); only --fixture and --check read git. 9fed63dc never changes, so the fixture
+ * moves only when the collector below does.
  *
  * Today's codes are collected from the source of 0.1.0-beta.0 (`main` at 9fed63dc, read from git's objects, so any
  * clone sharing them reads the same): every `code:` property given a string (both arms of a conditional), every
@@ -31,6 +37,8 @@ const SRC = path.join(ROOT, "packages/effect-diagram/src")
 /** 0.1.0-beta.0: `main` when the rewrite began. */
 export const TODAY = "9fed63dc"
 export const MIGRATING = path.join(ROOT, "MIGRATING.md")
+/** Today's codes as `--fixture` collected them from TODAY's source. */
+export const FIXTURE = path.join(ROOT, "bench/fixtures/codes-0.1.0-beta.0.json")
 const BEGIN = "<!-- codes:begin (bun bench/codes.ts --write) -->"
 const END = "<!-- codes:end -->"
 
@@ -132,6 +140,35 @@ export const today = async (): Promise<Today> => {
   }
   const sorted = new Map([...codes].sort(([a], [b]) => a.localeCompare(b)).map(([c, f]) => [c, [...f].sort()]))
   return { codes: sorted, unread }
+}
+
+/** Whether git has TODAY's objects (a shallow clone does not). */
+export const canReadToday = (): boolean =>
+  spawnSync("git", ["cat-file", "-e", `${TODAY}^{commit}`], { cwd: ROOT }).status === 0
+
+/** The fixture's text for today's codes: each code with the files that make it, and the `code:` sites not read. */
+export const fixtureText = (t: Today): string =>
+  `${
+    JSON.stringify(
+      {
+        note:
+          `0.1.0-beta.0's problem codes, collected from ${TODAY}'s source by \`bun bench/codes.ts --fixture\`: each code with the files under src that make it, and the code: sites the collector does not read. bench/test/codes.test.ts and the MIGRATING.md table read this file.`,
+        source: TODAY,
+        codes: Object.fromEntries(t.codes),
+        unread: t.unread
+      },
+      null,
+      1
+    )
+  }\n`
+
+/** Today's codes as the fixture holds them. */
+export const fixture = (): Today => {
+  const json = JSON.parse(fs.readFileSync(FIXTURE, "utf8")) as {
+    readonly codes: Record<string, ReadonlyArray<string>>
+    readonly unread: ReadonlyArray<string>
+  }
+  return { codes: new Map(Object.entries(json.codes)), unread: json.unread }
 }
 
 export interface Rewrite {
@@ -601,8 +638,18 @@ export const written = (text: string): string | undefined => {
 
 if (import.meta.main) {
   const argv = process.argv.slice(2)
-  if (argv.includes("--list")) {
+  if (argv.includes("--fixture")) {
     const t = await today()
+    fs.writeFileSync(FIXTURE, fixtureText(t))
+    console.log(
+      `codes: wrote ${t.codes.size} codes and ${t.unread.length} unread sites from ${TODAY} into ${
+        path.relative(ROOT, FIXTURE)
+      }`
+    )
+    process.exit(0)
+  }
+  if (argv.includes("--list")) {
+    const t = fixture()
     for (const [code, files] of t.codes) console.log(`${code}\t${files.join(" ")}`)
     console.log(`today: ${t.codes.size} codes; unread: ${t.unread.length}`)
     for (const u of t.unread) console.log(`  unread ${u}`)
@@ -611,7 +658,7 @@ if (import.meta.main) {
     for (const [code, file] of r.types) console.log(`  ${code}\t${file}`)
     process.exit(0)
   }
-  const t = table(await today(), await rewrite())
+  const t = table(fixture(), await rewrite())
   const wrong = [
     ...t.unmapped.map((c) => `today makes ${c}, and MAP has no row for it`),
     ...t.extra.map((c) => `MAP has a row for ${c}, which today does not make`),
@@ -633,5 +680,10 @@ if (import.meta.main) {
       process.exit(1)
     }
     console.log(`codes: MIGRATING.md's table matches (${t.codes} codes)`)
+    if (!canReadToday()) console.log(`codes: git has no ${TODAY} here, so the fixture is not checked against it`)
+    else if (fs.readFileSync(FIXTURE, "utf8") !== fixtureText(await today())) {
+      console.error(`codes: ${path.relative(ROOT, FIXTURE)} differs from ${TODAY}'s source; run --fixture`)
+      process.exit(1)
+    } else console.log(`codes: the fixture matches ${TODAY}'s source`)
   } else console.log(t.markdown)
 }

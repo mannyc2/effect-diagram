@@ -12,7 +12,7 @@
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import * as Chart from "../../internal/chart.ts"
-import { escape } from "../../internal/keys.ts"
+import { counted, escape } from "../../internal/keys.ts"
 import * as Looks from "../../internal/look.ts"
 import * as Run from "../../internal/run.ts"
 import type * as Problem from "../../Problem.ts"
@@ -72,7 +72,7 @@ export const describe = (model: XyChart): string => {
   const first = model.rows.slice(0, 5).map((r) => r.label).join(", ")
   const over = model.rows.length === 0
     ? ""
-    : ` over ${model.rows.length} categories (${first}${model.rows.length > 5 ? ", ..." : ""})`
+    : ` over ${counted(model.rows.length, "category", "categories")} (${first}${model.rows.length > 5 ? ", ..." : ""})`
   const up = model.y?.title === undefined ? "" : `, ${model.y.title} up`
   return `${model.title === undefined ? "" : `${model.title}: `}a chart of ${kinds}${over}${up}.`
 }

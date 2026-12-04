@@ -13,6 +13,7 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
+import { counted } from "../../internal/keys.ts"
 import * as Run from "../../internal/run.ts"
 import * as Scenes from "../../internal/scene.ts"
 import { honorsNone } from "../../internal/unhonored.ts"
@@ -57,7 +58,7 @@ const said = (n: Node): string => {
 /** Alt text: the title, the count, then each rule as text. */
 export const describe = (model: Railroad): string =>
   [
-    `${model.title ?? "A railroad diagram"}: ${model.rules.length} rules.`,
+    `${model.title ?? "A railroad diagram"}: ${counted(model.rules.length, "rule", "rules")}.`,
     ...model.rules.map((r) => `- ${r.name} = ${said(r.definition)}`)
   ].join("\n")
 
@@ -265,7 +266,8 @@ const ruleOf = (rule: Rule, context: Diagram.Context, marks: Array<Scene.Mark>, 
     switch (node.type) {
       case "terminal":
         return leaf(
-          /^ +$/.test(node.value) ? "␣".repeat(node.value.length) : node.value.replace(/\n/g, "\\n"),
+          // A terminal of spaces shows each as a middle dot, as editors show spaces: Geist has no visible-space glyph.
+          /^ +$/.test(node.value) ? "·".repeat(node.value.length) : node.value.replace(/\n/g, "\\n"),
           "terminal",
           avail
         )

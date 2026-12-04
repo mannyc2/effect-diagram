@@ -225,8 +225,11 @@ const taking = (tests: Tests | undefined, key: string, element: unknown, site: P
   return inner.length > 0 && tests !== undefined && breaks(tests, key, element, [inner]) ? [] : inner
 }
 
-/** Duplicate ids and references that name no part, on raw or decoded input. */
-export const refProblems = (cat: Part.Catalog, doc: unknown, tests?: Tests, removals?: Array<Path>) => {
+/**
+ * Duplicate ids and references that name no part, on raw or decoded input. A dangling name retargets to its nearest id
+ * only within `reach` edits (by default `Keys.inReach`'s, a third of its length); past it, its fix is salvage's removal.
+ */
+export const refProblems = (cat: Part.Catalog, doc: unknown, tests?: Tests, removals?: Array<Path>, reach?: number) => {
   const colls = Keys.collsOf(cat)
   const out: Array<Problem.Problem> = []
   const named = new Map<string, { readonly ids: Set<string>; readonly keys: Array<string>; readonly tokens: Path }>()
@@ -260,13 +263,14 @@ export const refProblems = (cat: Part.Catalog, doc: unknown, tests?: Tests, remo
     const candidates = site.to.flatMap((t) => [...(named.get(t)?.ids ?? [])]).filter((c) => c !== own)
     const other = colls.find((c) => c.key === site.from)?.ends?.find((f) => f !== path[0])
     const near = Keys.nearest(v, candidates, other === undefined ? undefined : String(Keys.valueAt(e, [other])))
+    const fit = Keys.inReach(v, near, reach)
     const token = named.get(site.from)?.tokens[i] ?? i
     const there = Keys.pointer([site.from, token, ...path])
     const gone = taking(tests, site.from, e, site, path)
     removals?.push([site.from, i, ...gone])
     const unset = gone.length === path.length ? `unsets the reference to ${v}` : `removes what must name ${v}`
-    const fix: PlainPatch.Operation = near !== undefined
-      ? { op: "replace", path: there, value: near, description: `retargets ${v} to ${near}, the nearest id` }
+    const fix: PlainPatch.Operation = fit !== undefined
+      ? { op: "replace", path: there, value: fit, description: `retargets ${v} to ${fit}, the nearest id` }
       : { op: "remove", path: Keys.pointer([site.from, token, ...gone]), description: unset }
     const message = `${site.at.filter((t) => t !== "*").join(".")} names ${v}, which is no part of ${
       site.to.join(" or ")
@@ -292,15 +296,12 @@ export const invalid = (problems: ReadonlyArray<Problem.Problem>): Problem.Diagr
 }
 
 /** Decodes and checks: every problem, warnings included, and the model when it has no errors. */
-export const inspect = <M>(
-  schema: Codec<M>,
-  doc: unknown
-): { readonly model: M | undefined; readonly problems: Array<Problem.Problem> } => {
+export const inspect = <M>(schema: Codec<M>, doc: unknown, reach?: number) => {
   const colls = Keys.collsOf(Part.catalog(schema))
   const out: Array<Problem.Problem> = []
   const strict = Schema.decodeUnknownResult(schema, { errors: "all", onExcessProperty: "error" })(doc)
   if (Result.isFailure(strict)) fromIssue(strict.failure.issue, [], doc, colls, out)
-  out.push(...refProblems(Part.catalog(schema), doc, elementTests(schema)))
+  out.push(...refProblems(Part.catalog(schema), doc, elementTests(schema), undefined, reach))
   if (out.some(Problem.isError)) return { model: undefined, problems: out }
   const loose = Result.isSuccess(strict) ? strict : Schema.decodeUnknownResult(schema)(doc)
   return { model: Result.isSuccess(loose) ? loose.success : undefined, problems: out }
@@ -320,10 +321,10 @@ export const check = <M>(
 }
 
 /** Every problem; past `maxParts`, only `too-large`. */
-export const problems = <M>(schema: Codec<M>, doc: unknown, budget?: Partial<Plain.Limits>) => {
+export const problems = <M>(schema: Codec<M>, doc: unknown, budget?: Partial<Plain.Limits>, reach?: number) => {
   const { maxParts } = Plain.limits(budget)
   const n = parts(Part.catalog(schema), doc)
-  return n > maxParts ? { model: undefined, problems: [tooLargeProblem(maxParts, n)] } : inspect(schema, doc)
+  return n > maxParts ? { model: undefined, problems: [tooLargeProblem(maxParts, n)] } : inspect(schema, doc, reach)
 }
 
 /** A pointer's tokens, each array index as a number. */

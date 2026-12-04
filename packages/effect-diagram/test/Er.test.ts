@@ -107,13 +107,20 @@ describe("ErDiagram", () => {
     // A foot and a ring for zero or more at NAMED-DRIVER, two bars for exactly one at CAR.
     expect([ends("head").length, ends("tail").length]).toEqual([2, 1])
     // At 390 px #11's attribute tables stay side by side and scroll, reported (today's draws 691 px).
-    const told = ["lossy", "form-changed", "wrapped", "moved-label", "text-floor"]
+    const told = ["lossy", "form-changed", "wrapped", "moved-label", "text-floor", "low-contrast"]
     const found = [390, 768, 1440].flatMap((width) =>
       docs.flatMap((text, i) =>
         draw(read(text), width).problems.filter((p) => !told.includes(p.code)).map((p) => `#${i}@${width} ${p.code}`)
       )
     )
     expect(found).toEqual(["#11@390 scrolls"])
+    // The authors' text colours under 4.5:1 on their own fills are kept and said, with the part and the ratio.
+    const low = docs.flatMap((text, k) =>
+      draw(read(text), 390).problems.flatMap((p) => (p.code === "low-contrast" ? [`#${k} ${p.message}`] : []))
+    )
+    expect(low).toEqual([
+      "#20 entities/id2#label (#fff) on #bbf in light is 1.80:1, under 4.5:1"
+    ])
   })
 
   it("puts a self relation's label beside its loop, out from the loop's middle, not a label's width past it", () => {

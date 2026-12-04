@@ -39,13 +39,13 @@ boundaries/serve#back Rect 36 274 54.9 20 fill=muted
 boundaries/serve#label Text 38 289 start "Serving" widths=50.9 font=14/500 "Geist ED" fill=text2
 boundaries/needs#back Rect 218.5 542 160.3 40 fill=muted
 boundaries/needs#label Text 220.5 557 start "What every verb needs,\nwhich the bin provides" widths=156.3 150.1 font=14/500 leading=20 "Geist ED" fill=text2
-elements/agent#label Text 113 81 middle "«person»\nAgent\nAn MCP host with effect-\ndiagram mcp as a server" widths=61.2 39.1 165.9 159.1 font=14/400 leading=20 "Geist ED" fill=textOnAccent
-elements/server#label Text 155.5 337 middle "«container»\nMCP server\n[Agent.mcpStdio]\nServes guide, check,\ndraw and edit; diff\nand moves on --verbs" widths=78 75.8 114.1 132.9 119.5 141.8 font=14/400 leading=20 "Geist ED" fill=text
-elements/verbs#label Text 517.2 347 middle "«container»\nVerbs\n[Agent.Verbs, an RpcGroup]\nTwo Schemas each; problems\nare data, never tool errors" widths=78 38.1 180.3 194.2 167.9 font=14/400 leading=20 "Geist ED" fill=text
-elements/types#label Text 878.8 357 middle "«container»\nTypes\n[Diagram.types]\nThe 33 types served" widths=78 38.7 103.5 132 font=14/400 leading=20 "Geist ED" fill=text
-elements/refs#label Text 158.5 680 middle "«container database»\nRefs\n[Agent.refs, in memory]\nDiagrams by ref; past 64,\nthe least recently used goes" widths=141.9 30.1 152.3 163 184.1 font=14/400 leading=20 "Geist ED" fill=text
-elements/text#label Text 526.2 648.5 middle "«container»\nText\n[Text.layerTables,\nlayerFontsBuiltin]\nMeasures words in the\nbuiltin face, embedded" widths=78 29.3 114.5 115.9 147.5 148.3 font=14/400 leading=20 "Geist ED" fill=text
-elements/png#label Text 893.8 668.5 middle "«container»\nPNG writer\n[Png.layerWasm]\nresvg in WASM" widths=78 71.6 110.7 98.6 font=14/400 leading=20 "Geist ED" fill=text
+elements/agent#label Text 113 81 middle "«person»\nAgent\nAn MCP host with effect-\ndiagram mcp as a server" widths=59.9 39.1 165.9 159.1 font=14/400 leading=20 "Geist ED" fill=textOnAccent
+elements/server#label Text 155.5 337 middle "«container»\nMCP server\n[Agent.mcpStdio]\nServes guide, check,\ndraw and edit; diff\nand moves on --verbs" widths=76.7 75.8 114.1 132.9 119.5 141.8 font=14/400 leading=20 "Geist ED" fill=text
+elements/verbs#label Text 517.2 347 middle "«container»\nVerbs\n[Agent.Verbs, an RpcGroup]\nTwo Schemas each; problems\nare data, never tool errors" widths=76.7 38.1 180.3 194.2 167.9 font=14/400 leading=20 "Geist ED" fill=text
+elements/types#label Text 878.8 357 middle "«container»\nTypes\n[Diagram.types]\nThe 33 types served" widths=76.7 38.7 103.5 132 font=14/400 leading=20 "Geist ED" fill=text
+elements/refs#label Text 158.5 680 middle "«container database»\nRefs\n[Agent.refs, in memory]\nDiagrams by ref; past 64,\nthe least recently used goes" widths=140.6 30.1 152.3 163 184.1 font=14/400 leading=20 "Geist ED" fill=text
+elements/text#label Text 526.2 648.5 middle "«container»\nText\n[Text.layerTables,\nlayerFontsBuiltin]\nMeasures words in the\nbuiltin face, embedded" widths=76.7 29.3 114.5 115.9 147.5 148.3 font=14/400 leading=20 "Geist ED" fill=text
+elements/png#label Text 893.8 668.5 middle "«container»\nPNG writer\n[Png.layerWasm]\nresvg in WASM" widths=76.7 71.6 110.7 98.6 font=14/400 leading=20 "Geist ED" fill=text
 relations/agent->server#back Rect 224.7 194 104.6 44 r3 fill=canvas
 relations/agent->server#label Text 277 211 middle "Calls tools\n[MCP on stdio]" widths=68.4 96.6 font=14/400 leading=20 "Geist ED" fill=text
 relations/server->verbs#back Rect 313 370 40.9 24 r3 fill=canvas

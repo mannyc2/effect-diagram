@@ -20,7 +20,7 @@ boundary.cliff Path 427.8 338 452.5 393.6 390.7 490.9 440.1 546.5 403.1 574.3 43
 ground.confusion Ellipse 427.8 338 88 64 fill=canvas stroke=edge strokeWidth=1 dash=6 4
 region.confusion Ellipse 427.8 338 88 64 fill=categorical.4 opacity=0.18
 label.complex Text 221.9 105.7 middle "Complex" widths=69.7 font=16/600 "Geist ED" fill=text
-note.complex.0 Text 221.9 124.3 middle "Probe → Sense → Respond" widths=155 font=12/500/italic "Geist ED" fill=text2
+note.complex.0 Text 221.9 124.3 middle "Probe → Sense → Respond" widths=150.2 font=12/500/italic "Geist ED" fill=text2
 note.complex.1 Text 221.9 140.3 middle "Emergent practices" widths=112.4 font=12/500/italic "Geist ED" fill=text2
 items/c9c4558e0 Rect 149.4 154 145.1 48 r6 fill=canvas stroke=edge strokeWidth=1
 items/c9c4558e0#text Text 221.9 173 middle "r11's audit: contrast\n(9c4558e0)" widths=125.1 75.3 font=14/400 leading=20 "Geist ED" fill=text
@@ -29,7 +29,7 @@ items/cad62743a#text Text 221.9 227 middle "r11's audit: a lost\nword (ad62743a)
 items/c8ef64f5c Rect 136.9 262 170 48 r6 fill=canvas stroke=edge strokeWidth=1
 items/c8ef64f5c#text Text 221.9 281 middle "r11's audit: contrast,\nclipped text (8ef64f5c)" widths=127.9 150 font=14/400 leading=20 "Geist ED" fill=text
 label.complicated Text 633.7 124.7 middle "Complicated" widths=99.3 font=16/600 "Geist ED" fill=text
-note.complicated.0 Text 633.7 143.3 middle "Sense → Analyse → Respond" widths=166.7 font=12/500/italic "Geist ED" fill=text2
+note.complicated.0 Text 633.7 143.3 middle "Sense → Analyse → Respond" widths=161.8 font=12/500/italic "Geist ED" fill=text2
 note.complicated.1 Text 633.7 159.3 middle "Good practices" widths=86.6 font=12/500/italic "Geist ED" fill=text2
 items/cf26db90e Rect 528.8 173 209.8 29 r6 fill=canvas stroke=edge strokeWidth=1
 items/cf26db90e#text Text 633.7 192.5 middle "the roundTrip law (f26db90e)" widths=189.8 font=14/400 "Geist ED" fill=text
@@ -38,7 +38,7 @@ items/ccf41c06e#text Text 633.7 227 middle "the laws, with\nlooks (cf41c06e)" wi
 items/c3d24960c Rect 525.8 262 215.8 29 r6 fill=canvas stroke=edge strokeWidth=1
 items/c3d24960c#text Text 633.7 281.5 middle "the drawTotal law (3d24960c)" widths=195.8 font=14/400 "Geist ED" fill=text
 label.chaotic Text 221.9 375.7 middle "Chaotic" widths=60.5 font=16/600 "Geist ED" fill=text
-note.chaotic.0 Text 221.9 394.3 middle "Act → Sense → Respond" widths=141.1 font=12/500/italic "Geist ED" fill=text2
+note.chaotic.0 Text 221.9 394.3 middle "Act → Sense → Respond" widths=136.2 font=12/500/italic "Geist ED" fill=text2
 note.chaotic.1 Text 221.9 410.3 middle "Novel practices" widths=89.6 font=12/500/italic "Geist ED" fill=text2
 items/c99c4c437 Rect 123.5 424 196.8 29 r6 fill=canvas stroke=edge strokeWidth=1
 items/c99c4c437#text Text 221.9 443.5 middle "the frames test (99c4c437)" widths=176.8 font=14/400 "Geist ED" fill=text
@@ -49,7 +49,7 @@ items/c4f2b9c4b#text Text 221.9 513 middle "the firstBoard\nprobe (4f2b9c4b)" wi
 items/c4809c53b Rect 159.9 548 123.9 48 r6 fill=canvas stroke=edge strokeWidth=1
 items/c4809c53b#text Text 221.9 567 middle "the textWraps\nrow (4809c53b)" widths=93.9 103.9 font=14/400 leading=20 "Geist ED" fill=text
 label.clear Text 633.7 429.7 middle "Clear" widths=41.6 font=16/600 "Geist ED" fill=text
-note.clear.0 Text 633.7 448.3 middle "Sense → Categorise → Respond" widths=183.8 font=12/500/italic "Geist ED" fill=text2
+note.clear.0 Text 633.7 448.3 middle "Sense → Categorise → Respond" widths=179 font=12/500/italic "Geist ED" fill=text2
 note.clear.1 Text 633.7 464.3 middle "Best practices" widths=83.1 font=12/500/italic "Geist ED" fill=text2
 items/c2052cd1d Rect 549.8 478 167.7 29 r6 fill=canvas stroke=edge strokeWidth=1
 items/c2052cd1d#text Text 633.7 497.5 middle "tsc TS6133 (2052cd1d)" widths=147.7 font=14/400 "Geist ED" fill=text

@@ -80,7 +80,7 @@ const axis: P = {
     const [low = "", high, more] = String(v["rest"]).split(/\s*--+>\s*/).map((s) => unquote(s.trim()))
     if (more !== undefined) throw new Error(`an axis has two ends: ${v["rest"]}`)
     const ends: Ends = {
-      ...(low === "" ? {} : { low: high === "" ? `${low} ⟶` : low }),
+      ...(low === "" ? {} : { low: high === "" ? `${low} →` : low }),
       ...(high === undefined || high === "" ? {} : { high })
     }
     return v["axis"] === "x-axis" ? { ...m, xAxis: ends } : { ...m, yAxis: ends }

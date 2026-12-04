@@ -13,6 +13,7 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
+import { counted } from "../../internal/keys.ts"
 import * as Run from "../../internal/run.ts"
 import * as Scenes from "../../internal/scene.ts"
 import { honorsNone } from "../../internal/unhonored.ts"
@@ -64,7 +65,9 @@ export const describe = (model: Packet): string => {
     at = end + 1
     return `- ${f.label}: bits ${span({ start, end })}`
   })
-  const head = `${model.title ?? "A packet"}: ${model.fields.length} fields over ${at} bits`
+  const head = `${model.title ?? "A packet"}: ${counted(model.fields.length, "field", "fields")} over ${
+    counted(at, "bit", "bits")
+  }`
   return [`${head}, in rows of ${model.bitsPerRow ?? 32}.`, ...fields].join("\n")
 }
 

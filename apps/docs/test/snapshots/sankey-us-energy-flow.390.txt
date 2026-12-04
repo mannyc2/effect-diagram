@@ -1,5 +1,6 @@
 sankey 380x764
 canvas #ffffff #111418
+ink-1a202803060d #1a2028 #03060d
 text #1a2028 #eceff2
 links/Solar->Electricity Generation Path 114.2 120.6 137.4 120.6 137.4 149.6 160.5 149.6 160.5 151.2 160.5 152.9 160.5 154.5 137.4 154.5 137.4 125.5 114.2 125.5 z fill=#ffd700 opacity=0.4
 links/Solar->Residential Path 114.2 125.5 165.5 125.5 165.5 208.5 216.9 208.5 216.9 209.1 216.9 209.7 216.9 210.2 165.5 210.2 165.5 127.2 114.2 127.2 z fill=#ffd700 opacity=0.4
@@ -72,8 +73,8 @@ nodes/Geothermal.label Text 31.2 146.1 start "Geothermal\n0.11" widths=67 20.4 f
 nodes/Natural Gas.label Text 41.9 342.9 start "Natural\nGas 34.27" widths=42.6 56.3 font=12/500 leading=16 "Geist ED" fill=text
 nodes/Transportation.label Text 126.1 640.8 start "Transportation\n28.29" widths=84.8 32.5 font=12/500 leading=16 "Geist ED" fill=text
 nodes/Coal.label Text 46.7 185.7 start "Coal 7.87" widths=51.5 font=12/500 "Geist ED" fill=text
-nodes/Biomass.label Text 120.2 491.1 start "Biomass 5.11" widths=71.6 font=12/500 "Geist ED" fill=text
+nodes/Biomass.label Text 120.2 491.1 start "Biomass 5.11" widths=71.6 font=12/500 "Geist ED" fill=ink-1a202803060d
 nodes/Petroleum.label Text 38.8 627.6 start "Petroleum\n35.59" widths=59.4 32.7 font=12/500 leading=16 "Geist ED" fill=text
 nodes/Net Electricity Imports.label Text 16 217.4 start "Net Electricity\nImports 0.01" widths=82.2 70.9 font=12/500 leading=16 "Geist ED" fill=text
 nodes/Rejected Energy.label Text 289.2 318.2 start "Rejected\nEnergy 62.27" widths=51.3 74.2 font=12/500 leading=16 "Geist ED" fill=text
-nodes/Energy Services.label Text 182.2 606.2 start "Energy\nServices 32.34" widths=40 85 font=12/500 leading=16 "Geist ED" fill=text
+nodes/Energy Services.label Text 182.2 606.2 start "Energy\nServices 32.34" widths=40 85 font=12/500 leading=16 "Geist ED" fill=ink-1a202803060d

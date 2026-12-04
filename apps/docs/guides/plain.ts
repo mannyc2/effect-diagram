@@ -160,14 +160,17 @@ export const plain = (read: (file: string) => string): Page.Page =>
           "- `drawUnknown` takes anything: text a codec read, JSON from an agent, a half-written file. It repairs " +
           "what it safely can, draws what is left, and tells you what it did.\n\n" +
           "`salvage` is that first half on its own, for callers who want the repaired model and no picture. " +
-          "`effect-diagram check --fix` writes it back to your file. An agent's `check` tool returns it, so the " +
-          "agent can keep editing."
+          "An agent's `check` tool returns it, so the agent can keep editing.\n\n" +
+          "`effect-diagram check --fix` does something else. It makes the fixes the problems offer (here, the " +
+          "edge to `chek` retargeted to `check`) and leaves the rest for you. Salvage's removals are never " +
+          "written to your file."
       },
       {
         _tag: "note",
         id: "salvage-safe",
         text: "Salvage makes only the fixes that can't be wrong. Above, it removed the edge to `chek`. It did not " +
-          "guess that you meant `check`: that guess is the problem's fix, for you or an agent to apply."
+          "guess that you meant `check`: that guess is the problem's fix, for you, an agent or `check --fix` " +
+          "to apply."
       },
       { _tag: "heading", id: "codes", level: 2, text: "Every problem code" },
       {

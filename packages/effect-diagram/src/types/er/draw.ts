@@ -16,7 +16,7 @@
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import * as Kit from "../../internal/graph.ts"
-import { keysOf } from "../../internal/keys.ts"
+import { counted, keysOf } from "../../internal/keys.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Problem from "../../Problem.ts"
 import type { ErDiagram } from "./model.ts"
@@ -42,9 +42,11 @@ const markers = {
 export const describe = (model: ErDiagram): string => {
   const head = model.title === undefined ? "An entity-relationship diagram" : `${model.title}: an ER diagram`
   const first = model.entities.slice(0, 4).map((e) => e.label ?? e.id).join("; ")
-  return `${head} of ${model.entities.length} entities and ${model.relationships.length} relationships${
-    first === "" ? "" : `: ${first}`
-  }.`
+  const [entities, relationships] = [model.entities.length, model.relationships.length]
+  const counts = `${counted(entities, "entity", "entities")} and ${
+    counted(relationships, "relationship", "relationships")
+  }`
+  return `${head} of ${counts}${first === "" ? "" : `: ${first}`}.`
 }
 
 export const drawing: Diagram.Drawing<ErDiagram> = (model, context) => {

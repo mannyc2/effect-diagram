@@ -11422,6 +11422,7 @@ interface Members<M> extends Drawable<M> {
     readonly [TypeId]: TypeId;
     // (undocumented)
     readonly catalog: Part_2.Catalog;
+    readonly codes: ReadonlyArray<Problem_2.TypeCodeInfo>;
     // (undocumented)
     readonly describe: ((model: M) => string) | undefined;
     // (undocumented)
@@ -25988,6 +25989,7 @@ interface Options {
 
 // @public
 interface Options_2<M> {
+    readonly codes?: ReadonlyArray<Problem_2.TypeCodeInfo> | undefined;
     // (undocumented)
     readonly describe?: ((model: M) => string) | undefined;
     readonly drag?: Drag_2.Override<M> | undefined;
@@ -27320,6 +27322,7 @@ declare namespace Problem {
         Span,
         Code,
         CodeInfo,
+        TypeCodeInfo,
         codes,
         CodeSchema,
         Severity,
@@ -27372,6 +27375,7 @@ declare namespace Problem_4 {
         Span,
         Code,
         CodeInfo,
+        TypeCodeInfo,
         codes,
         CodeSchema,
         Severity,
@@ -34304,6 +34308,12 @@ readonly note: optionalKey<String_2>;
 
 // @public
 const trim: (outline: Outline, from: number, to: number) => Outline;
+
+// @public
+interface TypeCodeInfo extends Omit<CodeInfo, "code"> {
+    // (undocumented)
+    readonly code: `${string}/${string}`;
+}
 
 // @public (undocumented)
 const TypeId: "~effect-diagram/Diagram";

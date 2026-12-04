@@ -34,7 +34,10 @@ export interface DocsPage {
   readonly path: string
   readonly files: ReadonlyArray<string>
   readonly bytes: number
-  /** Each script that holds development code, with what it holds. */
+  /**
+   * Each script that holds development code, with what it holds: those it loads and those it loads on first use
+   * (pages.json's `later`, which are not weighed).
+   */
   readonly development: ReadonlyArray<string>
 }
 
@@ -61,7 +64,7 @@ export const measureDocs = (): {
 } => {
   const manifest: {
     commit: string
-    pages: Record<string, { files: ReadonlyArray<string> }>
+    pages: Record<string, { files: ReadonlyArray<string>; later?: ReadonlyArray<string> }>
     chunks?: Record<string, { files: ReadonlyArray<string> }>
   } = JSON.parse(fs.readFileSync(path.join(DIST, "pages.json"), "utf8"))
   const gz = new Map<string, number>()
@@ -77,11 +80,11 @@ export const measureDocs = (): {
       const text = fs.readFileSync(path.join(DIST, file), "utf8")
       return DEVELOPMENT.filter((d) => text.includes(d.marker)).map((d) => `${file} holds ${d.what}`)
     })
-  const pages = Object.entries(manifest.pages).map(([page, { files }]) => ({
+  const pages = Object.entries(manifest.pages).map(([page, { files, later }]) => ({
     path: page,
     files,
     bytes: files.reduce((sum, file) => sum + weigh(file), 0),
-    development: development(files)
+    development: development([...files, ...(later ?? [])])
   }))
   const chunks = Object.entries(manifest.chunks ?? {}).map(([name, { files }]) => ({
     name,

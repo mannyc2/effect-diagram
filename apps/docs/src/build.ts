@@ -563,17 +563,18 @@ for (const font of ["geist-sub.woff2", "geist-latin.woff2"]) {
   copyFileSync(join(repo, "packages/effect-diagram/fonts", font), join(dist, "assets/fonts", font))
 }
 
-// The manifest: each page's files (its HTML, the stylesheet, every script it loads, followed through static imports).
-const imports = (file: string): ReadonlyArray<string> =>
-  [...readFileSync(join(dist, "assets", file), "utf8").matchAll(/(?:from|import)\s*"\.\/([^"]+\.js)"/g)].map((m) =>
-    m[1]!
-  )
-const closure = (names: ReadonlyArray<string>): ReadonlyArray<string> => {
+// The manifest: each page's files (its HTML, the stylesheet, every script it loads, followed through static imports),
+// and as `later` the scripts it loads on first use (followed through dynamic imports too), which the bytes gate
+// searches for development code but does not weigh.
+const imports = (file: string, dynamic: boolean): ReadonlyArray<string> =>
+  [...readFileSync(join(dist, "assets", file), "utf8").matchAll(/(?:from|import)\s*(\(\s*)?"\.\/([^"]+\.js)"/g)]
+    .filter((m) => dynamic || m[1] === undefined).map((m) => m[2]!)
+const closure = (names: ReadonlyArray<string>, dynamic = false): ReadonlyArray<string> => {
   const seen = new Set<string>()
   const visit = (file: string): void => {
     if (seen.has(file)) return
     seen.add(file)
-    for (const next of imports(file)) visit(next)
+    for (const next of imports(file, dynamic)) visit(next)
   }
   for (const name of names) visit(`${name}.js`)
   return [...seen].sort()
@@ -581,7 +582,8 @@ const closure = (names: ReadonlyArray<string>): ReadonlyArray<string> => {
 const gzip = (file: string): number => Bun.gzipSync(readFileSync(join(dist, file)), { level: 6 }).length
 const pages = Object.fromEntries(routes.map((r) => {
   const files = [r.file, "assets/site.css", ...closure(r.entries).map((f) => `assets/${f}`)]
-  return [r.path, { files, bytes: files.reduce((sum, f) => sum + gzip(f), 0) }]
+  const later = closure(r.entries, true).map((f) => `assets/${f}`).filter((f) => !files.includes(f))
+  return [r.path, { files, bytes: files.reduce((sum, f) => sum + gzip(f), 0), ...(later.length > 0 ? { later } : {}) }]
 }))
 // The character's chunk, weighed as a page's scripts are: character.js and its static imports (it has none).
 const chunks = { character: { files: closure(["character"]).map((f) => `assets/${f}`) } }

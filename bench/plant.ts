@@ -211,6 +211,17 @@ const PLANTS: ReadonlyArray<Plant> = [
     expect: /bytes: FAIL docs page \/[\w/.-]*: assets\/[\w.-]+\.js holds Effect UI's development checks/
   },
   {
+    // The gallery's island loads on first use, outside the page's weighed files: its scripts are searched all the same.
+    name: "Effect UI's development code in an island that loads on first use",
+    stage: "bytes",
+    apply: (at) =>
+      fs.appendFileSync(
+        at("apps/docs/src/islands/Gallery.ts"),
+        ";(globalThis as any).planted = \"unmounted and mounted again in the same flush\"\n"
+      ),
+    expect: /bytes: FAIL docs page \/: assets\/[\w.-]+\.js holds Effect UI's development checks/
+  },
+  {
     name: "module-level call without /*#__PURE__*/, and an unmarked argument call inside a marked one",
     stage: "pure",
     apply: (at) =>
@@ -395,8 +406,8 @@ const PLANTS: ReadonlyArray<Plant> = [
     apply: (at) =>
       edit(
         at("apps/docs/src/build.ts"),
-        "`import { hydrate } from \"../src/islands/Gallery.ts\"\\n",
-        "`import \"../src/character/main.ts\"\\nimport { hydrate } from \"../src/islands/Gallery.ts\"\\n"
+        "`import { asked, onFirstUse } from \"../src/islands/load.ts\"\\nonFirstUse(\"Gallery\"",
+        "`import \"../src/character/main.ts\"\\nimport { asked, onFirstUse } from \"../src/islands/load.ts\"\\nonFirstUse(\"Gallery\""
       ),
     expect: new RegExp(`bytes: FAIL docs page /: [\\d,]+ B gzip > ${homeRow}`)
   },

@@ -184,7 +184,7 @@ same JSON. A diagram file is JSON, Mermaid or the line form; YAML, TOML and JSON
 | `marks <file>`                           | `draw <diagram> --as parts`, or `--as scene` for every mark                                                                                                         |
 | `sheet <file> --room <w>...`             | `draw <diagram> --widths '[390,768,1440]' --png <file>`: up to six widths side by side                                                                              |
 | `sheet --forms`                          | none: each width shows the form it takes                                                                                                                            |
-| `diff <before> <after>`                  | `diff <before> <after>`, by key: `--as words` (the default), `patch`, or `png` with `--png <file>`                                                                  |
+| `diff <before> <after>`                  | `diff <before> <after>`, by key: words and the patch (the default, `--as words`), `--as patch`, or `--as png` with `--png <file>`                                   |
 | `choices <file> <part>`                  | `moves <diagram> --part <pointer or id>`: each state with its patch                                                                                                 |
 | `choices --pick <n>`                     | `edit <diagram> --ops '<the move's patch>' --write`                                                                                                                 |
 | `describe <file>`                        | `draw <diagram> --as words`; every `draw` answer carries `words`                                                                                                    |

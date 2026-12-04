@@ -2122,3 +2122,24 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   is (Effect's language service, lazyEffect).
 - The press plates grow with the view's zoom (the lane's note above): in the drawing's units they stay as unzoomed,
   so they cover the same share of the ground at every zoom, and the ground pans as well zoomed in as out.
+
+## The install (lane install, U-aligned)
+
+- The user's ruling U-aligned (2026-12-03): `@effect/platform-bun` is a regular dependency, `~4.2.0` (the range of the
+  `effect` peer, so a 4.2 install never pulls a platform-bun that wants 4.3); `@resvg/resvg-wasm` stays an optional
+  peer. Checked against Effect's convention and the industry's, by `bun pm view` on 2026-12-03: `@effect/docgen`
+  4.2.0, Effect's own command-line tool, lists its runtime `@effect/platform-node` (`^4.2.0`) under `dependencies`;
+  Vite lists the engines every build needs (rolldown, postcss, lightningcss) under `dependencies` and the ones only
+  some projects use (sass, less, stylus, terser, esbuild) as optional peers, as resvg is here (only PNGs need it).
+- Png: when resvg does not load, `layerWasm`'s error names the package and the command: "PNGs need
+  @resvg/resvg-wasm, an optional peer dependency that did not load (<cause>): install it beside effect-diagram, as
+  `bun add @resvg/resvg-wasm`". Resolving its WASM file is inside the same error now (it threw outside any Effect
+  before). test/PngMissing.test.ts mocks the package away.
+- check-packed runs the installed bin in its consumer, which holds only the tarball and `effect` (a bare `bunx`):
+  `types` must list 33 types and `draw --png` must exit 1 naming `bun add @resvg/resvg-wasm`. Planted once with the
+  old manifest (platform-bun an optional peer): both checks fail with "Cannot find module
+  '@effect/platform-bun/BunRuntime'", the crash the ruling names.
+- bin/types.ts served 23 types: the graph and grid families (agentflow, architecture, block, c4, class, er,
+  requirement, state, swimlane, usecase) landed after step 11 wrote the list, and no lane added their lines. The bin
+  and the MCP server now serve all 33; test/Bin.test.ts holds the list to the type folders. `class` is imported as
+  `classDiagram`, a reserved word.

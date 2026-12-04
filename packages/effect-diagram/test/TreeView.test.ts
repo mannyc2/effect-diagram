@@ -2,7 +2,9 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Mermaid from "effect-diagram/Mermaid"
 import type * as Scene from "effect-diagram/Scene"
+import * as Scenes from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
+import * as Text from "effect-diagram/Text"
 import { TreeView } from "effect-diagram/types/treeview"
 import type { Model_ as Model } from "effect-diagram/types/treeview"
 import { mermaid } from "effect-diagram/types/treeview/mermaid"
@@ -98,5 +100,65 @@ describe("TreeView", () => {
       "entries/index.ts"
     ])
     expect(problems.filter((p) => p.code === "omitted").map((p) => p.at)).toEqual(["/entries/App.tsx/icon"])
+  })
+
+  it("wraps each note in the room after the names, its row as tall, and keeps every row 24 px to press", () => {
+    // The Filesystem Hierarchy Standard's descriptions (the docs' treeview-fhs): at 390 px each note ran on one line,
+    // the drawing grew past its room and scaled, and the root's "/" was 20 px across.
+    const fhs: ReadonlyArray<readonly [string, string]> = [
+      ["bin", "Essential command binaries"],
+      ["boot", "Static files of the boot loader"],
+      ["lib", "Essential shared libraries and kernel modules"],
+      ["lib<qual>", "Alternate format essential shared libraries (optional)"],
+      ["mnt", "Mount point for mounting a filesystem temporarily"],
+      ["root", "Home directory for the root user (optional)"],
+      ["srv", "Data for services provided by this system"],
+      ["usr", "Shareable, read-only data"],
+      ["var", "Variable data files"]
+    ]
+    const under: ReadonlyArray<readonly [string, string, string]> = [
+      ["usr", "local", "Local hierarchy (empty after main installation)"],
+      ["usr", "libexec", "Binaries run by other programs (optional)"],
+      ["var", "tmp", "Temporary files preserved between system reboots"],
+      ["var", "yp", "Network Information Service (NIS) database files (optional)"]
+    ]
+    const m: Model = {
+      entries: [
+        { id: "top", name: "/", kind: "directory" },
+        ...fhs.map(([dir, note]) => ({
+          id: dir.replace(/\W/g, ""),
+          name: dir,
+          parent: "top",
+          kind: "directory" as const,
+          note
+        })),
+        ...under.map(([parent, dir, note]) => ({
+          id: `${parent}-${dir}`,
+          name: dir,
+          parent,
+          kind: "directory" as const,
+          note
+        }))
+      ]
+    }
+    for (const width of [390, 1440]) {
+      const { problems, scene } = Effect.runSync(
+        Diagram.draw(TreeView)(m, { width }).pipe(Effect.provideService(Text.TextMetrics, Text.metricsBuiltin))
+      )
+      expect([scene.width <= width, scene.fit.scale], `at ${width}`).toEqual([true, 1])
+      expect(Scenes.lint(scene).filter((p) => p.code === "small-target" || p.code === "overlap"), `at ${width}`)
+        .toEqual([])
+      expect(problems, `at ${width}`).toEqual([])
+      for (const n of scene.marks) {
+        if (n._tag !== "Text" || n.role !== "note") continue
+        const row = mark(scene, n.part ?? "")
+        const note = m.entries.find((e) => `entries/${e.id}` === n.part)?.note
+        expect(n.lines.join(" "), `${n.part} at ${width}`).toBe(note)
+        expect(n.x + Math.max(...n.widths), `${n.part} at ${width}`).toBeLessThanOrEqual(scene.width)
+        // Its row as tall as its lines.
+        const tall = n.lines.length * n.font.size * (n.font.lineHeight ?? 1.25)
+        expect(row?._tag === "Rect" ? row.height : 0, `${n.part}'s row at ${width}`).toBeGreaterThanOrEqual(tall)
+      }
+    }
   })
 })

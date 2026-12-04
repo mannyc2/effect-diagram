@@ -1,8 +1,8 @@
 /**
  * Tree view, part 2 of 4: the drawing, Schema-free. An entry a row, indented under its directory by the tree
  * engine's outline, with a guide from each directory down to its entries; directories bold, an entry of class
- * `highlight` tinted, notes muted in a column after the names. Icons are kept, not drawn (an `omitted` note says
- * so). One form, `rows`; a model's `layout` may turn it (LR draws a tidy tree).
+ * `highlight` tinted, notes muted in a column after the names, wrapped in the room. Icons are kept, not drawn (an
+ * `omitted` note says so). One form, `rows`; a model's `layout` may turn it (LR draws a tidy tree).
  *
  * @since 1.0.0
  */
@@ -51,8 +51,11 @@ export const describe = (model: TreeView): string => {
   return out.join("\n")
 }
 
-/** Each note on its entry's row, in a column after the widest name; icons said omitted. */
-const finish = (scene: Scene.Scene, model: TreeView, context: Diagram.Context): Scene.Scene => {
+/**
+ * Each note on its entry's row, in a column after the widest name, wrapped at `wide` and `margin` from the right;
+ * icons said omitted.
+ */
+const finish = (scene: Scene.Scene, model: TreeView, context: Diagram.Context, wide: number, margin: number) => {
   const rows = new Map<string | undefined, Scene.Rect>()
   for (const m of scene.marks) if (m._tag === "Rect" && m.role === "node") rows.set(m.part, m)
   const right = Math.max(0, ...Array.from(rows.values(), (r) => r.x + r.width))
@@ -62,7 +65,7 @@ const finish = (scene: Scene.Scene, model: TreeView, context: Diagram.Context): 
   for (const e of model.entries) {
     const r = rows.get(`entries/${e.id}`)
     if (e.note === undefined || r === undefined) continue
-    const box = context.measure({ text: e.note, font })
+    const box = context.measure({ text: e.note, font, maxWidth: wide })
     const y = r.y + (r.height - box.height) / 2 + box.ascent
     const { lines, widths } = box
     const id = `entries/${e.id}#note`
@@ -79,7 +82,7 @@ const finish = (scene: Scene.Scene, model: TreeView, context: Diagram.Context): 
       anchor: "start",
       paint: { fill: "text2" }
     })
-    width = Math.max(width, x + box.width + scene.width - right)
+    width = Math.max(width, x + box.width + margin)
   }
   const icons = model.entries.flatMap((e): Array<Problem.Problem> =>
     e.icon === undefined
@@ -128,7 +131,21 @@ export const drawing: Diagram.Drawing<TreeView> = (model, context) => {
   }
   const description = model.description ?? describe(model)
   const spec = { type: "treeView", title: model.title, description, nodes, edges, groups: [] }
-  return Run.map(Kit.draw(spec, { ...context, look }), (scene) => finish(scene, model, context))
+  // Notes wrap in the room after the widest name, no narrower than 8 em, each row as tall as its note; every row is at
+  // least 24 px across, to press (WCAG 2.5.8).
+  let [wide, margin] = [Infinity, 0]
+  const arrange = (p: Kit.Prepared): Kit.Arranged => {
+    // The widest name's right edge, as the outline indents each entry a rank further than its directory.
+    const [w, rank] = [new Map(p.nodes.map((n) => [n.id, n.w])), p.spacing.rank]
+    const font = { ...m.font, style: "italic" as const }
+    const reach = (list: ReadonlyArray<Entry>, at: number): number =>
+      Math.max(0, ...list.map((e) => Math.max(at + (w.get(e.id) ?? 0), reach(kids.get(e.id) ?? [], at + rank))))
+    margin = p.margin
+    wide = Math.max(8 * m.font.size, (p.room ?? Infinity) - reach(kids.get(undefined) ?? [], 0) - 16 - 2 * margin)
+    const h = (s?: string) => (s === undefined ? 0 : context.measure({ text: s, font, maxWidth: wide }).height + 4)
+    return { sizes: new Map(model.entries.map((e) => [`entries/${e.id}`, [24, h(e.note)]])) }
+  }
+  return Run.map(Kit.draw(spec, { ...context, look }, arrange), (scene) => finish(scene, model, context, wide, margin))
 }
 
 /** One form: rows, already tight, laid out once. */

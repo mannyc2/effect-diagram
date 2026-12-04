@@ -45,7 +45,7 @@ lines/var-run Path 46 888 46 888 46 889 46 889 46 889 46 1168 46 1168 46 1170.3 
 lines/var-spool Path 46 888 46 888 46 889 46 889 46 889 46 1195 46 1195 46 1197.3 48.8 1200 51 1200 52.7 1200 54.3 1200 56 1200 fill=none stroke=edge strokeWidth=1.5
 lines/var-tmp Path 46 888 46 888 46 889 46 889 46 889 46 1222 46 1222 46 1224.3 48.8 1227 51 1227 52.7 1227 54.3 1227 56 1227 fill=none stroke=edge strokeWidth=1.5
 lines/var-yp Path 46 888 46 888 46 889 46 889 46 889 46 1249 46 1249 46 1251.3 48.8 1254 51 1254 52.7 1254 54.3 1254 56 1254 fill=none stroke=edge strokeWidth=1.5
-entries/top Rect 16 84 20 24 fill=canvas
+entries/top Rect 16 84 24 24 fill=canvas
 entries/bin Rect 36 114 33 24 fill=canvas
 entries/boot Rect 36 144 44 24 fill=canvas
 entries/dev Rect 36 174 38 24 fill=canvas
@@ -87,7 +87,7 @@ entries/var-run Rect 56 1161 35 24 fill=canvas
 entries/var-spool Rect 56 1188 50 24 fill=canvas
 entries/var-tmp Rect 56 1215 40 24 fill=canvas
 entries/var-yp Rect 56 1242 29 24 fill=canvas
-entries/top#label Text 26 101 middle "/" widths=7.1 font=14/600 "Geist ED" fill=text
+entries/top#label Text 28 101 middle "/" widths=7.1 font=14/600 "Geist ED" fill=text
 entries/bin#label Text 52.5 131 middle "bin" widths=20.9 font=14/600 "Geist ED" fill=text
 entries/boot#label Text 58 161 middle "boot" widths=31.6 font=14/600 "Geist ED" fill=text
 entries/dev#label Text 55 191 middle "dev" widths=25.1 font=14/600 "Geist ED" fill=text

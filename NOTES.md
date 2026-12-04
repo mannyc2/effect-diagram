@@ -2629,7 +2629,7 @@ CSS-keyframes SVG writer), png-social-cards (no box or height for a 1200×630 ca
 for the page's cards), a11y-elements-outline (no `Board.elements`), cli-describe, cli-sheet-types and
 cli-types-marks-look (no such commands), genui-blanks (no `[[blank]]` markers), genui-page-edit (step 14's
 patches), perf-layout-budgets (needs a docs island timing layout in the reader's browser; not built in this lane)
-and perf-drag-step (needs drag times recorded from bench/drag.ts; not built). The other rows left in each group
-need nothing missing; they were past this lane's turns.
+and perf-drag-step (needs drag times recorded from bench/drag.ts; not built). The other rows left in each group were not reached in
+this lane's turns, and whether each needs something not built was not checked.
 
 No issue for an upstream project came up.

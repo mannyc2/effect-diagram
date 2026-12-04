@@ -3166,3 +3166,119 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
 - The rows: the lead's figures, rounded up to the next 0.05 strictly above: agentflow first call 1.1 -> 1.15, cynefin
   first call 1.2 -> 1.25, packet early calls 1.25 -> 1.3, timeline warm 1.05 -> 1.1. They fall freely after the quiet
   re-measure planned before step 15.
+
+## 2026-12-03: BoardView's zoom, build, cards and copy, features a page passes by name (ui's zoom, build, cards and copy; BoardFeature)
+
+- Step and commit: 12 (lane speed-3), the commit that adds this entry
+- Why: the declared options are plain values (a boolean, a record, two functions), so `BoardView` must hold the code
+  that reads each of them, and every board page carried the zoom and pan (the gesture mount's pinch and wheel, the
+  placement's arithmetic), the build's walk (`Motion.build` and the timeline), the cards' overlay and hidden copies,
+  and copy as an image, whether it passed them or not (bytes board page, 78,000 -> 87,500, "Win it back"). A feature
+  is now a value made by the module's export of that name and carries its own code, so a page that imports none of
+  them loads none: the board page 87,489 -> 84,323 B by `bun bench/gates/bytes.ts` (load 2.1; the gate's bytes do
+  not move with load), ./ui 27,553 -> 27,828 (the entry holds all four), ./Board and `.` unchanged. A module behind
+  each option is no lever by itself: the gate bundles without splitting, and Bun.build keeps whatever the view's
+  update and view functions reach, so the view must reach no feature's code but through the props' values. Two
+  behaviours follow: a board without `zoom` no longer takes Ctrl or Cmd with the wheel (it called `preventDefault`
+  and dropped the zoom, so the page could not zoom either), and its second finger goes to the session as any second
+  pointer does (ignored while the first is held) rather than cancelling the first press for a pinch it would drop.
+  test/ui/BoardView.test.ts and test/ui/server.test.ts pass the features; `TestBoard.make` takes them through
+  `Parameters<typeof BoardView>[2]` as before.
+- Declaration diff, research/synthesis/api/ui/BoardView.ts (src/ui/BoardView.ts has it):
+
+  ```diff
+   /**
+    * A live board. ...
+  - * a swipe on the ground scrolls the page.
+  + * a swipe on the ground scrolls the page. Zoom, a build, cards and copy are features a page passes by name, each made
+  + * by this module's export of that name, so a page loads only those it uses.
+    * @stability unstable
+    */
+   export declare const BoardView: <M, Msg>(
+     h: Html.H<Msg>,
+     board: Board.Board<M>,
+     options?: {
+       readonly scheme?: Look.Scheme | undefined
+       readonly label?: string | undefined
+  -    /**
+  -     * Zoom and pan, off by default: the view's own placement (`Scene.Placement`). ...
+  -     */
+  -    readonly zoom?: boolean | undefined
+  -    /** Plays `Motion.build` on the board's scene, ... */
+  -    readonly build?: {
+  -      readonly order?: ReadonlyArray<string> | undefined
+  -      readonly step?: number | undefined
+  -      readonly hold?: number | undefined
+  -    } | undefined
+  -    /** The page's card for a part, ... */
+  -    readonly cards?: (<A>(part: string, h: Html.H<A>) => View.Content<A> | undefined) | undefined
+  -    /** Copy as an image: ... */
+  -    readonly copy?:
+  -      | ((
+  -        scene: Scene.Scene,
+  -        options: { readonly scale: number; readonly scheme: "light" | "dark"; readonly look: Look.Look }
+  -      ) => Effect.Effect<Uint8Array, Png.PngError | Text.FontError>)
+  -      | undefined
+  +    /** Zoom and pan, off by default: `zoom`. */
+  +    readonly zoom?: BoardFeature<"Zoom"> | undefined
+  +    /** A build played on the board's scene: `build(...)`. */
+  +    readonly build?: BoardFeature<"Build"> | undefined
+  +    /** The page's cards over the parts: `cards(...)`. */
+  +    readonly cards?: BoardFeature<"Cards"> | undefined
+  +    /** Copy as an image: `copy(...)`. */
+  +    readonly copy?: BoardFeature<"Copy"> | undefined
+     }
+   ) => View.Content<Msg>
+  +
+  +/**
+  + * A part of the live board a page passes under its name only when it uses it (`zoom`, `build`, `cards` and `copy`
+  + * make them), so a board that never zooms, builds, shows cards or copies loads none of their code.
+  + * @stability unstable
+  + */
+  +export interface BoardFeature<Name extends string> {
+  +  readonly _tag: Name
+  +}
+  +
+  +/**
+  + * Zoom and pan for `BoardView`'s `zoom`: the view's own placement (`Scene.Placement`). Ctrl or Cmd with the wheel zooms
+  + * about the pointer, a pinch zooms, `+` and `0` zoom and reset, and dragging the ground pans, bounded to a quarter of
+  + * the room. A board without it leaves those keys, the wheel and the ground to the page and the session.
+  + * @stability unstable
+  + */
+  +export declare const zoom: BoardFeature<"Zoom">
+  +
+  +/**
+  + * A build for `BoardView`'s `build`: plays `Motion.build` on the board's scene, each part `step` ms (default 400) in
+  + * `order`, held `hold` ms (default none) between parts; a reader's press or key ends it.
+  + * @stability unstable
+  + */
+  +export declare const build: (options?: {
+  +  readonly order?: ReadonlyArray<string> | undefined
+  +  readonly step?: number | undefined
+  +  readonly hold?: number | undefined
+  +}) => BoardFeature<"Build">
+  +
+  +/**
+  + * The page's cards for `BoardView`'s `cards`: `card` for a part, drawn over its mark, the overlay letting every
+  + * pointer event through to the board; each is measured out of sight at its mark's width into `Board.resize`'s sizes.
+  + * @stability unstable
+  + */
+  +export declare const cards: (
+  +  card: <A>(part: string, h: Html.H<A>) => View.Content<A> | undefined
+  +) => BoardFeature<"Cards">
+  +
+  +/**
+  + * Copy as an image for `BoardView`'s `copy`: Ctrl or Cmd with C on the board puts its picture on the clipboard as the
+  + * PNG `png` makes, such as `Png.write` with the page's `Rasterizer` and `Text.Fonts` provided; the live region says
+  + * whether it was copied. A page that never copies loads no rasterizer.
+  + * @stability unstable
+  + */
+  +export declare const copy: (
+  +  png: (
+  +    scene: Scene.Scene,
+  +    options: { readonly scale: number; readonly scheme: "light" | "dark"; readonly look: Look.Look }
+  +  ) => Effect.Effect<Uint8Array, Png.PngError | Text.FontError>
+  +) => BoardFeature<"Copy">
+  ```
+- API.md: regenerated by `python3 -I research/tools/api_md.py research/synthesis plan/API.md` once applied (lead).
+  etc/effect-diagram.api.md rewritten by `bun bench/gates/api.ts --local` (ui's five new names).

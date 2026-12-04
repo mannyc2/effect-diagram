@@ -13,9 +13,9 @@
  * `draw` module exports, so a page that draws typed models never loads Schema. The library is for programs that run
  * Effect (U-effect-only), so there is no door without a runtime; Effect is used where it adds something
  * (U-effect-value): the stages' inner loops stay plain, and so do the pure functions (`check`, `problems`,
- * `salvage`). Step 2 builds the type, its members, the checks of unknown input and `describe`; step 5 `draw`,
- * `drawUnknown`, the streaming forms (`scenes`, `atWidths`, `prefixes`) and `responsive`; step 11 `toJsonSchema`,
- * `Types` and `types`. `network` comes with the step that needs it.
+ * `salvage`). Step 2 builds the type, its members, the checks of unknown input, `describe` and `network`; step 5
+ * `draw`, `drawUnknown`, the streaming forms (`scenes`, `atWidths`, `prefixes`) and `responsive`; step 11
+ * `toJsonSchema`, `Types` and `types`.
  *
  * @since 1.0.0
  */
@@ -31,6 +31,7 @@ import * as Fit from "./Fit.ts"
 import * as Check from "./internal/check.ts"
 import * as Json from "./internal/json.ts"
 import * as Keys from "./internal/keys.ts"
+import * as Network from "./internal/network.ts"
 import * as Pipeline from "./internal/pipeline.ts"
 import * as Scenes from "./internal/scene.ts"
 import { sliced } from "./internal/sliced.ts"
@@ -207,30 +208,25 @@ export const salvage =
 /** `useCases` as `use cases`. */
 const spoken = (name: string): string => name.replace(/(?<=[a-z])(?=[A-Z])/g, " ").toLowerCase()
 
-/**
- * Plain-language description (alt text, an agent's summary): the model's own `description`, as each built-in drawing
- * writes it, else the type's hook, else one from the catalog and the labels: the title, each collection's count, and
- * the labels of the first four parts of its first node collection.
- */
-export const describe = <M, E>(self: Diagram<M, E>) => (model: M): string => {
+/** What `describe` says with no hook: the model's own `description`, else words from the catalog and the labels. */
+const said = (catalog: Part.Catalog, name: string, model: unknown): string => {
   const doc: Keys.Rec = Keys.isRec(model) ? model : {}
   const { description, title } = doc
   if (typeof description === "string") return description
-  if (self.describe !== undefined) return self.describe(model)
-  const colls = Keys.collsOf(self.catalog)
+  const colls = Keys.collsOf(catalog)
   const counts = colls.flatMap(({ key }) => {
     const n = Keys.elementsOf(doc, key).length
     const one = key.replace(/ies$/, "y").replace(/(ss|sh|ch|x)es$/, "$1").replace(/s$/, "")
     return n === 0 ? [] : [`${n} ${spoken(n === 1 ? one : key)}`]
   })
-  const lead = self.catalog.collections.find((c) => c.role === "node") ?? self.catalog.collections[0]
+  const lead = catalog.collections.find((c) => c.role === "node") ?? catalog.collections[0]
   const elements = Keys.elementsOf(doc, lead?.key ?? "")
   const keys = Keys.keysOf(elements, colls.find((c) => c.key === lead?.key) ?? { key: "", id: "id" })
   const labels = keys.flatMap((id, i) => {
     const label = Keys.valueAt(elements[i], [lead?.label ?? ""])
     return typeof label === "string" && label !== "" ? [label] : id.startsWith("#") ? [] : [id]
   })
-  const words = spoken(self.name)
+  const words = spoken(name)
   const a = `${/^[aeio]/.test(words) ? "an" : "a"} ${words} diagram`
   const head = typeof title === "string" && title !== "" ? `${title}: ${a}` : `A${a.slice(1)}`
   const all = counts.length < 2 ? counts.join("") : `${counts.slice(0, -1).join(", ")} and ${counts.at(-1)}`
@@ -238,6 +234,16 @@ export const describe = <M, E>(self: Diagram<M, E>) => (model: M): string => {
   const named = labels.length === 0 ? "" : `: ${labels.slice(0, 4).join("; ")}${more}`
   return `${head}${counts.length === 0 ? " with no parts" : ` of ${all}`}${named}.`
 }
+
+/**
+ * Plain-language description (alt text, an agent's summary): the model's own `description`, as each built-in drawing
+ * writes it, else the type's hook, else one from the catalog and the labels: the title, each collection's count, and
+ * the labels of the first four parts of its first node collection.
+ */
+export const describe = <M, E>(self: Diagram<M, E>) => (model: M): string =>
+  self.describe === undefined || typeof Keys.valueAt(model, ["description"]) === "string"
+    ? said(self.catalog, self.name, model)
+    : self.describe(model)
 
 /** What a draw takes besides the model. */
 export interface DrawOptions {
@@ -425,3 +431,14 @@ export const responsive = <M, E>(self: Diagram<M, E>) =>
 /** The JSON Schema an LLM writes models against (draft 2020-12), from the model Schema and its annotations. */
 export const toJsonSchema = <M, E>(self: Diagram<M, E>): JsonSchema.Document<"draft-2020-12"> =>
   Schema.toJsonSchemaDocument(self)
+
+/**
+ * Draws any model from its catalog alone: node parts as boxes, edge parts as lines, parents as nesting. It is the
+ * drawing for a type with none of its own, `Diagram.make(Model, { name, drawing: Diagram.network(Part.catalog(Model)),
+ * guide })`: a part of an edge collection with both ends is a line between the parts they name, every other part a box
+ * with its label, and a part whose `parent` ref names another sits inside it, framed with a caption. Each layout rule
+ * comes back `unhonored`; a line whose end names no part, and a parent that names none, are `omitted`. Its scene says
+ * what `describe` says of a type named `network`.
+ */
+export const network = (catalog: Part.Catalog): Drawing<unknown> => (model, context) =>
+  Network.draw(catalog, model, context, said(catalog, "network", model))

@@ -20,6 +20,12 @@ export const data = (file: string): { readonly file: string; readonly text: stri
   text: read(join("examples/data", file))
 })
 
+/** A code file under `examples/code`, as an example carries it (`code: code("morph-bars-pie-donut.ts")`). */
+export const code = (file: string): { readonly file: string; readonly text: string } => ({
+  file,
+  text: read(join("examples/code", file))
+})
+
 /**
  * A JSON data file decoded with the Schema of the fields an example reads (others are ignored), with the file as
  * the example carries it.

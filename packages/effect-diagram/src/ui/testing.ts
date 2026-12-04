@@ -92,14 +92,8 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>) =>
     const { board } = session
     const host = yield* TestHost.TestHost
     const context = yield* Effect.context<TestHost.TestHost | TestAnimationFrames.TestAnimationFrames>()
-    const view = {
-      scheme: options?.scheme,
-      label: options?.label,
-      zoom: options?.zoom,
-      build: options?.build,
-      cards: options?.cards,
-      copy: options?.copy
-    }
+    const { scheme, label, zoom, build, cards, copy } = options ?? {}
+    const view = { scheme, label, zoom, build, cards, copy }
     const Page = Html.component({ name: "TestBoard", model: Schema.Null, message: Schema.Never }).make({
       init: () => null,
       update: ($) => $.model,
@@ -137,7 +131,7 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>) =>
     })
     const fire = (key: string, ctrl = false) =>
       Effect.sync(() => Locator.fire(root.get(Locator.attr("role", "application")), "keydown", { ...KEY, key, ctrl }))
-    const zoom = (at: Scene.Point, by: number) => act(answer({ _tag: "Zoomed", by, x: at.x, y: at.y }))
+    const zoomBy = (at: Scene.Point, by: number) => act(answer({ _tag: "Zoomed", by, x: at.x, y: at.y }))
     const tb: TestBoard<M> = {
       board,
       press: (at) => act(answer(pointer("Down", at), pointer("Up", at))),
@@ -170,8 +164,8 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>) =>
         return out
       },
       svg: () => attrsOf(root.all(Locator.tag("svg"))[0]),
-      wheel: (at, deltaY) => zoom(at, Math.exp(-deltaY / 200)),
-      pinch: zoom,
+      wheel: (at, deltaY) => zoomBy(at, Math.exp(-deltaY / 200)),
+      pinch: zoomBy,
       zoomKey: (key) => act(fire(key)),
       copy: act(fire("c", true)),
       said: () => Locator.textOf(root.get(Locator.attr("role", "status"))),

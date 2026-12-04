@@ -1,0 +1,17 @@
+{
+  "source": "Bay Area Rapid Transit, GTFS schedule feed",
+  "url": "https://www.bart.gov/dev/schedules/google_transit.zip",
+  "feed": {
+    "version": "72",
+    "start": "20260112",
+    "end": "20260830"
+  },
+  "fetched": "2026-12-03",
+  "route": {
+    "id": "1",
+    "short": "Yellow-S",
+    "long": "Antioch to SF Int'l Airport SFO/Millbrae",
+    "color": "#FFFF33"
+  },
+  "read": "the route's longest trip in stop_times.txt; each stop's parent station in stops.txt; the other lines stopping there from every trip"
+}

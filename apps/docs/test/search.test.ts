@@ -29,18 +29,21 @@ describe("the gallery's search", () => {
     })
   })
 
+  // The gallery grows, so each query keeps exactly the entries its facets pick, these among them.
+  const only = (q: string, keep: (e: Entry) => boolean) =>
+    expect(ids(q).sort()).toEqual(entries.filter(keep).map((e) => e.id).sort())
+
   it("keeps what every facet and word matches", () => {
-    expect(ids("type:sequence")).toHaveLength(6)
-    expect(ids("type:sequence level:3")).toEqual(["sequence-webauthn-ceremonies"])
-    expect(ids("from:spec type:flowchart").sort()).toEqual([
-      "flowchart-http-cache-reuse",
-      "flowchart-nist-incident-response"
-    ])
-    expect(ids("feature:drag").sort()).toEqual([
-      "eventmodeling-board-drag",
-      "kanban-effect-issues",
-      "kanban-rewrite-plan"
-    ])
+    only("type:sequence", (e) => e.types.includes("sequence"))
+    expect(ids("type:sequence")).toEqual(expect.arrayContaining(["sequence-oauth-pkce", "sequence-tls13-handshake"]))
+    only("type:sequence level:3", (e) => e.types.includes("sequence") && e.level === 3)
+    expect(ids("type:sequence level:3")).toContain("sequence-webauthn-ceremonies")
+    only("from:spec type:flowchart", (e) => e.from === "spec" && e.types.includes("flowchart"))
+    expect(ids("from:spec type:flowchart")).toEqual(
+      expect.arrayContaining(["flowchart-http-cache-reuse", "flowchart-nist-incident-response"])
+    )
+    only("feature:drag", (e) => e.features.includes("drag"))
+    expect(ids("feature:drag")).toEqual(expect.arrayContaining(["eventmodeling-board-drag", "kanban-rewrite-plan"]))
     expect(ids("type:pie nothing-matches-this")).toEqual([])
   })
 
@@ -53,8 +56,11 @@ describe("the gallery's search", () => {
   it("counts a facet's values as if that facet were not picked", () => {
     const q = merge("level:3", { type: "flowchart" })
     expect(q.picked).toEqual({ level: "3", type: "flowchart" })
-    expect(counts(entries, q, "level").get("1")).toBe(3)
-    expect(counts(entries, q, "type").get("sequence")).toBe(1)
+    const flowchart = entries.filter((e) => e.types.includes("flowchart"))
+    expect(counts(entries, q, "level").get("1")).toBe(flowchart.filter((e) => e.level === 1).length)
+    expect(counts(entries, q, "type").get("sequence")).toBe(
+      entries.filter((e) => e.level === 3 && e.types.includes("sequence")).length
+    )
   })
 
   it("lets the field's facet win over a button's", () => {

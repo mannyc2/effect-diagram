@@ -1,0 +1,42 @@
+flowchart 325x488
+canvas #ffffff #111418
+edge #565e69 #989fa8
+text #1a2028 #eceff2
+edges/types->lint Path 26 32 26 44 26 50.2 26 62.2 fill=none stroke=edge strokeWidth=1.5
+edges/types->lint#head0 Path 29.6 60.8 28.4 63.2 27.2 65.6 26 68 24.8 65.6 23.6 63.2 22.4 60.8 24.8 60.8 27.2 60.8 29.6 60.8 z fill=edge
+edges/lint->tests Path 26 80 26 92 26 98.2 26 110.2 fill=none stroke=edge strokeWidth=1.5
+edges/lint->tests#head0 Path 29.6 108.8 28.4 111.2 27.2 113.6 26 116 24.8 113.6 23.6 111.2 22.4 108.8 24.8 108.8 27.2 108.8 29.6 108.8 z fill=edge
+edges/tests->laws Path 26 128 26 140 26 146.2 26 158.2 fill=none stroke=edge strokeWidth=1.5
+edges/tests->laws#head0 Path 29.6 156.8 28.4 159.2 27.2 161.6 26 164 24.8 161.6 23.6 159.2 22.4 156.8 24.8 156.8 27.2 156.8 29.6 156.8 z fill=edge
+edges/laws->gone Path 26 176 26 188 26 194.2 26 206.2 fill=none stroke=edge strokeWidth=1.5
+edges/laws->gone#head0 Path 29.6 204.8 28.4 207.2 27.2 209.6 26 212 24.8 209.6 23.6 207.2 22.4 204.8 24.8 204.8 27.2 204.8 29.6 204.8 z fill=edge
+edges/gone->lines Path 26 224 26 236 26 242.2 26 254.2 fill=none stroke=edge strokeWidth=1.5
+edges/gone->lines#head0 Path 29.6 252.8 28.4 255.2 27.2 257.6 26 260 24.8 257.6 23.6 255.2 22.4 252.8 24.8 252.8 27.2 252.8 29.6 252.8 z fill=edge
+edges/lines->bytes Path 26 272 26 284 26 290.2 26 302.2 fill=none stroke=edge strokeWidth=1.5
+edges/lines->bytes#head0 Path 29.6 300.8 28.4 303.2 27.2 305.6 26 308 24.8 305.6 23.6 303.2 22.4 300.8 24.8 300.8 27.2 300.8 29.6 300.8 z fill=edge
+edges/bytes->pure Path 26 320 26 332 26 338.2 26 350.2 fill=none stroke=edge strokeWidth=1.5
+edges/bytes->pure#head0 Path 29.6 348.8 28.4 351.2 27.2 353.6 26 356 24.8 353.6 23.6 351.2 22.4 348.8 24.8 348.8 27.2 348.8 29.6 348.8 z fill=edge
+edges/pure->api Path 26 368 26 380 26 386.2 26 398.2 fill=none stroke=edge strokeWidth=1.5
+edges/pure->api#head0 Path 29.6 396.8 28.4 399.2 27.2 401.6 26 404 24.8 401.6 23.6 399.2 22.4 396.8 24.8 396.8 27.2 396.8 29.6 396.8 z fill=edge
+edges/api->packed Path 26 416 26 428 26 434.2 26 446.2 fill=none stroke=edge strokeWidth=1.5
+edges/api->packed#head0 Path 29.6 444.8 28.4 447.2 27.2 449.6 26 452 24.8 449.6 23.6 447.2 22.4 444.8 24.8 444.8 27.2 444.8 29.6 444.8 z fill=edge
+nodes/types Ellipse 26 26 5 5 fill=edge stroke=canvas strokeWidth=1
+nodes/lint Ellipse 26 74 5 5 fill=edge stroke=canvas strokeWidth=1
+nodes/tests Ellipse 26 122 5 5 fill=edge stroke=canvas strokeWidth=1
+nodes/laws Ellipse 26 170 5 5 fill=edge stroke=canvas strokeWidth=1
+nodes/gone Ellipse 26 218 5 5 fill=edge stroke=canvas strokeWidth=1
+nodes/lines Ellipse 26 266 5 5 fill=edge stroke=canvas strokeWidth=1
+nodes/bytes Ellipse 26 314 5 5 fill=edge stroke=canvas strokeWidth=1
+nodes/pure Ellipse 26 362 5 5 fill=edge stroke=canvas strokeWidth=1
+nodes/api Ellipse 26 410 5 5 fill=edge stroke=canvas strokeWidth=1
+nodes/packed Ellipse 26 458 5 5 fill=edge stroke=canvas strokeWidth=1
+nodes/types#label Text 58.2 33 middle "types" widths=36.5 font=14/400 "Geist ED" fill=text
+nodes/lint#label Text 50.4 81 middle "lint" widths=20.8 font=14/400 "Geist ED" fill=text
+nodes/tests#label Text 172.2 129 middle "tests: vitest effect-diagram, bench, docs" widths=264.4 font=14/400 "Geist ED" fill=text
+nodes/laws#label Text 55.1 177 middle "laws" widths=30.2 font=14/400 "Geist ED" fill=text
+nodes/gone#label Text 56.2 225 middle "gone" widths=32.3 font=14/400 "Geist ED" fill=text
+nodes/lines#label Text 55.2 273 middle "lines" widths=30.4 font=14/400 "Geist ED" fill=text
+nodes/bytes#label Text 58.2 321 middle "bytes" widths=36.5 font=14/400 "Geist ED" fill=text
+nodes/pure#label Text 54.8 369 middle "pure" widths=29.5 font=14/400 "Geist ED" fill=text
+nodes/api#label Text 49.7 417 middle "api" widths=19.5 font=14/400 "Geist ED" fill=text
+nodes/packed#label Text 64.1 465 middle "packed" widths=48.1 font=14/400 "Geist ED" fill=text

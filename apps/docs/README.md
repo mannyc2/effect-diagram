@@ -75,7 +75,8 @@ drawings, `bun run test --project docs -u` writes them again, and the diff shows
 
 `test/guide.test.ts` runs the plain guide's code and checks its prose against what the code returns.
 `test/pages.test.ts` renders the guide and the type pages, decodes their documents and finds every anchor on the page.
-`test/search.test.ts` covers the gallery's search. The character's tests are below.
+`test/search.test.ts` covers the gallery's search, and `test/room.test.ts` the room's morph on the flowchart's forms.
+The character's tests are below.
 
 ## The pages
 
@@ -108,6 +109,12 @@ slides meanwhile is kept. The room's forms are drawn at build time, so it ships 
 loads a type's reader when a text first names that type (`src/readers.ts`). Each group of entries is bundled on its
 own (the boards together, each first-use island alone), so no island's chunks split the boards'.
 
+The room cuts from form to form until its slider first moves. Then it loads the morph (`src/islands/RoomMorph.ts`,
+plain DOM, bundled on its own as `assets/room-morph.js`) and the page's forms (a JSON file the build writes, each
+scene without its description), and from then on each change of form plays for 200 ms: `Motion.between` the scene on
+screen and the form due, each frame written by `Svg.write` over the hidden forms. A reader who asks for less motion
+keeps the cut, and loads none of it; so does a page whose one-liner has one form.
+
 ## The character
 
 A page with a file under `tours/` (`index`, `play`, `g-<guide>`, `t-<type>`, `e-<example>`) gets the character: an
@@ -134,7 +141,9 @@ HTML, `site.css` and the scripts it loads (each entry and its static imports), g
 and thumbnails are not counted, nor an island's code and state that load on its first use (`dist/pages.json` lists
 that code as the page's `later`, and the gate searches it for Effect UI's development code all the same). A new
 page's row is its first measurement plus 10%: `bun run bytes --docs-rows` writes it, and lowers a row its page beats
-to the same figure. A row falls freely, and rises only through a FRICTION.md entry with the measurement. The character's
-chunk, which no page loads up front, has its own row under `docs.chunks`. The build bundles it on its own, one file
-with its own copy of Effect: bundled with the pages' entries, it would split the chunks the islands share and add to
-every island page's first load.
+to the same figure. A row falls freely, and rises only through a FRICTION.md entry with the measurement. The scripts no
+page loads up front have their own rows under `docs.chunks`: the character's chunk, after idle, and the room's morph,
+on first use. The build bundles each on its own, the character with its own copy of Effect and the morph with the
+little of the library it needs. Bundled with the pages' entries, the character would split the chunks the islands
+share and add to every island page's first load, and the morph would split the room's and put a preload map in the
+loader every type page loads.

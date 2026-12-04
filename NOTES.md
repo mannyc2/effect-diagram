@@ -3263,6 +3263,34 @@ eaa52ad3's build. The "after" figures are the lane's at 669ce205, by `bun bench/
   0.0415 to 0.0478. So the row's quiet figures stand. The plant "character: a frame over its budget" now fails
   `bun bench/release.ts --only character`. release.ts's plant stage reads a two-word stage (`release.ts behind`),
   which it used to skip.
+- The room's morph is back as code that loads on first use. When a type page's slider first moves, the room loads
+  `islands/RoomMorph.ts`, bundled on its own as `assets/room-morph.js` (7,563 B gzip), and the page's forms. The forms
+  are a JSON file the build writes, each scene without its description: 17 files, from 1,872 B gzip (journey) to 7,354
+  (architecture). The 16 types whose one-liner has one form get no file and load no morph, since nothing would play.
+  From then on, each change of form plays for 200 ms: `Motion.between` the scene on screen and the form due, each frame
+  written by `Svg.write`. Until it loads, the box cuts as before.
+- Why Svg.write and plain DOM, not DiagramView in an Effect UI root, which I built first. That morph, bundled with
+  the room's island, made a 10,454 B chunk. Splitting the island's code with it also put a bigger preload map in
+  room.js, the loader every type page loads up front: 45 B more on each type page's first load. Bundled on its own,
+  it would carry a copy of Effect UI. Svg.write with `Motion.between` bundles alone at 7.6 KB and leaves the room's
+  chunks as they were. A type page's first load is the same files, differing only in two content hashes (the room
+  chunk's name in room.js, the state file's name in the HTML). Their digits gzip 3 to 5 B differently.
+- The trigger is a plain `input` listener (Room.ts's `morphOnFirstMove`), which the island adds before it hydrates,
+  so the move hydration replays counts too. An Effect UI command from `update` (`Command.make`, `Command.asNoop` and a
+  flag in the model) added 2,127 B to the island's chunk. The listener adds 209 B.
+- Reduced motion keeps the cut, and the morph does not load. `Motion.reduced` of a change of form would cut every move
+  and cross-fade what enters and leaves over 150 ms, and it adds 2,371 B, because it brings the timeline's code. The
+  preference is read at each move: a reader who stops asking loads the morph at the next move, and one who starts
+  asking while it is loaded gets cuts.
+- The frame stands in the forms' place, in flow, so the box's height follows it. The forms are hidden (not their
+  description), and the frame's layer is hidden from assistive technology. Frames are drawn in animation frames,
+  never in the ResizeObserver's callback, so a frame's height never resizes what the observer is reporting on.
+- A frame never scrolls. A scene between two forms carries the second form's fit, which says nothing of its own
+  width. Sized by it, as the board's old `Figure` sized its frames, a frame came out 627 px wide in a 302 px box: the
+  Chrome check caught it. Requirement's narrowest form, the one form that keeps its width past the box's (357 px,
+  laid out for 320), is drawn to the box's width while a change plays.
+- In Chrome, a change plays at 60 frames a second: 12 frames, each 16.7 ms apart, and no long animation frame.
+  Setting a form's SVG as the layer's markup takes 0.3 to 0.5 ms (flowchart, architecture, swimlane).
 
 ## Fixes (lane fixes)
 

@@ -44,5 +44,5 @@ export const fromBin = (dir: string) => {
   writeFileSync(join(dir, "board.mmd"), kanban.text)
   const args = ["moves", "board.mmd", "--part", part]
   const run = spawnSync("bun", ["--conditions=@effect-diagram/source", bin, ...args], { cwd: dir, encoding: "utf8" })
-  return Schema.decodeUnknownSync(Answer)(run.stdout).choices
+  return Schema.decodeSync(Answer)(run.stdout).choices
 }

@@ -30,7 +30,7 @@ export const fix = (dir: string) => {
   copyFileSync(join(dir, "gate.json"), join(dir, "salvaged.json"))
   const checked = cli("check", "gate.json")
   // The answer is the JSON object the output starts with; a check that fails logs its error after it.
-  const { problems } = Schema.decodeUnknownSync(Checked)(checked.stdout.slice(0, checked.stdout.indexOf("\n}") + 2))
+  const { problems } = Schema.decodeSync(Checked)(checked.stdout.slice(0, checked.stdout.indexOf("\n}") + 2))
   writeFileSync(join(dir, "fix.json"), json(problems.flatMap((p) => p.fix ?? [])))
   const edited = cli("edit", "gate.json", "--ops", "fix.json", "--write")
   const again = cli("check", "gate.json")

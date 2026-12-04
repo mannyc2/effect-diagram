@@ -3,11 +3,13 @@
  * code has its check below, and the sheet shows that file whole.
  */
 import * as Diagram from "effect-diagram/Diagram"
+import * as Scene from "effect-diagram/Scene"
 import * as Effect from "effect/Effect"
 import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
+import * as describeAll from "../examples/code/a11y-describe-all.ts"
 import * as contrastDark from "../examples/code/check-contrast-dark.ts"
 import * as ganttCheck from "../examples/code/check-gantt-missing-dependency.ts"
 import * as ci from "../examples/code/cli-check-in-ci.ts"
@@ -20,6 +22,7 @@ import * as kanbanDrag from "../examples/code/drag-kanban-cards.ts"
 import * as keyboard from "../examples/code/drag-keyboard-only.ts"
 import * as layers from "../examples/code/effect-layers-fonts.ts"
 import * as schemaProblems from "../examples/code/effect-schema-problems.ts"
+import * as quakes from "../examples/code/effect-stream-earthquakes.ts"
 import * as csvSeries from "../examples/code/format-csv-series.ts"
 import * as five from "../examples/code/format-five-languages.ts"
 import * as roundtrip from "../examples/code/format-mermaid-roundtrip.ts"
@@ -27,16 +30,21 @@ import * as lightDark from "../examples/code/look-light-dark-system.ts"
 import * as uswds from "../examples/code/look-uswds-tokens.ts"
 import * as agentFix from "../examples/code/mcp-agent-fix.ts"
 import * as mcpConfig from "../examples/code/mcp-client-config.ts"
+import * as lookPng from "../examples/code/mcp-look-png.ts"
 import * as morph from "../examples/code/morph-bars-pie-donut.ts"
 import * as edit from "../examples/code/motion-edit-plays.ts"
 import * as reduced from "../examples/code/motion-reduced.ts"
+import * as bytesPer from "../examples/code/perf-bytes-per-import.ts"
 import * as pngCli from "../examples/code/png-cli-draw.ts"
 import * as room from "../examples/code/room-phone-desktop.ts"
+import * as transcript from "../examples/code/testing-mcp-transcript.ts"
+import * as bounds from "../examples/code/testing-picture-bounds.ts"
 import * as testFont from "../examples/code/testing-testfont.ts"
 import catalog from "../src/catalog.json" with { type: "json" }
 import { alsoAs, at, prepareExample } from "../src/draw.ts"
 import type { Example } from "../src/Example.ts"
 import { data, examples, read } from "../src/files.ts"
+import { keys } from "../src/types.ts"
 
 const all = await examples()
 const byId = (id: string): Example => {
@@ -62,6 +70,59 @@ const catalogGroup = (id: string): string | undefined => catalog.find((r) => r.i
 const recorded = (file: string): unknown => JSON.parse(data(file).text).turns
 
 const checks: Readonly<Record<string, () => void | Promise<void>>> = {
+  "testing-picture-bounds": () => {
+    // Clean at both widths: lint finds nothing, every label is inside the room and clear of the others.
+    for (const scene of bounds.scenes) {
+      expect(Scene.lint(scene), String(scene.width)).toEqual([])
+      expect(bounds.placed(scene).filter((r) => !r.ok)).toEqual([])
+    }
+    // The client's label pushed onto the server's: lint names the overlap.
+    expect(bounds.pushed(bounds.scenes[0]!).map((p) => p.code)).toContain("overlap")
+  },
+  "testing-mcp-transcript": async () => {
+    // Replayed, nothing drifts; a server that summarised differently fails at that one field.
+    const now = await transcript.replay
+    expect(transcript.drift(transcript.recorded, now)).toEqual([])
+    const changed = now.map((t, i) => (i === 2 ? { ...t, answer: { ...(t.answer as object), summary: "?" } } : t))
+    expect(transcript.drift(transcript.recorded, changed)).toEqual(["/2/answer/summary"])
+  },
+  "a11y-describe-all": () => {
+    // Every type's one-liner describes itself in words, and the sheet shows six of them.
+    const firsts = keys.map((k) => all.filter((e) => e.types[0] === k && e.level === 1)[0]).filter((e) =>
+      e !== undefined
+    )
+    const said = describeAll.describeAll(firsts)
+    expect(said.length).toBe(keys.length)
+    for (const d of said) expect(d.said.length, d.type).toBeGreaterThan(20)
+    expect(byId("a11y-describe-all").text.split("\n").filter((l) => l.includes("->>"))).toHaveLength(6)
+  },
+  "mcp-look-png": async () => {
+    // The agent's two looks answer as recorded: a PNG at each room, no wider than two pixels a CSS pixel.
+    const turns = await Effect.runPromise(lookPng.session)
+    expect(turns).toEqual(recorded("mcp-look-png.session.json"))
+    expect(turns.map((t) => (t.answer.png?.[0] ?? Infinity) / 2 <= Number(/\d+/.exec(t.agent)?.[0]))).toEqual([
+      true,
+      true
+    ])
+  },
+  "perf-bytes-per-import": () => {
+    // Each group heaviest first, and the treemap's leaves add up to the groups' totals.
+    expect(bytesPer.modules[0]?.gzipped).toBeGreaterThanOrEqual(bytesPer.modules.at(-1)?.gzipped ?? 0)
+    expect(bytesPer.types.length).toBeGreaterThan(20)
+    const leaves = [...byId("perf-bytes-per-import").text.matchAll(/: ([\d.]+)$/gm)].map((m) => Number(m[1]))
+    const total = [...bytesPer.modules, ...bytesPer.types].reduce((n, r) => n + r.gzipped, 0)
+    expect(leaves.reduce((a, b) => a + b, 0)).toBeCloseTo(total / 1000, 0)
+  },
+  "effect-stream-earthquakes": async () => {
+    // One drawing per quake; each transition brings in exactly the new quake's bar and takes nothing away.
+    const { drawings, plays } = await Effect.runPromise(quakes.run)
+    expect(drawings).toHaveLength(quakes.quakes.length)
+    plays.forEach((t, i) => {
+      const { came, went } = edit.changes(t.from, t.to)
+      expect(came).toEqual([`rows/${quakes.quakes[i + 1]?.time.slice(11, 16)}`])
+      expect(went).toEqual([])
+    })
+  },
   "drag-keyboard-only": async () => {
     // The keys reach the board through the view; the live region says the hold and the target, and the card moves.
     const run = await Effect.runPromise(keyboard.session)

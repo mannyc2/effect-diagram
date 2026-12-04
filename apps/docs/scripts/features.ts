@@ -53,11 +53,32 @@ const write = (file: string, value: object): void => {
   })
 }
 
+// Each public entry's gzipped bytes, as the bytes gate last measured them (bench/budgets.json bytes.entries).
+{
+  const budgets = JSON.parse(sh("git show HEAD:bench/budgets.json")) as {
+    readonly bytes: { readonly entries: Readonly<Record<string, { readonly measured?: number }>> }
+  }
+  const rows = Object.entries(budgets.bytes.entries)
+    .filter(([entry, row]) => /^\.\/([A-Z]\w*|types\/\w+)$/.test(entry) && row.measured !== undefined)
+    .map(([entry, row]) => ({ entry, gzipped: row.measured }))
+  write("bytes-per-import.json", {
+    command: "bench/budgets.json bytes.entries (measured by bun bench/gates/bytes.ts)",
+    rows
+  })
+}
+
 // The agent sessions: what each answered when recorded.
 {
   const { session } = await import("../examples/code/mcp-agent-fix.ts")
   write("mcp-agent-fix.session.json", {
     command: "the session in apps/docs/examples/code/mcp-agent-fix.ts, run once",
+    turns: await Effect.runPromise(session)
+  })
+}
+{
+  const { session } = await import("../examples/code/mcp-look-png.ts")
+  write("mcp-look-png.session.json", {
+    command: "the session in apps/docs/examples/code/mcp-look-png.ts, run once",
     turns: await Effect.runPromise(session)
   })
 }

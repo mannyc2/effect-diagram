@@ -20,7 +20,7 @@ export const diff = (dir: string) => {
   const run = spawnSync("bun", ["--conditions=@effect-diagram/source", bin, ...args], { cwd: dir, encoding: "utf8" })
   return {
     status: run.status,
-    answer: Schema.decodeUnknownSync(Answer)(run.stdout),
+    answer: Schema.decodeSync(Answer)(run.stdout),
     png: existsSync(join(dir, "diff.png"))
   }
 }

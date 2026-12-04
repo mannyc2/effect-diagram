@@ -18,5 +18,5 @@ export const guide = (type: string) => {
   const run = spawnSync("bun", ["--conditions=@effect-diagram/source", bin, "guide", "--type", type], {
     encoding: "utf8"
   })
-  return Schema.decodeUnknownSync(Answer)(run.stdout)
+  return Schema.decodeSync(Answer)(run.stdout)
 }

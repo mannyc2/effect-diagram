@@ -34,7 +34,7 @@ const messages = [
 export const exchange = () => {
   const input = messages.map((m) => line(m)).join("\n") + "\n"
   const run = spawnSync("bun", ["--conditions=@effect-diagram/source", bin, "mcp"], { input, encoding: "utf8" })
-  const replies = run.stdout.split("\n").filter((l) => l !== "").map((l) => Schema.decodeUnknownSync(Reply)(l))
+  const replies = run.stdout.split("\n").filter((l) => l !== "").map((l) => Schema.decodeSync(Reply)(l))
   return {
     server: replies.find((r) => r.id === 1)?.result.serverInfo,
     tools: replies.find((r) => r.id === 2)?.result.tools?.map((t) => ({ name: t.name, description: t.description }))

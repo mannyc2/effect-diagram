@@ -18,7 +18,7 @@
  * @since 1.0.0
  */
 import * as Diagram from "../../Diagram.ts"
-import { drawable } from "./draw.ts"
+import { describe, drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
 export { Boundary, Element, Kind, Level, Model, Relation } from "./model.ts"
@@ -27,7 +27,7 @@ export type { C4Diagram as Model_ } from "./model.ts"
 export const C4Diagram = /*#__PURE__*/ (() =>
   Diagram.make(Model, {
     ...drawable,
-    describe: undefined,
+    describe,
     guide: {
       use:
         "A piece of software at one zoom: the people who use it, its systems, containers or components, and how they talk.",

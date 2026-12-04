@@ -55,7 +55,7 @@ const shapes = (): Record<string, Look.ShapeDef> =>
   ])
 
 /** Alt text: the title, the counts, and the first services. */
-const describe = (model: ArchitectureDiagram): string => {
+export const describe = (model: ArchitectureDiagram): string => {
   const head = model.title === undefined ? "An architecture diagram" : `${model.title}: an architecture diagram`
   const first = model.services.slice(0, 4).map((s) => s.label ?? s.id).join("; ")
   return `${head} of ${model.services.length} services and ${model.edges.length} edges${

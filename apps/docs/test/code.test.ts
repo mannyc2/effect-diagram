@@ -10,6 +10,7 @@ import { Flowchart } from "effect-diagram/types/flowchart"
 import { Model as QuadrantModel, QuadrantChart } from "effect-diagram/types/quadrant"
 import * as Effect from "effect/Effect"
 import * as Schema from "effect/Schema"
+import * as Stream from "effect/Stream"
 import * as TestClock from "effect/testing/TestClock"
 import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -54,6 +55,8 @@ import * as toLanes from "../examples/code/morph-flowchart-to-swimlane.ts"
 import * as ceremoniesMorph from "../examples/code/morph-sequence-ceremonies.ts"
 import * as edit from "../examples/code/motion-edit-plays.ts"
 import * as reduced from "../examples/code/motion-reduced.ts"
+import * as scrollScore from "../examples/code/motion-scroll-score.ts"
+import * as video from "../examples/code/motion-video-frames.ts"
 import * as bytesPer from "../examples/code/perf-bytes-per-import.ts"
 import * as longSequence from "../examples/code/perf-large-sequence.ts"
 import * as layoutLive from "../examples/code/perf-layout-budgets.ts"
@@ -348,6 +351,34 @@ const checks: Readonly<Record<string, () => void | Promise<void>>> = {
     expect(kept.filter((p) => p.includes("->"))).toHaveLength(6)
     expect([...came, ...went].every((p) => /^steps\/#\d+$/.test(p))).toBe(true)
     expect(ceremoniesMorph.transition.at(ceremoniesMorph.transition.duration)).toBe(ceremoniesMorph.to)
+  },
+  "motion-scroll-score": async () => {
+    // Scrolled from the top to the bottom, the walk's arrows grow in one after another, the camera on each step, and
+    // at the bottom the camera holds the whole drawing again.
+    const scenes = await Effect.runPromise(
+      Stream.runCollect(scrollScore.byScroll(Stream.fromIterable([0, 0.25, 0.5, 0.75, 1])))
+    )
+    expect(scenes.map((s) => scrollScore.arrows.filter((a) => s.marks.some((m) => m.id === a)).length)).toEqual([
+      0,
+      1,
+      3,
+      4,
+      5
+    ])
+    const framed = scenes.map((s) => s.marks.find((m) => m.id === "states/CLOSED")?.transform !== undefined)
+    expect(framed).toEqual([false, true, true, true, false])
+  },
+  "motion-video-frames": async () => {
+    // At 30 fps every frame of the score, at both sizes: the first shows no part yet, the last all of them, and the
+    // last written as a PNG has the video's size.
+    for (const size of video.sizes) {
+      const frames = await Effect.runPromise(video.frames(size))
+      expect(frames.length).toBe(Math.ceil((video.score(size).duration * 30) / 1000) + 1)
+      const [first, last] = [frames[0], frames[frames.length - 1]]
+      if (first === undefined || last === undefined) throw new Error("no frames")
+      expect([first.marks.length, last.marks.length > 0]).toEqual([0, true])
+      expect(video.sizeOf(await Effect.runPromise(video.png(last)))).toEqual([size.width, size.height])
+    }
   },
   "drag-choices-sheet": () =>
     inFolder((dir) => {

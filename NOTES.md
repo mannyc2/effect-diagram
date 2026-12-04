@@ -3835,3 +3835,83 @@ are silent:
   share), the drag's model check checks each state's whole model (checking only what a patch touched would change what
   Check declares), and the frame and paintGroupsAndLines paint every part again.
 - Upstream issues: none found.
+
+## Fixes (lane fixes-d)
+
+Lane fixes-d took ex-charts-maps' findings (its items 1 to 9 above), fixed in step 8e's and 8f's code, with value
+drags, look rules for the types that took none, and xychart's data labels at 390. Each fix has a test that failed
+before it. Choices the declarations leave open:
+
+- sankey, labels (4fcd5b68, 8c5a91cd). The scene lint sees text over text, never text over a filled shape, so a
+  label over a band was silent. A label tries spots in order and takes the first that covers no band (its cubic,
+  sampled), no other bar and no label: the outer columns' outside, wrapped to the room there; else beside its bar
+  towards the middle, anywhere along the bar in half lines, then the other side, then above and below. A label with
+  no clear spot takes the one that costs least (off the chart 1e6, a label 1e4, another bar 100, a band 1) and the
+  drawing says `overlap` at /nodes/<name>; sankey-us-energy-flow, format-csv-flows and sankey-entry-bytes declare it.
+- pie, shares (e0dd2706): a slice that is there never reads 0%: under 0.05% it is "<0.1%", under 10% one decimal.
+- xychart, the Mermaid writer (95fe36ac). Mermaid's xychart holds no gap and no series id. A series is written up to
+  its first gap (a gap after the last value reads back as one); one that starts with a gap is not written. The
+  values left off and an unwritten series are `lossy` warnings, an id and a bar's point label `lossy` info: the
+  data changes in the first two, only names in the others.
+- xychart, axes (dfbcac0f): a tick that is a whole number under 10,000 is written plain (years); the axis line lies
+  at 0 where the drawn axis holds 0, else at the plot's low edge.
+- xychart, line dots (dad57536). Where a line's points sit closer than a press target (24 px, the board's plate) the
+  dots are bare: still each row's part and press target, so nothing goes unsaid and a point can still be pressed.
+  Vega-Lite draws no points on a line unless asked.
+- xychart, data labels (946c4818): with two or more bar series a value is no wider than its bar's slot (bars side by
+  side have no gap to hang into); a wider one asks for a wider chart, and the fit takes the compact form.
+- radar, the legend (f79cd737): a swatch draws its curve's dash. The API question, whether look rules should set a
+  curve's stroke width and opacity: Look.Style already declares both (Look.ts), and the order kit's `styled` paints
+  them; radar takes only a rule's colour and dash and drops the rest unsaid, as pie, xychart, quadrant and sankey
+  do. They should be honoured, the way the order types are: strokeWidth on the curve's outline (now
+  `m.stroke.edge`), opacity on its area (now 0.2), and every field a chart cannot draw (size, weight, font, shape,
+  head, tail, icon) said `unhonored` at /look/rules/<i>/set/<field>, which `styled`'s report gives as it does for
+  venn. No declaration changes; each chart's drawing takes a few lines, and a look that sets a width or an opacity
+  today draws differently after (none of the docs examples does). Not built (the brief); the lead's call.
+- wardley, labels (1ed137fc). Lines are every link, the evolve arrows and the pipelines' boxes; marks the dots,
+  rings and inertia bars; the axes the plot's left and bottom edges. A component's label takes the first of its four
+  corners, two sides, above and below whose halo covers none and whose words meet no other words (words compared by
+  their bare boxes, as a halo a pixel over a halo hides nothing); a link's label either side of its middle or a third
+  of the way along. Anchors' words are blocked first; links' labels are placed once every line and mark is down. A
+  label `labelOffset` places, or one under its pipeline's box, stays, and is said `overlap` when it covers something.
+- packet, bit numbers (51472faa): a row's numbers take the lowest line where each clears the one before by 4 px.
+- Look rules (d18133bd, 4abdf123). venn, wardley, packet and railroad paint with the order kit's `styled`
+  (unchanged): a part's shape (venn's circle and overlap, wardley's dot, packet's box in the grid and bar in the
+  list, railroad's pieces and ends) takes fill, stroke, strokeWidth, dash and opacity, its lines all but fill,
+  wardley's arrowheads the stroke as their fill, words `color`; `hidden` leaves the part's marks out and keeps its
+  place; press targets and halos stay. In venn, Mermaid's styles (the model's own CSS on an id) win where both set a
+  field, as the text's own words are its author's last say. info has no parts: unhonored.ts's `looksNone`, beside
+  `honorsNone`, says every rule for it (by `type: "info"`, in the look's rules or its own look) `unhonored` at
+  /look/rules/<i>, with a fix that removes it.
+- Value drags (d62254b2, fd25d0c4, a54aecbf, 1e652439). Pie's slices and Sankey's links declare `value: "value"`;
+  a press on a closed outline (a Sankey band) holds the shape, not an end, so the band is a value drag. A quadrant
+  point's two numbers are a `Drag.vary` of the type's own (quadrant/drag.ts), no declaration added: x and y kept to
+  0..1, the keyboard's nudge 0.05, the renders drawing the solved numbers to a billionth so the slope the vary reads
+  off them is exact, the drop rounded to thousandths by `Drag.onDrop` (under a pixel). The feel laws found four
+  faults in the engine (internal/drag.ts), each fixed and said in Drag.vary's doc (FRICTION.md):
+  - A vary with no constraint is kept to what the check accepts, as a discrete state is: a solve whose state the
+    model refuses (a slice below 0, a value not finite) keeps the numbers it had. That is one whole-model check per
+    solve for such a vary (the value drags); a vary with a constraint (pins, the quadrant) checks nothing more.
+  - A solution that is not finite keeps the numbers before it (a slope read off renders that saturate, a slice near
+    the whole pie, sends a step past any number), and the value node rounds to hundredths only below 1e15.
+  - Within a constraint, after the farthest point on the way, each number alone goes as far on as it allows, so a
+    point held at one edge slides along it; the bisection runs to the doubles' precision (52 halvings).
+  - With no guess, each slope is read nudged by its step, back where on leaves the constraint (a point at the edge
+    read nothing off a nudge its state clamped).
+    The follow law holds for varies of two numbers or more: one number moves the point along one curve, which the
+    pointer leaves as it pleases. drag-quadrant-guess now keeps the quadrant's drag for the language and adds the
+    reveal; every other part stays.
+- Not wired, the lead's call: xychart's bars and line points and radar's points hold their numbers in a `values`
+  array, one per series (xychart) or per axis (radar), and a drag holds one part: a bar's part is its row, its
+  series only among the mark's `parts`, and an Override sees the part, not the press. `value` names one number
+  field, so neither can be declared. A declaration that would: `value?: string | { readonly field: string; readonly
+  by: string }` in Part.collection's options, `by` naming the collection whose part among the pressed mark's `parts`
+  picks the entry (xychart rows `{ field: "values", by: "series" }`, radar curves `{ field: "values", by: "axes" }`),
+  with the press's mark carried in the grab (internal) for the value node to read; radar would also draw a mark per
+  vertex tagged with its axis. drag-xychart-draw-guess keeps its `needs` (a drawn series is many values in one drag).
+- For the lead: quadrant-languages-admired-desired could list `drag` again, and packet-tcp-header,
+  venn-types-three-tools and wardley-effect-ecosystem `look` (ex-charts-maps took them off because the types had
+  neither); `drag` makes the page a live board (about 166 KB), so it is left as it is.
+- Item 12 (railroad sequences inside a choice, optional or repetition breaking into rows; railroad-json,
+  railroad-uri-abnf and railroad-semver) is not built: still planned.
+- Upstream issues: none found.

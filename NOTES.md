@@ -3291,6 +3291,28 @@ eaa52ad3's build. The "after" figures are the lane's at 669ce205, by `bun bench/
   laid out for 320), is drawn to the box's width while a change plays.
 - In Chrome, a change plays at 60 frames a second: 12 frames, each 16.7 ms apart, and no long animation frame.
   Setting a form's SVG as the layer's markup takes 0.3 to 0.5 ms (flowchart, architecture, swimlane).
+- A gallery card's alt text is now `Diagram.describe`'s first sentence, at most 125 characters (draw.ts `altOf`). It
+  was describe's whole first line: 27,935 characters over the 158 cards, a median of 126 and as many as 1,551
+  (sankey-us-energy-flow, which lists every flow). Now it is 14,684, a median of 96 and at most 125: 79 cards are cut,
+  and none needs the ellipsis. The gallery's first load went from 28,268 to 23,559 B gzip (`bun bench/gates/bytes.ts`
+  and dist/pages.json, at ffafef5b and with the cut), as its HTML went from 103,595 to 90,334 characters. The gallery's
+  state, fetched when it hydrates, went from 54,985 to 51,096 B. No other page moved by more than 10 B: the commit each
+  page's footer names and the chunks' names changed. The example's page keeps the whole description.
+- How the cut reads describe's sentence, which the declarations leave open. The first sentence ends at a `.` `!` or
+  `?` that a space and a capital follow, but not at a `.` after a number or in an abbreviation (`1. Determine`,
+  `U.S. citizen`). A first sentence over 125 characters is cut at a clause boundary. Describe's sentence is a head
+  (`<title>: a <type> of <counts>`), often with a list after a colon, its items split by `;`, or by `,` when no `;`
+  is. The cut keeps the most whole items that fit (`starting: A request arrives; Target URI matches? §4; Forward the
+  request.`), else the most of the head, before a bracket if need be (`a git graph of 11 commits on 5 branches.`), and
+  closes with a full stop. It never ends inside an item (`starting: c to s`, of `c to s: ClientHello + key_share`) or
+  on a lone word before a colon (`starting:`). With no boundary that fits, it would end at a word, with an ellipsis. A
+  sentence that fits is kept as describe writes it, so two alts end with no stop (block-css-box-model,
+  xychart-keeling-curve).
+- Two things in the library's describes, left as they are. A label's line break goes into describe's text as it is,
+  so usecase-gtfs-realtime's first line ended at `Trip`, of `Trip\nupdates`. The alt runs a line that ends inside its
+  sentence on into the next, up to the list of parts after it, and reads `...: Trip updates; Service alerts.` And
+  sankey's describe, for a diagram with no title, starts `a Sankey diagram`, where the other types write
+  `A flowchart`, so sankey-us-energy-flow's alt starts with a small letter.
 
 ## Fixes (lane fixes)
 

@@ -75,7 +75,8 @@ drawings, `bun run test --project docs -u` writes them again, and the diff shows
 
 `test/guide.test.ts` runs the plain guide's code and checks its prose against what the code returns.
 `test/pages.test.ts` renders the guide and the type pages, decodes their documents and finds every anchor on the page.
-`test/search.test.ts` covers the gallery's search, and `test/room.test.ts` the room's morph on the flowchart's forms.
+`test/search.test.ts` covers the gallery's search, and `test/alt.test.ts` its cards' alt text.
+`test/room.test.ts` covers the room's morph on the flowchart's forms.
 The character's tests are below.
 
 ## The pages

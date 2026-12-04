@@ -2,7 +2,9 @@
 import { expect, it, layer } from "@effect/vitest"
 import * as Agent from "effect-diagram/Agent"
 import * as Cli from "effect-diagram/Cli"
+import * as Diagram from "effect-diagram/Diagram"
 import * as Png from "effect-diagram/Png"
+import { mermaid as quadrant } from "effect-diagram/types/quadrant/mermaid"
 import * as CliOutput from "effect/cli/CliOutput"
 import * as Command from "effect/cli/Command"
 import type * as HelpDoc from "effect/cli/HelpDoc"
@@ -177,9 +179,20 @@ layer(Layer.merge(host, environment))("Cli", (it) => {
       })
       expect(JSON.parse(left.printed).wrote).toBeUndefined()
       expect(fs.readFileSync(lone, "utf8")).toBe(JSON.stringify({ nodes: [], edges: [{ from: "a", to: "b" }] }))
+      // A form that can't hold the fixed diagram gets nothing, never another form: quadrant's Mermaid can't quote a
+      // name holding a quote, which its reader takes bare. The answer still carries the fixed diagram.
+      const quoted = "quadrantChart\n  Say \"no\":::hihglight: [0.3, 0.6]\n  classDef highlight color: #ff0000\n"
+      const mmd = at("quoted.mmd", quoted)
+      const kept = yield* run("check", mmd, "--fix").pipe(Effect.provide(Diagram.types([quadrant])))
+      expect([kept.exit._tag, kept.said]).toEqual(["Failure", [
+        `effect-diagram: ${mmd}: 1 error, the first unsupported at /: not written: the file is Mermaid, which can't hold the fixed diagram: Mermaid's quadrant chart reads no "Say \\"no\\""`
+      ]])
+      expect(fs.readFileSync(mmd, "utf8")).toBe(quoted)
+      expect(JSON.parse(kept.printed)).toMatchObject({ ok: true, diagram: expect.stringContaining("class=highlight") })
+      expect(JSON.parse(kept.printed).wrote).toBeUndefined()
     }))
 
-  it.effect("edit --write keeps a Mermaid file Mermaid; a refused edit exits 1 and writes nothing", () =>
+  it.effect("edit --write keeps a Mermaid file Mermaid; a refused edit, or one Mermaid can't hold, writes nothing", () =>
     Effect.gen(function*() {
       const mmd = at("flow.mmd", "flowchart LR\n  A[Start] --> B[End]\n")
       expect((yield* run("edit", mmd, "--lines", "C \"Done\"\nB -> C", "--write")).exit._tag).toBe("Success")
@@ -187,6 +200,17 @@ layer(Layer.merge(host, environment))("Cli", (it) => {
       const before = fs.readFileSync(mmd, "utf8")
       expect((yield* run("edit", mmd, "--lines", "-A", "--write")).exit._tag).toBe("Failure")
       expect(fs.readFileSync(mmd, "utf8")).toBe(before)
+      // An edit the file's form can't hold is not written in another: Mermaid has no node with a group's id.
+      const grouped = "flowchart LR\n  subgraph G [Group]\n    A[Start]\n  end\n  A --> B[End]\n"
+      const group = at("group.mmd", grouped)
+      const ops = JSON.stringify([{ op: "add", path: "/nodes/-", value: { id: "G", label: "Also G" } }])
+      const held = yield* run("edit", group, "--ops", ops, "--write")
+      expect([held.exit._tag, held.said]).toEqual(["Failure", [
+        `effect-diagram: ${group}: 1 error, the first unsupported at /: not written: the file is Mermaid, which can't hold the edited diagram: node G shares its id with a group`
+      ]])
+      expect(fs.readFileSync(group, "utf8")).toBe(grouped)
+      expect(JSON.parse(held.printed)).toMatchObject({ ok: true, changes: "added nodes/G" })
+      expect(JSON.parse(held.printed).wrote).toBeUndefined()
     }))
 
   it.effect("moves lists a part's moves; its part is a flag the command requires, as the Schema does", () =>

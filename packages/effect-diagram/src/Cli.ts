@@ -13,10 +13,11 @@
  * as they are, anything else JSON, inline or in a file (numbers may be listed as `300,600`). The answer is printed as
  * JSON on stdout, with `wrote` naming the file a command wrote. `draw` writes its PNG beside the diagram (`a.mmd` to
  * `a.png`), or the picture to `--png`'s or `--svg`'s file. `check --fix` applies each problem's fix, checks again
- * until no fix changes anything, and writes the diagram back in its file's own form (JSON, the line form or Mermaid;
- * JSON where that form can't hold it), so salvage's removals never reach the file; `edit --write` writes its new
- * diagram back the same way. A check with errors left, a refused edit, a picture asked for and not drawn, or a file
- * that can't be read or written exits 1, with one line on stderr that says why.
+ * until no fix changes anything, and writes the diagram back in its file's own form (JSON, the line form or Mermaid),
+ * so salvage's removals never reach the file; `edit --write` writes its new diagram back the same way. Neither turns
+ * a file into another form: where its own can't hold the diagram, nothing is written. A check with errors left, a
+ * refused edit, a diagram its file's form can't hold, a picture asked for and not drawn, or a file that can't be read
+ * or written exits 1, with one line on stderr that says why.
  *
  * `effect/cli` is unstable in Effect 4, so the module and `command` are tagged unstable and the root barrel does
  * not re-export them.
@@ -130,22 +131,39 @@ const undrawn = (problems: ReadonlyArray<Problem.Problem>) =>
 /** Where `draw` writes its PNG when no flag names a file: beside the diagram, `a.mmd` to `a.png`. */
 const beside = (read: Read | undefined) => read && read.file.replace(/(\.[^./\\]*)?$/, ".png")
 
-/** A diagram (its JSON form) written back to its file in the file's own form, JSON where that form can't hold it. */
-const writeBack = (read: Read, type: string | undefined, model: unknown) =>
+/**
+ * A diagram (its JSON form) written back to its file in the file's own form, never another: where Mermaid's writer or
+ * the line form's printer can't hold it, nothing is written, and the refusal says which form and why, as an error.
+ */
+const writeBack = (read: Read, type: string | undefined, model: unknown, what: "fixed" | "edited") =>
   Effect.gen(function*() {
     const served = yield* Diagram.Types
     const d = served.map(typeOf).find((t) => t.name === type)
-    if (d === undefined || model === undefined) return undefined
-    let text = read.form === "lines" ? Result.getOrUndefined(Lines.print(d.catalog, d.name)(model)) : undefined
-    for (const codec of served) {
-      if (read.form !== "mermaid" || Diagram.isDiagram(codec) || codec.diagram !== d) continue
-      const decoded = Schema.decodeUnknownResult(d)(model)
-      const written = Result.isSuccess(decoded) ? Mermaid.write(codec)(decoded.success) : undefined
-      text = written?.problems.some(Problem.isError) === false ? written.text : undefined
+    if (d === undefined || model === undefined) return {}
+    // oxlint-disable-next-line typescript/no-explicit-any -- as `Diagram.Types`
+    const codec = served.find((c): c is Mermaid.Codec<any> => !Diagram.isDiagram(c) && c.diagram === d)
+    const decoded = read.form === "mermaid" ? Schema.decodeUnknownResult(d)(model) : undefined
+    const written = codec && decoded && Result.isSuccess(decoded) ? Mermaid.write(codec)(decoded.success) : undefined
+    const error = written?.problems.find(Problem.isError)?.message
+    const text = read.form === "lines"
+      ? Result.getOrUndefined(Lines.print(d.catalog, d.name)(model))
+      : read.form !== "mermaid"
+      ? `${pretty(read.form === "json" ? model : { type, model })}\n`
+      : error === undefined
+      ? written?.text
+      : undefined
+    if (text === undefined) {
+      const why = read.form === "lines"
+        ? "its printer fails"
+        : codec === undefined
+        ? `no Mermaid writer for ${d.name} is served`
+        : error ?? (decoded && Result.isFailure(decoded) ? decoded.failure.message : "")
+      const form = read.form === "lines" ? "the line form" : "Mermaid"
+      const message = `not written: the file is ${form}, which can't hold the ${what} diagram: ${why}`
+      return { refused: [{ code: "unsupported", severity: "error", at: "", message } satisfies Problem.Problem] }
     }
-    text ??= `${pretty(read.form === "json" ? model : { type, model })}\n`
     yield* (yield* FileSystem.FileSystem).writeFileString(read.file, text)
-    return read.file
+    return { wrote: read.file }
   })
 
 /**
@@ -308,9 +326,10 @@ export const command: Command.Command<
     (answer, given, [read], { diagram }) =>
       Effect.map(
         given["fix"] === true && read !== undefined && diagram !== read.input && Keys.isRec(diagram)
-          ? writeBack(read, answer.type, diagram["model"])
-          : Effect.succeed(undefined),
-        (wrote) => ({ wrote, refused: answer.problems })
+          ? writeBack(read, answer.type, diagram["model"], "fixed")
+          : Effect.succeed<After>({}),
+        // A file its form can't hold is said first: the one line on stderr names it.
+        ({ wrote, refused = [] }) => ({ wrote, refused: [...refused, ...answer.problems] })
       )
   )
   const draw = verb(
@@ -346,8 +365,9 @@ export const command: Command.Command<
       Effect.gen(function*() {
         if (!answer.ok) return { refused: answer.problems }
         const kept = (yield* Agent.Refs).get(answer.ref)
-        const write = given["write"] === true && read !== undefined
-        return { wrote: write ? yield* writeBack(read, kept?.type, answer.diagram) : undefined }
+        return given["write"] === true && read !== undefined
+          ? yield* writeBack(read, kept?.type, answer.diagram, "edited")
+          : {}
       })
   )
   const diff = verb(

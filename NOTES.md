@@ -3251,6 +3251,18 @@ eaa52ad3's build. The "after" figures are the lane's at 669ce205, by `bun bench/
   the message text. Inside a flow collection the place is an offset from the collection's bracket that skips
   indentation and comments. A caller that wants a line and column has to parse again (reading.ts `yamlAt`). A
   structured line and column on the error would remove that.
+- The character's frame time is judged in the release run (Step: 15, after the lane merged). bench/release.ts has a
+  `character` stage that runs apps/docs/scripts/frame.ts and judges its median and 95th percentile frame against
+  `character.frame`, as `behind` judges drag.behind. The script computes the same frames the same way as before
+  (test/frame.ts, shared): every frame of every tour, each timed three times with its least kept, each figure the
+  least of 5 passes after a warm one. test/cost.test.ts now only plays those frames, untimed, in `bun run ready`. The
+  script runs under bun, as the other release scripts do. PLAN.md keeps node to vitest's host and the bench's
+  consumer rows, and the row was first measured under vitest, that is, node. The figures come out alike: at load 12,
+  bun gives a median of 0.0158 ms and a p95 of 0.0200 against the row's 0.016 and 0.0228. At loads 40 to 51 both
+  runtimes varied, bun from 0.0159 to 0.0370 (median) and 0.0207 to 0.0499 (p95), vitest from 0.0173 to 0.0337 and
+  0.0415 to 0.0478. So the row's quiet figures stand. The plant "character: a frame over its budget" now fails
+  `bun bench/release.ts --only character`. release.ts's plant stage reads a two-word stage (`release.ts behind`),
+  which it used to skip.
 
 ## Fixes (lane fixes)
 

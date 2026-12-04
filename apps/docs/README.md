@@ -127,9 +127,10 @@ closest anchor.
 
 `test/character.test.ts` covers the parts, `test/tours.test.ts` plays every tour on a test layout (each step arrives
 within 2 px, stills repeat byte for byte, full and reduced motion end alike), `test/frames.test.ts` plays every tour
-in happy-dom and records what each frame changes on the page, `test/cost.test.ts` times a frame against
-`character.frame` in `bench/budgets.json`, and `test/imports.test.ts` keeps the app on the package's exports, with
-no model SDK.
+in happy-dom and records what each frame changes on the page, `test/cost.test.ts` computes every frame of every tour
+as the painter does, and `test/imports.test.ts` keeps the app on the package's exports, with no model SDK. What a
+frame costs is a time, so the release run judges it, as it judges every time row: `bun bench/release.ts --only
+character` runs `scripts/frame.ts` against `character.frame` in `bench/budgets.json`.
 
 ## Bytes
 

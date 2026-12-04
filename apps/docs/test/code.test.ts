@@ -9,6 +9,7 @@ import * as Text from "effect-diagram/Text"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import { Model as QuadrantModel, QuadrantChart } from "effect-diagram/types/quadrant"
 import * as Effect from "effect/Effect"
+import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as TestClock from "effect/testing/TestClock"
@@ -20,6 +21,7 @@ import * as describeAll from "../examples/code/a11y-describe-all.ts"
 import * as keyboardBoard from "../examples/code/a11y-keyboard-board.ts"
 import * as contrastDark from "../examples/code/check-contrast-dark.ts"
 import * as ganttCheck from "../examples/code/check-gantt-missing-dependency.ts"
+import * as limits from "../examples/code/check-limits.ts"
 import * as ci from "../examples/code/cli-check-in-ci.ts"
 import * as cliDescribe from "../examples/code/cli-describe.ts"
 import * as review from "../examples/code/cli-diff-review.ts"
@@ -36,6 +38,7 @@ import * as quadrantGuess from "../examples/code/drag-quadrant-guess.ts"
 import * as layers from "../examples/code/effect-layers-fonts.ts"
 import * as schemaProblems from "../examples/code/effect-schema-problems.ts"
 import * as quakes from "../examples/code/effect-stream-earthquakes.ts"
+import * as csvFlows from "../examples/code/format-csv-flows.ts"
 import * as csvSeries from "../examples/code/format-csv-series.ts"
 import * as five from "../examples/code/format-five-languages.ts"
 import * as fenced from "../examples/code/format-markdown-readme.ts"
@@ -424,6 +427,23 @@ const checks: Readonly<Record<string, () => void | Promise<void>>> = {
     expect(all.filter((b) => b.type !== undefined).every((b) => b.summary.endsWith("no problems"))).toBe(true)
     expect(all.find((b) => b.type === "pie")?.words).toContain("Dogs 386")
     expect(all.find((b) => b.fence === "json")?.summary).toContain("names no diagram type")
+  },
+  "format-csv-flows": () => {
+    // The file through Data.csv and the text through Mermaid's reader give one model.
+    const fromCsv = Result.getOrThrow(csvFlows.fromCsv)
+    expect(fromCsv).toEqual(csvFlows.fromMermaid)
+    expect([fromCsv.nodes.length, fromCsv.links.length]).toEqual([17, 42])
+  },
+  "check-limits": () => {
+    // Each limit is a typed answer: two reads fail TooLarge, a capped drawing is a too-large problem and no marks.
+    const parts = limits.model.nodes.length + limits.model.edges.length
+    const reason = (r: ReturnType<typeof limits.read>) => (Result.isFailure(r) ? r.failure.reason : undefined)
+    expect(reason(limits.read({ maxParts: 100 }))).toMatchObject({ _tag: "TooLarge", limit: "parts", actual: parts })
+    expect(reason(limits.read({ maxSource: 2000 }))).toMatchObject({ _tag: "TooLarge", limit: "source", max: 2000 })
+    const capped = limits.drawn(20_000)
+    expect([capped.problems.map((p) => p.code), capped.scene.marks.length]).toEqual([["too-large"], 0])
+    const whole = limits.drawn()
+    expect([whole.problems.some((p) => p.code === "too-large"), whole.scene.marks.length > 0]).toEqual([false, true])
   },
   "drag-choices-sheet": () =>
     inFolder((dir) => {

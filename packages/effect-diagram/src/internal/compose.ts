@@ -462,6 +462,21 @@ const structure = (engine: Engine, given: Graph, spacing: Layout.Spacing, option
   if (!k.recursive && !whole.has(flat(engine))) {
     for (const r of groupRules.values()) k.problems.push(unhonored(r, k.pointer(r), engine, k.available))
   }
+  // A rule that names no part of the graph can do nothing: unmet, said once, with a fix that removes it.
+  const lines = new Set(graph.edges.map((e) => e.id))
+  for (const r of graph.rules) {
+    const ids = r._tag === "Pin"
+      ? [r.part]
+      : r._tag === "Gap"
+      ? [r.from, r.to]
+      : r._tag === "Group"
+      ? [r.group]
+      : targetIds(r._tag === "Port" ? r.lines : r.targets)
+    if (ids.some((id) => known(k, id) || lines.has(id))) continue
+    const at = k.pointer(r)
+    const fix = /\/\d+$/.test(at) ? { fix: [{ op: "remove" as const, path: at }] } : {}
+    k.problems.push({ code: "unmet", severity: "warning", at, message: `the ${r._tag} rule names no part`, ...fix })
+  }
   const levelOfEdge = graph.edges.map((e) => {
     if (!known(k, e.from) || !known(k, e.to)) return undefined
     if (!k.recursive) return ""
@@ -661,6 +676,41 @@ interface Out {
   readonly routes: Array<Float64Array>
   readonly labels: Float64Array
   readonly unmet: Array<Rule>
+  /** Unmet rules said as a clash or a pin against the flow instead. */
+  readonly said: Set<Rule>
+}
+
+/**
+ * An unmet rule said for what it is: a `clash` when a later rule owns one dimension of one of its parts (a pin's
+ * axis, an align's), the later winning; a `pin-against-flow` when the layered engine put a pinned part further along
+ * the flow than the pin asks. Undefined for any other miss, which stays `unmet`.
+ */
+const unmetAs = (k: K, l: Level, r: Rule): Problem.Problem | undefined => {
+  const rules = k.graph.rules
+  const i = rules.indexOf(r)
+  const owns = (o: Rule, part: string, axis: "x" | "y") =>
+    (o._tag === "Pin" && o.part === part && o[axis] !== undefined) ||
+    (o._tag === "Align" && o.axis === axis && targetIds(o.targets).includes(part))
+  const claims: Array<readonly [string, "x" | "y"]> = r._tag === "Pin"
+    ? (["x", "y"] as const).flatMap((a) => (r[a] === undefined ? [] : [[r.part, a] as const]))
+    : r._tag === "Align"
+    ? targetIds(r.targets).map((t) => [t, r.axis] as const)
+    : []
+  for (const [part, axis] of claims) {
+    const later = rules.find((o, j) => j > i && owns(o, part, axis))
+    if (later === undefined) continue
+    const message = `a later ${later._tag} rule places ${part} on ${axis} too; the later wins`
+    return { code: "clash", severity: "warning", at: k.pointer(r), message, related: [k.pointer(later)] }
+  }
+  const n = r._tag === "Pin" ? l.graph.nodes.findIndex((o) => o.id === r.part) : -1
+  if (r._tag !== "Pin" || n < 0 || flat(l.engine) !== layeredFlat) return undefined
+  const dir = l.graph.direction
+  const along = dir === "TB" || dir === "BT" ? "y" : "x"
+  const asked = r[along]
+  const d = ((along === "y" ? l.placed.y[n] : l.placed.x[n]) ?? 0) - (asked ?? 0)
+  if (asked === undefined || d * (dir === "TB" || dir === "LR" ? 1 : -1) <= 0.5) return undefined
+  const message = `the pin puts ${r.part} before the lines into it; it is drawn ${Math.round(Math.abs(d))} px along`
+  return { code: "pin-against-flow", severity: "warning", at: k.pointer(r), message }
 }
 
 const rest = (r: Rule) => Object.entries(r).filter(([key]) => key !== "targets" && key !== "lines")
@@ -680,7 +730,8 @@ const assemble = (k: K): Out => {
     G: new Float64Array(graph.groups.length * 4),
     routes: graph.edges.map(() => NONE),
     labels: new Float64Array(graph.edges.length * 2).fill(NaN),
-    unmet: []
+    unmet: [],
+    said: new Set()
   }
   const pinned = graph.rules.some((r) => r._tag === "Pin")
   const place = (l: Level, ox: number, oy: number) => {
@@ -690,7 +741,13 @@ const assemble = (k: K): Out => {
     const dy = still ? 0 : oy - l.minY
     for (const r of p.unmet) {
       const original = graph.rules.find((o) => o === r) ?? graph.rules.find((o) => sameRule(o, r)) ?? r
-      if (!out.unmet.includes(original)) out.unmet.push(original)
+      if (out.unmet.includes(original) || out.said.has(original)) continue
+      const said = unmetAs(k, l, original)
+      if (said === undefined) out.unmet.push(original)
+      else {
+        out.said.add(original)
+        k.problems.push(said)
+      }
     }
     for (let i = 0; i < l.graph.nodes.length; i++) {
       const node = l.graph.nodes[i]
@@ -1183,6 +1240,16 @@ export const compose = (
   }
 }
 
+/** A rule's place in the graph's own rules, for the drawing to map to the model's. */
+const at = (graph: Graph) => (r: Rule): string => {
+  const i = graph.rules.indexOf(r)
+  return i < 0 ? "/layout/rules" : `/layout/rules/${i}`
+}
+
+/** The placement, carrying the problems composing found (`Placed.problems`). */
+const said = (c: Composed): Composed["placed"] =>
+  c.problems.length === 0 ? c.placed : { ...c.placed, problems: c.problems }
+
 /**
  * An engine run through the composer: groups laid out on their own when it honours Group, lines it leaves out
  * routed, and the rules it says it honours checked. `own`: a built-in engine that routes every line and reports what
@@ -1193,7 +1260,7 @@ export const withGroups = (engine: Engine, own = false, as?: "builtin" | "whole"
   const wrapped: Engine = {
     name: engine.name,
     honors: engine.honors,
-    run: (graph, spacing) => Run.map(compose(wrapped, graph, spacing), (c) => c.placed)
+    run: (graph, spacing) => Run.map(compose(wrapped, graph, spacing, { pointer: at(graph) }), said)
   }
   flatOf.set(wrapped, flat(engine))
   if (own) trusted.add(flat(engine))
@@ -1231,8 +1298,10 @@ export const settle = (
     honors: engine.honors.filter((t) => t !== "Group"),
     run: () => Run.done(placed)
   }
-  const composed = compose(stub, graph, SETTLE).step(Infinity)
-  return composed?.placed ?? { ...placed, labels: new Float64Array(graph.edges.length * 2).fill(NaN) }
+  const composed = compose(stub, graph, SETTLE, { pointer: at(graph) }).step(Infinity)
+  return composed === undefined
+    ? { ...placed, labels: new Float64Array(graph.edges.length * 2).fill(NaN) }
+    : said(composed)
 }
 
 /**

@@ -182,6 +182,12 @@ export interface Placed {
   readonly labels?: Float64Array | undefined
   /** Rules the engine honours but could not meet (a pin inside another node, a cycle of orders). */
   readonly unmet: ReadonlyArray<Rule>
+  /**
+   * What the composer found on the way, each `at` a rule's place in the graph's `rules` (`/layout/rules/2`), which
+   * a drawing maps to the model's: a rule a group's engine does not honour, a clash, a pin against the flow, a rule
+   * that names no part.
+   */
+  readonly problems?: ReadonlyArray<Problem.Problem> | undefined
 }
 
 /** A layout engine: plain resumable code over a sized graph, which `Diagram.draw` runs in slices. */

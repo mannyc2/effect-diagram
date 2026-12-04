@@ -2031,8 +2031,7 @@
    "cite": "own: docs app edit flow (JSON Patch against the page Schema)"
   },
   "story": "proposeEdit, PatchValidated, DraftSaved, PageShown.",
-  "group": "Event modeling",
-  "needs": "step 14's page edit flow"
+  "group": "Event modeling"
  },
  {
   "id": "cynefin-library-problems",
@@ -2270,8 +2269,7 @@
    "cite": "data of gantt-rust-release-train"
   },
   "story": "A rule selects parts by data; the rest fade.",
-  "group": "Looks and themes",
-  "needs": "look rules in Gantt's drawing (it draws none of them)"
+  "group": "Looks and themes"
  },
  {
   "id": "look-contrast-report",
@@ -2917,8 +2915,7 @@
    "cite": "own: REPO problem codes (180)"
   },
   "story": "A generated page: each code, its minimal failing model, its fix.",
-  "group": "Checks and fixes",
-  "needs": "a model that raises each problem code: Problem.codes lists 31 codes, each with a summary and a fix, and no failing model"
+  "group": "Checks and fixes"
  },
  {
   "id": "room-phone-desktop",

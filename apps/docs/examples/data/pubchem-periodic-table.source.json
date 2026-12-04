@@ -1,0 +1,7 @@
+{
+  "source": "PubChem (National Center for Biotechnology Information, NIH), Periodic Table of Elements, as JSON from PUG REST",
+  "url": "https://pubchem.ncbi.nlm.nih.gov/periodic-table/",
+  "json": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/periodictable/JSON",
+  "fetched": "2026-12-04",
+  "read": "Each row's AtomicNumber, Symbol, Name, ElectronConfiguration and GroupBlock, as published. The table gives no period or group: custom-periodic-table derives them from ElectronConfiguration and GroupBlock by the rule its code states."
+}

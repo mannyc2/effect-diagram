@@ -184,13 +184,15 @@ export const rewrite = async (): Promise<Rewrite> => {
 // ------------------------------------------------------------------------------------------------ the map
 
 const GEOMETRY = "not checked when drawn: `testing.geometry` tests where a part is drawn, in your tests"
-const SCORE = "the score left with today's motion; `Motion` plays the change between two states and checks no plan"
+const SCORE =
+  "0.1.0-beta.0's score left (acts, cues, cameras, seek); `Motion` plays the change between two states and checks no plan"
 const ROUTES = "routes and their steps left the flowchart model"
 const BANDS = "bands left the flowchart model"
 const KINDS = "node kinds left the flowchart model; a node's look is its `class`"
-const GRID = "today's grid placement left; `Align` rules place parts in rows and columns"
+const GRID = "0.1.0-beta.0's grid placement left; `Align` rules place parts in rows and columns"
 const LANES = "a swimlane is a flowchart whose lanes are its groups"
-const LAYOUT = "today's `layout` block left; layout is rules (`Pin`, `Align`, `Size`, ...) that target parts by key"
+const LAYOUT =
+  "0.1.0-beta.0's `layout` block left; layout is rules (`Pin`, `Align`, `Size`, ...) that target parts by key"
 const SVG_IN = "reading SVG left: the library writes SVG and reads none"
 const READER = "the reader refuses the text"
 const RANGE = "a value its Schema refuses"

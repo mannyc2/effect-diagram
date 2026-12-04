@@ -217,4 +217,19 @@ describe("Pie", () => {
       ["unmet", "/layout/rules/2"]
     ])
   })
+
+  it("never writes a slice that is there as 0%: one decimal under 1%, <0.1% under 0.05%", () => {
+    const { scene } = draw({
+      slices: [{ label: "a", value: 99_556 }, { label: "b", value: 400 }, { label: "c", value: 40 }, {
+        label: "d",
+        value: 4
+      }, { label: "e", value: 0 }]
+    })
+    const words = (id: string) => {
+      const m = mark(scene, id)
+      return m._tag === "Text" ? m.lines.join(" ") : ""
+    }
+    expect(["b", "c", "d"].map((s) => words(`slices/${s}.legend-share`))).toEqual(["0.4%", "<0.1%", "<0.1%"])
+    expect(words("slices/e.legend-share")).toBe("0%")
+  })
 })

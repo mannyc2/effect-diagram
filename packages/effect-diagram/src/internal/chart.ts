@@ -80,8 +80,9 @@ export const formatNumber = (v: number, digits = 2): string => {
   return `${sign}${grouped}${part === "" ? "" : `.${part}`}`
 }
 
-/** A share as a percentage: one decimal under 10%, none above. */
-export const percent = (share: number): string => `${formatNumber(share * 100, share < 0.1 ? 1 : 0)}%`
+/** A share as a percentage: one decimal under 10%, none above; a share that rounds to 0.0% is `<0.1%`, never 0%. */
+export const percent = (share: number): string =>
+  share > 0 && share < 0.0005 ? "<0.1%" : `${formatNumber(share * 100, share < 0.1 ? 1 : 0)}%`
 
 // ---------------------------------------------------------------------------------------------------------------
 // Colours by contrast job

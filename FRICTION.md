@@ -4022,3 +4022,23 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   over their sum.
 - Smaller change tried: none at the merge; each share is its side's, with what that side tried in its entries above.
 - Win it back: as each side's entries say.
+
+## 2026-12-04: lines, step 5 Fit, 470 -> 490 (lane speed-4: a range's drawing is the one its bisection fitted)
+
+- Step and commit: 5, the commit that adds this entry and the row
+- Measurement: step 5 +484 code lines by `bun bench/gates/lines.ts --step 5` on lane speed-4, against +469 at rewrite
+  e9d0c7a4: +15, rounded up to 10, 490. By file: internal/cuts.ts 19 (the bisection), Fit.ts -14 (its copy of it),
+  Diagram.ts +10 (`responsive`). The package 35,991 of 40,900.
+- Cause: `Diagram.responsive` drew each range again after `Fit.boundaries` had fitted it, and the bisection passed no
+  context, so no form's `needs` passed an attempt by (NOTES, "Speed pass (lane speed-3)": the first board is 76
+  drawing calls, 15 of them its three ranges drawn again). It now runs the bisection itself through the shared
+  internal/cuts.ts, with the context `draw` gives the forms' `needs`, keeps the scene it fitted at each width, and
+  paints that scene for a range where `draw` there would fit the same way: no engine that waits offered, the 12 px
+  floor, no type's cap below the width, and the default units or more; else the range is drawn again, as before. The
+  first board makes 61 drawing calls (NOTES, "Speed, firstBoard (lane speed-4)"), every drawing of the identity
+  check the same.
+- Smaller changes tried: replaying the bisection's recorded attempts through `Fit.boundaries` as declared (no line in
+  Fit), but it passes no context, so the bisection would still lay out every attempt and the kit's bound for groups
+  (internal/needs.ts) would skip nothing there; `Fit.boundaries` taking a context and returning its scenes, a
+  declaration change for as many lines; the memo moved into the shared bisection (3 lines fewer, taken).
+- Win it back: none planned.

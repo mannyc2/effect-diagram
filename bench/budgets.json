@@ -2305,8 +2305,8 @@
     "kind": "measured 3,315 + estimated 345 (227-599)"
    },
    "5 Fit": {
-    "budget": 470,
-    "kind": "measured; FRICTION.md, 2026-12-03: lines, step 5 Fit, 310 -> 340 (lane follow-ups: the pipeline's range check, 338 code lines by lines.ts, rounded up to 10); FRICTION.md, 2026-12-03: lines, step 5 Fit, 340 -> 470 (lane exports: the declared scenes and prefixes, in the row's measured basis and never built, 467 code lines by lines.ts, rounded up to 10)"
+    "budget": 490,
+    "kind": "measured; FRICTION.md, 2026-12-03: lines, step 5 Fit, 310 -> 340 (lane follow-ups: the pipeline's range check, 338 code lines by lines.ts, rounded up to 10); FRICTION.md, 2026-12-03: lines, step 5 Fit, 340 -> 470 (lane exports: the declared scenes and prefixes, in the row's measured basis and never built, 467 code lines by lines.ts, rounded up to 10); FRICTION.md, 2026-12-04: lines, step 5 Fit, 470 -> 490 (lane speed-4: a range takes the drawing its bisection fitted, the bisection in internal/cuts.ts, 484 code lines by lines.ts, rounded up to 10)"
    },
    "6 Read": {
     "budget": 810,

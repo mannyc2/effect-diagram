@@ -16,6 +16,7 @@
  * @since 1.0.0
  */
 import type * as Diagram from "./Diagram.ts"
+import { cuts } from "./internal/cuts.ts"
 import * as Keys from "./internal/keys.ts"
 import * as Run from "./internal/run.ts"
 import type * as Kernel from "./Kernel.ts"
@@ -211,20 +212,5 @@ export const boundaries = <M>(
   model: M,
   authored: Layout.Settings,
   range: { readonly min: number; readonly max: number; readonly step?: number | undefined }
-): ReadonlyArray<{ readonly from: number; readonly form: string }> => {
-  const memo = new Map<number, string>()
-  const fitted = (w: number) => run(draw, forms, model, authored, { width: w }).step(Run.limits().maxUnits)
-  const formAt = (w: number): string => memo.get(w) ?? memo.set(w, fitted(w)?.fit.form ?? "").get(w) ?? ""
-  const cuts = [{ from: range.min, form: formAt(range.min) }]
-  const split = (lo: number, hi: number): void => {
-    const mid = Math.round((lo + hi) / 2)
-    if (formAt(lo) === formAt(hi)) return
-    if (hi - lo <= Math.max(1, range.step ?? 8)) cuts.push({ from: hi, form: formAt(hi) })
-    else {
-      split(lo, mid)
-      split(mid, hi)
-    }
-  }
-  split(range.min, range.max)
-  return cuts
-}
+): ReadonlyArray<{ readonly from: number; readonly form: string }> =>
+  cuts((w) => run(draw, forms, model, authored, { width: w }).step(Run.limits().maxUnits)?.fit.form ?? "", range)

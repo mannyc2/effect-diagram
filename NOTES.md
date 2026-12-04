@@ -3263,6 +3263,62 @@ eaa52ad3's build. The "after" figures are the lane's at 669ce205, by `bun bench/
   0.0415 to 0.0478. So the row's quiet figures stand. The plant "character: a frame over its budget" now fails
   `bun bench/release.ts --only character`. release.ts's plant stage reads a two-word stage (`release.ts behind`),
   which it used to skip.
+- The room's morph is back as code that loads on first use. When a type page's slider first moves, the room loads
+  `islands/RoomMorph.ts`, bundled on its own as `assets/room-morph.js` (7,563 B gzip), and the page's forms. The forms
+  are a JSON file the build writes, each scene without its description: 17 files, from 1,872 B gzip (journey) to 7,354
+  (architecture). The 16 types whose one-liner has one form get no file and load no morph, since nothing would play.
+  From then on, each change of form plays for 200 ms: `Motion.between` the scene on screen and the form due, each frame
+  written by `Svg.write`. Until it loads, the box cuts as before.
+- Why Svg.write and plain DOM, not DiagramView in an Effect UI root, which I built first. That morph, bundled with
+  the room's island, made a 10,454 B chunk. Splitting the island's code with it also put a bigger preload map in
+  room.js, the loader every type page loads up front: 45 B more on each type page's first load. Bundled on its own,
+  it would carry a copy of Effect UI. Svg.write with `Motion.between` bundles alone at 7.6 KB and leaves the room's
+  chunks as they were. A type page's first load is the same files, differing only in two content hashes (the room
+  chunk's name in room.js, the state file's name in the HTML). Their digits gzip 3 to 5 B differently.
+- The trigger is a plain `input` listener (Room.ts's `morphOnFirstMove`), which the island adds before it hydrates,
+  so the move hydration replays counts too. An Effect UI command from `update` (`Command.make`, `Command.asNoop` and a
+  flag in the model) added 2,127 B to the island's chunk. The listener adds 209 B.
+- Reduced motion keeps the cut, and the morph does not load. `Motion.reduced` of a change of form would cut every move
+  and cross-fade what enters and leaves over 150 ms, and it adds 2,371 B, because it brings the timeline's code. The
+  preference is read at each move: a reader who stops asking loads the morph at the next move, and one who starts
+  asking while it is loaded gets cuts.
+- The frame stands in the forms' place, in flow, so the box's height follows it. The forms are hidden (not their
+  description), and the frame's layer is hidden from assistive technology. Frames are drawn in animation frames,
+  never in the ResizeObserver's callback, so a frame's height never resizes what the observer is reporting on.
+- A frame never scrolls. A scene between two forms carries the second form's fit, which says nothing of its own
+  width. Sized by it, as the board's old `Figure` sized its frames, a frame came out 627 px wide in a 302 px box: the
+  Chrome check caught it. Requirement's narrowest form, the one form that keeps its width past the box's (357 px,
+  laid out for 320), is drawn to the box's width while a change plays.
+- In Chrome, a change plays at 60 frames a second: 12 frames, each 16.7 ms apart, and no long animation frame.
+  Setting a form's SVG as the layer's markup takes 0.3 to 0.5 ms (flowchart, architecture, swimlane).
+- A gallery card's alt text is now `Diagram.describe`'s first sentence, at most 125 characters (draw.ts `altOf`). It
+  was describe's whole first line: 27,935 characters over the 158 cards, a median of 126 and as many as 1,551
+  (sankey-us-energy-flow, which lists every flow). Now it is 14,684, a median of 96 and at most 125: 79 cards are cut,
+  and none needs the ellipsis. The gallery's first load went from 28,268 to 23,559 B gzip (`bun bench/gates/bytes.ts`
+  and dist/pages.json, at ffafef5b and with the cut), as its HTML went from 103,595 to 90,334 characters. The gallery's
+  state, fetched when it hydrates, went from 54,985 to 51,096 B. No other page moved by more than 10 B: the commit each
+  page's footer names and the chunks' names changed. The example's page keeps the whole description.
+- How the cut reads describe's sentence, which the declarations leave open. The first sentence ends at a `.` `!` or
+  `?` that a space and a capital follow, but not at a `.` after a number or in an abbreviation (`1. Determine`,
+  `U.S. citizen`). A first sentence over 125 characters is cut at a clause boundary. Describe's sentence is a head
+  (`<title>: a <type> of <counts>`), often with a list after a colon, its items split by `;`, or by `,` when no `;`
+  is. The cut keeps the most whole items that fit (`starting: A request arrives; Target URI matches? §4; Forward the
+  request.`), else the most of the head, before a bracket if need be (`a git graph of 11 commits on 5 branches.`), and
+  closes with a full stop. It never ends inside an item (`starting: c to s`, of `c to s: ClientHello + key_share`) or
+  on a lone word before a colon (`starting:`). With no boundary that fits, it would end at a word, with an ellipsis. A
+  sentence that fits is kept as describe writes it, so two alts end with no stop (block-css-box-model,
+  xychart-keeling-curve).
+- Two things in the library's describes, left as they are. A label's line break goes into describe's text as it is,
+  so usecase-gtfs-realtime's first line ended at `Trip`, of `Trip\nupdates`. The alt runs a line that ends inside its
+  sentence on into the next, up to the list of parts after it, and reads `...: Trip updates; Service alerts.` And
+  sankey's describe, for a diagram with no title, starts `a Sankey diagram`, where the other types write
+  `A flowchart`, so sankey-us-energy-flow's alt starts with a small letter.
+- With rewrite d0d457b6's 184 cards (merged at 1e2ace1f), the alts hold 17,242 characters where they held 33,580, a
+  median of 97 and at most 125, and `/` measures 23,763 B gzip against d0d457b6's 28,820. Its row is lowered from
+  28,900 to 26,200, with the win-back in ex-features-2's FRICTION entry. One new card's alt says little:
+  testing-property-models draws a generated flowchart, and describe gives that model's own generated description,
+  `~+F$t_>9`, which is also all its page says. drag-quadrant-guess's page says the description of the board's start,
+  with Rust moved to the middle for the reader's guess, not the example's model's, which the card draws.
 
 ## Fixes (lane fixes)
 

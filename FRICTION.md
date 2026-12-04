@@ -4123,6 +4123,10 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   the page; it would be 31,800, so the row takes the measurement rounded up instead, as these entries do.
 - Win it back: the cards past the first screen could come with the deferred state rather than in index.html; the
   cards' alt text, each drawing's summary, is lane docs-weight's to shorten (queued), so it stays as it is here.
+- Won back by lane docs-weight: each card's alt text is now `Diagram.describe`'s first sentence, at most 125
+  characters (apps/docs/src/draw.ts `altOf`, ed185a6f). Merged with rewrite d0d457b6 (1e2ace1f), `/` measures
+  23,763 B gzip against d0d457b6's 28,820 (`bun bench/gates/bytes.ts --docs-rows`), and the row is lowered to 26,200,
+  under the 28,300 it had before this entry. The 184 cards' alts hold 17,242 characters where they held 33,580.
 
 ## 2026-12-04: lines, step 2 Model, 2,220 -> 2,250, step 5 Fit, 470 -> 490, and step 7 Flowchart, 1,640 -> 1,660 (lane near: `DrawOptions.previous`)
 

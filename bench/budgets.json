@@ -2826,10 +2826,9 @@
         "from": "step 13, lowered from 229,600 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
       },
       "/": {
-        "budget": 28900,
-        "measured": 28851,
-        "from": "step 13, lowered from 174,900 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)",
-        "raised": "FRICTION.md, 2026-12-04: bytes, the docs page /, 28,300 -> 28,900 (lane ex-features-2: the gallery's cards for 25 examples drawn, and rewrite's three since c84cef8e; 28,851 by bytes.ts --docs-rows on the merged tree, rounded up to 100 B; the head cap at 300 characters trims only the deferred state)"
+        "budget": 26200,
+        "measured": 23763,
+        "from": "step 13, lowered from 28,900 B at 1e2ace1f (bun bench/gates/bytes.ts --docs-rows)"
       },
       "/play": {
         "budget": 8800,
@@ -2912,9 +2911,9 @@
         "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
       },
       "/e/effect-layers-fonts": {
-        "budget": 9000,
-        "measured": 8093,
-        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+        "budget": 8900,
+        "measured": 8084,
+        "from": "step 13, lowered from 9,000 B at 1e2ace1f (bun bench/gates/bytes.ts --docs-rows)"
       },
       "/e/a11y-keyboard-board": {
         "budget": 10700,
@@ -3065,9 +3064,9 @@
         "from": "step 13, first measured at 4972ff42 (bun bench/gates/bytes.ts --docs-rows)"
       },
       "/e/gantt-python-versions": {
-        "budget": 11600,
-        "measured": 10516,
-        "from": "step 13, first measured at 4972ff42 (bun bench/gates/bytes.ts --docs-rows)"
+        "budget": 10100,
+        "measured": 9096,
+        "from": "step 13, lowered from 11,600 B at 1e2ace1f (bun bench/gates/bytes.ts --docs-rows)"
       },
       "/e/gantt-rust-release-train": {
         "budget": 8200,
@@ -3477,9 +3476,9 @@
         "from": "step 13, first measured at 7d3ec878 (bun bench/gates/bytes.ts --docs-rows)"
       },
       "/e/mcp-schema-write": {
-        "budget": 11700,
-        "measured": 10553,
-        "from": "step 13, first measured at 7d3ec878 (bun bench/gates/bytes.ts --docs-rows)"
+        "budget": 10200,
+        "measured": 9197,
+        "from": "step 13, lowered from 11,700 B at 1e2ace1f (bun bench/gates/bytes.ts --docs-rows)"
       },
       "/e/motion-video-frames": {
         "budget": 9700,
@@ -3547,12 +3546,17 @@
         "from": "step 13, first measured at e890fa12 (bun bench/gates/bytes.ts --docs-rows)"
       }
     },
-    "chunksNote": "Step 14: each script chunk a page loads after it is idle (the character), weighed as a page's scripts are: the chunk's entry and the closure of its static imports, each gzipped at level 6 and summed. The character is bundled on its own, one file with its own copy of Effect and Effect UI, so that it leaves the pages' chunks as they were. The cast file it fetches (/c/<page>.json) is not counted. A row starts at its first measurement plus 10%, rounded up to the next 100 B (--docs-rows writes it).",
+    "chunksNote": "Steps 13 and 14: each script no page loads up front, weighed as a page's scripts are: the chunk's entry and the closure of its static imports, each gzipped at level 6 and summed. The character (step 14) loads after a page with tours is idle; the room's morph (step 13) loads when a type page's room first moves. Each is bundled on its own so that it leaves the pages' chunks as they were: the character one file with its own copy of Effect and Effect UI, the morph one file with the little of the library it needs (Motion.between and Svg.write). The files they fetch (a page's cast, /c/<page>.json; a type page's forms, assets/forms-<type>-<hash>.json) are not counted. A row starts at its first measurement plus 10%, rounded up to the next 100 B (--docs-rows writes it).",
     "chunks": {
       "character": {
         "budget": 135900,
         "measured": 123482,
         "from": "step 14, first measured at 163b2e59 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "room-morph": {
+        "budget": 8400,
+        "measured": 7563,
+        "from": "step 13, first measured at 3b879151 (bun bench/gates/bytes.ts)"
       }
     }
   }

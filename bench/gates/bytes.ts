@@ -133,12 +133,19 @@ const DOCS_NOTE = "Step 13: each docs page's bytes, measured by bench/gates/byte
   "10%, rounded up to the next 100 B (--docs-rows writes it, and lowers a row its page beats to the same figure); " +
   "it falls freely and rises only through FRICTION.md."
 const docsRows: Record<string, DocsRow> = B.docs?.pages ?? {}
-// Step 14: the character's chunk loads after idle, on pages with tours, so no page's row counts it; it has its own.
-const CHUNKS_NOTE = "Step 14: each script chunk a page loads after it is idle (the character), weighed as a page's " +
-  "scripts are: the chunk's entry and the closure of its static imports, each gzipped at level 6 and summed. The " +
-  "character is bundled on its own, one file with its own copy of Effect and Effect UI, so that it leaves the pages' " +
-  "chunks as they were. The cast file it fetches (/c/<page>.json) is not counted. A row starts at its first " +
-  "measurement plus 10%, rounded up to the next 100 B (--docs-rows writes it)."
+// The scripts no page loads up front (the character's, after idle; the room's morph, on first use), each with its own
+// row, since no page's row counts them.
+const CHUNKS_NOTE =
+  "Steps 13 and 14: each script no page loads up front, weighed as a page's scripts are: the chunk's entry and " +
+  "the closure of its static imports, each gzipped at level 6 and summed. The character (step 14) loads after a " +
+  "page with tours is idle; the room's morph (step 13) loads when a type page's room first moves. Each is " +
+  "bundled on its own so that it leaves the pages' chunks as they were: the character one file with its own " +
+  "copy of Effect and Effect UI, the morph one file with the little of the library it needs (Motion.between and " +
+  "Svg.write). The files they fetch (a page's cast, /c/<page>.json; a type page's forms, " +
+  "assets/forms-<type>-<hash>.json) are not counted. A row starts at its first measurement plus 10%, rounded up " +
+  "to the next 100 B (--docs-rows writes it)."
+/** The step each chunk came with, for its rows' `from`. */
+const chunkStep = (name: string): string => (name === "character" ? "14" : "13")
 const chunkRows: Record<string, DocsRow> = B.docs?.chunks ?? {}
 if (fs.existsSync(path.join(APP, "package.json"))) {
   const failed = buildDocs()
@@ -155,7 +162,7 @@ if (fs.existsSync(path.join(APP, "package.json"))) {
       for (const held of chunk.development) failures.push(`docs chunk ${chunk.name}: ${held}`)
       const row = chunkRows[chunk.name]
       if (row === undefined) {
-        if (adding) addedChunks[chunk.name] = firstRow(chunk.bytes, commit, "14")
+        if (adding) addedChunks[chunk.name] = firstRow(chunk.bytes, commit, chunkStep(chunk.name))
         else {
           failures.push(
             `docs chunk ${chunk.name} has no row in bench/budgets.json docs.chunks (${
@@ -168,7 +175,7 @@ if (fs.existsSync(path.join(APP, "package.json"))) {
       if (chunk.bytes > row.budget) {
         failures.push(`docs chunk ${chunk.name}: ${n(chunk.bytes)} B gzip > ${n(row.budget)}`)
       }
-      const less = adding ? lowered(row, chunk.bytes, commit, "14") : undefined
+      const less = adding ? lowered(row, chunk.bytes, commit, chunkStep(chunk.name)) : undefined
       if (less !== undefined) {
         lowerChunks[chunk.name] = less
         lowerings.push(`docs chunk ${chunk.name}: row ${n(row.budget)} -> ${n(less.budget)} B (lowered)`)

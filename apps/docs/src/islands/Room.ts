@@ -4,6 +4,10 @@
  * (`Responsive`, views.ts's `room`), so the page carries no drawing code: the island is the slider alone, and it
  * sizes the box it sits beside with a style rule of its own (`#room-box`). It starts when a reader first touches the
  * slider (islands/load.ts); a width slid to before it was live is kept, and the box takes it once it is.
+ *
+ * The box cuts from form to form until the slider first moves. Then the morph loads (islands/RoomMorph.ts, bundled
+ * on its own, and the page's forms from the file the props name), and from then on each change of form plays as a
+ * morph. A reader who asks for less motion keeps the cut, and the morph does not load for them.
  */
 import * as Effect from "effect/Effect"
 import * as Schema from "effect/Schema"
@@ -13,11 +17,18 @@ import { Html, HtmlHydrate, HtmlServer } from "effect/ui/html"
 
 const RoomMessage = UiSchema.TaggedEnum({ SlidWidth: { width: Schema.Finite } })
 
-const Props = Schema.Struct({ width: Schema.Finite, label: Schema.String })
+/**
+ * `forms`: the URL of the page's forms, which the morph plays between (build.ts writes the file); none when the
+ * one-liner has one form, which never changes, so nothing plays.
+ */
+const Props = Schema.Struct({ width: Schema.Finite, label: Schema.String, forms: Schema.optionalKey(Schema.String) })
 type Props = typeof Props.Type
 
 /** The id of the box the room sizes: views.ts's `room` gives it. */
 export const box = "room-box"
+
+/** The morph's entry, which build.ts bundles on its own from islands/RoomMorph.ts into assets/room-morph.js. */
+export const morphEntry = "room-morph"
 
 export const Room = Html.component({
   name: "Room",
@@ -40,12 +51,36 @@ export const Room = Html.component({
 export const render = (key: string, props: Props) =>
   HtmlServer.renderToHtml(Room, props, { budget: 0, key, includeProps: true, static: true })
 
+/**
+ * Loads the morph and the page's forms when the slider first moves, and starts the morph in the box once both are
+ * in, by plain DOM as islands/load.ts starts an island, so the island's chunk carries no more than this. The import's
+ * URL is made at run time, so the bundler leaves it alone: the morph is bundled apart from the room. A move while the
+ * reader asks for less motion loads nothing, and the next move without it loads the morph.
+ */
+const morphOnFirstMove = (place: HTMLElement, forms: string): void => {
+  const moved = (): void => {
+    if (globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true) return
+    place.removeEventListener("input", moved)
+    const url = new URL(`/assets/${morphEntry}.js`, location.href).href
+    const morph: Promise<typeof import("./RoomMorph.ts")> = import(url)
+    // @effect-diagnostics-next-line globalFetch:off -- a static file, fetched as islands/load.ts fetches a state
+    const drawn = fetch(forms).then((r): Promise<unknown> => r.json())
+    void Promise.all([morph, drawn]).then(([m, f]) => {
+      const el = document.getElementById(box)
+      if (el !== null) m.start(el, f)
+    }, () => undefined)
+  }
+  place.addEventListener("input", moved)
+}
+
 /** Hydrates the room from its server state, calling `live` once it has adopted the page. */
 export const start = (place: HTMLElement, state: unknown, live: () => void): void => {
   // oxlint-disable-next-line typescript/consistent-type-assertions -- the server wrote it with serializeState
   const s = state as Renderer.State
   Effect.gen(function*() {
-    const root = yield* HtmlHydrate.hydrateEffect(Room, HtmlHydrate.decodeProps(Room, s), place, s)
+    const props = yield* HtmlHydrate.decodeProps(Room, s)
+    if (props.forms !== undefined) morphOnFirstMove(place, props.forms)
+    const root = yield* HtmlHydrate.hydrateEffect(Room, props, place, s)
     yield* root.adopted
     live()
     return yield* Effect.never

@@ -2750,11 +2750,34 @@ treemap that the docs lane left: 22 drawn, 6 planned. Where the guide and the ca
   call), kanban-repo-issues (the repository has no GitHub issues), timeline-mermaid-types (needs each type's first
   Mermaid release: Mermaid's changelog starts at v10 and its release notes don't name every type's first version, so
   a placement would be a guess).
-- **Shared tests.** examples.test.ts "the set" takes the lead's exact lines. search.test.ts pins `feature:drag`'s
-  examples; kanban-effect-issues joins that list (another lane's board would touch the same line).
+- **Shared tests.** examples.test.ts "the set" takes the lead's exact lines; after rewrite b4f79e19 was merged in,
+  both shared tests are rewrite's (its search test counts the entries a facet picks, so kanban-effect-issues needs
+  no line of its own). The merge redrew ex-features' perf-bytes-per-import with item 6's treemap fix: "Drag" whole
+  at 12 px where it broke as "Dra-g" at 14, and two values drawn where they were dropped.
 - **Upstream issues:** none.
+- **r11's render audit**, over the 22 examples as the docs app draws them: `bun --conditions=@effect-diagram/source
+  bench/audit/audit.ts --out <dir> --inputs <dir> --probe <probe.ts>`, each input an example's id and the probe
+  reading it with draw.ts's `prepare`, drawing it with `Diagram.draw` and the bundled metrics, and writing it with
+  `Svg.write` in the scheme asked (Chrome, at 9c4558e0, load 10.3 to 10.6). 22 drawings, 0 errors, 242 page runs.
+  Clean at 390 px 18 of 22, at 768 19, at 1440 17; none wider than its room, no text under 12 px at any width. Words
+  lost against the plain drawing, 150 at 390, 50 at 768 and 62 at 1440: the treemaps' names cut short or broken
+  (148 at 390; they declare `overflow`), kanban-effect-issues' issue titles broken inside a long identifier
+  (`SqlClient.withTransaction`, `DateTime.zoneFromString`: 2 at 390, 5 at 1440), mindmap-wcag22's hyphenated
+  words broken at the hyphen at 1440 (6). Text under 4.5:1: 0 of 1,226 in light, on a dark OS and on a light page
+  on a dark OS; 1 in each explicit-dark run (ishikawa-crowdstrike-2024's effect, 1.06:1, below). Lines under 3:1,
+  33 of 542, all the gantts' grid lines. With Verdana, Arial, system-ui and Times forced, and with Geist: no label
+  overflows, overlaps or is clipped. The first run, before treemap-federal-agencies named its text colour, found
+  its six remainder labels at 1.02:1 in the dark scheme.
 
 Findings in the types, each kept in its example (or in a draft of it) and reported:
+
+- Ink on a palette token's fill, in the dark scheme: the graph kit (internal/graph.ts, a node's ink) and treemap
+  (draw.ts, a cell's) hand the fill to `inkOn`, which reads only a hex colour; given a token (`accentTint`, `muted`)
+  it returns #1a2028 in both schemes, so in the dark scheme the text sits on the token's dark value at 1.02 to
+  1.06:1. Ishikawa's list form (its narrow form, at 390) fills the effect with `accentTint` by its own rule, so the
+  effect's label is unreadable in the dark scheme in ishikawa-crowdstrike-2024, ishikawa-gitlab-2017 and the docs
+  lane's ishikawa-problem-codes; treemap-federal-agencies' remainder cells (`fill: "muted"`) were, until its look
+  rule named `color: "text"` as well.
 
 - Look rules: of this lane's ten types only mindmap, treeView and treemap honour them. Gantt, gitGraph, timeline,
   journey, eventmodeling and kanban read only the look's metrics (the order kit, internal/order.ts, takes author

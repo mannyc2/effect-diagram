@@ -15,7 +15,9 @@ import * as review from "../examples/code/cli-diff-review.ts"
 import * as cliFix from "../examples/code/cli-fix-yaml.ts"
 import * as schemaFor from "../examples/code/cli-schema-for-agents.ts"
 import { RouteNetwork } from "../examples/code/custom-route-strip.ts"
+import * as dragChoices from "../examples/code/drag-choices-sheet.ts"
 import * as kanbanDrag from "../examples/code/drag-kanban-cards.ts"
+import * as keyboard from "../examples/code/drag-keyboard-only.ts"
 import * as layers from "../examples/code/effect-layers-fonts.ts"
 import * as schemaProblems from "../examples/code/effect-schema-problems.ts"
 import * as csvSeries from "../examples/code/format-csv-series.ts"
@@ -60,6 +62,22 @@ const catalogGroup = (id: string): string | undefined => catalog.find((r) => r.i
 const recorded = (file: string): unknown => JSON.parse(data(file).text).turns
 
 const checks: Readonly<Record<string, () => void | Promise<void>>> = {
+  "drag-keyboard-only": async () => {
+    // The keys reach the board through the view; the live region says the hold and the target, and the card moves.
+    const run = await Effect.runPromise(keyboard.session)
+    expect(run.said.map(([key]) => key)).toEqual([...keyboard.keys])
+    expect(run.said[2]?.[1]).toBe("Holding 14-character. Arrow keys choose a place, Space drops, Escape cancels.")
+    expect(run.said[3]?.[1]).toBe("Move 14-character into Merged into rewrite")
+    expect([run.column, run.version]).toEqual(["merged", 1])
+  },
+  "drag-choices-sheet": () =>
+    inFolder((dir) => {
+      // The verbs and the bin give the same choices; the column move first, then each place in the column.
+      expect(dragChoices.choices[0]?.key).toBe("into:column:columns/merged")
+      for (const c of dragChoices.choices.slice(1)) expect(c.key).toMatch(/^order:\d+$/)
+      expect(dragChoices.fromBin(dir)).toEqual(dragChoices.choices)
+      expect(byId("drag-choices-sheet").also?.length).toBe(dragChoices.choices.length)
+    }),
   "cli-check-in-ci": () =>
     inFolder((dir) => {
       // The flowchart group and the misspelt flow: the CLI exits 1 exactly where the diagram has an error.

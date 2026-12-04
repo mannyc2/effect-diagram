@@ -19,6 +19,8 @@ export default Example.make({
   story:
     "LLNL's US energy flows for 2024, as sankey-us-energy-flow draws them but without its colours, from the CSV file itself: Data.csv maps its source,target,value rows to the Sankey's nodes and links. Mermaid's own sankey text is the same rows under a sankey-beta line, and the file and the text read to the same model.",
   format: "mermaid",
+  // As in sankey-us-energy-flow, the sectors' labels find no spot clear of the bands: the overlap the library reports.
+  problems: ["overlap"],
   text,
   data: [file],
   code: code("format-csv-flows.ts")

@@ -181,6 +181,40 @@ describe("Sankey", () => {
     })
   })
 
+  it("sets a label clear of every band and every other bar, or says it could not; the outer columns' outside", () => {
+    // A label covers a shape where one of the points 2 px apart inside it lies inside the shape.
+    const covers = (scene: Scene.Scene, label: Scene.Mark, own: string) => {
+      const b = Scene.bounds([label])
+      const shapes = scene.marks.filter((k) => (k.role === "edge" || k.role === "node") && k.id !== own)
+      for (let x = b.x + 1; x < b.x + b.width - 1; x += 2) {
+        for (let y = b.y + 1; y < b.y + b.height - 1; y += 2) {
+          if (shapes.some((k) => Scene.distance(k, { x, y }) === 0)) return true
+        }
+      }
+      return false
+    }
+    let clear = 0
+    for (const model of models) {
+      for (const width of [390, 768, 1440]) {
+        const { problems, scene } = draw(model, width)
+        const said = problems.filter((p) => p.code === "overlap").map((p) => p.at)
+        for (const n of model.nodes) {
+          const covered = covers(scene, mark(scene, `nodes/${n.name}.label`), `nodes/${n.name}`)
+          if (covered) {
+            expect(said, `${width}: ${n.name}`).toContain(`/nodes/${n.name.replace(/~/g, "~0").replace(/\//g, "~1")}`)
+          } else clear++
+        }
+      }
+    }
+    expect(clear).toBeGreaterThan(0)
+    // a's label left of its bar, c's right of its bar, b's clear beside, above or below its own.
+    const { problems, scene } = draw(flow)
+    expect(codes(problems)).toEqual([])
+    expect(box(scene, "nodes/a.label").x + box(scene, "nodes/a.label").width).toBeLessThan(box(scene, "nodes/a").x)
+    expect(box(scene, "nodes/c.label").x).toBeGreaterThan(box(scene, "nodes/c").x + box(scene, "nodes/c").width)
+    for (const n of ["a", "b", "c"]) expect(covers(scene, mark(scene, `nodes/${n}.label`), `nodes/${n}`), n).toBe(false)
+  })
+
   it("writes each node's flow with its prefix and suffix unless showValues is false, and outlines on asking", () => {
     const lines = (m: Model) => {
       const k = mark(draw(m).scene, "nodes/b.label")

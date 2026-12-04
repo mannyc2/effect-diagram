@@ -78,7 +78,8 @@ export default Example.make({
       deficit.toLocaleString("en-US")
     } billion borrowed flow into the year's outlays, by function. Social Security, Medicare and net interest each pass $1 trillion; the ${others.length} smallest functions are netted into one node, since two of them are negative (offsetting receipts) and a flow cannot be.`,
   format: "json",
-  // At 390 px the outlays' labels sit over the bands, and the last two meet: the overlap the library reports.
+  // Below 1440 px the year's label, between the bands in and out, finds no clear spot, nor at 390 the estate taxes'
+  // between its neighbours' labels: the overlap the library reports.
   problems: ["overlap"],
   data: [data],
   text: asJson({

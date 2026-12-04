@@ -81,6 +81,9 @@ export default Example.make({
     gz("./ui")
   } kB) is the Effect UI view over the scene; ./Mermaid and ./Svg stay small. Gzip does not add up by module, so each entry's total is shared out by its modules' minified bytes, and a module two entries hold flows into both.`,
   format: "json",
+  // At 390 px two small modules' labels find no room between their neighbours' and sit over the bands: the overlap
+  // the library reports.
+  problems: ["overlap"],
   data: [data],
   text: asJson({
     title: "Each entry's kB gzipped, by module",

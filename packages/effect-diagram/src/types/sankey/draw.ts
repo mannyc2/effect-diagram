@@ -56,6 +56,17 @@ const covers = (b: Band, r: Box) => {
   return Math.min(ya, yc) - b.half < r.y + r.height && Math.max(ya, yc) + b.half > r.y
 }
 
+/** The first spot that costs nothing, else the cheapest (`first` when none is given), and its cost. */
+const cheapest = <S>(first: S, spots: ReadonlyArray<S>, cost: (s: S) => number): readonly [S, number] => {
+  let [best, low] = [first, Infinity]
+  for (const spot of spots) {
+    const c = cost(spot)
+    if (c < low) [best, low] = [spot, c]
+    if (c === 0) break
+  }
+  return [best, low]
+}
+
 /** Each link's key as the core gives it: `source->target`, `#2` for a repeat. */
 const keysOf = (links: ReadonlyArray<Link>): Array<string> => {
   const seen = new Map<string, number>()
@@ -230,12 +241,7 @@ export const drawing: Diagram.Drawing<Sankey> = (model, context) => {
         1e4 * taken.filter((t) => hits(b, t, gap)).length +
         100 * bars.filter((t, j) => j !== i && hits(b, t, gap)).length +
         bands.filter((d) => covers(d, { x: b.x - g / 2, y: b.y, width: b.width + g, height: b.height })).length
-      let [spot, low] = [spots[0]!, Infinity]
-      for (const b of spots) {
-        const c = cost(b)
-        if (c < low) [spot, low] = [b, c]
-        if (c === 0) break
-      }
+      const [spot, low] = cheapest(spots[0] ?? beside(out, 0, outer), spots, cost)
       taken.push(spot)
       return { box: spot.box, spot, covered: low % 1e4 > 0 }
     })

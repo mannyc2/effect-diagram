@@ -141,8 +141,8 @@ export const run = <M>(
   )
   const tried: Array<Scene.Fit["tried"][number]> = []
   const blocked = new Set<string>()
-  // An attempt with an earlier one's settings and restatement (a form whose wants the author's settings block) draws
-  // what that one drew: it is not drawn again.
+  // An attempt with an earlier one's settings, restatement and last scene (a form whose wants the author's settings
+  // block) draws what that one drew: it is not drawn again.
   const drawnAs: Array<{ readonly as: unknown; readonly scene: Scene.Scene }> = []
   let last: (() => Kernel.Run<Scene.Scene>) | undefined
   const attempt = (k: number): Kernel.Run<Scene.Scene> => {
@@ -193,7 +193,7 @@ export const run = <M>(
       const fit = { ...record, smallestText: smallest(scene) * scale, changes: [...changes, ...scene.fit.changes] }
       return Run.done({ ...scene, fit: { ...fit, problems: [...moved, ...lost, ...scene.fit.problems] } })
     }
-    const as = [settings, patch]
+    const as = [settings, patch, previous]
     const known = drawnAs.find((d) => Keys.same(d.as, as))?.scene
     return Run.flatMap(known === undefined ? draw(drawn, settings, width, previous) : Run.done(known), (scene) => {
       drawnAs.push({ as, scene })

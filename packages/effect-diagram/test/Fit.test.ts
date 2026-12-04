@@ -143,6 +143,19 @@ describe("Fit.run: the ladder", () => {
     expect(seen).toHaveLength(3)
   })
 
+  it("draws the attempt the last scene goes to from it, where an earlier attempt had its settings", () => {
+    // The last scene was drawn tall with the direction held: tall gets it, though wide's scene has tall's settings.
+    const last: Scene.Scene = { ...scene(900, 12), fit: { ...scene(900, 12).fit, form: "tall" } }
+    const given: Array<Scene.Scene | undefined> = []
+    const from = (model: unknown, s: Layout.Settings, _: number | undefined, previous?: Scene.Scene) => {
+      given.push(previous)
+      return draw(12)(model, s)
+    }
+    const options = { width: 650, previous: last }
+    Effect.runSync(Kernel.run(Fit.run(from, forms.slice(0, 2), {}, { direction: "LR" }, options), "fit"))
+    expect(given).toEqual([undefined, undefined, last, undefined])
+  })
+
   it("scrolls in the last form with the author's direction held, after trying it turned", () => {
     const s = fit(200, 12, { direction: "LR" })
     expect(s.fit.tried.map((t) => t.form).slice(-3)).toEqual(["rail (tight)", "tall (turned)", "tall (tight) (turned)"])

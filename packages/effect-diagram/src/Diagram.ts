@@ -345,7 +345,8 @@ export const atWidths = <M, E>(self: Diagram<M, E>) =>
 /**
  * One drawing per form range in `[min, max]`, for `Svg.responsive` (boundaries found by bisection). A range's drawing
  * is the scene the bisection fitted at its first width, painted, where `draw` there would fit the same way: with no
- * engine that waits, the 12 px floor, no type's cap below the width and the default units; else it is drawn again.
+ * last scene, no engine that waits, the 12 px floor, no type's cap below the width and the default units; else it
+ * is drawn again.
  */
 export const responsive = <M, E>(self: Diagram<M, E>) =>
 (
@@ -358,7 +359,7 @@ export const responsive = <M, E>(self: Diagram<M, E>) =>
     const engines = Object.values((yield* Layout.Engines).engines)
     const p = Pipeline.prepare(self, model, { ...rest, measure, engines })
     const [units, fitted] = [Run.limits().maxUnits, new Map<number, Scene.Scene | undefined>()]
-    const same = engines.every((e) => "run" in e) && Math.max(11, p.minText) === 12 &&
+    const same = p.previous === undefined && engines.every((e) => "run" in e) && Math.max(11, p.minText) === 12 &&
       Run.limits(yield* Kernel.Budget).maxUnits >= units
     const formAt = (w: number) =>
       fitted.set(w, Fit.run(p.draw, self.forms, model, p.authored, { width: w, context: p.context }).step(units))

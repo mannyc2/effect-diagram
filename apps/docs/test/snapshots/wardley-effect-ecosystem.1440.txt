@@ -1,0 +1,42 @@
+wardley 836x642.4
+canvas #ffffff #111418
+edge #565e69 #989fa8
+grid #dfe3e8 #2c3136
+text #1a2028 #eceff2
+text2 #535c66 #b5bbc2
+title Text 16 37.1 start "What effect-diagram stands on" widths=305.6 font=20/600 "Geist ED" fill=text
+stage-0#label Text 116.5 601.4 middle "Genesis" widths=45.4 font=12/500 "Geist ED" fill=text2
+stage-1 Path 217 77.1 217 245.1 217 413.1 217 581.1 fill=none stroke=grid strokeWidth=1 dash=4 4
+stage-1#label Text 317.5 601.4 middle "Custom Built" widths=74.2 font=12/500 "Geist ED" fill=text2
+stage-2 Path 418 77.1 418 245.1 418 413.1 418 581.1 fill=none stroke=grid strokeWidth=1 dash=4 4
+stage-2#label Text 518.5 601.4 middle "Product" widths=45.7 font=12/500 "Geist ED" fill=text2
+stage-3 Path 619 77.1 619 245.1 619 413.1 619 581.1 fill=none stroke=grid strokeWidth=1 dash=4 4
+stage-3#label Text 719.5 601.4 middle "Commodity" widths=65.9 font=12/500 "Geist ED" fill=text2
+axis Path 16 77.1 16 245.1 16 413.1 16 581.1 284 581.1 552 581.1 820 581.1 fill=none stroke=edge strokeWidth=1.5
+axis#evolution Text 418 623.4 middle "Evolution" widths=55.2 font=12/600 "Geist ED" fill=text
+axis#visibility Text 16 67.4 start "Visibility" widths=51 font=12/600 "Geist ED" fill=text
+links/Developer->effect-diagram Path 396.5 112.5 351.9 133.4 307.2 154.4 262.6 175.4 fill=none stroke=edge strokeWidth=1
+links/effect-diagram->Effect_UI Path 257.2 183.9 257.2 205.1 257.2 226.3 257.2 247.5 fill=none stroke=edge strokeWidth=1
+links/effect-diagram->platform-bun Path 262.9 179.7 339.5 203.7 416.1 227.7 492.7 251.7 fill=none stroke=edge strokeWidth=1
+links/effect-diagram->effect Path 262.3 181.1 339.3 229.4 416.3 277.7 493.3 326 fill=none stroke=edge strokeWidth=1
+links/Effect_UI->effect Path 262.9 255.3 339.5 279.3 416.1 303.3 492.7 327.3 fill=none stroke=edge strokeWidth=1
+links/platform-bun->effect Path 498.4 259.5 498.4 280.7 498.4 301.9 498.4 323.1 fill=none stroke=edge strokeWidth=1
+nodes/Developer Rect 378 87.3 79.9 24 fill=none
+nodes/effect-diagram#dot Ellipse 257.2 177.9 6 6 fill=canvas stroke=edge strokeWidth=1
+nodes/effect-diagram Rect 245.2 165.9 24 24 r12 fill=none
+nodes/Effect_UI#dot Ellipse 257.2 253.5 6 6 fill=canvas stroke=edge strokeWidth=1
+nodes/Effect_UI Rect 245.2 241.5 24 24 r12 fill=none
+nodes/platform-bun#dot Ellipse 498.4 253.5 6 6 fill=canvas stroke=edge strokeWidth=1
+nodes/platform-bun Rect 486.4 241.5 24 24 r12 fill=none
+nodes/effect#dot Ellipse 498.4 329.1 6 6 fill=canvas stroke=edge strokeWidth=1
+nodes/effect Rect 486.4 317.1 24 24 r12 fill=none
+nodes/Developer#label#back Rect 380 88.3 75.9 22 r3 fill=canvas
+nodes/Developer#label Text 418 104.3 middle "Developer" widths=69.9 font=14/600 "Geist ED" fill=text
+nodes/effect-diagram#label#back Rect 147.4 148.9 104.8 22 r3 fill=canvas
+nodes/effect-diagram#label Text 249.2 164.9 end "effect-diagram" widths=98.8 font=14/400 "Geist ED" fill=text
+nodes/Effect_UI#label#back Rect 262.2 224.5 63.4 22 r3 fill=canvas
+nodes/Effect_UI#label Text 265.2 240.5 start "Effect UI" widths=57.4 font=14/400 "Geist ED" fill=text
+nodes/platform-bun#label#back Rect 503.4 224.5 92.8 22 r3 fill=canvas
+nodes/platform-bun#label Text 506.4 240.5 start "platform-bun" widths=86.8 font=14/400 "Geist ED" fill=text
+nodes/effect#label#back Rect 503.4 300.1 45.9 22 r3 fill=canvas
+nodes/effect#label Text 506.4 316.1 start "effect" widths=39.9 font=14/400 "Geist ED" fill=text

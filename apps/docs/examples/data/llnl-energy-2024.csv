@@ -1,0 +1,43 @@
+source,target,value
+Solar,Electricity Generation,0.75
+Solar,Residential,0.26
+Solar,Commercial,0.08
+Solar,Industrial,0.02
+Nuclear,Electricity Generation,8.17
+Hydro,Electricity Generation,0.83
+Wind,Electricity Generation,1.54
+Geothermal,Electricity Generation,0.05
+Geothermal,Residential,0.04
+Geothermal,Commercial,0.02
+Natural Gas,Electricity Generation,13.94
+Natural Gas,Residential,4.58
+Natural Gas,Commercial,3.46
+Natural Gas,Industrial,10.9
+Natural Gas,Transportation,1.39
+Coal,Electricity Generation,7.01
+Coal,Commercial,0.01
+Coal,Industrial,0.85
+Biomass,Electricity Generation,0.32
+Biomass,Residential,0.37
+Biomass,Commercial,0.17
+Biomass,Industrial,2.36
+Biomass,Transportation,1.89
+Petroleum,Electricity Generation,0.17
+Petroleum,Residential,0.92
+Petroleum,Commercial,0.8
+Petroleum,Industrial,8.73
+Petroleum,Transportation,24.97
+Net Electricity Imports,Electricity Generation,0.01
+Electricity Generation,Residential,5.06
+Electricity Generation,Commercial,4.95
+Electricity Generation,Industrial,3.53
+Electricity Generation,Transportation,0.02
+Electricity Generation,Rejected Energy,19.21
+Residential,Rejected Energy,3.93
+Residential,Energy Services,7.3
+Commercial,Rejected Energy,3.32
+Commercial,Energy Services,6.17
+Industrial,Rejected Energy,13.46
+Industrial,Energy Services,12.93
+Transportation,Rejected Energy,22.35
+Transportation,Energy Services,5.94

@@ -1,0 +1,405 @@
+{
+  "at": "d20b2142",
+  "command": "bench/lib/bytes.ts build (gzipped, Effect outside) and Bun.build's metafile (bytesInOutput per module)",
+  "entries": [
+    {
+      "entry": "./Diagram",
+      "gzipped": 48880,
+      "minified": 122172,
+      "modules": [
+        {
+          "module": "internal/graph.ts",
+          "minified": 21479
+        },
+        {
+          "module": "internal/compose.ts",
+          "minified": 19958
+        },
+        {
+          "module": "engines/layered.ts",
+          "minified": 15903
+        },
+        {
+          "module": "internal/look.ts",
+          "minified": 8788
+        },
+        {
+          "module": "internal/scene.ts",
+          "minified": 8216
+        },
+        {
+          "module": "internal/check.ts",
+          "minified": 7803
+        },
+        {
+          "module": "internal/color.ts",
+          "minified": 4141
+        },
+        {
+          "module": "internal/keys.ts",
+          "minified": 3725
+        },
+        {
+          "module": "Fit.ts",
+          "minified": 3712
+        },
+        {
+          "module": "Diagram.ts",
+          "minified": 3523
+        },
+        {
+          "module": "Look.ts",
+          "minified": 3062
+        },
+        {
+          "module": "internal/pipeline.ts",
+          "minified": 2883
+        },
+        {
+          "module": "internal/place.ts",
+          "minified": 2681
+        },
+        {
+          "module": "internal/text.ts",
+          "minified": 2110
+        },
+        {
+          "module": "Part.ts",
+          "minified": 2059
+        },
+        {
+          "module": "Layout.ts",
+          "minified": 2030
+        },
+        {
+          "module": "internal/network.ts",
+          "minified": 1699
+        },
+        {
+          "module": "internal/geist.ts",
+          "minified": 1404
+        },
+        {
+          "module": "Problem.ts",
+          "minified": 1307
+        },
+        {
+          "module": "internal/json.ts",
+          "minified": 1203
+        },
+        {
+          "module": "internal/patch.ts",
+          "minified": 1153
+        },
+        {
+          "module": "internal/run.ts",
+          "minified": 1110
+        },
+        {
+          "module": "internal/streams.ts",
+          "minified": 970
+        },
+        {
+          "module": "internal/schemas.ts",
+          "minified": 240
+        },
+        {
+          "module": "internal/sliced.ts",
+          "minified": 213
+        },
+        {
+          "module": "Text.ts",
+          "minified": 193
+        },
+        {
+          "module": "Kernel.ts",
+          "minified": 185
+        },
+        {
+          "module": "internal/served.ts",
+          "minified": 180
+        }
+      ]
+    },
+    {
+      "entry": "./Mermaid",
+      "gzipped": 9532,
+      "minified": 23279,
+      "modules": [
+        {
+          "module": "Mermaid.ts",
+          "minified": 5851
+        },
+        {
+          "module": "internal/check.ts",
+          "minified": 5565
+        },
+        {
+          "module": "internal/grammar.ts",
+          "minified": 4945
+        },
+        {
+          "module": "internal/keys.ts",
+          "minified": 2831
+        },
+        {
+          "module": "Part.ts",
+          "minified": 1639
+        },
+        {
+          "module": "Problem.ts",
+          "minified": 1304
+        },
+        {
+          "module": "internal/patch.ts",
+          "minified": 916
+        },
+        {
+          "module": "internal/run.ts",
+          "minified": 185
+        }
+      ]
+    },
+    {
+      "entry": "./Svg",
+      "gzipped": 3475,
+      "minified": 7093,
+      "modules": [
+        {
+          "module": "Svg.ts",
+          "minified": 5715
+        },
+        {
+          "module": "internal/hash.ts",
+          "minified": 580
+        },
+        {
+          "module": "internal/scene.ts",
+          "minified": 547
+        },
+        {
+          "module": "Text.ts",
+          "minified": 181
+        }
+      ]
+    },
+    {
+      "entry": "./Board",
+      "gzipped": 43117,
+      "minified": 107711,
+      "modules": [
+        {
+          "module": "internal/drag.ts",
+          "minified": 14711
+        },
+        {
+          "module": "internal/board.ts",
+          "minified": 11932
+        },
+        {
+          "module": "internal/look.ts",
+          "minified": 11470
+        },
+        {
+          "module": "internal/scene.ts",
+          "minified": 9019
+        },
+        {
+          "module": "internal/dragGen.ts",
+          "minified": 8984
+        },
+        {
+          "module": "internal/motion.ts",
+          "minified": 6014
+        },
+        {
+          "module": "internal/check.ts",
+          "minified": 5926
+        },
+        {
+          "module": "internal/color.ts",
+          "minified": 5284
+        },
+        {
+          "module": "Svg.ts",
+          "minified": 5037
+        },
+        {
+          "module": "Fit.ts",
+          "minified": 3448
+        },
+        {
+          "module": "internal/keys.ts",
+          "minified": 3133
+        },
+        {
+          "module": "Look.ts",
+          "minified": 3056
+        },
+        {
+          "module": "internal/pipeline.ts",
+          "minified": 2863
+        },
+        {
+          "module": "internal/dragStart.ts",
+          "minified": 2357
+        },
+        {
+          "module": "Part.ts",
+          "minified": 2278
+        },
+        {
+          "module": "internal/text.ts",
+          "minified": 2110
+        },
+        {
+          "module": "Patch.ts",
+          "minified": 1895
+        },
+        {
+          "module": "internal/geist.ts",
+          "minified": 1404
+        },
+        {
+          "module": "Problem.ts",
+          "minified": 1307
+        },
+        {
+          "module": "Diagram.ts",
+          "minified": 1175
+        },
+        {
+          "module": "internal/patch.ts",
+          "minified": 1153
+        },
+        {
+          "module": "internal/run.ts",
+          "minified": 887
+        },
+        {
+          "module": "internal/hash.ts",
+          "minified": 583
+        },
+        {
+          "module": "Layout.ts",
+          "minified": 536
+        },
+        {
+          "module": "internal/schemas.ts",
+          "minified": 228
+        },
+        {
+          "module": "internal/sliced.ts",
+          "minified": 213
+        },
+        {
+          "module": "Text.ts",
+          "minified": 193
+        },
+        {
+          "module": "Kernel.ts",
+          "minified": 185
+        },
+        {
+          "module": "Motion.ts",
+          "minified": 140
+        },
+        {
+          "module": "Scene.ts",
+          "minified": 100
+        },
+        {
+          "module": "Board.ts",
+          "minified": 92
+        }
+      ]
+    },
+    {
+      "entry": "./ui",
+      "gzipped": 27827,
+      "minified": 67217,
+      "modules": [
+        {
+          "module": "ui/BoardView.ts",
+          "minified": 18763
+        },
+        {
+          "module": "internal/scene.ts",
+          "minified": 11382
+        },
+        {
+          "module": "internal/motion.ts",
+          "minified": 9077
+        },
+        {
+          "module": "internal/look.ts",
+          "minified": 8309
+        },
+        {
+          "module": "internal/color.ts",
+          "minified": 4141
+        },
+        {
+          "module": "Fit.ts",
+          "minified": 3735
+        },
+        {
+          "module": "internal/pipeline.ts",
+          "minified": 2868
+        },
+        {
+          "module": "internal/text.ts",
+          "minified": 2110
+        },
+        {
+          "module": "internal/geist.ts",
+          "minified": 1404
+        },
+        {
+          "module": "Diagram.ts",
+          "minified": 1364
+        },
+        {
+          "module": "internal/run.ts",
+          "minified": 887
+        },
+        {
+          "module": "internal/board.ts",
+          "minified": 823
+        },
+        {
+          "module": "Layout.ts",
+          "minified": 535
+        },
+        {
+          "module": "internal/keys.ts",
+          "minified": 502
+        },
+        {
+          "module": "Motion.ts",
+          "minified": 342
+        },
+        {
+          "module": "Text.ts",
+          "minified": 236
+        },
+        {
+          "module": "internal/sliced.ts",
+          "minified": 206
+        },
+        {
+          "module": "Kernel.ts",
+          "minified": 184
+        },
+        {
+          "module": "Look.ts",
+          "minified": 142
+        },
+        {
+          "module": "Scene.ts",
+          "minified": 110
+        }
+      ]
+    }
+  ]
+}

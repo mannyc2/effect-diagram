@@ -1,0 +1,44 @@
+xychart 390x500
+accent #3764cd #94b7fe
+border #808790 #6e757e
+canvas #ffffff #111418
+grid #dfe3e8 #2c3136
+strong #202730 #dadee5
+text #1a2028 #eceff2
+text2 #535c66 #b5bbc2
+title Text 16 37.1 start "Layout time, ms (median\nof fresh graphs)" widths=235.6 155.5 font=20/600 leading=28 "Geist ED" fill=text
+series/#0.swatch Rect 16 92 12 8 r2 fill=accent
+series/#0.text Text 36 100.3 start "measured" widths=56.7 font=12/500 "Geist ED" fill=text2
+series/#1.swatch Path 112.7 96 116.7 96 120.7 96 124.7 96 fill=none stroke=strong strokeWidth=2
+series/#1.text Text 132.7 100.3 start "limit" widths=25.1 font=12/500 "Geist ED" fill=text2
+axis.value.title Text 16 124.3 start "ms" widths=17.3 font=12/600 "Geist ED" fill=text2
+grid.0 Path 32.1 460 146.1 460 260 460 374 460 fill=none stroke=grid strokeWidth=1
+axis.0 Text 24.1 464.3 end "0" widths=8.1 font=12/500 "Geist ED" fill=text2
+grid.1 Path 32.1 396 146.1 396 260 396 374 396 fill=none stroke=grid strokeWidth=1
+axis.1 Text 24.1 400.3 end "1" widths=4.9 font=12/500 "Geist ED" fill=text2
+grid.2 Path 32.1 332 146.1 332 260 332 374 332 fill=none stroke=grid strokeWidth=1
+axis.2 Text 24.1 336.3 end "2" widths=7.6 font=12/500 "Geist ED" fill=text2
+grid.3 Path 32.1 268 146.1 268 260 268 374 268 fill=none stroke=grid strokeWidth=1
+axis.3 Text 24.1 272.3 end "3" widths=7.5 font=12/500 "Geist ED" fill=text2
+grid.4 Path 32.1 204 146.1 204 260 204 374 204 fill=none stroke=grid strokeWidth=1
+axis.4 Text 24.1 208.3 end "4" widths=7.5 font=12/500 "Geist ED" fill=text2
+grid.5 Path 32.1 140 146.1 140 260 140 374 140 fill=none stroke=grid strokeWidth=1
+axis.5 Text 24.1 144.3 end "5" widths=7.7 font=12/500 "Geist ED" fill=text2
+axis.base Path 32.1 460 146.1 460 260 460 374 460 fill=none stroke=border strokeWidth=1
+rows/20 nodes.#0 Rect 63.2 453.8 72.5 6.2 r3 fill=accent
+rows/50 nodes.#0 Rect 166.8 447.1 72.5 12.9 r3 fill=accent
+rows/200 nodes.#0 Rect 270.4 379.4 72.5 80.6 r3 fill=accent
+series/#1.casing Path 99.4 428 134 417.3 168.5 406.7 203 396 237.6 310.7 272.1 225.3 306.7 140 fill=none stroke=canvas strokeWidth=4
+series/#1 Path 99.4 428 134 417.3 168.5 406.7 203 396 237.6 310.7 272.1 225.3 306.7 140 fill=none stroke=strong strokeWidth=2
+rows/20 nodes.#1 Ellipse 99.4 428 3 3 fill=strong stroke=canvas strokeWidth=1
+rows/50 nodes.#1 Ellipse 203 396 3 3 fill=strong stroke=canvas strokeWidth=1
+rows/200 nodes.#1 Ellipse 306.7 140 3 3 fill=strong stroke=canvas strokeWidth=1
+rows/20 nodes.label Text 99.4 480.3 middle "20 nodes" widths=53.4 font=12/500 "Geist ED" fill=text2
+rows/50 nodes.label Text 203 480.3 middle "50 nodes" widths=53.5 font=12/500 "Geist ED" fill=text2
+rows/200 nodes.label Text 306.7 480.3 middle "200 nodes" widths=61.4 font=12/500 "Geist ED" fill=text2
+rows/20 nodes.#0.value.halo Rect 89.4 433.8 20 16 r2 fill=canvas
+rows/20 nodes.#0.value Text 91.4 446.1 start "0.1" widths=16 font=12/600 "Geist ED" fill=text
+rows/50 nodes.#0.value.halo Rect 191.7 427.1 22.6 16 r2 fill=canvas
+rows/50 nodes.#0.value Text 193.7 439.3 start "0.2" widths=18.6 font=12/600 "Geist ED" fill=text
+rows/200 nodes.#0.value.halo Rect 293.2 359.4 26.9 16 r2 fill=canvas
+rows/200 nodes.#0.value Text 295.2 371.6 start "1.26" widths=22.9 font=12/600 "Geist ED" fill=text

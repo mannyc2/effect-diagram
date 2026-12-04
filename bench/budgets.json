@@ -2754,9 +2754,10 @@
         "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
       },
       "/": {
-        "budget": 174900,
-        "measured": 158949,
-        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+        "budget": 179900,
+        "measured": 179867,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)",
+        "raised": "FRICTION.md, 2026-12-04: bytes docs page /, 174,900 -> 179,900 (step 13, lane ex-charts-maps: the gallery grows)"
       },
       "/play": {
         "budget": 509100,
@@ -3207,6 +3208,121 @@
         "budget": 6600,
         "measured": 5936,
         "from": "step 14 (the character's examples), first measured at ac4c3f3e (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/cynefin-ci-failures": {
+        "budget": 10400,
+        "measured": 9429,
+        "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/cynefin-hbr-2007": {
+        "budget": 9300,
+        "measured": 8433,
+        "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/packet-ipv4-header": {
+        "budget": 9300,
+        "measured": 8365,
+        "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/packet-tcp-header": {
+        "budget": 10100,
+        "measured": 9125,
+        "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/packet-quic-long-header": {
+        "budget": 9300,
+        "measured": 8415,
+        "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/pie-src-by-area": {
+        "budget": 8700,
+        "measured": 7830,
+        "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/pie-us-electricity": {
+        "budget": 9500,
+        "measured": 8569,
+        "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/pie-effect-versions-in-use": {
+        "budget": 10200,
+        "measured": 9262,
+        "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/quadrant-languages-admired-desired": {
+        "budget": 8600,
+        "measured": 7795,
+        "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/quadrant-life-gdp": {
+        "budget": 9700,
+        "measured": 8737,
+        "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/radar-energy-mix": {
+        "budget": 11600,
+        "measured": 10505,
+        "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/radar-types-capabilities": {
+        "budget": 10100,
+        "measured": 9104,
+        "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/sankey-federal-budget": {
+        "budget": 10200,
+        "measured": 9239,
+        "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/sankey-us-energy-flow": {
+        "budget": 11300,
+        "measured": 10242,
+        "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/sankey-entry-bytes": {
+        "budget": 10200,
+        "measured": 9188,
+        "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/venn-exports-used": {
+        "budget": 7700,
+        "measured": 6968,
+        "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/venn-types-three-tools": {
+        "budget": 7100,
+        "measured": 6436,
+        "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/wardley-docs-character": {
+        "budget": 8800,
+        "measured": 7973,
+        "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/wardley-effect-ecosystem": {
+        "budget": 8400,
+        "measured": 7549,
+        "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/xychart-layout-ms": {
+        "budget": 7500,
+        "measured": 6818,
+        "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/xychart-keeling-curve": {
+        "budget": 56400,
+        "measured": 51186,
+        "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/xychart-gistemp": {
+        "budget": 18200,
+        "measured": 16513,
+        "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/xychart-effect-downloads": {
+        "budget": 10200,
+        "measured": 9192,
+        "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
       }
     },
     "chunksNote": "Step 14: each script chunk a page loads after it is idle (the character), weighed as a page's scripts are: the chunk's entry and the closure of its static imports, each gzipped at level 6 and summed. The character is bundled on its own, one file with its own copy of Effect and Effect UI, so that it leaves the pages' chunks as they were. The cast file it fetches (/c/<page>.json) is not counted. A row starts at its first measurement plus 10%, rounded up to the next 100 B (--docs-rows writes it).",

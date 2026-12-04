@@ -1,0 +1,27 @@
+{
+  "source": "Lawrence Livermore National Laboratory, Estimated U.S. Energy Consumption in 2024: 94.6 Quads (LLNL-MI-410527)",
+  "url": "https://flowcharts.llnl.gov/commodities/energy",
+  "image": "https://flowcharts.llnl.gov/sites/flowcharts/files/styles/orig/public/2026-08/energy-2024-united-states.png?itok=Ev4giAKE",
+  "fetched": "2026-12-04",
+  "unit": "quads (10^15 Btu)",
+  "read": "Transcribed by hand from the chart's labels: every labelled band, in quads as printed, so a node's flows add up to its box only to the chart's own rounding. One thin unlabelled band (hydro into the commercial sector) is left out, having no value to read.",
+  "credit": "Source: LLNL July, 2026. Data is based on DOE/EIA SEDS (2026). If this information or a reproduction of it is used, credit must be given to the Lawrence Livermore National Laboratory and the Department of Energy, under whose auspices the work was performed.",
+  "boxes": {
+    "Solar": 1.1,
+    "Nuclear": 8.17,
+    "Hydro": 0.83,
+    "Wind": 1.54,
+    "Geothermal": 0.12,
+    "Natural Gas": 34.27,
+    "Coal": 7.87,
+    "Biomass": 5.11,
+    "Petroleum": 35.59,
+    "Electricity Generation": 32.77,
+    "Residential": 11.23,
+    "Commercial": 9.49,
+    "Industrial": 26.39,
+    "Transportation": 28.29,
+    "Rejected Energy": 62.27,
+    "Energy Services": 32.34
+  }
+}

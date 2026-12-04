@@ -1,0 +1,24 @@
+{
+  "tours": [
+    {
+      "id": "where",
+      "title": "Where is the character on this map?",
+      "words": ["character", "map", "wardley", "chain", "where", "me"],
+      "steps": [
+        { "_tag": "go", "to": "drawing", "by": "hop" },
+        { "_tag": "point", "at": "drawing#nodes/Character", "hold": 1200 },
+        {
+          "_tag": "say",
+          "text": "That's me: two steps down from you, and never released, so I sit at genesis.",
+          "mood": "happy"
+        },
+        { "_tag": "trace", "path": "drawing#links/Score->effect-diagram" },
+        { "_tag": "say", "text": "I play a score, like this tour; the library checks every diagram it draws." },
+        { "_tag": "point", "at": "drawing#nodes/Browser", "hold": 1000 },
+        { "_tag": "say", "text": "And all of it stands on the browser's standards, the most evolved part of the map." },
+        { "_tag": "look", "at": "reader" },
+        { "_tag": "react", "kind": "nod" }
+      ]
+    }
+  ]
+}

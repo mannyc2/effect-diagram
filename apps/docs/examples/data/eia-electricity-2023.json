@@ -1,0 +1,114 @@
+{
+ "source": "https://www.eia.gov/tools/faqs/faq.php?id=427&t=3",
+ "fetched": "2026-12-04",
+ "title": "U.S. utility-scale electricity generation by source, amount, and share of total in 2023",
+ "dataSource": "U.S. Energy Information Administration, Electric Power Monthly, February 2024; preliminary data",
+ "year": 2023,
+ "unit": "billion kWh",
+ "total": 4178,
+ "note": "The page's table, each source at its finest row (Petroleum, Solar and Biomass are the sums of the rows under them). Pumped storage is negative: it uses more electricity than it makes.",
+ "rows": [
+  {
+   "source": "Natural gas",
+   "billionKWh": 1802,
+   "share": 43.1,
+   "group": "Fossil fuels"
+  },
+  {
+   "source": "Coal",
+   "billionKWh": 675,
+   "share": 16.2,
+   "group": "Fossil fuels"
+  },
+  {
+   "source": "Petroleum liquids",
+   "billionKWh": 12,
+   "share": 0.3,
+   "group": "Fossil fuels"
+  },
+  {
+   "source": "Petroleum coke",
+   "billionKWh": 5,
+   "share": 0.1,
+   "group": "Fossil fuels"
+  },
+  {
+   "source": "Other gases",
+   "billionKWh": 11,
+   "share": 0.3,
+   "group": "Fossil fuels"
+  },
+  {
+   "source": "Nuclear",
+   "billionKWh": 775,
+   "share": 18.6,
+   "group": "Nuclear"
+  },
+  {
+   "source": "Wind",
+   "billionKWh": 425,
+   "share": 10.2,
+   "group": "Renewables"
+  },
+  {
+   "source": "Hydropower",
+   "billionKWh": 240,
+   "share": 5.7,
+   "group": "Renewables"
+  },
+  {
+   "source": "Photovoltaic",
+   "billionKWh": 162,
+   "share": 3.9,
+   "group": "Renewables"
+  },
+  {
+   "source": "Solar thermal",
+   "billionKWh": 3,
+   "share": 0.1,
+   "group": "Renewables"
+  },
+  {
+   "source": "Wood",
+   "billionKWh": 31,
+   "share": 0.8,
+   "group": "Renewables"
+  },
+  {
+   "source": "Landfill gas",
+   "billionKWh": 8,
+   "share": 0.2,
+   "group": "Renewables"
+  },
+  {
+   "source": "Municipal solid waste (biogenic)",
+   "billionKWh": 6,
+   "share": 0.1,
+   "group": "Renewables"
+  },
+  {
+   "source": "Other biomass waste",
+   "billionKWh": 2,
+   "share": 0.1,
+   "group": "Renewables"
+  },
+  {
+   "source": "Geothermal",
+   "billionKWh": 16,
+   "share": 0.4,
+   "group": "Renewables"
+  },
+  {
+   "source": "Pumped storage hydropower",
+   "billionKWh": -6,
+   "share": -0.1,
+   "group": "Other"
+  },
+  {
+   "source": "Other sources",
+   "billionKWh": 10,
+   "share": 0.2,
+   "group": "Other"
+  }
+ ]
+}

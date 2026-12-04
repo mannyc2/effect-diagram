@@ -1609,7 +1609,8 @@
    "url": "https://www.rfc-editor.org/rfc/rfc8259"
   },
   "story": "The railroads json.org made famous, from the RFC.",
-  "group": "Railroad"
+  "group": "Railroad",
+  "needs": "a railroad that breaks a sequence inside a choice, an optional or a repetition into rows at 390 px"
  },
  {
   "id": "railroad-uri-abnf",
@@ -1626,7 +1627,8 @@
    "url": "https://www.rfc-editor.org/rfc/rfc3986"
   },
   "story": "The collected ABNF, rule by rule.",
-  "group": "Railroad"
+  "group": "Railroad",
+  "needs": "a railroad that breaks a sequence inside a choice, an optional or a repetition into rows at 390 px"
  },
  {
   "id": "railroad-semver",
@@ -1643,7 +1645,8 @@
    "url": "https://semver.org/"
   },
   "story": "Major.minor.patch, pre-release, build metadata.",
-  "group": "Railroad"
+  "group": "Railroad",
+  "needs": "a railroad that breaks a sequence inside a choice, an optional or a repetition into rows at 390 px"
  },
  {
   "id": "swimlane-drag-roles",

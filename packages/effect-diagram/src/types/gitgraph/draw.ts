@@ -6,6 +6,8 @@
  * commit ids or selectors), so `Order` sorts lanes, `Gap` and `Size` widen them and `Nudge` moves them; the rest
  * come back `unhonored`. A commit is a dot on its lane with its label and tags beside it as items, so lanes and
  * times sit as far apart as their words need.
+ * The look's rules paint each part's shape, lines and words (the kit's `styled`); what one sets that no mark takes,
+ * a text field, shape, line end or icon, comes back `unhonored`.
  *
  * Forms, widest first; each fills only what the author left unset:
  * - `wide` (`direction: LR`): lanes across and time to the right, branch names at the left, labels under the dots
@@ -117,10 +119,11 @@ export const drawing: Diagram.Drawing<GitGraph> = (model, context) => {
       : /^(branches|commits)\//.test(id)
       ? [id]
       : []
-  const names = K.namer("gitGraph", ids, [
+  const keyed: K.Keyed = [
     ...model.branches.map((b) => ["branches", b.id, b, lane(b.id)] as const),
     ...model.commits.map((c, i) => ["commits", p.keys[i] ?? "", c, `commits/${p.keys[i]}`] as const)
-  ])
+  ]
+  const names = K.namer("gitGraph", ids, keyed)
   const tracks: Track.Tracks = stacked
     ? { x: [...p.lanes.map(lane), "text"], y: times, gap: { x: grid, y: grid } }
     : { x: show.names ? ["names", ...times] : times, y: p.lanes.map(lane), gap: { x: 2 * grid, y: 2 * grid } }
@@ -198,13 +201,14 @@ export const drawing: Diagram.Drawing<GitGraph> = (model, context) => {
     }
   })
   const width = Math.max(margin + solved.width + margin, title === undefined ? 0 : title.box.width + 2 * margin)
+  const look = K.styled(context.look, "gitGraph", keyed, model.look?.rules)
   return Run.done(
-    K.scene("gitGraph", [width, top + solved.height + margin], [...behind, ...marks], {
+    K.scene("gitGraph", [width, top + solved.height + margin], [...behind, ...marks].flatMap(look.paint), {
       title: model.title,
       description: model.description ?? describe(model),
       given: room,
       engine: "tracks",
-      problems
+      problems: [...problems, ...look.problems]
     })
   )
 }

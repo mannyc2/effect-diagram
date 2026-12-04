@@ -5,6 +5,8 @@
  * by period and section ids or selectors), so `Order` sorts periods, `Gap` and `Size` widen them and `Nudge` moves
  * them; the rest come back `unhonored`. Periods and events are boxes of one width: the widest words, between 10 em
  * and the look's label wrap, so a long event wraps instead of widening its period.
+ * The look's rules paint each part's shape, lines and words (the kit's `styled`); what one sets that no mark takes,
+ * a text field, shape, line end or icon, comes back `unhonored`.
  *
  * Forms, widest first; each fills only what the author left unset:
  * - `wide` (`direction: LR`): periods across under their sections, the arrow of time under them and each period's
@@ -79,10 +81,11 @@ export const drawing: Diagram.Drawing<Timeline> = (model, context) => {
     const [i, own] = [keys.indexOf(id), runs.filter((r) => r.section === id).map((r) => r.line)]
     return i >= 0 ? [lineOf(i)] : own.length > 0 ? own : /^(periods|sections)\//.test(id) ? [id] : []
   }
-  const names = K.namer("timeline", ids, [
+  const keyed: K.Keyed = [
     ...sections.map((s) => ["sections", s.id, s, `sections/${s.id}`] as const),
     ...ps.map((p, i) => ["periods", keys[i] ?? "", p, lineOf(i)] as const)
-  ])
+  ]
+  const names = K.namer("timeline", ids, keyed)
   const tracks: Track.Tracks = stacked
     ? { x: ["periods", "events"], y: major, gap }
     : { x: major, y: [...(runs.length > 0 ? ["sections"] : []), "periods", "events"], gap }
@@ -133,14 +136,20 @@ export const drawing: Diagram.Drawing<Timeline> = (model, context) => {
     }
   }
   const width = Math.max(stacked ? solved.width : w, title?.box.width ?? 0) + 2 * margin
+  const look = K.styled(context.look, "timeline", keyed, model.look?.rules)
   return Run.done(
-    K.scene("timeline", [width, top + (stacked ? h : solved.height) + margin], [...behind, ...marks], {
-      title: model.title,
-      description: model.description ?? describe(model),
-      given: room,
-      engine: "tracks",
-      problems
-    })
+    K.scene(
+      "timeline",
+      [width, top + (stacked ? h : solved.height) + margin],
+      [...behind, ...marks].flatMap(look.paint),
+      {
+        title: model.title,
+        description: model.description ?? describe(model),
+        given: room,
+        engine: "tracks",
+        problems: [...problems, ...look.problems]
+      }
+    )
   )
 }
 

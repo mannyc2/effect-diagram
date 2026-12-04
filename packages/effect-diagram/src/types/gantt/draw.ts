@@ -5,6 +5,8 @@
  * as written (targets named by task and section ids or selectors, `Nudge` in em), so `Order`, `Size`, `Gap` and
  * `Nudge` work as in every track type and the rest come back as `unhonored`. Times map through a `Scale` of kind
  * time on plain epoch ms; ticks fit the room, and a coarser step or a dropped authored tick is `thinned-ticks`.
+ * The look's rules paint each part's shape, lines and words (the kit's `styled`); what one sets that no mark takes,
+ * a text field, shape, line end or icon, comes back `unhonored`.
  *
  * Sizes come from the look and the settings: the row gap is `layout.spacing.node` (default four grid steps), a bar
  * is as tall as a label line (wide) or three grid steps (narrow) unless a `Size` rule sets its height.
@@ -204,10 +206,7 @@ const tracksOf = (G: G, A: Axis, top: number): Rows => {
   const [tasks, sections] = [new Set(p.keys), new Set((model.sections ?? []).map((s) => s.id))]
   const ids = (id: string) =>
     tasks.has(id) ? [`tasks/${id}`] : sections.has(id) ? [`sections/${id}`] : /^(tasks|sections)\//.test(id) ? [id] : []
-  const names = K.namer("gantt", ids, [
-    ...model.tasks.map((t, i) => ["tasks", p.keys[i] ?? "", t, `tasks/${p.keys[i]}`] as const),
-    ...(model.sections ?? []).map((s) => ["sections", s.id, s, `sections/${s.id}`] as const)
-  ])
+  const names = K.namer("gantt", ids, keyedOf(G))
   const rules = G.context.settings.rules ?? []
   const gap = { x: 0, y: Math.min(240, Math.max(0, G.context.settings.spacing?.node ?? 4 * grid)) }
   const { solved, problems } = K.solve({ x: ["plot"], y: rows.map((r) => r.line), gap }, items, rules, {
@@ -230,6 +229,12 @@ const tracksOf = (G: G, A: Axis, top: number): Rows => {
   }
   return { rows, labels, box, top: rowsTop, bottom: rowsTop + solved.height, barH, headH }
 }
+
+/** Each task and section as rules and the look name it. */
+const keyedOf = ({ model, p }: G): K.Keyed => [
+  ...model.tasks.map((t, i) => ["tasks", p.keys[i] ?? "", t, `tasks/${p.keys[i]}`] as const),
+  ...(model.sections ?? []).map((s) => ["sections", s.id, s, `sections/${s.id}`] as const)
+]
 
 const paintOf = (t: Task, m: Look.Metrics): Scene.Paint => {
   const ring = (fill: string, stroke: string) => ({ fill, stroke, strokeWidth: m.stroke.emphasis })
@@ -425,14 +430,17 @@ export const drawing: Diagram.Drawing<Gantt> = (model, context) => {
   bars(G, A, R)
   const bottom = axis(G, A, R, [top, y0, verts(G, A, R, y0)])
   shade(G, A, R, y0)
-  const width = stacked ? Math.max(W, G.needed) : G.needed
+  const [width, look] = [
+    stacked ? Math.max(W, G.needed) : G.needed,
+    K.styled(context.look, "gantt", keyedOf(G), model.look?.rules)
+  ]
   return Run.done(
-    K.scene("gantt", [width, bottom + margin], [...G.behind, ...G.marks], {
+    K.scene("gantt", [width, bottom + margin], [...G.behind, ...G.marks].flatMap(look.paint), {
       title: model.title,
       description: model.description ?? describe(model),
       given: room,
       engine: "tracks",
-      problems: G.problems
+      problems: [...G.problems, ...look.problems]
     })
   )
 }

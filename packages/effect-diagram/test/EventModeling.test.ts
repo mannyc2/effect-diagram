@@ -232,6 +232,29 @@ describe("EventModeling", () => {
     expect(codes(draw(m, 1440, { rules: [{ _tag: "Pin", part: "01", x: 0 }] }).problems)).toContain("unhonored")
   })
 
+  it("paints by the look's rules: a frame's card and words, a note's box, a frame hidden; a size is unhonored", () => {
+    const m = read("eventmodeling\ntf 01 cmd A.Do\ntf 02 evt a.Done\ntf 03 rmo A.Seen")
+    const { scene, problems } = draw({
+      ...m,
+      notes: [{ frame: "02", text: "why" }],
+      look: {
+        rules: [
+          { when: { ids: ["02"] }, set: { fill: "dangerTint", color: "danger" } },
+          { when: { collection: "notes" }, set: { fill: "accentTint", size: "title" } },
+          { when: { ids: ["03"] }, set: { hidden: true } }
+        ]
+      }
+    }, 1440)
+    const paint = (id: string) => scene.marks.find((k) => k.id === id)?.paint
+    expect([paint("frames/02/box")?.fill, paint("frames/02")?.fill, paint("notes/#0/box")?.fill]).toEqual([
+      "dangerTint",
+      "danger",
+      "accentTint"
+    ])
+    expect(scene.marks.filter((k) => k.part === "frames/03")).toEqual([])
+    expect(problems.filter((p) => p.code === "unhonored").map((p) => p.at)).toEqual(["/look/rules/1/set/size"])
+  })
+
   it("draws the same through the Schema-free drawable and the type, problems included", () => {
     const m = read(FULL)
     const a = Effect.runSync(Diagram.draw(drawable)(m, { width: 768 }).pipe(Effect.provide(Testing.fixedText())))

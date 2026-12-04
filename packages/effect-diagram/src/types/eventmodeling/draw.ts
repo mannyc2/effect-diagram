@@ -9,6 +9,8 @@
  * its kind's colour; its notes and specifications are cards under it. An arrow runs into each frame from the frames
  * it names, or from the last frame before it in another lane unless it resets; a source not before it draws none,
  * reported `omitted`, as is a data block no frame shows and a note on no frame.
+ * The look's rules paint each part's shape, lines and words (the kit's `styled`); what one sets that no mark takes,
+ * a text field, shape, line end or icon, comes back `unhonored`.
  *
  * Forms, widest first; each fills only what the author left unset:
  * - `wide` (`direction: LR`): time across and lanes down, named at the left, the notes in a row under them; an arrow
@@ -183,7 +185,12 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, context) => {
     const i = frames.findIndex((f) => f.id === id)
     return i >= 0 ? [lineOf(i)] : /^frames\//.test(id) ? [id] : []
   }
-  const names = K.namer("eventmodeling", ids, frames.map((f, i) => ["frames", keys[i] ?? "", f, lineOf(i)] as const))
+  const keyed: K.Keyed = [
+    ...frames.map((f, i) => ["frames", keys[i] ?? "", f, lineOf(i)] as const),
+    ...(model.notes ?? []).map((n, i) => ["notes", `#${i}`, n, `notes/#${i}`] as const),
+    ...(model.specifications ?? []).map((n, i) => ["specifications", `#${i}`, n, `specifications/#${i}`] as const)
+  ]
+  const names = K.namer("eventmodeling", ids, keyed.slice(0, frames.length))
   const tracks: Track.Tracks = stacked
     ? { x: ["list"], y: ["lanes", ...frames.map((_, i) => lineOf(i))], gap: { x: 0, y: gap.y } }
     : { x: ["lanes", ...frames.map((_, i) => lineOf(i))], y: [...lanes.map((_, k) => `lanes/${k}`), "notes"], gap }
@@ -274,13 +281,14 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, context) => {
     if (n.at < 0) problems.push(K.problem("omitted", "warning", `/${n.part}`, `${n.part} is on ${n.frame}, no frame`))
   }
   const full = Math.max(width + 2 * grid, title?.box.width ?? 0) + 2 * margin
+  const look = K.styled(context.look, "eventmodeling", keyed, model.look?.rules)
   return Run.done(
-    K.scene("eventmodeling", [full, top + height + 2 * grid + margin], [...behind, ...marks], {
+    K.scene("eventmodeling", [full, top + height + 2 * grid + margin], [...behind, ...marks].flatMap(look.paint), {
       title: model.title,
       description: model.description ?? describe(model),
       given: room,
       engine: "tracks",
-      problems: [...solve.problems, ...problems]
+      problems: [...solve.problems, ...problems, ...look.problems]
     })
   )
 }

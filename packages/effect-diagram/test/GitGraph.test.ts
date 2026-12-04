@@ -318,6 +318,30 @@ describe("GitGraph", () => {
     expect(mark(nine, "commits/#6/chip/0")).toMatchObject({ lines: ["cherry-pick:MERGE|parent:B"] })
   })
 
+  it("paints by the look's rules: a commit's dot and words, a branch's lane, a commit hidden; an icon is unhonored", () => {
+    const m = read(
+      "gitGraph\n  commit id: \"a\"\n  branch dev\n  commit id: \"b\"\n  checkout main\n  merge dev id: \"c\""
+    )
+    const { scene, problems } = draw({
+      ...m,
+      look: {
+        rules: [
+          { when: { ids: ["b"] }, set: { fill: "danger", color: "danger", icon: "x" } },
+          { when: { collection: "branches", ids: ["dev"] }, set: { stroke: "danger", dash: [2, 2] } },
+          { when: { ids: ["c"] }, set: { hidden: true } }
+        ]
+      }
+    }, 1440)
+    const paint = (id: string) => mark(scene, id)?.paint
+    expect([paint("commits/b/dot")?.fill, paint("commits/b/label")?.fill, paint("branches/dev/lane")]).toEqual([
+      "danger",
+      "danger",
+      expect.objectContaining({ stroke: "danger", dash: [2, 2] })
+    ])
+    expect(scene.marks.filter((k) => k.part === "commits/c")).toEqual([])
+    expect(problems.filter((p) => p.code === "unhonored").map((p) => p.at)).toEqual(["/look/rules/0/set/icon"])
+  })
+
   it("draws the same through the Schema-free drawable and the type, problems included", () => {
     const m = inputs[9] ?? { branches: [], commits: [] }
     const free = Effect.runSync(Diagram.draw(drawable)(m, { width: 390 }).pipe(Effect.provide(Testing.fixedText())))

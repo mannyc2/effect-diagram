@@ -1,8 +1,8 @@
 /**
  * The order family's kit (sequence, gantt, gitGraph, timeline, journey, event modeling, kanban): fonts from the
  * look's type scale, mark builders, outlines of straight runs and quarter ellipses, problems, author colours as
- * tints, rules handed to `Track.solve` with their unhonoured and unmet ones reported, and the scene a drawing
- * returns. Plain.
+ * tints, rules handed to `Track.solve` with their unhonoured and unmet ones reported, the look's rules on the marks a
+ * type drew (`styled`), and the scene a drawing returns. Plain.
  *
  * @since 1.0.0
  */
@@ -233,17 +233,69 @@ export const tinter = (look: Look.Look) => {
   return { palette, problems, of }
 }
 
+/** Each part a drawing names: its collection, its key, its element, and its name in the scene (`tasks/a`). */
+export type Keyed = ReadonlyArray<readonly [collection: string, key: string, element: unknown, name: string]>
+
+/** What a look rule sets that the family does not draw: words are measured before, and no part takes a shape. */
+const UNDRAWN = ["size", "weight", "font", "shape", "head", "tail", "icon"] as const
+const SHAPES = /^\/(box|bar|dot|lane)$/
+
+/**
+ * The look's rules on the marks of the parts `keyed` names, by each mark's role (`Look.styler`): a part's shape (a
+ * mark whose name after the part's matches `shapes`: its `box`, `bar`, `dot` or `lane`) takes fill, stroke,
+ * strokeWidth, dash and opacity, its lines all but fill, an arrowhead (`head`) the stroke as its fill, its words
+ * `color`; `hidden` leaves out every mark of the part. What a rule that picks a part sets and no mark takes comes back
+ * `unhonored`, at the rule in the model's `look` (`own`) where it is one, with a fix that removes it.
+ */
+export const styled = (
+  look: Look.Look,
+  type: string,
+  keyed: Keyed,
+  own?: ReadonlyArray<Look.Rule>,
+  shapes = SHAPES
+) => {
+  const [style, parts] = [Looks.styler(look, type), new Map(keyed.map(([c, k, e, n]) => [n, [c, k, e] as const]))]
+  const rules = Looks.forType(look, type).rules.filter((r) => r.when.state === undefined)
+  const problems = rules.flatMap((r) => {
+    if (!keyed.some(([c, k, e]) => picks(r.when, type, c, k, e))) return []
+    const j = own?.indexOf(r) ?? -1
+    return UNDRAWN.filter((f) => r.set[f] !== undefined).map((f) => {
+      const [at, message] = [j < 0 ? "" : `/look/rules/${j}/set/${f}`, `${type} does not draw a look rule's ${f}`]
+      return problem("unhonored", "warning", at, message, j < 0 ? {} : { fix: [{ op: "remove", path: at }] })
+    })
+  })
+  const paint = (mk: Scene.Mark): ReadonlyArray<Scene.Mark> => {
+    const at = mk.part === undefined || rules.length === 0 ? undefined : parts.get(mk.part)
+    if (at === undefined) return [mk]
+    const s = style(...at, mk.role)
+    if (s.hidden === true) return []
+    if (mk._tag === "Text") return s.color === undefined ? [mk] : [{ ...mk, paint: { ...mk.paint, fill: s.color } }]
+    const [w, end, fills] = [s.strokeWidth, mk.id.slice(mk.part?.length), (mk.paint?.fill ?? "none") !== "none"]
+    const closed = mk._tag !== "Path" || mk.outline.closed || fills
+    const [shape, head] = [closed && shapes.test(end), closed && /[/.]head$/.test(end)]
+    if (mk._tag === "Icon" || mk.paint === undefined || (closed && !shape && !head)) return [mk]
+    const fill = shape ? s.fill : head ? s.stroke : undefined
+    const paint: Scene.Paint = {
+      ...mk.paint,
+      ...(fill !== undefined && { fill }),
+      ...(!head && s.stroke !== undefined && { stroke: s.stroke }),
+      ...(!head && w !== undefined && { strokeWidth: typeof w === "number" ? w : look.metrics.stroke[w] }),
+      ...(!head && s.dash !== undefined && { dash: s.dash }),
+      ...(s.opacity !== undefined && { opacity: s.opacity })
+    }
+    return [{ ...mk, paint }]
+  }
+  return { paint, problems }
+}
+
 /**
  * A rule's targets as track names: ids looked up in `ids` (an id to its line or item name, or none), and a selector
  * run over each collection's elements as `keyed` gives them.
  */
-export const namer = (
-  type: string,
-  ids: (id: string) => ReadonlyArray<string>,
-  keyed: ReadonlyArray<readonly [collection: string, key: string, element: unknown, name: string]>
-) =>
-(t: Layout.Targets): ReadonlyArray<string> =>
-  "length" in t ? t.flatMap(ids) : keyed.flatMap(([c, k, e, n]) => (picks(t, type, c, k, e) ? [n] : []))
+export const namer =
+  (type: string, ids: (id: string) => ReadonlyArray<string>, keyed: Keyed) =>
+  (t: Layout.Targets): ReadonlyArray<string> =>
+    "length" in t ? t.flatMap(ids) : keyed.flatMap(([c, k, e, n]) => (picks(t, type, c, k, e) ? [n] : []))
 
 /**
  * `Track.solve` with the author's rules: targets named by `names`, `Nudge` in em; each rule tracks cannot honour

@@ -333,6 +333,26 @@ describe("Gantt drawing", () => {
     expect(unstarted.problems.filter((p) => p.at === "/tasks/v").map((p) => p.code)).toContain("omitted")
   })
 
+  it("paints by the look's rules: a bar's fill, its words' colour, a task hidden; a shape it cannot draw is unhonored", () => {
+    const m = read("gantt\n  dateFormat YYYY-MM-DD\n  a :a, 2024-01-01, 2d\n  b :b, 2024-01-03, 1d")
+    const { scene, problems } = draw({
+      ...m,
+      look: {
+        rules: [
+          { when: { ids: ["a"] }, set: { fill: "danger", color: "accentText", shape: "circle" } },
+          { when: { ids: ["b"] }, set: { hidden: true } }
+        ]
+      }
+    })
+    const paint = (id: string) => mark(scene, id)?.paint
+    expect([paint("tasks/a/bar")?.fill, paint("tasks/a/label")?.fill]).toEqual(["danger", "accentText"])
+    expect(scene.marks.filter((k) => k.part === "tasks/b")).toEqual([])
+    const path = "/look/rules/0/set/shape"
+    expect(problems.filter((p) => p.code === "unhonored")).toEqual([
+      expect.objectContaining({ at: path, fix: [{ op: "remove", path }] })
+    ])
+  })
+
   it("draws the same through the Schema-free drawable and the type, problems included", () => {
     const m = inputs[1] ?? { tasks: [] }
     const free = Effect.runSync(Diagram.draw(drawable)(m, { width: 390 }).pipe(Effect.provide(Testing.fixedText())))

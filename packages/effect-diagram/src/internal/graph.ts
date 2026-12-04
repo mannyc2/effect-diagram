@@ -794,8 +794,9 @@ const paintNodes = (p: Prep, at: Placed, c: Canvas) => {
       const radius = n.shape === "stadium" ? n.h / 2 : n.shape === "round" ? m.radius.group : m.radius.bar
       c.marks.push({ ...base, ...rect(n.key, n.key, "node", [bx, by, n.w, n.h], paint, radius) })
     } else outline([bx, by, n.w, n.h])
-    // The look's text, which the paint makes read on an author's fill; the rail form draws no fill behind the label.
-    const ink = rail && n.s.fill !== undefined ? "text" : n.s.color ?? "text"
+    // `ink` on a fill the author chose: the paint picks the look's text that reads on it, in each scheme. The rail form
+    // draws no fill behind the label.
+    const ink = rail && n.s.fill !== undefined ? "text" : n.s.color ?? (n.s.fill === undefined ? "text" : "ink")
     const top = rail
       ? by + (n.h - n.text.height) / 2
       : by + (DOTS.includes(n.shape) ? 24 : n.figure === undefined ? n.cy * n.h - n.text.height / 2 : n.figure[1] + 4)

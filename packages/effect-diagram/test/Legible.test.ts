@@ -43,6 +43,20 @@ describe("legible", () => {
     expect(ink(draw(inputs.block).scene, "blocks/b#label")).toEqual({ light: "#ffffff", dark: "#eceff2" })
   })
 
+  it("a fill the author names from the palette: the label reads on that token's colour in each scheme", () => {
+    // The tokens' own colours, light and dark: the look's text reads on muted in both, on accent in neither.
+    const named = (fill: string) => ({
+      flowchart: `flowchart TD\n  a[Named] --> b\n  style a fill:${fill}\n`
+    })
+    const found = ["muted", "accent", "danger", "accentTint"].flatMap((fill) =>
+      Object.entries(named(fill)).flatMap(([type, text]) =>
+        [undefined, 390].flatMap((width) => low(draw(text, width).scene).map((l) => `${type}, ${fill}: ${l}`))
+      )
+    )
+    expect(found).toEqual([])
+    expect(ink(draw(named("accent").flowchart).scene, "nodes/a#label")).toEqual({ light: "#ffffff", dark: "#03060d" })
+  })
+
   it("a fill and a text colour the author sets: kept, and said low-contrast with the part and the ratio", () => {
     const both = draw("flowchart TD\n  a[Pink] --> b\n  style a fill:#ff0000,color:#ff8888\n")
     expect(ink(both.scene, "nodes/a#label")).toBe("#ff8888")

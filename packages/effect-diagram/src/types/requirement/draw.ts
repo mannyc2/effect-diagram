@@ -99,7 +99,7 @@ export const drawing: Diagram.Drawing<RequirementDiagram> = (model, context) => 
 }
 
 /** The stacked form's own rules, known by identity, so a drawing with a pin can leave them out. */
-const ours = new WeakSet<Layout.Rule>()
+const ours = /*#__PURE__*/ new WeakSet<Layout.Rule>()
 
 /**
  * The boxes in one column, each after the boxes whose lines lead to it (in the model's order among equals, and where
@@ -128,11 +128,14 @@ const stacked = (model: RequirementDiagram): Layout.Settings => {
   return { rules }
 }
 
-/** The graph's forms, then `stacked`: one box a row, top to bottom, line labels as numbered notes. */
-export const forms: ReadonlyArray<Fit.Form<RequirementDiagram>> = [
-  ...Kit.forms,
-  { name: "stacked", settings: (model) => ({ direction: "TB", edgeLabels: "notes", ...stacked(model) }) }
-]
+/** One box a row, top to bottom, line labels as numbered notes. */
+const stackedForm: Fit.Form<RequirementDiagram> = {
+  name: "stacked",
+  settings: (model) => ({ direction: "TB", edgeLabels: "notes", ...stacked(model) })
+}
+
+/** The graph's forms, then `stacked`. */
+export const forms: ReadonlyArray<Fit.Form<RequirementDiagram>> = /*#__PURE__*/ (() => [...Kit.forms, stackedForm])()
 
 export const engines: ReadonlyArray<Layout.Engine> = Kit.engines
 

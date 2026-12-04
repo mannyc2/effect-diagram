@@ -57,6 +57,18 @@ const site: Site = {
   names
 }
 
+// THE GUIDES, which the sheets link to -------------------------------------------------------------------------------
+
+const guides: ReadonlyArray<{ readonly doc: Page.Page; readonly own: Readonly<Record<string, Diagram.Any>> }> = [
+  { doc: plain(read), own: plainTypes }
+]
+/** The guide an example names, else the plain one. */
+const guideOf = (e: Example): { readonly id: string; readonly title: string } => {
+  const g = guides.find((x) => x.doc.id === (e.guide ?? "plain"))
+  if (g === undefined) throw new Error(`example ${e.id}: no guide ${e.guide}`)
+  return { id: g.doc.id, title: g.doc.title }
+}
+
 // THE EXAMPLES -----------------------------------------------------------------------------------------------------
 
 interface Built {
@@ -290,7 +302,14 @@ for (const [i, b] of built.entries()) {
       path: `/e/${e.id}`,
       file: `e/${e.id}.html`,
       entries: used,
-      mdText: exampleMd({ example: e, name: names[b.key], key: b.key, found: b.prepared.found, fit: fitOf(b) })
+      mdText: exampleMd({
+        example: e,
+        name: names[b.key],
+        key: b.key,
+        guide: guideOf(e),
+        found: b.prepared.found,
+        fit: fitOf(b)
+      })
     },
     HtmlServer.renderToHtml(
       SheetPage(site, {
@@ -301,6 +320,7 @@ for (const [i, b] of built.entries()) {
         fit: fitOf(b),
         prev: built[i - 1]?.example,
         next: built[i + 1]?.example,
+        guide: guideOf(e),
         board: isBoard
       }),
       {},
@@ -311,10 +331,6 @@ for (const [i, b] of built.entries()) {
 }
 
 // Page documents: the guides and the type pages ----------------------------------------------------------------------
-
-const guides: ReadonlyArray<{ readonly doc: Page.Page; readonly own: Readonly<Record<string, Diagram.Any>> }> = [
-  { doc: plain(read), own: plainTypes }
-]
 
 for (const { doc, own } of guides) {
   await emit(

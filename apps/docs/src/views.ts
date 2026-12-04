@@ -133,6 +133,8 @@ export interface SheetInput {
   readonly fit: ReadonlyArray<{ readonly width: number; readonly problems: ReadonlyArray<Problem.Problem> }>
   readonly prev: Example | undefined
   readonly next: Example | undefined
+  /** The guide it links to: the one it names, else the plain one. */
+  readonly guide: { readonly id: string; readonly title: string }
   /** A live board in place of the drawing (an example with `drag`). */
   readonly board: boolean
 }
@@ -248,7 +250,7 @@ export const SheetPage = (site: Site, input: SheetInput) => {
           ),
           h.nav.attrs({ class: "next", "aria-label": "More examples" }).children(
             input.prev === undefined ? null : h.a.attr("href", `/e/${input.prev.id}`).children(`← ${input.prev.title}`),
-            e.guide === undefined ? null : h.a.attr("href", `/g/${e.guide}`).children("The guide that uses it"),
+            h.a.attr("href", `/g/${input.guide.id}`).children(input.guide.title),
             h.a.attr("href", `/t/${key}`).children(`Every ${name} example`),
             input.next === undefined ? null : h.a.attr("href", `/e/${input.next.id}`).children(`${input.next.title} →`)
           )

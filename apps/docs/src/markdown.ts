@@ -40,18 +40,18 @@ export interface ExampleFacts {
   /** The type's display name. */
   readonly name: string
   readonly key: string
+  /** The guide it links to: the one it names, else the plain one. */
+  readonly guide: { readonly id: string; readonly title: string }
   readonly found: ReadonlyArray<Problem.Problem>
   readonly fit: ReadonlyArray<{ readonly width: number; readonly problems: ReadonlyArray<Problem.Problem> }>
 }
 
-export const exampleMd = ({ example: e, fit, found, key, name }: ExampleFacts): string => {
+export const exampleMd = ({ example: e, fit, found, guide, key, name }: ExampleFacts): string => {
   const s = e.source
   return [
     `# ${e.title}`,
     `> ${e.story}`,
-    `A ${name.toLowerCase()} example, level ${e.level}. Its type: [${name}](/t/${key}.md).${
-      e.guide === undefined ? "" : ` Its guide: [/g/${e.guide}](/g/${e.guide}.md).`
-    }`,
+    `A ${name.toLowerCase()} example, level ${e.level}. Its type: [${name}](/t/${key}.md). Its guide: [${guide.title}](/g/${guide.id}.md).`,
     `## The text (${e.format})`,
     fence(langOf(e.format), e.text),
     ...(e.data === undefined ? [] : dataMd(e.data)),

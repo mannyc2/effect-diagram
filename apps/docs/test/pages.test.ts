@@ -82,10 +82,12 @@ describe("an example's sheet", () => {
   const sheet = async (e: Example, board: boolean) => {
     const p = prepare(e.format, e.text, keyOf(e))
     const fit = widths.map((width) => ({ width, problems: at(p, width).problems }))
-    const input = { example: e, key: keyOf(e), found: p.found, fit, prev: undefined, next: undefined, board }
+    const guide = { id: "plain", title: plain(read).title }
+    const input = { example: e, key: keyOf(e), found: p.found, fit, prev: undefined, next: undefined, guide, board }
     const drawing = { _tag: "forms", forms: forms(p) } as const
     const page = await Effect.runPromise(HtmlServer.renderToHtml(SheetPage(site, { ...input, drawing }), {}, once))
-    return { page: page.html, md: exampleMd({ example: e, name: names[keyOf(e)], key: keyOf(e), found: p.found, fit }) }
+    const md = exampleMd({ example: e, name: names[keyOf(e)], key: keyOf(e), guide, found: p.found, fit })
+    return { page: page.html, md }
   }
 
   it("draws as SVG with its parts anchored and no script, and gives its exact text", async () => {
@@ -96,6 +98,7 @@ describe("an example's sheet", () => {
     expect(page).not.toMatch(/<script/i)
     expect(page).toContain(`href="/e/${e.id}.mmd"`)
     expect(page).toContain(`href="/t/flowchart"`)
+    expect(page).toContain(`href="/g/plain"`)
     expect(md).toContain(e.text)
   })
 

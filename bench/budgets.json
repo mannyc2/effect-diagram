@@ -1800,9 +1800,9 @@
     "fixture": "bench/fixtures/charts-mermaid.ts"
    },
    "./ui": {
-    "budget": 29800,
+    "budget": 27900,
     "kind": "measured",
-    "measured": 27553,
+    "measured": 27827,
     "from": "s1 RESULTS section 2 at 89f5479e (Effect and Effect UI external; 4,184 at c779a299)",
     "headroom": 0.1,
     "fixture": "src/ui/BoardView.ts",
@@ -2272,7 +2272,8 @@
     "kind": "measured 474 + estimated 260 (150-420)"
    },
    "7 Flowchart": {
-    "budget": 1550,
+    "budget": 1560,
+    "raised": "FRICTION.md, 2026-12-04: lines, step 7 Flowchart, 1,550 -> 1,560 (the lead's merge of lanes exports and speed-3: 1,556 by lines.ts on the merged tree, rounded up to 10)",
     "kind": "measured / coverage (spike built 922 lines at 64% of features); FRICTION.md, 2026-12-03: bytes ./types/flowchart/mermaid, 56,400 -> 56,800, and lines, step 7 Flowchart, 1,540 -> 1,550 (lane speed-3: the forms' needs and the measured parts kept for the attempt's draw, 1,549 code lines by lines.ts, rounded up to 10)"
    },
    "8a Graphs": {

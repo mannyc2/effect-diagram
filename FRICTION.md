@@ -53,8 +53,8 @@ the gate) and ab for three pairs of small types (step 11 merged, the lead's run)
 merged, the lead's run); bytes `.`, `./Layout`, `./types/flowchart/mermaid`, `./types/swimlane/mermaid` and the board
 page, and lines steps 2 and 5 and treemap's row (the five declared exports and `Diagram.codes`, lane exports); bytes
 `./types/flowchart/mermaid` and lines step 7 and the package (lane speed-3, the flowchart's forms' needs for
-U-near8-open); bytes `.`, `./types/flowchart/mermaid` and `./types/swimlane/mermaid` (the lead's merge of lanes exports and
-speed-3).
+U-near8-open); bytes `.`, `./types/flowchart/mermaid` and `./types/swimlane/mermaid`, and lines step 7 (the lead's merge of lanes
+exports and speed-3).
 
 ## 2026-12-02: effect-diagram-ui → effect-diagram/ui, the views join the package
 
@@ -3496,7 +3496,7 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   rail 2,031) are the largest piece of the entry: a page that names none still loads them (plan/API.md declares
   them; the lead's call).
 
-## 2026-12-04: bytes ., 116,700 -> 116,800, ./types/flowchart/mermaid, 56,800 -> 57,000, and ./types/swimlane/mermaid, 53,400 -> 53,500 (the lead's merge of lanes exports and speed-3)
+## 2026-12-04: bytes ., 116,700 -> 116,800, ./types/flowchart/mermaid, 56,800 -> 57,000, and ./types/swimlane/mermaid, 53,400 -> 53,500, and lines, step 7 Flowchart, 1,550 -> 1,560 (the lead's merge of lanes exports and speed-3)
 
 - Step and commit: the lead's merge of lane/speed-3 (acb1b7ae) into rewrite aa05223d, where lane exports is merged;
   the rows in the merge commit
@@ -3504,6 +3504,9 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   speed-3's share +52), `./types/flowchart/mermaid` 56,980 (lane exports alone 56,511, lane speed-3 alone 56,783, both
   from 56,328 at their common base: +183 and +455), `./types/swimlane/mermaid` 53,414 (lane exports alone 53,314; speed-3's
   share +100); each rounded up to 100 B. The board page fell to 84,889 B (its row 87,600 -> 84,900).
+- Lines: step 7 +1,556 code lines by `bun bench/gates/lines.ts` on the merged tree (`bun run ready`, its lines stage),
+  against the row's 1,550: lane speed-3 filled it (+22, to 1,550, its own entry above) without lane exports' +6 in
+  flowchart (8b21b351, layoutHonest's fix), which fit the row before; together 1,556, rounded up to 10: 1,560.
 - Cause: each lane raised these rows through its own entry above (lane exports: layoutHonest's fixes in the graph kit
   and compose, and the declared exports on `.`; lane speed-3: the forms' needs and the kit's bound), each measured
   without the other's change. Merged, the two increments add.

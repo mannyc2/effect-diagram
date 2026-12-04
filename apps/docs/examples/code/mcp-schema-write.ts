@@ -5,11 +5,15 @@
 import * as Agent from "effect-diagram/Agent"
 import * as Data from "effect-diagram/Data"
 import * as Diagram from "effect-diagram/Diagram"
+import * as Png from "effect-diagram/Png"
 import * as Text from "effect-diagram/Text"
 import { Gantt } from "effect-diagram/types/gantt"
 import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
+import * as Path from "effect/Path"
 import * as Schema from "effect/Schema"
+import * as fs from "node:fs"
 import versions from "../gantt-python-versions.ts"
 
 /** What the agent writes: the model in YAML, in the Schema's fields. */
@@ -17,7 +21,15 @@ export const yaml = Schema.encodeSync(Data.codec(Gantt, "yaml"))(
   Schema.decodeSync(Data.codec(Gantt, "json"))(versions.text)
 )
 
-const host = Layer.mergeAll(Agent.refs(), Text.layerBuiltin, Text.layerFontsBuiltin, Diagram.types([Gantt]))
+// The host: refs, measuring and fonts, PNGs through resvg (draw's other forms), and the type.
+const files = FileSystem.layerNoop({ readFile: (file) => Effect.sync(() => new Uint8Array(fs.readFileSync(file))) })
+const host = Layer.mergeAll(
+  Agent.refs(),
+  Text.layerBuiltin,
+  Text.layerFontsBuiltin,
+  Png.layerWasm.pipe(Layer.provide(Layer.merge(files, Path.layer))),
+  Diagram.types([Gantt])
+)
 
 /** The session: the Schema asked for, the YAML read and sent, checked, and drawn in words at 390 px. */
 export const session = Effect.gen(function*() {

@@ -1,2 +1,11 @@
-flowchart 32x32
+flowchart 114x200
+border #808790 #6e757e
 canvas #ffffff #111418
+surface #ffffff #191d23
+text #1a2028 #eceff2
+nodes/9s0eT Rect 16 16 82 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/gDgvdsMp Rect 16 80 82 40 r3 fill=surface stroke=border strokeWidth=1 link=
+nodes/I Rect 41 144 32 40 r3 fill=surface stroke=border strokeWidth=1 link=-1
+nodes/9s0eT#label Text 57 41 middle "toString" widths=53.1 font=14/400 "Geist ED" fill=text
+nodes/gDgvdsMp#label Text 57 105 middle "Lz.'xF3y" widths=53.5 font=14/400 "Geist ED" fill=text
+nodes/I#label Text 57 169 middle "I" widths=3.8 font=14/400 "Geist ED" fill=text

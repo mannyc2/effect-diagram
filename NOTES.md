@@ -3424,7 +3424,7 @@ Choices where the declarations are silent, by the brief's item.
 
 ## Step 13: examples (ex-features-2)
 
-Lane ex-features-2 built the second pass of catalog §B's feature rows: 24 examples (perf and cli rows first, then
+Lane ex-features-2 built the second pass of catalog §B's feature rows: 25 examples (perf and cli rows first, then
 catalog order). Choices the guide and the catalog leave open:
 
 - **A board of a page's own** (`island` with `drag`): apps/docs/src/islands/Board.ts takes an optional `drag`
@@ -3434,11 +3434,13 @@ catalog order). Choices the guide and the catalog leave open:
   over the point's x and y and `Drag.onDrop` turns the drop into the reveal. Example.ts and README.md say so.
 - **The `drag` feature makes the page a live board** in the drawing's place (about 166 KB), so an example that
   measures drags without being one (perf-drag-step, an xychart of bench/measure.ts's figures) does not list it.
-- **Byte rows: this lane's alone.** `bun run bytes --docs-rows` writes first rows for this lane's 24 new pages and
+- **Byte rows: this lane's alone.** `bun run bytes --docs-rows` writes first rows for this lane's 25 new pages and
   lowers other lanes' rows by a few hundred bytes (architecture-effect-platform, c4-library-context, c4-kubernetes,
   effect-layers-fonts, ishikawa-gitlab-2017, effect-stream-earthquakes, /t/c4); those are put back by their text, and
   bench/budgets.json is edited as text throughout (its mixed indentation does not survive `JSON.stringify`). The
-  gallery's row rises through FRICTION.md: the head cap trims only the deferred state.
+  gallery's row rises through FRICTION.md: the head cap trims only the deferred state. testing-property-models'
+  first row is written again by `--docs-rows` after its drawing changed from an empty model to one with nodes (the
+  row was never on rewrite).
 - **The search after the head cap:** search.ts's `hay` reads title, types, features, story and cite, never `head`,
   so capping the head at 300 characters leaves every query's results as they were (search.test.ts unchanged).
 - **The docs app imports no AI module**, so format-markdown-readme reads `Agent.skill(types).files` (the skill's
@@ -3450,6 +3452,10 @@ catalog order). Choices the guide and the catalog leave open:
   reports `wrapped` at the step's path, so the example shows that report and, pinned to the form as written, the
   scroll. motion-streaming-model replays a prefix per chunk (`replay`), since `Diagram.prefixes` over a stream
   cancels a drawing a newer prefix overtakes and shows only the last.
+- **A format of one's own is the library's codec** (format-own-arrows): `Mermaid.make(type, grammar)` pairs a
+  `Grammar` with a type; the grammar's keyword is its name, `Mermaid.read` detects it by the text's first word
+  beside Mermaid's readers, and the codec reads and writes. A table of file extensions is the page's own: the
+  library reads text, never a file's name.
 - **Sources replaced:** perf-drag-step reads bench/measure.ts (bench/drag.ts is gone); perf-layout-budgets the
   fixture graphs; look-one-theme-all-types each type's guide example (the cli facet dropped); drag-flowchart-reconnect
   has a page veto; motion-video-frames draws git-library-merges (git-history-replay is planned); format-markdown-readme
@@ -3462,7 +3468,7 @@ catalog order). Choices the guide and the catalog leave open:
   a11y-elements-outline, cli-sheet-types, the look rows (look-critical-path-rule, look-contrast-report, look-paints,
   look-forced-colors), and item 4's rows (room-slide-frame, png-social-cards, layout-near-edits, motion-steps-readme,
   png-copy-board, genui-blanks). motion-streaming-model's `needs` is gone: it is built.
-- **Left for turns, buildable:** format-own-arrows (Grammar), format-lazy-grammars, genui-ghost-diagram (Agent.guide
-  ranks types by a need's words; the docs keep no record of real questions to type), genui-page-edit,
-  effect-board-component, custom-periodic-table (PubChem's table as data).
+- **Left for turns, buildable:** format-lazy-grammars, genui-ghost-diagram (Agent.guide ranks types by a need's
+  words; the docs keep no record of real questions to type), genui-page-edit, effect-board-component,
+  custom-periodic-table (PubChem's table as data).
 - **Upstream issues:** none.

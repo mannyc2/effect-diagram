@@ -4025,14 +4025,14 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
 
 ## 2026-12-04: bytes, the docs page /, 28,300 -> 28,900 (lane ex-features-2: the gallery's cards)
 
-- Step and commit: 13, lane/ex-features-2 at 7d3ec878 merged with rewrite e9d0c7a4; the row in the commit after it.
-- Measurement: `bun run docs:build`, then `bun run bytes --docs-rows` on the merged tree (2026-12-04): `/` 28,819 B
+- Step and commit: 13, lane/ex-features-2 merged with rewrite e9d0c7a4; the row in the commit after it.
+- Measurement: `bun run docs:build`, then `bun run bytes --docs-rows` on the merged tree (2026-12-04): `/` 28,851 B
   gzip (index.html, assets/site.css and assets/gallery.js; the deferred chunk is weighed outside it), against the
   row's 28,300 (28,260 at c84cef8e). Rounded up to 100 B: 28,900. Every other row inside: 404 weighed, `/` the one
   failing.
 - Cause: the gallery shows a card for every catalog row; a row drawn carries an img of its drawing (lazy, with its
   size and its alt text, the drawing's summary from `Diagram.describe`) where a planned one carries its needs. This lane
-  draws 24 rows (perf, cli, drag, motion, morph, formats, checks, layout, mcp, testing and effect), and rewrite drew
+  draws 25 rows (perf, cli, drag, motion, morph, formats, checks, layout, mcp, testing and effect), and rewrite drew
   three more since c84cef8e.
 - Smaller change tried: item 4b's cap on a card's `head` at 300 characters (apps/docs/src/build.ts `headOf`). The
   head goes only to the deferred gallery state (55,021 -> 51,686 B gzip), which `/` loads on the first search, so the

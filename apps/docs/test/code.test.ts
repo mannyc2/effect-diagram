@@ -2,6 +2,7 @@
  * The code an example shows (`examples/code`) runs here, and does what the example's story says: each example with
  * code has its check below, and the sheet shows that file whole.
  */
+import * as Data from "effect-diagram/Data"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
@@ -46,6 +47,7 @@ import * as csvSeries from "../examples/code/format-csv-series.ts"
 import * as five from "../examples/code/format-five-languages.ts"
 import * as fenced from "../examples/code/format-markdown-readme.ts"
 import * as roundtrip from "../examples/code/format-mermaid-roundtrip.ts"
+import * as ownArrows from "../examples/code/format-own-arrows.ts"
 import * as genui from "../examples/code/genui-answers.ts"
 import * as paste from "../examples/code/genui-paste-text.ts"
 import * as cards from "../examples/code/layout-page-cards.ts"
@@ -536,6 +538,28 @@ const checks: Readonly<Record<string, () => void | Promise<void>>> = {
     expect(pinned.width).toBeGreaterThan(390)
     expect(pinned.problems.map((p) => p.code)).toEqual(["scrolls", "text-floor", "too-narrow"])
     expect(byId("check-overlapping-words").story).toContain(`it needs ${pinned.width} px`)
+  },
+  "format-own-arrows": () => {
+    // The arrows read as the ready gate's flowchart: the same edges as its YAML, and they print back as written.
+    const read = ownArrows.readFile("ready.arrows", ownArrows.file)
+    if (Result.isFailure(read)) throw new Error("the arrows do not read")
+    expect(read.success.type).toBe("flowchart")
+    const model = Schema.decodeSync(ownArrows.arrows.codec)(ownArrows.file)
+    const gate = Schema.decodeSync(Data.codec(Flowchart, "yaml"))(byId("flowchart-ready-gate").text)
+    const ends = (m: typeof model) => m.edges.map((e) => [e.from, e.to, e.label])
+    expect(ends(model)).toEqual(ends(gate))
+    expect(Schema.encodeSync(ownArrows.arrows.codec)(model).trim()).toBe(ownArrows.file)
+    // Mermaid's text still reads by its first word; the .arrows table names arrows alone; dot reads as neither.
+    const reason = (r: ReturnType<typeof ownArrows.readFile>) => (Result.isFailure(r) ? r.failure.reason._tag : "read")
+    expect(Result.isSuccess(ownArrows.readFile("gate.txt", "flowchart TD\n  a --> b"))).toBe(true)
+    expect(reason(ownArrows.readFile("gate.arrows", "flowchart TD\n  a --> b"))).toBe("Unreadable")
+    expect(reason(ownArrows.readFile("gate.txt", "dot\n  a -> b"))).toBe("Unreadable")
+    const bad = ownArrows.readFile("ready.arrows", `${ownArrows.file}\npassed then merge`)
+    if (Result.isSuccess(bad) || bad.failure.reason._tag !== "Unreadable") throw new Error("a bad line reads")
+    expect(bad.failure.reason.problems.map((p) => [p.code, p.span?.line])).toEqual([[
+      "syntax",
+      ownArrows.file.split("\n").length + 1
+    ]])
   },
   "drag-choices-sheet": () =>
     inFolder((dir) => {

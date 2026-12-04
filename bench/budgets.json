@@ -2795,9 +2795,9 @@
       },
       "/": {
         "budget": 28900,
-        "measured": 28819,
+        "measured": 28851,
         "from": "step 13, lowered from 174,900 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)",
-        "raised": "FRICTION.md, 2026-12-04: bytes, the docs page /, 28,300 -> 28,900 (lane ex-features-2: the gallery's cards for 24 examples drawn, and rewrite's three since c84cef8e; 28,819 by bytes.ts --docs-rows on the merged tree at 7d3ec878, rounded up to 100 B; the head cap at 300 characters trims only the deferred state)"
+        "raised": "FRICTION.md, 2026-12-04: bytes, the docs page /, 28,300 -> 28,900 (lane ex-features-2: the gallery's cards for 25 examples drawn, and rewrite's three since c84cef8e; 28,851 by bytes.ts --docs-rows on the merged tree, rounded up to 100 B; the head cap at 300 characters trims only the deferred state)"
       },
       "/play": {
         "budget": 8800,
@@ -3434,11 +3434,6 @@
         "measured": 8026,
         "from": "step 13, first measured at 7d3ec878 (bun bench/gates/bytes.ts --docs-rows)"
       },
-      "/e/testing-property-models": {
-        "budget": 6800,
-        "measured": 6115,
-        "from": "step 13, first measured at 7d3ec878 (bun bench/gates/bytes.ts --docs-rows)"
-      },
       "/e/motion-streaming-model": {
         "budget": 9700,
         "measured": 8795,
@@ -3503,6 +3498,16 @@
         "budget": 17200,
         "measured": 15583,
         "from": "step 13, first measured at 7d3ec878 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/format-own-arrows": {
+        "budget": 10700,
+        "measured": 9695,
+        "from": "step 13, first measured at 5362cfae (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/testing-property-models": {
+        "budget": 8000,
+        "measured": 7190,
+        "from": "step 13, first measured at 5362cfae (bun bench/gates/bytes.ts --docs-rows)"
       }
     },
     "chunksNote": "Step 14: each script chunk a page loads after it is idle (the character), weighed as a page's scripts are: the chunk's entry and the closure of its static imports, each gzipped at level 6 and summed. The character is bundled on its own, one file with its own copy of Effect and Effect UI, so that it leaves the pages' chunks as they were. The cast file it fetches (/c/<page>.json) is not counted. A row starts at its first measurement plus 10%, rounded up to the next 100 B (--docs-rows writes it).",

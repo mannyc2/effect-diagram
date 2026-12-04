@@ -1,0 +1,37 @@
+sankey 390x501
+accent #3764cd #94b7fe
+canvas #ffffff #111418
+categorical.0 #e69f00 #e69f00
+categorical.1 #56b4e9 #56b4e9
+categorical.2 #009e73 #2bb98f
+categorical.3 #f0e442 #f0e442
+categorical.5 #d55e00 #f07b3f
+categorical.6 #cc79a7 #d98db8
+strong #202730 #dadee5
+text #1a2028 #eceff2
+title Text 16 37.1 start "Lines of packages/\neffect-diagram/src" widths=187.3 189.7 font=20/600 leading=28 "Geist ED" fill=text
+links/public modules->Exported Path 26 84 195 84 195 115.9 364 115.9 364 130.9 364 146 364 161.1 195 161.1 195 129.2 26 129.2 z fill=accent opacity=0.4
+links/engines->Not exported Path 26 377.4 195 377.4 195 387.2 364 387.2 364 392.9 364 398.6 364 404.3 195 404.3 195 394.4 26 394.4 z fill=categorical.5 opacity=0.4
+links/fonts->Exported Path 26 142.7 195 142.7 195 160.7 364 160.7 364 161 364 161.3 364 161.7 195 161.7 195 143.7 26 143.7 z fill=categorical.6 opacity=0.4
+links/internal->Not exported Path 26 406.4 195 406.4 195 404.3 364 404.3 364 430.1 364 456 364 481.8 195 481.8 195 484 26 484 z fill=categorical.0 opacity=0.4
+links/testing->Exported Path 26 157.2 195 157.2 195 161.2 364 161.2 364 164.8 364 168.3 364 171.8 195 171.8 195 167.8 26 167.8 z fill=categorical.1 opacity=0.4
+links/types->Exported Path 26 179.8 195 179.8 195 171.8 364 171.8 364 226.9 364 281.9 364 336.9 195 336.9 195 344.9 26 344.9 z fill=categorical.3 opacity=0.4
+links/ui->Exported Path 26 356.9 195 356.9 195 336.9 364 336.9 364 339.8 364 342.6 364 345.4 195 345.4 195 365.4 26 365.4 z fill=accent opacity=0.4
+nodes/public modules Rect 16 84 10 45.2 r2 fill=accent
+nodes/Exported Rect 364 115.9 10 229.5 r2 fill=strong
+nodes/engines Rect 16 377.4 10 17 r2 fill=categorical.5
+nodes/Not exported Rect 364 387.2 10 94.6 r2 fill=categorical.2
+nodes/fonts Rect 16 143.1 10 1 r0.5 fill=categorical.6
+nodes/internal Rect 16 406.4 10 77.6 r2 fill=categorical.0
+nodes/testing Rect 16 157.2 10 10.6 r2 fill=categorical.1
+nodes/types Rect 16 179.8 10 165.1 r2 fill=categorical.3
+nodes/ui Rect 16 356.9 10 8.5 r2 fill=accent
+nodes/public modules.label Text 32 110.9 start "public modules 5,918" widths=119.3 font=12/500 "Geist ED" fill=text
+nodes/Exported.label Text 261.3 234.9 start "Exported 30,036" widths=96.7 font=12/500 "Geist ED" fill=text
+nodes/engines.label Text 32 390.2 start "engines 2,230" widths=81 font=12/500 "Geist ED" fill=text
+nodes/Not exported.label Text 244 438.8 start "Not exported 12,381" widths=114 font=12/500 "Geist ED" fill=text
+nodes/fonts.label Text 32 147.5 start "fonts 20" widths=49 font=12/500 "Geist ED" fill=text
+nodes/internal.label Text 32 449.5 start "internal 10,151" widths=79.9 font=12/500 "Geist ED" fill=text
+nodes/testing.label Text 32 166.8 start "testing 1,382" widths=73.6 font=12/500 "Geist ED" fill=text
+nodes/types.label Text 32 266.6 start "types 21,608" widths=72.9 font=12/500 "Geist ED" fill=text
+nodes/ui.label Text 32 365.4 start "ui 1,108" widths=40.9 font=12/500 "Geist ED" fill=text

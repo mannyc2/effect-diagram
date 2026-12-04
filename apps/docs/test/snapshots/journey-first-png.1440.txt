@@ -1,0 +1,41 @@
+journey 810x332
+accentLine #587dce #5b7ec8
+canvas #ffffff #111418
+categorical.0 #e69f00 #e69f00
+categorical.1 #56b4e9 #56b4e9
+edge #565e69 #989fa8
+subtle #f5f7f9 #161a1f
+surface #ffffff #191d23
+text #1a2028 #eceff2
+text2 #535c66 #b5bbc2
+line Path 101.8 210 152.3 210 202.8 210 253.3 210 303.8 210 354.3 210 404.8 210 455.3 210 505.8 210 556.3 210 606.8 210 657.3 210 707.8 210 fill=none stroke=edge strokeWidth=1.5
+title Text 32 53.1 start "A first PNG, timed" widths=173.3 font=20/600 "Geist ED" fill=text
+sections/Learn/box Rect 32 76 139.5 36 r8 fill=subtle stroke=categorical.0 strokeWidth=2
+sections/Learn Text 101.8 99 middle "Learn" widths=38.7 font=14/600 "Geist ED" fill=text
+sections/Draw/box Rect 183.5 76 594.1 36 r8 fill=subtle stroke=categorical.1 strokeWidth=2
+sections/Draw Text 480.5 99 middle "Draw" widths=35.5 font=14/600 "Geist ED" fill=text
+tasks/#0/box Rect 32 128 139.5 56 r8 fill=surface stroke=categorical.0 strokeWidth=2
+tasks/#0 Text 101.8 151 middle "Read the help" widths=93.5 font=14/600 "Geist ED" fill=text
+tasks/#0/actors Text 101.8 172.3 middle "You" widths=21.2 font=12/500 "Geist ED" fill=text2
+tasks/#0/score/box Rect 90.8 200 22 20 r10 fill=surface stroke=accentLine strokeWidth=2
+tasks/#0/score Text 101.8 214.3 middle "5" widths=7.7 font=12/500 "Geist ED" fill=text
+tasks/#1/box Rect 183.5 128 139.5 56 r8 fill=surface stroke=categorical.1 strokeWidth=2
+tasks/#1 Text 253.3 151 middle "Check the text" widths=102 font=14/600 "Geist ED" fill=text
+tasks/#1/actors Text 253.3 172.3 middle "You, effect-diagram" widths=113.7 font=12/500 "Geist ED" fill=text2
+tasks/#1/score/box Rect 242.3 200 22 20 r10 fill=surface stroke=accentLine strokeWidth=2
+tasks/#1/score Text 253.3 214.3 middle "5" widths=7.7 font=12/500 "Geist ED" fill=text
+tasks/#2/box Rect 335 128 139.5 56 r8 fill=surface stroke=categorical.1 strokeWidth=2
+tasks/#2 Text 404.8 151 middle "Draw it as SVG" widths=100.5 font=14/600 "Geist ED" fill=text
+tasks/#2/actors Text 404.8 172.3 middle "You, effect-diagram" widths=113.7 font=12/500 "Geist ED" fill=text2
+tasks/#2/score/box Rect 393.8 200 22 20 r10 fill=surface stroke=accentLine strokeWidth=2
+tasks/#2/score Text 404.8 214.3 middle "5" widths=7.7 font=12/500 "Geist ED" fill=text
+tasks/#3/box Rect 486.5 128 139.5 56 r8 fill=surface stroke=categorical.1 strokeWidth=2
+tasks/#3 Text 556.3 151 middle "Draw it as a PNG" widths=112.4 font=14/600 "Geist ED" fill=text
+tasks/#3/actors Text 556.3 172.3 middle "You, effect-diagram" widths=113.7 font=12/500 "Geist ED" fill=text2
+tasks/#3/score/box Rect 545.3 200 22 20 r10 fill=surface stroke=accentLine strokeWidth=2
+tasks/#3/score Text 556.3 214.3 middle "5" widths=7.7 font=12/500 "Geist ED" fill=text
+tasks/#4/box Rect 638.1 128 139.5 56 r8 fill=surface stroke=categorical.1 strokeWidth=2
+tasks/#4 Text 707.8 151 middle "See three widths" widths=115.5 font=14/600 "Geist ED" fill=text
+tasks/#4/actors Text 707.8 172.3 middle "You, effect-diagram" widths=113.7 font=12/500 "Geist ED" fill=text2
+tasks/#4/score/box Rect 696.8 200 22 20 r10 fill=surface stroke=accentLine strokeWidth=2
+tasks/#4/score Text 707.8 214.3 middle "5" widths=7.7 font=12/500 "Geist ED" fill=text

@@ -1,0 +1,230 @@
+{
+  "at": "7501d5c2",
+  "command": "git log --first-parent --merges rewrite",
+  "merges": [
+    {
+      "lane": "1-ground",
+      "subject": "step 1, Ground",
+      "first": "2026-12-02T07:44:01-05:00",
+      "merged": "2026-12-02T08:11:58-05:00",
+      "commits": 11,
+      "hash": "8184e555"
+    },
+    {
+      "lane": "1-ground",
+      "subject": "Effect 4.2.0, one package",
+      "first": "2026-12-02T08:31:37-05:00",
+      "merged": "2026-12-02T08:35:37-05:00",
+      "commits": 2,
+      "hash": "6e64111e"
+    },
+    {
+      "lane": "1-ground",
+      "subject": "TypeScript 7 for consumers",
+      "first": "2026-12-02T08:43:44-05:00",
+      "merged": "2026-12-02T08:45:08-05:00",
+      "commits": 1,
+      "hash": "7ca19dd1"
+    },
+    {
+      "lane": "2-model",
+      "subject": "step 2, Model",
+      "first": "2026-12-02T08:36:17-05:00",
+      "merged": "2026-12-02T09:50:36-05:00",
+      "commits": 21,
+      "hash": "f6892e56"
+    },
+    {
+      "lane": "6-read",
+      "subject": "step 6, Read",
+      "first": "2026-12-02T10:19:58-05:00",
+      "merged": "2026-12-02T11:00:56-05:00",
+      "commits": 7,
+      "hash": "f77ac56f"
+    },
+    {
+      "lane": "4-layout",
+      "subject": "step 4, Layout",
+      "first": "2026-12-02T10:34:46-05:00",
+      "merged": "2026-12-02T11:05:42-05:00",
+      "commits": 9,
+      "hash": "3b8a5ce6"
+    },
+    {
+      "lane": "3-paint",
+      "subject": "step 3, Paint",
+      "first": "2026-12-02T10:07:07-05:00",
+      "merged": "2026-12-02T11:16:23-05:00",
+      "commits": 14,
+      "hash": "741c04fd"
+    },
+    {
+      "lane": "1-ground",
+      "subject": "the PURE gate's blind spots",
+      "first": "2026-12-02T11:24:46-05:00",
+      "merged": "2026-12-02T11:31:26-05:00",
+      "commits": 2,
+      "hash": "b8ecd9df"
+    },
+    {
+      "lane": "5-fit",
+      "subject": "step 5, Fit",
+      "first": "2026-12-02T11:33:44-05:00",
+      "merged": "2026-12-02T12:15:00-05:00",
+      "commits": 5,
+      "hash": "6039af7d"
+    },
+    {
+      "lane": "5-effect-only",
+      "subject": "the plain door leaves (U-effect-only)",
+      "first": "2026-12-02T14:22:02-05:00",
+      "merged": "2026-12-02T14:26:53-05:00",
+      "commits": 2,
+      "hash": "30c7c013"
+    },
+    {
+      "lane": "7-flowchart",
+      "subject": "step 7, Flowchart",
+      "first": "2026-12-02T13:03:55-05:00",
+      "merged": "2026-12-02T14:48:25-05:00",
+      "commits": 27,
+      "hash": "e826795c"
+    },
+    {
+      "lane": "5-text-service",
+      "subject": "Text.metricsBuiltin, a draw-only page with no Layer",
+      "first": "2026-12-02T14:51:32-05:00",
+      "merged": "2026-12-02T14:53:09-05:00",
+      "commits": 1,
+      "hash": "fe8ce92a"
+    },
+    {
+      "lane": "9-motion",
+      "subject": "step 9, Motion",
+      "first": "2026-12-02T15:22:07-05:00",
+      "merged": "2026-12-02T16:05:29-05:00",
+      "commits": 6,
+      "hash": "7ed295a8"
+    },
+    {
+      "lane": "8d-trees",
+      "subject": "step 8d, Trees",
+      "first": "2026-12-02T16:54:57-05:00",
+      "merged": "2026-12-02T18:28:59-05:00",
+      "commits": 8,
+      "hash": "113b600e"
+    },
+    {
+      "lane": "8c-order",
+      "subject": "step 8c, Order",
+      "first": "2026-12-02T15:39:00-05:00",
+      "merged": "2026-12-02T18:34:21-05:00",
+      "commits": 18,
+      "hash": "d4e73659"
+    },
+    {
+      "lane": "10a-drag-design",
+      "subject": "step 10's design, the drag algebra's budgets",
+      "first": "2026-12-02T16:19:39-05:00",
+      "merged": "2026-12-02T18:41:21-05:00",
+      "commits": 2,
+      "hash": "f95f4ec7"
+    },
+    {
+      "lane": "8e-charts",
+      "subject": "step 8e, Charts",
+      "first": "2026-12-02T15:28:49-05:00",
+      "merged": "2026-12-02T19:09:17-05:00",
+      "commits": 20,
+      "hash": "d9097bf7"
+    },
+    {
+      "lane": "8f-maps",
+      "subject": "step 8f, Maps, strips, info",
+      "first": "2026-12-02T18:53:42-05:00",
+      "merged": "2026-12-02T20:40:06-05:00",
+      "commits": 17,
+      "hash": "f84c1dc6"
+    },
+    {
+      "lane": "core-speed",
+      "subject": "the shared stages faster, a model's look drawn, Fit.Form.needs",
+      "first": "2026-12-02T19:31:31-05:00",
+      "merged": "2026-12-02T20:54:29-05:00",
+      "commits": 19,
+      "hash": "25be8687"
+    },
+    {
+      "lane": "8a-graphs",
+      "subject": "step 8a, Graphs",
+      "first": "2026-12-02T15:15:26-05:00",
+      "merged": "2026-12-02T21:08:21-05:00",
+      "commits": 37,
+      "hash": "7d615635"
+    },
+    {
+      "lane": "test-kits",
+      "subject": "the test kits (random edits, TestMotion, scene snapshots; U-recommended)",
+      "first": "2026-12-02T21:07:41-05:00",
+      "merged": "2026-12-02T21:50:43-05:00",
+      "commits": 9,
+      "hash": "58720de2"
+    },
+    {
+      "lane": "speed-2",
+      "subject": "the follow-up speed pass and the four-lane id hash",
+      "first": "2026-12-02T21:29:47-05:00",
+      "merged": "2026-12-02T23:10:19-05:00",
+      "commits": 15,
+      "hash": "8a208388"
+    },
+    {
+      "lane": "8b-grid",
+      "subject": "step 8b, Grid (block, c4, architecture) and flowchart's declared engines",
+      "first": "2026-12-02T21:27:44-05:00",
+      "merged": "2026-12-02T23:40:41-05:00",
+      "commits": 12,
+      "hash": "561815ea"
+    },
+    {
+      "lane": "follow-ups",
+      "subject": "looks in the laws, Look's ranges, optionalKey overrides, stress untrusted, the SVG range check",
+      "first": "2026-12-03T00:23:18-05:00",
+      "merged": "2026-12-03T03:21:55-05:00",
+      "commits": 15,
+      "hash": "74534fc6"
+    },
+    {
+      "lane": "10-drag-board",
+      "subject": "step 10, Drag and Board (the drag algebra, the headless board, TestSession)",
+      "first": "2026-12-02T18:52:33-05:00",
+      "merged": "2026-12-03T10:57:29-05:00",
+      "commits": 27,
+      "hash": "f7b3457f"
+    },
+    {
+      "lane": "11-png-agent-cli",
+      "subject": "step 11, Png, Agent, Cli (the verbs as an RpcGroup, MCP, the CLI, TestAgent)",
+      "first": "2026-12-02T21:28:29-05:00",
+      "merged": "2026-12-03T12:11:33-05:00",
+      "commits": 12,
+      "hash": "0f3f57b5"
+    },
+    {
+      "lane": "12-ui",
+      "subject": "step 12, the views (DiagramView, Responsive, BoardView, Figure), TestBoard, hydration with every form",
+      "first": "2026-12-03T11:32:59-05:00",
+      "merged": "2026-12-03T13:33:13-05:00",
+      "commits": 10,
+      "hash": "61dd384d"
+    },
+    {
+      "lane": "install",
+      "subject": "@effect/platform-bun a dependency, resvg an optional peer Png names when missing (U-aligned); the bin serves all 33 types",
+      "first": "2026-12-03T18:50:01-05:00",
+      "merged": "2026-12-03T19:12:06-05:00",
+      "commits": 1,
+      "hash": "191a41a6"
+    }
+  ]
+}

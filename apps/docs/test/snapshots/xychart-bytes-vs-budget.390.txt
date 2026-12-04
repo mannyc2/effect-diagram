@@ -1,0 +1,74 @@
+xychart 390x356
+accent #3764cd #94b7fe
+border #808790 #6e757e
+canvas #ffffff #111418
+grid #dfe3e8 #2c3136
+strong #202730 #dadee5
+text #1a2028 #eceff2
+text2 #535c66 #b5bbc2
+title Text 16 37.1 start "kB gzipped, measured and budgeted" widths=354.5 font=20/600 "Geist ED" fill=text
+series/#0.swatch Rect 16 64 12 8 r2 fill=accent
+series/#0.text Text 36 72.3 start "measured" widths=56.7 font=12/500 "Geist ED" fill=text2
+series/#1.swatch Path 112.7 68 116.7 68 120.7 68 124.7 68 fill=none stroke=strong strokeWidth=2
+series/#1.text Text 132.7 72.3 start "budget" widths=40.7 font=12/500 "Geist ED" fill=text2
+grid.0 Path 82.5 112 82.5 188 82.5 264 82.5 340 fill=none stroke=grid strokeWidth=1
+axis.0 Text 82.5 104.3 middle "0" widths=8.1 font=12/500 "Geist ED" fill=text2
+grid.1 Path 119 112 119 188 119 264 119 340 fill=none stroke=grid strokeWidth=1
+axis.1 Text 119 104.3 middle "20" widths=15.6 font=12/500 "Geist ED" fill=text2
+grid.2 Path 155.5 112 155.5 188 155.5 264 155.5 340 fill=none stroke=grid strokeWidth=1
+axis.2 Text 155.5 104.3 middle "40" widths=15.6 font=12/500 "Geist ED" fill=text2
+grid.3 Path 192 112 192 188 192 264 192 340 fill=none stroke=grid strokeWidth=1
+axis.3 Text 192 104.3 middle "60" widths=15.3 font=12/500 "Geist ED" fill=text2
+grid.4 Path 228.5 112 228.5 188 228.5 264 228.5 340 fill=none stroke=grid strokeWidth=1
+axis.4 Text 228.5 104.3 middle "80" widths=15.6 font=12/500 "Geist ED" fill=text2
+grid.5 Path 265 112 265 188 265 264 265 340 fill=none stroke=grid strokeWidth=1
+axis.5 Text 265 104.3 middle "100" widths=21 font=12/500 "Geist ED" fill=text2
+axis.base Path 82.5 112 82.5 188 82.5 264 82.5 340 fill=none stroke=border strokeWidth=1
+rows/root.#0 Rect 82.5 124 195.9 12 r3 fill=accent
+rows/Diagram.#0 Rect 82.5 152 95.3 12 r3 fill=accent
+rows/Board.#0 Rect 82.5 180 78.9 12 r3 fill=accent
+rows/Drag.#0 Rect 82.5 208 54.6 12 r3 fill=accent
+rows/ui.#0 Rect 82.5 236 50.4 12 r3 fill=accent
+rows/Layout.#0 Rect 82.5 264 48.2 12 r3 fill=accent
+rows/Look.#0 Rect 82.5 292 29.9 12 r3 fill=accent
+rows/Text.#0 Rect 82.5 320 25.9 12 r3 fill=accent
+rows/root.#1 Rect 277.3 120 2 20 fill=strong
+rows/Diagram.#1 Rect 186.4 148 2 20 fill=strong
+rows/Board.#1 Rect 160.3 176 2 20 fill=strong
+rows/Drag.#1 Rect 136.2 204 2 20 fill=strong
+rows/ui.#1 Rect 135.9 232 2 20 fill=strong
+rows/Layout.#1 Rect 129.8 260 2 20 fill=strong
+rows/Look.#1 Rect 114.5 288 2 20 fill=strong
+rows/Text.#1 Rect 110.1 316 2 20 fill=strong
+rows/root.label Text 70.5 135 end "root" widths=26.8 font=14/400 "Geist ED" fill=text
+rows/Diagram.label Text 70.5 163 end "Diagram" widths=54.5 font=14/400 "Geist ED" fill=text
+rows/Board.label Text 70.5 191 end "Board" widths=38.9 font=14/400 "Geist ED" fill=text
+rows/Drag.label Text 70.5 219 end "Drag" widths=31.1 font=14/400 "Geist ED" fill=text
+rows/ui.label Text 70.5 247 end "ui" widths=11.5 font=14/400 "Geist ED" fill=text
+rows/Layout.label Text 70.5 275 end "Layout" widths=44.9 font=14/400 "Geist ED" fill=text
+rows/Look.label Text 70.5 303 end "Look" widths=32.4 font=14/400 "Geist ED" fill=text
+rows/Text.label Text 70.5 331 end "Text" widths=29.3 font=14/400 "Geist ED" fill=text
+rows/root.#0.value.halo Rect 285.3 120 86.8 20 r2 fill=canvas
+rows/root.#0.value Text 287.3 135 start "107.3" widths=35.1 font=14/600 "Geist ED" fill=text
+rows/root.#0.value.1 Text 326.5 135 start "/ 107.3" widths=43.6 font=14/400 "Geist ED" fill=text2
+rows/Diagram.#0.value.halo Rect 194.4 148 76.2 20 r2 fill=canvas
+rows/Diagram.#0.value Text 196.4 163 start "52.2" widths=30.3 font=14/600 "Geist ED" fill=text
+rows/Diagram.#0.value.1 Text 230.7 163 start "/ 57.5" widths=37.9 font=14/400 "Geist ED" fill=text2
+rows/Board.#0.value.halo Rect 168.3 176 77 20 r2 fill=canvas
+rows/Board.#0.value Text 170.3 191 start "43.2" widths=30.1 font=14/600 "Geist ED" fill=text
+rows/Board.#0.value.1 Text 204.4 191 start "/ 43.2" widths=38.9 font=14/400 "Geist ED" fill=text2
+rows/Drag.#0.value.halo Rect 144.2 204 65.5 20 r2 fill=canvas
+rows/Drag.#0.value Text 146.2 219 start "29.9" widths=29.4 font=14/600 "Geist ED" fill=text
+rows/Drag.#0.value.1 Text 179.7 219 start "/ 30" widths=28.1 font=14/400 "Geist ED" fill=text2
+rows/ui.#0.value.halo Rect 143.9 232 74.7 20 r2 fill=canvas
+rows/ui.#0.value Text 145.9 247 start "27.6" widths=28.3 font=14/600 "Geist ED" fill=text
+rows/ui.#0.value.1 Text 178.1 247 start "/ 29.8" widths=38.5 font=14/400 "Geist ED" fill=text2
+rows/Layout.#0.value.halo Rect 137.8 260 76.5 20 r2 fill=canvas
+rows/Layout.#0.value Text 139.8 275 start "26.4" widths=29.8 font=14/600 "Geist ED" fill=text
+rows/Layout.#0.value.1 Text 173.6 275 start "/ 26.5" widths=38.8 font=14/400 "Geist ED" fill=text2
+rows/Look.#0.value.halo Rect 122.5 288 67 20 r2 fill=canvas
+rows/Look.#0.value Text 124.5 303 start "16.4" widths=26.7 font=14/600 "Geist ED" fill=text
+rows/Look.#0.value.1 Text 155.2 303 start "/ 18.1" widths=32.2 font=14/400 "Geist ED" fill=text2
+rows/Text.#0.value.halo Rect 118.1 316 69.6 20 r2 fill=canvas
+rows/Text.#0.value Text 120.1 331 start "14.2" widths=27.1 font=14/600 "Geist ED" fill=text
+rows/Text.#0.value.1 Text 151.2 331 start "/ 15.7" widths=34.5 font=14/400 "Geist ED" fill=text2

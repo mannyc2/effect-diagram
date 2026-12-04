@@ -1,0 +1,31 @@
+quadrantChart 390x335
+accent #3764cd #94b7fe
+canvas #ffffff #111418
+subtle #f5f7f9 #161a1f
+text #1a2028 #eceff2
+text2 #535c66 #b5bbc2
+title Text 16 37.1 start "Lines of code against\ndocumented examples" widths=207.3 222.3 font=20/600 leading=28 "Geist ED" fill=text
+quadrant.topRight Rect 245 84 129 103.3 r4 fill=subtle
+quadrant.topRight.name Text 309.5 107 middle "Big, often shown" widths=109.1 font=14/400 "Geist ED" fill=text2
+quadrant.topLeft Rect 111.9 84 129 103.3 r4 fill=subtle
+quadrant.topLeft.name Text 176.5 107 middle "Small, often\nshown" widths=77.8 43 font=14/400 leading=20 "Geist ED" fill=text2
+quadrant.bottomLeft Rect 111.9 191.3 129 103.3 r4 fill=subtle
+quadrant.bottomLeft.name Text 176.5 214.2 middle "Small, rarely\nshown" widths=80.2 43 font=14/400 leading=20 "Geist ED" fill=text2
+quadrant.bottomRight Rect 245 191.3 129 103.3 r4 fill=subtle
+quadrant.bottomRight.name Text 309.5 214.2 middle "Big, rarely shown" widths=111.5 font=14/400 "Geist ED" fill=text2
+xAxis.low Text 177.5 314.8 middle "Fewer lines" widths=65.5 font=12/500 "Geist ED" fill=text2
+xAxis.high Text 308.5 314.8 middle "More lines" widths=59.2 font=12/500 "Geist ED" fill=text2
+yAxis.high Text 103.9 140.9 end "More examples" widths=87.9 font=12/500 "Geist ED" fill=text2
+yAxis.low Text 103.9 238.2 end "Fewer\nexamples" widths=35.6 55.6 font=12/500 leading=16 "Geist ED" fill=text2
+points/Sequence Ellipse 374 225.1 2.8 2.8 fill=accent
+points/XY chart Ellipse 245.6 279.8 2.8 2.8 fill=accent
+points/Gantt Ellipse 243 273.5 2.8 2.8 fill=accent
+points/Flowchart Ellipse 224.6 84 2.8 2.8 fill=accent
+points/Class Ellipse 182.7 225.1 2.8 2.8 fill=accent
+points/Git graph Ellipse 187.9 229.3 2.8 2.8 fill=accent
+points/Sequence.label Text 317.2 244.1 start "Sequence" widths=56.8 font=12/500 "Geist ED" fill=text
+points/XY chart.label Text 252.4 284.1 start "XY chart" widths=47.9 font=12/500 "Geist ED" fill=text
+points/Gantt.label Text 226.8 263 start "Gantt" widths=32.3 font=12/500 "Geist ED" fill=text
+points/Flowchart.label Text 195.7 103.1 start "Flowchart" widths=57.8 font=12/500 "Geist ED" fill=text
+points/Class.label Text 166.9 264.1 start "Class" widths=31.6 font=12/500 "Geist ED" fill=text
+points/Git graph.label Text 194.7 233.5 start "Git graph" widths=52.7 font=12/500 "Geist ED" fill=text

@@ -6,7 +6,7 @@
  * Stages, in order:
  *   types   the Effect-patched tsc on every project, then `effect-tsgo diagnostics --strict` (Effect warnings fail)
  *   lint    oxlint (warnings fail) and `dprint check`
- *   tests   vitest (under Node, DECISIONS 10's lead default): the package's tests and the bench's
+ *   tests   vitest (under Node, DECISIONS 10's lead default): the package's tests, the bench's and the docs'
  *   laws    vitest: the laws every type passes
  *   gone    vitest: today's removed paths stay removed
  *   lines   bench/gates/lines.ts       bytes  bench/gates/bytes.ts       pure  bench/gates/pure.ts
@@ -54,13 +54,20 @@ const run = (cmd: ReadonlyArray<string>, env: Record<string, string> = {}): Ran 
   }
 }
 
-/** Every TypeScript project: each package, its tests, the bench, the root. A project with no inputs yet is skipped. */
+/**
+ * Every TypeScript project: each package, its tests, the bench, the root, and each app (apps/docs). A project with
+ * no inputs yet is skipped.
+ */
 const projects = (): ReadonlyArray<string> => {
   const found = ["tsconfig.json", "bench/tsconfig.json"]
   for (const pkg of fs.readdirSync(path.join(ROOT, "packages")).sort()) {
     for (const rel of ["tsconfig.json", "test/tsconfig.json", "bin/tsconfig.json"]) {
       if (fs.existsSync(path.join(ROOT, "packages", pkg, rel))) found.push(`packages/${pkg}/${rel}`)
     }
+  }
+  const apps = path.join(ROOT, "apps")
+  for (const app of fs.existsSync(apps) ? fs.readdirSync(apps).sort() : []) {
+    if (fs.existsSync(path.join(apps, app, "tsconfig.json"))) found.push(`apps/${app}/tsconfig.json`)
   }
   return found
 }
@@ -111,9 +118,9 @@ const STEPS: Record<Stage, () => ReadonlyArray<{ readonly name: string; readonly
     { name: "dprint check", ran: run([bun, "--bun", bin("dprint"), "check"]) }
   ],
   tests: () => [{
-    name: "vitest effect-diagram, bench",
+    name: "vitest effect-diagram, bench, docs",
     ran: vitest(
-      ["effect-diagram", "bench"],
+      ["effect-diagram", "bench", "docs"],
       !hasTests("packages/effect-diagram/test", (f) => !f.startsWith("laws/"))
     )
   }],

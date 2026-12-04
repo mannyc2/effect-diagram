@@ -1,0 +1,67 @@
+packet 390x618
+accentLine #587dce #5b7ec8
+accentTint #eff4fd #1a2438
+canvas #ffffff #111418
+subtle #f5f7f9 #161a1f
+text #1a2028 #eceff2
+text2 #535c66 #b5bbc2
+title Text 16 37.1 start "A PNG's signature and IHDR chunk" widths=332.7 font=20/600 "Geist ED" fill=text
+fields/Signature_89_50_4e_47_0d_0a_1a_0a#label Text 16 71 start "Signature 89 50 4e 47 0d 0a 1a 0a" widths=223.1 font=14/400 "Geist ED" fill=text
+fields/Signature_89_50_4e_47_0d_0a_1a_0a#bits Text 247.1 69.6 start "0-63" widths=27.9 font=12/500 "Geist ED" fill=text2
+fields/Signature_89_50_4e_47_0d_0a_1a_0a#row-1 Rect 16 80 358 12 r4 fill=subtle
+fields/Signature_89_50_4e_47_0d_0a_1a_0a#bar-1 Rect 16 80 358 12 r4 fill=accentTint stroke=accentLine strokeWidth=1
+fields/Signature_89_50_4e_47_0d_0a_1a_0a#row-2 Rect 16 94 358 12 r4 fill=subtle
+fields/Signature_89_50_4e_47_0d_0a_1a_0a#bar-2 Rect 16 94 358 12 r4 fill=accentTint stroke=accentLine strokeWidth=1
+fields/Signature_89_50_4e_47_0d_0a_1a_0a Rect 16 54 358 54 r4 fill=none
+fields/Length_13#label Text 16 133 start "Length 13" widths=63.5 font=14/400 "Geist ED" fill=text
+fields/Length_13#bits Text 87.5 131.6 start "64-95" widths=34.8 font=12/500 "Geist ED" fill=text2
+fields/Length_13#row-1 Rect 16 142 358 12 r4 fill=subtle
+fields/Length_13#bar-1 Rect 16 142 358 12 r4 fill=accentTint stroke=accentLine strokeWidth=1
+fields/Length_13 Rect 16 116 358 40 r4 fill=none
+fields/Type_IHDR#label Text 16 181 start "Type IHDR" widths=67.8 font=14/400 "Geist ED" fill=text
+fields/Type_IHDR#bits Text 91.8 179.5 start "96-127" widths=38.4 font=12/500 "Geist ED" fill=text2
+fields/Type_IHDR#row-1 Rect 16 190 358 12 r4 fill=subtle
+fields/Type_IHDR#bar-1 Rect 16 190 358 12 r4 fill=accentTint stroke=accentLine strokeWidth=1
+fields/Type_IHDR Rect 16 164 358 40 r4 fill=none
+fields/Width_810#label Text 16 229 start "Width 810" widths=65.2 font=14/400 "Geist ED" fill=text
+fields/Width_810#bits Text 89.2 227.6 start "128-159" widths=44.8 font=12/500 "Geist ED" fill=text2
+fields/Width_810#row-1 Rect 16 238 358 12 r4 fill=subtle
+fields/Width_810#bar-1 Rect 16 238 358 12 r4 fill=accentTint stroke=accentLine strokeWidth=1
+fields/Width_810 Rect 16 212 358 40 r4 fill=none
+fields/Height_144#label Text 16 277 start "Height 144" widths=69.3 font=14/400 "Geist ED" fill=text
+fields/Height_144#bits Text 93.3 275.6 start "160-191" widths=42.2 font=12/500 "Geist ED" fill=text2
+fields/Height_144#row-1 Rect 16 286 358 12 r4 fill=subtle
+fields/Height_144#bar-1 Rect 16 286 358 12 r4 fill=accentTint stroke=accentLine strokeWidth=1
+fields/Height_144 Rect 16 260 358 40 r4 fill=none
+fields/Depth_8#label Text 16 325 start "Depth 8" widths=51.5 font=14/400 "Geist ED" fill=text
+fields/Depth_8#bits Text 75.5 323.5 start "192-199" widths=44.2 font=12/500 "Geist ED" fill=text2
+fields/Depth_8#row-1 Rect 16 334 358 12 r4 fill=subtle
+fields/Depth_8#bar-1 Rect 16 334 89.5 12 r4 fill=accentTint stroke=accentLine strokeWidth=1
+fields/Depth_8 Rect 16 308 358 40 r4 fill=none
+fields/Colour_6#label Text 16 373 start "Colour 6" widths=54.8 font=14/400 "Geist ED" fill=text
+fields/Colour_6#bits Text 78.8 371.5 start "200-207" widths=50.8 font=12/500 "Geist ED" fill=text2
+fields/Colour_6#row-1 Rect 16 382 358 12 r4 fill=subtle
+fields/Colour_6#bar-1 Rect 105.5 382 89.5 12 r4 fill=accentTint stroke=accentLine strokeWidth=1
+fields/Colour_6 Rect 16 356 358 40 r4 fill=none
+fields/Compression_0#label Text 16 421 start "Compression 0" widths=98.5 font=14/400 "Geist ED" fill=text
+fields/Compression_0#bits Text 122.5 419.6 start "208-215" widths=48.3 font=12/500 "Geist ED" fill=text2
+fields/Compression_0#row-1 Rect 16 430 358 12 r4 fill=subtle
+fields/Compression_0#bar-1 Rect 195 430 89.5 12 r4 fill=accentTint stroke=accentLine strokeWidth=1
+fields/Compression_0 Rect 16 404 358 40 r4 fill=none
+fields/Filter_0#label Text 16 469 start "Filter 0" widths=46.8 font=14/400 "Geist ED" fill=text
+fields/Filter_0#bits Text 70.8 467.6 start "216-223" widths=47.4 font=12/500 "Geist ED" fill=text2
+fields/Filter_0#row-1 Rect 16 478 358 12 r4 fill=subtle
+fields/Filter_0#bar-1 Rect 284.5 478 89.5 12 r4 fill=accentTint stroke=accentLine strokeWidth=1
+fields/Filter_0 Rect 16 452 358 40 r4 fill=none
+fields/Interlace_0#label Text 16 517 start "Interlace 0" widths=70.3 font=14/400 "Geist ED" fill=text
+fields/Interlace_0#bits Text 94.3 515.6 start "224-231" widths=47.7 font=12/500 "Geist ED" fill=text2
+fields/Interlace_0#row-1 Rect 16 526 358 12 r4 fill=subtle
+fields/Interlace_0#bar-1 Rect 16 526 89.5 12 r4 fill=accentTint stroke=accentLine strokeWidth=1
+fields/Interlace_0 Rect 16 500 358 40 r4 fill=none
+fields/CRC_e7709f49#label Text 16 565 start "CRC e7709f49" widths=95.1 font=14/400 "Geist ED" fill=text
+fields/CRC_e7709f49#bits Text 119.1 563.6 start "232-263" widths=50 font=12/500 "Geist ED" fill=text2
+fields/CRC_e7709f49#row-1 Rect 16 574 358 12 r4 fill=subtle
+fields/CRC_e7709f49#bar-1 Rect 105.5 574 268.5 12 r4 fill=accentTint stroke=accentLine strokeWidth=1
+fields/CRC_e7709f49#row-2 Rect 16 588 358 12 r4 fill=subtle
+fields/CRC_e7709f49#bar-2 Rect 16 588 89.5 12 r4 fill=accentTint stroke=accentLine strokeWidth=1
+fields/CRC_e7709f49 Rect 16 548 358 54 r4 fill=none

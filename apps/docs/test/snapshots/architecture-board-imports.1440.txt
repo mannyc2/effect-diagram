@@ -1,0 +1,98 @@
+architecture 320.6x498
+border #808790 #6e757e
+canvas #ffffff #111418
+edge #565e69 #989fa8
+subtle #f5f7f9 #161a1f
+surface #ffffff #191d23
+text #1a2028 #eceff2
+text2 #535c66 #b5bbc2
+groups/ui Rect 205.6 178 99 128 r12 fill=subtle
+groups/public Rect 16 16 165.6 290 r12 fill=subtle
+groups/internal Rect 16 354 155 128 r12 fill=subtle
+edges/ui_BoardView->Diagram Path 231.1 244 206.2 244 181.2 244 156.3 244 156.3 190 156.3 136 156.3 82 131.4 82 112.2 82 87.3 82 fill=none stroke=edge strokeWidth=1.5
+edges/ui_BoardView->Diagram#head0 Path 88.7 85.6 86.3 84.4 83.9 83.2 81.5 82 83.9 80.8 86.3 79.6 88.7 78.4 88.7 80.8 88.7 83.2 88.7 85.6 z fill=edge
+edges/ui_BoardView->internal_board Path 231.1 244 206.2 244 181.2 244 156.3 244 156.3 302.7 156.3 361.3 156.3 420 131.4 420 112.2 420 87.3 420 fill=none stroke=edge strokeWidth=1.5
+edges/ui_BoardView->internal_board#head0 Path 88.7 423.6 86.3 422.4 83.9 421.2 81.5 420 83.9 418.8 86.3 417.6 88.7 416.4 88.7 418.8 88.7 421.2 88.7 423.6 z fill=edge
+edges/ui_BoardView->internal_scene Path 231.1 244 218.8 244 206.4 244 194.1 244 194.1 302.7 194.1 361.3 194.1 420 181.7 420 175.1 420 162.8 420 fill=none stroke=edge strokeWidth=1.5
+edges/ui_BoardView->internal_scene#head0 Path 164.2 423.6 161.8 422.4 159.4 421.2 157 420 159.4 418.8 161.8 417.6 164.2 416.4 164.2 418.8 164.2 421.2 164.2 423.6 z fill=edge
+edges/ui_BoardView->Motion Path 231.1 244 218.8 244 206.4 244 194.1 244 194.1 190 194.1 136 194.1 82 181.7 82 175.1 82 162.8 82 fill=none stroke=edge strokeWidth=1.5
+edges/ui_BoardView->Motion#head0 Path 164.2 85.6 161.8 84.4 159.4 83.2 157 82 159.4 80.8 161.8 79.6 164.2 78.4 164.2 80.8 164.2 83.2 164.2 85.6 z fill=edge
+edges/ui_BoardView->Scene Path 231.1 244 181.2 244 137.1 244 87.3 244 fill=none stroke=edge strokeWidth=1.5
+edges/ui_BoardView->Scene#head0 Path 88.7 247.6 86.3 246.4 83.9 245.2 81.5 244 83.9 242.8 86.3 241.6 88.7 240.4 88.7 242.8 88.7 245.2 88.7 247.6 z fill=edge
+edges/ui_BoardView->Text Path 231.1 244 206.4 244 187.5 244 162.8 244 fill=none stroke=edge strokeWidth=1.5
+edges/ui_BoardView->Text#head0 Path 164.2 247.6 161.8 246.4 159.4 245.2 157 244 159.4 242.8 161.8 241.6 164.2 240.4 164.2 242.8 164.2 245.2 164.2 247.6 z fill=edge
+services/ui_BoardView Path 231.1 220 247.1 220 263.1 220 279.1 220 279.1 236 279.1 252 279.1 268 263.1 268 247.1 268 231.1 268 231.1 252 231.1 236 231.1 220 z fill=surface stroke=border strokeWidth=1
+services/ui_BoardView#1 Path 242.2 232.6 250.8 232.6 259.4 232.6 268 232.6 268 235.9 268 239.2 268 242.6 259.4 242.6 250.8 242.6 242.2 242.6 242.2 239.2 242.2 235.9 242.2 232.6 fill=none stroke=border strokeWidth=1
+services/ui_BoardView#2 Path 242.2 245.4 250.8 245.4 259.4 245.4 268 245.4 268 248.8 268 252.1 268 255.4 259.4 255.4 250.8 255.4 242.2 255.4 242.2 252.1 242.2 248.8 242.2 245.4 fill=none stroke=border strokeWidth=1
+services/ui_BoardView#3 Path 253.7 237.6 256.5 237.6 259.4 237.6 262.3 237.6 fill=none stroke=border strokeWidth=1
+services/ui_BoardView#4 Path 253.7 250.4 256.5 250.4 259.4 250.4 262.3 250.4 fill=none stroke=border strokeWidth=1
+services/ui_BoardView#5 Path 246.5 237.6 247.5 237.6 248.4 237.6 249.4 237.6 fill=none stroke=border strokeWidth=1
+services/ui_BoardView#6 Path 246.5 250.4 247.5 250.4 248.4 250.4 249.4 250.4 fill=none stroke=border strokeWidth=1
+services/Diagram Path 33.5 58 49.5 58 65.5 58 81.5 58 81.5 74 81.5 90 81.5 106 65.5 106 49.5 106 33.5 106 33.5 90 33.5 74 33.5 58 z fill=surface stroke=border strokeWidth=1
+services/Diagram#1 Path 44.6 70.6 53.2 70.6 61.8 70.6 70.4 70.6 70.4 73.9 70.4 77.2 70.4 80.6 61.8 80.6 53.2 80.6 44.6 80.6 44.6 77.2 44.6 73.9 44.6 70.6 fill=none stroke=border strokeWidth=1
+services/Diagram#2 Path 44.6 83.4 53.2 83.4 61.8 83.4 70.4 83.4 70.4 86.8 70.4 90.1 70.4 93.4 61.8 93.4 53.2 93.4 44.6 93.4 44.6 90.1 44.6 86.8 44.6 83.4 fill=none stroke=border strokeWidth=1
+services/Diagram#3 Path 56.1 75.6 58.9 75.6 61.8 75.6 64.7 75.6 fill=none stroke=border strokeWidth=1
+services/Diagram#4 Path 56.1 88.4 58.9 88.4 61.8 88.4 64.7 88.4 fill=none stroke=border strokeWidth=1
+services/Diagram#5 Path 48.9 75.6 49.9 75.6 50.8 75.6 51.8 75.6 fill=none stroke=border strokeWidth=1
+services/Diagram#6 Path 48.9 88.4 49.9 88.4 50.8 88.4 51.8 88.4 fill=none stroke=border strokeWidth=1
+services/internal_board Path 33.5 396 49.5 396 65.5 396 81.5 396 81.5 412 81.5 428 81.5 444 65.5 444 49.5 444 33.5 444 33.5 428 33.5 412 33.5 396 z fill=surface stroke=border strokeWidth=1
+services/internal_board#1 Path 44.6 408.6 53.2 408.6 61.8 408.6 70.4 408.6 70.4 411.9 70.4 415.2 70.4 418.6 61.8 418.6 53.2 418.6 44.6 418.6 44.6 415.2 44.6 411.9 44.6 408.6 fill=none stroke=border strokeWidth=1
+services/internal_board#2 Path 44.6 421.4 53.2 421.4 61.8 421.4 70.4 421.4 70.4 424.8 70.4 428.1 70.4 431.4 61.8 431.4 53.2 431.4 44.6 431.4 44.6 428.1 44.6 424.8 44.6 421.4 fill=none stroke=border strokeWidth=1
+services/internal_board#3 Path 56.1 413.6 58.9 413.6 61.8 413.6 64.7 413.6 fill=none stroke=border strokeWidth=1
+services/internal_board#4 Path 56.1 426.4 58.9 426.4 61.8 426.4 64.7 426.4 fill=none stroke=border strokeWidth=1
+services/internal_board#5 Path 48.9 413.6 49.9 413.6 50.8 413.6 51.8 413.6 fill=none stroke=border strokeWidth=1
+services/internal_board#6 Path 48.9 426.4 49.9 426.4 50.8 426.4 51.8 426.4 fill=none stroke=border strokeWidth=1
+services/internal_scene Path 109 396 125 396 141 396 157 396 157 412 157 428 157 444 141 444 125 444 109 444 109 428 109 412 109 396 z fill=surface stroke=border strokeWidth=1
+services/internal_scene#1 Path 120.1 408.6 128.7 408.6 137.3 408.6 145.9 408.6 145.9 411.9 145.9 415.2 145.9 418.6 137.3 418.6 128.7 418.6 120.1 418.6 120.1 415.2 120.1 411.9 120.1 408.6 fill=none stroke=border strokeWidth=1
+services/internal_scene#2 Path 120.1 421.4 128.7 421.4 137.3 421.4 145.9 421.4 145.9 424.8 145.9 428.1 145.9 431.4 137.3 431.4 128.7 431.4 120.1 431.4 120.1 428.1 120.1 424.8 120.1 421.4 fill=none stroke=border strokeWidth=1
+services/internal_scene#3 Path 131.6 413.6 134.4 413.6 137.3 413.6 140.2 413.6 fill=none stroke=border strokeWidth=1
+services/internal_scene#4 Path 131.6 426.4 134.4 426.4 137.3 426.4 140.2 426.4 fill=none stroke=border strokeWidth=1
+services/internal_scene#5 Path 124.4 413.6 125.4 413.6 126.3 413.6 127.3 413.6 fill=none stroke=border strokeWidth=1
+services/internal_scene#6 Path 124.4 426.4 125.4 426.4 126.3 426.4 127.3 426.4 fill=none stroke=border strokeWidth=1
+services/Motion Path 109 58 125 58 141 58 157 58 157 74 157 90 157 106 141 106 125 106 109 106 109 90 109 74 109 58 z fill=surface stroke=border strokeWidth=1
+services/Motion#1 Path 120.1 70.6 128.7 70.6 137.3 70.6 145.9 70.6 145.9 73.9 145.9 77.2 145.9 80.6 137.3 80.6 128.7 80.6 120.1 80.6 120.1 77.2 120.1 73.9 120.1 70.6 fill=none stroke=border strokeWidth=1
+services/Motion#2 Path 120.1 83.4 128.7 83.4 137.3 83.4 145.9 83.4 145.9 86.8 145.9 90.1 145.9 93.4 137.3 93.4 128.7 93.4 120.1 93.4 120.1 90.1 120.1 86.8 120.1 83.4 fill=none stroke=border strokeWidth=1
+services/Motion#3 Path 131.6 75.6 134.4 75.6 137.3 75.6 140.2 75.6 fill=none stroke=border strokeWidth=1
+services/Motion#4 Path 131.6 88.4 134.4 88.4 137.3 88.4 140.2 88.4 fill=none stroke=border strokeWidth=1
+services/Motion#5 Path 124.4 75.6 125.4 75.6 126.3 75.6 127.3 75.6 fill=none stroke=border strokeWidth=1
+services/Motion#6 Path 124.4 88.4 125.4 88.4 126.3 88.4 127.3 88.4 fill=none stroke=border strokeWidth=1
+services/Scene Path 33.5 220 49.5 220 65.5 220 81.5 220 81.5 236 81.5 252 81.5 268 65.5 268 49.5 268 33.5 268 33.5 252 33.5 236 33.5 220 z fill=surface stroke=border strokeWidth=1
+services/Scene#1 Path 44.6 232.6 53.2 232.6 61.8 232.6 70.4 232.6 70.4 235.9 70.4 239.2 70.4 242.6 61.8 242.6 53.2 242.6 44.6 242.6 44.6 239.2 44.6 235.9 44.6 232.6 fill=none stroke=border strokeWidth=1
+services/Scene#2 Path 44.6 245.4 53.2 245.4 61.8 245.4 70.4 245.4 70.4 248.8 70.4 252.1 70.4 255.4 61.8 255.4 53.2 255.4 44.6 255.4 44.6 252.1 44.6 248.8 44.6 245.4 fill=none stroke=border strokeWidth=1
+services/Scene#3 Path 56.1 237.6 58.9 237.6 61.8 237.6 64.7 237.6 fill=none stroke=border strokeWidth=1
+services/Scene#4 Path 56.1 250.4 58.9 250.4 61.8 250.4 64.7 250.4 fill=none stroke=border strokeWidth=1
+services/Scene#5 Path 48.9 237.6 49.9 237.6 50.8 237.6 51.8 237.6 fill=none stroke=border strokeWidth=1
+services/Scene#6 Path 48.9 250.4 49.9 250.4 50.8 250.4 51.8 250.4 fill=none stroke=border strokeWidth=1
+services/Text Path 109 220 125 220 141 220 157 220 157 236 157 252 157 268 141 268 125 268 109 268 109 252 109 236 109 220 z fill=surface stroke=border strokeWidth=1
+services/Text#1 Path 120.1 232.6 128.7 232.6 137.3 232.6 145.9 232.6 145.9 235.9 145.9 239.2 145.9 242.6 137.3 242.6 128.7 242.6 120.1 242.6 120.1 239.2 120.1 235.9 120.1 232.6 fill=none stroke=border strokeWidth=1
+services/Text#2 Path 120.1 245.4 128.7 245.4 137.3 245.4 145.9 245.4 145.9 248.8 145.9 252.1 145.9 255.4 137.3 255.4 128.7 255.4 120.1 255.4 120.1 252.1 120.1 248.8 120.1 245.4 fill=none stroke=border strokeWidth=1
+services/Text#3 Path 131.6 237.6 134.4 237.6 137.3 237.6 140.2 237.6 fill=none stroke=border strokeWidth=1
+services/Text#4 Path 131.6 250.4 134.4 250.4 137.3 250.4 140.2 250.4 fill=none stroke=border strokeWidth=1
+services/Text#5 Path 124.4 237.6 125.4 237.6 126.3 237.6 127.3 237.6 fill=none stroke=border strokeWidth=1
+services/Text#6 Path 124.4 250.4 125.4 250.4 126.3 250.4 127.3 250.4 fill=none stroke=border strokeWidth=1
+groups/ui#icon0 Path 213.6 182 220.3 182 226.9 182 233.6 182 233.6 188.7 233.6 195.3 233.6 202 226.9 202 220.3 202 213.6 202 213.6 195.3 213.6 188.7 213.6 182 fill=none stroke=text2 strokeWidth=1
+groups/ui#icon1 Path 218.3 187.2 221.8 187.2 225.4 187.2 229 187.2 229 188.6 229 190 229 191.4 225.4 191.4 221.8 191.4 218.3 191.4 218.3 190 218.3 188.6 218.3 187.2 fill=none stroke=text2 strokeWidth=1
+groups/ui#icon2 Path 218.3 192.6 221.8 192.6 225.4 192.6 229 192.6 229 194 229 195.4 229 196.8 225.4 196.8 221.8 196.8 218.3 196.8 218.3 195.4 218.3 194 218.3 192.6 fill=none stroke=text2 strokeWidth=1
+groups/ui#icon3 Path 223 189.3 224.2 189.3 225.4 189.3 226.6 189.3 fill=none stroke=text2 strokeWidth=1
+groups/ui#icon4 Path 223 194.7 224.2 194.7 225.4 194.7 226.6 194.7 fill=none stroke=text2 strokeWidth=1
+groups/ui#icon5 Path 220 189.3 220.4 189.3 220.8 189.3 221.2 189.3 fill=none stroke=text2 strokeWidth=1
+groups/ui#icon6 Path 220 194.7 220.4 194.7 220.8 194.7 221.2 194.7 fill=none stroke=text2 strokeWidth=1
+groups/ui#back Rect 235.6 182 15.8 20 fill=subtle
+groups/ui#label Text 237.6 197 start "ui" widths=11.8 font=14/500 "Geist ED" fill=text2
+groups/public#icon0 Path 24 20 30.7 20 37.3 20 44 20 44 26.7 44 33.3 44 40 37.3 40 30.7 40 24 40 24 33.3 24 26.7 24 20 fill=none stroke=text2 strokeWidth=1
+groups/public#icon1 Path 31 33.6 29.7 33.6 28.6 32.5 28.6 31.2 28.6 30.1 29.4 29.2 30.5 28.9 31 27.4 32.3 26.4 34 26.4 35.5 26.4 36.9 27.4 37.3 28.6 38.8 28.8 39.8 29.9 39.8 31.2 39.8 32.5 38.8 33.6 37.5 33.6 35.3 33.6 33.2 33.6 31 33.6 fill=none stroke=text2 strokeWidth=1
+groups/public#back Rect 46 20 105.6 20 fill=subtle
+groups/public#label Text 48 35 start "Public modules" widths=101.6 font=14/500 "Geist ED" fill=text2
+groups/internal#icon0 Path 24 358 30.7 358 37.3 358 44 358 44 364.7 44 371.3 44 378 37.3 378 30.7 378 24 378 24 371.3 24 364.7 24 358 fill=none stroke=text2 strokeWidth=1
+groups/internal#icon1 Path 29.8 362.6 32.6 362.6 35.4 362.6 38.2 362.6 38.2 366.2 38.2 369.8 38.2 373.4 35.4 373.4 32.6 373.4 29.8 373.4 29.8 369.8 29.8 366.2 29.8 362.6 fill=none stroke=text2 strokeWidth=1
+groups/internal#icon2 Path 34 364.7 35.3 364.7 36.4 365.8 36.4 367.1 36.4 368.4 35.3 369.5 34 369.5 32.7 369.5 31.6 368.4 31.6 367.1 31.6 365.8 32.7 364.7 34 364.7 fill=none stroke=text2 strokeWidth=1
+groups/internal#icon3 Path 31.6 371.6 32.2 371.6 32.8 371.6 33.4 371.6 fill=none stroke=text2 strokeWidth=1
+groups/internal#back Rect 46 358 55.3 20 fill=subtle
+groups/internal#label Text 48 373 start "internal" widths=51.3 font=14/500 "Geist ED" fill=text2
+services/ui_BoardView#label Text 255.1 287 middle "BoardView" widths=71 font=14/400 "Geist ED" fill=text
+services/Diagram#label Text 57.5 125 middle "Diagram" widths=54.5 font=14/400 "Geist ED" fill=text
+services/internal_board#label Text 57.5 463 middle "board" widths=37.7 font=14/400 "Geist ED" fill=text
+services/internal_scene#label Text 133 463 middle "scene" widths=38.8 font=14/400 "Geist ED" fill=text
+services/Motion#label Text 133 125 middle "Motion" widths=45.4 font=14/400 "Geist ED" fill=text
+services/Scene#label Text 57.5 287 middle "Scene" widths=40.4 font=14/400 "Geist ED" fill=text
+services/Text#label Text 133 287 middle "Text" widths=29.3 font=14/400 "Geist ED" fill=text

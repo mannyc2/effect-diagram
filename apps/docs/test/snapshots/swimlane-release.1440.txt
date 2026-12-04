@@ -1,0 +1,36 @@
+swimlane 1322.6x216
+border #808790 #6e757e
+canvas #ffffff #111418
+edge #565e69 #989fa8
+subtle #f5f7f9 #161a1f
+surface #ffffff #191d23
+text #1a2028 #eceff2
+text2 #535c66 #b5bbc2
+groups/maintainer Rect 16 16 1290.6 88 r12 fill=subtle
+groups/workflow Rect 16 112 1290.6 88 r12 fill=subtle
+edges/version->tag Path 258.6 60 282.6 60 276.9 60 300.9 60 fill=none stroke=edge strokeWidth=1.5
+edges/version->tag#head0 Path 299.4 56.4 301.8 57.6 304.2 58.8 306.6 60 304.2 61.2 301.8 62.4 299.4 63.6 299.4 61.2 299.4 58.8 299.4 56.4 z fill=edge
+edges/tag->ready Path 448.6 60 472.6 60 466.9 156 490.9 156 fill=none stroke=edge strokeWidth=1.5
+edges/tag->ready#head0 Path 489.4 152.4 491.8 153.6 494.2 154.8 496.6 156 494.2 157.2 491.8 158.4 489.4 159.6 489.4 157.2 489.4 154.8 489.4 152.4 z fill=edge
+edges/ready->pack Path 712.6 156 736.6 156 730.9 156 754.9 156 fill=none stroke=edge strokeWidth=1.5
+edges/ready->pack#head0 Path 753.4 152.4 755.8 153.6 758.2 154.8 760.6 156 758.2 157.2 755.8 158.4 753.4 159.6 753.4 157.2 753.4 154.8 753.4 152.4 z fill=edge
+edges/pack->approve Path 904.6 156 928.6 156 922.9 60 946.9 60 fill=none stroke=edge strokeWidth=1.5
+edges/pack->approve#head0 Path 945.4 56.4 947.8 57.6 950.2 58.8 952.6 60 950.2 61.2 947.8 62.4 945.4 63.6 945.4 61.2 945.4 58.8 945.4 56.4 z fill=edge
+edges/approve->publish Path 1092.6 60 1116.6 60 1110.9 156 1134.9 156 fill=none stroke=edge strokeWidth=1.5
+edges/approve->publish#head0 Path 1133.4 152.4 1135.8 153.6 1138.2 154.8 1140.6 156 1138.2 157.2 1135.8 158.4 1133.4 159.6 1133.4 157.2 1133.4 154.8 1133.4 152.4 z fill=edge
+nodes/version Rect 131.6 40 127 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/tag Rect 306.6 30 142 60 r3 fill=surface stroke=border strokeWidth=1
+nodes/approve Rect 952.6 30 140 60 r3 fill=surface stroke=border strokeWidth=1
+nodes/ready Rect 496.6 136 216 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/pack Rect 760.6 126 144 60 r3 fill=surface stroke=border strokeWidth=1
+nodes/publish Rect 1140.6 126 152 60 r3 fill=surface stroke=border strokeWidth=1
+groups/maintainer#back Rect 22 20 75.4 20 fill=subtle
+groups/maintainer#label Text 24 35 start "Maintainer" widths=71.4 font=14/500 "Geist ED" fill=text2
+groups/workflow#back Rect 22 116 79.6 20 fill=subtle
+groups/workflow#label Text 24 131 start "publish.yml" widths=75.6 font=14/500 "Geist ED" fill=text2
+nodes/version#label Text 195.1 65 middle "Set the version" widths=98.3 font=14/400 "Geist ED" fill=text
+nodes/tag#label Text 377.6 55 middle "Tag v<version>\non main, dispatch" widths=97.5 113.8 font=14/400 leading=20 "Geist ED" fill=text
+nodes/approve#label Text 1022.6 55 middle "Approve the npm\nenvironment" widths=111.9 82.1 font=14/400 leading=20 "Geist ED" fill=text
+nodes/ready#label Text 604.6 161 middle "Check the tag, bun run ready" widths=187.8 font=14/400 "Geist ED" fill=text
+nodes/pack#label Text 832.6 151 middle "bun pm pack,\ncheck the archive" widths=86.9 115.6 font=14/400 leading=20 "Geist ED" fill=text
+nodes/publish#label Text 1216.6 151 middle "npm publish,\nprovenance signed" widths=82.3 123.3 font=14/400 leading=20 "Geist ED" fill=text

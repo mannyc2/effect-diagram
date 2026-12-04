@@ -213,6 +213,22 @@ layer(Layer.merge(host, environment))("Cli", (it) => {
       expect(JSON.parse(held.printed).wrote).toBeUndefined()
     }))
 
+  it.effect("draw --look fails a look that doesn't decode: one line naming its file and the Schema's message", () =>
+    Effect.gen(function*() {
+      const flow = at("look.txt", "flowchart\na \"Start\"\nb \"End\"\na -> b\n")
+      // A field no look has was dropped without a word, and the look's own colours drawn.
+      const look = at("look.json", JSON.stringify({ palette: 3 }))
+      const failed = yield* run("draw", flow, "--as", "svg", "--look", look)
+      expect([failed.exit._tag, failed.printed, failed.said]).toEqual(["Failure", "", [
+        `effect-diagram: ${look}: Expected no excess property; at ["palette"]`
+      ]])
+      const inline = yield* run("draw", flow, "--as", "svg", "--look", JSON.stringify({ light: { accent: 3 } }))
+      expect(inline.said).toEqual([`effect-diagram: --look: Expected string; at ["light"]["accent"]`])
+      const fine = at("fine.json", JSON.stringify({ light: { text: "#123456" } }))
+      const drawn = yield* run("draw", flow, "--as", "svg", "--look", fine)
+      expect([drawn.exit._tag, JSON.parse(drawn.printed).svg]).toEqual(["Success", expect.stringContaining("#123456")])
+    }))
+
   it.effect("moves lists a part's moves; its part is a flag the command requires, as the Schema does", () =>
     Effect.gen(function*() {
       const flow = at(

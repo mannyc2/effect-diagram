@@ -46,6 +46,7 @@ import * as Diagram from "./Diagram.ts"
 import * as Keys from "./internal/keys.ts"
 import * as Lines from "./internal/lines.ts"
 import * as PlainPatch from "./internal/patch.ts"
+import * as Look from "./Look.ts"
 import * as Mermaid from "./Mermaid.ts"
 import * as Problem from "./Problem.ts"
 
@@ -81,12 +82,13 @@ const flagOf = (name: string, field: { readonly ast: SchemaAST.AST }): Flag.Flag
   return SchemaAST.isOptional(field.ast) ? Flag.optional(described) : Flag.map(described, Option.some)
 }
 
+/** Whether a JSON flag's value is inline, JSON or a list of numbers, rather than a file. */
+const inline = (text: string) => /^\s*[[{]|^[-\d.,\s]+$/.test(text)
 /** A JSON flag's value: inline JSON, a list of numbers, or a JSON file. */
 const jsonOf = (text: string) =>
   Effect.gen(function*() {
-    if (/^\s*[[{]/.test(text)) return yield* parse(text)
-    if (/^[-\d.,\s]+$/.test(text)) return yield* parse(`[${text}]`)
-    return yield* parse(yield* (yield* FileSystem.FileSystem).readFileString(text))
+    if (!inline(text)) return yield* parse(yield* (yield* FileSystem.FileSystem).readFileString(text))
+    return yield* parse(/^\s*[[{]/.test(text) ? text : `[${text}]`)
   })
 
 // oxlint-disable-next-line typescript/no-explicit-any -- as `Diagram.Types`
@@ -269,8 +271,11 @@ const verb = <P, A>(
           reads.push(read)
           raw[key] = read.input
         } else if (some(value) !== undefined && Option.isOption(value) && Option.isSome(value)) {
-          at = `--${key}`
-          raw[key] = isJson(own(field.ast)) ? yield* jsonOf(String(value.value)) : value.value
+          const [text, json] = [String(value.value), isJson(own(field.ast))]
+          at = json && !inline(text) ? text : `--${key}`
+          raw[key] = json ? yield* jsonOf(text) : value.value
+          // A look is read as a diagram is: one that doesn't decode, a field it doesn't know included, fails.
+          if (key === "look") yield* Schema.decodeUnknownEffect(Look.override, { onExcessProperty: "error" })(raw[key])
         }
       }
       at = undefined

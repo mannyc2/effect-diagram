@@ -2231,3 +2231,17 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   then hydration removes the served text node, and since the value was never set, the field's value follows its now
   empty content (Chrome 158, effect 4.2.0: HtmlHydrate's `complete` after `made`).
 - `$S` is this lane's scratch folder, /private/tmp/claude-501/s/371415631647/scratchpad/lane13.
+- The lead's calls at the merge (68a3bd97), on the lane's five. The gallery's search stays an Effect UI island: a
+  plain-DOM filter would be a second presenter; the docs-weight lane makes it hydrate on first use, so a first load
+  doesn't carry it. A sheet's copy stays the pre that selects whole on one click plus a Download link: a button
+  would put the 100 KB island on every sheet. A type's own codes: taken, built in lane/exports (`Diagram.codes`,
+  `Problem.TypeCodeInfo`, and a law that a type raises only the 31 and its own). `data-part` on every element:
+  declined for now, since `Scene.ofPart` maps a part to its marks, the docs resolve anchors from the scene at build
+  time, and the attribute would add bytes to every SVG the library writes for one consumer. The findings at 390 px go
+  to the example lanes that own the families: the treemap's silent loss (8d), requirement and block scrolling and the
+  dense architecture (8a, 8b), the quadrant's labels (8e). The type pages' and /play's weight go to the docs-weight
+  lane (forms built at build time; a type's code loaded when the text names it).
+- The lead's change at the merge: vitest's testTimeout from 30 s to 120 s (vitest.config.ts). The law tests take
+  about 5 s on a quiet Mac (Sequence's 4.9 s alone) and passed 30 s on the shared one: Sequence's at load 14.7 in this
+  lane's run, State's, UseCase's and XyChart's at load 34 to 46 in lane migrating's first plant run. A timeout only
+  guards against a hang; how fast a draw is belongs to the bench's rows.

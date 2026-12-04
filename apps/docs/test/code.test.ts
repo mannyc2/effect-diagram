@@ -4,8 +4,13 @@
  */
 import * as Diagram from "effect-diagram/Diagram"
 import * as Scene from "effect-diagram/Scene"
+import * as Testing from "effect-diagram/testing"
+import * as Text from "effect-diagram/Text"
 import { Flowchart } from "effect-diagram/types/flowchart"
+import { Model as QuadrantModel, QuadrantChart } from "effect-diagram/types/quadrant"
 import * as Effect from "effect/Effect"
+import * as Schema from "effect/Schema"
+import * as TestClock from "effect/testing/TestClock"
 import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -26,6 +31,7 @@ import * as dragChoices from "../examples/code/drag-choices-sheet.ts"
 import * as reconnect from "../examples/code/drag-flowchart-reconnect.ts"
 import * as kanbanDrag from "../examples/code/drag-kanban-cards.ts"
 import * as keyboard from "../examples/code/drag-keyboard-only.ts"
+import * as quadrantGuess from "../examples/code/drag-quadrant-guess.ts"
 import * as layers from "../examples/code/effect-layers-fonts.ts"
 import * as schemaProblems from "../examples/code/effect-schema-problems.ts"
 import * as quakes from "../examples/code/effect-stream-earthquakes.ts"
@@ -59,6 +65,7 @@ import catalog from "../src/catalog.json" with { type: "json" }
 import { alsoAs, at, prepareExample } from "../src/draw.ts"
 import type { Example } from "../src/Example.ts"
 import { data, examples, read } from "../src/files.ts"
+import * as Guess from "../src/islands/Guess.ts"
 import * as Timing from "../src/islands/Timing.ts"
 import { keys } from "../src/types.ts"
 
@@ -263,6 +270,54 @@ const checks: Readonly<Record<string, () => void | Promise<void>>> = {
     const refused = await Effect.runPromise(reconnect.reconnect("edges/stale->validate", "end:to:nodes/reuse"))
     expect(refused.told.map((e) => e._tag)).toEqual(["Refused"])
     expect([refused.version, refused.from.map((e) => e.to)]).toEqual([0, ["reuse", "validate"]])
+  },
+  "drag-quadrant-guess": async () => {
+    // Rust carried from the middle: held, its dot sits under the pointer; dropped, the guess stays where it landed and
+    // Rust takes the survey's figures; a second drag of Rust is offered nothing.
+    const survey = Schema.decodeUnknownSync(QuadrantModel)(JSON.parse(byId("drag-quadrant-guess").text))
+    const truth = survey.points.find((p) => p.label === quadrantGuess.language)
+    const played = await Effect.runPromise(
+      Effect.gen(function*() {
+        const s = yield* Testing.TestSession.make(QuadrantChart)(quadrantGuess.unplaced(survey), {
+          animate: false,
+          width: 640,
+          drag: quadrantGuess.guess(survey)
+        })
+        const from = yield* s.at("points/Rust")
+        const to = { x: from.x + 150, y: from.y - 120 }
+        yield* s.drag(from, to, { release: false })
+        const held = (yield* s.state).drag?.frame.scene.marks.find((m) => m.id === "points/Rust")
+        yield* s.release(to)
+        const rust = yield* s.at("points/Rust")
+        yield* s.drag(rust, { x: rust.x - 100, y: rust.y + 100 })
+        const told = s.events().filter((e) => e._tag === "Edited" || e._tag === "Refused")
+        return { to, held: held && Scene.bounds([held]), told, state: yield* s.state }
+      }).pipe(
+        Effect.scoped,
+        Effect.provideService(Text.TextMetrics, Text.metricsBuiltin),
+        Effect.provide(TestClock.layer())
+      )
+    )
+    const held = played.held
+    expect(held).toBeDefined()
+    if (held === undefined) return
+    expect(Math.hypot(held.x + held.width / 2 - played.to.x, held.y + held.height / 2 - played.to.y)).toBeLessThan(1)
+    const mine = played.state.model.points.find((p) => p.label === quadrantGuess.yours)
+    expect([mine !== undefined && mine.x > 0.5 && mine.y > 0.5, played.state.version]).toEqual([true, 1])
+    expect(played.told).toEqual([{
+      _tag: "Edited",
+      version: 1,
+      by: "user",
+      patch: [
+        { op: "add", path: "/points/-", value: { label: quadrantGuess.yours, x: mine?.x, y: mine?.y } },
+        { op: "replace", path: "/points/Rust/x", value: truth?.x },
+        { op: "replace", path: "/points/Rust/y", value: truth?.y }
+      ]
+    }])
+    expect(played.state.model.points.find((p) => p.label === quadrantGuess.language)).toEqual(truth)
+    // The page's board renders from the survey's chart.
+    const page = await Effect.runPromise(Guess.render("board", { model: survey, width: 640, label: "guess" }))
+    expect(page.html).toContain("Rust")
   },
   "drag-choices-sheet": () =>
     inFolder((dir) => {

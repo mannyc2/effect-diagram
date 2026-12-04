@@ -27,6 +27,7 @@ import { appDir, examples as loadExamples, read } from "./files.ts"
 import * as Board from "./islands/Board.ts"
 import { exportOf } from "./islands/exports.ts"
 import * as Gallery from "./islands/Gallery.ts"
+import * as Guess from "./islands/Guess.ts"
 import * as Play from "./islands/Play.ts"
 import * as Room from "./islands/Room.ts"
 import * as Timing from "./islands/Timing.ts"
@@ -343,6 +344,10 @@ const drawingsOf = (b: Built): Drawing => ({ _tag: "forms", forms: b.forms })
 const sheetIslands: Readonly<
   Record<string, { readonly render: (key: string, e: Example) => Effect.Effect<HtmlServer.Rendered<unknown>> }>
 > = { Timing }
+/** The boards with the page's own drags, by the island an example with `drag` names: each in the board's place. */
+const boardIslands: Readonly<
+  Record<string, { readonly render: (key: string, props: Board.Props) => Effect.Effect<HtmlServer.Rendered<unknown>> }>
+> = { Guess }
 const nameOf = (key: Key | typeof custom): string => (isKey(key) ? names[key] : ownTypeName)
 
 // An example's sheet ------------------------------------------------------------------------------------------------
@@ -352,13 +357,22 @@ for (const [i, b] of built.entries()) {
   const boardKey = e.features.includes("drag") && isKey(b.key) ? b.key : undefined
   const islands: Array<Island> = []
   const used: Array<string> = []
+  const ownBoard = boardKey === undefined || e.island === undefined ? undefined : boardIslands[e.island]
   if (boardKey !== undefined) {
     const props: Board.Props = { model: b.prepared.checked, width: sheetColumn, label: e.title }
     islands.push({
       key: "board",
-      rendered: await run(Board.render("board", b.prepared.diagram, props)),
+      rendered: await run(
+        ownBoard === undefined ? Board.render("board", b.prepared.diagram, props) : ownBoard.render("board", props)
+      ),
       props: Board.encodeProps(props)
     })
+  }
+  if (boardKey !== undefined && ownBoard !== undefined) {
+    used.push(
+      entry(`board-${e.island}`, `import { hydrateAll } from "../src/islands/${e.island}.ts"\nhydrateAll()\n`, "boards")
+    )
+  } else if (boardKey !== undefined) {
     used.push(entry(
       `board-${boardKey}`,
       `import { ${
@@ -369,7 +383,7 @@ for (const [i, b] of built.entries()) {
       "boards"
     ))
   }
-  if (e.island !== undefined) {
+  if (e.island !== undefined && ownBoard === undefined) {
     const own = sheetIslands[e.island]
     if (own === undefined) throw new Error(`example ${e.id}: no island ${e.island} under src/islands`)
     islands.push({
@@ -420,7 +434,7 @@ for (const [i, b] of built.entries()) {
         next: built[i + 1]?.example,
         guide: guideOf(e),
         board: boardKey !== undefined,
-        island: e.island
+        island: ownBoard === undefined ? e.island : undefined
       }),
       {},
       once

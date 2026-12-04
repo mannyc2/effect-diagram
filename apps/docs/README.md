@@ -50,7 +50,8 @@ Five optional fields serve the feature examples (catalog §B):
   type's `Diagram.network` drawing before it has one of its own), another text in the example's format (`text`,
   the model after an edit), in one scheme (`scheme`), or at one width (`width`).
 - `island`: an island under the drawing, by its module's name under `src/islands` (`Timing`, which times layout in
-  the reader's browser): it renders from the example and starts on first use, and `build.ts` lists the names.
+  the reader's browser): it renders from the example and starts on first use, and `build.ts` lists the names. With
+  `drag`, it names a board with the page's own drags, in the board's place (`Guess`, drag-quadrant-guess's).
 
 Data files are JSON, CSV or text (`data("bart-yellow-line.csv")`); a dataset fetched from the web is committed with
 where and when it was read, and nothing is fetched again.

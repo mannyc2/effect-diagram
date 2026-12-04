@@ -3376,6 +3376,41 @@
         "budget": 10200,
         "measured": 9192,
         "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/cli-types-marks-look": {
+        "budget": 7500,
+        "measured": 6748,
+        "from": "step 13, first measured at cb4c5daa (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/perf-layout-budgets": {
+        "budget": 15400,
+        "measured": 13934,
+        "from": "step 13, first measured at cb4c5daa (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/drag-flowchart-reconnect": {
+        "budget": 220600,
+        "measured": 200477,
+        "from": "step 13, first measured at cb4c5daa (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/look-one-theme-all-types": {
+        "budget": 28600,
+        "measured": 25998,
+        "from": "step 13, first measured at cb4c5daa (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/drag-quadrant-guess": {
+        "budget": 184700,
+        "measured": 167850,
+        "from": "step 13, first measured at cb4c5daa (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/cli-describe": {
+        "budget": 8900,
+        "measured": 8031,
+        "from": "step 13, first measured at cb4c5daa (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/perf-drag-step": {
+        "budget": 12300,
+        "measured": 11140,
+        "from": "step 13, first measured at cb4c5daa (bun bench/gates/bytes.ts --docs-rows)"
       }
     },
     "chunksNote": "Step 14: each script chunk a page loads after it is idle (the character), weighed as a page's scripts are: the chunk's entry and the closure of its static imports, each gzipped at level 6 and summed. The character is bundled on its own, one file with its own copy of Effect and Effect UI, so that it leaves the pages' chunks as they were. The cast file it fetches (/c/<page>.json) is not counted. A row starts at its first measurement plus 10%, rounded up to the next 100 B (--docs-rows writes it).",

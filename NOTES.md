@@ -2564,3 +2564,60 @@ their families' trailers. None was cut.
   the bundle's module order once `network` imports the kit: its minified code is 126,391 B either way, the same
   statements in another order), the toy page +185, the others 26 B or less. The rows rise through this lane's
   FRICTION.md entries.
+
+## Step 13: examples (ex-graphs-grid)
+
+The 31 §A rows of state, class, er, agentflow, swimlane, block, c4, architecture, requirement and use case that the
+docs lane left: 19 drawn, 12 planned. The choices the guide and the catalog leave open:
+
+- Features: an example lists the features it shows, as the docs lane's do. `mermaid` or `yaml` as written; `look`,
+  `paint`, `room`, `contrast`, `a11y`, `mcp` and `test` where the example shows them; the catalog's `zoom`, `pin`,
+  `steps`, `stress`, `effect` and `toml` dropped where nothing shows them.
+- Own rows cite the rewrite at aa05223d (rewrite when the lane merged it), with the file and the names they draw.
+- Sources replaced, each said in its file: Docker's engine overview redirects, so architecture-docker reads the
+  Docker Engine page and the guide's "What is a container?" registry section; the catalog's `--fonts` for
+  c4-mcp-containers is gone from the rewrite's bin; RFC 1122's protocol suite is §1.1.3, not §1.3; the catalog's
+  src/internal/picture/Contrast.ts for requirement-wcag-contrast is Look.audit, Look.tint and Scene.lint; its
+  test/cli/mcp.test.ts for requirement-mcp-tools is test/Mcp.test.ts.
+- Drawn so that 390 px holds them, each in its file's comment or story: swimlane-rfc-publication puts RFC 2026's
+  author in the working group's lane (§6.1.1 has the working group recommend; four lanes need more than 390 px)
+  with `<br>` breaks in its steps; usecase-gtfs-realtime draws the three adopted feed entities, the experimental
+  shape, stop and trip modifications aside; er-musicbrainz draws release_label and artist_credit as the lines they
+  make, a few columns a table; class-dom-interfaces lists a few members a box, methods without their parameters;
+  requirement-mcp-tools traces each rule to the one test that verifies it (the server satisfying all three made six
+  lines that scrolled at 390).
+- Planned, with what each lacks. No stacked form in the graph kit's types (three boxes in a rank, or flows side by
+  side, scroll at 390; item 6 does not cover it): class-activitystreams (IntransitiveActivity, OrderedCollection and
+  CollectionPage need 412 px at the 12 px floor), class-effect-schema-ast (some twenty classes under one base),
+  er-gtfs-schedule (a star of tables round trips), er-postgres-catalogs, agentflow-effective-agents (five flows side
+  by side need 998 px), agentflow-planning-session (the lead and thirteen briefs' flows), state-html-tokenizer
+  (scrolls at 1440 too). A reader the package lacks: class-library-figure-look (TypeScript declarations),
+  er-picture-marks (an Effect Schema as ER). The docs character, step 14's, is not in rewrite:
+  swimlane-character-edit, agentflow-character-turn. c4-wikimedia: a C4 that large meets the first finding below
+  whatever its layout config.
+- Findings, silent unless said (example, type, width):
+  1. c4, 390: the column and notes forms run every relation down the column, through the cards between
+     (c4-library-context, c4-mcp-containers, c4-kubernetes); at 1440 Mermaid's placement can send a diagonal
+     relation through a neighbouring card (both of this lane's were arranged with `UpdateLayoutConfig` until none
+     did).
+  2. architecture, 390: the narrow form keeps left and right ports, so a line runs back through its service's own
+     icon and title, and services with no edge share one rank and scroll (the first drafts of architecture-docker
+     and architecture-effect-platform).
+  3. architecture, every width: the grid router sends lines through services they do not join; the line-through
+     check now says so, and architecture-board-imports declares `overlap`.
+  4. The layered engine: `alignAcross` overwrites `pinU`, so a Pin an Align moves is never reported unmet.
+     Requirement's stacked form now yields to a pin (8a); the engine keeps the bug.
+  5. block, every width: a block filled `transparent` draws white words on its parent's colour (block-css-box-model's
+     first draft; its name blocks take their area's fill instead).
+  6. PNG: the built-in Geist subset has no `«`, `»` or `×`, so every C4, requirement and use case PNG shows tofu for
+     its guillemets (`«Element»`, `«include»`); the SVG and the page, with the web font, do not.
+  7. The graph kit's types (class, er, state, agentflow): no stacked form, as above.
+  8. Layout rules that name no part are silent in every type but architecture (item 6 gave architecture its
+     `dangling-ref`; FRICTION.md, "bytes ./types/architecture/model", says what a shared check would take).
+  9. class, 390 and 1440: a class name longer than the box's measure is hyphenated, `OrderedCollectionP-age`, with
+     room to spare at 1440 (class-activitystreams' draft).
+  10. swimlane, 390: the narrow and tall forms keep lanes as columns sized by the unlaned layout's spread, so a
+      branch or a step two lanes share widens every lane (swimlane-drag-roles' drafts), and four lanes of real words
+      scroll (swimlane-rfc-publication's draft); at 1440, swimlane-drag-roles' Escape line runs below the lanes'
+      band.
+- Issues for upstream projects: none from this lane.

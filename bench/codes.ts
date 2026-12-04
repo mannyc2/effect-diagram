@@ -517,7 +517,10 @@ export const MAP: Readonly<Record<string, readonly [now: string, note?: string]>
   "venn-unknown-set": ["dangling-ref"],
   "venn-unrecognized": ["syntax"],
   "vert-milestone": ["gantt/vert-milestone"],
-  "which-type": ["syntax", "no reader here takes the text; a JSON model names its type, or `--type` gives it"],
+  "which-type": [
+    "syntax",
+    "for text no reader takes; a JSON model with no `type` and no `--type` gets `unknown-field` for its fields"
+  ],
   "words-on-line": ["overlap"],
   "words-on-node": ["none", GEOMETRY],
   "words-overlap": ["overlap"],

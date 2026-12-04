@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Mermaid from "effect-diagram/Mermaid"
+import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
 import { Packet } from "effect-diagram/types/packet"
 import type { Model_ as Model } from "effect-diagram/types/packet"
@@ -67,5 +68,29 @@ title UDP
     const mid = draw(m, 768)
     expect(mid.scene.fit.form).toBe("grid")
     expect(mid.problems.map((p) => p.code)).toContain("moved-label")
+  })
+
+  it("draws every bit number a field starts and ends at: one that would touch the one before goes up a line", () => {
+    // TCP's flags (RFC 9293): eight one-bit fields side by side, whose numbers do not fit one line at 768 px.
+    const m = model(
+      `packet\n0-95: "Ports, sequence and acknowledgment"\n96-99: "Data Offset"\n100-103: "Rsrvd"\n${
+        ["CWR", "ECE", "URG", "ACK", "PSH", "RST", "SYN", "FIN"].map((f, i) => `${104 + i}: "${f}"`).join("\n")
+      }\n112-127: "Window"`
+    )
+    for (const width of [640, 700, 768, 1440]) {
+      const { scene, problems } = draw(m, width)
+      expect(scene.fit.form).toBe("grid")
+      expect(problems.map((p) => p.code)).not.toContain("thinned-ticks")
+      const bits = scene.marks.filter((k) => k._tag === "Text" && k.id.includes("#bit-"))
+      for (let n = 96; n <= 127; n++) {
+        const at = n < 104 || n > 111 ? [96, 99, 100, 103, 112, 127] : [n]
+        if (at.includes(n)) expect(bits.some((k) => k.id.endsWith(`#bit-${n}`)), `${width}: ${n}`).toBe(true)
+      }
+      const boxes = bits.map((k) => Scene.bounds([k]))
+      const touching = boxes.filter((a, i) =>
+        boxes.some((b, j) => j !== i && a.x < b.x + b.width + 4 && b.x < a.x + a.width + 4 && a.y < b.y + b.height && b.y < a.y + a.height)
+      )
+      expect(touching, `${width}`).toEqual([])
+    }
   })
 })

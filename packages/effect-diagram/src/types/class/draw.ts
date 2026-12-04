@@ -15,7 +15,7 @@
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import * as Kit from "../../internal/graph.ts"
-import { keysOf } from "../../internal/keys.ts"
+import { counted, keysOf } from "../../internal/keys.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Problem from "../../Problem.ts"
 import type { ClassDiagram } from "./model.ts"
@@ -36,9 +36,8 @@ const generic = (s: string): string => s.replace(/~(?=[\p{L}\p{N}_])/gu, "<").re
 export const describe = (model: ClassDiagram): string => {
   const head = model.title === undefined ? "A class diagram" : `${model.title}: a class diagram`
   const first = model.classes.slice(0, 4).map((c) => c.label ?? c.id).join("; ")
-  return `${head} of ${model.classes.length} classes and ${model.relations.length} relations${
-    first === "" ? "" : `: ${first}`
-  }.`
+  const classes = counted(model.classes.length, "class", "classes")
+  return `${head} of ${classes} and ${counted(model.relations.length, "relation")}${first === "" ? "" : `: ${first}`}.`
 }
 
 export const drawing: Diagram.Drawing<ClassDiagram> = (model, context) => {

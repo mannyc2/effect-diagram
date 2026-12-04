@@ -14,7 +14,7 @@
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import * as Kit from "../../internal/graph.ts"
-import { keysOf } from "../../internal/keys.ts"
+import { counted, keysOf } from "../../internal/keys.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Problem from "../../Problem.ts"
 import type { RequirementDiagram } from "./model.ts"
@@ -43,8 +43,9 @@ const row = (name: string, value: string | undefined, cap = false): Array<Array<
 export const describe = (model: RequirementDiagram): string => {
   const head = model.title === undefined ? "A requirement diagram" : `${model.title}: a requirement diagram`
   const first = model.requirements.slice(0, 4).map((r) => r.label ?? r.id).join("; ")
-  const counts = `${model.requirements.length} requirements, ${model.elements?.length ?? 0} elements`
-  return `${head} of ${counts} and ${model.relations.length} relations${first === "" ? "" : `: ${first}`}.`
+  const elements = counted(model.elements?.length ?? 0, "element")
+  const counts = `${counted(model.requirements.length, "requirement")}, ${elements}`
+  return `${head} of ${counts} and ${counted(model.relations.length, "relation")}${first === "" ? "" : `: ${first}`}.`
 }
 
 export const drawing: Diagram.Drawing<RequirementDiagram> = (model, context) => {

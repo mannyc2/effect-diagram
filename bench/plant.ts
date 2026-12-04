@@ -357,15 +357,17 @@ const PLANTS: ReadonlyArray<Plant> = [
     expect: /tours\.test\.ts > the tours of [\w-]+ > end in the same page state and place in full and reduced motion/
   },
   {
+    // A frame's time is judged in step 15's one run, as every time row is: a frame budget under its figure fails it.
     name: "character: a frame over its budget",
-    stage: "tests",
+    stage: "release.ts character",
+    command: [process.execPath, "bench/release.ts", "--only", "character"],
     apply: (at) => {
       const file = at("bench/budgets.json")
       const json = JSON.parse(fs.readFileSync(file, "utf8"))
-      json.character.frame.quietMs = 0.000001
-      fs.writeFileSync(file, `${JSON.stringify(json, null, 2)}\n`)
+      json.character.frame.quietMs = 0.001
+      write(file, `${JSON.stringify(json, null, 2)}\n`)
     },
-    expect: /the median frame against 2 x 0\.000001 ms/
+    expect: /release: FAIL character a frame, the median: [\d.]+ ms <= 0\.0020 \(2 x 0\.0010\)/
   },
   {
     name: "character: its chunk over its byte row",

@@ -1,0 +1,164 @@
+agentflow 1580.8x520 scale 0.91
+accentLine #587dce #5b7ec8
+accentTint #eff4fd #1a2438
+border #808790 #6e757e
+canvas #ffffff #111418
+edge #565e69 #989fa8
+subtle #f5f7f9 #161a1f
+surface #ffffff #191d23
+text #1a2028 #eceff2
+text2 #535c66 #b5bbc2
+flows/chaining Rect 16 16 213 488 r12 fill=subtle
+flows/routing Rect 245 116 350 288 r12 fill=subtle
+flows/parallel Rect 611 116 350 288 r12 fill=subtle
+flows/orchestration Rect 977 84 350 352 r12 fill=subtle
+flows/evaluation Rect 1343 92 183 336 r12 fill=subtle
+lines/chainIn->chain1 Path 129.3 98 129.3 110 129.3 98 129.3 110 129.3 122 129.3 104.2 129.3 116.2 fill=none stroke=edge strokeWidth=1.5
+lines/chainIn->chain1#head0 Path 132.9 114.8 131.7 117.2 130.5 119.6 129.3 122 128.1 119.6 126.9 117.2 125.7 114.8 128.1 114.8 130.5 114.8 132.9 114.8 z fill=edge
+lines/chain1->gate Path 129.3 162 129.3 174 129.3 162 129.3 174 129.3 182 129.3 190 129.3 198 129.3 210 129.3 192.2 129.3 204.2 fill=none stroke=edge strokeWidth=1.5
+lines/chain1->gate#head0 Path 132.9 202.8 131.7 205.2 130.5 207.6 129.3 210 128.1 207.6 126.9 205.2 125.7 202.8 128.1 202.8 130.5 202.8 132.9 202.8 z fill=edge
+lines/gate->chain2 Path 121.3 250 121.3 262 79 250 79 262 79 270 79 278 79 286 79 298 79 280.2 79 292.2 fill=none stroke=edge strokeWidth=1.5
+lines/gate->chain2#head0 Path 82.6 290.8 81.4 293.2 80.2 295.6 79 298 77.8 295.6 76.6 293.2 75.4 290.8 77.8 290.8 80.2 290.8 82.6 290.8 z fill=edge
+lines/chain2->chain3 Path 79 338 79 350 79 338 79 350 79 358 79 366 79 374 79 386 79 368.2 79 380.2 fill=none stroke=edge strokeWidth=1.5
+lines/chain2->chain3#head0 Path 82.6 378.8 81.4 381.2 80.2 383.6 79 386 77.8 383.6 76.6 381.2 75.4 378.8 77.8 378.8 80.2 378.8 82.6 378.8 z fill=edge
+lines/chain3->chainOut Path 79 426 79 438 79 426 79 438 79 450 79 432.2 79 444.2 fill=none stroke=edge strokeWidth=1.5
+lines/chain3->chainOut#head0 Path 82.6 442.8 81.4 445.2 80.2 447.6 79 450 77.8 447.6 76.6 445.2 75.4 442.8 77.8 442.8 80.2 442.8 82.6 442.8 z fill=edge
+lines/gate->chainExit Path 137.3 250 137.3 262 179.5 250 179.5 262 179.5 270 179.5 278 179.5 286 179.5 298 179.5 286 179.5 298 fill=none stroke=edge strokeWidth=1.5
+lines/gate->chainExit#head0 Path 182.5 292 180.5 294 178.5 296 176.5 298 fill=none stroke=edge strokeWidth=1.5
+lines/gate->chainExit#head1 Path 182.5 298 180.5 296 178.5 294 176.5 292 fill=none stroke=edge strokeWidth=1.5
+lines/routeIn->router Path 418.7 198 418.7 210 418.7 204.2 418.7 216.2 fill=none stroke=edge strokeWidth=1.5
+lines/routeIn->router#head0 Path 422.3 214.8 421.1 217.2 419.9 219.6 418.7 222 417.5 219.6 416.3 217.2 415.1 214.8 417.5 214.8 419.9 214.8 422.3 214.8 z fill=edge
+lines/router->route1 Path 402.7 262 402.7 274 306 268.2 306 280.2 fill=none stroke=edge strokeWidth=1.5
+lines/router->route1#head0 Path 309.6 278.8 308.4 281.2 307.2 283.6 306 286 304.8 283.6 303.6 281.2 302.4 278.8 304.8 278.8 307.2 278.8 309.6 278.8 z fill=edge
+lines/route1->routeOut Path 306 326 306 338 402.7 332.2 402.7 344.2 fill=none stroke=edge strokeWidth=1.5
+lines/route1->routeOut#head0 Path 406.3 342.8 405.1 345.2 403.9 347.6 402.7 350 401.5 347.6 400.3 345.2 399.1 342.8 401.5 342.8 403.9 342.8 406.3 342.8 z fill=edge
+lines/router->route2 Path 418.7 262 418.7 274 418 268.2 418 280.2 fill=none stroke=edge strokeWidth=1.5
+lines/router->route2#head0 Path 421.6 278.8 420.4 281.2 419.2 283.6 418 286 416.8 283.6 415.6 281.2 414.4 278.8 416.8 278.8 419.2 278.8 421.6 278.8 z fill=edge
+lines/route2->routeOut Path 418 326 418 338 418.7 332.2 418.7 344.2 fill=none stroke=edge strokeWidth=1.5
+lines/route2->routeOut#head0 Path 422.3 342.8 421.1 345.2 419.9 347.6 418.7 350 417.5 347.6 416.3 345.2 415.1 342.8 417.5 342.8 419.9 342.8 422.3 342.8 z fill=edge
+lines/router->route3 Path 434.7 262 434.7 274 532 268.2 532 280.2 fill=none stroke=edge strokeWidth=1.5
+lines/router->route3#head0 Path 535.6 278.8 534.4 281.2 533.2 283.6 532 286 530.8 283.6 529.6 281.2 528.4 278.8 530.8 278.8 533.2 278.8 535.6 278.8 z fill=edge
+lines/route3->routeOut Path 532 326 532 338 434.7 332.2 434.7 344.2 fill=none stroke=edge strokeWidth=1.5
+lines/route3->routeOut#head0 Path 438.3 342.8 437.1 345.2 435.9 347.6 434.7 350 433.5 347.6 432.3 345.2 431.1 342.8 433.5 342.8 435.9 342.8 438.3 342.8 z fill=edge
+lines/parIn->par1 Path 769.7 198 769.7 210 672 204.2 672 216.2 fill=none stroke=edge strokeWidth=1.5
+lines/parIn->par1#head0 Path 675.6 214.8 674.4 217.2 673.2 219.6 672 222 670.8 219.6 669.6 217.2 668.4 214.8 670.8 214.8 673.2 214.8 675.6 214.8 z fill=edge
+lines/par1->aggregator Path 672 262 672 274 768.7 268.2 768.7 280.2 fill=none stroke=edge strokeWidth=1.5
+lines/par1->aggregator#head0 Path 772.3 278.8 771.1 281.2 769.9 283.6 768.7 286 767.5 283.6 766.3 281.2 765.1 278.8 767.5 278.8 769.9 278.8 772.3 278.8 z fill=edge
+lines/parIn->par2 Path 784.7 198 784.7 210 784 204.2 784 216.2 fill=none stroke=edge strokeWidth=1.5
+lines/parIn->par2#head0 Path 787.6 214.8 786.4 217.2 785.2 219.6 784 222 782.8 219.6 781.6 217.2 780.4 214.8 782.8 214.8 785.2 214.8 787.6 214.8 z fill=edge
+lines/par2->aggregator Path 784 262 784 274 784.7 268.2 784.7 280.2 fill=none stroke=edge strokeWidth=1.5
+lines/par2->aggregator#head0 Path 788.3 278.8 787.1 281.2 785.9 283.6 784.7 286 783.5 283.6 782.3 281.2 781.1 278.8 783.5 278.8 785.9 278.8 788.3 278.8 z fill=edge
+lines/parIn->par3 Path 799.7 198 799.7 210 898 204.2 898 216.2 fill=none stroke=edge strokeWidth=1.5
+lines/parIn->par3#head0 Path 901.6 214.8 900.4 217.2 899.2 219.6 898 222 896.8 219.6 895.6 217.2 894.4 214.8 896.8 214.8 899.2 214.8 901.6 214.8 z fill=edge
+lines/par3->aggregator Path 898 262 898 274 800.7 268.2 800.7 280.2 fill=none stroke=edge strokeWidth=1.5
+lines/par3->aggregator#head0 Path 804.3 278.8 803.1 281.2 801.9 283.6 800.7 286 799.5 283.6 798.3 281.2 797.1 278.8 799.5 278.8 801.9 278.8 804.3 278.8 z fill=edge
+lines/aggregator->parOut Path 784.7 326 784.7 338 784.7 332.2 784.7 344.2 fill=none stroke=edge strokeWidth=1.5
+lines/aggregator->parOut#head0 Path 788.3 342.8 787.1 345.2 785.9 347.6 784.7 350 783.5 347.6 782.3 345.2 781.1 342.8 783.5 342.8 785.9 342.8 788.3 342.8 z fill=edge
+lines/orchIn->orchestrator Path 1150.7 166 1150.7 178 1150.7 172.2 1150.7 184.2 fill=none stroke=edge strokeWidth=1.5
+lines/orchIn->orchestrator#head0 Path 1154.3 182.8 1153.1 185.2 1151.9 187.6 1150.7 190 1149.5 187.6 1148.3 185.2 1147.1 182.8 1149.5 182.8 1151.9 182.8 1154.3 182.8 z fill=edge
+lines/orchestrator->worker1 Path 1134.7 230 1134.7 242 1038 236.2 1038 248.2 fill=none stroke=edge strokeWidth=1.5
+lines/orchestrator->worker1#head0 Path 1041.6 246.8 1040.4 249.2 1039.2 251.6 1038 254 1036.8 251.6 1035.6 249.2 1034.4 246.8 1036.8 246.8 1039.2 246.8 1041.6 246.8 z fill=edge
+lines/worker1->synthesizer Path 1038 294 1038 306 1134.7 300.2 1134.7 312.2 fill=none stroke=edge strokeWidth=1.5
+lines/worker1->synthesizer#head0 Path 1138.3 310.8 1137.1 313.2 1135.9 315.6 1134.7 318 1133.5 315.6 1132.3 313.2 1131.1 310.8 1133.5 310.8 1135.9 310.8 1138.3 310.8 z fill=edge
+lines/orchestrator->worker2 Path 1150.7 230 1150.7 242 1150 236.2 1150 248.2 fill=none stroke=edge strokeWidth=1.5
+lines/orchestrator->worker2#head0 Path 1153.6 246.8 1152.4 249.2 1151.2 251.6 1150 254 1148.8 251.6 1147.6 249.2 1146.4 246.8 1148.8 246.8 1151.2 246.8 1153.6 246.8 z fill=edge
+lines/worker2->synthesizer Path 1150 294 1150 306 1150.7 300.2 1150.7 312.2 fill=none stroke=edge strokeWidth=1.5
+lines/worker2->synthesizer#head0 Path 1154.3 310.8 1153.1 313.2 1151.9 315.6 1150.7 318 1149.5 315.6 1148.3 313.2 1147.1 310.8 1149.5 310.8 1151.9 310.8 1154.3 310.8 z fill=edge
+lines/orchestrator->worker3 Path 1166.7 230 1166.7 242 1264 236.2 1264 248.2 fill=none stroke=edge strokeWidth=1.5
+lines/orchestrator->worker3#head0 Path 1267.6 246.8 1266.4 249.2 1265.2 251.6 1264 254 1262.8 251.6 1261.6 249.2 1260.4 246.8 1262.8 246.8 1265.2 246.8 1267.6 246.8 z fill=edge
+lines/worker3->synthesizer Path 1264 294 1264 306 1166.7 300.2 1166.7 312.2 fill=none stroke=edge strokeWidth=1.5
+lines/worker3->synthesizer#head0 Path 1170.3 310.8 1169.1 313.2 1167.9 315.6 1166.7 318 1165.5 315.6 1164.3 313.2 1163.1 310.8 1165.5 310.8 1167.9 310.8 1170.3 310.8 z fill=edge
+lines/synthesizer->orchOut Path 1150.7 358 1150.7 370 1150.7 364.2 1150.7 376.2 fill=none stroke=edge strokeWidth=1.5
+lines/synthesizer->orchOut#head0 Path 1154.3 374.8 1153.1 377.2 1151.9 379.6 1150.7 382 1149.5 379.6 1148.3 377.2 1147.1 374.8 1149.5 374.8 1151.9 374.8 1154.3 374.8 z fill=edge
+lines/evalIn->generator Path 1434.5 174 1434.5 186 1434.5 174 1434.5 186 1434.5 198 1434.5 180.2 1434.5 192.2 fill=none stroke=edge strokeWidth=1.5
+lines/evalIn->generator#head0 Path 1438.1 190.8 1436.9 193.2 1435.7 195.6 1434.5 198 1433.3 195.6 1432.1 193.2 1430.9 190.8 1433.3 190.8 1435.7 190.8 1438.1 190.8 z fill=edge
+lines/generator->evaluator Path 1426.5 238 1426.5 250 1376.8 238 1376.8 250 1376.8 258 1376.8 266 1376.8 274 1376.8 286 1426.5 268.2 1426.5 280.2 fill=none stroke=edge strokeWidth=1.5
+lines/generator->evaluator#head0 Path 1430.1 278.8 1428.9 281.2 1427.7 283.6 1426.5 286 1425.3 283.6 1424.1 281.2 1422.9 278.8 1425.3 278.8 1427.7 278.8 1430.1 278.8 z fill=edge
+lines/evaluator->generator Path 1442.5 286 1442.5 274 1492.2 286 1492.2 274 1492.2 266 1492.2 258 1492.2 250 1492.2 238 1442.5 255.8 1442.5 243.8 fill=none stroke=edge strokeWidth=1.5
+lines/evaluator->generator#head0 Path 1438.9 245.2 1440.1 242.8 1441.3 240.4 1442.5 238 1443.7 240.4 1444.9 242.8 1446.1 245.2 1443.7 245.2 1441.3 245.2 1438.9 245.2 z fill=edge
+lines/evaluator->evalOut Path 1434.5 326 1434.5 338 1434.5 326 1434.5 338 1434.5 346 1434.5 354 1434.5 362 1434.5 374 1434.5 356.2 1434.5 368.2 fill=none stroke=edge strokeWidth=1.5
+lines/evaluator->evalOut#head0 Path 1438.1 366.8 1436.9 369.2 1435.7 371.6 1434.5 374 1433.3 371.6 1432.1 369.2 1430.9 366.8 1433.3 366.8 1435.7 366.8 1438.1 366.8 z fill=edge
+steps/chainIn Path 109.3 58 124.3 58 139.3 58 154.3 58 152.6 71.3 150.9 84.7 149.3 98 134.3 98 119.3 98 104.3 98 105.9 84.7 107.6 71.3 109.3 58 z fill=surface stroke=border strokeWidth=1
+steps/chain1 Rect 82.3 122 94 40 r12 fill=surface stroke=border strokeWidth=1
+steps/gate Path 99.6 210 119.4 210 139.1 210 158.9 210 162 216.7 165.1 223.3 168.3 230 165.1 236.7 162 243.3 158.9 250 139.1 250 119.4 250 99.6 250 96.5 243.3 93.4 236.7 90.3 230 93.4 223.3 96.5 216.7 99.6 210 z fill=accentTint stroke=accentLine strokeWidth=1.5
+steps/chain2 Rect 30 298 98 40 r12 fill=surface stroke=border strokeWidth=1
+steps/chain3 Rect 30 386 98 40 r12 fill=surface stroke=border strokeWidth=1
+steps/chainOut Path 52.8 450 70.3 450 87.7 450 105.2 450 108 456.7 110.7 463.3 113.5 470 110.7 476.7 108 483.3 105.2 490 87.7 490 70.3 490 52.8 490 50 483.3 47.3 476.7 44.5 470 47.3 463.3 50 456.7 52.8 450 z fill=surface stroke=border strokeWidth=1
+steps/chainExit Path 152.5 298 170.5 298 188.5 298 206.5 298 209.3 304.7 212.2 311.3 215 318 212.2 324.7 209.3 331.3 206.5 338 188.5 338 170.5 338 152.5 338 149.7 331.3 146.8 324.7 144 318 146.8 311.3 149.7 304.7 152.5 298 z fill=surface stroke=border strokeWidth=1
+steps/routeIn Path 398.7 158 413.7 158 428.7 158 443.7 158 442 171.3 440.3 184.7 438.7 198 423.7 198 408.7 198 393.7 198 395.3 184.7 397 171.3 398.7 158 z fill=surface stroke=border strokeWidth=1
+steps/router Rect 352.2 222 133 40 r12 fill=surface stroke=border strokeWidth=1
+steps/route1 Rect 259 286 94 40 r12 fill=surface stroke=border strokeWidth=1
+steps/route2 Rect 369 286 98 40 r12 fill=surface stroke=border strokeWidth=1
+steps/route3 Rect 483 286 98 40 r12 fill=surface stroke=border strokeWidth=1
+steps/routeOut Path 392.4 350 409.9 350 427.4 350 444.9 350 447.6 356.7 450.4 363.3 453.2 370 450.4 376.7 447.6 383.3 444.9 390 427.4 390 409.9 390 392.4 390 389.7 383.3 386.9 376.7 384.2 370 386.9 363.3 389.7 356.7 392.4 350 z fill=surface stroke=border strokeWidth=1
+steps/parIn Path 764.7 158 779.7 158 794.7 158 809.7 158 808 171.3 806.3 184.7 804.7 198 789.7 198 774.7 198 759.7 198 761.3 184.7 763 171.3 764.7 158 z fill=surface stroke=border strokeWidth=1
+steps/par1 Rect 625 222 94 40 r12 fill=surface stroke=border strokeWidth=1
+steps/par2 Rect 735 222 98 40 r12 fill=surface stroke=border strokeWidth=1
+steps/par3 Rect 849 222 98 40 r12 fill=surface stroke=border strokeWidth=1
+steps/aggregator Rect 733.7 286 102 40 r12 fill=accentTint stroke=accentLine strokeWidth=1
+steps/parOut Path 758.4 350 775.9 350 793.4 350 810.9 350 813.6 356.7 816.4 363.3 819.2 370 816.4 376.7 813.6 383.3 810.9 390 793.4 390 775.9 390 758.4 390 755.7 383.3 752.9 376.7 750.2 370 752.9 363.3 755.7 356.7 758.4 350 z fill=surface stroke=border strokeWidth=1
+steps/orchIn Path 1130.7 126 1145.7 126 1160.7 126 1175.7 126 1174 139.3 1172.3 152.7 1170.7 166 1155.7 166 1140.7 166 1125.7 166 1127.3 152.7 1129 139.3 1130.7 126 z fill=surface stroke=border strokeWidth=1
+steps/orchestrator Rect 1094.7 190 112 40 r12 fill=surface stroke=border strokeWidth=1
+steps/worker1 Rect 991 254 94 40 r12 fill=surface stroke=border strokeWidth=1
+steps/worker2 Rect 1101 254 98 40 r12 fill=surface stroke=border strokeWidth=1
+steps/worker3 Rect 1215 254 98 40 r12 fill=surface stroke=border strokeWidth=1
+steps/synthesizer Rect 1097.7 318 106 40 r12 fill=surface stroke=border strokeWidth=1
+steps/orchOut Path 1124.4 382 1141.9 382 1159.4 382 1176.9 382 1179.6 388.7 1182.4 395.3 1185.2 402 1182.4 408.7 1179.6 415.3 1176.9 422 1159.4 422 1141.9 422 1124.4 422 1121.7 415.3 1118.9 408.7 1116.2 402 1118.9 395.3 1121.7 388.7 1124.4 382 z fill=surface stroke=border strokeWidth=1
+steps/evalIn Path 1414.5 134 1429.5 134 1444.5 134 1459.5 134 1457.8 147.3 1456.2 160.7 1454.5 174 1439.5 174 1424.5 174 1409.5 174 1411.2 160.7 1412.8 147.3 1414.5 134 z fill=surface stroke=border strokeWidth=1
+steps/generator Rect 1357 198 155 40 r12 fill=surface stroke=border strokeWidth=1
+steps/evaluator Rect 1359 286 151 40 r12 fill=surface stroke=border strokeWidth=1
+steps/evalOut Path 1408.3 374 1425.8 374 1443.2 374 1460.7 374 1463.5 380.7 1466.2 387.3 1469 394 1466.2 400.7 1463.5 407.3 1460.7 414 1443.2 414 1425.8 414 1408.3 414 1405.5 407.3 1402.8 400.7 1400 394 1402.8 387.3 1405.5 380.7 1408.3 374 z fill=surface stroke=border strokeWidth=1
+flows/chaining#back Rect 22 20 113.3 20 fill=subtle
+flows/chaining#label Text 24 35 start "Prompt chaining" widths=109.3 font=14/500 "Geist ED" fill=text2
+flows/routing#back Rect 251 120 56.1 20 fill=subtle
+flows/routing#label Text 253 135 start "Routing" widths=52.1 font=14/500 "Geist ED" fill=text2
+flows/parallel#back Rect 617 120 99.6 20 fill=subtle
+flows/parallel#label Text 619 135 start "Parallelization" widths=95.6 font=14/500 "Geist ED" fill=text2
+flows/orchestration#back Rect 983 88 151.3 20 fill=subtle
+flows/orchestration#label Text 985 103 start "Orchestrator-workers" widths=147.3 font=14/500 "Geist ED" fill=text2
+flows/evaluation#back Rect 1349 96 137.1 20 fill=subtle
+flows/evaluation#label Text 1351 111 start "Evaluator-optimizer" widths=133.1 font=14/500 "Geist ED" fill=text2
+steps/chainIn#label Text 129.3 83 middle "In" widths=11.9 font=14/400 "Geist ED" fill=text
+steps/chain1#label Text 129.3 147 middle "LLM Call 1" widths=65.9 font=14/400 "Geist ED" fill=text
+steps/gate#label Text 129.3 235 middle "Gate" widths=30.9 font=14/400 "Geist ED" fill=#1a2028
+steps/chain2#label Text 79 323 middle "LLM Call 2" widths=69.2 font=14/400 "Geist ED" fill=text
+steps/chain3#label Text 79 411 middle "LLM Call 3" widths=69.1 font=14/400 "Geist ED" fill=text
+steps/chainOut#label Text 79 475 middle "Out" widths=23.9 font=14/400 "Geist ED" fill=text
+steps/chainExit#label Text 179.5 323 middle "Exit" widths=25.5 font=14/400 "Geist ED" fill=text
+steps/routeIn#label Text 418.7 183 middle "In" widths=11.9 font=14/400 "Geist ED" fill=text
+steps/router#label Text 418.7 247 middle "LLM Call Router" widths=104.7 font=14/400 "Geist ED" fill=text
+steps/route1#label Text 306 311 middle "LLM Call 1" widths=65.9 font=14/400 "Geist ED" fill=text
+steps/route2#label Text 418 311 middle "LLM Call 2" widths=69.2 font=14/400 "Geist ED" fill=text
+steps/route3#label Text 532 311 middle "LLM Call 3" widths=69.1 font=14/400 "Geist ED" fill=text
+steps/routeOut#label Text 418.7 375 middle "Out" widths=23.9 font=14/400 "Geist ED" fill=text
+steps/parIn#label Text 784.7 183 middle "In" widths=11.9 font=14/400 "Geist ED" fill=text
+steps/par1#label Text 672 247 middle "LLM Call 1" widths=65.9 font=14/400 "Geist ED" fill=text
+steps/par2#label Text 784 247 middle "LLM Call 2" widths=69.2 font=14/400 "Geist ED" fill=text
+steps/par3#label Text 898 247 middle "LLM Call 3" widths=69.1 font=14/400 "Geist ED" fill=text
+steps/aggregator#label Text 784.7 311 middle "Aggregator" widths=74 font=14/400 "Geist ED" fill=#1a2028
+steps/parOut#label Text 784.7 375 middle "Out" widths=23.9 font=14/400 "Geist ED" fill=text
+steps/orchIn#label Text 1150.7 151 middle "In" widths=11.9 font=14/400 "Geist ED" fill=text
+steps/orchestrator#label Text 1150.7 215 middle "Orchestrator" widths=83.9 font=14/400 "Geist ED" fill=text
+steps/worker1#label Text 1038 279 middle "LLM Call 1" widths=65.9 font=14/400 "Geist ED" fill=text
+steps/worker2#label Text 1150 279 middle "LLM Call 2" widths=69.2 font=14/400 "Geist ED" fill=text
+steps/worker3#label Text 1264 279 middle "LLM Call 3" widths=69.1 font=14/400 "Geist ED" fill=text
+steps/synthesizer#label Text 1150.7 343 middle "Synthesizer" widths=77.5 font=14/400 "Geist ED" fill=text
+steps/orchOut#label Text 1150.7 407 middle "Out" widths=23.9 font=14/400 "Geist ED" fill=text
+steps/evalIn#label Text 1434.5 159 middle "In" widths=11.9 font=14/400 "Geist ED" fill=text
+steps/generator#label Text 1434.5 223 middle "LLM Call Generator" widths=126 font=14/400 "Geist ED" fill=text
+steps/evaluator#label Text 1434.5 311 middle "LLM Call Evaluator" widths=122.5 font=14/400 "Geist ED" fill=text
+steps/evalOut#label Text 1434.5 399 middle "Out" widths=23.9 font=14/400 "Geist ED" fill=text
+lines/chain1->gate#back Rect 97.9 174 62.6 24 r3 fill=canvas
+lines/chain1->gate#label Text 129.3 191 middle "Output 1" widths=54.6 font=14/400 "Geist ED" fill=text
+lines/gate->chain2#back Rect 59.3 262 39.4 24 r3 fill=canvas
+lines/gate->chain2#label Text 79 279 middle "Pass" widths=31.4 font=14/400 "Geist ED" fill=text
+lines/chain2->chain3#back Rect 46 350 65.9 24 r3 fill=canvas
+lines/chain2->chain3#label Text 79 367 middle "Output 2" widths=57.9 font=14/400 "Geist ED" fill=text
+lines/gate->chainExit#back Rect 163.9 262 31.1 24 r3 fill=canvas
+lines/gate->chainExit#label Text 179.5 279 middle "Fail" widths=23.1 font=14/400 "Geist ED" fill=text
+lines/generator->evaluator#back Rect 1345.8 250 61.8 24 r3 fill=canvas
+lines/generator->evaluator#label Text 1376.8 267 middle "Solution" widths=53.8 font=14/400 "Geist ED" fill=text
+lines/evaluator->generator#back Rect 1419.7 250 145.1 24 r3 fill=canvas
+lines/evaluator->generator#label Text 1492.2 267 middle "Rejected + Feedback" widths=137.1 font=14/400 "Geist ED" fill=text
+lines/evaluator->evalOut#back Rect 1399.3 338 70.5 24 r3 fill=canvas
+lines/evaluator->evalOut#label Text 1434.5 355 middle "Accepted" widths=62.5 font=14/400 "Geist ED" fill=text

@@ -30,7 +30,8 @@ it("the face has every character the guide examples and the corpus draw, but the
       }
     }
   }
-  for (const { diagram } of types) {
+  const all: ReadonlyArray<Diagram.Any> = types.map((codec) => codec.diagram)
+  for (const diagram of all) {
     look(`${diagram.name}'s guide example`, scene(Diagram.draw(diagram)(diagram.guide.example)))
   }
   let inputs = 0
@@ -38,11 +39,9 @@ it("the face has every character the guide examples and the corpus draw, but the
     const texts: unknown = JSON.parse(fs.readFileSync(new URL(file, CORPUS), "utf8"))
     for (const [i, text] of (Array.isArray(texts) ? texts : []).entries()) {
       const read = typeof text === "string" ? Mermaid.read(types)(text) : undefined
-      const diagram = read && Result.isSuccess(read)
-        ? types.find((t) => t.diagram.name === read.success.type)
-        : undefined
+      const diagram = read && Result.isSuccess(read) ? all.find((d) => d.name === read.success.type) : undefined
       if (read === undefined || Result.isFailure(read) || diagram === undefined) continue
-      look(`${file} #${i}`, scene(Diagram.drawUnknown(diagram.diagram)(read.success.model)))
+      look(`${file} #${i}`, scene(Diagram.drawUnknown(diagram)(read.success.model)))
       inputs++
     }
   }

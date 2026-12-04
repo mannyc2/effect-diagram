@@ -25,8 +25,19 @@ const RULES: ReadonlyArray<Look.Rule> = [
   { when: { role: "node", class: "highlight" }, set: { fill: "accentTint", stroke: "accentTint" } }
 ]
 
+/** Each entry's entries, the top ones under `undefined`. */
+const kidsOf = (model: TreeView): Map<string | undefined, Array<Entry>> => {
+  const ids = new Set(model.entries.map((e) => e.id))
+  const kids = new Map<string | undefined, Array<Entry>>()
+  for (const e of model.entries) {
+    const p = e.parent !== e.id && ids.has(e.parent ?? "") ? e.parent : undefined
+    kids.set(p, [...(kids.get(p) ?? []), e])
+  }
+  return kids
+}
+
 /** Alt text: the counts, then the tree as an indented list. */
-const describe = (model: TreeView, kids: ReadonlyMap<string | undefined, ReadonlyArray<Entry>>): string => {
+export const describe = (model: TreeView, kids = kidsOf(model)): string => {
   const dirs = model.entries.filter((e) => e.kind === "directory").length
   const out = [`${model.title ?? "A tree view"}: ${model.entries.length - dirs} files and ${dirs} directories.`]
   const visit = (e: Entry, depth: number): void => {
@@ -87,12 +98,7 @@ const finish = (scene: Scene.Scene, model: TreeView, context: Diagram.Context): 
 }
 
 export const drawing: Diagram.Drawing<TreeView> = (model, context) => {
-  const ids = new Set(model.entries.map((e) => e.id))
-  const kids = new Map<string | undefined, Array<Entry>>()
-  for (const e of model.entries) {
-    const p = e.parent !== e.id && ids.has(e.parent ?? "") ? e.parent : undefined
-    kids.set(p, [...(kids.get(p) ?? []), e])
-  }
+  const kids = kidsOf(model)
   const nodes = model.entries.map((e) => ({
     key: `entries/${e.id}`,
     id: e.id,
@@ -118,7 +124,8 @@ export const drawing: Diagram.Drawing<TreeView> = (model, context) => {
     metrics: { ...m, space: { ...m.space, nodePadding: [2, 6] } },
     rules: [...RULES, ...context.look.rules]
   }
-  const spec = { type: "treeView", title: model.title, description: describe(model, kids), nodes, edges, groups: [] }
+  const description = model.description ?? describe(model, kids)
+  const spec = { type: "treeView", title: model.title, description, nodes, edges, groups: [] }
   return Run.map(Kit.draw(spec, { ...context, look }), (scene) => finish(scene, model, context))
 }
 

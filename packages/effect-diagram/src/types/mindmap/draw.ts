@@ -43,7 +43,10 @@ const ROOT: Look.Rule = {
 }
 
 /** Alt text: the title, the count, the root and its first branches. */
-const describe = (model: Mindmap, root: Node | undefined, branches: ReadonlyArray<Node>): string => {
+export const describe = (model: Mindmap): string => {
+  const ids = new Set(model.nodes.map((n) => n.id))
+  const root = model.nodes.find((n) => n.parent === n.id || !ids.has(n.parent ?? ""))
+  const branches = model.nodes.filter((n) => n !== root && n.parent === root?.id)
   const head = model.title === undefined ? "A mind map" : `${model.title}: a mind map`
   const around = root === undefined ? "" : ` around ${root.label ?? root.id}`
   const first = branches.slice(0, 4).map((n) => n.label ?? n.id).join("; ")
@@ -99,7 +102,7 @@ const kit = (model: Mindmap, context: Diagram.Context) => {
   const spec: Kit.Spec = {
     type: "mindmap",
     title: model.title,
-    description: model.description ?? describe(model, roots[0], kids.get(roots[0]?.id ?? "") ?? []),
+    description: model.description ?? describe(model),
     nodes: model.nodes.map((n) => ({
       key: `nodes/${n.id}`,
       id: n.id,

@@ -203,19 +203,18 @@ describe("EventModeling", () => {
   })
 
   it("fits the narrow form at 390 px however many lanes: the steps in a third of the room at most, none past that", () => {
-    const pr: Model = {
-      frames: [
-        ["01", "command", "Author.Open"],
-        ["02", "event", "pull_request.opened"],
-        ["03", "processor", "Actions.RunChecks"],
-        ["04", "event", "check_suite.completed"],
-        ["05", "command", "Author.PushToHead"],
-        ["06", "readmodel", "PullRequest.Checks"],
-        ["07", "command", "Reviewer.Review"],
-        ["08", "event", "pull_request_review.submitted"],
-        ["09", "command", "Maintainer.Merge"]
-      ].map(([id = "", kind = "", entity = ""]) => ({ id, kind, entity }))
-    }
+    const rows = [
+      ["01", "command", "Author.Open"],
+      ["02", "event", "pull_request.opened"],
+      ["03", "processor", "Actions.RunChecks"],
+      ["04", "event", "check_suite.completed"],
+      ["05", "command", "Author.PushToHead"],
+      ["06", "readmodel", "PullRequest.Checks"],
+      ["07", "command", "Reviewer.Review"],
+      ["08", "event", "pull_request_review.submitted"],
+      ["09", "command", "Maintainer.Merge"]
+    ] as const
+    const pr: Model = { frames: rows.map(([id, kind, entity]) => ({ id, kind, entity })) }
     const many: Model = {
       frames: Array.from({ length: 40 }, (_, i) => ({ id: `f${i}`, kind: "event", entity: `stream_${i}.happened` }))
     }

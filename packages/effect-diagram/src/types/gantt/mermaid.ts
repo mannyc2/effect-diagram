@@ -204,13 +204,16 @@ const finish = (m: Gantt, cx: Grammar.Context<Gantt>): Gantt => {
     return { ...numbered, ...rest, duration: end }
   })
   const [ids, keys] = [new Set(tasks.flatMap((t) => t.id ?? [])), keysOf(tasks, { key: "tasks", id: "id" })]
-  return { ...m, tasks: tasks.map((t, i) => known(t, [pointer(["tasks", keys[i] ?? ""]), s.spans[i]], ids, cx.report)) }
+  return {
+    ...m,
+    tasks: tasks.map((t, i) => known(t, [pointer(["tasks", keys[i] ?? ""]), s.spans[i] ?? cx.span], ids, cx.report))
+  }
 }
 
 /** A task less its `after` and `until` ids that name no task, each said with the nearest other task as its fix. */
 const known = (
   t: Task,
-  [at, span]: readonly [string, Problem.Span?],
+  [at, span]: readonly [string, Problem.Span],
   ids: ReadonlySet<string>,
   say: Grammar.Report
 ) => {

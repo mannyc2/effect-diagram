@@ -116,7 +116,7 @@ const rowsOf = (G: G, A: Axis, labels: ReadonlyMap<number, K.Measured>, h: numbe
   const fits = (spans: ReadonlyArray<Span>, tasks: ReadonlyArray<number>) => {
     const taken = [...spans]
     return tasks.every((i, k) => {
-      const [span, w] = [spans[k] ?? [0, 0], labels.get(i)?.box.width ?? 0]
+      const [span, w] = [spans[k] ?? ([0, 0] as const), labels.get(i)?.box.width ?? 0]
       const lx = beside(G, taken, span, w, model.tasks[i])
       if (lx !== undefined && lx !== span[0] + G.m.space.nodePadding[0]) taken.push([lx, lx + w])
       return lx !== undefined
@@ -143,7 +143,7 @@ const rowsOf = (G: G, A: Axis, labels: ReadonlyMap<number, K.Measured>, h: numbe
       if (span !== undefined && row !== undefined) {
         row.spans.push(span)
         row.tasks.push(i)
-      } else packed.push({ spans: [span ?? [-Infinity, Infinity]], tasks: [i] }) // unscheduled: shares nothing
+      } else packed.push({ spans: [span ?? ([-Infinity, Infinity] as const)], tasks: [i] }) // unscheduled: shares nothing
     }
     return [...head, ...packed.map((r, n) => ({ line: `rows/${g.id ?? ""}/${n}`, tasks: r.tasks }))]
   })

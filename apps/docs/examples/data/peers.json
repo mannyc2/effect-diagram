@@ -1,0 +1,22 @@
+{
+  "at": "b6c68a2b",
+  "command": "packages/effect-diagram/package.json peerDependencies",
+  "version": "0.1.0-beta.0",
+  "peers": [
+    {
+      "name": "@effect/platform-bun",
+      "range": "~4.2.0",
+      "optional": true
+    },
+    {
+      "name": "@resvg/resvg-wasm",
+      "range": "^2.6.2",
+      "optional": true
+    },
+    {
+      "name": "effect",
+      "range": "~4.2.0",
+      "optional": false
+    }
+  ]
+}

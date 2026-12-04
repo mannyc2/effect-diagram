@@ -1,0 +1,1678 @@
+{
+  "at": "b6c68a2b",
+  "command": "the imports between node_modules/effect/dist/*.js",
+  "version": "4.2.0",
+  "graph": [
+    {
+      "module": "Channel",
+      "imports": [
+        "Array",
+        "Cause",
+        "Chunk",
+        "Context",
+        "Effect",
+        "Exit",
+        "Fiber",
+        "Function",
+        "Iterable",
+        "Latch",
+        "Layer",
+        "MutableRef",
+        "Option",
+        "Pipeable",
+        "Predicate",
+        "PubSub",
+        "Pull",
+        "Queue",
+        "References",
+        "Result",
+        "Schedule",
+        "Scope",
+        "Semaphore",
+        "String",
+        "Take",
+        "Tracer"
+      ]
+    },
+    {
+      "module": "Order",
+      "imports": [
+        "Function",
+        "Reducer"
+      ]
+    },
+    {
+      "module": "TxSubscriptionRef",
+      "imports": [
+        "Effect",
+        "Function",
+        "Inspectable",
+        "Pipeable",
+        "Predicate",
+        "Stream",
+        "TxPubSub",
+        "TxQueue",
+        "TxRef"
+      ]
+    },
+    {
+      "module": "Duration",
+      "imports": [
+        "Combiner",
+        "Equal",
+        "Function",
+        "Hash",
+        "Inspectable",
+        "Option",
+        "Order",
+        "Pipeable",
+        "Predicate",
+        "Reducer"
+      ]
+    },
+    {
+      "module": "Unify",
+      "imports": [
+        "Function"
+      ]
+    },
+    {
+      "module": "TxRef",
+      "imports": [
+        "Effect",
+        "Function",
+        "Pipeable",
+        "Predicate"
+      ]
+    },
+    {
+      "module": "Number",
+      "imports": [
+        "Equivalence",
+        "Function",
+        "Option",
+        "Order",
+        "Predicate",
+        "Reducer"
+      ]
+    },
+    {
+      "module": "SchemaParser",
+      "imports": [
+        "Cause",
+        "Effect",
+        "Exit",
+        "Option",
+        "Result",
+        "SchemaAST",
+        "SchemaIssue"
+      ]
+    },
+    {
+      "module": "SubscriptionRef",
+      "imports": [
+        "Effect",
+        "Function",
+        "Option",
+        "Predicate",
+        "PubSub",
+        "Semaphore",
+        "Stream"
+      ]
+    },
+    {
+      "module": "Effectable",
+      "imports": []
+    },
+    {
+      "module": "FileSystem",
+      "imports": [
+        "Array",
+        "ByteSize",
+        "Cause",
+        "Context",
+        "Effect",
+        "Function",
+        "Layer",
+        "Option",
+        "PathFilter",
+        "PlatformError",
+        "Predicate",
+        "Sink",
+        "Stream"
+      ]
+    },
+    {
+      "module": "SynchronizedRef",
+      "imports": [
+        "Effect",
+        "Function",
+        "Option",
+        "Ref",
+        "Semaphore"
+      ]
+    },
+    {
+      "module": "Graph",
+      "imports": [
+        "Data",
+        "Equal",
+        "Function",
+        "Hash",
+        "MutableHashMap",
+        "Option"
+      ]
+    },
+    {
+      "module": "FiberMap",
+      "imports": [
+        "Cause",
+        "Deferred",
+        "Effect",
+        "Exit",
+        "Fiber",
+        "Filter",
+        "Function",
+        "Iterable",
+        "MutableHashMap",
+        "Option",
+        "Predicate"
+      ]
+    },
+    {
+      "module": "Clock",
+      "imports": []
+    },
+    {
+      "module": "Cron",
+      "imports": [
+        "Array",
+        "Data",
+        "Equal",
+        "Equivalence",
+        "Formatter",
+        "Function",
+        "Hash",
+        "Inspectable",
+        "Number",
+        "Option",
+        "Pipeable",
+        "Predicate",
+        "Result",
+        "String"
+      ]
+    },
+    {
+      "module": "JsonPointer",
+      "imports": []
+    },
+    {
+      "module": "FiberHandle",
+      "imports": [
+        "Cause",
+        "Deferred",
+        "Effect",
+        "Exit",
+        "Fiber",
+        "Filter",
+        "Function",
+        "Option",
+        "Predicate"
+      ]
+    },
+    {
+      "module": "LogLevel",
+      "imports": [
+        "Equivalence",
+        "Order",
+        "References"
+      ]
+    },
+    {
+      "module": "Semaphore",
+      "imports": [
+        "Function",
+        "Predicate"
+      ]
+    },
+    {
+      "module": "Supervisor",
+      "imports": [
+        "Context",
+        "Function",
+        "Layer",
+        "Predicate"
+      ]
+    },
+    {
+      "module": "Redactable",
+      "imports": [
+        "Pipeable",
+        "Predicate"
+      ]
+    },
+    {
+      "module": "TextDiff",
+      "imports": [
+        "Data",
+        "Equal",
+        "Predicate",
+        "Result"
+      ]
+    },
+    {
+      "module": "ManagedRuntime",
+      "imports": [
+        "Context",
+        "Deferred",
+        "Effect",
+        "Exit",
+        "Fiber",
+        "Layer",
+        "Predicate",
+        "Scope"
+      ]
+    },
+    {
+      "module": "MutableHashMap",
+      "imports": [
+        "Equal",
+        "Formatter",
+        "Function",
+        "Hash",
+        "Inspectable",
+        "Option",
+        "Pipeable",
+        "Predicate"
+      ]
+    },
+    {
+      "module": "Boolean",
+      "imports": [
+        "Equivalence",
+        "Function",
+        "Order",
+        "Predicate",
+        "Reducer"
+      ]
+    },
+    {
+      "module": "Runtime",
+      "imports": []
+    },
+    {
+      "module": "Random",
+      "imports": [
+        "Cause",
+        "Effect",
+        "Function",
+        "Predicate"
+      ]
+    },
+    {
+      "module": "Chunk",
+      "imports": [
+        "Array",
+        "Equal",
+        "Equivalence",
+        "Formatter",
+        "Function",
+        "Hash",
+        "Inspectable",
+        "Option",
+        "Order",
+        "Pipeable",
+        "Predicate",
+        "Result"
+      ]
+    },
+    {
+      "module": "Stream",
+      "imports": [
+        "Array",
+        "ByteSize",
+        "Cause",
+        "Channel",
+        "Clock",
+        "Context",
+        "Duration",
+        "Effect",
+        "Equal",
+        "ExecutionPlan",
+        "Exit",
+        "Fiber",
+        "Function",
+        "Iterable",
+        "Latch",
+        "MutableHashMap",
+        "MutableList",
+        "Option",
+        "Predicate",
+        "PubSub",
+        "Pull",
+        "Queue",
+        "RcMap",
+        "RcRef",
+        "Result",
+        "Schedule",
+        "Scope",
+        "Sink",
+        "String"
+      ]
+    },
+    {
+      "module": "Types",
+      "imports": []
+    },
+    {
+      "module": "PrimaryKey",
+      "imports": [
+        "Predicate"
+      ]
+    },
+    {
+      "module": "Logger",
+      "imports": [
+        "Array",
+        "FileSystem",
+        "Formatter",
+        "Function",
+        "Layer",
+        "Predicate",
+        "References"
+      ]
+    },
+    {
+      "module": "HashRing",
+      "imports": [
+        "Function",
+        "Hash",
+        "Iterable",
+        "Predicate",
+        "PrimaryKey"
+      ]
+    },
+    {
+      "module": "Cause",
+      "imports": [
+        "Context"
+      ]
+    },
+    {
+      "module": "Symbol",
+      "imports": [
+        "Predicate"
+      ]
+    },
+    {
+      "module": "SchemaIssue",
+      "imports": [
+        "Array",
+        "Formatter",
+        "Predicate"
+      ]
+    },
+    {
+      "module": "Pipeable",
+      "imports": []
+    },
+    {
+      "module": "Reducer",
+      "imports": []
+    },
+    {
+      "module": "Differ",
+      "imports": []
+    },
+    {
+      "module": "UndefinedOr",
+      "imports": [
+        "Combiner",
+        "Function",
+        "Reducer"
+      ]
+    },
+    {
+      "module": "Request",
+      "imports": [
+        "Equal",
+        "Function",
+        "Predicate"
+      ]
+    },
+    {
+      "module": "SchemaAST",
+      "imports": [
+        "Array",
+        "Cause",
+        "Effect",
+        "Exit",
+        "Formatter",
+        "Function",
+        "Pipeable",
+        "Predicate",
+        "Result",
+        "SchemaGetter",
+        "SchemaIssue",
+        "SchemaTransformation"
+      ]
+    },
+    {
+      "module": "RequestResolver",
+      "imports": [
+        "Array",
+        "Cache",
+        "Context",
+        "Effect",
+        "Exit",
+        "Function",
+        "Iterable",
+        "MutableHashMap",
+        "Pipeable",
+        "Predicate",
+        "Tracer"
+      ]
+    },
+    {
+      "module": "Latch",
+      "imports": []
+    },
+    {
+      "module": "Resource",
+      "imports": [
+        "Context",
+        "Effect",
+        "Exit",
+        "Function",
+        "Predicate",
+        "ScopedRef"
+      ]
+    },
+    {
+      "module": "BigInt",
+      "imports": [
+        "Combiner",
+        "Equivalence",
+        "Function",
+        "Option",
+        "Order",
+        "Predicate",
+        "Reducer"
+      ]
+    },
+    {
+      "module": "Cache",
+      "imports": [
+        "Context",
+        "Duration",
+        "Function",
+        "Iterable",
+        "MutableHashMap",
+        "Option",
+        "Result"
+      ]
+    },
+    {
+      "module": "Arbitrary",
+      "imports": [
+        "Cause",
+        "Formatter",
+        "Function",
+        "Predicate"
+      ]
+    },
+    {
+      "module": "MutableHashSet",
+      "imports": [
+        "Formatter",
+        "Function",
+        "Inspectable",
+        "MutableHashMap",
+        "Pipeable",
+        "Predicate"
+      ]
+    },
+    {
+      "module": "ScopedRef",
+      "imports": [
+        "Effect",
+        "Exit",
+        "Function",
+        "Scope",
+        "SynchronizedRef"
+      ]
+    },
+    {
+      "module": "Formatter",
+      "imports": [
+        "Redactable"
+      ]
+    },
+    {
+      "module": "Iterable",
+      "imports": [
+        "Equal",
+        "Function",
+        "Option",
+        "Predicate",
+        "Result",
+        "Tuple"
+      ]
+    },
+    {
+      "module": "Console",
+      "imports": [
+        "Function"
+      ]
+    },
+    {
+      "module": "Tuple",
+      "imports": [
+        "Combiner",
+        "Equivalence",
+        "Function",
+        "Order",
+        "Predicate",
+        "Reducer"
+      ]
+    },
+    {
+      "module": "SchemaGetter",
+      "imports": [
+        "Array",
+        "DateTime",
+        "Effect",
+        "Function",
+        "Option",
+        "Pipeable",
+        "Predicate",
+        "Result",
+        "SchemaIssue",
+        "String"
+      ]
+    },
+    {
+      "module": "RcRef",
+      "imports": []
+    },
+    {
+      "module": "FiberSet",
+      "imports": [
+        "Cause",
+        "Deferred",
+        "Effect",
+        "Exit",
+        "Fiber",
+        "Filter",
+        "Function",
+        "Iterable",
+        "Predicate"
+      ]
+    },
+    {
+      "module": "IgnoreFile",
+      "imports": [
+        "Data",
+        "PathFilter",
+        "Result"
+      ]
+    },
+    {
+      "module": "LayerMap",
+      "imports": [
+        "Context",
+        "Duration",
+        "Effect",
+        "Function",
+        "Layer",
+        "RcMap",
+        "Scope"
+      ]
+    },
+    {
+      "module": "Queue",
+      "imports": [
+        "Array",
+        "Function",
+        "MutableList",
+        "Option",
+        "Predicate",
+        "Pull"
+      ]
+    },
+    {
+      "module": "Sink",
+      "imports": [
+        "Array",
+        "Cause",
+        "Channel",
+        "Clock",
+        "Duration",
+        "Effect",
+        "Exit",
+        "Function",
+        "Option",
+        "Pipeable",
+        "Predicate",
+        "PubSub",
+        "Pull",
+        "Queue",
+        "Result",
+        "Scope"
+      ]
+    },
+    {
+      "module": "Option",
+      "imports": [
+        "Combiner",
+        "Equal",
+        "Equivalence",
+        "Function",
+        "Order",
+        "Predicate",
+        "Reducer"
+      ]
+    },
+    {
+      "module": "Terminal",
+      "imports": [
+        "Context",
+        "Predicate",
+        "Schema"
+      ]
+    },
+    {
+      "module": "References",
+      "imports": [
+        "Scheduler",
+        "Tracer"
+      ]
+    },
+    {
+      "module": "index",
+      "imports": [
+        "Arbitrary",
+        "Array",
+        "BigDecimal",
+        "BigInt",
+        "Boolean",
+        "Brand",
+        "ByteSize",
+        "Bytes",
+        "Cache",
+        "Cause",
+        "Channel",
+        "ChannelSchema",
+        "Chunk",
+        "Clock",
+        "Codegen",
+        "Combiner",
+        "Config",
+        "ConfigProvider",
+        "Console",
+        "Context",
+        "Cron",
+        "Data",
+        "DateTime",
+        "Deferred",
+        "Differ",
+        "Duration",
+        "Effect",
+        "Effectable",
+        "Equal",
+        "Equivalence",
+        "ErrorReporter",
+        "ExecutionPlan",
+        "Exit",
+        "Fiber",
+        "FiberHandle",
+        "FiberMap",
+        "FiberSet",
+        "FileSystem",
+        "Filter",
+        "Formatter",
+        "Function",
+        "Glob",
+        "Graph",
+        "HKT",
+        "Hash",
+        "HashMap",
+        "HashRing",
+        "HashSet",
+        "IgnoreFile",
+        "Inspectable",
+        "Iterable",
+        "JsonPatch",
+        "JsonPointer",
+        "JsonSchema",
+        "Latch",
+        "Layer",
+        "LayerMap",
+        "LayerRef",
+        "LogLevel",
+        "Logger",
+        "ManagedRuntime",
+        "Match",
+        "Metric",
+        "MutableHashMap",
+        "MutableHashSet",
+        "MutableList",
+        "MutableRef",
+        "Newtype",
+        "NonEmptyIterable",
+        "Number",
+        "Optic",
+        "Option",
+        "Order",
+        "Ordering",
+        "PartitionedSemaphore",
+        "Path",
+        "PathFilter",
+        "Pipeable",
+        "PlatformError",
+        "Pool",
+        "Predicate",
+        "PrimaryKey",
+        "PubSub",
+        "Pull",
+        "Queue",
+        "Random",
+        "Rational",
+        "RcMap",
+        "RcRef",
+        "Record",
+        "Redactable",
+        "Redacted",
+        "Reducer",
+        "Ref",
+        "References",
+        "RegExp",
+        "Request",
+        "RequestResolver",
+        "Resource",
+        "Result",
+        "Runtime",
+        "Schedule",
+        "Scheduler",
+        "Schema",
+        "SchemaAST",
+        "SchemaGetter",
+        "SchemaIssue",
+        "SchemaParser",
+        "SchemaRepresentation",
+        "SchemaTransformation",
+        "Scope",
+        "ScopedCache",
+        "ScopedRef",
+        "SemVer",
+        "SemVerRange",
+        "Semaphore",
+        "Sink",
+        "StandardSchema",
+        "Stdio",
+        "Stream",
+        "String",
+        "Struct",
+        "SubscriptionRef",
+        "Supervisor",
+        "Symbol",
+        "SynchronizedRef",
+        "Take",
+        "Terminal",
+        "TextDiff",
+        "Tracer",
+        "Trie",
+        "Tuple",
+        "TxChunk",
+        "TxDeferred",
+        "TxHashMap",
+        "TxHashSet",
+        "TxPriorityQueue",
+        "TxPubSub",
+        "TxQueue",
+        "TxReentrantLock",
+        "TxRef",
+        "TxSemaphore",
+        "TxSubscriptionRef",
+        "Types",
+        "UndefinedOr",
+        "Unify",
+        "Utils",
+        "Version"
+      ]
+    },
+    {
+      "module": "LayerRef",
+      "imports": [
+        "Context",
+        "Effect",
+        "Function",
+        "Layer",
+        "RcRef"
+      ]
+    },
+    {
+      "module": "JsonPatch",
+      "imports": [
+        "JsonPointer"
+      ]
+    },
+    {
+      "module": "TxPriorityQueue",
+      "imports": [
+        "Chunk",
+        "Effect",
+        "Function",
+        "Inspectable",
+        "Option",
+        "Pipeable",
+        "Predicate",
+        "TxRef"
+      ]
+    },
+    {
+      "module": "Equal",
+      "imports": [
+        "Hash"
+      ]
+    },
+    {
+      "module": "Config",
+      "imports": [
+        "Cause",
+        "ConfigProvider",
+        "Effect",
+        "Effectable",
+        "Function",
+        "LogLevel",
+        "Option",
+        "Predicate",
+        "Record",
+        "Result",
+        "Schema",
+        "SchemaAST",
+        "SchemaGetter",
+        "SchemaIssue",
+        "SchemaParser",
+        "SchemaTransformation"
+      ]
+    },
+    {
+      "module": "Version",
+      "imports": []
+    },
+    {
+      "module": "SchemaTransformation",
+      "imports": [
+        "BigDecimal",
+        "ByteSize",
+        "DateTime",
+        "Duration",
+        "Effect",
+        "Formatter",
+        "Function",
+        "Option",
+        "Pipeable",
+        "Predicate",
+        "SchemaGetter",
+        "SchemaIssue"
+      ]
+    },
+    {
+      "module": "RcMap",
+      "imports": [
+        "Cause",
+        "Clock",
+        "Context",
+        "Deferred",
+        "Duration",
+        "Effect",
+        "Exit",
+        "Fiber",
+        "Function",
+        "MutableHashMap",
+        "Pipeable",
+        "Scope"
+      ]
+    },
+    {
+      "module": "Rational",
+      "imports": [
+        "BigDecimal",
+        "BigInt",
+        "Equal",
+        "Equivalence",
+        "Function",
+        "Hash",
+        "Inspectable",
+        "Option",
+        "Order",
+        "Pipeable",
+        "Predicate"
+      ]
+    },
+    {
+      "module": "Pull",
+      "imports": [
+        "Cause",
+        "Exit",
+        "Filter",
+        "Function",
+        "Result"
+      ]
+    },
+    {
+      "module": "SemVer",
+      "imports": [
+        "Data",
+        "Equal",
+        "Equivalence",
+        "Function",
+        "Hash",
+        "Inspectable",
+        "Option",
+        "Order",
+        "Pipeable",
+        "Predicate",
+        "Result"
+      ]
+    },
+    {
+      "module": "Array",
+      "imports": [
+        "Equal",
+        "Equivalence",
+        "Function",
+        "Hash",
+        "Iterable",
+        "Option",
+        "Order",
+        "Record",
+        "Reducer",
+        "Result",
+        "Tuple"
+      ]
+    },
+    {
+      "module": "ByteSize",
+      "imports": [
+        "BigInt",
+        "Function",
+        "Option"
+      ]
+    },
+    {
+      "module": "DateTime",
+      "imports": [
+        "Context",
+        "Effect",
+        "Function",
+        "Layer"
+      ]
+    },
+    {
+      "module": "Codegen",
+      "imports": [
+        "Predicate"
+      ]
+    },
+    {
+      "module": "Redacted",
+      "imports": [
+        "Equal",
+        "Equivalence",
+        "Hash",
+        "Predicate"
+      ]
+    },
+    {
+      "module": "PlatformError",
+      "imports": [
+        "Data",
+        "Predicate"
+      ]
+    },
+    {
+      "module": "Pool",
+      "imports": [
+        "Clock",
+        "Context",
+        "Duration",
+        "Effect",
+        "Fiber",
+        "Function",
+        "Pipeable",
+        "Predicate",
+        "Queue",
+        "Scope",
+        "Semaphore"
+      ]
+    },
+    {
+      "module": "MutableRef",
+      "imports": [
+        "Equal",
+        "Function",
+        "Inspectable"
+      ]
+    },
+    {
+      "module": "Bytes",
+      "imports": [
+        "Equivalence",
+        "Order"
+      ]
+    },
+    {
+      "module": "Equivalence",
+      "imports": [
+        "Function",
+        "Reducer"
+      ]
+    },
+    {
+      "module": "TxSemaphore",
+      "imports": [
+        "Effect",
+        "Function",
+        "Inspectable",
+        "Pipeable",
+        "Predicate",
+        "TxRef"
+      ]
+    },
+    {
+      "module": "Exit",
+      "imports": []
+    },
+    {
+      "module": "JsonSchema",
+      "imports": [
+        "JsonPointer",
+        "Predicate"
+      ]
+    },
+    {
+      "module": "TxChunk",
+      "imports": [
+        "Chunk",
+        "Effect",
+        "Formatter",
+        "Function",
+        "Inspectable",
+        "Pipeable",
+        "Predicate",
+        "TxRef"
+      ]
+    },
+    {
+      "module": "String",
+      "imports": [
+        "Equivalence",
+        "Function",
+        "Number",
+        "Option",
+        "Order",
+        "Predicate",
+        "Reducer"
+      ]
+    },
+    {
+      "module": "BigDecimal",
+      "imports": [
+        "Equal",
+        "Equivalence",
+        "Function",
+        "Hash",
+        "Inspectable",
+        "Option",
+        "Order",
+        "Pipeable",
+        "Predicate"
+      ]
+    },
+    {
+      "module": "TxReentrantLock",
+      "imports": [
+        "Effect",
+        "Function",
+        "HashMap",
+        "Inspectable",
+        "Option",
+        "Pipeable",
+        "Predicate",
+        "TxRef"
+      ]
+    },
+    {
+      "module": "Stdio",
+      "imports": [
+        "Context",
+        "Effect",
+        "Layer",
+        "Sink",
+        "Stream"
+      ]
+    },
+    {
+      "module": "Schedule",
+      "imports": [
+        "Cause",
+        "Context",
+        "Cron",
+        "Duration",
+        "Function",
+        "Pipeable",
+        "Predicate",
+        "Pull",
+        "Result"
+      ]
+    },
+    {
+      "module": "SchemaRepresentation",
+      "imports": [
+        "Option",
+        "Schema",
+        "SchemaAST",
+        "SchemaGetter"
+      ]
+    },
+    {
+      "module": "Scheduler",
+      "imports": [
+        "Context"
+      ]
+    },
+    {
+      "module": "Schema",
+      "imports": [
+        "Array",
+        "BigDecimal",
+        "ByteSize",
+        "Cause",
+        "Chunk",
+        "Data",
+        "DateTime",
+        "Duration",
+        "Effect",
+        "Equal",
+        "Exit",
+        "Formatter",
+        "Function",
+        "HashMap",
+        "HashSet",
+        "Inspectable",
+        "Number",
+        "Option",
+        "Order",
+        "Pipeable",
+        "Predicate",
+        "Rational",
+        "Redacted",
+        "RegExp",
+        "Result",
+        "SchemaAST",
+        "SchemaGetter",
+        "SchemaIssue",
+        "SchemaParser",
+        "SchemaTransformation",
+        "SemVer",
+        "SemVerRange",
+        "Struct"
+      ]
+    },
+    {
+      "module": "HashMap",
+      "imports": []
+    },
+    {
+      "module": "Fiber",
+      "imports": [
+        "Predicate"
+      ]
+    },
+    {
+      "module": "Match",
+      "imports": [
+        "Predicate"
+      ]
+    },
+    {
+      "module": "StandardSchema",
+      "imports": []
+    },
+    {
+      "module": "Struct",
+      "imports": [
+        "Combiner",
+        "Equivalence",
+        "Function",
+        "Order",
+        "Reducer"
+      ]
+    },
+    {
+      "module": "ScopedCache",
+      "imports": [
+        "Array",
+        "Cause",
+        "Context",
+        "Deferred",
+        "Duration",
+        "Exit",
+        "Fiber",
+        "Function",
+        "MutableHashMap",
+        "Option",
+        "Predicate",
+        "Scope",
+        "Tracer"
+      ]
+    },
+    {
+      "module": "Data",
+      "imports": [
+        "Pipeable",
+        "Predicate"
+      ]
+    },
+    {
+      "module": "Function",
+      "imports": [
+        "Pipeable"
+      ]
+    },
+    {
+      "module": "TxHashMap",
+      "imports": [
+        "Effect",
+        "Formatter",
+        "Function",
+        "HashMap",
+        "Inspectable",
+        "Option",
+        "Pipeable",
+        "Predicate",
+        "TxRef"
+      ]
+    },
+    {
+      "module": "Effect",
+      "imports": [
+        "Context",
+        "Duration",
+        "Exit",
+        "Function",
+        "Metric",
+        "References",
+        "Supervisor"
+      ]
+    },
+    {
+      "module": "MutableList",
+      "imports": []
+    },
+    {
+      "module": "Tracer",
+      "imports": [
+        "Context",
+        "Function",
+        "Option"
+      ]
+    },
+    {
+      "module": "PartitionedSemaphore",
+      "imports": [
+        "Effect",
+        "Exit",
+        "Function",
+        "MutableHashMap",
+        "Option",
+        "Predicate"
+      ]
+    },
+    {
+      "module": "Scope",
+      "imports": []
+    },
+    {
+      "module": "Newtype",
+      "imports": [
+        "Function",
+        "Optic"
+      ]
+    },
+    {
+      "module": "Path",
+      "imports": [
+        "Context",
+        "Effect",
+        "Function",
+        "Layer",
+        "Option",
+        "PlatformError"
+      ]
+    },
+    {
+      "module": "Inspectable",
+      "imports": [
+        "Formatter",
+        "Predicate",
+        "Redactable"
+      ]
+    },
+    {
+      "module": "Trie",
+      "imports": []
+    },
+    {
+      "module": "HKT",
+      "imports": []
+    },
+    {
+      "module": "Brand",
+      "imports": [
+        "Array",
+        "Option",
+        "Result",
+        "SchemaAST",
+        "SchemaIssue"
+      ]
+    },
+    {
+      "module": "ConfigProvider",
+      "imports": [
+        "Array",
+        "Context",
+        "Data",
+        "Effect",
+        "FileSystem",
+        "Formatter",
+        "Function",
+        "Layer",
+        "Path",
+        "Predicate",
+        "String"
+      ]
+    },
+    {
+      "module": "NonEmptyIterable",
+      "imports": []
+    },
+    {
+      "module": "Context",
+      "imports": [
+        "Effectable",
+        "Equal",
+        "Function",
+        "Hash",
+        "Option"
+      ]
+    },
+    {
+      "module": "Deferred",
+      "imports": [
+        "Function",
+        "Option",
+        "Pipeable",
+        "Predicate"
+      ]
+    },
+    {
+      "module": "Utils",
+      "imports": []
+    },
+    {
+      "module": "RegExp",
+      "imports": [
+        "Predicate"
+      ]
+    },
+    {
+      "module": "Predicate",
+      "imports": [
+        "Function"
+      ]
+    },
+    {
+      "module": "ExecutionPlan",
+      "imports": [
+        "Context",
+        "Function",
+        "Layer",
+        "Pipeable",
+        "Predicate",
+        "Schedule"
+      ]
+    },
+    {
+      "module": "TxPubSub",
+      "imports": [
+        "Array",
+        "Effect",
+        "Function",
+        "Inspectable",
+        "Pipeable",
+        "Predicate",
+        "TxQueue",
+        "TxRef"
+      ]
+    },
+    {
+      "module": "Result",
+      "imports": [
+        "Equivalence",
+        "Function",
+        "Predicate"
+      ]
+    },
+    {
+      "module": "Metric",
+      "imports": [
+        "Array",
+        "Context",
+        "Duration",
+        "Function",
+        "Layer",
+        "Order",
+        "Pipeable",
+        "Predicate",
+        "String"
+      ]
+    },
+    {
+      "module": "Hash",
+      "imports": [
+        "Function"
+      ]
+    },
+    {
+      "module": "Glob",
+      "imports": [
+        "Formatter",
+        "Function",
+        "Inspectable",
+        "Pipeable"
+      ]
+    },
+    {
+      "module": "SemVerRange",
+      "imports": [
+        "Equal",
+        "Function",
+        "Hash",
+        "Inspectable",
+        "Option",
+        "Pipeable",
+        "Predicate",
+        "Result",
+        "SemVer"
+      ]
+    },
+    {
+      "module": "Filter",
+      "imports": [
+        "Equal",
+        "Function",
+        "Option",
+        "Predicate",
+        "Result"
+      ]
+    },
+    {
+      "module": "Record",
+      "imports": [
+        "Equal",
+        "Function",
+        "Option",
+        "Reducer",
+        "Result"
+      ]
+    },
+    {
+      "module": "ChannelSchema",
+      "imports": [
+        "Channel",
+        "Effect",
+        "Function",
+        "Schema"
+      ]
+    },
+    {
+      "module": "Optic",
+      "imports": [
+        "Array",
+        "Function",
+        "Option",
+        "Predicate",
+        "Result",
+        "SchemaAST",
+        "SchemaIssue",
+        "Struct"
+      ]
+    },
+    {
+      "module": "PubSub",
+      "imports": [
+        "Array",
+        "Context",
+        "Deferred",
+        "Effect",
+        "Exit",
+        "Function",
+        "Latch",
+        "MutableList",
+        "MutableRef",
+        "Number",
+        "Option",
+        "Pipeable",
+        "Predicate",
+        "Scope"
+      ]
+    },
+    {
+      "module": "Combiner",
+      "imports": []
+    },
+    {
+      "module": "Ordering",
+      "imports": [
+        "Function",
+        "Reducer"
+      ]
+    },
+    {
+      "module": "Layer",
+      "imports": [
+        "Context",
+        "Deferred",
+        "Function",
+        "Pipeable",
+        "Predicate",
+        "References",
+        "Scope",
+        "Tracer"
+      ]
+    },
+    {
+      "module": "TxQueue",
+      "imports": [
+        "Cause",
+        "Chunk",
+        "Effect",
+        "Function",
+        "Inspectable",
+        "Option",
+        "Predicate",
+        "Pull",
+        "TxChunk",
+        "TxRef"
+      ]
+    },
+    {
+      "module": "TxHashSet",
+      "imports": [
+        "Effect",
+        "Formatter",
+        "Function",
+        "HashSet",
+        "Inspectable",
+        "Pipeable",
+        "Predicate",
+        "TxRef"
+      ]
+    },
+    {
+      "module": "Ref",
+      "imports": [
+        "Effect",
+        "Function",
+        "MutableRef"
+      ]
+    },
+    {
+      "module": "Take",
+      "imports": [
+        "Cause",
+        "Effect",
+        "Exit"
+      ]
+    },
+    {
+      "module": "TxDeferred",
+      "imports": [
+        "Effect",
+        "Function",
+        "Inspectable",
+        "Option",
+        "Pipeable",
+        "Predicate",
+        "Result",
+        "TxRef"
+      ]
+    },
+    {
+      "module": "HashSet",
+      "imports": [
+        "Function"
+      ]
+    },
+    {
+      "module": "ErrorReporter",
+      "imports": [
+        "Effect",
+        "Layer",
+        "LogLevel"
+      ]
+    },
+    {
+      "module": "PathFilter",
+      "imports": [
+        "Formatter",
+        "Function",
+        "Inspectable",
+        "Pipeable"
+      ]
+    }
+  ]
+}

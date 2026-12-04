@@ -1,0 +1,7 @@
+{
+  // The docs app: pages, islands, the build (bun) and its tests. It imports the library by name, as an app does.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "types": ["bun", "node"], "resolveJsonModule": true },
+  "include": ["."],
+  "exclude": ["dist", "exp", ".build"]
+}

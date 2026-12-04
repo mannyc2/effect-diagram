@@ -1,0 +1,56 @@
+// A type of your own: a line of stops, like a transit line's strip map. `Part.collection` marks each list of parts, `Part.ref`
+// each field that names a part; the library's checks and fixes follow from those two marks.
+import * as Diagram from "effect-diagram/Diagram"
+import * as Kernel from "effect-diagram/Kernel"
+import * as Part from "effect-diagram/Part"
+import * as Scene from "effect-diagram/Scene"
+import * as Schema from "effect/Schema"
+
+const Stop = Schema.Struct({ id: Part.Id, name: Schema.String })
+const Hop = Schema.Struct({ id: Schema.optionalKey(Part.Id), from: Part.ref("stops"), to: Part.ref("stops") })
+
+const Model = Schema.Struct({
+  title: Schema.optionalKey(Schema.String),
+  stops: Part.collection(Stop, { role: "node", label: "name", order: true }),
+  hops: Part.collection(Hop, { role: "edge" })
+})
+type Model = typeof Model.Type
+
+const drawing: Diagram.Drawing<Model> = (model, cx) => {
+  const [gap, y, r] = [110, 24, 7]
+  const x = new Map(model.stops.map((s, i) => [s.id, 50 + i * gap]))
+  const marks: Array<Scene.Mark> = []
+  for (const hop of model.hops) {
+    const [a, b] = [x.get(hop.from), x.get(hop.to)]
+    // A hop to a stop that isn't there is skipped, never thrown: drawing is total.
+    if (a === undefined || b === undefined) continue
+    const part = `hops/${hop.id ?? `${hop.from}-${hop.to}`}`
+    marks.push({ _tag: "Path", id: part, part, role: "edge", outline: { points: [a, y, b, y], closed: false }, paint: { stroke: "accent", strokeWidth: 4 } })
+  }
+  for (const stop of model.stops) {
+    const [at, part] = [x.get(stop.id) ?? 0, `stops/${stop.id}`]
+    const label = cx.measure({ text: stop.name, font: cx.look.metrics.font })
+    marks.push({ _tag: "Ellipse", id: part, part, role: "node", cx: at, cy: y, rx: r, ry: r, paint: { fill: "canvas", stroke: "accent", strokeWidth: 3 } })
+    marks.push({ _tag: "Text", id: `${part}:name`, part, role: "label", x: at, y: y + 30, lines: label.lines, widths: label.widths, font: cx.look.metrics.font, anchor: "middle" })
+  }
+  const width = 100 + Math.max(0, model.stops.length - 1) * gap
+  return Kernel.done({ ...Scene.empty(width, 70), type: "line", title: model.title ?? "", marks })
+}
+
+export const Line = Diagram.make(Model, {
+  name: "line",
+  drawing,
+  guide: {
+    use: "Stops in order along one line.",
+    avoid: "Networks with branches: a flowchart draws those.",
+    // The spans `Diagram.drawUnknown` runs, in order (packages/effect-diagram/src/Diagram.ts).
+    example: {
+      title: "The spans of one drawUnknown",
+      stops: [{ id: "check", name: "check" }, { id: "measure", name: "measure" }, { id: "layout", name: "layout" }, {
+        id: "paint",
+        name: "paint"
+      }],
+      hops: [{ from: "check", to: "measure" }, { from: "measure", to: "layout" }, { from: "layout", to: "paint" }]
+    }
+  }
+})

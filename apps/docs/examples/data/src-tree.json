@@ -1,0 +1,130 @@
+{
+  "at": "b6c68a2b",
+  "command": "ls packages/effect-diagram/src",
+  "tree": [
+    {
+      "name": "Agent.ts",
+      "lines": 776
+    },
+    {
+      "name": "Board.ts",
+      "lines": 165
+    },
+    {
+      "name": "Cli.ts",
+      "lines": 315
+    },
+    {
+      "name": "Data.ts",
+      "lines": 165
+    },
+    {
+      "name": "Diagram.ts",
+      "lines": 312
+    },
+    {
+      "name": "Drag.ts",
+      "lines": 290
+    },
+    {
+      "name": "Fit.ts",
+      "lines": 230
+    },
+    {
+      "name": "FontFiles.ts",
+      "lines": 109
+    },
+    {
+      "name": "Grammar.ts",
+      "lines": 136
+    },
+    {
+      "name": "GraphView.ts",
+      "lines": 52
+    },
+    {
+      "name": "Kernel.ts",
+      "lines": 79
+    },
+    {
+      "name": "Layout.ts",
+      "lines": 275
+    },
+    {
+      "name": "Look.ts",
+      "lines": 337
+    },
+    {
+      "name": "Mermaid.ts",
+      "lines": 307
+    },
+    {
+      "name": "Motion.ts",
+      "lines": 248
+    },
+    {
+      "name": "Part.ts",
+      "lines": 358
+    },
+    {
+      "name": "Patch.ts",
+      "lines": 226
+    },
+    {
+      "name": "Png.ts",
+      "lines": 126
+    },
+    {
+      "name": "Problem.ts",
+      "lines": 163
+    },
+    {
+      "name": "Scale.ts",
+      "lines": 189
+    },
+    {
+      "name": "Scene.ts",
+      "lines": 360
+    },
+    {
+      "name": "Svg.ts",
+      "lines": 273
+    },
+    {
+      "name": "Text.ts",
+      "lines": 154
+    },
+    {
+      "name": "Track.ts",
+      "lines": 232
+    },
+    {
+      "name": "engines/",
+      "children": 7
+    },
+    {
+      "name": "fonts/",
+      "children": 1
+    },
+    {
+      "name": "index.ts",
+      "lines": 31
+    },
+    {
+      "name": "internal/",
+      "children": 31
+    },
+    {
+      "name": "testing/",
+      "children": 5
+    },
+    {
+      "name": "types/",
+      "children": 33
+    },
+    {
+      "name": "ui/",
+      "children": 2
+    }
+  ]
+}

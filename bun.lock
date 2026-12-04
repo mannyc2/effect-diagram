@@ -23,6 +23,13 @@
         "vitest": "5.1.2",
       },
     },
+    "apps/docs": {
+      "name": "effect-diagram-docs",
+      "dependencies": {
+        "effect": "4.2.0",
+        "effect-diagram": "workspace:*",
+      },
+    },
     "packages/effect-diagram": {
       "name": "effect-diagram",
       "version": "0.1.0-beta.0",
@@ -304,6 +311,8 @@
     "effect": ["effect@4.2.0", "", {}, "sha512-F5lnrhVrAME4UWzeguo4Wi7PEKzWB9hLWa23FU1ZN5j3mY0EgJkLw0Oi+7Xu06IS+ek6Lyhop1lT3mN0+f6yvQ=="],
 
     "effect-diagram": ["effect-diagram@workspace:packages/effect-diagram"],
+
+    "effect-diagram-docs": ["effect-diagram-docs@workspace:apps/docs"],
 
     "emoji-regex": ["emoji-regex@10.6.0", "", {}, "sha512-toUI84YS5YmxW219erniWD0CIVOo46xGKColeNQRgOzDorgBi1v4D71/OFzgD9GO2UGKIv1C3Sp8DAn0+j5w7A=="],
 

@@ -1,0 +1,138 @@
+{
+  "at": "b6c68a2b",
+  "command": "the entries of packages/effect-diagram/test/corpus/*-docs.json",
+  "corpus": [
+    {
+      "key": "agentflow",
+      "examples": 12
+    },
+    {
+      "key": "architecture",
+      "examples": 6
+    },
+    {
+      "key": "block",
+      "examples": 30
+    },
+    {
+      "key": "c4",
+      "examples": 6
+    },
+    {
+      "key": "class",
+      "examples": 38
+    },
+    {
+      "key": "cynefin",
+      "examples": 3
+    },
+    {
+      "key": "er",
+      "examples": 25
+    },
+    {
+      "key": "eventmodeling",
+      "examples": 12
+    },
+    {
+      "key": "flowchart",
+      "examples": 114
+    },
+    {
+      "key": "gantt",
+      "examples": 11
+    },
+    {
+      "key": "gitgraph",
+      "examples": 35
+    },
+    {
+      "key": "info",
+      "examples": 2
+    },
+    {
+      "key": "ishikawa",
+      "examples": 1
+    },
+    {
+      "key": "journey",
+      "examples": 1
+    },
+    {
+      "key": "kanban",
+      "examples": 3
+    },
+    {
+      "key": "mindmap",
+      "examples": 13
+    },
+    {
+      "key": "packet",
+      "examples": 4
+    },
+    {
+      "key": "pie",
+      "examples": 2
+    },
+    {
+      "key": "quadrant",
+      "examples": 3
+    },
+    {
+      "key": "radar",
+      "examples": 3
+    },
+    {
+      "key": "railroad",
+      "examples": 14
+    },
+    {
+      "key": "requirement",
+      "examples": 9
+    },
+    {
+      "key": "sankey",
+      "examples": 8
+    },
+    {
+      "key": "sequence",
+      "examples": 38
+    },
+    {
+      "key": "state",
+      "examples": 22
+    },
+    {
+      "key": "swimlane",
+      "examples": 13
+    },
+    {
+      "key": "timeline",
+      "examples": 14
+    },
+    {
+      "key": "treemap",
+      "examples": 8
+    },
+    {
+      "key": "treeview",
+      "examples": 13
+    },
+    {
+      "key": "usecase",
+      "examples": 24
+    },
+    {
+      "key": "venn",
+      "examples": 8
+    },
+    {
+      "key": "wardley",
+      "examples": 19
+    },
+    {
+      "key": "xychart",
+      "examples": 8
+    }
+  ]
+}

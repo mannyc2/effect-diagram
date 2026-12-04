@@ -5,7 +5,8 @@
   "description": "The effect-diagram workspace: the published packages under packages/, the gates and the yardstick under bench/.",
   "license": "MIT",
   "workspaces": [
-    "packages/*"
+    "packages/*",
+    "apps/*"
   ],
   "scripts": {
     "prepare": "effect-tsgo patch",
@@ -25,7 +26,8 @@
     "ab": "bun bench/ab.ts",
     "audit": "bun bench/audit/audit.ts",
     "plant": "bun bench/plant.ts",
-    "effect-main": "bun bench/effect-main.ts"
+    "effect-main": "bun bench/effect-main.ts",
+    "docs:build": "bun --cwd apps/docs run build"
   },
   "devDependencies": {
     "@effect/platform-bun": "4.2.0",

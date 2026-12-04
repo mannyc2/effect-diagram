@@ -188,20 +188,24 @@ const drawing: Diagram.Drawing<Model> = (model, cx) => {
     text(part, `${part}:label`, x + 16, y, m, small)
     x += 16 + m.width + 16
   }
-  const counts = model.categories.map((c) =>
-    `${c.label.toLowerCase()} ${model.elements.filter((e) => e.category === c.id).length}`
-  )
   return Kernel.done({
     ...Scene.empty(Math.min(W, Math.max(extent, x) + margin), y + type.caption.line + margin),
     type: "periodic",
     title: model.title ?? "",
-    description:
-      `The periodic table, ${model.elements.length} elements in 7 periods and two f-block rows, by category: ${
-        counts.join(", ")
-      }.`,
+    description: describe(model),
     marks,
     palette
   })
+}
+
+/** The table in words: the drawing's description, and what `Diagram.describe` says of a model (a card's alt). */
+const describe = (model: Model): string => {
+  const counts = model.categories.map((c) =>
+    `${c.label.toLowerCase()} ${model.elements.filter((e) => e.category === c.id).length}`
+  )
+  return `The periodic table, ${model.elements.length} elements in 7 periods and two f-block rows, by category: ${
+    counts.join(", ")
+  }.`
 }
 
 const example: Model = {
@@ -215,6 +219,7 @@ const example: Model = {
 export const PeriodicTable = Diagram.make(Model, {
   name: "periodic",
   drawing,
+  describe,
   guide: {
     use: "Elements placed by period and group, coloured by category.",
     avoid: "Values over time: an XY chart draws those.",

@@ -1,0 +1,46 @@
+xychart 960x480
+accent #3764cd #94b7fe
+border #808790 #6e757e
+canvas #ffffff #111418
+grid #dfe3e8 #2c3136
+text #1a2028 #eceff2
+text2 #535c66 #b5bbc2
+title Text 32 53.1 start "Earthquakes of M4.5 and more, in one day (UTC)" widths=462.5 font=20/600 "Geist ED" fill=text
+axis.value.title Text 32 88.3 start "magnitude" widths=62.4 font=12/600 "Geist ED" fill=text2
+grid.0 Path 57.8 424 347.9 424 637.9 424 928 424 fill=none stroke=grid strokeWidth=1
+axis.0 Text 49.8 428.3 end "4" widths=7.5 font=12/500 "Geist ED" fill=text2
+grid.1 Path 57.8 360 347.9 360 637.9 360 928 360 fill=none stroke=grid strokeWidth=1
+axis.1 Text 49.8 364.3 end "4.4" widths=17.7 font=12/500 "Geist ED" fill=text2
+grid.2 Path 57.8 296 347.9 296 637.9 296 928 296 fill=none stroke=grid strokeWidth=1
+axis.2 Text 49.8 300.3 end "4.8" widths=17.6 font=12/500 "Geist ED" fill=text2
+grid.3 Path 57.8 232 347.9 232 637.9 232 928 232 fill=none stroke=grid strokeWidth=1
+axis.3 Text 49.8 236.3 end "5.2" widths=17.8 font=12/500 "Geist ED" fill=text2
+grid.4 Path 57.8 168 347.9 168 637.9 168 928 168 fill=none stroke=grid strokeWidth=1
+axis.4 Text 49.8 172.3 end "5.6" widths=17.5 font=12/500 "Geist ED" fill=text2
+grid.5 Path 57.8 104 347.9 104 637.9 104 928 104 fill=none stroke=grid strokeWidth=1
+axis.5 Text 49.8 108.3 end "6" widths=7.2 font=12/500 "Geist ED" fill=text2
+axis.base Path 57.8 424 347.9 424 637.9 424 928 424 fill=none stroke=border strokeWidth=1
+rows/08:54.#0 Rect 79 280 49.5 144 r3 fill=accent
+rows/09:41.#0 Rect 149.8 296 49.5 128 r3 fill=accent
+rows/10:59.#0 Rect 220.5 152 49.5 272 r3 fill=accent
+rows/11:32.#0 Rect 291.3 216 49.5 208 r3 fill=accent
+rows/12:01.#0 Rect 362 200 49.5 224 r3 fill=accent
+rows/14:15.#0 Rect 432.8 312 49.5 112 r3 fill=accent
+rows/16:03.#0 Rect 503.5 280 49.5 144 r3 fill=accent
+rows/17:42.#0 Rect 574.3 264 49.5 160 r3 fill=accent
+rows/19:25.#0 Rect 645 312 49.5 112 r3 fill=accent
+rows/21:37.#0 Rect 715.8 280 49.5 144 r3 fill=accent
+rows/02:44.#0 Rect 786.5 296 49.5 128 r3 fill=accent
+rows/03:23.#0 Rect 857.3 248 49.5 176 r3 fill=accent
+rows/08:54.label Text 103.8 444.3 middle "08:54" widths=34.4 font=12/500 "Geist ED" fill=text2
+rows/09:41.label Text 174.6 444.3 middle "09:41" widths=31.4 font=12/500 "Geist ED" fill=text2
+rows/10:59.label Text 245.3 444.3 middle "10:59" widths=31.5 font=12/500 "Geist ED" fill=text2
+rows/11:32.label Text 316 444.3 middle "11:32" widths=28.4 font=12/500 "Geist ED" fill=text2
+rows/12:01.label Text 386.8 444.3 middle "12:01" widths=29 font=12/500 "Geist ED" fill=text2
+rows/14:15.label Text 457.5 444.3 middle "14:15" widths=28.6 font=12/500 "Geist ED" fill=text2
+rows/16:03.label Text 528.3 444.3 middle "16:03" widths=31.3 font=12/500 "Geist ED" fill=text2
+rows/17:42.label Text 599 444.3 middle "17:42" widths=30 font=12/500 "Geist ED" fill=text2
+rows/19:25.label Text 669.8 444.3 middle "19:25" widths=31 font=12/500 "Geist ED" fill=text2
+rows/21:37.label Text 740.5 444.3 middle "21:37" widths=29.9 font=12/500 "Geist ED" fill=text2
+rows/02:44.label Text 811.3 444.3 middle "02:44" widths=34.4 font=12/500 "Geist ED" fill=text2
+rows/03:23.label Text 882 444.3 middle "03:23" widths=34.3 font=12/500 "Geist ED" fill=text2

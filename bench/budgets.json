@@ -2751,6 +2751,216 @@
         "budget": 509100,
         "measured": 462745,
         "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/look-govuk-colours": {
+        "budget": 12700,
+        "measured": 11467,
+        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/format-five-languages": {
+        "budget": 10000,
+        "measured": 9057,
+        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/effect-schema-problems": {
+        "budget": 10700,
+        "measured": 9652,
+        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/genui-recorded-tour": {
+        "budget": 9800,
+        "measured": 8883,
+        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/check-misspelt-node": {
+        "budget": 9700,
+        "measured": 8764,
+        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/motion-edit-plays": {
+        "budget": 16200,
+        "measured": 14696,
+        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/cli-check-in-ci": {
+        "budget": 8200,
+        "measured": 7399,
+        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/testing-testfont": {
+        "budget": 8900,
+        "measured": 8082,
+        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/cli-fix-yaml": {
+        "budget": 10900,
+        "measured": 9873,
+        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/look-light-dark-system": {
+        "budget": 10400,
+        "measured": 9418,
+        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/motion-reduced": {
+        "budget": 15900,
+        "measured": 14425,
+        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/room-phone-desktop": {
+        "budget": 11100,
+        "measured": 10035,
+        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/check-contrast-dark": {
+        "budget": 9700,
+        "measured": 8799,
+        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/look-uswds-tokens": {
+        "budget": 10300,
+        "measured": 9343,
+        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/layout-page-cards": {
+        "budget": 9100,
+        "measured": 8244,
+        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/effect-layers-fonts": {
+        "budget": 9000,
+        "measured": 8093,
+        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/a11y-keyboard-board": {
+        "budget": 10700,
+        "measured": 9703,
+        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/cli-diff-review": {
+        "budget": 9500,
+        "measured": 8636,
+        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/genui-stress": {
+        "budget": 9000,
+        "measured": 8131,
+        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/layout-zoom-large": {
+        "budget": 25800,
+        "measured": 23453,
+        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/cli-schema-for-agents": {
+        "budget": 7300,
+        "measured": 6604,
+        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/check-gantt-missing-dependency": {
+        "budget": 8300,
+        "measured": 7467,
+        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/drag-kanban-cards": {
+        "budget": 220100,
+        "measured": 200034,
+        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/drag-keyboard-only": {
+        "budget": 220100,
+        "measured": 200039,
+        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/drag-choices-sheet": {
+        "budget": 230200,
+        "measured": 209220,
+        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/mcp-client-config": {
+        "budget": 8600,
+        "measured": 7733,
+        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/a11y-describe-all": {
+        "budget": 8600,
+        "measured": 7750,
+        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/mcp-agent-fix": {
+        "budget": 9900,
+        "measured": 8996,
+        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/testing-picture-bounds": {
+        "budget": 8900,
+        "measured": 8043,
+        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/mcp-look-png": {
+        "budget": 9300,
+        "measured": 8405,
+        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/perf-large-sequence": {
+        "budget": 42300,
+        "measured": 38404,
+        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/testing-mcp-transcript": {
+        "budget": 9100,
+        "measured": 8271,
+        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/png-cli-draw": {
+        "budget": 15100,
+        "measured": 13670,
+        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/format-mermaid-roundtrip": {
+        "budget": 14700,
+        "measured": 13320,
+        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/genui-paste-text": {
+        "budget": 15800,
+        "measured": 14318,
+        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/perf-bytes-per-import": {
+        "budget": 8300,
+        "measured": 7496,
+        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/format-csv-series": {
+        "budget": 10700,
+        "measured": 9712,
+        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/morph-bars-pie-donut": {
+        "budget": 8800,
+        "measured": 7948,
+        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/effect-stream-earthquakes": {
+        "budget": 10100,
+        "measured": 9095,
+        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/custom-route-strip": {
+        "budget": 15900,
+        "measured": 14371,
+        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/custom-commit-calendar": {
+        "budget": 11500,
+        "measured": 10451,
+        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/custom-coverage-matrix": {
+        "budget": 22200,
+        "measured": 20125,
+        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
       }
     }
   }

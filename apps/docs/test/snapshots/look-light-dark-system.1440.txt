@@ -1,0 +1,38 @@
+flowchart 1046.6x136
+border #808790 #6e757e
+canvas #ffffff #111418
+edge #565e69 #989fa8
+surface #ffffff #191d23
+text #1a2028 #eceff2
+edges/text->model Path 132 68 144 68 144 68 156 68 188.4 68 220.8 68 253.2 68 265.2 68 259.4 68 271.4 68 fill=none stroke=edge strokeWidth=1.5
+edges/text->model#head0 Path 270 64.4 272.4 65.6 274.8 66.8 277.2 68 274.8 69.2 272.4 70.4 270 71.6 270 69.2 270 66.8 270 64.4 z fill=edge
+edges/model->checked Path 346.2 68 358.2 68 358.2 68 370.2 68 408.7 68 447.1 68 485.6 68 497.6 68 491.8 68 503.8 68 fill=none stroke=edge strokeWidth=1.5
+edges/model->checked#head0 Path 502.4 64.4 504.8 65.6 507.2 66.8 509.6 68 507.2 69.2 504.8 70.4 502.4 71.6 502.4 69.2 502.4 66.8 502.4 64.4 z fill=edge
+edges/checked->scene Path 639.6 68 651.6 68 651.6 68 663.6 68 696.3 68 729 68 761.7 68 773.7 68 767.9 68 779.9 68 fill=none stroke=edge strokeWidth=1.5
+edges/checked->scene#head0 Path 778.5 64.4 780.9 65.6 783.3 66.8 785.7 68 783.3 69.2 780.9 70.4 778.5 71.6 778.5 69.2 778.5 66.8 778.5 64.4 z fill=edge
+edges/scene->svg Path 854.7 60 866.7 60 866.7 36 878.7 36 902 36 925.3 36 948.6 36 960.8 36 955.1 36 967.3 36 fill=none stroke=edge strokeWidth=1.5
+edges/scene->svg#head0 Path 965.9 32.4 968.3 33.6 970.7 34.8 973.1 36 970.7 37.2 968.3 38.4 965.9 39.6 965.9 37.2 965.9 34.8 965.9 32.4 z fill=edge
+edges/scene->png Path 854.7 76 866.7 76 866.7 100 878.7 100 902 100 925.3 100 948.6 100 960.6 100 954.8 100 966.8 100 fill=none stroke=edge strokeWidth=1.5
+edges/scene->png#head0 Path 965.4 96.4 967.8 97.6 970.2 98.8 972.6 100 970.2 101.2 967.8 102.4 965.4 103.6 965.4 101.2 965.4 98.8 965.4 96.4 z fill=edge
+nodes/text Rect 16 48 116 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/model Rect 277.2 48 69 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/checked Rect 509.6 48 130 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/scene Rect 785.7 48 69 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/svg Rect 973.1 16 57 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/png Rect 972.6 80 58 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/text#label Text 74 73 middle "Mermaid text" widths=87.7 font=14/400 "Geist ED" fill=text
+nodes/model#label Text 311.7 73 middle "Model" widths=40.2 font=14/400 "Geist ED" fill=text
+nodes/checked#label Text 574.6 73 middle "Checked model" widths=101.6 font=14/400 "Geist ED" fill=text
+nodes/scene#label Text 820.2 73 middle "Scene" widths=40.4 font=14/400 "Geist ED" fill=text
+nodes/svg#label Text 1001.6 41 middle "SVG" widths=28.1 font=14/400 "Geist ED" fill=text
+nodes/png#label Text 1001.6 105 middle "PNG" widths=29.3 font=14/400 "Geist ED" fill=text
+edges/text->model#back Rect 156 56 97.2 24 r3 fill=canvas
+edges/text->model#label Text 204.6 73 middle "Mermaid.read" widths=89.2 font=14/400 "Geist ED" fill=text
+edges/model->checked#back Rect 370.2 56 115.4 24 r3 fill=canvas
+edges/model->checked#label Text 427.9 73 middle "Diagram.salvage" widths=107.4 font=14/400 "Geist ED" fill=text
+edges/checked->scene#back Rect 663.6 56 98.1 24 r3 fill=canvas
+edges/checked->scene#label Text 712.6 73 middle "Diagram.draw" widths=90.1 font=14/400 "Geist ED" fill=text
+edges/scene->svg#back Rect 879.1 24 69.1 24 r3 fill=canvas
+edges/scene->svg#label Text 913.6 41 middle "Svg.write" widths=61.1 font=14/400 "Geist ED" fill=text
+edges/scene->png#back Rect 878.7 88 69.9 24 r3 fill=canvas
+edges/scene->png#label Text 913.6 105 middle "Png.write" widths=61.9 font=14/400 "Geist ED" fill=text

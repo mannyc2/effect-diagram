@@ -1,0 +1,26 @@
+{
+  "at": "48a6f4b3",
+  "command": "the session in apps/docs/examples/code/mcp-look-png.ts, run once",
+  "turns": [
+    {
+      "agent": "draw it at 390 px",
+      "answer": {
+        "words": "A sequence of 13 messages between 2 participants (Client, Server), starting: c to s: ClientHello + key_share + signature_algorithms + psk_key_exchange_modes + pre_shared_key; s to c: ServerHello + key_share + pre_shared_key; s to c: {EncryptedExtensions}.",
+        "png": [
+          780,
+          1438
+        ]
+      }
+    },
+    {
+      "agent": "draw it at 1440 px",
+      "answer": {
+        "words": "A sequence of 13 messages between 2 participants (Client, Server), starting: c to s: ClientHello + key_share + signature_algorithms + psk_key_exchange_modes + pre_shared_key; s to c: ServerHello + key_share + pre_shared_key; s to c: {EncryptedExtensions}.",
+        "png": [
+          1638,
+          1462
+        ]
+      }
+    }
+  ]
+}

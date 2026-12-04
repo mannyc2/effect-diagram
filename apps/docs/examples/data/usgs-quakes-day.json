@@ -1,0 +1,625 @@
+{
+  "source": "USGS All Earthquakes, Past Day",
+  "url": "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson",
+  "generated": "2026-12-04T03:38:50.000Z",
+  "quakes": [
+    {
+      "id": "aka2026xwwyrv",
+      "mag": 3.1,
+      "place": "95 km SSE of Sand Point, Alaska",
+      "time": "2026-12-03T03:47:52.969Z"
+    },
+    {
+      "id": "us6000uf98",
+      "mag": 4.4,
+      "place": "0 km SSE of Honmachi, Japan",
+      "time": "2026-12-03T04:01:48.513Z"
+    },
+    {
+      "id": "aka2026xwxtll",
+      "mag": 3.3,
+      "place": "262 km SW of Adak, Alaska",
+      "time": "2026-12-03T04:11:06.760Z"
+    },
+    {
+      "id": "aka2026xwyawu",
+      "mag": 2.8,
+      "place": "114 km SSE of Sand Point, Alaska",
+      "time": "2026-12-03T04:20:11.917Z"
+    },
+    {
+      "id": "aka2026xwyayt",
+      "mag": 3.1,
+      "place": "89 km SSE of Sand Point, Alaska",
+      "time": "2026-12-03T04:20:36.551Z"
+    },
+    {
+      "id": "aka2026xwysyj",
+      "mag": 3,
+      "place": "219 km WSW of Adak, Alaska",
+      "time": "2026-12-03T04:42:15.297Z"
+    },
+    {
+      "id": "aka2026xwywny",
+      "mag": 2.7,
+      "place": "Rat Islands, Aleutian Islands, Alaska",
+      "time": "2026-12-03T04:45:31.705Z"
+    },
+    {
+      "id": "aka2026xwzmhb",
+      "mag": 3.4,
+      "place": "277 km ESE of Attu Station, Alaska",
+      "time": "2026-12-03T05:03:41.601Z"
+    },
+    {
+      "id": "ci41584664",
+      "mag": 2.6,
+      "place": "38 km SW of Ludlow, CA",
+      "time": "2026-12-03T05:13:46.790Z"
+    },
+    {
+      "id": "aka2026xwzymt",
+      "mag": 3.7,
+      "place": "236 km WSW of Adak, Alaska",
+      "time": "2026-12-03T05:17:47.962Z"
+    },
+    {
+      "id": "aka2026xxaskn",
+      "mag": 2.9,
+      "place": "92 km SSE of Sand Point, Alaska",
+      "time": "2026-12-03T05:40:46.979Z"
+    },
+    {
+      "id": "aka2026xxbejr",
+      "mag": 3.6,
+      "place": "271 km ESE of Attu Station, Alaska",
+      "time": "2026-12-03T05:54:33.295Z"
+    },
+    {
+      "id": "aka2026xxcmzr",
+      "mag": 3.2,
+      "place": "290 km ESE of Attu Station, Alaska",
+      "time": "2026-12-03T06:34:28.641Z"
+    },
+    {
+      "id": "aka2026xxcmkx",
+      "mag": 3.4,
+      "place": "138 km S of Unalaska, Alaska",
+      "time": "2026-12-03T06:34:29.689Z"
+    },
+    {
+      "id": "aka2026xxddkz",
+      "mag": 3,
+      "place": "235 km WSW of Adak, Alaska",
+      "time": "2026-12-03T06:53:25.224Z"
+    },
+    {
+      "id": "aka2026xxdell",
+      "mag": 3.2,
+      "place": "148 km SW of Nikolski, Alaska",
+      "time": "2026-12-03T06:54:37.229Z"
+    },
+    {
+      "id": "aka2026xxdmbp",
+      "mag": 3,
+      "place": "241 km WSW of Adak, Alaska",
+      "time": "2026-12-03T07:03:55.624Z"
+    },
+    {
+      "id": "aka2026xxdopl",
+      "mag": 2.9,
+      "place": "234 km WSW of Adak, Alaska",
+      "time": "2026-12-03T07:06:19.394Z"
+    },
+    {
+      "id": "aka2026xxedbk",
+      "mag": 2.9,
+      "place": "59 km E of Sand Point, Alaska",
+      "time": "2026-12-03T07:22:58.358Z"
+    },
+    {
+      "id": "aka2026xxehap",
+      "mag": 2.8,
+      "place": "109 km E of Chignik, Alaska",
+      "time": "2026-12-03T07:27:35.038Z"
+    },
+    {
+      "id": "us6000uf9v",
+      "mag": 4.4,
+      "place": "95 km SSW of Urakawa, Japan",
+      "time": "2026-12-03T07:37:43.410Z"
+    },
+    {
+      "id": "aka2026xxeqxw",
+      "mag": 3.5,
+      "place": "299 km ESE of Attu Station, Alaska",
+      "time": "2026-12-03T07:38:57.951Z"
+    },
+    {
+      "id": "pr71540718",
+      "mag": 3.21,
+      "place": "58 km N of Charlotte Amalie, U.S. Virgin Islands",
+      "time": "2026-12-03T07:44:00.520Z"
+    },
+    {
+      "id": "aka2026xxexur",
+      "mag": 2.6,
+      "place": "88 km SSW of False Pass, Alaska",
+      "time": "2026-12-03T07:46:55.543Z"
+    },
+    {
+      "id": "aka2026xxflgg",
+      "mag": 3.3,
+      "place": "280 km ESE of Attu Station, Alaska",
+      "time": "2026-12-03T08:02:25.301Z"
+    },
+    {
+      "id": "us6000ufa2",
+      "mag": 4.9,
+      "place": "Mariana Islands region",
+      "time": "2026-12-03T08:54:42.853Z"
+    },
+    {
+      "id": "us6000ufa4",
+      "mag": 4.8,
+      "place": "147 km WSW of Puerto Madero, Mexico",
+      "time": "2026-12-03T09:41:12.195Z"
+    },
+    {
+      "id": "aka2026xxjaaa",
+      "mag": 3.7,
+      "place": "288 km ESE of Attu Station, Alaska",
+      "time": "2026-12-03T09:49:12.066Z"
+    },
+    {
+      "id": "aka2026xxlbdy",
+      "mag": 2.8,
+      "place": "89 km SSE of King Cove, Alaska",
+      "time": "2026-12-03T10:50:41.417Z"
+    },
+    {
+      "id": "us6000ufaf",
+      "mag": 5.7,
+      "place": "262 km WSW of Adak, Alaska",
+      "time": "2026-12-03T10:59:48.966Z"
+    },
+    {
+      "id": "aka2026xxlynq",
+      "mag": 3.7,
+      "place": "266 km WSW of Adak, Alaska",
+      "time": "2026-12-03T11:17:40.247Z"
+    },
+    {
+      "id": "us6000ufaj",
+      "mag": 5.3,
+      "place": "64 km NNW of Ende, Indonesia",
+      "time": "2026-12-03T11:32:08.646Z"
+    },
+    {
+      "id": "aka2026xxmxuv",
+      "mag": 4.1,
+      "place": "265 km WSW of Adak, Alaska",
+      "time": "2026-12-03T11:46:48.339Z"
+    },
+    {
+      "id": "aka2026xxnije",
+      "mag": 3.2,
+      "place": "291 km ESE of Attu Station, Alaska",
+      "time": "2026-12-03T11:58:58.914Z"
+    },
+    {
+      "id": "us6000ufap",
+      "mag": 5.4,
+      "place": "21 km ESE of Tosya, Turkey",
+      "time": "2026-12-03T12:01:41.826Z"
+    },
+    {
+      "id": "aka2026xxnqaz",
+      "mag": 3.1,
+      "place": "294 km ESE of Attu Station, Alaska",
+      "time": "2026-12-03T12:07:50.772Z"
+    },
+    {
+      "id": "aka2026xxofpy",
+      "mag": 3,
+      "place": "264 km WSW of Adak, Alaska",
+      "time": "2026-12-03T12:25:36.200Z"
+    },
+    {
+      "id": "aka2026xxoygh",
+      "mag": 3.4,
+      "place": "267 km WSW of Adak, Alaska",
+      "time": "2026-12-03T12:47:18.226Z"
+    },
+    {
+      "id": "aka2026xxpegg",
+      "mag": 3.1,
+      "place": "56 km SW of Cordova, Alaska",
+      "time": "2026-12-03T12:54:12.918Z"
+    },
+    {
+      "id": "aka2026xxpzld",
+      "mag": 3.6,
+      "place": "291 km ESE of Attu Station, Alaska",
+      "time": "2026-12-03T13:18:39.909Z"
+    },
+    {
+      "id": "aka2026xxqthi",
+      "mag": 3.2,
+      "place": "Rat Islands, Aleutian Islands, Alaska",
+      "time": "2026-12-03T13:41:32.771Z"
+    },
+    {
+      "id": "aka2026xxqzwm",
+      "mag": 3.3,
+      "place": "273 km ESE of Attu Station, Alaska",
+      "time": "2026-12-03T13:49:08.299Z"
+    },
+    {
+      "id": "aka2026xxrkna",
+      "mag": 3.5,
+      "place": "274 km SE of Chignik, Alaska",
+      "time": "2026-12-03T14:01:28.849Z"
+    },
+    {
+      "id": "aka2026xxrntc",
+      "mag": 3.4,
+      "place": "268 km WSW of Adak, Alaska",
+      "time": "2026-12-03T14:05:08.648Z"
+    },
+    {
+      "id": "us6000ufb4",
+      "mag": 4.7,
+      "place": "northern Mid-Atlantic Ridge",
+      "time": "2026-12-03T14:15:06.366Z"
+    },
+    {
+      "id": "aka2026xxsrrk",
+      "mag": 3.4,
+      "place": "Rat Islands, Aleutian Islands, Alaska",
+      "time": "2026-12-03T14:39:41.169Z"
+    },
+    {
+      "id": "nc75473151",
+      "mag": 3.29,
+      "place": "43 km W of Petrolia, CA",
+      "time": "2026-12-03T14:57:34.100Z"
+    },
+    {
+      "id": "aka2026xxtpdz",
+      "mag": 3,
+      "place": "243 km W of Adak, Alaska",
+      "time": "2026-12-03T15:06:45.270Z"
+    },
+    {
+      "id": "aka2026xxtvdj",
+      "mag": 3.6,
+      "place": "Rat Islands, Aleutian Islands, Alaska",
+      "time": "2026-12-03T15:13:37.320Z"
+    },
+    {
+      "id": "nc75473166",
+      "mag": 3.47,
+      "place": "47 km W of Petrolia, CA",
+      "time": "2026-12-03T15:22:19.830Z"
+    },
+    {
+      "id": "pr71540743",
+      "mag": 2.97,
+      "place": "23 km NNE of Carrizales, Puerto Rico",
+      "time": "2026-12-03T15:25:07.440Z"
+    },
+    {
+      "id": "aka2026xxuqdc",
+      "mag": 2.6,
+      "place": "109 km SE of Ugashik, Alaska",
+      "time": "2026-12-03T15:37:57.205Z"
+    },
+    {
+      "id": "aka2026xxuxis",
+      "mag": 4.2,
+      "place": "Rat Islands, Aleutian Islands, Alaska",
+      "time": "2026-12-03T15:47:21.736Z"
+    },
+    {
+      "id": "aka2026xxvcby",
+      "mag": 3.4,
+      "place": "281 km ESE of Attu Station, Alaska",
+      "time": "2026-12-03T15:51:36.207Z"
+    },
+    {
+      "id": "us6000ufbf",
+      "mag": 4.4,
+      "place": "south of the Fiji Islands",
+      "time": "2026-12-03T15:53:09.723Z"
+    },
+    {
+      "id": "us6000ufbh",
+      "mag": 4.9,
+      "place": "Tonga region",
+      "time": "2026-12-03T16:03:11.090Z"
+    },
+    {
+      "id": "nc75473186",
+      "mag": 2.54,
+      "place": "22 km WSW of Patterson, CA",
+      "time": "2026-12-03T16:15:57.750Z"
+    },
+    {
+      "id": "us6000ufbq",
+      "mag": 4.2,
+      "place": "196 km NW of Oula Xiuma, China",
+      "time": "2026-12-03T16:37:03.844Z"
+    },
+    {
+      "id": "aka2026xxwskg",
+      "mag": 2.6,
+      "place": "105 km E of Nikolski, Alaska",
+      "time": "2026-12-03T16:40:49.331Z"
+    },
+    {
+      "id": "us6000ufdw",
+      "mag": 5,
+      "place": "7 km WNW of Tonosí, Panama",
+      "time": "2026-12-03T17:42:52.208Z"
+    },
+    {
+      "id": "aka2026xxyuqq",
+      "mag": 2.9,
+      "place": "121 km SSW of False Pass, Alaska",
+      "time": "2026-12-03T17:43:00.690Z"
+    },
+    {
+      "id": "aka2026xxzsey",
+      "mag": 3.9,
+      "place": "263 km ESE of Attu Station, Alaska",
+      "time": "2026-12-03T18:10:11.295Z"
+    },
+    {
+      "id": "aka2026xxzxoa",
+      "mag": 2.8,
+      "place": "75 km SW of Unalaska, Alaska",
+      "time": "2026-12-03T18:16:19.672Z"
+    },
+    {
+      "id": "aka2026xybeje",
+      "mag": 3.1,
+      "place": "122 km SSW of False Pass, Alaska",
+      "time": "2026-12-03T18:54:20.751Z"
+    },
+    {
+      "id": "aka2026xybukp",
+      "mag": 3.5,
+      "place": "Rat Islands, Aleutian Islands, Alaska",
+      "time": "2026-12-03T19:12:44.224Z"
+    },
+    {
+      "id": "aka2026xybvhc",
+      "mag": 2.6,
+      "place": "67 km SE of Adak, Alaska",
+      "time": "2026-12-03T19:13:41.509Z"
+    },
+    {
+      "id": "us6000ufem",
+      "mag": 4.7,
+      "place": "72 km WSW of Buala, Solomon Islands",
+      "time": "2026-12-03T19:25:14.899Z"
+    },
+    {
+      "id": "aka2026xycica",
+      "mag": 3.1,
+      "place": "234 km WSW of Adak, Alaska",
+      "time": "2026-12-03T19:28:27.362Z"
+    },
+    {
+      "id": "aka2026xycimv",
+      "mag": 2.5,
+      "place": "48 km SSW of Nanwalek, Alaska",
+      "time": "2026-12-03T19:28:56.632Z"
+    },
+    {
+      "id": "aka2026xyckwz",
+      "mag": 2.8,
+      "place": "125 km SSW of False Pass, Alaska",
+      "time": "2026-12-03T19:31:40.645Z"
+    },
+    {
+      "id": "aka2026xycnop",
+      "mag": 3.7,
+      "place": "288 km ESE of Attu Station, Alaska",
+      "time": "2026-12-03T19:34:05.031Z"
+    },
+    {
+      "id": "nc75473291",
+      "mag": 2.52,
+      "place": "9 km NW of Pinnacles, CA",
+      "time": "2026-12-03T19:36:53.170Z"
+    },
+    {
+      "id": "ci41584824",
+      "mag": 4.01,
+      "place": "7 km WSW of Manhattan Beach, CA",
+      "time": "2026-12-03T20:05:50.510Z"
+    },
+    {
+      "id": "aka2026xydqrn",
+      "mag": 3.9,
+      "place": "114 km ESE of Akutan, Alaska",
+      "time": "2026-12-03T20:08:24.819Z"
+    },
+    {
+      "id": "aka2026xydtax",
+      "mag": 3.1,
+      "place": "263 km WSW of Adak, Alaska",
+      "time": "2026-12-03T20:11:05.302Z"
+    },
+    {
+      "id": "aka2026xydyay",
+      "mag": 3,
+      "place": "235 km WSW of Adak, Alaska",
+      "time": "2026-12-03T20:16:49.468Z"
+    },
+    {
+      "id": "ci41584856",
+      "mag": 3.77,
+      "place": "27 km NW of Ocotillo, CA",
+      "time": "2026-12-03T20:22:24.340Z"
+    },
+    {
+      "id": "ci41584872",
+      "mag": 2.56,
+      "place": "7 km WSW of Manhattan Beach, CA",
+      "time": "2026-12-03T20:24:28.170Z"
+    },
+    {
+      "id": "ci41584912",
+      "mag": 2.62,
+      "place": "27 km NW of Ocotillo, CA",
+      "time": "2026-12-03T20:35:00.790Z"
+    },
+    {
+      "id": "aka2026xyetlr",
+      "mag": 2.9,
+      "place": "234 km W of Adak, Alaska",
+      "time": "2026-12-03T20:41:34.379Z"
+    },
+    {
+      "id": "ci41584920",
+      "mag": 2.81,
+      "place": "27 km NW of Ocotillo, CA",
+      "time": "2026-12-03T20:44:02.880Z"
+    },
+    {
+      "id": "ci41584968",
+      "mag": 3.37,
+      "place": "27 km NW of Ocotillo, CA",
+      "time": "2026-12-03T20:56:42.400Z"
+    },
+    {
+      "id": "us6000uffn",
+      "mag": 2.6,
+      "place": "20 km SSW of Jal, New Mexico",
+      "time": "2026-12-03T20:56:53.150Z"
+    },
+    {
+      "id": "aka2026xyfxap",
+      "mag": 2.5,
+      "place": "69 km SSW of Adak, Alaska",
+      "time": "2026-12-03T21:15:39.203Z"
+    },
+    {
+      "id": "us6000ufg9",
+      "mag": 4.9,
+      "place": "275 km ESE of Attu Station, Alaska",
+      "time": "2026-12-03T21:37:55.568Z"
+    },
+    {
+      "id": "tx2026xumabh",
+      "mag": 3,
+      "place": "22 km SW of Jal, New Mexico",
+      "time": "2026-12-03T22:07:57.085Z"
+    },
+    {
+      "id": "us6000ufik",
+      "mag": 3.3,
+      "place": "Rat Islands, Aleutian Islands, Alaska",
+      "time": "2026-12-03T22:27:33.926Z"
+    },
+    {
+      "id": "us6000ufhi",
+      "mag": 2.9,
+      "place": "264 km WSW of Adak, Alaska",
+      "time": "2026-12-03T22:45:06.409Z"
+    },
+    {
+      "id": "us6000ufh8",
+      "mag": 4,
+      "place": "267 km ESE of Attu Station, Alaska",
+      "time": "2026-12-03T23:07:27.086Z"
+    },
+    {
+      "id": "us6000ufh6",
+      "mag": 4.3,
+      "place": "Fiji region",
+      "time": "2026-12-03T23:28:10.017Z"
+    },
+    {
+      "id": "aka2026xyledx",
+      "mag": 2.7,
+      "place": "65 km SSE of Adak, Alaska",
+      "time": "2026-12-03T23:53:48.450Z"
+    },
+    {
+      "id": "aka2026xylhny",
+      "mag": 2.5,
+      "place": "68 km SSE of Adak, Alaska",
+      "time": "2026-12-03T23:57:42.758Z"
+    },
+    {
+      "id": "us6000ufiq",
+      "mag": 4.3,
+      "place": "252 km ESE of Attu Station, Alaska",
+      "time": "2026-12-04T00:03:51.363Z"
+    },
+    {
+      "id": "us6000ufit",
+      "mag": 3.4,
+      "place": "Rat Islands, Aleutian Islands, Alaska",
+      "time": "2026-12-04T00:36:14.071Z"
+    },
+    {
+      "id": "tx2026xuranv",
+      "mag": 2.8,
+      "place": "22 km SW of Jal, New Mexico",
+      "time": "2026-12-04T00:39:23.653Z"
+    },
+    {
+      "id": "us6000ufi6",
+      "mag": 4.1,
+      "place": "20 km NNW of Kumköy, Turkey",
+      "time": "2026-12-04T00:57:12.188Z"
+    },
+    {
+      "id": "us6000ufiu",
+      "mag": 4.2,
+      "place": "267 km WSW of Adak, Alaska",
+      "time": "2026-12-04T01:11:29.605Z"
+    },
+    {
+      "id": "aka2026xyofzn",
+      "mag": 2.7,
+      "place": "19 km WSW of Salamatof, Alaska",
+      "time": "2026-12-04T01:25:51.340Z"
+    },
+    {
+      "id": "us6000ufin",
+      "mag": 4.4,
+      "place": "4 km ENE of Villa Comaltitlán, Mexico",
+      "time": "2026-12-04T01:35:54.672Z"
+    },
+    {
+      "id": "us6000ufix",
+      "mag": 2.8,
+      "place": "32 km NNE of Akutan, Alaska",
+      "time": "2026-12-04T01:47:24.485Z"
+    },
+    {
+      "id": "us6000ufj9",
+      "mag": 4.8,
+      "place": "120 km ENE of Hihifo, Tonga",
+      "time": "2026-12-04T02:44:21.653Z"
+    },
+    {
+      "id": "aka2026xyryhb",
+      "mag": 2.6,
+      "place": "8 km N of Akhiok, Alaska",
+      "time": "2026-12-04T03:16:56.077Z"
+    },
+    {
+      "id": "aka2026xysdxv",
+      "mag": 5.1,
+      "place": "122 km S of Unalaska, Alaska",
+      "time": "2026-12-04T03:23:21.441Z"
+    }
+  ]
+}

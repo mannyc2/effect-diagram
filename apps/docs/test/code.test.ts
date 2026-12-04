@@ -1,0 +1,480 @@
+/**
+ * The code an example shows (`examples/code`) runs here, and does what the example's story says: each example with
+ * code has its check below, and the sheet shows that file whole.
+ */
+import * as Diagram from "effect-diagram/Diagram"
+import * as Scene from "effect-diagram/Scene"
+import { Flowchart } from "effect-diagram/types/flowchart"
+import * as Effect from "effect/Effect"
+import { mkdtempSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { describe, expect, it } from "vitest"
+import * as describeAll from "../examples/code/a11y-describe-all.ts"
+import * as keyboardBoard from "../examples/code/a11y-keyboard-board.ts"
+import * as contrastDark from "../examples/code/check-contrast-dark.ts"
+import * as ganttCheck from "../examples/code/check-gantt-missing-dependency.ts"
+import * as ci from "../examples/code/cli-check-in-ci.ts"
+import * as review from "../examples/code/cli-diff-review.ts"
+import * as cliFix from "../examples/code/cli-fix-yaml.ts"
+import * as schemaFor from "../examples/code/cli-schema-for-agents.ts"
+import { Grid } from "../examples/code/custom-grid.ts"
+import { RouteNetwork } from "../examples/code/custom-route-strip.ts"
+import * as dragChoices from "../examples/code/drag-choices-sheet.ts"
+import * as kanbanDrag from "../examples/code/drag-kanban-cards.ts"
+import * as keyboard from "../examples/code/drag-keyboard-only.ts"
+import * as layers from "../examples/code/effect-layers-fonts.ts"
+import * as schemaProblems from "../examples/code/effect-schema-problems.ts"
+import * as quakes from "../examples/code/effect-stream-earthquakes.ts"
+import * as csvSeries from "../examples/code/format-csv-series.ts"
+import * as five from "../examples/code/format-five-languages.ts"
+import * as roundtrip from "../examples/code/format-mermaid-roundtrip.ts"
+import * as genui from "../examples/code/genui-answers.ts"
+import * as paste from "../examples/code/genui-paste-text.ts"
+import * as cards from "../examples/code/layout-page-cards.ts"
+import * as zoomLarge from "../examples/code/layout-zoom-large.ts"
+import * as govuk from "../examples/code/look-govuk-colours.ts"
+import * as lightDark from "../examples/code/look-light-dark-system.ts"
+import * as uswds from "../examples/code/look-uswds-tokens.ts"
+import * as agentFix from "../examples/code/mcp-agent-fix.ts"
+import * as mcpConfig from "../examples/code/mcp-client-config.ts"
+import * as lookPng from "../examples/code/mcp-look-png.ts"
+import * as morph from "../examples/code/morph-bars-pie-donut.ts"
+import * as edit from "../examples/code/motion-edit-plays.ts"
+import * as reduced from "../examples/code/motion-reduced.ts"
+import * as bytesPer from "../examples/code/perf-bytes-per-import.ts"
+import * as longSequence from "../examples/code/perf-large-sequence.ts"
+import * as pngCli from "../examples/code/png-cli-draw.ts"
+import * as room from "../examples/code/room-phone-desktop.ts"
+import * as transcript from "../examples/code/testing-mcp-transcript.ts"
+import * as bounds from "../examples/code/testing-picture-bounds.ts"
+import * as testFont from "../examples/code/testing-testfont.ts"
+import catalog from "../src/catalog.json" with { type: "json" }
+import { alsoAs, at, prepareExample } from "../src/draw.ts"
+import type { Example } from "../src/Example.ts"
+import { data, examples, read } from "../src/files.ts"
+import { keys } from "../src/types.ts"
+
+const all = await examples()
+const byId = (id: string): Example => {
+  const e = all.find((x) => x.id === id)
+  if (e === undefined) throw new Error(`no example ${id}`)
+  return e
+}
+
+/** Runs `f` in a folder of its own, removed after by the exact path it was made at. */
+const inFolder = <A>(f: (dir: string) => A): A => {
+  const dir = mkdtempSync(join(tmpdir(), "docs-example-"))
+  try {
+    return f(dir)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+/** The catalog group a row is in. */
+const catalogGroup = (id: string): string | undefined => catalog.find((r) => r.id === id)?.group
+
+/** A recorded session's turns, as examples/data holds them. */
+const recorded = (file: string): unknown => JSON.parse(data(file).text).turns
+
+const checks: Readonly<Record<string, () => void | Promise<void>>> = {
+  "a11y-keyboard-board": async () => {
+    // Every key is said: the arrows pin the parts they reach, Enter holds, Escape lets go.
+    const said = await Effect.runPromise(keyboardBoard.session)
+    expect(said.map(([key]) => key)).toEqual([...keyboardBoard.keys])
+    // At 390 px the walk goes from step 1 to its "no" answer, which Enter picks up and Escape puts back.
+    expect(said[1]?.[1]).toBe("No need to apply, pinned.")
+    expect(said[2]?.[1]).toMatch(/^Holding No need to apply\./)
+    expect(said[3]?.[1]).toBe("No need to apply, pinned.")
+    for (const [key, words] of said) expect(words, key).not.toBe("")
+    // + zooms in a quarter about the middle and 0 resets; the live region says nothing new for either.
+    expect(said[6]?.[2]).toMatch(/^1\.25 /)
+    expect(said[6]?.[1]).toBe(said[5]?.[1])
+    expect(said[7]?.[2]).toBe("1 0 0")
+  },
+  "perf-large-sequence": () => {
+    // All 300 messages drawn, narrow and wide, and no word shrinks: the drawing grows down instead.
+    for (const width of [390, 1440]) {
+      const d = longSequence.drawnAt(width)
+      expect(d.steps, `${width}`).toBe(longSequence.count)
+      expect(d.smallestText, `${width}`).toBeGreaterThanOrEqual(14)
+      expect(d.height, `${width}`).toBeGreaterThan(width)
+      expect(d.problems.filter((p) => p.severity !== "info"), `${width}`).toEqual([])
+    }
+  },
+  "layout-zoom-large": async () => {
+    // + twice is 1.25 squared; the wheel zooms on about the pointer; 0 resets. No zoom and no pin lays out again.
+    const steps = await Effect.runPromise(zoomLarge.session)
+    const scale = (s: zoomLarge.Step | undefined) => Number(s?.zoom.split(" ")[0])
+    expect(steps.map(scale)).toEqual([1, 1.25, 1.56, expect.any(Number), expect.any(Number), 1])
+    expect(scale(steps[3])).toBeGreaterThan(scale(steps[2]))
+    expect(steps[4]?.said).toMatch(/, pinned\.$/)
+    for (const s of steps) expect(s.draws, s.did).toBe(0)
+  },
+  "look-govuk-colours": () => {
+    // Every promised pair passes; both models draw in the look; the sheet paints with GOV.UK's black and blue.
+    expect(govuk.audit).toEqual([])
+    for (const d of govuk.two) expect(d.problems.filter((p) => p.severity !== "info"), d.type).toEqual([])
+    const scene = at(prepareExample(byId("look-govuk-colours")), 1440).scene
+    expect(scene.palette["text"]?.light).toBe("#0b0c0c")
+  },
+  "layout-page-cards": async () => {
+    // The node holds the card the page measured; the nodes after it move to clear it, and nothing overlaps.
+    const { after, before } = await Effect.runPromise(cards.session)
+    const box = cards.boxOf(after, cards.card.part)
+    expect(box?.width).toBeGreaterThanOrEqual(cards.card.width - 0.01)
+    expect(box?.height).toBeGreaterThanOrEqual(cards.card.height - 0.01)
+    expect(cards.boxOf(after, "nodes/svg")?.x).toBeGreaterThan(cards.boxOf(before, "nodes/svg")?.x ?? Infinity)
+    expect(Scene.lint(after)).toEqual([])
+  },
+  "genui-recorded-tour": async () => {
+    // One drawing per chunk, the same every replay; parts only arrive, and only the last has nothing left unread.
+    const run = () => Effect.runPromise(genui.replay(Flowchart, genui.recordings.tour.chunks))
+    const once = await run()
+    expect(once).toHaveLength(genui.recordings.tour.chunks.length)
+    expect(await run()).toEqual(once)
+    const nodes = once.map((d) => Scene.parts(d!.scene).filter((p) => p.part.startsWith("nodes/")).length)
+    expect(nodes).toEqual([...nodes].sort((a, b) => a - b))
+    expect(once.map((d) => d!.problems.some((p) => p.code === "syntax"))).toEqual(
+      once.map((_, i) => i < once.length - 1)
+    )
+  },
+  "genui-paste-text": () => {
+    // The first answer's one problem goes back with its fix; the second answer checks clean.
+    expect(paste.sentBack.map((p) => [p.code, p.at])).toEqual([["dangling-ref", "/transitions/FINWAIT_2->TIMEWAIT/to"]])
+    expect(paste.sentBack[0]?.fix?.[0]).toMatchObject({ op: "replace", value: "TIME_WAIT" })
+    expect(paste.after).toEqual([])
+  },
+  "genui-stress": async () => {
+    // Every prefix draws; the whole answer ends with salvage's three problems, each at its pointer.
+    const drawn = await Effect.runPromise(genui.replay(Flowchart, genui.recordings.stress.chunks))
+    expect(drawn.every((d) => d !== undefined)).toBe(true)
+    expect(drawn.at(-1)?.problems.filter((p) => p.severity !== "info").map((p) => [p.code, p.at])).toEqual([
+      ["unknown-field", "/nodes/draw/lable"],
+      ["duplicate-id", "/nodes/1"],
+      ["dangling-ref", "/edges/write->paint/to"]
+    ])
+  },
+  "testing-picture-bounds": () => {
+    // Clean at both widths: lint finds nothing, every label is inside the room and clear of the others.
+    for (const scene of bounds.scenes) {
+      expect(Scene.lint(scene), String(scene.width)).toEqual([])
+      expect(bounds.placed(scene).filter((r) => !r.ok)).toEqual([])
+    }
+    // The client's label pushed onto the server's: lint names the overlap.
+    expect(bounds.pushed(bounds.scenes[0]!).map((p) => p.code)).toContain("overlap")
+  },
+  "testing-mcp-transcript": async () => {
+    // Replayed, nothing drifts; a server that summarised differently fails at that one field.
+    const now = await transcript.replay
+    expect(transcript.drift(transcript.recorded, now)).toEqual([])
+    const changed = now.map((t, i) => (i === 2 ? { ...t, answer: { ...(t.answer as object), summary: "?" } } : t))
+    expect(transcript.drift(transcript.recorded, changed)).toEqual(["/2/answer/summary"])
+  },
+  "a11y-describe-all": () => {
+    // Every type's one-liner describes itself in words, and the sheet shows six of them.
+    const firsts = keys.map((k) => all.filter((e) => e.types[0] === k && e.level === 1)[0]).filter((e) =>
+      e !== undefined
+    )
+    const said = describeAll.describeAll(firsts)
+    expect(said.length).toBe(keys.length)
+    for (const d of said) expect(d.said.length, d.type).toBeGreaterThan(20)
+    expect(byId("a11y-describe-all").text.split("\n").filter((l) => l.includes("->>"))).toHaveLength(6)
+  },
+  "mcp-look-png": async () => {
+    // The agent's two looks answer as recorded: a PNG at each room, no wider than two pixels a CSS pixel.
+    const turns = await Effect.runPromise(lookPng.session)
+    expect(turns).toEqual(recorded("mcp-look-png.session.json"))
+    expect(turns.map((t) => (t.answer.png?.[0] ?? Infinity) / 2 <= Number(/\d+/.exec(t.agent)?.[0]))).toEqual([
+      true,
+      true
+    ])
+  },
+  "perf-bytes-per-import": () => {
+    // Each group heaviest first, and the treemap's leaves add up to the groups' totals.
+    expect(bytesPer.modules[0]?.gzipped).toBeGreaterThanOrEqual(bytesPer.modules.at(-1)?.gzipped ?? 0)
+    expect(bytesPer.types.length).toBeGreaterThan(20)
+    const leaves = [...byId("perf-bytes-per-import").text.matchAll(/: ([\d.]+)$/gm)].map((m) => Number(m[1]))
+    const total = [...bytesPer.modules, ...bytesPer.types].reduce((n, r) => n + r.gzipped, 0)
+    expect(leaves.reduce((a, b) => a + b, 0)).toBeCloseTo(total / 1000, 0)
+  },
+  "effect-stream-earthquakes": async () => {
+    // One drawing per quake; each transition brings in exactly the new quake's bar and takes nothing away.
+    const { drawings, plays } = await Effect.runPromise(quakes.run)
+    expect(drawings).toHaveLength(quakes.quakes.length)
+    plays.forEach((t, i) => {
+      const { came, went } = edit.changes(t.from, t.to)
+      expect(came).toEqual([`rows/${quakes.quakes[i + 1]?.time.slice(11, 16)}`])
+      expect(went).toEqual([])
+    })
+  },
+  "drag-keyboard-only": async () => {
+    // The keys reach the board through the view; the live region says the hold and the target, and the card moves.
+    const run = await Effect.runPromise(keyboard.session)
+    expect(run.said.map(([key]) => key)).toEqual([...keyboard.keys])
+    expect(run.said[2]?.[1]).toBe("Holding 14-character. Arrow keys choose a place, Space drops, Escape cancels.")
+    expect(run.said[3]?.[1]).toBe("Move 14-character into Merged into rewrite")
+    expect([run.column, run.version]).toEqual(["merged", 1])
+  },
+  "drag-choices-sheet": () =>
+    inFolder((dir) => {
+      // The verbs and the bin give the same choices; the column move first, then each place in the column.
+      expect(dragChoices.choices[0]?.key).toBe("into:column:columns/merged")
+      for (const c of dragChoices.choices.slice(1)) expect(c.key).toMatch(/^order:\d+$/)
+      expect(dragChoices.fromBin(dir)).toEqual(dragChoices.choices)
+      expect(byId("drag-choices-sheet").also?.length).toBe(dragChoices.choices.length)
+    }),
+  "cli-check-in-ci": () =>
+    inFolder((dir) => {
+      // The flowchart group and the misspelt flow: the CLI exits 1 exactly where the diagram has an error.
+      const group = all.filter((e) => catalogGroup(e.id) === "Flowchart" || e.id === "check-misspelt-node")
+      const runs = ci.checkAll(dir, group)
+      expect(runs.length).toBeGreaterThan(6)
+      for (const r of runs) {
+        const errors = prepareExample(byId(r.id)).found.some((p) => p.severity === "error")
+        expect(r.status, r.id).toBe(errors ? 1 : 0)
+      }
+      expect(runs.filter((r) => r.status === 1).map((r) => r.id)).toEqual(["check-misspelt-node"])
+    }),
+  "cli-fix-yaml": () =>
+    inFolder((dir) => {
+      // check finds the dangling-ref with its retarget; edit writes that fix back, and the file checks clean.
+      const run = cliFix.fix(dir)
+      const fromTests = (text: string) =>
+        (JSON.parse(text) as { model: { edges: Array<{ from: string; to: string }> } }).model.edges
+          .filter((e) => e.from === "tests").map((e) => e.to)
+      expect(run.checked.status).toBe(1)
+      expect(run.checked.problems.map((p) => [p.code, p.at])).toEqual([["dangling-ref", "/edges/tests->lasw/to"]])
+      expect(run.edited.status, run.edited.stderr).toBe(0)
+      expect(run.again.status).toBe(0)
+      expect(fromTests(run.after)).toEqual(["laws"])
+      // check --fix writes the salvaged flow instead: the dangling edge dropped, not retargeted.
+      expect(fromTests(run.salvaged)).toEqual([])
+    }),
+  "cli-diff-review": () =>
+    inFolder((dir) => {
+      // One change: the tests stage's label, in words and as a one-operation patch; the PNG is written.
+      const run = review.diff(dir)
+      expect(run.status).toBe(0)
+      expect(run.answer.patch).toEqual([
+        { op: "replace", path: "/nodes/tests/label", value: "tests: vitest effect-diagram, bench, docs" }
+      ])
+      expect(run.answer.words).toContain("tests")
+      expect(run.png).toBe(true)
+    }),
+  "cli-schema-for-agents": () => {
+    // The bin's answer: a draft 2020-12 Schema, the codes, and the example this page draws.
+    const answer = schemaFor.guide("gantt")
+    expect(answer.schema.dialect).toBe("draft-2020-12")
+    expect(answer.codes.length).toBeGreaterThan(10)
+    expect(answer.example.trimEnd()).toBe(byId("cli-schema-for-agents").text)
+  },
+  "mcp-client-config": () => {
+    // The server answers the start of a session as it did when recorded.
+    expect(mcpConfig.exchange()).toEqual(recorded("mcp-client-config.session.json"))
+  },
+  "format-five-languages": () => {
+    // Each of the five texts reads back, by its own codec, to the model the Mermaid gave.
+    expect(Object.keys(five.texts)).toEqual(["mermaid", "yaml", "json", "json5", "toml"])
+    for (const [language, model] of Object.entries(five.readBack)) expect(model, language).toEqual(five.model)
+  },
+  "format-csv-series": () => {
+    // The first column names the rows, the mean is the one series; the text is what the codec wrote for it.
+    expect(csvSeries.model.series.map((s) => [s.kind, s.title])).toEqual([["line", "CO₂ (ppm), annual mean"]])
+    expect(csvSeries.model.rows[0]).toEqual({ label: "1959", values: [315.98] })
+    expect(csvSeries.model.rows.length).toBe(67)
+    expect(csvSeries.model.x).toEqual({ title: "year", min: 1959, max: 2025 })
+    expect(byId("format-csv-series").text).toBe(csvSeries.text)
+    expect(csvSeries.readBack).toEqual(csvSeries.model)
+  },
+  "check-gantt-missing-dependency": () => {
+    // One problem, at the model's path and the text's span, with the fix that retargets it.
+    const [problem] = ganttCheck.problems
+    expect(ganttCheck.problems).toHaveLength(1)
+    expect(problem).toMatchObject({ code: "dangling-ref", at: "/tasks/v24a/after/0" })
+    expect(ganttCheck.underlined(problem?.span)).toBe("Active LTS :v24a, after v24curent, 2026-10-20")
+    expect(problem?.fix).toEqual([
+      expect.objectContaining({ op: "replace", path: "/tasks/v24a/after/0", value: "v24c" })
+    ])
+  },
+  "check-contrast-dark": () => {
+    // The swapped token is the one problem, in dark only; its fix passes the audit.
+    expect(contrastDark.problems.map((p) => [p.code, p.at])).toEqual([["low-contrast", "/dark/text"]])
+    expect(contrastDark.again).toEqual([])
+  },
+  "effect-schema-problems": () => {
+    // The Schema alone fails; the problems name both issues at their pointers, and the fix makes the input check.
+    expect(schemaProblems.decoded._tag).toBe("Failure")
+    expect(schemaProblems.problems.map((p) => [p.code, p.at])).toEqual([
+      ["unknown-field", "/entities/NODE/attributes/1/nmae"],
+      ["missing-field", "/entities/NODE/attributes/1/name"]
+    ])
+    expect(schemaProblems.fixed._tag).toBe("Success")
+  },
+  "testing-testfont": () => {
+    // Every label is 7 px a character at 14 px, and every node is its label and 14 px each side.
+    for (const n of testFont.nodes) {
+      expect(n.measured, n.part).toBe(n.label.length * 7)
+      expect(n.width, n.part).toBe(n.label.length * 7 + 28)
+    }
+  },
+  "effect-layers-fonts": () => {
+    // The same program under two Layers: Geist's tables and the test font measure the same label apart.
+    expect(layers.widthOf(layers.drawn.geist.scene, "Mermaid text")).toBeCloseTo(87.7, 1)
+    expect(layers.widthOf(layers.drawn.testFont.scene, "Mermaid text")).toBe(84)
+  },
+  "look-light-dark-system": () => {
+    // One scene written three ways: the same marks in the same places, only the colours differ.
+    expect(lightDark.marks(lightDark.svg.dark)).toBe(lightDark.marks(lightDark.svg.light))
+    expect(lightDark.marks(lightDark.svg.auto)).toBe(lightDark.marks(lightDark.svg.light))
+    expect(lightDark.svg.dark).not.toBe(lightDark.svg.light)
+    expect(lightDark.svg.auto).toContain("prefers-color-scheme:dark")
+  },
+  "motion-edit-plays": () => {
+    const { came, went, moved } = edit.changes(edit.from, edit.to)
+    expect(went).toEqual(["edges/vary->asked", "nodes/asked", "edges/asked->validate", "edges/asked->nocache"])
+    expect(came).toEqual(["edges/vary->nocache"])
+    expect(moved).toContain("nodes/fresh")
+    // Halfway, what went is half faded; the transition starts and ends on the two drawings exactly.
+    const half = edit.transition.at(edit.transition.duration / 2).marks.filter((m) => m.part === "nodes/asked")
+    expect(half.length).toBeGreaterThan(0)
+    for (const m of half) expect(m.paint?.opacity).toBeCloseTo(0.5)
+    expect(edit.transition.at(0)).toEqual(edit.from)
+    expect(edit.transition.at(edit.transition.duration)).toEqual(edit.to)
+  },
+  "motion-reduced": () => {
+    // Both plans end on the same scene and take as long; halfway, only the staged one has marks between their ends.
+    const { reduced: less, staged } = reduced
+    expect(less.duration).toBe(staged.duration)
+    expect(less.at(less.duration)).toEqual(staged.at(staged.duration))
+    const [from, to] = [reduced.placed(staged.from), reduced.placed(staged.to)]
+    const between = (t: typeof staged) =>
+      [...reduced.placed(t.at(t.duration / 2))].filter(([id, at]) => at !== from.get(id) && at !== to.get(id))
+    expect(between(staged).length).toBeGreaterThan(0)
+    expect(between(less)).toEqual([])
+  },
+  "room-phone-desktop": () => {
+    // Two forms between 320 and 1440 px: the narrow one on a phone, wide at 1200; neither sets text under 12 px.
+    expect(room.forms.map((f) => f.form)).toEqual(["rail", "wide"])
+    expect([room.formAt(390), room.formAt(1200)]).toEqual(["rail", "wide"])
+    for (const f of room.forms) expect(f.smallestText).toBeGreaterThanOrEqual(12)
+  },
+  "look-uswds-tokens": () => {
+    // Every pair the look promises passes, and six types draw in it with no problem but the narrow form's notes.
+    expect(uswds.audit).toEqual([])
+    expect(uswds.six.map((d) => d.type)).toEqual(["flowchart", "xychart", "gantt", "sequence", "pie", "er"])
+    for (const d of uswds.six) expect(d.problems.filter((p) => p.severity !== "info"), d.id).toEqual([])
+    // The sheet draws in it: the example's scene paints with the USWDS tokens, light and dark.
+    const scene = at(prepareExample(byId("look-uswds-tokens")), 1440).scene
+    expect(scene.palette["text"]).toEqual({ light: "#1b1b1b", dark: "#f0f0f0" })
+    expect(scene.palette["border"]).toEqual({ light: "#71767a", dark: "#a9aeb1" })
+  },
+  "mcp-agent-fix": async () => {
+    // The session replayed answers what was recorded, turn by turn: drift fails here.
+    expect(await Effect.runPromise(agentFix.session)).toEqual(recorded("mcp-agent-fix.session.json"))
+  },
+  "morph-bars-pie-donut": () => {
+    // Every bar pairs with its own slice, by the folder they share as their key, and the morph runs between them.
+    for (const pair of morph.pairs(morph.scenes.bars, morph.scenes.pie)) {
+      expect(pair.from, pair.folder).toBeDefined()
+      expect(pair.to, pair.folder).toBe(`slices/${pair.folder}`)
+    }
+    expect(morph.toPie.at(0)).toBe(morph.toPie.from)
+    expect(morph.toPie.at(morph.toPie.duration)).toBe(morph.toPie.to)
+    expect(morph.toDonut.at(morph.toDonut.duration)).toBe(morph.scenes.donut)
+  },
+  "drag-kanban-cards": async () => {
+    // The card goes into Merged, and the page was asked once to keep it.
+    const merged = await Effect.runPromise(kanbanDrag.mergeLane("ex-features"))
+    expect(merged).toEqual({
+      asked: [{ by: "user", patch: [{ op: "replace", path: "/cards/lane_ex_features/column", value: "merged" }] }],
+      column: "merged",
+      version: 1
+    })
+  },
+  "format-mermaid-roundtrip": () => {
+    // Reading and writing back give the text unchanged; the rename changes one line.
+    expect(roundtrip.changed(byId("format-mermaid-roundtrip").text, roundtrip.after)).toEqual([
+      { before: "  FINWAIT_2 : FINWAIT-2", after: "  FINWAIT_2 : FIN-WAIT-2" }
+    ])
+    expect(roundtrip.model.states).toHaveLength(11)
+    expect(roundtrip.model.transitions).toHaveLength(20)
+  },
+  "png-cli-draw": () =>
+    inFolder((dir) => {
+      const run = pngCli.draw(dir, 390)
+      expect(run.status, run.stderr).toBe(0)
+      expect([...run.png.subarray(0, 8)]).toEqual([137, 80, 78, 71, 13, 10, 26, 10])
+      const [width] = pngCli.sizeOf(run.png)
+      // At 390 px of room, the PNG is no wider than the room (at the bin's pixel ratio).
+      expect(width).toBeGreaterThan(0)
+      expect(width / 2).toBeLessThanOrEqual(390)
+    }),
+  "custom-commit-calendar": () => {
+    // Every day in the range is a cell, its count written in it when it has commits; the counts add up to the log.
+    const p = prepareExample(byId("custom-commit-calendar"))
+    const model = p.checked as { cells: ReadonlyArray<{ id: string; value: number }>; columns: ReadonlyArray<unknown> }
+    const days = JSON.parse(data("commits-per-day.json").text) as { days: ReadonlyArray<{ commits: number }> }
+    expect(model.cells.reduce((n, c) => n + c.value, 0)).toBe(days.days.reduce((n, d) => n + d.commits, 0))
+    for (const width of [390, 1440]) {
+      const scene = at(p, width).scene
+      const numbers = scene.marks.filter((m) => m._tag === "Text" && m.id.endsWith(":value"))
+      expect(numbers, `${width}`).toHaveLength(model.cells.filter((c) => c.value > 0).length)
+      expect(scene.width, `${width}`).toBeLessThanOrEqual(390)
+    }
+    // A cell in a week that isn't there is a dangling-ref before anything draws.
+    const broken = { ...model, cells: [...model.cells, { id: "x", row: "mon", column: "w1999-01-04", value: 1 }] }
+    expect(Diagram.problems(Grid)(broken).map((x) => x.code)).toContain("dangling-ref")
+  },
+  "custom-coverage-matrix": () => {
+    // Wide, each column carries its group's name; narrow, a number, and the key below names the group.
+    const p = prepareExample(byId("custom-coverage-matrix"))
+    const model = p.checked as { columns: ReadonlyArray<{ id: string; label: string }> }
+    const heads = (width: number) =>
+      at(p, width).scene.marks.flatMap((m) =>
+        m._tag === "Text" && m.id.endsWith(":label") && m.part?.startsWith("columns/") ? [m.lines.join(" ")] : []
+      )
+    expect(heads(1440)).toEqual(model.columns.map((c) => c.label))
+    expect(heads(390)).toEqual(model.columns.map((_, i) => `${i + 1}`))
+    expect(at(p, 390).scene.marks.filter((m) => m.id.endsWith(":key"))).toHaveLength(model.columns.length)
+    for (const width of [390, 1440]) expect(at(p, width).scene.width, `${width}`).toBeLessThanOrEqual(width)
+  },
+  "custom-route-strip": () => {
+    const e = byId("custom-route-strip")
+    const p = prepareExample(e)
+    const model = p.checked as { stops: ReadonlyArray<{ id: string }>; hops: ReadonlyArray<unknown> }
+    // Across a wide screen every stop sits on one line; down a phone, one under another.
+    const stopsAt = (width: number) => at(p, width).scene.marks.filter((m) => m._tag === "Ellipse")
+    const ys = new Set(stopsAt(1440).map((m) => (m._tag === "Ellipse" ? m.cy : 0)))
+    const xs = new Set(stopsAt(390).map((m) => (m._tag === "Ellipse" ? m.cx : 0)))
+    expect([ys.size, xs.size]).toEqual([1, 1])
+    expect(stopsAt(390)).toHaveLength(model.stops.length)
+    // Diagram.network draws the same model from the Schema alone: a box for each stop, a line for each hop.
+    const network = at(alsoAs(p, RouteNetwork), 1440).scene
+    for (const s of model.stops) expect(network.marks.some((m) => m.part === `stops/${s.id}`), s.id).toBe(true)
+    expect(new Set(network.marks.filter((m) => m.part?.startsWith("hops/")).map((m) => m.part)).size)
+      .toBe(model.hops.length)
+    // The checks come from the two marks: a hop to a stop that isn't there is a dangling-ref, with a fix.
+    const broken = { ...model, hops: [...model.hops, { from: "MLBR", to: "SFOO" }] }
+    const [problem] = Diagram.problems(RouteNetwork)(broken)
+    expect(problem).toMatchObject({ code: "dangling-ref", at: "/hops/MLBR->SFOO/to" })
+    expect(problem?.fix?.length).toBeGreaterThan(0)
+  }
+}
+
+describe("every example's code", () => {
+  const withCode = all.filter((e) => e.code !== undefined)
+
+  it("has its check here", () => {
+    expect(withCode.map((e) => e.id).filter((id) => !(id in checks))).toEqual([])
+  })
+
+  it("is shown whole: the sheet's text is the file", () => {
+    for (const e of withCode) expect(e.code?.text, e.id).toBe(read(`examples/code/${e.code?.file}`))
+  })
+})
+
+describe.each(Object.entries(checks))("%s", (_, check) => {
+  it("does what its story says", check)
+})

@@ -1,0 +1,42 @@
+{
+  "note": "Recordings made by hand for these examples, in the shape a language model streams its JSON: each answer cut into the chunks a stream would bring. No model was called.",
+  "tour": {
+    "question": "What does effect-diagram do with a text?",
+    "type": "flowchart",
+    "chunks": [
+      "{\"title\":\"What effect-diagram does with a text\",",
+      "\"nodes\":[{\"id\":\"text\",\"label\":\"Mermaid text\"},{\"",
+      "id\":\"model\",\"label\":\"Model\"},{\"id\":\"checked\",\"la",
+      "bel\":\"Checked model\"},{\"id\":\"scene\",\"label\":\"Sce",
+      "ne\"},{\"id\":\"svg\",\"label\":\"SVG\"},{\"id\":\"png\",\"lab",
+      "el\":\"PNG\"}],\"edges\":[{\"from\":\"text\",\"to\":\"model\"",
+      ",\"label\":\"Mermaid.read\"},{\"from\":\"model\",\"to\":\"c",
+      "hecked\",\"label\":\"Diagram.salvage\"},{\"from\":\"chec",
+      "ked\",\"to\":\"scene\",\"label\":\"Diagram.draw\"},{\"from",
+      "\":\"scene\",\"to\":\"svg\",\"label\":\"Svg.write\"},{\"from",
+      "\":\"scene\",\"to\":\"png\",\"label\":\"Png.write\"}]}"
+    ]
+  },
+  "paste": {
+    "question": "Draw TCP's connection states from RFC 9293's Figure 5 (pasted: examples/data/rfc9293-figure5.txt).",
+    "type": "state",
+    "answers": [
+      "{\"title\":\"TCP connection states (RFC 9293, Figure 5)\",\"states\":[{\"id\":\"CLOSED\"},{\"id\":\"LISTEN\"},{\"id\":\"SYN_RCVD\",\"label\":\"SYN RCVD\"},{\"id\":\"SYN_SENT\",\"label\":\"SYN SENT\"},{\"id\":\"ESTAB\"},{\"id\":\"FIN_WAIT_1\",\"label\":\"FIN WAIT-1\"},{\"id\":\"CLOSE_WAIT\",\"label\":\"CLOSE WAIT\"},{\"id\":\"FINWAIT_2\",\"label\":\"FINWAIT-2\"},{\"id\":\"CLOSING\"},{\"id\":\"LAST_ACK\",\"label\":\"LAST-ACK\"},{\"id\":\"TIME_WAIT\",\"label\":\"TIME-WAIT\"}],\"transitions\":[{\"from\":\"CLOSED\",\"to\":\"LISTEN\",\"label\":\"passive OPEN / create TCB\"},{\"from\":\"CLOSED\",\"to\":\"SYN_SENT\",\"label\":\"active OPEN / create TCB, snd SYN\"},{\"from\":\"LISTEN\",\"to\":\"CLOSED\",\"label\":\"CLOSE / delete TCB\"},{\"from\":\"LISTEN\",\"to\":\"SYN_RCVD\",\"label\":\"rcv SYN / snd SYN,ACK\"},{\"from\":\"LISTEN\",\"to\":\"SYN_SENT\",\"label\":\"SEND / snd SYN\"},{\"from\":\"SYN_SENT\",\"to\":\"CLOSED\",\"label\":\"CLOSE / delete TCB\"},{\"from\":\"SYN_SENT\",\"to\":\"SYN_RCVD\",\"label\":\"rcv SYN / snd SYN,ACK\"},{\"from\":\"SYN_RCVD\",\"to\":\"LISTEN\",\"label\":\"rcv RST (note 1)\"},{\"from\":\"SYN_RCVD\",\"to\":\"ESTAB\",\"label\":\"rcv ACK of SYN\"},{\"from\":\"SYN_SENT\",\"to\":\"ESTAB\",\"label\":\"rcv SYN,ACK / snd ACK\"},{\"from\":\"SYN_RCVD\",\"to\":\"FIN_WAIT_1\",\"label\":\"CLOSE / snd FIN\"},{\"from\":\"ESTAB\",\"to\":\"FIN_WAIT_1\",\"label\":\"CLOSE / snd FIN\"},{\"from\":\"ESTAB\",\"to\":\"CLOSE_WAIT\",\"label\":\"rcv FIN / snd ACK\"},{\"from\":\"FIN_WAIT_1\",\"to\":\"FINWAIT_2\",\"label\":\"rcv ACK of FIN\"},{\"from\":\"FIN_WAIT_1\",\"to\":\"CLOSING\",\"label\":\"rcv FIN / snd ACK\"},{\"from\":\"CLOSE_WAIT\",\"to\":\"LAST_ACK\",\"label\":\"CLOSE / snd FIN\"},{\"from\":\"FINWAIT_2\",\"to\":\"TIMEWAIT\",\"label\":\"rcv FIN / snd ACK\"},{\"from\":\"CLOSING\",\"to\":\"TIME_WAIT\",\"label\":\"rcv ACK of FIN\"},{\"from\":\"LAST_ACK\",\"to\":\"CLOSED\",\"label\":\"rcv ACK of FIN\"},{\"from\":\"TIME_WAIT\",\"to\":\"CLOSED\",\"label\":\"Timeout=2MSL / delete TCB\"}]}",
+      "{\"title\":\"TCP connection states (RFC 9293, Figure 5)\",\"states\":[{\"id\":\"CLOSED\"},{\"id\":\"LISTEN\"},{\"id\":\"SYN_RCVD\",\"label\":\"SYN RCVD\"},{\"id\":\"SYN_SENT\",\"label\":\"SYN SENT\"},{\"id\":\"ESTAB\"},{\"id\":\"FIN_WAIT_1\",\"label\":\"FIN WAIT-1\"},{\"id\":\"CLOSE_WAIT\",\"label\":\"CLOSE WAIT\"},{\"id\":\"FINWAIT_2\",\"label\":\"FINWAIT-2\"},{\"id\":\"CLOSING\"},{\"id\":\"LAST_ACK\",\"label\":\"LAST-ACK\"},{\"id\":\"TIME_WAIT\",\"label\":\"TIME-WAIT\"}],\"transitions\":[{\"from\":\"CLOSED\",\"to\":\"LISTEN\",\"label\":\"passive OPEN / create TCB\"},{\"from\":\"CLOSED\",\"to\":\"SYN_SENT\",\"label\":\"active OPEN / create TCB, snd SYN\"},{\"from\":\"LISTEN\",\"to\":\"CLOSED\",\"label\":\"CLOSE / delete TCB\"},{\"from\":\"LISTEN\",\"to\":\"SYN_RCVD\",\"label\":\"rcv SYN / snd SYN,ACK\"},{\"from\":\"LISTEN\",\"to\":\"SYN_SENT\",\"label\":\"SEND / snd SYN\"},{\"from\":\"SYN_SENT\",\"to\":\"CLOSED\",\"label\":\"CLOSE / delete TCB\"},{\"from\":\"SYN_SENT\",\"to\":\"SYN_RCVD\",\"label\":\"rcv SYN / snd SYN,ACK\"},{\"from\":\"SYN_RCVD\",\"to\":\"LISTEN\",\"label\":\"rcv RST (note 1)\"},{\"from\":\"SYN_RCVD\",\"to\":\"ESTAB\",\"label\":\"rcv ACK of SYN\"},{\"from\":\"SYN_SENT\",\"to\":\"ESTAB\",\"label\":\"rcv SYN,ACK / snd ACK\"},{\"from\":\"SYN_RCVD\",\"to\":\"FIN_WAIT_1\",\"label\":\"CLOSE / snd FIN\"},{\"from\":\"ESTAB\",\"to\":\"FIN_WAIT_1\",\"label\":\"CLOSE / snd FIN\"},{\"from\":\"ESTAB\",\"to\":\"CLOSE_WAIT\",\"label\":\"rcv FIN / snd ACK\"},{\"from\":\"FIN_WAIT_1\",\"to\":\"FINWAIT_2\",\"label\":\"rcv ACK of FIN\"},{\"from\":\"FIN_WAIT_1\",\"to\":\"CLOSING\",\"label\":\"rcv FIN / snd ACK\"},{\"from\":\"CLOSE_WAIT\",\"to\":\"LAST_ACK\",\"label\":\"CLOSE / snd FIN\"},{\"from\":\"FINWAIT_2\",\"to\":\"TIME_WAIT\",\"label\":\"rcv FIN / snd ACK\"},{\"from\":\"CLOSING\",\"to\":\"TIME_WAIT\",\"label\":\"rcv ACK of FIN\"},{\"from\":\"LAST_ACK\",\"to\":\"CLOSED\",\"label\":\"rcv ACK of FIN\"},{\"from\":\"TIME_WAIT\",\"to\":\"CLOSED\",\"label\":\"Timeout=2MSL / delete TCB\"}]}"
+    ]
+  },
+  "stress": {
+    "question": "How does a text become a picture?",
+    "type": "flowchart",
+    "chunks": [
+      "{\"title\":\"How a text becomes a picture\",",
+      "\"nodes\":[{\"id\":\"read\",\"label\":\"Read the ",
+      "text\"},{\"id\":\"read\",\"label\":\"Check the m",
+      "odel\"},{\"id\":\"draw\",\"lable\":\"Draw the sc",
+      "ene\"},{\"id\":\"write\",\"label\":\"Write SVG o",
+      "r PNG\"}],\"edges\":[{\"from\":\"read\",\"to\":\"d",
+      "raw\"},{\"from\":\"draw\",\"to\":\"write\"},{\"fro",
+      "m\":\"write\",\"to\":\"paint\"}]}"
+    ]
+  }
+}

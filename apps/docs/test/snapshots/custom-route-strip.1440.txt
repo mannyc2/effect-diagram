@@ -1,0 +1,107 @@
+route 1440x228.6
+accent #3764cd #94b7fe
+canvas #ffffff #111418
+strong #202730 #dadee5
+text #1a2028 #eceff2
+text2 #535c66 #b5bbc2
+hops/ANTC->PCTR Path 41.1 124.3 91.4 124.3 fill=none stroke=accent strokeWidth=6
+hops/PCTR->PITT Path 91.4 124.3 141.7 124.3 fill=none stroke=accent strokeWidth=6
+hops/PITT->NCON Path 141.7 124.3 192 124.3 fill=none stroke=accent strokeWidth=6
+hops/NCON->CONC Path 192 124.3 242.3 124.3 fill=none stroke=accent strokeWidth=6
+hops/CONC->PHIL Path 242.3 124.3 292.6 124.3 fill=none stroke=accent strokeWidth=6
+hops/PHIL->WCRK Path 292.6 124.3 342.9 124.3 fill=none stroke=accent strokeWidth=6
+hops/WCRK->LAFY Path 342.9 124.3 393.1 124.3 fill=none stroke=accent strokeWidth=6
+hops/LAFY->ORIN Path 393.1 124.3 443.4 124.3 fill=none stroke=accent strokeWidth=6
+hops/ORIN->ROCK Path 443.4 124.3 493.7 124.3 fill=none stroke=accent strokeWidth=6
+hops/ROCK->MCAR Path 493.7 124.3 544 124.3 fill=none stroke=accent strokeWidth=6
+hops/MCAR->19TH Path 544 124.3 594.3 124.3 fill=none stroke=accent strokeWidth=6
+hops/19TH->12TH Path 594.3 124.3 644.6 124.3 fill=none stroke=accent strokeWidth=6
+hops/12TH->WOAK Path 644.6 124.3 694.9 124.3 fill=none stroke=accent strokeWidth=6
+hops/WOAK->EMBR Path 694.9 124.3 745.1 124.3 fill=none stroke=accent strokeWidth=6
+hops/EMBR->MONT Path 745.1 124.3 795.4 124.3 fill=none stroke=accent strokeWidth=6
+hops/MONT->POWL Path 795.4 124.3 845.7 124.3 fill=none stroke=accent strokeWidth=6
+hops/POWL->CIVC Path 845.7 124.3 896 124.3 fill=none stroke=accent strokeWidth=6
+hops/CIVC->16TH Path 896 124.3 946.3 124.3 fill=none stroke=accent strokeWidth=6
+hops/16TH->24TH Path 946.3 124.3 996.6 124.3 fill=none stroke=accent strokeWidth=6
+hops/24TH->GLEN Path 996.6 124.3 1046.9 124.3 fill=none stroke=accent strokeWidth=6
+hops/GLEN->BALB Path 1046.9 124.3 1097.1 124.3 fill=none stroke=accent strokeWidth=6
+hops/BALB->DALY Path 1097.1 124.3 1147.4 124.3 fill=none stroke=accent strokeWidth=6
+hops/DALY->COLM Path 1147.4 124.3 1197.7 124.3 fill=none stroke=accent strokeWidth=6
+hops/COLM->SSAN Path 1197.7 124.3 1248 124.3 fill=none stroke=accent strokeWidth=6
+hops/SSAN->SBRN Path 1248 124.3 1298.3 124.3 fill=none stroke=accent strokeWidth=6
+hops/SBRN->SFIA Path 1298.3 124.3 1348.6 124.3 fill=none stroke=accent strokeWidth=6
+hops/SFIA->MLBR Path 1348.6 124.3 1398.9 124.3 fill=none stroke=accent strokeWidth=6
+stops/ANTC Ellipse 41.1 124.3 6 6 fill=canvas stroke=accent strokeWidth=3
+stops/ANTC:name Text 41.1 105.3 middle "Antioch" widths=50.2 font=14/400 "Geist ED" fill=text
+stops/PCTR Ellipse 91.4 124.3 6 6 fill=canvas stroke=accent strokeWidth=3
+stops/PCTR:name Text 91.4 153.3 middle "Pittsburg\nCenter" widths=60.8 44.5 font=14/400 leading=20 "Geist ED" fill=text
+stops/PITT Ellipse 141.7 124.3 6 6 fill=canvas stroke=accent strokeWidth=3
+stops/PITT:name Text 141.7 85.3 middle "Pittsburg /\nBay Point" widths=71 62.4 font=14/400 leading=20 "Geist ED" fill=text
+stops/NCON Ellipse 192 124.3 6 6 fill=canvas stroke=accent strokeWidth=3
+stops/NCON:name Text 192 153.3 middle "North\nConcord /\nMartinez" widths=37.4 65.5 57.7 font=14/400 leading=20 "Geist ED" fill=text
+stops/CONC Ellipse 242.3 124.3 6 6 fill=canvas stroke=accent strokeWidth=3
+stops/CONC:name Text 242.3 105.3 middle "Concord" widths=55.3 font=14/400 "Geist ED" fill=text
+stops/PHIL Ellipse 292.6 124.3 6 6 fill=canvas stroke=accent strokeWidth=3
+stops/PHIL:name Text 292.6 153.3 middle "Pleasant Hill\n/ Contra\nCosta Centre" widths=81.4 54.7 86.3 font=14/400 leading=20 "Geist ED" fill=text
+stops/WCRK Ellipse 342.9 124.3 6 6 fill=canvas stroke=accent strokeWidth=3
+stops/WCRK:name Text 342.9 105.3 middle "Walnut Creek" widths=89 font=14/400 "Geist ED" fill=text
+stops/LAFY Ellipse 393.1 124.3 6 6 fill=canvas stroke=accent strokeWidth=3
+stops/LAFY:name Text 393.1 153.3 middle "Lafayette" widths=63.3 font=14/400 "Geist ED" fill=text
+stops/ORIN Ellipse 443.4 124.3 6 6 fill=canvas stroke=accent strokeWidth=3
+stops/ORIN:name Text 443.4 105.3 middle "Orinda" widths=43.2 font=14/400 "Geist ED" fill=text
+stops/ROCK Ellipse 493.7 124.3 6 6 fill=canvas stroke=accent strokeWidth=3
+stops/ROCK:name Text 493.7 153.3 middle "Rockridge" widths=66.6 font=14/400 "Geist ED" fill=text
+stops/MCAR Ellipse 544 124.3 8 8 fill=canvas stroke=strong strokeWidth=3
+stops/MCAR:name Text 544 71 middle "MacArthur" widths=69.3 font=14/400 "Geist ED" fill=text
+stops/MCAR:also Text 544 88.8 middle "also\nOrange, Red" widths=23.7 69.7 font=12/500 leading=17.1 "Geist ED" fill=text2
+stops/19TH Ellipse 594.3 124.3 8 8 fill=canvas stroke=strong strokeWidth=3
+stops/19TH:name Text 594.3 153.3 middle "19th Street\nOakland" widths=71.8 54.2 font=14/400 leading=20 "Geist ED" fill=text
+stops/19TH:also Text 594.3 191.1 middle "also\nOrange, Red" widths=23.7 69.7 font=12/500 leading=17.1 "Geist ED" fill=text2
+stops/12TH Ellipse 644.6 124.3 8 8 fill=canvas stroke=strong strokeWidth=3
+stops/12TH:name Text 644.6 31 middle "12th Street\n/ Oakland\nCity Center" widths=72.1 64.5 74.2 font=14/400 leading=20 "Geist ED" fill=text
+stops/12TH:also Text 644.6 88.8 middle "also\nOrange, Red" widths=23.7 69.7 font=12/500 leading=17.1 "Geist ED" fill=text2
+stops/WOAK Ellipse 694.9 124.3 8 8 fill=canvas stroke=strong strokeWidth=3
+stops/WOAK:name Text 694.9 153.3 middle "West Oakland" widths=91.6 font=14/400 "Geist ED" fill=text
+stops/WOAK:also Text 694.9 171.1 middle "also Blue,\nGreen, Red" widths=54.7 62.1 font=12/500 leading=17.1 "Geist ED" fill=text2
+stops/EMBR Ellipse 745.1 124.3 8 8 fill=canvas stroke=strong strokeWidth=3
+stops/EMBR:name Text 745.1 71 middle "Embarcadero" widths=86.9 font=14/400 "Geist ED" fill=text
+stops/EMBR:also Text 745.1 88.8 middle "also Blue,\nGreen, Red" widths=54.7 62.1 font=12/500 leading=17.1 "Geist ED" fill=text2
+stops/MONT Ellipse 795.4 124.3 8 8 fill=canvas stroke=strong strokeWidth=3
+stops/MONT:name Text 795.4 153.3 middle "Montgomery\nStreet" widths=83.2 41 font=14/400 leading=20 "Geist ED" fill=text
+stops/MONT:also Text 795.4 191.1 middle "also Blue,\nGreen, Red" widths=54.7 62.1 font=12/500 leading=17.1 "Geist ED" fill=text2
+stops/POWL Ellipse 845.7 124.3 8 8 fill=canvas stroke=strong strokeWidth=3
+stops/POWL:name Text 845.7 71 middle "Powell Street" widths=88.4 font=14/400 "Geist ED" fill=text
+stops/POWL:also Text 845.7 88.8 middle "also Blue,\nGreen, Red" widths=54.7 62.1 font=12/500 leading=17.1 "Geist ED" fill=text2
+stops/CIVC Ellipse 896 124.3 8 8 fill=canvas stroke=strong strokeWidth=3
+stops/CIVC:name Text 896 153.3 middle "Civic Center\n/ UN Plaza" widths=79.8 69.6 font=14/400 leading=20 "Geist ED" fill=text
+stops/CIVC:also Text 896 191.1 middle "also Blue,\nGreen, Red" widths=54.7 62.1 font=12/500 leading=17.1 "Geist ED" fill=text2
+stops/16TH Ellipse 946.3 124.3 8 8 fill=canvas stroke=strong strokeWidth=3
+stops/16TH:name Text 946.3 51 middle "16th Street\n/ Mission" widths=71.8 60 font=14/400 leading=20 "Geist ED" fill=text
+stops/16TH:also Text 946.3 88.8 middle "also Blue,\nGreen, Red" widths=54.7 62.1 font=12/500 leading=17.1 "Geist ED" fill=text2
+stops/24TH Ellipse 996.6 124.3 8 8 fill=canvas stroke=strong strokeWidth=3
+stops/24TH:name Text 996.6 153.3 middle "24th Street\n/ Mission" widths=75.3 60 font=14/400 leading=20 "Geist ED" fill=text
+stops/24TH:also Text 996.6 191.1 middle "also Blue,\nGreen, Red" widths=54.7 62.1 font=12/500 leading=17.1 "Geist ED" fill=text2
+stops/GLEN Ellipse 1046.9 124.3 8 8 fill=canvas stroke=strong strokeWidth=3
+stops/GLEN:name Text 1046.9 71 middle "Glen Park" widths=63.4 font=14/400 "Geist ED" fill=text
+stops/GLEN:also Text 1046.9 88.8 middle "also Blue,\nGreen, Red" widths=54.7 62.1 font=12/500 leading=17.1 "Geist ED" fill=text2
+stops/BALB Ellipse 1097.1 124.3 8 8 fill=canvas stroke=strong strokeWidth=3
+stops/BALB:name Text 1097.1 153.3 middle "Balboa Park" widths=78.9 font=14/400 "Geist ED" fill=text
+stops/BALB:also Text 1097.1 171.1 middle "also Blue,\nGreen, Red" widths=54.7 62.1 font=12/500 leading=17.1 "Geist ED" fill=text2
+stops/DALY Ellipse 1147.4 124.3 8 8 fill=canvas stroke=strong strokeWidth=3
+stops/DALY:name Text 1147.4 71 middle "Daly City" widths=58.5 font=14/400 "Geist ED" fill=text
+stops/DALY:also Text 1147.4 88.8 middle "also Blue,\nGreen, Red" widths=54.7 62.1 font=12/500 leading=17.1 "Geist ED" fill=text2
+stops/COLM Ellipse 1197.7 124.3 8 8 fill=canvas stroke=strong strokeWidth=3
+stops/COLM:name Text 1197.7 153.3 middle "Colma" widths=41.6 font=14/400 "Geist ED" fill=text
+stops/COLM:also Text 1197.7 171.1 middle "also Red" widths=49 font=12/500 "Geist ED" fill=text2
+stops/SSAN Ellipse 1248 124.3 8 8 fill=canvas stroke=strong strokeWidth=3
+stops/SSAN:name Text 1248 68.1 middle "South San\nFrancisco" widths=67 63.4 font=14/400 leading=20 "Geist ED" fill=text
+stops/SSAN:also Text 1248 106 middle "also Red" widths=49 font=12/500 "Geist ED" fill=text2
+stops/SBRN Ellipse 1298.3 124.3 8 8 fill=canvas stroke=strong strokeWidth=3
+stops/SBRN:name Text 1298.3 153.3 middle "San Bruno" widths=67.3 font=14/400 "Geist ED" fill=text
+stops/SBRN:also Text 1298.3 171.1 middle "also Red" widths=49 font=12/500 "Geist ED" fill=text2
+stops/SFIA Ellipse 1348.6 124.3 8 8 fill=canvas stroke=strong strokeWidth=3
+stops/SFIA:name Text 1348.6 48.1 middle "San Francisco\nInternational\nAirport" widths=91.7 82.9 45.2 font=14/400 leading=20 "Geist ED" fill=text
+stops/SFIA:also Text 1348.6 106 middle "also Red" widths=49 font=12/500 "Geist ED" fill=text2
+stops/MLBR Ellipse 1398.9 124.3 8 8 fill=canvas stroke=strong strokeWidth=3
+stops/MLBR:name Text 1398.9 153.3 middle "Millbrae" widths=52.4 font=14/400 "Geist ED" fill=text
+stops/MLBR:also Text 1398.9 171.1 middle "also Red" widths=49 font=12/500 "Geist ED" fill=text2

@@ -1,0 +1,36 @@
+flowchart 171.4x436
+canvas #ffffff #111418
+edge #565e69 #989fa8
+text #1a2028 #eceff2
+edges/text->model Path 26 32 26 53.3 26 68.9 26 90.2 fill=none stroke=edge strokeWidth=1.5
+edges/text->model#head0 Path 29.6 88.8 28.4 91.2 27.2 93.6 26 96 24.8 93.6 23.6 91.2 22.4 88.8 24.8 88.8 27.2 88.8 29.6 88.8 z fill=edge
+edges/model->checked Path 26 108 26 129.3 26 144.9 26 166.2 fill=none stroke=edge strokeWidth=1.5
+edges/model->checked#head0 Path 29.6 164.8 28.4 167.2 27.2 169.6 26 172 24.8 169.6 23.6 167.2 22.4 164.8 24.8 164.8 27.2 164.8 29.6 164.8 z fill=edge
+edges/checked->scene Path 26 184 26 205.3 26 220.9 26 242.2 fill=none stroke=edge strokeWidth=1.5
+edges/checked->scene#head0 Path 29.6 240.8 28.4 243.2 27.2 245.6 26 248 24.8 245.6 23.6 243.2 22.4 240.8 24.8 240.8 27.2 240.8 29.6 240.8 z fill=edge
+edges/scene->svg Path 26 260 26 330 20.2 330 38.2 330 fill=none stroke=edge strokeWidth=1.5
+edges/scene->svg#head0 Path 36.8 326.4 39.2 327.6 41.6 328.8 44 330 41.6 331.2 39.2 332.4 36.8 333.6 36.8 331.2 36.8 328.8 36.8 326.4 z fill=edge
+edges/scene->png Path 26 260 26 406 20.2 406 38.2 406 fill=none stroke=edge strokeWidth=1.5
+edges/scene->png#head0 Path 36.8 402.4 39.2 403.6 41.6 404.8 44 406 41.6 407.2 39.2 408.4 36.8 409.6 36.8 407.2 36.8 404.8 36.8 402.4 z fill=edge
+nodes/text Ellipse 26 26 5 5 fill=edge stroke=canvas strokeWidth=1
+nodes/model Ellipse 26 102 5 5 fill=edge stroke=canvas strokeWidth=1
+nodes/checked Ellipse 26 178 5 5 fill=edge stroke=canvas strokeWidth=1
+nodes/scene Ellipse 26 254 5 5 fill=edge stroke=canvas strokeWidth=1
+nodes/svg Ellipse 50 330 5 5 fill=edge stroke=canvas strokeWidth=1
+nodes/png Ellipse 50 406 5 5 fill=edge stroke=canvas strokeWidth=1
+nodes/text#label Text 83.8 33 middle "Mermaid text" widths=87.7 font=14/400 "Geist ED" fill=text
+nodes/model#label Text 60.1 109 middle "Model" widths=40.2 font=14/400 "Geist ED" fill=text
+nodes/checked#label Text 90.8 185 middle "Checked model" widths=101.6 font=14/400 "Geist ED" fill=text
+nodes/scene#label Text 60.2 261 middle "Scene" widths=40.4 font=14/400 "Geist ED" fill=text
+nodes/svg#label Text 78 337 middle "SVG" widths=28.1 font=14/400 "Geist ED" fill=text
+nodes/png#label Text 78.7 413 middle "PNG" widths=29.3 font=14/400 "Geist ED" fill=text
+edges/text->model#back Rect 40 66 97.2 24 r3 fill=canvas
+edges/text->model#label Text 88.6 83 middle "Mermaid.read" widths=89.2 font=14/400 "Geist ED" fill=text
+edges/model->checked#back Rect 40 142 115.4 24 r3 fill=canvas
+edges/model->checked#label Text 97.7 159 middle "Diagram.salvage" widths=107.4 font=14/400 "Geist ED" fill=text
+edges/checked->scene#back Rect 40 218 98.1 24 r3 fill=canvas
+edges/checked->scene#label Text 89 235 middle "Diagram.draw" widths=90.1 font=14/400 "Geist ED" fill=text
+edges/scene->svg#back Rect 64 294 69.1 24 r3 fill=canvas
+edges/scene->svg#label Text 98.6 311 middle "Svg.write" widths=61.1 font=14/400 "Geist ED" fill=text
+edges/scene->png#back Rect 64 370 69.9 24 r3 fill=canvas
+edges/scene->png#label Text 98.9 387 middle "Png.write" widths=61.9 font=14/400 "Geist ED" fill=text

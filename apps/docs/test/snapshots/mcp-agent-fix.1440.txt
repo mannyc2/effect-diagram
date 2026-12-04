@@ -1,0 +1,39 @@
+sequence 737x496
+border #808790 #6e757e
+canvas #ffffff #111418
+edge #565e69 #989fa8
+surface #ffffff #191d23
+text #1a2028 #eceff2
+participants/agent.line Path 68.6 72 68.6 202.7 68.6 333.3 68.6 464 fill=none stroke=border strokeWidth=1.5
+participants/verbs.line Path 439 72 439 202.7 439 333.3 439 464 fill=none stroke=border strokeWidth=1.5
+participants/page.line Path 630.9 72 630.9 202.7 630.9 333.3 630.9 464 fill=none stroke=border strokeWidth=1.5
+steps/agent->verbs Path 68.6 121 189.4 121 310.1 121 430.9 121 fill=none stroke=edge strokeWidth=1.5
+steps/agent->verbs.head Path 430 116.5 433 118 436 119.5 439 121 436 122.5 433 124 430 125.5 430 122.5 430 119.5 430 116.5 z fill=edge
+steps/verbs->agent Path 439 168 318.2 168 197.5 168 76.7 168 fill=none stroke=edge strokeWidth=1.5 dash=5 4
+steps/verbs->agent.head Path 77.6 172.5 74.6 171 71.6 169.5 68.6 168 71.6 166.5 74.6 165 77.6 163.5 77.6 166.5 77.6 169.5 77.6 172.5 z fill=edge
+steps/agent->page Path 68.6 215 253.4 215 438.1 215 622.8 215 fill=none stroke=edge strokeWidth=1.5
+steps/agent->page.head Path 621.9 210.5 624.9 212 627.9 213.5 630.9 215 627.9 216.5 624.9 218 621.9 219.5 621.9 216.5 621.9 213.5 621.9 210.5 z fill=edge
+steps/page->agent Path 630.9 262 446.2 262 261.5 262 76.7 262 fill=none stroke=edge strokeWidth=1.5 dash=5 4
+steps/page->agent.head Path 77.6 266.5 74.6 265 71.6 263.5 68.6 262 71.6 260.5 74.6 259 77.6 257.5 77.6 260.5 77.6 263.5 77.6 266.5 z fill=edge
+steps/agent->verbs#2 Path 68.6 309 189.4 309 310.1 309 430.9 309 fill=none stroke=edge strokeWidth=1.5
+steps/agent->verbs#2.head Path 430 304.5 433 306 436 307.5 439 309 436 310.5 433 312 430 313.5 430 310.5 430 307.5 430 304.5 z fill=edge
+steps/verbs->agent#2 Path 439 356 318.2 356 197.5 356 76.7 356 fill=none stroke=edge strokeWidth=1.5 dash=5 4
+steps/verbs->agent#2.head Path 77.6 360.5 74.6 359 71.6 357.5 68.6 356 71.6 354.5 74.6 353 77.6 351.5 77.6 354.5 77.6 357.5 77.6 360.5 z fill=edge
+steps/agent->verbs#3 Path 68.6 403 189.4 403 310.1 403 430.9 403 fill=none stroke=edge strokeWidth=1.5
+steps/agent->verbs#3.head Path 430 398.5 433 400 436 401.5 439 403 436 404.5 433 406 430 407.5 430 404.5 430 401.5 430 398.5 z fill=edge
+steps/verbs->agent#3 Path 439 450 318.2 450 197.5 450 76.7 450 fill=none stroke=edge strokeWidth=1.5 dash=5 4
+steps/verbs->agent#3.head Path 77.6 454.5 74.6 453 71.6 451.5 68.6 450 71.6 448.5 74.6 447 77.6 445.5 77.6 448.5 77.6 451.5 77.6 454.5 z fill=edge
+participants/agent Rect 32 32 73.3 40 r8 fill=surface stroke=border strokeWidth=1
+participants/agent.label Text 68.6 57 middle "Agent" widths=41.3 font=14/600 "Geist ED" fill=text
+participants/verbs Rect 344.8 32 188.5 40 r8 fill=surface stroke=border strokeWidth=1
+participants/verbs.label Text 439 57 middle "effect-diagram's verbs" widths=156.5 font=14/600 "Geist ED" fill=text
+participants/page Rect 557.3 32 147.4 40 r8 fill=surface stroke=border strokeWidth=1
+participants/page.label Text 630.9 57 middle "The page's board" widths=115.4 font=14/600 "Geist ED" fill=text
+steps/agent->verbs.label Text 84.6 109 start "check the board's diagram" widths=176.1 font=14/500 "Geist ED" fill=text
+steps/verbs->agent.label Text 84.6 156 start "dangling-ref at /edges/tests->lasw/to, with its fix" widths=326.4 font=14/400 "Geist ED" fill=text
+steps/agent->page.label Text 84.6 203 start "propose the fix's patch" widths=153.2 font=14/500 "Geist ED" fill=text
+steps/page->agent.label Text 84.6 250 start "kept, now version 1" widths=123.8 font=14/400 "Geist ED" fill=text
+steps/agent->verbs#2.label Text 84.6 297 start "check again" widths=80.2 font=14/500 "Geist ED" fill=text
+steps/verbs->agent#2.label Text 84.6 344 start "13 nodes, 12 edges, 0 groups: no problems" widths=273.4 font=14/400 "Geist ED" fill=text
+steps/agent->verbs#3.label Text 84.6 391 start "draw it at 390 px" widths=113.8 font=14/500 "Geist ED" fill=text
+steps/verbs->agent#3.label Text 84.6 438 start "a PNG, and the drawing in words" widths=211.1 font=14/400 "Geist ED" fill=text

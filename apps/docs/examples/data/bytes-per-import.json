@@ -1,0 +1,198 @@
+{
+  "at": "48a6f4b3",
+  "command": "bench/budgets.json bytes.entries (measured by bun bench/gates/bytes.ts)",
+  "rows": [
+    {
+      "entry": "./Board",
+      "gzipped": 43160
+    },
+    {
+      "entry": "./Data",
+      "gzipped": 8035
+    },
+    {
+      "entry": "./Diagram",
+      "gzipped": 52247
+    },
+    {
+      "entry": "./Drag",
+      "gzipped": 29913
+    },
+    {
+      "entry": "./Fit",
+      "gzipped": 2212
+    },
+    {
+      "entry": "./Grammar",
+      "gzipped": 2417
+    },
+    {
+      "entry": "./GraphView",
+      "gzipped": 862
+    },
+    {
+      "entry": "./Kernel",
+      "gzipped": 2918
+    },
+    {
+      "entry": "./Layout",
+      "gzipped": 26569
+    },
+    {
+      "entry": "./Look",
+      "gzipped": 16371
+    },
+    {
+      "entry": "./Mermaid",
+      "gzipped": 9511
+    },
+    {
+      "entry": "./Motion",
+      "gzipped": 8030
+    },
+    {
+      "entry": "./Part",
+      "gzipped": 2809
+    },
+    {
+      "entry": "./Patch",
+      "gzipped": 6835
+    },
+    {
+      "entry": "./Problem",
+      "gzipped": 1897
+    },
+    {
+      "entry": "./Scale",
+      "gzipped": 2935
+    },
+    {
+      "entry": "./Scene",
+      "gzipped": 8676
+    },
+    {
+      "entry": "./Svg",
+      "gzipped": 3435
+    },
+    {
+      "entry": "./Text",
+      "gzipped": 14241
+    },
+    {
+      "entry": "./Track",
+      "gzipped": 1305
+    },
+    {
+      "entry": "./types/agentflow",
+      "gzipped": 34998
+    },
+    {
+      "entry": "./types/architecture",
+      "gzipped": 39343
+    },
+    {
+      "entry": "./types/block",
+      "gzipped": 37892
+    },
+    {
+      "entry": "./types/c4",
+      "gzipped": 38223
+    },
+    {
+      "entry": "./types/class",
+      "gzipped": 34903
+    },
+    {
+      "entry": "./types/er",
+      "gzipped": 34847
+    },
+    {
+      "entry": "./types/eventmodeling",
+      "gzipped": 10043
+    },
+    {
+      "entry": "./types/flowchart",
+      "gzipped": 54910
+    },
+    {
+      "entry": "./types/gantt",
+      "gzipped": 30089
+    },
+    {
+      "entry": "./types/gitgraph",
+      "gzipped": 9994
+    },
+    {
+      "entry": "./types/ishikawa",
+      "gzipped": 36209
+    },
+    {
+      "entry": "./types/journey",
+      "gzipped": 8512
+    },
+    {
+      "entry": "./types/kanban",
+      "gzipped": 7621
+    },
+    {
+      "entry": "./types/mindmap",
+      "gzipped": 35055
+    },
+    {
+      "entry": "./types/pie",
+      "gzipped": 24048
+    },
+    {
+      "entry": "./types/quadrant",
+      "gzipped": 13264
+    },
+    {
+      "entry": "./types/radar",
+      "gzipped": 12714
+    },
+    {
+      "entry": "./types/requirement",
+      "gzipped": 34580
+    },
+    {
+      "entry": "./types/sankey",
+      "gzipped": 13524
+    },
+    {
+      "entry": "./types/sequence",
+      "gzipped": 36765
+    },
+    {
+      "entry": "./types/state",
+      "gzipped": 34750
+    },
+    {
+      "entry": "./types/swimlane",
+      "gzipped": 35962
+    },
+    {
+      "entry": "./types/timeline",
+      "gzipped": 8361
+    },
+    {
+      "entry": "./types/treemap",
+      "gzipped": 10821
+    },
+    {
+      "entry": "./types/treeview",
+      "gzipped": 34818
+    },
+    {
+      "entry": "./types/usecase",
+      "gzipped": 35202
+    },
+    {
+      "entry": "./types/venn",
+      "gzipped": 13736
+    },
+    {
+      "entry": "./types/xychart",
+      "gzipped": 29302
+    }
+  ]
+}

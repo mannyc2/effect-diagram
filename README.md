@@ -1,18 +1,129 @@
 # effect-diagram
 
-Diagrams as [Effect](https://effect.website) Schema data: 33 diagram types with their Mermaid readers, laid out with
-real freedom, drawn in a designed look that adapts to its width, and checked with problems an agent can fix.
+Diagrams as [Effect](https://effect.website) Schema data. 33 diagram types (flowchart, sequence, gantt, pie and 29
+more), each a model Schema that reads and writes Mermaid, is checked with problems that carry their fixes as JSON
+Patches, and draws to a scene that fits the width it is given, written as SVG or PNG or shown live with Effect UI.
+The same verbs answer on the command line and as an MCP server.
 
-This branch is the ground-up rewrite. Today's released code (0.1.0-beta.0) is on `main`. The plan and its budgets are
-outside the repository; `bench/budgets.json` is the copy this repository enforces, `NOTES.md` records the choices the
-plan leaves open and `FRICTION.md` every change to the declared API and every budget raised.
-
-| Folder                    | What                                                                                  |
-| ------------------------- | ------------------------------------------------------------------------------------- |
-| `packages/effect-diagram` | The library (published), on Effect 4.2.0; its Effect UI views are `effect-diagram/ui` |
-| `bench`                   | `bun run ready`'s gates, the yardstick (`measure.ts`) and the A/B runner              |
+## Install
 
 ```sh
-bun install
-bun run ready
+bun add effect-diagram@beta effect
+bun add @resvg/resvg-wasm          # only to write PNGs
 ```
+
+`effect` (~4.2.0) is a peer dependency. `@effect/platform-bun` is a dependency, installed with the package, for the
+bin. `@resvg/resvg-wasm` is an optional peer: without it a PNG fails with an error that names it.
+
+## A first drawing
+
+<!-- first drawing: bench/fixtures/first-drawing.ts -->
+
+```ts
+import * as Diagram from "effect-diagram/Diagram"
+import * as Svg from "effect-diagram/Svg"
+import * as Text from "effect-diagram/Text"
+import { Pie } from "effect-diagram/types/pie"
+import * as Effect from "effect/Effect"
+
+// A pie, drawn at the room's width and written as SVG, with the built-in text metrics.
+export const pets = Diagram.draw(Pie)({
+  title: "Pets adopted",
+  slices: [{ label: "Dogs", value: 386 }, { label: "Cats", value: 85 }, { label: "Rats", value: 15 }]
+}).pipe(
+  Effect.map(({ problems, scene }) => ({ problems, svg: Svg.write(scene) })),
+  Effect.provide(Text.layerBuiltin)
+)
+
+// Effect.runPromise(pets).then(({ svg }) => console.log(svg))
+```
+
+`bench/test/readme.test.ts` runs this file in the repository's tests.
+
+## Entries
+
+Import each module by its path; the root `effect-diagram` re-exports the core modules as namespaces.
+
+| Entry                          | What it holds                                                                                                                     |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| `effect-diagram/Diagram`       | a type as its model Schema with members: `make`, `check`, `problems`, `salvage`, `draw`, `responsive`, `atWidths`, `toJsonSchema` |
+| `effect-diagram/Scene`         | what every type draws to: a flat list of marks with ids, roles and part keys                                                      |
+| `effect-diagram/Svg`           | SVG from a scene, the look's palette as CSS custom properties                                                                     |
+| `effect-diagram/Png`           | PNG from a scene through a `Rasterizer` service; `layerWasm` with `@resvg/resvg-wasm`                                             |
+| `effect-diagram/Text`          | fonts, measuring and wrapping: `layerBuiltin`, `layerTables`, `layerCanvas`                                                       |
+| `effect-diagram/FontFiles`     | a host's font files read with `FileSystem`, for measuring and for embedding                                                       |
+| `effect-diagram/Look`          | palette, metrics and rules: `standard`, `print`, `contrast`, `sketch`, `mermaid`, `merge`, `audit`                                |
+| `effect-diagram/Fit`           | each type's forms by width, widest first, ending in a rail                                                                        |
+| `effect-diagram/Layout`        | layout as data beside the model: the engines and the rules (`Pin`, `Align`, `Size`, ...)                                          |
+| `effect-diagram/Track`         | named lines on each axis, the one local layout relation                                                                           |
+| `effect-diagram/Scale`         | scales and ticks for charts, gantt and timelines                                                                                  |
+| `effect-diagram/Kernel`        | layout run in time slices, under a `Kernel.Budget`                                                                                |
+| `effect-diagram/Part`          | a model's collections of parts and the references between them                                                                    |
+| `effect-diagram/Patch`         | RFC 6902 JSON Patches: every fix, edit, drop and undo                                                                             |
+| `effect-diagram/Problem`       | a problem (code, severity, JSON Pointer, message, fix) and the 31 built-in codes                                                  |
+| `effect-diagram/Mermaid`       | Mermaid text in and out: `read`, `write`, `make`                                                                                  |
+| `effect-diagram/Grammar`       | line grammars that read and write, as Mermaid's readers and the line form use                                                     |
+| `effect-diagram/Data`          | JSON, JSON5, JSONC, YAML and TOML models, CSV rows for charts, and the line form                                                  |
+| `effect-diagram/GraphView`     | any model as an `effect/Graph`, for graph algorithms over its parts                                                               |
+| `effect-diagram/Drag`          | one drag algebra: the states a drag reaches and how the pointer is matched to them                                                |
+| `effect-diagram/Board`         | a live diagram session, headless: inputs, edits, events and frames                                                                |
+| `effect-diagram/Motion`        | transitions between scenes and seekable timelines                                                                                 |
+| `effect-diagram/Agent`         | the verbs (guide, check, draw, edit, diff, moves) as Schemas, and the MCP server (`mcpStdio`, `mcpHttp`)                          |
+| `effect-diagram/Cli`           | the `effect-diagram` command, derived from the verbs                                                                              |
+| `effect-diagram/ui`            | Effect UI views: `DiagramView`, `Responsive`, `BoardView`, `Figure`                                                               |
+| `effect-diagram/testing`       | the laws every type passes, `fixedText`, `arbitrary`, `geometry`, `TestSession`                                                   |
+| `effect-diagram/testing/agent` | `TestAgent`: the verbs in memory, on a test board                                                                                 |
+| `effect-diagram/ui/testing`    | `TestBoard`: a `BoardView` on Effect UI's test host, with no browser                                                              |
+| `effect-diagram/fonts/geist`   | the built-in face                                                                                                                 |
+
+Each type is an entry, `effect-diagram/types/<type>`, with its parts as `/model` (the Schema), `/draw` (the drawing,
+with no Schema) and `/mermaid` (the codec): agentflow, architecture, block, c4, class, cynefin, er, eventmodeling,
+flowchart, gantt, gitgraph, info, ishikawa, journey, kanban, mindmap, packet, pie, quadrant, radar, railroad,
+requirement, sankey, sequence, state, swimlane, timeline, treemap, treeview, usecase, venn, wardley and xychart.
+
+## Command line and MCP server
+
+The bin runs on Bun. A diagram file is JSON (`{ "type": ..., "model": ... }`), Mermaid or the line form.
+
+```sh
+bunx effect-diagram guide --need "who approves a refund"   # which type fits
+bunx effect-diagram guide --type flowchart                 # its JSON Schema, an example and its codes
+bunx effect-diagram check flow.mmd                         # problems with their fixes; exits 1 on an error
+bunx effect-diagram draw flow.mmd --png flow.png           # also --svg, --as scene, parts or words, --width, --widths
+bunx effect-diagram edit flow.mmd --lines 'b "Ship it"' --write
+bunx effect-diagram diff before.mmd after.mmd
+bunx effect-diagram moves board.mmd --part t1              # a kanban card: into each other column
+bunx effect-diagram types --skill .claude/skills/diagrams  # the Agent Skill for the types served
+bunx effect-diagram mcp                                    # the verbs over MCP on stdio
+```
+
+`mcp` serves guide, check, draw and edit (`--verbs` adds diff and moves). `--devtools[=url]` sends traces to Effect
+DevTools.
+
+## TypeScript and Effect
+
+effect-diagram supports TypeScript 7. Its declarations are type-checked with TypeScript 7 alone, in a project that
+installs the packed package (bundler and nodenext resolution with `skipLibCheck: false`, and the core entries
+without DOM); earlier TypeScript versions are not supported. It is built for Effect ~4.2.0: Effect UI ships inside
+`effect` 4.2 (`effect/ui`), and some of the Effect modules it uses are marked unstable, so a minor release of Effect
+is checked before the range widens.
+
+Moving from 0.1.0-beta.0: [MIGRATING.md](MIGRATING.md). Releasing: [RELEASING.md](RELEASING.md).
+
+## Developing
+
+| Folder                    | What                                                                                          |
+| ------------------------- | --------------------------------------------------------------------------------------------- |
+| `packages/effect-diagram` | the library (published)                                                                       |
+| `bench`                   | the gates (`bun run ready`), the yardstick (`measure.ts`), the A/B runner and the release run |
+
+```sh
+bun install --frozen-lockfile
+bun run ready            # types, lint, tests and laws, gone, lines, bytes, pure, api, packed
+bun bench/release.ts     # every gate in one run, with the yardstick, A/B, the render audit and plant
+```
+
+`bench/budgets.json` holds the budgets the gates enforce; `NOTES.md` records the choices made along the way and
+`FRICTION.md` every change to the declared API and every budget raised.
+
+MIT licensed. The Geist fonts are under the SIL Open Font License (packages/effect-diagram/fonts/OFL.txt).

@@ -57,19 +57,37 @@ Then, once, in npm's and GitHub's settings:
 
 ## Cut a release
 
-1. Set the new version in `package.json` and in `VERSION` in `src/types/Info.ts`: the info diagram draws it, and
-   `test/types/info.test.ts` holds the two the same. The info diagram's drawings move with it, so write them again
-   and commit them with the version:
+Steps 1 and 2 prepare a release and publish nothing. Steps 3 and 4 tag and publish: the package's owner runs
+them, when they decide to.
+
+1. Set the new version in `packages/effect-diagram/package.json` (the bin's `--version` reads it) and in `VERSION`
+   in `packages/effect-diagram/src/types/info/draw.ts`: the info diagram draws it under its title, as
+   `effect-diagram v<version>`, and says it in words (`An info diagram, drawn by effect-diagram <version>.`).
+   `packages/effect-diagram/test/Info.test.ts` holds the two the same. The API report carries `VERSION`, so write it
+   again and commit it with the version:
 
    ```sh
-   UPDATE_DRAWN=1 UPDATE_ROOMS=1 bun x vitest run test/Drawn.test.ts
-   bun run elements --check
+   bun run api --local    # packages/effect-diagram/etc/effect-diagram.api.md
    ```
 
-   A version of another length changes the bytes `bun run elements --check` holds: move `bench/ui/elements.json`'s
-   bytes in the same commit, and say why in its note.
+   `VERSION` is package code: while the lines gate runs, the commit carries a `Step:` trailer.
 
-2. Once that's on `main`, tag it and push the tag:
+2. Run every gate in one run, on the commit you mean to tag:
+
+   ```sh
+   bun bench/release.ts
+   ```
+
+   It runs `bun run ready`, `bun bench/plant.ts`, the yardstick rows `ready` does not hold (layout, each type's draw,
+   the first draw and board, the hot paths, motion, dragging and what renders behind the pointer), the A/B ratios
+   against 0.1.0-beta.0 (a worktree of it at `~/Documents/effect-diagram-pinned-main`, or `--pinned <path>`), the
+   render audit in Chrome, and the hydration state, and writes `bench/runs/release-<time>.json` and `.md`. A full run
+   took 35.2 minutes on the shared Mac (NOTES.md, "Release preparation"); its time rows are judged at their row's
+   ratio of a quiet figure, so run it when the machine is quiet. A failed gate stops the release. An open target (a
+   `target` row missed) and an unheld row (one no script measures) are listed for the owner to decide; neither fails
+   the run. `--dry-run` lists what it would run.
+
+3. Once that's on `main`, tag it and push the tag:
 
    ```sh
    git fetch origin
@@ -77,7 +95,7 @@ Then, once, in npm's and GitHub's settings:
    git push origin v0.1.0-beta.1
    ```
 
-3. Dry run, then publish:
+4. Dry run, then publish:
 
    ```sh
    gh workflow run publish.yml --ref v0.1.0-beta.1

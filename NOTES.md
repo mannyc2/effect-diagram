@@ -2763,3 +2763,7 @@ docs lane left: 19 drawn, 12 planned. The choices the guide and the catalog leav
       scroll (swimlane-rfc-publication's draft); at 1440, swimlane-drag-roles' Escape line runs below the lanes'
       band.
 - Issues for upstream projects: none from this lane.
+- The lead's calls (2026-12-03): the stacked form goes into the graph kit once (internal/graph.ts, Kit.forms;
+  Step: 7), replacing requirement's own, in this worktree after these rows merge, with c4's column and notes forms
+  routing beside the column (finding 1), architecture's narrow form (finding 2), then the planned rows that fit,
+  c4-wikimedia among them. Findings 4 to 6 go to the fixes lane. The character rows wait for step 14's character.

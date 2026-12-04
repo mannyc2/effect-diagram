@@ -13,7 +13,7 @@ import type { Flowchart } from "./model.ts"
 const EDGES = { key: "edges", id: "id", ends: ["from", "to"] as const }
 
 /** Alt text: the title, the counts, and the first steps. */
-const describe = (model: Flowchart): string => {
+export const describe = (model: Flowchart): string => {
   const head = model.title === undefined ? "A flowchart" : `${model.title}: a flowchart`
   const groups = model.groups?.length ?? 0
   const first = model.nodes.slice(0, 4).map((n) => n.label ?? n.id).join("; ")

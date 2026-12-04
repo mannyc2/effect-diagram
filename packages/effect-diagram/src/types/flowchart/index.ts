@@ -12,6 +12,7 @@
  */
 import * as Diagram from "../../Diagram.ts"
 import { drawable } from "./draw.ts"
+import { describe } from "./drawing.ts"
 import { Model } from "./model.ts"
 
 export { Edge, Group, Model, Node, Shape } from "./model.ts"
@@ -20,7 +21,7 @@ export type { Flowchart as Model_ } from "./model.ts"
 export const Flowchart = /*#__PURE__*/ (() =>
   Diagram.make(Model, {
     ...drawable,
-    describe: undefined,
+    describe,
     guide: {
       use: "Steps and decisions joined by arrows: a process, a pipeline, a decision tree.",
       avoid: "Messages over time between a few actors (use sequence); dates (use gantt or timeline).",

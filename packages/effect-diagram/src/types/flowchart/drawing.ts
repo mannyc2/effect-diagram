@@ -6,7 +6,7 @@
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import * as Kit from "../../internal/graph.ts"
-import { keysOf } from "../../internal/keys.ts"
+import { counted, keysOf } from "../../internal/keys.ts"
 import * as Run from "../../internal/run.ts"
 import type * as Problem from "../../Problem.ts"
 import type { Flowchart } from "./model.ts"
@@ -18,8 +18,8 @@ export const describe = (model: Flowchart): string => {
   const head = model.title === undefined ? "A flowchart" : `${model.title}: a flowchart`
   const groups = model.groups?.length ?? 0
   const first = model.nodes.slice(0, 4).map((n) => n.label ?? n.id).join("; ")
-  const counts = `${model.nodes.length} steps and ${model.edges.length} lines${
-    groups > 0 ? ` in ${groups} groups` : ""
+  const counts = `${counted(model.nodes.length, "step")} and ${counted(model.edges.length, "line")}${
+    groups > 0 ? ` in ${counted(groups, "group")}` : ""
   }`
   return `${head} of ${counts}${first === "" ? "" : `, starting: ${first}`}.`
 }

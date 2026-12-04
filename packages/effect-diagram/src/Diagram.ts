@@ -22,18 +22,15 @@
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import type * as JsonSchema from "effect/JsonSchema"
-import * as Queue from "effect/Queue"
 import type * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import type * as Drag from "./Drag.ts"
 import * as Fit from "./Fit.ts"
 import * as Check from "./internal/check.ts"
-import * as Json from "./internal/json.ts"
 import * as Keys from "./internal/keys.ts"
 import * as Network from "./internal/network.ts"
 import * as Pipeline from "./internal/pipeline.ts"
-import * as Scenes from "./internal/scene.ts"
 import { sliced } from "./internal/sliced.ts"
 import * as Texts from "./internal/text.ts"
 import * as Kernel from "./Kernel.ts"
@@ -48,6 +45,8 @@ import * as Text from "./Text.ts"
 // Types and types live in their own module: a page that never serves types loads no import of Context or Layer for
 // them, as an external import Diagram itself made would stay in every bundle that draws.
 export { Types, types } from "./internal/served.ts"
+// The streaming forms too: a page that never streams loads no import of Queue for them.
+export { prefixes, scenes } from "./internal/streams.ts"
 
 export const TypeId = "~effect-diagram/Diagram" as const
 export type TypeId = typeof TypeId
@@ -323,61 +322,6 @@ export const drawUnknown =
       return { ...drawn, problems: [...problems, ...drawn.problems] }
     })
 
-const readJson = /*#__PURE__*/ Schema.decodeUnknownResult(/*#__PURE__*/ Schema.fromJsonString(Schema.Unknown))
-
-/** A model's `look`, which its type's Schema checked as an override. */
-const isOverride = (u: unknown): u is Look.Override => Keys.isRec(u)
-
-/**
- * One model's drawing as a stream: after each slice that leaves an attempt's run a better scene than the last
- * (`Kernel.Run`'s `peek`), that scene, painted and `provisional`; then the drawing. `found` goes ahead of the
- * problems of each.
- */
-const drawings = <M>(
-  self: Drawable<M>,
-  model: M,
-  options: DrawOptions | undefined,
-  found: ReadonlyArray<Problem.Problem>
-): Stream.Stream<Drawn, never, Text.TextMetrics> =>
-  Stream.callback<Drawn, never, Text.TextMetrics>((queue) => {
-    const theirs = Keys.isRec(model) ? model["look"] : undefined
-    const look = Look.merge(options?.look ?? Look.standard, isOverride(theirs) ? theirs : undefined)
-    let last: Scene.Scene | undefined
-    const watch = (run: Kernel.Run<Scene.Scene>): Kernel.Run<Scene.Scene> => ({
-      get units() {
-        return run.units
-      },
-      step: (budget) => {
-        const out = run.step(budget)
-        const seen = out === undefined ? run.peek?.() : undefined
-        if (seen !== undefined && seen !== last) {
-          Queue.offerUnsafe(queue, {
-            scene: { ...Scenes.repaint(last = seen, look), provisional: true },
-            problems: found
-          })
-        }
-        return out
-      },
-      peek: () => run.peek?.()
-    })
-    const { drawing, engines, forms, lint, name } = self
-    const watched: Drawable<M> = { name, forms, engines, lint, drawing: (m, context) => watch(drawing(m, context)) }
-    return Effect.map(draw(watched)(model, options), (drawn) => {
-      Queue.offerUnsafe(queue, { ...drawn, problems: [...found, ...drawn.problems] })
-      Queue.endUnsafe(queue)
-    })
-  })
-
-/**
- * One drawing per model of a stream. A new model cancels a stale layout within one slice, and that model is not drawn;
- * in between, after each slice that leaves the drawing's run a better scene than the last (`Kernel.Run`'s `peek`),
- * that scene, `provisional`. The built-in drawings do not peek yet, so each gives its drawing alone.
- */
-export const scenes =
-  <M, E>(self: Diagram<M, E>) =>
-  <R, Err>(models: Stream.Stream<M, Err, R>, options?: DrawOptions): Stream.Stream<Drawn, Err, R | Text.TextMetrics> =>
-    Stream.switchMap(models, (model) => drawings(self, model, options, []))
-
 /** One drawing per width of a resizing box, re-formed rather than shrunk. */
 export const atWidths = <M, E>(self: Diagram<M, E>) =>
 <R, Err>(
@@ -386,27 +330,6 @@ export const atWidths = <M, E>(self: Diagram<M, E>) =>
   options?: DrawOptions
 ): Stream.Stream<Drawn, Err, R | Text.TextMetrics> =>
   Stream.mapEffect(widths, (width) => draw(self)(model, { ...options, width }))
-
-/**
- * Draws the complete parts of JSON text as it streams in (an LLM writing a model): after each chunk that completes a
- * part, the text so far from its first `{`, a part half written left for a later chunk and the open lists and objects
- * closed, salvaged and drawn as `scenes` draws a model. While any of the text lies outside what is drawn, a `syntax`
- * warning says how much is; text that does not read leaves the drawing where it last read, with a `syntax` error.
- */
-export const prefixes = <M, E>(self: Diagram<M, E>) =>
-<R, Err>(
-  text: Stream.Stream<string, Err, R>,
-  options?: DrawOptions
-): Stream.Stream<Drawn, Err, R | Text.TextMetrics> =>
-  text.pipe(
-    Stream.mapAccum(() => Json.reader(readJson), (read, chunk: string) => [read, read(chunk)] as const),
-    Stream.switchMap(({ problems, value }) =>
-      Stream.unwrap(Effect.map(Kernel.Budget, (budget) => {
-        const salvaged = salvage(self)(value, { budget })
-        return drawings(self, salvaged.model, options, [...problems, ...salvaged.problems])
-      }))
-    )
-  )
 
 /** One drawing per form range in `[min, max]`, for `Svg.responsive` (boundaries found by bisection). */
 export const responsive = <M, E>(self: Diagram<M, E>) =>

@@ -3443,7 +3443,8 @@ are silent:
   on the rail at 390 px draws the same either way (layout-near-edits: median 0.0 px, largest 132.0, both ways).
   Swimlane's `laned` hands its inner engine no `previous`: the lanes move parts after the engine, so the last scene's
   places are the lanes' and the guard below never holds (nearStill failed on it by 3e-14 px). A follow-up could
-  translate the scene's places back through the lanes.
+  translate the scene's places back through the lanes. None of these says so with a problem: `previous` is where to
+  start, not a rule, so a drawing that starts fresh drops nothing the model or the settings asked for.
 - The layered engine (engines/layered.ts), fresh first, so a drawing given its own scene is the fresh drawing to the
   bit (nearStill): the fresh sweeps' order is kept when, in every layer, it keeps the old nodes in the last scene's
   order; else the sweeps start again from the last scene's order (a new node at the mean of its known neighbours,
@@ -3475,6 +3476,35 @@ are silent:
   at 1440 px): 121 -> 52, 112 -> 18, 102 -> 51 and 87 -> 56 for the four edits that add a part, 87 -> 99 for the
   relabel (both runs, above); Near.test's ring of six and a seventh node 37 -> 23; the ring given its own placement 34
   either way.
+- Timing, the ab rows: against today's main over the 14 types the graph kit draws (`bun bench/ab.ts --only
+  layout,firstDraw,typeDraw,drag,firstBoard --types agentflow,architecture,block,c4,class,er,flowchart,ishikawa,
+  mindmap,requirement,state,swimlane,treeView,usecase --rounds 5 --report-only`, load 9-25 on the shared Mac's 10
+  cores), every pair holds but three: architecture's warm draw, 1.871 (accepted 1.7), and the first calls of c4,
+  1.074, and swimlane, 1.016 (ab.max 1). The layered layout at 8 to 200 nodes is 0.24 to 0.65 of today's, the drag's
+  line step 1.821 (accepted 2.35) and its frame 5.69 (150). None of the three is the lane's. Architecture draws on the
+  grid engine and c4 on manual, which never read `previous`; in a fresh draw the lane adds only Fit's match and the
+  kit's empty recall. Rewrite e9d0c7a4 alone fails architecture's rows: today against its extract (`--b <extract>
+  --only typeDraw --types architecture,c4,swimlane --rounds 9`, load 38-61) gives architecture's warm 1.941, first
+  call 1.558 (accepted 1.3) and early calls 1.436 (accepted 1.4), and c4's warm 1.040; today against the lane the
+  same way (load 20-30) architecture's warm 2.043 and early calls 1.524 and c4's first call 1.377. Rewrite against
+  the lane, both extracted under the scratch folder with the same links (`--a <rewrite> --a-probe
+  bench/probes/rewrite.ts --b <lane> --only typeDraw`, 15 rounds, load 51-75): first calls 0.519, 0.896 and 1.004,
+  warm 0.950, 1.016 and 1.094, early calls 1.297, 1.330 and 0.937 (architecture, c4, swimlane), noise either way.
+  The same run against the lane's worktree in ~/Documents instead of its extract (load 19-52) read first calls of
+  1.252, 1.231 and 1.239, architecture's and c4's too, which run nothing the lane changed, so the folder more likely
+  than the code. A first call is one sample a process, so its median over 5 to 15 runs at these loads moves by a
+  quarter.
+- Timing, a draw with and without `previous` on the drag kit's chains (bench/probes/drag-algebra.ts
+  `modelOf(undefined, n, "chain")`, drawn at the width its own scene was fitted to): bench/measure.ts's hot `draw`
+  path (12 runs after 3 warm, a fresh copy of the model each, the median of 3 processes) with a scratch probe that
+  offers only it, `NEAR_NODES=<n> NEAR_EDIT=itself|added|moved NEAR_WAY=fresh|near bun bench/measure.ts --worktree .
+  --probe <scratch>/near-probe.ts --config <scratch>/near-probe.json --only hot`, fresh then near, twice, load 48-91.
+  Fresh against near, and near over fresh in each pair: at 100 nodes the chain itself 3.8-7.1 against 3.6-5.5 ms
+  (0.77, 0.95), a step added 41% down 3.7-3.8 against 3.1-3.2 (0.87, 0.82), a line's end moved two nodes on 3.1-3.3
+  against 7.0-8.9 (2.69, 2.25); at 500 nodes 14.9-31.4 against 17.0-22.9 (0.54, 1.54), 12.0-18.3 against 11.2-22.6
+  (1.24, 0.93), 6.0-8.9 against 12.3-54.6 (1.39, 9.05). At these loads a figure is three to ten times a quiet one and
+  only the pairs say much: drawn near, an edit of nothing and a step added cost what a fresh drawing costs (the
+  fresh order and places are kept), and a moved line costs more, its overlap check's share below.
 - For the lead, the drag: bench/behind.ts and the drag core already draw each candidate state with the scene on
   screen as `previous`, which now takes effect. Interleaved `bun bench/behind.ts <n> chain line`, rewrite e9d0c7a4
   (extracted) against the lane, three rounds each, load 15-17: at 100 nodes the 8 nearest are ready after 70.8-85.4 ->

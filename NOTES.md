@@ -2262,8 +2262,9 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   not failed (hot draw and boardFirstHtml, behind's 8 nearest by U-near8-open, the stretch at 500 nodes). A row no
   script measures is unheld and listed: heap's diagrams and measures (the drag-algebra probe measures drags only),
   the steady second-pass rows (the yardstick has no second pass) and `types` (no script times tsc). The rest of
-  budgets.json is held inside the stages' own scripts: bytes and lines by ready's gates, corpus by its laws, the looks
-  row's lookAudit, class collisions and duplicate ids by its tests (Look.test.ts, Svg.test.ts), `ab` by ab.ts.
+  budgets.json is held inside the stages' own scripts: bytes (with `docs.pages`, each docs page, since the docs lane)
+  and lines by ready's gates, corpus by its laws, the looks row's lookAudit, class collisions and duplicate ids by its
+  tests (Look.test.ts, Svg.test.ts), `ab` by ab.ts.
 - typeDraw rows: each type's call median (calls 7 to 36) against its own quiet figure, else its family's (the
   families of budgets.json `typeDraw.families`).
 - The audit stage writes all 522 corpus inputs as .mmd files and runs bench/audit/audit.ts over them in Chrome at
@@ -2344,6 +2345,11 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   to a code and gives 97 none with what happens instead. bench/test/codes.test.ts holds every code mapped, every
   target real, the 14 `code:` sites the collector does not read (values passed along), and MIGRATING.md's table equal
   to the script's with its padding folded (`bun run fmt` aligns the table).
+- Since the lead's call (d) (c8bd1a72): `bun bench/codes.ts --fixture` writes 0.1.0-beta.0's codes, with the files
+  that make them and the unread sites, to bench/fixtures/codes-0.1.0-beta.0.json; the table, `--list` and the test
+  read that file and no git, so the test holds in any checkout. `--check` also compares the fixture with 9fed63dc's
+  source where git has that commit, and says so where it does not. In a depth-1 clone of c8bd1a72 (9fed63dc not
+  there), codes.test.ts passes and `--check` reports the table matching and the fixture not checked.
 - MAP is by meaning, read in both trees. Where Mermaid can write the condition, `effect-diagram check` was run on it
   (about 60 inputs): the gantt codes, `inactive-participant`, `pie-duplicate` (lossy), `sankey-self`, `radar-axes`,
   the empty diagrams (kanban, mindmap, packet, gitGraph, eventmodeling: `missing-field`; journey, timeline,
@@ -2389,6 +2395,33 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
 - `draw <file>` with its default `--as png` and no `--png` writes nothing and says nothing (0.1.0-beta.0 wrote the
   drawing beside the file).
 - A file that does not exist ends the bin with a PlatformError and its stack (NotFound: FileSystem.readFile).
-- .github/workflows/ci.yml's `ready` job checks out at depth 1, and the lines gate runs `git rev-list 9fed63dc..HEAD`
-  (bench/lib/workspace.ts's `git` throws when it fails), so `ready` cannot pass there as it stands; publish.yml
-  checks out with `fetch-depth: 0`. bench/test/codes.test.ts reads 9fed63dc's objects too.
+- .github/workflows/ci.yml's `ready` job checked out at depth 1, and the lines gate runs `git rev-list 9fed63dc..HEAD`
+  (bench/lib/workspace.ts's `git` throws when it fails), so `ready` could not pass there; publish.yml checks out with
+  `fetch-depth: 0`. bench/test/codes.test.ts read 9fed63dc's objects too. Fixed by the lead's call (d): ci.yml's
+  ready job checks out with `fetch-depth: 0` (cbf56954), and the test reads a fixture (c8bd1a72).
+
+### The lead's calls (after the report)
+
+- (a) The looks row on authored colours is fixed, not ruled out: a fixes lane does it once in the shared paint path.
+  When the author sets only the fill, the look picks a text colour that reads at 4.5:1 or better; when the author
+  sets both, the author's pair is kept and reported as `low-contrast`, as venn does. This lane changes nothing for it.
+- (b) The three time fails: the lead re-measures them quiet, when no lanes run, on mains power, before step 15's one
+  run.
+- (c) This lane's readings of the budgets rows are accepted, as the rows' own words support them: lines held as a
+  target (the looks row calls lines "a target"); clean at 390 held at the row's share of the current corpus, or in
+  the row's "left out" form; a word broken at a hyphen, or differing only in punctuation (r11's rule 7), not counted
+  as lost.
+- (d) CI: `fetch-depth: 0` on ci.yml's ready job, and codes.test.ts on a committed fixture (both done, above).
+- (e) `draw` with no `--png`: the fixes lane writes the PNG beside the file (a.mmd to a.png), as 0.1.0-beta.0 did,
+  prints the path, and corrects MIGRATING.md's draw row; this lane leaves that row as it is.
+- The other findings go to lanes: Agent.read's message, `guide --type`'s codes, `clash` and `pin-against-flow`, and
+  the missing-file error to the fixes lane; architecture's `align` and gitGraph's `checkout` and duplicate commit id
+  to the example lanes for their families.
+
+### After the merge of rewrite (b8d4defd)
+
+- The merge (24dec7fb) brought the docs lane (apps/docs, bench/lib/docs.ts, `docs.pages` in budgets.json, ready's
+  scan of apps/*) and the lead's testTimeout of 120 s. NOTES keeps both sections, the docs first. bench/plant.ts
+  merged without a conflict: 21 plants, the docs lane's 3 and this lane's 18th with its `command`. release.ts reads
+  plant's lines and summary as they come, with no count, so the merge changed only its header: `docs.pages` is held
+  by ready's bytes gate.

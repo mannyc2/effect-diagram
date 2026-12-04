@@ -1,0 +1,45 @@
+sequence 469x637
+border #808790 #6e757e
+canvas #ffffff #111418
+edge #565e69 #989fa8
+surface #ffffff #191d23
+text #1a2028 #eceff2
+participants/agent.line Path 68.6 72 68.6 249.7 68.6 427.3 68.6 605 fill=none stroke=border strokeWidth=1.5
+participants/mcp.line Path 352.3 72 352.3 249.7 352.3 427.3 352.3 605 fill=none stroke=border strokeWidth=1.5
+steps/agent->mcp Path 68.6 121 160.5 121 252.3 121 344.2 121 fill=none stroke=edge strokeWidth=1.5
+steps/agent->mcp.head Path 343.3 116.5 346.3 118 349.3 119.5 352.3 121 349.3 122.5 346.3 124 343.3 125.5 343.3 122.5 343.3 119.5 343.3 116.5 z fill=edge
+steps/mcp->agent Path 352.3 168 260.4 168 168.6 168 76.7 168 fill=none stroke=edge strokeWidth=1.5 dash=5 4
+steps/mcp->agent.head Path 77.6 172.5 74.6 171 71.6 169.5 68.6 168 71.6 166.5 74.6 165 77.6 163.5 77.6 166.5 77.6 169.5 77.6 172.5 z fill=edge
+steps/agent->mcp#2 Path 68.6 215 160.5 215 252.3 215 344.2 215 fill=none stroke=edge strokeWidth=1.5
+steps/agent->mcp#2.head Path 343.3 210.5 346.3 212 349.3 213.5 352.3 215 349.3 216.5 346.3 218 343.3 219.5 343.3 216.5 343.3 213.5 343.3 210.5 z fill=edge
+steps/agent->mcp#3 Path 68.6 262 160.5 262 252.3 262 344.2 262 fill=none stroke=edge strokeWidth=1.5
+steps/agent->mcp#3.head Path 343.3 257.5 346.3 259 349.3 260.5 352.3 262 349.3 263.5 346.3 265 343.3 266.5 343.3 263.5 343.3 260.5 343.3 257.5 z fill=edge
+steps/mcp->agent#2 Path 352.3 309 260.4 309 168.6 309 76.7 309 fill=none stroke=edge strokeWidth=1.5 dash=5 4
+steps/mcp->agent#2.head Path 77.6 313.5 74.6 312 71.6 310.5 68.6 309 71.6 307.5 74.6 306 77.6 304.5 77.6 307.5 77.6 310.5 77.6 313.5 z fill=edge
+steps/agent->mcp#4 Path 68.6 356 160.5 356 252.3 356 344.2 356 fill=none stroke=edge strokeWidth=1.5
+steps/agent->mcp#4.head Path 343.3 351.5 346.3 353 349.3 354.5 352.3 356 349.3 357.5 346.3 359 343.3 360.5 343.3 357.5 343.3 354.5 343.3 351.5 z fill=edge
+steps/mcp->agent#3 Path 352.3 403 260.4 403 168.6 403 76.7 403 fill=none stroke=edge strokeWidth=1.5 dash=5 4
+steps/mcp->agent#3.head Path 77.6 407.5 74.6 406 71.6 404.5 68.6 403 71.6 401.5 74.6 400 77.6 398.5 77.6 401.5 77.6 404.5 77.6 407.5 z fill=edge
+steps/agent->mcp#5 Path 68.6 450 160.5 450 252.3 450 344.2 450 fill=none stroke=edge strokeWidth=1.5
+steps/agent->mcp#5.head Path 343.3 445.5 346.3 447 349.3 448.5 352.3 450 349.3 451.5 346.3 453 343.3 454.5 343.3 451.5 343.3 448.5 343.3 445.5 z fill=edge
+steps/mcp->agent#4 Path 352.3 497 260.4 497 168.6 497 76.7 497 fill=none stroke=edge strokeWidth=1.5 dash=5 4
+steps/mcp->agent#4.head Path 77.6 501.5 74.6 500 71.6 498.5 68.6 497 71.6 495.5 74.6 494 77.6 492.5 77.6 495.5 77.6 498.5 77.6 501.5 z fill=edge
+steps/agent->mcp#6 Path 68.6 544 160.5 544 252.3 544 344.2 544 fill=none stroke=edge strokeWidth=1.5
+steps/agent->mcp#6.head Path 343.3 539.5 346.3 541 349.3 542.5 352.3 544 349.3 545.5 346.3 547 343.3 548.5 343.3 545.5 343.3 542.5 343.3 539.5 z fill=edge
+steps/mcp->agent#5 Path 352.3 591 260.4 591 168.6 591 76.7 591 fill=none stroke=edge strokeWidth=1.5 dash=5 4
+steps/mcp->agent#5.head Path 77.6 595.5 74.6 594 71.6 592.5 68.6 591 71.6 589.5 74.6 588 77.6 586.5 77.6 589.5 77.6 592.5 77.6 595.5 z fill=edge
+participants/agent Rect 32 32 73.3 40 r8 fill=surface stroke=border strokeWidth=1
+participants/agent.label Text 68.6 57 middle "Agent" widths=41.3 font=14/600 "Geist ED" fill=text
+participants/mcp Rect 267.9 32 168.7 40 r8 fill=surface stroke=border strokeWidth=1
+participants/mcp.label Text 352.3 57 middle "effect-diagram mcp" widths=136.7 font=14/600 "Geist ED" fill=text
+steps/agent->mcp.label Text 84.6 109 start "initialize, protocol 2025-11-25" widths=199.1 font=14/500 "Geist ED" fill=text
+steps/mcp->agent.label Text 84.6 156 start "server info and its instructions" widths=198.2 font=14/400 "Geist ED" fill=text
+steps/agent->mcp#2.label Text 84.6 203 start "notifications/initialized" widths=155.9 font=14/500 "Geist ED" fill=text
+steps/agent->mcp#3.label Text 84.6 250 start "tools/list" widths=61.4 font=14/500 "Geist ED" fill=text
+steps/mcp->agent#2.label Text 84.6 297 start "guide, check, draw, edit" widths=152.3 font=14/400 "Geist ED" fill=text
+steps/agent->mcp#4.label Text 84.6 344 start "tools/call check" widths=108.3 font=14/500 "Geist ED" fill=text
+steps/mcp->agent#3.label Text 84.6 391 start "problems, each with at and a fix" widths=207 font=14/400 "Geist ED" fill=text
+steps/agent->mcp#5.label Text 84.6 438 start "tools/call edit with the fix" widths=173 font=14/500 "Geist ED" fill=text
+steps/mcp->agent#4.label Text 84.6 485 start "the new diagram and its undo" widths=192.4 font=14/400 "Geist ED" fill=text
+steps/agent->mcp#6.label Text 84.6 532 start "tools/call draw as png" widths=148.8 font=14/500 "Geist ED" fill=text
+steps/mcp->agent#5.label Text 84.6 579 start "an image/png and the parts in words" widths=239.7 font=14/400 "Geist ED" fill=text

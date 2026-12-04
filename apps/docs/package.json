@@ -1,0 +1,14 @@
+{
+  "name": "effect-diagram-docs",
+  "private": true,
+  "type": "module",
+  "description": "The effect-diagram docs: an Effect UI app on the library's public API, prerendered to static files.",
+  "license": "MIT",
+  "scripts": {
+    "build": "bun --conditions=@effect-diagram/source src/build.ts"
+  },
+  "dependencies": {
+    "effect": "4.2.0",
+    "effect-diagram": "workspace:*"
+  }
+}

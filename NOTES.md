@@ -2123,6 +2123,129 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
 - The press plates grow with the view's zoom (the lane's note above): in the drawing's units they stay as unzoomed,
   so they cover the same share of the ground at every zoom, and the ground pans as well zoomed in as out.
 
+## The install (lane install, U-aligned)
+
+- The user's ruling U-aligned (2026-12-03): `@effect/platform-bun` is a regular dependency, `~4.2.0` (the range of the
+  `effect` peer, so a 4.2 install never pulls a platform-bun that wants 4.3); `@resvg/resvg-wasm` stays an optional
+  peer. Checked against Effect's convention and the industry's, by `bun pm view` on 2026-12-03: `@effect/docgen`
+  4.2.0, Effect's own command-line tool, lists its runtime `@effect/platform-node` (`^4.2.0`) under `dependencies`;
+  Vite lists the engines every build needs (rolldown, postcss, lightningcss) under `dependencies` and the ones only
+  some projects use (sass, less, stylus, terser, esbuild) as optional peers, as resvg is here (only PNGs need it).
+- Png: when resvg does not load, `layerWasm`'s error names the package and the command: "PNGs need
+  @resvg/resvg-wasm, an optional peer dependency that did not load (<cause>): install it beside effect-diagram, as
+  `bun add @resvg/resvg-wasm`". Resolving its WASM file is inside the same error now (it threw outside any Effect
+  before). test/PngMissing.test.ts mocks the package away.
+- check-packed runs the installed bin in its consumer, which holds only the tarball and `effect` (a bare `bunx`):
+  `types` must list 33 types and `draw --png` must exit 1 naming `bun add @resvg/resvg-wasm`. Planted once with the
+  old manifest (platform-bun an optional peer): both checks fail with "Cannot find module
+  '@effect/platform-bun/BunRuntime'", the crash the ruling names.
+- bin/types.ts served 23 types: the graph and grid families (agentflow, architecture, block, c4, class, er,
+  requirement, state, swimlane, usecase) landed after step 11 wrote the list, and no lane added their lines. The bin
+  and the MCP server now serve all 33; test/Bin.test.ts holds the list to the type folders. `class` is imported as
+  `classDiagram`, a reserved word.
+
+## Step 13: Docs
+
+- The app: apps/docs, a private workspace (`apps/*`), on the public API only; oxlint fails an import of
+  `effect-diagram/internal/*` or of the package's files there (a scratch file with one, removed, showed it failing).
+  `bun run docs:build` prerenders 79 pages with `HtmlServer.renderToHtml` (43 sheets, 33 type pages, the plain guide,
+  the gallery, the playground), each with its `.md` twin, plus `/llms.txt`, in about 1 s. `bun apps/docs/src/serve.ts`
+  serves dist as a static host would; nothing is deployed.
+- The examples: 43, each a file under apps/docs/examples whose default export is `Example.make` (its metadata a
+  Schema value the gallery, the search and the tests read): the level-1 one-liner of each of the 33 types, with
+  catalog §A's six flowchart and six sequence rows (their one-liners among them). Every one is a catalog row. Own rows
+  draw this repository's facts, which `bun apps/docs/scripts/facts.ts` writes to examples/data with the commit it
+  read (7501d5c2, rewrite with lane/install); the sheet shows a data file's first 40 lines and serves it whole at
+  `/data/<file>`. Two declare a problem they mean to show (`problems: ["overlap"]`): the quadrant, whose point labels
+  meet the quadrant names at 390 px, and Effect's own module graph.
+- The snapshot form: `Testing.snapshot(scene)`'s text, one file per example per width
+  (apps/docs/test/snapshots/<id>.<width>.txt, 86 files, 704 KB), written with `toMatchFileSnapshot`. The text lists
+  each colour token in light and in dark before the marks, so one file covers both schemes; beside it each scheme's
+  `Svg.write` must paint that scheme's canvas and hold no script. Not SVG files: 172 of them would carry ids and
+  classes that churn, where the snapshot is the library's own stable form (the U-recommended test kits).
+- What each example test asserts: it reads; reading, salvage and drawing at 390 and 1440 px raise exactly its
+  declared `problems` (errors and warnings; `info` such as `form-changed` is the narrow form at work); its two
+  snapshots match. The set: every type has a level-1 example, flowchart and sequence six each, 43 in all, no example
+  declares `scrolls` (so each re-forms at 390 px), and data comes only from committed files. The docs project has 248
+  tests: the examples' 132, the plain guide's 7 (its files run, and its prose matches what they return: the path
+  `/edges/write->chek/to`, the fix "retargets chek to check, the nearest id", salvage's one `remove`, the custom
+  type's `dangling-ref`), 104 over the page documents (each decodes, also from its JSON; every anchor is on the
+  rendered page, no id is used twice, and no script; the `.md` twin holds its headings and code; a sheet's SVG has no
+  script and links its type and guide, a dragging example leaves its board's place) and the search's 5.
+- What a page's bytes are: its HTML, assets/site.css and the closure of its entry scripts over their static imports,
+  each gzipped at level 6 and summed (bench/lib/docs.ts reads apps/docs/dist/pages.json and weighs the files
+  itself). Fonts and thumbnails, which load after the page, aren't counted. Rows in bench/budgets.json `docs.pages`,
+  first measurement plus 10% rounded up to 100 B, at 2a3150dc: sheets 4,992 to 22,428 B (median 7,256), the two board
+  sheets 197,115 and 198,722; the guide 10,516; type pages 189,196 to 232,710 (median 207,886); the gallery 158,949;
+  the playground 462,745 (all 33 types).
+- The island cost: Effect UI's runtime is 99.6 KB gzip before any component, so a page that hydrates anything weighs
+  about 100 KB more than one that doesn't. The copy buttons were islands and cost every sheet that; a sheet's text is
+  now a `pre` that selects whole on a click, with a Download link (`/e/<id>.<ext>`), and sheets weigh 5 to 22 KB. A
+  Copy button would need that island or a script outside Effect UI: the lead's call.
+- Islands, the lead's call: the brief's list is the playground, a room slider and boards; the gallery's search
+  hydrates too (Effect UI being the only presenter, a static site has no other way to search as you type). Its page
+  is 158,949 B. A plain-DOM filter over the server's cards would be a few KB, outside Effect UI.
+- A type page's room renders the type's one-liner with Responsive at a width the slider sets, so it ships the type's
+  drawing code (the room-<type> entry). Drawing every form at build time and shipping only the scenes would leave the
+  type's code out; not done (a budget falls freely).
+- The playground: Effect UI's hydration empties a server-rendered textarea (upstream, below). Play.ts serves the text
+  with a newline after it, which the browser's first render takes away, so the value differs and is written; checked
+  in Chrome by typing (the URL, the drawing and the problems follow).
+- The playground reads a text whose first word is both a Mermaid keyword and a type key as Mermaid when it reads as
+  Mermaid, as the line form when it reads only as that, and as Mermaid when it reads as neither, so a broken Mermaid
+  text gets Mermaid's problems, not the line form's.
+- A type's page draws its one-liner: its first level-1 example in the catalog's order, which is the author's. Every
+  sheet links its type page and its guide: the one it names (`guide`), else the plain guide, the only one so far.
+- Planned rows (the gallery's dashed cards) keep the catalog's sources; own rows say "The library's own repository",
+  as their paths are main's, which the rewrite moved.
+- Fonts: the docs vendor the library's Geist (geist-sub, `font-display: block`, the drawings' face, and geist-latin
+  for the prose); the display face is the system serif, Fraunces not being vendored. Thumbnails are the sheet's SVG
+  at 390 px in an `img`, which can't reach the page's fonts: they draw in the system sans.
+- The favicon is an inline SVG, so no page asks for /favicon.ico.
+- dprint skips apps/docs/examples/data and apps/docs/src/catalog.json, the generated data, as it skips
+  bench/fixtures.
+- Anchors: a drawing's marks carry `data-mark`; five types name some marks apart from their part (FRICTION.md), so
+  `marksOf` (draw.ts) maps a part to its marks from the scene, and the pages test finds every anchor's marks that way.
+- Where lane/exports would help a page: `Diagram.scenes` would let the playground draw every form, as a sheet does,
+  instead of one at its column; `describe` would give each thumbnail an alt text that says what it draws; the
+  network prefixes would key the playground's parts; `testing.layoutHonest` would join each example's test.
+- The render audit (r11): `bun bench/audit/audit.ts --out $S/audit --inputs $S/audit-inputs`, the 43 examples as
+  Mermaid (a data example written back with `Mermaid.write`), Chrome 158, at fd5e7750: 43 drawings, 0 errors, 473
+  page runs. Clean at 390 px 37 of 43, at 768 and 1440 all 43; none wider than its room and no text under 11 px at
+  any width. Words lost at 390 against the plain drawing, 55 in six: the packet's 37 (drawn in its list form, which
+  has no bit numbers), gantt's 6 (thinned ticks), the treemap's 6 (below), the WebAuthn sequence's 4 and the
+  sankey's 1 (long words wrapped inside, which the audit counts as lost), the pie's 1 (a share moved to the legend).
+  Contrast, the same in each of light, dark, a light page on a dark OS, explicit dark, dark auto and auto on a dark
+  OS: text under 4.5:1, 0 of 798 (the least 5.19); lines under 3:1, 26 of 619 (gantt's 8 grid lines, the xychart's
+  7, the radar's 5, the Wardley map's 3, the pie's 2, the module graph's 1). With Verdana, Arial, system-ui and Times
+  forced, no label overflows its shape and none overlaps; with Geist, nothing overflows, overlaps or is clipped.
+- Findings for the lead, from drawing real data at 390 px: a quadrant's point labels meet the quadrant names (the
+  library reports `overlap`); an architecture of a dozen services with dense imports overlaps; a requirement diagram
+  of two or more requirements scrolls; a block diagram of three columns with a nested block scrolls. The examples
+  draw what fits: one requirement and two elements, two columns, a star of imports. A treemap at 390 px draws small
+  cells without their labels and reports nothing (treemap-src-by-folder: `testing`, 1,229 lines, and `Wardley`,
+  1,040, labelled at 1440; only `omitted` for `fonts`, at both widths). The type pages can't list a type's own
+  codes, and a page can't find a part's marks in five types (FRICTION.md, both).
+- Upstream, for the user to file (none filed): Effect UI's hydration empties a server-rendered `<textarea>` whose
+  view gives `.value(text)` equal to the served text. The host skips the write as a no-op (the field shows the text),
+  then hydration removes the served text node, and since the value was never set, the field's value follows its now
+  empty content (Chrome 158, effect 4.2.0: HtmlHydrate's `complete` after `made`).
+- `$S` is this lane's scratch folder, /private/tmp/claude-501/s/371415631647/scratchpad/lane13.
+- The lead's calls at the merge (68a3bd97), on the lane's five. The gallery's search stays an Effect UI island: a
+  plain-DOM filter would be a second presenter; the docs-weight lane makes it hydrate on first use, so a first load
+  doesn't carry it. A sheet's copy stays the pre that selects whole on one click plus a Download link: a button
+  would put the 100 KB island on every sheet. A type's own codes: taken, built in lane/exports (`Diagram.codes`,
+  `Problem.TypeCodeInfo`, and a law that a type raises only the 31 and its own). `data-part` on every element:
+  declined for now, since `Scene.ofPart` maps a part to its marks, the docs resolve anchors from the scene at build
+  time, and the attribute would add bytes to every SVG the library writes for one consumer. The findings at 390 px go
+  to the example lanes that own the families: the treemap's silent loss (8d), requirement and block scrolling and the
+  dense architecture (8a, 8b), the quadrant's labels (8e). The type pages' and /play's weight go to the docs-weight
+  lane (forms built at build time; a type's code loaded when the text names it).
+- The lead's change at the merge: vitest's testTimeout from 30 s to 120 s (vitest.config.ts). The law tests take
+  about 5 s on a quiet Mac (Sequence's 4.9 s alone) and passed 30 s on the shared one: Sequence's at load 14.7 in this
+  lane's run, State's, UseCase's and XyChart's at load 34 to 46 in lane migrating's first plant run. A timeout only
+  guards against a hang; how fast a draw is belongs to the bench's rows.
+
 ## The five declared exports (lane exports)
 
 plan/API.md declared five exports that no step built: Diagram's `describe`, `network`, `scenes` and `prefixes`, and

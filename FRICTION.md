@@ -3168,6 +3168,50 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   first call 1.2 -> 1.25, packet early calls 1.25 -> 1.3, timeline warm 1.05 -> 1.1. They fall freely after the quiet
   re-measure planned before step 15.
 
+## 2026-12-03: a type's own problem codes, not declared (step 13's type pages; missing API, no change made)
+
+- Step and commit: 13, lane/13-docs; no package code changed
+- Why: each type page is to list "its problem codes". The library's own codes are declared (`Problem.codes`, 31, each
+  with its severity, summary and fix), but a type's own are string literals inside its drawing and checks: 42 of
+  them in seven types (gantt 10, sequence 10, xychart 7, sankey 5, venn 5, radar 3, pie 2: `pie/no-slices`,
+  `sequence/no-participants`, `gantt/too-much-work` ...), found by grepping packages/effect-diagram/src for
+  `"<type>/<word>"`. No API lists them, nor says which of the 31 a type can raise. The type pages list the codes
+  their examples raised, with counts, and link the full list in the plain guide (`/g/plain#codes`).
+- Wanted, the lead's call (lane/exports or after): a type declares its own codes, and `Diagram` lists them.
+
+  ```diff
+   // Diagram.ts, Options
+  +  /** The codes this type's checks and drawing raise beyond the library's own, as `Problem.codes` lists those. */
+  +  readonly codes?: ReadonlyArray<Problem.TypeCodeInfo> | undefined
+   // Diagram.ts, Diagram
+  +  /** The codes of `Options.codes`, empty when the type declares none. */
+  +  readonly codes: ReadonlyArray<Problem.TypeCodeInfo>
+   // Problem.ts, after CodeInfo (whose `code` is the union of the library's own)
+  +export interface TypeCodeInfo extends Omit<CodeInfo, "code"> {
+  +  readonly code: `${string}/${string}`
+  +}
+  ```
+
+## 2026-12-03: a part's marks, found from the page (step 13's anchors; missing API, no change made)
+
+- Step and commit: 13, lane/13-docs; no package code changed
+- Why: a page document's anchor is `<block>#<part>` (step 14's character points at parts of a drawing). `Svg.write`
+  and the views write `data-mark`, the mark's id, and not its part. Most mark ids start with their part
+  (`nodes/read`, `edges/read->check#head0`), but five types name some marks apart: cynefin (`region.complex` draws
+  `domains/complex`), gitgraph, ishikawa, mindmap and treeview, 130 marks over their examples at 390 px. The docs map
+  a part to its marks from the scene at build time (apps/docs/src/draw.ts `marksOf`), and test/pages.test.ts finds
+  every anchor's marks on the rendered page that way; a page alone, holding only the SVG, can't.
+- Wanted, the lead's call: each element whose mark has a part also carries it.
+
+  ```diff
+   // Svg.ts, the module's documentation of what `write` emits
+  - *   ... Each element carries `data-mark` with its mark id; ...
+  + *   ... Each element carries `data-mark` with its mark id, and `data-part` with its part when it has one; ...
+  ```
+
+  The views (DiagramView, Responsive, BoardView) would write the same attribute. No declaration changes: the
+  attribute is output.
+
 ## 2026-12-03: lines, step 2 Model, 1,950 -> 2,250 (the five declared exports; the package 40,890 -> 41,190)
 
 - Step and commit: 2, d9166e1d (`layoutHonest`), 9292899e (`describe`), 9c98090a (`network`), d80af0fb

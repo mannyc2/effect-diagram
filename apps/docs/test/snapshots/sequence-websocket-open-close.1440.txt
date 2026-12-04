@@ -1,0 +1,33 @@
+sequence 541x458
+border #808790 #6e757e
+canvas #ffffff #111418
+edge #565e69 #989fa8
+subtle #f5f7f9 #161a1f
+surface #ffffff #191d23
+text #1a2028 #eceff2
+participants/c.line Path 68.4 72 68.4 190 68.4 308 68.4 426 fill=none stroke=border strokeWidth=1.5
+participants/s.line Path 469.8 72 469.8 190 469.8 308 469.8 426 fill=none stroke=border strokeWidth=1.5
+steps/c->s Path 68.4 121 199.5 121 330.6 121 461.7 121 fill=none stroke=edge strokeWidth=1.5
+steps/c->s.head Path 460.8 116.5 463.8 118 466.8 119.5 469.8 121 466.8 122.5 463.8 124 460.8 125.5 460.8 122.5 460.8 119.5 460.8 116.5 z fill=edge
+steps/s->c Path 469.8 168 338.7 168 207.6 168 76.5 168 fill=none stroke=edge strokeWidth=1.5 dash=5 4
+steps/s->c.head Path 77.4 172.5 74.4 171 71.4 169.5 68.4 168 71.4 166.5 74.4 165 77.4 163.5 77.4 166.5 77.4 169.5 77.4 172.5 z fill=edge
+steps/c->s#2 Path 68.4 215 199.5 215 330.6 215 461.7 215 fill=none stroke=edge strokeWidth=1.5
+steps/c->s#2.head Path 460.8 210.5 463.8 212 466.8 213.5 469.8 215 466.8 216.5 463.8 218 460.8 219.5 460.8 216.5 460.8 213.5 460.8 210.5 z fill=edge
+steps/s->c#2 Path 469.8 262 338.7 262 207.6 262 76.5 262 fill=none stroke=edge strokeWidth=1.5 dash=5 4
+steps/s->c#2.head Path 77.4 266.5 74.4 265 71.4 263.5 68.4 262 71.4 260.5 74.4 259 77.4 257.5 77.4 260.5 77.4 263.5 77.4 266.5 z fill=edge
+steps/c->s#3 Path 68.4 309 199.5 309 330.6 309 461.7 309 fill=none stroke=edge strokeWidth=1.5
+steps/c->s#3.head Path 460.8 304.5 463.8 306 466.8 307.5 469.8 309 466.8 310.5 463.8 312 460.8 313.5 460.8 310.5 460.8 307.5 460.8 304.5 z fill=edge
+steps/s->c#3 Path 469.8 356 338.7 356 207.6 356 76.5 356 fill=none stroke=edge strokeWidth=1.5 dash=5 4
+steps/s->c#3.head Path 77.4 360.5 74.4 359 71.4 357.5 68.4 356 71.4 354.5 74.4 353 77.4 351.5 77.4 354.5 77.4 357.5 77.4 360.5 z fill=edge
+steps/#6 Rect 52.4 380 433.4 36 r4 fill=subtle stroke=border strokeWidth=1
+steps/#6.label Text 269.1 403 middle "The server closes the TCP connection first" widths=275.3 font=14/400 "Geist ED" fill=text
+participants/c Rect 32 32 72.7 40 r8 fill=surface stroke=border strokeWidth=1
+participants/c.label Text 68.4 57 middle "Client" widths=40.7 font=14/600 "Geist ED" fill=text
+participants/s Rect 431 32 77.5 40 r8 fill=surface stroke=border strokeWidth=1
+participants/s.label Text 469.8 57 middle "Server" widths=45.5 font=14/600 "Geist ED" fill=text
+steps/c->s.label Text 84.4 109 start "GET /chat, Upgrade: websocket, Sec-WebSocket-Key" widths=357.4 font=14/500 "Geist ED" fill=text
+steps/s->c.label Text 84.4 156 start "101 Switching Protocols, Sec-WebSocket-Accept" widths=319.1 font=14/400 "Geist ED" fill=text
+steps/c->s#2.label Text 84.4 203 start "Text frame, opcode 0x1, masked" widths=215.5 font=14/500 "Geist ED" fill=text
+steps/s->c#2.label Text 84.4 250 start "Text frame, opcode 0x1" widths=152.3 font=14/400 "Geist ED" fill=text
+steps/c->s#3.label Text 84.4 297 start "Close frame, opcode 0x8" widths=166.7 font=14/500 "Geist ED" fill=text
+steps/s->c#3.label Text 84.4 344 start "Close frame, opcode 0x8" widths=162.9 font=14/400 "Geist ED" fill=text

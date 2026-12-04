@@ -6,3 +6,7 @@ bench/local.json
 # Yardstick and A/B runs write here unless --out says otherwise.
 bench/runs/
 .cache/
+# The docs build writes its generated client entries here.
+apps/docs/.build/
+# Experiments while writing the docs: never committed.
+apps/docs/exp/

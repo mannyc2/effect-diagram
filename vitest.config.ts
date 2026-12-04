@@ -9,7 +9,9 @@ export default defineConfig({
   resolve: source,
   ssr: { resolve: source },
   test: {
-    testTimeout: 30_000,
+    // A timeout only guards against a hang; how fast a draw is belongs to the bench's rows. The law tests take about
+    // 5 s on a quiet Mac and passed 30 s on a shared one at load 15 to 46, so the guard sits well above that.
+    testTimeout: 120_000,
     projects: [
       {
         extends: true,
@@ -27,7 +29,9 @@ export default defineConfig({
         extends: true,
         test: { name: "bench", include: ["bench/test/**/*.test.ts"], exclude: [...skip, "bench/test/gone.test.ts"] }
       },
-      { extends: true, test: { name: "gone", include: ["bench/test/gone.test.ts"], exclude: skip } }
+      { extends: true, test: { name: "gone", include: ["bench/test/gone.test.ts"], exclude: skip } },
+      // The docs app: every example, the guides' code and the page documents (step 13).
+      { extends: true, test: { name: "docs", include: ["apps/docs/test/**/*.test.ts"], exclude: skip } }
     ]
   }
 })

@@ -1,0 +1,79 @@
+{
+  "at": "7501d5c2",
+  "command": "the value imports of packages/effect-diagram/src/ui/BoardView.ts, two steps down",
+  "modules": [
+    {
+      "module": "ui/BoardView.ts",
+      "imports": [
+        "Diagram.ts",
+        "internal/board.ts",
+        "internal/scene.ts",
+        "Motion.ts",
+        "Scene.ts",
+        "Text.ts"
+      ]
+    },
+    {
+      "module": "Diagram.ts",
+      "imports": [
+        "Fit.ts",
+        "internal/check.ts",
+        "internal/pipeline.ts",
+        "internal/sliced.ts",
+        "internal/text.ts",
+        "Kernel.ts",
+        "Layout.ts",
+        "Look.ts",
+        "Part.ts",
+        "Text.ts"
+      ]
+    },
+    {
+      "module": "internal/board.ts",
+      "imports": [
+        "Diagram.ts",
+        "Look.ts",
+        "Motion.ts",
+        "Part.ts",
+        "Patch.ts",
+        "Problem.ts",
+        "Scene.ts",
+        "Svg.ts",
+        "internal/drag.ts",
+        "internal/dragStart.ts",
+        "internal/keys.ts",
+        "internal/motion.ts",
+        "internal/patch.ts"
+      ]
+    },
+    {
+      "module": "internal/scene.ts",
+      "imports": [
+        "internal/color.ts",
+        "internal/look.ts"
+      ]
+    },
+    {
+      "module": "Motion.ts",
+      "imports": [
+        "internal/motion.ts",
+        "internal/scene.ts"
+      ]
+    },
+    {
+      "module": "Scene.ts",
+      "imports": [
+        "internal/scene.ts",
+        "internal/schemas.ts",
+        "Problem.ts"
+      ]
+    },
+    {
+      "module": "Text.ts",
+      "imports": [
+        "fonts/geist.ts",
+        "internal/text.ts"
+      ]
+    }
+  ]
+}

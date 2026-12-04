@@ -2362,5 +2362,405 @@
   "roundTrip": "all",
   "kind": "measured",
   "from": "flowchart 116 of 116 (115 identical), sequence 38 of 38, gantt (s3 section 5), pie 4 of 4, xychart 10 of 10 with 0 part differences"
- }
+ },
+  "docs": {
+    "note": "Step 13: each docs page's bytes, measured by bench/gates/bytes.ts after `bun run docs:build` (bench/lib/docs.ts): its HTML, assets/site.css and the closure of its entry scripts over their static imports, each gzipped at level 6 and summed; fonts and thumbnails, which load after the page, are not counted. A row starts at its first measurement plus 10%, rounded up to the next 100 B (--docs-rows writes it); it falls freely and rises only through FRICTION.md.",
+    "pages": {
+      "/e/agentflow-check-fix-look": {
+        "budget": 7200,
+        "measured": 6473,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/architecture-board-imports": {
+        "budget": 8500,
+        "measured": 7692,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/block-format-render-steps": {
+        "budget": 6500,
+        "measured": 5893,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/c4-library-context": {
+        "budget": 9000,
+        "measured": 8100,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/class-git-objects": {
+        "budget": 7400,
+        "measured": 6724,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/cynefin-library-problems": {
+        "budget": 8000,
+        "measured": 7256,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/er-osm-elements": {
+        "budget": 9300,
+        "measured": 8409,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/eventmodeling-board-drag": {
+        "budget": 218600,
+        "measured": 198722,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/flowchart-uscis-naturalization": {
+        "budget": 9600,
+        "measured": 8666,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/flowchart-format-render": {
+        "budget": 8200,
+        "measured": 7366,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/flowchart-ready-gate": {
+        "budget": 8500,
+        "measured": 7689,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/flowchart-http-cache-reuse": {
+        "budget": 10400,
+        "measured": 9378,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/flowchart-nist-incident-response": {
+        "budget": 7000,
+        "measured": 6322,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/flowchart-effect-module-graph": {
+        "budget": 24700,
+        "measured": 22428,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/gantt-rewrite-lanes": {
+        "budget": 8300,
+        "measured": 7459,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/git-library-merges": {
+        "budget": 8600,
+        "measured": 7794,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/info-version": {
+        "budget": 5500,
+        "measured": 4992,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/ishikawa-problem-codes": {
+        "budget": 11000,
+        "measured": 9939,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/journey-first-png": {
+        "budget": 7400,
+        "measured": 6704,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/kanban-rewrite-plan": {
+        "budget": 216900,
+        "measured": 197115,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/mindmap-library-entrypoints": {
+        "budget": 11100,
+        "measured": 10064,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/packet-png-ihdr": {
+        "budget": 8800,
+        "measured": 7986,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/pie-corpus-by-type": {
+        "budget": 8200,
+        "measured": 7425,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/quadrant-types-lines-examples": {
+        "budget": 7500,
+        "measured": 6802,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/radar-types-two-files": {
+        "budget": 8000,
+        "measured": 7240,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/railroad-mermaid-pie": {
+        "budget": 8000,
+        "measured": 7222,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/requirement-bundle-budgets": {
+        "budget": 7600,
+        "measured": 6821,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/sankey-src-public-internal": {
+        "budget": 7300,
+        "measured": 6559,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/sequence-websocket-open-close": {
+        "budget": 7400,
+        "measured": 6712,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/sequence-mcp-tool-call": {
+        "budget": 7800,
+        "measured": 7013,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/sequence-tls13-handshake": {
+        "budget": 8000,
+        "measured": 7232,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/sequence-dns-recursive": {
+        "budget": 9700,
+        "measured": 8793,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/sequence-oauth-pkce": {
+        "budget": 8000,
+        "measured": 7250,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/sequence-webauthn-ceremonies": {
+        "budget": 10000,
+        "measured": 9037,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/state-promise": {
+        "budget": 6700,
+        "measured": 6051,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/swimlane-release": {
+        "budget": 7800,
+        "measured": 7020,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/timeline-library-weeks": {
+        "budget": 8300,
+        "measured": 7503,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/treemap-src-by-folder": {
+        "budget": 7500,
+        "measured": 6776,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/treeview-repo-src": {
+        "budget": 9300,
+        "measured": 8408,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/usecase-library-actors": {
+        "budget": 7200,
+        "measured": 6471,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/venn-peer-deps": {
+        "budget": 6700,
+        "measured": 6034,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/wardley-diagram-on-page": {
+        "budget": 7000,
+        "measured": 6348,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/xychart-bytes-vs-budget": {
+        "budget": 8700,
+        "measured": 7863,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/g/plain": {
+        "budget": 11600,
+        "measured": 10516,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/t/agentflow": {
+        "budget": 247100,
+        "measured": 224634,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/t/architecture": {
+        "budget": 250800,
+        "measured": 227967,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/t/block": {
+        "budget": 247600,
+        "measured": 225011,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/t/c4": {
+        "budget": 250400,
+        "measured": 227629,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/t/class": {
+        "budget": 247100,
+        "measured": 224607,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/t/cynefin": {
+        "budget": 217900,
+        "measured": 198057,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/t/er": {
+        "budget": 250900,
+        "measured": 228062,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/t/eventmodeling": {
+        "budget": 220200,
+        "measured": 200101,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/t/flowchart": {
+        "budget": 249400,
+        "measured": 226677,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/t/gantt": {
+        "budget": 228700,
+        "measured": 207886,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/t/gitgraph": {
+        "budget": 220000,
+        "measured": 199917,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/t/info": {
+        "budget": 208200,
+        "measured": 189196,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/t/ishikawa": {
+        "budget": 256000,
+        "measured": 232710,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/t/journey": {
+        "budget": 217100,
+        "measured": 197290,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/t/kanban": {
+        "budget": 218000,
+        "measured": 198110,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/t/mindmap": {
+        "budget": 253800,
+        "measured": 230684,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/t/packet": {
+        "budget": 214900,
+        "measured": 195319,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/t/pie": {
+        "budget": 220600,
+        "measured": 200462,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/t/quadrant": {
+        "budget": 217800,
+        "measured": 197921,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/t/radar": {
+        "budget": 219000,
+        "measured": 199071,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/t/railroad": {
+        "budget": 216200,
+        "measured": 196531,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/t/requirement": {
+        "budget": 246700,
+        "measured": 224268,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/t/sankey": {
+        "budget": 219500,
+        "measured": 199533,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/t/sequence": {
+        "budget": 232400,
+        "measured": 211267,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/t/state": {
+        "budget": 246400,
+        "measured": 223924,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/t/swimlane": {
+        "budget": 249300,
+        "measured": 226592,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/t/timeline": {
+        "budget": 219600,
+        "measured": 199573,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/t/treemap": {
+        "budget": 214400,
+        "measured": 194904,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/t/treeview": {
+        "budget": 249500,
+        "measured": 226768,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/t/usecase": {
+        "budget": 247300,
+        "measured": 224751,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/t/venn": {
+        "budget": 219800,
+        "measured": 199730,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/t/wardley": {
+        "budget": 216600,
+        "measured": 196826,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/t/xychart": {
+        "budget": 229600,
+        "measured": 208679,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/": {
+        "budget": 174900,
+        "measured": 158949,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/play": {
+        "budget": 509100,
+        "measured": 462745,
+        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+      }
+    }
+  }
 }

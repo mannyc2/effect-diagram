@@ -24,8 +24,9 @@
  * frame, the longest wait behind the pointer) and every kB, byte, count and ratio row pass at their figure. A row
  * whose kind is `target` is a goal no run has met yet: it is judged at its figure, and a miss is `open`, reported but
  * not failed. A row no script measures on the rewrite is `unheld`. The rest of budgets.json is held inside the stages'
- * own scripts: bytes and lines by ready's gates, corpus by its laws, the looks row's lookAudit, class collisions and
- * duplicate ids by its tests (Look.test.ts, Svg.test.ts), and `ab` by ab.ts.
+ * own scripts: bytes (the package's entries and pages, and `docs.pages`, each docs page) and lines by ready's gates,
+ * corpus by its laws, the looks row's lookAudit, class collisions and duplicate ids by its tests (Look.test.ts,
+ * Svg.test.ts), and `ab` by ab.ts.
  *
  * --budgets judges against another budgets.json (a scratch copy with a planted violation, say). It moves only the rows
  * this script judges (yardstick, drag, behind, audit): ready's gates and ab.ts read bench/budgets.json, and the

@@ -47,16 +47,23 @@ export const prepare = <M>(self: Diagram.Drawable<M>, model: M, options: Options
   // The type's engines come first, so a name it uses is its own engine.
   const engines = [...self.engines, ...offered.flatMap((e) => ("run" in e ? [e] : waiting ? [waiting(e)] : []))]
   const { maxWidth, minText, readingWidth } = look.metrics
-  const { measure, previous } = options
-  const base = { look, measure, engines, previous }
-  const context = (settings: Layout.Settings, width?: number): Diagram.Context => ({ ...base, settings, width })
+  const base = { look, measure: options.measure, engines }
+  // The last scene reaches only the attempt that drew it (`Fit.run`).
+  const context = (settings: Layout.Settings, width?: number, previous?: Scene.Scene): Diagram.Context => ({
+    ...base,
+    settings,
+    width,
+    previous
+  })
   return {
     look,
     authored: waits ? rest : asked,
     width: Math.min(options.width ?? readingWidth, maxWidth[self.name] ?? Infinity),
     minText: options.minText ?? minText,
+    previous: options.previous,
     context,
-    draw: (m: M, settings: Layout.Settings, width: number | undefined) => self.drawing(m, context(settings, width))
+    draw: (m: M, settings: Layout.Settings, width: number | undefined, previous?: Scene.Scene) =>
+      self.drawing(m, context(settings, width, previous))
   }
 }
 

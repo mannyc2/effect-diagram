@@ -3756,3 +3756,54 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
 - Smaller changes tried: none at the merge; each increment is its lane's, with what that lane tried.
 - Win it back: the gallery card's `head` capped at 300 characters (ex-charts-maps' entry above: 3,777 B on the page
   before docs-weight), queued for lane ex-features-2.
+
+## 2026-12-04: bytes, the eventmodeling, gitgraph, journey, kanban and timeline entries and pages (about +0.77 KB each): the look's rules through the order kit (lane fixes-c)
+
+- Step and commit: 8c, 49ea8941 (lane fixes-c's fix 6: every order type paints by the look's rules through the kit,
+  and says `unhonored` for what it does not draw) and 6f0def39 (the styler and the kit read the rules without merging
+  the look); gitgraph's rows also hold 861661bc (fix 3, the rail wraps a commit's label), eventmodeling's c2ec8a6a
+  (fix 5, the narrow form fits however many lanes)
+- Measurement: `bun bench/gates/bytes.ts` at 6f0def39 (lane/fixes-c, rewrite 7e35b29e merged); the figures before,
+  each file weighed as bytes.ts weighs it (bench/lib/bytes.ts's `build`, Effect outside, the source condition) on the
+  same tree with 49ea8941's eight package files as they were before it. New rows, the measurement rounded up to 100 B
+  (row, before -> now: new row):
+  - entries, index and /draw: eventmodeling 11,100 and 7,500 (10,770, 7,191 -> 11,560, 7,988): 11,600, 8,000;
+    gitgraph 11,000 and 7,300 (10,542, 6,769 -> 11,300, 7,536): 11,300, 7,600; journey 9,400 and 6,000 (8,780, 5,404
+    -> 9,527, 6,163): 9,600, 6,200; kanban 8,400 and 5,000 (8,270, 4,854 -> 9,043, 5,636): 9,100, 5,700; timeline
+    9,200 and 5,900 (8,921, 5,558 -> 9,665, 6,316): 9,700, 6,400
+  - pages, draw only: eventmodeling 23,800 (23,753 -> 24,518): 24,600; gitgraph 23,300 (23,317 -> 24,053): 24,100;
+    journey 22,100 (21,972 -> 22,710): 22,800; kanban 21,600 (21,524 -> 22,287): 22,300; timeline 22,200 (22,163 ->
+    22,898): 22,900
+  - pages, from Mermaid: eventmodeling 38,000 (37,411 -> 38,217): 38,300; kanban 34,500 (34,043 -> 34,853): 34,900;
+    timeline 35,500 (34,941 -> 35,699): 35,700
+  - Not raised: gantt and sequence (their /draw entries +753 and +850, 14,708 of 34,100 and 18,881 of 38,300, and
+    every other row of theirs in its row); the five types' /mermaid entries and other pages, in their rows at
+    6f0def39; agentflow/mermaid and requirement/mermaid, which fix 4 had put 32 and 5 B over (below).
+- Cause, `./types/kanban/draw` by Bun.build's metafile (minified bytes, before -> now; 10,634 -> 12,515, gzip 4,854 ->
+  5,636): internal/order.ts 1,726 -> 3,012, the kit's `styled`: the look's rules on the marks of the parts a type
+  names, by role (fill, stroke, strokeWidth, dash and opacity on a part's shape, all but fill on its lines, the stroke
+  as an arrowhead's fill, `color` on its words, `hidden` on all of them), and an `unhonored` warning with a fix that
+  removes it for each size, weight, font, shape, head, tail or icon a rule sets on a part; internal/look.ts 0 -> 467,
+  `Look.styler` (its declaration: "Every type's drawing and every kit paints with it") and `rulesOf`; kanban's own
+  draw.ts 4,317 -> 4,476, its parts named for the rules and the paint pass. Each order type ships the same 1,286 B of
+  kit and 467 to 470 B of styler; its own share is 93 (gitgraph) to 399 B (sequence). Fix 3 adds 38 to 52 B to
+  gitgraph's rows (7,498 -> 7,536 on its /draw entry with 861661bc's diff reversed on the same tree; it alone put the
+  draw-only page 17 B over, 23,317 of 23,300), fix 5 15 to 44 B to eventmodeling's.
+- Why agentflow/mermaid and requirement/mermaid rose, neither an order type: c778d732 (fix 4) changed the Mermaid
+  reader every /mermaid entry holds. `Mermaid.read` starts the grammar's read with the front matter, directives in, at
+  `mermaid/front`, so gitGraph knows `mainBranchName` before its lines: 27 B minified, +42 and +38 B gzip on those two
+  entries (49,090 and 48,167 with c778d732's Mermaid.ts and grammar.ts diff reversed), which had 10 and 33 B to
+  spare. 6f0def39 brings it to 20 B (the read takes its state as given rather than copying a seed) and takes `merge`
+  out of the graph kit's styler: 48,580 of 49,100 and 47,645 of 48,200.
+- Smaller changes tried: `Looks.rulesOf` (6f0def39), the rules one type sees without merging the rest of the look:
+  `Look.styler` called `forType`, which merges metrics, palettes and per-type overrides (`merge`, `combine`,
+  `metricsOf`: look.ts 2,263 -> 467 B minified in kanban/draw). Each order type's entries fall about 530 B
+  (kanban/draw 6,169 -> 5,636), the five /mermaid entries back into their rows, and every entry whose drawing paints
+  by rules about as much (treemap/draw 7,261 -> 6,706, pie/draw 10,298 -> 9,751, mindmap/draw 34,531 -> 33,957; their
+  rows left as they are). The pages hold `merge` already, for the pipeline's look, so they fall by nothing. Keeping
+  the rule matching out of a type never given rules: no order type is one. Each model's `look` (`Diagram.fields`)
+  takes rules, so does front matter's `look:`, and `Look.styler`'s declaration has every type's drawing paint with
+  it. A type could report every rule `unhonored` instead (the brief allows it); the tree types and the charts apply
+  theirs.
+- Win it back: none planned. A page that holds several types (the board, the docs gallery) carries the kit's `styled`
+  and the styler once.

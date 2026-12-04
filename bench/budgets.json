@@ -960,21 +960,25 @@
    },
    "./types/eventmodeling": {
     "file": "src/types/eventmodeling/index.ts",
-    "budget": 11100,
+    "budget": 11600,
     "kind": "measured",
-    "measured": 10043,
+    "measured": 11560,
     "from": "step 8c 10,043 (bun bench/gates/bytes.ts): the lower of the ceiling (40,500) and the measurement plus 10%",
     "headroom": 0.1,
-    "basis": "family order: the largest spiked index entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+    "basis": "family order: the largest spiked index entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%",
+    "raised": "FRICTION.md, 2026-12-04: bytes, the eventmodeling, gitgraph, journey, kanban and timeline entries and pages, 11,100 -> 11,600 (lane fixes-c, step 8c: the look's rules through the order kit; 11,560 by bytes.ts at 6f0def39, rounded up to 100 B)",
+    "measuredAt": "bun bench/gates/bytes.ts at 6f0def39 (lane fixes-c, rewrite 7e35b29e merged)"
    },
    "./types/eventmodeling/draw": {
     "file": "src/types/eventmodeling/draw.ts",
-    "budget": 7500,
+    "budget": 8000,
     "kind": "measured",
-    "measured": 6751,
+    "measured": 7988,
     "from": "step 8c 6,751 (bun bench/gates/bytes.ts): the lower of the ceiling (38,300) and the measurement plus 10%",
     "headroom": 0.1,
-    "basis": "family order: the largest spiked /draw entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+    "basis": "family order: the largest spiked /draw entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%",
+    "raised": "FRICTION.md, 2026-12-04: bytes, the eventmodeling, gitgraph, journey, kanban and timeline entries and pages, 7,500 -> 8,000 (lane fixes-c, step 8c: the look's rules through the order kit; 7,988 by bytes.ts at 6f0def39, rounded up to 100 B)",
+    "measuredAt": "bun bench/gates/bytes.ts at 6f0def39 (lane fixes-c, rewrite 7e35b29e merged)"
    },
    "./types/eventmodeling/mermaid": {
     "file": "src/types/eventmodeling/mermaid.ts",
@@ -1061,21 +1065,25 @@
    },
    "./types/gitgraph": {
     "file": "src/types/gitgraph/index.ts",
-    "budget": 11000,
+    "budget": 11300,
     "kind": "measured",
-    "measured": 9994,
+    "measured": 11300,
     "from": "step 8c 9,994 (bun bench/gates/bytes.ts): the lower of the ceiling (40,500) and the measurement plus 10%",
     "headroom": 0.1,
-    "basis": "family order: the largest spiked index entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+    "basis": "family order: the largest spiked index entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%",
+    "raised": "FRICTION.md, 2026-12-04: bytes, the eventmodeling, gitgraph, journey, kanban and timeline entries and pages, 11,000 -> 11,300 (lane fixes-c, step 8c: the look's rules through the order kit; 11,300 by bytes.ts at 6f0def39, rounded up to 100 B)",
+    "measuredAt": "bun bench/gates/bytes.ts at 6f0def39 (lane fixes-c, rewrite 7e35b29e merged)"
    },
    "./types/gitgraph/draw": {
     "file": "src/types/gitgraph/draw.ts",
-    "budget": 7300,
+    "budget": 7600,
     "kind": "measured",
-    "measured": 6564,
+    "measured": 7536,
     "from": "step 8c 6,564 (bun bench/gates/bytes.ts): the lower of the ceiling (38,300) and the measurement plus 10%",
     "headroom": 0.1,
-    "basis": "family order: the largest spiked /draw entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+    "basis": "family order: the largest spiked /draw entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%",
+    "raised": "FRICTION.md, 2026-12-04: bytes, the eventmodeling, gitgraph, journey, kanban and timeline entries and pages, 7,300 -> 7,600 (lane fixes-c, step 8c: the look's rules through the order kit; 7,536 by bytes.ts at 6f0def39, rounded up to 100 B)",
+    "measuredAt": "bun bench/gates/bytes.ts at 6f0def39 (lane fixes-c, rewrite 7e35b29e merged)"
    },
    "./types/gitgraph/mermaid": {
     "file": "src/types/gitgraph/mermaid.ts",
@@ -1153,21 +1161,25 @@
    },
    "./types/journey": {
     "file": "src/types/journey/index.ts",
-    "budget": 9400,
+    "budget": 9600,
     "kind": "measured",
-    "measured": 8512,
+    "measured": 9527,
     "from": "step 8c 8,512 (bun bench/gates/bytes.ts): the lower of the ceiling (40,500) and the measurement plus 10%",
     "headroom": 0.1,
-    "basis": "family order: the largest spiked index entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+    "basis": "family order: the largest spiked index entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%",
+    "raised": "FRICTION.md, 2026-12-04: bytes, the eventmodeling, gitgraph, journey, kanban and timeline entries and pages, 9,400 -> 9,600 (lane fixes-c, step 8c: the look's rules through the order kit; 9,527 by bytes.ts at 6f0def39, rounded up to 100 B)",
+    "measuredAt": "bun bench/gates/bytes.ts at 6f0def39 (lane fixes-c, rewrite 7e35b29e merged)"
    },
    "./types/journey/draw": {
     "file": "src/types/journey/draw.ts",
-    "budget": 6000,
+    "budget": 6200,
     "kind": "measured",
-    "measured": 5408,
+    "measured": 6163,
     "from": "step 8c 5,408 (bun bench/gates/bytes.ts): the lower of the ceiling (38,300) and the measurement plus 10%",
     "headroom": 0.1,
-    "basis": "family order: the largest spiked /draw entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+    "basis": "family order: the largest spiked /draw entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%",
+    "raised": "FRICTION.md, 2026-12-04: bytes, the eventmodeling, gitgraph, journey, kanban and timeline entries and pages, 6,000 -> 6,200 (lane fixes-c, step 8c: the look's rules through the order kit; 6,163 by bytes.ts at 6f0def39, rounded up to 100 B)",
+    "measuredAt": "bun bench/gates/bytes.ts at 6f0def39 (lane fixes-c, rewrite 7e35b29e merged)"
    },
    "./types/journey/mermaid": {
     "file": "src/types/journey/mermaid.ts",
@@ -1191,21 +1203,25 @@
    },
    "./types/kanban": {
     "file": "src/types/kanban/index.ts",
-    "budget": 8400,
+    "budget": 9100,
     "kind": "measured",
-    "measured": 7621,
+    "measured": 9043,
     "from": "step 8c 7,621 (bun bench/gates/bytes.ts): the lower of the ceiling (40,500) and the measurement plus 10%",
     "headroom": 0.1,
-    "basis": "family order: the largest spiked index entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+    "basis": "family order: the largest spiked index entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%",
+    "raised": "FRICTION.md, 2026-12-04: bytes, the eventmodeling, gitgraph, journey, kanban and timeline entries and pages, 8,400 -> 9,100 (lane fixes-c, step 8c: the look's rules through the order kit; 9,043 by bytes.ts at 6f0def39, rounded up to 100 B)",
+    "measuredAt": "bun bench/gates/bytes.ts at 6f0def39 (lane fixes-c, rewrite 7e35b29e merged)"
    },
    "./types/kanban/draw": {
     "file": "src/types/kanban/draw.ts",
-    "budget": 5000,
+    "budget": 5700,
     "kind": "measured",
-    "measured": 4511,
+    "measured": 5636,
     "from": "step 8c 4,511 (bun bench/gates/bytes.ts): the lower of the ceiling (38,300) and the measurement plus 10%",
     "headroom": 0.1,
-    "basis": "family order: the largest spiked /draw entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+    "basis": "family order: the largest spiked /draw entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%",
+    "raised": "FRICTION.md, 2026-12-04: bytes, the eventmodeling, gitgraph, journey, kanban and timeline entries and pages, 5,000 -> 5,700 (lane fixes-c, step 8c: the look's rules through the order kit; 5,636 by bytes.ts at 6f0def39, rounded up to 100 B)",
+    "measuredAt": "bun bench/gates/bytes.ts at 6f0def39 (lane fixes-c, rewrite 7e35b29e merged)"
    },
    "./types/kanban/mermaid": {
     "file": "src/types/kanban/mermaid.ts",
@@ -1585,21 +1601,25 @@
    },
    "./types/timeline": {
     "file": "src/types/timeline/index.ts",
-    "budget": 9200,
+    "budget": 9700,
     "kind": "measured",
-    "measured": 8361,
+    "measured": 9665,
     "from": "step 8c 8,361 (bun bench/gates/bytes.ts): the lower of the ceiling (40,500) and the measurement plus 10%",
     "headroom": 0.1,
-    "basis": "family order: the largest spiked index entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+    "basis": "family order: the largest spiked index entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%",
+    "raised": "FRICTION.md, 2026-12-04: bytes, the eventmodeling, gitgraph, journey, kanban and timeline entries and pages, 9,200 -> 9,700 (lane fixes-c, step 8c: the look's rules through the order kit; 9,665 by bytes.ts at 6f0def39, rounded up to 100 B)",
+    "measuredAt": "bun bench/gates/bytes.ts at 6f0def39 (lane fixes-c, rewrite 7e35b29e merged)"
    },
    "./types/timeline/draw": {
     "file": "src/types/timeline/draw.ts",
-    "budget": 5900,
+    "budget": 6400,
     "kind": "measured",
-    "measured": 5288,
+    "measured": 6316,
     "from": "step 8c 5,288 (bun bench/gates/bytes.ts): the lower of the ceiling (38,300) and the measurement plus 10%",
     "headroom": 0.1,
-    "basis": "family order: the largest spiked /draw entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+    "basis": "family order: the largest spiked /draw entry among sequence, gantt, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%",
+    "raised": "FRICTION.md, 2026-12-04: bytes, the eventmodeling, gitgraph, journey, kanban and timeline entries and pages, 5,900 -> 6,400 (lane fixes-c, step 8c: the look's rules through the order kit; 6,316 by bytes.ts at 6f0def39, rounded up to 100 B)",
+    "measuredAt": "bun bench/gates/bytes.ts at 6f0def39 (lane fixes-c, rewrite 7e35b29e merged)"
    },
    "./types/timeline/mermaid": {
     "file": "src/types/timeline/mermaid.ts",
@@ -1857,21 +1877,24 @@
     "fixture": "bench/fixtures/flowchart-mermaid.ts"
    },
    "eventmodeling page, draw only": {
-    "budget": 23800,
+    "budget": 24600,
     "kind": "measured",
-    "measured": 23702,
+    "measured": 24518,
     "from": "step 8c 21,374 (bun bench/gates/bytes.ts)",
     "headroom": 0.1,
     "fixture": "bench/fixtures/eventmodeling-draw.ts",
-    "raised": "FRICTION.md, 2026-12-03: bytes eventmodeling page, draw only, 23,700 -> 23,800 (step 10 merged with rewrite d9bdffb0: 23,695 on rewrite alone; step 10's Diagram.ts and Part.ts; 23,702 by bytes.ts at 2455f544, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ., 92,200 -> 92,600, and the eventmodeling, kanban and timeline pages, draw only, 23,600 -> 23,700, 21,200 -> 21,500 and 22,000 -> 22,200 (lane follow-ups, step 5: the pipeline's range check; 23,695 by bytes.ts, rounded up to 100 B)"
+    "raised": "FRICTION.md, 2026-12-04: bytes, the eventmodeling, gitgraph, journey, kanban and timeline entries and pages, 23,800 -> 24,600 (lane fixes-c, step 8c: the look's rules through the order kit; 24,518 by bytes.ts at 6f0def39, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes eventmodeling page, draw only, 23,700 -> 23,800 (step 10 merged with rewrite d9bdffb0: 23,695 on rewrite alone; step 10's Diagram.ts and Part.ts; 23,702 by bytes.ts at 2455f544, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ., 92,200 -> 92,600, and the eventmodeling, kanban and timeline pages, draw only, 23,600 -> 23,700, 21,200 -> 21,500 and 22,000 -> 22,200 (lane follow-ups, step 5: the pipeline's range check; 23,695 by bytes.ts, rounded up to 100 B)",
+    "measuredAt": "bun bench/gates/bytes.ts at 6f0def39 (lane fixes-c, rewrite 7e35b29e merged)"
    },
    "eventmodeling page, from Mermaid": {
-    "budget": 38000,
+    "budget": 38300,
     "kind": "measured",
-    "measured": 34509,
+    "measured": 38217,
     "from": "step 8c 34,509 (bun bench/gates/bytes.ts)",
     "headroom": 0.1,
-    "fixture": "bench/fixtures/eventmodeling-mermaid.ts"
+    "fixture": "bench/fixtures/eventmodeling-mermaid.ts",
+    "raised": "FRICTION.md, 2026-12-04: bytes, the eventmodeling, gitgraph, journey, kanban and timeline entries and pages, 38,000 -> 38,300 (lane fixes-c, step 8c: the look's rules through the order kit; 38,217 by bytes.ts at 6f0def39, rounded up to 100 B)",
+    "measuredAt": "bun bench/gates/bytes.ts at 6f0def39 (lane fixes-c, rewrite 7e35b29e merged)"
    },
    "gantt page, draw only": {
     "budget": 36800,
@@ -1890,12 +1913,14 @@
     "fixture": "bench/fixtures/gantt-mermaid.ts"
    },
    "gitgraph page, draw only": {
-    "budget": 23300,
+    "budget": 24100,
     "kind": "measured",
-    "measured": 21171,
+    "measured": 24053,
     "from": "step 8c 21,171 (bun bench/gates/bytes.ts)",
     "headroom": 0.1,
-    "fixture": "bench/fixtures/gitgraph-draw.ts"
+    "fixture": "bench/fixtures/gitgraph-draw.ts",
+    "raised": "FRICTION.md, 2026-12-04: bytes, the eventmodeling, gitgraph, journey, kanban and timeline entries and pages, 23,300 -> 24,100 (lane fixes-c, step 8c: the look's rules through the order kit; 24,053 by bytes.ts at 6f0def39, rounded up to 100 B)",
+    "measuredAt": "bun bench/gates/bytes.ts at 6f0def39 (lane fixes-c, rewrite 7e35b29e merged)"
    },
    "gitgraph page, from Mermaid": {
     "budget": 38900,
@@ -1906,12 +1931,14 @@
     "fixture": "bench/fixtures/gitgraph-mermaid.ts"
    },
    "journey page, draw only": {
-    "budget": 22100,
+    "budget": 22800,
     "kind": "measured",
-    "measured": 20043,
+    "measured": 22710,
     "from": "step 8c 20,043 (bun bench/gates/bytes.ts)",
     "headroom": 0.1,
-    "fixture": "bench/fixtures/journey-draw.ts"
+    "fixture": "bench/fixtures/journey-draw.ts",
+    "raised": "FRICTION.md, 2026-12-04: bytes, the eventmodeling, gitgraph, journey, kanban and timeline entries and pages, 22,100 -> 22,800 (lane fixes-c, step 8c: the look's rules through the order kit; 22,710 by bytes.ts at 6f0def39, rounded up to 100 B)",
+    "measuredAt": "bun bench/gates/bytes.ts at 6f0def39 (lane fixes-c, rewrite 7e35b29e merged)"
    },
    "journey page, from Mermaid": {
     "budget": 35300,
@@ -1922,38 +1949,44 @@
     "fixture": "bench/fixtures/journey-mermaid.ts"
    },
    "kanban page, draw only": {
-    "budget": 21600,
+    "budget": 22300,
     "kind": "measured",
-    "measured": 21503,
+    "measured": 22287,
     "from": "step 8c 19,225 (bun bench/gates/bytes.ts)",
     "headroom": 0.1,
     "fixture": "bench/fixtures/kanban-draw.ts",
-    "raised": "FRICTION.md, 2026-12-03: bytes ., 106,800 -> 106,900, the board page, 77,900 -> 78,000, and the kanban page, draw only, 21,500 -> 21,600 (step 10, Diagram.draw's paint yield made conditional, the lead's call: 21,503 by bytes.ts on that commit, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ., 92,200 -> 92,600, and the eventmodeling, kanban and timeline pages, draw only, 23,600 -> 23,700, 21,200 -> 21,500 and 22,000 -> 22,200 (lane follow-ups, step 5: the pipeline's range check; 21,469 by bytes.ts, rounded up to 100 B)"
+    "raised": "FRICTION.md, 2026-12-04: bytes, the eventmodeling, gitgraph, journey, kanban and timeline entries and pages, 21,600 -> 22,300 (lane fixes-c, step 8c: the look's rules through the order kit; 22,287 by bytes.ts at 6f0def39, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ., 106,800 -> 106,900, the board page, 77,900 -> 78,000, and the kanban page, draw only, 21,500 -> 21,600 (step 10, Diagram.draw's paint yield made conditional, the lead's call: 21,503 by bytes.ts on that commit, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ., 92,200 -> 92,600, and the eventmodeling, kanban and timeline pages, draw only, 23,600 -> 23,700, 21,200 -> 21,500 and 22,000 -> 22,200 (lane follow-ups, step 5: the pipeline's range check; 21,469 by bytes.ts, rounded up to 100 B)",
+    "measuredAt": "bun bench/gates/bytes.ts at 6f0def39 (lane fixes-c, rewrite 7e35b29e merged)"
    },
    "kanban page, from Mermaid": {
-    "budget": 34500,
+    "budget": 34900,
     "kind": "measured",
-    "measured": 31353,
+    "measured": 34853,
     "from": "step 8c 31,353 (bun bench/gates/bytes.ts)",
     "headroom": 0.1,
-    "fixture": "bench/fixtures/kanban-mermaid.ts"
+    "fixture": "bench/fixtures/kanban-mermaid.ts",
+    "raised": "FRICTION.md, 2026-12-04: bytes, the eventmodeling, gitgraph, journey, kanban and timeline entries and pages, 34,500 -> 34,900 (lane fixes-c, step 8c: the look's rules through the order kit; 34,853 by bytes.ts at 6f0def39, rounded up to 100 B)",
+    "measuredAt": "bun bench/gates/bytes.ts at 6f0def39 (lane fixes-c, rewrite 7e35b29e merged)"
    },
    "timeline page, draw only": {
-    "budget": 22200,
+    "budget": 22900,
     "kind": "measured",
-    "measured": 22118,
+    "measured": 22898,
     "from": "step 8c 19,936 (bun bench/gates/bytes.ts)",
     "headroom": 0.1,
     "fixture": "bench/fixtures/timeline-draw.ts",
-    "raised": "FRICTION.md, 2026-12-03: bytes ., 92,200 -> 92,600, and the eventmodeling, kanban and timeline pages, draw only, 23,600 -> 23,700, 21,200 -> 21,500 and 22,000 -> 22,200 (lane follow-ups, step 5: the pipeline's range check; 22,118 by bytes.ts, rounded up to 100 B)"
+    "raised": "FRICTION.md, 2026-12-04: bytes, the eventmodeling, gitgraph, journey, kanban and timeline entries and pages, 22,200 -> 22,900 (lane fixes-c, step 8c: the look's rules through the order kit; 22,898 by bytes.ts at 6f0def39, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ., 92,200 -> 92,600, and the eventmodeling, kanban and timeline pages, draw only, 23,600 -> 23,700, 21,200 -> 21,500 and 22,000 -> 22,200 (lane follow-ups, step 5: the pipeline's range check; 22,118 by bytes.ts, rounded up to 100 B)",
+    "measuredAt": "bun bench/gates/bytes.ts at 6f0def39 (lane fixes-c, rewrite 7e35b29e merged)"
    },
    "timeline page, from Mermaid": {
-    "budget": 35500,
+    "budget": 35700,
     "kind": "measured",
-    "measured": 32248,
+    "measured": 35699,
     "from": "step 8c 32,248 (bun bench/gates/bytes.ts)",
     "headroom": 0.1,
-    "fixture": "bench/fixtures/timeline-mermaid.ts"
+    "fixture": "bench/fixtures/timeline-mermaid.ts",
+    "raised": "FRICTION.md, 2026-12-04: bytes, the eventmodeling, gitgraph, journey, kanban and timeline entries and pages, 35,500 -> 35,700 (lane fixes-c, step 8c: the look's rules through the order kit; 35,699 by bytes.ts at 6f0def39, rounded up to 100 B)",
+    "measuredAt": "bun bench/gates/bytes.ts at 6f0def39 (lane fixes-c, rewrite 7e35b29e merged)"
    },
    "morph page, bars to pie": {
     "budget": 42500,

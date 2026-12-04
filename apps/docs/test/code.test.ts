@@ -22,6 +22,7 @@ import * as keyboardBoard from "../examples/code/a11y-keyboard-board.ts"
 import * as contrastDark from "../examples/code/check-contrast-dark.ts"
 import * as ganttCheck from "../examples/code/check-gantt-missing-dependency.ts"
 import * as limits from "../examples/code/check-limits.ts"
+import * as overlapping from "../examples/code/check-overlapping-words.ts"
 import * as ci from "../examples/code/cli-check-in-ci.ts"
 import * as cliDescribe from "../examples/code/cli-describe.ts"
 import * as review from "../examples/code/cli-diff-review.ts"
@@ -521,6 +522,20 @@ const checks: Readonly<Record<string, () => void | Promise<void>>> = {
     } finally {
       rmSync(out, { recursive: true })
     }
+  },
+  "check-overlapping-words": async () => {
+    // At 390 px the ClientHello wraps and the drawing says where; at 1440 nothing does; pinned, it scrolls.
+    const narrow = await Effect.runPromise(overlapping.check(390))
+    expect(narrow.width).toBe(390)
+    expect(narrow.problems.map((p) => [p.code, p.at])).toEqual([["wrapped", "/steps/c->s/text"], [
+      "form-changed",
+      "/layout"
+    ]])
+    expect((await Effect.runPromise(overlapping.check(1440))).problems).toEqual([])
+    const pinned = await Effect.runPromise(overlapping.check(390, ["as-written"]))
+    expect(pinned.width).toBeGreaterThan(390)
+    expect(pinned.problems.map((p) => p.code)).toEqual(["scrolls", "text-floor", "too-narrow"])
+    expect(byId("check-overlapping-words").story).toContain(`it needs ${pinned.width} px`)
   },
   "drag-choices-sheet": () =>
     inFolder((dir) => {

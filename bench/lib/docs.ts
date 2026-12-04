@@ -6,8 +6,8 @@
  * counted.
  *
  * The rows live in bench/budgets.json `docs.pages`, keyed by the page's path. A row starts at its first
- * measurement plus 10%, rounded up to the next 100 B (`--docs-rows` writes the rows a page lacks); it falls freely
- * and rises only through a FRICTION.md entry, as every budget does.
+ * measurement plus 10%, rounded up to the next 100 B (`--docs-rows` writes the rows a page lacks, and lowers a row its
+ * page beats to the same figure); it falls freely and rises only through a FRICTION.md entry, as every budget does.
  */
 import * as fs from "node:fs"
 import * as path from "node:path"
@@ -98,6 +98,15 @@ export const firstRow = (bytes: number, commit: string, step: string): DocsRow =
   measured: bytes,
   from: `step ${step}, first measured at ${commit} (bun bench/gates/bytes.ts --docs-rows)`
 })
+
+/** A row its page beats, lowered to the measurement plus 10% (as `firstRow`); undefined when that is not lower. */
+export const lowered = (row: DocsRow, bytes: number, commit: string, step: string): DocsRow | undefined => {
+  const next = firstRow(bytes, commit, step)
+  return next.budget >= row.budget ? undefined : {
+    ...next,
+    from: `step ${step}, lowered from ${row.budget} at ${commit} (bun bench/gates/bytes.ts --docs-rows)`
+  }
+}
 
 /**
  * bench/budgets.json with its `docs` section replaced, every other byte as it was: the file keeps its own layout,

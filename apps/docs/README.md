@@ -130,8 +130,8 @@ no model SDK.
 
 Each page has a row in `bench/budgets.json` under `docs.pages`, which `bun run bytes` checks. A page's bytes are its
 HTML, `site.css` and the scripts it loads (each entry and its static imports), gzipped at level 6 and summed; fonts
-and thumbnails are not counted. A new page's row is its first measurement plus 10%: `bun run bytes --docs-rows`
-writes it. A row falls freely, and rises only through a FRICTION.md entry with the measurement. The character's
+and thumbnails are not counted, nor an island's code and state that load on its first use. A new page's row is its
+first measurement plus 10%: `bun run bytes --docs-rows` writes it, and lowers a row its page beats to the same figure. A row falls freely, and rises only through a FRICTION.md entry with the measurement. The character's
 chunk, which no page loads up front, has its own row under `docs.chunks`. The build bundles it on its own, one file
 with its own copy of Effect: bundled with the pages' entries, it would split the chunks the islands share and add to
 every island page's first load.

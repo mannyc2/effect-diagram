@@ -558,9 +558,9 @@ typed) is gone, with its peer. A model literal is typed by its Schema (`import t
 PNGs go through a `Rasterizer` service: `Png.layerWasm` (resvg compiled to WASM, `@resvg/resvg-wasm`) in the bin and
 the MCP server, the browser's canvas in pages. `@resvg/resvg-wasm` is an optional peer; without it a PNG fails with
 `PngError`: "PNGs need @resvg/resvg-wasm, an optional peer dependency that did not load (...): install it beside
-effect-diagram, as `bun add @resvg/resvg-wasm`", and the bin's `draw` answers with a warning (`unsupported`, "no
-PNG: ...") and the rest of its answer. The native `@resvg/resvg-js` is no longer used, and fonts are embedded before
-rasterizing: the default face ships in the package (`fonts/geist-*.ttf`), so a PNG needs no font installed.
+effect-diagram, as `bun add @resvg/resvg-wasm`", and the bin's `draw` says so (`unsupported`, "no PNG: ..."), and
+`draw --png` exits 1. The native `@resvg/resvg-js` is no longer used, and fonts are embedded before rasterizing:
+the default face ships in the package (`fonts/geist-*.ttf`), so a PNG needs no font installed.
 
 ## Drags
 

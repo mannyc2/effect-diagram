@@ -1,0 +1,25 @@
+pie 390x313
+canvas #ffffff #111418
+categorical.0 #e69f00 #e69f00
+categorical.2 #009e73 #2bb98f
+categorical.4 #0072b2 #4a9fdf
+edge #565e69 #989fa8
+text #1a2028 #eceff2
+text2 #535c66 #b5bbc2
+textOnAccent #ffffff #03060d
+slices/Dogs Path 130.3 182.3 130.3 144.2 130.3 106.1 130.3 68 179.5 68 223.1 99.4 238.7 146 254.4 192.6 238.4 244 199.2 273.6 160 303.2 106.2 304.4 65.7 276.6 25.1 248.8 6.9 198.2 20.4 151 57 161.4 93.7 171.9 130.3 182.3 z fill=categorical.4 stroke=canvas strokeWidth=1.5
+slices/Cats Path 130.3 182.3 93.7 171.9 57 161.4 20.4 151 32.2 109.6 66.1 78.4 108.3 70.1 115.6 107.5 123 144.9 130.3 182.3 z fill=categorical.0 stroke=canvas strokeWidth=1.5
+slices/Cats.rim Path 20.4 151 32.2 109.6 66.1 78.4 108.3 70.1 fill=none stroke=edge strokeWidth=1
+slices/Rats Path 130.3 182.3 123 144.9 115.6 107.5 108.3 70.1 115.6 68.7 122.9 68 130.3 68 130.3 106.1 130.3 144.2 130.3 182.3 z fill=categorical.2 stroke=canvas strokeWidth=1.5
+title Text 16 37.1 start "Pets adopted by volunteers" widths=269 font=20/600 "Geist ED" fill=text
+slices/Dogs.share Text 178.5 250.5 middle "79%" widths=23.7 font=12/600 "Geist ED" fill=textOnAccent
+slices/Cats.share Text 76.2 127.7 middle "17%" widths=21.4 font=12/600 "Geist ED" fill=#000000
+slices/Dogs.swatch Rect 276.7 148.3 12 12 r3 fill=categorical.4
+slices/Dogs.name Text 296.7 159.3 start "Dogs" widths=33.3 font=14/400 "Geist ED" fill=text
+slices/Dogs.legend-share Text 374 159.3 end "79%" widths=26.9 font=14/400 "Geist ED" fill=text2
+slices/Cats.swatch Rect 276.7 176.3 12 12 r3 fill=categorical.0 stroke=edge strokeWidth=1
+slices/Cats.name Text 296.7 187.3 start "Cats" widths=30.3 font=14/400 "Geist ED" fill=text
+slices/Cats.legend-share Text 374 187.3 end "17%" widths=23.9 font=14/400 "Geist ED" fill=text2
+slices/Rats.swatch Rect 276.7 204.3 12 12 r3 fill=categorical.2
+slices/Rats.name Text 296.7 215.3 start "Rats" widths=29.9 font=14/400 "Geist ED" fill=text
+slices/Rats.legend-share Text 374 215.3 end "3.1%" widths=28 font=14/400 "Geist ED" fill=text2

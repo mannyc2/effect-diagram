@@ -7,13 +7,12 @@ import * as Diagram from "effect-diagram/Diagram"
 import * as Text from "effect-diagram/Text"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import { Pie } from "effect-diagram/types/pie"
-import * as Skill from "effect/ai/Skill"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 
 /** The skill's page for each type, by its path. */
-export const pages = Object.entries(Skill.toFiles(Agent.skill([Flowchart, Pie]))).filter(([path]) =>
-  path.startsWith("types/")
+export const pages = Object.entries(Agent.skill([Flowchart, Pie]).files ?? {}).flatMap(([path, md]) =>
+  path.startsWith("types/") && typeof md === "string" ? [[path, md] as const] : []
 )
 
 /** A Markdown file's fenced blocks, each with the word after its opening fence. */

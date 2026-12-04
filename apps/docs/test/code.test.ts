@@ -13,7 +13,7 @@ import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as TestClock from "effect/testing/TestClock"
-import { mkdtempSync, rmSync } from "node:fs"
+import { mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
@@ -35,7 +35,9 @@ import * as reconnect from "../examples/code/drag-flowchart-reconnect.ts"
 import * as kanbanDrag from "../examples/code/drag-kanban-cards.ts"
 import * as keyboard from "../examples/code/drag-keyboard-only.ts"
 import * as quadrantGuess from "../examples/code/drag-quadrant-guess.ts"
+import * as spansOf from "../examples/code/effect-devtools-spans.ts"
 import * as layers from "../examples/code/effect-layers-fonts.ts"
+import * as renderRepo from "../examples/code/effect-render-repo.ts"
 import * as schemaProblems from "../examples/code/effect-schema-problems.ts"
 import * as quakes from "../examples/code/effect-stream-earthquakes.ts"
 import * as csvFlows from "../examples/code/format-csv-flows.ts"
@@ -79,7 +81,7 @@ import * as downloads from "../examples/code/xychart-effect-downloads.ts"
 import catalog from "../src/catalog.json" with { type: "json" }
 import { alsoAs, at, prepareExample } from "../src/draw.ts"
 import type { Example } from "../src/Example.ts"
-import { data, examples, read } from "../src/files.ts"
+import { appDir, data, examples, read } from "../src/files.ts"
 import * as Guess from "../src/islands/Guess.ts"
 import * as Timing from "../src/islands/Timing.ts"
 import { keys } from "../src/types.ts"
@@ -490,6 +492,34 @@ const checks: Readonly<Record<string, () => void | Promise<void>>> = {
       expect(run.raised, id).toEqual(run.declared)
       for (const s of run.snapshots) expect(s.text, id).toBe(read(`test/snapshots/${id}.${s.width}.txt`))
       expect(run.svgs.every(Boolean), id).toBe(true)
+    }
+  },
+  "effect-devtools-spans": async () => {
+    // The program's own spans around the library's: draw, and inside it measuring, the layout and the paint.
+    const spans = await Effect.runPromise(spansOf.spans)
+    expect(spans.map((s) => [s.name, s.parent ?? null])).toEqual([
+      ["program", null],
+      ["read", "program"],
+      ["check", "program"],
+      ["effect-diagram/draw", "program"],
+      ["effect-diagram/measure", "effect-diagram/draw"],
+      ["effect-diagram/layout", "effect-diagram/draw"],
+      ["effect-diagram/paint", "effect-diagram/draw"]
+    ])
+  },
+  "effect-render-repo": async () => {
+    // Two of the corpus's files, every text a PNG in a folder of the test's own, removed after by its exact path.
+    const out = mkdtempSync(join(tmpdir(), "docs-render-"))
+    try {
+      const corpus = join(appDir, "../../packages/effect-diagram/test/corpus")
+      const done = await Effect.runPromise(
+        renderRepo.render(corpus, out, ["pie-docs.json", "gantt-docs.json"]).pipe(Effect.provide(renderRepo.platform))
+      )
+      expect(done.length).toBeGreaterThan(2)
+      expect(done.filter((d) => d.failed !== undefined)).toEqual([])
+      for (const d of done) expect(readFileSync(d.file).subarray(1, 4).toString()).toBe("PNG")
+    } finally {
+      rmSync(out, { recursive: true })
     }
   },
   "drag-choices-sheet": () =>

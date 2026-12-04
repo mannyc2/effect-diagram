@@ -48,7 +48,9 @@ Five optional fields serve the feature examples (catalog §B):
   text is that type's JSON, and the sheet links the plain guide's section on making a type.
 - `also`: more drawings under the first, each with a caption: the same text drawn by another type (`diagram`, a
   type's `Diagram.network` drawing before it has one of its own), another text in the example's format (`text`,
-  the model after an edit), in one scheme (`scheme`), or at one width (`width`).
+  the model after an edit), in one scheme (`scheme`), or at one width (`width`). One at a width drawn `near`
+  starts from the last scene at that width (`DrawOptions.previous`): the one drawn near before it, else the
+  example's own drawing.
 - `island`: an island under the drawing, by its module's name under `src/islands` (`Timing`, which times layout in
   the reader's browser): it renders from the example and starts on first use, and `build.ts` lists the names. With
   `drag`, it names a board with the page's own drags, in the board's place (`Guess`, drag-quadrant-guess's).

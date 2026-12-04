@@ -4123,3 +4123,120 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   the page; it would be 31,800, so the row takes the measurement rounded up instead, as these entries do.
 - Win it back: the cards past the first screen could come with the deferred state rather than in index.html; the
   cards' alt text, each drawing's summary, is lane docs-weight's to shorten (queued), so it stays as it is here.
+
+## 2026-12-04: lines, step 2 Model, 2,220 -> 2,250, step 5 Fit, 470 -> 490, and step 7 Flowchart, 1,640 -> 1,660 (lane near: `DrawOptions.previous`)
+
+- Step and commit: 2, b2c07fbc and 749894b9 (`nearStill`); 5, 768c9c54 (Fit and the pipeline); 7, 2eb0d556 and
+  9d09a3a8 (the kit's `Graph.previous`); the rows in the commit that adds this entry.
+- Measurement: `bun bench/gates/lines.ts` at e890fa12: step 2 +2,241, step 5 +487, step 7 +1,655, each over its row
+  and each rounded up to 10. The lane's share by commit (bench/lib/loc.ts `countText` before and after each): step 2
+  +22 (the law 18, dprint's wrapping of its message 4), step 5 +18 (Fit.ts 12: the match in `Fit.run` 4, the option
+  and the arguments 8; the pipeline's context 6), step 7 +21 (`recalled` and its call); without it 2,219, 469 and
+  1,634, inside the rows. The lane's other steps stay inside theirs: step 4 +3,943 of 4,030 (the engines +179), 8a
+  +3,057 of 3,600 (+1), 10 +2,772 of 3,100 (+5). The package 36,222 of 40,900.
+- Cause: `DrawOptions.previous` and `Layout.Graph.previous` were declared and nothing honoured them (step 13's NOTES:
+  layout-near-edits stayed planned for it). The engines' share fits step 4's row; the law, Fit's hand-off and the
+  kit's centres land on rows with 1, 1 and 6 lines left.
+- Smaller changes tried: the kit's centres inside `prepare`, 13 lines, failed oxlint's 200 lines a function (209);
+  in a function of their own, 21.
+- Win it back: none planned.
+
+## 2026-12-04: bytes ., 123,400 -> 125,100, ./Layout, 30,100 -> 31,300, ./Fit, 2,300 -> 2,400, ./Board, 44,100 -> 44,200, ./Drag, 30,700 -> 30,800, the board page, 90,800 -> 92,200, the flowchart page, draw only, 56,500 -> 57,900, and from Mermaid, 75,000 -> 76,400, the toy page, draw only, 38,800 -> 39,600, and four type pages, 100 B each (lane near: `DrawOptions.previous`)
+
+- Step and commit: 4, a3d0511d, 5e58252b and 7b2ff677 (the engines); 5, 768c9c54 (Fit and the pipeline); 7,
+  2eb0d556 and 9d09a3a8 (the kit); 10, 5543c8dd (the board); the rows in the commit that adds this entry.
+- Measurement: `bun bench/gates/bytes.ts` (2026-12-04) on the lane at e890fa12 and on rewrite e9d0c7a4, the tree the
+  lane merged (extracted with `git archive`, the lane's node_modules linked but for its own workspace package), gzip:
+  `.` 123,366 -> 125,035; ./Layout 30,058 -> 31,212; ./Fit 2,204 -> 2,399; ./Board 44,032 -> 44,126; ./Drag 30,677 ->
+  30,753; the board page 90,754 -> 92,145; the flowchart page, draw only, 56,413 -> 57,832, and from Mermaid 74,916 ->
+  76,307; the toy page, draw only, 38,793 -> 39,555; the eventmodeling page from Mermaid 38,112 -> 38,201 (its row
+  38,200 -> 38,300); the gitgraph page from Mermaid 38,890 -> 38,964 (38,900 -> 39,000); the journey page, draw only,
+  22,648 -> 22,701 (22,700 -> 22,800); the timeline page from Mermaid 35,687 -> 35,776 (35,700 -> 35,800). Each
+  rounded up to 100 B. Every other row inside: each graph type's entries 823 to 1,348 B more and inside their rows
+  (./Diagram 52,584 -> 53,523 of 57,500), every docs page inside its row, and the new page /e/layout-near-edits's row
+  written at its first measurement plus 10% (`bun run bytes --docs-rows`, which lowered eight rows their pages beat).
+- Cause: the layered engine's near passes (the last scene's order, the start again from it, the guard and the pull:
+  109 code lines) are in every graph type's bundle and in `.` and ./Layout, about 850 B gzip; the stress engine's
+  seeds (69 lines) in the bundles that hold stress (flowchart's, architecture's, `.`, ./Layout), about 480 B more;
+  Fit's hand-off and the pipeline's context, 48 to 195 B, on every page that draws.
+- Smaller changes tried: none weighed in the lane. The lead's call at the merge: keeping the near passes off pages
+  that never pass `previous` (the draw-only and from-Mermaid pages) would take a capability the host provides, as
+  the grid engine is offered through `Layout.provide`, and a draw given `previous` without it would honour nothing
+  and say nothing. About 850 B on every graph page, and 480 B more where stress is bundled, buys
+  `DrawOptions.previous` honoured wherever it is passed, as declared.
+- Win it back: the layered restart's neighbour means and stress's seeds are one idea on two shapes (chains and
+  edges); one helper in internal/place.ts would serve both, in the bundles that hold both.
+
+## 2026-12-04: Fit.Options.previous, Fit.run's `draw` and Options.context given the last scene, and testing.nearStill (lane near: `DrawOptions.previous`)
+
+- Step and commit: 5, 768c9c54 (Fit and the pipeline); 2, b2c07fbc and 749894b9 (the law, and `laws` running it);
+  the API report in the commit that adds this entry
+- Why: `DrawOptions.previous` and `Diagram.Context.previous` were declared and nothing filled the context: the
+  pipeline hands the options to `Fit.run`, which builds each attempt's context and draws it, and had no way to say
+  which attempt the last scene belongs to. A scene drawn in the narrow form, or tight, or turned, is no start for the
+  wide plain attempt (its places are another form's), so `Fit.run` gives it only to the attempt with the scene's
+  form and the same settings changes, and no further `/layout/` change (NOTES.md, "Near: previous drawings"). The
+  attempt's `draw` and `context` take it as a last, optional argument, so a caller of `Fit.run` that passes neither
+  is unchanged. `nearStill` is the law the brief asks for, a drawing given its own scene is drawn the same: `laws`
+  runs it after `layoutHonest`, every type passes it, and the five types' tests that check the names `laws` returns
+  list it (671602b7).
+- Declaration diff, Fit.ts, Diagram.ts and testing/index.ts (src/ has it; research/synthesis/api/ to follow):
+
+  ```diff
+   // Fit.ts, Options
+  -  /** The drawing's context for an attempt's settings and room, which a form's `needs` is given. */
+  -  readonly context?: ((settings: Layout.Settings, width: number | undefined) => Diagram.Context) | undefined
+  +  /** The drawing's context for an attempt's settings, room and last scene, which a form's `needs` is given. */
+  +  readonly context?:
+  +    | ((settings: Layout.Settings, width: number | undefined, previous?: Scene.Scene) => Diagram.Context)
+  +    | undefined
+  +  /** The last scene of this diagram: the attempt that drew it (its form, as tight and as turned) starts from it. */
+  +  readonly previous?: Scene.Scene | undefined
+   // Fit.ts, run
+   export const run = <M>(
+  -  draw: (model: M, settings: Layout.Settings, width: number | undefined) => Kernel.Run<Scene.Scene>,
+  +  draw: (
+  +    model: M,
+  +    settings: Layout.Settings,
+  +    width: number | undefined,
+  +    previous?: Scene.Scene
+  +  ) => Kernel.Run<Scene.Scene>,
+     ...
+   // Diagram.ts, Context
+  -  /** The last scene of this diagram, so an edit moves only what it must. */
+  +  /**
+  +   * The last scene of this diagram, so an edit moves only what it must: given only to the attempt that drew it (its
+  +   * form, as tight and as turned), else undefined.
+  +   */
+     readonly previous: Scene.Scene | undefined
+   // Diagram.ts, DrawOptions
+  +  /** The last scene of this diagram: the graph engines start from it, so an edit moves only what it must. */
+     readonly previous?: Scene.Scene | undefined
+   // testing/index.ts
+  +/**
+  + * A drawing given its own scene as `DrawOptions.previous` is drawn the same, at every width: an edit that changes
+  + * nothing moves nothing, and the engines that start from the last scene start from a drawing they would make.
+  + */
+  +export const nearStill: <M, E>(
+  +  diagram: Diagram.Diagram<M, E>,
+  +  options?: LawOptions
+  +) => Effect.Effect<LawResult, never, Text.TextMetrics>
+  ```
+- API report: packages/effect-diagram/etc/effect-diagram.api.md regenerated by `bun run api --local` (+7 -3: the two
+  signatures, `Options.previous`, `nearStill` and its line in `testing`, and `DrawOptions.previous` documented).
+  API.md: regenerated by `python3 -I research/tools/api_md.py research/synthesis plan/API.md` once applied (lead).
+
+## 2026-12-04: bytes, the eventmodeling page, draw only, 25,200 -> 25,300, and from Mermaid, 39,000 -> 39,100, the gitgraph page, from Mermaid, 39,700 -> 39,800, the journey page, draw only, 23,400 -> 23,500, and from Mermaid, 36,000 -> 36,100, and the timeline page, from Mermaid, 36,500 -> 36,600 (lanes fixes-c and near merged)
+
+- Step and commit: the lead's merge of lanes fixes-c (39bf285a), ex-features-2 (be6d014d) and near (134e1345), each
+  merged with rewrite e9d0c7a4 (merge/wave4); the rows in that merge's commit.
+- Measurement: `bun bench/gates/bytes.ts` on the merged tree (2026-12-04), gzip, against each lane's own figure on
+  its merge with e9d0c7a4: the eventmodeling page, draw only, fixes-c 25,157 -> 25,232 merged; from Mermaid, fixes-c
+  38,971 and near 38,201 (38,112 on rewrite) -> 39,060; the gitgraph page, from Mermaid, fixes-c 39,627 and near
+  38,964 (38,890 on rewrite) -> 39,709; the journey page, draw only, fixes-c 23,354 and near 22,701 (22,648 on
+  rewrite) -> 23,407; from Mermaid, fixes-c 35,955 -> 36,013; the timeline page, from Mermaid, fixes-c 36,487 and
+  near 35,776 (35,687 on rewrite) -> 36,548. Each rounded up to 100 B.
+- Cause: each lane's share, as its own entries say: fixes-c's, the look's rules through the order kit; near's, the
+  layered engine's near passes and Fit's hand-off, which every graph page carries. Merged, the shares add.
+- Smaller change tried: none at the merge.
+- Win it back: as each lane's entries say.

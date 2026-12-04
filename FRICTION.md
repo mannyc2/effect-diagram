@@ -4042,3 +4042,39 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   (internal/needs.ts) would skip nothing there; `Fit.boundaries` taking a context and returning its scenes, a
   declaration change for as many lines; the memo moved into the shared bisection (3 lines fewer, taken).
 - Win it back: none planned.
+
+## 2026-12-04: bytes ., 123,400 -> 123,600, ./Board, 44,100 -> 44,200, ./Drag, 30,700 -> 30,800, ./Fit, 2,300 -> 2,400, ./ui, 29,400 -> 29,500, the board page, 90,800 -> 91,200, the flowchart page, draw only, 56,500 -> 56,800, and from Mermaid, 75,000 -> 75,300, the gitgraph and timeline pages from Mermaid, 38,900 -> 39,000 and 35,700 -> 35,800, and the toy page, draw only, 38,800 -> 38,900 (lane speed-4: the first board's draws)
+
+- Step and commit: 5, 05efd2b3 (`Diagram.responsive`) and 25d5df4c (Fit.run's attempts); 4, 0fb70580 (the kit's
+  bound for groups and rows) and 57d9a2db (one least extent); the rows in the commit that adds this entry.
+- Measurement: each row weighed as `bun bench/gates/bytes.ts` weighs it (bench/lib/bytes.ts `build`, the source
+  condition, Effect outside, gzip) at rewrite e9d0c7a4 and after each of the four commits; `bun bench/gates/bytes.ts`
+  at 57d9a2db gives the last figure and fails these eleven rows alone (380 weighed). Each rounded up to 100 B:
+
+  | row                              | e9d0c7a4 | 05efd2b3 | 0fb70580 | 25d5df4c | 57d9a2db |
+  | -------------------------------- | -------- | -------- | -------- | -------- | -------- |
+  | `.`                              | 123,366  | 123,512  | 123,513  | 123,573  | 123,573  |
+  | ./Board                          | 44,032   | 44,031   | 44,031   | 44,107   | 44,107   |
+  | ./Drag                           | 30,677   | 30,677   | 30,677   | 30,745   | 30,745   |
+  | ./Fit                            | 2,204    | 2,209    | 2,209    | 2,387    | 2,387    |
+  | ./ui                             | 29,305   | 29,418   | 29,418   | 29,450   | 29,450   |
+  | the board page                   | 90,754   | 90,876   | 91,206   | 91,243   | 91,199   |
+  | the flowchart page, draw only    | 56,413   | 56,413   | 56,713   | 56,779   | 56,748   |
+  | the flowchart page, from Mermaid | 74,916   | 74,916   | 75,236   | 75,271   | 75,225   |
+  | the gitgraph page, from Mermaid  | 38,890   | 38,887   | 38,887   | 38,944   | 38,944   |
+  | the timeline page, from Mermaid  | 35,687   | 35,687   | 35,687   | 35,752   | 35,752   |
+  | the toy page, draw only          | 38,793   | 38,793   | 38,792   | 38,851   | 38,851   |
+
+- Cause: three cuts in the first board's drawing calls, 76 -> 24 (NOTES, "Speed, firstBoard (lane speed-4)"), each
+  code on every page that runs it. `Diagram.responsive` keeps and paints the scenes its bisection fitted, through
+  internal/cuts.ts and the reuse conditions (`.`, ./ui and the board page, +113 to +146 B). The kit's bound for a
+  grouped or top-to-bottom graph (`leastWidth` in internal/compose.ts, `leastExtent` in engines/layered.ts,
+  internal/needs.ts) is on the flowchart's pages and the board page (+300 to +330 B). Fit.run's attempt that takes an
+  earlier attempt's scene (`Keys.same` over its settings) is on every page and entry that draws (+32 to +76 B), and
+  +178 B on ./Fit alone, which held no `Keys.same` before.
+- Smaller changes tried: the two extents as one function (taken: 44 B off the board page, 31 off the flowchart page);
+  the attempts compared by `JSON.stringify` (the language service's `globalJson` refuses it in the library); the
+  attempts left as they were, which keeps ./Board, ./Drag, ./Fit and the gitgraph, timeline and toy pages inside
+  their rows at five more drawing calls on the first board, and a flowchart whose authored direction holds lays its
+  tall form out again at every width where wide does not fit (the lead's call, NOTES).
+- Win it back: none planned.

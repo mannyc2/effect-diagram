@@ -13,7 +13,7 @@
  * @since 1.0.0
  */
 import * as Grammar from "../../Grammar.ts"
-import { keysOf, nearest, pointer } from "../../internal/keys.ts"
+import { inReach, keysOf, nearest, pointer } from "../../internal/keys.ts"
 import * as Mermaid from "../../Mermaid.ts"
 import type * as Problem from "../../Problem.ts"
 import * as Dates from "./dates.ts"
@@ -210,14 +210,17 @@ const finish = (m: Gantt, cx: Grammar.Context<Gantt>): Gantt => {
   }
 }
 
-/** A task less its `after` and `until` ids that name no task, each said with the nearest other task as its fix. */
+/**
+ * A task less its `after` and `until` ids that name no task, each said; its fix retargets it to the nearest other task
+ * within `Keys.inReach`, and past it there is none (the read has unset it, as salvage would).
+ */
 const known = (
   t: Task,
   [at, span]: readonly [string, Problem.Span],
   ids: ReadonlySet<string>,
   say: Grammar.Report
 ) => {
-  const near = (id: string) => (ids.has(id) ? id : nearest(id, [...ids].filter((o) => o !== t.id)))
+  const near = (id: string) => (ids.has(id) ? id : inReach(id, nearest(id, [...ids].filter((o) => o !== t.id))))
   let out = t
   for (const f of ["after", "until"] as const) {
     const [list = [], path, { [f]: _, ...rest }] = [t[f], `${at}/${f}`, out]

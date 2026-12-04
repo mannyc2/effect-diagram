@@ -1,7 +1,8 @@
 // A model check with an exact place in the text. Reading Mermaid keeps where each part came from, so a problem
 // names the model's path (`/tasks/v24a/after/0`) and the span of text it was read from, for an editor to underline,
-// and carries its fix: a JSON Patch that points the reference at the nearest id. The read goes on: the after that
-// names no task is dropped, as salvage drops it, and the rest draws.
+// and offers its fix: a JSON Patch that points the reference at the nearest id, if one is within a third of the
+// name's length in edits. v24curent is five from v24c, so it offers none rather than guess. The read goes on: the
+// after that names no task is dropped, as salvage drops it, and the rest draws.
 import * as Mermaid from "effect-diagram/Mermaid"
 import { mermaid } from "effect-diagram/types/gantt/mermaid"
 import * as Result from "effect/Result"

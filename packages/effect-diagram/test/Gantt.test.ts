@@ -97,16 +97,19 @@ describe("Gantt reading and writing", () => {
     expect(r.problems.map((p) => [p.code, p.span?.line])).toEqual([["syntax", 5]])
   })
 
-  it("reads an after or until that names no task: dropped and said at its line, the nearest task its fix, the rest drawn", () => {
+  it("reads an after or until that names no task: dropped and said at its line, a near task its fix, the rest drawn", () => {
     const text =
-      "gantt\n  dateFormat YYYY-MM-DD\n  a :a, 2024-01-01, 2d\n  c :c, 2024-01-05, 1d\n  b :b, after aa c, 1d\n  d :d, 2024-01-01, until bb"
+      "gantt\n  dateFormat YYYY-MM-DD\n  a :a, 2024-01-01, 2d\n  c :c, 2024-01-05, 1d\n  b :b, after aa c, 1d\n  d :d, 2024-01-01, until bb\n  e :e, after release, 1d"
     const r = readAll(text)
     expect(r.problems.map((p) => [p.code, p.severity, p.at, p.span?.line, p.fix?.[0]])).toEqual([
       ["dangling-ref", "warning", "/tasks/b/after/0", 5, expect.objectContaining({ op: "add", value: ["a", "c"] })],
-      ["dangling-ref", "warning", "/tasks/d/until/0", 6, expect.objectContaining({ op: "add", value: ["b"] })]
+      ["dangling-ref", "warning", "/tasks/d/until/0", 6, expect.objectContaining({ op: "add", value: ["b"] })],
+      // Past `Keys.inReach` (a third of the name's length), a near task would be a guess: no fix.
+      ["dangling-ref", "warning", "/tasks/e/after/0", 7, undefined]
     ])
     const m = read(Mermaid.write(mermaid)(read(text)).text)
     expect([m.tasks[2]?.after, m.tasks[3]?.until]).toEqual([["c"], undefined])
+    expect(read(text).tasks[4]?.after).toBeUndefined()
     expect(dates(m)[2]).toEqual(["2024-01-06T00:00", "2024-01-07T00:00"])
     expect(mark(draw(m).scene, "tasks/b/bar")).toBeDefined()
   })

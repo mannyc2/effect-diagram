@@ -3429,9 +3429,10 @@ test that failed before the fix.
 
 - gantt, an `after` or `until` naming no task (98c5deb8). The reader reads it: each such id is `dangling-ref`, a
   warning, at `/tasks/<key>/after/<n>` with its line's span, and the read drops it as salvage would, so the rest
-  draws. The fix adds the list back with that id pointed at the nearest other task (`Keys.nearest`); with no task
-  near enough there is no fix. check-gantt-missing-dependency's code, story and test say so (lane fixes edits the
-  same three files: expect a conflict there, and switch `nearest` to its `Keys.inReach` once it lands).
+  draws. The fix adds the list back with that id pointed at the nearest other task within `Keys.inReach` (a third of
+  the name's length); past it there is none, since the read has already unset it, as Check's removal would.
+  check-gantt-missing-dependency's code, story and test say so: v24curent is five edits from v24c, so its problem
+  offers no fix (the merge with lane fixes, whose version of the example stopped the read and offered the removal).
 - gantt, `displayMode: compact` (66de1b1a). A task joins the first row where its bar meets no bar and every label of
   the row still has a place right, left or inside its bar, placed as the drawing places them (all bars, then each
   label in turn); else it takes a row of its own, and an unscheduled task's row shares nothing. A label the drawing

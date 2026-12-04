@@ -3561,18 +3561,20 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
 
 ## 2026-12-04: lines, step 7 Flowchart, 1,560 -> 1,640, and type swimlane, 150 -> 180
 
-- Step and commit: 7, a76dd7e7 (the kit's stacked form, +46 net code lines), 9a7535bf (`Kit.Spec.narrow`, +18),
-  50692449 (a box with compartments wraps its name at its rows, 0), 34479dca (the stacked form stacks groups, +19);
-  8a, df7e559c (swimlane's lanes as wide as their rows, the narrow form, lanes widened for a line)
+- Step and commit: 7, a76dd7e7 (the kit's stacked form, +46 net code lines), 9a7535bf (`Kit.Spec.narrow`, +18), 50692449
+  (a box with compartments wraps its name at its rows, 0), 34479dca (the stacked form stacks groups, +19), c4030dc2 (a
+  self loop's label beside its loop, +1); 8a, df7e559c (swimlane's lanes as wide as their rows, the narrow form, lanes
+  widened for a line)
 - Measurement: step 7 1,639 code lines and type swimlane 222 (its row 150 plus 25%: 187), by `bun bench/gates/lines.ts
-  --step 7` at 62ed60dd and again at 4a564ccd (rewrite eaa52ad3 merged, the kit's engines changed), against 1,556 and
-  161 at 068eca16 by the same command (a worktree at that commit); each commit's share by loc.py's method over
-  packages/effect-diagram/src at the commit and its parent. Rounded up to 10: step 7 1,640; swimlane's row 180 (225
-  with its 25%)
+  --step 7` at 62ed60dd and again at 4a564ccd (rewrite eaa52ad3 merged, the kit's engines changed), then 1,640 at
+  c4030dc2 (the loop's label), against 1,556 and 161 at 068eca16 by the same command (a worktree at that commit); each
+  commit's share by loc.py's method over packages/effect-diagram/src at the commit and its parent. Rounded up to 10:
+  step 7 1,640; swimlane's row 180 (225 with its 25%)
 - Cause: the lead's items 1 and 8 (the stacked form, last, for every graph kit type, where boxes side by side
   scroll; four swimlane lanes of real words within 390 px and no line outside the lanes), and two the held rows
   found: a class name broken inside a word with room to spare (`OrderedCollectionP-` over `age`), and flows or
   regions side by side in the stacked form (five agent flows needed 970 px at 390, state's three regions 1,044).
+  Then finding 11, the lead's call: a self loop's label beside its loop, not a label's width past it (+1).
 - Smaller changes tried: requirement's own stacked form went (8a8224b2, -26 lines there); the stacked order reuses
   the layered engine's `flowOrder`, and the narrow width the kit's measure; the group order is one function out of
   `prepare` (lint's 200-line limit).
@@ -3620,7 +3622,13 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
 
   About 5.2 KB from each: the whole grid engine (its placement and router, and the gap router 6d097709 added), not only
   the follow-up's 1.7 KB. Each is under its row from before the follow-up and under its own measurement at 068eca16
-  (class 37,755), so the follow-up's raises of these 18 rows are withdrawn (the entry below). Unchanged: `.` and
+  (class 37,755), so the follow-up's raises of these 18 rows are withdrawn and each row falls to its measurement at
+  c1d3f712 (a self loop's label, c4030dc2, adds 8 to 31 B), rounded up to 100 B, with a `lowered` note: agentflow
+  38,500 -> 36,900, draw 34,400 -> 32,900, mermaid 51,900 -> 49,100; class 38,400 -> 36,900, 34,300 -> 32,900,
+  52,100 -> 49,400; er 38,400 -> 36,800, 34,200 -> 32,800, 51,700 -> 49,000; requirement 38,100 -> 36,500, 34,300 ->
+  32,900, 50,800 -> 48,200; state 38,300 -> 36,700, 34,200 -> 32,800, 52,100 -> 49,500; use case 38,800 -> 37,100,
+  34,800 -> 33,300, 52,300 -> 49,500 (measured 36,835, 32,840, 49,090; 36,811, 32,832, 49,356; 36,758, 32,754,
+  48,927; 36,468, 32,849, 48,167; 36,630, 32,716, 49,438; 37,053, 33,258, 49,438). Unchanged: `.` and
   `./Layout` (they export `Layout.grid`), the types that run grid, the board, flowchart and toy pages, and the docs
   pages (within a few bytes: /t/class 228,127 -> 228,138).
 - Lines: none (internal/graph.ts keeps its count; the types' docs are comments).
@@ -3628,34 +3636,50 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
 
 ## 2026-12-04: bytes, the types that run grid, ./Layout, ., and the pages that hold them (about +4.3 KB each)
 
-- Step and commit: 4, 89891232, 6738e29c, 6d097709; 7, a76dd7e7, 9a7535bf, 34479dca; 8a, df7e559c; 8b, f9157903
-- Measurement: `bun bench/gates/bytes.ts` at 4a564ccd (rewrite eaa52ad3 merged, the kit's engines as the entry above
-  leaves them), against 068eca16 by the same command in a worktree at that commit, every row there passing; the
-  commits between measured the same way. New rows, the measurement rounded up to 100 B (row, measured at 068eca16 ->
-  now: new row):
-  - `.` 116,800 (116,746 -> 121,892): 121,900; `./Layout` 26,600 (26,570 -> 30,045): 30,100
-  - `./types/flowchart/mermaid` 57,000 (56,980 -> 61,349): 61,400 (`./types/flowchart` and `/draw` stay in their rows)
-  - architecture 43,300, draw 39,000, mermaid 52,700 (40,979, 36,457, 50,411 -> 45,477, 40,931, 54,906): 45,500,
-    41,000, 55,000; block 41,700, 37,500, 52,700 (38,875, 34,773, 50,696 -> 43,143, 39,025, 55,022): 43,200, 39,100,
-    55,100; c4 42,100, 37,600, 52,700 (39,009, 34,744, 51,059 -> 43,249, 39,004, 55,352): 43,300, 39,100, 55,400;
-    swimlane 39,600, 35,200, 53,500 (38,963, 34,709, 53,414 -> 43,932, 39,640, 58,385): 44,000, 39,700, 58,400
-  - pages: board 84,900 (84,889 -> 89,400, exactly a hundred, so the next): 89,500; flowchart draw only 53,100
-    (51,448 -> 55,876): 55,900; flowchart from Mermaid 72,000 (69,924 -> 74,399): 74,400; toy draw only 36,800
-    (36,049 -> 38,312): 38,400
+- Step and commit: 4, 89891232, 6738e29c, 6d097709; 7, a76dd7e7, 9a7535bf, 34479dca, c4030dc2; 8a, df7e559c; 8b,
+  f9157903
+- Measurement: `bun bench/gates/bytes.ts` at c1d3f712 (rewrite eaa52ad3 merged, the kit's engines as the entry above
+  leaves them, a self loop's label beside its loop), against 068eca16 by the same command in a worktree at that commit,
+  every row there passing; the commits between measured the same way. New rows, the measurement rounded up to 100 B
+  (row, measured at 068eca16 -> now: new row):
+  - `.` 116,800 (116,746 -> 121,921): 122,000; `./Layout` 26,600 (26,570 -> 30,045): 30,100
+  - `./types/flowchart/mermaid` 57,000 (56,980 -> 61,366): 61,400 (`./types/flowchart` and `/draw` stay in their rows)
+  - architecture 43,300, draw 39,000, mermaid 52,700 (40,979, 36,457, 50,411 -> 45,496, 40,943, 54,925): 45,500,
+    41,000, 55,000; block 41,700, 37,500, 52,700 (38,875, 34,773, 50,696 -> 43,154, 39,042, 55,031): 43,200, 39,100,
+    55,100; c4 42,100, 37,600, 52,700 (39,009, 34,744, 51,059 -> 43,263, 39,022, 55,369): 43,300, 39,100, 55,400;
+    swimlane 39,600, 35,200, 53,500 (38,963, 34,709, 53,414 -> 43,949, 39,660, 58,415): 44,000, 39,700, 58,500
+  - pages: board 84,900 (84,889 -> 89,414): 89,500; flowchart draw only 53,100 (51,448 -> 55,895): 55,900; flowchart
+    from Mermaid 72,000 (69,924 -> 74,413): 74,500; toy draw only 36,800 (36,049 -> 38,312): 38,400
   - docs pages: /e/png-cli-draw 15,100 (13,652 -> 16,257): 16,300; /e/format-mermaid-roundtrip 14,700 (13,337 ->
     15,966): 16,000; /e/genui-paste-text 15,800 (14,337 -> 16,946): 17,000; /e/state-tcp-connection 13,400 (12,092 ->
     14,567): 14,600; /e/usecase-gtfs-realtime 10,900 (9,884 -> 11,161): 11,200
-  - Not raised: agentflow, class, er, requirement, state and use case, each under its row (class 36,793 of 38,400)
-    since the grid engine left them (the entry above).
+  - Not raised: agentflow, class, er, requirement, state and use case, each under its row since the grid engine left
+    them; their rows fall (the entry above).
 - Cause, by commit (`./types/architecture` and `./Layout`, gzip): 89891232 +782 and +783 (step 4's items 4 to 7: the
   clash, the pin against the flow, the rule naming no part, `flowOrder`, the problems withGroups passed on); a76dd7e7
   +606 and 0 (the stacked form); 6738e29c +956 and +1,008 (the manual engine's lines beside the parts they would cross,
-  nested, and their labels: c4's column and notes forms, item 2); f9157903 +173 (architecture's narrow form);
-  6d097709 +1,693 and +1,684 (the grid engine's route by the gaps round a part, item 3); 9a7535bf +116; 50692449 +9;
-  34479dca +162. Swimlane's own df7e559c +680. Each lands in every type that runs grid and the composer and in every
-  page that draws one; `.` and `./Layout` export every engine.
+  nested, and their labels: c4's column and notes forms, item 2); f9157903 +173 (architecture's narrow form); 6d097709
+  +1,693 and +1,684 (the grid engine's route by the gaps round a part, item 3); 9a7535bf +116; 50692449 +9; 34479dca
+  +162; c4030dc2 +19 and 0 (a self loop's label beside its loop). Swimlane's own df7e559c +680. Each lands in every type
+  that runs grid and the composer and in every page that draws one; `.` and `./Layout` export every engine.
 - Smaller changes tried: the gap router reuses grid's `routeAll` and the kit's square restyle and draws only the
   lines the square way would run through a part (none of the other examples' routes changed); the composer's detours
   run for the manual engine only; the grid engine left the six kit types that never asked for it (the entry above).
 - Win it back: none planned. The composer's detours (about 1 KB) serve the manual engine alone, but every graph type
   ships manual, so moving them out of the composer would spare no type.
+
+## 2026-12-04: the merge of rewrite eaa52ad3 into lane/ex-graphs-grid (bc7f2517): no row rises from it
+
+- Step and commit: the merge, bc7f2517 (this lane at 0df65908 and rewrite at eaa52ad3, both from 068eca16)
+- Measurement: every package entry weighed as `bun bench/gates/bytes.ts` weighs it (bench/lib/bytes.ts's `build`,
+  Effect outside, the source condition, each tree's own bench/lib), in each commit's tree from `git archive`:
+  068eca16, eaa52ad3, 0df65908 and bc7f2517. The figures match bytes.ts's own at 068eca16 and 62ed60dd. The pages,
+  the docs pages and the character's chunk by `bun bench/gates/bytes.ts` at c1d3f712.
+- Shares: `.` 116,746 at 068eca16; rewrite's side +0 (116,746 at eaa52ad3: its package changes are gitgraph's and
+  treemap's, which `.` does not hold); this lane's side +5,141 (121,887 at 0df65908, the bytes entry above); merged,
+  121,887. Rewrite's side moved only `./types/gitgraph` (+89, draw +107, mermaid +228) and `./types/treemap` (+142,
+  +132, +136), which this lane's side leaves alone, each in its row. The home page `/` holds both sides' examples:
+  173,205 of 174,900. The character's chunk: 123,482 of 135,900, as first measured.
+- Cause: none from the merge; `.` rises by this lane's share alone (the bytes entry above, 122,000 at c1d3f712).
+- Smaller changes tried: none.
+- Win it back: none planned.

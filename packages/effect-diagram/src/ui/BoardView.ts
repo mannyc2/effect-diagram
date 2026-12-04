@@ -29,6 +29,7 @@ import type * as Board from "../Board.ts"
 import * as Diagram from "../Diagram.ts"
 import { pressedAt, viewOf } from "../internal/board.ts"
 import type { Viewed } from "../internal/board.ts"
+import { hash } from "../internal/hash.ts"
 import { pathData, safeHref } from "../internal/scene.ts"
 import type * as Look from "../Look.ts"
 import * as Motion from "../Motion.ts"
@@ -308,7 +309,9 @@ const forms = <Msg>(
   o: Options
 ) => {
   const sorted = [...drawings].sort((a, b) => a.from - b.from)
-  const name = (i: number) => `ed-r${i}-${num(sorted[i]?.from ?? 0)}`
+  // Named for the drawing's breakpoints: a drawing beside it on the page with others takes none of its rules.
+  const scope = hash(sorted.map((d) => d.from).join())
+  const name = (i: number) => `ed-r${i}-${scope}`
   const rules = sorted.map((d, i) => {
     const next = sorted[i + 1]
     const q = [i === 0 ? "" : `(min-width:${num(d.from)}px)`, next ? `(max-width:${num(next.from - 0.02)}px)` : ""]

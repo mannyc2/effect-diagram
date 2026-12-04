@@ -201,4 +201,19 @@ describe("Flowchart", () => {
     ]])
     expect(said.find((p) => p.code === "unmet")?.fix).toEqual([{ op: "remove", path: "/layout/rules/2" }])
   })
+
+  it.effect("holds layoutHonest on a pin against the flow, which the drawing says at the rule's pointer", () =>
+    Effect.gen(function*() {
+      // a and c pinned to one line across a chain that runs a, b, c down: the ranks keep c two below a, and say so.
+      // (layoutHonest measures pins against each other, so one pin alone is always met.)
+      const model = read("flowchart TB\n  a --> b --> c")
+      const rules: ReadonlyArray<Layout.Rule> = [{ _tag: "Pin", part: "a", y: 0 }, { _tag: "Pin", part: "c", y: 0 }]
+      const ruled: Model = { ...model, layout: { ...model.layout, rules } }
+      const { problems } = draw(ruled)
+      expect(problems.filter((p) => p.at.startsWith("/layout/rules")).map((p) => [p.code, p.at])).toEqual([
+        ["pin-against-flow", "/layout/rules/1"]
+      ])
+      const result = yield* Testing.layoutHonest(Flowchart, { models: [ruled] })
+      expect([result.ok, result.message]).toEqual([true, undefined])
+    }).pipe(Effect.provide(Testing.fixedText())))
 })

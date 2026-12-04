@@ -64,7 +64,7 @@ export default Example.make({
   id: "perf-drag-step",
   title: "Drag start and step times",
   types: ["xychart"],
-  features: ["perf", "drag"],
+  features: ["perf"],
   level: 2,
   source: {
     from: "own",

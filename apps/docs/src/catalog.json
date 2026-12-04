@@ -2270,7 +2270,8 @@
    "cite": "data of gantt-rust-release-train"
   },
   "story": "A rule selects parts by data; the rest fade.",
-  "group": "Looks and themes"
+  "group": "Looks and themes",
+  "needs": "look rules in Gantt's drawing (it draws none of them)"
  },
  {
   "id": "look-contrast-report",
@@ -2288,7 +2289,8 @@
    "cite": "data of c4-kubernetes; WCAG 2.2"
   },
   "story": "What the contrast check measures, mark by mark.",
-  "group": "Looks and themes"
+  "group": "Looks and themes",
+  "needs": "a contrast figure for every mark (Scene.lint reports only the marks that fail)"
  },
  {
   "id": "look-paints",
@@ -2304,7 +2306,8 @@
    "cite": "data of block-css-box-model"
   },
   "story": "Paints beyond fill and stroke, in SVG and on a board alike.",
-  "group": "Looks and themes"
+  "group": "Looks and themes",
+  "needs": "gradient, mask, blur, glow and grain paints in a look"
  },
  {
   "id": "look-forced-colors",
@@ -2324,7 +2327,7 @@
   },
   "story": "The picture under `forced-colors: active`.",
   "group": "Looks and themes",
-  "needs": "if unsupported"
+  "needs": "a look for forced-colors: active (system colours in the SVG)"
  },
  {
   "id": "look-one-theme-all-types",
@@ -3118,7 +3121,8 @@
    "cite": "REPO test/corpus"
   },
   "story": "`effect-diagram sheet`.",
-  "group": "CLI"
+  "group": "CLI",
+  "needs": "a command that draws many diagrams on one sheet (draw --widths draws one at up to six widths)"
  },
  {
   "id": "cli-describe",
@@ -3748,7 +3752,8 @@
    "cite": "data of pie-src-by-area"
   },
   "story": "Board.elements written as lines: a presenter with no framework.",
-  "group": "Accessibility"
+  "group": "Accessibility",
+  "needs": "a board's elements as data (Board.elements)"
  },
  {
   "id": "effect-board-component",

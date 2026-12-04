@@ -160,6 +160,13 @@ const planned = (r: Row): Entry => {
   }
 }
 
+/** The most of a text a card's head shows: its first six lines, cut to this many characters when they run longer. */
+const headChars = 300
+const headOf = (text: string): string => {
+  const six = text.split("\n").slice(0, 6).join("\n")
+  return six.length <= headChars ? six : `${six.slice(0, headChars - 1).trimEnd()}…`
+}
+
 const drawnEntry = (b: Built): Entry => {
   const e = b.example
   const scene = b.at[0]!.drawn.scene
@@ -174,7 +181,7 @@ const drawnEntry = (b: Built): Entry => {
     ...(e.source.url === undefined ? {} : { url: e.source.url }),
     story: e.story,
     drawn: true,
-    head: e.text.split("\n").slice(0, 6).join("\n"),
+    head: headOf(e.text),
     size: [Math.round(scene.width), Math.round(scene.height)],
     alt: altOf(b.prepared)
   }

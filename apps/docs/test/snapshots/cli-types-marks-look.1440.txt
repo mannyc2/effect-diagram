@@ -1,0 +1,14 @@
+block 197x348
+border #808790 #6e757e
+canvas #ffffff #111418
+blocks/margin Rect 16 16 165 316 r12 fill=orange stroke=orange strokeWidth=1
+blocks/border Rect 30 94 137 224 r12 fill=gold stroke=gold strokeWidth=1
+blocks/padding Rect 44 172 109 132 r12 fill=yellowgreen stroke=yellowgreen strokeWidth=1
+blocks/marginName Rect 30 30 137 40 r3 fill=orange stroke=orange strokeWidth=1
+blocks/borderName Rect 44 108 109 40 r3 fill=gold stroke=gold strokeWidth=1
+blocks/paddingName Rect 58 186 81 40 r3 fill=yellowgreen stroke=yellowgreen strokeWidth=1
+blocks/content Rect 58 250 81 40 r3 fill=steelblue stroke=border strokeWidth=1
+blocks/marginName#label Text 98.5 55 middle "margin" widths=45.2 font=14/400 "Geist ED" fill=#1a2028
+blocks/borderName#label Text 98.5 133 middle "border" widths=43.1 font=14/400 "Geist ED" fill=#1a2028
+blocks/paddingName#label Text 98.5 211 middle "padding" widths=52.6 font=14/400 "Geist ED" fill=#1a2028
+blocks/content#label Text 98.5 275 middle "content" widths=50.8 font=14/400 "Geist ED" fill=#000000

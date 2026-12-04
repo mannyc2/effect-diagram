@@ -15,9 +15,11 @@ import * as keyboardBoard from "../examples/code/a11y-keyboard-board.ts"
 import * as contrastDark from "../examples/code/check-contrast-dark.ts"
 import * as ganttCheck from "../examples/code/check-gantt-missing-dependency.ts"
 import * as ci from "../examples/code/cli-check-in-ci.ts"
+import * as cliDescribe from "../examples/code/cli-describe.ts"
 import * as review from "../examples/code/cli-diff-review.ts"
 import * as cliFix from "../examples/code/cli-fix-yaml.ts"
 import * as schemaFor from "../examples/code/cli-schema-for-agents.ts"
+import * as cliTypes from "../examples/code/cli-types-marks-look.ts"
 import { Grid } from "../examples/code/custom-grid.ts"
 import { RouteNetwork } from "../examples/code/custom-route-strip.ts"
 import * as dragChoices from "../examples/code/drag-choices-sheet.ts"
@@ -35,6 +37,7 @@ import * as cards from "../examples/code/layout-page-cards.ts"
 import * as zoomLarge from "../examples/code/layout-zoom-large.ts"
 import * as govuk from "../examples/code/look-govuk-colours.ts"
 import * as lightDark from "../examples/code/look-light-dark-system.ts"
+import * as oneLook from "../examples/code/look-one-theme-all-types.ts"
 import * as uswds from "../examples/code/look-uswds-tokens.ts"
 import * as agentFix from "../examples/code/mcp-agent-fix.ts"
 import * as mcpConfig from "../examples/code/mcp-client-config.ts"
@@ -290,6 +293,32 @@ const checks: Readonly<Record<string, () => void | Promise<void>>> = {
       expect(run.answer.words).toContain("tests")
       expect(run.png).toBe(true)
     }),
+  "cli-describe": () =>
+    inFolder((dir) => {
+      // The bin's words are the description the sheet's SVG carries, and name every participant.
+      const run = cliDescribe.describe(dir)
+      expect(run.status).toBe(0)
+      expect(run.answer.words).toBe(at(prepareExample(byId("cli-describe")), 390).scene.description)
+      for (const name of ["Client", "Authorization endpoint", "Token endpoint"]) {
+        expect(run.answer.words).toContain(name)
+      }
+    }),
+  "cli-types-marks-look": () =>
+    inFolder((dir) => {
+      // 33 types listed; each area's box inside the one around it; a PNG no wider than the room at two pixels a px.
+      const run = cliTypes.run(dir)
+      expect(run.status).toEqual([0, 0, 0])
+      expect(run.types).toHaveLength(33)
+      expect(run.types).toEqual(expect.arrayContaining([expect.stringMatching(/^block: /)]))
+      type Box = readonly [number, number, number, number]
+      const boxOf = (id: string): Box => run.parts.find((p) => p.at === `/blocks/${id}`)?.box ?? [0, 0, 0, 0]
+      const inside = ([x, y, w, h]: Box, [X, Y, W, H]: Box) => x >= X && y >= Y && x + w <= X + W && y + h <= Y + H
+      expect(inside(boxOf("content"), boxOf("padding"))).toBe(true)
+      expect(inside(boxOf("padding"), boxOf("border"))).toBe(true)
+      expect(inside(boxOf("border"), boxOf("margin"))).toBe(true)
+      expect([...run.png.subarray(0, 8)]).toEqual([137, 80, 78, 71, 13, 10, 26, 10])
+      expect(pngCli.sizeOf(run.png)[0] / 2).toBeLessThanOrEqual(390)
+    }),
   "cli-schema-for-agents": () => {
     // The bin's answer: a draft 2020-12 Schema, the codes, and the example this page draws.
     const answer = schemaFor.guide("gantt")
@@ -350,6 +379,17 @@ const checks: Readonly<Record<string, () => void | Promise<void>>> = {
     // The same program under two Layers: Geist's tables and the test font measure the same label apart.
     expect(layers.widthOf(layers.drawn.geist.scene, "Mermaid text")).toBeCloseTo(87.7, 1)
     expect(layers.widthOf(layers.drawn.testFont.scene, "Mermaid text")).toBe(84)
+  },
+  "look-one-theme-all-types": () => {
+    // All 33 drawn in the look at both widths, each painting its text with USWDS's tokens, nothing above a note.
+    expect(new Set(oneLook.drawn.map((d) => d.key)).size).toBe(33)
+    for (const d of oneLook.drawn) {
+      expect(d.text, `${d.key} ${d.width}`).toEqual({ light: "#1b1b1b", dark: "#f0f0f0" })
+      expect(d.problems, `${d.key} ${d.width}`).toEqual([])
+    }
+    // The sheet holds the other 32 under the first; the story's count of types a rule leaves alone is measured.
+    expect(byId("look-one-theme-all-types").also).toHaveLength(32)
+    expect(byId("look-one-theme-all-types").story).toContain(`nothing in ${oneLook.ignoringRules.length} types`)
   },
   "look-light-dark-system": () => {
     // One scene written three ways: the same marks in the same places, only the colours differ.

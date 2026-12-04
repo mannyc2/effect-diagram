@@ -24,11 +24,11 @@ const describe = (model: Flowchart): string => {
   return `${head} of ${counts}${first === "" ? "" : `, starting: ${first}`}.`
 }
 
-/** The drawing under a type's name: flowchart's, and swimlane's, whose model is a flowchart's. */
-export const drawingOf = (type: string): Diagram.Drawing<Flowchart> => (model, context) => {
+/** The drawing under a type's name. `measured`: what the attempt's `needs` measured, when it did (flowchart's). */
+export const drawingOf = (type: string, measured?: typeof known): Diagram.Drawing<Flowchart> => (model, context) => {
   const { spec, problems } = specOf(type, model)
   return Run.map(
-    Kit.draw(spec, context, undefined, model),
+    Kit.draw(spec, context, undefined, measured?.(spec, context)),
     (scene) =>
       problems.length === 0
         ? scene
@@ -36,9 +36,27 @@ export const drawingOf = (type: string): Diagram.Drawing<Flowchart> => (model, c
   )
 }
 
-/** What a form needs, from the layout before painting (`Kit.needs`), which the attempt's draw then takes. */
-export const needsOf = (type: string) => (model: Flowchart, context: Diagram.Context): Fit.Need =>
-  Kit.needs(specOf(type, model).spec, context, model)
+/**
+ * What a form's `needs` measured, by the attempt's settings: Fit hands an attempt's needs and its draw the same model
+ * and the same settings object, and the pipeline the same members around them.
+ */
+const measures = /*#__PURE__*/ new WeakMap<object, { spec: Kit.Spec; context: Diagram.Context; p: Kit.Prepared }>()
+
+/** What a form needs, from the measured parts before layout (`Kit.needs`), which the attempt's draw then takes. */
+export const needsOf = (type: string) => (model: Flowchart, context: Diagram.Context): Fit.Need => {
+  const { spec } = specOf(type, model)
+  const p = Kit.prepare(spec, context)
+  measures.set(context.settings, { spec, context, p })
+  return Kit.needs(p)
+}
+
+/** What the attempt's `needs` measured, when it measured this spec in a context of the same members. */
+export const known = (spec: Kit.Spec, context: Diagram.Context): Kit.Prepared | undefined => {
+  const m = measures.get(context.settings)
+  return m?.spec === spec && Object.entries(context).every(([k, v]) => Reflect.get(m.context, k) === v)
+    ? m.p
+    : undefined
+}
 
 /**
  * The kit's spec of a model and the problems found building it. The last is kept: a draw's forms, their needs and

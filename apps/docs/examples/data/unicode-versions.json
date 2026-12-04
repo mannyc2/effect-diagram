@@ -1,0 +1,163 @@
+{
+  "source": "https://www.unicode.org/versions/enumeratedversions.html",
+  "fetched": "2026-12-04",
+  "note": "The table's Release and Year columns (the year of record); 2.1.0 has no components and no year.",
+  "versions": [
+    {
+      "version": "18.0.0",
+      "year": 2026
+    },
+    {
+      "version": "17.0.0",
+      "year": 2025
+    },
+    {
+      "version": "16.0.0",
+      "year": 2024
+    },
+    {
+      "version": "15.1.0",
+      "year": 2023
+    },
+    {
+      "version": "15.0.0",
+      "year": 2022
+    },
+    {
+      "version": "14.0.0",
+      "year": 2021
+    },
+    {
+      "version": "13.0.0",
+      "year": 2020
+    },
+    {
+      "version": "12.1.0",
+      "year": 2019
+    },
+    {
+      "version": "12.0.0",
+      "year": 2019
+    },
+    {
+      "version": "11.0.0",
+      "year": 2018
+    },
+    {
+      "version": "10.0.0",
+      "year": 2017
+    },
+    {
+      "version": "9.0.0",
+      "year": 2016
+    },
+    {
+      "version": "8.0.0",
+      "year": 2015
+    },
+    {
+      "version": "7.0.0",
+      "year": 2014
+    },
+    {
+      "version": "6.3.0",
+      "year": 2013
+    },
+    {
+      "version": "6.2.0",
+      "year": 2012
+    },
+    {
+      "version": "6.1.0",
+      "year": 2012
+    },
+    {
+      "version": "6.0.0",
+      "year": 2010
+    },
+    {
+      "version": "5.2.0",
+      "year": 2009
+    },
+    {
+      "version": "5.1.0",
+      "year": 2008
+    },
+    {
+      "version": "5.0.0",
+      "year": 2006
+    },
+    {
+      "version": "4.1.0",
+      "year": 2005
+    },
+    {
+      "version": "4.0.1",
+      "year": 2004
+    },
+    {
+      "version": "4.0.0",
+      "year": 2003
+    },
+    {
+      "version": "3.2.0",
+      "year": 2002
+    },
+    {
+      "version": "3.1.1",
+      "year": 2001
+    },
+    {
+      "version": "3.1.0",
+      "year": 2001
+    },
+    {
+      "version": "3.0.1",
+      "year": 2000
+    },
+    {
+      "version": "3.0.0",
+      "year": 1999
+    },
+    {
+      "version": "2.1.9",
+      "year": 1999
+    },
+    {
+      "version": "2.1.8",
+      "year": 1998
+    },
+    {
+      "version": "2.1.5",
+      "year": 1998
+    },
+    {
+      "version": "2.1.2",
+      "year": 1998
+    },
+    {
+      "version": "2.1.0",
+      "year": null
+    },
+    {
+      "version": "2.0.0",
+      "year": 1996
+    },
+    {
+      "version": "1.1.5",
+      "year": 1995
+    },
+    {
+      "version": "1.1.0",
+      "year": 1993
+    },
+    {
+      "version": "1.0.1",
+      "year": 1992
+    },
+    {
+      "version": "1.0.0",
+      "year": 1991
+    }
+  ]
+}

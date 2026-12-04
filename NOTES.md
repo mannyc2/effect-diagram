@@ -2706,3 +2706,95 @@ and perf-drag-step (needs drag times recorded from bench/drag.ts; not built). Th
 this lane's turns, and whether each needs something not built was not checked.
 
 No issue for an upstream project came up.
+
+## Step 13: examples (ex-order-trees)
+
+The 28 catalog §A rows of gantt, gitGraph, timeline, journey, eventmodeling, kanban, mindmap, treeView, ishikawa and
+treemap that the docs lane left: 22 drawn, 6 planned. Where the guide and the catalog are silent:
+
+- **Effect 4.2.0, not 4.1.7.** The inventory rows (mindmap-effect-areas, treemap-effect-exports,
+  treeview-effect-package) read the effect the repository installs, as the docs lane's effect-modules.json does:
+  research/tools/inventory.ts (TypeScript 5.9's checker), run from a scratch copy over node_modules/effect, wrote
+  examples/data/effect-inventory.json: 552 modules (internal/ and the 31 index barrels left out, since a barrel's
+  exports are its modules'), 10,415 exports, each module's `@stability` read from its first doc comment (Effect.ts and
+  ManagedRuntime.ts start with a `/// <reference>` line before it).
+- **Facets are filters, so a facet stays only where the page shows it.** Gantt and ishikawa ignore look rules (see the
+  findings), so `look` left gantt-node-releases, gantt-python-versions, gantt-rust-release-train and
+  ishikawa-crowdstrike-2024; the gantts show phases by status flags (done before 4 December 2026, active that day)
+  instead. `drag` left gantt-rust-release-train (Gantt has no moves; drag-gantt-reschedule is the row for that),
+  `steps` left git-linux-cycle and `zoom` left the treemaps and mindmap-effect-areas: the docs app plays no steps
+  and zooms nothing. A format facet (`mermaid`, `yaml`, `json`) joins each.
+- **Sources replaced.** treeview-fhs: refspecs.linuxfoundation.org answers automated reads with an Anubis bot check,
+  so the tables come from FHS 3.0 as FreeDesktop republished it in 2025 (specifications.freedesktop.org/fhs), the
+  standard's maintained home, said in the file. treemap-types-bundle: the rewrite has no ./types entry (each type is
+  its own), so it weighs the root entry: apps/docs/scripts/inside.ts builds `.` as bench/lib/bytes.ts does and takes
+  each module's bytes from Bun's metafile; its gzipped whole, 116,694 B, is the bytes gate's `.` row. journey-ci-run:
+  the rewrite has no CI runs, so it draws the 0.1.0-beta.0 release's run (main at 9fed63dc), with the score rule in
+  the file (5 under 5 s, 4 under 30 s, 3 under a minute, 2 under three, else 1); the cited command drops the
+  repository's owner.
+- **Kept to fit 390 (each a finding below).** git-gitflow labels commits with the post's hashes, not its messages;
+  treeview-fhs draws no notes; eventmodeling-github-pr puts every command in one namespace (PullRequest) so the
+  narrow form has five lanes, not eight. mindmap-effect-areas counts modules per area and stability (552 module
+  leaves would run some 14,000 px down a phone). timeline-unicode-versions makes a decade a period, so its four
+  periods run across at 1440. The treemaps declare `overflow`: a cell too small for its name cuts it short at
+  either width.
+- **Structure from the source.** git-trunk-based follows trunkbaseddevelopment.com's first "Branch for release"
+  figure (1.0.x's end, 1.1.x, 1.2.x's start, five releases, two cherry-picks) with `mainBranchName: trunk`;
+  git-linux-cycle the kernel doc's 5.4 table; ishikawa-gitlab-2017 the postmortem's two problems and its five whys;
+  ishikawa-crowdstrike-2024 the RCA's six findings; treemap-federal-agencies opens the six largest agencies into their
+  three largest sub-components and the rest (USAspending, fiscal year 2026, quarter 4); kanban-effect-issues puts
+  the 24 newest open issues in the column of their triage label.
+- **Planned, no file:** git-history-replay (stable incremental git layout, catalog §E), kanban-wip-limits (a column
+  limit the Kanban model checks; `needs` added), eventmodeling-page-edit (step 14's page edit flow; `needs` added),
+  journey-agent-session (no recorded agent session in the repository; recording one is a live model run, the user's
+  call), kanban-repo-issues (the repository has no GitHub issues), timeline-mermaid-types (needs each type's first
+  Mermaid release: Mermaid's changelog starts at v10 and its release notes don't name every type's first version, so
+  a placement would be a guess).
+- **Shared tests.** examples.test.ts "the set" takes the lead's exact lines; after rewrite b4f79e19 was merged in,
+  both shared tests are rewrite's (its search test counts the entries a facet picks, so kanban-effect-issues needs
+  no line of its own). The merge redrew ex-features' perf-bytes-per-import with item 6's treemap fix: "Drag" whole
+  at 12 px where it broke as "Dra-g" at 14, and two values drawn where they were dropped.
+- **Upstream issues:** none.
+- **r11's render audit**, over the 22 examples as the docs app draws them: `bun --conditions=@effect-diagram/source
+  bench/audit/audit.ts --out <dir> --inputs <dir> --probe <probe.ts>`, each input an example's id and the probe
+  reading it with draw.ts's `prepare`, drawing it with `Diagram.draw` and the bundled metrics, and writing it with
+  `Svg.write` in the scheme asked (Chrome, at 9c4558e0, load 10.3 to 10.6). 22 drawings, 0 errors, 242 page runs.
+  Clean at 390 px 18 of 22, at 768 19, at 1440 17; none wider than its room, no text under 12 px at any width. Words
+  lost against the plain drawing, 150 at 390, 50 at 768 and 62 at 1440: the treemaps' names cut short or broken
+  (148 at 390; they declare `overflow`), kanban-effect-issues' issue titles broken inside a long identifier
+  (`SqlClient.withTransaction`, `DateTime.zoneFromString`: 2 at 390, 5 at 1440), mindmap-wcag22's hyphenated
+  words broken at the hyphen at 1440 (6). Text under 4.5:1: 0 of 1,226 in light, on a dark OS and on a light page
+  on a dark OS; 1 in each explicit-dark run (ishikawa-crowdstrike-2024's effect, 1.06:1, below). Lines under 3:1,
+  33 of 542, all the gantts' grid lines. With Verdana, Arial, system-ui and Times forced, and with Geist: no label
+  overflows, overlaps or is clipped. The first run, before treemap-federal-agencies named its text colour, found
+  its six remainder labels at 1.02:1 in the dark scheme.
+
+Findings in the types, each kept in its example (or in a draft of it) and reported:
+
+- Ink on a palette token's fill, in the dark scheme: the graph kit (internal/graph.ts, a node's ink) and treemap
+  (draw.ts, a cell's) hand the fill to `inkOn`, which reads only a hex colour; given a token (`accentTint`, `muted`)
+  it returns #1a2028 in both schemes, so in the dark scheme the text sits on the token's dark value at 1.02 to
+  1.06:1. Ishikawa's list form (its narrow form, at 390) fills the effect with `accentTint` by its own rule, so the
+  effect's label is unreadable in the dark scheme in ishikawa-crowdstrike-2024, ishikawa-gitlab-2017 and the docs
+  lane's ishikawa-problem-codes; treemap-federal-agencies' remainder cells (`fill: "muted"`) were, until its look
+  rule named `color: "text"` as well.
+
+- Look rules: of this lane's ten types only mindmap, treeView and treemap honour them. Gantt, gitGraph, timeline,
+  journey, eventmodeling and kanban read only the look's metrics (the order kit, internal/order.ts, takes author
+  colours as tints and never reads `look.rules`; sequence shares it, not probed), and ishikawa hands the rules to
+  Kit.draw yet no cause's mark changes. A rule setting fill, colour and stroke to `danger` on each type's items
+  (tasks, commits, periods, tasks, frames, cards, causes) changes no mark at 1440 and raises no problem, where a
+  layout rule a type cannot honour is said `unhonored`.
+- mindmap's two-sided form (1440): a line into a branch on the `before` side above or below its root ends at the
+  branch's bottom or top centre and runs behind its siblings (mindmap-owasp-top10's lines to A06 and A07 cross A07's
+  and A08's labels; also mindmap-wcag22, mindmap-effect-areas, and the docs lane's mindmap-library-entrypoints).
+- gitGraph's narrow form doesn't wrap a commit's label: git-gitflow with the post's messages scrolled 58 px at 390.
+- treeView writes notes on one line after the widest name: treeview-fhs with the standard's descriptions scrolled
+  172 px at 390.
+- eventmodeling's narrow form indents a frame per lane and never narrows it: eight lanes scrolled 12 px at 390.
+- Gantt `displayMode: compact` overlaps neighbouring bars' labels (reported `overlap`) at 390 and 1440 (a draft of
+  gantt-rust-release-train).
+- Treemap cells cut names short (`overflow`) and drop them (`omitted`) at both widths with 40 to 60 cells; text's
+  hyphen breaks fall at odd places in narrow cells ("networ-k.ts", "geist.-ts", "Homelan-d").
+- gitGraph: a checkout of `mainBranchName`'s own name with no commit after it is said `refused` (the reader meets the
+  front matter only after the lines).

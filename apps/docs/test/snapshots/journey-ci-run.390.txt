@@ -1,0 +1,75 @@
+journey 371x1008
+accentLine #587dce #5b7ec8
+canvas #ffffff #111418
+categorical.0 #e69f00 #e69f00
+categorical.1 #56b4e9 #56b4e9
+categorical.2 #009e73 #2bb98f
+danger #c92f33 #f2716a
+edge #565e69 #989fa8
+subtle #f5f7f9 #161a1f
+surface #ffffff #191d23
+text #1a2028 #eceff2
+text2 #535c66 #b5bbc2
+line Path 343.5 140 343.5 164 343.5 188 343.5 212 343.5 236 343.5 260 343.5 284 343.5 308 343.5 332 343.5 356 343.5 380 343.5 404 343.5 428 316.8 469.3 290.1 510.7 263.5 552 283.5 576 303.5 600 323.5 624 330.1 665.3 336.8 706.7 343.5 748 343.5 772 343.5 796 343.5 820 343.5 844 343.5 868 343.5 892 343.5 916 343.5 940 343.5 964 fill=none stroke=edge strokeWidth=1.5
+title Text 16 37.1 start "The ready job, timed" widths=196.2 font=20/600 "Geist ED" fill=text
+sections/setup/box Rect 16 60 338.5 36 r8 fill=subtle stroke=categorical.0 strokeWidth=2
+sections/setup Text 185.2 83 middle "Set up" widths=44 font=14/600 "Geist ED" fill=text
+sections/check/box Rect 16 472 338.5 36 r8 fill=subtle stroke=categorical.1 strokeWidth=2
+sections/check Text 185.2 495 middle "Check" widths=43.7 font=14/600 "Geist ED" fill=text
+sections/clean/box Rect 16 668 338.5 36 r8 fill=subtle stroke=categorical.2 strokeWidth=2
+sections/clean Text 185.2 691 middle "Clean up" widths=59.5 font=14/600 "Geist ED" fill=text
+tasks/#0/box Rect 16 112 212.5 56 r8 fill=surface stroke=categorical.0 strokeWidth=2
+tasks/#0 Text 122.2 135 middle "Set up job" widths=68.7 font=14/600 "Geist ED" fill=text
+tasks/#0/actors Text 122.2 156.3 middle "GitHub Actions" widths=86 font=12/500 "Geist ED" fill=text2
+tasks/#0/score/box Rect 332.5 130 22 20 r10 fill=surface stroke=accentLine strokeWidth=2
+tasks/#0/score Text 343.5 144.3 middle "5" widths=7.7 font=12/500 "Geist ED" fill=text
+tasks/#1/box Rect 16 184 212.5 56 r8 fill=surface stroke=categorical.0 strokeWidth=2
+tasks/#1 Text 122.2 207 middle "actions/checkout" widths=122.2 font=14/600 "Geist ED" fill=text
+tasks/#1/actors Text 122.2 228.3 middle "GitHub Actions" widths=86 font=12/500 "Geist ED" fill=text2
+tasks/#1/score/box Rect 332.5 202 22 20 r10 fill=surface stroke=accentLine strokeWidth=2
+tasks/#1/score Text 343.5 216.3 middle "5" widths=7.7 font=12/500 "Geist ED" fill=text
+tasks/#2/box Rect 16 256 212.5 56 r8 fill=surface stroke=categorical.0 strokeWidth=2
+tasks/#2 Text 122.2 279 middle "actions/setup-node" widths=136.4 font=14/600 "Geist ED" fill=text
+tasks/#2/actors Text 122.2 300.3 middle "GitHub Actions" widths=86 font=12/500 "Geist ED" fill=text2
+tasks/#2/score/box Rect 332.5 274 22 20 r10 fill=surface stroke=accentLine strokeWidth=2
+tasks/#2/score Text 343.5 288.3 middle "5" widths=7.7 font=12/500 "Geist ED" fill=text
+tasks/#3/box Rect 16 328 212.5 56 r8 fill=surface stroke=categorical.0 strokeWidth=2
+tasks/#3 Text 122.2 351 middle "oven-sh/setup-bun" widths=132.8 font=14/600 "Geist ED" fill=text
+tasks/#3/actors Text 122.2 372.3 middle "GitHub Actions" widths=86 font=12/500 "Geist ED" fill=text2
+tasks/#3/score/box Rect 332.5 346 22 20 r10 fill=surface stroke=accentLine strokeWidth=2
+tasks/#3/score Text 343.5 360.3 middle "5" widths=7.7 font=12/500 "Geist ED" fill=text
+tasks/#4/box Rect 16 400 212.5 56 r8 fill=surface stroke=categorical.0 strokeWidth=2
+tasks/#4 Text 122.2 423 middle "bun install --frozen-lockfile" widths=188.5 font=14/600 "Geist ED" fill=text
+tasks/#4/actors Text 122.2 444.3 middle "bun" widths=21.4 font=12/500 "Geist ED" fill=text2
+tasks/#4/score/box Rect 332.5 418 22 20 r10 fill=surface stroke=accentLine strokeWidth=2
+tasks/#4/score Text 343.5 432.3 middle "5" widths=7.7 font=12/500 "Geist ED" fill=text
+tasks/#5/box Rect 16 524 212.5 56 r8 fill=surface stroke=categorical.1 strokeWidth=2
+tasks/#5 Text 122.2 547 middle "bun run ready" widths=93.4 font=14/600 "Geist ED" fill=text
+tasks/#5/actors Text 122.2 568.3 middle "bun" widths=21.4 font=12/500 "Geist ED" fill=text2
+tasks/#5/score/box Rect 252.5 542 22 20 r10 fill=surface stroke=danger strokeWidth=2
+tasks/#5/score Text 263.5 556.3 middle "1" widths=4.9 font=12/500 "Geist ED" fill=text
+tasks/#6/box Rect 16 596 212.5 56 r8 fill=surface stroke=categorical.1 strokeWidth=2
+tasks/#6 Text 122.2 619 middle "bun run check-packed" widths=152.8 font=14/600 "Geist ED" fill=text
+tasks/#6/actors Text 122.2 640.3 middle "bun" widths=21.4 font=12/500 "Geist ED" fill=text2
+tasks/#6/score/box Rect 312.5 614 22 20 r10 fill=surface stroke=accentLine strokeWidth=2
+tasks/#6/score Text 323.5 628.3 middle "4" widths=7.5 font=12/500 "Geist ED" fill=text
+tasks/#7/box Rect 16 720 212.5 56 r8 fill=surface stroke=categorical.2 strokeWidth=2
+tasks/#7 Text 122.2 743 middle "Post oven-sh/setup-bun" widths=167.6 font=14/600 "Geist ED" fill=text
+tasks/#7/actors Text 122.2 764.3 middle "GitHub Actions" widths=86 font=12/500 "Geist ED" fill=text2
+tasks/#7/score/box Rect 332.5 738 22 20 r10 fill=surface stroke=accentLine strokeWidth=2
+tasks/#7/score Text 343.5 752.3 middle "5" widths=7.7 font=12/500 "Geist ED" fill=text
+tasks/#8/box Rect 16 792 212.5 56 r8 fill=surface stroke=categorical.2 strokeWidth=2
+tasks/#8 Text 122.2 815 middle "Post actions/setup-node" widths=171.2 font=14/600 "Geist ED" fill=text
+tasks/#8/actors Text 122.2 836.3 middle "GitHub Actions" widths=86 font=12/500 "Geist ED" fill=text2
+tasks/#8/score/box Rect 332.5 810 22 20 r10 fill=surface stroke=accentLine strokeWidth=2
+tasks/#8/score Text 343.5 824.3 middle "5" widths=7.7 font=12/500 "Geist ED" fill=text
+tasks/#9/box Rect 16 864 212.5 56 r8 fill=surface stroke=categorical.2 strokeWidth=2
+tasks/#9 Text 122.2 887 middle "Post actions/checkout" widths=157 font=14/600 "Geist ED" fill=text
+tasks/#9/actors Text 122.2 908.3 middle "GitHub Actions" widths=86 font=12/500 "Geist ED" fill=text2
+tasks/#9/score/box Rect 332.5 882 22 20 r10 fill=surface stroke=accentLine strokeWidth=2
+tasks/#9/score Text 343.5 896.3 middle "5" widths=7.7 font=12/500 "Geist ED" fill=text
+tasks/#10/box Rect 16 936 212.5 56 r8 fill=surface stroke=categorical.2 strokeWidth=2
+tasks/#10 Text 122.2 959 middle "Complete job" widths=91.2 font=14/600 "Geist ED" fill=text
+tasks/#10/actors Text 122.2 980.3 middle "GitHub Actions" widths=86 font=12/500 "Geist ED" fill=text2
+tasks/#10/score/box Rect 332.5 954 22 20 r10 fill=surface stroke=accentLine strokeWidth=2
+tasks/#10/score Text 343.5 968.3 middle "5" widths=7.7 font=12/500 "Geist ED" fill=text

@@ -1,0 +1,44 @@
+ishikawa 261x678
+accentLine #587dce #5b7ec8
+accentTint #eff4fd #1a2438
+canvas #ffffff #111418
+edge #565e69 #989fa8
+text #1a2028 #eceff2
+lines/f1 Path 26 60 26 60 26 61 26 61 26 61 26 83 26 83 26 85.3 28.8 88 31 88 32.7 88 34.3 88 36 88 fill=none stroke=edge strokeWidth=1.5
+lines/f2 Path 26 60 26 60 26 61 26 61 26 61 26 200 26 200 26 202.3 28.8 205 31 205 32.7 205 34.3 205 36 205 fill=none stroke=edge strokeWidth=1.5
+lines/f3 Path 26 60 26 60 26 61 26 61 26 61 26 297 26 297 26 299.3 28.8 302 31 302 32.7 302 34.3 302 36 302 fill=none stroke=edge strokeWidth=1.5
+lines/f4 Path 26 60 26 60 26 61 26 61 26 61 26 394 26 394 26 396.3 28.8 399 31 399 32.7 399 34.3 399 36 399 fill=none stroke=edge strokeWidth=1.5
+lines/f5 Path 26 60 26 60 26 61 26 61 26 61 26 491 26 491 26 493.3 28.8 496 31 496 32.7 496 34.3 496 36 496 fill=none stroke=edge strokeWidth=1.5
+lines/f6 Path 26 60 26 60 26 61 26 61 26 61 26 588 26 588 26 590.3 28.8 593 31 593 32.7 593 34.3 593 36 593 fill=none stroke=edge strokeWidth=1.5
+lines/c1 Path 46 110 46 110 46 111 46 111 46 111 46 140 46 140 46 142.3 48.8 145 51 145 52.7 145 54.3 145 56 145 fill=none stroke=edge strokeWidth=1.5
+lines/c2 Path 46 227 46 227 46 228 46 228 46 228 46 247 46 247 46 249.3 48.8 252 51 252 52.7 252 54.3 252 56 252 fill=none stroke=edge strokeWidth=1.5
+lines/c3 Path 46 324 46 324 46 325 46 325 46 325 46 344 46 344 46 346.3 48.8 349 51 349 52.7 349 54.3 349 56 349 fill=none stroke=edge strokeWidth=1.5
+lines/c4 Path 46 421 46 421 46 422 46 422 46 422 46 441 46 441 46 443.3 48.8 446 51 446 52.7 446 54.3 446 56 446 fill=none stroke=edge strokeWidth=1.5
+lines/c5 Path 46 518 46 518 46 519 46 519 46 519 46 538 46 538 46 540.3 48.8 543 51 543 52.7 543 54.3 543 56 543 fill=none stroke=edge strokeWidth=1.5
+lines/c6 Path 46 615 46 615 46 616 46 616 46 616 46 635 46 635 46 637.3 48.8 640 51 640 52.7 640 54.3 640 56 640 fill=none stroke=edge strokeWidth=1.5
+effect Rect 16 16 166 44 r22 fill=accentTint stroke=accentLine strokeWidth=1
+causes/f1 Rect 36 66 185 44 fill=canvas
+causes/c1 Rect 56 113 157 64 fill=canvas
+causes/f2 Rect 36 183 157 44 fill=canvas
+causes/c2 Rect 56 230 179 44 fill=canvas
+causes/f3 Rect 36 280 159 44 fill=canvas
+causes/c3 Rect 56 327 171 44 fill=canvas
+causes/f4 Rect 36 377 153 44 fill=canvas
+causes/c4 Rect 56 424 189 44 fill=canvas
+causes/f5 Rect 36 474 185 44 fill=canvas
+causes/c5 Rect 56 521 188 44 fill=canvas
+causes/f6 Rect 36 571 182 44 fill=canvas
+causes/c6 Rect 56 618 151 44 fill=canvas
+effect#label Text 99 33 middle "Windows hosts\ncrash, 19 July 2024" widths=104.3 131.5 font=14/600 leading=20 "Geist ED" fill=#1a2028
+causes/f1#label Text 128.5 83 middle "1. Field count not\nvalidated at compile time" widths=114.5 172.4 font=14/600 leading=20 "Geist ED" fill=text
+causes/c1#label Text 134.5 130 middle "The sensor supplied\n20 inputs; the\ndefinition expected 21" widths=129.9 91.3 144.3 font=14/400 leading=20 "Geist ED" fill=text
+causes/f2#label Text 114.5 200 middle "2. No runtime bounds\ncheck on the inputs" widths=144.3 134.1 font=14/600 leading=20 "Geist ED" fill=text
+causes/c2#label Text 145.5 247 middle "A non-wildcard 21st\ncriterion read past the 20" widths=129.3 166 font=14/400 leading=20 "Geist ED" fill=text
+causes/f3#label Text 115.5 297 middle "3. Tests covered too\nfew matching criteria" widths=138.5 146.1 font=14/600 leading=20 "Geist ED" fill=text
+causes/c3#label Text 141.5 344 middle "All 12 test cases had a\nwildcard in the 21st field" widths=144.1 158.6 font=14/400 leading=20 "Geist ED" fill=text
+causes/f4#label Text 112.5 394 middle "4. A logic error in the\nContent Validator" widths=140.5 121.9 font=14/600 leading=20 "Geist ED" fill=text
+causes/c4#label Text 150.5 441 middle "It assessed the new\ninstances against 21 inputs" widths=129.6 176.2 font=14/400 leading=20 "Geist ED" fill=text
+causes/f5#label Text 128.5 491 middle "5. Instances not tested in\nthe Content Interpreter" widths=172.4 160 font=14/600 leading=20 "Geist ED" fill=text
+causes/c5#label Text 150 538 middle "The stress-tested instance\nnever showed the crash" widths=175 155.8 font=14/400 leading=20 "Geist ED" fill=text
+causes/f6#label Text 127 588 middle "6. No staged deployment\nof Template Instances" widths=169.5 152.1 font=14/600 leading=20 "Geist ED" fill=text
+causes/c6#label Text 131.5 635 middle "Each instance should\nroll out in stages" widths=138.2 108.3 font=14/400 leading=20 "Geist ED" fill=text

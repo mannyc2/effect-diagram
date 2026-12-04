@@ -1,0 +1,380 @@
+{
+  "source": "gh issue list -R Effect-TS/effect --state open --limit 60 --json number,title,labels,createdAt",
+  "fetched": "2026-12-04",
+  "issues": [
+    {
+      "number": 11500,
+      "title": "`effect/ui/kit` Select: when a scroll arrow appears before the `list`, the list element is rebuilt and focus drops to `body`",
+      "opened": "2026-12-04",
+      "labels": []
+    },
+    {
+      "number": 11489,
+      "title": "SchemaAST: allow annotating a live AST node directly",
+      "opened": "2026-12-03",
+      "labels": []
+    },
+    {
+      "number": 11488,
+      "title": "SchemaAST: expose annotation layers on a live AST node",
+      "opened": "2026-12-03",
+      "labels": []
+    },
+    {
+      "number": 11484,
+      "title": "`effect/ui`: a modal `Dialog` that first renders open inside `Component.lazy` leaves the page inert, the dialog included",
+      "opened": "2026-12-03",
+      "labels": []
+    },
+    {
+      "number": 11481,
+      "title": "RpcSerialization.jsonRpc: an option to put only spec JSON-RPC 2.0 on the wire, for peers that aren't Effect",
+      "opened": "2026-12-03",
+      "labels": []
+    },
+    {
+      "number": 11480,
+      "title": "RpcSerialization.jsonRpc: a defect is encoded with `id: -32603`, the error code, instead of the request id or `null`",
+      "opened": "2026-12-03",
+      "labels": []
+    },
+    {
+      "number": 11477,
+      "title": "`SqlClient.withTransaction`: `BEGIN`, `COMMIT` and `ROLLBACK` run outside `restore`, so neither interruption nor `Effect.timeout` reaches them",
+      "opened": "2026-12-03",
+      "labels": []
+    },
+    {
+      "number": 11475,
+      "title": "cluster, persistence: EntityReaper and SQL PersistedQueue refreshLocks wake on every period while idle",
+      "opened": "2026-12-03",
+      "labels": []
+    },
+    {
+      "number": 11474,
+      "title": "`effect/ui` kit: ArrowRight doesn't move focus into a submenu opened by hover",
+      "opened": "2026-12-03",
+      "labels": []
+    },
+    {
+      "number": 11472,
+      "title": "platform-cloudflare: a non-persisted entity stream waits forever for an acknowledgement from a caller that is gone",
+      "opened": "2026-12-03",
+      "labels": [
+        "bug"
+      ]
+    },
+    {
+      "number": 11471,
+      "title": "platform-cloudflare: WebSocket support for entity Durable Objects",
+      "opened": "2026-12-03",
+      "labels": [
+        "enhancement"
+      ]
+    },
+    {
+      "number": 11469,
+      "title": "DateTime.zoneFromString accepts out-of-range and unanchored UTC offsets (+25:00, +05:60, +foo+03:00)",
+      "opened": "2026-12-03",
+      "labels": []
+    },
+    {
+      "number": 11466,
+      "title": "The ability to reject when 'excess properties' are present in an input object is only present while decoding an input using a schema not while defining the schema",
+      "opened": "2026-12-03",
+      "labels": [
+        "enhancement"
+      ]
+    },
+    {
+      "number": 11465,
+      "title": "effect/ui/kit Collapsible: a close snaps its height when fiber work is queued on the HtmlScheduler",
+      "opened": "2026-12-03",
+      "labels": []
+    },
+    {
+      "number": 11464,
+      "title": "`effect/ui`: add a controlled Vercel UI SDK example",
+      "opened": "2026-12-03",
+      "labels": []
+    },
+    {
+      "number": 11460,
+      "title": "McpTest.callTool dies with SchemaError when a tool pauses for input on MCP 2026-07-28",
+      "opened": "2026-12-03",
+      "labels": []
+    },
+    {
+      "number": 11459,
+      "title": "effect/ui Markdown: HTML comments render as text, and headings get no ids for `#anchor` links",
+      "opened": "2026-12-03",
+      "labels": []
+    },
+    {
+      "number": 11458,
+      "title": "effect/ui Markdown: frontmatter rejects lists and comments, and a lenient parse then drops every field",
+      "opened": "2026-12-03",
+      "labels": []
+    },
+    {
+      "number": 11457,
+      "title": "effect/ui Markdown: frontmatter returns the raw strings instead of the schema's decoded value",
+      "opened": "2026-12-03",
+      "labels": []
+    },
+    {
+      "number": 11456,
+      "title": "effect/ui Markdown: source positions on parsed blocks, and a hook for each top-level block in `view`",
+      "opened": "2026-12-03",
+      "labels": []
+    },
+    {
+      "number": 11455,
+      "title": "effect/ui Markdown: `viewBlocks` drops an island it cannot render, so its nodes no longer line up with `document.blocks`",
+      "opened": "2026-12-03",
+      "labels": []
+    },
+    {
+      "number": 11447,
+      "title": "effect/cli: generated shell completions omit built-in global flags",
+      "opened": "2026-12-03",
+      "labels": []
+    },
+    {
+      "number": 11442,
+      "title": "effect/ui Route: one malformed percent-escape in any search pair, even an undeclared key, makes the whole URL a 404",
+      "opened": "2026-12-03",
+      "labels": []
+    },
+    {
+      "number": 11441,
+      "title": "effect/ui Ssr: `ssr` succeeds when the root crashes in the server render, or when an instance's Model can't be shipped",
+      "opened": "2026-12-03",
+      "labels": []
+    },
+    {
+      "number": 11440,
+      "title": "effect/ui HtmlHydrate: a controlled `<textarea>` is blank after hydration while the Model keeps its value",
+      "opened": "2026-12-03",
+      "labels": []
+    },
+    {
+      "number": 11439,
+      "title": "effect/ui HtmlHydrate: text typed into a controlled field of an instance waiting for its Layer is reset to the server value",
+      "opened": "2026-12-03",
+      "labels": []
+    },
+    {
+      "number": 11438,
+      "title": "effect/ui HtmlPlay: opening a modal dialog clears focus instead of moving it into the dialog, and closing it does not return focus",
+      "opened": "2026-12-03",
+      "labels": []
+    },
+    {
+      "number": 11437,
+      "title": "effect/ui HtmlHydrate: an uncontrolled field edited before hydration isn't reported to its handlers when the instance adopts at once",
+      "opened": "2026-12-03",
+      "labels": []
+    },
+    {
+      "number": 11436,
+      "title": "effect/ui HtmlLocator: role queries match content inside a closed `<details>`, so `toBeAbsent()` fails and `click` reaches a control the user can't see",
+      "opened": "2026-12-03",
+      "labels": []
+    },
+    {
+      "number": 11435,
+      "title": "effect/ui RouterStack: `props` and `follow` assume the Router's index is 0 at mount, so after a reload mid-history Back keeps the popped screen",
+      "opened": "2026-12-03",
+      "labels": []
+    },
+    {
+      "number": 11434,
+      "title": "effect/ui Router: a history entry the Router did not write is taken as index 0, which breaks Back restore and the entry index",
+      "opened": "2026-12-03",
+      "labels": []
+    },
+    {
+      "number": 11429,
+      "title": "MCP elicitation: enum options drop every key but const and title (description, x-openai-thumbnail)",
+      "opened": "2026-12-03",
+      "labels": []
+    },
+    {
+      "number": 11399,
+      "title": "effect/ui routing: paths starting with // survive parse and print, so layerHttp's canonical redirect becomes an open redirect",
+      "opened": "2026-12-03",
+      "labels": []
+    },
+    {
+      "number": 11398,
+      "title": "effect/ui Router: Load, navigate and Retry pass javascript: URLs to location.assign",
+      "opened": "2026-12-03",
+      "labels": []
+    },
+    {
+      "number": 11351,
+      "title": "Schema: `fromFormData` with `toCodecStringTree` writes a `Schema.File` field as text entries and cannot decode a file part",
+      "opened": "2026-12-02",
+      "labels": []
+    },
+    {
+      "number": 11349,
+      "title": "Schema: `fromFormData` and `fromURLSearchParams` encoding dies with RangeError on a cyclic value",
+      "opened": "2026-12-02",
+      "labels": []
+    },
+    {
+      "number": 11348,
+      "title": "Schema.Class: strict encoding refuses an instance with a field initializer that strict decoding built",
+      "opened": "2026-12-02",
+      "labels": []
+    },
+    {
+      "number": 11346,
+      "title": "Schema.StructWithRest accepts one property declared as both 1 and \"1\"",
+      "opened": "2026-12-02",
+      "labels": []
+    },
+    {
+      "number": 11343,
+      "title": "Schema: under encodeKeys, a field's decoding failure is reported at the decoded key",
+      "opened": "2026-12-02",
+      "labels": []
+    },
+    {
+      "number": 11342,
+      "title": "Schema: makeEffect on Schema.Option does not construct a class or fill constructor defaults in the payload",
+      "opened": "2026-12-02",
+      "labels": []
+    },
+    {
+      "number": 11341,
+      "title": "Schema: decoding and encoding a recursive struct with encodeKeys takes time quadratic in its depth",
+      "opened": "2026-12-02",
+      "labels": []
+    },
+    {
+      "number": 11338,
+      "title": "Schema.toCodecJson(Schema.Number): a numeric string's error omits the number alternative",
+      "opened": "2026-12-02",
+      "labels": [
+        "Needs Proposal"
+      ]
+    },
+    {
+      "number": 11271,
+      "title": "Arbitrary.schema: call-site, per-path override hook preserving schema identity and validation",
+      "opened": "2026-12-01",
+      "labels": []
+    },
+    {
+      "number": 11270,
+      "title": "Arbitrary.array: add uniqueBy option with uniqueness-preserving shrinking",
+      "opened": "2026-12-01",
+      "labels": []
+    },
+    {
+      "number": 11269,
+      "title": "Arbitrary.oneOf: uniform choice over composed Arbitrary branches respecting minCost budget",
+      "opened": "2026-12-01",
+      "labels": []
+    },
+    {
+      "number": 11240,
+      "title": "SchemaBinary rejects a valid union member when two structs share a tag",
+      "opened": "2026-12-01",
+      "labels": []
+    },
+    {
+      "number": 11173,
+      "title": "`@effect/ui` (Effect-TS/ui): streaming server rendering: send slow queries in the same response instead of dropping them at the budget",
+      "opened": "2026-11-30",
+      "labels": []
+    },
+    {
+      "number": 11167,
+      "title": "Support union field mapping and scoped checks for additive schema changes",
+      "opened": "2026-11-30",
+      "labels": []
+    },
+    {
+      "number": 11050,
+      "title": "SemVer: consider splitting SemVer into Release | Prerelease while unstable",
+      "opened": "2026-11-29",
+      "labels": []
+    },
+    {
+      "number": 11048,
+      "title": "SemVer: narrow isPrerelease to SemVer.Prerelease and reject sparse identifier arrays",
+      "opened": "2026-11-29",
+      "labels": []
+    },
+    {
+      "number": 11039,
+      "title": "Support ChatGPT plan usage in @effect/ai-openai",
+      "opened": "2026-11-28",
+      "labels": []
+    },
+    {
+      "number": 10992,
+      "title": "EventLog: expose sync status per remote (connected, retrying, last error, pending uploads)",
+      "opened": "2026-11-27",
+      "labels": []
+    },
+    {
+      "number": 10979,
+      "title": "testing: a breadth-first model checker for a pure step function, returning the shortest path to a broken invariant",
+      "opened": "2026-11-27",
+      "labels": []
+    },
+    {
+      "number": 10978,
+      "title": "Schema: list every value of a finite schema (literals, tagged unions, bounded integers, structs), for exhaustive tests",
+      "opened": "2026-11-27",
+      "labels": []
+    },
+    {
+      "number": 10971,
+      "title": "`examples` for property tests",
+      "opened": "2026-11-26",
+      "labels": [
+        "enhancement"
+      ]
+    },
+    {
+      "number": 10970,
+      "title": "Filtered strings stall at size 0",
+      "opened": "2026-11-26",
+      "labels": [
+        "bug"
+      ]
+    },
+    {
+      "number": 10965,
+      "title": "Sharding.pollStorage: a bounded, awaitable form for runners hosted in a time-limited invocation",
+      "opened": "2026-11-26",
+      "labels": []
+    },
+    {
+      "number": 10946,
+      "title": "McpServer: dynamic registration per request (tools known only when a request arrives, and different for each caller)",
+      "opened": "2026-11-26",
+      "labels": []
+    },
+    {
+      "number": 10853,
+      "title": "Schema: accept a Standard Schema (Zod, Valibot, ArkType) as an Effect schema",
+      "opened": "2026-11-22",
+      "labels": []
+    },
+    {
+      "number": 10826,
+      "title": "Separate McpServer definition from implementation",
+      "opened": "2026-11-21",
+      "labels": [
+        "enhancement"
+      ]
+    }
+  ]
+}

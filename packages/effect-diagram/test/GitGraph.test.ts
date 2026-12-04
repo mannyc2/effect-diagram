@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
+import * as Agent from "effect-diagram/Agent"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Mermaid from "effect-diagram/Mermaid"
 import * as Scene from "effect-diagram/Scene"
@@ -8,6 +9,7 @@ import type { Model_ as Model } from "effect-diagram/types/gitgraph"
 import { drawable } from "effect-diagram/types/gitgraph/draw"
 import { mermaid } from "effect-diagram/types/gitgraph/mermaid"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import docs from "./corpus/git-docs.json" with { type: "json" }
@@ -33,6 +35,7 @@ const box = (scene: Scene.Scene, id: string) => {
 }
 const codes = (problems: ReadonlyArray<{ readonly code: string }>) => problems.map((p) => p.code)
 const corpus: ReadonlyArray<string> = docs
+const served = Layer.merge(Agent.refs(), Diagram.types([mermaid]))
 const lines = (text: string) => text.split("\n").map((l) => l.trim()).filter((l) => l !== "" && l !== "---")
 
 describe("GitGraph", () => {
@@ -178,6 +181,24 @@ describe("GitGraph", () => {
       ["gitGraph/refused", "/commits/#4/parent"]
     ])
   })
+
+  it.effect("says a checkout of a branch never made and a commit id used twice, in check and in problems", () =>
+    Effect.gen(function*() {
+      const unmade = "gitGraph\n  commit\n  checkout zz\n  checkout main\n  commit"
+      const said = readAll(unmade).problems
+      expect(said.map((p) => [p.code, p.severity, p.span?.line])).toEqual([["gitGraph/refused", "warning", 3]])
+      const twice = "gitGraph\n  commit id: \"a\"\n  branch b\n  commit id: \"a\""
+      expect(Diagram.problems(GitGraph)(read(twice)).map((p) => [p.code, p.severity, p.at, p.fix])).toEqual([
+        ["duplicate-id", "warning", "/commits/a-2", [{ op: "remove", path: "/commits/a-2/label" }]]
+      ])
+      for (const [text, code] of [[unmade, "gitGraph/refused"], [twice, "duplicate-id"]] as const) {
+        const checked = yield* Agent.check({ diagram: text }).pipe(Effect.provide(served))
+        expect([checked.ok, codes(checked.problems)]).toEqual([true, [code]])
+      }
+      // A checkout of the main branch's own name, and a name a commit is then made on, say nothing more.
+      expect(readAll(corpus[14] ?? "").problems.filter((p) => p.severity !== "info")).toEqual([])
+      expect(codes(readAll("gitGraph\n  commit\n  checkout zz\n  commit").problems)).toEqual(["dangling-ref"])
+    }))
 
   const inputs = corpus.map(read)
 

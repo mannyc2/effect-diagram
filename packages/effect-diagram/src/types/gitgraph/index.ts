@@ -23,7 +23,7 @@ export const GitGraph = /*#__PURE__*/ (() =>
     describe,
     // dprint-ignore: a table, one row per code
     codes: [
-      { code: "gitGraph/refused", severity: "warning", summary: "A branch start, merge, cherry-pick or parent the history does not allow.", fix: "removes it" }
+      { code: "gitGraph/refused", severity: "warning", summary: "A branch start, merge, cherry-pick, parent or checkout the history does not allow.", fix: "removes it" }
     ],
     guide: {
       use: "How work branched and merged: commits on branches in order, merges, cherry-picks, tags.",

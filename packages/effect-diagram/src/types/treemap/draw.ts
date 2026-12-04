@@ -15,6 +15,7 @@
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import * as Color from "../../internal/color.ts"
+import * as Compose from "../../internal/compose.ts"
 import { hash } from "../../internal/hash.ts"
 import * as Looks from "../../internal/look.ts"
 import * as Run from "../../internal/run.ts"
@@ -274,6 +275,7 @@ export const drawing: Diagram.Drawing<Treemap> = (model, context) => {
     marks,
     palette,
     points,
+    layout: Compose.honorsNone("treemap", context.settings.rules),
     fit: { ...base.fit, problems }
   })
 }

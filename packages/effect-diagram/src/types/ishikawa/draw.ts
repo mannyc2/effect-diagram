@@ -194,7 +194,8 @@ const fish = (model: Ishikawa, context: Diagram.Context, kids: Kids): Scene.Scen
     type: "ishikawa",
     title: model.title ?? "",
     description: model.description ?? describe(model),
-    marks
+    marks,
+    layout: Compose.honorsNone("ishikawa", context.settings.rules)
   }
 }
 

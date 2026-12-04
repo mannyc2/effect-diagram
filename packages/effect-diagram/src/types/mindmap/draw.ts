@@ -134,13 +134,13 @@ const kit = (model: Mindmap, context: Diagram.Context) => {
       message: `the icon ${n.icon} on ${n.id} is not drawn`
     }]
   )
-  const ruled = { ...context, look, settings: { ...settings, rules: [...rules, ...(settings.rules ?? [])] } }
-  return { spec, context: ruled, icons, kids, roots, before }
+  return { spec, context: { ...context, look }, rules, icons, kids, roots, before }
 }
 
 export const drawing: Diagram.Drawing<Mindmap> = (model, context) => {
-  const { spec, context: ruled, icons } = kit(model, context)
-  return Run.map(Kit.draw(spec, ruled), (scene) => ({
+  // The type's ports go ahead of the author's rules, which win, and whose problems keep their pointers.
+  const { spec, context: ruled, rules, icons } = kit(model, context)
+  return Run.map(Kit.draw(spec, ruled, () => ({ rules })), (scene) => ({
     ...scene,
     marks: scene.marks.map((mark) =>
       mark.part?.startsWith("lines/") === true ? { ...mark, part: `nodes/${mark.part.slice(6)}` } : mark

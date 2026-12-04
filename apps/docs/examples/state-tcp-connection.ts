@@ -1,14 +1,15 @@
 import * as Example from "../src/Example.ts"
 
-// RFC 9293's Figure 5, a transition per arrow: the event over the line, then the action under it ("x" is none).
+// RFC 9293's Figure 5, a transition per arrow: the event over the line, then the action under it ("x" is none). The
+// states are named as §3.3.2 lists them; the figure shortens three to fit its boxes (SYN-RCVD, ESTAB, FINWAIT-2).
 const states = [
   ["CLOSED", "CLOSED"],
   ["LISTEN", "LISTEN"],
   ["SYN_SENT", "SYN-SENT"],
-  ["SYN_RCVD", "SYN-RCVD"],
-  ["ESTAB", "ESTAB"],
+  ["SYN_RCVD", "SYN-RECEIVED"],
+  ["ESTAB", "ESTABLISHED"],
   ["FIN_WAIT_1", "FIN-WAIT-1"],
-  ["FIN_WAIT_2", "FINWAIT-2"],
+  ["FIN_WAIT_2", "FIN-WAIT-2"],
   ["CLOSE_WAIT", "CLOSE-WAIT"],
   ["CLOSING", "CLOSING"],
   ["LAST_ACK", "LAST-ACK"],
@@ -56,7 +57,8 @@ export default Example.make({
   format: "mermaid",
   text: [
     "stateDiagram-v2",
-    ...states.filter(([id, name]) => id !== name).map(([id, name]) => `  state "${name}" as ${id}`),
+    // Every state in the figure's order, CLOSED first, so the drawing starts where a connection does.
+    ...states.map(([id, name]) => (id === name ? `  ${id}` : `  state "${name}" as ${id}`)),
     ...arrows.map(([from, to, event, action]) =>
       `  ${from} --> ${to} : ${action === "x" ? event : `${event} / ${action}`}`
     )

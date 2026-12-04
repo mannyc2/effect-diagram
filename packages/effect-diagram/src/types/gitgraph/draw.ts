@@ -68,6 +68,8 @@ export const drawing: Diagram.Drawing<GitGraph> = (model, context) => {
   if (dir === "BT") times.reverse()
   const on = (l: string, t: string) => (stacked ? { x: { on: l }, y: { on: t } } : { x: { on: t }, y: { on: l } })
   const items: Array<Track.Item> = []
+  // The rail wraps a label to what the room leaves right of the lanes (each a dot and a gap) and of its chips.
+  const left = room === undefined || !stacked ? undefined : room - 2 * margin - p.lanes.length * (2 * R + grid)
   const rows: Array<{ readonly key: string; readonly lab?: K.Measured; readonly chips: ReadonlyArray<Chip> }> = []
   for (let i = 0; i < Math.max(1, n); i++) {
     const [c, t, key] = [model.commits[i], `t${time[i] ?? 0}`, `commits/${p.keys[i]}`]
@@ -76,13 +78,14 @@ export const drawing: Diagram.Drawing<GitGraph> = (model, context) => {
       ...heads.map((id) => ({ m: measure(nameOf(id), fonts.label), part: lane(id), name: true })),
       ...(c === undefined ? [] : tagsOf(c)).map((s) => ({ m: measure(s, fonts.label), part: key, name: false }))
     ]
-    const text = c === undefined || !show.labels ? "" : textOf(c)
-    const lab = text === "" ? undefined : measure(text, fonts.label)
+    const [cw, ch] = [chips.map((k) => k.m.box.width + 2 * pad), chips.map((k) => k.m.box.height + pad)]
+    const [text, before] = [c === undefined || !show.labels ? "" : textOf(c), cw.reduce((a, w) => a + w + grid, 0)]
+    const wrap = left === undefined ? undefined : Math.max(6 * fonts.label.size, left - before)
+    const lab = text === "" ? undefined : measure(text, fonts.label, wrap)
     rows.push(lab === undefined ? { key, chips } : { key, lab, chips })
     if (c !== undefined) items.push({ id: key, ...on(lane(c.branch), t), width: 2 * R, height: 2 * R })
-    const [cw, ch] = [chips.map((k) => k.m.box.width + 2 * pad), chips.map((k) => k.m.box.height + pad)]
     if (stacked && (cw.length > 0 || lab !== undefined)) {
-      const width = cw.reduce((a, w) => a + w + grid, 0) + (lab?.box.width ?? 0)
+      const width = before + (lab?.box.width ?? 0)
       const height = Math.max(lab?.box.height ?? 0, ...ch)
       items.push({ id: `text/${i}`, x: { on: "text", side: "after", gap: 0 }, y: { on: t }, width, height })
     }

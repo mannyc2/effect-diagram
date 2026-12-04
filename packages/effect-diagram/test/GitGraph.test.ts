@@ -244,6 +244,44 @@ describe("GitGraph", () => {
     expect(box(bt, "commits/ZERO/dot").y).toBeGreaterThan(box(bt, "commits/C/dot").y)
   })
 
+  it("wraps a label on the rail to the room its lanes and chips leave: git-gitflow with the post's messages fits", () => {
+    const [release, hotfix] = ["release-1.2", "hotfix-1.2.1"]
+    const flow: Model = {
+      branches: [
+        { id: "master", order: 0 },
+        { id: hotfix, from: "master", order: 1 },
+        {
+          id: release,
+          from: "develop",
+          order: 2
+        },
+        { id: "develop", from: "master", order: 3 },
+        { id: "myfeature", from: "develop", order: 4 }
+      ],
+      commits: [
+        { branch: "master", tags: ["1.1.5"] },
+        { id: "ea1b82a", branch: "develop" },
+        { id: "05e9557", branch: "myfeature" },
+        { branch: "develop", merge: "myfeature" },
+        { id: "74d9424", branch: release, message: "Bumped version number to 1.2" },
+        { branch: "master", merge: release, tags: ["1.2"] },
+        { branch: "develop", merge: release },
+        { id: "41e61bb", branch: hotfix, message: "Bumped version number to 1.2.1" },
+        { id: "abbe5d6", branch: hotfix, message: "Fixed severe production problem" },
+        { branch: "master", merge: hotfix, tags: ["1.2.1"] },
+        { branch: "develop", merge: hotfix }
+      ]
+    }
+    for (const width of [320, 390]) {
+      const { scene, problems } = draw(flow, width)
+      expect([scene.fit.form, problems.filter((p) => p.code === "scrolls")]).toEqual(["narrow", []])
+      expect(scene.width).toBeLessThanOrEqual(width)
+      const label = mark(scene, "commits/abbe5d6/label")
+      const lines = label?._tag === "Text" ? label.lines : []
+      expect([lines.length > 1, lines.join(" ")]).toEqual([true, "abbe5d6 Fixed severe production problem"])
+    }
+  })
+
   it("shares columns for parallelCommits in the wide form only, and hides names and labels when told", () => {
     const m = inputs[13] ?? { branches: [], commits: [] }
     const x = (s: Scene.Scene, i: number) => box(s, `commits/${plan(m).keys[i]}/dot`).x

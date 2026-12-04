@@ -1,0 +1,107 @@
+kanban 468x1900
+border #808790 #6e757e
+canvas #ffffff #111418
+subtle #f5f7f9 #161a1f
+surface #ffffff #191d23
+text #1a2028 #eceff2
+text2 #535c66 #b5bbc2
+columns/open/lane Rect 28 28 200 1836 r12 fill=subtle
+columns/merged/lane Rect 232 28 200 1836 r12 fill=subtle
+columns/open Text 44 55 start "In a lane" widths=56.2 font=14/600 "Geist ED" fill=text
+cards/lane_14_character/box Rect 32 76 192 56 r3 fill=surface stroke=border strokeWidth=1
+cards/lane_14_character Text 44 99 start "14-character" widths=82.7 font=14/400 "Geist ED" fill=text
+cards/lane_14_character/meta Text 44 120.3 start "b5f64f10" widths=52.6 font=12/500 "Geist ED" fill=text2
+cards/lane_ex_features/box Rect 32 140 192 56 r3 fill=surface stroke=border strokeWidth=1
+cards/lane_ex_features Text 44 163 start "ex-features" widths=77 font=14/400 "Geist ED" fill=text
+cards/lane_ex_features/meta Text 44 184.3 start "a6be9505" widths=59 font=12/500 "Geist ED" fill=text2
+cards/lane_ex_graphs_grid/box Rect 32 204 192 56 r3 fill=surface stroke=border strokeWidth=1
+cards/lane_ex_graphs_grid Text 44 227 start "ex-graphs-grid" widths=98.2 font=14/400 "Geist ED" fill=text
+cards/lane_ex_graphs_grid/meta Text 44 248.3 start "af0aec80" widths=55.8 font=12/500 "Geist ED" fill=text2
+cards/lane_speed_3/box Rect 32 268 192 56 r3 fill=surface stroke=border strokeWidth=1
+cards/lane_speed_3 Text 44 291 start "speed-3" widths=54.1 font=14/400 "Geist ED" fill=text
+cards/lane_speed_3/meta Text 44 312.3 start "acb1b7ae" widths=53.1 font=12/500 "Geist ED" fill=text2
+columns/merged Text 248 55 start "Merged into rewrite" widths=135 font=14/600 "Geist ED" fill=text
+cards/lane_1_ground/box Rect 236 76 192 56 r3 fill=surface stroke=border strokeWidth=1
+cards/lane_1_ground Text 248 99 start "1-ground" widths=57.4 font=14/400 "Geist ED" fill=text
+cards/lane_1_ground/meta Text 248 120.3 start "09c38027" widths=59.1 font=12/500 "Geist ED" fill=text2
+cards/lane_2_model/box Rect 236 140 192 56 r3 fill=surface stroke=border strokeWidth=1
+cards/lane_2_model Text 248 163 start "2-model" widths=54.8 font=14/400 "Geist ED" fill=text
+cards/lane_2_model/meta Text 248 184.3 start "b616d1ca" widths=52.4 font=12/500 "Geist ED" fill=text2
+cards/lane_3_paint/box Rect 236 204 192 56 r3 fill=surface stroke=border strokeWidth=1
+cards/lane_3_paint Text 248 227 start "3-paint" widths=47.5 font=14/400 "Geist ED" fill=text
+cards/lane_3_paint/meta Text 248 248.3 start "25e7fd39" widths=55.6 font=12/500 "Geist ED" fill=text2
+cards/lane_4_layout/box Rect 236 268 192 56 r3 fill=surface stroke=border strokeWidth=1
+cards/lane_4_layout Text 248 291 start "4-layout" widths=55 font=14/400 "Geist ED" fill=text
+cards/lane_4_layout/meta Text 248 312.3 start "26907d63" widths=58.6 font=12/500 "Geist ED" fill=text2
+cards/lane_5_effect_only/box Rect 236 332 192 56 r3 fill=surface stroke=border strokeWidth=1
+cards/lane_5_effect_only Text 248 355 start "5-effect-only" widths=87.8 font=14/400 "Geist ED" fill=text
+cards/lane_5_effect_only/meta Text 248 376.3 start "00b21449" widths=58.3 font=12/500 "Geist ED" fill=text2
+cards/lane_5_fit/box Rect 236 396 192 56 r3 fill=surface stroke=border strokeWidth=1
+cards/lane_5_fit Text 248 419 start "5-fit" widths=29.1 font=14/400 "Geist ED" fill=text
+cards/lane_5_fit/meta Text 248 440.3 start "86996fd3" widths=56.3 font=12/500 "Geist ED" fill=text2
+cards/lane_5_text_service/box Rect 236 460 192 56 r3 fill=surface stroke=border strokeWidth=1
+cards/lane_5_text_service Text 248 483 start "5-text-service" widths=94.4 font=14/400 "Geist ED" fill=text
+cards/lane_5_text_service/meta Text 248 504.3 start "27b9162d" widths=55.5 font=12/500 "Geist ED" fill=text2
+cards/lane_6_read/box Rect 236 524 192 56 r3 fill=surface stroke=border strokeWidth=1
+cards/lane_6_read Text 248 547 start "6-read" widths=43.4 font=14/400 "Geist ED" fill=text
+cards/lane_6_read/meta Text 248 568.3 start "8b54dcff" widths=54 font=12/500 "Geist ED" fill=text2
+cards/lane_7_flowchart/box Rect 236 588 192 56 r3 fill=surface stroke=border strokeWidth=1
+cards/lane_7_flowchart Text 248 611 start "7-flowchart" widths=76.2 font=14/400 "Geist ED" fill=text
+cards/lane_7_flowchart/meta Text 248 632.3 start "c8c31774" widths=53.7 font=12/500 "Geist ED" fill=text2
+cards/lane_8a_graphs/box Rect 236 652 192 56 r3 fill=surface stroke=border strokeWidth=1
+cards/lane_8a_graphs Text 248 675 start "8a-graphs" widths=67.1 font=14/400 "Geist ED" fill=text
+cards/lane_8a_graphs/meta Text 248 696.3 start "b717430d" widths=55.3 font=12/500 "Geist ED" fill=text2
+cards/lane_8b_grid/box Rect 236 716 192 56 r3 fill=surface stroke=border strokeWidth=1
+cards/lane_8b_grid Text 248 739 start "8b-grid" widths=48 font=14/400 "Geist ED" fill=text
+cards/lane_8b_grid/meta Text 248 760.3 start "fba70a0e" widths=55.3 font=12/500 "Geist ED" fill=text2
+cards/lane_8c_order/box Rect 236 780 192 56 r3 fill=surface stroke=border strokeWidth=1
+cards/lane_8c_order Text 248 803 start "8c-order" widths=56.8 font=14/400 "Geist ED" fill=text
+cards/lane_8c_order/meta Text 248 824.3 start "c0712dba" widths=55 font=12/500 "Geist ED" fill=text2
+cards/lane_8d_trees/box Rect 236 844 192 56 r3 fill=surface stroke=border strokeWidth=1
+cards/lane_8d_trees Text 248 867 start "8d-trees" widths=56.4 font=14/400 "Geist ED" fill=text
+cards/lane_8d_trees/meta Text 248 888.3 start "6de9ea9e" widths=56.6 font=12/500 "Geist ED" fill=text2
+cards/lane_8e_charts/box Rect 236 908 192 56 r3 fill=surface stroke=border strokeWidth=1
+cards/lane_8e_charts Text 248 931 start "8e-charts" widths=63.7 font=14/400 "Geist ED" fill=text
+cards/lane_8e_charts/meta Text 248 952.3 start "2e08435c" widths=59.5 font=12/500 "Geist ED" fill=text2
+cards/lane_8f_maps/box Rect 236 972 192 56 r3 fill=surface stroke=border strokeWidth=1
+cards/lane_8f_maps Text 248 995 start "8f-maps" widths=55.5 font=14/400 "Geist ED" fill=text
+cards/lane_8f_maps/meta Text 248 1016.3 start "b20ad251" widths=57.2 font=12/500 "Geist ED" fill=text2
+cards/lane_9_motion/box Rect 236 1036 192 56 r3 fill=surface stroke=border strokeWidth=1
+cards/lane_9_motion Text 248 1059 start "9-motion" widths=59.5 font=14/400 "Geist ED" fill=text
+cards/lane_9_motion/meta Text 248 1080.3 start "05bd85df" widths=57.8 font=12/500 "Geist ED" fill=text2
+cards/lane_10_drag_board/box Rect 236 1100 192 56 r3 fill=surface stroke=border strokeWidth=1
+cards/lane_10_drag_board Text 248 1123 start "10-drag-board" widths=93.8 font=14/400 "Geist ED" fill=text
+cards/lane_10_drag_board/meta Text 248 1144.3 start "4d435f23" widths=57.6 font=12/500 "Geist ED" fill=text2
+cards/lane_10a_drag_design/box Rect 236 1164 192 56 r3 fill=surface stroke=border strokeWidth=1
+cards/lane_10a_drag_design Text 248 1187 start "10a-drag-design" widths=107.1 font=14/400 "Geist ED" fill=text
+cards/lane_10a_drag_design/meta Text 248 1208.3 start "9874ba1d" widths=54.9 font=12/500 "Geist ED" fill=text2
+cards/lane_11_png_agent_cli/box Rect 236 1228 192 56 r3 fill=surface stroke=border strokeWidth=1
+cards/lane_11_png_agent_cli Text 248 1251 start "11-png-agent-cli" widths=105.4 font=14/400 "Geist ED" fill=text
+cards/lane_11_png_agent_cli/meta Text 248 1272.3 start "5e705d14" widths=56.5 font=12/500 "Geist ED" fill=text2
+cards/lane_12_ui/box Rect 236 1292 192 56 r3 fill=surface stroke=border strokeWidth=1
+cards/lane_12_ui Text 248 1315 start "12-ui" widths=31.4 font=14/400 "Geist ED" fill=text
+cards/lane_12_ui/meta Text 248 1336.3 start "c963eccb" widths=56.5 font=12/500 "Geist ED" fill=text2
+cards/lane_13_docs/box Rect 236 1356 192 56 r3 fill=surface stroke=border strokeWidth=1
+cards/lane_13_docs Text 248 1379 start "13-docs" widths=51.1 font=14/400 "Geist ED" fill=text
+cards/lane_13_docs/meta Text 248 1400.3 start "58440aa5" widths=59.6 font=12/500 "Geist ED" fill=text2
+cards/lane_core_speed/box Rect 236 1420 192 56 r3 fill=surface stroke=border strokeWidth=1
+cards/lane_core_speed Text 248 1443 start "core-speed" widths=74.3 font=14/400 "Geist ED" fill=text
+cards/lane_core_speed/meta Text 248 1464.3 start "a8ddd568" widths=58.6 font=12/500 "Geist ED" fill=text2
+cards/lane_exports/box Rect 236 1484 192 56 r3 fill=surface stroke=border strokeWidth=1
+cards/lane_exports Text 248 1507 start "exports" widths=50.5 font=14/400 "Geist ED" fill=text
+cards/lane_exports/meta Text 248 1528.3 start "eb46221e" widths=55.9 font=12/500 "Geist ED" fill=text2
+cards/lane_follow_ups/box Rect 236 1548 192 56 r3 fill=surface stroke=border strokeWidth=1
+cards/lane_follow_ups Text 248 1571 start "follow-ups" widths=70 font=14/400 "Geist ED" fill=text
+cards/lane_follow_ups/meta Text 248 1592.3 start "5a35a782" widths=57.9 font=12/500 "Geist ED" fill=text2
+cards/lane_install/box Rect 236 1612 192 56 r3 fill=surface stroke=border strokeWidth=1
+cards/lane_install Text 248 1635 start "install" widths=39.5 font=14/400 "Geist ED" fill=text
+cards/lane_install/meta Text 248 1656.3 start "b17cde06" widths=54.8 font=12/500 "Geist ED" fill=text2
+cards/lane_migrating/box Rect 236 1676 192 56 r3 fill=surface stroke=border strokeWidth=1
+cards/lane_migrating Text 248 1699 start "migrating" widths=62.4 font=14/400 "Geist ED" fill=text
+cards/lane_migrating/meta Text 248 1720.3 start "40efbf5a" widths=54.2 font=12/500 "Geist ED" fill=text2
+cards/lane_speed_2/box Rect 236 1740 192 56 r3 fill=surface stroke=border strokeWidth=1
+cards/lane_speed_2 Text 248 1763 start "speed-2" widths=54.2 font=14/400 "Geist ED" fill=text
+cards/lane_speed_2/meta Text 248 1784.3 start "95edfcab" widths=55 font=12/500 "Geist ED" fill=text2
+cards/lane_test_kits/box Rect 236 1804 192 56 r3 fill=surface stroke=border strokeWidth=1
+cards/lane_test_kits Text 248 1827 start "test-kits" widths=56.4 font=14/400 "Geist ED" fill=text
+cards/lane_test_kits/meta Text 248 1848.3 start "1f9b1cd9" widths=50.6 font=12/500 "Geist ED" fill=text2

@@ -133,11 +133,13 @@
           },
           {
             // The docs build, preview server and scripts are entry points: they read and write files and print.
+            // So is an example's code (examples/code): it runs a bin, a board or an agent's session end to end.
             "include": [
               "**/apps/docs/src/build.ts",
               "**/apps/docs/src/serve.ts",
               "**/apps/docs/src/files.ts",
-              "**/apps/docs/scripts/**/*.ts"
+              "**/apps/docs/scripts/**/*.ts",
+              "**/apps/docs/examples/code/**/*.ts"
             ],
             "options": {
               "diagnosticSeverity": {

@@ -3,8 +3,16 @@
  * code has its check below, and the sheet shows that file whole.
  */
 import * as Diagram from "effect-diagram/Diagram"
+import * as Effect from "effect/Effect"
+import { mkdtempSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import { RouteNetwork } from "../examples/code/custom-route-strip.ts"
+import * as kanbanDrag from "../examples/code/drag-kanban-cards.ts"
+import * as roundtrip from "../examples/code/format-mermaid-roundtrip.ts"
+import * as morph from "../examples/code/morph-bars-pie-donut.ts"
+import * as pngCli from "../examples/code/png-cli-draw.ts"
 import { alsoAs, at, prepareExample } from "../src/draw.ts"
 import type { Example } from "../src/Example.ts"
 import { examples, read } from "../src/files.ts"
@@ -16,7 +24,54 @@ const byId = (id: string): Example => {
   return e
 }
 
+/** Runs `f` in a folder of its own, removed after by the exact path it was made at. */
+const inFolder = <A>(f: (dir: string) => A): A => {
+  const dir = mkdtempSync(join(tmpdir(), "docs-example-"))
+  try {
+    return f(dir)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
 const checks: Readonly<Record<string, () => void | Promise<void>>> = {
+  "morph-bars-pie-donut": () => {
+    // Every bar pairs with its own slice, by the folder they share as their key, and the morph runs between them.
+    for (const pair of morph.pairs(morph.scenes.bars, morph.scenes.pie)) {
+      expect(pair.from, pair.folder).toBeDefined()
+      expect(pair.to, pair.folder).toBe(`slices/${pair.folder}`)
+    }
+    expect(morph.toPie.at(0)).toBe(morph.toPie.from)
+    expect(morph.toPie.at(morph.toPie.duration)).toBe(morph.toPie.to)
+    expect(morph.toDonut.at(morph.toDonut.duration)).toBe(morph.scenes.donut)
+  },
+  "drag-kanban-cards": async () => {
+    // The card goes into Merged, and the page was asked once to keep it.
+    const merged = await Effect.runPromise(kanbanDrag.mergeLane("ex-features"))
+    expect(merged).toEqual({
+      asked: [{ by: "user", patch: [{ op: "replace", path: "/cards/lane_ex_features/column", value: "merged" }] }],
+      column: "merged",
+      version: 1
+    })
+  },
+  "format-mermaid-roundtrip": () => {
+    // Reading and writing back give the text unchanged; the rename changes one line.
+    expect(roundtrip.changed(byId("format-mermaid-roundtrip").text, roundtrip.after)).toEqual([
+      { before: "  FINWAIT_2 : FINWAIT-2", after: "  FINWAIT_2 : FIN-WAIT-2" }
+    ])
+    expect(roundtrip.model.states).toHaveLength(11)
+    expect(roundtrip.model.transitions).toHaveLength(20)
+  },
+  "png-cli-draw": () =>
+    inFolder((dir) => {
+      const run = pngCli.draw(dir, 390)
+      expect(run.status, run.stderr).toBe(0)
+      expect([...run.png.subarray(0, 8)]).toEqual([137, 80, 78, 71, 13, 10, 26, 10])
+      const [width] = pngCli.sizeOf(run.png)
+      // At 390 px of room, the PNG is no wider than the room (at the bin's pixel ratio).
+      expect(width).toBeGreaterThan(0)
+      expect(width / 2).toBeLessThanOrEqual(390)
+    }),
   "custom-route-strip": () => {
     const e = byId("custom-route-strip")
     const p = prepareExample(e)

@@ -1,0 +1,47 @@
+block 1204x416
+border #808790 #6e757e
+canvas #ffffff #111418
+subtle #f5f7f9 #161a1f
+surface #ffffff #191d23
+text #1a2028 #eceff2
+title Text 16 37.1 start "The Internet protocol suite" widths=260 font=20/600 "Geist ED" fill=text
+blocks/application Rect 16 56 1172 68 r12 fill=subtle
+blocks/transport Rect 16 148 1172 68 r12 fill=subtle
+blocks/internet Rect 16 240 1172 68 r12 fill=subtle
+blocks/link Rect 16 332 1172 68 r12 fill=subtle
+blocks/application-layer Rect 30 70 122 40 r20 fill=surface stroke=border strokeWidth=1
+blocks/telnet Rect 176 70 122 40 r3 fill=surface stroke=border strokeWidth=1
+blocks/ftp Rect 322 70 122 40 r3 fill=surface stroke=border strokeWidth=1
+blocks/smtp Rect 468 70 122 40 r3 fill=surface stroke=border strokeWidth=1
+blocks/snmp Rect 614 70 122 40 r3 fill=surface stroke=border strokeWidth=1
+blocks/bootp Rect 760 70 122 40 r3 fill=surface stroke=border strokeWidth=1
+blocks/rarp Rect 906 70 122 40 r3 fill=surface stroke=border strokeWidth=1
+blocks/dns Rect 1052 70 122 40 r3 fill=surface stroke=border strokeWidth=1
+blocks/transport-layer Rect 30 162 365.3 40 r20 fill=surface stroke=border strokeWidth=1
+blocks/tcp Rect 419.3 162 365.3 40 r3 fill=surface stroke=border strokeWidth=1
+blocks/udp Rect 808.7 162 365.3 40 r3 fill=surface stroke=border strokeWidth=1
+blocks/internet-layer Rect 30 254 268 40 r20 fill=surface stroke=border strokeWidth=1
+blocks/ip Rect 322 254 268 40 r3 fill=surface stroke=border strokeWidth=1
+blocks/icmp Rect 614 254 268 40 r3 fill=surface stroke=border strokeWidth=1
+blocks/igmp Rect 906 254 268 40 r3 fill=surface stroke=border strokeWidth=1
+blocks/link-layer Rect 30 346 365.3 40 r20 fill=surface stroke=border strokeWidth=1
+blocks/arp Rect 419.3 346 365.3 40 r3 fill=surface stroke=border strokeWidth=1
+blocks/ethernet-and-ieee-802 Rect 808.7 346 365.3 40 r3 fill=surface stroke=border strokeWidth=1
+blocks/application-layer#label Text 91 95 middle "Application" widths=73.6 font=14/400 "Geist ED" fill=text
+blocks/telnet#label Text 237 95 middle "Telnet" widths=40.8 font=14/400 "Geist ED" fill=text
+blocks/ftp#label Text 383 95 middle "FTP" widths=25.1 font=14/400 "Geist ED" fill=text
+blocks/smtp#label Text 529 95 middle "SMTP" widths=38.1 font=14/400 "Geist ED" fill=text
+blocks/snmp#label Text 675 95 middle "SNMP" widths=40.7 font=14/400 "Geist ED" fill=text
+blocks/bootp#label Text 821 95 middle "BOOTP" widths=47 font=14/400 "Geist ED" fill=text
+blocks/rarp#label Text 967 95 middle "RARP" widths=37.3 font=14/400 "Geist ED" fill=text
+blocks/dns#label Text 1113 95 middle "DNS" widths=29.1 font=14/400 "Geist ED" fill=text
+blocks/transport-layer#label Text 212.7 187 middle "Transport" widths=63.3 font=14/400 "Geist ED" fill=text
+blocks/tcp#label Text 602 187 middle "TCP" widths=26.7 font=14/400 "Geist ED" fill=text
+blocks/udp#label Text 991.3 187 middle "UDP" widths=28.5 font=14/400 "Geist ED" fill=text
+blocks/internet-layer#label Text 164 279 middle "Internet" widths=52 font=14/400 "Geist ED" fill=text
+blocks/ip#label Text 456 279 middle "IP" widths=12.9 font=14/400 "Geist ED" fill=text
+blocks/icmp#label Text 748 279 middle "ICMP" widths=35 font=14/400 "Geist ED" fill=text
+blocks/igmp#label Text 1040 279 middle "IGMP" widths=35 font=14/400 "Geist ED" fill=text
+blocks/link-layer#label Text 212.7 371 middle "Link" widths=27.9 font=14/400 "Geist ED" fill=text
+blocks/arp#label Text 602 371 middle "ARP" widths=27.9 font=14/400 "Geist ED" fill=text
+blocks/ethernet-and-ieee-802#label Text 991.3 371 middle "Ethernet and IEEE 802" widths=146.9 font=14/400 "Geist ED" fill=text

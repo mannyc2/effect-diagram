@@ -1,0 +1,57 @@
+usecase 439x611 scale 0.89
+accentLine #587dce #5b7ec8
+accentTint #eff4fd #1a2438
+border #808790 #6e757e
+canvas #ffffff #111418
+edge #565e69 #989fa8
+subtle #f5f7f9 #161a1f
+surface #ffffff #191d23
+text #1a2028 #eceff2
+text2 #535c66 #b5bbc2
+boundaries/mcp Rect 83 16 340 579 r12 fill=subtle
+relationships/User->consent Path 53 156.2 80.5 156.2 63.8 86.5 91.2 86.5 fill=none stroke=edge strokeWidth=1.5
+relationships/User->consent#head0 Path 89.8 82.9 92.2 84.1 94.6 85.3 97 86.5 94.6 87.7 92.2 88.9 89.8 90.1 89.8 87.7 89.8 85.3 89.8 82.9 z fill=edge
+relationships/Host->consent Path 53 240.2 106.3 240.2 38 86.5 91.2 86.5 fill=none stroke=edge strokeWidth=1.5
+relationships/Host->consent#head0 Path 89.8 82.9 92.2 84.1 94.6 85.3 97 86.5 94.6 87.7 92.2 88.9 89.8 90.1 89.8 87.7 89.8 85.3 89.8 82.9 z fill=edge
+relationships/Host->clients Path 53 240.2 86 240.2 71.7 159.5 104.7 159.5 fill=none stroke=edge strokeWidth=1.5
+relationships/Host->clients#head0 Path 103.3 155.9 105.7 157.1 108.1 158.3 110.5 159.5 108.1 160.7 105.7 161.9 103.3 163.1 103.3 160.7 103.3 158.3 103.3 155.9 z fill=edge
+relationships/Host->sampling Path 53 240.2 77.6 240.2 96.1 232.5 120.7 232.5 fill=none stroke=edge strokeWidth=1.5
+relationships/Host->sampling#head0 Path 119.3 228.9 121.7 230.1 124.1 231.3 126.5 232.5 124.1 233.7 121.7 234.9 119.3 236.1 119.3 233.7 119.3 231.3 119.3 228.9 z fill=edge
+relationships/Client->session Path 57 324.2 74.6 324.2 83.1 305.5 100.7 305.5 fill=none stroke=edge strokeWidth=1.5
+relationships/Client->session#head0 Path 99.3 301.9 101.7 303.1 104.1 304.3 106.5 305.5 104.1 306.7 101.7 307.9 99.3 309.1 99.3 306.7 99.3 304.3 99.3 301.9 z fill=edge
+relationships/Client->negotiate Path 57 324.2 88.1 324.2 96.1 378.5 127.2 378.5 fill=none stroke=edge strokeWidth=1.5
+relationships/Client->negotiate#head0 Path 125.8 374.9 128.2 376.1 130.6 377.3 133 378.5 130.6 379.7 128.2 380.9 125.8 382.1 125.8 379.7 125.8 377.3 125.8 374.9 z fill=edge
+relationships/Server->negotiate Path 59 408.2 85.6 408.2 100.7 378.5 127.2 378.5 fill=none stroke=edge strokeWidth=1.5
+relationships/Server->negotiate#head0 Path 125.8 374.9 128.2 376.1 130.6 377.3 133 378.5 130.6 379.7 128.2 380.9 125.8 382.1 125.8 379.7 125.8 377.3 125.8 374.9 z fill=edge
+relationships/Server->expose Path 59 408.2 94.7 408.2 108 465.5 143.7 465.5 fill=none stroke=edge strokeWidth=1.5
+relationships/Server->expose#head0 Path 142.3 461.9 144.7 463.1 147.1 464.3 149.5 465.5 147.1 466.7 144.7 467.9 142.3 469.1 142.3 466.7 142.3 464.3 142.3 461.9 z fill=edge
+relationships/Server->ask Path 59 408.2 116.1 408.2 88.2 552.5 145.2 552.5 fill=none stroke=edge strokeWidth=1.5
+relationships/Server->ask#head0 Path 143.8 548.9 146.2 550.1 148.6 551.3 151 552.5 148.6 553.7 146.2 554.9 143.8 556.1 143.8 553.7 143.8 551.3 143.8 548.9 z fill=edge
+actors/User Path 37.5 122.2 41.4 122.2 44.5 125.2 44.5 129.2 44.5 133.2 41.4 136.2 37.5 136.2 33.6 136.2 30.5 133.2 30.5 129.2 30.5 125.2 33.6 122.2 37.5 122.2 fill=none stroke=border strokeWidth=1
+actors/User#1 Path 27.7 166.2 31 161.5 34.2 156.8 37.5 152.1 40.8 156.8 44 161.5 47.3 166.2 44 161.5 40.8 156.8 37.5 152.1 37.5 148.7 37.5 145.3 37.5 142 33.8 142 30 142 26.3 142 33.8 142 41.2 142 48.7 142 45 142 41.2 142 37.5 142 37.5 140.1 37.5 138.2 37.5 136.2 fill=none stroke=border strokeWidth=1
+actors/Host Path 37.5 206.2 41.4 206.2 44.5 209.2 44.5 213.2 44.5 217.2 41.4 220.2 37.5 220.2 33.6 220.2 30.5 217.2 30.5 213.2 30.5 209.2 33.6 206.2 37.5 206.2 fill=none stroke=border strokeWidth=1
+actors/Host#1 Path 27.7 250.2 31 245.5 34.2 240.8 37.5 236.1 40.8 240.8 44 245.5 47.3 250.2 44 245.5 40.8 240.8 37.5 236.1 37.5 232.7 37.5 229.3 37.5 226 33.8 226 30 226 26.3 226 33.8 226 41.2 226 48.7 226 45 226 41.2 226 37.5 226 37.5 224.1 37.5 222.2 37.5 220.2 fill=none stroke=border strokeWidth=1
+actors/Client Path 37.5 290.2 41.4 290.2 44.5 293.2 44.5 297.2 44.5 301.2 41.4 304.2 37.5 304.2 33.6 304.2 30.5 301.2 30.5 297.2 30.5 293.2 33.6 290.2 37.5 290.2 fill=none stroke=border strokeWidth=1
+actors/Client#1 Path 27.7 334.2 31 329.5 34.2 324.8 37.5 320.1 40.8 324.8 44 329.5 47.3 334.2 44 329.5 40.8 324.8 37.5 320.1 37.5 316.7 37.5 313.3 37.5 310 33.8 310 30 310 26.3 310 33.8 310 41.2 310 48.7 310 45 310 41.2 310 37.5 310 37.5 308.1 37.5 306.2 37.5 304.2 fill=none stroke=border strokeWidth=1
+actors/Server Path 37.5 374.2 41.4 374.2 44.5 377.2 44.5 381.2 44.5 385.2 41.4 388.2 37.5 388.2 33.6 388.2 30.5 385.2 30.5 381.2 30.5 377.2 33.6 374.2 37.5 374.2 fill=none stroke=border strokeWidth=1
+actors/Server#1 Path 27.7 418.2 31 413.5 34.2 408.8 37.5 404.1 40.8 408.8 44 413.5 47.3 418.2 44 413.5 40.8 408.8 37.5 404.1 37.5 400.7 37.5 397.3 37.5 394 33.8 394 30 394 26.3 394 33.8 394 41.2 394 48.7 394 45 394 41.2 394 37.5 394 37.5 392.1 37.5 390.2 37.5 388.2 fill=none stroke=border strokeWidth=1
+useCases/consent Path 253 58 340.4 58 409 70.5 409 86.5 409 102.5 340.4 115 253 115 165.6 115 97 102.5 97 86.5 97 70.5 165.6 58 253 58 z fill=accentTint stroke=accentLine strokeWidth=1
+useCases/clients Path 253 131 332.8 131 395.5 143.5 395.5 159.5 395.5 175.5 332.8 188 253 188 173.2 188 110.5 175.5 110.5 159.5 110.5 143.5 173.2 131 253 131 z fill=surface stroke=border strokeWidth=1
+useCases/sampling Path 253 204 323.8 204 379.5 216.5 379.5 232.5 379.5 248.5 323.8 261 253 261 182.2 261 126.5 248.5 126.5 232.5 126.5 216.5 182.2 204 253 204 z fill=surface stroke=border strokeWidth=1
+useCases/session Path 253 277 335 277 399.5 289.5 399.5 305.5 399.5 321.5 335 334 253 334 171 334 106.5 321.5 106.5 305.5 106.5 289.5 171 277 253 277 z fill=surface stroke=border strokeWidth=1
+useCases/negotiate Path 253 350 320.2 350 373 362.5 373 378.5 373 394.5 320.2 407 253 407 185.8 407 133 394.5 133 378.5 133 362.5 185.8 350 253 350 z fill=surface stroke=border strokeWidth=1
+useCases/expose Path 253 423 311 423 356.5 441.7 356.5 465.5 356.5 489.3 311 508 253 508 195 508 149.5 489.3 149.5 465.5 149.5 441.7 195 423 253 423 z fill=surface stroke=border strokeWidth=1
+useCases/ask Path 253 524 310.1 524 355 536.5 355 552.5 355 568.5 310.1 581 253 581 195.9 581 151 568.5 151 552.5 151 536.5 195.9 524 253 524 z fill=surface stroke=border strokeWidth=1
+boundaries/mcp#back Rect 89 20 35.7 20 fill=subtle
+boundaries/mcp#label Text 91 35 start "MCP" widths=31.7 font=14/500 "Geist ED" fill=text2
+actors/User#label Text 37.5 185.1 middle "User" widths=30.1 font=14/400 "Geist ED" fill=text
+actors/Host#label Text 37.5 269.1 middle "Host" widths=30.8 font=14/400 "Geist ED" fill=text
+actors/Client#label Text 37.5 353.1 middle "Client" widths=38.5 font=14/400 "Geist ED" fill=text
+actors/Server#label Text 37.5 437.1 middle "Server" widths=42.8 font=14/400 "Geist ED" fill=text
+useCases/consent#label Text 253 91.5 middle "Decide authorization, consent" widths=193.6 font=14/400 "Geist ED" fill=#1a2028
+useCases/clients#label Text 253 164.5 middle "Create and manage clients" widths=174.3 font=14/400 "Geist ED" fill=text
+useCases/sampling#label Text 253 237.5 middle "Coordinate AI sampling" widths=151.5 font=14/400 "Geist ED" fill=text
+useCases/session#label Text 253 310.5 middle "Hold one session per server" widths=179.9 font=14/400 "Geist ED" fill=text
+useCases/negotiate#label Text 253 383.5 middle "Negotiate capabilities" widths=142.4 font=14/400 "Geist ED" fill=text
+useCases/expose#label Text 253 460.5 middle "Expose resources,\ntools, prompts" widths=119 93.9 font=14/400 leading=20 "Geist ED" fill=text
+useCases/ask#label Text 253 557.5 middle "Request sampling" widths=117 font=14/400 "Geist ED" fill=text

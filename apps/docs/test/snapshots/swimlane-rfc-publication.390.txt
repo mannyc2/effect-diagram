@@ -1,0 +1,42 @@
+swimlane 444x606 scale 0.88
+border #808790 #6e757e
+canvas #ffffff #111418
+edge #565e69 #989fa8
+subtle #f5f7f9 #161a1f
+success #14874e #57bc80
+surface #ffffff #191d23
+text #1a2028 #eceff2
+text2 #535c66 #b5bbc2
+groups/wg Rect 16 16 158 574 r12 fill=subtle
+groups/iesg Rect 182 16 118 574 r12 fill=subtle
+groups/editor Rect 308 16 120 574 r12 fill=subtle
+edges/draft->recommend Path 95 128 95 140 95 128 95 140 95 148 95 156 95 164 95 176 95 158.2 95 170.2 fill=none stroke=edge strokeWidth=1.5
+edges/draft->recommend#head0 Path 98.6 168.8 97.4 171.2 96.2 173.6 95 176 93.8 173.6 92.6 171.2 91.4 168.8 93.8 168.8 96.2 168.8 98.6 168.8 z fill=edge
+edges/recommend->lastcall Path 95 256 95 268 241 256 241 268 241 280 241 262.2 241 274.2 fill=none stroke=edge strokeWidth=1.5
+edges/recommend->lastcall#head0 Path 244.6 272.8 243.4 275.2 242.2 277.6 241 280 239.8 277.6 238.6 275.2 237.4 272.8 239.8 272.8 242.2 272.8 244.6 272.8 z fill=edge
+edges/lastcall->approve Path 241 340 241 352 241 340 241 352 241 360 241 368 241 376 241 388 241 370.2 241 382.2 fill=none stroke=edge strokeWidth=1.5
+edges/lastcall->approve#head0 Path 244.6 380.8 243.4 383.2 242.2 385.6 241 388 239.8 385.6 238.6 383.2 237.4 380.8 239.8 380.8 242.2 380.8 244.6 380.8 z fill=edge
+edges/approve->published Path 241 448 241 460 368 448 368 460 368 468 368 476 368 484 368 496 368 478.2 368 490.2 fill=none stroke=edge strokeWidth=1.5
+edges/approve->published#head0 Path 371.6 488.8 370.4 491.2 369.2 493.6 368 496 366.8 493.6 365.6 491.2 364.4 488.8 366.8 488.8 369.2 488.8 371.6 488.8 z fill=edge
+nodes/draft Rect 35 68 120 60 r3 fill=surface stroke=border strokeWidth=1
+nodes/recommend Rect 30 176 130 80 r3 fill=surface stroke=border strokeWidth=1
+nodes/lastcall Rect 197 280 88 60 r3 fill=surface stroke=border strokeWidth=1
+nodes/approve Rect 196 388 90 60 r3 fill=surface stroke=border strokeWidth=1
+nodes/published Rect 322 496 92 80 r3 fill=surface stroke=success strokeWidth=2
+groups/wg#back Rect 22 20 102.6 20 fill=subtle
+groups/wg#label Text 24 35 start "Working group" widths=98.6 font=14/500 "Geist ED" fill=text2
+groups/iesg#back Rect 188 20 35.6 20 fill=subtle
+groups/iesg#label Text 190 35 start "IESG" widths=31.6 font=14/500 "Geist ED" fill=text2
+groups/editor#back Rect 314 20 75.4 20 fill=subtle
+groups/editor#label Text 316 35 start "RFC Editor" widths=71.4 font=14/500 "Geist ED" fill=text2
+nodes/draft#label Text 95 93 middle "Posts an\nInternet-Draft" widths=56.5 91.7 font=14/400 leading=20 "Geist ED" fill=text
+nodes/recommend#label Text 95 201 middle "Recommends it\nto its Area\nDirector" widths=101.5 66.9 52.8 font=14/400 leading=20 "Geist ED" fill=text
+nodes/lastcall#label Text 241 305 middle "Sends a\nLast-Call" widths=51.8 59.5 font=14/400 leading=20 "Geist ED" fill=text
+nodes/approve#label Text 241 413 middle "Approves\nit" widths=62 8.9 font=14/400 leading=20 "Geist ED" fill=text
+nodes/published#label Text 368 521 middle "Publishes\nit as\nan RFC" widths=63.2 27.4 46.9 font=14/400 leading=20 "Geist ED" fill=text
+edges/draft->recommend#back Rect 28.5 140 133 24 r3 fill=canvas
+edges/draft->recommend#label Text 95 157 middle "two weeks or more" widths=125 font=14/400 "Geist ED" fill=text
+edges/lastcall->approve#back Rect 174.5 352 133 24 r3 fill=canvas
+edges/lastcall->approve#label Text 241 369 middle "two weeks or more" widths=125 font=14/400 "Geist ED" fill=text
+edges/approve->published#back Rect 321.6 460 92.8 24 r3 fill=canvas
+edges/approve->published#label Text 368 477 middle "tells the IETF" widths=84.8 font=14/400 "Geist ED" fill=text

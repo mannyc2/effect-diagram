@@ -3512,3 +3512,20 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   without the other's change. Merged, the two increments add.
 - Smaller changes tried: none at the merge; each increment is its lane's, with what that lane tried.
 - Win it back: none planned.
+
+## 2026-12-03: bytes ./types/architecture/model, 3,400 -> 3,900
+
+- Step and commit: 13 (lane ex-graphs-grid, item 6's type fixes), 3ba8810d (Step: 8b); the row in the commit that
+  adds this entry
+- Measurement: 3,849 B gzip by `bun bench/gates/bytes.ts` on the lane, rounded up to 100 B. Rewrite at aa05223d
+  weighs 3,269 (the same build, model.ts from rewrite put beside it for the run), already 265 B over step 8b's 3,004.
+- Cause: item 6 asks that an architecture `align` naming no part report `dangling-ref` from `check` as well as
+  `problems`. `check` reads only the Schema (a type's `lint` joins `problems` alone), so the check is a filter on the
+  model: the layout's Align rules against the ids and keys of services, junctions and groups, each miss an issue at
+  its target's pointer whose fix retargets it to the nearest id, or removes the rule when there is none. Salvage then
+  drops the name, as for any dangling reference.
+- Smaller changes tried: the fix without the nearest id (removing the name only) weighs 3,594, still over the row:
+  `Keys.nearest`, which the model entry did not carry before, is 255 B of the 580.
+- Win it back: a shared way for layout rules to name parts (`Part.ref` on `Layout.Rule` targets, so check.ts's
+  catalog checks cover every type's rules, a change to `Diagram.fields`) moves the check out of this entry and gives
+  the other types the same report (NOTES.md, "Step 13: examples (ex-graphs-grid)", rules naming no part).

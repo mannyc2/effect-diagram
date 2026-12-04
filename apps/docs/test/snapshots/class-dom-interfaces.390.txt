@@ -1,0 +1,67 @@
+class 442.5x628 scale 0.88
+border #808790 #6e757e
+canvas #ffffff #111418
+edge #565e69 #989fa8
+surface #ffffff #191d23
+text #1a2028 #eceff2
+relations/EventTarget->Node Path 213.5 132 213.5 144 213.5 144 213.5 156 fill=none stroke=edge strokeWidth=1.5
+relations/EventTarget->Node#tail0 Path 207.5 144 209.5 140 211.5 136 213.5 132 215.5 136 217.5 140 219.5 144 215.5 144 211.5 144 207.5 144 z fill=canvas stroke=edge strokeWidth=1.5
+relations/Node->Element Path 197.5 312 197.5 324 77 324 77 336 fill=none stroke=edge strokeWidth=1.5
+relations/Node->Element#tail0 Path 191.5 324 193.5 320 195.5 316 197.5 312 199.5 316 201.5 320 203.5 324 199.5 324 195.5 324 191.5 324 z fill=canvas stroke=edge strokeWidth=1.5
+relations/Node->CharacterData Path 213.5 312 213.5 329 207 329 207 346 fill=none stroke=edge strokeWidth=1.5
+relations/Node->CharacterData#tail0 Path 207.5 324 209.5 320 211.5 316 213.5 312 215.5 316 217.5 320 219.5 324 215.5 324 211.5 324 207.5 324 z fill=canvas stroke=edge strokeWidth=1.5
+relations/Node->Document Path 229.5 312 229.5 329 356.5 329 356.5 346 fill=none stroke=edge strokeWidth=1.5
+relations/Node->Document#tail0 Path 223.5 324 225.5 320 227.5 316 229.5 312 231.5 316 233.5 320 235.5 324 231.5 324 227.5 324 223.5 324 z fill=canvas stroke=edge strokeWidth=1.5
+relations/CharacterData->Text Path 207 442 207 469 207 469 207 496 fill=none stroke=edge strokeWidth=1.5
+relations/CharacterData->Text#tail0 Path 201 454 203 450 205 446 207 442 209 446 211 450 213 454 209 454 205 454 201 454 z fill=canvas stroke=edge strokeWidth=1.5
+relations/Element->HTMLElement Path 77 452 77 464 77 464 77 476 fill=none stroke=edge strokeWidth=1.5
+relations/Element->HTMLElement#tail0 Path 71 464 73 460 75 456 77 452 79 456 81 460 83 464 79 464 75 464 71 464 z fill=canvas stroke=edge strokeWidth=1.5
+classes/EventTarget Rect 117 16 193 116 r3 fill=surface stroke=border strokeWidth=1
+classes/EventTarget#rule0 Path 117 56 181.3 56 245.7 56 310 56 fill=none stroke=border strokeWidth=1
+classes/EventTarget#rule1 Path 117 64 181.3 64 245.7 64 310 64 fill=none stroke=border strokeWidth=1
+classes/Node Rect 131.5 156 164 156 r3 fill=surface stroke=border strokeWidth=1
+classes/Node#rule0 Path 131.5 196 186.2 196 240.8 196 295.5 196 fill=none stroke=border strokeWidth=1
+classes/Node#rule1 Path 131.5 284 186.2 284 240.8 284 295.5 284 fill=none stroke=border strokeWidth=1
+classes/Element Rect 26.5 336 101 116 r3 fill=surface stroke=border strokeWidth=1
+classes/Element#rule0 Path 26.5 376 60.2 376 93.8 376 127.5 376 fill=none stroke=border strokeWidth=1
+classes/Element#rule1 Path 26.5 444 60.2 444 93.8 444 127.5 444 fill=none stroke=border strokeWidth=1
+classes/CharacterData Rect 143.5 346 127 96 r3 fill=surface stroke=border strokeWidth=1
+classes/CharacterData#rule0 Path 143.5 386 185.8 386 228.2 386 270.5 386 fill=none stroke=border strokeWidth=1
+classes/CharacterData#rule1 Path 143.5 434 185.8 434 228.2 434 270.5 434 fill=none stroke=border strokeWidth=1
+classes/Document Rect 286.5 346 140 96 r3 fill=surface stroke=border strokeWidth=1
+classes/Document#rule0 Path 286.5 386 333.2 386 379.8 386 426.5 386 fill=none stroke=border strokeWidth=1
+classes/Document#rule1 Path 286.5 414 333.2 414 379.8 414 426.5 414 fill=none stroke=border strokeWidth=1
+classes/Text Rect 154.5 496 105 96 r3 fill=surface stroke=border strokeWidth=1
+classes/Text#rule0 Path 154.5 536 189.5 536 224.5 536 259.5 536 fill=none stroke=border strokeWidth=1
+classes/Text#rule1 Path 154.5 564 189.5 564 224.5 564 259.5 564 fill=none stroke=border strokeWidth=1
+classes/HTMLElement Rect 16 476 122 136 r3 fill=surface stroke=border strokeWidth=1
+classes/HTMLElement#rule0 Path 16 516 56.7 516 97.3 516 138 516 fill=none stroke=border strokeWidth=1
+classes/HTMLElement#rule1 Path 16 584 56.7 584 97.3 584 138 584 fill=none stroke=border strokeWidth=1
+classes/EventTarget#label Text 213.5 41 middle "EventTarget" widths=82.1 font=14/500 "Geist ED" fill=text
+classes/EventTarget#1.0.0 Text 131 83 start "+addEventListener()" widths=130.7 font=14/400 "Geist ED" fill=text
+classes/EventTarget#1.1.0 Text 131 103 start "+removeEventListener()" widths=155.2 font=14/400 "Geist ED" fill=text
+classes/EventTarget#1.2.0 Text 131 123 start "+dispatchEvent() boolean" widths=164.6 font=14/400 "Geist ED" fill=text
+classes/Node#label Text 213.5 181 middle "Node" widths=35.3 font=14/500 "Geist ED" fill=text
+classes/Node#0.0.0 Text 145.5 215 start "+nodeType" widths=71.6 font=14/400 "Geist ED" fill=text
+classes/Node#0.1.0 Text 145.5 235 start "+nodeName" widths=78.4 font=14/400 "Geist ED" fill=text
+classes/Node#0.2.0 Text 145.5 255 start "+parentNode" widths=85.2 font=14/400 "Geist ED" fill=text
+classes/Node#0.3.0 Text 145.5 275 start "+childNodes" widths=81 font=14/400 "Geist ED" fill=text
+classes/Node#1.0.0 Text 145.5 303 start "+appendChild() Node" widths=135.7 font=14/400 "Geist ED" fill=text
+classes/Element#label Text 77 361 middle "Element" widths=55 font=14/500 "Geist ED" fill=text
+classes/Element#0.0.0 Text 40.5 395 start "+tagName" widths=67.6 font=14/400 "Geist ED" fill=text
+classes/Element#0.1.0 Text 40.5 415 start "+id" widths=19.6 font=14/400 "Geist ED" fill=text
+classes/Element#0.2.0 Text 40.5 435 start "+attributes" widths=72.2 font=14/400 "Geist ED" fill=text
+classes/CharacterData#label Text 207 371 middle "CharacterData" widths=98.2 font=14/500 "Geist ED" fill=text
+classes/CharacterData#0.0.0 Text 157.5 405 start "+data" widths=37.1 font=14/400 "Geist ED" fill=text
+classes/CharacterData#0.1.0 Text 157.5 425 start "+length" widths=49.5 font=14/400 "Geist ED" fill=text
+classes/Document#label Text 356.5 371 middle "Document" widths=68.6 font=14/500 "Geist ED" fill=text
+classes/Document#0.0.0 Text 300.5 405 start "+URL" widths=35 font=14/400 "Geist ED" fill=text
+classes/Document#1.0.0 Text 300.5 433 start "+createElement()" widths=111.1 font=14/400 "Geist ED" fill=text
+classes/Text#label Text 207 521 middle "Text" widths=30.3 font=14/500 "Geist ED" fill=text
+classes/Text#0.0.0 Text 168.5 555 start "+wholeText" widths=76.3 font=14/400 "Geist ED" fill=text
+classes/Text#1.0.0 Text 168.5 583 start "+splitText()" widths=73 font=14/400 "Geist ED" fill=text
+classes/HTMLElement#label Text 77 501 middle "HTMLElement" widths=93.6 font=14/500 "Geist ED" fill=text
+classes/HTMLElement#0.0.0 Text 30 535 start "+title" widths=33.8 font=14/400 "Geist ED" fill=text
+classes/HTMLElement#0.1.0 Text 30 555 start "+lang" widths=35.7 font=14/400 "Geist ED" fill=text
+classes/HTMLElement#0.2.0 Text 30 575 start "+hidden" widths=52 font=14/400 "Geist ED" fill=text
+classes/HTMLElement#1.0.0 Text 30 603 start "+click()" widths=46.2 font=14/400 "Geist ED" fill=text

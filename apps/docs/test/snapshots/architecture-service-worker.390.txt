@@ -1,0 +1,54 @@
+architecture 347x364
+border #808790 #6e757e
+canvas #ffffff #111418
+edge #565e69 #989fa8
+subtle #f5f7f9 #161a1f
+surface #ffffff #191d23
+text #1a2028 #eceff2
+text2 #535c66 #b5bbc2
+groups/browser Rect 16 16 215 248 r12 fill=subtle
+edges/page->worker Path 78 82 100.2 82 116.6 82 138.7 82 fill=none stroke=edge strokeWidth=1.5
+edges/page->worker#head0 Path 137.3 78.4 139.7 79.6 142.1 80.8 144.5 82 142.1 83.2 139.7 84.4 137.3 85.6 137.3 83.2 137.3 80.8 137.3 78.4 z fill=edge
+edges/worker->cache Path 168.5 130 168.5 146 168.5 156.2 168.5 172.2 fill=none stroke=edge strokeWidth=1.5
+edges/worker->cache#head0 Path 172.1 170.8 170.9 173.2 169.7 175.6 168.5 178 167.3 175.6 166.1 173.2 164.9 170.8 167.3 170.8 169.7 170.8 172.1 170.8 z fill=edge
+edges/worker->network Path 192.5 82 221.5 82 244.7 82 273.7 82 fill=none stroke=edge strokeWidth=1.5
+edges/worker->network#head0 Path 272.3 78.4 274.7 79.6 277.1 80.8 279.5 82 277.1 83.2 274.7 84.4 272.3 85.6 272.3 83.2 272.3 80.8 272.3 78.4 z fill=edge
+services/page Path 30 58 46 58 62 58 78 58 78 74 78 90 78 106 62 106 46 106 30 106 30 90 30 74 30 58 z fill=surface stroke=border strokeWidth=1
+services/page#1 Path 54 69.1 61.2 69.1 66.9 74.8 66.9 82 66.9 89.2 61.2 94.9 54 94.9 46.8 94.9 41.1 89.2 41.1 82 41.1 74.8 46.8 69.1 54 69.1 fill=none stroke=border strokeWidth=1
+services/page#2 Path 41.1 82 49.7 82 58.3 82 66.9 82 fill=none stroke=border strokeWidth=1
+services/page#3 Path 54 69.1 56.9 69.1 59.1 74.8 59.1 82 59.1 89.2 56.9 94.9 54 94.9 51.1 94.9 48.9 89.2 48.9 82 48.9 74.8 51.1 69.1 54 69.1 fill=none stroke=border strokeWidth=1
+services/worker Path 144.5 58 160.5 58 176.5 58 192.5 58 192.5 74 192.5 90 192.5 106 176.5 106 160.5 106 144.5 106 144.5 90 144.5 74 144.5 58 z fill=surface stroke=border strokeWidth=1
+services/worker#1 Path 155.6 70.6 164.2 70.6 172.8 70.6 181.4 70.6 181.4 73.9 181.4 77.2 181.4 80.6 172.8 80.6 164.2 80.6 155.6 80.6 155.6 77.2 155.6 73.9 155.6 70.6 fill=none stroke=border strokeWidth=1
+services/worker#2 Path 155.6 83.4 164.2 83.4 172.8 83.4 181.4 83.4 181.4 86.8 181.4 90.1 181.4 93.4 172.8 93.4 164.2 93.4 155.6 93.4 155.6 90.1 155.6 86.8 155.6 83.4 fill=none stroke=border strokeWidth=1
+services/worker#3 Path 167.1 75.6 169.9 75.6 172.8 75.6 175.7 75.6 fill=none stroke=border strokeWidth=1
+services/worker#4 Path 167.1 88.4 169.9 88.4 172.8 88.4 175.7 88.4 fill=none stroke=border strokeWidth=1
+services/worker#5 Path 159.9 75.6 160.9 75.6 161.8 75.6 162.8 75.6 fill=none stroke=border strokeWidth=1
+services/worker#6 Path 159.9 88.4 160.9 88.4 161.8 88.4 162.8 88.4 fill=none stroke=border strokeWidth=1
+services/cache Path 144.5 178 160.5 178 176.5 178 192.5 178 192.5 194 192.5 210 192.5 226 176.5 226 160.5 226 144.5 226 144.5 210 144.5 194 144.5 178 z fill=surface stroke=border strokeWidth=1
+services/cache#1 Path 158.5 189.1 165.2 189.1 171.8 189.1 178.5 189.1 178.5 197.7 178.5 206.3 178.5 214.9 171.8 214.9 165.2 214.9 158.5 214.9 158.5 206.3 158.5 197.7 158.5 189.1 fill=none stroke=border strokeWidth=1
+services/cache#2 Path 168.5 194.1 171.6 194.1 174.2 196.7 174.2 199.8 174.2 203 171.6 205.6 168.5 205.6 165.4 205.6 162.8 203 162.8 199.8 162.8 196.7 165.4 194.1 168.5 194.1 fill=none stroke=border strokeWidth=1
+services/cache#3 Path 162.8 210.6 164.2 210.6 165.6 210.6 167.1 210.6 fill=none stroke=border strokeWidth=1
+services/network Path 279.5 58 295.5 58 311.5 58 327.5 58 327.5 74 327.5 90 327.5 106 311.5 106 295.5 106 279.5 106 279.5 90 279.5 74 279.5 58 z fill=surface stroke=border strokeWidth=1
+services/network#1 Path 296.3 90.6 293.2 90.6 290.6 88 290.6 84.9 290.6 82.3 292.5 80.1 295.1 79.3 296.2 75.7 299.5 73.4 303.5 73.4 307.2 73.4 310.4 75.7 311.5 78.6 314.9 79 317.5 81.7 317.5 84.9 317.5 88 314.9 90.6 311.8 90.6 306.7 90.6 301.5 90.6 296.3 90.6 fill=none stroke=border strokeWidth=1
+groups/browser#icon0 Path 24 20 30.7 20 37.3 20 44 20 44 26.7 44 33.3 44 40 37.3 40 30.7 40 24 40 24 33.3 24 26.7 24 20 fill=none stroke=text2 strokeWidth=1
+groups/browser#icon1 Path 28.6 25.2 32.2 25.2 35.8 25.2 39.4 25.2 39.4 26.6 39.4 28 39.4 29.4 35.8 29.4 32.2 29.4 28.6 29.4 28.6 28 28.6 26.6 28.6 25.2 fill=none stroke=text2 strokeWidth=1
+groups/browser#icon2 Path 28.6 30.6 32.2 30.6 35.8 30.6 39.4 30.6 39.4 32 39.4 33.4 39.4 34.8 35.8 34.8 32.2 34.8 28.6 34.8 28.6 33.4 28.6 32 28.6 30.6 fill=none stroke=text2 strokeWidth=1
+groups/browser#icon3 Path 33.4 27.3 34.6 27.3 35.8 27.3 37 27.3 fill=none stroke=text2 strokeWidth=1
+groups/browser#icon4 Path 33.4 32.7 34.6 32.7 35.8 32.7 37 32.7 fill=none stroke=text2 strokeWidth=1
+groups/browser#icon5 Path 30.4 27.3 30.8 27.3 31.2 27.3 31.6 27.3 fill=none stroke=text2 strokeWidth=1
+groups/browser#icon6 Path 30.4 32.7 30.8 32.7 31.2 32.7 31.6 32.7 fill=none stroke=text2 strokeWidth=1
+groups/browser#back Rect 46 20 60.1 20 fill=subtle
+groups/browser#label Text 48 35 start "Browser" widths=56.1 font=14/500 "Geist ED" fill=text2
+services/page#label Text 54 125 middle "page" widths=32.2 font=14/400 "Geist ED" fill=text
+services/worker#label Text 168.5 125 middle "service worker" widths=96.6 font=14/400 "Geist ED" fill=text
+services/cache#label Text 168.5 245 middle "Cache Storage" widths=96.3 font=14/400 "Geist ED" fill=text
+services/network#label Text 303.5 125 middle "network" widths=54.5 font=14/400 "Geist ED" fill=text
+edges/page->worker#back Rect 101.7 70 13.4 24 r3 fill=canvas
+edges/page->worker#label Text 108.4 87 middle "1" widths=5.4 font=14/400 "Geist ED" fill=text
+edges/worker->cache#back Rect 160.2 139.1 16.7 24 r3 fill=canvas
+edges/worker->cache#label Text 168.5 156.1 middle "2" widths=8.7 font=14/400 "Geist ED" fill=text
+edges/worker->network#back Rect 224.8 70 16.6 24 r3 fill=canvas
+edges/worker->network#label Text 233.1 87 middle "3" widths=8.6 font=14/400 "Geist ED" fill=text
+edges/page->worker#note Text 16 287 start "1  fetch event" widths=87.4 font=14/400 "Geist ED" fill=text
+edges/worker->cache#note Text 16 315 start "2  caches.match" widths=106 font=14/400 "Geist ED" fill=text
+edges/worker->network#note Text 16 343 start "3  fetch, or no respondWith" widths=176.6 font=14/400 "Geist ED" fill=text

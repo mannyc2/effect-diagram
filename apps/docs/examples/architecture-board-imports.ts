@@ -31,7 +31,8 @@ export default Example.make({
     at: value.at
   },
   story:
-    "ui/BoardView.ts and the six modules it imports, each in its folder: four public modules and two internal ones.",
+    "ui/BoardView.ts and the six modules it imports, each in its folder: four public modules and two internal ones. Each import takes its line on its right side, where the grid puts another import, and the library reports each line that runs through a service it does not join.",
+  problems: ["overlap"],
   format: "mermaid",
   data: [data],
   text: [

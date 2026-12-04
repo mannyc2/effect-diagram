@@ -33,6 +33,28 @@ const stepRow: number = budgetsJson.lines.steps["2 Model"].budget
 /** ./Fit's byte row, read as the lines plant reads its step's, so a raise through FRICTION.md moves the plant too. */
 const fitRow: string = budgetsJson.bytes.entries["./Fit"].budget.toLocaleString("en-US")
 
+/** The character's chunk row (step 14), read as the other rows are, so a raise through FRICTION.md moves the plant. */
+const chunkRow: string = budgetsJson.docs.chunks.character.budget.toLocaleString("en-US")
+const homeRow: string = budgetsJson.docs.pages["/"].budget.toLocaleString("en-US")
+/** Letters gzip can barely shrink: a 32-bit xorshift's, exact in JavaScript's integer operations. */
+const letters = (length: number): string => {
+  let x = 2463534242
+  let out = ""
+  for (let i = 0; i < length; i++) {
+    x ^= x << 13
+    x ^= x >>> 17
+    x ^= x << 5
+    out += "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"[(x >>> 0) % 62]
+  }
+  return out
+}
+/** Replaces text in a scratch file, failing loudly when the text is gone (the plant would plant nothing). */
+const edit = (file: string, from: string, to: string): void => {
+  const text = fs.readFileSync(file, "utf8")
+  if (!text.includes(from)) throw new Error(`plant: ${file} no longer holds ${JSON.stringify(from.slice(0, 60))}`)
+  fs.writeFileSync(file, text.replace(from, to))
+}
+
 const write = (file: string, text: string): void => {
   fs.mkdirSync(path.dirname(file), { recursive: true })
   fs.writeFileSync(file, text)
@@ -245,6 +267,148 @@ const PLANTS: ReadonlyArray<Plant> = [
     stage: "gone",
     apply: (at) => write(at("src/index.ts"), "export {}\n"),
     expect: /FAIL .*gone\.test\.ts > today's removed paths > none comes back/
+  },
+  // STEP 14, THE CHARACTER: each of its gates in `ready`, failing once.
+  {
+    name: "character: a docs file imports the library's internals",
+    stage: "tests",
+    apply: (at) =>
+      write(
+        at("apps/docs/src/character/planted.ts"),
+        "import { planted } from \"effect-diagram/src/internal/planted.ts\"\n\nexport const again = planted\n"
+      ),
+    expect: /effect-diagram\/src\/internal\/planted\.ts is not an export of effect-diagram/
+  },
+  {
+    name: "character: a model SDK in the docs app",
+    stage: "tests",
+    apply: (at) =>
+      write(
+        at("apps/docs/src/character/planted.ts"),
+        "import Anthropic from \"@anthropic-ai/sdk\"\n\nexport const planted = Anthropic\n"
+      ),
+    expect: /apps\/docs\/src\/character\/planted\.ts: @anthropic-ai\/sdk/
+  },
+  {
+    name: "character: a page element written every frame",
+    stage: "tests",
+    apply: (at) =>
+      edit(
+        at("apps/docs/src/character/View.ts"),
+        "    const ms = a.shown ? Performer.marksAt(perf, a.t, a.reduced) : []",
+        "    rt.doc.querySelector(\"main\")?.setAttribute(\"data-planted\", String(a.t))\n    const ms = a.shown ? Performer.marksAt(perf, a.t, a.reduced) : []"
+      ),
+    expect: /attributes other than a class on the page/
+  },
+  {
+    name: "character: a layout read in the painter",
+    stage: "tests",
+    apply: (at) =>
+      edit(
+        at("apps/docs/src/character/View.ts"),
+        "    const ms = a.shown ? Performer.marksAt(perf, a.t, a.reduced) : []",
+        "    rt.doc.querySelector(\"main\")?.getBoundingClientRect()\n    const ms = a.shown ? Performer.marksAt(perf, a.t, a.reduced) : []"
+      ),
+    expect: /layout reads inside a frame: expected \d+ to be \+0/
+  },
+  {
+    name: "character: a tour names an anchor its page lacks",
+    stage: "tests",
+    apply: (at) =>
+      edit(
+        at("apps/docs/tours/g-plain.json"),
+        "\"at\": \"draw-drawn#nodes/read\"",
+        "\"at\": \"draw-drawn#nodes/reed\""
+      ),
+    expect: /unknown-anchor \(closest: draw-drawn#nodes\/read\)/
+  },
+  {
+    name: "character: the body drawn 3 px off where it arrives",
+    stage: "tests",
+    apply: (at) =>
+      edit(
+        at("apps/docs/src/character/Shapes.ts"),
+        "  return polygon(pts)",
+        "  return polygon(pts.map((v, i) => (i % 2 === 0 ? v + 3 : v)))"
+      ),
+    expect: /at [\d.]+ ms: expected [\d.]+ to be less than or equal to 2/
+  },
+  {
+    name: "character: a breath that is not the same twice",
+    stage: "tests",
+    apply: (at) =>
+      edit(
+        at("apps/docs/src/character/Verbs.ts"),
+        "squash: -0.03 * (1 - Math.cos((t / 2600) * 2 * Math.PI))",
+        "squash: -0.03 * (1 - Math.cos((t / 2600) * 2 * Math.PI)) - Math.random() * 0.01"
+      ),
+    expect: /tours\.test\.ts > the tours of [\w-]+ > draw byte-identical stills at fixed times on two runs/
+  },
+  {
+    name: "character: reduced motion lands somewhere else",
+    stage: "tests",
+    apply: (at) =>
+      edit(
+        at("apps/docs/src/character/Verbs.ts"),
+        "    ? breathe(to, mood, t, [], clamp((t - (arrive - FADE)) / FADE, 0, 1))",
+        "    ? breathe({ x: to.x + 10, y: to.y }, mood, t, [], clamp((t - (arrive - FADE)) / FADE, 0, 1))"
+      ),
+    expect: /tours\.test\.ts > the tours of [\w-]+ > end in the same page state and place in full and reduced motion/
+  },
+  {
+    name: "character: a frame over its budget",
+    stage: "tests",
+    apply: (at) => {
+      const file = at("bench/budgets.json")
+      const json = JSON.parse(fs.readFileSync(file, "utf8"))
+      json.character.frame.quietMs = 0.000001
+      fs.writeFileSync(file, `${JSON.stringify(json, null, 2)}\n`)
+    },
+    expect: /the median frame against 2 x 0\.000001 ms/
+  },
+  {
+    name: "character: its chunk over its byte row",
+    stage: "bytes",
+    // 40,000 letters from a 32-bit xorshift gzip to about 30 KB, past the row's 10% headroom over a chunk of this
+    // size. (`noise` would not do: its products pass 2^53, so its letters fall into a cycle, and 200,000 of them
+    // gzip to 13 KB.)
+    apply: (at) =>
+      fs.appendFileSync(at("apps/docs/src/character/main.ts"), `;(globalThis as any).planted = "${letters(40000)}"\n`),
+    expect: new RegExp(`bytes: FAIL docs chunk character: [\\d,]+ B gzip > ${chunkRow}`)
+  },
+  {
+    name: "character: its chunk with no row in budgets.json",
+    stage: "bytes",
+    apply: (at) => {
+      const file = at("bench/budgets.json")
+      const json = JSON.parse(fs.readFileSync(file, "utf8"))
+      delete json.docs.chunks.character
+      fs.writeFileSync(file, `${JSON.stringify(json, null, 2)}\n`)
+    },
+    expect: /bytes: FAIL docs chunk character has no row in bench\/budgets\.json docs\.chunks/
+  },
+  {
+    // The character is bundled on its own: without the `production` condition, Effect UI's development checks.
+    name: "character: Effect UI's development code in its chunk",
+    stage: "bytes",
+    apply: (at) =>
+      edit(
+        at("apps/docs/src/build.ts"),
+        "  splitting: false,\n",
+        "  splitting: false,\n  conditions: [\"@effect-diagram/source\"],\n"
+      ),
+    expect: /bytes: FAIL docs chunk character: assets\/character\.js holds Effect UI's development checks/
+  },
+  {
+    name: "character: loaded with the page instead of after idle",
+    stage: "bytes",
+    apply: (at) =>
+      edit(
+        at("apps/docs/src/build.ts"),
+        "`import { hydrate } from \"../src/islands/Gallery.ts\"\\n",
+        "`import \"../src/character/main.ts\"\\nimport { hydrate } from \"../src/islands/Gallery.ts\"\\n"
+      ),
+    expect: new RegExp(`bytes: FAIL docs page /: [\\d,]+ B gzip > ${homeRow}`)
   },
   {
     name: "public-surface change without an updated API report",

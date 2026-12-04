@@ -1,0 +1,17 @@
+{
+  "tours": [
+    {
+      "id": "play",
+      "title": "How the playground works",
+      "words": ["playground", "type", "text", "problems", "fix", "draw"],
+      "steps": [
+        { "_tag": "go", "to": "play" },
+        { "_tag": "press", "at": "ui:play" },
+        { "_tag": "say", "text": "Type Mermaid, the line form or JSON here. It reads as you type." },
+        { "_tag": "point", "at": "ui:play-out", "hold": 900 },
+        { "_tag": "say", "text": "The drawing and its problems come out here, each with a fix.", "mood": "happy" },
+        { "_tag": "react", "kind": "nod" }
+      ]
+    }
+  ]
+}

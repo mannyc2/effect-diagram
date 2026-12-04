@@ -1,0 +1,32 @@
+{
+  "tours": [
+    {
+      "id": "draw",
+      "title": "Watch it draw this diagram",
+      "words": ["draw", "build", "steps", "pipeline"],
+      "steps": [
+        { "_tag": "go", "to": "drawing", "by": "hop" },
+        { "_tag": "draw", "block": "drawing" },
+        {
+          "_tag": "say",
+          "text": "Each stop popped off my body; each line rolled out along its path.",
+          "mood": "happy"
+        },
+        { "_tag": "react", "kind": "cheer" }
+      ]
+    },
+    {
+      "id": "trace",
+      "title": "Follow the text to the SVG",
+      "words": ["trace", "follow", "svg", "line"],
+      "steps": [
+        { "_tag": "go", "to": "drawing#nodes/text" },
+        { "_tag": "trace", "path": "drawing#edges/text->model" },
+        { "_tag": "trace", "path": "drawing#edges/model->checked" },
+        { "_tag": "trace", "path": "drawing#edges/checked->scene" },
+        { "_tag": "trace", "path": "drawing#edges/scene->svg" },
+        { "_tag": "say", "text": "Read, check, draw, write: four functions, one line." }
+      ]
+    }
+  ]
+}

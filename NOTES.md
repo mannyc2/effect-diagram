@@ -2706,3 +2706,44 @@ and perf-drag-step (needs drag times recorded from bench/drag.ts; not built). Th
 this lane's turns, and whether each needs something not built was not checked.
 
 No issue for an upstream project came up.
+
+## Fixes (lane fixes)
+
+Choices where the declarations are silent, by the brief's item.
+
+- 2, `Agent.read`: when both readers refuse, the Mermaid reader's problems come first only where a Mermaid codec served
+  takes the first line's word (`codecs.some((c) => c.keyword === word)`); text whose first word names a type with no
+  Mermaid codec (the line form's own types) says the line form's message alone, as before.
+- 3, `guide --type`: `GuideResult.codes[].code` is `Problem.CodeSchema` (a built-in code or a type's namespaced one),
+  the shape `Problem.Problem.code` already has; the 31 literals could not hold `pie/empty`. bench/codes.ts reads each
+  type's `Diagram.codes` by importing its folder's index and taking every export that carries the Diagram brand; the
+  MIGRATING.md table it writes did not change (the same 46 type codes were mapped before, by their source).
+- 4, `draw <file>`: the PNG goes beside the diagram when `--as` is png (given or by default) and neither `--png` nor
+  `--svg` names a file: the file's last extension, if any, becomes `.png` (`a.mmd` to `a.png`, `dir.x/a` to
+  `dir.x/a.png`). `--as svg` with no `--svg` still prints the SVG in the answer, as before. A PNG asked for this way
+  and not drawn exits 1 like one asked for with `--png`. Every command that writes a file prints its path as `wrote`
+  in the answer, after the write; a write that fails prints no answer, only its line on stderr.
+- 5, failures: every subcommand's handler (the verbs, `mcp` and `types`) says a failure or a defect in one line on
+  stderr, `effect-diagram: <what>`, marks it reported (`Runtime.errorReported`) so `runMain` logs no stack, and the bin
+  exits 1. A file that can't be read or written names its path and the reason (`no such file or folder`,
+  `permission denied`, else the system's description); a failing check names the diagram file and its first error,
+  with the count; a flag's JSON that doesn't parse names the flag; anything else is its message with newlines folded.
+  An invalid invocation (a missing argument, a bad flag value) is one line too, through a presenter in the bin, and no
+  help is printed on stdout, where the answer goes; `--help` prints help as before. Problems stay on stdout as the
+  answer: stdout holds only the answer's JSON, stderr only the line, and the exit code says whether the command did
+  what was asked.
+- 5b, `check --fix`: each round applies, in order, every fix `Diagram.problems` offers for the diagram's JSON form
+  (internal/patch.ts's plain apply, against the document as each fix leaves it), until a round changes nothing (at most
+  20). Salvage's removals are never written: a `dangling-ref` whose fix removes (no other id to retarget to, so its fix
+  is salvage's own removal) is left in the file and in the answer's problems. Every other fix a problem offers is
+  applied, removals a rule itself offers included (a code whose catalog `fix` says "removes it"), as ESLint and ruff
+  apply the fixes their rules offer. The file is written only when a fix changed it, in its own form: JSON as it was (wrapped
+  or bare), the line form through `Lines.print`, Mermaid through the type's writer; where that form can't hold the
+  fixed diagram (the writer fails or reports an error), the file gets JSON `{type, model}`, which the reader takes
+  back. The answer is the check of the fixed diagram, so it lists what no fix changed and carries its salvage in the
+  `--reply` form asked (lines by default; `--fix` no longer forces JSON), and errors left exit 1. `edit --write` writes
+  through the same function, so a Mermaid file whose writer can't hold the edit now gets JSON instead of a refusal,
+  and a line-form file whose printer fails gets JSON instead of an empty file.
+- 5b, for the lead: `dangling-ref` retargets to `Keys.nearest`, which has no distance cap, so `check --fix` retargets
+  a far name too (`write -> qqqqqqqqqqqq` became `write -> check` on the docs' flow). That is the problem's declared
+  fix ("retargets it to the nearest id"); a cap would be internal/check.ts's (step 2).

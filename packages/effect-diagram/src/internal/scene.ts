@@ -138,8 +138,11 @@ export const outline = (mark: Mark, segments?: number): Outline => {
   return { points, closed }
 }
 
-/** An outline as a polyline, each cubic cut into as many chords as Wang's bound needs to stay within half a pixel. */
-const flatten = (o: Outline, t?: Matrix): Array<number> => {
+/**
+ * An outline as a polyline, each cubic cut into as many chords as Wang's bound needs to stay within half a pixel; a
+ * cubic `fine` turns down (its eight numbers) is its one chord.
+ */
+const flatten = (o: Outline, t?: Matrix, fine?: (cubic: ReadonlyArray<number>) => boolean): Array<number> => {
   const p = o.points
   const v = (i: number) => p[i] ?? 0
   const out: Array<number> = []
@@ -147,7 +150,7 @@ const flatten = (o: Outline, t?: Matrix): Array<number> => {
   if (p.length >= 2) push(v(0), v(1))
   for (let seg = 0; seg < segmentsOf(o); seg++) {
     const i = seg * 6
-    const m = Math.max(
+    const m = fine?.(p.slice(i, i + 8)) === false ? 0 : Math.max(
       Math.hypot(v(i) - 2 * v(i + 2) + v(i + 4), v(i + 1) - 2 * v(i + 3) + v(i + 5)),
       Math.hypot(v(i + 2) - 2 * v(i + 4) + v(i + 6), v(i + 3) - 2 * v(i + 5) + v(i + 7))
     )
@@ -507,12 +510,16 @@ const crosses = (p: ReadonlyArray<number>, b: Box): boolean => {
 }
 
 /**
- * Inside a mark with no transform, without flattening it: a rectangle or an ellipse by its geometry, a path ruled out
- * by its control points' box (a cubic lies within them); undefined where only the outline tells.
+ * Inside a mark with no transform, by its geometry: a rectangle's box, an ellipse's equation, a closed path's outline
+ * flattened only near the point; undefined in a rounded corner, where only the outline tells.
  */
 const within = (m: Mark, at: Point): boolean | undefined => {
   if (m.transform !== undefined || m._tag === "Text" || m._tag === "Icon") return undefined
-  if (m._tag === "Path") return overlaps(boxOf(m.outline.points), around(at), -1) ? undefined : false
+  // A cubic whose control points' box is clear of the point crosses a ray from it as often, oddly or evenly, as its
+  // chord does, both lying in that box: only the cubics near the point are flattened.
+  const near = (c: ReadonlyArray<number>) => overlaps(boxOf(c), around(at), -1)
+  const path = m._tag === "Path" && m.outline.closed && near(m.outline.points)
+  if (m._tag === "Path") return path && inside(flatten(m.outline, undefined, near), at.x, at.y)
   if (m._tag === "Ellipse") return ((at.x - m.cx) / m.rx) ** 2 + ((at.y - m.cy) / m.ry) ** 2 <= 1
   const [dx, dy] = [Math.min(at.x - m.x, m.x + m.width - at.x), Math.min(at.y - m.y, m.y + m.height - at.y)]
   return dx < 0 || dy < 0 ? false : dx >= (m.radius ?? 0) || dy >= (m.radius ?? 0) ? true : undefined
@@ -521,7 +528,7 @@ const within = (m: Mark, at: Point): boolean | undefined => {
 /** Whether a mark is a filled shape over a point, hiding what is drawn before it. */
 const covers = (m: Mark | undefined, at: Point) =>
   m !== undefined && m._tag !== "Text" && m.paint?.fill !== undefined && m.paint.fill !== "none" &&
-  (within(m, at) ?? (flat(m).closed && overlaps(flat(m).box, around(at), -1) && distance(m, at) === 0))
+  (within(m, at) ?? (flat(m).closed && inside(flat(m).points, at.x, at.y)))
 
 /**
  * Checks any scene, whatever drew it: duplicate ids, non-finite numbers, marks outside the scene, text over text
@@ -612,9 +619,6 @@ const check = (scene: Scene.Scene, all: boolean): ReadonlyArray<Problem.Problem>
   return out
 }
 
-/** The look's text colours, in the order a label on an author's fill tries them, then black and white. */
-const INKS = ["text", "textOnAccent", "#000000", "#ffffff"]
-
 /**
  * Text on an author's colours, where it is drawn (every draw runs it, in the pipeline's finish). A label the look
  * paints (a palette token) over a fill the palette does not name, composited by its alpha over what is behind it,
@@ -625,9 +629,8 @@ const INKS = ["text", "textOnAccent", "#000000", "#ffffff"]
  */
 export const legible = (scene: Scene.Scene, look: Look.Look): [Scene.Scene, Array<Problem.Problem>] => {
   const own = (fill: string | undefined) => fill === undefined || fill === "none" || Object.hasOwn(scene.palette, fill)
-  const problems: Array<Problem.Problem> = []
-  if (scene.marks.every((m) => own(m.paint?.fill))) return [scene, problems]
-  const [marks, palette] = [[...scene.marks], { ...scene.palette }]
+  if (scene.marks.every((m) => own(m.paint?.fill))) return [scene, []]
+  const [marks, palette, problems] = [[...scene.marks], { ...scene.palette }, new Array<Problem.Problem>()]
   const swatch = (c: string) => palette[c] ?? Looks.swatchOf(look, c)
   const colour = (c: string, s: string) => (s === "dark" ? swatch(c)?.dark : undefined) ?? swatch(c)?.light ?? c
   const schemes = Object.values(palette).some((w) => w.dark !== undefined) ? ["light", "dark"] : ["light"]
@@ -654,8 +657,9 @@ export const legible = (scene: Scene.Scene, look: Look.Look): [Scene.Scene, Arra
       if (problems.every((q) => q.at !== at)) problems.push({ code: "low-contrast", severity: "warning", at, message })
       continue
     }
-    const pick = (s: string) => [fill, ...INKS].find((t) => ratio(t, s) >= 4.5) ?? fill
-    const [l, d] = [pick("light"), pick(schemes.at(-1) ?? "light")]
+    // Its own colour, else the first of the look's text colours, then black and white, that reads.
+    const pick = (s: string) => [fill, "text", "textOnAccent", "#000000", "#ffffff"].find((t) => ratio(t, s) >= 4.5)
+    const [l = fill, d = fill] = [pick("light"), pick(schemes.at(-1) ?? "light")]
     const [light, dark] = [colour(l, "light"), colour(d, "dark")]
     // Black or white in both schemes is written as itself; a pair the look has no token for, as a swatch of its own.
     const token = l === d ? l : `ink-${(light + dark).replace(/\W/g, "")}`

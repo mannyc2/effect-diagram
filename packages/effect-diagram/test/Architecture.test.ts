@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Mermaid from "effect-diagram/Mermaid"
+import type * as Problem from "effect-diagram/Problem"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
 import { ArchitectureDiagram, Model as ArchitectureModel } from "effect-diagram/types/architecture"
@@ -100,6 +101,37 @@ describe("ArchitectureDiagram", () => {
       "architecture-beta\n  group"
     ]
     expect(refused.filter((text) => Result.isSuccess(Mermaid.read([mermaid])(text)))).toEqual([])
+  })
+
+  it("reports an align that names no part as a dangling reference, as check, problems and salvage do any", () => {
+    const said = (problems: ReadonlyArray<{ code: string; severity: string; at: string }>) =>
+      problems.map((p) => `${p.code} ${p.severity} ${p.at}`)
+    const refused = (r: Result.Result<unknown, { readonly reason: Problem.DiagramError["reason"] }>) =>
+      Result.isFailure(r) && r.failure.reason._tag === "Invalid" ? said(r.failure.reason.problems) : []
+    const text = "architecture-beta\n  service a(server)[A]\n  service b(database)[B]\n  a:R --> L:b\n  align row a zz"
+    expect(refused(Mermaid.read([mermaid])(text))).toEqual(["dangling-ref error /layout/rules/0/targets/1"])
+    const model = {
+      services: [{ id: "a", icon: "server", label: "A" }, { id: "b", icon: "database", label: "B" }],
+      edges: [{ from: "a", fromSide: "right", to: "b", toSide: "left", arrow: "to" }],
+      layout: { rules: [{ _tag: "Align", targets: ["a", "zz"], axis: "y", at: "start" }] }
+    }
+    expect(refused(Diagram.check(ArchitectureDiagram)(model))).toEqual(["dangling-ref error /layout/rules/0/targets/1"])
+    const problems = Diagram.problems(ArchitectureDiagram)(model)
+    expect(said(problems)).toEqual(["dangling-ref error /layout/rules/0/targets/1"])
+    expect(problems[0]?.fix).toEqual([
+      { op: "replace", path: "/layout/rules/0/targets/1", value: "b", description: "retargets zz to b, the nearest id" }
+    ])
+    // Salvage drops the name and draws the rest; a part named by id or by key says nothing.
+    const salvaged = Diagram.salvage(ArchitectureDiagram)(model)
+    expect(salvaged.model.layout).toEqual({ rules: [{ _tag: "Align", targets: ["a"], axis: "y", at: "start" }] })
+    const named = { rules: [{ _tag: "Align" as const, targets: ["a", "services/b"], axis: "x" as const }] }
+    expect(Diagram.problems(ArchitectureDiagram)({ ...model, layout: named })).toEqual([])
+    // With no part to retarget to, the fix removes the align.
+    const alone = { services: [], edges: [], layout: { rules: [{ _tag: "Align", targets: ["x", "y"], axis: "x" }] } }
+    expect(Diagram.problems(ArchitectureDiagram)(alone).map((p) => p.fix?.[0]?.path)).toEqual([
+      "/layout/rules/0",
+      "/layout/rules/0"
+    ])
   })
 
   it("places parts by their edges' sides and groups whole, and its lines cross no labels at 390, 768 or 1440", () => {

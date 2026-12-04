@@ -54,8 +54,8 @@ merged, the lead's run); bytes `.`, `./Layout`, `./types/flowchart/mermaid`, `./
 page, and lines steps 2 and 5 and treemap's row (the five declared exports and `Diagram.codes`, lane exports); bytes
 `./types/flowchart/mermaid` and lines step 7 and the package (lane speed-3, the flowchart's forms' needs for
 U-near8-open); bytes `.`, `./types/flowchart/mermaid` and `./types/swimlane/mermaid`, and lines step 7 (the lead's merge of lanes
-exports and speed-3); lines step 12 (BoardView's description written without Effect UI's Markdown parser, lane
-docs-weight).
+exports and speed-3); lines step 12, bytes `./ui` and the board page (BoardView's description written without Effect UI's Markdown
+parser, lane docs-weight).
 
 ## 2026-12-02: effect-diagram-ui → effect-diagram/ui, the views join the package
 
@@ -3552,3 +3552,18 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   description (treemap's, treeview's: 9 of the docs' pages) lost its levels.
 - Win it back: ui/BoardView.ts's `blocks`: a table's alignment and an ordered list's start are parts no description
   the library writes uses today.
+
+## 2026-12-04: bytes ./ui, 27,900 -> 28,600, and the board page, 84,900 -> 85,600
+
+- Step and commit: 12 (lane docs-weight, step 13's item 5b), 49a8fcc3 (Step: 12, ui/BoardView.ts); the rows in the
+  commit that adds this entry
+- Measurement: `bun bench/gates/bytes.ts` on the lane at 669ce205: `./ui` 28,520 B gzip, the board page 85,598, each
+  rounded up to 100 B. On rewrite eaa52ad3, the same gate: 27,827 and 84,889 (+693 and +709).
+- Cause: the gate weighs these rows with Effect and Effect UI outside the bundle, so Effect UI's Markdown parser,
+  which BoardView's `said` called before, never counted in them, and the blocks written in its place (paragraphs,
+  headings, nested lists, tables: the lines entry above) count in full. With Effect inside, as the docs' pages ship
+  it, the same change takes 22,858 to 22,865 B off each board's page (`bun run docs:build`, weighed as
+  bench/lib/docs.ts weighs a page): 195,949-208,080 -> 173,084-185,215 B on eaa52ad3.
+- Smaller changes tried: those of the lines entry above (the parser loaded lazily; lists left flat).
+- Win it back: as the lines entry above: a table's alignment and an ordered list's start, which no description the
+  library writes uses today.

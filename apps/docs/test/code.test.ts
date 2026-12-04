@@ -18,6 +18,7 @@ import * as ci from "../examples/code/cli-check-in-ci.ts"
 import * as review from "../examples/code/cli-diff-review.ts"
 import * as cliFix from "../examples/code/cli-fix-yaml.ts"
 import * as schemaFor from "../examples/code/cli-schema-for-agents.ts"
+import { Grid } from "../examples/code/custom-grid.ts"
 import { RouteNetwork } from "../examples/code/custom-route-strip.ts"
 import * as dragChoices from "../examples/code/drag-choices-sheet.ts"
 import * as kanbanDrag from "../examples/code/drag-kanban-cards.ts"
@@ -395,6 +396,35 @@ const checks: Readonly<Record<string, () => void | Promise<void>>> = {
       expect(width).toBeGreaterThan(0)
       expect(width / 2).toBeLessThanOrEqual(390)
     }),
+  "custom-commit-calendar": () => {
+    // Every day in the range is a cell, its count written in it when it has commits; the counts add up to the log.
+    const p = prepareExample(byId("custom-commit-calendar"))
+    const model = p.checked as { cells: ReadonlyArray<{ id: string; value: number }>; columns: ReadonlyArray<unknown> }
+    const days = JSON.parse(data("commits-per-day.json").text) as { days: ReadonlyArray<{ commits: number }> }
+    expect(model.cells.reduce((n, c) => n + c.value, 0)).toBe(days.days.reduce((n, d) => n + d.commits, 0))
+    for (const width of [390, 1440]) {
+      const scene = at(p, width).scene
+      const numbers = scene.marks.filter((m) => m._tag === "Text" && m.id.endsWith(":value"))
+      expect(numbers, `${width}`).toHaveLength(model.cells.filter((c) => c.value > 0).length)
+      expect(scene.width, `${width}`).toBeLessThanOrEqual(390)
+    }
+    // A cell in a week that isn't there is a dangling-ref before anything draws.
+    const broken = { ...model, cells: [...model.cells, { id: "x", row: "mon", column: "w1999-01-04", value: 1 }] }
+    expect(Diagram.problems(Grid)(broken).map((x) => x.code)).toContain("dangling-ref")
+  },
+  "custom-coverage-matrix": () => {
+    // Wide, each column carries its group's name; narrow, a number, and the key below names the group.
+    const p = prepareExample(byId("custom-coverage-matrix"))
+    const model = p.checked as { columns: ReadonlyArray<{ id: string; label: string }> }
+    const heads = (width: number) =>
+      at(p, width).scene.marks.flatMap((m) =>
+        m._tag === "Text" && m.id.endsWith(":label") && m.part?.startsWith("columns/") ? [m.lines.join(" ")] : []
+      )
+    expect(heads(1440)).toEqual(model.columns.map((c) => c.label))
+    expect(heads(390)).toEqual(model.columns.map((_, i) => `${i + 1}`))
+    expect(at(p, 390).scene.marks.filter((m) => m.id.endsWith(":key"))).toHaveLength(model.columns.length)
+    for (const width of [390, 1440]) expect(at(p, width).scene.width, `${width}`).toBeLessThanOrEqual(width)
+  },
   "custom-route-strip": () => {
     const e = byId("custom-route-strip")
     const p = prepareExample(e)

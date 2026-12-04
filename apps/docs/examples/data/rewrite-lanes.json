@@ -1,5 +1,5 @@
 {
-  "at": "446f5d1d",
+  "at": "48a6f4b3",
   "command": "git for-each-ref refs/heads/lane/; git branch --merged rewrite --list 'lane/*'",
   "lanes": [
     {
@@ -119,12 +119,12 @@
     },
     {
       "lane": "ex-features",
-      "head": "446f5d1d",
+      "head": "48a6f4b3",
       "merged": false
     },
     {
       "lane": "ex-graphs-grid",
-      "head": "d6a0e29e",
+      "head": "5f87d7e7",
       "merged": false
     },
     {

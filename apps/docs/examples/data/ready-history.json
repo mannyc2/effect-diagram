@@ -1,5 +1,5 @@
 {
-  "at": "446f5d1d",
+  "at": "48a6f4b3",
   "command": "git show <commit>:bench/ready.ts: STAGES on rewrite, and the tests stage's name at each commit",
   "stages": [
     "types",

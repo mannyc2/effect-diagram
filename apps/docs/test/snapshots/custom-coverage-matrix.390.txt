@@ -1,0 +1,669 @@
+grid 382.9x860
+accent #3764cd #94b7fe
+accentText #1c45ab #acc4f6
+accentTint #eff4fd #1a2438
+border #808790 #6e757e
+canvas #ffffff #111418
+subtle #f5f7f9 #161a1f
+text #1a2028 #eceff2
+text2 #535c66 #b5bbc2
+textOnAccent #ffffff #03060d
+columns/looks-and-themes:label Text 131 28.8 middle "1" widths=4.9 font=12/500 "Geist ED" fill=text2
+columns/drag:label Text 146 28.8 middle "2" widths=7.6 font=12/500 "Geist ED" fill=text2
+columns/motion-and-morphs:label Text 161 28.8 middle "3" widths=7.5 font=12/500 "Geist ED" fill=text2
+columns/formats:label Text 176 28.8 middle "4" widths=7.5 font=12/500 "Geist ED" fill=text2
+columns/checks-and-fixes:label Text 191 28.8 middle "5" widths=7.7 font=12/500 "Geist ED" fill=text2
+columns/layout-and-rooms:label Text 206 28.8 middle "6" widths=7.2 font=12/500 "Geist ED" fill=text2
+columns/png:label Text 221 28.8 middle "7" widths=6.4 font=12/500 "Geist ED" fill=text2
+columns/cli:label Text 236 28.8 middle "8" widths=7.5 font=12/500 "Geist ED" fill=text2
+columns/mcp:label Text 251 28.8 middle "9" widths=7.3 font=12/500 "Geist ED" fill=text2
+columns/custom-types:label Text 266 28.8 middle "10" widths=12.9 font=12/500 "Geist ED" fill=text2
+columns/generative-ui:label Text 281 28.8 middle "11" widths=9.7 font=12/500 "Geist ED" fill=text2
+columns/the-character:label Text 296 28.8 middle "12" widths=12.4 font=12/500 "Geist ED" fill=text2
+columns/testing:label Text 311 28.8 middle "13" widths=12.4 font=12/500 "Geist ED" fill=text2
+columns/accessibility:label Text 326 28.8 middle "14" widths=12.4 font=12/500 "Geist ED" fill=text2
+columns/effect-integration-and-boards:label Text 341 28.8 middle "15" widths=12.6 font=12/500 "Geist ED" fill=text2
+columns/performance-and-scale:label Text 356 28.8 middle "16" widths=12.1 font=12/500 "Geist ED" fill=text2
+rows/agentflow:label Text 115.5 53 end "agentflow" widths=68.1 font=14/500 "Geist ED" fill=text
+rows/architecture:label Text 115.5 73 end "architecture" widths=82.4 font=14/500 "Geist ED" fill=text
+rows/block:label Text 115.5 93 end "block" widths=37.1 font=14/500 "Geist ED" fill=text
+rows/c4:label Text 115.5 113 end "c4" widths=16.7 font=14/500 "Geist ED" fill=text
+rows/class:label Text 115.5 133 end "class" widths=34.8 font=14/500 "Geist ED" fill=text
+rows/cynefin:label Text 115.5 153 end "cynefin" widths=49.6 font=14/500 "Geist ED" fill=text
+rows/er:label Text 115.5 173 end "er" widths=13.6 font=14/500 "Geist ED" fill=text
+rows/eventmodeling:label Text 115.5 193 end "eventmodeling" widths=99.5 font=14/500 "Geist ED" fill=text
+rows/flowchart:label Text 115.5 213 end "flowchart" widths=64.9 font=14/500 "Geist ED" fill=text
+rows/gantt:label Text 115.5 233 end "gantt" widths=36.2 font=14/500 "Geist ED" fill=text
+rows/gitgraph:label Text 115.5 253 end "gitgraph" widths=56.6 font=14/500 "Geist ED" fill=text
+rows/info:label Text 115.5 273 end "info" widths=25.9 font=14/500 "Geist ED" fill=text
+rows/ishikawa:label Text 115.5 293 end "ishikawa" widths=59 font=14/500 "Geist ED" fill=text
+rows/journey:label Text 115.5 313 end "journey" widths=50 font=14/500 "Geist ED" fill=text
+rows/kanban:label Text 115.5 333 end "kanban" widths=49.4 font=14/500 "Geist ED" fill=text
+rows/mindmap:label Text 115.5 353 end "mindmap" widths=61.6 font=14/500 "Geist ED" fill=text
+rows/packet:label Text 115.5 373 end "packet" widths=46.6 font=14/500 "Geist ED" fill=text
+rows/pie:label Text 115.5 393 end "pie" widths=20.2 font=14/500 "Geist ED" fill=text
+rows/quadrant:label Text 115.5 413 end "quadrant" widths=60.6 font=14/500 "Geist ED" fill=text
+rows/radar:label Text 115.5 433 end "radar" widths=35.4 font=14/500 "Geist ED" fill=text
+rows/railroad:label Text 115.5 453 end "railroad" widths=51.2 font=14/500 "Geist ED" fill=text
+rows/requirement:label Text 115.5 473 end "requirement" widths=81.9 font=14/500 "Geist ED" fill=text
+rows/sankey:label Text 115.5 493 end "sankey" widths=48.1 font=14/500 "Geist ED" fill=text
+rows/sequence:label Text 115.5 513 end "sequence" widths=64.6 font=14/500 "Geist ED" fill=text
+rows/state:label Text 115.5 533 end "state" widths=35 font=14/500 "Geist ED" fill=text
+rows/swimlane:label Text 115.5 553 end "swimlane" widths=63.3 font=14/500 "Geist ED" fill=text
+rows/timeline:label Text 115.5 573 end "timeline" widths=53.7 font=14/500 "Geist ED" fill=text
+rows/treemap:label Text 115.5 593 end "treemap" widths=56.2 font=14/500 "Geist ED" fill=text
+rows/treeview:label Text 115.5 613 end "treeview" widths=58.5 font=14/500 "Geist ED" fill=text
+rows/usecase:label Text 115.5 633 end "usecase" widths=55.2 font=14/500 "Geist ED" fill=text
+rows/venn:label Text 115.5 653 end "venn" widths=32.5 font=14/500 "Geist ED" fill=text
+rows/wardley:label Text 115.5 673 end "wardley" widths=53.3 font=14/500 "Geist ED" fill=text
+rows/xychart:label Text 115.5 693 end "xychart" widths=51.6 font=14/500 "Geist ED" fill=text
+cells/agentflow.looks-and-themes Rect 124.5 39 13 18 r2 fill=subtle
+cells/architecture.looks-and-themes Rect 124.5 59 13 18 r2 fill=subtle
+cells/block.looks-and-themes Rect 124.5 79 13 18 r2 fill=accentTint
+cells/block.looks-and-themes:value Text 131 92.3 middle "1" widths=4.9 font=12/500 "Geist ED" fill=text
+cells/c4.looks-and-themes Rect 124.5 99 13 18 r2 fill=accentTint
+cells/c4.looks-and-themes:value Text 131 112.3 middle "2" widths=7.6 font=12/500 "Geist ED" fill=text
+cells/class.looks-and-themes Rect 124.5 119 13 18 r2 fill=subtle
+cells/cynefin.looks-and-themes Rect 124.5 139 13 18 r2 fill=subtle
+cells/er.looks-and-themes Rect 124.5 159 13 18 r2 fill=accentTint
+cells/er.looks-and-themes:value Text 131 172.3 middle "1" widths=4.9 font=12/500 "Geist ED" fill=text
+cells/eventmodeling.looks-and-themes Rect 124.5 179 13 18 r2 fill=subtle
+cells/flowchart.looks-and-themes Rect 124.5 199 13 18 r2 fill=accent
+cells/flowchart.looks-and-themes:value Text 131 212.3 middle "3" widths=7.5 font=12/500 "Geist ED" fill=textOnAccent
+cells/gantt.looks-and-themes Rect 124.5 219 13 18 r2 fill=accentTint
+cells/gantt.looks-and-themes:value Text 131 232.3 middle "2" widths=7.6 font=12/500 "Geist ED" fill=text
+cells/gitgraph.looks-and-themes Rect 124.5 239 13 18 r2 fill=subtle
+cells/info.looks-and-themes Rect 124.5 259 13 18 r2 fill=subtle
+cells/ishikawa.looks-and-themes Rect 124.5 279 13 18 r2 fill=subtle
+cells/journey.looks-and-themes Rect 124.5 299 13 18 r2 fill=subtle
+cells/kanban.looks-and-themes Rect 124.5 319 13 18 r2 fill=subtle
+cells/mindmap.looks-and-themes Rect 124.5 339 13 18 r2 fill=subtle
+cells/packet.looks-and-themes Rect 124.5 359 13 18 r2 fill=subtle
+cells/pie.looks-and-themes Rect 124.5 379 13 18 r2 fill=accentTint
+cells/pie.looks-and-themes:value Text 131 392.3 middle "1" widths=4.9 font=12/500 "Geist ED" fill=text
+cells/quadrant.looks-and-themes Rect 124.5 399 13 18 r2 fill=subtle
+cells/radar.looks-and-themes Rect 124.5 419 13 18 r2 fill=subtle
+cells/railroad.looks-and-themes Rect 124.5 439 13 18 r2 fill=subtle
+cells/requirement.looks-and-themes Rect 124.5 459 13 18 r2 fill=subtle
+cells/sankey.looks-and-themes Rect 124.5 479 13 18 r2 fill=subtle
+cells/sequence.looks-and-themes Rect 124.5 499 13 18 r2 fill=accentTint
+cells/sequence.looks-and-themes:value Text 131 512.3 middle "2" widths=7.6 font=12/500 "Geist ED" fill=text
+cells/state.looks-and-themes Rect 124.5 519 13 18 r2 fill=subtle
+cells/swimlane.looks-and-themes Rect 124.5 539 13 18 r2 fill=accentTint
+cells/swimlane.looks-and-themes:value Text 131 552.3 middle "1" widths=4.9 font=12/500 "Geist ED" fill=text
+cells/timeline.looks-and-themes Rect 124.5 559 13 18 r2 fill=subtle
+cells/treemap.looks-and-themes Rect 124.5 579 13 18 r2 fill=subtle
+cells/treeview.looks-and-themes Rect 124.5 599 13 18 r2 fill=subtle
+cells/usecase.looks-and-themes Rect 124.5 619 13 18 r2 fill=subtle
+cells/venn.looks-and-themes Rect 124.5 639 13 18 r2 fill=subtle
+cells/wardley.looks-and-themes Rect 124.5 659 13 18 r2 fill=subtle
+cells/xychart.looks-and-themes Rect 124.5 679 13 18 r2 fill=accentTint
+cells/xychart.looks-and-themes:value Text 131 692.3 middle "1" widths=4.9 font=12/500 "Geist ED" fill=text
+cells/agentflow.drag Rect 139.5 39 13 18 r2 fill=subtle
+cells/architecture.drag Rect 139.5 59 13 18 r2 fill=subtle
+cells/block.drag Rect 139.5 79 13 18 r2 fill=subtle
+cells/c4.drag Rect 139.5 99 13 18 r2 fill=subtle
+cells/class.drag Rect 139.5 119 13 18 r2 fill=subtle
+cells/cynefin.drag Rect 139.5 139 13 18 r2 fill=subtle
+cells/er.drag Rect 139.5 159 13 18 r2 fill=subtle
+cells/eventmodeling.drag Rect 139.5 179 13 18 r2 fill=subtle
+cells/flowchart.drag Rect 139.5 199 13 18 r2 fill=accentTint
+cells/flowchart.drag:value Text 146 212.3 middle "1" widths=4.9 font=12/500 "Geist ED" fill=text
+cells/gantt.drag Rect 139.5 219 13 18 r2 fill=accentTint
+cells/gantt.drag:value Text 146 232.3 middle "1" widths=4.9 font=12/500 "Geist ED" fill=text
+cells/gitgraph.drag Rect 139.5 239 13 18 r2 fill=subtle
+cells/info.drag Rect 139.5 259 13 18 r2 fill=subtle
+cells/ishikawa.drag Rect 139.5 279 13 18 r2 fill=subtle
+cells/journey.drag Rect 139.5 299 13 18 r2 fill=subtle
+cells/kanban.drag Rect 139.5 319 13 18 r2 fill=accent
+cells/kanban.drag:value Text 146 332.3 middle "3" widths=7.5 font=12/500 "Geist ED" fill=textOnAccent
+cells/mindmap.drag Rect 139.5 339 13 18 r2 fill=subtle
+cells/packet.drag Rect 139.5 359 13 18 r2 fill=subtle
+cells/pie.drag Rect 139.5 379 13 18 r2 fill=subtle
+cells/quadrant.drag Rect 139.5 399 13 18 r2 fill=accentTint
+cells/quadrant.drag:value Text 146 412.3 middle "1" widths=4.9 font=12/500 "Geist ED" fill=text
+cells/radar.drag Rect 139.5 419 13 18 r2 fill=subtle
+cells/railroad.drag Rect 139.5 439 13 18 r2 fill=subtle
+cells/requirement.drag Rect 139.5 459 13 18 r2 fill=subtle
+cells/sankey.drag Rect 139.5 479 13 18 r2 fill=subtle
+cells/sequence.drag Rect 139.5 499 13 18 r2 fill=subtle
+cells/state.drag Rect 139.5 519 13 18 r2 fill=subtle
+cells/swimlane.drag Rect 139.5 539 13 18 r2 fill=subtle
+cells/timeline.drag Rect 139.5 559 13 18 r2 fill=subtle
+cells/treemap.drag Rect 139.5 579 13 18 r2 fill=subtle
+cells/treeview.drag Rect 139.5 599 13 18 r2 fill=subtle
+cells/usecase.drag Rect 139.5 619 13 18 r2 fill=subtle
+cells/venn.drag Rect 139.5 639 13 18 r2 fill=subtle
+cells/wardley.drag Rect 139.5 659 13 18 r2 fill=subtle
+cells/xychart.drag Rect 139.5 679 13 18 r2 fill=accentTint
+cells/xychart.drag:value Text 146 692.3 middle "1" widths=4.9 font=12/500 "Geist ED" fill=text
+cells/agentflow.motion-and-morphs Rect 154.5 39 13 18 r2 fill=subtle
+cells/architecture.motion-and-morphs Rect 154.5 59 13 18 r2 fill=subtle
+cells/block.motion-and-morphs Rect 154.5 79 13 18 r2 fill=subtle
+cells/c4.motion-and-morphs Rect 154.5 99 13 18 r2 fill=subtle
+cells/class.motion-and-morphs Rect 154.5 119 13 18 r2 fill=subtle
+cells/cynefin.motion-and-morphs Rect 154.5 139 13 18 r2 fill=subtle
+cells/er.motion-and-morphs Rect 154.5 159 13 18 r2 fill=subtle
+cells/eventmodeling.motion-and-morphs Rect 154.5 179 13 18 r2 fill=subtle
+cells/flowchart.motion-and-morphs Rect 154.5 199 13 18 r2 fill=accentText
+cells/flowchart.motion-and-morphs:value Text 161 212.3 middle "6" widths=7.2 font=12/500 "Geist ED" fill=textOnAccent
+cells/gantt.motion-and-morphs Rect 154.5 219 13 18 r2 fill=subtle
+cells/gitgraph.motion-and-morphs Rect 154.5 239 13 18 r2 fill=subtle
+cells/info.motion-and-morphs Rect 154.5 259 13 18 r2 fill=subtle
+cells/ishikawa.motion-and-morphs Rect 154.5 279 13 18 r2 fill=subtle
+cells/journey.motion-and-morphs Rect 154.5 299 13 18 r2 fill=subtle
+cells/kanban.motion-and-morphs Rect 154.5 319 13 18 r2 fill=subtle
+cells/mindmap.motion-and-morphs Rect 154.5 339 13 18 r2 fill=subtle
+cells/packet.motion-and-morphs Rect 154.5 359 13 18 r2 fill=subtle
+cells/pie.motion-and-morphs Rect 154.5 379 13 18 r2 fill=accentTint
+cells/pie.motion-and-morphs:value Text 161 392.3 middle "1" widths=4.9 font=12/500 "Geist ED" fill=text
+cells/quadrant.motion-and-morphs Rect 154.5 399 13 18 r2 fill=subtle
+cells/radar.motion-and-morphs Rect 154.5 419 13 18 r2 fill=subtle
+cells/railroad.motion-and-morphs Rect 154.5 439 13 18 r2 fill=subtle
+cells/requirement.motion-and-morphs Rect 154.5 459 13 18 r2 fill=subtle
+cells/sankey.motion-and-morphs Rect 154.5 479 13 18 r2 fill=subtle
+cells/sequence.motion-and-morphs Rect 154.5 499 13 18 r2 fill=accentTint
+cells/sequence.motion-and-morphs:value Text 161 512.3 middle "1" widths=4.9 font=12/500 "Geist ED" fill=text
+cells/state.motion-and-morphs Rect 154.5 519 13 18 r2 fill=accentTint
+cells/state.motion-and-morphs:value Text 161 532.3 middle "2" widths=7.6 font=12/500 "Geist ED" fill=text
+cells/swimlane.motion-and-morphs Rect 154.5 539 13 18 r2 fill=accentTint
+cells/swimlane.motion-and-morphs:value Text 161 552.3 middle "1" widths=4.9 font=12/500 "Geist ED" fill=text
+cells/timeline.motion-and-morphs Rect 154.5 559 13 18 r2 fill=subtle
+cells/treemap.motion-and-morphs Rect 154.5 579 13 18 r2 fill=subtle
+cells/treeview.motion-and-morphs Rect 154.5 599 13 18 r2 fill=subtle
+cells/usecase.motion-and-morphs Rect 154.5 619 13 18 r2 fill=subtle
+cells/venn.motion-and-morphs Rect 154.5 639 13 18 r2 fill=subtle
+cells/wardley.motion-and-morphs Rect 154.5 659 13 18 r2 fill=subtle
+cells/xychart.motion-and-morphs Rect 154.5 679 13 18 r2 fill=accentTint
+cells/xychart.motion-and-morphs:value Text 161 692.3 middle "1" widths=4.9 font=12/500 "Geist ED" fill=text
+cells/agentflow.formats Rect 169.5 39 13 18 r2 fill=subtle
+cells/architecture.formats Rect 169.5 59 13 18 r2 fill=subtle
+cells/block.formats Rect 169.5 79 13 18 r2 fill=subtle
+cells/c4.formats Rect 169.5 99 13 18 r2 fill=subtle
+cells/class.formats Rect 169.5 119 13 18 r2 fill=subtle
+cells/cynefin.formats Rect 169.5 139 13 18 r2 fill=subtle
+cells/er.formats Rect 169.5 159 13 18 r2 fill=accentTint
+cells/er.formats:value Text 176 172.3 middle "1" widths=4.9 font=12/500 "Geist ED" fill=text
+cells/eventmodeling.formats Rect 169.5 179 13 18 r2 fill=subtle
+cells/flowchart.formats Rect 169.5 199 13 18 r2 fill=accent
+cells/flowchart.formats:value Text 176 212.3 middle "3" widths=7.5 font=12/500 "Geist ED" fill=textOnAccent
+cells/gantt.formats Rect 169.5 219 13 18 r2 fill=subtle
+cells/gitgraph.formats Rect 169.5 239 13 18 r2 fill=subtle
+cells/info.formats Rect 169.5 259 13 18 r2 fill=subtle
+cells/ishikawa.formats Rect 169.5 279 13 18 r2 fill=subtle
+cells/journey.formats Rect 169.5 299 13 18 r2 fill=subtle
+cells/kanban.formats Rect 169.5 319 13 18 r2 fill=subtle
+cells/mindmap.formats Rect 169.5 339 13 18 r2 fill=subtle
+cells/packet.formats Rect 169.5 359 13 18 r2 fill=subtle
+cells/pie.formats Rect 169.5 379 13 18 r2 fill=accentTint
+cells/pie.formats:value Text 176 392.3 middle "1" widths=4.9 font=12/500 "Geist ED" fill=text
+cells/quadrant.formats Rect 169.5 399 13 18 r2 fill=subtle
+cells/radar.formats Rect 169.5 419 13 18 r2 fill=subtle
+cells/railroad.formats Rect 169.5 439 13 18 r2 fill=subtle
+cells/requirement.formats Rect 169.5 459 13 18 r2 fill=subtle
+cells/sankey.formats Rect 169.5 479 13 18 r2 fill=accentTint
+cells/sankey.formats:value Text 176 492.3 middle "1" widths=4.9 font=12/500 "Geist ED" fill=text
+cells/sequence.formats Rect 169.5 499 13 18 r2 fill=accentTint
+cells/sequence.formats:value Text 176 512.3 middle "1" widths=4.9 font=12/500 "Geist ED" fill=text
+cells/state.formats Rect 169.5 519 13 18 r2 fill=accentTint
+cells/state.formats:value Text 176 532.3 middle "1" widths=4.9 font=12/500 "Geist ED" fill=text
+cells/swimlane.formats Rect 169.5 539 13 18 r2 fill=subtle
+cells/timeline.formats Rect 169.5 559 13 18 r2 fill=subtle
+cells/treemap.formats Rect 169.5 579 13 18 r2 fill=subtle
+cells/treeview.formats Rect 169.5 599 13 18 r2 fill=subtle
+cells/usecase.formats Rect 169.5 619 13 18 r2 fill=subtle
+cells/venn.formats Rect 169.5 639 13 18 r2 fill=subtle
+cells/wardley.formats Rect 169.5 659 13 18 r2 fill=subtle
+cells/xychart.formats Rect 169.5 679 13 18 r2 fill=accentTint
+cells/xychart.formats:value Text 176 692.3 middle "1" widths=4.9 font=12/500 "Geist ED" fill=text
+cells/agentflow.checks-and-fixes Rect 184.5 39 13 18 r2 fill=subtle
+cells/architecture.checks-and-fixes Rect 184.5 59 13 18 r2 fill=subtle
+cells/block.checks-and-fixes Rect 184.5 79 13 18 r2 fill=subtle
+cells/c4.checks-and-fixes Rect 184.5 99 13 18 r2 fill=subtle
+cells/class.checks-and-fixes Rect 184.5 119 13 18 r2 fill=subtle
+cells/cynefin.checks-and-fixes Rect 184.5 139 13 18 r2 fill=subtle
+cells/er.checks-and-fixes Rect 184.5 159 13 18 r2 fill=subtle
+cells/eventmodeling.checks-and-fixes Rect 184.5 179 13 18 r2 fill=subtle
+cells/flowchart.checks-and-fixes Rect 184.5 199 13 18 r2 fill=accent
+cells/flowchart.checks-and-fixes:value Text 191 212.3 middle "3" widths=7.5 font=12/500 "Geist ED" fill=textOnAccent
+cells/gantt.checks-and-fixes Rect 184.5 219 13 18 r2 fill=accentTint
+cells/gantt.checks-and-fixes:value Text 191 232.3 middle "1" widths=4.9 font=12/500 "Geist ED" fill=text
+cells/gitgraph.checks-and-fixes Rect 184.5 239 13 18 r2 fill=subtle
+cells/info.checks-and-fixes Rect 184.5 259 13 18 r2 fill=subtle
+cells/ishikawa.checks-and-fixes Rect 184.5 279 13 18 r2 fill=subtle
+cells/journey.checks-and-fixes Rect 184.5 299 13 18 r2 fill=subtle
+cells/kanban.checks-and-fixes Rect 184.5 319 13 18 r2 fill=subtle
+cells/mindmap.checks-and-fixes Rect 184.5 339 13 18 r2 fill=subtle
+cells/packet.checks-and-fixes Rect 184.5 359 13 18 r2 fill=subtle
+cells/pie.checks-and-fixes Rect 184.5 379 13 18 r2 fill=subtle
+cells/quadrant.checks-and-fixes Rect 184.5 399 13 18 r2 fill=subtle
+cells/radar.checks-and-fixes Rect 184.5 419 13 18 r2 fill=subtle
+cells/railroad.checks-and-fixes Rect 184.5 439 13 18 r2 fill=subtle
+cells/requirement.checks-and-fixes Rect 184.5 459 13 18 r2 fill=subtle
+cells/sankey.checks-and-fixes Rect 184.5 479 13 18 r2 fill=subtle
+cells/sequence.checks-and-fixes Rect 184.5 499 13 18 r2 fill=accentTint
+cells/sequence.checks-and-fixes:value Text 191 512.3 middle "1" widths=4.9 font=12/500 "Geist ED" fill=text
+cells/state.checks-and-fixes Rect 184.5 519 13 18 r2 fill=subtle
+cells/swimlane.checks-and-fixes Rect 184.5 539 13 18 r2 fill=subtle
+cells/timeline.checks-and-fixes Rect 184.5 559 13 18 r2 fill=subtle
+cells/treemap.checks-and-fixes Rect 184.5 579 13 18 r2 fill=subtle
+cells/treeview.checks-and-fixes Rect 184.5 599 13 18 r2 fill=subtle
+cells/usecase.checks-and-fixes Rect 184.5 619 13 18 r2 fill=subtle
+cells/venn.checks-and-fixes Rect 184.5 639 13 18 r2 fill=subtle
+cells/wardley.checks-and-fixes Rect 184.5 659 13 18 r2 fill=subtle
+cells/xychart.checks-and-fixes Rect 184.5 679 13 18 r2 fill=subtle
+cells/agentflow.layout-and-rooms Rect 199.5 39 13 18 r2 fill=subtle
+cells/architecture.layout-and-rooms Rect 199.5 59 13 18 r2 fill=subtle
+cells/block.layout-and-rooms Rect 199.5 79 13 18 r2 fill=subtle
+cells/c4.layout-and-rooms Rect 199.5 99 13 18 r2 fill=subtle
+cells/class.layout-and-rooms Rect 199.5 119 13 18 r2 fill=subtle
+cells/cynefin.layout-and-rooms Rect 199.5 139 13 18 r2 fill=subtle
+cells/er.layout-and-rooms Rect 199.5 159 13 18 r2 fill=subtle
+cells/eventmodeling.layout-and-rooms Rect 199.5 179 13 18 r2 fill=subtle
+cells/flowchart.layout-and-rooms Rect 199.5 199 13 18 r2 fill=accentText
+cells/flowchart.layout-and-rooms:value Text 206 212.3 middle "5" widths=7.7 font=12/500 "Geist ED" fill=textOnAccent
+cells/gantt.layout-and-rooms Rect 199.5 219 13 18 r2 fill=subtle
+cells/gitgraph.layout-and-rooms Rect 199.5 239 13 18 r2 fill=subtle
+cells/info.layout-and-rooms Rect 199.5 259 13 18 r2 fill=subtle
+cells/ishikawa.layout-and-rooms Rect 199.5 279 13 18 r2 fill=subtle
+cells/journey.layout-and-rooms Rect 199.5 299 13 18 r2 fill=subtle
+cells/kanban.layout-and-rooms Rect 199.5 319 13 18 r2 fill=subtle
+cells/mindmap.layout-and-rooms Rect 199.5 339 13 18 r2 fill=accentTint
+cells/mindmap.layout-and-rooms:value Text 206 352.3 middle "1" widths=4.9 font=12/500 "Geist ED" fill=text
+cells/packet.layout-and-rooms Rect 199.5 359 13 18 r2 fill=subtle
+cells/pie.layout-and-rooms Rect 199.5 379 13 18 r2 fill=subtle
+cells/quadrant.layout-and-rooms Rect 199.5 399 13 18 r2 fill=subtle
+cells/radar.layout-and-rooms Rect 199.5 419 13 18 r2 fill=subtle
+cells/railroad.layout-and-rooms Rect 199.5 439 13 18 r2 fill=subtle
+cells/requirement.layout-and-rooms Rect 199.5 459 13 18 r2 fill=subtle
+cells/sankey.layout-and-rooms Rect 199.5 479 13 18 r2 fill=subtle
+cells/sequence.layout-and-rooms Rect 199.5 499 13 18 r2 fill=subtle
+cells/state.layout-and-rooms Rect 199.5 519 13 18 r2 fill=subtle
+cells/swimlane.layout-and-rooms Rect 199.5 539 13 18 r2 fill=subtle
+cells/timeline.layout-and-rooms Rect 199.5 559 13 18 r2 fill=subtle
+cells/treemap.layout-and-rooms Rect 199.5 579 13 18 r2 fill=subtle
+cells/treeview.layout-and-rooms Rect 199.5 599 13 18 r2 fill=subtle
+cells/usecase.layout-and-rooms Rect 199.5 619 13 18 r2 fill=subtle
+cells/venn.layout-and-rooms Rect 199.5 639 13 18 r2 fill=subtle
+cells/wardley.layout-and-rooms Rect 199.5 659 13 18 r2 fill=subtle
+cells/xychart.layout-and-rooms Rect 199.5 679 13 18 r2 fill=subtle
+cells/agentflow.png Rect 214.5 39 13 18 r2 fill=subtle
+cells/architecture.png Rect 214.5 59 13 18 r2 fill=subtle
+cells/block.png Rect 214.5 79 13 18 r2 fill=subtle
+cells/c4.png Rect 214.5 99 13 18 r2 fill=subtle
+cells/class.png Rect 214.5 119 13 18 r2 fill=subtle
+cells/cynefin.png Rect 214.5 139 13 18 r2 fill=subtle
+cells/er.png Rect 214.5 159 13 18 r2 fill=subtle
+cells/eventmodeling.png Rect 214.5 179 13 18 r2 fill=subtle
+cells/flowchart.png Rect 214.5 199 13 18 r2 fill=accentTint
+cells/flowchart.png:value Text 221 212.3 middle "1" widths=4.9 font=12/500 "Geist ED" fill=text
+cells/gantt.png Rect 214.5 219 13 18 r2 fill=subtle
+cells/gitgraph.png Rect 214.5 239 13 18 r2 fill=subtle
+cells/info.png Rect 214.5 259 13 18 r2 fill=subtle
+cells/ishikawa.png Rect 214.5 279 13 18 r2 fill=subtle
+cells/journey.png Rect 214.5 299 13 18 r2 fill=subtle
+cells/kanban.png Rect 214.5 319 13 18 r2 fill=subtle
+cells/mindmap.png Rect 214.5 339 13 18 r2 fill=subtle
+cells/packet.png Rect 214.5 359 13 18 r2 fill=subtle
+cells/pie.png Rect 214.5 379 13 18 r2 fill=subtle
+cells/quadrant.png Rect 214.5 399 13 18 r2 fill=subtle
+cells/radar.png Rect 214.5 419 13 18 r2 fill=subtle
+cells/railroad.png Rect 214.5 439 13 18 r2 fill=subtle
+cells/requirement.png Rect 214.5 459 13 18 r2 fill=subtle
+cells/sankey.png Rect 214.5 479 13 18 r2 fill=subtle
+cells/sequence.png Rect 214.5 499 13 18 r2 fill=subtle
+cells/state.png Rect 214.5 519 13 18 r2 fill=accentTint
+cells/state.png:value Text 221 532.3 middle "1" widths=4.9 font=12/500 "Geist ED" fill=text
+cells/swimlane.png Rect 214.5 539 13 18 r2 fill=subtle
+cells/timeline.png Rect 214.5 559 13 18 r2 fill=subtle
+cells/treemap.png Rect 214.5 579 13 18 r2 fill=subtle
+cells/treeview.png Rect 214.5 599 13 18 r2 fill=subtle
+cells/usecase.png Rect 214.5 619 13 18 r2 fill=subtle
+cells/venn.png Rect 214.5 639 13 18 r2 fill=subtle
+cells/wardley.png Rect 214.5 659 13 18 r2 fill=subtle
+cells/xychart.png Rect 214.5 679 13 18 r2 fill=subtle
+cells/agentflow.cli Rect 229.5 39 13 18 r2 fill=subtle
+cells/architecture.cli Rect 229.5 59 13 18 r2 fill=subtle
+cells/block.cli Rect 229.5 79 13 18 r2 fill=subtle
+cells/c4.cli Rect 229.5 99 13 18 r2 fill=subtle
+cells/class.cli Rect 229.5 119 13 18 r2 fill=subtle
+cells/cynefin.cli Rect 229.5 139 13 18 r2 fill=subtle
+cells/er.cli Rect 229.5 159 13 18 r2 fill=subtle
+cells/eventmodeling.cli Rect 229.5 179 13 18 r2 fill=subtle
+cells/flowchart.cli Rect 229.5 199 13 18 r2 fill=accentTint
+cells/flowchart.cli:value Text 236 212.3 middle "2" widths=7.6 font=12/500 "Geist ED" fill=text
+cells/gantt.cli Rect 229.5 219 13 18 r2 fill=subtle
+cells/gitgraph.cli Rect 229.5 239 13 18 r2 fill=subtle
+cells/info.cli Rect 229.5 259 13 18 r2 fill=subtle
+cells/ishikawa.cli Rect 229.5 279 13 18 r2 fill=subtle
+cells/journey.cli Rect 229.5 299 13 18 r2 fill=subtle
+cells/kanban.cli Rect 229.5 319 13 18 r2 fill=subtle
+cells/mindmap.cli Rect 229.5 339 13 18 r2 fill=subtle
+cells/packet.cli Rect 229.5 359 13 18 r2 fill=subtle
+cells/pie.cli Rect 229.5 379 13 18 r2 fill=subtle
+cells/quadrant.cli Rect 229.5 399 13 18 r2 fill=subtle
+cells/radar.cli Rect 229.5 419 13 18 r2 fill=subtle
+cells/railroad.cli Rect 229.5 439 13 18 r2 fill=subtle
+cells/requirement.cli Rect 229.5 459 13 18 r2 fill=subtle
+cells/sankey.cli Rect 229.5 479 13 18 r2 fill=subtle
+cells/sequence.cli Rect 229.5 499 13 18 r2 fill=subtle
+cells/state.cli Rect 229.5 519 13 18 r2 fill=subtle
+cells/swimlane.cli Rect 229.5 539 13 18 r2 fill=subtle
+cells/timeline.cli Rect 229.5 559 13 18 r2 fill=subtle
+cells/treemap.cli Rect 229.5 579 13 18 r2 fill=subtle
+cells/treeview.cli Rect 229.5 599 13 18 r2 fill=subtle
+cells/usecase.cli Rect 229.5 619 13 18 r2 fill=subtle
+cells/venn.cli Rect 229.5 639 13 18 r2 fill=subtle
+cells/wardley.cli Rect 229.5 659 13 18 r2 fill=subtle
+cells/xychart.cli Rect 229.5 679 13 18 r2 fill=subtle
+cells/agentflow.mcp Rect 244.5 39 13 18 r2 fill=subtle
+cells/architecture.mcp Rect 244.5 59 13 18 r2 fill=subtle
+cells/block.mcp Rect 244.5 79 13 18 r2 fill=subtle
+cells/c4.mcp Rect 244.5 99 13 18 r2 fill=subtle
+cells/class.mcp Rect 244.5 119 13 18 r2 fill=subtle
+cells/cynefin.mcp Rect 244.5 139 13 18 r2 fill=subtle
+cells/er.mcp Rect 244.5 159 13 18 r2 fill=subtle
+cells/eventmodeling.mcp Rect 244.5 179 13 18 r2 fill=subtle
+cells/flowchart.mcp Rect 244.5 199 13 18 r2 fill=accentTint
+cells/flowchart.mcp:value Text 251 212.3 middle "1" widths=4.9 font=12/500 "Geist ED" fill=text
+cells/gantt.mcp Rect 244.5 219 13 18 r2 fill=accentTint
+cells/gantt.mcp:value Text 251 232.3 middle "1" widths=4.9 font=12/500 "Geist ED" fill=text
+cells/gitgraph.mcp Rect 244.5 239 13 18 r2 fill=subtle
+cells/info.mcp Rect 244.5 259 13 18 r2 fill=subtle
+cells/ishikawa.mcp Rect 244.5 279 13 18 r2 fill=subtle
+cells/journey.mcp Rect 244.5 299 13 18 r2 fill=subtle
+cells/kanban.mcp Rect 244.5 319 13 18 r2 fill=accentTint
+cells/kanban.mcp:value Text 251 332.3 middle "1" widths=4.9 font=12/500 "Geist ED" fill=text
+cells/mindmap.mcp Rect 244.5 339 13 18 r2 fill=subtle
+cells/packet.mcp Rect 244.5 359 13 18 r2 fill=subtle
+cells/pie.mcp Rect 244.5 379 13 18 r2 fill=subtle
+cells/quadrant.mcp Rect 244.5 399 13 18 r2 fill=subtle
+cells/radar.mcp Rect 244.5 419 13 18 r2 fill=subtle
+cells/railroad.mcp Rect 244.5 439 13 18 r2 fill=subtle
+cells/requirement.mcp Rect 244.5 459 13 18 r2 fill=subtle
+cells/sankey.mcp Rect 244.5 479 13 18 r2 fill=subtle
+cells/sequence.mcp Rect 244.5 499 13 18 r2 fill=accentTint
+cells/sequence.mcp:value Text 251 512.3 middle "1" widths=4.9 font=12/500 "Geist ED" fill=text
+cells/state.mcp Rect 244.5 519 13 18 r2 fill=subtle
+cells/swimlane.mcp Rect 244.5 539 13 18 r2 fill=subtle
+cells/timeline.mcp Rect 244.5 559 13 18 r2 fill=subtle
+cells/treemap.mcp Rect 244.5 579 13 18 r2 fill=subtle
+cells/treeview.mcp Rect 244.5 599 13 18 r2 fill=subtle
+cells/usecase.mcp Rect 244.5 619 13 18 r2 fill=subtle
+cells/venn.mcp Rect 244.5 639 13 18 r2 fill=subtle
+cells/wardley.mcp Rect 244.5 659 13 18 r2 fill=subtle
+cells/xychart.mcp Rect 244.5 679 13 18 r2 fill=subtle
+cells/agentflow.custom-types Rect 259.5 39 13 18 r2 fill=subtle
+cells/architecture.custom-types Rect 259.5 59 13 18 r2 fill=subtle
+cells/block.custom-types Rect 259.5 79 13 18 r2 fill=subtle
+cells/c4.custom-types Rect 259.5 99 13 18 r2 fill=subtle
+cells/class.custom-types Rect 259.5 119 13 18 r2 fill=subtle
+cells/cynefin.custom-types Rect 259.5 139 13 18 r2 fill=subtle
+cells/er.custom-types Rect 259.5 159 13 18 r2 fill=subtle
+cells/eventmodeling.custom-types Rect 259.5 179 13 18 r2 fill=subtle
+cells/flowchart.custom-types Rect 259.5 199 13 18 r2 fill=accentTint
+cells/flowchart.custom-types:value Text 266 212.3 middle "1" widths=4.9 font=12/500 "Geist ED" fill=text
+cells/gantt.custom-types Rect 259.5 219 13 18 r2 fill=subtle
+cells/gitgraph.custom-types Rect 259.5 239 13 18 r2 fill=subtle
+cells/info.custom-types Rect 259.5 259 13 18 r2 fill=subtle
+cells/ishikawa.custom-types Rect 259.5 279 13 18 r2 fill=subtle
+cells/journey.custom-types Rect 259.5 299 13 18 r2 fill=subtle
+cells/kanban.custom-types Rect 259.5 319 13 18 r2 fill=subtle
+cells/mindmap.custom-types Rect 259.5 339 13 18 r2 fill=subtle
+cells/packet.custom-types Rect 259.5 359 13 18 r2 fill=subtle
+cells/pie.custom-types Rect 259.5 379 13 18 r2 fill=subtle
+cells/quadrant.custom-types Rect 259.5 399 13 18 r2 fill=subtle
+cells/radar.custom-types Rect 259.5 419 13 18 r2 fill=subtle
+cells/railroad.custom-types Rect 259.5 439 13 18 r2 fill=subtle
+cells/requirement.custom-types Rect 259.5 459 13 18 r2 fill=subtle
+cells/sankey.custom-types Rect 259.5 479 13 18 r2 fill=subtle
+cells/sequence.custom-types Rect 259.5 499 13 18 r2 fill=subtle
+cells/state.custom-types Rect 259.5 519 13 18 r2 fill=subtle
+cells/swimlane.custom-types Rect 259.5 539 13 18 r2 fill=subtle
+cells/timeline.custom-types Rect 259.5 559 13 18 r2 fill=subtle
+cells/treemap.custom-types Rect 259.5 579 13 18 r2 fill=subtle
+cells/treeview.custom-types Rect 259.5 599 13 18 r2 fill=subtle
+cells/usecase.custom-types Rect 259.5 619 13 18 r2 fill=subtle
+cells/venn.custom-types Rect 259.5 639 13 18 r2 fill=subtle
+cells/wardley.custom-types Rect 259.5 659 13 18 r2 fill=subtle
+cells/xychart.custom-types Rect 259.5 679 13 18 r2 fill=subtle
+cells/agentflow.generative-ui Rect 274.5 39 13 18 r2 fill=subtle
+cells/architecture.generative-ui Rect 274.5 59 13 18 r2 fill=subtle
+cells/block.generative-ui Rect 274.5 79 13 18 r2 fill=subtle
+cells/c4.generative-ui Rect 274.5 99 13 18 r2 fill=subtle
+cells/class.generative-ui Rect 274.5 119 13 18 r2 fill=subtle
+cells/cynefin.generative-ui Rect 274.5 139 13 18 r2 fill=subtle
+cells/er.generative-ui Rect 274.5 159 13 18 r2 fill=subtle
+cells/eventmodeling.generative-ui Rect 274.5 179 13 18 r2 fill=subtle
+cells/flowchart.generative-ui Rect 274.5 199 13 18 r2 fill=accentTint
+cells/flowchart.generative-ui:value Text 281 212.3 middle "1" widths=4.9 font=12/500 "Geist ED" fill=text
+cells/gantt.generative-ui Rect 274.5 219 13 18 r2 fill=accentTint
+cells/gantt.generative-ui:value Text 281 232.3 middle "1" widths=4.9 font=12/500 "Geist ED" fill=text
+cells/gitgraph.generative-ui Rect 274.5 239 13 18 r2 fill=subtle
+cells/info.generative-ui Rect 274.5 259 13 18 r2 fill=subtle
+cells/ishikawa.generative-ui Rect 274.5 279 13 18 r2 fill=subtle
+cells/journey.generative-ui Rect 274.5 299 13 18 r2 fill=subtle
+cells/kanban.generative-ui Rect 274.5 319 13 18 r2 fill=subtle
+cells/mindmap.generative-ui Rect 274.5 339 13 18 r2 fill=subtle
+cells/packet.generative-ui Rect 274.5 359 13 18 r2 fill=subtle
+cells/pie.generative-ui Rect 274.5 379 13 18 r2 fill=subtle
+cells/quadrant.generative-ui Rect 274.5 399 13 18 r2 fill=subtle
+cells/radar.generative-ui Rect 274.5 419 13 18 r2 fill=subtle
+cells/railroad.generative-ui Rect 274.5 439 13 18 r2 fill=subtle
+cells/requirement.generative-ui Rect 274.5 459 13 18 r2 fill=subtle
+cells/sankey.generative-ui Rect 274.5 479 13 18 r2 fill=subtle
+cells/sequence.generative-ui Rect 274.5 499 13 18 r2 fill=subtle
+cells/state.generative-ui Rect 274.5 519 13 18 r2 fill=accentTint
+cells/state.generative-ui:value Text 281 532.3 middle "1" widths=4.9 font=12/500 "Geist ED" fill=text
+cells/swimlane.generative-ui Rect 274.5 539 13 18 r2 fill=subtle
+cells/timeline.generative-ui Rect 274.5 559 13 18 r2 fill=subtle
+cells/treemap.generative-ui Rect 274.5 579 13 18 r2 fill=subtle
+cells/treeview.generative-ui Rect 274.5 599 13 18 r2 fill=subtle
+cells/usecase.generative-ui Rect 274.5 619 13 18 r2 fill=subtle
+cells/venn.generative-ui Rect 274.5 639 13 18 r2 fill=subtle
+cells/wardley.generative-ui Rect 274.5 659 13 18 r2 fill=subtle
+cells/xychart.generative-ui Rect 274.5 679 13 18 r2 fill=subtle
+cells/agentflow.the-character Rect 289.5 39 13 18 r2 fill=subtle
+cells/architecture.the-character Rect 289.5 59 13 18 r2 fill=subtle
+cells/block.the-character Rect 289.5 79 13 18 r2 fill=subtle
+cells/c4.the-character Rect 289.5 99 13 18 r2 fill=subtle
+cells/class.the-character Rect 289.5 119 13 18 r2 fill=subtle
+cells/cynefin.the-character Rect 289.5 139 13 18 r2 fill=subtle
+cells/er.the-character Rect 289.5 159 13 18 r2 fill=subtle
+cells/eventmodeling.the-character Rect 289.5 179 13 18 r2 fill=subtle
+cells/flowchart.the-character Rect 289.5 199 13 18 r2 fill=accentTint
+cells/flowchart.the-character:value Text 296 212.3 middle "1" widths=4.9 font=12/500 "Geist ED" fill=text
+cells/gantt.the-character Rect 289.5 219 13 18 r2 fill=subtle
+cells/gitgraph.the-character Rect 289.5 239 13 18 r2 fill=subtle
+cells/info.the-character Rect 289.5 259 13 18 r2 fill=subtle
+cells/ishikawa.the-character Rect 289.5 279 13 18 r2 fill=subtle
+cells/journey.the-character Rect 289.5 299 13 18 r2 fill=subtle
+cells/kanban.the-character Rect 289.5 319 13 18 r2 fill=subtle
+cells/mindmap.the-character Rect 289.5 339 13 18 r2 fill=subtle
+cells/packet.the-character Rect 289.5 359 13 18 r2 fill=subtle
+cells/pie.the-character Rect 289.5 379 13 18 r2 fill=subtle
+cells/quadrant.the-character Rect 289.5 399 13 18 r2 fill=subtle
+cells/radar.the-character Rect 289.5 419 13 18 r2 fill=subtle
+cells/railroad.the-character Rect 289.5 439 13 18 r2 fill=subtle
+cells/requirement.the-character Rect 289.5 459 13 18 r2 fill=subtle
+cells/sankey.the-character Rect 289.5 479 13 18 r2 fill=subtle
+cells/sequence.the-character Rect 289.5 499 13 18 r2 fill=accentTint
+cells/sequence.the-character:value Text 296 512.3 middle "1" widths=4.9 font=12/500 "Geist ED" fill=text
+cells/state.the-character Rect 289.5 519 13 18 r2 fill=subtle
+cells/swimlane.the-character Rect 289.5 539 13 18 r2 fill=subtle
+cells/timeline.the-character Rect 289.5 559 13 18 r2 fill=subtle
+cells/treemap.the-character Rect 289.5 579 13 18 r2 fill=subtle
+cells/treeview.the-character Rect 289.5 599 13 18 r2 fill=subtle
+cells/usecase.the-character Rect 289.5 619 13 18 r2 fill=subtle
+cells/venn.the-character Rect 289.5 639 13 18 r2 fill=subtle
+cells/wardley.the-character Rect 289.5 659 13 18 r2 fill=subtle
+cells/xychart.the-character Rect 289.5 679 13 18 r2 fill=subtle
+cells/agentflow.testing Rect 304.5 39 13 18 r2 fill=subtle
+cells/architecture.testing Rect 304.5 59 13 18 r2 fill=subtle
+cells/block.testing Rect 304.5 79 13 18 r2 fill=subtle
+cells/c4.testing Rect 304.5 99 13 18 r2 fill=subtle
+cells/class.testing Rect 304.5 119 13 18 r2 fill=subtle
+cells/cynefin.testing Rect 304.5 139 13 18 r2 fill=subtle
+cells/er.testing Rect 304.5 159 13 18 r2 fill=subtle
+cells/eventmodeling.testing Rect 304.5 179 13 18 r2 fill=subtle
+cells/flowchart.testing Rect 304.5 199 13 18 r2 fill=accentTint
+cells/flowchart.testing:value Text 311 212.3 middle "2" widths=7.6 font=12/500 "Geist ED" fill=text
+cells/gantt.testing Rect 304.5 219 13 18 r2 fill=subtle
+cells/gitgraph.testing Rect 304.5 239 13 18 r2 fill=subtle
+cells/info.testing Rect 304.5 259 13 18 r2 fill=subtle
+cells/ishikawa.testing Rect 304.5 279 13 18 r2 fill=subtle
+cells/journey.testing Rect 304.5 299 13 18 r2 fill=subtle
+cells/kanban.testing Rect 304.5 319 13 18 r2 fill=accentTint
+cells/kanban.testing:value Text 311 332.3 middle "1" widths=4.9 font=12/500 "Geist ED" fill=text
+cells/mindmap.testing Rect 304.5 339 13 18 r2 fill=subtle
+cells/packet.testing Rect 304.5 359 13 18 r2 fill=subtle
+cells/pie.testing Rect 304.5 379 13 18 r2 fill=subtle
+cells/quadrant.testing Rect 304.5 399 13 18 r2 fill=subtle
+cells/radar.testing Rect 304.5 419 13 18 r2 fill=subtle
+cells/railroad.testing Rect 304.5 439 13 18 r2 fill=subtle
+cells/requirement.testing Rect 304.5 459 13 18 r2 fill=subtle
+cells/sankey.testing Rect 304.5 479 13 18 r2 fill=subtle
+cells/sequence.testing Rect 304.5 499 13 18 r2 fill=accentTint
+cells/sequence.testing:value Text 311 512.3 middle "1" widths=4.9 font=12/500 "Geist ED" fill=text
+cells/state.testing Rect 304.5 519 13 18 r2 fill=subtle
+cells/swimlane.testing Rect 304.5 539 13 18 r2 fill=subtle
+cells/timeline.testing Rect 304.5 559 13 18 r2 fill=subtle
+cells/treemap.testing Rect 304.5 579 13 18 r2 fill=subtle
+cells/treeview.testing Rect 304.5 599 13 18 r2 fill=subtle
+cells/usecase.testing Rect 304.5 619 13 18 r2 fill=subtle
+cells/venn.testing Rect 304.5 639 13 18 r2 fill=subtle
+cells/wardley.testing Rect 304.5 659 13 18 r2 fill=subtle
+cells/xychart.testing Rect 304.5 679 13 18 r2 fill=subtle
+cells/agentflow.accessibility Rect 319.5 39 13 18 r2 fill=subtle
+cells/architecture.accessibility Rect 319.5 59 13 18 r2 fill=subtle
+cells/block.accessibility Rect 319.5 79 13 18 r2 fill=subtle
+cells/c4.accessibility Rect 319.5 99 13 18 r2 fill=subtle
+cells/class.accessibility Rect 319.5 119 13 18 r2 fill=subtle
+cells/cynefin.accessibility Rect 319.5 139 13 18 r2 fill=subtle
+cells/er.accessibility Rect 319.5 159 13 18 r2 fill=subtle
+cells/eventmodeling.accessibility Rect 319.5 179 13 18 r2 fill=subtle
+cells/flowchart.accessibility Rect 319.5 199 13 18 r2 fill=accentTint
+cells/flowchart.accessibility:value Text 326 212.3 middle "1" widths=4.9 font=12/500 "Geist ED" fill=text
+cells/gantt.accessibility Rect 319.5 219 13 18 r2 fill=subtle
+cells/gitgraph.accessibility Rect 319.5 239 13 18 r2 fill=subtle
+cells/info.accessibility Rect 319.5 259 13 18 r2 fill=subtle
+cells/ishikawa.accessibility Rect 319.5 279 13 18 r2 fill=subtle
+cells/journey.accessibility Rect 319.5 299 13 18 r2 fill=subtle
+cells/kanban.accessibility Rect 319.5 319 13 18 r2 fill=subtle
+cells/mindmap.accessibility Rect 319.5 339 13 18 r2 fill=subtle
+cells/packet.accessibility Rect 319.5 359 13 18 r2 fill=subtle
+cells/pie.accessibility Rect 319.5 379 13 18 r2 fill=accentTint
+cells/pie.accessibility:value Text 326 392.3 middle "1" widths=4.9 font=12/500 "Geist ED" fill=text
+cells/quadrant.accessibility Rect 319.5 399 13 18 r2 fill=subtle
+cells/radar.accessibility Rect 319.5 419 13 18 r2 fill=subtle
+cells/railroad.accessibility Rect 319.5 439 13 18 r2 fill=subtle
+cells/requirement.accessibility Rect 319.5 459 13 18 r2 fill=subtle
+cells/sankey.accessibility Rect 319.5 479 13 18 r2 fill=subtle
+cells/sequence.accessibility Rect 319.5 499 13 18 r2 fill=subtle
+cells/state.accessibility Rect 319.5 519 13 18 r2 fill=subtle
+cells/swimlane.accessibility Rect 319.5 539 13 18 r2 fill=subtle
+cells/timeline.accessibility Rect 319.5 559 13 18 r2 fill=subtle
+cells/treemap.accessibility Rect 319.5 579 13 18 r2 fill=subtle
+cells/treeview.accessibility Rect 319.5 599 13 18 r2 fill=subtle
+cells/usecase.accessibility Rect 319.5 619 13 18 r2 fill=subtle
+cells/venn.accessibility Rect 319.5 639 13 18 r2 fill=subtle
+cells/wardley.accessibility Rect 319.5 659 13 18 r2 fill=subtle
+cells/xychart.accessibility Rect 319.5 679 13 18 r2 fill=subtle
+cells/agentflow.effect-integration-and-boards Rect 334.5 39 13 18 r2 fill=subtle
+cells/architecture.effect-integration-and-boards Rect 334.5 59 13 18 r2 fill=subtle
+cells/block.effect-integration-and-boards Rect 334.5 79 13 18 r2 fill=subtle
+cells/c4.effect-integration-and-boards Rect 334.5 99 13 18 r2 fill=subtle
+cells/class.effect-integration-and-boards Rect 334.5 119 13 18 r2 fill=subtle
+cells/cynefin.effect-integration-and-boards Rect 334.5 139 13 18 r2 fill=subtle
+cells/er.effect-integration-and-boards Rect 334.5 159 13 18 r2 fill=accentTint
+cells/er.effect-integration-and-boards:value Text 341 172.3 middle "1" widths=4.9 font=12/500 "Geist ED" fill=text
+cells/eventmodeling.effect-integration-and-boards Rect 334.5 179 13 18 r2 fill=subtle
+cells/flowchart.effect-integration-and-boards Rect 334.5 199 13 18 r2 fill=accentTint
+cells/flowchart.effect-integration-and-boards:value Text 341 212.3 middle "1" widths=4.9 font=12/500 "Geist ED" fill=text
+cells/gantt.effect-integration-and-boards Rect 334.5 219 13 18 r2 fill=subtle
+cells/gitgraph.effect-integration-and-boards Rect 334.5 239 13 18 r2 fill=subtle
+cells/info.effect-integration-and-boards Rect 334.5 259 13 18 r2 fill=subtle
+cells/ishikawa.effect-integration-and-boards Rect 334.5 279 13 18 r2 fill=subtle
+cells/journey.effect-integration-and-boards Rect 334.5 299 13 18 r2 fill=subtle
+cells/kanban.effect-integration-and-boards Rect 334.5 319 13 18 r2 fill=subtle
+cells/mindmap.effect-integration-and-boards Rect 334.5 339 13 18 r2 fill=subtle
+cells/packet.effect-integration-and-boards Rect 334.5 359 13 18 r2 fill=subtle
+cells/pie.effect-integration-and-boards Rect 334.5 379 13 18 r2 fill=subtle
+cells/quadrant.effect-integration-and-boards Rect 334.5 399 13 18 r2 fill=subtle
+cells/radar.effect-integration-and-boards Rect 334.5 419 13 18 r2 fill=subtle
+cells/railroad.effect-integration-and-boards Rect 334.5 439 13 18 r2 fill=subtle
+cells/requirement.effect-integration-and-boards Rect 334.5 459 13 18 r2 fill=subtle
+cells/sankey.effect-integration-and-boards Rect 334.5 479 13 18 r2 fill=subtle
+cells/sequence.effect-integration-and-boards Rect 334.5 499 13 18 r2 fill=accentTint
+cells/sequence.effect-integration-and-boards:value Text 341 512.3 middle "1" widths=4.9 font=12/500 "Geist ED" fill=text
+cells/state.effect-integration-and-boards Rect 334.5 519 13 18 r2 fill=subtle
+cells/swimlane.effect-integration-and-boards Rect 334.5 539 13 18 r2 fill=subtle
+cells/timeline.effect-integration-and-boards Rect 334.5 559 13 18 r2 fill=accentTint
+cells/timeline.effect-integration-and-boards:value Text 341 572.3 middle "1" widths=4.9 font=12/500 "Geist ED" fill=text
+cells/treemap.effect-integration-and-boards Rect 334.5 579 13 18 r2 fill=subtle
+cells/treeview.effect-integration-and-boards Rect 334.5 599 13 18 r2 fill=subtle
+cells/usecase.effect-integration-and-boards Rect 334.5 619 13 18 r2 fill=subtle
+cells/venn.effect-integration-and-boards Rect 334.5 639 13 18 r2 fill=subtle
+cells/wardley.effect-integration-and-boards Rect 334.5 659 13 18 r2 fill=subtle
+cells/xychart.effect-integration-and-boards Rect 334.5 679 13 18 r2 fill=accentTint
+cells/xychart.effect-integration-and-boards:value Text 341 692.3 middle "1" widths=4.9 font=12/500 "Geist ED" fill=text
+cells/agentflow.performance-and-scale Rect 349.5 39 13 18 r2 fill=subtle
+cells/architecture.performance-and-scale Rect 349.5 59 13 18 r2 fill=subtle
+cells/block.performance-and-scale Rect 349.5 79 13 18 r2 fill=subtle
+cells/c4.performance-and-scale Rect 349.5 99 13 18 r2 fill=subtle
+cells/class.performance-and-scale Rect 349.5 119 13 18 r2 fill=subtle
+cells/cynefin.performance-and-scale Rect 349.5 139 13 18 r2 fill=subtle
+cells/er.performance-and-scale Rect 349.5 159 13 18 r2 fill=subtle
+cells/eventmodeling.performance-and-scale Rect 349.5 179 13 18 r2 fill=subtle
+cells/flowchart.performance-and-scale Rect 349.5 199 13 18 r2 fill=accentTint
+cells/flowchart.performance-and-scale:value Text 356 212.3 middle "1" widths=4.9 font=12/500 "Geist ED" fill=text
+cells/gantt.performance-and-scale Rect 349.5 219 13 18 r2 fill=subtle
+cells/gitgraph.performance-and-scale Rect 349.5 239 13 18 r2 fill=subtle
+cells/info.performance-and-scale Rect 349.5 259 13 18 r2 fill=subtle
+cells/ishikawa.performance-and-scale Rect 349.5 279 13 18 r2 fill=subtle
+cells/journey.performance-and-scale Rect 349.5 299 13 18 r2 fill=subtle
+cells/kanban.performance-and-scale Rect 349.5 319 13 18 r2 fill=subtle
+cells/mindmap.performance-and-scale Rect 349.5 339 13 18 r2 fill=subtle
+cells/packet.performance-and-scale Rect 349.5 359 13 18 r2 fill=subtle
+cells/pie.performance-and-scale Rect 349.5 379 13 18 r2 fill=subtle
+cells/quadrant.performance-and-scale Rect 349.5 399 13 18 r2 fill=subtle
+cells/radar.performance-and-scale Rect 349.5 419 13 18 r2 fill=subtle
+cells/railroad.performance-and-scale Rect 349.5 439 13 18 r2 fill=subtle
+cells/requirement.performance-and-scale Rect 349.5 459 13 18 r2 fill=subtle
+cells/sankey.performance-and-scale Rect 349.5 479 13 18 r2 fill=subtle
+cells/sequence.performance-and-scale Rect 349.5 499 13 18 r2 fill=accentTint
+cells/sequence.performance-and-scale:value Text 356 512.3 middle "1" widths=4.9 font=12/500 "Geist ED" fill=text
+cells/state.performance-and-scale Rect 349.5 519 13 18 r2 fill=subtle
+cells/swimlane.performance-and-scale Rect 349.5 539 13 18 r2 fill=subtle
+cells/timeline.performance-and-scale Rect 349.5 559 13 18 r2 fill=subtle
+cells/treemap.performance-and-scale Rect 349.5 579 13 18 r2 fill=subtle
+cells/treeview.performance-and-scale Rect 349.5 599 13 18 r2 fill=subtle
+cells/usecase.performance-and-scale Rect 349.5 619 13 18 r2 fill=subtle
+cells/venn.performance-and-scale Rect 349.5 639 13 18 r2 fill=subtle
+cells/wardley.performance-and-scale Rect 349.5 659 13 18 r2 fill=subtle
+cells/xychart.performance-and-scale Rect 349.5 679 13 18 r2 fill=subtle
+legend:unit Text 16 726.8 start "rows:" widths=31.8 font=12/500 "Geist ED" fill=text2
+legend:0 Rect 63.8 716 12 12 r2 fill=subtle stroke=border strokeWidth=1
+legend:0:label Text 79.8 726.8 start "0" widths=8.1 font=12/500 "Geist ED" fill=text
+legend:1 Rect 103.9 716 12 12 r2 fill=accentTint stroke=border strokeWidth=1
+legend:1:label Text 119.9 726.8 start "1–2" widths=19.6 font=12/500 "Geist ED" fill=text
+legend:2 Rect 155.4 716 12 12 r2 fill=accent stroke=border strokeWidth=1
+legend:2:label Text 171.4 726.8 start "3" widths=7.5 font=12/500 "Geist ED" fill=text
+legend:3 Rect 194.9 716 12 12 r2 fill=accentText stroke=border strokeWidth=1
+legend:3:label Text 210.9 726.8 start "5–6" widths=22.1 font=12/500 "Geist ED" fill=text
+columns/looks-and-themes:key Text 16 752.8 start "1 Looks and themes" widths=112.6 font=12/500 "Geist ED" fill=text
+columns/drag:key Text 144.6 752.8 start "2 Drag" widths=37.7 font=12/500 "Geist ED" fill=text
+columns/motion-and-morphs:key Text 198.3 752.8 start "3 Motion and morphs" widths=120.6 font=12/500 "Geist ED" fill=text
+columns/formats:key Text 16 774.8 start "4 Formats" widths=58.2 font=12/500 "Geist ED" fill=text
+columns/checks-and-fixes:key Text 90.2 774.8 start "5 Checks and fixes" widths=109.4 font=12/500 "Geist ED" fill=text
+columns/layout-and-rooms:key Text 215.5 774.8 start "6 Layout and rooms" widths=112.5 font=12/500 "Geist ED" fill=text
+columns/png:key Text 16 796.8 start "7 PNG" widths=34.7 font=12/500 "Geist ED" fill=text
+columns/cli:key Text 66.7 796.8 start "8 CLI" widths=29.3 font=12/500 "Geist ED" fill=text
+columns/mcp:key Text 112 796.8 start "9 MCP" widths=37.3 font=12/500 "Geist ED" fill=text
+columns/custom-types:key Text 165.3 796.8 start "10 Custom types" widths=95.6 font=12/500 "Geist ED" fill=text
+columns/generative-ui:key Text 277 796.8 start "11 Generative UI" widths=89.9 font=12/500 "Geist ED" fill=text
+columns/the-character:key Text 16 818.8 start "12 The character" widths=94.6 font=12/500 "Geist ED" fill=text
+columns/testing:key Text 126.6 818.8 start "13 Testing" widths=57.8 font=12/500 "Geist ED" fill=text
+columns/accessibility:key Text 200.4 818.8 start "14 Accessibility" widths=88.4 font=12/500 "Geist ED" fill=text
+columns/effect-integration-and-boards:key Text 16 840.8 start "15 Effect integration and boards" widths=183.8 font=12/500 "Geist ED" fill=text
+columns/performance-and-scale:key Text 215.8 840.8 start "16 Performance and scale" widths=146.8 font=12/500 "Geist ED" fill=text

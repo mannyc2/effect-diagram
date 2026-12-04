@@ -67,6 +67,41 @@ const write = (file: string, value: object): void => {
   })
 }
 
+// Commits per day: every commit on every branch of this repository, by the day of its author date.
+{
+  const counts = new Map<string, number>()
+  for (const day of sh("git log --all --format=%ad --date=short").split("\n")) {
+    counts.set(day, (counts.get(day) ?? 0) + 1)
+  }
+  write("commits-per-day.json", {
+    command: "git log --all --format=%ad --date=short, counted per day",
+    days: [...counts].sort(([a], [b]) => a.localeCompare(b)).map(([day, commits]) => ({ day, commits }))
+  })
+}
+
+// The catalog's coverage: for each feature group (catalog §B) and each of the 33 types, how many rows draw it.
+{
+  const { keys, names } = await import("../src/types.ts")
+  const catalog = (await import("../src/catalog.json", { with: { type: "json" } })).default as ReadonlyArray<{
+    readonly id: string
+    readonly group: string
+    readonly types: ReadonlyArray<string>
+  }>
+  // The type groups (catalog §A) are named by their types; the rest are the feature groups.
+  const typeGroups = new Set(Object.values(names))
+  const groups = [...new Set(catalog.map((r) => r.group))].filter((g) => !typeGroups.has(g))
+  write("catalog-coverage.json", {
+    command: "apps/docs/src/catalog.json: the feature groups' rows, counted by group and by each type a row names",
+    groups: groups.map((group) => ({
+      group,
+      rows: catalog.filter((r) => r.group === group).length,
+      types: Object.fromEntries(
+        keys.map((k) => [k, catalog.filter((r) => r.group === group && r.types.includes(k)).length])
+      )
+    }))
+  })
+}
+
 // The agent sessions: what each answered when recorded.
 {
   const { session } = await import("../examples/code/mcp-agent-fix.ts")

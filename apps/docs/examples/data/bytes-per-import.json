@@ -1,5 +1,5 @@
 {
-  "at": "446f5d1d",
+  "at": "48a6f4b3",
   "command": "bench/budgets.json bytes.entries (measured by bun bench/gates/bytes.ts)",
   "rows": [
     {

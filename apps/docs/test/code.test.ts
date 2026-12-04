@@ -11,6 +11,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import * as describeAll from "../examples/code/a11y-describe-all.ts"
+import * as keyboardBoard from "../examples/code/a11y-keyboard-board.ts"
 import * as contrastDark from "../examples/code/check-contrast-dark.ts"
 import * as ganttCheck from "../examples/code/check-gantt-missing-dependency.ts"
 import * as ci from "../examples/code/cli-check-in-ci.ts"
@@ -40,6 +41,7 @@ import * as morph from "../examples/code/morph-bars-pie-donut.ts"
 import * as edit from "../examples/code/motion-edit-plays.ts"
 import * as reduced from "../examples/code/motion-reduced.ts"
 import * as bytesPer from "../examples/code/perf-bytes-per-import.ts"
+import * as longSequence from "../examples/code/perf-large-sequence.ts"
 import * as pngCli from "../examples/code/png-cli-draw.ts"
 import * as room from "../examples/code/room-phone-desktop.ts"
 import * as transcript from "../examples/code/testing-mcp-transcript.ts"
@@ -75,6 +77,25 @@ const catalogGroup = (id: string): string | undefined => catalog.find((r) => r.i
 const recorded = (file: string): unknown => JSON.parse(data(file).text).turns
 
 const checks: Readonly<Record<string, () => void | Promise<void>>> = {
+  "a11y-keyboard-board": async () => {
+    // Every key is said: the arrows pin the parts they reach, Enter holds, Escape lets go.
+    const said = await Effect.runPromise(keyboardBoard.session)
+    expect(said.map(([key]) => key)).toEqual([...keyboardBoard.keys])
+    expect(said[1]?.[1]).toBe("2. Determine if you are eligible, pinned.")
+    expect(said[2]?.[1]).toMatch(/^Holding 2\. Determine if you are eligible\./)
+    expect(said[3]?.[1]).toBe("2. Determine if you are eligible, pinned.")
+    for (const [key, words] of said) expect(words, key).not.toBe("")
+  },
+  "perf-large-sequence": () => {
+    // All 300 messages drawn, narrow and wide, and no word shrinks: the drawing grows down instead.
+    for (const width of [390, 1440]) {
+      const d = longSequence.drawnAt(width)
+      expect(d.steps, `${width}`).toBe(longSequence.count)
+      expect(d.smallestText, `${width}`).toBeGreaterThanOrEqual(14)
+      expect(d.height, `${width}`).toBeGreaterThan(width)
+      expect(d.problems.filter((p) => p.severity !== "info"), `${width}`).toEqual([])
+    }
+  },
   "look-govuk-colours": () => {
     // Every promised pair passes; both models draw in the look; the sheet paints with GOV.UK's black and blue.
     expect(govuk.audit).toEqual([])

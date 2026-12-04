@@ -69,8 +69,11 @@ import * as longSequence from "../examples/code/perf-large-sequence.ts"
 import * as layoutLive from "../examples/code/perf-layout-budgets.ts"
 import * as pngCli from "../examples/code/png-cli-draw.ts"
 import * as room from "../examples/code/room-phone-desktop.ts"
+import * as dragStates from "../examples/code/testing-drag-states.ts"
+import * as asTest from "../examples/code/testing-every-example.ts"
 import * as transcript from "../examples/code/testing-mcp-transcript.ts"
 import * as bounds from "../examples/code/testing-picture-bounds.ts"
+import * as propertyModels from "../examples/code/testing-property-models.ts"
 import * as testFont from "../examples/code/testing-testfont.ts"
 import * as downloads from "../examples/code/xychart-effect-downloads.ts"
 import catalog from "../src/catalog.json" with { type: "json" }
@@ -464,6 +467,30 @@ const checks: Readonly<Record<string, () => void | Promise<void>>> = {
       [{ op: "replace", path: `/cards/${s.card}/column`, value: "bug" }],
       true
     ])
+  },
+  "testing-property-models": async () => {
+    // Three models of every type for the seed, each drawn with no error; the seed gives the same models again.
+    const all = await Effect.runPromise(propertyModels.every)
+    expect(all.map((r) => r.models)).toEqual(keys.map(() => 3))
+    expect(all.flatMap((r) => r.errors)).toEqual([])
+    const again = await Effect.runPromise(propertyModels.sample(Flowchart))
+    expect(again).toEqual(await Effect.runPromise(propertyModels.sample(Flowchart)))
+  },
+  "testing-drag-states": async () => {
+    // Every card's every state applies and checks clean.
+    const states = await Effect.runPromise(dragStates.walked)
+    expect(states.length).toBeGreaterThan(dragStates.model.cards.length)
+    expect(states.filter((s) => s.errors.length > 0)).toEqual([])
+  },
+  "testing-every-example": () => {
+    // The test for one example, run on this one and two others, gives what the docs' test checks: the declared
+    // problems, the committed snapshots, safe SVGs.
+    for (const id of ["testing-every-example", "flowchart-ready-gate", "check-limits"]) {
+      const run = asTest.asTest(byId(id))
+      expect(run.raised, id).toEqual(run.declared)
+      for (const s of run.snapshots) expect(s.text, id).toBe(read(`test/snapshots/${id}.${s.width}.txt`))
+      expect(run.svgs.every(Boolean), id).toBe(true)
+    }
   },
   "drag-choices-sheet": () =>
     inFolder((dir) => {

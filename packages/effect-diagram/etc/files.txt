@@ -84,6 +84,8 @@ dist/internal/color.d.ts
 dist/internal/color.js
 dist/internal/compose.d.ts
 dist/internal/compose.js
+dist/internal/cuts.d.ts
+dist/internal/cuts.js
 dist/internal/drag.d.ts
 dist/internal/drag.js
 dist/internal/dragGen.d.ts

@@ -16,6 +16,7 @@
  * @since 1.0.0
  */
 import type * as Diagram from "./Diagram.ts"
+import { cuts } from "./internal/cuts.ts"
 import * as Keys from "./internal/keys.ts"
 import * as Run from "./internal/run.ts"
 import type * as Kernel from "./Kernel.ts"
@@ -140,6 +141,9 @@ export const run = <M>(
   )
   const tried: Array<Scene.Fit["tried"][number]> = []
   const blocked = new Set<string>()
+  // An attempt with an earlier one's settings, restatement and last scene (a form whose wants the author's settings
+  // block) draws what that one drew: it is not drawn again.
+  const drawnAs: Array<{ readonly as: unknown; readonly scene: Scene.Scene }> = []
   let last: (() => Kernel.Run<Scene.Scene>) | undefined
   const attempt = (k: number): Kernel.Run<Scene.Scene> => {
     const a = attempts[k] ?? { form: { name: "as-is" }, index: 0, tight: false, turn: false }
@@ -189,7 +193,10 @@ export const run = <M>(
       const fit = { ...record, smallestText: smallest(scene) * scale, changes: [...changes, ...scene.fit.changes] }
       return Run.done({ ...scene, fit: { ...fit, problems: [...moved, ...lost, ...scene.fit.problems] } })
     }
-    return Run.flatMap(draw(drawn, settings, width, previous), (scene) => {
+    const as = [settings, patch, previous]
+    const known = drawnAs.find((d) => Keys.same(d.as, as))?.scene
+    return Run.flatMap(known === undefined ? draw(drawn, settings, width, previous) : Run.done(known), (scene) => {
+      drawnAs.push({ as, scene })
       const small = smallest(scene)
       tried.push({ form: name, needed: scene.width, smallestText: small })
       const floor = small > 0 ? minText / small : 0
@@ -225,20 +232,5 @@ export const boundaries = <M>(
   model: M,
   authored: Layout.Settings,
   range: { readonly min: number; readonly max: number; readonly step?: number | undefined }
-): ReadonlyArray<{ readonly from: number; readonly form: string }> => {
-  const memo = new Map<number, string>()
-  const fitted = (w: number) => run(draw, forms, model, authored, { width: w }).step(Run.limits().maxUnits)
-  const formAt = (w: number): string => memo.get(w) ?? memo.set(w, fitted(w)?.fit.form ?? "").get(w) ?? ""
-  const cuts = [{ from: range.min, form: formAt(range.min) }]
-  const split = (lo: number, hi: number): void => {
-    const mid = Math.round((lo + hi) / 2)
-    if (formAt(lo) === formAt(hi)) return
-    if (hi - lo <= Math.max(1, range.step ?? 8)) cuts.push({ from: hi, form: formAt(hi) })
-    else {
-      split(lo, mid)
-      split(mid, hi)
-    }
-  }
-  split(range.min, range.max)
-  return cuts
-}
+): ReadonlyArray<{ readonly from: number; readonly form: string }> =>
+  cuts((w) => run(draw, forms, model, authored, { width: w }).step(Run.limits().maxUnits)?.fit.form ?? "", range)

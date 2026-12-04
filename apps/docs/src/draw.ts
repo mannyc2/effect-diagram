@@ -91,9 +91,95 @@ export const alsoOf = (e: Example, p: Prepared, also: NonNullable<Example["also"
 const described = (p: Prepared, scene: Scene.Scene): Scene.Scene =>
   scene.description === "" ? { ...scene, description: Diagram.describe(p.diagram)(p.checked) } : scene
 
-/** A drawing's alt text in a line: `Diagram.describe`'s first, its summary (the lines after, when any, list parts). */
-export const altOf = (p: Prepared): string =>
-  (Diagram.describe(p.diagram)(p.checked).split("\n").find((l) => l.trim() !== "") ?? "").replace(/^#+\s*/, "").trim()
+/** The most a gallery card's alt text holds, in characters: about what a screen reader says before it loses you. */
+export const altMost = 125
+
+/**
+ * A line's first sentence: up to the first `.` `!` or `?` that a space and a capital follow, unless the `.` ends a
+ * number or an abbreviation (`1. Determine`, `U.S. Citizen`).
+ */
+export const firstSentence = (line: string): string => {
+  for (const m of line.matchAll(/[.!?](?=\s+\p{Lu})/gu)) {
+    const word = /\S*$/.exec(line.slice(0, m.index))?.[0] ?? ""
+    if (m[0] !== "." || !(/^\d+$/.test(word) || word.length === 1 || word.includes("."))) {
+      return line.slice(0, m.index + 1)
+    }
+  }
+  return line
+}
+
+/** Where a clause ends, outside brackets: at its `,` `;` or `:`, or before a bracket. `title` marks `<title>: a ...`. */
+interface Boundary {
+  readonly at: number
+  readonly mark: string
+  readonly title: boolean
+}
+
+const boundaries = (s: string): ReadonlyArray<Boundary> => {
+  const out: Array<Boundary> = []
+  let depth = 0
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i] ?? ""
+    if (c === " " && s[i + 1] === "(" && depth === 0) out.push({ at: i, mark: "(", title: false })
+    if (c === "(" || c === "[") depth++
+    else if (c === ")" || c === "]") depth = Math.max(0, depth - 1)
+    else if (depth === 0 && /[,;:]/.test(c) && s[i + 1] === " ") {
+      out.push({ at: i, mark: c, title: c === ":" && /^ an? /.test(s.slice(i + 1)) })
+    }
+  }
+  return out
+}
+
+const words = (s: string): number => s.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length
+
+/**
+ * A description's first sentence, as it is when it holds at most `altMost` characters, else cut at a clause boundary
+ * and closed with a full stop. A describe's sentence is a head (`<title>: a <type> of <counts>`) and often a list
+ * after a colon, its items split by `; ` (or by `, ` when none is): the cut keeps the most whole items that fit, else
+ * the most of the head, so it never ends inside an item (`starting: c to s` of `c to s: ClientHello`) or on a lone
+ * word before a colon (`starting:`). With no clause boundary that fits, it ends at a word, with an ellipsis.
+ */
+export const shortAlt = (text: string): string => {
+  const s = firstSentence(text.trim()).trim()
+  if (s.length <= altMost) return s
+  const all = boundaries(s)
+  const fits = all.filter((b) => b.at + 1 <= altMost)
+  const valid = (b: Boundary): boolean => {
+    const before = all.filter((x) => x.at < b.at && x.mark !== "(")
+    const prev = before.at(-1)
+    const listed = before.some((x) => x.mark === ":" && !x.title)
+    if (b.mark === ":") {
+      return !(prev?.mark === ":" && !prev.title) && words(s.slice((prev?.at ?? -1) + 1, b.at)) >= 2
+    }
+    if (b.mark === ",") return !(listed && all.some((x) => x.at > b.at && x.mark === ";"))
+    return !listed
+  }
+  const at = fits.filter((b) => b.mark === ";").at(-1)?.at ?? fits.filter(valid).at(-1)?.at
+  const space = s.lastIndexOf(" ", altMost - 1)
+  if (at === undefined) return `${s.slice(0, space > 0 ? space : altMost - 1).replace(/[\s,;:]+$/, "")}…`
+  const head = s.slice(0, at).replace(/[\s,;:]+$/, "")
+  return /[.!?]$/.test(head) ? head : `${head}.`
+}
+
+/**
+ * A description's summary: its first line (the lines after, when any, list parts, each `- `). A label's line break
+ * can split it (a use case's `Trip\nupdates`), so a line that ends inside its sentence runs on into the next.
+ */
+const summary = (text: string): string => {
+  const [first = "", ...rest] = text.split("\n").filter((l) => l.trim() !== "")
+  let s = first.trim().replace(/^#+\s*/, "")
+  for (const l of rest) {
+    if (/[.!?]$/.test(s) || /^\s*- /.test(l)) break
+    s = `${s} ${l.trim()}`
+  }
+  return s
+}
+
+/**
+ * A gallery card's alt text: `Diagram.describe`'s first sentence, its summary, cut to `altMost` characters
+ * (`shortAlt`). The example's own page keeps the whole description.
+ */
+export const altOf = (p: Prepared): string => shortAlt(summary(Diagram.describe(p.diagram)(p.checked)))
 
 /** One drawing at a width; given the last scene of the diagram (`DrawOptions.previous`), drawn near it. */
 export const at = (p: Prepared, width: number, previous?: Scene.Scene): Diagram.Drawn => {

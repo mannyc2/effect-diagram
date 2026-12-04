@@ -148,6 +148,38 @@ describe("Flowchart", () => {
     )
   })
 
+  it("passes by unlaid a form its groups or its rows cannot fit, drawing what the full ladder draws", () => {
+    let laid = 0
+    const counted = { ...Flowchart, drawing: (m: Model, c: Diagram.Context) => (laid++, Flowchart.drawing(m, c)) }
+    const bare = { ...counted, forms: Flowchart.forms.map(({ needs: _, ...f }) => f) }
+    const at = (d: Diagram.Drawable<Model>, m: Model, width: number) =>
+      Effect.runSync(Diagram.draw(d)(m, { width }).pipe(Effect.provide(Testing.fixedText())))
+    const grouped = read(`flowchart LR\n  subgraph one [The first]\n    a --> b --> c\n  end\n  c --> d --> e`)
+    const rows = read(`flowchart TB\n  r --> a & b & c & d & e & f`)
+    // At 320 px each lays out its tight wide form only: the plain one is wider than the room, by its least width.
+    for (const m of [grouped, rows]) {
+      laid = 0
+      const told = at(counted, m, 320)
+      const [once, all] = [laid, (laid = 0, at(bare, m, 320))]
+      expect(told).toEqual(all)
+      expect([once, laid, told.scene.fit.form]).toEqual([1, 2, "wide"])
+    }
+  })
+
+  it("draws each responsive range from the last scene given, as draw does at its width", () => {
+    // Fresh, a's lines reach b, c and d in that order; the last scene, of the lines written the other way, has d first.
+    const [model, other] = [read(`flowchart LR\n  a --> b & c & d`), read(`flowchart LR\n  a --> d & c & b`)]
+    const run = <A>(e: Effect.Effect<A, never, Text.TextMetrics>) =>
+      Effect.runSync(e.pipe(Effect.provide(Testing.fixedText())))
+    const previous = draw(other).scene
+    const ranges = run(Diagram.responsive(Flowchart)(model, { min: 320, max: 1440, previous }))
+    for (const { from, drawn } of ranges) {
+      const near = run(Diagram.draw(Flowchart)(model, { width: from, previous }))
+      expect([drawn.scene, drawn.problems], `${from}`).toEqual([near.scene, near.problems])
+      expect(drawn.scene, `${from}`).not.toEqual(draw(model, from).scene)
+    }
+  })
+
   it("gives parallel lines and self loops each their own label place, in every engine and form", () => {
     const m: Model = {
       nodes: [{ id: "a", label: "Alpha" }, { id: "b", label: "Beta" }, { id: "c", label: "Gamma" }],

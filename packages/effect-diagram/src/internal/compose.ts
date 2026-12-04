@@ -296,6 +296,15 @@ export const unhonored = (
   }
 }
 
+/** Every rule `unhonored`, for a type that places its parts itself: none is dropped silently. */
+export const honorsNone = (type: string, rules: ReadonlyArray<Rule> = []): Array<Problem.Problem> =>
+  rules.map((r, i) => ({
+    code: "unhonored",
+    severity: "warning",
+    at: `/layout/rules/${i}`,
+    message: `a ${type} places its parts itself and honours no ${r._tag} rule`
+  }))
+
 /** Checks a custom engine's placement against the rules it says it honours; what it missed is `unmet`. */
 const verify = (graph: Graph, placed: Placed, honors: ReadonlyArray<Tag>): Array<Rule> => {
   const index = indexOf(graph)

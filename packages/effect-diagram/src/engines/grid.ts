@@ -9,7 +9,8 @@
  * lines up with the middle one. Parts are placed from the first in order (`Order` rules first); each joined set,
  * and each part joined to none, is then packed in rows (columns for LR and RL, or as a `Group` rule's direction
  * says) about as long as they are deep. A pin takes the cell nearest it, as if every cell were the largest part's
- * size, when that cell is free and inside the part's groups only; else it is unmet. Columns are as wide as their
+ * size, when that cell is free and inside the part's groups only; else, or when the cell leaves the part more than a
+ * pixel from the pin, it is unmet. Columns are as wide as their
  * widest part and rows as tall as their tallest, the same across groups, and each group's padding and caption take
  * room at its edge columns and rows; a part sits at the top of its row, in the middle of its column. Honours Pin,
  * Order, Align (followed, then checked), Port, Group (its direction) and Size, and boxes its groups itself.
@@ -364,6 +365,12 @@ const place = (graph: Layout.Graph, spacing: Layout.Spacing): Layout.Placed => {
   })
   const [C, R] = [colOf.size - 1, rowOf.size - 1]
   unmet.push(...misaligned(graph, index, px, py, size))
+  // A cell rarely puts its part at the pin: a part more than a pixel from its pin is unmet, said rather than kept.
+  for (const [id, pin] of pinsOf(graph)) {
+    const i = index.get(id) ?? -1
+    const off = (at: number | undefined, p: Float64Array) => i >= 0 && at !== undefined && Math.abs(v(p, i) - at) > 1
+    if (!unmet.includes(pin) && (off(pin.x, px) || off(pin.y, py))) unmet.push(pin)
+  }
   return {
     width: v(X, C) + v(colW, C) + v(colR, C),
     height: v(Y, R) + v(rowH, R) + v(rowB, R),

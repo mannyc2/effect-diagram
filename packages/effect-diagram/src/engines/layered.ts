@@ -783,7 +783,7 @@ const pack = (st: State): void => {
 /**
  * Whether the positions, aligns met, hold the last scene's nodes where they were up to a shift (a drawing given its
  * own last scene). If not, the aligns are taken back and each such node is pulled toward its old place, shifted by
- * the mean, so only the shape counts, not where the last scene's frame began.
+ * the mean of the free ones (a pin holds its own frame), so only the shape counts, not where the last frame began.
  */
 const still = (st: State): boolean => {
   const [pins, unmet] = [st.pinU.slice(), st.unmet.length]
@@ -797,6 +797,7 @@ const still = (st: State): boolean => {
     if (Number.isNaN(d)) continue
     lo = Math.min(lo, d)
     hi = Math.max(hi, d)
+    if (!Number.isNaN(pins[v] ?? NaN)) continue
     sum += d
     count++
   }

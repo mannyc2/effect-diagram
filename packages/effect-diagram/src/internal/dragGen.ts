@@ -198,9 +198,16 @@ const orderNodes = <M>(cx: Context): Array<Node<M>> => {
   return out
 }
 
-/** End: the grabbed end of a line goes to each other part its reference may name. */
+/**
+ * End: the grabbed end of a line goes to each other part its reference may name, but where the line would only
+ * repeat one already drawn (the same ends, words and look). Such a line is legal, as Mermaid's `A --> B` twice is,
+ * and drawn bowed apart; a drag that makes one adds nothing a reader sees but a second copy.
+ */
 const endNodes = <M>(cx: Context): Array<Node<M>> => {
   const out: Array<Node<M>> = []
+  const id = cx.own.info.id
+  const repeats = (moved: Rec) =>
+    cx.own.elements.some((x, j) => j !== cx.i && Keys.isRec(x) && Keys.same({ ...x, [id]: undefined }, moved))
   for (const r of cx.catalog.refs) {
     const field = r.at[0]
     if (
@@ -213,7 +220,7 @@ const endNodes = <M>(cx: Context): Array<Node<M>> => {
     for (const t of r.to) {
       const target = cx.coll(t)
       target?.keys.forEach((k, j) => {
-        if (k === current) return
+        if (k === current || repeats({ ...cx.element, [id]: undefined, [field]: k })) return
         const box = cx.boxes.get(`${t}/${k}`)
         const label = `Connect ${cx.label} ${r.end === "from" ? "from" : "to"} ${nameOf(target, j)}`
         const patch: Plain.Patch = [{ op: "replace", path: at(cx, field), value: k }]

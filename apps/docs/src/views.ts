@@ -112,7 +112,7 @@ export const GalleryPage = (site: Site, facts: Facts) =>
             ...[
               [String(33), "types, each with a Mermaid reader"],
               [String(facts.drawn), "examples drawn, each a test"],
-              [String(facts.codes), "problem codes its checks report"],
+              [String(facts.codes), "problem codes of its own, each with a summary"],
               [String(facts.formats), "text formats it reads"]
             ].map(([n, what]) => h.div.key(what!).children(h.dt.attrs({ class: "num" }).children(n!), h.dd(what!)))
           )

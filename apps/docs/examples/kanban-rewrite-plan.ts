@@ -13,7 +13,7 @@ export default Example.make({
     at: "7501d5c2"
   },
   story:
-    "Each of the plan's fifteen steps as a card, by whether it has merged; drag a card to another column, by pointer or keyboard.",
+    "Each of the plan's fifteen steps as a card, in the column of whether it has merged into the rewrite, each merged step with its merge commit.",
   format: "mermaid",
   text: `kanban
   done["Merged"]

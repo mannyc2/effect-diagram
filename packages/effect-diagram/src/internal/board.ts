@@ -158,8 +158,17 @@ export interface Log {
   readonly frames: Array<Scene.Scene>
 }
 
-const draw = <M, E>(live: Live<M, E>, model: M, look: Look.Look, width: number | undefined, previous?: Scene.Scene) =>
-  Diagram.draw(live.diagram)(model, { look, width, previous, layout: previous && sized(previous, live.sizes) }).pipe(
+/**
+ * A drawing, each card at least as big as the page measured it on the scene before (`last`). An edit (`near`)
+ * starts from that scene, so it moves only what it must; a re-form draws as a fresh board does.
+ */
+const draw = <M, E>(live: Live<M, E>, model: M, look: Look.Look, width?: number, last?: Scene.Scene, near = false) =>
+  Diagram.draw(live.diagram)(model, {
+    look,
+    width,
+    previous: near ? last : undefined,
+    layout: last && sized(last, live.sizes)
+  }).pipe(
     Effect.provideContext(live.services),
     Effect.map((drawn) => {
       live.cost.draws++
@@ -350,7 +359,7 @@ const land = <M, E>(
     if (live.done.length > (live.options.history ?? 100)) live.done.shift()
     const drawn = target === "look" && Look.affects(s.look, next.look) === "paint"
       ? { scene: Scene.repaint(s.scene, next.look), problems: s.problems }
-      : yield* draw(live, next.model, next.look, s.width, s.scene)
+      : yield* draw(live, next.model, next.look, s.width, s.scene, true)
     const version = s.version + 1
     yield* SubscriptionRef.set(live.ref, {
       ...s,

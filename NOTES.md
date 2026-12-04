@@ -2804,13 +2804,13 @@ docs lane left: 19 drawn, 12 planned. The choices the guide and the catalog leav
   its briefs are in the private planning folder, and the example would copy them into the docs).
 - Findings, new (example, type, width):
   11. er, 1440: a self loop's label sits a node gap past the loop, at the layered engine's label dummy
-      (er-gtfs-schedule's parent_station).
+  (er-gtfs-schedule's parent_station).
   12. Every graph type: a word longer than the tall form's 10 em is broken inside (snapshots hold "architect-ure",
-      "sequ-ence", "Wardl-ey", "RejectPromise(reas-on)"); only boxes with compartments wrap at their rows now.
+  "sequ-ence", "Wardl-ey", "RejectPromise(reas-on)"); only boxes with compartments wrap at their rows now.
   13. swimlane-rfc-publication's comment and its moved author lane and `<br>` breaks predate four lanes fitting 390
-      px; RFC 2026's own lanes would fit now.
+  px; RFC 2026's own lanes would fit now.
   14. The stacked form gives each long line its own channel: a parent with many children, or a dense graph, needs
-      more than 390 px (the three rows above).
+  more than 390 px (the three rows above).
 - Budgets: FRICTION.md, "lines, step 7 Flowchart, 1,560 -> 1,640, and type swimlane, 150 -> 180" and "bytes, the
   graph kit's types, ./Layout, ., and the pages that hold them": about 4.3 KB gzip on every graph kit type, the grid
   engine's gap router 1.7 KB of it; the lead's call whether to load the grid engine on demand.

@@ -4,6 +4,7 @@ categorical.0 #e69f00 #e69f00
 categorical.2 #009e73 #2bb98f
 categorical.4 #0072b2 #4a9fdf
 edge #565e69 #989fa8
+ink-1a202803060d #1a2028 #03060d
 text #1a2028 #eceff2
 text2 #535c66 #b5bbc2
 textOnAccent #ffffff #03060d
@@ -13,7 +14,7 @@ slices/Cats.rim Path 36.6 171.1 49 127.7 84.6 94.9 128.9 86.2 fill=none stroke=e
 slices/Rats Path 152 204 144.3 164.7 136.6 125.5 128.9 86.2 136.5 84.8 144.2 84 152 84 152 124 152 164 152 204 z fill=categorical.2 stroke=canvas strokeWidth=1.5
 title Text 32 53.1 start "Pets adopted by volunteers" widths=269 font=20/600 "Geist ED" fill=text
 slices/Dogs.share Text 202.6 275.3 middle "79%" widths=23.7 font=12/600 "Geist ED" fill=textOnAccent
-slices/Cats.share Text 95.2 146.4 middle "17%" widths=21.4 font=12/600 "Geist ED" fill=#000000
+slices/Cats.share Text 95.2 146.4 middle "17%" widths=21.4 font=12/600 "Geist ED" fill=ink-1a202803060d
 slices/Dogs.swatch Rect 304 170 12 12 r3 fill=categorical.4
 slices/Dogs.name Text 324 181 start "Dogs" widths=33.3 font=14/400 "Geist ED" fill=text
 slices/Dogs.legend-share Text 401.3 181 end "79%" widths=26.9 font=14/400 "Geist ED" fill=text2

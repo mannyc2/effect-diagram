@@ -12,11 +12,16 @@
  * size, when that cell is free and inside the part's groups only; else, or when the cell leaves the part more than a
  * pixel from the pin, it is unmet. Columns are as wide as their
  * widest part and rows as tall as their tallest, the same across groups, and each group's padding and caption take
- * room at its edge columns and rows; a part sits at the top of its row, in the middle of its column. Honours Pin,
- * Order, Align (followed, then checked), Port, Group (its direction) and Size, and boxes its groups itself.
+ * room at its edge columns and rows; a part sits at the top of its row, in the middle of its column. A line leaves and
+ * enters by its sides, square, with a turn or two between; one that would run through a part that way (its own ends
+ * included) goes by the gaps instead, where no part stands: out of its side to the gap beside it, along the gaps
+ * between columns and rows with the fewest turns, and into its far side. Honours Pin, Order, Align (followed, then
+ * checked), Port, Group (its direction) and Size, and boxes its groups itself.
  */
 import {
   empty,
+  type End,
+  facing,
   indexOf,
   members,
   misaligned,
@@ -26,7 +31,8 @@ import {
   portSides,
   routeAll,
   sideVector,
-  sizes
+  sizes,
+  straight
 } from "../internal/place.ts"
 import type * as Layout from "../Layout.ts"
 
@@ -242,6 +248,169 @@ const cellsOf = (t: Tree) => {
   return { x, y, w, h, inward }
 }
 
+type Pt = readonly [number, number]
+type Box4 = readonly [number, number, number, number]
+
+/** The square way a drawing takes between two ends: out of the first, a turn or two, into the second. */
+const square = (s: End, t: End): Array<Pt> => {
+  const [x0, y0, x1, y1] = [s[0], s[1], t[0], t[1]]
+  if (Math.abs(x1 - x0) <= 1 || Math.abs(y1 - y0) <= 1) return [[x0, y0], [x1, y1]]
+  const [leaves, enters] = [Math.abs(s[2]) > Math.abs(s[3]), Math.abs(t[2]) > Math.abs(t[3])]
+  const mid: Array<Pt> = leaves && enters
+    ? [[(x0 + x1) / 2, y0], [(x0 + x1) / 2, y1]]
+    : leaves || enters
+    ? [leaves ? [x1, y0] : [x0, y1]]
+    : [[x0, (y0 + y1) / 2], [x1, (y0 + y1) / 2]]
+  return [[x0, y0], ...mid, [x1, y1]]
+}
+
+/** Whether a square stretch runs inside any box (a pixel in from its edges). */
+const through = (p: Pt, q: Pt, boxes: ReadonlyArray<Box4>): boolean =>
+  boxes.some(([x0, y0, x1, y1]) =>
+    Math.min(p[0], q[0]) < x1 - 1 && Math.max(p[0], q[0]) > x0 + 1 && Math.min(p[1], q[1]) < y1 - 1 &&
+    Math.max(p[1], q[1]) > y0 + 1
+  )
+
+/**
+ * Square corners as cubics, one a corner, each from the middle of the stretch before it to the middle of the stretch
+ * after it: a drawing that squares lines puts each corner back where it was, and one that curves them rounds it.
+ */
+const cornered = (pts: ReadonlyArray<Pt>): Float64Array => {
+  const [s = [0, 0], t = [0, 0]] = [pts[0], pts.at(-1)]
+  if (pts.length < 3) return straight(s[0], s[1], t[0], t[1])
+  const out: Array<number> = [s[0], s[1]]
+  let from = s
+  for (let k = 1; k < pts.length - 1; k++) {
+    const [c = [0, 0], next = [0, 0]] = [pts[k], pts[k + 1]]
+    const to: Pt = k === pts.length - 2 ? next : [(c[0] + next[0]) / 2, (c[1] + next[1]) / 2]
+    out.push(from[0] + (c[0] - from[0]) * 0.55, from[1] + (c[1] - from[1]) * 0.55)
+    out.push(to[0] + (c[0] - to[0]) * 0.55, to[1] + (c[1] - to[1]) * 0.55, to[0], to[1])
+    from = to
+  }
+  return Float64Array.from(out)
+}
+
+/**
+ * The way by the gaps from end `s` of part `a` to end `t` of part `b`: out of the side to the gap line beside it
+ * (`gx` the lines between columns, the outer two past the first and last, and `gy` between rows), along the gap lines
+ * (a line past the outer ones costs a turn more, and none crosses a group's caption), and into the far side. The
+ * fewest turns, each worth `turn` px of way, then the shortest; undefined when there is none, or the two ends meet the
+ * same point.
+ */
+const byGaps = (
+  s: End,
+  t: End,
+  cell: { readonly a: Pt; readonly b: Pt },
+  gaps: { readonly gx: Float64Array; readonly gy: Float64Array; readonly captions: ReadonlyArray<Box4> },
+  turn: number
+): Array<Pt> | undefined => {
+  const { captions, gx, gy } = gaps
+  const [nc, nr] = [gx.length, gy.length]
+  const n = nc * nr
+  const xy = (id: number): Pt => (id < n ? [v(gx, id % nc), v(gy, Math.floor(id / nc))] : id === n ? sAt : tAt)
+  // Each end on the gap line beside its side, between the two crossings it lies on.
+  const attach = (
+    e: End,
+    [c, r]: Pt
+  ): { readonly at: Pt; readonly flat: boolean; readonly ids: readonly [number, number] } => {
+    if (Math.abs(e[2]) > Math.abs(e[3])) {
+      const k = c + (e[2] > 0 ? 1 : 0)
+      return { at: [v(gx, k), e[1]], flat: true, ids: [r * nc + k, (r + 1) * nc + k] }
+    }
+    const k = r + (e[3] > 0 ? 1 : 0)
+    return { at: [e[0], v(gy, k)], flat: false, ids: [k * nc + c, k * nc + c + 1] }
+  }
+  const [sa, ta] = [attach(s, cell.a), attach(t, cell.b)]
+  const [sAt, tAt] = [sa.at, ta.at]
+  if (Math.abs(sAt[0] - tAt[0]) < 0.5 && Math.abs(sAt[1] - tAt[1]) < 0.5) return undefined
+  // Moves from a point: along its gap line to the next crossings, an end to its two, a crossing to an end beside it.
+  const moves = (id: number): Array<number> => {
+    if (id === n) {
+      const same = sa.ids[0] === ta.ids[0] && sa.ids[1] === ta.ids[1]
+      return same ? [...sa.ids, n + 1] : [...sa.ids]
+    }
+    if (id === n + 1) return []
+    const [c, r] = [id % nc, Math.floor(id / nc)]
+    const out: Array<number> = []
+    if (c > 0) out.push(id - 1)
+    if (c < nc - 1) out.push(id + 1)
+    if (r > 0) out.push(id - nc)
+    if (r < nr - 1) out.push(id + nc)
+    if (ta.ids.includes(id)) out.push(n + 1)
+    return out
+  }
+  const outer = (p: Pt, q: Pt) =>
+    (p[0] === q[0] && (p[0] === v(gx, 0) || p[0] === v(gx, nc - 1))) ||
+    (p[1] === q[1] && (p[1] === v(gy, 0) || p[1] === v(gy, nr - 1)))
+  // Dijkstra over (point, way): the way 0 across, 1 down; a change of way is a turn.
+  const best = new Float64Array((n + 2) * 2).fill(Infinity)
+  const back = new Int32Array((n + 2) * 2).fill(-1)
+  const heap: Array<readonly [number, number]> = []
+  const push = (cost: number, state: number) => {
+    heap.push([cost, state])
+    for (let i = heap.length - 1; i > 0;) {
+      const up = (i - 1) >> 1
+      if ((heap[up]?.[0] ?? 0) <= cost) break
+      ;[heap[i], heap[up]] = [heap[up] ?? [0, 0], heap[i] ?? [0, 0]]
+      i = up
+    }
+  }
+  const pop = (): readonly [number, number] | undefined => {
+    const top = heap[0]
+    const last = heap.pop()
+    if (heap.length > 0 && last !== undefined) {
+      heap[0] = last
+      for (let i = 0;;) {
+        const [l, r] = [2 * i + 1, 2 * i + 2]
+        let m = i
+        if ((heap[l]?.[0] ?? Infinity) < (heap[m]?.[0] ?? Infinity)) m = l
+        if ((heap[r]?.[0] ?? Infinity) < (heap[m]?.[0] ?? Infinity)) m = r
+        if (m === i) break
+        ;[heap[i], heap[m]] = [heap[m] ?? [0, 0], heap[i] ?? [0, 0]]
+        i = m
+      }
+    }
+    return top
+  }
+  const start = n * 2 + (sa.flat ? 0 : 1)
+  best[start] = 0
+  push(0, start)
+  for (let top = pop(); top !== undefined; top = pop()) {
+    const [cost, state] = top
+    if (cost > v(best, state)) continue
+    const [id, way] = [state >> 1, state & 1]
+    if (id === n + 1) continue
+    const p = xy(id)
+    for (const next of moves(id)) {
+      const q = xy(next)
+      if (through(p, q, captions)) continue
+      const w = Math.abs(q[0] - p[0]) > Math.abs(q[1] - p[1]) ? 0 : 1
+      // The last stretch into the far side's own way: a turn there too, when it differs.
+      const arrive = next === n + 1 && w !== (ta.flat ? 0 : 1) ? turn : 0
+      const c = cost + Math.abs(q[0] - p[0]) + Math.abs(q[1] - p[1]) + (w === way ? 0 : turn) + arrive +
+        (outer(p, q) ? turn : 0)
+      const ns = next * 2 + w
+      if (c < v(best, ns)) {
+        best[ns] = c
+        back[ns] = state
+        push(c, ns)
+      }
+    }
+  }
+  const end = v(best, (n + 1) * 2) <= v(best, (n + 1) * 2 + 1) ? (n + 1) * 2 : (n + 1) * 2 + 1
+  if (v(best, end) === Infinity) return undefined
+  const way: Array<Pt> = [[t[0], t[1]]]
+  for (let st = end; st >= 0; st = v(back, st)) way.push(xy(st >> 1))
+  way.push([s[0], s[1]])
+  way.reverse()
+  // Corners only: a point on the straight between its neighbours goes.
+  return way.filter((p, i) => {
+    const [a, b] = [way[i - 1], way[i + 1]]
+    if (a === undefined || b === undefined) return true
+    return !((a[0] === p[0] && p[0] === b[0]) || (a[1] === p[1] && p[1] === b[1]))
+  })
+}
+
 const place = (graph: Layout.Graph, spacing: Layout.Spacing): Layout.Placed => {
   if (graph.nodes.length === 0) return empty(graph)
   const index = indexOf(graph)
@@ -364,6 +533,47 @@ const place = (graph: Layout.Graph, spacing: Layout.Spacing): Layout.Placed => {
     groups.set([x0, y0, v(X, c1) + v(colW, c1) + v(insR, g) - x0, v(Y, r1) + v(rowH, r1) + v(insB, g) - y0], g * 4)
   })
   const [C, R] = [colOf.size - 1, rowOf.size - 1]
+  const routes = routeAll(graph, index, px, py, size.w, size.h)
+  // The gap lines: between each two columns (rows), clear of the parts and of the groups' room, and one past each
+  // outer column (row).
+  const gaps = (at: Float64Array, extent: Float64Array, before: Float64Array, after: Float64Array, gap: number) => {
+    const out = new Float64Array(at.length + 1)
+    out[0] = v(at, 0) - v(before, 0) - gap / 2
+    for (let c = 1; c < at.length; c++) {
+      out[c] = (v(at, c - 1) + v(extent, c - 1) + v(after, c - 1) + v(at, c) - v(before, c)) / 2
+    }
+    out[at.length] = v(at, at.length - 1) + v(extent, at.length - 1) + v(after, at.length - 1) + gap / 2
+    return out
+  }
+  const [gx, gy] = [gaps(X, colW, colL, colR, spacing.node), gaps(Y, rowH, rowT, rowB, spacing.rank)]
+  // Each group's caption, in its top left corner (the room `insT` keeps for it).
+  const captions = graph.groups.flatMap((g, i): Array<Box4> => {
+    const [c0, , r0] = span(i)
+    const [x0, y0] = [v(X, c0) - v(insL, i), v(Y, r0) - v(insT, i)]
+    return g.label === undefined ? [] : [[x0, y0, x0 + g.padding + g.label.width + 8, y0 + g.padding + g.label.height]]
+  })
+  const boxes = graph.nodes.map((_, i): Box4 => {
+    const [hw, top] = [v(size.w, i) / 2, v(py, i) - v(size.h, i) / 2]
+    return [v(px, i) - hw, top, v(px, i) + hw, top + v(size.h, i)]
+  })
+  const sides = portSides(graph)
+  graph.edges.forEach((e, k) => {
+    const [a, b] = [index.get(e.from), index.get(e.to)]
+    if (a === undefined || b === undefined || a === b) return
+    const end = (i: number, o: number, which: string): End => {
+      const side = sides.get(`${e.id}\u0000${which}`)
+      const [cx, cy, bw, bh] = [v(px, i), v(py, i), v(size.w, i), v(size.h, i)]
+      if (side === undefined) return facing(cx, cy, bw, bh, v(px, o), v(py, o))
+      const [sx, sy] = sideVector(side, graph.direction)
+      return [cx + (sx * bw) / 2, cy + (sy * bh) / 2, sx, sy]
+    }
+    const [s, t] = [end(a, b, "from"), end(b, a, "to")]
+    const simple = square(s, t)
+    if (!simple.some((p, j) => j > 0 && through(simple[j - 1] ?? p, p, boxes))) return
+    const cell = { a: [cOf(a), rOf(a)] as const, b: [cOf(b), rOf(b)] as const }
+    const way = byGaps(s, t, cell, { captions, gx, gy }, Math.max(cw, ch))
+    if (way !== undefined) routes[k] = cornered(way)
+  })
   unmet.push(...misaligned(graph, index, px, py, size))
   // A cell rarely puts its part at the pin: a part more than a pixel from its pin is unmet, said rather than kept.
   for (const [id, pin] of pinsOf(graph)) {
@@ -376,7 +586,7 @@ const place = (graph: Layout.Graph, spacing: Layout.Spacing): Layout.Placed => {
     height: v(Y, R) + v(rowH, R) + v(rowB, R),
     x: px,
     y: py,
-    routes: routeAll(graph, index, px, py, size.w, size.h),
+    routes,
     groups,
     unmet
   }

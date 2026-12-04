@@ -1,4 +1,4 @@
-architecture 320.6x498
+architecture 320.6x522
 border #808790 #6e757e
 canvas #ffffff #111418
 edge #565e69 #989fa8
@@ -9,15 +9,15 @@ text2 #535c66 #b5bbc2
 groups/ui Rect 205.6 178 99 128 r12 fill=subtle
 groups/public Rect 16 16 165.6 290 r12 fill=subtle
 groups/internal Rect 16 354 155 128 r12 fill=subtle
-edges/ui_BoardView->Diagram Path 231.1 244 206.2 244 181.2 244 156.3 244 156.3 190 156.3 136 156.3 82 131.4 82 112.2 82 87.3 82 fill=none stroke=edge strokeWidth=1.5
+edges/ui_BoardView->Diagram Path 231.1 244 218.6 244 206.1 244 193.6 244 193.6 231 193.6 218 193.6 205 193.6 188 193.6 171 193.6 154 177.5 154 161.4 154 145.3 154 129.2 154 113.1 154 97 154 97 144 97 134 97 124 97 110 97 96 97 82 91.8 82 92.4 82 87.3 82 fill=none stroke=edge strokeWidth=1.5
 edges/ui_BoardView->Diagram#head0 Path 88.7 85.6 86.3 84.4 83.9 83.2 81.5 82 83.9 80.8 86.3 79.6 88.7 78.4 88.7 80.8 88.7 83.2 88.7 85.6 z fill=edge
-edges/ui_BoardView->internal_board Path 231.1 244 206.2 244 181.2 244 156.3 244 156.3 302.7 156.3 361.3 156.3 420 131.4 420 112.2 420 87.3 420 fill=none stroke=edge strokeWidth=1.5
+edges/ui_BoardView->internal_board Path 231.1 244 218.6 244 206.1 244 193.6 244 193.6 289.7 193.6 335.3 193.6 381 193.6 422.7 193.6 464.3 193.6 506 177.5 506 161.4 506 145.3 506 129.2 506 113.1 506 97 506 97 493.7 97 481.3 97 469 97 452.7 97 436.3 97 420 91.8 420 92.4 420 87.3 420 fill=none stroke=edge strokeWidth=1.5
 edges/ui_BoardView->internal_board#head0 Path 88.7 423.6 86.3 422.4 83.9 421.2 81.5 420 83.9 418.8 86.3 417.6 88.7 416.4 88.7 418.8 88.7 421.2 88.7 423.6 z fill=edge
 edges/ui_BoardView->internal_scene Path 231.1 244 218.8 244 206.4 244 194.1 244 194.1 302.7 194.1 361.3 194.1 420 181.7 420 175.1 420 162.8 420 fill=none stroke=edge strokeWidth=1.5
 edges/ui_BoardView->internal_scene#head0 Path 164.2 423.6 161.8 422.4 159.4 421.2 157 420 159.4 418.8 161.8 417.6 164.2 416.4 164.2 418.8 164.2 421.2 164.2 423.6 z fill=edge
 edges/ui_BoardView->Motion Path 231.1 244 218.8 244 206.4 244 194.1 244 194.1 190 194.1 136 194.1 82 181.7 82 175.1 82 162.8 82 fill=none stroke=edge strokeWidth=1.5
 edges/ui_BoardView->Motion#head0 Path 164.2 85.6 161.8 84.4 159.4 83.2 157 82 159.4 80.8 161.8 79.6 164.2 78.4 164.2 80.8 164.2 83.2 164.2 85.6 z fill=edge
-edges/ui_BoardView->Scene Path 231.1 244 181.2 244 137.1 244 87.3 244 fill=none stroke=edge strokeWidth=1.5
+edges/ui_BoardView->Scene Path 231.1 244 218.6 244 206.1 244 193.6 244 193.6 260.3 193.6 276.7 193.6 293 193.6 305.3 193.6 317.7 193.6 330 177.5 330 161.4 330 145.3 330 129.2 330 113.1 330 97 330 97 317.7 97 305.3 97 293 97 276.7 97 260.3 97 244 91.8 244 92.4 244 87.3 244 fill=none stroke=edge strokeWidth=1.5
 edges/ui_BoardView->Scene#head0 Path 88.7 247.6 86.3 246.4 83.9 245.2 81.5 244 83.9 242.8 86.3 241.6 88.7 240.4 88.7 242.8 88.7 245.2 88.7 247.6 z fill=edge
 edges/ui_BoardView->Text Path 231.1 244 206.4 244 187.5 244 162.8 244 fill=none stroke=edge strokeWidth=1.5
 edges/ui_BoardView->Text#head0 Path 164.2 247.6 161.8 246.4 159.4 245.2 157 244 159.4 242.8 161.8 241.6 164.2 240.4 164.2 242.8 164.2 245.2 164.2 247.6 z fill=edge

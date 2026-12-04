@@ -202,6 +202,38 @@ describe("ArchitectureDiagram", () => {
     ])
   })
 
+  it("routes a line the square way would run through a part round it by the gaps, at 390 and 1440", () => {
+    // Each import enters its right side, and the grid puts one import right of another: Motion in Diagram's way.
+    const model = read(`architecture-beta
+  group ui(server)[ui]
+  group public(cloud)[Public modules]
+  group internal(disk)[internal]
+  service view(server)[BoardView] in ui
+  service diagram(server)[Diagram] in public
+  service board(server)[board] in internal
+  service iscene(server)[scene] in internal
+  service motion(server)[Motion] in public
+  service scene(server)[Scene] in public
+  service text(server)[Text] in public
+  view:L --> R:diagram
+  view:L --> R:board
+  view:L --> R:iscene
+  view:L --> R:motion
+  view:L --> R:scene
+  view:L --> R:text`)
+    for (const width of [390, 1440]) {
+      const { problems, scene } = draw(model, width)
+      expect(problems.map((p) => p.code)).toEqual([])
+      expect(crossings(scene)).toEqual([])
+      // Into the right side of the part beside Motion, from the gap between them.
+      const line = scene.marks.find((m) => m.id === "edges/view->diagram")
+      const [motion, diagram] = ["services/motion", "services/diagram"].map((id) => centre(scene, id))
+      const q = line?._tag === "Path" ? line.outline.points : []
+      expect(motion?.[0]).toBeGreaterThan(diagram?.[0] ?? NaN)
+      expect(q.at(-2)).toBeLessThan(motion?.[0] ?? NaN)
+    }
+  })
+
   it("draws the narrow form's lines down its flow, none back through a service it joins, those joined to nothing a rank each", () => {
     // A row of left-to-right sides too long for 390 px, and three services joined to nothing.
     const model = read(`architecture-beta

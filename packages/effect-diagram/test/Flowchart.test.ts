@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
+import type * as Layout from "effect-diagram/Layout"
 import * as Mermaid from "effect-diagram/Mermaid"
 import type * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
@@ -176,5 +177,28 @@ describe("Flowchart", () => {
     const fill = (id: string) => scene.marks.find((k) => k.id === id)?.paint?.fill
     expect([fill("groups/outer"), fill("groups/inner")]).toEqual(["subtle", "muted"])
     expect(scene.marks.filter((k) => k.part === "nodes/a" && k.role === "decoration")).toHaveLength(2)
+  })
+  it("says a rule a group's own engine does not honour, and a rule that names no part", () => {
+    const model = read(`flowchart TB
+  s --> x
+  subgraph g
+    x --> y
+    y --> z
+  end
+  z --> t`)
+    const rules: ReadonlyArray<Layout.Rule> = [
+      { _tag: "Group", group: "g", engine: "manual" },
+      { _tag: "Align", targets: ["x", "z"], axis: "x" },
+      { _tag: "Nudge", targets: ["nowhere"], dx: 1 }
+    ]
+    const { problems } = Effect.runSync(
+      Diagram.draw(Flowchart)(model, { width: 1440, layout: { rules } }).pipe(Effect.provide(Testing.fixedText()))
+    )
+    const said = problems.filter((p) => p.at.startsWith("/layout/rules"))
+    expect(said.map((p) => [p.code, p.at]).sort()).toEqual([["unhonored", "/layout/rules/1"], [
+      "unmet",
+      "/layout/rules/2"
+    ]])
+    expect(said.find((p) => p.code === "unmet")?.fix).toEqual([{ op: "remove", path: "/layout/rules/2" }])
   })
 })

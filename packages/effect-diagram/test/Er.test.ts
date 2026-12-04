@@ -138,4 +138,35 @@ describe("ErDiagram", () => {
     expect(written.problems).toEqual([])
     expect(read(written.text)).toEqual(m)
   })
+
+  it("stacks a rank too wide for 390 px in one column, its lines beside it, every word kept", () => {
+    const { scene, problems } = draw(
+      read(`erDiagram
+  CUSTOMER ||--o{ CUSTOMER-ORDER : places
+  CUSTOMER-ORDER ||--|{ ORDER-LINE : contains
+  ORDER-LINE }o--|| PRODUCT-ITEM : names
+  CUSTOMER ||--o{ SALES-INVOICE : receives
+  CUSTOMER ||--o{ POSTAL-ADDRESS : has
+  CUSTOMER ||--o{ CARD-PAYMENT : makes
+  CUSTOMER ||--o{ SUPPORT-TICKET : opens`),
+      390
+    )
+    expect(scene.fit.form).toBe("stacked")
+    expect(scene.width * scene.fit.scale).toBeLessThanOrEqual(390)
+    expect(problems.filter((p) => p.severity !== "info")).toEqual([])
+    const boxes = scene.marks.filter((m) => m._tag === "Rect" && m.role === "node")
+    const middles = boxes.map((m) => (m._tag === "Rect" ? m.x + m.width / 2 : 0))
+    expect(Math.max(...middles) - Math.min(...middles)).toBeLessThan(2)
+    const right = Math.max(...boxes.map((m) => (m._tag === "Rect" ? m.x + m.width : 0)))
+    const xs = scene.marks.flatMap((m) =>
+      m._tag === "Path" && m.role === "edge" ? m.outline.points.filter((_, i) => i % 2 === 0) : []
+    )
+    expect(Math.max(...xs)).toBeGreaterThan(right)
+    const drawn = scene.marks.flatMap((m) => (m._tag === "Text" ? m.lines.join(" ").split(/\s+/) : []))
+    for (
+      const word
+        of "CUSTOMER CUSTOMER-ORDER ORDER-LINE PRODUCT-ITEM SALES-INVOICE POSTAL-ADDRESS CARD-PAYMENT SUPPORT-TICKET places contains names receives has makes opens"
+          .split(" ")
+    ) expect(drawn).toContain(word)
+  })
 })

@@ -130,4 +130,41 @@ agentflow-beta LR
     const said = scene.marks.flatMap((k) => (k._tag === "Text" && k.part === "flows/processing" ? k.lines : []))
     expect(said).toEqual(["Processing", "2 steps"])
   })
+
+  it("stacks a rank too wide for 390 px in one column, its lines beside it, every word kept", () => {
+    const { scene, problems } = draw(
+      read(`agentflow-beta TB
+  brief["Release brief"]@{ shape: input }
+  draft["Draft the notes"]@{ shape: task }
+  check["Check the claims"]@{ shape: task }
+  publish["Publish the notes"]@{ shape: action }
+  search["changelog_search"]@{ shape: tool }
+  tone["Tone of voice guide"]@{ shape: refdoc }
+  people["Contributor list"]@{ shape: refdoc }
+  issues["Issue tracker"]@{ shape: tool }
+  brief --> draft --> check --> publish
+  brief --> search
+  brief --> tone
+  brief --> people
+  brief --> issues`).model,
+      390
+    )
+    expect(scene.fit.form).toBe("stacked")
+    expect(scene.width * scene.fit.scale).toBeLessThanOrEqual(390)
+    expect(problems.filter((p) => p.severity !== "info")).toEqual([])
+    const boxes = scene.marks.filter((m) => m._tag === "Rect" && m.role === "node")
+    const middles = boxes.map((m) => (m._tag === "Rect" ? m.x + m.width / 2 : 0))
+    expect(Math.max(...middles) - Math.min(...middles)).toBeLessThan(2)
+    const right = Math.max(...boxes.map((m) => (m._tag === "Rect" ? m.x + m.width : 0)))
+    const xs = scene.marks.flatMap((m) =>
+      m._tag === "Path" && m.role === "edge" ? m.outline.points.filter((_, i) => i % 2 === 0) : []
+    )
+    expect(Math.max(...xs)).toBeGreaterThan(right)
+    const drawn = scene.marks.flatMap((m) => (m._tag === "Text" ? m.lines.join(" ").split(/\s+/) : []))
+    for (
+      const word
+        of "Release brief Draft the notes Check claims Publish changelog_search Tone of voice guide Contributor list Issue tracker"
+          .split(" ")
+    ) expect(drawn).toContain(word)
+  })
 })

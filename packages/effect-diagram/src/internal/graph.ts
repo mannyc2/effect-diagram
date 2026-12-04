@@ -9,6 +9,7 @@
  * deduplicated by code and `at`. Schema-free.
  */
 import type * as Diagram from "../Diagram.ts"
+import { flowOrder } from "../engines/layered.ts"
 import type * as Fit from "../Fit.ts"
 import type * as Layout from "../Layout.ts"
 import type * as Look from "../Look.ts"
@@ -439,12 +440,40 @@ export const prepare = (spec: Spec, context: Diagram.Context) => {
   const keyOf = (id: string) => all.find((p) => p.key === id)?.key ?? all.find((p) => p.id === id)?.key ?? id
   const targets = (t: Layout.Targets): Array<string> =>
     isList(t) ? t.map(keyOf) : all.filter((p) => picks(t, spec.type, coll(p.key), p.id, p.element)).map((p) => p.key)
-  const rules = (settings.rules ?? []).map((r): Layout.Rule => {
-    if (r._tag === "Pin") return { ...r, part: keyOf(r.part) }
-    if (r._tag === "Gap") return { ...r, from: keyOf(r.from), to: keyOf(r.to) }
-    if (r._tag === "Port") return { ...r, lines: targets(r.lines) }
-    if (r._tag === "Group") return { ...r, group: keyOf(r.group) }
-    return { ...r, targets: targets(r.targets) }
+  const authored = (settings.rules ?? []).filter((r) => !STACKED.includes(r))
+  const picked = Compose.pick(context.engines, { ...settings, rules: authored }, context.engines[0] ?? Compose.layered)
+  // The stacked form's rules, for the layered engine only: every node in one column, but those the author pinned
+  // across, in an order along the flow.
+  const pinned = new Set(authored.flatMap((r) => (r._tag === "Pin" && r.x !== undefined ? [keyOf(r.part)] : [])))
+  const stacked = (r: Layout.Rule): Layout.Rule => {
+    const keys = nodes.map((n) => n.key)
+    if (r._tag === "Align") return { ...r, targets: keys.filter((k) => !pinned.has(k)) }
+    if (r._tag !== "Order") return r
+    const edges = spec.edges.map((e) => ({ id: e.key, from: e.from, to: e.to }))
+    const sized = keys.map((id) => ({ id, width: 0, height: 0 }))
+    return { ...r, targets: flowOrder({ direction: "TB", nodes: sized, edges, groups: [], rules: [] }) }
+  }
+  // Each of the author's rules by its place in `settings.rules`, for problems at their pointers.
+  const ruleAt = new Map<Layout.Rule, number>()
+  const stack = (r: Layout.Rule): Layout.Rule => {
+    const out = stacked(r)
+    ruleAt.set(out, -1)
+    return out
+  }
+  const rules = (settings.rules ?? []).flatMap((r, i): Array<Layout.Rule> => {
+    if (STACKED.includes(r)) return picked.engine === Compose.layered ? [stack(r)] : []
+    // The author's, by its place; a form's own is met where it can be, and said nowhere.
+    const out: Layout.Rule = r._tag === "Pin"
+      ? { ...r, part: keyOf(r.part) }
+      : r._tag === "Gap"
+      ? { ...r, from: keyOf(r.from), to: keyOf(r.to) }
+      : r._tag === "Port"
+      ? { ...r, lines: targets(r.lines) }
+      : r._tag === "Group"
+      ? { ...r, group: keyOf(r.group) }
+      : { ...r, targets: targets(r.targets) }
+    ruleAt.set(out, i)
+    return [out]
   })
   // A Size rule sizes a node's box as drawn and placed (the card a page measured, `Board.resize`).
   for (const r of rules) {
@@ -491,12 +520,11 @@ export const prepare = (spec: Spec, context: Diagram.Context) => {
     ? undefined
     : measure(spec.title, titleFont, Math.max(wrap, (room ?? 800) - 2 * margin))
   const top = margin + (title === undefined ? 0 : title.height + 12)
-  const picked = Compose.pick(context.engines, settings, context.engines[0] ?? Compose.layered)
   // An author's spacing is held between none and 1,000 px: past that a layout's sums leave the finite numbers.
   const gap = (v: number | undefined, or: number) => Math.min(Math.max(v ?? or, 0), 1000)
   const spacing = { node: gap(settings.spacing?.node, 24), rank: gap(settings.spacing?.rank, 48), edge: 12 }
   // dprint-ignore
-  return { spec, look, m, room, settings, rail, tb, wrap, measure, unit, problems, say, nodes, edges, groups, numbered, edgeFont, nudges, graph, picked, spacing, margin, titleFont, title, top, pathOf }
+  return { spec, look, m, room, settings, rail, tb, wrap, measure, unit, problems, say, nodes, edges, groups, numbered, edgeFont, nudges, graph, picked, spacing, margin, titleFont, title, top, pathOf, ruleAt }
 }
 type Prep = ReturnType<typeof prepare>
 export type Prepared = Prep
@@ -912,20 +940,37 @@ const frame = (p: Prep, at: Placed, c: Canvas): Scene.Scene => {
   p.nodes.forEach((n, i) => {
     points[n.key] = { x: v(at.x, i) + dx, y: v(at.y, i) + dy }
   })
-  // An unmet rule at its index among the author's, which follow the type's own (`arrange`'s).
-  const own = p.graph.rules.length - (p.settings.rules?.length ?? 0)
-  const unmet = placed.unmet.map((r): Problem.Problem => {
-    const i = p.graph.rules.indexOf(r) - own
-    const at = i < 0 ? "/layout/rules" : `/layout/rules/${i}`
-    return { code: "unmet", severity: "warning", at, message: `the engine could not meet a ${r._tag} rule` }
+  // A rule at its index among the author's (the type's own, `arrange`'s, and a form's have none).
+  const ruleAt = (r: Layout.Rule | undefined) => {
+    const i = r === undefined ? undefined : p.ruleAt.get(r)
+    return i === undefined || i < 0 ? "/layout/rules" : `/layout/rules/${i}`
+  }
+  const form = (r: Layout.Rule | undefined) => r !== undefined && p.ruleAt.get(r) === -1
+  const unmet = placed.unmet.flatMap((r): Array<Problem.Problem> => {
+    if (form(r)) return []
+    return [{
+      code: "unmet",
+      severity: "warning",
+      at: ruleAt(r),
+      message: `the engine could not meet a ${r._tag} rule`
+    }]
   })
+  // The composer's, at the graph's rules: moved to the author's.
+  const authored = (at: string) => at.replace(/^\/layout\/rules\/(\d+)/, (_, i) => ruleAt(p.graph.rules[Number(i)]))
+  const graphRule = (at: string) => p.graph.rules[Number(/^\/layout\/rules\/(\d+)/.exec(at)?.[1] ?? NaN)]
+  const composed = (placed.problems ?? []).filter((q) => !form(graphRule(q.at))).map((q): Problem.Problem => ({
+    ...q,
+    at: authored(q.at),
+    ...(q.related && { related: q.related.map(authored) }),
+    ...(q.fix && { fix: q.fix.map((op) => ({ ...op, path: authored(op.path) })) })
+  }))
   // A nudge moves nodes and line labels: a group it names stays where it is, said.
   const still = p.nudges.flatMap(({ i, keys }): Array<Problem.Problem> =>
     keys.some((k) => p.groups.some((g) => g.key === k))
       ? [{ code: "unmet", severity: "warning", at: `/layout/rules/${i}`, message: "a nudge moves no group" }]
       : []
   )
-  const layout = [...p.picked.problems, ...unmet, ...still].filter((q, i, all) =>
+  const layout = [...p.picked.problems, ...composed, ...unmet, ...still].filter((q, i, all) =>
     all.findIndex((o) => o.code === q.code && o.at === q.at) === i
   )
   const base = Scenes.empty(width, bottom + margin)
@@ -965,11 +1010,26 @@ export const draw = (
   })
 }
 
-/** A graph's forms, each filling only what the author left unset: tall, wide, and narrow (labels as notes). */
+/**
+ * The stacked form's rules, known by identity: `prepare` gives the order every node, sources first, and the align
+ * every node the author did not pin across; with an engine other than layered, they are left out.
+ */
+const STACKED: ReadonlyArray<Layout.Rule> = [{ _tag: "Order", targets: [], axis: "flow" }, {
+  _tag: "Align",
+  targets: [],
+  axis: "x"
+}]
+
+/**
+ * A graph's forms, each filling only what the author left unset: tall, wide, narrow (labels as notes), and stacked
+ * (as narrow, one box a row in one column, a line past the next box routed beside the column) where boxes side by
+ * side would scroll.
+ */
 export const forms: ReadonlyArray<Fit.Form<unknown>> = [
   { name: "tall", settings: () => ({ direction: "TB", edgeLabels: "inline" }) },
   { name: "wide", settings: () => ({ direction: "LR", edgeLabels: "inline" }) },
-  { name: "narrow", settings: () => ({ direction: "TB", edgeLabels: "notes" }) }
+  { name: "narrow", settings: () => ({ direction: "TB", edgeLabels: "notes" }) },
+  { name: "stacked", settings: () => ({ direction: "TB", edgeLabels: "notes", rules: STACKED }) }
 ]
 
 /** A graph's engines: layered first (the default), then grid and manual. */

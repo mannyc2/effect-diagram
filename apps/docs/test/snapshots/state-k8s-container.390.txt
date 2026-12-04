@@ -45,7 +45,7 @@ states/waiting#label Text 208.6 423 middle "Waiting" widths=49.7 font=14/400 "Ge
 states/running#label Text 153.1 537 middle "Running" widths=53.6 font=14/400 "Geist ED" fill=text
 states/terminated#label Text 219.9 671 middle "Terminated" widths=74.1 font=14/400 "Geist ED" fill=text
 states/Succeeded#label Text 70.6 837 middle "Succeeded" widths=72.5 font=14/400 "Geist ED" fill=text
-states/Failed#label Text 191.9 837 middle "Failed" widths=39.3 font=14/400 "Geist ED" fill=#1a2028
+states/Failed#label Text 191.9 837 middle "Failed" widths=39.3 font=14/400 "Geist ED" fill=text
 states/Unknown#label Text 312.8 837 middle "Unknown" widths=61.8 font=14/400 "Geist ED" fill=text
 transitions/Pending->Running#back Rect 133.9 268 115.7 64 r3 fill=canvas
 transitions/Pending->Running#label Text 191.8 285 middle "bound to a node,\nevery container\ncreated" widths=107.7 101.2 50.2 font=14/400 leading=20 "Geist ED" fill=text

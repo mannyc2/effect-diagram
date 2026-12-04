@@ -318,6 +318,16 @@ const yardstick = async (): Promise<Result> => {
       time(`layout at ${n} nodes, fresh graphs`, row?.freshMedianMs, B.time.quiet[String(n)], B.time.kind, B.time.ratio)
     )
   }
+  // What one layout of a fresh graph allocates on node (`time.allocMB`, at its figure); only a full run reads it.
+  for (const [n, mb] of Object.entries((B.time.allocMB ?? {}) as Record<string, number>)) {
+    const row = (M.layout?.alloc ?? []).find((r: any) => String(r.nodes) === n)
+    const name = `layout at ${n} nodes, MB one layout allocates (node)`
+    rows.push(
+      quick && !isNumber(row?.mb)
+        ? unheld(name, "MB", mb, "--quick reads no allocation")
+        : judge(name, row?.mb, "MB", mb, { kind: kindOf(B.time.kind) })
+    )
+  }
   // typeDraw: each type's median (calls 7 to 36), against its own quiet figure or its family's.
   for (const row of M.typeDraw?.rows ?? []) {
     const own = B.typeDraw.quiet[row.type]
@@ -364,7 +374,9 @@ const yardstick = async (): Promise<Result> => {
       )
     }
     if (isNumber(spec.lessAllocationThanMB)) {
-      const alloc = hotRow(op, "node")?.allocMB ?? hotRow(op, "node")?.allocatedMB
+      // The yardstick's first node process of the op reads the bytes one pass allocates (runner.ts `allocated`).
+      const bytes = hotRow(op, "node")?.alloc?.bytesPerOp
+      const alloc = isNumber(bytes) ? bytes / 1e6 : undefined
       rows.push(
         isNumber(alloc)
           ? judge(`hot ${op}, MB one pass allocates (node)`, alloc, "MB", spec.lessAllocationThanMB, {
@@ -374,7 +386,7 @@ const yardstick = async (): Promise<Result> => {
             `hot ${op}, MB one pass allocates (node)`,
             "MB",
             spec.lessAllocationThanMB,
-            "the yardstick reports no allocation for it (--quick runs no node hot rows)"
+            quick ? "--quick runs no node hot rows" : "the yardstick reports no allocation for it"
           )
       )
     }

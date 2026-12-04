@@ -17,6 +17,7 @@ import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
+import { types as builtins } from "../bin/types.ts"
 
 const read = <M>(codec: Mermaid.Codec<M>, text: string): M => {
   const r = Mermaid.read([codec])(text)
@@ -86,6 +87,37 @@ describe("geometry", () => {
       .toBe(true)
     expect(Testing.geometry(lines, "steps/Alice->Bob#2", { inside: "steps/Alice->Bob" }).ok).toBe(false)
   })
+})
+
+/** Every string in a value, keys too. */
+const strings = (u: unknown): Array<string> =>
+  typeof u === "string"
+    ? [u]
+    : Array.isArray(u)
+    ? u.flatMap(strings)
+    : typeof u === "object" && u !== null
+    ? Object.entries(u).flatMap(([k, v]) => [k, ...strings(v)])
+    : []
+/** `String.prototype.isWellFormed` (ES2024; the package's lib is ES2023). */
+const isWellFormed = (s: string): boolean => (s as unknown as { isWellFormed: () => boolean }).isWellFormed()
+
+describe("arbitrary", () => {
+  // testing-property-models drew 51 of its 99 models (three a type at seed 7) with a lone surrogate (lane fixes-e).
+  it.effect(
+    "makes only well-formed UTF-16, in every type's models, keys too, over many seeds",
+    () =>
+      Effect.gen(function*() {
+        const bad: Array<string> = []
+        for (const codec of builtins) {
+          for (let seed = 1; seed <= 12; seed++) {
+            const models = yield* Arbitrary.sampleEffect(Testing.arbitrary(codec.diagram), { count: 3, seed, size: 8 })
+            for (const s of models.flatMap(strings)) if (!isWellFormed(s)) bad.push(`${codec.diagram.name} at ${seed}`)
+          }
+        }
+        expect([...new Set(bad)]).toEqual([])
+      }),
+    120_000
+  )
 })
 
 describe("edits", () => {

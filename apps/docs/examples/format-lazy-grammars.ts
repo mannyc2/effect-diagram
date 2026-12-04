@@ -17,6 +17,7 @@ const { data, value } = dataJson(
 )
 
 /** Bytes as the drawing writes them: kilobytes, one decimal. */
+const b = (bytes: number) => `${bytes.toLocaleString("en-US")} B`
 const kb = (bytes: number): string => `${(bytes / 1000).toFixed(1)} KB`
 const sequence = value.types.find((t) => t.type === "sequence")
 if (sequence === undefined) throw new Error("playground-readers.json weighs no sequence reader")
@@ -38,7 +39,11 @@ export default Example.make({
     at: value.at
   },
   story:
-    `The playground loads a type's reader when a text first names it. The first word after any front matter names the type before anything loads, so a text that starts sequenceDiagram fetches the reading (${value.reading} B gzipped) and sequence's reader (${sequence.gzipped} B), where every reader at once would be ${value.all} B. Mermaid.read reads with the readers at hand: a text whose reader is not loaded fails as a typed DiagramError (Unreadable, "no reader here takes" its word), and a chunk that fails to load leaves the drawing empty and says so.`,
+    `The playground loads a type's reader when a text first names it. The first word after any front matter names the type before anything loads, so a text that starts sequenceDiagram fetches the reading (${
+      b(value.reading)
+    } gzipped) and sequence's reader (${b(sequence.gzipped)}), where every reader at once would be ${
+      b(value.all)
+    }. Mermaid.read reads with the readers at hand: a text whose reader is not loaded fails as a typed DiagramError (Unreadable, "no reader here takes" its word), and a chunk that fails to load leaves the drawing empty and says so.`,
   format: "mermaid",
   text: [
     "sequenceDiagram",

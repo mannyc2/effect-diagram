@@ -3896,7 +3896,7 @@ check-every-problem-code). Choices the guide and the catalog leave open:
     unknown icon raises it as info.
   - unknown-engine draws with layered but its fix names grid ("no engine named elk is available; drawn with
     layered"): applying the fix changes the drawing.
-  - Messages: unsupported's for a shape has a double space ("node a's shape blob  is drawn as a box"); the treemap's
+  - Messages: unsupported's for a shape has two spaces after the shape's name (`shape blob··is drawn`); the treemap's
     overflow names the part id, not the name ("A_section_whose_name_runs_on_and_on…'s name is cut short"); lossy
     for a `%%{init}%%` directive says "front matter config is not kept" though the text has no front matter.
   - `Agent.guide({ need })` counts words of three letters and more, stop words included: "Messages between the
@@ -3904,5 +3904,8 @@ check-every-problem-code). Choices the guide and the catalog leave open:
     "and".
 - **Planned, with what each lacks:** drag-xychart-draw-guess, railroad-json, railroad-uri-abnf and railroad-semver
   wait for the lead's word that rewrite has fixes-d's work (not on rewrite at 8b513f70).
-- **Sources replaced:** none.
+- **Sources replaced:** genui-ghost-diagram's "questions about the library's own docs": the docs keep no record of
+  questions, so its one question is written from the docs' pages, as the brief says, and its source says so.
+- **Titles and types refined:** check-every-problem-code draws a kanban for "all" and shows models, so its title says
+  "a model"; genui-page-edit draws the edit's flowchart for "any"; genui-ghost-diagram adds sankey, its first ghost.
 - **Upstream issues:** none.

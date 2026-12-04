@@ -5,7 +5,7 @@
  * the `.md` twins and the test runner all read this one value. README.md is the authoring guide.
  */
 import * as Schema from "effect/Schema"
-import { isKey, keys } from "./types.ts"
+import { isKey, keys } from "./keys.ts"
 
 /** The feature facets, catalog §0's controlled list. */
 export const features = [

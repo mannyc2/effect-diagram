@@ -4,7 +4,7 @@
  * examples are tests too.
  *
  * Laws:
- * - `drawTotal`: drawing never throws, for any valid model and for salvaged and prefix-streamed input.
+ * - `drawTotal`: drawing never throws, for any valid model and for salvaged and prefix-streamed input (`Diagram.prefixes`).
  * - `roundTrip`: decode then encode is stable for every codec (Mermaid, line form, data formats).
  * - `patchInverse`: applying a diff then its inverse gives back the model.
  * - `fitSound`: at every width from 320 to 1440 px the drawing fits or reports `scrolls`, keeps its text at the
@@ -36,6 +36,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
+import * as Stream from "effect/Stream"
 import * as Data from "../Data.ts"
 import * as Diagram from "../Diagram.ts"
 import type * as Drag from "../Drag.ts"
@@ -207,7 +208,18 @@ const salvageOf = <M, E>(diagram: Diagram.Diagram<M, E>, input: unknown): { read
 /** What a door reports for a drawing that threw. */
 const threw = (p: Problem.Problem): boolean => p.code === "omitted" && p.severity === "error"
 
-/** Drawing never throws and always returns a scene, for valid, salvaged and prefix-streamed models at every width. */
+/** Why a drawing is no drawing: it threw, or its size is not finite. */
+const verdict = ({ problems, scene }: Diagram.Drawn): string | undefined => {
+  const finite = Number.isFinite(scene.width) && Number.isFinite(scene.height)
+  return problems.find(threw)?.message ?? (finite ? undefined : "no scene with a finite size")
+}
+
+const writeJson = /*#__PURE__*/ Schema.encodeSync(/*#__PURE__*/ Schema.fromJsonString(Schema.Unknown))
+
+/**
+ * Drawing never throws and always returns a scene, for valid, salvaged and prefix-streamed models at every width: the
+ * last are each model's JSON text cut at each quarter, drawn by `Diagram.prefixes`, and the parts it reads, cut short.
+ */
 export const drawTotal = <M, E>(
   diagram: Diagram.Diagram<M, E>,
   options?: LawOptions
@@ -215,10 +227,9 @@ export const drawTotal = <M, E>(
   Effect.gen(function*() {
     const models = yield* samples(diagram, options)
     const draw = (model: M, width: number | undefined) =>
-      Effect.map(Diagram.draw(diagram)(model, { look: options?.look, width }), ({ problems, scene }) => {
-        const finite = Number.isFinite(scene.width) && Number.isFinite(scene.height)
-        return problems.find(threw)?.message ?? (finite ? undefined : "no scene with a finite size")
-      })
+      Effect.map(Diagram.draw(diagram)(model, { look: options?.look, width }), verdict)
+    const streamed = (text: string) =>
+      Stream.runCollect(Diagram.prefixes(diagram)(Stream.make(text), { look: options?.look, width: 390 }))
     for (const model of models) {
       for (const width of [undefined, ...(options?.widths ?? [390, 1440])]) {
         const why = yield* draw(model, width)
@@ -230,6 +241,12 @@ export const drawTotal = <M, E>(
         if (typeof salvaged === "string") return failed("drawTotal", { input }, salvaged)
         const why = yield* draw(salvaged.model, 390)
         if (why !== undefined) return failed("drawTotal", { input, salvaged: salvaged.model }, why)
+      }
+      const text = writeJson(doc)
+      for (const input of [1, 2, 3].map((q) => text.slice(0, Math.round((text.length * q) / 4)))) {
+        const drawn = yield* streamed(input)
+        const why = drawn.length === 0 ? "prefixes drew nothing" : drawn.map(verdict).find((w) => w !== undefined)
+        if (why !== undefined) return failed("drawTotal", { input }, why)
       }
     }
     return { law: "drawTotal", ok: true }

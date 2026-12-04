@@ -3875,14 +3875,15 @@ before it. Choices the declarations leave open:
   of the way along. Anchors' words are blocked first; links' labels are placed once every line and mark is down. A
   label `labelOffset` places, or one under its pipeline's box, stays, and is said `overlap` when it covers something.
 - packet, bit numbers (51472faa): a row's numbers take the lowest line where each clears the one before by 4 px.
-- Look rules (d18133bd, 4abdf123). venn, wardley, packet and railroad paint with the order kit's `styled`
-  (unchanged): a part's shape (venn's circle and overlap, wardley's dot, packet's box in the grid and bar in the
-  list, railroad's pieces and ends) takes fill, stroke, strokeWidth, dash and opacity, its lines all but fill,
-  wardley's arrowheads the stroke as their fill, words `color`; `hidden` leaves the part's marks out and keeps its
-  place; press targets and halos stay. In venn, Mermaid's styles (the model's own CSS on an id) win where both set a
-  field, as the text's own words are its author's last say. info has no parts: unhonored.ts's `looksNone`, beside
-  `honorsNone`, says every rule for it (by `type: "info"`, in the look's rules or its own look) `unhonored` at
-  /look/rules/<i>, with a fix that removes it.
+- Look rules (d18133bd, 4abdf123, 8acf2415). wardley, packet and railroad paint with the order kit's `styled`
+  (unchanged): a part's shape (wardley's dot, packet's box in the grid and bar in the list, railroad's pieces and
+  ends) takes fill, stroke, strokeWidth, dash and opacity, its lines all but fill, wardley's arrowheads the stroke as
+  their fill, words `color`; `hidden` leaves the part's marks out and keeps its place; press targets and halos stay.
+  venn paints its circles and overlaps the same way itself, under Mermaid's styles (the model's own CSS on an id),
+  which win where both set a field, as the text's own words are its author's last say; what else a rule sets is said
+  by unhonored.ts's `looksUndrawn`, the report `styled` gives without its painting (the kit's painting cost venn's
+  entry 384 B gzip). info has no parts: `looksNone`, beside `honorsNone`, says every rule for it (by
+  `type: "info"`, in the look's rules or its own look) `unhonored` at /look/rules/<i>, with a fix that removes it.
 - Value drags (d62254b2, fd25d0c4, a54aecbf, 1e652439). Pie's slices and Sankey's links declare `value: "value"`;
   a press on a closed outline (a Sankey band) holds the shape, not an end, so the band is a value drag. A quadrant
   point's two numbers are a `Drag.vary` of the type's own (quadrant/drag.ts), no declaration added: x and y kept to

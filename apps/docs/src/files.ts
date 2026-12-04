@@ -42,16 +42,22 @@ export const dataJson = <S extends Schema.Decoder<unknown>>(
 export const exampleFiles = (): ReadonlyArray<string> =>
   readdirSync(join(appDir, "examples")).filter((f) => f.endsWith(".ts")).sort()
 
-/** Every example: each file's default export, whose id must be its file name. */
-export const examples = async (): Promise<ReadonlyArray<Example>> => {
+const load = async (files: ReadonlyArray<string>): Promise<ReadonlyArray<Example>> => {
   const loaded: Array<Example> = []
-  for (const file of exampleFiles()) {
+  for (const file of files) {
     const mod: { readonly default: Example } = await import(join(appDir, "examples", file))
     if (`${mod.default.id}.ts` !== file) throw new Error(`examples/${file} exports the example ${mod.default.id}`)
     loaded.push(mod.default)
   }
   return loaded
 }
+
+/** Every example: each file's default export, whose id must be its file name. */
+export const examples = (): Promise<ReadonlyArray<Example>> => load(exampleFiles())
+
+/** These examples only, by id, each loaded as `examples` loads it (step 14's tests play a few pages). */
+export const examplesOf = (ids: ReadonlyArray<string>): Promise<ReadonlyArray<Example>> =>
+  load(ids.map((id) => `${id}.ts`))
 
 /** The pages that have tours (step 14), by cast key: every file under `tours`. */
 export const tourKeys = (): ReadonlyArray<string> =>

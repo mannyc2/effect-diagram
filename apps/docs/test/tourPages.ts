@@ -7,7 +7,10 @@
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 import { HtmlServer } from "effect/ui/html"
+import { existsSync } from "node:fs"
+import { join } from "node:path"
 import { plain, types as own } from "../guides/plain.ts"
+import catalog from "../src/catalog.json" with { type: "json" }
 import * as Doc from "../src/character/Document.ts"
 import * as Character from "../src/character/pages.ts"
 import * as Performer from "../src/character/Performer.ts"
@@ -16,7 +19,7 @@ import type { Stage } from "../src/character/Stage.ts"
 import * as Verbs from "../src/character/Verbs.ts"
 import { at, drawBlocks, forms, prepare, widths } from "../src/draw.ts"
 import type { Example } from "../src/Example.ts"
-import { examples, read } from "../src/files.ts"
+import { appDir, examplesOf, read } from "../src/files.ts"
 import * as Gallery from "../src/islands/Gallery.ts"
 import * as Play from "../src/islands/Play.ts"
 import { typePage } from "../src/typePage.ts"
@@ -37,6 +40,19 @@ const splice = (html: string, islands: Readonly<Record<string, string>>): string
     const inner = islands[id]
     return inner === undefined ? all : `<div ${attrs}>${inner}</div>`
   })
+
+/**
+ * The example the build draws on a type page: the type's level-1 example that comes first in the catalog. Read from
+ * the catalog's rows, so the tests load only the examples their pages draw: the frame test runs in happy-dom, where
+ * an example that makes a file URL at load (`fileURLToPath(new URL(...))`) gets the DOM's `URL` and fails.
+ */
+const oneLinerOf = (type: string): string => {
+  const row = catalog.find((r) =>
+    r.types[0] === type && r.level === 1 && existsSync(join(appDir, "examples", `${r.id}.ts`))
+  )
+  if (row === undefined) throw new Error(`no level-1 ${type} example`)
+  return row.id
+}
 
 const keyOf = (e: Example): Key => {
   const key = e.types[0] ?? ""
@@ -67,8 +83,10 @@ const page = async (key: string, all: ReadonlyArray<Example>): Promise<TourPage>
   if (key.startsWith("t-")) {
     const type = key.slice(2)
     if (!isKey(type)) throw new Error(`${key}: ${type} is not a type`)
-    const example = all.find((e) => keyOf(e) === type && e.level === 1)
-    if (example === undefined) throw new Error(`no level-1 ${type} example`)
+    const example = all.find((e) => e.id === oneLinerOf(type))
+    if (example?.types[0] !== type || example.level !== 1) {
+      throw new Error(`${key}: its example is not a level-1 ${type}`)
+    }
     const doc = typePage({ key: type, example, examples: [], codes: [] })
     const html = await Effect.runPromise(
       HtmlServer.renderToHtml(DocumentPage(site, doc, drawBlocks(doc, {})), {}, once)
@@ -98,8 +116,13 @@ const page = async (key: string, all: ReadonlyArray<Example>): Promise<TourPage>
 
 /** Every page with a tour file, in the order of their cast keys. */
 export const tourPages = async (): Promise<ReadonlyArray<TourPage>> => {
-  const all = await examples()
-  return Promise.all(Character.tourKeys().map((key) => page(key, all)))
+  const keys = Character.tourKeys()
+  const drawn = await examplesOf(
+    keys.flatMap((key) =>
+      key.startsWith("e-") ? [key.slice(2)] : key.startsWith("t-") ? [oneLinerOf(key.slice(2))] : []
+    )
+  )
+  return Promise.all(keys.map((key) => page(key, drawn)))
 }
 
 /** A tour performed on its page's test layout, as the browser plays it: each edit lands, the page is laid out again

@@ -3447,8 +3447,8 @@ test that failed before the fix.
 - gitGraph, `checkout <mainBranchName>` (c778d732). Mermaid reads its config first and throws on any checkout of a
   branch not made, renamed main or not. The internal grammar read takes the state it starts from and `Mermaid.read`
   gives it `mermaid/front`, the front matter with the init directives merged in; gitGraph reads `mainBranchName` from
-  it. A choice where the declarations are silent: `Grammar.read`'s declared signature is unchanged, but a grammar of
-  one's own read through `Mermaid.make` sees that state key. Every checkout of a name no branch has, the main
+  it. A grammar of one's own read through `Mermaid.make` sees that state key, so `Grammar.read`'s doc declares it
+  (the lead's call; FRICTION.md); its signature is unchanged. Every checkout of a name no branch has, the main
   branch's aside, is now `gitGraph/refused` at its line, a commit made after it or not (before, such a name was
   taken for the renamed main, silently); `checkout main` under a renamed main is refused too, and its commits go on
   `main-2`, which is no branch (`dangling-ref`). The writer's read-back check still reads the body without its front

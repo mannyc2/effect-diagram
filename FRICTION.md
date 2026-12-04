@@ -3664,3 +3664,22 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
 - Win it back: walking a label's ground down only to the first opaque shape under it (pie's share label would
   flatten one slice, not two); pie and treemap writing their labels' colours as tokens, not literals (NOTES.md,
   "Fixes (lane fixes)"), so that a drawing with no author's colour returns at once.
+
+## 2026-12-04: bytes ./ui, 28,600 -> 28,700, and the gitgraph page (draw only), 23,900 -> 24,000 (lane fixes: `ink`, and the merge of rewrite eaa52ad3)
+
+- Step and commit: 3, 47a303ba (Scenes.legible takes `ink`, a type's words on an author's fill), with 545d06c8 (the
+  graph kit, step 7) and 0c8e2ee8 (treemap, step 8d) that paint it; 49993d6c merges rewrite eaa52ad3. The rows in
+  the commit that adds this entry.
+- Measurement: `bun bench/gates/bytes.ts` (2026-12-04), gzip. ./ui: 28,589 at the merge (8a0b52a3), 28,603 at
+  c12d53ef. The gitgraph page, draw only: 23,265 on rewrite eaa52ad3 alone (its row 23,300), 23,832 on the lane
+  before the merge (0f74a1bc), 23,928 at the merge, 23,948 at c12d53ef; each rounded up to 100 B. The rows that
+  hold: `.` 117,825 -> 117,836 (of 117,900), ./Board 43,925 -> 43,945 (of 44,000), ./Drag 30,576 -> 30,597 (of
+  30,600), the board page 85,550 -> 85,566 (of 85,600).
+- Cause: the merge brought rewrite's gitGraph changes since the lane's base into a page that already carried
+  legible (+96 B); `ink` (a label a type paints on a fill the author chose, judged wherever it lies and given the
+  look's text that reads on the fill's colour in each scheme, a palette name read as its colour) adds 11 to 21 B to
+  every page that draws through the pipeline.
+- Smaller change tried: the scheme `ink` falls back to written as `ink && "light"`, tested `!low`: ./ui 28,601, `.`
+  117,841 (gzip's noise either way), not kept.
+- Win it back: as the entry above (a label's ground walked down only to the first opaque shape; pie writing its
+  labels' colours as tokens).

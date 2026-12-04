@@ -3100,11 +3100,29 @@ Choices where the declarations are silent, by the brief's item.
   (below), so legible takes them for an author's and judges them on every draw: pie's one share label is all of its
   cost above. A token (or legible's own pick, the label left the look's `text`) would let a pie with no author's
   colour return at once. Pie's folder is not this lane's.
-- 1, for the lead: treemap's own `inkOn` (src/types/treemap/draw.ts, the example lane's folder) writes #1a2028 or
-  white as a literal, so legible takes its labels for an author's colour: on a fill where neither reads (#ff0000, say)
-  treemap says `low-contrast` instead of picking black. `const ink = s.color ?? "text"` there lets the paint pick, as
-  the graph kit now does. No corpus input shows it: treemap-002's blue on red is the author's pair. The ishikawa head
-  at 390 (the graph kit's) drew #1a2028 in both schemes on accentTint; it takes the look's text now.
+- 1, superseded: treemap's own `inkOn` read only hex colours, so on a palette name (an author's `fill: muted`) it wrote
+  #1a2028 in both schemes, 1.02:1 in dark (the lead's finding, with the ishikawa head at 390 on accentTint). By the
+  lead's call it is gone (0c8e2ee8, below).
+- 1, `ink`: an author may fill a part with a palette name (`fill: accent`, Look.Style: "palette names or CSS
+  colours"), which the scene carries as a token like the look's own, so legible could not tell it from one: the look's
+  text on `fill: accent` read 3.02:1 in light and 1.74:1 in dark, unjudged. A type that draws words on a fill the
+  author chose and no text colour now paints them `ink` (the graph kit's node labels and compartment rows; treemap's
+  names and values), and legible gives an `ink` label, wherever it lies, the first of the look's text colours, then
+  black and white, that reads 4.5:1 on its ground in each scheme, the ground's tokens read as their colours in light
+  and in dark (textOnAccent on accent; the look's text on muted and accentTint; an `ink-` swatch where the two
+  schemes' picks differ). `ink` never leaves the pipeline: every draw runs legible in the finish, and the scene's
+  palette has no such token. A scene with `ink` in it doesn't return at once, so a type's own fill rule with no text
+  colour (ishikawa's effect, which the list form at 390 draws through the graph kit) now pays legible's walk for its
+  labels. Group captions keep `text2` and are judged only over a colour the palette doesn't name: an author's
+  palette name under a caption is still the look's to legible. Bytes: FRICTION.md's entry for ./ui and the gitgraph
+  page.
+- 3b, both forms (the lead's call): `Keys.counted(n, one, many)` takes the word for one and the word for many, as
+  ICU plural messages do, and makes no plural itself; the 25 types that count, and treemap ("1 leaves" until c12d53ef,
+  which the test's cut to each list's last part shows), pass both. The test holds every count word to a table of its
+  two forms (no English rule) and lists any count word the table lacks. pie, sankey, quadrantChart, venn and radar
+  still write theirs inline (`n === 1 ? "" : "s"`, radar's `ax${k === 1 ? "is" : "es"}`); they agree, the test holds
+  them, and moving them to counted is the lead's call (quadrant's folder is an example lane's). The item below is the
+  first version.
 - 3b, count words: `Keys.counted(n, one, many = one + "s")` (internal/keys.ts) says a count with the word that agrees
   with it, and every type's `describe` hook counts with it, as Diagram's catalog words now do. The count words were in
   the hooks, not the catalog's words (which already said "1 group"): 25 of the 33 hooks wrote fixed plurals, so the

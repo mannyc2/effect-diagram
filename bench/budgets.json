@@ -1801,13 +1801,13 @@
     "fixture": "bench/fixtures/charts-mermaid.ts"
    },
    "./ui": {
-    "budget": 28600,
+    "budget": 28700,
     "kind": "measured",
-    "measured": 28589,
+    "measured": 28603,
     "from": "s1 RESULTS section 2 at 89f5479e (Effect and Effect UI external; 4,184 at c779a299)",
     "headroom": 0.1,
     "fixture": "src/ui/BoardView.ts",
-    "raised": "FRICTION.md, 2026-12-04: bytes ., 117,700 -> 117,900, ./Board, 43,900 -> 44,000, ./ui, 28,500 -> 28,600, and the board page, 85,500 -> 85,600 (lane fixes: legible made faster) (lane fixes: Scenes.legible made faster, so typeDraw holds against today's main: covers by geometry, a path flattened only near the label, each scheme's ground once; 28,490 -> 28,589 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes ., ./Board, ./Drag, ./ui, the board page and eight type pages (lane fixes: Scenes.legible, text that reads on an author's colours, in the pipeline's finish, which every draw runs; 27,897 -> 28,491 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ./ui, 4,700 -> 29,800 (step 12, the entry's first measurement plus 10%: 27,078 by bytes.ts; the views, Motion for the build and the figure's moves, and the drawing pipeline Figure draws with; 27,553 with copy as an image)"
+    "raised": "FRICTION.md, 2026-12-04: bytes ./ui, 28,600 -> 28,700, and the gitgraph page (draw only), 23,900 -> 24,000 (lane fixes: `ink`, a type's words on an author's fill, in legible; 28,603 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes ., 117,700 -> 117,900, ./Board, 43,900 -> 44,000, ./ui, 28,500 -> 28,600, and the board page, 85,500 -> 85,600 (lane fixes: legible made faster) (lane fixes: Scenes.legible made faster, so typeDraw holds against today's main: covers by geometry, a path flattened only near the label, each scheme's ground once; 28,490 -> 28,589 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes ., ./Board, ./Drag, ./ui, the board page and eight type pages (lane fixes: Scenes.legible, text that reads on an author's colours, in the pipeline's finish, which every draw runs; 27,897 -> 28,491 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ./ui, 4,700 -> 29,800 (step 12, the entry's first measurement plus 10%: 27,078 by bytes.ts; the views, Motion for the build and the figure's moves, and the drawing pipeline Figure draws with; 27,553 with copy as an image)"
    },
    "flowchart page, draw only": {
     "budget": 53100,
@@ -1860,10 +1860,10 @@
     "fixture": "bench/fixtures/gantt-mermaid.ts"
    },
    "gitgraph page, draw only": {
-    "budget": 23900,
-    "raised": "FRICTION.md, 2026-12-04: bytes ., ./Board, ./Drag, ./ui, the board page and eight type pages (lane fixes: Scenes.legible, text that reads on an author's colours, in the pipeline's finish, which every draw runs; 23,233 -> 23,841 by bytes.ts, rounded up to 100 B)",
+    "budget": 24000,
+    "raised": "FRICTION.md, 2026-12-04: bytes ./ui, 28,600 -> 28,700, and the gitgraph page (draw only), 23,900 -> 24,000 (lane fixes: `ink` in legible, and rewrite eaa52ad3's gitGraph changes merged into a page that carries legible; 23,948 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes ., ./Board, ./Drag, ./ui, the board page and eight type pages (lane fixes: Scenes.legible, text that reads on an author's colours, in the pipeline's finish, which every draw runs; 23,233 -> 23,841 by bytes.ts, rounded up to 100 B)",
     "kind": "measured",
-    "measured": 23841,
+    "measured": 23948,
     "from": "step 8c 21,171 (bun bench/gates/bytes.ts)",
     "headroom": 0.1,
     "fixture": "bench/fixtures/gitgraph-draw.ts"

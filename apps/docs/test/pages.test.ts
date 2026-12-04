@@ -49,7 +49,7 @@ describe.each(docs.map((d) => [d.doc.id, d] as const))("the page document %s", (
     expect(Schema.decodeSync(json)(Schema.encodeSync(json)(doc))).toEqual(doc)
   })
 
-  it("has every anchor it offers on its rendered page, and no script", async () => {
+  it("has every anchor it offers on its rendered page, no id twice, and no script", async () => {
     const drawings = drawBlocks(doc, types)
     const page = await Effect.runPromise(HtmlServer.renderToHtml(DocumentPage(site, doc, drawings), {}, once))
     const parts = (block: string): ReadonlyArray<string> => {
@@ -66,6 +66,8 @@ describe.each(docs.map((d) => [d.doc.id, d] as const))("the page document %s", (
       const marks = d === undefined ? [] : scenesOf(d).flatMap((scene) => marksOf(scene, part))
       expect(marks.some((id) => page.html.includes(`data-mark="${attr(id)}"`)), anchor).toBe(true)
     }
+    const ids = [...page.html.matchAll(/ id="([^"]+)"/g)].map((m) => m[1])
+    expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([])
     expect(page.html).not.toMatch(/<script/i)
   })
 

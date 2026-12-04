@@ -3604,3 +3604,19 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   few lines. Judging a label by its own part's shape alone (no geometry) would miss a transparent fill on a group's
   colour, which the brief names.
 - Win it back: none planned; the release audit's looks row now passes in all six schemes (16 silent texts -> 0).
+
+## 2026-12-04: bytes, the eventmodeling page, draw only, 24,400 -> 24,500, the kanban page, draw only, 22,200 -> 22,300, and the timeline page, from Mermaid, 35,600 -> 35,700 (lane fixes: count words that agree with their number)
+
+- Step and commit: 8c, 0b638b73, where the rows are raised; with 16cab9af (2, Keys.counted) and the other families'
+  commits, 79d57b98 to cc97270d.
+- Measurement: `bun bench/gates/bytes.ts` (2026-12-04) after the fix 1 commits and after these: the eventmodeling
+  page, draw only, 24,388 -> 24,412 B gzip, the kanban page, draw only, 22,173 -> 22,214, the timeline page, from
+  Mermaid, 35,587 -> 35,628; each rounded up to 100 B. 187 rows changed: the package's 114 by -4 to +60 B, the
+  docs pages by -14 to +107 (the play page, which holds every type, +518); every other row inside its own.
+- Cause: the brief's fix 3b. Each type's describe hook counts with one helper instead of a fixed plural; the helper
+  and its longer calls (`counted(n, "task")` for `${n} tasks`) are on every page that draws. These three rows had
+  just been raised to their measurement rounded up to 100 B (the entry above), so the 24 to 41 B they gained passes
+  them.
+- Smaller changes tried: none measured; an inline `n === 1 ? "" : "s"` in each hook could not say "category" or
+  "boundary".
+- Win it back: none planned.

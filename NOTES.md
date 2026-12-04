@@ -2776,3 +2776,11 @@ Choices where the declarations are silent, by the brief's item.
   treemap says `low-contrast` instead of picking black. `const ink = s.color ?? "text"` there lets the paint pick, as
   the graph kit now does. No corpus input shows it: treemap-002's blue on red is the author's pair. The ishikawa head
   at 390 (the graph kit's) drew #1a2028 in both schemes on accentTint; it takes the look's text now.
+- 3b, count words: `Keys.counted(n, one, many = one + "s")` (internal/keys.ts) says a count with the word that agrees
+  with it, and every type's `describe` hook counts with it, as Diagram's catalog words now do. The count words were in
+  the hooks, not the catalog's words (which already said "1 group"): 25 of the 33 hooks wrote fixed plurals, so the
+  fix is one line in each, in folders other lanes own too (architecture, block, gitgraph and requirement, the example
+  lanes'; gantt and treeview, fixes-b's), committed one family at a time. Words the hooks already wrote right (pie's
+  slices, quadrant's points, sankey's flows, venn's sets, radar's) are left as they were, and "series" is the same
+  for one and many. gitGraph's merges read "1 of them a merge". The test cuts each list of the guide example to its
+  first element, which can leave a line naming a part that is gone; describe only counts, so that is enough.

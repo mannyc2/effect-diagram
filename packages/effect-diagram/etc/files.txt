@@ -136,6 +136,8 @@ dist/internal/text.d.ts
 dist/internal/text.js
 dist/internal/time.d.ts
 dist/internal/time.js
+dist/internal/unhonored.d.ts
+dist/internal/unhonored.js
 dist/testing/agent.d.ts
 dist/testing/agent.js
 dist/testing/drag.d.ts

@@ -2768,7 +2768,9 @@ No issue for an upstream project came up.
     (row 135,900, first measured at 163b2e59), smaller since nothing it leaves out is kept for another entry.
     The price: on a page with an island the character fetches its own Effect after idle instead of reusing the
     page's, and the page runs two copies.
-  - step 13's search and examples tests count step 13's set; the six character rows are counted on their own.
+  - step 13's search test counts its results on the examples other than the character's; the examples test's set
+    check is the shared count-free one (every example a catalog row), and the six character rows are checked in
+    test/character.test.ts.
   - apps/docs/src/files.ts takes `appDir` from the module's URL as a string: under happy-dom (the frame test) `URL`
     is the DOM's, which node's `fileURLToPath` refuses.
 - The gate, each check in `bun run ready` (the tests stage, but the chunk's row in bytes), each failing once on a
@@ -2842,11 +2844,15 @@ No issue for an upstream project came up.
   paint 0.99 and 1.82) while the character shared the pages' chunks, a difference the shared Mac's load may share in.
   The layout each frame is the overlay's (SVG geometry); the page is not laid out again by the character.
 - rewrite b4f79e19 merged into the lane (ca254d8e; conflicts in NOTES.md, bench/budgets.json, examples.test.ts and
-  build.ts's imports, each the two sides kept). After it, by `bun bench/gates/bytes.ts`: the 127 pages within their
+  build.ts's imports, each the two sides kept; examples.test.ts then made rewrite's own, the lead's shared lines). After it, by `bun bench/gates/bytes.ts`: the 127 pages within their
   rows, the home page the tightest at 166,350 of 174,900 B (95.1%, with rewrite's 42 feature cards and the six
   character cards), the chunk 123,482 B as before. The tests' form of a type page now draws the example the build
   draws (its type's first level-1 row in the catalog; it had taken the first file by name, now a feature example),
   and the tests load only the examples their pages draw: in happy-dom an example that makes a file URL at load
   (`fileURLToPath(new URL(...))`, drag-choices-sheet's code) gets the DOM's `URL` and fails.
-- Not built here: the catalog's genui-page-edit, which ex-features left for "step 14's patches"; the brief's rows
-  are the six above (character-live-edit stays "Not drawn yet", character-recast out).
+- Not built here, left planned: swimlane-character-edit and agentflow-character-turn, which ex-graphs-grid left for
+  the character, draw its live, model-written turn (an agent endpoint, a model's score validated with one retry),
+  which this step does not build: nothing calls a model. genui-page-edit, which ex-features left for "step 14's
+  patches": the reader's-copy half is the plain guide's edit tour, the author's draft is not built. The brief's rows
+  are the six above (character-live-edit stays "Not drawn yet", character-recast out). The check that the six are
+  drawn and those two are not lives in test/character.test.ts; examples.test.ts's set test is the shared one.

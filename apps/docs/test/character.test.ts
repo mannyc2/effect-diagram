@@ -1,7 +1,7 @@
 /**
  * The character's parts, each alone (step 14): the rig and its blends, the shapes, the script's checks with their
  * problems, the page edit's policy and undo, the offers replayed from recorded signals, and the performer's queue,
- * interruptions, events and states.
+ * interruptions, events and states; and its catalog rows.
  */
 import * as Result from "effect/Result"
 import { describe, expect, it } from "vitest"
@@ -14,7 +14,7 @@ import * as Script from "../src/character/Script.ts"
 import * as Shapes from "../src/character/Shapes.ts"
 import { boxOutline, fixed, type Target } from "../src/character/Stage.ts"
 import * as Verbs from "../src/character/Verbs.ts"
-import { read } from "../src/files.ts"
+import { exampleFiles, read } from "../src/files.ts"
 
 const box = (anchor: string, x: number, y: number, width: number, height: number): Target => {
   const b = { x, y, width, height }
@@ -267,5 +267,18 @@ describe("the performer", () => {
     expect(run([{ _tag: "TurnedOff" }, { _tag: "Offered" }])).toBe("off")
     expect(run([{ _tag: "TurnedOff" }, { _tag: "TurnedOn" }])).toBe("resting")
     expect(Performer.modeAt(perf, perf.steps[1]!.start + 1)).toBe("speaking")
+  })
+})
+
+describe("the catalog rows", () => {
+  it("are the six step 14 draws: character-live-edit stays planned and character-recast is out", () => {
+    expect(exampleFiles().filter((f) => f.startsWith("character-"))).toEqual([
+      "character-draws-diagram.ts",
+      "character-morph-split-merge.ts",
+      "character-on-the-page.ts",
+      "character-points-at-part.ts",
+      "character-reduced-motion.ts",
+      "character-tour.ts"
+    ])
   })
 })

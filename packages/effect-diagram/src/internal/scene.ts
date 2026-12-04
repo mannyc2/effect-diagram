@@ -633,27 +633,19 @@ const loose = (m: Mark): Box =>
  */
 const spots = (m: Mark): { readonly line: boolean; readonly at: ReadonlyArray<Point> } | undefined => {
   const { stroke, fill, strokeWidth = 1 } = m.paint ?? {}
-  if (
-    m._tag === "Text"
-      ? m.lines.every((l) => l === "")
-      : m._tag === "Icon" || m.role === "grid" || !(strokeWidth > 0)
-  ) {
-    return undefined
-  }
-  if (m._tag !== "Text" && (stroke === undefined || stroke === "none" || stroke === "canvas" || stroke === fill)) return
-  if (m._tag === "Text" || (fill !== undefined && fill !== "none" && fill !== "transparent")) {
+  const text = m._tag === "Text"
+  if (text ? m.lines.every((l) => l === "") : m._tag === "Icon" || m.role === "grid" || !(strokeWidth > 0)) return
+  if (!text && (stroke === undefined || stroke === "none" || stroke === "canvas" || stroke === fill)) return
+  if (text || (fill !== undefined && fill !== "none" && fill !== "transparent")) {
     const b = loose(m)
     return { line: false, at: [{ x: b.x + b.width / 2, y: b.y + b.height / 2 }] }
   }
   const o = m._tag === "Path" ? m.outline : outline(m)
-  const [n, v] = [segmentsOf(o), (k: number) => o.points[k] ?? 0]
+  const [n, v] = [segmentsOf(o), (k: number, j: number) => o.points[6 * k + j] ?? 0]
   // A segment's middle, its cubic at a half: (p0 + 3 c1 + 3 c2 + p1) / 8.
-  const mid = (k: number, d: number) =>
-    (v(6 * k + d) + 3 * v(6 * k + d + 2) + 3 * v(6 * k + d + 4) + v(6 * k + d + 6)) / 8
-  const at = [...new Set([n / 6, n / 2, (5 * n) / 6].map(Math.floor))].map((k) =>
-    apply(m.transform, mid(k, 0), mid(k, 1))
-  )
-  return n < 1 ? undefined : { line: true, at }
+  const mid = (k: number, d: number) => (v(k, d) + 3 * v(k, d + 2) + 3 * v(k, d + 4) + v(k, d + 6)) / 8
+  const ks = new Set([n / 6, n / 2, (5 * n) / 6].map(Math.floor))
+  return n < 1 ? undefined : { line: true, at: [...ks].map((k) => apply(m.transform, mid(k, 0), mid(k, 1))) }
 }
 
 /**
@@ -683,6 +675,7 @@ export const legible = (scene: Scene.Scene, look: Look.Look): [Scene.Scene, Arra
   const problems = new Array<Problem.Problem>()
   const swatch = (c: string) => palette[c] ?? Looks.swatchOf(look, c)
   const colour = (c: string, s?: string) => (s === "dark" ? swatch(c)?.dark : undefined) ?? swatch(c)?.light ?? c
+  const over = (on: string, o: Mark, s: string) => Color.over(colour(o.paint?.fill ?? "", s), on, o.paint?.opacity)
   const schemes = Object.values(palette).some((w) => w.dark !== undefined) ? ["light", "dark"] : ["light"]
   // The shapes an author painted, by index: a colour the look paints is judged only over one of them.
   const authored = scene.marks.flatMap((
@@ -705,9 +698,7 @@ export const legible = (scene: Scene.Scene, look: Look.Look): [Scene.Scene, Arra
     const grounds = where.at.map((q) => {
       const edge = (o: Mark) => where.line && m.part !== undefined && o.part === m.part && distance(o, q, true) <= reach
       const under = scene.marks.slice(0, i).filter((o) => covers(o, q) && !edge(o))
-      return schemes.map((s) =>
-        under.reduce((on, o) => Color.over(colour(o.paint?.fill ?? "", s), on, o.paint?.opacity), colour("canvas", s))
-      )
+      return schemes.map((s) => under.reduce((on, o) => over(on, o, s), colour("canvas", s)))
     })
     const floor = text ? 4.5 : 3
     // What a colour reads on each ground in a scheme (NaN where a colour does not parse: never picked), and the least.

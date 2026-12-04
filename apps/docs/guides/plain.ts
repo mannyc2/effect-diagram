@@ -117,6 +117,13 @@ export const plain = (read: (file: string) => string): Page.Page =>
         diagram: { format: "json", text: json(Line.guide.example), type: "line" },
         caption: "The line type's own example, drawn by its drawing function."
       },
+      {
+        _tag: "text",
+        id: "custom-more",
+        text: "A larger one draws BART's Yellow line from the operator's GTFS feed, across a wide screen and down " +
+          "a phone: [its sheet](/e/custom-route-strip) shows the type's code, and what `Diagram.network` draws " +
+          "from its Schema alone before the type has a drawing of its own."
+      },
       { _tag: "heading", id: "mistakes", level: 2, text: "My text has a mistake. What happens?" },
       {
         _tag: "text",

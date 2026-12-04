@@ -4,13 +4,14 @@
  * first scene is the server's.
  */
 import * as Diagram from "effect-diagram/Diagram"
+import * as Look from "effect-diagram/Look"
 import type * as Problem from "effect-diagram/Problem"
 import type * as Scene from "effect-diagram/Scene"
 import * as Text from "effect-diagram/Text"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
-import type { Format } from "./Example.ts"
+import type { Example, Format } from "./Example.ts"
 import type * as Page from "./Page.ts"
 import { read } from "./read.ts"
 import { isKey } from "./types.ts"
@@ -29,6 +30,8 @@ export interface Prepared {
   readonly checked: unknown
   /** Reading's problems, then the model's (each with its pointer and fix). */
   readonly found: ReadonlyArray<Problem.Problem>
+  /** The look every drawing uses, when not the standard one. */
+  readonly look?: Look.Look | undefined
 }
 
 const run = <A>(effect: Effect.Effect<A, never, Text.TextMetrics>): A =>
@@ -58,12 +61,31 @@ export const prepareWith = (diagram: Diagram.Any, text: string): Prepared => {
   return { diagram, model, checked: salvaged.model, found: salvaged.problems }
 }
 
+const decodeLook = Schema.decodeUnknownSync(Look.override)
+
+/**
+ * An example read and salvaged as its sheet draws it: its own type's JSON (`custom`), else its text as `prepare`
+ * reads it; drawn in its look, when it has one.
+ */
+export const prepareExample = (e: Example): Prepared => {
+  const key = e.types[0]
+  const p = e.diagram === undefined
+    ? prepare(e.format, e.text, key !== undefined && isKey(key) ? key : undefined)
+    : prepareWith(e.diagram, e.text)
+  return e.look === undefined ? p : { ...p, look: Look.merge(Look.standard, decodeLook(e.look)) }
+}
+
+/** The same model drawn by another type (an example's `also`), in the example's look. */
+export const alsoAs = (p: Prepared, diagram: Diagram.Any): Prepared => ({ ...p, diagram })
+
 /** One drawing at a width. */
-export const at = (p: Prepared, width: number): Diagram.Drawn => run(Diagram.draw(p.diagram)(p.checked, { width }))
+export const at = (p: Prepared, width: number): Diagram.Drawn =>
+  run(Diagram.draw(p.diagram)(p.checked, { width, ...(p.look === undefined ? {} : { look: p.look }) }))
 
 /** Every form between 320 and 1440 px, each from the width it starts at, for `Responsive` and `Svg.responsive`. */
 export const forms = (p: Prepared): ReadonlyArray<{ readonly from: number; readonly scene: Scene.Scene }> =>
-  run(Diagram.responsive(p.diagram)(p.checked, range)).map((f) => ({ from: f.from, scene: f.drawn.scene }))
+  run(Diagram.responsive(p.diagram)(p.checked, { ...range, ...(p.look === undefined ? {} : { look: p.look }) }))
+    .map((f) => ({ from: f.from, scene: f.drawn.scene }))
 
 /** A drawing on a page: every form (re-forming with its box), or one scene at a fixed width. */
 export type Drawing =

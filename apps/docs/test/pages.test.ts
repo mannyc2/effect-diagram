@@ -30,7 +30,7 @@ const keyOf = (e: Example): Key => {
   return key
 }
 const oneLiner = (key: Key): Example => {
-  const e = all.find((x) => keyOf(x) === key && x.level === 1)
+  const e = all.find((x) => x.types[0] === key && x.level === 1)
   if (e === undefined) throw new Error(`no level-1 ${key} example`)
   return e
 }

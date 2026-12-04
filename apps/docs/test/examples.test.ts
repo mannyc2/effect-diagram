@@ -8,15 +8,15 @@
 import * as Svg from "effect-diagram/Svg"
 import * as Testing from "effect-diagram/testing"
 import { describe, expect, it } from "vitest"
-import { at, prepare, widths } from "../src/draw.ts"
+import catalog from "../src/catalog.json" with { type: "json" }
+import { at, prepareExample, widths } from "../src/draw.ts"
 import { examples } from "../src/files.ts"
-import { isKey, keys } from "../src/types.ts"
+import { keys } from "../src/types.ts"
 
 const all = await examples()
 
 describe.each(all.map((e) => [e.id, e] as const))("%s", (_, e) => {
-  const key = e.types[0]
-  const prepared = prepare(e.format, e.text, key !== undefined && isKey(key) ? key : undefined)
+  const prepared = prepareExample(e)
   const drawn = widths.map((width) => ({ width, drawn: at(prepared, width) }))
 
   it("raises exactly the problems it declares", () => {
@@ -39,12 +39,17 @@ describe.each(all.map((e) => [e.id, e] as const))("%s", (_, e) => {
 
 describe("the set", () => {
   const ofType = (key: string) => all.filter((e) => e.types[0] === key)
+  const ids = new Set(all.map((e) => e.id))
+  const group = (name: string) => catalog.filter((r) => r.group === name).map((r) => r.id)
 
   it("is the level-1 one-liner of each of the 33 types, with the six flowchart and six sequence rows", () => {
     for (const key of keys) expect(ofType(key).some((e) => e.level === 1), key).toBe(true)
-    expect(ofType("flowchart")).toHaveLength(6)
-    expect(ofType("sequence")).toHaveLength(6)
-    expect(all).toHaveLength(keys.length - 2 + 12)
+    for (const id of [...group("Flowchart"), ...group("Sequence")]) expect(ids.has(id), id).toBe(true)
+  })
+
+  it("draws catalog rows: every example is one", () => {
+    const rows = new Set(catalog.map((r) => r.id))
+    expect(all.map((e) => e.id).filter((id) => !rows.has(id))).toEqual([])
   })
 
   it("re-forms at 390 px: no example scrolls, or means to", () => {
@@ -53,7 +58,7 @@ describe("the set", () => {
 
   it("draws only data committed under examples/data", () => {
     for (const e of all) {
-      for (const d of e.data ?? []) expect(d.file, e.id).toMatch(/^[\w.-]+\.json$/)
+      for (const d of e.data ?? []) expect(d.file, e.id).toMatch(/^[\w.-]+\.(json|csv|txt)$/)
     }
   })
 })

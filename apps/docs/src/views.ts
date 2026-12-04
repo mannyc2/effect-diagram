@@ -12,7 +12,7 @@ import { Head } from "effect/ui"
 import type { View } from "effect/ui"
 import { Html, HtmlHead, Markdown, MarkdownParser } from "effect/ui/html"
 import type { Drawing } from "./draw.ts"
-import { dataHead } from "./Example.ts"
+import { custom, dataHead, ownTypeHref, ownTypeName } from "./Example.ts"
 import type { Example } from "./Example.ts"
 import { fromLabel } from "./islands/Gallery.ts"
 import type { Page } from "./Page.ts"
@@ -125,8 +125,10 @@ export const GalleryPage = (site: Site, facts: Facts) =>
 
 export interface SheetInput {
   readonly example: Example
-  readonly key: Key
+  readonly key: Key | typeof custom
   readonly drawing: Drawing
+  /** The same model drawn by other types (the example's `also`), each with its caption. */
+  readonly also?: ReadonlyArray<{ readonly caption: string; readonly drawing: Drawing }>
   /** What reading the text and checking its model found, each with its path and fix. */
   readonly found: ReadonlyArray<Problem.Problem>
   /** What drawing found at each snapshot width. */
@@ -198,7 +200,8 @@ const dataSection = (h: H, files: NonNullable<Example["data"]>) =>
 
 export const SheetPage = (site: Site, input: SheetInput) => {
   const { example: e, key } = input
-  const name = site.names[key]
+  const name = key === custom ? ownTypeName : site.names[key]
+  const typeHref = key === custom ? ownTypeHref : `/t/${key}`
   const src = e.source
   return page(
     "SheetPage",
@@ -213,11 +216,17 @@ export const SheetPage = (site: Site, input: SheetInput) => {
           h.h1(e.title),
           h.p.attrs({ class: "story" }).children(e.story),
           h.p.attrs({ class: "sub" }).children(
-            h.a.attr("href", `/t/${key}`).children(name),
+            h.a.attr("href", typeHref).children(name),
             ` · level ${e.level} · ${e.features.join(", ")}`
           ),
           h.figure.attrs({ class: "drawing", id: "drawing" }).children(
             input.board ? island(h, "Board", "board") : drawing(h, input.drawing, e.title)
+          ),
+          ...(input.also ?? []).map((a, i) =>
+            h.figure.attrs({ class: "drawing", id: `also-${i + 1}` }).children(
+              drawing(h, a.drawing, a.caption),
+              h.figcaption(a.caption)
+            )
           ),
           h.section.attrs({ class: "source", "aria-labelledby": "source-h" }).children(
             h.h2.attr("id", "source-h").children(formatName[e.format]),
@@ -229,9 +238,17 @@ export const SheetPage = (site: Site, input: SheetInput) => {
                 download: `${e.id}.${extension[e.format]}`
               })
                 .children("Download"),
-              h.a.attrs({ class: "btn", href: playHref(e.format, e.text, e.format === "mermaid" ? undefined : key) })
-                .children("Open in the playground")
+              // The playground draws the 33 types; an example's own type is drawn only here.
+              key === custom ? null : h.a.attrs({
+                class: "btn",
+                href: playHref(e.format, e.text, e.format === "mermaid" ? undefined : key)
+              }).children("Open in the playground")
             )
+          ),
+          e.code === undefined ? null : h.section.attrs({ class: "code-used", "aria-labelledby": "code-h" }).children(
+            h.h2.attr("id", "code-h").children("The code"),
+            h.p(h.code(`examples/code/${e.code.file}`)),
+            h.pre.attrs({ class: "code" }).children(h.code(e.code.text))
           ),
           e.data === undefined ? null : dataSection(h, e.data),
           h.section.attrs({ class: "cite", "aria-labelledby": "cite-h" }).children(
@@ -251,7 +268,7 @@ export const SheetPage = (site: Site, input: SheetInput) => {
           h.nav.attrs({ class: "next", "aria-label": "More examples" }).children(
             input.prev === undefined ? null : h.a.attr("href", `/e/${input.prev.id}`).children(`← ${input.prev.title}`),
             h.a.attr("href", `/g/${input.guide.id}`).children(input.guide.title),
-            h.a.attr("href", `/t/${key}`).children(`Every ${name} example`),
+            key === custom ? null : h.a.attr("href", `/t/${key}`).children(`Every ${name} example`),
             input.next === undefined ? null : h.a.attr("href", `/e/${input.next.id}`).children(`${input.next.title} →`)
           )
         )

@@ -39,6 +39,19 @@ export default Example.make({
 The metadata is a Schema value (`Example.Meta`), and the gallery, its search and the tests all read it. A field that
 does not decode throws when the file loads, naming the example.
 
+Four optional fields serve the feature examples (catalog §B):
+
+- `look`: a look over the standard one, as `Look.override` reads it (the CLI's `--look`); every drawing uses it.
+- `code`: `code("<id>.ts")`, a file under `examples/code` that uses what the example is about (a morph, the CLI, an
+  agent's session). The sheet shows it whole, and `test/code.test.ts` runs it: add the example's check there.
+- `diagram`: a type of the example's own, when its first type is `custom` (`Diagram.make` in its code file); the
+  text is that type's JSON, and the sheet links the plain guide's section on making a type.
+- `also`: the same model drawn by other types, each under the drawing with a caption (a type's `Diagram.network`
+  drawing before it has one of its own).
+
+Data files are JSON, CSV or text (`data("bart-yellow-line.csv")`); a dataset fetched from the web is committed with
+where and when it was read, and nothing is fetched again.
+
 - **Real data only.** A specification, a public dataset, Mermaid's documentation, or this repository's own facts
   (`examples/data/*.json`, which `scripts/facts.ts` writes, each with the commit it read). Data is committed: nothing
   is fetched when the site builds or the tests run.

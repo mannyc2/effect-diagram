@@ -74,8 +74,13 @@ export const Source = Schema.Struct({
 export type Source = typeof Source.Type
 
 const Id = Schema.String.check(Schema.isPattern(/^[a-z0-9]+(-[a-z0-9]+)*$/))
+/** A type of an example's own, beyond the 33 (catalog §B's custom types): it carries the type as `diagram`. */
+export const custom = "custom"
+/** What a custom example's sheet calls its type, and where it links: the plain guide's section on making one. */
+export const ownTypeName = "A type of its own"
+export const ownTypeHref = "/g/plain#custom"
 const TypeKey = Schema.String.check(
-  Schema.makeFilter((s: string) => isKey(s) || `not one of the 33 types (${keys.join(", ")})`)
+  Schema.makeFilter((s: string) => isKey(s) || s === custom || `not one of the 33 types (${keys.join(", ")}) or custom`)
 )
 
 /** The metadata every example carries: the catalog's fields. */
@@ -108,7 +113,18 @@ export const Body = Schema.Struct({
     Schema.Array(Schema.Struct({ file: Schema.String, text: Schema.String })).check(Schema.isMinLength(1))
   ),
   /** The problem codes the example means to show; reading and drawing must raise exactly these. Default none. */
-  problems: Schema.optionalKey(Schema.Array(Schema.String))
+  problems: Schema.optionalKey(Schema.Array(Schema.String)),
+  /** A look over the standard one, as `Look.override` reads it (the CLI's `--look`): every drawing of it uses it. */
+  look: Schema.optionalKey(Schema.Unknown),
+  /**
+   * The code that uses what the example is about (a morph, the CLI, an agent's session): a file under
+   * `examples/code`, shown whole on the sheet and run by `test/code.test.ts`.
+   */
+  code: Schema.optionalKey(Schema.Struct({ file: Schema.String, text: Schema.String })),
+  /** The example's own type, when its first type is `custom`: a `Diagram.make` value that draws its JSON text. */
+  diagram: Schema.optionalKey(Schema.Any),
+  /** The same text drawn by other types, each under the drawing with its caption (a type's network drawing). */
+  also: Schema.optionalKey(Schema.Array(Schema.Struct({ caption: Schema.String, diagram: Schema.Any })))
 })
 export type Body = typeof Body.Type
 

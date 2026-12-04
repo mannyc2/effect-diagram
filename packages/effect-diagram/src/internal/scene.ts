@@ -619,22 +619,40 @@ const check = (scene: Scene.Scene, all: boolean): ReadonlyArray<Problem.Problem>
   return out
 }
 
+/** A box the mark lies within, from its outline's control points where it has no transform: nothing flattened. */
+const loose = (m: Mark): Box =>
+  m.transform !== undefined || m._tag === "Rect" || m._tag === "Text" || m._tag === "Icon"
+    ? boxed(m)
+    : boxOf(m._tag === "Path" ? m.outline.points : outline(m).points)
+
 /**
  * Where a mark's colour is judged, against what lies under it: a label's words and a filled shape's border at its
- * centre, a line (an open path, or an outline drawn unfilled) at the middle of a chord in its first, middle and last
- * thirds as drawn. A gridline is exempt, and so is a stroke in the canvas colour (a casing or a ring, which draws the
+ * centre, a line (an open path, or an outline drawn unfilled) at the middle of a segment in its first, middle and
+ * last thirds. A gridline is exempt, and so is a stroke in the canvas colour (a casing or a ring, which draws the
  * ground over what it crosses) or in its shape's own fill (which draws no edge).
  */
 const spots = (m: Mark): { readonly line: boolean; readonly at: ReadonlyArray<Point> } | undefined => {
-  const [b, { stroke, fill, strokeWidth = 1 } = {}] = [boxed(m), m.paint]
-  const centre = { line: false, at: [{ x: b.x + b.width / 2, y: b.y + b.height / 2 }] }
-  if (m._tag === "Text") return m.lines.some((l) => l !== "") ? centre : undefined
-  if (m._tag === "Icon" || m.role === "grid" || !(strokeWidth > 0)) return undefined
-  if ([undefined, "none", "canvas", fill].includes(stroke)) return undefined
-  if (fill !== undefined && fill !== "none" && fill !== "transparent") return centre
-  const [p, n] = [flat(m).points, flat(m).points.length / 2 - 1]
-  const mid = (k: number, d: number) => ((p[2 * k + d] ?? 0) + (p[2 * k + d + 2] ?? 0)) / 2
-  const at = [...new Set([n / 6, n / 2, (5 * n) / 6].map(Math.floor))].map((k) => ({ x: mid(k, 0), y: mid(k, 1) }))
+  const { stroke, fill, strokeWidth = 1 } = m.paint ?? {}
+  if (
+    m._tag === "Text"
+      ? m.lines.every((l) => l === "")
+      : m._tag === "Icon" || m.role === "grid" || !(strokeWidth > 0)
+  ) {
+    return undefined
+  }
+  if (m._tag !== "Text" && (stroke === undefined || stroke === "none" || stroke === "canvas" || stroke === fill)) return
+  if (m._tag === "Text" || (fill !== undefined && fill !== "none" && fill !== "transparent")) {
+    const b = loose(m)
+    return { line: false, at: [{ x: b.x + b.width / 2, y: b.y + b.height / 2 }] }
+  }
+  const o = m._tag === "Path" ? m.outline : outline(m)
+  const [n, v] = [segmentsOf(o), (k: number) => o.points[k] ?? 0]
+  // A segment's middle, its cubic at a half: (p0 + 3 c1 + 3 c2 + p1) / 8.
+  const mid = (k: number, d: number) =>
+    (v(6 * k + d) + 3 * v(6 * k + d + 2) + 3 * v(6 * k + d + 4) + v(6 * k + d + 6)) / 8
+  const at = [...new Set([n / 6, n / 2, (5 * n) / 6].map(Math.floor))].map((k) =>
+    apply(m.transform, mid(k, 0), mid(k, 1))
+  )
   return n < 1 ? undefined : { line: true, at }
 }
 
@@ -667,14 +685,22 @@ export const legible = (scene: Scene.Scene, look: Look.Look): [Scene.Scene, Arra
   const colour = (c: string, s?: string) => (s === "dark" ? swatch(c)?.dark : undefined) ?? swatch(c)?.light ?? c
   const schemes = Object.values(palette).some((w) => w.dark !== undefined) ? ["light", "dark"] : ["light"]
   // The shapes an author painted, by index: a colour the look paints is judged only over one of them.
-  const authored = scene.marks.flatMap((m, j) => (m._tag === "Text" || named(m.paint?.fill) ? [] : [{ j, m }]))
+  const authored = scene.marks.flatMap((
+    m,
+    j
+  ) => (m._tag === "Text" || named(m.paint?.fill) ? [] : [{ j, m, box: loose(m) }]))
   for (const [i, first] of scene.marks.entries()) {
-    const [m, text, ink] = [marks[i] ?? first, first._tag === "Text", first.paint?.fill === "ink"]
+    const m = marks[i] ?? first
+    const text = m._tag === "Text"
+    const ink = text && m.paint?.fill === "ink"
     const c = text ? (ink ? "text" : m.paint?.fill ?? "text") : m.paint?.stroke ?? "none"
     const look = named(c, palette) && !ink
-    const near = authored.filter((a) => look && a.j < i && overlaps(boxed(a.m), boxed(m), -1))
-    const where = look && near.length === 0 ? undefined : spots(m)
-    if (where === undefined || (look && !where.at.some((q) => near.some((a) => covers(a.m, q))))) continue
+    // Nothing to judge: a colour the look paints with no author's shape drawn before it, or a mark `spots` exempts.
+    const where = look && (authored[0]?.j ?? i) >= i ? undefined : spots(m)
+    if (where === undefined) continue
+    const box = loose(m)
+    const near = look ? authored.filter((a) => a.j < i && overlaps(a.box, box, -1)) : []
+    if (look && !where.at.some((q) => near.some((a) => covers(a.m, q)))) continue
     const reach = (m.paint?.strokeWidth ?? 1) / 2 + 1
     const grounds = where.at.map((q) => {
       const edge = (o: Mark) => where.line && m.part !== undefined && o.part === m.part && distance(o, q, true) <= reach
@@ -688,7 +714,9 @@ export const legible = (scene: Scene.Scene, look: Look.Look): [Scene.Scene, Arra
     const ratio = (k: string, s: number, g = "") =>
       Color.ratio(Color.over(colour(k, schemes[s]), g, m.paint?.opacity), g)
     const reads = (k: string, s: number) => grounds.map((g) => ratio(k, s, g[s]) ?? NaN)
-    const least = (k: string, s: number) => Math.min(...reads(k, s))
+    const known = new Map<string, number>()
+    const least = (k: string, s: number) =>
+      known.get(s + k) ?? known.set(s + k, Math.min(...reads(k, s))).get(s + k) ?? NaN
     const border = !text && !where.line && m.paint?.fill !== undefined
     const short = (k: string, s: number) => least(k, s) < floor && !(border && least(m.paint?.fill ?? "", s) >= 3)
     if (!ink && schemes.every((_, s) => !short(c, s))) continue

@@ -138,11 +138,11 @@ describe("C4Diagram", () => {
     )
     expect(low).toEqual([
       "#0 relations/customerA->SystemAA (blue) on #161a1f in dark is 2.03:1, under 3:1",
-      "#0 relations/SystemAA->SystemE (blue) on #1d2228 in dark is 1.86:1, under 3:1",
+      "#0 relations/SystemAA->SystemE (blue) on #161a1f in dark is 2.03:1, under 3:1",
       "#0 relations/SystemAA->SystemC (blue) on #1d2228 in dark is 1.86:1, under 3:1",
       "#0 elements/customerA#label (red) on grey in light is 1.01:1, under 4.5:1",
       "#1 relations/customerA->SystemAA (blue) on #161a1f in dark is 2.03:1, under 3:1",
-      "#1 relations/SystemAA->SystemE (blue) on #1d2228 in dark is 1.86:1, under 3:1",
+      "#1 relations/SystemAA->SystemE (blue) on #161a1f in dark is 2.03:1, under 3:1",
       "#1 relations/SystemAA->SystemC (blue) on #1d2228 in dark is 1.86:1, under 3:1",
       "#1 elements/customerA#label (red) on grey in light is 1.01:1, under 4.5:1"
     ])

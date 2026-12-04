@@ -3045,28 +3045,24 @@ Choices where the declarations are silent, by the brief's item.
   applied, removals a rule itself offers included (a code whose catalog `fix` says "removes it"), as ESLint and ruff
   apply the fixes their rules offer. The file is written only when a fix changed it, in its own form: JSON as it was (wrapped
   or bare), the line form through `Lines.print`, Mermaid through the type's writer; where that form can't hold the
-  fixed diagram (the writer fails or reports an error), the file gets JSON `{type, model}`, which the reader takes
-  back. The answer is the check of the fixed diagram, so it lists what no fix changed and carries its salvage in the
-  `--reply` form asked (lines by default; `--fix` no longer forces JSON), and errors left exit 1. `edit --write` writes
-  through the same function, so a Mermaid file whose writer can't hold the edit now gets JSON instead of a refusal,
-  and a line-form file whose printer fails gets JSON instead of an empty file.
+  fixed diagram, nothing is written (the follow-up's item 2, below; it first got JSON `{type, model}`). The answer is
+  the check of the fixed diagram, so it lists what no fix changed and carries its salvage in the `--reply` form asked
+  (lines by default; `--fix` no longer forces JSON), and errors left exit 1. `edit --write` writes through the same
+  function.
 - 5b, superseded lines: "## Step 11: Png, Agent, Cli"'s output item ("A check with errors exits 1, unless `--fix`
   wrote the salvaged diagram"; Mermaid "refused when Mermaid cannot hold it") and "## Step 13: examples
   (ex-features)"'s finding "CLI: `check --fix` writes the salvaged model" say what `check --fix` did before this lane;
   the item above supersedes them, and they stay as history. `check --fix` and `edit --ops fix.json --write` now write
   the same file: the docs' cli-fix-yaml asserts it (apps/docs/test/code.test.ts), and the plain guide says so.
-- 5b, for the lead: `dangling-ref` retargets to `Keys.nearest`, which has no distance cap, so `check --fix` retargets
-  a far name too (`write -> qqqqqqqqqqqq` became `write -> check` on the docs' flow). That is the problem's declared
-  fix ("retargets it to the nearest id"); a cap would be internal/check.ts's (step 2).
+- 5b, for the lead (done by the follow-up's item 3, below): `dangling-ref` retargeted to `Keys.nearest` however far,
+  so `check --fix` retargeted a far name too (`write -> qqqqqqqqqqqq` became `write -> check` on the docs' flow).
 - 6, the face: bench/fonts.py writes fonts/geist-sub.woff2 itself when given Geist's whole variable face (Geist 1.800
   from google/fonts, `ofl/geist/Geist[wght].ttf`, which is not committed: 165 KB). The subset it writes for r11's
   characters equals the committed one in glyph order, outlines (all but `.notdef`, which is drawn only for a missing
   glyph), variations, kerning and widths at 400, 500 and 600, so the five glyphs added change no other measure.
-  Geist has no glyph for ✓ ☆ ♥ ⟶ ␣ ⚙ ❤ or emoji, so railroad's `␣` (a space terminal), quadrant's `⟶` (an axis with
-  only its low end) and sequence's `#check;`, `#star;` and `#hearts;` still draw tofu in a PNG; a browser draws them
-  from its own fonts. test/Face.test.ts lists what is left by the input that first draws it. For the lead: a word
-  Geist has for those three types (railroad and quadrant are other lanes' folders), or a fallback face in
-  `Png.layerWasm`.
+  Geist has no glyph for ✓ ☆ ♥ ⟶ ␣ ⚙ ❤ or emoji. Railroad's `␣` and quadrant's `⟶` are characters the face has now
+  (the follow-up's item 5, below); what authors write outside it still draws tofu in a PNG (a browser draws it from
+  its own fonts), and test/Face.test.ts lists it by the input that first draws it.
 - 1, text on authors' colours: `Scenes.legible` runs in the pipeline's finish after the repaint, on every draw. It
   judges a label only where an author's colour is involved, as its own colour or under it (a fill the palette doesn't
   name); a label on the look's colours alone is the look's (the looks audit holds it). What a label sits on is every
@@ -3096,10 +3092,8 @@ Choices where the declarations are silent, by the brief's item.
   9 --report-only` (load 19-22): every pair under 1, pie's warm draw the nearest (0.982), but block's first call,
   1.162, which the lane's base shows too (1.123, `--b <the lane at 6aede847>`, load 31-33). The types whose bench
   fixture has no colour the palette doesn't name (28 of the 33, by scratch all.ts) pay the early return alone.
-- 1, for the lead: pie writes its share labels' colour as a literal (#000000 on a light slice) and treemap its own
-  (below), so legible takes them for an author's and judges them on every draw: pie's one share label is all of its
-  cost above. A token (or legible's own pick, the label left the look's `text`) would let a pie with no author's
-  colour return at once. Pie's folder is not this lane's.
+- 1, for the lead (done by the follow-up's item 4, below): pie wrote its share labels' colour as a literal (#000000
+  on a light slice) and treemap its own, so legible took them for an author's and judged them on every draw.
 - 1, superseded: treemap's own `inkOn` read only hex colours, so on a palette name (an author's `fill: muted`) it wrote
   #1a2028 in both schemes, 1.02:1 in dark (the lead's finding, with the ishikawa head at 390 on accentTint). By the
   lead's call it is gone (0c8e2ee8, below).
@@ -3131,3 +3125,60 @@ Choices where the declarations are silent, by the brief's item.
   slices, quadrant's points, sankey's flows, venn's sets, radar's) are left as they were, and "series" is the same
   for one and many. gitGraph's merges read "1 of them a merge". The test cuts each list of the guide example to its
   first element, which can leave a line naming a part that is gone; describe only counts, so that is enough.
+- The follow-up, 1, the merge of rewrite eaa52ad3: the trees family measured 1,474 code lines at the merge against its
+  rows' 1,470 (rewrite's share +7, in treemap; the lane's +4, count words) and the gitgraph page, draw only, 23,928 B
+  against 23,900 (rewrite's +32 B, the lane's +599 B, legible). By the lead's call each row is set from the merge,
+  rounded up: treemap's lines row 480 -> 490 (the family's rows 1,480), the page 24,000; FRICTION.md's merge entry has
+  both sides' shares. The lane's own commits since hold the trees family at 1,470, under its old rows.
+- The follow-up, 2, a file's form: `check --fix` and `edit --write` write a file only in its own form. Where that form
+  can't hold the diagram (Mermaid's writer fails or reports an error, or no Mermaid writer for the type is served; the
+  line form's printer, which cannot fail, likewise), nothing is written, the answer is printed as ever with the fixed
+  or edited diagram, and the command exits 1 with one line on stderr in the form every refusal takes:
+  `<file>: 1 error, the first unsupported at /: not written: the file is Mermaid, which can't hold the fixed diagram:
+  <the writer's message>`. For `check --fix` the refusal comes first, before the errors no fix changed, so the line
+  names it. A Mermaid file reads only when it has no errors, so `check --fix` changes a Mermaid file only through
+  fixes to warnings (quadrantChart/class, xychart/axis, gantt/no-end and the like); the test's case is quadrant's,
+  whose reader takes a bare point name holding a quote that its writer can't quote.
+- The follow-up, 3, the reach: a dangling name retargets only to the nearest id within max(1, floor(len/3)) edits
+  (`Keys.inReach`), counted as the optimal string alignment distance: an insertion, a deletion, a substitution or a
+  swap of two neighbours is one edit, so `dnoe` is one edit from `done` (two by Levenshtein, past its reach of one).
+  Past it, the fix is salvage's removal, which `check --fix` never writes. architecture's align check, which makes its
+  own `dangling-ref`, takes the same reach. Testing's arbitrary models connect their random references with no reach
+  (`Check.problems`'s `reach`, Infinity): a random name is rarely within reach, and removing the rest would leave the
+  laws few references. The other nearest-name fixes keep no reach: wrong-value's choice (one of the Schema's own
+  literals, and the value must change to one), unknown-field's field, unknown-engine's engine and quadrantChart/class's
+  class; for the lead, if a far guess there should go unmade too. The docs' check-gantt-missing-dependency
+  (`v24curent`, five edits from v24c, reach three) now shows the removal; its story says why. The reach costs 69 to
+  144 B in the ten byte rows that check references, each raised 100 B (FRICTION.md, with the swap's share, 14 to 22 B).
+- For the lead (found with the follow-up, 3): `effect-diagram check far.json --fix` with no `--type` on a JSON
+  `{nodes, edges}` with no `type` field reads it as `info`, whose fields are all optional: exit 0, `"ok": true`, two
+  unknown-field warnings (nodes, edges), and `--fix` writes nothing; before the follow-up too (81b8dc1f). Cli's
+  readFile takes the served type whose problems hold the fewest errors, ties to the first served: as an info the file
+  has none, and as the flowchart it is it has one, the dangling name `--fix` is for. Counting unknown fields with the
+  errors, or refusing a JSON with no `type` when no type takes it without errors, would choose the flowchart or say
+  so; not changed here (`--type flowchart` reads it as one).
+- The follow-up, 4, pie and treemap: pie's share colour is the first text token that reads 4.5:1 on its slice in every
+  scheme, else a swatch the pie makes of the first of the look's text, textOnAccent, black and white that reads in each
+  scheme, named as legible names its own (`ink-<light><dark>`) and handed to the scene's palette (Chart.finish's
+  `palette`), so a pie with no author's colour is all palette tokens and legible returns at once. A swatch is the
+  look's at the draw: a board's paint-only restyle repaints the scene and keeps it, as it keeps legible's own.
+  Treemap's words were already tokens (0c8e2ee8): `text` and `text2` on its own fills and `ink` on an author's.
+  The lead's `s.color ?? "text"` would leave the look's text on an author's palette-name fill unjudged (3.02:1 on
+  accent in light: own on own, which legible passes by); `ink` is judged there, and is a token legible resolves.
+  `onFill` keeps its answer per look and fill (a WeakMap by look, as the ratios are kept): made afresh each draw, the
+  swatches cost pie's warm typeDraw 1.040 against the lane before the change (b405117b, 0.0783 -> 0.0815 ms, 11
+  rounds, load 3.3-26.7); kept, 0.958 (0.0875 -> 0.0839, 15 rounds, load 14-24), and against today's main 0.880
+  (0.0787 -> 0.0693, 11 rounds, load 16-17.5; early calls 0.957, the first 0.978). Command: `bun bench/ab.ts --a
+  <the lane at b405117b> --a-probe <its bench/probes/rewrite.ts> --only typeDraw --types pie --rounds 15
+  --report-only`, and without `--a` for main.
+- The follow-up, 5, glyphs: railroad's terminal of spaces shows a middle dot for each (`·`, in the face), as editors
+  show spaces; quadrant's one-ended axis reads as `Low →`. Face.test's second test reads every string, template and
+  regular expression literal under src with TypeScript 5.9's parser and lists each character outside the face by
+  module; only what the code reads or says may be there (xychart's `±10³⁰⁰` message, treeView's box lines, sequence's
+  entities, the ER reader's placeholders), and every type's describe words for its guide example are checked too.
+  Sequence's entities (`#check;`, `#star;`, `#hearts;`, and `#copy;` and the rest the face has) are the author's
+  characters: a PNG draws ✓, ☆ and ♥ as missing glyphs, as it does any character outside Geist an author writes.
+- The follow-up, 6, `--look`: its JSON decodes as `Look.override` with excess properties as errors before the verb
+  runs, so a misspelt token at any depth (`light.acent`) fails as a field of the wrong type does, in one line naming
+  the file (`--look` when the JSON is inline) and the Schema's message. Any JSON flag given as a file is named by its
+  file when it can't be read or parsed (the flag's name before).

@@ -3555,8 +3555,14 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   With nothing to retarget to (`{"nodes": [], "edges": [{"from": "a", "to": "b"}]}`), before: the edge deleted from
   the file, exit 0; after: the file untouched, both dangling-refs in the answer, exit 1.
 - Also changed with it: `--fix` keeps the `--reply` asked (it forced `json`); `edit --write` writes through the same
-  function, so a Mermaid file whose writer can't hold the new diagram gets JSON `{type, model}` (it was refused, exit
-  1. and a line-form file whose printer fails gets JSON (it was written empty).
+  function, and neither changes a file's form. Where the file's own form can't hold the fixed or edited diagram
+  (Mermaid's writer fails or reports an error, the line form's printer fails), both write nothing, say on stderr in
+  one line which form can't hold it and why, and exit 1, the answer still carrying the model (e2056b9d, the lead's
+  follow-up: `edit --write`'s refusal of a Mermaid file, kept for both; a line-form file whose printer failed was
+  written empty). ESLint's and ruff's `--fix` and Prettier never turn a file into another format, and a .mmd holding
+  JSON breaks every other Mermaid tool. Tests: test/Cli.test.ts, "check --fix applies each problem's fix and writes
+  the file back in its form; salvage's removals never" (a quadrant point named `Say "no"`) and "edit --write keeps a
+  Mermaid file Mermaid; a refused edit, or one Mermaid can't hold, writes nothing" (a node sharing a group's id).
 - Declaration diff: none (`Cli.command`'s type is unchanged).
 
 ## 2026-12-04: Agent.GuideResult's codes take a type's own codes (`Problem.CodeSchema`)
@@ -3700,3 +3706,62 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   117,841 (gzip's noise either way), not kept.
 - Win it back: as the entry before the merge's (a label's ground walked down only to the first opaque shape; pie
   writing its labels' colours as tokens).
+
+## 2026-12-04: dangling-ref's fix retargets only within reach, and the declared fix's words (Problem's catalog; lane fixes, behaviour)
+
+- Step and commit: 2, 6e783cd4 (internal/check.ts, internal/keys.ts, Problem.ts, testing), with bf98cdbc (architecture's
+  align, step 8b).
+- Why: a far name is a guess, not a fix, and `check --fix` applies a fix unasked. A dangling name now retargets only
+  to the nearest id within max(1, floor(len/3)) edits of it, Rust's rule for its "did you mean" suggestions
+  (TypeScript's spelling suggestions cap by a share of the name's length the same way); a swap of two neighbours is
+  one edit, as rustc counts it (`Keys.distance`, the optimal string alignment distance, which the other nearest-name
+  fixes share). Past the reach the problem offers no retarget: its fix is salvage's removal, which `check --fix` never
+  writes, so the reference stays in the file and is reported, and salvage still removes it to draw. Testing's
+  arbitrary models still connect their random references to the nearest id however far (`Check.problems`'s `reach`,
+  Infinity). Tests: test/Diagram.test.ts, "retargets a dangling name only within a third of its length in edits; a
+  far name's fix is salvage's removal" (`chek` -> `check`, `dnoe` -> `done`, `qqqqqqqqqqqq` a removal);
+  test/Architecture.test.ts (an align's `zz`, a removal; `bb` -> `b`); test/Gantt.test.ts (`testss` -> `test`);
+  test/Cli.test.ts (far.json below); apps/docs check-gantt-missing-dependency, its story, and test/code.test.ts.
+- Before (81b8dc1f) and after, `effect-diagram check far.json --type flowchart --fix` on the docs' flowchart with its
+  edge to a far name, `{"nodes": [{"id": "write", ...}, {"id": "check", ...}], "edges": [{"from": "write", "to":
+  "qqqqqqqqqqqq"}]}`:
+
+  ```text
+  before: exit 0, "ok": true; far.json written (pretty) with the edge {"from": "write", "to": "check"}
+  after:  exit 1; far.json untouched; stderr: effect-diagram: far.json: 1 error, the first dangling-ref at
+          /edges/write->qqqqqqqqqqqq/to: to names qqqqqqqqqqqq, which is no part of nodes or groups
+  ```
+
+  chek.json (`write -> chek`) is fixed as before: exit 0, the edge retargeted to `check`.
+- Declaration diff: none in the package's types. The declared fix's words, Problem.ts's catalog (what `guide` and the
+  docs say the code's fix does):
+
+  ```diff
+  -  ["dangling-ref", "error", "A reference names no part.", "retargets it to the nearest id, unsets it, or removes the part that must name it"],
+  +  ["dangling-ref", "error", "A reference names no part.", "retargets it to the nearest id within a third of its length in edits (at least one), else unsets it or removes the part that must name it"],
+  ```
+
+  Internal: `Keys.inReach(name, near, most?)` added; `Check.refProblems`, `Check.inspect` and `Check.problems` take
+  `reach?: number` last.
+- Bytes: the next entry.
+
+## 2026-12-04: bytes ., 117,900 -> 118,000, ./Data, 8,100 -> 8,200, ./Board, 44,000 -> 44,100, ./Drag, 30,600 -> 30,700, ./Mermaid, 9,600 -> 9,700, ./Patch, 6,900 -> 7,000, ./types/architecture/model, 3,900 -> 4,000, the board page, 85,600 -> 85,700, and the eventmodeling and kanban pages from Mermaid, 38,100 -> 38,200 and 34,800 -> 34,900 (lane fixes: dangling-ref's reach)
+
+- Step and commit: 2, 6e783cd4, and 8b, bf98cdbc (the entry before); the rows in the commit that adds this entry.
+- Measurement: `bun bench/gates/bytes.ts` (2026-12-04) at 81b8dc1f and at bf98cdbc, gzip: `.` 117,836 -> 117,980,
+  ./Data 8,069 -> 8,144, ./Board 43,945 -> 44,032, ./Drag 30,597 -> 30,677, ./Mermaid 9,533 -> 9,629, ./Patch 6,814
+  -> 6,901, ./types/architecture/model 3,849 -> 3,919, the board page 85,566 -> 85,649, the eventmodeling page from
+  Mermaid 38,043 -> 38,112, the kanban page from Mermaid 34,715 -> 34,806; each rounded up to 100 B. The same at
+  b8079001 and 84621157; every other row inside (those two pages with Effect inside: +43,969 and +43,999 of 44,100).
+- Cause: every entry that checks references carries the reach (69 to 144 B a row): `Keys.inReach`, `reach` passed
+  through Check's refProblems, inspect and problems, and the swap in `Keys.distance`; `.` also carries the catalog's
+  longer words.
+- Smaller changes tried, weighed as the gate weighs an entry (bench/lib/bytes.ts `build`, the source condition, Effect
+  outside) at 84621157 with the shorter words below: the distance without the swap (Levenshtein), 14 to 22 B less a
+  row (`.` 117,944, ./Data 8,130, ./Board 44,011, ./Drag 30,657, ./Mermaid 9,608, ./Patch 6,886,
+  ./types/architecture/model 3,903; the pages not weighed), which brings ./Patch inside and leaves the other six
+  entries over; not kept, since under the reach a swap counted as two edits takes a short transposed name out of it
+  (`dnoe`, reach one, two edits from `done` by Levenshtein). The catalog's words without "(at least one)": `.`
+  117,966, 14 B less, not kept, since a one- or two-letter name's reach is one, not none; the old words with the new
+  rule, 21 B less again.
+- Win it back: none planned.

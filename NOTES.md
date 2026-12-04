@@ -2747,3 +2747,12 @@ Choices where the declarations are silent, by the brief's item.
 - 5b, for the lead: `dangling-ref` retargets to `Keys.nearest`, which has no distance cap, so `check --fix` retargets
   a far name too (`write -> qqqqqqqqqqqq` became `write -> check` on the docs' flow). That is the problem's declared
   fix ("retargets it to the nearest id"); a cap would be internal/check.ts's (step 2).
+- 6, the face: bench/fonts.py writes fonts/geist-sub.woff2 itself when given Geist's whole variable face (Geist 1.800
+  from google/fonts, `ofl/geist/Geist[wght].ttf`, which is not committed: 165 KB). The subset it writes for r11's
+  characters equals the committed one in glyph order, outlines (all but `.notdef`, which is drawn only for a missing
+  glyph), variations, kerning and widths at 400, 500 and 600, so the five glyphs added change no other measure.
+  Geist has no glyph for ✓ ☆ ♥ ⟶ ␣ ⚙ ❤ or emoji, so railroad's `␣` (a space terminal), quadrant's `⟶` (an axis with
+  only its low end) and sequence's `#check;`, `#star;` and `#hearts;` still draw tofu in a PNG; a browser draws them
+  from its own fonts. test/Face.test.ts lists what is left by the input that first draws it. For the lead: a word
+  Geist has for those three types (railroad and quadrant are other lanes' folders), or a fallback face in
+  `Png.layerWasm`.

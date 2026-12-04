@@ -455,8 +455,8 @@ export const prepare = (spec: Spec, context: Diagram.Context) => {
       n.h = r.height ?? (r.aspect === undefined ? n.h : n.w / r.aspect)
     }
   }
-  const nudges = (settings.rules ?? []).flatMap((r) =>
-    r._tag === "Nudge" ? [{ dx: (r.dx ?? 0) * em, dy: (r.dy ?? 0) * em, keys: targets(r.targets) }] : []
+  const nudges = (settings.rules ?? []).flatMap((r, i) =>
+    r._tag === "Nudge" ? [{ i, dx: (r.dx ?? 0) * em, dy: (r.dy ?? 0) * em, keys: targets(r.targets) }] : []
   )
   // A line's label rides the engine's half rank; end labels widen that room along the line, one at each end.
   const labelRoom = (e: (typeof edges)[number]) => {
@@ -908,13 +908,20 @@ const frame = (p: Prep, at: Placed, c: Canvas): Scene.Scene => {
   p.nodes.forEach((n, i) => {
     points[n.key] = { x: v(at.x, i) + dx, y: v(at.y, i) + dy }
   })
-  const unmet = placed.unmet.map((r): Problem.Problem => ({
-    code: "unmet",
-    severity: "warning",
-    at: "/layout/rules",
-    message: `the engine could not meet a ${r._tag} rule`
-  }))
-  const layout = [...p.picked.problems, ...unmet].filter((q, i, all) =>
+  // An unmet rule at its index among the author's, which follow the type's own (`arrange`'s).
+  const own = p.graph.rules.length - (p.settings.rules?.length ?? 0)
+  const unmet = placed.unmet.map((r): Problem.Problem => {
+    const i = p.graph.rules.indexOf(r) - own
+    const at = i < 0 ? "/layout/rules" : `/layout/rules/${i}`
+    return { code: "unmet", severity: "warning", at, message: `the engine could not meet a ${r._tag} rule` }
+  })
+  // A nudge moves nodes and line labels: a group it names stays where it is, said.
+  const still = p.nudges.flatMap(({ i, keys }): Array<Problem.Problem> =>
+    keys.some((k) => p.groups.some((g) => g.key === k))
+      ? [{ code: "unmet", severity: "warning", at: `/layout/rules/${i}`, message: "a nudge moves no group" }]
+      : []
+  )
+  const layout = [...p.picked.problems, ...unmet, ...still].filter((q, i, all) =>
     all.findIndex((o) => o.code === q.code && o.at === q.at) === i
   )
   const base = Scenes.empty(width, bottom + margin)

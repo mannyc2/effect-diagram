@@ -35,7 +35,11 @@ const centres = (g: Layout.Graph, placed: Layout.Placed) =>
 const x = (g: Layout.Graph, placed: Layout.Placed, id: string) => centres(g, placed).get(id)?.x ?? NaN
 /** The most any of `ids` moved between two placements' centres. */
 const most = (a: ReadonlyMap<string, Scene.Point>, b: ReadonlyMap<string, Scene.Point>, ids: ReadonlyArray<string>) =>
-  Math.max(...ids.map((id) => Math.hypot((b.get(id)?.x ?? NaN) - (a.get(id)?.x ?? NaN), (b.get(id)?.y ?? 0) - (a.get(id)?.y ?? 0))))
+  Math.max(
+    ...ids.map((id) =>
+      Math.hypot((b.get(id)?.x ?? NaN) - (a.get(id)?.x ?? NaN), (b.get(id)?.y ?? 0) - (a.get(id)?.y ?? 0))
+    )
+  )
 
 describe("the graph kit's Graph.previous", () => {
   /** A flowchart drawn with a layered engine that writes down each graph it is given and what it placed. */
@@ -107,7 +111,12 @@ describe("the layered engine near the last scene", () => {
   it("keeps a sweep's order that crosses less than the last scene's", () => {
     const two = graph(["p", "q", "a", "b"], [["p", "a"], ["q", "b"]])
     // The last scene crossed its lines: p left of q, a right of b.
-    const previous = new Map([["p", { x: 0, y: 0 }], ["q", { x: 100, y: 0 }], ["a", { x: 100, y: 80 }], ["b", { x: 0, y: 80 }]])
+    const previous = new Map([
+      ["p", { x: 0, y: 0 }],
+      ["q", { x: 100, y: 0 }],
+      ["a", { x: 100, y: 80 }],
+      ["b", { x: 0, y: 80 }]
+    ])
     const near = place(Layout.layered, { ...two, previous })
     expect(x(two, near, "p") < x(two, near, "q")).toBe(x(two, near, "a") < x(two, near, "b"))
   })

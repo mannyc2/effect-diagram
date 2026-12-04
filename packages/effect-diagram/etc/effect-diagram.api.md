@@ -3524,6 +3524,7 @@ declare namespace Data {
         Format,
         codec,
         detect,
+        parse,
         csv
     }
 }
@@ -3533,6 +3534,7 @@ declare namespace Data_2 {
         Format,
         codec,
         detect,
+        parse,
         csv
     }
 }
@@ -26637,6 +26639,9 @@ interface Palette {
     // (undocumented)
     readonly warning: string;
 }
+
+// @public
+const parse: <M, E>(diagram: Diagram_2.Diagram<M, E>, format: Format) => (text: string) => Result.Result<unknown, Problem_2.DiagramError>;
 
 declare namespace Part {
     export {

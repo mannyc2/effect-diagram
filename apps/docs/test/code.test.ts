@@ -38,6 +38,7 @@ import * as schemaProblems from "../examples/code/effect-schema-problems.ts"
 import * as quakes from "../examples/code/effect-stream-earthquakes.ts"
 import * as csvSeries from "../examples/code/format-csv-series.ts"
 import * as five from "../examples/code/format-five-languages.ts"
+import * as fenced from "../examples/code/format-markdown-readme.ts"
 import * as roundtrip from "../examples/code/format-mermaid-roundtrip.ts"
 import * as genui from "../examples/code/genui-answers.ts"
 import * as paste from "../examples/code/genui-paste-text.ts"
@@ -56,6 +57,7 @@ import * as ceremoniesMorph from "../examples/code/morph-sequence-ceremonies.ts"
 import * as edit from "../examples/code/motion-edit-plays.ts"
 import * as reduced from "../examples/code/motion-reduced.ts"
 import * as scrollScore from "../examples/code/motion-scroll-score.ts"
+import * as streaming from "../examples/code/motion-streaming-model.ts"
 import * as video from "../examples/code/motion-video-frames.ts"
 import * as bytesPer from "../examples/code/perf-bytes-per-import.ts"
 import * as longSequence from "../examples/code/perf-large-sequence.ts"
@@ -379,6 +381,49 @@ const checks: Readonly<Record<string, () => void | Promise<void>>> = {
       expect([first.marks.length, last.marks.length > 0]).toEqual([0, true])
       expect(video.sizeOf(await Effect.runPromise(video.png(last)))).toEqual([size.width, size.height])
     }
+  },
+  "motion-streaming-model": async () => {
+    // Each chunk that completes a part gives a drawing with more parts; between two drawings every part that moves
+    // passes between its two places, and the timeline ends on the last drawing.
+    const scenes = await Effect.runPromise(streaming.drawings)
+    const counts = scenes.map((s) => Scene.parts(s).length)
+    expect(counts.length).toBeGreaterThan(2)
+    expect(counts.every((n, i) => i === 0 || n > (counts[i - 1] ?? 0))).toBe(true)
+    const timeline = await Effect.runPromise(streaming.played)
+    const box = (s: Scene.Scene, part: string) => Scene.parts(s).find((x) => x.part === part)?.box
+    let moved = 0
+    for (const [i, b] of scenes.entries()) {
+      const a = scenes[i - 1]
+      if (a === undefined) continue
+      const mid = timeline.at(400 * i - 200)
+      for (const { part } of Scene.parts(b)) {
+        const [from, to, now] = [box(a, part), box(b, part), box(mid, part)]
+        if (from === undefined || to === undefined) continue
+        if (Math.abs(from.x - to.x) <= 1 && Math.abs(from.y - to.y) <= 1) continue
+        moved++
+        if (now === undefined) throw new Error(`${part} is not drawn halfway`)
+        for (const k of ["x", "y"] as const) {
+          expect(now[k], part).toBeGreaterThanOrEqual(Math.min(from[k], to[k]) - 0.5)
+          expect(now[k], part).toBeLessThanOrEqual(Math.max(from[k], to[k]) + 0.5)
+        }
+      }
+    }
+    expect(moved).toBeGreaterThan(0)
+    const last = scenes[scenes.length - 1]
+    expect(last && Scene.parts(timeline.at(timeline.duration))).toEqual(last && Scene.parts(last))
+  },
+  "format-markdown-readme": async () => {
+    // Two blocks a page: the example in the line form, typed, checked and drawn in words; the JSON Schema, no diagram.
+    const all = await Effect.runPromise(fenced.every)
+    expect(all.map((b) => [b.page, b.fence, b.type ?? null])).toEqual([
+      ["types/flowchart.md", "", "flowchart"],
+      ["types/flowchart.md", "json", null],
+      ["types/pie.md", "", "pie"],
+      ["types/pie.md", "json", null]
+    ])
+    expect(all.filter((b) => b.type !== undefined).every((b) => b.summary.endsWith("no problems"))).toBe(true)
+    expect(all.find((b) => b.type === "pie")?.words).toContain("Dogs 386")
+    expect(all.find((b) => b.fence === "json")?.summary).toContain("names no diagram type")
   },
   "drag-choices-sheet": () =>
     inFolder((dir) => {

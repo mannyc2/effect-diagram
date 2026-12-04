@@ -2431,7 +2431,7 @@
   },
   "story": "Draw the next decade, then the real line reveals.",
   "group": "Drag",
-  "needs": "drawing a series by drag"
+  "needs": "drawing a series by drag: a drag holds one part, xychart offers no drag for a row (moves lists none) and no collection names a value, so no value drag arises"
  },
  {
   "id": "drag-gantt-reschedule",
@@ -2449,7 +2449,7 @@
   },
   "story": "Dates move by drag; constraints come from the model.",
   "group": "Drag",
-  "needs": "if Gantt has no moves"
+  "needs": "a drag of a task's dates: Gantt's own moves put a task in another section or place in the list only (a page's Drag.vary could carry the dates, as drag-quadrant-guess does for a point)"
  },
  {
   "id": "drag-dragology-set",
@@ -2466,7 +2466,8 @@
    "url": "https://declarative-dragging.github.io"
   },
   "story": "Switch, three-way switch, list, slider, dial, timeline, lists in lists, nodes and noodles, chain.",
-  "group": "Drag"
+  "group": "Drag",
+  "needs": "a picture type (free shapes, each with its declarative drag): the 33 types have none"
  },
  {
   "id": "drag-keyboard-only",
@@ -2638,8 +2639,7 @@
    "cite": "a recorded model answer (see genui-recorded-tour)"
   },
   "story": "Partial models drawn as they arrive, without jumps.",
-  "group": "Motion and morphs",
-  "needs": "partial-model reading as a feature"
+  "group": "Motion and morphs"
  },
  {
   "id": "morph-across-types",
@@ -2658,7 +2658,7 @@
   },
   "story": "The same parts, matched by id, change type.",
   "group": "Motion and morphs",
-  "needs": "cross-type morph"
+  "needs": "cross-type morph: Motion.between pairs marks by id, part, key or row, and a flowchart's nodes/<id> and a state diagram's states/<id> share none (the marks carry no key)"
  },
  {
   "id": "format-mermaid-roundtrip",
@@ -2763,7 +2763,8 @@
    "url": "https://commons.wikimedia.org/wiki/File:Tcp_state_diagram_fixed_new.svg"
   },
   "story": "An SVG from the web read into marks with ids, then restyled.",
-  "group": "Formats"
+  "group": "Formats",
+  "needs": "an SVG reader and a picture type: Svg writes SVG only"
  },
  {
   "id": "format-own-arrows",

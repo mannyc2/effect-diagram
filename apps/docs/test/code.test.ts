@@ -29,6 +29,8 @@ import * as five from "../examples/code/format-five-languages.ts"
 import * as roundtrip from "../examples/code/format-mermaid-roundtrip.ts"
 import * as genui from "../examples/code/genui-answers.ts"
 import * as paste from "../examples/code/genui-paste-text.ts"
+import * as cards from "../examples/code/layout-page-cards.ts"
+import * as govuk from "../examples/code/look-govuk-colours.ts"
 import * as lightDark from "../examples/code/look-light-dark-system.ts"
 import * as uswds from "../examples/code/look-uswds-tokens.ts"
 import * as agentFix from "../examples/code/mcp-agent-fix.ts"
@@ -73,6 +75,22 @@ const catalogGroup = (id: string): string | undefined => catalog.find((r) => r.i
 const recorded = (file: string): unknown => JSON.parse(data(file).text).turns
 
 const checks: Readonly<Record<string, () => void | Promise<void>>> = {
+  "look-govuk-colours": () => {
+    // Every promised pair passes; both models draw in the look; the sheet paints with GOV.UK's black and blue.
+    expect(govuk.audit).toEqual([])
+    for (const d of govuk.two) expect(d.problems.filter((p) => p.severity !== "info"), d.type).toEqual([])
+    const scene = at(prepareExample(byId("look-govuk-colours")), 1440).scene
+    expect(scene.palette["text"]?.light).toBe("#0b0c0c")
+  },
+  "layout-page-cards": async () => {
+    // The node holds the card the page measured; the nodes after it move to clear it, and nothing overlaps.
+    const { after, before } = await Effect.runPromise(cards.session)
+    const box = cards.boxOf(after, cards.card.part)
+    expect(box?.width).toBeGreaterThanOrEqual(cards.card.width - 0.01)
+    expect(box?.height).toBeGreaterThanOrEqual(cards.card.height - 0.01)
+    expect(cards.boxOf(after, "nodes/svg")?.x).toBeGreaterThan(cards.boxOf(before, "nodes/svg")?.x ?? Infinity)
+    expect(Scene.lint(after)).toEqual([])
+  },
   "genui-recorded-tour": async () => {
     // One drawing per chunk, the same every replay; parts only arrive, and only the last has nothing left unread.
     const run = () => Effect.runPromise(genui.replay(Flowchart, genui.recordings.tour.chunks))

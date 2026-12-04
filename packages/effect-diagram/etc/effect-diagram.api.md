@@ -6359,7 +6359,7 @@ const forms_24: ReadonlyArray<Fit_3.Form<Sequence>>;
 // @public (undocumented)
 const forms_25: ReadonlyArray<Fit_3.Form<StateDiagram>>;
 
-// @public (undocumented)
+// @public
 const forms_26: ReadonlyArray<Fit_3.Form<Swimlane>>;
 
 // @public

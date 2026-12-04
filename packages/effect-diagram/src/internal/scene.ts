@@ -498,13 +498,36 @@ const meets = (ax: number, ay: number, bx: number, by: number, cx: number, cy: n
   return u >= 0 && u <= 1
 }
 
+/** A polyline's chords sixteen at a time (32 numbers): each span's least and greatest x and y, kept once a line. */
+const SPAN = 32
+const spans = /*#__PURE__*/ new WeakMap<ReadonlyArray<number>, ReadonlyArray<number>>()
+const spansOf = (p: ReadonlyArray<number>): ReadonlyArray<number> => {
+  const known = spans.get(p)
+  if (known !== undefined) return known
+  const out: Array<number> = []
+  // A span's last chord ends at the next span's first point; Math.min and Math.max keep a NaN.
+  for (let i = 0; i < p.length; i += SPAN) {
+    const q = p.slice(i, i + SPAN + 2)
+    const [x, y] = [q.filter((_, j) => j % 2 === 0), q.filter((_, j) => j % 2 === 1)]
+    out.push(Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y))
+  }
+  spans.set(p, out)
+  return out
+}
+
 /**
  * Whether a polyline crosses a box: a point inside, or a chord across one of its diagonals. A chord whose own box
- * misses the box has neither, so it is passed by unmeasured.
+ * misses the box has neither, so it is passed by unmeasured, and so is a span of chords whose box misses it.
  */
 const crosses = (p: ReadonlyArray<number>, b: Box): boolean => {
-  const [x1, y1] = [b.x + b.width, b.y + b.height]
+  const [x1, y1, s] = [b.x + b.width, b.y + b.height, spansOf(p)]
+  const at = (k: number) => s[k] ?? NaN
   for (let i = 0; i + 1 < p.length; i += 2) {
+    const k = (4 * i) / SPAN
+    if (i % SPAN === 0 && (at(k + 2) < b.x || at(k) > x1 || at(k + 3) < b.y || at(k + 1) > y1)) {
+      i += SPAN - 2
+      continue
+    }
     const [ax, ay, bx, by] = [p[i] ?? 0, p[i + 1] ?? 0, p[i + 2] ?? p[i] ?? 0, p[i + 3] ?? p[i + 1] ?? 0]
     if (Math.max(ax, bx) < b.x || Math.min(ax, bx) > x1 || Math.max(ay, by) < b.y || Math.min(ay, by) > y1) continue
     const within = ax >= b.x && ax <= x1 && ay >= b.y && ay <= y1

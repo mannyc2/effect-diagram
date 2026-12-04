@@ -193,6 +193,10 @@ describe("Scene.lint", () => {
     // A run that ends inside the label, and one that stops at its box's corner.
     expect(over([poly("in", [10, 20], [117, 96]), label])).toEqual([["in"]])
     expect(over([poly("short", [10, 20], [60, 60]), label])).toEqual([])
+    // A long line, sixteen chords at a time: the span down through the label after two far from it, and none.
+    const steps = Array.from({ length: 34 }, (_, i) => [10 + i * 8, i % 2 === 0 ? 20 : 30] as const)
+    expect(over([poly("late", ...steps, [117, 40], [117, 180]), label])).toEqual([["late"]])
+    expect(over([poly("never", ...steps, [117, 40], [280, 180]), label])).toEqual([])
   })
 
   it("weighs contrast by opacity: a shape's over the one below it, and the text's own", () => {

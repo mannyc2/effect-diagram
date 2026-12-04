@@ -167,4 +167,43 @@ agentflow-beta LR
           .split(" ")
     ) expect(drawn).toContain(word)
   })
+
+  it("stacks flows joined to nothing one under another at 390 px, each flow's steps in its column", () => {
+    // Anthropic's five workflows, three of them here: side by side at 390 they needed 970 px, scrolling.
+    const { scene, problems } = draw(
+      read(`agentflow-beta
+  flow chaining["Prompt chaining"]
+    c1["LLM Call 1"]
+    gate["Gate"]@{ shape: decision }
+    c2["LLM Call 2"]
+  end
+  flow parallel["Parallelization"]
+    p1["LLM Call 1"]
+    p2["LLM Call 2"]
+    aggregator["Aggregator"]
+  end
+  flow evaluation["Evaluator-optimizer"]
+    generator["LLM Call Generator"]
+    evaluator["LLM Call Evaluator"]
+  end
+  c1 --> gate -- Pass --> c2
+  p1 --> aggregator
+  p2 --> aggregator
+  generator -- Solution --> evaluator
+  evaluator -- "Rejected + Feedback" --> generator`).model,
+      390
+    )
+    expect(scene.fit.form).toBe("stacked")
+    expect(scene.width * scene.fit.scale).toBeLessThanOrEqual(390)
+    expect(problems.filter((p) => p.severity !== "info")).toEqual([])
+    const flows = ["chaining", "parallel", "evaluation"].map((id) =>
+      scene.marks.find((m) => m.id === `flows/${id}` && m._tag === "Rect")
+    )
+    const boxes = flows.map((m) => (m?._tag === "Rect" ? m : { x: 0, y: 0, width: 0, height: 0 }))
+    expect(boxes.map((b, i) => i === 0 || b.y >= (boxes[i - 1]?.y ?? 0) + (boxes[i - 1]?.height ?? 0))).toEqual([
+      true,
+      true,
+      true
+    ])
+  })
 })

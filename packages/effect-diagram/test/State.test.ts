@@ -137,14 +137,15 @@ describe("StateDiagram", () => {
     const { scene, problems } = draw(read(docs[14] ?? ""))
     expect(problems.filter((p) => p.code !== "lossy")).toEqual([])
     expect(scene.marks.some((k) => k.id === "states/fork_state")).toBe(true)
-    // At 390 px the three concurrent regions of #16 stay side by side and scroll, reported (today's draws 1,044 px).
+    // At 390 px every drawing fits: the three concurrent regions of #16, which stayed side by side and scrolled
+    // (today's draws 1,044 px), stack one under another in the stacked form.
     const told = ["lossy", "form-changed", "wrapped", "moved-label", "text-floor"]
     const found = [390, 768, 1440].flatMap((width) =>
       docs.flatMap((text, i) =>
         draw(read(text), width).problems.filter((p) => !told.includes(p.code)).map((p) => `#${i}@${width} ${p.code}`)
       )
     )
-    expect(found).toEqual(["#16@390 scrolls"])
+    expect(found).toEqual([])
   })
 
   it("writes what it reads", () => {

@@ -345,6 +345,34 @@ const wrapIn = (
 }
 
 /**
+ * The stacked form's order. Each level of groups is laid out on its own, so it is each level's members along its
+ * lines (a line to a part inside a member, to that member), a group followed by its own.
+ */
+const stackOrder = (spec: Spec): Array<string> => {
+  const parentOf = new Map([
+    ...spec.nodes.map((n) => [n.key, n.group] as const),
+    ...spec.groups.map((g) => [g.key, g.parent] as const)
+  ])
+  const memberOf = (x: string, at: string | undefined): string | undefined => {
+    for (let y: string | undefined = x, n = 0; y !== undefined && n <= parentOf.size; y = parentOf.get(y), n++) {
+      if (parentOf.get(y) === at) return y
+    }
+    return undefined
+  }
+  const along = (at: string | undefined): Array<string> => {
+    const members = [...parentOf.keys()].filter((k) => parentOf.get(k) === at)
+    const edges = spec.edges.flatMap((e) => {
+      const [from, to] = [memberOf(e.from, at), memberOf(e.to, at)]
+      return from === undefined || to === undefined || from === to ? [] : [{ id: e.key, from, to }]
+    })
+    const sized = members.map((id) => ({ id, width: 0, height: 0 }))
+    return flowOrder({ direction: "TB", nodes: sized, edges, groups: [], rules: [] })
+      .flatMap((k) => (spec.groups.some((g) => g.key === k) ? [k, ...along(k)] : [k]))
+  }
+  return along(undefined)
+}
+
+/**
  * Measures every label, sizes every shape round its label, and builds the engine's graph keyed by part keys; a form
  * that says what it needs before layout (`Fit.Form.needs`) reads its sizes from here.
  */
@@ -462,16 +490,12 @@ export const prepare = (spec: Spec, context: Diagram.Context) => {
     isList(t) ? t.map(keyOf) : all.filter((p) => picks(t, spec.type, coll(p.key), p.id, p.element)).map((p) => p.key)
   const authored = (settings.rules ?? []).filter((r) => !STACKED.includes(r))
   const picked = Compose.pick(context.engines, { ...settings, rules: authored }, context.engines[0] ?? Compose.layered)
-  // The stacked form's rules, for the layered engine only: every node in one column, but those the author pinned
-  // across, in an order along the flow.
+  // The stacked form's rules, for the layered engine only: every node and group in one column, but the nodes the
+  // author pinned across, in an order along the flow.
   const pinned = new Set(authored.flatMap((r) => (r._tag === "Pin" && r.x !== undefined ? [keyOf(r.part)] : [])))
   const stacked = (r: Layout.Rule): Layout.Rule => {
-    const keys = nodes.map((n) => n.key)
-    if (r._tag === "Align") return { ...r, targets: keys.filter((k) => !pinned.has(k)) }
-    if (r._tag !== "Order") return r
-    const edges = spec.edges.map((e) => ({ id: e.key, from: e.from, to: e.to }))
-    const sized = keys.map((id) => ({ id, width: 0, height: 0 }))
-    return { ...r, targets: flowOrder({ direction: "TB", nodes: sized, edges, groups: [], rules: [] }) }
+    const free = [...spec.nodes, ...spec.groups].map((p) => p.key).filter((k) => !pinned.has(k))
+    return r._tag === "Align" ? { ...r, targets: free } : r._tag === "Order" ? { ...r, targets: stackOrder(spec) } : r
   }
   // Each of the author's rules by its place in `settings.rules`, for problems at their pointers.
   const ruleAt = new Map<Layout.Rule, number>()
@@ -1031,8 +1055,9 @@ export const draw = (
 }
 
 /**
- * The stacked form's rules, known by identity: `prepare` gives the order every node, sources first, and the align
- * every node the author did not pin across; with an engine other than layered, they are left out.
+ * The stacked form's rules, known by identity: `prepare` gives the order every node and group, sources first, and
+ * the align every group and every node the author did not pin across; with an engine other than layered, they are
+ * left out.
  */
 const STACKED: ReadonlyArray<Layout.Rule> = [{ _tag: "Order", targets: [], axis: "flow" }, {
   _tag: "Align",
@@ -1042,8 +1067,8 @@ const STACKED: ReadonlyArray<Layout.Rule> = [{ _tag: "Order", targets: [], axis:
 
 /**
  * A graph's forms, each filling only what the author left unset: tall, wide, narrow (labels as notes), and stacked
- * (as narrow, one box a row in one column, a line past the next box routed beside the column) where boxes side by
- * side would scroll.
+ * (as narrow, one box a row in one column, groups one under another in it, a line past the next box routed beside
+ * the column) where boxes side by side would scroll.
  */
 export const forms: ReadonlyArray<Fit.Form<unknown>> = [
   { name: "tall", settings: () => ({ direction: "TB", edgeLabels: "inline" }) },

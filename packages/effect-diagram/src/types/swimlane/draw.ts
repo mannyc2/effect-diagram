@@ -110,7 +110,8 @@ const laned = (inner: Layout.Engine): Layout.Engine => ({
         width,
         height,
         groups,
-        unmet: [...new Set([...placed.unmet, ...routed.unmet.filter((r) => !ours.includes(r)), ...banded])]
+        unmet: [...new Set([...placed.unmet, ...routed.unmet.filter((r) => !ours.includes(r)), ...banded])],
+        problems: [...(placed.problems ?? []), ...(routed.problems ?? [])]
       }))
     })
   }

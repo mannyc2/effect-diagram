@@ -140,8 +140,10 @@ export const drawing: Diagram.Drawing<UseCaseDiagram> = (model, context) => {
   )
 }
 
-/** Wide first: Mermaid draws a use case diagram left to right. */
-export const forms: ReadonlyArray<Fit.Form<UseCaseDiagram>> = /*#__PURE__*/ [1, 0, 2].flatMap((i) => Kit.forms[i] ?? [])
+/** The graph kit's forms, wide first: Mermaid draws a use case diagram left to right. */
+export const forms: ReadonlyArray<Fit.Form<UseCaseDiagram>> = /*#__PURE__*/ [1, 0, 2, 3].flatMap((i) =>
+  Kit.forms[i] ?? []
+)
 
 export const engines: ReadonlyArray<Layout.Engine> = Kit.engines
 

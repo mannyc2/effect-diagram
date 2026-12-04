@@ -90,8 +90,9 @@ describe("UseCaseDiagram", () => {
           .map((p) => `#${i}@${width} ${p.code}`)
       )
     )
-    // At 390 px four drawings scroll, and at 768 one line crosses an actor's label, each reported.
-    expect(found).toEqual(["#1@390 scrolls", "#2@390 scrolls", "#7@390 scrolls", "#22@390 scrolls", "#22@768 overlap"])
+    // At 390 px every drawing fits (the four that scrolled are stacked), and at 768 one line crosses an actor's label,
+    // reported.
+    expect(found).toEqual(["#22@768 overlap"])
   })
 
   it("writes what it reads", () => {

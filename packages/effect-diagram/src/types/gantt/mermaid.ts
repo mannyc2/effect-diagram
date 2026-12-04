@@ -13,8 +13,9 @@
  * @since 1.0.0
  */
 import * as Grammar from "../../Grammar.ts"
-import { keysOf } from "../../internal/keys.ts"
+import { inReach, keysOf, nearest, pointer } from "../../internal/keys.ts"
 import * as Mermaid from "../../Mermaid.ts"
+import type * as Problem from "../../Problem.ts"
 import * as Dates from "./dates.ts"
 import { Gantt as Type } from "./index.ts"
 import { type Gantt, type Task, weekdays } from "./model.ts"
@@ -22,9 +23,10 @@ import { type Gantt, type Task, weekdays } from "./model.ts"
 type Mut<T> = { -readonly [K in keyof T]: T[K] }
 type P = Grammar.Pattern<Gantt>
 type Row = Grammar.Row<Gantt>
-/** What the lines read so far hold: the tasks and sections, each task's Mermaid id, the ids other lines name. */
+/** What the lines read so far hold: the tasks, their lines and sections, each task's Mermaid id, the ids lines name. */
 type State = { tasks: Array<Mut<Task>>; sections: Array<{ id: string; name: string }>; section?: string } & {
   ids: Array<string>
+  spans: Array<Problem.Span>
   counted: number
   named: Set<string>
 }
@@ -32,7 +34,7 @@ type State = { tasks: Array<Mut<Task>>; sections: Array<{ id: string; name: stri
 const st = (cx: Grammar.Context<Gantt>): State => {
   const s = cx.state["gantt"]
   if (isState(s)) return s
-  const fresh: State = { tasks: [], sections: [], ids: [], counted: 0, named: new Set() }
+  const fresh: State = { tasks: [], sections: [], ids: [], spans: [], counted: 0, named: new Set() }
   cx.state["gantt"] = fresh
   return fresh
 }
@@ -179,11 +181,16 @@ const taskLine: P = {
     for (const id of [...(t.after ?? []), ...(t.until ?? [])]) s.named.add(id)
     if (s.section !== undefined) t.section = s.section
     s.tasks.push(t)
+    s.spans.push(cx.span)
     return on(m, s)
   }
 }
 
-/** Once the last line is read: ends that are durations in the chart's format, and the numbered ids other lines name. */
+/**
+ * Once the last line is read: ends that are durations in the chart's format, the numbered ids other lines name, and
+ * each `after` or `until` id that names no task dropped, as salvage drops it, and said at its line (`dangling-ref`),
+ * the nearest task its fix: Mermaid draws such a task too.
+ */
 const finish = (m: Gantt, cx: Grammar.Context<Gantt>): Gantt => {
   const s = st(cx)
   const template = (m.dateFormat ?? "YYYY-MM-DD").trim()
@@ -196,7 +203,38 @@ const finish = (m: Gantt, cx: Grammar.Context<Gantt>): Gantt => {
     const { end, ...rest } = t
     return { ...numbered, ...rest, duration: end }
   })
-  return { ...m, tasks }
+  const [ids, keys] = [new Set(tasks.flatMap((t) => t.id ?? [])), keysOf(tasks, { key: "tasks", id: "id" })]
+  return {
+    ...m,
+    tasks: tasks.map((t, i) => known(t, [pointer(["tasks", keys[i] ?? ""]), s.spans[i] ?? cx.span], ids, cx.report))
+  }
+}
+
+/**
+ * A task less its `after` and `until` ids that name no task, each said; its fix retargets it to the nearest other task
+ * within `Keys.inReach`, and past it there is none (the read has unset it, as salvage would).
+ */
+const known = (
+  t: Task,
+  [at, span]: readonly [string, Problem.Span],
+  ids: ReadonlySet<string>,
+  say: Grammar.Report
+) => {
+  const near = (id: string) => (ids.has(id) ? id : inReach(id, nearest(id, [...ids].filter((o) => o !== t.id))))
+  let out = t
+  for (const f of ["after", "until"] as const) {
+    const [list = [], path, { [f]: _, ...rest }] = [t[f], `${at}/${f}`, out]
+    const value = [...new Set(list.flatMap((id) => near(id) ?? []))]
+    for (const [k, id] of list.entries()) {
+      const fix = [{ op: "add" as const, path, value, description: `retargets ${id} to ${near(id)}, the nearest task` }]
+      const message = `${f} names ${id}, which is no task, so it is dropped`
+      const p = { code: "dangling-ref", severity: "warning", at: `${path}/${k}`, message, span } as const
+      if (!ids.has(id)) say(near(id) === undefined ? p : { ...p, fix })
+    }
+    const kept = list.filter((id) => ids.has(id))
+    if (kept.length < list.length) out = kept.length > 0 ? { ...rest, [f]: kept } : rest
+  }
+  return out
 }
 
 const field = (t: string) => one(t).replace(/[,#;]/g, " ").trim()

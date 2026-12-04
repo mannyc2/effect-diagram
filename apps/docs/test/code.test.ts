@@ -302,15 +302,14 @@ const checks: Readonly<Record<string, () => void | Promise<void>>> = {
     expect(csvSeries.readBack).toEqual(csvSeries.model)
   },
   "check-gantt-missing-dependency": () => {
-    // One problem, at the model's path and the text's span. v24curent is five edits from v24c, past its reach of
-    // three, so its fix unsets the reference rather than guess.
+    // The read goes on with one problem, at the model's path and the text's span. v24curent is five edits from v24c,
+    // past its reach of three, so the problem offers no fix rather than guess.
     const [problem] = ganttCheck.problems
+    expect(ganttCheck.read._tag).toBe("Success")
     expect(ganttCheck.problems).toHaveLength(1)
-    expect(problem).toMatchObject({ code: "dangling-ref", at: "/tasks/v24a/after/0" })
+    expect(problem).toMatchObject({ code: "dangling-ref", severity: "warning", at: "/tasks/v24a/after/0" })
     expect(ganttCheck.underlined(problem?.span)).toBe("Active LTS :v24a, after v24curent, 2026-10-20")
-    expect(problem?.fix).toEqual([
-      { op: "remove", path: "/tasks/v24a/after/0", description: "unsets the reference to v24curent" }
-    ])
+    expect(problem?.fix).toBeUndefined()
   },
   "check-contrast-dark": () => {
     // The swapped token is the one problem, in dark only; its fix passes the audit.

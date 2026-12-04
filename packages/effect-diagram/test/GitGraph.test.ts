@@ -200,6 +200,22 @@ describe("GitGraph", () => {
       expect(codes(readAll("gitGraph\n  commit\n  checkout zz\n  commit").problems)).toEqual(["dangling-ref"])
     }))
 
+  it("checks out the main branch by its own name, renamed or not, with nothing after, as Mermaid does; refuses others", () => {
+    const front = (name: string) => `---\nconfig:\n  gitGraph:\n    mainBranchName: ${name}\n---\n`
+    const said = (text: string) =>
+      readAll(text).problems.flatMap((p) => p.severity === "info" ? [] : [[p.code, p.span?.line]])
+    const lines = "gitGraph\n  commit\n  branch dev\n  commit\n  checkout "
+    expect(said(`${lines}main`)).toEqual([])
+    expect(said(`${front("trunk")}${lines}trunk`)).toEqual([])
+    expect(said(`%%{init: {"gitGraph": {"mainBranchName": "trunk"}}}%%\n${lines}trunk`)).toEqual([])
+    expect(said(`${lines}trunk`)).toEqual([["gitGraph/refused", 5]])
+    expect(said(`${front("trunk")}${lines}main`)).toEqual([["gitGraph/refused", 10]])
+    expect(read(`${front("trunk")}${lines}trunk\n  commit id: "x"`).commits.at(-1)).toEqual({
+      id: "x",
+      branch: "trunk"
+    })
+  })
+
   const inputs = corpus.map(read)
 
   it("draws every docs example inside 390, 768 and 1440 px with no text under 12 px and no overlap", () => {
@@ -226,6 +242,44 @@ describe("GitGraph", () => {
     expect(mark(scene, "commits/TWO/chip/0")).toMatchObject({ part: "branches/main", lines: ["main"] })
     const bt = draw({ ...m, layout: { direction: "BT" } }, 390).scene
     expect(box(bt, "commits/ZERO/dot").y).toBeGreaterThan(box(bt, "commits/C/dot").y)
+  })
+
+  it("wraps a label on the rail to the room its lanes and chips leave: git-gitflow with the post's messages fits", () => {
+    const [release, hotfix] = ["release-1.2", "hotfix-1.2.1"]
+    const flow: Model = {
+      branches: [
+        { id: "master", order: 0 },
+        { id: hotfix, from: "master", order: 1 },
+        {
+          id: release,
+          from: "develop",
+          order: 2
+        },
+        { id: "develop", from: "master", order: 3 },
+        { id: "myfeature", from: "develop", order: 4 }
+      ],
+      commits: [
+        { branch: "master", tags: ["1.1.5"] },
+        { id: "ea1b82a", branch: "develop" },
+        { id: "05e9557", branch: "myfeature" },
+        { branch: "develop", merge: "myfeature" },
+        { id: "74d9424", branch: release, message: "Bumped version number to 1.2" },
+        { branch: "master", merge: release, tags: ["1.2"] },
+        { branch: "develop", merge: release },
+        { id: "41e61bb", branch: hotfix, message: "Bumped version number to 1.2.1" },
+        { id: "abbe5d6", branch: hotfix, message: "Fixed severe production problem" },
+        { branch: "master", merge: hotfix, tags: ["1.2.1"] },
+        { branch: "develop", merge: hotfix }
+      ]
+    }
+    for (const width of [320, 390]) {
+      const { scene, problems } = draw(flow, width)
+      expect([scene.fit.form, problems.filter((p) => p.code === "scrolls")]).toEqual(["narrow", []])
+      expect(scene.width).toBeLessThanOrEqual(width)
+      const label = mark(scene, "commits/abbe5d6/label")
+      const lines = label?._tag === "Text" ? label.lines : []
+      expect([lines.length > 1, lines.join(" ")]).toEqual([true, "abbe5d6 Fixed severe production problem"])
+    }
   })
 
   it("shares columns for parallelCommits in the wide form only, and hides names and labels when told", () => {
@@ -262,6 +316,30 @@ describe("GitGraph", () => {
     const nine = draw(inputs[9] ?? { branches: [], commits: [] }, 1440).scene
     expect(mark(nine, "commits/#6/from/1")).toBeDefined()
     expect(mark(nine, "commits/#6/chip/0")).toMatchObject({ lines: ["cherry-pick:MERGE|parent:B"] })
+  })
+
+  it("paints by the look's rules: a commit's dot and words, a branch's lane, a commit hidden; an icon is unhonored", () => {
+    const m = read(
+      "gitGraph\n  commit id: \"a\"\n  branch dev\n  commit id: \"b\"\n  checkout main\n  merge dev id: \"c\""
+    )
+    const { scene, problems } = draw({
+      ...m,
+      look: {
+        rules: [
+          { when: { ids: ["b"] }, set: { fill: "danger", color: "danger", icon: "x" } },
+          { when: { collection: "branches", ids: ["dev"] }, set: { stroke: "danger", dash: [2, 2] } },
+          { when: { ids: ["c"] }, set: { hidden: true } }
+        ]
+      }
+    }, 1440)
+    const paint = (id: string) => mark(scene, id)?.paint
+    expect([paint("commits/b/dot")?.fill, paint("commits/b/label")?.fill, paint("branches/dev/lane")]).toEqual([
+      "danger",
+      "danger",
+      expect.objectContaining({ stroke: "danger", dash: [2, 2] })
+    ])
+    expect(scene.marks.filter((k) => k.part === "commits/c")).toEqual([])
+    expect(problems.filter((p) => p.code === "unhonored").map((p) => p.at)).toEqual(["/look/rules/0/set/icon"])
   })
 
   it("draws the same through the Schema-free drawable and the type, problems included", () => {

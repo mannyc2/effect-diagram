@@ -3421,3 +3421,64 @@ Choices where the declarations are silent, by the brief's item.
   runs, so a misspelt token at any depth (`light.acent`) fails as a field of the wrong type does, in one line naming
   the file (`--look` when the JSON is inline) and the Schema's message. Any JSON flag given as a file is named by its
   file when it can't be read or parsed (the flag's name before).
+
+## Fixes (lane fixes-c)
+
+Six bugs the example lanes found in the order family (ex-order-trees' findings), fixed in step 8c's code, each with a
+test that failed before the fix.
+
+- gantt, an `after` or `until` naming no task (98c5deb8). The reader reads it: each such id is `dangling-ref`, a
+  warning, at `/tasks/<key>/after/<n>` with its line's span, and the read drops it as salvage would, so the rest
+  draws. The fix adds the list back with that id pointed at the nearest other task within `Keys.inReach` (a third of
+  the name's length); past it there is none, since the read has already unset it, as Check's removal would.
+  check-gantt-missing-dependency's code, story and test say so: v24curent is five edits from v24c, so its problem
+  offers no fix (the merge with lane fixes, whose version of the example stopped the read and offered the removal).
+- gantt, `displayMode: compact` (66de1b1a). A task joins the first row where its bar meets no bar and every label of
+  the row still has a place right, left or inside its bar, placed as the drawing places them (all bars, then each
+  label in turn); else it takes a row of its own, and an unscheduled task's row shares nothing. A label the drawing
+  still cannot place clear (a Nudge or Size rule moved a bar after the packing) is said `overlap` at
+  `/tasks/<key>/label`. gantt-python-versions' snapshots changed: at 1440 py36's bugfix label had lain over its
+  security bar, unsaid, and that row is now two (884 to 920 px tall); at 390 the wide form now fits and is drawn,
+  1,032 px tall where the narrow one was 1,556. The overlap lint sees text over text or over a line, not over a
+  filled rect, which is why this was silent; the lint is left as it is.
+- gitGraph, the rail's labels (861661bc). A label wraps to what the room leaves right of the lanes (a dot and a gap
+  each) and of its row's chips, six em at least. The text track's x is reckoned before the solve, so rules that widen
+  the lanes can still push a label out; that scrolls and is said.
+- gitGraph, `checkout <mainBranchName>` (c778d732). Mermaid reads its config first and throws on any checkout of a
+  branch not made, renamed main or not. The internal grammar read takes the state it starts from and `Mermaid.read`
+  gives it `mermaid/front`, the front matter with the init directives merged in; gitGraph reads `mainBranchName` from
+  it. A choice where the declarations are silent: `Grammar.read`'s declared signature is unchanged, but a grammar of
+  one's own read through `Mermaid.make` sees that state key. Every checkout of a name no branch has, the main
+  branch's aside, is now `gitGraph/refused` at its line, a commit made after it or not (before, such a name was
+  taken for the renamed main, silently); `checkout main` under a renamed main is refused too, and its commits go on
+  `main-2`, which is no branch (`dangling-ref`). The writer's read-back check still reads the body without its front
+  matter: it keeps only errors, and refused is a warning.
+- eventmodeling, the narrow form (c2ec8a6a). The lane names' block counted the steps in once in its own width and
+  again in the drawing's; now once. The names wrap to the cards' width. The steps take three grid steps each, a
+  third of the room at most in all, and none when that leaves them under a grid step apart: 40 lanes at 390 have no
+  indent, and the names list still says which lane is which.
+- Look rules in the order family (49ea8941). The kit's `styled` paints the marks a type drew: each mark of a part
+  gets `Look.styler`'s style for the mark's own role (so `when.role` picks bars by `series`, cards by `node`, words
+  by `label`). The part's shape takes fill, stroke, strokeWidth, dash and opacity; its lines take all but fill; an
+  arrowhead takes the stroke as its fill; its words take `color`; `hidden` leaves out every mark of the part. A type
+  names its shapes by what follows the part's name: `box`, `bar`, `dot` or `lane`, and for sequence the head itself,
+  its figure's `face`, its drum's `lid`, its stack's `back`, and the same on its feet. What a rule that picks a part
+  sets and no mark takes comes back `unhonored`, a warning: size, weight and font (the order types measure words
+  before the rules apply), shape, head, tail and icon. It is at `/look/rules/<i>/set/<field>` with a fix that
+  removes it when the model's look holds the rule, and at "" when the draw's options gave it. A rule that picks no
+  part of the type says nothing, since looks are shared across types. Kanban's cards and eventmodeling's notes and
+  specifications became parts a rule can pick; the layout rules still name columns and frames only. Applying the
+  text fields would mean measuring each type's words with the rule's font first, a follow-up per type.
+- Bytes (6f0def39, f31f700a). Painting by rules cost every order type's draw entry about 1.3 KB gzip, about 40% of it
+  `merge`: `Look.styler` took its rules from `forType`, which merges the whole look. `Looks.rulesOf` gives the
+  rules one type sees (`forType`'s, in its order) with nothing else merged, and the styler and the kit read them
+  through it: about 530 B off each order entry and off every other entry whose drawing paints by rules (the graph
+  kit's, the charts', treemap's). What is left, about 0.77 KB an entry and page (the kit's `styled` 1,286 B minified,
+  the styler 467), rose through FRICTION.md; pages hold `merge` for the pipeline anyway. Fix 4's read state cost every
+  /mermaid entry 27 B minified, which put agentflow's and requirement's over by 32 and 5 B; the read now takes its
+  state as given (20 B), and both are back under their rows.
+- tsc caught three types the fixes left loose (06a5d005): two fallback spans as tuples, the reader's span always
+  given, and the new tests' models.
+- git-gitflow's comment says the post's messages make the narrow form scroll; they no longer do (the example
+  lanes' call whether to put them back).
+- Upstream issues: none found.

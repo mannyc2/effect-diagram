@@ -5,6 +5,8 @@
  * by column ids or selectors), so `Order` sorts columns, `Gap` and `Size` widen them and `Nudge` moves them; the
  * rest come back `unhonored`. Every column is one width, 12 em (the room's, down): a card's words wrap in it, and
  * a word wider than it is broken with a hyphen, reported `wrapped`.
+ * The look's rules paint each part's shape, lines and words (the kit's `styled`); what one sets that no mark takes,
+ * a text field, shape, line end or icon, comes back `unhonored`.
  *
  * Forms, widest first; each fills only what the author left unset:
  * - `wide` (`direction: LR`): columns across, each with its cards stacked under its name, on a lane.
@@ -72,7 +74,11 @@ export const drawing: Diagram.Drawing<Kanban> = (model, context) => {
     if (!stacked) items.push({ id: `${lineOf(c.id)}/cards`, x, y: { on: "cards", side: "after" }, width: colW, height })
   }
   const ids = (id: string) => (cols.some((c) => c.id === id) ? [lineOf(id)] : /^columns\//.test(id) ? [id] : [])
-  const names = K.namer("kanban", ids, cols.map((c) => ["columns", c.id, c, lineOf(c.id)] as const))
+  const keyed: K.Keyed = [
+    ...cols.map((c) => ["columns", c.id, c, lineOf(c.id)] as const),
+    ...cards.map((c, i) => ["cards", keys[i] ?? "", c, `cards/${keys[i]}`] as const)
+  ]
+  const names = K.namer("kanban", ids, keyed.slice(0, cols.length))
   const tracks: Track.Tracks = stacked
     ? { x: ["board"], y: cols.map((c) => lineOf(c.id)), gap }
     : { x: cols.map((c) => lineOf(c.id)), y: ["heads", "cards"], gap: { x: gap.x, y: 0 } }
@@ -113,13 +119,14 @@ export const drawing: Diagram.Drawing<Kanban> = (model, context) => {
     }
   }
   const width = Math.max(solve.solved.width + 2 * grid, title?.box.width ?? 0) + 2 * margin
+  const look = K.styled(context.look, "kanban", keyed, model.look?.rules)
   return Run.done(
-    K.scene("kanban", [width, bottom + 2 * grid + margin], [...behind, ...marks], {
+    K.scene("kanban", [width, bottom + 2 * grid + margin], [...behind, ...marks].flatMap(look.paint), {
       title: model.title,
       description: model.description ?? describe(model),
       given: room,
       engine: "tracks",
-      problems: [...solve.problems, ...problems]
+      problems: [...solve.problems, ...problems, ...look.problems]
     })
   )
 }

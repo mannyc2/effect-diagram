@@ -128,6 +128,35 @@ describe("Journey", () => {
     ])
   })
 
+  it("paints by the look's rules: a task's card and words, a section's box, a task hidden; a font is unhonored", () => {
+    const m: Model = {
+      sections: [{ id: "s", name: "Shop" }],
+      tasks: [
+        { id: "t1", name: "Browse", score: 5, section: "s" },
+        { id: "t2", name: "Pay", score: 2, section: "s" },
+        { id: "t3", name: "Leave", score: 3, section: "s" }
+      ]
+    }
+    const { scene, problems } = draw({
+      ...m,
+      look: {
+        rules: [
+          { when: { ids: ["t2"] }, set: { fill: "dangerTint", color: "danger", font: "mono" } },
+          { when: { collection: "sections" }, set: { fill: "accentTint" } },
+          { when: { ids: ["t3"] }, set: { hidden: true } }
+        ]
+      }
+    })
+    const paint = (id: string) => scene.marks.find((k) => k.id === id)?.paint
+    expect([paint("tasks/t2/box")?.fill, paint("tasks/t2")?.fill, paint("sections/s/box")?.fill]).toEqual([
+      "dangerTint",
+      "danger",
+      "accentTint"
+    ])
+    expect(scene.marks.filter((k) => k.part === "tasks/t3")).toEqual([])
+    expect(problems.filter((p) => p.code === "unhonored").map((p) => p.at)).toEqual(["/look/rules/0/set/font"])
+  })
+
   it("draws the same through the Schema-free drawable and the type, problems included", () => {
     const a = Effect.runSync(Diagram.draw(drawable)(many, { width: 768 }).pipe(Effect.provide(Testing.fixedText())))
     expect(a).toEqual(draw(many, 768))

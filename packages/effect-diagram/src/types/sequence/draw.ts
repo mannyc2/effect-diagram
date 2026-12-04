@@ -8,6 +8,8 @@
  * the border colour, requests 1.5 px edges with words at 500, replies dashed with words at 400, blocks as tinted
  * bands with a filled tag, branches as dashed dividers with an outlined tag, notes as subtle cards. Words never
  * strike through a line: a lifeline or an activation bar they cross is drawn in pieces around them.
+ * The look's rules paint each part's shape, lines and words (the kit's `styled`); what one sets that no mark takes,
+ * a text field, shape, line end or icon, comes back `unhonored`.
  *
  * Forms, widest first; each fills only what the author left unset:
  * - `wide`: lanes at their content's width, every label on one line unless it asks to wrap; tightened, the lanes
@@ -642,13 +644,30 @@ export const drawing: Diagram.Drawing<Sequence> = (model, context) => {
     const more = { expected: ["lanes", "list"], ...remove("/layout/engine") }
     problems.push(K.problem("unknown-engine", "warning", "/layout/engine", message, more))
   }
-  if (engine === "list") return Run.done(list(model, context, problems))
+  if (engine === "list") return Run.done(looked(model, context, list(model, context, problems)))
   if (context.settings.edgeLabels === "notes") {
     const message = "sequence sets each message's words over its arrow, never as notes"
     problems.push(K.problem("unhonored", "warning", "/layout/edgeLabels", message, remove("/layout/edgeLabels")))
   }
   const plan = L.layout(model, context, context.settings.edgeLabels === "beside" ? "narrow" : "wide")
-  return Run.done(paint(model, context, plan, problems))
+  return Run.done(looked(model, context, paint(model, context, plan, problems)))
+}
+
+/** The look's rules on the participants, boxes and steps either form drew (`K.styled`). */
+const looked = (model: Sequence, context: Diagram.Context, scene: Scene.Scene): Scene.Scene => {
+  const keys = keysOf(model.steps, L.STEPS)
+  const look = K.styled(
+    context.look,
+    "sequence",
+    [
+      ...model.participants.map((p) => ["participants", p.id, p, `participants/${p.id}`] as const),
+      ...(model.boxes ?? []).map((b) => ["boxes", b.id, b, `boxes/${b.id}`] as const),
+      ...model.steps.map((p, i) => ["steps", keys[i] ?? "", p, `steps/${keys[i]}`] as const)
+    ],
+    model.look?.rules,
+    /^(\.foot)?(\.(lid|back|face))?$/
+  )
+  return { ...scene, marks: scene.marks.flatMap(look.paint), layout: [...scene.layout, ...look.problems] }
 }
 
 /** Wide, then narrow, then the list; the narrow form and the list have nothing to tighten. */

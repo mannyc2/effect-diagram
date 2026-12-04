@@ -334,4 +334,29 @@ sequenceDiagram
     expect(mark(hidden.scene, "participants/C")).toBeUndefined()
     expect(hidden.problems.filter((p) => p.code === "omitted").map((p) => p.at)).toEqual(["/participants/C"])
   })
+
+  it("paints by the look's rules: a head and its figure, a message and its arrowhead, a note hidden; a head is unhonored", () => {
+    const m = read("sequenceDiagram\n  actor a as Alice\n  participant b as Bob\n  a->>b: Hi\n  Note over a: thinks")
+    const steps = m.steps.map((s, i) => (i === 0 ? { ...s, id: "m1" } : s))
+    const { scene, problems } = draw({
+      ...m,
+      steps,
+      look: {
+        rules: [
+          { when: { collection: "participants" }, set: { fill: "dangerTint", stroke: "danger" } },
+          { when: { ids: ["m1"] }, set: { stroke: "danger", dash: [3, 3], head: "cross" } },
+          { when: { collection: "steps", where: { type: { is: "note" } } }, set: { hidden: true } }
+        ]
+      }
+    }, 1440)
+    const paint = (id: string) => mark(scene, id)?.paint
+    expect([paint("participants/a.face")?.fill, paint("participants/b")?.stroke, paint("steps/m1")?.dash]).toEqual([
+      "dangerTint",
+      "danger",
+      [3, 3]
+    ])
+    expect(paint("steps/m1.head")?.fill).toBe("danger")
+    expect(scene.marks.filter((k) => k.part === "steps/#1")).toEqual([])
+    expect(problems.filter((p) => p.code === "unhonored").map((p) => p.at)).toEqual(["/look/rules/1/set/head"])
+  })
 })

@@ -54,7 +54,8 @@ merged, the lead's run); bytes `.`, `./Layout`, `./types/flowchart/mermaid`, `./
 page, and lines steps 2 and 5 and treemap's row (the five declared exports and `Diagram.codes`, lane exports); bytes
 `./types/flowchart/mermaid` and lines step 7 and the package (lane speed-3, the flowchart's forms' needs for
 U-near8-open); bytes `.`, `./types/flowchart/mermaid` and `./types/swimlane/mermaid`, and lines step 7 (the lead's merge of lanes
-exports and speed-3).
+exports and speed-3); lines step 12 (BoardView's description written without Effect UI's Markdown parser, lane
+docs-weight).
 
 ## 2026-12-02: effect-diagram-ui → effect-diagram/ui, the views join the package
 
@@ -3529,3 +3530,25 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
 - Win it back: a shared way for layout rules to name parts (`Part.ref` on `Layout.Rule` targets, so check.ts's
   catalog checks cover every type's rules, a change to `Diagram.fields`) moves the check out of this entry and gives
   the other types the same report (NOTES.md, "Step 13: examples (ex-graphs-grid)", rules naming no part).
+
+## 2026-12-04: lines, step 12 UI, 980 -> 1,050
+
+- Step and commit: 12 (lane docs-weight, step 13's item 5b), the commit that adds this entry and the row
+- Measurement: +1,048 code lines by `bun bench/gates/lines.ts --step 12` on the lane with this commit's
+  ui/BoardView.ts, rounded up to 10; +980 without it (the row, full). The package 35,184 of 40,900.
+- Cause: BoardView's `said` (feature 52, a drawing's description as HTML for a screen reader) parsed the description
+  with Effect UI's `MarkdownParser` and wrote it with `Markdown.view`, so every page with a drawing that hydrates (a
+  board) or renders one through the ui views carried the parser, 23,292 B gzip. It now writes the blocks Markdown
+  writes, itself: paragraphs, headings from h3, lists nested by indent (with lazy and blank-separated lines), tables
+  and their alignment; 77 code lines where the parser's call was 9. Marks inside a line stay words, as a diagram's
+  label means them (an asterisk, a backtick, an address). test/ui/server.test.ts holds the output equal to
+  `Markdown.view`'s for 13 texts, and of the docs' 142 descriptions built before and after (`bun run docs:build` on
+  rewrite eaa52ad3 and on the lane), 141 are the same byte for byte; the other, sequence-dns-recursive's, names
+  www.example.com, which the parser made a link. Pages, built on rewrite eaa52ad3 with only this ui/BoardView.ts and
+  weighed as bench/lib/docs.ts weighs them: the six boards' pages 195,949-208,080 -> 173,084-185,215 B (22,858 to
+  22,865 less each), the type pages 22,876 less each, /play 467,052 -> 444,199.
+- Smaller changes tried: the parser loaded lazily (`Component.lazy`): the server renders at budget 0 and writes the
+  fallback, so the page has no description (feature 52's test fails); lists left flat, +1,029, but a tree's
+  description (treemap's, treeview's: 9 of the docs' pages) lost its levels.
+- Win it back: ui/BoardView.ts's `blocks`: a table's alignment and an ordered list's start are parts no description
+  the library writes uses today.

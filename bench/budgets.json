@@ -2316,8 +2316,8 @@
     "kind": "estimated; plus TestAgent's own row, 70 (its first measurement, 58 code lines in testing/agent.ts, its entry in package.json, plus 10%, rounded up to 10; FRICTION.md, 2026-12-03: lines, step 11 Png, Agent, Cli, 1,380 -> 1,450)"
    },
    "12 UI": {
-    "budget": 980,
-    "kind": "measured 376 + estimated 466 (351-639); plus feature 65, copy as an image through Png (FRICTION.md, 2026-12-03: lines, step 12 UI, 930 -> 980)"
+    "budget": 1050,
+    "kind": "measured 376 + estimated 466 (351-639); plus feature 65, copy as an image through Png (FRICTION.md, 2026-12-03: lines, step 12 UI, 930 -> 980); plus the description written without Effect UI's Markdown parser, 1,048 by bench/gates/lines.ts (FRICTION.md, 2026-12-04: lines, step 12 UI, 980 -> 1,050)"
    }
   }
  },

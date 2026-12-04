@@ -20,7 +20,7 @@ import * as Schema from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import type { View } from "effect/ui"
-import { Html, HtmlServer } from "effect/ui/html"
+import { Html, HtmlServer, Markdown, MarkdownParser } from "effect/ui/html"
 import { ssr, TestAnimationFrames } from "effect/ui/html/testing"
 import { Locator, TestHost } from "effect/ui/testing"
 import { branching } from "../drag-models.ts"
@@ -96,6 +96,48 @@ describe("BoardView on the server and in hydration", () => {
       expect(said?.querySelectorAll("ul li").length).toBe(2)
       expect(said?.querySelector("table td")?.textContent).toBe("write")
       expect(said?.querySelector("ol")?.getAttribute("start")).toBe("3")
+    })))
+
+  // Feature 52 with no parser: paragraphs, headings, lists and tables as Markdown renders them, the words as they are.
+  it.effect("writes a description's paragraphs, headings, lists and tables as Markdown does, with no parser", () =>
+    run(Effect.gen(function*() {
+      const scene = yield* drawn(Flowchart, flow, 640)
+      const said = (description: string) =>
+        Effect.map(
+          server((h) => Responsive(h, [{ from: 0, scene: { ...scene, description } }])),
+          (html) => parse(html).querySelector(".ed-said")?.innerHTML
+        )
+      const texts = [
+        scene.description,
+        "Budget: 3 leaves, $1,300,000 in all; 10:30, 50% (a.b) \"c\" it's x=y?",
+        "Line one\n  line two \nline three",
+        "\n\nPara one.\n\n\n   Para two, with  two spaces.\n\n",
+        "   ",
+        "# Steps\n\n- write\n- check\n\n| Step | Who |\n| --- | :-: |\n| write | me |\n\n3. three\n4. four",
+        "## Two ##\ntext right after\n- a\n- b\ntext after list\n\n#not a heading\n#",
+        "| a | b |\n|:--|--:|\n| 1 | 2 | 9 |\n| 3 |\n\n| x |\n| - |\n| y \\| z |\n- after",
+        "Para\n# Heading\n1. one\n2) two\n\ntext\n2. not a list\n\n* a\n+ b\n- c\n\n- a\n\n- b",
+        // Lists nested by indent, as a tree type describes its levels; lazy and blank-separated lines of an item.
+        "A tree: 4 leaves.\n- a: 1\n  - a1: 2\n  - a2: 3\n- b: 4\n  - b1\n    - b11\n      deeper text\n- c",
+        "1. one\n   - x\n   - y\n2. two\n\n   more of two\n3. three\n\nafter",
+        "- a\nlazy line\n- b\n  * b1\n  * b2\n- c\n\n  more of c\n\nnot c",
+        "- a\n  | x | y |\n  | - | - |\n  | 1 | 2 |\n- b\n   - three spaces in\n- c"
+      ]
+      for (const text of texts) {
+        const markdown = parse(
+          yield* server((h) =>
+            Markdown.view(h, MarkdownParser.parseMarkdownLenient(text).document, {
+              views: { Heading: (h, { level }, content) => h.el(`h${Math.min(6, level + 2)}`).children(content) }
+            })
+          )
+        )
+        expect(yield* said(text), JSON.stringify(text)).toBe(markdown.body.firstElementChild?.innerHTML)
+      }
+      // Marks inside a line are words: a label's asterisk or underscore is not emphasis, nor its address a link.
+      expect(yield* said("*a* and `b` and a_b_c & [c](d)")).toBe("<p>*a* and `b` and a_b_c &amp; [c](d)</p>")
+      expect(yield* said("ask www.example.com A? then https://a.b/c.")).toBe(
+        "<p>ask www.example.com A? then https://a.b/c.</p>"
+      )
     })))
 
   // Features 61 and 68 (today's BoardElements:122 and :172).

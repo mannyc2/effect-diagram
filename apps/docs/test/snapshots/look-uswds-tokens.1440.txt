@@ -1,0 +1,54 @@
+flowchart 523x540
+border #71767a #a9aeb1
+canvas #ffffff #1b1b1b
+edge #565c65 #dfe1e2
+surface #ffffff #1b1b1b
+text #1b1b1b #f0f0f0
+edges/base_ink->text Path 198.5 36 271.3 36 265.5 36 338.2 36 fill=none stroke=edge strokeWidth=1.5
+edges/base_ink->text#head0 Path 336.8 32.4 339.2 33.6 341.6 34.8 344 36 341.6 37.2 339.2 38.4 336.8 39.6 336.8 37.2 336.8 34.8 336.8 32.4 z fill=edge
+edges/primary->accent Path 198.5 100 241.8 100 236 100 279.2 100 fill=none stroke=edge strokeWidth=1.5
+edges/primary->accent#head0 Path 277.8 96.4 280.2 97.6 282.6 98.8 285 100 282.6 101.2 280.2 102.4 277.8 103.6 277.8 101.2 277.8 98.8 277.8 96.4 z fill=edge
+edges/primary_dark->accentText Path 237 164 267 164 261.2 164 291.2 164 fill=none stroke=edge strokeWidth=1.5
+edges/primary_dark->accentText#head0 Path 289.8 160.4 292.2 161.6 294.6 162.8 297 164 294.6 165.2 292.2 166.4 289.8 167.6 289.8 165.2 289.8 162.8 289.8 160.4 z fill=edge
+edges/primary_lighter->accentTint Path 217 228 263.8 228 258 228 304.7 228 fill=none stroke=edge strokeWidth=1.5
+edges/primary_lighter->accentTint#head0 Path 303.3 224.4 305.7 225.6 308.1 226.8 310.5 228 308.1 229.2 305.7 230.4 303.3 231.6 303.3 229.2 303.3 226.8 303.3 224.4 z fill=edge
+edges/base_dark->edge Path 220 292 258.8 292 253 292 291.7 292 fill=none stroke=edge strokeWidth=1.5
+edges/base_dark->edge#head0 Path 290.3 288.4 292.7 289.6 295.1 290.8 297.5 292 295.1 293.2 292.7 294.4 290.3 295.6 290.3 293.2 290.3 290.8 290.3 288.4 z fill=edge
+edges/base->border Path 202.5 356 253.3 356 247.5 356 298.2 356 fill=none stroke=edge strokeWidth=1.5
+edges/base->border#head0 Path 296.8 352.4 299.2 353.6 301.6 354.8 304 356 301.6 357.2 299.2 358.4 296.8 359.6 296.8 357.2 296.8 354.8 296.8 352.4 z fill=edge
+edges/error_dark->danger Path 204 420 269.8 420 264 420 329.7 420 fill=none stroke=edge strokeWidth=1.5
+edges/error_dark->danger#head0 Path 328.3 416.4 330.7 417.6 333.1 418.8 335.5 420 333.1 421.2 330.7 422.4 328.3 423.6 328.3 421.2 328.3 418.8 328.3 416.4 z fill=edge
+edges/success_dark->success Path 192 494 260.3 494 254.5 494 322.7 494 fill=none stroke=edge strokeWidth=1.5
+edges/success_dark->success#head0 Path 321.3 490.4 323.7 491.6 326.1 492.8 328.5 494 326.1 495.2 323.7 496.4 321.3 497.6 321.3 495.2 321.3 492.8 321.3 490.4 z fill=edge
+nodes/base_ink Rect 54.5 16 144 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/text Rect 344 16 104 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/primary Rect 54.5 80 144 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/accent Rect 285 80 222 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/primary_dark Rect 16 144 221 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/accentText Rect 297 144 198 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/primary_lighter Rect 36 208 181 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/accentTint Rect 310.5 208 171 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/base_dark Rect 33 272 187 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/edge Rect 297.5 272 197 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/base Rect 50.5 336 152 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/border Rect 304 336 184 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/error_dark Rect 49 400 155 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/danger Rect 335.5 400 121 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/success_dark Rect 61 464 131 60 r3 fill=surface stroke=border strokeWidth=1
+nodes/success Rect 328.5 474 135 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/base_ink#label Text 126.5 41 middle "base-ink, gray-90" widths=115.5 font=14/400 "Geist ED" fill=text
+nodes/text#label Text 396 41 middle "text: words" widths=75.1 font=14/400 "Geist ED" fill=text
+nodes/primary#label Text 126.5 105 middle "primary, blue-60v" widths=115.1 font=14/400 "Geist ED" fill=text
+nodes/accent#label Text 396 105 middle "accent: data marks and focus" widths=193.4 font=14/400 "Geist ED" fill=text
+nodes/primary_dark#label Text 126.5 169 middle "primary-dark, blue-warm-70v" widths=192.2 font=14/400 "Geist ED" fill=text
+nodes/accentText#label Text 396 169 middle "accentText: accent words" widths=169.8 font=14/400 "Geist ED" fill=text
+nodes/primary_lighter#label Text 126.5 233 middle "primary-lighter, blue-10" widths=152.8 font=14/400 "Geist ED" fill=text
+nodes/accentTint#label Text 396 233 middle "accentTint: tinted fills" widths=142.8 font=14/400 "Geist ED" fill=text
+nodes/base_dark#label Text 126.5 297 middle "base-dark, gray-cool-60" widths=158.6 font=14/400 "Geist ED" fill=text
+nodes/edge#label Text 396 297 middle "edge: lines between parts" widths=168.5 font=14/400 "Geist ED" fill=text
+nodes/base#label Text 126.5 361 middle "base, gray-cool-50" widths=123.6 font=14/400 "Geist ED" fill=text
+nodes/border#label Text 396 361 middle "border: shapes' outlines" widths=155.4 font=14/400 "Geist ED" fill=text
+nodes/error_dark#label Text 126.5 425 middle "error-dark, red-60v" widths=126 font=14/400 "Geist ED" fill=text
+nodes/danger#label Text 396 425 middle "danger: errors" widths=92.4 font=14/400 "Geist ED" fill=text
+nodes/success_dark#label Text 126.5 489 middle "success-dark,\ngreen-cool-50v" widths=91.3 102.2 font=14/400 leading=20 "Geist ED" fill=text
+nodes/success#label Text 396 499 middle "success: passes" widths=106.4 font=14/400 "Geist ED" fill=text

@@ -1,0 +1,177 @@
+{
+  "source": "GOV.UK Frontend: settings/_colours-palette--internal.scss and settings/_colours-functional.scss",
+  "url": "https://github.com/alphagov/govuk-frontend/tree/main/packages/govuk-frontend/src/govuk/settings",
+  "docs": "https://design-system.service.gov.uk/styles/colour/",
+  "fetched": "2026-12-03",
+  "licence": "MIT (GOV.UK Frontend)",
+  "palette": {
+    "blue": {
+      "primary": "#1d70b8",
+      "tint-25": "#5694ca",
+      "tint-50": "#8eb8dc",
+      "tint-80": "#d2e2f1",
+      "tint-95": "#f4f8fb",
+      "shade-25": "#16548a",
+      "shade-50": "#0f385c",
+      "shade-10": "#1a65a6"
+    },
+    "green": {
+      "primary": "#0f7a52",
+      "tint-25": "#4b9b7d",
+      "tint-50": "#87bca8",
+      "tint-80": "#cfe4dc",
+      "tint-95": "#f3f8f6",
+      "shade-25": "#0b5c3e",
+      "shade-50": "#083d29"
+    },
+    "teal": {
+      "primary": "#158187",
+      "tint-25": "#50a1a5",
+      "tint-50": "#8ac0c3",
+      "tint-80": "#d0e6e7",
+      "tint-95": "#f3f9f9",
+      "shade-25": "#106165",
+      "shade-50": "#0b4144",
+      "accent": "#00ffe0"
+    },
+    "purple": {
+      "primary": "#54319f",
+      "tint-25": "#7f65b7",
+      "tint-50": "#aa98cf",
+      "tint-80": "#ddd6ec",
+      "tint-95": "#f6f5fa",
+      "shade-25": "#3f2577",
+      "shade-50": "#2a1950"
+    },
+    "magenta": {
+      "primary": "#ca357c",
+      "tint-25": "#d7689d",
+      "tint-50": "#e59abe",
+      "tint-80": "#f4d7e5",
+      "tint-95": "#fcf5f8",
+      "shade-25": "#98285d",
+      "shade-50": "#651b3e"
+    },
+    "red": {
+      "primary": "#ca3535",
+      "tint-25": "#d76868",
+      "tint-50": "#e59a9a",
+      "tint-80": "#f4d7d7",
+      "tint-95": "#fcf5f5",
+      "shade-25": "#982828",
+      "shade-50": "#651b1b"
+    },
+    "orange": {
+      "primary": "#f47738",
+      "tint-25": "#f7996a",
+      "tint-50": "#fabb9c",
+      "tint-80": "#fde4d7",
+      "tint-95": "#fef8f5",
+      "shade-25": "#b7592a",
+      "shade-50": "#7a3c1c"
+    },
+    "yellow": {
+      "primary": "#ffdd00",
+      "tint-25": "#ffe640",
+      "tint-50": "#ffee80",
+      "tint-80": "#fff8cc",
+      "tint-95": "#fffdf2",
+      "shade-25": "#bfa600",
+      "shade-50": "#806f00"
+    },
+    "brown": {
+      "primary": "#99704a",
+      "tint-25": "#b39477",
+      "tint-50": "#ccb8a5",
+      "tint-95": "#faf8f6"
+    },
+    "black": {
+      "primary": "#0b0c0c",
+      "tint-25": "#484949",
+      "tint-50": "#858686",
+      "tint-80": "#cecece",
+      "tint-95": "#f3f3f3"
+    }
+  },
+  "functional": {
+    "brand": {
+      "name": "blue"
+    },
+    "text": {
+      "name": "black"
+    },
+    "inverse-text": {
+      "name": "white"
+    },
+    "body-background": {
+      "name": "white"
+    },
+    "secondary-background": {
+      "name": "black",
+      "variant": "tint-95"
+    },
+    "secondary-text": {
+      "name": "black",
+      "variant": "tint-25"
+    },
+    "focus": {
+      "name": "yellow"
+    },
+    "focus-text": {
+      "name": "black"
+    },
+    "error": {
+      "name": "red"
+    },
+    "info": {
+      "name": "blue"
+    },
+    "success": {
+      "name": "green"
+    },
+    "border": {
+      "name": "black",
+      "variant": "tint-80"
+    },
+    "input-border": {
+      "name": "black"
+    },
+    "hover": {
+      "name": "black",
+      "variant": "tint-80"
+    },
+    "link": {
+      "name": "blue",
+      "variant": "shade-10"
+    },
+    "link-visited": {
+      "name": "purple"
+    },
+    "link-hover": {
+      "name": "blue",
+      "variant": "shade-50"
+    },
+    "link-active": {
+      "name": "black"
+    },
+    "error-link-hover": {
+      "name": "red",
+      "variant": "shade-50"
+    },
+    "success-link-hover": {
+      "name": "green",
+      "variant": "shade-50"
+    },
+    "surface-background": {
+      "name": "blue",
+      "variant": "tint-95"
+    },
+    "surface-text": {
+      "name": "black"
+    },
+    "surface-border": {
+      "name": "blue",
+      "variant": "tint-50"
+    }
+  }
+}

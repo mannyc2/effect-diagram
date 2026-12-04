@@ -1,0 +1,166 @@
+{
+  "at": "48a6f4b3",
+  "command": "git for-each-ref refs/heads/lane/; git branch --merged rewrite --list 'lane/*'",
+  "lanes": [
+    {
+      "lane": "1-ground",
+      "head": "09c38027",
+      "merged": true
+    },
+    {
+      "lane": "10-drag-board",
+      "head": "4d435f23",
+      "merged": true
+    },
+    {
+      "lane": "10a-drag-design",
+      "head": "9874ba1d",
+      "merged": true
+    },
+    {
+      "lane": "11-png-agent-cli",
+      "head": "5e705d14",
+      "merged": true
+    },
+    {
+      "lane": "12-ui",
+      "head": "c963eccb",
+      "merged": true
+    },
+    {
+      "lane": "13-docs",
+      "head": "58440aa5",
+      "merged": true
+    },
+    {
+      "lane": "14-character",
+      "head": "b5f64f10",
+      "merged": false
+    },
+    {
+      "lane": "2-model",
+      "head": "b616d1ca",
+      "merged": true
+    },
+    {
+      "lane": "3-paint",
+      "head": "25e7fd39",
+      "merged": true
+    },
+    {
+      "lane": "4-layout",
+      "head": "26907d63",
+      "merged": true
+    },
+    {
+      "lane": "5-effect-only",
+      "head": "00b21449",
+      "merged": true
+    },
+    {
+      "lane": "5-fit",
+      "head": "86996fd3",
+      "merged": true
+    },
+    {
+      "lane": "5-text-service",
+      "head": "27b9162d",
+      "merged": true
+    },
+    {
+      "lane": "6-read",
+      "head": "8b54dcff",
+      "merged": true
+    },
+    {
+      "lane": "7-flowchart",
+      "head": "c8c31774",
+      "merged": true
+    },
+    {
+      "lane": "8a-graphs",
+      "head": "b717430d",
+      "merged": true
+    },
+    {
+      "lane": "8b-grid",
+      "head": "fba70a0e",
+      "merged": true
+    },
+    {
+      "lane": "8c-order",
+      "head": "c0712dba",
+      "merged": true
+    },
+    {
+      "lane": "8d-trees",
+      "head": "6de9ea9e",
+      "merged": true
+    },
+    {
+      "lane": "8e-charts",
+      "head": "2e08435c",
+      "merged": true
+    },
+    {
+      "lane": "8f-maps",
+      "head": "b20ad251",
+      "merged": true
+    },
+    {
+      "lane": "9-motion",
+      "head": "05bd85df",
+      "merged": true
+    },
+    {
+      "lane": "core-speed",
+      "head": "a8ddd568",
+      "merged": true
+    },
+    {
+      "lane": "ex-features",
+      "head": "48a6f4b3",
+      "merged": false
+    },
+    {
+      "lane": "ex-graphs-grid",
+      "head": "5f87d7e7",
+      "merged": false
+    },
+    {
+      "lane": "exports",
+      "head": "eb46221e",
+      "merged": true
+    },
+    {
+      "lane": "follow-ups",
+      "head": "5a35a782",
+      "merged": true
+    },
+    {
+      "lane": "install",
+      "head": "b17cde06",
+      "merged": true
+    },
+    {
+      "lane": "migrating",
+      "head": "40efbf5a",
+      "merged": true
+    },
+    {
+      "lane": "speed-2",
+      "head": "95edfcab",
+      "merged": true
+    },
+    {
+      "lane": "speed-3",
+      "head": "acb1b7ae",
+      "merged": false
+    },
+    {
+      "lane": "test-kits",
+      "head": "1f9b1cd9",
+      "merged": true
+    }
+  ]
+}

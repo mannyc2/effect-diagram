@@ -12,7 +12,7 @@ import * as Svg from "effect-diagram/Svg"
 import * as Text from "effect-diagram/Text"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import type { Model_ as FlowModel } from "effect-diagram/types/flowchart"
-import { BoardView, DiagramView, Figure, Responsive } from "effect-diagram/ui"
+import { BoardView, cards, DiagramView, Figure, Responsive } from "effect-diagram/ui"
 import * as TestBoard from "effect-diagram/ui/testing"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -105,7 +105,7 @@ describe("BoardView on the server and in hydration", () => {
       const s = yield* SubscriptionRef.get(board.state)
       const html = yield* server((h) =>
         BoardView(h, board, {
-          cards: (part, h) => (part.startsWith("nodes/") ? h.span.children(`card ${part}`) : undefined)
+          cards: cards((part, h) => (part.startsWith("nodes/") ? h.span.children(`card ${part}`) : undefined))
         })
       )
       const doc = parse(html)

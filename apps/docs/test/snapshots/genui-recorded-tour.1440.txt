@@ -1,0 +1,39 @@
+flowchart 1046.6x176
+border #808790 #6e757e
+canvas #ffffff #111418
+edge #565e69 #989fa8
+surface #ffffff #191d23
+text #1a2028 #eceff2
+title Text 16 37.1 start "What effect-diagram does with a text" widths=367.4 font=20/600 "Geist ED" fill=text
+edges/text->model Path 132 108 144 108 144 108 156 108 188.4 108 220.8 108 253.2 108 265.2 108 259.4 108 271.4 108 fill=none stroke=edge strokeWidth=1.5
+edges/text->model#head0 Path 270 104.4 272.4 105.6 274.8 106.8 277.2 108 274.8 109.2 272.4 110.4 270 111.6 270 109.2 270 106.8 270 104.4 z fill=edge
+edges/model->checked Path 346.2 108 358.2 108 358.2 108 370.2 108 408.7 108 447.1 108 485.6 108 497.6 108 491.8 108 503.8 108 fill=none stroke=edge strokeWidth=1.5
+edges/model->checked#head0 Path 502.4 104.4 504.8 105.6 507.2 106.8 509.6 108 507.2 109.2 504.8 110.4 502.4 111.6 502.4 109.2 502.4 106.8 502.4 104.4 z fill=edge
+edges/checked->scene Path 639.6 108 651.6 108 651.6 108 663.6 108 696.3 108 729 108 761.7 108 773.7 108 767.9 108 779.9 108 fill=none stroke=edge strokeWidth=1.5
+edges/checked->scene#head0 Path 778.5 104.4 780.9 105.6 783.3 106.8 785.7 108 783.3 109.2 780.9 110.4 778.5 111.6 778.5 109.2 778.5 106.8 778.5 104.4 z fill=edge
+edges/scene->svg Path 854.7 100 866.7 100 866.7 76 878.7 76 902 76 925.3 76 948.6 76 960.8 76 955.1 76 967.3 76 fill=none stroke=edge strokeWidth=1.5
+edges/scene->svg#head0 Path 965.9 72.4 968.3 73.6 970.7 74.8 973.1 76 970.7 77.2 968.3 78.4 965.9 79.6 965.9 77.2 965.9 74.8 965.9 72.4 z fill=edge
+edges/scene->png Path 854.7 116 866.7 116 866.7 140 878.7 140 902 140 925.3 140 948.6 140 960.6 140 954.8 140 966.8 140 fill=none stroke=edge strokeWidth=1.5
+edges/scene->png#head0 Path 965.4 136.4 967.8 137.6 970.2 138.8 972.6 140 970.2 141.2 967.8 142.4 965.4 143.6 965.4 141.2 965.4 138.8 965.4 136.4 z fill=edge
+nodes/text Rect 16 88 116 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/model Rect 277.2 88 69 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/checked Rect 509.6 88 130 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/scene Rect 785.7 88 69 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/svg Rect 973.1 56 57 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/png Rect 972.6 120 58 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/text#label Text 74 113 middle "Mermaid text" widths=87.7 font=14/400 "Geist ED" fill=text
+nodes/model#label Text 311.7 113 middle "Model" widths=40.2 font=14/400 "Geist ED" fill=text
+nodes/checked#label Text 574.6 113 middle "Checked model" widths=101.6 font=14/400 "Geist ED" fill=text
+nodes/scene#label Text 820.2 113 middle "Scene" widths=40.4 font=14/400 "Geist ED" fill=text
+nodes/svg#label Text 1001.6 81 middle "SVG" widths=28.1 font=14/400 "Geist ED" fill=text
+nodes/png#label Text 1001.6 145 middle "PNG" widths=29.3 font=14/400 "Geist ED" fill=text
+edges/text->model#back Rect 156 96 97.2 24 r3 fill=canvas
+edges/text->model#label Text 204.6 113 middle "Mermaid.read" widths=89.2 font=14/400 "Geist ED" fill=text
+edges/model->checked#back Rect 370.2 96 115.4 24 r3 fill=canvas
+edges/model->checked#label Text 427.9 113 middle "Diagram.salvage" widths=107.4 font=14/400 "Geist ED" fill=text
+edges/checked->scene#back Rect 663.6 96 98.1 24 r3 fill=canvas
+edges/checked->scene#label Text 712.6 113 middle "Diagram.draw" widths=90.1 font=14/400 "Geist ED" fill=text
+edges/scene->svg#back Rect 879.1 64 69.1 24 r3 fill=canvas
+edges/scene->svg#label Text 913.6 81 middle "Svg.write" widths=61.1 font=14/400 "Geist ED" fill=text
+edges/scene->png#back Rect 878.7 128 69.9 24 r3 fill=canvas
+edges/scene->png#label Text 913.6 145 middle "Png.write" widths=61.9 font=14/400 "Geist ED" fill=text

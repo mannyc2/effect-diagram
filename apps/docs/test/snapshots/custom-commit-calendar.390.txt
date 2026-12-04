@@ -1,0 +1,99 @@
+grid 346.2x326
+accent #3764cd #94b7fe
+accentText #1c45ab #acc4f6
+accentTint #eff4fd #1a2438
+border #808790 #6e757e
+canvas #ffffff #111418
+subtle #f5f7f9 #161a1f
+text #1a2028 #eceff2
+text2 #535c66 #b5bbc2
+textOnAccent #ffffff #03060d
+columns/w2026-10-26:label Text 56.1 28.8 start "Oct\n26" widths=20.7 14.8 font=12/500 leading=17.1 "Geist ED" fill=text2
+columns/w2026-11-02:label Text 88.1 28.8 start "Nov\n2" widths=22.7 7.6 font=12/500 leading=17.1 "Geist ED" fill=text2
+columns/w2026-11-09:label Text 120.1 28.8 start "Nov\n9" widths=22.7 7.3 font=12/500 leading=17.1 "Geist ED" fill=text2
+columns/w2026-11-16:label Text 152.1 28.8 start "Nov\n16" widths=22.7 12.1 font=12/500 leading=17.1 "Geist ED" fill=text2
+columns/w2026-11-23:label Text 184.1 28.8 start "Nov\n23" widths=22.7 15.1 font=12/500 leading=17.1 "Geist ED" fill=text2
+columns/w2026-11-30:label Text 216.1 28.8 start "Nov\n30" widths=22.7 15.6 font=12/500 leading=17.1 "Geist ED" fill=text2
+rows/mon:label Text 46.1 75 end "Mon" widths=29 font=14/500 "Geist ED" fill=text
+rows/tue:label Text 46.1 107 end "Tue" widths=24.2 font=14/500 "Geist ED" fill=text
+rows/wed:label Text 46.1 139 end "Wed" widths=30.1 font=14/500 "Geist ED" fill=text
+rows/thu:label Text 46.1 171 end "Thu" widths=24.4 font=14/500 "Geist ED" fill=text
+rows/fri:label Text 46.1 203 end "Fri" widths=17.4 font=14/500 "Geist ED" fill=text
+rows/sat:label Text 46.1 235 end "Sat" widths=22.8 font=14/500 "Geist ED" fill=text
+rows/sun:label Text 46.1 267 end "Sun" widths=25.6 font=14/500 "Geist ED" fill=text
+cells/2026-10-26 Rect 55.1 55 30 30 r2 fill=accentTint
+cells/2026-10-26:value Text 70.1 74.3 middle "3" widths=7.5 font=12/500 "Geist ED" fill=text
+cells/2026-10-27 Rect 55.1 87 30 30 r2 fill=accentTint
+cells/2026-10-27:value Text 70.1 106.3 middle "1" widths=4.9 font=12/500 "Geist ED" fill=text
+cells/2026-10-28 Rect 55.1 119 30 30 r2 fill=subtle
+cells/2026-10-29 Rect 55.1 151 30 30 r2 fill=subtle
+cells/2026-10-30 Rect 55.1 183 30 30 r2 fill=subtle
+cells/2026-10-31 Rect 55.1 215 30 30 r2 fill=subtle
+cells/2026-11-01 Rect 55.1 247 30 30 r2 fill=subtle
+cells/2026-11-02 Rect 87.1 55 30 30 r2 fill=subtle
+cells/2026-11-03 Rect 87.1 87 30 30 r2 fill=subtle
+cells/2026-11-04 Rect 87.1 119 30 30 r2 fill=subtle
+cells/2026-11-05 Rect 87.1 151 30 30 r2 fill=subtle
+cells/2026-11-06 Rect 87.1 183 30 30 r2 fill=subtle
+cells/2026-11-07 Rect 87.1 215 30 30 r2 fill=accentTint
+cells/2026-11-07:value Text 102.1 234.3 middle "7" widths=6.4 font=12/500 "Geist ED" fill=text
+cells/2026-11-08 Rect 87.1 247 30 30 r2 fill=accentTint
+cells/2026-11-08:value Text 102.1 266.3 middle "12" widths=12.4 font=12/500 "Geist ED" fill=text
+cells/2026-11-09 Rect 119.1 55 30 30 r2 fill=accentTint
+cells/2026-11-09:value Text 134.1 74.3 middle "7" widths=6.4 font=12/500 "Geist ED" fill=text
+cells/2026-11-10 Rect 119.1 87 30 30 r2 fill=accent
+cells/2026-11-10:value Text 134.1 106.3 middle "199" widths=19.4 font=12/500 "Geist ED" fill=textOnAccent
+cells/2026-11-11 Rect 119.1 119 30 30 r2 fill=accentTint
+cells/2026-11-11:value Text 134.1 138.3 middle "111" widths=14.6 font=12/500 "Geist ED" fill=text
+cells/2026-11-12 Rect 119.1 151 30 30 r2 fill=accentTint
+cells/2026-11-12:value Text 134.1 170.3 middle "80" widths=15.6 font=12/500 "Geist ED" fill=text
+cells/2026-11-13 Rect 119.1 183 30 30 r2 fill=accentTint
+cells/2026-11-13:value Text 134.1 202.3 middle "1" widths=4.9 font=12/500 "Geist ED" fill=text
+cells/2026-11-14 Rect 119.1 215 30 30 r2 fill=accentTint
+cells/2026-11-14:value Text 134.1 234.3 middle "18" widths=12.4 font=12/500 "Geist ED" fill=text
+cells/2026-11-15 Rect 119.1 247 30 30 r2 fill=accentTint
+cells/2026-11-15:value Text 134.1 266.3 middle "32" widths=15.1 font=12/500 "Geist ED" fill=text
+cells/2026-11-16 Rect 151.1 55 30 30 r2 fill=accentTint
+cells/2026-11-16:value Text 166.1 74.3 middle "65" widths=14.9 font=12/500 "Geist ED" fill=text
+cells/2026-11-17 Rect 151.1 87 30 30 r2 fill=accentTint
+cells/2026-11-17:value Text 166.1 106.3 middle "11" widths=9.7 font=12/500 "Geist ED" fill=text
+cells/2026-11-18 Rect 151.1 119 30 30 r2 fill=accentTint
+cells/2026-11-18:value Text 166.1 138.3 middle "46" widths=14.8 font=12/500 "Geist ED" fill=text
+cells/2026-11-19 Rect 151.1 151 30 30 r2 fill=accentTint
+cells/2026-11-19:value Text 166.1 170.3 middle "29" widths=14.8 font=12/500 "Geist ED" fill=text
+cells/2026-11-20 Rect 151.1 183 30 30 r2 fill=accent
+cells/2026-11-20:value Text 166.1 202.3 middle "185" widths=20.1 font=12/500 "Geist ED" fill=textOnAccent
+cells/2026-11-21 Rect 151.1 215 30 30 r2 fill=accentText
+cells/2026-11-21:value Text 166.1 234.3 middle "323" widths=22.6 font=12/500 "Geist ED" fill=textOnAccent
+cells/2026-11-22 Rect 151.1 247 30 30 r2 fill=accentTint
+cells/2026-11-22:value Text 166.1 266.3 middle "14" widths=12.4 font=12/500 "Geist ED" fill=text
+cells/2026-11-23 Rect 183.1 55 30 30 r2 fill=accentTint
+cells/2026-11-23:value Text 198.1 74.3 middle "39" widths=14.8 font=12/500 "Geist ED" fill=text
+cells/2026-11-24 Rect 183.1 87 30 30 r2 fill=accentTint
+cells/2026-11-24:value Text 198.1 106.3 middle "118" widths=17.2 font=12/500 "Geist ED" fill=text
+cells/2026-11-25 Rect 183.1 119 30 30 r2 fill=accentTint
+cells/2026-11-25:value Text 198.1 138.3 middle "65" widths=14.9 font=12/500 "Geist ED" fill=text
+cells/2026-11-26 Rect 183.1 151 30 30 r2 fill=accentTint
+cells/2026-11-26:value Text 198.1 170.3 middle "51" widths=12.6 font=12/500 "Geist ED" fill=text
+cells/2026-11-27 Rect 183.1 183 30 30 r2 fill=accentTint
+cells/2026-11-27:value Text 198.1 202.3 middle "4" widths=7.5 font=12/500 "Geist ED" fill=text
+cells/2026-11-28 Rect 183.1 215 30 30 r2 fill=accentTint
+cells/2026-11-28:value Text 198.1 234.3 middle "29" widths=14.8 font=12/500 "Geist ED" fill=text
+cells/2026-11-29 Rect 183.1 247 30 30 r2 fill=subtle
+cells/2026-11-30 Rect 215.1 55 30 30 r2 fill=accentTint
+cells/2026-11-30:value Text 230.1 74.3 middle "28" widths=15.1 font=12/500 "Geist ED" fill=text
+cells/2026-12-01 Rect 215.1 87 30 30 r2 fill=accentTint
+cells/2026-12-01:value Text 230.1 106.3 middle "7" widths=6.4 font=12/500 "Geist ED" fill=text
+cells/2026-12-02 Rect 215.1 119 30 30 r2 fill=accentText
+cells/2026-12-02:value Text 230.1 138.3 middle "370" widths=21.9 font=12/500 "Geist ED" fill=textOnAccent
+cells/2026-12-03 Rect 215.1 151 30 30 r2 fill=accent
+cells/2026-12-03:value Text 230.1 170.3 middle "177" widths=17.6 font=12/500 "Geist ED" fill=textOnAccent
+legend:unit Text 16 306.8 start "commits:" widths=53.1 font=12/500 "Geist ED" fill=text2
+legend:0 Rect 85.1 296 12 12 r2 fill=subtle stroke=border strokeWidth=1
+legend:0:label Text 101.1 306.8 start "0" widths=8.1 font=12/500 "Geist ED" fill=text
+legend:1 Rect 125.2 296 12 12 r2 fill=accentTint stroke=border strokeWidth=1
+legend:1:label Text 141.2 306.8 start "1–118" widths=29.2 font=12/500 "Geist ED" fill=text
+legend:2 Rect 186.4 296 12 12 r2 fill=accent stroke=border strokeWidth=1
+legend:2:label Text 202.4 306.8 start "177–199" widths=44.1 font=12/500 "Geist ED" fill=text
+legend:3 Rect 262.6 296 12 12 r2 fill=accentText stroke=border strokeWidth=1
+legend:3:label Text 278.6 306.8 start "323–370" widths=51.6 font=12/500 "Geist ED" fill=text

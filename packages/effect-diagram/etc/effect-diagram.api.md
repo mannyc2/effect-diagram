@@ -1680,21 +1680,19 @@ interface Board_3<M> {
 }
 
 // @public
+interface BoardFeature<Name extends string> {
+    // (undocumented)
+    readonly _tag: Name;
+}
+
+// @public
 const BoardView: <M, Msg>(h: Html.H<Msg>, board: Board_4.Board<M>, options?: {
     readonly scheme?: Look_2.Scheme | undefined;
     readonly label?: string | undefined;
-    readonly zoom?: boolean | undefined;
-    readonly build?: {
-        readonly order?: ReadonlyArray<string> | undefined;
-        readonly step?: number | undefined;
-        readonly hold?: number | undefined;
-    } | undefined;
-    readonly cards?: (<A>(part: string, h: Html.H<A>) => View.Content<A> | undefined) | undefined;
-    readonly copy?: ((scene: Scene_2.Scene, options: {
-        readonly scale: number;
-        readonly scheme: "light" | "dark";
-        readonly look: Look_2.Look;
-    }) => Effect.Effect<Uint8Array, Png_2.PngError | Text_3.FontError>) | undefined;
+    readonly zoom?: BoardFeature<"Zoom"> | undefined;
+    readonly build?: BoardFeature<"Build"> | undefined;
+    readonly cards?: BoardFeature<"Cards"> | undefined;
+    readonly copy?: BoardFeature<"Copy"> | undefined;
 }) => View.Content<Msg>;
 
 // @public
@@ -1799,6 +1797,13 @@ const build: (scene: Scene_2.Scene, options?: {
     readonly order?: ReadonlyArray<string> | undefined;
     readonly step?: number | undefined;
 }) => Timeline;
+
+// @public
+const build_2: (options?: {
+    readonly order?: ReadonlyArray<string> | undefined;
+    readonly step?: number | undefined;
+    readonly hold?: number | undefined;
+}) => BoardFeature<"Build">;
 
 // @public
 const builtin: Table;
@@ -2297,6 +2302,9 @@ type Card = typeof Card.Type;
 
 // @public
 const Cardinality: Schema.Literals<readonly ["only-one", "zero-or-one", "zero-or-more", "one-or-more", "parent"]>;
+
+// @public
+const cards: (card: <A>(part: string, h: Html.H<A>) => View.Content<A> | undefined) => BoardFeature<"Cards">;
 
 // @public
 interface Catalog {
@@ -3034,6 +3042,13 @@ const contrast: Look_3;
 
 // @public
 const contrast_2: (look: Look_2.Look) => LawResult;
+
+// @public
+const copy: (png: (scene: Scene_2.Scene, options: {
+    readonly scale: number;
+    readonly scheme: "light" | "dark";
+    readonly look: Look_2.Look;
+}) => Effect.Effect<Uint8Array, Png_2.PngError | Text_3.FontError>) => BoardFeature<"Copy">;
 
 // @public
 const corpus: <M>(codec: Mermaid_2.Codec<M>, examples: ReadonlyArray<{
@@ -6397,7 +6412,7 @@ const forms_24: ReadonlyArray<Fit_3.Form<Sequence>>;
 // @public (undocumented)
 const forms_25: ReadonlyArray<Fit_3.Form<StateDiagram>>;
 
-// @public (undocumented)
+// @public
 const forms_26: ReadonlyArray<Fit_3.Form<Swimlane>>;
 
 // @public
@@ -35619,7 +35634,12 @@ declare namespace ui {
     export {
         DiagramView,
         Responsive,
+        BoardFeature,
         BoardView,
+        zoom,
+        build_2 as build,
+        cards,
+        copy,
         Figure
     }
 }
@@ -38007,6 +38027,9 @@ readonly height: optionalKey<Finite>;
     readonly width?: number;
     readonly height?: number;
 }>;
+
+// @public
+const zoom: BoardFeature<"Zoom">;
 
 // (No @packageDocumentation comment for this package)
 

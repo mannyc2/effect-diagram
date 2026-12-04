@@ -2186,7 +2186,7 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   the judging changed after, below): FAIL in 35.2 minutes (2,114 s: ready 373, plant 898 with 17 plants, yardstick
   103, drag 41, behind 15, ab 387, audit 296, hydration 1), 1-minute load 4.17 to 19.86, on battery. 228 rows pass,
   13 fail, 10 open, 6 unheld, 41 info; ready's 10 gates pass and plant holds 17 of 17. The 18th plant came after
-  (66f69801); `bun bench/plant.ts` at the end of this section times it.
+  (66f69801); the last bullet of this section runs `bun bench/plant.ts` with it.
 - Three time rows fail at that load: typeDraw venn 0.303 ms against 0.300 (2 x the charts family's 0.150, an estimated
   row); drag a line at 500 nodes, the worst frame 19.2 ms against a frame's 16; ab's firstBoard on bun 1.045 against
   1 (today 126 ms, new 132, medians of 5 rounds, 1-minute load 3.98 to 5.13 across ab's runs). Open: hot draw on bun
@@ -2215,11 +2215,20 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   exempt: authored strokes, the look's border on an author's fill, pie's slice rims, radar's series outlines, c4's
   accent lines and xychart's canvas casing, each measured against the fill it bounds), 0 drawings Chrome could not
   measure.
-- `bun bench/release.ts --only yardstick` at 8e0d1b30 (127.5 s, 1-minute load 12.51 to 9.34): layout's allocation at 20, 50 and 200 nodes 0.621, 1.022 and 2.388 MB (rows 0.83, 1.98 and 7.55); the worst case, the dense stress graph, 1.248 ms (row 1,000 ms, estimated, held at ratio 2); the hot draw pass's allocation 153.9 MB (a target of 86: open); at that load typeDraw venn 0.814 ms and firstBoard on node 407 ms fail (0.300 and 340).
+- `bun bench/release.ts --only yardstick` at 8e0d1b30 (127.5 s, 1-minute load 12.51 to 9.34): layout's allocation
+  at 20, 50 and 200 nodes 0.621, 1.022 and 2.388 MB (rows 0.83, 1.98 and 7.55); the worst case, the dense stress
+  graph, 1.248 ms (row 1,000 ms, estimated, held at ratio 2); the hot draw pass's allocation 153.9 MB (a target of 86:
+  open); at that load typeDraw venn 0.814 ms and firstBoard on node 407 ms fail (0.300 and 340).
 - The planted failure, outside ready: `bun bench/release.ts --only behind --budgets $S/budgets-planted.json --out
   $S/runs/planted`, the copy with `drag.behind.allReadyMs` set to 1 ms (at 380d5863): FAIL in 0.286 minutes, "behind
   a line's end, 100 nodes: render work until every state is drawn: 176 ms <= 2.000 (2 x 1.000)". plant.ts's 18th plant
   does the same in its scratch clone.
+- Before the report: `bun run ready` at 1cd85737, ok in 497.0 s (types 6.4, lint 0.2, tests 56.4, laws 5.5, gone
+  0.4, lines 18.7 (package 34,363 of 40,890, current step 15), bytes 1.4, pure 0.4, api 397.3, packed 10.2).
+  `bun bench/plant.ts` at ea9cb1d0 (RELEASING.md alone changed since): 18 of 18 in 19.2 minutes, 1-minute load 5.8
+  to 18.6; its baseline and reset `ready` ok in 360.1 and 400.7 s; the 18th plant's row read 171 ms against 2. Its
+  first attempt, at load 34 to 46, stopped at the baseline: State's, UseCase's and XyChart's "passes every law" timed
+  out at vitest's 30 s.
 
 ### MIGRATING.md
 

@@ -458,11 +458,11 @@ rows/2022.base Ellipse 910.1 352 3 3 fill=text stroke=canvas strokeWidth=1
 rows/2023.base Ellipse 916.1 352 3 3 fill=text stroke=canvas strokeWidth=1
 rows/2024.base Ellipse 922 352 3 3 fill=text stroke=canvas strokeWidth=1
 rows/2025.base Ellipse 928 352 3 3 fill=text stroke=canvas strokeWidth=1
-axis.category.0 Text 63.2 468.3 middle "1,880" widths=30.5 font=12/500 "Geist ED" fill=text2
-axis.category.1 Text 182.5 468.3 middle "1,900" widths=30.9 font=12/500 "Geist ED" fill=text2
-axis.category.2 Text 301.8 468.3 middle "1,920" widths=30.3 font=12/500 "Geist ED" fill=text2
-axis.category.3 Text 421.1 468.3 middle "1,940" widths=30.3 font=12/500 "Geist ED" fill=text2
-axis.category.4 Text 540.3 468.3 middle "1,960" widths=30 font=12/500 "Geist ED" fill=text2
-axis.category.5 Text 659.6 468.3 middle "1,980" widths=30.3 font=12/500 "Geist ED" fill=text2
-axis.category.6 Text 778.9 468.3 middle "2,000" widths=34.4 font=12/500 "Geist ED" fill=text2
-axis.category.7 Text 898.2 468.3 middle "2,020" widths=33.9 font=12/500 "Geist ED" fill=text2
+axis.category.0 Text 63.2 468.3 middle "1880" widths=27.9 font=12/500 "Geist ED" fill=text2
+axis.category.1 Text 182.5 468.3 middle "1900" widths=28.3 font=12/500 "Geist ED" fill=text2
+axis.category.2 Text 301.8 468.3 middle "1920" widths=27.8 font=12/500 "Geist ED" fill=text2
+axis.category.3 Text 421.1 468.3 middle "1940" widths=27.8 font=12/500 "Geist ED" fill=text2
+axis.category.4 Text 540.3 468.3 middle "1960" widths=27.5 font=12/500 "Geist ED" fill=text2
+axis.category.5 Text 659.6 468.3 middle "1980" widths=27.7 font=12/500 "Geist ED" fill=text2
+axis.category.6 Text 778.9 468.3 middle "2000" widths=31.8 font=12/500 "Geist ED" fill=text2
+axis.category.7 Text 898.2 468.3 middle "2020" widths=31.3 font=12/500 "Geist ED" fill=text2

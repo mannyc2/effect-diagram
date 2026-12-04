@@ -187,6 +187,31 @@ describe("XyChart", () => {
     ])
   })
 
+  const words = (scene: Scene.Scene, prefix: string) =>
+    scene.marks.flatMap((k) => (k._tag === "Text" && k.id.startsWith(prefix) ? [k.lines.join(" ")] : []))
+  const years = Array.from({ length: 68 }, (_, i) => ({ label: String(1958 + i), values: [20_000 + 100 * i] }))
+
+  it("writes integer ticks under 10,000 without a separator, years among them", () => {
+    const { scene } = draw({ x: { min: 1958, max: 2025 }, series: [{ kind: "line" }], rows: years })
+    const ticks = words(scene, "axis.")
+    expect(ticks.filter((t) => /^19|^20[0-2]\d$/.test(t)).length).toBeGreaterThan(3)
+    expect(ticks.some((t) => /^1,9|^2,0\d\d$/.test(t))).toBe(false)
+    expect(ticks.some((t) => /^2\d,\d{3}$/.test(t))).toBe(true)
+  })
+
+  it("starts a bar chart's value axis at 0 and lays a line chart's axis line on the plot's bottom edge", () => {
+    const lowest = (scene: Scene.Scene) =>
+      Math.max(...scene.marks.filter((k) => k.id.startsWith("grid.")).map((k) => Scene.bounds([k]).y))
+    const baseY = (scene: Scene.Scene) => Scene.bounds([mark(scene, "axis.base")]).y
+    for (const values of [[4.1, 30, 70], [312.5, 380, 431]]) {
+      const lines = draw({ series: [{ kind: "line" }], rows: values.map((v, i) => ({ label: `w${i}`, values: [v] })) })
+      expect(baseY(lines.scene)).toBeCloseTo(lowest(lines.scene), 6)
+    }
+    const bars = draw({ series: [{ kind: "bar" }], rows: [{ label: "a", values: [312] }, { label: "b", values: [431] }] })
+    expect(words(bars.scene, "axis.")).toContain("0")
+    expect(baseY(bars.scene)).toBeCloseTo(lowest(bars.scene), 6)
+  })
+
   it("writes to Mermaid only what it holds, says what it drops, and never writes a gap as a value", () => {
     const model: Model = {
       series: [{ id: "annual", kind: "line", title: "Annual" }, { id: "decade", kind: "line" }, { kind: "bar" }, {

@@ -11,7 +11,7 @@
  * @since 1.0.0
  */
 import * as Diagram from "../../Diagram.ts"
-import { drawable } from "./draw.ts"
+import { describe, drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
 export { Class, End, Model, Namespace, Note, Relation } from "./model.ts"
@@ -20,7 +20,7 @@ export type { ClassDiagram as Model_ } from "./model.ts"
 export const ClassDiagram = /*#__PURE__*/ (() =>
   Diagram.make(Model, {
     ...drawable,
-    describe: undefined,
+    describe,
     guide: {
       use: "Classes with their attributes and methods, and how they relate: inheritance, composition, use.",
       avoid: "Records and their keys (use er); steps of a process (use flowchart).",

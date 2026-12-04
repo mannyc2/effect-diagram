@@ -103,7 +103,7 @@ const laned = (inner: Layout.Engine): Layout.Engine => ({
 })
 
 /** Alt text: the title, the counts, and the lanes. */
-const describe = (model: Swimlane): string => {
+export const describe = (model: Swimlane): string => {
   const lanes = (model.groups ?? []).filter((g) => g.parent === undefined).map((g) => g.label ?? g.id)
   const head = model.title === undefined ? "A swimlane diagram" : `${model.title}: a swimlane diagram`
   return `${head} of ${model.nodes.length} steps and ${model.edges.length} lines in ${lanes.length} lanes${

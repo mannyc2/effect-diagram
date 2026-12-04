@@ -40,7 +40,7 @@ const shapes = {
 const markers = { triangle: { path: "M0 0L1 0.5L0 1Z", size: 10, filled: false } }
 
 /** Alt text: the title, the counts, and the first use cases. */
-const describe = (model: UseCaseDiagram): string => {
+export const describe = (model: UseCaseDiagram): string => {
   const head = model.title === undefined ? "A use case diagram" : `${model.title}: a use case diagram`
   const first = model.useCases.slice(0, 4).map((u) => u.label ?? u.id).join("; ")
   const counts = `${model.actors?.length ?? 0} actors, ${model.useCases.length} use cases`

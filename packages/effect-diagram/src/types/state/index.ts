@@ -11,7 +11,7 @@
  * @since 1.0.0
  */
 import * as Diagram from "../../Diagram.ts"
-import { drawable } from "./draw.ts"
+import { describe, drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
 export { Kind, Model, Note, State, Transition } from "./model.ts"
@@ -20,7 +20,7 @@ export type { StateDiagram as Model_ } from "./model.ts"
 export const StateDiagram = /*#__PURE__*/ (() =>
   Diagram.make(Model, {
     ...drawable,
-    describe: undefined,
+    describe,
     guide: {
       use: "The states a thing can be in and the events that move it between them; nested and concurrent states.",
       avoid: "Steps of a process that runs once (use flowchart); messages between actors (use sequence).",

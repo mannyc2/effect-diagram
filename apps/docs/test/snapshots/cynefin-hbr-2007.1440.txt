@@ -1,0 +1,49 @@
+cynefin 791.2x516
+canvas #ffffff #111418
+categorical.0 #e69f00 #e69f00
+categorical.1 #56b4e9 #56b4e9
+categorical.2 #009e73 #2bb98f
+categorical.3 #f0e442 #f0e442
+categorical.4 #0072b2 #4a9fdf
+edge #565e69 #989fa8
+text #1a2028 #eceff2
+text2 #535c66 #b5bbc2
+title Text 16 37.1 start "Snowden and Boone, 2007" widths=258 font=20/600 "Geist ED" fill=text
+region.complex Path 16 60 143.5 60 271.1 60 398.6 60 404.3 87.5 382.8 87.5 388.5 115 378.9 142.5 413 142.5 403.5 170 408.8 197.5 396.7 197.5 402 225 395 252.5 402.6 252.5 395.6 280 395.6 280 395.6 280 395.6 280 348.1 285.8 348.1 267.3 300.7 273.2 253.2 271.2 253.2 278.3 205.8 276.3 158.3 281.1 158.3 270.8 110.9 275.6 63.4 266.6 63.4 290.3 16 281.3 z fill=categorical.0 opacity=0.14
+region.complicated Path 398.6 60 524.1 60 649.7 60 775.2 60 775.2 135.9 775.2 211.9 775.2 287.8 727.7 289.2 727.7 284.8 680.3 286.2 632.8 285.2 632.8 275.2 585.4 274.2 537.9 285.3 537.9 269.3 490.5 280.4 443 270.4 443 290 395.6 280 395.6 280 395.6 280 395.6 280 402.6 252.5 395 252.5 402 225 396.7 197.5 408.8 197.5 403.5 170 413 142.5 378.9 142.5 388.5 115 382.8 87.5 404.3 87.5 398.6 60 z fill=categorical.1 opacity=0.14
+region.chaotic Path 16 281.3 63.4 290.3 63.4 266.6 110.9 275.6 158.3 270.8 158.3 281.1 205.8 276.3 253.2 278.3 253.2 271.2 300.7 273.2 348.1 267.3 348.1 285.8 395.6 280 395.6 280 395.6 280 395.6 280 418.4 324 361.4 401 407 445 372.8 467 402.4 489 395.6 500 269.1 500 142.5 500 16 500 z fill=categorical.3 opacity=0.14
+region.clear Path 395.6 280 443 290 443 270.4 490.5 280.4 537.9 269.3 537.9 285.3 585.4 274.2 632.8 275.2 632.8 285.2 680.3 286.2 727.7 284.8 727.7 289.2 775.2 287.8 775.2 358.5 775.2 429.3 775.2 500 648.6 500 522.1 500 395.6 500 402.4 489 372.8 467 407 445 361.4 401 418.4 324 395.6 280 z fill=categorical.2 opacity=0.14
+boundary.fold Path 398.6 60 404.3 87.5 382.8 87.5 388.5 115 378.9 142.5 413 142.5 403.5 170 408.8 197.5 396.7 197.5 402 225 395 252.5 402.6 252.5 395.6 280 fill=none stroke=edge strokeWidth=1 dash=6 4
+boundary.west Path 16 281.3 63.4 290.3 63.4 266.6 110.9 275.6 158.3 270.8 158.3 281.1 205.8 276.3 253.2 278.3 253.2 271.2 300.7 273.2 348.1 267.3 348.1 285.8 395.6 280 fill=none stroke=edge strokeWidth=1 dash=6 4
+boundary.east Path 395.6 280 443 290 443 270.4 490.5 280.4 537.9 269.3 537.9 285.3 585.4 274.2 632.8 275.2 632.8 285.2 680.3 286.2 727.7 284.8 727.7 289.2 775.2 287.8 fill=none stroke=edge strokeWidth=1 dash=6 4
+boundary.cliff Path 395.6 280 418.4 324 361.4 401 407 445 372.8 467 402.4 489 395.6 500 fill=none stroke=text2 strokeWidth=2
+ground.confusion Ellipse 395.6 280 102.3 75.6 fill=canvas stroke=edge strokeWidth=1 dash=6 4
+region.confusion Ellipse 395.6 280 102.3 75.6 fill=categorical.4 opacity=0.18
+label.complex Text 205.8 130.7 middle "Complex" widths=69.7 font=16/600 "Geist ED" fill=text
+note.complex.0 Text 205.8 149.3 middle "Probe → Sense → Respond" widths=155 font=12/500/italic "Geist ED" fill=text2
+note.complex.1 Text 205.8 165.3 middle "Emergent practices" widths=112.4 font=12/500/italic "Geist ED" fill=text2
+items/Experiments_that_are_safe_to_fail Rect 139.3 179 132.9 48 r6 fill=canvas stroke=edge strokeWidth=1
+items/Experiments_that_are_safe_to_fail#text Text 205.8 198 middle "Experiments that\nare safe to fail" widths=112.9 93.7 font=14/400 leading=20 "Geist ED" fill=text
+label.complicated Text 585.4 140.2 middle "Complicated" widths=99.3 font=16/600 "Geist ED" fill=text
+note.complicated.0 Text 585.4 158.8 middle "Sense → Analyse → Respond" widths=166.7 font=12/500/italic "Geist ED" fill=text2
+note.complicated.1 Text 585.4 174.8 middle "Good practices" widths=86.6 font=12/500/italic "Geist ED" fill=text2
+items/A_range_of_right_answers Rect 495.4 188.5 179.9 29 r6 fill=canvas stroke=edge strokeWidth=1
+items/A_range_of_right_answers#text Text 585.4 208 middle "A range of right answers" widths=159.9 font=14/400 "Geist ED" fill=text
+label.chaotic Text 205.8 360.2 middle "Chaotic" widths=60.5 font=16/600 "Geist ED" fill=text
+note.chaotic.0 Text 205.8 378.8 middle "Act → Sense → Respond" widths=141.1 font=12/500/italic "Geist ED" fill=text2
+note.chaotic.1 Text 205.8 394.8 middle "Novel practices" widths=89.6 font=12/500/italic "Geist ED" fill=text2
+items/Palatine_1993_stem_the_panic Rect 98.6 408.5 214.3 29 r6 fill=canvas stroke=edge strokeWidth=1
+items/Palatine_1993_stem_the_panic#text Text 205.8 428 middle "Palatine, 1993: stem the panic" widths=194.3 font=14/400 "Geist ED" fill=text
+label.clear Text 585.4 360.2 middle "Clear" widths=41.6 font=16/600 "Geist ED" fill=text
+note.clear.0 Text 585.4 378.8 middle "Sense → Categorise → Respond" widths=183.8 font=12/500/italic "Geist ED" fill=text2
+note.clear.1 Text 585.4 394.8 middle "Best practices" widths=83.1 font=12/500/italic "Geist ED" fill=text2
+items/Loan-payment_processing Rect 490.3 408.5 190.3 29 r6 fill=canvas stroke=edge strokeWidth=1
+items/Loan-payment_processing#text Text 585.4 428 middle "Loan-payment processing" widths=170.3 font=14/400 "Geist ED" fill=text
+label.confusion Text 395.6 248.7 middle "Confusion" widths=79.7 font=16/600 "Geist ED" fill=text
+note.confusion.0 Text 395.6 267.3 middle "Disorder" widths=48.7 font=12/500/italic "Geist ED" fill=text2
+items/Which_domain_applies_is_unclear Rect 329.2 281 132.8 48 r6 fill=canvas stroke=edge strokeWidth=1
+items/Which_domain_applies_is_unclear#text Text 395.6 300 middle "Which domain\napplies is unclear" widths=92 112.8 font=14/400 leading=20 "Geist ED" fill=text
+moves/clear-chaotic Path 482.3 412.5 428.5 419.9 377 420.7 327.9 414.9 fill=none stroke=text2 strokeWidth=1.5
+moves/clear-chaotic#head Path 320.9 414.1 323.7 413.3 326.5 412.4 329.3 411.6 329 413.9 328.8 416.1 328.5 418.4 z fill=text2
+moves/clear-chaotic#back Rect 354.7 420.4 93.9 24 r12 fill=canvas stroke=edge strokeWidth=1
+moves/clear-chaotic#label Text 401.6 436.7 middle "Complacency" widths=77.9 font=12/500 "Geist ED" fill=text

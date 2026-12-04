@@ -1,0 +1,26 @@
+{
+  "source": "the npm registry's documents for effect and @effect/platform-bun: dist-tags.latest and the time npm recorded it",
+  "fetched": "2026-12-04",
+  "packages": [
+    {
+      "name": "effect",
+      "url": "https://registry.npmjs.org/effect",
+      "latest": "4.2.0",
+      "published": "2026-12-02T04:38:43.171Z",
+      "dependencies": {},
+      "peerDependencies": {}
+    },
+    {
+      "name": "@effect/platform-bun",
+      "url": "https://registry.npmjs.org/@effect/platform-bun",
+      "latest": "4.2.0",
+      "published": "2026-12-02T04:15:33.018Z",
+      "dependencies": {
+        "@effect/platform-node-shared": "4.2.0"
+      },
+      "peerDependencies": {
+        "effect": "^4.2.0"
+      }
+    }
+  ]
+}

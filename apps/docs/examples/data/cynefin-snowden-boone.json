@@ -1,0 +1,51 @@
+{
+  "article": "Snowden, David J.; Boone, Mary E. (November 2007). \"A Leader's Framework for Decision Making\". Harvard Business Review 85 (11): 68-76.",
+  "articleUrl": "https://hbr.org/2007/11/a-leaders-framework-for-decision-making",
+  "replaced": "The article is behind HBR's paywall, so each domain's move and example are read from the nearest public account of it: Wikipedia's article on the framework, which cites it for each.",
+  "source": "Wikipedia, \"Cynefin framework\", section Domains",
+  "url": "https://en.wikipedia.org/w/index.php?title=Cynefin_framework&oldid=1384074521",
+  "revision": 1384074521,
+  "revised": "2026-11-06T12:20:58Z",
+  "fetched": "2026-12-04",
+  "licence": "CC BY-SA 4.0 (Wikipedia); only short facts are kept here, each in the article's words where it quotes Snowden and Boone",
+  "domains": [
+    {
+      "name": "clear",
+      "move": "sense–categorize–respond",
+      "example": "Loan-payment processing",
+      "read": "Snowden and Boone (2007) offer the example of loan-payment processing."
+    },
+    {
+      "name": "complicated",
+      "move": "sense–analyze–respond",
+      "example": "A range of right answers",
+      "read": "The relationship between cause and effect requires analysis or expertise; there are a range of right answers."
+    },
+    {
+      "name": "complex",
+      "move": "probe–sense–respond",
+      "example": "Experiments that are safe to fail",
+      "read": "\"Instructive patterns ... can emerge,\" write Snowden and Boone, \"if the leader conducts experiments that are safe to fail.\""
+    },
+    {
+      "name": "chaotic",
+      "move": "act–sense–respond",
+      "example": "Palatine, 1993: stem the panic",
+      "read": "Snowden and Boone give the example of the 1993 Brown's Chicken massacre in Palatine, Illinois ... Deputy Police Chief Walt Gasior had to act immediately to stem the early panic (chaotic)."
+    },
+    {
+      "name": "confusion",
+      "move": "",
+      "example": "Which domain applies is unclear",
+      "read": "The fifth—disorder (or confusion)—applies when it is unclear which of the other four contexts is predominant."
+    }
+  ],
+  "shifts": [
+    {
+      "from": "clear",
+      "to": "chaotic",
+      "label": "Complacency",
+      "read": "When success breeds complacency (\"best practice is, by definition, past practice\"), there can be a catastrophic clockwise shift into the chaotic domain."
+    }
+  ]
+}

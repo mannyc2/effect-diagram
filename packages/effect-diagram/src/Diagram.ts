@@ -359,9 +359,10 @@ export const toJsonSchema = <M, E>(self: Diagram<M, E>): JsonSchema.Document<"dr
  * Draws any model from its catalog alone: node parts as boxes, edge parts as lines, parents as nesting. It is the
  * drawing for a type with none of its own, `Diagram.make(Model, { name, drawing: Diagram.network(Part.catalog(Model)),
  * guide })`: a part of an edge collection with both ends is a line between the parts they name, every other part a box
- * with its label, and a part whose `parent` ref names another sits inside it, framed with a caption. Each layout rule
- * comes back `unhonored`; a line whose end names no part, and a parent that names none, are `omitted`. Its scene says
- * what `describe` says of a type named `network`.
+ * with its label, and a part whose `parent` ref names another sits inside it, framed with a caption. The graph kit
+ * draws it, as it draws flowcharts: the type's engines and the author's layout rules, the look's cards, heads and
+ * halos. A line whose end names no part, and a parent that names none, are `omitted`. Its scene says what `describe`
+ * says of a type named `network`.
  */
 export const network = (catalog: Part.Catalog): Drawing<unknown> => (model, context) =>
   Network.draw(catalog, model, context, said(catalog, "network", model))

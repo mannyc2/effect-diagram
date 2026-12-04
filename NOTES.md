@@ -2713,7 +2713,7 @@ No issue for an upstream project came up.
   below). Code lines by bench/lib/loc.ts: Rig 125, Shapes 284, Script 202, Verbs 630, Performer 214, Offers 73,
   Document 79, Stage 40 (r10 §13's modules: 1,647, inside its estimate); the presenter View 718, Dom 191 and main 42
   (951, which r10's table does not list); pages.ts 340, which only the build and the tests run. 2,938 in all, over
-  the brief's 1,500 to 2,400 by the presenter and the build's side. The tests: 892 lines in six files.
+  the brief's 1,500 to 2,400 by the presenter and the build's side. The tests: 904 lines in six files.
 - The tours: 17 in 11 files under apps/docs/tours, the home page (2), the playground (1), the plain guide (3), the
   flowchart and sequence type pages (2 each) and the six character sheets (1 each, 2 for draws-diagram), every step
   kind used. The plain guide's "Add a step to this page" uses `edit`: it adds a flowchart with a check before Draw it

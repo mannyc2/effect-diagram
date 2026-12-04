@@ -18,7 +18,7 @@
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import * as Kit from "../../internal/graph.ts"
-import { keysOf } from "../../internal/keys.ts"
+import { counted, keysOf } from "../../internal/keys.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Problem from "../../Problem.ts"
 import type { UseCaseDiagram } from "./model.ts"
@@ -45,8 +45,11 @@ const markers = { triangle: { path: "M0 0L1 0.5L0 1Z", size: 10, filled: false }
 export const describe = (model: UseCaseDiagram): string => {
   const head = model.title === undefined ? "A use case diagram" : `${model.title}: a use case diagram`
   const first = model.useCases.slice(0, 4).map((u) => u.label ?? u.id).join("; ")
-  const counts = `${model.actors?.length ?? 0} actors, ${model.useCases.length} use cases`
-  return `${head} of ${counts} and ${model.relationships.length} relationships${first === "" ? "" : `: ${first}`}.`
+  const counts = `${counted(model.actors?.length ?? 0, "actor", "actors")}, ${
+    counted(model.useCases.length, "use case", "use cases")
+  }`
+  const relationships = counted(model.relationships.length, "relationship", "relationships")
+  return `${head} of ${counts} and ${relationships}${first === "" ? "" : `: ${first}`}.`
 }
 /** A JSON value as text: a string as it is at the top, quoted inside. */
 const show = (v: unknown, top = false): string =>

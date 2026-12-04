@@ -98,11 +98,15 @@ const encode = <M, E>(diagram: Diagram.Diagram<M, E>, model: M): unknown => {
   return Result.isSuccess(r) ? r.success : model
 }
 
-/** Applies the first error's fix until none is left: a reference retargets to the nearest id, a duplicate is renamed. */
+/**
+ * Applies the first error's fix until none is left: a duplicate is renamed, a reference retargets to the nearest id
+ * however many edits away (a random name is rarely within a fix's reach, and removals would leave few references).
+ */
 const connect = <M, E>(diagram: Diagram.Diagram<M, E>, doc: unknown): unknown => {
   const colls = Keys.collsOf(diagram.catalog)
   for (let round = 0; round < 100; round++) {
-    const fix = Check.problems(diagram, doc).problems.find((p) => Problem.isError(p) && p.fix !== undefined)?.fix
+    const problems = Check.problems(diagram, doc, undefined, Infinity).problems
+    const fix = problems.find((p) => Problem.isError(p) && p.fix !== undefined)?.fix
     const next = fix === undefined ? undefined : PlainPatch.apply(colls, doc, fix)
     if (next === undefined || !("doc" in next)) break
     doc = next.doc

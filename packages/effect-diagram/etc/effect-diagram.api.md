@@ -31,7 +31,7 @@ import * as Option_2 from 'effect/Option';
 import { optionalKey } from 'effect/Schema';
 import * as Path_3 from 'effect/Path';
 import type * as Pipeable from 'effect/Pipeable';
-import type * as PlatformError from 'effect/PlatformError';
+import * as PlatformError from 'effect/PlatformError';
 import type { Play } from 'effect/ui/testing';
 import * as Reducer from 'effect/Reducer';
 import * as Result from 'effect/Result';
@@ -9130,7 +9130,7 @@ const GuideResult: Schema.Struct<{
     }>>;
     readonly example: Schema.optional<Schema.String>;
     readonly codes: Schema.optional<Schema.$Array<Schema.Struct<{
-        readonly code: Schema.Literals<Problem_2.Code[]>;
+        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
         readonly severity: Schema.Literals<readonly ["error", "warning", "info"]>;
         readonly summary: Schema.String;
         readonly fix: Schema.optional<Schema.String>;
@@ -36896,7 +36896,7 @@ const Verbs: RpcGroup.RpcGroup<Rpc.Rpc<"check", Schema.Struct<{
     }>>;
     readonly example: Schema.optional<Schema.String>;
     readonly codes: Schema.optional<Schema.$Array<Schema.Struct<{
-        readonly code: Schema.Literals<Problem_2.Code[]>;
+        readonly code: Schema.Union<readonly [Schema.Literals<readonly ["duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large", "syntax", "unsupported", "lossy", "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine", "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks", "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target"]>, Schema.TemplateLiteral<readonly [Schema.String, "/", Schema.String]>]>;
         readonly severity: Schema.Literals<readonly ["error", "warning", "info"]>;
         readonly summary: Schema.String;
         readonly fix: Schema.optional<Schema.String>;

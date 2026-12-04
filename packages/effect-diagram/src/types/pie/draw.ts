@@ -319,6 +319,7 @@ export const drawing: Diagram.Drawing<Pie> = (model, context) => {
   const labelAt = model.labelAt ?? (ring > 0 ? (1 + ring) / 2 : 0.7)
   const font = Chart.fontOf(m, "caption", { weight: 600 })
   const [marks, shares, off]: [Array<Scene.Mark>, Array<Scene.Mark>, Array<string>] = [[], [], []]
+  const palette: Record<string, Scene.Swatch> = {}
   if (p.total <= 0) {
     const paint = { fill: "none", stroke: "border", strokeWidth: m.stroke.border, dash: [4, 3] }
     marks.push({ _tag: "Ellipse", id: "empty", role: "decoration", cx, cy, rx: r, ry: r, paint })
@@ -347,9 +348,11 @@ export const drawing: Diagram.Drawing<Pie> = (model, context) => {
     if (isDirect) continue
     const box = context.measure({ text: s.percent, font })
     const [lx, ly] = [Math.sin(mid) * rs * labelAt, -Math.cos(mid) * rs * labelAt]
-    const fill = s.style.color ?? ink.onFill(s.fill)
+    const [token, swatch] = ink.onFill(s.fill)
+    const fill = s.style.color ?? token
+    if (swatch !== undefined && s.style.color === undefined) palette[token] = swatch
     const top = sy + ly - box.height / 2
-    if (fill === undefined || !inside(lx, ly, box.width + 2 * g, box.height, ring * r, rs, s.from, s.to)) {
+    if (!inside(lx, ly, box.width + 2 * g, box.height, ring * r, rs, s.from, s.to)) {
       off.push(s.slice.label)
     } else shares.push(Chart.text(`${s.part}.share`, box, font, { x: sx + lx, top, anchor: "middle", fill }, s.tags))
   }
@@ -375,7 +378,8 @@ export const drawing: Diagram.Drawing<Pie> = (model, context) => {
     description: model.description ?? describe(model),
     layout: p.rules.problems,
     problems,
-    points: { center: { x: cx, y: cy } }
+    points: { center: { x: cx, y: cy } },
+    palette
   }))
 }
 

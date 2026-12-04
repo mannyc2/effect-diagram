@@ -12,6 +12,7 @@ import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import * as Compose from "../../internal/compose.ts"
 import * as Kit from "../../internal/graph.ts"
+import { counted } from "../../internal/keys.ts"
 import * as Run from "../../internal/run.ts"
 import * as Scenes from "../../internal/scene.ts"
 import { honorsNone } from "../../internal/unhonored.ts"
@@ -53,9 +54,8 @@ export const describe = (model: Ishikawa): string => {
   const cats = model.causes.filter((c) => c.parent === c.id || !ids.has(c.parent ?? ""))
   const head = `${model.title ?? "An Ishikawa diagram"}: ${model.effect ?? "an effect"}`
   const list = cats.slice(0, 6).map((c) => c.label ?? c.id).join("; ")
-  return `${head}, from ${model.causes.length - cats.length} causes in ${cats.length} categories${
-    list ? `: ${list}` : ""
-  }.`
+  const causes = counted(model.causes.length - cats.length, "cause", "causes")
+  return `${head}, from ${causes} in ${counted(cats.length, "category", "categories")}${list ? `: ${list}` : ""}.`
 }
 
 // Each category's causes as bones: an even level a row with its twig across, an odd one a twig along the

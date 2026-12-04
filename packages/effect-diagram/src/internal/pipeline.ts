@@ -157,18 +157,22 @@ const unseen = (m: Scene.Mark): Array<Problem.Problem> => {
 }
 
 /**
- * The fitted scene painted in the look, with every problem found on the way. A number past SVG's range (a stroke too
- * wide to hold, or any other) draws nowhere: a mark holding one is left out, and said `omitted` at each part it drew
- * or showed; a named point holding one is dropped; a size past the range is the size of the marks kept.
+ * The fitted scene painted in the look, its text made to read on authors' colours (`legible`), with every problem
+ * found on the way. A number past SVG's range (a stroke too wide to hold, or any other) draws nowhere: a mark holding
+ * one is left out, and said `omitted` at each part it drew or showed; a named point holding one is dropped; a size past
+ * the range is the size of the marks kept.
  */
 export const finish = <M>(self: Diagram.Drawable<M>, model: M, p: Prepared<M>, fitted: Scene.Scene): Diagram.Drawn => {
   const lost = fitted.marks.filter((m) => outside(m) !== "")
   const whole = lost.length === 0 && holds(fitted.width) && holds(fitted.height) &&
     Object.values(fitted.points).every(held)
-  const scene = Scenes.repaint(whole ? fitted : drawable(fitted), p.look)
+  const [scene, legible] = Scenes.legible(Scenes.repaint(whole ? fitted : drawable(fitted), p.look), p.look)
   const overlaps = Scenes.overlapsOf(scene).filter((problem) => problem.code === "overlap")
   const lint = (self.lint ?? []).flatMap((rule) => rule(model))
-  return { scene, problems: [...lint, ...scene.layout, ...scene.fit.problems, ...lost.flatMap(unseen), ...overlaps] }
+  const problems = [...lint, ...scene.layout, ...scene.fit.problems, ...lost.flatMap(unseen), ...overlaps]
+  // A drawing that says its own contrast (venn, radar, xychart) is not said twice.
+  const said = new Set(problems.flatMap((q) => (q.code === "low-contrast" ? [q.at] : [])))
+  return { scene, problems: [...problems, ...legible.filter((q) => !said.has(q.at))] }
 }
 
 /** A drawing that threw (`omitted`) or ran past its units (`too-large`): an empty scene and why, so no door throws. */

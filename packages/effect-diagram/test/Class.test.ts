@@ -104,9 +104,19 @@ describe("ClassDiagram", () => {
     for (const width of [390, 768]) {
       for (const text of docs) {
         const drawn = draw(read(text), width)
-        expect(drawn.problems.filter((p) => !["lossy", "form-changed", "wrapped"].includes(p.code))).toEqual([])
+        expect(drawn.problems.filter((p) => !["lossy", "form-changed", "wrapped", "low-contrast"].includes(p.code)))
+          .toEqual([])
       }
     }
+    // The authors' text colours under 4.5:1 on their own fills are kept and said, with the part and the ratio.
+    const low = docs.flatMap((text, k) =>
+      draw(read(text), 390).problems.flatMap((p) => (p.code === "low-contrast" ? [`#${k} ${p.message}`] : []))
+    )
+    expect(low).toEqual([
+      "#32 classes/Mineral#label (#fff) on #bbf in light is 1.80:1, under 4.5:1",
+      "#35 classes/Animal#label (#f9f) on #f96 in light is 1.13:1, under 4.5:1",
+      "#35 classes/Mineral#label (red) on #f96 in light is 1.90:1, under 4.5:1"
+    ])
   })
 
   it("writes what it reads", () => {

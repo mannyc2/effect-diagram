@@ -16,6 +16,7 @@
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import * as Compose from "../../internal/compose.ts"
+import { counted } from "../../internal/keys.ts"
 import { indexOf, sizes, targetIds } from "../../internal/place.ts"
 import * as Run from "../../internal/run.ts"
 import type * as Layout from "../../Layout.ts"
@@ -183,7 +184,8 @@ const laned = (inner: Layout.Engine): Layout.Engine => ({
 export const describe = (model: Swimlane): string => {
   const lanes = (model.groups ?? []).filter((g) => g.parent === undefined).map((g) => g.label ?? g.id)
   const head = model.title === undefined ? "A swimlane diagram" : `${model.title}: a swimlane diagram`
-  return `${head} of ${model.nodes.length} steps and ${model.edges.length} lines in ${lanes.length} lanes${
+  const counts = `${counted(model.nodes.length, "step", "steps")} and ${counted(model.edges.length, "line", "lines")}`
+  return `${head} of ${counts} in ${counted(lanes.length, "lane", "lanes")}${
     lanes.length > 0 ? `: ${lanes.join(", ")}` : ""
   }.`
 }

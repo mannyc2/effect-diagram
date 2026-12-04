@@ -8,6 +8,8 @@ categorical.4 #0072b2 #4a9fdf
 categorical.5 #d55e00 #f07b3f
 categorical.6 #cc79a7 #d98db8
 edge #565e69 #989fa8
+ink-00000003060d #000000 #03060d
+ink-1a202803060d #1a2028 #03060d
 text #1a2028 #eceff2
 text2 #535c66 #b5bbc2
 textOnAccent #ffffff #03060d
@@ -23,10 +25,10 @@ slices/26 other lines Path 88.6 106.1 92.6 105.5 96.7 105.2 100.8 105.2 100.8 11
 slices/26 other lines.rim Path 88.6 106.1 92.6 105.5 96.7 105.2 100.8 105.2 fill=none stroke=edge strokeWidth=1
 title Text 16 37.1 start "effect downloads in a week\nby release line (61.8 million)" widths=268.2 265.1 font=20/600 leading=28 "Geist ED" fill=text
 slices/effect 4.0.share Text 166.4 196.6 middle "51%" widths=22.8 font=12/600 "Geist ED" fill=textOnAccent
-slices/effect 3.22.share Text 72.6 253.6 middle "12%" widths=22.6 font=12/600 "Geist ED" fill=#000000
-slices/effect 3.20.share Text 40.1 219.5 middle "12%" widths=22.6 font=12/600 "Geist ED" fill=#000000
-slices/effect 3.21.share Text 38.1 174.6 middle "11%" widths=20.1 font=12/600 "Geist ED" fill=#000000
-slices/effect 4.1.share Text 61.4 141.7 middle "9.1%" widths=25.1 font=12/600 "Geist ED" fill=#000000
+slices/effect 3.22.share Text 72.6 253.6 middle "12%" widths=22.6 font=12/600 "Geist ED" fill=ink-1a202803060d
+slices/effect 3.20.share Text 40.1 219.5 middle "12%" widths=22.6 font=12/600 "Geist ED" fill=ink-1a202803060d
+slices/effect 3.21.share Text 38.1 174.6 middle "11%" widths=20.1 font=12/600 "Geist ED" fill=ink-00000003060d
+slices/effect 4.1.share Text 61.4 141.7 middle "9.1%" widths=25.1 font=12/600 "Geist ED" fill=ink-1a202803060d
 slices/effect 4.0.swatch Rect 217.5 100 12 12 r3 fill=categorical.4
 slices/effect 4.0.name Text 237.5 111 start "effect 4.0" widths=64.1 font=14/400 "Geist ED" fill=text
 slices/effect 4.0.legend-share Text 374 111 end "51%" widths=25.4 font=14/400 "Geist ED" fill=text2

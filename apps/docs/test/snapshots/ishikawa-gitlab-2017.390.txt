@@ -31,7 +31,7 @@ causes/pg_dump_backups_failed_silently_9.2_against_PostgreSQL_9.6 Rect 56 572 16
 causes/The_failure_emails_were_rejected_not_signed_with_DMARC Rect 56 639 142 64 fill=canvas
 causes/The_secondary_s_data_was_wiped_while_restoring_replication Rect 56 706 150 64 fill=canvas
 causes/No_one_owned_testing_the_backups Rect 56 773 143 44 fill=canvas
-effect#label Text 104 33 middle "GitLab.com's outage,\n31 January 2017" widths=141.9 108.9 font=14/600 leading=20 "Geist ED" fill=#1a2028
+effect#label Text 104 33 middle "GitLab.com's outage,\n31 January 2017" widths=141.9 108.9 font=14/600 leading=20 "Geist ED" fill=text
 causes/Down_for_about_18_hours#label Text 125 83 middle "Down for about 18 hours" widths=165.2 font=14/600 "Geist ED" fill=text
 causes/The_primary_s_database_directory_removed_by_accident_not_the_secondary_s#label Text 157.5 110 middle "The primary's database\ndirectory removed by\naccident, not the secondary's" widths=150.8 138.9 190.2 font=14/400 leading=20 "Geist ED" fill=text
 causes/Replication_stopped_rebuilding_the_secondary_was_manual_and_undocumented#label Text 158 177 middle "Replication stopped;\nrebuilding the secondary was\nmanual and undocumented" widths=134.5 191.1 177 font=14/400 leading=20 "Geist ED" fill=text

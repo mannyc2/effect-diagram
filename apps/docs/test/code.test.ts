@@ -280,8 +280,10 @@ const checks: Readonly<Record<string, () => void | Promise<void>>> = {
       expect(run.edited.status, run.edited.stderr).toBe(0)
       expect(run.again.status).toBe(0)
       expect(fromTests(run.after)).toEqual(["laws"])
-      // check --fix writes the salvaged flow instead: the dangling edge dropped, not retargeted.
-      expect(fromTests(run.salvaged)).toEqual([])
+      // check --fix makes the same fix in one step and writes the same file as edit --ops fix.json --write: the edge
+      // retargeted to laws, not dropped as salvage drops it.
+      expect(fromTests(run.fixed)).toEqual(["laws"])
+      expect(run.fixed).toBe(run.after)
     }),
   "cli-diff-review": () =>
     inFolder((dir) => {
@@ -320,13 +322,14 @@ const checks: Readonly<Record<string, () => void | Promise<void>>> = {
     expect(csvSeries.readBack).toEqual(csvSeries.model)
   },
   "check-gantt-missing-dependency": () => {
-    // One problem, at the model's path and the text's span, with the fix that retargets it.
+    // One problem, at the model's path and the text's span. v24curent is five edits from v24c, past its reach of
+    // three, so its fix unsets the reference rather than guess.
     const [problem] = ganttCheck.problems
     expect(ganttCheck.problems).toHaveLength(1)
     expect(problem).toMatchObject({ code: "dangling-ref", at: "/tasks/v24a/after/0" })
     expect(ganttCheck.underlined(problem?.span)).toBe("Active LTS :v24a, after v24curent, 2026-10-20")
     expect(problem?.fix).toEqual([
-      expect.objectContaining({ op: "replace", path: "/tasks/v24a/after/0", value: "v24c" })
+      { op: "remove", path: "/tasks/v24a/after/0", description: "unsets the reference to v24curent" }
     ])
   },
   "check-contrast-dark": () => {

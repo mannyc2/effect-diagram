@@ -141,6 +141,45 @@ describe("Diagram.describe", () => {
     120_000
   )
 
+  it("says each count with a word that agrees with it, of every type's guide example and of one of each part", () => {
+    // The guide example with each list of parts cut to its first, and to its last: one step, one line, one leaf.
+    const cut = (model: unknown, end: (parts: Array<unknown>) => Array<unknown>) =>
+      Object.fromEntries(Object.entries(model ?? {}).map(([k, v]) => [k, Array.isArray(v) ? end(v) : v]))
+    // Each count word, one and many, as the types give them (no English rule makes a plural here).
+    // dprint-ignore: a table, a few forms per line
+    const forms: ReadonlyArray<readonly [string, string]> = [
+      ["actor", "actors"], ["axis", "axes"], ["bar series", "bar series"], ["bit", "bits"], ["block", "blocks"],
+      ["boundary", "boundaries"], ["branch", "branches"], ["card", "cards"], ["category", "categories"],
+      ["cause", "causes"], ["class", "classes"], ["column", "columns"], ["commit", "commits"],
+      ["component", "components"], ["curve", "curves"], ["directory", "directories"], ["edge", "edges"],
+      ["element", "elements"], ["entity", "entities"], ["field", "fields"], ["file", "files"], ["flow", "flows"],
+      ["frame", "frames"], ["group", "groups"], ["idea", "ideas"], ["lane", "lanes"], ["leaf", "leaves"],
+      ["line", "lines"], ["line series", "line series"], ["link", "links"], ["message", "messages"],
+      ["node", "nodes"], ["overlap", "overlaps"], ["participant", "participants"], ["period", "periods"],
+      ["point", "points"], ["relation", "relations"], ["relationship", "relationships"],
+      ["requirement", "requirements"], ["rule", "rules"], ["section", "sections"], ["service", "services"],
+      ["set", "sets"], ["slice", "slices"], ["state", "states"], ["step", "steps"], ["task", "tasks"],
+      ["transition", "transitions"], ["use case", "use cases"]
+    ]
+    // A count and the word it counts ("2 use cases", "1 bar series"); "scored 1 to 5", "0 at the middle" count nothing.
+    const counts = (text: string) => [
+      ...text.matchAll(/(?<![\w.,:-])(\d+) (?!(?:to|of|in|on|and|or|at)\b)((?:bar|line) series|use cases?|[a-z]+)/g)
+    ]
+    const [wrong, unknown] = [new Array<string>(), new Array<string>()]
+    for (const type of TYPES) {
+      const example = type.guide.example
+      for (const model of [example, cut(example, (v) => v.slice(0, 1)), cut(example, (v) => v.slice(-1))]) {
+        for (const [all, n, word] of counts(Diagram.describe(type)(model))) {
+          const form = forms.find(([one, many]) => word === one || word === many)
+          // No "1 sections", no "2 section": the word for 1 with 1, the word for many with any other number.
+          if (form === undefined) unknown.push(`${type.name}: ${all}`)
+          else if (word !== form[n === "1" ? 0 : 1]) wrong.push(`${type.name}: ${all}`)
+        }
+      }
+    }
+    expect({ wrong, unknown }).toEqual({ wrong: [], unknown: [] })
+  })
+
   it.effect("is what a board's snapshot says: the scene's description", () =>
     Effect.gen(function*() {
       const example = Kanban.guide.example as KanbanModel

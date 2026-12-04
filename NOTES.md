@@ -2528,8 +2528,20 @@ their families' trailers. None was cut.
   has a record whose keys begin `""` and a backslash (a look rule's `where`), sample 29 a `meta` whose keys begin `""`
   and NUL: `roundTrip` reads 29 before 36, but once `drawTotal` parsed all 50 samples' JSON through `prefixes`, the
   line form (which reads values with `Jsonc.parse`) read 29's NUL as a backslash, three runs in four. `laws` now runs
-  `roundTrip` first (the six tests that pin the order with it). The line form, the JSON formats and `prefixes` still
-  misread such keys on Node 24 in that state; no fix of ours short of a JSON reader that does not call `JSON.parse`.
+  `roundTrip` first (the six tests that pin the order with it). On that Node, the line form, the JSON formats and
+  `prefixes` can misread such keys: each reads its values with `JSON.parse`, directly or through Schema's JSON
+  decode, and no fix of ours is short of a JSON reader that does not call it. The repro, for an issue to Node or V8
+  (not filed), run in a fresh vitest worker on the Node below; Bun 1.4.2 prints `[ 112, 0 ]`:
+
+  <!-- dprint-ignore -->
+  ```js
+  // Node v24.14.1, V8 13.6.233.17-node.44, macOS arm64
+  JSON.parse('{"p":"x","\\\\":2}') // an object with the keys "p" and "\" (one backslash)
+  const o = JSON.parse('{"p":"x","\\u0000":1}') // the keys "p" and U+0000
+  console.log(Object.keys(o).map((k) => k.charCodeAt(0)))
+  // expected: [ 112, 0 ]   (without the first call, it prints this)
+  // actual:   [ 112, 92 ]  (the second key read as a backslash)
+  ```
 - `Diagram.codes`, the lead's addition for the docs' type pages (FRICTION.md, "a type's own problem codes"):
   `Options.codes` takes the type's own rows of the codes table (`Problem.TypeCodeInfo`: a namespaced code, its
   severity, a summary and what its fix does) and `make` attaches them, empty when none. Nine types list 46 codes:

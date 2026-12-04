@@ -11,7 +11,7 @@
  * @since 1.0.0
  */
 import * as Diagram from "../../Diagram.ts"
-import { drawable } from "./draw.ts"
+import { describe, drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
 export { Attribute, Cardinality, Entity, Frame, Model, Relationship } from "./model.ts"
@@ -20,7 +20,7 @@ export type { ErDiagram as Model_ } from "./model.ts"
 export const ErDiagram = /*#__PURE__*/ (() =>
   Diagram.make(Model, {
     ...drawable,
-    describe: undefined,
+    describe,
     guide: {
       use: "Records and their keys, and how many of one relate to how many of another: a database's tables.",
       avoid: "Classes with methods and inheritance (use class); steps of a process (use flowchart).",

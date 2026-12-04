@@ -14,7 +14,7 @@
  * @since 1.0.0
  */
 import * as Diagram from "../../Diagram.ts"
-import { drawable } from "./draw.ts"
+import { describe, drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
 export { Edge, Group, Model, Node, Shape } from "./model.ts"
@@ -23,7 +23,7 @@ export type { Swimlane as Model_ } from "./model.ts"
 export const Swimlane = /*#__PURE__*/ (() =>
   Diagram.make(Model, {
     ...drawable,
-    describe: undefined,
+    describe,
     guide: {
       use: "Steps in lanes, a lane for each actor or stage: who does what in a process, and the hand-offs.",
       avoid: "Steps no one owns (use flowchart); messages over time between actors (use sequence).",

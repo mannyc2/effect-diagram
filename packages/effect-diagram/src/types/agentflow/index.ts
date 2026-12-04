@@ -14,7 +14,7 @@
  * @since 1.0.0
  */
 import * as Diagram from "../../Diagram.ts"
-import { drawable } from "./draw.ts"
+import { describe, drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
 export { Flow, Kind, Line, Model, Step } from "./model.ts"
@@ -23,7 +23,7 @@ export type { AgentFlow as Model_ } from "./model.ts"
 export const AgentFlow = /*#__PURE__*/ (() =>
   Diagram.make(Model, {
     ...drawable,
-    describe: undefined,
+    describe,
     guide: {
       use: "The work of agents: their tasks and tool calls, what they read, decide and do, and the hand-offs.",
       avoid: "Steps no agent or tool takes (use flowchart); messages over time between actors (use sequence).",

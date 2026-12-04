@@ -2,6 +2,7 @@
 import { describe, expect, it, layer } from "@effect/vitest"
 import * as Agent from "effect-diagram/Agent"
 import * as Diagram from "effect-diagram/Diagram"
+import * as Kernel from "effect-diagram/Kernel"
 import * as Png from "effect-diagram/Png"
 import * as Problem from "effect-diagram/Problem"
 import * as Testing from "effect-diagram/testing"
@@ -18,6 +19,7 @@ import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
 import * as RpcTest from "effect/rpc/RpcTest"
 import { boards, host, isPng, sizeOf } from "./host.ts"
+import * as Toy from "./toy.ts"
 
 const live = Agent.handlers.pipe(Layer.provideMerge(host))
 const client = RpcTest.makeClient(Agent.Verbs)
@@ -154,6 +156,28 @@ layer(Agent.handlers.pipe(Layer.provideMerge(bare)))("Agent without resvg", (it)
       expect(drawn.problems[0]?.message).toMatch(/^no PNG: /)
     }))
 })
+
+/** The toy, served, with a drawing that writes no description. */
+const Mute = Diagram.make(Toy.Model, {
+  ...Toy.options,
+  name: "muteToy",
+  drawing: (model, context) => Kernel.map(Toy.drawing(model, context), (scene) => ({ ...scene, description: "" }))
+})
+
+layer(Agent.handlers.pipe(Layer.provideMerge(Layer.merge(bare, Diagram.types([Mute])))))(
+  "Agent, a type unsaid",
+  (it) => {
+    it.effect("words a drawing that says nothing from the type's catalog, as Diagram.describe", () =>
+      Effect.gen(function*() {
+        const verbs = yield* client
+        const drawn = yield* verbs.draw({ diagram: { type: "muteToy", model: Toy.example }, as: "words" })
+        expect(drawn.words).toBe(Diagram.describe(Mute)(Toy.example))
+        expect(drawn.words).toBe(
+          "Review: a mute toy diagram of 3 nodes, 2 edges, 1 group and 1 note: Draft; Review; done."
+        )
+      }))
+  }
+)
 
 const example = Kanban.guide.example as KanbanModel
 const DOCS = {

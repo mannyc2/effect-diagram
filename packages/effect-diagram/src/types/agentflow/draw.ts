@@ -25,7 +25,7 @@ const SHAPES = {
 const LINES = { sequence: ["solid", "arrow"], reference: ["dotted", "none"], failure: ["solid", "cross"] } as const
 
 /** Alt text: the title, the counts, and the flows. */
-const describe = (model: AgentFlow): string => {
+export const describe = (model: AgentFlow): string => {
   const flows = (model.flows ?? []).map((f) => f.label ?? f.id)
   const head = model.title === undefined ? "An agent flow" : `${model.title}: an agent flow`
   const counts = `${model.steps.length} steps and ${model.lines.length} lines`

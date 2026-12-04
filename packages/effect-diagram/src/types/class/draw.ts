@@ -33,7 +33,7 @@ const markers = {
 const generic = (s: string): string => s.replace(/~(?=[\p{L}\p{N}_])/gu, "<").replace(/~/g, ">")
 
 /** Alt text: the title, the counts, and the first classes. */
-const describe = (model: ClassDiagram): string => {
+export const describe = (model: ClassDiagram): string => {
   const head = model.title === undefined ? "A class diagram" : `${model.title}: a class diagram`
   const first = model.classes.slice(0, 4).map((c) => c.label ?? c.id).join("; ")
   return `${head} of ${model.classes.length} classes and ${model.relations.length} relations${

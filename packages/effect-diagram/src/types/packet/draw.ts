@@ -15,6 +15,7 @@ import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import * as Run from "../../internal/run.ts"
 import * as Scenes from "../../internal/scene.ts"
+import { honorsNone } from "../../internal/unhonored.ts"
 import type * as Look from "../../Look.ts"
 import type * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
@@ -76,7 +77,7 @@ const canvas = (model: Packet, context: Diagram.Context) => {
   }
   const margin = room !== undefined && room < 480 ? m.space.margin.narrow : m.space.margin.wide / 2
   const marks: Array<Scene.Mark> = []
-  const problems: Array<Problem.Problem> = []
+  const problems: Array<Problem.Problem> = honorsNone("packet", context.settings.rules)
   const points: Record<string, Scene.Point> = {}
   const partOf = (id: string) => (id === "title" ? undefined : id.includes("#") ? id.slice(0, id.indexOf("#")) : id)
   /** Words whose box's top is at `t`; a bit number (role axis) muted. */

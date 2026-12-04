@@ -23,7 +23,14 @@ describe("Mindmap", () => {
   it.effect("passes every law", () =>
     Effect.gen(function*() {
       const results = yield* Testing.laws(Mindmap)
-      expect(results.map((r) => r.law)).toEqual(["drawTotal", "fitSound", "patchInverse", "roundTrip", "contrast"])
+      expect(results.map((r) => r.law)).toEqual([
+        "roundTrip",
+        "drawTotal",
+        "fitSound",
+        "patchInverse",
+        "contrast",
+        "layoutHonest"
+      ])
       expect(results.filter((r) => !r.ok).map((r) => `${r.law}: ${r.message}`)).toEqual([])
     }).pipe(Effect.provide(Testing.fixedText())))
 

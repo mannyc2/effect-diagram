@@ -178,6 +178,13 @@ describe("layout freedom: groups", () => {
     expect(["x", "y", "z"].every((id) => inside(placed, grouped, id))).toBe(true)
   })
 
+  it("comes back unmet for a rule over parts in and out of a group: each level meets only its share", () => {
+    const across: Layout.Rule = { _tag: "Align", targets: ["s", "y"], axis: "y" }
+    const within: Layout.Rule = { _tag: "Align", targets: ["x", "z"], axis: "x" }
+    expect(place(Layout.layered, grouped, [across]).unmet).toEqual([across])
+    expect(place(Layout.layered, grouped, [within]).unmet).toEqual([])
+  })
+
   it("routes lines that cross into a group to the part inside", () => {
     const placed = place(Layout.layered, grouped, [{ _tag: "Group", group: "g", direction: "LR" }])
     const [xx, xy] = at(grouped, placed, "x")

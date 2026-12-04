@@ -38,6 +38,14 @@ export const Sankey = /*#__PURE__*/ (() =>
     ...drawable,
     describe,
     table,
+    // dprint-ignore: a table, one row per code
+    codes: [
+      { code: "sankey/empty", severity: "warning", summary: "The diagram has no links." },
+      { code: "sankey/zero", severity: "warning", summary: "Every flow is 0, so no band has a thickness." },
+      { code: "sankey/self", severity: "warning", summary: "A node that flows into itself: it has no column." },
+      { code: "sankey/cycle", severity: "warning", summary: "Flows that loop: the bands into the loop are drawn thin." },
+      { code: "sankey/color", severity: "warning", summary: "A node colour that is not a CSS colour (the look's is drawn), or a link colour that is neither source, target, gradient nor a colour (bands take their source's)." }
+    ],
     guide: {
       use: "Where a quantity goes: energy from sources to uses, money from budgets to spending, users through steps.",
       avoid: "Flows that loop back (a flowchart), or many small flows from few nodes (a table or an xychart).",

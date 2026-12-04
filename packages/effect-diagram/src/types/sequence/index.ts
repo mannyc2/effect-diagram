@@ -37,6 +37,19 @@ export const Sequence = /*#__PURE__*/ (() =>
     ...drawable,
     lint: [lint],
     describe,
+    // dprint-ignore: a table, one row per code
+    codes: [
+      { code: "sequence/split-block", severity: "error", summary: "A step in a block that ended before it: a block holds the steps right after it.", fix: "puts the step in the block open there, or out of any block" },
+      { code: "sequence/not-a-block", severity: "error", summary: "A step in a block that no earlier step opens.", fix: "puts the step in the block open there, or out of any block" },
+      { code: "sequence/wrong-branch", severity: "error", summary: "A branch in a block that does not take it: else belongs in an alt, and in a par, option in a critical.", fix: "makes it the branch its block takes" },
+      { code: "sequence/created-twice", severity: "error", summary: "A message creates a participant that took part before it.", fix: "removes the create" },
+      { code: "sequence/inactive", severity: "error", summary: "A deactivation of a participant with no activation to end.", fix: "removes the message's deactivate" },
+      { code: "sequence/note-participants", severity: "error", summary: "A note beside a participant names two: only a note over takes two.", fix: "keeps the first participant" },
+      { code: "sequence/no-participants", severity: "warning", summary: "The diagram has no participants." },
+      { code: "sequence/over-without-par", severity: "warning", summary: "Only a par runs its parts over each other: over on another block is ignored.", fix: "removes it" },
+      { code: "sequence/destroyed-by-itself", severity: "warning", summary: "A participant ends its own life in a message to itself." },
+      { code: "sequence/participant-in-two-boxes", severity: "error", summary: "A participant declared in two boxes." }
+    ],
     guide: {
       use:
         "Messages over time between participants: a request's path through services, a protocol, a conversation. Wrap steps in loop, alt (else), opt, par (and), critical (option) or break blocks.",

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
+import type * as Layout from "effect-diagram/Layout"
 import * as Mermaid from "effect-diagram/Mermaid"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
@@ -92,6 +93,16 @@ describe("Swimlane", () => {
     // At 390 px seven drawings whose author holds their direction scroll, reported (today's draws them 640 to 1,595 px
     // wide with no warning).
     expect(found).toEqual([0, 1, 2, 8, 9, 10, 12].map((i) => `#${i}@390 scrolls`))
+  })
+
+  it("says unmet a rule that places a lane, or one that relates parts of two lanes across the flow", () => {
+    const m = read(docs[9] ?? "")
+    const rules: ReadonlyArray<Layout.Rule> = [
+      { _tag: "Align", targets: ["Applicant", "screen"], axis: "x" },
+      { _tag: "Align", targets: ["apply", "screen"], axis: "y" }
+    ]
+    const { problems } = draw({ ...m, layout: { ...m.layout, rules } })
+    expect(problems.filter((p) => p.code === "unmet").map((p) => p.at)).toEqual(["/layout/rules/0", "/layout/rules/1"])
   })
 
   it("writes what it reads", () => {

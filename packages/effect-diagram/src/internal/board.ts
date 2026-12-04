@@ -677,7 +677,7 @@ export const make = <M, E>(
         model: s.model,
         version: s.version,
         problems: s.problems,
-        description: diagram.describe?.(s.model) ?? "",
+        description: s.scene.description,
         svg: Svg.write(s.scene)
       }))
     }

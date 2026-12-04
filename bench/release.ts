@@ -845,11 +845,13 @@ const audit = async (): Promise<Result> => {
     note: [...byType].map(([t, c]) => `${t} ${c.clean.join("/")} of ${c.n}`).join(", ")
   })
   // The looks row: texts at 4.5:1 and lines at 3:1 in every scheme, at 1440 px. Gridlines are exempt (their paint's
-  // class names the grid token), and a pair the drawing reports as `low-contrast` (an author's own colours, say) is
-  // not silent: it is listed in the note, not counted. Texts are measured rows; lines are a target by the row's own
-  // kind ("a target for lines"), so a line miss is open. The harness measures a stroke against the paint under it, so
-  // a boundary (a shape's own border, a casing, a slice's rim) is measured against the fill it bounds, not against
-  // what it separates: those are listed for a reader to judge.
+  // class names the grid token), and so are casings, strokes in the canvas colour that draw the ground under a line
+  // (xychart's line over bars): like a gridline, a casing identifies nothing. A pair the drawing reports as
+  // `low-contrast` (an author's own colours, say) is not silent: it is listed in the note, not counted. Texts are
+  // measured rows; lines are a target by the row's own kind ("a target for lines"), so a line miss is open. The
+  // harness judges a line against the paint under its middle and a boundary against the colour it separates (PLAN.md,
+  // s4-plan-7): a shape's own stroke against the page, a boundary drawn on its own (a slice's rim, a curve's outline
+  // over its area) against what lies under its shape there.
   const raw = readJson(path.join(out, "metrics-raw.json"))
   const runOf: Record<string, string> = {
     light: "light_geist",
@@ -863,7 +865,7 @@ const audit = async (): Promise<Result> => {
     codesOf(log.find((e) => e.name === name && e.variant === "default")?.problems ?? []).has(code)
   for (const [scheme, run] of Object.entries(runOf)) {
     const texts = { n: 0, said: [] as Array<string>, silent: [] as Array<string> }
-    const lines = { n: 0, grid: 0, said: [] as Array<string>, silent: [] as Array<string> }
+    const lines = { n: 0, grid: 0, casings: 0, said: [] as Array<string>, silent: [] as Array<string> }
     for (const [name, runs] of Object.entries((raw?.diagrams ?? {}) as Record<string, any>)) {
       const m = (runs[run]?.measures ?? []).find((x: any) => x.key === "d1440n")
       if (m === undefined) continue
@@ -875,6 +877,7 @@ const audit = async (): Promise<Result> => {
       lines.n += m.contrast.lines.n
       for (const l of m.contrast.lines.under3Items ?? []) {
         if (/grid/.test(String(l.cls))) lines.grid++
+        else if (String(l.cls) === "ed-s-canvas") lines.casings++
         else (said ? lines.said : lines.silent).push(`${name} ${l.cls} ${l.w}:1`)
       }
     }
@@ -903,7 +906,7 @@ const audit = async (): Promise<Result> => {
         {
           kind: "target",
           note: [
-            `of ${lines.n} lines, ${lines.grid} gridlines exempt`,
+            `of ${lines.n} lines, ${lines.grid} gridlines and ${lines.casings} casings exempt`,
             ...(lines.said.length > 0 ? [`${lines.said.length} more reported as low-contrast`] : []),
             ...(lines.silent.length > 0 ? [sample(lines.silent)] : [])
           ].join("; ")

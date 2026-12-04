@@ -329,10 +329,12 @@ const probe: Probe = {
         ? TYPES.filter((type) => ctx.has(`./types/${folder(type)}/mermaid`))
         : ["flowchart"]
     )
-    return (mermaid, { width }) => {
+    return (mermaid, { width, scheme }) => {
       const read = p.read(mermaid)
       if (isFailure(read)) return undefined
-      const { svg, drawn } = drawText(p, mermaid, width === undefined ? {} : { width })
+      const { drawn } = drawText(p, mermaid, width === undefined ? {} : { width })
+      // The audit's dark and auto drawings are written in their scheme; the plain one in light, Svg.write's default.
+      const svg = p.Svg.write(drawn.scene, scheme === undefined ? {} : { scheme })
       return { svg, problems: drawn.problems.map((problem: Any) => `${problem.code}: ${problem.message}`) }
     }
   },

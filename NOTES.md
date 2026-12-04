@@ -3274,8 +3274,8 @@ test that failed before the fix.
   each) and of its row's chips, six em at least. The text track's x is reckoned before the solve, so rules that widen
   the lanes can still push a label out; that scrolls and is said.
 - gitGraph, `checkout <mainBranchName>` (c778d732). Mermaid reads its config first and throws on any checkout of a
-  branch not made, renamed main or not. The internal grammar read takes a seed for its state and `Mermaid.read`
-  seeds `mermaid/front`, the front matter with the init directives merged in; gitGraph reads `mainBranchName` from
+  branch not made, renamed main or not. The internal grammar read takes the state it starts from and `Mermaid.read`
+  gives it `mermaid/front`, the front matter with the init directives merged in; gitGraph reads `mainBranchName` from
   it. A choice where the declarations are silent: `Grammar.read`'s declared signature is unchanged, but a grammar of
   one's own read through `Mermaid.make` sees that state key. Every checkout of a name no branch has, the main
   branch's aside, is now `gitGraph/refused` at its line, a commit made after it or not (before, such a name was
@@ -3298,6 +3298,14 @@ test that failed before the fix.
   part of the type says nothing, since looks are shared across types. Kanban's cards and eventmodeling's notes and
   specifications became parts a rule can pick; the layout rules still name columns and frames only. Applying the
   text fields would mean measuring each type's words with the rule's font first, a follow-up per type.
+- Bytes (6f0def39, f31f700a). Painting by rules cost every order type's draw entry about 1.3 KB gzip, about 40% of it
+  `merge`: `Look.styler` took its rules from `forType`, which merges the whole look. `Looks.rulesOf` gives the
+  rules one type sees (`forType`'s, in its order) with nothing else merged, and the styler and the kit read them
+  through it: about 530 B off each order entry and off every other entry whose drawing paints by rules (the graph
+  kit's, the charts', treemap's). What is left, about 0.77 KB an entry and page (the kit's `styled` 1,286 B minified,
+  the styler 467), rose through FRICTION.md; pages hold `merge` for the pipeline anyway. Fix 4's read state cost every
+  /mermaid entry 27 B minified, which put agentflow's and requirement's over by 32 and 5 B; the read now takes its
+  state as given (20 B), and both are back under their rows.
 - tsc caught three types the fixes left loose (06a5d005): two fallback spans as tuples, the reader's span always
   given, and the new tests' models.
 - git-gitflow's comment says the post's messages make the narrow form scroll; they no longer do (the example

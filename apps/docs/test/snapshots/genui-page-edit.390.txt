@@ -1,0 +1,20 @@
+flowchart 455x72 scale 0.86
+border #808790 #6e757e
+canvas #ffffff #111418
+edge #565e69 #989fa8
+surface #ffffff #191d23
+text #1a2028 #eceff2
+edges/write->read Path 135 36 147 36 141.2 36 153.2 36 fill=none stroke=edge strokeWidth=1.5
+edges/write->read#head0 Path 151.8 32.4 154.2 33.6 156.6 34.8 159 36 156.6 37.2 154.2 38.4 151.8 39.6 151.8 37.2 151.8 34.8 151.8 32.4 z fill=edge
+edges/read->check Path 233 36 245 36 239.2 36 251.2 36 fill=none stroke=edge strokeWidth=1.5
+edges/read->check#head0 Path 249.8 32.4 252.2 33.6 254.6 34.8 257 36 254.6 37.2 252.2 38.4 249.8 39.6 249.8 37.2 249.8 34.8 249.8 32.4 z fill=edge
+edges/check->draw Path 340 36 352 36 346.2 36 358.2 36 fill=none stroke=edge strokeWidth=1.5
+edges/check->draw#head0 Path 356.8 32.4 359.2 33.6 361.6 34.8 364 36 361.6 37.2 359.2 38.4 356.8 39.6 356.8 37.2 356.8 34.8 356.8 32.4 z fill=edge
+nodes/write Rect 16 16 119 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/read Rect 159 16 74 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/check Rect 257 16 83 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/draw Rect 364 16 75 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/write#label Text 75.5 41 middle "Write the text" widths=90.8 font=14/400 "Geist ED" fill=text
+nodes/read#label Text 196 41 middle "Read it" widths=45.7 font=14/400 "Geist ED" fill=text
+nodes/check#label Text 298.5 41 middle "Check it" widths=54.1 font=14/400 "Geist ED" fill=text
+nodes/draw#label Text 401.5 41 middle "Draw it" widths=46.6 font=14/400 "Geist ED" fill=text

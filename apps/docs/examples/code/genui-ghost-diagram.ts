@@ -1,0 +1,50 @@
+// A diagram that forms as the question is typed. After each word, the question so far goes to `Agent.guide` as a
+// need; it ranks the types by the words their guide lines share with it. The first type's own example, which
+// `Agent.guide` gives for a type in the line form, is read and checked, and drawn as a ghost of the picture to come.
+// No model is called: the ghost is the type's example, not an answer, and it changes only when the ranking does.
+import * as Agent from "effect-diagram/Agent"
+import * as Diagram from "effect-diagram/Diagram"
+import * as Effect from "effect/Effect"
+import * as Result from "effect/Result"
+import { read } from "../../src/read.ts"
+import { codecs, keys } from "../../src/types.ts"
+
+/**
+ * The question, written from this site's own pages (flowchart-format-render's pipeline and the plain guide's "My
+ * text has a mistake"): the docs keep no record of the questions readers ask.
+ */
+export const question = "Where a text goes: a pipeline with a decision before it is drawn"
+
+export interface Ghost {
+  /** How many words of the question were typed. */
+  readonly words: number
+  /** The type ranked first, with its example in the line form; none while no type's words are in the question. */
+  readonly type?: string
+  readonly example?: string
+  /** The problems reading and checking the example found. */
+  readonly problems?: number
+}
+
+const types = Diagram.types(keys.map((k) => codecs[k].diagram))
+
+/** The ghost after each word of the question. */
+export const ghosts = Effect.forEach(question.split(" ").map((_, i) => i + 1), (n) =>
+  Effect.gen(function*() {
+    const need = question.split(" ").slice(0, n).join(" ")
+    // A ranking names at most three types; when none fits, guide lists them all and says no diagram is an answer.
+    const ranked = yield* Agent.guide({ need })
+    const best = ranked.types !== undefined && ranked.types.length <= 3 ? ranked.types[0]?.type : undefined
+    if (best === undefined) return { words: n }
+    const { example = "" } = yield* Agent.guide({ type: best })
+    const r = read("lines", example)
+    const problems = Result.isSuccess(r)
+      ? r.success.problems.length + Diagram.problems(r.success.diagram)(r.success.model).length
+      : r.failure.length
+    return { words: n, type: best, example, problems }
+  }), { concurrency: 1 }).pipe(Effect.provide(types))
+
+/** The ghosts as a reader sees them change: each the first time it is drawn, with the word that brought it. */
+export const changes = (all: ReadonlyArray<Ghost>): ReadonlyArray<Ghost & { readonly word: string }> =>
+  all.flatMap((g, i) =>
+    g.type !== undefined && g.type !== all[i - 1]?.type ? [{ ...g, word: question.split(" ")[i] ?? "" }] : []
+  )

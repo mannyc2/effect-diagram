@@ -1,0 +1,46 @@
+import * as Schema from "effect/Schema"
+import * as Example from "../src/Example.ts"
+import { dataJson } from "../src/files.ts"
+import train from "./gantt-rust-release-train.ts"
+
+const { data, value } = dataJson(
+  "rust-release-trains.json",
+  Schema.Struct({ versions: Schema.Array(Schema.Struct({ version: Schema.String, stable: Schema.String })) })
+)
+
+// The release that comes next on 4 December 2026 (the day gantt-rust-release-train draws), by releases.rs's dates:
+// its nightly, its beta and its release are the path that sets that date.
+const today = "2026-12-04"
+const next = value.versions.find((v) => v.stable > today)
+if (next === undefined) throw new Error("look-critical-path-rule: rust-release-trains.json has no release after today")
+const name = next.version.replace(/\.0$/, "")
+const day = new Date(`${next.stable}T00:00:00Z`).toLocaleDateString("en-GB", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC"
+})
+
+export default Example.make({
+  id: "look-critical-path-rule",
+  title: "Highlight the critical path",
+  types: ["gantt"],
+  features: ["look"],
+  level: 2,
+  source: { ...train.source, cite: `${train.source.cite} (the data of gantt-rust-release-train)` },
+  story:
+    `The release that comes next, ${name} on ${day}, and the path that sets its date: six weeks as nightly, six as beta, then stable. One look rule picks those tasks by their data (their name is ${name}) and keeps them whole; another fades every other bar and greys its words. The text is gantt-rust-release-train's, unchanged: the highlight lives in the look.`,
+  format: train.format,
+  text: train.text,
+  data: [data],
+  look: {
+    rules: [
+      { when: { type: "gantt", collection: "tasks" }, set: { opacity: 0.3 } },
+      { when: { type: "gantt", collection: "tasks", role: "label" }, set: { color: "text2" } },
+      {
+        when: { type: "gantt", collection: "tasks", where: { name: { is: name } } },
+        set: { opacity: 1, color: "text" }
+      }
+    ]
+  }
+})

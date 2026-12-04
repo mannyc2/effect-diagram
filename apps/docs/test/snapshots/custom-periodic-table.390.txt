@@ -1,0 +1,415 @@
+periodic 386.4x878.9
+border #808790 #6e757e
+canvas #ffffff #111418
+text #1a2028 #eceff2
+text2 #535c66 #b5bbc2
+tint-3cb44b #d8f0db #193121
+tint-42d4f4 #c6f2fc #182f37
+tint-4363d8 #e5e9fa #1f2a4e
+tint-808080 #ebebeb #292c2f
+tint-911eb4 #f3e6f7 #371747
+tint-9a6324 #f1e9e0 #36291b
+tint-e6194b #fce6eb #511627
+tint-f032e6 #fde2fc #441b47
+tint-f58231 #fde6d6 #3a281d
+tint-ffe119 #fff6ba #2b2b18
+title Text 16 33.1 start "The periodic table, 118 elements" widths=247.4 font=16/600 "Geist ED" fill=text
+group:1 Text 23.5 91.1 start "1" widths=4.9 font=12/500 "Geist ED" fill=text2
+group:2 Text 20.8 131.1 start "2" widths=7.6 font=12/500 "Geist ED" fill=text2
+group:3 Text 20.9 171.1 start "3" widths=7.5 font=12/500 "Geist ED" fill=text2
+group:4 Text 20.8 211.1 start "4" widths=7.5 font=12/500 "Geist ED" fill=text2
+group:5 Text 20.7 251.1 start "5" widths=7.7 font=12/500 "Geist ED" fill=text2
+group:6 Text 21.1 291.1 start "6" widths=7.2 font=12/500 "Geist ED" fill=text2
+group:7 Text 22 331.1 start "7" widths=6.4 font=12/500 "Geist ED" fill=text2
+group:8 Text 20.9 371.1 start "8" widths=7.5 font=12/500 "Geist ED" fill=text2
+group:9 Text 21.1 411.1 start "9" widths=7.3 font=12/500 "Geist ED" fill=text2
+group:10 Text 15.4 451.1 start "10" widths=12.9 font=12/500 "Geist ED" fill=text2
+group:11 Text 18.6 491.1 start "11" widths=9.7 font=12/500 "Geist ED" fill=text2
+group:12 Text 15.9 531.1 start "12" widths=12.4 font=12/500 "Geist ED" fill=text2
+group:13 Text 16 571.1 start "13" widths=12.4 font=12/500 "Geist ED" fill=text2
+group:14 Text 15.9 611.1 start "14" widths=12.4 font=12/500 "Geist ED" fill=text2
+group:15 Text 15.8 651.1 start "15" widths=12.6 font=12/500 "Geist ED" fill=text2
+group:16 Text 16.2 691.1 start "16" widths=12.1 font=12/500 "Geist ED" fill=text2
+group:17 Text 17.1 731.1 start "17" widths=11.2 font=12/500 "Geist ED" fill=text2
+group:18 Text 16 771.1 start "18" widths=12.4 font=12/500 "Geist ED" fill=text2
+period:1 Text 49.9 63.7 start "1" widths=4.9 font=12/500 "Geist ED" fill=text2
+period:2 Text 84.6 63.7 start "2" widths=7.6 font=12/500 "Geist ED" fill=text2
+period:3 Text 120.6 63.7 start "3" widths=7.5 font=12/500 "Geist ED" fill=text2
+period:4 Text 156.6 63.7 start "4" widths=7.5 font=12/500 "Geist ED" fill=text2
+period:5 Text 192.5 63.7 start "5" widths=7.7 font=12/500 "Geist ED" fill=text2
+period:6 Text 228.7 63.7 start "6" widths=7.2 font=12/500 "Geist ED" fill=text2
+period:7 Text 265.2 63.7 start "7" widths=6.4 font=12/500 "Geist ED" fill=text2
+elements/H Rect 35.4 67.9 34 38 r3 fill=tint-ffe119
+elements/H:number Text 38.4 82.7 start "1" widths=4.9 font=12/500 "Geist ED" fill=text2
+elements/H:symbol Text 47.3 98.8 start "H" widths=10.1 font=14/600 "Geist ED" fill=text
+elements/He Rect 35.4 747.9 34 38 r3 fill=tint-f032e6
+elements/He:number Text 38.4 762.7 start "2" widths=7.6 font=12/500 "Geist ED" fill=text2
+elements/He:symbol Text 43.2 778.8 start "He" widths=18.3 font=14/600 "Geist ED" fill=text
+elements/Li Rect 71.4 67.9 34 38 r3 fill=tint-e6194b
+elements/Li:number Text 74.4 82.7 start "3" widths=7.5 font=12/500 "Geist ED" fill=text2
+elements/Li:symbol Text 82.4 98.8 start "Li" widths=12 font=14/600 "Geist ED" fill=text
+elements/Be Rect 71.4 107.9 34 38 r3 fill=tint-f58231
+elements/Be:number Text 74.4 122.7 start "4" widths=7.5 font=12/500 "Geist ED" fill=text2
+elements/Be:symbol Text 79.4 138.8 start "Be" widths=18 font=14/600 "Geist ED" fill=text
+elements/B Rect 71.4 547.9 34 38 r3 fill=tint-42d4f4
+elements/B:number Text 74.4 562.7 start "5" widths=7.7 font=12/500 "Geist ED" fill=text2
+elements/B:symbol Text 83.5 578.8 start "B" widths=9.7 font=14/600 "Geist ED" fill=text
+elements/C Rect 71.4 587.9 34 38 r3 fill=tint-ffe119
+elements/C:number Text 74.4 602.7 start "6" widths=7.2 font=12/500 "Geist ED" fill=text2
+elements/C:symbol Text 83.3 618.8 start "C" widths=10.1 font=14/600 "Geist ED" fill=text
+elements/N Rect 71.4 627.9 34 38 r3 fill=tint-ffe119
+elements/N:number Text 74.4 642.7 start "7" widths=6.4 font=12/500 "Geist ED" fill=text2
+elements/N:symbol Text 83.1 658.8 start "N" widths=10.5 font=14/600 "Geist ED" fill=text
+elements/O Rect 71.4 667.9 34 38 r3 fill=tint-ffe119
+elements/O:number Text 74.4 682.7 start "8" widths=7.5 font=12/500 "Geist ED" fill=text2
+elements/O:symbol Text 83 698.8 start "O" widths=10.7 font=14/600 "Geist ED" fill=text
+elements/F Rect 71.4 707.9 34 38 r3 fill=tint-911eb4
+elements/F:number Text 74.4 722.7 start "9" widths=7.3 font=12/500 "Geist ED" fill=text2
+elements/F:symbol Text 84.2 738.8 start "F" widths=8.4 font=14/600 "Geist ED" fill=text
+elements/Ne Rect 71.4 747.9 34 38 r3 fill=tint-f032e6
+elements/Ne:number Text 74.4 762.7 start "10" widths=12.9 font=12/500 "Geist ED" fill=text2
+elements/Ne:symbol Text 79 778.8 start "Ne" widths=18.7 font=14/600 "Geist ED" fill=text
+elements/Na Rect 107.4 67.9 34 38 r3 fill=tint-e6194b
+elements/Na:number Text 110.4 82.7 start "11" widths=9.7 font=12/500 "Geist ED" fill=text2
+elements/Na:symbol Text 115.1 98.8 start "Na" widths=18.6 font=14/600 "Geist ED" fill=text
+elements/Mg Rect 107.4 107.9 34 38 r3 fill=tint-f58231
+elements/Mg:number Text 110.4 122.7 start "12" widths=12.4 font=12/500 "Geist ED" fill=text2
+elements/Mg:symbol Text 113.7 138.8 start "Mg" widths=21.3 font=14/600 "Geist ED" fill=text
+elements/Al Rect 107.4 547.9 34 38 r3 fill=tint-3cb44b
+elements/Al:number Text 110.4 562.7 start "13" widths=12.4 font=12/500 "Geist ED" fill=text2
+elements/Al:symbol Text 117.3 578.8 start "Al" widths=14.1 font=14/600 "Geist ED" fill=text
+elements/Si Rect 107.4 587.9 34 38 r3 fill=tint-42d4f4
+elements/Si:number Text 110.4 602.7 start "14" widths=12.4 font=12/500 "Geist ED" fill=text2
+elements/Si:symbol Text 117.8 618.8 start "Si" widths=13.1 font=14/600 "Geist ED" fill=text
+elements/P Rect 107.4 627.9 34 38 r3 fill=tint-ffe119
+elements/P:number Text 110.4 642.7 start "15" widths=12.6 font=12/500 "Geist ED" fill=text2
+elements/P:symbol Text 119.7 658.8 start "P" widths=9.3 font=14/600 "Geist ED" fill=text
+elements/S Rect 107.4 667.9 34 38 r3 fill=tint-ffe119
+elements/S:number Text 110.4 682.7 start "16" widths=12.1 font=12/500 "Geist ED" fill=text2
+elements/S:symbol Text 119.7 698.8 start "S" widths=9.4 font=14/600 "Geist ED" fill=text
+elements/Cl Rect 107.4 707.9 34 38 r3 fill=tint-911eb4
+elements/Cl:number Text 110.4 722.7 start "17" widths=11.2 font=12/500 "Geist ED" fill=text2
+elements/Cl:symbol Text 117.2 738.8 start "Cl" widths=14.3 font=14/600 "Geist ED" fill=text
+elements/Ar Rect 107.4 747.9 34 38 r3 fill=tint-f032e6
+elements/Ar:number Text 110.4 762.7 start "18" widths=12.4 font=12/500 "Geist ED" fill=text2
+elements/Ar:symbol Text 116.5 778.8 start "Ar" widths=15.7 font=14/600 "Geist ED" fill=text
+elements/K Rect 143.4 67.9 34 38 r3 fill=tint-e6194b
+elements/K:number Text 146.4 82.7 start "19" widths=12.1 font=12/500 "Geist ED" fill=text2
+elements/K:symbol Text 155.7 98.8 start "K" widths=9.4 font=14/600 "Geist ED" fill=text
+elements/Ca Rect 143.4 107.9 34 38 r3 fill=tint-f58231
+elements/Ca:number Text 146.4 122.7 start "20" widths=15.6 font=12/500 "Geist ED" fill=text2
+elements/Ca:symbol Text 151.2 138.8 start "Ca" widths=18.3 font=14/600 "Geist ED" fill=text
+elements/Sc Rect 143.4 147.9 34 38 r3 fill=tint-4363d8
+elements/Sc:number Text 146.4 162.7 start "21" widths=12.4 font=12/500 "Geist ED" fill=text2
+elements/Sc:symbol Text 151.6 178.8 start "Sc" widths=17.5 font=14/600 "Geist ED" fill=text
+elements/Ti Rect 143.4 187.9 34 38 r3 fill=tint-4363d8
+elements/Ti:number Text 146.4 202.7 start "22" widths=15.1 font=12/500 "Geist ED" fill=text2
+elements/Ti:symbol Text 154.4 218.8 start "Ti" widths=11.9 font=14/600 "Geist ED" fill=text
+elements/V Rect 143.4 227.9 34 38 r3 fill=tint-4363d8
+elements/V:number Text 146.4 242.7 start "23" widths=15.1 font=12/500 "Geist ED" fill=text2
+elements/V:symbol Text 155.4 258.8 start "V" widths=9.9 font=14/600 "Geist ED" fill=text
+elements/Cr Rect 143.4 267.9 34 38 r3 fill=tint-4363d8
+elements/Cr:number Text 146.4 282.7 start "24" widths=15.1 font=12/500 "Geist ED" fill=text2
+elements/Cr:symbol Text 152.4 298.8 start "Cr" widths=15.9 font=14/600 "Geist ED" fill=text
+elements/Mn Rect 143.4 307.9 34 38 r3 fill=tint-4363d8
+elements/Mn:number Text 146.4 322.7 start "25" widths=15.3 font=12/500 "Geist ED" fill=text2
+elements/Mn:symbol Text 149.8 338.8 start "Mn" widths=21 font=14/600 "Geist ED" fill=text
+elements/Fe Rect 143.4 347.9 34 38 r3 fill=tint-4363d8
+elements/Fe:number Text 146.4 362.7 start "26" widths=14.8 font=12/500 "Geist ED" fill=text2
+elements/Fe:symbol Text 152 378.8 start "Fe" widths=16.7 font=14/600 "Geist ED" fill=text
+elements/Co Rect 143.4 387.9 34 38 r3 fill=tint-4363d8
+elements/Co:number Text 146.4 402.7 start "27" widths=13.9 font=12/500 "Geist ED" fill=text2
+elements/Co:symbol Text 151.1 418.8 start "Co" widths=18.6 font=14/600 "Geist ED" fill=text
+elements/Ni Rect 143.4 427.9 34 38 r3 fill=tint-4363d8
+elements/Ni:number Text 146.4 442.7 start "28" widths=15.1 font=12/500 "Geist ED" fill=text2
+elements/Ni:symbol Text 153.2 458.8 start "Ni" widths=14.2 font=14/600 "Geist ED" fill=text
+elements/Cu Rect 143.4 467.9 34 38 r3 fill=tint-4363d8
+elements/Cu:number Text 146.4 482.7 start "29" widths=14.8 font=12/500 "Geist ED" fill=text2
+elements/Cu:symbol Text 151.1 498.8 start "Cu" widths=18.5 font=14/600 "Geist ED" fill=text
+elements/Zn Rect 143.4 507.9 34 38 r3 fill=tint-4363d8
+elements/Zn:number Text 146.4 522.7 start "30" widths=15.6 font=12/500 "Geist ED" fill=text2
+elements/Zn:symbol Text 152.1 538.8 start "Zn" widths=16.5 font=14/600 "Geist ED" fill=text
+elements/Ga Rect 143.4 547.9 34 38 r3 fill=tint-3cb44b
+elements/Ga:number Text 146.4 562.7 start "31" widths=12.4 font=12/500 "Geist ED" fill=text2
+elements/Ga:symbol Text 151.2 578.8 start "Ga" widths=18.3 font=14/600 "Geist ED" fill=text
+elements/Ge Rect 143.4 587.9 34 38 r3 fill=tint-42d4f4
+elements/Ge:number Text 146.4 602.7 start "32" widths=15.1 font=12/500 "Geist ED" fill=text2
+elements/Ge:symbol Text 151.1 618.8 start "Ge" widths=18.4 font=14/600 "Geist ED" fill=text
+elements/As Rect 143.4 627.9 34 38 r3 fill=tint-42d4f4
+elements/As:number Text 146.4 642.7 start "33" widths=15 font=12/500 "Geist ED" fill=text2
+elements/As:symbol Text 151.5 658.8 start "As" widths=17.7 font=14/600 "Geist ED" fill=text
+elements/Se Rect 143.4 667.9 34 38 r3 fill=tint-ffe119
+elements/Se:number Text 146.4 682.7 start "34" widths=15 font=12/500 "Geist ED" fill=text2
+elements/Se:symbol Text 151.5 698.8 start "Se" widths=17.6 font=14/600 "Geist ED" fill=text
+elements/Br Rect 143.4 707.9 34 38 r3 fill=tint-911eb4
+elements/Br:number Text 146.4 722.7 start "35" widths=15.2 font=12/500 "Geist ED" fill=text2
+elements/Br:symbol Text 152.6 738.8 start "Br" widths=15.5 font=14/600 "Geist ED" fill=text
+elements/Kr Rect 143.4 747.9 34 38 r3 fill=tint-f032e6
+elements/Kr:number Text 146.4 762.7 start "36" widths=14.7 font=12/500 "Geist ED" fill=text2
+elements/Kr:symbol Text 152.8 778.8 start "Kr" widths=15.1 font=14/600 "Geist ED" fill=text
+elements/Rb Rect 179.4 67.9 34 38 r3 fill=tint-e6194b
+elements/Rb:number Text 182.4 82.7 start "37" widths=13.9 font=12/500 "Geist ED" fill=text2
+elements/Rb:symbol Text 187.2 98.8 start "Rb" widths=18.3 font=14/600 "Geist ED" fill=text
+elements/Sr Rect 179.4 107.9 34 38 r3 fill=tint-f58231
+elements/Sr:number Text 182.4 122.7 start "38" widths=15 font=12/500 "Geist ED" fill=text2
+elements/Sr:symbol Text 188.8 138.8 start "Sr" widths=15.1 font=14/600 "Geist ED" fill=text
+elements/Y Rect 179.4 147.9 34 38 r3 fill=tint-4363d8
+elements/Y:number Text 182.4 162.7 start "39" widths=14.8 font=12/500 "Geist ED" fill=text2
+elements/Y:symbol Text 192.1 178.8 start "Y" widths=8.6 font=14/600 "Geist ED" fill=text
+elements/Zr Rect 179.4 187.9 34 38 r3 fill=tint-4363d8
+elements/Zr:number Text 182.4 202.7 start "40" widths=15.6 font=12/500 "Geist ED" fill=text2
+elements/Zr:symbol Text 189.5 218.8 start "Zr" widths=13.8 font=14/600 "Geist ED" fill=text
+elements/Nb Rect 179.4 227.9 34 38 r3 fill=tint-4363d8
+elements/Nb:number Text 182.4 242.7 start "41" widths=12.4 font=12/500 "Geist ED" fill=text2
+elements/Nb:symbol Text 186.8 258.8 start "Nb" widths=19.2 font=14/600 "Geist ED" fill=text
+elements/Mo Rect 179.4 267.9 34 38 r3 fill=tint-4363d8
+elements/Mo:number Text 182.4 282.7 start "42" widths=15.1 font=12/500 "Geist ED" fill=text2
+elements/Mo:symbol Text 185.8 298.8 start "Mo" widths=21.1 font=14/600 "Geist ED" fill=text
+elements/Tc Rect 179.4 307.9 34 38 r3 fill=tint-4363d8
+elements/Tc:number Text 182.4 322.7 start "43" widths=15 font=12/500 "Geist ED" fill=text2
+elements/Tc:symbol Text 188.2 338.8 start "Tc" widths=16.3 font=14/600 "Geist ED" fill=text
+elements/Ru Rect 179.4 347.9 34 38 r3 fill=tint-4363d8
+elements/Ru:number Text 182.4 362.7 start "44" widths=15.1 font=12/500 "Geist ED" fill=text2
+elements/Ru:symbol Text 187.4 378.8 start "Ru" widths=18 font=14/600 "Geist ED" fill=text
+elements/Rh Rect 179.4 387.9 34 38 r3 fill=tint-4363d8
+elements/Rh:number Text 182.4 402.7 start "45" widths=15.2 font=12/500 "Geist ED" fill=text2
+elements/Rh:symbol Text 187.3 418.8 start "Rh" widths=18.1 font=14/600 "Geist ED" fill=text
+elements/Pd Rect 179.4 427.9 34 38 r3 fill=tint-4363d8
+elements/Pd:number Text 182.4 442.7 start "46" widths=14.8 font=12/500 "Geist ED" fill=text2
+elements/Pd:symbol Text 187.4 458.8 start "Pd" widths=18 font=14/600 "Geist ED" fill=text
+elements/Ag Rect 179.4 467.9 34 38 r3 fill=tint-4363d8
+elements/Ag:number Text 182.4 482.7 start "47" widths=13.9 font=12/500 "Geist ED" fill=text2
+elements/Ag:symbol Text 187.1 498.8 start "Ag" widths=18.6 font=14/600 "Geist ED" fill=text
+elements/Cd Rect 179.4 507.9 34 38 r3 fill=tint-4363d8
+elements/Cd:number Text 182.4 522.7 start "48" widths=15 font=12/500 "Geist ED" fill=text2
+elements/Cd:symbol Text 186.9 538.8 start "Cd" widths=18.8 font=14/600 "Geist ED" fill=text
+elements/In Rect 179.4 547.9 34 38 r3 fill=tint-3cb44b
+elements/In:number Text 182.4 562.7 start "49" widths=14.8 font=12/500 "Geist ED" fill=text2
+elements/In:symbol Text 190.1 578.8 start "In" widths=12.5 font=14/600 "Geist ED" fill=text
+elements/Sn Rect 179.4 587.9 34 38 r3 fill=tint-3cb44b
+elements/Sn:number Text 182.4 602.7 start "50" widths=15.8 font=12/500 "Geist ED" fill=text2
+elements/Sn:symbol Text 187.5 618.8 start "Sn" widths=17.8 font=14/600 "Geist ED" fill=text
+elements/Sb Rect 179.4 627.9 34 38 r3 fill=tint-42d4f4
+elements/Sb:number Text 182.4 642.7 start "51" widths=12.6 font=12/500 "Geist ED" fill=text2
+elements/Sb:symbol Text 187.3 658.8 start "Sb" widths=18 font=14/600 "Geist ED" fill=text
+elements/Te Rect 179.4 667.9 34 38 r3 fill=tint-42d4f4
+elements/Te:number Text 182.4 682.7 start "52" widths=15.3 font=12/500 "Geist ED" fill=text2
+elements/Te:symbol Text 188.1 698.8 start "Te" widths=16.5 font=14/600 "Geist ED" fill=text
+elements/I Rect 179.4 707.9 34 38 r3 fill=tint-911eb4
+elements/I:number Text 182.4 722.7 start "53" widths=15.2 font=12/500 "Geist ED" fill=text2
+elements/I:symbol Text 194.3 738.8 start "I" widths=4.1 font=14/600 "Geist ED" fill=text
+elements/Xe Rect 179.4 747.9 34 38 r3 fill=tint-f032e6
+elements/Xe:number Text 182.4 762.7 start "54" widths=15.2 font=12/500 "Geist ED" fill=text2
+elements/Xe:symbol Text 187.6 778.8 start "Xe" widths=17.5 font=14/600 "Geist ED" fill=text
+elements/Cs Rect 215.4 67.9 34 38 r3 fill=tint-e6194b
+elements/Cs:number Text 218.4 82.7 start "55" widths=15.4 font=12/500 "Geist ED" fill=text2
+elements/Cs:symbol Text 223.4 98.8 start "Cs" widths=17.9 font=14/600 "Geist ED" fill=text
+elements/Ba Rect 215.4 107.9 34 38 r3 fill=tint-f58231
+elements/Ba:number Text 218.4 122.7 start "56" widths=14.9 font=12/500 "Geist ED" fill=text2
+elements/Ba:symbol Text 223.4 138.8 start "Ba" widths=17.9 font=14/600 "Geist ED" fill=text
+elements/La Rect 299.4 147.9 34 38 r3 fill=tint-9a6324
+elements/La:number Text 302.4 162.7 start "57" widths=14.1 font=12/500 "Geist ED" fill=text2
+elements/La:symbol Text 308.2 178.8 start "La" widths=16.3 font=14/600 "Geist ED" fill=text
+elements/Ce Rect 299.4 187.9 34 38 r3 fill=tint-9a6324
+elements/Ce:number Text 302.4 202.7 start "58" widths=15.2 font=12/500 "Geist ED" fill=text2
+elements/Ce:symbol Text 307.2 218.8 start "Ce" widths=18.4 font=14/600 "Geist ED" fill=text
+elements/Pr Rect 299.4 227.9 34 38 r3 fill=tint-9a6324
+elements/Pr:number Text 302.4 242.7 start "59" widths=15 font=12/500 "Geist ED" fill=text2
+elements/Pr:symbol Text 308.8 258.8 start "Pr" widths=15 font=14/600 "Geist ED" fill=text
+elements/Nd Rect 299.4 267.9 34 38 r3 fill=tint-9a6324
+elements/Nd:number Text 302.4 282.7 start "60" widths=15.3 font=12/500 "Geist ED" fill=text2
+elements/Nd:symbol Text 306.8 298.8 start "Nd" widths=19.2 font=14/600 "Geist ED" fill=text
+elements/Pm Rect 299.4 307.9 34 38 r3 fill=tint-9a6324
+elements/Pm:number Text 302.4 322.7 start "61" widths=12.1 font=12/500 "Geist ED" fill=text2
+elements/Pm:symbol Text 305.5 338.8 start "Pm" widths=21.8 font=14/600 "Geist ED" fill=text
+elements/Sm Rect 299.4 347.9 34 38 r3 fill=tint-9a6324
+elements/Sm:number Text 302.4 362.7 start "62" widths=14.8 font=12/500 "Geist ED" fill=text2
+elements/Sm:symbol Text 305.4 378.8 start "Sm" widths=21.8 font=14/600 "Geist ED" fill=text
+elements/Eu Rect 299.4 387.9 34 38 r3 fill=tint-9a6324
+elements/Eu:number Text 302.4 402.7 start "63" widths=14.7 font=12/500 "Geist ED" fill=text2
+elements/Eu:symbol Text 307.9 418.8 start "Eu" widths=17 font=14/600 "Geist ED" fill=text
+elements/Gd Rect 299.4 427.9 34 38 r3 fill=tint-9a6324
+elements/Gd:number Text 302.4 442.7 start "64" widths=14.8 font=12/500 "Geist ED" fill=text2
+elements/Gd:symbol Text 306.9 458.8 start "Gd" widths=18.9 font=14/600 "Geist ED" fill=text
+elements/Tb Rect 299.4 467.9 34 38 r3 fill=tint-9a6324
+elements/Tb:number Text 302.4 482.7 start "65" widths=14.9 font=12/500 "Geist ED" fill=text2
+elements/Tb:symbol Text 307.9 498.8 start "Tb" widths=16.9 font=14/600 "Geist ED" fill=text
+elements/Dy Rect 299.4 507.9 34 38 r3 fill=tint-9a6324
+elements/Dy:number Text 302.4 522.7 start "66" widths=14.5 font=12/500 "Geist ED" fill=text2
+elements/Dy:symbol Text 307.4 538.8 start "Dy" widths=17.9 font=14/600 "Geist ED" fill=text
+elements/Ho Rect 299.4 547.9 34 38 r3 fill=tint-9a6324
+elements/Ho:number Text 302.4 562.7 start "67" widths=13.6 font=12/500 "Geist ED" fill=text2
+elements/Ho:symbol Text 307.1 578.8 start "Ho" widths=18.5 font=14/600 "Geist ED" fill=text
+elements/Er Rect 299.4 587.9 34 38 r3 fill=tint-9a6324
+elements/Er:number Text 302.4 602.7 start "68" widths=14.7 font=12/500 "Geist ED" fill=text2
+elements/Er:symbol Text 309.2 618.8 start "Er" widths=14.3 font=14/600 "Geist ED" fill=text
+elements/Tm Rect 299.4 627.9 34 38 r3 fill=tint-9a6324
+elements/Tm:number Text 302.4 642.7 start "69" widths=14.5 font=12/500 "Geist ED" fill=text2
+elements/Tm:symbol Text 306 658.8 start "Tm" widths=20.7 font=14/600 "Geist ED" fill=text
+elements/Yb Rect 299.4 667.9 34 38 r3 fill=tint-9a6324
+elements/Yb:number Text 302.4 682.7 start "70" widths=14.4 font=12/500 "Geist ED" fill=text2
+elements/Yb:symbol Text 307.7 698.8 start "Yb" widths=17.3 font=14/600 "Geist ED" fill=text
+elements/Lu Rect 299.4 707.9 34 38 r3 fill=tint-9a6324
+elements/Lu:number Text 302.4 722.7 start "71" widths=11.2 font=12/500 "Geist ED" fill=text2
+elements/Lu:symbol Text 308.1 738.8 start "Lu" widths=16.6 font=14/600 "Geist ED" fill=text
+elements/Hf Rect 215.4 187.9 34 38 r3 fill=tint-4363d8
+elements/Hf:number Text 218.4 202.7 start "72" widths=13.9 font=12/500 "Geist ED" fill=text2
+elements/Hf:symbol Text 224.3 218.8 start "Hf" widths=16.1 font=14/600 "Geist ED" fill=text
+elements/Ta Rect 215.4 227.9 34 38 r3 fill=tint-4363d8
+elements/Ta:number Text 218.4 242.7 start "73" widths=13.9 font=12/500 "Geist ED" fill=text2
+elements/Ta:symbol Text 224.2 258.8 start "Ta" widths=16.3 font=14/600 "Geist ED" fill=text
+elements/W Rect 215.4 267.9 34 38 r3 fill=tint-4363d8
+elements/W:number Text 218.4 282.7 start "74" widths=13.9 font=12/500 "Geist ED" fill=text2
+elements/W:symbol Text 225.4 298.8 start "W" widths=13.9 font=14/600 "Geist ED" fill=text
+elements/Re Rect 215.4 307.9 34 38 r3 fill=tint-4363d8
+elements/Re:number Text 218.4 322.7 start "75" widths=14.1 font=12/500 "Geist ED" fill=text2
+elements/Re:symbol Text 223.4 338.8 start "Re" widths=17.9 font=14/600 "Geist ED" fill=text
+elements/Os Rect 215.4 347.9 34 38 r3 fill=tint-4363d8
+elements/Os:number Text 218.4 362.7 start "76" widths=13.6 font=12/500 "Geist ED" fill=text2
+elements/Os:symbol Text 223.1 378.8 start "Os" widths=18.4 font=14/600 "Geist ED" fill=text
+elements/Ir Rect 215.4 387.9 34 38 r3 fill=tint-4363d8
+elements/Ir:number Text 218.4 402.7 start "77" widths=12.7 font=12/500 "Geist ED" fill=text2
+elements/Ir:symbol Text 227.5 418.8 start "Ir" widths=9.8 font=14/600 "Geist ED" fill=text
+elements/Pt Rect 215.4 427.9 34 38 r3 fill=tint-4363d8
+elements/Pt:number Text 218.4 442.7 start "78" widths=13.9 font=12/500 "Geist ED" fill=text2
+elements/Pt:symbol Text 224.7 458.8 start "Pt" widths=15.3 font=14/600 "Geist ED" fill=text
+elements/Au Rect 215.4 467.9 34 38 r3 fill=tint-4363d8
+elements/Au:number Text 218.4 482.7 start "79" widths=13.6 font=12/500 "Geist ED" fill=text2
+elements/Au:symbol Text 223.2 498.8 start "Au" widths=18.3 font=14/600 "Geist ED" fill=text
+elements/Hg Rect 215.4 507.9 34 38 r3 fill=tint-4363d8
+elements/Hg:number Text 218.4 522.7 start "80" widths=15.6 font=12/500 "Geist ED" fill=text2
+elements/Hg:symbol Text 223 538.8 start "Hg" widths=18.7 font=14/600 "Geist ED" fill=text
+elements/Tl Rect 215.4 547.9 34 38 r3 fill=tint-3cb44b
+elements/Tl:number Text 218.4 562.7 start "81" widths=12.4 font=12/500 "Geist ED" fill=text2
+elements/Tl:symbol Text 226.2 578.8 start "Tl" widths=12.3 font=14/600 "Geist ED" fill=text
+elements/Pb Rect 215.4 587.9 34 38 r3 fill=tint-3cb44b
+elements/Pb:number Text 218.4 602.7 start "82" widths=15.1 font=12/500 "Geist ED" fill=text2
+elements/Pb:symbol Text 223.4 618.8 start "Pb" widths=18 font=14/600 "Geist ED" fill=text
+elements/Bi Rect 215.4 627.9 34 38 r3 fill=tint-3cb44b
+elements/Bi:number Text 218.4 642.7 start "83" widths=15 font=12/500 "Geist ED" fill=text2
+elements/Bi:symbol Text 225.6 658.8 start "Bi" widths=13.5 font=14/600 "Geist ED" fill=text
+elements/Po Rect 215.4 667.9 34 38 r3 fill=tint-42d4f4
+elements/Po:number Text 218.4 682.7 start "84" widths=15 font=12/500 "Geist ED" fill=text2
+elements/Po:symbol Text 223.5 698.8 start "Po" widths=17.7 font=14/600 "Geist ED" fill=text
+elements/At Rect 215.4 707.9 34 38 r3 fill=tint-911eb4
+elements/At:number Text 218.4 722.7 start "85" widths=15.2 font=12/500 "Geist ED" fill=text2
+elements/At:symbol Text 224.4 738.8 start "At" widths=15.9 font=14/600 "Geist ED" fill=text
+elements/Rn Rect 215.4 747.9 34 38 r3 fill=tint-f032e6
+elements/Rn:number Text 218.4 762.7 start "86" widths=14.7 font=12/500 "Geist ED" fill=text2
+elements/Rn:symbol Text 223.3 778.8 start "Rn" widths=18.1 font=14/600 "Geist ED" fill=text
+elements/Fr Rect 251.4 67.9 34 38 r3 fill=tint-e6194b
+elements/Fr:number Text 254.4 82.7 start "87" widths=13.9 font=12/500 "Geist ED" fill=text2
+elements/Fr:symbol Text 261.3 98.8 start "Fr" widths=14.1 font=14/600 "Geist ED" fill=text
+elements/Ra Rect 251.4 107.9 34 38 r3 fill=tint-f58231
+elements/Ra:number Text 254.4 122.7 start "88" widths=15 font=12/500 "Geist ED" fill=text2
+elements/Ra:symbol Text 259.5 138.8 start "Ra" widths=17.8 font=14/600 "Geist ED" fill=text
+elements/Ac Rect 335.4 147.9 34 38 r3 fill=tint-808080
+elements/Ac:number Text 338.4 162.7 start "89" widths=14.8 font=12/500 "Geist ED" fill=text2
+elements/Ac:symbol Text 343.3 178.8 start "Ac" widths=18 font=14/600 "Geist ED" fill=text
+elements/Th Rect 335.4 187.9 34 38 r3 fill=tint-808080
+elements/Th:number Text 338.4 202.7 start "90" widths=15.3 font=12/500 "Geist ED" fill=text2
+elements/Th:symbol Text 344.1 218.8 start "Th" widths=16.6 font=14/600 "Geist ED" fill=text
+elements/Pa Rect 335.4 227.9 34 38 r3 fill=tint-808080
+elements/Pa:number Text 338.4 242.7 start "91" widths=12.1 font=12/500 "Geist ED" fill=text2
+elements/Pa:symbol Text 343.7 258.8 start "Pa" widths=17.4 font=14/600 "Geist ED" fill=text
+elements/U Rect 335.4 267.9 34 38 r3 fill=tint-808080
+elements/U:number Text 338.4 282.7 start "92" widths=14.8 font=12/500 "Geist ED" fill=text2
+elements/U:symbol Text 347.5 298.8 start "U" widths=9.8 font=14/600 "Geist ED" fill=text
+elements/Np Rect 335.4 307.9 34 38 r3 fill=tint-808080
+elements/Np:number Text 338.4 322.7 start "93" widths=14.8 font=12/500 "Geist ED" fill=text2
+elements/Np:symbol Text 342.8 338.8 start "Np" widths=19.2 font=14/600 "Geist ED" fill=text
+elements/Pu Rect 335.4 347.9 34 38 r3 fill=tint-808080
+elements/Pu:number Text 338.4 362.7 start "94" widths=14.8 font=12/500 "Geist ED" fill=text2
+elements/Pu:symbol Text 343.5 378.8 start "Pu" widths=17.7 font=14/600 "Geist ED" fill=text
+elements/Am Rect 335.4 387.9 34 38 r3 fill=tint-808080
+elements/Am:number Text 338.4 402.7 start "95" widths=15 font=12/500 "Geist ED" fill=text2
+elements/Am:symbol Text 341.2 418.8 start "Am" widths=22.4 font=14/600 "Geist ED" fill=text
+elements/Cm Rect 335.4 427.9 34 38 r3 fill=tint-808080
+elements/Cm:number Text 338.4 442.7 start "96" widths=14.5 font=12/500 "Geist ED" fill=text2
+elements/Cm:symbol Text 341 458.8 start "Cm" widths=22.6 font=14/600 "Geist ED" fill=text
+elements/Bk Rect 335.4 467.9 34 38 r3 fill=tint-808080
+elements/Bk:number Text 338.4 482.7 start "97" widths=13.6 font=12/500 "Geist ED" fill=text2
+elements/Bk:symbol Text 343.1 498.8 start "Bk" widths=18.5 font=14/600 "Geist ED" fill=text
+elements/Cf Rect 335.4 507.9 34 38 r3 fill=tint-808080
+elements/Cf:number Text 338.4 522.7 start "98" widths=14.8 font=12/500 "Geist ED" fill=text2
+elements/Cf:symbol Text 344.3 538.8 start "Cf" widths=16.1 font=14/600 "Geist ED" fill=text
+elements/Es Rect 335.4 547.9 34 38 r3 fill=tint-808080
+elements/Es:number Text 338.4 562.7 start "99" widths=14.5 font=12/500 "Geist ED" fill=text2
+elements/Es:symbol Text 344.2 578.8 start "Es" widths=16.4 font=14/600 "Geist ED" fill=text
+elements/Fm Rect 335.4 587.9 34 38 r3 fill=tint-808080
+elements/Fm:number Text 338.4 602.7 start "100" widths=21 font=12/500 "Geist ED" fill=text2
+elements/Fm:symbol Text 341.9 618.8 start "Fm" widths=20.9 font=14/600 "Geist ED" fill=text
+elements/Md Rect 335.4 627.9 34 38 r3 fill=tint-808080
+elements/Md:number Text 338.4 642.7 start "101" widths=17.8 font=12/500 "Geist ED" fill=text2
+elements/Md:symbol Text 341.7 658.8 start "Md" widths=21.3 font=14/600 "Geist ED" fill=text
+elements/No Rect 335.4 667.9 34 38 r3 fill=tint-808080
+elements/No:number Text 338.4 682.7 start "102" widths=20.5 font=12/500 "Geist ED" fill=text2
+elements/No:symbol Text 342.9 698.8 start "No" widths=18.9 font=14/600 "Geist ED" fill=text
+elements/Lr Rect 335.4 707.9 34 38 r3 fill=tint-808080
+elements/Lr:number Text 338.4 722.7 start "103" widths=20.4 font=12/500 "Geist ED" fill=text2
+elements/Lr:symbol Text 345.4 738.8 start "Lr" widths=13.9 font=14/600 "Geist ED" fill=text
+elements/Rf Rect 251.4 187.9 34 38 r3 fill=tint-4363d8
+elements/Rf:number Text 254.4 202.7 start "104" widths=20.5 font=12/500 "Geist ED" fill=text2
+elements/Rf:symbol Text 260.5 218.8 start "Rf" widths=15.7 font=14/600 "Geist ED" fill=text
+elements/Db Rect 251.4 227.9 34 38 r3 fill=tint-4363d8
+elements/Db:number Text 254.4 242.7 start "105" widths=20.6 font=12/500 "Geist ED" fill=text2
+elements/Db:symbol Text 259.1 258.8 start "Db" widths=18.6 font=14/600 "Geist ED" fill=text
+elements/Sg Rect 251.4 267.9 34 38 r3 fill=tint-4363d8
+elements/Sg:number Text 254.4 282.7 start "106" widths=20.2 font=12/500 "Geist ED" fill=text2
+elements/Sg:symbol Text 259.3 298.8 start "Sg" widths=18 font=14/600 "Geist ED" fill=text
+elements/Bh Rect 251.4 307.9 34 38 r3 fill=tint-4363d8
+elements/Bh:number Text 254.4 322.7 start "107" widths=19.3 font=12/500 "Geist ED" fill=text2
+elements/Bh:symbol Text 259.3 338.8 start "Bh" widths=18.1 font=14/600 "Geist ED" fill=text
+elements/Hs Rect 251.4 347.9 34 38 r3 fill=tint-4363d8
+elements/Hs:number Text 254.4 362.7 start "108" widths=20.4 font=12/500 "Geist ED" fill=text2
+elements/Hs:symbol Text 259.5 378.8 start "Hs" widths=17.8 font=14/600 "Geist ED" fill=text
+elements/Mt Rect 251.4 387.9 34 38 r3 fill=tint-4363d8
+elements/Mt:number Text 254.4 402.7 start "109" widths=20.2 font=12/500 "Geist ED" fill=text2
+elements/Mt:symbol Text 259.1 418.8 start "Mt" widths=18.6 font=14/600 "Geist ED" fill=text
+elements/Ds Rect 251.4 427.9 34 38 r3 fill=tint-4363d8
+elements/Ds:number Text 254.4 442.7 start "110" widths=17.8 font=12/500 "Geist ED" fill=text2
+elements/Ds:symbol Text 259.5 458.8 start "Ds" widths=17.7 font=14/600 "Geist ED" fill=text
+elements/Rg Rect 251.4 467.9 34 38 r3 fill=tint-4363d8
+elements/Rg:number Text 254.4 482.7 start "111" widths=14.6 font=12/500 "Geist ED" fill=text2
+elements/Rg:symbol Text 259.2 498.8 start "Rg" widths=18.3 font=14/600 "Geist ED" fill=text
+elements/Cn Rect 251.4 507.9 34 38 r3 fill=tint-4363d8
+elements/Cn:number Text 254.4 522.7 start "112" widths=17.3 font=12/500 "Geist ED" fill=text2
+elements/Cn:symbol Text 259.1 538.8 start "Cn" widths=18.6 font=14/600 "Geist ED" fill=text
+elements/Nh Rect 251.4 547.9 34 38 r3 fill=tint-3cb44b
+elements/Nh:number Text 254.4 562.7 start "113" widths=17.2 font=12/500 "Geist ED" fill=text2
+elements/Nh:symbol Text 258.9 578.8 start "Nh" widths=18.9 font=14/600 "Geist ED" fill=text
+elements/Fl Rect 251.4 587.9 34 38 r3 fill=tint-3cb44b
+elements/Fl:number Text 254.4 602.7 start "114" widths=17.3 font=12/500 "Geist ED" fill=text2
+elements/Fl:symbol Text 262.1 618.8 start "Fl" widths=12.6 font=14/600 "Geist ED" fill=text
+elements/Mc Rect 251.4 627.9 34 38 r3 fill=tint-3cb44b
+elements/Mc:number Text 254.4 642.7 start "115" widths=17.4 font=12/500 "Geist ED" fill=text2
+elements/Mc:symbol Text 258 658.8 start "Mc" widths=20.7 font=14/600 "Geist ED" fill=text
+elements/Lv Rect 251.4 667.9 34 38 r3 fill=tint-3cb44b
+elements/Lv:number Text 254.4 682.7 start "116" widths=17 font=12/500 "Geist ED" fill=text2
+elements/Lv:symbol Text 260.2 698.8 start "Lv" widths=16.4 font=14/600 "Geist ED" fill=text
+elements/Ts Rect 251.4 707.9 34 38 r3 fill=tint-911eb4
+elements/Ts:number Text 254.4 722.7 start "117" widths=16.1 font=12/500 "Geist ED" fill=text2
+elements/Ts:symbol Text 260.4 738.8 start "Ts" widths=15.9 font=14/600 "Geist ED" fill=text
+elements/Og Rect 251.4 747.9 34 38 r3 fill=tint-f032e6
+elements/Og:number Text 254.4 762.7 start "118" widths=17.2 font=12/500 "Geist ED" fill=text2
+elements/Og:symbol Text 258.7 778.8 start "Og" widths=19.4 font=14/600 "Geist ED" fill=text
+categories/alkali-metal Rect 16 804.9 12 12 r2 fill=tint-e6194b stroke=border strokeWidth=1
+categories/alkali-metal:label Text 32 815.7 start "Alkali metal" widths=67.8 font=12/500 "Geist ED" fill=text
+categories/alkaline-earth-metal Rect 115.8 804.9 12 12 r2 fill=tint-f58231 stroke=border strokeWidth=1
+categories/alkaline-earth-metal:label Text 131.8 815.7 start "Alkaline earth metal" widths=115.1 font=12/500 "Geist ED" fill=text
+categories/transition-metal Rect 262.9 804.9 12 12 r2 fill=tint-4363d8 stroke=border strokeWidth=1
+categories/transition-metal:label Text 278.9 815.7 start "Transition metal" widths=92.7 font=12/500 "Geist ED" fill=text
+categories/post-transition-metal Rect 16 826.9 12 12 r2 fill=tint-3cb44b stroke=border strokeWidth=1
+categories/post-transition-metal:label Text 32 837.7 start "Post-transition metal" widths=122.1 font=12/500 "Geist ED" fill=text
+categories/metalloid Rect 170.1 826.9 12 12 r2 fill=tint-42d4f4 stroke=border strokeWidth=1
+categories/metalloid:label Text 186.1 837.7 start "Metalloid" widths=53.5 font=12/500 "Geist ED" fill=text
+categories/nonmetal Rect 255.6 826.9 12 12 r2 fill=tint-ffe119 stroke=border strokeWidth=1
+categories/nonmetal:label Text 271.6 837.7 start "Nonmetal" widths=55.7 font=12/500 "Geist ED" fill=text
+categories/halogen Rect 16 848.9 12 12 r2 fill=tint-911eb4 stroke=border strokeWidth=1
+categories/halogen:label Text 32 859.7 start "Halogen" widths=47.1 font=12/500 "Geist ED" fill=text
+categories/noble-gas Rect 95.1 848.9 12 12 r2 fill=tint-f032e6 stroke=border strokeWidth=1
+categories/noble-gas:label Text 111.1 859.7 start "Noble gas" widths=57 font=12/500 "Geist ED" fill=text
+categories/lanthanide Rect 184.1 848.9 12 12 r2 fill=tint-9a6324 stroke=border strokeWidth=1
+categories/lanthanide:label Text 200.1 859.7 start "Lanthanide" widths=64.1 font=12/500 "Geist ED" fill=text
+categories/actinide Rect 280.2 848.9 12 12 r2 fill=tint-808080 stroke=border strokeWidth=1
+categories/actinide:label Text 296.2 859.7 start "Actinide" widths=47.4 font=12/500 "Geist ED" fill=text

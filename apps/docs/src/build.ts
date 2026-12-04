@@ -29,6 +29,7 @@ import { exportOf } from "./islands/exports.ts"
 import * as Gallery from "./islands/Gallery.ts"
 import * as Play from "./islands/Play.ts"
 import * as Room from "./islands/Room.ts"
+import * as Timing from "./islands/Timing.ts"
 import { exampleMd, galleryMd, type Listed, llms, pageMd, playMd } from "./markdown.ts"
 import type * as Page from "./Page.ts"
 import { playProps } from "./playStart.ts"
@@ -330,6 +331,11 @@ const emit = async (
 }
 
 const drawingsOf = (b: Built): Drawing => ({ _tag: "forms", forms: b.forms })
+
+/** The islands an example may name (`island`), each starting on first use under its drawing. */
+const sheetIslands: Readonly<
+  Record<string, { readonly render: (key: string, e: Example) => Effect.Effect<HtmlServer.Rendered<unknown>> }>
+> = { Timing }
 const nameOf = (key: Key | typeof custom): string => (isKey(key) ? names[key] : ownTypeName)
 
 // An example's sheet ------------------------------------------------------------------------------------------------
@@ -354,6 +360,21 @@ for (const [i, b] of built.entries()) {
         exportOf[boardKey]
       })\n`,
       "boards"
+    ))
+  }
+  if (e.island !== undefined) {
+    const own = sheetIslands[e.island]
+    if (own === undefined) throw new Error(`example ${e.id}: no island ${e.island} under src/islands`)
+    islands.push({
+      key: e.island.toLowerCase(),
+      rendered: await run(own.render(e.island.toLowerCase(), e)),
+      deferred: true
+    })
+    used.push(entry(
+      e.island.toLowerCase(),
+      `import { onFirstUse } from "../src/islands/load.ts"\nonFirstUse(${
+        JSON.stringify(e.island)
+      }, false, () => import("../src/islands/${e.island}.ts"))\n`
     ))
   }
   write(`e/${e.id}.svg`, Svg.write(b.at[0]!.drawn.scene, { scheme: "auto" }))
@@ -391,7 +412,8 @@ for (const [i, b] of built.entries()) {
         prev: built[i - 1]?.example,
         next: built[i + 1]?.example,
         guide: guideOf(e),
-        board: boardKey !== undefined
+        board: boardKey !== undefined,
+        island: e.island
       }),
       {},
       once

@@ -39,7 +39,7 @@ export default Example.make({
 The metadata is a Schema value (`Example.Meta`), and the gallery, its search and the tests all read it. A field that
 does not decode throws when the file loads, naming the example.
 
-Four optional fields serve the feature examples (catalog §B):
+Five optional fields serve the feature examples (catalog §B):
 
 - `look`: a look over the standard one, as `Look.override` reads it (the CLI's `--look`); every drawing uses it.
 - `code`: `code("<id>.ts")`, a file under `examples/code` that uses what the example is about (a morph, the CLI, an
@@ -49,6 +49,8 @@ Four optional fields serve the feature examples (catalog §B):
 - `also`: more drawings under the first, each with a caption: the same text drawn by another type (`diagram`, a
   type's `Diagram.network` drawing before it has one of its own), another text in the example's format (`text`,
   the model after an edit), in one scheme (`scheme`), or at one width (`width`).
+- `island`: an island under the drawing, by its module's name under `src/islands` (`Timing`, which times layout in
+  the reader's browser): it renders from the example and starts on first use, and `build.ts` lists the names.
 
 Data files are JSON, CSV or text (`data("bart-yellow-line.csv")`); a dataset fetched from the web is committed with
 where and when it was read, and nothing is fetched again.

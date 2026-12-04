@@ -1,0 +1,88 @@
+import * as Schema from "effect/Schema"
+import * as Example from "../src/Example.ts"
+import { dataJson } from "../src/files.ts"
+
+const Figures = Schema.Struct({
+  start: Schema.Finite,
+  startP95: Schema.Finite,
+  step: Schema.Finite,
+  frameP95: Schema.Finite,
+  worstFrame: Schema.Finite
+})
+const { data, value } = dataJson(
+  "drag-times.json",
+  Schema.Struct({
+    at: Schema.String,
+    command: Schema.String,
+    machine: Schema.Struct({ cpu: Schema.String, bun: Schema.String, load: Schema.Array(Schema.Finite) }),
+    sizes: Schema.Array(Schema.Struct({
+      nodes: Schema.Finite,
+      limits: Figures,
+      parts: Schema.Array(Schema.Struct({ part: Schema.String, states: Schema.Finite, ...Figures.fields }))
+    }))
+  })
+)
+type Size = (typeof value.sizes)[number]
+
+// Each figure the release gate judges, as bench/release.ts names it, in µs so that a step's fraction of a
+// microsecond still reads.
+const figures = [
+  ["start", "start"],
+  ["startP95", "start p95"],
+  ["step", "a step"],
+  ["frameP95", "frame p95"],
+  ["worstFrame", "worst frame"]
+] as const
+const us = (ms: number) => Math.round(ms * 10000) / 10
+const chart = (size: Size) =>
+  [
+    "---",
+    "config:",
+    "  xyChart:",
+    "    showDataLabel: true",
+    "---",
+    "xychart horizontal",
+    `  title "Dragging on a chain of ${size.nodes} nodes, µs"`,
+    `  x-axis [${figures.map(([, name]) => `"${name}"`).join(", ")}]`,
+    "  y-axis \"µs\"",
+    ...size.parts.map((p) => `  bar "${p.part}" [${figures.map(([k]) => us(p[k])).join(", ")}]`),
+    `  line "limit" [${figures.map(([k]) => us(size.limits[k])).join(", ")}]`
+  ].join("\n")
+
+const [hundred, more] = value.sizes
+if (hundred === undefined || more === undefined) throw new Error("drag-times.json has fewer than two sizes")
+const over = value.sizes.flatMap((s) =>
+  s.parts.flatMap((p) =>
+    figures.filter(([k]) => p[k] > s.limits[k]).map(([k, name]) =>
+      `${p.part}'s ${name} at ${s.nodes} nodes (${us(p[k])} µs of ${us(s.limits[k])})`
+    )
+  )
+)
+const load = value.machine.load.map((l) => Math.round(l)).join(" and ")
+
+export default Example.make({
+  id: "perf-drag-step",
+  title: "Drag start and step times",
+  types: ["xychart"],
+  features: ["perf", "drag"],
+  level: 2,
+  source: {
+    from: "own",
+    cite:
+      `bench/measure.ts --only drag with bench/probes/drag-algebra.ts (0.1.0-beta.0's bench/drag.ts is gone), on an ${value.machine.cpu} with bun ${
+        value.machine.bun.split(" ")[0]
+      }; the limits from bench/budgets.json drag, as bench/release.ts reads them`,
+    command: "bun --conditions=@effect-diagram/source apps/docs/scripts/timings.ts",
+    at: value.at
+  },
+  story:
+    `How fast a drag answers on a chain of ${hundred.nodes} nodes, and of ${more.nodes} below: the first feedback after a press (start: the upper median of 9 presses, and the 95th percentile of 200), one pointer move (a step), a frame's 95th percentile and the worst frame, for a node (${
+      hundred.parts.find((p) => p.part === "a node")?.states
+    } state) and a line's end (one state per node). The line is each figure's limit. ${
+      over.length === 0 ? "Every figure is within its limit." : `Over its limit: ${over.join("; ")}.`
+    } Measured at load ${load} on a machine shared with other runs, which moves the worst frame, a single frame, most.`,
+  format: "mermaid",
+  text: chart(hundred),
+  data: [data],
+  also: [{ caption: `The same drags on a chain of ${more.nodes} nodes`, text: chart(more) }]
+})

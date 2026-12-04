@@ -44,6 +44,7 @@ import * as edit from "../examples/code/motion-edit-plays.ts"
 import * as reduced from "../examples/code/motion-reduced.ts"
 import * as bytesPer from "../examples/code/perf-bytes-per-import.ts"
 import * as longSequence from "../examples/code/perf-large-sequence.ts"
+import * as layoutLive from "../examples/code/perf-layout-budgets.ts"
 import * as pngCli from "../examples/code/png-cli-draw.ts"
 import * as room from "../examples/code/room-phone-desktop.ts"
 import * as transcript from "../examples/code/testing-mcp-transcript.ts"
@@ -54,6 +55,7 @@ import catalog from "../src/catalog.json" with { type: "json" }
 import { alsoAs, at, prepareExample } from "../src/draw.ts"
 import type { Example } from "../src/Example.ts"
 import { data, examples, read } from "../src/files.ts"
+import * as Timing from "../src/islands/Timing.ts"
 import { keys } from "../src/types.ts"
 
 const all = await examples()
@@ -93,6 +95,20 @@ const checks: Readonly<Record<string, () => void | Promise<void>>> = {
     expect(said[6]?.[2]).toMatch(/^1\.25 /)
     expect(said[6]?.[1]).toBe(said[5]?.[1])
     expect(said[7]?.[2]).toBe("1 0 0")
+  },
+  "perf-layout-budgets": async () => {
+    // The island carries the gate's three graphs and limits; the code it runs places every node and times each one.
+    const e = byId("perf-layout-budgets")
+    const props = Timing.propsOf(e)
+    expect(props.rows.map((r) => [r.nodes, r.limitMs])).toEqual([[20, 0.5], [50, 1], [200, 5]])
+    for (const r of props.rows) {
+      const graph = r.graph as layoutLive.Graph
+      expect(layoutLive.layOut(graph).x.length, `${r.nodes}`).toBe(r.nodes)
+      expect(layoutLive.medianMs(graph, 3), `${r.nodes}`).toBeGreaterThan(0)
+    }
+    // Served, the table's browser column is empty until a reader presses the button.
+    const served = await Effect.runPromise(Timing.render("timing", e))
+    expect(served.html).toContain("Time it in this browser")
   },
   "perf-large-sequence": () => {
     // All 300 messages drawn, narrow and wide, and no word shrinks: the drawing grows down instead.

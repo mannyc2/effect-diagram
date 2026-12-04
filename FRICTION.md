@@ -3532,9 +3532,9 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
 
 ## 2026-12-04: bytes docs page /, 174,900 -> 179,900 (the gallery grows)
 
-- Step and commit: 13 (lane ex-charts-maps), the commit that adds this entry; the row in that commit
+- Step and commit: 13 (lane ex-charts-maps), 9a0d26a7; the row in that commit
 - Measurement: 179,867 B gzip by `bun bench/gates/bytes.ts` after `bun run docs:build` on the lane (load 35.22),
-  rounded up to 100 B. Rewrite at eaa52ad3, which the lane merged, weighs 169,144 (NOTES.md, step 14).
+  rounded up to 100 B; 179,862 at f9b366eb, the own rows' facts read again. Rewrite at eaa52ad3, which the lane merged, weighs 169,144 (NOTES.md, step 14).
 - Cause: the lane's 23 drawn examples replace planned cards, and each has a gallery entry that the home page's
   search island carries: title, story, cite, url and `head`, the first six lines of the text
   (apps/docs/src/build.ts). Measured on the built page by cutting one entry out and gzipping again:

@@ -137,6 +137,10 @@ describe("Fit.run: the ladder", () => {
     expect(turned.fit.changes).toContainEqual({ op: "replace", path: "/layout/direction", value: "TB" })
     expect(turned.fit.problems[0]).toMatchObject({ code: "form-changed", expected: "tall" })
     expect(turned.fit.problems[0]?.message).toContain("turned")
+    // Tall with the direction held has wide's settings: its two attempts take wide's scenes, not drawn again.
+    const seen: Array<unknown> = []
+    Effect.runSync(Kernel.run(Fit.run(draw(12, seen), two, {}, { direction: "LR" }, { width: 650 }), "fit"))
+    expect(seen).toHaveLength(3)
   })
 
   it("scrolls in the last form with the author's direction held, after trying it turned", () => {

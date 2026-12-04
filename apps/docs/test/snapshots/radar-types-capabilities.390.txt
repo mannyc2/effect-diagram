@@ -1,0 +1,53 @@
+radar 390x445
+accent #3764cd #94b7fe
+border #808790 #6e757e
+canvas #ffffff #111418
+categorical.2 #009e73 #2bb98f
+categorical.5 #d55e00 #f07b3f
+categorical.6 #cc79a7 #d98db8
+grid #dfe3e8 #2c3136
+strong #202730 #dadee5
+text #1a2028 #eceff2
+text2 #535c66 #b5bbc2
+title Text 16 37.1 start "What six types declare" widths=223.8 font=20/600 "Geist ED" fill=text
+ring.1 Ellipse 198.5 226.1 22.5 22.5 fill=none stroke=grid strokeWidth=1
+ring.2 Ellipse 198.5 226.1 45 45 fill=none stroke=grid strokeWidth=1
+ring.3 Ellipse 198.5 226.1 67.5 67.5 fill=none stroke=grid strokeWidth=1
+ring.4 Ellipse 198.5 226.1 90 90 fill=none stroke=grid strokeWidth=1
+ring.5 Ellipse 198.5 226.1 112.5 112.5 fill=none stroke=grid strokeWidth=1
+axes/codes.spoke Path 198.5 226.1 198.5 188.6 198.5 151.1 198.5 113.6 fill=none stroke=border strokeWidth=1
+axes/codes.name Text 198.5 80.3 middle "Own problem\ncodes" widths=76.3 34.5 font=12/500 leading=16 "Geist ED" fill=text2
+axes/lint.spoke Path 198.5 226.1 231 207.3 263.5 188.6 295.9 169.8 fill=none stroke=border strokeWidth=1
+axes/lint.name Text 307.7 159.3 start "Lint checks" widths=66.3 font=12/500 "Geist ED" fill=text2
+axes/forms.spoke Path 198.5 226.1 231 244.8 263.5 263.6 295.9 282.3 fill=none stroke=border strokeWidth=1
+axes/forms.name Text 307.7 301.4 start "Forms in\nless room" widths=49.1 55.6 font=12/500 leading=16 "Geist ED" fill=text2
+axes/engines.spoke Path 198.5 226.1 198.5 263.6 198.5 301 198.5 338.5 fill=none stroke=border strokeWidth=1
+axes/engines.name Text 198.5 364.4 middle "Layout engines" widths=87.2 font=12/500 "Geist ED" fill=text2
+axes/parts.spoke Path 198.5 226.1 166.1 244.8 133.6 263.6 101.2 282.3 fill=none stroke=border strokeWidth=1
+axes/parts.name Text 89.4 301.4 end "Kinds of part" widths=73.4 font=12/500 "Geist ED" fill=text2
+axes/refs.spoke Path 198.5 226.1 166.1 207.3 133.6 188.6 101.2 169.8 fill=none stroke=border strokeWidth=1
+axes/refs.name Text 89.4 159.3 end "References" widths=65.8 font=12/500 "Geist ED" fill=text2
+curves/flowchart Path 198.5 226.1 205.2 229.9 191.9 222.3 198.5 226.1 205.2 229.9 237.5 237.1 237.5 248.6 237.5 260 210.1 294.5 198.5 293.5 187 292.6 175.9 258.2 169.3 242.9 162.7 227.6 154.6 206.5 159.6 203.6 164.6 200.7 191.9 222.3 198.5 226.1 z fill=accent opacity=0.2
+curves/flowchart.outline Path 198.5 226.1 205.2 229.9 191.9 222.3 198.5 226.1 205.2 229.9 237.5 237.1 237.5 248.6 237.5 260 210.1 294.5 198.5 293.5 187 292.6 175.9 258.2 169.3 242.9 162.7 227.6 154.6 206.5 159.6 203.6 164.6 200.7 191.9 222.3 198.5 226.1 z fill=none stroke=accent strokeWidth=1.5
+curves/sequence Path 198.5 113.6 211.8 119.4 203.3 198.5 208.3 220.5 213.2 242.4 229.4 242 227.8 242.9 226.1 243.9 208.5 226.1 198.5 226.1 188.6 226.1 180.9 249.6 169.3 242.9 157.7 236.3 125.4 208.7 130.4 186.7 135.3 164.7 185.3 107.9 198.5 113.6 z fill=strong opacity=0.2
+curves/sequence.outline Path 198.5 113.6 211.8 119.4 203.3 198.5 208.3 220.5 213.2 242.4 229.4 242 227.8 242.9 226.1 243.9 208.5 226.1 198.5 226.1 188.6 226.1 180.9 249.6 169.3 242.9 157.7 236.3 125.4 208.7 130.4 186.7 135.3 164.7 185.3 107.9 198.5 113.6 z fill=none stroke=strong strokeWidth=1.5
+curves/class Path 198.5 226.1 206.8 230.9 193.6 223.2 198.5 226.1 203.5 228.9 227.8 237.2 227.8 242.9 227.8 248.7 210.1 258.9 198.5 259.8 187 260.8 167.9 259.1 159.6 248.6 151.3 238.1 143.2 201.8 149.8 198 156.5 194.1 190.3 221.3 198.5 226.1 z fill=categorical.5 opacity=0.2
+curves/class.outline Path 198.5 226.1 206.8 230.9 193.6 223.2 198.5 226.1 203.5 228.9 227.8 237.2 227.8 242.9 227.8 248.7 210.1 258.9 198.5 259.8 187 260.8 167.9 259.1 159.6 248.6 151.3 238.1 143.2 201.8 149.8 198 156.5 194.1 190.3 221.3 198.5 226.1 z fill=none stroke=categorical.5 strokeWidth=1.5
+curves/state Path 198.5 226.1 205.2 229.9 193.6 223.2 198.5 226.1 203.5 228.9 227.8 237.2 227.8 242.9 227.8 248.7 208.5 259.8 198.5 259.8 188.6 259.8 175.9 252.5 169.3 242.9 162.7 233.4 154.6 206.5 159.6 203.6 164.6 200.7 191.9 222.3 198.5 226.1 z fill=categorical.2 opacity=0.2
+curves/state.outline Path 198.5 226.1 205.2 229.9 193.6 223.2 198.5 226.1 203.5 228.9 227.8 237.2 227.8 242.9 227.8 248.7 208.5 259.8 198.5 259.8 188.6 259.8 175.9 252.5 169.3 242.9 162.7 233.4 154.6 206.5 159.6 203.6 164.6 200.7 191.9 222.3 198.5 226.1 z fill=none stroke=categorical.2 strokeWidth=1.5
+curves/gantt Path 198.5 113.6 205.2 115.5 205 199.4 208.3 220.5 211.6 241.5 219.7 236.4 218 237.3 216.4 238.3 205.2 226.1 198.5 226.1 191.9 226.1 184 240.2 179.1 237.3 174.1 234.5 166 230.2 169.3 209.2 172.6 188.2 191.9 111.7 198.5 113.6 z fill=categorical.6 opacity=0.2
+curves/gantt.outline Path 198.5 113.6 205.2 115.5 205 199.4 208.3 220.5 211.6 241.5 219.7 236.4 218 237.3 216.4 238.3 205.2 226.1 198.5 226.1 191.9 226.1 184 240.2 179.1 237.3 174.1 234.5 166 230.2 169.3 209.2 172.6 188.2 191.9 111.7 198.5 113.6 z fill=none stroke=categorical.6 strokeWidth=1.5
+curves/xychart Path 198.5 147.4 205.2 143.5 232.5 187.3 237.5 203.6 242.5 219.8 234.4 239.1 227.8 242.9 221.1 246.8 206.8 227 198.5 226.1 190.3 225.1 179.1 237.3 179.1 237.3 179.1 237.3 195.2 241.4 198.5 226.1 201.9 210.8 191.9 151.2 198.5 147.4 z fill=#b8860b opacity=0.2
+curves/xychart.outline Path 198.5 147.4 205.2 143.5 232.5 187.3 237.5 203.6 242.5 219.8 234.4 239.1 227.8 242.9 221.1 246.8 206.8 227 198.5 226.1 190.3 225.1 179.1 237.3 179.1 237.3 179.1 237.3 195.2 241.4 198.5 226.1 201.9 210.8 191.9 151.2 198.5 147.4 z fill=none stroke=#b8860b strokeWidth=1.5 dash=6 3
+curves/flowchart.swatch Rect 16 396.1 12 8 r2 fill=accent
+curves/flowchart.text Text 36 404.4 start "Flowchart" widths=57.8 font=12/500 "Geist ED" fill=text2
+curves/sequence.swatch Rect 113.8 396.1 12 8 r2 fill=strong
+curves/sequence.text Text 133.8 404.4 start "Sequence" widths=56.8 font=12/500 "Geist ED" fill=text2
+curves/class.swatch Rect 210.6 396.1 12 8 r2 fill=categorical.5
+curves/class.text Text 230.6 404.4 start "Class" widths=31.6 font=12/500 "Geist ED" fill=text2
+curves/state.swatch Rect 282.2 396.1 12 8 r2 fill=categorical.2
+curves/state.text Text 302.2 404.4 start "State" widths=31.4 font=12/500 "Geist ED" fill=text2
+curves/gantt.swatch Rect 16 416.1 12 8 r2 fill=categorical.6
+curves/gantt.text Text 36 424.4 start "Gantt" widths=32.3 font=12/500 "Geist ED" fill=text2
+curves/xychart.swatch Rect 88.3 416.1 12 8 r2 fill=#b8860b
+curves/xychart.text Text 108.3 424.4 start "XY chart" widths=47.9 font=12/500 "Geist ED" fill=text2

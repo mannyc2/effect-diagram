@@ -1,3 +1,4 @@
+import * as Schema from "effect/Schema"
 import * as Example from "../src/Example.ts"
 import { fields } from "../src/figure.ts"
 import { data } from "../src/files.ts"
@@ -7,6 +8,8 @@ import { data } from "../src/files.ts"
 const figure = data("rfc9293-figure1.txt")
 const header = fields(figure.text)
 const flags = header.filter((f) => f.bits === 1)
+// A label as a quoted YAML scalar (JSON's string syntax is YAML's double-quoted one).
+const quoted = Schema.encodeSync(Schema.fromJsonString(Schema.String))
 const id = (label: string) => label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")
 
 export default Example.make({
@@ -29,6 +32,6 @@ export default Example.make({
   text: [
     "title: The TCP header, RFC 9293",
     "fields:",
-    ...header.map((f) => `  - { id: ${id(f.label)}, label: ${JSON.stringify(f.label)}, bits: ${f.bits} }`)
+    ...header.map((f) => `  - { id: ${id(f.label)}, label: ${quoted(f.label)}, bits: ${f.bits} }`)
   ].join("\n")
 })

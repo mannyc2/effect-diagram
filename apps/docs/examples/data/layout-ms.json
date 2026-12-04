@@ -1,0 +1,33 @@
+{
+  "at": "31ea6b52",
+  "command": "bun bench/measure.ts --worktree <repo> --probe bench/probes/rewrite.ts --only layout; bench/budgets.json time",
+  "machine": {
+    "cpu": "Apple M5",
+    "os": "macOS 26.2 (25C56)",
+    "bun": "1.4.2 (744846f84)"
+  },
+  "ratio": 2,
+  "rows": [
+    {
+      "nodes": 20,
+      "edges": 29,
+      "runs": 120,
+      "medianMs": 0.093,
+      "quietMs": 0.25
+    },
+    {
+      "nodes": 50,
+      "edges": 68,
+      "runs": 60,
+      "medianMs": 0.207,
+      "quietMs": 0.5
+    },
+    {
+      "nodes": 200,
+      "edges": 265,
+      "runs": 20,
+      "medianMs": 1.314,
+      "quietMs": 2.5
+    }
+  ]
+}

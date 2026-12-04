@@ -34,10 +34,21 @@ const model = {
 }
 const ppm = read.success.rows.map((r) => r.values[0] ?? 0)
 const [firstRow, lastRow] = [rows[0]?.split(",") ?? [], rows.at(-1)?.split(",") ?? []]
-const month = (r: ReadonlyArray<string>) =>
-  `${new Date(Date.UTC(Number(r[0]), Number(r[1]) - 1)).toLocaleString("en-US", { month: "long", timeZone: "UTC" })} ${
-    r[0]
-  }`
+const months = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December"
+]
+const month = (r: ReadonlyArray<string>) => `${months[Number(r[1]) - 1] ?? r[1]} ${r[0]}`
 
 export default Example.make({
   id: "xychart-keeling-curve",

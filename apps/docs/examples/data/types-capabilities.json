@@ -1,0 +1,303 @@
+{
+  "at": "31ea6b52",
+  "command": "each type's Diagram members: codes, lint, forms, engines, catalog.collections, catalog.refs",
+  "types": [
+    {
+      "key": "agentflow",
+      "codes": 0,
+      "lint": 0,
+      "forms": 3,
+      "engines": 3,
+      "parts": 3,
+      "refs": 4
+    },
+    {
+      "key": "architecture",
+      "codes": 0,
+      "lint": 0,
+      "forms": 3,
+      "engines": 4,
+      "parts": 4,
+      "refs": 5
+    },
+    {
+      "key": "block",
+      "codes": 0,
+      "lint": 0,
+      "forms": 4,
+      "engines": 3,
+      "parts": 2,
+      "refs": 3
+    },
+    {
+      "key": "c4",
+      "codes": 0,
+      "lint": 0,
+      "forms": 3,
+      "engines": 3,
+      "parts": 3,
+      "refs": 4
+    },
+    {
+      "key": "class",
+      "codes": 0,
+      "lint": 0,
+      "forms": 3,
+      "engines": 3,
+      "parts": 4,
+      "refs": 5
+    },
+    {
+      "key": "cynefin",
+      "codes": 0,
+      "lint": 0,
+      "forms": 1,
+      "engines": 0,
+      "parts": 3,
+      "refs": 3
+    },
+    {
+      "key": "er",
+      "codes": 0,
+      "lint": 0,
+      "forms": 3,
+      "engines": 3,
+      "parts": 3,
+      "refs": 4
+    },
+    {
+      "key": "eventmodeling",
+      "codes": 0,
+      "lint": 0,
+      "forms": 2,
+      "engines": 0,
+      "parts": 4,
+      "refs": 4
+    },
+    {
+      "key": "flowchart",
+      "codes": 0,
+      "lint": 0,
+      "forms": 4,
+      "engines": 6,
+      "parts": 3,
+      "refs": 4
+    },
+    {
+      "key": "gantt",
+      "codes": 10,
+      "lint": 1,
+      "forms": 2,
+      "engines": 0,
+      "parts": 2,
+      "refs": 3
+    },
+    {
+      "key": "gitgraph",
+      "codes": 1,
+      "lint": 1,
+      "forms": 2,
+      "engines": 0,
+      "parts": 2,
+      "refs": 5
+    },
+    {
+      "key": "info",
+      "codes": 0,
+      "lint": 0,
+      "forms": 1,
+      "engines": 0,
+      "parts": 0,
+      "refs": 0
+    },
+    {
+      "key": "ishikawa",
+      "codes": 0,
+      "lint": 0,
+      "forms": 2,
+      "engines": 3,
+      "parts": 1,
+      "refs": 1
+    },
+    {
+      "key": "journey",
+      "codes": 0,
+      "lint": 1,
+      "forms": 2,
+      "engines": 0,
+      "parts": 2,
+      "refs": 1
+    },
+    {
+      "key": "kanban",
+      "codes": 0,
+      "lint": 0,
+      "forms": 2,
+      "engines": 0,
+      "parts": 2,
+      "refs": 1
+    },
+    {
+      "key": "mindmap",
+      "codes": 0,
+      "lint": 0,
+      "forms": 2,
+      "engines": 3,
+      "parts": 1,
+      "refs": 1
+    },
+    {
+      "key": "packet",
+      "codes": 0,
+      "lint": 0,
+      "forms": 2,
+      "engines": 0,
+      "parts": 1,
+      "refs": 0
+    },
+    {
+      "key": "pie",
+      "codes": 2,
+      "lint": 1,
+      "forms": 2,
+      "engines": 0,
+      "parts": 1,
+      "refs": 0
+    },
+    {
+      "key": "quadrant",
+      "codes": 3,
+      "lint": 3,
+      "forms": 1,
+      "engines": 0,
+      "parts": 1,
+      "refs": 0
+    },
+    {
+      "key": "radar",
+      "codes": 3,
+      "lint": 2,
+      "forms": 2,
+      "engines": 0,
+      "parts": 2,
+      "refs": 0
+    },
+    {
+      "key": "railroad",
+      "codes": 0,
+      "lint": 0,
+      "forms": 1,
+      "engines": 0,
+      "parts": 1,
+      "refs": 0
+    },
+    {
+      "key": "requirement",
+      "codes": 0,
+      "lint": 0,
+      "forms": 4,
+      "engines": 3,
+      "parts": 3,
+      "refs": 2
+    },
+    {
+      "key": "sankey",
+      "codes": 5,
+      "lint": 3,
+      "forms": 1,
+      "engines": 0,
+      "parts": 2,
+      "refs": 2
+    },
+    {
+      "key": "sequence",
+      "codes": 10,
+      "lint": 1,
+      "forms": 3,
+      "engines": 0,
+      "parts": 3,
+      "refs": 7
+    },
+    {
+      "key": "state",
+      "codes": 0,
+      "lint": 0,
+      "forms": 3,
+      "engines": 3,
+      "parts": 3,
+      "refs": 4
+    },
+    {
+      "key": "swimlane",
+      "codes": 0,
+      "lint": 0,
+      "forms": 3,
+      "engines": 3,
+      "parts": 3,
+      "refs": 4
+    },
+    {
+      "key": "timeline",
+      "codes": 0,
+      "lint": 1,
+      "forms": 2,
+      "engines": 0,
+      "parts": 2,
+      "refs": 1
+    },
+    {
+      "key": "treemap",
+      "codes": 0,
+      "lint": 0,
+      "forms": 1,
+      "engines": 0,
+      "parts": 1,
+      "refs": 1
+    },
+    {
+      "key": "treeview",
+      "codes": 0,
+      "lint": 0,
+      "forms": 1,
+      "engines": 3,
+      "parts": 1,
+      "refs": 1
+    },
+    {
+      "key": "usecase",
+      "codes": 0,
+      "lint": 0,
+      "forms": 3,
+      "engines": 3,
+      "parts": 6,
+      "refs": 5
+    },
+    {
+      "key": "venn",
+      "codes": 5,
+      "lint": 3,
+      "forms": 1,
+      "engines": 0,
+      "parts": 3,
+      "refs": 2
+    },
+    {
+      "key": "wardley",
+      "codes": 0,
+      "lint": 0,
+      "forms": 1,
+      "engines": 0,
+      "parts": 5,
+      "refs": 3
+    },
+    {
+      "key": "xychart",
+      "codes": 7,
+      "lint": 4,
+      "forms": 3,
+      "engines": 0,
+      "parts": 2,
+      "refs": 0
+    }
+  ]
+}

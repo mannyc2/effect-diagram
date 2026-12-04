@@ -1,0 +1,54 @@
+{
+  "at": "31ea6b52",
+  "command": "apps/docs/package.json; the effect and effect-diagram imports of apps/docs/src/character; apps/docs/tours/*.json",
+  "docs": {
+    "private": true,
+    "version": null,
+    "dependencies": {
+      "effect": "4.2.0",
+      "effect-diagram": "workspace:*"
+    }
+  },
+  "library": {
+    "version": "0.1.0-beta.0"
+  },
+  "character": {
+    "modules": 12,
+    "imports": [
+      "effect-diagram/Diagram",
+      "effect-diagram/Look",
+      "effect-diagram/Motion",
+      "effect-diagram/Scene",
+      "effect-diagram/Svg",
+      "effect/Effect",
+      "effect/JsonPatch",
+      "effect/Layer",
+      "effect/Queue",
+      "effect/Result",
+      "effect/Schema",
+      "effect/SchemaIssue",
+      "effect/Stream",
+      "effect/http",
+      "effect/ui",
+      "effect/ui/html"
+    ]
+  },
+  "tours": {
+    "files": 11,
+    "steps": {
+      "go": 25,
+      "say": 24,
+      "point": 13,
+      "react": 13,
+      "trace": 7,
+      "press": 4,
+      "draw": 4,
+      "look": 3,
+      "split": 2,
+      "merge": 2,
+      "become": 2,
+      "wait": 1,
+      "edit": 1
+    }
+  }
+}

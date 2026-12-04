@@ -1,0 +1,24 @@
+venn 268x300
+accent #3764cd #94b7fe
+canvas #ffffff #111418
+categorical.5 #d55e00 #f07b3f
+strong #202730 #dadee5
+text #1a2028 #eceff2
+title Text 16 37.1 start "Who uses the 251 public\nnames (47: no one)" widths=235.2 180.5 font=20/600 leading=28 "Geist ED" fill=text
+sets/tests Ellipse 131.3 184 100 100 fill=accent opacity=0.2
+sets/tests.outline Ellipse 131.3 184 100 100 fill=none stroke=accent strokeWidth=1
+sets/docs Ellipse 192.3 184 43.6 43.6 fill=strong opacity=0.2
+sets/docs.outline Ellipse 192.3 184 43.6 43.6 fill=none stroke=strong strokeWidth=1
+sets/examples Ellipse 172.9 230 47.4 47.4 fill=categorical.5 opacity=0.2
+sets/examples.outline Ellipse 172.9 230 47.4 47.4 fill=none stroke=categorical.5 strokeWidth=1
+overlaps/#0 Path 228.2 159.2 232.4 175.5 232.4 192.5 228.2 208.8 217.3 224.5 197.6 231.3 179.4 225.6 161.1 219.9 148.7 203.1 148.7 184 148.7 164.9 161.1 148.1 179.4 142.4 197.6 136.7 217.3 143.5 228.2 159.2 z fill=none
+overlaps/#1 Path 220.3 229.6 209.2 251.3 190.5 268.2 167.8 277.1 142.4 274.4 123.8 252.1 125.6 226.7 127.3 201.2 148.9 181.8 174.3 182.6 199.8 183.3 220.1 204.1 220.3 229.6 z fill=none
+overlaps/#2 Path 149 189 161.9 181.5 177.6 180.5 191.4 186.3 205.1 192.1 215.3 204.1 218.9 218.6 206.5 228.1 189.8 230.3 175.3 224.1 160.9 218 150.8 204.6 149 189 z fill=none
+overlaps/#3 Path 149 189 161.9 181.5 177.6 180.5 191.4 186.3 205.1 192.1 215.3 204.1 218.9 218.6 206.5 228.1 189.8 230.3 175.3 224.1 160.9 218 150.8 204.6 149 189 z fill=none
+sets/tests.label Text 94.6 158.2 middle "Tests" widths=36.8 font=14/500 "Geist ED" fill=text
+texts/onlyTests Text 94.6 175.5 middle "135" widths=20.1 font=12/500 "Geist ED" fill=text
+sets/docs.label Text 192.3 189 middle "Docs app" widths=61.8 font=14/500 "Geist ED" fill=text
+sets/examples.label Text 172.9 234.9 middle "Examples" widths=65.4 font=14/500 "Geist ED" fill=text
+overlaps/#0.label Text 200.9 170.3 middle "23" widths=17.2 font=14/400 "Geist ED" fill=text
+overlaps/#1.label Text 164.9 253.9 middle "28" widths=17.1 font=14/400 "Geist ED" fill=text
+overlaps/#3.label Text 182.9 210 middle "14" widths=14 font=14/400 "Geist ED" fill=text

@@ -168,6 +168,33 @@ describe("Scene.lint", () => {
     expect(codes([rect("small", 10, 10, { width: 20, height: 20 })])).toEqual(["small-target"])
   })
 
+  it("finds a label over a line by the line's runs that reach the label's box, as by all of them", () => {
+    // A line through straight runs from vertex to vertex, each a cubic with its controls on the run.
+    const poly = (id: string, ...v: ReadonlyArray<readonly [number, number]>): Scene.Path => ({
+      ...line(id, 0, 0, 0, 0),
+      outline: {
+        points: v.flatMap(([x, y], i) => {
+          const [px, py] = v[i - 1] ?? [x, y]
+          return i === 0
+            ? [x, y]
+            : [px + (x - px) / 3, py + (y - py) / 3, px + (x - px) * 2 / 3, py + (y - py) * 2 / 3, x, y]
+        }),
+        closed: false
+      }
+    })
+    const over = (marks: ReadonlyArray<Scene.Mark>) =>
+      Scene.lint(Scene.overlay(base, marks)).flatMap((p) => (p.code === "overlap" ? [p.related] : []))
+    const label = text("t", 100, 100)
+    // Around the label, the line's box over the label's: every run misses it.
+    expect(over([poly("around", [10, 20], [280, 20], [280, 180], [10, 180]), label])).toEqual([])
+    // One run of many down through the label, the rest far from it.
+    const comb = [[10, 20], [60, 20], [60, 40], [117, 40], [117, 180], [200, 180], [200, 20], [280, 20]] as const
+    expect(over([poly("through", ...comb), label])).toEqual([["through"]])
+    // A run that ends inside the label, and one that stops at its box's corner.
+    expect(over([poly("in", [10, 20], [117, 96]), label])).toEqual([["in"]])
+    expect(over([poly("short", [10, 20], [60, 60]), label])).toEqual([])
+  })
+
   it("weighs contrast by opacity: a shape's over the one below it, and the text's own", () => {
     const codes = (marks: ReadonlyArray<Scene.Mark>) => Scene.lint(Scene.overlay(base, marks)).map((p) => p.code)
     const band = (opacity?: number) => rect("band", 10, 10, { paint: { fill: "#1f4e99", opacity } })

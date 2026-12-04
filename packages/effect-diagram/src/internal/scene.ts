@@ -498,11 +498,15 @@ const meets = (ax: number, ay: number, bx: number, by: number, cx: number, cy: n
   return u >= 0 && u <= 1
 }
 
-/** Whether a polyline crosses a box: a point inside, or a chord across one of its diagonals. */
+/**
+ * Whether a polyline crosses a box: a point inside, or a chord across one of its diagonals. A chord whose own box
+ * misses the box has neither, so it is passed by unmeasured.
+ */
 const crosses = (p: ReadonlyArray<number>, b: Box): boolean => {
   const [x1, y1] = [b.x + b.width, b.y + b.height]
   for (let i = 0; i + 1 < p.length; i += 2) {
     const [ax, ay, bx, by] = [p[i] ?? 0, p[i + 1] ?? 0, p[i + 2] ?? p[i] ?? 0, p[i + 3] ?? p[i + 1] ?? 0]
+    if (Math.max(ax, bx) < b.x || Math.min(ax, bx) > x1 || Math.max(ay, by) < b.y || Math.min(ay, by) > y1) continue
     const within = ax >= b.x && ax <= x1 && ay >= b.y && ay <= y1
     if (within || meets(ax, ay, bx, by, b.x, b.y, x1, y1) || meets(ax, ay, bx, by, b.x, y1, x1, b.y)) return true
   }

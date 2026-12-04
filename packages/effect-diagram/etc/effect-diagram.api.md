@@ -6409,7 +6409,7 @@ const forms_28: ReadonlyArray<Fit_3.Form<Treemap>>;
 // @public
 const forms_29: ReadonlyArray<Fit_3.Form<TreeView>>;
 
-// @public (undocumented)
+// @public
 const forms_3: ReadonlyArray<Fit_3.Form<BlockDiagram>>;
 
 // @public

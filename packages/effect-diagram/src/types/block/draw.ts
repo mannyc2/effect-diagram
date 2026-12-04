@@ -155,9 +155,13 @@ export const forms: ReadonlyArray<Fit.Form<BlockDiagram>> = [
   {
     name: "halved",
     settings: () => ({ engine: "manual", edgeLabels: "notes" }),
-    restate: fewer((c) => Math.ceil(c / 2))
+    restate: /*#__PURE__*/ fewer((c) => Math.ceil(c / 2))
   },
-  { name: "stacked", settings: () => ({ engine: "manual", edgeLabels: "notes" }), restate: fewer(() => 1) }
+  {
+    name: "stacked",
+    settings: () => ({ engine: "manual", edgeLabels: "notes" }),
+    restate: /*#__PURE__*/ fewer(() => 1)
+  }
 ]
 
 /** The manual engine first (each block at its cell), then layered and grid. */

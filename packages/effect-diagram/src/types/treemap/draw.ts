@@ -234,7 +234,17 @@ export const drawing: Diagram.Drawing<Treemap> = (model, context) => {
     const muted = s.color === undefined && s.fill === undefined ? "text2" : ink
     const [value, weight] = [shows ? fmt(b.value) : "", (f: Text.Font) => ({ ...f, weight: s.weight ?? f.weight })]
     const across = section ? w - 2 * side - 4 : w - 8
-    if (across < 24 || (section && b.head === 0) || (!section && h < 20)) {
+    // A name too wide for its room even broken, or cut to one line: as much of it as fits before an ellipsis, as CSS's
+    // `text-overflow` cuts; none where that keeps fewer than three of its characters.
+    const short = (t: Text.Box, f: Text.Font, room: number): Text.Box | undefined => {
+      if (t.width <= room + 0.01 && (!t.truncated || t.lines.length > 1)) return t
+      for (let k = name.length - 1; k >= 3; k--) {
+        const cut = measure({ text: `${name.slice(0, k).replace(/[\s.-]+$/, "")}…`, font: f })
+        if (cut.width <= room + 0.01) return { ...cut, truncated: true }
+      }
+      say("omitted", n, `'s name is not drawn: its box is too small`)
+    }
+    if (section ? b.head === 0 : h - 4 < small.size * (small.lineHeight ?? 1.25)) {
       say("omitted", n, `'s name is not drawn: its box is too small`)
       continue
     }
@@ -242,7 +252,8 @@ export const drawing: Diagram.Drawing<Treemap> = (model, context) => {
     if (section) {
       const v = value !== "" && b.head === HEADER ? measure({ text: value, font: small }) : undefined
       const room = v !== undefined && across - v.width - 12 >= 3 * small.size ? across - v.width - 12 : across
-      const label = measure({ text: name, font: weight(bold), maxWidth: room, maxLines: 1 })
+      const label = short(measure({ text: name, font: weight(bold), maxWidth: room, maxLines: 1 }), weight(bold), room)
+      if (label === undefined) continue
       const mid = y + b.head / 2
       text(`${key}#label`, label, weight(bold), x + side + 2, mid - label.height / 2, "start", ink)
       if (v !== undefined && room < across) {
@@ -252,18 +263,19 @@ export const drawing: Diagram.Drawing<Treemap> = (model, context) => {
       continue
     }
     // The name in whole words at the body size, else the caption size, with its value under it where both fit, else
-    // alone; failing that, as many lines as the box holds the same way; failing that, cut at the caption size.
+    // alone; failing that, broken inside a word at a natural boundary (`network` over `.ts`) the same way; failing that,
+    // broken by characters the same way; failing that, cut at the caption size.
     const v = value === "" ? undefined : measure({ text: value, font: small })
     const fit = (g: Text.Font, room: number, rows = Math.floor((h - 4 - room) / (g.size * (g.lineHeight ?? 1.25)))) =>
       measure({ text: name, font: weight(g), maxWidth: across, maxLines: rows })
-    const [bare, under] = [(s: string) => s.replace(/\s/g, ""), v !== undefined && v.width <= across ? v.height : h]
-    const fits = (t: Text.Box, whole: boolean) =>
-      !t.truncated && (!whole || (t.width <= across + 0.01 && bare(t.lines.join("")) === bare(name)))
-    const tries = [true, false].flatMap((whole) =>
-      [under, 0].flatMap((r) => [[body, r, whole], [small, r, whole]] as const)
-    )
-    const [g, room] = tries.find(([g, r, whole]) => fits(fit(g, r), whole)) ?? [small, 0]
-    const [f, label, both] = [weight(g), fit(g, room), room > 0]
+    const [words, under] = [name.trim().replace(/\s+/g, " "), v !== undefined && v.width <= across ? v.height : h]
+    const bare = (s: string) => s.replace(/\s/g, "")
+    const kept = (t: Text.Box) => (t.lines.join(" ") === words ? 2 : bare(t.lines.join("")) === bare(words) ? 1 : 0)
+    const fits = (t: Text.Box, least: number) => !t.truncated && t.width <= across + 0.01 && kept(t) >= least
+    const tries = [2, 1, 0].flatMap((k) => [under, 0].flatMap((r) => [[body, r, k], [small, r, k]] as const))
+    const [g, room] = tries.find(([g, r, k]) => fits(fit(g, r), k)) ?? [small, 0]
+    const [f, label, both] = [weight(g), short(fit(g, room), weight(g), across), room > 0]
+    if (label === undefined) continue
     const y0 = y + (h - label.height - (both && v !== undefined ? v.height : 0)) / 2
     text(`${key}#label`, label, f, x + w / 2, y0, "middle", ink)
     if (both && v !== undefined) text(`${key}#value`, v, small, x + w / 2, y0 + label.height, "middle", muted)

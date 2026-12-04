@@ -3313,6 +3313,12 @@ eaa52ad3's build. The "after" figures are the lane's at 669ce205, by `bun bench/
   sentence on into the next, up to the list of parts after it, and reads `...: Trip updates; Service alerts.` And
   sankey's describe, for a diagram with no title, starts `a Sankey diagram`, where the other types write
   `A flowchart`, so sankey-us-energy-flow's alt starts with a small letter.
+- With rewrite d0d457b6's 184 cards (merged at 1e2ace1f), the alts hold 17,242 characters where they held 33,580, a
+  median of 97 and at most 125, and `/` measures 23,763 B gzip against d0d457b6's 28,820. Its row is lowered from
+  28,900 to 26,200, with the win-back in ex-features-2's FRICTION entry. One new card's alt says little:
+  testing-property-models draws a generated flowchart, and describe gives that model's own generated description,
+  `~+F$t_>9`, which is also all its page says. drag-quadrant-guess's page says the description of the board's start,
+  with Rust moved to the middle for the reader's guess, not the example's model's, which the card draws.
 
 ## Fixes (lane fixes)
 

@@ -2826,10 +2826,9 @@
         "from": "step 13, lowered from 229,600 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
       },
       "/": {
-        "budget": 28900,
-        "measured": 28851,
-        "from": "step 13, lowered from 174,900 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)",
-        "raised": "FRICTION.md, 2026-12-04: bytes, the docs page /, 28,300 -> 28,900 (lane ex-features-2: the gallery's cards for 25 examples drawn, and rewrite's three since c84cef8e; 28,851 by bytes.ts --docs-rows on the merged tree, rounded up to 100 B; the head cap at 300 characters trims only the deferred state)"
+        "budget": 26200,
+        "measured": 23763,
+        "from": "step 13, lowered from 28,900 B at 1e2ace1f (bun bench/gates/bytes.ts --docs-rows)"
       },
       "/play": {
         "budget": 8800,
@@ -2912,9 +2911,9 @@
         "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
       },
       "/e/effect-layers-fonts": {
-        "budget": 9000,
-        "measured": 8093,
-        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+        "budget": 8900,
+        "measured": 8084,
+        "from": "step 13, lowered from 9,000 B at 1e2ace1f (bun bench/gates/bytes.ts --docs-rows)"
       },
       "/e/a11y-keyboard-board": {
         "budget": 10700,
@@ -3065,9 +3064,9 @@
         "from": "step 13, first measured at 4972ff42 (bun bench/gates/bytes.ts --docs-rows)"
       },
       "/e/gantt-python-versions": {
-        "budget": 11600,
-        "measured": 10516,
-        "from": "step 13, first measured at 4972ff42 (bun bench/gates/bytes.ts --docs-rows)"
+        "budget": 10100,
+        "measured": 9096,
+        "from": "step 13, lowered from 11,600 B at 1e2ace1f (bun bench/gates/bytes.ts --docs-rows)"
       },
       "/e/gantt-rust-release-train": {
         "budget": 8200,
@@ -3477,9 +3476,9 @@
         "from": "step 13, first measured at 7d3ec878 (bun bench/gates/bytes.ts --docs-rows)"
       },
       "/e/mcp-schema-write": {
-        "budget": 11700,
-        "measured": 10553,
-        "from": "step 13, first measured at 7d3ec878 (bun bench/gates/bytes.ts --docs-rows)"
+        "budget": 10200,
+        "measured": 9197,
+        "from": "step 13, lowered from 11,700 B at 1e2ace1f (bun bench/gates/bytes.ts --docs-rows)"
       },
       "/e/motion-video-frames": {
         "budget": 9700,

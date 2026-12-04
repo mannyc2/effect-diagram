@@ -20,7 +20,7 @@ import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import * as Compose from "../../internal/compose.ts"
 import * as Kit from "../../internal/graph.ts"
-import { keysOf } from "../../internal/keys.ts"
+import { counted, keysOf } from "../../internal/keys.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
 import type * as Problem from "../../Problem.ts"
@@ -58,9 +58,8 @@ const shapes = (): Record<string, Look.ShapeDef> =>
 export const describe = (model: ArchitectureDiagram): string => {
   const head = model.title === undefined ? "An architecture diagram" : `${model.title}: an architecture diagram`
   const first = model.services.slice(0, 4).map((s) => s.label ?? s.id).join("; ")
-  return `${head} of ${model.services.length} services and ${model.edges.length} edges${
-    first === "" ? "" : `: ${first}`
-  }.`
+  const counts = `${counted(model.services.length, "service")} and ${counted(model.edges.length, "edge")}`
+  return `${head} of ${counts}${first === "" ? "" : `: ${first}`}.`
 }
 
 export const drawing: Diagram.Drawing<ArchitectureDiagram> = (model, context) => {

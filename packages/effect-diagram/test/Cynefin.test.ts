@@ -77,4 +77,47 @@ cynefin-beta
     expect(d.problems.map((p) => p.code)).toContain("omitted")
     expect(d.scene.marks.some((k) => k.id === "moves/complex-complicated#label")).toBe(true)
   })
+
+  it("honours Nudge on items and words, keeps the regions, and applies the look's rules", () => {
+    // Cynefin reported every layout rule unhonored and ignored the look's rules silently.
+    const base = model(docs[1] ?? "")
+    const [item, move] = [base.items[0]?.id ?? "", base.moves[0]?.id ?? ""]
+    const rules = [
+      { _tag: "Nudge" as const, targets: [item], dx: 1, dy: 1 },
+      { _tag: "Nudge" as const, targets: ["complex"], dx: -1 },
+      { _tag: "Align" as const, targets: [item], axis: "x" as const }
+    ]
+    const look = { rules: [{ when: { collection: "domains", ids: ["clear"] }, set: { fill: "#dcfce7", weight: 700 } }] }
+    const plain = draw(base, 1440).scene
+    const { problems, scene } = draw({ ...base, layout: { rules }, look }, 1440)
+    const box = (s: typeof scene, id: string) => {
+      const k = s.marks.find((m) => m.id === id)
+      return k === undefined
+        ? undefined
+        : [
+          Math.round(k._tag === "Rect" || k._tag === "Text" ? k.x : 0),
+          Math.round(k._tag === "Rect" || k._tag === "Text" ? k.y : 0)
+        ]
+    }
+    const shift = (id: string) => {
+      const [a, b] = [box(plain, id) ?? [0, 0], box(scene, id) ?? [0, 0]]
+      return [(b[0] ?? 0) - (a[0] ?? 0), (b[1] ?? 0) - (a[1] ?? 0)]
+    }
+    expect(shift(`items/${item}`)).toEqual([14, 14])
+    expect(shift(`items/${item}#text`)).toEqual([14, 14])
+    expect(shift("label.complex")).toEqual([-14, 0])
+    const region = (s: typeof scene) => s.marks.find((m) => m.id === "region.complex")
+    expect(region(scene)?._tag === "Path" && region(plain)?._tag === "Path").toBe(true)
+    expect(JSON.stringify(region(scene))).toBe(JSON.stringify(region(plain)))
+    expect(problems.filter((p) => p.at.startsWith("/layout/") || p.at.startsWith("/look/")).map((p) => [p.code, p.at]))
+      .toEqual([
+        ["unhonored", "/layout/rules/2"],
+        ["unhonored", "/look/rules/0/set/weight"]
+      ])
+    expect(scene.marks.filter((m) => m.paint?.fill === "#dcfce7").map((m) => m.id)).toEqual(["region.clear"])
+    const still = draw({ ...base, layout: { rules: [{ _tag: "Nudge", targets: [`moves/${move}`], dx: 1 }] } }, 1440)
+    expect(still.problems.filter((p) => p.at.startsWith("/layout/")).map((p) => p.code)).toEqual(
+      base.moves[0]?.label === undefined ? ["unmet"] : []
+    )
+  })
 })

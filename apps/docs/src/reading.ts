@@ -10,6 +10,7 @@ import * as Data from "effect-diagram/Data"
 import type * as Diagram from "effect-diagram/Diagram"
 import * as Mermaid from "effect-diagram/Mermaid"
 import type * as Problem from "effect-diagram/Problem"
+import * as Yaml from "effect/encoding/Yaml"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import type { Format } from "./Example.ts"
@@ -45,6 +46,65 @@ const failed = (e: Problem.DiagramError): ReadonlyArray<Problem.Problem> =>
 /** JSON text to a value, failing as a Result rather than throwing. */
 const parseJson = Schema.decodeUnknownResult(Schema.fromJsonString(Schema.Unknown))
 
+/** Whether YAML `text` fails to parse with exactly `message`. */
+const failsAlike = (text: string, message: string): boolean => {
+  const r = Yaml.parse(text)
+  return Result.isFailure(r) && r.failure.message === message
+}
+
+const indentOf = (line: string): number => line.search(/[^ ]|$/)
+
+/** A line from its first character past the indentation to its end, as the Mermaid path spans a line. */
+const lineSpan = (lines: ReadonlyArray<string>, at: number): Problem.Span | undefined => {
+  const line = lines[at]
+  return line === undefined
+    ? undefined
+    : { line: at + 1, column: indentOf(line) + 1, endLine: at + 1, endColumn: line.length + 1 }
+}
+
+/**
+ * The character a flow collection's error points at. Effect's YAML counts a flow offset from the collection's
+ * bracket, each later line a newline and its text past the indentation, comments taken out. The collection is the
+ * nearest bracket at or above the error's line whose text, read alone, fails alike.
+ */
+const flowSpan = (lines: ReadonlyArray<string>, at: number, message: string, offset: number) => {
+  const bare = (t: string): string => t.replace(/(^|[ \t]+)#.*$/, "")
+  const end = (lines[at] ?? "").length + 1
+  for (let s = at; s >= 0; s--) {
+    const line = lines[s] ?? ""
+    for (let c = 0; c < line.length; c++) {
+      if (line[c] !== "[" && line[c] !== "{") continue
+      const flow = [line.slice(c), ...lines.slice(s + 1, at + 1).map((l) => l.slice(indentOf(l)))]
+      if (!failsAlike(flow.join("\n"), message)) continue
+      const before = flow.slice(0, -1).reduce((n, l, i) => n + bare(l).length + (i === 0 ? 0 : 1), 0)
+      const column = s === at ? c + offset + 1 : indentOf(lines[at] ?? "") + Math.max(1, offset - before)
+      return column > end ? undefined : { line: at + 1, column, endLine: at + 1, endColumn: Math.min(column + 1, end) }
+    }
+  }
+  return undefined
+}
+
+/**
+ * Where a YAML text that does not parse fails, and the message without the place it names (Effect's YAML says
+ * `at line 3`, or `at flow offset 47` inside a flow collection, or nothing). The line is the one named, else the
+ * last of the fewest lines that fail alike; inside a flow collection the column is the character it names.
+ */
+const yamlAt = (text: string, message: string) => {
+  if (!failsAlike(text, message)) return undefined
+  const lines = text.split("\n")
+  const named = /^([\s\S]*) at (line|flow offset) (\d+)$/.exec(message)
+  const said = named?.[1] ?? message
+  if (named?.[2] === "line") return { said, span: lineSpan(lines, Number(named[3]) - 1) }
+  let [lo, hi] = [1, lines.length]
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1
+    if (failsAlike(lines.slice(0, mid).join("\n"), message)) hi = mid
+    else lo = mid + 1
+  }
+  const span = named === null ? undefined : flowSpan(lines, lo - 1, message, Number(named[3]))
+  return { said, span: span ?? lineSpan(lines, lo - 1) }
+}
+
 /**
  * Reading with `codecs` at hand, in the order of `keys`; `names` gives every type's diagram name (`gitGraph`), at
  * hand or not. A type the text reaches whose codec is not at hand throws: readers.ts must have named it.
@@ -67,11 +127,13 @@ export const reading = (codecs: Codecs, names: Readonly<Record<Key, string>>) =>
     const parsed = format === "json"
       ? parseJson(text)
       : Schema.decodeResult(Data.codec(diagram, format))(text)
-    return Result.isSuccess(parsed)
-      ? Result.succeed({ key, diagram, model: parsed.success, problems: [], format })
-      : Result.fail([
-        said("syntax", `the ${format === "lines" ? "line form" : format} does not read: ${parsed.failure}`)
-      ])
+    if (Result.isSuccess(parsed)) return Result.succeed({ key, diagram, model: parsed.success, problems: [], format })
+    const at = format === "yaml" ? yamlAt(text, parsed.failure.message) : undefined
+    const problem = said(
+      "syntax",
+      `the ${format === "lines" ? "line form" : format.toUpperCase()} does not read: ${at?.said ?? parsed.failure}`
+    )
+    return Result.fail([at?.span === undefined ? problem : { ...problem, span: at.span }])
   }
 
   /** Reads `text` in `format`; `key` names the type for a data format whose text does not. */

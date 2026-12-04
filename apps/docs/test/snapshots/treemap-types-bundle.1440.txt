@@ -1,0 +1,167 @@
+treemap 1132x632
+border #808790 #6e757e
+canvas #ffffff #111418
+subtle #f5f7f9 #161a1f
+text #1a2028 #eceff2
+text2 #535c66 #b5bbc2
+tint-0gjj9rp #d8eefa #1c2e39
+tint-1fei45f #fbf7c6 #2c2d1d
+tint-1j9zzmq #f9e9c4 #332a14
+tint-1w3a7di #d6efe9 #0d312b
+nodes/src_internal Rect 16 16 664 600 r4 fill=subtle stroke=border strokeWidth=1
+nodes/src_internal#label Text 24 34.3 start "src/internal" widths=69.9 font=12/600 "Geist ED" fill=text
+nodes/src_internal#value Text 672 34.3 end "168,515" widths=42.4 font=12/500 "Geist ED" fill=text2
+nodes/src_the_public_modules_ Rect 684 16 432 297 r4 fill=subtle stroke=border strokeWidth=1
+nodes/src_the_public_modules_#label Text 692 34.3 start "src (the public modules)" widths=139.4 font=12/600 "Geist ED" fill=text
+nodes/src_the_public_modules_#value Text 1108 34.3 end "54,736" widths=38.9 font=12/500 "Geist ED" fill=text2
+nodes/src_engines Rect 684 317 309 299 r4 fill=subtle stroke=border strokeWidth=1
+nodes/src_engines#label Text 692 335.3 start "src/engines" widths=70.5 font=12/600 "Geist ED" fill=text
+nodes/src_engines#value Text 985 335.3 end "39,585" widths=40.2 font=12/500 "Geist ED" fill=text2
+nodes/src_fonts Rect 997 317 119 299 r4 fill=subtle stroke=border strokeWidth=1
+nodes/src_fonts#label Text 1005 335.3 start "src/…" widths=32.4 font=12/600 "Geist ED" fill=text
+nodes/src_fonts#value Text 1108 335.3 end "15,557" widths=36.9 font=12/500 "Geist ED" fill=text2
+nodes/compose.ts Rect 22 44 228 201 r4 fill=tint-1j9zzmq
+nodes/compose.ts#label Text 136 141.5 middle "compose.ts" widths=75 font=14/400 "Geist ED" fill=text
+nodes/compose.ts#value Text 136 158.8 middle "21,499" widths=37.1 font=12/500 "Geist ED" fill=text2
+nodes/graph.ts Rect 22 249 228 201 r4 fill=tint-1j9zzmq
+nodes/graph.ts#label Text 136 346.5 middle "graph.ts" widths=53.4 font=14/400 "Geist ED" fill=text
+nodes/graph.ts#value Text 136 363.8 middle "21,455" widths=37.9 font=12/500 "Geist ED" fill=text2
+nodes/look.ts Rect 22 454 228 156 r4 fill=tint-1j9zzmq
+nodes/look.ts#label Text 136 529 middle "look.ts" widths=43.6 font=14/400 "Geist ED" fill=text
+nodes/look.ts#value Text 136 546.3 middle "16,710" widths=34 font=12/500 "Geist ED" fill=text2
+nodes/drag.ts Rect 254 44 219 142 r4 fill=tint-1j9zzmq
+nodes/drag.ts#label Text 363.5 112 middle "drag.ts" widths=45.2 font=14/400 "Geist ED" fill=text
+nodes/drag.ts#value Text 363.5 129.3 middle "14,713" widths=33.7 font=12/500 "Geist ED" fill=text2
+nodes/scene.ts Rect 477 44 197 142 r4 fill=tint-1j9zzmq
+nodes/scene.ts#label Text 575.5 112 middle "scene.ts" widths=54.3 font=14/400 "Geist ED" fill=text
+nodes/scene.ts#value Text 575.5 129.3 middle "13,225" widths=37.8 font=12/500 "Geist ED" fill=text2
+nodes/board.ts Rect 254 190 163 155 r4 fill=tint-1j9zzmq
+nodes/board.ts#label Text 335.5 264.5 middle "board.ts" widths=53.3 font=14/400 "Geist ED" fill=text
+nodes/board.ts#value Text 335.5 281.8 middle "11,947" widths=33.5 font=12/500 "Geist ED" fill=text2
+nodes/motion.ts Rect 254 349 163 142 r4 fill=tint-1j9zzmq
+nodes/motion.ts#label Text 335.5 417 middle "motion.ts" widths=60.9 font=14/400 "Geist ED" fill=text
+nodes/motion.ts#value Text 335.5 434.3 middle "10,948" widths=37.8 font=12/500 "Geist ED" fill=text2
+nodes/dragGen.ts Rect 254 495 163 115 r4 fill=tint-1j9zzmq
+nodes/dragGen.ts#label Text 335.5 549.5 middle "dragGen.ts" widths=71 font=14/400 "Geist ED" fill=text
+nodes/dragGen.ts#value Text 335.5 566.8 middle "8,990" widths=32.7 font=12/500 "Geist ED" fill=text2
+nodes/check.ts Rect 421 190 147 112 r4 fill=tint-1j9zzmq
+nodes/check.ts#label Text 494.5 243 middle "check.ts" widths=55.1 font=14/400 "Geist ED" fill=text
+nodes/check.ts#value Text 494.5 260.3 middle "7,846" widths=31.2 font=12/500 "Geist ED" fill=text2
+nodes/color.ts Rect 572 190 102 112 r4 fill=tint-1j9zzmq
+nodes/color.ts#label Text 623 243 middle "color.ts" widths=48.3 font=14/400 "Geist ED" fill=text
+nodes/color.ts#value Text 623 260.3 middle "5,540" widths=33.6 font=12/500 "Geist ED" fill=text2
+nodes/grammar.ts Rect 421 306 100 101 r4 fill=tint-1j9zzmq
+nodes/grammar.ts#label Text 471 353.5 middle "grammar.ts" widths=74.5 font=14/400 "Geist ED" fill=text
+nodes/grammar.ts#value Text 471 370.8 middle "4,945" widths=32.6 font=12/500 "Geist ED" fill=text2
+nodes/keys.ts Rect 525 306 78 101 r4 fill=tint-1j9zzmq
+nodes/keys.ts#label Text 564 353.5 middle "keys.ts" widths=46.5 font=14/400 "Geist ED" fill=text
+nodes/keys.ts#value Text 564 370.8 middle "3,867" widths=31.2 font=12/500 "Geist ED" fill=text2
+nodes/place.ts Rect 607 306 67 101 r4 fill=tint-1j9zzmq
+nodes/place.ts#label Text 640.5 353.5 middle "place.ts" widths=50.9 font=14/400 "Geist ED" fill=text
+nodes/place.ts#value Text 640.5 370.8 middle "3,394" widths=32.4 font=12/500 "Geist ED" fill=text2
+nodes/lines.ts Rect 421 411 66 102 r4 fill=tint-1j9zzmq
+nodes/lines.ts#label Text 454 459 middle "lines.ts" widths=46 font=14/400 "Geist ED" fill=text
+nodes/lines.ts#value Text 454 476.3 middle "3,329" widths=32.4 font=12/500 "Geist ED" fill=text2
+nodes/time.ts Rect 421 517 66 93 r4 fill=tint-1j9zzmq
+nodes/time.ts#label Text 454 560.5 middle "time.ts" widths=44.6 font=14/400 "Geist ED" fill=text
+nodes/time.ts#value Text 454 577.8 middle "3,070" widths=32.6 font=12/500 "Geist ED" fill=text2
+nodes/pipeline.ts Rect 491 411 67 87 r4 fill=tint-1j9zzmq
+nodes/pipeline.ts#label Text 524.5 450.8 middle "pipeline.ts" widths=59 font=12/500 "Geist ED" fill=text
+nodes/pipeline.ts#value Text 524.5 466.8 middle "2,883" widths=32.6 font=12/500 "Geist ED" fill=text2
+nodes/text.ts Rect 562 411 54 87 r4 fill=tint-1j9zzmq
+nodes/text.ts#label Text 589 451.5 middle "text.ts" widths=42.6 font=14/400 "Geist ED" fill=text
+nodes/text.ts#value Text 589 468.8 middle "2,378" widths=31.5 font=12/500 "Geist ED" fill=text2
+nodes/dragStart.ts Rect 620 411 54 87 r4 fill=tint-1j9zzmq
+nodes/dragStart.ts#label Text 647 441.5 middle "dragS-\ntart.ts" widths=44.5 39.6 font=14/400 leading=20 "Geist ED" fill=text
+nodes/dragStart.ts#value Text 647 478.8 middle "2,358" widths=32.8 font=12/500 "Geist ED" fill=text2
+nodes/run.ts Rect 491 502 65 53 r4 fill=tint-1j9zzmq
+nodes/run.ts#label Text 523.5 525.5 middle "run.ts" widths=37.1 font=14/400 "Geist ED" fill=text
+nodes/run.ts#value Text 523.5 542.8 middle "1,757" widths=27.9 font=12/500 "Geist ED" fill=text2
+nodes/network.ts Rect 491 559 65 51 r4 fill=tint-1j9zzmq
+nodes/network.ts#label Text 523.5 579.5 middle "networ-\nk.ts" widths=52.1 23.8 font=14/400 leading=20 "Geist ED" fill=text
+nodes/geist.ts Rect 560 502 48 56 r4 fill=tint-1j9zzmq
+nodes/geist.ts#label Text 584 518.3 middle "geist.-\nts" widths=36.2 11.4 font=12/500 leading=16 "Geist ED" fill=text
+nodes/geist.ts#value Text 584 550.3 middle "1,404" widths=30.6 font=12/500 "Geist ED" fill=text2
+nodes/json.ts Rect 560 562 48 48 r4 fill=tint-1j9zzmq
+nodes/json.ts#label Text 584 582.3 middle "json.ts" widths=37.9 font=12/500 "Geist ED" fill=text
+nodes/json.ts#value Text 584 598.3 middle "1,203" widths=30.6 font=12/500 "Geist ED" fill=text2
+nodes/patch.ts Rect 612 502 62 35 r4 fill=tint-1j9zzmq
+nodes/patch.ts#label Text 643 524.5 middle "patch.ts" widths=52.9 font=14/400 "Geist ED" fill=text
+nodes/streams.ts Rect 612 541 62 28 r4 fill=tint-1j9zzmq
+nodes/streams.ts#label Text 643 559.3 middle "stream…" widths=47.8 font=12/500 "Geist ED" fill=text
+nodes/hash.ts Rect 612 573 27 37 r4 fill=tint-1j9zzmq
+nodes/schemas.ts Rect 643 573 15 25 r3.8 fill=tint-1j9zzmq
+nodes/sliced.ts Rect 662 573 12 25 r3 fill=tint-1j9zzmq
+nodes/served.ts Rect 643 602 31 8 r2 fill=tint-1j9zzmq
+nodes/Mermaid.ts Rect 690 44 88 130 r4 fill=tint-1fei45f
+nodes/Mermaid.ts#label Text 734 106 middle "Mermaid.ts" widths=72.8 font=14/400 "Geist ED" fill=text
+nodes/Mermaid.ts#value Text 734 123.3 middle "5,930" widths=33.1 font=12/500 "Geist ED" fill=text2
+nodes/Svg.ts Rect 690 178 88 129 r4 fill=tint-1fei45f
+nodes/Svg.ts#label Text 734 239.5 middle "Svg.ts" widths=40.4 font=14/400 "Geist ED" fill=text
+nodes/Svg.ts#value Text 734 256.8 middle "5,909" widths=32.9 font=12/500 "Geist ED" fill=text2
+nodes/Part.ts Rect 782 44 92 88 r4 fill=tint-1fei45f
+nodes/Part.ts#label Text 828 85 middle "Part.ts" widths=43.2 font=14/400 "Geist ED" fill=text
+nodes/Part.ts#value Text 828 102.3 middle "4,309" widths=33 font=12/500 "Geist ED" fill=text2
+nodes/Problem.ts Rect 782 136 92 88 r4 fill=tint-1fei45f
+nodes/Problem.ts#label Text 828 177 middle "Problem.ts" widths=70.2 font=14/400 "Geist ED" fill=text
+nodes/Problem.ts#value Text 828 194.3 middle "4,278" widths=31.5 font=12/500 "Geist ED" fill=text2
+nodes/Patch.ts Rect 782 228 92 79 r4 fill=tint-1fei45f
+nodes/Patch.ts#label Text 828 264.5 middle "Patch.ts" widths=53.7 font=14/400 "Geist ED" fill=text
+nodes/Patch.ts#value Text 828 281.8 middle "3,859" widths=32.5 font=12/500 "Geist ED" fill=text2
+nodes/Diagram.ts Rect 878 44 77 94 r4 fill=tint-1fei45f
+nodes/Diagram.ts#label Text 916.5 87.3 middle "Diagram.ts" widths=61.6 font=12/500 "Geist ED" fill=text
+nodes/Diagram.ts#value Text 916.5 103.3 middle "3,837" widths=31.4 font=12/500 "Geist ED" fill=text2
+nodes/Fit.ts Rect 959 44 75 94 r4 fill=tint-1fei45f
+nodes/Fit.ts#label Text 996.5 88 middle "Fit.ts" widths=32.7 font=14/400 "Geist ED" fill=text
+nodes/Fit.ts#value Text 996.5 105.3 middle "3,760" widths=31.8 font=12/500 "Geist ED" fill=text2
+nodes/Data.ts Rect 1038 44 72 94 r4 fill=tint-1fei45f
+nodes/Data.ts#label Text 1074 88 middle "Data.ts" widths=46.2 font=14/400 "Geist ED" fill=text
+nodes/Data.ts#value Text 1074 105.3 middle "3,612" widths=29.7 font=12/500 "Geist ED" fill=text2
+nodes/Look.ts Rect 878 142 76 86 r4 fill=tint-1fei45f
+nodes/Look.ts#label Text 916 182 middle "Look.ts" widths=48 font=14/400 "Geist ED" fill=text
+nodes/Look.ts#value Text 916 199.3 middle "3,470" widths=32.1 font=12/500 "Geist ED" fill=text2
+nodes/Track.ts Rect 878 232 76 75 r4 fill=tint-1fei45f
+nodes/Track.ts#label Text 916 266.5 middle "Track.ts" widths=52.2 font=14/400 "Geist ED" fill=text
+nodes/Track.ts#value Text 916 283.8 middle "3,055" widths=33.5 font=12/500 "Geist ED" fill=text2
+nodes/Scale.ts Rect 958 142 78 70 r4 fill=tint-1fei45f
+nodes/Scale.ts#label Text 997 174 middle "Scale.ts" widths=51.5 font=14/400 "Geist ED" fill=text
+nodes/Scale.ts#value Text 997 191.3 middle "2,932" widths=32.5 font=12/500 "Geist ED" fill=text2
+nodes/Layout.ts Rect 1040 142 70 70 r4 fill=tint-1fei45f
+nodes/Layout.ts#label Text 1075 174 middle "Layout.ts" widths=60.5 font=14/400 "Geist ED" fill=text
+nodes/Layout.ts#value Text 1075 191.3 middle "2,616" widths=29.5 font=12/500 "Geist ED" fill=text2
+nodes/Scene.ts Rect 958 216 73 48 r4 fill=tint-1fei45f
+nodes/Scene.ts#label Text 994.5 237 middle "Scene.ts" widths=56 font=14/400 "Geist ED" fill=text
+nodes/Scene.ts#value Text 994.5 254.3 middle "1,940" widths=30.3 font=12/500 "Geist ED" fill=text2
+nodes/Motion.ts Rect 958 268 73 39 r4 fill=tint-1fei45f
+nodes/Motion.ts#label Text 994.5 283.8 middle "Motion.ts" widths=53.8 font=12/500 "Geist ED" fill=text
+nodes/Motion.ts#value Text 994.5 299.8 middle "1,590" widths=30.5 font=12/500 "Geist ED" fill=text2
+nodes/Drag.ts Rect 1035 216 42 61 r4 fill=tint-1fei45f
+nodes/Drag.ts#label Text 1056 233.5 middle "Dra-\ng.ts" widths=28.6 23.9 font=14/400 leading=20 "Geist ED" fill=text
+nodes/Drag.ts#value Text 1056 270.8 middle "1,453" widths=30.2 font=12/500 "Geist ED" fill=text2
+nodes/Text.ts Rect 1081 216 29 61 r4 fill=tint-1fei45f
+nodes/Kernel.ts Rect 1035 281 61 26 r4 fill=tint-1fei45f
+nodes/Kernel.ts#label Text 1065.5 298.3 middle "Kernel.ts" widths=50.8 font=12/500 "Geist ED" fill=text
+nodes/Board.ts Rect 1100 281 10 14 r2.5 fill=tint-1fei45f
+nodes/Grammar.ts Rect 1100 299 10 8 r2 fill=tint-1fei45f
+nodes/layered.ts Rect 690 345 180 173 r4 fill=tint-0gjj9rp
+nodes/layered.ts#label Text 780 428.5 middle "layered.ts" widths=63.9 font=14/400 "Geist ED" fill=text
+nodes/layered.ts#value Text 780 445.8 middle "15,897" widths=36.3 font=12/500 "Geist ED" fill=text2
+nodes/grid.ts Rect 690 522 180 88 r4 fill=tint-0gjj9rp
+nodes/grid.ts#label Text 780 563 middle "grid.ts" widths=41 font=14/400 "Geist ED" fill=text
+nodes/grid.ts#value Text 780 580.3 middle "8,295" widths=32.6 font=12/500 "Geist ED" fill=text2
+nodes/rail.ts Rect 874 345 113 85 r4 fill=tint-0gjj9rp
+nodes/rail.ts#label Text 930.5 384.5 middle "rail.ts" widths=35.8 font=14/400 "Geist ED" fill=text
+nodes/rail.ts#value Text 930.5 401.8 middle "5,115" widths=27.7 font=12/500 "Geist ED" fill=text2
+nodes/stress.ts Rect 874 434 113 68 r4 fill=tint-0gjj9rp
+nodes/stress.ts#label Text 930.5 465 middle "stress.ts" widths=56.1 font=14/400 "Geist ED" fill=text
+nodes/stress.ts#value Text 930.5 482.3 middle "4,108" widths=30.5 font=12/500 "Geist ED" fill=text2
+nodes/tree.ts Rect 874 506 98 51 r4 fill=tint-0gjj9rp
+nodes/tree.ts#label Text 923 528.5 middle "tree.ts" widths=42.1 font=14/400 "Geist ED" fill=text
+nodes/tree.ts#value Text 923 545.8 middle "2,740" widths=32.1 font=12/500 "Geist ED" fill=text2
+nodes/radial.ts Rect 874 561 98 49 r4 fill=tint-0gjj9rp
+nodes/radial.ts#label Text 923 582.5 middle "radial.ts" widths=51.8 font=14/400 "Geist ED" fill=text
+nodes/radial.ts#value Text 923 599.8 middle "2,627" widths=31.3 font=12/500 "Geist ED" fill=text2
+nodes/manual.ts Rect 976 506 11 104 r2.8 fill=tint-0gjj9rp
+nodes/geist.ts_2 Rect 1003 345 107 265 r4 fill=tint-1w3a7di
+nodes/geist.ts_2#label Text 1056.5 474.5 middle "geist.ts" widths=47.9 font=14/400 "Geist ED" fill=text
+nodes/geist.ts_2#value Text 1056.5 491.8 middle "15,557" widths=36.9 font=12/500 "Geist ED" fill=text2

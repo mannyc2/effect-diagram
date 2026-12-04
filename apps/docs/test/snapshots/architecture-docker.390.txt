@@ -1,0 +1,68 @@
+architecture 434x392 scale 0.9
+border #808790 #6e757e
+canvas #ffffff #111418
+edge #565e69 #989fa8
+subtle #f5f7f9 #161a1f
+surface #ffffff #191d23
+text #1a2028 #eceff2
+text2 #535c66 #b5bbc2
+groups/host Rect 129 16 196 248 r12 fill=subtle
+edges/cli->daemon Path 75.5 82 99 82 116.7 82 140.2 82 fill=none stroke=edge strokeWidth=1.5
+edges/cli->daemon#head0 Path 138.8 78.4 141.2 79.6 143.6 80.8 146 82 143.6 83.2 141.2 84.4 138.8 85.6 138.8 83.2 138.8 80.8 138.8 78.4 z fill=edge
+edges/daemon->registry Path 199.8 82 253.6 82 295.9 82 349.7 82 fill=none stroke=edge strokeWidth=1.5
+edges/daemon->registry#head0 Path 348.3 78.4 350.7 79.6 353.1 80.8 355.5 82 353.1 83.2 350.7 84.4 348.3 85.6 348.3 83.2 348.3 80.8 348.3 78.4 z fill=edge
+edges/daemon->registry#tail0 Path 201.2 85.6 198.8 84.4 196.4 83.2 194 82 196.4 80.8 198.8 79.6 201.2 78.4 201.2 80.8 201.2 83.2 201.2 85.6 z fill=edge
+edges/daemon->images Path 170 130 170 146 170 156.2 170 172.2 fill=none stroke=edge strokeWidth=1.5
+edges/daemon->images#head0 Path 173.6 170.8 172.4 173.2 171.2 175.6 170 178 168.8 175.6 167.6 173.2 166.4 170.8 168.8 170.8 171.2 170.8 173.6 170.8 z fill=edge
+edges/daemon->containers Path 170 130 170 138 170 146 170 154 205.5 154 241 154 276.5 154 276.5 162 276.5 164.2 276.5 172.2 fill=none stroke=edge strokeWidth=1.5
+edges/daemon->containers#head0 Path 280.1 170.8 278.9 173.2 277.7 175.6 276.5 178 275.3 175.6 274.1 173.2 272.9 170.8 275.3 170.8 277.7 170.8 280.1 170.8 z fill=edge
+services/cli Path 27.5 58 43.5 58 59.5 58 75.5 58 75.5 74 75.5 90 75.5 106 59.5 106 43.5 106 27.5 106 27.5 90 27.5 74 27.5 58 z fill=surface stroke=border strokeWidth=1
+services/cli#1 Path 51.5 69.1 58.7 69.1 64.4 74.8 64.4 82 64.4 89.2 58.7 94.9 51.5 94.9 44.3 94.9 38.6 89.2 38.6 82 38.6 74.8 44.3 69.1 51.5 69.1 fill=none stroke=border strokeWidth=1
+services/cli#2 Path 38.6 82 47.2 82 55.8 82 64.4 82 fill=none stroke=border strokeWidth=1
+services/cli#3 Path 51.5 69.1 54.4 69.1 56.6 74.8 56.6 82 56.6 89.2 54.4 94.9 51.5 94.9 48.6 94.9 46.4 89.2 46.4 82 46.4 74.8 48.6 69.1 51.5 69.1 fill=none stroke=border strokeWidth=1
+services/daemon Path 146 58 162 58 178 58 194 58 194 74 194 90 194 106 178 106 162 106 146 106 146 90 146 74 146 58 z fill=surface stroke=border strokeWidth=1
+services/daemon#1 Path 157.1 70.6 165.7 70.6 174.3 70.6 182.9 70.6 182.9 73.9 182.9 77.2 182.9 80.6 174.3 80.6 165.7 80.6 157.1 80.6 157.1 77.2 157.1 73.9 157.1 70.6 fill=none stroke=border strokeWidth=1
+services/daemon#2 Path 157.1 83.4 165.7 83.4 174.3 83.4 182.9 83.4 182.9 86.8 182.9 90.1 182.9 93.4 174.3 93.4 165.7 93.4 157.1 93.4 157.1 90.1 157.1 86.8 157.1 83.4 fill=none stroke=border strokeWidth=1
+services/daemon#3 Path 168.6 75.6 171.4 75.6 174.3 75.6 177.2 75.6 fill=none stroke=border strokeWidth=1
+services/daemon#4 Path 168.6 88.4 171.4 88.4 174.3 88.4 177.2 88.4 fill=none stroke=border strokeWidth=1
+services/daemon#5 Path 161.4 75.6 162.4 75.6 163.3 75.6 164.3 75.6 fill=none stroke=border strokeWidth=1
+services/daemon#6 Path 161.4 88.4 162.4 88.4 163.3 88.4 164.3 88.4 fill=none stroke=border strokeWidth=1
+services/images Path 146 178 162 178 178 178 194 178 194 194 194 210 194 226 178 226 162 226 146 226 146 210 146 194 146 178 z fill=surface stroke=border strokeWidth=1
+services/images#1 Path 160 189.1 166.7 189.1 173.3 189.1 180 189.1 180 197.7 180 206.3 180 214.9 173.3 214.9 166.7 214.9 160 214.9 160 206.3 160 197.7 160 189.1 fill=none stroke=border strokeWidth=1
+services/images#2 Path 170 194.1 173.1 194.1 175.7 196.7 175.7 199.8 175.7 203 173.1 205.6 170 205.6 166.9 205.6 164.3 203 164.3 199.8 164.3 196.7 166.9 194.1 170 194.1 fill=none stroke=border strokeWidth=1
+services/images#3 Path 164.3 210.6 165.7 210.6 167.1 210.6 168.6 210.6 fill=none stroke=border strokeWidth=1
+services/containers Path 252.5 178 268.5 178 284.5 178 300.5 178 300.5 194 300.5 210 300.5 226 284.5 226 268.5 226 252.5 226 252.5 210 252.5 194 252.5 178 z fill=surface stroke=border strokeWidth=1
+services/containers#1 Path 263.6 190.6 272.2 190.6 280.8 190.6 289.4 190.6 289.4 193.9 289.4 197.2 289.4 200.6 280.8 200.6 272.2 200.6 263.6 200.6 263.6 197.2 263.6 193.9 263.6 190.6 fill=none stroke=border strokeWidth=1
+services/containers#2 Path 263.6 203.4 272.2 203.4 280.8 203.4 289.4 203.4 289.4 206.8 289.4 210.1 289.4 213.4 280.8 213.4 272.2 213.4 263.6 213.4 263.6 210.1 263.6 206.8 263.6 203.4 fill=none stroke=border strokeWidth=1
+services/containers#3 Path 275.1 195.6 277.9 195.6 280.8 195.6 283.7 195.6 fill=none stroke=border strokeWidth=1
+services/containers#4 Path 275.1 208.4 277.9 208.4 280.8 208.4 283.7 208.4 fill=none stroke=border strokeWidth=1
+services/containers#5 Path 267.9 195.6 268.9 195.6 269.8 195.6 270.8 195.6 fill=none stroke=border strokeWidth=1
+services/containers#6 Path 267.9 208.4 268.9 208.4 269.8 208.4 270.8 208.4 fill=none stroke=border strokeWidth=1
+services/registry Path 355.5 58 371.5 58 387.5 58 403.5 58 403.5 74 403.5 90 403.5 106 387.5 106 371.5 106 355.5 106 355.5 90 355.5 74 355.5 58 z fill=surface stroke=border strokeWidth=1
+services/registry#1 Path 372.3 90.6 369.2 90.6 366.6 88 366.6 84.9 366.6 82.3 368.5 80.1 371.1 79.3 372.2 75.7 375.5 73.4 379.5 73.4 383.2 73.4 386.4 75.7 387.5 78.6 390.9 79 393.5 81.7 393.5 84.9 393.5 88 390.9 90.6 387.8 90.6 382.7 90.6 377.5 90.6 372.3 90.6 fill=none stroke=border strokeWidth=1
+groups/host#icon0 Path 137 20 143.7 20 150.3 20 157 20 157 26.7 157 33.3 157 40 150.3 40 143.7 40 137 40 137 33.3 137 26.7 137 20 fill=none stroke=text2 strokeWidth=1
+groups/host#icon1 Path 141.6 25.2 145.2 25.2 148.8 25.2 152.4 25.2 152.4 26.6 152.4 28 152.4 29.4 148.8 29.4 145.2 29.4 141.6 29.4 141.6 28 141.6 26.6 141.6 25.2 fill=none stroke=text2 strokeWidth=1
+groups/host#icon2 Path 141.6 30.6 145.2 30.6 148.8 30.6 152.4 30.6 152.4 32 152.4 33.4 152.4 34.8 148.8 34.8 145.2 34.8 141.6 34.8 141.6 33.4 141.6 32 141.6 30.6 fill=none stroke=text2 strokeWidth=1
+groups/host#icon3 Path 146.4 27.3 147.6 27.3 148.8 27.3 150 27.3 fill=none stroke=text2 strokeWidth=1
+groups/host#icon4 Path 146.4 32.7 147.6 32.7 148.8 32.7 150 32.7 fill=none stroke=text2 strokeWidth=1
+groups/host#icon5 Path 143.4 27.3 143.8 27.3 144.2 27.3 144.6 27.3 fill=none stroke=text2 strokeWidth=1
+groups/host#icon6 Path 143.4 32.7 143.8 32.7 144.2 32.7 144.6 32.7 fill=none stroke=text2 strokeWidth=1
+groups/host#back Rect 159 20 85.2 20 fill=subtle
+groups/host#label Text 161 35 start "Docker host" widths=81.2 font=14/500 "Geist ED" fill=text2
+services/cli#label Text 51.5 125 middle "docker CLI" widths=70.7 font=14/400 "Geist ED" fill=text
+services/daemon#label Text 170 125 middle "dockerd" widths=53.7 font=14/400 "Geist ED" fill=text
+services/images#label Text 170 245 middle "images" widths=46.9 font=14/400 "Geist ED" fill=text
+services/containers#label Text 276.5 245 middle "containers" widths=69 font=14/400 "Geist ED" fill=text
+services/registry#label Text 379.5 125 middle "Docker Hub" widths=76.7 font=14/400 "Geist ED" fill=text
+edges/cli->daemon#back Rect 101.2 70 13.4 24 r3 fill=canvas
+edges/cli->daemon#label Text 107.9 87 middle "1" widths=5.4 font=14/400 "Geist ED" fill=text
+edges/daemon->registry#back Rect 266.4 70 16.7 24 r3 fill=canvas
+edges/daemon->registry#label Text 274.8 87 middle "2" widths=8.7 font=14/400 "Geist ED" fill=text
+edges/daemon->images#back Rect 161.7 139.1 16.6 24 r3 fill=canvas
+edges/daemon->images#label Text 170 156.1 middle "3" widths=8.6 font=14/400 "Geist ED" fill=text
+edges/daemon->containers#back Rect 214.9 142 16.6 24 r3 fill=canvas
+edges/daemon->containers#label Text 223.3 159 middle "4" widths=8.6 font=14/400 "Geist ED" fill=text
+edges/cli->daemon#note Text 16 287 start "1  Engine API" widths=82.4 font=14/400 "Geist ED" fill=text
+edges/daemon->registry#note Text 16 315 start "2  pull, push" widths=77.6 font=14/400 "Geist ED" fill=text
+edges/daemon->images#note Text 16 343 start "3  creates, manages" widths=130.3 font=14/400 "Geist ED" fill=text
+edges/daemon->containers#note Text 16 371 start "4  creates, manages" widths=130.4 font=14/400 "Geist ED" fill=text

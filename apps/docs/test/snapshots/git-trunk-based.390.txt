@@ -1,0 +1,69 @@
+gitGraph 232x352
+accentLine #587dce #5b7ec8
+accentText #1c45ab #acc4f6
+accentTint #eff4fd #1a2438
+border #808790 #6e757e
+canvas #ffffff #111418
+categorical.0 #e69f00 #e69f00
+categorical.1 #56b4e9 #56b4e9
+categorical.2 #009e73 #2bb98f
+categorical.3 #f0e442 #f0e442
+edge #565e69 #989fa8
+subtle #f5f7f9 #161a1f
+text #1a2028 #eceff2
+text2 #535c66 #b5bbc2
+branches/trunk/lane Path 24 24 24 130 24 236 24 342 fill=none stroke=border strokeWidth=1 dash=2 4
+branches/release-1.0.x/lane Path 44 24 44 130 44 236 44 342 fill=none stroke=border strokeWidth=1 dash=2 4
+branches/release-1.1.x/lane Path 64 24 64 130 64 236 64 342 fill=none stroke=border strokeWidth=1 dash=2 4
+branches/release-1.2.x/lane Path 84 24 84 130 84 236 84 342 fill=none stroke=border strokeWidth=1 dash=2 4
+commits/#1/from/0 Path 24 24 28 24 32 24 36 24 40.4 24 44 27.6 44 32 44 36.7 44 41.3 44 46 fill=none stroke=edge strokeWidth=1.5
+commits/#2/from/0 Path 24 24 24 38.7 24 53.3 24 68 fill=none stroke=edge strokeWidth=1.5
+commits/#3/from/0 Path 24 68 34.7 68 45.3 68 56 68 60.4 68 64 71.6 64 76 64 80.7 64 85.3 64 90 fill=none stroke=edge strokeWidth=1.5
+commits/#4/from/0 Path 24 68 24 82.7 24 97.3 24 112 fill=none stroke=edge strokeWidth=1.5
+commits/fix-for-1.1/from/0 Path 24 112 24 118.7 24 125.3 24 132 fill=none stroke=edge strokeWidth=1.5
+commits/#6/from/0 Path 24 132 24 138.7 24 145.3 24 152 fill=none stroke=edge strokeWidth=1.5
+commits/#7/from/0 Path 64 90 64 118 64 146 64 174 fill=none stroke=edge strokeWidth=1.5
+commits/#7/from/1 Path 24 132 34.7 132 45.3 132 56 132 60.4 132 64 135.6 64 140 64 151.3 64 162.7 64 174 fill=none stroke=edge strokeWidth=1.5
+commits/#8/from/0 Path 24 152 24 166.7 24 181.3 24 196 fill=none stroke=edge strokeWidth=1.5
+commits/#9/from/0 Path 24 196 41.3 196 58.7 196 76 196 80.4 196 84 199.6 84 204 84 208.7 84 213.3 84 218 fill=none stroke=edge strokeWidth=1.5
+commits/#10/from/0 Path 24 196 24 210.7 24 225.3 24 240 fill=none stroke=edge strokeWidth=1.5
+commits/fix-for-1.2/from/0 Path 24 240 24 246.7 24 253.3 24 260 fill=none stroke=edge strokeWidth=1.5
+commits/#12/from/0 Path 24 260 24 266.7 24 273.3 24 280 fill=none stroke=edge strokeWidth=1.5
+commits/#13/from/0 Path 84 218 84 246 84 274 84 302 fill=none stroke=edge strokeWidth=1.5
+commits/#13/from/1 Path 24 260 41.3 260 58.7 260 76 260 80.4 260 84 263.6 84 268 84 279.3 84 290.7 84 302 fill=none stroke=edge strokeWidth=1.5
+commits/#14/from/0 Path 24 280 24 295.3 24 310.7 24 326 fill=none stroke=edge strokeWidth=1.5
+commits/#0/dot Rect 16 16 16 16 r8 fill=categorical.0
+commits/#1/dot Rect 36 38 16 16 r8 fill=categorical.1
+commits/#2/dot Rect 16 60 16 16 r8 fill=categorical.0
+commits/#3/dot Rect 56 82 16 16 r8 fill=categorical.2
+commits/#4/dot Rect 16 104 16 16 r8 fill=categorical.0
+commits/fix-for-1.1/dot Rect 16 124 16 16 r8 fill=categorical.0
+commits/#6/dot Rect 16 144 16 16 r8 fill=categorical.0
+commits/#7/dot Rect 56 166 16 16 r8 fill=categorical.2
+commits/#8/dot Rect 16 188 16 16 r8 fill=categorical.0
+commits/#9/dot Rect 76 210 16 16 r8 fill=categorical.3
+commits/#10/dot Rect 16 232 16 16 r8 fill=categorical.0
+commits/fix-for-1.2/dot Rect 16 252 16 16 r8 fill=categorical.0
+commits/#12/dot Rect 16 272 16 16 r8 fill=categorical.0
+commits/#13/dot Rect 76 294 16 16 r8 fill=categorical.3
+commits/#14/dot Rect 16 318 16 16 r8 fill=categorical.0
+commits/#1/chip/0/chip Rect 96 36 80.5 20 r2 fill=accentTint stroke=accentLine strokeWidth=1
+commits/#1/chip/0 Text 100 50.3 start "release-1.0.x" widths=72.5 font=12/500 "Geist ED" fill=accentText
+commits/#1/chip/1/chip Rect 180.5 36 30.9 20 r2 fill=subtle stroke=border strokeWidth=1
+commits/#1/chip/1 Text 184.5 50.3 start "1.0.1" widths=22.9 font=12/500 "Geist ED" fill=text
+commits/#3/chip/0/chip Rect 96 80 20.3 20 r2 fill=subtle stroke=border strokeWidth=1
+commits/#3/chip/0 Text 100 94.3 start "1.1" widths=12.3 font=12/500 "Geist ED" fill=text
+commits/fix-for-1.1/label Text 96 138.3 start "fix for 1.1" widths=50.2 font=12/500 "Geist ED" fill=text2
+commits/#7/chip/0/chip Rect 96 164 77.3 20 r2 fill=accentTint stroke=accentLine strokeWidth=1
+commits/#7/chip/0 Text 100 178.3 start "release-1.1.x" widths=69.3 font=12/500 "Geist ED" fill=accentText
+commits/#7/chip/1/chip Rect 177.3 164 27.7 20 r2 fill=subtle stroke=border strokeWidth=1
+commits/#7/chip/1 Text 181.3 178.3 start "1.1.1" widths=19.7 font=12/500 "Geist ED" fill=text
+commits/#9/chip/0/chip Rect 96 208 23 20 r2 fill=subtle stroke=border strokeWidth=1
+commits/#9/chip/0 Text 100 222.3 start "1.2" widths=15 font=12/500 "Geist ED" fill=text
+commits/fix-for-1.2/label Text 96 266.3 start "fix for 1.2" widths=52.9 font=12/500 "Geist ED" fill=text2
+commits/#13/chip/0/chip Rect 96 292 80 20 r2 fill=accentTint stroke=accentLine strokeWidth=1
+commits/#13/chip/0 Text 100 306.3 start "release-1.2.x" widths=72 font=12/500 "Geist ED" fill=accentText
+commits/#13/chip/1/chip Rect 180 292 30.4 20 r2 fill=subtle stroke=border strokeWidth=1
+commits/#13/chip/1 Text 184 306.3 start "1.2.1" widths=22.4 font=12/500 "Geist ED" fill=text
+commits/#14/chip/0/chip Rect 96 316 39.1 20 r2 fill=accentTint stroke=accentLine strokeWidth=1
+commits/#14/chip/0 Text 100 330.3 start "trunk" widths=31.1 font=12/500 "Geist ED" fill=accentText

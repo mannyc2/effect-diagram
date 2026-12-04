@@ -1,0 +1,52 @@
+timeline 390x500
+border #808790 #6e757e
+canvas #ffffff #111418
+categorical.0 #e69f00 #e69f00
+categorical.1 #56b4e9 #56b4e9
+categorical.2 #009e73 #2bb98f
+categorical.3 #f0e442 #f0e442
+categorical.4 #0072b2 #4a9fdf
+categorical.5 #d55e00 #f07b3f
+edge #565e69 #989fa8
+surface #ffffff #191d23
+text #1a2028 #eceff2
+text2 #535c66 #b5bbc2
+axis Path 195 60 195 198.3 195 336.7 195 475 fill=none stroke=edge strokeWidth=1.5
+axis/head Path 195 484 196.5 481 198 478 199.5 475 196.5 475 193.5 475 190.5 475 192 478 193.5 481 195 484 z fill=edge
+periods/#0/spine Path 179 76 189.7 76 200.3 76 211 76 fill=none stroke=border strokeWidth=1
+periods/#1/spine Path 179 124 189.7 124 200.3 124 211 124 fill=none stroke=border strokeWidth=1
+periods/#2/spine Path 179 172 189.7 172 200.3 172 211 172 fill=none stroke=border strokeWidth=1
+periods/#3/spine Path 179 220 189.7 220 200.3 220 211 220 fill=none stroke=border strokeWidth=1
+periods/#4/spine Path 179 268 189.7 268 200.3 268 211 268 fill=none stroke=border strokeWidth=1
+periods/#5/spine Path 179 318 189.7 318 200.3 318 211 318 fill=none stroke=border strokeWidth=1
+title Text 16 37.1 start "HTTP, by the RFCs that define it" widths=308 font=20/600 "Geist ED" fill=text
+periods/#0/box Rect 16 60 163 36 r8 fill=surface stroke=categorical.0 strokeWidth=2
+periods/#0 Text 97.5 83 middle "1996" widths=31.9 font=14/600 "Geist ED" fill=text
+periods/#0/events/0/box Rect 211 60 163 32 r8 fill=canvas stroke=border strokeWidth=1
+periods/#0/events/0 Text 292.5 80.3 middle "HTTP/1.0, RFC 1945" widths=111.2 font=12/500 "Geist ED" fill=text2
+periods/#1/box Rect 16 108 163 36 r8 fill=surface stroke=categorical.1 strokeWidth=2
+periods/#1 Text 97.5 131 middle "1997" widths=30.8 font=14/600 "Geist ED" fill=text
+periods/#1/events/0/box Rect 211 108 163 32 r8 fill=canvas stroke=border strokeWidth=1
+periods/#1/events/0 Text 292.5 128.3 middle "HTTP/1.1, RFC 2068" widths=111 font=12/500 "Geist ED" fill=text2
+periods/#2/box Rect 16 156 163 36 r8 fill=surface stroke=categorical.2 strokeWidth=2
+periods/#2 Text 97.5 179 middle "1999" widths=31.9 font=14/600 "Geist ED" fill=text
+periods/#2/events/0/box Rect 211 156 163 32 r8 fill=canvas stroke=border strokeWidth=1
+periods/#2/events/0 Text 292.5 176.3 middle "HTTP/1.1, RFC 2616" widths=107.5 font=12/500 "Geist ED" fill=text2
+periods/#3/box Rect 16 204 163 36 r8 fill=surface stroke=categorical.3 strokeWidth=2
+periods/#3 Text 97.5 227 middle "2014" widths=33.5 font=14/600 "Geist ED" fill=text
+periods/#3/events/0/box Rect 211 204 163 32 r8 fill=canvas stroke=border strokeWidth=1
+periods/#3/events/0 Text 292.5 224.3 middle "HTTP/1.1, RFC 7230" widths=110.1 font=12/500 "Geist ED" fill=text2
+periods/#4/box Rect 16 252 163 36 r8 fill=surface stroke=categorical.4 strokeWidth=2
+periods/#4 Text 97.5 275 middle "2015" widths=33.7 font=14/600 "Geist ED" fill=text
+periods/#4/events/0/box Rect 211 252 163 32 r8 fill=canvas stroke=border strokeWidth=1
+periods/#4/events/0 Text 292.5 272.3 middle "HTTP/2, RFC 7540" widths=105.6 font=12/500 "Geist ED" fill=text2
+periods/#5/box Rect 16 300 163 36 r8 fill=surface stroke=categorical.5 strokeWidth=2
+periods/#5 Text 97.5 323 middle "2022" widths=36.5 font=14/600 "Geist ED" fill=text
+periods/#5/events/0/box Rect 211 300 163 48 r8 fill=canvas stroke=border strokeWidth=1
+periods/#5/events/0 Text 292.5 320.3 middle "HTTP Semantics,\nRFC 9110" widths=96 51.9 font=12/500 leading=16 "Geist ED" fill=text2
+periods/#5/events/1/box Rect 211 356 163 32 r8 fill=canvas stroke=border strokeWidth=1
+periods/#5/events/1 Text 292.5 376.3 middle "HTTP/1.1, RFC 9112" widths=105.2 font=12/500 "Geist ED" fill=text2
+periods/#5/events/2/box Rect 211 396 163 32 r8 fill=canvas stroke=border strokeWidth=1
+periods/#5/events/2 Text 292.5 416.3 middle "HTTP/2, RFC 9113" widths=100.4 font=12/500 "Geist ED" fill=text2
+periods/#5/events/3/box Rect 211 436 163 32 r8 fill=canvas stroke=border strokeWidth=1
+periods/#5/events/3 Text 292.5 456.3 middle "HTTP/3, RFC 9114" widths=100.4 font=12/500 "Geist ED" fill=text2

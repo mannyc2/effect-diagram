@@ -2707,6 +2707,312 @@ this lane's turns, and whether each needs something not built was not checked.
 
 No issue for an upstream project came up.
 
+## Step 13: examples (ex-order-trees)
+
+The 28 catalog §A rows of gantt, gitGraph, timeline, journey, eventmodeling, kanban, mindmap, treeView, ishikawa and
+treemap that the docs lane left: 22 drawn, 6 planned. Where the guide and the catalog are silent:
+
+- **Effect 4.2.0, not 4.1.7.** The inventory rows (mindmap-effect-areas, treemap-effect-exports,
+  treeview-effect-package) read the effect the repository installs, as the docs lane's effect-modules.json does:
+  research/tools/inventory.ts (TypeScript 5.9's checker), run from a scratch copy over node_modules/effect, wrote
+  examples/data/effect-inventory.json: 552 modules (internal/ and the 31 index barrels left out, since a barrel's
+  exports are its modules'), 10,415 exports, each module's `@stability` read from its first doc comment (Effect.ts and
+  ManagedRuntime.ts start with a `/// <reference>` line before it).
+- **Facets are filters, so a facet stays only where the page shows it.** Gantt and ishikawa ignore look rules (see the
+  findings), so `look` left gantt-node-releases, gantt-python-versions, gantt-rust-release-train and
+  ishikawa-crowdstrike-2024; the gantts show phases by status flags (done before 4 December 2026, active that day)
+  instead. `drag` left gantt-rust-release-train (Gantt has no moves; drag-gantt-reschedule is the row for that),
+  `steps` left git-linux-cycle and `zoom` left the treemaps and mindmap-effect-areas: the docs app plays no steps
+  and zooms nothing. A format facet (`mermaid`, `yaml`, `json`) joins each.
+- **Sources replaced.** treeview-fhs: refspecs.linuxfoundation.org answers automated reads with an Anubis bot check,
+  so the tables come from FHS 3.0 as FreeDesktop republished it in 2025 (specifications.freedesktop.org/fhs), the
+  standard's maintained home, said in the file. treemap-types-bundle: the rewrite has no ./types entry (each type is
+  its own), so it weighs the root entry: apps/docs/scripts/inside.ts builds `.` as bench/lib/bytes.ts does and takes
+  each module's bytes from Bun's metafile; its gzipped whole, 116,694 B, is the bytes gate's `.` row. journey-ci-run:
+  the rewrite has no CI runs, so it draws the 0.1.0-beta.0 release's run (main at 9fed63dc), with the score rule in
+  the file (5 under 5 s, 4 under 30 s, 3 under a minute, 2 under three, else 1); the cited command drops the
+  repository's owner.
+- **Kept to fit 390 (each a finding below).** git-gitflow labels commits with the post's hashes, not its messages;
+  treeview-fhs draws no notes; eventmodeling-github-pr puts every command in one namespace (PullRequest) so the
+  narrow form has five lanes, not eight. mindmap-effect-areas counts modules per area and stability (552 module
+  leaves would run some 14,000 px down a phone). timeline-unicode-versions makes a decade a period, so its four
+  periods run across at 1440. The treemaps declare `overflow`: a cell too small for its name cuts it short at
+  either width.
+- **Structure from the source.** git-trunk-based follows trunkbaseddevelopment.com's first "Branch for release"
+  figure (1.0.x's end, 1.1.x, 1.2.x's start, five releases, two cherry-picks) with `mainBranchName: trunk`;
+  git-linux-cycle the kernel doc's 5.4 table; ishikawa-gitlab-2017 the postmortem's two problems and its five whys;
+  ishikawa-crowdstrike-2024 the RCA's six findings; treemap-federal-agencies opens the six largest agencies into their
+  three largest sub-components and the rest (USAspending, fiscal year 2026, quarter 4); kanban-effect-issues puts
+  the 24 newest open issues in the column of their triage label.
+- **Planned, no file:** git-history-replay (stable incremental git layout, catalog §E), kanban-wip-limits (a column
+  limit the Kanban model checks; `needs` added), eventmodeling-page-edit (step 14's page edit flow; `needs` added),
+  journey-agent-session (no recorded agent session in the repository; recording one is a live model run, the user's
+  call), kanban-repo-issues (the repository has no GitHub issues), timeline-mermaid-types (needs each type's first
+  Mermaid release: Mermaid's changelog starts at v10 and its release notes don't name every type's first version, so
+  a placement would be a guess).
+- **Shared tests.** examples.test.ts "the set" takes the lead's exact lines; after rewrite b4f79e19 was merged in,
+  both shared tests are rewrite's (its search test counts the entries a facet picks, so kanban-effect-issues needs
+  no line of its own). The merge redrew ex-features' perf-bytes-per-import with item 6's treemap fix: "Drag" whole
+  at 12 px where it broke as "Dra-g" at 14, and two values drawn where they were dropped.
+- **Upstream issues:** none.
+- **r11's render audit**, over the 22 examples as the docs app draws them: `bun --conditions=@effect-diagram/source
+  bench/audit/audit.ts --out <dir> --inputs <dir> --probe <probe.ts>`, each input an example's id and the probe
+  reading it with draw.ts's `prepare`, drawing it with `Diagram.draw` and the bundled metrics, and writing it with
+  `Svg.write` in the scheme asked (Chrome, at 9c4558e0, load 10.3 to 10.6). 22 drawings, 0 errors, 242 page runs.
+  Clean at 390 px 18 of 22, at 768 19, at 1440 17; none wider than its room, no text under 12 px at any width. Words
+  lost against the plain drawing, 150 at 390, 50 at 768 and 62 at 1440: the treemaps' names cut short or broken
+  (148 at 390; they declare `overflow`), kanban-effect-issues' issue titles broken inside a long identifier
+  (`SqlClient.withTransaction`, `DateTime.zoneFromString`: 2 at 390, 5 at 1440), mindmap-wcag22's hyphenated
+  words broken at the hyphen at 1440 (6). Text under 4.5:1: 0 of 1,226 in light, on a dark OS and on a light page
+  on a dark OS; 1 in each explicit-dark run (ishikawa-crowdstrike-2024's effect, 1.06:1, below). Lines under 3:1,
+  33 of 542, all the gantts' grid lines. With Verdana, Arial, system-ui and Times forced, and with Geist: no label
+  overflows, overlaps or is clipped. The first run, before treemap-federal-agencies named its text colour, found
+  its six remainder labels at 1.02:1 in the dark scheme.
+
+Findings in the types, each kept in its example (or in a draft of it) and reported:
+
+- Ink on a palette token's fill, in the dark scheme: the graph kit (internal/graph.ts, a node's ink) and treemap
+  (draw.ts, a cell's) hand the fill to `inkOn`, which reads only a hex colour; given a token (`accentTint`, `muted`)
+  it returns #1a2028 in both schemes, so in the dark scheme the text sits on the token's dark value at 1.02 to
+  1.06:1. Ishikawa's list form (its narrow form, at 390) fills the effect with `accentTint` by its own rule, so the
+  effect's label is unreadable in the dark scheme in ishikawa-crowdstrike-2024, ishikawa-gitlab-2017 and the docs
+  lane's ishikawa-problem-codes; treemap-federal-agencies' remainder cells (`fill: "muted"`) were, until its look
+  rule named `color: "text"` as well.
+
+- Look rules: of this lane's ten types only mindmap, treeView and treemap honour them. Gantt, gitGraph, timeline,
+  journey, eventmodeling and kanban read only the look's metrics (the order kit, internal/order.ts, takes author
+  colours as tints and never reads `look.rules`; sequence shares it, not probed), and ishikawa hands the rules to
+  Kit.draw yet no cause's mark changes. A rule setting fill, colour and stroke to `danger` on each type's items
+  (tasks, commits, periods, tasks, frames, cards, causes) changes no mark at 1440 and raises no problem, where a
+  layout rule a type cannot honour is said `unhonored`.
+- mindmap's two-sided form (1440): a line into a branch on the `before` side above or below its root ends at the
+  branch's bottom or top centre and runs behind its siblings (mindmap-owasp-top10's lines to A06 and A07 cross A07's
+  and A08's labels; also mindmap-wcag22, mindmap-effect-areas, and the docs lane's mindmap-library-entrypoints).
+- gitGraph's narrow form doesn't wrap a commit's label: git-gitflow with the post's messages scrolled 58 px at 390.
+- treeView writes notes on one line after the widest name: treeview-fhs with the standard's descriptions scrolled
+  172 px at 390.
+- eventmodeling's narrow form indents a frame per lane and never narrows it: eight lanes scrolled 12 px at 390.
+- Gantt `displayMode: compact` overlaps neighbouring bars' labels (reported `overlap`) at 390 and 1440 (a draft of
+  gantt-rust-release-train).
+- Treemap cells cut names short (`overflow`) and drop them (`omitted`) at both widths with 40 to 60 cells; text's
+  hyphen breaks fall at odd places in narrow cells ("networ-k.ts", "geist.-ts", "Homelan-d").
+- gitGraph: a checkout of `mainBranchName`'s own name with no commit after it is said `refused` (the reader meets the
+  front matter only after the lines).
+
+## Step 13: examples (ex-graphs-grid)
+
+The 31 §A rows of state, class, er, agentflow, swimlane, block, c4, architecture, requirement and use case that the
+docs lane left: 19 drawn, 12 planned. The choices the guide and the catalog leave open:
+
+- Features: an example lists the features it shows, as the docs lane's do. `mermaid` or `yaml` as written; `look`,
+  `paint`, `room`, `contrast`, `a11y`, `mcp` and `test` where the example shows them; the catalog's `zoom`, `pin`,
+  `steps`, `stress`, `effect` and `toml` dropped where nothing shows them.
+- Own rows cite the rewrite at aa05223d (rewrite when the lane merged it), with the file and the names they draw.
+- Sources replaced, each said in its file: Docker's engine overview redirects, so architecture-docker reads the
+  Docker Engine page and the guide's "What is a container?" registry section; the catalog's `--fonts` for
+  c4-mcp-containers is gone from the rewrite's bin; RFC 1122's protocol suite is §1.1.3, not §1.3; the catalog's
+  src/internal/picture/Contrast.ts for requirement-wcag-contrast is Look.audit, Look.tint and Scene.lint; its
+  test/cli/mcp.test.ts for requirement-mcp-tools is test/Mcp.test.ts.
+- Drawn so that 390 px holds them, each in its file's comment or story: swimlane-rfc-publication puts RFC 2026's
+  author in the working group's lane (§6.1.1 has the working group recommend; four lanes need more than 390 px)
+  with `<br>` breaks in its steps; usecase-gtfs-realtime draws the three adopted feed entities, the experimental
+  shape, stop and trip modifications aside; er-musicbrainz draws release_label and artist_credit as the lines they
+  make, a few columns a table; class-dom-interfaces lists a few members a box, methods without their parameters;
+  requirement-mcp-tools traces each rule to the one test that verifies it (the server satisfying all three made six
+  lines that scrolled at 390).
+- Planned, with what each lacks. No stacked form in the graph kit's types (three boxes in a rank, or flows side by
+  side, scroll at 390; item 6 does not cover it): class-activitystreams (IntransitiveActivity, OrderedCollection and
+  CollectionPage need 412 px at the 12 px floor), class-effect-schema-ast (some twenty classes under one base),
+  er-gtfs-schedule (a star of tables round trips), er-postgres-catalogs, agentflow-effective-agents (five flows side
+  by side need 998 px), agentflow-planning-session (the lead and thirteen briefs' flows), state-html-tokenizer
+  (scrolls at 1440 too). A reader the package lacks: class-library-figure-look (TypeScript declarations),
+  er-picture-marks (an Effect Schema as ER). The docs character, step 14's, is not in rewrite:
+  swimlane-character-edit, agentflow-character-turn. c4-wikimedia: a C4 that large meets the first finding below
+  whatever its layout config.
+- Findings, silent unless said (example, type, width):
+  1. c4, 390: the column and notes forms run every relation down the column, through the cards between
+     (c4-library-context, c4-mcp-containers, c4-kubernetes); at 1440 Mermaid's placement can send a diagonal
+     relation through a neighbouring card (both of this lane's were arranged with `UpdateLayoutConfig` until none
+     did).
+  2. architecture, 390: the narrow form keeps left and right ports, so a line runs back through its service's own
+     icon and title, and services with no edge share one rank and scroll (the first drafts of architecture-docker
+     and architecture-effect-platform).
+  3. architecture, every width: the grid router sends lines through services they do not join; the line-through
+     check now says so, and architecture-board-imports declares `overlap`.
+  4. The layered engine: `alignAcross` overwrites `pinU`, so a Pin an Align moves is never reported unmet.
+     Requirement's stacked form now yields to a pin (8a); the engine keeps the bug.
+  5. block, every width: a block filled `transparent` draws white words on its parent's colour (block-css-box-model's
+     first draft; its name blocks take their area's fill instead).
+  6. PNG: the built-in Geist subset has no `«`, `»` or `×`, so every C4, requirement and use case PNG shows tofu for
+     its guillemets (`«Element»`, `«include»`); the SVG and the page, with the web font, do not.
+  7. The graph kit's types (class, er, state, agentflow): no stacked form, as above.
+  8. Layout rules that name no part are silent in every type but architecture (item 6 gave architecture its
+     `dangling-ref`; FRICTION.md, "bytes ./types/architecture/model", says what a shared check would take).
+  9. class, 390 and 1440: a class name longer than the box's measure is hyphenated, `OrderedCollectionP-age`, with
+     room to spare at 1440 (class-activitystreams' draft).
+  10. swimlane, 390: the narrow and tall forms keep lanes as columns sized by the unlaned layout's spread, so a
+      branch or a step two lanes share widens every lane (swimlane-drag-roles' drafts), and four lanes of real words
+      scroll (swimlane-rfc-publication's draft); at 1440, swimlane-drag-roles' Escape line runs below the lanes'
+      band.
+- Issues for upstream projects: none from this lane.
+- The lead's calls (2026-12-03): the stacked form goes into the graph kit once (internal/graph.ts, Kit.forms;
+  Step: 7), replacing requirement's own, in this worktree after these rows merge, with c4's column and notes forms
+  routing beside the column (finding 1), architecture's narrow form (finding 2), then the planned rows that fit,
+  c4-wikimedia among them. Findings 4 to 6 go to the fixes lane. The character rows wait for step 14's character.
+
+## Step 14: Character
+
+- The character: docs-app code under apps/docs/src/character, on the package's public exports (the import check
+  below). Code lines by bench/lib/loc.ts: Rig 125, Shapes 284, Script 202, Verbs 630, Performer 214, Offers 73,
+  Document 79, Stage 40 (r10 §13's modules: 1,647, inside its estimate); the presenter View 718, Dom 191 and main 42
+  (951, which r10's table does not list); pages.ts 340, which only the build and the tests run. 2,938 in all, over
+  the brief's 1,500 to 2,400 by the presenter and the build's side. The tests: 904 lines in six files.
+- The tours: 17 in 11 files under apps/docs/tours, the home page (2), the playground (1), the plain guide (3), the
+  flowchart and sequence type pages (2 each) and the six character sheets (1 each, 2 for draws-diagram), every step
+  kind used. The plain guide's "Add a step to this page" uses `edit`: it adds a flowchart with a check before Draw it
+  to the reader's copy, draws it part by part on the layout as it now stands, says so in the live region, and leaves
+  "Undo the edit" in the dock. Two tours follow scroll (the home page's and the guide's custom type).
+- The catalog rows, each an example with its snapshots: character-draws-diagram (W12, a flowchart of the format
+  render), character-points-at-part (TLS 1.3 from RFC 8446), character-morph-split-merge (a mindmap of the rig, its
+  numbers read from Rig.ts), character-on-the-page (a treeview of a sheet's anchors), character-tour (a timeline of
+  the home tour, read from tours/index.json) and character-reduced-motion (a timeline of the reduced forms). The rows
+  that named "any", "picture" or no type got those types. character-live-edit stays a planned row ("Not drawn yet").
+  character-recast is out of the gallery and its search, neither drawn nor planned: the user ruled out "save as cast
+  member" ("We shouldn't do the save as cast member stuff").
+- Choices the declarations leave open:
+  - Anchors: a part key holds `/`, `>` and `#` (`nodes/read`, `edges/read->draw`, `steps/c->s#4`), so an anchor is
+    `[a-z0-9-]+` with any non-space run after a `#`, or `ui:<name>`; r10 §5's pattern is narrower.
+  - A tour that follows scroll starts only when pressed (DECISIONS 9: offers only, nothing plays unasked); from then
+    the page's scroll through its section is its time, backwards too. An edit only plays when pressed: a tour on the
+    scroll clock with an `edit` is the problem `scroll-edit`.
+  - Split, the character is its pieces: they can wait and speak, nothing else plays until a merge, and a script ends
+    whole (`split-open`, with the fix "merge first"). A `point` from too close backs off to its shortest reach first,
+    so the arrow's tip lands on the part.
+  - The 30 s bound needs no layout: each verb caps its own length (`Script.longest`), and the check sums the caps.
+  - The look: ink on the published page; pencil once the reader's copy has an edit (their copy is the draft).
+  - Reduced motion plays the same steps to the same end: each verb's reduced form fades out and in where it lands
+    (no travel, hops or squash), a point shows a still arrow, a press pulses, and an edit's build shows its parts in
+    turn without the travel. So an edit tour ends in the same place in both, which the test checks.
+  - The page scrolls once per step that starts off screen (smooth, or at once in reduced motion), from the boxes read
+    at scroll end; never on a tour that follows scroll. A class a step put on stays until the next tour, a step cut
+    short shows the rest of its parts at the cut, and seeking back takes classes off.
+  - Boxes are read on load, resize end, scroll end and page change; steps already placed keep their geometry until
+    the next tour (a resize mid-tour can leave one off by the change).
+  - Edits: the build checks each edit (the policy; the patched page decodes; each diagram it adds is read, salvaged
+    and checked by the library with no error) and renders each block it adds or changes with the page's own view
+    (`BlockView`), giving its form classes the block's id (below). The browser accepts a patched page only if every
+    diagram on it is one the build checked. Undo is each operation's inverse, read from the page as it stood, in
+    reverse order: as small as the edit, so it passes the same policy (a JSON diff of the pages was 145 operations
+    for one added block). The same edit pressed twice says the copy has it already.
+  - The ask box matches the words of the page's tours and offers those tours. `listening` and `thinking` are states
+    of the machine for live mode, which this step does not build; nothing calls a model.
+  - The character loads only on pages with tours (11): an inline script imports the chunk after the load event and
+    idle, and the chunk fetches the page's cast (`/c/<page>.json`, 0.6 to 30 KB before gzip, the guide's the
+    largest with its document and the edit's markup). The cast is not in any byte row; the chunk has its own.
+  - The chunk's row counts what bench/lib/docs.ts counts for a page's scripts: character.js and the closure of its
+    static imports. The build bundles the character on its own (a second `Bun.build`, no splitting), so the chunk is
+    one file with its own copy of Effect, Effect UI and the library's parts it uses, and the character's CSS. Built
+    with the pages' entries, as it first was, it shared their chunks and split them: every island page's first load
+    grew by about 4 KB gzip (the 33 type pages 4,000 to 4,115 B, /play 4,662 B, the home page 3,374 B; /t/pie
+    200,463 -> 204,465 B, its two big chunks of 98,235 and 84,231 B cut into four of 93,187, 58,537, 26,968 and
+    7,770), against r10 §10's rule 6 (nothing added to a first load), and its own chunk weighed 147,821 B with the
+    shared files. On its own every page is back within 100 B of its step 13 measurement (the pages with tours by the
+    loader's tag), but the home page, 624 B more with the six character cards, and the chunk weighs 123,482 B
+    (row 135,900, first measured at 163b2e59), smaller since nothing it leaves out is kept for another entry.
+    The price: on a page with an island the character fetches its own Effect after idle instead of reusing the
+    page's, and the page runs two copies.
+  - step 13's search test counts its results on the examples other than the character's; the examples test's set
+    check is the shared count-free one (every example a catalog row), and the six character rows are checked in
+    test/character.test.ts.
+  - apps/docs/src/files.ts takes `appDir` from the module's URL as a string: under happy-dom (the frame test) `URL`
+    is the DOM's, which node's `fileURLToPath` refuses.
+- The gate, each check in `bun run ready` (the tests stage, but the chunk's row in bytes), each failing once on a
+  plant in bench/plant.ts (`bun bench/plant.ts --only character`):
+  - apps/docs/test/imports.test.ts: every `effect-diagram` import in the docs app is an export of the package, none
+    reaches into `internal/` or by a relative path into packages/, the character's files never name the
+    `@effect-diagram/source` condition, no model SDK is imported or depended on, and no file names a model provider's
+    API host. Plants: an import of the package's internals; `@anthropic-ai/sdk`.
+  - apps/docs/test/frames.test.ts: every tour, in full and in reduced motion, in the character as it mounts
+    (`BrowserHost.mount` on the page's markup in happy-dom), frame by frame: a struck page element changes its class
+    at most once per touch, no other attribute or style on the page changes, the page's markup changes only when an
+    edit lands, and no layout is read in a frame (in the frame callback, or in the painter, which runs on Effect UI's
+    scheduler right after it). `BrowserHost.mount` takes its frames from the document's window and ignores a provided
+    `AnimationFrames`, so `TestAnimationFrames` cannot reach it: the test fires frames through the window's
+    `requestAnimationFrame` on its own clock. Reduced motion is the visible setting, remembered. Plants: an attribute
+    written on `main` each frame; a `getBoundingClientRect` in the painter.
+  - apps/docs/test/tours.test.ts (r10 §12): every tour decodes and the anchors it names are on its page's markup
+    (the build checks the built page too, and fails); at each step's arrival the drawn body is within 2 px of its
+    anchor's point, its arrow's tip on the part, or its outline touching the part it presses, measured on the marks
+    the overlay draws against the page's targets; stills every 250 ms are byte-identical across two runs; in reduced
+    motion each step leaves the character within 2 px of the step's end state, the state the next step starts from
+    in either form (body, or each piece while split; breathing moves it up to 1.3 px), and full and reduced end in
+    the same page state. Plants: a tour naming a missing part; the body drawn 3 px off; a random breath; reduced
+    motion landing 10 px off. The first full plant run found that last plant planting nothing: the check then
+    compared the two forms at the tour's end, where the rest after the last step draws the end state in both.
+  - apps/docs/test/cost.test.ts (R-CHAR-41): a frame as the painter computes it (the marks, each element's path data
+    and opacity, the touches due), each frame timed three times and its least kept, each figure the least of 5
+    passes, over 11,407 frames of the 17 tours: median 0.0159 to 0.0161 ms and p95 0.0227 to 0.0229 ms in three runs
+    alone at load 7 to 17 (`./node_modules/.bin/vitest run --project docs apps/docs/test/cost.test.ts`), 0.0196 and
+    0.0380 ms with three vitest projects beside it as in `ready`; the row `character.frame` passes at twice the quiet
+    figures. A first form (one timing a frame, the median of passes) read p95 0.0510 ms inside `ready` against 0.0253
+    alone, past twice, which is why each frame keeps its least of three. Plant: the row's figure made 0.000001 ms.
+  - The chunk's row in bench/gates/bytes.ts (`docs.chunks`, written by `--docs-rows`), and the chunk checked for
+    Effect UI's development code as a page is (it is bundled apart from the pages). Plants: the chunk over its row;
+    the chunk with no row; the chunk bundled without the `production` condition; the character imported by the home
+    page's entry instead of after idle (the home page over its row). The chunk plant first appended 40,000 letters
+    of bench/plant.ts's `noise`, which gzip to 10.6 KB (the generator's products pass 2^53, so its letters fall
+    into a cycle), under the row's headroom: it planted nothing. 200,000 of them gzip to 13 KB, which put the chunk
+    at 136,756 B against 135,900, too close; it appends 40,000 letters of a 32-bit xorshift (30 KB gzip).
+- What the public API lacks, built in the docs app instead (none added to the package; each is an API change through
+  FRICTION.md in its own step's lane, the lead's call):
+  - R-CHAR-13, a variable-width stroke: the body is a stroke along its spine that thins toward the tail past a set
+    length; Shapes.bodyOutline builds that outline itself from `Scene.pointAt` samples.
+  - R-CHAR-22 and 23, a live timeline driven by an outside clock: `Motion.live` paces itself on the `Clock`, so it
+    can follow neither a frame subscription's deltas nor scroll. Performer.ts gives the same contract (append,
+    interrupt keeping velocity, started/arrived/finished events) over a seekable `Motion.timeline` with
+    `Motion.reduced`.
+  - A path-data writer for one outline: `Svg.write` writes whole scenes, so the overlay formats its own `d`
+    (Shapes.pathD, one decimal).
+- A bug in the package (not fixed here: step 14 adds no package code): `Responsive`'s form classes,
+  `ed-r<i>-<from>` (packages/effect-diagram/src/ui/BoardView.ts:227), are the same on every drawing, and their
+  container rules are page-global, so two drawings with different breakpoints on one page show each other's forms.
+  It showed when an edit put a second flowchart on the guide; the build renames the classes of a block it renders
+  for an edit (`-<block id>`). A per-drawing prefix in the package would fix it.
+- For upstream, the user's to file (not filed): Effect UI, `BrowserHost.mount` takes `AnimationFrames` and
+  `MediaQueries` from the document's window and ignores ones provided in the context, so a test of a DOM mount cannot
+  use `TestAnimationFrames` or `TestMediaQueries` (they reach `TestHost` and `HtmlScene` mounts only).
+- The in-browser trace (r10 §10): headless Chrome 4x CPU-throttled, the plain guide's "Watch that text being drawn"
+  (a build of the drawing part by part, then a point, a trace and a cheer), 709 frames over 12 s at a 16.7 ms median
+  frame gap (scratch script: puppeteer-core's tracing, the renderer main thread's script events against its
+  UpdateLayoutTree, Layout, PrePaint, Paint, Layerize and Commit, per interval between animation frames). On the
+  character's own bundle (163b2e59), two runs: script a frame median 0.45 and 0.48 ms, p95 1.17 and 1.24, most 3.6
+  and 4.6 (the heaviest: the first frame, as the tour starts and the page scrolls to it, then frames with a minor GC
+  or a long Effect UI scheduler task); style, layout and paint a frame median 0.84 ms, p95 1.44, most 2.1 and 6.3.
+  The flowchart type page's "Build this flowchart step by step", its island running its own Effect beside the
+  character's (834 frames): script median 0.29 ms, p95 1.08, most 3.5; style, layout and paint median 0.82, p95
+  1.43, most 2.1. No forced layout in any (no Layout with a script stack). r10's target is 1 ms and 1 ms: the medians
+  meet it, the p95s are past it by 0.1 to 0.4 ms. Most of the script is Effect UI's update and render of the
+  component each frame (the model's time changes every frame); the character's own frame is 0.016 ms unthrottled
+  (the bench above). Earlier traces of the guide's tour: 1.03 ms of script a frame while the view built its
+  stylesheet and the dock's resting character every render (now once); then 0.68 ms (p95 1.73; style, layout and
+  paint 0.99 and 1.82) while the character shared the pages' chunks, a difference the shared Mac's load may share in.
+  The layout each frame is the overlay's (SVG geometry); the page is not laid out again by the character.
+- rewrite merged into the lane twice: b4f79e19 (ca254d8e; conflicts in NOTES.md, bench/budgets.json,
+  examples.test.ts and build.ts's imports, each the two sides kept, then examples.test.ts made rewrite's own, the
+  lead's shared lines) and 638ecb0c (d61432c7; NOTES.md and bench/budgets.json). After them, by
+  `bun bench/gates/bytes.ts`: the 149 pages within their rows, the home page the tightest at 169,144 of 174,900 B
+  (96.7%, with the two example lanes' 64 cards and the six character cards), the chunk 123,482 B as before. The
+  tests' form of a type page now draws the example the build draws (its type's first level-1 row in the catalog; it
+  had taken the first file by name, now a feature example), and the tests load only the examples their pages draw:
+  in happy-dom an example that makes a file URL at load (`fileURLToPath(new URL(...))`, drag-choices-sheet's code)
+  gets the DOM's `URL` and fails.
+- Not built here, left planned: swimlane-character-edit and agentflow-character-turn, which ex-graphs-grid left for
+  the character, draw its live, model-written turn (an agent endpoint, a model's score validated with one retry),
+  which this step does not build: nothing calls a model. genui-page-edit, which ex-features left for "step 14's
+  patches": the reader's-copy half is the plain guide's edit tour, the author's draft is not built. The brief's rows
+  are the six above (character-live-edit stays "Not drawn yet", character-recast out). The check that the six are
+  drawn and those two are not lives in test/character.test.ts; examples.test.ts's set test is the shared one.
+
 ## Fixes (lane fixes)
 
 Choices where the declarations are silent, by the brief's item.

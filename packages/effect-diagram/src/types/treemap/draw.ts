@@ -241,6 +241,7 @@ export const drawing: Diagram.Drawing<Treemap> = (model, context) => {
       say("omitted", n, `'s name is not drawn: its box is too small`)
       continue
     }
+    const unvalued = () => value !== "" && say("omitted", n, "'s value is not drawn: its box is too small")
     if (section) {
       const v = value !== "" && b.head === HEADER ? measure({ text: value, font: small }) : undefined
       const room = v !== undefined && across - v.width - 12 >= 3 * small.size ? across - v.width - 12 : across
@@ -249,20 +250,27 @@ export const drawing: Diagram.Drawing<Treemap> = (model, context) => {
       text(`${key}#label`, label, weight(bold), x + side + 2, mid - label.height / 2, "start", ink)
       if (v !== undefined && room < across) {
         text(`${key}#value`, v, small, x + w - side - 2, mid - v.height / 2, "end", muted)
-      }
+      } else unvalued()
       if (label.truncated) say("overflow", n, "'s name is cut short")
       continue
     }
-    // As many lines as the box holds at the body size, else at the caption size, then cut.
-    const rows = (f: Text.Font) => Math.floor((h - 4) / (f.size * (f.lineHeight ?? 1.25)))
-    const fit = (f: Text.Font) => measure({ text: name, font: f, maxWidth: across, maxLines: rows(f) })
-    let [f, label] = [weight(body), fit(weight(body))]
-    if (label.truncated) [f, label] = [weight(small), fit(weight(small))]
+    // The name in whole words at the body size, else the caption size, with its value under it where both fit, else
+    // alone; failing that, as many lines as the box holds the same way; failing that, cut at the caption size.
     const v = value === "" ? undefined : measure({ text: value, font: small })
-    const both = v !== undefined && label.height + v.height <= h - 4 && v.width <= across
-    const y0 = y + (h - label.height - (both ? v.height : 0)) / 2
+    const fit = (g: Text.Font, room: number, rows = Math.floor((h - 4 - room) / (g.size * (g.lineHeight ?? 1.25)))) =>
+      measure({ text: name, font: weight(g), maxWidth: across, maxLines: rows })
+    const [bare, under] = [(s: string) => s.replace(/\s/g, ""), v !== undefined && v.width <= across ? v.height : h]
+    const fits = (t: Text.Box, whole: boolean) =>
+      !t.truncated && (!whole || (t.width <= across + 0.01 && bare(t.lines.join("")) === bare(name)))
+    const tries = [true, false].flatMap((whole) =>
+      [under, 0].flatMap((r) => [[body, r, whole], [small, r, whole]] as const)
+    )
+    const [g, room] = tries.find(([g, r, whole]) => fits(fit(g, r), whole)) ?? [small, 0]
+    const [f, label, both] = [weight(g), fit(g, room), room > 0]
+    const y0 = y + (h - label.height - (both && v !== undefined ? v.height : 0)) / 2
     text(`${key}#label`, label, f, x + w / 2, y0, "middle", ink)
-    if (both) text(`${key}#value`, v, small, x + w / 2, y0 + label.height, "middle", muted)
+    if (both && v !== undefined) text(`${key}#value`, v, small, x + w / 2, y0 + label.height, "middle", muted)
+    else unvalued()
     if (label.truncated) say("overflow", n, "'s name is cut short")
   }
   const drawn = new Set(placed.map((b) => b.n.id))

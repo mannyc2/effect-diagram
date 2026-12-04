@@ -1,7 +1,8 @@
 /**
  * GitGraph's graph, plain: lanes in Mermaid's order, where each branch starts, each commit's parents, and the
  * refusals Mermaid makes (a merge with nothing to take in, a cherry-pick of a commit on its own branch or not made
- * yet, a branch starting from a commit made after its own first).
+ * yet, a branch starting from a commit made after its own first), and a commit id used twice (`duplicate-id`, a
+ * warning: Mermaid keeps only the later commit).
  *
  * @since 1.0.0
  */
@@ -61,6 +62,7 @@ export const plan = (m: GitGraph): Plan => {
   const tip = new Map<string, number>()
   const head = (id: string) => tip.get(id) ?? startOf(id, new Set())
   const parents: Array<ReadonlyArray<number>> = []
+  const named = new Map<string, string>()
   m.commits.forEach((c, i) => {
     const [own, path] = [head(c.branch), pointer(["commits", keys[i] ?? String(i)])]
     const ps = own >= 0 ? [own] : []
@@ -82,6 +84,15 @@ export const plan = (m: GitGraph): Plan => {
     if (picks) ps.push(j)
     parents.push(ps)
     tip.set(c.branch, i)
+    // Mermaid's id is the label where there is one: Mermaid keeps only the later commit of an id, unsaid.
+    const said = c.label ?? c.id
+    const first = said === undefined ? undefined : named.get(said)
+    if (said !== undefined && first === undefined) named.set(said, keys[i] ?? String(i))
+    else if (first !== undefined) {
+      const message = `commit ${keys[i]} has the id ${said}, as commit ${first} does: Mermaid keeps only the later`
+      const fix = c.label === undefined ? {} : { fix: [{ op: "remove" as const, path: `${path}/label` }] }
+      problems.push(problem("duplicate-id", "warning", path, message, fix))
+    }
   })
   const tips = new Map(lanes.map((id) => [id, head(id)]))
   const out: Plan = { keys, lanes, parents, at, tips, problems }

@@ -1,0 +1,36 @@
+block 960x696
+border #808790 #6e757e
+canvas #ffffff #111418
+subtle #f5f7f9 #161a1f
+surface #ffffff #191d23
+text #1a2028 #eceff2
+blocks/first Rect 16 16 928 340 r12 fill=subtle
+blocks/rest Rect 16 380 928 300 r12 fill=subtle
+blocks/firstName Rect 30 30 900 60 r30 fill=surface stroke=border strokeWidth=1
+blocks/header Rect 30 114 900 60 r3 fill=surface stroke=border strokeWidth=1
+blocks/btree Rect 30 198 284 60 r3 fill=surface stroke=border strokeWidth=1
+blocks/pointers Rect 338 198 284 60 r3 fill=surface stroke=border strokeWidth=1
+blocks/unallocated Rect 646 198 284 60 r3 fill=surface stroke=border strokeWidth=1
+blocks/content Rect 30 282 746 60 r3 fill=surface stroke=border strokeWidth=1
+blocks/reserved Rect 800 282 130 60 r3 fill=surface stroke=border strokeWidth=1
+blocks/restName Rect 30 394 900 60 r30 fill=surface stroke=border strokeWidth=1
+blocks/table Rect 30 478 438 60 r3 fill=surface stroke=border strokeWidth=1
+blocks/index Rect 492 478 438 60 r3 fill=surface stroke=border strokeWidth=1
+blocks/freelist Rect 30 562 438 40 r3 fill=surface stroke=border strokeWidth=1
+blocks/overflow Rect 492 562 438 40 r3 fill=surface stroke=border strokeWidth=1
+blocks/ptrmap Rect 30 626 438 40 r3 fill=surface stroke=border strokeWidth=1
+blocks/lock Rect 492 626 438 40 r3 fill=surface stroke=border strokeWidth=1
+blocks/firstName#label Text 480 55 middle "Page 1: the root of the\nsqlite_schema table" widths=143.4 131.4 font=14/400 leading=20 "Geist ED" fill=text
+blocks/header#label Text 480 139 middle "database header: 100\nbytes, on page 1 only" widths=140.7 134.4 font=14/400 leading=20 "Geist ED" fill=text
+blocks/btree#label Text 172 223 middle "b-tree page header:\n8 or 12 bytes" widths=129.3 82.8 font=14/400 leading=20 "Geist ED" fill=text
+blocks/pointers#label Text 480 223 middle "cell pointer array:\n2 bytes a cell" widths=114.2 86.3 font=14/400 leading=20 "Geist ED" fill=text
+blocks/unallocated#label Text 788 233 middle "unallocated space" widths=118.7 font=14/400 "Geist ED" fill=text
+blocks/content#label Text 403 307 middle "cell content area, filled\nfrom the page's end" widths=148.2 129.4 font=14/400 leading=20 "Geist ED" fill=text
+blocks/reserved#label Text 865 317 middle "reserved region" widths=101.8 font=14/400 "Geist ED" fill=text
+blocks/restName#label Text 480 419 middle "Every other page:\none of these uses" widths=114.8 115.1 font=14/400 leading=20 "Geist ED" fill=text
+blocks/table#label Text 249 503 middle "table b-tree page:\ninterior or leaf" widths=117.2 92.1 font=14/400 leading=20 "Geist ED" fill=text
+blocks/index#label Text 711 503 middle "index b-tree page:\ninterior or leaf" widths=120 92.1 font=14/400 leading=20 "Geist ED" fill=text
+blocks/freelist#label Text 249 587 middle "freelist page: trunk or leaf" widths=170.2 font=14/400 "Geist ED" fill=text
+blocks/overflow#label Text 711 587 middle "payload overflow page" widths=148 font=14/400 "Geist ED" fill=text
+blocks/ptrmap#label Text 249 651 middle "pointer map page" widths=114.1 font=14/400 "Geist ED" fill=text
+blocks/lock#label Text 711 651 middle "the lock-byte page" widths=123.4 font=14/400 "Geist ED" fill=text

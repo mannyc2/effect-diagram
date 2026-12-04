@@ -3,6 +3,7 @@ import * as Diagram from "effect-diagram/Diagram"
 import * as Mermaid from "effect-diagram/Mermaid"
 import type * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
+import * as Text from "effect-diagram/Text"
 import { Treemap } from "effect-diagram/types/treemap"
 import type { Model_ as Model } from "effect-diagram/types/treemap"
 import { mermaid } from "effect-diagram/types/treemap/mermaid"
@@ -124,5 +125,45 @@ classDef hot fill:#f96,stroke-width:2px,font-size:20px;`)
     expect(zero.problems.filter((p) => p.code === "omitted").map((p) => p.at)).toEqual(["/nodes/a", "/nodes/c"])
     const narrow = draw(m, 390).scene
     expect(narrow.width).toBeLessThanOrEqual(390)
+  })
+
+  it("keeps a small leaf's name whole at the caption size, its value where it fits, and says each value it leaves out", () => {
+    // The library's source by folder (the docs' treemap-src-by-folder): at 390 px `testing` was broken across two
+    // lines and three values went undrawn, unsaid.
+    const leaves: ReadonlyArray<readonly [string, number, string?]> = [
+      ["other", 14724, "types"],
+      ["Sequence", 2390, "types"],
+      ["XY chart", 1229, "types"],
+      ["Gantt", 1205, "types"],
+      ["Wardley", 1040, "types"],
+      ["Flowchart", 1020, "types"],
+      ["internal", 10151],
+      ["public modules", 5918],
+      ["engines", 2230],
+      ["testing", 1382],
+      ["ui", 1108]
+    ]
+    const m: Model = {
+      nodes: [
+        { id: "types" },
+        ...leaves.map(([name, value, parent]) => ({
+          id: name.replace(/ /g, "_"),
+          name,
+          value,
+          ...(parent ? { parent } : {})
+        }))
+      ]
+    }
+    for (const width of [390, 1440]) {
+      const { problems, scene } = Effect.runSync(
+        Diagram.draw(Treemap)(m, { width }).pipe(Effect.provideService(Text.TextMetrics, Text.metricsBuiltin))
+      )
+      const said = (id: string) => problems.some((p) => p.code === "omitted" && p.at === `/nodes/${id}`)
+      for (const [name] of leaves) {
+        const id = name.replace(/ /g, "_")
+        expect(words(scene, `nodes/${id}#value`) !== undefined || said(id), `${id} at ${width}`).toBe(true)
+      }
+      expect([words(scene, "nodes/testing#label"), words(scene, "nodes/testing#value")]).toEqual(["testing", "1,382"])
+    }
   })
 })

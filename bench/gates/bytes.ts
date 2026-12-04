@@ -129,13 +129,45 @@ const DOCS_NOTE = "Step 13: each docs page's bytes, measured by bench/gates/byte
   "starts at its first measurement plus 10%, rounded up to the next 100 B (--docs-rows writes it); it falls freely " +
   "and rises only through FRICTION.md."
 const docsRows: Record<string, DocsRow> = B.docs?.pages ?? {}
+// Step 14: the character's chunk loads after idle, on pages with tours, so no page's row counts it; it has its own.
+const CHUNKS_NOTE = "Step 14: each script chunk a page loads after it is idle (the character), weighed as a page's " +
+  "scripts are: the chunk's entry and the closure of its static imports, each gzipped at level 6 and summed. The " +
+  "character is bundled on its own, one file with its own copy of Effect and Effect UI, so that it leaves the pages' " +
+  "chunks as they were. The cast file it fetches (/c/<page>.json) is not counted. A row starts at its first " +
+  "measurement plus 10%, rounded up to the next 100 B (--docs-rows writes it)."
+const chunkRows: Record<string, DocsRow> = B.docs?.chunks ?? {}
 if (fs.existsSync(path.join(APP, "package.json"))) {
   const failed = buildDocs()
   if (failed !== undefined) failures.push(`docs: bun run docs:build failed: ${failed}`)
   else {
-    const { commit, pages } = measureDocs()
+    const { chunks, commit, pages } = measureDocs()
     const adding = process.argv.includes("--docs-rows")
     const added: Record<string, DocsRow> = {}
+    const addedChunks: Record<string, DocsRow> = {}
+    for (const chunk of chunks) {
+      for (const held of chunk.development) failures.push(`docs chunk ${chunk.name}: ${held}`)
+      const row = chunkRows[chunk.name]
+      if (row === undefined) {
+        if (adding) addedChunks[chunk.name] = firstRow(chunk.bytes, commit, "14")
+        else {
+          failures.push(
+            `docs chunk ${chunk.name} has no row in bench/budgets.json docs.chunks (${
+              n(chunk.bytes)
+            } B gzip); \`bun run bytes --docs-rows\` writes its first`
+          )
+        }
+        continue
+      }
+      if (chunk.bytes > row.budget) {
+        failures.push(`docs chunk ${chunk.name}: ${n(chunk.bytes)} B gzip > ${n(row.budget)}`)
+      }
+      lines.push(`docs chunk ${chunk.name} (${chunk.files.length} files): ${n(chunk.bytes)} / ${n(row.budget)} B`)
+    }
+    for (const name of Object.keys(chunkRows)) {
+      if (!chunks.some((c) => c.name === name)) {
+        failures.push(`docs chunk ${name} has a row in bench/budgets.json but the build has no such chunk`)
+      }
+    }
     for (const page of pages) {
       for (const held of page.development) failures.push(`docs page ${page.path}: ${held}`)
       const row = docsRows[page.path]
@@ -159,12 +191,22 @@ if (fs.existsSync(path.join(APP, "package.json"))) {
         failures.push(`docs page ${page} has a row in bench/budgets.json but the build has no such page`)
       }
     }
-    if (Object.keys(added).length > 0) {
+    if (Object.keys(added).length > 0 || Object.keys(addedChunks).length > 0) {
       const file = path.join(ROOT, "bench/budgets.json")
-      const docs = { note: B.docs?.note ?? DOCS_NOTE, pages: { ...docsRows, ...added } }
+      const allChunks = { ...chunkRows, ...addedChunks }
+      const docs = {
+        note: B.docs?.note ?? DOCS_NOTE,
+        pages: { ...docsRows, ...added },
+        ...(Object.keys(allChunks).length === 0
+          ? {}
+          : { chunksNote: B.docs?.chunksNote ?? CHUNKS_NOTE, chunks: allChunks })
+      }
       fs.writeFileSync(file, withDocs(fs.readFileSync(file, "utf8"), docs))
       for (const [page, row] of Object.entries(added)) {
         lines.push(`docs ${page}: ${n(row.measured ?? 0)} / ${n(row.budget)} B (first row written)`)
+      }
+      for (const [name, row] of Object.entries(addedChunks)) {
+        lines.push(`docs chunk ${name}: ${n(row.measured ?? 0)} / ${n(row.budget)} B (first row written)`)
       }
     }
   }

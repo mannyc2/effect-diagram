@@ -9,7 +9,8 @@
  * Edges run between blocks and groups.
  *
  * The manual engine (the default) puts each block at its cell; layered and grid lay the blocks out as a graph
- * instead, each at its own size. Forms: `cells`, then `narrow` with line labels as numbered notes.
+ * instead, each at its own size. Forms: `cells`, then `narrow` with line labels as numbered notes, then `halved` and
+ * `stacked`, where each grid takes half its columns, then one (reported `form-changed` at each grid's `columns`).
  *
  * @since 1.0.0
  */
@@ -21,6 +22,7 @@ import * as Kit from "../../internal/graph.ts"
 import { counted, keysOf } from "../../internal/keys.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
+import type * as Patch from "../../Patch.ts"
 import type * as Problem from "../../Problem.ts"
 import type { BlockDiagram } from "./model.ts"
 
@@ -128,9 +130,39 @@ export const drawing: Diagram.Drawing<BlockDiagram> = (model, context) => {
   return Kit.draw(spec, context, (p) => Cells.arrange(kids, columns, true, p))
 }
 
+/**
+ * Each grid's columns cut to `to` of what they are (all its blocks' spans, when unset), as a restatement: a patch of
+ * `columns` per grid that changes, which fitting reports as `form-changed`. Blocks keep their order, row by row.
+ */
+const fewer = (to: (columns: number) => number) => (model: BlockDiagram): Patch.Patch => {
+  const spans = new Map<string, number>()
+  for (const b of model.blocks) spans.set(b.parent ?? "", (spans.get(b.parent ?? "") ?? 0) + (b.span ?? 1))
+  const cut = (path: string, set: number | undefined, grid: string): Patch.Patch => {
+    const [was, now] = [set ?? spans.get(grid) ?? 1, to(set ?? spans.get(grid) ?? 1)]
+    return now < was ? [{ op: set === undefined ? "add" : "replace", path, value: now }] : []
+  }
+  return [
+    ...cut("/columns", model.columns, ""),
+    ...model.blocks.flatMap((b) =>
+      b.kind === "group" && b.id !== undefined ? cut(`/blocks/${b.id}/columns`, b.columns, b.id) : []
+    )
+  ]
+}
+
+/** `cells`, `narrow` (line labels as numbered notes), then each grid at half its columns, then at one. */
 export const forms: ReadonlyArray<Fit.Form<BlockDiagram>> = [
   { name: "cells", settings: () => ({ engine: "manual" }) },
-  { name: "narrow", settings: () => ({ engine: "manual", edgeLabels: "notes" }) }
+  { name: "narrow", settings: () => ({ engine: "manual", edgeLabels: "notes" }) },
+  {
+    name: "halved",
+    settings: () => ({ engine: "manual", edgeLabels: "notes" }),
+    restate: /*#__PURE__*/ fewer((c) => Math.ceil(c / 2))
+  },
+  {
+    name: "stacked",
+    settings: () => ({ engine: "manual", edgeLabels: "notes" }),
+    restate: /*#__PURE__*/ fewer(() => 1)
+  }
 ]
 
 /** The manual engine first (each block at its cell), then layered and grid. */

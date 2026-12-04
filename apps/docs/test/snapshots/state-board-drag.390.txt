@@ -1,0 +1,76 @@
+state 276.4x960
+border #808790 #6e757e
+canvas #ffffff #111418
+edge #565e69 #989fa8
+strong #202730 #dadee5
+surface #ffffff #191d23
+text #1a2028 #eceff2
+transitions/root_start->Idle Path 107.2 60 107.2 72 107.2 72 107.2 84 107.2 96 107.2 90.2 107.2 102.2 fill=none stroke=edge strokeWidth=1.5
+transitions/root_start->Idle#head0 Path 110.8 100.8 109.6 103.2 108.4 105.6 107.2 108 106 105.6 104.8 103.2 103.6 100.8 106 100.8 108.4 100.8 110.8 100.8 z fill=edge
+transitions/Idle->Held Path 91.6 148 91.6 160 31.5 160 31.5 172 31.5 180 31.5 188 31.5 196 31.5 208 37 202.2 37 214.2 fill=none stroke=edge strokeWidth=1.5
+transitions/Idle->Held#head0 Path 40.6 212.8 39.4 215.2 38.2 217.6 37 220 35.8 217.6 34.6 215.2 33.4 212.8 35.8 212.8 38.2 212.8 40.6 212.8 z fill=edge
+transitions/Held->Idle Path 53 220 53 208 58.5 208 58.5 196 58.5 188 58.5 180 58.5 172 58.5 160 99.4 165.8 99.4 153.8 fill=none stroke=edge strokeWidth=1.5
+transitions/Held->Idle#head0 Path 95.8 155.2 97 152.8 98.2 150.4 99.4 148 100.6 150.4 101.8 152.8 103 155.2 100.6 155.2 98.2 155.2 95.8 155.2 z fill=edge
+transitions/Held->Dragging Path 45 260 45 272 73 272 73 284 73 292 73 300 73 308 73 320 75.2 314.2 75.2 326.2 fill=none stroke=edge strokeWidth=1.5
+transitions/Held->Dragging#head0 Path 78.8 324.8 77.6 327.2 76.4 329.6 75.2 332 74 329.6 72.8 327.2 71.6 324.8 74 324.8 76.4 324.8 78.8 324.8 z fill=edge
+transitions/Idle->Dragging Path 107.2 148 107.2 160 100.3 160 100.3 172 100.3 180 100.3 188 100.3 196 100.3 208 100.3 208 100.3 220 100.3 233.3 100.3 246.7 100.3 260 100.3 272 93.3 272 93.3 284 93.3 292 93.3 300 93.3 308 93.3 320 91.2 314.2 91.2 326.2 fill=none stroke=edge strokeWidth=1.5
+transitions/Idle->Dragging#head0 Path 94.8 324.8 93.6 327.2 92.4 329.6 91.2 332 90 329.6 88.8 327.2 87.6 324.8 90 324.8 92.4 324.8 94.8 324.8 z fill=edge
+transitions/Dragging->Dragging Path 127.2 342 147.2 332 152.3 374.6 132.3 364.6 fill=none stroke=edge strokeWidth=1.5
+transitions/Dragging->Dragging#head0 Path 132 368.4 130.4 366.3 128.8 364.1 127.2 362 129.8 362 132.5 362 135.2 362 134.1 364.1 133.1 366.3 132 368.4 z fill=edge
+transitions/Dragging->drop Path 75.2 372 75.2 384 83.8 384 83.8 396 83.8 404 83.8 412 83.8 420 83.8 432 83.8 426.2 83.8 438.2 fill=none stroke=edge strokeWidth=1.5
+transitions/Dragging->drop#head0 Path 87.4 436.8 86.2 439.2 85 441.6 83.8 444 82.6 441.6 81.4 439.2 80.2 436.8 82.6 436.8 85 436.8 87.4 436.8 z fill=edge
+transitions/drop->Dropped Path 77.6 515.1 77.6 527.1 64.2 536 64.2 548 64.2 556 64.2 564 64.2 572 64.2 584 56.2 578.2 56.2 590.2 fill=none stroke=edge strokeWidth=1.5
+transitions/drop->Dropped#head0 Path 59.8 588.8 58.6 591.2 57.4 593.6 56.2 596 55 593.6 53.8 591.2 52.6 588.8 55 588.8 57.4 588.8 59.8 588.8 z fill=edge
+transitions/drop->PutBack Path 90 515.1 90 527.1 119.7 536 119.7 548 119.7 556 119.7 564 119.7 572 119.7 584 157.7 578.2 157.7 590.2 fill=none stroke=edge strokeWidth=1.5
+transitions/drop->PutBack#head0 Path 161.3 588.8 160.1 591.2 158.9 593.6 157.7 596 156.5 593.6 155.3 591.2 154.1 588.8 156.5 588.8 158.9 588.8 161.3 588.8 z fill=edge
+transitions/Dragging->PutBack Path 91.2 372 91.2 384 137.9 384 137.9 396 137.9 404 137.9 412 137.9 420 137.9 432 137.9 432 137.9 444 137.9 470.7 137.9 497.3 137.9 524 137.9 536 140 536 140 548 140 556 140 564 140 572 140 584 173.7 578.2 173.7 590.2 fill=none stroke=edge strokeWidth=1.5
+transitions/Dragging->PutBack#head0 Path 177.3 588.8 176.1 591.2 174.9 593.6 173.7 596 172.5 593.6 171.3 591.2 170.1 588.8 172.5 588.8 174.9 588.8 177.3 588.8 z fill=edge
+transitions/Dropped->Idle Path 72.2 596 72.2 584 152 584 152 572 152 564 152 556 152 548 152 536 158.1 536 158.1 524 158.1 497.3 158.1 470.7 158.1 444 158.1 432 158.1 432 158.1 420 158.1 412 158.1 404 158.1 396 158.1 384 156.5 384 156.5 372 156.5 358.7 156.5 345.3 156.5 332 156.5 320 156.5 320 156.5 308 156.5 300 156.5 292 156.5 284 156.5 272 156.5 272 156.5 260 156.5 246.7 156.5 233.3 156.5 220 156.5 208 156.5 208 156.5 196 156.5 188 156.5 180 156.5 172 156.5 160 115 165.8 115 153.8 fill=none stroke=edge strokeWidth=1.5
+transitions/Dropped->Idle#head0 Path 111.4 155.2 112.6 152.8 113.8 150.4 115 148 116.2 150.4 117.4 152.8 118.6 155.2 116.2 155.2 113.8 155.2 111.4 155.2 z fill=edge
+transitions/PutBack->Idle Path 189.7 596 189.7 584 173.7 584 173.7 572 173.7 564 173.7 556 173.7 548 173.7 536 173.7 536 173.7 524 173.7 497.3 173.7 470.7 173.7 444 173.7 432 173.7 432 173.7 420 173.7 412 173.7 404 173.7 396 173.7 384 189.2 384 189.2 372 189.2 358.7 189.2 345.3 189.2 332 189.2 320 189.2 320 189.2 308 189.2 300 189.2 292 189.2 284 189.2 272 189.2 272 189.2 260 189.2 246.7 189.2 233.3 189.2 220 189.2 208 189.2 208 189.2 196 189.2 188 189.2 180 189.2 172 189.2 160 122.8 165.8 122.8 153.8 fill=none stroke=edge strokeWidth=1.5
+transitions/PutBack->Idle#head0 Path 119.2 155.2 120.4 152.8 121.6 150.4 122.8 148 124 150.4 125.2 152.8 126.4 155.2 124 155.2 121.6 155.2 119.2 155.2 z fill=edge
+states/Idle Rect 81.2 108 52 40 r12 fill=surface stroke=border strokeWidth=1
+states/Held Rect 16 220 58 40 r12 fill=surface stroke=border strokeWidth=1
+states/Dragging Rect 39.2 332 88 40 r12 fill=surface stroke=border strokeWidth=1
+states/drop Path 83.8 444 93.1 457.3 102.5 470.7 111.8 484 102.5 497.3 93.1 510.7 83.8 524 74.5 510.7 65.1 497.3 55.8 484 65.1 470.7 74.5 457.3 83.8 444 z fill=surface stroke=border strokeWidth=1
+states/Dropped Rect 22.2 596 84 40 r12 fill=surface stroke=border strokeWidth=1
+states/PutBack Rect 130.2 596 87 40 r12 fill=surface stroke=border strokeWidth=1
+states/root_start Ellipse 107.2 26 9 9 fill=strong stroke=border strokeWidth=1
+states/Idle#label Text 107.2 133 middle "Idle" widths=23.7 font=14/400 "Geist ED" fill=text
+states/Held#label Text 45 245 middle "Held" widths=29.9 font=14/400 "Geist ED" fill=text
+states/Dragging#label Text 83.2 357 middle "Dragging" widths=59.2 font=14/400 "Geist ED" fill=text
+states/Dropped#label Text 64.2 621 middle "Dropped" widths=55.9 font=14/400 "Geist ED" fill=text
+states/PutBack#label Text 173.7 621 middle "Put back" widths=58.1 font=14/400 "Geist ED" fill=text
+transitions/Idle->Held#back Rect 24.8 172 13.4 24 r3 fill=canvas
+transitions/Idle->Held#label Text 31.5 189 middle "1" widths=5.4 font=14/400 "Geist ED" fill=text
+transitions/Held->Idle#back Rect 50.2 172 16.7 24 r3 fill=canvas
+transitions/Held->Idle#label Text 58.5 189 middle "2" widths=8.7 font=14/400 "Geist ED" fill=text
+transitions/Held->Dragging#back Rect 64.7 284 16.6 24 r3 fill=canvas
+transitions/Held->Dragging#label Text 73 301 middle "3" widths=8.6 font=14/400 "Geist ED" fill=text
+transitions/Idle->Dragging#back Rect 92 228 16.6 24 r3 fill=canvas
+transitions/Idle->Dragging#label Text 100.3 245 middle "4" widths=8.6 font=14/400 "Geist ED" fill=text
+transitions/Dragging->Dragging#back Rect 136.4 341.3 16.8 24 r3 fill=canvas
+transitions/Dragging->Dragging#label Text 144.7 358.3 middle "5" widths=8.8 font=14/400 "Geist ED" fill=text
+transitions/Dragging->drop#back Rect 75.6 396 16.3 24 r3 fill=canvas
+transitions/Dragging->drop#label Text 83.8 413 middle "6" widths=8.3 font=14/400 "Geist ED" fill=text
+transitions/drop->Dropped#back Rect 56.6 548 15.3 24 r3 fill=canvas
+transitions/drop->Dropped#label Text 64.2 565 middle "7" widths=7.3 font=14/400 "Geist ED" fill=text
+transitions/drop->PutBack#back Rect 111.5 548 16.5 24 r3 fill=canvas
+transitions/drop->PutBack#label Text 119.7 565 middle "8" widths=8.5 font=14/400 "Geist ED" fill=text
+transitions/Dragging->PutBack#back Rect 129.8 472 16.3 24 r3 fill=canvas
+transitions/Dragging->PutBack#label Text 137.9 489 middle "9" widths=8.3 font=14/400 "Geist ED" fill=text
+transitions/Dropped->Idle#back Rect 162.5 340 22.7 24 r3 fill=canvas
+transitions/Dropped->Idle#label Text 173.8 357 middle "10" widths=14.7 font=14/400 "Geist ED" fill=text
+transitions/PutBack->Idle#back Rect 195.2 340 18.8 24 r3 fill=canvas
+transitions/PutBack->Idle#label Text 204.6 357 middle "11" widths=10.8 font=14/400 "Geist ED" fill=text
+transitions/Idle->Held#note Text 16 659 start "1  press a part that moves" widths=166.7 font=14/400 "Geist ED" fill=text
+transitions/Held->Idle#note Text 16 687 start "2  release within 3 px" widths=138.9 font=14/400 "Geist ED" fill=text
+transitions/Held->Dragging#note Text 16 715 start "3  move past 3 px" widths=115.7 font=14/400 "Geist ED" fill=text
+transitions/Idle->Dragging#note Text 16 743 start "4  Space or Enter on the selection" widths=219.2 font=14/400 "Geist ED" fill=text
+transitions/Dragging->Dragging#note Text 16 771 start "5  move, or an arrow key" widths=158.9 font=14/400 "Geist ED" fill=text
+transitions/Dragging->drop#note Text 16 799 start "6  release, Space or Enter" widths=165.3 font=14/400 "Geist ED" fill=text
+transitions/drop->Dropped#note Text 16 827 start "7  a new state, checked and accepted" widths=244.4 font=14/400 "Geist ED" fill=text
+transitions/drop->PutBack#note Text 16 855 start "8  the start, or refused" widths=145.1 font=14/400 "Geist ED" fill=text
+transitions/Dragging->PutBack#note Text 16 883 start "9  Escape, or the pointer cancelled" widths=223.4 font=14/400 "Geist ED" fill=text
+transitions/Dropped->Idle#note Text 16 911 start "10  the edit travels to its place" widths=195.6 font=14/400 "Geist ED" fill=text
+transitions/PutBack->Idle#note Text 16 939 start "11  the part travels home" widths=157.7 font=14/400 "Geist ED" fill=text

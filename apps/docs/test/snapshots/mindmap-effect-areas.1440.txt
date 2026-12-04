@@ -1,0 +1,202 @@
+mindmap 766x953.5
+accentLine #587dce #5b7ec8
+accentText #1c45ab #acc4f6
+accentTint #eff4fd #1a2438
+border #808790 #6e757e
+canvas #ffffff #111418
+edge #565e69 #989fa8
+surface #ffffff #191d23
+text #1a2028 #eceff2
+text2 #535c66 #b5bbc2
+title Text 16 37.1 start "Effect 4.2.0 by area and stability" widths=316.7 font=20/600 "Geist ED" fill=text
+lines/core Path 432 510 564.7 510 341.3 114 474 114 fill=none stroke=edge strokeWidth=1.5
+lines/core-stable Path 603 114 619.8 114 614.2 72 631 72 fill=none stroke=edge strokeWidth=1.5
+lines/core-unstable Path 603 114 615 114 619 114 631 114 fill=none stroke=edge strokeWidth=1.5
+lines/core-experimental Path 603 114 619.8 114 614.2 156 631 156 fill=none stroke=edge strokeWidth=1.5
+lines/ai Path 432 510 526.7 510 379.3 229 474 229 fill=none stroke=edge strokeWidth=1.5
+lines/ai-unstable Path 522 229 534 229 538 208 550 208 fill=none stroke=edge strokeWidth=1.5
+lines/ai-experimental Path 522 229 534 229 538 250 550 250 fill=none stroke=edge strokeWidth=1.5
+lines/chat Path 432 510 502.7 510 403.3 302 474 302 fill=none stroke=edge strokeWidth=1.5
+lines/chat-unstable Path 539 302 551 302 555 302 567 302 fill=none stroke=edge strokeWidth=1.5
+lines/cli Path 432 510 485.9 510 420.1 354 474 354 fill=none stroke=edge strokeWidth=1.5
+lines/cli-unstable Path 525 354 537 354 541 354 553 354 fill=none stroke=edge strokeWidth=1.5
+lines/cluster Path 432 510 469.4 510 436.6 406 474 406 fill=none stroke=edge strokeWidth=1.5
+lines/cluster-unstable Path 556 406 568 406 572 406 584 406 fill=none stroke=edge strokeWidth=1.5
+lines/crypto Path 432 510 454.3 510 451.7 458 474 458 fill=none stroke=edge strokeWidth=1.5
+lines/crypto-unstable Path 553 458 565 458 569 458 581 458 fill=none stroke=edge strokeWidth=1.5
+lines/devtools Path 432 510 446 510 460 510 474 510 fill=none stroke=edge strokeWidth=1.5
+lines/devtools-unstable Path 567 510 579 510 583 510 595 510 fill=none stroke=edge strokeWidth=1.5
+lines/encoding Path 432 510 466.3 510 439.7 604 474 604 fill=none stroke=edge strokeWidth=1.5
+lines/encoding-stable Path 570 604 586.8 604 581.2 562 598 562 fill=none stroke=edge strokeWidth=1.5
+lines/encoding-unstable Path 570 604 582 604 586 604 598 604 fill=none stroke=edge strokeWidth=1.5
+lines/encoding-experimental Path 570 604 586.8 604 581.2 646 598 646 fill=none stroke=edge strokeWidth=1.5
+lines/eventlog Path 432 510 496.2 510 409.8 698 474 698 fill=none stroke=edge strokeWidth=1.5
+lines/eventlog-unstable Path 567 698 579 698 583 698 595 698 fill=none stroke=edge strokeWidth=1.5
+lines/graphql Path 432 510 513.2 510 392.8 750 474 750 fill=none stroke=edge strokeWidth=1.5
+lines/graphql-experimental Path 560 750 572 750 576 750 588 750 fill=none stroke=edge strokeWidth=1.5
+lines/http Path 432 510 530.3 510 375.7 802 474 802 fill=none stroke=edge strokeWidth=1.5
+lines/http-unstable Path 538 802 550 802 554 802 566 802 fill=none stroke=edge strokeWidth=1.5
+lines/http_api Path 432 510 547.5 510 358.5 854 474 854 fill=none stroke=edge strokeWidth=1.5
+lines/http_api-unstable Path 563 854 575 854 579 854 591 854 fill=none stroke=edge strokeWidth=1.5
+lines/jose Path 432 510 564.7 510 341.3 906 474 906 fill=none stroke=edge strokeWidth=1.5
+lines/jose-unstable Path 537 906 549 906 553 906 565 906 fill=none stroke=edge strokeWidth=1.5
+lines/net Path 315 510 181.1 510 244 248.4 244 114.5 fill=none stroke=edge strokeWidth=1.5
+lines/net-unstable Path 215 98.5 203 98.5 199 77.5 187 77.5 fill=none stroke=edge strokeWidth=1.5
+lines/net-experimental Path 215 98.5 203 98.5 199 119.5 187 119.5 fill=none stroke=edge strokeWidth=1.5
+lines/observability Path 315 510 202.3 510 213 300.2 213 187.5 fill=none stroke=edge strokeWidth=1.5
+lines/observability-unstable Path 153 171.5 141 171.5 137 171.5 125 171.5 fill=none stroke=edge strokeWidth=1.5
+lines/persistence Path 315 510 225.6 510 216.5 349.9 216.5 260.5 fill=none stroke=edge strokeWidth=1.5
+lines/persistence-unstable Path 160 244.5 148 244.5 144 223.5 132 223.5 fill=none stroke=edge strokeWidth=1.5
+lines/persistence-experimental Path 160 244.5 148 244.5 144 265.5 132 265.5 fill=none stroke=edge strokeWidth=1.5
+lines/process Path 315 510 249.6 510 229 398.9 229 333.5 fill=none stroke=edge strokeWidth=1.5
+lines/process-unstable Path 185 317.5 173 317.5 169 317.5 157 317.5 fill=none stroke=edge strokeWidth=1.5
+lines/protobuf Path 315 510 264 510 226 436.5 226 385.5 fill=none stroke=edge strokeWidth=1.5
+lines/protobuf-experimental Path 179 369.5 167 369.5 163 369.5 151 369.5 fill=none stroke=edge strokeWidth=1.5
+lines/reactivity Path 315 510 276.2 510 224 476.3 224 437.5 fill=none stroke=edge strokeWidth=1.5
+lines/reactivity-unstable Path 175 421.5 163 421.5 159 421.5 147 421.5 fill=none stroke=edge strokeWidth=1.5
+lines/rpc Path 315 510 296.5 510 291.5 473.5 273 473.5 fill=none stroke=edge strokeWidth=1.5
+lines/rpc-unstable Path 215 473.5 203 473.5 199 473.5 187 473.5 fill=none stroke=edge strokeWidth=1.5
+lines/schema Path 315 510 300.1 510 287.9 525.5 273 525.5 fill=none stroke=edge strokeWidth=1.5
+lines/schema-unstable Path 186 525.5 174 525.5 170 525.5 158 525.5 fill=none stroke=edge strokeWidth=1.5
+lines/socket Path 315 510 278.4 510 232.5 545.9 232.5 582.5 fill=none stroke=edge strokeWidth=1.5
+lines/socket-unstable Path 192 598.5 180 598.5 176 577.5 164 577.5 fill=none stroke=edge strokeWidth=1.5
+lines/socket-experimental Path 192 598.5 180 598.5 176 619.5 164 619.5 fill=none stroke=edge strokeWidth=1.5
+lines/sql Path 315 510 261.2 510 245 601.7 245 655.5 fill=none stroke=edge strokeWidth=1.5
+lines/sql-unstable Path 217 671.5 205 671.5 201 671.5 189 671.5 fill=none stroke=edge strokeWidth=1.5
+lines/testing Path 315 510 237.1 510 232 650.6 232 728.5 fill=none stroke=edge strokeWidth=1.5
+lines/testing-stable Path 191 744.5 179 744.5 175 723.5 163 723.5 fill=none stroke=edge strokeWidth=1.5
+lines/testing-unstable Path 191 744.5 179 744.5 175 765.5 163 765.5 fill=none stroke=edge strokeWidth=1.5
+lines/ui Path 315 510 215.4 510 249 701.9 249 801.5 fill=none stroke=edge strokeWidth=1.5
+lines/ui-unstable Path 225 817.5 213 817.5 209 817.5 197 817.5 fill=none stroke=edge strokeWidth=1.5
+lines/workers Path 315 510 196.9 510 228 735.4 228 853.5 fill=none stroke=edge strokeWidth=1.5
+lines/workers-unstable Path 183 869.5 171 869.5 167 869.5 155 869.5 fill=none stroke=edge strokeWidth=1.5
+lines/workflow Path 315 510 179.7 510 224 770.2 224 905.5 fill=none stroke=edge strokeWidth=1.5
+lines/workflow-unstable Path 175 921.5 163 921.5 159 921.5 147 921.5 fill=none stroke=edge strokeWidth=1.5
+nodes/effect Ellipse 373.5 510 58.5 58.5 fill=accentTint stroke=accentLine strokeWidth=1
+nodes/core Rect 474 98 129 32 r16 fill=surface stroke=border strokeWidth=1
+nodes/core-stable Rect 631 56 91 32 fill=canvas
+nodes/core-unstable Rect 631 98 98 32 fill=canvas
+nodes/core-experimental Rect 631 140 119 32 fill=canvas
+nodes/ai Rect 474 213 48 32 r16 fill=surface stroke=border strokeWidth=1
+nodes/ai-unstable Rect 550 192 98 32 fill=canvas
+nodes/ai-experimental Rect 550 234 119 32 fill=canvas
+nodes/chat Rect 474 286 65 32 r16 fill=surface stroke=border strokeWidth=1
+nodes/chat-unstable Rect 567 286 91 32 fill=canvas
+nodes/cli Rect 474 338 51 32 r16 fill=surface stroke=border strokeWidth=1
+nodes/cli-unstable Rect 553 338 95 32 fill=canvas
+nodes/cluster Rect 474 390 82 32 r16 fill=surface stroke=border strokeWidth=1
+nodes/cluster-unstable Rect 584 390 98 32 fill=canvas
+nodes/crypto Rect 474 442 79 32 r16 fill=surface stroke=border strokeWidth=1
+nodes/crypto-unstable Rect 581 442 95 32 fill=canvas
+nodes/devtools Rect 474 494 93 32 r16 fill=surface stroke=border strokeWidth=1
+nodes/devtools-unstable Rect 595 494 89 32 fill=canvas
+nodes/encoding Rect 474 588 96 32 r16 fill=surface stroke=border strokeWidth=1
+nodes/encoding-stable Rect 598 546 76 32 fill=canvas
+nodes/encoding-unstable Rect 598 588 91 32 fill=canvas
+nodes/encoding-experimental Rect 598 630 119 32 fill=canvas
+nodes/eventlog Rect 474 682 93 32 r16 fill=surface stroke=border strokeWidth=1
+nodes/eventlog-unstable Rect 595 682 95 32 fill=canvas
+nodes/graphql Rect 474 734 86 32 r16 fill=surface stroke=border strokeWidth=1
+nodes/graphql-experimental Rect 588 734 117 32 fill=canvas
+nodes/http Rect 474 786 64 32 r16 fill=surface stroke=border strokeWidth=1
+nodes/http-unstable Rect 566 786 98 32 fill=canvas
+nodes/http_api Rect 474 838 89 32 r16 fill=surface stroke=border strokeWidth=1
+nodes/http_api-unstable Rect 591 838 95 32 fill=canvas
+nodes/jose Rect 474 890 63 32 r16 fill=surface stroke=border strokeWidth=1
+nodes/jose-unstable Rect 565 890 89 32 fill=canvas
+nodes/net Rect 215 82.5 58 32 r16 fill=surface stroke=border strokeWidth=1
+nodes/net-unstable Rect 98 61.5 89 32 fill=canvas
+nodes/net-experimental Rect 68 103.5 119 32 fill=canvas
+nodes/observability Rect 153 155.5 120 32 r16 fill=surface stroke=border strokeWidth=1
+nodes/observability-unstable Rect 36 155.5 89 32 fill=canvas
+nodes/persistence Rect 160 228.5 113 32 r16 fill=surface stroke=border strokeWidth=1
+nodes/persistence-unstable Rect 43 207.5 89 32 fill=canvas
+nodes/persistence-experimental Rect 16 249.5 116 32 fill=canvas
+nodes/process Rect 185 301.5 88 32 r16 fill=surface stroke=border strokeWidth=1
+nodes/process-unstable Rect 68 301.5 89 32 fill=canvas
+nodes/protobuf Rect 179 353.5 94 32 r16 fill=surface stroke=border strokeWidth=1
+nodes/protobuf-experimental Rect 32 353.5 119 32 fill=canvas
+nodes/reactivity Rect 175 405.5 98 32 r16 fill=surface stroke=border strokeWidth=1
+nodes/reactivity-unstable Rect 58 405.5 89 32 fill=canvas
+nodes/rpc Rect 215 457.5 58 32 r16 fill=surface stroke=border strokeWidth=1
+nodes/rpc-unstable Rect 92 457.5 95 32 fill=canvas
+nodes/schema Rect 186 509.5 87 32 r16 fill=surface stroke=border strokeWidth=1
+nodes/schema-unstable Rect 69 509.5 89 32 fill=canvas
+nodes/socket Rect 192 582.5 81 32 r16 fill=surface stroke=border strokeWidth=1
+nodes/socket-unstable Rect 75 561.5 89 32 fill=canvas
+nodes/socket-experimental Rect 48 603.5 116 32 fill=canvas
+nodes/sql Rect 217 655.5 56 32 r16 fill=surface stroke=border strokeWidth=1
+nodes/sql-unstable Rect 94 655.5 95 32 fill=canvas
+nodes/testing Rect 191 728.5 82 32 r16 fill=surface stroke=border strokeWidth=1
+nodes/testing-stable Rect 90 707.5 73 32 fill=canvas
+nodes/testing-unstable Rect 74 749.5 89 32 fill=canvas
+nodes/ui Rect 225 801.5 48 32 r16 fill=surface stroke=border strokeWidth=1
+nodes/ui-unstable Rect 100 801.5 97 32 fill=canvas
+nodes/workers Rect 183 853.5 90 32 r16 fill=surface stroke=border strokeWidth=1
+nodes/workers-unstable Rect 66 853.5 89 32 fill=canvas
+nodes/workflow Rect 175 905.5 98 32 r16 fill=surface stroke=border strokeWidth=1
+nodes/workflow-unstable Rect 58 905.5 89 32 fill=canvas
+nodes/effect#label Text 373.5 515.7 middle "effect 4.2.0" widths=91.2 font=16/600 "Geist ED" fill=text
+nodes/core#label Text 538.5 119 middle "core (effect/*)" widths=92.6 font=14/400 "Geist ED" fill=text
+nodes/core-stable#label Text 676.5 77 middle "120 stable" widths=70.8 font=14/600 "Geist ED" fill=accentText
+nodes/core-unstable#label Text 680 119 middle "23 unstable" widths=77.3 font=14/400 "Geist ED" fill=text
+nodes/core-experimental#label Text 690.5 161 middle "5 experimental" widths=98.4 font=14/400 "Geist ED" fill=text2
+nodes/ai#label Text 498 234 middle "ai" widths=11.1 font=14/400 "Geist ED" fill=text
+nodes/ai-unstable#label Text 599 213 middle "24 unstable" widths=77.4 font=14/400 "Geist ED" fill=text
+nodes/ai-experimental#label Text 609.5 255 middle "5 experimental" widths=98.4 font=14/400 "Geist ED" fill=text2
+nodes/chat#label Text 506.5 307 middle "chat" widths=29 font=14/400 "Geist ED" fill=text
+nodes/chat-unstable#label Text 612.5 307 middle "11 unstable" widths=70.8 font=14/400 "Geist ED" fill=text
+nodes/cli#label Text 499.5 359 middle "cli" widths=14.8 font=14/400 "Geist ED" fill=text
+nodes/cli-unstable#label Text 600.5 359 middle "14 unstable" widths=74.1 font=14/400 "Geist ED" fill=text
+nodes/cluster#label Text 515 411 middle "cluster" widths=45.4 font=14/400 "Geist ED" fill=text
+nodes/cluster-unstable#label Text 633 411 middle "40 unstable" widths=78 font=14/400 "Geist ED" fill=text
+nodes/crypto#label Text 513.5 463 middle "crypto" widths=42.3 font=14/400 "Geist ED" fill=text
+nodes/crypto-unstable#label Text 628.5 463 middle "13 unstable" widths=74 font=14/400 "Geist ED" fill=text
+nodes/devtools#label Text 520.5 515 middle "devtools" widths=56.2 font=14/400 "Geist ED" fill=text
+nodes/devtools-unstable#label Text 639.5 515 middle "4 unstable" widths=68.7 font=14/400 "Geist ED" fill=text
+nodes/encoding#label Text 522 609 middle "encoding" widths=59.9 font=14/400 "Geist ED" fill=text
+nodes/encoding-stable#label Text 636 567 middle "4 stable" widths=55.3 font=14/600 "Geist ED" fill=accentText
+nodes/encoding-unstable#label Text 643.5 609 middle "11 unstable" widths=70.8 font=14/400 "Geist ED" fill=text
+nodes/encoding-experimental#label Text 657.5 651 middle "2 experimental" widths=98.3 font=14/400 "Geist ED" fill=text2
+nodes/eventlog#label Text 520.5 703 middle "eventlog" widths=56.9 font=14/400 "Geist ED" fill=text
+nodes/eventlog-unstable#label Text 642.5 703 middle "15 unstable" widths=74.2 font=14/400 "Geist ED" fill=text
+nodes/graphql#label Text 517 755 middle "graphql" widths=49.9 font=14/400 "Geist ED" fill=text
+nodes/graphql-experimental#label Text 646.5 755 middle "7 experimental" widths=97 font=14/400 "Geist ED" fill=text2
+nodes/http#label Text 506 807 middle "http" widths=27.4 font=14/400 "Geist ED" fill=text
+nodes/http-unstable#label Text 615 807 middle "33 unstable" widths=77.3 font=14/400 "Geist ED" fill=text
+nodes/http_api#label Text 518.5 859 middle "http-api" widths=52.8 font=14/400 "Geist ED" fill=text
+nodes/http_api-unstable#label Text 638.5 859 middle "13 unstable" widths=74 font=14/400 "Geist ED" fill=text
+nodes/jose#label Text 505.5 911 middle "jose" widths=26.8 font=14/400 "Geist ED" fill=text
+nodes/jose-unstable#label Text 609.5 911 middle "6 unstable" widths=68.4 font=14/400 "Geist ED" fill=text
+nodes/net#label Text 244 103.5 middle "net" widths=21.5 font=14/400 "Geist ED" fill=text
+nodes/net-unstable#label Text 142.5 82.5 middle "3 unstable" widths=68.7 font=14/400 "Geist ED" fill=text
+nodes/net-experimental#label Text 127.5 124.5 middle "3 experimental" widths=98.2 font=14/400 "Geist ED" fill=text2
+nodes/observability#label Text 213 176.5 middle "observability" widths=83.9 font=14/400 "Geist ED" fill=text
+nodes/observability-unstable#label Text 80.5 176.5 middle "9 unstable" widths=68.4 font=14/400 "Geist ED" fill=text
+nodes/persistence#label Text 216.5 249.5 middle "persistence" widths=76.4 font=14/400 "Geist ED" fill=text
+nodes/persistence-unstable#label Text 87.5 228.5 middle "8 unstable" widths=68.5 font=14/400 "Geist ED" fill=text
+nodes/persistence-experimental#label Text 74 270.5 middle "1 experimental" widths=95 font=14/400 "Geist ED" fill=text2
+nodes/process#label Text 229 322.5 middle "process" widths=51.7 font=14/400 "Geist ED" fill=text
+nodes/process-unstable#label Text 112.5 322.5 middle "3 unstable" widths=68.7 font=14/400 "Geist ED" fill=text
+nodes/protobuf#label Text 226 374.5 middle "protobuf" widths=57.1 font=14/400 "Geist ED" fill=text
+nodes/protobuf-experimental#label Text 91.5 374.5 middle "5 experimental" widths=98.4 font=14/400 "Geist ED" fill=text2
+nodes/reactivity#label Text 224 426.5 middle "reactivity" widths=61.3 font=14/400 "Geist ED" fill=text
+nodes/reactivity-unstable#label Text 102.5 426.5 middle "8 unstable" widths=68.5 font=14/400 "Geist ED" fill=text
+nodes/rpc#label Text 244 478.5 middle "rpc" widths=21.3 font=14/400 "Geist ED" fill=text
+nodes/rpc-unstable#label Text 139.5 478.5 middle "13 unstable" widths=74 font=14/400 "Geist ED" fill=text
+nodes/schema#label Text 229.5 530.5 middle "schema" widths=50.9 font=14/400 "Geist ED" fill=text
+nodes/schema-unstable#label Text 113.5 530.5 middle "8 unstable" widths=68.5 font=14/400 "Geist ED" fill=text
+nodes/socket#label Text 232.5 603.5 middle "socket" widths=44.5 font=14/400 "Geist ED" fill=text
+nodes/socket-unstable#label Text 119.5 582.5 middle "2 unstable" widths=68.8 font=14/400 "Geist ED" fill=text
+nodes/socket-experimental#label Text 106 624.5 middle "1 experimental" widths=95 font=14/400 "Geist ED" fill=text2
+nodes/sql#label Text 245 676.5 middle "sql" widths=19.3 font=14/400 "Geist ED" fill=text
+nodes/sql-unstable#label Text 141.5 676.5 middle "10 unstable" widths=74.7 font=14/400 "Geist ED" fill=text
+nodes/testing#label Text 232 749.5 middle "testing" widths=46 font=14/400 "Geist ED" fill=text
+nodes/testing-stable#label Text 126.5 728.5 middle "1 stable" widths=52.2 font=14/600 "Geist ED" fill=accentText
+nodes/testing-unstable#label Text 118.5 770.5 middle "3 unstable" widths=68.7 font=14/400 "Geist ED" fill=text
+nodes/ui#label Text 249 822.5 middle "ui" widths=11.5 font=14/400 "Geist ED" fill=text
+nodes/ui-unstable#label Text 148.5 822.5 middle "111 unstable" widths=76.2 font=14/400 "Geist ED" fill=text
+nodes/workers#label Text 228 874.5 middle "workers" widths=53.5 font=14/400 "Geist ED" fill=text
+nodes/workers-unstable#label Text 110.5 874.5 middle "5 unstable" widths=68.9 font=14/400 "Geist ED" fill=text
+nodes/workflow#label Text 224 926.5 middle "workflow" widths=61.8 font=14/400 "Geist ED" fill=text
+nodes/workflow-unstable#label Text 102.5 926.5 middle "8 unstable" widths=68.5 font=14/400 "Geist ED" fill=text

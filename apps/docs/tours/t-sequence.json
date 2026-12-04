@@ -1,0 +1,28 @@
+{
+  "tours": [
+    {
+      "id": "messages",
+      "title": "Read a sequence diagram",
+      "words": ["sequence", "message", "messages", "participants", "order"],
+      "steps": [
+        { "_tag": "go", "to": "at-1440", "by": "hop" },
+        { "_tag": "point", "at": "at-1440#participants/agent", "hold": 800 },
+        { "_tag": "trace", "path": "at-1440#steps/agent->mcp" },
+        { "_tag": "say", "text": "Each arrow is one message, in the order it is sent." },
+        { "_tag": "split", "to": ["at-1440#participants/agent", "at-1440#participants/mcp"] },
+        { "_tag": "merge", "at": "at-1440" },
+        { "_tag": "react", "kind": "nod" }
+      ]
+    },
+    {
+      "id": "build",
+      "title": "Build it message by message",
+      "words": ["build", "steps", "draw"],
+      "steps": [
+        { "_tag": "go", "to": "at-390", "by": "hop" },
+        { "_tag": "draw", "block": "at-390" },
+        { "_tag": "say", "text": "Thirteen parts: two participants and eleven messages.", "mood": "happy" }
+      ]
+    }
+  ]
+}

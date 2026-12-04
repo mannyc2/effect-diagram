@@ -23,6 +23,7 @@ import * as cliTypes from "../examples/code/cli-types-marks-look.ts"
 import { Grid } from "../examples/code/custom-grid.ts"
 import { RouteNetwork } from "../examples/code/custom-route-strip.ts"
 import * as dragChoices from "../examples/code/drag-choices-sheet.ts"
+import * as reconnect from "../examples/code/drag-flowchart-reconnect.ts"
 import * as kanbanDrag from "../examples/code/drag-kanban-cards.ts"
 import * as keyboard from "../examples/code/drag-keyboard-only.ts"
 import * as layers from "../examples/code/effect-layers-fonts.ts"
@@ -246,6 +247,22 @@ const checks: Readonly<Record<string, () => void | Promise<void>>> = {
     expect(run.said[2]?.[1]).toBe("Holding 14-character. Arrow keys choose a place, Space drops, Escape cancels.")
     expect(run.said[3]?.[1]).toBe("Move 14-character into Merged into rewrite")
     expect([run.column, run.version]).toEqual(["merged", 1])
+  },
+  "drag-flowchart-reconnect": async () => {
+    // To Forward the request, the no reconnects and the board edits; to Reuse, where the yes goes, the page refuses.
+    const kept = await Effect.runPromise(reconnect.reconnect("edges/stale->validate", "end:to:nodes/fwd"))
+    expect(kept.told).toEqual([
+      {
+        _tag: "Edited",
+        version: 1,
+        by: "user",
+        patch: [{ op: "replace", path: "/edges/stale->validate/to", value: "fwd" }]
+      }
+    ])
+    expect(kept.from.map((e) => [e.label, e.to])).toEqual([["yes", "reuse"], ["no", "fwd"]])
+    const refused = await Effect.runPromise(reconnect.reconnect("edges/stale->validate", "end:to:nodes/reuse"))
+    expect(refused.told.map((e) => e._tag)).toEqual(["Refused"])
+    expect([refused.version, refused.from.map((e) => e.to)]).toEqual([0, ["reuse", "validate"]])
   },
   "drag-choices-sheet": () =>
     inFolder((dir) => {

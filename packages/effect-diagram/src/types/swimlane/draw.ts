@@ -15,7 +15,7 @@
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import * as Compose from "../../internal/compose.ts"
-import { indexOf, sizes } from "../../internal/place.ts"
+import { indexOf, sizes, targetIds } from "../../internal/place.ts"
 import * as Run from "../../internal/run.ts"
 import type * as Layout from "../../Layout.ts"
 import * as Flowchart from "../flowchart/draw.ts"
@@ -90,13 +90,28 @@ const laned = (inner: Layout.Engine): Layout.Engine => ({
       const ours: Array<Layout.Rule> = [...pins, { _tag: "Order", axis: "across", targets }]
       const nodes = graph.nodes.map((n) => ({ ...n, group: undefined }))
       const pinned: Layout.Graph = { ...flat, nodes, groups: [], rules: [...graph.rules, ...ours] }
+      // A lane is a band the type places, and its parts move across into it: a rule placing a lane, or relating parts
+      // of several lanes across the flow, is unmet.
+      const laneOfPart = (id: string) => (up.has(id) ? laneOf(id) : laneOf(graph.nodes.find((n) => n.id === id)?.group))
+      const banded = graph.rules.filter((r) => {
+        const ids = r._tag === "Pin"
+          ? [r.part]
+          : r._tag === "Gap"
+          ? [r.from, r.to]
+          : "targets" in r
+          ? targetIds(r.targets)
+          : []
+        const across = "axis" in r && (r.axis === "across" || r.axis === (tb ? "x" : "y"))
+        const parts = ids.filter((id) => up.has(id) || graph.nodes.some((n) => n.id === id))
+        return (r._tag !== "Nudge" && parts.some(isLane)) || (across && new Set(parts.map(laneOfPart)).size > 1)
+      })
       const [width, height] = tb ? [Math.max(0, end - 8), length] : [length, Math.max(0, end - 8)]
       return Run.map(inner.run(pinned, spacing), (routed): Layout.Placed => ({
         ...routed,
         width,
         height,
         groups,
-        unmet: [...placed.unmet, ...routed.unmet.filter((r) => !ours.includes(r))]
+        unmet: [...new Set([...placed.unmet, ...routed.unmet.filter((r) => !ours.includes(r)), ...banded])]
       }))
     })
   }

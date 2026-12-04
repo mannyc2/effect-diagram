@@ -2,13 +2,14 @@
  * Quadrant chart, part 2 of 4: the drawing and its form. Type-only imports of the model: no Schema here.
  *
  * The plot split into four tiles a grid unit apart, each named in its middle when there are no points, else at its top,
- * or at its bottom where that keeps the labels off the names (the fewest names moved among the placements whose labels
- * cover the fewest words); each axis's two ends written beside it, across below the plot (above it when there are no
- * points) and up in a column left of it, wrapped between words to a quarter of the room; each point a dot placed by
- * its two values, its label in the plot below, above, right or left of it or at a corner, near or a line away, where
- * it covers the fewest names and labels placed before, then the fewest dots (an overlap left is said), drawn over the
- * dots on a halo where it covers one. The chart is `width` by `height` (Mermaid's 500 by 500) plus the column, and
- * shrinks to its room keeping the plot's shape; dots shrink with it, words keep their size, and no label is dropped.
+ * or at its bottom or middle where that keeps labels and dots off the names (the fewest names moved among the
+ * placements that leave the fewest names under a label or a dot); each axis's two ends written beside it, across below
+ * the plot (above it when there are no points) and up in a column left of it, wrapped between words to a quarter of the
+ * room; each point a dot placed by its two values, its label in the plot below, above, right or left of it or at a
+ * corner, near or a line away, where it covers the fewest names and labels placed before, then the fewest dots (an
+ * overlap left is said), drawn over the dots on a halo where it covers one. The chart is `width` by `height` (Mermaid's
+ * 500 by 500) plus the column, and shrinks to its room keeping the plot's shape; dots shrink with it, words keep their
+ * size, and no label is dropped.
  *
  * Rules: `Size` sizes the chart (targets `quadrantChart`); `Nudge` moves a point's dot and label. One form.
  *
@@ -84,7 +85,8 @@ type Dot = { readonly x: number; readonly y: number; readonly r: number; readonl
 
 /**
  * The labels placed against the names' boxes, inside the plot: each where it covers the fewest words, then the fewest
- * dots (the first spot when there are none); `covered` counts the labels that still cover a word.
+ * dots (the first spot when there are none); `covered` counts the labels that still cover a word twice and the names
+ * a dot sits on once, since words on words are worse than a dot on a word.
  */
 const labelsAgainst = (
   names: ReadonlyArray<Box>,
@@ -107,10 +109,11 @@ const labelsAgainst = (
         height: h
       }))
     ).reduce((best, s) => (score(s) < score(best) ? s : best))
-    if (texts.some((t) => hits(spot, t))) covered++
+    if (texts.some((t) => hits(spot, t))) covered += 2
     texts.push(spot)
     return spot
   })
+  for (const n of names) if (discs.some((d) => hits(n, d))) covered++
   return { names, spots, covered }
 }
 
@@ -192,7 +195,7 @@ export const drawing: Diagram.Drawing<QuadrantChart> = (model, context) => {
     width: tw,
     height: th
   }))
-  // Each name's two places: its tile's top and its bottom (its middle when there are no points).
+  // Each name's places: its tile's top, its bottom and its middle (only its middle when there are no points).
   const named = tiles.flatMap(({ q, ...box }) => {
     const name = model.quadrants?.[q]
     if (name === undefined || name === "") return []
@@ -202,10 +205,11 @@ export const drawing: Diagram.Drawing<QuadrantChart> = (model, context) => {
       maxWidth: Math.max(tw - 4 * g, Chart.widest(measure, fonts.name, name))
     })
     const at = (y: number): Box => ({ x: box.x + (tw - b.width) / 2, y, width: b.width, height: b.height })
-    const ends: readonly [Box, Box] = dots.length === 0
-      ? [at(box.y + (th - b.height) / 2), at(box.y + (th - b.height) / 2)]
-      : [at(box.y + 2 * g), at(box.y + th - 2 * g - b.height)]
-    return [{ q, b, ends }]
+    const middle = at(box.y + (th - b.height) / 2)
+    const places: readonly [Box, ...Array<Box>] = dots.length === 0
+      ? [middle]
+      : [at(box.y + 2 * g), at(box.y + th - 2 * g - b.height), middle]
+    return [{ q, b, places }]
   })
   const placed = dots.map((d) => {
     const { label } = d.p
@@ -220,13 +224,18 @@ export const drawing: Diagram.Drawing<QuadrantChart> = (model, context) => {
   const against = (names: ReadonlyArray<Box>) =>
     labelsAgainst(names, placed, discs, { x: left, y: top, width: plotW, height: plotH }, g)
 
-  // A name sits at its tile's top, or at its bottom where that keeps the labels off the words: of the placements
-  // whose labels cover the fewest, the one that moves the fewest names (all at the top when that is clear).
-  const ones = (bits: number) => [...bits.toString(2)].filter((c) => c === "1").length
-  let chosen = against(named.map((n) => n.ends[0]))
-  for (const bits of Array.from({ length: 2 ** named.length - 1 }, (_, i) => i + 1).sort((a, b) => ones(a) - ones(b))) {
-    if (chosen.covered === 0 || dots.length === 0) break
-    const tried = against(named.map((n, i) => n.ends[((bits >> i) & 1) === 1 ? 1 : 0]))
+  // A name sits at its tile's top, or at its bottom or middle where that keeps labels and dots off the names: of the
+  // placements that leave the fewest covered, the one that moves the names least (all at the top when that is clear),
+  // a move to the bottom counting one and to the middle two.
+  const choices = named.reduce<Array<Array<number>>>(
+    (all, n) => all.flatMap((c) => n.places.map((_, k) => [...c, k])),
+    [[]]
+  ).sort((a, b) => a.reduce((x, y) => x + y, 0) - b.reduce((x, y) => x + y, 0))
+  const placing = (c: ReadonlyArray<number>) => named.map((n, i) => n.places[c[i] ?? 0] ?? n.places[0])
+  let chosen = against(placing(choices[0] ?? []))
+  for (const c of choices.slice(1)) {
+    if (chosen.covered === 0) break
+    const tried = against(placing(c))
     if (tried.covered < chosen.covered) chosen = tried
   }
   const centres: Record<string, Scene.Point> = {}

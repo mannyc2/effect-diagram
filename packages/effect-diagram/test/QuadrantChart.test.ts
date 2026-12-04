@@ -4,6 +4,7 @@ import * as Diagram from "effect-diagram/Diagram"
 import * as Mermaid from "effect-diagram/Mermaid"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
+import * as Text from "effect-diagram/Text"
 import { QuadrantChart } from "effect-diagram/types/quadrant"
 import type { Model_ as Model } from "effect-diagram/types/quadrant"
 import { mermaid } from "effect-diagram/types/quadrant/mermaid"
@@ -150,10 +151,10 @@ describe("QuadrantChart", () => {
     }
   })
 
-  it("moves a name to the bottom of its tile where points crowd its top, so no label covers a name at 390 or 1440", () => {
+  it("moves a name down its tile where points crowd its top, so no label or dot covers a name at 390 or 1440", () => {
     // The docs' types by lines and documented examples: at 390 px the names wrap to two lines, and with every name at
     // its tile's top, Flowchart's label (a point on the top edge) and Git graph's met them.
-    const crowded: Model = {
+    const docs: Model = {
       title: "Lines of code against documented examples",
       xAxis: { low: "Fewer lines", high: "More lines" },
       yAxis: { low: "Fewer examples", high: "More examples" },
@@ -172,18 +173,64 @@ describe("QuadrantChart", () => {
         { label: "Git graph", x: 0.29, y: 0.31 }
       ]
     }
-    for (const width of [390, 1440]) {
-      const { problems, scene } = draw(crowded, width)
-      expect([codes(problems), Scene.lint(scene).map((p) => p.code)]).toEqual([[], []])
+    // The twelve most populous countries by GDP per head and life expectancy (quadrant-life-gdp): the bottom-left
+    // tile has Nigeria on its bottom edge and India, Pakistan and Ethiopia near its top, so its name takes the middle.
+    const countries: Model = {
+      title: "Life expectancy and GDP per head, 2022",
+      xAxis: { low: "Lower GDP per head", high: "Higher" },
+      yAxis: { low: "Shorter lives", high: "Longer lives" },
+      quadrants: {
+        topRight: "Richer, longer lives",
+        topLeft: "Poorer, longer lives",
+        bottomLeft: "Poorer, shorter lives",
+        bottomRight: "Richer, shorter lives"
+      },
+      points: [
+        ["India", 0.35, 0.44],
+        ["China", 0.61, 0.6],
+        ["United States", 0.93, 0.59],
+        ["Indonesia", 0.5, 0.42],
+        ["Pakistan", 0.25, 0.33],
+        ["Nigeria", 0.23, 0],
+        ["Brazil", 0.53, 0.52],
+        ["Bangladesh", 0.22, 0.5],
+        ["Russia", 0.69, 0.46],
+        ["Mexico", 0.56, 0.49],
+        ["Ethiopia", 0, 0.32],
+        ["Japan", 0.81, 0.74]
+      ].map(([label, x, y]) => ({ label: String(label), x: Number(x), y: Number(y) }))
     }
-    const lower = (scene: Scene.Scene, q: string) => {
+    const names = ["topRight", "topLeft", "bottomLeft", "bottomRight"]
+    const meets = (a: Scene.Box, b: Scene.Box) =>
+      a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
+    // Where each name sits in its tile: at its top, its bottom or its middle.
+    const where = (scene: Scene.Scene, q: string) => {
       const [tile, name] = [box(scene, `quadrant.${q}`), box(scene, `quadrant.${q}.name`)]
-      return name.y > tile.y + tile.height / 2
+      const mid = name.y + name.height / 2 - (tile.y + tile.height / 2)
+      return Math.abs(mid) < 2 ? "middle" : mid < 0 ? "top" : "bottom"
     }
-    const [narrow, wide] = [draw(crowded, 390).scene, draw(crowded, 1440).scene]
-    expect(["topRight", "topLeft", "bottomLeft", "bottomRight"].map((q) => lower(narrow, q)))
-      .toEqual([true, false, true, false])
-    expect(["topRight", "topLeft", "bottomLeft", "bottomRight"].some((q) => lower(wide, q))).toBe(false)
+    // The docs' model in the fixed metrics, the countries' in the builtin ones the docs draw with (in the fixed ones,
+    // wider, Nigeria's label still meets that name at 390 px, and the overlap is said). No label covers a name; in the
+    // docs' model no dot does either, and in the countries' the middle leaves only Pakistan's dot at its name's edge,
+    // the best of the places (a dot on a word counts half what a word on a word does).
+    const builtin = (model: Model, width: number) =>
+      Effect.runSync(
+        Diagram.draw(QuadrantChart)(model, { width }).pipe(Effect.provideService(Text.TextMetrics, Text.metricsBuiltin))
+      )
+    const cases = [
+      [docs, draw, ["top", "bottom", "bottom", "top"], [".label", ""]],
+      [countries, builtin, ["top", "top", "middle", "bottom"], [".label"]]
+    ] as const
+    for (const [model, drawn, at390, parts] of cases) {
+      for (const width of [390, 1440]) {
+        const { problems, scene } = drawn(model, width)
+        expect([codes(problems), Scene.lint(scene).map((p) => p.code)], `${width}`).toEqual([[], []])
+        const covers = model.points.flatMap((p) => parts.map((part) => box(scene, `points/${p.label}${part}`)))
+        for (const q of names) expect(covers.some((c) => meets(c, box(scene, `quadrant.${q}.name`))), q).toBe(false)
+        if (width === 390) expect(names.map((q) => where(scene, q))).toEqual(at390)
+      }
+    }
+    expect(names.map((q) => where(draw(docs, 1440).scene, q))).toEqual(names.map(() => "top"))
   })
 
   it("puts the x axis's ends above and the names in the middle when there are no points", () => {

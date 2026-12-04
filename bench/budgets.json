@@ -1003,12 +1003,12 @@
    },
    "./types/flowchart/mermaid": {
     "file": "src/types/flowchart/mermaid.ts",
-    "budget": 56400,
+    "budget": 56800,
     "kind": "measured",
-    "measured": 56328,
+    "measured": 56783,
     "measuredAt": "step 7, bun bench/gates/bytes.ts at 6bcf993b: 48,059, under the ceiling; raised at step 8b (see raised)",
     "basis": "family graphs: the largest spiked /mermaid entry among flowchart, gantt, pie, sequence, xychart, plus 10% (the grid family's row); a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%",
-    "raised": "FRICTION.md, 2026-12-03: bytes ./types/flowchart/mermaid, 56,300 -> 56,400 (step 10 merged with rewrite d9bdffb0: 56,219 on rewrite alone; step 10's Diagram.ts, Part.ts and internal/graph.ts; 56,328 by bytes.ts at 2455f544, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ./types/flowchart/mermaid, 56,200 -> 56,300, and ./types/timeline/model, 2,500 -> 2,600 (lane follow-ups, steps 3 and 7: optionalKey overrides, the arbitrary's style bounds and the kit's own lookups; 56,209 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ., 92,000 -> 92,200, ./types/flowchart/mermaid, 56,000 -> 56,200, ./types/journey/model, 2,500 -> 2,600, and ./types/swimlane/mermaid, 52,700 -> 52,800 (lane follow-ups, step 3: Look's ranges; 56,185 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ./types/flowchart/mermaid, 52,700 -> 56,000 (step 7's piece in step 8b: flowchart's engines hold stress, grid, tree, manual and rail after layered, as plan/API.md declares; 55,935 by bytes.ts after merging rewrite 8a208388, rounded up to 100 B)"
+    "raised": "FRICTION.md, 2026-12-03: bytes ./types/flowchart/mermaid, 56,400 -> 56,800, and lines, step 7 Flowchart, 1,540 -> 1,550 (lane speed-3, steps 4 and 7: the forms' needs, the kit's bound from the ranks and the measured parts kept for the attempt's draw; 56,783 by bytes.ts at 6fa8ece0..f5151d37, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ./types/flowchart/mermaid, 56,300 -> 56,400 (step 10 merged with rewrite d9bdffb0: 56,219 on rewrite alone; step 10's Diagram.ts, Part.ts and internal/graph.ts; 56,328 by bytes.ts at 2455f544, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ./types/flowchart/mermaid, 56,200 -> 56,300, and ./types/timeline/model, 2,500 -> 2,600 (lane follow-ups, steps 3 and 7: optionalKey overrides, the arbitrary's style bounds and the kit's own lookups; 56,209 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ., 92,000 -> 92,200, ./types/flowchart/mermaid, 56,000 -> 56,200, ./types/journey/model, 2,500 -> 2,600, and ./types/swimlane/mermaid, 52,700 -> 52,800 (lane follow-ups, step 3: Look's ranges; 56,185 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ./types/flowchart/mermaid, 52,700 -> 56,000 (step 7's piece in step 8b: flowchart's engines hold stress, grid, tree, manual and rail after layered, as plan/API.md declares; 55,935 by bytes.ts after merging rewrite 8a208388, rounded up to 100 B)"
    },
    "./types/flowchart/model": {
     "file": "src/types/flowchart/model.ts",
@@ -1995,7 +1995,7 @@
  "lines": {
   "note": "Code lines (loc.py: no blanks, no comments). The package total is the sum of the rows; a type may run up to 25% over its row while its family's sum holds.",
   "package": {
-   "budget": 40890,
+   "budget": 40900,
    "point": 36311,
    "band": [
     25054,
@@ -2281,8 +2281,8 @@
     "kind": "measured 474 + estimated 260 (150-420)"
    },
    "7 Flowchart": {
-    "budget": 1540,
-    "kind": "measured / coverage (spike built 922 lines at 64% of features)"
+    "budget": 1550,
+    "kind": "measured / coverage (spike built 922 lines at 64% of features); FRICTION.md, 2026-12-03: bytes ./types/flowchart/mermaid, 56,400 -> 56,800, and lines, step 7 Flowchart, 1,540 -> 1,550 (lane speed-3: the forms' needs and the measured parts kept for the attempt's draw, 1,549 code lines by lines.ts, rounded up to 10)"
    },
    "8a Graphs": {
     "budget": 3600,

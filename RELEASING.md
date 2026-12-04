@@ -48,8 +48,12 @@ Then, once, in npm's and GitHub's settings:
   some of the modules the package uses as unstable, Effect UI (`effect/ui`, behind `effect-diagram/ui`) among them,
   and a minor release may change them. Widen it in the release
   that is checked against the next minor.
-- **`@resvg/resvg-js`, `geist`, `@effect/platform-bun` and `effect-oxlint`** are optional: each is needed only by the
-  entry that uses it (the README's table of entries).
+- **`@effect/platform-bun` is a dependency** (`~4.2.0`, with `effect`): the bin imports it first, so a bare
+  `bunx effect-diagram` needs it installed with the package, as `@effect/docgen` lists its runtime,
+  `@effect/platform-node` (the user's ruling U-aligned, 2026-12-03).
+- **`@resvg/resvg-wasm` is an optional peer** (`^2.6.2`, 2.5 MB of WASM): only PNGs need it, and without it a PNG
+  fails with an error that names the package to install. check-packed runs the bin with nothing but `effect`
+  installed and checks both.
 
 ## Cut a release
 

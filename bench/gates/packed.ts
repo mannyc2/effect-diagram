@@ -5,7 +5,8 @@
  *
  * 1. `bun pm pack` (its prepack builds dist/) and the tarball's file list against packages/<name>/etc/files.txt
  *    (`--local` rewrites the list after an intended change).
- * 2. A scratch consumer installs the tarball with Effect at the dev version, and bun imports every entry.
+ * 2. A scratch consumer installs the tarball with Effect at the dev version, and bun imports every entry; the bin
+ *    runs there with nothing else installed (a bare `bunx`), and a PNG names the optional peer it needs.
  * 3. TypeScript 7, the TypeScript effect-diagram supports for its consumers (the user's ruling), type-checks the
  *    installed package three ways, with skipLibCheck false: bundler resolution and nodenext, each over every entry
  *    with DOM (the views, `./ui` and `./ui/testing`, as soon as step 12 makes them); and the core entries without
@@ -90,6 +91,22 @@ for (const pkg of packages().filter((p) => p.json.private !== true)) {
     else {notes.push(
         `${pkg.name}: bun imports ${specifiers.length} entries (names per entry ${imported.text.split("\n").pop()})`
       )}
+
+    // 2b. The bin with nothing but the package and its peer `effect` (a bare `bunx effect-diagram`): it runs and
+    // serves every type, and a PNG, whose rasterizer is the optional peer this consumer lacks, fails naming it.
+    for (const [name] of Object.entries((pkg.json.bin ?? {}) as Record<string, string>)) {
+      const bin = path.join(consumer, "node_modules/.bin", name)
+      const served = run([bin, "types"], consumer)
+      const count = served.text.split("\n").filter((line) => /^\w+: /.test(line) && !line.startsWith("error:")).length
+      if (served.code !== 0 || count !== 33) {
+        failures.push(`${pkg.name}: \`${name} types\` with only effect installed served ${count} types\n${served.text}`)
+      }
+      fs.writeFileSync(path.join(consumer, "a.mmd"), "flowchart LR\n  a --> b\n")
+      const png = run([bin, "draw", "a.mmd", "--png", "a.png"], consumer)
+      if (png.code === 0 || !png.text.includes("bun add @resvg/resvg-wasm")) {
+        failures.push(`${pkg.name}: \`${name} draw --png\` without resvg did not name the package\n${png.text}`)
+      } else notes.push(`${pkg.name}: \`${name}\` runs with only effect installed (${count} types; no PNG names resvg)`)
+    }
 
     // 3. TypeScript 7 consumers: every entry with DOM, by two resolutions; the core without DOM.
     const use = (file: string, from: ReadonlyArray<string>): void =>

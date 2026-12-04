@@ -552,19 +552,98 @@ const within = (m: Mark, at: Point): boolean | undefined => {
   return dx < 0 || dy < 0 ? false : dx >= (m.radius ?? 0) || dy >= (m.radius ?? 0) ? true : undefined
 }
 
+/** A box the mark lies within, from its outline's control points where it has no transform: nothing flattened. */
+const loose = (m: Mark): Box =>
+  m.transform !== undefined || m._tag === "Rect" || m._tag === "Text" || m._tag === "Icon"
+    ? boxed(m)
+    : boxOf(m._tag === "Path" ? m.outline.points : outline(m).points)
+
 /** Whether a mark is a filled shape over a point, hiding what is drawn before it. */
 const covers = (m: Mark | undefined, at: Point) =>
   m !== undefined && m._tag !== "Text" && m.paint?.fill !== undefined && m.paint.fill !== "none" &&
   (within(m, at) ?? (flat(m).closed && inside(flat(m).points, at.x, at.y)))
 
+/** Roles whose shapes words may lie on: a region (a group, a lane), the grid and axes, and a link's band (sankey's). */
+const GROUND: ReadonlySet<Scene.Role> = /*#__PURE__*/ new Set(["group", "lane", "grid", "axis", "edge"])
+
+/** A part's filled shape that words of another part may not lie on (not text: the caller asks of shapes alone). */
+const body = (o: Mark, fill = o.paint?.fill) =>
+  fill !== undefined && fill !== "none" && fill !== "transparent" && !GROUND.has(o.role) && o.part !== undefined
+
 /**
- * Checks any scene, whatever drew it: duplicate ids, non-finite numbers, marks outside the scene, text over text
- * or over lines, text under the floor (11 px at the scene's scale), press targets under 24 px, and text contrast
- * against what it sits on, in each scheme the palette has.
+ * For each label of a scene, the topmost shape of another part its words lie over: a `body` whose box (by its control
+ * points) meets their ink (their box short of its line spacing) and that is inside at the middle of where they meet
+ * or halfway to a corner of it, with nothing later drawn over it there but the words' own backing (a halo hides the
+ * shape for them); unless it holds the words' part, covering the middle of the part's marks but words, or the words'.
+ */
+const shapesUnder = (scene: Scene.Scene, can: ReadonlyArray<number>) => {
+  const [marks, bodies, at] = [scene.marks, new Array<number>(), new Float64Array(4 * scene.marks.length)]
+  // Each body's box by its index, as x0 y0 x1 y1: an ellipse's from its radii, a path's from its control points.
+  for (let j = 0; j < marks.length; j++) {
+    const o = can[j] === 3 ? marks[j] : undefined
+    const c = o === undefined ? undefined : o._tag === "Ellipse" && o.transform === undefined
+      ? { x: o.cx - o.rx, y: o.cy - o.ry, width: 2 * o.rx, height: 2 * o.ry }
+      : loose(o)
+    if (c === undefined) continue
+    bodies.push(j)
+    at.set([c.x, c.y, c.x + c.width, c.y + c.height], 4 * j)
+  }
+  // The middle of each part's box, around its marks but its words (by their control points); none for words alone.
+  const middles = new Map<string, Point | undefined>()
+  const middle = (part: string) => {
+    if (!middles.has(part)) {
+      const own = marks.filter((k) => k.part === part && k._tag !== "Text").map(loose)
+      const b = boxOf(own.flatMap((c) => [c.x, c.y, c.x + c.width, c.y + c.height]))
+      middles.set(part, own.length === 0 ? undefined : { x: b.x + b.width / 2, y: b.y + b.height / 2 })
+    }
+    return middles.get(part)
+  }
+  // The ink and the shape meet in a box: its middle and the points halfway to its corners.
+  const lies = (
+    m: Scene.Text,
+    b: Box,
+    [j, o]: readonly [number, Mark],
+    ink: ReadonlyArray<number>,
+    behind: ReadonlyArray<number>
+  ) => {
+    const own = (m.part === undefined ? undefined : middle(m.part)) ?? { x: b.x + b.width / 2, y: b.y + b.height / 2 }
+    if (m.parts?.includes(o.part ?? "") === true || covers(o, own)) return false
+    const [rx, ry] = [Math.max(ink[0] ?? 0, at[4 * j] ?? 0), Math.max(ink[1] ?? 0, at[4 * j + 1] ?? 0)]
+    const [rw, rh] = [Math.min(ink[2] ?? 0, at[4 * j + 2] ?? 0) - rx, Math.min(ink[3] ?? 0, at[4 * j + 3] ?? 0) - ry]
+    const hidden = (q: Point) =>
+      behind.some((h) => h > j && !(marks[h]?.role === "label" && marks[h]?.part === m.part) && covers(marks[h], q))
+    return [[2, 2], [1, 1], [3, 1], [1, 3], [3, 3]].some(([u = 2, v = 2]) => {
+      const q = { x: rx + (u / 4) * rw, y: ry + (v / 4) * rh }
+      return covers(o, q) && !hidden(q)
+    })
+  }
+  return (i: number, m: Scene.Text, b: Box, behind: ReadonlyArray<number>): Mark | undefined => {
+    const x0 = b.x + 0.05 * b.width
+    const y0 = b.y + 0.2 * b.height
+    const x1 = b.x + 0.95 * b.width
+    const y1 = b.y + 0.8 * b.height
+    // A large scene's grid names the marks near the words; a small one's bodies are few.
+    const pool = marks.length > 128 ? behind : bodies
+    let found: Mark | undefined
+    for (let t = 0; t < pool.length && (pool[t] ?? i) < i; t++) {
+      const j = pool[t] ?? i
+      const meets = can[j] === 3 && (at[4 * j] ?? 0) < x1 && (at[4 * j + 2] ?? 0) > x0 && (at[4 * j + 1] ?? 0) < y1 &&
+        (at[4 * j + 3] ?? 0) > y0
+      const o = meets ? marks[j] : undefined
+      if (o !== undefined && o.part !== m.part && lies(m, b, [j, o], [x0, y0, x1, y1], behind)) found = o
+    }
+    return found
+  }
+}
+
+/**
+ * Checks any scene, whatever drew it: duplicate ids, non-finite numbers, marks outside the scene, text over text,
+ * over lines or over another part's shape, text under the floor (11 px at the scene's scale), press targets under
+ * 24 px, and text contrast against what it sits on, in each scheme the palette has.
  */
 export const lint = (scene: Scene.Scene): ReadonlyArray<Problem.Problem> => check(scene, true)
 
-/** Text over text or over lines, the one check a draw reports (the pipeline's finish), without the contrast. */
+/** Text over text, lines or another part's shape, the one check a draw reports (the pipeline's finish). */
 export const overlapsOf = (scene: Scene.Scene): ReadonlyArray<Problem.Problem> => check(scene, false)
 
 const check = (scene: Scene.Scene, all: boolean): ReadonlyArray<Problem.Problem> => {
@@ -590,8 +669,11 @@ const check = (scene: Scene.Scene, all: boolean): ReadonlyArray<Problem.Problem>
   // A line's curve lies within its control points, so their box rules out a line far off without flattening it.
   const hulls: Array<Box> = []
   const order = [...scene.marks.keys()]
-  // What a label can overlap, by index: 1 for a text, 2 for an open line, 0 for anything else.
-  const can = scene.marks.map((o) => (o._tag === "Text" ? 1 : o._tag === "Path" && !o.outline.closed ? 2 : 0))
+  // What a label can overlap, by index: 1 for a text, 2 for an open line, 3 for a part's shape (`shapesUnder`'s).
+  const can = scene.marks.map((
+    o
+  ) => (o._tag === "Text" ? 1 : o._tag === "Path" && !o.outline.closed ? 2 : body(o) ? 3 : 0))
+  const under = shapesUnder(scene, can)
   const rough = (j: number, o: Mark, b: Box) =>
     o._tag !== "Path" || o.transform !== undefined || overlaps(b, hulls[j] ??= boxOf(o.outline.points), -1)
   for (const [i, m] of scene.marks.entries()) {
@@ -622,12 +704,14 @@ const check = (scene: Scene.Scene, all: boolean): ReadonlyArray<Problem.Problem>
     for (const j of behind) {
       // Only text and open lines can be overlapped; a filled shape under a label only covers a line.
       const o = scene.marks[j]
-      if (o === undefined || can[j] === 0 || !rough(j, o, b) || !overlaps(b, box(j, o))) continue
+      if (o === undefined || !(can[j] === 1 || can[j] === 2) || !rough(j, o, b) || !overlaps(b, box(j, o))) continue
       if (o._tag === "Text") say("overlap", m, `${m.id} overlaps the text ${o.id}`, { related: [o.id] })
       else if (crosses(flat(o).points, b) && over() <= j) {
         say("overlap", m, `${m.id} lies over the line ${o.id}`, { related: [o.id] })
       }
     }
+    const shape = under(i, m, b, behind)
+    if (shape !== undefined) say("overlap", m, `${m.id} lies over ${shape.id}, another part's`, { related: [shape.id] })
     if (!all) continue
     // What the label sits on: each filled shape under its centre over the last, by its opacity, from the canvas up.
     const unders = behind.flatMap((k) => (covers(scene.marks[k], centre) ? [scene.marks[k]?.paint] : []))
@@ -645,12 +729,6 @@ const check = (scene: Scene.Scene, all: boolean): ReadonlyArray<Problem.Problem>
   }
   return out
 }
-
-/** A box the mark lies within, from its outline's control points where it has no transform: nothing flattened. */
-const loose = (m: Mark): Box =>
-  m.transform !== undefined || m._tag === "Rect" || m._tag === "Text" || m._tag === "Icon"
-    ? boxed(m)
-    : boxOf(m._tag === "Path" ? m.outline.points : outline(m).points)
 
 /**
  * Where a mark's colour is judged, against what lies under it: a label's words and a filled shape's border at its

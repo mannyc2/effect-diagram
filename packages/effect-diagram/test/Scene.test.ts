@@ -199,6 +199,32 @@ describe("Scene.lint", () => {
     expect(over([poly("never", ...steps, [117, 40], [280, 180]), label])).toEqual([])
   })
 
+  it("finds words over another part's shape, not over their own part's, one that holds their part, or a region", () => {
+    const over = (marks: ReadonlyArray<Scene.Mark>) =>
+      Scene.lint(Scene.overlay(base, marks)).flatMap((p) => (p.code === "overlap" ? [p.related] : []))
+    const shape = (id: string, x: number, y: number, more: Partial<Scene.Rect> = {}) =>
+      rect(id, x, y, { width: 60, height: 20, paint: { fill: "#e8eef9" }, ...more })
+    const words = (part: string, x: number, width: number) =>
+      text(`${part}.label`, x, 55, { part, lines: ["words"], widths: [width] })
+    // Gantt's compact rows (lane fixes-c): a task's words run on over the next task's bar.
+    expect(over([shape("a", 10, 40), shape("b", 80, 40), words("a", 14, 100)])).toEqual([["b"]])
+    // Within their own bar; within a box that holds their bar (a treemap's parent); across a region's edge.
+    expect(over([shape("a", 10, 40), words("a", 14, 40)])).toEqual([])
+    const parent = shape("p", 0, 30, { width: 200, height: 40 })
+    expect(over([parent, shape("a", 10, 40, { width: 120 }), words("a", 14, 100)])).toEqual([])
+    expect(over([shape("g", 60, 0, { role: "group", width: 200, height: 200 }), words("e", 14, 100)])).toEqual([])
+    // Words alone (a part of no shape) within a shape belong to it; their own halo hides the shape only for them.
+    expect(over([shape("set", 0, 30, { width: 200, height: 40 }), words("note", 14, 100)])).toEqual([])
+    const point = shape("c", 60, 40, { width: 30, height: 30 })
+    const halo = shape("a.halo", 50, 40, { part: "a", role: "label", width: 90, paint: { fill: "canvas" } })
+    expect(over([point, halo, words("a", 52, 70)])).toEqual([["c"]])
+    // Another part's shape drawn over the first hides it there.
+    expect(
+      over([shape("b", 0, 30, { width: 100, height: 40 }), shape("a", 10, 40, { width: 120 }), words("a", 14, 100)])
+    )
+      .toEqual([])
+  })
+
   it("weighs contrast by opacity: a shape's over the one below it, and the text's own", () => {
     const codes = (marks: ReadonlyArray<Scene.Mark>) => Scene.lint(Scene.overlay(base, marks)).map((p) => p.code)
     const band = (opacity?: number) => rect("band", 10, 10, { paint: { fill: "#1f4e99", opacity } })

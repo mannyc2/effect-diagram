@@ -202,6 +202,50 @@ describe("ArchitectureDiagram", () => {
     ])
   })
 
+  it("draws the narrow form's lines down its flow, none back through a service it joins, those joined to nothing a rank each", () => {
+    // A row of left-to-right sides too long for 390 px, and three services joined to nothing.
+    const model = read(`architecture-beta
+  service a(internet)[Browser tab]
+  service b(server)[Edge proxy]
+  service c(server)[Web server]
+  service d(database)[Primary store]
+  service e(disk)[Object store]
+  service f(cloud)[Backup region]
+  service g(server)[Worker pool]
+  service h(server)[Mail relay]
+  service i(disk)[Audit log]
+  service j(disk)[Cold archive]
+  service k(server)[Status page]
+  a:R --> L:b
+  b:R --> L:c
+  c:R --> L:d
+  d:R --> L:e
+  e:R --> L:f
+  c:B --> T:g
+  g:R --> L:h`)
+    const { problems, scene } = draw(model, 390)
+    expect(scene.fit.form).toBe("narrow")
+    expect(scene.width * scene.fit.scale).toBeLessThanOrEqual(390)
+    expect(problems.filter((p) => p.code !== "form-changed").map((p) => p.code)).toEqual([])
+    // No line crosses a title, its ends' included, nor runs inside the icon of a service it joins.
+    expect(crossings(scene)).toEqual([])
+    const inside = scene.marks.flatMap((l) => {
+      if (l._tag !== "Path" || l.role !== "edge" || l.id.includes("#")) return []
+      const at = Array.from({ length: 97 }, (_, i) => Scene.pointAt(Scene.outline(l), { share: i / 96 }).point)
+      return (l.part ?? "").replace("edges/", "").split("->").flatMap((end) => {
+        const b = Scene.bounds(scene.marks.filter((m) => m.id === `services/${end}`))
+        const hit = at.some((p) =>
+          p.x > b.x + 2 && p.x < b.x + b.width - 2 && p.y > b.y + 2 && p.y < b.y + b.height - 2
+        )
+        return hit ? [`${l.id} in services/${end}`] : []
+      })
+    })
+    expect(inside).toEqual([])
+    // Joined to nothing, each in a rank of its own, not side by side in the first.
+    const ys = ["i", "j", "k"].map((id) => Math.round(centre(scene, `services/${id}`)[1]))
+    expect(new Set(ys).size).toBe(3)
+  })
+
   it("draws with each of its engines, the sides handed only to those that read them", () => {
     const model = read(docs[1] ?? "")
     const found = ["grid", "layered", "stress", "manual"].map((engine) => {

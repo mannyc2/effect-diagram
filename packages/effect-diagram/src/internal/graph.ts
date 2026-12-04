@@ -586,8 +586,12 @@ const place = (p: Prep, placed: Layout.Placed) => {
   const pairs = new Map<string, Array<Pt>>()
   const lone = (k: number, e = edges[k], r = routes[k]) =>
     r === undefined || r.length < 8 || e === undefined || e.from === e.to ? undefined : [e.from, e.to].sort().join(" ")
-  // A pair's middles are found only when it is repeated.
-  const repeated = new Set(edges.map((_, k) => lone(k)).filter((p, k, all) => p !== undefined && all.indexOf(p) < k))
+  // A pair's middles are found only when it is repeated: seen at an earlier line.
+  const [seen, repeated] = [new Set<string>(), new Set<string>()]
+  for (let k = 0; k < edges.length; k++) {
+    const pair = lone(k)
+    if (pair !== undefined) (seen.has(pair) ? repeated : seen).add(pair)
+  }
   edges.forEach((_, k) => {
     const [r, pair] = [routes[k], lone(k)]
     if (r === undefined || pair === undefined || !repeated.has(pair)) return
@@ -940,14 +944,16 @@ const frame = (p: Prep, at: Placed, c: Canvas): Scene.Scene => {
 
 /**
  * Draws a graph spec: measure and size, lay out as one resumable run, place, paint, frame. `arrange` sees the
- * measured parts and the engine picked, and may grow nodes and add rules before layout (block's cells).
+ * measured parts and the engine picked, and may grow nodes and add rules before layout (block's cells). `prepared`:
+ * the spec already measured in this context, as a form's `needs` measured it.
  */
 export const draw = (
   spec: Spec,
   context: Diagram.Context,
-  arrange?: (p: Prepared) => Arranged
+  arrange?: (p: Prepared) => Arranged,
+  prepared?: Prepared
 ): Run.Run<Scene.Scene> => {
-  const first = prepare(spec, context)
+  const first = prepared ?? prepare(spec, context)
   const p = arrange === undefined ? first : arranged(first, arrange(first))
   return Run.map(p.picked.engine.run(p.graph, p.spacing), (placed) => {
     const at = place(p, placed)

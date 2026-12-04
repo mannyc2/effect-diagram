@@ -2,9 +2,9 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import type * as Layout from "effect-diagram/Layout"
 import * as Mermaid from "effect-diagram/Mermaid"
-import type * as Scene from "effect-diagram/Scene"
+import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
-import type * as Text from "effect-diagram/Text"
+import * as Text from "effect-diagram/Text"
 import { Flowchart, Model as FlowchartModel } from "effect-diagram/types/flowchart"
 import type { Model_ as Model } from "effect-diagram/types/flowchart"
 import { mermaid } from "effect-diagram/types/flowchart/mermaid"
@@ -178,6 +178,22 @@ describe("Flowchart", () => {
       expect([drawn.scene, drawn.problems], `${from}`).toEqual([near.scene, near.problems])
       expect(drawn.scene, `${from}`).not.toEqual(draw(model, from).scene)
     }
+  })
+
+  it("never passes its room by rounding: format-markdown-readme's flowchart is drawn 390 wide at 390, at full size", () => {
+    // Its parts' sizes rounded up laid it out 391.28 px wide, scaled 0.997 (lane fixes-e): the margins take that.
+    const m: Model = {
+      nodes: [{ id: "write", label: "Write the model" }, { id: "check", label: "Check", shape: "diamond" }, {
+        id: "draw",
+        label: "Draw"
+      }],
+      edges: [{ from: "write", to: "check" }, { from: "check", to: "draw", label: "ok" }]
+    }
+    const drawn = Diagram.draw(Flowchart)(m, { width: 390 })
+    const { scene } = Effect.runSync(Effect.provideService(drawn, Text.TextMetrics, Text.metricsBuiltin))
+    expect([scene.fit.form, scene.fit.scale]).toEqual(["wide", 1])
+    expect(scene.width).toBeLessThanOrEqual(390)
+    expect(Math.min(...scene.marks.map((k) => Scene.bounds([k]).x))).toBeGreaterThanOrEqual(12)
   })
 
   it("runs the rail form's lines clear of its stops' words: a line past stops nearer the rail takes a lane left of them", () => {

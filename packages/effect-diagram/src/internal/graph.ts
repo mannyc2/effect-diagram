@@ -979,6 +979,9 @@ const placeLabels = (p: Prep, at: Placed, c: Canvas) => {
   })
 }
 
+/** What a drawing's margins give when it passes its room by rounding: its parts' sizes are whole pixels. */
+const ROUNDING = 2
+
 /** The frame: the title above, the notes below, points and problems; a mark past the margin shifts everything. */
 const frame = (p: Prep, at: Placed, c: Canvas): Scene.Scene => {
   const { room, spec, wrap, measure, margin, titleFont, title, top } = p
@@ -1012,9 +1015,16 @@ const frame = (p: Prep, at: Placed, c: Canvas): Scene.Scene => {
     bottom += box.height + 8
     width = Math.max(width, box.width + 2 * margin)
   })
+  // A drawing past its room by no more than ROUNDING (its parts' sizes rounded up to whole pixels) takes the excess
+  // from its margins: rounding never passes the room, so it never scales a drawing. Past that, the ladder tightens.
+  const give = room !== undefined && width > room && width - room <= ROUNDING ? (width - room) / 2 : 0
+  const marks = give === 0
+    ? out
+    : [...Scenes.translate({ ...Scenes.empty(0, 0), marks: out }, { x: -give, y: 0 }).marks]
+  width -= 2 * give
   const points: Record<string, Scene.Point> = { center: { x: width / 2, y: (bottom + margin) / 2 } }
   p.nodes.forEach((n, i) => {
-    points[n.key] = { x: v(at.x, i) + dx, y: v(at.y, i) + dy }
+    points[n.key] = { x: v(at.x, i) + dx - give, y: v(at.y, i) + dy }
   })
   // A rule at its index among the author's (the type's own, `arrange`'s, and a form's have none).
   const ruleAt = (r: Layout.Rule | undefined) => {
@@ -1055,7 +1065,7 @@ const frame = (p: Prep, at: Placed, c: Canvas): Scene.Scene => {
     type: spec.type,
     title: spec.title ?? "",
     description: spec.description,
-    marks: out,
+    marks,
     engine: p.picked.engine.name,
     layout,
     points,

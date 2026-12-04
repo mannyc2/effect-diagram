@@ -113,11 +113,21 @@ describe("BlockDiagram", () => {
     // Each width reports what does not fit: a row too long for 390 scrolls, said.
     const found = [390, 768, 1440].flatMap((width) =>
       docs.flatMap((text, k) =>
-        draw(read(text), width).problems.filter((p) => !["scrolls", "text-floor", "form-changed"].includes(p.code))
+        draw(read(text), width).problems.filter((p) =>
+          !["scrolls", "text-floor", "form-changed", "low-contrast"].includes(p.code)
+        )
           .map((p) => `#${k}@${width} ${p.code}`)
       )
     )
     expect(found).toEqual([])
+    // The authors' text colours under 4.5:1 on their own fills are kept and said, with the part and the ratio.
+    const low = docs.flatMap((text, k) =>
+      draw(read(text), 390).problems.flatMap((p) => (p.code === "low-contrast" ? [`#${k} ${p.message}`] : []))
+    )
+    expect(low).toEqual([
+      "#23 blocks/id2#label (#fff) on #bbf in light is 1.80:1, under 4.5:1",
+      "#24 blocks/B#label (#fff) on #bbf in light is 1.80:1, under 4.5:1"
+    ])
   })
 
   it("draws with each of its engines", () => {

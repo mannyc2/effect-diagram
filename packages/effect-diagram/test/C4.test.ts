@@ -124,11 +124,21 @@ describe("C4Diagram", () => {
     expect(api?.[1]).toBeGreaterThan(spa?.[1] ?? NaN)
     const found = [390, 768, 1440].flatMap((width) =>
       docs.flatMap((text, k) =>
-        draw(read(text), width).problems.filter((p) => !["form-changed", "moved-label"].includes(p.code))
+        draw(read(text), width).problems.filter((p) =>
+          !["form-changed", "moved-label", "low-contrast"].includes(p.code)
+        )
           .map((p) => `#${k}@${width} ${p.code}`)
       )
     )
     expect(found).toEqual([])
+    // The authors' text colours under 4.5:1 on their own fills are kept and said, with the part and the ratio.
+    const low = docs.flatMap((text, k) =>
+      draw(read(text), 390).problems.flatMap((p) => (p.code === "low-contrast" ? [`#${k} ${p.message}`] : []))
+    )
+    expect(low).toEqual([
+      "#0 elements/customerA#label (red) on grey in light is 1.01:1, under 4.5:1",
+      "#1 elements/customerA#label (red) on grey in light is 1.01:1, under 4.5:1"
+    ])
   })
 
   it("draws with each of its engines", () => {

@@ -3050,6 +3050,11 @@ Choices where the declarations are silent, by the brief's item.
   `--reply` form asked (lines by default; `--fix` no longer forces JSON), and errors left exit 1. `edit --write` writes
   through the same function, so a Mermaid file whose writer can't hold the edit now gets JSON instead of a refusal,
   and a line-form file whose printer fails gets JSON instead of an empty file.
+- 5b, superseded lines: "## Step 11: Png, Agent, Cli"'s output item ("A check with errors exits 1, unless `--fix`
+  wrote the salvaged diagram"; Mermaid "refused when Mermaid cannot hold it") and "## Step 13: examples
+  (ex-features)"'s finding "CLI: `check --fix` writes the salvaged model" say what `check --fix` did before this lane;
+  the item above supersedes them, and they stay as history. `check --fix` and `edit --ops fix.json --write` now write
+  the same file: the docs' cli-fix-yaml asserts it (apps/docs/test/code.test.ts), and the plain guide says so.
 - 5b, for the lead: `dangling-ref` retargets to `Keys.nearest`, which has no distance cap, so `check --fix` retargets
   a far name too (`write -> qqqqqqqqqqqq` became `write -> check` on the docs' flow). That is the problem's declared
   fix ("retargets it to the nearest id"); a cap would be internal/check.ts's (step 2).

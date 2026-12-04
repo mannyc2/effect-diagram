@@ -249,8 +249,10 @@ const checks: Readonly<Record<string, () => void | Promise<void>>> = {
       expect(run.edited.status, run.edited.stderr).toBe(0)
       expect(run.again.status).toBe(0)
       expect(fromTests(run.after)).toEqual(["laws"])
-      // check --fix makes the same fix in one step: the edge retargeted to laws, not dropped as salvage drops it.
+      // check --fix makes the same fix in one step and writes the same file as edit --ops fix.json --write: the edge
+      // retargeted to laws, not dropped as salvage drops it.
       expect(fromTests(run.fixed)).toEqual(["laws"])
+      expect(run.fixed).toBe(run.after)
     }),
   "cli-diff-review": () =>
     inFolder((dir) => {

@@ -186,4 +186,29 @@ describe("XyChart", () => {
       ["unhonored", "/layout/rules/0"]
     ])
   })
+
+  it("writes to Mermaid only what it holds, says what it drops, and never writes a gap as a value", () => {
+    const model: Model = {
+      series: [{ id: "annual", kind: "line", title: "Annual" }, { id: "decade", kind: "line" }, { kind: "bar" }, {
+        kind: "line"
+      }],
+      rows: [
+        { label: "a", values: [1, null, 5, 7], notes: ["", "", "five", ""] },
+        { label: "b", values: [2, 3, null, null] },
+        { label: "c", values: [null, 4, 6, 8] }
+      ]
+    }
+    const { text, problems } = Mermaid.write(mermaid)(model)
+    expect(text).not.toMatch(/\[[^\]]*\b0\b/)
+    const back = read(text).model
+    // Every value written is the model's own: a series up to its first gap, none for a series that starts with one.
+    expect(back.rows.map((r) => r.values)).toEqual([[1, 5, 7], [2, null, null], [null, null, null]])
+    expect(problems.filter((p) => p.code === "lossy").map((p) => [p.severity, p.at])).toEqual([
+      ["info", "/series/annual/id"],
+      ["warning", "/series/decade"],
+      ["warning", "/series/#2"],
+      ["info", "/rows/a/notes/2"],
+      ["warning", "/series/#3"]
+    ])
+  })
 })

@@ -116,6 +116,28 @@ describe("ErDiagram", () => {
     expect(found).toEqual(["#11@390 scrolls"])
   })
 
+  it("puts a self relation's label beside its loop, out from the loop's middle, not a label's width past it", () => {
+    // GTFS's stops.txt names its parent station (er-gtfs-schedule): the loop is on the box's far side.
+    const { scene } = draw(read(`erDiagram
+  STOP ||--o{ STOP : parent_station
+  STOP {
+    string stop_id PK
+    string stop_name
+    string parent_station FK
+  }`))
+    const mark = (id: string) => scene.marks.find((m) => m.id === id)
+    const loop = mark("relationships/STOP->STOP")
+    const back = mark("relationships/STOP->STOP#back")
+    const box = mark("entities/STOP")
+    if (loop?._tag !== "Path" || back?._tag !== "Rect" || box?._tag !== "Rect") throw new Error("no loop, label or box")
+    // One cubic: its middle is (p0 + 3 p1 + 3 p2 + p3) / 8.
+    const p = loop.outline.points
+    const mid = (i: number) => ((p[i] ?? 0) + 3 * (p[i + 2] ?? 0) + 3 * (p[i + 4] ?? 0) + (p[i + 6] ?? 0)) / 8
+    expect(p.length).toBe(8)
+    expect(mid(0)).toBeGreaterThan(box.x + box.width)
+    expect([back.x - mid(0), back.y + back.height / 2 - mid(1)].map((n) => Math.round(n))).toEqual([6, 0])
+  })
+
   it("writes what it reads", () => {
     const text = `erDiagram
   accDescr: customers and their orders

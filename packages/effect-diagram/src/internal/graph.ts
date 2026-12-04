@@ -930,9 +930,11 @@ const placeLabels = (p: Prep, at: Placed, c: Canvas) => {
     const loop = e.from === e.to
     for (const t of loop ? [0.5] : [0.5, 0.35, 0.65, 0.2, 0.8]) {
       const [px, py] = along(r, t)
-      const [tx, ty] = tangent(r, true)
-      const side = loop ? w / 2 + 6 : Math.abs(tx) > Math.abs(ty) ? h / 2 + 4 : w / 2 + 6
-      tries.push([px, py], [px - ty * side * (loop ? -1 : 1), py + tx * side], [px + ty * side, py - tx * side])
+      // A loop's normal points out of it, from the middle of its ends through its own middle: the label beside it.
+      const [ox, oy] = tangent([(v(r, 0) + v(r, r.length - 2)) / 2, (v(r, 1) + v(r, r.length - 1)) / 2, px, py], true)
+      const [tx, ty] = loop ? [oy, -ox] : tangent(r, true)
+      const side = Math.abs(tx) > Math.abs(ty) ? h / 2 + 4 : w / 2 + 6
+      tries.push([px, py], [px - ty * side, py + tx * side], [px + ty * side, py - tx * side])
     }
     const boxAt = (q: Pt): Box => [q[0] - w / 2, q[1] - h / 2, w, h]
     const clear = (q: Pt) => free(boxAt(q))

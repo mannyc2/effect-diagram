@@ -1,4 +1,4 @@
-er 857.9x900
+er 807.8x900
 border #808790 #6e757e
 canvas #ffffff #111418
 edge #565e69 #989fa8
@@ -133,8 +133,8 @@ entities/stop_times#0.1.2 Text 526.5 855 start "FK" widths=17.2 font=14/400 "Gei
 entities/stop_times#0.2.0 Text 352.2 875 start "integer" widths=46.4 font=14/400 "Geist ED" fill=text
 entities/stop_times#0.2.1 Text 412.5 875 start "stop_sequence" widths=99.9 font=14/400 "Geist ED" fill=text
 entities/stop_times#0.2.2 Text 526.5 875 start "PK" widths=18.1 font=14/400 "Geist ED" fill=text
-relationships/stops->stops#back Rect 737.7 628 104.2 24 r3 fill=canvas
-relationships/stops->stops#label Text 789.8 645 middle "parent_station" widths=96.2 font=14/400 "Geist ED" fill=text
+relationships/stops->stops#back Rect 687.7 628 104.2 24 r3 fill=canvas
+relationships/stops->stops#label Text 739.7 645 middle "parent_station" widths=96.2 font=14/400 "Geist ED" fill=text
 relationships/agency->routes#back Rect 104.1 208 74.7 24 r3 fill=canvas
 relationships/agency->routes#label Text 141.5 225 middle "agency_id" widths=66.7 font=14/400 "Geist ED" fill=text
 relationships/routes->trips#back Rect 251.4 528 62.3 24 r3 fill=canvas

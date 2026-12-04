@@ -1,4 +1,4 @@
-state 629.3x720
+state 549.3x720
 border #808790 #6e757e
 canvas #ffffff #111418
 edge #565e69 #989fa8
@@ -49,17 +49,17 @@ transitions/Held->Dragging#back Rect 117.8 308 108.1 24 r3 fill=canvas
 transitions/Held->Dragging#label Text 171.8 325 middle "move past 3 px" widths=100.1 font=14/400 "Geist ED" fill=text
 transitions/Idle->Dragging#back Rect 189.2 240 112.1 44 r3 fill=canvas
 transitions/Idle->Dragging#label Text 245.3 257 middle "Space or Enter\non the selection" widths=96.1 104.1 font=14/400 leading=20 "Geist ED" fill=text
-transitions/Dragging->Dragging#back Rect 203.9 399.6 82.6 44 r3 fill=canvas
-transitions/Dragging->Dragging#label Text 245.2 416.6 middle "move, or an\narrow key" widths=74.6 64.9 font=14/400 leading=20 "Geist ED" fill=text
-transitions/Dragging->drop#back Rect 75.9 424 102.4 44 r3 fill=canvas
-transitions/Dragging->drop#label Text 127.1 441 middle "release, Space\nor Enter" widths=94.4 52.1 font=14/400 leading=20 "Geist ED" fill=text
+transitions/Dragging->Dragging#back Rect 272.4 357.3 82.6 44 r3 fill=canvas
+transitions/Dragging->Dragging#label Text 313.7 374.3 middle "move, or an\narrow key" widths=74.6 64.9 font=14/400 leading=20 "Geist ED" fill=text
+transitions/Dragging->drop#back Rect 133.1 424 102.4 44 r3 fill=canvas
+transitions/Dragging->drop#label Text 184.3 441 middle "release, Space\nor Enter" widths=94.4 52.1 font=14/400 leading=20 "Geist ED" fill=text
 transitions/drop->Dropped#back Rect 34.4 596 146 44 r3 fill=canvas
 transitions/drop->Dropped#label Text 107.4 613 middle "a new state, checked\nand accepted" widths=138 88.5 font=14/400 leading=20 "Geist ED" fill=text
 transitions/drop->PutBack#back Rect 192.4 606 137.6 24 r3 fill=canvas
 transitions/drop->PutBack#label Text 261.2 623 middle "the start, or refused" widths=129.6 font=14/400 "Geist ED" fill=text
 transitions/Dragging->PutBack#back Rect 241.4 510 120.7 44 r3 fill=canvas
 transitions/Dragging->PutBack#label Text 301.8 527 middle "Escape, or the\npointer cancelled" widths=91.9 112.7 font=14/400 leading=20 "Geist ED" fill=text
-transitions/Dropped->Idle#back Rect 326.1 356 106.4 44 r3 fill=canvas
-transitions/Dropped->Idle#label Text 379.3 373 middle "the edit travels\nto its place" widths=98.4 72 font=14/400 leading=20 "Geist ED" fill=text
-transitions/PutBack->Idle#back Rect 465.3 366 148 24 r3 fill=canvas
-transitions/PutBack->Idle#label Text 539.3 383 middle "the part travels home" widths=140 font=14/400 "Geist ED" fill=text
+transitions/Dropped->Idle#back Rect 320.9 435 106.4 44 r3 fill=canvas
+transitions/Dropped->Idle#label Text 374.1 452 middle "the edit travels\nto its place" widths=98.4 72 font=14/400 leading=20 "Geist ED" fill=text
+transitions/PutBack->Idle#back Rect 385.3 366 148 24 r3 fill=canvas
+transitions/PutBack->Idle#label Text 459.3 383 middle "the part travels home" widths=140 font=14/400 "Geist ED" fill=text

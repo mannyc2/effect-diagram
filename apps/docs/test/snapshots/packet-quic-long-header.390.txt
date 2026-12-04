@@ -1,0 +1,75 @@
+packet 390x648
+accentLine #587dce #5b7ec8
+accentTint #eff4fd #1a2438
+canvas #ffffff #111418
+subtle #f5f7f9 #161a1f
+text #1a2028 #eceff2
+text2 #535c66 #b5bbc2
+title Text 16 37.1 start "A QUIC long header, RFC 9000" widths=295.6 font=20/600 "Geist ED" fill=text
+fields/Header_Form#label Text 16 71 start "Header Form" widths=84.4 font=14/400 "Geist ED" fill=text
+fields/Header_Form#bits Text 108.4 69.6 start "0" widths=8.1 font=12/500 "Geist ED" fill=text2
+fields/Header_Form#row-1 Rect 16 80 358 12 r4 fill=subtle
+fields/Header_Form#bar-1 Rect 16 80 11.2 12 r4 fill=accentTint stroke=accentLine strokeWidth=1
+fields/Header_Form Rect 16 54 358 40 r4 fill=none
+fields/Fixed_Bit#label Text 16 119 start "Fixed Bit" widths=58 font=14/400 "Geist ED" fill=text
+fields/Fixed_Bit#bits Text 82 117.6 start "1" widths=4.9 font=12/500 "Geist ED" fill=text2
+fields/Fixed_Bit#row-1 Rect 16 128 358 12 r4 fill=subtle
+fields/Fixed_Bit#bar-1 Rect 27.2 128 11.2 12 r4 fill=accentTint stroke=accentLine strokeWidth=1
+fields/Fixed_Bit Rect 16 102 358 40 r4 fill=none
+fields/Long_Packet_Type#label Text 16 167 start "Long Packet Type" widths=117.1 font=14/400 "Geist ED" fill=text
+fields/Long_Packet_Type#bits Text 141.1 165.5 start "2-3" widths=20.1 font=12/500 "Geist ED" fill=text2
+fields/Long_Packet_Type#row-1 Rect 16 176 358 12 r4 fill=subtle
+fields/Long_Packet_Type#bar-1 Rect 38.4 176 22.4 12 r4 fill=accentTint stroke=accentLine strokeWidth=1
+fields/Long_Packet_Type Rect 16 150 358 40 r4 fill=none
+fields/Type-Specific_Bits#label Text 16 215 start "Type-Specific Bits" widths=119.3 font=14/400 "Geist ED" fill=text
+fields/Type-Specific_Bits#bits Text 143.3 213.6 start "4-7" widths=18.9 font=12/500 "Geist ED" fill=text2
+fields/Type-Specific_Bits#row-1 Rect 16 224 358 12 r4 fill=subtle
+fields/Type-Specific_Bits#bar-1 Rect 60.8 224 44.8 12 r4 fill=accentTint stroke=accentLine strokeWidth=1
+fields/Type-Specific_Bits Rect 16 198 358 40 r4 fill=none
+fields/Version#label Text 16 263 start "Version" widths=49.4 font=14/400 "Geist ED" fill=text
+fields/Version#bits Text 73.4 261.5 start "8-39" widths=27.3 font=12/500 "Geist ED" fill=text2
+fields/Version#row-1 Rect 16 272 358 12 r4 fill=subtle
+fields/Version#bar-1 Rect 105.5 272 268.5 12 r4 fill=accentTint stroke=accentLine strokeWidth=1
+fields/Version#row-2 Rect 16 286 358 12 r4 fill=subtle
+fields/Version#bar-2 Rect 16 286 89.5 12 r4 fill=accentTint stroke=accentLine strokeWidth=1
+fields/Version Rect 16 246 358 54 r4 fill=none
+fields/Destination_Connection_ID_Length#label Text 16 325 start "Destination Connection ID Length" widths=219.4 font=14/400 "Geist ED" fill=text
+fields/Destination_Connection_ID_Length#bits Text 243.4 323.5 start "40-47" widths=34.6 font=12/500 "Geist ED" fill=text2
+fields/Destination_Connection_ID_Length#row-1 Rect 16 334 358 12 r4 fill=subtle
+fields/Destination_Connection_ID_Length#bar-1 Rect 105.5 334 89.5 12 r4 fill=accentTint stroke=accentLine strokeWidth=1
+fields/Destination_Connection_ID_Length Rect 16 308 358 40 r4 fill=none
+fields/Destination_Connection_ID#label Text 16 373 start "Destination Connection ID" widths=169.8 font=14/400 "Geist ED" fill=text
+fields/Destination_Connection_ID#bits Text 193.8 371.5 start "48-207" widths=42.1 font=12/500 "Geist ED" fill=text2
+fields/Destination_Connection_ID#row-1 Rect 16 382 358 12 r4 fill=subtle
+fields/Destination_Connection_ID#bar-1 Rect 195 382 179 12 r4 fill=accentTint stroke=accentLine strokeWidth=1
+fields/Destination_Connection_ID#row-2 Rect 16 396 358 12 r4 fill=subtle
+fields/Destination_Connection_ID#bar-2 Rect 16 396 358 12 r4 fill=accentTint stroke=accentLine strokeWidth=1
+fields/Destination_Connection_ID#row-3 Rect 16 410 358 12 r4 fill=subtle
+fields/Destination_Connection_ID#bar-3 Rect 16 410 358 12 r4 fill=accentTint stroke=accentLine strokeWidth=1
+fields/Destination_Connection_ID#row-4 Rect 16 424 358 12 r4 fill=subtle
+fields/Destination_Connection_ID#bar-4 Rect 16 424 358 12 r4 fill=accentTint stroke=accentLine strokeWidth=1
+fields/Destination_Connection_ID#row-5 Rect 16 438 358 12 r4 fill=subtle
+fields/Destination_Connection_ID#bar-5 Rect 16 438 358 12 r4 fill=accentTint stroke=accentLine strokeWidth=1
+fields/Destination_Connection_ID#row-6 Rect 16 452 358 12 r4 fill=subtle
+fields/Destination_Connection_ID#bar-6 Rect 16 452 179 12 r4 fill=accentTint stroke=accentLine strokeWidth=1
+fields/Destination_Connection_ID Rect 16 356 358 110 r4 fill=none
+fields/Source_Connection_ID_Length#label Text 16 491 start "Source Connection ID Length" widths=190.6 font=14/400 "Geist ED" fill=text
+fields/Source_Connection_ID_Length#bits Text 214.6 489.6 start "208-215" widths=48.3 font=12/500 "Geist ED" fill=text2
+fields/Source_Connection_ID_Length#row-1 Rect 16 500 358 12 r4 fill=subtle
+fields/Source_Connection_ID_Length#bar-1 Rect 195 500 89.5 12 r4 fill=accentTint stroke=accentLine strokeWidth=1
+fields/Source_Connection_ID_Length Rect 16 474 358 40 r4 fill=none
+fields/Source_Connection_ID#label Text 16 539 start "Source Connection ID" widths=141 font=14/400 "Geist ED" fill=text
+fields/Source_Connection_ID#bits Text 165 537.6 start "216-375" widths=46.3 font=12/500 "Geist ED" fill=text2
+fields/Source_Connection_ID#row-1 Rect 16 548 358 12 r4 fill=subtle
+fields/Source_Connection_ID#bar-1 Rect 284.5 548 89.5 12 r4 fill=accentTint stroke=accentLine strokeWidth=1
+fields/Source_Connection_ID#row-2 Rect 16 562 358 12 r4 fill=subtle
+fields/Source_Connection_ID#bar-2 Rect 16 562 358 12 r4 fill=accentTint stroke=accentLine strokeWidth=1
+fields/Source_Connection_ID#row-3 Rect 16 576 358 12 r4 fill=subtle
+fields/Source_Connection_ID#bar-3 Rect 16 576 358 12 r4 fill=accentTint stroke=accentLine strokeWidth=1
+fields/Source_Connection_ID#row-4 Rect 16 590 358 12 r4 fill=subtle
+fields/Source_Connection_ID#bar-4 Rect 16 590 358 12 r4 fill=accentTint stroke=accentLine strokeWidth=1
+fields/Source_Connection_ID#row-5 Rect 16 604 358 12 r4 fill=subtle
+fields/Source_Connection_ID#bar-5 Rect 16 604 358 12 r4 fill=accentTint stroke=accentLine strokeWidth=1
+fields/Source_Connection_ID#row-6 Rect 16 618 358 12 r4 fill=subtle
+fields/Source_Connection_ID#bar-6 Rect 16 618 268.5 12 r4 fill=accentTint stroke=accentLine strokeWidth=1
+fields/Source_Connection_ID Rect 16 522 358 110 r4 fill=none

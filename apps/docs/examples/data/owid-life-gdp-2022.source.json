@@ -1,0 +1,10 @@
+{
+  "source": "Our World in Data, Life expectancy vs. GDP per capita (grapher, full CSV with short column names)",
+  "url": "https://ourworldindata.org/grapher/life-expectancy-vs-gdp-per-capita",
+  "csv": "https://ourworldindata.org/grapher/life-expectancy-vs-gdp-per-capita.csv?v=1&csvType=full&useColumnShortNames=true",
+  "fetched": "2026-12-04",
+  "citation": "Riley (2005); Zijdeman et al. (2015); HMD (2025); UN WPP (2024); Bolt and van Zanden – Maddison Project Database 2023",
+  "licence": "CC BY 4.0 (Our World in Data)",
+  "note": "GDP per capita is in international-$ at 2011 prices; life expectancy is period life expectancy at birth, in years.",
+  "read": "The rows of 2022, the latest year with both values, for entities with a three-letter ISO code (countries; OWID's regions and groups left out), columns as published."
+}

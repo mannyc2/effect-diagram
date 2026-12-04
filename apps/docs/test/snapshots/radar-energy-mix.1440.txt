@@ -1,0 +1,48 @@
+radar 566x500
+accent #3764cd #94b7fe
+border #808790 #6e757e
+canvas #ffffff #111418
+categorical.2 #009e73 #2bb98f
+categorical.5 #d55e00 #f07b3f
+categorical.6 #cc79a7 #d98db8
+grid #dfe3e8 #2c3136
+strong #202730 #dadee5
+text #1a2028 #eceff2
+text2 #535c66 #b5bbc2
+title Text 32 53.1 start "Share of electricity by source, 2024 (%)" widths=381.9 font=20/600 "Geist ED" fill=text
+ring.1 Ellipse 214.2 276 40 40 fill=none stroke=grid strokeWidth=1
+ring.2 Ellipse 214.2 276 80 80 fill=none stroke=grid strokeWidth=1
+ring.3 Ellipse 214.2 276 120 120 fill=none stroke=grid strokeWidth=1
+ring.4 Ellipse 214.2 276 160 160 fill=none stroke=grid strokeWidth=1
+axes/Coal.spoke Path 214.2 276 214.2 222.7 214.2 169.3 214.2 116 fill=none stroke=border strokeWidth=1
+axes/Coal.name Text 214.2 96.3 middle "Coal" widths=25.8 font=12/500 "Geist ED" fill=text2
+axes/Gas.spoke Path 214.2 276 260.4 249.3 306.6 222.7 352.8 196 fill=none stroke=border strokeWidth=1
+axes/Gas.name Text 366.6 184.3 start "Gas" widths=21.8 font=12/500 "Geist ED" fill=text2
+axes/Nuclear.spoke Path 214.2 276 260.4 302.7 306.6 329.3 352.8 356 fill=none stroke=border strokeWidth=1
+axes/Nuclear.name Text 366.6 376.3 start "Nuclear" widths=44.6 font=12/500 "Geist ED" fill=text2
+axes/Hydro.spoke Path 214.2 276 214.2 329.3 214.2 382.7 214.2 436 fill=none stroke=border strokeWidth=1
+axes/Hydro.name Text 214.2 464.3 middle "Hydro" widths=34.3 font=12/500 "Geist ED" fill=text2
+axes/Wind.spoke Path 214.2 276 168 302.7 121.9 329.3 75.7 356 fill=none stroke=border strokeWidth=1
+axes/Wind.name Text 61.8 376.3 end "Wind" widths=29.1 font=12/500 "Geist ED" fill=text2
+axes/Solar.spoke Path 214.2 276 168 249.3 121.9 222.7 75.7 196 fill=none stroke=border strokeWidth=1
+axes/Solar.name Text 61.8 184.3 end "Solar" widths=29.8 font=12/500 "Geist ED" fill=text2
+curves/China Path 214.2 160.4 217.6 161.3 218.4 252.4 219.8 272.8 221.1 293.2 223 275.4 222 280.5 221.1 285.6 218.5 301.9 214.2 302.8 210 303.7 199.5 291.9 197.1 285.9 194.6 279.9 196.9 289 199.9 267.7 202.8 246.4 210.8 159.5 214.2 160.4 z fill=accent opacity=0.2
+curves/China.outline Path 214.2 160.4 217.6 161.3 218.4 252.4 219.8 272.8 221.1 293.2 223 275.4 222 280.5 221.1 285.6 218.5 301.9 214.2 302.8 210 303.7 199.5 291.9 197.1 285.9 194.6 279.9 196.9 289 199.9 267.7 202.8 246.4 210.8 159.5 214.2 160.4 z fill=none stroke=accent strokeWidth=1.5
+curves/United-States Path 214.2 246.2 228.8 240.1 282.8 225.3 288 233.4 293.3 241.5 257.6 284.7 245.1 293.8 232.5 302.9 222.5 288.1 214.2 286.8 206 285.5 198.4 289.3 196.4 286.3 194.4 283.3 199.2 275.9 202.3 269.1 205.3 262.3 199.7 252.3 214.2 246.2 z fill=strong opacity=0.2
+curves/United-States.outline Path 214.2 246.2 228.8 240.1 282.8 225.3 288 233.4 293.3 241.5 257.6 284.7 245.1 293.8 232.5 302.9 222.5 288.1 214.2 286.8 206 285.5 198.4 289.3 196.4 286.3 194.4 283.3 199.2 275.9 202.3 269.1 205.3 262.3 199.7 252.3 214.2 246.2 z fill=none stroke=strong strokeWidth=1.5
+curves/India Path 214.2 127 217.1 127.7 218.3 247.4 219.1 273.2 219.9 299 219.7 275.6 218.9 278.7 218.1 281.8 216.2 291.2 214.2 291.4 212.3 291.6 209.4 283.8 207.3 280 205.2 276.2 200.9 295 202.1 269 203.3 243 211.3 126.3 214.2 127 z fill=categorical.5 opacity=0.2
+curves/India.outline Path 214.2 127 217.1 127.7 218.3 247.4 219.1 273.2 219.9 299 219.7 275.6 218.9 278.7 218.1 281.8 216.2 291.2 214.2 291.4 212.3 291.6 209.4 283.8 207.3 280 205.2 276.2 200.9 295 202.1 269 203.3 243 211.3 126.3 214.2 127 z fill=none stroke=categorical.5 strokeWidth=1.5
+curves/Russia Path 214.2 240.4 227.6 232.8 287.1 221.8 292.3 230.9 297.6 240 258.3 280.2 245.1 293.8 231.8 307.4 219.6 313.8 214.2 310.8 208.9 307.8 213.6 282.3 213.5 276.4 213.5 270.5 213.8 281.9 213.9 275.8 214 269.7 200.9 248 214.2 240.4 z fill=categorical.2 opacity=0.2
+curves/Russia.outline Path 214.2 240.4 227.6 232.8 287.1 221.8 292.3 230.9 297.6 240 258.3 280.2 245.1 293.8 231.8 307.4 219.6 313.8 214.2 310.8 208.9 307.8 213.6 282.3 213.5 276.4 213.5 270.5 213.8 281.9 213.9 275.8 214 269.7 200.9 248 214.2 240.4 z fill=none stroke=categorical.2 strokeWidth=1.5
+curves/Japan Path 214.2 211.6 227.1 207.4 270.8 229.5 273.3 241.9 275.8 254.3 238.8 276 228.8 284.4 218.7 292.8 217 292.8 214.2 291.6 211.4 290.4 215.1 281.4 212.3 277.1 209.5 272.8 197.5 277.6 197.8 266.5 198.1 255.4 201.4 215.8 214.2 211.6 z fill=categorical.6 opacity=0.2
+curves/Japan.outline Path 214.2 211.6 227.1 207.4 270.8 229.5 273.3 241.9 275.8 254.3 238.8 276 228.8 284.4 218.7 292.8 217 292.8 214.2 291.6 211.4 290.4 215.1 281.4 212.3 277.1 209.5 272.8 197.5 277.6 197.8 266.5 198.1 255.4 201.4 215.8 214.2 211.6 z fill=none stroke=categorical.6 strokeWidth=1.5
+curves/China.swatch Rect 435.2 232 12 8 r2 fill=accent
+curves/China.text Text 455.2 240.3 start "China" widths=32.6 font=12/500 "Geist ED" fill=text2
+curves/United-States.swatch Rect 435.2 252 12 8 r2 fill=strong
+curves/United-States.text Text 455.2 260.3 start "United States" widths=78.4 font=12/500 "Geist ED" fill=text2
+curves/India.swatch Rect 435.2 272 12 8 r2 fill=categorical.5
+curves/India.text Text 455.2 280.3 start "India" widths=27.6 font=12/500 "Geist ED" fill=text2
+curves/Russia.swatch Rect 435.2 292 12 8 r2 fill=categorical.2
+curves/Russia.text Text 455.2 300.3 start "Russia" widths=38 font=12/500 "Geist ED" fill=text2
+curves/Japan.swatch Rect 435.2 312 12 8 r2 fill=categorical.6
+curves/Japan.text Text 455.2 320.3 start "Japan" widths=35.3 font=12/500 "Geist ED" fill=text2

@@ -1,0 +1,85 @@
+packet 1052x838
+border #808790 #6e757e
+canvas #ffffff #111418
+surface #ffffff #191d23
+text #1a2028 #eceff2
+text2 #535c66 #b5bbc2
+title Text 16 37.1 start "A QUIC long header, RFC 9000" widths=295.6 font=20/600 "Geist ED" fill=text
+fields/Header_Form#bit-0 Text 30 68.3 middle "0" widths=8.1 font=12/500 "Geist ED" fill=text2
+fields/Fixed_Bit#bit-1 Text 62 68.3 middle "1" widths=4.9 font=12/500 "Geist ED" fill=text2
+fields/Long_Packet_Type#bit-2 Text 80 68.3 start "2" widths=7.6 font=12/500 "Geist ED" fill=text2
+fields/Long_Packet_Type#bit-3 Text 140 68.3 end "3" widths=7.5 font=12/500 "Geist ED" fill=text2
+fields/Type-Specific_Bits#bit-4 Text 144 68.3 start "4" widths=7.5 font=12/500 "Geist ED" fill=text2
+fields/Type-Specific_Bits#bit-7 Text 268 68.3 end "7" widths=6.4 font=12/500 "Geist ED" fill=text2
+fields/Version#bit-8 Text 272 68.3 start "8" widths=7.5 font=12/500 "Geist ED" fill=text2
+fields/Version#bit-31 Text 1036 68.3 end "31" widths=12.4 font=12/500 "Geist ED" fill=text2
+fields/Header_Form Rect 16 74 28 52 r4 fill=surface stroke=border strokeWidth=1
+fields/Header_Form#label Text 16 142.3 start "Header Form" widths=73.7 font=12/500 "Geist ED" fill=text
+fields/Fixed_Bit Rect 48 74 28 52 r4 fill=surface stroke=border strokeWidth=1
+fields/Fixed_Bit#label Text 36.6 160.3 start "Fixed Bit" widths=50.9 font=12/500 "Geist ED" fill=text
+fields/Long_Packet_Type Rect 80 74 60 52 r4 fill=surface stroke=border strokeWidth=1
+fields/Long_Packet_Type#label Text 58.7 178.3 start "Long Packet Type" widths=102.5 font=12/500 "Geist ED" fill=text
+fields/Type-Specific_Bits Rect 144 74 124 52 r4 fill=surface stroke=border strokeWidth=1
+fields/Type-Specific_Bits#label Text 206 95 middle "Type-\nSpecific Bits" widths=37.3 82 font=14/400 leading=20 "Geist ED" fill=text
+fields/Version Rect 272 74 764 52 r4 fill=surface stroke=border strokeWidth=1
+fields/Version#label Text 654 105 middle "Version" widths=49.4 font=14/400 "Geist ED" fill=text
+fields/Version#bit-32 Text 16 200.3 start "32" widths=15.1 font=12/500 "Geist ED" fill=text2
+fields/Version#bit-39 Text 268 200.3 end "39" widths=14.8 font=12/500 "Geist ED" fill=text2
+fields/Destination_Connection_ID_Length#bit-40 Text 272 200.3 start "40" widths=15.6 font=12/500 "Geist ED" fill=text2
+fields/Destination_Connection_ID_Length#bit-47 Text 524 200.3 end "47" widths=13.9 font=12/500 "Geist ED" fill=text2
+fields/Destination_Connection_ID#bit-48 Text 528 200.3 start "48" widths=15 font=12/500 "Geist ED" fill=text2
+fields/Destination_Connection_ID#bit-63 Text 1036 200.3 end "63" widths=14.7 font=12/500 "Geist ED" fill=text2
+fields/Version#2 Rect 16 206 252 36 r4 fill=surface stroke=border strokeWidth=1
+fields/Version#2#label Text 142 229 middle "Version" widths=49.4 font=14/400 "Geist ED" fill=text
+fields/Destination_Connection_ID_Length Rect 272 206 252 36 r4 fill=surface stroke=border strokeWidth=1
+fields/Destination_Connection_ID_Length#label Text 398 229 middle "Destination Connection ID Length" widths=219.4 font=14/400 "Geist ED" fill=text
+fields/Destination_Connection_ID Rect 528 206 508 36 r4 fill=surface stroke=border strokeWidth=1
+fields/Destination_Connection_ID#label Text 782 229 middle "Destination Connection ID" widths=169.8 font=14/400 "Geist ED" fill=text
+fields/Destination_Connection_ID#bit-64 Text 16 258.3 start "64" widths=14.8 font=12/500 "Geist ED" fill=text2
+fields/Destination_Connection_ID#bit-95 Text 1036 258.3 end "95" widths=15 font=12/500 "Geist ED" fill=text2
+fields/Destination_Connection_ID#2 Rect 16 264 1020 36 r4 fill=surface stroke=border strokeWidth=1
+fields/Destination_Connection_ID#2#label Text 526 287 middle "Destination Connection ID" widths=169.8 font=14/400 "Geist ED" fill=text
+fields/Destination_Connection_ID#bit-96 Text 16 316.3 start "96" widths=14.5 font=12/500 "Geist ED" fill=text2
+fields/Destination_Connection_ID#bit-127 Text 1036 316.3 end "127" widths=18.8 font=12/500 "Geist ED" fill=text2
+fields/Destination_Connection_ID#3 Rect 16 322 1020 36 r4 fill=surface stroke=border strokeWidth=1
+fields/Destination_Connection_ID#3#label Text 526 345 middle "Destination Connection ID" widths=169.8 font=14/400 "Geist ED" fill=text
+fields/Destination_Connection_ID#bit-128 Text 16 374.3 start "128" widths=19.9 font=12/500 "Geist ED" fill=text2
+fields/Destination_Connection_ID#bit-159 Text 1036 374.3 end "159" widths=19.8 font=12/500 "Geist ED" fill=text2
+fields/Destination_Connection_ID#4 Rect 16 380 1020 36 r4 fill=surface stroke=border strokeWidth=1
+fields/Destination_Connection_ID#4#label Text 526 403 middle "Destination Connection ID" widths=169.8 font=14/400 "Geist ED" fill=text
+fields/Destination_Connection_ID#bit-160 Text 16 432.3 start "160" widths=20.2 font=12/500 "Geist ED" fill=text2
+fields/Destination_Connection_ID#bit-191 Text 1036 432.3 end "191" widths=17 font=12/500 "Geist ED" fill=text2
+fields/Destination_Connection_ID#5 Rect 16 438 1020 36 r4 fill=surface stroke=border strokeWidth=1
+fields/Destination_Connection_ID#5#label Text 526 461 middle "Destination Connection ID" widths=169.8 font=14/400 "Geist ED" fill=text
+fields/Destination_Connection_ID#bit-192 Text 16 490.3 start "192" widths=19.7 font=12/500 "Geist ED" fill=text2
+fields/Destination_Connection_ID#bit-207 Text 524 490.3 end "207" widths=22 font=12/500 "Geist ED" fill=text2
+fields/Source_Connection_ID_Length#bit-208 Text 528 490.3 start "208" widths=23.1 font=12/500 "Geist ED" fill=text2
+fields/Source_Connection_ID_Length#bit-215 Text 780 490.3 end "215" widths=20.1 font=12/500 "Geist ED" fill=text2
+fields/Source_Connection_ID#bit-216 Text 784 490.3 start "216" widths=19.7 font=12/500 "Geist ED" fill=text2
+fields/Source_Connection_ID#bit-223 Text 1036 490.3 end "223" widths=22.6 font=12/500 "Geist ED" fill=text2
+fields/Destination_Connection_ID#6 Rect 16 496 508 36 r4 fill=surface stroke=border strokeWidth=1
+fields/Destination_Connection_ID#6#label Text 270 519 middle "Destination Connection ID" widths=169.8 font=14/400 "Geist ED" fill=text
+fields/Source_Connection_ID_Length Rect 528 496 252 36 r4 fill=surface stroke=border strokeWidth=1
+fields/Source_Connection_ID_Length#label Text 654 519 middle "Source Connection ID Length" widths=190.6 font=14/400 "Geist ED" fill=text
+fields/Source_Connection_ID Rect 784 496 252 36 r4 fill=surface stroke=border strokeWidth=1
+fields/Source_Connection_ID#label Text 910 519 middle "Source Connection ID" widths=141 font=14/400 "Geist ED" fill=text
+fields/Source_Connection_ID#bit-224 Text 16 548.3 start "224" widths=22.7 font=12/500 "Geist ED" fill=text2
+fields/Source_Connection_ID#bit-255 Text 1036 548.3 end "255" widths=23 font=12/500 "Geist ED" fill=text2
+fields/Source_Connection_ID#2 Rect 16 554 1020 36 r4 fill=surface stroke=border strokeWidth=1
+fields/Source_Connection_ID#2#label Text 526 577 middle "Source Connection ID" widths=141 font=14/400 "Geist ED" fill=text
+fields/Source_Connection_ID#bit-256 Text 16 606.3 start "256" widths=22.5 font=12/500 "Geist ED" fill=text2
+fields/Source_Connection_ID#bit-287 Text 1036 606.3 end "287" widths=21.4 font=12/500 "Geist ED" fill=text2
+fields/Source_Connection_ID#3 Rect 16 612 1020 36 r4 fill=surface stroke=border strokeWidth=1
+fields/Source_Connection_ID#3#label Text 526 635 middle "Source Connection ID" widths=141 font=14/400 "Geist ED" fill=text
+fields/Source_Connection_ID#bit-288 Text 16 664.3 start "288" widths=22.5 font=12/500 "Geist ED" fill=text2
+fields/Source_Connection_ID#bit-319 Text 1036 664.3 end "319" widths=19.6 font=12/500 "Geist ED" fill=text2
+fields/Source_Connection_ID#4 Rect 16 670 1020 36 r4 fill=surface stroke=border strokeWidth=1
+fields/Source_Connection_ID#4#label Text 526 693 middle "Source Connection ID" widths=141 font=14/400 "Geist ED" fill=text
+fields/Source_Connection_ID#bit-320 Text 16 722.3 start "320" widths=23.1 font=12/500 "Geist ED" fill=text2
+fields/Source_Connection_ID#bit-351 Text 1036 722.3 end "351" widths=20.1 font=12/500 "Geist ED" fill=text2
+fields/Source_Connection_ID#5 Rect 16 728 1020 36 r4 fill=surface stroke=border strokeWidth=1
+fields/Source_Connection_ID#5#label Text 526 751 middle "Source Connection ID" widths=141 font=14/400 "Geist ED" fill=text
+fields/Source_Connection_ID#bit-352 Text 16 780.3 start "352" widths=22.8 font=12/500 "Geist ED" fill=text2
+fields/Source_Connection_ID#bit-375 Text 780 780.3 end "375" widths=21.6 font=12/500 "Geist ED" fill=text2
+fields/Source_Connection_ID#6 Rect 16 786 764 36 r4 fill=surface stroke=border strokeWidth=1
+fields/Source_Connection_ID#6#label Text 398 809 middle "Source Connection ID" widths=141 font=14/400 "Geist ED" fill=text

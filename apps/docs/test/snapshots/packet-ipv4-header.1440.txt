@@ -1,0 +1,63 @@
+packet 1052x416
+border #808790 #6e757e
+canvas #ffffff #111418
+surface #ffffff #191d23
+text #1a2028 #eceff2
+text2 #535c66 #b5bbc2
+title Text 16 37.1 start "The IPv4 header, RFC 791" widths=242.3 font=20/600 "Geist ED" fill=text
+fields/Version#bit-0 Text 16 68.3 start "0" widths=8.1 font=12/500 "Geist ED" fill=text2
+fields/Version#bit-3 Text 140 68.3 end "3" widths=7.5 font=12/500 "Geist ED" fill=text2
+fields/IHL#bit-4 Text 144 68.3 start "4" widths=7.5 font=12/500 "Geist ED" fill=text2
+fields/IHL#bit-7 Text 268 68.3 end "7" widths=6.4 font=12/500 "Geist ED" fill=text2
+fields/Type_of_Service#bit-8 Text 272 68.3 start "8" widths=7.5 font=12/500 "Geist ED" fill=text2
+fields/Type_of_Service#bit-15 Text 524 68.3 end "15" widths=12.6 font=12/500 "Geist ED" fill=text2
+fields/Total_Length#bit-16 Text 528 68.3 start "16" widths=12.1 font=12/500 "Geist ED" fill=text2
+fields/Total_Length#bit-31 Text 1036 68.3 end "31" widths=12.4 font=12/500 "Geist ED" fill=text2
+fields/Version Rect 16 74 124 36 r4 fill=surface stroke=border strokeWidth=1
+fields/Version#label Text 78 97 middle "Version" widths=49.4 font=14/400 "Geist ED" fill=text
+fields/IHL Rect 144 74 124 36 r4 fill=surface stroke=border strokeWidth=1
+fields/IHL#label Text 206 97 middle "IHL" widths=21.9 font=14/400 "Geist ED" fill=text
+fields/Type_of_Service Rect 272 74 252 36 r4 fill=surface stroke=border strokeWidth=1
+fields/Type_of_Service#label Text 398 97 middle "Type of Service" widths=100.5 font=14/400 "Geist ED" fill=text
+fields/Total_Length Rect 528 74 508 36 r4 fill=surface stroke=border strokeWidth=1
+fields/Total_Length#label Text 782 97 middle "Total Length" widths=82.2 font=14/400 "Geist ED" fill=text
+fields/Identification#bit-32 Text 16 126.3 start "32" widths=15.1 font=12/500 "Geist ED" fill=text2
+fields/Identification#bit-47 Text 524 126.3 end "47" widths=13.9 font=12/500 "Geist ED" fill=text2
+fields/Flags#bit-48 Text 528 126.3 start "48" widths=15 font=12/500 "Geist ED" fill=text2
+fields/Flags#bit-50 Text 620 126.3 end "50" widths=15.8 font=12/500 "Geist ED" fill=text2
+fields/Fragment_Offset#bit-51 Text 624 126.3 start "51" widths=12.6 font=12/500 "Geist ED" fill=text2
+fields/Fragment_Offset#bit-63 Text 1036 126.3 end "63" widths=14.7 font=12/500 "Geist ED" fill=text2
+fields/Identification Rect 16 132 508 36 r4 fill=surface stroke=border strokeWidth=1
+fields/Identification#label Text 270 155 middle "Identification" widths=86.4 font=14/400 "Geist ED" fill=text
+fields/Flags Rect 528 132 92 36 r4 fill=surface stroke=border strokeWidth=1
+fields/Flags#label Text 574 155 middle "Flags" widths=35.3 font=14/400 "Geist ED" fill=text
+fields/Fragment_Offset Rect 624 132 412 36 r4 fill=surface stroke=border strokeWidth=1
+fields/Fragment_Offset#label Text 830 155 middle "Fragment Offset" widths=108.9 font=14/400 "Geist ED" fill=text
+fields/Time_to_Live#bit-64 Text 16 184.3 start "64" widths=14.8 font=12/500 "Geist ED" fill=text2
+fields/Time_to_Live#bit-71 Text 268 184.3 end "71" widths=11.2 font=12/500 "Geist ED" fill=text2
+fields/Protocol#bit-72 Text 272 184.3 start "72" widths=13.9 font=12/500 "Geist ED" fill=text2
+fields/Protocol#bit-79 Text 524 184.3 end "79" widths=13.6 font=12/500 "Geist ED" fill=text2
+fields/Header_Checksum#bit-80 Text 528 184.3 start "80" widths=15.6 font=12/500 "Geist ED" fill=text2
+fields/Header_Checksum#bit-95 Text 1036 184.3 end "95" widths=15 font=12/500 "Geist ED" fill=text2
+fields/Time_to_Live Rect 16 190 252 36 r4 fill=surface stroke=border strokeWidth=1
+fields/Time_to_Live#label Text 142 213 middle "Time to Live" widths=78.7 font=14/400 "Geist ED" fill=text
+fields/Protocol Rect 272 190 252 36 r4 fill=surface stroke=border strokeWidth=1
+fields/Protocol#label Text 398 213 middle "Protocol" widths=55.3 font=14/400 "Geist ED" fill=text
+fields/Header_Checksum Rect 528 190 508 36 r4 fill=surface stroke=border strokeWidth=1
+fields/Header_Checksum#label Text 782 213 middle "Header Checksum" widths=119.9 font=14/400 "Geist ED" fill=text
+fields/Source_Address#bit-96 Text 16 242.3 start "96" widths=14.5 font=12/500 "Geist ED" fill=text2
+fields/Source_Address#bit-127 Text 1036 242.3 end "127" widths=18.8 font=12/500 "Geist ED" fill=text2
+fields/Source_Address Rect 16 248 1020 36 r4 fill=surface stroke=border strokeWidth=1
+fields/Source_Address#label Text 526 271 middle "Source Address" widths=103.1 font=14/400 "Geist ED" fill=text
+fields/Destination_Address#bit-128 Text 16 300.3 start "128" widths=19.9 font=12/500 "Geist ED" fill=text2
+fields/Destination_Address#bit-159 Text 1036 300.3 end "159" widths=19.8 font=12/500 "Geist ED" fill=text2
+fields/Destination_Address Rect 16 306 1020 36 r4 fill=surface stroke=border strokeWidth=1
+fields/Destination_Address#label Text 526 329 middle "Destination Address" widths=131.9 font=14/400 "Geist ED" fill=text
+fields/Options#bit-160 Text 16 358.3 start "160" widths=20.2 font=12/500 "Geist ED" fill=text2
+fields/Options#bit-183 Text 780 358.3 end "183" widths=19.9 font=12/500 "Geist ED" fill=text2
+fields/Padding#bit-184 Text 784 358.3 start "184" widths=19.9 font=12/500 "Geist ED" fill=text2
+fields/Padding#bit-191 Text 1036 358.3 end "191" widths=17 font=12/500 "Geist ED" fill=text2
+fields/Options Rect 16 364 764 36 r4 fill=surface stroke=border strokeWidth=1
+fields/Options#label Text 398 387 middle "Options" widths=51 font=14/400 "Geist ED" fill=text
+fields/Padding Rect 784 364 252 36 r4 fill=surface stroke=border strokeWidth=1
+fields/Padding#label Text 910 387 middle "Padding" widths=53.3 font=14/400 "Geist ED" fill=text

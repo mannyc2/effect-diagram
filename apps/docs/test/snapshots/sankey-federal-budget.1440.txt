@@ -1,0 +1,62 @@
+sankey 828x505
+accent #3764cd #94b7fe
+canvas #ffffff #111418
+categorical.0 #e69f00 #e69f00
+categorical.1 #56b4e9 #56b4e9
+categorical.2 #009e73 #2bb98f
+categorical.3 #f0e442 #f0e442
+categorical.5 #d55e00 #f07b3f
+categorical.6 #cc79a7 #d98db8
+strong #202730 #dadee5
+text #1a2028 #eceff2
+title Text 32 53.1 start "Federal receipts into outlays, FY2026 ($ billions)" widths=469.4 font=20/600 "Geist ED" fill=text
+links/Individual Income Taxes->Fiscal year 2026 Path 205.5 72 348 72 348 102.6 490.5 102.6 490.5 142.5 490.5 182.5 490.5 222.5 348 222.5 348 191.9 205.5 191.9 z fill=accent opacity=0.4
+links/Social Insurance and Retirement->Fiscal year 2026 Path 205.5 203.9 348 203.9 348 222.5 490.5 222.5 490.5 247.9 490.5 273.4 490.5 298.8 348 298.8 348 280.2 205.5 280.2 z fill=strong opacity=0.4
+links/Corporation Income Taxes->Fiscal year 2026 Path 205.5 292.2 348 292.2 348 298.8 490.5 298.8 490.5 304.2 490.5 309.5 490.5 314.9 348 314.9 348 308.3 205.5 308.3 z fill=categorical.5 opacity=0.4
+links/Customs Duties->Fiscal year 2026 Path 205.5 320.3 348 320.3 348 314.9 490.5 314.9 490.5 317.3 490.5 319.7 490.5 322.2 348 322.2 348 327.6 205.5 327.6 z fill=categorical.2 opacity=0.4
+links/Excise Taxes->Fiscal year 2026 Path 205.5 339.6 348 339.6 348 322.2 490.5 322.2 490.5 323.7 490.5 325.1 490.5 326.6 348 326.6 348 344.1 205.5 344.1 z fill=categorical.6 opacity=0.4
+links/Miscellaneous->Fiscal year 2026 Path 205.5 357.1 348 357.1 348 326.6 490.5 326.6 490.5 327.3 490.5 327.9 490.5 328.6 348 328.6 348 359 205.5 359 z fill=categorical.0 opacity=0.4
+links/Estate and Gift Taxes->Fiscal year 2026 Path 205.5 373.2 348 373.2 348 328.6 490.5 328.6 490.5 329.1 490.5 329.7 490.5 330.2 348 330.2 348 374.9 205.5 374.9 z fill=categorical.1 opacity=0.4
+links/Borrowing (the deficit)->Fiscal year 2026 Path 205.5 388.1 348 388.1 348 330.2 490.5 330.2 490.5 358.2 490.5 386.2 490.5 414.2 348 414.2 348 472 205.5 472 z fill=categorical.3 opacity=0.4
+links/Fiscal year 2026->Social Security Path 500.5 102.6 643 102.6 643 76.4 785.5 76.4 785.5 99.8 785.5 123.2 785.5 146.6 643 146.6 643 172.8 500.5 172.8 z fill=accent opacity=0.4
+links/Fiscal year 2026->Medicare Path 500.5 172.8 643 172.8 643 158.6 785.5 158.6 785.5 173.7 785.5 188.8 785.5 203.8 643 203.8 643 218 500.5 218 z fill=accent opacity=0.4
+links/Fiscal year 2026->Net Interest Path 500.5 218 643 218 643 215.8 785.5 215.8 785.5 230.6 785.5 245.4 785.5 260.1 643 260.1 643 262.3 500.5 262.3 z fill=accent opacity=0.4
+links/Fiscal year 2026->Health Path 500.5 262.3 643 262.3 643 272.1 785.5 272.1 785.5 286.5 785.5 300.9 785.5 315.4 643 315.4 643 305.5 500.5 305.5 z fill=accent opacity=0.4
+links/Fiscal year 2026->National Defense Path 500.5 305.5 643 305.5 643 327.4 785.5 327.4 785.5 340.9 785.5 354.5 785.5 368 643 368 643 346.2 500.5 346.2 z fill=accent opacity=0.4
+links/Fiscal year 2026->Income Security Path 500.5 346.2 643 346.2 643 380 785.5 380 785.5 389.8 785.5 399.5 785.5 409.3 643 409.3 643 375.4 500.5 375.4 z fill=accent opacity=0.4
+links/Fiscal year 2026->Veterans Benefits and Services Path 500.5 375.4 643 375.4 643 421.3 785.5 421.3 785.5 427.1 785.5 433 785.5 438.8 643 438.8 643 393 500.5 393 z fill=accent opacity=0.4
+links/Fiscal year 2026->12 other functions, net Path 500.5 393 643 393 643 450.8 785.5 450.8 785.5 457.9 785.5 464.9 785.5 472 643 472 643 414.2 500.5 414.2 z fill=accent opacity=0.4
+nodes/Individual Income Taxes Rect 195.5 72 10 119.9 r2 fill=accent
+nodes/Social Insurance and Retirement Rect 195.5 203.9 10 76.3 r2 fill=strong
+nodes/Corporation Income Taxes Rect 195.5 292.2 10 16.1 r2 fill=categorical.5
+nodes/Customs Duties Rect 195.5 320.3 10 7.3 r2 fill=categorical.2
+nodes/Excise Taxes Rect 195.5 339.6 10 4.5 r2 fill=categorical.6
+nodes/Miscellaneous Rect 195.5 357.1 10 2 r1 fill=categorical.0
+nodes/Estate and Gift Taxes Rect 195.5 373.2 10 1.6 r0.8 fill=categorical.1
+nodes/Borrowing (the deficit) Rect 195.5 388.1 10 83.9 r2 fill=categorical.3
+nodes/Fiscal year 2026 Rect 490.5 102.6 10 311.6 r2 fill=accent
+nodes/Social Security Rect 785.5 76.4 10 70.2 r2 fill=strong
+nodes/Medicare Rect 785.5 158.6 10 45.2 r2 fill=categorical.5
+nodes/Net Interest Rect 785.5 215.8 10 44.3 r2 fill=categorical.2
+nodes/Health Rect 785.5 272.1 10 43.2 r2 fill=categorical.6
+nodes/National Defense Rect 785.5 327.4 10 40.7 r2 fill=categorical.0
+nodes/Income Security Rect 785.5 380 10 29.2 r2 fill=categorical.1
+nodes/Veterans Benefits and Services Rect 785.5 421.3 10 17.5 r2 fill=categorical.3
+nodes/12 other functions, net Rect 785.5 450.8 10 21.2 r2 fill=accent
+nodes/Individual Income Taxes.label Text 211.5 136.2 start "Individual Income Taxes $2,845.5" widths=190.8 font=12/500 "Geist ED" fill=text
+nodes/Social Insurance and Retirement.label Text 211.5 246.3 start "Social Insurance and Retirement $1,811.8" widths=230.7 font=12/500 "Geist ED" fill=text
+nodes/Corporation Income Taxes.label Text 211.5 304.5 start "Corporation Income Taxes $381.4" widths=190.8 font=12/500 "Geist ED" fill=text
+nodes/Customs Duties.label Text 211.5 328.2 start "Customs Duties $173.2" widths=130.3 font=12/500 "Geist ED" fill=text
+nodes/Excise Taxes.label Text 211.5 346.1 start "Excise Taxes $106" widths=105.8 font=12/500 "Geist ED" fill=text
+nodes/Miscellaneous.label Text 211.5 362.3 start "Miscellaneous $46.7" widths=116.3 font=12/500 "Geist ED" fill=text
+nodes/Estate and Gift Taxes.label Text 32 378.3 start "Estate and Gift Taxes $38.7" widths=157.5 font=12/500 "Geist ED" fill=text
+nodes/Borrowing (the deficit).label Text 211.5 434.3 start "Borrowing (the deficit) $1,992.5" widths=178.4 font=12/500 "Geist ED" fill=text
+nodes/Fiscal year 2026.label Text 506.5 262.6 start "Fiscal year 2026 $7,395.9" widths=146.8 font=12/500 "Geist ED" fill=text
+nodes/Social Security.label Text 647.4 115.8 start "Social Security $1,667.1" widths=132.1 font=12/500 "Geist ED" fill=text
+nodes/Medicare.label Text 676.5 185.5 start "Medicare $1,072.6" widths=103 font=12/500 "Geist ED" fill=text
+nodes/Net Interest.label Text 661.8 242.2 start "Net Interest $1,051.8" widths=117.7 font=12/500 "Geist ED" fill=text
+nodes/Health.label Text 690.6 298 start "Health $1,025.6" widths=88.9 font=12/500 "Geist ED" fill=text
+nodes/National Defense.label Text 637.9 351.9 start "National Defense $965.2" widths=141.6 font=12/500 "Geist ED" fill=text
+nodes/Income Security.label Text 644.1 398.9 start "Income Security $694.2" widths=135.5 font=12/500 "Geist ED" fill=text
+nodes/Veterans Benefits and Services.label Text 559.1 434.3 start "Veterans Benefits and Services $416.2" widths=220.4 font=12/500 "Geist ED" fill=text
+nodes/12 other functions, net.label Text 607.7 465.7 start "12 other functions, net $503.2" widths=171.8 font=12/500 "Geist ED" fill=text

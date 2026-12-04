@@ -1,0 +1,66 @@
+import * as Schema from "effect/Schema"
+import * as Example from "../src/Example.ts"
+import { dataJson } from "../src/files.ts"
+
+const asJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown, { space: 2 }))
+
+const { data, value } = dataJson(
+  "so-2025-languages.json",
+  Schema.Struct({
+    fetched: Schema.String,
+    languages: Schema.Array(Schema.Struct({ language: Schema.String, desired: Schema.Finite, admired: Schema.Finite }))
+  })
+)
+
+// Placed by rule: the sixteen most desired languages; each axis is centred on those sixteen's median, so the
+// quadrants split there, and stretched so the farthest of them reaches the edge.
+type Language = typeof value.languages[number]
+const shown = [...value.languages].sort((a, b) => b.desired - a.desired).slice(0, 16)
+const median = (xs: ReadonlyArray<number>) => {
+  const s = [...xs].sort((a, b) => a - b)
+  return ((s[Math.floor((s.length - 1) / 2)] ?? 0) + (s[Math.ceil((s.length - 1) / 2)] ?? 0)) / 2
+}
+const axis = (pick: (l: Language) => number) => {
+  const mid = median(shown.map(pick))
+  const half = Math.max(...shown.map((l) => Math.abs(pick(l) - mid)))
+  return { mid, at: (l: Language) => Math.round((0.5 + (pick(l) - mid) / (2 * half)) * 100) / 100 }
+}
+const [desired, admired] = [axis((l) => l.desired), axis((l) => l.admired)]
+const top = (l: Language) => desired.at(l) >= 0.5 && admired.at(l) >= 0.5
+const both = shown.filter(top).map((l) => l.language)
+
+export default Example.make({
+  id: "quadrant-languages-admired-desired",
+  title: "Languages: admired and desired",
+  types: ["quadrant"],
+  features: ["json"],
+  level: 2,
+  source: {
+    from: "data",
+    cite:
+      "Stack Overflow Developer Survey 2025, Technology: Admired and Desired, programming, scripting and markup languages",
+    url: "https://survey.stackoverflow.co/2025/technology#admired-and-desired",
+    at: value.fetched,
+    licence: "Open Database License (ODbL)"
+  },
+  story:
+    `The survey's sixteen most desired languages: across, the share of all respondents who want to use one next year; up, the share of its users who want to keep it. The splits are those sixteen's medians, ${
+      desired.mid.toFixed(1)
+    }% desired and ${admired.mid.toFixed(1)}% admired, and ${
+      both.join(", ").replace(/, ([^,]+)$/, " and $1")
+    } are past both.`,
+  format: "json",
+  data: [data],
+  text: asJson({
+    title: "Admired and desired, 2025",
+    xAxis: { low: "Less desired", high: "More desired" },
+    yAxis: { low: "Less admired", high: "More admired" },
+    quadrants: {
+      topRight: "Wanted and kept",
+      topLeft: "Kept, less wanted",
+      bottomLeft: "Less of both",
+      bottomRight: "Wanted, less kept"
+    },
+    points: shown.map((l) => ({ label: l.language, x: desired.at(l), y: admired.at(l) }))
+  })
+})

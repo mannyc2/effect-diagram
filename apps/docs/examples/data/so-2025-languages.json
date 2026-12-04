@@ -1,0 +1,219 @@
+{
+ "source": "https://survey.stackoverflow.co/2025/technology#admired-and-desired",
+ "fetched": "2026-12-04",
+ "title": "Stack Overflow Developer Survey 2025, Technology, Admired and Desired: programming, scripting, and markup languages",
+ "note": "Read from the page's chart: desired is the share of all respondents who want to use the language next year; admired is the share of its users this year who want to keep using it. In percent.",
+ "licence": "Open Database License (ODbL), as Stack Overflow publishes the survey's results",
+ "languages": [
+  {
+   "language": "Python",
+   "desired": 39.3,
+   "admired": 56.4
+  },
+  {
+   "language": "SQL",
+   "desired": 35.6,
+   "admired": 56.4
+  },
+  {
+   "language": "HTML/CSS",
+   "desired": 33.8,
+   "admired": 52.1
+  },
+  {
+   "language": "JavaScript",
+   "desired": 33.5,
+   "admired": 46.8
+  },
+  {
+   "language": "TypeScript",
+   "desired": 31.9,
+   "admired": 58.0
+  },
+  {
+   "language": "Rust",
+   "desired": 29.2,
+   "admired": 72.4
+  },
+  {
+   "language": "Bash/Shell",
+   "desired": 27.4,
+   "admired": 52.8
+  },
+  {
+   "language": "Go",
+   "desired": 23.4,
+   "admired": 56.5
+  },
+  {
+   "language": "C#",
+   "desired": 19.4,
+   "admired": 55.8
+  },
+  {
+   "language": "C++",
+   "desired": 16.7,
+   "admired": 46.6
+  },
+  {
+   "language": "Java",
+   "desired": 15.8,
+   "admired": 41.8
+  },
+  {
+   "language": "C",
+   "desired": 14.5,
+   "admired": 45.0
+  },
+  {
+   "language": "Kotlin",
+   "desired": 12.0,
+   "admired": 51.0
+  },
+  {
+   "language": "PowerShell",
+   "desired": 9.6,
+   "admired": 35.4
+  },
+  {
+   "language": "PHP",
+   "desired": 9.2,
+   "admired": 38.9
+  },
+  {
+   "language": "Zig",
+   "desired": 7.7,
+   "admired": 64.2
+  },
+  {
+   "language": "Lua",
+   "desired": 7.6,
+   "admired": 46.9
+  },
+  {
+   "language": "Assembly",
+   "desired": 6.9,
+   "admired": 45.3
+  },
+  {
+   "language": "Swift",
+   "desired": 6.5,
+   "admired": 51.9
+  },
+  {
+   "language": "Elixir",
+   "desired": 5.8,
+   "admired": 65.9
+  },
+  {
+   "language": "Dart",
+   "desired": 5.3,
+   "admired": 47.0
+  },
+  {
+   "language": "Ruby",
+   "desired": 5.1,
+   "admired": 44.3
+  },
+  {
+   "language": "R",
+   "desired": 4.2,
+   "admired": 39.6
+  },
+  {
+   "language": "Lisp",
+   "desired": 3.6,
+   "admired": 57.9
+  },
+  {
+   "language": "GDScript",
+   "desired": 3.4,
+   "admired": 56.9
+  },
+  {
+   "language": "Gleam",
+   "desired": 3.1,
+   "admired": 70.8
+  },
+  {
+   "language": "Erlang",
+   "desired": 3.1,
+   "admired": 50.0
+  },
+  {
+   "language": "Scala",
+   "desired": 3.0,
+   "admired": 39.4
+  },
+  {
+   "language": "F#",
+   "desired": 2.9,
+   "admired": 49.1
+  },
+  {
+   "language": "OCaml",
+   "desired": 2.8,
+   "admired": 51.5
+  },
+  {
+   "language": "MicroPython",
+   "desired": 2.7,
+   "admired": 44.4
+  },
+  {
+   "language": "Perl",
+   "desired": 2.3,
+   "admired": 32.5
+  },
+  {
+   "language": "MATLAB",
+   "desired": 2.0,
+   "admired": 24.0
+  },
+  {
+   "language": "Groovy",
+   "desired": 2.0,
+   "admired": 25.9
+  },
+  {
+   "language": "Visual Basic (.Net)",
+   "desired": 1.9,
+   "admired": 24.5
+  },
+  {
+   "language": "Mojo",
+   "desired": 1.9,
+   "admired": 49.3
+  },
+  {
+   "language": "Delphi",
+   "desired": 1.9,
+   "admired": 46.0
+  },
+  {
+   "language": "Ada",
+   "desired": 1.8,
+   "admired": 41.2
+  },
+  {
+   "language": "VBA",
+   "desired": 1.6,
+   "admired": 24.5
+  },
+  {
+   "language": "Prolog",
+   "desired": 1.4,
+   "admired": 32.6
+  },
+  {
+   "language": "COBOL",
+   "desired": 1.4,
+   "admired": 28.2
+  },
+  {
+   "language": "Fortran",
+   "desired": 1.3,
+   "admired": 29.0
+  }
+ ]
+}

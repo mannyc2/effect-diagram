@@ -1,0 +1,23 @@
+{
+  "tours": [
+    {
+      "id": "primitives",
+      "title": "Morph, split and merge",
+      "words": ["morph", "split", "merge", "squash", "stretch", "line"],
+      "steps": [
+        { "_tag": "go", "to": "drawing#nodes/rig", "by": "zip" },
+        { "_tag": "split", "to": ["drawing#nodes/body", "drawing#nodes/face", "drawing#nodes/mouth"] },
+        { "_tag": "wait", "ms": 600 },
+        { "_tag": "merge", "at": "drawing#nodes/rig" },
+        { "_tag": "become", "mark": "drawing#nodes/body", "hold": 800 },
+        { "_tag": "go", "to": "drawing#nodes/squash", "by": "hop" },
+        { "_tag": "react", "kind": "bonk" },
+        {
+          "_tag": "say",
+          "text": "One body, three layers blended by weight: that is all I am made of.",
+          "mood": "happy"
+        }
+      ]
+    }
+  ]
+}

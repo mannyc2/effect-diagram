@@ -1,0 +1,28 @@
+treeView 322.2x206
+canvas #ffffff #111418
+edge #565e69 #989fa8
+text #1a2028 #eceff2
+text2 #535c66 #b5bbc2
+lines/figure_drawing Path 26 40 26 40 26 41 26 41 26 41 26 53 26 53 26 55.3 28.8 58 31 58 32.7 58 34.3 58 36 58 fill=none stroke=edge strokeWidth=1.5
+lines/h2_source-h Path 26 40 26 40 26 41 26 41 26 41 26 83 26 83 26 85.3 28.8 88 31 88 32.7 88 34.3 88 36 88 fill=none stroke=edge strokeWidth=1.5
+lines/pre_source Path 26 40 26 40 26 41 26 41 26 41 26 113 26 113 26 115.3 28.8 118 31 118 32.7 118 34.3 118 36 118 fill=none stroke=edge strokeWidth=1.5
+lines/h2_cite-h Path 26 40 26 40 26 41 26 41 26 41 26 143 26 143 26 145.3 28.8 148 31 148 32.7 148 34.3 148 36 148 fill=none stroke=edge strokeWidth=1.5
+lines/h2_found-h Path 26 40 26 40 26 41 26 41 26 41 26 173 26 173 26 175.3 28.8 178 31 178 32.7 178 34.3 178 36 178 fill=none stroke=edge strokeWidth=1.5
+entries/main.sheet Rect 16 16 83 24 fill=canvas
+entries/figure_drawing Rect 36 46 110 24 fill=canvas
+entries/h2_source-h Rect 36 76 94 24 fill=canvas
+entries/pre_source Rect 36 106 85 24 fill=canvas
+entries/h2_cite-h Rect 36 136 74 24 fill=canvas
+entries/h2_found-h Rect 36 166 88 24 fill=canvas
+entries/main.sheet#label Text 57.5 33 middle "main.sheet" widths=71 font=14/400 "Geist ED" fill=text
+entries/figure_drawing#label Text 91 63 middle "figure#drawing" widths=97.8 font=14/400 "Geist ED" fill=text
+entries/h2_source-h#label Text 83 93 middle "h2#source-h" widths=81.6 font=14/400 "Geist ED" fill=text
+entries/pre_source#label Text 78.5 123 middle "pre#source" widths=72.3 font=14/400 "Geist ED" fill=text
+entries/h2_cite-h#label Text 73 153 middle "h2#cite-h" widths=61.9 font=14/400 "Geist ED" fill=text
+entries/h2_found-h#label Text 80 183 middle "h2#found-h" widths=75.6 font=14/400 "Geist ED" fill=text
+entries/main.sheet#note Text 162 33 start "the sheet" widths=61.6 font=14/400/italic "Geist ED" fill=text2
+entries/figure_drawing#note Text 162 63 start "the drawing" widths=77.7 font=14/400/italic "Geist ED" fill=text2
+entries/h2_source-h#note Text 162 93 start "the text's heading" widths=117.2 font=14/400/italic "Geist ED" fill=text2
+entries/pre_source#note Text 162 123 start "the text" widths=52 font=14/400/italic "Geist ED" fill=text2
+entries/h2_cite-h#note Text 162 153 start "where it comes from" widths=134.2 font=14/400/italic "Geist ED" fill=text2
+entries/h2_found-h#note Text 162 183 start "what the library found" widths=144.2 font=14/400/italic "Geist ED" fill=text2

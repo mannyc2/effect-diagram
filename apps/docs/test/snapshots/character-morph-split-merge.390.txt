@@ -1,0 +1,46 @@
+mindmap 228x616
+accentLine #587dce #5b7ec8
+accentTint #eff4fd #1a2438
+border #808790 #6e757e
+canvas #ffffff #111418
+edge #565e69 #989fa8
+surface #ffffff #191d23
+text #1a2028 #eceff2
+lines/body Path 33 88.8 33 88.8 28 97 28 97 28 97 28 122 28 122 28 124.7 31.3 128 34 128 36 128 38 128 40 128 fill=none stroke=edge strokeWidth=1.5
+lines/radius Path 52 144 52 144 52 145 52 145 52 145 52 162 52 162 52 164.7 55.3 168 58 168 60 168 62 168 64 168 fill=none stroke=edge strokeWidth=1.5
+lines/squash Path 52 144 52 144 52 145 52 145 52 145 52 202 52 202 52 204.7 55.3 208 58 208 60 208 62 208 64 208 fill=none stroke=edge strokeWidth=1.5
+lines/line Path 52 144 52 144 52 145 52 145 52 145 52 242 52 242 52 244.7 55.3 248 58 248 60 248 62 248 64 248 fill=none stroke=edge strokeWidth=1.5
+lines/arrow Path 52 144 52 144 52 145 52 145 52 145 52 282 52 282 52 284.7 55.3 288 58 288 60 288 62 288 64 288 fill=none stroke=edge strokeWidth=1.5
+lines/face Path 33 88.8 33 88.8 28 97 28 97 28 97 28 330 28 330 28 332.7 31.3 336 34 336 36 336 38 336 40 336 fill=none stroke=edge strokeWidth=1.5
+lines/lid Path 52 352 52 352 52 353 52 353 52 353 52 370 52 370 52 372.7 55.3 376 58 376 60 376 62 376 64 376 fill=none stroke=edge strokeWidth=1.5
+lines/brows Path 52 352 52 352 52 353 52 353 52 353 52 410 52 410 52 412.7 55.3 416 58 416 60 416 62 416 64 416 fill=none stroke=edge strokeWidth=1.5
+lines/moods Path 52 352 52 352 52 353 52 353 52 353 52 450 52 450 52 452.7 55.3 456 58 456 60 456 62 456 64 456 fill=none stroke=edge strokeWidth=1.5
+lines/mouth Path 33 88.8 33 88.8 28 97 28 97 28 97 28 498 28 498 28 500.7 31.3 504 34 504 36 504 38 504 40 504 fill=none stroke=edge strokeWidth=1.5
+lines/open Path 52 520 52 520 52 521 52 521 52 521 52 538 52 538 52 540.7 55.3 544 58 544 60 544 62 544 64 544 fill=none stroke=edge strokeWidth=1.5
+lines/curve Path 52 520 52 520 52 521 52 521 52 521 52 578 52 578 52 580.7 55.3 584 58 584 60 584 62 584 64 584 fill=none stroke=edge strokeWidth=1.5
+nodes/rig Ellipse 56 56 40 40 fill=accentTint stroke=accentLine strokeWidth=1
+nodes/body Rect 40 112 53 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/radius Rect 64 152 98 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/squash Rect 64 192 148 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/line Rect 64 232 131 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/arrow Rect 64 272 71 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/face Rect 40 320 49 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/lid Rect 64 360 49 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/brows Rect 64 400 89 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/moods Rect 64 440 77 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/mouth Rect 40 488 62 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/open Rect 64 528 66 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/curve Rect 64 568 81 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/rig#label Text 56 61.7 middle "the rig" widths=50.4 font=16/600 "Geist ED" fill=text
+nodes/body#label Text 66.5 133 middle "body" widths=32.2 font=14/400 "Geist ED" fill=text
+nodes/radius#label Text 113 173 middle "radius 18 px" widths=77.4 font=14/400 "Geist ED" fill=text
+nodes/squash#label Text 138 213 middle "squash 0, area kept" widths=127.9 font=14/400 "Geist ED" fill=text
+nodes/line#label Text 129.5 253 middle "a line past 3 radii" widths=110.4 font=14/400 "Geist ED" fill=text
+nodes/arrow#label Text 99.5 293 middle "arrow 0" widths=50.6 font=14/400 "Geist ED" fill=text
+nodes/face#label Text 64.5 341 middle "face" widths=28.7 font=14/400 "Geist ED" fill=text
+nodes/lid#label Text 88.5 381 middle "lid 0" widths=28.3 font=14/400 "Geist ED" fill=text
+nodes/brows#label Text 108.5 421 middle "brows 0, 0" widths=68.8 font=14/400 "Geist ED" fill=text
+nodes/moods#label Text 102.5 461 middle "5 moods" widths=56.2 font=14/400 "Geist ED" fill=text
+nodes/mouth#label Text 71 509 middle "mouth" widths=42 font=14/400 "Geist ED" fill=text
+nodes/open#label Text 97 549 middle "open 0" widths=45.1 font=14/400 "Geist ED" fill=text
+nodes/curve#label Text 104.5 589 middle "curve 0.2" widths=60.6 font=14/400 "Geist ED" fill=text

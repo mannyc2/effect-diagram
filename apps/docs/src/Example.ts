@@ -5,6 +5,7 @@
  * the `.md` twins and the test runner all read this one value. README.md is the authoring guide.
  */
 import * as Schema from "effect/Schema"
+import { formats } from "./formats.ts"
 import { isKey, keys } from "./keys.ts"
 
 /** The feature facets, catalog §0's controlled list. */
@@ -101,8 +102,7 @@ export const Meta = Schema.Struct({
 export type Meta = typeof Meta.Type
 
 /** How an example's text reads: Mermaid, or a data format of its first type. */
-export const formats = ["mermaid", "yaml", "json", "lines"] as const
-export type Format = (typeof formats)[number]
+export { type Format, formats } from "./formats.ts"
 
 export const Body = Schema.Struct({
   format: Schema.Literals(formats),

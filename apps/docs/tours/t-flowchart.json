@@ -1,0 +1,30 @@
+{
+  "tours": [
+    {
+      "id": "build",
+      "title": "Build this flowchart step by step",
+      "words": ["build", "steps", "draw", "flowchart", "arrow"],
+      "steps": [
+        { "_tag": "go", "to": "at-1440", "by": "hop" },
+        { "_tag": "draw", "block": "at-1440" },
+        { "_tag": "say", "text": "Each arrow is the function that does that step." },
+        { "_tag": "point", "at": "at-1440#edges/checked->scene", "hold": 900 },
+        { "_tag": "become", "mark": "at-1440#nodes/scene", "hold": 700 },
+        { "_tag": "react", "kind": "cheer" }
+      ]
+    },
+    {
+      "id": "narrow",
+      "title": "The same chart at 390 px",
+      "words": ["narrow", "390", "phone", "form", "width"],
+      "steps": [
+        { "_tag": "go", "to": "at-390" },
+        { "_tag": "trace", "path": "at-390#edges/text->model" },
+        { "_tag": "say", "text": "At 390 px the same chart runs top to bottom, so nothing scrolls." },
+        { "_tag": "go", "to": "mermaid-text", "by": "zip" },
+        { "_tag": "point", "at": "mermaid-text", "hold": 800 },
+        { "_tag": "say", "text": "Both forms come from this one text.", "mood": "happy" }
+      ]
+    }
+  ]
+}

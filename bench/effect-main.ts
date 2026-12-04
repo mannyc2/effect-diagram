@@ -32,14 +32,16 @@ const must = (r: { code: number; text: string }, what: string): string => {
   return r.text
 }
 
-let dir = ROOT
-if (!inPlace) {
-  dir = fs.mkdtempSync(path.join(os.tmpdir(), "ed-effect-main-"))
+// The scratch clone is the only folder this script deletes, by the exact path mkdtemp returned; `dir` may be the
+// repository itself (--in-place) and is never deleted.
+const scratch = inPlace ? undefined : fs.mkdtempSync(path.join(os.tmpdir(), "ed-effect-main-"))
+const dir = scratch ?? ROOT
+if (scratch !== undefined) {
   const head = must(sh(["git", "rev-parse", "HEAD"], ROOT), "git rev-parse")
-  must(sh(["git", "clone", "--quiet", "--shared", "--no-checkout", ROOT, dir], ROOT), "git clone")
-  must(sh(["git", "checkout", "--quiet", "--detach", head], dir), "git checkout")
+  must(sh(["git", "clone", "--quiet", "--shared", "--no-checkout", ROOT, scratch], ROOT), "git clone")
+  must(sh(["git", "checkout", "--quiet", "--detach", head], scratch), "git checkout")
   must(
-    sh(["cp", "-c", "-R", path.join(ROOT, "node_modules"), path.join(dir, "node_modules")], ROOT),
+    sh(["cp", "-c", "-R", path.join(ROOT, "node_modules"), path.join(scratch, "node_modules")], ROOT),
     "cloning node_modules"
   )
 }
@@ -64,8 +66,8 @@ const ready = sh([process.execPath, "bench/ready.ts", "--only", "types,tests,law
 console.log(
   ready.text.split("\n").filter((line) => !line.startsWith("       ok")).map((line) => `  ${line}`).join("\n")
 )
-if (!inPlace) {
-  if (keep) console.log(`  kept ${dir}`)
-  else fs.rmSync(dir, { recursive: true, force: true })
+if (scratch !== undefined) {
+  if (keep) console.log(`  kept ${scratch}`)
+  else fs.rmSync(scratch, { recursive: true, force: true })
 }
 process.exit(ready.code)

@@ -9,6 +9,7 @@
  * deduplicated by code and `at`. Schema-free.
  */
 import type * as Diagram from "../Diagram.ts"
+import * as Layered from "../engines/layered.ts"
 import type * as Fit from "../Fit.ts"
 import type * as Layout from "../Layout.ts"
 import type * as Look from "../Look.ts"
@@ -586,8 +587,12 @@ const place = (p: Prep, placed: Layout.Placed) => {
   const pairs = new Map<string, Array<Pt>>()
   const lone = (k: number, e = edges[k], r = routes[k]) =>
     r === undefined || r.length < 8 || e === undefined || e.from === e.to ? undefined : [e.from, e.to].sort().join(" ")
-  // A pair's middles are found only when it is repeated.
-  const repeated = new Set(edges.map((_, k) => lone(k)).filter((p, k, all) => p !== undefined && all.indexOf(p) < k))
+  // A pair's middles are found only when it is repeated: seen at an earlier line.
+  const [seen, repeated] = [new Set<string>(), new Set<string>()]
+  for (let k = 0; k < edges.length; k++) {
+    const pair = lone(k)
+    if (pair !== undefined) (seen.has(pair) ? repeated : seen).add(pair)
+  }
   edges.forEach((_, k) => {
     const [r, pair] = [routes[k], lone(k)]
     if (r === undefined || pair === undefined || !repeated.has(pair)) return
@@ -932,15 +937,46 @@ const frame = (p: Prep, at: Placed, c: Canvas): Scene.Scene => {
 }
 
 /**
+ * What `needs` measured, which the same attempt's draw takes: Fit hands one attempt's `needs` and draw the same model
+ * and settings object, and the context's other members are the pipeline's own.
+ */
+const laid = /*#__PURE__*/ new WeakMap<object, { key: object; context: Diagram.Context; p: Prep }>()
+const same = (a: Diagram.Context, b: Diagram.Context) =>
+  a.width === b.width && a.look === b.look && a.measure === b.measure && a.engines === b.engines &&
+  a.previous === b.previous
+
+/**
+ * What a graph needs (`Fit.Form.needs`) before layout: laid out left to right by the layered engine, with no groups
+ * and no rules, at least its ranks' extent or its title, and the margins (the frame never draws narrower); its
+ * smallest text at most its nodes' labels'. Otherwise nothing. `key` is the model the spec came from; the attempt's
+ * draw takes what this measured.
+ */
+export const needs = (spec: Spec, context: Diagram.Context, key: object): Fit.Need => {
+  const p = prepare(spec, context)
+  laid.set(context.settings, { key, context, p })
+  const { graph: g, margin, title } = p
+  if (p.picked.engine !== Compose.layered || g.groups.length + g.rules.length > 0 || p.tb) {
+    return { width: 0, smallestText: 0 }
+  }
+  const texts = p.nodes.flatMap((n) => (n.s.hidden !== true && n.text.lines.some((l) => l !== "") ? [n.font.size] : []))
+  const width = Math.max(Layered.flowExtent(g, p.spacing), title?.width ?? 0) + 2 * margin
+  return { width, smallestText: texts.length === 0 ? 0 : Math.min(...texts) }
+}
+
+/**
  * Draws a graph spec: measure and size, lay out as one resumable run, place, paint, frame. `arrange` sees the
- * measured parts and the engine picked, and may grow nodes and add rules before layout (block's cells).
+ * measured parts and the engine picked, and may grow nodes and add rules before layout (block's cells). Given the
+ * model as `key`, it takes what this attempt's `needs` measured.
  */
 export const draw = (
   spec: Spec,
   context: Diagram.Context,
-  arrange?: (p: Prepared) => Arranged
+  arrange?: (p: Prepared) => Arranged,
+  key?: object
 ): Run.Run<Scene.Scene> => {
-  const first = prepare(spec, context)
+  const hit = key === undefined || arrange !== undefined ? undefined : laid.get(context.settings)
+  if (hit !== undefined) laid.delete(context.settings)
+  const first = hit !== undefined && hit.key === key && same(hit.context, context) ? hit.p : prepare(spec, context)
   const p = arrange === undefined ? first : arranged(first, arrange(first))
   return Run.map(p.picked.engine.run(p.graph, p.spacing), (placed) => {
     const at = place(p, placed)

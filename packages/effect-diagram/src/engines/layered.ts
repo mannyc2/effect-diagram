@@ -1017,6 +1017,21 @@ const makeRun = (graph: Layout.Graph, spacing: Layout.Spacing): Run.Run<Layout.P
   }
 }
 
+/**
+ * The least a placement of a flat graph with no rules spans along the flow, from its ranks alone: each rank of nodes
+ * as deep as its deepest, a gap between ranks (half a rank's when lines carry labels, which ride half ranks).
+ */
+export const flowExtent = (g: Layout.Graph, s: Layout.Spacing): number => {
+  const index = indexOf(g)
+  const [tb, half] = [g.direction === "TB" || g.direction === "BT", g.edges.some((e) => (e.label?.width ?? 0) > 0)]
+  const { rank } = ranks(g, index, acyclic(g, index), half ? 2 : 1, tb)
+  const deep = new Map<number, number>()
+  g.nodes.forEach((n, v) => deep.set(rank[v] ?? 0, Math.max(deep.get(rank[v] ?? 0) ?? 0, tb ? n.height : n.width)))
+  let sum = 0
+  for (const d of deep.values()) sum += d
+  return sum + Math.max(0, deep.size - 1) * (half ? s.rank / 2 : s.rank)
+}
+
 /** The flat layered engine; `Layout.layered` is this one run through the composer. */
 export const layered: Layout.Engine = {
   name: "layered",

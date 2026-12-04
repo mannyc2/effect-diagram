@@ -21,8 +21,8 @@
  * `readResult`). A `code:` given anything else is listed in `unread`, which the test holds at the known few that are
  * not codes being made (a value passed along).
  *
- * The rewrite's codes are Problem.ts's built-in table and each type's own, `<type>/<name>`, collected from the string
- * literals under src/types whose prefix is a type's name.
+ * The rewrite's codes are Problem.ts's built-in table and each type's own, `<type>/<name>`, as its Diagram lists them
+ * (`Diagram.codes`, which the laws hold every problem a type raises to).
  *
  * MAP below says, for each of today's codes, the code the rewrite gives instead, or what happens instead when there is
  * none. Its targets are checked: each is a built-in code or a type's own.
@@ -173,48 +173,29 @@ export const fixture = (): Today => {
 
 export interface Rewrite {
   readonly builtin: ReadonlyArray<string>
-  /** Each type's own codes, `<type>/<name>`, with the file that makes it (under src/types). */
+  /** Each type's own codes, `<type>/<name>`, with the module whose Diagram lists it (under src/types). */
   readonly types: ReadonlyMap<string, string>
 }
 
-/** The rewrite's codes: Problem.ts's table, and the `<type>/<name>` literals under src/types. */
+/** The rewrite's codes: Problem.ts's table, and each type's own as its Diagram lists them (`Diagram.codes`). */
 export const rewrite = async (): Promise<Rewrite> => {
   const Problem = await import("../packages/effect-diagram/src/Problem.ts")
   const builtin = Problem.codes.map((c: { code: string }) => c.code)
-  const names = new Set<string>()
+  const types = new Map<string, string>()
   const dirs = fs.readdirSync(path.join(SRC, "types")).filter((d) =>
     fs.existsSync(path.join(SRC, "types", d, "index.ts"))
   )
   for (const dir of dirs) {
     const mod: Record<string, unknown> = await import(path.join(SRC, "types", dir, "index.ts"))
     for (const v of Object.values(mod)) {
-      if (
-        (typeof v === "object" || typeof v === "function") && v !== null && "~effect-diagram/Diagram" in v &&
-        typeof (v as unknown as { name?: unknown }).name === "string"
-      ) {
-        names.add((v as unknown as { name: string }).name)
+      if ((typeof v !== "object" && typeof v !== "function") || v === null || !("~effect-diagram/Diagram" in v)) {
+        continue
+      }
+      for (const { code } of (v as unknown as { codes: ReadonlyArray<{ code: string }> }).codes) {
+        if (!types.has(code)) types.set(code, `${dir}/index.ts`)
       }
     }
   }
-  const types = new Map<string, string>()
-  const walk = (dir: string): void => {
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      const at = path.join(dir, entry.name)
-      if (entry.isDirectory()) walk(at)
-      else if (entry.name.endsWith(".ts")) {
-        for (
-          const [, code] of fs.readFileSync(at, "utf8").matchAll(
-            /["'`]([a-z][a-zA-Z0-9]*\/[a-z0-9]+(?:-[a-z0-9]+)*)["'`]/g
-          )
-        ) {
-          if (names.has(code!.split("/")[0]!) && !types.has(code!)) {
-            types.set(code!, path.relative(path.join(SRC, "types"), at))
-          }
-        }
-      }
-    }
-  }
-  walk(path.join(SRC, "types"))
   return { builtin, types: new Map([...types].sort(([a], [b]) => a.localeCompare(b))) }
 }
 

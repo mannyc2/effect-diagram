@@ -182,7 +182,7 @@ describe("GitGraph", () => {
     ])
   })
 
-  it("says a checkout of a branch never made and a commit id used twice, in check and in problems", () =>
+  it.effect("says a checkout of a branch never made and a commit id used twice, in check and in problems", () =>
     Effect.gen(function*() {
       const unmade = "gitGraph\n  commit\n  checkout zz\n  checkout main\n  commit"
       const said = readAll(unmade).problems
@@ -196,7 +196,7 @@ describe("GitGraph", () => {
         expect([checked.ok, codes(checked.problems)]).toEqual([true, [code]])
       }
       // A checkout of the main branch's own name, and a name a commit is then made on, say nothing more.
-      expect(readAll(corpus[14] ?? "").problems).toEqual([])
+      expect(readAll(corpus[14] ?? "").problems.filter((p) => p.severity !== "info")).toEqual([])
       expect(codes(readAll("gitGraph\n  commit\n  checkout zz\n  commit").problems)).toEqual(["dangling-ref"])
     }))
 

@@ -53,6 +53,25 @@ describe("layerBuiltin's measure", () => {
   it("wrap breaks by the given width", () => {
     expect(Text.wrap({ text: "aa bb cc", font, maxWidth: 4 }, (s) => s.length)).toEqual(["aa", "bb", "cc"])
   })
+
+  it("breaks a word too wide for its line at a natural boundary first, then by characters, never leaving one or two", () => {
+    // The treemap drew "networ-k.ts" and "Homelan-d"; the graph kit "AuthenticatorA-ssertionRespon-se", "Wardl-ey".
+    const lines = (text: string, maxWidth: number) => Text.wrap({ text, font, maxWidth }, (s) => s.length)
+    expect(lines("network.ts", 8)).toEqual(["network", ".ts"])
+    expect(lines("OrderedCollectionPage", 18)).toEqual(["OrderedCollection", "Page"])
+    expect(lines("AuthenticatorAssertionResponse", 16)).toEqual(["Authenticator", "Assertion", "Response"])
+    expect(lines("RejectPromise(reason)", 15)).toEqual(["RejectPromise", "(reason)"])
+    expect(lines("Homeland", 7)).toEqual(["Homel-", "and"])
+    expect(lines("Wardley", 6)).toEqual(["Ward-", "ley"])
+    expect(lines("Track", 3)).toEqual(["Track"])
+    for (let max = 1; max <= 32; max++) {
+      for (const line of lines("Homeland Security Administration network.ts", max)) {
+        expect(line.replace(/-$/, "").length, `"${line}" at ${max}`).toBeGreaterThanOrEqual(3)
+      }
+    }
+    // A word cut short with an ellipsis keeps no hyphen before it.
+    expect(measure({ text: "Representation", font, maxWidth: 60, maxLines: 1 }).lines[0]).toMatch(/[^-]…$/)
+  })
 })
 
 describe("Text layers", () => {

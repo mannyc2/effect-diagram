@@ -4,6 +4,7 @@ import type * as Layout from "effect-diagram/Layout"
 import * as Mermaid from "effect-diagram/Mermaid"
 import type * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
+import * as Text from "effect-diagram/Text"
 import { Flowchart, Model as FlowchartModel } from "effect-diagram/types/flowchart"
 import type { Model_ as Model } from "effect-diagram/types/flowchart"
 import { mermaid } from "effect-diagram/types/flowchart/mermaid"
@@ -216,4 +217,16 @@ describe("Flowchart", () => {
       const result = yield* Testing.layoutHonest(Flowchart, { models: [ruled] })
       expect([result.ok, result.message]).toEqual([true, undefined])
     }).pipe(Effect.provide(Testing.fixedText())))
+  it.effect("breaks a word wider than its box at a case change, never leaving a line one or two characters", () =>
+    Effect.gen(function*() {
+      // The graph kit's types broke such a word by characters: "AuthenticatorA-ssertionRespon-se", "Wardl-ey".
+      const m = read("flowchart TD\n  A[AuthenticatorAssertionResponse] --> B[OrderedCollectionPageAuthenticator]")
+      for (const width of [390, 1440]) {
+        const { scene } = yield* Diagram.draw(Flowchart)(m, { width })
+        const lines = (id: string) =>
+          scene.marks.flatMap((k) => (k.id === `nodes/${id}#label` && k._tag === "Text" ? k.lines : []))
+        expect(lines("A"), `at ${width}`).toEqual(["Authenticator", "AssertionResponse"])
+        expect(lines("B").join(""), `at ${width}`).toBe("OrderedCollectionPageAuthenticator")
+      }
+    }).pipe(Effect.provide(Text.layerBuiltin)))
 })

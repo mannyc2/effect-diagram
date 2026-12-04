@@ -3498,13 +3498,14 @@ are silent:
   `modelOf(undefined, n, "chain")`, drawn at the width its own scene was fitted to): bench/measure.ts's hot `draw`
   path (12 runs after 3 warm, a fresh copy of the model each, the median of 3 processes) with a scratch probe that
   offers only it, `NEAR_NODES=<n> NEAR_EDIT=itself|added|moved NEAR_WAY=fresh|near bun bench/measure.ts --worktree .
-  --probe <scratch>/near-probe.ts --config <scratch>/near-probe.json --only hot`, fresh then near, twice, load 48-91.
-  Fresh against near, and near over fresh in each pair: at 100 nodes the chain itself 3.8-7.1 against 3.6-5.5 ms
-  (0.77, 0.95), a step added 41% down 3.7-3.8 against 3.1-3.2 (0.87, 0.82), a line's end moved two nodes on 3.1-3.3
-  against 7.0-8.9 (2.69, 2.25); at 500 nodes 14.9-31.4 against 17.0-22.9 (0.54, 1.54), 12.0-18.3 against 11.2-22.6
-  (1.24, 0.93), 6.0-8.9 against 12.3-54.6 (1.39, 9.05). At these loads a figure is three to ten times a quiet one and
-  only the pairs say much: drawn near, an edit of nothing and a step added cost what a fresh drawing costs (the
-  fresh order and places are kept), and a moved line costs more, its overlap check's share below.
+  --probe <scratch>/near-probe.ts --config <scratch>/near-probe.json --only hot`, fresh then near, twice, load
+  14-15.5. Fresh against near, and near over fresh in each pair: at 100 nodes the chain itself 2.4-2.5 against
+  2.6-2.8 ms (1.14, 1.02), a step added 41% down 2.5-3.3 against 2.7-3.2 (0.80, 1.29), a line's end moved two nodes
+  on 2.8-3.2 against 3.7-4.5 (1.39, 1.30); at 500 nodes 8.9-9.7 against 10.4 (1.07, 1.17), 8.1-8.8 against 9.4-9.6
+  (1.08, 1.18), and 9.6 against 17.6-18.2 (1.89, 1.84). Drawn near, an edit of nothing or a step added costs about
+  what a fresh drawing costs, a tenth more at 500 nodes (the fresh order and places are checked and kept); a moved
+  line costs a third more at 100 nodes and nearly twice at 500, the restart and the pull, and the overlap check's
+  share below. A first run at load 48-91 read figures up to ten times these, and pairs too scattered to use.
 - For the lead, the drag: bench/behind.ts and the drag core already draw each candidate state with the scene on
   screen as `previous`, which now takes effect. Interleaved `bun bench/behind.ts <n> chain line`, rewrite e9d0c7a4
   (extracted) against the lane, three rounds each, load 15-17: at 100 nodes the 8 nearest are ready after 70.8-85.4 ->

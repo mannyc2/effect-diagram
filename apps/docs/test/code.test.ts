@@ -49,6 +49,7 @@ import * as room from "../examples/code/room-phone-desktop.ts"
 import * as transcript from "../examples/code/testing-mcp-transcript.ts"
 import * as bounds from "../examples/code/testing-picture-bounds.ts"
 import * as testFont from "../examples/code/testing-testfont.ts"
+import * as downloads from "../examples/code/xychart-effect-downloads.ts"
 import catalog from "../src/catalog.json" with { type: "json" }
 import { alsoAs, at, prepareExample } from "../src/draw.ts"
 import type { Example } from "../src/Example.ts"
@@ -198,6 +199,16 @@ const checks: Readonly<Record<string, () => void | Promise<void>>> = {
     const leaves = [...byId("perf-bytes-per-import").text.matchAll(/: ([\d.]+)$/gm)].map((m) => Number(m[1]))
     const total = [...bytesPer.modules, ...bytesPer.types].reduce((n, r) => n + r.gzipped, 0)
     expect(leaves.reduce((a, b) => a + b, 0)).toBeCloseTo(total / 1000, 0)
+  },
+  "xychart-effect-downloads": async () => {
+    // The program reads the committed answer through HttpClient: every day decoded, the weeks summing to the days
+    // they hold, the chart drawn at a phone's width with nothing to report, and the example's text that chart.
+    const { a, drawn } = await Effect.runPromise(downloads.run)
+    const weeks = downloads.weekly(a)
+    expect([a.downloads.length, weeks.length]).toEqual([365, 52])
+    expect(weeks.reduce((n, w) => n + w.total, 0)).toBe(a.downloads.slice(1).reduce((n, d) => n + d.downloads, 0))
+    expect(drawn.problems.filter((p) => p.severity !== "info")).toEqual([])
+    expect(byId("xychart-effect-downloads").text).toBe(downloads.text)
   },
   "effect-stream-earthquakes": async () => {
     // One drawing per quake; each transition brings in exactly the new quake's bar and takes nothing away.

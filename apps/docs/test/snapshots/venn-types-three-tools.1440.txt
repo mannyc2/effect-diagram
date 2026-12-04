@@ -1,0 +1,21 @@
+venn 545x560
+accent #3764cd #94b7fe
+canvas #ffffff #111418
+categorical.5 #d55e00 #f07b3f
+strong #202730 #dadee5
+text #1a2028 #eceff2
+title Text 32 53.1 start "Diagram types by tool" widths=213 font=20/600 "Geist ED" fill=text
+sets/mermaid Ellipse 178.8 218.8 146.8 146.8 fill=accent opacity=0.2
+sets/mermaid.outline Ellipse 178.8 218.8 146.8 146.8 fill=none stroke=accent strokeWidth=1
+sets/pele Ellipse 365.2 218.8 146.8 146.8 fill=strong opacity=0.2
+sets/pele.outline Ellipse 365.2 218.8 146.8 146.8 fill=none stroke=strong strokeWidth=1
+sets/ours Ellipse 272 380.2 146.8 146.8 fill=categorical.5 opacity=0.2
+sets/ours.outline Ellipse 272 380.2 146.8 146.8 fill=none stroke=categorical.5 strokeWidth=1
+overlaps/#0 Path 220.4 242.8 253.7 230.3 290.4 230.3 323.7 242.8 317.9 277.9 299.5 309.7 272 332.3 244.5 309.7 226.2 277.9 220.4 242.8 z fill=none
+overlaps/#1 Path 220.4 242.8 261.5 227.3 307.4 231.1 345.4 253.1 383.5 275.1 409.7 312.9 416.9 356.3 375.7 371.7 329.8 367.9 291.8 346 253.7 324 227.5 286.2 220.4 242.8 z fill=none
+sets/mermaid.label Text 129.8 187.5 middle "Mermaid 12.4.1 docs" widths=132.4 font=14/500 "Geist ED" fill=text
+texts/zenuml Text 129.8 204.8 middle "ZenUML" widths=46.7 font=12/500 "Geist ED" fill=text
+sets/pele.label Text 414.2 195.5 middle "Pele 1.13.0" widths=68.2 font=14/500 "Geist ED" fill=text
+sets/ours.label Text 272 441.8 middle "effect-diagram" widths=101.5 font=14/500 "Geist ED" fill=text
+overlaps/#0.label Text 272 277.6 middle "31 types" widths=53.9 font=14/400 "Geist ED" fill=text
+overlaps/#1.label Text 347.4 321.1 middle "Info, Railroad" widths=85.4 font=14/400 "Geist ED" fill=text

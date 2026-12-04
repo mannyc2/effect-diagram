@@ -2,27 +2,32 @@
  * The playground: text in (Mermaid, the line form, JSON or YAML), the drawing and its problems out, as you type.
  * The text, its format and its type live in the URL (`/play?format=mermaid&text=...`), written with
  * `Router.patchSearch`, so a sheet's "Open in the playground" link and a reload show the same text.
+ *
+ * Its first load carries none of it: the page is the server's until a reader first uses a control, or at once when
+ * the URL asks for a text (islands/load.ts). Nor does it carry a type when it starts. The text it starts with is read
+ * and drawn at build time (its forms and problems ride in the props); a type's reader and drawing load when a text
+ * names that type (readers.ts), each once, from the build's generated entry (`Loaders`). Until a text's readers have
+ * loaded, the output shows the last one read.
  */
-import * as Diagram from "effect-diagram/Diagram"
-import * as Mermaid from "effect-diagram/Mermaid"
-import type * as Problem from "effect-diagram/Problem"
-import { Figure } from "effect-diagram/ui"
+import type * as Mermaid from "effect-diagram/Mermaid"
+import type * as Scene from "effect-diagram/Scene"
+import { Responsive } from "effect-diagram/ui"
 import * as Effect from "effect/Effect"
-import * as Layer from "effect/Layer"
-import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import { Command, Route, Router, UiSchema } from "effect/ui"
-import type { Renderer } from "effect/ui"
+import type { Renderer, View } from "effect/ui"
 import { BrowserRouter, Html, HtmlHydrate, HtmlServer } from "effect/ui/html"
 import { formats } from "../Example.ts"
 import type { Format } from "../Example.ts"
-import { detect, read } from "../read.ts"
-import type { Read } from "../read.ts"
-import { codecs, isKey, keys } from "../types.ts"
-import type { Key } from "../types.ts"
+import { isKey, keys } from "../keys.ts"
+import type { Key } from "../keys.ts"
+import { wanted } from "../readers.ts"
+import type * as PlayRead from "./PlayRead.ts"
 
 const opt = Schema.optional(Schema.String)
 const search = { text: opt, format: opt, type: opt }
+/** The search parameters the playground reads: a URL that gives one a value starts it at once. */
+export const searchKeys: ReadonlyArray<keyof typeof search> = ["text", "format", "type"]
 export const PlayRoute = Route.union({
   Play: Route.make("/play", { search }),
   PlayFile: Route.make("/play.html", { search })
@@ -34,40 +39,85 @@ const PlayMessage = UiSchema.TaggedEnum({
   EditedText: { text: Schema.String },
   PickedFormat: { format: Schema.String },
   PickedType: { type: Schema.String },
-  PickedStart: { type: Schema.String }
+  PickedStart: { type: Schema.String },
+  FocusedText: {},
+  Loaded: { failed: Schema.Boolean }
 })
 
-/** The text a reader starts from: the flowchart's own guide example, in Mermaid. */
-export const start = (key: Key = "flowchart"): string => {
-  const c = codecs[key]
-  return Mermaid.write(c)(c.diagram.guide.example).text
+/** A problem as the list shows it: its code, severity, path, message, line and fix in words. */
+export const Shown = Schema.Struct({
+  code: Schema.String,
+  severity: Schema.String,
+  at: Schema.String,
+  message: Schema.String,
+  line: Schema.optionalKey(Schema.Finite),
+  fix: Schema.optionalKey(Schema.String)
+})
+export type Shown = typeof Shown.Type
+
+/** What the output shows: the format the text was read in, its problems, and its drawing when it read. */
+export interface Out {
+  readonly format: Format
+  readonly problems: ReadonlyArray<Shown>
+  readonly draw?: <Msg>(h: Html.H<Msg>) => View.Content<Msg>
+  /** Why nothing is drawn, when the text did not read for another reason than its own. */
+  readonly nothing?: string
 }
 
-interface Outcome {
-  readonly read: Read | undefined
-  readonly model: unknown
-  readonly problems: ReadonlyArray<Problem.Problem>
+/** A type as the playground knows it before loading it: how a text names it, and its guide example. */
+export const TypeInfo = Schema.Struct({
+  words: Schema.Array(Schema.String),
+  ignoreCase: Schema.Boolean,
+  name: Schema.String,
+  /** Its guide example in Mermaid, which "Start from a type's example" puts in the field. */
+  start: Schema.String
+})
+
+const Props = Schema.Struct({
+  route: PlayRoute,
+  types: Schema.Record(Schema.Literals(keys), TypeInfo),
+  /** The text the field starts with, read and drawn at build time: its format, its problems and its forms. */
+  first: Schema.Struct({
+    text: Schema.String,
+    format: Schema.Literals(formats),
+    problems: Schema.Array(Shown),
+    forms: Schema.Array(Schema.Struct({ from: Schema.Finite, scene: Schema.Unknown }))
+  })
+})
+type Props = typeof Props.Type
+
+/** Where the browser loads the reading from, and each type's reader and drawing: the build's generated entry. */
+export interface Loaders {
+  readonly read: () => Promise<typeof PlayRead>
+  // oxlint-disable-next-line typescript/no-explicit-any -- one record holds every type's codec
+  readonly types: Readonly<Record<Key, () => Promise<{ readonly codec: Mermaid.Codec<any> }>>>
 }
 
-let last: { readonly key: string; readonly outcome: Outcome } | undefined
-/** Read and salvaged once per distinct text, format and type: the view runs on every render. */
-const outcomeOf = (text: string, format: Format, type: Key | undefined): Outcome => {
-  const key = `${format}\u0000${type ?? ""}\u0000${text}`
-  if (last?.key === key) return last.outcome
-  const r = read(format, text, type)
-  const outcome: Outcome = Result.isFailure(r)
-    ? { read: undefined, model: undefined, problems: r.failure }
-    : (() => {
-      const salvaged = Diagram.salvage(r.success.diagram)(r.success.model)
-      return {
-        read: r.success,
-        model: salvaged.model,
-        problems: [...r.success.problems, ...salvaged.problems]
-      }
-    })()
-  last = { key, outcome }
-  return outcome
+let loaders: Loaders | undefined
+let reader: typeof PlayRead | undefined
+// oxlint-disable-next-line typescript/no-explicit-any -- as `Loaders`
+const have: Partial<Record<Key, Mermaid.Codec<any>>> = {}
+
+/** Loads the reading and these types' readers, each once. */
+const load = (want: ReadonlyArray<Key>): Promise<void> => {
+  const l = loaders
+  if (l === undefined) return Promise.reject(new Error("the playground has no loaders"))
+  const types = want.map((k) => (have[k] === undefined ? l.types[k]().then((m) => (have[k] = m.codec)) : undefined))
+  return Promise.all([(reader === undefined ? l.read() : Promise.resolve(reader)).then((m) => (reader = m)), ...types])
+    .then(() => undefined)
 }
+
+const ready = (want: ReadonlyArray<Key>): boolean => reader !== undefined && want.every((k) => have[k] !== undefined)
+
+const Load = Command.make(
+  "PlayLoad",
+  { args: { want: Schema.Array(Schema.Literals(keys)) } },
+  ({ want }) =>
+    Effect.tryPromise({ try: () => load(want), catch: () => "unloaded" }).pipe(Effect.match({
+      onFailure: () => PlayMessage.Loaded({ failed: true }),
+      onSuccess: () => PlayMessage.Loaded({ failed: false })
+    }))
+)
 
 const formatNames: Readonly<Record<Format, string>> = {
   mermaid: "Mermaid",
@@ -78,38 +128,78 @@ const formatNames: Readonly<Record<Format, string>> = {
 
 const isFormat = (s: string | undefined): s is Format => (formats as ReadonlyArray<string>).includes(s ?? "")
 
+/** What a route asks to read: its text (else the first), its format and its type, when they are ones we know. */
+const asked = (props: Props, route: PlayRoute) => {
+  const s = route.search
+  const format = isFormat(s.format) ? s.format : undefined
+  const type = s.type !== undefined && isKey(s.type) ? s.type : undefined
+  const text = s.text ?? props.first.text
+  return { text, format, type, first: s.text === undefined && format === undefined && type === undefined }
+}
+
+const wantOf = (props: Props, route: PlayRoute): ReadonlyArray<Key> => {
+  const a = asked(props, route)
+  return wanted(a.text, a.format, a.type, props.types)
+}
+
+// oxlint-disable-next-line typescript/consistent-type-assertions -- the build wrote each from a drawn Scene
+const scenesOf = (first: Props["first"]) => first.forms.map((f) => ({ from: f.from, scene: f.scene as Scene.Scene }))
+
+let last: Out | undefined
+
 export const Play = Html.component({
   name: "Play",
-  props: Schema.Struct({ route: PlayRoute }),
-  model: Schema.Struct({ route: PlayRoute }),
+  props: Props,
+  model: Schema.Struct({ route: PlayRoute, loads: Schema.Finite, failed: Schema.Boolean }),
   message: PlayMessage
 }).make({
-  init: ($) => ({ route: $.props.route }),
+  init: ($) => ({ route: $.props.route, loads: 0, failed: false }),
   update: ($, message) => {
     const patch = (p: Partial<Record<"text" | "format" | "type", string | undefined>>) =>
       $.run(Router.patchSearch(PlayRoute, $.model.route, p).pipe(Command.asNoop))
     return PlayMessage.match(message, {
-      ChangedRoute: ({ route }) => ({ route }),
+      ChangedRoute: ({ route }) => {
+        const step = $.evolve({ route: () => route, failed: () => false })
+        const want = wantOf($.props, route)
+        return asked($.props, route).first || ready(want) ? step : step.run(Load.make({ want }))
+      },
       EditedText: ({ text }) => patch({ text }),
       PickedFormat: ({ format }) => patch({ format: format === "" ? undefined : format }),
       PickedType: ({ type }) => patch({ type: type === "" ? undefined : type }),
       PickedStart: ({ type }) =>
-        patch({ text: isKey(type) ? start(type) : undefined, format: "mermaid", type: undefined })
+        patch({ text: isKey(type) ? $.props.types[type].start : undefined, format: "mermaid", type: undefined }),
+      // Loads the readers before the first keystroke needs them.
+      FocusedText: () => {
+        const want = wantOf($.props, $.model.route)
+        return ready(want) ? $.model : $.run(Load.make({ want }))
+      },
+      Loaded: ({ failed }) => $.evolve({ loads: (n) => n + 1, failed: () => failed })
     })
   },
   subscriptions: ({ model }) => [
     Router.subscription(PlayRoute, model.route, (route) => PlayMessage.ChangedRoute({ route }))
   ],
   view: (h, model) => {
+    const { first, types } = h.props
     const s = model.route.search
-    const text = s.text ?? start()
+    const a = asked(h.props, model.route)
     // The page serves the text with a newline after it, which the browser's first render takes away. Hydration
     // skips writing a textarea's value that equals what the page shows, then drops the served text, which empties
     // the field (an Effect UI issue in NOTES.md); a value that differs is written and kept.
-    const shown = typeof document === "undefined" ? `${text}\n` : text
-    const format: Format = isFormat(s.format) ? s.format : detect(text)
-    const type = isKey(s.type ?? "") ? (s.type as Key) : undefined
-    const out = outcomeOf(text, format, type)
+    const shown = typeof document === "undefined" ? `${a.text}\n` : a.text
+    const want = wanted(a.text, a.format, a.type, types)
+    const firstOut: Out = {
+      format: first.format,
+      problems: first.problems,
+      draw: (h) => Responsive(h, scenesOf(first), { scheme: "auto" })
+    }
+    const out: Out = a.first
+      ? firstOut
+      : reader !== undefined && ready(want)
+      ? (last = reader.outcome(have, types, a.text, a.format, a.type))
+      : model.failed
+      ? { format: a.format ?? "mermaid", problems: [], nothing: "Nothing drawn: its reader did not load." }
+      : last ?? firstOut
     const errors = out.problems.filter((p) => p.severity === "error").length
     return h.div.attrs({ class: "play" }).children(
       h.div.attrs({ class: "editor" }).children(
@@ -117,20 +207,20 @@ export const Play = Html.component({
           h.select.attrs({ "aria-label": "Format" }).value(s.format ?? "")
             .on("change", ({ value }) => PlayMessage.PickedFormat({ format: value }))
             .children(
-              h.option.attr("value", "").children(`${formatNames[format]}, by its first line`),
+              h.option.attr("value", "").children(`${formatNames[out.format]}, by its first line`),
               ...formats.map((f) => h.option.key(f).attr("value", f).children(formatNames[f]))
             ),
           h.select.attrs({ "aria-label": "Type of a JSON or YAML text" }).value(s.type ?? "")
             .on("change", ({ value }) => PlayMessage.PickedType({ type: value }))
             .children(
               h.option.attr("value", "").children("Type from the text"),
-              ...keys.map((k) => h.option.key(k).attr("value", k).children(codecs[k].diagram.name))
+              ...keys.map((k) => h.option.key(k).attr("value", k).children(types[k].name))
             ),
           h.select.attrs({ "aria-label": "Start from a type's example" }).value("")
             .on("change", ({ value }) => PlayMessage.PickedStart({ type: value }))
             .children(
               h.option.attr("value", "").children("Start from a type's example"),
-              ...keys.map((k) => h.option.key(k).attr("value", k).children(codecs[k].diagram.name))
+              ...keys.map((k) => h.option.key(k).attr("value", k).children(types[k].name))
             )
         ),
         h.textarea.attrs({
@@ -140,12 +230,13 @@ export const Play = Html.component({
           autocomplete: "off",
           rows: "18"
         }).value(shown).on("input", ({ value }) => PlayMessage.EditedText({ text: value }))
+          .on("focus", () => PlayMessage.FocusedText())
       ),
       h.div.attrs({ class: "out" }).children(
         h.figure.attrs({ class: "drawing" }).children(
-          out.read === undefined
-            ? h.p.attrs({ class: "nothing" }).children("Nothing drawn: the text does not read.")
-            : Figure(h, out.read.diagram, out.model, { scheme: "auto" })
+          out.draw === undefined
+            ? h.p.attrs({ class: "nothing" }).children(out.nothing ?? "Nothing drawn: the text does not read.")
+            : out.draw(h)
         ),
         h.section.attrs({ class: "problems-out", "aria-live": "polite" }).children(
           h.h2(
@@ -160,10 +251,8 @@ export const Play = Html.component({
               h.li.key(`${i}`).attrs({ class: `sev-${p.severity}` }).children(
                 h.code(p.code),
                 ` ${p.at === "" ? "" : `${p.at}: `}${p.message}`,
-                p.span === undefined ? "" : ` (line ${p.span.line})`,
-                p.fix === undefined || p.fix.length === 0
-                  ? ""
-                  : ` Fix: ${p.fix.map((op) => op.description ?? `${op.op} ${op.path}`).join("; ")}.`
+                p.line === undefined ? "" : ` (line ${p.line})`,
+                p.fix === undefined ? "" : ` Fix: ${p.fix}.`
               )
             )
           )
@@ -173,18 +262,43 @@ export const Play = Html.component({
   }
 })
 
-export const render = (key: string) =>
-  HtmlServer.renderToHtml(Play, { route: PlayRoute.Play({ search: {} }) }, {
+/** The server render, at `/play` with no query (the prerender), from what the build read and drew. */
+export const render = (key: string, props: Omit<Props, "route">) =>
+  HtmlServer.renderToHtml(Play, { ...props, route: PlayRoute.Play({ search: {} }) }, {
     budget: 0,
     key,
+    includeProps: true,
     static: true
     // @effect-diagnostics-next-line strictEffectProvide:off -- the build's entry point renders each island once
   }).pipe(Effect.provide(Router.static({ routes: PlayRoute, url: "/play" })))
 
-export const hydrate = (container: Element, state: Renderer.State): void => {
-  HtmlHydrate.hydrate(Play, Router.props(PlayRoute), container, state).pipe(
-    Layer.provide(BrowserRouter.layer({ routes: PlayRoute, focus: false, scroll: false })),
-    Layer.launch,
+/**
+ * Hydrates the playground at whatever query the URL has, calling `live` once it has adopted the page. A URL that
+ * asks for a text loads its readers first, so the first render draws it; the page keeps the server's nodes
+ * meanwhile. At the first text, its readers load beside the hydration: a reader who started it is about to type.
+ */
+export const start = (from: Loaders) => (place: HTMLElement, state: unknown, live: () => void): void => {
+  loaders = from
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- the server wrote it with serializeState
+  const s = state as Renderer.State
+  const props = Effect.zipWith(
+    HtmlHydrate.decodeProps(Play, s),
+    Router.props(PlayRoute),
+    (p, { route }) => ({ ...p, route })
+  ).pipe(
+    Effect.tap((p) => {
+      const loading = load(wantOf(p, p.route)).catch(() => undefined)
+      return asked(p, p.route).first ? Effect.void : Effect.promise(() => loading)
+    })
+  )
+  Effect.gen(function*() {
+    const root = yield* HtmlHydrate.hydrateEffect(Play, props, place, s)
+    yield* root.adopted
+    live()
+    return yield* Effect.never
+  }).pipe(
+    Effect.scoped,
+    Effect.provide(BrowserRouter.layer({ routes: PlayRoute, focus: false, scroll: false })),
     Effect.runFork
   )
 }

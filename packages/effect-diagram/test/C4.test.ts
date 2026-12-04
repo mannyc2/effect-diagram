@@ -170,4 +170,58 @@ describe("C4Diagram", () => {
     }
     expect(read(Mermaid.write(mermaid)(odd).text)).toEqual(odd)
   })
+
+  it("runs each relation beside the cards between its ends, in the column at 390 and past a row's cards at 1440", () => {
+    const model = read(`C4Context
+  Person(author, "Author", "Writes diagrams as text")
+  Person(agent, "Agent", "Checks and draws over MCP")
+  Person(reader, "Reader", "Reads the drawings")
+  System(lib, "effect-diagram", "Reads, checks and draws")
+  Rel(author, lib, "Draws with")
+  Rel(agent, lib, "Calls")
+  Rel(reader, lib, "Views")`)
+    // A line's points strictly inside a card it does not join (3 px in from the card's edges).
+    const through = (scene: Scene.Scene) => {
+      const cards = scene.marks.filter((m) => m.role === "node" && m.part !== undefined && !m.id.includes("#"))
+      return scene.marks.flatMap((line) => {
+        if (line._tag !== "Path" || line.role !== "edge" || line.id.includes("#")) return []
+        const q = line.outline.points
+        return cards.flatMap((card) => {
+          const b = Scene.bounds([card])
+          if (line.id.split("/")[1]?.split("->").some((end) => card.part === `elements/${end}`)) return []
+          for (let i = 0; i + 7 < q.length; i += 6) {
+            for (let k = 1; k < 20; k++) {
+              const [t, u] = [k / 20, 1 - k / 20]
+              const at = (j: number) =>
+                u ** 3 * (q[i + j] ?? 0) + 3 * u * u * t * (q[i + j + 2] ?? 0) + 3 * u * t * t * (q[i + j + 4] ?? 0) +
+                t ** 3 * (q[i + j + 6] ?? 0)
+              const [x, y] = [at(0), at(1)]
+              if (x > b.x + 3 && x < b.x + b.width - 3 && y > b.y + 3 && y < b.y + b.height - 3) {
+                return [`${line.id} through ${card.part}`]
+              }
+            }
+          }
+          return []
+        })
+      })
+    }
+    const wide = draw(model, 1440)
+    expect(wide.scene.fit.form).toBe("rows")
+    expect(through(wide.scene)).toEqual([])
+    const narrow = draw(model, 390)
+    expect(narrow.scene.fit.form).not.toBe("rows")
+    expect(narrow.scene.width * narrow.scene.fit.scale).toBeLessThanOrEqual(390)
+    expect(through(narrow.scene)).toEqual([])
+    // Each label (a note's number at 390) sits on its own line, beside the column.
+    for (const { scene } of [wide, narrow]) {
+      for (const rel of ["author->lib", "agent->lib"]) {
+        const label = scene.marks.find((m) => m.id === `relations/${rel}#label`)
+        const line = scene.marks.find((m) => m.id === `relations/${rel}`)
+        if (label === undefined || line === undefined) throw new Error(`no label or line for ${rel}`)
+        const [lb, pb] = [Scene.bounds([label]), Scene.bounds([line])]
+        expect(lb.x < pb.x + pb.width + 2 && lb.x + lb.width > pb.x - 2).toBe(true)
+        expect(lb.y < pb.y + pb.height + 2 && lb.y + lb.height > pb.y - 2).toBe(true)
+      }
+    }
+  })
 })

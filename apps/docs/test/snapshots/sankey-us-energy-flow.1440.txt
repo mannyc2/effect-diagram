@@ -1,0 +1,79 @@
+sankey 664x465
+canvas #ffffff #111418
+text #1a2028 #eceff2
+links/Solar->Electricity Generation Path 42 117.3 135.3 117.3 135.3 130.3 228.7 130.3 228.7 131 228.7 131.8 228.7 132.5 135.3 132.5 135.3 119.5 42 119.5 z fill=#ffd700 opacity=0.4
+links/Solar->Residential Path 42 119.4 233.7 119.4 233.7 166.3 425.3 166.3 425.3 166.6 425.3 166.9 425.3 167.3 233.7 167.3 233.7 120.4 42 120.4 z fill=#ffd700 opacity=0.4
+links/Solar->Commercial Path 42 119.9 233.7 119.9 233.7 211.5 425.3 211.5 425.3 211.8 425.3 212.1 425.3 212.5 233.7 212.5 233.7 120.9 42 120.9 z fill=#ffd700 opacity=0.4
+links/Solar->Industrial Path 42 120.1 233.7 120.1 233.7 251.7 425.3 251.7 425.3 252 425.3 252.4 425.3 252.7 233.7 252.7 233.7 121.1 42 121.1 z fill=#ffd700 opacity=0.4
+links/Nuclear->Electricity Generation Path 42 32 135.3 32 135.3 98.8 228.7 98.8 228.7 106.9 228.7 115 228.7 123.2 135.3 123.2 135.3 56.4 42 56.4 z fill=#cc0000 opacity=0.4
+links/Hydro->Electricity Generation Path 42 69.1 135.3 69.1 135.3 123.2 228.7 123.2 228.7 124 228.7 124.8 228.7 125.6 135.3 125.6 135.3 71.6 42 71.6 z fill=#0000ff opacity=0.4
+links/Wind->Electricity Generation Path 42 84.4 135.3 84.4 135.3 125.6 228.7 125.6 228.7 127.2 228.7 128.7 228.7 130.2 135.3 130.2 135.3 89 42 89 z fill=#911291 opacity=0.4
+links/Geothermal->Electricity Generation Path 42 134.4 135.3 134.4 135.3 132.1 228.7 132.1 228.7 132.4 228.7 132.7 228.7 133.1 135.3 133.1 135.3 135.4 42 135.4 z fill=#915a12 opacity=0.4
+links/Geothermal->Residential Path 42 134.5 233.7 134.5 233.7 166.7 425.3 166.7 425.3 167 425.3 167.4 425.3 167.7 233.7 167.7 233.7 135.5 42 135.5 z fill=#915a12 opacity=0.4
+links/Geothermal->Commercial Path 42 134.6 233.7 134.6 233.7 211.6 425.3 211.6 425.3 212 425.3 212.3 425.3 212.6 233.7 212.6 233.7 135.6 42 135.6 z fill=#915a12 opacity=0.4
+links/Natural Gas->Electricity Generation Path 42 184.4 135.3 184.4 135.3 153.6 228.7 153.6 228.7 167.4 228.7 181.3 228.7 195.1 135.3 195.1 135.3 226 42 226 z fill=#46aaf5 opacity=0.4
+links/Natural Gas->Residential Path 42 226 233.7 226 233.7 182.4 425.3 182.4 425.3 186.9 425.3 191.5 425.3 196 233.7 196 233.7 239.7 42 239.7 z fill=#46aaf5 opacity=0.4
+links/Natural Gas->Commercial Path 42 239.7 233.7 239.7 233.7 227 425.3 227 425.3 230.4 425.3 233.8 425.3 237.3 233.7 237.3 233.7 250 42 250 z fill=#46aaf5 opacity=0.4
+links/Natural Gas->Industrial Path 42 250 233.7 250 233.7 265.3 425.3 265.3 425.3 276.1 425.3 287 425.3 297.8 233.7 297.8 233.7 282.5 42 282.5 z fill=#46aaf5 opacity=0.4
+links/Natural Gas->Transportation Path 42 282.5 233.7 282.5 233.7 342.9 425.3 342.9 425.3 344.3 425.3 345.7 425.3 347.1 233.7 347.1 233.7 286.6 42 286.6 z fill=#46aaf5 opacity=0.4
+links/Coal->Electricity Generation Path 42 149 135.3 149 135.3 132.7 228.7 132.7 228.7 139.6 228.7 146.6 228.7 153.6 135.3 153.6 135.3 169.9 42 169.9 z fill=#696969 opacity=0.4
+links/Coal->Commercial Path 42 169.4 233.7 169.4 233.7 226.4 425.3 226.4 425.3 226.8 425.3 227.1 425.3 227.4 233.7 227.4 233.7 170.4 42 170.4 z fill=#696969 opacity=0.4
+links/Coal->Industrial Path 42 169.9 233.7 169.9 233.7 262.7 425.3 262.7 425.3 263.6 425.3 264.4 425.3 265.3 233.7 265.3 233.7 172.4 42 172.4 z fill=#696969 opacity=0.4
+links/Biomass->Electricity Generation Path 42 298.6 135.3 298.6 135.3 195.1 228.7 195.1 228.7 195.4 228.7 195.8 228.7 196.1 135.3 196.1 135.3 299.6 42 299.6 z fill=#90ee90 opacity=0.4
+links/Biomass->Residential Path 42 299.6 233.7 299.6 233.7 196 425.3 196 425.3 196.4 425.3 196.7 425.3 197.1 233.7 197.1 233.7 300.7 42 300.7 z fill=#90ee90 opacity=0.4
+links/Biomass->Commercial Path 42 300.4 233.7 300.4 233.7 237 425.3 237 425.3 237.4 425.3 237.7 425.3 238 233.7 238 233.7 301.4 42 301.4 z fill=#90ee90 opacity=0.4
+links/Biomass->Industrial Path 42 301.2 233.7 301.2 233.7 297.8 425.3 297.8 425.3 300.1 425.3 302.5 425.3 304.8 233.7 304.8 233.7 308.2 42 308.2 z fill=#90ee90 opacity=0.4
+links/Biomass->Transportation Path 42 308.2 233.7 308.2 233.7 347.1 425.3 347.1 425.3 348.9 425.3 350.8 425.3 352.7 233.7 352.7 233.7 313.9 42 313.9 z fill=#90ee90 opacity=0.4
+links/Petroleum->Electricity Generation Path 42 325.6 135.3 325.6 135.3 195.8 228.7 195.8 228.7 196.2 228.7 196.5 228.7 196.8 135.3 196.8 135.3 326.6 42 326.6 z fill=#006000 opacity=0.4
+links/Petroleum->Residential Path 42 326.4 233.7 326.4 233.7 197.1 425.3 197.1 425.3 198 425.3 198.9 425.3 199.9 233.7 199.9 233.7 329.1 42 329.1 z fill=#006000 opacity=0.4
+links/Petroleum->Commercial Path 42 329.1 233.7 329.1 233.7 237.8 425.3 237.8 425.3 238.6 425.3 239.4 425.3 240.2 233.7 240.2 233.7 331.5 42 331.5 z fill=#006000 opacity=0.4
+links/Petroleum->Industrial Path 42 331.5 233.7 331.5 233.7 304.8 425.3 304.8 425.3 313.5 425.3 322.2 425.3 330.9 233.7 330.9 233.7 357.5 42 357.5 z fill=#006000 opacity=0.4
+links/Petroleum->Transportation Path 42 357.5 233.7 357.5 233.7 352.7 425.3 352.7 425.3 377.5 425.3 402.3 425.3 427.2 233.7 427.2 233.7 432 42 432 z fill=#006000 opacity=0.4
+links/Net Electricity Imports->Electricity Generation Path 42 102.5 135.3 102.5 135.3 129.8 228.7 129.8 228.7 130.1 228.7 130.4 228.7 130.8 135.3 130.8 135.3 103.5 42 103.5 z fill=#e69a37 opacity=0.4
+links/Electricity Generation->Residential Path 238.7 98.8 332 98.8 332 167.3 425.3 167.3 425.3 172.3 425.3 177.3 425.3 182.4 332 182.4 332 113.9 238.7 113.9 z fill=#e69a37 opacity=0.4
+links/Electricity Generation->Commercial Path 238.7 113.9 332 113.9 332 212.2 425.3 212.2 425.3 217.1 425.3 222 425.3 226.9 332 226.9 332 128.7 238.7 128.7 z fill=#e69a37 opacity=0.4
+links/Electricity Generation->Industrial Path 238.7 185.9 332 185.9 332 252.2 425.3 252.2 425.3 255.7 425.3 259.2 425.3 262.7 332 262.7 332 196.5 238.7 196.5 z fill=#e69a37 opacity=0.4
+links/Electricity Generation->Transportation Path 238.7 196 332 196 332 342.4 425.3 342.4 425.3 342.7 425.3 343.1 425.3 343.4 332 343.4 332 197 238.7 197 z fill=#e69a37 opacity=0.4
+links/Electricity Generation->Rejected Energy Path 238.7 128.7 430.3 128.7 430.3 137.9 622 137.9 622 157 622 176 622 195.1 430.3 195.1 430.3 185.9 238.7 185.9 z fill=#e69a37 opacity=0.4
+links/Residential->Rejected Energy Path 435.3 166.4 528.7 166.4 528.7 195.1 622 195.1 622 199.1 622 203 622 206.9 528.7 206.9 528.7 178.1 435.3 178.1 z fill=#ffbbc7 opacity=0.4
+links/Residential->Energy Services Path 435.3 178.1 528.7 178.1 528.7 335.6 622 335.6 622 342.8 622 350.1 622 357.3 528.7 357.3 528.7 199.9 435.3 199.9 z fill=#ffbbc7 opacity=0.4
+links/Commercial->Rejected Energy Path 435.3 211.9 528.7 211.9 528.7 206.9 622 206.9 622 210.2 622 213.5 622 216.8 528.7 216.8 528.7 221.8 435.3 221.8 z fill=#ffbbc7 opacity=0.4
+links/Commercial->Energy Services Path 435.3 221.8 528.7 221.8 528.7 357.3 622 357.3 622 363.5 622 369.6 622 375.7 528.7 375.7 528.7 240.2 435.3 240.2 z fill=#ffbbc7 opacity=0.4
+links/Industrial->Rejected Energy Path 435.3 252.2 528.7 252.2 528.7 216.8 622 216.8 622 230.1 622 243.5 622 256.9 528.7 256.9 528.7 292.3 435.3 292.3 z fill=#ffbbc7 opacity=0.4
+links/Industrial->Energy Services Path 435.3 292.3 528.7 292.3 528.7 375.7 622 375.7 622 388.6 622 401.4 622 414.3 528.7 414.3 528.7 330.9 435.3 330.9 z fill=#ffbbc7 opacity=0.4
+links/Transportation->Rejected Energy Path 435.3 342.9 528.7 342.9 528.7 256.9 622 256.9 622 279.1 622 301.3 622 323.6 528.7 323.6 528.7 409.5 435.3 409.5 z fill=#ffbbc7 opacity=0.4
+links/Transportation->Energy Services Path 435.3 409.5 528.7 409.5 528.7 414.3 622 414.3 622 420.2 622 426.1 622 432 528.7 432 528.7 427.2 435.3 427.2 z fill=#ffbbc7 opacity=0.4
+nodes/Solar Rect 32 117.3 10 3.3 r1.7 fill=#ffd700
+nodes/Electricity Generation Rect 228.7 98.8 10 97.8 r2 fill=#e69a37
+nodes/Residential Rect 425.3 166.4 10 33.5 r2 fill=#ffbbc7
+nodes/Commercial Rect 425.3 211.9 10 28.3 r2 fill=#ffbbc7
+nodes/Industrial Rect 425.3 252.2 10 78.7 r2 fill=#ffbbc7
+nodes/Nuclear Rect 32 32 10 24.4 r2 fill=#cc0000
+nodes/Hydro Rect 32 69.1 10 2.5 r1.2 fill=#0000ff
+nodes/Wind Rect 32 84.4 10 4.6 r2 fill=#911291
+nodes/Geothermal Rect 32 134.8 10 1 r0.5 fill=#915a12
+nodes/Natural Gas Rect 32 184.4 10 102.2 r2 fill=#46aaf5
+nodes/Transportation Rect 425.3 342.9 10 84.4 r2 fill=#ffbbc7
+nodes/Coal Rect 32 149 10 23.5 r2 fill=#696969
+nodes/Biomass Rect 32 298.6 10 15.2 r2 fill=#90ee90
+nodes/Petroleum Rect 32 325.9 10 106.1 r2 fill=#006000
+nodes/Net Electricity Imports Rect 32 102.9 10 1 r0.5 fill=#e69a37
+nodes/Rejected Energy Rect 622 137.9 10 185.7 r2 fill=#b9b9b9
+nodes/Energy Services Rect 622 335.6 10 96.4 r2 fill=#616161
+nodes/Solar.label Text 48 123.2 start "Solar 1.11" widths=49.9 font=12/500 "Geist ED" fill=text
+nodes/Electricity Generation.label Text 244.7 152 start "Electricity Generation 32.79" widths=158.7 font=12/500 "Geist ED" fill=text
+nodes/Residential.label Text 325 187.4 start "Residential 11.23" widths=94.4 font=12/500 "Geist ED" fill=text
+nodes/Commercial.label Text 323.2 230.3 start "Commercial 9.49" widths=96.1 font=12/500 "Geist ED" fill=text
+nodes/Industrial.label Text 330.1 295.8 start "Industrial 26.39" widths=89.2 font=12/500 "Geist ED" fill=text
+nodes/Nuclear.label Text 48 48.4 start "Nuclear 8.17" widths=68.8 font=12/500 "Geist ED" fill=text
+nodes/Hydro.label Text 48 74.6 start "Hydro 0.83" widths=62.9 font=12/500 "Geist ED" fill=text
+nodes/Wind.label Text 48 90.9 start "Wind 1.54" widths=54.7 font=12/500 "Geist ED" fill=text
+nodes/Geothermal.label Text 48 139.2 start "Geothermal 0.11" widths=90.3 font=12/500 "Geist ED" fill=text
+nodes/Natural Gas.label Text 48 239.8 start "Natural Gas 34.27" widths=101.8 font=12/500 "Geist ED" fill=text
+nodes/Transportation.label Text 299.1 389.3 start "Transportation 28.29" widths=120.2 font=12/500 "Geist ED" fill=text
+nodes/Coal.label Text 48 165 start "Coal 7.87" widths=51.5 font=12/500 "Geist ED" fill=text
+nodes/Biomass.label Text 48 310.5 start "Biomass 5.11" widths=71.6 font=12/500 "Geist ED" fill=text
+nodes/Petroleum.label Text 48 383.2 start "Petroleum 35.59" widths=95.1 font=12/500 "Geist ED" fill=text
+nodes/Net Electricity Imports.label Text 48 107.2 start "Net Electricity Imports 0.01" widths=156 font=12/500 "Geist ED" fill=text
+nodes/Rejected Energy.label Text 487.6 235 start "Rejected Energy 62.27" widths=128.4 font=12/500 "Geist ED" fill=text
+nodes/Energy Services.label Text 488.1 388 start "Energy Services 32.34" widths=127.9 font=12/500 "Geist ED" fill=text

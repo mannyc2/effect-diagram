@@ -1,0 +1,84 @@
+sankey 390x474
+accent #3764cd #94b7fe
+canvas #ffffff #111418
+categorical.0 #e69f00 #e69f00
+categorical.1 #56b4e9 #56b4e9
+categorical.2 #009e73 #2bb98f
+categorical.3 #f0e442 #f0e442
+categorical.5 #d55e00 #f07b3f
+categorical.6 #cc79a7 #d98db8
+strong #202730 #dadee5
+text #1a2028 #eceff2
+title Text 16 37.1 start "Each entry's kB gzipped, by module" widths=343 font=20/600 "Geist ED" fill=text
+links/internal/graph.ts->./Diagram Path 26 56.5 195 56.5 195 130.4 364 130.4 364 135.3 364 140.3 364 145.3 195 145.3 195 71.5 26 71.5 z fill=accent opacity=0.4
+links/internal/compose.ts->./Diagram Path 26 83.5 195 83.5 195 145.3 364 145.3 364 150 364 154.6 364 159.3 195 159.3 195 97.4 26 97.4 z fill=strong opacity=0.4
+links/engines/layered.ts->./Diagram Path 26 109.4 195 109.4 195 159.3 364 159.3 364 163 364 166.7 364 170.4 195 170.4 195 120.6 26 120.6 z fill=categorical.5 opacity=0.4
+links/internal/look.ts->./Diagram Path 26 312.1 195 312.1 195 203.7 364 203.7 364 205.8 364 207.8 364 209.8 195 209.8 195 318.2 26 318.2 z fill=categorical.5 opacity=0.4
+links/internal/scene.ts->./Diagram Path 26 344.2 195 344.2 195 209.8 364 209.8 364 211.8 364 213.7 364 215.6 195 215.6 195 349.9 26 349.9 z fill=categorical.6 opacity=0.4
+links/internal/check.ts->./Diagram Path 26 132.6 195 132.6 195 170.4 364 170.4 364 172.2 364 174 364 175.8 195 175.8 195 138 26 138 z fill=categorical.6 opacity=0.4
+links/internal/keys.ts->./Diagram Path 26 174.4 195 174.4 195 175.8 364 175.8 364 176.7 364 177.6 364 178.5 195 178.5 195 177 26 177 z fill=categorical.1 opacity=0.4
+links/smaller modules->./Diagram Path 26 229.9 195 229.9 195 178.5 364 178.5 364 186.9 364 195.3 364 203.7 195 203.7 195 255.2 26 255.2 z fill=categorical.1 opacity=0.4
+links/Mermaid.ts->./Mermaid Path 26 158.2 195 158.2 195 231.6 364 231.6 364 233 364 234.4 364 235.8 195 235.8 195 162.4 26 162.4 z fill=categorical.2 opacity=0.4
+links/internal/check.ts->./Mermaid Path 26 138 195 138 195 227.6 364 227.6 364 228.9 364 230.3 364 231.6 195 231.6 195 142 26 142 z fill=categorical.6 opacity=0.4
+links/internal/grammar.ts->./Mermaid Path 26 193.8 195 193.8 195 237.9 364 237.9 364 239 364 240.2 364 241.4 195 241.4 195 197.3 26 197.3 z fill=categorical.0 opacity=0.4
+links/internal/keys.ts->./Mermaid Path 26 177 195 177 195 235.8 364 235.8 364 236.5 364 237.2 364 237.9 195 237.9 195 179.1 26 179.1 z fill=categorical.1 opacity=0.4
+links/smaller modules->./Mermaid Path 26 255.2 195 255.2 195 241.4 364 241.4 364 242.3 364 243.2 364 244.2 195 244.2 195 258 26 258 z fill=categorical.1 opacity=0.4
+links/Svg.ts->./Svg Path 26 209.5 195 209.5 195 256.2 364 256.2 364 257.8 364 259.4 364 261 195 261 195 214.4 26 214.4 z fill=categorical.3 opacity=0.4
+links/internal/scene.ts->./Svg Path 26 349.7 195 349.7 195 261.5 364 261.5 364 261.8 364 262.2 364 262.5 195 262.5 195 350.7 26 350.7 z fill=categorical.6 opacity=0.4
+links/smaller modules->./Svg Path 26 257.8 195 257.8 195 260.9 364 260.9 364 261.2 364 261.5 364 261.9 195 261.9 195 258.8 26 258.8 z fill=categorical.1 opacity=0.4
+links/internal/drag.ts->./Board Path 26 376.9 195 376.9 195 326.5 364 326.5 364 330 364 333.4 364 336.8 195 336.8 195 387.2 26 387.2 z fill=accent opacity=0.4
+links/internal/board.ts->./Board Path 26 399.2 195 399.2 195 336.8 364 336.8 364 339.6 364 342.4 364 345.2 195 345.2 195 407.6 26 407.6 z fill=strong opacity=0.4
+links/internal/look.ts->./Board Path 26 318.2 195 318.2 195 312.3 364 312.3 364 314.9 364 317.6 364 320.3 195 320.3 195 326.3 26 326.3 z fill=categorical.5 opacity=0.4
+links/internal/scene.ts->./Board Path 26 350.5 195 350.5 195 320.3 364 320.3 364 322.4 364 324.5 364 326.5 195 326.5 195 356.7 26 356.7 z fill=categorical.6 opacity=0.4
+links/internal/motion.ts->./Board Path 26 420.1 195 420.1 195 345.2 364 345.2 364 346.6 364 348 364 349.4 195 349.4 195 424.3 26 424.3 z fill=categorical.0 opacity=0.4
+links/internal/check.ts->./Board Path 26 142 195 142 195 274.3 364 274.3 364 275.6 364 277 364 278.4 195 278.4 195 146.2 26 146.2 z fill=categorical.6 opacity=0.4
+links/Svg.ts->./Board Path 26 214.4 195 214.4 195 280.5 364 280.5 364 281.7 364 282.9 364 284 195 284 195 217.9 26 217.9 z fill=categorical.3 opacity=0.4
+links/internal/keys.ts->./Board Path 26 179.1 195 179.1 195 278.4 364 278.4 364 279.1 364 279.8 364 280.5 195 280.5 195 181.2 26 181.2 z fill=categorical.1 opacity=0.4
+links/smaller modules->./Board Path 26 258.7 195 258.7 195 284 364 284 364 293.4 364 302.8 364 312.3 195 312.3 195 286.9 26 286.9 z fill=categorical.1 opacity=0.4
+links/ui/BoardView.ts->./ui Path 26 442.9 195 442.9 195 396.2 364 396.2 364 400.8 364 405.3 364 409.8 195 409.8 195 456.5 26 456.5 z fill=categorical.2 opacity=0.4
+links/internal/scene.ts->./ui Path 26 356.7 195 356.7 195 380.9 364 380.9 364 383.6 364 386.4 364 389.1 195 389.1 195 364.9 26 364.9 z fill=categorical.6 opacity=0.4
+links/internal/motion.ts->./ui Path 26 424.3 195 424.3 195 389.6 364 389.6 364 391.8 364 394 364 396.2 195 396.2 195 430.9 26 430.9 z fill=categorical.0 opacity=0.4
+links/internal/look.ts->./ui Path 26 326.3 195 326.3 195 375 364 375 364 377 364 378.9 364 380.9 195 380.9 195 332.2 26 332.2 z fill=categorical.5 opacity=0.4
+links/internal/board.ts->./ui Path 26 407.3 195 407.3 195 388.9 364 388.9 364 389.2 364 389.5 364 389.9 195 389.9 195 408.3 26 408.3 z fill=strong opacity=0.4
+links/internal/keys.ts->./ui Path 26 180.8 195 180.8 195 361.1 364 361.1 364 361.4 364 361.7 364 362.1 195 362.1 195 181.8 26 181.8 z fill=categorical.1 opacity=0.4
+links/smaller modules->./ui Path 26 286.9 195 286.9 195 361.7 364 361.7 364 366.1 364 370.6 364 375 195 375 195 300.1 26 300.1 z fill=categorical.1 opacity=0.4
+nodes/internal/graph.ts Rect 16 56.5 10 15 r2 fill=accent
+nodes/internal/compose.ts Rect 16 83.5 10 13.9 r2 fill=strong
+nodes/engines/layered.ts Rect 16 109.4 10 11.2 r2 fill=categorical.5
+nodes/Mermaid.ts Rect 16 158.2 10 4.2 r2 fill=categorical.2
+nodes/internal/check.ts Rect 16 132.6 10 13.6 r2 fill=categorical.6
+nodes/internal/grammar.ts Rect 16 193.8 10 3.5 r1.7 fill=categorical.0
+nodes/internal/keys.ts Rect 16 174.4 10 7.1 r2 fill=categorical.1
+nodes/Svg.ts Rect 16 209.5 10 8.4 r2 fill=categorical.3
+nodes/internal/drag.ts Rect 16 376.9 10 10.3 r2 fill=accent
+nodes/internal/board.ts Rect 16 399.2 10 8.9 r2 fill=strong
+nodes/internal/look.ts Rect 16 312.1 10 20 r2 fill=categorical.5
+nodes/ui/BoardView.ts Rect 16 442.9 10 13.6 r2 fill=categorical.2
+nodes/internal/scene.ts Rect 16 344.2 10 20.7 r2 fill=categorical.6
+nodes/internal/motion.ts Rect 16 420.1 10 10.8 r2 fill=categorical.0
+nodes/smaller modules Rect 16 229.9 10 70.2 r2 fill=categorical.1
+nodes/./Diagram Rect 364 130.4 10 85.2 r2 fill=categorical.3
+nodes/./Mermaid Rect 364 227.6 10 16.6 r2 fill=accent
+nodes/./Svg Rect 364 256.2 10 6.1 r2 fill=strong
+nodes/./Board Rect 364 274.3 10 75.1 r2 fill=categorical.5
+nodes/./ui Rect 364 361.4 10 48.5 r2 fill=categorical.2
+nodes/internal/graph.ts.label Text 32 68.3 start "internal/graph.ts 8.6" widths=117.3 font=12/500 "Geist ED" fill=text
+nodes/internal/compose.ts.label Text 32 94.7 start "internal/compose.ts 8" widths=126.4 font=12/500 "Geist ED" fill=text
+nodes/engines/layered.ts.label Text 32 119.3 start "engines/layered.ts 6.4" widths=127.6 font=12/500 "Geist ED" fill=text
+nodes/Mermaid.ts.label Text 32 164.5 start "Mermaid.ts 2.4" widths=84.6 font=12/500 "Geist ED" fill=text
+nodes/internal/check.ts.label Text 32 143.7 start "internal/check.ts 7.8" widths=118 font=12/500 "Geist ED" fill=text
+nodes/internal/grammar.ts.label Text 32 199.8 start "internal/grammar.ts 2" widths=125.9 font=12/500 "Geist ED" fill=text
+nodes/internal/keys.ts.label Text 32 182.2 start "internal/keys.ts 4.1" widths=109.1 font=12/500 "Geist ED" fill=text
+nodes/Svg.ts.label Text 32 218 start "Svg.ts 4.8" widths=56.3 font=12/500 "Geist ED" fill=text
+nodes/internal/drag.ts.label Text 32 386.3 start "internal/drag.ts 5.9" widths=110.4 font=12/500 "Geist ED" fill=text
+nodes/internal/board.ts.label Text 32 407.9 start "internal/board.ts 5.1" widths=115.1 font=12/500 "Geist ED" fill=text
+nodes/internal/look.ts.label Text 32 326.4 start "internal/look.ts 11.5" widths=111.6 font=12/500 "Geist ED" fill=text
+nodes/ui/BoardView.ts.label Text 32 454 start "ui/BoardView.ts 7.8" widths=111.6 font=12/500 "Geist ED" fill=text
+nodes/internal/scene.ts.label Text 32 358.8 start "internal/scene.ts 11.9" widths=120.5 font=12/500 "Geist ED" fill=text
+nodes/internal/motion.ts.label Text 32 429.8 start "internal/motion.ts 6.2" widths=124 font=12/500 "Geist ED" fill=text
+nodes/smaller modules.label Text 32 269.3 start "smaller modules 40.3" widths=122.5 font=12/500 "Geist ED" fill=text
+nodes/./Diagram.label Text 274 177.2 start "./Diagram 48.9" widths=84 font=12/500 "Geist ED" fill=text
+nodes/./Mermaid.label Text 279 240.1 start "./Mermaid 9.5" widths=79 font=12/500 "Geist ED" fill=text
+nodes/./Svg.label Text 307 263.5 start "./Svg 3.5" widths=51 font=12/500 "Geist ED" fill=text
+nodes/./Board.label Text 290 316.1 start "./Board 43.1" widths=68 font=12/500 "Geist ED" fill=text
+nodes/./ui.label Text 312.5 389.9 start "./ui 27.8" widths=45.5 font=12/500 "Geist ED" fill=text

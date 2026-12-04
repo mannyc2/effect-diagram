@@ -10,7 +10,8 @@
  * - `patchInverse`: applying a diff then its inverse gives back the model.
  * - `fitSound`: at every width from 320 to 1440 px the drawing fits or reports `scrolls`, keeps its text at the
  *   floor, and draws every part or reports it `omitted`, but a part the model's own look hides.
- * - `layoutHonest`: every layout rule is honoured or reported `unhonored`, `unmet` or `clash` at its pointer.
+ * - `layoutHonest`: every layout rule is honoured or reported `unhonored`, `unmet`, `clash` or `pin-against-flow` at
+ *   its pointer.
  * - `corpus`: every one of the 522 Mermaid corpus examples of a type reads, writes and reads back equal, and
  *   draws, with no code the type does not list. Fidelity per type is a budget (j1: the four designs hold 30-42 of 55
  *   hard-type examples).
@@ -398,7 +399,7 @@ export const patchInverse = <M, E>(diagram: Diagram.Diagram<M, E>, options?: Law
   }).pipe(Effect.catch((e) => Effect.succeed(failed("patchInverse", undefined, thrown(e)))))
 
 /** The codes that say a layout rule was not honoured. */
-const REPORTS: ReadonlyArray<string> = ["unhonored", "unmet", "clash"]
+const REPORTS: ReadonlyArray<string> = ["unhonored", "unmet", "clash", "pin-against-flow"]
 
 /** The model with these layout rules for its own. */
 const ruled = (model: unknown, rules: ReadonlyArray<Layout.Rule>): unknown => {
@@ -533,7 +534,7 @@ const dishonest = <M, E>(
 }
 
 /**
- * Every layout rule in a model is honoured, or reported `unhonored`, `unmet` or `clash` at its pointer
+ * Every layout rule in a model is honoured, or reported `unhonored`, `unmet`, `clash` or `pin-against-flow` at its pointer
  * (`/layout/rules/<i>`): each model's own rules, and rules of each kind the law gives two of its parts in the draw's
  * layout layer, one kind at a time, on the model without its own. Honoured is measured on the drawn parts' boxes for
  * `Pin`, `Align`, `Gap` and `Nudge` (its own nudge: how far a part moves is the type's, a pie pulling a slice out

@@ -1,0 +1,106 @@
+class 335.2x1936
+border #808790 #6e757e
+canvas #ffffff #111418
+edge #565e69 #989fa8
+surface #ffffff #191d23
+text #1a2028 #eceff2
+title Text 16 37.1 start "ActivityStreams 2.0 core types" widths=303.2 font=20/600 "Geist ED" fill=text
+relations/Object->Activity Path 143 632 143 656 151 656 151 680 fill=none stroke=edge strokeWidth=1.5
+relations/Object->Activity#tail0 Path 137 644 139 640 141 636 143 632 145 636 147 640 149 644 145 644 141 644 137 644 z fill=canvas stroke=edge strokeWidth=1.5
+relations/Activity->IntransitiveActivity Path 151 856 151 880 151 880 151 904 fill=none stroke=edge strokeWidth=1.5
+relations/Activity->IntransitiveActivity#tail0 Path 145 868 147 864 149 860 151 856 153 860 155 864 157 868 153 868 149 868 145 868 z fill=canvas stroke=edge strokeWidth=1.5
+relations/Object->Collection Path 159 632 159 656 264 656 264 680 264 738.7 264 797.3 264 856 264 880 247 880 247 904 247 922.7 247 941.3 247 960 247 984 151 984 151 1008 fill=none stroke=edge strokeWidth=1.5
+relations/Object->Collection#tail0 Path 153 644 155 640 157 636 159 632 161 636 163 640 165 644 161 644 157 644 153 644 z fill=canvas stroke=edge strokeWidth=1.5
+relations/Collection->OrderedCollection Path 143 1164 143 1188 151 1188 151 1212 fill=none stroke=edge strokeWidth=1.5
+relations/Collection->OrderedCollection#tail0 Path 137 1176 139 1172 141 1168 143 1164 145 1168 147 1172 149 1176 145 1176 141 1176 137 1176 z fill=canvas stroke=edge strokeWidth=1.5
+relations/Collection->CollectionPage Path 159 1164 159 1188 244.5 1188 244.5 1212 244.5 1230.7 244.5 1249.3 244.5 1268 244.5 1292 151 1292 151 1316 fill=none stroke=edge strokeWidth=1.5
+relations/Collection->CollectionPage#tail0 Path 153 1176 155 1172 157 1168 159 1164 161 1168 163 1172 165 1176 161 1176 157 1176 153 1176 z fill=canvas stroke=edge strokeWidth=1.5
+relations/OrderedCollection->OrderedCollectionPage Path 151 1268 151 1292 31.5 1292 31.5 1316 31.5 1354.7 31.5 1393.3 31.5 1432 31.5 1456 143 1456 143 1480 fill=none stroke=edge strokeWidth=1.5
+relations/OrderedCollection->OrderedCollectionPage#tail0 Path 145 1280 147 1276 149 1272 151 1268 153 1272 155 1276 157 1280 153 1280 149 1280 145 1280 z fill=canvas stroke=edge strokeWidth=1.5
+relations/CollectionPage->OrderedCollectionPage Path 151 1432 151 1456 159 1456 159 1480 fill=none stroke=edge strokeWidth=1.5
+relations/CollectionPage->OrderedCollectionPage#tail0 Path 145 1444 147 1440 149 1436 151 1432 153 1436 155 1440 157 1444 153 1444 149 1444 145 1444 z fill=canvas stroke=edge strokeWidth=1.5
+notes/n1#for Path 151 1656 151 1680 151 1680 151 1704 fill=none stroke=edge strokeWidth=1.5 dash=4.5 3.75
+classes/Object Rect 19 56 264 576 r3 fill=surface stroke=border strokeWidth=1
+classes/Object#rule0 Path 19 96 107 96 195 96 283 96 fill=none stroke=border strokeWidth=1
+classes/Object#rule1 Path 19 624 107 624 195 624 283 624 fill=none stroke=border strokeWidth=1
+classes/Link Rect 16 1704 270 216 r3 fill=surface stroke=border strokeWidth=1
+classes/Link#rule0 Path 16 1744 106 1744 196 1744 286 1744 fill=none stroke=border strokeWidth=1
+classes/Link#rule1 Path 16 1912 106 1912 196 1912 286 1912 fill=none stroke=border strokeWidth=1
+classes/Activity Rect 56 680 190 176 r3 fill=surface stroke=border strokeWidth=1
+classes/Activity#rule0 Path 56 720 119.3 720 182.7 720 246 720 fill=none stroke=border strokeWidth=1
+classes/Activity#rule1 Path 56 848 119.3 848 182.7 848 246 848 fill=none stroke=border strokeWidth=1
+classes/IntransitiveActivity Rect 73 904 156 56 r3 fill=surface stroke=border strokeWidth=1
+classes/IntransitiveActivity#rule0 Path 73 944 125 944 177 944 229 944 fill=none stroke=border strokeWidth=1
+classes/IntransitiveActivity#rule1 Path 73 952 125 952 177 952 229 952 fill=none stroke=border strokeWidth=1
+classes/Collection Rect 20.5 1008 261 156 r3 fill=surface stroke=border strokeWidth=1
+classes/Collection#rule0 Path 20.5 1048 107.5 1048 194.5 1048 281.5 1048 fill=none stroke=border strokeWidth=1
+classes/Collection#rule1 Path 20.5 1156 107.5 1156 194.5 1156 281.5 1156 fill=none stroke=border strokeWidth=1
+classes/OrderedCollection Rect 75.5 1212 151 56 r3 fill=surface stroke=border strokeWidth=1
+classes/OrderedCollection#rule0 Path 75.5 1252 125.8 1252 176.2 1252 226.5 1252 fill=none stroke=border strokeWidth=1
+classes/OrderedCollection#rule1 Path 75.5 1260 125.8 1260 176.2 1260 226.5 1260 fill=none stroke=border strokeWidth=1
+classes/CollectionPage Rect 49.5 1316 203 116 r3 fill=surface stroke=border strokeWidth=1
+classes/CollectionPage#rule0 Path 49.5 1356 117.2 1356 184.8 1356 252.5 1356 fill=none stroke=border strokeWidth=1
+classes/CollectionPage#rule1 Path 49.5 1424 117.2 1424 184.8 1424 252.5 1424 fill=none stroke=border strokeWidth=1
+classes/OrderedCollectionPage Rect 20.5 1480 261 76 r3 fill=surface stroke=border strokeWidth=1
+classes/OrderedCollectionPage#rule0 Path 20.5 1520 107.5 1520 194.5 1520 281.5 1520 fill=none stroke=border strokeWidth=1
+classes/OrderedCollectionPage#rule1 Path 20.5 1548 107.5 1548 194.5 1548 281.5 1548 fill=none stroke=border strokeWidth=1
+notes/n1 Path 73.5 1604 120 1604 166.5 1604 213 1604 218.2 1607.5 223.3 1610.9 228.5 1614.4 228.5 1628.3 228.5 1642.1 228.5 1656 176.8 1656 125.2 1656 73.5 1656 73.5 1638.7 73.5 1621.3 73.5 1604 z fill=surface stroke=border strokeWidth=1
+notes/n1#1 Path 213 1604 213 1607.5 213 1610.9 213 1614.4 218.2 1614.4 223.3 1614.4 228.5 1614.4 fill=none stroke=border strokeWidth=1
+classes/Object#label Text 151 81 middle "Object" widths=44.7 font=14/500 "Geist ED" fill=text
+classes/Object#0.0.0 Text 33 115 start "attachment: Object | Link" widths=165.5 font=14/400 "Geist ED" fill=text
+classes/Object#0.1.0 Text 33 135 start "attributedTo: Link | Object" widths=170.8 font=14/400 "Geist ED" fill=text
+classes/Object#0.2.0 Text 33 155 start "audience: Object | Link" widths=148.6 font=14/400 "Geist ED" fill=text
+classes/Object#0.3.0 Text 33 175 start "content: xsd:string | rdf:langString" widths=225.9 font=14/400 "Geist ED" fill=text
+classes/Object#0.4.0 Text 33 195 start "context: Object | Link" widths=140.4 font=14/400 "Geist ED" fill=text
+classes/Object#0.5.0 Text 33 215 start "name: xsd:string | rdf:langString" widths=211.1 font=14/400 "Geist ED" fill=text
+classes/Object#0.6.0 Text 33 235 start "endTime: xsd:dateTime" widths=151.9 font=14/400 "Geist ED" fill=text
+classes/Object#0.7.0 Text 33 255 start "generator: Object | Link" widths=153.6 font=14/400 "Geist ED" fill=text
+classes/Object#0.8.0 Text 33 275 start "icon: Image | Link" widths=113.4 font=14/400 "Geist ED" fill=text
+classes/Object#0.9.0 Text 33 295 start "image: Image | Link" widths=125.8 font=14/400 "Geist ED" fill=text
+classes/Object#0.10.0 Text 33 315 start "inReplyTo: Object | Link" widths=153.7 font=14/400 "Geist ED" fill=text
+classes/Object#0.11.0 Text 33 335 start "location: Object | Link" widths=141.8 font=14/400 "Geist ED" fill=text
+classes/Object#0.12.0 Text 33 355 start "preview: Link | Object" widths=141.3 font=14/400 "Geist ED" fill=text
+classes/Object#0.13.0 Text 33 375 start "published: xsd:dateTime" widths=159.7 font=14/400 "Geist ED" fill=text
+classes/Object#0.14.0 Text 33 395 start "replies: Collection" widths=117.3 font=14/400 "Geist ED" fill=text
+classes/Object#0.15.0 Text 33 415 start "startTime: xsd:dateTime" widths=158.8 font=14/400 "Geist ED" fill=text
+classes/Object#0.16.0 Text 33 435 start "summary: xsd:string | rdf:langString" widths=235.5 font=14/400 "Geist ED" fill=text
+classes/Object#0.17.0 Text 33 455 start "tag: Object | Link" widths=111.1 font=14/400 "Geist ED" fill=text
+classes/Object#0.18.0 Text 33 475 start "updated: xsd:dateTime" widths=150.4 font=14/400 "Geist ED" fill=text
+classes/Object#0.19.0 Text 33 495 start "url: xsd:anyURI | Link" widths=137.5 font=14/400 "Geist ED" fill=text
+classes/Object#0.20.0 Text 33 515 start "to: Object | Link" widths=103.1 font=14/400 "Geist ED" fill=text
+classes/Object#0.21.0 Text 33 535 start "bto: Object | Link" widths=111.4 font=14/400 "Geist ED" fill=text
+classes/Object#0.22.0 Text 33 555 start "cc: Object | Link" widths=104.9 font=14/400 "Geist ED" fill=text
+classes/Object#0.23.0 Text 33 575 start "bcc: Object | Link" widths=113.2 font=14/400 "Geist ED" fill=text
+classes/Object#0.24.0 Text 33 595 start "mediaType: MIME Media Type" widths=193.5 font=14/400 "Geist ED" fill=text
+classes/Object#0.25.0 Text 33 615 start "duration: xsd:duration" widths=144.5 font=14/400 "Geist ED" fill=text
+classes/Link#label Text 151 1729 middle "Link" widths=28.6 font=14/500 "Geist ED" fill=text
+classes/Link#0.0.0 Text 30 1763 start "href: xsd:anyURI" widths=108.6 font=14/400 "Geist ED" fill=text
+classes/Link#0.1.0 Text 30 1783 start "rel: RFC5988 or HTML5 Link Relation" widths=241.9 font=14/400 "Geist ED" fill=text
+classes/Link#0.2.0 Text 30 1803 start "mediaType: MIME Media Type" widths=193.5 font=14/400 "Geist ED" fill=text
+classes/Link#0.3.0 Text 30 1823 start "name: xsd:string | rdf:langString" widths=211.1 font=14/400 "Geist ED" fill=text
+classes/Link#0.4.0 Text 30 1843 start "hreflang: BCP47 Language Tag" widths=201.8 font=14/400 "Geist ED" fill=text
+classes/Link#0.5.0 Text 30 1863 start "height: xsd:nonNegativeInteger" widths=206.5 font=14/400 "Geist ED" fill=text
+classes/Link#0.6.0 Text 30 1883 start "width: xsd:nonNegativeInteger" widths=202 font=14/400 "Geist ED" fill=text
+classes/Link#0.7.0 Text 30 1903 start "preview: Link | Object" widths=141.3 font=14/400 "Geist ED" fill=text
+classes/Activity#label Text 151 705 middle "Activity" widths=51.8 font=14/500 "Geist ED" fill=text
+classes/Activity#0.0.0 Text 70 739 start "actor: Object | Link" widths=123.8 font=14/400 "Geist ED" fill=text
+classes/Activity#0.1.0 Text 70 759 start "object: Object | Link" widths=130.6 font=14/400 "Geist ED" fill=text
+classes/Activity#0.2.0 Text 70 779 start "target: Object | Link" widths=129.8 font=14/400 "Geist ED" fill=text
+classes/Activity#0.3.0 Text 70 799 start "result: Object | Link" widths=127.3 font=14/400 "Geist ED" fill=text
+classes/Activity#0.4.0 Text 70 819 start "origin: Object | Link" widths=126.2 font=14/400 "Geist ED" fill=text
+classes/Activity#0.5.0 Text 70 839 start "instrument: Object | Link" widths=161 font=14/400 "Geist ED" fill=text
+classes/IntransitiveActivity#label Text 151 929 middle "IntransitiveActivity" widths=127.8 font=14/500 "Geist ED" fill=text
+classes/Collection#label Text 151 1033 middle "Collection" widths=67.9 font=14/500 "Geist ED" fill=text
+classes/Collection#0.0.0 Text 34.5 1067 start "totalItems: xsd:nonNegativeInteger" widths=232.3 font=14/400 "Geist ED" fill=text
+classes/Collection#0.1.0 Text 34.5 1087 start "current: CollectionPage | Link" widths=192.9 font=14/400 "Geist ED" fill=text
+classes/Collection#0.2.0 Text 34.5 1107 start "first: CollectionPage | Link" widths=172.2 font=14/400 "Geist ED" fill=text
+classes/Collection#0.3.0 Text 34.5 1127 start "last: CollectionPage | Link" widths=169.4 font=14/400 "Geist ED" fill=text
+classes/Collection#0.4.0 Text 34.5 1147 start "items: Object | Link" widths=125.9 font=14/400 "Geist ED" fill=text
+classes/OrderedCollection#label Text 151 1237 middle "OrderedCollection" widths=122.6 font=14/500 "Geist ED" fill=text
+classes/CollectionPage#label Text 151 1341 middle "CollectionPage" widths=101.6 font=14/500 "Geist ED" fill=text
+classes/CollectionPage#0.0.0 Text 63.5 1375 start "partOf: Link | Collection" widths=154.9 font=14/400 "Geist ED" fill=text
+classes/CollectionPage#0.1.0 Text 63.5 1395 start "next: CollectionPage | Link" widths=174.8 font=14/400 "Geist ED" fill=text
+classes/CollectionPage#0.2.0 Text 63.5 1415 start "prev: CollectionPage | Link" widths=174.2 font=14/400 "Geist ED" fill=text
+classes/OrderedCollectionPage#label Text 151 1505 middle "OrderedCollectionPage" widths=156.3 font=14/500 "Geist ED" fill=text
+classes/OrderedCollectionPage#0.0.0 Text 34.5 1539 start "startIndex: xsd:nonNegativeInteger" widths=232.8 font=14/400 "Geist ED" fill=text
+notes/n1#label Text 151 1641 middle "disjoint with Object" widths=126.5 font=14/400 "Geist ED" fill=text

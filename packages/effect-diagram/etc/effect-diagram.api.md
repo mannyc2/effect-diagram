@@ -27237,6 +27237,7 @@ interface Placed {
     // (undocumented)
     readonly height: number;
     readonly labels?: Float64Array | undefined;
+    readonly problems?: ReadonlyArray<Problem_2.Problem> | undefined;
     readonly routes: ReadonlyArray<Float64Array>;
     readonly unmet: ReadonlyArray<Rule_2>;
     // (undocumented)

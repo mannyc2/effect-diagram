@@ -15,19 +15,22 @@
  *   within `effectBundledFromMermaid`.
  * - Docs pages (step 13): `bun run docs:build`, then each page of apps/docs/dist/pages.json against its row in
  *   `docs.pages` (bench/lib/docs.ts says what a page's bytes are). A page with no row fails, and so does a row with
- *   no page; `--docs-rows` writes a missing row at the first measurement plus 10%. A page whose scripts hold Effect
- *   UI's development code or Effect's devtools fails.
+ *   no page; `--docs-rows` writes a missing row at the first measurement plus 10%, and lowers a row its page beats
+ *   to the same figure (rows never rise here). A page whose scripts hold Effect UI's development code or Effect's
+ *   devtools fails.
  */
 import { createHash } from "node:crypto"
 import * as fs from "node:fs"
 import * as path from "node:path"
 import { build, EFFECT_INSIDE, OUTSIDE, schemaModules } from "../lib/bytes.ts"
-import { APP, buildDocs, type DocsRow, firstRow, measureDocs, withDocs } from "../lib/docs.ts"
+import { APP, buildDocs, type DocsRow, firstRow, lowered, measureDocs, withDocs } from "../lib/docs.ts"
 import { budgets, entries, finish, n, ROOT, SOURCE } from "../lib/workspace.ts"
 
 const B = budgets()
 const failures: Array<string> = []
 const lines: Array<string> = []
+/** The docs rows --docs-rows lowered, printed after the rows weighed (and not counted among them). */
+const lowerings: Array<string> = []
 const pending: Array<string> = []
 const lockFile = path.join(ROOT, "bench/pages.lock.json")
 const lock: Record<string, string> = fs.existsSync(lockFile) ? JSON.parse(fs.readFileSync(lockFile, "utf8")) : {}
@@ -125,9 +128,10 @@ if (relock) fs.writeFileSync(lockFile, `${JSON.stringify(nextLock, null, 2)}\n`)
 // Docs pages: the site as built, each page's own files (bench/lib/docs.ts).
 const DOCS_NOTE = "Step 13: each docs page's bytes, measured by bench/gates/bytes.ts after `bun run docs:build` " +
   "(bench/lib/docs.ts): its HTML, assets/site.css and the closure of its entry scripts over their static imports, " +
-  "each gzipped at level 6 and summed; fonts and thumbnails, which load after the page, are not counted. A row " +
-  "starts at its first measurement plus 10%, rounded up to the next 100 B (--docs-rows writes it); it falls freely " +
-  "and rises only through FRICTION.md."
+  "each gzipped at level 6 and summed; fonts and thumbnails, which load after the page, are not counted, nor an " +
+  "island's code and state that load on its first use (its loader is). A row starts at its first measurement plus " +
+  "10%, rounded up to the next 100 B (--docs-rows writes it, and lowers a row its page beats to the same figure); " +
+  "it falls freely and rises only through FRICTION.md."
 const docsRows: Record<string, DocsRow> = B.docs?.pages ?? {}
 // Step 14: the character's chunk loads after idle, on pages with tours, so no page's row counts it; it has its own.
 const CHUNKS_NOTE = "Step 14: each script chunk a page loads after it is idle (the character), weighed as a page's " +
@@ -144,6 +148,9 @@ if (fs.existsSync(path.join(APP, "package.json"))) {
     const adding = process.argv.includes("--docs-rows")
     const added: Record<string, DocsRow> = {}
     const addedChunks: Record<string, DocsRow> = {}
+    // Rows a page or chunk beats, lowered by --docs-rows (each with its old budget, for the report).
+    const lower: Record<string, DocsRow> = {}
+    const lowerChunks: Record<string, DocsRow> = {}
     for (const chunk of chunks) {
       for (const held of chunk.development) failures.push(`docs chunk ${chunk.name}: ${held}`)
       const row = chunkRows[chunk.name]
@@ -161,6 +168,11 @@ if (fs.existsSync(path.join(APP, "package.json"))) {
       if (chunk.bytes > row.budget) {
         failures.push(`docs chunk ${chunk.name}: ${n(chunk.bytes)} B gzip > ${n(row.budget)}`)
       }
+      const less = adding ? lowered(row, chunk.bytes, commit, "14") : undefined
+      if (less !== undefined) {
+        lowerChunks[chunk.name] = less
+        lowerings.push(`docs chunk ${chunk.name}: row ${n(row.budget)} -> ${n(less.budget)} B (lowered)`)
+      }
       lines.push(`docs chunk ${chunk.name} (${chunk.files.length} files): ${n(chunk.bytes)} / ${n(row.budget)} B`)
     }
     for (const name of Object.keys(chunkRows)) {
@@ -172,7 +184,7 @@ if (fs.existsSync(path.join(APP, "package.json"))) {
       for (const held of page.development) failures.push(`docs page ${page.path}: ${held}`)
       const row = docsRows[page.path]
       if (row === undefined) {
-        if (adding) added[page.path] = firstRow(page.bytes, commit)
+        if (adding) added[page.path] = firstRow(page.bytes, commit, "13")
         else {
           failures.push(
             `docs page ${page.path} has no row in bench/budgets.json docs.pages (${
@@ -183,6 +195,11 @@ if (fs.existsSync(path.join(APP, "package.json"))) {
         continue
       }
       if (page.bytes > row.budget) failures.push(`docs page ${page.path}: ${n(page.bytes)} B gzip > ${n(row.budget)}`)
+      const less = adding ? lowered(row, page.bytes, commit, "13") : undefined
+      if (less !== undefined) {
+        lower[page.path] = less
+        lowerings.push(`docs ${page.path}: row ${n(row.budget)} -> ${n(less.budget)} B (lowered)`)
+      }
       lines.push(`docs ${page.path}: ${n(page.bytes)} / ${n(row.budget)} B`)
     }
     const built = new Set(pages.map((p) => p.path))
@@ -191,12 +208,13 @@ if (fs.existsSync(path.join(APP, "package.json"))) {
         failures.push(`docs page ${page} has a row in bench/budgets.json but the build has no such page`)
       }
     }
-    if (Object.keys(added).length > 0 || Object.keys(addedChunks).length > 0) {
+    const changed = [added, addedChunks, lower, lowerChunks].some((rows) => Object.keys(rows).length > 0)
+    if (changed) {
       const file = path.join(ROOT, "bench/budgets.json")
-      const allChunks = { ...chunkRows, ...addedChunks }
+      const allChunks = { ...chunkRows, ...lowerChunks, ...addedChunks }
       const docs = {
         note: B.docs?.note ?? DOCS_NOTE,
-        pages: { ...docsRows, ...added },
+        pages: { ...docsRows, ...lower, ...added },
         ...(Object.keys(allChunks).length === 0
           ? {}
           : { chunksNote: B.docs?.chunksNote ?? CHUNKS_NOTE, chunks: allChunks })
@@ -213,5 +231,6 @@ if (fs.existsSync(path.join(APP, "package.json"))) {
 }
 
 for (const line of lines) console.log(`  ${line}`)
+for (const line of lowerings) console.log(`  ${line}`)
 console.log(`  pending (no export or fixture yet): ${pending.length} rows`)
 finish("bytes", failures, `${lines.length} weighed, ${pending.length} pending`)

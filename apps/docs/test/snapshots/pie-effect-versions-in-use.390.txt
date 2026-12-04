@@ -1,0 +1,52 @@
+pie 390x300
+canvas #ffffff #111418
+categorical.0 #e69f00 #e69f00
+categorical.1 #56b4e9 #56b4e9
+categorical.2 #009e73 #2bb98f
+categorical.3 #f0e442 #f0e442
+categorical.4 #0072b2 #4a9fdf
+categorical.5 #d55e00 #f07b3f
+categorical.6 #cc79a7 #d98db8
+edge #565e69 #989fa8
+ink-00000003060d #000000 #03060d
+ink-1a202803060d #1a2028 #03060d
+text #1a2028 #eceff2
+text2 #535c66 #b5bbc2
+textOnAccent #ffffff #03060d
+slices/effect 4.0 Path 100.8 105.2 131.8 105.2 160.3 122.2 175.2 149.4 190 176.6 188.8 209.8 172 235.9 155.2 262 125.5 276.8 94.6 274.5 95.5 261.9 96.4 249.2 97.4 236.5 114.4 237.7 130.7 229.6 140 215.2 149.2 200.9 149.9 182.7 141.7 167.7 133.5 152.7 117.8 143.4 100.8 143.4 100.8 130.7 100.8 118 100.8 105.2 z fill=categorical.4 stroke=canvas strokeWidth=1.5
+slices/effect 3.22 Path 94.6 274.5 73.5 273 53.7 263.6 39.1 248.2 48.4 239.4 57.6 230.7 66.9 222 74.9 230.5 85.7 235.6 97.4 236.5 96.4 249.2 95.5 261.9 94.6 274.5 z fill=categorical.0 stroke=canvas strokeWidth=1.5
+slices/effect 3.22.rim Path 94.6 274.5 73.5 273 53.7 263.6 39.1 248.2 fill=none stroke=edge strokeWidth=1
+slices/effect 3.20 Path 39.1 248.2 24.9 233.1 16.7 213.4 16 192.8 28.8 192.3 41.5 191.9 54.2 191.5 54.5 202.9 59 213.7 66.9 222 57.6 230.7 48.4 239.4 39.1 248.2 z fill=categorical.2 stroke=canvas strokeWidth=1.5
+slices/effect 3.21 Path 16 192.8 15.4 173.5 21.3 154.7 32.9 139.3 43 146.9 53.2 154.5 63.4 162.1 57.1 170.6 53.8 180.9 54.2 191.5 41.5 191.9 28.8 192.3 16 192.8 z fill=categorical.5 stroke=canvas strokeWidth=1.5
+slices/effect 4.1 Path 32.9 139.3 42.6 126.2 55.9 116.3 71.2 110.6 75.6 122.5 80.1 134.4 84.5 146.3 76.1 149.4 68.8 154.9 63.4 162.1 53.2 154.5 43 146.9 32.9 139.3 z fill=categorical.6 stroke=canvas strokeWidth=1.5
+slices/effect 3.18 Path 71.2 110.6 76.8 108.5 82.7 107 88.6 106.1 90.4 118.7 92.3 131.3 94.1 143.9 90.8 144.3 87.6 145.2 84.5 146.3 80.1 134.4 75.6 122.5 71.2 110.6 z fill=categorical.1 stroke=canvas strokeWidth=1.5
+slices/effect 3.18.rim Path 71.2 110.6 76.8 108.5 82.7 107 88.6 106.1 fill=none stroke=edge strokeWidth=1
+slices/26 other lines Path 88.6 106.1 92.6 105.5 96.7 105.2 100.8 105.2 100.8 118 100.8 130.7 100.8 143.4 98.5 143.4 96.3 143.5 94.1 143.9 92.3 131.3 90.4 118.7 88.6 106.1 z fill=categorical.3 stroke=canvas strokeWidth=1.5
+slices/26 other lines.rim Path 88.6 106.1 92.6 105.5 96.7 105.2 100.8 105.2 fill=none stroke=edge strokeWidth=1
+title Text 16 37.1 start "effect downloads in a week\nby release line (61.8 million)" widths=268.2 265.1 font=20/600 leading=28 "Geist ED" fill=text
+slices/effect 4.0.share Text 166.4 196.6 middle "51%" widths=22.8 font=12/600 "Geist ED" fill=textOnAccent
+slices/effect 3.22.share Text 72.6 253.6 middle "12%" widths=22.6 font=12/600 "Geist ED" fill=ink-1a202803060d
+slices/effect 3.20.share Text 40.1 219.5 middle "12%" widths=22.6 font=12/600 "Geist ED" fill=ink-1a202803060d
+slices/effect 3.21.share Text 38.1 174.6 middle "11%" widths=20.1 font=12/600 "Geist ED" fill=ink-00000003060d
+slices/effect 4.1.share Text 61.4 141.7 middle "9.1%" widths=25.1 font=12/600 "Geist ED" fill=ink-1a202803060d
+slices/effect 4.0.swatch Rect 217.5 100 12 12 r3 fill=categorical.4
+slices/effect 4.0.name Text 237.5 111 start "effect 4.0" widths=64.1 font=14/400 "Geist ED" fill=text
+slices/effect 4.0.legend-share Text 374 111 end "51%" widths=25.4 font=14/400 "Geist ED" fill=text2
+slices/effect 3.22.swatch Rect 217.5 128 12 12 r3 fill=categorical.0 stroke=edge strokeWidth=1
+slices/effect 3.22.name Text 237.5 139 start "effect 3.22" widths=72.1 font=14/400 "Geist ED" fill=text
+slices/effect 3.22.legend-share Text 374 139 end "12%" widths=25.3 font=14/400 "Geist ED" fill=text2
+slices/effect 3.20.swatch Rect 217.5 156 12 12 r3 fill=categorical.2
+slices/effect 3.20.name Text 237.5 167 start "effect 3.20" widths=72.7 font=14/400 "Geist ED" fill=text
+slices/effect 3.20.legend-share Text 374 167 end "12%" widths=25.3 font=14/400 "Geist ED" fill=text2
+slices/effect 3.21.swatch Rect 217.5 184 12 12 r3 fill=categorical.5
+slices/effect 3.21.name Text 237.5 195 start "effect 3.21" widths=68.8 font=14/400 "Geist ED" fill=text
+slices/effect 3.21.legend-share Text 374 195 end "11%" widths=22 font=14/400 "Geist ED" fill=text2
+slices/effect 4.1.swatch Rect 217.5 212 12 12 r3 fill=categorical.6
+slices/effect 4.1.name Text 237.5 223 start "effect 4.1" widths=60.2 font=14/400 "Geist ED" fill=text
+slices/effect 4.1.legend-share Text 374 223 end "9.1%" widths=27.7 font=14/400 "Geist ED" fill=text2
+slices/effect 3.18.swatch Rect 217.5 240 12 12 r3 fill=categorical.1 stroke=edge strokeWidth=1
+slices/effect 3.18.name Text 237.5 251 start "effect 3.18" widths=68.6 font=14/400 "Geist ED" fill=text
+slices/effect 3.18.legend-share Text 374 251 end "3.4%" widths=31.2 font=14/400 "Geist ED" fill=text2
+slices/26 other lines.swatch Rect 217.5 268 12 12 r3 fill=categorical.3 stroke=edge strokeWidth=1
+slices/26 other lines.name Text 237.5 279 start "26 other lines" widths=89.2 font=14/400 "Geist ED" fill=text
+slices/26 other lines.legend-share Text 374 279 end "2.3%" widths=31.3 font=14/400 "Geist ED" fill=text2

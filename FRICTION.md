@@ -54,7 +54,8 @@ merged, the lead's run); bytes `.`, `./Layout`, `./types/flowchart/mermaid`, `./
 page, and lines steps 2 and 5 and treemap's row (the five declared exports and `Diagram.codes`, lane exports); bytes
 `./types/flowchart/mermaid` and lines step 7 and the package (lane speed-3, the flowchart's forms' needs for
 U-near8-open); bytes `.`, `./types/flowchart/mermaid` and `./types/swimlane/mermaid`, and lines step 7 (the lead's merge of lanes
-exports and speed-3).
+exports and speed-3); lines step 12, bytes `./ui` and the board page (BoardView's description written without Effect UI's Markdown
+parser, lane docs-weight).
 
 ## 2026-12-02: effect-diagram-ui → effect-diagram/ui, the views join the package
 
@@ -3530,6 +3531,232 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   catalog checks cover every type's rules, a change to `Diagram.fields`) moves the check out of this entry and gives
   the other types the same report (NOTES.md, "Step 13: examples (ex-graphs-grid)", rules naming no part).
 
+## 2026-12-04: bytes docs page /, 174,900 -> 179,900 (the gallery grows)
+
+- Step and commit: 13 (lane ex-charts-maps), 9a0d26a7; the row in that commit
+- Measurement: 179,867 B gzip by `bun bench/gates/bytes.ts` after `bun run docs:build` on the lane (load 35.22),
+  rounded up to 100 B; 179,862 at f9b366eb, the own rows' facts read again. Rewrite at eaa52ad3, which the lane merged, weighs 172,592 (bun bench/gates/bytes.ts, the lead's
+  measurement), so the lane adds 7,270 B.
+- Cause: the lane's 23 drawn examples replace planned cards, and each has a gallery entry that the home page's
+  search island carries: title, story, cite, url and `head`, the first six lines of the text
+  (apps/docs/src/build.ts). Measured on the built page by cutting one entry out and gzipping again:
+  xychart-keeling-curve's entry first cost 5,627 B, its head holding both of its 824-value series lines; the others
+  about 320 B each, their stories longer than the catalog's one-liners they replace (367 characters on average
+  against 186 for the other examples).
+- Smaller changes tried: xychart-keeling-curve's model given its accessible description and axis titles (written as
+  `accDescr`, `x-axis "year"` and `y-axis "ppm"`), so its head holds one series line, not two: 182,288 -> 179,867;
+  its entry now costs 3,205 B.
+- Win it back: build.ts's `head` takes six lines whatever their length. Capped at 300 characters, the 17 heads longer
+  than that give back 3,777 B on this page (keeling's 6,732 characters the longest, the next 2,021); the lead's call,
+  since the search reads it.
+
+## 2026-12-04: lines, step 12 UI, 980 -> 1,050
+
+- Step and commit: 12 (lane docs-weight, step 13's item 5b), the commit that adds this entry and the row
+- Measurement: +1,048 code lines by `bun bench/gates/lines.ts --step 12` on the lane with this commit's
+  ui/BoardView.ts, rounded up to 10; +980 without it (the row, full). The package 35,184 of 40,900.
+- Cause: BoardView's `said` (feature 52, a drawing's description as HTML for a screen reader) parsed the description
+  with Effect UI's `MarkdownParser` and wrote it with `Markdown.view`, so every page with a drawing that hydrates (a
+  board) or renders one through the ui views carried the parser, 23,292 B gzip. It now writes the blocks Markdown
+  writes, itself: paragraphs, headings from h3, lists nested by indent (with lazy and blank-separated lines), tables
+  and their alignment; 77 code lines where the parser's call was 9. Marks inside a line stay words, as a diagram's
+  label means them (an asterisk, a backtick, an address). test/ui/server.test.ts holds the output equal to
+  `Markdown.view`'s for 13 texts, and of the docs' 142 descriptions built before and after (`bun run docs:build` on
+  rewrite eaa52ad3 and on the lane), 141 are the same byte for byte; the other, sequence-dns-recursive's, names
+  www.example.com, which the parser made a link. Pages, built on rewrite eaa52ad3 with only this ui/BoardView.ts and
+  weighed as bench/lib/docs.ts weighs them: the six boards' pages 195,949-208,080 -> 173,084-185,215 B (22,858 to
+  22,865 less each), the type pages 22,876 less each, /play 467,052 -> 444,199.
+- Smaller changes tried: the parser loaded lazily (`Component.lazy`): the server renders at budget 0 and writes the
+  fallback, so the page has no description (feature 52's test fails); lists left flat, +1,029, but a tree's
+  description (treemap's, treeview's: 9 of the docs' pages) lost its levels.
+- Win it back: ui/BoardView.ts's `blocks`: a table's alignment and an ordered list's start are parts no description
+  the library writes uses today.
+
+## 2026-12-04: bytes ./ui, 27,900 -> 28,600, and the board page, 84,900 -> 85,600
+
+- Step and commit: 12 (lane docs-weight, step 13's item 5b), 49a8fcc3 (Step: 12, ui/BoardView.ts); the rows in the
+  commit that adds this entry
+- Measurement: `bun bench/gates/bytes.ts` on the lane at 669ce205: `./ui` 28,520 B gzip, the board page 85,598, each
+  rounded up to 100 B. On rewrite eaa52ad3, the same gate: 27,827 and 84,889 (+693 and +709).
+- Cause: the gate weighs these rows with Effect and Effect UI outside the bundle, so Effect UI's Markdown parser,
+  which BoardView's `said` called before, never counted in them, and the blocks written in its place (paragraphs,
+  headings, nested lists, tables: the lines entry above) count in full. With Effect inside, as the docs' pages ship
+  it, the same change takes 22,858 to 22,865 B off each board's page (`bun run docs:build`, weighed as
+  bench/lib/docs.ts weighs a page): 195,949-208,080 -> 173,084-185,215 B on eaa52ad3.
+- Smaller changes tried: those of the lines entry above (the parser loaded lazily; lists left flat).
+- Win it back: as the lines entry above: a table's alignment and an ordered list's start, which no description the
+  library writes uses today.
+
+## 2026-12-04: Layout.Placed.problems, what the composer found on the way
+
+- Step and commit: 4, 89891232 (the field, and withGroups and settle filling it); 7, a76dd7e7 (the graph kit maps
+  each to the author's rule); 8a, 8a8224b2 (swimlane's laned engine keeps both runs'); the API report in the commit
+  that adds this entry
+- Why: a group laid out by an engine that does not honour a rule its parts carry is said by the composer as
+  `unhonored`, but withGroups is an `Engine`, whose `Placed` had no field for it, so the problem was made and dropped:
+  a flowchart group with `engine: "manual"` and an `Align` over two of its parts drew with no problem at all
+  (test/Flowchart.test.ts, "says a rule a group's own engine does not honour, and a rule that names no part"; it
+  failed before, with `[]`). The clash, the pin against the flow and the rule that names no part (step 4's items 4, 6
+  and 7) are the composer's too, and travel the same way. Optional, so a custom engine's `Placed` is unchanged.
+- Declaration diff, Layout.ts (src/ has it; research/synthesis/api/Layout.ts to follow):
+
+  ```diff
+   export interface Placed {
+     ...
+     readonly labels?: Float64Array | undefined
+  +  /**
+  +   * What the composer found on the way, each `at` a rule's place in the graph's `rules` (`/layout/rules/2`), which
+  +   * a drawing maps to the model's: a rule a group's engine does not honour, a clash, a pin against the flow, a rule
+  +   * that names no part.
+  +   */
+  +  readonly problems?: ReadonlyArray<Problem.Problem> | undefined
+   }
+  ```
+- API report: packages/effect-diagram/etc/effect-diagram.api.md regenerated by `bun run api --local` (one line,
+  `readonly problems?: ReadonlyArray<Problem_2.Problem> | undefined;`). API.md: regenerated by `python3 -I
+  research/tools/api_md.py research/synthesis plan/API.md` once applied (lead).
+
+## 2026-12-04: lines, step 7 Flowchart, 1,560 -> 1,640, and type swimlane, 150 -> 180
+
+- Step and commit: 7, a76dd7e7 (the kit's stacked form, +46 net code lines), 9a7535bf (`Kit.Spec.narrow`, +18), 50692449
+  (a box with compartments wraps its name at its rows, 0), 34479dca (the stacked form stacks groups, +19), c4030dc2 (a
+  self loop's label beside its loop, +1); 8a, df7e559c (swimlane's lanes as wide as their rows, the narrow form, lanes
+  widened for a line)
+- Measurement: step 7 1,639 code lines and type swimlane 222 (its row 150 plus 25%: 187), by `bun bench/gates/lines.ts
+  --step 7` at 62ed60dd and again at 4a564ccd (rewrite eaa52ad3 merged, the kit's engines changed), then 1,640 at
+  c4030dc2 (the loop's label), against 1,556 and 161 at 068eca16 by the same command (a worktree at that commit); each
+  commit's share by loc.py's method over packages/effect-diagram/src at the commit and its parent. Rounded up to 10:
+  step 7 1,640; swimlane's row 180 (225 with its 25%)
+- Cause: the lead's items 1 and 8 (the stacked form, last, for every graph kit type, where boxes side by side
+  scroll; four swimlane lanes of real words within 390 px and no line outside the lanes), and two the held rows
+  found: a class name broken inside a word with room to spare (`OrderedCollectionP-` over `age`), and flows or
+  regions side by side in the stacked form (five agent flows needed 970 px at 390, state's three regions 1,044).
+  Then finding 11, the lead's call: a self loop's label beside its loop, not a label's width past it (+1).
+- Smaller changes tried: requirement's own stacked form went (8a8224b2, -26 lines there); the stacked order reuses
+  the layered engine's `flowOrder`, and the narrow width the kit's measure; the group order is one function out of
+  `prepare` (lint's 200-line limit).
+- Win it back: swimlane's compaction and its lane growth are two passes over the routed scene that a laned engine
+  doing both inside the layout would not need.
+
+## 2026-12-04: the graph kit's engines, layered, grid and manual -> layered and manual, grid offered by the host
+
+- Step and commit: 7, 12167b1d (`Kit.engines`); 8a, 4a564ccd (the six kit types' module docs say their engines)
+- The engines a graph kit type ships (agentflow, class, er, requirement, state and use case alike:
+  `ClassDiagram.engines` and its drawable's): before `["layered", "grid", "manual"]`, after `["layered", "manual"]`.
+  The types that run grid keep listing it themselves: architecture (grid, layered, stress, manual), block and c4
+  (manual, layered, grid), swimlane (layered, grid, manual, each with lanes) and flowchart (layered, stress, grid,
+  tree, manual, rail, as plan/API.md declares).
+- Declaration diff: none in the declared types (`engines: ReadonlyArray<Layout.Engine>` either way; the API report is
+  unchanged). The value, in internal/graph.ts:
+  ```diff
+  -/** A graph's engines: layered first (the default), then grid and manual. */
+  -export const engines: ReadonlyArray<Layout.Engine> = [Compose.layered, Compose.grid, Compose.manual]
+  +/**
+  + * A graph's engines: layered first (the default), then manual. Grid is the host's to offer by name
+  + * (`Layout.provide([Layout.grid])`) for a model that names it, so a class diagram never loads it; the types that run
+  + * it (architecture, block, c4, swimlane, flowchart) list it themselves.
+  + */
+  +export const engines: ReadonlyArray<Layout.Engine> = [Compose.layered, Compose.manual]
+  ```
+- Behaviour: a model of a kit type that names `engine: "grid"` (or a `Group` rule that names it) is drawn by grid
+  when the host offers it, `Diagram.draw(ClassDiagram)(model).pipe(Effect.provide(Layout.provide([Layout.grid])))`,
+  as Layout.Engines declares ("each type brings the engines it uses"; "engines a host offers by name, for models and
+  files that name one the type does not ship"). Without the offer the name is said as `unknown-engine` (a warning at
+  /layout/engine, its fix naming layered) and layered draws, the scene otherwise the one the model naming no engine
+  gets. test/KitEngines.test.ts holds both for each of the six on its guide example, the offered drawing equal to the
+  one a drawable that ships grid makes. No docs example, corpus input or test named grid for these types.
+- Precedent: Mermaid 11 ships ELK as a package the host registers (`mermaid.registerLayoutLoaders(elkLayouts)`); a
+  diagram that names `layout: elk` without it is drawn with dagre and a logged warning. Effect's optional services
+  (a `Context.Reference` with a default, which Layout.Engines is).
+- Bytes, gzip, `bun bench/gates/bytes.ts`: before at 62ed60dd (these types' sources as at bc7f2517, the merge just
+  before the change; only gitgraph and treemap changed between them), after at 4a564ccd:
+  - agentflow 42,068 -> 36,818, draw 38,041 -> 32,829, mermaid 54,326 -> 49,070
+  - class 42,036 -> 36,793, draw 38,030 -> 32,812, mermaid 54,586 -> 49,335
+  - er 41,998 -> 36,747, draw 37,959 -> 32,738, mermaid 54,150 -> 48,903
+  - requirement 41,678 -> 36,460, draw 38,041 -> 32,825, mermaid 53,389 -> 48,136
+  - state 41,865 -> 36,616, draw 37,936 -> 32,698, mermaid 54,637 -> 49,424
+  - use case 42,280 -> 37,034, draw 38,483 -> 33,241, mermaid 54,678 -> 49,426
+
+  About 5.2 KB from each: the whole grid engine (its placement and router, and the gap router 6d097709 added), not only
+  the follow-up's 1.7 KB. Each is under its row from before the follow-up and under its own measurement at 068eca16
+  (class 37,755), so the follow-up's raises of these 18 rows are withdrawn and each row falls to its measurement at
+  c1d3f712 (a self loop's label, c4030dc2, adds 8 to 31 B), rounded up to 100 B, with a `lowered` note: agentflow
+  38,500 -> 36,900, draw 34,400 -> 32,900, mermaid 51,900 -> 49,100; class 38,400 -> 36,900, 34,300 -> 32,900,
+  52,100 -> 49,400; er 38,400 -> 36,800, 34,200 -> 32,800, 51,700 -> 49,000; requirement 38,100 -> 36,500, 34,300 ->
+  32,900, 50,800 -> 48,200; state 38,300 -> 36,700, 34,200 -> 32,800, 52,100 -> 49,500; use case 38,800 -> 37,100,
+  34,800 -> 33,300, 52,300 -> 49,500 (measured 36,835, 32,840, 49,090; 36,811, 32,832, 49,356; 36,758, 32,754,
+  48,927; 36,468, 32,849, 48,167; 36,630, 32,716, 49,438; 37,053, 33,258, 49,438). Unchanged: `.` and
+  `./Layout` (they export `Layout.grid`), the types that run grid, the board, flowchart and toy pages, and the docs
+  pages (within a few bytes: /t/class 228,127 -> 228,138).
+- Lines: none (internal/graph.ts keeps its count; the types' docs are comments).
+- Win it back: nothing to win back; this entry is a fall.
+
+## 2026-12-04: bytes, the types that run grid, ./Layout, ., and the pages that hold them (about +4.3 KB each)
+
+- Step and commit: 4, 89891232, 6738e29c, 6d097709; 7, a76dd7e7, 9a7535bf, 34479dca, c4030dc2; 8a, df7e559c; 8b,
+  f9157903
+- Measurement: `bun bench/gates/bytes.ts` at c1d3f712 (rewrite eaa52ad3 merged, the kit's engines as the entry above
+  leaves them, a self loop's label beside its loop), against 068eca16 by the same command in a worktree at that commit,
+  every row there passing; the commits between measured the same way. New rows, the measurement rounded up to 100 B
+  (row, measured at 068eca16 -> now: new row):
+  - `.` 116,800 (116,746 -> 121,921): 122,000; `./Layout` 26,600 (26,570 -> 30,045): 30,100
+  - `./types/flowchart/mermaid` 57,000 (56,980 -> 61,366): 61,400 (`./types/flowchart` and `/draw` stay in their rows)
+  - architecture 43,300, draw 39,000, mermaid 52,700 (40,979, 36,457, 50,411 -> 45,496, 40,943, 54,925): 45,500,
+    41,000, 55,000; block 41,700, 37,500, 52,700 (38,875, 34,773, 50,696 -> 43,154, 39,042, 55,031): 43,200, 39,100,
+    55,100; c4 42,100, 37,600, 52,700 (39,009, 34,744, 51,059 -> 43,263, 39,022, 55,369): 43,300, 39,100, 55,400;
+    swimlane 39,600, 35,200, 53,500 (38,963, 34,709, 53,414 -> 43,949, 39,660, 58,415): 44,000, 39,700, 58,500
+  - pages: board 84,900 (84,889 -> 89,414): 89,500; flowchart draw only 53,100 (51,448 -> 55,895): 55,900; flowchart
+    from Mermaid 72,000 (69,924 -> 74,413): 74,500; toy draw only 36,800 (36,049 -> 38,312): 38,400
+  - docs pages: /e/png-cli-draw 15,100 (13,652 -> 16,257): 16,300; /e/format-mermaid-roundtrip 14,700 (13,337 ->
+    15,966): 16,000; /e/genui-paste-text 15,800 (14,337 -> 16,946): 17,000; /e/state-tcp-connection 13,400 (12,092 ->
+    14,567): 14,600; /e/usecase-gtfs-realtime 10,900 (9,884 -> 11,161): 11,200
+  - Not raised: agentflow, class, er, requirement, state and use case, each under its row since the grid engine left
+    them; their rows fall (the entry above).
+- Cause, by commit (`./types/architecture` and `./Layout`, gzip): 89891232 +782 and +783 (step 4's items 4 to 7: the
+  clash, the pin against the flow, the rule naming no part, `flowOrder`, the problems withGroups passed on); a76dd7e7
+  +606 and 0 (the stacked form); 6738e29c +956 and +1,008 (the manual engine's lines beside the parts they would cross,
+  nested, and their labels: c4's column and notes forms, item 2); f9157903 +173 (architecture's narrow form); 6d097709
+  +1,693 and +1,684 (the grid engine's route by the gaps round a part, item 3); 9a7535bf +116; 50692449 +9; 34479dca
+  +162; c4030dc2 +19 and 0 (a self loop's label beside its loop). Swimlane's own df7e559c +680. Each lands in every type
+  that runs grid and the composer and in every page that draws one; `.` and `./Layout` export every engine.
+- Smaller changes tried: the gap router reuses grid's `routeAll` and the kit's square restyle and draws only the
+  lines the square way would run through a part (none of the other examples' routes changed); the composer's detours
+  run for the manual engine only; the grid engine left the six kit types that never asked for it (the entry above).
+- Win it back: none planned. The composer's detours (about 1 KB) serve the manual engine alone, but every graph type
+  ships manual, so moving them out of the composer would spare no type.
+
+## 2026-12-04: the merge of rewrite eaa52ad3 into lane/ex-graphs-grid (bc7f2517): no row rises from it
+
+- Step and commit: the merge, bc7f2517 (this lane at 0df65908 and rewrite at eaa52ad3, both from 068eca16)
+- Measurement: every package entry weighed as `bun bench/gates/bytes.ts` weighs it (bench/lib/bytes.ts's `build`,
+  Effect outside, the source condition, each tree's own bench/lib), in each commit's tree from `git archive`:
+  068eca16, eaa52ad3, 0df65908 and bc7f2517. The figures match bytes.ts's own at 068eca16 and 62ed60dd. The pages,
+  the docs pages and the character's chunk by `bun bench/gates/bytes.ts` at c1d3f712.
+- Shares: `.` 116,746 at 068eca16; rewrite's side +0 (116,746 at eaa52ad3: its package changes are gitgraph's and
+  treemap's, which `.` does not hold); this lane's side +5,141 (121,887 at 0df65908, the bytes entry above); merged,
+  121,887. Rewrite's side moved only `./types/gitgraph` (+89, draw +107, mermaid +228) and `./types/treemap` (+142,
+  +132, +136), which this lane's side leaves alone, each in its row. The home page `/` holds both sides' examples:
+  173,205 of 174,900. The character's chunk: 123,482 of 135,900, as first measured.
+- Cause: none from the merge; `.` rises by this lane's share alone (the bytes entry above, 122,000 at c1d3f712).
+- Smaller changes tried: none.
+- Win it back: none planned.
+
+## 2026-12-04: bytes, the board page, 89,500 -> 90,200, and the docs page /, 28,100 -> 28,300 (the lead's merge of lanes docs-weight, ex-charts-maps and ex-graphs-grid's follow-up)
+
+- Step and commit: the lead's merge of lane/docs-weight (7ec49ced) and lane/ex-graphs-grid (f6d7fee0) into rewrite
+  c84cef8e, where lane ex-charts-maps is merged; the rows in the merge commit
+- Measurement: `bun bench/gates/bytes.ts` on the merged tree (2026-12-04): the board page 90,153 B (lane docs-weight
+  alone 85,598, its item 5b's BoardView description written without Effect UI's Markdown parser, which the row weighs
+  outside; lane ex-graphs-grid alone 89,414, compose's honest rules, the stacked form, the manual engine's lines beside
+  the parts; from 84,889 at their common base: +709 and +4,525, together +5,264); the docs page `/` 28,260 B (lane
+  docs-weight's gallery 25,504 at 669ce205, ex-charts-maps' 23 cards 28,060 with it, ex-graphs-grid's three cards
+  +200); each rounded up to 100 B.
+- Cause: each lane raised or set these rows through its own entry above, each measured without the other's change.
+  Merged, the increments add. The gallery grows by a card for each example drawn.
+- Smaller changes tried: none at the merge; each increment is its lane's, with what that lane tried.
+- Win it back: the gallery card's `head` capped at 300 characters (ex-charts-maps' entry above: 3,777 B on the page
+  before docs-weight), queued for lane ex-features-2.
+
 ## 2026-12-04: `check --fix` applies the problems' fixes, never salvage's removals (lane fixes, behaviour)
 
 - Step and commit: 11, f3adca7e
@@ -3765,3 +3992,33 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   117,966, 14 B less, not kept, since a one- or two-letter name's reach is one, not none; the old words with the new
   rule, 21 B less again.
 - Win it back: none planned.
+
+## 2026-12-04: bytes ., 122,000 -> 123,400, ./ui, 28,600 -> 29,400, the board page, 90,200 -> 90,800, the flowchart page, draw only, 55,900 -> 56,500, and from Mermaid, 74,500 -> 75,000, and the toy page, draw only, 38,400 -> 38,800 (lane fixes merged with rewrite 7e35b29e)
+
+- Step and commit: 15, the merge of rewrite 7e35b29e into lane/fixes; the rows in that commit.
+- Measurement: each row weighed as `bun bench/gates/bytes.ts` weighs it (bench/lib/bytes.ts `build`, gzip) at the
+  base both sides share (eaa52ad3), the lane (78f8da18), rewrite (7e35b29e) and the merged tree; `bun
+  bench/gates/bytes.ts` on the merged tree gives the same merged figures and fails these six rows alone (380 weighed,
+  the docs pages and chunks inside their rows). Each rounded up to 100 B:
+  - `.`: the base 116,746; the lane's share +1,234 (117,980, its row 118,000); rewrite's +5,175 (121,921, its row
+    122,000); merged 123,366.
+  - ./ui: 27,827; the lane +776 (28,603, its row 28,700); rewrite +693 (28,520, its row 28,600); merged 29,305.
+  - The board page: 84,889; the lane +760 (85,649, its row 85,700); rewrite +5,264 (90,153, its row 90,200); merged
+    90,754.
+  - The flowchart page, draw only: 51,448; the lane +625 (52,073, its row 53,100); rewrite +4,447 (55,895, its row
+    55,900); merged 56,413.
+  - The flowchart page, from Mermaid: 69,924; the lane +684 (70,608, its row 72,000); rewrite +4,489 (74,413, its row
+    74,500); merged 74,916.
+  - The toy page, draw only: 36,049; the lane +670 (36,719, its row 36,800); rewrite +2,263 (38,312, its row 38,400);
+    merged 38,793.
+
+  `.`, ./ui and the board page are rows both sides changed; the three pages are rewrite's rows alone, which the
+  lane's share takes past them. Lines: no row both sides changed; on the merged tree every type and family is inside
+  its rows (`bun bench/gates/lines.ts`: graphs 3,649 of 4,850, grid 1,460 of 3,310, trees 1,470 of 1,480, charts
+  4,012 of 5,990) and the package 35,976 of 40,900.
+- Cause: two lines of work in one row, each measured without the other: the lane's legible, `ink`, count words, the
+  reach and the face's five glyphs; rewrite's layout follow-up (the kit's stacked form, compose's honest rules, the
+  manual engine's lines) and docs-weight. Merged, the shares add; gzip puts the merged figure 189 B under to 211 B
+  over their sum.
+- Smaller change tried: none at the merge; each share is its side's, with what that side tried in its entries above.
+- Win it back: as each side's entries say.

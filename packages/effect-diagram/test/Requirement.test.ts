@@ -133,6 +133,51 @@ describe("RequirementDiagram", () => {
     expect(Math.max(...xs)).toBeGreaterThan(contrast!.x + contrast!.width)
   })
 
+  it("stacks a rank too wide for 390 px in one column, its lines beside it, every word kept", () => {
+    // Four of WCAG 2.2's success criteria, by name, that one page satisfies: a rank four boxes wide, which scrolled at
+    // 390 side by side.
+    const text = `requirementDiagram
+  element page {
+    type: "web page"
+  }
+  requirement contrast {
+    id: "1.4.3"
+    text: "Contrast (Minimum)"
+  }
+  requirement resize {
+    id: "1.4.4"
+    text: "Resize Text"
+  }
+  requirement reflow {
+    id: "1.4.10"
+    text: "Reflow"
+  }
+  requirement nontext {
+    id: "1.4.11"
+    text: "Non-text Contrast"
+  }
+  page - satisfies -> contrast
+  page - satisfies -> resize
+  page - satisfies -> reflow
+  page - satisfies -> nontext`
+    const { scene, problems } = draw(read(text), 390)
+    expect(scene.fit.form).toBe("stacked")
+    expect(scene.width * scene.fit.scale).toBeLessThanOrEqual(390)
+    expect(problems.filter((p) => p.severity !== "info")).toEqual([])
+    const boxes = scene.marks.filter((m) => m._tag === "Rect" && m.role === "node")
+    const middles = boxes.map((m) => (m._tag === "Rect" ? m.x + m.width / 2 : 0))
+    expect(boxes.length).toBe(5)
+    expect(Math.max(...middles) - Math.min(...middles)).toBeLessThan(2)
+    const right = Math.max(...boxes.map((m) => (m._tag === "Rect" ? m.x + m.width : 0)))
+    const xs = scene.marks.flatMap((m) =>
+      m._tag === "Path" && m.role === "edge" ? m.outline.points.filter((_, i) => i % 2 === 0) : []
+    )
+    expect(Math.max(...xs)).toBeGreaterThan(right)
+    const drawn = scene.marks.flatMap((m) => (m._tag === "Text" ? m.lines.join(" ").split(/\s+/) : []))
+    const said = [...text.matchAll(/text: "([^"]+)"/g)].flatMap((m) => (m[1] ?? "").split(" "))
+    expect([...said, "page", "contrast", "resize", "reflow", "nontext"].filter((w) => !drawn.includes(w))).toEqual([])
+  })
+
   it("writes what it reads", () => {
     const text = `requirementDiagram
   accDescr: what the shop must do

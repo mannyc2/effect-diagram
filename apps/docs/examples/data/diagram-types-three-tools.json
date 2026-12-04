@@ -1,0 +1,179 @@
+{
+  "mermaid": {
+    "source": "Mermaid's documentation, the Diagram Syntax list in its sidebar (Examples and Grid Layout, which are not types, left out)",
+    "url": "https://mermaid.js.org/syntax/flowchart.html",
+    "version": "12.4.1",
+    "fetched": "2026-12-04",
+    "pages": [
+      {
+        "slug": "flowchart",
+        "title": "Flowchart"
+      },
+      {
+        "slug": "swimlanes",
+        "title": "Swimlanes Diagram"
+      },
+      {
+        "slug": "sequenceDiagram",
+        "title": "Sequence Diagram"
+      },
+      {
+        "slug": "classDiagram",
+        "title": "Class Diagram"
+      },
+      {
+        "slug": "stateDiagram",
+        "title": "State Diagram"
+      },
+      {
+        "slug": "entityRelationshipDiagram",
+        "title": "Entity Relationship Diagram"
+      },
+      {
+        "slug": "userJourney",
+        "title": "User Journey"
+      },
+      {
+        "slug": "gantt",
+        "title": "Gantt"
+      },
+      {
+        "slug": "pie",
+        "title": "Pie Chart"
+      },
+      {
+        "slug": "quadrantChart",
+        "title": "Quadrant Chart"
+      },
+      {
+        "slug": "requirementDiagram",
+        "title": "Requirement Diagram"
+      },
+      {
+        "slug": "usecase",
+        "title": "Use Case Diagram"
+      },
+      {
+        "slug": "gitgraph",
+        "title": "GitGraph (Git) Diagram"
+      },
+      {
+        "slug": "c4",
+        "title": "C4 Diagram"
+      },
+      {
+        "slug": "mindmap",
+        "title": "Mindmaps"
+      },
+      {
+        "slug": "timeline",
+        "title": "Timeline"
+      },
+      {
+        "slug": "zenuml",
+        "title": "ZenUML"
+      },
+      {
+        "slug": "sankey",
+        "title": "Sankey"
+      },
+      {
+        "slug": "xyChart",
+        "title": "XY Chart"
+      },
+      {
+        "slug": "block",
+        "title": "Block Diagram"
+      },
+      {
+        "slug": "packet",
+        "title": "Packet"
+      },
+      {
+        "slug": "kanban",
+        "title": "Kanban"
+      },
+      {
+        "slug": "architecture",
+        "title": "Architecture"
+      },
+      {
+        "slug": "radar",
+        "title": "Radar"
+      },
+      {
+        "slug": "eventmodeling",
+        "title": "Event Modeling"
+      },
+      {
+        "slug": "treemap",
+        "title": "Treemap"
+      },
+      {
+        "slug": "venn",
+        "title": "Venn"
+      },
+      {
+        "slug": "ishikawa",
+        "title": "Ishikawa"
+      },
+      {
+        "slug": "wardley",
+        "title": "Wardley"
+      },
+      {
+        "slug": "cynefin",
+        "title": "Cynefin"
+      },
+      {
+        "slug": "treeView",
+        "title": "TreeView"
+      },
+      {
+        "slug": "agentflow",
+        "title": "Agentflow"
+      }
+    ]
+  },
+  "pele": {
+    "source": "pele 1.13.0 on npm: its per-type entries, dist/esm/diagrams/*.js in the package",
+    "url": "https://registry.npmjs.org/pele/-/pele-1.13.0.tgz",
+    "version": "1.13.0",
+    "fetched": "2026-12-04",
+    "entries": [
+      "agentflow",
+      "architecture",
+      "block",
+      "c4",
+      "class",
+      "cynefin",
+      "er",
+      "eventmodeling",
+      "flowchart",
+      "gantt",
+      "gitGraph",
+      "info",
+      "ishikawa",
+      "journey",
+      "kanban",
+      "mindmap",
+      "packet",
+      "pie",
+      "quadrantChart",
+      "radar",
+      "railroad",
+      "requirement",
+      "sankey",
+      "sequence",
+      "state",
+      "swimlane",
+      "timeline",
+      "treeView",
+      "treemap",
+      "usecase",
+      "venn",
+      "wardley",
+      "xychart"
+    ]
+  }
+}

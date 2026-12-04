@@ -24,7 +24,7 @@ import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import { Command, Component, Mount, Subscription, UiSchema } from "effect/ui"
 import type { View } from "effect/ui"
-import { Html, HtmlSubscription, Markdown, MarkdownParser } from "effect/ui/html"
+import { Html, HtmlSubscription } from "effect/ui/html"
 import type * as Board from "../Board.ts"
 import * as Diagram from "../Diagram.ts"
 import { pressedAt, viewOf } from "../internal/board.ts"
@@ -193,15 +193,99 @@ const svgOf = <Msg>(h: Html.H<Msg>, scene: Scene.Scene, o: Options) => {
   )
 }
 
-/** The description as HTML for a screen reader (feature 52): headings from h3, lists, tables. Hidden from sight. */
+/** A table row's cells: split at the pipes no backslash escapes, the outer pipes dropped. */
+const cellsOf = (line: string): ReadonlyArray<string> =>
+  line.replace(/^\|/, "").replace(/(?<!\\)\|$/, "").split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, "|"))
+
+/** A delimiter row's alignment per column, when the line is one for `n` columns. */
+const alignsOf = (line: string | undefined, n: number) => {
+  const cells = line?.includes("-") === true ? cellsOf(line) : []
+  return cells.length === n && cells.every((c) => /^:?-+:?$/.test(c))
+    ? cells.map((c) => (c.endsWith(":") ? (c[0] === ":" ? "center" : "right") : c[0] === ":" ? "left" : undefined))
+    : undefined
+}
+
+const BLOCK = /^(#{1,6}([ \t]|$)|[-*+][ \t]|\d{1,9}[.)][ \t])/
+/** A list item: its indent, its bullet or number and delimiter, the spaces after, its text. */
+const ITEM = /^( *)(?:([-*+])|(\d{1,9})([.)]))( {1,4}|[ \t]+)(.*)$/
+
+/**
+ * Markdown's blocks as its view writes them, the words as they are: paragraphs, headings from h3, lists (nested by
+ * indent, each item's lines those indented to its text or lazily continuing it) and tables.
+ */
+const blocks = <Msg>(h: Html.H<Msg>, raw: ReadonlyArray<string>): Array<View.Content<Msg>> => {
+  const lines = raw.map((l) => l.trim())
+  const indent = (j: number) => raw[j]?.search(/\S/) ?? -1
+  const out: Array<View.Content<Msg>> = []
+  let text: Array<string> = []
+  const p = () => {
+    if (text.length > 0) out.push(h.p.children(text.join("\n")))
+    text = []
+  }
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i] ?? ""
+    const heading = /^(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?$/.exec(line)
+    const item = ITEM.exec(raw[i] ?? "")
+    const head = line.includes("|") ? cellsOf(line) : []
+    const aligns = head.length === 0 ? undefined : alignsOf(lines[i + 1], head.length)
+    if (line === "") p()
+    else if (heading !== null) {
+      p()
+      out.push(h.el(`h${Math.min(6, (heading[1] ?? "").length + 2)}`).children(heading[2] ?? ""))
+    } else if (item !== null && (text.length === 0 || item[3] === undefined || Number(item[3]) === 1)) {
+      p()
+      const items: Array<Array<string>> = []
+      let col = 0
+      // The next item: one with the same mark, not inside the last item's text.
+      const sibling = (j: number) => {
+        const it = ITEM.exec(raw[j] ?? "")
+        return it !== null && (it[2] ?? it[4]) === (item[2] ?? item[4]) && (items.length === 0 || indent(j) < col)
+          ? it
+          : undefined
+      }
+      for (; i < lines.length; i++) {
+        const it = sibling(i)
+        if (it !== undefined) {
+          col = it[0].length - (it[6] ?? "").length
+          items.push([it[6] ?? ""])
+        } else if (lines[i] === "") {
+          // A blank line ends the list, unless more of the item or its next item follows.
+          const next = lines.findIndex((l, j) => j > i && l !== "")
+          if (next < 0 || (sibling(next) === undefined && indent(next) < col)) break
+          items.at(-1)?.push("")
+        } else if (indent(i) >= col) items.at(-1)?.push((raw[i] ?? "").slice(col))
+        else if (lines[i - 1] !== "" && !BLOCK.test(lines[i] ?? "")) items.at(-1)?.push(lines[i] ?? "")
+        else break
+      }
+      i--
+      const lis = items.map((lines) => h.li.children(...blocks(h, lines)))
+      out.push(
+        item[3] === undefined ? h.ul.children(...lis) : h.ol.attr("start", String(Number(item[3]))).children(...lis)
+      )
+    } else if (aligns !== undefined) {
+      p()
+      const row = (cells: ReadonlyArray<string>, th: boolean) =>
+        h.tr.children(...cells.map((c, j) => (th ? h.th : h.td).style({ textAlign: aligns[j] }).children(c)))
+      const body = []
+      for (i += 2; i < lines.length && lines[i] !== "" && !BLOCK.test(lines[i] ?? ""); i++) {
+        body.push(row(cellsOf(lines[i] ?? ""), false))
+      }
+      out.push(h.table.children(h.thead.children(row(head, true)), h.tbody.children(...body)))
+      i--
+    } else text.push(line)
+  }
+  p()
+  return out
+}
+
+/**
+ * The description as HTML for a screen reader (feature 52), as Markdown writes it (`blocks`): no parser, so a page
+ * with a drawing carries none. Hidden from sight.
+ */
 const said = <Msg>(h: Html.H<Msg>, scene: Scene.Scene) =>
   scene.description === ""
     ? []
-    : [
-      Markdown.view(h, MarkdownParser.parseMarkdownLenient(scene.description).document, {
-        views: { Heading: (h, { level }, content) => h.el(`h${Math.min(6, level + 2)}`).children(content) }
-      }).attrs({ class: "ed-said", style: HIDDEN })
-    ]
+    : [h.div.attrs({ class: "ed-said", style: HIDDEN }).children(...blocks(h, scene.description.split("\n")))]
 
 /**
  * A scene as an `svg` element with title, description and a viewBox.

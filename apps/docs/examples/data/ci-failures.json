@@ -1,0 +1,90 @@
+{
+  "at": "d20b2142",
+  "command": "git log rewrite --no-merges: sentences saying a check failed or naming an r11 audit finding, plants left out",
+  "failures": [
+    {
+      "commit": "9c4558e0",
+      "date": "2026-12-04",
+      "subject": "treemap-federal-agencies: the remainder cells' look rule names its text colour, so they read in the dark scheme",
+      "sentence": "With `fill: \"muted\"` alone the treemap inked those cells #1a2028 (the light scheme's dark text, which inkOn picks when it cannot read a token), 1.02:1 on muted's dark value in r11's audit;",
+      "found": "audit"
+    },
+    {
+      "commit": "99c4c437",
+      "date": "2026-12-04",
+      "subject": "character tests: a type page draws the example the build draws (its type's first level-1 row in the catalog), and the tests load only the examples their pages draw",
+      "sentence": "After the merge the flowchart page's test form drew the first level-1 flowchart file by name (now a feature example) where the build draws the catalog's first, and the frame test, in happy-dom, failed loading an example that makes a file URL at load. files.ts gains `examplesOf(ids)`.",
+      "found": "failed"
+    },
+    {
+      "commit": "31d19962",
+      "date": "2026-12-04",
+      "subject": "docs: the CLI examples run the bin through the repository's node_modules, which bench/plant.ts's clone also has",
+      "sentence": "The scratch clone copies only the root node_modules, so apps/docs/node_modules/effect-diagram was missing there and four code checks failed in the plant's baseline.",
+      "found": "failed"
+    },
+    {
+      "commit": "f26db90e",
+      "date": "2026-12-03",
+      "subject": "testing.laws: the line form's round trip first, before drawTotal parses each sample's JSON",
+      "sentence": "Agentflow's sample 36 holds a record whose keys begin \"\" and a backslash, sample 29 a meta whose keys begin \"\" and NUL; once drawTotal streamed all 50 samples' JSON through Diagram.prefixes, the line form (Jsonc.parse) read 29's NUL as a backslash and roundTrip failed, three runs in four. roundTrip reads 29 before 36, so run first it holds (5 of 5).",
+      "found": "failed"
+    },
+    {
+      "commit": "4f2b9c4b",
+      "date": "2026-12-03",
+      "subject": "ui: the view draws every form itself; the board page with BoardView; the probe's page renders",
+      "sentence": "The probe's firstBoard page gets a Model Schema (Effect UI serializes each instance's Model by it; with none the render failed) and measures with the bundled tables, as server and browser must.",
+      "found": "failed"
+    },
+    {
+      "commit": "cf41c06e",
+      "date": "2026-12-03",
+      "subject": "testing: the laws sample models with a look of their own",
+      "sentence": "All 33 types pass every law with their looks; the 14 that failed first failed for the look (a floor drawn above its own steps), which the arbitrary's bounds now keep out (NOTES.md, FRICTION.md).",
+      "found": "failed"
+    },
+    {
+      "commit": "2052cd1d",
+      "date": "2026-12-02",
+      "subject": "graph kit: the middles' loop names no edge it does not read",
+      "sentence": "graph kit: the middles' loop names no edge it does not read. tsc's noUnusedParameters (TS6133) failed on the edge the loop no longer reads since its middles are keyed by index.",
+      "found": "failed"
+    },
+    {
+      "commit": "ad62743a",
+      "date": "2026-12-02",
+      "subject": "Text: a word no longer breaks at a full stop, so Britain.Some stays whole",
+      "sentence": "The audit's lost word goes.",
+      "found": "audit"
+    },
+    {
+      "commit": "a3a8ad16",
+      "date": "2026-12-02",
+      "subject": "gantt: the setting slot's words built in a PURE IIFE, not spread at module level",
+      "sentence": "gantt: the setting slot's words built in a PURE IIFE, not spread at module level. bench/gates/pure.ts failed on gantt/mermaid.ts:83 (`of: [...SETTINGS, ...LISTS]`, a module-level spread Bun keeps).",
+      "found": "failed"
+    },
+    {
+      "commit": "8ef64f5c",
+      "date": "2026-12-02",
+      "subject": "graph kit: a title widens the scene to hold it",
+      "sentence": "A drawing narrower than its title (state #19, #20: accTitle's title over a 126 px chain) left the title past the canvas: the r11 audit's dark contrast 1.08 and 3 clipped texts.",
+      "found": "audit"
+    },
+    {
+      "commit": "3d24960c",
+      "date": "2026-12-02",
+      "subject": "graph kit: an author's spacing held between 0 and 1,000 px, so every model draws a finite scene",
+      "sentence": "The state laws' generated models (seed 1) give spacing.node -1.8e308: the layered sums went NaN and drawTotal failed.",
+      "found": "failed"
+    },
+    {
+      "commit": "4809c53b",
+      "date": "2026-12-02",
+      "subject": "bench: the rewrite probe reports Text.measure unsupported until step 3",
+      "sentence": "Step 2 exports ./Text with its types only, so the hot row textWraps failed on a missing function instead of reporting unsupported like the other rows.",
+      "found": "failed"
+    }
+  ]
+}

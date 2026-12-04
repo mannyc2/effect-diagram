@@ -301,7 +301,8 @@
    "cite": "effect 4.1.7 src/SchemaAST.ts (in effect-diagram-spikes/baseline/node_modules/effect)"
   },
   "story": "The node classes behind every Schema the library is built on, from the exact pinned release.",
-  "group": "Class"
+  "group": "Class",
+  "needs": "lines to one parent sharing a trunk"
  },
  {
   "id": "state-promise",
@@ -391,7 +392,8 @@
    "url": "https://html.spec.whatwg.org/multipage/parsing.html"
   },
   "story": "A real state machine big enough to test layout, zoom and search.",
-  "group": "State"
+  "group": "State",
+  "needs": "a near form for a dense graph at phone width"
  },
  {
   "id": "er-osm-elements",
@@ -480,7 +482,8 @@
    "url": "https://www.postgresql.org/docs/current/catalogs.html"
   },
   "story": "pg_class, pg_attribute, pg_type, pg_namespace, pg_index, pg_constraint…: a wide real schema.",
-  "group": "Entity relationship"
+  "group": "Entity relationship",
+  "needs": "lines beside a column sharing channels"
  },
  {
   "id": "gantt-effect-v4-releases",
@@ -1609,7 +1612,8 @@
    "url": "https://www.rfc-editor.org/rfc/rfc8259"
   },
   "story": "The railroads json.org made famous, from the RFC.",
-  "group": "Railroad"
+  "group": "Railroad",
+  "needs": "a railroad that breaks a sequence inside a choice, an optional or a repetition into rows at 390 px"
  },
  {
   "id": "railroad-uri-abnf",
@@ -1626,7 +1630,8 @@
    "url": "https://www.rfc-editor.org/rfc/rfc3986"
   },
   "story": "The collected ABNF, rule by rule.",
-  "group": "Railroad"
+  "group": "Railroad",
+  "needs": "a railroad that breaks a sequence inside a choice, an optional or a repetition into rows at 390 px"
  },
  {
   "id": "railroad-semver",
@@ -1643,7 +1648,8 @@
    "url": "https://semver.org/"
   },
   "story": "Major.minor.patch, pre-release, build metadata.",
-  "group": "Railroad"
+  "group": "Railroad",
+  "needs": "a railroad that breaks a sequence inside a choice, an optional or a repetition into rows at 390 px"
  },
  {
   "id": "swimlane-drag-roles",
@@ -1776,7 +1782,8 @@
    "cite": "own: RW/research/brief/*.md"
   },
   "story": "Lead and subagents R2–R10 as flows with their inputs and outputs.",
-  "group": "Agent flow"
+  "group": "Agent flow",
+  "needs": "a public source: its briefs are private, and the docs are public"
  },
  {
   "id": "ishikawa-problem-codes",

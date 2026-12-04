@@ -24,9 +24,18 @@ export const describe = (model: Flowchart): string => {
   return `${head} of ${counts}${first === "" ? "" : `, starting: ${first}`}.`
 }
 
-/** The drawing under a type's name. `measured`: what the attempt's `needs` measured, when it did (flowchart's). */
-export const drawingOf = (type: string, measured?: typeof known): Diagram.Drawing<Flowchart> => (model, context) => {
-  const { spec, problems } = specOf(type, model)
+/**
+ * The drawing under a type's name. `measured`: what the attempt's `needs` measured, when it did (flowchart's);
+ * `adjust`: the type's change to the spec for the attempt (swimlane's narrow lanes).
+ */
+export const drawingOf = (
+  type: string,
+  measured?: typeof known,
+  adjust?: (spec: Kit.Spec, context: Diagram.Context) => Kit.Spec
+): Diagram.Drawing<Flowchart> =>
+(model, context) => {
+  const made = specOf(type, model)
+  const [spec, problems] = [adjust?.(made.spec, context) ?? made.spec, made.problems]
   return Run.map(
     Kit.draw(spec, context, undefined, measured?.(spec, context)),
     (scene) =>

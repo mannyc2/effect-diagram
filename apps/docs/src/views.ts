@@ -6,6 +6,7 @@
  * (`data-island`), and the build renders and splices the island's own root there, which the browser hydrates.
  */
 import type * as Problem from "effect-diagram/Problem"
+import type * as Scene from "effect-diagram/Scene"
 import { DiagramView, Responsive } from "effect-diagram/ui"
 import * as Schema from "effect/Schema"
 import { Head } from "effect/ui"
@@ -15,6 +16,7 @@ import type { Drawing } from "./draw.ts"
 import { custom, dataHead, ownTypeHref, ownTypeName } from "./Example.ts"
 import type { Example } from "./Example.ts"
 import { fromLabel } from "./islands/Gallery.ts"
+import { box as roomBox } from "./islands/Room.ts"
 import type { Page } from "./Page.ts"
 import type { Key } from "./types.ts"
 
@@ -36,6 +38,18 @@ export const sheetColumn = 960
 /** An island's place: the build renders the island's own root inside it. */
 export const island = (h: H, name: string, key: string): View.Content<never> =>
   h.div.attrs({ "data-island": name, id: key, class: `island island-${name.toLowerCase()}` })
+
+/**
+ * A type page's room: the width slider is an island (islands/Room.ts), and the box it sizes holds every form of the
+ * drawing, drawn at build time and switched by container queries as the box narrows.
+ */
+export const room = (h: H, forms: ReadonlyArray<{ readonly from: number; readonly scene: Scene.Scene }>) =>
+  h.div.attrs({ class: "room" }).children(
+    island(h, "Room", "room"),
+    h.div.attrs({ class: "room-frame" }).children(
+      h.div.attrs({ class: "room-box", id: roomBox }).children(Responsive(h, forms, { scheme: "auto" }))
+    )
+  )
 
 const prose = (h: H, text: string) => Markdown.view(h, MarkdownParser.parseMarkdownLenient(text).document)
 

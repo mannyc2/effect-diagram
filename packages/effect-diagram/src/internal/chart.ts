@@ -253,8 +253,27 @@ export const rules = (
       )
     }
   })
-  const unmet = (r: Layout.Rule, why: string) =>
-    void problems.push(problem("unmet", `/layout/rules/${Math.max(0, all.indexOf(r))}`, `${r._tag} not met: ${why}`))
+  const unmet = (r: Layout.Rule, why: string) => {
+    const at = `/layout/rules/${Math.max(0, all.indexOf(r))}`
+    if (!problems.some((p) => p.code === "unmet" && p.at === at)) {
+      problems.push(problem("unmet", at, `${r._tag} not met: ${why}`))
+    }
+  }
+  // A rule it honours that names no part, nor a name the chart knows (its own, `plot`, `legend`, `title`), does nothing.
+  const known = (t: string) =>
+    [type, "plot", "legend", "title"].includes(t) || parts.some((p) => t === `${p.collection}/${p.key}`)
+  for (const r of all) {
+    const names = r._tag === "Pin"
+      ? [r.part]
+      : r._tag === "Gap"
+      ? [r.from, r.to]
+      : r._tag === "Group"
+      ? [r.group]
+      : r._tag === "Port"
+      ? r.lines
+      : r.targets
+    if (honors.includes(r._tag) && !targetsOf(names, parts, type).some(known)) unmet(r, "it names no part")
+  }
   return {
     problems,
     unmet,

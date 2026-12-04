@@ -123,6 +123,28 @@ describe("ErDiagram", () => {
     ])
   })
 
+  it("puts a self relation's label beside its loop, out from the loop's middle, not a label's width past it", () => {
+    // GTFS's stops.txt names its parent station (er-gtfs-schedule): the loop is on the box's far side.
+    const { scene } = draw(read(`erDiagram
+  STOP ||--o{ STOP : parent_station
+  STOP {
+    string stop_id PK
+    string stop_name
+    string parent_station FK
+  }`))
+    const mark = (id: string) => scene.marks.find((m) => m.id === id)
+    const loop = mark("relationships/STOP->STOP")
+    const back = mark("relationships/STOP->STOP#back")
+    const box = mark("entities/STOP")
+    if (loop?._tag !== "Path" || back?._tag !== "Rect" || box?._tag !== "Rect") throw new Error("no loop, label or box")
+    // One cubic: its middle is (p0 + 3 p1 + 3 p2 + p3) / 8.
+    const p = loop.outline.points
+    const mid = (i: number) => ((p[i] ?? 0) + 3 * (p[i + 2] ?? 0) + 3 * (p[i + 4] ?? 0) + (p[i + 6] ?? 0)) / 8
+    expect(p.length).toBe(8)
+    expect(mid(0)).toBeGreaterThan(box.x + box.width)
+    expect([back.x - mid(0), back.y + back.height / 2 - mid(1)].map((n) => Math.round(n))).toEqual([6, 0])
+  })
+
   it("writes what it reads", () => {
     const text = `erDiagram
   accDescr: customers and their orders
@@ -144,5 +166,36 @@ describe("ErDiagram", () => {
     const written = Mermaid.write(mermaid)(m)
     expect(written.problems).toEqual([])
     expect(read(written.text)).toEqual(m)
+  })
+
+  it("stacks a rank too wide for 390 px in one column, its lines beside it, every word kept", () => {
+    const { scene, problems } = draw(
+      read(`erDiagram
+  CUSTOMER ||--o{ CUSTOMER-ORDER : places
+  CUSTOMER-ORDER ||--|{ ORDER-LINE : contains
+  ORDER-LINE }o--|| PRODUCT-ITEM : names
+  CUSTOMER ||--o{ SALES-INVOICE : receives
+  CUSTOMER ||--o{ POSTAL-ADDRESS : has
+  CUSTOMER ||--o{ CARD-PAYMENT : makes
+  CUSTOMER ||--o{ SUPPORT-TICKET : opens`),
+      390
+    )
+    expect(scene.fit.form).toBe("stacked")
+    expect(scene.width * scene.fit.scale).toBeLessThanOrEqual(390)
+    expect(problems.filter((p) => p.severity !== "info")).toEqual([])
+    const boxes = scene.marks.filter((m) => m._tag === "Rect" && m.role === "node")
+    const middles = boxes.map((m) => (m._tag === "Rect" ? m.x + m.width / 2 : 0))
+    expect(Math.max(...middles) - Math.min(...middles)).toBeLessThan(2)
+    const right = Math.max(...boxes.map((m) => (m._tag === "Rect" ? m.x + m.width : 0)))
+    const xs = scene.marks.flatMap((m) =>
+      m._tag === "Path" && m.role === "edge" ? m.outline.points.filter((_, i) => i % 2 === 0) : []
+    )
+    expect(Math.max(...xs)).toBeGreaterThan(right)
+    const drawn = scene.marks.flatMap((m) => (m._tag === "Text" ? m.lines.join(" ").split(/\s+/) : []))
+    for (
+      const word
+        of "CUSTOMER CUSTOMER-ORDER ORDER-LINE PRODUCT-ITEM SALES-INVOICE POSTAL-ADDRESS CARD-PAYMENT SUPPORT-TICKET places contains names receives has makes opens"
+          .split(" ")
+    ) expect(drawn).toContain(word)
   })
 })

@@ -162,6 +162,35 @@ const source = (d: Dag, k: number): number => (d.rev[k] ? d.to[k] : d.from[k]) ?
 const target = (d: Dag, k: number): number => (d.rev[k] ? d.from[k] : d.to[k]) ?? 0
 
 /**
+ * The nodes' ids in an order along the flow: each after the nodes whose lines lead to it, a line that closes a cycle
+ * turned as the ranks turn it, the graph's order among equals. An `Order` along the flow over them never fights a line.
+ */
+export const flowOrder = (g: Layout.Graph): Array<string> => {
+  const dag = acyclic(g, indexOf(g))
+  const n = g.nodes.length
+  const into = new Int32Array(n)
+  const next: Array<Array<number>> = Array.from({ length: n }, () => [])
+  for (const k of dag.es) {
+    next[source(dag, k)]?.push(target(dag, k))
+    bump(into, target(dag, k))
+  }
+  const ready: Array<number> = []
+  for (let v = 0; v < n; v++) if (into[v] === 0) ready.push(v)
+  const order: Array<string> = []
+  for (let v = ready.shift(); v !== undefined; v = ready.shift()) {
+    order.push(g.nodes[v]?.id ?? "")
+    for (const t of next[v] ?? []) {
+      into[t] = (into[t] ?? 0) - 1
+      if ((into[t] ?? 0) > 0) continue
+      let i = ready.length
+      while (i > 0 && (ready[i - 1] ?? 0) > t) i--
+      ready.splice(i, 0, t)
+    }
+  }
+  return order
+}
+
+/**
  * Ranks: the longest path over a Kahn order (`Order` along the flow adds precedence), then two rounds sliding each
  * node toward the side with more edges; `Rank` same and `Align` along the flow share a rank, `Rank` first and last
  * go to the ends. Normalised to start at 0.
@@ -670,15 +699,29 @@ const advance = (st: State): { readonly units: number; readonly done?: Layout.Pl
   return { units: st.N + st.m, done: finish(st) }
 }
 
-/** `Align` across the flow: the targets share their start, centre or end, re-placed within their layers. */
+/**
+ * `Align` across the flow: the targets share their start, centre or end, re-placed within their layers. Two rules
+ * owning one part's place across (a pin, an align) are met together where they agree, the align taking the line of
+ * the latest rule that holds a member; where they cannot, the later wins and the earlier is unmet.
+ */
 const alignAcross = (st: State): void => {
   const { x, W, pinU } = st
   const tb = st.dir === "TB" || st.dir === "BT"
-  for (const r of st.g.rules) {
-    if (r._tag !== "Align" || (r.axis === "x") !== tb) continue
-    const t = members(r.targets, st.index)
+  // The rule that owns each node's place across the flow: its pin's, then each align's as it is applied.
+  const owner = new Int32Array(st.N).fill(-1)
+  st.g.rules.forEach((r, i) => {
+    const v = r._tag === "Pin" ? st.index.get(r.part) : undefined
+    if (v !== undefined && !Number.isNaN(pinU[v] ?? NaN)) owner[v] = i
+  })
+  const aligns = st.g.rules.flatMap((r, i) =>
+    r._tag === "Align" && (r.axis === "x") === tb ? [{ r, i, t: members(r.targets, st.index) }] : []
+  )
+  for (const { r, i, t } of aligns) {
     if (t.length < 2) continue
     const at = r.at ?? "center"
+    const half = (v: number) => (at === "start" ? -(W[v] ?? 0) / 2 : at === "end" ? (W[v] ?? 0) / 2 : 0)
+    let held = -1
+    for (const v of t) if ((owner[v] ?? -1) > (held < 0 ? -1 : owner[held] ?? -1)) held = v
     let shared = at === "start" ? Infinity : at === "end" ? -Infinity : 0
     for (const v of t) {
       const xv = x[v] ?? 0
@@ -690,12 +733,12 @@ const alignAcross = (st: State): void => {
         : shared + xv
     }
     if (at === "center") shared /= t.length
+    if (held >= 0) shared = (pinU[held] ?? 0) + half(held)
     for (const v of t) {
-      pinU[v] = at === "start"
-        ? shared + (W[v] ?? 0) / 2
-        : at === "end"
-        ? shared - (W[v] ?? 0) / 2
-        : shared
+      // A later rule keeps its member where it put it.
+      if ((owner[v] ?? -1) > i) continue
+      pinU[v] = shared - half(v)
+      owner[v] = i
     }
     for (const layer of st.layers) {
       if (!layer.some((v) => t.includes(v))) continue
@@ -708,12 +751,18 @@ const alignAcross = (st: State): void => {
       }
       place(st, layer, want, weight)
     }
-    if (t.some((v) => Math.abs((x[v] ?? 0) - (pinU[v] ?? 0)) > 0.5)) st.unmet.push(r)
+  }
+  // Each rule against where its parts ended, so one a later rule moved is unmet: an align's members on one line, a
+  // pin's part at its own place.
+  for (const { r, t } of aligns) {
+    const at = r.at ?? "center"
+    const line = (v: number) => (x[v] ?? 0) + (at === "start" ? -1 : at === "end" ? 1 : 0) * (W[v] ?? 0) / 2
+    if (t.length > 1 && t.some((v) => Math.abs(line(v) - line(t[0] ?? 0)) > 0.5)) st.unmet.push(r)
   }
   for (const r of st.g.rules) {
     const v = r._tag === "Pin" ? st.index.get(r.part) : undefined
-    const p = v === undefined ? NaN : pinU[v] ?? NaN
-    if (v !== undefined && !Number.isNaN(p) && Math.abs((x[v] ?? 0) - p) > 0.5) st.unmet.push(r)
+    const p = r._tag !== "Pin" ? undefined : tb ? r.x : r.y
+    if (v !== undefined && p !== undefined && Math.abs((x[v] ?? 0) - p) > 0.5) st.unmet.push(r)
   }
   for (const { rule, t } of st.orderAcross) {
     for (let i = 1; i < t.length; i++) {

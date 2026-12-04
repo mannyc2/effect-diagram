@@ -1,0 +1,71 @@
+packet 1052x456
+border #808790 #6e757e
+canvas #ffffff #111418
+surface #ffffff #191d23
+text #1a2028 #eceff2
+text2 #535c66 #b5bbc2
+title Text 16 37.1 start "The TCP header, RFC 9293" widths=256.8 font=20/600 "Geist ED" fill=text
+fields/source-port#bit-0 Text 16 68.3 start "0" widths=8.1 font=12/500 "Geist ED" fill=text2
+fields/source-port#bit-15 Text 524 68.3 end "15" widths=12.6 font=12/500 "Geist ED" fill=text2
+fields/destination-port#bit-16 Text 528 68.3 start "16" widths=12.1 font=12/500 "Geist ED" fill=text2
+fields/destination-port#bit-31 Text 1036 68.3 end "31" widths=12.4 font=12/500 "Geist ED" fill=text2
+fields/source-port Rect 16 74 508 36 r4 fill=surface stroke=border strokeWidth=1
+fields/source-port#label Text 270 97 middle "Source Port" widths=77.3 font=14/400 "Geist ED" fill=text
+fields/destination-port Rect 528 74 508 36 r4 fill=surface stroke=border strokeWidth=1
+fields/destination-port#label Text 782 97 middle "Destination Port" widths=106.1 font=14/400 "Geist ED" fill=text
+fields/sequence-number#bit-32 Text 16 126.3 start "32" widths=15.1 font=12/500 "Geist ED" fill=text2
+fields/sequence-number#bit-63 Text 1036 126.3 end "63" widths=14.7 font=12/500 "Geist ED" fill=text2
+fields/sequence-number Rect 16 132 1020 36 r4 fill=surface stroke=border strokeWidth=1
+fields/sequence-number#label Text 526 155 middle "Sequence Number" widths=120.4 font=14/400 "Geist ED" fill=text
+fields/acknowledgment-number#bit-64 Text 16 184.3 start "64" widths=14.8 font=12/500 "Geist ED" fill=text2
+fields/acknowledgment-number#bit-95 Text 1036 184.3 end "95" widths=15 font=12/500 "Geist ED" fill=text2
+fields/acknowledgment-number Rect 16 190 1020 36 r4 fill=surface stroke=border strokeWidth=1
+fields/acknowledgment-number#label Text 526 213 middle "Acknowledgment Number" widths=170.6 font=14/400 "Geist ED" fill=text
+fields/data-offset#bit-96 Text 16 242.3 start "96" widths=14.5 font=12/500 "Geist ED" fill=text2
+fields/data-offset#bit-99 Text 140 242.3 end "99" widths=14.5 font=12/500 "Geist ED" fill=text2
+fields/rsrvd#bit-100 Text 144 242.3 start "100" widths=21 font=12/500 "Geist ED" fill=text2
+fields/rsrvd#bit-103 Text 268 242.3 end "103" widths=20.4 font=12/500 "Geist ED" fill=text2
+fields/cwr#bit-104 Text 286 242.3 middle "104" widths=20.5 font=12/500 "Geist ED" fill=text2
+fields/ece#bit-105 Text 318 242.3 middle "105" widths=20.6 font=12/500 "Geist ED" fill=text2
+fields/urg#bit-106 Text 350 242.3 middle "106" widths=20.2 font=12/500 "Geist ED" fill=text2
+fields/ack#bit-107 Text 382 242.3 middle "107" widths=19.3 font=12/500 "Geist ED" fill=text2
+fields/psh#bit-108 Text 414 242.3 middle "108" widths=20.4 font=12/500 "Geist ED" fill=text2
+fields/rst#bit-109 Text 446 242.3 middle "109" widths=20.2 font=12/500 "Geist ED" fill=text2
+fields/syn#bit-110 Text 478 242.3 middle "110" widths=17.8 font=12/500 "Geist ED" fill=text2
+fields/fin#bit-111 Text 510 242.3 middle "111" widths=14.6 font=12/500 "Geist ED" fill=text2
+fields/window#bit-112 Text 528 242.3 start "112" widths=17.3 font=12/500 "Geist ED" fill=text2
+fields/window#bit-127 Text 1036 242.3 end "127" widths=18.8 font=12/500 "Geist ED" fill=text2
+fields/data-offset Rect 16 248 124 36 r4 fill=surface stroke=border strokeWidth=1
+fields/data-offset#label Text 78 271 middle "Data Offset" widths=76.2 font=14/400 "Geist ED" fill=text
+fields/rsrvd Rect 144 248 124 36 r4 fill=surface stroke=border strokeWidth=1
+fields/rsrvd#label Text 206 271 middle "Rsrvd" widths=37.8 font=14/400 "Geist ED" fill=text
+fields/cwr Rect 272 248 28 36 r4 fill=surface stroke=border strokeWidth=1
+fields/cwr#label Text 271.8 300.3 start "CWR" widths=28.4 font=12/500 "Geist ED" fill=text
+fields/ece Rect 304 248 28 36 r4 fill=surface stroke=border strokeWidth=1
+fields/ece#label Text 306.4 318.3 start "ECE" widths=23.2 font=12/500 "Geist ED" fill=text
+fields/urg Rect 336 248 28 36 r4 fill=surface stroke=border strokeWidth=1
+fields/urg#label Text 337.5 300.3 start "URG" widths=25.1 font=12/500 "Geist ED" fill=text
+fields/ack Rect 368 248 28 36 r4 fill=surface stroke=border strokeWidth=1
+fields/ack#label Text 369.6 318.3 start "ACK" widths=24.7 font=12/500 "Geist ED" fill=text
+fields/psh Rect 400 248 28 36 r4 fill=surface stroke=border strokeWidth=1
+fields/psh#label Text 401.8 300.3 start "PSH" widths=24.3 font=12/500 "Geist ED" fill=text
+fields/rst Rect 432 248 28 36 r4 fill=surface stroke=border strokeWidth=1
+fields/rst#label Text 434.6 300.3 start "RST" widths=22.8 font=12/500 "Geist ED" fill=text
+fields/syn Rect 464 248 28 36 r4 fill=surface stroke=border strokeWidth=1
+fields/syn#label Text 466 300.3 start "SYN" widths=23.9 font=12/500 "Geist ED" fill=text
+fields/fin Rect 496 248 28 36 r4 fill=surface stroke=border strokeWidth=1
+fields/fin#label Text 510 270.3 middle "FIN" widths=19.5 font=12/500 "Geist ED" fill=text
+fields/window Rect 528 248 508 36 r4 fill=surface stroke=border strokeWidth=1
+fields/window#label Text 782 271 middle "Window" widths=52.6 font=14/400 "Geist ED" fill=text
+fields/checksum#bit-128 Text 16 340.3 start "128" widths=19.9 font=12/500 "Geist ED" fill=text2
+fields/checksum#bit-143 Text 524 340.3 end "143" widths=19.9 font=12/500 "Geist ED" fill=text2
+fields/urgent-pointer#bit-144 Text 528 340.3 start "144" widths=20 font=12/500 "Geist ED" fill=text2
+fields/urgent-pointer#bit-159 Text 1036 340.3 end "159" widths=19.8 font=12/500 "Geist ED" fill=text2
+fields/checksum Rect 16 346 508 36 r4 fill=surface stroke=border strokeWidth=1
+fields/checksum#label Text 270 369 middle "Checksum" widths=69.3 font=14/400 "Geist ED" fill=text
+fields/urgent-pointer Rect 528 346 508 36 r4 fill=surface stroke=border strokeWidth=1
+fields/urgent-pointer#label Text 782 369 middle "Urgent Pointer" widths=95.6 font=14/400 "Geist ED" fill=text
+fields/options#bit-160 Text 16 398.3 start "160" widths=20.2 font=12/500 "Geist ED" fill=text2
+fields/options#bit-191 Text 1036 398.3 end "191" widths=17 font=12/500 "Geist ED" fill=text2
+fields/options Rect 16 404 1020 36 r4 fill=surface stroke=border strokeWidth=1
+fields/options#label Text 526 427 middle "[Options]" widths=60.7 font=14/400 "Geist ED" fill=text

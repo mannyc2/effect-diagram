@@ -13,8 +13,8 @@ title Text 16 37.1 start "effect-diagram mcp, inside" widths=262.6 font=20/600 "
 boundaries/bin Rect 16 228 1020.3 587 r12 fill=subtle
 boundaries/serve Rect 30 270 974.3 196 r12 fill=muted
 boundaries/needs Rect 30 538 992.3 263 r12 fill=muted
-relations/agent->server Path 113 156 113 209.9 155.5 252.3 155.5 306.2 fill=none stroke=edge strokeWidth=1.5
-relations/agent->server#head0 Path 159.1 304.8 157.9 307.2 156.7 309.6 155.5 312 154.3 309.6 153.1 307.2 151.9 304.8 154.3 304.8 156.7 304.8 159.1 304.8 z fill=edge
+relations/agent->server Path 210 106 228.3 106 246.7 106 265 106 271.6 106 277 111.4 277 118 277 204.3 277 290.7 277 377 277 379.8 274.8 382 272 382 270.3 382 274.4 382 272.8 382 fill=none stroke=edge strokeWidth=1.5
+relations/agent->server#head0 Path 274.2 385.6 271.8 384.4 269.4 383.2 267 382 269.4 380.8 271.8 379.6 274.2 378.4 274.2 380.8 274.2 383.2 274.2 385.6 z fill=edge
 relations/server->verbs Path 267 382 313.2 382 353.7 382 399.9 382 fill=none stroke=edge strokeWidth=1.5
 relations/server->verbs#head0 Path 398.5 378.4 400.9 379.6 403.3 380.8 405.7 382 403.3 383.2 400.9 384.4 398.5 385.6 398.5 383.2 398.5 380.8 398.5 378.4 z fill=edge
 relations/verbs->refs Path 517.2 452 517.2 581.3 158.5 465 158.5 594.3 fill=none stroke=edge strokeWidth=1.5
@@ -33,8 +33,8 @@ elements/refs Path 44 618.7 44 593.8 273 593.8 273 618.7 273 668.6 273 718.4 273
 elements/refs#1 Path 44 618.7 44 643.6 273 643.6 273 618.7 fill=none stroke=accentLine strokeWidth=1
 elements/text Rect 411.7 600 229 187 r12 fill=accentTint stroke=accentLine strokeWidth=1
 elements/png Rect 779.3 600 229 187 r12 fill=accentTint stroke=accentLine strokeWidth=1
-boundaries/bin#back Rect 146.1 232 198.5 20 fill=subtle
-boundaries/bin#label Text 148.1 247 start "bin/effect-diagram.ts on Bun" widths=194.5 font=14/500 "Geist ED" fill=text2
+boundaries/bin#back Rect 22 232 198.5 20 fill=subtle
+boundaries/bin#label Text 24 247 start "bin/effect-diagram.ts on Bun" widths=194.5 font=14/500 "Geist ED" fill=text2
 boundaries/serve#back Rect 36 274 54.9 20 fill=muted
 boundaries/serve#label Text 38 289 start "Serving" widths=50.9 font=14/500 "Geist ED" fill=text2
 boundaries/needs#back Rect 218.5 542 160.3 40 fill=muted
@@ -46,8 +46,8 @@ elements/types#label Text 878.8 357 middle "«container»\nTypes\n[Diagram.types
 elements/refs#label Text 158.5 680 middle "«container database»\nRefs\n[Agent.refs, in memory]\nDiagrams by ref; past 64,\nthe least recently used goes" widths=140.6 30.1 152.3 163 184.1 font=14/400 leading=20 "Geist ED" fill=text
 elements/text#label Text 526.2 648.5 middle "«container»\nText\n[Text.layerTables,\nlayerFontsBuiltin]\nMeasures words in the\nbuiltin face, embedded" widths=76.7 29.3 114.5 115.9 147.5 148.3 font=14/400 leading=20 "Geist ED" fill=text
 elements/png#label Text 893.8 668.5 middle "«container»\nPNG writer\n[Png.layerWasm]\nresvg in WASM" widths=76.7 71.6 110.7 98.6 font=14/400 leading=20 "Geist ED" fill=text
-relations/agent->server#back Rect 23.6 209.1 104.6 44 r3 fill=canvas
-relations/agent->server#label Text 75.9 226.1 middle "Calls tools\n[MCP on stdio]" widths=68.4 96.6 font=14/400 leading=20 "Geist ED" fill=text
+relations/agent->server#back Rect 224.7 194 104.6 44 r3 fill=canvas
+relations/agent->server#label Text 277 211 middle "Calls tools\n[MCP on stdio]" widths=68.4 96.6 font=14/400 leading=20 "Geist ED" fill=text
 relations/server->verbs#back Rect 313 370 40.9 24 r3 fill=canvas
 relations/server->verbs#label Text 333.5 387 middle "Runs" widths=32.9 font=14/400 "Geist ED" fill=text
 relations/verbs->refs#back Rect 288.8 511.1 98 24 r3 fill=canvas

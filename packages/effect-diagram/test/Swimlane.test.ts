@@ -90,9 +90,9 @@ describe("Swimlane", () => {
         draw(read(text), width).problems.filter((p) => !told.includes(p.code)).map((p) => `#${i}@${width} ${p.code}`)
       )
     )
-    // At 390 px seven drawings whose author holds their direction scroll, reported (today's draws them 640 to 1,595 px
-    // wide with no warning).
-    expect(found).toEqual([0, 1, 2, 8, 9, 10, 12].map((i) => `#${i}@390 scrolls`))
+    // At 390 px every drawing fits: the seven whose author holds a direction, which scrolled, turn to the narrow form,
+    // its lanes as narrow as their words allow (today's draws them 640 to 1,595 px wide with no warning).
+    expect(found).toEqual([])
   })
 
   it("says unmet a rule that places a lane, or one that relates parts of two lanes across the flow", () => {
@@ -103,6 +103,95 @@ describe("Swimlane", () => {
     ]
     const { problems } = draw({ ...m, layout: { ...m.layout, rules } })
     expect(problems.filter((p) => p.code === "unmet").map((p) => p.at)).toEqual(["/layout/rules/0", "/layout/rules/1"])
+  })
+
+  it("fits four lanes of real words in 390 px, each lane as narrow as its words allow, every word kept", () => {
+    // RFC 2026's path to publication, the author's revision a branch back: four lanes scrolled at 390.
+    const text = `swimlane-beta
+  draft["Posts an Internet-Draft"]
+  revise["Revises the draft"]
+  recommend["Recommends it to its Area Director"]
+  lastcall["Sends a Last-Call"]
+  approve["Approves it"]
+  published["Publishes it as an RFC"]
+  subgraph author ["Author"]
+    draft
+    revise
+  end
+  subgraph wg ["Working group"]
+    recommend
+  end
+  subgraph iesg ["IESG"]
+    lastcall
+    approve
+  end
+  subgraph editor ["RFC Editor"]
+    published
+  end
+  draft --> recommend
+  recommend -- "asks for changes" --> revise
+  revise --> recommend
+  recommend --> lastcall
+  lastcall -- "two weeks or more" --> approve
+  approve -- "tells the IETF" --> published`
+    const { problems, scene } = draw(read(text), 390)
+    expect(scene.fit.form).toBe("narrow")
+    expect(scene.width * scene.fit.scale).toBeLessThanOrEqual(390)
+    expect(problems.filter((p) => p.severity !== "info")).toEqual([])
+    const drawn = scene.marks.flatMap((m) => (m._tag === "Text" ? m.lines.join(" ").split(/\s+/) : []))
+    const said = [...text.matchAll(/\["([^"]+)"\]|"([^"]+)"/g)].flatMap((m) => (m[1] ?? m[2] ?? "").split(" "))
+    expect(said.filter((word) => !drawn.includes(word))).toEqual([])
+    // The four lanes side by side, each holding its steps.
+    const lanes = ["author", "wg", "iesg", "editor"].map((id) =>
+      Scene.bounds(scene.marks.filter((m) => m.id === `groups/${id}`))
+    )
+    expect(lanes.map((b, i) => i === 0 || b.x >= (lanes[i - 1]?.x ?? 0) + (lanes[i - 1]?.width ?? 0))).toEqual([
+      true,
+      true,
+      true,
+      true
+    ])
+  })
+
+  it("keeps every line inside the lanes' box, a line the engine ran past the outer lane in a lane widened for it", () => {
+    // The Escape line, from the board's second step to its last, ran below the page's lane at 1440.
+    const model = read(`swimlane-beta
+  hold["Holds the part pressed"]
+  show["Draws the state a drop lands on"]
+  check["Checks the new state"]
+  accept{"accept?"}
+  land["Lands: Edited"]
+  home["Goes home"]
+  subgraph board ["Board"]
+    hold
+    show
+    check
+    land
+    home
+  end
+  subgraph page ["Page"]
+    accept
+  end
+  hold -- "moved past 3 px" --> show
+  show -- released --> check
+  check -- "it checks" --> accept
+  accept -- yes --> land
+  accept -- no --> home
+  show -- Escape --> home`)
+    for (const width of [390, 768, 1440]) {
+      const { problems, scene } = draw(model, width)
+      expect(problems.filter((p) => p.severity !== "info")).toEqual([])
+      const box = Scene.bounds(scene.marks.filter((m) => m.role === "group" && !m.id.includes("#")))
+      const outside = scene.marks.flatMap((m) => {
+        if (m._tag !== "Path" || m.role !== "edge" || m.id.includes("#")) return []
+        const off = Array.from({ length: 49 }, (_, i) => Scene.pointAt(Scene.outline(m), { share: i / 48 }).point)
+          .filter((p) =>
+            p.x < box.x - 1 || p.x > box.x + box.width + 1 || p.y < box.y - 1 || p.y > box.y + box.height + 1
+          )
+        return off.length === 0 ? [] : [`${m.id}@${width}`]
+      })
+      expect(outside).toEqual([])
+    }
   })
 
   it("writes what it reads", () => {

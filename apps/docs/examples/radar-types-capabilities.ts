@@ -1,0 +1,78 @@
+import * as Schema from "effect/Schema"
+import * as Example from "../src/Example.ts"
+import { dataJson } from "../src/files.ts"
+import { names } from "../src/types.ts"
+
+const { data, value } = dataJson(
+  "types-capabilities.json",
+  Schema.Struct({
+    at: Schema.String,
+    types: Schema.Array(Schema.Struct({
+      key: Schema.String,
+      codes: Schema.Finite,
+      lint: Schema.Finite,
+      forms: Schema.Finite,
+      engines: Schema.Finite,
+      parts: Schema.Finite,
+      refs: Schema.Finite
+    }))
+  })
+)
+
+// radar-types-two-files' five types and xychart, the type with the most lint checks of its own; each axis a count
+// of what the type declares through its public members.
+const keys = ["flowchart", "sequence", "class", "state", "gantt", "xychart"]
+const axes = [
+  ["codes", "Own problem codes"],
+  ["lint", "Lint checks"],
+  ["forms", "Forms in less room"],
+  ["engines", "Layout engines"],
+  ["parts", "Kinds of part"],
+  ["refs", "References"]
+] as const
+const rows = keys.map((k) => {
+  const t = value.types.find((x) => x.key === k)
+  if (t === undefined) throw new Error(`types-capabilities.json has no ${k}`)
+  return t
+})
+const most = value.types.reduce((a, b) => (b.lint > a.lint ? b : a))
+if (most.key !== "xychart") throw new Error(`the type with the most lint checks is now ${most.key}`)
+const nameOf = (key: string): string => (names as Readonly<Record<string, string>>)[key] ?? key
+const of = (key: string) => rows.find((r) => r.key === key) ?? rows[0]
+
+export default Example.make({
+  id: "radar-types-capabilities",
+  title: "What six types declare",
+  types: ["radar"],
+  features: ["mermaid", "look"],
+  level: 2,
+  source: {
+    from: "own",
+    cite:
+      "each type's Diagram members: codes, lint, forms, engines, and its catalog's collections and refs (apps/docs/src/types.ts's codecs)",
+    command: "bun --conditions=@effect-diagram/source apps/docs/scripts/charts.ts",
+    at: value.at
+  },
+  story: `Six counts per type, read off the type itself: flowchart has ${
+    of("flowchart")?.forms
+  } forms for less room and ${
+    of("flowchart")?.engines
+  } layout engines but no problem codes of its own; sequence and gantt declare ${of("sequence")?.codes} codes each, ${
+    of("xychart")?.codes
+  } for xychart, which also has the most lint checks (${most.lint}); class and state, on the same graph kit, nearly coincide. Radar's palette has five colours and draws a sixth curve in the first one, dashed, which the legend's swatch cannot show, so the look's one rule gives XY chart a colour of its own (dark goldenrod, 3:1 or more on both canvases).`,
+  format: "mermaid",
+  data: [data],
+  text: [
+    "---",
+    "look:",
+    "  rules:",
+    "    - when: { collection: curves, ids: [\"xychart\"] }",
+    "      set: { stroke: \"#b8860b\" }",
+    "---",
+    "radar-beta",
+    "  title What six types declare",
+    `  axis ${axes.map(([id, label]) => `${id}["${label}"]`).join(", ")}`,
+    ...rows.map((r) => `  curve ${r.key}["${nameOf(r.key)}"]{${axes.map(([id]) => r[id]).join(", ")}}`),
+    "  ticks 5"
+  ].join("\n")
+})

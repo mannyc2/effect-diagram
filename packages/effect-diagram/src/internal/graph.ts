@@ -9,6 +9,7 @@
  * deduplicated by code and `at`. Schema-free.
  */
 import type * as Diagram from "../Diagram.ts"
+import { flowOrder } from "../engines/layered.ts"
 import type * as Fit from "../Fit.ts"
 import type * as Layout from "../Layout.ts"
 import type * as Look from "../Look.ts"
@@ -75,6 +76,12 @@ export interface Spec {
   readonly markers?: Readonly<Record<string, Look.MarkerDef>> | undefined
   /** What the type found before drawing (a line to no node), listed first. */
   readonly problems?: ReadonlyArray<Problem.Problem> | undefined
+  /**
+   * Narrow, in px (swimlane's lanes in its narrow form, each its share of the room): each node's words and each
+   * group's caption wrap at this width, or at their longest word where that is wider, never inside one; a node pads
+   * its words 6 px at the sides, and a group pads 4 px.
+   */
+  readonly narrow?: number | undefined
 }
 
 type Box = readonly [x: number, y: number, w: number, h: number]
@@ -325,6 +332,45 @@ type Outline = { readonly points: ReadonlyArray<number>; readonly closed: boolea
 const path = (id: string, part: string, role: Scene.Role, outline: Outline, paint: Scene.Paint) =>
   ({ _tag: "Path", id, role, part, outline, paint }) satisfies Scene.Mark
 
+/** Words in lines as wide as `max`; narrow, as the narrow width, or the longest word where that is wider. */
+const wrapIn = (
+  measure: (text: string, font: Text.Font, maxWidth: number) => ReturnType<Text.Measure>,
+  narrow: number | undefined
+) =>
+(text: string, font: Text.Font, max: number) => {
+  if (narrow === undefined) return measure(text, font, max)
+  const longest = Math.max(1, ...words(text).split(/\s+/).map((w) => measure(w, font, Infinity).width))
+  return measure(text, font, Math.max(Math.min(max, narrow), longest))
+}
+
+/**
+ * The stacked form's order. Each level of groups is laid out on its own, so it is each level's members along its
+ * lines (a line to a part inside a member, to that member), a group followed by its own.
+ */
+const stackOrder = (spec: Spec): Array<string> => {
+  const parentOf = new Map([
+    ...spec.nodes.map((n) => [n.key, n.group] as const),
+    ...spec.groups.map((g) => [g.key, g.parent] as const)
+  ])
+  const memberOf = (x: string, at: string | undefined): string | undefined => {
+    for (let y: string | undefined = x, n = 0; y !== undefined && n <= parentOf.size; y = parentOf.get(y), n++) {
+      if (parentOf.get(y) === at) return y
+    }
+    return undefined
+  }
+  const along = (at: string | undefined): Array<string> => {
+    const members = [...parentOf.keys()].filter((k) => parentOf.get(k) === at)
+    const edges = spec.edges.flatMap((e) => {
+      const [from, to] = [memberOf(e.from, at), memberOf(e.to, at)]
+      return from === undefined || to === undefined || from === to ? [] : [{ id: e.key, from, to }]
+    })
+    const sized = members.map((id) => ({ id, width: 0, height: 0 }))
+    return flowOrder({ direction: "TB", nodes: sized, edges, groups: [], rules: [] })
+      .flatMap((k) => (spec.groups.some((g) => g.key === k) ? [k, ...along(k)] : [k]))
+  }
+  return along(undefined)
+}
+
 /**
  * Measures every label, sizes every shape round its label, and builds the engine's graph keyed by part keys; a form
  * that says what it needs before layout (`Fit.Form.needs`) reads its sizes from here.
@@ -356,7 +402,9 @@ export const prepare = (spec: Spec, context: Diagram.Context) => {
   }
   const measure = (text: string, font: Text.Font, maxWidth = wrap) =>
     context.measure({ text: words(text), font, maxWidth })
-  const [pb, pi] = m.space.nodePadding
+  const wrapped = wrapIn(measure, spec.narrow)
+  const pb = m.space.nodePadding[0]
+  const pi = spec.narrow === undefined ? m.space.nodePadding[1] : Math.min(6, m.space.nodePadding[1])
   /** The look's outline for a shape, when it draws anything: a path with no subpath is no shape, drawn as a box. */
   const ownPath = (shape: string) => {
     const d = own(look.shapes, shape)?.path
@@ -371,12 +419,10 @@ export const prepare = (spec: Spec, context: Diagram.Context) => {
   const nodes = spec.nodes.map((n) => {
     const s = { ...n.style, ...style(coll(n.key), n.id, n.element, "node") }
     const font = fontOf(s, n.sections === undefined ? "body" : "label")
-    const text = measure(n.label, font)
     const known = NATIVE.includes(n.shape) || ownPath(n.shape) !== undefined
     const why = own(look.shapes, n.shape) === undefined ? "is not in the look" : "draws nothing"
     if (!known) say("unknown-shape", n.key, `the shape ${n.shape} ${why}; ${n.id} is drawn as a box`)
     const shape = rail ? "rail" : n.sections !== undefined ? "box" : known ? n.shape : "box"
-    const [tw, th] = [text.width + 2 * pi, text.height + 2 * pb]
     // Compartments: cells measured once, set in columns one em apart; a band is its rows and 4 px above and below.
     const rowFont = fontOf(s, "body")
     const rows = n.sections?.map((sec) =>
@@ -384,12 +430,15 @@ export const prepare = (spec: Spec, context: Diagram.Context) => {
     )
     const cols: Array<number> = []
     for (const row of rows?.flat() ?? []) row.forEach((t, k) => (cols[k] = Math.max(cols[k] ?? 0, t.width)))
+    const inner = cols.reduce((a, b) => a + b + em, -em)
+    // A box with compartments is as wide as its widest row: its name wraps no narrower.
+    const text = wrapped(n.label, font, Math.max(wrap, inner))
+    const [tw, th] = [text.width + 2 * pi, text.height + 2 * pb]
     const bands = rows?.map((sec) => sec.reduce((h, row) => h + Math.max(0, ...row.map((t) => t.height)), 8)) ?? []
     let size: { w: number; h: number; cx: number; cy: number }
     if (shape === "rail") size = { w: text.width + 28, h: Math.max(20, text.height + 4), cx: 0, cy: 0 }
     else if (rows !== undefined) {
       const h = th + bands.reduce((a, b) => a + b, 0)
-      const inner = cols.reduce((a, b) => a + b + em, -em)
       size = { w: Math.max(tw, inner + 2 * pi), h, cx: 0.5, cy: th / 2 / h }
     } else if (n.figure !== undefined) {
       // No words: the figure alone, a junction's dot.
@@ -427,7 +476,7 @@ export const prepare = (spec: Spec, context: Diagram.Context) => {
   const groups = spec.groups.map((g) => {
     const s = style(coll(g.key), g.id, g.element, "group")
     const font = fontOf(s, "label")
-    return { ...g, s, font, text: g.label === undefined ? undefined : measure(g.label, font, Math.max(wrap, 12 * em)) }
+    return { ...g, s, font, text: g.label === undefined ? undefined : wrapped(g.label, font, Math.max(wrap, 12 * em)) }
   })
   if (numbered.length > 0) {
     say("moved-label", "edges", `${numbered.length} line labels are numbered notes under the drawing`)
@@ -438,12 +487,36 @@ export const prepare = (spec: Spec, context: Diagram.Context) => {
   const keyOf = (id: string) => all.find((p) => p.key === id)?.key ?? all.find((p) => p.id === id)?.key ?? id
   const targets = (t: Layout.Targets): Array<string> =>
     isList(t) ? t.map(keyOf) : all.filter((p) => picks(t, spec.type, coll(p.key), p.id, p.element)).map((p) => p.key)
-  const rules = (settings.rules ?? []).map((r): Layout.Rule => {
-    if (r._tag === "Pin") return { ...r, part: keyOf(r.part) }
-    if (r._tag === "Gap") return { ...r, from: keyOf(r.from), to: keyOf(r.to) }
-    if (r._tag === "Port") return { ...r, lines: targets(r.lines) }
-    if (r._tag === "Group") return { ...r, group: keyOf(r.group) }
-    return { ...r, targets: targets(r.targets) }
+  const authored = (settings.rules ?? []).filter((r) => !STACKED.includes(r))
+  const picked = Compose.pick(context.engines, { ...settings, rules: authored }, context.engines[0] ?? Compose.layered)
+  // The stacked form's rules, for the layered engine only: every node and group in one column, but the nodes the
+  // author pinned across, in an order along the flow.
+  const pinned = new Set(authored.flatMap((r) => (r._tag === "Pin" && r.x !== undefined ? [keyOf(r.part)] : [])))
+  const stacked = (r: Layout.Rule): Layout.Rule => {
+    const free = [...spec.nodes, ...spec.groups].map((p) => p.key).filter((k) => !pinned.has(k))
+    return r._tag === "Align" ? { ...r, targets: free } : r._tag === "Order" ? { ...r, targets: stackOrder(spec) } : r
+  }
+  // Each of the author's rules by its place in `settings.rules`, for problems at their pointers.
+  const ruleAt = new Map<Layout.Rule, number>()
+  const stack = (r: Layout.Rule): Layout.Rule => {
+    const out = stacked(r)
+    ruleAt.set(out, -1)
+    return out
+  }
+  const rules = (settings.rules ?? []).flatMap((r, i): Array<Layout.Rule> => {
+    if (STACKED.includes(r)) return picked.engine === Compose.layered ? [stack(r)] : []
+    // The author's, by its place; a form's own is met where it can be, and said nowhere.
+    const out: Layout.Rule = r._tag === "Pin"
+      ? { ...r, part: keyOf(r.part) }
+      : r._tag === "Gap"
+      ? { ...r, from: keyOf(r.from), to: keyOf(r.to) }
+      : r._tag === "Port"
+      ? { ...r, lines: targets(r.lines) }
+      : r._tag === "Group"
+      ? { ...r, group: keyOf(r.group) }
+      : { ...r, targets: targets(r.targets) }
+    ruleAt.set(out, i)
+    return [out]
   })
   // A Size rule sizes a node's box as drawn and placed (the card a page measured, `Board.resize`).
   for (const r of rules) {
@@ -477,7 +550,7 @@ export const prepare = (spec: Spec, context: Diagram.Context) => {
     groups: groups.map((g) => ({
       id: g.key,
       parent: g.parent,
-      padding: m.space.groupPadding / 2 + 4,
+      padding: spec.narrow !== undefined ? 4 : m.space.groupPadding / 2 + 4,
       ...(g.text === undefined ? {} : { label: { width: g.text.width + 12 + icon(g), height: g.text.height + 4 } })
     })),
     rules,
@@ -490,12 +563,11 @@ export const prepare = (spec: Spec, context: Diagram.Context) => {
     ? undefined
     : measure(spec.title, titleFont, Math.max(wrap, (room ?? 800) - 2 * margin))
   const top = margin + (title === undefined ? 0 : title.height + 12)
-  const picked = Compose.pick(context.engines, settings, context.engines[0] ?? Compose.layered)
   // An author's spacing is held between none and 1,000 px: past that a layout's sums leave the finite numbers.
   const gap = (v: number | undefined, or: number) => Math.min(Math.max(v ?? or, 0), 1000)
   const spacing = { node: gap(settings.spacing?.node, 24), rank: gap(settings.spacing?.rank, 48), edge: 12 }
   // dprint-ignore
-  return { spec, look, m, room, settings, rail, tb, wrap, measure, unit, problems, say, nodes, edges, groups, numbered, edgeFont, nudges, graph, picked, spacing, margin, titleFont, title, top, pathOf }
+  return { spec, look, m, room, settings, rail, tb, wrap, measure, unit, problems, say, nodes, edges, groups, numbered, edgeFont, nudges, graph, picked, spacing, margin, titleFont, title, top, pathOf, ruleAt }
 }
 type Prep = ReturnType<typeof prepare>
 export type Prepared = Prep
@@ -859,9 +931,11 @@ const placeLabels = (p: Prep, at: Placed, c: Canvas) => {
     const loop = e.from === e.to
     for (const t of loop ? [0.5] : [0.5, 0.35, 0.65, 0.2, 0.8]) {
       const [px, py] = along(r, t)
-      const [tx, ty] = tangent(r, true)
-      const side = loop ? w / 2 + 6 : Math.abs(tx) > Math.abs(ty) ? h / 2 + 4 : w / 2 + 6
-      tries.push([px, py], [px - ty * side * (loop ? -1 : 1), py + tx * side], [px + ty * side, py - tx * side])
+      // A loop's normal points out of it, from the middle of its ends through its own middle: the label beside it.
+      const [ox, oy] = tangent([(v(r, 0) + v(r, r.length - 2)) / 2, (v(r, 1) + v(r, r.length - 1)) / 2, px, py], true)
+      const [tx, ty] = loop ? [oy, -ox] : tangent(r, true)
+      const side = Math.abs(tx) > Math.abs(ty) ? h / 2 + 4 : w / 2 + 6
+      tries.push([px, py], [px - ty * side, py + tx * side], [px + ty * side, py - tx * side])
     }
     const boxAt = (q: Pt): Box => [q[0] - w / 2, q[1] - h / 2, w, h]
     const clear = (q: Pt) => free(boxAt(q))
@@ -913,20 +987,37 @@ const frame = (p: Prep, at: Placed, c: Canvas): Scene.Scene => {
   p.nodes.forEach((n, i) => {
     points[n.key] = { x: v(at.x, i) + dx, y: v(at.y, i) + dy }
   })
-  // An unmet rule at its index among the author's, which follow the type's own (`arrange`'s).
-  const own = p.graph.rules.length - (p.settings.rules?.length ?? 0)
-  const unmet = placed.unmet.map((r): Problem.Problem => {
-    const i = p.graph.rules.indexOf(r) - own
-    const at = i < 0 ? "/layout/rules" : `/layout/rules/${i}`
-    return { code: "unmet", severity: "warning", at, message: `the engine could not meet a ${r._tag} rule` }
+  // A rule at its index among the author's (the type's own, `arrange`'s, and a form's have none).
+  const ruleAt = (r: Layout.Rule | undefined) => {
+    const i = r === undefined ? undefined : p.ruleAt.get(r)
+    return i === undefined || i < 0 ? "/layout/rules" : `/layout/rules/${i}`
+  }
+  const form = (r: Layout.Rule | undefined) => r !== undefined && p.ruleAt.get(r) === -1
+  const unmet = placed.unmet.flatMap((r): Array<Problem.Problem> => {
+    if (form(r)) return []
+    return [{
+      code: "unmet",
+      severity: "warning",
+      at: ruleAt(r),
+      message: `the engine could not meet a ${r._tag} rule`
+    }]
   })
+  // The composer's, at the graph's rules: moved to the author's.
+  const authored = (at: string) => at.replace(/^\/layout\/rules\/(\d+)/, (_, i) => ruleAt(p.graph.rules[Number(i)]))
+  const graphRule = (at: string) => p.graph.rules[Number(/^\/layout\/rules\/(\d+)/.exec(at)?.[1] ?? NaN)]
+  const composed = (placed.problems ?? []).filter((q) => !form(graphRule(q.at))).map((q): Problem.Problem => ({
+    ...q,
+    at: authored(q.at),
+    ...(q.related && { related: q.related.map(authored) }),
+    ...(q.fix && { fix: q.fix.map((op) => ({ ...op, path: authored(op.path) })) })
+  }))
   // A nudge moves nodes and line labels: a group it names stays where it is, said.
   const still = p.nudges.flatMap(({ i, keys }): Array<Problem.Problem> =>
     keys.some((k) => p.groups.some((g) => g.key === k))
       ? [{ code: "unmet", severity: "warning", at: `/layout/rules/${i}`, message: "a nudge moves no group" }]
       : []
   )
-  const layout = [...p.picked.problems, ...unmet, ...still].filter((q, i, all) =>
+  const layout = [...p.picked.problems, ...composed, ...unmet, ...still].filter((q, i, all) =>
     all.findIndex((o) => o.code === q.code && o.at === q.at) === i
   )
   const base = Scenes.empty(width, bottom + margin)
@@ -966,12 +1057,32 @@ export const draw = (
   })
 }
 
-/** A graph's forms, each filling only what the author left unset: tall, wide, and narrow (labels as notes). */
+/**
+ * The stacked form's rules, known by identity: `prepare` gives the order every node and group, sources first, and
+ * the align every group and every node the author did not pin across; with an engine other than layered, they are
+ * left out.
+ */
+const STACKED: ReadonlyArray<Layout.Rule> = [{ _tag: "Order", targets: [], axis: "flow" }, {
+  _tag: "Align",
+  targets: [],
+  axis: "x"
+}]
+
+/**
+ * A graph's forms, each filling only what the author left unset: tall, wide, narrow (labels as notes), and stacked
+ * (as narrow, one box a row in one column, groups one under another in it, a line past the next box routed beside
+ * the column) where boxes side by side would scroll.
+ */
 export const forms: ReadonlyArray<Fit.Form<unknown>> = [
   { name: "tall", settings: () => ({ direction: "TB", edgeLabels: "inline" }) },
   { name: "wide", settings: () => ({ direction: "LR", edgeLabels: "inline" }) },
-  { name: "narrow", settings: () => ({ direction: "TB", edgeLabels: "notes" }) }
+  { name: "narrow", settings: () => ({ direction: "TB", edgeLabels: "notes" }) },
+  { name: "stacked", settings: () => ({ direction: "TB", edgeLabels: "notes", rules: STACKED }) }
 ]
 
-/** A graph's engines: layered first (the default), then grid and manual. */
-export const engines: ReadonlyArray<Layout.Engine> = [Compose.layered, Compose.grid, Compose.manual]
+/**
+ * A graph's engines: layered first (the default), then manual. Grid is the host's to offer by name
+ * (`Layout.provide([Layout.grid])`) for a model that names it, so a class diagram never loads it; the types that run
+ * it (architecture, block, c4, swimlane, flowchart) list it themselves.
+ */
+export const engines: ReadonlyArray<Layout.Engine> = [Compose.layered, Compose.manual]

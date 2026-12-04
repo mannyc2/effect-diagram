@@ -3620,3 +3620,30 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
 - Smaller changes tried: none measured; an inline `n === 1 ? "" : "s"` in each hook could not say "category" or
   "boundary".
 - Win it back: none planned.
+
+## 2026-12-04: bytes ., 117,700 -> 117,900, ./Board, 43,900 -> 44,000, ./ui, 28,500 -> 28,600, and the board page, 85,500 -> 85,600 (lane fixes: legible made faster)
+
+- Step and commit: 3, e85d0fab and 27a81727 (Scenes.legible's speed); the rows in the commit that adds this entry.
+- Measurement: `bun bench/gates/bytes.ts` (2026-12-04) at 0c8feb43 and at 27a81727, gzip: `.` 117,644 -> 117,825,
+  ./Board 43,806 -> 43,925, ./ui 28,490 -> 28,589, the board page 85,435 -> 85,550; each rounded up to 100 B. The
+  bench's other pages are smaller, by up to 65 B (`distance` leaves them: covers takes `inside`); the package's type
+  entries move by -4 to +38 B (flatten's `fine` test), the docs' type pages and board examples by +118 to +130 B,
+  each inside its row. Lines: step 3 stays at its 2,010 (`bun bench/gates/lines.ts`: +2,010).
+- Cause: legible's first version cost typeDraw, against the lane's base (6aede847, before legible), 1.318 warm on
+  block, 1.219 on state and 1.141 on quadrantChart (`bun bench/ab.ts --a <the lane at 6aede847> --a-probe <its
+  bench/probes/rewrite.ts> --only typeDraw --types block,state,quadrantChart,flowchart,sequence --rounds 3
+  --report-only`, load 15-18), enough to take block's warm draw over today's main (0.838 at the base, `--b <the lane
+  at 6aede847> --types block`, load 31-33); the brief leaves the ab rows where they are. covers now tells a
+  rectangle or an ellipse by its geometry and a closed path by its outline flattened only near the point; legible
+  composites a label's ground once a scheme and judges an author's colour with one ratio a scheme. After both, the
+  same A/B over sankey, pie, block, state, quadrantChart, flowchart and sequence at 9 rounds (load 20-25), warm:
+  1.229, 1.051, 1.032, 1.105, 0.991, 0.966, 0.983. Against today's main (`bun bench/ab.ts --only typeDraw --types
+  sankey,pie,block,state,quadrantChart --rounds 9 --report-only`, load 19-22) every pair is under 1, pie's warm draw
+  the nearest at 0.982, but block's first call, 1.162, which the lane's base shows as well (1.123).
+- Smaller changes tried: the near test written inside flatten, which brought `overlaps` and `around` into every
+  entry that flattens: the type entries +59 to +112 B, five rows over; as a test flatten is handed, -4 to +38. A
+  cache of parsed colours in Color.rgba (256 kept): sankey's legible 12.0 -> 8.9 us in a scratch loop (scratch
+  all.ts, load 20-30), not kept, for its module state and five lines over the step's row.
+- Win it back: walking a label's ground down only to the first opaque shape under it (pie's share label would
+  flatten one slice, not two); pie and treemap writing their labels' colours as tokens, not literals (NOTES.md,
+  "Fixes (lane fixes)"), so that a drawing with no author's colour returns at once.

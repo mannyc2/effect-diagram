@@ -2771,6 +2771,24 @@ Choices where the declarations are silent, by the brief's item.
   look's `text` there, the author's text colour too (that colour was chosen for the fill: `style hub
   fill:#005ea2,color:#ffffff` drew white on the white canvas). A text colour set with no fill is kept and judged on the
   canvas.
+- 1, its cost: legible runs on every draw; a scene with no colour the palette doesn't name returns at once. Otherwise a
+  label on the look's colours costs a scan of the authored shapes drawn before it, and one over an author's fill
+  composites what is under it once a scheme. Whether a shape covers a label's centre is told by geometry where it can
+  be: a rectangle's box, an ellipse's equation (exactly, where the flattened outline was within half a pixel), a closed
+  path's outline flattened only near the point (a cubic whose control points' box is clear of the point crosses a ray
+  from it as often, oddly or evenly, as its chord), then the even-odd test (`inside`, not `distance`). `bun bench/ab.ts
+  --a <the lane at 6aede847, before legible> --a-probe <its bench/probes/rewrite.ts> --only typeDraw --types
+  sankey,pie,block,state,quadrantChart,flowchart,sequence --rounds 9 --report-only` (load 20-25), warm: block 1.032,
+  pie 1.051, quadrantChart 0.991, sankey 1.229, state 1.105, flowchart 0.966, sequence 0.983 (legible's first
+  version: block 1.318, state 1.219, quadrantChart 1.141 at 3 rounds, load 15-18; after the first speed commit,
+  e85d0fab, sankey 1.291 and pie 1.104 at 9, load 27-31). Against today's main, `bun bench/ab.ts --only typeDraw --types sankey,pie,block,state,quadrantChart --rounds
+  9 --report-only` (load 19-22): every pair under 1, pie's warm draw the nearest (0.982), but block's first call,
+  1.162, which the lane's base shows too (1.123, `--b <the lane at 6aede847>`, load 31-33). The types whose bench
+  fixture has no colour the palette doesn't name (28 of the 33, by scratch all.ts) pay the early return alone.
+- 1, for the lead: pie writes its share labels' colour as a literal (#000000 on a light slice) and treemap its own
+  (below), so legible takes them for an author's and judges them on every draw: pie's one share label is all of its
+  cost above. A token (or legible's own pick, the label left the look's `text`) would let a pie with no author's
+  colour return at once. Pie's folder is not this lane's.
 - 1, for the lead: treemap's own `inkOn` (src/types/treemap/draw.ts, the example lane's folder) writes #1a2028 or
   white as a literal, so legible takes its labels for an author's colour: on a fill where neither reads (#ff0000, say)
   treemap says `low-contrast` instead of picking black. `const ink = s.color ?? "text"` there lets the paint pick, as

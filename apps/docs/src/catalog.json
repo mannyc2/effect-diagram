@@ -2917,7 +2917,8 @@
    "cite": "own: REPO problem codes (180)"
   },
   "story": "A generated page: each code, its minimal failing model, its fix.",
-  "group": "Checks and fixes"
+  "group": "Checks and fixes",
+  "needs": "a model that raises each problem code: Problem.codes lists 31 codes, each with a summary and a fix, and no failing model"
  },
  {
   "id": "room-phone-desktop",
@@ -3313,7 +3314,8 @@
    "cite": "data of flowchart-ready-gate"
   },
   "story": "Kinds with icons and a legend, no new type needed.",
-  "group": "Custom types"
+  "group": "Custom types",
+  "needs": "a node's icon and a legend in a flowchart's drawing: a node's class takes a look rule's paint, but a rule's icon is drawn only before an architecture group's caption, and no flowchart draws a legend"
  },
  {
   "id": "custom-periodic-table",

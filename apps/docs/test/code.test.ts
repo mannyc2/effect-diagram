@@ -52,8 +52,10 @@ import * as lightDark from "../examples/code/look-light-dark-system.ts"
 import * as oneLook from "../examples/code/look-one-theme-all-types.ts"
 import * as uswds from "../examples/code/look-uswds-tokens.ts"
 import * as agentFix from "../examples/code/mcp-agent-fix.ts"
+import * as choices from "../examples/code/mcp-choices.ts"
 import * as mcpConfig from "../examples/code/mcp-client-config.ts"
 import * as lookPng from "../examples/code/mcp-look-png.ts"
+import * as schemaWrite from "../examples/code/mcp-schema-write.ts"
 import * as morph from "../examples/code/morph-bars-pie-donut.ts"
 import * as toLanes from "../examples/code/morph-flowchart-to-swimlane.ts"
 import * as ceremoniesMorph from "../examples/code/morph-sequence-ceremonies.ts"
@@ -444,6 +446,24 @@ const checks: Readonly<Record<string, () => void | Promise<void>>> = {
     expect([capped.problems.map((p) => p.code), capped.scene.marks.length]).toEqual([["too-large"], 0])
     const whole = limits.drawn()
     expect([whole.problems.some((p) => p.code === "too-large"), whole.scene.marks.length > 0]).toEqual([false, true])
+  },
+  "mcp-schema-write": async () => {
+    // The YAML as text reads as no diagram; read and sent as a model, it checks clean and is drawn in words.
+    const s = await Effect.runPromise(schemaWrite.session)
+    expect(s.schema?.schema).toEqual({ $ref: "#/$defs/Gantt" })
+    expect(s.asText).toContain("no reader here takes title")
+    expect(s.checked).toMatch(/^gantt, .*: no problems$/)
+    expect(s.words).toContain("Python 3.x support")
+  },
+  "mcp-choices": async () => {
+    // The numbered states start with the moves into other columns; the agent's pick, number 1, moves the issue to Bug.
+    const s = await Effect.runPromise(choices.session)
+    expect(s.numbered[0]).toMatch(/into Bug$/)
+    expect([s.picked, s.patch, s.ok]).toEqual([
+      1,
+      [{ op: "replace", path: `/cards/${s.card}/column`, value: "bug" }],
+      true
+    ])
   },
   "drag-choices-sheet": () =>
     inFolder((dir) => {

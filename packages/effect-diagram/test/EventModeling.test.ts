@@ -202,6 +202,30 @@ describe("EventModeling", () => {
     expect(later.map((p) => [p.code, p.at])).toEqual([["omitted", "/frames/02/sources/0"]])
   })
 
+  it("fits the narrow form at 390 px however many lanes: the steps in a third of the room at most, none past that", () => {
+    const pr: Model = {
+      frames: [
+        ["01", "command", "Author.Open"],
+        ["02", "event", "pull_request.opened"],
+        ["03", "processor", "Actions.RunChecks"],
+        ["04", "event", "check_suite.completed"],
+        ["05", "command", "Author.PushToHead"],
+        ["06", "readmodel", "PullRequest.Checks"],
+        ["07", "command", "Reviewer.Review"],
+        ["08", "event", "pull_request_review.submitted"],
+        ["09", "command", "Maintainer.Merge"]
+      ].map(([id = "", kind = "", entity = ""]) => ({ id, kind, entity }))
+    }
+    const many: Model = {
+      frames: Array.from({ length: 40 }, (_, i) => ({ id: `f${i}`, kind: "event", entity: `stream_${i}.happened` }))
+    }
+    for (const [m, lanes] of [[pr, 8], [many, 40]] as const) {
+      const { scene, problems } = draw(m, 390)
+      expect(scene.marks.filter((k) => /^lanes\/\d+\/name$/.test(k.id)).length).toBe(lanes)
+      expect([scene.fit.form, problems.filter((p) => p.code === "scrolls"), scene.width]).toEqual(["narrow", [], 390])
+    }
+  })
+
   it("sorts frames by an Order rule and reports a rule it does not honour", () => {
     const m = inputs[0] ?? { frames: [] }
     const ordered = draw(m, 1440, { rules: [{ _tag: "Order", targets: ["03", "02"] }] }).scene

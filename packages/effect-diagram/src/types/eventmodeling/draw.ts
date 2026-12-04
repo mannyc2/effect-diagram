@@ -13,8 +13,9 @@
  * Forms, widest first; each fills only what the author left unset:
  * - `wide` (`direction: LR`): time across and lanes down, named at the left, the notes in a row under them; an arrow
  *   runs along the lane it leaves and turns into the card it feeds, or the other way where a card stands in that lane.
- * - `narrow` (`direction: TB`): time down, a card per row stepped in by its lane; neighbours are joined straight, and
- *   other arrows run on rails at the left.
+ * - `narrow` (`direction: TB`): time down, a card per row stepped in by its lane (the steps a third of the room at
+ *   most, none when that leaves them under a grid step), the lanes named over the cards; neighbours are joined
+ *   straight, and other arrows run on rails at the left.
  *
  * @since 1.0.0
  */
@@ -116,7 +117,7 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, context) => {
   const margin = room !== undefined && room < 600 ? m.space.margin.narrow : m.space.margin.wide
   const [grid, marks, behind] = [m.space.grid, new Array<Scene.Mark>(), new Array<Scene.Mark>()]
   const problems: Array<Problem.Problem> = []
-  const [px, py, gap, step] = [3 * grid, 2 * grid, { x: 4 * grid, y: 6 * grid }, 3 * grid]
+  const [px, py, gap] = [3 * grid, 2 * grid, { x: 4 * grid, y: 6 * grid }]
   const fonts = fontsOf(m)
   const [em, frames, data, measure] = [fonts.name.size, model.frames, model.data ?? [], K.measurer(context.measure)]
   const [title, top] = K.heading(measure, m, model.title, [margin, room], marks)
@@ -125,7 +126,11 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, context) => {
   const far = arrows.filter(([a, b]) => b - a > 1)
   const rail = rails(far)
   const left = stacked && rail.count > 0 ? (rail.count + 1) * 2 * grid : 0
-  const fits = room === undefined ? 16 * em : room - 2 * (margin + px + grid) - left - (lanes.length - 1) * step
+  const rest = room === undefined ? Infinity : room - 2 * (margin + px + grid) - left
+  // Narrow, a lane steps its cards in three grid steps, the steps a third of the room at most, none if under a grid step.
+  const most = Math.min(3 * grid, rest / 3 / Math.max(1, lanes.length - 1))
+  const step = most < grid ? 0 : most
+  const fits = room === undefined ? 16 * em : rest - (lanes.length - 1) * step
   const W = Math.max(6 * em, Math.min(2 * m.label.wrap * em, fits))
   // Wide: each card as wide as its words, from 6 to 12 em; narrow: all the room's.
   const shown = frames.map((f) => {
@@ -150,15 +155,14 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, context) => {
   })
   const under = (i: number) => notes.reduce((a, n) => (n.at === i ? a + n.words.box.height + 2 * py + grid : a), 0)
   const items: Array<Track.Item> = []
-  const labels = lanes.map((l) => measure(l.name, fonts.lane))
+  const labels = lanes.map((l) => measure(l.name, fonts.lane, stacked ? W : undefined))
   const [lw, heads] = [
     Math.max(0, ...labels.map((l) => l.box.width)) + 2 * px,
     labels.reduce((a, l) => a + l.box.height, 0)
   ]
   const after = (on: string) => ({ on, side: "after" as const })
-  // Wide: each lane named at its left; narrow: the names over the cards, stepped in as the cards are.
-  const wl = lw + (lanes.length - 1) * step
-  if (stacked && heads > 0) items.push({ id: "lanes", x: after("list"), y: after("lanes"), width: wl, height: heads })
+  // Wide: each lane named at its left; narrow: the names over the cards, as wide, stepped in as the cards are.
+  if (stacked && heads > 0) items.push({ id: "lanes", x: after("list"), y: after("lanes"), width: lw, height: heads })
   for (const [k, l] of stacked ? [] : labels.entries()) {
     items.push({
       id: `lanes/${k}`,

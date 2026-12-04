@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url"
 /** The entry for a client's MCP settings: the README's `bunx effect-diagram mcp`. */
 export const config = { mcpServers: { "effect-diagram": { command: "bunx", args: ["effect-diagram", "mcp"] } } }
 
-const bin = fileURLToPath(new URL("../../node_modules/effect-diagram/bin/effect-diagram.ts", import.meta.url))
+const bin = fileURLToPath(new URL("../../../../node_modules/effect-diagram/bin/effect-diagram.ts", import.meta.url))
 const line = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown))
 const Reply = Schema.fromJsonString(Schema.Struct({
   id: Schema.Finite,

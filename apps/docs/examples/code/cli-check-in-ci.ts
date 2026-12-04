@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url"
 import { prepareExample } from "../../src/draw.ts"
 import type { Example } from "../../src/Example.ts"
 
-const bin = fileURLToPath(new URL("../../node_modules/effect-diagram/bin/effect-diagram.ts", import.meta.url))
+const bin = fileURLToPath(new URL("../../../../node_modules/effect-diagram/bin/effect-diagram.ts", import.meta.url))
 const json = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown))
 
 /** Each example written as a file in `dir` and checked there, with the exit status the CI step would see. */

@@ -12,7 +12,7 @@ import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { text } from "../format-mermaid-roundtrip.ts"
 
-const bin = fileURLToPath(new URL("../../node_modules/effect-diagram/bin/effect-diagram.ts", import.meta.url))
+const bin = fileURLToPath(new URL("../../../../node_modules/effect-diagram/bin/effect-diagram.ts", import.meta.url))
 
 /** Runs the bin in `dir` as a shell would, and reads back what it wrote. */
 export const draw = (dir: string, width: number) => {

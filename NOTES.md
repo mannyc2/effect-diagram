@@ -3012,3 +3012,74 @@ docs lane left: 19 drawn, 12 planned. The choices the guide and the catalog leav
   patches": the reader's-copy half is the plain guide's edit tour, the author's draft is not built. The brief's rows
   are the six above (character-live-edit stays "Not drawn yet", character-recast out). The check that the six are
   drawn and those two are not lives in test/character.test.ts; examples.test.ts's set test is the shared one.
+
+## Step 13: docs weight
+
+Lane docs-weight, from rewrite eaa52ad3. A page's bytes are weighed as bench/lib/docs.ts weighs them: its HTML,
+site.css, and each entry script with its static imports, gzipped at level 6. The "before" figures are rewrite
+eaa52ad3's build. The "after" figures are the lane's at 669ce205, by `bun bench/gates/bytes.ts --docs-rows`.
+
+- Pages, before -> after: the gallery 172,592 -> 25,504 B; the playground 467,052 -> 7,998; the 33 type pages
+  188,012-232,233 -> 5,984-14,773 each (6,944,952 -> 314,571 in all); the six boards' pages 195,949-208,080 ->
+  162,692-174,823; the plain guide 10,731 -> 10,768. The other 126 sheets are unchanged, except two custom-type sheets,
+  custom-commit-calendar (10,450 -> 10,577) and custom-coverage-matrix (20,124 -> 20,274), whose drawings now carry a
+  description. All 168 pages together: 9,974,286 -> 2,538,612 B.
+- Islands that start on first use (src/islands/load.ts). The brief asked this for the gallery's search. The room and
+  the playground use the same loader, because their first load otherwise carried Effect, Effect UI and their state.
+  On first use the room fetches 89,940 B of code and 117 of state, the playground 146,952 and 4,976, the gallery
+  112,071 and 43,330. The page itself loads the server's HTML and a loader, gzipped: 851 B for the gallery, 757 for the
+  room, 2,044 for the playground (which holds the addresses of its 33 readers). The island's code and its state (a JSON file
+  named by the place's `data-state`, with a content hash) load the first time a reader focuses or presses one of its
+  controls. They load at once when the address asks for what the island shows (`?q=`, `?text=`, `?format=`,
+  `?type=`, and the gallery's facets). Effect UI's HtmlHydrate keeps what was typed or slid in the meantime. It drops a
+  click, so the loader presses that button again once the island has adopted the page. To start an island at once,
+  call `onFirstUse(name, true, ...)`.
+- What the gate weighs is a page's first load. Code and state that load on first use are not weighed (budgets.json's
+  docs note, the README). dist/pages.json lists those scripts as the page's `later`, and the gate searches them for
+  Effect UI's development code (bd062364). A plant shows the search catching a marker in the gallery's island.
+- The room (item 1) draws its forms at build time: the scenes Diagram.responsive makes between 320 and 1440 px, in
+  Responsive's container queries (views.ts `room`). The island (islands/Room.ts) is only the slider, which sets the
+  box's width. For all 33 types the forms are the same scenes as before (a scratch comparison of the two builds). One
+  thing a reader sees changed: forms now cut from one to the next where they used to morph. The Figure's morph needed
+  Diagram, Layout and Motion in the browser. Bringing it back on first use is the lead's call.
+- The playground (item 2) splits its reading by type. src/readers.ts names the types a text can reach (a Mermaid
+  keyword, a line form's header, JSON's `type`, the type picked for JSON or YAML). Each type's codec is a chunk of its
+  own, and islands/PlayRead.ts (reading, salvage and Figure) loads with the first text read. The first text, the
+  flowchart's guide example, is read and drawn at build time (src/playStart.ts), and its forms travel in the props.
+  On first use the island loads the flowchart's reader as well, so the reader's first edit does not wait a second
+  time. test/readers.test.ts holds that reading with only the named readers gives the same outcome as reading with
+  all 33: every example, each type's guide example, and the edge cases.
+- Bundles by group. Each group of entries is built on its own: the boards together, each first-use island alone,
+  the character alone. Bun.build splits a build by module across all its entries. With the islands' dynamic chunks
+  in the boards' build, the boards' shared chunks split further, about 5 KB more on each board's page. The cost: each
+  group carries its own copy of Effect and Effect UI, so a reader who goes from a board to the gallery's search
+  downloads them again.
+- Alt text (item 4). A gallery thumbnail's alt is the first line of Diagram.describe, written into the search entry
+  at build time. That line is the drawing's summary; the lines after it list parts. The home page grew by 5,772 B for
+  it: 132 alts, a median of 114 characters, at most 561. A drawing's scene already carries Diagram.describe's text,
+  since every built-in type writes it there. draw.ts `described` fills it in for a type of an example's own, as the
+  three custom-type examples write none.
+- A type's codes (item 4b). The page lists what its type declares beyond the library's own (`Diagram.codes`: 46
+  codes in nine types), with each code's severity, summary and fix, in place of the codes its examples raised. A type
+  that declares none says so. Both forms link the plain guide's list of the library's 31.
+- BoardView's description (item 5b, Step: 12). The renderer writes the Markdown blocks the library's descriptions use
+  (paragraphs, headings, nested lists, tables) without Effect UI's parser. Marks inside a line stay literal text.
+  Effect UI's parser made www.example.com in sequence-dns-recursive's description a link; it is now plain text. Two
+  FRICTION.md entries raise step 12's lines row (980 -> 1,050) and the bytes rows `./ui` (27,900 -> 28,600) and the
+  board page (84,900 -> 85,600). Those bytes rows weigh with Effect outside, so the parser never counted in them and
+  the renderer counts in full. As the docs ship the pages, with Effect inside, each board's page is 22.9 KB lighter.
+- YAML errors (item 5c). A YAML text that does not parse reports its line and column. The line is the one Effect's
+  YAML names (`at line N`), spanned from its text to its end. Inside a flow collection the error gives an offset
+  (`at flow offset K`), and the span is the character it counts to. That character lies on the line where the fewest
+  lines that fail with the same message end, counted from the bracket whose collection, read alone, fails with the
+  same message. An error with no place gets that line. The message leaves the place to the span, and the playground
+  shows "(line N)" as it does for Mermaid. YAML that parses into a model that does not decode keeps the decoder's
+  message, with no span.
+- plant.ts (item 5d, Step: 15). Its incompressible text comes from a 32-bit xorshift, and `firstRow` takes its step
+  from the caller.
+- Rows (item 5). `--docs-rows` lowered 42 docs rows to their measurement plus 10% at 669ce205 (3c4fa7f3): the
+  gallery, the playground, the 33 type pages, the six boards' pages and custom-route-strip. No docs row rose.
+- For upstream, the user's to file (none filed): Effect's `effect/encoding/Yaml` gives an error's place only inside
+  the message text. Inside a flow collection the place is an offset from the collection's bracket that skips
+  indentation and comments. A caller that wants a line and column has to parse again (reading.ts `yamlAt`). A
+  structured line and column on the error would remove that.

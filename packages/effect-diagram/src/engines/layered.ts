@@ -691,12 +691,12 @@ const position = (st: State, mode: number): number => {
           wsum += w
         }
       }
+      work += wsum + 1
       const near = st.anchor[v] ?? NaN
       if (!Number.isNaN(near)) [sum, wsum] = [sum + NEAR * near, wsum + NEAR]
       const pin = pinU[v] ?? NaN
       want[v] = !Number.isNaN(pin) ? pin : wsum === 0 ? x[v] ?? 0 : sum / wsum
       weight[v] = !Number.isNaN(pin) ? 1e9 : wsum === 0 ? 0.01 : wsum
-      work += wsum + 1
     }
     place(st, layer, want, weight)
   }

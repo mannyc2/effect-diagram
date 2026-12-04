@@ -38,7 +38,9 @@ const visit = (s: string): void => {
   for (const x of byStem.get(s)?.fields ?? []) visit(target(x.type) ?? s)
   order.push(s)
 }
-const pointedAt = new Set(value.files.flatMap((f) => f.fields.map((x) => target(x.type)).filter((t) => t !== stem(f.file))))
+const pointedAt = new Set(
+  value.files.flatMap((f) => f.fields.map((x) => target(x.type)).filter((t) => t !== stem(f.file)))
+)
 for (const f of value.files) if (!pointedAt.has(stem(f.file))) visit(stem(f.file))
 for (const f of value.files) visit(stem(f.file))
 const entities = order.map((s) => byStem.get(s)!).map((f) => {

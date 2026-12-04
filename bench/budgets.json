@@ -3057,6 +3057,21 @@
         "budget": 10900,
         "measured": 9882,
         "from": "step 13, first measured at dfd7014e (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/agentflow-effective-agents": {
+        "budget": 18500,
+        "measured": 16788,
+        "from": "step 13, first measured at 62ed60dd (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/class-activitystreams": {
+        "budget": 11300,
+        "measured": 10192,
+        "from": "step 13, first measured at 62ed60dd (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/er-gtfs-schedule": {
+        "budget": 19100,
+        "measured": 17343,
+        "from": "step 13, first measured at 62ed60dd (bun bench/gates/bytes.ts --docs-rows)"
       }
     }
   }

@@ -36,6 +36,18 @@ const fitRow: string = budgetsJson.bytes.entries["./Fit"].budget.toLocaleString(
 /** The character's chunk row (step 14), read as the other rows are, so a raise through FRICTION.md moves the plant. */
 const chunkRow: string = budgetsJson.docs.chunks.character.budget.toLocaleString("en-US")
 const homeRow: string = budgetsJson.docs.pages["/"].budget.toLocaleString("en-US")
+/** Letters gzip can barely shrink: a 32-bit xorshift's, exact in JavaScript's integer operations. */
+const letters = (length: number): string => {
+  let x = 2463534242
+  let out = ""
+  for (let i = 0; i < length; i++) {
+    x ^= x << 13
+    x ^= x >>> 17
+    x ^= x << 5
+    out += "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"[(x >>> 0) % 62]
+  }
+  return out
+}
 /** Replaces text in a scratch file, failing loudly when the text is gone (the plant would plant nothing). */
 const edit = (file: string, from: string, to: string): void => {
   const text = fs.readFileSync(file, "utf8")
@@ -357,10 +369,11 @@ const PLANTS: ReadonlyArray<Plant> = [
   {
     name: "character: its chunk over its byte row",
     stage: "bytes",
-    // The generator's letters gzip about 4 to 1 (its products pass 2^53), so 200,000 of them add some 50 KB, past
-    // any row's 10% headroom over a chunk of this size.
+    // 40,000 letters from a 32-bit xorshift gzip to about 30 KB, past the row's 10% headroom over a chunk of this
+    // size. (`noise` would not do: its products pass 2^53, so its letters fall into a cycle, and 200,000 of them
+    // gzip to 13 KB.)
     apply: (at) =>
-      fs.appendFileSync(at("apps/docs/src/character/main.ts"), `;(globalThis as any).planted = "${noise(200000)}"\n`),
+      fs.appendFileSync(at("apps/docs/src/character/main.ts"), `;(globalThis as any).planted = "${letters(40000)}"\n`),
     expect: new RegExp(`bytes: FAIL docs chunk character: [\\d,]+ B gzip > ${chunkRow}`)
   },
   {

@@ -2807,8 +2807,9 @@ No issue for an upstream project came up.
     Effect UI's development code as a page is (it is bundled apart from the pages). Plants: the chunk over its row;
     the chunk with no row; the chunk bundled without the `production` condition; the character imported by the home
     page's entry instead of after idle (the home page over its row). The chunk plant first appended 40,000 letters
-    of bench/plant.ts's noise, which gzip to 10.6 KB (the generator's products pass 2^53, so its letters repeat),
-    under the row's 14.9 KB of headroom: it planted nothing until it appended 200,000.
+    of bench/plant.ts's `noise`, which gzip to 10.6 KB (the generator's products pass 2^53, so its letters fall
+    into a cycle), under the row's headroom: it planted nothing. 200,000 of them gzip to 13 KB, which put the chunk
+    at 136,756 B against 135,900, too close; it appends 40,000 letters of a 32-bit xorshift (30 KB gzip).
 - What the public API lacks, built in the docs app instead (none added to the package; each is an API change through
   FRICTION.md in its own step's lane, the lead's call):
   - R-CHAR-13, a variable-width stroke: the body is a stroke along its spine that thins toward the tail past a set

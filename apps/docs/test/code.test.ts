@@ -50,6 +50,8 @@ import * as agentFix from "../examples/code/mcp-agent-fix.ts"
 import * as mcpConfig from "../examples/code/mcp-client-config.ts"
 import * as lookPng from "../examples/code/mcp-look-png.ts"
 import * as morph from "../examples/code/morph-bars-pie-donut.ts"
+import * as toLanes from "../examples/code/morph-flowchart-to-swimlane.ts"
+import * as ceremoniesMorph from "../examples/code/morph-sequence-ceremonies.ts"
 import * as edit from "../examples/code/motion-edit-plays.ts"
 import * as reduced from "../examples/code/motion-reduced.ts"
 import * as bytesPer from "../examples/code/perf-bytes-per-import.ts"
@@ -318,6 +320,34 @@ const checks: Readonly<Record<string, () => void | Promise<void>>> = {
     // The page's board renders from the survey's chart.
     const page = await Effect.runPromise(Guess.render("board", { model: survey, width: 640, label: "guess" }))
     expect(page.html).toContain("Rust")
+  },
+  "morph-flowchart-to-swimlane": () => {
+    // Every step and arrow is the same part in both drawings and only the lanes come in; halfway, each step lies
+    // between its two places.
+    const { came, kept, went } = toLanes.pairs(toLanes.from, toLanes.to)
+    expect([kept.length, came, went]).toEqual([11, ["groups/maintainer", "groups/workflow"], []])
+    const box = (s: Scene.Scene, id: string) => {
+      const m = s.marks.find((x) => x.id === id)
+      return m === undefined ? undefined : Scene.bounds([m])
+    }
+    const mid = toLanes.transition.at(toLanes.transition.duration / 2)
+    for (const id of kept.filter((p) => p.startsWith("nodes/"))) {
+      const [a, m, b] = [box(toLanes.from, id), box(mid, id), box(toLanes.to, id)]
+      if (a === undefined || m === undefined || b === undefined) throw new Error(`${id} is not drawn`)
+      for (const k of ["x", "y"] as const) {
+        expect(m[k], id).toBeGreaterThanOrEqual(Math.min(a[k], b[k]) - 0.5)
+        expect(m[k], id).toBeLessThanOrEqual(Math.max(a[k], b[k]) + 0.5)
+      }
+    }
+    expect(toLanes.transition.at(toLanes.transition.duration)).toBe(toLanes.to)
+  },
+  "morph-sequence-ceremonies": () => {
+    // The four parties and the six messages pair; only notes come or go.
+    const { came, kept, went } = ceremoniesMorph.pairs(ceremoniesMorph.from, ceremoniesMorph.to)
+    expect(kept.filter((p) => p.startsWith("participants/"))).toHaveLength(4)
+    expect(kept.filter((p) => p.includes("->"))).toHaveLength(6)
+    expect([...came, ...went].every((p) => /^steps\/#\d+$/.test(p))).toBe(true)
+    expect(ceremoniesMorph.transition.at(ceremoniesMorph.transition.duration)).toBe(ceremoniesMorph.to)
   },
   "drag-choices-sheet": () =>
     inFolder((dir) => {

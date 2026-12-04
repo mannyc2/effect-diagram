@@ -1,0 +1,28 @@
+flowchart 1193x92
+border #808790 #6e757e
+canvas #ffffff #111418
+edge #565e69 #989fa8
+surface #ffffff #191d23
+text #1a2028 #eceff2
+edges/version->tag Path 143 46 167 46 161.2 46 185.2 46 fill=none stroke=edge strokeWidth=1.5
+edges/version->tag#head0 Path 183.8 42.4 186.2 43.6 188.6 44.8 191 46 188.6 47.2 186.2 48.4 183.8 49.6 183.8 47.2 183.8 44.8 183.8 42.4 z fill=edge
+edges/tag->ready Path 333 46 357 46 351.2 46 375.2 46 fill=none stroke=edge strokeWidth=1.5
+edges/tag->ready#head0 Path 373.8 42.4 376.2 43.6 378.6 44.8 381 46 378.6 47.2 376.2 48.4 373.8 49.6 373.8 47.2 373.8 44.8 373.8 42.4 z fill=edge
+edges/ready->pack Path 597 46 621 46 615.2 46 639.2 46 fill=none stroke=edge strokeWidth=1.5
+edges/ready->pack#head0 Path 637.8 42.4 640.2 43.6 642.6 44.8 645 46 642.6 47.2 640.2 48.4 637.8 49.6 637.8 47.2 637.8 44.8 637.8 42.4 z fill=edge
+edges/pack->approve Path 789 46 813 46 807.2 46 831.2 46 fill=none stroke=edge strokeWidth=1.5
+edges/pack->approve#head0 Path 829.8 42.4 832.2 43.6 834.6 44.8 837 46 834.6 47.2 832.2 48.4 829.8 49.6 829.8 47.2 829.8 44.8 829.8 42.4 z fill=edge
+edges/approve->publish Path 977 46 1001 46 995.2 46 1019.2 46 fill=none stroke=edge strokeWidth=1.5
+edges/approve->publish#head0 Path 1017.8 42.4 1020.2 43.6 1022.6 44.8 1025 46 1022.6 47.2 1020.2 48.4 1017.8 49.6 1017.8 47.2 1017.8 44.8 1017.8 42.4 z fill=edge
+nodes/version Rect 16 26 127 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/tag Rect 191 16 142 60 r3 fill=surface stroke=border strokeWidth=1
+nodes/approve Rect 837 16 140 60 r3 fill=surface stroke=border strokeWidth=1
+nodes/ready Rect 381 26 216 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/pack Rect 645 16 144 60 r3 fill=surface stroke=border strokeWidth=1
+nodes/publish Rect 1025 16 152 60 r3 fill=surface stroke=border strokeWidth=1
+nodes/version#label Text 79.5 51 middle "Set the version" widths=98.3 font=14/400 "Geist ED" fill=text
+nodes/tag#label Text 262 41 middle "Tag v<version>\non main, dispatch" widths=97.5 113.8 font=14/400 leading=20 "Geist ED" fill=text
+nodes/approve#label Text 907 41 middle "Approve the npm\nenvironment" widths=111.9 82.1 font=14/400 leading=20 "Geist ED" fill=text
+nodes/ready#label Text 489 51 middle "Check the tag, bun run ready" widths=187.8 font=14/400 "Geist ED" fill=text
+nodes/pack#label Text 717 41 middle "bun pm pack,\ncheck the archive" widths=86.9 115.6 font=14/400 leading=20 "Geist ED" fill=text
+nodes/publish#label Text 1101 41 middle "npm publish,\nprovenance signed" widths=82.3 123.3 font=14/400 leading=20 "Geist ED" fill=text

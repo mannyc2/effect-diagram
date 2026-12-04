@@ -28,6 +28,7 @@ import * as Stream from "effect/Stream"
 import type * as Drag from "./Drag.ts"
 import * as Fit from "./Fit.ts"
 import * as Check from "./internal/check.ts"
+import * as Keys from "./internal/keys.ts"
 import * as Pipeline from "./internal/pipeline.ts"
 import { sliced } from "./internal/sliced.ts"
 import * as Texts from "./internal/text.ts"
@@ -199,6 +200,41 @@ export const salvage =
     readonly applied: Patch.Patch
     readonly problems: ReadonlyArray<Problem.Problem>
   } => Check.salvage(self, input, options?.budget, self.guide.example)
+
+/** `useCases` as `use cases`. */
+const spoken = (name: string): string => name.replace(/(?<=[a-z])(?=[A-Z])/g, " ").toLowerCase()
+
+/**
+ * Plain-language description (alt text, an agent's summary): the model's own `description`, as each built-in drawing
+ * writes it, else the type's hook, else one from the catalog and the labels: the title, each collection's count, and
+ * the labels of the first four parts of its first node collection.
+ */
+export const describe = <M, E>(self: Diagram<M, E>) => (model: M): string => {
+  const doc: Keys.Rec = Keys.isRec(model) ? model : {}
+  const { description, title } = doc
+  if (typeof description === "string") return description
+  if (self.describe !== undefined) return self.describe(model)
+  const colls = Keys.collsOf(self.catalog)
+  const counts = colls.flatMap(({ key }) => {
+    const n = Keys.elementsOf(doc, key).length
+    const one = key.replace(/ies$/, "y").replace(/(ss|sh|ch|x)es$/, "$1").replace(/s$/, "")
+    return n === 0 ? [] : [`${n} ${spoken(n === 1 ? one : key)}`]
+  })
+  const lead = self.catalog.collections.find((c) => c.role === "node") ?? self.catalog.collections[0]
+  const elements = Keys.elementsOf(doc, lead?.key ?? "")
+  const keys = Keys.keysOf(elements, colls.find((c) => c.key === lead?.key) ?? { key: "", id: "id" })
+  const labels = keys.flatMap((id, i) => {
+    const label = Keys.valueAt(elements[i], [lead?.label ?? ""])
+    return typeof label === "string" && label !== "" ? [label] : id.startsWith("#") ? [] : [id]
+  })
+  const words = spoken(self.name)
+  const a = `${/^[aeio]/.test(words) ? "an" : "a"} ${words} diagram`
+  const head = typeof title === "string" && title !== "" ? `${title}: ${a}` : `A${a.slice(1)}`
+  const all = counts.length < 2 ? counts.join("") : `${counts.slice(0, -1).join(", ")} and ${counts.at(-1)}`
+  const more = labels.length > 4 ? ` and ${labels.length - 4} more` : ""
+  const named = labels.length === 0 ? "" : `: ${labels.slice(0, 4).join("; ")}${more}`
+  return `${head}${counts.length === 0 ? " with no parts" : ` of ${all}`}${named}.`
+}
 
 /** What a draw takes besides the model. */
 export interface DrawOptions {

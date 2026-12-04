@@ -27,10 +27,9 @@ export default Example.make({
     url: "https://www.unicode.org/versions/enumeratedversions.html",
     at: "2026-12-04"
   },
-  story:
-    `${dated.length} versions, from 1.0.0 in 1991 to ${dated.at(-1)?.version} in ${
-      dated.at(-1)?.year
-    }: point releases crowd the nineties, and every year since 2014 has had a version. Four decades across on a desktop, one long column on a phone.`,
+  story: `${dated.length} versions, from 1.0.0 in 1991 to ${dated.at(-1)?.version} in ${
+    dated.at(-1)?.year
+  }: point releases crowd the nineties, and every year since 2014 has had a version. Four decades across on a desktop, one long column on a phone.`,
   format: "mermaid",
   data: [data],
   text: [

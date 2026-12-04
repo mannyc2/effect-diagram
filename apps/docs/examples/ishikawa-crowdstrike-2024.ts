@@ -19,7 +19,8 @@ export default Example.make({
   level: 2,
   source: {
     from: "docs",
-    cite: "CrowdStrike, External Technical Root Cause Analysis — Channel File 291 (2024-08-06): Findings and Mitigations",
+    cite:
+      "CrowdStrike, External Technical Root Cause Analysis — Channel File 291 (2024-08-06): Findings and Mitigations",
     url:
       "https://www.crowdstrike.com/wp-content/uploads/2024/08/Channel-File-291-Incident-Root-Cause-Analysis-08.06.2024.pdf",
     at: "2026-12-04"

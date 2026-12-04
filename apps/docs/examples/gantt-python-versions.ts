@@ -26,7 +26,8 @@ export default Example.make({
   level: 2,
   source: {
     from: "data",
-    cite: "endoflife.date's Python cycles (release, end of bugfix support, end of life), as the Python devguide's Status of Python versions gives them",
+    cite:
+      "endoflife.date's Python cycles (release, end of bugfix support, end of life), as the Python devguide's Status of Python versions gives them",
     url: "https://endoflife.date/api/python.json",
     at: "2026-12-04",
     licence: "MIT (endoflife.date)"
@@ -46,10 +47,22 @@ export default Example.make({
       tasks: cycles.flatMap((c) => {
         const support = String(c.support)
         return [
-          { id: `${id(c.cycle)}-bugfix`, name: "bugfix", section: id(c.cycle), start: c.releaseDate, end: support,
-            ...status(c.releaseDate, support) },
-          { id: `${id(c.cycle)}-security`, name: "security", section: id(c.cycle), start: support, end: c.eol,
-            ...status(support, c.eol) }
+          {
+            id: `${id(c.cycle)}-bugfix`,
+            name: "bugfix",
+            section: id(c.cycle),
+            start: c.releaseDate,
+            end: support,
+            ...status(c.releaseDate, support)
+          },
+          {
+            id: `${id(c.cycle)}-security`,
+            name: "security",
+            section: id(c.cycle),
+            start: support,
+            end: c.eol,
+            ...status(support, c.eol)
+          }
         ]
       })
     },

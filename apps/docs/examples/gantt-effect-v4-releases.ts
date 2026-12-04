@@ -33,7 +33,8 @@ export default Example.make({
     url: "https://registry.npmjs.org/effect",
     at: "2026-12-04"
   },
-  story: `${beta.count} betas and ${rc.count} release candidates, then ${releases.length} releases from 4.0.0 on 1 October 2026 to 4.2.0 on 2 December, each on the day npm recorded it.`,
+  story:
+    `${beta.count} betas and ${rc.count} release candidates, then ${releases.length} releases from 4.0.0 on 1 October 2026 to 4.2.0 on 2 December, each on the day npm recorded it.`,
   format: "json",
   data: [data],
   text: JSON.stringify(
@@ -41,7 +42,10 @@ export default Example.make({
       title: "Effect 4 on npm",
       dateFormat: "YYYY-MM-DD",
       axisFormat: "%b",
-      sections: [{ id: "pre", name: "Pre-releases" }, ...minors.map((m) => ({ id: `v${m.replace(".", "-")}`, name: m }))],
+      sections: [
+        { id: "pre", name: "Pre-releases" },
+        ...minors.map((m) => ({ id: `v${m.replace(".", "-")}`, name: m }))
+      ],
       tasks: [
         { id: "beta", name: `${beta.count} betas`, section: "pre", start: beta.start, end: beta.end, done: true },
         { id: "rc", name: `${rc.count} release candidates`, section: "pre", start: rc.start, end: rc.end, done: true },

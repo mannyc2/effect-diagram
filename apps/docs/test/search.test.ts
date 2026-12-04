@@ -36,7 +36,11 @@ describe("the gallery's search", () => {
       "flowchart-http-cache-reuse",
       "flowchart-nist-incident-response"
     ])
-    expect(ids("feature:drag").sort()).toEqual(["eventmodeling-board-drag", "kanban-effect-issues", "kanban-rewrite-plan"])
+    expect(ids("feature:drag").sort()).toEqual([
+      "eventmodeling-board-drag",
+      "kanban-effect-issues",
+      "kanban-rewrite-plan"
+    ])
     expect(ids("type:pie nothing-matches-this")).toEqual([])
   })
 

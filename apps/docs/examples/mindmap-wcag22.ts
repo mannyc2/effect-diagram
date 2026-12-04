@@ -40,7 +40,8 @@ export default Example.make({
   level: 2,
   source: {
     from: "spec",
-    cite: "W3C, Web Content Accessibility Guidelines (WCAG) 2.2, W3C Recommendation: its principles, guidelines and success criteria",
+    cite:
+      "W3C, Web Content Accessibility Guidelines (WCAG) 2.2, W3C Recommendation: its principles, guidelines and success criteria",
     url: "https://www.w3.org/TR/WCAG22/",
     at: "2026-12-04"
   },

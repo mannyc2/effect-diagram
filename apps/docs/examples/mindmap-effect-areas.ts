@@ -31,7 +31,9 @@ const nodes = areas.flatMap((area) => {
     "    parent: effect",
     ...stabilities.flatMap((s) => {
       const n = mine.filter((m) => m.stability === s).length
-      return n === 0 ? [] : [`  - id: ${id(area)}-${s}`, `    label: "${n} ${s}"`, `    parent: ${id(area)}`, `    class: ${s}`]
+      return n === 0
+        ? []
+        : [`  - id: ${id(area)}-${s}`, `    label: "${n} ${s}"`, `    parent: ${id(area)}`, `    class: ${s}`]
     })
   ]
 })
@@ -52,10 +54,11 @@ export default Example.make({
     at: "2026-12-04",
     licence: "MIT"
   },
-  story:
-    `${value.modules.length} modules in ${areas.length} areas: ${count("stable")} stable, ${count("unstable")} unstable and ${
-      count("experimental")
-    } experimental. Only ${stableAreas.join(", ")} hold stable modules; every other area is unstable or experimental.`,
+  story: `${value.modules.length} modules in ${areas.length} areas: ${count("stable")} stable, ${
+    count("unstable")
+  } unstable and ${count("experimental")} experimental. Only ${
+    stableAreas.join(", ")
+  } hold stable modules; every other area is unstable or experimental.`,
   format: "yaml",
   data: [data],
   text: [

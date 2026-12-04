@@ -29,10 +29,17 @@ export default Example.make({
   types: ["treemap"],
   features: ["mermaid", "perf"],
   level: 3,
-  source: { from: "own", cite: "Bun's metafile of the root entry, built as bench/lib/bytes.ts builds it", command: value.command, at: value.at },
+  source: {
+    from: "own",
+    cite: "Bun's metafile of the root entry, built as bench/lib/bytes.ts builds it",
+    command: value.command,
+    at: value.at
+  },
   story: `${value.modules.length} modules, ${kb(value.minified)} minified: the internal kit is ${
     share("internal")
-  }%, the public modules ${share("modules")}%, the layout engines ${share("engines")}% and Geist's metrics ${share("fonts")}%.`,
+  }%, the public modules ${share("modules")}%, the layout engines ${share("engines")}% and Geist's metrics ${
+    share("fonts")
+  }%.`,
   // A cell too small for its name cuts it short, said as `overflow`; smaller ones drop it, said as `omitted`.
   problems: ["overflow"],
   format: "mermaid",

@@ -39,14 +39,14 @@ export default Example.make({
   level: 2,
   source: {
     from: "data",
-    cite: `GitHub, Effect-TS/effect's open issues on ${value.fetched} (gh issue list --state open --json number,title,labels,createdAt)`,
+    cite:
+      `GitHub, Effect-TS/effect's open issues on ${value.fetched} (gh issue list --state open --json number,title,labels,createdAt)`,
     url: "https://github.com/Effect-TS/effect/issues",
     at: value.fetched
   },
-  story:
-    `The ${recent.length} newest open issues, ${
-      recent.filter((i) => columnOf(i.labels) === "untriaged").length
-    } of them without a triage label yet. Drag a card, or move it with Space and the arrows, to triage your own copy; each ticket opens its issue.`,
+  story: `The ${recent.length} newest open issues, ${
+    recent.filter((i) => columnOf(i.labels) === "untriaged").length
+  } of them without a triage label yet. Drag a card, or move it with Space and the arrows, to triage your own copy; each ticket opens its issue.`,
   format: "json",
   data: [data],
   text: JSON.stringify(

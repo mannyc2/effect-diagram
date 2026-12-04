@@ -59,8 +59,9 @@ export default Example.make({
     at: "2026-12-04",
     licence: "US government work, public domain"
   },
-  story:
-    `$${(total / 1000).toFixed(1)} trillion across ${value.agencies.length} agencies, in billions: Medicare and Medicaid alone outweigh every agency but Treasury, and interest on the public debt is Treasury's largest part.`,
+  story: `$${
+    (total / 1000).toFixed(1)
+  } trillion across ${value.agencies.length} agencies, in billions: Medicare and Medicaid alone outweigh every agency but Treasury, and interest on the public debt is Treasury's largest part.`,
   // A cell too small for its name cuts it short, said as `overflow`; smaller ones drop it, said as `omitted`.
   problems: ["overflow"],
   format: "json",

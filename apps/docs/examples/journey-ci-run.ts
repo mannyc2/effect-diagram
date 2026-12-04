@@ -40,10 +40,9 @@ export default Example.make({
   level: 2,
   source: {
     from: "own",
-    cite:
-      `GitHub Actions run ${value.run.id} of this repository, the ${value.run.title} release (main at ${
-        value.run.sha.slice(0, 8)
-      }): its job's steps and their times`,
+    cite: `GitHub Actions run ${value.run.id} of this repository, the ${value.run.title} release (main at ${
+      value.run.sha.slice(0, 8)
+    }): its job's steps and their times`,
     command: "gh run view 46761167567 --json jobs,headSha,displayTitle,createdAt,event,headBranch,conclusion",
     at: "2026-12-04"
   },

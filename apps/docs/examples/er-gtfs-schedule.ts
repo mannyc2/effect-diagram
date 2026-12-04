@@ -1,0 +1,99 @@
+import * as Schema from "effect/Schema"
+import * as Example from "../src/Example.ts"
+import { dataJson } from "../src/files.ts"
+
+const { data, value } = dataJson(
+  "gtfs-schedule.json",
+  Schema.Struct({
+    url: Schema.String,
+    fetched: Schema.String,
+    licence: Schema.String,
+    files: Schema.Array(Schema.Struct({
+      file: Schema.String,
+      primaryKey: Schema.NullOr(Schema.String),
+      fields: Schema.Array(Schema.Struct({ field: Schema.String, type: Schema.String, presence: Schema.String }))
+    }))
+  })
+)
+
+// Each file an entity with its key fields, the fields that point at another of these files and its required fields.
+// A field typed "Foreign ID referencing f.x" is a relationship to f: exactly one f when the field is required, zero
+// or one otherwise, and any number of rows on the side that holds the field.
+const stem = (file: string): string => file.replace(/\.txt$/, "")
+const stems = new Set(value.files.map((f) => stem(f.file)))
+const target = (type: string): string | undefined => {
+  const to = /^Foreign ID referencing (\w+)\./.exec(type)?.[1]
+  return to !== undefined && stems.has(to) ? to : undefined
+}
+const short = (type: string): string =>
+  /ID\b/.test(type) ? "ID" : type === "Non-negative integer" ? "integer" : type.toLowerCase().split(" ")[0]!
+// The files in reading order, each after the files it points at and just before the first that points at it: an
+// agency, its routes, the calendar and shapes a trip runs on, the trip, then the stops it makes.
+const byStem = new Map(value.files.map((f) => [stem(f.file), f]))
+const order: Array<string> = []
+const seen = new Set<string>()
+const visit = (s: string): void => {
+  if (seen.has(s)) return
+  seen.add(s)
+  for (const x of byStem.get(s)?.fields ?? []) visit(target(x.type) ?? s)
+  order.push(s)
+}
+const pointedAt = new Set(value.files.flatMap((f) => f.fields.map((x) => target(x.type)).filter((t) => t !== stem(f.file))))
+for (const f of value.files) if (!pointedAt.has(stem(f.file))) visit(stem(f.file))
+for (const f of value.files) visit(stem(f.file))
+const entities = order.map((s) => byStem.get(s)!).map((f) => {
+  const keys = (f.primaryKey ?? "").split(", ")
+  const shown = f.fields.filter((x) =>
+    keys.includes(x.field) || target(x.type) !== undefined || x.presence === "Required"
+  )
+  if (shown.length === 0) throw new Error(`${f.file} shows no field`)
+  return {
+    id: stem(f.file),
+    label: f.file,
+    attributes: shown.map((x) => {
+      const k = [...(keys.includes(x.field) ? ["PK"] : []), ...(target(x.type) === undefined ? [] : ["FK"])]
+      return { type: short(x.type), name: x.field, ...(k.length === 0 ? {} : { keys: k }) }
+    })
+  }
+})
+const relationships = value.files.flatMap((f) =>
+  f.fields.flatMap((x) => {
+    const to = target(x.type)
+    if (to === undefined) return []
+    const one = x.presence === "Required" ? "only-one" : "zero-or-one"
+    return [{ from: to, to: stem(f.file), fromCardinality: one, toCardinality: "zero-or-more", label: x.field }]
+  })
+)
+const flow = (o: object): string =>
+  `{ ${Object.entries(o).map(([k, v]) => `${k}: ${Array.isArray(v) ? `[${v.join(", ")}]` : v}`).join(", ")} }`
+
+export default Example.make({
+  id: "er-gtfs-schedule",
+  title: "A transit feed's seven core files, keyed as GTFS defines them",
+  types: ["er"],
+  features: ["yaml"],
+  level: 2,
+  source: {
+    from: "docs",
+    cite: "GTFS Schedule Reference, Field Definitions (agency, stops, routes, trips, stop_times, calendar, shapes)",
+    url: value.url,
+    at: value.fetched,
+    licence: value.licence
+  },
+  story:
+    `Seven of the files a GTFS feed holds, with their keys and required fields, and the ${relationships.length} foreign IDs between them: an agency runs routes, a route has trips on a calendar's service, a trip stops in order at stops.`,
+  format: "yaml",
+  data: [data],
+  text: [
+    "title: GTFS Schedule's core files",
+    "entities:",
+    ...entities.flatMap((e) => [
+      `  - id: ${e.id}`,
+      `    label: ${e.label}`,
+      "    attributes:",
+      ...e.attributes.map((a) => `      - ${flow(a)}`)
+    ]),
+    "relationships:",
+    ...relationships.map((r) => `  - ${flow(r)}`)
+  ].join("\n")
+})

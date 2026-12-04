@@ -1,0 +1,156 @@
+er 348.6x1588
+border #808790 #6e757e
+canvas #ffffff #111418
+edge #565e69 #989fa8
+surface #ffffff #191d23
+text #1a2028 #eceff2
+title Text 16 37.1 start "GTFS Schedule's core files" widths=258 font=20/600 "Geist ED" fill=text
+relationships/stops->stops Path 288.6 1130 332.6 1108 332.6 1196 288.6 1174 fill=none stroke=edge strokeWidth=1.5
+relationships/stops->stops#head0 Path 284.9 1181.5 290.4 1181.1 296 1180.8 301.5 1180.4 297.2 1178.3 292.9 1176.1 288.6 1174 292.9 1176.1 297.2 1178.3 301.5 1180.4 298.4 1175.8 295.4 1171.2 292.3 1166.5 fill=none stroke=edge strokeWidth=1.5
+relationships/stops->stops#head1 Path 312.3 1185.8 311 1188.6 307.7 1189.6 305 1188.3 302.3 1186.9 301.2 1183.7 302.5 1181 303.9 1178.3 307.2 1177.2 309.9 1178.5 312.6 1179.9 313.7 1183.1 312.3 1185.8 z fill=canvas stroke=edge strokeWidth=1.5
+relationships/stops->stops#tail0 Path 299.3 1132.7 297.2 1128.4 295 1124.1 292.9 1119.8 fill=none stroke=edge strokeWidth=1.5
+relationships/stops->stops#tail1 Path 312.3 1118.2 313.7 1120.9 312.6 1124.1 309.9 1125.5 307.2 1126.8 303.9 1125.7 302.5 1123 301.2 1120.3 302.3 1117.1 305 1115.7 307.7 1114.4 311 1115.4 312.3 1118.2 z fill=canvas stroke=edge strokeWidth=1.5
+relationships/agency->routes Path 196.6 184 196.6 196 108.6 196 108.6 208 108.6 216 108.6 224 108.6 232 108.6 244 196.6 244 196.6 256 fill=none stroke=edge strokeWidth=1.5
+relationships/agency->routes#head0 Path 205 256 202.2 251.2 199.4 246.4 196.6 241.6 196.6 246.4 196.6 251.2 196.6 256 196.6 251.2 196.6 246.4 196.6 241.6 193.8 246.4 191 251.2 188.3 256 fill=none stroke=edge strokeWidth=1.5
+relationships/agency->routes#head1 Path 196.6 229.5 199.6 229.5 202.1 232 202.1 235 202.1 238 199.6 240.4 196.6 240.4 193.6 240.4 191.1 238 191.1 235 191.1 232 193.6 229.5 196.6 229.5 z fill=canvas stroke=edge strokeWidth=1.5
+relationships/agency->routes#tail0 Path 189.4 192.4 194.2 192.4 199 192.4 203.8 192.4 fill=none stroke=edge strokeWidth=1.5
+relationships/agency->routes#tail1 Path 196.6 210.5 193.6 210.5 191.1 208 191.1 205 191.1 202 193.6 199.6 196.6 199.6 199.6 199.6 202.1 202 202.1 205 202.1 208 199.6 210.5 196.6 210.5 z fill=canvas stroke=edge strokeWidth=1.5
+relationships/routes->trips Path 196.6 364 196.6 376 108.6 376 108.6 388 108.6 400 86.1 400 86.1 412 86.1 494.7 86.1 577.3 86.1 660 86.1 672 126.7 672 126.7 684 126.7 692 126.7 700 126.7 708 126.7 720 16 720 16 732 16 774.7 16 817.3 16 860 16 872 146.8 872 146.8 884 146.8 892 146.8 900 146.8 908 146.8 920 180.6 920 180.6 932 fill=none stroke=edge strokeWidth=1.5
+relationships/routes->trips#head0 Path 189 932 186.2 927.2 183.4 922.4 180.6 917.6 180.6 922.4 180.6 927.2 180.6 932 180.6 927.2 180.6 922.4 180.6 917.6 177.8 922.4 175 927.2 172.3 932 fill=none stroke=edge strokeWidth=1.5
+relationships/routes->trips#head1 Path 180.6 905.5 183.6 905.5 186.1 908 186.1 911 186.1 914 183.6 916.4 180.6 916.4 177.6 916.4 175.1 914 175.1 911 175.1 908 177.6 905.5 180.6 905.5 z fill=canvas stroke=edge strokeWidth=1.5
+relationships/routes->trips#tail0 Path 189.4 372.4 194.2 372.4 199 372.4 203.8 372.4 201.4 372.4 199 372.4 196.6 372.4 196.6 374.4 196.6 376.4 196.6 378.4 194.2 378.4 191.8 378.4 189.4 378.4 194.2 378.4 199 378.4 203.8 378.4 fill=none stroke=edge strokeWidth=1.5
+relationships/calendar->trips Path 196.6 660 196.6 672 147 672 147 684 147 692 147 700 147 708 147 720 36.3 720 36.3 732 36.3 774.7 36.3 817.3 36.3 860 36.3 872 158.8 872 158.8 884 158.8 892 158.8 900 158.8 908 158.8 920 196.6 920 196.6 932 fill=none stroke=edge strokeWidth=1.5
+relationships/calendar->trips#head0 Path 205 932 202.2 927.2 199.4 922.4 196.6 917.6 196.6 922.4 196.6 927.2 196.6 932 196.6 927.2 196.6 922.4 196.6 917.6 193.8 922.4 191 927.2 188.3 932 fill=none stroke=edge strokeWidth=1.5
+relationships/calendar->trips#head1 Path 196.6 905.5 199.6 905.5 202.1 908 202.1 911 202.1 914 199.6 916.4 196.6 916.4 193.6 916.4 191.1 914 191.1 911 191.1 908 193.6 905.5 196.6 905.5 z fill=canvas stroke=edge strokeWidth=1.5
+relationships/calendar->trips#tail0 Path 189.4 668.4 194.2 668.4 199 668.4 203.8 668.4 201.4 668.4 199 668.4 196.6 668.4 196.6 670.4 196.6 672.4 196.6 674.4 194.2 674.4 191.8 674.4 189.4 674.4 194.2 674.4 199 674.4 203.8 674.4 fill=none stroke=edge strokeWidth=1.5
+relationships/shapes->trips Path 196.6 860 196.6 872 179.2 872 179.2 884 179.2 892 179.2 900 179.2 908 179.2 920 212.6 920 212.6 932 fill=none stroke=edge strokeWidth=1.5
+relationships/shapes->trips#head0 Path 221 932 218.2 927.2 215.4 922.4 212.6 917.6 212.6 922.4 212.6 927.2 212.6 932 212.6 927.2 212.6 922.4 212.6 917.6 209.8 922.4 207 927.2 204.3 932 fill=none stroke=edge strokeWidth=1.5
+relationships/shapes->trips#head1 Path 212.6 905.5 215.6 905.5 218.1 908 218.1 911 218.1 914 215.6 916.4 212.6 916.4 209.6 916.4 207.1 914 207.1 911 207.1 908 209.6 905.5 212.6 905.5 z fill=canvas stroke=edge strokeWidth=1.5
+relationships/shapes->trips#tail0 Path 189.4 868.4 194.2 868.4 199 868.4 203.8 868.4 fill=none stroke=edge strokeWidth=1.5
+relationships/shapes->trips#tail1 Path 196.6 886.5 193.6 886.5 191.1 884 191.1 881 191.1 878 193.6 875.6 196.6 875.6 199.6 875.6 202.1 878 202.1 881 202.1 884 199.6 886.5 196.6 886.5 z fill=canvas stroke=edge strokeWidth=1.5
+relationships/trips->stop_times Path 196.6 1060 196.6 1072 161.6 1072 161.6 1084 161.6 1096 78.5 1096 78.5 1108 78.5 1137.3 78.5 1166.7 78.5 1196 78.5 1208 181.3 1208 181.3 1220 181.3 1228 181.3 1236 181.3 1244 181.3 1256 188.6 1256 188.6 1268 fill=none stroke=edge strokeWidth=1.5
+relationships/trips->stop_times#head0 Path 197 1268 194.2 1263.2 191.4 1258.4 188.6 1253.6 188.6 1258.4 188.6 1263.2 188.6 1268 188.6 1263.2 188.6 1258.4 188.6 1253.6 185.8 1258.4 183 1263.2 180.3 1268 fill=none stroke=edge strokeWidth=1.5
+relationships/trips->stop_times#head1 Path 188.6 1241.5 191.6 1241.5 194.1 1244 194.1 1247 194.1 1250 191.6 1252.4 188.6 1252.4 185.6 1252.4 183.1 1250 183.1 1247 183.1 1244 185.6 1241.5 188.6 1241.5 z fill=canvas stroke=edge strokeWidth=1.5
+relationships/trips->stop_times#tail0 Path 189.4 1068.4 194.2 1068.4 199 1068.4 203.8 1068.4 201.4 1068.4 199 1068.4 196.6 1068.4 196.6 1070.4 196.6 1072.4 196.6 1074.4 194.2 1074.4 191.8 1074.4 189.4 1074.4 194.2 1074.4 199 1074.4 203.8 1074.4 fill=none stroke=edge strokeWidth=1.5
+relationships/stops->stop_times Path 196.6 1196 196.6 1208 201 1208 201 1220 201 1228 201 1236 201 1244 201 1256 204.6 1256 204.6 1268 fill=none stroke=edge strokeWidth=1.5
+relationships/stops->stop_times#head0 Path 213 1268 210.2 1263.2 207.4 1258.4 204.6 1253.6 204.6 1258.4 204.6 1263.2 204.6 1268 204.6 1263.2 204.6 1258.4 204.6 1253.6 201.8 1258.4 199 1263.2 196.3 1268 fill=none stroke=edge strokeWidth=1.5
+relationships/stops->stop_times#head1 Path 204.6 1241.5 207.6 1241.5 210.1 1244 210.1 1247 210.1 1250 207.6 1252.4 204.6 1252.4 201.6 1252.4 199.1 1250 199.1 1247 199.1 1244 201.6 1241.5 204.6 1241.5 z fill=canvas stroke=edge strokeWidth=1.5
+relationships/stops->stop_times#tail0 Path 189.4 1204.4 194.2 1204.4 199 1204.4 203.8 1204.4 fill=none stroke=edge strokeWidth=1.5
+relationships/stops->stop_times#tail1 Path 196.6 1222.5 193.6 1222.5 191.1 1220 191.1 1217 191.1 1214 193.6 1211.6 196.6 1211.6 199.6 1211.6 202.1 1214 202.1 1217 202.1 1220 199.6 1222.5 196.6 1222.5 z fill=canvas stroke=edge strokeWidth=1.5
+entities/agency Rect 71.1 56 251 128 r3 fill=surface stroke=border strokeWidth=1
+entities/agency#rule0 Path 71.1 96 154.8 96 238.4 96 322.1 96 fill=none stroke=border strokeWidth=1
+entities/routes Rect 105.1 256 183 108 r3 fill=surface stroke=border strokeWidth=1
+entities/routes#rule0 Path 105.1 296 166.1 296 227.1 296 288.1 296 fill=none stroke=border strokeWidth=1
+entities/calendar Rect 104.1 412 185 248 r3 fill=surface stroke=border strokeWidth=1
+entities/calendar#rule0 Path 104.1 452 165.8 452 227.4 452 289.1 452 fill=none stroke=border strokeWidth=1
+entities/shapes Rect 62.6 732 268 128 r3 fill=surface stroke=border strokeWidth=1
+entities/shapes#rule0 Path 62.6 772 151.9 772 241.3 772 330.6 772 fill=none stroke=border strokeWidth=1
+entities/trips Rect 119.6 932 154 128 r3 fill=surface stroke=border strokeWidth=1
+entities/trips#rule0 Path 119.6 972 170.9 972 222.3 972 273.6 972 fill=none stroke=border strokeWidth=1
+entities/stops Rect 104.6 1108 184 88 r3 fill=surface stroke=border strokeWidth=1
+entities/stops#rule0 Path 104.6 1148 165.9 1148 227.3 1148 288.6 1148 fill=none stroke=border strokeWidth=1
+entities/stop_times Rect 74.6 1268 244 108 r3 fill=surface stroke=border strokeWidth=1
+entities/stop_times#rule0 Path 74.6 1308 155.9 1308 237.3 1308 318.6 1308 fill=none stroke=border strokeWidth=1
+entities/agency#label Text 196.6 81 middle "agency.txt" widths=71.4 font=14/500 "Geist ED" fill=text
+entities/agency#0.0.0 Text 85.1 115 start "ID" widths=13.5 font=14/400 "Geist ED" fill=text
+entities/agency#0.0.1 Text 159.7 115 start "agency_id" widths=66.7 font=14/400 "Geist ED" fill=text
+entities/agency#0.0.2 Text 289.2 115 start "PK" widths=18.1 font=14/400 "Geist ED" fill=text
+entities/agency#0.1.0 Text 85.1 135 start "text" widths=27 font=14/400 "Geist ED" fill=text
+entities/agency#0.1.1 Text 159.7 135 start "agency_name" widths=91 font=14/400 "Geist ED" fill=text
+entities/agency#0.2.0 Text 85.1 155 start "url" widths=17.1 font=14/400 "Geist ED" fill=text
+entities/agency#0.2.1 Text 159.7 155 start "agency_url" widths=72.1 font=14/400 "Geist ED" fill=text
+entities/agency#0.3.0 Text 85.1 175 start "timezone" widths=60.6 font=14/400 "Geist ED" fill=text
+entities/agency#0.3.1 Text 159.7 175 start "agency_timezone" widths=115.5 font=14/400 "Geist ED" fill=text
+entities/routes#label Text 196.6 281 middle "routes.txt" widths=66.2 font=14/500 "Geist ED" fill=text
+entities/routes#0.0.0 Text 119.1 315 start "ID" widths=13.5 font=14/400 "Geist ED" fill=text
+entities/routes#0.0.1 Text 169.4 315 start "route_id" widths=54.3 font=14/400 "Geist ED" fill=text
+entities/routes#0.0.2 Text 255.1 315 start "PK" widths=18.1 font=14/400 "Geist ED" fill=text
+entities/routes#0.1.0 Text 119.1 335 start "ID" widths=13.5 font=14/400 "Geist ED" fill=text
+entities/routes#0.1.1 Text 169.4 335 start "agency_id" widths=66.7 font=14/400 "Geist ED" fill=text
+entities/routes#0.1.2 Text 255.1 335 start "FK" widths=17.2 font=14/400 "Geist ED" fill=text
+entities/routes#0.2.0 Text 119.1 355 start "enum" widths=36.3 font=14/400 "Geist ED" fill=text
+entities/routes#0.2.1 Text 169.4 355 start "route_type" widths=71.7 font=14/400 "Geist ED" fill=text
+entities/calendar#label Text 196.6 437 middle "calendar.txt" widths=81 font=14/500 "Geist ED" fill=text
+entities/calendar#0.0.0 Text 118.1 471 start "ID" widths=13.5 font=14/400 "Geist ED" fill=text
+entities/calendar#0.0.1 Text 168.4 471 start "service_id" widths=66.4 font=14/400 "Geist ED" fill=text
+entities/calendar#0.0.2 Text 256.9 471 start "PK" widths=18.1 font=14/400 "Geist ED" fill=text
+entities/calendar#0.1.0 Text 118.1 491 start "enum" widths=36.3 font=14/400 "Geist ED" fill=text
+entities/calendar#0.1.1 Text 168.4 491 start "monday" widths=52 font=14/400 "Geist ED" fill=text
+entities/calendar#0.2.0 Text 118.1 511 start "enum" widths=36.3 font=14/400 "Geist ED" fill=text
+entities/calendar#0.2.1 Text 168.4 511 start "tuesday" widths=52.2 font=14/400 "Geist ED" fill=text
+entities/calendar#0.3.0 Text 118.1 531 start "enum" widths=36.3 font=14/400 "Geist ED" fill=text
+entities/calendar#0.3.1 Text 168.4 531 start "wednesday" widths=74.5 font=14/400 "Geist ED" fill=text
+entities/calendar#0.4.0 Text 118.1 551 start "enum" widths=36.3 font=14/400 "Geist ED" fill=text
+entities/calendar#0.4.1 Text 168.4 551 start "thursday" widths=57.8 font=14/400 "Geist ED" fill=text
+entities/calendar#0.5.0 Text 118.1 571 start "enum" widths=36.3 font=14/400 "Geist ED" fill=text
+entities/calendar#0.5.1 Text 168.4 571 start "friday" widths=37.8 font=14/400 "Geist ED" fill=text
+entities/calendar#0.6.0 Text 118.1 591 start "enum" widths=36.3 font=14/400 "Geist ED" fill=text
+entities/calendar#0.6.1 Text 168.4 591 start "saturday" widths=57.4 font=14/400 "Geist ED" fill=text
+entities/calendar#0.7.0 Text 118.1 611 start "enum" widths=36.3 font=14/400 "Geist ED" fill=text
+entities/calendar#0.7.1 Text 168.4 611 start "sunday" widths=47 font=14/400 "Geist ED" fill=text
+entities/calendar#0.8.0 Text 118.1 631 start "date" widths=29.4 font=14/400 "Geist ED" fill=text
+entities/calendar#0.8.1 Text 168.4 631 start "start_date" widths=68.5 font=14/400 "Geist ED" fill=text
+entities/calendar#0.9.0 Text 118.1 651 start "date" widths=29.4 font=14/400 "Geist ED" fill=text
+entities/calendar#0.9.1 Text 168.4 651 start "end_date" widths=61.5 font=14/400 "Geist ED" fill=text
+entities/shapes#label Text 196.6 757 middle "shapes.txt" widths=70.8 font=14/500 "Geist ED" fill=text
+entities/shapes#0.0.0 Text 76.6 791 start "ID" widths=13.5 font=14/400 "Geist ED" fill=text
+entities/shapes#0.0.1 Text 152 791 start "shape_id" widths=58.9 font=14/400 "Geist ED" fill=text
+entities/shapes#0.0.2 Text 297.7 791 start "PK" widths=18.1 font=14/400 "Geist ED" fill=text
+entities/shapes#0.1.0 Text 76.6 811 start "latitude" widths=50.1 font=14/400 "Geist ED" fill=text
+entities/shapes#0.1.1 Text 152 811 start "shape_pt_lat" widths=85.7 font=14/400 "Geist ED" fill=text
+entities/shapes#0.2.0 Text 76.6 831 start "longitude" widths=61.3 font=14/400 "Geist ED" fill=text
+entities/shapes#0.2.1 Text 152 831 start "shape_pt_lon" widths=88.6 font=14/400 "Geist ED" fill=text
+entities/shapes#0.3.0 Text 76.6 851 start "integer" widths=46.4 font=14/400 "Geist ED" fill=text
+entities/shapes#0.3.1 Text 152 851 start "shape_pt_sequence" widths=131.7 font=14/400 "Geist ED" fill=text
+entities/shapes#0.3.2 Text 297.7 851 start "PK" widths=18.1 font=14/400 "Geist ED" fill=text
+entities/trips#label Text 196.6 957 middle "trips.txt" widths=53.8 font=14/500 "Geist ED" fill=text
+entities/trips#0.0.0 Text 133.6 991 start "ID" widths=13.5 font=14/400 "Geist ED" fill=text
+entities/trips#0.0.1 Text 161.1 991 start "route_id" widths=54.3 font=14/400 "Geist ED" fill=text
+entities/trips#0.0.2 Text 241.5 991 start "FK" widths=17.2 font=14/400 "Geist ED" fill=text
+entities/trips#0.1.0 Text 133.6 1011 start "ID" widths=13.5 font=14/400 "Geist ED" fill=text
+entities/trips#0.1.1 Text 161.1 1011 start "service_id" widths=66.4 font=14/400 "Geist ED" fill=text
+entities/trips#0.1.2 Text 241.5 1011 start "FK" widths=17.2 font=14/400 "Geist ED" fill=text
+entities/trips#0.2.0 Text 133.6 1031 start "ID" widths=13.5 font=14/400 "Geist ED" fill=text
+entities/trips#0.2.1 Text 161.1 1031 start "trip_id" widths=42.1 font=14/400 "Geist ED" fill=text
+entities/trips#0.2.2 Text 241.5 1031 start "PK" widths=18.1 font=14/400 "Geist ED" fill=text
+entities/trips#0.3.0 Text 133.6 1051 start "ID" widths=13.5 font=14/400 "Geist ED" fill=text
+entities/trips#0.3.1 Text 161.1 1051 start "shape_id" widths=58.9 font=14/400 "Geist ED" fill=text
+entities/trips#0.3.2 Text 241.5 1051 start "FK" widths=17.2 font=14/400 "Geist ED" fill=text
+entities/stops#label Text 196.6 1133 middle "stops.txt" widths=60.5 font=14/500 "Geist ED" fill=text
+entities/stops#0.0.0 Text 118.6 1167 start "ID" widths=13.5 font=14/400 "Geist ED" fill=text
+entities/stops#0.0.1 Text 146.1 1167 start "stop_id" widths=48.7 font=14/400 "Geist ED" fill=text
+entities/stops#0.0.2 Text 256.3 1167 start "PK" widths=18.1 font=14/400 "Geist ED" fill=text
+entities/stops#0.1.0 Text 118.6 1187 start "ID" widths=13.5 font=14/400 "Geist ED" fill=text
+entities/stops#0.1.1 Text 146.1 1187 start "parent_station" widths=96.2 font=14/400 "Geist ED" fill=text
+entities/stops#0.1.2 Text 256.3 1187 start "FK" widths=17.2 font=14/400 "Geist ED" fill=text
+entities/stop_times#label Text 196.6 1293 middle "stop_times.txt" widths=98.1 font=14/500 "Geist ED" fill=text
+entities/stop_times#0.0.0 Text 88.6 1327 start "ID" widths=13.5 font=14/400 "Geist ED" fill=text
+entities/stop_times#0.0.1 Text 149 1327 start "trip_id" widths=42.1 font=14/400 "Geist ED" fill=text
+entities/stop_times#0.0.2 Text 262.9 1327 start "PK, FK" widths=41.6 font=14/400 "Geist ED" fill=text
+entities/stop_times#0.1.0 Text 88.6 1347 start "ID" widths=13.5 font=14/400 "Geist ED" fill=text
+entities/stop_times#0.1.1 Text 149 1347 start "stop_id" widths=48.7 font=14/400 "Geist ED" fill=text
+entities/stop_times#0.1.2 Text 262.9 1347 start "FK" widths=17.2 font=14/400 "Geist ED" fill=text
+entities/stop_times#0.2.0 Text 88.6 1367 start "integer" widths=46.4 font=14/400 "Geist ED" fill=text
+entities/stop_times#0.2.1 Text 149 1367 start "stop_sequence" widths=99.9 font=14/400 "Geist ED" fill=text
+entities/stop_times#0.2.2 Text 262.9 1367 start "PK" widths=18.1 font=14/400 "Geist ED" fill=text
+relationships/stops->stops#back Rect 314.9 1140 13.4 24 r3 fill=canvas
+relationships/stops->stops#label Text 321.6 1157 middle "1" widths=5.4 font=14/400 "Geist ED" fill=text
+relationships/agency->routes#back Rect 100.3 208 16.7 24 r3 fill=canvas
+relationships/agency->routes#label Text 108.6 225 middle "2" widths=8.7 font=14/400 "Geist ED" fill=text
+relationships/routes->trips#back Rect 118.4 684 16.6 24 r3 fill=canvas
+relationships/routes->trips#label Text 126.7 701 middle "3" widths=8.6 font=14/400 "Geist ED" fill=text
+relationships/calendar->trips#back Rect 28 784 16.6 24 r3 fill=canvas
+relationships/calendar->trips#label Text 36.3 801 middle "4" widths=8.6 font=14/400 "Geist ED" fill=text
+relationships/shapes->trips#back Rect 170.8 884 16.8 24 r3 fill=canvas
+relationships/shapes->trips#label Text 179.2 901 middle "5" widths=8.8 font=14/400 "Geist ED" fill=text
+relationships/trips->stop_times#back Rect 70.3 1140 16.3 24 r3 fill=canvas
+relationships/trips->stop_times#label Text 78.5 1157 middle "6" widths=8.3 font=14/400 "Geist ED" fill=text
+relationships/stops->stop_times#back Rect 193.3 1220 15.3 24 r3 fill=canvas
+relationships/stops->stop_times#label Text 201 1237 middle "7" widths=7.3 font=14/400 "Geist ED" fill=text
+relationships/stops->stops#note Text 16 1399 start "1  parent_station" widths=108.5 font=14/400 "Geist ED" fill=text
+relationships/agency->routes#note Text 16 1427 start "2  agency_id" widths=82.4 font=14/400 "Geist ED" fill=text
+relationships/routes->trips#note Text 16 1455 start "3  route_id" widths=69.8 font=14/400 "Geist ED" fill=text
+relationships/calendar->trips#note Text 16 1483 start "4  service_id" widths=82 font=14/400 "Geist ED" fill=text
+relationships/shapes->trips#note Text 16 1511 start "5  shape_id" widths=74.6 font=14/400 "Geist ED" fill=text
+relationships/trips->stop_times#note Text 16 1539 start "6  trip_id" widths=57.4 font=14/400 "Geist ED" fill=text
+relationships/stops->stop_times#note Text 16 1567 start "7  stop_id" widths=63 font=14/400 "Geist ED" fill=text

@@ -1,0 +1,482 @@
+{
+  "url": "https://gtfs.org/documentation/schedule/reference/",
+  "fetched": "2026-12-03",
+  "what": "GTFS Schedule Reference, Field Definitions: the seven files a basic feed holds, each field with its type and presence",
+  "licence": "Apache-2.0 (the GTFS specification, google/transit)",
+  "files": [
+    {
+      "file": "agency.txt",
+      "presence": "Required",
+      "primaryKey": "agency_id",
+      "fields": [
+        {
+          "field": "agency_id",
+          "type": "Unique ID",
+          "presence": "Conditionally Required"
+        },
+        {
+          "field": "agency_name",
+          "type": "Text",
+          "presence": "Required"
+        },
+        {
+          "field": "agency_url",
+          "type": "URL",
+          "presence": "Required"
+        },
+        {
+          "field": "agency_timezone",
+          "type": "Timezone",
+          "presence": "Required"
+        },
+        {
+          "field": "agency_lang",
+          "type": "Language code",
+          "presence": "Optional"
+        },
+        {
+          "field": "agency_phone",
+          "type": "Phone number",
+          "presence": "Optional"
+        },
+        {
+          "field": "agency_fare_url",
+          "type": "URL",
+          "presence": "Optional"
+        },
+        {
+          "field": "agency_email",
+          "type": "Email",
+          "presence": "Optional"
+        },
+        {
+          "field": "cemv_support",
+          "type": "Enum",
+          "presence": "Optional"
+        }
+      ]
+    },
+    {
+      "file": "stops.txt",
+      "presence": "Conditionally Required",
+      "primaryKey": "stop_id",
+      "fields": [
+        {
+          "field": "stop_id",
+          "type": "Unique ID",
+          "presence": "Required"
+        },
+        {
+          "field": "stop_code",
+          "type": "Text",
+          "presence": "Optional"
+        },
+        {
+          "field": "stop_name",
+          "type": "Text",
+          "presence": "Conditionally Required"
+        },
+        {
+          "field": "tts_stop_name",
+          "type": "Text",
+          "presence": "Optional"
+        },
+        {
+          "field": "stop_desc",
+          "type": "Text",
+          "presence": "Optional"
+        },
+        {
+          "field": "stop_lat",
+          "type": "Latitude",
+          "presence": "Conditionally Required"
+        },
+        {
+          "field": "stop_lon",
+          "type": "Longitude",
+          "presence": "Conditionally Required"
+        },
+        {
+          "field": "zone_id",
+          "type": "ID",
+          "presence": "Optional"
+        },
+        {
+          "field": "stop_url",
+          "type": "URL",
+          "presence": "Optional"
+        },
+        {
+          "field": "location_type",
+          "type": "Enum",
+          "presence": "Optional"
+        },
+        {
+          "field": "parent_station",
+          "type": "Foreign ID referencing stops.stop_id",
+          "presence": "Conditionally Required"
+        },
+        {
+          "field": "stop_timezone",
+          "type": "Timezone",
+          "presence": "Optional"
+        },
+        {
+          "field": "wheelchair_boarding",
+          "type": "Enum",
+          "presence": "Optional"
+        },
+        {
+          "field": "level_id",
+          "type": "Foreign ID referencing levels.level_id",
+          "presence": "Optional"
+        },
+        {
+          "field": "platform_code",
+          "type": "Text",
+          "presence": "Optional"
+        },
+        {
+          "field": "stop_access",
+          "type": "Enum",
+          "presence": "Conditionally Forbidden"
+        }
+      ]
+    },
+    {
+      "file": "routes.txt",
+      "presence": "Required",
+      "primaryKey": "route_id",
+      "fields": [
+        {
+          "field": "route_id",
+          "type": "Unique ID",
+          "presence": "Required"
+        },
+        {
+          "field": "agency_id",
+          "type": "Foreign ID referencing agency.agency_id",
+          "presence": "Conditionally Required"
+        },
+        {
+          "field": "route_short_name",
+          "type": "Text",
+          "presence": "Conditionally Required"
+        },
+        {
+          "field": "route_long_name",
+          "type": "Text",
+          "presence": "Conditionally Required"
+        },
+        {
+          "field": "route_desc",
+          "type": "Text",
+          "presence": "Optional"
+        },
+        {
+          "field": "route_type",
+          "type": "Enum",
+          "presence": "Required"
+        },
+        {
+          "field": "route_url",
+          "type": "URL",
+          "presence": "Optional"
+        },
+        {
+          "field": "route_color",
+          "type": "Color",
+          "presence": "Optional"
+        },
+        {
+          "field": "route_text_color",
+          "type": "Color",
+          "presence": "Optional"
+        },
+        {
+          "field": "route_sort_order",
+          "type": "Non-negative integer",
+          "presence": "Optional"
+        },
+        {
+          "field": "continuous_pickup",
+          "type": "Enum",
+          "presence": "Conditionally Forbidden"
+        },
+        {
+          "field": "continuous_drop_off",
+          "type": "Enum",
+          "presence": "Conditionally Forbidden"
+        },
+        {
+          "field": "network_id",
+          "type": "ID",
+          "presence": "Conditionally Forbidden"
+        },
+        {
+          "field": "cemv_support",
+          "type": "Enum",
+          "presence": "Optional"
+        }
+      ]
+    },
+    {
+      "file": "trips.txt",
+      "presence": "Required",
+      "primaryKey": "trip_id",
+      "fields": [
+        {
+          "field": "route_id",
+          "type": "Foreign ID referencing routes.route_id",
+          "presence": "Required"
+        },
+        {
+          "field": "service_id",
+          "type": "Foreign ID referencing calendar.service_id or calendar_dates.service_id",
+          "presence": "Required"
+        },
+        {
+          "field": "trip_id",
+          "type": "Unique ID",
+          "presence": "Required"
+        },
+        {
+          "field": "trip_headsign",
+          "type": "Text",
+          "presence": "Optional"
+        },
+        {
+          "field": "trip_short_name",
+          "type": "Text",
+          "presence": "Optional"
+        },
+        {
+          "field": "direction_id",
+          "type": "Enum",
+          "presence": "Optional"
+        },
+        {
+          "field": "block_id",
+          "type": "ID",
+          "presence": "Optional"
+        },
+        {
+          "field": "shape_id",
+          "type": "Foreign ID referencing shapes.shape_id",
+          "presence": "Conditionally Required"
+        },
+        {
+          "field": "wheelchair_accessible",
+          "type": "Enum",
+          "presence": "Optional"
+        },
+        {
+          "field": "bikes_allowed",
+          "type": "Enum",
+          "presence": "Optional"
+        },
+        {
+          "field": "cars_allowed",
+          "type": "Enum",
+          "presence": "Optional"
+        },
+        {
+          "field": "safe_duration_factor",
+          "type": "Float",
+          "presence": "Optional"
+        },
+        {
+          "field": "safe_duration_offset",
+          "type": "Float",
+          "presence": "Optional"
+        }
+      ]
+    },
+    {
+      "file": "stop_times.txt",
+      "presence": "Required",
+      "primaryKey": "trip_id, stop_sequence",
+      "fields": [
+        {
+          "field": "trip_id",
+          "type": "Foreign ID referencing trips.trip_id",
+          "presence": "Required"
+        },
+        {
+          "field": "arrival_time",
+          "type": "Time",
+          "presence": "Conditionally Required"
+        },
+        {
+          "field": "departure_time",
+          "type": "Time",
+          "presence": "Conditionally Required"
+        },
+        {
+          "field": "stop_id",
+          "type": "Foreign ID referencing stops.stop_id",
+          "presence": "Conditionally Required"
+        },
+        {
+          "field": "location_group_id",
+          "type": "Foreign ID referencing location_groups.location_group_id",
+          "presence": "Conditionally Forbidden"
+        },
+        {
+          "field": "location_id",
+          "type": "Foreign ID referencing id from locations.geojson",
+          "presence": "Conditionally Forbidden"
+        },
+        {
+          "field": "stop_sequence",
+          "type": "Non-negative integer",
+          "presence": "Required"
+        },
+        {
+          "field": "stop_headsign",
+          "type": "Text",
+          "presence": "Optional"
+        },
+        {
+          "field": "start_pickup_drop_off_window",
+          "type": "Time",
+          "presence": "Conditionally Required"
+        },
+        {
+          "field": "end_pickup_drop_off_window",
+          "type": "Time",
+          "presence": "Conditionally Required"
+        },
+        {
+          "field": "pickup_type",
+          "type": "Enum",
+          "presence": "Conditionally Forbidden"
+        },
+        {
+          "field": "drop_off_type",
+          "type": "Enum",
+          "presence": "Conditionally Forbidden"
+        },
+        {
+          "field": "continuous_pickup",
+          "type": "Enum",
+          "presence": "Conditionally Forbidden"
+        },
+        {
+          "field": "continuous_drop_off",
+          "type": "Enum",
+          "presence": "Conditionally Forbidden"
+        },
+        {
+          "field": "shape_dist_traveled",
+          "type": "Non-negative float",
+          "presence": "Optional"
+        },
+        {
+          "field": "timepoint",
+          "type": "Enum",
+          "presence": "Optional"
+        },
+        {
+          "field": "pickup_booking_rule_id",
+          "type": "Foreign ID referencing booking_rules.booking_rule_id",
+          "presence": "Optional"
+        },
+        {
+          "field": "drop_off_booking_rule_id",
+          "type": "Foreign ID referencing booking_rules.booking_rule_id",
+          "presence": "Optional"
+        }
+      ]
+    },
+    {
+      "file": "calendar.txt",
+      "presence": "Conditionally Required",
+      "primaryKey": "service_id",
+      "fields": [
+        {
+          "field": "service_id",
+          "type": "Unique ID",
+          "presence": "Required"
+        },
+        {
+          "field": "monday",
+          "type": "Enum",
+          "presence": "Required"
+        },
+        {
+          "field": "tuesday",
+          "type": "Enum",
+          "presence": "Required"
+        },
+        {
+          "field": "wednesday",
+          "type": "Enum",
+          "presence": "Required"
+        },
+        {
+          "field": "thursday",
+          "type": "Enum",
+          "presence": "Required"
+        },
+        {
+          "field": "friday",
+          "type": "Enum",
+          "presence": "Required"
+        },
+        {
+          "field": "saturday",
+          "type": "Enum",
+          "presence": "Required"
+        },
+        {
+          "field": "sunday",
+          "type": "Enum",
+          "presence": "Required"
+        },
+        {
+          "field": "start_date",
+          "type": "Date",
+          "presence": "Required"
+        },
+        {
+          "field": "end_date",
+          "type": "Date",
+          "presence": "Required"
+        }
+      ]
+    },
+    {
+      "file": "shapes.txt",
+      "presence": "Conditionally Required",
+      "primaryKey": "shape_id, shape_pt_sequence",
+      "fields": [
+        {
+          "field": "shape_id",
+          "type": "ID",
+          "presence": "Required"
+        },
+        {
+          "field": "shape_pt_lat",
+          "type": "Latitude",
+          "presence": "Required"
+        },
+        {
+          "field": "shape_pt_lon",
+          "type": "Longitude",
+          "presence": "Required"
+        },
+        {
+          "field": "shape_pt_sequence",
+          "type": "Non-negative integer",
+          "presence": "Required"
+        },
+        {
+          "field": "shape_dist_traveled",
+          "type": "Non-negative float",
+          "presence": "Optional"
+        }
+      ]
+    }
+  ]
+}

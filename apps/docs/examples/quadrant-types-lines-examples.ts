@@ -40,8 +40,7 @@ export default Example.make({
     at: lines.value.at
   },
   story:
-    `Lines as a share of the largest type's ${maxLines}, examples as a share of the most documented type's ${maxExamples}. At 390 px two labels meet the quadrants' names, and the library says so.`,
-  problems: ["overlap"],
+    `Lines as a share of the largest type's ${maxLines}, examples as a share of the most documented type's ${maxExamples}. At 390 px two quadrants' names move to the foot of their tiles, out of the labels' way.`,
   format: "mermaid",
   data: [lines.data, corpus.data],
   text: [

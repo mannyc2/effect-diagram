@@ -377,7 +377,8 @@ const valueNode = (cx: Context): Core.VaryNode | undefined => {
     _tag: "Vary",
     params: [v0],
     state: ([v = v0]) => {
-      const value = Math.round(v * 100) / 100
+      // In hundredths; a number past 1e15 has none, and times 100 one near the top of the doubles is no longer finite.
+      const value = Math.abs(v) < 1e15 ? Math.round(v * 100) / 100 : v
       const patch: Plain.Patch = [{ op: "replace", path: at(cx, field), value }]
       return { key: `value:${value}`, gesture: "value", label: `Set ${cx.label} to ${value}`, patch, layout: [] }
     },

@@ -205,10 +205,13 @@ export const grabIn = (scene: Scene.Scene, part: string, grab: Grab): Point | un
   return { x: b.x + grab.u * b.width, y: b.y + grab.v * b.height }
 }
 
-/** Where a press fell on a part: a line's end, when the part has ends (`ends`) and is drawn as a line; else its box. */
+/**
+ * Where a press fell on a part: a line's end, when the part has ends (`ends`) and is drawn as an open line; else its
+ * box (a closed outline, such as a Sankey band, is a shape: a press on it holds the shape, for a value drag).
+ */
 export const grabOf = (scene: Scene.Scene, part: string, at: Point, ends = true): Grab => {
   const m = mainMark(scene, part)
-  if (m?._tag === "Path" && ends) {
+  if (m?._tag === "Path" && !m.outline.closed && ends) {
     const p = m.outline.points
     const from = { x: p[0] ?? 0, y: p[1] ?? 0 }
     const to = { x: p[p.length - 2] ?? 0, y: p[p.length - 1] ?? 0 }
@@ -269,13 +272,19 @@ const varyOf = (node: VaryNode, key: string, start: Point | undefined): VaryMemo
   sceneParams: undefined,
   grab: undefined,
   // With no guess the slope is read first: the state nudged along each number, one render each.
-  wanted: node.guess === undefined ? nudged(node, 0, 1) : node.params,
+  wanted: node.guess === undefined ? reading(node, 0) : node.params,
   slope: node.params.map(() => undefined),
   anchor: node.guess === undefined && start !== undefined ? { params: node.params, grab: start } : undefined
 })
 
 const nudged = (node: VaryNode, i: number, sign: number, shift = 1): Params =>
   node.params.map((x, j) => (j === i ? x + sign * shift * (node.step?.[j] ?? 8) : x))
+
+/** The nudge a slope is read off: one step on, or back where on leaves the constraint (a point at its edge). */
+const reading = (node: VaryNode, i: number): Params => {
+  const on = nudged(node, i, 1)
+  return node.constraint === undefined || node.constraint(on).every((c) => c <= 1e-9) ? on : nudged(node, i, -1)
+}
 
 /** Builds a drag's memory: one leaf per discrete state, with its guess; nothing is drawn. Plain, O(states). */
 export const press = <M>(options: {
@@ -472,20 +481,41 @@ const solve = (v: VaryMemory, p: Point): Params => {
     q = q.map((x, i) => x + (dq[i] ?? 0))
     if (Math.hypot(...dq) < 1e-6) break
   }
-  // The constraint: the farthest point on the way from the last numbers that keeps every entry at most 0.
+  // A slope read off renders that saturate (a slice near the whole pie) can send a step past any number: kept.
+  if (!q.every(Number.isFinite)) return v.params
+  // The constraint: the farthest point on the way from the last numbers that keeps every entry at most 0; then each
+  // number alone as far on toward the solution as it allows, so numbers held at one edge slide along it.
   const constraint = v.node.constraint
-  if (constraint === undefined || constraint(q).every((c) => c <= 1e-9)) return q
-  let lo = 0
-  let hi = 1
-  const from = v.params
-  const mid = (t: number) => from.map((x, i) => x + t * ((q[i] ?? x) - x))
-  for (let it = 0; it < 30; it++) {
-    const t = (lo + hi) / 2
-    if (constraint(mid(t)).every((c) => c <= 1e-9)) lo = t
-    else hi = t
+  const ok = (x: Params) => constraint === undefined || constraint(x).every((c) => c <= 1e-9)
+  if (ok(q)) return q
+  const farthest = (line: (t: number) => Params): Params => {
+    let lo = 0
+    let hi = 1
+    for (let it = 0; it < 52; it++) {
+      const t = (lo + hi) / 2
+      if (ok(line(t))) lo = t
+      else hi = t
+    }
+    return line(lo)
   }
-  return mid(lo)
+  const from = v.params
+  let at = farthest((t) => from.map((x, i) => x + t * ((q[i] ?? x) - x)))
+  for (let i = 0; i < at.length; i++) {
+    const here = at
+    const line = (t: number) => here.map((x, j) => (j === i ? x + t * ((q[i] ?? x) - x) : x))
+    at = ok(line(1)) ? line(1) : farthest(line)
+  }
+  return at
 }
+
+/**
+ * A vary with no constraint of its own is kept to what the check accepts, as a discrete state is: a solve whose state
+ * fails it (a slice's value below 0, its Schema's floor) keeps the numbers it had, so a drop is always one it accepts.
+ */
+const kept = <M>(m: Memory<M>, v: VaryMemory, q: Params): Params =>
+  q === v.params || v.node.constraint !== undefined || m.check(m.model, v.node.state(q).patch) !== undefined
+    ? q
+    : v.params
 
 interface Mods<M> {
   far: string
@@ -559,7 +589,7 @@ const evaluate = <M>(m: Memory<M>, s: Node<M>, path: string, p: Point, commit: b
     case "Vary": {
       const v = m.varies.get(path)
       if (v === undefined) return nothing
-      const q = solve(v, p)
+      const q = kept(m, v, solve(v, p))
       if (commit && q !== v.params) {
         v.params = q
         v.choice = s.state(q)
@@ -801,7 +831,7 @@ export const landVary = <M>(m: Memory<M>, v: VaryMemory, params: Params, scene: 
     const d = dq[probe] ?? 1
     v.slope[probe] = { x: (g.x - a.grab.x) / d, y: (g.y - a.grab.y) / d }
     const missing = v.slope.findIndex((s) => s === undefined)
-    if (missing >= 0) v.wanted = nudged(v.node, missing, 1)
+    if (missing >= 0) v.wanted = reading(v.node, missing)
     return
   }
   // Broyden: the slope corrected by what this render showed, along the step taken.

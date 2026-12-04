@@ -14,6 +14,8 @@
  *              firstBoard (bun and node), hot and parse, the motion frame; `types` (tsc's time) is unheld
  *   drag       bun bench/measure.ts with probes/drag-algebra.ts on a chain of 100 nodes (drag, heap) and 500 (drag)
  *   behind     bun bench/behind.ts on a line's end at 100 and 500 nodes: drag.behind
+ *   character  apps/docs/scripts/frame.ts: what a frame of the docs character costs to compute, its median and 95th
+ *              percentile over every frame of every tour: character.frame
  *   ab         bun bench/ab.ts: every pair in `ab`, against today's main in its pinned worktree
  *   audit      bun bench/audit/audit.ts over all 33 types' corpus at 390, 768 and 1440 px, in Chrome: the width and
  *              looks rows (skipped when Chrome is not found)
@@ -29,8 +31,8 @@
  * Svg.test.ts), and `ab` by ab.ts.
  *
  * --budgets judges against another budgets.json (a scratch copy with a planted violation, say). It moves only the rows
- * this script judges (yardstick, drag, behind, audit): ready's gates and ab.ts read bench/budgets.json, and the
- * hydration limit is server.test.ts's 400 B, which bench/hydration.ts carries.
+ * this script judges (yardstick, drag, behind, character, audit): ready's gates and ab.ts read bench/budgets.json,
+ * and the hydration limit is server.test.ts's 400 B, which bench/hydration.ts carries.
  * --quick passes --quick to measure.ts and ab.ts, runs ab for one round and audits five inputs a type: a smoke run of
  * this script, not the gate. --rounds sets ab's rounds (5). Exits 1 when a stage fails.
  */
@@ -39,7 +41,7 @@ import * as os from "node:os"
 import * as path from "node:path"
 import { plain, ROOT } from "./lib/workspace.ts"
 
-const STAGES = ["ready", "plant", "yardstick", "drag", "behind", "ab", "audit", "hydration"] as const
+const STAGES = ["ready", "plant", "yardstick", "drag", "behind", "character", "ab", "audit", "hydration"] as const
 type Stage = (typeof STAGES)[number]
 
 const argv = process.argv.slice(2)
@@ -247,7 +249,8 @@ const ready = async (): Promise<Result> => {
 const plant = async (): Promise<Result> => {
   const ran = await spawn("plant", [bun, "bench/plant.ts"])
   const rows = ran.text.split("\n").flatMap((line): Array<Row> => {
-    const m = /^ {2}(ok {2}|MISS) (.+?) -> (\S+) (fails|PASSES): (.*)$/.exec(line)
+    // The stage is a word (`bytes`) or two (`release.ts behind`, a gate outside ready).
+    const m = /^ {2}(ok {2}|MISS) (.+?) -> (\S+(?: \S+)?) (fails|PASSES): (.*)$/.exec(line)
     return m === null
       ? []
       : [{
@@ -573,6 +576,26 @@ const behind = async (): Promise<Result> => {
   }
   const failed = runs.find((r) => r.code !== 0)
   return { rows, runs, failed: failed === undefined ? undefined : `${failed.cmd} exited ${failed.code}` }
+}
+
+/**
+ * What a frame of the docs character costs to compute (R-CHAR-41): apps/docs/scripts/frame.ts times every frame of every
+ * tour, each frame's least of three, and gives the median and the 95th percentile frame, each the least of 5 passes.
+ */
+const character = async (): Promise<Result> => {
+  const ran = await spawn("character", [bun, "--conditions=@effect-diagram/source", "apps/docs/scripts/frame.ts"])
+  const line = ran.text.split("\n").find((l) => l.startsWith("{"))
+  const r = line === undefined ? undefined : JSON.parse(line)
+  const f = B.character?.frame
+  const note = r === undefined ? undefined : `over ${r.frames.toLocaleString("en-US")} frames of ${r.tours} tours`
+  return {
+    rows: [
+      time("a frame, the median", r?.medianMs, f?.quietMs, f?.kind, f?.ratio, note),
+      time("a frame, the 95th percentile", r?.p95Ms, f?.p95QuietMs, f?.kind, f?.ratio, note)
+    ],
+    runs: [ran],
+    failed: ran.code === 0 ? undefined : `${ran.cmd} exited ${ran.code}`
+  }
 }
 
 /** The interleaved A/B runs against today's main: every pair ab.ts compares, with its limit. */
@@ -944,6 +967,11 @@ const PLANS: ReadonlyArray<Plan> = [
     stage: "behind",
     commands: ["bun bench/behind.ts 100 chain line", "bun bench/behind.ts 500 chain line"],
     run: behind
+  },
+  {
+    stage: "character",
+    commands: ["bun --conditions=@effect-diagram/source apps/docs/scripts/frame.ts"],
+    run: character
   },
   {
     stage: "ab",

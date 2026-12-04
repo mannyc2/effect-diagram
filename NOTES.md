@@ -2756,3 +2756,23 @@ Choices where the declarations are silent, by the brief's item.
   from its own fonts. test/Face.test.ts lists what is left by the input that first draws it. For the lead: a word
   Geist has for those three types (railroad and quadrant are other lanes' folders), or a fallback face in
   `Png.layerWasm`.
+- 1, text on authors' colours: `Scenes.legible` runs in the pipeline's finish after the repaint, on every draw. It
+  judges a label only where an author's colour is involved, as its own colour or under it (a fill the palette doesn't
+  name); a label on the look's colours alone is the look's (the looks audit holds it). What a label sits on is every
+  filled shape drawn before it under its centre, each composited by its opacity and alpha over the last, from the
+  canvas up, as `Scene.lint` measures. A label the look paints that reads under 4.5:1 in a scheme takes, in that
+  scheme, the first that reads of its own colour, the look's `text`, `textOnAccent`, black and white; when the light
+  and dark picks differ it gets a swatch of its own, `ink-<light><dark>` (`ink-00000003060d` for black in light and
+  the look's dark textOnAccent in dark), and black or white in both schemes is written as itself. An author's text
+  colour is never changed: under 4.5:1 it is said `low-contrast`, a warning at the part, once a part, naming the colour
+  as written, the ground and the ratio in the first scheme it fails (`nodes/a#label (#ff8888) on #ff0000 in light is
+  1.74:1, under 4.5:1`); a drawing that says its own contrast (venn, radar, xychart) is not said again.
+- 1, the rail form (flowchart at 390): it draws no fill behind its label, so a label whose author set a fill takes the
+  look's `text` there, the author's text colour too (that colour was chosen for the fill: `style hub
+  fill:#005ea2,color:#ffffff` drew white on the white canvas). A text colour set with no fill is kept and judged on the
+  canvas.
+- 1, for the lead: treemap's own `inkOn` (src/types/treemap/draw.ts, the example lane's folder) writes #1a2028 or
+  white as a literal, so legible takes its labels for an author's colour: on a fill where neither reads (#ff0000, say)
+  treemap says `low-contrast` instead of picking black. `const ink = s.color ?? "text"` there lets the paint pick, as
+  the graph kit now does. No corpus input shows it: treemap-002's blue on red is the author's pair. The ishikawa head
+  at 390 (the graph kit's) drew #1a2028 in both schemes on accentTint; it takes the look's text now.

@@ -3579,3 +3579,28 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   20 glyphs): `.` 119,198, ./Text 16,639, ./fonts/geist 13,717, the pages 230 B each, 11 rows over; only the five the
   types' own words and the corpus draw are kept (test/Face.test.ts).
 - Win it back: none planned; the others wait for a corpus input or a type's word that draws them.
+
+## 2026-12-04: lines, step 3 Paint, 1,970 -> 2,010, and bytes ., 117,100 -> 117,700, ./Board, 43,200 -> 43,900, ./Drag, 30,000 -> 30,600, ./ui, 27,900 -> 28,500, the board page, 85,000 -> 85,500, and eight type pages (lane fixes: text that reads on an author's colours)
+
+- Step and commit: 3, 55fa817b (Scenes.legible), raising the lines row; 5, 51ed1aa4 (the pipeline's finish calls
+  it), raising the byte rows; between them 7, 350aefbf (the graph kit's inkOn gone, -6 lines).
+- Measurement: `bun bench/gates/lines.ts`: step 3 +1,967 -> +2,004 code lines, over its 1,970; rounded up to 10:
+  2,010. `bun bench/gates/bytes.ts` (2026-12-04), before and after the three commits, gzip: `.` 117,093 -> 117,626,
+  ./Board 43,195 -> 43,803, ./Drag 29,977 -> 30,596, ./ui 27,897 -> 28,491, the board page 84,961 -> 85,409, the
+  eventmodeling page 23,793 -> 24,388 (draw only) and 37,418 -> 38,034 (from Mermaid), the gitgraph page, draw only,
+  23,233 -> 23,841, the journey page, draw only, 22,038 -> 22,641, the kanban page 21,593 -> 22,173 (draw only) and
+  34,087 -> 34,710 (from Mermaid), the timeline page 22,229 -> 22,814 (draw only) and 34,986 -> 35,587 (from
+  Mermaid); each rounded up to 100 B. 146 rows grew, by 448 to 623 B; the other 133 stay inside theirs.
+- Cause: the brief's fix 1, done once in the shared paint path (the lead's call (a)): every draw looks under each
+  label where an author's colour is involved, picks a text colour that reads at 4.5:1 per scheme where the author set
+  only the fill, and says an author's pair `low-contrast`. The pass is its own code: the timeline page minified,
+  51,274 -> 52,797 B (Bun.build as bench/lib/bytes.ts runs it, whose gzip agrees with the gate's); its geometry
+  (`candidates`, `covers`) and colour maths (`Color.over`, `Color.ratio`) were on every page already, in the overlap
+  check.
+- Smaller changes tried: the pass written compactly before its commit (picks by name among the look's inks and
+  black and white, which always reach 4.5:1 on an opaque ground, instead of a separate black-or-white fallback;
+  `legible` returns a pair): scene.ts +44 -> +36 code lines by bench/lib/loc.ts; the first version's bytes were not
+  measured. Not tried: sharing the ground's compositing with `Scene.lint`'s contrast loop, the one other copy of those
+  few lines. Judging a label by its own part's shape alone (no geometry) would miss a transparent fill on a group's
+  colour, which the brief names.
+- Win it back: none planned; the release audit's looks row now passes in all six schemes (16 silent texts -> 0).

@@ -16,7 +16,7 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import { keysOf } from "../../internal/keys.ts"
+import { counted, keysOf } from "../../internal/keys.ts"
 import * as Run from "../../internal/run.ts"
 import * as Scenes from "../../internal/scene.ts"
 import { honorsNone } from "../../internal/unhonored.ts"
@@ -52,8 +52,9 @@ export const describe = (model: Wardley): string => {
   const to = (n: Node) => (n.evolve === undefined ? "" : `, heading to ${Math.round(n.evolve)}`)
   const at = (n: Node) =>
     `${nameOf(n)} (visibility ${Math.round(n.visibility)}, evolution ${Math.round(n.evolution)}${to(n)})`
+  const counts = `${counted(rest.length, "component")} and ${counted(model.links.length, "link")}`
   return [
-    `${model.title ?? "A Wardley map"}: ${rest.length} components and ${model.links.length} links.`,
+    `${model.title ?? "A Wardley map"}: ${counts}.`,
     ...(anchors.length === 0 ? [] : [`Anchors: ${anchors.join(", ")}.`]),
     ...rest.map((n) => `- ${at(n)}`)
   ].join("\n")

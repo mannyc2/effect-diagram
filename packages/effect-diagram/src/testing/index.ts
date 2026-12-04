@@ -4,14 +4,16 @@
  * examples are tests too.
  *
  * Laws:
- * - `drawTotal`: drawing never throws, for any valid model and for salvaged and prefix-streamed input (`Diagram.prefixes`).
+ * - `drawTotal`: drawing never throws, for any valid model and for salvaged and prefix-streamed input (`Diagram.prefixes`),
+ *   and every problem on the way has a built-in code or one the type lists in its `codes`.
  * - `roundTrip`: decode then encode is stable for every codec (Mermaid, line form, data formats).
  * - `patchInverse`: applying a diff then its inverse gives back the model.
  * - `fitSound`: at every width from 320 to 1440 px the drawing fits or reports `scrolls`, keeps its text at the
  *   floor, and draws every part or reports it `omitted`, but a part the model's own look hides.
  * - `layoutHonest`: every layout rule is honoured or reported `unhonored`, `unmet` or `clash` at its pointer.
  * - `corpus`: every one of the 522 Mermaid corpus examples of a type reads, writes and reads back equal, and
- *   draws. Fidelity per type is a budget (j1: the four designs hold 30-42 of 55 hard-type examples).
+ *   draws, with no code the type does not list. Fidelity per type is a budget (j1: the four designs hold 30-42 of 55
+ *   hard-type examples).
  * - `dragFeel`: the feel laws of the type's drags (U-drag-algebra), by a drag fuzzer with no browser.
  *
  * `TestSession` drives the headless `Board` as a hand drives a view, with time on the TestClock. `TestAgent`, the
@@ -197,9 +199,12 @@ const broken = (cat: Part.Catalog, doc: Keys.Rec): Array<unknown> => [
 ]
 
 /** Salvage, with a throw as its text: salvage must never throw either. */
-const salvageOf = <M, E>(diagram: Diagram.Diagram<M, E>, input: unknown): { readonly model: M } | string => {
+const salvageOf = <M, E>(
+  diagram: Diagram.Diagram<M, E>,
+  input: unknown
+): { readonly model: M; readonly problems: ReadonlyArray<Problem.Problem> } | string => {
   try {
-    return { model: Diagram.salvage(diagram)(input).model }
+    return Diagram.salvage(diagram)(input)
   } catch (e) {
     return `salvage threw ${thrown(e)}`
   }
@@ -207,6 +212,18 @@ const salvageOf = <M, E>(diagram: Diagram.Diagram<M, E>, input: unknown): { read
 
 /** What a door reports for a drawing that threw. */
 const threw = (p: Problem.Problem): boolean => p.code === "omitted" && p.severity === "error"
+
+/**
+ * The first problem whose code is neither one of the built-in codes nor one the type declares in its `codes`: a type
+ * raises only codes the docs, the agent guide and `guide` can list.
+ */
+const undeclared = <M, E>(diagram: Diagram.Diagram<M, E>) => {
+  const known = new Set<string>([...Problem.codes, ...diagram.codes].map((c) => c.code))
+  return (problems: ReadonlyArray<Problem.Problem>): string | undefined => {
+    const p = problems.find((p) => !known.has(p.code))
+    return p && `${p.code} at ${p.at === "" ? "/" : p.at} is no built-in code and not in ${diagram.name}'s codes`
+  }
+}
 
 /** Why a drawing is no drawing: it threw, or its size is not finite. */
 const verdict = ({ problems, scene }: Diagram.Drawn): string | undefined => {
@@ -219,6 +236,7 @@ const writeJson = /*#__PURE__*/ Schema.encodeSync(/*#__PURE__*/ Schema.fromJsonS
 /**
  * Drawing never throws and always returns a scene, for valid, salvaged and prefix-streamed models at every width: the
  * last are each model's JSON text cut at each quarter, drawn by `Diagram.prefixes`, and the parts it reads, cut short.
+ * Every problem on the way has a built-in code or one of the type's `codes`.
  */
 export const drawTotal = <M, E>(
   diagram: Diagram.Diagram<M, E>,
@@ -226,8 +244,10 @@ export const drawTotal = <M, E>(
 ): Effect.Effect<LawResult, never, Text.TextMetrics> =>
   Effect.gen(function*() {
     const models = yield* samples(diagram, options)
+    const unlisted = undeclared(diagram)
+    const said = (drawn: Diagram.Drawn) => verdict(drawn) ?? unlisted(drawn.problems)
     const draw = (model: M, width: number | undefined) =>
-      Effect.map(Diagram.draw(diagram)(model, { look: options?.look, width }), verdict)
+      Effect.map(Diagram.draw(diagram)(model, { look: options?.look, width }), said)
     const streamed = (text: string) =>
       Stream.runCollect(Diagram.prefixes(diagram)(Stream.make(text), { look: options?.look, width: 390 }))
     for (const model of models) {
@@ -239,13 +259,13 @@ export const drawTotal = <M, E>(
       for (const input of Keys.isRec(doc) ? [...broken(diagram.catalog, doc), ...prefixes(doc)] : []) {
         const salvaged = salvageOf(diagram, input)
         if (typeof salvaged === "string") return failed("drawTotal", { input }, salvaged)
-        const why = yield* draw(salvaged.model, 390)
+        const why = unlisted(salvaged.problems) ?? (yield* draw(salvaged.model, 390))
         if (why !== undefined) return failed("drawTotal", { input, salvaged: salvaged.model }, why)
       }
       const text = writeJson(doc)
       for (const input of [1, 2, 3].map((q) => text.slice(0, Math.round((text.length * q) / 4)))) {
         const drawn = yield* streamed(input)
-        const why = drawn.length === 0 ? "prefixes drew nothing" : drawn.map(verdict).find((w) => w !== undefined)
+        const why = drawn.length === 0 ? "prefixes drew nothing" : drawn.map(said).find((w) => w !== undefined)
         if (why !== undefined) return failed("drawTotal", { input }, why)
       }
     }
@@ -848,9 +868,14 @@ export const laws = <M, E>(
 // The corpus law (step 6)
 // ---------------------------------------------------------------------------------------------------------------
 
+/** A read's problems, whether it read or not. */
+const raised = (r: ReturnType<ReturnType<typeof Mermaid.read>>): ReadonlyArray<Problem.Problem> =>
+  Result.isSuccess(r) ? r.success.problems : r.failure.reason._tag === "TooLarge" ? [] : r.failure.reason.problems
+
 /**
  * Reads each example through `Mermaid.read([codec])`, so a codec whose `keyword` is not Mermaid's fails, then
- * writes it, reads it back, and draws what it read.
+ * writes it, reads it back, and draws what it read. Every problem on the way has a built-in code or one of the type's
+ * `codes`.
  */
 export const corpus = <M>(
   codec: Mermaid.Codec<M>,
@@ -859,15 +884,22 @@ export const corpus = <M>(
   Effect.gen(function*() {
     const read = Mermaid.read([codec])
     const isModel = Schema.is(codec.diagram)
+    const unlisted = undeclared(codec.diagram)
     const fails = (text: string): Effect.Effect<string | undefined, never, Text.TextMetrics> => {
       const first = read(text)
+      const reading = unlisted(raised(first))
+      if (reading !== undefined) return Effect.succeed(`reads ${reading}`)
       if (Result.isFailure(first)) return Effect.succeed(`does not read: ${explain(first.failure)}`)
       const model = first.success.model
       if (!isModel(model)) return Effect.succeed("reads to a model its type refuses")
       const written = Mermaid.write(codec)(model)
+      const writing = unlisted(written.problems)
+      if (writing !== undefined) return Effect.succeed(`writes ${writing}`)
       const error = written.problems.find(Problem.isError)
       if (error !== undefined) return Effect.succeed(`does not write: ${error.message}`)
       const again = read(written.text)
+      const rereading = unlisted(raised(again))
+      if (rereading !== undefined) return Effect.succeed(`reads back ${rereading}\n${written.text}`)
       if (Result.isFailure(again)) {
         return Effect.succeed(`does not read back: ${explain(again.failure)}\n${written.text}`)
       }
@@ -878,6 +910,8 @@ export const corpus = <M>(
       return Effect.map(Diagram.draw(codec.diagram)(model), ({ problems, scene }) => {
         const broke = problems.find(threw)
         if (broke !== undefined) return `draws with a throw: ${broke.message}`
+        const drawing = unlisted(problems)
+        if (drawing !== undefined) return `draws ${drawing}`
         return Number.isFinite(scene.width) ? undefined : "draws no scene with a finite size"
       })
     }

@@ -135,7 +135,8 @@ describe("ArchitectureDiagram", () => {
   })
 
   it("says a line that runs through a part it does not join, as an overlap", () => {
-    // On the manual engine, which puts each part at its pin (the grid's cells rarely do, and say so).
+    // On the stress engine, which puts each part at its pin and runs its lines straight (the grid routes round parts,
+    // and the manual engine's lines go round them too).
     const at = (y: number) => [40, 160, 280].map((x, i) => ({ _tag: "Pin" as const, part: "abc".charAt(i), x, y }))
     const model = (b: number): Model => ({
       services: [
@@ -145,7 +146,7 @@ describe("ArchitectureDiagram", () => {
       ],
       edges: [{ from: "a", fromSide: "right", to: "c", toSide: "left", arrow: "to" }],
       layout: {
-        engine: "manual",
+        engine: "stress",
         rules: [...at(40).filter((r) => r.part !== "b"), ...at(b).filter((r) => r.part === "b")]
       }
     })

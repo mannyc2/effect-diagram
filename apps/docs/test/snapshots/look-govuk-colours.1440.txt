@@ -1,4 +1,4 @@
-c4 1308.9x288
+c4 1308.9x332
 accent #1d70b8 #94b7fe
 canvas #ffffff #111418
 edge #484949 #989fa8
@@ -6,16 +6,16 @@ muted #f3f3f3 #1d2228
 strong #0b0c0c #dadee5
 text #0b0c0c #eceff2
 textOnAccent #ffffff #03060d
-relations/author->lib Path 228 66 512.3 66 790.9 66 1075.2 66 fill=none stroke=edge strokeWidth=1.5
-relations/author->lib#head0 Path 1073.7 62.4 1076.1 63.6 1078.5 64.8 1080.9 66 1078.5 67.2 1076.1 68.4 1073.7 69.6 1073.7 67.2 1073.7 64.8 1073.7 62.4 z fill=edge
-relations/agent->lib Path 583 66 749 66 909.2 66 1075.2 66 fill=none stroke=edge strokeWidth=1.5
-relations/agent->lib#head0 Path 1073.7 62.4 1076.1 63.6 1078.5 64.8 1080.9 66 1078.5 67.2 1076.1 68.4 1073.7 69.6 1073.7 67.2 1073.7 64.8 1073.7 62.4 z fill=edge
+relations/author->lib Path 122 116 122 122.7 122 129.3 122 136 122 142.6 127.4 148 134 148 478.3 148 822.6 148 1166.9 148 1173.5 148 1178.9 142.6 1178.9 136 1178.9 129.3 1178.9 128.4 1178.9 121.8 fill=none stroke=edge strokeWidth=1.5
+relations/author->lib#head0 Path 1175.3 123.2 1176.5 120.8 1177.7 118.4 1178.9 116 1180.1 118.4 1181.3 120.8 1182.5 123.2 1180.1 123.2 1177.7 123.2 1175.3 123.2 z fill=edge
+relations/agent->lib Path 477 116 477 118.7 477 121.3 477 124 477 128.4 480.6 132 485 132 708.3 132 931.6 132 1154.9 132 1159.3 132 1162.9 128.4 1162.9 124 1162.9 121.3 1162.9 124.4 1162.9 121.8 fill=none stroke=edge strokeWidth=1.5
+relations/agent->lib#head0 Path 1159.3 123.2 1160.5 120.8 1161.7 118.4 1162.9 116 1164.1 118.4 1165.3 120.8 1166.5 123.2 1164.1 123.2 1161.7 123.2 1159.3 123.2 z fill=edge
 relations/reader->lib Path 937.9 66 985.6 66 1027.5 66 1075.2 66 fill=none stroke=edge strokeWidth=1.5
 relations/reader->lib#head0 Path 1073.7 62.4 1076.1 63.6 1078.5 64.8 1080.9 66 1078.5 67.2 1076.1 68.4 1073.7 69.6 1073.7 67.2 1073.7 64.8 1073.7 62.4 z fill=edge
-relations/lib->effect Path 1080.9 66 791.9 66 522.8 222 233.8 222 fill=none stroke=edge strokeWidth=1.5
-relations/lib->effect#head0 Path 235.2 225.6 232.8 224.4 230.4 223.2 228 222 230.4 220.8 232.8 219.6 235.2 218.4 235.2 220.8 235.2 223.2 235.2 225.6 z fill=edge
-relations/lib->resvg Path 1080.9 66 907 66 762.7 222 588.7 222 fill=none stroke=edge strokeWidth=1.5
-relations/lib->resvg#head0 Path 590.2 225.6 587.8 224.4 585.4 223.2 583 222 585.4 220.8 587.8 219.6 590.2 218.4 590.2 220.8 590.2 223.2 590.2 225.6 z fill=edge
+relations/lib->effect Path 1210.9 116 1210.9 174.7 1210.9 233.3 1210.9 292 1210.9 298.6 1205.5 304 1198.9 304 843.9 304 489 304 134 304 127.4 304 122 298.6 122 292 122 285.3 122 284.4 122 277.8 fill=none stroke=edge strokeWidth=1.5
+relations/lib->effect#head0 Path 118.4 279.2 119.6 276.8 120.8 274.4 122 272 123.2 274.4 124.4 276.8 125.6 279.2 123.2 279.2 120.8 279.2 118.4 279.2 z fill=edge
+relations/lib->resvg Path 1194.9 116 1194.9 169.3 1194.9 222.7 1194.9 276 1194.9 282.6 1189.5 288 1182.9 288 950.3 288 717.6 288 485 288 480.6 288 477 284.4 477 280 477 277.3 477 280.4 477 277.8 fill=none stroke=edge strokeWidth=1.5
+relations/lib->resvg#head0 Path 473.4 279.2 474.6 276.8 475.8 274.4 477 272 478.2 274.4 479.4 276.8 480.6 279.2 478.2 279.2 475.8 279.2 473.4 279.2 z fill=edge
 relations/npm->lib Path 937.9 222 1008.5 222 1004.6 66 1075.2 66 fill=none stroke=edge strokeWidth=1.5
 relations/npm->lib#head0 Path 1073.7 62.4 1076.1 63.6 1078.5 64.8 1080.9 66 1078.5 67.2 1076.1 68.4 1073.7 69.6 1073.7 67.2 1073.7 64.8 1073.7 62.4 z fill=edge
 elements/author Rect 16 16 212 100 r12 fill=accent stroke=accent strokeWidth=1
@@ -32,15 +32,15 @@ elements/lib#label Text 1186.9 41 middle "«software system»\neffect-diagram\nR
 elements/effect#label Text 122 197 middle "«external software system»\nEffect\nSchema, the runtime\nand Effect UI" widths=183.9 40.5 134.4 85.1 font=14/400 leading=20 "Geist ED" fill=text
 elements/resvg#label Text 477 207 middle "«external software system»\nresvg\nRenders PNG in WASM" widths=183.9 36.3 149.3 font=14/400 leading=20 "Geist ED" fill=text
 elements/npm#label Text 831.9 207 middle "«external software system»\nnpm\nPublishes each release" widths=183.9 28.7 149.1 font=14/400 leading=20 "Geist ED" fill=text
-relations/author->lib#back Rect 610.8 54 81.5 24 r3 fill=canvas
-relations/author->lib#label Text 651.6 71 middle "Draws with" widths=73.5 font=14/400 "Geist ED" fill=text
-relations/agent->lib#back Rect 964.2 54 84.7 24 r3 fill=canvas
-relations/agent->lib#label Text 1006.6 71 middle "Calls [MCP]" widths=76.7 font=14/400 "Geist ED" fill=text
-relations/reader->lib#back Rect 962.2 80 88.7 24 r3 fill=canvas
-relations/reader->lib#label Text 1006.6 97 middle "Views [SVG]" widths=80.7 font=14/400 "Geist ED" fill=text
-relations/lib->effect#back Rect 621.7 132 71.2 24 r3 fill=canvas
-relations/lib->effect#label Text 657.3 149 middle "Is built on" widths=63.2 font=14/400 "Geist ED" fill=text
-relations/lib->resvg#back Rect 771.3 132 127 24 r3 fill=canvas
-relations/lib->resvg#label Text 834.8 149 middle "Renders PNG with" widths=119 font=14/400 "Geist ED" fill=text
+relations/author->lib#back Rect 609.7 136 81.5 24 r3 fill=canvas
+relations/author->lib#label Text 650.5 153 middle "Draws with" widths=73.5 font=14/400 "Geist ED" fill=text
+relations/agent->lib#back Rect 777.6 120 84.7 24 r3 fill=canvas
+relations/agent->lib#label Text 819.9 137 middle "Calls [MCP]" widths=76.7 font=14/400 "Geist ED" fill=text
+relations/reader->lib#back Rect 962.2 54 88.7 24 r3 fill=canvas
+relations/reader->lib#label Text 1006.6 71 middle "Views [SVG]" widths=80.7 font=14/400 "Geist ED" fill=text
+relations/lib->effect#back Rect 630.8 292 71.2 24 r3 fill=canvas
+relations/lib->effect#label Text 666.5 309 middle "Is built on" widths=63.2 font=14/400 "Geist ED" fill=text
+relations/lib->resvg#back Rect 772.5 276 127 24 r3 fill=canvas
+relations/lib->resvg#label Text 835.9 293 middle "Renders PNG with" widths=119 font=14/400 "Geist ED" fill=text
 relations/npm->lib#back Rect 971 132 71.2 24 r3 fill=canvas
 relations/npm->lib#label Text 1006.6 149 middle "Publishes" widths=63.2 font=14/400 "Geist ED" fill=text

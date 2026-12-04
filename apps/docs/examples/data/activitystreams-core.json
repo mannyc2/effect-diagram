@@ -1,0 +1,287 @@
+{
+  "url": "https://www.w3.org/TR/activitystreams-vocabulary/",
+  "fetched": "2026-12-03",
+  "what": "Activity Vocabulary (W3C Recommendation, 23 May 2017): §2 Core Types, each with what it extends and its properties, and §4 Properties, each with its range",
+  "licence": "W3C permissive document license",
+  "types": [
+    {
+      "name": "Object",
+      "disjointWith": [
+        "Link"
+      ],
+      "properties": [
+        {
+          "name": "attachment",
+          "range": "Object | Link"
+        },
+        {
+          "name": "attributedTo",
+          "range": "Link | Object"
+        },
+        {
+          "name": "audience",
+          "range": "Object | Link"
+        },
+        {
+          "name": "content",
+          "range": "xsd:string | rdf:langString"
+        },
+        {
+          "name": "context",
+          "range": "Object | Link"
+        },
+        {
+          "name": "name",
+          "range": "xsd:string | rdf:langString"
+        },
+        {
+          "name": "endTime",
+          "range": "xsd:dateTime",
+          "functional": true
+        },
+        {
+          "name": "generator",
+          "range": "Object | Link"
+        },
+        {
+          "name": "icon",
+          "range": "Image | Link"
+        },
+        {
+          "name": "image",
+          "range": "Image | Link"
+        },
+        {
+          "name": "inReplyTo",
+          "range": "Object | Link"
+        },
+        {
+          "name": "location",
+          "range": "Object | Link"
+        },
+        {
+          "name": "preview",
+          "range": "Link | Object"
+        },
+        {
+          "name": "published",
+          "range": "xsd:dateTime",
+          "functional": true
+        },
+        {
+          "name": "replies",
+          "range": "Collection",
+          "functional": true
+        },
+        {
+          "name": "startTime",
+          "range": "xsd:dateTime",
+          "functional": true
+        },
+        {
+          "name": "summary",
+          "range": "xsd:string | rdf:langString"
+        },
+        {
+          "name": "tag",
+          "range": "Object | Link"
+        },
+        {
+          "name": "updated",
+          "range": "xsd:dateTime",
+          "functional": true
+        },
+        {
+          "name": "url",
+          "range": "xsd:anyURI | Link"
+        },
+        {
+          "name": "to",
+          "range": "Object | Link"
+        },
+        {
+          "name": "bto",
+          "range": "Object | Link"
+        },
+        {
+          "name": "cc",
+          "range": "Object | Link"
+        },
+        {
+          "name": "bcc",
+          "range": "Object | Link"
+        },
+        {
+          "name": "mediaType",
+          "range": "MIME Media Type",
+          "functional": true
+        },
+        {
+          "name": "duration",
+          "range": "xsd:duration",
+          "functional": true
+        }
+      ]
+    },
+    {
+      "name": "Link",
+      "disjointWith": [
+        "Object"
+      ],
+      "properties": [
+        {
+          "name": "href",
+          "range": "xsd:anyURI",
+          "functional": true
+        },
+        {
+          "name": "rel",
+          "range": "RFC5988 or HTML5 Link Relation"
+        },
+        {
+          "name": "mediaType",
+          "range": "MIME Media Type",
+          "functional": true
+        },
+        {
+          "name": "name",
+          "range": "xsd:string | rdf:langString"
+        },
+        {
+          "name": "hreflang",
+          "range": "BCP47 Language Tag",
+          "functional": true
+        },
+        {
+          "name": "height",
+          "range": "xsd:nonNegativeInteger",
+          "functional": true
+        },
+        {
+          "name": "width",
+          "range": "xsd:nonNegativeInteger",
+          "functional": true
+        },
+        {
+          "name": "preview",
+          "range": "Link | Object"
+        }
+      ]
+    },
+    {
+      "name": "Activity",
+      "extends": [
+        "Object"
+      ],
+      "properties": [
+        {
+          "name": "actor",
+          "range": "Object | Link"
+        },
+        {
+          "name": "object",
+          "range": "Object | Link"
+        },
+        {
+          "name": "target",
+          "range": "Object | Link"
+        },
+        {
+          "name": "result",
+          "range": "Object | Link"
+        },
+        {
+          "name": "origin",
+          "range": "Object | Link"
+        },
+        {
+          "name": "instrument",
+          "range": "Object | Link"
+        }
+      ]
+    },
+    {
+      "name": "IntransitiveActivity",
+      "extends": [
+        "Activity"
+      ],
+      "properties": []
+    },
+    {
+      "name": "Collection",
+      "extends": [
+        "Object"
+      ],
+      "properties": [
+        {
+          "name": "totalItems",
+          "range": "xsd:nonNegativeInteger",
+          "functional": true
+        },
+        {
+          "name": "current",
+          "range": "CollectionPage | Link",
+          "functional": true
+        },
+        {
+          "name": "first",
+          "range": "CollectionPage | Link",
+          "functional": true
+        },
+        {
+          "name": "last",
+          "range": "CollectionPage | Link",
+          "functional": true
+        },
+        {
+          "name": "items",
+          "range": "Object | Link | Ordered List of [ Object | Link ]"
+        }
+      ]
+    },
+    {
+      "name": "OrderedCollection",
+      "extends": [
+        "Collection"
+      ],
+      "properties": []
+    },
+    {
+      "name": "CollectionPage",
+      "extends": [
+        "Collection"
+      ],
+      "properties": [
+        {
+          "name": "partOf",
+          "range": "Link | Collection",
+          "functional": true
+        },
+        {
+          "name": "next",
+          "range": "CollectionPage | Link",
+          "functional": true
+        },
+        {
+          "name": "prev",
+          "range": "CollectionPage | Link",
+          "functional": true
+        }
+      ]
+    },
+    {
+      "name": "OrderedCollectionPage",
+      "extends": [
+        "OrderedCollection",
+        "CollectionPage"
+      ],
+      "properties": [
+        {
+          "name": "startIndex",
+          "range": "xsd:nonNegativeInteger",
+          "functional": true
+        }
+      ]
+    }
+  ]
+}

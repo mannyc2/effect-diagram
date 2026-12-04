@@ -11,8 +11,9 @@
  * The grid engine places parts by those sides, and `Align` rules (Mermaid's `align`) put them in rows and columns.
  * Forms, each filling only what the author left unset: `grid` (the grid engine, square lines), `compact` (the grid
  * with tighter gaps and line labels as numbered notes), then `narrow` (the layered engine top to bottom, notes too)
- * where no grid fits; the sides still hold where lines meet their parts. An engine that does not read sides (stress,
- * manual) is not handed them.
+ * where no grid fits. An engine that does not read sides (stress, manual) is not handed them, and the layered engine
+ * only those along its flow (top and bottom, top to bottom), so no line turns back through its own service; there,
+ * services joined to nothing take a rank each, down the flow, rather than all sharing the first.
  *
  * @since 1.0.0
  */
@@ -144,10 +145,25 @@ export const drawing: Diagram.Drawing<ArchitectureDiagram> = (model, context) =>
     shapes: own,
     problems
   }
-  // The sides as `Port` rules, for an engine that reads them; another draws its lines its own way, unreported. They
-  // go ahead of the author's rules, which win, and whose problems keep their pointers.
+  // The sides as `Port` rules, for an engine that reads them; another draws its lines its own way, unreported. The
+  // layered engine gets the sides along its flow only: a line leaving across it (a left side, top to bottom) turns
+  // back through its own service and title. Services joined to nothing, and named by no rule of the author's, follow
+  // one another down its flow, a rank each, rather than all sharing its first. They go ahead of the author's rules,
+  // which win, and whose problems keep their pointers.
   const engine = engines.find((e) => e.name === context.settings.engine) ?? Compose.grid
-  return Kit.draw(spec, context, () => ({ rules: engine.honors.includes("Port") ? ports : [] }))
+  if (engine !== Compose.layered) {
+    return Kit.draw(spec, context, () => ({ rules: engine.honors.includes("Port") ? ports : [] }))
+  }
+  const tb = (context.settings.direction ?? "TB") === "TB" || context.settings.direction === "BT"
+  const along = ports.filter((r) => r._tag === "Port" && (r.side === "top" || r.side === "bottom") === tb)
+  const named = new Set((context.settings.rules ?? []).flatMap((r) => {
+    const ids = r._tag === "Pin" ? [r.part] : r._tag === "Gap" ? [r.from, r.to] : "targets" in r ? r.targets : []
+    return Array.isArray(ids) ? ids : model.services.map((s) => s.id)
+  }))
+  const joined = new Set(model.edges.flatMap((e) => [e.from, e.to]))
+  const alone = model.services.filter((s) => !joined.has(s.id) && !named.has(s.id) && !named.has(`services/${s.id}`))
+  const order: Layout.Rule = { _tag: "Order", targets: alone.map((s) => `services/${s.id}`), axis: "flow" }
+  return Kit.draw(spec, context, () => ({ rules: [...along, ...(alone.length > 1 ? [order] : [])] }))
 }
 
 export const forms: ReadonlyArray<Fit.Form<ArchitectureDiagram>> = [

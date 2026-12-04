@@ -134,9 +134,18 @@ interface Detour {
 /**
  * A detour for a line whose direct curve crosses other parts: it leaves `a` from the side across the flow, runs
  * along the flow in a channel clear of every box, and enters `b` from the same side, like a bracket. Both sides
- * are tried and the shorter clear one is kept; undefined when neither is clear (the direct curve stays).
+ * are tried and the shorter clear one is kept; undefined when neither is clear (the direct curve stays). A channel
+ * below `min` is not taken, and `past` gives the channel clear of other lines' (`u` itself when none is in the way).
  */
-const bracket = (a: Box, b: Box, dir: Layout.Direction, query: Obstacles, gap: number): Detour | undefined => {
+const bracket = (
+  a: Box,
+  b: Box,
+  dir: Layout.Direction,
+  query: Obstacles,
+  gap: number,
+  min = -Infinity,
+  past?: (tb: boolean, s: number, u: number, lo: number, hi: number) => number
+): Detour | undefined => {
   const tb = dir === "TB" || dir === "BT"
   // Across the flow is u: x for TB and BT, y for LR and RL. A box's span across, and its centre along.
   const lo = (bx: Box) => (tb ? bx[0] - bx[2] / 2 : bx[1] - bx[3] / 2)
@@ -193,9 +202,13 @@ const bracket = (a: Box, b: Box, dir: Layout.Direction, query: Obstacles, gap: n
           ? Math.min(u, (tb ? bx[0] : bx[1]) - gap)
           : Math.max(u, (tb ? bx[2] : bx[3]) + gap)
       }
+      const free = clear && past !== undefined ? past(tb, s, u, Math.min(v0, v1), Math.max(v0, v1)) : u
+      if (free !== u) [u, clear] = [free, false]
     }
     const cost = Math.abs(u - start) + Math.abs(u - end)
-    if (clear && (best === undefined || cost < best.cost)) best = { blocks: query, tb, s, u, start, end, v0, v1, cost }
+    if (clear && u >= min && (best === undefined || cost < best.cost)) {
+      best = { blocks: query, tb, s, u, start, end, v0, v1, cost }
+    }
   }
   return best
 }
@@ -462,6 +475,21 @@ const structure = (engine: Engine, given: Graph, spacing: Layout.Spacing, option
   if (!k.recursive && !whole.has(flat(engine))) {
     for (const r of groupRules.values()) k.problems.push(unhonored(r, k.pointer(r), engine, k.available))
   }
+  // A rule that names no part of the graph can do nothing: unmet, said once, with a fix that removes it.
+  const lines = new Set(graph.edges.map((e) => e.id))
+  for (const r of graph.rules) {
+    const ids = r._tag === "Pin"
+      ? [r.part]
+      : r._tag === "Gap"
+      ? [r.from, r.to]
+      : r._tag === "Group"
+      ? [r.group]
+      : targetIds(r._tag === "Port" ? r.lines : r.targets)
+    if (ids.some((id) => known(k, id) || lines.has(id))) continue
+    const at = k.pointer(r)
+    const fix = /\/\d+$/.test(at) ? { fix: [{ op: "remove" as const, path: at }] } : {}
+    k.problems.push({ code: "unmet", severity: "warning", at, message: `the ${r._tag} rule names no part`, ...fix })
+  }
   const levelOfEdge = graph.edges.map((e) => {
     if (!known(k, e.from) || !known(k, e.to)) return undefined
     if (!k.recursive) return ""
@@ -661,6 +689,41 @@ interface Out {
   readonly routes: Array<Float64Array>
   readonly labels: Float64Array
   readonly unmet: Array<Rule>
+  /** Unmet rules said as a clash or a pin against the flow instead. */
+  readonly said: Set<Rule>
+}
+
+/**
+ * An unmet rule said for what it is: a `clash` when a later rule owns one dimension of one of its parts (a pin's
+ * axis, an align's), the later winning; a `pin-against-flow` when the layered engine put a pinned part further along
+ * the flow than the pin asks. Undefined for any other miss, which stays `unmet`.
+ */
+const unmetAs = (k: K, l: Level, r: Rule): Problem.Problem | undefined => {
+  const rules = k.graph.rules
+  const i = rules.indexOf(r)
+  const owns = (o: Rule, part: string, axis: "x" | "y") =>
+    (o._tag === "Pin" && o.part === part && o[axis] !== undefined) ||
+    (o._tag === "Align" && o.axis === axis && targetIds(o.targets).includes(part))
+  const claims: Array<readonly [string, "x" | "y"]> = r._tag === "Pin"
+    ? (["x", "y"] as const).flatMap((a) => (r[a] === undefined ? [] : [[r.part, a] as const]))
+    : r._tag === "Align"
+    ? targetIds(r.targets).map((t) => [t, r.axis] as const)
+    : []
+  for (const [part, axis] of claims) {
+    const later = rules.find((o, j) => j > i && owns(o, part, axis))
+    if (later === undefined) continue
+    const message = `a later ${later._tag} rule places ${part} on ${axis} too; the later wins`
+    return { code: "clash", severity: "warning", at: k.pointer(r), message, related: [k.pointer(later)] }
+  }
+  const n = r._tag === "Pin" ? l.graph.nodes.findIndex((o) => o.id === r.part) : -1
+  if (r._tag !== "Pin" || n < 0 || flat(l.engine) !== layeredFlat) return undefined
+  const dir = l.graph.direction
+  const along = dir === "TB" || dir === "BT" ? "y" : "x"
+  const asked = r[along]
+  const d = ((along === "y" ? l.placed.y[n] : l.placed.x[n]) ?? 0) - (asked ?? 0)
+  if (asked === undefined || d * (dir === "TB" || dir === "LR" ? 1 : -1) <= 0.5) return undefined
+  const message = `the pin puts ${r.part} before the lines into it; it is drawn ${Math.round(Math.abs(d))} px along`
+  return { code: "pin-against-flow", severity: "warning", at: k.pointer(r), message }
 }
 
 const rest = (r: Rule) => Object.entries(r).filter(([key]) => key !== "targets" && key !== "lines")
@@ -680,7 +743,8 @@ const assemble = (k: K): Out => {
     G: new Float64Array(graph.groups.length * 4),
     routes: graph.edges.map(() => NONE),
     labels: new Float64Array(graph.edges.length * 2).fill(NaN),
-    unmet: []
+    unmet: [],
+    said: new Set()
   }
   const pinned = graph.rules.some((r) => r._tag === "Pin")
   const place = (l: Level, ox: number, oy: number) => {
@@ -690,7 +754,13 @@ const assemble = (k: K): Out => {
     const dy = still ? 0 : oy - l.minY
     for (const r of p.unmet) {
       const original = graph.rules.find((o) => o === r) ?? graph.rules.find((o) => sameRule(o, r)) ?? r
-      if (!out.unmet.includes(original)) out.unmet.push(original)
+      if (out.unmet.includes(original) || out.said.has(original)) continue
+      const said = unmetAs(k, l, original)
+      if (said === undefined) out.unmet.push(original)
+      else {
+        out.said.add(original)
+        k.problems.push(said)
+      }
     }
     for (let i = 0; i < l.graph.nodes.length; i++) {
       const node = l.graph.nodes[i]
@@ -973,6 +1043,15 @@ const reroute = (k: K, out: Out): void => {
     addLeg(e.from, around, true, a)
     addLeg(e.to, around, false, b)
   }
+  lay(out, detours, legsAt)
+}
+
+/** Detours laid: legs on one side of one box spread, each route its bracket's corners rounded, its label mid-channel. */
+const lay = (
+  out: Out,
+  detours: ReadonlyArray<{ readonly i: number; readonly d: Detour }>,
+  legsAt: ReadonlyMap<string, Array<Leg>>
+): void => {
   for (const legs of legsAt.values()) if (legs.length > 1) spreadLegs(legs)
   for (const { d, i } of detours) {
     out.routes[i] = rounded(corners(d), 12)
@@ -980,6 +1059,115 @@ const reroute = (k: K, out: Out): void => {
     const v = (d.v0 + d.v1) / 2
     out.labels[i * 2] = d.tb ? d.u : v
     out.labels[i * 2 + 1] = d.tb ? v : d.u
+  }
+}
+
+/**
+ * Lines the manual engine ran straight through a part they do not join (a column's card between their ends, a card
+ * beside a diagonal): each takes a bracket beside the parts, clear of them, across the flow or along it, whichever is
+ * shorter, never past the top or the left of the parts (where a dragged part would move with the frame); with
+ * neither clear, the line stays. The shortest line goes first and takes the inner channel, a longer one the next out,
+ * so the brackets nest, a label's height apart where they run along a row. Each label then sits on its channel,
+ * nearest the middle, clear of every part, caption and label, and of the other channels where it can be.
+ */
+const around = (k: K, out: Out): void => {
+  let ix: Boxes | undefined
+  const gap = Math.max(10, k.spacing.edge / 2)
+  const size = (i: number) => k.graph.edges[i]?.label ?? { width: 0, height: 0 }
+  const half = (i: number) => size(i).height / 2
+  const wanted = k.graph.edges.flatMap((e, i) => {
+    const r = out.routes[i]
+    const [a, b] = [boxOf(k, out, e.from), boxOf(k, out, e.to)]
+    if (r === undefined || r.length < 8 || e.from === e.to || a === undefined || b === undefined) return []
+    ix ??= indexBoxes(k, out)
+    const blocks = obstaclesFor(k, ix, e.from, e.to, false)
+    return throughBoxes(r, blocks) ? [{ i, e, a, b, blocks, far: Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) }] : []
+  }).sort((p, q) => p.far - q.far)
+  if (ix === undefined || wanted.length === 0) return
+  // A lane is a channel taken: another on its axis over its stretch keeps a gap from it, and a label's half height
+  // more along a row, where the labels sit on the lines.
+  const lanes: Array<{ readonly d: Detour; readonly half: number }> = []
+  const past = (h: number) => (tb: boolean, s: number, u: number, lo: number, hi: number): number => {
+    let at = u
+    for (let moved = true; moved;) {
+      moved = false
+      for (const l of lanes) {
+        const sep = Math.max(gap, Math.max(l.half, tb ? 0 : h) + 4)
+        const [p, q] = [Math.min(l.d.v0, l.d.v1), Math.max(l.d.v0, l.d.v1)]
+        if (l.d.tb === tb && Math.abs(at - l.d.u) < sep - 0.5 && lo < q + gap && hi > p - gap) {
+          at = l.d.u + s * sep
+          moved = true
+        }
+      }
+    }
+    return at
+  }
+  const cost = (d: Detour) => Math.abs(d.u - d.start) + Math.abs(d.u - d.end) + Math.abs(d.v1 - d.v0)
+  const detours: Array<{ readonly i: number; readonly d: Detour }> = []
+  const legsAt = new Map<string, Array<Leg>>()
+  for (const { a, b, blocks, e, i } of wanted) {
+    const h = half(i)
+    // Along a row the channel keeps a label's half height and more from the parts; neither it nor its label passes
+    // the top or the left.
+    const [d] = (["TB", "LR"] as const).flatMap((dir) =>
+      bracket(
+        a,
+        b,
+        dir,
+        blocks,
+        dir === "LR" ? Math.max(gap, h + 4) : gap,
+        dir === "LR" ? h : size(i).width / 2,
+        past(h)
+      )
+        ?? []
+    ).sort((p, q) => cost(p) - cost(q))
+    if (d === undefined) continue
+    lanes.push({ d, half: d.tb ? 0 : h })
+    detours.push({ i, d })
+    for (const [id, atStart, bx] of [[e.from, true, a], [e.to, false, b]] as const) {
+      const key = `${id}\u0000${d.tb}\u0000${d.s}`
+      const leg = { d, atStart, length: d.tb ? bx[3] : bx[2] }
+      legsAt.set(key, [...(legsAt.get(key) ?? []), leg])
+    }
+  }
+  lay(out, detours, legsAt)
+  // The labels: the other lines' where the engine put them (a straight line's, unplaced, at its middle, where the
+  // drawing tries first), then each detour's along its channel.
+  const parts = ix.boxes.filter((_, j) => ix?.kinds[j] !== 1)
+  const moved = new Set(detours.map((t) => t.i))
+  const boxAt = (i: number, x: number, y: number): Box4 => {
+    const { height, width } = size(i)
+    return [x - width / 2, y - height / 2, x + width / 2, y + height / 2]
+  }
+  const meets = (p: Box4, o: Box4) => p[0] < o[2] && o[0] < p[2] && p[1] < o[3] && o[1] < p[3]
+  const taken = k.graph.edges.flatMap((e, i): Array<Box4> => {
+    const r = out.routes[i] ?? NONE
+    if (moved.has(i) || e.label === undefined) return []
+    if (!Number.isNaN(out.labels[i * 2] ?? NaN)) return [boxAt(i, out.labels[i * 2] ?? 0, out.labels[i * 2 + 1] ?? 0)]
+    if (r.length !== 8) return []
+    const mid = (j: number) => ((r[j] ?? 0) + 3 * (r[j + 2] ?? 0) + 3 * (r[j + 4] ?? 0) + (r[j + 6] ?? 0)) / 8
+    return [boxAt(i, mid(0), mid(1))]
+  })
+  for (const { d, i } of detours) {
+    if (k.graph.edges[i]?.label === undefined) continue
+    const [lo, hi] = [Math.min(d.v0, d.v1), Math.max(d.v0, d.v1)]
+    const lines = lanes.flatMap(({ d: o }): Array<Box4> => {
+      if (o === d) return []
+      const [p, q] = [Math.min(o.v0, o.v1), Math.max(o.v0, o.v1)]
+      return [o.tb ? [o.u - 1, p, o.u + 1, q] : [p, o.u - 1, q, o.u + 1]]
+    })
+    const at = (v: number) => (d.tb ? boxAt(i, d.u, v) : boxAt(i, v, d.u))
+    const steps = [(lo + hi) / 2]
+    for (let s = 4; s <= (hi - lo) / 2; s += 4) steps.push((lo + hi) / 2 + s, (lo + hi) / 2 - s)
+    const free = (v: number, apart: boolean) => {
+      const box = at(v)
+      return !parts.some((o) => meets(box, o)) && !taken.some((o) => meets(box, o)) &&
+        !(apart && lines.some((o) => meets(box, o)))
+    }
+    const v = steps.find((s) => free(s, true)) ?? steps.find((s) => free(s, false)) ?? (lo + hi) / 2
+    out.labels[i * 2] = d.tb ? d.u : v
+    out.labels[i * 2 + 1] = d.tb ? v : d.u
+    taken.push(at(v))
   }
 }
 
@@ -1122,6 +1310,7 @@ const finish = (k: K): Composed => {
       if (stoodIn(e.to)) fixEnd(k, out, i, e.to, true)
     })
   }
+  if (!k.recursive && flat(k.engine) === manualFlat) around(k, out)
   return { placed: normalise(k, out), problems: k.problems }
 }
 
@@ -1183,6 +1372,16 @@ export const compose = (
   }
 }
 
+/** A rule's place in the graph's own rules, for the drawing to map to the model's. */
+const at = (graph: Graph) => (r: Rule): string => {
+  const i = graph.rules.indexOf(r)
+  return i < 0 ? "/layout/rules" : `/layout/rules/${i}`
+}
+
+/** The placement, carrying the problems composing found (`Placed.problems`). */
+const said = (c: Composed): Composed["placed"] =>
+  c.problems.length === 0 ? c.placed : { ...c.placed, problems: c.problems }
+
 /**
  * An engine run through the composer: groups laid out on their own when it honours Group, lines it leaves out
  * routed, and the rules it says it honours checked. `own`: a built-in engine that routes every line and reports what
@@ -1193,7 +1392,7 @@ export const withGroups = (engine: Engine, own = false, as?: "builtin" | "whole"
   const wrapped: Engine = {
     name: engine.name,
     honors: engine.honors,
-    run: (graph, spacing) => Run.map(compose(wrapped, graph, spacing), (c) => c.placed)
+    run: (graph, spacing) => Run.map(compose(wrapped, graph, spacing, { pointer: at(graph) }), said)
   }
   flatOf.set(wrapped, flat(engine))
   if (own) trusted.add(flat(engine))
@@ -1231,8 +1430,10 @@ export const settle = (
     honors: engine.honors.filter((t) => t !== "Group"),
     run: () => Run.done(placed)
   }
-  const composed = compose(stub, graph, SETTLE).step(Infinity)
-  return composed?.placed ?? { ...placed, labels: new Float64Array(graph.edges.length * 2).fill(NaN) }
+  const composed = compose(stub, graph, SETTLE, { pointer: at(graph) }).step(Infinity)
+  return composed === undefined
+    ? { ...placed, labels: new Float64Array(graph.edges.length * 2).fill(NaN) }
+    : said(composed)
 }
 
 /**

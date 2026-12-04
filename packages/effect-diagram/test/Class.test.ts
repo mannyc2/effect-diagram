@@ -1,7 +1,9 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
+import type * as Layout from "effect-diagram/Layout"
 import * as Mermaid from "effect-diagram/Mermaid"
 import * as Testing from "effect-diagram/testing"
+import * as Text from "effect-diagram/Text"
 import { ClassDiagram, Model as ClassModel } from "effect-diagram/types/class"
 import type { Model_ as Model } from "effect-diagram/types/class"
 import { mermaid } from "effect-diagram/types/class/mermaid"
@@ -125,5 +127,66 @@ describe("ClassDiagram", () => {
     expect(written.problems).toEqual([])
     expect(read(written.text)).toEqual(m)
     expect(m.look?.rules).toEqual([{ when: { ids: ["classes/Duck"] }, set: { fill: "#f96" } }])
+  })
+
+  it("stacks a rank too wide for 390 px in one column, its lines beside it, every word kept", () => {
+    const { scene, problems } = draw(
+      read(`classDiagram
+  AccountHolder --> LedgerAccount
+  LedgerAccount --> JournalEntry
+  JournalEntry --> PostingLine
+  AccountHolder --> CustomerProfile
+  AccountHolder --> MonthlyStatement
+  AccountHolder --> WireTransfer
+  AccountHolder --> StandingOrder`),
+      390
+    )
+    expect(scene.fit.form).toBe("stacked")
+    expect(scene.width * scene.fit.scale).toBeLessThanOrEqual(390)
+    expect(problems.filter((p) => p.severity !== "info")).toEqual([])
+    const boxes = scene.marks.filter((m) => m._tag === "Rect" && m.role === "node")
+    const middles = boxes.map((m) => (m._tag === "Rect" ? m.x + m.width / 2 : 0))
+    expect(Math.max(...middles) - Math.min(...middles)).toBeLessThan(2)
+    const right = Math.max(...boxes.map((m) => (m._tag === "Rect" ? m.x + m.width : 0)))
+    const xs = scene.marks.flatMap((m) =>
+      m._tag === "Path" && m.role === "edge" ? m.outline.points.filter((_, i) => i % 2 === 0) : []
+    )
+    expect(Math.max(...xs)).toBeGreaterThan(right)
+    const drawn = scene.marks.flatMap((m) => (m._tag === "Text" ? m.lines.join(" ").split(/\s+/) : []))
+    for (
+      const word
+        of "AccountHolder LedgerAccount JournalEntry PostingLine CustomerProfile MonthlyStatement WireTransfer StandingOrder"
+          .split(" ")
+    ) expect(drawn).toContain(word)
+  })
+  it.effect("wraps a class's name no narrower than its members, so a long name stays one word", () =>
+    Effect.gen(function*() {
+      // ActivityStreams' OrderedCollectionPage drew as "OrderedCollectionP-" over "age" at 390 and 1440.
+      const m = read(`classDiagram
+  CollectionPage <|-- OrderedCollectionPage
+  class OrderedCollectionPage {
+    startIndex: xsd:nonNegativeInteger
+  }`)
+      for (const width of [390, 1440]) {
+        const { scene } = yield* Diagram.draw(ClassDiagram)(m, { width })
+        const name = scene.marks.find((k) => k.id === "classes/OrderedCollectionPage#label")
+        expect(name?._tag === "Text" ? name.lines : []).toEqual(["OrderedCollectionPage"])
+      }
+    }).pipe(Effect.provide(Text.layerBuiltin)))
+  it("says once each rule that names no part, by id or by selector", () => {
+    const rules: ReadonlyArray<Layout.Rule> = [
+      { _tag: "Nudge", targets: ["Nowhere"], dx: 1 },
+      { _tag: "Align", targets: ["B", "C"], axis: "y" },
+      { _tag: "Order", targets: { class: "none" } }
+    ]
+    const { problems } = Effect.runSync(
+      Diagram.draw(ClassDiagram)(read("classDiagram\n  A <|-- B\n  A <|-- C"), { width: 390, layout: { rules } }).pipe(
+        Effect.provide(Testing.fixedText())
+      )
+    )
+    expect(problems.filter((p) => p.at.startsWith("/layout/rules")).map((p) => [p.code, p.at])).toEqual([
+      ["unmet", "/layout/rules/0"],
+      ["unmet", "/layout/rules/2"]
+    ])
   })
 })

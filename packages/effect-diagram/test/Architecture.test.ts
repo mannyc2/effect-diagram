@@ -135,7 +135,8 @@ describe("ArchitectureDiagram", () => {
   })
 
   it("says a line that runs through a part it does not join, as an overlap", () => {
-    // On the manual engine, which puts each part at its pin (the grid's cells rarely do, and say so).
+    // On the stress engine, which puts each part at its pin and runs its lines straight (the grid routes round parts,
+    // and the manual engine's lines go round them too).
     const at = (y: number) => [40, 160, 280].map((x, i) => ({ _tag: "Pin" as const, part: "abc".charAt(i), x, y }))
     const model = (b: number): Model => ({
       services: [
@@ -145,7 +146,7 @@ describe("ArchitectureDiagram", () => {
       ],
       edges: [{ from: "a", fromSide: "right", to: "c", toSide: "left", arrow: "to" }],
       layout: {
-        engine: "manual",
+        engine: "stress",
         rules: [...at(40).filter((r) => r.part !== "b"), ...at(b).filter((r) => r.part === "b")]
       }
     })
@@ -199,6 +200,82 @@ describe("ArchitectureDiagram", () => {
       [true, true],
       [true, true]
     ])
+  })
+
+  it("routes a line the square way would run through a part round it by the gaps, at 390 and 1440", () => {
+    // Each import enters its right side, and the grid puts one import right of another: Motion in Diagram's way.
+    const model = read(`architecture-beta
+  group ui(server)[ui]
+  group public(cloud)[Public modules]
+  group internal(disk)[internal]
+  service view(server)[BoardView] in ui
+  service diagram(server)[Diagram] in public
+  service board(server)[board] in internal
+  service iscene(server)[scene] in internal
+  service motion(server)[Motion] in public
+  service scene(server)[Scene] in public
+  service text(server)[Text] in public
+  view:L --> R:diagram
+  view:L --> R:board
+  view:L --> R:iscene
+  view:L --> R:motion
+  view:L --> R:scene
+  view:L --> R:text`)
+    for (const width of [390, 1440]) {
+      const { problems, scene } = draw(model, width)
+      expect(problems.map((p) => p.code)).toEqual([])
+      expect(crossings(scene)).toEqual([])
+      // Into the right side of the part beside Motion, from the gap between them.
+      const line = scene.marks.find((m) => m.id === "edges/view->diagram")
+      const [motion, diagram] = ["services/motion", "services/diagram"].map((id) => centre(scene, id))
+      const q = line?._tag === "Path" ? line.outline.points : []
+      expect(motion?.[0]).toBeGreaterThan(diagram?.[0] ?? NaN)
+      expect(q.at(-2)).toBeLessThan(motion?.[0] ?? NaN)
+    }
+  })
+
+  it("draws the narrow form's lines down its flow, none back through a service it joins, those joined to nothing a rank each", () => {
+    // A row of left-to-right sides too long for 390 px, and three services joined to nothing.
+    const model = read(`architecture-beta
+  service a(internet)[Browser tab]
+  service b(server)[Edge proxy]
+  service c(server)[Web server]
+  service d(database)[Primary store]
+  service e(disk)[Object store]
+  service f(cloud)[Backup region]
+  service g(server)[Worker pool]
+  service h(server)[Mail relay]
+  service i(disk)[Audit log]
+  service j(disk)[Cold archive]
+  service k(server)[Status page]
+  a:R --> L:b
+  b:R --> L:c
+  c:R --> L:d
+  d:R --> L:e
+  e:R --> L:f
+  c:B --> T:g
+  g:R --> L:h`)
+    const { problems, scene } = draw(model, 390)
+    expect(scene.fit.form).toBe("narrow")
+    expect(scene.width * scene.fit.scale).toBeLessThanOrEqual(390)
+    expect(problems.filter((p) => p.code !== "form-changed").map((p) => p.code)).toEqual([])
+    // No line crosses a title, its ends' included, nor runs inside the icon of a service it joins.
+    expect(crossings(scene)).toEqual([])
+    const inside = scene.marks.flatMap((l) => {
+      if (l._tag !== "Path" || l.role !== "edge" || l.id.includes("#")) return []
+      const at = Array.from({ length: 97 }, (_, i) => Scene.pointAt(Scene.outline(l), { share: i / 96 }).point)
+      return (l.part ?? "").replace("edges/", "").split("->").flatMap((end) => {
+        const b = Scene.bounds(scene.marks.filter((m) => m.id === `services/${end}`))
+        const hit = at.some((p) =>
+          p.x > b.x + 2 && p.x < b.x + b.width - 2 && p.y > b.y + 2 && p.y < b.y + b.height - 2
+        )
+        return hit ? [`${l.id} in services/${end}`] : []
+      })
+    })
+    expect(inside).toEqual([])
+    // Joined to nothing, each in a rank of its own, not side by side in the first.
+    const ys = ["i", "j", "k"].map((id) => Math.round(centre(scene, `services/${id}`)[1]))
+    expect(new Set(ys).size).toBe(3)
   })
 
   it("draws with each of its engines, the sides handed only to those that read them", () => {

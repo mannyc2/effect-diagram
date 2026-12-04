@@ -72,11 +72,38 @@ describe("layout freedom: pins", () => {
     expect(at(fan, manual, "b")[1]).toBe(200)
   })
 
-  it("reports a pin against the flow as unmet instead of breaking the ranks", () => {
+  it("reports a pin against the flow as pin-against-flow instead of breaking the ranks", () => {
     const rule: Layout.Rule = { _tag: "Pin", part: "c", y: 0 }
     const placed = place(Layout.layered, fan, [rule])
-    expect(placed.unmet).toEqual([rule])
+    expect(placed.unmet).toEqual([])
+    expect(placed.problems?.map((p) => [p.code, p.at])).toEqual([["pin-against-flow", "/layout/rules/0"]])
     expect(at(fan, placed, "c")[1]).toBeGreaterThan(at(fan, placed, "b")[1])
+  })
+
+  it("meets a pin and an align over its part together, and says which wins where they clash", () => {
+    // One pin on the align's line: both hold.
+    const one = place(Layout.layered, fan, [{ _tag: "Pin", part: "c", x: 300 }, {
+      _tag: "Align",
+      targets: ["a", "c"],
+      axis: "x"
+    }])
+    expect([at(fan, one, "a")[0], at(fan, one, "c")[0]]).toEqual([300, 300])
+    expect([one.unmet, one.problems]).toEqual([[], undefined])
+    // Two pins apart: the later align moves the earlier pin's part to the later pin's line.
+    const apart: ReadonlyArray<Layout.Rule> = [{ _tag: "Pin", part: "a", x: 100 }, { _tag: "Pin", part: "c", x: 300 }]
+    const align: Layout.Rule = { _tag: "Align", targets: ["a", "c"], axis: "x" }
+    const later = place(Layout.layered, fan, [...apart, align])
+    expect([at(fan, later, "a")[0], at(fan, later, "c")[0]]).toEqual([300, 300])
+    expect(later.unmet).toEqual([])
+    expect(later.problems?.map((p) => [p.code, p.at, p.related])).toEqual([
+      ["clash", "/layout/rules/0", ["/layout/rules/2"]]
+    ])
+    // The pins after the align: they keep their parts, and the align is the one that loses.
+    const first = place(Layout.layered, fan, [align, ...apart])
+    expect([at(fan, first, "a")[0], at(fan, first, "c")[0]]).toEqual([100, 300])
+    expect(first.problems?.map((p) => [p.code, p.at, p.related])).toEqual([
+      ["clash", "/layout/rules/0", ["/layout/rules/1"]]
+    ])
   })
 
   it("applies a pin with a form only in that form", () => {

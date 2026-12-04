@@ -506,8 +506,14 @@ const crosses = (p: ReadonlyArray<number>, b: Box): boolean => {
   return false
 }
 
-/** Inside a rectangle with no transform, by its box; undefined in a rounded corner, where only its outline tells. */
-const inRect = (m: Scene.Rect, at: Point): boolean | undefined => {
+/**
+ * Inside a mark with no transform, without flattening it: a rectangle or an ellipse by its geometry, a path ruled out
+ * by its control points' box (a cubic lies within them); undefined where only the outline tells.
+ */
+const within = (m: Mark, at: Point): boolean | undefined => {
+  if (m.transform !== undefined || m._tag === "Text" || m._tag === "Icon") return undefined
+  if (m._tag === "Path") return overlaps(boxOf(m.outline.points), around(at), -1) ? undefined : false
+  if (m._tag === "Ellipse") return ((at.x - m.cx) / m.rx) ** 2 + ((at.y - m.cy) / m.ry) ** 2 <= 1
   const [dx, dy] = [Math.min(at.x - m.x, m.x + m.width - at.x), Math.min(at.y - m.y, m.y + m.height - at.y)]
   return dx < 0 || dy < 0 ? false : dx >= (m.radius ?? 0) || dy >= (m.radius ?? 0) ? true : undefined
 }
@@ -515,8 +521,7 @@ const inRect = (m: Scene.Rect, at: Point): boolean | undefined => {
 /** Whether a mark is a filled shape over a point, hiding what is drawn before it. */
 const covers = (m: Mark | undefined, at: Point) =>
   m !== undefined && m._tag !== "Text" && m.paint?.fill !== undefined && m.paint.fill !== "none" &&
-  ((m._tag === "Rect" && m.transform === undefined ? inRect(m, at) : undefined) ??
-    (flat(m).closed && distance(m, at) === 0))
+  (within(m, at) ?? (flat(m).closed && overlaps(flat(m).box, around(at), -1) && distance(m, at) === 0))
 
 /**
  * Checks any scene, whatever drew it: duplicate ids, non-finite numbers, marks outside the scene, text over text
@@ -626,19 +631,22 @@ export const legible = (scene: Scene.Scene, look: Look.Look): [Scene.Scene, Arra
   const swatch = (c: string) => palette[c] ?? Looks.swatchOf(look, c)
   const colour = (c: string, s: string) => (s === "dark" ? swatch(c)?.dark : undefined) ?? swatch(c)?.light ?? c
   const schemes = Object.values(palette).some((w) => w.dark !== undefined) ? ["light", "dark"] : ["light"]
+  // The shapes an author painted, by index: a label the look paints is judged only over one of them.
+  const authored = scene.marks.flatMap((m, j) => (m._tag === "Text" || own(m.paint?.fill) ? [] : [j]))
   for (const [i, m] of scene.marks.entries()) {
     if (m._tag !== "Text" || m.lines.every((l) => l === "")) continue
     const b = boxed(m)
     const centre = { x: b.x + b.width / 2, y: b.y + b.height / 2 }
-    const unders = candidates(scene, around(centre), 0).filter((j) => j < i && covers(scene.marks[j], centre))
     const fill = m.paint?.fill ?? "text"
-    if (own(fill) && unders.every((j) => own(scene.marks[j]?.paint?.fill))) continue
-    const paints = unders.map((j) => scene.marks[j]?.paint)
-    const bg = (s: string) =>
+    if (own(fill) && !authored.some((j) => j < i && covers(scene.marks[j], centre))) continue
+    const paints = scene.marks.slice(0, i).flatMap((o) => (covers(o, centre) ? [o.paint] : []))
+    const grounds = schemes.map((s) =>
       paints.reduce((on, p) => Color.over(colour(p?.fill ?? "canvas", s), on, p?.opacity), colour("canvas", s))
-    // 0 where a colour does not parse: it is not judged, nor picked.
-    const ratio = (c: string, s: string) => Color.ratio(Color.over(colour(c, s), bg(s), m.paint?.opacity), bg(s)) ?? 0
-    const low = schemes.find((s) => ratio(fill, s) > 0 && ratio(fill, s) < 4.5)
+    )
+    const bg = (s: string) => grounds[schemes.indexOf(s)] ?? ""
+    // NaN where a colour does not parse: it is not judged, nor picked.
+    const ratio = (c: string, s: string) => Color.ratio(Color.over(colour(c, s), bg(s), m.paint?.opacity), bg(s)) ?? NaN
+    const low = schemes.find((s) => ratio(fill, s) < 4.5)
     if (low === undefined) continue
     if (!own(fill)) {
       const [at, ratioOf] = [m.part ? `/${m.part}` : "", ratio(fill, low).toFixed(2)]

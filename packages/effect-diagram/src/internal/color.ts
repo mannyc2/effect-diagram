@@ -67,8 +67,10 @@ const gamma = (v: number) => 255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1
 
 /** A colour at `alpha` (times its own) over an opaque one, as an opaque colour; itself when that is opaque. */
 export const over = (fg: string, bg: string, alpha = 1): string => {
-  const [f, b, a] = [rgba(fg), rgba(bg), alpha * (rgba(fg)?.[3] ?? 1)]
-  if (f === undefined || b === undefined || a >= 1) return fg
+  const f = rgba(fg)
+  const a = alpha * (f?.[3] ?? 1)
+  const b = a < 1 ? rgba(bg) : undefined
+  if (f === undefined || b === undefined) return fg
   return hex(f[0] * a + b[0] * (1 - a), f[1] * a + b[1] * (1 - a), f[2] * a + b[2] * (1 - a))
 }
 

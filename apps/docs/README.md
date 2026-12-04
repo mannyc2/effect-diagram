@@ -61,7 +61,7 @@ drawings, `bun run test --project docs -u` writes them again, and the diff shows
 
 `test/guide.test.ts` runs the plain guide's code and checks its prose against what the code returns.
 `test/pages.test.ts` renders the guide and the type pages, decodes their documents and finds every anchor on the page.
-`test/search.test.ts` covers the gallery's search.
+`test/search.test.ts` covers the gallery's search. The character's tests are below.
 
 ## The pages
 
@@ -86,9 +86,28 @@ gallery's search, the playground, a type page's room slider and a board (an exam
 960 px column). Each renders as its own root inside its place on the page (`data-island`), with its state beside it.
 Its entry is bundled with the `production` condition, so Effect UI's development code never ships.
 
+## The character
+
+A page with a file under `tours/` (`index`, `play`, `g-<guide>`, `t-<type>`, `e-<example>`) gets the character: an
+inline script imports `/assets/character.js` after the page is idle, and the chunk fetches the page's cast,
+`/c/<page>.json`, which the build writes after checking the tours against the page. A tour file holds one to three
+tours (`src/character/Script.ts`: a title, words the ask box matches, a clock, and up to 12 steps of 13 kinds) and
+the edits they make (`src/character/Document.ts`: JSON Patch under `/blocks`, at most 20 operations). A step names
+what it plays on by anchor: a block id, `<block>#<part>` for a part of a drawing, or `ui:search`, `ui:play`,
+`ui:play-out`, `ui:dock`, `ui:undo`. The build fails on a tour that does not decode, names an anchor the page lacks,
+lasts past 30 s, or makes an edit that leaves no page or adds a diagram the library rejects; each problem names the
+closest anchor.
+
+`test/character.test.ts` covers the parts, `test/tours.test.ts` plays every tour on a test layout (each step arrives
+within 2 px, stills repeat byte for byte, full and reduced motion end alike), `test/frames.test.ts` plays every tour
+in happy-dom and records what each frame changes on the page, `test/cost.test.ts` times a frame against
+`character.frame` in `bench/budgets.json`, and `test/imports.test.ts` keeps the app on the package's exports, with
+no model SDK.
+
 ## Bytes
 
 Each page has a row in `bench/budgets.json` under `docs.pages`, which `bun run bytes` checks. A page's bytes are its
 HTML, `site.css` and the scripts it loads (each entry and its static imports), gzipped at level 6 and summed; fonts
 and thumbnails are not counted. A new page's row is its first measurement plus 10%: `bun run bytes --docs-rows`
-writes it. A row falls freely, and rises only through a FRICTION.md entry with the measurement.
+writes it. A row falls freely, and rises only through a FRICTION.md entry with the measurement. The character's
+chunk, which no page loads up front, has its own row under `docs.chunks`.

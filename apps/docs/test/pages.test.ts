@@ -42,7 +42,7 @@ const attr = (s: string): string =>
 
 const docs: ReadonlyArray<{ readonly doc: Page.Page; readonly own: typeof own | Record<string, never> }> = [
   { doc: plain(read), own },
-  ...keys.map((key) => ({ doc: typePage({ key, example: oneLiner(key), examples: [], codes: [] }), own: {} }))
+  ...keys.map((key) => ({ doc: typePage({ key, example: oneLiner(key), examples: [] }), own: {} }))
 ]
 
 const json = Schema.fromJsonString(Page.Page)

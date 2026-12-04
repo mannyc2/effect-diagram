@@ -102,7 +102,7 @@ export const Gallery = Html.component({
       }
       const [w, ht] = e.size ?? [390, 260]
       const thumb = h.div.attrs({ class: "thumb" }).children(
-        h.img.attrs({ src: `/e/${e.id}.svg`, alt: "", loading: "lazy", width: `${w}`, height: `${ht}` })
+        h.img.attrs({ src: `/e/${e.id}.svg`, alt: e.alt ?? "", loading: "lazy", width: `${w}`, height: `${ht}` })
       )
       return h.a.key(e.id).attrs({ class: view === "source" ? "card drawn spec" : "card drawn", href: `/e/${e.id}` })
         .children(

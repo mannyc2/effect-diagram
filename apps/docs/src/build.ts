@@ -21,7 +21,7 @@ import { dirname, join } from "node:path"
 import { plain, types as plainTypes } from "../guides/plain.ts"
 import catalogRows from "./catalog.json" with { type: "json" }
 import * as Character from "./character/pages.ts"
-import { alsoOf, at, drawBlocks, type Drawing, forms, type Prepared, prepareExample, widths } from "./draw.ts"
+import { alsoOf, altOf, at, drawBlocks, type Drawing, forms, type Prepared, prepareExample, widths } from "./draw.ts"
 import { custom, type Example, formats, type From, ownTypeName } from "./Example.ts"
 import { appDir, examples as loadExamples, read } from "./files.ts"
 import * as Board from "./islands/Board.ts"
@@ -174,7 +174,8 @@ const drawnEntry = (b: Built): Entry => {
     story: e.story,
     drawn: true,
     head: e.text.split("\n").slice(0, 6).join("\n"),
-    size: [Math.round(scene.width), Math.round(scene.height)]
+    size: [Math.round(scene.width), Math.round(scene.height)],
+    alt: altOf(b.prepared)
   }
 }
 
@@ -428,20 +429,7 @@ const typeDocs: Array<Page.Page> = []
 for (const key of keys) {
   const oneLiner = oneLinerOf(key)
   if (oneLiner === undefined) throw new Error(`the ${key} type has no level-1 example to draw on its page`)
-  const mine = built.filter((b) => b.example.types.includes(key))
-  const counts = new Map<string, { code: string; severity: Problem.Severity; count: number }>()
-  for (const b of mine) {
-    for (const p of [...b.prepared.found, ...b.at.flatMap((a) => a.drawn.problems)]) {
-      const known = counts.get(p.code)
-      counts.set(p.code, { code: p.code, severity: p.severity, count: (known?.count ?? 0) + 1 })
-    }
-  }
-  const doc = typePage({
-    key,
-    example: oneLiner.example,
-    examples: entries.filter((e) => e.types.includes(key)),
-    codes: [...counts.values()].sort((a, b) => b.count - a.count || a.code.localeCompare(b.code))
-  })
+  const doc = typePage({ key, example: oneLiner.example, examples: entries.filter((e) => e.types.includes(key)) })
   typeDocs.push(doc)
   const drawings = drawBlocks(doc, {})
   const islands: Array<Island> = [{ key: "room", rendered: await run(Room.render("room", roomProps)), deferred: true }]

@@ -94,4 +94,36 @@ deaccelerator "Inertia" [0.2, 0.3]`)
       "links/A->B#tail"
     ])
   })
+
+  it("honours Nudge: a component and its words move, its links' ends, heads and words follow, other rules say so", () => {
+    // Wardley reported every layout rule unhonored.
+    const base = model("wardley-beta\ncomponent A [0.8, 0.2]\ncomponent B [0.4, 0.6]\nA +'feeds'> B")
+    const rules = [
+      { _tag: "Nudge" as const, targets: ["nodes/B"], dx: 1, dy: 1 },
+      { _tag: "Align" as const, targets: ["A"], axis: "x" as const },
+      { _tag: "Nudge" as const, targets: ["links/A->B"], dx: 1 }
+    ]
+    const [plain, { problems, scene }] = [draw(base).scene, draw({ ...base, layout: { rules } })]
+    const at = (s: typeof scene, id: string): ReadonlyArray<number> => {
+      const k = s.marks.find((m) => m.id === id)
+      return k?._tag === "Path" ? k.outline.points : k?._tag === "Text" ? [k.x, k.y] : []
+    }
+    const shift = (id: string) => at(scene, id).map((v, i) => Math.round(v - (at(plain, id)[i] ?? 0)))
+    const em = 14
+    expect(shift("nodes/B#label")).toEqual([em, em])
+    expect(shift("nodes/A#label")).toEqual([0, 0])
+    expect([scene.points["nodes/B"]?.x, scene.points["nodes/B"]?.y]).toEqual([
+      (plain.points["nodes/B"]?.x ?? 0) + em,
+      (plain.points["nodes/B"]?.y ?? 0) + em
+    ])
+    // The line leaves A where it did and reaches B where it moved; its head and words come along.
+    expect(shift("links/A->B").slice(0, 2)).toEqual([0, 0])
+    expect(shift("links/A->B").slice(-2)).toEqual([em, em])
+    expect(new Set(shift("links/A->B#head"))).toEqual(new Set([em]))
+    expect(shift("links/A->B#label")).toEqual([em / 2, em / 2])
+    expect(problems.filter((p) => p.at.startsWith("/layout/")).map((p) => [p.code, p.at])).toEqual([
+      ["unhonored", "/layout/rules/1"],
+      ["unmet", "/layout/rules/2"]
+    ])
+  })
 })

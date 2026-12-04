@@ -139,6 +139,22 @@ describe("the layered engine near the last scene", () => {
     const fresh = place(Layout.layered, g)
     expect(place(Layout.layered, { ...g, previous: centres(g, fresh) })).toEqual(fresh)
   })
+
+  it("counts the passes that pull toward the last scene as plain passes: the pull is no work", () => {
+    const ids = ["a", "b", "c", "d", "e", "f", "g", "h"]
+    const chain = graph(ids, ids.slice(1).map((id, i) => [ids[i] ?? "a", id] as const))
+    // One node sat far off the column, so the fresh placement does not hold the last scene and the pull runs.
+    const previous = new Map(ids.map((id, i) => [id, { x: id === "e" ? 300 : 30, y: 15 + 78 * i }]))
+    const units = (g: Layout.Graph) => {
+      const run = Layout.layered.run(g, SPACING)
+      while (run.step(1e9) === undefined);
+      return run.units
+    }
+    expect(x(chain, place(Layout.layered, { ...chain, previous }), "e")).toBeGreaterThan(
+      x(chain, place(Layout.layered, chain), "e")
+    )
+    expect(units({ ...chain, previous })).toBeLessThan(3 * units(chain))
+  })
 })
 
 describe("the stress engine near the last scene", () => {

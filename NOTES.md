@@ -3263,6 +3263,62 @@ eaa52ad3's build. The "after" figures are the lane's at 669ce205, by `bun bench/
   0.0415 to 0.0478. So the row's quiet figures stand. The plant "character: a frame over its budget" now fails
   `bun bench/release.ts --only character`. release.ts's plant stage reads a two-word stage (`release.ts behind`),
   which it used to skip.
+- The room's morph is back as code that loads on first use. When a type page's slider first moves, the room loads
+  `islands/RoomMorph.ts`, bundled on its own as `assets/room-morph.js` (7,563 B gzip), and the page's forms. The forms
+  are a JSON file the build writes, each scene without its description: 17 files, from 1,872 B gzip (journey) to 7,354
+  (architecture). The 16 types whose one-liner has one form get no file and load no morph, since nothing would play.
+  From then on, each change of form plays for 200 ms: `Motion.between` the scene on screen and the form due, each frame
+  written by `Svg.write`. Until it loads, the box cuts as before.
+- Why Svg.write and plain DOM, not DiagramView in an Effect UI root, which I built first. That morph, bundled with
+  the room's island, made a 10,454 B chunk. Splitting the island's code with it also put a bigger preload map in
+  room.js, the loader every type page loads up front: 45 B more on each type page's first load. Bundled on its own,
+  it would carry a copy of Effect UI. Svg.write with `Motion.between` bundles alone at 7.6 KB and leaves the room's
+  chunks as they were. A type page's first load is the same files, differing only in two content hashes (the room
+  chunk's name in room.js, the state file's name in the HTML). Their digits gzip 3 to 5 B differently.
+- The trigger is a plain `input` listener (Room.ts's `morphOnFirstMove`), which the island adds before it hydrates,
+  so the move hydration replays counts too. An Effect UI command from `update` (`Command.make`, `Command.asNoop` and a
+  flag in the model) added 2,127 B to the island's chunk. The listener adds 209 B.
+- Reduced motion keeps the cut, and the morph does not load. `Motion.reduced` of a change of form would cut every move
+  and cross-fade what enters and leaves over 150 ms, and it adds 2,371 B, because it brings the timeline's code. The
+  preference is read at each move: a reader who stops asking loads the morph at the next move, and one who starts
+  asking while it is loaded gets cuts.
+- The frame stands in the forms' place, in flow, so the box's height follows it. The forms are hidden (not their
+  description), and the frame's layer is hidden from assistive technology. Frames are drawn in animation frames,
+  never in the ResizeObserver's callback, so a frame's height never resizes what the observer is reporting on.
+- A frame never scrolls. A scene between two forms carries the second form's fit, which says nothing of its own
+  width. Sized by it, as the board's old `Figure` sized its frames, a frame came out 627 px wide in a 302 px box: the
+  Chrome check caught it. Requirement's narrowest form, the one form that keeps its width past the box's (357 px,
+  laid out for 320), is drawn to the box's width while a change plays.
+- In Chrome, a change plays at 60 frames a second: 12 frames, each 16.7 ms apart, and no long animation frame.
+  Setting a form's SVG as the layer's markup takes 0.3 to 0.5 ms (flowchart, architecture, swimlane).
+- A gallery card's alt text is now `Diagram.describe`'s first sentence, at most 125 characters (draw.ts `altOf`). It
+  was describe's whole first line: 27,935 characters over the 158 cards, a median of 126 and as many as 1,551
+  (sankey-us-energy-flow, which lists every flow). Now it is 14,684, a median of 96 and at most 125: 79 cards are cut,
+  and none needs the ellipsis. The gallery's first load went from 28,268 to 23,559 B gzip (`bun bench/gates/bytes.ts`
+  and dist/pages.json, at ffafef5b and with the cut), as its HTML went from 103,595 to 90,334 characters. The gallery's
+  state, fetched when it hydrates, went from 54,985 to 51,096 B. No other page moved by more than 10 B: the commit each
+  page's footer names and the chunks' names changed. The example's page keeps the whole description.
+- How the cut reads describe's sentence, which the declarations leave open. The first sentence ends at a `.` `!` or
+  `?` that a space and a capital follow, but not at a `.` after a number or in an abbreviation (`1. Determine`,
+  `U.S. citizen`). A first sentence over 125 characters is cut at a clause boundary. Describe's sentence is a head
+  (`<title>: a <type> of <counts>`), often with a list after a colon, its items split by `;`, or by `,` when no `;`
+  is. The cut keeps the most whole items that fit (`starting: A request arrives; Target URI matches? §4; Forward the
+  request.`), else the most of the head, before a bracket if need be (`a git graph of 11 commits on 5 branches.`), and
+  closes with a full stop. It never ends inside an item (`starting: c to s`, of `c to s: ClientHello + key_share`) or
+  on a lone word before a colon (`starting:`). With no boundary that fits, it would end at a word, with an ellipsis. A
+  sentence that fits is kept as describe writes it, so two alts end with no stop (block-css-box-model,
+  xychart-keeling-curve).
+- Two things in the library's describes, left as they are. A label's line break goes into describe's text as it is,
+  so usecase-gtfs-realtime's first line ended at `Trip`, of `Trip\nupdates`. The alt runs a line that ends inside its
+  sentence on into the next, up to the list of parts after it, and reads `...: Trip updates; Service alerts.` And
+  sankey's describe, for a diagram with no title, starts `a Sankey diagram`, where the other types write
+  `A flowchart`, so sankey-us-energy-flow's alt starts with a small letter.
+- With rewrite d0d457b6's 184 cards (merged at 1e2ace1f), the alts hold 17,242 characters where they held 33,580, a
+  median of 97 and at most 125, and `/` measures 23,763 B gzip against d0d457b6's 28,820. Its row is lowered from
+  28,900 to 26,200, with the win-back in ex-features-2's FRICTION entry. One new card's alt says little:
+  testing-property-models draws a generated flowchart, and describe gives that model's own generated description,
+  `~+F$t_>9`, which is also all its page says. drag-quadrant-guess's page says the description of the board's start,
+  with Rust moved to the middle for the reader's guess, not the example's model's, which the card draws.
 
 ## Fixes (lane fixes)
 
@@ -3645,3 +3701,137 @@ are silent:
   segment whose box misses the label's would cut that without changing a result; internal/scene.ts is outside this
   lane's modules, so that is the lead's call, as is whether the drag keeps drawing near at this cost (U-near8-open's
   8 nearest come 10 to 15 times sooner at 500 nodes).
+
+## Speed, firstBoard (lane speed-4)
+
+- The first board's drawing calls (`Flowchart.drawing` counted through Board.make and BoardView's server render of the
+  bench's flowchart fixture, every HTML byte the same): 76 at rewrite e9d0c7a4, 61 once `Diagram.responsive` takes each
+  range's drawing from its bisection (05efd2b3), 29 with the kit's bound for groups and rows (0fb70580), 24 once an
+  attempt with an earlier one's settings takes its scene (25d5df4c). Board.make draws 2 at 816 px; the bisection asks 14
+  widths (320 to 1,440, to within 8 px) and lays out 22 attempts there, where it laid out 74.
+- `Diagram.responsive` runs the bisection itself (internal/cuts.ts, which `Fit.boundaries` shares, as declared, with no
+  context), giving each width's ladder the context `draw` gives the forms' `needs`, and keeps the scene it fitted there.
+  A range's drawing is that scene, painted by `Pipeline.finish` (a defect reported `omitted`, as `draw` does), where
+  `draw` at the range's first width would fit the same way: no engine that waits is offered (`draw` waits for one and
+  lays out again), the floor is 12 px (the bisection fits at the look's default; an author's `minText` moves it), the
+  type's cap (`maxWidth`: gantt 1,200, xychart 960) is not under the width (`draw` caps it), and the units are the
+  default's or more (`draw` slices with the context's budget). Otherwise the range is drawn again, as before.
+- The kit's bound (internal/needs.ts) for a layered graph with groups, and with no rules but its groups' (a Group rule's
+  direction, engine or gap): the composer's levels, deepest first, each at its least width with each group in it at its
+  own (`Compose.leastWidth`), a group as wide as that, its caption or 48 px when empty, with its padding. A level's
+  least width by the layered engine with no rules is `Layered.leastExtent`: its ranks along the flow left to right (as
+  speed-3's), its widest rank's nodes side by side a node gap apart top to bottom (a line's gap where a part has no
+  size, as the engine's `gap` keeps them); by another engine (a Group rule's), its widest part. A graph with any other
+  rule needs nothing, as before. Its smallest text counts the groups' captions with the nodes' labels. Checked against
+  the layout over 526 models (the flowchart corpora and the bench's graphs), 5 directions, its 3 bounded forms, plain
+  and tight, held and turned, at 5 widths (157,800 attempts): no bound over the laid-out width, no smallest text under
+  the drawn; 157,500 attempts bounded, 23,820 at rewrite.
+- An attempt passed by now records its bound in `fit.tried` (`needed`, `smallestText`) where it recorded its layout: 76
+  flowchart fit records of the identity check differ from rewrite's in `tried` alone (the speed-3 rule, Form.needs).
+- Fit.run keeps each attempt's scene with its settings and restatement (`Keys.same`) and takes it for a later attempt
+  that has the same: a form whose wants the author's settings block (flowchart's tall, its TB held by an authored LR)
+  has the settings of the form before it. The attempt is recorded in `fit.tried` as drawn. It costs every page and entry
+  that draws 32 to 76 B and ./Fit 178 B, six rows over their headroom (FRICTION.md, 2026-12-04, "lane speed-4: the first
+  board's draws"); leaving it out (25d5df4c) keeps those six inside at five more drawing calls on the first board, and a
+  flowchart whose authored direction holds lays its tall form out again wherever wide does not fit. The lead's call.
+- With lane near merged (rewrite d0d457b6), an attempt's drawing also depends on the last scene, which Fit gives only to
+  the attempt that drew it (its form, with the same settings changed): the memo keys an attempt by its last scene too
+  (the same object or none), so the attempt the last scene goes to is drawn from it although an earlier one had its
+  settings. `Diagram.responsive`'s bisection fits with no last scene, as `Fit.boundaries` does, and its ranges are drawn
+  by `draw`, which hands the options' last scene on: given one, each range is drawn again, as at rewrite. Both have a
+  test that failed on the merge without them (6a97d70e).
+- Identity, every drawing compared with rewrite (bun tools as speed-3's: every built type's corpus and the bench's
+  fixtures through `Diagram.draw` and `Svg.write` at no width, 390, 768 and 1,440 px, `Diagram.responsive` 320 to 1,440
+  with each range's SVG, and the board's HTML, under `Text.layerBuiltin`): 6,974 of 6,974 the same SVG and problems
+  after each commit, and 6,972 of 6,972 on the tree merged with rewrite d0d457b6 (lanes near, fixes-c and ex-features-2)
+  against d0d457b6, after each commit since; every drag state's render, as bench/behind.ts draws it with the last scene,
+  the same there too (a chain's line at 100 nodes, 99 states, and at 500, 499; nested groups' node at 100, 19).
+- The first board's profile, besides its draws (`bun --cpu-prof` over the probe's first board in one process, as
+  bench/lib/first.ts runs it, a marker between its imports and its operation; ten profiles each of rewrite and the lane
+  interleaved, load 17-18, the operation's samples summed): the range bisection with its redraws 47.8% of the operation
+  at rewrite, 40.5% now (47.5 -> 28.8 ms sampled a run, the profiler's own slowing in both); paintGroupsAndLines 11.1 ->
+  11.9% (11.0 -> 8.4 ms); compose's finish 10.5 -> 6.7%; the kit's prepare 9.7 -> 9.2%; the layered engine's step 9.6 ->
+  8.3%; the frame 8.1 -> 5.8%; the forms' needs 8.5% now (6.1 ms; at rewrite a grouped graph's returned at once);
+  `Mermaid.read` 6.3 -> 8.6% (6.3 -> 6.1 ms: the probe reads the text, and the read checks the model by its Schema, as
+  declared); BoardView's markup of each range 5.8 -> 8.4% (5.8 -> 5.9 ms). Each is the drawing's or the view's declared
+  work at a width the board asks for; none is free to drop, and what is left of the bisection is 14 widths' ladders, 22
+  layouts. The imports: the first board's 428 modules imported one at a time in their evaluation order (six runs,
+  medians, load about 12) take 165 ms summed, Effect's 372 modules 141 (Effect UI's 42), the package's 56 modules 24,
+  the largest internal/network.ts, the first to load the composer and the six engines, 4.5 ms with them; no package
+  module is 5% of the first board, and Effect's are the probe's own imports (`effect`, `effect/ui/html`), which reach
+  352 of the modules alone; the package adds two of Effect's (Yaml, `effect/ui`'s index, 1 ms).
+- firstBoard, the lane at a4388171 against rewrite fc927082, interleaved (five rounds of `bun bench/measure.ts
+  --worktree <w> --probe <w>/bench/probes/rewrite.ts --only firstBoard`, rewrite then the lane each round, `sh
+  measure-ab.sh`). In a quiet stretch (1-minute load 6.1 to 9.9, the last round 9.9 to 22.0): bun, rewrite 123.3 ms
+  median (111.7 to 220.4), the lane 112.1 (106.6 to 193.2); node, rewrite 295.8 (268.1 to 604.1), the lane 280.2 (258.5
+  to 472.8); against 140 and 340 (70 and 170 at twice), both pass, rewrite's too. In process, the operation (Board.make
+  and the server render) took bun 45.5 -> 33.9 ms median and node 61.2 -> 49.6; the rest is the imports, which the lane
+  does not change (bun 69 to 74 ms, node 195 to 221 at load 6 to 7): the row's quiet 70 and 170 are about the imports
+  alone on bun and under them on node. Earlier, at load 28.9 to 72.9: bun 1,290.1 -> 1,200.2 ms median, node 2,976.3 ->
+  2,203.7, both sides failing at that load.
+- The hot draw pass (bench/measure.ts's `hot`: r5's draw of the corpus, fresh models, at the look's reading width, so
+  through the ladder): what one pass allocates on node, 168.8 and 171.5 MB at rewrite fc927082, 166.3 and 166.4 MB in
+  the lane at a4388171 (two rounds of `bun bench/measure.ts --worktree <w> --probe <w>/bench/probes/rewrite.ts --only
+  hot`, rewrite then the lane each round, 1-minute load 69.4 falling to 9.8), against the target of 86: still open, the
+  lane's share 2 to 3% of it. In the quieter round (load 18.1 to 9.8) the pass took bun 83.3 -> 62.6 ms and node 79.1 ->
+  81.5 (the row's bun 28, today's 27.7; r5's hot rows are the release run's), and the board's first HTML
+  (`boardFirstHtml`) bun 380.5 -> 147.4 ms and node 417.5 -> 147.6.
+- The board page at rewrite (bench/lib/bytes.ts's `build` of bench/fixtures/board-page.ts, Effect outside: 90,756 B
+  gzip, 229,392 minified, 47 modules), each module's share of the minified output (the metafile's `bytesInOutput`) times
+  the page's gzip ratio (0.396); those over 1 KB gzip: the composer (internal/compose.ts: groups on their own, rules,
+  routes) 9,556; the graph kit (internal/graph.ts: the flowchart's measuring and painting) 9,165; the layered engine
+  6,735; BoardView (the live view: marks, gestures, keys, every form's markup, the description) 5,986; the drag algebra
+  (internal/drag.ts) 5,821; the grid engine 4,850; the session (internal/board.ts) 4,733; the look (internal/look.ts)
+  4,705; the scene's helpers (hits, paths, the overlap check, legible) 4,570; generated drags (internal/dragGen.ts)
+  3,560; transitions (internal/motion.ts) 2,391; the model's checks (internal/check.ts) 2,366; colours
+  (internal/color.ts) 2,090; the rail engine 2,024; the SVG writer (Svg.ts, for `Board.snapshot`'s `svg`) 2,002; the
+  stress engine 1,625; keys and pointers (internal/keys.ts) 1,549; Fit 1,474; placement (internal/place.ts) 1,343; Part
+  1,331; Look 1,230; the pipeline 1,186; the tree engine 1,092: 84,384 of the 90,756.
+- No lever found that takes code off the board page and keeps its declarations: every piece over 1 KB is a feature the
+  page's declarations reach (the flowchart's drawing and its six engines, Board's session with its drags, transitions,
+  checks and snapshot, BoardView). A dynamic import moves no bytes, since the gate builds a page unsplit, which inlines
+  it (Bun.build, tried on a two-file page). What the rest would take, toward the plan's 50,900: the flowchart's declared
+  engines on a page that draws with layered (grid, stress, tree and manual, about 8 KB; draw.ts's `engines`, step 8b's
+  declaration); `Board.snapshot` carrying `svg` (Svg.write, 2 KB; the Board declaration); and the page weighed as it
+  loads (bench/lib/bytes.ts's `first` in the gate's page rule, a plan row), which would leave drags, the snapshot and
+  copy to later chunks once the code split them. The lane adds 676 B to the page on the tree merged with d0d457b6
+  (92,163 -> 92,839, the spans 165 of it; the row 92,200 -> 92,900, FRICTION.md).
+- The overlap check's chords (the lead's lever for item 5, from lane near's trace: `crosses` 6.1 ms of a 500-node state
+  drawn near, against 0.8 for the rest): every draw's finish asks `overlapsOf` whether each label lies over a line, and
+  `crosses` walked every chord of the line's flattened outline; a chord whose own box misses the label's box can neither
+  have a point inside it nor cross a diagonal, so it is now passed by before measuring (175cbaa6). Every drawing of the
+  identity check and every drag state's render (SVG and problems: a chain's line at 100 nodes, 99 states, and at 500,
+  499; nested groups' node at 100, 19) is the same as at rewrite; Scene.test's case for it passes at rewrite's check
+  too. On the tree merged with rewrite d0d457b6 (lane near: drags draw near), `bun bench/behind.ts 500 chain line` three
+  rounds interleaved with d0d457b6 (`sh behind-ab.sh`, load 6.4 to 9.7): the 8 nearest after 18 renders of 499 on both;
+  render work until then 152.5 -> 117.2 ms median (144.1 to 190.2 -> 108.3 to 121.6), until all 2,939.9 -> 2,285.8; a
+  render's p50 4.61 -> 3.67 ms; the longest wait between frames 26.29 -> 22.79 ms median (12.32 to 27.45 -> 13.59 to
+  26.2), against the frame's 16.
+- The overlap check's spans (0a0f8ee7). With the chord skip, the profile of that drag on the merged tree (`bun
+  --cpu-prof bench/behind.ts 500 chain line`, load 26 to 29) still had `crosses` first, 13.2% of the samples self (gc
+  6.5% next), about 29% of the renders' samples: counted by hand over 60 states, a render asks it about one line, the
+  reconnected end's, of 1,400 to 1,600 chords, for each of the 170 to 200 labels that line's box reaches, 240,000 to
+  330,000 chords a render. Each span of 16 chords now keeps its least and greatest x and y, once a line, and a span
+  whose box misses the label's is passed by, as no chord in it can reach the label (a NaN keeps a span in). Every
+  drawing of the identity check and every drag state the same as at d0d457b6; Scene.test's long-line cases pass at
+  rewrite's check too. After it (the profile at load 19) `crosses` is 0.7%, and no function is above 5% self but gc
+  (10.8%). Interleaved with d0d457b6 (`sh behind-ab.sh`, eight rounds a side, 1-minute load 13.5 rising to 60.2 as other
+  lanes ran), the least of the rounds: 127.4 -> 72.2 ms until the 8 nearest, 18.62 -> 8.65 ms the longest wait between
+  frames (the frame's 16), 4.45 -> 3.62 ms a render's p50, 2,883.6 -> 2,146.5 ms until all; the medians, as loaded as
+  the machine was: 254.9 -> 290.2, 97.62 -> 66.82, 8.45 -> 5.64 and 6,664.5 -> 4,316.3. It costs every page that draws
+  160 to 200 B (FRICTION.md): the lead's call.
+- U-near8-open at 500 nodes. Before lane near the 8 nearest came after 410 renders of 499 (the profile then, load 50 to
+  65: gc 14%, the kit's prepare 15%, the overlap check 13%, the drag's model check of each state 13%, the frame 10%,
+  paintGroupsAndLines 8%); with near they come after 18. The work's shares after the spans (the profile's totals, load
+  19): the kit's prepare 18.3%, the drag's model check of each state 13.8% (Check.inspect; refProblems 7.6%), the
+  pipeline's finish 12.2% (the overlap check 10.4%), the frame 9.9%, paintGroupsAndLines 6.9%, the layered engine's step
+  5.0%, gc 10.8% self; each is declared work of a state's drawing or its check (the problems are part of every state,
+  byte for byte). What would close it: 18 renders in 100 ms is 5.5 ms a render. The lane's renders take 3.6 to 3.8 ms at
+  the median in its quieter rounds, which draw the 8 nearest in 72.2 to 100.8 ms (four of its eight rounds; the other
+  four, at the load's peaks, 290.2 to 497.6, as rewrite's 254.9 to 1,021.7): it holds the figure in a quiet stretch, and
+  twice it (200 ms, PLAN's rule on the shared Mac) in half the loaded rounds. Margin at any load would come from the
+  shares above, each in a module another lane holds: the kit's prepare measures every label of every state again (a
+  measure keeps no cache; a memo of label sizes across a drag's states, by text, font and width, would take most of its
+  share), the drag's model check checks each state's whole model (checking only what a patch touched would change what
+  Check declares), and the frame and paintGroupsAndLines paint every part again.
+- Upstream issues: none found.

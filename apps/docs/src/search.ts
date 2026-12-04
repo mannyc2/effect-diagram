@@ -24,7 +24,10 @@ export const Entry = Schema.Struct({
   head: Schema.optionalKey(Schema.String),
   /** The thumbnail's size: the drawing at 390 px. */
   size: Schema.optionalKey(Schema.Tuple([Schema.Finite, Schema.Finite])),
-  /** The thumbnail's alt text: the drawing's summary, from `Diagram.describe` at build time (draw.ts `altOf`). */
+  /**
+   * The thumbnail's alt text: the first sentence of the drawing's `Diagram.describe`, at most 125 characters, from
+   * the build (draw.ts `altOf`). The example's page keeps the whole description.
+   */
   alt: Schema.optionalKey(Schema.String)
 })
 export type Entry = typeof Entry.Type

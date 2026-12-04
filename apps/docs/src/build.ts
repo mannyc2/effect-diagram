@@ -455,12 +455,30 @@ const place = (b: Built): number => catalogIndex.get(b.example.id) ?? rows.lengt
 const oneLinerOf = (key: Key): Built | undefined =>
   built.filter((b) => b.key === key && b.example.level === 1).sort((x, y) => place(x) - place(y))[0]
 
-// The room's island is the slider alone (its forms are the one-liner's, drawn here): every type page shares it.
+// The room's island is the slider alone (its forms are the one-liner's, drawn here): every type page shares its code.
 const roomProps = { width: 640, label: "Width" }
+/**
+ * A type page's forms for the room's morph (islands/RoomMorph.ts), which fetches them when the room first moves: the
+ * one-liner's scenes as drawn here, in the order of their widths, without their description (the page holds it, and
+ * the morph's frames are hidden from assistive technology), in a file named by its content. Its URL. A one-liner
+ * with one form gets none: it never changes form, so nothing would play.
+ */
+const formsFile = (key: Key, drawn: Built["forms"]): string => {
+  const text = JSON.stringify(
+    [...drawn].sort((a, b) => a.from - b.from).map((f) => ({ from: f.from, scene: { ...f.scene, description: "" } }))
+  )
+  const file = `assets/forms-${key}-${createHash("sha256").update(text).digest("hex").slice(0, 10)}.json`
+  write(file, text)
+  return `/${file}`
+}
 const roomEntry = entry(
   "room",
   `import { onFirstUse } from "../src/islands/load.ts"\nonFirstUse("Room", false, () => import("../src/islands/Room.ts"))\n`
 )
+// The room's morph (islands/RoomMorph.ts), which the room imports by URL when it first moves (Room.morphEntry): a
+// group of its own, so it shares no chunk with the room's island. Bundled together, their common code splits into a
+// chunk of its own, and the room's loader, which every type page loads up front, carries a preload map for it.
+entry(Room.morphEntry, `export * from "../src/islands/RoomMorph.ts"\n`)
 
 const typeDocs: Array<Page.Page> = []
 for (const key of keys) {
@@ -469,7 +487,8 @@ for (const key of keys) {
   const doc = typePage({ key, example: oneLiner.example, examples: entries.filter((e) => e.types.includes(key)) })
   typeDocs.push(doc)
   const drawings = drawBlocks(doc, {})
-  const islands: Array<Island> = [{ key: "room", rendered: await run(Room.render("room", roomProps)), deferred: true }]
+  const props = { ...roomProps, ...(oneLiner.forms.length > 1 ? { forms: formsFile(key, oneLiner.forms) } : {}) }
+  const islands: Array<Island> = [{ key: "room", rendered: await run(Room.render("room", props)), deferred: true }]
   await emit(
     { path: `/t/${key}`, file: `t/${key}.html`, entries: [roomEntry], mdText: pageMd(doc) },
     HtmlServer.renderToHtml(
@@ -622,8 +641,11 @@ const pages = Object.fromEntries(routes.map((r) => {
   const later = closure(r.entries, true).map((f) => `assets/${f}`).filter((f) => !files.includes(f))
   return [r.path, { files, bytes: files.reduce((sum, f) => sum + gzip(f), 0), ...(later.length > 0 ? { later } : {}) }]
 }))
-// The character's chunk, weighed as a page's scripts are: character.js and its static imports (it has none).
-const chunks = { character: { files: closure(["character"]).map((f) => `assets/${f}`) } }
+// The scripts no page loads up front, each weighed as a page's scripts are (its file and its static imports): the
+// character's, after idle, and the room's morph, on first use.
+const chunks = Object.fromEntries(
+  ["character", Room.morphEntry].map((name) => [name, { files: closure([name]).map((f) => `assets/${f}`) }])
+)
 write("pages.json", `${JSON.stringify({ commit: site.commit, pages, chunks }, null, 2)}\n`)
 
 const total = Object.values(pages).reduce((sum, p) => sum + p.bytes, 0)

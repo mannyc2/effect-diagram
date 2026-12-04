@@ -266,7 +266,8 @@ const ruleOf = (rule: Rule, context: Diagram.Context, marks: Array<Scene.Mark>, 
     switch (node.type) {
       case "terminal":
         return leaf(
-          /^ +$/.test(node.value) ? "␣".repeat(node.value.length) : node.value.replace(/\n/g, "\\n"),
+          // A terminal of spaces shows each as a middle dot, as editors show spaces: Geist has no visible-space glyph.
+          /^ +$/.test(node.value) ? "·".repeat(node.value.length) : node.value.replace(/\n/g, "\\n"),
           "terminal",
           avail
         )

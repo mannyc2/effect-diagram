@@ -46,9 +46,8 @@ it("the face has every character the guide examples and the corpus draw, but the
     }
   }
   expect(inputs).toBeGreaterThan(500)
-  // What is left, Geist 1.800 has no glyph for: railroad's visible space, and the symbols and emoji authors wrote.
+  // What is left, Geist 1.800 has no glyph for: the symbols and emoji authors wrote.
   expect(Object.fromEntries(lacking)).toEqual({
-    "␣": "railroad-docs.json #2",
     "♥": "flowchart-docs.json #95",
     "❤": "er-docs.json #4",
     "⚙": "treeview-docs.json #11",

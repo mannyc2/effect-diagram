@@ -2915,8 +2915,7 @@
    "cite": "own: REPO problem codes (180)"
   },
   "story": "A generated page: each code, its minimal failing model, its fix.",
-  "group": "Checks and fixes",
-  "needs": "a model that raises each problem code: Problem.codes lists 31 codes, each with a summary and a fix, and no failing model"
+  "group": "Checks and fixes"
  },
  {
   "id": "room-phone-desktop",

@@ -1,3 +1,4 @@
+import * as DateTime from "effect/DateTime"
 import * as Schema from "effect/Schema"
 import * as Example from "../src/Example.ts"
 import { dataJson } from "../src/files.ts"
@@ -14,11 +15,11 @@ const today = "2026-12-04"
 const next = value.versions.find((v) => v.stable > today)
 if (next === undefined) throw new Error("look-critical-path-rule: rust-release-trains.json has no release after today")
 const name = next.version.replace(/\.0$/, "")
-const day = new Date(`${next.stable}T00:00:00Z`).toLocaleDateString("en-GB", {
+const day = DateTime.formatUtc(DateTime.makeUnsafe(`${next.stable}T00:00:00Z`), {
   day: "numeric",
   month: "long",
   year: "numeric",
-  timeZone: "UTC"
+  locale: "en-GB"
 })
 
 export default Example.make({

@@ -4,6 +4,7 @@
  */
 import * as Data from "effect-diagram/Data"
 import * as Diagram from "effect-diagram/Diagram"
+import * as Problem from "effect-diagram/Problem"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
 import * as Text from "effect-diagram/Text"
@@ -21,6 +22,7 @@ import { describe, expect, it } from "vitest"
 import * as describeAll from "../examples/code/a11y-describe-all.ts"
 import * as keyboardBoard from "../examples/code/a11y-keyboard-board.ts"
 import * as contrastDark from "../examples/code/check-contrast-dark.ts"
+import * as everyCode from "../examples/code/check-every-problem-code.ts"
 import * as ganttCheck from "../examples/code/check-gantt-missing-dependency.ts"
 import * as limits from "../examples/code/check-limits.ts"
 import * as overlapping from "../examples/code/check-overlapping-words.ts"
@@ -870,12 +872,29 @@ const checks: Readonly<Record<string, () => void | Promise<void>>> = {
     expect(problem).toMatchObject({ code: "dangling-ref", at: "/hops/MLBR->SFOO/to" })
     expect(problem?.fix?.length).toBeGreaterThan(0)
   },
+  "check-every-problem-code": () => {
+    // A case for every built-in code, in the table's order; each model raises its code at the table's severity, with
+    // a fix exactly where the table says its problems carry one.
+    const found = everyCode.raise()
+    expect(found.map((c) => c.code)).toEqual(Problem.codes.map((c) => c.code))
+    for (const c of Problem.codes) {
+      const problem = found.find((f) => f.code === c.code)?.problem
+      expect(problem?.severity, c.code).toBe(c.severity)
+      expect(problem?.fix !== undefined, c.code).toBe(c.fix !== undefined)
+    }
+    // The board draws them all, a column for each severity.
+    const p = prepareExample(byId("check-every-problem-code"))
+    expect(at(p, 390).scene.description).toBe(
+      "A kanban board of 31 cards in 3 columns (Errors 7, Warnings 17, Notes 7)."
+    )
+  },
   "format-lazy-grammars": async () => {
     const e = byId("format-lazy-grammars")
     // Before any reader loads, the text is a typed failure: Unreadable, with the syntax problem that says why.
     const before = lazy.readWithLoaded(e.text)
-    expect(Result.isFailure(before) && before.failure.reason._tag).toBe("Unreadable")
-    expect(Result.isFailure(before) && before.failure.reason.problems[0]?.message).toMatch(/no reader here takes/)
+    const reason = Result.isFailure(before) ? before.failure.reason : undefined
+    expect(reason?._tag).toBe("Unreadable")
+    expect(reason?._tag === "Unreadable" && reason.problems[0]?.message).toMatch(/no reader here takes/)
     // The first word names sequence: its reader alone loads, and the same text reads with no problem.
     const { loaded, read: after } = await lazy.readLazily(e.text)
     expect(loaded).toEqual(["sequence"])

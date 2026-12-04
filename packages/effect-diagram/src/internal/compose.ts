@@ -1110,6 +1110,14 @@ const normalise = (k: K, out: Out): Placed & { readonly labels: Float64Array } =
 
 const finish = (k: K): Composed => {
   const out = assemble(k)
+  // A rule relating parts of several levels (that the engine honours) is met within each level, not across them. A
+  // size or a nudge is each part's own.
+  for (const r of k.recursive ? k.graph.rules : []) {
+    const own = r._tag === "Size" || r._tag === "Nudge" || !("targets" in r)
+    const ids = r._tag === "Gap" ? [r.from, r.to] : own ? [] : targetIds(r.targets)
+    const levels = new Set(ids.filter((x) => known(k, x)).map((x) => containerOf(k, x)))
+    if (levels.size > 1 && flat(k.engine).honors.includes(r._tag) && !out.unmet.includes(r)) out.unmet.push(r)
+  }
   if (k.graph.groups.length > 0) {
     if (k.recursive) reroute(k, out)
     else boxesAround(k, out)

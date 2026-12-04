@@ -20,7 +20,6 @@ import * as Cells from "../../internal/cells.ts"
 import * as Compose from "../../internal/compose.ts"
 import * as Kit from "../../internal/graph.ts"
 import { counted, keysOf } from "../../internal/keys.ts"
-import * as Run from "../../internal/run.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
 import type * as Patch from "../../Patch.ts"
@@ -128,18 +127,7 @@ export const drawing: Diagram.Drawing<BlockDiagram> = (model, context) => {
     shapes,
     problems
   }
-  // A group with no label draws no caption; its box is named by its id, as a block with no label is.
-  const named = new Map(boxes.flatMap((g) => (g.label === undefined ? [[g.key, g.id] as const] : [])))
-  return Run.map(
-    Kit.draw(spec, context, (p) => Cells.arrange(kids, columns, true, p)),
-    (scene) =>
-      named.size === 0 ? scene : {
-        ...scene,
-        marks: scene.marks.map((
-          m
-        ) => (m.role === "group" && m.id === m.part && named.has(m.id) ? { ...m, label: named.get(m.id) } : m))
-      }
-  )
+  return Kit.draw(spec, context, (p) => Cells.arrange(kids, columns, true, p))
 }
 
 /**

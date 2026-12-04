@@ -97,6 +97,20 @@ describe("Gantt reading and writing", () => {
     expect(r.problems.map((p) => [p.code, p.span?.line])).toEqual([["syntax", 5]])
   })
 
+  it("reads an after or until that names no task: dropped and said at its line, the nearest task its fix, the rest drawn", () => {
+    const r = readAll(
+      "gantt\n  dateFormat YYYY-MM-DD\n  a :a, 2024-01-01, 2d\n  c :c, 2024-01-05, 1d\n  b :b, after aa c, 1d\n  d :d, 2024-01-01, until bb"
+    )
+    expect(r.problems.map((p) => [p.code, p.severity, p.at, p.span?.line, p.fix?.[0]])).toEqual([
+      ["dangling-ref", "warning", "/tasks/b/after/0", 5, expect.objectContaining({ op: "add", value: ["a", "c"] })],
+      ["dangling-ref", "warning", "/tasks/d/until/0", 6, expect.objectContaining({ op: "add", value: ["b"] })]
+    ])
+    const m = read(Mermaid.write(mermaid)(r.model ?? { tasks: [] }).text)
+    expect([m.tasks[2]?.after, m.tasks[3]?.until]).toEqual([["c"], undefined])
+    expect(dates(m)[2]).toEqual(["2024-01-06T00:00", "2024-01-07T00:00"])
+    expect(mark(draw(m).scene, "tasks/b/bar")).toBeDefined()
+  })
+
   it("makes a script link about:blank, keeps a callback, and writes both back", () => {
     const m = read(
       "gantt\n  a :a1, 2024-01-01, 1d\n  b :b1, 2024-01-02, 1d\n  click a1 href \"javascript:alert(1)\"\n  click b1 call go(1)"

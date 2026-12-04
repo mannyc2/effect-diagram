@@ -300,13 +300,14 @@ const checks: Readonly<Record<string, () => void | Promise<void>>> = {
     expect(csvSeries.readBack).toEqual(csvSeries.model)
   },
   "check-gantt-missing-dependency": () => {
-    // One problem, at the model's path and the text's span, with the fix that retargets it.
+    // The read goes on with one problem, at the model's path and the text's span, with the fix that retargets it.
     const [problem] = ganttCheck.problems
+    expect(ganttCheck.read._tag).toBe("Success")
     expect(ganttCheck.problems).toHaveLength(1)
-    expect(problem).toMatchObject({ code: "dangling-ref", at: "/tasks/v24a/after/0" })
+    expect(problem).toMatchObject({ code: "dangling-ref", severity: "warning", at: "/tasks/v24a/after/0" })
     expect(ganttCheck.underlined(problem?.span)).toBe("Active LTS :v24a, after v24curent, 2026-10-20")
     expect(problem?.fix).toEqual([
-      expect.objectContaining({ op: "replace", path: "/tasks/v24a/after/0", value: "v24c" })
+      expect.objectContaining({ op: "add", path: "/tasks/v24a/after", value: ["v24c"] })
     ])
   },
   "check-contrast-dark": () => {

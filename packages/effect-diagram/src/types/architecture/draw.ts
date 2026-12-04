@@ -180,7 +180,9 @@ const corners = (q: ReadonlyArray<number>) => {
  */
 const through = (model: ArchitectureDiagram, scene: Scene.Scene): Scene.Scene => {
   const keys = keysOf(model.edges, EDGES)
-  const ends = new Map(model.edges.map((e, i) => [`edges/${keys[i] ?? ""}`, [e.from, e.to]] as const))
+  const ends = new Map<string, readonly [string, string]>(
+    model.edges.map((e, i) => [`edges/${keys[i] ?? ""}`, [e.from, e.to]])
+  )
   const parts = scene.marks.flatMap((m) =>
     m._tag === "Path" && m.role === "node" && m.part !== undefined
       ? [{ part: m.part, box: corners(m.outline.points) }]

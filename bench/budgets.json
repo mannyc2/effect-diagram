@@ -791,11 +791,12 @@
    },
    "./types/architecture/model": {
     "file": "src/types/architecture/model.ts",
-    "budget": 3400,
+    "budget": 3900,
     "kind": "estimated",
     "measured": 3004,
     "measuredAt": "step 8b, bun bench/gates/bytes.ts at e3d7dbe3: the lower of the ceiling (18,500) and 3,004 plus 10% is 3,400",
-    "basis": "family grid: the largest spiked /model entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%"
+    "basis": "family grid: the largest spiked /model entry among flowchart, gantt, pie, sequence, xychart, plus 10%; a ceiling until the type's step measures it, then the lower of this and its measurement plus 10%",
+    "raised": "FRICTION.md, 2026-12-03: bytes ./types/architecture/model, 3,400 -> 3,900 (step 13, item 6: the align check, a dangling-ref with the nearest id as its fix, is a filter on the model; 3,849 by bytes.ts, rounded up to 100 B; rewrite weighs 3,269)"
    },
    "./types/block": {
     "file": "src/types/block/index.ts",

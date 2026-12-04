@@ -2767,3 +2767,50 @@ docs lane left: 19 drawn, 12 planned. The choices the guide and the catalog leav
   Step: 7), replacing requirement's own, in this worktree after these rows merge, with c4's column and notes forms
   routing beside the column (finding 1), architecture's narrow form (finding 2), then the planned rows that fit,
   c4-wikimedia among them. Findings 4 to 6 go to the fixes lane. The character rows wait for step 14's character.
+
+### The follow-up (2026-12-04): the layout work the findings opened, then the held rows
+
+- Done, each with a test that failed before: the kit's stacked form, last (a76dd7e7, 8a8224b2; groups one under
+  another in it, 34479dca); c4's column and notes forms route a relation beside the cards it would cross, nested,
+  its label with its line, and no 1440 diagonal through a card (6738e29c, in the composer: the manual engine's
+  detours); architecture's narrow form hands the layered engine only the sides along its flow and gives services
+  joined to nothing a rank each (f9157903), and the grid engine routes a line the square way would run through a
+  part round it by the gaps, so architecture-board-imports declares no `overlap` (6d097709); `alignAcross` no longer
+  overwrites a pin (89891232); withGroups passes the composer's problems on (`Layout.Placed.problems`, FRICTION.md);
+  swimlane's lanes are as wide as their rows, four fit 390 px in the narrow form, and a line the engine ran past the
+  outer lane widens it (9a7535bf, df7e559c); a box with compartments wraps its name no narrower than its rows
+  (50692449, class-activitystreams' finding 9).
+- Clash and pin against the flow: both raised, nothing cut. A clash is a later rule owning the same dimension of one
+  of an earlier rule's parts (a Pin's x and an Align along x, two Pins): the two are met together where they agree,
+  else the later wins and the earlier is `unmet` with the later as related. A pin against the flow is a Pin along the
+  layered engine's flow that its ranks place further along than asked. testing.layoutHonest takes both as a rule
+  reported at its pointer (6800dd0f).
+- Rules naming no part: the composer says each once, `unmet` with a fix that removes it, for every type that lays out
+  through it (flowchart's and class's tests); the chart kit the same for a rule a chart honours (pie's test,
+  6e855b8b). Architecture keeps its own `dangling-ref`, which names the missing id.
+- Held rows: drawn, each fitting 390 with every word kept and no problem but info: er-gtfs-schedule (the files in
+  reading order, so the column runs agency to stop_times with short lines), class-activitystreams (one note says
+  Link and Object are disjoint; IntransitiveActivity's "every property but object" and OrderedCollection's order
+  would put notes in the column's way), agentflow-effective-agents (the article's five figures, read from its
+  images: the page gives them no text). Planned, each with what it lacks (the catalog's `needs` where a capability
+  is missing): class-effect-schema-ast (21 variants under ASTNode need 1,898 px at 390, each inheritance line its
+  own channel beside the column: lines to one parent sharing a trunk; effect 4.2.0's SchemaAST, which the library
+  pins, declares the same shapes as 4.1.7's); er-postgres-catalogs (six catalogs, 18 references between them: 405
+  px at the 12 px floor, 15 px over, with the six self references left as FK columns: lines beside a column sharing
+  channels); state-html-tokenizer, my call (84 states and 167 switches: 1,278 px at 390, and at 1440 only the stacked
+  form fits, one column 8,916 px tall that no reader follows; a subset would be another row's story: a near form for
+  a dense graph at phone width); c4-wikimedia (the Wikitech page is a list of links and infographics: its containers
+  and relations are in pictures, not text; a source that states them); agentflow-planning-session (the lead's call:
+  its briefs are in the private planning folder, and the example would copy them into the docs).
+- Findings, new (example, type, width):
+  11. er, 1440: a self loop's label sits a node gap past the loop, at the layered engine's label dummy
+      (er-gtfs-schedule's parent_station).
+  12. Every graph type: a word longer than the tall form's 10 em is broken inside (snapshots hold "architect-ure",
+      "sequ-ence", "Wardl-ey", "RejectPromise(reas-on)"); only boxes with compartments wrap at their rows now.
+  13. swimlane-rfc-publication's comment and its moved author lane and `<br>` breaks predate four lanes fitting 390
+      px; RFC 2026's own lanes would fit now.
+  14. The stacked form gives each long line its own channel: a parent with many children, or a dense graph, needs
+      more than 390 px (the three rows above).
+- Budgets: FRICTION.md, "lines, step 7 Flowchart, 1,560 -> 1,640, and type swimlane, 150 -> 180" and "bytes, the
+  graph kit's types, ./Layout, ., and the pages that hold them": about 4.3 KB gzip on every graph kit type, the grid
+  engine's gap router 1.7 KB of it; the lead's call whether to load the grid engine on demand.

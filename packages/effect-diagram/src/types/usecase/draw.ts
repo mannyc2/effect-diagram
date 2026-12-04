@@ -9,7 +9,9 @@
  * generalization a solid line to a hollow triangle.
  *
  * Forms, each filling only what the author left unset: `wide` (left to right, Mermaid's default), `tall` (top to
- * bottom), `narrow` (top to bottom, line labels as numbered notes).
+ * bottom), `narrow` (top to bottom, line labels as numbered notes), `stacked` (one box a row in one column).
+ * Engines: the graph kit's, layered (the default) and manual; grid when the host offers it by name
+ * (`Layout.provide([Layout.grid])`).
  *
  * @since 1.0.0
  */

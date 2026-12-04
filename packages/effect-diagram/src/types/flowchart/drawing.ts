@@ -18,8 +18,8 @@ export const describe = (model: Flowchart): string => {
   const head = model.title === undefined ? "A flowchart" : `${model.title}: a flowchart`
   const groups = model.groups?.length ?? 0
   const first = model.nodes.slice(0, 4).map((n) => n.label ?? n.id).join("; ")
-  const counts = `${counted(model.nodes.length, "step")} and ${counted(model.edges.length, "line")}${
-    groups > 0 ? ` in ${counted(groups, "group")}` : ""
+  const counts = `${counted(model.nodes.length, "step", "steps")} and ${counted(model.edges.length, "line", "lines")}${
+    groups > 0 ? ` in ${counted(groups, "group", "groups")}` : ""
   }`
   return `${head} of ${counts}${first === "" ? "" : `, starting: ${first}`}.`
 }

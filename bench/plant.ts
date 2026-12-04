@@ -354,8 +354,10 @@ const PLANTS: ReadonlyArray<Plant> = [
   {
     name: "character: its chunk over its byte row",
     stage: "bytes",
+    // The generator's letters gzip about 4 to 1 (its products pass 2^53), so 200,000 of them add some 50 KB, past
+    // any row's 10% headroom over a chunk of this size.
     apply: (at) =>
-      fs.appendFileSync(at("apps/docs/src/character/main.ts"), `;(globalThis as any).planted = "${noise(40000)}"\n`),
+      fs.appendFileSync(at("apps/docs/src/character/main.ts"), `;(globalThis as any).planted = "${noise(200000)}"\n`),
     expect: new RegExp(`bytes: FAIL docs chunk character: [\\d,]+ B gzip > ${chunkRow}`)
   },
   {
@@ -368,6 +370,18 @@ const PLANTS: ReadonlyArray<Plant> = [
       fs.writeFileSync(file, `${JSON.stringify(json, null, 2)}\n`)
     },
     expect: /bytes: FAIL docs chunk character has no row in bench\/budgets\.json docs\.chunks/
+  },
+  {
+    // The character is bundled on its own: without the `production` condition, Effect UI's development checks.
+    name: "character: Effect UI's development code in its chunk",
+    stage: "bytes",
+    apply: (at) =>
+      edit(
+        at("apps/docs/src/build.ts"),
+        "  splitting: false,\n",
+        "  splitting: false,\n  conditions: [\"@effect-diagram/source\"],\n"
+      ),
+    expect: /bytes: FAIL docs chunk character: assets\/character\.js holds Effect UI's development checks/
   },
   {
     name: "character: loaded with the page instead of after idle",

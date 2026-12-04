@@ -2,7 +2,8 @@
  * Every tour, as r10 §12 tests it (step 14). Each tour decodes and the anchors it names are on its page's markup;
  * at each step's arrival the drawn body is within 2 px of its anchor, or touches the part it presses (measured on
  * the marks the overlay draws, against the page's targets); stills at fixed times are byte-identical across two
- * runs; and full and reduced playback end in the same page state with the character in the same place.
+ * runs; and full and reduced playback leave each step with the character in the same place and end in the same
+ * page state.
  */
 import { createHash } from "node:crypto"
 import { beforeAll, describe, expect, it } from "vitest"
@@ -12,7 +13,7 @@ import { REST } from "../src/character/Rig.ts"
 import type { Tour } from "../src/character/Script.ts"
 import * as Shapes from "../src/character/Shapes.ts"
 import { gap, type Stage } from "../src/character/Stage.ts"
-import type { Check } from "../src/character/Verbs.ts"
+import type { Check, State } from "../src/character/Verbs.ts"
 import { perform, type TourPage, tourPages } from "./tourPages.ts"
 
 const pages = await tourPages()
@@ -62,6 +63,17 @@ const offAnchor = (c: Check, stage: Stage): number => {
   const target = stage.target(c.anchor)
   if (target === undefined) return Infinity
   return Math.max(0, gap(target, c.point) - (c.mode === "tip" ? 0 : REST.radius + 0.5))
+}
+
+/** How far drawn marks put the character from a state: its body, or each piece while it is split. */
+const stray = (marks: ReadonlyArray<Shapes.Mark>, end: State): number => {
+  const spots = end.pieces.length > 0 ? end.pieces : [{ id: "ch-body", x: end.x, y: end.y }]
+  return Math.max(...spots.map((s) => {
+    const m = marks.find((x) => x.id === s.id)
+    if (m === undefined) return Infinity
+    const c = Shapes.centreOf(m)
+    return Math.hypot(c.x - s.x, c.y - s.y)
+  }))
 }
 
 /** The page as a tour leaves it: the parts still hidden (a block building with parts not yet shown). */
@@ -114,14 +126,16 @@ describe.each(pages.map((p) => [p.facts.key, p] as const))("the tours of %s", (_
   it("end in the same page state and place in full and reduced motion", () => {
     for (const tour of castFor(p).tours) {
       const { perf } = perform(p.facts, castFor(p), tour)
+      // Each step leaves the character where its end state says, the state the next step starts from in either
+      // form: the reduced form's marks at the step's last moment within 2 px of it (the full form's arrival is the
+      // test above). The rest after the last step draws the end state in both forms, so the tour's end alone
+      // would not show a reduced form that lands elsewhere.
+      perf.steps.forEach((s, i) => {
+        const last = s.start + (s.cut ?? s.played.duration) - 0.5
+        expect(stray(Performer.marksAt(perf, last, true), s.played.end), `${tour.id} step ${i} (${s.step._tag})`)
+          .toBeLessThanOrEqual(2)
+      })
       const end = perf.duration + 1
-      const body = (reduced: boolean) => {
-        const m = Performer.marksAt(perf, end, reduced).find((x) => x.id === "ch-body")
-        return m === undefined ? undefined : Shapes.centreOf(m)
-      }
-      const [full, reduced] = [body(false), body(true)]
-      expect(full, tour.id).toBeDefined()
-      expect(Math.hypot(full!.x - reduced!.x, full!.y - reduced!.y), tour.id).toBeLessThanOrEqual(0.5)
       const [a, b] = [Performer.touchesAt(perf, end, false), Performer.touchesAt(perf, end, true)]
       expect(hidden(a), tour.id).toEqual([])
       expect(hidden(b), tour.id).toEqual([])

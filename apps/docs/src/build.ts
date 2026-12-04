@@ -484,20 +484,33 @@ write(
 
 // The browser's files ------------------------------------------------------------------------------------------------
 
-// The character's chunk: an entry no page loads statically (the inline loader imports it after idle).
-entry("character", `import "../src/character/main.ts"\n`)
 for (const [name, body] of entryFiles) writeFileSync(join(gen, `${name}.ts`), body)
-const bundled = await Bun.build({
-  entrypoints: [...entryFiles.keys()].map((name) => join(gen, `${name}.ts`)),
+const browser = {
   outdir: join(dist, "assets"),
-  target: "browser",
-  format: "esm",
-  splitting: true,
+  target: "browser" as const,
+  format: "esm" as const,
   minify: true,
-  conditions: ["@effect-diagram/source", "production"],
+  conditions: ["@effect-diagram/source", "production"]
+}
+const bundled = await Bun.build({
+  ...browser,
+  entrypoints: [...entryFiles.keys()].map((name) => join(gen, `${name}.ts`)),
+  splitting: true,
   naming: { entry: "[name].js", chunk: "chunk-[hash].js" }
 })
 if (!bundled.success) throw new AggregateError(bundled.logs, "the browser bundle failed")
+// The character's chunk: one file of its own, which the inline loader imports after idle and no page loads
+// statically. It is bundled apart from the pages' scripts so that it leaves their chunks as they were: built with
+// them, it split the chunks the islands share and added about 4 KB to each island page's first load (r10 §10's rule
+// 6: nothing added to a first load). The price is its own copy of Effect, loaded after idle.
+writeFileSync(join(gen, "character.ts"), `import "../src/character/main.ts"\n`)
+const character = await Bun.build({
+  ...browser,
+  entrypoints: [join(gen, "character.ts")],
+  splitting: false,
+  naming: { entry: "[name].js" }
+})
+if (!character.success) throw new AggregateError(character.logs, "the character's bundle failed")
 
 const css = read("src/style.css").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\s+/g, " ")
   .replace(/\s*([{};])\s*/g, "$1").trim()
@@ -527,14 +540,14 @@ const pages = Object.fromEntries(routes.map((r) => {
   const files = [r.file, "assets/site.css", ...closure(r.entries).map((f) => `assets/${f}`)]
   return [r.path, { files, bytes: files.reduce((sum, f) => sum + gzip(f), 0) }]
 }))
-// The character's chunk, weighed as a page's scripts are: character.js and its static imports.
+// The character's chunk, weighed as a page's scripts are: character.js and its static imports (it has none).
 const chunks = { character: { files: closure(["character"]).map((f) => `assets/${f}`) } }
 write("pages.json", `${JSON.stringify({ commit: site.commit, pages, chunks }, null, 2)}\n`)
 
 const total = Object.values(pages).reduce((sum, p) => sum + p.bytes, 0)
 console.log(
   `docs: ${routes.length} pages (${built.length} examples, ${typeDocs.length} types, ${guides.length} guide), ` +
-    `${bundled.outputs.length} scripts, ${
+    `${bundled.outputs.length + character.outputs.length} scripts, ${
       Math.round(total / routes.length)
     } B gzip a page on average, ${casts} casts, ` +
     `in ${((performance.now() - started) / 1000).toFixed(1)} s`

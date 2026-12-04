@@ -2250,9 +2250,9 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
 
 - The character: docs-app code under apps/docs/src/character, on the package's public exports (the import check
   below). Code lines by bench/lib/loc.ts: Rig 125, Shapes 284, Script 202, Verbs 630, Performer 214, Offers 73,
-  Document 79, Stage 40 (r10 §13's modules: 1,647, inside its estimate); the presenter View 713, Dom 191 and main 42
-  (946, which r10's table does not list); pages.ts 340, which only the build and the tests run. 2,933 in all, over
-  the brief's 1,500 to 2,400 by the presenter and the build's side. The tests: 864 lines in six files.
+  Document 79, Stage 40 (r10 §13's modules: 1,647, inside its estimate); the presenter View 718, Dom 191 and main 42
+  (951, which r10's table does not list); pages.ts 340, which only the build and the tests run. 2,938 in all, over
+  the brief's 1,500 to 2,400 by the presenter and the build's side. The tests: 868 lines in six files.
 - The tours: 17 in 11 files under apps/docs/tours, the home page (2), the playground (1), the plain guide (3), the
   flowchart and sequence type pages (2 each) and the six character sheets (1 each, 2 for draws-diagram), every step
   kind used. The plain guide's "Add a step to this page" uses `edit`: it adds a flowchart with a check before Draw it
@@ -2296,8 +2296,17 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
     idle, and the chunk fetches the page's cast (`/c/<page>.json`, 0.6 to 30 KB before gzip, the guide's the
     largest with its document and the edit's markup). The cast is not in any byte row; the chunk has its own.
   - The chunk's row counts what bench/lib/docs.ts counts for a page's scripts: character.js and the closure of its
-    static imports, the Effect UI runtime it shares with the islands included (147,821 B gzip at ac4c3f3e, row
-    162,700). The character's CSS ships in the chunk.
+    static imports. The build bundles the character on its own (a second `Bun.build`, no splitting), so the chunk is
+    one file with its own copy of Effect, Effect UI and the library's parts it uses, and the character's CSS. Built
+    with the pages' entries, as it first was, it shared their chunks and split them: every island page's first load
+    grew by about 4 KB gzip (the 33 type pages 4,000 to 4,115 B, /play 4,662 B, the home page 3,374 B; /t/pie
+    200,463 -> 204,465 B, its two big chunks of 98,235 and 84,231 B cut into four of 93,187, 58,537, 26,968 and
+    7,770), against r10 §10's rule 6 (nothing added to a first load), and its own chunk weighed 147,821 B with the
+    shared files. On its own every page is back within 100 B of its step 13 measurement (the pages with tours by the
+    loader's tag), but the home page, 624 B more with the six character cards, and the chunk weighs 123,482 B,
+    smaller since nothing it leaves out is kept for another entry.
+    The price: on a page with an island the character fetches its own Effect after idle instead of reusing the
+    page's, and the page runs two copies.
   - step 13's search and examples tests count step 13's set; the six character rows are counted on their own.
   - apps/docs/src/files.ts takes `appDir` from the module's URL as a string: under happy-dom (the frame test) `URL`
     is the DOM's, which node's `fileURLToPath` refuses.
@@ -2318,9 +2327,12 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
   - apps/docs/test/tours.test.ts (r10 §12): every tour decodes and the anchors it names are on its page's markup
     (the build checks the built page too, and fails); at each step's arrival the drawn body is within 2 px of its
     anchor's point, its arrow's tip on the part, or its outline touching the part it presses, measured on the marks
-    the overlay draws against the page's targets; stills every 250 ms are byte-identical across two runs; full and
-    reduced end with the body in the same place (0.5 px) and the same page state. Plants: a tour naming a missing
-    part; the body drawn 3 px off; a random breath; reduced motion landing 10 px off.
+    the overlay draws against the page's targets; stills every 250 ms are byte-identical across two runs; in reduced
+    motion each step leaves the character within 2 px of the step's end state, the state the next step starts from
+    in either form (body, or each piece while split; breathing moves it up to 1.3 px), and full and reduced end in
+    the same page state. Plants: a tour naming a missing part; the body drawn 3 px off; a random breath; reduced
+    motion landing 10 px off. The first full plant run found that last plant planting nothing: the check then
+    compared the two forms at the tour's end, where the rest after the last step draws the end state in both.
   - apps/docs/test/cost.test.ts (R-CHAR-41): a frame as the painter computes it (the marks, each element's path data
     and opacity, the touches due), each frame timed three times and its least kept, each figure the least of 5
     passes, over 11,407 frames of the 17 tours: median 0.0159 to 0.0161 ms and p95 0.0227 to 0.0229 ms in three runs
@@ -2328,9 +2340,12 @@ U-effect-only (lane/5-effect-only; the API change and the effectBundled raise ar
     0.0380 ms with three vitest projects beside it as in `ready`; the row `character.frame` passes at twice the quiet
     figures. A first form (one timing a frame, the median of passes) read p95 0.0510 ms inside `ready` against 0.0253
     alone, past twice, which is why each frame keeps its least of three. Plant: the row's figure made 0.000001 ms.
-  - The chunk's row in bench/gates/bytes.ts (`docs.chunks`, written by `--docs-rows`). Plants: the chunk over its
-    row; the chunk with no row; the character imported by the home page's entry instead of after idle (the home page
-    over its row).
+  - The chunk's row in bench/gates/bytes.ts (`docs.chunks`, written by `--docs-rows`), and the chunk checked for
+    Effect UI's development code as a page is (it is bundled apart from the pages). Plants: the chunk over its row;
+    the chunk with no row; the chunk bundled without the `production` condition; the character imported by the home
+    page's entry instead of after idle (the home page over its row). The chunk plant first appended 40,000 letters
+    of bench/plant.ts's noise, which gzip to 10.6 KB (the generator's products pass 2^53, so its letters repeat),
+    under the row's 14.9 KB of headroom: it planted nothing until it appended 200,000.
 - What the public API lacks, built in the docs app instead (none added to the package; each is an API change through
   FRICTION.md in its own step's lane, the lead's call):
   - R-CHAR-13, a variable-width stroke: the body is a stroke along its spine that thins toward the tail past a set

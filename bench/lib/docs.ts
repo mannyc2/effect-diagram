@@ -49,6 +49,8 @@ export interface DocsChunk {
   readonly name: string
   readonly files: ReadonlyArray<string>
   readonly bytes: number
+  /** Each script that holds development code, as for a page: the character is bundled on its own. */
+  readonly development: ReadonlyArray<string>
 }
 
 /** Every built page with its bytes, as dist/pages.json lists them, and each chunk it lists. */
@@ -70,19 +72,22 @@ export const measureDocs = (): {
     gz.set(file, size)
     return size
   }
+  const development = (files: ReadonlyArray<string>): ReadonlyArray<string> =>
+    files.filter((f) => f.endsWith(".js")).flatMap((file) => {
+      const text = fs.readFileSync(path.join(DIST, file), "utf8")
+      return DEVELOPMENT.filter((d) => text.includes(d.marker)).map((d) => `${file} holds ${d.what}`)
+    })
   const pages = Object.entries(manifest.pages).map(([page, { files }]) => ({
     path: page,
     files,
     bytes: files.reduce((sum, file) => sum + weigh(file), 0),
-    development: files.filter((f) => f.endsWith(".js")).flatMap((file) => {
-      const text = fs.readFileSync(path.join(DIST, file), "utf8")
-      return DEVELOPMENT.filter((d) => text.includes(d.marker)).map((d) => `${file} holds ${d.what}`)
-    })
+    development: development(files)
   }))
   const chunks = Object.entries(manifest.chunks ?? {}).map(([name, { files }]) => ({
     name,
     files,
-    bytes: files.reduce((sum, file) => sum + weigh(file), 0)
+    bytes: files.reduce((sum, file) => sum + weigh(file), 0),
+    development: development(files)
   }))
   return { commit: manifest.commit, pages, chunks }
 }

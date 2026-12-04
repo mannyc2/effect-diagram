@@ -2801,7 +2801,7 @@
         "from": "step 14 (the character's examples), first measured at ac4c3f3e (bun bench/gates/bytes.ts --docs-rows)"
       }
     },
-    "chunksNote": "Step 14: each script chunk a page loads after it is idle (the character), weighed as a page's scripts are: the chunk's entry and the closure of its static imports, each gzipped at level 6 and summed, the Effect UI runtime it shares with the islands included. The cast file it fetches (/c/<page>.json) is not counted. A row starts at its first measurement plus 10%, rounded up to the next 100 B (--docs-rows writes it).",
+    "chunksNote": "Step 14: each script chunk a page loads after it is idle (the character), weighed as a page's scripts are: the chunk's entry and the closure of its static imports, each gzipped at level 6 and summed. The character is bundled on its own, one file with its own copy of Effect and Effect UI, so that it leaves the pages' chunks as they were. The cast file it fetches (/c/<page>.json) is not counted. A row starts at its first measurement plus 10%, rounded up to the next 100 B (--docs-rows writes it).",
     "chunks": {
       "character": {
         "budget": 162700,

@@ -131,9 +131,10 @@ const DOCS_NOTE = "Step 13: each docs page's bytes, measured by bench/gates/byte
 const docsRows: Record<string, DocsRow> = B.docs?.pages ?? {}
 // Step 14: the character's chunk loads after idle, on pages with tours, so no page's row counts it; it has its own.
 const CHUNKS_NOTE = "Step 14: each script chunk a page loads after it is idle (the character), weighed as a page's " +
-  "scripts are: the chunk's entry and the closure of its static imports, each gzipped at level 6 and summed, the " +
-  "Effect UI runtime it shares with the islands included. The cast file it fetches (/c/<page>.json) is not counted. " +
-  "A row starts at its first measurement plus 10%, rounded up to the next 100 B (--docs-rows writes it)."
+  "scripts are: the chunk's entry and the closure of its static imports, each gzipped at level 6 and summed. The " +
+  "character is bundled on its own, one file with its own copy of Effect and Effect UI, so that it leaves the pages' " +
+  "chunks as they were. The cast file it fetches (/c/<page>.json) is not counted. A row starts at its first " +
+  "measurement plus 10%, rounded up to the next 100 B (--docs-rows writes it)."
 const chunkRows: Record<string, DocsRow> = B.docs?.chunks ?? {}
 if (fs.existsSync(path.join(APP, "package.json"))) {
   const failed = buildDocs()
@@ -144,6 +145,7 @@ if (fs.existsSync(path.join(APP, "package.json"))) {
     const added: Record<string, DocsRow> = {}
     const addedChunks: Record<string, DocsRow> = {}
     for (const chunk of chunks) {
+      for (const held of chunk.development) failures.push(`docs chunk ${chunk.name}: ${held}`)
       const row = chunkRows[chunk.name]
       if (row === undefined) {
         if (adding) addedChunks[chunk.name] = firstRow(chunk.bytes, commit, "14")

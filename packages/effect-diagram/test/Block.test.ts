@@ -168,6 +168,19 @@ describe("BlockDiagram", () => {
     expect(third!.y).toBeGreaterThan(first!.y + first!.height)
   })
 
+  it("names a group with no label by its id, as a block with no label is", () => {
+    // cli-types-marks-look (lane fixes-e): `draw --as parts` named the CSS box model's groups by their keys.
+    const text =
+      "block\n  columns 1\n  block:margin\n    columns 1\n    content\n  end\n  block:top[\"Top\"]\n    b\n  end\n"
+    const r = Mermaid.read([mermaid])(text)
+    if (Result.isFailure(r)) throw new Error("does not read")
+    const scene = Effect.runSync(
+      Diagram.draw(BlockDiagram)(r.success.model as Model).pipe(Effect.provide(Testing.fixedText()))
+    ).scene
+    const label = (part: string) => Scene.parts(scene).find((p) => p.part === part)?.label
+    expect([label("blocks/margin"), label("blocks/content"), label("blocks/top")]).toEqual(["margin", "content", "Top"])
+  })
+
   it("draws with each of its engines", () => {
     const model = read(docs[0] ?? "")
     const found = ["manual", "layered", "grid"].map((engine) => {

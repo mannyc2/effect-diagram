@@ -143,13 +143,14 @@ describe("Diagram.describe", () => {
 
   it.effect("is what a board's snapshot says: the scene's description", () =>
     Effect.gen(function*() {
-      const model = { ...(Kanban.guide.example as KanbanModel), description: "The sprint." }
+      const example = Kanban.guide.example as KanbanModel
+      const model = { ...example, description: "The sprint." }
       const session = yield* Testing.TestSession.make(Kanban)(model, { animate: false })
       expect((yield* session.board.snapshot).description).toBe("The sprint.")
-      const plain = yield* Testing.TestSession.make(Kanban)(Kanban.guide.example, { animate: false })
+      const plain = yield* Testing.TestSession.make(Kanban)(example, { animate: false })
       const said = (yield* plain.board.snapshot).description
       expect([said, (yield* plain.state).scene.description]).toEqual([
-        Diagram.describe(Kanban)(Kanban.guide.example),
+        Diagram.describe(Kanban)(example),
         said
       ])
     }).pipe(Effect.scoped, Effect.provide(Testing.fixedText())))

@@ -4078,3 +4078,20 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   their rows at five more drawing calls on the first board, and a flowchart whose authored direction holds lays its
   tall form out again at every width where wide does not fit (the lead's call, NOTES).
 - Win it back: none planned.
+
+## 2026-12-04: lines, step 3 Paint, 2,010 -> 2,020, and bytes ., 123,600 -> 123,700, the board page, 91,200 -> 91,300, the eventmodeling and kanban pages from Mermaid, 38,200 -> 38,300 and 34,900 -> 35,000, and the gitgraph and journey pages, draw only, 24,000 -> 24,100 and 22,700 -> 22,800 (lane speed-4: the overlap check's chord skip)
+
+- Step and commit: 3, 175cbaa6; the rows in the commit that adds this entry.
+- Measurement: step 3 +2,011 code lines by `bun bench/gates/lines.ts --step 3` at 175cbaa6, against 2,010 at the commit
+  before (internal/scene.ts +1), rounded up to 10. Bytes, each row weighed as `bun bench/gates/bytes.ts` weighs it
+  (bench/lib/bytes.ts `build`, gzip) at 22ef2cab and at 175cbaa6, which `bun bench/gates/bytes.ts` gives and fails on
+  these six rows alone: `.` 123,573 -> 123,610, the board page 91,199 -> 91,226, the eventmodeling page from Mermaid
+  38,190 -> 38,218, the kanban page from Mermaid 34,885 -> 34,914, the gitgraph page, draw only, 23,994 -> 24,022, the
+  journey page, draw only, 22,695 -> 22,723; each rounded up to 100 B.
+- Cause: the overlap check every draw's finish runs (`overlapsOf`) walked every chord of a line for each label box the
+  line's box overlapped; it now skips a chord whose own box misses the label's box, which can neither have a point
+  inside it nor cross a diagonal (lane near's trace: 6.1 ms of a 500-node state drawn near, against 0.8 for the rest;
+  the lead's lever for item 5). One line in scene.ts, on every page that draws (27 to 37 B).
+- Smaller changes tried: the test written as four comparisons of the chord's ends with the box (`ax < b.x && bx < b.x`
+  and so on), the same results, 0 to 5 B more a row; not kept.
+- Win it back: none planned.

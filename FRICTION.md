@@ -4438,3 +4438,19 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   merged measurement rounded up to 100 B). Every other row holds on the merged tree.
 - Smaller changes tried: none; each lane's share is its own entry above (fixes-c's order kit entries, speed-4's
   nineteen rows), and this entry only adds them up.
+
+## 2026-12-04: the board page's gap against the plan, accepted by the user at about 93 KB (ledger U-board-93), with a ceiling in the gate
+
+- Ruling: "93kb is fine" (the user, 2026-12-04 11:28, ledger U-board-93), said after a status that gave the board page
+  as 92.8 KB against the plan's 50.9 KB. Lane speed-4 found nothing more comes off that page without changing a
+  declaration or a plan row (its item 6: flowchart's draw offering grid, stress, tree and manual beside layered,
+  about 8 KB, step 8b's declaration; `svg` in `Board.snapshot`, 2 KB, the Board declaration; weighing the page as it
+  loads, a plan row). The ruling covers this row at about 93 KB only: not `.` (125 KB against the plan's 73.1) or
+  `./Board` (44 KB against 22.1), and growth past about 93 KB is a new question for the user.
+- Row: the board page stays at its measured budget (92,900 B at rewrite 8b513f70, 92,839 measured by
+  `bun bench/gates/bytes.ts`), and takes `"ceiling": 93500` with `ceilingWhy` naming the ruling: 93,500 B is what
+  still reads as 93 KB at the precision the user was given. bench/gates/bytes.ts fails a row whose budget is over its
+  ceiling ("a rise past it is the user's call"), so no lane raises it through this file alone.
+- Checked: the gate passes at the ceiling (`bun bench/gates/bytes.ts`: ok, 407 weighed), and fails with the ceiling
+  set under the row (92,000: "board page: its row 92,900 B is over the user's ceiling 92,000").
+- Not brought back at step 15.

@@ -8,10 +8,10 @@ describe("the toy type", () => {
     Effect.gen(function*() {
       const results = yield* Testing.laws(Toy)
       expect(results.map((r) => r.law)).toEqual([
+        "roundTrip",
         "drawTotal",
         "fitSound",
         "patchInverse",
-        "roundTrip",
         "contrast",
         "layoutHonest"
       ])

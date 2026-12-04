@@ -21,10 +21,10 @@ describe("TreeView", () => {
     Effect.gen(function*() {
       const results = yield* Testing.laws(TreeView)
       expect(results.map((r) => r.law)).toEqual([
+        "roundTrip",
         "drawTotal",
         "fitSound",
         "patchInverse",
-        "roundTrip",
         "contrast",
         "layoutHonest"
       ])

@@ -37,10 +37,10 @@ describe("Flowchart", () => {
         drawn: (part, model) => !(part.collection === "edges" && isModel(model) && invisible(part.id, model))
       })
       expect(results.map((r) => r.law)).toEqual([
+        "roundTrip",
         "drawTotal",
         "fitSound",
         "patchInverse",
-        "roundTrip",
         "contrast",
         "layoutHonest"
       ])

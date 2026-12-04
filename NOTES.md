@@ -2196,21 +2196,30 @@ their families' trailers. None was cut.
   (test/laws/mutants.test.ts).
 - What `layoutHonest` found, each fixed under its family's trailer: the graph kit said every unmet rule at
   `/layout/rules`, so no one could tell which (now at its index among the author's rules), and a nudge on a group
-  neither moved it nor said so (unmet now, "a nudge moves no group");
-  architecture's sides and mindmap's ports were kit rules ahead of the author's, so they now go through `arrange`
-  and the author's keep their pointers; the grid engine snapped a pin to its cell silently (a pin more than 1 px from
-  its cell is unmet); cynefin, ishikawa, packet, railroad, treemap and wardley place their parts themselves and said
-  nothing of rules (each rule `unhonored` now, `Compose.honorsNone`); xychart's nudge moved only the marks whose
-  `part` it named, so a bar series (its bars name it among their `parts`) stayed put, unsaid; swimlane's lanes are its own bands, so a rule that places a lane, or relates parts of two
-  lanes across the flow, is unmet; and compose lays each group out alone, so a rule over parts inside and outside a
-  group was dropped (two nodes aligned across a group's edge drew 14 px apart, no problem): such a rule comes back
-  unmet when the engine honours its kind. The law itself learned that an event model draws the arrow into a frame as
-  the frame's part, so a part's box leaves out its edge marks when it has others.
+  neither moved it nor said so (unmet now, "a nudge moves no group"); architecture's sides and mindmap's ports were
+  kit rules ahead of the author's, so they now go through `arrange` and the author's keep their pointers; the grid
+  engine snapped a pin to its cell silently (a pin more than 1 px from its cell is unmet); cynefin, ishikawa, packet,
+  railroad, treemap and wardley place their parts themselves and said nothing of rules (each rule `unhonored` now,
+  `Compose.honorsNone`); xychart's nudge moved only the marks whose `part` it named, so a bar series (its bars name
+  it among their `parts`) stayed put, unsaid; swimlane's lanes are its own bands, so a rule that places a lane, or
+  relates parts of two lanes across the flow, is unmet; and compose lays each group out alone, so a rule over parts
+  inside and outside a group was dropped (two nodes aligned across a group's edge drew 14 px apart, no problem): such
+  a rule comes back unmet when the engine honours its kind. The law itself learned that an event model draws the
+  arrow into a frame as the frame's part, so a part's box leaves out its edge marks when it has others.
 - For the lead, not changed: Layout.ts says of `Nudge` "every type honours it", and the six types above report it
   unhonored. `withGroups`'s run returns compose's placement and drops compose's own problems (`Composed.problems`):
   pick reports what the main engine does not honour and the drawings report a line with no route, but a rule that a
   group's own engine (by a `Group` rule) does not honour is reported only there and so is lost (read in the code,
   not tested; no law gives a `Group` rule).
+- An engine bug, worked around in `laws` only: V8 13.6.233.17 in Node 24.14.1 (vitest's host) misreads object keys.
+  After `JSON.parse('{"p":"x","\\\\":2}')`, `JSON.parse('{"p":"x","\\u0000":1}')` has the keys `p` and a backslash,
+  not `p` and NUL (an escaped key whose decoded length and first raw characters match a key the same place already
+  had; Bun's engine reads it right, and a garbage collection between the two can clear it). Agentflow's sample 36
+  has a record whose keys begin `""` and a backslash (a look rule's `where`), sample 29 a `meta` whose keys begin `""`
+  and NUL: `roundTrip` reads 29 before 36, but once `drawTotal` parsed all 50 samples' JSON through `prefixes`, the
+  line form (which reads values with `Jsonc.parse`) read 29's NUL as a backslash, three runs in four. `laws` now runs
+  `roundTrip` first (the six tests that pin the order with it). The line form, the JSON formats and `prefixes` still
+  misread such keys on Node 24 in that state; no fix of ours short of a JSON reader that does not call `JSON.parse`.
 - Lines and bytes, by the gates at abaf4457 against b6c68a2b: step 2 +313 (`layoutHonest` 137, `network` 137,
   `describe` 28, `drawTotal`'s prefixes 11), step 5 +129 (the streams 118, their module 11), the type fixes within
   their steps' rows but the trees family's (+16); `.` +3,121 (`network` 1,545, the streams 921, `describe` 472, the

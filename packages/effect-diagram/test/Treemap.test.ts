@@ -28,10 +28,10 @@ describe("Treemap", () => {
     Effect.gen(function*() {
       const results = yield* Testing.laws(Treemap)
       expect(results.map((r) => r.law)).toEqual([
+        "roundTrip",
         "drawTotal",
         "fitSound",
         "patchInverse",
-        "roundTrip",
         "contrast",
         "layoutHonest"
       ])

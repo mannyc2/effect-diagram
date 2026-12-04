@@ -24,10 +24,10 @@ describe("Mindmap", () => {
     Effect.gen(function*() {
       const results = yield* Testing.laws(Mindmap)
       expect(results.map((r) => r.law)).toEqual([
+        "roundTrip",
         "drawTotal",
         "fitSound",
         "patchInverse",
-        "roundTrip",
         "contrast",
         "layoutHonest"
       ])

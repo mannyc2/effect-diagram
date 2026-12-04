@@ -19,10 +19,10 @@ describe("Ishikawa", () => {
     Effect.gen(function*() {
       const results = yield* Testing.laws(Ishikawa)
       expect(results.map((r) => r.law)).toEqual([
+        "roundTrip",
         "drawTotal",
         "fitSound",
         "patchInverse",
-        "roundTrip",
         "contrast",
         "layoutHonest"
       ])

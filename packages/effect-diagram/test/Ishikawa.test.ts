@@ -83,4 +83,57 @@ describe("Ishikawa", () => {
     const rows = ["Process", "Out_of_focus", "User"].map((id) => narrow.points[`causes/${id}`]?.y ?? 0)
     rows.slice(1).forEach((r, i) => expect(r).toBeGreaterThan(rows[i] ?? 0))
   })
+
+  it("honours Nudge in the fish, a cause's words and bone end moved and its bone still on its parent's, and the look's rules", () => {
+    // The fish reported every layout rule unhonored and ignored the look's rules silently.
+    const m: Model = {
+      ...model(docs[0] ?? ""),
+      layout: {
+        rules: [{ _tag: "Nudge", targets: ["Out_of_focus"], dx: 2, dy: -1 }, {
+          _tag: "Align",
+          targets: ["Process"],
+          axis: "y"
+        }]
+      },
+      look: {
+        rules: [{
+          when: { collection: "causes", ids: ["Process"] },
+          set: { fill: "#fde68a", stroke: "#b45309", weight: 700 }
+        }]
+      }
+    }
+    const plain = draw({ ...m, layout: undefined, look: undefined }).scene
+    const { problems, scene } = draw(m)
+    expect(scene.fit.form).toBe("fish")
+    const find = (s: typeof scene, id: string) => s.marks.find((k) => k.id === id)
+    const [was, now] = [find(plain, "causes/Out_of_focus#label"), find(scene, "causes/Out_of_focus#label")]
+    const em = 14
+    // Both scenes are framed round their marks, so compare against a mark that does not move: the spine's head.
+    const base = (s: typeof scene) => {
+      const h = find(s, "spine#head")
+      return h?._tag === "Path" ? [h.outline.points[0] ?? 0, h.outline.points[1] ?? 0] : [0, 0]
+    }
+    const [b0, b1] = [base(plain), base(scene)]
+    if (was?._tag !== "Text" || now?._tag !== "Text") throw new Error("no label")
+    expect([now.x - b1[0] - (was.x - b0[0]), now.y - b1[1] - (was.y - b0[1])]).toEqual([2 * em, -em])
+    const bone = (s: typeof scene) => {
+      const k = find(s, "causes/Out_of_focus")
+      return k?._tag === "Path" ? Array.from(k.outline.points) : []
+    }
+    const [p0, p1] = [bone(plain), bone(scene)]
+    // Its start stays where it leaves its parent's bone; its end moves with its words.
+    expect([(p1[0] ?? 0) - b1[0], (p1[1] ?? 0) - b1[1]]).toEqual([(p0[0] ?? 0) - b0[0], (p0[1] ?? 0) - b0[1]])
+    expect([
+      (p1.at(-2) ?? 0) - b1[0] - ((p0.at(-2) ?? 0) - b0[0]),
+      (p1.at(-1) ?? 0) - b1[1] - ((p0.at(-1) ?? 0) - b0[1])
+    ]).toEqual([2 * em, -em])
+    expect(problems.filter((p) => p.at.startsWith("/layout/") || p.at.startsWith("/look/")).map((p) => [p.code, p.at]))
+      .toEqual([
+        ["unhonored", "/layout/rules/1"],
+        ["unhonored", "/look/rules/0/set/weight"]
+      ])
+    expect(find(scene, "causes/Process#box")?.paint).toMatchObject({ fill: "#fde68a", stroke: "#b45309" })
+    expect(scene.marks.filter((k) => k.paint?.fill === "#fde68a").map((k) => k.id)).toEqual(["causes/Process#box"])
+    expect(find(scene, "causes/Process")?.paint).toMatchObject({ stroke: "#b45309" })
+  })
 })

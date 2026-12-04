@@ -135,6 +135,7 @@ describe("ArchitectureDiagram", () => {
   })
 
   it("says a line that runs through a part it does not join, as an overlap", () => {
+    // On the manual engine, which puts each part at its pin (the grid's cells rarely do, and say so).
     const at = (y: number) => [40, 160, 280].map((x, i) => ({ _tag: "Pin" as const, part: "abc".charAt(i), x, y }))
     const model = (b: number): Model => ({
       services: [
@@ -143,7 +144,10 @@ describe("ArchitectureDiagram", () => {
         { id: "c", icon: "disk", label: "C" }
       ],
       edges: [{ from: "a", fromSide: "right", to: "c", toSide: "left", arrow: "to" }],
-      layout: { rules: [...at(40).filter((r) => r.part !== "b"), ...at(b).filter((r) => r.part === "b")] }
+      layout: {
+        engine: "manual",
+        rules: [...at(40).filter((r) => r.part !== "b"), ...at(b).filter((r) => r.part === "b")]
+      }
     })
     const said = draw(model(40)).problems.map((p) => [p.code, p.at, p.related])
     expect(said).toEqual([["overlap", "/edges/a->c", ["services/b"]]])

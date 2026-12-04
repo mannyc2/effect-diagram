@@ -328,6 +328,26 @@ const yardstick = async (): Promise<Result> => {
         : judge(name, row?.mb, "MB", mb, { kind: kindOf(B.time.kind) })
     )
   }
+  // `worst`: every stress graph laid out under its figure, as a median of runs; --quick lays out none.
+  const stress = (M.layout?.stress ?? []) as Array<{ name: string; nodes: number; edges: number; medianMs: number }>
+  const slowest = [...stress].sort((a, b) => b.medianMs - a.medianMs)[0]
+  rows.push(
+    slowest === undefined
+      ? unheld(
+        "layout's worst case: the slowest stress graph",
+        "ms",
+        B.worst.ms,
+        quick ? "--quick lays out no stress graph" : "the yardstick laid out no stress graph"
+      )
+      : time(
+        `layout's worst case: the slowest stress graph (${slowest.name})`,
+        slowest.medianMs,
+        B.worst.ms,
+        B.worst.kind,
+        B.worst.ratio,
+        stress.map((s) => `${s.name}, ${s.nodes} nodes and ${s.edges} edges: ${fmt(s.medianMs)} ms`).join("; ")
+      )
+  )
   // typeDraw: each type's median (calls 7 to 36), against its own quiet figure or its family's.
   for (const row of M.typeDraw?.rows ?? []) {
     const own = B.typeDraw.quiet[row.type]

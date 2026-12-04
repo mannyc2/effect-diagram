@@ -1,8 +1,9 @@
 /**
  * Quadrant chart, part 2 of 4: the drawing and its form. Type-only imports of the model: no Schema here.
  *
- * The plot split into four tiles a grid unit apart, each named at its top when there are points and in its middle
- * when there are none; each axis's two ends written beside it, across below the plot (above it when there are no
+ * The plot split into four tiles a grid unit apart, each named in its middle when there are no points, else at its top,
+ * or at its bottom where that keeps the labels off the names (the fewest names moved among the placements whose labels
+ * cover the fewest words); each axis's two ends written beside it, across below the plot (above it when there are no
  * points) and up in a column left of it, wrapped between words to a quarter of the room; each point a dot placed by
  * its two values, its label in the plot below, above, right or left of it or at a corner, near or a line away, where
  * it covers the fewest names and labels placed before, then the fewest dots (an overlap left is said), drawn over the
@@ -79,6 +80,40 @@ export const lint: ReadonlyArray<Diagram.Lint<QuadrantChart>> = [
     )
 ]
 
+type Dot = { readonly x: number; readonly y: number; readonly r: number; readonly b: { width: number; height: number } }
+
+/**
+ * The labels placed against the names' boxes, inside the plot: each where it covers the fewest words, then the fewest
+ * dots (the first spot when there are none); `covered` counts the labels that still cover a word.
+ */
+const labelsAgainst = (
+  names: ReadonlyArray<Box>,
+  dots: ReadonlyArray<Dot>,
+  discs: ReadonlyArray<Box>,
+  plot: Box,
+  g: number
+) => {
+  const texts = [...names]
+  let covered = 0
+  const spots = dots.map((d) => {
+    const [w, h, a] = [d.b.width, d.b.height, d.r + g]
+    const score = (s: Box) =>
+      texts.reduce((n, t) => n + (hits(s, t) ? 100 : 0), 0) + discs.reduce((n, t) => n + (hits(s, t) ? 1 : 0), 0)
+    const spot = [a, a + h + g].flatMap((t) =>
+      WAYS.map(([ux = 0, uy = 0]) => ({
+        x: Math.min(Math.max(d.x + ux * t - (ux < 0 ? w : ux === 0 ? w / 2 : 0), plot.x), plot.x + plot.width - w),
+        y: Math.min(Math.max(d.y + uy * t - (uy < 0 ? h : uy === 0 ? h / 2 : 0), plot.y), plot.y + plot.height - h),
+        width: w,
+        height: h
+      }))
+    ).reduce((best, s) => (score(s) < score(best) ? s : best))
+    if (texts.some((t) => hits(spot, t))) covered++
+    texts.push(spot)
+    return spot
+  })
+  return { names, spots, covered }
+}
+
 export const drawing: Diagram.Drawing<QuadrantChart> = (model, context) => {
   const { look, measure, settings } = context
   const [m, style, ink] = [look.metrics, Looks.styler(look, "quadrantChart"), Chart.paints(look)]
@@ -147,33 +182,69 @@ export const drawing: Diagram.Drawing<QuadrantChart> = (model, context) => {
   const top = head + (dots.length === 0 ? across : 0)
   const [tw, th] = [(plotW - g) / 2, (plotH - g) / 2]
   const marks: Array<Scene.Mark> = []
-  const taken: Array<Box> = []
   if (title !== undefined) {
     marks.push(Chart.text("title", title, fonts.title, { x: margin, top: margin, role: "title" }))
   }
-  const centres: Record<string, Scene.Point> = {}
-  QUADRANTS.forEach((q, k) => {
-    const box = {
-      x: k === 0 || k === 3 ? left + plotW - tw : left,
-      y: k < 2 ? top : top + plotH - th,
-      width: tw,
-      height: th
-    }
-    centres[q] = { x: box.x + tw / 2, y: box.y + th / 2 }
-    marks.push(Chart.rect(`quadrant.${q}`, "group", box, { fill: "subtle" }, undefined, g))
+  const tiles = QUADRANTS.map((q, k) => ({
+    q,
+    x: k === 0 || k === 3 ? left + plotW - tw : left,
+    y: k < 2 ? top : top + plotH - th,
+    width: tw,
+    height: th
+  }))
+  // Each name's two places: its tile's top and its bottom (its middle when there are no points).
+  const named = tiles.flatMap(({ q, ...box }) => {
     const name = model.quadrants?.[q]
-    if (name === undefined || name === "") return
+    if (name === undefined || name === "") return []
     const b = measure({
       text: name,
       font: fonts.name,
       maxWidth: Math.max(tw - 4 * g, Chart.widest(measure, fonts.name, name))
     })
-    const y = dots.length === 0 ? box.y + (th - b.height) / 2 : box.y + 2 * g
-    taken.push({ x: box.x + (tw - b.width) / 2, y, width: b.width, height: b.height })
-    marks.push(
-      Chart.text(`quadrant.${q}.name`, b, fonts.name, { x: box.x + tw / 2, top: y, anchor: "middle", fill: "text2" })
-    )
+    const at = (y: number): Box => ({ x: box.x + (tw - b.width) / 2, y, width: b.width, height: b.height })
+    const ends: readonly [Box, Box] = dots.length === 0
+      ? [at(box.y + (th - b.height) / 2), at(box.y + (th - b.height) / 2)]
+      : [at(box.y + 2 * g), at(box.y + th - 2 * g - b.height)]
+    return [{ q, b, ends }]
   })
+  const placed = dots.map((d) => {
+    const { label } = d.p
+    const b = measure({
+      text: label,
+      font: fonts.small,
+      maxWidth: Math.max(plotW / 3, Chart.widest(measure, fonts.small, label))
+    })
+    return { ...d, b, x: left + d.p.x * plotW, y: top + (1 - d.p.y) * plotH }
+  })
+  const discs = placed.map((d) => ({ x: d.x - d.r, y: d.y - d.r, width: 2 * d.r, height: 2 * d.r }))
+  const against = (names: ReadonlyArray<Box>) =>
+    labelsAgainst(names, placed, discs, { x: left, y: top, width: plotW, height: plotH }, g)
+
+  // A name sits at its tile's top, or at its bottom where that keeps the labels off the words: of the placements
+  // whose labels cover the fewest, the one that moves the fewest names (all at the top when that is clear).
+  const ones = (bits: number) => [...bits.toString(2)].filter((c) => c === "1").length
+  let chosen = against(named.map((n) => n.ends[0]))
+  for (const bits of Array.from({ length: 2 ** named.length - 1 }, (_, i) => i + 1).sort((a, b) => ones(a) - ones(b))) {
+    if (chosen.covered === 0 || dots.length === 0) break
+    const tried = against(named.map((n, i) => n.ends[((bits >> i) & 1) === 1 ? 1 : 0]))
+    if (tried.covered < chosen.covered) chosen = tried
+  }
+  const centres: Record<string, Scene.Point> = {}
+  for (const { q, ...box } of tiles) {
+    centres[q] = { x: box.x + tw / 2, y: box.y + th / 2 }
+    marks.push(Chart.rect(`quadrant.${q}`, "group", box, { fill: "subtle" }, undefined, g))
+    const i = named.findIndex((n) => n.q === q)
+    const [n, at] = [named[i], chosen.names[i]]
+    if (n === undefined || at === undefined) continue
+    marks.push(
+      Chart.text(`quadrant.${q}.name`, n.b, fonts.name, {
+        x: box.x + tw / 2,
+        top: at.y,
+        anchor: "middle",
+        fill: "text2"
+      })
+    )
+  }
   const ends = { role: "axis" as const, fill: "text2" }
   const xTop = dots.length === 0 ? head : top + plotH + 2 * g
   xs.forEach((b, i) => {
@@ -187,36 +258,22 @@ export const drawing: Diagram.Drawing<QuadrantChart> = (model, context) => {
     const at = { ...ends, x: left - 2 * g, top: top + (plotH * (1 + 2 * i)) / 4 - b.height / 2, anchor: "end" as const }
     marks.push(Chart.text(`yAxis.${i === 0 ? "high" : "low"}`, b, fonts.small, at))
   })
-  const placed = dots.map((d) => ({ ...d, x: left + d.p.x * plotW, y: top + (1 - d.p.y) * plotH }))
-  // A label goes where it covers the fewest words, then the fewest dots: the first spot when there are none.
-  const [texts, discs] = [taken, placed.map((d) => ({ x: d.x - d.r, y: d.y - d.r, width: 2 * d.r, height: 2 * d.r }))]
   const labels: Array<Scene.Mark> = []
-  for (const d of placed) {
-    const { label, x, y } = d.p
+  placed.forEach((d, i) => {
+    const { b, p: { label, x, y } } = d
     const shape = { _tag: "Ellipse" as const, id: d.part, role: "series" as const, ...d.tags, cx: d.x, cy: d.y }
-    const dot = `${label}: ${Chart.formatNumber(x)}, ${Chart.formatNumber(y)}`
-    marks.push({ ...shape, rx: d.r, ry: d.r, paint: d.paint, label: dot })
-    const b = measure({
-      text: label,
-      font: fonts.small,
-      maxWidth: Math.max(plotW / 3, Chart.widest(measure, fonts.small, label))
+    marks.push({
+      ...shape,
+      rx: d.r,
+      ry: d.r,
+      paint: d.paint,
+      label: `${label}: ${Chart.formatNumber(x)}, ${Chart.formatNumber(y)}`
     })
-    const [w, h, a] = [b.width, b.height, d.r + g]
-    const spots = [a, a + h + g].flatMap((t) =>
-      WAYS.map(([ux = 0, uy = 0]) => ({
-        x: Math.min(Math.max(d.x + ux * t - (ux < 0 ? w : ux === 0 ? w / 2 : 0), left), left + plotW - w),
-        y: Math.min(Math.max(d.y + uy * t - (uy < 0 ? h : uy === 0 ? h / 2 : 0), top), top + plotH - h),
-        width: w,
-        height: h
-      }))
-    )
-    const score = (s: Box) =>
-      texts.reduce((n, t) => n + (hits(s, t) ? 100 : 0), 0) + discs.reduce((n, t) => n + (hits(s, t) ? 1 : 0), 0)
-    const spot = spots.reduce((best, s) => (score(s) < score(best) ? s : best))
-    texts.push(spot)
+    const spot = chosen.spots[i]
+    if (spot === undefined) return
     if (discs.some((t) => hits(spot, t))) labels.push(Chart.halo(`${d.part}.halo`, spot, g / 2, d.tags))
     labels.push(Chart.text(`${d.part}.label`, b, fonts.small, { x: spot.x, top: spot.y }, d.tags))
-  }
+  })
   marks.push(...labels)
   const nudged = marks.map((k) => {
     const by = k.part === undefined ? undefined : moved.get(k.part)

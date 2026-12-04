@@ -150,6 +150,42 @@ describe("QuadrantChart", () => {
     }
   })
 
+  it("moves a name to the bottom of its tile where points crowd its top, so no label covers a name at 390 or 1440", () => {
+    // The docs' types by lines and documented examples: at 390 px the names wrap to two lines, and with every name at
+    // its tile's top, Flowchart's label (a point on the top edge) and Git graph's met them.
+    const crowded: Model = {
+      title: "Lines of code against documented examples",
+      xAxis: { low: "Fewer lines", high: "More lines" },
+      yAxis: { low: "Fewer examples", high: "More examples" },
+      quadrants: {
+        topRight: "Big, often shown",
+        topLeft: "Small, often shown",
+        bottomLeft: "Small, rarely shown",
+        bottomRight: "Big, rarely shown"
+      },
+      points: [
+        { label: "Sequence", x: 1, y: 0.33 },
+        { label: "XY chart", x: 0.51, y: 0.07 },
+        { label: "Gantt", x: 0.5, y: 0.1 },
+        { label: "Flowchart", x: 0.43, y: 1 },
+        { label: "Class", x: 0.27, y: 0.33 },
+        { label: "Git graph", x: 0.29, y: 0.31 }
+      ]
+    }
+    for (const width of [390, 1440]) {
+      const { problems, scene } = draw(crowded, width)
+      expect([codes(problems), Scene.lint(scene).map((p) => p.code)]).toEqual([[], []])
+    }
+    const lower = (scene: Scene.Scene, q: string) => {
+      const [tile, name] = [box(scene, `quadrant.${q}`), box(scene, `quadrant.${q}.name`)]
+      return name.y > tile.y + tile.height / 2
+    }
+    const [narrow, wide] = [draw(crowded, 390).scene, draw(crowded, 1440).scene]
+    expect(["topRight", "topLeft", "bottomLeft", "bottomRight"].map((q) => lower(narrow, q)))
+      .toEqual([true, false, true, false])
+    expect(["topRight", "topLeft", "bottomLeft", "bottomRight"].some((q) => lower(wide, q))).toBe(false)
+  })
+
   it("puts the x axis's ends above and the names in the middle when there are no points", () => {
     const { scene } = draw(models[1]!)
     expect(box(scene, "xAxis.low").y).toBeLessThan(box(scene, "quadrant.topLeft").y)

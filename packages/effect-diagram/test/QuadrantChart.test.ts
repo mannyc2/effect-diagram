@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Data from "effect-diagram/Data"
 import * as Diagram from "effect-diagram/Diagram"
+import * as Drag from "effect-diagram/Drag"
 import * as Mermaid from "effect-diagram/Mermaid"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
@@ -10,6 +11,7 @@ import type { Model_ as Model } from "effect-diagram/types/quadrant"
 import { mermaid } from "effect-diagram/types/quadrant/mermaid"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
+import * as Engine from "../src/internal/dragStart.ts"
 import docs from "./corpus/quadrant-docs.json" with { type: "json" }
 
 const read = (text: string) => {
@@ -261,4 +263,62 @@ describe("QuadrantChart", () => {
       ["unhonored", "/layout/rules/0"]
     ])
   })
+
+  it.effect("drags a point in x and y at once, solved under the pointer and kept inside the chart", () =>
+    Effect.scoped(Effect.gen(function*() {
+      const settle = (n: number) =>
+        Effect.gen(function*() {
+          for (let i = 0; i < n; i++) yield* Effect.yieldNow
+        })
+      const model: Model = { points: [{ label: "a", x: 0.3, y: 0.4 }, { label: "b", x: 0.7, y: 0.6 }] }
+      const { scene } = yield* Diagram.draw(QuadrantChart)(model, { width: 768 })
+      const part = { collection: "points", id: "a" }
+      const dot = Scene.bounds([scene.marks.find((k) => k.id === "points/a")!])
+      const at = { x: dot.x + dot.width / 2, y: dot.y + dot.height / 2 }
+      const session = yield* Engine.start(QuadrantChart, model, scene, part, at)
+      expect(Drag.reach(session.spec).map((c) => c.key)).toEqual([
+        "value:0.25,0.4",
+        "value:0.35,0.4",
+        "value:0.3,0.35",
+        "value:0.3,0.45"
+      ])
+      // Right and up by a fifth of the plot: the point follows, about 0.2 more on each axis.
+      const plot = Scene.bounds([scene.marks.find((k) => k.id === "points/b")!])
+      const step = (plot.x - dot.x) / 0.4 / 50
+      for (let k = 1; k <= 10; k++) {
+        yield* session.move({ x: at.x + step * k, y: at.y - step * k })
+        yield* settle(60)
+      }
+      const dropped = yield* session.drop
+      const of = (field: string) => {
+        const op = dropped?.patch.find((o) => o.path === `/points/a/${field}`)
+        return op !== undefined && "value" in op && typeof op.value === "number" ? op.value : Number.NaN
+      }
+      expect(dropped?.gesture).toBe("value")
+      expect(of("x")).toBeCloseTo(0.5, 1)
+      expect(of("y")).toBeGreaterThan(0.45)
+      // The drop is in thousandths, though the renders on the way drew the solved numbers whole.
+      expect([of("x"), of("y")].every((v) => Math.abs(v * 1000 - Math.round(v * 1000)) < 1e-9)).toBe(true)
+      // Far past the corner, it stops at the edge.
+      const far = yield* Engine.start(QuadrantChart, model, scene, part, at)
+      for (let k = 1; k <= 20; k++) {
+        yield* far.move({ x: at.x + 100 * k, y: at.y - 100 * k })
+        yield* settle(60)
+      }
+      const corner = (yield* far.drop)?.patch.map((o) => ("value" in o ? o.value : undefined))
+      expect(corner).toEqual([1, 1])
+      // A point at the corner reads its slopes nudged back into the chart, not past its edge where nothing moves.
+      const edged: Model = { points: [{ label: "a", x: 1, y: 1 }, { label: "b", x: 0.5, y: 0.5 }] }
+      const edgedScene = (yield* Diagram.draw(QuadrantChart)(edged, { width: 768 })).scene
+      const [ea, eb] = ["points/a", "points/b"].map((id) => Scene.bounds([edgedScene.marks.find((k) => k.id === id)!]))
+      const from = { x: ea!.x + ea!.width / 2, y: ea!.y + ea!.height / 2 }
+      const [w, h] = [(ea!.x - eb!.x) / 0.5, (eb!.y - ea!.y) / 0.5]
+      const back = yield* Engine.start(QuadrantChart, edged, edgedScene, part, from)
+      for (let k = 1; k <= 10; k++) {
+        yield* back.move({ x: from.x - (w / 40) * k, y: from.y + (h / 40) * k })
+        yield* settle(60)
+      }
+      const inside = (yield* back.drop)?.patch.map((o) => ("value" in o ? Number(o.value) : NaN)) ?? []
+      expect(inside.map((v) => Math.abs(v - 0.75) < 0.01), `${inside}`).toEqual([true, true])
+    })).pipe(Effect.provide(Testing.fixedText())))
 })

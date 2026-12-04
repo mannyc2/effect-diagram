@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Data from "effect-diagram/Data"
 import * as Diagram from "effect-diagram/Diagram"
+import * as Drag from "effect-diagram/Drag"
 import * as Mermaid from "effect-diagram/Mermaid"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
@@ -9,6 +10,7 @@ import type { Model_ as Model } from "effect-diagram/types/sankey"
 import { mermaid } from "effect-diagram/types/sankey/mermaid"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
+import * as Engine from "../src/internal/dragStart.ts"
 import docs from "./corpus/sankey-docs.json" with { type: "json" }
 
 const read = (text: string) => {
@@ -255,4 +257,38 @@ describe("Sankey", () => {
       ["unhonored", "/layout/rules/0"]
     ])
   })
+
+  it.effect("a press on a band holds the flow for a value drag, and a drop sets its value", () =>
+    Effect.scoped(Effect.gen(function*() {
+      const settle = (n: number) =>
+        Effect.gen(function*() {
+          for (let i = 0; i < n; i++) yield* Effect.yieldNow
+        })
+      // Two sources into one node: a's band, above b's, is the smaller, so its value moves it.
+      const model: Model = {
+        nodes: [{ name: "a" }, { name: "b" }, { name: "c" }, { name: "d" }],
+        links: [{ source: "a", target: "c", value: 3 }, { source: "b", target: "c", value: 5 }, {
+          source: "c",
+          target: "d",
+          value: 8
+        }]
+      }
+      const { scene } = yield* Diagram.draw(Sankey)(model, { width: 768 })
+      const part = { collection: "links", id: "a->c" }
+      const b = box(scene, "links/a->c")
+      const at = { x: b.x + b.width / 2, y: b.y + b.height / 2 }
+      expect(Engine.grabAt(Sankey, scene, part, at).end).toBeUndefined()
+      const session = yield* Engine.start(Sankey, model, scene, part, at)
+      expect(Drag.reach(session.spec).map((c) => [c.gesture, c.patch[0]?.path])).toEqual([
+        ["value", "/links/a->c/value"],
+        ["value", "/links/a->c/value"]
+      ])
+      // Pulled down: the band thickens under the pointer, so a's flow to c grows.
+      for (let k = 1; k <= 10; k++) {
+        yield* session.move({ x: at.x, y: at.y + 6 * k })
+        yield* settle(60)
+      }
+      const set = (yield* session.drop)?.patch[0]
+      expect(set !== undefined && "value" in set && typeof set.value === "number" && set.value > 3).toBe(true)
+    })).pipe(Effect.provide(Testing.fixedText())))
 })

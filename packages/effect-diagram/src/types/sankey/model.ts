@@ -33,7 +33,7 @@ export const Model = /*#__PURE__*/ (() =>
   Schema.Struct({
     ...Diagram.fields,
     nodes: Part.collection(Node, { role: "node", id: "name", label: "name" }),
-    links: Part.collection(Link, { role: "edge" }),
+    links: Part.collection(Link, { role: "edge", value: "value" }),
     width: size(1, "The chart's width without its title, in px; 600 when left out, never wider than its room"),
     height: size(1, "The chart's height without its title, in px; 400 when left out"),
     nodeWidth: size(1, "A bar's width in px; 10 when left out"),

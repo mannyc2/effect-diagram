@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Data from "effect-diagram/Data"
 import * as Diagram from "effect-diagram/Diagram"
+import * as Drag from "effect-diagram/Drag"
 import * as Mermaid from "effect-diagram/Mermaid"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
@@ -9,6 +10,7 @@ import type { Model_ as Model } from "effect-diagram/types/pie"
 import { mermaid } from "effect-diagram/types/pie/mermaid"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
+import * as Engine from "../src/internal/dragStart.ts"
 import docs from "./corpus/pie-docs.json" with { type: "json" }
 import real from "./corpus/pie-real.json" with { type: "json" }
 
@@ -232,4 +234,50 @@ describe("Pie", () => {
     expect(["b", "c", "d"].map((s) => words(`slices/${s}.legend-share`))).toEqual(["0.4%", "<0.1%", "<0.1%"])
     expect(words("slices/e.legend-share")).toBe("0%")
   })
+
+  it.effect("drags a slice's value: the drag solves it under the pointer, and a drop sets it", () =>
+    Effect.scoped(Effect.gen(function*() {
+      const settle = (n: number) =>
+        Effect.gen(function*() {
+          for (let i = 0; i < n; i++) yield* Effect.yieldNow
+        })
+      const model: Model = { slices: [{ label: "a", value: 30 }, { label: "b", value: 70 }] }
+      const { scene } = yield* Diagram.draw(Pie)(model, { width: 768 })
+      const part = { collection: "slices", id: "a" }
+      const value = Drag.generate(Pie)(model, scene, part).value
+      expect(value).toBeDefined()
+      expect(Drag.reach(value!).map((c) => [c.gesture, c.patch])).toEqual([
+        ["value", [{ op: "replace", path: "/slices/a/value", value: 27 }]],
+        ["value", [{ op: "replace", path: "/slices/a/value", value: 33 }]]
+      ])
+      // Grabbed at the middle of its box and pulled down and left, round the pie: the slice takes more of it.
+      const b = Scene.bounds([scene.marks.find((k) => k.id === "slices/a")!])
+      const at = { x: b.x + b.width / 2, y: b.y + b.height / 2 }
+      const session = yield* Engine.start(Pie, model, scene, part, at)
+      for (let k = 1; k <= 12; k++) {
+        yield* session.move({ x: at.x - 6 * k, y: at.y + 8 * k })
+        yield* settle(60)
+      }
+      const dropped = yield* session.drop
+      const set = dropped?.patch[0]
+      expect([dropped?.gesture, set?.path]).toEqual(["value", "/slices/a/value"])
+      expect(set !== undefined && "value" in set && typeof set.value === "number" && set.value > 30).toBe(true)
+      // Pulled up and left, far past where the slice ends: it shrinks and stops at a value the Schema takes (0 or
+      // more), where the solve would go on below 0; the drop is that value, not nothing.
+      const back = yield* Engine.start(Pie, model, scene, part, at)
+      for (let k = 1; k <= 30; k++) {
+        yield* back.move({ x: at.x - 8 * k, y: at.y - 8 * k })
+        yield* settle(60)
+      }
+      const shrunk = (yield* back.drop)?.patch[0]
+      expect(shrunk !== undefined && "value" in shrunk && typeof shrunk.value === "number").toBe(true)
+      const v = shrunk !== undefined && "value" in shrunk ? Number(shrunk.value) : NaN
+      expect(v >= 0 && v < 30, `${v}`).toBe(true)
+      // A value near the top of the doubles keeps its states finite: no hundredths to round to there.
+      const huge: Model = { slices: [{ label: "a", value: 1e307 }, { label: "b", value: 1 }] }
+      const hugeScene = (yield* Diagram.draw(Pie)(huge, { width: 768 })).scene
+      const nudges = Drag.reach(Drag.generate(Pie)(huge, hugeScene, part).value!)
+      expect(nudges.flatMap((c) => c.patch.map((o) => ("value" in o ? Number.isFinite(o.value) : false))))
+        .toEqual([true, true])
+    })).pipe(Effect.provide(Testing.fixedText())))
 })

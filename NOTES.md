@@ -2936,13 +2936,15 @@ Findings in the types, each kept in its example (or in a draft of it) and report
   stylesheet and the dock's resting character every render (now once); then 0.68 ms (p95 1.73; style, layout and
   paint 0.99 and 1.82) while the character shared the pages' chunks, a difference the shared Mac's load may share in.
   The layout each frame is the overlay's (SVG geometry); the page is not laid out again by the character.
-- rewrite b4f79e19 merged into the lane (ca254d8e; conflicts in NOTES.md, bench/budgets.json, examples.test.ts and
-  build.ts's imports, each the two sides kept; examples.test.ts then made rewrite's own, the lead's shared lines). After it, by `bun bench/gates/bytes.ts`: the 127 pages within their
-  rows, the home page the tightest at 166,350 of 174,900 B (95.1%, with rewrite's 42 feature cards and the six
-  character cards), the chunk 123,482 B as before. The tests' form of a type page now draws the example the build
-  draws (its type's first level-1 row in the catalog; it had taken the first file by name, now a feature example),
-  and the tests load only the examples their pages draw: in happy-dom an example that makes a file URL at load
-  (`fileURLToPath(new URL(...))`, drag-choices-sheet's code) gets the DOM's `URL` and fails.
+- rewrite merged into the lane twice: b4f79e19 (ca254d8e; conflicts in NOTES.md, bench/budgets.json,
+  examples.test.ts and build.ts's imports, each the two sides kept, then examples.test.ts made rewrite's own, the
+  lead's shared lines) and 638ecb0c (d61432c7; NOTES.md and bench/budgets.json). After them, by
+  `bun bench/gates/bytes.ts`: the 149 pages within their rows, the home page the tightest at 169,144 of 174,900 B
+  (96.7%, with the two example lanes' 64 cards and the six character cards), the chunk 123,482 B as before. The
+  tests' form of a type page now draws the example the build draws (its type's first level-1 row in the catalog; it
+  had taken the first file by name, now a feature example), and the tests load only the examples their pages draw:
+  in happy-dom an example that makes a file URL at load (`fileURLToPath(new URL(...))`, drag-choices-sheet's code)
+  gets the DOM's `URL` and fails.
 - Not built here, left planned: swimlane-character-edit and agentflow-character-turn, which ex-graphs-grid left for
   the character, draw its live, model-written turn (an agent endpoint, a model's score validated with one retry),
   which this step does not build: nothing calls a model. genui-page-edit, which ex-features left for "step 14's

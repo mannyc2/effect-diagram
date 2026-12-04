@@ -374,7 +374,7 @@ export const patchInverse = <M, E>(diagram: Diagram.Diagram<M, E>, options?: Law
   }).pipe(Effect.catch((e) => Effect.succeed(failed("patchInverse", undefined, thrown(e)))))
 
 /** The codes that say a layout rule was not honoured. */
-const REPORTS: ReadonlyArray<string> = ["unhonored", "unmet", "clash", "pin-against-flow"]
+const REPORTS: ReadonlyArray<string> = ["unhonored", "unmet", "clash"]
 
 /** The model with these layout rules for its own. */
 const ruled = (model: unknown, rules: ReadonlyArray<Layout.Rule>): unknown => {

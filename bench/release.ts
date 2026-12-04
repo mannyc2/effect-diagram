@@ -26,7 +26,8 @@
  * not failed. A row no script measures on the rewrite is `unheld`.
  *
  * --budgets judges against another budgets.json (a scratch copy with a planted violation, say). It moves only the rows
- * this script judges (yardstick, drag, behind, audit, hydration): ready's gates and ab.ts read bench/budgets.json.
+ * this script judges (yardstick, drag, behind, audit): ready's gates and ab.ts read bench/budgets.json, and the
+ * hydration limit is server.test.ts's 400 B, which bench/hydration.ts carries.
  * --quick passes --quick to measure.ts and ab.ts, runs ab for one round and audits five inputs a type: a smoke run of
  * this script, not the gate. --rounds sets ab's rounds (5). Exits 1 when a stage fails.
  */

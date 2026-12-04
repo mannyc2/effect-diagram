@@ -142,13 +142,10 @@ export const drawing: Diagram.Drawing<ArchitectureDiagram> = (model, context) =>
     shapes: own,
     problems
   }
-  // The sides as `Port` rules, for an engine that reads them; another draws its lines its own way, unreported.
+  // The sides as `Port` rules, for an engine that reads them; another draws its lines its own way, unreported. They
+  // go ahead of the author's rules, which win, and whose problems keep their pointers.
   const engine = engines.find((e) => e.name === context.settings.engine) ?? Compose.grid
-  const sided = engine.honors.includes("Port") ? ports : []
-  return Kit.draw(spec, {
-    ...context,
-    settings: { ...context.settings, rules: [...sided, ...(context.settings.rules ?? [])] }
-  })
+  return Kit.draw(spec, context, () => ({ rules: engine.honors.includes("Port") ? ports : [] }))
 }
 
 export const forms: ReadonlyArray<Fit.Form<ArchitectureDiagram>> = [

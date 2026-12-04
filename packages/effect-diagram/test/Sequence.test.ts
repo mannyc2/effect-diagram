@@ -4,6 +4,7 @@ import * as Mermaid from "effect-diagram/Mermaid"
 import * as Patch from "effect-diagram/Patch"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
+import * as Text from "effect-diagram/Text"
 import { Model as SequenceModel, Sequence } from "effect-diagram/types/sequence"
 import type { Model_ as Model } from "effect-diagram/types/sequence"
 import { mermaid } from "effect-diagram/types/sequence/mermaid"
@@ -322,6 +323,30 @@ sequenceDiagram
     expect(at390.fit.form).toBe("narrow")
     const toC = box(at390, "steps/B->C.label")
     expect(toC.x).toBeGreaterThanOrEqual(box(at390, "participants/B.line").x)
+  })
+
+  it("narrow fits 390 where its parts can: a box round the outer heads reaches as far as they do (cli-describe)", () => {
+    // cli-describe's and effect-devtools-spans' model: its box took the last head as centred on its line, which narrow
+    // sets to the line's left, and drew 414 px wide, scaled 0.94 (lane fixes-e).
+    const model = read(`sequenceDiagram
+  participant client as Client
+  box Authorization server
+    participant authz as Authorization endpoint
+    participant token as Token endpoint
+  end
+  Note over client: makes a code_verifier, a high-entropy random string
+  client->>authz: (A) Authorization Request + t(code_verifier), t_m
+  Note over authz: records t(code_verifier) and t_m
+  authz-->>client: (B) Authorization Code
+  client->>token: (C) Access Token Request + code_verifier
+  Note over token: transforms code_verifier with t_m, compares it with t(code_verifier)
+  token-->>client: (D) Access Token`)
+    const drawn = Diagram.draw(Sequence)(model, { width: 390 })
+    const { scene } = Effect.runSync(Effect.provideService(drawn, Text.TextMetrics, Text.metricsBuiltin))
+    expect([scene.fit.form, scene.fit.scale]).toEqual(["narrow", 1])
+    expect(scene.width).toBeLessThanOrEqual(390)
+    const [head, around] = [box(scene, "participants/token"), box(scene, "boxes/box1")]
+    expect(around.x + around.width - (head.x + head.width)).toBeCloseTo(12, 0)
   })
 
   it("draws the list on request, reports an arrangement it does not have, and leaves out unused participants", () => {

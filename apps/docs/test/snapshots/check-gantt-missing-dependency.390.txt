@@ -1,0 +1,59 @@
+gantt 390x536
+accent #3764cd #94b7fe
+canvas #ffffff #111418
+grid #dfe3e8 #2c3136
+text #1a2028 #eceff2
+text2 #535c66 #b5bbc2
+tasks/v20c Rect 36 130 92.7 24 fill=none
+tasks/v20a Rect 68.7 166 142.5 24 fill=none
+tasks/v20m Rect 131.6 202 190.3 24 fill=none
+tasks/v22c Rect 100.3 278 92.5 24 fill=none
+tasks/v22a Rect 132.8 314 141.3 24 fill=none
+tasks/v22m Rect 100.2 350 190.5 24 fill=none
+tasks/v24c Rect 165.5 426 90.2 24 fill=none
+tasks/v24a Rect 195.8 462 141.3 24 fill=none
+tasks/v24m Rect 163.1 498 190.9 24 fill=none
+grid/0 Path 81.5 80 81.5 226.7 81.5 373.3 81.5 520 fill=none stroke=grid strokeWidth=1
+grid/1 Path 144.5 80 144.5 226.7 144.5 373.3 144.5 520 fill=none stroke=grid strokeWidth=1
+grid/2 Path 207.5 80 207.5 226.7 207.5 373.3 207.5 520 fill=none stroke=grid strokeWidth=1
+grid/3 Path 270.5 80 270.5 226.7 270.5 373.3 270.5 520 fill=none stroke=grid strokeWidth=1
+grid/4 Path 333.5 80 333.5 226.7 333.5 373.3 333.5 520 fill=none stroke=grid strokeWidth=1
+title Text 16 37.1 start "Node.js LTS release lines" widths=242.4 font=20/600 "Geist ED" fill=text
+sections/Node.js-20-Iron/halo Rect 14 100 99.5 16 r2 fill=canvas
+sections/Node.js-20-Iron/label Text 16 112.3 start "Node.js 20 (Iron)" widths=95.5 font=12/600 "Geist ED" fill=text2
+tasks/v20c/bar Rect 36 132 32.7 20 r3 fill=accent
+tasks/v20c/halo Rect 76.7 132 54 20 r2 fill=canvas
+tasks/v20c/label Text 78.7 147 start "Current" widths=50 font=14/400 "Geist ED" fill=text
+tasks/v20a/bar Rect 68.7 168 62.9 20 r3 fill=accent
+tasks/v20a/halo Rect 139.6 168 73.6 20 r2 fill=canvas
+tasks/v20a/label Text 141.6 183 start "Active LTS" widths=69.6 font=14/400 "Geist ED" fill=text
+tasks/v20m/bar Rect 131.6 204 96 20 r3 fill=accent
+tasks/v20m/halo Rect 235.6 204 88.4 20 r2 fill=canvas
+tasks/v20m/label Text 237.6 219 start "Maintenance" widths=84.4 font=14/400 "Geist ED" fill=text
+sections/Node.js-22-Jod/halo Rect 14 248 98.3 16 r2 fill=canvas
+sections/Node.js-22-Jod/label Text 16 260.3 start "Node.js 22 (Jod)" widths=94.3 font=12/600 "Geist ED" fill=text2
+tasks/v22c/bar Rect 100.3 280 32.5 20 r3 fill=accent
+tasks/v22c/halo Rect 140.8 280 54 20 r2 fill=canvas
+tasks/v22c/label Text 142.8 295 start "Current" widths=50 font=14/400 "Geist ED" fill=text
+tasks/v22a/bar Rect 132.8 316 61.7 20 r3 fill=accent
+tasks/v22a/halo Rect 202.6 316 73.6 20 r2 fill=canvas
+tasks/v22a/label Text 204.6 331 start "Active LTS" widths=69.6 font=14/400 "Geist ED" fill=text
+tasks/v22m/bar Rect 194.6 352 96.1 20 r3 fill=accent
+tasks/v22m/halo Rect 98.2 352 88.4 20 r2 fill=canvas
+tasks/v22m/label Text 100.2 367 start "Maintenance" widths=84.4 font=14/400 "Geist ED" fill=text
+sections/Node.js-24-Krypton/halo Rect 14 396 123.1 16 r2 fill=canvas
+sections/Node.js-24-Krypton/label Text 16 408.3 start "Node.js 24 (Krypton)" widths=119.1 font=12/600 "Geist ED" fill=text2
+tasks/v24c/bar Rect 165.5 428 30.3 20 r3 fill=accent
+tasks/v24c/halo Rect 203.8 428 54 20 r2 fill=canvas
+tasks/v24c/label Text 205.8 443 start "Current" widths=50 font=14/400 "Geist ED" fill=text
+tasks/v24a/bar Rect 195.8 464 61.7 20 r3 fill=accent
+tasks/v24a/halo Rect 265.5 464 73.6 20 r2 fill=canvas
+tasks/v24a/label Text 267.5 479 start "Active LTS" widths=69.6 font=14/400 "Geist ED" fill=text
+tasks/v24m/bar Rect 257.5 500 96.5 20 r3 fill=accent
+tasks/v24m/halo Rect 161.1 500 88.4 20 r2 fill=canvas
+tasks/v24m/label Text 163.1 515 start "Maintenance" widths=84.4 font=14/400 "Geist ED" fill=text
+axis/top/0 Text 80.6 72.3 middle "2024" widths=30.8 font=12/500 "Geist ED" fill=text2
+axis/top/1 Text 143.9 72.3 middle "2025" widths=30.9 font=12/500 "Geist ED" fill=text2
+axis/top/2 Text 207 72.3 middle "2026" widths=30.5 font=12/500 "Geist ED" fill=text2
+axis/top/3 Text 270.1 72.3 middle "2027" widths=29.6 font=12/500 "Geist ED" fill=text2
+axis/top/4 Text 333.2 72.3 middle "2028" widths=30.7 font=12/500 "Geist ED" fill=text2

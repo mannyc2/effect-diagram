@@ -8,8 +8,14 @@ import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
+import * as contrastDark from "../examples/code/check-contrast-dark.ts"
+import * as ganttCheck from "../examples/code/check-gantt-missing-dependency.ts"
 import { RouteNetwork } from "../examples/code/custom-route-strip.ts"
 import * as kanbanDrag from "../examples/code/drag-kanban-cards.ts"
+import * as layers from "../examples/code/effect-layers-fonts.ts"
+import * as schemaProblems from "../examples/code/effect-schema-problems.ts"
+import * as csvSeries from "../examples/code/format-csv-series.ts"
+import * as five from "../examples/code/format-five-languages.ts"
 import * as roundtrip from "../examples/code/format-mermaid-roundtrip.ts"
 import * as lightDark from "../examples/code/look-light-dark-system.ts"
 import * as uswds from "../examples/code/look-uswds-tokens.ts"
@@ -19,6 +25,7 @@ import * as edit from "../examples/code/motion-edit-plays.ts"
 import * as reduced from "../examples/code/motion-reduced.ts"
 import * as pngCli from "../examples/code/png-cli-draw.ts"
 import * as room from "../examples/code/room-phone-desktop.ts"
+import * as testFont from "../examples/code/testing-testfont.ts"
 import { alsoAs, at, prepareExample } from "../src/draw.ts"
 import type { Example } from "../src/Example.ts"
 import { data, examples, read } from "../src/files.ts"
@@ -44,6 +51,56 @@ const inFolder = <A>(f: (dir: string) => A): A => {
 const recorded = (file: string): unknown => JSON.parse(data(file).text).turns
 
 const checks: Readonly<Record<string, () => void | Promise<void>>> = {
+  "format-five-languages": () => {
+    // Each of the five texts reads back, by its own codec, to the model the Mermaid gave.
+    expect(Object.keys(five.texts)).toEqual(["mermaid", "yaml", "json", "json5", "toml"])
+    for (const [language, model] of Object.entries(five.readBack)) expect(model, language).toEqual(five.model)
+  },
+  "format-csv-series": () => {
+    // The first column names the rows, the mean is the one series; the text is what the codec wrote for it.
+    expect(csvSeries.model.series.map((s) => [s.kind, s.title])).toEqual([["line", "CO₂ (ppm), annual mean"]])
+    expect(csvSeries.model.rows[0]).toEqual({ label: "1959", values: [315.98] })
+    expect(csvSeries.model.rows.length).toBe(67)
+    expect(csvSeries.model.x).toEqual({ title: "year", min: 1959, max: 2025 })
+    expect(byId("format-csv-series").text).toBe(csvSeries.text)
+    expect(csvSeries.readBack).toEqual(csvSeries.model)
+  },
+  "check-gantt-missing-dependency": () => {
+    // One problem, at the model's path and the text's span, with the fix that retargets it.
+    const [problem] = ganttCheck.problems
+    expect(ganttCheck.problems).toHaveLength(1)
+    expect(problem).toMatchObject({ code: "dangling-ref", at: "/tasks/v24a/after/0" })
+    expect(ganttCheck.underlined(problem?.span)).toBe("Active LTS :v24a, after v24curent, 2026-10-20")
+    expect(problem?.fix).toEqual([
+      expect.objectContaining({ op: "replace", path: "/tasks/v24a/after/0", value: "v24c" })
+    ])
+  },
+  "check-contrast-dark": () => {
+    // The swapped token is the one problem, in dark only; its fix passes the audit.
+    expect(contrastDark.problems.map((p) => [p.code, p.at])).toEqual([["low-contrast", "/dark/text"]])
+    expect(contrastDark.again).toEqual([])
+  },
+  "effect-schema-problems": () => {
+    // The Schema alone fails; the problems name both issues at their pointers, and the fix makes the input check.
+    expect(schemaProblems.decoded._tag).toBe("Failure")
+    expect(schemaProblems.problems.map((p) => [p.code, p.at])).toEqual([
+      ["unknown-field", "/entities/NODE/attributes/1/nmae"],
+      ["missing-field", "/entities/NODE/attributes/1/name"]
+    ])
+    expect(schemaProblems.fixed._tag).toBe("Success")
+  },
+  "testing-testfont": () => {
+    // Every label is 7 px a character at 14 px, and every node is its label and 14 px each side.
+    for (const n of testFont.nodes) {
+      expect(n.measured, n.part).toBe(n.label.length * 7)
+      expect(n.width, n.part).toBe(n.label.length * 7 + 28)
+    }
+  },
+  "effect-layers-fonts": () => {
+    // The same program under two Layers: Geist's tables and the test font measure the same label apart.
+    expect(layers.widthOf(layers.drawn.geist.scene, "Mermaid text")).toBeCloseTo(87.7, 1)
+    expect(layers.widthOf(layers.drawn.testFont.scene, "Mermaid text")).toBe(84)
+  },
   "look-light-dark-system": () => {
     // One scene written three ways: the same marks in the same places, only the colours differ.
     expect(lightDark.marks(lightDark.svg.dark)).toBe(lightDark.marks(lightDark.svg.light))

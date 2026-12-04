@@ -4039,5 +4039,5 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   first load the row weighs is unchanged; the search reads title, types, features, story and cite, never the head,
   so it finds the same entries. The brief's "lower the row to the new measurement plus 10%" assumed the cap lowers
   the page; it would be 31,800, so the row takes the measurement rounded up instead, as these entries do.
-- Win it back: the cards past the first screen could come with the deferred state rather than in index.html, or a
-  card's alt text could stop at the summary's first sentence.
+- Win it back: the cards past the first screen could come with the deferred state rather than in index.html; the
+  cards' alt text, each drawing's summary, is lane docs-weight's to shorten (queued), so it stays as it is here.

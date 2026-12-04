@@ -3391,6 +3391,11 @@
         "budget": 135900,
         "measured": 123482,
         "from": "step 14, first measured at 163b2e59 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "room-morph": {
+        "budget": 8400,
+        "measured": 7563,
+        "from": "step 13, first measured at 3b879151 (bun bench/gates/bytes.ts)"
       }
     }
   }

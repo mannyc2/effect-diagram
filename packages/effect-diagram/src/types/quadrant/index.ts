@@ -22,6 +22,12 @@ export const QuadrantChart = /*#__PURE__*/ (() =>
   Diagram.make(Model, {
     ...drawable,
     describe,
+    // dprint-ignore: a table, one row per code
+    codes: [
+      { code: "quadrantChart/empty", severity: "warning", summary: "The chart has no points and no quadrant names." },
+      { code: "quadrantChart/class", severity: "warning", summary: "A point takes a class that is not defined: it is drawn plain.", fix: "names the nearest defined class" },
+      { code: "quadrantChart/color", severity: "warning", summary: "A point's or class's colour that is not a CSS colour: the look's is drawn." }
+    ],
     guide: {
       use: "Things placed by two judgements into four named groups: effort against impact, urgency against importance.",
       avoid: "Exact values (an xychart or a table), or more than a few dozen points (their labels crowd).",

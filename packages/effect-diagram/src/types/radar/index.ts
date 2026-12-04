@@ -42,6 +42,12 @@ export const Radar = /*#__PURE__*/ (() =>
     ...drawable,
     describe,
     table,
+    // dprint-ignore: a table, one row per code
+    codes: [
+      { code: "radar/empty", severity: "warning", summary: "The radar has no axes and no curves." },
+      { code: "radar/axes", severity: "warning", summary: "Curves on fewer than the 3 axes a shape needs." },
+      { code: "radar/range", severity: "warning", summary: "A scale whose top is not above its minimum (drawn one unit tall), or a value past the scale (drawn at its end)." }
+    ],
     guide: {
       use: "A few things scored on the same handful of measures: products on features, players on skills.",
       avoid: "Many axes or many curves (the shapes blur), or measures with no common scale (an xychart per measure).",

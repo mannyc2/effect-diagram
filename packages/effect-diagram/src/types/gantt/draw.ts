@@ -433,10 +433,10 @@ export const drawing: Diagram.Drawing<Gantt> = (model, context) => {
   shade(G, A, R, y0)
   const [width, look] = [
     stacked ? Math.max(W, G.needed) : G.needed,
-    K.styled(context.look, "gantt", keyedOf(G), model.look?.rules)
+    K.styled(context.look, "gantt", () => keyedOf(G), model.look?.rules)
   ]
   return Run.done(
-    K.scene("gantt", [width, bottom + margin], [...G.behind, ...G.marks].flatMap(look.paint), {
+    K.scene("gantt", [width, bottom + margin], look.paint([...G.behind, ...G.marks]), {
       title: model.title,
       description: model.description ?? describe(model),
       given: room,

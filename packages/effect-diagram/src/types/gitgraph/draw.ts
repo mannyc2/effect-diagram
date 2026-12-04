@@ -202,9 +202,9 @@ export const drawing: Diagram.Drawing<GitGraph> = (model, context) => {
     }
   })
   const width = Math.max(margin + solved.width + margin, title === undefined ? 0 : title.box.width + 2 * margin)
-  const look = K.styled(context.look, "gitGraph", keyed, model.look?.rules)
+  const look = K.styled(context.look, "gitGraph", () => keyed, model.look?.rules)
   return Run.done(
-    K.scene("gitGraph", [width, top + solved.height + margin], [...behind, ...marks].flatMap(look.paint), {
+    K.scene("gitGraph", [width, top + solved.height + margin], look.paint([...behind, ...marks]), {
       title: model.title,
       description: model.description ?? describe(model),
       given: room,

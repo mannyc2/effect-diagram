@@ -122,7 +122,12 @@ export interface Grammar<M> {
 
 export const make = <M>(grammar: Grammar<M>): Grammar<M> => grammar
 
-/** Reads text; each problem has a span. A `%%{init}%%` line is a comment here: `Mermaid.read` applies it. Plain. */
+/**
+ * Reads text; each problem has a span. A `%%{init}%%` line is a comment here: `Mermaid.read` applies it. The read's
+ * `Context.state` starts empty here; through `Mermaid.read` it starts with the front matter at the key
+ * `mermaid/front`, the directives' config merged under its `config`, so a line can depend on it (gitGraph's
+ * `mainBranchName`). Plain.
+ */
 export const read: <M>(
   grammar: Grammar<M>
 ) => (text: string) => { readonly model: M; readonly problems: ReadonlyArray<Problem.Problem> } = Plain.read

@@ -144,9 +144,9 @@ export const drawing: Diagram.Drawing<Journey> = (model, context) => {
     behind.push(K.path("line", "edge", undefined, K.poly(path), { stroke: "edge", strokeWidth: m.stroke.edge }))
   }
   const width = Math.max(solved.width, title?.box.width ?? 0) + 2 * margin
-  const look = K.styled(context.look, "journey", keyed, model.look?.rules)
+  const look = K.styled(context.look, "journey", () => keyed, model.look?.rules)
   return Run.done(
-    K.scene("journey", [width, top + solved.height + margin], [...behind, ...marks].flatMap(look.paint), {
+    K.scene("journey", [width, top + solved.height + margin], look.paint([...behind, ...marks]), {
       title: model.title,
       description: model.description ?? describe(model),
       given: room,

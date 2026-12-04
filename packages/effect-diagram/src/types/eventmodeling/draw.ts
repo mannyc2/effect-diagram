@@ -185,12 +185,8 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, context) => {
     const i = frames.findIndex((f) => f.id === id)
     return i >= 0 ? [lineOf(i)] : /^frames\//.test(id) ? [id] : []
   }
-  const keyed: K.Keyed = [
-    ...frames.map((f, i) => ["frames", keys[i] ?? "", f, lineOf(i)] as const),
-    ...(model.notes ?? []).map((n, i) => ["notes", `#${i}`, n, `notes/#${i}`] as const),
-    ...(model.specifications ?? []).map((n, i) => ["specifications", `#${i}`, n, `specifications/#${i}`] as const)
-  ]
-  const names = K.namer("eventmodeling", ids, keyed.slice(0, frames.length))
+  const framed = frames.map((f, i) => ["frames", keys[i] ?? "", f, lineOf(i)] as const)
+  const names = K.namer("eventmodeling", ids, framed)
   const tracks: Track.Tracks = stacked
     ? { x: ["list"], y: ["lanes", ...frames.map((_, i) => lineOf(i))], gap: { x: 0, y: gap.y } }
     : { x: ["lanes", ...frames.map((_, i) => lineOf(i))], y: [...lanes.map((_, k) => `lanes/${k}`), "notes"], gap }
@@ -281,9 +277,13 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, context) => {
     if (n.at < 0) problems.push(K.problem("omitted", "warning", `/${n.part}`, `${n.part} is on ${n.frame}, no frame`))
   }
   const full = Math.max(width + 2 * grid, title?.box.width ?? 0) + 2 * margin
-  const look = K.styled(context.look, "eventmodeling", keyed, model.look?.rules)
+  const look = K.styled(context.look, "eventmodeling", () => [
+    ...framed,
+    ...(model.notes ?? []).map((n, i) => ["notes", `#${i}`, n, `notes/#${i}`] as const),
+    ...(model.specifications ?? []).map((n, i) => ["specifications", `#${i}`, n, `specifications/#${i}`] as const)
+  ], model.look?.rules)
   return Run.done(
-    K.scene("eventmodeling", [full, top + height + 2 * grid + margin], [...behind, ...marks].flatMap(look.paint), {
+    K.scene("eventmodeling", [full, top + height + 2 * grid + margin], look.paint([...behind, ...marks]), {
       title: model.title,
       description: model.description ?? describe(model),
       given: room,

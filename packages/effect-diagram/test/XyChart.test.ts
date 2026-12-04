@@ -225,6 +225,31 @@ describe("XyChart", () => {
     expect(sparse.every((k) => k.paint?.fill !== "none")).toBe(true)
   })
 
+  it("keeps each bar's value clear of its neighbours', taking a narrower form where the columns leave no room", () => {
+    const values = [[1200, 1250, 1180], [1300, 1280, 1310], [1400, 1410, 1390], [1500, 1490, 1520]]
+    const model: Model = {
+      showValues: true,
+      series: [{ kind: "bar" }, { kind: "bar" }, { kind: "bar" }],
+      rows: values.map((v, i) => ({ label: `Q${i + 1}`, values: v }))
+    }
+    for (const width of [390, 768, 1440]) {
+      const { scene, problems } = draw(model, width)
+      expect(codes(problems), `${width}`).not.toContain("overlap")
+      const boxes = scene.marks.filter((k) => k.role === "series" || k.id.endsWith(".value")).map((k) => ({
+        id: k.id,
+        b: Scene.bounds([k])
+      }))
+      const meets = boxes.flatMap((a) =>
+        boxes.filter((c) =>
+          a.id < c.id && a.id.endsWith(".value") && a.b.x < c.b.x + c.b.width - 0.5 && c.b.x < a.b.x + a.b.width - 0.5 &&
+          a.b.y < c.b.y + c.b.height - 0.5 && c.b.y < a.b.y + a.b.height - 0.5 && !c.id.startsWith(a.id.slice(0, -6))
+        ).map((c) => `${a.id} on ${c.id}`)
+      )
+      expect(meets, `${width}`).toEqual([])
+    }
+    expect(draw(model, 1440).scene.fit.form).toBe("columns")
+  })
+
   it("writes to Mermaid only what it holds, says what it drops, and never writes a gap as a value", () => {
     const model: Model = {
       series: [{ id: "annual", kind: "line", title: "Annual" }, { id: "decade", kind: "line" }, { kind: "bar" }, {

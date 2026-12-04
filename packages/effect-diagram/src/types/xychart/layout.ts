@@ -458,9 +458,11 @@ const upright = (p: Prep, out: Lists): Frame => {
       if (model.showValues !== true) return
       const text = fmt(v)
       const box = measure({ text, font: fonts.value })
-      // A value wider than its bar and the gaps beside it needs a wider chart.
-      if (box.width > sub + step * padding - g) {
-        need = Math.max(need, (box.width + g) / ((1 - padding) / Math.max(1, barSeries.length) + padding))
+      // A value stays over its own bar, and half the gap beside its group: one wider needs a wider chart. Bars side
+      // by side have no gap between them, so there a value is no wider than its bar's slot.
+      const nb = Math.max(1, barSeries.length)
+      if (box.width > (nb > 1 ? sub : sub + step * padding) - g) {
+        need = Math.max(need, (box.width + g) / (nb > 1 ? (1 - padding) / nb : 1))
       }
       const [pieces, top] = [
         [{ text, box, font: fonts.value, series: s }],

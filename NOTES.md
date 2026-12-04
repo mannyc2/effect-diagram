@@ -2564,3 +2564,69 @@ their families' trailers. None was cut.
   the bundle's module order once `network` imports the kit: its minified code is 126,391 B either way, the same
   statements in another order), the toy page +185, the others 26 B or less. The rows rise through this lane's
   FRICTION.md entries.
+
+## Step 13: examples (ex-features)
+
+Lane ex-features built catalog §B's feature rows, "The character" aside: 42 examples, at least three in every group
+whose rows the library can draw, W5 to W11 among them. Choices the guide and the catalog leave open:
+
+- **The example format grew four fields** (apps/docs/src/Example.ts, README.md): `look` (a `Look.override`, used by
+  every drawing of the example), `code` (a file under `examples/code`, shown whole on the sheet and run by
+  `test/code.test.ts`, where each example with code has a check that its story holds), `diagram` (the example's own
+  type when its first type is `custom`; the sheet calls it "A type of its own" and links `/g/plain#custom`) and
+  `also` (more drawings under the first: another type, another `text` in the same format, one `scheme`, or one
+  `width`). `draw.ts`'s `alsoOf` prepares them; `build.ts` and `views.ts` draw them. Data files may be CSV or text
+  as well as JSON. tsconfig.base.json lets `examples/code` run bins and Node APIs, as `scripts` already could.
+- **Shared tests made to grow:** pages.test.ts picks a type's one-liner by catalog order, examples.test.ts checks
+  that every example is a catalog row instead of counting examples, and search.test.ts compares each query with the
+  entries its facets pick, so a new example breaks none of them.
+- **Own data is written by apps/docs/scripts/features.ts** (catalog §D), each file with the commit it read: the
+  lanes (git), the ready gate's stages (bench/ready.ts on `rewrite` and at two commits), bytes per entry (the bytes
+  gate's measured column in bench/budgets.json), commits per day (`git log --all`), the catalog's coverage, and three
+  recorded agent sessions. Replaying a session in its test must answer what was recorded; no model is called.
+- **Generative UI rows replay hand-written answers** (examples/data/genui-answers.json: chunks as a model would
+  stream them, cut mid-token on purpose) through `Diagram.prefixes`. No recording of a real model exists.
+- **Sources replaced:** gantt-node-releases became Node's own release schedule JSON; er-gtfs-schedule became
+  er-osm-elements (format-five-languages, effect-schema-problems: the corpus has no GTFS ER); docs/cli.md does not
+  exist, so mcp-client-config cites the package README; genui-paste-text draws RFC 9293's Figure 5 (§3.3.2), not
+  §3.5; perf-bytes-per-import reads bench/budgets.json's measured column (bench/bytes.ts is the gate, not a data
+  file); the CLI rows use JSON where the catalog says YAML, since the CLI reads no YAML; kanban-repo-issues has no
+  issues to read, so the kanban rows draw the rewrite's lanes from git; layout-zoom-large draws the 66 modules of
+  flowchart-effect-module-graph (effect-modules.json holds 149 modules, not the catalog's 462).
+- **Custom types:** custom-route-strip (W5) and one grid type (examples/code/custom-grid.ts) for
+  custom-commit-calendar and custom-coverage-matrix, all through `Part.collection` and `Part.ref` and the public
+  entries only. The grid numbers its columns and writes a key below when their names don't fit above them.
+
+Findings, each kept as an example (id, type, width):
+
+- check-misspelt-node and cli-fix-yaml (flowchart, 390): the drawing fits at scale 0.87, text at 12.1 px.
+- room-phone-desktop (flowchart, 395 px and up): the wide form is chosen from 395 px with text at 12.13 px.
+- The rail form (flowchart, 390) keeps an author style's text colour but drops its fill: `style a
+  fill:#005ea2,color:#ffffff` puts white words on the white canvas (Scene.lint: 1.00:1), and `draw` reports
+  nothing. Found while building look-uswds-tokens, which now sets its colours as a look instead.
+- An XY chart with 67 categories (xychart, 1440) takes the compact form at 960×2068; format-csv-series uses a
+  numeric x axis instead, which fits.
+- A11y: `Diagram.describe` says "1 sections" (gantt), "1 flows" (agentflow), "1 requirements" (requirement). Tree
+  view notes never wrap (treeview, 390: 1626 px wide, scrolled, text floor) and its entries are under 24 px to press;
+  the grid's cells at 390 are too (custom-coverage-matrix, info). BoardView's live region (flowchart and kanban,
+  390): a drop is not confirmed (it still says the card is selected), an unlabeled edge is read as its key
+  ("edges/s9->s10, pinned."), Tab says nothing, and a zoom (`+`, `0`, the wheel) says nothing new.
+- Mermaid gantt with a dangling `after` is unreadable rather than salvaged (check-gantt-missing-dependency); the docs'
+  YAML field errors arrive as one syntax problem at "" where JSON gives pointers (effect-schema-problems).
+- CLI: `check --fix` writes the salvaged model, which drops the dangling edge rather than retargeting it
+  (cli-fix-yaml uses `edit --ops`); a failing `check` prints its JSON and then "ERROR (#1): DiagramError" with a
+  stack trace on stdout, and stderr stays empty (cli-check-in-ci).
+- `DrawOptions.previous` changes nothing in the built-in drawings: five edits drawn near the last match fresh ones
+  (1517 px either way), so layout-near-edits stays planned.
+- bench/budgets.json has a measured byte figure for 28 of the 33 type entries (perf-bytes-per-import draws those).
+
+Planned rows and what each lacks: room-slide-frame (no height constraint), layout-near-edits (`previous` unused),
+motion-steps-readme (no
+CSS-keyframes SVG writer), png-social-cards (no box or height for a 1200×630 card), png-copy-board (HTML-in-Canvas
+for the page's cards), a11y-elements-outline (no `Board.elements`), cli-describe, cli-sheet-types and
+cli-types-marks-look (no such commands), genui-blanks (no `[[blank]]` markers), genui-page-edit (step 14's
+patches), perf-layout-budgets (needs a docs island timing layout in the reader's browser; not built in this lane)
+and perf-drag-step (needs drag times recorded from bench/drag.ts; not built). The other rows left in each group
+need nothing missing; they were past this lane's turns.
+
+No issue for an upstream project came up.

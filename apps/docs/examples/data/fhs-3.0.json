@@ -1,0 +1,187 @@
+{
+  "source": "https://specifications.freedesktop.org/fhs/latest/ (rootRequirements, rootSpecificOptions, usrRequirements, usrSpecificOptions, varRequirements, varSpecificOptions)",
+  "fetched": "2026-12-04",
+  "note": "FHS 3.0 as FreeDesktop republished it in 2025; each table as the specification gives it, required directories then the specific options.",
+  "root": {
+    "required": [
+      {
+        "dir": "bin",
+        "description": "Essential command binaries"
+      },
+      {
+        "dir": "boot",
+        "description": "Static files of the boot loader"
+      },
+      {
+        "dir": "dev",
+        "description": "Device files"
+      },
+      {
+        "dir": "etc",
+        "description": "Host-specific system configuration"
+      },
+      {
+        "dir": "lib",
+        "description": "Essential shared libraries and kernel modules"
+      },
+      {
+        "dir": "media",
+        "description": "Mount point for removable media"
+      },
+      {
+        "dir": "mnt",
+        "description": "Mount point for mounting a filesystem temporarily"
+      },
+      {
+        "dir": "opt",
+        "description": "Add-on application software packages"
+      },
+      {
+        "dir": "run",
+        "description": "Data relevant to running processes"
+      },
+      {
+        "dir": "sbin",
+        "description": "Essential system binaries"
+      },
+      {
+        "dir": "srv",
+        "description": "Data for services provided by this system"
+      },
+      {
+        "dir": "tmp",
+        "description": "Temporary files"
+      },
+      {
+        "dir": "usr",
+        "description": "Secondary hierarchy"
+      },
+      {
+        "dir": "var",
+        "description": "Variable data"
+      }
+    ],
+    "options": [
+      {
+        "dir": "home",
+        "description": "User home directories (optional)"
+      },
+      {
+        "dir": "lib<qual>",
+        "description": "Alternate format essential shared libraries (optional)"
+      },
+      {
+        "dir": "root",
+        "description": "Home directory for the root user (optional)"
+      }
+    ]
+  },
+  "usr": {
+    "required": [
+      {
+        "dir": "bin",
+        "description": "Most user commands"
+      },
+      {
+        "dir": "lib",
+        "description": "Libraries"
+      },
+      {
+        "dir": "local",
+        "description": "Local hierarchy (empty after main installation)"
+      },
+      {
+        "dir": "sbin",
+        "description": "Non-vital system binaries"
+      },
+      {
+        "dir": "share",
+        "description": "Architecture-independent data"
+      }
+    ],
+    "options": [
+      {
+        "dir": "games",
+        "description": "Games and educational binaries (optional)"
+      },
+      {
+        "dir": "include",
+        "description": "Header files included by C programs"
+      },
+      {
+        "dir": "libexec",
+        "description": "Binaries run by other programs (optional)"
+      },
+      {
+        "dir": "lib<qual>",
+        "description": "Alternate Format Libraries (optional)"
+      },
+      {
+        "dir": "src",
+        "description": "Source code (optional)"
+      }
+    ]
+  },
+  "var": {
+    "required": [
+      {
+        "dir": "cache",
+        "description": "Application cache data"
+      },
+      {
+        "dir": "lib",
+        "description": "Variable state information"
+      },
+      {
+        "dir": "local",
+        "description": "Variable data for /usr/local"
+      },
+      {
+        "dir": "lock",
+        "description": "Lock files"
+      },
+      {
+        "dir": "log",
+        "description": "Log files and directories"
+      },
+      {
+        "dir": "opt",
+        "description": "Variable data for /opt"
+      },
+      {
+        "dir": "run",
+        "description": "Data relevant to running processes"
+      },
+      {
+        "dir": "spool",
+        "description": "Application spool data"
+      },
+      {
+        "dir": "tmp",
+        "description": "Temporary files preserved between system reboots"
+      }
+    ],
+    "options": [
+      {
+        "dir": "account",
+        "description": "Process accounting logs (optional)"
+      },
+      {
+        "dir": "crash",
+        "description": "System crash dumps (optional)"
+      },
+      {
+        "dir": "games",
+        "description": "Variable game data (optional)"
+      },
+      {
+        "dir": "mail",
+        "description": "User mailbox files (optional)"
+      },
+      {
+        "dir": "yp",
+        "description": "Network Information Service (NIS) database files (optional)"
+      }
+    ]
+  }
+}

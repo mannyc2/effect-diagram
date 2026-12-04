@@ -3,7 +3,8 @@
  * point's two are a `Drag.vary` of its own, solved so the dot sits under the pointer and kept inside the chart (0 to
  * 1 on each axis); the keyboard nudges each by 0.05. The vary reads its slope off the renders, so each render draws
  * the numbers it was asked for, to a billionth; the drop rounds them to thousandths, under a pixel at the widths the
- * chart takes. Every other part keeps the generated drags.
+ * chart takes. A page's own `Drag.onDrop` around this one maps the drop first, so it sees the numbers as solved.
+ * Every other part keeps the generated drags.
  *
  * @since 1.0.0
  */

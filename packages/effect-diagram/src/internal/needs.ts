@@ -14,9 +14,7 @@ import type { Prepared } from "./graph.ts"
  * rank's row top to bottom; by any other engine, its widest part, which any placement spans.
  */
 const least = (g: Layout.Graph, s: Layout.Spacing, engine: Layout.Engine): number => {
-  if (engine === Compose.layered && g.rules.length === 0) {
-    return g.direction === "TB" || g.direction === "BT" ? Layered.rowExtent(g, s) : Layered.flowExtent(g, s)
-  }
+  if (engine === Compose.layered && g.rules.length === 0) return Layered.leastExtent(g, s)
   let widest = 0
   for (const n of g.nodes) widest = Math.max(widest, n.width)
   return widest

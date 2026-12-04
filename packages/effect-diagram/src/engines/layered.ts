@@ -1067,32 +1067,25 @@ const makeRun = (graph: Layout.Graph, spacing: Layout.Spacing): Run.Run<Layout.P
 }
 
 /**
- * The least width a left-to-right placement of a flat graph with no rules spans, from its ranks alone: each rank of
- * nodes as wide as its widest, a gap between ranks (half a rank's when lines carry labels, which ride half ranks).
+ * The least width a placement of a flat graph with no rules spans, from its ranks alone. Left to right, each rank as
+ * wide as its widest node, a gap between ranks (half a rank's when lines carry labels, which ride half ranks); top to
+ * bottom, its widest rank, the rank's nodes side by side, a node gap apart (a line's where a part has no size, as
+ * `gap` keeps them).
  */
-export const flowExtent = (g: Layout.Graph, s: Layout.Spacing): number => {
+export const leastExtent = (g: Layout.Graph, s: Layout.Spacing): number => {
+  const tb = g.direction === "TB" || g.direction === "BT"
   const [index, half] = [indexOf(g), g.edges.some((e) => (e.label?.width ?? 0) > 0)]
-  const { rank } = ranks(g, index, acyclic(g, index), half ? 2 : 1, false)
-  const wide = new Map<number, number>()
-  g.nodes.forEach((n, v) => wide.set(rank[v] ?? 0, Math.max(wide.get(rank[v] ?? 0) ?? 0, n.width)))
-  let sum = (wide.size - 1) * (half ? s.rank / 2 : s.rank)
-  for (const w of wide.values()) sum += w
-  return Math.max(0, sum)
-}
-
-/**
- * The least width a top-to-bottom placement of a flat graph with no rules spans: its widest rank, the rank's nodes
- * side by side, each a node gap from the next (a line's gap where a part has no size, as `gap` keeps them).
- */
-export const rowExtent = (g: Layout.Graph, s: Layout.Spacing): number => {
-  const [index, half] = [indexOf(g), g.edges.some((e) => (e.label?.width ?? 0) > 0)]
-  const { rank } = ranks(g, index, acyclic(g, index), half ? 2 : 1, true)
-  const gap = g.nodes.some((n) => n.width === 0 && n.height === 0) ? Math.min(s.node, s.edge) : s.node
-  const row = new Map<number, number>()
-  g.nodes.forEach((n, v) => row.set(rank[v] ?? 0, (row.get(rank[v] ?? 0) ?? -gap) + n.width + gap))
-  let most = 0
-  for (const w of row.values()) most = Math.max(most, w)
-  return most
+  const { rank } = ranks(g, index, acyclic(g, index), half ? 2 : 1, tb)
+  const zero = g.nodes.some((n) => n.width === 0 && n.height === 0)
+  const gap = !tb ? (half ? s.rank / 2 : s.rank) : zero ? Math.min(s.node, s.edge) : s.node
+  const by = new Map<number, number>()
+  g.nodes.forEach((n, v) => {
+    const at = by.get(rank[v] ?? 0)
+    by.set(rank[v] ?? 0, tb ? (at ?? -gap) + n.width + gap : Math.max(at ?? 0, n.width))
+  })
+  let [sum, most] = [-gap, 0]
+  for (const w of by.values()) [sum, most] = [sum + w + gap, Math.max(most, w)]
+  return tb ? most : Math.max(0, sum)
 }
 
 /** The flat layered engine; `Layout.layered` is this one run through the composer. */

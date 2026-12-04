@@ -60,7 +60,9 @@ const shapes = (): Record<string, Look.ShapeDef> =>
 export const describe = (model: ArchitectureDiagram): string => {
   const head = model.title === undefined ? "An architecture diagram" : `${model.title}: an architecture diagram`
   const first = model.services.slice(0, 4).map((s) => s.label ?? s.id).join("; ")
-  const counts = `${counted(model.services.length, "service")} and ${counted(model.edges.length, "edge")}`
+  const counts = `${counted(model.services.length, "service", "services")} and ${
+    counted(model.edges.length, "edge", "edges")
+  }`
   return `${head} of ${counts}${first === "" ? "" : `: ${first}`}.`
 }
 

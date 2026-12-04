@@ -58,7 +58,7 @@ export const describe = (model: BlockDiagram): string => {
   const shown = model.blocks.filter((b) => b.kind !== "space")
   const head = model.title === undefined ? "A block diagram" : `${model.title}: a block diagram`
   const first = shown.slice(0, 4).map((b) => b.label ?? b.id).join("; ")
-  const counts = `${counted(shown.length, "block")} and ${counted(model.edges.length, "edge")}`
+  const counts = `${counted(shown.length, "block", "blocks")} and ${counted(model.edges.length, "edge", "edges")}`
   return `${head} of ${counts}${first === "" ? "" : `: ${first}`}.`
 }
 

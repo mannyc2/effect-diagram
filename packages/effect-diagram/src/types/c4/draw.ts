@@ -49,8 +49,10 @@ export const describe = (model: C4Diagram): string => {
   const head = `${model.title === undefined ? "A" : `${model.title}: a`} C4 ${model.level ?? "context"} diagram`
   const first = model.elements.slice(0, 4).map((e) => e.label ?? e.id).join("; ")
   const boundaries = counted(model.boundaries?.length ?? 0, "boundary", "boundaries")
-  const counts = `${counted(model.elements.length, "element")}, ${boundaries}`
-  return `${head} of ${counts} and ${counted(model.relations.length, "relation")}${first === "" ? "" : `: ${first}`}.`
+  const counts = `${counted(model.elements.length, "element", "elements")}, ${boundaries}`
+  return `${head} of ${counts} and ${counted(model.relations.length, "relation", "relations")}${
+    first === "" ? "" : `: ${first}`
+  }.`
 }
 
 export const drawing: Diagram.Drawing<C4Diagram> = (model, context) => {

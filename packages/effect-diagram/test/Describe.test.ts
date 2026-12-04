@@ -141,6 +141,28 @@ describe("Diagram.describe", () => {
     120_000
   )
 
+  it("says each count with a word that agrees with it, of every type's guide example and of one of each part", () => {
+    // The guide example with each list of parts cut to its first: one step, one line, one section.
+    const one = (model: unknown) =>
+      Object.fromEntries(Object.entries(model ?? {}).map(([k, v]) => [k, Array.isArray(v) ? v.slice(0, 1) : v]))
+    // A word for many: "sections", not "class", "status" or "series" (one or many).
+    const many = (word: string) => /s$/.test(word) && !/(ss|us|is|series)$/.test(word)
+    // A count and the word it counts ("2 use cases", "1 bar series"); "scored 1 to 5 of 5" counts nothing.
+    const counts = (text: string) => [
+      ...text.matchAll(/(?<![\w.,:-])(\d+) (?!(?:to|of|in|on|and|or)\b)((?:bar |line |use )?[a-z]+)/g)
+    ]
+    const wrong: Array<string> = []
+    for (const type of TYPES) {
+      const said = [type.guide.example, one(type.guide.example)].map((model) => Diagram.describe(type)(model))
+      // The words a count of one takes, so a count of two or none that takes one is wrong too.
+      const ones = new Set(said.flatMap((text) => counts(text).flatMap(([, n, word]) => (n === "1" ? [word] : []))))
+      for (const [all, n, word] of said.flatMap(counts)) {
+        if (n === "1" ? many(word ?? "") : ones.has(word ?? "") && !many(word ?? "")) wrong.push(`${type.name}: ${all}`)
+      }
+    }
+    expect(wrong).toEqual([])
+  })
+
   it.effect("is what a board's snapshot says: the scene's description", () =>
     Effect.gen(function*() {
       const example = Kanban.guide.example as KanbanModel

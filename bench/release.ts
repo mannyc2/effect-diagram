@@ -581,6 +581,48 @@ const ab = async (): Promise<Result> => {
 /** The codes that say a drawing gave something up at its width: a word lost with one of them is not silent. */
 const SAYS_LOSS = new Set(["omitted", "overflow", "moved-label", "thinned-ticks", "form-changed", "lossy"])
 
+// The words of a drawing's texts as audit.ts splits them (its `texts` and `words`), each text with its `data-mark`,
+// so the width rows can leave out what the budgets row leaves out: a word broken after its hyphen ("mobile-" and
+// "first"), a word that differs only in its outer punctuation ("7B:" against "7B"), and, where the drawing reports
+// `thinned-ticks`, the labels of the axis ticks it thinned (a tick's mark ends in its index: `axis/top/3`, `axis.3`).
+const unescapeXml = (s: string): string =>
+  s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"").replace(/&#39;/g, "'").replace(/&amp;/g, "&")
+const textsOf = (file: string): Array<{ readonly mark: string; readonly words: Array<string> }> => {
+  if (!fs.existsSync(file)) return []
+  return [...fs.readFileSync(file, "utf8").matchAll(/<text\b([^>]*)>([\s\S]*?)<\/text>/g)].map(([, attrs, t]) => {
+    const spans = [...t!.matchAll(/<tspan\b[^>]*>([\s\S]*?)<\/tspan>/g)].map(([, x]) =>
+      unescapeXml(x!.replace(/<[^>]+>/g, ""))
+    )
+    const parts = spans.length > 0 ? spans : [unescapeXml(t!.replace(/<[^>]+>/g, ""))]
+    const words: Array<string> = []
+    for (const w of parts.join(" ").split(/\s+/).filter(Boolean)) {
+      const last = words.at(-1)
+      if (last !== undefined && last.length > 1 && last.endsWith("-")) words[words.length - 1] = last + w
+      else words.push(w)
+    }
+    return { mark: /\bdata-mark="([^"]*)"/.exec(attrs!)?.[1] ?? "", words }
+  })
+}
+const bareWord = (w: string): string => w.replace(/^[\p{P}\p{S}]+|[\p{P}\p{S}]+$/gu, "")
+const TICK_MARK = /^axis(?:[./][^./]+)*[./]\d+$/
+/** The words a room's drawing loses against the plain one, with those three left out. */
+const lostLeftOut = (out: string, name: string, room: number, thinned: boolean): Array<string> => {
+  const plainTexts = textsOf(path.join(out, "draw/default", `${name}.svg`))
+  const ticks = new Set(
+    thinned ? plainTexts.filter((t) => TICK_MARK.test(t.mark)).flatMap((t) => t.words.map(bareWord)) : []
+  )
+  const tally = (ts: ReadonlyArray<{ readonly words: Array<string> }>): Map<string, number> => {
+    const m = new Map<string, number>()
+    for (const t of ts) for (const w of t.words.map(bareWord).filter(Boolean)) m.set(w, (m.get(w) ?? 0) + 1)
+    return m
+  }
+  const base = tally(plainTexts)
+  const got = tally(textsOf(path.join(out, `draw/room${room}`, `${name}.svg`)))
+  const lost: Array<string> = []
+  for (const [w, k] of base) for (let i = 0; i < k - (got.get(w) ?? 0); i++) if (!ticks.has(w)) lost.push(w)
+  return lost
+}
+
 /** r11's render audit over every type's corpus at once, judged by the width and looks rows. */
 const audit = async (): Promise<Result> => {
   const out = path.join(dir, "audit")
@@ -611,31 +653,44 @@ const audit = async (): Promise<Result> => {
   const typeOf = (name: string) => name.replace(/-\d{3}$/, "")
   const rows: Array<Row> = []
   // The width row: no word lost without a problem, every drawing inside its room or saying `scrolls`, no text under
-  // 12 px; and the clean counts at 390 px the row lists.
+  // 12 px; and the clean counts at 390 px the row lists. A word broken after its hyphen or differing only in its outer
+  // punctuation is not lost (the row's "counting hyphens" and "punctuation left out"; NOTES: flowchart #111, wardley
+  // #18, xychart's "7B:"); a drawing with no text (gantt-006 has no task) has no text under any size.
   const silent: Array<string> = []
+  const hyphened: Array<string> = []
   const unsaid: Array<string> = []
   const small: Array<string> = []
+  const textless = new Set<string>()
   for (const [name, d] of Object.entries(D)) {
     for (const w of [390, 768, 1440]) {
       const at = d.widths[w]
       const codes = codesOf(problemsAt(name, w))
       if (at.lost > 0 && ![...codes].some((c) => SAYS_LOSS.has(c))) {
-        silent.push(`${name} at ${w}: ${at.lostSample.slice(0, 4).join(" ")}`)
+        const lost = lostLeftOut(out, name, w, false)
+        if (lost.length > 0) silent.push(`${name} at ${w}: ${lost.slice(0, 4).join(" ")}`)
+        else hyphened.push(`${name} at ${w} (${at.lostSample.slice(0, 4).join(" ")})`)
       }
       if (at.overflowPx > 0 && !codes.has("scrolls")) unsaid.push(`${name} at ${w}: ${fmt(at.overflowPx)} px`)
-      if (at.natTextMin < B.width.textUnderPx) small.push(`${name} at ${w}: ${fmt(at.natTextMin)} px`)
+      if (at.natTextMin === null || at.natTextMin === undefined) textless.add(name)
+      else if (at.natTextMin < B.width.textUnderPx) small.push(`${name} at ${w}: ${fmt(at.natTextMin)} px`)
     }
   }
   const sample = (
     xs: Array<string>
   ) => (xs.length === 0 ? undefined : `${xs.slice(0, 6).join("; ")}${xs.length > 6 ? `; ${xs.length - 6} more` : ""}`)
+  const notes = (...xs: Array<string | undefined>) => xs.filter((x) => x !== undefined).join("; ") || undefined
   rows.push(
     judge(
       "width: words lost with no problem saying so (drawings x widths)",
       silent.length,
       "count",
       B.width.silentLosses,
-      { note: sample(silent) }
+      {
+        note: notes(
+          sample(silent),
+          hyphened.length > 0 ? `not lost, broken after a hyphen or in punctuation: ${sample(hyphened)}` : undefined
+        )
+      }
     )
   )
   rows.push(
@@ -645,12 +700,19 @@ const audit = async (): Promise<Result> => {
   )
   rows.push(
     judge(`width: text under ${B.width.textUnderPx} px at natural size (drawings x widths)`, small.length, "count", 0, {
-      note: sample(small)
+      note: notes(sample(small), textless.size > 0 ? `no text to measure: ${[...textless].join(", ")}` : undefined)
     })
   )
-  const clean = (types: ReadonlyArray<string>) =>
-    Object.entries(D).filter(([n, d]) => types.includes(typeOf(n)) && d.widths[390].clean).length
-  const count = (types: ReadonlyArray<string>) => Object.keys(D).filter((n) => types.includes(typeOf(n))).length
+  // The clean counts at 390 px. The row's figures were counted over the spikes' inputs ("6 of 16" gantt), which are not
+  // the corpus's (11 gantt today), so a count is held at the row's share of the corpus's drawings; where the row says
+  // what it leaves out ("16 of 16 with generated tick labels left out, each thinning reported"; "14 of 14 with
+  // punctuation left out"), that form is the one held, for every drawing, and r11's own count is in the note.
+  const ofTypes = (types: ReadonlyArray<string>) => Object.entries(D).filter(([n]) => types.includes(typeOf(n)))
+  const cleanLeftOut = (name: string, d: any): boolean => {
+    const at = d.widths[390]
+    const fits = at.overflowPx === 0 && (at.natTextMin === null || at.natTextMin >= 11)
+    return fits && lostLeftOut(out, name, 390, codesOf(problemsAt(name, 390)).has("thinned-ticks")).length === 0
+  }
   const listed: Array<readonly [string, ReadonlyArray<string>]> = [
     ["flowchart", ["flowchart"]],
     ["sequence", ["sequence"]],
@@ -659,16 +721,48 @@ const audit = async (): Promise<Result> => {
   ]
   for (const [key, types] of listed) {
     const text = String(B.width.clean390AtLeast[key] ?? "")
-    const least = Number(/^(\d+) of/.exec(text)?.[1])
-    rows.push(
-      judge(
-        `width: ${key} clean at 390 px (r11's rule), of ${count(types)}`,
-        clean(types),
-        "count",
-        quick ? undefined : least,
-        { atLeast: true, note: text }
+    const strict = /^(\d+) of (\d+)/.exec(text)
+    const leftOut = /(\d+) of (\d+) with ([^;(]+?) left out/.exec(text)
+    const drawings = ofTypes(types)
+    const r11 = drawings.filter(([, d]) => d.widths[390].clean).length
+    if (leftOut !== null) {
+      const missed = drawings.filter(([n, d]) => !cleanLeftOut(n, d)).map(([n]) => n)
+      rows.push(
+        judge(
+          `width: ${key} clean at 390 px with ${leftOut[3]!.trim()} left out, of ${drawings.length}`,
+          drawings.length - missed.length,
+          "count",
+          quick ? undefined : drawings.length,
+          {
+            atLeast: true,
+            note: notes(
+              missed.length > 0 ? `not clean: ${missed.join(", ")}` : undefined,
+              `r11's rule ${r11} of ${drawings.length}`,
+              `the row: ${text}`
+            )
+          }
+        )
       )
-    )
+    } else {
+      const least = Number(strict?.[1])
+      const of = Number(strict?.[2])
+      const share = of === drawings.length ? least : Math.round((least / of) * drawings.length * 100) / 100
+      rows.push(
+        judge(
+          `width: ${key} clean at 390 px (r11's rule), of ${drawings.length}`,
+          r11,
+          "count",
+          quick ? undefined : share,
+          {
+            atLeast: true,
+            note: notes(
+              of === drawings.length ? undefined : `held at the row's share, ${least} of ${of}`,
+              `the row: ${text}`
+            )
+          }
+        )
+      )
+    }
   }
   const byType = new Map<string, { n: number; clean: [number, number, number] }>()
   for (const [name, d] of Object.entries(D)) {

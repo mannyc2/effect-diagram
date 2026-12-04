@@ -1080,6 +1080,21 @@ export const flowExtent = (g: Layout.Graph, s: Layout.Spacing): number => {
   return Math.max(0, sum)
 }
 
+/**
+ * The least width a top-to-bottom placement of a flat graph with no rules spans: its widest rank, the rank's nodes
+ * side by side, each a node gap from the next (a line's gap where a part has no size, as `gap` keeps them).
+ */
+export const rowExtent = (g: Layout.Graph, s: Layout.Spacing): number => {
+  const [index, half] = [indexOf(g), g.edges.some((e) => (e.label?.width ?? 0) > 0)]
+  const { rank } = ranks(g, index, acyclic(g, index), half ? 2 : 1, true)
+  const gap = g.nodes.some((n) => n.width === 0 && n.height === 0) ? Math.min(s.node, s.edge) : s.node
+  const row = new Map<number, number>()
+  g.nodes.forEach((n, v) => row.set(rank[v] ?? 0, (row.get(rank[v] ?? 0) ?? -gap) + n.width + gap))
+  let most = 0
+  for (const w of row.values()) most = Math.max(most, w)
+  return most
+}
+
 /** The flat layered engine; `Layout.layered` is this one run through the composer. */
 export const layered: Layout.Engine = {
   name: "layered",

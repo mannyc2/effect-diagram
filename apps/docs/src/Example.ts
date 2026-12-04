@@ -133,7 +133,14 @@ export const Body = Schema.Struct({
     text: Schema.optionalKey(Schema.String),
     scheme: Schema.optionalKey(Schema.Literals(["light", "dark"])),
     width: Schema.optionalKey(Schema.Finite)
-  })))
+  }))),
+  /**
+   * An island under the drawing, by its module's name under `src/islands` (`Timing`): the module renders it from the
+   * example (`render`) and hydrates it (`start`), and it starts on first use, so the sheet's first load carries none
+   * of it. With `drag`, a board of the page's own in the board's place (`Guess`): the module renders and hydrates
+   * the docs' board with the page's drags.
+   */
+  island: Schema.optionalKey(Schema.String)
 })
 export type Body = typeof Body.Type
 

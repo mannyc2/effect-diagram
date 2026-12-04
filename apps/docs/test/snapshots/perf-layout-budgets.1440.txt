@@ -1,0 +1,120 @@
+flowchart 728.9x1024
+border #808790 #6e757e
+canvas #ffffff #111418
+edge #565e69 #989fa8
+subtle #f5f7f9 #161a1f
+surface #ffffff #191d23
+text #1a2028 #eceff2
+text2 #535c66 #b5bbc2
+groups/g0 Rect 142.6 448 473 184 r12 fill=subtle
+groups/g1 Rect 199 104 467 96 r12 fill=subtle
+edges/n0->n1 Path 156.6 498 116.4 498 76.2 498 36 498 29.4 498 24 492.6 24 486 24 336 24 186 24 36 24 29.4 29.4 24 36 24 120.3 24 198.8 24 283.1 24 fill=none stroke=edge strokeWidth=1.5
+edges/n0->n1#head0 Path 281.6 20.4 284 21.6 286.4 22.8 288.8 24 286.4 25.2 284 26.4 281.6 27.6 281.6 25.2 281.6 22.8 281.6 20.4 z fill=edge
+edges/n0->n1#2 Path 156.6 510 116.4 510 76.2 510 36 510 29.4 510 24 504.6 24 498 24 348 24 198 24 48 24 41.4 29.4 36 36 36 120.3 36 198.8 36 283.1 36 fill=none stroke=edge strokeWidth=1.5
+edges/n0->n1#2#head0 Path 281.6 32.4 284 33.6 286.4 34.8 288.8 36 286.4 37.2 284 38.4 281.6 39.6 281.6 37.2 281.6 34.8 281.6 32.4 z fill=edge
+edges/n1->n2 Path 328.8 56 328.8 68 98.5 68 98.5 80 98.5 106 98.5 100.2 98.5 126.2 fill=none stroke=edge strokeWidth=1.5
+edges/n1->n2#head0 Path 102.1 124.8 100.9 127.2 99.7 129.6 98.5 132 97.3 129.6 96.1 127.2 94.9 124.8 97.3 124.8 99.7 124.8 102.1 124.8 z fill=edge
+edges/n1->n3 Path 288.8 48 264.2 48 239.6 48 215 48 208.4 48 203 53.4 203 60 203 93.7 203 127.3 203 161 203 163.8 205.3 166 208 166 209.7 166 205.6 166 207.2 166 fill=none stroke=edge strokeWidth=1.5
+edges/n1->n3#head0 Path 205.8 162.4 208.2 163.6 210.6 164.8 213 166 210.6 167.2 208.2 168.4 205.8 169.6 205.8 167.2 205.8 164.8 205.8 162.4 z fill=edge
+edges/n3->n4 Path 277.5 186 277.5 215.4 296.6 236.9 296.6 266.2 fill=none stroke=edge strokeWidth=1.5
+edges/n3->n4#head0 Path 300.2 264.8 299 267.2 297.8 269.6 296.6 272 295.4 269.6 294.2 267.2 293 264.8 295.4 264.8 297.8 264.8 300.2 264.8 z fill=edge
+edges/n3->n4#2 Path 277.5 186 263.8 218.4 280.3 240.6 294 266.9 fill=none stroke=edge strokeWidth=1.5
+edges/n3->n4#2#head0 Path 296.5 264 296.6 266.6 296.6 269.3 296.6 272 294.5 270.4 292.3 268.8 290.1 267.3 292.3 266.2 294.4 265.1 296.5 264 z fill=edge
+edges/n1->n5 Path 373.8 56 373.8 68 684 68 684 80 684 92 684 92 684 104 684 136 684 168 684 200 684 212 650.3 212 650.3 224 650.3 232 650.3 240 650.3 248 650.3 260 650.3 260 650.3 272 650.3 285.3 650.3 298.7 650.3 312 650.3 324 606.4 324 606.4 336 606.4 348 465.5 342.2 465.5 354.2 fill=none stroke=edge strokeWidth=1.5
+edges/n1->n5#head0 Path 469.1 352.8 467.9 355.2 466.7 357.6 465.5 360 464.3 357.6 463.1 355.2 461.9 352.8 464.3 352.8 466.7 352.8 469.1 352.8 z fill=edge
+edges/n4->n5 Path 312.6 312 312.6 324 365.9 324 365.9 336 365.9 348 417.5 342.2 417.5 354.2 fill=none stroke=edge strokeWidth=1.5
+edges/n4->n5#head0 Path 421.1 352.8 419.9 355.2 418.7 357.6 417.5 360 416.3 357.6 415.1 355.2 413.9 352.8 416.3 352.8 418.7 352.8 421.1 352.8 z fill=edge
+edges/n0->n6 Path 221.1 530 221.1 554 221.1 548.2 221.1 572.2 fill=none stroke=edge strokeWidth=1.5
+edges/n0->n6#head0 Path 224.7 570.8 223.5 573.2 222.3 575.6 221.1 578 219.9 575.6 218.7 573.2 217.5 570.8 219.9 570.8 222.3 570.8 224.7 570.8 z fill=edge
+edges/n0->n7 Path 156.6 522 124.8 522 93.1 522 61.4 522 54.8 522 49.4 527.4 49.4 534 49.4 587.7 49.4 641.3 49.4 695 49.4 697.8 51.6 700 54.4 700 56.1 700 52 700 53.6 700 fill=none stroke=edge strokeWidth=1.5
+edges/n0->n7#head0 Path 52.2 696.4 54.6 697.6 57 698.8 59.4 700 57 701.2 54.6 702.4 52.2 703.6 52.2 701.2 52.2 698.8 52.2 696.4 z fill=edge
+edges/n4->n7 Path 280.6 312 280.6 324 169.5 324 169.5 336 169.5 348 169.5 348 169.5 360 169.5 373.3 169.5 386.7 169.5 400 169.5 412 169.5 412 169.5 424 169.5 436 112.6 436 112.6 448 112.6 509.3 112.6 570.7 112.6 632 112.6 644 122.9 644 122.9 656 122.9 668 114.9 662.2 114.9 674.2 fill=none stroke=edge strokeWidth=1.5
+edges/n4->n7#head0 Path 118.5 672.8 117.3 675.2 116.1 677.6 114.9 680 113.7 677.6 112.5 675.2 111.3 672.8 113.7 672.8 116.1 672.8 118.5 672.8 z fill=edge
+edges/n7->n8 Path 122.9 720 122.9 732 138.8 732 138.8 744 138.8 752 138.8 760 138.8 768 138.8 780 130.8 774.2 130.8 786.2 fill=none stroke=edge strokeWidth=1.5
+edges/n7->n8#head0 Path 134.4 784.8 133.2 787.2 132 789.6 130.8 792 129.6 789.6 128.4 787.2 127.2 784.8 129.6 784.8 132 784.8 134.4 784.8 z fill=edge
+edges/n6->n9 Path 221.1 578 221.1 429.9 430 339.8 430 191.8 fill=none stroke=edge strokeWidth=1.5
+edges/n6->n9#head0 Path 426.4 193.2 427.6 190.8 428.8 188.4 430 186 431.2 188.4 432.4 190.8 433.6 193.2 431.2 193.2 428.8 193.2 426.4 193.2 z fill=edge
+edges/n5->n9 Path 441.5 360 441.5 301.9 430 249.9 430 191.8 fill=none stroke=edge strokeWidth=1.5
+edges/n5->n9#head0 Path 426.4 193.2 427.6 190.8 428.8 188.4 430 186 431.2 188.4 432.4 190.8 433.6 193.2 431.2 193.2 428.8 193.2 426.4 193.2 z fill=edge
+edges/n4->n10 Path 296.6 312 296.6 324 181.5 324 181.5 336 181.5 348 181.5 348 181.5 360 181.5 373.3 181.5 386.7 181.5 400 181.5 412 181.5 412 181.5 424 181.5 436 124.6 436 124.6 448 124.6 509.3 124.6 570.7 124.6 632 124.6 644 185.7 644 185.7 656 185.7 668 204.4 668 204.4 680 204.4 693.3 204.4 706.7 204.4 720 204.4 732 202.4 732 202.4 744 202.4 752 202.4 760 202.4 768 202.4 780 221.3 780 221.3 792 221.3 805.3 221.3 818.7 221.3 832 221.3 844 208.8 844 208.8 856 208.8 868 138.8 862.2 138.8 874.2 fill=none stroke=edge strokeWidth=1.5
+edges/n4->n10#head0 Path 142.4 872.8 141.2 875.2 140 877.6 138.8 880 137.6 877.6 136.4 875.2 135.2 872.8 137.6 872.8 140 872.8 142.4 872.8 z fill=edge
+edges/n8->n10 Path 130.8 832 130.8 844 130.8 844 130.8 856 130.8 868 122.8 862.2 122.8 874.2 fill=none stroke=edge strokeWidth=1.5
+edges/n8->n10#head0 Path 126.4 872.8 125.2 875.2 124 877.6 122.8 880 121.6 877.6 120.4 875.2 119.2 872.8 121.6 872.8 124 872.8 126.4 872.8 z fill=edge
+edges/n0->n11 Path 221.1 530 221.1 632.8 490.4 571.5 490.4 674.2 fill=none stroke=edge strokeWidth=1.5
+edges/n0->n11#head0 Path 494 672.8 492.8 675.2 491.6 677.6 490.4 680 489.2 677.6 488 675.2 486.8 672.8 489.2 672.8 491.6 672.8 494 672.8 z fill=edge
+edges/n1->n12 Path 351.3 56 351.3 200.9 376.6 339.3 376.6 484.2 fill=none stroke=edge strokeWidth=1.5
+edges/n1->n12#head0 Path 380.2 482.8 379 485.2 377.8 487.6 376.6 490 375.4 487.6 374.2 485.2 373 482.8 375.4 482.8 377.8 482.8 380.2 482.8 z fill=edge
+edges/n8->n12 Path 138.8 792 138.8 674.1 376.6 653.7 376.6 535.8 fill=none stroke=edge strokeWidth=1.5
+edges/n8->n12#head0 Path 373 537.2 374.2 534.8 375.4 532.4 376.6 530 377.8 532.4 379 534.8 380.2 537.2 377.8 537.2 375.4 537.2 373 537.2 z fill=edge
+edges/n9->n13 Path 430 186 430 239.5 565.3 212.8 565.3 266.2 fill=none stroke=edge strokeWidth=1.5
+edges/n9->n13#head0 Path 568.9 264.8 567.7 267.2 566.5 269.6 565.3 272 564.1 269.6 562.9 267.2 561.7 264.8 564.1 264.8 566.5 264.8 568.9 264.8 z fill=edge
+edges/n11->n14 Path 490.4 720 490.4 732 490.4 732 490.4 744 490.4 752 490.4 760 490.4 768 490.4 780 490.4 774.2 490.4 786.2 fill=none stroke=edge strokeWidth=1.5
+edges/n11->n14#head0 Path 494 784.8 492.8 787.2 491.6 789.6 490.4 792 489.2 789.6 488 787.2 486.8 784.8 489.2 784.8 491.6 784.8 494 784.8 z fill=edge
+edges/n11->n15 Path 490.4 680 490.4 512.3 585 359.4 585 191.8 fill=none stroke=edge strokeWidth=1.5
+edges/n11->n15#head0 Path 581.4 193.2 582.6 190.8 583.8 188.4 585 186 586.2 188.4 587.4 190.8 588.6 193.2 586.2 193.2 583.8 193.2 581.4 193.2 z fill=edge
+edges/n5->n15 Path 506 380 554 380 602 380 650 380 656.6 380 662 374.6 662 368 662 302.3 662 236.7 662 171 662 168.3 659.8 166 657 166 655.3 166 659.4 166 657.8 166 fill=none stroke=edge strokeWidth=1.5
+edges/n5->n15#head0 Path 659.2 169.6 656.8 168.4 654.4 167.2 652 166 654.4 164.8 656.8 163.6 659.2 162.4 659.2 164.8 659.2 167.2 659.2 169.6 z fill=edge
+edges/n2->n16 Path 98.5 172 98.5 198 129.1 198 129.1 224 129.1 232 129.1 240 129.1 248 129.1 260 129.1 254.2 129.1 266.2 fill=none stroke=edge strokeWidth=1.5
+edges/n2->n16#head0 Path 132.7 264.8 131.5 267.2 130.3 269.6 129.1 272 127.9 269.6 126.7 267.2 125.5 264.8 127.9 264.8 130.3 264.8 132.7 264.8 z fill=edge
+edges/n6->n17 Path 221.1 618 221.1 761.3 646.4 531 646.4 674.2 fill=none stroke=edge strokeWidth=1.5
+edges/n6->n17#head0 Path 650 672.8 648.8 675.2 647.6 677.6 646.4 680 645.2 677.6 644 675.2 642.8 672.8 645.2 672.8 647.6 672.8 650 672.8 z fill=edge
+edges/n13->n17 Path 565.3 312 565.3 324 594.4 324 594.4 336 594.4 348 615 348 615 360 615 373.3 615 386.7 615 400 615 412 615 412 615 424 615 436 646.4 436 646.4 448 646.4 509.3 646.4 570.7 646.4 632 646.4 644 646.4 644 646.4 656 646.4 668 654.4 662.2 654.4 674.2 fill=none stroke=edge strokeWidth=1.5
+edges/n13->n17#head0 Path 658 672.8 656.8 675.2 655.6 677.6 654.4 680 653.2 677.6 652 675.2 650.8 672.8 653.2 672.8 655.6 672.8 658 672.8 z fill=edge
+edges/n5->n18 Path 441.5 400 441.5 443.2 534.6 441.1 534.6 484.2 fill=none stroke=edge strokeWidth=1.5
+edges/n5->n18#head0 Path 538.2 482.8 537 485.2 535.8 487.6 534.6 490 533.4 487.6 532.2 485.2 531 482.8 533.4 482.8 535.8 482.8 538.2 482.8 z fill=edge
+edges/n10->n19 Path 130.8 920 130.8 932 189.6 932 189.6 944 189.6 956 187.6 950.2 187.6 962.2 fill=none stroke=edge strokeWidth=1.5
+edges/n10->n19#head0 Path 191.2 960.8 190 963.2 188.8 965.6 187.6 968 186.4 965.6 185.2 963.2 184 960.8 186.4 960.8 188.8 960.8 191.2 960.8 z fill=edge
+edges/n8->n19 Path 146.8 832 146.8 844 196.8 844 196.8 856 196.8 868 216.3 868 216.3 880 216.3 893.3 216.3 906.7 216.3 920 216.3 932 201.6 932 201.6 944 201.6 956 203.6 950.2 203.6 962.2 fill=none stroke=edge strokeWidth=1.5
+edges/n8->n19#head0 Path 207.2 960.8 206 963.2 204.8 965.6 203.6 968 202.4 965.6 201.2 963.2 200 960.8 202.4 960.8 204.8 960.8 207.2 960.8 z fill=edge
+nodes/n0 Rect 156.6 490 129 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/n6 Rect 157.1 578 128 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/n12 Rect 309.6 490 134 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/n18 Rect 467.6 490 134 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/n3 Rect 213 146 129 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/n9 Rect 366 146 128 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/n15 Rect 518 146 134 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/n1 Rect 288.8 16 125 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/n2 Rect 34 132 129 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/n4 Rect 232.1 272 129 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/n5 Rect 377 360 129 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/n7 Rect 59.4 680 127 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/n8 Rect 74.3 792 129 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/n10 Rect 63.3 880 135 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/n11 Rect 424.9 680 131 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/n13 Rect 498.3 272 134 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/n14 Rect 423.4 792 134 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/n16 Rect 62.1 272 134 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/n17 Rect 579.9 680 133 40 r3 fill=surface stroke=border strokeWidth=1
+nodes/n19 Rect 128.6 968 134 40 r3 fill=surface stroke=border strokeWidth=1
+groups/g0#back Rect 148.6 452 57.3 20 fill=subtle
+groups/g0#label Text 150.6 467 start "Group 0" widths=53.3 font=14/500 "Geist ED" fill=text2
+groups/g1#back Rect 207 108 53.5 20 fill=subtle
+groups/g1#label Text 209 123 start "Group 1" widths=49.5 font=14/500 "Geist ED" fill=text2
+nodes/n0#label Text 221.1 515 middle "Node number 0" widths=100.8 font=14/400 "Geist ED" fill=text
+nodes/n6#label Text 221.1 603 middle "Node number 6" widths=99.9 font=14/400 "Geist ED" fill=text
+nodes/n12#label Text 376.6 515 middle "Node number 12" widths=105.6 font=14/400 "Geist ED" fill=text
+nodes/n18#label Text 534.6 515 middle "Node number 18" widths=105.4 font=14/400 "Geist ED" fill=text
+nodes/n3#label Text 277.5 171 middle "Node number 3" widths=100.1 font=14/400 "Geist ED" fill=text
+nodes/n9#label Text 430 171 middle "Node number 9" widths=99.9 font=14/400 "Geist ED" fill=text
+nodes/n15#label Text 585 171 middle "Node number 15" widths=105.7 font=14/400 "Geist ED" fill=text
+nodes/n1#label Text 351.3 41 middle "Node number 1" widths=96.9 font=14/400 "Geist ED" fill=text
+nodes/n2#label Text 98.5 157 middle "Node number 2" widths=100.2 font=14/400 "Geist ED" fill=text
+nodes/n4#label Text 296.6 297 middle "Node number 4" widths=100.2 font=14/400 "Geist ED" fill=text
+nodes/n5#label Text 441.5 385 middle "Node number 5" widths=100.3 font=14/400 "Geist ED" fill=text
+nodes/n7#label Text 122.9 705 middle "Node number 7" widths=98.9 font=14/400 "Geist ED" fill=text
+nodes/n8#label Text 138.8 817 middle "Node number 8" widths=100 font=14/400 "Geist ED" fill=text
+nodes/n10#label Text 130.8 905 middle "Node number 10" widths=106.2 font=14/400 "Geist ED" fill=text
+nodes/n11#label Text 490.4 705 middle "Node number 11" widths=102.3 font=14/400 "Geist ED" fill=text
+nodes/n13#label Text 565.3 297 middle "Node number 13" widths=105.5 font=14/400 "Geist ED" fill=text
+nodes/n14#label Text 490.4 817 middle "Node number 14" widths=105.5 font=14/400 "Geist ED" fill=text
+nodes/n16#label Text 129.1 297 middle "Node number 16" widths=105.2 font=14/400 "Geist ED" fill=text
+nodes/n17#label Text 646.4 705 middle "Node number 17" widths=104.3 font=14/400 "Geist ED" fill=text
+nodes/n19#label Text 195.6 993 middle "Node number 19" widths=105.2 font=14/400 "Geist ED" fill=text
+edges/n3->n4#back Rect 257.1 217 59.9 24 r3 fill=canvas
+edges/n3->n4#label Text 287.1 234 middle "leads to" widths=51.9 font=14/400 "Geist ED" fill=text
+edges/n7->n8#back Rect 108.8 744 59.9 24 r3 fill=canvas
+edges/n7->n8#label Text 138.8 761 middle "leads to" widths=51.9 font=14/400 "Geist ED" fill=text
+edges/n1->n12#back Rect 369.9 258.1 59.9 24 r3 fill=canvas
+edges/n1->n12#label Text 399.9 275.1 middle "leads to" widths=51.9 font=14/400 "Geist ED" fill=text
+edges/n2->n16#back Rect 99.2 224 59.9 24 r3 fill=canvas
+edges/n2->n16#label Text 129.1 241 middle "leads to" widths=51.9 font=14/400 "Geist ED" fill=text

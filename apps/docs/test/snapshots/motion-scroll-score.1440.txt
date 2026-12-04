@@ -1,0 +1,108 @@
+state 633.7x928
+border #808790 #6e757e
+canvas #ffffff #111418
+edge #565e69 #989fa8
+surface #ffffff #191d23
+text #1a2028 #eceff2
+transitions/CLOSED->LISTEN Path 313.8 56 313.8 68 65.6 68 65.6 80 65.6 94.7 65.6 109.3 65.6 124 65.6 137 136.8 131.2 136.8 144.2 fill=none stroke=edge strokeWidth=1.5
+transitions/CLOSED->LISTEN#head0 Path 140.4 142.8 139.2 145.2 138 147.6 136.8 150 135.6 147.6 134.4 145.2 133.2 142.8 135.6 142.8 138 142.8 140.4 142.8 z fill=edge
+transitions/CLOSED->SYN_SENT Path 334 56 334 68 278.3 68 278.3 80 278.3 94.7 278.3 109.3 278.3 124 278.3 136 271.5 136 271.5 148 271.5 162.7 271.5 177.3 271.5 192 271.5 204 332 204 332 216 332 224 332 232 332 240 332 253 313 247.2 313 260.2 fill=none stroke=edge strokeWidth=1.5
+transitions/CLOSED->SYN_SENT#head0 Path 316.6 258.8 315.4 261.2 314.2 263.6 313 266 311.8 263.6 310.6 261.2 309.4 258.8 311.8 258.8 314.2 258.8 316.6 258.8 z fill=edge
+transitions/LISTEN->CLOSED Path 152.8 150 152.8 137 196.7 137 196.7 124 196.7 109.3 196.7 94.7 196.7 80 196.7 68 323.9 73.8 323.9 61.8 fill=none stroke=edge strokeWidth=1.5
+transitions/LISTEN->CLOSED#head0 Path 320.3 63.2 321.5 60.8 322.7 58.4 323.9 56 325.1 58.4 326.3 60.8 327.5 63.2 325.1 63.2 322.7 63.2 320.3 63.2 z fill=edge
+transitions/LISTEN->SYN_RCVD Path 128.8 190 128.8 203 80.1 203 80.1 216 80.1 224 80.1 232 80.1 240 80.1 252 80.1 252 80.1 264 80.1 278.7 80.1 293.3 80.1 308 80.1 320 144.3 320 144.3 332 144.3 346.7 144.3 361.3 144.3 376 144.3 389 155.9 383.2 155.9 396.2 fill=none stroke=edge strokeWidth=1.5
+transitions/LISTEN->SYN_RCVD#head0 Path 159.5 394.8 158.3 397.2 157.1 399.6 155.9 402 154.7 399.6 153.5 397.2 152.3 394.8 154.7 394.8 157.1 394.8 159.5 394.8 z fill=edge
+transitions/LISTEN->SYN_SENT Path 160.8 190 160.8 203 263 203 263 216 263 224 263 232 263 240 263 253 297 247.2 297 260.2 fill=none stroke=edge strokeWidth=1.5
+transitions/LISTEN->SYN_SENT#head0 Path 300.6 258.8 299.4 261.2 298.2 263.6 297 266 295.8 263.6 294.6 261.2 293.4 258.8 295.8 258.8 298.2 258.8 300.6 258.8 z fill=edge
+transitions/SYN_RCVD->LISTEN Path 171.9 402 171.9 389 156.3 389 156.3 376 156.3 361.3 156.3 346.7 156.3 332 156.3 320 192.7 320 192.7 308 192.7 293.3 192.7 278.7 192.7 264 192.7 252 192.7 252 192.7 240 192.7 232 192.7 224 192.7 216 192.7 203 144.8 208.8 144.8 195.8 fill=none stroke=edge strokeWidth=1.5
+transitions/SYN_RCVD->LISTEN#head0 Path 141.2 197.2 142.4 194.8 143.6 192.4 144.8 190 146 192.4 147.2 194.8 148.4 197.2 146 197.2 143.6 197.2 141.2 197.2 z fill=edge
+transitions/SYN_SENT->SYN_RCVD Path 305 306 305 319 215.1 319 215.1 332 215.1 346.7 215.1 361.3 215.1 376 215.1 389 187.9 383.2 187.9 396.2 fill=none stroke=edge strokeWidth=1.5
+transitions/SYN_SENT->SYN_RCVD#head0 Path 191.5 394.8 190.3 397.2 189.1 399.6 187.9 402 186.7 399.6 185.5 397.2 184.3 394.8 186.7 394.8 189.1 394.8 191.5 394.8 z fill=edge
+transitions/SYN_SENT->CLOSED Path 329 266 329 253 344 253 344 240 344 232 344 224 344 216 344 204 423.8 204 423.8 192 423.8 177.3 423.8 162.7 423.8 148 423.8 136 423.8 136 423.8 124 423.8 109.3 423.8 94.7 423.8 80 423.8 68 344.1 73.8 344.1 61.8 fill=none stroke=edge strokeWidth=1.5
+transitions/SYN_SENT->CLOSED#head0 Path 340.5 63.2 341.7 60.8 342.9 58.4 344.1 56 345.3 58.4 346.5 60.8 347.7 63.2 345.3 63.2 342.9 63.2 340.5 63.2 z fill=edge
+transitions/SYN_RCVD->ESTAB Path 163.9 442 163.9 455 184.6 455 184.6 468 184.6 482.7 184.6 497.3 184.6 512 184.6 524 209.6 518.2 209.6 530.2 fill=none stroke=edge strokeWidth=1.5
+transitions/SYN_RCVD->ESTAB#head0 Path 213.2 528.8 212 531.2 210.8 533.6 209.6 536 208.4 533.6 207.2 531.2 206 528.8 208.4 528.8 210.8 528.8 213.2 528.8 z fill=edge
+transitions/SYN_SENT->ESTAB Path 321 306 321 319 299.6 319 299.6 332 299.6 346.7 299.6 361.3 299.6 376 299.6 388 299.6 388 299.6 400 299.6 414.7 299.6 429.3 299.6 444 299.6 456 250.6 456 250.6 468 250.6 482.7 250.6 497.3 250.6 512 250.6 524 225.6 518.2 225.6 530.2 fill=none stroke=edge strokeWidth=1.5
+transitions/SYN_SENT->ESTAB#head0 Path 229.2 528.8 228 531.2 226.8 533.6 225.6 536 224.4 533.6 223.2 531.2 222 528.8 224.4 528.8 226.8 528.8 229.2 528.8 z fill=edge
+transitions/SYN_RCVD->FIN_WAIT_1 Path 179.9 442 179.9 455 355.2 455 355.2 468 355.2 482.7 355.2 497.3 355.2 512 355.2 524 355.2 524 355.2 536 355.2 549.3 355.2 562.7 355.2 576 355.2 588 295.1 588 295.1 600 295.1 608 295.1 616 295.1 624 295.1 636 267.8 630.2 267.8 642.2 fill=none stroke=edge strokeWidth=1.5
+transitions/SYN_RCVD->FIN_WAIT_1#head0 Path 271.4 640.8 270.2 643.2 269 645.6 267.8 648 266.6 645.6 265.4 643.2 264.2 640.8 266.6 640.8 269 640.8 271.4 640.8 z fill=edge
+transitions/ESTAB->FIN_WAIT_1 Path 209.6 576 209.6 588 224.6 588 224.6 600 224.6 608 224.6 616 224.6 624 224.6 636 251.8 630.2 251.8 642.2 fill=none stroke=edge strokeWidth=1.5
+transitions/ESTAB->FIN_WAIT_1#head0 Path 255.4 640.8 254.2 643.2 253 645.6 251.8 648 250.6 645.6 249.4 643.2 248.2 640.8 250.6 640.8 253 640.8 255.4 640.8 z fill=edge
+transitions/ESTAB->CLOSE_WAIT Path 225.6 576 225.6 588 450.9 588 450.9 600 450.9 608 450.9 616 450.9 624 450.9 636 450.9 630.2 450.9 642.2 fill=none stroke=edge strokeWidth=1.5
+transitions/ESTAB->CLOSE_WAIT#head0 Path 454.5 640.8 453.3 643.2 452.1 645.6 450.9 648 449.7 645.6 448.5 643.2 447.3 640.8 449.7 640.8 452.1 640.8 454.5 640.8 z fill=edge
+transitions/FIN_WAIT_1->FIN_WAIT_2 Path 251.8 688 251.8 700 197.2 700 197.2 712 197.2 720 197.2 728 197.2 736 197.2 748 228.5 742.2 228.5 754.2 fill=none stroke=edge strokeWidth=1.5
+transitions/FIN_WAIT_1->FIN_WAIT_2#head0 Path 232.1 752.8 230.9 755.2 229.7 757.6 228.5 760 227.3 757.6 226.1 755.2 224.9 752.8 227.3 752.8 229.7 752.8 232.1 752.8 z fill=edge
+transitions/FIN_WAIT_1->CLOSING Path 267.8 688 267.8 700 322.5 700 322.5 712 322.5 720 322.5 728 322.5 736 322.5 748 350 742.2 350 754.2 fill=none stroke=edge strokeWidth=1.5
+transitions/FIN_WAIT_1->CLOSING#head0 Path 353.6 752.8 352.4 755.2 351.2 757.6 350 760 348.8 757.6 347.6 755.2 346.4 752.8 348.8 752.8 351.2 752.8 353.6 752.8 z fill=edge
+transitions/CLOSE_WAIT->LAST_ACK Path 450.9 688 450.9 700 454.8 700 454.8 712 454.8 720 454.8 728 454.8 736 454.8 748 459.5 742.2 459.5 754.2 fill=none stroke=edge strokeWidth=1.5
+transitions/CLOSE_WAIT->LAST_ACK#head0 Path 463.1 752.8 461.9 755.2 460.7 757.6 459.5 760 458.3 757.6 457.1 755.2 455.9 752.8 458.3 752.8 460.7 752.8 463.1 752.8 z fill=edge
+transitions/FIN_WAIT_2->TIME_WAIT Path 228.5 800 228.5 812 305.5 812 305.5 824 305.5 832 305.5 840 305.5 848 305.5 860 394.3 854.2 394.3 866.2 fill=none stroke=edge strokeWidth=1.5
+transitions/FIN_WAIT_2->TIME_WAIT#head0 Path 397.9 864.8 396.7 867.2 395.5 869.6 394.3 872 393.1 869.6 391.9 867.2 390.7 864.8 393.1 864.8 395.5 864.8 397.9 864.8 z fill=edge
+transitions/CLOSING->TIME_WAIT Path 350 800 350 812 430.9 812 430.9 824 430.9 832 430.9 840 430.9 848 430.9 860 410.3 854.2 410.3 866.2 fill=none stroke=edge strokeWidth=1.5
+transitions/CLOSING->TIME_WAIT#head0 Path 413.9 864.8 412.7 867.2 411.5 869.6 410.3 872 409.1 869.6 407.9 867.2 406.7 864.8 409.1 864.8 411.5 864.8 413.9 864.8 z fill=edge
+transitions/LAST_ACK->CLOSED Path 475.5 760 475.5 748 525.4 748 525.4 736 525.4 728 525.4 720 525.4 712 525.4 700 525.9 700 525.9 688 525.9 674.7 525.9 661.3 525.9 648 525.9 636 525.9 636 525.9 624 525.9 616 525.9 608 525.9 600 525.9 588 525.9 588 525.9 576 525.9 562.7 525.9 549.3 525.9 536 525.9 524 499.2 524 499.2 512 499.2 497.3 499.2 482.7 499.2 468 499.2 456 499.2 456 499.2 444 499.2 429.3 499.2 414.7 499.2 400 499.2 388 499.2 388 499.2 376 499.2 361.3 499.2 346.7 499.2 332 499.2 320 499.2 320 499.2 308 499.2 293.3 499.2 278.7 499.2 264 499.2 252 499.2 252 499.2 240 499.2 232 499.2 224 499.2 216 499.2 204 505.4 204 505.4 192 505.4 177.3 505.4 162.7 505.4 148 505.4 136 505.4 136 505.4 124 505.4 109.3 505.4 94.7 505.4 80 505.4 68 354.2 73.8 354.2 61.8 fill=none stroke=edge strokeWidth=1.5
+transitions/LAST_ACK->CLOSED#head0 Path 350.6 63.2 351.8 60.8 353 58.4 354.2 56 355.4 58.4 356.6 60.8 357.8 63.2 355.4 63.2 353 63.2 350.6 63.2 z fill=edge
+transitions/TIME_WAIT->CLOSED Path 426.3 872 426.3 860 494.4 860 494.4 848 494.4 840 494.4 832 494.4 824 494.4 812 534 812 534 800 534 786.7 534 773.3 534 760 534 748 537.4 748 537.4 736 537.4 728 537.4 720 537.4 712 537.4 700 537.9 700 537.9 688 537.9 674.7 537.9 661.3 537.9 648 537.9 636 537.9 636 537.9 624 537.9 616 537.9 608 537.9 600 537.9 588 537.9 588 537.9 576 537.9 562.7 537.9 549.3 537.9 536 537.9 524 564.5 524 564.5 512 564.5 497.3 564.5 482.7 564.5 468 564.5 456 564.5 456 564.5 444 564.5 429.3 564.5 414.7 564.5 400 564.5 388 564.5 388 564.5 376 564.5 361.3 564.5 346.7 564.5 332 564.5 320 564.5 320 564.5 308 564.5 293.3 564.5 278.7 564.5 264 564.5 252 564.5 252 564.5 240 564.5 232 564.5 224 564.5 216 564.5 204 564.5 204 564.5 192 564.5 177.3 564.5 162.7 564.5 148 564.5 136 564.5 136 564.5 124 564.5 109.3 564.5 94.7 564.5 80 564.5 68 364.2 73.8 364.2 61.8 fill=none stroke=edge strokeWidth=1.5
+transitions/TIME_WAIT->CLOSED#head0 Path 360.6 63.2 361.8 60.8 363 58.4 364.2 56 365.4 58.4 366.6 60.8 367.8 63.2 365.4 63.2 363 63.2 360.6 63.2 z fill=edge
+states/CLOSED Rect 297 16 84 40 r12 fill=surface stroke=border strokeWidth=1
+states/LISTEN Rect 106.8 150 76 40 r12 fill=surface stroke=border strokeWidth=1
+states/SYN_SENT Rect 264.5 266 97 40 r12 fill=surface stroke=border strokeWidth=1
+states/SYN_RCVD Rect 107.4 402 129 40 r12 fill=surface stroke=border strokeWidth=1
+states/ESTAB Rect 156.6 536 122 40 r12 fill=surface stroke=border strokeWidth=1
+states/FIN_WAIT_1 Rect 208.8 648 102 40 r12 fill=surface stroke=border strokeWidth=1
+states/FIN_WAIT_2 Rect 176 760 105 40 r12 fill=surface stroke=border strokeWidth=1
+states/CLOSE_WAIT Rect 393.9 648 114 40 r12 fill=surface stroke=border strokeWidth=1
+states/CLOSING Rect 305 760 90 40 r12 fill=surface stroke=border strokeWidth=1
+states/LAST_ACK Rect 419 760 97 40 r12 fill=surface stroke=border strokeWidth=1
+states/TIME_WAIT Rect 359.8 872 101 40 r12 fill=surface stroke=border strokeWidth=1
+states/CLOSED#label Text 339 41 middle "CLOSED" widths=55.4 font=14/400 "Geist ED" fill=text
+states/LISTEN#label Text 144.8 175 middle "LISTEN" widths=47.4 font=14/400 "Geist ED" fill=text
+states/SYN_SENT#label Text 313 291 middle "SYN-SENT" widths=68.8 font=14/400 "Geist ED" fill=text
+states/SYN_RCVD#label Text 171.9 427 middle "SYN-RECEIVED" widths=100.7 font=14/400 "Geist ED" fill=text
+states/ESTAB#label Text 217.6 561 middle "ESTABLISHED" widths=93 font=14/400 "Geist ED" fill=text
+states/FIN_WAIT_1#label Text 259.8 673 middle "FIN-WAIT-1" widths=73.6 font=14/400 "Geist ED" fill=text
+states/FIN_WAIT_2#label Text 228.5 785 middle "FIN-WAIT-2" widths=76.9 font=14/400 "Geist ED" fill=text
+states/CLOSE_WAIT#label Text 450.9 673 middle "CLOSE-WAIT" widths=85.7 font=14/400 "Geist ED" fill=text
+states/CLOSING#label Text 350 785 middle "CLOSING" widths=61.3 font=14/400 "Geist ED" fill=text
+states/LAST_ACK#label Text 467.5 785 middle "LAST-ACK" widths=68.2 font=14/400 "Geist ED" fill=text
+states/TIME_WAIT#label Text 410.3 897 middle "TIME-WAIT" widths=72.2 font=14/400 "Geist ED" fill=text
+transitions/CLOSED->LISTEN#back Rect 16 80 99.2 44 r3 fill=canvas
+transitions/CLOSED->LISTEN#label Text 65.6 97 middle "passive OPEN\n/ create TCB" widths=91.2 82.7 font=14/400 leading=20 "Geist ED" fill=text
+transitions/CLOSED->SYN_SENT#back Rect 200.8 148 141.4 44 r3 fill=canvas
+transitions/CLOSED->SYN_SENT#label Text 271.5 165 middle "active OPEN /\ncreate TCB, snd SYN" widths=91.6 133.4 font=14/400 leading=20 "Geist ED" fill=text
+transitions/LISTEN->CLOSED#back Rect 127.2 90 139.1 24 r3 fill=canvas
+transitions/LISTEN->CLOSED#label Text 196.7 107 middle "CLOSE / delete TCB" widths=131.1 font=14/400 "Geist ED" fill=text
+transitions/LISTEN->SYN_RCVD#back Rect 33.3 264 93.6 44 r3 fill=canvas
+transitions/LISTEN->SYN_RCVD#label Text 80.1 281 middle "rcv SYN /\nsnd SYN,ACK" widths=61.6 85.6 font=14/400 leading=20 "Geist ED" fill=text
+transitions/LISTEN->SYN_SENT#back Rect 206.1 216 113.9 24 r3 fill=canvas
+transitions/LISTEN->SYN_SENT#label Text 263 233 middle "SEND / snd SYN" widths=105.9 font=14/400 "Geist ED" fill=text
+transitions/SYN_RCVD->LISTEN#back Rect 138.9 274 107.6 24 r3 fill=canvas
+transitions/SYN_RCVD->LISTEN#label Text 192.7 291 middle "rcv RST (note 1)" widths=99.6 font=14/400 "Geist ED" fill=text
+transitions/SYN_SENT->SYN_RCVD#back Rect 168.3 332 93.6 44 r3 fill=canvas
+transitions/SYN_SENT->SYN_RCVD#label Text 215.1 349 middle "rcv SYN /\nsnd SYN,ACK" widths=61.6 85.6 font=14/400 leading=20 "Geist ED" fill=text
+transitions/SYN_SENT->CLOSED#back Rect 354.2 158 139.1 24 r3 fill=canvas
+transitions/SYN_SENT->CLOSED#label Text 423.8 175 middle "CLOSE / delete TCB" widths=131.1 font=14/400 "Geist ED" fill=text
+transitions/SYN_RCVD->ESTAB#back Rect 130.5 478 108.1 24 r3 fill=canvas
+transitions/SYN_RCVD->ESTAB#label Text 184.6 495 middle "rcv ACK of SYN" widths=100.1 font=14/400 "Geist ED" fill=text
+transitions/SYN_SENT->ESTAB#back Rect 254.4 400 90.3 44 r3 fill=canvas
+transitions/SYN_SENT->ESTAB#label Text 299.6 417 middle "rcv SYN,ACK\n/ snd ACK" widths=82.3 65.6 font=14/400 leading=20 "Geist ED" fill=text
+transitions/SYN_RCVD->FIN_WAIT_1#back Rect 296.6 544 117.1 24 r3 fill=canvas
+transitions/SYN_RCVD->FIN_WAIT_1#label Text 355.2 561 middle "CLOSE / snd FIN" widths=109.1 font=14/400 "Geist ED" fill=text
+transitions/ESTAB->FIN_WAIT_1#back Rect 166 600 117.1 24 r3 fill=canvas
+transitions/ESTAB->FIN_WAIT_1#label Text 224.6 617 middle "CLOSE / snd FIN" widths=109.1 font=14/400 "Geist ED" fill=text
+transitions/ESTAB->CLOSE_WAIT#back Rect 389.1 600 123.5 24 r3 fill=canvas
+transitions/ESTAB->CLOSE_WAIT#label Text 450.9 617 middle "rcv FIN / snd ACK" widths=115.5 font=14/400 "Geist ED" fill=text
+transitions/FIN_WAIT_1->FIN_WAIT_2#back Rect 145.6 712 103.1 24 r3 fill=canvas
+transitions/FIN_WAIT_1->FIN_WAIT_2#label Text 197.2 729 middle "rcv ACK of FIN" widths=95.1 font=14/400 "Geist ED" fill=text
+transitions/FIN_WAIT_1->CLOSING#back Rect 260.7 712 123.5 24 r3 fill=canvas
+transitions/FIN_WAIT_1->CLOSING#label Text 322.5 729 middle "rcv FIN / snd ACK" widths=115.5 font=14/400 "Geist ED" fill=text
+transitions/CLOSE_WAIT->LAST_ACK#back Rect 396.2 712 117.1 24 r3 fill=canvas
+transitions/CLOSE_WAIT->LAST_ACK#label Text 454.8 729 middle "CLOSE / snd FIN" widths=109.1 font=14/400 "Geist ED" fill=text
+transitions/FIN_WAIT_2->TIME_WAIT#back Rect 243.8 824 123.5 24 r3 fill=canvas
+transitions/FIN_WAIT_2->TIME_WAIT#label Text 305.5 841 middle "rcv FIN / snd ACK" widths=115.5 font=14/400 "Geist ED" fill=text
+transitions/CLOSING->TIME_WAIT#back Rect 379.3 824 103.1 24 r3 fill=canvas
+transitions/CLOSING->TIME_WAIT#label Text 430.9 841 middle "rcv ACK of FIN" widths=95.1 font=14/400 "Geist ED" fill=text
+transitions/LAST_ACK->CLOSED#back Rect 447.7 410 103.1 24 r3 fill=canvas
+transitions/LAST_ACK->CLOSED#label Text 499.2 427 middle "rcv ACK of FIN" widths=95.1 font=14/400 "Geist ED" fill=text
+transitions/TIME_WAIT->CLOSED#back Rect 511.2 468 106.4 44 r3 fill=canvas
+transitions/TIME_WAIT->CLOSED#label Text 564.5 485 middle "Timeout=2MSL\n/ delete TCB" widths=98.4 81.9 font=14/400 leading=20 "Geist ED" fill=text

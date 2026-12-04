@@ -1,0 +1,26 @@
+flowchart 275x296
+canvas #ffffff #111418
+edge #565e69 #989fa8
+text #1a2028 #eceff2
+edges/version->tag Path 26 32 26 44 26 50.2 26 62.2 fill=none stroke=edge strokeWidth=1.5
+edges/version->tag#head0 Path 29.6 60.8 28.4 63.2 27.2 65.6 26 68 24.8 65.6 23.6 63.2 22.4 60.8 24.8 60.8 27.2 60.8 29.6 60.8 z fill=edge
+edges/tag->ready Path 26 80 26 92 26 98.2 26 110.2 fill=none stroke=edge strokeWidth=1.5
+edges/tag->ready#head0 Path 29.6 108.8 28.4 111.2 27.2 113.6 26 116 24.8 113.6 23.6 111.2 22.4 108.8 24.8 108.8 27.2 108.8 29.6 108.8 z fill=edge
+edges/ready->pack Path 26 128 26 140 26 146.2 26 158.2 fill=none stroke=edge strokeWidth=1.5
+edges/ready->pack#head0 Path 29.6 156.8 28.4 159.2 27.2 161.6 26 164 24.8 161.6 23.6 159.2 22.4 156.8 24.8 156.8 27.2 156.8 29.6 156.8 z fill=edge
+edges/pack->approve Path 26 176 26 188 26 194.2 26 206.2 fill=none stroke=edge strokeWidth=1.5
+edges/pack->approve#head0 Path 29.6 204.8 28.4 207.2 27.2 209.6 26 212 24.8 209.6 23.6 207.2 22.4 204.8 24.8 204.8 27.2 204.8 29.6 204.8 z fill=edge
+edges/approve->publish Path 26 224 26 236 26 242.2 26 254.2 fill=none stroke=edge strokeWidth=1.5
+edges/approve->publish#head0 Path 29.6 252.8 28.4 255.2 27.2 257.6 26 260 24.8 257.6 23.6 255.2 22.4 252.8 24.8 252.8 27.2 252.8 29.6 252.8 z fill=edge
+nodes/version Ellipse 26 26 5 5 fill=edge stroke=canvas strokeWidth=1
+nodes/tag Ellipse 26 74 5 5 fill=edge stroke=canvas strokeWidth=1
+nodes/approve Ellipse 26 218 5 5 fill=edge stroke=canvas strokeWidth=1
+nodes/ready Ellipse 26 122 5 5 fill=edge stroke=canvas strokeWidth=1
+nodes/pack Ellipse 26 170 5 5 fill=edge stroke=canvas strokeWidth=1
+nodes/publish Ellipse 26 266 5 5 fill=edge stroke=canvas strokeWidth=1
+nodes/version#label Text 89.1 33 middle "Set the version" widths=98.3 font=14/400 "Geist ED" fill=text
+nodes/tag#label Text 147.4 81 middle "Tag v<version> on main, dispatch" widths=214.9 font=14/400 "Geist ED" fill=text
+nodes/approve#label Text 138.8 225 middle "Approve the npm environment" widths=197.5 font=14/400 "Geist ED" fill=text
+nodes/ready#label Text 133.9 129 middle "Check the tag, bun run ready" widths=187.8 font=14/400 "Geist ED" fill=text
+nodes/pack#label Text 143 177 middle "bun pm pack, check the archive" widths=206 font=14/400 "Geist ED" fill=text
+nodes/publish#label Text 144.6 273 middle "npm publish, provenance signed" widths=209.2 font=14/400 "Geist ED" fill=text

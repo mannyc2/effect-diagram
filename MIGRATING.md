@@ -565,6 +565,9 @@ the default face ships in the package (`fonts/geist-*.ttf`), so a PNG needs no f
 
 ## Drags
 
+In this section and the next, "today" is 0.1.0-beta.0, and each feature is named by its number in its board and drag
+features (s1 RESULTS section 6).
+
 Today's page-written drag specs come back as one drag algebra (`effect-diagram/Drag`): `fixed`, `vary`,
 `dropTarget`, `closest`, `between`, `whenFar`, `switchToStateAndFollow`, `withFloating`, `withSnapRadius`,
 `withChaining`, `onDrop` and `during`, over the specs each type generates from its catalog (`Drag.generate`). A

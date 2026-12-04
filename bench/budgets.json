@@ -1825,13 +1825,13 @@
     "fixture": "bench/fixtures/flowchart-mermaid.ts"
    },
    "eventmodeling page, draw only": {
-    "budget": 24400,
+    "budget": 24500,
     "kind": "measured",
-    "measured": 24388,
+    "measured": 24412,
     "from": "step 8c 21,374 (bun bench/gates/bytes.ts)",
     "headroom": 0.1,
     "fixture": "bench/fixtures/eventmodeling-draw.ts",
-    "raised": "FRICTION.md, 2026-12-04: bytes ., ./Board, ./Drag, ./ui, the board page and eight type pages (lane fixes: Scenes.legible, text that reads on an author's colours, in the pipeline's finish, which every draw runs; 23,793 -> 24,388 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes eventmodeling page, draw only, 23,700 -> 23,800 (step 10 merged with rewrite d9bdffb0: 23,695 on rewrite alone; step 10's Diagram.ts and Part.ts; 23,702 by bytes.ts at 2455f544, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ., 92,200 -> 92,600, and the eventmodeling, kanban and timeline pages, draw only, 23,600 -> 23,700, 21,200 -> 21,500 and 22,000 -> 22,200 (lane follow-ups, step 5: the pipeline's range check; 23,695 by bytes.ts, rounded up to 100 B)"
+    "raised": "FRICTION.md, 2026-12-04: bytes, the eventmodeling page, draw only, 24,400 -> 24,500, the kanban page, draw only, 22,200 -> 22,300, and the timeline page, from Mermaid, 35,600 -> 35,700 (lane fixes: count words that agree with their number, Keys.counted in each type's describe; 24,388 -> 24,412 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes ., ./Board, ./Drag, ./ui, the board page and eight type pages (lane fixes: Scenes.legible, text that reads on an author's colours, in the pipeline's finish, which every draw runs; 23,793 -> 24,388 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes eventmodeling page, draw only, 23,700 -> 23,800 (step 10 merged with rewrite d9bdffb0: 23,695 on rewrite alone; step 10's Diagram.ts and Part.ts; 23,702 by bytes.ts at 2455f544, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ., 92,200 -> 92,600, and the eventmodeling, kanban and timeline pages, draw only, 23,600 -> 23,700, 21,200 -> 21,500 and 22,000 -> 22,200 (lane follow-ups, step 5: the pipeline's range check; 23,695 by bytes.ts, rounded up to 100 B)"
    },
    "eventmodeling page, from Mermaid": {
     "budget": 38100,
@@ -1893,13 +1893,13 @@
     "fixture": "bench/fixtures/journey-mermaid.ts"
    },
    "kanban page, draw only": {
-    "budget": 22200,
+    "budget": 22300,
     "kind": "measured",
-    "measured": 22173,
+    "measured": 22214,
     "from": "step 8c 19,225 (bun bench/gates/bytes.ts)",
     "headroom": 0.1,
     "fixture": "bench/fixtures/kanban-draw.ts",
-    "raised": "FRICTION.md, 2026-12-04: bytes ., ./Board, ./Drag, ./ui, the board page and eight type pages (lane fixes: Scenes.legible, text that reads on an author's colours, in the pipeline's finish, which every draw runs; 21,593 -> 22,173 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ., 106,800 -> 106,900, the board page, 77,900 -> 78,000, and the kanban page, draw only, 21,500 -> 21,600 (step 10, Diagram.draw's paint yield made conditional, the lead's call: 21,503 by bytes.ts on that commit, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ., 92,200 -> 92,600, and the eventmodeling, kanban and timeline pages, draw only, 23,600 -> 23,700, 21,200 -> 21,500 and 22,000 -> 22,200 (lane follow-ups, step 5: the pipeline's range check; 21,469 by bytes.ts, rounded up to 100 B)"
+    "raised": "FRICTION.md, 2026-12-04: bytes, the eventmodeling page, draw only, 24,400 -> 24,500, the kanban page, draw only, 22,200 -> 22,300, and the timeline page, from Mermaid, 35,600 -> 35,700 (lane fixes: count words that agree with their number, Keys.counted in each type's describe; 22,173 -> 22,214 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes ., ./Board, ./Drag, ./ui, the board page and eight type pages (lane fixes: Scenes.legible, text that reads on an author's colours, in the pipeline's finish, which every draw runs; 21,593 -> 22,173 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ., 106,800 -> 106,900, the board page, 77,900 -> 78,000, and the kanban page, draw only, 21,500 -> 21,600 (step 10, Diagram.draw's paint yield made conditional, the lead's call: 21,503 by bytes.ts on that commit, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ., 92,200 -> 92,600, and the eventmodeling, kanban and timeline pages, draw only, 23,600 -> 23,700, 21,200 -> 21,500 and 22,000 -> 22,200 (lane follow-ups, step 5: the pipeline's range check; 21,469 by bytes.ts, rounded up to 100 B)"
    },
    "kanban page, from Mermaid": {
     "budget": 34800,
@@ -1920,10 +1920,10 @@
     "raised": "FRICTION.md, 2026-12-04: bytes ., ./Board, ./Drag, ./ui, the board page and eight type pages (lane fixes: Scenes.legible, text that reads on an author's colours, in the pipeline's finish, which every draw runs; 22,229 -> 22,814 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes ., 116,800 -> 117,100, the board page, 84,900 -> 85,000, and the timeline page, draw only, 22,200 -> 22,300 (lane fixes: the default face's five glyphs for the types' words and the corpus, « » × → ∞, in the widths tables every page measures with and in the barrel's WOFF2; 117,093, 84,961 and 22,229 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ., 92,200 -> 92,600, and the eventmodeling, kanban and timeline pages, draw only, 23,600 -> 23,700, 21,200 -> 21,500 and 22,000 -> 22,200 (lane follow-ups, step 5: the pipeline's range check; 22,118 by bytes.ts, rounded up to 100 B)"
    },
    "timeline page, from Mermaid": {
-    "budget": 35600,
-    "raised": "FRICTION.md, 2026-12-04: bytes ., ./Board, ./Drag, ./ui, the board page and eight type pages (lane fixes: Scenes.legible, text that reads on an author's colours, in the pipeline's finish, which every draw runs; 34,986 -> 35,587 by bytes.ts, rounded up to 100 B)",
+    "budget": 35700,
+    "raised": "FRICTION.md, 2026-12-04: bytes, the eventmodeling page, draw only, 24,400 -> 24,500, the kanban page, draw only, 22,200 -> 22,300, and the timeline page, from Mermaid, 35,600 -> 35,700 (lane fixes: count words that agree with their number, Keys.counted in each type's describe; 35,587 -> 35,628 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes ., ./Board, ./Drag, ./ui, the board page and eight type pages (lane fixes: Scenes.legible, text that reads on an author's colours, in the pipeline's finish, which every draw runs; 34,986 -> 35,587 by bytes.ts, rounded up to 100 B)",
     "kind": "measured",
-    "measured": 35587,
+    "measured": 35628,
     "from": "step 8c 32,248 (bun bench/gates/bytes.ts)",
     "headroom": 0.1,
     "fixture": "bench/fixtures/timeline-mermaid.ts"

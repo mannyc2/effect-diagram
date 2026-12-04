@@ -20,6 +20,7 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
+import { counted } from "../../internal/keys.ts"
 import * as K from "../../internal/order.ts"
 import * as Run from "../../internal/run.ts"
 import type * as Layout from "../../Layout.ts"
@@ -211,8 +212,9 @@ export const describe = (model: GitGraph): string => {
   const head = model.title === undefined ? "A git graph" : `${model.title}: a git graph`
   const merges = model.commits.filter((c) => c.merge !== undefined).length
   const names = model.branches.slice(0, 6).map((b) => b.name ?? b.id).join(", ")
-  const of = `${model.commits.length} commits on ${model.branches.length} branches`
-  return `${head} of ${of}${names === "" ? "" : ` (${names})`}${merges > 0 ? `, ${merges} of them merges` : ""}.`
+  const of = `${counted(model.commits.length, "commit")} on ${counted(model.branches.length, "branch", "branches")}`
+  const merged = merges === 0 ? "" : `, ${merges} of them ${merges === 1 ? "a merge" : "merges"}`
+  return `${head} of ${of}${names === "" ? "" : ` (${names})`}${merged}.`
 }
 
 /** Wide, then the rail; neither has anything to tighten. */

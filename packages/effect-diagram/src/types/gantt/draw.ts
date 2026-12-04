@@ -19,6 +19,7 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
+import { counted } from "../../internal/keys.ts"
 import * as K from "../../internal/order.ts"
 import * as Run from "../../internal/run.ts"
 import * as Time from "../../internal/time.ts"
@@ -424,8 +425,8 @@ export const describe = (model: Gantt): string => {
     const s = p.tasks[i]?.start
     return s === undefined ? `${t.name} (no date)` : `${t.name} ${day(s)}`
   }).join("; ")
-  const within = sections > 0 ? ` in ${sections} sections` : ""
-  return `${head} of ${model.tasks.length} tasks${within}${span}${first === "" ? "" : `: ${first}`}.`
+  const within = sections > 0 ? ` in ${counted(sections, "section")}` : ""
+  return `${head} of ${counted(model.tasks.length, "task")}${within}${span}${first === "" ? "" : `: ${first}`}.`
 }
 
 /** Wide, then narrow; neither has anything to tighten. */

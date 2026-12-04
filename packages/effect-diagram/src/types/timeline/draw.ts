@@ -18,7 +18,7 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import { keysOf } from "../../internal/keys.ts"
+import { counted, keysOf } from "../../internal/keys.ts"
 import * as K from "../../internal/order.ts"
 import * as Run from "../../internal/run.ts"
 import type * as Layout from "../../Layout.ts"
@@ -161,7 +161,7 @@ export const describe = (model: Timeline): string => {
     : first === last
     ? `, ${first.name}`
     : ` from ${first.name} to ${last.name}`
-  return `${head} of ${n} periods${k > 0 ? ` in ${k} sections` : ""}${span}.`
+  return `${head} of ${counted(n, "period")}${k > 0 ? ` in ${counted(k, "section")}` : ""}${span}.`
 }
 
 /** Across, then down; neither has anything to tighten. */

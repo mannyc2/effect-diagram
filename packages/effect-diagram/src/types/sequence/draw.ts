@@ -23,7 +23,7 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import { keysOf } from "../../internal/keys.ts"
+import { counted, keysOf } from "../../internal/keys.ts"
 import * as K from "../../internal/order.ts"
 import * as Run from "../../internal/run.ts"
 import type * as Layout from "../../Layout.ts"
@@ -627,8 +627,10 @@ export const describe = (model: Sequence): string => {
   const first = messages.slice(0, 3).map((s) => `${s.from} to ${s.to}${s.text === undefined ? "" : `: ${s.text}`}`)
     .join("; ")
   const head = model.title === undefined ? "A sequence" : `${model.title}: a sequence`
-  const among = `${messages.length} messages between ${names.length} participants (${names.join(", ")})`
-  return `${head} of ${among}${blocks > 0 ? ` in ${blocks} blocks` : ""}${first === "" ? "" : `, starting: ${first}`}.`
+  const between = `${counted(names.length, "participant")} (${names.join(", ")})`
+  const among = `${counted(messages.length, "message")} between ${between}`
+  const within = blocks > 0 ? ` in ${counted(blocks, "block")}` : ""
+  return `${head} of ${among}${within}${first === "" ? "" : `, starting: ${first}`}.`
 }
 
 export const drawing: Diagram.Drawing<Sequence> = (model, context) => {

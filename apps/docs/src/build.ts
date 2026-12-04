@@ -14,10 +14,11 @@ import * as Svg from "effect-diagram/Svg"
 import * as Effect from "effect/Effect"
 import { HtmlServer } from "effect/ui/html"
 import { execSync } from "node:child_process"
-import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { plain, types as plainTypes } from "../guides/plain.ts"
 import catalogRows from "./catalog.json" with { type: "json" }
+import * as Character from "./character/pages.ts"
 import { at, drawBlocks, type Drawing, forms, prepare, type Prepared, widths } from "./draw.ts"
 import { type Example, formats, type From } from "./Example.ts"
 import { appDir, examples as loadExamples, read } from "./files.ts"
@@ -31,7 +32,17 @@ import type * as Page from "./Page.ts"
 import type { Entry } from "./search.ts"
 import { typePage } from "./typePage.ts"
 import { isKey, type Key, keys, names } from "./types.ts"
-import { DocumentPage, extension, GalleryPage, island, PlayPage, sheetColumn, SheetPage, type Site } from "./views.ts"
+import {
+  BlockView,
+  DocumentPage,
+  extension,
+  GalleryPage,
+  island,
+  PlayPage,
+  sheetColumn,
+  SheetPage,
+  type Site
+} from "./views.ts"
 
 const started = performance.now()
 const repo = join(appDir, "../..")
@@ -165,7 +176,8 @@ const drawnEntry = (b: Built): Entry => {
 }
 
 const builtById = new Map(built.map((b) => [b.example.id, b]))
-const rows = catalogRows as ReadonlyArray<Row>
+// `character-recast` is out (the user: no "save as cast member"): it is not drawn, and not listed as planned either.
+const rows = (catalogRows as ReadonlyArray<Row>).filter((r) => r.id !== "character-recast")
 const entries: ReadonlyArray<Entry> = [
   ...rows.map((r) => {
     const b = builtById.get(r.id)
@@ -189,6 +201,8 @@ interface Route {
   readonly file: string
   readonly md: string
   readonly entries: ReadonlyArray<string>
+  /** The page has tours: its cast is at /c/<key>.json, and an inline loader imports the character after idle. */
+  readonly character?: boolean | undefined
 }
 
 const routes: Array<Route> = []
@@ -246,6 +260,7 @@ const document = (page: HtmlServer.Rendered<unknown>, islands: ReadonlyArray<Isl
     `<body ${page.bodyAttributes}>`,
     splice(page.html, islands),
     states,
+    ...(route.character === true ? [CHARACTER_LOADER] : []),
     "</body>",
     "</html>",
     ""
@@ -255,16 +270,51 @@ const document = (page: HtmlServer.Rendered<unknown>, islands: ReadonlyArray<Isl
 /** How every page renders: once, on the server, never hydrated. */
 const once = { budget: 0, static: true } as const
 
+// THE CHARACTER (step 14): its chunk loads after the page is idle, so it adds nothing to a first load. --------------
+
+const CHARACTER_LOADER =
+  `<script type="module">addEventListener("load",()=>(self.requestIdleCallback||setTimeout)(()=>import("/assets/character.js")))</script>`
+const toursOf = (key: string): unknown => {
+  const file = join(appDir, "tours", `${key}.json`)
+  return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : undefined
+}
+/** Each block an edit adds or changes, rendered as its page renders it (a static render finishes synchronously). */
+const renderBlocks = (own: Readonly<Record<string, Diagram.Any>>) =>
+(doc: Page.Page, ids: ReadonlyArray<string>): Readonly<Record<string, string>> => {
+  const drawings = drawBlocks(doc, own)
+  return Object.fromEntries(
+    doc.blocks.filter((x) => ids.includes(x.id)).map((b) => [
+      b.id,
+      Effect.runSync(HtmlServer.renderToHtml(BlockView(doc, drawings, b), {}, once)).html
+    ])
+  )
+}
+/** A page's cast, when it has tours: checked against what the page has (a tour naming what it lacks fails the build). */
+const castOf = (facts: Character.Facts): Character.Cast | undefined => {
+  const file = toursOf(facts.key)
+  return file === undefined ? undefined : Character.cast(facts, file, renderBlocks(facts.own ?? {}))
+}
+let casts = 0
+
 const emit = async (
   route: Omit<Route, "md"> & { readonly mdText: string },
   rendering: Effect.Effect<HtmlServer.Rendered<unknown>>,
-  islands: ReadonlyArray<Island>
+  islands: ReadonlyArray<Island>,
+  facts?: Character.Facts
 ): Promise<void> => {
   const md = route.file.replace(/\.html$/, ".md")
-  const r: Route = { path: route.path, file: route.file, md: `/${md}`, entries: route.entries }
+  const cast = facts === undefined ? undefined : castOf(facts)
+  const r: Route = { path: route.path, file: route.file, md: `/${md}`, entries: route.entries, character: cast !== undefined }
   const page = await run(rendering)
   if (page.failures.length > 0) throw new Error(`${route.path}: ${JSON.stringify(page.failures)}`)
-  write(route.file, document(page, islands, r))
+  const html = document(page, islands, r)
+  if (cast !== undefined && facts !== undefined) {
+    const lacking = Character.missing(html, cast)
+    if (lacking.length > 0) throw new Error(`tours/${facts.key}.json names what ${route.path} lacks: ${lacking.join(", ")}`)
+    write(`c/${facts.key}.json`, JSON.stringify(cast))
+    casts++
+  }
+  write(route.file, html)
   write(md, route.mdText)
   routes.push(r)
 }
@@ -326,7 +376,19 @@ for (const [i, b] of built.entries()) {
       {},
       once
     ),
-    islands
+    islands,
+    {
+      key: `e-${e.id}`,
+      path: `/e/${e.id}`,
+      blocks: [
+        { id: "drawing", kind: "diagram", drawing: drawingsOf(b) },
+        { id: "source-h", kind: "heading" },
+        { id: "source", kind: "code" },
+        { id: "cite-h", kind: "heading" },
+        { id: "found-h", kind: "heading" }
+      ],
+      ui: ["dock"]
+    }
   )
 }
 
@@ -336,7 +398,8 @@ for (const { doc, own } of guides) {
   await emit(
     { path: `/g/${doc.id}`, file: `g/${doc.id}.html`, entries: [], mdText: pageMd(doc) },
     HtmlServer.renderToHtml(DocumentPage(site, doc, drawBlocks(doc, own)), {}, once),
-    []
+    [],
+    { key: `g-${doc.id}`, path: `/g/${doc.id}`, blocks: Character.documentBlocks(doc, own), ui: ["dock"], doc, own }
   )
 }
 
@@ -388,7 +451,8 @@ for (const key of keys) {
       {},
       once
     ),
-    islands
+    islands,
+    { key: `t-${key}`, path: `/t/${key}`, blocks: Character.documentBlocks(doc, {}), ui: ["dock"], doc }
   )
 }
 
@@ -416,7 +480,17 @@ await emit(
     {},
     once
   ),
-  [{ key: "gallery", rendered: await run(Gallery.render("gallery", { entries, names })) }]
+  [{ key: "gallery", rendered: await run(Gallery.render("gallery", { entries, names })) }],
+  {
+    key: "index",
+    path: "/",
+    blocks: [
+      { id: "lede", kind: "region", height: 260 },
+      { id: "facts", kind: "region", height: 140 },
+      { id: "gallery", kind: "region", height: 1400 }
+    ],
+    ui: ["search", "dock"]
+  }
 )
 
 await emit(
@@ -432,7 +506,8 @@ await emit(
     mdText: playMd(formats)
   },
   HtmlServer.renderToHtml(PlayPage(site), {}, once),
-  [{ key: "play", rendered: await run(Play.render("play")) }]
+  [{ key: "play", rendered: await run(Play.render("play")) }],
+  { key: "play", path: "/play", blocks: [{ id: "play", kind: "region", height: 600 }], ui: ["play", "play-out", "dock"] }
 )
 
 // llms.txt -----------------------------------------------------------------------------------------------------------
@@ -451,6 +526,8 @@ write(
 
 // The browser's files ------------------------------------------------------------------------------------------------
 
+// The character's chunk: an entry no page loads statically (the inline loader imports it after idle).
+entry("character", `import "../src/character/main.ts"\n`)
 for (const [name, body] of entryFiles) writeFileSync(join(gen, `${name}.ts`), body)
 const bundled = await Bun.build({
   entrypoints: [...entryFiles.keys()].map((name) => join(gen, `${name}.ts`)),
@@ -492,11 +569,13 @@ const pages = Object.fromEntries(routes.map((r) => {
   const files = [r.file, "assets/site.css", ...closure(r.entries).map((f) => `assets/${f}`)]
   return [r.path, { files, bytes: files.reduce((sum, f) => sum + gzip(f), 0) }]
 }))
-write("pages.json", `${JSON.stringify({ commit: site.commit, pages }, null, 2)}\n`)
+// The character's chunk, weighed as a page's scripts are: character.js and its static imports.
+const chunks = { character: { files: closure(["character"]).map((f) => `assets/${f}`) } }
+write("pages.json", `${JSON.stringify({ commit: site.commit, pages, chunks }, null, 2)}\n`)
 
 const total = Object.values(pages).reduce((sum, p) => sum + p.bytes, 0)
 console.log(
   `docs: ${routes.length} pages (${built.length} examples, ${typeDocs.length} types, ${guides.length} guide), ` +
-    `${bundled.outputs.length} scripts, ${Math.round(total / routes.length)} B gzip a page on average, ` +
+    `${bundled.outputs.length} scripts, ${Math.round(total / routes.length)} B gzip a page on average, ${casts} casts, ` +
     `in ${((performance.now() - started) / 1000).toFixed(1)} s`
 )

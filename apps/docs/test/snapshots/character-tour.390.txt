@@ -1,0 +1,74 @@
+timeline 390x752
+border #808790 #6e757e
+canvas #ffffff #111418
+categorical.0 #e69f00 #e69f00
+categorical.1 #56b4e9 #56b4e9
+categorical.2 #009e73 #2bb98f
+categorical.3 #f0e442 #f0e442
+categorical.4 #0072b2 #4a9fdf
+categorical.5 #d55e00 #f07b3f
+categorical.6 #cc79a7 #d98db8
+categorical.7 #000000 #e8e8e8
+edge #565e69 #989fa8
+surface #ffffff #191d23
+text #1a2028 #eceff2
+text2 #535c66 #b5bbc2
+axis Path 195 60 195 282.3 195 504.7 195 727 fill=none stroke=edge strokeWidth=1.5
+axis/head Path 195 736 196.5 733 198 730 199.5 727 196.5 727 193.5 727 190.5 727 192 730 193.5 733 195 736 z fill=edge
+periods/#0/spine Path 179 76 189.7 76 200.3 76 211 76 fill=none stroke=border strokeWidth=1
+periods/#1/spine Path 179 160 189.7 160 200.3 160 211 160 fill=none stroke=border strokeWidth=1
+periods/#2/spine Path 179 244 189.7 244 200.3 244 211 244 fill=none stroke=border strokeWidth=1
+periods/#3/spine Path 179 328 189.7 328 200.3 328 211 328 fill=none stroke=border strokeWidth=1
+periods/#4/spine Path 179 412 189.7 412 200.3 412 211 412 fill=none stroke=border strokeWidth=1
+periods/#5/spine Path 179 496 189.7 496 200.3 496 211 496 fill=none stroke=border strokeWidth=1
+periods/#6/spine Path 179 580 189.7 580 200.3 580 211 580 fill=none stroke=border strokeWidth=1
+periods/#7/spine Path 179 664 189.7 664 200.3 664 211 664 fill=none stroke=border strokeWidth=1
+title Text 16 37.1 start "A tour of this page" widths=179.7 font=20/600 "Geist ED" fill=text
+periods/#0/box Rect 16 60 163 36 r8 fill=surface stroke=categorical.0 strokeWidth=2
+periods/#0 Text 97.5 83 middle "Step 1" widths=41.6 font=14/600 "Geist ED" fill=text
+periods/#0/events/0/box Rect 211 60 163 32 r8 fill=canvas stroke=border strokeWidth=1
+periods/#0/events/0 Text 292.5 80.3 middle "go" widths=14.3 font=12/500 "Geist ED" fill=text2
+periods/#0/events/1/box Rect 211 100 163 32 r8 fill=canvas stroke=border strokeWidth=1
+periods/#0/events/1 Text 292.5 120.3 middle "roll to lede" widths=60.9 font=12/500 "Geist ED" fill=text2
+periods/#1/box Rect 16 144 163 36 r8 fill=surface stroke=categorical.1 strokeWidth=2
+periods/#1 Text 97.5 167 middle "Step 2" widths=44.6 font=14/600 "Geist ED" fill=text
+periods/#1/events/0/box Rect 211 144 163 32 r8 fill=canvas stroke=border strokeWidth=1
+periods/#1/events/0 Text 292.5 164.3 middle "say" widths=19.9 font=12/500 "Geist ED" fill=text2
+periods/#1/events/1/box Rect 211 184 163 32 r8 fill=canvas stroke=border strokeWidth=1
+periods/#1/events/1 Text 292.5 204.3 middle "says 60 characters" widths=109.4 font=12/500 "Geist ED" fill=text2
+periods/#2/box Rect 16 228 163 36 r8 fill=surface stroke=categorical.2 strokeWidth=2
+periods/#2 Text 97.5 251 middle "Step 3" widths=44.5 font=14/600 "Geist ED" fill=text
+periods/#2/events/0/box Rect 211 228 163 32 r8 fill=canvas stroke=border strokeWidth=1
+periods/#2/events/0 Text 292.5 248.3 middle "go" widths=14.3 font=12/500 "Geist ED" fill=text2
+periods/#2/events/1/box Rect 211 268 163 32 r8 fill=canvas stroke=border strokeWidth=1
+periods/#2/events/1 Text 292.5 288.3 middle "hop to facts" widths=69.1 font=12/500 "Geist ED" fill=text2
+periods/#3/box Rect 16 312 163 36 r8 fill=surface stroke=categorical.3 strokeWidth=2
+periods/#3 Text 97.5 335 middle "Step 4" widths=44.6 font=14/600 "Geist ED" fill=text
+periods/#3/events/0/box Rect 211 312 163 32 r8 fill=canvas stroke=border strokeWidth=1
+periods/#3/events/0 Text 292.5 332.3 middle "point" widths=29.4 font=12/500 "Geist ED" fill=text2
+periods/#3/events/1/box Rect 211 352 163 32 r8 fill=canvas stroke=border strokeWidth=1
+periods/#3/events/1 Text 292.5 372.3 middle "point at facts" widths=76.8 font=12/500 "Geist ED" fill=text2
+periods/#4/box Rect 16 396 163 36 r8 fill=surface stroke=categorical.4 strokeWidth=2
+periods/#4 Text 97.5 419 middle "Step 5" widths=44.8 font=14/600 "Geist ED" fill=text
+periods/#4/events/0/box Rect 211 396 163 32 r8 fill=canvas stroke=border strokeWidth=1
+periods/#4/events/0 Text 292.5 416.3 middle "say" widths=19.9 font=12/500 "Geist ED" fill=text2
+periods/#4/events/1/box Rect 211 436 163 32 r8 fill=canvas stroke=border strokeWidth=1
+periods/#4/events/1 Text 292.5 456.3 middle "says 70 characters" widths=108.5 font=12/500 "Geist ED" fill=text2
+periods/#5/box Rect 16 480 163 36 r8 fill=surface stroke=categorical.5 strokeWidth=2
+periods/#5 Text 97.5 503 middle "Step 6" widths=44.2 font=14/600 "Geist ED" fill=text
+periods/#5/events/0/box Rect 211 480 163 32 r8 fill=canvas stroke=border strokeWidth=1
+periods/#5/events/0 Text 292.5 500.3 middle "press" widths=31.8 font=12/500 "Geist ED" fill=text2
+periods/#5/events/1/box Rect 211 520 163 32 r8 fill=canvas stroke=border strokeWidth=1
+periods/#5/events/1 Text 292.5 540.3 middle "press at ui search" widths=101.1 font=12/500 "Geist ED" fill=text2
+periods/#6/box Rect 16 564 163 36 r8 fill=surface stroke=categorical.6 strokeWidth=2
+periods/#6 Text 97.5 587 middle "Step 7" widths=43.1 font=14/600 "Geist ED" fill=text
+periods/#6/events/0/box Rect 211 564 163 32 r8 fill=canvas stroke=border strokeWidth=1
+periods/#6/events/0 Text 292.5 584.3 middle "say" widths=19.9 font=12/500 "Geist ED" fill=text2
+periods/#6/events/1/box Rect 211 604 163 32 r8 fill=canvas stroke=border strokeWidth=1
+periods/#6/events/1 Text 292.5 624.3 middle "says 54 characters" widths=109.3 font=12/500 "Geist ED" fill=text2
+periods/#7/box Rect 16 648 163 36 r8 fill=surface stroke=categorical.7 strokeWidth=2
+periods/#7 Text 97.5 671 middle "Step 8" widths=44.6 font=14/600 "Geist ED" fill=text
+periods/#7/events/0/box Rect 211 648 163 32 r8 fill=canvas stroke=border strokeWidth=1
+periods/#7/events/0 Text 292.5 668.3 middle "react" widths=30.1 font=12/500 "Geist ED" fill=text2
+periods/#7/events/1/box Rect 211 688 163 32 r8 fill=canvas stroke=border strokeWidth=1
+periods/#7/events/1 Text 292.5 708.3 middle "nod" widths=21.4 font=12/500 "Geist ED" fill=text2

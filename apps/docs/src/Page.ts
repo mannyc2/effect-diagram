@@ -10,7 +10,7 @@
  * `edges/read->check#head0`), but five types name some apart (a Cynefin's `region.complex` draws `domains/complex`).
  */
 import * as Schema from "effect/Schema"
-import { formats } from "./Example.ts"
+import { formats } from "./formats.ts"
 
 const Id = Schema.String.check(Schema.isPattern(/^[a-z0-9-]+$/))
 /** A small Markdown subset, never HTML: paragraphs, lists, `code`, emphasis and links. */

@@ -1,0 +1,16 @@
+{
+  "tours": [
+    {
+      "id": "reduced",
+      "title": "The tour, staged or instant",
+      "words": ["reduced", "motion", "accessibility", "still"],
+      "steps": [
+        { "_tag": "go", "to": "drawing", "by": "hop" },
+        { "_tag": "press", "at": "drawing#periods/#5" },
+        { "_tag": "say", "text": "Set motion to reduced and play me again: I fade instead of hopping, and end in the same place." },
+        { "_tag": "point", "at": "drawing#periods/#3", "hold": 800 },
+        { "_tag": "react", "kind": "nod" }
+      ]
+    }
+  ]
+}

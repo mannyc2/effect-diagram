@@ -38,13 +38,27 @@ describe.each(all.map((e) => [e.id, e] as const))("%s", (_, e) => {
 })
 
 describe("the set", () => {
-  const ofType = (key: string) => all.filter((e) => e.types[0] === key)
+  // Step 14's character rows (catalog §B) draw what the character performs on; the rest are step 13's.
+  const character = all.filter((e) => e.features.includes("character"))
+  const rest = all.filter((e) => !e.features.includes("character"))
+  const ofType = (key: string) => rest.filter((e) => e.types[0] === key)
 
   it("is the level-1 one-liner of each of the 33 types, with the six flowchart and six sequence rows", () => {
     for (const key of keys) expect(ofType(key).some((e) => e.level === 1), key).toBe(true)
     expect(ofType("flowchart")).toHaveLength(6)
     expect(ofType("sequence")).toHaveLength(6)
-    expect(all).toHaveLength(keys.length - 2 + 12)
+    expect(rest).toHaveLength(keys.length - 2 + 12)
+  })
+
+  it("has the six character rows step 14 draws, and not the two it leaves out", () => {
+    expect(character.map((e) => e.id).sort()).toEqual([
+      "character-draws-diagram",
+      "character-morph-split-merge",
+      "character-on-the-page",
+      "character-points-at-part",
+      "character-reduced-motion",
+      "character-tour"
+    ])
   })
 
   it("re-forms at 390 px: no example scrolls, or means to", () => {

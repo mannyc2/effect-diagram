@@ -1,0 +1,18 @@
+{
+  "tours": [
+    {
+      "id": "headings",
+      "title": "Hop between this page's headings",
+      "words": ["page", "headings", "boxes", "dom", "hop"],
+      "steps": [
+        { "_tag": "go", "to": "source-h", "by": "hop" },
+        { "_tag": "point", "at": "source", "hold": 800 },
+        { "_tag": "go", "to": "cite-h", "by": "hop" },
+        { "_tag": "press", "at": "found-h" },
+        { "_tag": "say", "text": "None of these boxes is a drawing: they are the page's own, read as it is laid out.", "mood": "curious" },
+        { "_tag": "go", "to": "drawing", "by": "zip" },
+        { "_tag": "react", "kind": "nod" }
+      ]
+    }
+  ]
+}

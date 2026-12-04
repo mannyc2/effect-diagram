@@ -1,0 +1,51 @@
+sequence 819x731
+border #808790 #6e757e
+canvas #ffffff #111418
+edge #565e69 #989fa8
+surface #ffffff #191d23
+text #1a2028 #eceff2
+participants/c.line Path 68.4 72 68.4 281 68.4 490 68.4 699 fill=none stroke=border strokeWidth=1.5
+participants/s.line Path 747.6 72 747.6 281 747.6 490 747.6 699 fill=none stroke=border strokeWidth=1.5
+steps/c->s Path 68.4 121 292.1 121 515.8 121 739.5 121 fill=none stroke=edge strokeWidth=1.5
+steps/c->s.head Path 738.6 116.5 741.6 118 744.6 119.5 747.6 121 744.6 122.5 741.6 124 738.6 125.5 738.6 122.5 738.6 119.5 738.6 116.5 z fill=edge
+steps/s->c Path 747.6 168 523.9 168 300.2 168 76.5 168 fill=none stroke=edge strokeWidth=1.5
+steps/s->c.head Path 77.4 172.5 74.4 171 71.4 169.5 68.4 168 71.4 166.5 74.4 165 77.4 163.5 77.4 166.5 77.4 169.5 77.4 172.5 z fill=edge
+steps/s->c#2 Path 747.6 215 523.9 215 300.2 215 76.5 215 fill=none stroke=edge strokeWidth=1.5
+steps/s->c#2.head Path 77.4 219.5 74.4 218 71.4 216.5 68.4 215 71.4 213.5 74.4 212 77.4 210.5 77.4 213.5 77.4 216.5 77.4 219.5 z fill=edge
+steps/s->c#3 Path 747.6 262 523.9 262 300.2 262 76.5 262 fill=none stroke=edge strokeWidth=1.5
+steps/s->c#3.head Path 77.4 266.5 74.4 265 71.4 263.5 68.4 262 71.4 260.5 74.4 259 77.4 257.5 77.4 260.5 77.4 263.5 77.4 266.5 z fill=edge
+steps/s->c#4 Path 747.6 309 523.9 309 300.2 309 76.5 309 fill=none stroke=edge strokeWidth=1.5
+steps/s->c#4.head Path 77.4 313.5 74.4 312 71.4 310.5 68.4 309 71.4 307.5 74.4 306 77.4 304.5 77.4 307.5 77.4 310.5 77.4 313.5 z fill=edge
+steps/s->c#5 Path 747.6 356 523.9 356 300.2 356 76.5 356 fill=none stroke=edge strokeWidth=1.5
+steps/s->c#5.head Path 77.4 360.5 74.4 359 71.4 357.5 68.4 356 71.4 354.5 74.4 353 77.4 351.5 77.4 354.5 77.4 357.5 77.4 360.5 z fill=edge
+steps/s->c#6 Path 747.6 403 523.9 403 300.2 403 76.5 403 fill=none stroke=edge strokeWidth=1.5
+steps/s->c#6.head Path 77.4 407.5 74.4 406 71.4 404.5 68.4 403 71.4 401.5 74.4 400 77.4 398.5 77.4 401.5 77.4 404.5 77.4 407.5 z fill=edge
+steps/s->c#7 Path 747.6 450 523.9 450 300.2 450 76.5 450 fill=none stroke=edge strokeWidth=1.5
+steps/s->c#7.head Path 77.4 454.5 74.4 453 71.4 451.5 68.4 450 71.4 448.5 74.4 447 77.4 445.5 77.4 448.5 77.4 451.5 77.4 454.5 z fill=edge
+steps/c->s#2 Path 68.4 497 292.1 497 515.8 497 739.5 497 fill=none stroke=edge strokeWidth=1.5
+steps/c->s#2.head Path 738.6 492.5 741.6 494 744.6 495.5 747.6 497 744.6 498.5 741.6 500 738.6 501.5 738.6 498.5 738.6 495.5 738.6 492.5 z fill=edge
+steps/c->s#3 Path 68.4 544 292.1 544 515.8 544 739.5 544 fill=none stroke=edge strokeWidth=1.5
+steps/c->s#3.head Path 738.6 539.5 741.6 541 744.6 542.5 747.6 544 744.6 545.5 741.6 547 738.6 548.5 738.6 545.5 738.6 542.5 738.6 539.5 z fill=edge
+steps/c->s#4 Path 68.4 591 292.1 591 515.8 591 739.5 591 fill=none stroke=edge strokeWidth=1.5
+steps/c->s#4.head Path 738.6 586.5 741.6 588 744.6 589.5 747.6 591 744.6 592.5 741.6 594 738.6 595.5 738.6 592.5 738.6 589.5 738.6 586.5 z fill=edge
+steps/c->s#5 Path 68.4 638 292.1 638 515.8 638 739.5 638 fill=none stroke=edge strokeWidth=1.5
+steps/c->s#5.head Path 738.6 633.5 741.6 635 744.6 636.5 747.6 638 744.6 639.5 741.6 641 738.6 642.5 738.6 639.5 738.6 636.5 738.6 633.5 z fill=edge
+steps/s->c#8 Path 747.6 685 523.9 685 300.2 685 76.5 685 fill=none stroke=edge strokeWidth=1.5
+steps/s->c#8.head Path 77.4 689.5 74.4 688 71.4 686.5 68.4 685 71.4 683.5 74.4 682 77.4 680.5 77.4 683.5 77.4 686.5 77.4 689.5 z fill=edge
+participants/c Rect 32 32 72.7 40 r8 fill=surface stroke=border strokeWidth=1
+participants/c.label Text 68.4 57 middle "Client" widths=40.7 font=14/600 "Geist ED" fill=text
+participants/s Rect 708.9 32 77.5 40 r8 fill=surface stroke=border strokeWidth=1
+participants/s.label Text 747.6 57 middle "Server" widths=45.5 font=14/600 "Geist ED" fill=text
+steps/c->s.label Text 84.4 109 start "ClientHello + key_share + signature_algorithms + psk_key_exchange_modes + pre_shared_key" widths=635.3 font=14/500 "Geist ED" fill=text
+steps/s->c.label Text 84.4 156 start "ServerHello + key_share + pre_shared_key" widths=285.1 font=14/500 "Geist ED" fill=text
+steps/s->c#2.label Text 84.4 203 start "{EncryptedExtensions}" widths=154.1 font=14/500 "Geist ED" fill=text
+steps/s->c#3.label Text 84.4 250 start "{CertificateRequest*}" widths=144.6 font=14/500 "Geist ED" fill=text
+steps/s->c#4.label Text 84.4 297 start "{Certificate*}" widths=88.9 font=14/500 "Geist ED" fill=text
+steps/s->c#5.label Text 84.4 344 start "{CertificateVerify*}" widths=129.3 font=14/500 "Geist ED" fill=text
+steps/s->c#6.label Text 84.4 391 start "{Finished}" widths=67.2 font=14/500 "Geist ED" fill=text
+steps/s->c#7.label Text 84.4 438 start "[Application Data*]" widths=126.8 font=14/500 "Geist ED" fill=text
+steps/c->s#2.label Text 84.4 485 start "{Certificate*}" widths=88.9 font=14/500 "Geist ED" fill=text
+steps/c->s#3.label Text 84.4 532 start "{CertificateVerify*}" widths=129.3 font=14/500 "Geist ED" fill=text
+steps/c->s#4.label Text 84.4 579 start "{Finished}" widths=67.2 font=14/500 "Geist ED" fill=text
+steps/c->s#5.label Text 84.4 626 start "[Application Data]" widths=120.8 font=14/500 "Geist ED" fill=text
+steps/s->c#8.label Text 84.4 673 start "[Application Data]" widths=120.8 font=14/500 "Geist ED" fill=text

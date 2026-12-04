@@ -99,7 +99,7 @@ export const GalleryPage = (site: Site, facts: Facts) =>
       shell(
         h,
         site,
-        h.section.attrs({ class: "lede" }).children(
+        h.section.attrs({ class: "lede", id: "lede" }).children(
           h.div(
             h.h1("Thirty-three kinds of diagram, ", h.em("drawn from text.")),
             h.p(
@@ -108,7 +108,7 @@ export const GalleryPage = (site: Site, facts: Facts) =>
               "modules, its budgets, its gates."
             )
           ),
-          h.dl.attrs({ class: "facts" }).children(
+          h.dl.attrs({ class: "facts", id: "facts" }).children(
             ...[
               [String(33), "types, each with a Mermaid reader"],
               [String(facts.drawn), "examples drawn, each a test"],
@@ -316,6 +316,10 @@ const block = (
       return h.div.key(b.id).attrs({ id: b.id, class: "blank" }).children(h.p(b.prompt))
   }
 }
+
+/** One block of a page document alone, as its page renders it: the markup a character's edit puts in (step 14). */
+export const BlockView = (doc: Page, drawings: ReadonlyMap<string, Drawing>, b: Page["blocks"][number]) =>
+  page("BlockView", doc.title, doc.lede, (h) => block(h, doc, drawings, b))
 
 // THE PLAYGROUND ---------------------------------------------------------------------------------------------------
 

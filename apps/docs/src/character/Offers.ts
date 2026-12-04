@@ -77,14 +77,18 @@ export const decide = (signals: ReadonlyArray<Signal>, page: Page, memory: Memor
     if (s._tag === "OutOfView") since.delete(s.block)
     if (s._tag === "Selected" && allowed("draw-code")) {
       const block = page.codes[s.block]
-      if (block !== undefined) return { rule: "draw-code", label: "Draw what this makes", block, steps: drawSteps(block) }
+      if (block !== undefined) {
+        return { rule: "draw-code", label: "Draw what this makes", block, steps: drawSteps(block) }
+      }
     }
     if (s._tag === "EmptySearch" && allowed("tour") && page.tours[0] !== undefined) {
       return { rule: "tour", label: `Nothing here? ${page.tours[0].title}`, tour: page.tours[0].id }
     }
     if (allowed("build")) {
       for (const [block, from] of since) {
-        if (s.at - from >= 3000) return { rule: "build", label: "Build this step by step", block, steps: drawSteps(block) }
+        if (s.at - from >= 3000) {
+          return { rule: "build", label: "Build this step by step", block, steps: drawSteps(block) }
+        }
       }
     }
   }

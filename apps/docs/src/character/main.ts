@@ -12,7 +12,9 @@ import { make, type Runtime } from "./View.ts"
 
 /** The cast file of a page: `/` is `index`, `/t/flowchart` is `t-flowchart`. */
 export const castKey = (path: string): string =>
-  path === "/" || path === "" ? "index" : path.replace(/^\/+/, "").replace(/\.html$/, "").replace(/\/+$/, "").replace(/\//g, "-")
+  path === "/" || path === ""
+    ? "index"
+    : path.replace(/^\/+/, "").replace(/\.html$/, "").replace(/\/+$/, "").replace(/\//g, "-")
 
 const storage = (get: () => Storage): Storage | undefined => {
   try {
@@ -43,7 +45,9 @@ const program = Effect.gen(function*() {
     last: undefined,
     storage: { local: storage(() => localStorage), session: storage(() => sessionStorage) }
   }
-  return yield* Layer.launch(BrowserHost.mount(make(rt), {}, root, { head: false, key: "character" }).pipe(Layer.provide(BrowserHost.layer())))
+  return yield* Layer.launch(
+    BrowserHost.mount(make(rt), {}, root, { head: false, key: "character" }).pipe(Layer.provide(BrowserHost.layer()))
+  )
 })
 
 // @effect-diagnostics-next-line strictEffectProvide:off -- the chunk's entry point

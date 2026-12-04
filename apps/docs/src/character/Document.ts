@@ -25,7 +25,9 @@ export type Edit = typeof Edit.Type
 
 /** A diagram source as one string: what the build checked, and what a patched page may hold. */
 export const sourceKey = (s: Page.Page["blocks"][number]): string | undefined =>
-  s._tag === "diagram" || s._tag === "example" ? `${s.diagram.format}\n${s.diagram.type ?? ""}\n${s.diagram.text}` : undefined
+  s._tag === "diagram" || s._tag === "example"
+    ? `${s.diagram.format}\n${s.diagram.type ?? ""}\n${s.diagram.text}`
+    : undefined
 
 const decodePage = Schema.decodeUnknownResult(Page.Page)
 const decodeEdit = Schema.decodeUnknownResult(Edit)
@@ -34,7 +36,11 @@ const decodeEdit = Schema.decodeUnknownResult(Edit)
  * Applies an edit to a page, all or nothing: the edit decodes under the policy, the patch applies, the page
  * decodes, and every diagram on it is one `checked` holds. The page, or why not.
  */
-export const apply = (doc: Page.Page, input: unknown, checked: ReadonlySet<string>): Result.Result<Page.Page, string> => {
+export const apply = (
+  doc: Page.Page,
+  input: unknown,
+  checked: ReadonlySet<string>
+): Result.Result<Page.Page, string> => {
   const edit = decodeEdit(input)
   if (Result.isFailure(edit)) return Result.fail(`the edit breaks the policy: ${String(edit.failure)}`)
   const patched = Result.try({
@@ -51,11 +57,34 @@ export const apply = (doc: Page.Page, input: unknown, checked: ReadonlySet<strin
   return Result.succeed(page.success)
 }
 
-/** The patch that takes the edited page back to the one before it: what undo plays. */
-export const inverse = (before: Page.Page, after: Page.Page): Edit => ({
-  words: "Undone.",
-  ops: JsonPatch.get(after as unknown as Schema.Json, before as unknown as Schema.Json) as Edit["ops"]
-})
+const valueAt = (doc: unknown, path: string): unknown =>
+  path.split("/").slice(1).reduce<unknown>((v, k) => {
+    if (Array.isArray(v)) return v[Number(k)]
+    return typeof v === "object" && v !== null ? (v as Record<string, unknown>)[k] : undefined
+  }, doc)
+
+/**
+ * The patch that takes the edited page back to `before`: each op's inverse, read from the page as it stood when the
+ * op ran, in reverse order. So undo is as small as the edit, and passes the same policy.
+ */
+export const inverse = (before: Page.Page, edit: Edit): Edit => {
+  let doc = before as unknown as Schema.Json
+  const back: Array<typeof Op.Type> = []
+  for (const op of edit.ops) {
+    const parent = op.path.slice(0, op.path.lastIndexOf("/"))
+    const list = valueAt(doc, parent)
+    const path = op.path.endsWith("/-") && Array.isArray(list) ? `${parent}/${list.length}` : op.path
+    const was = valueAt(doc, path) as Schema.Json | undefined
+    if (op.op === "add") {
+      back.unshift(
+        Array.isArray(list) || was === undefined ? { op: "remove", path } : { op: "replace", path, value: was }
+      )
+    } else if (op.op === "remove") back.unshift({ op: "add", path, value: was ?? null })
+    else back.unshift({ op: "replace", path, value: was ?? null })
+    doc = JsonPatch.apply([op] as JsonPatch.JsonPatch, doc)
+  }
+  return { words: "Undone.", ops: back }
+}
 
 /** The diagram blocks an edit added: what `show: "draw"` builds. */
 export const added = (before: Page.Page, after: Page.Page): ReadonlyArray<string> => {

@@ -1,0 +1,281 @@
+// @vitest-environment happy-dom
+/**
+ * No page element moved frame by frame (step 14's gate, R-CHAR-50): every tour plays in the character as the
+ * browser mounts it (`BrowserHost.mount`), on its page's markup in happy-dom, in full and reduced motion, the test
+ * stepping the frames (a tour that follows scroll steps on scroll events instead). `BrowserHost.mount` takes its
+ * frames from the document's window, never from a provided `AnimationFrames`, so `TestAnimationFrames` (which a
+ * `TestHost` mount reads) cannot reach it: the test fires frames through the window's `requestAnimationFrame` on a
+ * clock of its own, the same contract. Each frame's mutations outside the character's own root are
+ * recorded: a struck page element gets at most one class change per touch, a class and nothing else, no other
+ * attribute or style changes on the page, and the page's markup changes only when an edit lands. No layout is read
+ * inside a frame: the page's boxes come from a stub that answers with the test layout and notes when it is asked.
+ */
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import { BrowserHost } from "effect/ui/html"
+import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import * as Dom from "../src/character/Dom.ts"
+import * as Character from "../src/character/pages.ts"
+import type { Stage } from "../src/character/Stage.ts"
+import { make, type Runtime } from "../src/character/View.ts"
+import { type TourPage, tourPages } from "./tourPages.ts"
+
+const pages = await tourPages()
+
+// THE LAYOUT STUB: boxes from the test layout, in client px; every read noted, with whether a frame was running.
+let inFrame = false
+let reads = { inFrame: 0, outside: 0 }
+let current: { readonly page: TourPage; readonly cast: Character.Cast; readonly rt: Runtime } | undefined
+const proto = {
+  rect: Element.prototype.getBoundingClientRect,
+  ctm: SVGGraphicsElement.prototype.getScreenCTM,
+  style: window.getComputedStyle,
+  raf: window.requestAnimationFrame,
+  caf: window.cancelAnimationFrame,
+  now: window.performance.now
+}
+// THE FRAMES: the window's requestAnimationFrame on a clock the test moves.
+let clock = 0
+let ids = 0
+const due = new Map<number, FrameRequestCallback>()
+const fire = (delta: number) => {
+  clock += delta
+  const now = [...due.values()]
+  due.clear()
+  for (const cb of now) cb(clock)
+}
+/**
+ * A read is in a frame when it runs inside the frame callback (the update and any command it starts at once), or in
+ * the overlay's painter, which runs each frame's paint on Effect UI's scheduler just after it.
+ */
+const note = () => {
+  if (inFrame || /\bat paint\b/.test(new Error().stack ?? "")) reads.inFrame++
+  else reads.outside++
+}
+const stageNow = (): Stage | undefined => {
+  if (current === undefined) return undefined
+  const { page, rt } = current
+  return rt.copy === undefined ? Character.layout(page.facts) : Character.layoutAfter(page.facts, rt.copy)
+}
+const anchorOf = (el: Element): string | undefined => {
+  if (current === undefined) return undefined
+  for (const [name, sel] of Object.entries(Dom.controls)) if (el.matches(sel)) return `ui:${name}`
+  const mark = el.getAttribute("data-mark")
+  let block: Element | null = el
+  const known = new Set([
+    ...current.page.facts.blocks.map((b) => b.id),
+    ...Object.values(current.cast.edits).flatMap((e) => e.added)
+  ])
+  while (block !== null && !known.has(block.id)) block = block.parentElement
+  if (block === null) return undefined
+  if (mark === null) return block === el ? block.id : undefined
+  const marks = {
+    ...current.cast.marks,
+    ...Object.assign({}, ...Object.values(current.cast.edits).map((e) => e.marks))
+  }
+  return Object.entries(marks).find(([a, ms]) =>
+    a.startsWith(`${block.id}#`) && (ms as ReadonlyArray<string>).includes(mark)
+  )?.[0]
+}
+beforeAll(() => {
+  Element.prototype.getBoundingClientRect = function(this: Element) {
+    note()
+    const a = anchorOf(this)
+    const b = a === undefined ? undefined : stageNow()?.target(a)?.box
+    const [x, y, w, h] = b === undefined
+      ? [0, 0, 0, 0]
+      : [b.x - window.scrollX, b.y - window.scrollY, b.width, b.height]
+    return new DOMRect(x, y, w, h)
+  }
+  SVGGraphicsElement.prototype.getScreenCTM = function() {
+    note()
+    return null as unknown as DOMMatrix
+  }
+  window.getComputedStyle = (el: Element, pseudo?: string | null) => {
+    note()
+    return proto.style.call(window, el, pseudo)
+  }
+  window.requestAnimationFrame = (cb: FrameRequestCallback) => {
+    due.set(++ids, cb)
+    return ids
+  }
+  window.cancelAnimationFrame = (id: number) => {
+    due.delete(id)
+  }
+  window.performance.now = () => clock
+})
+afterAll(() => {
+  Element.prototype.getBoundingClientRect = proto.rect
+  SVGGraphicsElement.prototype.getScreenCTM = proto.ctm
+  window.getComputedStyle = proto.style
+  window.requestAnimationFrame = proto.raf
+  window.cancelAnimationFrame = proto.caf
+  window.performance.now = proto.now
+})
+
+const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 1))
+const drained = () => new Promise<void>((resolve) => setImmediate(resolve))
+
+interface Played {
+  readonly frames: number
+  /** Per page element, how many class changes it had, and how many touches named it. */
+  readonly classes: ReadonlyArray<
+    { readonly el: string; readonly changes: number; readonly touches: number; readonly frames: number }
+  >
+  readonly writes: ReadonlyArray<string>
+  readonly markupFrames: number
+  readonly edits: number
+  readonly reads: { readonly inFrame: number; readonly outside: number }
+  /** How many frames set the body's outline. */
+  readonly painted: number
+  readonly ended: boolean
+}
+
+/** Mounts the character on a page, presses a tour and plays it to its end, frame by frame. */
+const play = (page: TourPage, cast: Character.Cast, tourId: string, setting: "full" | "reduced"): Promise<Played> =>
+  Effect.runPromise(Effect.scoped(Effect.gen(function*() {
+    document.body.innerHTML = page.html
+    window.scrollTo(0, 0)
+    const root = document.createElement("div")
+    root.id = "ch-root"
+    document.body.append(root)
+    const rt: Runtime = {
+      cast,
+      doc: document as unknown as Document,
+      win: window as unknown as Window,
+      stage: undefined,
+      perfs: new Map(),
+      applied: new Set(),
+      fired: new Set(),
+      copy: undefined,
+      original: undefined,
+      last: undefined,
+      // The visible setting, remembered: reduced motion as the reader chose it.
+      storage: {
+        local: {
+          getItem: (k: string) => (k === "ch-motion" ? setting : null),
+          setItem: () => {}
+        } as unknown as Storage,
+        session: undefined
+      }
+    }
+    current = { page, cast, rt }
+    due.clear()
+    yield* Layer.build(
+      BrowserHost.mount(make(rt), {}, root, { head: false, key: "character" }).pipe(
+        Layer.provide(BrowserHost.layer({ document: document as unknown as Document }))
+      )
+    )
+    const records: Array<{ readonly frame: number; readonly r: MutationRecord }> = []
+    let frame = 0
+    const mo = new MutationObserver((rs) => {
+      for (const r of rs) records.push({ frame, r })
+    })
+    yield* Effect.promise(async () => {
+      for (let i = 0; i < 20; i++) await tick()
+      document.querySelector<HTMLElement>(".ch-me")?.click()
+      await tick()
+      const button = [...document.querySelectorAll<HTMLElement>("#ch-panel li button")].find((b) =>
+        b.textContent === cast.tours.find((t) => t.id === tourId)?.title
+      )
+      if (button === undefined) throw new Error(`${tourId}: no button`)
+      button.click()
+      for (let i = 0; i < 10; i++) await tick()
+      mo.observe(document.body, { subtree: true, attributes: true, attributeOldValue: true, childList: true })
+      reads = { inFrame: 0, outside: 0 }
+      const tour = cast.tours.find((t) => t.id === tourId)!
+      const playing = () => document.querySelector("#ch-overlay")?.getAttribute("class")?.includes("ch-away") === false
+      for (frame = 1; frame < 2000 && playing(); frame++) {
+        inFrame = true
+        if (tour.clock === "scroll") {
+          window.scrollTo(0, frame * 24)
+          window.dispatchEvent(new Event("scroll"))
+        } else fire(32)
+        inFrame = false
+        await drained()
+        await tick()
+        for (const r of mo.takeRecords()) records.push({ frame, r })
+        // A tour that follows scroll plays as the reader scrolls the page through, top to bottom.
+        if (tour.clock === "scroll" && frame * 24 > (stageNow()?.height ?? 4000)) break
+      }
+    })
+    mo.disconnect()
+    const outside = records.filter(({ r }) => !root.contains(r.target) && r.target !== root)
+    const painted = records.filter(({ r }) =>
+      r.type === "attributes" && r.attributeName === "d" && (r.target as Element).id === "ch-body"
+    ).length
+    const perf = [...rt.perfs.values()].at(-1)
+    const marks = {
+      ...cast.marks,
+      ...Object.assign(
+        {},
+        ...Object.values(cast.edits).map((e) =>
+          e.marks
+        )
+      )
+    }
+    const touchesOf = new Map<Element, number>()
+    for (
+      const t of perf === undefined
+        ? []
+        : [...perf.steps.flatMap((p) => p.played.touches), ...perf.steps.flatMap((p) => p.played.reducedTouches)]
+    ) {
+      for (const el of Dom.elementsOf(document as unknown as Document, t.anchor, marks)) {
+        touchesOf.set(el, (touchesOf.get(el) ?? 0) + 1)
+      }
+    }
+    const byEl = new Map<Element, { changes: number; frames: Set<number> }>()
+    const writes: Array<string> = []
+    for (const { frame: f, r } of outside) {
+      if (r.type !== "attributes") {
+        continue
+      }
+      const el = r.target as Element
+      if (r.attributeName !== "class") {
+        writes.push(`frame ${f}: ${el.tagName.toLowerCase()}#${el.id} ${r.attributeName}`)
+        continue
+      }
+      const seen = byEl.get(el) ?? { changes: 0, frames: new Set<number>() }
+      seen.changes++
+      seen.frames.add(f)
+      byEl.set(el, seen)
+    }
+    const markup = new Set(outside.filter(({ r }) => r.type === "childList").map(({ frame: f }) => f))
+    return {
+      frames: frame,
+      classes: [...byEl].map(([el, s]) => ({
+        el: `${el.tagName.toLowerCase()}#${el.id || el.getAttribute("data-mark")}`,
+        changes: s.changes,
+        touches: touchesOf.get(el) ?? 0,
+        frames: s.frames.size
+      })),
+      writes,
+      markupFrames: markup.size,
+      edits: cast.tours.find((t) => t.id === tourId)!.steps.filter((s) => s._tag === "edit").length,
+      reads: { ...reads },
+      painted,
+      ended: frame < 2000
+    }
+  })))
+
+describe.each(pages.map((p) => [p.facts.key, p] as const))("the character on %s", (_, page) => {
+  const cast = Character.castOf(page.facts)!
+  for (const tour of cast.tours) {
+    for (const setting of ["full", "reduced"] as const) {
+      it(`plays ${tour.id} (${setting}) without moving the page frame by frame or reading layout in a frame`, async () => {
+        const run = await play(page, cast, tour.id, setting)
+        expect(run.ended, "it ends").toBe(true)
+        expect(run.frames).toBeGreaterThan(10)
+        expect(run.painted, "the overlay drew the character").toBeGreaterThan(0)
+        expect(run.writes, "attributes other than a class on the page").toEqual([])
+        for (const c of run.classes) {
+          expect(c.touches, `${c.el} changed with no touch`).toBeGreaterThan(0)
+          expect(c.changes, `${c.el}: one class change per touch`).toBeLessThanOrEqual(c.touches)
+          expect(c.frames, `${c.el}: changed in frames other than its touches'`).toBeLessThanOrEqual(c.touches)
+        }
+        expect(run.markupFrames, "the page's markup changes only when an edit lands").toBeLessThanOrEqual(run.edits)
+        expect(run.reads.inFrame, "layout reads inside a frame").toBe(0)
+      })
+    }
+  }
+})

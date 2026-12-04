@@ -51,7 +51,14 @@ export const Tour = Schema.Struct({
 export type Tour = typeof Tour.Type
 
 export interface Problem {
-  readonly code: "does-not-decode" | "unknown-anchor" | "unknown-edit" | "unknown-block" | "too-long" | "scroll-edit"
+  readonly code:
+    | "does-not-decode"
+    | "unknown-anchor"
+    | "unknown-edit"
+    | "unknown-block"
+    | "too-long"
+    | "scroll-edit"
+    | "split-open"
   readonly path: string
   readonly fix: string
 }
@@ -171,6 +178,17 @@ export const checkSteps = (steps: ReadonlyArray<Step>, known: Known, scroll = fa
       out.push({ code: "scroll-edit", path: `/steps/${i}`, fix: "an edit plays only when pressed: drop the clock" })
     }
   })
+  // Split, the character is its pieces: they can wait and speak, and nothing else plays until they merge.
+  let split = false
+  steps.forEach((s, i) => {
+    if (split && s._tag !== "wait" && s._tag !== "say" && s._tag !== "merge") {
+      out.push({ code: "split-open", path: `/steps/${i}`, fix: "merge first: put a merge step before it" })
+    }
+    split = s._tag === "split" || (split && s._tag !== "merge")
+  })
+  if (split) {
+    out.push({ code: "split-open", path: `/steps/${steps.length - 1}`, fix: "end whole: put a merge step last" })
+  }
   const total = steps.reduce((sum, s) => sum + longest(s), 0)
   if (total > LIMIT) {
     out.push({
@@ -188,11 +206,13 @@ export const checkSteps = (steps: ReadonlyArray<Step>, known: Known, scroll = fa
 export const check = (input: unknown, known: Known): Result.Result<Script, ReadonlyArray<Problem>> => {
   const decoded = Schema.decodeUnknownResult(Script, { errors: "all" })(input)
   if (Result.isFailure(decoded)) {
-    return Result.fail(format(decoded.failure.issue).issues.map((x) => ({
-      code: "does-not-decode" as const,
-      path: `/${(x.path ?? []).map((k) => String(typeof k === "object" ? k.key : k)).join("/")}`,
-      fix: x.message
-    })))
+    return Result.fail(
+      format(decoded.failure.issue).issues.map((x) => ({
+        code: "does-not-decode" as const,
+        path: `/${(x.path ?? []).map((k) => String(typeof k === "object" ? k.key : k)).join("/")}`,
+        fix: x.message
+      }))
+    )
   }
   const problems = checkSteps(decoded.success.steps, known)
   return problems.length === 0 ? Result.succeed(decoded.success) : Result.fail(problems)
@@ -202,11 +222,13 @@ export const check = (input: unknown, known: Known): Result.Result<Script, Reado
 export const checkTour = (input: unknown, known: Known): Result.Result<Tour, ReadonlyArray<Problem>> => {
   const decoded = Schema.decodeUnknownResult(Tour, { errors: "all" })(input)
   if (Result.isFailure(decoded)) {
-    return Result.fail(format(decoded.failure.issue).issues.map((x) => ({
-      code: "does-not-decode" as const,
-      path: `/${(x.path ?? []).map((k) => String(typeof k === "object" ? k.key : k)).join("/")}`,
-      fix: x.message
-    })))
+    return Result.fail(
+      format(decoded.failure.issue).issues.map((x) => ({
+        code: "does-not-decode" as const,
+        path: `/${(x.path ?? []).map((k) => String(typeof k === "object" ? k.key : k)).join("/")}`,
+        fix: x.message
+      }))
+    )
   }
   const t = decoded.success
   const section = t.section !== undefined && !known.anchors.includes(t.section)

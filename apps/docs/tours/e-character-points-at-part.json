@@ -7,7 +7,11 @@
       "steps": [
         { "_tag": "go", "to": "drawing", "by": "hop" },
         { "_tag": "point", "at": "drawing#steps/s->c", "hold": 1500 },
-        { "_tag": "say", "text": "This is the ServerHello: the server's key share, one round trip in.", "mood": "curious" },
+        {
+          "_tag": "say",
+          "text": "This is the ServerHello: the server's key share, one round trip in.",
+          "mood": "curious"
+        },
         { "_tag": "point", "at": "drawing#steps/c->s#4", "hold": 1000 },
         { "_tag": "say", "text": "And here the client finishes. Both by name, never by coordinates." },
         { "_tag": "look", "at": "reader" },

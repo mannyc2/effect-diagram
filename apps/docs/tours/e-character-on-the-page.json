@@ -9,7 +9,11 @@
         { "_tag": "point", "at": "source", "hold": 800 },
         { "_tag": "go", "to": "cite-h", "by": "hop" },
         { "_tag": "press", "at": "found-h" },
-        { "_tag": "say", "text": "None of these boxes is a drawing: they are the page's own, read as it is laid out.", "mood": "curious" },
+        {
+          "_tag": "say",
+          "text": "None of these boxes is a drawing: they are the page's own, read as it is laid out.",
+          "mood": "curious"
+        },
         { "_tag": "go", "to": "drawing", "by": "zip" },
         { "_tag": "react", "kind": "nod" }
       ]

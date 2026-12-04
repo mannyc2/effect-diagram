@@ -1,6 +1,6 @@
 import * as Schema from "effect/Schema"
-import * as Example from "../src/Example.ts"
 import { Tour } from "../src/character/Script.ts"
+import * as Example from "../src/Example.ts"
 import tours from "../tours/index.json" with { type: "json" }
 
 // The home page's tour as the score it is: each step and what it names. No model wrote it, and none plays it.
@@ -28,7 +28,12 @@ export default Example.make({
   features: ["character", "score"],
   level: 1,
   source: { from: "own", cite: "apps/docs/tours/index.json: the home page's tours" },
-  story: `The home page's tour, step by step: ${home.steps.length} steps written by hand, checked when the site builds, played on press.`,
+  story:
+    `The home page's tour, step by step: ${home.steps.length} steps written by hand, checked when the site builds, played on press.`,
   format: "mermaid",
-  text: ["timeline", `  title ${home.title}`, ...home.steps.map((s, i) => `  Step ${i + 1} : ${s._tag} : ${what(s).replace(/:/g, " ")}`)].join("\n")
+  text: [
+    "timeline",
+    `  title ${home.title}`,
+    ...home.steps.map((s, i) => `  Step ${i + 1} : ${s._tag} : ${what(s).replace(/:/g, " ")}`)
+  ].join("\n")
 })

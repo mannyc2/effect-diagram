@@ -12,7 +12,11 @@
         { "_tag": "become", "mark": "drawing#nodes/body", "hold": 800 },
         { "_tag": "go", "to": "drawing#nodes/squash", "by": "hop" },
         { "_tag": "react", "kind": "bonk" },
-        { "_tag": "say", "text": "One body, three layers blended by weight: that is all I am made of.", "mood": "happy" }
+        {
+          "_tag": "say",
+          "text": "One body, three layers blended by weight: that is all I am made of.",
+          "mood": "happy"
+        }
       ]
     }
   ]

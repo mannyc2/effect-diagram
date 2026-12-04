@@ -10,6 +10,7 @@
  * end and page changes, by a command that waits out the frame first: never in a frame. A struck page element gets one
  * class at its touch frame; nothing else on the page is written in a frame.
  */
+import * as Scene from "effect-diagram/Scene"
 import * as Effect from "effect/Effect"
 import * as Queue from "effect/Queue"
 import * as Result from "effect/Result"
@@ -17,7 +18,6 @@ import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import { Command, Component, Mount, UiSchema } from "effect/ui"
 import { Html, HtmlSubscription } from "effect/ui/html"
-import * as Scene from "effect-diagram/Scene"
 import type * as PageDoc from "../Page.ts"
 import * as Doc from "./Document.ts"
 import * as Dom from "./Dom.ts"
@@ -77,7 +77,12 @@ const Model = Schema.Struct({
   saying: Schema.NullOr(Schema.String),
   said: Schema.String,
   offer: Schema.NullOr(
-    Schema.Struct({ label: Schema.String, rule: Schema.String, tour: Schema.NullOr(Schema.String), block: Schema.NullOr(Schema.String) })
+    Schema.Struct({
+      label: Schema.String,
+      rule: Schema.String,
+      tour: Schema.NullOr(Schema.String),
+      block: Schema.NullOr(Schema.String)
+    })
   ),
   offered: Schema.Boolean,
   dismissed: Schema.Array(Schema.String),
@@ -150,7 +155,13 @@ const CSS = `#ch-overlay{position:absolute;left:0;top:0;pointer-events:none;over
 /** The resting character for the dock, drawn once from the rig at rest. */
 const restingPaths = (): ReadonlyArray<{ readonly id: string; readonly d: string; readonly cls: string }> =>
   Shapes.marks({ x: 24, y: 26, rig: REST }).flatMap((m) =>
-    m._tag === "Path" ? [{ id: m.id, d: Shapes.pathD(m.outline), cls: `ch-${Shapes.role(m.id)}${m.id.startsWith("ch-eye") ? " ch-eye" : ""}` }] : []
+    m._tag === "Path"
+      ? [{
+        id: m.id,
+        d: Shapes.pathD(m.outline),
+        cls: `ch-${Shapes.role(m.id)}${m.id.startsWith("ch-eye") ? " ch-eye" : ""}`
+      }]
+      : []
   )
 
 /** A mark's drawn outline as path data, its transform baked in. */
@@ -182,23 +193,34 @@ export const make = (rt: Runtime) => {
     rt.stage = Dom.read(rt.doc, rt.win, allAnchors, allMarks, allOrder)
     return rt.stage
   }
-  const Measure = Command.make("Measure", { args: { start: Schema.NullOr(Schema.String) } }, ({ start }) =>
-    Effect.sleep(0).pipe(Effect.andThen(Effect.sync(() => {
-      const stage = measure()
-      return Msg.Measured({ width: stage.width, height: stage.height, start })
-    }))))
-  const Settle = Command.make("Settle", { args: { at: Schema.Number } }, ({ at }) =>
-    Effect.sleep(160).pipe(Effect.as(Msg.Settled({ at }))))
-  const Keep = Command.make("Keep", { args: { key: Schema.String, value: Schema.String, local: Schema.Boolean } }, (a) =>
-    Effect.sync(() => {
-      const s = a.local ? rt.storage.local : rt.storage.session
-      try {
-        s?.setItem(a.key, a.value)
-      } catch {
-        // Storage refused (private mode): the choice holds for this page view only.
-      }
-      return Component.noop
-    }))
+  const Measure = Command.make(
+    "Measure",
+    { args: { start: Schema.NullOr(Schema.String) } },
+    ({ start }) =>
+      Effect.sleep(0).pipe(Effect.andThen(Effect.sync(() => {
+        const stage = measure()
+        return Msg.Measured({ width: stage.width, height: stage.height, start })
+      })))
+  )
+  const Settle = Command.make(
+    "Settle",
+    { args: { at: Schema.Number } },
+    ({ at }) => Effect.sleep(160).pipe(Effect.as(Msg.Settled({ at })))
+  )
+  const Keep = Command.make(
+    "Keep",
+    { args: { key: Schema.String, value: Schema.String, local: Schema.Boolean } },
+    (a) =>
+      Effect.sync(() => {
+        const s = a.local ? rt.storage.local : rt.storage.session
+        try {
+          s?.setItem(a.key, a.value)
+        } catch {
+          // Storage refused (private mode): the choice holds for this page view only.
+        }
+        return Component.noop
+      })
+  )
   const reconcile = (doc: PageDoc.Page, html: Readonly<Record<string, string>>, building: ReadonlyArray<string>) => {
     const main = rt.doc.querySelector("main.doc")
     if (main === null) return
@@ -222,37 +244,50 @@ export const make = (rt: Runtime) => {
         if (made !== null) {
           made.setAttribute("data-ch-added", "")
           if (building.includes(b.id)) made.classList.add("ch-building")
-          if (el === null) prev === null ? main.prepend(made) : prev.after(made)
-          else el.replaceWith(made)
+          if (el !== null) el.replaceWith(made)
+          else if (prev === null) main.prepend(made)
+          else prev.after(made)
           el = made
         }
       } else if (el === null) {
         const back = rt.original.get(b.id)
         if (back !== undefined) {
-          prev === null ? main.prepend(back) : prev.after(back)
+          if (prev === null) main.prepend(back)
+          else prev.after(back)
           el = back
         }
       }
       if (el !== null) prev = el
     }
   }
-  const Land = Command.make("Land", { args: { edit: Schema.String, show: Schema.Literals(["draw", "swap"]) } }, ({ edit, show }) =>
-    Effect.sync(() => {
-      const e = rt.cast.edits[edit]
-      const before = rt.copy ?? rt.cast.doc
-      if (e === undefined || before === undefined) return { ok: false, words: "That edit is not on this page." }
-      const after = Doc.apply(before, e, new Set(rt.cast.checked))
-      if (Result.isFailure(after)) return { ok: false, words: `The edit was refused: ${after.failure}` }
-      reconcile(after.success, e.html, show === "draw" ? e.added : [])
-      rt.last = { edit, before }
-      rt.copy = after.success
-      return { ok: true, words: e.words }
-    }).pipe(Effect.tap(() => Effect.sleep(0)), Effect.tap(() => Effect.sync(measure)), Effect.map((r) => Msg.Landed(r))))
+  const Land = Command.make(
+    "Land",
+    { args: { edit: Schema.String, show: Schema.Literals(["draw", "swap"]) } },
+    ({ edit, show }) =>
+      Effect.sync(() => {
+        const e = rt.cast.edits[edit]
+        const before = rt.copy ?? rt.cast.doc
+        if (e === undefined || before === undefined) return { ok: false, words: "That edit is not on this page." }
+        if (rt.last?.edit === edit) return { ok: false, words: "Your copy has this edit already: undo it first." }
+        const after = Doc.apply(before, e, new Set(rt.cast.checked))
+        if (Result.isFailure(after)) return { ok: false, words: `The edit was refused: ${after.failure}` }
+        reconcile(after.success, e.html, show === "draw" ? e.added : [])
+        rt.last = { edit, before }
+        rt.copy = after.success
+        return { ok: true, words: e.words }
+      }).pipe(
+        Effect.tap(() => Effect.sleep(0)),
+        Effect.tap(() => Effect.sync(measure)),
+        Effect.map((r) => Msg.Landed(r))
+      )
+  )
   const UndoEdit = Command.make("UndoEdit", {}, () =>
     Effect.sync(() => {
       const last = rt.last
       if (last === undefined || rt.copy === undefined) return Msg.Undone({ words: "Nothing to undo." })
-      const back = Doc.apply(rt.copy, Doc.inverse(last.before, rt.copy), new Set(rt.cast.checked))
+      const edit = rt.cast.edits[last.edit]
+      if (edit === undefined) return Msg.Undone({ words: "Nothing to undo." })
+      const back = Doc.apply(rt.copy, Doc.inverse(last.before, edit), new Set(rt.cast.checked))
       if (Result.isFailure(back)) return Msg.Undone({ words: `Undo was refused: ${back.failure}` })
       reconcile(back.success, {}, [])
       rt.copy = back.success
@@ -264,7 +299,13 @@ export const make = (rt: Runtime) => {
   let painted = { run: -1, t: 0 }
   const paint = (
     svg: Element,
-    a: { readonly run: number; readonly t: number; readonly reduced: boolean; readonly shown: boolean; readonly scroll: boolean }
+    a: {
+      readonly run: number
+      readonly t: number
+      readonly reduced: boolean
+      readonly shown: boolean
+      readonly scroll: boolean
+    }
   ) => {
     const perf = rt.perfs.get(a.run)
     if (perf === undefined) return
@@ -273,7 +314,10 @@ export const make = (rt: Runtime) => {
     painted = { run: a.run, t: a.t }
     const view = rt.stage?.view
     const focus = a.shown && a.t > from ? Performer.focusesBetween(perf, from, a.t).at(-1) : undefined
-    if (focus !== undefined && view !== undefined && !a.scroll && (focus.y < view.y + 40 || focus.y + Math.min(focus.height, view.height * 0.6) > view.y + view.height - 40)) {
+    if (
+      focus !== undefined && view !== undefined && !a.scroll &&
+      (focus.y < view.y + 40 || focus.y + Math.min(focus.height, view.height * 0.6) > view.y + view.height - 40)
+    ) {
       rt.win.scrollTo({ top: Math.max(0, focus.y - view.height * 0.3), behavior: a.reduced ? "auto" : "smooth" })
     }
     const ms = a.shown ? Performer.marksAt(perf, a.t, a.reduced) : []
@@ -323,57 +367,77 @@ export const make = (rt: Runtime) => {
   }
   const Overlay = Mount.make(
     "Overlay",
-    { args: { run: Schema.Number, t: Schema.Number, reduced: Schema.Boolean, shown: Schema.Boolean, scroll: Schema.Boolean } },
+    {
+      args: {
+        run: Schema.Number,
+        t: Schema.Number,
+        reduced: Schema.Boolean,
+        shown: Schema.Boolean,
+        scroll: Schema.Boolean
+      }
+    },
     (node: Element, _args, changes) =>
       Stream.runForEach(changes, (a) => Effect.sync(() => paint(node, a))).pipe(Effect.as(Component.noop))
   )
-  const Watch = Mount.makeStream("Watch", {}, (_node: Element) =>
-    Stream.callback<typeof Msg.Type>((queue) =>
-      Effect.acquireRelease(
-        Effect.sync(() => {
-          const send = (m: typeof Msg.Type) => Queue.offerUnsafe(queue, m)
-          const now = () => rt.win.performance.now()
-          const io = typeof IntersectionObserver !== "function" ? undefined : new IntersectionObserver((entries) => {
-            for (const e of entries) {
-              const block = e.target.id
-              send(Msg.Signalled({ signal: { _tag: e.isIntersecting ? "InView" : "OutOfView", block, at: now() } }))
-              if (e.isIntersecting) rt.win.setTimeout(() => send(Msg.Signalled({ signal: { _tag: "Tick", at: now() } })), 3050)
+  const Watch = Mount.makeStream(
+    "Watch",
+    {},
+    (_node: Element) =>
+      Stream.callback<typeof Msg.Type>((queue) =>
+        Effect.acquireRelease(
+          Effect.sync(() => {
+            const send = (m: typeof Msg.Type) => Queue.offerUnsafe(queue, m)
+            const now = () => rt.win.performance.now()
+            const io = typeof IntersectionObserver !== "function" ? undefined : new IntersectionObserver((entries) => {
+              for (const e of entries) {
+                const block = e.target.id
+                send(Msg.Signalled({ signal: { _tag: e.isIntersecting ? "InView" : "OutOfView", block, at: now() } }))
+                if (e.isIntersecting) {
+                  rt.win.setTimeout(() => send(Msg.Signalled({ signal: { _tag: "Tick", at: now() } })), 3050)
+                }
+              }
+            }, { threshold: 0.6 })
+            for (const id of rt.cast.offers.diagrams) {
+              const el = rt.doc.getElementById(id)
+              if (el !== null) io?.observe(el)
             }
-          }, { threshold: 0.6 })
-          for (const id of rt.cast.offers.diagrams) {
-            const el = rt.doc.getElementById(id)
-            if (el !== null) io?.observe(el)
-          }
-          const onSelect = () => {
-            const sel = rt.doc.getSelection()
-            const node = sel?.anchorNode ?? null
-            const host = node === null ? null : (node instanceof Element ? node : node.parentElement)?.closest("pre[id]")
-            if (sel !== null && !sel.isCollapsed && host != null && rt.cast.offers.codes[host.id] !== undefined) {
-              send(Msg.Signalled({ signal: { _tag: "Selected", block: host.id, at: now() } }))
+            const onSelect = () => {
+              const sel = rt.doc.getSelection()
+              const node = sel?.anchorNode ?? null
+              const host = node === null
+                ? null
+                : (node instanceof Element ? node : node.parentElement)?.closest("pre[id]")
+              if (sel !== null && !sel.isCollapsed && host != null && rt.cast.offers.codes[host.id] !== undefined) {
+                send(Msg.Signalled({ signal: { _tag: "Selected", block: host.id, at: now() } }))
+              }
             }
-          }
-          rt.doc.addEventListener("selectionchange", onSelect)
-          const mo = new MutationObserver((records) => {
-            if (records.some((r) => r.type === "childList" && [...r.addedNodes].some((n) => n instanceof Element && n.matches(".empty")))) {
-              send(Msg.Signalled({ signal: { _tag: "EmptySearch", at: now() } }))
-            }
+            rt.doc.addEventListener("selectionchange", onSelect)
+            const mo = new MutationObserver((records) => {
+              if (
+                records.some((r) =>
+                  r.type === "childList" && [...r.addedNodes].some((n) => n instanceof Element && n.matches(".empty"))
+                )
+              ) {
+                send(Msg.Signalled({ signal: { _tag: "EmptySearch", at: now() } }))
+              }
+              send(Msg.Changed())
+            })
+            const watched = rt.doc.querySelector("main") ?? rt.doc.querySelector("#gallery")
+            if (watched !== null) mo.observe(watched, { childList: true, subtree: true })
+            const ro = typeof ResizeObserver !== "function" ? undefined : new ResizeObserver(() => send(Msg.Changed()))
+            ro?.observe(rt.doc.body)
             send(Msg.Changed())
-          })
-          const watched = rt.doc.querySelector("main") ?? rt.doc.querySelector("#gallery")
-          if (watched !== null) mo.observe(watched, { childList: true, subtree: true })
-          const ro = typeof ResizeObserver !== "function" ? undefined : new ResizeObserver(() => send(Msg.Changed()))
-          ro?.observe(rt.doc.body)
-          send(Msg.Changed())
-          return () => {
-            io?.disconnect()
-            mo.disconnect()
-            ro?.disconnect()
-            rt.doc.removeEventListener("selectionchange", onSelect)
-          }
-        }),
-        (stop) => Effect.sync(stop)
+            return () => {
+              io?.disconnect()
+              mo.disconnect()
+              ro?.disconnect()
+              rt.doc.removeEventListener("selectionchange", onSelect)
+            }
+          }),
+          (stop) => Effect.sync(stop)
+        )
       )
-    ))
+  )
 
   // UPDATE ------------------------------------------------------------------------------------------------------
   const motion = (m: Model) => effective(m.setting, m.os)
@@ -394,7 +458,16 @@ export const make = (rt: Runtime) => {
     const run = m.run + 1
     rt.perfs.clear()
     rt.perfs.set(run, perf)
-    return { ...m, run, playing: true, scroll, t: running !== undefined && !scroll ? m.t : 0, open: false, offer: null, mode: "performing" }
+    return {
+      ...m,
+      run,
+      playing: true,
+      scroll,
+      t: running !== undefined && !scroll ? m.t : 0,
+      open: false,
+      offer: null,
+      mode: "performing"
+    }
   }
   const progress = (m: Model, top: number): number => {
     const perf = rt.perfs.get(m.run)
@@ -457,10 +530,21 @@ export const make = (rt: Runtime) => {
         ).at(-1)
         const saying = Performer.sayingAt(perf, t) ?? null
         const mode = Performer.modeAt(perf, t)
-        const landing = perf.pending !== undefined && m.t < perf.pending.at && t >= perf.pending.at ? perf.pending : undefined
+        const landing = perf.pending !== undefined && m.t < perf.pending.at && t >= perf.pending.at
+          ? perf.pending
+          : undefined
         const done = t > perf.duration + 1 && perf.pending === undefined
-        const next = { ...m, t: done ? perf.duration : t, saying: done ? null : saying, said: said ?? m.said, mode: done ? "resting" as const : mode, playing: !done }
-        return landing === undefined ? $.set(next) : $.set(next).run(Land.make({ edit: landing.edit, show: motion(m) === "full" ? landing.show : "swap" }))
+        const next = {
+          ...m,
+          t: done ? perf.duration : t,
+          saying: done ? null : saying,
+          said: said ?? m.said,
+          mode: done ? "resting" as const : mode,
+          playing: !done
+        }
+        return landing === undefined
+          ? $.set(next)
+          : $.set(next).run(Land.make({ edit: landing.edit, show: landing.show }))
       },
       Landed: ($, { ok, words }) => {
         const m = $.model
@@ -468,13 +552,23 @@ export const make = (rt: Runtime) => {
         const stage = rt.stage
         if (perf?.pending === undefined || stage === undefined) return $.set({ ...m, said: words })
         const rest = perf.pending.rest
-        const shown = ok && perf.pending.show === "draw" && motion(m) === "full"
+        // Reduced motion plays the same steps (their reduced forms), so both end in the same state.
+        const shown = ok && perf.pending.show === "draw"
         const added = ok ? rt.cast.edits[perf.pending.edit]?.added ?? [] : []
         // The page changed and the command read it again out of the frame: play what follows on the new layout.
         const stageNow = stage
-        const draws = shown ? Verbs.drawAdded(added, perf.end, stageNow).map((p, i) => ({ step: { _tag: "draw" as const, block: added[i]! }, played: p })) : []
+        const draws = shown
+          ? Verbs.drawAdded(added, perf.end, stageNow).map((p, i) => ({
+            step: { _tag: "draw" as const, block: added[i]! },
+            played: p
+          }))
+          : []
         const base = { ...perf, pending: undefined }
-        const grown = Performer.append(Performer.appendPlayed(base, draws), ok ? rest : [{ _tag: "react", kind: "shrug" }], stageNow)
+        const grown = Performer.append(
+          Performer.appendPlayed(base, draws),
+          ok ? rest : [{ _tag: "react", kind: "shrug" }],
+          stageNow
+        )
         rt.perfs.set(m.run, grown)
         return $.set({ ...m, said: words, edited: ok || m.edited, width: stage.width, height: stage.height })
       },
@@ -500,10 +594,20 @@ export const make = (rt: Runtime) => {
           .run(Keep.make({ key: Offers.keys.dismissed, value: dismissed.join(" "), local: false }))
       },
       StoppedOffering: ($) =>
-        $.set({ ...$.model, offer: null, stopped: true, mode: "resting" }).run(Keep.make({ key: Offers.keys.stopped, value: "1", local: true })),
+        $.set({ ...$.model, offer: null, stopped: true, mode: "resting" }).run(
+          Keep.make({ key: Offers.keys.stopped, value: "1", local: true })
+        ),
       Stopped: ($) => {
         const perf = rt.perfs.get($.model.run)
-        return $.set({ ...$.model, playing: false, scroll: false, waiting: null, t: perf?.duration ?? 0, saying: null, mode: "resting" })
+        return $.set({
+          ...$.model,
+          playing: false,
+          scroll: false,
+          waiting: null,
+          t: perf?.duration ?? 0,
+          saying: null,
+          mode: "resting"
+        })
       },
       Toggled: ($) => $.set({ ...$.model, open: !$.model.open }),
       Set: ($, { setting }) => {
@@ -536,18 +640,30 @@ export const make = (rt: Runtime) => {
         const seek = m.scroll && m.playing ? { t: progress(m, top) } : {}
         return $.set({ ...m, ...seek }).run(Settle.make({ at }))
       },
-      Settled: ($, { at }) => (at === -1 || at === $.model.lastScroll ? $.set($.model).run(Measure.make({ start: null })) : $.model),
-      Asked: ($, { text }) => $.set({ ...$.model, ask: text, matches: answer(tours, text), mode: Performer.next($.model.mode, { _tag: "Typed" }) }),
+      Settled: (
+        $,
+        { at }
+      ) => (at === -1 || at === $.model.lastScroll ? $.set($.model).run(Measure.make({ start: null })) : $.model),
+      Asked: ($, { text }) =>
+        $.set({
+          ...$.model,
+          ask: text,
+          matches: answer(tours, text),
+          mode: Performer.next($.model.mode, { _tag: "Typed" })
+        }),
       Sent: ($, { text }) => {
         const matches = answer(tours, text)
         const m = { ...$.model, ask: text, matches, mode: Performer.next($.model.mode, { _tag: "Sent" }) }
         const words = matches.length === 0
           ? "No tour answers that yet. The tours on this page are listed above."
-          : `${matches.length === 1 ? "One tour answers" : `${matches.length} tours answer`} that: ${matches.map((id) => tourOf(id)?.title).join(", ")}.`
+          : `${matches.length === 1 ? "One tour answers" : `${matches.length} tours answer`} that: ${
+            matches.map((id) => tourOf(id)?.title).join(", ")
+          }.`
         return $.set({ ...m, said: words })
       },
       Undo: ($) => $.set($.model).run(UndoEdit.make({})),
-      Undone: ($, { words }) => $.set({ ...$.model, said: words, edited: rt.copy !== undefined && rt.last !== undefined })
+      Undone: ($, { words }) =>
+        $.set({ ...$.model, said: words, edited: rt.copy !== undefined && rt.last !== undefined })
     },
     subscriptions: ({ model }) => [
       HtmlSubscription.onMediaQuery("(prefers-reduced-motion: reduce)", (on) => Msg.OsReduced({ on })),
@@ -567,7 +683,10 @@ export const make = (rt: Runtime) => {
             .on("change", Msg.Set({ setting: value })),
           ` ${label}`
         )
-      const tourButton = (t: Tour) => h.li.key(t.id).children(h.button.attrs({ type: "button" }).on("click", Msg.Pressed({ tour: t.id })).children(t.title))
+      const tourButton = (t: Tour) =>
+        h.li.key(t.id).children(
+          h.button.attrs({ type: "button" }).on("click", Msg.Pressed({ tour: t.id })).children(t.title)
+        )
       const panel = h.div.attrs({ class: "ch-panel", id: "ch-panel" }).children(
         h.p.children(h.strong("Tours of this page")),
         h.ul(...tours.map(tourButton)),
@@ -578,8 +697,16 @@ export const make = (rt: Runtime) => {
             .on("change", ({ value }) => Msg.Sent({ text: value }))
         ),
         m.matches.length === 0 ? null : h.ul(...tours.filter((t) => m.matches.includes(t.id)).map(tourButton)),
-        h.fieldset.children(h.legend("Motion"), choice("auto", "as the system"), choice("full", "full"), choice("reduced", "reduced"), choice("off", "off")),
-        m.stopped ? null : h.button.attrs({ type: "button" }).on("click", Msg.StoppedOffering()).children("Stop offering")
+        h.fieldset.children(
+          h.legend("Motion"),
+          choice("auto", "as the system"),
+          choice("full", "full"),
+          choice("reduced", "reduced"),
+          choice("off", "off")
+        ),
+        m.stopped
+          ? null
+          : h.button.attrs({ type: "button" }).on("click", Msg.StoppedOffering()).children("Stop offering")
       )
       return h.div.attrs({ class: `ch ${how === "full" ? "" : "ch-still"}` }).children(
         h.el("style").children(CSS + Shapes.overlayCss("ink") + Shapes.overlayCss("pencil")),
@@ -592,22 +719,45 @@ export const make = (rt: Runtime) => {
         }).onMount(Overlay({ run: m.run, t: m.t, reduced: how !== "full", shown: out, scroll: m.scroll })).children(
           ...Shapes.ids.map((id) => h.path.key(id).attrs({ id, class: `ch-${Shapes.role(id)}`, visibility: "hidden" }))
         ),
-        h.div.attrs({ id: "ch-bubble", class: "ch-bubble", "aria-hidden": "true", ...(m.saying === null || !out ? { hidden: "" } : {}) })
+        h.div.attrs({
+          id: "ch-bubble",
+          class: "ch-bubble",
+          "aria-hidden": "true",
+          ...(m.saying === null || !out ? { hidden: "" } : {})
+        })
           .children(m.saying ?? ""),
         h.div.attrs({ id: "ch-dock", class: `ch-dock${out ? " ch-out" : ""}` }).onMount(Watch()).children(
           m.offer === null || m.playing ? null : h.div.attrs({ class: "ch-offer" }).children(
             h.button.attrs({ type: "button" }).on("click", Msg.PressedOffer()).children(m.offer.label),
-            h.button.attrs({ type: "button", "aria-label": "Dismiss the offer" }).on("click", Msg.Dismissed()).children("×")
+            h.button.attrs({ type: "button", "aria-label": "Dismiss the offer" }).on("click", Msg.Dismissed()).children(
+              "×"
+            )
           ),
-          m.edited ? h.button.attrs({ type: "button", id: "ch-undo" }).on("click", Msg.Undo()).children("Undo the edit") : null,
+          m.edited
+            ? h.button.attrs({ type: "button", id: "ch-undo" }).on("click", Msg.Undo()).children("Undo the edit")
+            : null,
           m.playing ? h.button.attrs({ type: "button" }).on("click", Msg.Stopped()).children("Stop the tour") : null,
           m.open ? panel : null,
           how === "off"
-            ? h.button.attrs({ type: "button", "aria-expanded": m.open ? "true" : "false" }).on("click", Msg.Toggled()).children("Tours")
-            : h.button.attrs({ type: "button", class: "ch-me", "aria-expanded": m.open ? "true" : "false", "aria-label": "Tours of this page" })
+            ? h.button.attrs({ type: "button", "aria-expanded": m.open ? "true" : "false" }).on("click", Msg.Toggled())
+              .children("Tours")
+            : h.button.attrs({
+              type: "button",
+              class: "ch-me",
+              "aria-expanded": m.open ? "true" : "false",
+              "aria-label": "Tours of this page"
+            })
               .on("click", Msg.Toggled()).children(
-                h.svg.attrs({ viewBox: "0 0 48 48", width: "48", height: "48", class: `ch-${look}`, "aria-hidden": "true" }).children(
-                  h.g.attrs({ class: "ch-rest" }).children(...restingPaths().map((p) => h.path.key(p.id).attrs({ d: p.d, class: p.cls })))
+                h.svg.attrs({
+                  viewBox: "0 0 48 48",
+                  width: "48",
+                  height: "48",
+                  class: `ch-${look}`,
+                  "aria-hidden": "true"
+                }).children(
+                  h.g.attrs({ class: "ch-rest" }).children(
+                    ...restingPaths().map((p) => h.path.key(p.id).attrs({ d: p.d, class: p.cls }))
+                  )
                 )
               )
         ),

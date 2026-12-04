@@ -1,6 +1,6 @@
 import * as Schema from "effect/Schema"
-import * as Example from "../src/Example.ts"
 import { Tour } from "../src/character/Script.ts"
+import * as Example from "../src/Example.ts"
 import tours from "../tours/index.json" with { type: "json" }
 
 // The same tour as character-tour, each step as it plays with reduced motion: staged or instant, never skipped.
@@ -20,8 +20,16 @@ export default Example.make({
   types: ["timeline"],
   features: ["character", "a11y"],
   level: 1,
-  source: { from: "own", cite: "apps/docs/tours/index.json and the reduced form of each verb (apps/docs/src/character/Verbs.ts)" },
-  story: "Every step of the home tour still happens, to the same end: with less motion, travel becomes a fade and a hop becomes a pulse.",
+  source: {
+    from: "own",
+    cite: "apps/docs/tours/index.json and the reduced form of each verb (apps/docs/src/character/Verbs.ts)"
+  },
+  story:
+    "Every step of the home tour still happens, to the same end: with less motion, travel becomes a fade and a hop becomes a pulse.",
   format: "mermaid",
-  text: ["timeline", `  title ${home.title}, reduced`, ...home.steps.map((s, i) => `  Step ${i + 1} : ${s._tag} : ${reduced[s._tag] ?? s._tag}`)].join("\n")
+  text: [
+    "timeline",
+    `  title ${home.title}, reduced`,
+    ...home.steps.map((s, i) => `  Step ${i + 1} : ${s._tag} : ${reduced[s._tag] ?? s._tag}`)
+  ].join("\n")
 })

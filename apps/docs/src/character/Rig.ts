@@ -99,7 +99,11 @@ export interface Layer {
   readonly weight: number
 }
 
-const mix = (base: number, to: number | undefined, w: number): number => (to === undefined ? base : base + (to - base) * w)
+const mix = (
+  base: number,
+  to: number | undefined,
+  w: number
+): number => (to === undefined ? base : base + (to - base) * w)
 const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > hi ? hi : v)
 
 /**

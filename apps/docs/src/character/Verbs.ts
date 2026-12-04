@@ -11,7 +11,18 @@
  */
 import * as Motion from "effect-diagram/Motion"
 import * as Scene from "effect-diagram/Scene"
-import { blend, blinkLayer, type Layer, type Mood, moodLayer, type Piece, type Pose, REST, type Rig, talkLayer } from "./Rig.ts"
+import {
+  blend,
+  blinkLayer,
+  type Layer,
+  type Mood,
+  moodLayer,
+  type Piece,
+  type Pose,
+  REST,
+  type Rig,
+  talkLayer
+} from "./Rig.ts"
 import { sayLength, type Step } from "./Script.ts"
 import { type Body, dot, marks as shapeMarks, polygon } from "./Shapes.ts"
 import { centre, nearest, seat, type Stage, type Target } from "./Stage.ts"
@@ -82,7 +93,12 @@ const draw = (b: Body, extra: ReadonlyArray<Mark> = []): ReadonlyArray<Mark> => 
 
 /** Resting where it is: a slow breath, blinks, the mood on the face. */
 const breathe = (p: Point, mood: Mood, t: number, extra: ReadonlyArray<Layer> = [], opacity?: number) =>
-  draw({ x: p.x, y: p.y, rig: rig({ squash: -0.03 * (1 - Math.cos((t / 2600) * 2 * Math.PI)), axis: Math.PI / 2 }, mood, t, extra), opacity })
+  draw({
+    x: p.x,
+    y: p.y,
+    rig: rig({ squash: -0.03 * (1 - Math.cos((t / 2600) * 2 * Math.PI)), axis: Math.PI / 2 }, mood, t, extra),
+    opacity
+  })
 
 /** The reduced form of a move: fade out where it was, nothing in between, fade in where it lands. */
 const fadeMove = (from: Point, to: Point, mood: Mood, duration: number, arrive = duration) => (t: number) =>
@@ -133,7 +149,11 @@ const hop = (from: Point, to: Point, slam = false) => {
   const squashIn = springAt(slam ? -0.5 : -0.32, 0, 0, 4, 0.45)
   const frame = (t: number, mood: Mood) => {
     if (t < crouch) {
-      return draw({ x: from.x, y: from.y, rig: rig({ squash: -0.25 * Math.sin((t / crouch) * Math.PI * 0.5), axis: Math.PI / 2 }, mood, t) })
+      return draw({
+        x: from.x,
+        y: from.y,
+        rig: rig({ squash: -0.25 * Math.sin((t / crouch) * Math.PI * 0.5), axis: Math.PI / 2 }, mood, t)
+      })
     }
     if (t < land) {
       const u = (t - crouch) / air
@@ -167,14 +187,22 @@ const zip = (from: Point, to: Point) => {
 /** A part's outline as a mark of the overlay. */
 const shape = (id: string, outline: Scene.Outline): Mark => ({ _tag: "Path", id, role: "decoration", outline })
 const scene = (marks: ReadonlyArray<Mark>): Scene.Scene => ({ ...Scene.empty(0, 0), marks })
-const bodyMark = (p: Point): Mark => ({ _tag: "Path", id: "ch-body", role: "decoration", outline: Scene.outline(dot("ch-body", p.x, p.y, R), 12) })
+const bodyMark = (p: Point): Mark => ({
+  _tag: "Path",
+  id: "ch-body",
+  role: "decoration",
+  outline: Scene.outline(dot("ch-body", p.x, p.y, R), 12)
+})
 
 /** The arrow a reduced `point` shows beside its target: a small triangle whose tip touches it. */
 const arrowMark = (tip: Point, from: Point, opacity: number): Mark => {
   const a = Math.atan2(tip.y - from.y, tip.x - from.x)
   const [ux, uy, nx, ny] = [Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a)]
   const base = { x: tip.x - ux * 16, y: tip.y - uy * 16 }
-  const m = shape("ch-arrow", polygon([tip.x, tip.y, base.x + nx * 8, base.y + ny * 8, base.x - nx * 8, base.y - ny * 8]))
+  const m = shape(
+    "ch-arrow",
+    polygon([tip.x, tip.y, base.x + nx * 8, base.y + ny * 8, base.x - nx * 8, base.y - ny * 8])
+  )
   return opacity >= 1 ? m : { ...m, paint: { opacity } }
 }
 
@@ -273,16 +301,20 @@ const look = (toward: Point | "reader", from: State): Played => {
   }
 }
 
+/** The shortest reach of a point: the arrowhead (1.7 r) and a little line, so the tip can land on the target. */
+const REACH = 1.7 * R + 12
+
 const point = (tg: Target, from: State, hold: number): Played => {
   const q0 = nearest(tg, from)
-  const far = dist(from, q0) > 220
-  const stand = far
-    ? (() => {
-      const d = dist(from, q0)
-      return { x: q0.x + ((from.x - q0.x) / d) * 150, y: q0.y + ((from.y - q0.y) / d) * 150 }
-    })()
-    : at(from)
-  const lead = far ? roll(from, stand, 800) : undefined
+  const d0 = dist(from, q0)
+  // Far away it rolls up to 150 px off; too close (already sitting on it) it backs off to its shortest reach.
+  const [far, near] = [d0 > 220, d0 < REACH]
+  const away = (len: number): Point =>
+    d0 < 0.5
+      ? { x: q0.x, y: q0.y - len }
+      : { x: q0.x + ((from.x - q0.x) / d0) * len, y: q0.y + ((from.y - q0.y) / d0) * len }
+  const stand = far ? away(150) : near ? away(REACH) : at(from)
+  const lead = far || near ? roll(from, stand, far ? 800 : 500) : undefined
   const t0 = lead?.duration ?? 0
   const q = nearest(tg, stand)
   const d = Math.max(1, dist(stand, q))
@@ -294,7 +326,11 @@ const point = (tg: Target, from: State, hold: number): Played => {
   const duration = t0 + ts + hold + tb
   const full = (t: number): ReadonlyArray<Mark> => {
     if (lead !== undefined && t < t0) return lead.frame(t, from.mood)
-    const k = t < t0 + ts ? ease((t - t0) / ts) : t < t0 + ts + hold ? 1 : clamp(back(t - t0 - ts - hold).value, -0.1, 1)
+    const k = t < t0 + ts
+      ? ease((t - t0) / ts)
+      : t < t0 + ts + hold
+      ? 1
+      : clamp(back(t - t0 - ts - hold).value, -0.1, 1)
     const len = reachLen * Math.max(0, k)
     const look = { x: u.x, y: u.y }
     return draw({
@@ -343,11 +379,23 @@ const become = (tg: Target, from: State, hold: number): Played => {
   const to = seat(tg, R)
   const tm = clamp(300 + dist(from, c) * 0.4, 350, 900)
   const tp = 300
-  const into = Motion.between(scene([bodyMark(at(from))]), scene([shape("ch-body", tg.outline)]), { duration: tm, easing: "ease-in-out" })
-  const out = Motion.between(scene([shape("ch-body", tg.outline)]), scene([bodyMark(to)]), { duration: tp, easing: "spring" })
+  const into = Motion.between(scene([bodyMark(at(from))]), scene([shape("ch-body", tg.outline)]), {
+    duration: tm,
+    easing: "ease-in-out"
+  })
+  const out = Motion.between(scene([shape("ch-body", tg.outline)]), scene([bodyMark(to)]), {
+    duration: tp,
+    easing: "spring"
+  })
   const duration = tm + hold + tp
   const full = (t: number): ReadonlyArray<Mark> =>
-    t < tm ? into.at(t).marks : t < tm + hold ? [shape("ch-body", tg.outline)] : t < duration ? out.at(t - tm - hold).marks : breathe(to, from.mood, t)
+    t < tm
+      ? into.at(t).marks
+      : t < tm + hold
+      ? [shape("ch-body", tg.outline)]
+      : t < duration
+      ? out.at(t - tm - hold).marks
+      : breathe(to, from.mood, t)
   const ghost = (opacity: number): Mark => ({ ...shape("ch-ghost", tg.outline), paint: { opacity } })
   const reduced = (t: number): ReadonlyArray<Mark> => {
     if (t < FADE) return [...breathe(at(from), from.mood, t, [], 1 - t / FADE), ghost(t / FADE)]
@@ -384,7 +432,12 @@ const split = (targets: ReadonlyArray<Target>, from: State): Played => {
   return {
     duration,
     arrive: duration,
-    checks: pieces.map((p, i) => ({ mark: p.id, mode: "centre" as const, anchor: targets[i]!.anchor, point: { x: p.x, y: p.y } })),
+    checks: pieces.map((p, i) => ({
+      mark: p.id,
+      mode: "centre" as const,
+      anchor: targets[i]!.anchor,
+      point: { x: p.x, y: p.y }
+    })),
     at: (t) => (t < duration ? apart.at(t).marks : dots(1)),
     reduced: (t) => (t < FADE ? [...breathe(at(from), from.mood, t, [], 1 - t / FADE), ...dots(t / FADE)] : dots(1)),
     end: { ...still(from, at(from)), pieces },
@@ -429,10 +482,16 @@ const merge = (to: Point, from: State): Played => {
   }
 }
 
+/** Split, the character is its pieces: each a dot where it went, bobbing a little. */
+const scattered = (from: State) => (t: number): ReadonlyArray<Mark> =>
+  from.pieces.map((p, i) => dot(p.id, p.x, p.y - 1.5 * Math.sin((t / 900 + i / 3) * 2 * Math.PI), p.radius))
+
 const say = (text: string, mood: Mood | undefined, from: State): Played => {
   const duration = sayLength(text)
   const face = mood ?? from.mood
-  const frame = (t: number) => breathe(at(from), face, t, [talkLayer(t, duration * 0.7)])
+  const frame = from.pieces.length > 0
+    ? scattered(from)
+    : (t: number) => breathe(at(from), face, t, [talkLayer(t, duration * 0.7)])
   return {
     duration,
     arrive: 0,
@@ -447,8 +506,17 @@ const say = (text: string, mood: Mood | undefined, from: State): Played => {
 }
 
 const wait = (ms: number, from: State): Played => {
-  const frame = (t: number) => breathe(at(from), from.mood, t)
-  return { duration: ms, arrive: 0, checks: [], at: frame, reduced: frame, end: still(from, at(from)), touches: [], reducedTouches: [] }
+  const frame = from.pieces.length > 0 ? scattered(from) : (t: number) => breathe(at(from), from.mood, t)
+  return {
+    duration: ms,
+    arrive: 0,
+    checks: [],
+    at: frame,
+    reduced: frame,
+    end: still(from, at(from)),
+    touches: [],
+    reducedTouches: []
+  }
 }
 
 const react = (kind: "cheer" | "shrug" | "nod" | "bonk", from: State): Played => {
@@ -505,7 +573,11 @@ const build = (block: string, stage: Stage, from: State, budget = 8000): Played 
   }
   const duration = cursor + 200
   const last = targets.at(-1)
-  const endAt = last === undefined ? at(from) : isLine(last) ? Scene.pointAt(last.outline, { share: 1 }).point : seat(last, R)
+  const endAt = last === undefined
+    ? at(from)
+    : isLine(last)
+    ? Scene.pointAt(last.outline, { share: 1 }).point
+    : seat(last, R)
   const morphs = targets.map((tg, i) => {
     if (isLine(tg)) return undefined
     const p = seat(tg, R)
@@ -524,28 +596,50 @@ const build = (block: string, stage: Stage, from: State, budget = 8000): Played 
       const s = ease(clamp((local - 120 * k) / ((lengths[i]! - 120) * k), 0, 1))
       const p = Scene.pointAt(tg.outline, { share: s }).point
       const trail = shape("ch-trail", Scene.trim(tg.outline, 0, Math.max(0.002, s)))
-      return draw({ x: p.x, y: p.y - R * 0.6, rig: rig({ squash: -0.1, axis: Math.PI / 2 }, "curious", t), spin: s * 6 }, [trail])
+      return draw({
+        x: p.x,
+        y: p.y - R * 0.6,
+        rig: rig({ squash: -0.1, axis: Math.PI / 2 }, "curious", t),
+        spin: s * 6
+      }, [trail])
     }
     const p = seat(tg, R)
     const morph = morphs[i]!
     const into = local < 140 * k ? [] : morph.at(local - 140 * k).marks
-    const prev = i === 0 ? seat(first!, R) : isLine(targets[i - 1]!) ? Scene.pointAt(targets[i - 1]!.outline, { share: 1 }).point : seat(targets[i - 1]!, R)
+    const prev = i === 0
+      ? seat(first!, R)
+      : isLine(targets[i - 1]!)
+      ? Scene.pointAt(targets[i - 1]!.outline, { share: 1 }).point
+      : seat(targets[i - 1]!, R)
     const q = clamp(local / (140 * k), 0, 1)
-    return draw({ x: lerp(prev.x, p.x, ease(q)), y: lerp(prev.y, p.y, ease(q)), rig: rig({ squash: -0.12 * Math.sin(q * Math.PI), axis: Math.PI / 2 }, "curious", t) }, into)
+    return draw({
+      x: lerp(prev.x, p.x, ease(q)),
+      y: lerp(prev.y, p.y, ease(q)),
+      rig: rig({ squash: -0.12 * Math.sin(q * Math.PI), axis: Math.PI / 2 }, "curious", t)
+    }, into)
   }
   const shownAt = targets.map((_, i) => starts[i]! + lengths[i]! * k)
   const reducedAt = targets.map((_, i) => t0 + ((cursor - t0) * (i + 1)) / Math.max(1, targets.length))
   const reduced = (t: number): ReadonlyArray<Mark> =>
-    t < FADE ? breathe(at(from), from.mood, t, [], 1 - t / FADE) : t >= duration - FADE ? breathe(endAt, "happy", t, [], clamp((t - duration + FADE) / FADE, 0, 1)) : []
+    t < FADE
+      ? breathe(at(from), from.mood, t, [], 1 - t / FADE)
+      : t >= duration - FADE
+      ? breathe(endAt, "happy", t, [], clamp((t - duration + FADE) / FADE, 0, 1))
+      : []
   return {
     duration,
     arrive: t0,
-    checks: first === undefined ? [] : [{ mark: "ch-body", mode: "centre", anchor: first.anchor, point: seat(first, R) }],
+    checks: first === undefined
+      ? []
+      : [{ mark: "ch-body", mode: "centre", anchor: first.anchor, point: seat(first, R) }],
     at: full,
     reduced,
     end: still(from, endAt),
     touches: [touch(0, block, "ch-building"), ...targets.map((tg, i) => touch(shownAt[i]!, tg.anchor, "ch-shown"))],
-    reducedTouches: [touch(0, block, "ch-building"), ...targets.map((tg, i) => touch(reducedAt[i]!, tg.anchor, "ch-shown"))],
+    reducedTouches: [
+      touch(0, block, "ch-building"),
+      ...targets.map((tg, i) => touch(reducedAt[i]!, tg.anchor, "ch-shown"))
+    ],
     focus: stage.target(block)?.box
   }
 }
@@ -607,4 +701,11 @@ export const drawAdded = (blocks: ReadonlyArray<string>, from: State, stage: Sta
 }
 
 /** Where the character starts: at home, still, neutral. */
-export const start = (stage: Stage): State => ({ x: stage.home.x, y: stage.home.y, vx: 0, vy: 0, mood: "neutral", pieces: [] })
+export const start = (stage: Stage): State => ({
+  x: stage.home.x,
+  y: stage.home.y,
+  vx: 0,
+  vy: 0,
+  mood: "neutral",
+  pieces: []
+})

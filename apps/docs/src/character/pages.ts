@@ -7,11 +7,15 @@
  */
 import type * as Diagram from "effect-diagram/Diagram"
 import * as Scene from "effect-diagram/Scene"
+import * as Effect from "effect/Effect"
 import * as JsonPatch from "effect/JsonPatch"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
-import { type Drawing, drawBlocks, marksOf, prepare, scenesOf } from "../draw.ts"
+import { HtmlServer } from "effect/ui/html"
+import { drawBlocks, type Drawing, marksOf, prepare, scenesOf } from "../draw.ts"
+import { tourFile, tourKeys } from "../files.ts"
 import * as Page from "../Page.ts"
+import { BlockView } from "../views.ts"
 import * as Doc from "./Document.ts"
 import * as Script from "./Script.ts"
 import { boxOutline, fixed, type Stage, type Target } from "./Stage.ts"
@@ -65,6 +69,88 @@ export interface Cast {
 
 const drawn = (b: Block): b is Block & { readonly drawing: Drawing } => b.drawing !== undefined
 
+// WHAT EACH PAGE WITH TOURS OFFERS: one list for the build, the tests and the frame bench. ------------------------
+
+/** An example's sheet: its drawing, its source and the headings beside them. */
+export const sheetFacts = (id: string, drawing: Drawing): Facts => ({
+  key: `e-${id}`,
+  path: `/e/${id}`,
+  blocks: [
+    { id: "drawing", kind: "diagram", drawing },
+    { id: "source-h", kind: "heading" },
+    { id: "source", kind: "code" },
+    { id: "cite-h", kind: "heading" },
+    { id: "found-h", kind: "heading" }
+  ],
+  ui: ["dock"]
+})
+
+/** A guide: its page document, with the types it defines itself. */
+export const guideFacts = (doc: Page.Page, own: Readonly<Record<string, Diagram.Any>>): Facts => ({
+  key: `g-${doc.id}`,
+  path: `/g/${doc.id}`,
+  blocks: documentBlocks(doc, own),
+  ui: ["dock"],
+  doc,
+  own
+})
+
+/** A type's page: its page document. */
+export const typeFacts = (key: string, doc: Page.Page): Facts => ({
+  key: `t-${key}`,
+  path: `/t/${key}`,
+  blocks: documentBlocks(doc, {}),
+  ui: ["dock"],
+  doc
+})
+
+/** The home page: the lede, the facts and the gallery with its search. */
+export const galleryFacts: Facts = {
+  key: "index",
+  path: "/",
+  blocks: [
+    { id: "lede", kind: "region", height: 260 },
+    { id: "facts", kind: "region", height: 140 },
+    { id: "gallery", kind: "region", height: 1400 }
+  ],
+  ui: ["search", "dock"]
+}
+
+/** The playground: its editor and what it draws. */
+export const playFacts: Facts = {
+  key: "play",
+  path: "/play",
+  blocks: [{ id: "play", kind: "region", height: 600 }],
+  ui: ["play", "play-out", "dock"]
+}
+
+/** The pages that have tours, by cast key, and a page's tour file. */
+export { tourFile, tourKeys }
+
+const once = { budget: 0, static: true } as const
+
+/** Each block an edit adds or changes, rendered as its page renders it (a static render finishes synchronously). */
+export const renderBlocks =
+  (own: Readonly<Record<string, Diagram.Any>>) =>
+  (doc: Page.Page, ids: ReadonlyArray<string>): Readonly<Record<string, string>> => {
+    const drawings = drawBlocks(doc, own)
+    return Object.fromEntries(
+      doc.blocks.filter((x) => ids.includes(x.id)).map((b) => [
+        b.id,
+        // A drawing's form classes (`ed-r<i>-<from>`) are the same on every drawing, so a block put into a page that
+        // has other drawings gets its own, or their container rules would show its forms too.
+        Effect.runSync(HtmlServer.renderToHtml(BlockView(doc, drawings, b), {}, once)).html
+          .replace(/\bed-r(\d+)-(\d+)\b/g, (_, i: string, from: string) => `ed-r${i}-${from}-${b.id}`)
+      ])
+    )
+  }
+
+/** A page's cast, when it has tours: checked against what the page has (a tour naming what it lacks throws). */
+export const castOf = (facts: Facts): Cast | undefined => {
+  const file = tourFile(facts.key)
+  return file === undefined ? undefined : cast(facts, file, renderBlocks(facts.own ?? {}))
+}
+
 /** A drawing's parts in reading order (`Scene.parts`, R-CHAR-07), from its widest form. */
 const orderOf = (d: Drawing): ReadonlyArray<string> => {
   const scenes = scenesOf(d)
@@ -90,7 +176,10 @@ export const anchorsOf = (blocks: ReadonlyArray<Block>, ui: ReadonlyArray<string
 }
 
 /** A page document's blocks for the character. */
-export const documentBlocks = (doc: Page.Page, own: Readonly<Record<string, Diagram.Any>> = {}): ReadonlyArray<Block> => {
+export const documentBlocks = (
+  doc: Page.Page,
+  own: Readonly<Record<string, Diagram.Any>> = {}
+): ReadonlyArray<Block> => {
   const drawings = drawBlocks(doc, own)
   return doc.blocks.map((b) => ({ id: b.id, kind: b._tag, drawing: drawings.get(b.id) }))
 }
@@ -135,7 +224,9 @@ export const cast = (
     if (doc === undefined) throw new Error(`${where}: edit ${handle} on a page with no document`)
     const edit = Schema.decodeUnknownResult(Doc.Edit)(input)
     if (Result.isFailure(edit)) throw new Error(`${where}: edit ${handle} breaks the policy: ${String(edit.failure)}`)
-    const raw = Result.try(() => JsonPatch.apply(edit.success.ops as JsonPatch.JsonPatch, doc as unknown as Schema.Json))
+    const raw = Result.try(() =>
+      JsonPatch.apply(edit.success.ops as JsonPatch.JsonPatch, doc as unknown as Schema.Json)
+    )
     const patched = Result.isSuccess(raw) ? Schema.decodeUnknownResult(Page.Page)(raw.success) : undefined
     if (patched === undefined || Result.isFailure(patched)) throw new Error(`${where}: edit ${handle} leaves no page`)
     for (const b of patched.success.blocks) {
@@ -223,7 +314,8 @@ export const used = (c: Cast): ReadonlyArray<string> => {
   return [...new Set([...named, ...c.offers.diagrams])].filter((a) => !later.has(a))
 }
 
-const attr = (s: string): string => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
+const attr = (s: string): string =>
+  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
 
 /** What a `ui:` anchor finds in a page's markup, as `Dom.controls` finds it in the browser. */
 const UI: Readonly<Record<string, RegExp>> = {
@@ -260,7 +352,8 @@ const HEIGHTS: Readonly<Record<Block["kind"], number>> = {
 const sceneIn = (d: Drawing): Scene.Scene =>
   d._tag === "at" ? d.scene : (d.forms.filter((f) => f.from <= COLUMN.width).at(-1) ?? d.forms[0]!).scene
 
-const placed = (o: Scene.Outline, x: number, y: number): Scene.Outline => Scene.toSpace({ x, y, scale: 1, rotate: 0 }, o)
+const placed = (o: Scene.Outline, x: number, y: number): Scene.Outline =>
+  Scene.toSpace({ x, y, scale: 1, rotate: 0 }, o)
 
 /**
  * A page laid out from its blocks: a column of boxes from the top, each drawing at its natural size with its parts

@@ -83,7 +83,14 @@ export const parsePath = (d: string): Scene.Outline | undefined => {
       }
       case "Q": {
         const [qx, qy, ex, ey] = [ox + n(), oy + n(), ox + n(), oy + n()]
-        pts.push(x + (2 / 3) * (qx - x), y + (2 / 3) * (qy - y), ex + (2 / 3) * (qx - ex), ey + (2 / 3) * (qy - ey), ex, ey)
+        pts.push(
+          x + (2 / 3) * (qx - x),
+          y + (2 / 3) * (qy - y),
+          ex + (2 / 3) * (qx - ex),
+          ey + (2 / 3) * (qy - ey),
+          ex,
+          ey
+        )
         ;[x, y] = [ex, ey]
         break
       }
@@ -105,13 +112,28 @@ const localOutline = (el: Element): Scene.Outline | undefined => {
     case "path":
       return parsePath(el.getAttribute("d") ?? "")
     case "rect": {
-      const rect = { ...base, _tag: "Rect" as const, x: num(el, "x"), y: num(el, "y"), width: num(el, "width"), height: num(el, "height"), radius: num(el, "rx") }
+      const rect = {
+        ...base,
+        _tag: "Rect" as const,
+        x: num(el, "x"),
+        y: num(el, "y"),
+        width: num(el, "width"),
+        height: num(el, "height"),
+        radius: num(el, "rx")
+      }
       return Scene.outline(rect, 8)
     }
     case "ellipse":
     case "circle": {
       const r = num(el, "r")
-      return Scene.outline({ ...base, _tag: "Ellipse", cx: num(el, "cx"), cy: num(el, "cy"), rx: r || num(el, "rx"), ry: r || num(el, "ry") }, 12)
+      return Scene.outline({
+        ...base,
+        _tag: "Ellipse",
+        cx: num(el, "cx"),
+        cy: num(el, "cy"),
+        rx: r || num(el, "rx"),
+        ry: r || num(el, "ry")
+      }, 12)
     }
     case "line":
       return polygon([num(el, "x1"), num(el, "y1"), num(el, "x2"), num(el, "y2")], false)
@@ -173,7 +195,12 @@ export const read = (
     let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity]
     for (const el of els) {
       const r = el.getBoundingClientRect()
-      ;[x0, y0, x1, y1] = [Math.min(x0, r.left + sx), Math.min(y0, r.top + sy), Math.max(x1, r.right + sx), Math.max(y1, r.bottom + sy)]
+      ;[x0, y0, x1, y1] = [
+        Math.min(x0, r.left + sx),
+        Math.min(y0, r.top + sy),
+        Math.max(x1, r.right + sx),
+        Math.max(y1, r.bottom + sy)
+      ]
     }
     const box = { x: x0, y: y0, width: x1 - x0, height: y1 - y0 }
     const part = anchor.includes("#") ? shapeOf(els) : undefined

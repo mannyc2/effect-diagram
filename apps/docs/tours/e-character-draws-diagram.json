@@ -7,7 +7,11 @@
       "steps": [
         { "_tag": "go", "to": "drawing", "by": "hop" },
         { "_tag": "draw", "block": "drawing" },
-        { "_tag": "say", "text": "Each stop popped off my body; each line rolled out along its path.", "mood": "happy" },
+        {
+          "_tag": "say",
+          "text": "Each stop popped off my body; each line rolled out along its path.",
+          "mood": "happy"
+        },
         { "_tag": "react", "kind": "cheer" }
       ]
     },

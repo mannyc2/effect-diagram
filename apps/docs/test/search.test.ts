@@ -7,7 +7,8 @@ import { examples } from "../src/files.ts"
 import { counts, merge, parse, results } from "../src/search.ts"
 import type { Entry } from "../src/search.ts"
 
-const entries: ReadonlyArray<Entry> = (await examples()).map((e) => ({
+// The character's own examples (step 14) stay out of these counts: they were made from step 13's set.
+const entries: ReadonlyArray<Entry> = (await examples()).filter((e) => !e.id.startsWith("character-")).map((e) => ({
   id: e.id,
   title: e.title,
   types: e.types,

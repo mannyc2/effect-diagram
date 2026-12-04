@@ -15,7 +15,7 @@ import * as Scene from "effect-diagram/Scene"
 import type { Step } from "./Script.ts"
 import { centreOf } from "./Shapes.ts"
 import type { Stage } from "./Stage.ts"
-import { APPLY, type Played, play, type State, type Touch } from "./Verbs.ts"
+import { APPLY, play, type Played, type State, type Touch } from "./Verbs.ts"
 
 export interface Placed {
   readonly index: number
@@ -48,7 +48,14 @@ const lengthOf = (p: Placed): number => p.cut ?? p.played.duration
 
 const rest = (end: State, from: number): Motion.Step => {
   const still = play({ _tag: "wait", ms: 1 }, end, { target: () => undefined } as unknown as Stage)
-  return { _tag: "Overlay", id: "rest", start: { _tag: "At", time: from }, duration: 1, at: () => still.at(0), reduced: () => still.at(0) }
+  return {
+    _tag: "Overlay",
+    id: "rest",
+    start: { _tag: "At", time: from },
+    duration: 1,
+    at: () => still.at(0),
+    reduced: () => still.at(0)
+  }
 }
 
 const assemble = (steps: ReadonlyArray<Placed>, end: State, pending?: Pending): Performance => {
@@ -62,7 +69,14 @@ const assemble = (steps: ReadonlyArray<Placed>, end: State, pending?: Pending): 
     reduced: p.played.reduced
   }))
   const timeline = Motion.timeline([...overlays, rest(end, duration)])
-  return { steps, duration, timeline, reduced: Motion.reduced(timeline), end, ...(pending === undefined ? {} : { pending }) }
+  return {
+    steps,
+    duration,
+    timeline,
+    reduced: Motion.reduced(timeline),
+    end,
+    ...(pending === undefined ? {} : { pending })
+  }
 }
 
 /** Places steps one after another from a state, up to and including the first edit. */
@@ -81,7 +95,12 @@ const place = (
     cursor += played.duration
     state = played.end
     if (step._tag === "edit") {
-      const pending = { at: cursor - played.duration + APPLY, edit: step.edit, show: step.show ?? "draw", rest: steps.slice(i + 1) }
+      const pending = {
+        at: cursor - played.duration + APPLY,
+        edit: step.edit,
+        show: step.show ?? "draw",
+        rest: steps.slice(i + 1)
+      }
       return { placed, end: state, pending }
     }
   }
@@ -95,13 +114,21 @@ export const compile = (steps: ReadonlyArray<Step>, from: State, stage: Stage): 
 }
 
 /** Queues steps after the last; they start from where it ends. */
-export const append = (perf: Performance, steps: ReadonlyArray<Step>, stage: Stage, from: State = perf.end): Performance => {
+export const append = (
+  perf: Performance,
+  steps: ReadonlyArray<Step>,
+  stage: Stage,
+  from: State = perf.end
+): Performance => {
   const p = place(steps, from, stage, perf.duration, perf.steps.length)
   return assemble([...perf.steps, ...p.placed], p.end, p.pending)
 }
 
 /** Queues steps already played elsewhere (the draws an edit shows) after the last. */
-export const appendPlayed = (perf: Performance, played: ReadonlyArray<{ readonly step: Step; readonly played: Played }>): Performance => {
+export const appendPlayed = (
+  perf: Performance,
+  played: ReadonlyArray<{ readonly step: Step; readonly played: Played }>
+): Performance => {
   let cursor = perf.duration
   const placed = played.map((x, i) => {
     const p = { index: perf.steps.length + i, step: x.step, start: cursor, played: x.played }
@@ -131,7 +158,13 @@ export const stateAt = (perf: Performance, time: number, reduced = false): State
 }
 
 /** Cuts the step on screen at `time` and plays these from the pose drawn then, keeping its velocity. */
-export const interrupt = (perf: Performance, time: number, steps: ReadonlyArray<Step>, stage: Stage, reduced = false): Performance => {
+export const interrupt = (
+  perf: Performance,
+  time: number,
+  steps: ReadonlyArray<Step>,
+  stage: Stage,
+  reduced = false
+): Performance => {
   const from = stateAt(perf, time, reduced)
   const kept = perf.steps.filter((p) => p.start < time).map((p) =>
     p.start + lengthOf(p) > time ? { ...p, cut: time - p.start } : p
@@ -153,8 +186,15 @@ export const events = (perf: Performance, from: number, to: number): ReadonlyArr
   for (const p of perf.steps) {
     const all: Array<Event> = [
       { _tag: "Started", step: p.index, time: p.start },
-      ...(p.cut !== undefined && p.cut < p.played.arrive ? [] : [{ _tag: "Arrived" as const, step: p.index, time: p.start + p.played.arrive }]),
-      { _tag: "Finished", step: p.index, time: p.start + lengthOf(p), ...(p.cut === undefined ? {} : { interrupted: true }) }
+      ...(p.cut !== undefined && p.cut < p.played.arrive
+        ? []
+        : [{ _tag: "Arrived" as const, step: p.index, time: p.start + p.played.arrive }]),
+      {
+        _tag: "Finished",
+        step: p.index,
+        time: p.start + lengthOf(p),
+        ...(p.cut === undefined ? {} : { interrupted: true })
+      }
     ]
     for (const e of all) if (e.time > from && e.time <= to) out.push(e)
   }

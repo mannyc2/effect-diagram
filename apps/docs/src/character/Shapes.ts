@@ -48,7 +48,8 @@ export const ids = [
 ] as const
 
 export const POINTS = 48
-const [SIDE, CAP] = [10, 14]
+// 9 points down each side and 15 round each cap: an odd cap puts its middle point on the arrow's tip.
+const [SIDE, CAP] = [9, 15]
 
 /** A closed outline through points, each segment straight (its controls on the chord). */
 export const polygon = (pts: ReadonlyArray<number>, closed = true): Outline => {
@@ -112,7 +113,9 @@ const cap = (hx: number, hy: number, tx: number, ty: number, r: number, u: numbe
   if (arrow <= 0) return [cx, cy]
   // The arrowhead: a base 2.5 r wide just behind the centre, its tip 1.7 r ahead, walked at the same share.
   const [nx, ny] = [-ty, tx]
-  const corner = (side: number): [number, number] => [hx - 0.15 * r * tx + side * 1.25 * r * nx, hy - 0.15 * r * ty + side * 1.25 * r * ny]
+  const corner = (
+    side: number
+  ): [number, number] => [hx - 0.15 * r * tx + side * 1.25 * r * nx, hy - 0.15 * r * ty + side * 1.25 * r * ny]
   const tip: [number, number] = [hx + 1.7 * r * tx, hy + 1.7 * r * ty]
   const [a, b, k] = u < 0.5 ? [corner(1), tip, u * 2] : [tip, corner(-1), (u - 0.5) * 2]
   const [ax2, ay2] = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]
@@ -165,7 +168,8 @@ const line = (id: string, pts: ReadonlyArray<number>, closed = false): Scene.Pat
 })
 
 /** A dot of `radius` at a point, as a 12-segment outline: a piece. */
-export const dot = (id: string, x: number, y: number, radius: number): Scene.Path => ellipse(id, x, y, radius, radius, 12)
+export const dot = (id: string, x: number, y: number, radius: number): Scene.Path =>
+  ellipse(id, x, y, radius, radius, 12)
 
 /** The face's marks, turned by `spin` about the head; none where the body is too thin to carry it. */
 export const faceMarks = (b: Body): Array<Mark> => {
@@ -219,8 +223,16 @@ export const pieceMarks = (b: Body): Array<Mark> =>
  */
 export const marks = (b: Body, extra: ReadonlyArray<Mark> = []): ReadonlyArray<Mark> => {
   const body: Mark = { _tag: "Path", id: "ch-body", role: "decoration", outline: bodyOutline(b) }
-  const own = [b.opacity === undefined || b.opacity >= 1 ? body : { ...body, paint: { opacity: b.opacity } }, ...faceMarks(b)]
-  const all = [...extra.filter((m) => m.id === "ch-trail" || m.id === "ch-ghost"), ...own, ...pieceMarks(b), ...extra.filter((m) => m.id !== "ch-trail" && m.id !== "ch-ghost")]
+  const own = [
+    b.opacity === undefined || b.opacity >= 1 ? body : { ...body, paint: { opacity: b.opacity } },
+    ...faceMarks(b)
+  ]
+  const all = [
+    ...extra.filter((m) => m.id === "ch-trail" || m.id === "ch-ghost"),
+    ...own,
+    ...pieceMarks(b),
+    ...extra.filter((m) => m.id !== "ch-trail" && m.id !== "ch-ghost")
+  ]
   const squash = b.rig.squash
   if (Math.abs(squash) < 1e-4) return all
   const h = headOf(b)

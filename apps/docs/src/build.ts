@@ -14,7 +14,7 @@ import * as Svg from "effect-diagram/Svg"
 import * as Effect from "effect/Effect"
 import { HtmlServer } from "effect/ui/html"
 import { execSync } from "node:child_process"
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { plain, types as plainTypes } from "../guides/plain.ts"
 import catalogRows from "./catalog.json" with { type: "json" }
@@ -32,17 +32,7 @@ import type * as Page from "./Page.ts"
 import type { Entry } from "./search.ts"
 import { typePage } from "./typePage.ts"
 import { isKey, type Key, keys, names } from "./types.ts"
-import {
-  BlockView,
-  DocumentPage,
-  extension,
-  GalleryPage,
-  island,
-  PlayPage,
-  sheetColumn,
-  SheetPage,
-  type Site
-} from "./views.ts"
+import { DocumentPage, extension, GalleryPage, island, PlayPage, sheetColumn, SheetPage, type Site } from "./views.ts"
 
 const started = performance.now()
 const repo = join(appDir, "../..")
@@ -274,29 +264,6 @@ const once = { budget: 0, static: true } as const
 
 const CHARACTER_LOADER =
   `<script type="module">addEventListener("load",()=>(self.requestIdleCallback||setTimeout)(()=>import("/assets/character.js")))</script>`
-const toursOf = (key: string): unknown => {
-  const file = join(appDir, "tours", `${key}.json`)
-  return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : undefined
-}
-/** Each block an edit adds or changes, rendered as its page renders it (a static render finishes synchronously). */
-const renderBlocks = (own: Readonly<Record<string, Diagram.Any>>) =>
-(doc: Page.Page, ids: ReadonlyArray<string>): Readonly<Record<string, string>> => {
-  const drawings = drawBlocks(doc, own)
-  return Object.fromEntries(
-    doc.blocks.filter((x) => ids.includes(x.id)).map((b) => [
-      b.id,
-      // A drawing's form classes (`ed-r<i>-<from>`) are the same on every drawing, so a block put into a page that
-      // has other drawings gets its own, or their container rules would show its forms too.
-      Effect.runSync(HtmlServer.renderToHtml(BlockView(doc, drawings, b), {}, once)).html
-        .replace(/\bed-r(\d+)-(\d+)\b/g, (_, i: string, from: string) => `ed-r${i}-${from}-${b.id}`)
-    ])
-  )
-}
-/** A page's cast, when it has tours: checked against what the page has (a tour naming what it lacks fails the build). */
-const castOf = (facts: Character.Facts): Character.Cast | undefined => {
-  const file = toursOf(facts.key)
-  return file === undefined ? undefined : Character.cast(facts, file, renderBlocks(facts.own ?? {}))
-}
 let casts = 0
 
 const emit = async (
@@ -306,14 +273,22 @@ const emit = async (
   facts?: Character.Facts
 ): Promise<void> => {
   const md = route.file.replace(/\.html$/, ".md")
-  const cast = facts === undefined ? undefined : castOf(facts)
-  const r: Route = { path: route.path, file: route.file, md: `/${md}`, entries: route.entries, character: cast !== undefined }
+  const cast = facts === undefined ? undefined : Character.castOf(facts)
+  const r: Route = {
+    path: route.path,
+    file: route.file,
+    md: `/${md}`,
+    entries: route.entries,
+    character: cast !== undefined
+  }
   const page = await run(rendering)
   if (page.failures.length > 0) throw new Error(`${route.path}: ${JSON.stringify(page.failures)}`)
   const html = document(page, islands, r)
   if (cast !== undefined && facts !== undefined) {
     const lacking = Character.missing(html, cast)
-    if (lacking.length > 0) throw new Error(`tours/${facts.key}.json names what ${route.path} lacks: ${lacking.join(", ")}`)
+    if (lacking.length > 0) {
+      throw new Error(`tours/${facts.key}.json names what ${route.path} lacks: ${lacking.join(", ")}`)
+    }
     write(`c/${facts.key}.json`, JSON.stringify(cast))
     casts++
   }
@@ -380,18 +355,7 @@ for (const [i, b] of built.entries()) {
       once
     ),
     islands,
-    {
-      key: `e-${e.id}`,
-      path: `/e/${e.id}`,
-      blocks: [
-        { id: "drawing", kind: "diagram", drawing: drawingsOf(b) },
-        { id: "source-h", kind: "heading" },
-        { id: "source", kind: "code" },
-        { id: "cite-h", kind: "heading" },
-        { id: "found-h", kind: "heading" }
-      ],
-      ui: ["dock"]
-    }
+    Character.sheetFacts(e.id, drawingsOf(b))
   )
 }
 
@@ -402,7 +366,7 @@ for (const { doc, own } of guides) {
     { path: `/g/${doc.id}`, file: `g/${doc.id}.html`, entries: [], mdText: pageMd(doc) },
     HtmlServer.renderToHtml(DocumentPage(site, doc, drawBlocks(doc, own)), {}, once),
     [],
-    { key: `g-${doc.id}`, path: `/g/${doc.id}`, blocks: Character.documentBlocks(doc, own), ui: ["dock"], doc, own }
+    Character.guideFacts(doc, own)
   )
 }
 
@@ -455,7 +419,7 @@ for (const key of keys) {
       once
     ),
     islands,
-    { key: `t-${key}`, path: `/t/${key}`, blocks: Character.documentBlocks(doc, {}), ui: ["dock"], doc }
+    Character.typeFacts(key, doc)
   )
 }
 
@@ -484,16 +448,7 @@ await emit(
     once
   ),
   [{ key: "gallery", rendered: await run(Gallery.render("gallery", { entries, names })) }],
-  {
-    key: "index",
-    path: "/",
-    blocks: [
-      { id: "lede", kind: "region", height: 260 },
-      { id: "facts", kind: "region", height: 140 },
-      { id: "gallery", kind: "region", height: 1400 }
-    ],
-    ui: ["search", "dock"]
-  }
+  Character.galleryFacts
 )
 
 await emit(
@@ -510,7 +465,7 @@ await emit(
   },
   HtmlServer.renderToHtml(PlayPage(site), {}, once),
   [{ key: "play", rendered: await run(Play.render("play")) }],
-  { key: "play", path: "/play", blocks: [{ id: "play", kind: "region", height: 600 }], ui: ["play", "play-out", "dock"] }
+  Character.playFacts
 )
 
 // llms.txt -----------------------------------------------------------------------------------------------------------
@@ -579,6 +534,8 @@ write("pages.json", `${JSON.stringify({ commit: site.commit, pages, chunks }, nu
 const total = Object.values(pages).reduce((sum, p) => sum + p.bytes, 0)
 console.log(
   `docs: ${routes.length} pages (${built.length} examples, ${typeDocs.length} types, ${guides.length} guide), ` +
-    `${bundled.outputs.length} scripts, ${Math.round(total / routes.length)} B gzip a page on average, ${casts} casts, ` +
+    `${bundled.outputs.length} scripts, ${
+      Math.round(total / routes.length)
+    } B gzip a page on average, ${casts} casts, ` +
     `in ${((performance.now() - started) / 1000).toFixed(1)} s`
 )

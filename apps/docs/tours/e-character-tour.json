@@ -7,9 +7,16 @@
       "steps": [
         { "_tag": "go", "to": "drawing", "by": "hop" },
         { "_tag": "point", "at": "drawing#periods/#0", "hold": 700 },
-        { "_tag": "say", "text": "A tour is a list of steps like these, written by hand and checked when the site builds." },
+        {
+          "_tag": "say",
+          "text": "A tour is a list of steps like these, written by hand and checked when the site builds."
+        },
         { "_tag": "go", "to": "source-h", "by": "hop" },
-        { "_tag": "say", "text": "No model writes it and none plays it: the home page has the whole tour.", "mood": "happy" }
+        {
+          "_tag": "say",
+          "text": "No model writes it and none plays it: the home page has the whole tour.",
+          "mood": "happy"
+        }
       ]
     }
   ]

@@ -1,0 +1,68 @@
+/**
+ * The playground's reading and drawing, which its island (Play.ts) loads with the first text it reads: reading.ts
+ * with the readers of the types the text names, salvage, and the drawing as a `Figure` that re-forms with its box.
+ */
+import * as Diagram from "effect-diagram/Diagram"
+import type * as Problem from "effect-diagram/Problem"
+import { Figure } from "effect-diagram/ui"
+import * as Result from "effect/Result"
+import type { Format } from "../Example.ts"
+import { keys } from "../keys.ts"
+import type { Key } from "../keys.ts"
+import { type Codecs, reading } from "../reading.ts"
+import type { Out, Shown } from "./Play.ts"
+
+/** A problem as the playground lists it. */
+export const shown = (p: Problem.Problem): Shown => ({
+  code: p.code,
+  severity: p.severity,
+  at: p.at,
+  message: p.message,
+  ...(p.span === undefined ? {} : { line: p.span.line }),
+  ...(p.fix === undefined || p.fix.length === 0
+    ? {}
+    : { fix: p.fix.map((op) => op.description ?? `${op.op} ${op.path}`).join("; ") })
+})
+
+let last: { readonly key: string; readonly out: Out } | undefined
+const named = new WeakMap<object, Readonly<Record<Key, string>>>()
+
+/** Each type's diagram name, from the table the playground's props carry. */
+const namesOf = (types: Readonly<Record<Key, { readonly name: string }>>): Readonly<Record<Key, string>> => {
+  const known = named.get(types)
+  if (known !== undefined) return known
+  const names = Object.fromEntries(keys.map((k) => [k, types[k].name])) as Record<Key, string>
+  named.set(types, names)
+  return names
+}
+
+/**
+ * The text read (in its format, or the one it looks like), salvaged and drawn, once per distinct text, format and
+ * type: the view runs on every render, and the figure keeps its forms by the model it was given.
+ */
+export const outcome = (
+  codecs: Codecs,
+  types: Readonly<Record<Key, { readonly name: string }>>,
+  text: string,
+  format: Format | undefined,
+  type: Key | undefined
+): Out => {
+  const key = `${format ?? ""}\u0000${type ?? ""}\u0000${text}`
+  if (last?.key === key) return last.out
+  const r = reading(codecs, namesOf(types))
+  const f = format ?? r.detect(text)
+  const read = r.read(f, text, type)
+  const out: Out = Result.isFailure(read)
+    ? { format: f, problems: read.failure.map(shown) }
+    : (() => {
+      const { diagram, model, problems } = read.success
+      const salvaged = Diagram.salvage(diagram)(model)
+      return {
+        format: f,
+        problems: [...problems, ...salvaged.problems].map(shown),
+        draw: (h) => Figure(h, diagram, salvaged.model, { scheme: "auto" })
+      }
+    })()
+  last = { key, out }
+  return out
+}

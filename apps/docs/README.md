@@ -97,8 +97,16 @@ file it shows (`runs`), and the tests run that file, so the code on the page is 
 
 Pages render once, on the server, and ship no script of their own: every drawing is SVG. Four things hydrate: the
 gallery's search, the playground, a type page's room slider and a board (an example with `drag`, drawn at the sheet's
-960 px column). Each renders as its own root inside its place on the page (`data-island`), with its state beside it.
-Its entry is bundled with the `production` condition, so Effect UI's development code never ships.
+960 px column). Each renders as its own root inside its place on the page (`data-island`). Its entry is bundled with
+the `production` condition, so Effect UI's development code never ships.
+
+A board hydrates at once, its state in a script beside it. The other three start on first use (`src/islands/load.ts`):
+the page loads a loader of under 1 KB, and the island's code and its state (a file the place names in `data-state`)
+load when a reader first focuses or presses one of its controls, or at once when the URL asks for what it shows
+(`/?q=...`, `/play?text=...`). Until then the page is the server's HTML, its links working; what a reader types or
+slides meanwhile is kept. The room's forms are drawn at build time, so it ships no drawing code, and the playground
+loads a type's reader when a text first names that type (`src/readers.ts`). Each group of entries is bundled on its
+own (the boards together, each first-use island alone), so no island's chunks split the boards'.
 
 ## The character
 
@@ -122,8 +130,10 @@ no model SDK.
 
 Each page has a row in `bench/budgets.json` under `docs.pages`, which `bun run bytes` checks. A page's bytes are its
 HTML, `site.css` and the scripts it loads (each entry and its static imports), gzipped at level 6 and summed; fonts
-and thumbnails are not counted. A new page's row is its first measurement plus 10%: `bun run bytes --docs-rows`
-writes it. A row falls freely, and rises only through a FRICTION.md entry with the measurement. The character's
+and thumbnails are not counted, nor an island's code and state that load on its first use (`dist/pages.json` lists
+that code as the page's `later`, and the gate searches it for Effect UI's development code all the same). A new
+page's row is its first measurement plus 10%: `bun run bytes --docs-rows` writes it, and lowers a row its page beats
+to the same figure. A row falls freely, and rises only through a FRICTION.md entry with the measurement. The character's
 chunk, which no page loads up front, has its own row under `docs.chunks`. The build bundles it on its own, one file
 with its own copy of Effect: bundled with the pages' entries, it would split the chunks the islands share and add to
 every island page's first load.

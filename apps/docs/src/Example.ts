@@ -6,7 +6,7 @@
  */
 import * as Schema from "effect/Schema"
 import { formats } from "./formats.ts"
-import { isKey, keys } from "./types.ts"
+import { isKey, keys } from "./keys.ts"
 
 /** The feature facets, catalog §0's controlled list. */
 export const features = [

@@ -84,14 +84,27 @@ export const alsoOf = (e: Example, p: Prepared, also: NonNullable<Example["also"
   return also.diagram === undefined ? q : alsoAs(q, also.diagram)
 }
 
+/**
+ * A scene with a description: its own, as every built-in type writes `Diagram.describe`'s into it, else
+ * `Diagram.describe`'s (a type of an example's own may write none), so each drawing has its alt text.
+ */
+const described = (p: Prepared, scene: Scene.Scene): Scene.Scene =>
+  scene.description === "" ? { ...scene, description: Diagram.describe(p.diagram)(p.checked) } : scene
+
+/** A drawing's alt text in a line: `Diagram.describe`'s first, its summary (the lines after, when any, list parts). */
+export const altOf = (p: Prepared): string =>
+  (Diagram.describe(p.diagram)(p.checked).split("\n").find((l) => l.trim() !== "") ?? "").replace(/^#+\s*/, "").trim()
+
 /** One drawing at a width. */
-export const at = (p: Prepared, width: number): Diagram.Drawn =>
-  run(Diagram.draw(p.diagram)(p.checked, { width, ...(p.look === undefined ? {} : { look: p.look }) }))
+export const at = (p: Prepared, width: number): Diagram.Drawn => {
+  const d = run(Diagram.draw(p.diagram)(p.checked, { width, ...(p.look === undefined ? {} : { look: p.look }) }))
+  return { ...d, scene: described(p, d.scene) }
+}
 
 /** Every form between 320 and 1440 px, each from the width it starts at, for `Responsive` and `Svg.responsive`. */
 export const forms = (p: Prepared): ReadonlyArray<{ readonly from: number; readonly scene: Scene.Scene }> =>
   run(Diagram.responsive(p.diagram)(p.checked, { ...range, ...(p.look === undefined ? {} : { look: p.look }) }))
-    .map((f) => ({ from: f.from, scene: f.drawn.scene }))
+    .map((f) => ({ from: f.from, scene: described(p, f.drawn.scene) }))
 
 /** A drawing on a page: every form (re-forming with its box), or one scene at a fixed width. */
 export type Drawing =

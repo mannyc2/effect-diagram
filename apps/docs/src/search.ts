@@ -23,7 +23,9 @@ export const Entry = Schema.Struct({
   /** A drawn entry's first lines of text, for the view that shows text beside the drawing. */
   head: Schema.optionalKey(Schema.String),
   /** The thumbnail's size: the drawing at 390 px. */
-  size: Schema.optionalKey(Schema.Tuple([Schema.Finite, Schema.Finite]))
+  size: Schema.optionalKey(Schema.Tuple([Schema.Finite, Schema.Finite])),
+  /** The thumbnail's alt text: the drawing's summary, from `Diagram.describe` at build time (draw.ts `altOf`). */
+  alt: Schema.optionalKey(Schema.String)
 })
 export type Entry = typeof Entry.Type
 

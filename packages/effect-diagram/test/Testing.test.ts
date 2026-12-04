@@ -108,10 +108,10 @@ describe("arbitrary", () => {
     () =>
       Effect.gen(function*() {
         const bad: Array<string> = []
-        for (const codec of builtins) {
+        for (const diagram of builtins.map((codec): Diagram.Any => codec.diagram)) {
           for (let seed = 1; seed <= 12; seed++) {
-            const models = yield* Arbitrary.sampleEffect(Testing.arbitrary(codec.diagram), { count: 3, seed, size: 8 })
-            for (const s of models.flatMap(strings)) if (!isWellFormed(s)) bad.push(`${codec.diagram.name} at ${seed}`)
+            const models = yield* Arbitrary.sampleEffect(Testing.arbitrary(diagram), { count: 3, seed, size: 8 })
+            for (const s of models.flatMap(strings)) if (!isWellFormed(s)) bad.push(`${diagram.name} at ${seed}`)
           }
         }
         expect([...new Set(bad)]).toEqual([])

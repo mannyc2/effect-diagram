@@ -2784,7 +2784,8 @@ docs lane left: 19 drawn, 12 planned. The choices the guide and the catalog leav
   of an earlier rule's parts (a Pin's x and an Align along x, two Pins): the two are met together where they agree,
   else the later wins and the earlier is `unmet` with the later as related. A pin against the flow is a Pin along the
   layered engine's flow that its ranks place further along than asked. testing.layoutHonest takes both as a rule
-  reported at its pointer (6800dd0f).
+  reported at its pointer (6800dd0f; Flowchart's test of it, 3ca74e54, needs two pins: the law measures pins against
+  each other).
 - Rules naming no part: the composer says each once, `unmet` with a fix that removes it, for every type that lays out
   through it (flowchart's and class's tests); the chart kit the same for a rule a chart honours (pie's test,
   6e855b8b). Architecture keeps its own `dangling-ref`, which names the missing id.

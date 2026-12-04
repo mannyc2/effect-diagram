@@ -28,8 +28,10 @@ const LINES = { sequence: ["solid", "arrow"], reference: ["dotted", "none"], fai
 export const describe = (model: AgentFlow): string => {
   const flows = (model.flows ?? []).map((f) => f.label ?? f.id)
   const head = model.title === undefined ? "An agent flow" : `${model.title}: an agent flow`
-  const counts = `${counted(model.steps.length, "step")} and ${counted(model.lines.length, "line")}`
-  return `${head} of ${counts}${flows.length === 0 ? "" : ` in ${counted(flows.length, "flow")}: ${flows.join(", ")}`}.`
+  const counts = `${counted(model.steps.length, "step", "steps")} and ${counted(model.lines.length, "line", "lines")}`
+  return `${head} of ${counts}${
+    flows.length === 0 ? "" : ` in ${counted(flows.length, "flow", "flows")}: ${flows.join(", ")}`
+  }.`
 }
 
 export const drawing: Diagram.Drawing<AgentFlow> = (model, context) => {

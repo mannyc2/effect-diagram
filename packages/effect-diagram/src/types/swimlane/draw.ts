@@ -121,8 +121,10 @@ const laned = (inner: Layout.Engine): Layout.Engine => ({
 export const describe = (model: Swimlane): string => {
   const lanes = (model.groups ?? []).filter((g) => g.parent === undefined).map((g) => g.label ?? g.id)
   const head = model.title === undefined ? "A swimlane diagram" : `${model.title}: a swimlane diagram`
-  const counts = `${counted(model.nodes.length, "step")} and ${counted(model.edges.length, "line")}`
-  return `${head} of ${counts} in ${counted(lanes.length, "lane")}${lanes.length > 0 ? `: ${lanes.join(", ")}` : ""}.`
+  const counts = `${counted(model.nodes.length, "step", "steps")} and ${counted(model.edges.length, "line", "lines")}`
+  return `${head} of ${counts} in ${counted(lanes.length, "lane", "lanes")}${
+    lanes.length > 0 ? `: ${lanes.join(", ")}` : ""
+  }.`
 }
 
 const flowchart = /*#__PURE__*/ drawingOf("swimlane")

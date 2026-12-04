@@ -44,9 +44,11 @@ const row = (name: string, value: string | undefined, cap = false): Array<Array<
 export const describe = (model: RequirementDiagram): string => {
   const head = model.title === undefined ? "A requirement diagram" : `${model.title}: a requirement diagram`
   const first = model.requirements.slice(0, 4).map((r) => r.label ?? r.id).join("; ")
-  const elements = counted(model.elements?.length ?? 0, "element")
-  const counts = `${counted(model.requirements.length, "requirement")}, ${elements}`
-  return `${head} of ${counts} and ${counted(model.relations.length, "relation")}${first === "" ? "" : `: ${first}`}.`
+  const elements = counted(model.elements?.length ?? 0, "element", "elements")
+  const counts = `${counted(model.requirements.length, "requirement", "requirements")}, ${elements}`
+  return `${head} of ${counts} and ${counted(model.relations.length, "relation", "relations")}${
+    first === "" ? "" : `: ${first}`
+  }.`
 }
 
 export const drawing: Diagram.Drawing<RequirementDiagram> = (model, context) => {

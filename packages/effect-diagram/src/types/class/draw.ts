@@ -37,7 +37,9 @@ export const describe = (model: ClassDiagram): string => {
   const head = model.title === undefined ? "A class diagram" : `${model.title}: a class diagram`
   const first = model.classes.slice(0, 4).map((c) => c.label ?? c.id).join("; ")
   const classes = counted(model.classes.length, "class", "classes")
-  return `${head} of ${classes} and ${counted(model.relations.length, "relation")}${first === "" ? "" : `: ${first}`}.`
+  return `${head} of ${classes} and ${counted(model.relations.length, "relation", "relations")}${
+    first === "" ? "" : `: ${first}`
+  }.`
 }
 
 export const drawing: Diagram.Drawing<ClassDiagram> = (model, context) => {

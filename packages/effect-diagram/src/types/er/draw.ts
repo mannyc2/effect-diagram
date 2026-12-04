@@ -41,7 +41,9 @@ export const describe = (model: ErDiagram): string => {
   const head = model.title === undefined ? "An entity-relationship diagram" : `${model.title}: an ER diagram`
   const first = model.entities.slice(0, 4).map((e) => e.label ?? e.id).join("; ")
   const [entities, relationships] = [model.entities.length, model.relationships.length]
-  const counts = `${counted(entities, "entity", "entities")} and ${counted(relationships, "relationship")}`
+  const counts = `${counted(entities, "entity", "entities")} and ${
+    counted(relationships, "relationship", "relationships")
+  }`
   return `${head} of ${counts}${first === "" ? "" : `: ${first}`}.`
 }
 

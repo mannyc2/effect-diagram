@@ -28,7 +28,9 @@ const SHAPES: Readonly<Record<string, string>> = { start: "sm-circ", end: "fr-ci
 export const describe = (model: StateDiagram): string => {
   const head = model.title === undefined ? "A state diagram" : `${model.title}: a state diagram`
   const named = model.states.filter((s) => s.kind === undefined).slice(0, 4).map((s) => s.label ?? s.id).join("; ")
-  const counts = `${counted(model.states.length, "state")} and ${counted(model.transitions.length, "transition")}`
+  const counts = `${counted(model.states.length, "state", "states")} and ${
+    counted(model.transitions.length, "transition", "transitions")
+  }`
   return `${head} of ${counts}${named === "" ? "" : `: ${named}`}.`
 }
 

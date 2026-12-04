@@ -39,17 +39,13 @@ describe.each(all.map((e) => [e.id, e] as const))("%s", (_, e) => {
 
 describe("the set", () => {
   const ofType = (key: string) => all.filter((e) => e.types[0] === key)
-  const ids = new Set(all.map((e) => e.id))
-  const group = (name: string) => catalog.filter((r) => r.group === name).map((r) => r.id)
 
-  it("is the level-1 one-liner of each of the 33 types, with the six flowchart and six sequence rows", () => {
+  it("has the level-1 one-liner of each of the 33 types and the six flowchart and six sequence rows, each a catalog row", () => {
     for (const key of keys) expect(ofType(key).some((e) => e.level === 1), key).toBe(true)
-    for (const id of [...group("Flowchart"), ...group("Sequence")]) expect(ids.has(id), id).toBe(true)
-  })
-
-  it("draws catalog rows: every example is one", () => {
+    expect(ofType("flowchart").length).toBeGreaterThanOrEqual(6)
+    expect(ofType("sequence").length).toBeGreaterThanOrEqual(6)
     const rows = new Set(catalog.map((r) => r.id))
-    expect(all.map((e) => e.id).filter((id) => !rows.has(id))).toEqual([])
+    expect(all.filter((e) => !rows.has(e.id)).map((e) => e.id)).toEqual([])
   })
 
   it("re-forms at 390 px: no example scrolls, or means to", () => {

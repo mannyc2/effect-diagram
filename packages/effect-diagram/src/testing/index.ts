@@ -9,6 +9,7 @@
  * - `patchInverse`: applying a diff then its inverse gives back the model.
  * - `fitSound`: at every width from 320 to 1440 px the drawing fits or reports `scrolls`, keeps its text at the
  *   floor, and draws every part or reports it `omitted`, but a part the model's own look hides.
+ * - `layoutHonest`: every layout rule is honoured or reported `unhonored`, `unmet` or `clash` at its pointer.
  * - `corpus`: every one of the 522 Mermaid corpus examples of a type reads, writes and reads back equal, and
  *   draws. Fidelity per type is a budget (j1: the four designs hold 30-42 of 55 hard-type examples).
  * - `dragFeel`: the feel laws of the type's drags (U-drag-algebra), by a drag fuzzer with no browser.
@@ -17,9 +18,8 @@
  * agent verbs on a TestSession, is its own entry (`effect-diagram/testing/agent`), so only the tests that use it load
  * the verbs.
  *
- * Step 2 builds the first three, `arbitrary` and the fixed measure, step 6 `corpus` and the line form's round
- * trip in `laws`, and step 5 `fitSound`, with every law drawing through `Diagram.draw`; `layoutHonest` comes with
- * the step that builds what it checks.
+ * Step 2 builds the first three, `layoutHonest`, `arbitrary` and the fixed measure, step 6 `corpus` and the line
+ * form's round trip in `laws`, and step 5 `fitSound`, with every law drawing through `Diagram.draw`.
  *
  * The test kits (U-recommended): `geometry` checks where a part is drawn, on the scene shown; `edits` makes random
  * valid edits of a model, for property tests of an app's own edit handling; `TestMotion` plays a motion on the
@@ -44,6 +44,7 @@ import * as Color from "../internal/color.ts"
 import * as Keys from "../internal/keys.ts"
 import * as Looks from "../internal/look.ts"
 import * as PlainPatch from "../internal/patch.ts"
+import type * as Layout from "../Layout.ts"
 import * as Look from "../Look.ts"
 import * as Mermaid from "../Mermaid.ts"
 import * as Part from "../Part.ts"
@@ -355,6 +356,174 @@ export const patchInverse = <M, E>(diagram: Diagram.Diagram<M, E>, options?: Law
     return { law: "patchInverse", ok: true }
   }).pipe(Effect.catch((e) => Effect.succeed(failed("patchInverse", undefined, thrown(e)))))
 
+/** The codes that say a layout rule was not honoured. */
+const REPORTS: ReadonlyArray<string> = ["unhonored", "unmet", "clash", "pin-against-flow"]
+
+/** The model with these layout rules for its own. */
+const ruled = (model: unknown, rules: ReadonlyArray<Layout.Rule>): unknown => {
+  const doc = Keys.isRec(model) ? model : {}
+  return { ...doc, layout: { ...(Keys.isRec(doc["layout"]) ? doc["layout"] : {}), rules } }
+}
+
+/**
+ * Rules of each kind the law measures, one kind at a time, on the first two parts of the model's first node
+ * collection (else its first) that sit in one frame: two pins, an alignment, a gap and a nudge.
+ */
+const probes = (cat: Part.Catalog, model: unknown): Array<ReadonlyArray<Layout.Rule>> => {
+  const lead = cat.collections.find((c) => c.role === "node") ?? cat.collections[0]
+  const up = cat.refs.find((r) => r.from === lead?.key && r.parent)
+  const elements = Keys.elementsOf(model, lead?.key ?? "")
+  const frameOf = (i: number) => (up === undefined ? undefined : Keys.valueAt(elements[i], up.at))
+  const ids = lead === undefined ? [] : Keys.keysOf(elements, lead)
+  const named = (id: string | undefined) => id !== undefined && id !== "" && !id.startsWith("#")
+  const j = ids.findIndex((id, i) => i > 0 && frameOf(i) === frameOf(0) && named(id))
+  // By key, as a rule names a part whose id another collection repeats.
+  const [a, b] = [`${lead?.key}/${ids[0]}`, `${lead?.key}/${ids[j]}`]
+  if (j < 0 || !named(ids[0])) return []
+  return [
+    [{ _tag: "Pin", part: a, x: 0, y: 0 }, { _tag: "Pin", part: b, x: 240, y: 200 }],
+    [{ _tag: "Align", targets: [a, b], axis: "y" }],
+    [{ _tag: "Gap", from: a, to: b, axis: "x", min: 160 }],
+    [{ _tag: "Nudge", targets: [a], dx: 2, dy: 1 }]
+  ]
+}
+
+/**
+ * Why a drawing neither honours nor reports one of its rules, measured on the parts' boxes: pins in one frame keep the
+ * distances they ask for, aligned parts share their centre, start or end, a gap holds between centres, and a nudge
+ * moves its parts from where `before` drew them.
+ */
+const dishonest = <M, E>(
+  diagram: Diagram.Diagram<M, E>,
+  model: M,
+  rules: ReadonlyArray<Layout.Rule>,
+  { problems, scene }: Diagram.Drawn,
+  before: Scene.Scene | undefined
+): string | undefined => {
+  const said = (i: number) =>
+    problems.some((p) =>
+      REPORTS.includes(p.code) && (p.at === `/layout/rules/${i}` || p.at.startsWith(`/layout/rules/${i}/`))
+    )
+  // A rule names a part by its key, or by its id in the first collection that holds it.
+  const keyOf = (name: string) => {
+    const ref = name.includes("/") ? undefined : Part.select(diagram)(model, { ids: [name] })[0]
+    return ref === undefined ? name : Part.key(ref)
+  }
+  // A part's box: its own marks (else those that show it among others), but the lines into it a type draws as its
+  // own (an event model's arrows) when it has more.
+  const boxOf = (name: string) => {
+    const own = scene.marks.filter((m) => m.part === keyOf(name))
+    const marks = own.length > 0 ? own : scene.marks.filter((m) => m.parts?.includes(keyOf(name)) === true)
+    const body = marks.filter((m) => m.role !== "edge")
+    return marks.length === 0 ? undefined : Scene.bounds(body.length > 0 ? body : marks)
+  }
+  const mid = (b: Scene.Box, axis: "x" | "y") => (axis === "x" ? b.x + b.width / 2 : b.y + b.height / 2)
+  // Where the layout put a part: its named point, which a shape's own bounds or an outside label do not move. A type
+  // that names its parts' points places only those (a graph's nodes, not its lines); another, its parts' boxes.
+  const pointed = Object.keys(scene.points).some((k) => scene.points[k] !== undefined && boxOf(k) !== undefined)
+  const placed = (name: string) => (pointed && scene.points[keyOf(name)] === undefined ? undefined : boxOf(name))
+  const centre = (name: string, axis: "x" | "y") => {
+    const b = placed(name)
+    return b === undefined ? undefined : scene.points[keyOf(name)]?.[axis] ?? mid(b, axis)
+  }
+  const named = (t: Layout.Targets) => ("length" in t ? t : Part.select(diagram)(model, t).map(Part.key))
+  // A pin places a part in its frame: the drawing, or the group its parent ref names.
+  const parent = (name: string): unknown => {
+    const at = Part.select(diagram)(model, { ids: [name.slice(name.indexOf("/") + 1)] })[0]
+    const coll = diagram.catalog.collections.find((c) => c.key === at?.collection)
+    const up = diagram.catalog.refs.find((r) => r.from === at?.collection && r.parent)
+    if (at === undefined || coll === undefined || up === undefined) return undefined
+    const elements = Keys.elementsOf(model, coll.key)
+    return Keys.valueAt(elements[Keys.keysOf(elements, coll).indexOf(at.id)], up.at)
+  }
+  const pins = new Map<unknown, Array<{ readonly i: number; readonly x?: number; readonly y?: number }>>()
+  for (const [i, r] of rules.entries()) {
+    if (said(i)) continue
+    const rule = `rule ${i}, ${r._tag}`
+    if (r._tag === "Pin" && (r.form === undefined || r.form === scene.fit.form)) {
+      const [x, y] = [centre(r.part, "x"), centre(r.part, "y")]
+      if (x === undefined || y === undefined) continue
+      const frame = pins.get(parent(r.part)) ?? []
+      frame.push({ i, ...(r.x === undefined ? {} : { x: x - r.x }), ...(r.y === undefined ? {} : { y: y - r.y }) })
+      pins.set(parent(r.part), frame)
+    } else if (r._tag === "Align") {
+      const [axis, size] = r.axis === "x" ? (["x", "width"] as const) : (["y", "height"] as const)
+      const edge = (t: string) => {
+        const b = placed(t)
+        return r.at === undefined || r.at === "center" ? centre(t, axis) : b && b[axis] + (r.at === "end" ? b[size] : 0)
+      }
+      const at = named(r.targets).flatMap((t) => edge(t) ?? [])
+      const spread = Math.max(...at) - Math.min(...at)
+      if (at.length > 1 && spread > 1) return `${rule} on ${r.axis}, is ${spread.toFixed(1)} px out, not reported`
+    } else if (r._tag === "Gap") {
+      // Between centres, or between starts, as a track places its lines.
+      const [a, b] = [placed(r.from), placed(r.to)]
+      const start = (p: typeof a) => p?.[r.axis] ?? 0
+      const d = a === undefined || b === undefined
+        ? Infinity
+        : Math.max((centre(r.to, r.axis) ?? 0) - (centre(r.from, r.axis) ?? 0), start(b) - start(a))
+      if (d < r.min - 1) return `${rule}, is ${d.toFixed(1)} px on ${r.axis}, under ${r.min}, not reported`
+    } else if (r._tag === "Nudge" && before !== undefined) {
+      // A part's marks but its legend entry, which stays in the legend; one that shows nothing has nothing to move.
+      const marksOf = (s: Scene.Scene, t: string) =>
+        s.marks.filter((m) => m.role !== "legend" && (m.part === keyOf(t) || m.parts?.includes(keyOf(t)) === true))
+      const area = (m: Scene.Mark) => Scene.bounds([m]).width * Scene.bounds([m]).height
+      for (const t of named(r.targets)) {
+        const [was, now] = [marksOf(before, t), marksOf(scene, t)]
+        const stays = (m: Scene.Mark) => {
+          const [a, b] = [Scene.bounds([m]), Scene.bounds(was.filter((o) => o.id === m.id))]
+          return was.some((o) => o.id === m.id) &&
+            Math.max(...(["x", "y", "width", "height"] as const).map((k) => Math.abs(a[k] - b[k]))) < 1
+        }
+        if (now.some((m) => area(m) > 0) && now.every(stays)) return `${rule}, leaves ${t} where it was, not reported`
+      }
+    }
+  }
+  for (const frame of pins.values()) {
+    for (const axis of ["x", "y"] as const) {
+      const set = frame.flatMap((f) => (f[axis] === undefined ? [] : [{ i: f.i, d: f[axis] }]))
+      const off = set.find((f) => Math.abs(f.d - (set[0]?.d ?? f.d)) > 1)
+      if (off !== undefined) {
+        return `rule ${off.i}, Pin, is ${(off.d - (set[0]?.d ?? 0)).toFixed(1)} px off on ${axis}, not reported`
+      }
+    }
+  }
+  return undefined
+}
+
+/**
+ * Every layout rule in a model is honoured, or reported `unhonored`, `unmet` or `clash` at its pointer
+ * (`/layout/rules/<i>`): each model's own rules, and rules of each kind the law gives two of its parts in the draw's
+ * layout layer, one kind at a time, on the model without its own. Honoured is measured on the drawn parts' boxes for
+ * `Pin`, `Align`, `Gap` and `Nudge` (its own nudge: how far a part moves is the type's, a pie pulling a slice out
+ * along its bisector); the other kinds count as honoured unless reported.
+ */
+export const layoutHonest = <M, E>(
+  diagram: Diagram.Diagram<M, E>,
+  options?: LawOptions
+): Effect.Effect<LawResult, never, Text.TextMetrics> =>
+  Effect.gen(function*() {
+    const draw = (model: M, rules?: ReadonlyArray<Layout.Rule>) =>
+      Diagram.draw(diagram)(model, { look: options?.look, ...(rules === undefined ? {} : { layout: { rules } }) })
+    for (const model of yield* samples(diagram, options)) {
+      const own = Keys.valueAt(model, ["layout", "rules"])
+      if (Array.isArray(own) && own.length > 0) {
+        const why = dishonest(diagram, model, own, yield* draw(model), undefined)
+        if (why !== undefined) return failed("layoutHonest", { model }, why)
+      }
+      // Without its own rules, through its Schema, so the law's are the only ones and keep their pointers.
+      const bare = Result.getOrUndefined(Check.check(diagram, ruled(encode(diagram, model), [])))
+      if (bare === undefined) continue
+      const sets = probes(diagram.catalog, bare)
+      const plain = sets.length === 0 ? undefined : (yield* draw(bare)).scene
+      for (const rules of sets) {
+        const why = dishonest(diagram, bare, rules, yield* draw(bare, rules), plain)
+        if (why !== undefined) return failed("layoutHonest", { model: bare, layout: { rules } }, why)
+      }
+    }
+    return { law: "layoutHonest", ok: true }
+  }).pipe(Effect.catch((e) => Effect.succeed(failed("layoutHonest", undefined, thrown(e)))))
+
 /**
  * The look passes `Look.audit`, and authors' colours keep it: every CSS colour name, tinted, is a wash on which the
  * look's text and text2 keep 4.5:1 and its border and edge 3:1, in each scheme, with no problem reported.
@@ -651,7 +820,8 @@ export const laws = <M, E>(
     fitSound(diagram, options),
     patchInverse(diagram, options),
     roundTrip(Data.codec(diagram, "lines"), arbitrary(diagram), options),
-    Effect.sync(() => contrast(options?.look ?? Look.standard))
+    Effect.sync(() => contrast(options?.look ?? Look.standard)),
+    layoutHonest(diagram, options)
   ], { concurrency: 1 })
 
 // ---------------------------------------------------------------------------------------------------------------

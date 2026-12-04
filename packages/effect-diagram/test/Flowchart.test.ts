@@ -36,7 +36,14 @@ describe("Flowchart", () => {
       const results = yield* Testing.laws(Flowchart, {
         drawn: (part, model) => !(part.collection === "edges" && isModel(model) && invisible(part.id, model))
       })
-      expect(results.map((r) => r.law)).toEqual(["drawTotal", "fitSound", "patchInverse", "roundTrip", "contrast"])
+      expect(results.map((r) => r.law)).toEqual([
+        "drawTotal",
+        "fitSound",
+        "patchInverse",
+        "roundTrip",
+        "contrast",
+        "layoutHonest"
+      ])
       expect(results.filter((r) => !r.ok).map((r) => `${r.law}: ${r.message}`)).toEqual([])
     }).pipe(Effect.provide(Testing.fixedText())))
 

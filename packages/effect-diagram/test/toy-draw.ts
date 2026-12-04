@@ -213,7 +213,17 @@ export const drawing: Diagram.Drawing<Model> = (model, context) => {
       description: `${model.nodes.length} nodes and ${edges.length} edges`,
       marks: [...marks, ...texts],
       engine: picked.engine.name,
-      layout: picked.problems,
+      // The toy hands its engine no rules: each comes back unhonoured, once.
+      layout: [
+        ...picked.problems,
+        ...(context.settings.rules ?? []).flatMap((r, i): Array<Problem.Problem> => {
+          const at = `/layout/rules/${i}`
+          const said = picked.problems.some((p) => p.at === at)
+          return said
+            ? []
+            : [{ code: "unhonored", severity: "warning", at, message: `the toy lays out no ${r._tag} rule` }]
+        })
+      ],
       fit: { ...base.fit, problems: lost }
     }
   })

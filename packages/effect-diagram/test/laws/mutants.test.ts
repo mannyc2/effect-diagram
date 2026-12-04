@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
+import * as Kernel from "effect-diagram/Kernel"
 import * as Part from "effect-diagram/Part"
 import * as Testing from "effect-diagram/testing"
 import * as Effect from "effect/Effect"
@@ -23,6 +24,17 @@ const DropsNotes = Diagram.make(Model, {
   ...options,
   name: "toy-drops-notes",
   drawing: (model, context) => drawing({ ...model, notes: [] }, context)
+})
+
+/** layoutHonest's mutant: the drawing lays out none of the rules it is given and says so of none. */
+const SaysNoRule = Diagram.make(Model, {
+  ...options,
+  name: "toy-says-no-rule",
+  drawing: (model, context) =>
+    Kernel.map(drawing(model, context), (scene) => ({
+      ...scene,
+      layout: scene.layout.filter((p) => p.code !== "unhonored")
+    }))
 })
 
 /** patchInverse's mutant: a node's label is trimmed when it decodes, so an inverse cannot put the spaces back. */
@@ -73,6 +85,9 @@ describe("each law fails on a planted mutation", () => {
 
   it.effect("fitSound: a drawing that leaves the notes out silently", () =>
     Testing.fitSound(DropsNotes).pipe(Effect.flatMap(fails), Effect.provide(Testing.fixedText())))
+
+  it.effect("layoutHonest: a drawing that drops its rules silently", () =>
+    Testing.layoutHonest(SaysNoRule).pipe(Effect.flatMap(fails), Effect.provide(Testing.fixedText())))
 
   it.effect("patchInverse: a label that trims when it decodes", () =>
     Testing.patchInverse(TrimsLabels).pipe(Effect.flatMap(fails)))

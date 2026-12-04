@@ -255,7 +255,7 @@ export const styled = (
   shapes = SHAPES
 ) => {
   const [style, parts] = [Looks.styler(look, type), new Map(keyed.map(([c, k, e, n]) => [n, [c, k, e] as const]))]
-  const rules = Looks.forType(look, type).rules.filter((r) => r.when.state === undefined)
+  const rules = Looks.rulesOf(look, type).filter((r) => r.when.state === undefined)
   const problems = rules.flatMap((r) => {
     if (!keyed.some(([c, k, e]) => picks(r.when, type, c, k, e))) return []
     const j = own?.indexOf(r) ?? -1

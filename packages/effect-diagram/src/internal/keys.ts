@@ -143,6 +143,13 @@ export const elementsOf = (doc: unknown, key: string): ReadonlyArray<unknown> =>
   return Array.isArray(elements) ? elements : []
 }
 
+/**
+ * A count and the word for what it counts, the one for 1 and the other for any other number: `counted(1, "section")`
+ * is "1 section", `counted(0, "category", "categories")` "0 categories". Each type's `describe` counts with it, as
+ * the catalog's words do.
+ */
+export const counted = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`
+
 /** The index of part `id` in collection `key`, -1 when there is none. */
 export const indexOf = (colls: ReadonlyArray<Coll>, doc: unknown, key: string, id: string): number => {
   const coll = colls.find((c) => c.key === key)

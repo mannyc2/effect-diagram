@@ -114,12 +114,18 @@ describe("ErDiagram", () => {
       )
     )
     expect(found).toEqual(["#11@390 scrolls"])
-    // The authors' text colours under 4.5:1 on their own fills are kept and said, with the part and the ratio.
+    // The authors' colours under their floors are kept and said, with the part and the ratio: text under 4.5:1 on
+    // its own fill, an outline under 3:1 on the page where its box's fill does not part it from the page, and a rule
+    // under 3:1 on its table's fill.
     const low = docs.flatMap((text, k) =>
       draw(read(text), 390).problems.flatMap((p) => (p.code === "low-contrast" ? [`#${k} ${p.message}`] : []))
     )
     expect(low).toEqual([
-      "#20 entities/id2#label (#fff) on #bbf in light is 1.80:1, under 4.5:1"
+      "#20 entities/id2 (#f66) on #ffffff in light is 2.86:1, under 3:1",
+      "#20 entities/id2#label (#fff) on #bbf in light is 1.80:1, under 4.5:1",
+      "#22 entities/HOUSE (#0f0) on #ffffff in light is 1.37:1, under 3:1",
+      "#23 entities/PERSON#rule0 (#f00) on #f9f in light is 2.14:1, under 3:1",
+      "#23 entities/HOUSE (#0f0) on #ffffff in light is 1.37:1, under 3:1"
     ])
   })
 

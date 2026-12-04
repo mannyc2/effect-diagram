@@ -91,8 +91,9 @@ describe("Swimlane", () => {
       )
     )
     // At 390 px every drawing fits: the seven whose author holds a direction, which scrolled, turn to the narrow form,
-    // its lanes as narrow as their words allow (today's draws them 640 to 1,595 px wide with no warning).
-    expect(found).toEqual([])
+    // its lanes as narrow as their words allow (today's draws them 640 to 1,595 px wide with no warning). #11's author
+    // outlines its review step in #d6a500, 2.12:1 on its lane: kept, and said at each width.
+    expect(found).toEqual(["#11@390 low-contrast", "#11@768 low-contrast", "#11@1440 low-contrast"])
   })
 
   it("says unmet a rule that places a lane, or one that relates parts of two lanes across the flow", () => {

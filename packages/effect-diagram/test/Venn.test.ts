@@ -147,7 +147,7 @@ describe("Venn", () => {
     })
   })
 
-  it("keeps a set's and an overlap's fill and outline, and a text's colour and weight, saying colours under 4.5:1", () => {
+  it("keeps a set's and an overlap's fill and outline, and a text's colour and weight, saying colours under floor", () => {
     const { problems, scene } = draw({
       ...two,
       texts: [{ id: "t", in: ["A"] }],
@@ -164,7 +164,9 @@ describe("Venn", () => {
     expect(mark(scene, "overlaps/#0").paint).toEqual({ fill: "#ffee00", opacity: 0.5 })
     const t = mark(scene, "texts/t")
     expect([t.paint?.fill, t._tag === "Text" && t.font.weight]).toEqual(["#aaa", 600])
-    expect(problems.map((p) => [p.code, p.at])).toEqual([["low-contrast", "/texts/t"]])
+    // The text under 4.5:1, and the outline #333 under 3:1 on the dark scheme's canvas.
+    expect(problems.map((p) => [p.code, p.at])).toEqual([["low-contrast", "/texts/t"], ["low-contrast", "/sets/A"]])
+    expect(problems[1]?.message).toBe("sets/A.outline (#333) on #111418 in dark is 1.46:1, under 3:1")
   })
 
   it("nudges a set's circle and words with a layout rule", () => {

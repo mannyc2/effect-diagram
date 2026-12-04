@@ -1,7 +1,7 @@
 import * as Example from "../src/Example.ts"
 
-// The catalog's author lane is the working group's here, as RFC 2026 §6.1.1 has the working group recommend;
-// a fourth lane is too wide for 390 px. The <br> breaks keep each lane narrow enough for it.
+// The catalog's four lanes: the author posts the draft, the working group recommends it (§6.1.1), the IESG calls for
+// comments and decides (§6.1.2), the RFC Editor publishes (§6.1.3). Each lane is as wide as its words need.
 export default Example.make({
   id: "swimlane-rfc-publication",
   title: "How an RFC is published",
@@ -16,7 +16,7 @@ export default Example.make({
     at: "2026-12-03"
   },
   story:
-    "RFC 2026's path onto the standards track: a draft posted for two weeks at least, its working group's recommendation, the IESG's Last-Call of two weeks or more and its decision, told to the IETF, then the RFC Editor's publication. A look rule in the front matter marks the end.",
+    "RFC 2026's path onto the standards track: the author's Internet-Draft, posted for two weeks at least; its working group's recommendation to its Area Director; the IESG's Last-Call of two weeks or more and its decision, told to the IETF; then the RFC Editor's publication. A look rule in the front matter marks the end.",
   format: "mermaid",
   text: `---
 look:
@@ -25,13 +25,15 @@ look:
       set: { stroke: success, strokeWidth: emphasis }
 ---
 swimlane-beta
-  draft["Posts an<br>Internet-Draft"]
-  recommend["Recommends it<br>to its Area<br>Director"]
-  lastcall["Sends a<br>Last-Call"]
-  approve["Approves<br>it"]
-  published["Publishes<br>it as<br>an RFC"]
-  subgraph wg ["Working group"]
+  draft["Posts an Internet-Draft"]
+  recommend["Recommends it to its Area Director"]
+  lastcall["Sends a Last-Call"]
+  approve["Approves it"]
+  published["Publishes it as an RFC"]
+  subgraph author ["Author"]
     draft
+  end
+  subgraph wg ["Working group"]
     recommend
   end
   subgraph iesg ["IESG"]

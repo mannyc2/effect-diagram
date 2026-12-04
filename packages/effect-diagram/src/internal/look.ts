@@ -267,6 +267,15 @@ export const forType = (look: Look.Look, type: string): Look.Look => {
   return own === undefined ? look : merge(look, own)
 }
 
+/**
+ * The rules one type sees, as `forType(look, type).rules` holds them, with nothing else of the look merged: a drawing
+ * that paints by rules needs no more, so its entry carries no `merge`.
+ */
+export const rulesOf = (look: Look.Look, type: string): ReadonlyArray<Look.Rule> => [
+  ...look.rules,
+  ...(look.types?.[type]?.rules ?? [])
+]
+
 /** Rule fields that change what is measured or how much room a part takes. */
 const LAYOUT = ["size", "weight", "font", "shape", "icon", "hidden"] as const
 const layoutOf = (look: Look.Look) => {
@@ -493,7 +502,7 @@ const specificity = (s: Keys.Selector): ReadonlyArray<number> => {
 
 /** The style a part's marks of one role get: every rule that picks them, least specific first, ties in order. */
 export const styler = (look: Look.Look, type: string) => {
-  const rules = forType(look, type).rules
+  const rules = rulesOf(look, type)
     .filter((r) => r.when.state === undefined)
     .map((r) => ({ r, s: specificity(r.when) }))
     .sort((a, b) => a.s.reduce((d, v, k) => d || v - (b.s[k] ?? 0), 0))

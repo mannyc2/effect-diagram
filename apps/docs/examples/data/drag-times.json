@@ -1,0 +1,76 @@
+{
+  "at": "7e35b29e",
+  "command": "DRAG_MODEL=chain DRAG_NODES=<100 or 500> bun bench/measure.ts --worktree . --probe bench/probes/drag-algebra.ts --config bench/configs/rewrite.json --only drag",
+  "machine": {
+    "cpu": "Apple M5",
+    "os": "macOS 26.2 (25C56)",
+    "bun": "1.4.2 (744846f84)",
+    "load": [
+      62.92,
+      58.44
+    ]
+  },
+  "rule": "bench/release.ts: start, start p95, a step and a frame's p95 may reach twice their bench/budgets.json drag figure; the worst frame its figure",
+  "sizes": [
+    {
+      "nodes": 100,
+      "limits": {
+        "start": 2,
+        "startP95": 4,
+        "step": 0.1,
+        "frameP95": 2,
+        "worstFrame": 5
+      },
+      "parts": [
+        {
+          "part": "a node",
+          "states": 1,
+          "start": 0.0738,
+          "startP95": 0.3182,
+          "step": 0.0009,
+          "frameP95": 0.0122,
+          "worstFrame": 8.8138
+        },
+        {
+          "part": "a line",
+          "states": 100,
+          "start": 0.1029,
+          "startP95": 0.1867,
+          "step": 0.0076,
+          "frameP95": 0.0183,
+          "worstFrame": 4.6842
+        }
+      ]
+    },
+    {
+      "nodes": 500,
+      "limits": {
+        "start": 4,
+        "startP95": 4,
+        "step": 0.2,
+        "frameP95": 2,
+        "worstFrame": 16
+      },
+      "parts": [
+        {
+          "part": "a node",
+          "states": 1,
+          "start": 0.1677,
+          "startP95": 0.2248,
+          "step": 0.0008,
+          "frameP95": 0.0161,
+          "worstFrame": 1.2342
+        },
+        {
+          "part": "a line",
+          "states": 500,
+          "start": 0.3296,
+          "startP95": 0.3911,
+          "step": 0.0196,
+          "frameP95": 0.1373,
+          "worstFrame": 0.176
+        }
+      ]
+    }
+  ]
+}

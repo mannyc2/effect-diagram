@@ -64,7 +64,10 @@ export interface Context {
   readonly settings: Layout.Settings
   /** Plain engines only: `draw` has already run any engine that waits and hands its placement on. */
   readonly engines: ReadonlyArray<Layout.Engine>
-  /** The last scene of this diagram, so an edit moves only what it must. */
+  /**
+   * The last scene of this diagram, so an edit moves only what it must: given only to the attempt that drew it (its
+   * form, as tight and as turned), else undefined.
+   */
   readonly previous: Scene.Scene | undefined
 }
 
@@ -260,6 +263,7 @@ export interface DrawOptions {
   readonly minText?: number | undefined
   /** A layout layer over the model's settings (a file, props, an agent's rules). */
   readonly layout?: Layout.Settings | undefined
+  /** The last scene of this diagram: the graph engines start from it, so an edit moves only what it must. */
   readonly previous?: Scene.Scene | undefined
 }
 

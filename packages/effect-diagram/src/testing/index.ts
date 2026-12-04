@@ -12,6 +12,7 @@
  *   floor, and draws every part or reports it `omitted`, but a part the model's own look hides.
  * - `layoutHonest`: every layout rule is honoured or reported `unhonored`, `unmet`, `clash` or `pin-against-flow` at
  *   its pointer.
+ * - `nearStill`: a drawing given its own scene as `previous` is drawn the same: an edit of nothing moves nothing.
  * - `corpus`: every one of the 522 Mermaid corpus examples of a type reads, writes and reads back equal, and
  *   draws, with no code the type does not list. Fidelity per type is a budget (j1: the four designs hold 30-42 of 55
  *   hard-type examples).
@@ -567,6 +568,32 @@ export const layoutHonest = <M, E>(
   }).pipe(Effect.catch((e) => Effect.succeed(failed("layoutHonest", undefined, thrown(e)))))
 
 /**
+ * A drawing given its own scene as `DrawOptions.previous` is drawn the same, at every width: an edit that changes
+ * nothing moves nothing, and the engines that start from the last scene start from a drawing they would make.
+ */
+export const nearStill = <M, E>(
+  diagram: Diagram.Diagram<M, E>,
+  options?: LawOptions
+): Effect.Effect<LawResult, never, Text.TextMetrics> =>
+  Effect.gen(function*() {
+    for (const model of yield* samples(diagram, options)) {
+      for (const width of [undefined, ...(options?.widths ?? [390, 1440])]) {
+        const draw = (previous?: Scene.Scene) => Diagram.draw(diagram)(model, { look: options?.look, width, previous })
+        const { scene } = yield* draw()
+        const again = (yield* draw(scene)).scene
+        if (Keys.same(again, scene)) continue
+        const moved = again.marks.find((m, i) => !Keys.same(m, scene.marks[i]))
+        return failed(
+          "nearStill",
+          { model, width },
+          `drawn again from its own scene, ${moved?.id ?? "the scene"} changed`
+        )
+      }
+    }
+    return { law: "nearStill", ok: true }
+  }).pipe(Effect.catch((e) => Effect.succeed(failed("nearStill", undefined, thrown(e)))))
+
+/**
  * The look passes `Look.audit`, and authors' colours keep it: every CSS colour name, tinted, is a wash on which the
  * look's text and text2 keep 4.5:1 and its border and edge 3:1, in each scheme, with no problem reported.
  */
@@ -866,7 +893,8 @@ export const laws = <M, E>(
     fitSound(diagram, options),
     patchInverse(diagram, options),
     Effect.sync(() => contrast(options?.look ?? Look.standard)),
-    layoutHonest(diagram, options)
+    layoutHonest(diagram, options),
+    nearStill(diagram, options)
   ], { concurrency: 1 })
 
 // ---------------------------------------------------------------------------------------------------------------

@@ -21,14 +21,16 @@ import { dirname, join } from "node:path"
 import { plain, types as plainTypes } from "../guides/plain.ts"
 import catalogRows from "./catalog.json" with { type: "json" }
 import * as Character from "./character/pages.ts"
-import { alsoOf, altOf, at, drawBlocks, type Drawing, forms, type Prepared, prepareExample, widths } from "./draw.ts"
+import { altOf, at, drawAlso, drawBlocks, type Drawing, forms, type Prepared, prepareExample, widths } from "./draw.ts"
 import { custom, type Example, formats, type From, ownTypeName } from "./Example.ts"
 import { appDir, examples as loadExamples, read } from "./files.ts"
 import * as Board from "./islands/Board.ts"
 import { exportOf } from "./islands/exports.ts"
 import * as Gallery from "./islands/Gallery.ts"
+import * as Guess from "./islands/Guess.ts"
 import * as Play from "./islands/Play.ts"
 import * as Room from "./islands/Room.ts"
+import * as Timing from "./islands/Timing.ts"
 import { exampleMd, galleryMd, type Listed, llms, pageMd, playMd } from "./markdown.ts"
 import type * as Page from "./Page.ts"
 import { playProps } from "./playStart.ts"
@@ -159,6 +161,13 @@ const planned = (r: Row): Entry => {
   }
 }
 
+/** The most of a text a card's head shows: its first six lines, cut to this many characters when they run longer. */
+const headChars = 300
+const headOf = (text: string): string => {
+  const six = text.split("\n").slice(0, 6).join("\n")
+  return six.length <= headChars ? six : `${six.slice(0, headChars - 1).trimEnd()}…`
+}
+
 const drawnEntry = (b: Built): Entry => {
   const e = b.example
   const scene = b.at[0]!.drawn.scene
@@ -173,7 +182,7 @@ const drawnEntry = (b: Built): Entry => {
     ...(e.source.url === undefined ? {} : { url: e.source.url }),
     story: e.story,
     drawn: true,
-    head: e.text.split("\n").slice(0, 6).join("\n"),
+    head: headOf(e.text),
     size: [Math.round(scene.width), Math.round(scene.height)],
     alt: altOf(b.prepared)
   }
@@ -330,6 +339,15 @@ const emit = async (
 }
 
 const drawingsOf = (b: Built): Drawing => ({ _tag: "forms", forms: b.forms })
+
+/** The islands an example may name (`island`), each starting on first use under its drawing. */
+const sheetIslands: Readonly<
+  Record<string, { readonly render: (key: string, e: Example) => Effect.Effect<HtmlServer.Rendered<unknown>> }>
+> = { Timing }
+/** The boards with the page's own drags, by the island an example with `drag` names: each in the board's place. */
+const boardIslands: Readonly<
+  Record<string, { readonly render: (key: string, props: Board.Props) => Effect.Effect<HtmlServer.Rendered<unknown>> }>
+> = { Guess }
 const nameOf = (key: Key | typeof custom): string => (isKey(key) ? names[key] : ownTypeName)
 
 // An example's sheet ------------------------------------------------------------------------------------------------
@@ -339,13 +357,22 @@ for (const [i, b] of built.entries()) {
   const boardKey = e.features.includes("drag") && isKey(b.key) ? b.key : undefined
   const islands: Array<Island> = []
   const used: Array<string> = []
+  const ownBoard = boardKey === undefined || e.island === undefined ? undefined : boardIslands[e.island]
   if (boardKey !== undefined) {
     const props: Board.Props = { model: b.prepared.checked, width: sheetColumn, label: e.title }
     islands.push({
       key: "board",
-      rendered: await run(Board.render("board", b.prepared.diagram, props)),
+      rendered: await run(
+        ownBoard === undefined ? Board.render("board", b.prepared.diagram, props) : ownBoard.render("board", props)
+      ),
       props: Board.encodeProps(props)
     })
+  }
+  if (boardKey !== undefined && ownBoard !== undefined) {
+    used.push(
+      entry(`board-${e.island}`, `import { hydrateAll } from "../src/islands/${e.island}.ts"\nhydrateAll()\n`, "boards")
+    )
+  } else if (boardKey !== undefined) {
     used.push(entry(
       `board-${boardKey}`,
       `import { ${
@@ -356,16 +383,25 @@ for (const [i, b] of built.entries()) {
       "boards"
     ))
   }
+  if (e.island !== undefined && ownBoard === undefined) {
+    const own = sheetIslands[e.island]
+    if (own === undefined) throw new Error(`example ${e.id}: no island ${e.island} under src/islands`)
+    islands.push({
+      key: e.island.toLowerCase(),
+      rendered: await run(own.render(e.island.toLowerCase(), e)),
+      deferred: true
+    })
+    used.push(entry(
+      e.island.toLowerCase(),
+      `import { onFirstUse } from "../src/islands/load.ts"\nonFirstUse(${
+        JSON.stringify(e.island)
+      }, false, () => import("../src/islands/${e.island}.ts"))\n`
+    ))
+  }
   write(`e/${e.id}.svg`, Svg.write(b.at[0]!.drawn.scene, { scheme: "auto" }))
   write(`e/${e.id}.${extension[e.format]}`, `${e.text}\n`)
   for (const d of e.data ?? []) write(`data/${d.file}`, d.text)
-  const also = (e.also ?? []).map((a) => {
-    const p = alsoOf(e, b.prepared, a)
-    const drawing: Drawing = a.width === undefined
-      ? { _tag: "forms", forms: forms(p) }
-      : { _tag: "at", width: a.width, scene: at(p, a.width).scene }
-    return { caption: a.caption, drawing, ...(a.scheme === undefined ? {} : { scheme: a.scheme }) }
-  })
+  const also = drawAlso(e, b.prepared)
   await emit(
     {
       path: `/e/${e.id}`,
@@ -391,7 +427,8 @@ for (const [i, b] of built.entries()) {
         prev: built[i - 1]?.example,
         next: built[i + 1]?.example,
         guide: guideOf(e),
-        board: boardKey !== undefined
+        board: boardKey !== undefined,
+        island: ownBoard === undefined ? e.island : undefined
       }),
       {},
       once

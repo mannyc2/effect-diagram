@@ -1,0 +1,46 @@
+mindmap 191x719
+accentLine #587dce #5b7ec8
+accentTint #eff4fd #1a2438
+border #808790 #6e757e
+canvas #ffffff #111418
+edge #565e69 #989fa8
+surface #ffffff #191d23
+text #1a2028 #eceff2
+lines/ar Path 44.1 156.1 44.1 156.1 28 176 28 176 28 176 28 201 28 201 28 203.7 31.3 207 34 207 36 207 38 207 40 207 fill=none stroke=edge strokeWidth=1.5
+lines/ar_en Path 52 223 52 223 52 224 52 224 52 224 52 241 52 241 52 243.7 55.3 247 58 247 60 247 62 247 64 247 fill=none stroke=edge strokeWidth=1.5
+lines/zh Path 44.1 156.1 44.1 156.1 28 176 28 176 28 176 28 289 28 289 28 291.7 31.3 295 34 295 36 295 38 295 40 295 fill=none stroke=edge strokeWidth=1.5
+lines/zh_en Path 52 311 52 311 52 312 52 312 52 312 52 329 52 329 52 331.7 55.3 335 58 335 60 335 62 335 64 335 fill=none stroke=edge strokeWidth=1.5
+lines/en Path 44.1 156.1 44.1 156.1 28 176 28 176 28 176 28 377 28 377 28 379.7 31.3 383 34 383 36 383 38 383 40 383 fill=none stroke=edge strokeWidth=1.5
+lines/en_en Path 52 399 52 399 52 400 52 400 52 400 52 417 52 417 52 419.7 55.3 423 58 423 60 423 62 423 64 423 fill=none stroke=edge strokeWidth=1.5
+lines/fr Path 44.1 156.1 44.1 156.1 28 176 28 176 28 176 28 465 28 465 28 467.7 31.3 471 34 471 36 471 38 471 40 471 fill=none stroke=edge strokeWidth=1.5
+lines/fr_en Path 52 487 52 487 52 488 52 488 52 488 52 505 52 505 52 507.7 55.3 511 58 511 60 511 62 511 64 511 fill=none stroke=edge strokeWidth=1.5
+lines/ru Path 44.1 156.1 44.1 156.1 28 176 28 176 28 176 28 553 28 553 28 555.7 31.3 559 34 559 36 559 38 559 40 559 fill=none stroke=edge strokeWidth=1.5
+lines/ru_en Path 52 575 52 575 52 576 52 576 52 576 52 593 52 593 52 595.7 55.3 599 58 599 60 599 62 599 64 599 fill=none stroke=edge strokeWidth=1.5
+lines/es Path 44.1 156.1 44.1 156.1 28 176 28 176 28 176 28 641 28 641 28 643.7 31.3 647 34 647 36 647 38 647 40 647 fill=none stroke=edge strokeWidth=1.5
+lines/es_en Path 52 663 52 663 52 664 52 664 52 664 52 681 52 681 52 683.7 55.3 687 58 687 60 687 62 687 64 687 fill=none stroke=edge strokeWidth=1.5
+nodes/root Ellipse 95.5 95.5 79.5 79.5 fill=accentTint stroke=accentLine strokeWidth=1
+nodes/ar Rect 40 191 77 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/ar_en Rect 64 231 62 32 r12 fill=surface stroke=border strokeWidth=1
+nodes/zh Rect 40 279 48 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/zh_en Rect 64 319 73 32 r12 fill=surface stroke=border strokeWidth=1
+nodes/en Rect 40 367 68 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/en_en Rect 64 407 68 32 r12 fill=surface stroke=border strokeWidth=1
+nodes/fr Rect 40 455 74 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/fr_en Rect 64 495 66 32 r12 fill=surface stroke=border strokeWidth=1
+nodes/ru Rect 40 543 77 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/ru_en Rect 64 583 72 32 r12 fill=surface stroke=border strokeWidth=1
+nodes/es Rect 40 631 72 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/es_en Rect 64 671 72 32 r12 fill=surface stroke=border strokeWidth=1
+nodes/root#label Text 95.5 89.2 middle "The UN's official\nlanguages" widths=126.4 80.6 font=16/600 leading=24 "Geist ED" fill=text
+nodes/ar#label Text 78.5 212 middle "العربية" widths=56.9 font=14/400 "Geist ED" fill=text
+nodes/ar_en#label Text 95 252 middle "Arabic" widths=41.8 font=14/400 "Geist ED" fill=text
+nodes/zh#label Text 64 300 middle "中文" widths=28 font=14/400 "Geist ED" fill=text
+nodes/zh_en#label Text 100.5 340 middle "Chinese" widths=52.5 font=14/400 "Geist ED" fill=text
+nodes/en#label Text 74 388 middle "English" widths=47.5 font=14/400 "Geist ED" fill=text
+nodes/en_en#label Text 98 428 middle "English" widths=47.5 font=14/400 "Geist ED" fill=text
+nodes/fr#label Text 77 476 middle "français" widths=53.2 font=14/400 "Geist ED" fill=text
+nodes/fr_en#label Text 97 516 middle "French" widths=45.3 font=14/400 "Geist ED" fill=text
+nodes/ru#label Text 78.5 564 middle "русский" widths=56.9 font=14/400 "Geist ED" fill=text
+nodes/ru_en#label Text 100 604 middle "Russian" widths=51.3 font=14/400 "Geist ED" fill=text
+nodes/es#label Text 76 652 middle "español" widths=51.1 font=14/400 "Geist ED" fill=text
+nodes/es_en#label Text 100 692 middle "Spanish" widths=52 font=14/400 "Geist ED" fill=text

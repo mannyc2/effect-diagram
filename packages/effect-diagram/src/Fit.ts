@@ -57,8 +57,12 @@ export interface Options {
   readonly width?: number | undefined
   /** Overrides the look's floor. */
   readonly minText?: number | undefined
-  /** The drawing's context for an attempt's settings and room, which a form's `needs` is given. */
-  readonly context?: ((settings: Layout.Settings, width: number | undefined) => Diagram.Context) | undefined
+  /** The drawing's context for an attempt's settings, room and last scene, which a form's `needs` is given. */
+  readonly context?:
+    | ((settings: Layout.Settings, width: number | undefined, previous?: Scene.Scene) => Diagram.Context)
+    | undefined
+  /** The last scene of this diagram: the attempt that drew it (its form, as tight and as turned) starts from it. */
+  readonly previous?: Scene.Scene | undefined
 }
 
 /** The smallest text drawn, before scaling; 0 when there is none. */
@@ -101,11 +105,16 @@ const restated = <M>(model: M, patch: Patch.Patch): M => {
 }
 
 /**
- * Runs the ladder over a type's forms. `draw` lays out one attempt with the merged settings; fitting chains the
- * attempts as one resumable run, so the runtime can cancel it between slices.
+ * Runs the ladder over a type's forms. `draw` lays out one attempt with the merged settings, and the last scene when
+ * that attempt drew it; fitting chains the attempts as one resumable run, so the runtime can cancel it between slices.
  */
 export const run = <M>(
-  draw: (model: M, settings: Layout.Settings, width: number | undefined) => Kernel.Run<Scene.Scene>,
+  draw: (
+    model: M,
+    settings: Layout.Settings,
+    width: number | undefined,
+    previous?: Scene.Scene
+  ) => Kernel.Run<Scene.Scene>,
   forms: ReadonlyArray<Form<M>>,
   model: M,
   authored: Layout.Settings,
@@ -154,12 +163,17 @@ export const run = <M>(
     const rules = [...(authored.rules ?? []), ...(wanted.rules ?? [])]
     settings["rules"] = rules.filter((r) => r._tag !== "Pin" || r.form === undefined || r.form === a.form.name)
     if (a.tight) changes.push({ op: "add", path: "/layout/spacing", value: (settings["spacing"] = TIGHT) })
+    // The last scene goes to the attempt that drew it: its form, with the same settings changed (and no more).
+    const was = options.previous
+    const same = was?.fit.form === a.form.name && Keys.same(changes, was.fit.changes.slice(0, changes.length)) &&
+      was.fit.changes[changes.length]?.path.startsWith("/layout/") !== true
+    const previous = same ? was : undefined
     const patch = width === undefined ? undefined : a.form.restate?.(model, width)
     changes.push(...(patch ?? []))
     const [drawn, next] = [patch === undefined ? model : restated(model, patch), attempts[k + 1]]
     const lastRung = next === undefined || next.index !== a.index || next.turn !== a.turn
     const ask = width !== undefined && !a.turn && next?.turn === false ? options.context : undefined
-    const need = ask === undefined ? undefined : a.form.needs?.(drawn, ask(settings, width))
+    const need = ask === undefined ? undefined : a.form.needs?.(drawn, ask(settings, width, previous))
     const least = need === undefined || need.smallestText <= 0 ? 0 : minText / need.smallestText
     if (
       need !== undefined && width !== undefined && need.width > width + 0.5 && (!lastRung || width / need.width < least)
@@ -181,7 +195,7 @@ export const run = <M>(
     }
     const as = [settings, patch]
     const known = drawnAs.find((d) => Keys.same(d.as, as))?.scene
-    return Run.flatMap(known === undefined ? draw(drawn, settings, width) : Run.done(known), (scene) => {
+    return Run.flatMap(known === undefined ? draw(drawn, settings, width, previous) : Run.done(known), (scene) => {
       drawnAs.push({ as, scene })
       const small = smallest(scene)
       tried.push({ form: name, needed: scene.width, smallestText: small })

@@ -6,6 +6,8 @@
  * the rest come back `unhonored`. A task is a card with its actors under its name, all cards one width (the widest
  * words, from 8 em to the look's label wrap); its score is a chip on a band of five steps, the chips joined by the
  * journey's line.
+ * The look's rules paint each part's shape, lines and words (the kit's `styled`); what one sets that no mark takes,
+ * a text field, shape, line end or icon, comes back `unhonored`.
  *
  * Forms, widest first; each fills only what the author left unset:
  * - `wide` (`direction: LR`): tasks across under their sections, the band under them, higher for a better score.
@@ -84,10 +86,11 @@ export const drawing: Diagram.Drawing<Journey> = (model, context) => {
     const [i, own] = [keys.indexOf(id), runs.filter((r) => r.section === id).map((r) => r.line)]
     return i >= 0 ? [lineOf(i)] : own.length > 0 ? own : /^(tasks|sections)\//.test(id) ? [id] : []
   }
-  const names = K.namer("journey", ids, [
+  const keyed: K.Keyed = [
     ...sections.map((s) => ["sections", s.id, s, `sections/${s.id}`] as const),
     ...ts.map((t, i) => ["tasks", keys[i] ?? "", t, lineOf(i)] as const)
-  ])
+  ]
+  const names = K.namer("journey", ids, keyed)
   const tracks: Track.Tracks = stacked
     ? { x: ["tasks", "mood"], y: major, gap }
     : { x: major, y: [...(runs.length > 0 ? ["sections"] : []), "tasks", "mood"], gap }
@@ -141,13 +144,14 @@ export const drawing: Diagram.Drawing<Journey> = (model, context) => {
     behind.push(K.path("line", "edge", undefined, K.poly(path), { stroke: "edge", strokeWidth: m.stroke.edge }))
   }
   const width = Math.max(solved.width, title?.box.width ?? 0) + 2 * margin
+  const look = K.styled(context.look, "journey", keyed, model.look?.rules)
   return Run.done(
-    K.scene("journey", [width, top + solved.height + margin], [...behind, ...marks], {
+    K.scene("journey", [width, top + solved.height + margin], [...behind, ...marks].flatMap(look.paint), {
       title: model.title,
       description: model.description ?? describe(model),
       given: room,
       engine: "tracks",
-      problems
+      problems: [...problems, ...look.problems]
     })
   )
 }

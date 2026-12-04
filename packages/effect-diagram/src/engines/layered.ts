@@ -7,6 +7,12 @@
  *
  * Honours: Pin (exact, per axis), Order (across within ranks; along as rank order), Rank (same, first, last),
  * Align (across as a shared position, along as a shared rank), Port (side and order), Size.
+ *
+ * With `Graph.previous` (two nodes or more in it), an edit moves only what it must: where the fresh order breaks the
+ * last scene's within a rank, the sweeps start again from that order and keep a new one only with fewer crossings
+ * (ELK's interactive layering); where the fresh positions do not hold those nodes where they were, up to a shift,
+ * the passes pull each toward its old place, below pins and aligns. Ranks stay as the graph gives them. A drawing
+ * given its own last scene is drawn the same.
  */
 import { indexOf, members, NONE, sizes, targetIds } from "../internal/place.ts"
 import type * as Run from "../internal/run.ts"
@@ -25,6 +31,8 @@ const FIXED: Readonly<Record<Layout.Direction, Readonly<Record<string, Side>>>> 
 const SIDES: ReadonlyArray<Side> = ["u-", "u+", "v-", "v+"]
 /** Layers up to this size sort by insertion (orders change little between sweeps); larger ones by Array.sort. */
 const SORT_INSERTION = 256
+/** A node's pull toward its place in the last scene: far past its neighbours' (1 to 8), so it moves to make room. */
+const NEAR = 256
 
 interface Targeted {
   readonly rule: Rule
@@ -67,6 +75,15 @@ interface State {
   readonly orderAcross: ReadonlyArray<Targeted>
   readonly unmet: Array<Rule>
   readonly index: ReadonlyMap<string, number>
+  /** Each node's place across the flow in the last scene, NaN where it had none; `recall` when two or more had one. */
+  readonly prevU: Float64Array
+  readonly recall: boolean
+  /** Where the near passes pull each node, NaN for none: set once the fresh positions miss the last scene. */
+  readonly anchor: Float64Array
+  /** The order restarted from the last scene's; the passes pulled toward it; the aligns met already. */
+  reordered: boolean
+  anchored: boolean
+  aligned: boolean
   /** Scratch, allocated once per run: barycentres, pulls, pool-adjacent-violator blocks, crossing tree, edge ends. */
   readonly scratch: {
     readonly bary: Float64Array
@@ -466,6 +483,14 @@ const setup = (g: Layout.Graph, s: Layout.Spacing): State => {
   const orderAcross = g.rules.flatMap((r) =>
     r._tag === "Order" && r.axis !== "flow" ? [{ rule: r, t: members(r.targets, index) }] : []
   )
+  const prevU = new Float64Array(n).fill(NaN)
+  let old = 0
+  g.previous?.forEach((q, id) => {
+    const v = index.get(id)
+    if (v === undefined) return
+    prevU[v] = tb ? q.x : q.y
+    old++
+  })
   let most = 1
   for (let v = 0; v < N; v++) most = Math.max(most, (c.downStart[v + 1] ?? 0) - (c.downStart[v] ?? 0))
   return {
@@ -493,6 +518,12 @@ const setup = (g: Layout.Graph, s: Layout.Spacing): State => {
     orderAcross,
     unmet,
     index,
+    prevU,
+    recall: old > 1,
+    anchor: new Float64Array(N).fill(NaN),
+    reordered: false,
+    anchored: false,
+    aligned: false,
     scratch: {
       bary: new Float64Array(N),
       want: new Float64Array(N),
@@ -660,14 +691,122 @@ const position = (st: State, mode: number): number => {
           wsum += w
         }
       }
+      work += wsum + 1
+      const near = st.anchor[v] ?? NaN
+      if (!Number.isNaN(near)) [sum, wsum] = [sum + NEAR * near, wsum + NEAR]
       const pin = pinU[v] ?? NaN
       want[v] = !Number.isNaN(pin) ? pin : wsum === 0 ? x[v] ?? 0 : sum / wsum
       weight[v] = !Number.isNaN(pin) ? 1e9 : wsum === 0 ? 0.01 : wsum
-      work += wsum + 1
     }
     place(st, layer, want, weight)
   }
   return work
+}
+
+/** Whether each layer holds the nodes of the last scene in that scene's order across the flow. */
+const kept = (st: State): boolean =>
+  st.layers.every((layer) => {
+    let at = -Infinity
+    for (const v of layer) {
+      const q = v < st.n ? st.prevU[v] ?? NaN : NaN
+      if (q < at) return false
+      if (!Number.isNaN(q)) at = q
+    }
+    return true
+  })
+
+/**
+ * The last scene's order, for the sweeps to start from and keep unless one crosses less: each node at its old place,
+ * a new node at the mean of its neighbours' (twice, so a new node beside a new node finds one), a dummy between its
+ * line's ends by rank, and one with nothing to go by just after the node before it in the fresh order.
+ */
+const restart = (st: State): void => {
+  const { n, chainStart: cs, chain, rank } = st
+  const c = new Float64Array(st.N).fill(NaN)
+  c.set(st.prevU)
+  const known = (v: number) => !Number.isNaN(c[v] ?? NaN)
+  for (let round = 0; round < 2; round++) {
+    const [sum, count] = [new Float64Array(n), new Int32Array(n)]
+    for (let k = 0; k < st.m; k++) {
+      const [s, e] = [cs[k] ?? 0, (cs[k + 1] ?? 0) - 1]
+      const [a, b] = [chain[s] ?? 0, chain[e] ?? 0]
+      if (e <= s) continue
+      if (known(b)) sum[a] = (sum[a] ?? 0) + (c[b] ?? 0)
+      if (known(a)) sum[b] = (sum[b] ?? 0) + (c[a] ?? 0)
+      if (known(b)) bump(count, a)
+      if (known(a)) bump(count, b)
+    }
+    for (let v = 0; v < n; v++) {
+      if (Number.isNaN(st.prevU[v] ?? NaN) && (count[v] ?? 0) > 0) c[v] = (sum[v] ?? 0) / (count[v] ?? 1)
+    }
+  }
+  for (let k = 0; k < st.m; k++) {
+    const [s, e] = [cs[k] ?? 0, (cs[k + 1] ?? 0) - 1]
+    const [a, b] = [chain[s] ?? 0, chain[e] ?? 0]
+    const [ca = NaN, cb = NaN, ra = 0, rb = 1] = [c[a], c[b], rank[a], rank[b]]
+    for (let i = s + 1; i < e; i++) {
+      const d = chain[i] ?? 0
+      c[d] = !known(a) ? cb : !known(b) ? ca : ca + ((cb - ca) * ((rank[d] ?? 0) - ra)) / (rb - ra)
+    }
+  }
+  for (const layer of st.layers) {
+    let at = -Infinity
+    for (const v of layer) {
+      if (known(v)) at = c[v] ?? at
+      else c[v] = at
+    }
+    // Stable: ties keep the fresh order (two with nothing to go by subtract to NaN, a tie too).
+    layer.sort((a, b) => (c[a] ?? 0) - (c[b] ?? 0) || 0)
+    if (st.orderAcross.length > 0) enforceOrder(st, layer)
+    for (let i = 0; i < layer.length; i++) st.pos[layer[i] ?? 0] = i
+  }
+  st.best = st.layers.map((l) => [...l])
+  st.bestCross = crossings(st)
+  st.sweep = 0
+  st.stale = 0
+  st.reordered = true
+}
+
+/** Each layer from zero in its order at the least gaps, where the passes start. */
+const pack = (st: State): void => {
+  for (const layer of st.layers) {
+    let at = 0
+    for (let i = 0; i < layer.length; i++) {
+      const v = layer[i] ?? 0
+      st.pos[v] = i
+      if (i > 0) at += gap(st, layer[i - 1] ?? 0, v)
+      st.x[v] = at
+    }
+  }
+}
+
+/**
+ * Whether the positions, aligns met, hold the last scene's nodes where they were up to a shift (a drawing given its
+ * own last scene). If not, the aligns are taken back and each such node is pulled toward its old place, shifted by
+ * the mean of the free ones (a pin holds its own frame), so only the shape counts, not where the last frame began.
+ */
+const still = (st: State): boolean => {
+  const [pins, unmet] = [st.pinU.slice(), st.unmet.length]
+  alignAcross(st)
+  let lo = Infinity
+  let hi = -Infinity
+  let sum = 0
+  let count = 0
+  for (let v = 0; v < st.n; v++) {
+    const d = (st.x[v] ?? 0) - (st.prevU[v] ?? NaN)
+    if (Number.isNaN(d)) continue
+    lo = Math.min(lo, d)
+    hi = Math.max(hi, d)
+    if (!Number.isNaN(pins[v] ?? NaN)) continue
+    sum += d
+    count++
+  }
+  st.aligned = hi - lo <= 1e-6
+  if (st.aligned) return true
+  st.pinU.set(pins)
+  st.unmet.length = unmet
+  for (let v = 0; v < st.n; v++) st.anchor[v] = (st.prevU[v] ?? NaN) + sum / count
+  return false
 }
 
 const advance = (st: State): { readonly units: number; readonly done?: Layout.Placed | undefined } => {
@@ -677,24 +816,22 @@ const advance = (st: State): { readonly units: number; readonly done?: Layout.Pl
     st.sweep++
     if (st.sweep >= 12 || st.stale >= 4 || st.bestCross === 0) {
       st.layers = st.best
-      for (let l = 0; l < st.layers.length; l++) {
-        const layer = st.layers[l] ?? []
-        let at = 0
-        for (let i = 0; i < layer.length; i++) {
-          const v = layer[i] ?? 0
-          st.pos[v] = i
-          if (i > 0) at += gap(st, layer[i - 1] ?? 0, v)
-          st.x[v] = at
-        }
+      if (st.recall && !st.reordered && !kept(st)) restart(st)
+      else {
+        pack(st)
+        st.phase = 1
       }
-      st.phase = 1
     }
     return { units }
   }
   if (st.phase === 1) {
     const units = position(st, st.pass % 3)
-    if (++st.pass >= 8) st.phase = 2
-    return { units }
+    if (++st.pass < 8) return { units }
+    if (st.recall && !st.anchored && !still(st)) {
+      st.anchored = true
+      st.pass = 0
+    } else st.phase = 2
+    return { units: units + (st.recall ? st.N : 0) }
   }
   return { units: st.N + st.m, done: finish(st) }
 }
@@ -993,7 +1130,7 @@ const routeOf = (
 /** Checks, positions along the flow, ports, routes and labels, and the turn for the direction. */
 const finish = (st: State): Layout.Placed => {
   const { n, x, y } = st
-  alignAcross(st)
+  if (!st.aligned) alignAcross(st)
   const { layerH, width, height } = along(st)
   const size = [width, height] as const
   const p = ports(st)

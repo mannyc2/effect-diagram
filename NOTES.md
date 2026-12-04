@@ -2781,8 +2781,8 @@ docs lane left: 19 drawn, 12 planned. The choices the guide and the catalog leav
   outer lane widens it (9a7535bf, df7e559c); a box with compartments wraps its name no narrower than its rows
   (50692449, class-activitystreams' finding 9). Requirement's test of the stacked form (2b1a3e04) passes at 068eca16
   too: its own copy, gone in 8a8224b2, did the same. The stacked form states no `needs`: it is the ladder's last, as
-  flowchart's rail is, which states none; only its own tight attempt follows it unturned, so needs would spare one layout, and
-  only where the drawing scrolls anyway.
+  flowchart's rail is, which states none; only its own tight attempt follows it unturned, so needs would spare one
+  layout, and only where the drawing scrolls anyway.
 - Clash and pin against the flow: both raised, nothing cut. A clash is a later rule owning the same dimension of one
   of an earlier rule's parts (a Pin's x and an Align along x, two Pins): the two are met together where they agree,
   else the later wins and the earlier is `unmet` with the later as related. A pin against the flow is a Pin along the
@@ -2791,7 +2791,9 @@ docs lane left: 19 drawn, 12 planned. The choices the guide and the catalog leav
   each other).
 - Rules naming no part: the composer says each once, `unmet` with a fix that removes it, for every type that lays out
   through it (flowchart's and class's tests); the chart kit the same for a rule a chart honours (pie's test,
-  6e855b8b). Architecture keeps its own `dangling-ref`, which names the missing id.
+  6e855b8b). Architecture keeps its own `dangling-ref`, which names the missing id: it says each name of an align
+  that is no part, beside others that are, with a fix to the nearest id, where the shared check says a rule only when
+  it names no part at all.
 - Held rows: drawn, each fitting 390 with every word kept and no problem but info: er-gtfs-schedule (the files in
   reading order, so the column runs agency to stop_times with short lines), class-activitystreams (one note says
   Link and Object are disjoint; IntransitiveActivity's "every property but object" and OrderedCollection's order

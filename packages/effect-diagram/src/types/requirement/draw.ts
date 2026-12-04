@@ -92,8 +92,14 @@ export const drawing: Diagram.Drawing<RequirementDiagram> = (model, context) => 
   })
   const description = model.description ?? describe(model)
   const spec = { type: "requirement", title: model.title, description, nodes, edges, groups: [], markers, problems }
-  return Kit.draw(spec, context)
+  // The stacked form's rules give way to a pin, which their align would move, unsaid by the layered engine.
+  const rules = context.settings.rules ?? []
+  if (!rules.some((r) => r._tag === "Pin") || !rules.some((r) => ours.has(r))) return Kit.draw(spec, context)
+  return Kit.draw(spec, { ...context, settings: { ...context.settings, rules: rules.filter((r) => !ours.has(r)) } })
 }
+
+/** The stacked form's own rules, known by identity, so a drawing with a pin can leave them out. */
+const ours = new WeakSet<Layout.Rule>()
 
 /**
  * The boxes in one column, each after the boxes whose lines lead to it (in the model's order among equals, and where
@@ -113,7 +119,13 @@ const stacked = (model: RequirementDiagram): Layout.Settings => {
     targets.push(key)
     for (const [a, b] of lines) if (a === key) into.set(b, (into.get(b) ?? 0) - 1)
   }
-  return { rules: [{ _tag: "Order", targets, axis: "flow" }, { _tag: "Align", targets, axis: "x" }] }
+  const rules: ReadonlyArray<Layout.Rule> = [{ _tag: "Order", targets, axis: "flow" }, {
+    _tag: "Align",
+    targets,
+    axis: "x"
+  }]
+  for (const r of rules) ours.add(r)
+  return { rules }
 }
 
 /** The graph's forms, then `stacked`: one box a row, top to bottom, line labels as numbered notes. */

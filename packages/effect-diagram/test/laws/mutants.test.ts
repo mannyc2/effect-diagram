@@ -53,6 +53,17 @@ const SaysNoRule = Diagram.make(Model, {
     }))
 })
 
+/** nearStill's mutant: given its last scene, the drawing moves each box a pixel right, so an edit of nothing moves it. */
+const Drifts = Diagram.make(Model, {
+  ...options,
+  name: "toy-drifts",
+  drawing: (model, context) =>
+    Kernel.map(drawing(model, context), (scene) =>
+      context.previous === undefined
+        ? scene
+        : { ...scene, marks: scene.marks.map((m) => (m._tag === "Rect" ? { ...m, x: m.x + 1 } : m)) })
+})
+
 /** patchInverse's mutant: a node's label is trimmed when it decodes, so an inverse cannot put the spaces back. */
 const Trimmed = Schema.String.pipe(
   Schema.decode({ decode: SchemaGetter.transform((s: string) => s.trim()), encode: SchemaGetter.passthrough() })
@@ -110,6 +121,9 @@ describe("each law fails on a planted mutation", () => {
 
   it.effect("layoutHonest: a drawing that drops its rules silently", () =>
     Testing.layoutHonest(SaysNoRule).pipe(Effect.flatMap(fails), Effect.provide(Testing.fixedText())))
+
+  it.effect("nearStill: a drawing that drifts from its own last scene", () =>
+    Testing.nearStill(Drifts).pipe(Effect.flatMap(fails), Effect.provide(Testing.fixedText())))
 
   it.effect("patchInverse: a label that trims when it decodes", () =>
     Testing.patchInverse(TrimsLabels).pipe(Effect.flatMap(fails)))

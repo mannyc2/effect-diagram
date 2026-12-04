@@ -5,6 +5,7 @@
  */
 import * as Board from "effect-diagram/Board"
 import type * as Diagram from "effect-diagram/Diagram"
+import type * as Drag from "effect-diagram/Drag"
 import * as Text from "effect-diagram/Text"
 import { BoardView } from "effect-diagram/ui"
 import * as Effect from "effect/Effect"
@@ -19,6 +20,9 @@ export const Props = Schema.Struct({ model: Schema.Unknown, width: Schema.Finite
 export type Props = typeof Props.Type
 const decodeProps = Schema.decodeUnknownSync(Schema.fromJsonString(Props))
 
+/** A page's own board (an example's board island): the model it starts from and the page's drags, from the props. */
+export type Own = (props: Props) => { readonly props: Props; readonly drag: Drag.Override<any> }
+
 const pageFor = (board: Board.Board<unknown>, label: string) =>
   Html.component({ name: "DocsBoard", model: Schema.Null, message: Schema.Never }).make({
     init: () => null,
@@ -26,30 +30,35 @@ const pageFor = (board: Board.Board<unknown>, label: string) =>
     view: (h) => BoardView(h, board, { label, scheme: "auto" })
   })
 
-const boardOf = (diagram: Diagram.Any, props: Props) =>
-  Board.make(diagram)(props.model, { width: props.width }).pipe(
+const boardOf = (diagram: Diagram.Any, props: Props, drag?: Drag.Override<any>) =>
+  Board.make(diagram)(props.model, { width: props.width, drag }).pipe(
     Effect.provideService(Text.TextMetrics, Text.metricsBuiltin)
   )
 
-export const render = (key: string, diagram: Diagram.Any, props: Props) =>
+export const render = (key: string, diagram: Diagram.Any, props: Props, drag?: Drag.Override<any>) =>
   Effect.gen(function*() {
-    const board = yield* boardOf(diagram, props)
+    const board = yield* boardOf(diagram, props, drag)
     return yield* HtmlServer.renderToHtml(pageFor(board, props.label), {}, { budget: 0, key, static: true })
   }).pipe(Effect.scoped)
 
 /** Encodes the props for their script: a board's state can't carry them, as its component has no props Schema. */
 export const encodeProps = Schema.encodeSync(Schema.fromJsonString(Props))
 
-/** Hydrates every board on the page from its own props script. */
-export const hydrateAll = (diagram: Diagram.Any): void =>
+/** Hydrates every board on the page from its own props script; a page's own board through `own`. */
+export const hydrateAll = (diagram: Diagram.Any, own?: Own): void =>
   each("Board", (place, state) => {
     const text = document.getElementById(`${place.id}-props`)?.textContent
-    if (text !== null && text !== undefined) hydrate(diagram, decodeProps(text))(place, state)
+    if (text === null || text === undefined) return
+    const props = decodeProps(text)
+    const mine = own?.(props)
+    hydrate(diagram, mine?.props ?? props, mine?.drag)(place, state)
   })
 
-export const hydrate = (diagram: Diagram.Any, props: Props) => (container: Element, state: Renderer.State): void => {
-  Effect.gen(function*() {
-    const board = yield* boardOf(diagram, props)
-    return yield* Layer.launch(HtmlHydrate.hydrate(pageFor(board, props.label), {}, container, state))
-  }).pipe(Effect.scoped, Effect.runFork)
-}
+export const hydrate =
+  (diagram: Diagram.Any, props: Props, drag?: Drag.Override<any>) =>
+  (container: Element, state: Renderer.State): void => {
+    Effect.gen(function*() {
+      const board = yield* boardOf(diagram, props, drag)
+      return yield* Layer.launch(HtmlHydrate.hydrate(pageFor(board, props.label), {}, container, state))
+    }).pipe(Effect.scoped, Effect.runFork)
+  }

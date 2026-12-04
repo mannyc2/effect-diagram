@@ -1,0 +1,81 @@
+RFC 9111 (June 2022), Section 4, Constructing Responses from Caches, and the openings of Sections 4.3 and 4.3.1.
+Read from https://www.rfc-editor.org/rfc/rfc9111.txt on 2026-12-04.
+
+4.  Constructing Responses from Caches
+
+   When presented with a request, a cache MUST NOT reuse a stored
+   response unless:
+
+   *  the presented target URI (Section 7.1 of [HTTP]) and that of the
+      stored response match, and
+
+   *  the request method associated with the stored response allows it
+      to be used for the presented request, and
+
+   *  request header fields nominated by the stored response (if any)
+      match those presented (see Section 4.1), and
+
+   *  the stored response does not contain the no-cache directive
+      (Section 5.2.2.4), unless it is successfully validated
+      (Section 4.3), and
+
+   *  the stored response is one of the following:
+
+      -  fresh (see Section 4.2), or
+
+      -  allowed to be served stale (see Section 4.2.4), or
+
+      -  successfully validated (see Section 4.3).
+
+   Note that a cache extension can override any of the requirements
+   listed; see Section 5.2.3.
+
+   When a stored response is used to satisfy a request without
+   validation, a cache MUST generate an Age header field (Section 5.1),
+   replacing any present in the response with a value equal to the
+   stored response's current_age; see Section 4.2.3.
+
+   A cache MUST write through requests with methods that are unsafe
+   (Section 9.2.1 of [HTTP]) to the origin server; i.e., a cache is not
+   allowed to generate a reply to such a request before having forwarded
+   the request and having received a corresponding response.
+
+   Also, note that unsafe requests might invalidate already-stored
+   responses; see Section 4.4.
+
+   A cache can use a response that is stored or storable to satisfy
+   multiple requests, provided that it is allowed to reuse that response
+   for the requests in question.  This enables a cache to "collapse
+   requests" -- or combine multiple incoming requests into a single
+   forward request upon a cache miss -- thereby reducing load on the
+   origin server and network.  Note, however, that if the cache cannot
+   use the returned response for some or all of the collapsed requests,
+   it will need to forward the requests in order to satisfy them,
+   potentially introducing additional latency.
+
+   When more than one suitable response is stored, a cache MUST use the
+   most recent one (as determined by the Date header field).  It can
+   also forward the request with "Cache-Control: max-age=0" or "Cache-
+   Control: no-cache" to disambiguate which response to use.
+
+   A cache without a clock (Section 5.6.7 of [HTTP]) MUST revalidate
+   stored responses upon every use.
+
+4.3.  Validation
+
+   When a cache has one or more stored responses for a requested URI,
+   but cannot serve any of them (e.g., because they are not fresh, or
+   one cannot be chosen; see Section 4.1), it can use the conditional
+   request mechanism (Section 13 of [HTTP]) in the forwarded request to
+   give the next inbound server an opportunity to choose a valid stored
+   response to use, updating the stored metadata in the process, or to
+   replace the stored response(s) with a new response.  This process is
+   known as "validating" or "revalidating" the stored response.
+
+4.3.1.  Sending a Validation Request
+
+   When generating a conditional request for validation, a cache either
+   starts with a request it is attempting to satisfy or -- if it is
+   initiating the request independently -- synthesizes a request using a
+   stored response by copying the method, target URI, and request header
+   fields identified by the Vary header field (Section 4.1).

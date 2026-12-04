@@ -39,7 +39,7 @@ export default Example.make({
 The metadata is a Schema value (`Example.Meta`), and the gallery, its search and the tests all read it. A field that
 does not decode throws when the file loads, naming the example.
 
-Four optional fields serve the feature examples (catalog §B):
+Five optional fields serve the feature examples (catalog §B):
 
 - `look`: a look over the standard one, as `Look.override` reads it (the CLI's `--look`); every drawing uses it.
 - `code`: `code("<id>.ts")`, a file under `examples/code` that uses what the example is about (a morph, the CLI, an
@@ -48,7 +48,12 @@ Four optional fields serve the feature examples (catalog §B):
   text is that type's JSON, and the sheet links the plain guide's section on making a type.
 - `also`: more drawings under the first, each with a caption: the same text drawn by another type (`diagram`, a
   type's `Diagram.network` drawing before it has one of its own), another text in the example's format (`text`,
-  the model after an edit), in one scheme (`scheme`), or at one width (`width`).
+  the model after an edit), in one scheme (`scheme`), or at one width (`width`). One at a width drawn `near`
+  starts from the last scene at that width (`DrawOptions.previous`): the one drawn near before it, else the
+  example's own drawing.
+- `island`: an island under the drawing, by its module's name under `src/islands` (`Timing`, which times layout in
+  the reader's browser): it renders from the example and starts on first use, and `build.ts` lists the names. With
+  `drag`, it names a board with the page's own drags, in the board's place (`Guess`, drag-quadrant-guess's).
 
 Data files are JSON, CSV or text (`data("bart-yellow-line.csv")`); a dataset fetched from the web is committed with
 where and when it was read, and nothing is fetched again.
@@ -122,9 +127,10 @@ closest anchor.
 
 `test/character.test.ts` covers the parts, `test/tours.test.ts` plays every tour on a test layout (each step arrives
 within 2 px, stills repeat byte for byte, full and reduced motion end alike), `test/frames.test.ts` plays every tour
-in happy-dom and records what each frame changes on the page, `test/cost.test.ts` times a frame against
-`character.frame` in `bench/budgets.json`, and `test/imports.test.ts` keeps the app on the package's exports, with
-no model SDK.
+in happy-dom and records what each frame changes on the page, `test/cost.test.ts` computes every frame of every tour
+as the painter does, and `test/imports.test.ts` keeps the app on the package's exports, with no model SDK. What a
+frame costs is a time, so the release run judges it, as it judges every time row: `bun bench/release.ts --only
+character` runs `scripts/frame.ts` against `character.frame` in `bench/budgets.json`.
 
 ## Bytes
 

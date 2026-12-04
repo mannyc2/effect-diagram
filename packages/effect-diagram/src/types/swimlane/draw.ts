@@ -35,11 +35,13 @@ const laned = (inner: Layout.Engine): Layout.Engine => ({
       g !== undefined && (g === id || within(up.get(g), id))
     const first = (id: string) => (up.has(id) ? graph.nodes.find((n) => within(n.group, id))?.id ?? id : id)
     const nested = graph.groups.filter((g) => !isLane(g.id))
+    // The last scene's places are the lanes', not the engine's (the lanes move its parts after it): it starts fresh.
     const flat: Layout.Graph = {
       ...graph,
       nodes: graph.nodes.map((n) => (isLane(n.group) ? { ...n, group: undefined } : n)),
       edges: graph.edges.map((e) => ({ ...e, from: first(e.from), to: first(e.to) })),
-      groups: nested.map((g) => (isLane(g.parent) ? { ...g, parent: undefined } : g))
+      groups: nested.map((g) => (isLane(g.parent) ? { ...g, parent: undefined } : g)),
+      previous: undefined
     }
     return Run.flatMap(inner.run(flat, spacing), (placed) => {
       const tb = graph.direction === "TB" || graph.direction === "BT"

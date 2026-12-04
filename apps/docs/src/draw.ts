@@ -95,9 +95,10 @@ const described = (p: Prepared, scene: Scene.Scene): Scene.Scene =>
 export const altOf = (p: Prepared): string =>
   (Diagram.describe(p.diagram)(p.checked).split("\n").find((l) => l.trim() !== "") ?? "").replace(/^#+\s*/, "").trim()
 
-/** One drawing at a width. */
-export const at = (p: Prepared, width: number): Diagram.Drawn => {
-  const d = run(Diagram.draw(p.diagram)(p.checked, { width, ...(p.look === undefined ? {} : { look: p.look }) }))
+/** One drawing at a width; given the last scene of the diagram (`DrawOptions.previous`), drawn near it. */
+export const at = (p: Prepared, width: number, previous?: Scene.Scene): Diagram.Drawn => {
+  const look = p.look === undefined ? {} : { look: p.look }
+  const d = run(Diagram.draw(p.diagram)(p.checked, { width, ...look, ...(previous === undefined ? {} : { previous }) }))
   return { ...d, scene: described(p, d.scene) }
 }
 
@@ -134,6 +135,24 @@ export const drawBlocks = (
     )
   }
   return out
+}
+
+/**
+ * An example's `also` drawings as its sheet shows them, in order, each with its caption (and scheme): at its width,
+ * or every form. One drawn `near` starts from the last scene at its width: the one drawn near before it, else the
+ * example's own drawing at that width.
+ */
+export const drawAlso = (e: Example, p: Prepared) => {
+  const last = new Map<number, Scene.Scene>()
+  return (e.also ?? []).map((a) => {
+    const q = alsoOf(e, p, a)
+    const previous = a.width !== undefined && a.near === true ? last.get(a.width) ?? at(p, a.width).scene : undefined
+    const drawing: Drawing = a.width === undefined
+      ? { _tag: "forms", forms: forms(q) }
+      : { _tag: "at", width: a.width, scene: at(q, a.width, previous).scene }
+    if (previous !== undefined && drawing._tag === "at") last.set(drawing.width, drawing.scene)
+    return { caption: a.caption, drawing, ...(a.scheme === undefined ? {} : { scheme: a.scheme }) }
+  })
 }
 
 /** The scenes of a drawing: its forms, or its one scene. */

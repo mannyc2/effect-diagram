@@ -31,6 +31,7 @@ import * as five from "../examples/code/format-five-languages.ts"
 import * as roundtrip from "../examples/code/format-mermaid-roundtrip.ts"
 import * as genui from "../examples/code/genui-answers.ts"
 import * as paste from "../examples/code/genui-paste-text.ts"
+import * as nearEdits from "../examples/code/layout-near-edits.ts"
 import * as cards from "../examples/code/layout-page-cards.ts"
 import * as zoomLarge from "../examples/code/layout-zoom-large.ts"
 import * as govuk from "../examples/code/look-govuk-colours.ts"
@@ -51,7 +52,7 @@ import * as bounds from "../examples/code/testing-picture-bounds.ts"
 import * as testFont from "../examples/code/testing-testfont.ts"
 import * as downloads from "../examples/code/xychart-effect-downloads.ts"
 import catalog from "../src/catalog.json" with { type: "json" }
-import { alsoAs, at, prepareExample } from "../src/draw.ts"
+import { alsoAs, at, drawAlso, prepareExample } from "../src/draw.ts"
 import type { Example } from "../src/Example.ts"
 import { data, examples, read } from "../src/files.ts"
 import { keys } from "../src/types.ts"
@@ -103,6 +104,25 @@ const checks: Readonly<Record<string, () => void | Promise<void>>> = {
       expect(d.height, `${width}`).toBeGreaterThan(width)
       expect(d.problems.filter((p) => p.severity !== "info"), `${width}`).toEqual([])
     }
+  },
+  "layout-near-edits": () => {
+    // Drawn from the drawing before, the nodes an edit leaves alone move less at 1440 px; at 390 px the rail ignores
+    // the last scene, so both ways place them the same.
+    const [wide, narrow] = [nearEdits.moves(nearEdits.wide), nearEdits.moves(nearEdits.narrow)]
+    expect([1, 2, 3, 4, 5].map((k) => nearEdits.untouched(k).length)).toEqual([11, 12, 13, 14, 14])
+    expect(wide.near.median).toBeLessThan(wide.fresh.median / 10)
+    expect(wide.near.largest).toBeLessThan(wide.fresh.largest)
+    expect(narrow.near).toEqual(narrow.fresh)
+    // The story says these figures, to a tenth of a pixel.
+    const e = byId("layout-near-edits")
+    const figures = [wide.near.median, wide.near.largest, wide.fresh.median, wide.fresh.largest, narrow.near.largest]
+    for (const n of [...figures, narrow.near.median]) expect(e.story).toContain(`${n.toFixed(1)} px`)
+    // The sheet draws the same chain: each edit near the one before it, and fresh.
+    const sheet = drawAlso(e, prepareExample(e)).map((a) => (a.drawing._tag === "at" ? a.drawing.scene : undefined))
+    expect(sheet).toEqual(nearEdits.wide.near.slice(1).flatMap((near, i) => [near, nearEdits.wide.fresh[i + 1]]))
+    // The first edit plays from the drawing before it to its own.
+    expect(nearEdits.played.at(0)).toEqual(nearEdits.wide.near[0])
+    expect(nearEdits.played.at(nearEdits.played.duration)).toEqual(nearEdits.wide.near[1])
   },
   "layout-zoom-large": async () => {
     // + twice is 1.25 squared; the wheel zooms on about the pointer; 0 resets. No zoom and no pin lays out again.

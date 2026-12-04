@@ -48,7 +48,9 @@ Four optional fields serve the feature examples (catalog §B):
   text is that type's JSON, and the sheet links the plain guide's section on making a type.
 - `also`: more drawings under the first, each with a caption: the same text drawn by another type (`diagram`, a
   type's `Diagram.network` drawing before it has one of its own), another text in the example's format (`text`,
-  the model after an edit), in one scheme (`scheme`), or at one width (`width`).
+  the model after an edit), in one scheme (`scheme`), or at one width (`width`). One at a width drawn `near`
+  starts from the last scene at that width (`DrawOptions.previous`): the one drawn near before it, else the
+  example's own drawing.
 
 Data files are JSON, CSV or text (`data("bart-yellow-line.csv")`); a dataset fetched from the web is committed with
 where and when it was read, and nothing is fetched again.

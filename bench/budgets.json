@@ -2785,9 +2785,9 @@
         "from": "step 13, lowered from 232,400 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
       },
       "/t/state": {
-        "budget": 8700,
-        "measured": 7857,
-        "from": "step 13, lowered from 246,400 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
+        "budget": 8500,
+        "measured": 7653,
+        "from": "step 13, lowered from 8,700 B at 6d63d4c1 (bun bench/gates/bytes.ts --docs-rows)"
       },
       "/t/swimlane": {
         "budget": 11600,
@@ -2830,9 +2830,9 @@
         "from": "step 13, lowered from 229,600 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
       },
       "/": {
-        "budget": 26200,
-        "measured": 23763,
-        "from": "step 13, lowered from 28,900 B at 1e2ace1f (bun bench/gates/bytes.ts --docs-rows)"
+        "budget": 26100,
+        "measured": 23646,
+        "from": "step 13, lowered from 26,200 B at 6d63d4c1 (bun bench/gates/bytes.ts --docs-rows)"
       },
       "/play": {
         "budget": 8800,
@@ -3113,9 +3113,9 @@
         "from": "step 13, lowered from 222,400 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
       },
       "/e/mindmap-owasp-top10": {
-        "budget": 8200,
-        "measured": 7376,
-        "from": "step 13, first measured at 4972ff42 (bun bench/gates/bytes.ts --docs-rows)"
+        "budget": 8100,
+        "measured": 7359,
+        "from": "step 13, lowered from 8,200 B at 6d63d4c1 (bun bench/gates/bytes.ts --docs-rows)"
       },
       "/e/mindmap-wcag22": {
         "budget": 27000,
@@ -3123,9 +3123,9 @@
         "from": "step 13, first measured at 4972ff42 (bun bench/gates/bytes.ts --docs-rows)"
       },
       "/e/mindmap-effect-areas": {
-        "budget": 17100,
-        "measured": 15475,
-        "from": "step 13, first measured at 4972ff42 (bun bench/gates/bytes.ts --docs-rows)"
+        "budget": 17000,
+        "measured": 15431,
+        "from": "step 13, lowered from 17,100 B at 6d63d4c1 (bun bench/gates/bytes.ts --docs-rows)"
       },
       "/e/timeline-http-versions": {
         "budget": 8100,
@@ -3148,9 +3148,9 @@
         "from": "step 13, first measured at 4972ff42 (bun bench/gates/bytes.ts --docs-rows)"
       },
       "/e/treemap-types-bundle": {
-        "budget": 11500,
-        "measured": 10365,
-        "from": "step 13, first measured at 4972ff42 (bun bench/gates/bytes.ts --docs-rows)"
+        "budget": 11400,
+        "measured": 10290,
+        "from": "step 13, lowered from 11,500 B at 6d63d4c1 (bun bench/gates/bytes.ts --docs-rows)"
       },
       "/e/treeview-fhs": {
         "budget": 11900,
@@ -3316,9 +3316,9 @@
         "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
       },
       "/e/packet-ipv4-header": {
-        "budget": 9300,
-        "measured": 8365,
-        "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
+        "budget": 9200,
+        "measured": 8363,
+        "from": "step 13, lowered from 9,300 B at 6d63d4c1 (bun bench/gates/bytes.ts --docs-rows)"
       },
       "/e/packet-tcp-header": {
         "budget": 10100,
@@ -3549,6 +3549,46 @@
         "budget": 33600,
         "measured": 30474,
         "from": "step 13, first measured at e890fa12 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/eventmodeling-page-edit": {
+        "budget": 8400,
+        "measured": 7556,
+        "from": "step 13, first measured at d72a2390 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/genui-ghost-diagram": {
+        "budget": 8600,
+        "measured": 7807,
+        "from": "step 13, first measured at d72a2390 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/genui-page-edit": {
+        "budget": 8200,
+        "measured": 7426,
+        "from": "step 13, first measured at d72a2390 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/look-critical-path-rule": {
+        "budget": 8400,
+        "measured": 7586,
+        "from": "step 13, first measured at d72a2390 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/check-every-problem-code": {
+        "budget": 14500,
+        "measured": 13120,
+        "from": "step 13, first measured at d72a2390 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/effect-board-component": {
+        "budget": 10200,
+        "measured": 9244,
+        "from": "step 13, first measured at d72a2390 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/format-lazy-grammars": {
+        "budget": 10700,
+        "measured": 9707,
+        "from": "step 13, first measured at d72a2390 (bun bench/gates/bytes.ts --docs-rows)"
+      },
+      "/e/custom-periodic-table": {
+        "budget": 19600,
+        "measured": 17804,
+        "from": "step 13, first measured at d72a2390 (bun bench/gates/bytes.ts --docs-rows)"
       }
     },
     "chunksNote": "Steps 13 and 14: each script no page loads up front, weighed as a page's scripts are: the chunk's entry and the closure of its static imports, each gzipped at level 6 and summed. The character (step 14) loads after a page with tours is idle; the room's morph (step 13) loads when a type page's room first moves. Each is bundled on its own so that it leaves the pages' chunks as they were: the character one file with its own copy of Effect and Effect UI, the morph one file with the little of the library it needs (Motion.between and Svg.write). The files they fetch (a page's cast, /c/<page>.json; a type page's forms, assets/forms-<type>-<hash>.json) are not counted. A row starts at its first measurement plus 10%, rounded up to the next 100 B (--docs-rows writes it).",

@@ -159,22 +159,15 @@ export const make: {
   <S extends Schema.Codec<any, any>>(model: S, options: Options<S["Type"]>): S & Members<S["Type"]>
 } = /*#__PURE__*/ dual(2, <S extends Schema.Top>(model: S, options: Options<S["Type"]>) => {
   const self = model.annotate({})
-  const { name, drawing, forms = [], engines = [], lint = [], describe, guide, table, drag, codes = [] } = options
   // Schemas are functions in Effect 4, so `name` is a read-only own property: define it before the members land.
-  Object.defineProperty(self, "name", { value: name, enumerable: true, configurable: true, writable: true })
-  return Object.assign(self, {
-    [TypeId]: TypeId,
-    name,
-    drawing,
-    forms,
-    engines,
+  Object.defineProperty(self, "name", { value: options.name, enumerable: true, configurable: true, writable: true })
+  const base = { describe: undefined, table: undefined, drag: undefined, ...options, [TypeId]: TypeId }
+  return Object.assign(self, base, {
     catalog: Part.catalog(model),
-    lint,
-    describe,
-    guide,
-    table,
-    drag,
-    codes
+    forms: options.forms ?? [],
+    engines: options.engines ?? [],
+    lint: options.lint ?? [],
+    codes: options.codes ?? []
   })
 })
 
@@ -217,8 +210,7 @@ const spoken = (name: string): string => name.replace(/(?<=[a-z])(?=[A-Z])/g, " 
 /** What `describe` says with no hook: the model's own `description`, else words from the catalog and the labels. */
 const said = (catalog: Part.Catalog, name: string, model: unknown): string => {
   const doc: Keys.Rec = Keys.isRec(model) ? model : {}
-  const { description, title } = doc
-  if (typeof description === "string") return description
+  if (typeof doc["description"] === "string") return doc["description"]
   const colls = Keys.collsOf(catalog)
   const counts = colls.flatMap(({ key }) => {
     const n = Keys.elementsOf(doc, key).length
@@ -226,14 +218,15 @@ const said = (catalog: Part.Catalog, name: string, model: unknown): string => {
     return n === 0 ? [] : [Keys.counted(n, spoken(one), spoken(key))]
   })
   const lead = catalog.collections.find((c) => c.role === "node") ?? catalog.collections[0]
-  const elements = lead === undefined ? [] : Keys.elementsOf(doc, lead.key)
-  const keys = lead === undefined ? [] : Keys.keysOf(elements, colls.find((c) => c.key === lead.key) ?? lead)
+  const elements = lead ? Keys.elementsOf(doc, lead.key) : []
+  const keys = lead ? Keys.keysOf(elements, colls.find((c) => c.key === lead.key) ?? lead) : []
   const labels = keys.flatMap((id, i) => {
-    const label = lead?.label === undefined ? undefined : Keys.valueAt(elements[i], [lead.label])
+    const label = lead?.label ? Keys.valueAt(elements[i], [lead.label]) : undefined
     return typeof label === "string" && label !== "" ? [label] : id.startsWith("#") ? [] : [id]
   })
   const words = spoken(name)
   const a = `${/^[aeio]/.test(words) ? "an" : "a"} ${words} diagram`
+  const title = doc["title"]
   const head = typeof title === "string" && title !== "" ? `${title}: ${a}` : `A${a.slice(1)}`
   const all = counts.length < 2 ? counts.join("") : `${counts.slice(0, -1).join(", ")} and ${counts.at(-1)}`
   const more = labels.length > 4 ? ` and ${labels.length - 4} more` : ""
@@ -367,15 +360,14 @@ export const responsive = <M, E>(self: Diagram<M, E>) =>
     const formAt = (w: number) =>
       fitted.set(w, Fit.run(p.draw, self.forms, model, p.authored, { width: w, context: p.context }).step(units))
         .get(w)?.fit.form ?? ""
-    const at = ({ from }: { readonly from: number }) => {
+    return yield* Effect.forEach(cuts(formAt, { min, max }), ({ from }) => {
       const scene = same && from <= (p.look.metrics.maxWidth[self.name] ?? Infinity) ? fitted.get(from) : undefined
       const drawn = scene === undefined ? draw(self)(model, { ...rest, width: from }) : Effect.catchDefect(
         Effect.sync(() => Pipeline.finish(self, model, p, scene)),
         (e) => Effect.succeed(Pipeline.failed(self.name, from, "omitted", e))
       )
       return Effect.map(drawn, (drawn) => ({ from, drawn }))
-    }
-    return yield* Effect.forEach(cuts(formAt, { min, max }), at, { concurrency: 1 })
+    }, { concurrency: 1 })
   })
 
 /** The JSON Schema an LLM writes models against (draft 2020-12), from the model Schema and its annotations. */

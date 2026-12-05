@@ -102,26 +102,24 @@ export const acyclic = (collection: string, field: string): SchemaAST.Filter<unk
       const path: Array<string> = []
       for (let at: string | undefined = start; at !== undefined && !done.has(at); at = next.get(at)) {
         const loop = path.indexOf(at)
-        if (loop >= 0) {
+        if (loop < 0) path.push(at)
+        else {
           // The part that closes the loop: the last one walked, which `index` holds.
           const closer = path.at(-1) ?? at
           const ring = path.slice(loop)
+          const path_ = Keys.pointer([collection, closer, field])
+          const fix = [{ op: "remove", path: path_, description: `clears ${field} to break the loop` }]
           issues.push({
             path: [collection, index.get(closer) ?? 0, field],
             issue: new SchemaIssue.InvalidValue({
               message: `${collection} ${[...ring, at].join(" > ")} loops`,
               "diagram/code": "cycle",
               "diagram/related": ring,
-              "diagram/fix": [{
-                op: "remove",
-                path: Keys.pointer([collection, closer, field]),
-                description: `clears ${field} to break the loop`
-              }]
+              "diagram/fix": fix
             })
           })
           break
         }
-        path.push(at)
       }
       for (const p of path) done.add(p)
     }
@@ -161,13 +159,11 @@ export interface Catalog {
 
 const catalogs = /*#__PURE__*/ new WeakMap<SchemaAST.AST, Catalog>()
 
-const roles: ReadonlyArray<unknown> = ["node", "edge", "group", "item", "note"]
-
 const isRefAnnotation = (u: unknown): u is RefAnnotation =>
   Keys.isRec(u) && (typeof u["to"] === "string" || Keys.isStrings(u["to"]))
 
 const isCollectionAnnotation = (u: unknown): u is CollectionAnnotation =>
-  Keys.isRec(u) && typeof u["id"] === "string" && roles.includes(u["role"])
+  Keys.isRec(u) && typeof u["id"] === "string" && ["node", "edge", "group", "item", "note"].includes(String(u["role"]))
 
 /**
  * Walks a Schema's AST (unions and suspended schemas included) once and returns its catalog. A field path has one
@@ -175,7 +171,7 @@ const isCollectionAnnotation = (u: unknown): u is CollectionAnnotation =>
  */
 export const catalog = (schema: Schema.Top): Catalog => {
   const known = catalogs.get(schema.ast)
-  if (known !== undefined) return known
+  if (known) return known
   const collections: Array<Collection> = []
   const sites = new Map<string, RefSite>()
   const seen = new Set<SchemaAST.AST>()
@@ -183,7 +179,7 @@ export const catalog = (schema: Schema.Top): Catalog => {
     const own = ast.annotations?.["diagram/ref"]
     if (isRefAnnotation(own)) {
       const id = `${from}\u0000${at.join("\u0000")}`
-      const to = typeof own.to === "string" ? [own.to] : [...own.to]
+      const to = typeof own.to === "string" ? [own.to] : own.to
       const was = sites.get(id) ?? { from, at, to: [], end: undefined, parent: false, optional: false }
       sites.set(id, {
         from,
@@ -201,9 +197,9 @@ export const catalog = (schema: Schema.Top): Catalog => {
     else if (ast._tag === "Union") ast.types.forEach((t) => walk(t, from, at, optional))
     else if (ast._tag === "Arrays") [...ast.elements, ...ast.rest].forEach((t) => walk(t, from, [...at, "*"], true))
     else if (ast._tag === "Objects") {
-      for (const ps of ast.propertySignatures) {
+      ast.propertySignatures.forEach((ps) =>
         walk(ps.type, from, [...at, String(ps.name)], ps.type.context?.isOptional === true)
-      }
+      )
     }
     seen.delete(ast)
   }
@@ -263,20 +259,20 @@ export const at = <M, E, K extends Collections<M>>(
   id: string
 ): Optic.Optional<M, ElementOf<M, K>> => {
   const colls = collsOf(diagram)
+  const find = (model: M) => {
+    const elements: unknown = model[collection]
+    const i = Keys.indexOf(colls, model, collection, id)
+    return i < 0 || !Array.isArray(elements) ? undefined : { elements, i }
+  }
   const missing = () => Result.fail(new SchemaIssue.InvalidValue({ message: `no ${collection}/${id}` }))
   return Optic.makeOptional<M, ElementOf<M, K>>(
     (model: M) => {
-      const elements: unknown = model[collection]
-      const i = Keys.indexOf(colls, model, collection, id)
-      return i < 0 || !Array.isArray(elements) ? missing() : Result.succeed(elements[i])
+      const hit = find(model)
+      return hit ? Result.succeed(hit.elements[hit.i]) : missing()
     },
     (element: ElementOf<M, K>, model: M) => {
-      const current: unknown = model[collection]
-      const i = Keys.indexOf(colls, model, collection, id)
-      if (i < 0 || !Array.isArray(current)) return missing()
-      const elements = [...current]
-      elements[i] = element
-      return Result.succeed({ ...model, [collection]: elements })
+      const hit = find(model)
+      return hit ? Result.succeed({ ...model, [collection]: hit.elements.with(hit.i, element) }) : missing()
     }
   )
 }

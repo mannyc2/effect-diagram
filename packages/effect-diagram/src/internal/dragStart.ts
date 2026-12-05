@@ -54,17 +54,20 @@ export interface Started<M> extends Session<M> {
   readonly idle: () => boolean
 }
 
-export const start = <M>(
-  diagram: Draggable<M>,
-  model: M,
-  scene: Scene.Scene,
-  part: Part.Ref,
-  at: Scene.Point,
-  options?: StartOptions<M>,
-  built?: Core.Node<M>,
-  drew?: () => void
-): Effect.Effect<Started<M>, never, Scope.Scope | Text.TextMetrics> =>
+export interface StartInput<M> {
+  readonly diagram: Draggable<M>
+  readonly model: M
+  readonly scene: Scene.Scene
+  readonly part: Part.Ref
+  readonly at: Scene.Point
+  readonly options?: StartOptions<M> | undefined
+  readonly built?: Core.Node<M> | undefined
+  readonly drew?: (() => void) | undefined
+}
+
+export const launch = <M>(input: StartInput<M>): Effect.Effect<Started<M>, never, Scope.Scope | Text.TextMetrics> =>
   Effect.gen(function*() {
+    const { at, built, diagram, drew, model, options, part, scene } = input
     const key = Part.key(part)
     const grab = grabAt(diagram, scene, part, at)
     const respec = specFor(diagram, options, grab)
@@ -78,10 +81,7 @@ export const start = <M>(
     const services = yield* Effect.context<Text.TextMetrics>()
     const draw = (next: M): Effect.Effect<Scene.Scene> =>
       Diagram.draw(diagram)(next, { width: scene.fit.given, previous: scene, ...options?.draw }).pipe(
-        Effect.map((d) => {
-          drew?.()
-          return d.scene
-        }),
+        Effect.map((d) => (drew?.(), d.scene)),
         Effect.provideContext(services)
       )
     let inFlight: { readonly leaf: Core.Leaf<M>; readonly fiber: Fiber.Fiber<Scene.Scene> } | undefined
@@ -115,7 +115,7 @@ export const start = <M>(
         }
       })
     let busy = false
-    const renderer = Effect.gen(function*() {
+    const rendering = yield* Effect.forkScoped(Effect.gen(function*() {
       while (true) {
         const job = Core.next(memory)
         if (job !== undefined) {
@@ -128,14 +128,14 @@ export const start = <M>(
         latch.closeUnsafe()
         yield* latch.await
       }
-    })
-    const rendering = yield* Effect.forkScoped(renderer)
+    }))
     // A render the pointer has left behind: a state far nearer is still waiting.
     const stale = (): Fiber.Fiber<Scene.Scene> | undefined => {
       const job = Core.next(memory)
       if (inFlight === undefined || job === undefined || !("leaf" in job) || job.leaf === inFlight.leaf) return
-      const far = Core.distance(memory, inFlight.leaf)
-      return far > 2 * Core.distance(memory, job.leaf) + 48 ? inFlight.fiber : undefined
+      return Core.distance(memory, inFlight.leaf) > 2 * Core.distance(memory, job.leaf) + 48
+        ? inFlight.fiber
+        : undefined
     }
     const move = (to: Scene.Point): Effect.Effect<Frame> =>
       Effect.gen(function*() {
@@ -170,3 +170,9 @@ export const start = <M>(
       idle: () => !busy && Core.next(memory) === undefined
     }
   })
+
+/** Positional entry kept for bench scripts and direct tests. */
+export const start = <M>(
+  ...args: readonly [Draggable<M>, M, Scene.Scene, Part.Ref, Scene.Point, StartOptions<M>?]
+): Effect.Effect<Started<M>, never, Scope.Scope | Text.TextMetrics> =>
+  launch({ diagram: args[0], model: args[1], scene: args[2], part: args[3], at: args[4], options: args[5] })

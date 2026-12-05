@@ -121,15 +121,7 @@ export const vary = <M>(options: {
   readonly guess?: ((params: ReadonlyArray<number>) => Scene.Point) | undefined
   /** The keyboard's nudge per number; default 8 (40 with Shift). */
   readonly step?: ReadonlyArray<number> | undefined
-}): Spec<M> =>
-  Core.make({
-    _tag: "Vary",
-    params: options.params,
-    state: options.state,
-    constraint: options.constraint,
-    guess: options.guess,
-    step: options.step
-  })
+}): Spec<M> => Core.make({ _tag: "Vary", ...options })
 
 /** One state while the pointer is inside `zone` as that state draws it, or as the scene on screen does (`start`). */
 export const dropTarget = <M>(
@@ -165,8 +157,7 @@ export const switchToStateAndFollow = <M>(state: Choice, follow: (model: M) => S
   Core.make({ _tag: "Switch", state, follow })
 
 /** The grabbed part drawn at the pointer over the state behind it, so it never leaves the pointer. */
-export const withFloating = <M>(self: Spec<M>): Spec<M> =>
-  Core.make({ _tag: "Floating", node: node(self), snap: undefined })
+export const withFloating = <M>(self: Spec<M>): Spec<M> => Core.make({ _tag: "Floating", node: node(self) })
 
 /** Within `radius` px of the winning state's target, a floating part snaps to its place in that state. */
 export const withSnapRadius: {
@@ -290,4 +281,4 @@ export const start = <M>(diagram: Draggable<M>) =>
   at: Scene.Point,
   options?: StartOptions<M>
 ): Effect.Effect<Session<M>, never, Scope.Scope | Text.TextMetrics> =>
-  Engine.start(diagram, model, scene, part, at, options)
+  Engine.launch({ diagram, model, scene, part, at, options })

@@ -21,20 +21,20 @@ export interface VaryNode {
   readonly _tag: "Vary"
   readonly params: Params
   readonly state: (params: Params) => Choice
-  readonly constraint: ((params: Params) => Params) | undefined
-  readonly guess: ((params: Params) => Point) | undefined
-  readonly step: Params | undefined
+  readonly constraint?: ((params: Params) => Params) | undefined
+  readonly guess?: ((params: Params) => Point) | undefined
+  readonly step?: Params | undefined
 }
 
 export type Node<M> =
-  | { readonly _tag: "Fixed"; readonly state: Choice; readonly guess: Point | undefined }
+  | { readonly _tag: "Fixed"; readonly state: Choice; readonly guess?: Point | undefined }
   | VaryNode
   | { readonly _tag: "DropTarget"; readonly zone: string; readonly state: Choice; readonly in: "state" | "start" }
   | { readonly _tag: "Closest"; readonly nodes: ReadonlyArray<Node<M>>; readonly stickiness: number }
   | { readonly _tag: "Between"; readonly nodes: ReadonlyArray<Node<M>>; readonly sharpness: number }
   | { readonly _tag: "WhenFar"; readonly node: Node<M>; readonly background: Node<M>; readonly gap: number }
   | { readonly _tag: "Switch"; readonly state: Choice; readonly follow: (model: M) => Spec<M> }
-  | { readonly _tag: "Floating"; readonly node: Node<M>; readonly snap: number | undefined }
+  | { readonly _tag: "Floating"; readonly node: Node<M>; readonly snap?: number | undefined }
   | { readonly _tag: "OnDrop"; readonly node: Node<M>; readonly f: (choice: Choice, model: M) => Choice }
   | { readonly _tag: "During"; readonly node: Node<M>; readonly f: (scene: Scene.Scene, frame: Frame) => Scene.Scene }
   | { readonly _tag: "Chaining"; readonly node: Node<M> }
@@ -97,7 +97,7 @@ export interface Leaf<M> {
   drawn: boolean
 }
 
-export interface VaryMemory {
+interface VaryMemory {
   readonly key: string
   readonly node: VaryNode
   params: Params
@@ -148,12 +148,12 @@ export interface Memory<M> {
 }
 
 /** What a frame shows, before its scene is composed. */
-export interface Shown<M> {
-  readonly leaf: Leaf<M> | undefined
-  readonly vary: VaryMemory | undefined
-  readonly weights: ReadonlyArray<readonly [Leaf<M>, number]> | undefined
+interface Shown<M> {
+  readonly leaf?: Leaf<M> | undefined
+  readonly vary?: VaryMemory | undefined
+  readonly weights?: ReadonlyArray<readonly [Leaf<M>, number]> | undefined
   readonly floating: boolean
-  readonly snap: number | undefined
+  readonly snap?: number | undefined
   readonly during: ReadonlyArray<(scene: Scene.Scene, frame: Frame) => Scene.Scene>
   readonly onDrop: ReadonlyArray<(choice: Choice, model: M) => Choice>
   readonly chaining: boolean
@@ -161,13 +161,11 @@ export interface Shown<M> {
   readonly far: string
 }
 
+const emptyShown = { floating: false, during: [], onDrop: [], chaining: false, far: "" } as const
+
 // A step measures every state's gap: the square root is several times faster than Math.hypot, and pixels never
 // overflow it.
-export const hyp = (a: Point, b: Point): number => {
-  const dx = a.x - b.x
-  const dy = a.y - b.y
-  return Math.sqrt(dx * dx + dy * dy)
-}
+export const hyp = (a: Point, b: Point): number => Math.sqrt((a.x - b.x) ** 2 + (a.y - b.y) ** 2)
 const inBox = (b: Box, p: Point) => p.x >= b.x && p.x <= b.x + b.width && p.y >= b.y && p.y <= b.y + b.height
 const boxOf = (m: Mark | undefined): Box | undefined => (m === undefined ? undefined : Scenes.bounds([m]))
 
@@ -213,33 +211,6 @@ export const grabOf = (scene: Scene.Scene, part: string, at: Point, ends = true)
   const rel = (d: number, size: number) => (size <= 0 ? 0.5 : Math.min(1, Math.max(0, d / size)))
   return { u: rel(at.x - b.x, b.width), v: rel(at.y - b.y, b.height), end: undefined }
 }
-
-const leafOf = <M>(
-  state: Choice,
-  part: string,
-  guess: Point | undefined,
-  zone: { readonly zone: string; readonly in: "state" | "start"; readonly box: Box | undefined } | undefined,
-  follow: ((model: M) => Spec<M>) | undefined
-): Leaf<M> => ({
-  key: state.key,
-  choice: state,
-  zone: zone?.zone,
-  zoneIn: zone?.in ?? "state",
-  follow,
-  part,
-  target: undefined,
-  box: zone?.in === "start" ? zone.box : undefined,
-  eff: guess,
-  effBox: zone?.box,
-  penalty: 0,
-  fade: 0,
-  blended: false,
-  check: state.patch.length === 0 ? "ok" : "unknown",
-  next: undefined,
-  scene: undefined,
-  used: 0,
-  drawn: false
-})
 
 /** The part's key after a patch: a line keyed `from->to` follows a moved end. */
 export const partAfter = (part: string, choice: Choice): string => {
@@ -297,53 +268,66 @@ export const press = <M>(options: {
   const leaves = new Map<string, Leaf<M>>()
   const varies = new Map<string, VaryMemory>()
   let chains = false
+  const addLeaf = (
+    choice: Choice,
+    blended: boolean,
+    guess?: Point,
+    follow?: (model: M) => Spec<M>,
+    zone?: string,
+    zoneIn: "state" | "start" = "state",
+    box?: Box
+  ): void => {
+    const stay = choice.patch.length === 0 && zone === undefined
+    leaves.set(choice.key, {
+      key: choice.key,
+      choice,
+      zone,
+      zoneIn,
+      follow,
+      part: partAfter(part, choice),
+      target: stay ? start : undefined,
+      box: zoneIn === "start" ? box : undefined,
+      eff: stay ? start : guess,
+      effBox: box,
+      penalty: 0,
+      fade: stay ? 1 : 0,
+      blended,
+      check: choice.patch.length === 0 ? "ok" : "unknown",
+      next: stay ? model : undefined,
+      scene: stay ? scene : undefined,
+      used: 0,
+      drawn: stay
+    })
+  }
   const walk = (s: Node<M>, path: string, blended: boolean): void => {
     switch (s._tag) {
       case "Fixed":
       case "Switch": {
         const known = leaves.get(s.state.key)
-        if (known !== undefined) {
-          known.blended ||= blended
-          return
-        }
-        const follow = s._tag === "Switch" ? s.follow : undefined
-        const leaf = leafOf(
+        if (known !== undefined) return void (known.blended ||= blended)
+        return addLeaf(
           s.state,
-          partAfter(part, s.state),
+          blended,
           s._tag === "Fixed" ? s.guess : undefined,
-          undefined,
-          follow
+          s._tag === "Switch" ? s.follow : undefined
         )
-        if (s.state.patch.length === 0) {
-          Object.assign(leaf, { target: start, eff: start, scene, drawn: true, fade: 1, next: model })
+      }
+      case "DropTarget":
+        if (!leaves.has(s.state.key)) {
+          addLeaf(s.state, false, undefined, undefined, s.zone, s.in, boxOf(mainMark(scene, s.zone)))
         }
-        leaf.blended = blended
-        leaves.set(s.state.key, leaf)
         return
-      }
-      case "DropTarget": {
-        if (leaves.has(s.state.key)) return
-        const box = boxOf(mainMark(scene, s.zone))
-        leaves.set(
-          s.state.key,
-          leafOf(s.state, partAfter(part, s.state), undefined, { zone: s.zone, in: s.in, box }, undefined)
-        )
-        return
-      }
       case "Vary":
-        varies.set(path, varyOf(s, path, start))
-        return
+        return void varies.set(path, varyOf(s, path, start))
       case "Closest":
       case "Between":
-        s.nodes.forEach((c, i) => walk(c, `${path}.${i}`, blended || s._tag === "Between"))
-        return
+        return s.nodes.forEach((c, i) => walk(c, `${path}.${i}`, blended || s._tag === "Between"))
       case "WhenFar":
         walk(s.node, `${path}.s`, blended)
-        walk(s.background, `${path}.b`, blended)
-        return
+        return walk(s.background, `${path}.b`, blended)
       default:
         chains ||= s._tag === "Chaining"
-        walk(s.node, path, blended)
+        return walk(s.node, path, blended)
     }
   }
   walk(options.root, "", false)
@@ -364,17 +348,7 @@ export const press = <M>(options: {
     beforeKeys: options.beforeKeys ?? [],
     pointer: options.at,
     tick: 0,
-    shown: {
-      leaf: undefined,
-      vary: undefined,
-      weights: undefined,
-      floating: false,
-      snap: undefined,
-      during: [],
-      onDrop: [],
-      chaining: false,
-      far: ""
-    }
+    shown: emptyShown
   }
   memory.shown = decide(memory, options.at, true)
   return memory
@@ -389,12 +363,12 @@ interface Result<M> {
   /** The nearest target anywhere below, sticky or not: what `whenFar` measures. */
   readonly near: number
   readonly area: number
-  readonly leaf: Leaf<M> | undefined
-  readonly vary: VaryMemory | undefined
-  readonly weights: ReadonlyArray<readonly [Leaf<M>, number]> | undefined
+  readonly leaf?: Leaf<M> | undefined
+  readonly vary?: VaryMemory | undefined
+  readonly weights?: ReadonlyArray<readonly [Leaf<M>, number]> | undefined
 }
 
-const nothing = { gap: Infinity, near: Infinity, area: Infinity, leaf: undefined, vary: undefined, weights: undefined }
+const nothing = { gap: Infinity, near: Infinity, area: Infinity } as const
 
 /** A leaf's gap as the match sees it now: its effective target plus what it still owes, or 0 inside its zone. */
 export const gapOf = <M>(leaf: Leaf<M>, p: Point): number => {
@@ -438,12 +412,12 @@ const predict = (v: VaryMemory, q: Params): Point | undefined => {
 const linear = (A: Array<Array<number>>, b: Array<number>): Array<number> => {
   const n = b.length
   const rows = A.map((row, i) => [...row, b[i] ?? 0])
-  const cell = (r: number, c: number) => rows[r]?.[c] ?? 0
   for (let c = 0; c < n; c++) {
     let p = c
-    for (let r = c + 1; r < n; r++) if (Math.abs(cell(r, c)) > Math.abs(cell(p, c))) p = r
-    const [pivot, here] = [rows[p], rows[c]]
-    if (pivot === undefined || here === undefined || Math.abs(cell(p, c)) < 1e-12) return b.map(() => 0)
+    for (let r = c + 1; r < n; r++) if (Math.abs(rows[r]?.[c] ?? 0) > Math.abs(rows[p]?.[c] ?? 0)) p = r
+    const pivot = rows[p]
+    const here = rows[c]
+    if (pivot === undefined || here === undefined || Math.abs(pivot[c] ?? 0) < 1e-12) return b.map(() => 0)
     rows[c] = pivot
     rows[p] = here
     for (let r = 0; r < n; r++) {
@@ -462,14 +436,15 @@ const solve = (v: VaryMemory, p: Point): Params => {
   let q = [...v.params]
   for (let it = 0; it < 4; it++) {
     const g0 = predict(v, q) ?? p
-    const r = [p.x - g0.x, p.y - g0.y]
+    const rx = p.x - g0.x
+    const ry = p.y - g0.y
     const J = q.map((x, i) => {
       const h = 1e-3 * Math.max(1, Math.abs(x))
       const g1 = predict(v, q.map((y, j) => (j === i ? y + h : y))) ?? g0
       return [(g1.x - g0.x) / h, (g1.y - g0.y) / h] as const
     })
     const A = J.map((a, i) => J.map((b, j) => a[0] * b[0] + a[1] * b[1] + (i === j ? 1e-9 : 0)))
-    const dq = linear(A, J.map((d) => d[0] * (r[0] ?? 0) + d[1] * (r[1] ?? 0)))
+    const dq = linear(A, J.map((d) => d[0] * rx + d[1] * ry))
     q = q.map((x, i) => x + (dq[i] ?? 0))
     if (Math.hypot(...dq) < 1e-6) break
   }
@@ -480,23 +455,20 @@ const solve = (v: VaryMemory, p: Point): Params => {
   const constraint = v.node.constraint
   const ok = (x: Params) => constraint === undefined || constraint(x).every((c) => c <= 1e-9)
   if (ok(q)) return q
-  const farthest = (line: (t: number) => Params): Params => {
+  const line = (from: Params, to: Params, t: number) => from.map((x, i) => x + t * ((to[i] ?? x) - x))
+  const farthest = (from: Params, to: Params): Params => {
+    if (ok(to)) return to
     let lo = 0
     let hi = 1
     for (let it = 0; it < 52; it++) {
       const t = (lo + hi) / 2
-      if (ok(line(t))) lo = t
+      if (ok(line(from, to, t))) lo = t
       else hi = t
     }
-    return line(lo)
+    return line(from, to, lo)
   }
-  const from = v.params
-  let at = farthest((t) => from.map((x, i) => x + t * ((q[i] ?? x) - x)))
-  for (let i = 0; i < at.length; i++) {
-    const here = at
-    const line = (t: number) => here.map((x, j) => (j === i ? x + t * ((q[i] ?? x) - x) : x))
-    at = ok(line(1)) ? line(1) : farthest(line)
-  }
+  let at = farthest(v.params, q)
+  for (let i = 0; i < at.length; i++) at = farthest(at, at.map((x, j) => (j === i ? (q[i] ?? x) : x)))
   return at
 }
 
@@ -509,138 +481,141 @@ const kept = <M>(m: Memory<M>, v: VaryMemory, q: Params): Params =>
     ? q
     : v.params
 
-interface Mods<M> {
-  far: string
-  floating: boolean
-  snap: number | undefined
-  onDrop: Array<(choice: Choice, model: M) => Choice>
-  during: Array<(scene: Scene.Scene, frame: Frame) => Scene.Scene>
-  chaining: boolean
-}
-
-/** The nearest result, ties to the smaller zone; the one shown keeps winning within the stickiness. */
-const pick = <M>(m: Memory<M>, results: ReadonlyArray<Result<M>>, path: string, stickiness: number): number => {
-  let best = -1
-  let gap = Infinity
-  let area = Infinity
-  for (let i = 0; i < results.length; i++) {
-    const r = results[i]
-    if (r === undefined || r.gap === Infinity || r.gap > gap || (r.gap === gap && r.area >= area)) continue
-    best = i
-    gap = r.gap
-    area = r.area
-  }
-  const was = m.winners.get(path)
-  const w = was === undefined ? undefined : results[was]
-  const b = results[best]
-  if (was !== undefined && w !== undefined && b !== undefined && w.gap !== Infinity && w.gap - b.gap < stickiness) {
-    return was
-  }
-  return best
-}
-
-const blendOf = <M>(m: Memory<M>, results: ReadonlyArray<Result<M>>, sharpness: number, commit: boolean): Result<M> => {
-  let total = 0
-  const weights: Array<readonly [Leaf<M>, number]> = []
-  for (const r of results) {
-    const leaf = r.leaf
-    if (leaf === undefined || r.gap === Infinity || leaf.scene === undefined || (commit && !checked(m, leaf))) continue
-    const w = leaf.fade / Math.max(1e-6, r.gap) ** sharpness
-    if (w > 0) {
-      weights.push([leaf, w])
-      total += w
-    }
-  }
-  const near = Math.min(...results.map((r) => r.near))
-  let heaviest = weights[0]
-  for (const w of weights) if (heaviest === undefined || w[1] > heaviest[1]) heaviest = w
-  if (total === 0 || heaviest === undefined) return { ...nothing, near }
-  const gap = Math.min(...results.map((r) => r.gap))
-  const normal = weights.map(([l, w]) => [l, w / total] as const)
-  return { gap, near, area: Infinity, leaf: heaviest[0], vary: undefined, weights: normal }
-}
+const heaviestOf = <A>(list: ReadonlyArray<readonly [A, number]>): (readonly [A, number]) | undefined =>
+  list.reduce<readonly [A, number] | undefined>(
+    (best, cur) => (best === undefined || cur[1] > best[1] ? cur : best),
+    undefined
+  )
 
 type StateNode<M> = Extract<Node<M>, { readonly state: Choice }>
 const isState = <M>(s: Node<M>): s is StateNode<M> =>
   s._tag === "Fixed" || s._tag === "Switch" || s._tag === "DropTarget"
 
-/** A state's match: its leaf's gap. A state's own path is never read: only a vary's and a combinator's name memory. */
-const stateResult = <M>(m: Memory<M>, s: StateNode<M>, p: Point): Result<M> => {
-  const leaf = m.leaves.get(s.state.key)
-  if (leaf === undefined) return nothing
-  const gap = gapOf(leaf, p)
-  return { gap, near: gap, area: areaOf(leaf), leaf, vary: undefined, weights: undefined }
-}
-
-const evaluate = <M>(m: Memory<M>, s: Node<M>, path: string, p: Point, commit: boolean, out: Mods<M>): Result<M> => {
-  switch (s._tag) {
-    case "Fixed":
-    case "Switch":
-    case "DropTarget":
-      return stateResult(m, s, p)
-    case "Vary": {
-      const v = m.varies.get(path)
-      if (v === undefined) return nothing
-      const q = kept(m, v, solve(v, p))
-      if (commit && q !== v.params) {
-        v.params = q
-        v.choice = s.state(q)
-        // The first render, at the start's numbers, calibrates the guess; it is not displaced by a newer solution.
-        if (v.scene !== undefined || v.wanted === undefined) v.wanted = q
-      }
-      const at = predict(v, q) ?? v.grab ?? v.anchor?.grab
-      const gap = at === undefined ? Infinity : hyp(at, p)
-      return { gap, near: gap, area: Infinity, leaf: undefined, vary: v, weights: undefined }
-    }
-    case "Closest": {
-      const results = s.nodes.map((c, i) =>
-        isState(c) ? stateResult(m, c, p) : evaluate(m, c, `${path}.${i}`, p, commit, out)
-      )
-      let best = pick(m, results, path, s.stickiness)
-      // A state is checked before it is first shown; one that fails is out, and the next nearest is tried.
-      for (
-        let leaf = results[best]?.leaf;
-        commit && leaf !== undefined && !checked(m, leaf);
-        leaf = results[best]?.leaf
-      ) {
-        results[best] = nothing
-        best = pick(m, results, path, s.stickiness)
-      }
-      if (commit && best >= 0) m.winners.set(path, best)
-      let near = Infinity
-      for (const r of results) near = Math.min(near, r.near)
-      const won = results[best]
-      return won === undefined ? { ...nothing, near } : { ...won, near }
-    }
-    case "Between":
-      return blendOf(m, s.nodes.map((c, i) => evaluate(m, c, `${path}.${i}`, p, commit, out)), s.sharpness, commit)
-    case "WhenFar": {
-      const r = evaluate(m, s.node, `${path}.s`, p, commit, out)
-      if (r.near <= s.gap) return r
-      out.far += `${path};`
-      return evaluate(m, s.background, `${path}.b`, p, commit, out)
-    }
-    case "Floating":
-      out.floating = true
-      if (s.snap !== undefined) out.snap = s.snap
-      break
-    case "OnDrop":
-      out.onDrop.push(s.f)
-      break
-    case "During":
-      out.during.push(s.f)
-      break
-    case "Chaining":
-      out.chaining = true
-      break
-  }
-  return evaluate(m, s.node, path, p, commit, out)
-}
-
 /** The state the pointer is matched to under the targets in force. `commit` keeps winners and checks. */
 export const decide = <M>(m: Memory<M>, p: Point, commit: boolean): Shown<M> => {
-  const mods: Mods<M> = { far: "", floating: false, snap: undefined, onDrop: [], during: [], chaining: false }
-  const r = evaluate(m, m.root, "", p, commit, mods)
+  const mods: {
+    far: string
+    floating: boolean
+    snap: number | undefined
+    onDrop: Array<(choice: Choice, model: M) => Choice>
+    during: Array<(scene: Scene.Scene, frame: Frame) => Scene.Scene>
+    chaining: boolean
+  } = { far: "", floating: false, snap: undefined, onDrop: [], during: [], chaining: false }
+  const stateResult = (s: StateNode<M>): Result<M> => {
+    const leaf = m.leaves.get(s.state.key)
+    if (leaf === undefined) return nothing
+    const gap = gapOf(leaf, p)
+    return { gap, near: gap, area: areaOf(leaf), leaf }
+  }
+  const evalVary = (s: VaryNode, path: string): Result<M> => {
+    const v = m.varies.get(path)
+    if (v === undefined) return nothing
+    const q = kept(m, v, solve(v, p))
+    if (commit && q !== v.params) {
+      v.params = q
+      v.choice = s.state(q)
+      // The first render, at the start's numbers, calibrates the guess; it is not displaced by a newer solution.
+      if (v.scene !== undefined || v.wanted === undefined) v.wanted = q
+    }
+    const at = predict(v, q) ?? v.grab ?? v.anchor?.grab
+    const gap = at === undefined ? Infinity : hyp(at, p)
+    return { gap, near: gap, area: Infinity, vary: v }
+  }
+  /** The nearest result, ties to the smaller zone; the one shown keeps winning within the stickiness. */
+  const pick = (results: ReadonlyArray<Result<M>>, path: string, stickiness: number): number => {
+    let best = -1
+    let gap = Infinity
+    let area = Infinity
+    for (let i = 0; i < results.length; i++) {
+      const r = results[i]
+      if (r === undefined || r.gap === Infinity || r.gap > gap || (r.gap === gap && r.area >= area)) continue
+      best = i
+      gap = r.gap
+      area = r.area
+    }
+    const was = m.winners.get(path)
+    const w = was === undefined ? undefined : results[was]
+    const b = results[best]
+    return was !== undefined && w !== undefined && b !== undefined && w.gap !== Infinity && w.gap - b.gap < stickiness
+      ? was
+      : best
+  }
+  const evalClosest = (s: Extract<Node<M>, { readonly _tag: "Closest" }>, path: string): Result<M> => {
+    const results = s.nodes.map((c, i) => (isState(c) ? stateResult(c) : evaluate(c, `${path}.${i}`)))
+    let best = pick(results, path, s.stickiness)
+    // A state is checked before it is first shown; one that fails is out, and the next nearest is tried.
+    for (
+      let leaf = results[best]?.leaf;
+      commit && leaf !== undefined && !checked(m, leaf);
+      leaf = results[best]?.leaf
+    ) {
+      results[best] = nothing
+      best = pick(results, path, s.stickiness)
+    }
+    if (commit && best >= 0) m.winners.set(path, best)
+    let near = Infinity
+    for (const r of results) near = Math.min(near, r.near)
+    const won = results[best]
+    return won === undefined ? { ...nothing, near } : { ...won, near }
+  }
+  const evalBetween = (s: Extract<Node<M>, { readonly _tag: "Between" }>, path: string): Result<M> => {
+    const results = s.nodes.map((c, i) => evaluate(c, `${path}.${i}`))
+    let total = 0
+    let near = Infinity
+    let gap = Infinity
+    const weights: Array<readonly [Leaf<M>, number]> = []
+    for (const r of results) {
+      near = Math.min(near, r.near)
+      gap = Math.min(gap, r.gap)
+      const leaf = r.leaf
+      if (leaf === undefined || r.gap === Infinity || leaf.scene === undefined || (commit && !checked(m, leaf))) {
+        continue
+      }
+      const w = leaf.fade / Math.max(1e-6, r.gap) ** s.sharpness
+      if (w > 0) {
+        weights.push([leaf, w])
+        total += w
+      }
+    }
+    const heaviest = heaviestOf(weights)
+    if (total === 0 || heaviest === undefined) return { ...nothing, near }
+    return { gap, near, area: Infinity, leaf: heaviest[0], weights: weights.map(([l, w]) => [l, w / total] as const) }
+  }
+  const evaluate = (s: Node<M>, path: string): Result<M> => {
+    switch (s._tag) {
+      case "Fixed":
+      case "Switch":
+      case "DropTarget":
+        return stateResult(s)
+      case "Vary":
+        return evalVary(s, path)
+      case "Closest":
+        return evalClosest(s, path)
+      case "Between":
+        return evalBetween(s, path)
+      case "WhenFar": {
+        const r = evaluate(s.node, `${path}.s`)
+        if (r.near <= s.gap) return r
+        mods.far += `${path};`
+        return evaluate(s.background, `${path}.b`)
+      }
+      case "Floating":
+        mods.floating = true
+        if (s.snap !== undefined) mods.snap = s.snap
+        break
+      case "OnDrop":
+        mods.onDrop.push(s.f)
+        break
+      case "During":
+        mods.during.push(s.f)
+        break
+      case "Chaining":
+        mods.chaining = true
+        break
+    }
+    return evaluate(s.node, path)
+  }
+  const r = evaluate(m.root, "")
   return { leaf: r.leaf, vary: r.vary, weights: r.weights, ...mods }
 }
 
@@ -665,8 +640,7 @@ export const glide = <M>(m: Memory<M>, p: Point): boolean => {
     if (leaf.penalty > 0) leaf.penalty = Math.max(0, leaf.penalty - d)
     if (leaf.fade < 1 && leaf.scene !== undefined) leaf.fade = Math.min(1, leaf.fade + d / ADMIT)
     if (leaf.target !== undefined && leaf.eff !== undefined && leaf.eff !== leaf.target) {
-      const next = toward(leaf.eff, leaf.target, d)
-      leaf.eff = next.x === leaf.target.x && next.y === leaf.target.y ? leaf.target : next
+      leaf.eff = toward(leaf.eff, leaf.target, d)
     }
     if (leaf.box !== undefined && leaf.effBox !== undefined && leaf.effBox !== leaf.box) {
       leaf.effBox = glideBox(leaf.effBox, leaf.box, d)
@@ -752,7 +726,10 @@ export const next = <M>(m: Memory<M>): Job<M> | undefined => {
   for (const leaf of m.list) {
     if (leaf.drawn || leaf.check === "bad") continue
     const d = distance(m, leaf)
-    if (d < bestD) [bestD, best] = [d, leaf]
+    if (d < bestD) {
+      bestD = d
+      best = leaf
+    }
   }
   return best === undefined ? undefined : { leaf: best }
 }
@@ -770,21 +747,24 @@ export const nextModel = <M>(m: Memory<M>, leaf: Leaf<M>): M | undefined => {
  */
 export const land = <M>(m: Memory<M>, leaf: Leaf<M>, scene: Scene.Scene | undefined): void => {
   leaf.drawn = true
-  if (scene === undefined) {
-    leaf.check = "bad"
-    return
-  }
+  if (scene === undefined) return void (leaf.check = "bad")
   leaf.used = ++m.tick
   leaf.scene = scene
   if (leaf.follow === undefined && !m.chains) leaf.next = undefined
   if (leaf.zone !== undefined) {
     if (leaf.zoneIn === "state") {
       leaf.box = boxOf(mainMark(scene, leaf.zone))
-      if (leaf.effBox === undefined && leaf.box !== undefined) [leaf.effBox, leaf.penalty] = [leaf.box, ADMIT]
+      if (leaf.effBox === undefined && leaf.box !== undefined) {
+        leaf.effBox = leaf.box
+        leaf.penalty = ADMIT
+      }
     }
   } else {
     leaf.target = grabIn(scene, leaf.part, m.grab)
-    if (leaf.eff === undefined && leaf.target !== undefined) [leaf.eff, leaf.penalty] = [leaf.target, ADMIT]
+    if (leaf.eff === undefined && leaf.target !== undefined) {
+      leaf.eff = leaf.target
+      leaf.penalty = ADMIT
+    }
   }
   adopt(m, leaf)
   let held = 0
@@ -794,7 +774,10 @@ export const land = <M>(m: Memory<M>, leaf: Leaf<M>, scene: Scene.Scene | undefi
     if (l.scene === undefined || l.choice.patch.length === 0) continue
     held++
     const d = l === m.shown.leaf ? -1 : distance(m, l)
-    if (d > farD) [farD, far] = [d, l]
+    if (d > farD) {
+      farD = d
+      far = l
+    }
   }
   if (held > m.keep && far !== undefined) far.scene = undefined
 }
@@ -817,8 +800,8 @@ export const landVary = <M>(m: Memory<M>, v: VaryMemory, params: Params, scene: 
   const a = v.anchor
   if (a === undefined) return
   const dq = params.map((x, i) => x - (a.params[i] ?? 0))
-  const probe = dq.filter((d) => d !== 0).length === 1 ? dq.findIndex((d) => d !== 0) : -1
-  if (probe >= 0 && v.slope[probe] === undefined) {
+  const probe = dq.findIndex((d) => d !== 0)
+  if (probe >= 0 && v.slope[probe] === undefined && dq.every((d, i) => i === probe || d === 0)) {
     // A nudge along one number: that column of the slope, read straight off.
     const d = dq[probe] ?? 1
     v.slope[probe] = { x: (g.x - a.grab.x) / d, y: (g.y - a.grab.y) / d }
@@ -880,25 +863,30 @@ export const switched = <M>(
 // ---------------------------------------------------------------------------------------------------------------
 
 /** Moves a part's marks (its labels and heads too) by a delta. */
-export const shift = (scene: Scene.Scene, part: string, d: Point): Scene.Scene =>
+const shift = (scene: Scene.Scene, part: string, d: Point): Scene.Scene =>
   d.x === 0 && d.y === 0
     ? scene
     : { ...scene, marks: scene.marks.map((mk) => (mk.part === part ? Scenes.move(mk, d.x, d.y) : mk)) }
 
 /** A blend of scenes, marks matched by id: numbers interpolate, anything else comes from the heaviest. */
 export const blend = (weights: ReadonlyArray<readonly [Scene.Scene, number]>): Scene.Scene | undefined => {
-  let heaviest = weights[0]
-  for (const w of weights) if (heaviest === undefined || w[1] > heaviest[1]) heaviest = w
+  const heaviest = heaviestOf(weights)
   if (heaviest === undefined || weights.length === 1) return heaviest?.[0]
   const byId = weights.map(([s, w]) => [new Map(s.marks.map((mk) => [mk.id, mk] as const)), w] as const)
   const marks = heaviest[0].marks.map((mk): Mark => {
+    const peers = byId.flatMap(([ids, w]) => {
+      const o = ids.get(mk.id)
+      return o === undefined ? [] : [[o, w] as const]
+    })
     const lerp = (get: (m: Mark) => number | undefined) => {
       let sum = 0
       let wsum = 0
-      for (const [ids, w] of byId) {
-        const other = ids.get(mk.id)
-        const v = other === undefined ? undefined : get(other)
-        if (v !== undefined) [sum, wsum] = [sum + v * w, wsum + w]
+      for (const [o, w] of peers) {
+        const v = get(o)
+        if (v !== undefined) {
+          sum += v * w
+          wsum += w
+        }
       }
       return wsum === 0 ? (get(mk) ?? 0) : sum / wsum
     }
@@ -911,11 +899,15 @@ export const blend = (weights: ReadonlyArray<readonly [Scene.Scene, number]>): S
         }
       case "Path": {
         const n = mk.outline.points.length
-        const at = (i: number) =>
-        (
-          o: Mark
-        ) => (o._tag === "Path" && o.outline.points.length === n ? o.outline.points[i] : undefined)
-        return { ...mk, outline: { ...mk.outline, points: mk.outline.points.map((_, i) => lerp(at(i))) } }
+        return {
+          ...mk,
+          outline: {
+            ...mk.outline,
+            points: mk.outline.points.map((_, i) =>
+              lerp((o) => (o._tag === "Path" && o.outline.points.length === n ? o.outline.points[i] : undefined))
+            )
+          }
+        }
       }
       case "Rect": {
         const rect = (k: "x" | "y" | "width" | "height") => (o: Mark) => (o._tag === "Rect" ? o[k] : undefined)
@@ -946,22 +938,33 @@ const choiceOf = <M>(m: Memory<M>): Choice | undefined => {
   return { ...own, key: [...m.beforeKeys, own.key].join(">"), patch: [...m.before, ...own.patch] }
 }
 
+const progressOf = <M>(m: Memory<M>): { readonly drawn: number; readonly settled: boolean } => {
+  let drawn = 0
+  let settled = true
+  for (const l of m.list) {
+    if (l.check === "bad") continue
+    if (l.drawn) drawn++
+    if (!l.drawn || l.penalty > 0 || (l.zone === undefined ? l.eff !== l.target : l.effBox !== l.box)) settled = false
+  }
+  for (const v of m.varies.values()) if (v.wanted !== undefined) settled = false
+  return { drawn, settled }
+}
+
 /** The frame the memory shows: the state's render (or the scene on screen until it lands), the part floating. */
 export const frame = <M>(m: Memory<M>): Frame => {
   const s = m.shown
-  const leaf = s.leaf
-  let scene: Scene.Scene = m.scene
-  let part = m.part
   const blended = s.weights === undefined
     ? undefined
     : blend(s.weights.flatMap(([l, w]) => (l.scene === undefined ? [] : [[l.scene, w] as const])))
+  let scene = m.scene
+  let part = m.part
   if (blended !== undefined) {
     scene = blended
     part = s.weights?.[0]?.[0].part ?? part
-  } else if (leaf?.scene !== undefined) {
-    scene = leaf.scene
-    part = leaf.part
-    leaf.used = ++m.tick
+  } else if (s.leaf?.scene !== undefined) {
+    scene = s.leaf.scene
+    part = s.leaf.part
+    s.leaf.used = ++m.tick
   } else if (s.vary?.scene !== undefined) {
     scene = s.vary.scene
     part = partAfter(m.part, s.vary.choice)
@@ -970,22 +973,12 @@ export const frame = <M>(m: Memory<M>): Frame => {
     const g = grabIn(scene, part, m.grab)
     if (g !== undefined && !snappedOf(m, s)) scene = shift(scene, part, { x: m.pointer.x - g.x, y: m.pointer.y - g.y })
   }
-  let drawn = 0
-  let settled = true
-  for (const l of m.list) {
-    if (l.check === "bad") continue
-    if (l.drawn) drawn++
-    const glided = l.zone === undefined ? l.eff === l.target : l.effBox === l.box
-    if (!l.drawn || l.penalty > 0 || !glided) settled = false
-  }
-  for (const v of m.varies.values()) if (v.wanted !== undefined) settled = false
   const f: Frame = {
     choice: choiceOf(m),
     scene,
     pointer: m.pointer,
-    drawn,
-    states: m.list.length + m.varies.size,
-    settled
+    ...progressOf(m),
+    states: m.list.length + m.varies.size
   }
   return s.during.length === 0 ? f : { ...f, scene: s.during.reduce((sc, fn) => fn(sc, f), scene) }
 }

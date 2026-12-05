@@ -50,14 +50,28 @@ interface Context {
   readonly placed: ReadonlyArray<Placed>
 }
 
-const fixed = <M>(state: Choice, guess: Point | undefined): Node<M> => ({ _tag: "Fixed", state, guess })
+const fixed = <M>(state: Choice, guess?: Point): Node<M> => ({ _tag: "Fixed", state, guess })
 const closest = <M>(nodes: ReadonlyArray<Node<M>>): Node<M> => ({ _tag: "Closest", nodes, stickiness: 8 })
 const center = (b: Box): Point => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 })
+const boxSize = (b: Box, axis: "x" | "y") => (axis === "x" ? b.width : b.height)
+const boxMid = (b: Box, axis: "x" | "y") => b[axis] + boxSize(b, axis) / 2
 const nameOf = (c: Coll, j: number): string => {
   const e = c.elements[j]
   const v = c.info.label !== undefined && Keys.isRec(e) ? e[c.info.label] : undefined
   return typeof v === "string" && v !== "" ? v : (c.keys[j] ?? "")
 }
+const slotPos = (prev: Placed | undefined, nxt: Placed | undefined, axis: "x" | "y", pad: number, fallback: number) =>
+  prev === undefined
+    ? (nxt === undefined ? fallback : nxt.box[axis] - pad)
+    : nxt === undefined
+    ? prev.box[axis] + boxSize(prev.box, axis) + pad
+    : (prev.box[axis] + boxSize(prev.box, axis) + nxt.box[axis]) / 2
+const slotWhere = (cx: Context, prev: Placed | undefined, nxt: Placed | undefined): string =>
+  nxt !== undefined
+    ? `before ${nameOf(cx.own, nxt.j)}`
+    : prev !== undefined
+    ? `after ${nameOf(cx.own, prev.j)}`
+    : "alone"
 const at = (cx: Context, field: string) => Keys.pointer([cx.part.collection, cx.part.id, field])
 /** The grabbed point when the part's box is centred on `c`. */
 const grabAt = (cx: Context, home: Box, c: Point): Point => ({
@@ -161,33 +175,24 @@ const orderNodes = <M>(cx: Context): Array<Node<M>> => {
   const siblings = cx.placed
   if (!cx.own.info.order || siblings.length < 2 || cx.grab.end !== undefined) return []
   const spread = (axis: "x" | "y") => {
-    const v = siblings.map((s) => center(s.box)[axis])
+    const v = siblings.map((s) => boxMid(s.box, axis))
     return Math.max(...v) - Math.min(...v)
   }
   const along: "x" | "y" = spread("x") >= spread("y") ? "x" : "y"
-  const size = along === "x" ? "width" : "height"
   const others = siblings.filter((s) => s.j !== cx.i).sort((a, b) => a.box[along] - b.box[along])
   const out: Array<Node<M>> = []
   for (let s = 0; s <= others.length; s++) {
-    const before = others[s]
-    const after = others[s - 1]
+    const [after, before] = [others[s - 1], others[s]]
     const ref = before ?? after
     if (ref === undefined) continue
     const to = before !== undefined ? (before.j > cx.i ? before.j - 1 : before.j) : ref.j > cx.i ? ref.j : ref.j + 1
     if (to === cx.i) continue
-    const pos = after === undefined
-      ? ref.box[along] - 8
-      : before === undefined
-      ? after.box[along] + after.box[size] + 8
-      : (after.box[along] + after.box[size] + before.box[along]) / 2
-    const c = center(ref.box)
+    const [pos, c] = [slotPos(after, before, along, 8, 0), center(ref.box)]
     const patch: Plain.Patch = [
       { op: "remove", path: Keys.pointer([cx.part.collection, cx.i]) },
       { op: "add", path: Keys.pointer([cx.part.collection, to]), value: Keys.toJson(cx.own.elements[cx.i]) }
     ]
-    const label = before !== undefined
-      ? `Put ${cx.label} before ${nameOf(cx.own, before.j)}`
-      : `Put ${cx.label} after ${nameOf(cx.own, ref.j)}`
+    const label = `Put ${cx.label} ${slotWhere(cx, after, before)}`
     out.push(
       fixed(
         { key: `order:${s}`, gesture: "order", label, patch, layout: [] },
@@ -254,6 +259,16 @@ const successors = (cx: Context): Array<string> => {
   return out
 }
 
+const bandsOf = (placed: ReadonlyArray<Placed>, flow: "x" | "y") => {
+  const bands: Array<{ readonly at: number; readonly members: Array<Placed> }> = []
+  for (const s of [...placed].sort((a, b) => boxMid(a.box, flow) - boxMid(b.box, flow))) {
+    const [pos, last] = [boxMid(s.box, flow), bands[bands.length - 1]]
+    if (last !== undefined && Math.abs(pos - last.at) <= 2) last.members.push(s)
+    else bands.push({ at: pos, members: [s] })
+  }
+  return bands
+}
+
 /**
  * A layered drawing's moves that the layout meets in place: another place in the part's rank (`Order` across), or a
  * place in a later rank that still comes before every part its lines lead to (`Rank` same, then `Order`). A rank the
@@ -264,54 +279,39 @@ const layeredNodes = <M>(cx: Context, home: Box): Array<Node<M>> => {
   const flow: "x" | "y" = dir === "TB" || dir === "BT" ? "y" : "x"
   const across: "x" | "y" = flow === "y" ? "x" : "y"
   const sign = dir === "BT" || dir === "RL" ? -1 : 1
-  const size = (b: Box, axis: "x" | "y") => (axis === "x" ? b.width : b.height)
-  const mid = (b: Box, axis: "x" | "y") => b[axis] + size(b, axis) / 2
-  const bands: Array<{ readonly at: number; readonly members: Array<Placed> }> = []
-  for (const s of [...cx.placed].sort((a, b) => mid(a.box, flow) - mid(b.box, flow))) {
-    const last = bands[bands.length - 1]
-    if (last !== undefined && Math.abs(mid(s.box, flow) - last.at) <= 2) last.members.push(s)
-    else bands.push({ at: mid(s.box, flow), members: [s] })
-  }
-  const ownAt = mid(home, flow)
+  const ownAt = boxMid(home, flow)
   const ends = successors(cx).map((id) => cx.boxes.get(`${cx.part.collection}/${id}`))
   const later = (b: number) =>
-    sign * (b - ownAt) > 2 && ends.every((e) => e !== undefined && sign * (mid(e, flow) - b) > 2)
+    sign * (b - ownAt) > 2 && ends.every((e) => e !== undefined && sign * (boxMid(e, flow) - b) > 2)
   const out: Array<Node<M>> = []
-  for (const band of bands) {
-    const mine = band.members.some((s) => s.j === cx.i)
-    if (!mine && !later(band.at)) continue
-    const members = band.members.filter((s) => s.j !== cx.i).sort((a, b) => mid(a.box, across) - mid(b.box, across))
+  const byAcross = (xs: ReadonlyArray<Placed>) => [...xs].sort((a, b) => boxMid(a.box, across) - boxMid(b.box, across))
+  const addBand = (band: { readonly at: number; readonly members: Array<Placed> }, mine: boolean) => {
+    const members = byAcross(band.members.filter((s) => s.j !== cx.i))
     const ids = members.map((s) => s.id)
-    const current = mine
-      ? [...band.members].sort((a, b) => mid(a.box, across) - mid(b.box, across)).map((s) => s.id)
-      : []
+    const current = mine ? byAcross(band.members).map((s) => s.id).join("\u0000") : ""
+    const first = members[0]
+    if (!mine && first === undefined) return
     for (let s = 0; s <= members.length; s++) {
       const ord = [...ids.slice(0, s), cx.part.id, ...ids.slice(s)]
-      const prev = members[s - 1]
-      const nxt = members[s]
-      const first = members[0]
-      if ((mine && ord.join("\u0000") === current.join("\u0000")) || (!mine && first === undefined)) continue
-      const pos = prev === undefined
-        ? nxt === undefined ? mid(home, across) : nxt.box[across] - 12 - size(home, across) / 2
-        : nxt === undefined
-        ? prev.box[across] + size(prev.box, across) + 12 + size(home, across) / 2
-        : (prev.box[across] + size(prev.box, across) + nxt.box[across]) / 2
+      if (mine && ord.join("\u0000") === current) continue
+      const [prev, nxt] = [members[s - 1], members[s]]
+      const pos = slotPos(prev, nxt, across, 12 + boxSize(home, across) / 2, boxMid(home, across))
       const rules: Array<Layout.Rule> = []
       if (!mine && first !== undefined) rules.push({ _tag: "Rank", targets: [cx.part.id, first.id], rank: "same" })
       if (ord.length > 1) rules.push({ _tag: "Order", targets: ord, axis: "across" })
-      const where = nxt !== undefined
-        ? `before ${nameOf(cx.own, nxt.j)}`
-        : prev !== undefined
-        ? `after ${nameOf(cx.own, prev.j)}`
-        : "alone"
-      const label = mine || first === undefined
+      const where = slotWhere(cx, prev, nxt)
+      const label = mine
         ? `Move ${cx.label} ${where}`
-        : `Move ${cx.label} to the rank of ${nameOf(cx.own, first.j)}, ${where}`
+        : `Move ${cx.label} to the rank of ${nameOf(cx.own, first?.j ?? 0)}, ${where}`
       const c = flow === "y" ? { x: pos, y: band.at } : { x: band.at, y: pos }
       out.push(
         fixed(moveChoice(cx, `move:${band.at.toFixed(1)}:${s}`, label, rules, new Set(ord)), grabAt(cx, home, c))
       )
     }
+  }
+  for (const band of bandsOf(cx.placed, flow)) {
+    const mine = band.members.some((s) => s.j === cx.i)
+    if (mine || later(band.at)) addBand(band, mine)
   }
   return out
 }
@@ -327,23 +327,19 @@ const sequenceNodes = <M>(cx: Context, home: Box, cells: boolean): Array<Node<M>
   const holds = seq.findIndex((s) => s.j === cx.i)
   const out: Array<Node<M>> = []
   for (let s = 0; s <= others.length && others.length > 0; s++) {
-    const prev = others[s - 1]
-    const nxt = others[s]
+    const [prev, nxt, cell] = [others[s - 1], others[s], seq[s]]
     const ref = nxt ?? prev
-    const cell = seq[s]
     if (s === holds || ref === undefined) continue
     const ord = [...ids.slice(0, s), cx.part.id, ...ids.slice(s)]
-    const y = prev === undefined
-      ? ref.box.y - 12 - home.height / 2
-      : nxt === undefined
-      ? prev.box.y + prev.box.height + 12 + home.height / 2
-      : (prev.box.y + prev.box.height + nxt.box.y) / 2
+    const y = slotPos(prev, nxt, "y", 12 + home.height / 2, 0)
     const c = cells && cell !== undefined ? center(cell.box) : { x: ref.box.x + home.width / 2, y }
-    const label = nxt !== undefined
-      ? `Move ${cx.label} before ${nameOf(cx.own, nxt.j)}`
-      : `Move ${cx.label} after ${nameOf(cx.own, ref.j)}`
     const rules: Array<Layout.Rule> = [{ _tag: "Order", targets: ord, axis: "flow" }]
-    out.push(fixed(moveChoice(cx, `move:seq:${s}`, label, rules, new Set(ord)), grabAt(cx, home, c)))
+    out.push(
+      fixed(
+        moveChoice(cx, `move:seq:${s}`, `Move ${cx.label} ${slotWhere(cx, prev, nxt)}`, rules, new Set(ord)),
+        grabAt(cx, home, c)
+      )
+    )
   }
   return out
 }
@@ -370,8 +366,7 @@ const pinNode = (cx: Context, home: Box): Core.VaryNode => {
       )
     },
     constraint: ([x = 0, y = 0]) => [home.width / 2 - x, home.height / 2 - y],
-    guess: ([x = 0, y = 0]) => grabAt(cx, home, { x, y }),
-    step: undefined
+    guess: ([x = 0, y = 0]) => grabAt(cx, home, { x, y })
   }
 }
 
@@ -389,8 +384,6 @@ const valueNode = (cx: Context): Core.VaryNode | undefined => {
       const patch: Plain.Patch = [{ op: "replace", path: at(cx, field), value }]
       return { key: `value:${value}`, gesture: "value", label: `Set ${cx.label} to ${value}`, patch, layout: [] }
     },
-    constraint: undefined,
-    guess: undefined,
     step: [Math.max(1, Math.abs(v0) / 10)]
   }
 }
@@ -447,6 +440,18 @@ const contextOf = (
   return { catalog, rec, scene, part, grab, boxes, coll, own, i, element, label: nameOf(own, i), home, placed }
 }
 
+const moveNodes = <M>(cx: Context, diagram: Draggable<M>): Core.VaryNode | Array<Node<M>> => {
+  const home = cx.home
+  if (cx.own.info.role !== "node" || home === undefined || cx.grab.end !== undefined) return []
+  const eng = cx.scene.engine
+  if (eng === "manual") return pinNode(cx, home)
+  if (eng === "layered") return layeredNodes<M>(cx, home)
+  const honors = diagram.engines.find((e) => e.name === eng)?.honors ?? []
+  return eng === "grid" || (!honors.includes("Pin") && honors.includes("Order"))
+    ? sequenceNodes<M>(cx, home, eng === "grid")
+    : []
+}
+
 export const generate = <M>(
   diagram: Draggable<M>,
   model: M,
@@ -454,24 +459,15 @@ export const generate = <M>(
   part: Part.Ref,
   grab: Core.Grab
 ): Generated<M> => {
-  const stay = fixed<M>({ key: "stay", gesture: "custom", label: "Put it back", patch: [], layout: [] }, undefined)
+  const stay = fixed<M>({ key: "stay", gesture: "custom", label: "Put it back", patch: [], layout: [] })
   const cx = contextOf(diagram.catalog, model, scene, part, grab)
   if (cx === undefined) {
     const s = Core.make(stay)
     return { stay: s, into: undefined, order: undefined, move: undefined, value: undefined, end: undefined, all: s }
   }
-  const engine = diagram.engines.find((e) => e.name === scene.engine)
-  const honors = engine?.honors ?? []
-  const home = cx.home
-  const node = cx.own.info.role === "node" && home !== undefined && cx.grab.end === undefined
-  const free = node && scene.engine === "manual" && home !== undefined ? pinNode(cx, home) : undefined
-  const moves = !node || home === undefined || free !== undefined
-    ? []
-    : scene.engine === "layered"
-    ? layeredNodes<M>(cx, home)
-    : scene.engine === "grid" || (!honors.includes("Pin") && honors.includes("Order"))
-    ? sequenceNodes<M>(cx, home, scene.engine === "grid")
-    : []
+  const moved = moveNodes(cx, diagram)
+  const free = Array.isArray(moved) ? undefined : moved
+  const moves = Array.isArray(moved) ? moved : []
   const into = intoNodes<M>(cx)
   const order = orderNodes<M>(cx)
   const end = endNodes<M>(cx)
@@ -480,8 +476,8 @@ export const generate = <M>(
   const discrete = [...into, ...order, ...moves, ...end]
   // One flat closest over every discrete state, so its stickiness is the only boundary between two of them; past
   // 48 px from all of them the part floats where it was, or moves freely (a pin, a value).
-  const background: Node<M> = free ?? value ?? { _tag: "Floating", node: stay, snap: undefined }
-  const near: Node<M> = { _tag: "Floating", node: closest([stay, ...discrete]), snap: undefined }
+  const background: Node<M> = free ?? value ?? { _tag: "Floating", node: stay }
+  const near: Node<M> = { _tag: "Floating", node: closest([stay, ...discrete]) }
   const all: Node<M> = discrete.length === 0 && background._tag === "Vary"
     ? background
     : { _tag: "WhenFar", node: near, background, gap: 48 }

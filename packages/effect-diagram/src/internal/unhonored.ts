@@ -15,17 +15,12 @@ import { move } from "./scene.ts"
 /** What a look rule sets that no mark takes: words are measured before, and no part takes a shape. */
 export const UNDRAWN = ["size", "weight", "font", "shape", "head", "tail", "icon"] as const
 
-const warn = (
-  at: string,
-  message: string,
-  removable = false,
-  code: "unhonored" | "unmet" = "unhonored"
-): Problem.Problem => ({
-  code,
+const drop = (at: string, message: string): Problem.Problem => ({
+  code: "unhonored",
   severity: "warning",
   at,
   message,
-  ...(removable && at !== "" ? { fix: [{ op: "remove" as const, path: at }] } : {})
+  ...(at === "" ? {} : { fix: [{ op: "remove" as const, path: at }] })
 })
 
 /** Every rule `unhonored`, for a type whose placement is its meaning (`why`): none is dropped silently. */
@@ -34,12 +29,12 @@ export const honorsNone = (
   rules: ReadonlyArray<Layout.Rule> = [],
   why?: string
 ): Array<Problem.Problem> =>
-  rules.map((r, i) =>
-    warn(
-      `/layout/rules/${i}`,
-      `a ${type} places its parts itself and honours no ${r._tag} rule${why === undefined ? "" : `: ${why}`}`
-    )
-  )
+  rules.map((r, i) => ({
+    code: "unhonored",
+    severity: "warning",
+    at: `/layout/rules/${i}`,
+    message: `a ${type} places its parts itself and honours no ${r._tag} rule${why === undefined ? "" : `: ${why}`}`
+  }))
 
 /** Every look rule for a type with no parts `unhonored`, with a fix when in the model's own look (`own`). */
 export const looksNone = (
@@ -52,7 +47,7 @@ export const looksNone = (
     const mine = own.includes(r) || typed.includes(r)
     if (r.when.state !== undefined || (r.when.type ?? (mine ? type : undefined)) !== type) return []
     const at = own.includes(r) ? `/look/rules/${own.indexOf(r)}` : ""
-    return [warn(at, `a ${type} diagram has no parts, so a look rule for it sets nothing`, true)]
+    return [drop(at, `a ${type} diagram has no parts, so a look rule for it sets nothing`)]
   })
 }
 
@@ -67,7 +62,7 @@ export const looksUndrawn = (
     if (r.when.state !== undefined || !keyed.some(([c, k, e]) => picks(r.when, type, c, k, e))) return []
     const j = own.indexOf(r)
     return UNDRAWN.filter((f) => r.set[f] !== undefined).map((f) =>
-      warn(j < 0 ? "" : `/look/rules/${j}/set/${f}`, `${type} does not draw a look rule's ${f}`, j >= 0)
+      drop(j < 0 ? "" : `/look/rules/${j}/set/${f}`, `${type} does not draw a look rule's ${f}`)
     )
   })
 
@@ -82,25 +77,20 @@ export const nudge = (type: string, context: Diagram.Context, drawn: Drawn, opti
   readonly ends?: ((mark: Scene.Mark) => readonly [string, string] | undefined) | undefined
   readonly fixed?: ((mark: Scene.Mark) => boolean) | undefined
 }): Drawn & { readonly problems: ReadonlyArray<Problem.Problem> } => {
-  const [by, problems, em] = [
-    new Map<string, readonly [number, number]>(),
-    new Array<Problem.Problem>(),
-    context.look.metrics.font.size
-  ]
+  const by = new Map<string, readonly [number, number]>()
+  const problems: Array<Problem.Problem> = []
+  const em = context.look.metrics.font.size
+  const say = (code: "unhonored" | "unmet", i: number, message: string) =>
+    problems.push({ code, severity: "warning", at: `/layout/rules/${i}`, message })
   ;(context.settings.rules ?? []).forEach((r, i) => {
-    if (r._tag !== "Nudge") {
-      problems.push(warn(`/layout/rules/${i}`, `a ${type} places its parts itself and honours only Nudge`))
-      return
-    }
+    if (r._tag !== "Nudge") return say("unhonored", i, `a ${type} places its parts itself and honours only Nudge`)
     const { targets: t, dx = 0, dy = 0 } = r
     const named = options.parts.filter(([c, k, e, n]) =>
       "length" in t ? t.includes(k) || t.includes(n) : picks(t, type, c, k, e)
     )
     const moves = (key: string) =>
       drawn.marks.some((m) => m.part === key && options.fixed?.(m) !== true && options.ends?.(m) === undefined)
-    if (!named.some((p) => moves(p[3]))) {
-      problems.push(warn(`/layout/rules/${i}`, `a ${type} keeps where it places these`, false, "unmet"))
-    }
+    if (!named.some((p) => moves(p[3]))) say("unmet", i, `a ${type} keeps where it places these`)
     for (const [, , , key] of named) by.set(key, [(by.get(key)?.[0] ?? 0) + dx * em, (by.get(key)?.[1] ?? 0) + dy * em])
   })
   if (by.size === 0) return { ...drawn, problems }

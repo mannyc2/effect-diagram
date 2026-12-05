@@ -264,7 +264,7 @@ const statement = (text: string, d: Draft, s: State, cx: Cx): void => {
               code: "unsupported",
               severity: "warning",
               at: "",
-              message: `${at}'s shape ${v} is drawn as a box`
+              message: `${at}'s shape ${v.trim()} is drawn as a box`
             })
           }
         } else lossy(cx, `${at}'s ${k} is not kept`)

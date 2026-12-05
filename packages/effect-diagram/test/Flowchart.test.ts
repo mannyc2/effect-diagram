@@ -137,6 +137,12 @@ describe("Flowchart", () => {
       const nodes = scene.marks.filter((k) => k.role === "node").map((k) => k.part)
       expect(nodes, engine).toEqual(["nodes/a", "nodes/b", "nodes/c", "nodes/d"])
     }
+    expect(Mermaid.read([mermaid])("flowchart LR\n  a@{ shape: blob }")).toMatchObject({
+      _tag: "Success",
+      success: {
+        problems: [{ code: "unsupported", severity: "warning", message: "node a's shape blob is drawn as a box" }]
+      }
+    })
     const elk = draw({ ...m, layout: { engine: "elk" } })
     expect(elk.scene.engine).toBe("layered")
     const unknown = elk.problems.find((p) => p.code === "unknown-engine")

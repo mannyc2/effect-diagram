@@ -635,84 +635,95 @@ const shapesUnder = (scene: Scene.Scene, can: ReadonlyArray<number>) => {
   }
 }
 
-/**
- * Checks any scene, whatever drew it: duplicate ids, non-finite numbers, marks outside the scene, text over text,
- * over lines or over another part's shape, text under the floor (11 px at the scene's scale), press targets under
- * 24 px, and text contrast against what it sits on, in each scheme the palette has.
- */
-export const lint = (scene: Scene.Scene): ReadonlyArray<Problem.Problem> => check(scene, true)
+const report = (
+  out: Array<Problem.Problem>,
+  code: Problem.Problem["code"],
+  m: Mark,
+  message: string,
+  more?: Partial<Problem.Problem>
+) =>
+  out.push({
+    code,
+    severity: code === "small-target" ? "info" : "warning",
+    at: m.part === undefined ? "" : `/${m.part}`,
+    message,
+    ...more
+  })
 
 /** Text over text, lines or another part's shape, the one check a draw reports (the pipeline's finish). */
-export const overlapsOf = (scene: Scene.Scene): ReadonlyArray<Problem.Problem> => check(scene, false)
-
-const check = (scene: Scene.Scene, all: boolean): ReadonlyArray<Problem.Problem> => {
+export const overlapsOf = (scene: Scene.Scene): ReadonlyArray<Problem.Problem> => {
   const out: Array<Problem.Problem> = []
-  const say = (code: Problem.Problem["code"], m: Mark, message: string, more?: Partial<Problem.Problem>) =>
-    out.push({
-      code,
-      severity: code === "small-target" ? "info" : "warning",
-      at: m.part === undefined ? "" : `/${m.part}`,
-      message,
-      ...more
-    })
-  const colour = (token: string, scheme: "light" | "dark") => {
-    const swatch = scene.palette[token]
-    return swatch === undefined ? token : scheme === "dark" ? swatch.dark ?? swatch.light : swatch.light
-  }
-  const schemes = schemesOf(scene.palette)
-  const ids = new Set<string>()
   const boxes: Array<Box> = []
   const box = (j: number, mark: Mark) => (boxes[j] ??= boxed(mark))
   // A line's curve lies within its control points, so their box rules out a line far off without flattening it.
   const hulls: Array<Box> = []
   const order = [...scene.marks.keys()]
   // What a label can overlap, by index: 1 for a text, 2 for an open line, 3 for a part's shape (`shapesUnder`'s).
-  const can = scene.marks.map((
-    o
-  ) => (o._tag === "Text" ? 1 : o._tag === "Path" && !o.outline.closed ? 2 : body(o) ? 3 : 0))
+  const can = scene.marks.map((o) =>
+    o._tag === "Text" ? 1 : o._tag === "Path" && !o.outline.closed ? 2 : body(o) ? 3 : 0
+  )
   const under = shapesUnder(scene, can)
   const rough = (j: number, o: Mark, b: Box) =>
     o._tag !== "Path" || o.transform !== undefined || overlaps(b, hulls[j] ??= boxOf(o.outline.points), -1)
   for (const [i, m] of scene.marks.entries()) {
-    if (!all && m._tag !== "Text") continue
-    if (ids.has(m.id)) say("duplicate-id", m, `mark id ${m.id} is used twice`, { severity: "error" })
-    ids.add(m.id)
-    const b = box(i, m)
-    if (!finite(b)) {
-      say("wrong-value", m, `mark ${m.id} has a number that is not finite`, { severity: "error" })
-      continue
-    }
-    if (b.x < -1 || b.y < -1 || b.x + b.width > scene.width + 1 || b.y + b.height > scene.height + 1) {
-      say("wrong-value", m, `mark ${m.id} runs outside the scene`)
-    }
-    const small = Math.min(b.width, b.height) * scene.fit.scale < 24
-    if (m._tag !== "Text" && (m.role === "node" || m.role === "handle") && m.part !== undefined && small) {
-      say("small-target", m, `${m.id} is under 24 px to press`)
-    }
     if (m._tag !== "Text") continue
-    const size = m.font.size * scene.fit.scale
-    if (size < 11) say("small-text", m, `${m.id} is ${size.toFixed(1)} px, under 11`)
+    const b = box(i, m)
+    if (!finite(b)) continue
     const centre = center(b)
     // Overlaps alone in a small scene: every mark before the label, which needs no grid (and no shape's box).
-    const behind = all || scene.marks.length > 128 ? candidates(scene, b, 0).filter((j) => j < i) : order.slice(0, i)
+    const behind = scene.marks.length > 128 ? candidates(scene, b, 0).filter((j) => j < i) : order.slice(0, i)
     // The topmost filled shape under the label's centre (-1 for none), found once when first asked.
     let top: number | undefined
     const over = () => (top ??= behind.findLast((k) => covers(scene.marks[k], centre)) ?? -1)
     for (const j of behind) {
-      // Only text and open lines can be overlapped; a filled shape under a label only covers a line.
       const o = scene.marks[j]
       if (o === undefined || !(can[j] === 1 || can[j] === 2) || !rough(j, o, b) || !overlaps(b, box(j, o))) continue
-      if (o._tag === "Text") say("overlap", m, `${m.id} overlaps the text ${o.id}`, { related: [o.id] })
+      if (o._tag === "Text") report(out, "overlap", m, `${m.id} overlaps the text ${o.id}`, { related: [o.id] })
       else if (crosses(flat(o).points, b) && over() <= j) {
-        say("overlap", m, `${m.id} lies over the line ${o.id}`, { related: [o.id] })
+        report(out, "overlap", m, `${m.id} lies over the line ${o.id}`, { related: [o.id] })
       }
     }
     const shape = under(i, m, b, behind)
-    if (shape !== undefined) say("overlap", m, `${m.id} lies over ${shape.id}, another part's`, { related: [shape.id] })
-    if (!all) continue
-    // What the label sits on: each filled shape under its centre over the last, by its opacity, from the canvas up.
-    const unders = behind.flatMap((k) => {
-      const o = scene.marks[k]
+    if (shape !== undefined) {
+      report(out, "overlap", m, `${m.id} lies over ${shape.id}, another part's`, { related: [shape.id] })
+    }
+  }
+  return out
+}
+
+/**
+ * Checks any scene, whatever drew it: duplicate ids, non-finite numbers, marks outside the scene, text over text,
+ * over lines or over another part's shape, text under the floor (11 px at the scene's scale), press targets under
+ * 24 px, and text contrast against what it sits on, in each scheme the palette has.
+ */
+export const lint = (scene: Scene.Scene): ReadonlyArray<Problem.Problem> => {
+  const out: Array<Problem.Problem> = []
+  const colour = (token: string, scheme: "light" | "dark") => {
+    const swatch = scene.palette[token]
+    return swatch === undefined ? token : scheme === "dark" ? swatch.dark ?? swatch.light : swatch.light
+  }
+  const [schemes, ids] = [schemesOf(scene.palette), new Set<string>()]
+  for (const [i, m] of scene.marks.entries()) {
+    if (ids.has(m.id)) report(out, "duplicate-id", m, `mark id ${m.id} is used twice`, { severity: "error" })
+    ids.add(m.id)
+    const b = boxed(m)
+    if (!finite(b)) {
+      report(out, "wrong-value", m, `mark ${m.id} has a number that is not finite`, { severity: "error" })
+      continue
+    }
+    if (b.x < -1 || b.y < -1 || b.x + b.width > scene.width + 1 || b.y + b.height > scene.height + 1) {
+      report(out, "wrong-value", m, `mark ${m.id} runs outside the scene`)
+    }
+    const small = Math.min(b.width, b.height) * scene.fit.scale < 24
+    if (m._tag !== "Text" && (m.role === "node" || m.role === "handle") && m.part !== undefined && small) {
+      report(out, "small-target", m, `${m.id} is under 24 px to press`)
+    }
+    if (m._tag !== "Text") continue
+    const size = m.font.size * scene.fit.scale
+    if (size < 11) report(out, "small-text", m, `${m.id} is ${size.toFixed(1)} px, under 11`)
+    const centre = center(b)
+    const unders = candidates(scene, b, 0).flatMap((k) => {
+      const o = k < i ? scene.marks[k] : undefined
       return o !== undefined && covers(o, centre) ? [o] : []
     })
     for (const scheme of schemes) {
@@ -720,13 +731,13 @@ const check = (scene: Scene.Scene, all: boolean): ReadonlyArray<Problem.Problem>
       const fg = Color.over(colour(m.paint?.fill ?? "text", scheme), bg, m.paint?.opacity)
       const r = Color.ratio(fg, bg)
       if (r !== undefined && r < 4.5) {
-        say("low-contrast", m, `${m.id} (${fg}) on ${bg} in ${scheme} is ${r.toFixed(2)}:1, under 4.5:1`, {
+        report(out, "low-contrast", m, `${m.id} (${fg}) on ${bg} in ${scheme} is ${r.toFixed(2)}:1, under 4.5:1`, {
           expected: 4.5
         })
       }
     }
   }
-  return out
+  return [...out, ...overlapsOf(scene)]
 }
 
 /**

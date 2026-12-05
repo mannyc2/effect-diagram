@@ -14,21 +14,16 @@ import * as Keys from "./keys.ts"
 const BARE = /^[A-Za-z_][\w.-]*$/
 const NUMBER = /^-?(?:\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|Infinity)$|^NaN$/
 const FIELD = /^([A-Za-z_$][\w$-]*)=([\s\S]*)$/
-const RESERVED: ReadonlyArray<string> = ["true", "false", "null", "NaN", "Infinity"]
 const ESCAPES: Readonly<Record<string, string>> = { "\\": "\\\\", "\"": "\\\"", "\n": "\\n", "\r": "\\r", "\t": "\\t" }
+// oxlint-disable-next-line no-control-regex -- JSON/TOML control chars must be escaped
+const CTRL = /[\\"\x00-\x1f\u2028\u2029]/g
 
 /** A JSON string; also a TOML basic string (`Data`'s writer quotes with it). */
-export const quote = (s: string): string => {
-  let out = "\""
-  for (const c of s) {
-    const code = c.charCodeAt(0)
-    const control = code < 0x20 || code === 0x2028 || code === 0x2029
-    out += ESCAPES[c] ?? (control ? `\\u${code.toString(16).padStart(4, "0")}` : c)
-  }
-  return `${out}"`
-}
+export const quote = (s: string): string =>
+  `"${s.replace(CTRL, (c) => ESCAPES[c] ?? `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`)}"`
 
-const bare = (v: unknown): v is string => typeof v === "string" && BARE.test(v) && !RESERVED.includes(v)
+const bare = (v: unknown): v is string =>
+  typeof v === "string" && BARE.test(v) && !/^(?:true|false|null|NaN|Infinity)$/.test(v)
 
 /** JSON with no spaces outside its strings; a number JSON cannot hold is null there. */
 const json = (v: unknown): string => {
@@ -56,17 +51,26 @@ const shape = (catalog: Part.Catalog) => {
   return { colls, labels, main: colls.find((c) => c.ends === undefined), edge: colls.find((c) => c.ends !== undefined) }
 }
 
+const partHead = (s: ReturnType<typeof shape>, c: Keys.Coll, e: Keys.Rec): [Array<string>, Array<string>] => {
+  if (c.ends !== undefined) {
+    const [a, b] = [e[c.ends[0]], e[c.ends[1]]]
+    return bare(a) && bare(b) ? [[a, "->", b], [...c.ends]] : [[], []]
+  }
+  const id = e[c.id]
+  return bare(id) && !s.colls.some((k) => k.key === id) ? [[id], [c.id]] : [[], []]
+}
+
 /** One part's line: its ends or its id, its label quoted, its other fields as `key=value`. */
 const partLine = (s: ReturnType<typeof shape>, c: Keys.Coll, e: Keys.Rec): string => {
-  const [from = "", to = "", label] = [...(c.ends ?? ["", ""]), s.labels.get(c.key)]
-  const ends = c.ends !== undefined && bare(e[from]) && bare(e[to])
-  const named = c.ends === undefined && bare(e[c.id]) && !s.colls.some((k) => k.key === e[c.id])
-  const text = label === undefined ? undefined : e[label]
-  const out = ends ? [String(e[from]), "->", String(e[to])] : named ? [String(e[c.id])] : []
-  // A part labelled by its id (a slice by its label) is written once, as its id, when that is bare.
-  if (typeof text === "string" && !(named && label === c.id)) out.push(quote(text))
-  const used = new Set([...(ends ? [from, to] : named ? [c.id] : []), typeof text === "string" ? label : undefined])
-  for (const [k, v] of Object.entries(e)) if (!used.has(k) && v !== undefined) out.push(`${k}=${token(v)}`)
+  const [out, used] = partHead(s, c, e)
+  const ends = used.length === 2
+  const label = s.labels.get(c.key)
+  if (label !== undefined && typeof e[label] === "string") {
+    // A part labelled by its id (a slice by its label) is written once, as its id, when that is bare.
+    if (used.length !== 1 || label !== c.id) out.push(quote(e[label]))
+    used.push(label)
+  }
+  for (const [k, v] of Object.entries(e)) if (!used.includes(k) && v !== undefined) out.push(`${k}=${token(v)}`)
   return (out.length > 0 && (c === s.main || (c === s.edge && ends)) ? out : [c.key, ...out]).join(" ")
 }
 
@@ -91,33 +95,36 @@ export const read =
     const doc: Record<string, unknown> = {}
     const problems: Array<string> = []
     let header = true
-    text.split(/\r?\n/).forEach((raw, i) => {
-      const t = tokens(raw.trim())
-      if (t.length === 0 || t[0]?.startsWith("#") === true) return
-      const keyed = t[1] !== "->" ? s.colls.find((c) => c.key === t[0]) : undefined
-      const c = header ? undefined : t[1] === "->" ? s.edge : keyed ?? s.main
-      const rest = header || keyed !== undefined ? t.slice(1) : t
-      if (header && t[0] !== name) problems.push(`line ${i + 1}: the first line names the type, ${name}`)
-      if (!header && c === undefined) return void problems.push(`line ${i + 1}: no collection takes ${raw.trim()}`)
-      const e: Record<string, unknown> = {}
-      const [from = "", to = ""] = c?.ends ?? []
-      let k = 0
-      if (c?.ends !== undefined && rest[1] === "->") [e[from], e[to], k] = [rest[0], rest[2], 3]
-      else if (c !== undefined && c.ends === undefined && BARE.test(rest[0] ?? "")) [e[c.id], k] = [rest[0], 1]
-      const label = header ? "title" : s.labels.get(c?.key ?? "")
-      for (const tok of rest.slice(k)) {
+    const fields = (toks: Array<string>, label: string | undefined, line: number, e: Record<string, unknown>) => {
+      for (const tok of toks) {
         const field = FIELD.exec(tok)
         const key = field?.[1] ?? (tok.startsWith("\"") && label !== undefined && !(label in e) ? label : undefined)
         const v = value(field?.[2] ?? tok)
-        if (key === undefined) problems.push(`line ${i + 1}: ${tok} is not a quoted label or a key=value`)
-        else if (Result.isFailure(v)) problems.push(`line ${i + 1}: ${key} does not read: ${v.failure.message}`)
+        if (key === undefined) problems.push(`line ${line}: ${tok} is not a quoted label or a key=value`)
+        else if (Result.isFailure(v)) problems.push(`line ${line}: ${key} does not read: ${v.failure.message}`)
         else e[key] = v.success
       }
-      const list = c === undefined ? undefined : doc[c.key]
-      if (c === undefined) Object.assign(doc, e)
-      else if (Array.isArray(list)) list.push(e)
+    }
+    text.split(/\r?\n/).forEach((raw, i) => {
+      const t = tokens(raw.trim())
+      if (t.length === 0 || t[0]?.startsWith("#") === true) return
+      if (header) {
+        header = false
+        if (t[0] !== name) problems.push(`line ${i + 1}: the first line names the type, ${name}`)
+        return fields(t.slice(1), "title", i + 1, doc)
+      }
+      const keyed = t[1] !== "->" ? s.colls.find((c) => c.key === t[0]) : undefined
+      const c = t[1] === "->" ? s.edge : keyed ?? s.main
+      if (c === undefined) return void problems.push(`line ${i + 1}: no collection takes ${raw.trim()}`)
+      const rest = keyed !== undefined ? t.slice(1) : t
+      const e: Record<string, unknown> = {}
+      let k = 0
+      if (c.ends !== undefined && rest[1] === "->") [e[c.ends[0]], e[c.ends[1]], k] = [rest[0], rest[2], 3]
+      else if (c.ends === undefined && BARE.test(rest[0] ?? "")) [e[c.id], k] = [rest[0], 1]
+      fields(rest.slice(k), s.labels.get(c.key), i + 1, e)
+      const list = doc[c.key]
+      if (Array.isArray(list)) list.push(e)
       else doc[c.key] = [e]
-      header = false
     })
     return problems.length === 0 ? Result.succeed(doc) : Result.fail({ message: problems.join("; ") })
   }

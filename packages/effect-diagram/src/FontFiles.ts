@@ -40,36 +40,38 @@ const glyphs = (v: DataView, cmap: number): Map<number, number> => {
   return out
 }
 
-/** A face's tables from its file, or why they cannot be read. */
-const tableOf = (bytes: Uint8Array): Text.Table | string => {
+/** A face's tables from its file, failing with `FontError` when invalid or unreadable. */
+const tableOf = (family: string, file: string, bytes: Uint8Array): Effect.Effect<Text.Table, Text.FontError> => {
+  const fail = (reason: string) => Effect.fail(new Text.FontError({ family, reason: `${file}: ${reason}` }))
   const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
-  if (bytes.length < 12) return "the file is too short to be a font"
+  if (bytes.length < 12) return fail("the file is too short to be a font")
   const tag = v.getUint32(0)
-  if (tag === 0x774f4632 || tag === 0x774f4646) return "a WOFF file: give the TrueType or OpenType file"
+  if (tag === 0x774f4632 || tag === 0x774f4646) return fail("a WOFF file: give the TrueType or OpenType file")
   const dir = new Map<string, number>()
   for (let i = 0, n = v.getUint16(4); i < n && 28 + i * 16 <= bytes.length; i++) {
     dir.set(String.fromCharCode(...bytes.subarray(12 + i * 16, 16 + i * 16)), v.getUint32(20 + i * 16))
   }
   const [head, hhea, hmtx, cmap] = ["head", "hhea", "hmtx", "cmap"].map((t) => dir.get(t))
   if (head === undefined || hhea === undefined || hmtx === undefined || cmap === undefined) {
-    return "not a TrueType or OpenType font: no head, hhea, hmtx or cmap table"
+    return fail("not a TrueType or OpenType font: no head, hhea, hmtx or cmap table")
   }
-  try {
-    const [metrics, map] = [v.getUint16(hhea + 34), glyphs(v, cmap)]
-    const notdef = v.getUint16(hmtx)
-    return {
-      unitsPerEm: v.getUint16(head + 18),
-      ascent: v.getInt16(hhea + 4),
-      descent: v.getInt16(hhea + 6),
-      advance: (cp) => {
-        const g = map.get(cp)
-        return g === undefined ? notdef : v.getUint16(hmtx + 4 * Math.min(g, metrics - 1))
-      },
-      kern: () => 0
-    }
-  } catch (e) {
-    return `its tables do not read: ${String(e)}`
-  }
+  return Effect.try({
+    try: () => {
+      const [metrics, map] = [v.getUint16(hhea + 34), glyphs(v, cmap)]
+      const notdef = v.getUint16(hmtx)
+      return {
+        unitsPerEm: v.getUint16(head + 18),
+        ascent: v.getInt16(hhea + 4),
+        descent: v.getInt16(hhea + 6),
+        advance: (cp: number) => {
+          const g = map.get(cp)
+          return g === undefined ? notdef : v.getUint16(hmtx + 4 * Math.min(g, metrics - 1))
+        },
+        kern: () => 0
+      }
+    },
+    catch: (e) => new Text.FontError({ family, reason: `${file}: its tables do not read: ${String(e)}` })
+  })
 }
 
 const MIME: Readonly<Record<string, string>> = {
@@ -78,6 +80,15 @@ const MIME: Readonly<Record<string, string>> = {
   woff2: "font/woff2",
   woff: "font/woff"
 }
+
+const loadFace =
+  /*#__PURE__*/ (() =>
+    Effect.fn("FontFiles.loadFace")(function*(fs: FileSystem.FileSystem, family: string, file: string) {
+      const bytes = yield* Effect.mapError(fs.readFile(file), (e) => new Text.FontError({ family, reason: e.message }))
+      const table = yield* tableOf(family, file, bytes)
+      const mime = MIME[/\.(\w+)$/.exec(file)?.[1]?.toLowerCase() ?? ""] ?? "font/ttf"
+      return { table, src: `data:${mime};base64,${Base64.encode(bytes)}` }
+    }))()
 
 /**
  * The `Fonts` service from font files by family; other families are the bundled default face.
@@ -91,16 +102,7 @@ export const layer = (
     Effect.gen(function*() {
       const fs = yield* FileSystem.FileSystem
       const faces = new Map<string, { readonly table: Text.Table; readonly src: string }>()
-      for (const [family, file] of Object.entries(files)) {
-        const bytes = yield* Effect.mapError(
-          fs.readFile(file),
-          (e) => new Text.FontError({ family, reason: e.message })
-        )
-        const table = tableOf(bytes)
-        if (typeof table === "string") return yield* new Text.FontError({ family, reason: `${file}: ${table}` })
-        const mime = MIME[/\.(\w+)$/.exec(file)?.[1]?.toLowerCase() ?? ""] ?? "font/ttf"
-        faces.set(family, { table, src: `data:${mime};base64,${Base64.encode(bytes)}` })
-      }
+      for (const [family, file] of Object.entries(files)) faces.set(family, yield* loadFace(fs, family, file))
       return Text.Fonts.of({
         table: (font) => Effect.succeed(faces.get(font.family)?.table ?? Plain.builtin),
         inline: (font) => Effect.succeed({ ...font, src: faces.get(font.family)?.src ?? geist.src })

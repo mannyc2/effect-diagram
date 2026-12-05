@@ -48,6 +48,7 @@ import * as Engine from "./internal/dragStart.ts"
 import { hash } from "./internal/hash.ts"
 import * as Keys from "./internal/keys.ts"
 import * as Lines from "./internal/lines.ts"
+import * as Served from "./internal/served.ts"
 import * as Look from "./Look.ts"
 import * as Mermaid from "./Mermaid.ts"
 import * as Part from "./Part.ts"
@@ -61,21 +62,23 @@ import type * as Text from "./Text.ts"
 const opt = Schema.optional
 const json = /*#__PURE__*/ Schema.encodeSync(/*#__PURE__*/ Schema.fromJsonString(Schema.Unknown))
 const about = <S extends Schema.Top>(schema: S, description: string): S["Rebuild"] => schema.annotate({ description })
+const field = <S extends Schema.Top>(schema: S, description: string) => about(opt(schema), description)
 
 /** A diagram in a request: a model with its type, Mermaid or line-form text (told apart by the first line), or a ref. */
-export const Input = /*#__PURE__*/ Schema.Union([
-  /*#__PURE__*/ Schema.Struct({ type: Schema.String, model: Schema.Unknown }),
-  Schema.String,
-  /*#__PURE__*/ Schema.Struct({ ref: Schema.String })
-]).annotate({
-  description: "The diagram: {type, model}, Mermaid or line-form text, or {ref} from an earlier answer"
-})
+export const Input = /*#__PURE__*/ about(
+  /*#__PURE__*/ Schema.Union([
+    /*#__PURE__*/ Schema.Struct({ type: Schema.String, model: Schema.Unknown }),
+    Schema.String,
+    /*#__PURE__*/ Schema.Struct({ ref: Schema.String })
+  ]),
+  "The diagram: {type, model}, Mermaid or line-form text, or {ref} from an earlier answer"
+)
 export type Input = typeof Input.Type
 
 /** How an answer carries the diagram back. */
 export const Reply = /*#__PURE__*/ Schema.Literals(["lines", "json", "none"])
-const reply = /*#__PURE__*/ about(
-  /*#__PURE__*/ opt(Reply),
+const reply = /*#__PURE__*/ field(
+  Reply,
   "How the answer carries the diagram: lines (the line form, the default), json, or none"
 )
 export type Reply = typeof Reply.Type
@@ -83,10 +86,11 @@ export type Reply = typeof Reply.Type
 const problems = /*#__PURE__*/ Schema.Array(Problem.Problem)
 const ref = /*#__PURE__*/ about(Schema.String, "Send {ref} instead of the whole diagram next time")
 const png = /*#__PURE__*/ opt(Schema.Uint8Array)
+const optStr = /*#__PURE__*/ opt(Schema.String)
 
 export const GuideParams = /*#__PURE__*/ Schema.Struct({
-  type: /*#__PURE__*/ about(/*#__PURE__*/ opt(Schema.String), "A type's name: its JSON Schema, example and codes"),
-  need: /*#__PURE__*/ about(/*#__PURE__*/ opt(Schema.String), "What the picture must show, in words: which type fits")
+  type: /*#__PURE__*/ field(Schema.String, "A type's name: its JSON Schema, example and codes"),
+  need: /*#__PURE__*/ field(Schema.String, "What the picture must show, in words: which type fits")
 })
 export type GuideParams = typeof GuideParams.Type
 
@@ -94,18 +98,18 @@ export const GuideResult = /*#__PURE__*/ Schema.Struct({
   types: /*#__PURE__*/ opt(/*#__PURE__*/ Schema.Array(
     /*#__PURE__*/ Schema.Struct({ type: Schema.String, use: Schema.String, avoid: Schema.String })
   )),
-  advice: /*#__PURE__*/ opt(Schema.String),
+  advice: optStr,
   schema: /*#__PURE__*/ opt(/*#__PURE__*/ Schema.Struct({
     dialect: /*#__PURE__*/ Schema.Literal("draft-2020-12"),
     schema: /*#__PURE__*/ Schema.Record(Schema.String, Schema.Unknown),
     definitions: /*#__PURE__*/ Schema.Record(Schema.String, /*#__PURE__*/ Schema.Record(Schema.String, Schema.Unknown))
   })),
-  example: /*#__PURE__*/ opt(Schema.String),
+  example: optStr,
   codes: /*#__PURE__*/ opt(/*#__PURE__*/ Schema.Array(/*#__PURE__*/ Schema.Struct({
     code: Problem.CodeSchema,
     severity: Problem.Severity,
     summary: Schema.String,
-    fix: /*#__PURE__*/ opt(Schema.String)
+    fix: optStr
   })))
 })
 export type GuideResult = typeof GuideResult.Type
@@ -115,7 +119,7 @@ export type CheckParams = typeof CheckParams.Type
 
 export const CheckResult = /*#__PURE__*/ Schema.Struct({
   ok: Schema.Boolean,
-  type: /*#__PURE__*/ opt(Schema.String),
+  type: optStr,
   problems,
   diagram: /*#__PURE__*/ opt(Schema.Unknown),
   summary: Schema.String,
@@ -125,17 +129,17 @@ export type CheckResult = typeof CheckResult.Type
 
 export const DrawParams = /*#__PURE__*/ Schema.Struct({
   diagram: Input,
-  as: /*#__PURE__*/ about(
-    /*#__PURE__*/ opt(/*#__PURE__*/ Schema.Literals(["png", "svg", "scene", "parts", "words"])),
+  as: /*#__PURE__*/ field(
+    /*#__PURE__*/ Schema.Literals(["png", "svg", "scene", "parts", "words"]),
     "What to draw: a png to look at (the default), svg, the scene, the parts with their boxes, or words"
   ),
-  width: /*#__PURE__*/ about(/*#__PURE__*/ opt(Schema.Finite), "The room in CSS px; the diagram re-forms to fit it"),
-  widths: /*#__PURE__*/ about(
-    /*#__PURE__*/ opt(/*#__PURE__*/ Schema.Array(Schema.Finite)),
+  width: /*#__PURE__*/ field(Schema.Finite, "The room in CSS px; the diagram re-forms to fit it"),
+  widths: /*#__PURE__*/ field(
+    /*#__PURE__*/ Schema.Array(Schema.Finite),
     "Up to six widths side by side in one image, to see how the diagram re-forms"
   ),
-  look: /*#__PURE__*/ about(/*#__PURE__*/ opt(Look.override), "A look override: palette, metrics and rules"),
-  scheme: /*#__PURE__*/ about(/*#__PURE__*/ opt(/*#__PURE__*/ Schema.Literals(["light", "dark"])), "light or dark")
+  look: /*#__PURE__*/ field(Look.override, "A look override: palette, metrics and rules"),
+  scheme: /*#__PURE__*/ field(/*#__PURE__*/ Schema.Literals(["light", "dark"]), "light or dark")
 })
 export type DrawParams = typeof DrawParams.Type
 
@@ -145,7 +149,7 @@ export const DrawResult = /*#__PURE__*/ Schema.Struct({
   problems,
   words: Schema.String,
   png,
-  svg: /*#__PURE__*/ opt(Schema.String),
+  svg: optStr,
   scene: /*#__PURE__*/ opt(Scene.schema),
   /** Every addressable part with its pointer, role, label and box, so a model never invents coordinates. */
   parts: /*#__PURE__*/ opt(/*#__PURE__*/ Schema.Array(
@@ -157,11 +161,8 @@ export type DrawResult = typeof DrawResult.Type
 
 export const EditParams = /*#__PURE__*/ Schema.Struct({
   diagram: Input,
-  ops: /*#__PURE__*/ about(/*#__PURE__*/ opt(Patch.Patch), "JSON Patch: add, remove, replace; id-pointers welcome"),
-  lines: /*#__PURE__*/ about(
-    /*#__PURE__*/ opt(Schema.String),
-    "Line-form lines: each upserts one part by its key, and -key removes one"
-  ),
+  ops: /*#__PURE__*/ field(Patch.Patch, "JSON Patch: add, remove, replace; id-pointers welcome"),
+  lines: /*#__PURE__*/ field(Schema.String, "Line-form lines: each upserts one part by its key, and -key removes one"),
   reply
 })
 export type EditParams = typeof EditParams.Type
@@ -179,8 +180,8 @@ export type EditResult = typeof EditResult.Type
 export const DiffParams = /*#__PURE__*/ Schema.Struct({
   before: Input,
   after: Input,
-  as: /*#__PURE__*/ about(
-    /*#__PURE__*/ opt(/*#__PURE__*/ Schema.Literals(["words", "patch", "png"])),
+  as: /*#__PURE__*/ field(
+    /*#__PURE__*/ Schema.Literals(["words", "patch", "png"]),
     "words and the patch (the default), or a png of both side by side as well"
   )
 })
@@ -262,9 +263,6 @@ export const refs = (options?: { readonly capacity?: number | undefined }): Laye
 /** What every verb needs: refs, text metrics, fonts, a rasterizer; the types served are `Diagram.Types`. */
 export type Requirements = Refs | Text.TextMetrics | Text.Fonts | Png.Rasterizer
 
-// oxlint-disable-next-line typescript/no-explicit-any -- as `Diagram.Types`
-type Served = Diagram.Any | Mermaid.Codec<any>
-const typeOf = (t: Served): Diagram.Any => (Diagram.isDiagram(t) ? t : t.diagram)
 const said = (code: Problem.Code, message: string, severity: Problem.Severity = "error"): Problem.Problem => ({
   code,
   severity,
@@ -283,6 +281,8 @@ const linesOf = (d: Diagram.Any, model: unknown): string =>
   Result.getOrElse(Lines.print(d.catalog, d.name)(encoded(d, model)), () => "")
 const replyOf = (d: Diagram.Any, model: unknown, reply: Reply | undefined): unknown =>
   reply === "none" ? undefined : reply === "json" ? encoded(d, model) : linesOf(d, model)
+const putRef = (d: Diagram.Any, model: unknown): Effect.Effect<string, never, Refs> =>
+  Refs.useSync((r) => r.put({ type: d.name, model: encoded(d, model) }))
 
 interface Read {
   readonly diagram: Diagram.Any
@@ -297,9 +297,12 @@ const HEADER = /^([\w-]+)(?:\s*$|\s+(?:"|[A-Za-z_$][\w$-]*=))/
 const read = (input: Input): Effect.Effect<Read | ReadonlyArray<Problem.Problem>, never, Refs> =>
   Effect.gen(function*() {
     const served = yield* Diagram.Types
-    const named = (name: string) => served.map(typeOf).find((d) => d.name === name)
+    const named = (name: string) => served.map(Served.typeOf).find((d) => d.name === name)
     const unknown = (name: string) =>
-      said("unsupported", `no type here is named ${name}; served: ${served.map((t) => typeOf(t).name).join(", ")}`)
+      said(
+        "unsupported",
+        `no type here is named ${name}; served: ${served.map((t) => Served.typeOf(t).name).join(", ")}`
+      )
     if (typeof input !== "string") {
       const given = "ref" in input ? (yield* Refs).get(input.ref) : input
       if (given === undefined) return [said("dangling-ref", "no recent diagram has that ref: send the diagram itself")]
@@ -312,8 +315,7 @@ const read = (input: Input): Effect.Effect<Read | ReadonlyArray<Problem.Problem>
     if (lines !== undefined && asLines !== undefined && Result.isSuccess(asLines)) {
       return { diagram: lines, model: asLines.success, problems: [] }
     }
-    // oxlint-disable-next-line typescript/no-explicit-any -- as `Diagram.Types`
-    const codecs = served.filter((t): t is Mermaid.Codec<any> => !Diagram.isDiagram(t))
+    const codecs = served.filter(Served.isCodec)
     const mermaid = Mermaid.read(codecs)(input)
     if (Result.isSuccess(mermaid)) {
       const diagram = named(mermaid.success.type)
@@ -351,6 +353,13 @@ const changesOf = (d: Diagram.Any, patch: Patch.Patch): string => {
   return patch.length === 0 ? "no change" : patch.map((op) => op.description ?? `${done(op)} ${part(op)}`).join("; ")
 }
 
+const removeOp = (colls: ReadonlyArray<Keys.Coll>, line: string): Patch.Operation => {
+  const [a = "", b = "", c = ""] = line.slice(1).trim().split(/\s+/)
+  const keyed = b !== "->" && b !== "" ? colls.find((k) => k.key === a) : undefined
+  const coll = b === "->" ? colls.find((k) => k.ends !== undefined) : keyed ?? colls.find((k) => !k.ends)
+  return { op: "remove", path: Keys.pointer([coll?.key ?? "", b === "->" ? `${a}->${c}` : keyed ? b : a]) }
+}
+
 /** Line-form edit lines as a patch against a model: each line upserts one part by its key, `-key` removes one. */
 const linesPatch = (d: Diagram.Any, model: unknown, text: string): Patch.Patch | Problem.Problem => {
   const colls = Keys.collsOf(d.catalog)
@@ -358,10 +367,7 @@ const linesPatch = (d: Diagram.Any, model: unknown, text: string): Patch.Patch |
   for (const line of text.split(/\r?\n/).map((l) => l.trim())) {
     if (line === "" || line.startsWith("#")) continue
     if (line.startsWith("-")) {
-      const [a = "", b = "", c = ""] = line.slice(1).trim().split(/\s+/)
-      const keyed = b !== "->" && b !== "" ? colls.find((k) => k.key === a) : undefined
-      const coll = b === "->" ? colls.find((k) => k.ends !== undefined) : keyed ?? colls.find((k) => !k.ends)
-      ops.push({ op: "remove", path: Keys.pointer([coll?.key ?? "", b === "->" ? `${a}->${c}` : keyed ? b : a]) })
+      ops.push(removeOp(colls, line))
       continue
     }
     const r = Lines.read(d.catalog, d.name)(`${d.name}\n${line}`)
@@ -370,11 +376,11 @@ const linesPatch = (d: Diagram.Any, model: unknown, text: string): Patch.Patch |
       for (const e of Keys.elementsOf(r.success, c.key)) {
         const [key = "#"] = Keys.keysOf([e], c)
         const known = !key.startsWith("#") && Keys.indexOf(colls, model, c.key, key) >= 0
-        ops.push(
-          known
-            ? { op: "replace", path: Keys.pointer([c.key, key]), value: Keys.toJson(e) }
-            : { op: "add", path: Keys.pointer([c.key, "-"]), value: Keys.toJson(e) }
-        )
+        ops.push({
+          op: known ? "replace" : "add",
+          path: Keys.pointer([c.key, known ? key : "-"]),
+          value: Keys.toJson(e)
+        })
       }
     }
   }
@@ -398,11 +404,19 @@ const sheet = (scenes: ReadonlyArray<Scene.Scene>): Scene.Scene => {
   return { ...first, width: x - 24, height: Math.max(...scenes.map((s) => s.height)), marks, palette }
 }
 
-/** The scene as a PNG, or the problem that kept it from one. */
-const pngOf = (scene: Scene.Scene, scheme: "light" | "dark" | undefined, look: Look.Look | undefined) =>
-  Effect.match(Png.write(scene, { scheme, look }), {
-    onFailure: (e) => ({ problem: said("unsupported", `no PNG: ${e.reason}`, "warning") }),
-    onSuccess: (bytes) => ({ png: bytes })
+/** Attaches an output (`SVG` or `PNG`) to a verb result, or records why it could not be built. */
+const withOut = <R extends { readonly problems: ReadonlyArray<Problem.Problem> }, V, Out, Req>(
+  result: R,
+  kind: string,
+  eff: Effect.Effect<V, { readonly reason: string }, Req>,
+  attach: (value: V) => Out
+) =>
+  Effect.match(eff, {
+    onFailure: (e) => ({
+      ...result,
+      problems: [...result.problems, said("unsupported", `no ${kind}: ${e.reason}`, "warning")]
+    }),
+    onSuccess: attach
   })
 
 // dprint-ignore: English glue words ignored when ranking types by a need
@@ -412,148 +426,150 @@ const STOP = /*#__PURE__*/ new Set([
   "other", "some", "any", "but", "about", "each"
 ])
 
-export const guide = (params: GuideParams): Effect.Effect<GuideResult> =>
-  Effect.gen(function*() {
-    const all = (yield* Diagram.Types).map(typeOf)
-    const types = all.map((d) => ({ type: d.name, use: d.guide.use, avoid: d.guide.avoid }))
-    const d = all.find((t) => t.name === params.type)
-    if (params.type !== undefined) {
-      return d === undefined
-        ? { types, advice: `No type here is named ${params.type}: pick one of these.` }
-        : {
-          advice: instructions,
-          schema: Diagram.toJsonSchema(d),
-          example: linesOf(d, d.guide.example),
-          codes: [...Problem.codes, ...d.codes]
-        }
-    }
-    if (params.need === undefined) return { types, advice: instructions }
-    const words = (s: string) => new Set((s.toLowerCase().match(/[a-z]{3,}/g) ?? []).filter((w) => !STOP.has(w)))
-    const df = new Map<string, number>()
-    for (const t of types) for (const w of words(t.use)) df.set(w, (df.get(w) ?? 0) + 1)
-    const idf = (w: string) => Math.log((types.length + 1) / (df.get(w) ?? 1))
-    const need = words(params.need)
-    const sum = (ws: ReadonlySet<string>) => [...ws].reduce((s, w) => s + (need.has(w) ? idf(w) : 0), 0)
-    const score = (t: (typeof types)[number]) =>
-      sum(words(t.use)) - sum(words(t.avoid)) + (need.has(t.type.toLowerCase()) ? 3 * Math.log(types.length + 1) : 0)
-    const ranked = types.map((t) => ({ t, s: score(t) })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s)
-    const best = ranked[0]?.t
-    return best === undefined
-      ? { types, advice: "No type fits these words: no diagram is an answer, and prose or a table may say it better." }
-      : { types: ranked.slice(0, 3).map((x) => x.t), advice: `${best.type} fits best: ${best.use}` }
-  })
-
-export const check = (params: CheckParams): Effect.Effect<CheckResult, never, Refs> =>
-  Effect.gen(function*() {
-    const r = yield* read(params.diagram)
-    if (!isRead(r)) return { ok: false, problems: r, summary: errors(r), ref: "" }
-    const problems = [...r.problems, ...Diagram.problems(r.diagram)(r.model)]
-    const { model } = Diagram.salvage(r.diagram)(r.model)
-    return {
-      ok: !problems.some(Problem.isError),
-      type: r.diagram.name,
-      problems,
-      diagram: replyOf(r.diagram, model, params.reply),
-      summary: `${r.diagram.name}, ${sizeOf(r.diagram, encoded(r.diagram, model))}: ${errors(problems)}`,
-      ref: (yield* Refs).put({ type: r.diagram.name, model: encoded(r.diagram, r.model) })
-    }
-  })
-
-export const draw = (params: DrawParams): Effect.Effect<DrawResult, never, Requirements> =>
-  Effect.gen(function*() {
-    const r = yield* read(params.diagram)
-    if (!isRead(r)) return { problems: r, words: errors(r), ref: "" }
-    const ref = (yield* Refs).put({ type: r.diagram.name, model: encoded(r.diagram, r.model) })
-    const look = params.look === undefined ? undefined : Look.merge(Look.standard, params.look)
-    const widths = params.widths?.slice(0, 6) ?? [params.width]
-    const drawn = yield* Effect.forEach(widths, (width) => Diagram.drawUnknown(r.diagram)(r.model, { width, look }), {
-      concurrency: 1
-    })
-    const scene = drawn[0]?.scene ?? Scene.empty(0, 0)
-    // A served type whose drawing says nothing is described from its catalog.
-    const words = scene.description || Diagram.describe(r.diagram)(Diagram.salvage(r.diagram)(r.model).model)
-    const result = { problems: [...r.problems, ...(drawn[0]?.problems ?? [])], words, ref }
-    const as = params.as ?? "png"
-    if (as === "words") return result
-    if (as === "scene") return { ...result, scene }
-    if (as === "parts") {
-      const parts = Scene.parts(scene).map((p) => {
-        const cut = p.part.indexOf("/")
-        const box: readonly [number, number, number, number] = [p.box.x, p.box.y, p.box.width, p.box.height]
-        return { at: Keys.pointer([p.part.slice(0, cut), p.part.slice(cut + 1)]), role: p.role, label: p.label, box }
-      })
-      return { ...result, parts }
-    }
-    const whole = sheet(drawn.map((d) => d.scene))
-    if (as === "svg") {
-      const svg = yield* Effect.result(Svg.writeWithFonts(whole, { scheme: params.scheme ?? "light" }))
-      return Result.isSuccess(svg)
-        ? { ...result, svg: svg.success }
-        : { ...result, problems: [...result.problems, said("unsupported", `no SVG: ${svg.failure.reason}`, "warning")] }
-    }
-    const out = yield* pngOf(whole, params.scheme, look)
-    return "png" in out ? { ...result, png: out.png } : { ...result, problems: [...result.problems, out.problem] }
-  })
-
-export const edit = (params: EditParams): Effect.Effect<EditResult, never, Refs> =>
-  Effect.gen(function*() {
-    const r = yield* read(params.diagram)
-    const refused = (problems: ReadonlyArray<Problem.Problem>) => ({
-      ok: false,
-      problems,
-      changes: `nothing changed: ${errors(problems)}`,
-      undo: []
-    })
-    if (!isRead(r)) return { ...refused(r), ref: "" }
-    const refs = yield* Refs
-    const ops = params.ops ?? linesPatch(r.diagram, r.model, params.lines ?? "")
-    const next = "code" in ops
-      ? Result.fail([ops])
-      : Result.mapError(Patch.applyUnknown(r.diagram)(r.model, ops), problemsOf)
-    if ("code" in ops || Result.isFailure(next)) {
-      const model = Diagram.salvage(r.diagram)(r.model).model
-      return {
-        ...refused([...r.problems, ...(Result.isFailure(next) ? next.failure : [])]),
-        diagram: replyOf(r.diagram, model, params.reply),
-        ref: refs.put({ type: r.diagram.name, model: encoded(r.diagram, r.model) })
+export const guide: (params: GuideParams) => Effect.Effect<GuideResult> = /*#__PURE__*/ Effect.fn(
+  "effect-diagram/Agent/guide"
+)(function*(params) {
+  const all = (yield* Diagram.Types).map(Served.typeOf)
+  const types = all.map((d) => ({ type: d.name, use: d.guide.use, avoid: d.guide.avoid }))
+  const d = all.find((t) => t.name === params.type)
+  if (params.type !== undefined) {
+    return d === undefined
+      ? { types, advice: `No type here is named ${params.type}: pick one of these.` }
+      : {
+        advice: instructions,
+        schema: Diagram.toJsonSchema(d),
+        example: linesOf(d, d.guide.example),
+        codes: [...Problem.codes, ...d.codes]
       }
-    }
-    return {
-      ok: true,
-      problems: [...r.problems, ...Diagram.problems(r.diagram)(encoded(r.diagram, next.success))],
-      diagram: replyOf(r.diagram, next.success, params.reply),
-      changes: changesOf(r.diagram, ops),
-      undo: Patch.invert(r.diagram)(r.model, ops),
-      ref: refs.put({ type: r.diagram.name, model: encoded(r.diagram, next.success) })
-    }
-  })
+  }
+  if (params.need === undefined) return { types, advice: instructions }
+  const words = (s: string) => new Set((s.toLowerCase().match(/[a-z]{3,}/g) ?? []).filter((w) => !STOP.has(w)))
+  const df = new Map<string, number>()
+  for (const t of types) for (const w of words(t.use)) df.set(w, (df.get(w) ?? 0) + 1)
+  const idf = (w: string) => Math.log((types.length + 1) / (df.get(w) ?? 1))
+  const need = words(params.need)
+  const sum = (ws: ReadonlySet<string>) => [...ws].reduce((s, w) => s + (need.has(w) ? idf(w) : 0), 0)
+  const score = (t: (typeof types)[number]) =>
+    sum(words(t.use)) - sum(words(t.avoid)) + (need.has(t.type.toLowerCase()) ? 3 * Math.log(types.length + 1) : 0)
+  const ranked = types.map((t) => ({ t, s: score(t) })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s)
+  const best = ranked[0]?.t
+  return best === undefined
+    ? { types, advice: "No type fits these words: no diagram is an answer, and prose or a table may say it better." }
+    : { types: ranked.slice(0, 3).map((x) => x.t), advice: `${best.type} fits best: ${best.use}` }
+})
 
-export const diff = (params: DiffParams): Effect.Effect<DiffResult, never, Requirements> =>
-  Effect.gen(function*() {
-    const [a, b] = [yield* read(params.before), yield* read(params.after)]
-    if (!isRead(a) || !isRead(b)) {
-      const problems = [...(isRead(a) ? [] : a), ...(isRead(b) ? [] : b)]
-      return { problems, words: errors(problems), patch: [] }
-    }
-    if (a.diagram !== b.diagram) {
-      const p = said("wrong-value", `before is a ${a.diagram.name} and after a ${b.diagram.name}: diff takes one type`)
-      return { problems: [p], words: p.message, patch: [] }
-    }
-    const [x, y] = [Diagram.salvage(a.diagram)(a.model).model, Diagram.salvage(b.diagram)(b.model).model]
-    const patch = Patch.diff(a.diagram)(x, y)
-    const result = { problems: [...a.problems, ...b.problems], words: changesOf(a.diagram, patch), patch }
-    if (params.as !== "png") return result
-    const sides = yield* Effect.forEach([x, y], (m) => Diagram.draw(a.diagram)(m), { concurrency: 1 })
-    const out = yield* pngOf(sheet(sides.map((s) => s.scene)), undefined, undefined)
-    return "png" in out ? { ...result, png: out.png } : { ...result, problems: [...result.problems, out.problem] }
+export const check: (params: CheckParams) => Effect.Effect<CheckResult, never, Refs> = /*#__PURE__*/ Effect.fn(
+  "effect-diagram/Agent/check"
+)(function*(params) {
+  const r = yield* read(params.diagram)
+  if (!isRead(r)) return { ok: false, problems: r, summary: errors(r), ref: "" }
+  const problems = [...r.problems, ...Diagram.problems(r.diagram)(r.model)]
+  const { model } = Diagram.salvage(r.diagram)(r.model)
+  return {
+    ok: !problems.some(Problem.isError),
+    type: r.diagram.name,
+    problems,
+    diagram: replyOf(r.diagram, model, params.reply),
+    summary: `${r.diagram.name}, ${sizeOf(r.diagram, encoded(r.diagram, model))}: ${errors(problems)}`,
+    ref: yield* putRef(r.diagram, r.model)
+  }
+})
+
+export const draw: (params: DrawParams) => Effect.Effect<DrawResult, never, Requirements> = /*#__PURE__*/ Effect.fn(
+  "effect-diagram/Agent/draw"
+)(function*(params) {
+  const r = yield* read(params.diagram)
+  if (!isRead(r)) return { problems: r, words: errors(r), ref: "" }
+  const ref = yield* putRef(r.diagram, r.model)
+  const look = params.look === undefined ? undefined : Look.merge(Look.standard, params.look)
+  const widths = params.widths?.slice(0, 6) ?? [params.width]
+  const drawn = yield* Effect.forEach(widths, (width) => Diagram.drawUnknown(r.diagram)(r.model, { width, look }), {
+    concurrency: 1
   })
+  const scene = drawn[0]?.scene ?? Scene.empty(0, 0)
+  // A served type whose drawing says nothing is described from its catalog.
+  const words = scene.description || Diagram.describe(r.diagram)(Diagram.salvage(r.diagram)(r.model).model)
+  const result = { problems: [...r.problems, ...(drawn[0]?.problems ?? [])], words, ref }
+  const as = params.as ?? "png"
+  if (as === "words") return result
+  if (as === "scene") return { ...result, scene }
+  if (as === "parts") {
+    const parts = Scene.parts(scene).map((p) => {
+      const cut = p.part.indexOf("/")
+      const box: readonly [number, number, number, number] = [p.box.x, p.box.y, p.box.width, p.box.height]
+      return { at: Keys.pointer([p.part.slice(0, cut), p.part.slice(cut + 1)]), role: p.role, label: p.label, box }
+    })
+    return { ...result, parts }
+  }
+  const whole = sheet(drawn.map((d) => d.scene))
+  if (as === "svg") {
+    return yield* withOut(result, "SVG", Svg.writeWithFonts(whole, { scheme: params.scheme ?? "light" }), (svg) => ({
+      ...result,
+      svg
+    }))
+  }
+  return yield* withOut(result, "PNG", Png.write(whole, { scheme: params.scheme, look }), (png) => ({ ...result, png }))
+})
+
+export const edit: (params: EditParams) => Effect.Effect<EditResult, never, Refs> = /*#__PURE__*/ Effect.fn(
+  "effect-diagram/Agent/edit"
+)(function*(params) {
+  const r = yield* read(params.diagram)
+  const refused = (problems: ReadonlyArray<Problem.Problem>) => ({
+    ok: false,
+    problems,
+    changes: `nothing changed: ${errors(problems)}`,
+    undo: []
+  })
+  if (!isRead(r)) return { ...refused(r), ref: "" }
+  const ops = params.ops ?? linesPatch(r.diagram, r.model, params.lines ?? "")
+  const next = "code" in ops
+    ? Result.fail([ops])
+    : Result.mapError(Patch.applyUnknown(r.diagram)(r.model, ops), problemsOf)
+  if ("code" in ops || Result.isFailure(next)) {
+    const model = Diagram.salvage(r.diagram)(r.model).model
+    return {
+      ...refused([...r.problems, ...(Result.isFailure(next) ? next.failure : [])]),
+      diagram: replyOf(r.diagram, model, params.reply),
+      ref: yield* putRef(r.diagram, r.model)
+    }
+  }
+  return {
+    ok: true,
+    problems: [...r.problems, ...Diagram.problems(r.diagram)(encoded(r.diagram, next.success))],
+    diagram: replyOf(r.diagram, next.success, params.reply),
+    changes: changesOf(r.diagram, ops),
+    undo: Patch.invert(r.diagram)(r.model, ops),
+    ref: yield* putRef(r.diagram, next.success)
+  }
+})
+
+export const diff: (params: DiffParams) => Effect.Effect<DiffResult, never, Requirements> = /*#__PURE__*/ Effect.fn(
+  "effect-diagram/Agent/diff"
+)(function*(params) {
+  const [a, b] = [yield* read(params.before), yield* read(params.after)]
+  if (!isRead(a) || !isRead(b)) {
+    const problems = [...(isRead(a) ? [] : a), ...(isRead(b) ? [] : b)]
+    return { problems, words: errors(problems), patch: [] }
+  }
+  if (a.diagram !== b.diagram) {
+    const p = said("wrong-value", `before is a ${a.diagram.name} and after a ${b.diagram.name}: diff takes one type`)
+    return { problems: [p], words: p.message, patch: [] }
+  }
+  const [x, y] = [Diagram.salvage(a.diagram)(a.model).model, Diagram.salvage(b.diagram)(b.model).model]
+  const patch = Patch.diff(a.diagram)(x, y)
+  const result = { problems: [...a.problems, ...b.problems], words: changesOf(a.diagram, patch), patch }
+  if (params.as !== "png") return result
+  const sides = yield* Effect.forEach([x, y], (m) => Diagram.draw(a.diagram)(m), { concurrency: 1 })
+  return yield* withOut(result, "PNG", Png.write(sheet(sides.map((s) => s.scene))), (png) => ({ ...result, png }))
+})
 
 /** A press at a part's centre, as the board tests whether a part moves. */
 const CENTRE = { u: 0.5, v: 0.5, end: undefined }
 const ENDS = [{ u: 0, v: 0, end: "from" }, { u: 0, v: 0, end: "to" }] as const
 
-export const moves = (params: MovesParams): Effect.Effect<MovesResult, never, Refs | Text.TextMetrics> =>
-  Effect.gen(function*() {
+export const moves: (params: MovesParams) => Effect.Effect<MovesResult, never, Refs | Text.TextMetrics> =
+  /*#__PURE__*/ Effect.fn("effect-diagram/Agent/moves")(function*(params) {
     const r = yield* read(params.diagram)
     if (!isRead(r)) return { problems: r, choices: [] }
     const { model, problems } = Diagram.salvage(r.diagram)(r.model)
@@ -631,18 +647,6 @@ export const toolkit: Toolkit.Toolkit<Tools> = /*#__PURE__*/ Toolkit.make(
   /*#__PURE__*/ tool("moves", MovesParams, MovesResult)
 )
 
-/** A tool's arguments through the verb's Schema; arguments it refuses are a problem in the verb's own answer. */
-const through = <P, A, R>(
-  schema: Schema.Codec<P, unknown>,
-  verb: (params: P) => Effect.Effect<A, never, R>,
-  refused: (problem: Problem.Problem) => A
-) =>
-(input: unknown): Effect.Effect<A, never, R> =>
-  Effect.flatMap(
-    Effect.result(Schema.decodeUnknownEffect(Schema.toCodecJson(schema))(input)),
-    (r) => (Result.isSuccess(r) ? verb(r.success) : Effect.succeed(refused(said("wrong-value", r.failure.message))))
-  )
-
 /**
  * The Toolkit's handlers: each tool runs its verb in the context the layer is built in (the host's types, fonts and
  * rasterizer), since a tool's handler has no requirements of its own.
@@ -655,7 +659,14 @@ export const toolkitLayer: Layer.Layer<Tool.HandlersFor<Tools>, never, Requireme
       verb: (params: P) => Effect.Effect<A, never, Requirements>,
       refused: (problem: Problem.Problem) => A
     ) =>
-    (input: unknown) => Effect.provideContext(through(schema, verb, refused)(input), context)
+    (input: unknown) =>
+      Effect.flatMap(
+        Effect.result(Schema.decodeUnknownEffect(Schema.toCodecJson(schema))(input)),
+        (r) =>
+          Result.isSuccess(r)
+            ? Effect.provideContext(verb(r.success), context)
+            : Effect.succeed(refused(said("wrong-value", r.failure.message)))
+      )
     return {
       guide: run(GuideParams, guide, (p) => ({ advice: p.message })),
       check: run(CheckParams, check, (p) => ({ ok: false, problems: [p], summary: p.message, ref: "" })),
@@ -687,7 +698,14 @@ const pictured = <A extends { readonly png?: Uint8Array | undefined }>(schema: S
   }
 }
 
-const registrations = (options: McpOptions | undefined) => {
+const PROTOCOLS = [
+  McpProtocol.v2025_11_25,
+  McpProtocol.v2025_06_18,
+  McpProtocol.v2025_03_26,
+  McpProtocol.v2024_11_05
+] as const
+
+const mcpBase = (options: McpOptions | undefined) => {
   const one = {
     guide: McpServer.toolkit(Toolkit.make(toolkit.tools.guide)),
     check: McpServer.toolkit(Toolkit.make(toolkit.tools.check)),
@@ -696,30 +714,22 @@ const registrations = (options: McpOptions | undefined) => {
     diff: McpServer.toolkit(Toolkit.make(toolkit.tools.diff), { content: { diff: pictured(DiffResult) } }),
     moves: McpServer.toolkit(Toolkit.make(toolkit.tools.moves))
   }
-  const verbs = options?.verbs ?? ["guide", "check", "draw", "edit"]
-  const chosen = verbs.map((v) => one[v])
-  return Layer.provide(Layer.mergeAll(Layer.empty, ...chosen), toolkitLayer)
+  const chosen = (options?.verbs ?? ["guide", "check", "draw", "edit"]).map((v) => one[v])
+  return {
+    name: options?.name ?? "effect-diagram",
+    version: options?.version ?? "1.0.0",
+    instructions,
+    protocols: PROTOCOLS,
+    registrations: Layer.provide(Layer.mergeAll(Layer.empty, ...chosen), toolkitLayer)
+  }
 }
-
-const PROTOCOLS = [
-  McpProtocol.v2025_11_25,
-  McpProtocol.v2025_06_18,
-  McpProtocol.v2025_03_26,
-  McpProtocol.v2024_11_05
-] as const
 
 /**
  * The MCP server over stdio (`effect-diagram mcp`).
  * @stability unstable
  */
 export const mcpStdio = (options?: McpOptions): Layer.Layer<never, never, Stdio.Stdio | Requirements> =>
-  Layer.orDie(McpServer.layerStdio({
-    name: options?.name ?? "effect-diagram",
-    version: options?.version ?? "1.0.0",
-    instructions,
-    protocols: PROTOCOLS,
-    registrations: registrations(options)
-  }))
+  Layer.orDie(McpServer.layerStdio(mcpBase(options)))
 
 /**
  * The MCP server on an HttpRouter (a docs site's `/mcp`, so a visitor's agent can add it by URL).
@@ -729,12 +739,8 @@ export const mcpHttp = (
   options?: McpOptions & { readonly path?: string | undefined }
 ): Layer.Layer<never, never, HttpRouter.HttpRouter | Requirements> =>
   Layer.orDie(McpServer.layerHttp({
-    name: options?.name ?? "effect-diagram",
-    version: options?.version ?? "1.0.0",
-    instructions,
-    path: options?.path === undefined ? "/mcp" : `/${options.path.replace(/^\/+/, "")}`,
-    protocols: PROTOCOLS,
-    registrations: registrations(options)
+    ...mcpBase(options),
+    path: options?.path === undefined ? "/mcp" : `/${options.path.replace(/^\/+/, "")}`
   }))
 
 /** The loop an agent is told to follow, in the server instructions and the skill. */
@@ -764,26 +770,9 @@ export const skill = (types: ReadonlyArray<Diagram.Any>): Skill.Skill => {
     ),
     files: Object.fromEntries(types.map((d) => [
       `types/${d.name}.md`,
-      [
-        `# ${d.name}`,
-        "",
-        `Use: ${d.guide.use}`,
-        "",
-        `Avoid: ${d.guide.avoid}`,
-        "",
-        "Example, in the line form:",
-        "",
-        "```",
-        linesOf(d, d.guide.example).trimEnd(),
-        "```",
-        "",
-        "JSON Schema:",
-        "",
-        "```json",
-        pretty(Diagram.toJsonSchema(d)),
-        "```",
-        ""
-      ].join("\n")
+      `# ${d.name}\n\nUse: ${d.guide.use}\n\nAvoid: ${d.guide.avoid}\n\nExample, in the line form:\n\n\`\`\`\n${
+        linesOf(d, d.guide.example).trimEnd()
+      }\n\`\`\`\n\nJSON Schema:\n\n\`\`\`json\n${pretty(Diagram.toJsonSchema(d))}\n\`\`\`\n`
     ]))
   })
 }

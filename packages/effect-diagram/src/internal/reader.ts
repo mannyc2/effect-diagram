@@ -44,6 +44,10 @@ export const idOf = (raw: string, fallback: string): { readonly id: string; read
   return { id: text.replace(/[^\p{L}\p{N}_.-]+/gu, "_").replace(/^[_.-]+|_+$/g, "") || fallback, label: text }
 }
 
+/** `key: value` pairs inside `@{ ... }`, quotes stripped. */
+export const metaOf = (t: string): Map<string, string> =>
+  new Map([...t.matchAll(/(\w+)\s*:\s*("[^"]*"|[^,]*?)\s*(?:,|$)/g)].map(([, k = "", v = ""]) => [k, clean(v)]))
+
 /** A list in groups by a key, each group in the list's order. */
 export const groupBy = <A>(list: ReadonlyArray<A>, key: (a: A) => string): Map<string, Array<A>> =>
   list.reduce((out, a) => (out.get(key(a))?.push(a) ?? out.set(key(a), [a]), out), new Map<string, Array<A>>())
@@ -132,6 +136,54 @@ export const carry = (look: Look.Override | undefined, line: (r: Look.Rule) => s
   return {
     lines: rules.slice(cut).flatMap((r) => line(r) ?? []),
     look: Object.keys(front).length === 0 ? undefined : front
+  }
+}
+
+/** Per-read mutable state held in a WeakMap keyed by `cx.state`. */
+export const state = <S>(init: () => S): (cx: { readonly state: object }) => S => {
+  const map = new WeakMap<object, S>()
+  return (cx) => {
+    let s = map.get(cx.state)
+    if (s === undefined) map.set(cx.state, s = init())
+    return s
+  }
+}
+
+/** A catch-all statement line `{s:Rest}` handled by `read`. */
+export const stmt = <M>(read: (text: string, cx: Grammar.Context<M>) => unknown): Grammar.Pattern<M> => ({
+  pattern: "{s:Rest}",
+  slots: {},
+  read: (m, v, cx) => (read(String(v["s"]), cx), m)
+})
+
+/** A `class ids names` line applying each comma-separated class name to each id. */
+export const classLine = <M>(apply: (cx: Grammar.Context<M>, id: string, name: string) => unknown) =>
+  rest<M>("class", (m, t, cx) => {
+    const [ids = "", names = ""] = t.trim().split(/\s+/)
+    for (const id of ids.split(",")) for (const name of names.split(",")) apply(cx, id.trim(), name)
+    return m
+  })
+
+/** A `style ids css` line whose targets are resolved at `finish` time via `applyStyles`. */
+export const deferStyle = <M>(styled: (cx: Grammar.Context<M>) => Array<readonly [string, Look.Style]>) =>
+  rest<M>("style", (m, t, cx) => {
+    const [ids = "", ...css] = t.trim().split(/\s+/)
+    const set = styleOf(css.join(" "), cx)
+    for (const id of ids.split(",")) styled(cx).push([id, set])
+    return m
+  })
+
+/** Resolves deferred `style` entries against `keyOf`, reporting missing targets as lossy. */
+export const applyStyles = (
+  cx: { readonly report: Grammar.Report },
+  styled: ReadonlyArray<readonly [string, Look.Style]>,
+  rules: Array<Look.Rule>,
+  keyOf: (id: string) => string | undefined
+): void => {
+  for (const [id, set] of styled) {
+    const key = keyOf(id)
+    if (key === undefined) lossy(cx, `the style of ${id} names no part`)
+    else rules.push({ when: { ids: [key] }, set })
   }
 }
 

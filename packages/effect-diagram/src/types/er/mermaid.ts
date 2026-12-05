@@ -31,19 +31,19 @@ type Row = Grammar.Row<Model>
 type Cx = Grammar.Context<Model>
 
 /** What a read keeps besides the model: entities and frames by id as named, the frames open, what holds what. */
-class State {
-  readonly entities = new Map<string, En>()
-  readonly frames = new Map<string, Fr>()
-  readonly open: Array<Fr> = []
-  readonly parents = new Map<string, string>()
-  readonly links: Array<Rel> = []
-  readonly rules: Array<Look.Rule> = []
-  way?: Layout.Direction
-}
-const stateOf = (cx: Cx): State => {
-  const s = cx.state["s"]
-  return s instanceof State ? s : Object.assign(cx.state, { s: new State() }).s
-}
+const stateOf = /*#__PURE__*/ R.state(() => {
+  const way: Layout.Direction | undefined = undefined
+  return {
+    entities: new Map<string, En>(),
+    frames: new Map<string, Fr>(),
+    open: new Array<Fr>(),
+    parents: new Map<string, string>(),
+    links: new Array<Rel>(),
+    rules: new Array<Look.Rule>(),
+    way
+  }
+})
+type State = ReturnType<typeof stateOf>
 /**
  * A name the lines of the innermost open frame give: the frame holds it unless one closed before holds it already
  * (Mermaid's first frame to close whose own lines name it; one still open closes after this one).
@@ -110,13 +110,11 @@ const statement = (text: string, cx: Cx): En | undefined => {
 const header = /*#__PURE__*/ R.header<Model>("erDiagram")
 const direction = /*#__PURE__*/ R.direction<Model>((cx, d) => ((stateOf(cx).open.at(-1) ?? stateOf(cx)).way = d))
 const { classDef, style } = /*#__PURE__*/ R.looks<Model>("entities", (cx) => stateOf(cx).rules, (id) => idOf(id).id)
-const classLine = /*#__PURE__*/ R.rest<Model>("class", (m, t, cx) => {
-  const [ids = "", names = ""] = t.trim().split(/\s+/)
-  const known = ids.split(",").flatMap((id) => stateOf(cx).entities.get(idOf(id).id) ?? [])
-  for (const e of known) for (const name of names.split(",")) R.classify(e, name)
-  return m
+const classLine = /*#__PURE__*/ R.classLine<Model>((cx, id, name) => {
+  const e = stateOf(cx).entities.get(idOf(id).id)
+  if (e !== undefined) R.classify(e, name)
 })
-const stmt: P = { pattern: "{s:Rest}", slots: {}, read: (m, v, cx) => (statement(String(v["s"]), cx), m) }
+const stmt = /*#__PURE__*/ R.stmt<Model>(statement)
 
 /** An entity's body: each line's attributes, a type and a name, then keys and a comment. */
 const attrLine: P = {

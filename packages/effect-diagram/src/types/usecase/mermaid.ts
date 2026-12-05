@@ -29,25 +29,23 @@ type Rel = Mut<Model["relationships"][number]>
 type Bound = Mut<NonNullable<Model["boundaries"]>[number]>
 type Dat = Mut<NonNullable<Model["data"]>[number]>
 type End = NonNullable<Rel["head"]>
-type P = Grammar.Pattern<Model>
 type Row = Grammar.Row<Model>
 type Cx = Grammar.Context<Model>
 
 /** What a read keeps besides the model: parts by id as first named, styles by the id they name. */
-class State {
-  readonly nodes = new Map<string, Nd>()
-  readonly bounds = new Map<string, Bound>()
-  readonly data = new Map<string, Dat>()
-  readonly notes: Array<Mut<NonNullable<Model["notes"]>[number]>> = []
-  readonly links: Array<Rel> = []
-  readonly rules: Array<Look.Rule> = []
-  readonly styled: Array<readonly [string, Look.Style]> = []
-  way?: Layout.Direction
-}
-const stateOf = (cx: Cx): State => {
-  const s = cx.state["s"]
-  return s instanceof State ? s : Object.assign(cx.state, { s: new State() }).s
-}
+const stateOf = /*#__PURE__*/ R.state(() => {
+  const way: Layout.Direction | undefined = undefined
+  return {
+    nodes: new Map<string, Nd>(),
+    bounds: new Map<string, Bound>(),
+    data: new Map<string, Dat>(),
+    notes: new Array<Mut<NonNullable<Model["notes"]>[number]>>(),
+    links: new Array<Rel>(),
+    rules: new Array<Look.Rule>(),
+    styled: new Array<readonly [string, Look.Style]>(),
+    way
+  }
+})
 
 const NAME = `("[^"]*"|[\\w.]+)`
 /** A declaration: name, `(label)`, `[label]`, `@{ meta }`, stereotype, classes, stereotype. */
@@ -62,9 +60,6 @@ const JSON_OBJECT = /*#__PURE__*/ Schema.fromJsonString(/*#__PURE__*/ Schema.Rec
 const ENDS: Readonly<Record<string, End>> = { ">": "arrow", "<": "arrow", o: "circle", x: "cross" }
 
 const idOf = (raw: string) => R.idOf(raw.trim(), "usecase")
-/** `key: value` pairs of `@{ ... }`, quotes off. */
-const metaOf = (t: string): Map<string, string> =>
-  new Map([...t.matchAll(/(\w+)\s*:\s*("[^"]*"|[^,]*?)\s*(?:,|$)/g)].map(([, k = "", v = ""]) => [k, R.clean(v)]))
 
 /** The part a name gives, made a use case where first named, in the boundary the line is in. */
 const named = (cx: Cx, raw: string): Nd => {
@@ -83,7 +78,7 @@ const META = { actor: ["hollow", "awesome", "business", "icon"], use: ["business
 /** Meta, stereotype and classes on a part. */
 const dress = (cx: Cx, p: Nd | Bound, of: keyof typeof META, meta = "", stereo?: string, classes?: string): void => {
   const allowed: ReadonlyArray<string> = META[of]
-  for (const [k, v] of metaOf(meta)) {
+  for (const [k, v] of R.metaOf(meta)) {
     if (!allowed.includes(k === "type" ? v : k)) R.lossy(cx, `${k}: ${v} on ${p.id} is not kept`)
     else {Object.assign(
         p,
@@ -107,20 +102,7 @@ const declare = (cx: Cx, text: string, actor: boolean): Nd => {
   return n
 }
 
-/** A statement: a relationship, meta on a part named before, or a use case. */
-const statement = (text: string, cx: Cx): void => {
-  const s = stateOf(cx)
-  const r = REL.exec(text)
-  if (r === null) {
-    const [, id = "", meta = ""] = /^([\w.]+)@\{([^}]*)\}$/.exec(text) ?? []
-    const [n, b] = [s.nodes.get(id), s.bounds.get(id)]
-    if (b !== undefined) return dress(cx, b, "bound", meta)
-    if (n !== undefined) return dress(cx, n, n.actor === true ? "actor" : "use", meta)
-    if (s.links.some((l) => l.id === id)) {
-      return R.lossy(cx, `${[...metaOf(meta).keys()].join(", ")} on ${id} is not kept`)
-    }
-    return void declare(cx, text, false)
-  }
+const readRel = (r: RegExpExecArray, cx: Cx): Rel => {
   const [, a = "", id, tail, line = "", said, line2, head, include, b = ""] = r
   const link: Rel = { from: named(cx, a).id, to: named(cx, b).id }
   if (id !== undefined) link.id = id
@@ -130,7 +112,22 @@ const statement = (text: string, cx: Cx): void => {
   if (tail !== undefined) link.tail = ENDS[tail] ?? "none"
   if (said !== undefined) link.label = R.clean(said)
   if ((line2 ?? line).length > 2) link.length = (line2 ?? line).length - 1
-  s.links.push(link)
+  return link
+}
+
+/** A statement: a relationship, meta on a part named before, or a use case. */
+const statement = (text: string, cx: Cx): void => {
+  const s = stateOf(cx)
+  const r = REL.exec(text)
+  if (r !== null) return void s.links.push(readRel(r, cx))
+  const [, id = "", meta = ""] = /^([\w.]+)@\{([^}]*)\}$/.exec(text) ?? []
+  const [n, b] = [s.nodes.get(id), s.bounds.get(id)]
+  if (b !== undefined) return dress(cx, b, "bound", meta)
+  if (n !== undefined) return dress(cx, n, n.actor === true ? "actor" : "use", meta)
+  if (s.links.some((l) => l.id === id)) {
+    return R.lossy(cx, `${[...R.metaOf(meta).keys()].join(", ")} on ${id} is not kept`)
+  }
+  declare(cx, text, false)
 }
 
 const header = /*#__PURE__*/ R.header<Model>("usecase-beta")
@@ -151,26 +148,17 @@ const note = /*#__PURE__*/ R.rest<Model>("note for", (m, t, cx) => {
   notes.push({ id: `note${notes.length}`, text: R.clean(text), for: idOf(target).id })
   return m
 })
-const classDef = /*#__PURE__*/ R.rest<Model>("classDef", (m, t, cx) => {
-  stateOf(cx).rules.push(...R.classDefs(t, "useCases", cx))
-  return m
-})
-const classLine = /*#__PURE__*/ R.rest<Model>("class", (m, t, cx) => {
+const classDef = /*#__PURE__*/ R.rest<Model>(
+  "classDef",
+  (m, t, cx) => (stateOf(cx).rules.push(...R.classDefs(t, "useCases", cx)), m)
+)
+const classLine = /*#__PURE__*/ R.classLine<Model>((cx, id, name) => {
   const s = stateOf(cx)
-  const [ids = "", names = ""] = t.trim().split(/\s+/)
-  for (const id of ids.split(",")) {
-    const p = s.nodes.get(id) ?? s.bounds.get(id) ?? s.data.get(id) ?? s.links.find((l) => l.id === id)
-    if (p !== undefined) { for (const name of names.split(",")) R.classify(p, name) }
-  }
-  return m
+  const p = s.nodes.get(id) ?? s.bounds.get(id) ?? s.data.get(id) ?? s.links.find((l) => l.id === id)
+  if (p !== undefined) R.classify(p, name)
 })
-const style = /*#__PURE__*/ R.rest<Model>("style", (m, t, cx) => {
-  const [ids = "", ...css] = t.trim().split(/\s+/)
-  const set = R.styleOf(css.join(" "), cx)
-  for (const id of ids.split(",")) stateOf(cx).styled.push([id, set])
-  return m
-})
-const stmt: P = { pattern: "{s:Rest}", slots: {}, read: (m, v, cx) => (statement(String(v["s"]), cx), m) }
+const style = /*#__PURE__*/ R.deferStyle<Model>((cx) => stateOf(cx).styled)
+const stmt = /*#__PURE__*/ R.stmt<Model>(statement)
 
 /** `systemBoundary name` to `end`: the parts declared in it are in it. */
 const boundary: Grammar.Block<Model> = {
@@ -208,11 +196,7 @@ const finish = (m: Model, cx: Cx): Model => {
       : s.links.some((l) => l.id === id)
       ? `relationships/${id}`
       : undefined
-  for (const [id, set] of s.styled) {
-    const key = keyOf(id)
-    if (key === undefined) R.lossy(cx, `the style of ${id} names no part`)
-    else s.rules.push({ when: { ids: [key] }, set })
-  }
+  R.applyStyles(cx, s.styled, s.rules, keyOf)
   const notes = s.notes.map((n) => (n.for !== undefined && keyOf(n.for) === undefined ? { id: n.id, text: n.text } : n))
   return {
     ...m,
@@ -279,20 +263,23 @@ const rows = (m: Model, report: Grammar.Report): Array<Row> => {
     if (n.for === undefined) R.lossy({ report }, `the note ${n.id} is for no part; it is not written`)
     else lines.push({ pattern: note, values: { rest: `${nameOf(n.for)} ${R.quote(n.text)}` } })
   }
-  for (const r of m.relationships) {
-    const at = r.id === undefined ? "" : `${r.id}@`
-    const dashes = "-".repeat(1 + (r.length ?? 1))
-    if (r.type === "include" || r.type === "extend") {
-      if (r.label !== undefined || (r.head ?? "arrow") !== "arrow" || r.tail !== undefined) {
-        R.lossy({ report }, `the ${r.type} ${r.from}->${r.to} is written with its arrow alone`)
+  const emitRels = () => {
+    for (const r of m.relationships) {
+      const at = r.id === undefined ? "" : `${r.id}@`
+      if (r.type === "include" || r.type === "extend") {
+        if (r.label !== undefined || (r.head ?? "arrow") !== "arrow" || r.tail !== undefined) {
+          R.lossy({ report }, `the ${r.type} ${r.from}->${r.to} is written with its arrow alone`)
+        }
+        lines.push(say(`${nameOf(r.from)} ${at}..> : ${r.type} ${nameOf(r.to)}`))
+        continue
       }
-      lines.push(say(`${nameOf(r.from)} ${at}..> : ${r.type} ${nameOf(r.to)}`))
-      continue
+      const dashes = "-".repeat(1 + (r.length ?? 1))
+      const [tail, head] = [TAILS[r.tail ?? "none"], r.type === "generalization" ? "|>" : HEADS[r.head ?? "arrow"]]
+      const line = r.label === undefined ? dashes : `-- ${R.quote(r.label)} ${dashes}`
+      lines.push(say(`${nameOf(r.from)} ${at}${tail}${line}${head} ${nameOf(r.to)}`))
     }
-    const [tail, head] = [TAILS[r.tail ?? "none"], r.type === "generalization" ? "|>" : HEADS[r.head ?? "arrow"]]
-    const line = r.label === undefined ? dashes : `-- ${R.quote(r.label)} ${dashes}`
-    lines.push(say(`${nameOf(r.from)} ${at}${tail}${line}${head} ${nameOf(r.to)}`))
   }
+  emitRels()
   for (const p of m.relationships) {
     if (p.class !== undefined && p.id !== undefined) lines.push(say(`class ${p.id} ${p.class.split(" ").join(",")}`))
   }

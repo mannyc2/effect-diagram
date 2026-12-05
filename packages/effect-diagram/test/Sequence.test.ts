@@ -357,7 +357,9 @@ sequenceDiagram
     expect(codes(elk.problems)).toContain("unknown-engine")
     const hidden = draw({ ...four, options: { hideUnused: true } })
     expect(mark(hidden.scene, "participants/C")).toBeUndefined()
-    expect(hidden.problems.filter((p) => p.code === "omitted").map((p) => p.at)).toEqual(["/participants/C"])
+    expect(hidden.problems.filter((p) => p.code === "omitted").map((p) => [p.severity, p.at])).toEqual([
+      ["warning", "/participants/C"]
+    ])
   })
 
   it("paints by the look's rules: a head and its figure, a message and its arrowhead, a note hidden; a head is unhonored", () => {

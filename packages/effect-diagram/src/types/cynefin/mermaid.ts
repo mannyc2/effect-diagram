@@ -65,7 +65,7 @@ const line: P = {
     if (isName(word)) {
       if (c.state[word] === true && m.items.some((i) => i.domain === word)) {
         const message = `${word} is written twice: its earlier items are dropped, as Mermaid does`
-        c.report({ code: "lossy", severity: "warning", at: `/domains/${word}`, message })
+        c.report({ code: "lossy", severity: "info", at: `/domains/${word}`, message })
         n = { ...m, items: m.items.filter((i) => i.domain !== word) }
       }
       ;[n, body, at, c.state[word], c.state["domain"]] = [named(n, word), rest ?? "", word, true, word]
@@ -104,7 +104,7 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model>
     return defined({ title: m.title, description: m.description, config: config && { cynefin: config } }) ?? {}
   },
   rows: (m, report) => {
-    const lossy = (at: string, message: string) => report({ code: "lossy", severity: "warning", at, message })
+    const lossy = (at: string, message: string) => report({ code: "lossy", severity: "info", at, message })
     const [given, names] = [new Set<string>(), new Set<string>()]
     const own = (
       at: string,

@@ -81,7 +81,7 @@ describe("EventModeling", () => {
       { id: "05", kind: "readmodel", entity: "Items", sources: ["03"] }
     ])
     expect(readAll(FULL).problems.map((p) => [p.code, p.severity, p.message])).toEqual([
-      ["dangling-ref", "warning", "frame 05 is fed by 09, which is no frame, so it is dropped"]
+      ["eventmodeling/dropped-ref", "warning", "frame 05 is fed by 09, which is no frame, so it is dropped"]
     ])
     expect(m.data).toEqual([
       { id: "Added", dataType: "json", value: "description: 'john'\n  price: 20.4" },
@@ -193,7 +193,7 @@ describe("EventModeling", () => {
       "frames/05/from/03",
       "frames/05/from/03/head"
     ])
-    expect(wide.problems.map((p) => [p.code, p.at])).toEqual([["omitted", "/data/Unused"]])
+    expect(wide.problems.map((p) => [p.code, p.severity, p.at])).toEqual([["omitted", "warning", "/data/Unused"]])
     const { scene, problems } = draw(m, 390)
     expect([scene.fit.form, codes(problems)]).toEqual(["narrow", ["omitted", "form-changed"]])
     expect(box(scene, "frames/02/box").y).toBeGreaterThan(box(scene, "frames/01/box").y)

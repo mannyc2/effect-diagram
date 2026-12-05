@@ -78,7 +78,7 @@ export const drawing: Diagram.Drawing<ArchitectureDiagram> = (model, context) =>
     if (name === undefined || context.look.shapes[name] !== undefined) return name
     problems.push({
       code: "unknown-shape",
-      severity: "info",
+      severity: "warning",
       at,
       message: `the icon ${name} is not in the look; a card`
     })

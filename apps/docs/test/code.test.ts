@@ -10,6 +10,7 @@ import * as Testing from "effect-diagram/testing"
 import * as Text from "effect-diagram/Text"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import { Model as QuadrantModel, QuadrantChart } from "effect-diagram/types/quadrant"
+import { Model as XyModel, XyChart } from "effect-diagram/types/xychart"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
@@ -40,6 +41,7 @@ import * as reconnect from "../examples/code/drag-flowchart-reconnect.ts"
 import * as kanbanDrag from "../examples/code/drag-kanban-cards.ts"
 import * as keyboard from "../examples/code/drag-keyboard-only.ts"
 import * as quadrantGuess from "../examples/code/drag-quadrant-guess.ts"
+import * as xychartGuess from "../examples/code/drag-xychart-draw-guess.ts"
 import * as boardComponent from "../examples/code/effect-board-component.ts"
 import * as spansOf from "../examples/code/effect-devtools-spans.ts"
 import * as layers from "../examples/code/effect-layers-fonts.ts"
@@ -81,6 +83,8 @@ import * as bytesPer from "../examples/code/perf-bytes-per-import.ts"
 import * as longSequence from "../examples/code/perf-large-sequence.ts"
 import * as layoutLive from "../examples/code/perf-layout-budgets.ts"
 import * as pngCli from "../examples/code/png-cli-draw.ts"
+import * as semverCheck from "../examples/code/railroad-semver.ts"
+import * as uriZoom from "../examples/code/railroad-uri-abnf.ts"
 import * as room from "../examples/code/room-phone-desktop.ts"
 import * as dragStates from "../examples/code/testing-drag-states.ts"
 import * as asTest from "../examples/code/testing-every-example.ts"
@@ -91,12 +95,13 @@ import * as testFont from "../examples/code/testing-testfont.ts"
 import * as downloads from "../examples/code/xychart-effect-downloads.ts"
 import catalog from "../src/catalog.json" with { type: "json" }
 import * as Document from "../src/character/Document.ts"
-import { alsoAs, at, drawAlso, prepareExample } from "../src/draw.ts"
+import { alsoAs, alsoOf, at, drawAlso, prepareExample } from "../src/draw.ts"
 import type { Example } from "../src/Example.ts"
 import { appDir, data, examples, read } from "../src/files.ts"
+import * as CurveGuess from "../src/islands/CurveGuess.ts"
 import * as Guess from "../src/islands/Guess.ts"
 import * as Timing from "../src/islands/Timing.ts"
-import { keys } from "../src/types.ts"
+import { codecs, keys } from "../src/types.ts"
 
 const all = await examples()
 const byId = (id: string): Example => {
@@ -212,7 +217,7 @@ const checks: Readonly<Record<string, () => void | Promise<void>>> = {
     expect(await run()).toEqual(once)
     const nodes = once.map((d) => Scene.parts(d!.scene).filter((p) => p.part.startsWith("nodes/")).length)
     expect(nodes).toEqual([...nodes].sort((a, b) => a - b))
-    expect(once.map((d) => d!.problems.some((p) => p.code === "syntax"))).toEqual(
+    expect(once.map((d) => d!.problems.some((p) => p.code === "omitted"))).toEqual(
       once.map((_, i) => i < once.length - 1)
     )
   },
@@ -698,7 +703,7 @@ const checks: Readonly<Record<string, () => void | Promise<void>>> = {
     const [problem] = ganttCheck.problems
     expect(ganttCheck.read._tag).toBe("Success")
     expect(ganttCheck.problems).toHaveLength(1)
-    expect(problem).toMatchObject({ code: "dangling-ref", severity: "warning", at: "/tasks/v24a/after/0" })
+    expect(problem).toMatchObject({ code: "gantt/dropped-ref", severity: "warning", at: "/tasks/v24a/after/0" })
     expect(ganttCheck.underlined(problem?.span)).toBe("Active LTS :v24a, after v24curent, 2026-10-20")
     expect(problem?.fix).toBeUndefined()
   },
@@ -877,8 +882,8 @@ const checks: Readonly<Record<string, () => void | Promise<void>>> = {
     expect(problem?.fix?.length).toBeGreaterThan(0)
   },
   "check-every-problem-code": () => {
-    // A case for every built-in code, in the table's order; each model raises its code at the table's severity, with
-    // a fix exactly where the table says its problems carry one.
+    // A case for every built-in code and every type's own code (`Diagram.codes`), in declared order; each model
+    // raises its code at the table's severity, with a fix exactly where the table says its problems carry one.
     const found = everyCode.raise()
     expect(found.map((c) => c.code)).toEqual(Problem.codes.map((c) => c.code))
     for (const c of Problem.codes) {
@@ -886,10 +891,24 @@ const checks: Readonly<Record<string, () => void | Promise<void>>> = {
       expect(problem?.severity, c.code).toBe(c.severity)
       expect(problem?.fix !== undefined, c.code).toBe(c.fix !== undefined)
     }
-    // The board draws them all, a column for each severity.
-    const p = prepareExample(byId("check-every-problem-code"))
+    const typeDeclared = keys.flatMap((k) => codecs[k].diagram.codes)
+    const foundTypes = everyCode.raiseTypeCodes()
+    expect(foundTypes.map((c) => c.code).toSorted()).toEqual(typeDeclared.map((c) => c.code).toSorted())
+    for (const c of typeDeclared) {
+      const problem = foundTypes.find((f) => f.code === c.code)?.problem
+      expect(problem?.severity, c.code).toBe(c.severity)
+      expect(problem?.fix !== undefined, c.code).toBe(c.fix !== undefined)
+    }
+    // Both boards draw them all, a column for each severity.
+    const e = byId("check-every-problem-code")
+    const p = prepareExample(e)
     expect(at(p, 390).scene.description).toBe(
       "A kanban board of 31 cards in 3 columns (Errors 7, Warnings 17, Notes 7)."
+    )
+    const typesBoard = alsoOf(e, p, e.also![0]!)
+    expect(typesBoard.found.filter((q) => q.severity !== "info")).toEqual([])
+    expect(at(typesBoard, 390).scene.description).toBe(
+      "A kanban board of 50 cards in 3 columns (Errors 7, Warnings 42, Notes 1)."
     )
   },
   "format-lazy-grammars": async () => {
@@ -987,6 +1006,79 @@ const checks: Readonly<Record<string, () => void | Promise<void>>> = {
     if (hydrogen === undefined) throw new Error("no hydrogen")
     const broken = { ...model, elements: [...model.elements, { ...hydrogen, id: "Xx", category: "nowhere" }] }
     expect(Diagram.problems(periodic.PeriodicTable)(broken).map((x) => x.code)).toContain("dangling-ref")
+  },
+  "railroad-uri-abnf": async () => {
+    const steps = await Effect.runPromise(uriZoom.session)
+    const scale = (s: uriZoom.Step | undefined) => Number(s?.zoom.split(" ")[0])
+    expect(steps.map((s) => s.did)).toEqual(["mounted", "+", "Control and the wheel", "0"])
+    expect(steps.map(scale)).toEqual([1, 1.25, expect.any(Number), 1])
+    expect(scale(steps[2])).toBeGreaterThan(1.25)
+    for (const s of steps) expect(s.draws, s.did).toBe(0)
+  },
+  "railroad-semver": () => {
+    expect(semverCheck.cleanProblems).toEqual([])
+    expect(semverCheck.duplicateProblems.map((p) => [p.code, p.severity])).toEqual([["duplicate-id", "error"]])
+    expect(Result.isSuccess(semverCheck.repaired)).toBe(true)
+    if (Result.isSuccess(semverCheck.repaired)) {
+      expect(Diagram.problems(codecs.railroad.diagram)(semverCheck.repaired.success)).toEqual([])
+    }
+    expect(Result.isFailure(semverCheck.unclosed)).toBe(true)
+    if (Result.isFailure(semverCheck.unclosed) && semverCheck.unclosed.failure.reason._tag === "Unreadable") {
+      const [first] = semverCheck.unclosed.failure.reason.problems
+      expect([first?.code, first?.severity, first?.span?.line]).toEqual(["syntax", "error", 13])
+    }
+  },
+  "drag-xychart-draw-guess": async () => {
+    // Drag 2021 up to place a mid-decade guess, then drag 2025 up and drop to reveal NOAA's measured curve; a third
+    // drag after reveal is offered nothing, and historical points (1995) stay fixed.
+    const truth = Schema.decodeUnknownSync(XyModel)(JSON.parse(byId("drag-xychart-draw-guess").text))
+    const played = await Effect.runPromise(
+      Effect.gen(function*() {
+        const s = yield* Testing.TestSession.make(XyChart)(xychartGuess.unplaced(truth), {
+          animate: false,
+          width: 960,
+          drag: xychartGuess.guess(truth)
+        })
+        // Historical point stays fixed.
+        const hist = yield* s.at("rows/1995")
+        yield* s.drag(hist, { x: hist.x, y: hist.y - 60 })
+        const afterHist = (yield* s.state).version
+        // Mid-decade point updates the single-series guess.
+        const mid = yield* s.at("rows/2021")
+        yield* s.drag(mid, { x: mid.x, y: mid.y - 50 })
+        const afterMid = yield* s.state
+        // Dropping 2025 reveals NOAA's measured series beside "Your guess".
+        const end = yield* s.at("rows/2025")
+        yield* s.drag(end, { x: end.x, y: end.y - 90 })
+        const afterReveal = yield* s.state
+        // Once revealed, dragging 2023 is refused / stays.
+        const again = yield* s.at("rows/2023")
+        yield* s.drag(again, { x: again.x, y: again.y - 40 })
+        return { afterHist, afterMid, afterReveal, final: yield* s.state }
+      }).pipe(
+        Effect.scoped,
+        Effect.provideService(Text.TextMetrics, Text.metricsBuiltin),
+        Effect.provide(TestClock.layer())
+      )
+    )
+    const base = truth.rows.find((r) => r.label === xychartGuess.anchor)?.values[0] ?? 0
+    expect(played.afterHist).toBe(0)
+    expect(played.afterMid.version).toBe(1)
+    expect(played.afterMid.model.series).toHaveLength(1)
+    const midGuess = played.afterMid.model.rows.find((r) => r.label === "2021")?.values[0] ?? 0
+    expect(midGuess).toBeGreaterThan(base)
+    expect(played.afterReveal.version).toBe(2)
+    expect(played.afterReveal.model.series.map((s) => s.title)).toEqual([xychartGuess.yours, xychartGuess.measured])
+    const row2021 = played.afterReveal.model.rows.find((r) => r.label === "2021")
+    const row2025 = played.afterReveal.model.rows.find((r) => r.label === "2025")
+    const actual2025 = truth.rows.find((r) => r.label === "2025")?.values[0] ?? 0
+    expect(row2021?.values[0]).toBe(midGuess)
+    expect(row2025?.values[0]).toBeGreaterThan(base)
+    expect(row2025?.values[1]).toBe(actual2025)
+    expect(Math.abs((row2025?.values[0] ?? 0) * 100 - Math.round((row2025?.values[0] ?? 0) * 100))).toBeLessThan(1e-9)
+    expect(played.final.version).toBe(2)
+    const page = await Effect.runPromise(CurveGuess.render("board", { model: truth, width: 960, label: "curve guess" }))
+    expect(page.html).toContain("Mauna Loa")
   }
 }
 

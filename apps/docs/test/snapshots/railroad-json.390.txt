@@ -1,0 +1,161 @@
+railroad 363.7x1082
+accentLine #587dce #5b7ec8
+accentTint #eff4fd #1a2438
+border #808790 #6e757e
+canvas #ffffff #111418
+edge #565e69 #989fa8
+surface #ffffff #191d23
+text #1a2028 #eceff2
+title Text 16 37.1 start "RFC 8259 JSON grammar" widths=249.2 font=20/600 "Geist ED" fill=text
+rules/value Rect 16 60 142 270 fill=none
+rules/value#name Text 16 75 start "value" widths=37.1 font=14/600 "Geist ED" fill=text
+rules/value#1 Ellipse 20 100 4 4 fill=edge
+rules/value#2 Path 20 100 26.7 100 33.3 100 40 100 45.3 100 50.7 100 56 100 fill=none stroke=edge strokeWidth=1.5
+rules/value#3 Rect 56 86 52.1 28 r14 fill=accentTint stroke=accentLine strokeWidth=1
+rules/value#4 Text 82.1 105 middle "false" widths=32.1 font=14/400 "ui-monospace" fill=text
+rules/value#5 Path 108.1 100 114.1 100 120 100 126 100 131.3 100 136.6 100 142 100 fill=none stroke=edge strokeWidth=1.5
+rules/value#6 Path 40 100 44.4 100 48 103.6 48 108 48 114.7 48 121.3 48 128 48 132.4 51.6 136 56 136 fill=none stroke=edge strokeWidth=1.5
+rules/value#7 Rect 56 122 43.7 28 r14 fill=accentTint stroke=accentLine strokeWidth=1
+rules/value#8 Text 77.8 141 middle "null" widths=23.7 font=14/400 "ui-monospace" fill=text
+rules/value#9 Path 99.7 136 108.4 136 117.2 136 126 136 130.4 136 134 132.4 134 128 134 121.3 134 114.7 134 108 134 103.6 137.5 100 142 100 fill=none stroke=edge strokeWidth=1.5
+rules/value#10 Path 40 100 44.4 100 48 103.6 48 108 48 126.7 48 145.3 48 164 48 168.4 51.6 172 56 172 fill=none stroke=edge strokeWidth=1.5
+rules/value#11 Rect 56 158 46.7 28 r14 fill=accentTint stroke=accentLine strokeWidth=1
+rules/value#12 Text 79.3 177 middle "true" widths=26.7 font=14/400 "ui-monospace" fill=text
+rules/value#13 Path 102.7 172 110.4 172 118.2 172 126 172 130.4 172 134 168.4 134 164 134 145.3 134 126.7 134 108 134 103.6 137.5 100 142 100 fill=none stroke=edge strokeWidth=1.5
+rules/value#14 Path 40 100 44.4 100 48 103.6 48 108 48 138.7 48 169.3 48 200 48 204.4 51.6 208 56 208 fill=none stroke=edge strokeWidth=1.5
+rules/value#15 Rect 56 194 61 28 r8 fill=surface stroke=border strokeWidth=1
+rules/value#16 Text 86.5 213 middle "object" widths=41 font=14/400 "Geist ED" fill=text
+rules/value#17 Path 117 208 120 208 123 208 126 208 130.4 208 134 204.4 134 200 134 169.3 134 138.7 134 108 134 103.6 137.5 100 142 100 fill=none stroke=edge strokeWidth=1.5
+rules/value#18 Path 40 100 44.4 100 48 103.6 48 108 48 150.7 48 193.3 48 236 48 240.4 51.6 244 56 244 fill=none stroke=edge strokeWidth=1.5
+rules/value#19 Rect 56 230 53.6 28 r8 fill=surface stroke=border strokeWidth=1
+rules/value#20 Text 82.8 249 middle "array" widths=33.6 font=14/400 "Geist ED" fill=text
+rules/value#21 Path 109.6 244 115 244 120.5 244 126 244 130.4 244 134 240.4 134 236 134 193.3 134 150.7 134 108 134 103.6 137.5 100 142 100 fill=none stroke=edge strokeWidth=1.5
+rules/value#22 Path 40 100 44.4 100 48 103.6 48 108 48 162.7 48 217.3 48 272 48 276.4 51.6 280 56 280 fill=none stroke=edge strokeWidth=1.5
+rules/value#23 Rect 56 266 70 28 r8 fill=surface stroke=border strokeWidth=1
+rules/value#24 Text 91 285 middle "number" widths=50 font=14/400 "Geist ED" fill=text
+rules/value#25 Path 126 280 130.4 280 134 276.4 134 272 134 217.3 134 162.7 134 108 134 103.6 137.5 100 142 100 fill=none stroke=edge strokeWidth=1.5
+rules/value#26 Path 40 100 44.4 100 48 103.6 48 108 48 174.7 48 241.3 48 308 48 312.4 51.6 316 56 316 fill=none stroke=edge strokeWidth=1.5
+rules/value#27 Rect 56 302 57.9 28 r8 fill=surface stroke=border strokeWidth=1
+rules/value#28 Text 85 321 middle "string" widths=37.9 font=14/400 "Geist ED" fill=text
+rules/value#29 Path 113.9 316 117.9 316 121.9 316 126 316 130.4 316 134 312.4 134 308 134 241.3 134 174.7 134 108 134 103.6 137.5 100 142 100 146 100 150 100 154 100 fill=none stroke=edge strokeWidth=1.5
+rules/value#30 Ellipse 154 100 4 4 fill=edge
+rules/object Rect 16 350 329.8 166 fill=none
+rules/object#name Text 16 365 start "object" widths=43.8 font=14/600 "Geist ED" fill=text
+rules/object#1 Ellipse 20 390 4 4 fill=accentTint stroke=accentLine strokeWidth=1
+rules/object#2 Path 20 390 26.7 390 33.3 390 40 390 fill=none stroke=accentLine strokeWidth=1.5
+rules/object#3 Rect 40 376 28 28 r14 fill=accentTint stroke=accentLine strokeWidth=1
+rules/object#4 Text 54 395 middle "{" widths=5.4 font=14/400 "ui-monospace" fill=text
+rules/object#5 Path 68 390 72.4 390 76 393.6 76 398 76 400 76 402 76 404 76 408.4 72.4 412 68 412 56 412 44 412 32 412 27.6 412 24 415.6 24 420 24 427.3 24 434.7 24 442 24 446.4 27.6 450 32 450 34.7 450 37.3 450 40 450 45.3 450 50.7 450 56 450 fill=none stroke=accentLine strokeWidth=1.5
+rules/object#6 Rect 56 436 73.9 28 r8 fill=accentTint stroke=accentLine strokeWidth=1
+rules/object#7 Text 93 455 middle "member" widths=53.9 font=14/400 "Geist ED" fill=text
+rules/object#8 Path 129.9 450 133.9 450 137.9 450 141.9 450 147.2 450 152.6 450 157.9 450 163.2 450 168.6 450 173.9 450 fill=none stroke=accentLine strokeWidth=1.5
+rules/object#9 Rect 173.9 436 28 28 r14 fill=accentTint stroke=accentLine strokeWidth=1
+rules/object#10 Text 187.9 455 middle "," widths=2.8 font=14/400 "ui-monospace" fill=text
+rules/object#11 Path 201.9 450 205.9 450 209.9 450 213.9 450 fill=none stroke=accentLine strokeWidth=1.5
+rules/object#12 Rect 213.9 436 73.9 28 r8 fill=accentTint stroke=accentLine strokeWidth=1
+rules/object#13 Text 250.9 455 middle "member" widths=53.9 font=14/400 "Geist ED" fill=text
+rules/object#14 Path 287.8 450 293.1 450 298.5 450 303.8 450 309.1 450 314.5 450 319.8 450 fill=none stroke=accentLine strokeWidth=1.5
+rules/object#15 Path 287.8 450 292.2 450 295.8 453.6 295.8 458 295.8 460 295.8 462 295.8 464 295.8 468.4 292.2 472 287.8 472 249.8 472 211.9 472 173.9 472 169.5 472 165.9 468.4 165.9 464 165.9 462 165.9 460 165.9 458 165.9 453.6 169.5 450 173.9 450 fill=none stroke=accentLine strokeWidth=1.5
+rules/object#16 Path 141.9 450 146.3 450 149.9 446.4 149.9 442 149.9 440 149.9 438 149.9 436 149.9 431.6 153.5 428 157.9 428 206.5 428 255.2 428 303.8 428 308.2 428 311.8 431.6 311.8 436 311.8 438 311.8 440 311.8 442 311.8 446.4 315.4 450 319.8 450 325.1 450 330.5 450 335.8 450 fill=none stroke=accentLine strokeWidth=1.5
+rules/object#17 Path 40 450 44.4 450 48 446.4 48 442 48 437.3 48 432.7 48 428 48 423.6 51.6 420 56 420 143.9 420 231.9 420 319.8 420 324.2 420 327.8 423.6 327.8 428 327.8 432.7 327.8 437.3 327.8 442 327.8 446.4 331.4 450 335.8 450 340.2 450 343.8 453.6 343.8 458 343.8 462.7 343.8 467.3 343.8 472 343.8 476.4 340.2 480 335.8 480 234.5 480 133.3 480 32 480 27.6 480 24 483.6 24 488 24 490 24 492 24 494 24 498.4 27.6 502 32 502 34.7 502 37.3 502 40 502 fill=none stroke=accentLine strokeWidth=1.5
+rules/object#18 Rect 40 488 28 28 r14 fill=accentTint stroke=accentLine strokeWidth=1
+rules/object#19 Text 54 507 middle "}" widths=5.4 font=14/400 "ui-monospace" fill=text
+rules/object#20 Path 68 502 72 502 76 502 80 502 fill=none stroke=accentLine strokeWidth=1.5
+rules/object#21 Ellipse 80 502 4 4 fill=accentTint stroke=accentLine strokeWidth=1
+rules/member Rect 16 536 204.8 54 fill=none
+rules/member#name Text 16 551 start "member" widths=55.9 font=14/600 "Geist ED" fill=text
+rules/member#1 Ellipse 20 576 4 4 fill=accentTint stroke=accentLine strokeWidth=1
+rules/member#2 Path 20 576 26.7 576 33.3 576 40 576 fill=none stroke=accentLine strokeWidth=1.5
+rules/member#3 Rect 40 562 57.9 28 r8 fill=accentTint stroke=accentLine strokeWidth=1
+rules/member#4 Text 69 581 middle "string" widths=37.9 font=14/400 "Geist ED" fill=text
+rules/member#5 Path 97.9 576 101.9 576 105.9 576 109.9 576 fill=none stroke=accentLine strokeWidth=1.5
+rules/member#6 Rect 109.9 562 28 28 r14 fill=accentTint stroke=accentLine strokeWidth=1
+rules/member#7 Text 123.9 581 middle ":" widths=4.2 font=14/400 "ui-monospace" fill=text
+rules/member#8 Path 137.9 576 141.9 576 145.9 576 149.9 576 fill=none stroke=accentLine strokeWidth=1.5
+rules/member#9 Rect 149.9 562 54.9 28 r8 fill=accentTint stroke=accentLine strokeWidth=1
+rules/member#10 Text 177.4 581 middle "value" widths=34.9 font=14/400 "Geist ED" fill=text
+rules/member#11 Path 204.8 576 208.8 576 212.8 576 216.8 576 fill=none stroke=accentLine strokeWidth=1.5
+rules/member#12 Ellipse 216.8 576 4 4 fill=accentTint stroke=accentLine strokeWidth=1
+rules/array Rect 16 610 331.7 122 fill=none
+rules/array#name Text 16 625 start "array" widths=35.7 font=14/600 "Geist ED" fill=text
+rules/array#1 Ellipse 20 666 4 4 fill=accentTint stroke=accentLine strokeWidth=1
+rules/array#2 Path 20 666 26.7 666 33.3 666 40 666 fill=none stroke=accentLine strokeWidth=1.5
+rules/array#3 Rect 40 652 28 28 r14 fill=accentTint stroke=accentLine strokeWidth=1
+rules/array#4 Text 54 671 middle "[" widths=4.9 font=14/400 "ui-monospace" fill=text
+rules/array#5 Path 68 666 72 666 76 666 80 666 85.3 666 90.7 666 96 666 fill=none stroke=accentLine strokeWidth=1.5
+rules/array#6 Rect 96 652 54.9 28 r8 fill=accentTint stroke=accentLine strokeWidth=1
+rules/array#7 Text 123.4 671 middle "value" widths=34.9 font=14/400 "Geist ED" fill=text
+rules/array#8 Path 150.9 666 154.9 666 158.9 666 162.9 666 168.2 666 173.5 666 178.9 666 184.2 666 189.5 666 194.9 666 fill=none stroke=accentLine strokeWidth=1.5
+rules/array#9 Rect 194.9 652 28 28 r14 fill=accentTint stroke=accentLine strokeWidth=1
+rules/array#10 Text 208.9 671 middle "," widths=2.8 font=14/400 "ui-monospace" fill=text
+rules/array#11 Path 222.9 666 226.9 666 230.9 666 234.9 666 fill=none stroke=accentLine strokeWidth=1.5
+rules/array#12 Rect 234.9 652 54.9 28 r8 fill=accentTint stroke=accentLine strokeWidth=1
+rules/array#13 Text 262.3 671 middle "value" widths=34.9 font=14/400 "Geist ED" fill=text
+rules/array#14 Path 289.7 666 295.1 666 300.4 666 305.7 666 311.1 666 316.4 666 321.7 666 fill=none stroke=accentLine strokeWidth=1.5
+rules/array#15 Path 289.7 666 294.1 666 297.7 669.6 297.7 674 297.7 676 297.7 678 297.7 680 297.7 684.4 294.1 688 289.7 688 258.1 688 226.5 688 194.9 688 190.4 688 186.9 684.4 186.9 680 186.9 678 186.9 676 186.9 674 186.9 669.6 190.4 666 194.9 666 fill=none stroke=accentLine strokeWidth=1.5
+rules/array#16 Path 162.9 666 167.3 666 170.9 662.4 170.9 658 170.9 656 170.9 654 170.9 652 170.9 647.6 174.4 644 178.9 644 221.1 644 263.4 644 305.7 644 310.1 644 313.7 647.6 313.7 652 313.7 654 313.7 656 313.7 658 313.7 662.4 317.3 666 321.7 666 327.1 666 332.4 666 337.7 666 fill=none stroke=accentLine strokeWidth=1.5
+rules/array#17 Path 80 666 84.4 666 88 662.4 88 658 88 653.3 88 648.7 88 644 88 639.6 91.6 636 96 636 171.2 636 246.5 636 321.7 636 326.1 636 329.7 639.6 329.7 644 329.7 648.7 329.7 653.3 329.7 658 329.7 662.4 333.3 666 337.7 666 342.1 666 345.7 669.6 345.7 674 345.7 678.7 345.7 683.3 345.7 688 345.7 692.4 342.1 696 337.7 696 235.8 696 133.9 696 32 696 27.6 696 24 699.6 24 704 24 706 24 708 24 710 24 714.4 27.6 718 32 718 34.7 718 37.3 718 40 718 fill=none stroke=accentLine strokeWidth=1.5
+rules/array#18 Rect 40 704 28 28 r14 fill=accentTint stroke=accentLine strokeWidth=1
+rules/array#19 Text 54 723 middle "]" widths=4.9 font=14/400 "ui-monospace" fill=text
+rules/array#20 Path 68 718 72 718 76 718 80 718 fill=none stroke=accentLine strokeWidth=1.5
+rules/array#21 Ellipse 80 718 4 4 fill=accentTint stroke=accentLine strokeWidth=1
+rules/number Rect 16 752 327.6 62 fill=none
+rules/number#name Text 16 767 start "number" widths=52 font=14/600 "Geist ED" fill=text
+rules/number#1 Ellipse 20 800 4 4 fill=edge
+rules/number#2 Path 20 800 26.7 800 33.3 800 40 800 45.3 800 50.7 800 56 800 fill=none stroke=edge strokeWidth=1.5
+rules/number#3 Rect 56 786 28 28 r14 fill=accentTint stroke=accentLine strokeWidth=1
+rules/number#4 Text 70 805 middle "-" widths=5.9 font=14/400 "ui-monospace" fill=text
+rules/number#5 Path 84 800 89.3 800 94.7 800 100 800 fill=none stroke=edge strokeWidth=1.5
+rules/number#6 Path 40 800 44.4 800 48 796.4 48 792 48 790 48 788 48 786 48 781.6 51.6 778 56 778 65.3 778 74.7 778 84 778 88.4 778 92 781.6 92 786 92 788 92 790 92 792 92 796.4 95.6 800 100 800 104 800 108 800 112 800 fill=none stroke=edge strokeWidth=1.5
+rules/number#7 Rect 112 786 37 28 r8 fill=surface stroke=border strokeWidth=1
+rules/number#8 Text 130.5 805 middle "int" widths=17 font=14/400 "Geist ED" fill=text
+rules/number#9 Path 149 800 153 800 157 800 161 800 166.4 800 171.7 800 177 800 fill=none stroke=edge strokeWidth=1.5
+rules/number#10 Rect 177 786 46.2 28 r8 fill=surface stroke=border strokeWidth=1
+rules/number#11 Text 200.1 805 middle "frac" widths=26.2 font=14/400 "Geist ED" fill=text
+rules/number#12 Path 223.2 800 228.6 800 233.9 800 239.2 800 fill=none stroke=edge strokeWidth=1.5
+rules/number#13 Path 161 800 165.5 800 169 796.4 169 792 169 790 169 788 169 786 169 781.6 172.6 778 177 778 192.4 778 207.8 778 223.2 778 227.7 778 231.2 781.6 231.2 786 231.2 788 231.2 790 231.2 792 231.2 796.4 234.8 800 239.2 800 243.2 800 247.2 800 251.2 800 256.6 800 261.9 800 267.2 800 fill=none stroke=edge strokeWidth=1.5
+rules/number#14 Rect 267.2 786 44.4 28 r8 fill=surface stroke=border strokeWidth=1
+rules/number#15 Text 289.4 805 middle "exp" widths=24.4 font=14/400 "Geist ED" fill=text
+rules/number#16 Path 311.6 800 316.9 800 322.3 800 327.6 800 fill=none stroke=edge strokeWidth=1.5
+rules/number#17 Path 251.2 800 255.7 800 259.2 796.4 259.2 792 259.2 790 259.2 788 259.2 786 259.2 781.6 262.8 778 267.2 778 282 778 296.8 778 311.6 778 316 778 319.6 781.6 319.6 786 319.6 788 319.6 790 319.6 792 319.6 796.4 323.2 800 327.6 800 331.6 800 335.6 800 339.6 800 fill=none stroke=edge strokeWidth=1.5
+rules/number#18 Ellipse 339.6 800 4 4 fill=edge
+rules/exp Rect 16 834 303.2 98 fill=none
+rules/exp#name Text 16 849 start "exp" widths=25.8 font=14/600 "Geist ED" fill=text
+rules/exp#1 Ellipse 20 882 4 4 fill=edge
+rules/exp#2 Path 20 882 26.7 882 33.3 882 40 882 45.3 882 50.7 882 56 882 fill=none stroke=edge strokeWidth=1.5
+rules/exp#3 Rect 56 868 28 28 r14 fill=accentTint stroke=accentLine strokeWidth=1
+rules/exp#4 Text 70 887 middle "e" widths=7.9 font=14/400 "ui-monospace" fill=text
+rules/exp#5 Path 84 882 84.1 882 84.3 882 84.4 882 89.8 882 95.1 882 100.4 882 fill=none stroke=edge strokeWidth=1.5
+rules/exp#6 Path 40 882 44.4 882 48 885.6 48 890 48 896.7 48 903.3 48 910 48 914.4 51.6 918 56 918 fill=none stroke=edge strokeWidth=1.5
+rules/exp#7 Rect 56 904 28.4 28 r14 fill=accentTint stroke=accentLine strokeWidth=1
+rules/exp#8 Text 70.2 923 middle "E" widths=8.4 font=14/400 "ui-monospace" fill=text
+rules/exp#9 Path 84.4 918 88.9 918 92.4 914.4 92.4 910 92.4 903.3 92.4 896.7 92.4 890 92.4 885.6 96 882 100.4 882 104.4 882 108.4 882 112.4 882 117.8 882 123.1 882 128.4 882 133.8 882 139.1 882 144.4 882 fill=none stroke=edge strokeWidth=1.5
+rules/exp#10 Rect 144.4 868 28 28 r14 fill=accentTint stroke=accentLine strokeWidth=1
+rules/exp#11 Text 158.4 887 middle "-" widths=5.9 font=14/400 "ui-monospace" fill=text
+rules/exp#12 Path 172.4 882 177.8 882 183.1 882 188.4 882 fill=none stroke=edge strokeWidth=1.5
+rules/exp#13 Path 128.4 882 132.9 882 136.4 885.6 136.4 890 136.4 896.7 136.4 903.3 136.4 910 136.4 914.4 140 918 144.4 918 fill=none stroke=edge strokeWidth=1.5
+rules/exp#14 Rect 144.4 904 28 28 r14 fill=accentTint stroke=accentLine strokeWidth=1
+rules/exp#15 Text 158.4 923 middle "+" widths=7.8 font=14/400 "ui-monospace" fill=text
+rules/exp#16 Path 172.4 918 176.9 918 180.4 914.4 180.4 910 180.4 903.3 180.4 896.7 180.4 890 180.4 885.6 184 882 188.4 882 193.8 882 199.1 882 204.4 882 fill=none stroke=edge strokeWidth=1.5
+rules/exp#17 Path 112.4 882 116.9 882 120.4 878.4 120.4 874 120.4 872 120.4 870 120.4 868 120.4 863.6 124 860 128.4 860 148.4 860 168.4 860 188.4 860 192.9 860 196.4 863.6 196.4 868 196.4 870 196.4 872 196.4 874 196.4 878.4 200 882 204.4 882 208.4 882 212.4 882 216.4 882 221.8 882 227.1 882 232.4 882 fill=none stroke=edge strokeWidth=1.5
+rules/exp#18 Rect 232.4 868 54.8 28 r8 fill=surface stroke=border strokeWidth=1
+rules/exp#19 Text 259.8 887 middle "DIGIT" widths=34.8 font=14/400 "Geist ED" fill=text
+rules/exp#20 Path 287.2 882 292.6 882 297.9 882 303.2 882 307.2 882 311.2 882 315.2 882 fill=none stroke=edge strokeWidth=1.5
+rules/exp#21 Path 287.2 882 291.7 882 295.2 885.6 295.2 890 295.2 892 295.2 894 295.2 896 295.2 900.4 291.7 904 287.2 904 269 904 250.7 904 232.4 904 228 904 224.4 900.4 224.4 896 224.4 894 224.4 892 224.4 890 224.4 885.6 228 882 232.4 882 fill=none stroke=edge strokeWidth=1.5
+rules/exp#22 Ellipse 315.2 882 4 4 fill=edge
+rules/string Rect 16 952 280.9 114 fill=none
+rules/string#name Text 16 967 start "string" widths=40.3 font=14/600 "Geist ED" fill=text
+rules/string#1 Ellipse 20 1000 4 4 fill=edge
+rules/string#2 Path 20 1000 26.7 1000 33.3 1000 40 1000 fill=none stroke=edge strokeWidth=1.5
+rules/string#3 Rect 40 986 122.1 28 r8 fill=surface stroke=border strokeWidth=1
+rules/string#4 Text 101 1005 middle "quotation-mark" widths=102.1 font=14/400 "Geist ED" fill=text
+rules/string#5 Path 162.1 1000 166.1 1000 170.1 1000 174.1 1000 179.4 1000 184.8 1000 190.1 1000 195.4 1000 200.8 1000 206.1 1000 fill=none stroke=edge strokeWidth=1.5
+rules/string#6 Rect 206.1 986 48.8 28 r8 fill=surface stroke=border strokeWidth=1
+rules/string#7 Text 230.5 1005 middle "char" widths=28.8 font=14/400 "Geist ED" fill=text
+rules/string#8 Path 254.9 1000 260.2 1000 265.6 1000 270.9 1000 276.2 1000 281.6 1000 286.9 1000 fill=none stroke=edge strokeWidth=1.5
+rules/string#9 Path 254.9 1000 259.3 1000 262.9 1003.6 262.9 1008 262.9 1010 262.9 1012 262.9 1014 262.9 1018.4 259.3 1022 254.9 1022 238.6 1022 222.4 1022 206.1 1022 201.7 1022 198.1 1018.4 198.1 1014 198.1 1012 198.1 1010 198.1 1008 198.1 1003.6 201.7 1000 206.1 1000 fill=none stroke=edge strokeWidth=1.5
+rules/string#10 Path 174.1 1000 178.5 1000 182.1 996.4 182.1 992 182.1 990 182.1 988 182.1 986 182.1 981.6 185.7 978 190.1 978 217 978 244 978 270.9 978 275.3 978 278.9 981.6 278.9 986 278.9 988 278.9 990 278.9 992 278.9 996.4 282.5 1000 286.9 1000 291.3 1000 294.9 1003.6 294.9 1008 294.9 1012.7 294.9 1017.3 294.9 1022 294.9 1026.4 291.3 1030 286.9 1030 201.9 1030 117 1030 32 1030 27.6 1030 24 1033.6 24 1038 24 1040 24 1042 24 1044 24 1048.4 27.6 1052 32 1052 34.7 1052 37.3 1052 40 1052 fill=none stroke=edge strokeWidth=1.5
+rules/string#11 Rect 40 1038 122.1 28 r8 fill=surface stroke=border strokeWidth=1
+rules/string#12 Text 101 1057 middle "quotation-mark" widths=102.1 font=14/400 "Geist ED" fill=text
+rules/string#13 Path 162.1 1052 166.1 1052 170.1 1052 174.1 1052 fill=none stroke=edge strokeWidth=1.5
+rules/string#14 Ellipse 174.1 1052 4 4 fill=edge

@@ -160,7 +160,10 @@ describe("Scene.lint", () => {
     const codes = (marks: ReadonlyArray<Scene.Mark>) => Scene.lint(Scene.overlay(base, marks)).map((p) => p.code)
     expect(codes([rect("a", 10, 10), rect("a", 150, 10)])).toContain("duplicate-id")
     expect(Scene.lint(Scene.overlay(base, [rect("n", Number.NaN, 0)]))[0]).toMatchObject({ severity: "error" })
-    expect(codes([rect("far", 280, 10)])).toEqual(["wrong-value"])
+    expect(Scene.lint(Scene.overlay(base, [rect("far", 280, 10)]))[0]).toMatchObject({
+      code: "wrong-value",
+      severity: "error"
+    })
     expect(codes([text("tiny", 20, 40, { font: { family: "Geist ED", size: 9 } })])).toEqual(["small-text"])
     expect(codes([text("t1", 20, 40), text("t2", 22, 42)])).toEqual(["overlap"])
     expect(codes([text("pale", 20, 40, { paint: { fill: "#cccccc" } })])).toEqual(["low-contrast"])

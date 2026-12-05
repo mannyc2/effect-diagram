@@ -69,7 +69,7 @@ describe("Railroad", () => {
     })
     const counted = model("railroad-abnf-beta\nx = 2*5DIGIT ;")
     const ebnf = Mermaid.write(mermaid)({ ...counted, notation: "ebnf" })
-    expect(ebnf.problems.map((p) => p.code)).toContain("lossy")
+    expect(ebnf.problems.map((p) => [p.code, p.severity])).toContainEqual(["lossy", "info"])
     expect(Result.isFailure(Mermaid.read([mermaid])("railroad-ebnf-beta\nx = ( a ;"))).toBe(true)
   })
 

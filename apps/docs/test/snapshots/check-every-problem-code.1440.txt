@@ -36,7 +36,7 @@ cards/clash Text 248 415 start "clash: two pins,\nthen an align" widths=100.6 83
 cards/pin-against-flow/box Rect 236 456 192 76 r3 fill=surface stroke=border strokeWidth=1
 cards/pin-against-flow Text 248 479 start "pin-against-flow:\nb pinned before\na, its source" widths=112.6 102.4 77.9 font=14/400 leading=20 "Geist ED" fill=text
 cards/unknown-engine/box Rect 236 540 192 76 r3 fill=surface stroke=border strokeWidth=1
-cards/unknown-engine Text 248 563 start "unknown-engine: the\nengine elk. Fix: sets /\nlayout/engine to grid" widths=138.9 139 136.8 font=14/400 leading=20 "Geist ED" fill=text
+cards/unknown-engine Text 248 563 start "unknown-engine: the\nengine elk. Fix: sets /\nlayout/engine to layered" widths=138.9 139 159.8 font=14/400 leading=20 "Geist ED" fill=text
 cards/too-narrow/box Rect 236 624 192 96 r3 fill=surface stroke=border strokeWidth=1
 cards/too-narrow Text 248 647 start "too-narrow: eight\nsteps held across, at\n390 px. Fix: removes\n/layout/forms" widths=114.2 134.1 136.1 92.4 font=14/400 leading=20 "Geist ED" fill=text
 cards/scrolls/box Rect 236 728 192 56 r3 fill=surface stroke=border strokeWidth=1

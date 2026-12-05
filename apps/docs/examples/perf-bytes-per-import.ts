@@ -22,6 +22,8 @@ export default Example.make({
   },
   story:
     `Gzipped kB per public entry, bundled one at a time: ${modules.length} core modules and the ${types.length} type entries the bytes gate has measured. A page pays for the modules it imports and for each type it draws, never for the rest.`,
+  // Small cells omit values that do not fit, reported as `omitted`.
+  problems: ["omitted"],
   format: "mermaid",
   text: [
     "treemap-beta",

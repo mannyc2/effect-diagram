@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import type * as Layout from "effect-diagram/Layout"
 import * as Mermaid from "effect-diagram/Mermaid"
+import * as Patch from "effect-diagram/Patch"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
 import * as Text from "effect-diagram/Text"
@@ -136,9 +137,22 @@ describe("Flowchart", () => {
       const nodes = scene.marks.filter((k) => k.role === "node").map((k) => k.part)
       expect(nodes, engine).toEqual(["nodes/a", "nodes/b", "nodes/c", "nodes/d"])
     }
-    const radial = draw({ ...m, layout: { engine: "radial" } })
-    expect(radial.scene.engine).toBe("layered")
-    expect(codes(radial.problems)).toContain("unknown-engine")
+    expect(Mermaid.read([mermaid])("flowchart LR\n  a@{ shape: blob }")).toMatchObject({
+      _tag: "Success",
+      success: {
+        problems: [{ code: "unsupported", severity: "warning", message: "node a's shape blob is drawn as a box" }]
+      }
+    })
+    const elk = draw({ ...m, layout: { engine: "elk" } })
+    expect(elk.scene.engine).toBe("layered")
+    const unknown = elk.problems.find((p) => p.code === "unknown-engine")
+    expect(unknown?.fix).toEqual([{ op: "replace", path: "/layout/engine", value: "layered" }])
+    const fixed = Patch.apply(Flowchart)({ ...m, layout: { engine: "elk" } }, unknown?.fix ?? [])
+    expect(Result.isSuccess(fixed)).toBe(true)
+    if (Result.isSuccess(fixed)) {
+      const redrawn = draw(fixed.success)
+      expect([redrawn.scene.engine, redrawn.problems, redrawn.scene.marks]).toEqual(["layered", [], elk.scene.marks])
+    }
     // Nudge is the drawing's to apply: no engine moves a part after placement.
     const label = (s: Scene.Scene) => s.marks.find((k) => k.part === "nodes/b" && k._tag === "Text")
     const before = label(draw(m).scene)

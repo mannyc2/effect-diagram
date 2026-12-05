@@ -102,10 +102,16 @@ describe("Gantt reading and writing", () => {
       "gantt\n  dateFormat YYYY-MM-DD\n  a :a, 2024-01-01, 2d\n  c :c, 2024-01-05, 1d\n  b :b, after aa c, 1d\n  d :d, 2024-01-01, until bb\n  e :e, after release, 1d"
     const r = readAll(text)
     expect(r.problems.map((p) => [p.code, p.severity, p.at, p.span?.line, p.fix?.[0]])).toEqual([
-      ["dangling-ref", "warning", "/tasks/b/after/0", 5, expect.objectContaining({ op: "add", value: ["a", "c"] })],
-      ["dangling-ref", "warning", "/tasks/d/until/0", 6, expect.objectContaining({ op: "add", value: ["b"] })],
+      [
+        "gantt/dropped-ref",
+        "warning",
+        "/tasks/b/after/0",
+        5,
+        expect.objectContaining({ op: "add", value: ["a", "c"] })
+      ],
+      ["gantt/dropped-ref", "warning", "/tasks/d/until/0", 6, expect.objectContaining({ op: "add", value: ["b"] })],
       // Past `Keys.inReach` (a third of the name's length), a near task would be a guess: no fix.
-      ["dangling-ref", "warning", "/tasks/e/after/0", 7, undefined]
+      ["gantt/dropped-ref", "warning", "/tasks/e/after/0", 7, undefined]
     ])
     const m = read(Mermaid.write(mermaid)(read(text)).text)
     expect([m.tasks[2]?.after, m.tasks[3]?.until]).toEqual([["c"], undefined])
@@ -330,11 +336,16 @@ describe("Gantt drawing", () => {
     expect(s.marks.filter((k) => k.id.startsWith("excluded/")).length).toBe(2)
     expect(mark(s, "tasks/#1/bar")?._tag).toBe("Path")
     const styled = draw({ ...m, today: "2024-01-03", todayMarker: "stroke:red" }, 1440)
-    expect(styled.problems.filter((p) => p.at === "/todayMarker").map((p) => p.code)).toEqual(["unhonored"])
+    expect(styled.problems.filter((p) => p.at === "/todayMarker").map((p) => [p.code, p.severity])).toEqual([
+      ["unhonored", "warning"]
+    ])
     const unstarted = draw({
       tasks: [{ id: "v", name: "v", vert: true, after: ["w"] }, { id: "w", name: "w", after: ["v"] }]
     })
-    expect(unstarted.problems.filter((p) => p.at === "/tasks/v").map((p) => p.code)).toContain("omitted")
+    expect(unstarted.problems.filter((p) => p.at === "/tasks/v").map((p) => [p.code, p.severity])).toContainEqual([
+      "omitted",
+      "warning"
+    ])
   })
 
   it("paints by the look's rules: a bar's fill, its words' colour, a task hidden; a shape it cannot draw is unhonored", () => {

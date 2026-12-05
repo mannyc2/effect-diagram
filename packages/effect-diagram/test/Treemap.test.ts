@@ -123,7 +123,16 @@ classDef hot fill:#f96,stroke-width:2px,font-size:20px;`)
     const styled = draw(model(docs[3] ?? ""))
     expect(rect(styled.scene, "B")?.paint).toMatchObject({ fill: "#f96", stroke: "#333", strokeWidth: 2 })
     const zero = draw({ nodes: [{ id: "a", value: 0 }, { id: "b", value: 5 }, { id: "c" }] })
-    expect(zero.problems.filter((p) => p.code === "omitted").map((p) => p.at)).toEqual(["/nodes/a", "/nodes/c"])
+    expect(zero.problems.filter((p) => p.code === "omitted").map((p) => [p.severity, p.at])).toEqual([
+      ["warning", "/nodes/a"],
+      ["warning", "/nodes/c"]
+    ])
+    const longName = "A section whose name runs on and on, far past the width of its box"
+    const cut = draw(model(`treemap-beta\n"${longName}"\n    "a": 1`), 390)
+    expect(cut.problems.find((p) => p.code === "overflow")).toMatchObject({
+      severity: "warning",
+      message: `${longName}'s name is cut short`
+    })
     const narrow = draw(m, 390).scene
     expect(narrow.width).toBeLessThanOrEqual(390)
   })

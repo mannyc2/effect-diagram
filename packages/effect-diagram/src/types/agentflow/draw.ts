@@ -48,7 +48,7 @@ export const drawing: Diagram.Drawing<AgentFlow> = (model, context) => {
     return out
   }
   const problems: Array<Problem.Problem> = []
-  const omit = (at: string, why: string) => problems.push({ code: "omitted", severity: "info", at, message: why })
+  const omit = (at: string, why: string) => problems.push({ code: "omitted", severity: "warning", at, message: why })
   const held = new Map<string, number>()
   const nodes = model.steps.flatMap((s): Array<Kit.NodeSpec> => {
     const box = hidden(s.flow)

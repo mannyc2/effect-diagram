@@ -161,7 +161,7 @@ const finish = (model: Radar, cx: Grammar.Context<Radar>): Radar => {
     }
     if (unknown.length > 0) {
       const message = `the curve ${c.id} gives values for axes the chart has not: ${unknown.join(", ")}`
-      cx.report({ code: "lossy", severity: "warning", at: "", message, span: p.span })
+      cx.report({ code: "lossy", severity: "info", at: "", message, span: p.span })
     }
     return { ...c, values: model.axes.map((a) => by.get(a.id) ?? 0) }
   })

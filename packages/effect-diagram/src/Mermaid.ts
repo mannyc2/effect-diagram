@@ -131,20 +131,27 @@ const deep = (a: Keys.Rec, b: Keys.Rec): Keys.Rec => {
 const directives = (body: string) => {
   let config: Keys.Rec = {}
   const problems: Array<Problem.Problem> = []
-  const spans: Array<Span> = []
+  let span: Span | undefined
+  let first: string | undefined
   body.split(/\r?\n/).forEach((line, i) => {
     const m = /^\s*%%\{\s*(\w+)\s*(?::([\s\S]*))?\}%%\s*$/.exec(line)
     const type = m?.[1]?.toLowerCase()
     if (m === null || type === undefined) return
-    const at = spans[spans.push({ line: i + 1, column: 1, endLine: i + 1, endColumn: line.length + 1 }) - 1]
+    const at = { line: i + 1, column: 1, endLine: i + 1, endColumn: line.length + 1 }
     const parsed = type === "wrap" ? Result.succeed({ wrap: true }) : Yaml.parse(m[2] ?? "")
     if (!["wrap", "init", "initialize"].includes(type)) {
       problems.push(problem("lossy", `the ${type} directive is not kept`, at))
     } else if (Result.isFailure(parsed)) {
       problems.push(problem("syntax", `the ${type} directive does not read: ${parsed.failure.message}`, at))
-    } else if (Keys.isRec(parsed.success)) config = deep(config, parsed.success)
+    } else if (Keys.isRec(parsed.success)) {
+      if (span === undefined) {
+        span = at
+        first = type
+      }
+      config = deep(config, parsed.success)
+    }
   })
-  return { config, span: spans[0], problems }
+  return { config, type: first, span, problems }
 }
 
 /** Front `layout:` or `look:` under the text's own, their rules joined, the front's first. */
@@ -174,7 +181,12 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>, grammar: Grammar.Gram
     const span = f.span ?? d.span ?? START
     const report: Grammar.Report = (p) => void problems.push(p.span === undefined ? { ...p, span } : p)
     let model = r.model
-    const lossy = (path: string) => problems.push(problem("lossy", `front matter ${path} is not kept`, span))
+    const lossy = (path: string) => {
+      const what = f.span === undefined && d.type !== undefined
+        ? `the ${d.type} directive${path === "config" ? "" : `'s ${path.slice(7)}`}`
+        : `front matter ${path}`
+      problems.push(problem("lossy", `${what} is not kept`, span))
+    }
     /** Each leaf (an array or an empty record is one) to `readFront`; a read branch's unread children are lossy. */
     const walk = (value: unknown, path: string): boolean => {
       if (!Keys.isRec(value) || Object.keys(value).length === 0) {

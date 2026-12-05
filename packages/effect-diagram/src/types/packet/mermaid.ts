@@ -97,7 +97,7 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model>
       const id = idOf(f.label, (id) => given.has(id))
       given.add(id)
       if (id !== f.id) {
-        report({ code: "lossy", severity: "warning", at: `/fields/${f.id}`, message: `${f.id} reads back as ${id}` })
+        report({ code: "lossy", severity: "info", at: `/fields/${f.id}`, message: `${f.id} reads back as ${id}` })
       }
       return { pattern: line, values: { s: `${start === end ? start : `${start}-${end}`}: ${quote(f.label)}` } }
     })

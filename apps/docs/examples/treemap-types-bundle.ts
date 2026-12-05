@@ -41,7 +41,7 @@ export default Example.make({
     share("fonts")
   }%.`,
   // A cell too small for its name cuts it short, said as `overflow`; smaller ones drop it, said as `omitted`.
-  problems: ["overflow"],
+  problems: ["omitted", "overflow"],
   format: "mermaid",
   data: [data],
   text: [

@@ -39,7 +39,12 @@ describe("Look.audit", () => {
       { op: "replace", path: "/metrics/minText", value: 12 }
     ])
     expect(found.find((p) => p.code === "unknown-shape")).toMatchObject({ at: "/rules/0/set/shape" })
-    expect(found.find((p) => p.code === "wrong-value")?.fix?.[0]).toMatchObject({ value: "accent" })
+    expect(found.find((p) => p.code === "wrong-value")).toMatchObject({
+      severity: "error",
+      fix: [expect.objectContaining({ value: "accent" })]
+    })
+    const badColor = Look.audit(Look.merge(Look.standard, { light: { text: "not-a-colour" } }))
+    expect(badColor[0]).toMatchObject({ code: "wrong-value", severity: "error", at: "/light/text" })
   })
 
   it("puts a type's own problems and fixes under /types/<type>", () => {
@@ -64,7 +69,7 @@ describe("Look.derive and Look.tint", () => {
     expect(Look.audit(Look.derive({ accent: "#3366ff", background: "#101418", name: "night" }))).toEqual([])
   })
 
-  it("tints an author's colour to a wash per scheme; a colour that does not read gets subtle and a warning", () => {
+  it("tints an author's colour to a wash per scheme; a colour that does not read gets subtle and an error", () => {
     const purple = Look.tint(Look.standard, "Purple")
     expect(purple.problems).toEqual([])
     expect(purple.swatch.light).toMatch(/^#[0-9a-f]{6}$/)
@@ -72,7 +77,7 @@ describe("Look.derive and Look.tint", () => {
     expect(Look.tint(Look.standard, "Purple")).toBe(purple)
     const bad = Look.tint(Look.standard, "not-a-colour")
     expect(bad.swatch.light).toBe(Look.standard.light.subtle)
-    expect(bad.problems[0]).toMatchObject({ code: "wrong-value", severity: "warning" })
+    expect(bad.problems[0]).toMatchObject({ code: "wrong-value", severity: "error" })
   })
 })
 

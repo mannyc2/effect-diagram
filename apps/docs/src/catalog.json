@@ -710,8 +710,7 @@
    "url": "https://gml.noaa.gov/ccgg/trends/data.html"
   },
   "story": "Monthly mean CO2 since 1958, the seasonal cycle on the rise.",
-  "group": "XY chart",
-  "needs": "CSV reader"
+  "group": "XY chart"
  },
  {
   "id": "xychart-gistemp",
@@ -1612,8 +1611,7 @@
    "url": "https://www.rfc-editor.org/rfc/rfc8259"
   },
   "story": "The railroads json.org made famous, from the RFC.",
-  "group": "Railroad",
-  "needs": "a railroad that breaks a sequence inside a choice, an optional or a repetition into rows at 390 px"
+  "group": "Railroad"
  },
  {
   "id": "railroad-uri-abnf",
@@ -1630,8 +1628,7 @@
    "url": "https://www.rfc-editor.org/rfc/rfc3986"
   },
   "story": "The collected ABNF, rule by rule.",
-  "group": "Railroad",
-  "needs": "a railroad that breaks a sequence inside a choice, an optional or a repetition into rows at 390 px"
+  "group": "Railroad"
  },
  {
   "id": "railroad-semver",
@@ -1648,8 +1645,7 @@
    "url": "https://semver.org/"
   },
   "story": "Major.minor.patch, pre-release, build metadata.",
-  "group": "Railroad",
-  "needs": "a railroad that breaks a sequence inside a choice, an optional or a repetition into rows at 390 px"
+  "group": "Railroad"
  },
  {
   "id": "swimlane-drag-roles",
@@ -2428,8 +2424,7 @@
    "cite": "data of xychart-keeling-curve"
   },
   "story": "Draw the next decade, then the real line reveals.",
-  "group": "Drag",
-  "needs": "drawing a series by drag: a drag holds one part, xychart offers no drag for a row (moves lists none) and no collection names a value, so no value drag arises"
+  "group": "Drag"
  },
  {
   "id": "drag-gantt-reschedule",
@@ -2727,8 +2722,7 @@
    "cite": "NOAA CSV (as xychart-keeling-curve)"
   },
   "story": "Columns mapped to axes by a Schema.",
-  "group": "Formats",
-  "needs": "CSV reader"
+  "group": "Formats"
  },
  {
   "id": "format-csv-flows",
@@ -2812,7 +2806,7 @@
   "source": {
    "cite": "own: bytes measured with and without lazy loading"
   },
-  "story": "Which chunk loads for which header; failure is a typed LoadError.",
+  "story": "Which chunk loads for which header; failure is Problem.DiagramError (Unreadable).",
   "group": "Formats"
  },
  {
@@ -3293,8 +3287,7 @@
    "url": "https://www.bart.gov/schedules/developers/gtfs"
   },
   "story": "A user-defined type: stops in order, transfers, the narrow form.",
-  "group": "Custom types",
-  "needs": "a capability not built"
+  "group": "Custom types"
  },
  {
   "id": "custom-flowchart-kinds",
@@ -3790,8 +3783,7 @@
    "url": "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson"
   },
   "story": "Polled as a Stream; each new quake plays in.",
-  "group": "Effect integration and boards",
-  "needs": "Stream-driven updates"
+  "group": "Effect integration and boards"
  },
  {
   "id": "effect-layers-fonts",

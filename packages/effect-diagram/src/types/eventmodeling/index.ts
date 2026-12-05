@@ -21,6 +21,10 @@ export const EventModeling = /*#__PURE__*/ (() =>
   Diagram.make(Model, {
     ...drawable,
     describe,
+    // dprint-ignore: a table, one row per code
+    codes: [
+      { code: "eventmodeling/dropped-ref", severity: "warning", summary: "A source, data block, note or specification that names no part, dropped on read." }
+    ],
     guide: {
       use:
         "A system over time: screens and automations, the commands they send, the events those record and the read models built from them, in lanes.",

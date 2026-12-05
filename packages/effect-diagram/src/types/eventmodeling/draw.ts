@@ -270,7 +270,7 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, context) => {
   }
   for (const [k, d] of data.entries()) {
     if (!shown.some((s) => s.block === k)) {
-      problems.push(K.problem("omitted", "info", pointer(["data", d.id]), `data ${d.id} is shown by no frame`))
+      problems.push(K.problem("omitted", "warning", pointer(["data", d.id]), `data ${d.id} is shown by no frame`))
     }
   }
   for (const n of notes) {

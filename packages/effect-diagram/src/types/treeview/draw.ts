@@ -89,7 +89,7 @@ const finish = (scene: Scene.Scene, model: TreeView, context: Diagram.Context, w
       ? []
       : [{
         code: "omitted",
-        severity: "info",
+        severity: "warning",
         at: `/entries/${e.id}/icon`,
         message: `${e.id}'s icon is kept, not drawn`
       }]

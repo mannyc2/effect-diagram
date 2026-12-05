@@ -182,7 +182,7 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model>
     }
     const row = (n: Node): Grammar.Row<Model> => {
       const lossy = (what: string) =>
-        report({ code: "lossy", severity: "warning", at: `/nodes/${n.id}`, message: `${n.id}${what}` })
+        report({ code: "lossy", severity: "info", at: `/nodes/${n.id}`, message: `${n.id}${what}` })
       const name = n.name ?? n.id
       // A name with both quotes, or a line break, has no quoting Mermaid reads.
       const said = /\n/.test(name) || (name.includes("\"") && name.includes("'")) ? name.replace(/["\n]/g, " ") : name

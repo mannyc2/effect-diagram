@@ -132,7 +132,7 @@ const kit = (model: Mindmap, context: Diagram.Context) => {
   const icons = model.nodes.flatMap((n): Array<Problem.Problem> =>
     n.icon === undefined ? [] : [{
       code: "omitted",
-      severity: "info",
+      severity: "warning",
       at: `/nodes/${n.id}/icon`,
       message: `the icon ${n.icon} on ${n.id} is not drawn`
     }]

@@ -712,7 +712,7 @@ export const lint = (scene: Scene.Scene): ReadonlyArray<Problem.Problem> => {
       continue
     }
     if (b.x < -1 || b.y < -1 || b.x + b.width > scene.width + 1 || b.y + b.height > scene.height + 1) {
-      report(out, "wrong-value", m, `mark ${m.id} runs outside the scene`)
+      report(out, "wrong-value", m, `mark ${m.id} runs outside the scene`, { severity: "error" })
     }
     const small = Math.min(b.width, b.height) * scene.fit.scale < 24
     if (m._tag !== "Text" && (m.role === "node" || m.role === "handle") && m.part !== undefined && small) {

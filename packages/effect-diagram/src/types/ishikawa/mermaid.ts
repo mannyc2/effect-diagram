@@ -98,7 +98,7 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model>
       for (let k = 2, first = id; given.has(id); k++) id = `${first}_${k}`
       given.add(id)
       if (id !== c.id) {
-        report({ code: "lossy", severity: "warning", at: `/causes/${c.id}`, message: `${c.id} reads back as ${id}` })
+        report({ code: "lossy", severity: "info", at: `/causes/${c.id}`, message: `${c.id} reads back as ${id}` })
       }
       return { pattern: cause, values: { s: c.label ?? c.id }, children: (kids.get(c.id) ?? []).map(row) }
     }

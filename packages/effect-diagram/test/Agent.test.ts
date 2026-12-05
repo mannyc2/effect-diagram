@@ -23,6 +23,7 @@ import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
 import * as RpcTest from "effect/rpc/RpcTest"
+import { types as allTypes } from "../bin/types.ts"
 import { boards, host, isPng, sizeOf } from "./host.ts"
 import * as Toy from "./toy.ts"
 
@@ -52,6 +53,16 @@ layer(live)("Agent", (it) => {
       expect(Pie.codes.map((c) => c.code)).toEqual(["pie/no-slices", "pie/empty"])
       expect((yield* verbs.guide({ type: "nope" })).advice).toMatch(/No type here is named nope/)
     }))
+
+  it.effect("guide ranks a need by meaningful rare words rather than stop words like 'and' or 'the'", () =>
+    Effect.gen(function*() {
+      const pkce = yield* Agent.guide({
+        need: "Messages between the client and the token endpoint: where the code verifier travels"
+      })
+      expect(pkce.types?.[0]?.type).toBe("sequence")
+      const glue = yield* Agent.guide({ need: "the and with that from" })
+      expect(glue.advice).toMatch(/^No type fits/)
+    }).pipe(Effect.provide(Diagram.types(allTypes))))
 
   it.effect("check reads the line form, Mermaid, JSON and refs; mistakes are problems with fixes", () =>
     Effect.gen(function*() {

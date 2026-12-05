@@ -194,8 +194,7 @@ export const drawing: Diagram.Drawing<Treemap> = (model, context) => {
   const said = new Set<string>()
   const say = (code: "omitted" | "overflow", n: Node, what: string) => {
     said.add(n.id)
-    const severity = code === "omitted" ? "info" as const : "warning" as const
-    problems.push({ code, severity, at: `/nodes/${n.id}`, message: n.id + what })
+    problems.push({ code, severity: "warning", at: `/nodes/${n.id}`, message: `${n.name ?? n.id}${what}` })
   }
   const text = (id: string, box: Text.Box, f: Text.Font, x: number, y: number, anchor: Anchor, fill = "text") => {
     const [{ lines, widths }, part] = [box, id === "title" ? undefined : id.split("#")[0]]

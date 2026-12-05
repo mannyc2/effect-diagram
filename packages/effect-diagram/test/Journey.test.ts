@@ -122,10 +122,11 @@ describe("Journey", () => {
   it("reports a score outside 1 to 5 with its fix, and a section with no tasks", () => {
     const m: Model = { sections: [{ id: "s", name: "S" }], tasks: [{ id: "t", name: "T", score: 7 }] }
     const { problems } = draw(m, 1440)
-    expect(problems.filter((p) => p.code !== "form-changed").map((p) => [p.code, p.at, p.fix?.[0]])).toEqual([
-      ["omitted", "/sections/s", undefined],
-      ["wrong-value", "/tasks/t/score", { op: "replace", path: "/tasks/t/score", value: 5 }]
-    ])
+    expect(problems.filter((p) => p.code !== "form-changed").map((p) => [p.code, p.severity, p.at, p.fix?.[0]]))
+      .toEqual([
+        ["omitted", "warning", "/sections/s", undefined],
+        ["journey/score", "warning", "/tasks/t/score", { op: "replace", path: "/tasks/t/score", value: 5 }]
+      ])
   })
 
   it("paints by the look's rules: a task's card and words, a section's box, a task hidden; a font is unhonored", () => {

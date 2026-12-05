@@ -113,10 +113,10 @@ agentflow-beta LR
 
   it("draws a folded flow as one box that counts its steps, its lines to it, and reports what it hides", () => {
     const { scene, problems } = draw(read(docs[7] ?? "").model)
-    expect(problems.map((p) => `${p.code} ${p.at}`)).toEqual([
-      "omitted /steps/validate",
-      "omitted /steps/enrich",
-      "omitted /lines/validate->enrich"
+    expect(problems.map((p) => `${p.code} ${p.severity} ${p.at}`)).toEqual([
+      "omitted warning /steps/validate",
+      "omitted warning /steps/enrich",
+      "omitted warning /lines/validate->enrich"
     ])
     const parts = new Set(scene.marks.map((k) => k.part))
     expect([...parts].filter((p) => p !== undefined && !p.startsWith("flows/intake")).sort()).toEqual([

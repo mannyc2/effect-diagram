@@ -43,7 +43,7 @@ export default Example.make({
     Math.round(100 * core.exports / total)
   }% of them, Schema alone ${core.modules[0]?.exports}, and the UI, AI and HTTP areas follow.`,
   // A cell too small for its name cuts it short, said as `overflow`; smaller ones drop it, said as `omitted`.
-  problems: ["overflow"],
+  problems: ["omitted", "overflow"],
   format: "mermaid",
   data: [data],
   text: [

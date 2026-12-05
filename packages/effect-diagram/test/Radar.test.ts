@@ -71,7 +71,7 @@ describe("Radar", () => {
         "  curve c{a: 1, b: 2, c: 3, d: 4}\n  ticks 2.5"
     )
     expect([model.width, model.ticks, model.curves[0]?.values]).toEqual([400, 3, [1, 2, 3]])
-    expect(codes(problems)).toEqual(["lossy", "lossy", "lossy"])
+    expect(problems.map((p) => [p.code, p.severity])).toEqual([["lossy", "info"], ["lossy", "info"], ["lossy", "info"]])
   })
 
   it("writes what the model holds back as Mermaid and config, and refuses what Mermaid cannot read", () => {

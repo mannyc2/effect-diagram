@@ -14,7 +14,6 @@ import { stress as stressFlat } from "../engines/stress.ts"
 import { tree as treeFlat } from "../engines/tree.ts"
 import type * as Layout from "../Layout.ts"
 import type * as Problem from "../Problem.ts"
-import { nearest } from "./keys.ts"
 import {
   type Box,
   type End,
@@ -509,17 +508,16 @@ const engineOf = (k: K, g: string): Engine => {
   if (rule === undefined || name === undefined) return engineOf(k, k.parentOf.get(g) ?? "")
   const found = name === k.engine.name ? k.engine : k.available.find((e) => e.name === name)
   if (found !== undefined) return found
-  const names = k.available.map((e) => e.name)
-  const near = nearest(name, names)
+  const parent = engineOf(k, k.parentOf.get(g) ?? "")
   k.problems.push({
     code: "unknown-engine",
     severity: "warning",
     at: k.pointer(rule),
     message: `no engine named ${name} is available for group ${g}`,
-    expected: names,
-    ...(near === undefined ? {} : { fix: [{ op: "replace", path: `${k.pointer(rule)}/engine`, value: near }] })
+    expected: k.available.map((e) => e.name),
+    fix: [{ op: "replace", path: `${k.pointer(rule)}/engine`, value: parent.name }]
   })
-  return engineOf(k, k.parentOf.get(g) ?? "")
+  return parent
 }
 
 /** Keeps the parts of a rule that address a level's members; undefined when nothing is left. */
@@ -1417,30 +1415,24 @@ export const pick = (
 ): { readonly engine: Engine; readonly problems: ReadonlyArray<Problem.Problem> } => {
   const problems: Array<Problem.Problem> = []
   const names = available.map((e) => e.name)
-  const unknown = (name: string, at: string, message: string): Problem.Problem => ({
+  const unknown = (at: string, message: string, drawn: string): Problem.Problem => ({
     code: "unknown-engine",
     severity: "warning",
     at,
     message,
     expected: names,
-    fix: [{ op: "replace", path: at, value: nearest(name, names) ?? fallback.name }]
+    fix: [{ op: "replace", path: at, value: drawn }]
   })
   const found = settings.engine === undefined ? fallback : available.find((e) => e.name === settings.engine)
   if (settings.engine !== undefined && found === undefined) {
-    problems.push(
-      unknown(
-        settings.engine,
-        "/layout/engine",
-        `no engine named ${settings.engine} is available; drawn with ${fallback.name}`
-      )
-    )
+    const msg = `no engine named ${settings.engine} is available; drawn with ${fallback.name}`
+    problems.push(unknown("/layout/engine", msg, fallback.name))
   }
   const engine = found ?? fallback
   ;(settings.rules ?? []).forEach((r, i) => {
     if (r._tag === "Group" && r.engine !== undefined && !names.includes(r.engine) && r.engine !== engine.name) {
-      problems.push(
-        unknown(r.engine, `/layout/rules/${i}/engine`, `no engine named ${r.engine} is available for group ${r.group}`)
-      )
+      const msg = `no engine named ${r.engine} is available for group ${r.group}`
+      problems.push(unknown(`/layout/rules/${i}/engine`, msg, engine.name))
     }
     if (engine.honors.includes(r._tag) || ALWAYS.includes(r._tag)) return
     problems.push(unhonored(r, `/layout/rules/${i}`, engine, available))

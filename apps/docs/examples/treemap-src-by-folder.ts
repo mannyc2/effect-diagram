@@ -31,6 +31,8 @@ export default Example.make({
     at: value.at
   },
   story: "Rectangles by lines: the 33 types are half the source, and the five largest types a third of that.",
+  // Small cells omit values that do not fit, reported as `omitted`.
+  problems: ["omitted"],
   format: "mermaid",
   data: [data],
   text: [

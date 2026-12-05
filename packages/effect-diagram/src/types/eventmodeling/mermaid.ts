@@ -92,7 +92,7 @@ const entity: P = {
 const finish = (m: EventModeling, cx: Grammar.Context<EventModeling>): EventModeling => {
   const [ids, blocks] = [new Set(m.frames.map((f) => f.id)), new Set((m.data ?? []).map((d) => d.id))]
   const kept = (ok: boolean, what: string) =>
-    ok || (cx.report(K.problem("dangling-ref", "warning", "", `${what}, so it is dropped`)), false)
+    ok || (cx.report(K.problem("eventmodeling/dropped-ref", "warning", "", `${what}, so it is dropped`)), false)
   const frames = m.frames.map(({ sources = [], ref, ...f }) => {
     const s = sources.filter((id) => kept(ids.has(id), `frame ${f.id} is fed by ${id}, which is no frame`))
     const shows = ref !== undefined && kept(blocks.has(ref), `frame ${f.id} shows ${ref}, which is no data block`)

@@ -131,7 +131,8 @@ const deep = (a: Keys.Rec, b: Keys.Rec): Keys.Rec => {
 const directives = (body: string) => {
   let config: Keys.Rec = {}
   const problems: Array<Problem.Problem> = []
-  let first: readonly [string, Span] | undefined
+  let span: Span | undefined
+  let first: string | undefined
   body.split(/\r?\n/).forEach((line, i) => {
     const m = /^\s*%%\{\s*(\w+)\s*(?::([\s\S]*))?\}%%\s*$/.exec(line)
     const type = m?.[1]?.toLowerCase()
@@ -143,11 +144,14 @@ const directives = (body: string) => {
     } else if (Result.isFailure(parsed)) {
       problems.push(problem("syntax", `the ${type} directive does not read: ${parsed.failure.message}`, at))
     } else if (Keys.isRec(parsed.success)) {
-      first ??= [type, at]
+      if (span === undefined) {
+        span = at
+        first = type
+      }
       config = deep(config, parsed.success)
     }
   })
-  return { config, type: first?.[0], span: first?.[1], problems }
+  return { config, type: first, span, problems }
 }
 
 /** Front `layout:` or `look:` under the text's own, their rules joined, the front's first. */

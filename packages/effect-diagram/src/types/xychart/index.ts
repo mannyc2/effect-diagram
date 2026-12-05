@@ -13,6 +13,7 @@
  * @since 1.0.0
  */
 import * as Diagram from "../../Diagram.ts"
+import { drag } from "./drag.ts"
 import { describe, drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
@@ -43,6 +44,7 @@ export const XyChart = /*#__PURE__*/ (() =>
   Diagram.make(Model, {
     ...drawable,
     describe,
+    drag,
     table,
     // dprint-ignore: a table, one row per code
     codes: [

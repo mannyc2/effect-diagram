@@ -201,9 +201,11 @@ const passes = (value: unknown, test: Test): boolean => {
 
 /** Whether a selector picks one element (`role` and `state` narrow marks, not parts, so they are ignored here). */
 export const picks = (selector: Selector, type: string, collection: string, key: string, element: unknown): boolean => {
-  if (selector.type !== undefined && selector.type !== type) return false
-  if (selector.collection !== undefined && selector.collection !== collection) return false
-  if (selector.ids && !selector.ids.includes(key) && !selector.ids.includes(`${collection}/${key}`)) return false
+  if (
+    (selector.type !== undefined && selector.type !== type) ||
+    (selector.collection !== undefined && selector.collection !== collection) ||
+    (selector.ids && !selector.ids.includes(key) && !selector.ids.includes(`${collection}/${key}`))
+  ) return false
   if (!isRec(element)) return selector.class === undefined && !selector.where
   const own = element["class"]
   if (selector.class !== undefined && (typeof own !== "string" || !own.split(/\s+/).includes(selector.class))) {

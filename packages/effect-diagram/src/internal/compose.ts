@@ -23,6 +23,7 @@ import {
   link,
   misaligned,
   NONE,
+  rounded,
   sizes,
   straight,
   targetIds,
@@ -89,34 +90,6 @@ const throughBoxes = (route: Float64Array, query: Obstacles): boolean => {
 }
 
 const inside = (b: Box4, x: number, y: number): boolean => x > b[0] + 2 && x < b[2] - 2 && y > b[1] + 2 && y < b[3] - 2
-
-/** A polyline as a chain of cubics: straight runs, corners rounded with `radius`. */
-const rounded = (pts: ReadonlyArray<readonly [number, number]>, radius: number): Float64Array => {
-  let [cx, cy] = pts[0] ?? [0, 0]
-  const out: Array<number> = [cx, cy]
-  const line = (x: number, y: number) => {
-    out.push(cx + (x - cx) / 3, cy + (y - cy) / 3, cx + (2 * (x - cx)) / 3, cy + (2 * (y - cy)) / 3, x, y)
-    ;[cx, cy] = [x, y]
-  }
-  for (let i = 1; i < pts.length; i++) {
-    const [px, py] = pts[i] ?? [0, 0]
-    const next = pts[i + 1]
-    if (next === undefined) {
-      line(px, py)
-      break
-    }
-    const l0 = Math.hypot(px - cx, py - cy)
-    const l1 = Math.hypot(next[0] - px, next[1] - py)
-    if (l0 < 1e-9 || l1 < 1e-9) continue
-    const [d0x, d0y, d1x, d1y] = [(px - cx) / l0, (py - cy) / l0, (next[0] - px) / l1, (next[1] - py) / l1]
-    const r = Math.min(radius, l0 / 2, l1 / 2)
-    line(px - d0x * r, py - d0y * r)
-    const [qx, qy] = [px + d1x * r, py + d1y * r]
-    out.push(cx + d0x * r * 0.55, cy + d0y * r * 0.55, qx - d1x * r * 0.55, qy - d1y * r * 0.55, qx, qy)
-    ;[cx, cy] = [qx, qy]
-  }
-  return Float64Array.from(out)
-}
 
 /** A bracket detour: the side across the flow (s), the channel (u), each end's side (start, end) and leg (v0, v1). */
 interface Detour {

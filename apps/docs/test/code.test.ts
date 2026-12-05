@@ -91,12 +91,12 @@ import * as testFont from "../examples/code/testing-testfont.ts"
 import * as downloads from "../examples/code/xychart-effect-downloads.ts"
 import catalog from "../src/catalog.json" with { type: "json" }
 import * as Document from "../src/character/Document.ts"
-import { alsoAs, at, drawAlso, prepareExample } from "../src/draw.ts"
+import { alsoAs, alsoOf, at, drawAlso, prepareExample } from "../src/draw.ts"
 import type { Example } from "../src/Example.ts"
 import { appDir, data, examples, read } from "../src/files.ts"
 import * as Guess from "../src/islands/Guess.ts"
 import * as Timing from "../src/islands/Timing.ts"
-import { keys } from "../src/types.ts"
+import { codecs, keys } from "../src/types.ts"
 
 const all = await examples()
 const byId = (id: string): Example => {
@@ -873,8 +873,8 @@ const checks: Readonly<Record<string, () => void | Promise<void>>> = {
     expect(problem?.fix?.length).toBeGreaterThan(0)
   },
   "check-every-problem-code": () => {
-    // A case for every built-in code, in the table's order; each model raises its code at the table's severity, with
-    // a fix exactly where the table says its problems carry one.
+    // A case for every built-in code and every type's own code (`Diagram.codes`), in declared order; each model
+    // raises its code at the table's severity, with a fix exactly where the table says its problems carry one.
     const found = everyCode.raise()
     expect(found.map((c) => c.code)).toEqual(Problem.codes.map((c) => c.code))
     for (const c of Problem.codes) {
@@ -882,10 +882,24 @@ const checks: Readonly<Record<string, () => void | Promise<void>>> = {
       expect(problem?.severity, c.code).toBe(c.severity)
       expect(problem?.fix !== undefined, c.code).toBe(c.fix !== undefined)
     }
-    // The board draws them all, a column for each severity.
-    const p = prepareExample(byId("check-every-problem-code"))
+    const typeDeclared = keys.flatMap((k) => codecs[k].diagram.codes)
+    const foundTypes = everyCode.raiseTypeCodes()
+    expect(foundTypes.map((c) => c.code).toSorted()).toEqual(typeDeclared.map((c) => c.code).toSorted())
+    for (const c of typeDeclared) {
+      const problem = foundTypes.find((f) => f.code === c.code)?.problem
+      expect(problem?.severity, c.code).toBe(c.severity)
+      expect(problem?.fix !== undefined, c.code).toBe(c.fix !== undefined)
+    }
+    // Both boards draw them all, a column for each severity.
+    const e = byId("check-every-problem-code")
+    const p = prepareExample(e)
     expect(at(p, 390).scene.description).toBe(
       "A kanban board of 31 cards in 3 columns (Errors 7, Warnings 17, Notes 7)."
+    )
+    const typesBoard = alsoOf(e, p, e.also![0]!)
+    expect(typesBoard.found.filter((q) => q.severity !== "info")).toEqual([])
+    expect(at(typesBoard, 390).scene.description).toBe(
+      "A kanban board of 50 cards in 3 columns (Errors 7, Warnings 42, Notes 1)."
     )
   },
   "format-lazy-grammars": async () => {

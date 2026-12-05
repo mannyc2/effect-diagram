@@ -73,7 +73,8 @@ const fixedMeasure = (advance: number): Text.Measure => (run) => {
     for (const word of paragraph.split(" ")) {
       const next = line === "" ? word : `${line} ${word}`
       if (line !== "" && run.maxWidth !== undefined && width(next) > run.maxWidth) {
-        ;[lines[lines.length], line] = [line, word]
+        lines.push(line)
+        line = word
       } else line = next
     }
     lines.push(line)
@@ -165,6 +166,17 @@ const failed = (law: string, counterexample: unknown, message: string): LawResul
   counterexample,
   message
 })
+
+const runLaw = <E, R>(
+  law: string,
+  body: (
+    fail: (counterexample: unknown, message: string) => LawResult
+  ) => Effect.Effect<LawResult | undefined, E, R>
+): Effect.Effect<LawResult, never, R> =>
+  body((counterexample, message) => failed(law, counterexample, message)).pipe(
+    Effect.map((r) => r ?? { law, ok: true }),
+    Effect.catch((e) => Effect.succeed(failed(law, undefined, thrown(e))))
+  )
 
 /**
  * The guide example and generated models, each with any look of its own: `Look.override`'s ranges keep a generated
@@ -273,35 +285,36 @@ export const drawTotal = <M, E>(
   diagram: Diagram.Diagram<M, E>,
   options?: LawOptions
 ): Effect.Effect<LawResult, never, Text.TextMetrics> =>
-  Effect.gen(function*() {
-    const models = yield* samples(diagram, options)
-    const unlisted = undeclared(diagram)
-    const said = (drawn: Diagram.Drawn) => verdict(drawn) ?? unlisted(drawn.problems)
-    const draw = (model: M, width: number | undefined) =>
-      Effect.map(Diagram.draw(diagram)(model, { look: options?.look, width }), said)
-    const streamed = (text: string) =>
-      Stream.runCollect(Diagram.prefixes(diagram)(Stream.make(text), { look: options?.look, width: 390 }))
-    for (const model of models) {
-      for (const width of [undefined, ...(options?.widths ?? [390, 1440])]) {
-        const why = yield* draw(model, width)
-        if (why !== undefined) return failed("drawTotal", { model, width }, why)
+  runLaw("drawTotal", (fail) =>
+    Effect.gen(function*() {
+      const models = yield* samples(diagram, options)
+      const unlisted = undeclared(diagram)
+      const said = (drawn: Diagram.Drawn) => verdict(drawn) ?? unlisted(drawn.problems)
+      const draw = (model: M, width: number | undefined) =>
+        Effect.map(Diagram.draw(diagram)(model, { look: options?.look, width }), said)
+      const streamed = (text: string) =>
+        Stream.runCollect(Diagram.prefixes(diagram)(Stream.make(text), { look: options?.look, width: 390 }))
+      for (const model of models) {
+        for (const width of [undefined, ...(options?.widths ?? [390, 1440])]) {
+          const why = yield* draw(model, width)
+          if (why !== undefined) return fail({ model, width }, why)
+        }
+        const doc = encode(diagram, model)
+        for (const input of Keys.isRec(doc) ? [...broken(diagram.catalog, doc), ...prefixes(doc)] : []) {
+          const salvaged = salvageOf(diagram, input)
+          if (typeof salvaged === "string") return fail({ input }, salvaged)
+          const why = unlisted(salvaged.problems) ?? (yield* draw(salvaged.model, 390))
+          if (why !== undefined) return fail({ input, salvaged: salvaged.model }, why)
+        }
+        const text = writeJson(doc)
+        for (const input of [1, 2, 3].map((q) => text.slice(0, Math.round((text.length * q) / 4)))) {
+          const drawn = yield* streamed(input)
+          const why = drawn.length === 0 ? "prefixes drew nothing" : drawn.map(said).find((w) => w !== undefined)
+          if (why !== undefined) return fail({ input }, why)
+        }
       }
-      const doc = encode(diagram, model)
-      for (const input of Keys.isRec(doc) ? [...broken(diagram.catalog, doc), ...prefixes(doc)] : []) {
-        const salvaged = salvageOf(diagram, input)
-        if (typeof salvaged === "string") return failed("drawTotal", { input }, salvaged)
-        const why = unlisted(salvaged.problems) ?? (yield* draw(salvaged.model, 390))
-        if (why !== undefined) return failed("drawTotal", { input, salvaged: salvaged.model }, why)
-      }
-      const text = writeJson(doc)
-      for (const input of [1, 2, 3].map((q) => text.slice(0, Math.round((text.length * q) / 4)))) {
-        const drawn = yield* streamed(input)
-        const why = drawn.length === 0 ? "prefixes drew nothing" : drawn.map(said).find((w) => w !== undefined)
-        if (why !== undefined) return failed("drawTotal", { input }, why)
-      }
-    }
-    return { law: "drawTotal", ok: true }
-  }).pipe(Effect.catch((e) => Effect.succeed(failed("drawTotal", undefined, thrown(e)))))
+      return undefined
+    }))
 
 /**
  * At every width from 320 to 1440 px (every 80, and 390 and 768), the drawing fits or reports `scrolls`, its smallest
@@ -312,38 +325,41 @@ export const fitSound = <M, E>(
   diagram: Diagram.Diagram<M, E>,
   options?: LawOptions
 ): Effect.Effect<LawResult, never, Text.TextMetrics> =>
-  Effect.gen(function*() {
-    const look = options?.look ?? Look.standard
-    for (const model of yield* samples(diagram, options)) {
-      // The model's own look may set the floor, as the pipeline merges it, and hide parts: those need no mark.
-      const own = Keys.isRec(model) && Keys.isRec(model["look"]) ? model["look"] : undefined
-      const merged = Looks.forType(Looks.merge(look, own), diagram.name)
-      const floor = Math.max(11, merged.metrics.minText)
-      const whole = (w: Part.Select) => w.role === undefined && w.state === undefined
-      const hides = merged.rules.filter((r) => r.set.hidden === true && whole(r.when))
-      const hidden = new Set(hides.flatMap((r) => Part.select(diagram)(model, r.when).map(Part.key)))
-      for (const width of options?.widths ?? [390, 768, ...Array.from({ length: 15 }, (_, i) => 320 + 80 * i)]) {
-        const { problems, scene } = yield* Diagram.draw(diagram)(model, { look, width })
-        const at = { model, width }
-        const shown = scene.width * scene.fit.scale
-        if (shown > width + 0.5 && !problems.some((p) => p.code === "scrolls")) {
-          return failed("fitSound", at, `${shown.toFixed(1)} px wide in ${width} px, with no scrolls reported`)
-        }
-        const small = scene.fit.smallestText
-        if (small > 0 && small < floor - 1e-9) return failed("fitSound", at, `text at ${small} px, under ${floor}`)
-        const drawn = new Set(scene.marks.flatMap((m) => [m.part, ...(m.parts ?? [])]))
-        const lost = new Set(problems.flatMap((p) => (p.code === "omitted" ? [p.at] : [])))
-        const missing = Part.select(diagram)(model, {}).find((part) =>
-          options?.drawn?.(part, model) !== false && !drawn.has(Part.key(part)) && !hidden.has(Part.key(part)) &&
-          !lost.has(Keys.pointer([part.collection, part.id]))
+  runLaw("fitSound", (fail) =>
+    Effect.gen(function*() {
+      const look = options?.look ?? Look.standard
+      const widths = options?.widths ?? [390, 768, ...Array.from({ length: 15 }, (_, i) => 320 + 80 * i)]
+      for (const model of yield* samples(diagram, options)) {
+        // The model's own look may set the floor, as the pipeline merges it, and hide parts: those need no mark.
+        const own = Keys.isRec(model) && Keys.isRec(model["look"]) ? model["look"] : undefined
+        const merged = Looks.forType(Looks.merge(look, own), diagram.name)
+        const floor = Math.max(11, merged.metrics.minText)
+        const hides = merged.rules.filter((r) =>
+          r.set.hidden === true && r.when.role === undefined && r.when.state === undefined
         )
-        if (missing !== undefined) {
-          return failed("fitSound", at, `${Part.key(missing)} is neither drawn nor reported omitted`)
+        const hidden = new Set(hides.flatMap((r) => Part.select(diagram)(model, r.when).map(Part.key)))
+        const parts = Part.select(diagram)(model, {})
+        for (const width of widths) {
+          const { problems, scene } = yield* Diagram.draw(diagram)(model, { look, width })
+          const at = { model, width }
+          const shown = scene.width * scene.fit.scale
+          if (shown > width + 0.5 && !problems.some((p) => p.code === "scrolls")) {
+            return fail(at, `${shown.toFixed(1)} px wide in ${width} px, with no scrolls reported`)
+          }
+          const small = scene.fit.smallestText
+          if (small > 0 && small < floor - 1e-9) return fail(at, `text at ${small} px, under ${floor}`)
+          const drawn = new Set(scene.marks.flatMap((m) => [m.part, ...(m.parts ?? [])]))
+          const lost = new Set(problems.flatMap((p) => (p.code === "omitted" ? [p.at] : [])))
+          const missing = parts.find((part) => {
+            const key = Part.key(part)
+            return options?.drawn?.(part, model) !== false && !drawn.has(key) && !hidden.has(key) &&
+              !lost.has(Keys.pointer([part.collection, part.id]))
+          })
+          if (missing !== undefined) return fail(at, `${Part.key(missing)} is neither drawn nor reported omitted`)
         }
       }
-    }
-    return { law: "fitSound", ok: true }
-  }).pipe(Effect.catch((e) => Effect.succeed(failed("fitSound", undefined, thrown(e)))))
+      return undefined
+    }))
 
 /**
  * Decode then encode is stable: a text the codec wrote reads back to a model that it writes as the same text.
@@ -354,75 +370,67 @@ export const roundTrip = <M>(
   models: Arbitrary.Arbitrary<M>,
   options?: LawOptions
 ): Effect.Effect<LawResult> =>
-  Effect.gen(function*() {
-    const encodeText = Schema.encodeUnknownResult(codec)
-    for (const model of yield* Arbitrary.sampleEffect(models, { count: options?.runs ?? 50, seed: 1, size: 8 })) {
-      const text = encodeText(model)
-      if (Result.isFailure(text)) return failed("roundTrip", model, `does not write: ${text.failure.message}`)
-      const read = Schema.decodeResult(codec)(text.success)
-      if (Result.isFailure(read)) {
-        return failed("roundTrip", text.success, `does not read back: ${read.failure.message}`)
+  runLaw("roundTrip", (fail) =>
+    Effect.gen(function*() {
+      const encodeText = Schema.encodeUnknownResult(codec)
+      for (const model of yield* Arbitrary.sampleEffect(models, { count: options?.runs ?? 50, seed: 1, size: 8 })) {
+        const text = encodeText(model)
+        if (Result.isFailure(text)) return fail(model, `does not write: ${text.failure.message}`)
+        const read = Schema.decodeResult(codec)(text.success)
+        if (Result.isFailure(read)) return fail(text.success, `does not read back: ${read.failure.message}`)
+        const again = encodeText(read.success)
+        if (Result.isFailure(again) || again.success !== text.success) {
+          return fail(
+            text.success,
+            `reads back to a model written as ${Result.isFailure(again) ? "nothing" : again.success}`
+          )
+        }
       }
-      const again = encodeText(read.success)
-      if (Result.isFailure(again) || again.success !== text.success) {
-        return failed(
-          "roundTrip",
-          text.success,
-          `reads back to a model written as ${Result.isFailure(again) ? "nothing" : again.success}`
-        )
-      }
-    }
-    return { law: "roundTrip", ok: true }
-  }).pipe(Effect.catch((e) => Effect.succeed(failed("roundTrip", undefined, thrown(e)))))
+      return undefined
+    }))
 
 /** Applying a diff then its inverse gives back the model, for pairs of models and for each part removed and renamed. */
 export const patchInverse = <M, E>(diagram: Diagram.Diagram<M, E>, options?: LawOptions): Effect.Effect<LawResult> =>
-  Effect.gen(function*() {
-    const models = yield* samples(diagram, options)
-    const apply = Patch.apply(diagram)
-    const pairs: Array<readonly [M, M]> = []
-    for (const [i, before] of models.entries()) {
-      const next = models[(i + 1) % models.length]
-      if (next !== undefined) pairs.push([before, next])
-      const parts = Part.select(diagram)(before, {})
-      const part = parts[i % Math.max(1, parts.length)]
-      for (
-        const edit of part === undefined
-          ? []
-          : [Patch.remove(diagram)(before, part), Patch.rename(diagram)(before, part, `renamed${i}`)]
-      ) {
-        const after = apply(before, edit)
-        if (Result.isFailure(after)) {
-          return failed(
-            "patchInverse",
-            { before, edit },
-            `an edit's own patch does not apply: ${explain(after.failure)}`
-          )
+  runLaw("patchInverse", (fail) =>
+    Effect.gen(function*() {
+      const models = yield* samples(diagram, options)
+      const apply = Patch.apply(diagram)
+      const same = (a: M, b: M) => Keys.same(encode(diagram, a), encode(diagram, b))
+      const pairs: Array<readonly [M, M]> = []
+      for (const [i, before] of models.entries()) {
+        const next = models[(i + 1) % models.length]
+        if (next !== undefined) pairs.push([before, next])
+        const parts = Part.select(diagram)(before, {})
+        const part = parts[i % Math.max(1, parts.length)]
+        for (
+          const edit of part === undefined
+            ? []
+            : [Patch.remove(diagram)(before, part), Patch.rename(diagram)(before, part, `renamed${i}`)]
+        ) {
+          const after = apply(before, edit)
+          if (Result.isFailure(after)) {
+            return fail({ before, edit }, `an edit's own patch does not apply: ${explain(after.failure)}`)
+          }
+          pairs.push([before, after.success])
         }
-        pairs.push([before, after.success])
       }
-    }
-    for (const [before, after] of pairs) {
-      const patch = Patch.diff(diagram)(before, after)
-      const there = apply(before, patch)
-      const at = { before, after, patch }
-      if (Result.isFailure(there)) {
-        return failed("patchInverse", at, `the diff does not apply: ${explain(there.failure)}`)
+      for (const [before, after] of pairs) {
+        const patch = Patch.diff(diagram)(before, after)
+        const there = apply(before, patch)
+        const at = { before, after, patch }
+        if (Result.isFailure(there)) return fail(at, `the diff does not apply: ${explain(there.failure)}`)
+        if (!same(there.success, after)) return fail(at, "applying the diff does not give the other model")
+        const inverse = Patch.invert(diagram)(before, patch)
+        const back = apply(after, inverse)
+        if (Result.isFailure(back)) {
+          return fail({ ...at, inverse }, `the inverse does not apply: ${explain(back.failure)}`)
+        }
+        if (!same(back.success, before)) {
+          return fail({ ...at, inverse }, "applying the inverse does not give back the model")
+        }
       }
-      if (!Keys.same(encode(diagram, there.success), encode(diagram, after))) {
-        return failed("patchInverse", at, "applying the diff does not give the other model")
-      }
-      const inverse = Patch.invert(diagram)(before, patch)
-      const back = apply(after, inverse)
-      if (Result.isFailure(back)) {
-        return failed("patchInverse", { ...at, inverse }, `the inverse does not apply: ${explain(back.failure)}`)
-      }
-      if (!Keys.same(encode(diagram, back.success), encode(diagram, before))) {
-        return failed("patchInverse", { ...at, inverse }, "applying the inverse does not give back the model")
-      }
-    }
-    return { law: "patchInverse", ok: true }
-  }).pipe(Effect.catch((e) => Effect.succeed(failed("patchInverse", undefined, thrown(e)))))
+      return undefined
+    }))
 
 /** The codes that say a layout rule was not honoured. */
 const REPORTS: ReadonlyArray<string> = ["unhonored", "unmet", "clash", "pin-against-flow"]
@@ -480,8 +488,9 @@ const dishonest = <M, E>(
   // A part's box: its own marks (else those that show it among others), but the lines into it a type draws as its
   // own (an event model's arrows) when it has more.
   const boxOf = (name: string) => {
-    const own = scene.marks.filter((m) => m.part === keyOf(name))
-    const marks = own.length > 0 ? own : scene.marks.filter((m) => m.parts?.includes(keyOf(name)) === true)
+    const k = keyOf(name)
+    const own = scene.marks.filter((m) => m.part === k)
+    const marks = own.length > 0 ? own : scene.marks.filter((m) => m.parts?.includes(k) === true)
     const body = marks.filter((m) => m.role !== "edge")
     return marks.length === 0 ? undefined : Scene.bounds(body.length > 0 ? body : marks)
   }
@@ -504,59 +513,82 @@ const dishonest = <M, E>(
     const elements = Keys.elementsOf(model, coll.key)
     return Keys.valueAt(elements[Keys.keysOf(elements, coll).indexOf(at.id)], up.at)
   }
+  const checkAlign = (r: Extract<Layout.Rule, { readonly _tag: "Align" }>, rule: string) => {
+    const [axis, size] = r.axis === "x" ? (["x", "width"] as const) : (["y", "height"] as const)
+    const edge = (t: string) => {
+      const b = placed(t)
+      return r.at === undefined || r.at === "center" ? centre(t, axis) : b && b[axis] + (r.at === "end" ? b[size] : 0)
+    }
+    const at = named(r.targets).flatMap((t) => edge(t) ?? [])
+    const spread = Math.max(...at) - Math.min(...at)
+    return at.length > 1 && spread > 1
+      ? `${rule} on ${r.axis}, is ${spread.toFixed(1)} px out, not reported`
+      : undefined
+  }
+  const checkGap = (r: Extract<Layout.Rule, { readonly _tag: "Gap" }>, rule: string) => {
+    // Between centres, or between starts, as a track places its lines.
+    const a = placed(r.from)
+    const b = placed(r.to)
+    if (a === undefined || b === undefined) return undefined
+    const d = Math.max((centre(r.to, r.axis) ?? 0) - (centre(r.from, r.axis) ?? 0), b[r.axis] - a[r.axis])
+    return d < r.min - 1 ? `${rule}, is ${d.toFixed(1)} px on ${r.axis}, under ${r.min}, not reported` : undefined
+  }
+  const checkNudge = (r: Extract<Layout.Rule, { readonly _tag: "Nudge" }>, rule: string, prev: Scene.Scene) => {
+    // A part's marks but its legend entry, which stays in the legend; one that shows nothing has nothing to move.
+    const partMarks = (s: Scene.Scene, t: string) => {
+      const k = keyOf(t)
+      return s.marks.filter((m) => m.role !== "legend" && (m.part === k || m.parts?.includes(k) === true))
+    }
+    const area = (m: Scene.Mark) => Scene.bounds([m]).width * Scene.bounds([m]).height
+    for (const t of named(r.targets)) {
+      const was = partMarks(prev, t)
+      const now = partMarks(scene, t)
+      const stays = (m: Scene.Mark) => {
+        const a = Scene.bounds([m])
+        const b = Scene.bounds(was.filter((o) => o.id === m.id))
+        return was.some((o) => o.id === m.id) &&
+          Math.max(...(["x", "y", "width", "height"] as const).map((k) => Math.abs(a[k] - b[k]))) < 1
+      }
+      if (now.some((m) => area(m) > 0) && now.every(stays)) return `${rule}, leaves ${t} where it was, not reported`
+    }
+    return undefined
+  }
   const pins = new Map<unknown, Array<{ readonly i: number; readonly x?: number; readonly y?: number }>>()
   for (const [i, r] of rules.entries()) {
     if (said(i)) continue
     const rule = `rule ${i}, ${r._tag}`
     if (r._tag === "Pin" && (r.form === undefined || r.form === scene.fit.form)) {
-      const [x, y] = [centre(r.part, "x"), centre(r.part, "y")]
+      const x = centre(r.part, "x")
+      const y = centre(r.part, "y")
       if (x === undefined || y === undefined) continue
-      const frame = pins.get(parent(r.part)) ?? []
-      frame.push({ i, ...(r.x === undefined ? {} : { x: x - r.x }), ...(r.y === undefined ? {} : { y: y - r.y }) })
-      pins.set(parent(r.part), frame)
+      const p = parent(r.part)
+      const frame = pins.get(p) ?? []
+      frame.push({ i, ...(r.x !== undefined && { x: x - r.x }), ...(r.y !== undefined && { y: y - r.y }) })
+      pins.set(p, frame)
     } else if (r._tag === "Align") {
-      const [axis, size] = r.axis === "x" ? (["x", "width"] as const) : (["y", "height"] as const)
-      const edge = (t: string) => {
-        const b = placed(t)
-        return r.at === undefined || r.at === "center" ? centre(t, axis) : b && b[axis] + (r.at === "end" ? b[size] : 0)
-      }
-      const at = named(r.targets).flatMap((t) => edge(t) ?? [])
-      const spread = Math.max(...at) - Math.min(...at)
-      if (at.length > 1 && spread > 1) return `${rule} on ${r.axis}, is ${spread.toFixed(1)} px out, not reported`
+      const why = checkAlign(r, rule)
+      if (why !== undefined) return why
     } else if (r._tag === "Gap") {
-      // Between centres, or between starts, as a track places its lines.
-      const [a, b] = [placed(r.from), placed(r.to)]
-      const start = (p: typeof a) => p?.[r.axis] ?? 0
-      const d = a === undefined || b === undefined
-        ? Infinity
-        : Math.max((centre(r.to, r.axis) ?? 0) - (centre(r.from, r.axis) ?? 0), start(b) - start(a))
-      if (d < r.min - 1) return `${rule}, is ${d.toFixed(1)} px on ${r.axis}, under ${r.min}, not reported`
+      const why = checkGap(r, rule)
+      if (why !== undefined) return why
     } else if (r._tag === "Nudge" && before !== undefined) {
-      // A part's marks but its legend entry, which stays in the legend; one that shows nothing has nothing to move.
-      const marksOf = (s: Scene.Scene, t: string) =>
-        s.marks.filter((m) => m.role !== "legend" && (m.part === keyOf(t) || m.parts?.includes(keyOf(t)) === true))
-      const area = (m: Scene.Mark) => Scene.bounds([m]).width * Scene.bounds([m]).height
-      for (const t of named(r.targets)) {
-        const [was, now] = [marksOf(before, t), marksOf(scene, t)]
-        const stays = (m: Scene.Mark) => {
-          const [a, b] = [Scene.bounds([m]), Scene.bounds(was.filter((o) => o.id === m.id))]
-          return was.some((o) => o.id === m.id) &&
-            Math.max(...(["x", "y", "width", "height"] as const).map((k) => Math.abs(a[k] - b[k]))) < 1
+      const why = checkNudge(r, rule, before)
+      if (why !== undefined) return why
+    }
+  }
+  const checkPins = () => {
+    for (const frame of pins.values()) {
+      for (const axis of ["x", "y"] as const) {
+        const set = frame.flatMap((f) => (f[axis] === undefined ? [] : [{ i: f.i, d: f[axis] }]))
+        const off = set.find((f) => Math.abs(f.d - (set[0]?.d ?? f.d)) > 1)
+        if (off !== undefined) {
+          return `rule ${off.i}, Pin, is ${(off.d - (set[0]?.d ?? 0)).toFixed(1)} px off on ${axis}, not reported`
         }
-        if (now.some((m) => area(m) > 0) && now.every(stays)) return `${rule}, leaves ${t} where it was, not reported`
       }
     }
+    return undefined
   }
-  for (const frame of pins.values()) {
-    for (const axis of ["x", "y"] as const) {
-      const set = frame.flatMap((f) => (f[axis] === undefined ? [] : [{ i: f.i, d: f[axis] }]))
-      const off = set.find((f) => Math.abs(f.d - (set[0]?.d ?? f.d)) > 1)
-      if (off !== undefined) {
-        return `rule ${off.i}, Pin, is ${(off.d - (set[0]?.d ?? 0)).toFixed(1)} px off on ${axis}, not reported`
-      }
-    }
-  }
-  return undefined
+  return checkPins()
 }
 
 /**
@@ -570,27 +602,28 @@ export const layoutHonest = <M, E>(
   diagram: Diagram.Diagram<M, E>,
   options?: LawOptions
 ): Effect.Effect<LawResult, never, Text.TextMetrics> =>
-  Effect.gen(function*() {
-    const draw = (model: M, rules?: ReadonlyArray<Layout.Rule>) =>
-      Diagram.draw(diagram)(model, { look: options?.look, ...(rules === undefined ? {} : { layout: { rules } }) })
-    for (const model of yield* samples(diagram, options)) {
-      const own = Keys.valueAt(model, ["layout", "rules"])
-      if (Array.isArray(own) && own.length > 0) {
-        const why = dishonest(diagram, model, own, yield* draw(model), undefined)
-        if (why !== undefined) return failed("layoutHonest", { model }, why)
+  runLaw("layoutHonest", (fail) =>
+    Effect.gen(function*() {
+      const draw = (model: M, rules?: ReadonlyArray<Layout.Rule>) =>
+        Diagram.draw(diagram)(model, { look: options?.look, ...(rules !== undefined && { layout: { rules } }) })
+      for (const model of yield* samples(diagram, options)) {
+        const own = Keys.valueAt(model, ["layout", "rules"])
+        if (Array.isArray(own) && own.length > 0) {
+          const why = dishonest(diagram, model, own, yield* draw(model), undefined)
+          if (why !== undefined) return fail({ model }, why)
+        }
+        // Without its own rules, through its Schema, so the law's are the only ones and keep their pointers.
+        const bare = Result.getOrUndefined(Check.check(diagram, ruled(encode(diagram, model), [])))
+        if (bare === undefined) continue
+        const sets = probes(diagram.catalog, bare)
+        const plain = sets.length === 0 ? undefined : (yield* draw(bare)).scene
+        for (const rules of sets) {
+          const why = dishonest(diagram, bare, rules, yield* draw(bare, rules), plain)
+          if (why !== undefined) return fail({ model: bare, layout: { rules } }, why)
+        }
       }
-      // Without its own rules, through its Schema, so the law's are the only ones and keep their pointers.
-      const bare = Result.getOrUndefined(Check.check(diagram, ruled(encode(diagram, model), [])))
-      if (bare === undefined) continue
-      const sets = probes(diagram.catalog, bare)
-      const plain = sets.length === 0 ? undefined : (yield* draw(bare)).scene
-      for (const rules of sets) {
-        const why = dishonest(diagram, bare, rules, yield* draw(bare, rules), plain)
-        if (why !== undefined) return failed("layoutHonest", { model: bare, layout: { rules } }, why)
-      }
-    }
-    return { law: "layoutHonest", ok: true }
-  }).pipe(Effect.catch((e) => Effect.succeed(failed("layoutHonest", undefined, thrown(e)))))
+      return undefined
+    }))
 
 /**
  * A drawing given its own scene as `DrawOptions.previous` is drawn the same, at every width: an edit that changes
@@ -600,23 +633,21 @@ export const nearStill = <M, E>(
   diagram: Diagram.Diagram<M, E>,
   options?: LawOptions
 ): Effect.Effect<LawResult, never, Text.TextMetrics> =>
-  Effect.gen(function*() {
-    for (const model of yield* samples(diagram, options)) {
-      for (const width of [undefined, ...(options?.widths ?? [390, 1440])]) {
-        const draw = (previous?: Scene.Scene) => Diagram.draw(diagram)(model, { look: options?.look, width, previous })
-        const { scene } = yield* draw()
-        const again = (yield* draw(scene)).scene
-        if (Keys.same(again, scene)) continue
-        const moved = again.marks.find((m, i) => !Keys.same(m, scene.marks[i]))
-        return failed(
-          "nearStill",
-          { model, width },
-          `drawn again from its own scene, ${moved?.id ?? "the scene"} changed`
-        )
+  runLaw("nearStill", (fail) =>
+    Effect.gen(function*() {
+      for (const model of yield* samples(diagram, options)) {
+        for (const width of [undefined, ...(options?.widths ?? [390, 1440])]) {
+          const draw = (previous?: Scene.Scene) =>
+            Diagram.draw(diagram)(model, { look: options?.look, width, previous })
+          const { scene } = yield* draw()
+          const again = (yield* draw(scene)).scene
+          if (Keys.same(again, scene)) continue
+          const moved = again.marks.find((m, i) => !Keys.same(m, scene.marks[i]))
+          return fail({ model, width }, `drawn again from its own scene, ${moved?.id ?? "the scene"} changed`)
+        }
       }
-    }
-    return { law: "nearStill", ok: true }
-  }).pipe(Effect.catch((e) => Effect.succeed(failed("nearStill", undefined, thrown(e)))))
+      return undefined
+    }))
 
 /**
  * The look passes `Look.audit`, and authors' colours keep it: every CSS colour name, tinted, is a wash on which the
@@ -883,17 +914,22 @@ export const snapshot = (scene: Scene.Scene): string => {
     }
   }
   const line = (m: Scene.Mark): string => {
-    const p = m.paint
+    const p = m.paint ?? {}
     const ink = m._tag === "Text" ? "text" : m._tag === "Icon" ? "text2" : "none"
-    const fill = p?.fill ?? (ink === "none" || token(ink) ? ink : undefined)
-    const stroke = p?.stroke === "none" ? undefined : p?.stroke
+    const fill = p.fill ?? (ink === "none" || token(ink) ? ink : undefined)
+    const stroke = p.stroke === "none" ? undefined : p.stroke
     for (const t of [fill, stroke]) if (token(t)) used.add(t)
-    const words = [m.id, m._tag, ...shape(m), fill !== undefined && `fill=${fill}`]
-    if (stroke !== undefined) words.push(`stroke=${stroke}`, `strokeWidth=${at([p?.strokeWidth ?? 1], 100)}`)
-    if (p?.dash?.length) words.push(`dash=${at(p.dash, 100)}`)
-    if (p?.opacity !== undefined && p.opacity !== 1) words.push(`opacity=${at([p.opacity], 100)}`)
-    words.push(m.transform && `transform=${at(m.transform, 100)}`, m.link !== undefined && `link=${m.link}`)
-    return words.filter((w) => typeof w === "string").join(" ")
+    return [
+      m.id,
+      m._tag,
+      ...shape(m),
+      fill !== undefined && `fill=${fill}`,
+      stroke !== undefined && `stroke=${stroke} strokeWidth=${at([p.strokeWidth ?? 1], 100)}`,
+      p.dash !== undefined && p.dash.length > 0 && `dash=${at(p.dash, 100)}`,
+      p.opacity !== undefined && p.opacity !== 1 && `opacity=${at([p.opacity], 100)}`,
+      m.transform && `transform=${at(m.transform, 100)}`,
+      m.link !== undefined && `link=${m.link}`
+    ].filter((w) => typeof w === "string").join(" ")
   }
   const marks = scene.marks.map(line)
   const palette = [...used].sort().map((t) => [t, scene.palette[t]?.light, scene.palette[t]?.dark].join(" ").trim())
@@ -944,29 +980,28 @@ export const corpus = <M>(
     const read = Mermaid.read([codec])
     const isModel = Schema.is(codec.diagram)
     const unlisted = undeclared(codec.diagram)
+    const readOne = (raw: string, back: boolean): { readonly model: M } | string => {
+      const r = read(raw)
+      const tail = back ? `\n${raw}` : ""
+      const bad = unlisted(raised(r))
+      if (bad !== undefined) return `${back ? "reads back" : "reads"} ${bad}${tail}`
+      if (Result.isFailure(r)) return `does not ${back ? "read back" : "read"}: ${explain(r.failure)}${tail}`
+      return isModel(r.success.model) ? { model: r.success.model } : "reads to a model its type refuses"
+    }
     const fails = (text: string): Effect.Effect<string | undefined, never, Text.TextMetrics> => {
-      const first = read(text)
-      const reading = unlisted(raised(first))
-      if (reading !== undefined) return Effect.succeed(`reads ${reading}`)
-      if (Result.isFailure(first)) return Effect.succeed(`does not read: ${explain(first.failure)}`)
-      const model = first.success.model
-      if (!isModel(model)) return Effect.succeed("reads to a model its type refuses")
-      const written = Mermaid.write(codec)(model)
+      const first = readOne(text, false)
+      if (typeof first === "string") return Effect.succeed(first)
+      const written = Mermaid.write(codec)(first.model)
       const writing = unlisted(written.problems, true)
       if (writing !== undefined) return Effect.succeed(`writes ${writing}`)
       const error = written.problems.find(Problem.isError)
       if (error !== undefined) return Effect.succeed(`does not write: ${error.message}`)
-      const again = read(written.text)
-      const rereading = unlisted(raised(again))
-      if (rereading !== undefined) return Effect.succeed(`reads back ${rereading}\n${written.text}`)
-      if (Result.isFailure(again)) {
-        return Effect.succeed(`does not read back: ${explain(again.failure)}\n${written.text}`)
-      }
-      const back = again.success.model
-      if (!isModel(back) || !Keys.same(encode(codec.diagram, back), encode(codec.diagram, model))) {
+      const again = readOne(written.text, true)
+      if (typeof again === "string") return Effect.succeed(again)
+      if (!Keys.same(encode(codec.diagram, again.model), encode(codec.diagram, first.model))) {
         return Effect.succeed(`reads back as another model:\n${written.text}`)
       }
-      return Effect.map(Diagram.draw(codec.diagram)(model), ({ problems, scene }) => {
+      return Effect.map(Diagram.draw(codec.diagram)(first.model), ({ problems, scene }) => {
         const broke = problems.find(threw)
         if (broke !== undefined) return `draws with a throw: ${broke.message}`
         const drawing = unlisted(problems)

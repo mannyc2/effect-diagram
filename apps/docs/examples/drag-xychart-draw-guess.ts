@@ -1,7 +1,10 @@
 import type { Model_ as XyChart } from "effect-diagram/types/xychart"
+import * as Schema from "effect/Schema"
 import * as Example from "../src/Example.ts"
 import { code, data } from "../src/files.ts"
 import keeling from "./xychart-keeling-curve.ts"
+
+const asJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown, { space: 2 }))
 
 const file = data("co2-mm-mlo.csv")
 
@@ -61,7 +64,7 @@ export default Example.make({
     end.values[0]
   } ppm in 2025) over a 900 ms transition.`,
   format: "json",
-  text: JSON.stringify(model, null, 2),
+  text: asJson(model),
   data: [file],
   code: code("drag-xychart-draw-guess.ts"),
   island: "CurveGuess"

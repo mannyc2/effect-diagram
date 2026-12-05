@@ -12,7 +12,7 @@ export const clean = Schema.decodeSync(mermaid.codec)(semver.text)
 export const cleanProblems = Diagram.problems(Railroad)(clean)
 
 /** Repeating `version-core` raises `duplicate-id` and offers a JSON Patch that renames the later rule. */
-export const duplicated = { ...clean, rules: [...clean.rules, clean.rules[1]] }
+export const duplicated = { ...clean, rules: [...clean.rules, ...clean.rules.slice(1, 2)] }
 export const duplicateProblems = Diagram.problems(Railroad)(duplicated)
 export const repaired = Patch.apply(Railroad)(duplicated, duplicateProblems[0]?.fix ?? [])
 

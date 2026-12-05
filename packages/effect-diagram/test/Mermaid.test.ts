@@ -93,6 +93,16 @@ describe("Mermaid", () => {
       _tag: "Unreadable",
       problems: [{ code: "syntax", span: { line: 1 } }]
     })
+    // With no front matter, an unkept directive names itself rather than "front matter config".
+    expect(ok("%%{init: {'theme': 'dark'}}%%\ntoy\n  node a").problems.map((p) => [p.code, p.message, p.span?.line]))
+      .toEqual([["lossy", "the init directive is not kept", 1]])
+    expect(
+      ok("%%{init: {'toy': {'b': 3}, 'theme': 'dark'}}%%\ntoy\n  node a", [recording]).problems.map((p) => [
+        p.code,
+        p.message,
+        p.span?.line
+      ])
+    ).toEqual([["lossy", "the init directive's theme is not kept", 1]])
   })
 
   it("reports one lossy problem per unread branch, and the core takes title (the text's own wins)", () => {

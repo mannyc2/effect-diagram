@@ -14,14 +14,19 @@ const ascii = /*#__PURE__*/ tables.map((t) =>
   Float64Array.from({ length: 128 }, (_, cp) => t.get(cp) ?? t.get(110) ?? 0)
 )
 
-/** The bundled default face (the Geist subset), at 400, 500 and 600. A glyph it lacks is 1 em past U+1100, else "n". */
+/** The bundled default face (the Geist subset), at 400, 500 and 600. Unknown: 1 em from U+1100, Arabic ~0.4 em (marks 0), else "n". */
 export const builtin: Text.Table = {
   unitsPerEm: G.unitsPerEm,
   ascent: G.ascent,
   descent: G.descent,
   advance: (cp, weight = 400) => {
     const table = tables[slot(weight)]
-    return table?.get(cp) ?? (cp >= 0x1100 ? G.unitsPerEm : (table?.get(110) ?? 0))
+    const hit = table?.get(cp)
+    if (hit !== undefined) return hit
+    if (cp >= 0x1100) return G.unitsPerEm
+    const n = table?.get(110) ?? 0
+    if (cp >= 0x0600 && cp <= 0x06ff) return (cp >= 0x064b && cp <= 0x065f) || cp === 0x0670 ? 0 : n * 0.68
+    return n
   },
   kern: () => 0
 }

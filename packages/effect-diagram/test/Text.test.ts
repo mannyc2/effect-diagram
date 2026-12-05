@@ -53,6 +53,20 @@ describe("layerBuiltin's measure", () => {
   it("wrap breaks by the given width", () => {
     expect(Text.wrap({ text: "aa bb cc", font, maxWidth: 4 }, (s) => s.length)).toEqual(["aa", "bb", "cc"])
   })
+
+  it("measures Arabic near system fonts rather than at Latin's n, with zero width for diacritics", () => {
+    // Chrome canvas at 14 px: "الأمم المتحدة" is 59.9 px in sans-serif / Geeza Pro and 74.9 in system-ui;
+    // "العربية" (layout-scripts) is 31.8 and 36.0. Before, Latin's "n" fallback gave 101.1 and 56.9 px.
+    const un = measure({ text: "الأمم المتحدة", font })
+    expect(un.width).toBeGreaterThan(55)
+    expect(un.width).toBeLessThan(76)
+    const ar = measure({ text: "العربية", font })
+    expect(ar.width).toBeGreaterThan(30)
+    expect(ar.width).toBeLessThan(42)
+    // Diacritics (harakat) take no advance, and CJK stays 1 em.
+    expect(measure({ text: "السَّلَامُ", font }).width).toBeCloseTo(measure({ text: "السلام", font }).width)
+    expect(measure({ text: "中文", font }).width).toBeCloseTo(28)
+  })
 })
 
 describe("Text layers", () => {

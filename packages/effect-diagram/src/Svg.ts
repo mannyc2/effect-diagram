@@ -149,66 +149,70 @@ const attr = (k: string, v: string | number | undefined): string =>
   v === undefined ? "" : ` ${k}="${typeof v === "number" ? num(v) : xml(v)}"`
 const at = (x: number, y: number): string => attr("x", x) + attr("y", y)
 
-/** A mark's id, paint and transform; `fill` is its colour when its paint names none. */
-const attrs = (w: Writer, m: Scene.Mark, fill: string | undefined, faceOf: string): string => {
-  const p = m.paint
-  const [f, s] = [p?.fill ?? fill, p?.stroke === "none" ? undefined : p?.stroke]
+/** A mark's id, paint and transform; `def` is its colour when its paint names none. */
+const attrs = (w: Writer, m: Scene.Mark, def: string, fam: string): string => {
+  const p = m.paint ?? {}
+  const f = p.fill ?? (def === "none" || Object.hasOwn(w.palette, def) ? def : undefined)
+  const s = p.stroke === "none" ? undefined : p.stroke
   const classes = `${paintClass(w, "fill", f)} ${paintClass(w, "stroke", s)}`.trim()
-  const family = m._tag === "Text" && m.font.family !== faceOf ? m.font.family : undefined
+  const family = m._tag === "Text" && m.font.family !== fam ? m.font.family : undefined
   // Class names are made of letters, digits, `-` and `_`: nothing to escape.
   return ` id="${PREFIX}${idOf(m.id)}"${attr("data-mark", m.id)}${classes && ` class="${classes}"`}` +
     attr("fill", f === "none" ? f : undefined) +
-    attr("stroke-width", s === undefined ? undefined : p?.strokeWidth ?? 1) +
-    attr("stroke-dasharray", p?.dash?.map(num).join(" ") || undefined) + attr("opacity", p?.opacity) +
+    attr("stroke-width", s === undefined ? undefined : p.strokeWidth ?? 1) +
+    attr("stroke-dasharray", p.dash?.map(num).join(" ") || undefined) + attr("opacity", p.opacity) +
     attr("transform", m.transform && `matrix(${m.transform.map(num).join(" ")})`) +
     attr("style", family && `font-family:${stack(family).replace(/"/g, "'")}`)
 }
 
-const element = (w: Writer, m: Scene.Mark, faceOf: string): string => {
-  const a = (fill: string) => attrs(w, m, fill === "none" || Object.hasOwn(w.palette, fill) ? fill : undefined, faceOf)
+const element = (w: Writer, m: Scene.Mark, fam: string): string => {
   switch (m._tag) {
     case "Rect": {
       const rx = m.radius === undefined || m.radius <= 0 ? undefined : Math.min(m.radius, m.width / 2, m.height / 2)
-      return `<rect${at(m.x, m.y)}${attr("width", m.width)}${attr("height", m.height)}${attr("rx", rx)}${a("none")}/>`
+      return `<rect${at(m.x, m.y)}${attr("width", m.width)}${attr("height", m.height)}${attr("rx", rx)}${
+        attrs(w, m, "none", fam)
+      }/>`
     }
     case "Ellipse":
-      return `<ellipse${attr("cx", m.cx)}${attr("cy", m.cy)}${attr("rx", m.rx)}${attr("ry", m.ry)}${a("none")}/>`
+      return `<ellipse${attr("cx", m.cx)}${attr("cy", m.cy)}${attr("rx", m.rx)}${attr("ry", m.ry)}${
+        attrs(w, m, "none", fam)
+      }/>`
     case "Path":
-      return `<path d="${pathData(m.outline)}"${a("none")}/>`
+      return `<path d="${pathData(m.outline)}"${attrs(w, m, "none", fam)}/>`
     case "Icon":
-      return `<text${at(m.x, m.y + m.size * 0.8)}${attr("font-size", m.size)}${a("text2")}>${xml(m.name)}</text>`
+      return `<text${at(m.x, m.y + m.size * 0.8)}${attr("font-size", m.size)}${attrs(w, m, "text2", fam)}>${
+        xml(m.name)
+      }</text>`
     case "Text": {
-      const f = m.font
-      const lh = (f.lineHeight ?? 1.25) * f.size
+      const f = m.font, lh = (f.lineHeight ?? 1.25) * f.size
       const spans = m.lines.map((line, i) => {
         const width = (m.widths[i] ?? 0) > 0 ? m.widths[i] : undefined
         const fit = attr("textLength", width) + attr("lengthAdjust", width && "spacingAndGlyphs")
         return `<tspan${at(m.x, m.y + i * lh)}${fit}>${xml(line)}</tspan>`
-      })
+      }).join("")
       const style = attr("font-style", f.style === "italic" ? f.style : undefined)
       return `<text${attr("font-size", f.size)}${attr("font-weight", f.weight === 400 ? undefined : f.weight)}${style}${
         attr("text-anchor", m.anchor === "start" ? undefined : m.anchor)
-      }${a("text")}>${spans.join("")}</text>`
+      }${attrs(w, m, "text", fam)}>${spans}</text>`
     }
+    default:
+      return m satisfies never
   }
 }
 
 /** The SVG text. Plain. */
 export const write = (scene: Scene.Scene, options: Options = {}): string => {
   const w: Writer = { palette: scene.palette, rules: new Map(), fill: new Map(), stroke: new Map() }
-  const fonts = fontsOf(scene)
-  const faceOf = fonts[0]?.family ?? ""
-  let body = ""
-  let layer: string | undefined
-  for (const m of scene.marks) {
+  const fonts = fontsOf(scene), faceOf = fonts[0]?.family ?? ""
+  let body = "", layer: string | undefined
+  scene.marks.forEach((m) => {
     if (m.layer !== layer) {
       body += (layer === undefined ? "" : "</g>") + (m.layer === undefined ? "" : `<g data-layer="${xml(m.layer)}">`)
+      layer = m.layer
     }
-    layer = m.layer
-    const href = m.link === undefined ? undefined : safeHref(m.link)
-    const drawn = element(w, m, faceOf)
+    const href = m.link === undefined ? undefined : safeHref(m.link), drawn = element(w, m, faceOf)
     body += href === undefined ? drawn : `<a href="${xml(href)}" rel="noopener">${drawn}</a>`
-  }
+  })
   if (layer !== undefined) body += "</g>"
   const canvas = Object.hasOwn(scene.palette, "canvas") ? paintClass(w, "fill", "canvas") : ""
   const font = options.font ?? (fonts.some((f) => f.src !== undefined && !f.src.startsWith("data:")) ? "link" : "none")
@@ -217,13 +221,10 @@ export const write = (scene: Scene.Scene, options: Options = {}): string => {
   const palette = `ed-p${hash(own)}`
   const style = faces.map(face).join("") +
     ".ed-root text{font-family:var(--ed-face);paint-order:stroke}.ed-root *{stroke-linejoin:round}" +
-    own.replaceAll("&", `.${palette}`) +
-    [...w.rules].map(([k, v]) => `.${k}${v}`).sort().join("")
+    own.replaceAll("&", `.${palette}`) + [...w.rules].map(([k, v]) => `.${k}${v}`).sort().join("")
   const desc = scene.description === "" ? "" : `<desc id="${PREFIX}:desc">${xml(scene.description)}</desc>`
-  const size = options.size === "none"
-    ? ""
-    : options.size === "fill"
-    ? ` width="100%"`
+  const size = options.size === "none" ? "" : options.size === "fill" ?
+    ` width="100%"`
     : ` width="${num(scene.width * scene.fit.scale)}" height="${num(scene.height * scene.fit.scale)}"`
   const inner = `<title id="${PREFIX}:title">${xml(scene.title || scene.type)}</title>${desc}<style>${style}</style>${
     canvas === "" ? "" : `<rect width="100%" height="100%" class="${canvas}"/>`
@@ -243,9 +244,7 @@ export const writeWithFonts = (
   options: Omit<Options, "font"> = {}
 ): Effect.Effect<string, Text.FontError, Text.Fonts> =>
   Effect.gen(function*() {
-    const fonts = yield* Text.Fonts
-    const used = fontsOf(scene)
-    const src = new Map<string, string | undefined>()
+    const fonts = yield* Text.Fonts, used = fontsOf(scene), src = new Map<string, string | undefined>()
     for (const f of used) if (!src.has(f.family)) src.set(f.family, (yield* fonts.inline(f)).src)
     return write(scene, { ...options, font: facesOf(used.map((f) => ({ ...f, src: src.get(f.family) }))) })
   })
@@ -256,15 +255,14 @@ export const responsive = (
   options: Options = {}
 ): string => {
   const sorted = [...drawings].sort((a, b) => a.from - b.from)
-  let [rules, parts] = ["", ""]
+  let rules = "", parts = ""
   for (const [i, d] of sorted.entries()) {
     const next = sorted[i + 1]
     const q = [i === 0 ? "" : `(min-width:${num(d.from)}px)`, next ? `(max-width:${num(next.from - 0.02)}px)` : ""]
-      .filter((c) => c !== "").join(" and ") || "(min-width:0px)"
-    const name = `ed-r${hash(q)}`
-    const prefix = options.idPrefix === undefined ? undefined : `${options.idPrefix}${i}-`
+      .filter(Boolean).join(" and ") || "(min-width:0px)"
+    const name = `ed-r${hash(q)}`, idPrefix = options.idPrefix === undefined ? undefined : `${options.idPrefix}${i}-`
     rules += `.${name}{display:none}@container ${q}{.${name}{display:block}}`
-    parts += `<div class="${name}">${write(d.scene, { ...options, size: "fill", idPrefix: prefix })}</div>`
+    parts += `<div class="${name}">${write(d.scene, { ...options, size: "fill", idPrefix })}</div>`
   }
   return `<div class="ed-responsive" style="container-type:inline-size"><style>${rules}</style>${parts}</div>`
 }

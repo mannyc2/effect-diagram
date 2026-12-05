@@ -1,5 +1,5 @@
 {
-  "at": "7501d5c2",
+  "at": "4f0f360b",
   "command": "the value imports of packages/effect-diagram/src/ui/BoardView.ts, two steps down",
   "modules": [
     {
@@ -18,7 +18,11 @@
       "imports": [
         "Fit.ts",
         "internal/check.ts",
+        "internal/cuts.ts",
+        "internal/keys.ts",
+        "internal/network.ts",
         "internal/pipeline.ts",
+        "internal/run.ts",
         "internal/sliced.ts",
         "internal/text.ts",
         "Kernel.ts",

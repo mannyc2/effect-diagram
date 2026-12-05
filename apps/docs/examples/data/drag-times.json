@@ -1,13 +1,13 @@
 {
-  "at": "7e35b29e",
+  "at": "4f0f360b",
   "command": "DRAG_MODEL=chain DRAG_NODES=<100 or 500> bun bench/measure.ts --worktree . --probe bench/probes/drag-algebra.ts --config bench/configs/rewrite.json --only drag",
   "machine": {
     "cpu": "Apple M5",
     "os": "macOS 26.2 (25C56)",
     "bun": "1.4.2 (744846f84)",
     "load": [
-      62.92,
-      58.44
+      4.26,
+      4.26
     ]
   },
   "rule": "bench/release.ts: start, start p95, a step and a frame's p95 may reach twice their bench/budgets.json drag figure; the worst frame its figure",
@@ -25,20 +25,20 @@
         {
           "part": "a node",
           "states": 1,
-          "start": 0.0738,
-          "startP95": 0.3182,
-          "step": 0.0009,
-          "frameP95": 0.0122,
-          "worstFrame": 8.8138
+          "start": 0.0752,
+          "startP95": 0.076,
+          "step": 0.0007,
+          "frameP95": 0.0093,
+          "worstFrame": 0.5005
         },
         {
           "part": "a line",
           "states": 100,
-          "start": 0.1029,
-          "startP95": 0.1867,
-          "step": 0.0076,
-          "frameP95": 0.0183,
-          "worstFrame": 4.6842
+          "start": 0.0786,
+          "startP95": 0.0831,
+          "step": 0.0042,
+          "frameP95": 0.0152,
+          "worstFrame": 0.4733
         }
       ]
     },
@@ -55,20 +55,20 @@
         {
           "part": "a node",
           "states": 1,
-          "start": 0.1677,
-          "startP95": 0.2248,
-          "step": 0.0008,
-          "frameP95": 0.0161,
-          "worstFrame": 1.2342
+          "start": 0.1742,
+          "startP95": 0.1416,
+          "step": 0.0007,
+          "frameP95": 0.0263,
+          "worstFrame": 1.0817
         },
         {
           "part": "a line",
           "states": 500,
-          "start": 0.3296,
-          "startP95": 0.3911,
-          "step": 0.0196,
-          "frameP95": 0.1373,
-          "worstFrame": 0.176
+          "start": 0.3416,
+          "startP95": 0.3243,
+          "step": 0.0185,
+          "frameP95": 0.0685,
+          "worstFrame": 0.1249
         }
       ]
     }

@@ -1,111 +1,111 @@
 {
-  "at": "7501d5c2",
+  "at": "4f0f360b",
   "command": "bench/budgets.json bytes.entries, measured by bun bench/gates/bytes.ts",
   "rows": [
     {
       "entry": ".",
-      "budget": 107300,
-      "measured": 107284
+      "budget": 126500,
+      "measured": 126436
     },
     {
       "entry": "./Board",
-      "budget": 43200,
-      "measured": 43160
+      "budget": 43800,
+      "measured": 43713
     },
     {
       "entry": "./Data",
-      "budget": 8100,
-      "measured": 8035
+      "budget": 8300,
+      "measured": 8220
     },
     {
       "entry": "./Diagram",
       "budget": 57500,
-      "measured": 52247
+      "measured": 54141
     },
     {
       "entry": "./Drag",
-      "budget": 30000,
-      "measured": 29913
+      "budget": 32100,
+      "measured": 32032
     },
     {
       "entry": "./Fit",
-      "budget": 2300,
-      "measured": 2212
+      "budget": 2500,
+      "measured": 2470
     },
     {
       "entry": "./Grammar",
-      "budget": 2500,
-      "measured": 2417
+      "budget": 2400,
+      "measured": 2375
     },
     {
       "entry": "./GraphView",
       "budget": 1000,
-      "measured": 862
+      "measured": 828
     },
     {
       "entry": "./Kernel",
-      "budget": 3300,
-      "measured": 2918
+      "budget": 2200,
+      "measured": 1964
     },
     {
       "entry": "./Layout",
-      "budget": 26500,
-      "measured": 26446
+      "budget": 30600,
+      "measured": 30574
     },
     {
       "entry": "./Look",
-      "budget": 18100,
-      "measured": 16371
+      "budget": 12100,
+      "measured": 10940
     },
     {
       "entry": "./Mermaid",
-      "budget": 9600,
-      "measured": 9511
+      "budget": 9700,
+      "measured": 9630
     },
     {
       "entry": "./Motion",
       "budget": 8100,
-      "measured": 8030
+      "measured": 8055
     },
     {
       "entry": "./Part",
-      "budget": 2900,
-      "measured": 2809
+      "budget": 2800,
+      "measured": 2747
     },
     {
       "entry": "./Patch",
       "budget": 6900,
-      "measured": 6835
+      "measured": 6894
     },
     {
       "entry": "./Problem",
       "budget": 2100,
-      "measured": 1897
+      "measured": 1912
     },
     {
       "entry": "./Scale",
-      "budget": 3300,
-      "measured": 2935
+      "budget": 2900,
+      "measured": 2603
     },
     {
       "entry": "./Scene",
-      "budget": 9600,
-      "measured": 8676
+      "budget": 10100,
+      "measured": 10056
     },
     {
       "entry": "./Svg",
       "budget": 3500,
-      "measured": 3435
+      "measured": 3460
     },
     {
       "entry": "./Text",
       "budget": 15700,
-      "measured": 14241
+      "measured": 15040
     },
     {
       "entry": "./Track",
       "budget": 1500,
-      "measured": 1305
+      "measured": 1488
     },
     {
       "entry": "./testing",
@@ -114,573 +114,673 @@
     },
     {
       "entry": "./testing/agent",
-      "budget": 5800,
-      "measured": 5201
+      "budget": 4700,
+      "measured": 4240
     },
     {
       "entry": "./types/agentflow",
-      "budget": 38500,
-      "measured": 34998
+      "budget": 36900,
+      "measured": 34236
     },
     {
       "entry": "./types/agentflow/draw",
-      "budget": 34400,
-      "measured": 31229
+      "budget": 32900,
+      "measured": 30274
     },
     {
       "entry": "./types/agentflow/mermaid",
-      "budget": 51900,
-      "measured": 47160
+      "budget": 49100,
+      "measured": 46747
     },
     {
       "entry": "./types/agentflow/model",
       "budget": 3300,
-      "measured": 2959
+      "measured": 3188
     },
     {
       "entry": "./types/architecture",
-      "budget": 43300,
-      "measured": 39343
+      "budget": 43500,
+      "measured": 43434
     },
     {
       "entry": "./types/architecture/draw",
-      "budget": 39000,
-      "measured": 35429
+      "budget": 38900,
+      "measured": 38813
     },
     {
       "entry": "./types/architecture/mermaid",
-      "budget": 52700,
-      "measured": 48809
+      "budget": 53000,
+      "measured": 52999
     },
     {
       "entry": "./types/architecture/model",
-      "budget": 3400,
-      "measured": 3004
+      "budget": 3900,
+      "measured": 3867
     },
     {
       "entry": "./types/block",
-      "budget": 41700,
-      "measured": 37892
+      "budget": 40500,
+      "measured": 40435
     },
     {
       "entry": "./types/block/draw",
-      "budget": 37500,
-      "measured": 34021
+      "budget": 36400,
+      "measured": 36379
     },
     {
       "entry": "./types/block/mermaid",
-      "budget": 52700,
-      "measured": 49785
+      "budget": 52600,
+      "measured": 52569
     },
     {
       "entry": "./types/block/model",
       "budget": 3400,
-      "measured": 3035
+      "measured": 3259
     },
     {
       "entry": "./types/c4",
-      "budget": 42100,
-      "measured": 38223
+      "budget": 40600,
+      "measured": 40585
     },
     {
       "entry": "./types/c4/draw",
-      "budget": 37600,
-      "measured": 34181
+      "budget": 36400,
+      "measured": 36385
     },
     {
       "entry": "./types/c4/mermaid",
-      "budget": 52700,
-      "measured": 50251
+      "budget": 53000,
+      "measured": 52908
     },
     {
       "entry": "./types/c4/model",
       "budget": 3500,
-      "measured": 3112
+      "measured": 3339
     },
     {
       "entry": "./types/class",
-      "budget": 38400,
-      "measured": 34903
+      "budget": 36900,
+      "measured": 34235
     },
     {
       "entry": "./types/class/draw",
-      "budget": 34300,
-      "measured": 31140
+      "budget": 32900,
+      "measured": 30269
     },
     {
       "entry": "./types/class/mermaid",
-      "budget": 52100,
-      "measured": 47280
+      "budget": 49400,
+      "measured": 46979
     },
     {
       "entry": "./types/class/model",
       "budget": 3400,
-      "measured": 3003
+      "measured": 3237
+    },
+    {
+      "entry": "./types/cynefin",
+      "budget": 13000,
+      "measured": 11797
+    },
+    {
+      "entry": "./types/cynefin/draw",
+      "budget": 9100,
+      "measured": 8202
+    },
+    {
+      "entry": "./types/cynefin/mermaid",
+      "budget": 23700,
+      "measured": 21532
+    },
+    {
+      "entry": "./types/cynefin/model",
+      "budget": 3100,
+      "measured": 2739
     },
     {
       "entry": "./types/er",
-      "budget": 38400,
-      "measured": 34847
+      "budget": 36800,
+      "measured": 34185
     },
     {
       "entry": "./types/er/draw",
-      "budget": 34200,
-      "measured": 31054
+      "budget": 32800,
+      "measured": 30184
     },
     {
       "entry": "./types/er/mermaid",
-      "budget": 51700,
-      "measured": 46910
+      "budget": 49000,
+      "measured": 46526
     },
     {
       "entry": "./types/er/model",
       "budget": 3400,
-      "measured": 3035
+      "measured": 3261
     },
     {
       "entry": "./types/eventmodeling",
-      "budget": 11100,
-      "measured": 10043
+      "budget": 11600,
+      "measured": 11577
     },
     {
       "entry": "./types/eventmodeling/draw",
-      "budget": 7500,
-      "measured": 6751
+      "budget": 8000,
+      "measured": 7986
     },
     {
       "entry": "./types/eventmodeling/mermaid",
       "budget": 21900,
-      "measured": 19831
+      "measured": 21693
     },
     {
       "entry": "./types/eventmodeling/model",
       "budget": 2700,
-      "measured": 2403
+      "measured": 2642
     },
     {
       "entry": "./types/flowchart",
-      "budget": 63200,
-      "measured": 54910
+      "budget": 49900,
+      "measured": 45329
     },
     {
       "entry": "./types/flowchart/draw",
-      "budget": 50400,
-      "measured": 43755
+      "budget": 45300,
+      "measured": 41181
     },
     {
       "entry": "./types/flowchart/mermaid",
-      "budget": 56400,
-      "measured": 56328
+      "budget": 60000,
+      "measured": 59939
     },
     {
       "entry": "./types/flowchart/model",
       "budget": 3500,
-      "measured": 3131
+      "measured": 3365
     },
     {
       "entry": "./types/gantt",
-      "budget": 33100,
-      "measured": 30089
+      "budget": 20400,
+      "measured": 18505
     },
     {
       "entry": "./types/gantt/draw",
-      "budget": 34100,
-      "measured": 30928
+      "budget": 16100,
+      "measured": 14596
     },
     {
       "entry": "./types/gantt/mermaid",
-      "budget": 41900,
-      "measured": 38065
+      "budget": 32200,
+      "measured": 29185
     },
     {
       "entry": "./types/gantt/model",
-      "budget": 18300,
-      "measured": 16556
+      "budget": 3100,
+      "measured": 2802
     },
     {
       "entry": "./types/gitgraph",
-      "budget": 11000,
-      "measured": 9994
+      "budget": 11300,
+      "measured": 11298
     },
     {
       "entry": "./types/gitgraph/draw",
-      "budget": 7300,
-      "measured": 6564
+      "budget": 7600,
+      "measured": 7548
     },
     {
       "entry": "./types/gitgraph/mermaid",
       "budget": 22800,
-      "measured": 20649
+      "measured": 22304
     },
     {
       "entry": "./types/gitgraph/model",
       "budget": 3200,
-      "measured": 2837
+      "measured": 3071
+    },
+    {
+      "entry": "./types/info",
+      "budget": 4900,
+      "measured": 4414
+    },
+    {
+      "entry": "./types/info/draw",
+      "budget": 1500,
+      "measured": 1353
+    },
+    {
+      "entry": "./types/info/mermaid",
+      "budget": 14500,
+      "measured": 13156
+    },
+    {
+      "entry": "./types/info/model",
+      "budget": 2500,
+      "measured": 2230
     },
     {
       "entry": "./types/ishikawa",
       "budget": 39900,
-      "measured": 36209
+      "measured": 37836
     },
     {
       "entry": "./types/ishikawa/draw",
       "budget": 36000,
-      "measured": 32644
+      "measured": 34063
     },
     {
       "entry": "./types/ishikawa/mermaid",
       "budget": 49400,
-      "measured": 44884
+      "measured": 46856
     },
     {
       "entry": "./types/ishikawa/model",
       "budget": 3000,
-      "measured": 2716
+      "measured": 2946
     },
     {
       "entry": "./types/journey",
-      "budget": 9400,
-      "measured": 8512
+      "budget": 9600,
+      "measured": 9545
     },
     {
       "entry": "./types/journey/draw",
-      "budget": 6000,
-      "measured": 5408
+      "budget": 6200,
+      "measured": 6161
     },
     {
       "entry": "./types/journey/mermaid",
       "budget": 19200,
-      "measured": 17404
+      "measured": 18729
     },
     {
       "entry": "./types/journey/model",
       "budget": 2600,
-      "measured": 2547
+      "measured": 2506
     },
     {
       "entry": "./types/kanban",
-      "budget": 8400,
-      "measured": 7621
+      "budget": 9000,
+      "measured": 8997
     },
     {
       "entry": "./types/kanban/draw",
-      "budget": 5000,
-      "measured": 4511
+      "budget": 5700,
+      "measured": 5639
     },
     {
       "entry": "./types/kanban/mermaid",
       "budget": 18300,
-      "measured": 16611
+      "measured": 18253
     },
     {
       "entry": "./types/kanban/model",
       "budget": 2600,
-      "measured": 2283
+      "measured": 2517
     },
     {
       "entry": "./types/mindmap",
       "budget": 38600,
-      "measured": 35055
+      "measured": 35768
     },
     {
       "entry": "./types/mindmap/draw",
       "budget": 34600,
-      "measured": 31430
+      "measured": 31939
     },
     {
       "entry": "./types/mindmap/mermaid",
       "budget": 49000,
-      "measured": 44502
+      "measured": 45603
     },
     {
       "entry": "./types/mindmap/model",
       "budget": 3100,
-      "measured": 2808
+      "measured": 3030
+    },
+    {
+      "entry": "./types/packet",
+      "budget": 10200,
+      "measured": 9183
+    },
+    {
+      "entry": "./types/packet/draw",
+      "budget": 6200,
+      "measured": 5578
+    },
+    {
+      "entry": "./types/packet/mermaid",
+      "budget": 20400,
+      "measured": 18480
+    },
+    {
+      "entry": "./types/packet/model",
+      "budget": 3100,
+      "measured": 2798
     },
     {
       "entry": "./types/pie",
-      "budget": 26500,
-      "measured": 24048
+      "budget": 14800,
+      "measured": 13390
     },
     {
       "entry": "./types/pie/draw",
-      "budget": 22700,
-      "measured": 20567
+      "budget": 10900,
+      "measured": 9859
     },
     {
       "entry": "./types/pie/mermaid",
-      "budget": 33300,
-      "measured": 30240
+      "budget": 25000,
+      "measured": 22650
     },
     {
       "entry": "./types/pie/model",
-      "budget": 18300,
-      "measured": 16589
+      "budget": 3000,
+      "measured": 2656
     },
     {
       "entry": "./types/quadrant",
       "budget": 14600,
-      "measured": 13264
+      "measured": 14205
     },
     {
       "entry": "./types/quadrant/draw",
       "budget": 10600,
-      "measured": 9610
+      "measured": 9685
     },
     {
       "entry": "./types/quadrant/mermaid",
       "budget": 25500,
-      "measured": 23136
+      "measured": 24222
     },
     {
       "entry": "./types/quadrant/model",
       "budget": 3100,
-      "measured": 2746
+      "measured": 2954
     },
     {
       "entry": "./types/radar",
       "budget": 14000,
-      "measured": 12714
+      "measured": 12727
     },
     {
       "entry": "./types/radar/draw",
-      "budget": 9900,
-      "measured": 8964
+      "budget": 9600,
+      "measured": 8673
     },
     {
       "entry": "./types/radar/mermaid",
       "budget": 24900,
-      "measured": 22599
+      "measured": 22893
     },
     {
       "entry": "./types/radar/model",
       "budget": 3000,
-      "measured": 2723
+      "measured": 2931
+    },
+    {
+      "entry": "./types/railroad",
+      "budget": 9800,
+      "measured": 8895
+    },
+    {
+      "entry": "./types/railroad/draw",
+      "budget": 5900,
+      "measured": 5323
+    },
+    {
+      "entry": "./types/railroad/mermaid",
+      "budget": 22400,
+      "measured": 20306
+    },
+    {
+      "entry": "./types/railroad/model",
+      "budget": 3100,
+      "measured": 2736
     },
     {
       "entry": "./types/requirement",
-      "budget": 38100,
-      "measured": 34580
+      "budget": 36500,
+      "measured": 33879
     },
     {
       "entry": "./types/requirement/draw",
-      "budget": 34300,
-      "measured": 31164
+      "budget": 32900,
+      "measured": 30259
     },
     {
       "entry": "./types/requirement/mermaid",
-      "budget": 50800,
-      "measured": 46112
+      "budget": 48200,
+      "measured": 45798
     },
     {
       "entry": "./types/requirement/model",
-      "budget": 2900,
-      "measured": 2522
+      "budget": 2800,
+      "measured": 2763
     },
     {
       "entry": "./types/sankey",
       "budget": 14900,
-      "measured": 13524
+      "measured": 14098
     },
     {
       "entry": "./types/sankey/draw",
       "budget": 10700,
-      "measured": 9716
+      "measured": 10000
     },
     {
       "entry": "./types/sankey/mermaid",
       "budget": 25100,
-      "measured": 22818
+      "measured": 23700
     },
     {
       "entry": "./types/sankey/model",
       "budget": 3100,
-      "measured": 2796
+      "measured": 2991
     },
     {
       "entry": "./types/sequence",
-      "budget": 40500,
-      "measured": 36765
+      "budget": 27700,
+      "measured": 25097
     },
     {
       "entry": "./types/sequence/draw",
-      "budget": 38300,
-      "measured": 34791
+      "budget": 20900,
+      "measured": 18915
     },
     {
       "entry": "./types/sequence/mermaid",
-      "budget": 52700,
-      "measured": 47836
+      "budget": 42500,
+      "measured": 38625
     },
     {
       "entry": "./types/sequence/model",
       "budget": 5200,
-      "measured": 4702
+      "measured": 4914
     },
     {
       "entry": "./types/state",
-      "budget": 38300,
-      "measured": 34750
+      "budget": 36700,
+      "measured": 34090
     },
     {
       "entry": "./types/state/draw",
-      "budget": 34200,
-      "measured": 31049
+      "budget": 32800,
+      "measured": 30187
     },
     {
       "entry": "./types/state/mermaid",
-      "budget": 52100,
-      "measured": 47442
+      "budget": 49500,
+      "measured": 47076
     },
     {
       "entry": "./types/state/model",
       "budget": 3300,
-      "measured": 2918
+      "measured": 3148
     },
     {
       "entry": "./types/swimlane",
-      "budget": 39600,
-      "measured": 35962
+      "budget": 41600,
+      "measured": 41583
     },
     {
       "entry": "./types/swimlane/draw",
-      "budget": 35200,
-      "measured": 31999
+      "budget": 37400,
+      "measured": 37390
     },
     {
       "entry": "./types/swimlane/mermaid",
-      "budget": 53000,
-      "measured": 52904
+      "budget": 56400,
+      "measured": 56347
     },
     {
       "entry": "./types/swimlane/model",
       "budget": 3500,
-      "measured": 3150
+      "measured": 3383
     },
     {
       "entry": "./types/timeline",
-      "budget": 9200,
-      "measured": 8361
+      "budget": 9700,
+      "measured": 9624
     },
     {
       "entry": "./types/timeline/draw",
-      "budget": 5900,
-      "measured": 5288
+      "budget": 6400,
+      "measured": 6321
     },
     {
       "entry": "./types/timeline/mermaid",
       "budget": 19400,
-      "measured": 17587
+      "measured": 19177
     },
     {
       "entry": "./types/timeline/model",
-      "budget": 2600,
-      "measured": 2520
+      "budget": 2500,
+      "measured": 2478
     },
     {
       "entry": "./types/treemap",
       "budget": 12000,
-      "measured": 10821
+      "measured": 10850
     },
     {
       "entry": "./types/treemap/draw",
-      "budget": 7700,
-      "measured": 6992
+      "budget": 7600,
+      "measured": 6852
     },
     {
       "entry": "./types/treemap/mermaid",
       "budget": 22900,
-      "measured": 20811
+      "measured": 21110
     },
     {
       "entry": "./types/treemap/model",
       "budget": 3400,
-      "measured": 3011
+      "measured": 3232
     },
     {
       "entry": "./types/treeview",
       "budget": 38300,
-      "measured": 34818
+      "measured": 35312
     },
     {
       "entry": "./types/treeview/draw",
       "budget": 34400,
-      "measured": 31247
+      "measured": 31563
     },
     {
       "entry": "./types/treeview/mermaid",
       "budget": 48400,
-      "measured": 43949
+      "measured": 44891
     },
     {
       "entry": "./types/treeview/model",
       "budget": 3100,
-      "measured": 2748
+      "measured": 2979
     },
     {
       "entry": "./types/usecase",
-      "budget": 38800,
-      "measured": 35202
+      "budget": 37100,
+      "measured": 34544
     },
     {
       "entry": "./types/usecase/draw",
-      "budget": 34800,
-      "measured": 31631
+      "budget": 33300,
+      "measured": 30727
     },
     {
       "entry": "./types/usecase/mermaid",
-      "budget": 52300,
-      "measured": 47512
+      "budget": 49500,
+      "measured": 47119
     },
     {
       "entry": "./types/usecase/model",
       "budget": 3000,
-      "measured": 2657
+      "measured": 2897
     },
     {
       "entry": "./types/venn",
       "budget": 15200,
-      "measured": 13736
+      "measured": 14915
     },
     {
       "entry": "./types/venn/draw",
       "budget": 11400,
-      "measured": 10320
+      "measured": 11158
     },
     {
       "entry": "./types/venn/mermaid",
       "budget": 26000,
-      "measured": 23599
+      "measured": 25047
     },
     {
       "entry": "./types/venn/model",
       "budget": 2900,
-      "measured": 2558
+      "measured": 2814
+    },
+    {
+      "entry": "./types/wardley",
+      "budget": 15300,
+      "measured": 13883
+    },
+    {
+      "entry": "./types/wardley/draw",
+      "budget": 10900,
+      "measured": 9836
+    },
+    {
+      "entry": "./types/wardley/mermaid",
+      "budget": 27900,
+      "measured": 25349
+    },
+    {
+      "entry": "./types/wardley/model",
+      "budget": 3700,
+      "measured": 3362
     },
     {
       "entry": "./types/xychart",
-      "budget": 32300,
-      "measured": 29302
+      "budget": 23500,
+      "measured": 21275
     },
     {
       "entry": "./types/xychart/draw",
-      "budget": 28000,
-      "measured": 25368
+      "budget": 17700,
+      "measured": 16057
     },
     {
       "entry": "./types/xychart/mermaid",
-      "budget": 40900,
-      "measured": 37141
+      "budget": 35100,
+      "measured": 31853
     },
     {
       "entry": "./types/xychart/model",
-      "budget": 18500,
-      "measured": 16804
+      "budget": 3500,
+      "measured": 3166
     },
     {
       "entry": "./ui",
-      "budget": 29800,
-      "measured": 27553
+      "budget": 31000,
+      "measured": 30923
     }
   ]
 }

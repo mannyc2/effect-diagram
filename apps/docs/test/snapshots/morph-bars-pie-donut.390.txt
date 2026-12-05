@@ -9,17 +9,17 @@ title Text 16 37.1 start "Lines of source, by folder" widths=245.5 font=20/600 "
 axis.value.title Text 374 72.3 end "lines" widths=27.7 font=12/600 "Geist ED" fill=text2
 grid.0 Path 126.6 112 126.6 178.7 126.6 245.3 126.6 312 fill=none stroke=grid strokeWidth=1
 axis.0 Text 126.6 104.3 middle "0" widths=8.1 font=12/500 "Geist ED" fill=text2
-grid.1 Path 214.8 112 214.8 178.7 214.8 245.3 214.8 312 fill=none stroke=grid strokeWidth=1
-axis.1 Text 214.8 104.3 middle "10,000" widths=39.7 font=12/500 "Geist ED" fill=text2
-grid.2 Path 303 112 303 178.7 303 245.3 303 312 fill=none stroke=grid strokeWidth=1
-axis.2 Text 303 104.3 middle "20,000" widths=42.4 font=12/500 "Geist ED" fill=text2
+grid.1 Path 207 112 207 178.7 207 245.3 207 312 fill=none stroke=grid strokeWidth=1
+axis.1 Text 207 104.3 middle "10,000" widths=39.7 font=12/500 "Geist ED" fill=text2
+grid.2 Path 287.5 112 287.5 178.7 287.5 245.3 287.5 312 fill=none stroke=grid strokeWidth=1
+axis.2 Text 287.5 104.3 middle "20,000" widths=42.4 font=12/500 "Geist ED" fill=text2
 axis.base Path 126.6 112 126.6 178.7 126.6 245.3 126.6 312 fill=none stroke=border strokeWidth=1
-rows/types.#0 Rect 126.6 124 190.7 12 r3 fill=accent
-rows/internal.#0 Rect 126.6 152 89.6 12 r3 fill=accent
-rows/public modules.#0 Rect 126.6 180 52.2 12 r3 fill=accent
-rows/engines.#0 Rect 126.6 208 19.7 12 r3 fill=accent
-rows/testing.#0 Rect 126.6 236 12.2 12 r3 fill=accent
-rows/ui.#0 Rect 126.6 264 9.8 12 r3 fill=accent
+rows/types.#0 Rect 126.6 124 180.8 12 r3 fill=accent
+rows/internal.#0 Rect 126.6 152 89.7 12 r3 fill=accent
+rows/public modules.#0 Rect 126.6 180 49 12 r3 fill=accent
+rows/engines.#0 Rect 126.6 208 19.6 12 r3 fill=accent
+rows/testing.#0 Rect 126.6 236 12.6 12 r3 fill=accent
+rows/ui.#0 Rect 126.6 264 10 12 r3 fill=accent
 rows/fonts.#0 Rect 126.6 292 0.2 12 r0.1 fill=accent
 rows/types.label Text 114.6 135 end "types" widths=36.5 font=14/400 "Geist ED" fill=text
 rows/internal.label Text 114.6 163 end "internal" widths=49.8 font=14/400 "Geist ED" fill=text
@@ -28,17 +28,17 @@ rows/engines.label Text 114.6 219 end "engines" widths=51 font=14/400 "Geist ED"
 rows/testing.label Text 114.6 247 end "testing" widths=46 font=14/400 "Geist ED" fill=text
 rows/ui.label Text 114.6 275 end "ui" widths=11.5 font=14/400 "Geist ED" fill=text
 rows/fonts.label Text 114.6 303 end "fonts" widths=34.5 font=14/400 "Geist ED" fill=text
-rows/types.#0.value.halo Rect 323.2 120 49.3 20 r2 fill=canvas
-rows/types.#0.value Text 325.2 135 start "21,608" widths=45.3 font=14/600 "Geist ED" fill=text
-rows/internal.#0.value.halo Rect 222.1 148 43.8 20 r2 fill=canvas
-rows/internal.#0.value Text 224.1 163 start "10,151" widths=39.8 font=14/600 "Geist ED" fill=text
-rows/public modules.#0.value.halo Rect 184.8 176 40 20 r2 fill=canvas
-rows/public modules.#0.value Text 186.8 191 start "5,918" widths=36 font=14/600 "Geist ED" fill=text
-rows/engines.#0.value.halo Rect 152.2 204 43.6 20 r2 fill=canvas
-rows/engines.#0.value Text 154.2 219 start "2,230" widths=39.6 font=14/600 "Geist ED" fill=text
-rows/testing.#0.value.halo Rect 144.8 232 40.1 20 r2 fill=canvas
-rows/testing.#0.value Text 146.8 247 start "1,382" widths=36.1 font=14/600 "Geist ED" fill=text
-rows/ui.#0.value.halo Rect 142.3 260 37.7 20 r2 fill=canvas
-rows/ui.#0.value Text 144.3 275 start "1,108" widths=33.7 font=14/600 "Geist ED" fill=text
+rows/types.#0.value.halo Rect 313.4 120 50.3 20 r2 fill=canvas
+rows/types.#0.value Text 315.4 135 start "22,467" widths=46.3 font=14/600 "Geist ED" fill=text
+rows/internal.#0.value.halo Rect 222.3 148 42.7 20 r2 fill=canvas
+rows/internal.#0.value Text 224.3 163 start "11,146" widths=38.7 font=14/600 "Geist ED" fill=text
+rows/public modules.#0.value.halo Rect 181.5 176 43.5 20 r2 fill=canvas
+rows/public modules.#0.value Text 183.5 191 start "6,085" widths=39.5 font=14/600 "Geist ED" fill=text
+rows/engines.#0.value.halo Rect 152.2 204 43.7 20 r2 fill=canvas
+rows/engines.#0.value Text 154.2 219 start "2,440" widths=39.7 font=14/600 "Geist ED" fill=text
+rows/testing.#0.value.halo Rect 145.1 232 36.9 20 r2 fill=canvas
+rows/testing.#0.value Text 147.1 247 start "1,561" widths=32.9 font=14/600 "Geist ED" fill=text
+rows/ui.#0.value.halo Rect 142.5 260 38.6 20 r2 fill=canvas
+rows/ui.#0.value Text 144.5 275 start "1,237" widths=34.6 font=14/600 "Geist ED" fill=text
 rows/fonts.#0.value.halo Rect 132.7 288 22.6 20 r2 fill=canvas
 rows/fonts.#0.value Text 134.7 303 start "20" widths=18.6 font=14/600 "Geist ED" fill=text

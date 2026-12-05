@@ -18,7 +18,7 @@ requirements/root#label Text 208.5 201 middle "«Requirement»\nroot" widths=102
 requirements/root#0.0.0 Text 30 255 start "ID" widths=13.5 font=14/400 "Geist ED" fill=text
 requirements/root#0.0.1 Text 119.3 255 start "bytes ." widths=42.8 font=14/400 "Geist ED" fill=text
 requirements/root#0.1.0 Text 30 275 start "Text" widths=29.3 font=14/400 "Geist ED" fill=text
-requirements/root#0.1.1 Text 119.3 275 start "the root entry at most 107,300 B gzipped" widths=267 font=14/400 "Geist ED" fill=text
+requirements/root#0.1.1 Text 119.3 275 start "the root entry at most 126,500 B gzipped" widths=267.5 font=14/400 "Geist ED" fill=text
 requirements/root#0.2.0 Text 30 295 start "Risk" widths=28.4 font=14/400 "Geist ED" fill=text
 requirements/root#0.2.1 Text 119.3 295 start "High" widths=29.8 font=14/400 "Geist ED" fill=text
 requirements/root#0.3.0 Text 30 315 start "Verification" widths=75.3 font=14/400 "Geist ED" fill=text

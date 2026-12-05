@@ -1,5 +1,5 @@
 {
-  "at": "7501d5c2",
+  "at": "4f0f360b",
   "command": "git log --first-parent --merges rewrite",
   "merges": [
     {
@@ -225,6 +225,246 @@
       "merged": "2026-12-03T19:12:06-05:00",
       "commits": 1,
       "hash": "191a41a6"
+    },
+    {
+      "lane": "13-docs",
+      "subject": "step 13's first lane, the docs app (gallery, 43 examples, 33 type pages, the plain guide, playground)",
+      "first": "2026-12-03T19:34:56-05:00",
+      "merged": "2026-12-03T21:21:17-05:00",
+      "commits": 9,
+      "hash": "68a3bd97"
+    },
+    {
+      "lane": "migrating",
+      "subject": "step 15's release preparation (MIGRATING.md, RELEASING.md, bench/release.ts, the codes map, READMEs)",
+      "first": "2026-12-03T19:39:05-05:00",
+      "merged": "2026-12-03T21:57:00-05:00",
+      "commits": 25,
+      "hash": "aa14d6fb"
+    },
+    {
+      "lane": "exports",
+      "subject": "the five declared exports (Diagram.scenes, prefixes, describe, network; testing.layoutHonest) and declared type codes",
+      "first": "2026-12-03T19:17:54-05:00",
+      "merged": "2026-12-03T22:27:25-05:00",
+      "commits": 38,
+      "hash": "aa05223d"
+    },
+    {
+      "lane": "speed-3",
+      "subject": "the speed pass (U-near8-open's flowchart needs, the board's features by name, the audit's fixes, ab rows lowered)",
+      "first": "2026-12-03T19:23:07-05:00",
+      "merged": "2026-12-04T00:05:16-05:00",
+      "commits": 15,
+      "hash": "c34462e7"
+    },
+    {
+      "lane": "ex-features",
+      "subject": "step 13's feature examples (42, W5 to W11 among them)",
+      "first": "2026-12-03T22:45:15-05:00",
+      "merged": "2026-12-04T01:01:34-05:00",
+      "commits": 20,
+      "hash": "b4f79e19"
+    },
+    {
+      "lane": "ex-order-trees",
+      "subject": "step 13's order and tree examples (22, W3 among them), gitGraph's checkout and duplicate-id problems, treemap's small leaves",
+      "first": "2026-12-04T00:20:07-05:00",
+      "merged": "2026-12-04T01:48:26-05:00",
+      "commits": 23,
+      "hash": "638ecb0c"
+    },
+    {
+      "lane": "ex-graphs-grid",
+      "subject": "step 13's graph and grid examples (19), requirement's and block's pure marks, architecture's align check",
+      "first": "2026-12-03T22:11:39-05:00",
+      "merged": "2026-12-04T02:04:02-05:00",
+      "commits": 27,
+      "hash": "087a921c"
+    },
+    {
+      "lane": "14-character",
+      "subject": "step 14, the character: scripted tours on the public API, offers, reduced motion, its own chunk after idle; no model calls",
+      "first": "2026-12-03T22:13:05-05:00",
+      "merged": "2026-12-04T02:07:28-05:00",
+      "commits": 18,
+      "hash": "40f9e8e3"
+    },
+    {
+      "lane": "ex-charts-maps",
+      "subject": "step 13's chart and map examples (23, W4 among them), quadrant's names clear of its points",
+      "first": "2026-12-04T02:07:01-05:00",
+      "merged": "2026-12-04T05:16:19-05:00",
+      "commits": 12,
+      "hash": "c84cef8e"
+    },
+    {
+      "lane": "docs-weight",
+      "subject": "docs pages lighter: the gallery's search, /play's types and the type pages' rooms load on first use, alt text from describe, a type page's declared codes",
+      "first": "2026-12-04T03:01:39-05:00",
+      "merged": "2026-12-04T05:39:15-05:00",
+      "commits": 14,
+      "hash": "d0a6c04a"
+    },
+    {
+      "lane": "ex-graphs-grid",
+      "subject": "the layout follow-up: the kit's stacked form, honest rules (clash, pin-against-flow, rules naming no part), c4's and architecture's routes, swimlane's lanes, three held examples; grid offered by the host",
+      "first": "2026-12-04T02:24:48-05:00",
+      "merged": "2026-12-04T05:41:09-05:00",
+      "commits": 41,
+      "hash": "7e35b29e"
+    },
+    {
+      "lane": "fixes",
+      "subject": "text on authors' colours (legible, ink), Keys.counted in every describe, the CLI (draw's PNG beside the file, one-line failures, check --fix applies the problems' fixes), the face's glyphs, Agent.read and guide's codes",
+      "first": "2026-12-04T01:21:04-05:00",
+      "merged": "2026-12-04T06:41:41-05:00",
+      "commits": 54,
+      "hash": "e9d0c7a4"
+    },
+    {
+      "lane": "fixes-c",
+      "subject": "the order family's fixes: gantt's dangling after or until read and fixed within Keys.inReach, compact rows that share a row only where labels meet nothing, gitGraph's rail wrapping a commit's label and knowing the main branch's name before the lines, eventmodeling's narrow form fitting however many lanes, the look's rules through the order kit",
+      "first": "2026-12-04T05:38:09-05:00",
+      "merged": "2026-12-04T08:58:34-05:00",
+      "commits": 14,
+      "hash": "fad825f0"
+    },
+    {
+      "lane": "ex-features-2",
+      "subject": "step 13's second feature pass, 25 examples (perf, cli, look, drag, morph, format, check, mcp, custom, genui, testing, effect rows), the gallery's card heads capped at 300 characters",
+      "first": "2026-12-04T05:56:46-05:00",
+      "merged": "2026-12-04T08:58:34-05:00",
+      "commits": 18,
+      "hash": "b2769835"
+    },
+    {
+      "lane": "near",
+      "subject": "DrawOptions.previous honoured: the graph kit's Graph.previous, the layered and stress engines start from it, Fit gives the last scene to the attempt that drew it, testing.nearStill, the docs example layout-near-edits",
+      "first": "2026-12-04T06:26:38-05:00",
+      "merged": "2026-12-04T08:58:34-05:00",
+      "commits": 20,
+      "hash": "bcb15567"
+    },
+    {
+      "lane": "rewrite",
+      "subject": "Merge rewrite fc927082 (docs-weight part A: the character's frame time in the release run) into merge/wave4",
+      "first": "2026-12-04T08:30:27-05:00",
+      "merged": "2026-12-04T08:58:34-05:00",
+      "commits": 2,
+      "hash": "d0d457b6"
+    },
+    {
+      "lane": "fixes-c",
+      "subject": "the order kit's rules pass does no work when no look rule is for the type (eeeb797f), and Grammar.read's doc declares its state key mermaid/front (11215d11, FRICTION API entry)",
+      "first": "2026-12-04T09:23:37-05:00",
+      "merged": "2026-12-04T10:22:24-05:00",
+      "commits": 3,
+      "hash": "bdce1dc2"
+    },
+    {
+      "lane": "docs-weight",
+      "subject": "Merge lane/docs-weight part B: the room's morph loads on the slider's first move (assets/room-morph.js 7,563 B, row 8,400), gallery alts are describe's first sentence at most 125 characters, and the gallery `/` lowered 28,900 -> 26,200 (23,763 measured)",
+      "first": "2026-12-04T09:17:16-05:00",
+      "merged": "2026-12-04T10:27:18-05:00",
+      "commits": 5,
+      "hash": "b51bf01b"
+    },
+    {
+      "lane": "speed-4",
+      "subject": "a first board draws each form once (Diagram.responsive takes each range's drawing from the bisection), the kit's bound for grouped graphs, the attempt memo keyed by near's last scene, and the overlap check's chord skip and spans (8 nearest at 500 nodes: best of 8 72.2 ms against 100)",
+      "first": "2026-12-04T07:08:43-05:00",
+      "merged": "2026-12-04T10:39:29-05:00",
+      "commits": 14,
+      "hash": "8b513f70"
+    },
+    {
+      "lane": "fixes-b",
+      "subject": "Nudge in the self-placing types (ishikawa, cynefin, wardley honour it; treemap, packet, railroad say why not), treeView's notes wrap and its targets reach 24 px, the board's live region in words (drops, lines, Tab, zoom), responsive form classes scoped to their drawing, mindmap's before-side lines, a shared word breaker, and look rules in ishikawa and cynefin",
+      "first": "2026-12-04T10:05:57-05:00",
+      "merged": "2026-12-04T12:05:32-05:00",
+      "commits": 20,
+      "hash": "653ea9cf"
+    },
+    {
+      "lane": "lead",
+      "subject": "Merge lead/ceiling: the board page's ceiling, 93,500 B, from the user's ruling (ledger U-board-93), held by the bytes gate",
+      "first": "2026-12-04T11:32:00-05:00",
+      "merged": "2026-12-04T12:06:14-05:00",
+      "commits": 1,
+      "hash": "6d63d4c1"
+    },
+    {
+      "lane": "ex-features-3",
+      "subject": "eight more examples (step 13), the catalog's stale needs dropped, and testing-property-models' description in words",
+      "first": "2026-12-04T11:16:09-05:00",
+      "merged": "2026-12-04T12:19:56-05:00",
+      "commits": 5,
+      "hash": "70efc56a"
+    },
+    {
+      "lane": "fixes-b",
+      "subject": "follow-up (renderBlocks form-class workaround removed, cynefin warm call without nudge bounds)",
+      "first": "2026-12-04T12:19:39-05:00",
+      "merged": "2026-12-04T20:10:28-05:00",
+      "commits": 4,
+      "hash": "fe6e637b"
+    },
+    {
+      "lane": "fixes-d",
+      "subject": "charts, wardley/packet/railroad fixes, look rules, value drags (pie/sankey/quadrant/single-series xychart), and railroad nested row-breaking",
+      "first": "2026-12-04T10:34:23-05:00",
+      "merged": "2026-12-04T21:08:23-05:00",
+      "commits": 33,
+      "hash": "77d827bb"
+    },
+    {
+      "lane": "fixes-e",
+      "subject": "lines 3:1 contrast, rail lanes, 390 px widths, Arabic width, swimlane previous, Data.parse YAML pointers, words-over-shape overlap, and board-page byte reclamation",
+      "first": "2026-12-04T10:47:30-05:00",
+      "merged": "2026-12-04T21:59:06-05:00",
+      "commits": 39,
+      "hash": "77e117c5"
+    },
+    {
+      "lane": "fixes-f",
+      "subject": "misspelt literals fix, strict severities and 4 type codes, unknown-engine fix, messages, Agent.guide IDF ranking, check-every-problem-code 81 codes, and 4 item-7 docs examples",
+      "first": "2026-12-04T12:44:12-05:00",
+      "merged": "2026-12-04T22:32:22-05:00",
+      "commits": 31,
+      "hash": "de9cf41a"
+    },
+    {
+      "lane": "clean-core",
+      "subject": "core simplification (-122 lines, 0 complexity warnings, Data.ts Result alignment, 169 byte rows shrunk)",
+      "first": "2026-12-04T22:57:50-05:00",
+      "merged": "2026-12-05T06:41:21-05:00",
+      "commits": 15,
+      "hash": "d91618a0"
+    },
+    {
+      "lane": "clean-render",
+      "subject": "render/layout simplification (-321 lines, 45->1 complexity warnings, board page -896 B, FontFiles Effect.fn)",
+      "first": "2026-12-04T23:06:00-05:00",
+      "merged": "2026-12-05T06:52:09-05:00",
+      "commits": 12,
+      "hash": "bf817b90"
+    },
+    {
+      "lane": "clean-edges",
+      "subject": "edges simplification (-165 lines, 19->0 complexity warnings, AnyCodec, Effect.fn on Agent/Png, board page -118 B)",
+      "first": "2026-12-04T22:46:19-05:00",
+      "merged": "2026-12-05T06:52:43-05:00",
+      "commits": 12,
+      "hash": "d8aec655"
+    },
+    {
+      "lane": "clean-types",
+      "subject": "types/kits simplification (-135 lines, 63->38 complexity warnings, 52 byte rows shrunk, radar WCAG 1.4.11 fix)",
+      "first": "2026-12-04T22:44:02-05:00",
+      "merged": "2026-12-05T07:01:45-05:00",
+      "commits": 23,
+      "hash": "1a3dcfa3"
     }
   ]
 }

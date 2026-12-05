@@ -1,16 +1,16 @@
 {
-  "at": "7501d5c2",
+  "at": "4f0f360b",
   "command": "wc -l over packages/effect-diagram/src/**/*.ts",
   "areas": [
     {
       "area": "public modules",
       "files": 25,
-      "lines": 5918
+      "lines": 6085
     },
     {
       "area": "engines",
       "files": 7,
-      "lines": 2230
+      "lines": 2440
     },
     {
       "area": "fonts",
@@ -19,223 +19,223 @@
     },
     {
       "area": "internal",
-      "files": 31,
-      "lines": 10151
+      "files": 39,
+      "lines": 11146
     },
     {
       "area": "testing",
       "files": 5,
-      "lines": 1382
+      "lines": 1561
     },
     {
       "area": "types",
-      "files": 141,
-      "lines": 21608
+      "files": 143,
+      "lines": 22467
     },
     {
       "area": "ui",
       "files": 2,
-      "lines": 1108
+      "lines": 1237
     }
   ],
   "types": [
     {
       "key": "agentflow",
       "files": 4,
-      "mermaid": 349,
-      "model": 197
+      "mermaid": 344,
+      "model": 201
     },
     {
       "key": "architecture",
       "files": 4,
-      "mermaid": 167,
-      "model": 286
+      "mermaid": 168,
+      "model": 398
     },
     {
       "key": "block",
       "files": 4,
-      "mermaid": 309,
-      "model": 250
+      "mermaid": 310,
+      "model": 276
     },
     {
       "key": "c4",
       "files": 4,
-      "mermaid": 430,
-      "model": 269
+      "mermaid": 418,
+      "model": 277
     },
     {
       "key": "class",
       "files": 4,
-      "mermaid": 398,
-      "model": 241
+      "mermaid": 388,
+      "model": 228
     },
     {
       "key": "cynefin",
       "files": 4,
-      "mermaid": 141,
-      "model": 457
+      "mermaid": 119,
+      "model": 476
     },
     {
       "key": "er",
       "files": 4,
-      "mermaid": 274,
-      "model": 195
+      "mermaid": 272,
+      "model": 205
     },
     {
       "key": "eventmodeling",
       "files": 4,
       "mermaid": 154,
-      "model": 456
+      "model": 472
     },
     {
       "key": "flowchart",
       "files": 5,
-      "mermaid": 755,
-      "model": 265
+      "mermaid": 639,
+      "model": 313
     },
     {
       "key": "gantt",
       "files": 6,
-      "mermaid": 280,
-      "model": 925
+      "mermaid": 318,
+      "model": 981
     },
     {
       "key": "gitgraph",
       "files": 5,
-      "mermaid": 275,
-      "model": 420
+      "mermaid": 280,
+      "model": 447
     },
     {
       "key": "info",
       "files": 4,
       "mermaid": 43,
-      "model": 93
+      "model": 96
     },
     {
       "key": "ishikawa",
       "files": 4,
-      "mermaid": 114,
-      "model": 316
+      "mermaid": 63,
+      "model": 321
     },
     {
       "key": "journey",
       "files": 4,
       "mermaid": 53,
-      "model": 263
+      "model": 272
     },
     {
       "key": "kanban",
       "files": 4,
       "mermaid": 109,
-      "model": 262
+      "model": 269
     },
     {
       "key": "mindmap",
       "files": 4,
-      "mermaid": 192,
-      "model": 256
+      "mermaid": 144,
+      "model": 254
     },
     {
       "key": "packet",
       "files": 4,
-      "mermaid": 108,
-      "model": 322
+      "mermaid": 89,
+      "model": 343
     },
     {
       "key": "pie",
       "files": 4,
       "mermaid": 80,
-      "model": 462
+      "model": 470
     },
     {
       "key": "quadrant",
-      "files": 4,
+      "files": 5,
       "mermaid": 164,
-      "model": 357
+      "model": 476
     },
     {
       "key": "radar",
       "files": 4,
       "mermaid": 186,
-      "model": 379
+      "model": 388
     },
     {
       "key": "railroad",
       "files": 4,
-      "mermaid": 383,
-      "model": 550
+      "mermaid": 362,
+      "model": 641
     },
     {
       "key": "requirement",
       "files": 4,
-      "mermaid": 210,
-      "model": 199
+      "mermaid": 224,
+      "model": 212
     },
     {
       "key": "sankey",
       "files": 5,
       "mermaid": 149,
-      "model": 598
+      "model": 675
     },
     {
       "key": "sequence",
       "files": 6,
       "mermaid": 631,
-      "model": 1759
+      "model": 1801
     },
     {
       "key": "state",
       "files": 4,
-      "mermaid": 354,
-      "model": 172
+      "mermaid": 359,
+      "model": 183
     },
     {
       "key": "swimlane",
       "files": 4,
       "mermaid": 29,
-      "model": 181
+      "model": 319
     },
     {
       "key": "timeline",
       "files": 4,
       "mermaid": 81,
-      "model": 251
+      "model": 262
     },
     {
       "key": "treemap",
       "files": 4,
-      "mermaid": 215,
-      "model": 366
+      "mermaid": 177,
+      "model": 390
     },
     {
       "key": "treeview",
       "files": 4,
-      "mermaid": 145,
-      "model": 204
+      "mermaid": 113,
+      "model": 217
     },
     {
       "key": "usecase",
       "files": 4,
-      "mermaid": 334,
-      "model": 282
+      "mermaid": 319,
+      "model": 271
     },
     {
       "key": "venn",
       "files": 5,
       "mermaid": 242,
-      "model": 752
+      "model": 781
     },
     {
       "key": "wardley",
       "files": 4,
-      "mermaid": 398,
-      "model": 642
+      "mermaid": 403,
+      "model": 797
     },
     {
       "key": "xychart",
-      "files": 5,
-      "mermaid": 238,
-      "model": 991
+      "files": 6,
+      "mermaid": 246,
+      "model": 1079
     }
   ]
 }

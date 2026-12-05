@@ -13,40 +13,42 @@ series/#1.swatch Path 128.7 84 132.7 84 136.7 84 140.7 84 fill=none stroke=stron
 series/#1.text Text 148.7 88.3 start "budget" widths=40.7 font=12/500 "Geist ED" fill=text2
 grid.0 Path 61 432 350 432 639 432 928 432 fill=none stroke=grid strokeWidth=1
 axis.0 Text 53 436.3 end "0" widths=8.1 font=12/500 "Geist ED" fill=text2
-grid.1 Path 61 373.8 350 373.8 639 373.8 928 373.8 fill=none stroke=grid strokeWidth=1
-axis.1 Text 53 378.1 end "20" widths=15.6 font=12/500 "Geist ED" fill=text2
-grid.2 Path 61 315.6 350 315.6 639 315.6 928 315.6 fill=none stroke=grid strokeWidth=1
-axis.2 Text 53 319.9 end "40" widths=15.6 font=12/500 "Geist ED" fill=text2
-grid.3 Path 61 257.5 350 257.5 639 257.5 928 257.5 fill=none stroke=grid strokeWidth=1
-axis.3 Text 53 261.7 end "60" widths=15.3 font=12/500 "Geist ED" fill=text2
-grid.4 Path 61 199.3 350 199.3 639 199.3 928 199.3 fill=none stroke=grid strokeWidth=1
-axis.4 Text 53 203.5 end "80" widths=15.6 font=12/500 "Geist ED" fill=text2
-grid.5 Path 61 141.1 350 141.1 639 141.1 928 141.1 fill=none stroke=grid strokeWidth=1
-axis.5 Text 53 145.4 end "100" widths=21 font=12/500 "Geist ED" fill=text2
+grid.1 Path 61 382.8 350 382.8 639 382.8 928 382.8 fill=none stroke=grid strokeWidth=1
+axis.1 Text 53 387 end "20" widths=15.6 font=12/500 "Geist ED" fill=text2
+grid.2 Path 61 333.5 350 333.5 639 333.5 928 333.5 fill=none stroke=grid strokeWidth=1
+axis.2 Text 53 337.8 end "40" widths=15.6 font=12/500 "Geist ED" fill=text2
+grid.3 Path 61 284.3 350 284.3 639 284.3 928 284.3 fill=none stroke=grid strokeWidth=1
+axis.3 Text 53 288.6 end "60" widths=15.3 font=12/500 "Geist ED" fill=text2
+grid.4 Path 61 235.1 350 235.1 639 235.1 928 235.1 fill=none stroke=grid strokeWidth=1
+axis.4 Text 53 239.3 end "80" widths=15.6 font=12/500 "Geist ED" fill=text2
+grid.5 Path 61 185.8 350 185.8 639 185.8 928 185.8 fill=none stroke=grid strokeWidth=1
+axis.5 Text 53 190.1 end "100" widths=21 font=12/500 "Geist ED" fill=text2
+grid.6 Path 61 136.6 350 136.6 639 136.6 928 136.6 fill=none stroke=grid strokeWidth=1
+axis.6 Text 53 140.9 end "120" widths=20.5 font=12/500 "Geist ED" fill=text2
 axis.base Path 61 432 350 432 639 432 928 432 fill=none stroke=border strokeWidth=1
-rows/root.#0 Rect 92.4 119.9 73.1 312.1 r3 fill=accent
-rows/Diagram.#0 Rect 196.8 280.1 73.1 151.9 r3 fill=accent
-rows/Board.#0 Rect 301.3 306.3 73.1 125.7 r3 fill=accent
-rows/Drag.#0 Rect 405.7 345 73.1 87 r3 fill=accent
-rows/ui.#0 Rect 510.2 351.7 73.1 80.3 r3 fill=accent
-rows/Layout.#0 Rect 614.6 355.2 73.1 76.8 r3 fill=accent
-rows/Look.#0 Rect 719.1 384.3 73.1 47.7 r3 fill=accent
-rows/Text.#0 Rect 823.5 390.7 73.1 41.3 r3 fill=accent
-series/#1.casing Path 128.9 119.9 163.7 168.1 198.6 216.4 233.4 264.7 268.2 278.6 303 292.5 337.8 306.3 372.6 319.1 407.5 331.9 442.3 344.7 477.1 344.9 511.9 345.1 546.7 345.3 581.6 348.5 616.4 351.7 651.2 354.9 686 363.1 720.8 371.2 755.6 379.3 790.5 381.7 825.3 384 860.1 386.3 fill=none stroke=canvas strokeWidth=4
-series/#1 Path 128.9 119.9 163.7 168.1 198.6 216.4 233.4 264.7 268.2 278.6 303 292.5 337.8 306.3 372.6 319.1 407.5 331.9 442.3 344.7 477.1 344.9 511.9 345.1 546.7 345.3 581.6 348.5 616.4 351.7 651.2 354.9 686 363.1 720.8 371.2 755.6 379.3 790.5 381.7 825.3 384 860.1 386.3 fill=none stroke=strong strokeWidth=2
-rows/root.#1 Ellipse 128.9 119.9 3 3 fill=strong stroke=canvas strokeWidth=1
-rows/Diagram.#1 Ellipse 233.4 264.7 3 3 fill=strong stroke=canvas strokeWidth=1
-rows/Board.#1 Ellipse 337.8 306.3 3 3 fill=strong stroke=canvas strokeWidth=1
-rows/Drag.#1 Ellipse 442.3 344.7 3 3 fill=strong stroke=canvas strokeWidth=1
-rows/ui.#1 Ellipse 546.7 345.3 3 3 fill=strong stroke=canvas strokeWidth=1
-rows/Layout.#1 Ellipse 651.2 354.9 3 3 fill=strong stroke=canvas strokeWidth=1
-rows/Look.#1 Ellipse 755.6 379.3 3 3 fill=strong stroke=canvas strokeWidth=1
-rows/Text.#1 Ellipse 860.1 386.3 3 3 fill=strong stroke=canvas strokeWidth=1
+rows/root.#0 Rect 92.4 120.9 73.1 311.1 r3 fill=accent
+rows/Diagram.#0 Rect 196.8 298.8 73.1 133.2 r3 fill=accent
+rows/Board.#0 Rect 301.3 324.4 73.1 107.6 r3 fill=accent
+rows/Drag.#0 Rect 405.7 353.2 73.1 78.8 r3 fill=accent
+rows/ui.#0 Rect 510.2 355.9 73.1 76.1 r3 fill=accent
+rows/Layout.#0 Rect 614.6 356.7 73.1 75.3 r3 fill=accent
+rows/Text.#0 Rect 719.1 395.1 73.1 36.9 r3 fill=accent
+rows/Look.#0 Rect 823.5 405.2 73.1 26.8 r3 fill=accent
+series/#1.casing Path 128.9 120.6 163.7 177.2 198.6 233.8 233.4 290.5 268.2 301.7 303 312.9 337.8 324.2 372.6 333.8 407.5 343.4 442.3 353 477.1 353.9 511.9 354.8 546.7 355.7 581.6 356 616.4 356.3 651.2 356.7 686 368.9 720.8 381.1 755.6 393.4 790.5 396.3 825.3 399.3 860.1 402.2 fill=none stroke=canvas strokeWidth=4
+series/#1 Path 128.9 120.6 163.7 177.2 198.6 233.8 233.4 290.5 268.2 301.7 303 312.9 337.8 324.2 372.6 333.8 407.5 343.4 442.3 353 477.1 353.9 511.9 354.8 546.7 355.7 581.6 356 616.4 356.3 651.2 356.7 686 368.9 720.8 381.1 755.6 393.4 790.5 396.3 825.3 399.3 860.1 402.2 fill=none stroke=strong strokeWidth=2
+rows/root.#1 Ellipse 128.9 120.6 3 3 fill=strong stroke=canvas strokeWidth=1
+rows/Diagram.#1 Ellipse 233.4 290.5 3 3 fill=strong stroke=canvas strokeWidth=1
+rows/Board.#1 Ellipse 337.8 324.2 3 3 fill=strong stroke=canvas strokeWidth=1
+rows/Drag.#1 Ellipse 442.3 353 3 3 fill=strong stroke=canvas strokeWidth=1
+rows/ui.#1 Ellipse 546.7 355.7 3 3 fill=strong stroke=canvas strokeWidth=1
+rows/Layout.#1 Ellipse 651.2 356.7 3 3 fill=strong stroke=canvas strokeWidth=1
+rows/Text.#1 Ellipse 755.6 393.4 3 3 fill=strong stroke=canvas strokeWidth=1
+rows/Look.#1 Ellipse 860.1 402.2 3 3 fill=strong stroke=canvas strokeWidth=1
 rows/root.label Text 128.9 452.3 middle "root" widths=23.8 font=12/500 "Geist ED" fill=text2
 rows/Diagram.label Text 233.4 452.3 middle "Diagram" widths=47.7 font=12/500 "Geist ED" fill=text2
 rows/Board.label Text 337.8 452.3 middle "Board" widths=34.1 font=12/500 "Geist ED" fill=text2
 rows/Drag.label Text 442.3 452.3 middle "Drag" widths=27.2 font=12/500 "Geist ED" fill=text2
 rows/ui.label Text 546.7 452.3 middle "ui" widths=10.1 font=12/500 "Geist ED" fill=text2
 rows/Layout.label Text 651.2 452.3 middle "Layout" widths=39.4 font=12/500 "Geist ED" fill=text2
-rows/Look.label Text 755.6 452.3 middle "Look" widths=28.4 font=12/500 "Geist ED" fill=text2
-rows/Text.label Text 860.1 452.3 middle "Text" widths=25.9 font=12/500 "Geist ED" fill=text2
+rows/Text.label Text 755.6 452.3 middle "Text" widths=25.9 font=12/500 "Geist ED" fill=text2
+rows/Look.label Text 860.1 452.3 middle "Look" widths=28.4 font=12/500 "Geist ED" fill=text2

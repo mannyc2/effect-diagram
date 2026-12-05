@@ -9,23 +9,25 @@ title Text 32 53.1 start "Lines of source, by folder" widths=245.5 font=20/600 "
 axis.value.title Text 32 88.3 start "lines" widths=27.7 font=12/600 "Geist ED" fill=text2
 grid.0 Path 82.4 424 364.3 424 646.1 424 928 424 fill=none stroke=grid strokeWidth=1
 axis.0 Text 74.4 428.3 end "0" widths=8.1 font=12/500 "Geist ED" fill=text2
-grid.1 Path 82.4 365.8 364.3 365.8 646.1 365.8 928 365.8 fill=none stroke=grid strokeWidth=1
-axis.1 Text 74.4 370.1 end "4000" widths=31.8 font=12/500 "Geist ED" fill=text2
-grid.2 Path 82.4 307.6 364.3 307.6 646.1 307.6 928 307.6 fill=none stroke=grid strokeWidth=1
-axis.2 Text 74.4 311.9 end "8000" widths=31.7 font=12/500 "Geist ED" fill=text2
-grid.3 Path 82.4 249.5 364.3 249.5 646.1 249.5 928 249.5 fill=none stroke=grid strokeWidth=1
-axis.3 Text 74.4 253.7 end "12,000" widths=39.2 font=12/500 "Geist ED" fill=text2
-grid.4 Path 82.4 191.3 364.3 191.3 646.1 191.3 928 191.3 fill=none stroke=grid strokeWidth=1
-axis.4 Text 74.4 195.5 end "16,000" widths=38.9 font=12/500 "Geist ED" fill=text2
-grid.5 Path 82.4 133.1 364.3 133.1 646.1 133.1 928 133.1 fill=none stroke=grid strokeWidth=1
-axis.5 Text 74.4 137.4 end "20,000" widths=42.4 font=12/500 "Geist ED" fill=text2
+grid.1 Path 82.4 370.7 364.3 370.7 646.1 370.7 928 370.7 fill=none stroke=grid strokeWidth=1
+axis.1 Text 74.4 374.9 end "4000" widths=31.8 font=12/500 "Geist ED" fill=text2
+grid.2 Path 82.4 317.3 364.3 317.3 646.1 317.3 928 317.3 fill=none stroke=grid strokeWidth=1
+axis.2 Text 74.4 321.6 end "8000" widths=31.7 font=12/500 "Geist ED" fill=text2
+grid.3 Path 82.4 264 364.3 264 646.1 264 928 264 fill=none stroke=grid strokeWidth=1
+axis.3 Text 74.4 268.3 end "12,000" widths=39.2 font=12/500 "Geist ED" fill=text2
+grid.4 Path 82.4 210.7 364.3 210.7 646.1 210.7 928 210.7 fill=none stroke=grid strokeWidth=1
+axis.4 Text 74.4 214.9 end "16,000" widths=38.9 font=12/500 "Geist ED" fill=text2
+grid.5 Path 82.4 157.3 364.3 157.3 646.1 157.3 928 157.3 fill=none stroke=grid strokeWidth=1
+axis.5 Text 74.4 161.6 end "20,000" widths=42.4 font=12/500 "Geist ED" fill=text2
+grid.6 Path 82.4 104 364.3 104 646.1 104 928 104 fill=none stroke=grid strokeWidth=1
+axis.6 Text 74.4 108.3 end "24,000" widths=41.9 font=12/500 "Geist ED" fill=text2
 axis.base Path 82.4 424 364.3 424 646.1 424 928 424 fill=none stroke=border strokeWidth=1
-rows/types.#0 Rect 117.2 109.7 81.1 314.3 r3 fill=accent
-rows/internal.#0 Rect 233 276.3 81.1 147.7 r3 fill=accent
-rows/public modules.#0 Rect 348.8 337.9 81.1 86.1 r3 fill=accent
-rows/engines.#0 Rect 464.7 391.6 81.1 32.4 r3 fill=accent
-rows/testing.#0 Rect 580.5 403.9 81.1 20.1 r3 fill=accent
-rows/ui.#0 Rect 696.3 407.9 81.1 16.1 r3 fill=accent
+rows/types.#0 Rect 117.2 124.4 81.1 299.6 r3 fill=accent
+rows/internal.#0 Rect 233 275.4 81.1 148.6 r3 fill=accent
+rows/public modules.#0 Rect 348.8 342.9 81.1 81.1 r3 fill=accent
+rows/engines.#0 Rect 464.7 391.5 81.1 32.5 r3 fill=accent
+rows/testing.#0 Rect 580.5 403.2 81.1 20.8 r3 fill=accent
+rows/ui.#0 Rect 696.3 407.5 81.1 16.5 r3 fill=accent
 rows/fonts.#0 Rect 812.2 423.7 81.1 0.3 r0.1 fill=accent
 rows/types.label Text 157.7 444.3 middle "types" widths=32.2 font=12/500 "Geist ED" fill=text2
 rows/internal.label Text 273.6 444.3 middle "internal" widths=44 font=12/500 "Geist ED" fill=text2

@@ -1,10 +1,10 @@
 {
-  "at": "7501d5c2",
+  "at": "4f0f360b",
   "command": "ls packages/effect-diagram/src",
   "tree": [
     {
       "name": "Agent.ts",
-      "lines": 776
+      "lines": 778
     },
     {
       "name": "Board.ts",
@@ -12,31 +12,31 @@
     },
     {
       "name": "Cli.ts",
-      "lines": 315
+      "lines": 422
     },
     {
       "name": "Data.ts",
-      "lines": 165
+      "lines": 181
     },
     {
       "name": "Diagram.ts",
-      "lines": 312
+      "lines": 387
     },
     {
       "name": "Drag.ts",
-      "lines": 290
+      "lines": 284
     },
     {
       "name": "Fit.ts",
-      "lines": 230
+      "lines": 236
     },
     {
       "name": "FontFiles.ts",
-      "lines": 109
+      "lines": 111
     },
     {
       "name": "Grammar.ts",
-      "lines": 136
+      "lines": 141
     },
     {
       "name": "GraphView.ts",
@@ -48,7 +48,7 @@
     },
     {
       "name": "Layout.ts",
-      "lines": 275
+      "lines": 286
     },
     {
       "name": "Look.ts",
@@ -56,31 +56,31 @@
     },
     {
       "name": "Mermaid.ts",
-      "lines": 307
+      "lines": 313
     },
     {
       "name": "Motion.ts",
-      "lines": 248
+      "lines": 246
     },
     {
       "name": "Part.ts",
-      "lines": 358
+      "lines": 338
     },
     {
       "name": "Patch.ts",
-      "lines": 226
+      "lines": 217
     },
     {
       "name": "Png.ts",
-      "lines": 136
+      "lines": 141
     },
     {
       "name": "Problem.ts",
-      "lines": 163
+      "lines": 164
     },
     {
       "name": "Scale.ts",
-      "lines": 189
+      "lines": 174
     },
     {
       "name": "Scene.ts",
@@ -88,7 +88,7 @@
     },
     {
       "name": "Svg.ts",
-      "lines": 273
+      "lines": 268
     },
     {
       "name": "Text.ts",
@@ -96,7 +96,7 @@
     },
     {
       "name": "Track.ts",
-      "lines": 232
+      "lines": 220
     },
     {
       "name": "engines/",
@@ -112,7 +112,7 @@
     },
     {
       "name": "internal/",
-      "children": 31
+      "children": 39
     },
     {
       "name": "testing/",

@@ -18,14 +18,14 @@ xAxis.high Text 461.2 464.3 middle "More lines" widths=59.2 font=12/500 "Geist E
 yAxis.high Text 126.2 169.3 end "More examples" widths=87.9 font=12/500 "Geist ED" fill=text2
 yAxis.low Text 126.2 355.3 end "Fewer examples" widths=94.2 font=12/500 "Geist ED" fill=text2
 points/Sequence Ellipse 570.2 321.2 5 5 fill=accent
-points/XY chart Ellipse 356.6 418 5 5 fill=accent
-points/Gantt Ellipse 352.2 406.8 5 5 fill=accent
-points/Flowchart Ellipse 321.7 72 5 5 fill=accent
-points/Class Ellipse 251.9 321.2 5 5 fill=accent
-points/Git graph Ellipse 260.6 328.7 5 5 fill=accent
+points/XY chart Ellipse 369.6 418 5 5 fill=accent
+points/Gantt Ellipse 365.3 406.8 5 5 fill=accent
+points/Flowchart Ellipse 304.2 72 5 5 fill=accent
+points/Class Ellipse 243.2 321.2 5 5 fill=accent
+points/Git graph Ellipse 265 328.7 5 5 fill=accent
 points/Sequence.label Text 513.4 342.5 start "Sequence" widths=56.8 font=12/500 "Geist ED" fill=text
-points/XY chart.label Text 332.6 439.2 start "XY chart" widths=47.9 font=12/500 "Geist ED" fill=text
-points/Gantt.label Text 336.1 394.1 start "Gantt" widths=32.3 font=12/500 "Geist ED" fill=text
-points/Flowchart.label Text 330.7 84.3 start "Flowchart" widths=57.8 font=12/500 "Geist ED" fill=text
-points/Class.label Text 236.1 308.5 start "Class" widths=31.6 font=12/500 "Geist ED" fill=text
-points/Git graph.label Text 234.3 349.9 start "Git graph" widths=52.7 font=12/500 "Geist ED" fill=text
+points/XY chart.label Text 345.7 439.2 start "XY chart" widths=47.9 font=12/500 "Geist ED" fill=text
+points/Gantt.label Text 349.1 394.1 start "Gantt" widths=32.3 font=12/500 "Geist ED" fill=text
+points/Flowchart.label Text 313.2 84.3 start "Flowchart" widths=57.8 font=12/500 "Geist ED" fill=text
+points/Class.label Text 227.4 342.5 start "Class" widths=31.6 font=12/500 "Geist ED" fill=text
+points/Git graph.label Text 274 332.9 start "Git graph" widths=52.7 font=12/500 "Geist ED" fill=text

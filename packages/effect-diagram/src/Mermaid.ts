@@ -40,8 +40,9 @@ export interface Codec<M> {
 }
 
 type Span = Problem.Span
-type Read<M> = { readonly type: string; readonly model: M; readonly problems: ReadonlyArray<Problem.Problem> }
-type Written = { readonly text: string; readonly problems: ReadonlyArray<Problem.Problem> }
+type Prob = Problem.Problem
+type Read<M> = { readonly type: string; readonly model: M; readonly problems: ReadonlyArray<Prob> }
+type Written = { readonly text: string; readonly problems: ReadonlyArray<Prob> }
 type Budget = Partial<Run.Limits> | undefined
 
 /** Text cut at its front matter: the parsed record, the body with blank lines in its place, and their problems. */
@@ -49,7 +50,7 @@ interface Front {
   readonly front: Keys.Rec
   readonly body: string
   readonly span: Span | undefined
-  readonly problems: ReadonlyArray<Problem.Problem>
+  readonly problems: ReadonlyArray<Prob>
 }
 
 /** What `make` keeps for `read` and `write`. Methods, so one map holds every type's. */
@@ -65,12 +66,12 @@ const internals = /*#__PURE__*/ new WeakMap<object, Internals>()
 const START: Span = { line: 1, column: 1, endLine: 1, endColumn: 1 }
 const CLOSES = /^(?:[^"\\]|\\.)*"\s*$/
 
-const problem = (code: "syntax" | "lossy" | "unsupported", message: string, span?: Span): Problem.Problem => ({
+const problem = (code: "syntax" | "lossy" | "unsupported", message: string, span?: Span): Prob => ({
   code,
   severity: code === "lossy" ? "info" : "error",
   at: "",
   message,
-  ...(span === undefined ? {} : { span })
+  ...(span ? { span } : {})
 })
 
 const failWith = (reason: Problem.Invalid | Problem.Unreadable | Problem.TooLarge) =>
@@ -131,23 +132,20 @@ const deep = (a: Keys.Rec, b: Keys.Rec): Keys.Rec => {
 const directives = (body: string) => {
   let config: Keys.Rec = {}
   const problems: Array<Problem.Problem> = []
-  let span: Span | undefined
-  let first: string | undefined
+  let [span, first]: [Span | undefined, string | undefined] = [undefined, undefined]
   body.split(/\r?\n/).forEach((line, i) => {
     const m = /^\s*%%\{\s*(\w+)\s*(?::([\s\S]*))?\}%%\s*$/.exec(line)
     const type = m?.[1]?.toLowerCase()
     if (m === null || type === undefined) return
     const at = { line: i + 1, column: 1, endLine: i + 1, endColumn: line.length + 1 }
-    const parsed = type === "wrap" ? Result.succeed({ wrap: true }) : Yaml.parse(m[2] ?? "")
     if (!["wrap", "init", "initialize"].includes(type)) {
-      problems.push(problem("lossy", `the ${type} directive is not kept`, at))
-    } else if (Result.isFailure(parsed)) {
+      return void problems.push(problem("lossy", `the ${type} directive is not kept`, at))
+    }
+    const parsed = type === "wrap" ? Result.succeed({ wrap: true }) : Yaml.parse(m[2] ?? "")
+    if (Result.isFailure(parsed)) {
       problems.push(problem("syntax", `the ${type} directive does not read: ${parsed.failure.message}`, at))
     } else if (Keys.isRec(parsed.success)) {
-      if (span === undefined) {
-        span = at
-        first = type
-      }
+      if (span === undefined) [span, first] = [at, type]
       config = deep(config, parsed.success)
     }
   })
@@ -166,23 +164,15 @@ const CORE = ["title", "description", "layout", "look"]
 /** Pairs a diagram type with its grammar (the type's `mermaid.ts` module does this). */
 export const make = <M, E>(diagram: Diagram.Diagram<M, E>, grammar: Grammar.Grammar<M>): Codec<M> => {
   const catalog = Part.catalog(diagram)
-  const ast = diagram.ast
-  /** A key the core takes: one of its four, when the model has that field. */
-  const core = (key: string) =>
-    CORE.includes(key) && (ast._tag !== "Objects" || ast.propertySignatures.some((p) => p.name === key))
-  const read = (f: Front, budget: Budget): Result.Result<Read<M>, Problem.DiagramError> => {
-    const d = directives(f.body)
-    const config = f.front["config"]
-    const front = Object.keys(d.config).length === 0
-      ? f.front
-      : { ...f.front, config: deep(Keys.isRec(config) ? config : {}, d.config) }
-    const r = Plain.read(grammar)(f.body, { "mermaid/front": front })
-    const problems = [...f.problems, ...d.problems, ...r.problems]
+  const colls = Keys.collsOf(catalog)
+  const core = (k: string) =>
+    CORE.includes(k) && (diagram.ast._tag !== "Objects" || diagram.ast.propertySignatures.some((p) => p.name === k))
+  /** Applies front matter and directive config onto the parsed model, reporting unread branches as `lossy`. */
+  const applyFront = (f: Front, d: ReturnType<typeof directives>, front: Keys.Rec, model: M, problems: Array<Prob>) => {
     const span = f.span ?? d.span ?? START
-    const report: Grammar.Report = (p) => void problems.push(p.span === undefined ? { ...p, span } : p)
-    let model = r.model
+    const report: Grammar.Report = (p) => void problems.push(p.span ? p : { ...p, span })
     const lossy = (path: string) => {
-      const what = f.span === undefined && d.type !== undefined
+      const what = !f.span && d.type
         ? `the ${d.type} directive${path === "config" ? "" : `'s ${path.slice(7)}`}`
         : `front matter ${path}`
       problems.push(problem("lossy", `${what} is not kept`, span))
@@ -207,17 +197,26 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>, grammar: Grammar.Gram
     if (core("title") && typeof front["title"] === "string" && own["title"] === undefined) doc["title"] = front["title"]
     if (core("description") && typeof front["description"] === "string") doc["description"] = front["description"]
     for (const k of ["layout", "look"]) if (core(k) && front[k] !== undefined) doc[k] = joined(front[k], own[k])
-    const { maxParts } = Run.limits(budget)
-    const n = Check.parts(catalog, doc)
-    if (n > maxParts) return Result.fail(Check.tooLarge(maxParts, n))
+    return doc
+  }
+  const read = (f: Front, budget: Budget): Result.Result<Read<M>, Problem.DiagramError> => {
+    const d = directives(f.body)
+    const config = f.front["config"]
+    const front = Object.keys(d.config).length === 0
+      ? f.front
+      : { ...f.front, config: deep(Keys.isRec(config) ? config : {}, d.config) }
+    const r = Plain.read(grammar)(f.body, { "mermaid/front": front })
+    const problems = [...f.problems, ...d.problems, ...r.problems]
+    const doc = applyFront(f, d, front, r.model, problems)
+    const over = Check.overParts(catalog, doc, budget)
+    if (over) return over
     const unreadable = problems.some(Problem.isError)
     const checked = Check.inspect(diagram, doc)
-    const colls = Keys.collsOf(catalog)
     for (const p of checked.problems) {
       const [key = "", id = ""] = Keys.tokens(p.at)
       const index = Keys.indexOf(colls, doc, key, id)
       const at = p.span ?? r.spans.get(key)?.[index >= 0 ? index : /^\d+$/.test(id) ? Number(id) : -1]
-      problems.push(at === undefined ? p : { ...p, span: at })
+      problems.push(at ? { ...p, span: at } : p)
     }
     const errors = problems.filter(Problem.isError)
     if (errors.length === 0 && checked.model !== undefined) {
@@ -252,15 +251,15 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>, grammar: Grammar.Gram
       const r = tooLong(text, undefined) ?? read(frontOf(text), undefined)
       if (Result.isSuccess(r)) return Effect.succeed(r.success.model)
       const why = r.failure.reason
-      if (why._tag === "TooLarge") {
-        return Effect.fail(issue(`${why.actual} ${why.limit}, past ${why.max}`, "too-large", text))
-      }
-      return Effect.fail(issue(why.problems.map((p) => p.message).join("; "), why.problems[0].code, text))
+      const [msg, code] = why._tag === "TooLarge"
+        ? [`${why.actual} ${why.limit}, past ${why.max}`, "too-large"]
+        : [why.problems.map((p) => p.message).join("; "), why.problems[0].code]
+      return Effect.fail(issue(msg, code, text))
     }),
     encode: SchemaGetter.transformEffect((model: M) => {
       const w = write(model)
       const error = w.problems.find(Problem.isError)
-      return error === undefined ? Effect.succeed(w.text) : Effect.fail(issue(error.message, error.code, model))
+      return error ? Effect.fail(issue(error.message, error.code, model)) : Effect.succeed(w.text)
     })
   }))
   const out: Codec<M> = { keyword: grammar.keyword, codec, diagram }
@@ -290,7 +289,7 @@ export const read = (
   Problem.DiagramError
 > => {
   const long = tooLong(text, options?.budget)
-  if (long !== undefined) return long
+  if (long) return long
   const f = frontOf(text)
   const lines = f.body.split("\n")
   const at = lines.findIndex((l) => l.trim() !== "" && !l.trim().startsWith("%%"))

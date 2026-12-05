@@ -100,24 +100,18 @@ const OPENER: Readonly<Record<string, readonly [string, string]>> = /*#__PURE__*
 const idOf = (title: string, n: number): string =>
   title.replace(/[*_`]/g, "").replace(/[^\p{L}\p{N}_.-]+/gu, "-").replace(/^[-.]+|-+$/g, "") || `group-${n}`
 
-const isState = (u: unknown): u is State => typeof u === "object" && u !== null && "draft" in u
-const stateOf = (cx: Cx): State => {
-  const s = cx.state["s"]
-  if (isState(s)) return s
-  const maps = { nodes: new Map(), groups: new Map(), edges: new Map(), owner: new Map() }
-  const fresh: State = { draft: { nodes: [], edges: [] }, headed: false, ...maps, rules: [], dirs: [] }
-  cx.state["s"] = fresh
-  return fresh
-}
-const idsIn = (u: unknown): ReadonlySet<string> | undefined => (u instanceof Set ? u : undefined)
-const seen = (cx: Cx): Set<string> | undefined => {
-  const u = cx.blocks.at(-1)?.state["seen"]
-  return u instanceof Set ? u : undefined
-}
-const isShape = (s: string): s is Shape => {
-  const all: ReadonlyArray<string> = Shapes.literals
-  return all.includes(s)
-}
+const stateOf = /*#__PURE__*/ Reader.state<State>(() => ({
+  draft: { nodes: [], edges: [] },
+  headed: false,
+  nodes: new Map(),
+  groups: new Map(),
+  edges: new Map(),
+  owner: new Map(),
+  rules: [],
+  dirs: []
+}))
+const asSet = (u: unknown): Set<string> | undefined => (u instanceof Set ? u : undefined)
+const warn = (cx: Cx, message: string) => cx.report({ code: "unsupported", severity: "warning", at: "", message })
 
 // dprint-ignore: a table
 const CURVES: Readonly<Record<string, NonNullable<Layout.Settings["routes"]>>> = {
@@ -129,6 +123,7 @@ const CURVES: Readonly<Record<string, NonNullable<Layout.Settings["routes"]>>> =
 // ---------------------------------------------------------------------------------------------------------------
 
 const ID = /[\p{L}\p{N}_.](?:[\p{L}\p{N}_.]|-(?=[\p{L}\p{N}_]))*/uy
+const CLS = /:::([\p{L}\p{N}_-]+)/uy
 const EDGE_ID = /([\p{L}\p{N}_][\p{L}\p{N}_.-]*)@(?=[-=~.<ox])/uy
 const LINK = /([<ox]?)(?:(-{2,})([->ox])|(={2,})([=>ox])|-?(\.+)-([>ox]?)|(~{3,}))/y
 const OPEN = /([<ox]?)(--|==|-\.)/y
@@ -145,14 +140,14 @@ interface Link {
   readonly head: End
   readonly tail: End
   readonly length: number
-  readonly label?: string | undefined
-  readonly id?: string | undefined
+  label?: string | undefined
+  id?: string | undefined
 }
 
 const statement = (text: string, d: Draft, s: State, cx: Cx): void => {
   let i = 0
   const ws = () => {
-    while (i < text.length && /\s/.test(text.charAt(i))) i++
+    while (i < text.length && /\s/.test(text[i] ?? "")) i++
   }
   const fail = (what: string): never => {
     throw new Error(`expected ${what} at column ${i + 1}, found "${text.slice(i, i + 16)}"`)
@@ -164,59 +159,50 @@ const statement = (text: string, d: Draft, s: State, cx: Cx): void => {
     return m
   }
   const quoted = (): string | undefined => {
-    if (text.charAt(i) !== "\"") return undefined
+    if (text[i] !== "\"") return undefined
     const j = text.indexOf("\"", i + 1)
     if (j < 0) fail("a closing quote")
     const out = text.slice(i, j + 1)
     i = j + 1
     return out
   }
-  const readBracket = (id: string): readonly [string, string] | undefined => {
+  const readBracket = (id: string): { label?: string | undefined; shape?: string | undefined } => {
     const bracket = BRACKETS.find(([open]) => text.startsWith(open, i))
-    if (bracket === undefined) return undefined
+    if (bracket === undefined) return {}
     i += bracket[0].length
     ws()
     const q = quoted()
     if (q !== undefined) ws()
     const ends = bracket[1].map(([close, sh]) => [q === undefined ? text.indexOf(close, i) : i, close, sh] as const)
-    const [at, close, sh] = ends.filter(([j, c]) => j >= 0 && text.startsWith(c, j)).sort((a, b) => a[0] - b[0])[0] ??
-      fail(`the end of ${id}'s shape`)
+    const [at, close, shape] =
+      ends.filter(([j, c]) => j >= 0 && text.startsWith(c, j)).sort((a, b) => a[0] - b[0])[0] ??
+        fail(`the end of ${id}'s shape`)
     const label = Reader.clean(q ?? text.slice(i, at))
     i = at + close.length
-    return [label, sh]
+    return { label, shape }
   }
   const readAttrs = (id: string, cur: { label?: string | undefined; shape?: string | undefined }): boolean => {
     const end = text.indexOf("}", i)
     const props = text.slice(i + 2, end < 0 ? fail("}") : end)
     i = end + 1
     const edge = s.edges.get(id)
-    const isNode = edge === undefined && !s.groups.has(id)
-    const at = edge !== undefined ? `line ${id}` : s.groups.has(id) ? `group ${id}` : `node ${id}`
+    const isGroup = s.groups.has(id)
+    const isNode = edge === undefined && !isGroup
+    const at = edge !== undefined ? `line ${id}` : isGroup ? `group ${id}` : `node ${id}`
     for (const [, k = "", v = ""] of props.matchAll(/([\w-]+)\s*:\s*("(?:[^"\\]|\\.)*"|[^,]*)/g)) {
       if (isNode && k === "label") cur.label = Reader.clean(v)
       else if (isNode && k === "shape") {
         cur.shape = shapeOf(v.trim())
-        if (cur.shape === undefined) {
-          cx.report({
-            code: "unsupported",
-            severity: "warning",
-            at: "",
-            message: `${at}'s shape ${v.trim()} is drawn as a box`
-          })
-        }
+        if (cur.shape === undefined) warn(cx, `${at}'s shape ${v.trim()} is drawn as a box`)
       } else Reader.lossy(cx, `${at}'s ${k} is not kept`)
     }
     return isNode
   }
   const vertex = (): string => {
     const id = sticky(ID)?.[0] ?? fail("a node id")
-    const br = readBracket(id)
-    const cur: { label?: string | undefined; shape?: string | undefined } = br === undefined
-      ? {}
-      : { label: br[0], shape: br[1] }
+    const cur = readBracket(id)
     if (text.startsWith("@{", i) && !readAttrs(id, cur)) return id
-    const cls = /^:::([\p{L}\p{N}_-]+)/u.exec(text.slice(i))
-    if (cls !== null) i += cls[0].length
+    const cls = sticky(CLS)?.[1]
     const known = s.nodes.get(id)
     if (known === undefined && s.groups.has(id) && cur.label === undefined && cur.shape === undefined) return id
     const n: Node = known ?? { id }
@@ -226,14 +212,17 @@ const statement = (text: string, d: Draft, s: State, cx: Cx): void => {
     }
     if (cur.label !== undefined) n.label = cur.label
     if (cur.shape === "box") delete n.shape
-    else if (cur.shape !== undefined && isShape(cur.shape)) n.shape = cur.shape
-    if (cls?.[1] !== undefined) Reader.classify(n, cls[1])
-    seen(cx)?.add(id)
+    else if (cur.shape !== undefined) {
+      const sh = Shapes.literals.find((x) => x === cur.shape)
+      if (sh !== undefined) n.shape = sh
+    }
+    if (cls !== undefined) Reader.classify(n, cls)
+    asSet(cx.blocks.at(-1)?.state["seen"])?.add(id)
     return id
   }
   const vertices = (): Array<string> => {
     const out = [vertex()]
-    for (ws(); text.charAt(i) === "&"; ws()) {
+    for (ws(); text[i] === "&"; ws()) {
       i++
       ws()
       out.push(vertex())
@@ -271,18 +260,19 @@ const statement = (text: string, d: Draft, s: State, cx: Cx): void => {
   const link = (): Link => {
     const id = sticky(EDGE_ID)?.[1]
     const m = sticky(LINK)
-    let out = m !== null ? tokenLink(m) : inlineLink()
+    const out = m !== null ? tokenLink(m) : inlineLink()
     ws()
-    if (text.charAt(i) === "|") {
+    if (text[i] === "|") {
       i++
       ws()
       const q = quoted()
       const j = text.indexOf("|", i)
       if (j < 0) fail("the closing |")
-      out = { ...out, label: Reader.clean(q ?? text.slice(i, j)) }
+      out.label = Reader.clean(q ?? text.slice(i, j))
       i = j + 1
     }
-    return id === undefined ? out : { ...out, id }
+    if (id !== undefined) out.id = id
+    return out
   }
   let from = vertices()
   for (ws(); i < text.length; ws()) {
@@ -313,7 +303,9 @@ const statement = (text: string, d: Draft, s: State, cx: Cx): void => {
 /** Splits a line at `;` outside quotes and brackets. */
 const statements = (t: string): Array<string> => {
   const out: Array<string> = []
-  let [depth, quoted, start] = [0, false, 0]
+  let depth = 0
+  let quoted = false
+  let start = 0
   for (let i = 0; i < t.length; i++) {
     const c = t.charAt(i)
     if (c === "\"") quoted = !quoted
@@ -374,10 +366,11 @@ const subgraph = /*#__PURE__*/ line("subgraph", (_, s, rest, cx) => {
   const parts = SUBGRAPH.exec(rest)
   const title = parts === null ? rest : parts[1] ?? parts[3]
   const id = parts?.[2] ?? idOf(Reader.clean(title ?? ""), s.groups.size + 1)
-  const g: Group = s.groups.get(id) ?? { id }
-  const parent = cx.blocks.at(-2)?.state["id"]
-  if (!s.groups.has(id)) {
+  let g = s.groups.get(id)
+  if (g === undefined) {
+    g = { id }
     s.groups.set(id, g)
+    const parent = cx.blocks.at(-2)?.state["id"]
     if (typeof parent === "string") g.parent = parent
   }
   if (title !== undefined) g.label = Reader.clean(title)
@@ -403,9 +396,8 @@ const classLine = /*#__PURE__*/ line("class", (_, s, rest, cx) => {
   const [ids = "", ...names] = rest.trim().split(/\s+/)
   for (const id of ids.split(",")) {
     const part = s.nodes.get(id) ?? s.edges.get(id) ?? s.groups.get(id)
-    if (part === undefined) {
-      cx.report({ code: "unsupported", severity: "warning", at: "", message: `class names no part ${id}` })
-    } else for (const name of names) Reader.classify(part, name)
+    if (part === undefined) warn(cx, `class names no part ${id}`)
+    else for (const name of names) Reader.classify(part, name)
   }
 })
 
@@ -419,8 +411,10 @@ const linkStyle = /*#__PURE__*/ line("linkStyle", (d, s, rest, cx) => {
   const [list = "", ...more] = rest.trim().split(/\s+/)
   const curve = more[0] === "interpolate" ? more.splice(0, 2)[1] : undefined
   const set = Reader.styleOf(more.join(" "), cx)
-  if (curve !== undefined && list === "default") d.layout = { ...d.layout, routes: CURVES[curve] ?? "curved" }
-  else if (curve !== undefined) Reader.lossy(cx, `the curve ${curve} of line ${list} is not kept`)
+  if (curve !== undefined) {
+    if (list === "default") d.layout = { ...d.layout, routes: CURVES[curve] ?? "curved" }
+    else Reader.lossy(cx, `the curve ${curve} of line ${list} is not kept`)
+  }
   if (Object.keys(set).length === 0) return
   for (const n of list.split(",")) {
     const k = Number(n)
@@ -443,7 +437,7 @@ const click = /*#__PURE__*/ line("click", (_, s, rest, cx) => {
     n.link = link
   }
   if (/^[a-z][\w+.-]*:/i.test(link) && !/^(https?|mailto|tel):/i.test(link)) {
-    cx.report({ code: "unsupported", severity: "warning", at: "", message: `a drawing does not open ${link}` })
+    warn(cx, `a drawing does not open ${link}`)
   }
   if (more.length > 0) Reader.lossy(cx, `the click's ${more.join(" ")} (tooltip or target) is not kept`)
 })
@@ -461,16 +455,16 @@ const finish = (m: Model, cx: Cx): Model => {
   }
   const keys = keysOf(d.edges, EDGES)
   const rules = s.rules.flatMap((r) => r(keys) ?? [])
-  const own = m.layout === undefined && d.layout === undefined ? undefined : { ...m.layout, ...d.layout }
+  const own = m.layout || d.layout ? { ...m.layout, ...d.layout } : undefined
   const layout = s.dirs.length === 0 ? own : { ...own, rules: s.dirs }
   return {
-    ...(m.title === undefined ? {} : { title: m.title }),
-    ...(m.description === undefined ? {} : { description: m.description }),
-    ...(layout === undefined ? {} : { layout }),
-    ...(rules.length === 0 ? {} : { look: { rules } }),
+    ...(m.title !== undefined && { title: m.title }),
+    ...(m.description !== undefined && { description: m.description }),
+    ...(layout !== undefined && { layout }),
+    ...(rules.length > 0 && { look: { rules } }),
     nodes,
     edges: d.edges,
-    ...(s.groups.size === 0 ? {} : { groups: [...s.groups.values()] })
+    ...(s.groups.size > 0 && { groups: [...s.groups.values()] })
   }
 }
 
@@ -489,9 +483,11 @@ const ruleLine = (r: Look.Rule, m: Model, keys: ReadonlyArray<string>): string |
   if (w.collection === "edges") return `linkStyle default ${css}`
   const [key = "", more] = w.ids ?? []
   if (more !== undefined) return undefined
-  const [coll, id = ""] = [key.slice(0, key.indexOf("/")), key.slice(key.indexOf("/") + 1)]
-  if (coll === "nodes" && m.nodes.some((n) => n.id === id)) return `style ${id} ${css}`
-  if (coll === "groups" && m.groups?.some((g) => g.id === id) && !m.nodes.some((n) => n.id === id)) {
+  const at = key.indexOf("/")
+  const coll = key.slice(0, at)
+  const id = key.slice(at + 1)
+  const hasNode = m.nodes.some((n) => n.id === id)
+  if (coll === "nodes" ? hasNode : coll === "groups" && !hasNode && m.groups?.some((g) => g.id === id)) {
     return `style ${id} ${css}`
   }
   const k = coll === "edges" ? keys.indexOf(id) : -1
@@ -510,7 +506,6 @@ const carried = (m: Model) => {
   const { direction: _, routes, rules: __, ...settings } = m.layout ?? {}
   const front = lcut === 0 ? settings : { ...settings, rules: lr.slice(0, lcut) }
   return {
-    keys,
     lines,
     dirs: lr.slice(lcut).flatMap((r) => (r._tag === "Group" ? [r] : [])),
     layout: Object.keys(front).length === 0 ? undefined : front,
@@ -523,7 +518,8 @@ const arrowOf = (e: Model["edges"][number]): string => {
   const n = Math.max(1, e.length ?? 1)
   const end = (x: End | undefined, arrow: string) =>
     x === "circle" ? "o" : x === "cross" ? "x" : x === "none" ? "" : arrow
-  const [t, h] = [end(e.tail ?? "none", "<"), end(e.head ?? "arrow", ">")]
+  const t = end(e.tail ?? "none", "<")
+  const h = end(e.head ?? "arrow", ">")
   if (e.line === "invisible") return "~".repeat(n + 2)
   if (e.line === "dotted") return `${t}-${".".repeat(n)}-${h}`
   const c = e.line === "thick" ? "=" : "-"
@@ -534,9 +530,10 @@ const nodeText = (n: Model["nodes"][number]): string => {
   const shape = n.shape ?? "box"
   const br = OPENER[shape]
   if (n.label !== undefined && br !== undefined) return `${n.id}${br[0]}${Reader.quote(n.label)}${br[1]}`
-  if (n.shape === undefined && n.label === undefined) return n.id
-  const label = n.label === undefined ? "" : `, label: ${Reader.quote(n.label)}`
-  return `${n.id}@{ shape: ${WRITTEN[shape] ?? shape}${label} }`
+  if (!n.shape && n.label === undefined) return n.id
+  return `${n.id}@{ shape: ${WRITTEN[shape] ?? shape}${
+    n.label === undefined ? "" : `, label: ${Reader.quote(n.label)}`
+  } }`
 }
 
 const rows = (m: Model, report: Grammar.Report): Array<Row> => {
@@ -554,8 +551,11 @@ const rows = (m: Model, report: Grammar.Report): Array<Row> => {
   }
   const order: Array<string> = []
   const tree = (parent: string | undefined): Array<Row> =>
-    groups.filter((g) => g.parent === parent || (parent === undefined && !groups.some((p) => p.id === g.parent)))
-      .filter((g) => !order.includes(g.id))
+    groups
+      .filter((g) =>
+        !order.includes(g.id) &&
+        (g.parent === parent || (parent === undefined && !groups.some((p) => p.id === g.parent)))
+      )
       .map((g) => {
         order.push(g.id)
         const title = g.label === undefined ? "" : ` [${Reader.quote(g.label)}]`
@@ -576,16 +576,12 @@ const rows = (m: Model, report: Grammar.Report): Array<Row> => {
   if (order.join(" ") !== groups.map((g) => g.id).join(" ")) {
     report({ code: "lossy", severity: "info", at: "", message: "groups are written as a tree, in its order" })
   }
-  const emitEdges = () => {
-    for (const e of m.edges) {
-      const label = e.label === undefined ? "" : `|${Reader.quote(e.label)}|`
-      if (e.line === "invisible" && e.label !== undefined) {
-        unsupported(`the invisible line ${e.from} ~~~ ${e.to} has a label`)
-      }
-      say(`${e.from} ${e.id === undefined ? "" : `${e.id}@`}${arrowOf(e)}${label} ${e.to}`)
-    }
+  const sayEdge = (e: Model["edges"][number]) => {
+    const label = e.label === undefined ? "" : `|${Reader.quote(e.label)}|`
+    if (e.line === "invisible" && label) unsupported(`the invisible line ${e.from} ~~~ ${e.to} has a label`)
+    say(`${e.from} ${e.id ? `${e.id}@` : ""}${arrowOf(e)}${label} ${e.to}`)
   }
-  emitEdges()
+  m.edges.forEach(sayEdge)
   for (const part of [...m.nodes, ...m.edges, ...groups]) {
     if (part.class === undefined) continue
     if (part.id === undefined) unsupported("a line without an id cannot carry a class in Mermaid")
@@ -596,7 +592,7 @@ const rows = (m: Model, report: Grammar.Report): Array<Row> => {
   for (const n of m.nodes) {
     if (n.link !== undefined) body.push({ pattern: click, values: { rest: `${n.id} href ${Reader.quote(n.link)}` } })
   }
-  for (const l of c.lines) say(l)
+  c.lines.forEach(say)
   const dir = m.layout?.direction
   return [{ pattern: header, values: { kw: "flowchart", rest: dir === undefined ? "" : ` ${dir}` }, children: body }]
 }
@@ -613,9 +609,8 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model>
     closed: (m, cx) => {
       const s = stateOf(cx)
       const at = cx.blocks.at(-1)?.state
-      const id = at?.["id"]
-      if (typeof id === "string") {
-        for (const n of idsIn(at?.["seen"]) ?? []) if (!s.owner.has(n)) s.owner.set(n, id)
+      if (at && typeof at["id"] === "string") {
+        for (const n of asSet(at["seen"]) ?? []) if (!s.owner.has(n)) s.owner.set(n, at["id"])
       }
       return m
     }
@@ -632,9 +627,9 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model>
     const c = carried(m)
     const curve = c.routes === "straight" ? "linear" : c.routes === "orthogonal" ? "step" : c.routes && "basis"
     return {
-      ...(m.title === undefined ? {} : { title: m.title }),
-      ...(m.description?.includes("\n") === true ? { description: m.description } : {}),
-      ...(curve === undefined ? {} : { config: { flowchart: { curve } } }),
+      ...(m.title !== undefined && { title: m.title }),
+      ...(m.description?.includes("\n") === true && { description: m.description }),
+      ...(curve !== undefined && { config: { flowchart: { curve } } }),
       layout: c.layout,
       look: c.look
     }

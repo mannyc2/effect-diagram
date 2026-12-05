@@ -92,17 +92,8 @@ interface Sub {
 }
 
 /** Shapes drawn without path data: boxes, circles and bare text. */
-const NATIVE: ReadonlyArray<string> = [
-  "box",
-  "round",
-  "stadium",
-  "circle",
-  "dbl-circ",
-  "text",
-  "sm-circ",
-  "f-circ",
-  "fr-circ"
-]
+// dprint-ignore: tables
+const NATIVE: ReadonlyArray<string> = ["box", "round", "stadium", "circle", "dbl-circ", "text", "sm-circ", "f-circ", "fr-circ"]
 /** Small round marks with their label underneath. */
 const DOTS: ReadonlyArray<string> = ["sm-circ", "f-circ", "fr-circ", "cross-circ", "hourglass", "bolt"]
 /** Outlines parsed, flattened, and the box each holds (it does not depend on the text), by path: drawings reuse them. */
@@ -110,8 +101,8 @@ const PARSED = /*#__PURE__*/ new Map<string, ReadonlyArray<Sub>>()
 const FLAT = /*#__PURE__*/ new Map<string, ReadonlyArray<number>>()
 const FITS = /*#__PURE__*/ new Map<string, { bx: number; by: number; cx: number; cy: number }>()
 const once = <A>(cache: Map<string, A>, key: string, make: (key: string) => A): A => {
-  const hit = cache.get(key) ?? make(key)
-  cache.set(key, hit)
+  let hit = cache.get(key)
+  if (hit === undefined) cache.set(key, hit = make(key))
   return hit
 }
 /** The room a group's icon takes before its caption: a line of the caption, and 4 px. */
@@ -167,14 +158,13 @@ const flatten = (p: ReadonlyArray<number>, steps = 8): Array<number> => {
   return out
 }
 
-/** Where a closed polyline crosses the horizontal line at `y` (or the vertical one at `x` when `vertical`). */
-const crossings = (poly: ReadonlyArray<number>, at: number, vertical: boolean): Array<number> => {
+/** Where a closed polyline crosses the horizontal line at `at`. */
+const crossings = (poly: ReadonlyArray<number>, at: number): Array<number> => {
   const out: Array<number> = []
-  const [a, b] = vertical ? [0, 1] : [1, 0]
   for (let i = 0; i + 3 < poly.length; i += 2) {
-    const [p, q] = [v(poly, i + a), v(poly, i + 2 + a)]
+    const [p, q] = [v(poly, i + 1), v(poly, i + 3)]
     if ((p <= at && q > at) || (q <= at && p > at)) {
-      out.push(v(poly, i + b) + ((at - p) / (q - p)) * (v(poly, i + 2 + b) - v(poly, i + b)))
+      out.push(v(poly, i) + ((at - p) / (q - p)) * (v(poly, i + 2) - v(poly, i)))
     }
   }
   return out
@@ -200,7 +190,7 @@ const sizeOf = (subs: ReadonlyArray<Sub>) => {
     else if (x1 <= 0.4) l = Math.max(l, x1 + 0.03)
     else if (x0 >= 0.6) r = Math.min(r, x0 - 0.03)
   }
-  const across = (at: number) => crossings(outline, at, false)
+  const across = (at: number) => crossings(outline, at)
   const span = (at: number) => Math.max(0, ...across(at)) - Math.min(1, ...across(at))
   const apex = subs.length === 1 && closed && Math.min(span(0.02), span(0.98)) < 0.2
   const [cx, cy] = [(l + r) / 2, apex ? centroid(outline)[1] : (t + b) / 2]
@@ -308,20 +298,9 @@ const strokeOf = (m: Look.Metrics, s: Look.Style, fallback: number): number =>
   typeof s.strokeWidth === "number" ? s.strokeWidth : s.strokeWidth === undefined ? fallback : m.stroke[s.strokeWidth]
 
 /** A label centred on `x`, its first line's top at `top`; a caller overrides `role` or `anchor` by spreading. */
-const textAt = (id: string, part: string, box: Text.Box, font: Text.Font, x: number, top: number, fill = "text") =>
-  ({
-    _tag: "Text",
-    id,
-    role: "label",
-    part,
-    x,
-    y: top + box.ascent,
-    lines: box.lines,
-    widths: box.widths,
-    font,
-    anchor: "middle",
-    paint: { fill }
-  }) satisfies Scene.Text
+// dprint-ignore: compact record constructor
+const textAt = (id: string, part: string, box: Text.Box, font: Text.Font, x: number, top: number, fill = "text"): Scene.Text =>
+  ({ _tag: "Text", id, role: "label", part, x, y: top + box.ascent, lines: box.lines, widths: box.widths, font, anchor: "middle", paint: { fill } })
 
 /** A rectangle over a box, with its corner radius `r`. */
 const rect = (id: string, part: string, role: Scene.Role, [x, y, width, height]: Box, paint: Scene.Paint, r = 0) =>
@@ -395,6 +374,90 @@ const recalled = (
   return previous.size > 0 ? previous : undefined
 }
 
+/** Expands author and stacked layout rules to part keys, applies Size rules to nodes, and collects Nudges. */
+const expandRules = (
+  spec: Spec,
+  context: Diagram.Context,
+  nodes: ReadonlyArray<{ key: string; w: number; h: number }>,
+  em: number
+) => {
+  const { settings } = context
+  const all: ReadonlyArray<Part> = [...spec.nodes, ...spec.edges, ...spec.groups]
+  const keyOf = (id: string) => all.find((p) => p.key === id)?.key ?? all.find((p) => p.id === id)?.key ?? id
+  const targets = (t: Layout.Targets): Array<string> =>
+    isList(t) ? t.map(keyOf) : all.filter((p) => picks(t, spec.type, coll(p.key), p.id, p.element)).map((p) => p.key)
+  const authored = (settings.rules ?? []).filter((r) => !STACKED.includes(r))
+  const picked = Compose.pick(context.engines, { ...settings, rules: authored }, context.engines[0] ?? Compose.layered)
+  const pinned = new Set(authored.flatMap((r) => (r._tag === "Pin" && r.x !== undefined ? [keyOf(r.part)] : [])))
+  const ruleAt = new Map<Layout.Rule, number>()
+  const rules = (settings.rules ?? []).flatMap((r, i): Array<Layout.Rule> => {
+    if (STACKED.includes(r)) {
+      if (picked.engine !== Compose.layered) return []
+      const free = [...spec.nodes, ...spec.groups].map((p) => p.key).filter((k) => !pinned.has(k))
+      const out = r._tag === "Align"
+        ? { ...r, targets: free }
+        : r._tag === "Order"
+        ? { ...r, targets: stackOrder(spec) }
+        : r
+      ruleAt.set(out, -1)
+      return [out]
+    }
+    const out: Layout.Rule = r._tag === "Pin"
+      ? { ...r, part: keyOf(r.part) }
+      : r._tag === "Gap"
+      ? { ...r, from: keyOf(r.from), to: keyOf(r.to) }
+      : r._tag === "Port"
+      ? { ...r, lines: targets(r.lines) }
+      : r._tag === "Group"
+      ? { ...r, group: keyOf(r.group) }
+      : { ...r, targets: targets(r.targets) }
+    ruleAt.set(out, i)
+    return [out]
+  })
+  for (const r of rules) {
+    if (r._tag !== "Size" || !isList(r.targets)) continue
+    for (const n of nodes) {
+      if (!r.targets.includes(n.key)) continue
+      n.w = Math.max(r.width ?? n.w, r.minWidth ?? 0)
+      n.h = r.height ?? (r.aspect === undefined ? n.h : n.w / r.aspect)
+    }
+  }
+  const nudges = (settings.rules ?? []).flatMap((r, i) =>
+    r._tag === "Nudge" ? [{ i, dx: (r.dx ?? 0) * em, dy: (r.dy ?? 0) * em, keys: targets(r.targets) }] : []
+  )
+  return [picked, rules, ruleAt, nudges] as const
+}
+
+/** Computes `[w, h, cx, cy]` for one node from its shape, measured text, figure, and compartments. */
+const sizeNode = (
+  n: NodeSpec,
+  shape: string,
+  text: Text.Box,
+  tw: number,
+  th: number,
+  pi: number,
+  inner: number,
+  bands: ReadonlyArray<number>,
+  fitOf: (shape: string) => { bx: number; by: number; cx: number; cy: number }
+): readonly [number, number, number, number] => {
+  if (shape === "rail") return [text.width + 28, Math.max(20, text.height + 4), 0, 0]
+  if (n.sections !== undefined) {
+    const h = th + bands.reduce((a, b) => a + b, 0)
+    return [Math.max(tw, inner + 2 * pi), h, 0.5, th / 2 / h]
+  }
+  if (n.figure !== undefined) {
+    return [Math.max(n.figure[0], text.width), n.figure[1] + (n.label === "" ? 0 : 4 + text.height), 0.5, 1]
+  }
+  if (DOTS.includes(shape)) return [Math.max(20, text.width), 24 + text.height, 0.5, 1]
+  if (shape === "circle" || shape === "dbl-circ") {
+    const d = Math.hypot(tw, th) + (shape === "dbl-circ" ? 8 : 0)
+    return [d, d, 0.5, 0.5]
+  }
+  if (NATIVE.includes(shape)) return [tw + (shape === "stadium" ? th / 2 : 0), th, 0.5, 0.5]
+  const f = fitOf(shape)
+  return [tw / 2 / f.bx, th / 2 / f.by, f.cx, f.cy]
+}
+
 /**
  * Measures every label, sizes every shape round its label, and builds the engine's graph keyed by part keys; a form
  * that says what it needs before layout (`Fit.Form.needs`) reads its sizes from here.
@@ -409,8 +472,8 @@ export const prepare = (spec: Spec, context: Diagram.Context) => {
   const m = look.metrics
   const style: Styler = Looks.styler(look, spec.type)
   const rail = settings.engine === "rail"
-  const notes = settings.edgeLabels === "notes"
-  const tb = (settings.direction ?? "TB") === "TB" || settings.direction === "BT"
+  const dir = settings.direction ?? "TB"
+  const tb = dir === "TB" || dir === "BT"
   const em = m.font.size
   const wrap = rail
     ? Math.max(10 * em, (room ?? 400) - 72)
@@ -440,48 +503,33 @@ export const prepare = (spec: Spec, context: Diagram.Context) => {
   const say = (code: Problem.Code, at: string, message: string) =>
     problems.push({ code, severity: code === "moved-label" ? "info" : "warning", at: `/${at}`, message })
 
+  const fitOf = (shape: string) => once(FITS, pathOf(shape), () => sizeOf(unit(shape)))
   const nodes = spec.nodes.map((n) => {
     const s = { ...n.style, ...style(coll(n.key), n.id, n.element, "node") }
-    const font = fontOf(s, n.sections === undefined ? "body" : "label")
+    const [font, rowFont] = [fontOf(s, n.sections === undefined ? "body" : "label"), fontOf(s, "body")]
     const known = NATIVE.includes(n.shape) || ownPath(n.shape) !== undefined
-    const why = own(look.shapes, n.shape) === undefined ? "is not in the look" : "draws nothing"
-    if (!known) say("unknown-shape", n.key, `the shape ${n.shape} ${why}; ${n.id} is drawn as a box`)
+    if (!known) {
+      const why = own(look.shapes, n.shape) ? "draws nothing" : "is not in the look"
+      say("unknown-shape", n.key, `the shape ${n.shape} ${why}; ${n.id} is drawn as a box`)
+    }
     const shape = rail ? "rail" : n.sections !== undefined ? "box" : known ? n.shape : "box"
-    // Compartments: cells measured once, set in columns one em apart; a band is its rows and 4 px above and below.
-    const rowFont = fontOf(s, "body")
     const rows = n.sections?.map((sec) =>
       sec.map((row) => row.map((t) => measure(t, rowFont, Math.max(wrap, 20 * em))))
     )
     const cols: Array<number> = []
     for (const row of rows?.flat() ?? []) row.forEach((t, k) => (cols[k] = Math.max(cols[k] ?? 0, t.width)))
     const inner = cols.reduce((a, b) => a + b + em, -em)
-    // A box with compartments is as wide as its widest row: its name wraps no narrower.
     const text = wrapped(n.label, font, Math.max(wrap, inner))
     const [tw, th] = [text.width + 2 * pi, text.height + 2 * pb]
     const bands = rows?.map((sec) => sec.reduce((h, row) => h + Math.max(0, ...row.map((t) => t.height)), 8)) ?? []
-    let size: { w: number; h: number; cx: number; cy: number }
-    if (shape === "rail") size = { w: text.width + 28, h: Math.max(20, text.height + 4), cx: 0, cy: 0 }
-    else if (rows !== undefined) {
-      const h = th + bands.reduce((a, b) => a + b, 0)
-      size = { w: Math.max(tw, inner + 2 * pi), h, cx: 0.5, cy: th / 2 / h }
-    } else if (n.figure !== undefined) {
-      // No words: the figure alone, a junction's dot.
-      const under = n.label === "" ? 0 : 4 + text.height
-      size = { w: Math.max(n.figure[0], text.width), h: n.figure[1] + under, cx: 0.5, cy: 1 }
-    } else if (DOTS.includes(shape)) size = { w: Math.max(20, text.width), h: 24 + text.height, cx: 0.5, cy: 1 }
-    else if (shape === "circle" || shape === "dbl-circ") {
-      const d = Math.hypot(tw, th) + (shape === "dbl-circ" ? 8 : 0)
-      size = { w: d, h: d, cx: 0.5, cy: 0.5 }
-    } else if (NATIVE.includes(shape)) size = { w: tw + (shape === "stadium" ? th / 2 : 0), h: th, cx: 0.5, cy: 0.5 }
-    else {
-      const f = once(FITS, pathOf(shape), () => sizeOf(unit(shape)))
-      size = { w: tw / 2 / f.bx, h: th / 2 / f.by, cx: f.cx, cy: f.cy }
-    }
-    const [w, h] = [Math.ceil(size.w), Math.ceil(size.h)]
-    return { ...n, s, font, text, shape, w, h, cx: size.cx, cy: size.cy, rows, rowFont, cols, bands, head: th }
+    const [sw, sh, cx, cy] = sizeNode(n, shape, text, tw, th, pi, inner, bands, fitOf)
+    // dprint-ignore: compact record
+    return { ...n, s, font, text, shape, w: Math.ceil(sw), h: Math.ceil(sh), cx, cy, rows, rowFont, cols, bands, head: th }
   })
   const edgeFont = (e: EdgeSpec) => fontOf(style(coll(e.key), e.id, e.element, "label"), "body")
-  const numbered = notes ? spec.edges.filter((e) => e.label !== undefined && e.line !== "invisible") : []
+  const numbered = settings.edgeLabels === "notes"
+    ? spec.edges.filter((e) => e.label !== undefined && e.line !== "invisible")
+    : []
   const edges = spec.edges.map((e) => {
     const font = edgeFont(e)
     const n = numbered.indexOf(e)
@@ -506,72 +554,24 @@ export const prepare = (spec: Spec, context: Diagram.Context) => {
     say("moved-label", "edges", `${numbered.length} line labels are numbered notes under the drawing`)
   }
 
-  // Rules name parts by id or select them; the engine sees part keys.
-  const all: ReadonlyArray<Part> = [...spec.nodes, ...spec.edges, ...spec.groups]
-  const keyOf = (id: string) => all.find((p) => p.key === id)?.key ?? all.find((p) => p.id === id)?.key ?? id
-  const targets = (t: Layout.Targets): Array<string> =>
-    isList(t) ? t.map(keyOf) : all.filter((p) => picks(t, spec.type, coll(p.key), p.id, p.element)).map((p) => p.key)
-  const authored = (settings.rules ?? []).filter((r) => !STACKED.includes(r))
-  const picked = Compose.pick(context.engines, { ...settings, rules: authored }, context.engines[0] ?? Compose.layered)
-  // The stacked form's rules, for the layered engine only: every node and group in one column, but the nodes the
-  // author pinned across, in an order along the flow.
-  const pinned = new Set(authored.flatMap((r) => (r._tag === "Pin" && r.x !== undefined ? [keyOf(r.part)] : [])))
-  const stacked = (r: Layout.Rule): Layout.Rule => {
-    const free = [...spec.nodes, ...spec.groups].map((p) => p.key).filter((k) => !pinned.has(k))
-    return r._tag === "Align" ? { ...r, targets: free } : r._tag === "Order" ? { ...r, targets: stackOrder(spec) } : r
-  }
-  // Each of the author's rules by its place in `settings.rules`, for problems at their pointers.
-  const ruleAt = new Map<Layout.Rule, number>()
-  const stack = (r: Layout.Rule): Layout.Rule => {
-    const out = stacked(r)
-    ruleAt.set(out, -1)
-    return out
-  }
-  const rules = (settings.rules ?? []).flatMap((r, i): Array<Layout.Rule> => {
-    if (STACKED.includes(r)) return picked.engine === Compose.layered ? [stack(r)] : []
-    // The author's, by its place; a form's own is met where it can be, and said nowhere.
-    const out: Layout.Rule = r._tag === "Pin"
-      ? { ...r, part: keyOf(r.part) }
-      : r._tag === "Gap"
-      ? { ...r, from: keyOf(r.from), to: keyOf(r.to) }
-      : r._tag === "Port"
-      ? { ...r, lines: targets(r.lines) }
-      : r._tag === "Group"
-      ? { ...r, group: keyOf(r.group) }
-      : { ...r, targets: targets(r.targets) }
-    ruleAt.set(out, i)
-    return [out]
-  })
-  // A Size rule sizes a node's box as drawn and placed (the card a page measured, `Board.resize`).
-  for (const r of rules) {
-    if (r._tag !== "Size" || !isList(r.targets)) continue
-    for (const n of nodes) {
-      if (!r.targets.includes(n.key)) continue
-      n.w = Math.max(r.width ?? n.w, r.minWidth ?? 0)
-      n.h = r.height ?? (r.aspect === undefined ? n.h : n.w / r.aspect)
-    }
-  }
-  const nudges = (settings.rules ?? []).flatMap((r, i) =>
-    r._tag === "Nudge" ? [{ i, dx: (r.dx ?? 0) * em, dy: (r.dy ?? 0) * em, keys: targets(r.targets) }] : []
-  )
-  // A line's label rides the engine's half rank; end labels widen that room along the line, one at each end.
+  const [picked, rules, ruleAt, nudges] = expandRules(spec, context, nodes, em)
   const labelRoom = (e: (typeof edges)[number]) => {
     const ends = [e.fromText, e.toText].flatMap((t) => (t === undefined ? [] : [(tb ? t.height : t.width) + 12]))
     if (e.text === undefined && ends.length === 0) return {}
     const [w, h, more] = [(e.text?.width ?? 0) + 8, (e.text?.height ?? 0) + 4, 2 * Math.max(0, ...ends)]
     return { label: tb ? { width: Math.max(1, w), height: h + more } : { width: w + more, height: Math.max(1, h) } }
   }
-  const margin = room !== undefined && room < 480 ? m.space.margin.narrow : m.space.margin.wide / 2
-  const t = m.type.title
-  const titleFont = { ...m.font, size: t.size, lineHeight: t.line / t.size, weight: t.weight }
-  const title = spec.title === undefined || spec.title === ""
-    ? undefined
-    : measure(spec.title, titleFont, Math.max(wrap, (room ?? 800) - 2 * margin))
+  const width = room ?? 800
+  const margin = width < 480 ? m.space.margin.narrow : m.space.margin.wide / 2
+  const titleFont = fontOf({}, "title")
+  const title = !spec.title ? undefined : measure(spec.title, titleFont, Math.max(wrap, width - 2 * margin))
   const top = margin + (title === undefined ? 0 : title.height + 12)
-  const nudged = new Set(nudges.flatMap((r) => r.keys))
-  const previous = recalled(context.previous, [...nodes, ...groups], nudged, { x: margin, y: top })
+  const previous = recalled(context.previous, [...nodes, ...groups], new Set(nudges.flatMap((r) => r.keys)), {
+    x: margin,
+    y: top
+  })
   const graph: Layout.Graph = {
-    direction: settings.direction ?? "TB",
+    direction: dir,
     nodes: nodes.map((n) => ({ id: n.key, width: n.w, height: n.h, group: n.group })),
     edges: edges.map((e) => ({
       id: e.key,
@@ -590,7 +590,6 @@ export const prepare = (spec: Spec, context: Diagram.Context) => {
     form: undefined,
     ...(previous !== undefined && { previous })
   }
-  // An author's spacing is held between none and 1,000 px: past that a layout's sums leave the finite numbers.
   const gap = (v: number | undefined, or: number) => Math.min(Math.max(v ?? or, 0), 1000)
   const spacing = { node: gap(settings.spacing?.node, 24), rank: gap(settings.spacing?.rank, 48), edge: 12 }
   // dprint-ignore
@@ -709,17 +708,17 @@ const place = (p: Prep, placed: Layout.Placed) => {
   })
   // Ends on the outline: a line meeting a non-rectangular shape stops at its border.
   const outlines = new Map<number, Array<number> | undefined>()
-  const outlineOf = (i: number) => (outlines.has(i) ? outlines.get(i) : outlines.set(i, shapeOf(i)).get(i))
-  const shapeOf = (i: number) => {
+  const outlineOf = (i: number) => {
+    if (outlines.has(i)) return outlines.get(i)
     const n = nodes[i]
-    // A figure with words ends its lines at its box; one without (a junction's dot) at its outline.
-    if (n === undefined || SQUARE.includes(n.shape) || DOTS.includes(n.shape) || (n.figure && n.label !== "")) {
-      return undefined
+    let out: Array<number> | undefined
+    if (n !== undefined && !SQUARE.includes(n.shape) && !DOTS.includes(n.shape) && !(n.figure && n.label !== "")) {
+      const d = n.shape === "circle" || n.shape === "dbl-circ" ? CIRCLE : pathOf(n.shape)
+      const pts = once(FLAT, d, () => flatten(once(PARSED, d, parse)[0]?.points ?? []))
+      const [bx, by] = [v(x, i) - n.w / 2, v(y, i) - n.h / 2]
+      out = pts.map((q, j) => (j % 2 === 0 ? bx + q * n.w : by + q * n.h))
     }
-    const d = n.shape === "circle" || n.shape === "dbl-circ" ? CIRCLE : pathOf(n.shape)
-    const pts = once(FLAT, d, () => flatten(once(PARSED, d, parse)[0]?.points ?? []))
-    const [bx, by] = [v(x, i) - n.w / 2, v(y, i) - n.h / 2]
-    return pts.map((q, j) => (j % 2 === 0 ? bx + q * n.w : by + q * n.h))
+    return outlines.set(i, out).get(i)
   }
   const clip = (r: Array<number>, end: boolean, key: string) => {
     const i = index.get(key)
@@ -762,15 +761,12 @@ const paintGroupsAndLines = (p: Prep, at: Placed, c: Canvas) => {
       p.say("omitted", g.key, `the group ${g.id} holds nothing; it is not drawn`)
       continue
     }
-    // A group inside a group takes the next tint, so the inner box shows.
     const tint = g.s.fill ?? (depth(g) % 2 === 0 ? "subtle" : "muted")
     const edge = g.s.stroke === undefined ? {} : { stroke: g.s.stroke, strokeWidth: strokeOf(m, g.s, m.stroke.border) }
-    // A group with no caption is named by its id, as a node with no label is.
     const box = rect(g.key, g.key, "group", b, { fill: tint, ...edge }, m.radius.group)
     c.marks.push(g.text === undefined ? { ...box, label: g.id } : box)
     if (g.text === undefined) continue
     const [ink, h, wide] = [g.s.color ?? "text2", g.text.height, g.text.width + icon(g)]
-    // The caption starts at the left, or after the lines that pass down through its corner.
     const passing = at.routes.flatMap((r) => {
       const xs: Array<number> = []
       for (let i = 0; i + 7 < r.length; i += 6) {
@@ -811,9 +807,9 @@ const paintGroupsAndLines = (p: Prep, at: Placed, c: Canvas) => {
     const w = strokeOf(m, e.s, e.line === "thick" ? m.stroke.emphasis * 1.5 : m.stroke.edge)
     const color = e.s.stroke ?? "edge"
     const ends: Array<Scene.Mark> = []
-    for (const [end, name] of [[true, e.s.head ?? e.head], [false, e.s.tail ?? e.tail]] as const) {
+    const addEnd = (end: boolean, name: string) => {
       const def = name === "none" ? undefined : own(look.markers, name) ?? look.markers["arrow"]
-      if (def === undefined) continue
+      if (def === undefined) return
       if (own(look.markers, name) === undefined) {
         p.say("unknown-marker", e.key, `the line end ${name} is not in the look; drawn as an arrow`)
       }
@@ -835,6 +831,8 @@ const paintGroupsAndLines = (p: Prep, at: Placed, c: Canvas) => {
       }
       if (def.filled !== false) shorten(r, end, len * 0.8)
     }
+    addEnd(true, e.s.head ?? e.head)
+    addEnd(false, e.s.tail ?? e.tail)
     const dash = e.s.dash ?? (e.line === "dotted" ? [3 * w, 2.5 * w] : undefined)
     const fade = e.s.opacity === undefined ? {} : { opacity: e.s.opacity }
     const ink = { fill: "none", stroke: color, strokeWidth: w, ...(dash && { dash }), ...fade }
@@ -858,43 +856,61 @@ const paintNodes = (p: Prep, at: Placed, c: Canvas) => {
       ...(n.s.opacity === undefined ? {} : { opacity: n.s.opacity })
     }
     const detail = { fill: "none", stroke: paint.stroke, strokeWidth: paint.strokeWidth }
-    const base = { role: "node" as const, part: n.key, paint, ...(n.link === undefined ? {} : { link: n.link }) }
-    const ring = (id: string, cx: number, cy: number, r: number, over: Partial<Scene.Paint> = {}): Scene.Mark => {
-      const role = id === n.key ? "node" : "decoration"
-      return { ...base, _tag: "Ellipse", id, role, cx, cy, rx: r, ry: r, paint: { ...paint, ...over } }
-    }
+    const link = n.link === undefined ? {} : { link: n.link }
+    const ring = (id: string, cx: number, cy: number, r: number, over?: Partial<Scene.Paint>): Scene.Mark => ({
+      _tag: "Ellipse",
+      id,
+      role: id === n.key ? "node" : "decoration",
+      part: n.key,
+      ...link,
+      cx,
+      cy,
+      rx: r,
+      ry: r,
+      paint: over === undefined ? paint : { ...paint, ...over }
+    })
     // The look's outline for the shape in a box; later subpaths are stroked details.
     const outline = ([ox, oy, ow, oh]: Box) => {
       const open = (own(look.shapes, n.shape)?.path ?? "").startsWith("!")
       unit(n.shape).forEach((sub, j) => {
         const points = sub.points.map((q, k) => (k % 2 === 0 ? ox + q * ow : oy + q * oh))
         const fill = j === 0 && !open && sub.closed
-        const id = j === 0 ? n.key : `${n.key}#${j}`
         c.marks.push({
-          ...base,
-          ...path(id, n.key, j === 0 ? "node" : "decoration", { points, closed: fill }, fill ? paint : detail)
+          ...path(
+            j === 0 ? n.key : `${n.key}#${j}`,
+            n.key,
+            j === 0 ? "node" : "decoration",
+            { points, closed: fill },
+            fill ? paint : detail
+          ),
+          ...link
         })
       })
     }
-    if (n.shape === "rail") {
-      c.marks.push(ring(n.key, bx + 10, by + 10, 5, { fill: n.s.fill ?? "edge", stroke: "canvas" }))
-    } else if (n.figure !== undefined) outline([v(x, i) - n.figure[0] / 2, by, n.figure[0], n.figure[1]])
-    else if (DOTS.includes(n.shape)) {
-      if (!NATIVE.includes(n.shape)) outline([v(x, i) - 9, by + 1, 18, 18])
-      else c.marks.push(ring(n.key, v(x, i), by + 10, 9, n.shape === "sm-circ" ? { fill: n.s.fill ?? "strong" } : {}))
-      if (n.shape === "fr-circ") {
-        c.marks.push(ring(`${n.key}#inner`, v(x, i), by + 10, 5, { fill: n.s.stroke ?? "strong", stroke: "none" }))
-      }
-    } else if (n.shape === "circle" || n.shape === "dbl-circ") {
-      const r = Math.min(n.w, n.h) / 2
-      c.marks.push(ring(n.key, v(x, i), v(y, i), r))
-      if (n.shape === "dbl-circ") c.marks.push(ring(`${n.key}#inner`, v(x, i), v(y, i), r - 4, { fill: "none" }))
-    } else if (n.shape === "text") {
-      c.marks.push({ ...base, ...rect(n.key, n.key, "node", [bx, by, n.w, n.h], { fill: "canvas", stroke: "none" }) })
-    } else if (NATIVE.includes(n.shape)) {
-      const radius = n.shape === "stadium" ? n.h / 2 : n.shape === "round" ? m.radius.group : m.radius.bar
-      c.marks.push({ ...base, ...rect(n.key, n.key, "node", [bx, by, n.w, n.h], paint, radius) })
-    } else outline([bx, by, n.w, n.h])
+    const paintShape = () => {
+      if (n.shape === "rail") {
+        c.marks.push(ring(n.key, bx + 10, by + 10, 5, { fill: n.s.fill ?? "edge", stroke: "canvas" }))
+      } else if (n.figure !== undefined) outline([v(x, i) - n.figure[0] / 2, by, n.figure[0], n.figure[1]])
+      else if (DOTS.includes(n.shape)) {
+        if (!NATIVE.includes(n.shape)) outline([v(x, i) - 9, by + 1, 18, 18])
+        else {c.marks.push(
+            ring(n.key, v(x, i), by + 10, 9, n.shape === "sm-circ" ? { fill: n.s.fill ?? "strong" } : undefined)
+          )}
+        if (n.shape === "fr-circ") {
+          c.marks.push(ring(`${n.key}#inner`, v(x, i), by + 10, 5, { fill: n.s.stroke ?? "strong", stroke: "none" }))
+        }
+      } else if (n.shape === "circle" || n.shape === "dbl-circ") {
+        const r = Math.min(n.w, n.h) / 2
+        c.marks.push(ring(n.key, v(x, i), v(y, i), r))
+        if (n.shape === "dbl-circ") c.marks.push(ring(`${n.key}#inner`, v(x, i), v(y, i), r - 4, { fill: "none" }))
+      } else if (n.shape === "text") {
+        c.marks.push({ ...rect(n.key, n.key, "node", [bx, by, n.w, n.h], { fill: "canvas", stroke: "none" }), ...link })
+      } else if (NATIVE.includes(n.shape)) {
+        const radius = n.shape === "stadium" ? n.h / 2 : n.shape === "round" ? m.radius.group : m.radius.bar
+        c.marks.push({ ...rect(n.key, n.key, "node", [bx, by, n.w, n.h], paint, radius), ...link })
+      } else outline([bx, by, n.w, n.h])
+    }
+    paintShape()
     // `ink` on a fill the author chose: the paint picks the look's text that reads on it, in each scheme. The rail form
     // draws no fill behind the label.
     const ink = rail && n.s.fill !== undefined ? "text" : n.s.color ?? (n.s.fill === undefined ? "text" : "ink")
@@ -1030,15 +1046,10 @@ const frame = (p: Prep, at: Placed, c: Canvas): Scene.Scene => {
     return i === undefined || i < 0 ? "/layout/rules" : `/layout/rules/${i}`
   }
   const form = (r: Layout.Rule | undefined) => r !== undefined && p.ruleAt.get(r) === -1
-  const unmet = placed.unmet.flatMap((r): Array<Problem.Problem> => {
-    if (form(r)) return []
-    return [{
-      code: "unmet",
-      severity: "warning",
-      at: ruleAt(r),
-      message: `the engine could not meet a ${r._tag} rule`
-    }]
-  })
+  const warn = (at: string, message: string): Problem.Problem => ({ code: "unmet", severity: "warning", at, message })
+  const unmet = placed.unmet.flatMap((
+    r
+  ) => (form(r) ? [] : [warn(ruleAt(r), `the engine could not meet a ${r._tag} rule`)]))
   // The composer's, at the graph's rules: moved to the author's.
   const authored = (at: string) => at.replace(/^\/layout\/rules\/(\d+)/, (_, i) => ruleAt(p.graph.rules[Number(i)]))
   const graphRule = (at: string) => p.graph.rules[Number(/^\/layout\/rules\/(\d+)/.exec(at)?.[1] ?? NaN)]
@@ -1049,10 +1060,8 @@ const frame = (p: Prep, at: Placed, c: Canvas): Scene.Scene => {
     ...(q.fix && { fix: q.fix.map((op) => ({ ...op, path: authored(op.path) })) })
   }))
   // A nudge moves nodes and line labels: a group it names stays where it is, said.
-  const still = p.nudges.flatMap(({ i, keys }): Array<Problem.Problem> =>
-    keys.some((k) => p.groups.some((g) => g.key === k))
-      ? [{ code: "unmet", severity: "warning", at: `/layout/rules/${i}`, message: "a nudge moves no group" }]
-      : []
+  const still = p.nudges.flatMap(({ i, keys }) =>
+    keys.some((k) => p.groups.some((g) => g.key === k)) ? [warn(`/layout/rules/${i}`, "a nudge moves no group")] : []
   )
   const layout = [...p.picked.problems, ...composed, ...unmet, ...still].filter((q, i, all) =>
     all.findIndex((o) => o.code === q.code && o.at === q.at) === i

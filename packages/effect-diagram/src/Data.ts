@@ -31,9 +31,7 @@ export type Format = "json" | "json5" | "jsonc" | "yaml" | "toml" | "lines"
 
 type Op<A, B> = (a: A) => Result.Result<B, { readonly message: string }>
 
-const readJson: Op<string, unknown> = /*#__PURE__*/ Schema.decodeUnknownResult(
-  /*#__PURE__*/ Schema.fromJsonString(Schema.Unknown)
-)
+const readJson = /*#__PURE__*/ Schema.decodeUnknownResult(/*#__PURE__*/ Schema.fromJsonString(Schema.Unknown))
 
 /** A Schema getter from a function that returns a `Result`; a failure is a `syntax` issue. */
 const getter = <A, B>(f: Op<A, B>) =>
@@ -60,7 +58,7 @@ const tomlValue = (v: unknown, at: string): Result.Result<string, string> => {
   return Result.fail(`TOML has no null (at ${at})`)
 }
 
-const fields = (r: Keys.Rec, at: string): Result.Result<Array<string>, string> =>
+const fields = (r: Keys.Rec, at: string) =>
   Result.all(
     Object.entries(r).flatMap(([k, v]) =>
       v === undefined ? [] : [Result.map(tomlValue(v, `${at}/${k}`), (s) => `${tomlKey(k)} = ${s}`)]
@@ -70,7 +68,8 @@ const fields = (r: Keys.Rec, at: string): Result.Result<Array<string>, string> =
 /** TOML: the plain fields first, then each list of records as an array of tables. */
 const toml: Op<unknown, string> = (doc) => {
   type Lines = Result.Result<Array<string>, string>
-  const [head, tables]: [Array<Lines>, Array<Lines>] = [[], []]
+  const head: Array<Lines> = []
+  const tables: Array<Lines> = []
   for (const [k, v] of Object.entries(Keys.isRec(doc) ? doc : {})) {
     if (!Array.isArray(v) || v.length === 0 || !v.every(Keys.isRec)) head.push(fields({ [k]: v }, ""))
     else v.forEach((e, i) => tables.push(Result.map(fields(e, `/${k}/${i}`), (fs) => ["", `[[${tomlKey(k)}]]`, ...fs])))
@@ -167,9 +166,7 @@ export const csv = <M, E>(
   const header = head.map((h) => options?.columns?.[h.trim()] ?? h.trim())
   if (diagram.table !== undefined) return Check.check(diagram, diagram.table(header, rows))
   const coll = diagram.catalog.collections[0]
-  if (coll === undefined) {
-    return unreadable(Check.error("unsupported", "", `a ${diagram.name} has no collection for table rows`))
-  }
+  if (!coll) return unreadable(Check.error("unsupported", "", `a ${diagram.name} has no collection for table rows`))
   // Text has no types: a cell that reads as a number is one, except in the id and label columns.
   const texts = new Set([coll.id, coll.label])
   return Check.check(diagram, {

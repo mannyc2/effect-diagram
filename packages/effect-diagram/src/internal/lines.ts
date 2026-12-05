@@ -13,10 +13,11 @@ import * as Keys from "./keys.ts"
 
 const BARE = /^[A-Za-z_][\w.-]*$/
 const NUMBER = /^-?(?:\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|Infinity)$|^NaN$/
-const FIELD = /^([A-Za-z_$][\w$-]*)=([\s\S]*)$/
 const ESCAPES: Readonly<Record<string, string>> = { "\\": "\\\\", "\"": "\\\"", "\n": "\\n", "\r": "\\r", "\t": "\\t" }
 // oxlint-disable-next-line no-control-regex -- JSON/TOML control chars must be escaped
 const CTRL = /[\\"\x00-\x1f\u2028\u2029]/g
+/** Spaces split tokens except inside quotes and brackets (one level deep, then inside quotes only). */
+const TOKEN = /(?:"(?:[^"\\]|\\.)*"|\[(?:"(?:[^"\\]|\\.)*"|[^\]"])*\]|\{(?:"(?:[^"\\]|\\.)*"|[^}"])*\}|\S)+/g
 
 /** A JSON string; also a TOML basic string (`Data`'s writer quotes with it). */
 export const quote = (s: string): string =>
@@ -41,29 +42,26 @@ const value = (t: string): Result.Result<unknown, { readonly message: string }> 
     ? Jsonc.parse(t)
     : Result.succeed(NUMBER.test(t) ? Number(t) : t === "true" ? true : t === "false" ? false : t === "null" ? null : t)
 
-/** A line's tokens: spaces split it, except inside quotes and brackets (one level deep, then inside quotes only). */
-const tokens = (line: string): Array<string> =>
-  line.match(/(?:"(?:[^"\\]|\\.)*"|\[(?:"(?:[^"\\]|\\.)*"|[^\]"])*\]|\{(?:"(?:[^"\\]|\\.)*"|[^}"])*\}|\S)+/g) ?? []
-
 const shape = (catalog: Part.Catalog) => {
   const colls = Keys.collsOf(catalog)
   const labels = new Map(catalog.collections.map((c) => [c.key, c.label]))
-  return { colls, labels, main: colls.find((c) => c.ends === undefined), edge: colls.find((c) => c.ends !== undefined) }
+  return { colls, labels, main: colls.find((c) => !c.ends), edge: colls.find((c) => c.ends) }
 }
 
-const partHead = (s: ReturnType<typeof shape>, c: Keys.Coll, e: Keys.Rec): [Array<string>, Array<string>] => {
-  if (c.ends !== undefined) {
-    const [a, b] = [e[c.ends[0]], e[c.ends[1]]]
-    return bare(a) && bare(b) ? [[a, "->", b], [...c.ends]] : [[], []]
+const partHead = (s: ReturnType<typeof shape>, c: Keys.Coll, e: Keys.Rec): [Array<string>, Array<string>, boolean] => {
+  if (!c.ends) {
+    return bare(e[c.id]) && !s.colls.some((k) => k.key === e[c.id])
+      ? [[String(e[c.id])], [c.id], false]
+      : [[], [], false]
   }
-  const id = e[c.id]
-  return bare(id) && !s.colls.some((k) => k.key === id) ? [[id], [c.id]] : [[], []]
+  const from = e[c.ends[0]]
+  const to = e[c.ends[1]]
+  return bare(from) && bare(to) ? [[from, "->", to], [...c.ends], true] : [[], [], false]
 }
 
 /** One part's line: its ends or its id, its label quoted, its other fields as `key=value`. */
 const partLine = (s: ReturnType<typeof shape>, c: Keys.Coll, e: Keys.Rec): string => {
-  const [out, used] = partHead(s, c, e)
-  const ends = used.length === 2
+  const [out, used, ends] = partHead(s, c, e)
   const label = s.labels.get(c.key)
   if (label !== undefined && typeof e[label] === "string") {
     // A part labelled by its id (a slice by its label) is written once, as its id, when that is bare.
@@ -89,42 +87,41 @@ export const print = (catalog: Part.Catalog, name: string) => (doc: unknown): Re
 }
 
 /** Reads the line form into a model's encoded form, or the lines it cannot read. */
-export const read =
-  (catalog: Part.Catalog, name: string) => (text: string): Result.Result<unknown, { readonly message: string }> => {
-    const s = shape(catalog)
-    const doc: Record<string, unknown> = {}
-    const problems: Array<string> = []
-    let header = true
-    const fields = (toks: Array<string>, label: string | undefined, line: number, e: Record<string, unknown>) => {
-      for (const tok of toks) {
-        const field = FIELD.exec(tok)
-        const key = field?.[1] ?? (tok.startsWith("\"") && label !== undefined && !(label in e) ? label : undefined)
-        const v = value(field?.[2] ?? tok)
-        if (key === undefined) problems.push(`line ${line}: ${tok} is not a quoted label or a key=value`)
-        else if (Result.isFailure(v)) problems.push(`line ${line}: ${key} does not read: ${v.failure.message}`)
-        else e[key] = v.success
-      }
+export const read = (catalog: Part.Catalog, name: string) => (text: string) => {
+  const s = shape(catalog)
+  const doc: Record<string, unknown> = {}
+  const problems: Array<string> = []
+  let header = true
+  const fields = (toks: Array<string>, label: string | undefined, line: number, e: Record<string, unknown>) => {
+    for (const tok of toks) {
+      const field = /^([A-Za-z_$][\w$-]*)=([\s\S]*)$/.exec(tok)
+      const key = field?.[1] ?? (tok.startsWith("\"") && label !== undefined && !(label in e) ? label : undefined)
+      const v = value(field?.[2] ?? tok)
+      if (!key) problems.push(`line ${line}: ${tok} is not a quoted label or a key=value`)
+      else if (Result.isFailure(v)) problems.push(`line ${line}: ${key} does not read: ${v.failure.message}`)
+      else e[key] = v.success
     }
-    text.split(/\r?\n/).forEach((raw, i) => {
-      const t = tokens(raw.trim())
-      if (t.length === 0 || t[0]?.startsWith("#") === true) return
-      if (header) {
-        header = false
-        if (t[0] !== name) problems.push(`line ${i + 1}: the first line names the type, ${name}`)
-        return fields(t.slice(1), "title", i + 1, doc)
-      }
-      const keyed = t[1] !== "->" ? s.colls.find((c) => c.key === t[0]) : undefined
-      const c = t[1] === "->" ? s.edge : keyed ?? s.main
-      if (c === undefined) return void problems.push(`line ${i + 1}: no collection takes ${raw.trim()}`)
-      const rest = keyed !== undefined ? t.slice(1) : t
-      const e: Record<string, unknown> = {}
-      let k = 0
-      if (c.ends !== undefined && rest[1] === "->") [e[c.ends[0]], e[c.ends[1]], k] = [rest[0], rest[2], 3]
-      else if (c.ends === undefined && BARE.test(rest[0] ?? "")) [e[c.id], k] = [rest[0], 1]
-      fields(rest.slice(k), s.labels.get(c.key), i + 1, e)
-      const list = doc[c.key]
-      if (Array.isArray(list)) list.push(e)
-      else doc[c.key] = [e]
-    })
-    return problems.length === 0 ? Result.succeed(doc) : Result.fail({ message: problems.join("; ") })
   }
+  text.split(/\r?\n/).forEach((raw, i) => {
+    const t = raw.trim().match(TOKEN) ?? []
+    if (t.length === 0 || t[0]?.startsWith("#")) return
+    if (header) {
+      header = false
+      if (t[0] !== name) problems.push(`line ${i + 1}: the first line names the type, ${name}`)
+      return fields(t.slice(1), "title", i + 1, doc)
+    }
+    const keyed = t[1] !== "->" ? s.colls.find((c) => c.key === t[0]) : undefined
+    const c = t[1] === "->" ? s.edge : keyed ?? s.main
+    if (!c) return void problems.push(`line ${i + 1}: no collection takes ${raw.trim()}`)
+    const rest = keyed ? t.slice(1) : t
+    const e: Record<string, unknown> = {}
+    let k = 0
+    if (c.ends && rest[1] === "->") [e[c.ends[0]], e[c.ends[1]], k] = [rest[0], rest[2], 3]
+    else if (!c.ends && BARE.test(rest[0] ?? "")) [e[c.id], k] = [rest[0], 1]
+    fields(rest.slice(k), s.labels.get(c.key), i + 1, e)
+    const list = doc[c.key]
+    if (Array.isArray(list)) list.push(e)
+    else doc[c.key] = [e]
+  })
+  return problems.length === 0 ? Result.succeed(doc) : Result.fail({ message: problems.join("; ") })
+}

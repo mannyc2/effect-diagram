@@ -3891,3 +3891,77 @@ Choices the declarations leave open, fix by fix (the brief's numbers).
   cynefin,ishikawa,mindmap,packet,railroad,wardley`), the lane cost only cynefin's warm call (1.164): the marks'
   bounds, now taken only when a nudge moved a mark. Mindmap's fixture draws the same SVG with and without fix 4.
 - Upstream issues: none found.
+
+## Step 13: examples (ex-features-3)
+
+Lane ex-features-3 built the five rows ex-features-2 left buildable, the three stale `needs` the brief named, and
+testing-property-models' description: eight examples (format-lazy-grammars, genui-ghost-diagram, genui-page-edit,
+effect-board-component, custom-periodic-table, look-critical-path-rule, eventmodeling-page-edit,
+check-every-problem-code). Choices the guide and the catalog leave open:
+
+- **The playground's chunks, measured** (format-lazy-grammars): apps/docs/scripts/lazy.ts bundles .build/play.ts as
+  the docs build does (minified, split, gzip level 6) in a folder of its own and writes
+  examples/data/playground-readers.json: the first script, the playground's own code, the reading code, and each
+  type's reader as it loads after the reading (a chunk two readers share counted once, by static imports). Its total
+  for the later chunks is within 35 B of dist's. The catalog's "typed LoadError" is `Problem.DiagramError` with reason
+  `Unreadable` ("no reader here takes ..."): the library has no LoadError; the playground's failed load says "Nothing
+  drawn: its reader did not load."
+- **A ghost from the docs' own words** (genui-ghost-diagram): the docs keep no record of real questions, so the
+  question is written from flowchart-format-render and the plain guide's "My text has a mistake", and its source says
+  so. The ghost is the best type's guide example while `Agent.guide({ need })` ranks at most three; no model is called.
+- **The page edit is the plain guide's own** (genui-page-edit, eventmodeling-page-edit): edit e1 of
+  tours/g-plain.json on the guide's page through `Document.apply`, with the checked set the build makes (the page's
+  own source keys, and the edit's new diagrams that check clean). The docs have no authors, so the catalog's
+  DraftSaved and PageShown are the reader's copy and its undo (the inverse patch); the event model's paths and block
+  counts come from the edit itself.
+- **A board in a component** (effect-board-component): the component's model holds the pin and the step; Back and
+  Next run a `Command` over `board.select`, and a `Subscription` over the board's state brings every pin back, the
+  reader's arrow keys included. Its live line is a paragraph of its own with `aria-live`, found by class: BoardView
+  holds a `role="status"` region already, and a second would make the role query ambiguous.
+- **A type from PubChem** (custom-periodic-table): PUG REST's table, committed as fetched on 4 December 2026 with
+  its source file, gives no period or group, so both come from the electron configuration: one period past the
+  noble-gas core's (`[Kr]4d10`, palladium, is period 5); the group counts the period's s and p electrons (p-block 10
+  more) and the d electrons of the shell below; noble gases 18; the lanthanides and actinides rows 8 and 9 under
+  groups 3 to 17. Each category's colour is a look rule the type washes with `Look.tint`; ten hues set apart, since
+  the Okabe-Ito eight washed into two greys and two blues. The type's `describe` is its drawing's description, so the
+  card's alt reads the table rather than the generic "a periodic diagram of ...".
+- **The critical path is the next release** (look-critical-path-rule): 1.101 (24 December 2026), the first release
+  after this lane's day in rust-release-trains.json; one rule keeps its tasks whole by their name, another fades every
+  bar (opacity 0.3) and greys its words.
+- **Every code's model** (check-every-problem-code): a kanban board under the plain guide's severities (Errors,
+  Warnings, Notes) for the catalog's "all": a card per code with its model in a few words and its problem's fix. The
+  code raises each through the public API (`Diagram.problems`, `Mermaid.read`, `Diagram.draw`, `Scene.lint`,
+  `Look.audit`) in 55 ms, and the board's text is made from what it raised as the page builds: a code no model raises
+  stops the build. All 31 rise at the table's severity, with a fix on exactly the 8 the table names. small-target
+  and small-text come only from `Scene.lint` and `Look.audit` (a draw reports overlaps alone). The catalog's "180"
+  was main's count: the rewrite has 31 built-in codes, and its types 46 of their own (gantt 10, sequence 10, xychart
+  7, sankey 5, venn 5, quadrant 3, radar 3, pie 2, gitgraph 1), which the row does not ask for.
+- **testing-property-models' description** was the seed's random string (`~+F$t_>9`), which its card's alt and its
+  drawing's description read out; the page now writes that one field. Every card's alt in dist's gallery state reads
+  as words (192 checked; the only symbols left are real: "$ billions", "v<version>").
+- **Byte rows:** `--docs-rows` wrote the eight new pages' first rows and lowered two rows that are not this lane's
+  (`/` 26,200 -> 26,000, /e/sankey-entry-bytes 10,200 -> 10,100); both are put back by their text. The gallery `/`
+  measures 23,630 B with the eight new cards, under its 26,200 B row: no row rises.
+- **Findings for the lead** (package code; this lane adds none):
+  - wrong-value's fix ("replaces a misspelt choice with the nearest one") comes for a tagged union's `_tag` (a layout
+    rule `Pinn` -> Pin) but not for a `Schema.Literals` field: a flowchart shape `diamnd`, an edge line `dashd`, a
+    layout direction `LRR` and a pie legend `lft` each get "matches none of the N kinds here", no choices and no fix
+    (internal/check.ts's AnyOf case: `memberOf` finds no member in a plain literal union).
+  - omitted is a warning in `Problem.codes`; the treemap ("has no room to be drawn", "its box is too small") and a
+    form's restatement (Fit.ts) raise it as info, cynefin as a warning. unknown-shape is a warning; architecture's
+    unknown icon raises it as info.
+  - unknown-engine draws with layered but its fix names grid ("no engine named elk is available; drawn with
+    layered"): applying the fix changes the drawing.
+  - Messages: unsupported's for a shape has two spaces after the shape's name (`shape blob··is drawn`); the treemap's
+    overflow names the part id, not the name ("A_section_whose_name_runs_on_and_on…'s name is cut short"); lossy
+    for a `%%{init}%%` directive says "front matter config is not kept" though the text has no front matter.
+  - `Agent.guide({ need })` counts words of three letters and more, stop words included: "Messages between the
+    client and the token endpoint: where the code verifier travels" ranks block and cynefin above sequence after
+    "and".
+- **Planned, with what each lacks:** drag-xychart-draw-guess, railroad-json, railroad-uri-abnf and railroad-semver
+  wait for the lead's word that rewrite has fixes-d's work (not on rewrite at 8b513f70).
+- **Sources replaced:** genui-ghost-diagram's "questions about the library's own docs": the docs keep no record of
+  questions, so its one question is written from the docs' pages, as the brief says, and its source says so.
+- **Titles and types refined:** check-every-problem-code draws a kanban for "all" and shows models, so its title says
+  "a model"; genui-page-edit draws the edit's flowchart for "any"; genui-ghost-diagram adds sankey, its first ghost.
+- **Upstream issues:** none.

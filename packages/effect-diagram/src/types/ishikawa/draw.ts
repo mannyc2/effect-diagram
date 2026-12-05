@@ -81,17 +81,8 @@ const arrange = (cat: Cause, up: boolean, kids: Kids, measure: Measure, body: Te
     }
     const [index, list] = [bones.length, kids.get(f.c.id) ?? []]
     const box = measure(f.c.label ?? f.c.id, small, 200)
-    bones.push({
-      c: f.c,
-      depth: f.depth,
-      parent: f.parent,
-      slot: f.slot,
-      kids: list.length,
-      box,
-      rise: 0,
-      at: 0,
-      end: 0
-    })
+    const { c, depth, parent, slot } = f
+    bones.push({ c, depth, parent, slot, kids: list.length, box, rise: 0, at: 0, end: 0 })
     if (f.depth % 2 === 0) rows.push(index)
     else stack.push({ ...f, bone: index })
     push(list, f.depth + 1, index)
@@ -117,12 +108,8 @@ const arrange = (cat: Cause, up: boolean, kids: Kids, measure: Measure, body: Te
 
 const fish = (model: Ishikawa, context: Diagram.Context, kids: Kids): Scene.Scene => {
   const m = context.look.metrics
-  const [body, small, bold, titleFont] = [
-    Order.fontOf(m, "body"),
-    Order.fontOf(m, "label"),
-    Order.fontOf(m, "body", 600),
-    Order.fontOf(m, "title")
-  ]
+  const [body, small, bold] = [Order.fontOf(m, "body"), Order.fontOf(m, "label"), Order.fontOf(m, "body", 600)]
+  const titleFont = Order.fontOf(m, "title")
   const measure = (text: string, f: Text.Font, maxWidth: number) => context.measure({ text, font: f, maxWidth })
   const marks: Array<Scene.Mark> = []
   const ink = { fill: "none", stroke: "edge", strokeWidth: m.stroke.edge }
@@ -130,11 +117,8 @@ const fish = (model: Ishikawa, context: Diagram.Context, kids: Kids): Scene.Scen
     marks.push(Order.path(id, "edge", part, Order.poly(xy), ink))
   const arrow = (id: string, part: string | undefined, x: number, y: number, dx: number, dy: number) => {
     const [bx, by] = [x - dx * ARROW, y - dy * ARROW]
-    marks.push(
-      Order.path(id, "decoration", part, Order.poly([x, y, bx - dy * 4, by + dx * 4, bx + dy * 4, by - dx * 4, x, y]), {
-        fill: "edge"
-      }, true)
-    )
+    const pts = Order.poly([x, y, bx - dy * 4, by + dx * 4, bx + dy * 4, by - dx * 4, x, y])
+    marks.push(Order.path(id, "decoration", part, pts, { fill: "edge" }, true))
   }
   const text = (id: string, box: Text.Box, font: Text.Font, x: number, mid: number, anchor: Anchor, fill = "text") => {
     const part = id.startsWith("causes/") ? id.split("#")[0] : undefined
@@ -156,6 +140,8 @@ const fish = (model: Ishikawa, context: Diagram.Context, kids: Kids): Scene.Scen
   }
   stroke("spine", undefined, cats.length > 0 ? x - TAIL : -HEAD, 0, 1 - ARROW, 0)
   arrow("spine#head", undefined, 0, 0, 1, 0)
+  const boxPaint = { fill: "surface", stroke: "border", strokeWidth: m.stroke.border }
+  const headPaint = { fill: "accentTint", stroke: "accentLine", strokeWidth: m.stroke.border }
   cats.forEach((cat, i) => {
     const [sign, ax, key] = [i % 2 === 0 ? -1 : 1, xs[i] ?? 0, `causes/${cat.cat.id}`]
     const px = (at: number, rise: number) => ax + at - rise * SLANT
@@ -170,21 +156,11 @@ const fish = (model: Ishikawa, context: Diagram.Context, kids: Kids): Scene.Scen
     }
     const boxY = endY + (sign * cat.boxH) / 2
     marks.push(
-      Order.rect(`${key}#box`, "node", key, [endX - cat.boxW / 2, boxY - cat.boxH / 2, cat.boxW, cat.boxH], {
-        fill: "surface",
-        stroke: "border",
-        strokeWidth: m.stroke.border
-      }, 4)
+      Order.rect(`${key}#box`, "node", key, [endX - cat.boxW / 2, boxY - cat.boxH / 2, cat.boxW, cat.boxH], boxPaint, 4)
     )
     text(`${key}#label`, cat.label, body, endX, boxY, "middle")
   })
-  marks.push(
-    Order.rect("effect", "node", undefined, [0, -headH / 2, headW, headH], {
-      fill: "accentTint",
-      stroke: "accentLine",
-      strokeWidth: m.stroke.border
-    }, headH / 2)
-  )
+  marks.push(Order.rect("effect", "node", undefined, [0, -headH / 2, headW, headH], headPaint, headH / 2))
   text("effect#label", head, bold, headW / 2, 0, "middle")
   const margin = context.width !== undefined && context.width < 480 ? m.space.margin.narrow : m.space.margin.wide / 2
   const title = model.title === undefined || model.title === "" ? undefined : measure(model.title, titleFont, 4000)

@@ -91,14 +91,8 @@ const kit = (model: Mindmap, context: Diagram.Context) => {
       })
       for (const c of list.slice(cut)) before.add(c.id)
       const back = list.slice(cut).map((c) => `lines/${c.id}`)
-      if (back.length > 0) {
-        rules.push({ _tag: "Port", lines: back, end: "from", side: "before" }, {
-          _tag: "Port",
-          lines: back,
-          end: "to",
-          side: "after"
-        })
-      }
+      if (back.length > 0) rules.push({ _tag: "Port", lines: back, end: "from", side: "before" })
+      if (back.length > 0) rules.push({ _tag: "Port", lines: back, end: "to", side: "after" })
     }
   }
   const spec: Kit.Spec = {
@@ -112,20 +106,11 @@ const kit = (model: Mindmap, context: Diagram.Context) => {
       label: (n.label ?? n.id).replace(/<br\s*\/?>/gi, "\n"),
       shape: n.shape !== undefined ? SHAPES[n.shape] : isRoot.has(n) || kids.has(n.id) ? "stadium" : "text"
     })),
-    edges: model.nodes.flatMap((n): Array<Kit.EdgeSpec> =>
-      isRoot.has(n) || n.parent === undefined
-        ? []
-        : [{
-          key: `lines/${n.id}`,
-          id: n.id,
-          element: n,
-          from: `nodes/${n.parent}`,
-          to: `nodes/${n.id}`,
-          line: "solid",
-          head: "none",
-          tail: "none"
-        }]
-    ),
+    edges: model.nodes.flatMap((n): Array<Kit.EdgeSpec> => {
+      if (isRoot.has(n) || n.parent === undefined) return []
+      const [from, to] = [`nodes/${n.parent}`, `nodes/${n.id}`]
+      return [{ key: `lines/${n.id}`, id: n.id, element: n, from, to, line: "solid", head: "none", tail: "none" }]
+    }),
     groups: []
   }
   const m = context.look.metrics

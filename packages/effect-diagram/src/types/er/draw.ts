@@ -16,12 +16,12 @@
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import * as Kit from "../../internal/graph.ts"
+import * as Cards from "../../internal/graphCards.ts"
 import { counted, keysOf } from "../../internal/keys.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Problem from "../../Problem.ts"
 import type { ErDiagram } from "./model.ts"
 
-const RELATIONSHIPS = { key: "relationships", id: "id", ends: ["from", "to"] as const }
 // The marks in a box 24 px along the line (1 at the entity) and across: bars 12 px, a foot 12 deep, a ring 9 px wide.
 // Each open mark is one stroke that runs back along the line (y 0.5) between its pieces, so it is one path in the
 // drawing, not one a piece; on a dashed line those stretches show solid.
@@ -55,7 +55,6 @@ export const drawing: Diagram.Drawing<ErDiagram> = (model, context) => {
   const frames = new Set((model.frames ?? []).map((f) => f.id))
   const group = (f: string | undefined) => (f !== undefined && frames.has(f) ? `frames/${f}` : undefined)
   const end = (id: string) => (ids.has(id) ? `entities/${id}` : group(id))
-  const keys = keysOf(model.relationships, RELATIONSHIPS)
   const nodes = model.entities.map((e): Kit.NodeSpec => ({
     key: `entities/${e.id}`,
     id: e.id,
@@ -68,16 +67,23 @@ export const drawing: Diagram.Drawing<ErDiagram> = (model, context) => {
       return [a.type, a.name, ...(a.comment === undefined ? (k === "" ? [] : [k]) : [k, a.comment])]
     })]
   }))
+  const keys = keysOf(model.relationships, { key: "relationships", id: "id", ends: ["from", "to"] })
   const edges = model.relationships.flatMap((r, i): Array<Kit.EdgeSpec> => {
-    const [key, from, to] = [keys[i] ?? "", end(r.from), end(r.to)]
+    const [id, from, to] = [keys[i] ?? "", end(r.from), end(r.to)]
     if (from === undefined || to === undefined) {
-      const at = `/relationships/${key}/${from === undefined ? "from" : "to"}`
-      problems.push({ code: "omitted", severity: "warning", at, message: `the relationship ${key} names no entity` })
-      return []
+      return Cards.missingEnd(problems, "relationships", id, from === undefined, "relationship", "entity")
     }
-    const line = r.identifying === false ? "dotted" : "solid"
-    const ends = { head: r.toCardinality, tail: r.fromCardinality }
-    return [{ key: `relationships/${key}`, id: key, element: r, from, to, line, ...ends, label: r.label }]
+    return [{
+      key: `relationships/${id}`,
+      id,
+      element: r,
+      from,
+      to,
+      line: r.identifying === false ? "dotted" : "solid",
+      head: r.toCardinality,
+      tail: r.fromCardinality,
+      label: r.label
+    }]
   })
   const groups = (model.frames ?? []).map((f) => ({
     key: `frames/${f.id}`,

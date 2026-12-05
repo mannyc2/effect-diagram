@@ -98,6 +98,8 @@ dist/internal/grammar.d.ts
 dist/internal/grammar.js
 dist/internal/graph.d.ts
 dist/internal/graph.js
+dist/internal/graphCards.d.ts
+dist/internal/graphCards.js
 dist/internal/hash.d.ts
 dist/internal/hash.js
 dist/internal/json.d.ts

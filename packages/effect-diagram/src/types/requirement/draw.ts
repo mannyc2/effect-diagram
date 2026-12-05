@@ -15,12 +15,12 @@
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import * as Kit from "../../internal/graph.ts"
+import * as Cards from "../../internal/graphCards.ts"
 import { counted, keysOf } from "../../internal/keys.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Problem from "../../Problem.ts"
 import type { RequirementDiagram } from "./model.ts"
 
-const RELATIONS = { key: "relations", id: "id", ends: ["from", "to"] as const }
 // dprint-ignore: a table
 const KINDS = {
   requirement: "Requirement", functional: "Functional Requirement", interface: "Interface Requirement",
@@ -41,22 +41,21 @@ const row = (name: string, value: string | undefined, cap = false): Array<Array<
   value === undefined || value === "" ? [] : [[name, cap ? value.charAt(0).toUpperCase() + value.slice(1) : value]]
 
 /** Alt text: the title, the counts, and the first requirements. */
-export const describe = (model: RequirementDiagram): string => {
-  const head = model.title === undefined ? "A requirement diagram" : `${model.title}: a requirement diagram`
-  const first = model.requirements.slice(0, 4).map((r) => r.label ?? r.id).join("; ")
-  const elements = counted(model.elements?.length ?? 0, "element", "elements")
-  const counts = `${counted(model.requirements.length, "requirement", "requirements")}, ${elements}`
-  return `${head} of ${counts} and ${counted(model.relations.length, "relation", "relations")}${
-    first === "" ? "" : `: ${first}`
-  }.`
-}
+export const describe = (model: RequirementDiagram): string =>
+  Cards.describeList(
+    model.title,
+    "requirement diagram",
+    `${counted(model.requirements.length, "requirement", "requirements")}, ${
+      counted(model.elements?.length ?? 0, "element", "elements")
+    } and ${counted(model.relations.length, "relation", "relations")}`,
+    model.requirements
+  )
 
 export const drawing: Diagram.Drawing<RequirementDiagram> = (model, context) => {
   const problems: Array<Problem.Problem> = []
   const reqs = new Set(model.requirements.map((r) => r.id))
   const els = new Set((model.elements ?? []).map((e) => e.id))
   const end = (id: string) => (reqs.has(id) ? `requirements/${id}` : els.has(id) ? `elements/${id}` : undefined)
-  const keys = keysOf(model.relations, RELATIONS)
   const box = (key: string, id: string, element: unknown, kind: string, name: string, rows: Array<Array<string>>) => ({
     key,
     id,
@@ -81,21 +80,30 @@ export const drawing: Diagram.Drawing<RequirementDiagram> = (model, context) => 
       ])
     )
   ]
+  const keys = keysOf(model.relations, { key: "relations", id: "id", ends: ["from", "to"] })
   const edges = model.relations.flatMap((r, i): Array<Kit.EdgeSpec> => {
-    const [key, from, to] = [keys[i] ?? "", end(r.from), end(r.to)]
+    const [id, from, to] = [keys[i] ?? "", end(r.from), end(r.to)]
     if (from === undefined || to === undefined) {
-      const at = `/relations/${key}/${from === undefined ? "from" : "to"}`
-      problems.push({ code: "omitted", severity: "warning", at, message: `the relation ${key} names no part` })
-      return []
+      return Cards.missingEnd(problems, "relations", id, from === undefined, "relation", "part")
     }
     const contains = r.type === "contains"
-    const line = contains ? "solid" : "dotted"
-    const ends = contains ? { head: "none", tail: "circle-plus" } : { head: "arrow", tail: "none" }
-    return [{ key: `relations/${key}`, id: key, element: r, from, to, line, ...ends, label: `«${r.type}»` }]
+    return [{
+      key: `relations/${id}`,
+      id,
+      element: r,
+      from,
+      to,
+      line: contains ? "solid" : "dotted",
+      head: contains ? "none" : "arrow",
+      tail: contains ? "circle-plus" : "none",
+      label: `«${r.type}»`
+    }]
   })
   const description = model.description ?? describe(model)
-  const spec = { type: "requirement", title: model.title, description, nodes, edges, groups: [], markers, problems }
-  return Kit.draw(spec, context)
+  return Kit.draw(
+    { type: "requirement", title: model.title, description, nodes, edges, groups: [], markers, problems },
+    context
+  )
 }
 
 /** The graph kit's forms: tall, wide, narrow and stacked. */

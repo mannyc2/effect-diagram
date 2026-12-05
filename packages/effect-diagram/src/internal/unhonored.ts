@@ -1,8 +1,6 @@
 /**
- * The layout rules of a type that places its parts itself (cynefin, ishikawa, packet, railroad, treemap, wardley):
- * `Nudge` where moving a part keeps its meaning, every other rule `unhonored`; the look rules of a type with no parts
- * (info); and what look rules set that a type painting its parts itself draws on no mark (venn). Apart from compose,
- * which holds every engine, and from the order kit's painting: a page of such a type loads none of them for this.
+ * Layout and look rules of types that place or paint their parts themselves: `Nudge` where moving keeps meaning, every
+ * other rule `unhonored`, plus look rules on partless (`info`) or custom-painted (`venn`) types.
  */
 import type * as Diagram from "../Diagram.ts"
 import type * as Layout from "../Layout.ts"
@@ -17,6 +15,14 @@ import { move } from "./scene.ts"
 /** What a look rule sets that no mark takes: words are measured before, and no part takes a shape. */
 export const UNDRAWN = ["size", "weight", "font", "shape", "head", "tail", "icon"] as const
 
+const drop = (at: string, message: string): Problem.Problem => ({
+  code: "unhonored",
+  severity: "warning",
+  at,
+  message,
+  ...(at === "" ? {} : { fix: [{ op: "remove" as const, path: at }] })
+})
+
 /** Every rule `unhonored`, for a type whose placement is its meaning (`why`): none is dropped silently. */
 export const honorsNone = (
   type: string,
@@ -30,10 +36,7 @@ export const honorsNone = (
     message: `a ${type} places its parts itself and honours no ${r._tag} rule${why === undefined ? "" : `: ${why}`}`
   }))
 
-/**
- * Every look rule for a type with no parts `unhonored`, since it sets nothing: a rule is for the type by its `type`, or
- * held in the look's rules for the type or in the model's own look (`own`), where it is said with a fix removing it.
- */
+/** Every look rule for a type with no parts `unhonored`, with a fix when in the model's own look (`own`). */
 export const looksNone = (
   type: string,
   look: Look.Look,
@@ -44,22 +47,11 @@ export const looksNone = (
     const mine = own.includes(r) || typed.includes(r)
     if (r.when.state !== undefined || (r.when.type ?? (mine ? type : undefined)) !== type) return []
     const at = own.includes(r) ? `/look/rules/${own.indexOf(r)}` : ""
-    const message = `a ${type} diagram has no parts, so a look rule for it sets nothing`
-    return [{
-      code: "unhonored",
-      severity: "warning",
-      at,
-      message,
-      ...(at === "" ? {} : { fix: [{ op: "remove", path: at }] })
-    }]
+    return [drop(at, `a ${type} diagram has no parts, so a look rule for it sets nothing`)]
   })
 }
 
-/**
- * For a type that paints its parts itself (venn), what a look rule that picks one of its parts (`keyed`: collection,
- * key, element) sets and no mark takes, each field `unhonored` at the rule in the model's own look (`own`), with a fix
- * that removes it: the report the order kit's `styled` gives with its painting.
- */
+/** For a custom-painted type (venn), every undrawn look rule field `unhonored`, with a fix when in `own`. */
 export const looksUndrawn = (
   type: string,
   look: Look.Look,
@@ -69,40 +61,27 @@ export const looksUndrawn = (
   Looks.rulesOf(look, type).flatMap((r) => {
     if (r.when.state !== undefined || !keyed.some(([c, k, e]) => picks(r.when, type, c, k, e))) return []
     const j = own.indexOf(r)
-    return UNDRAWN.filter((f) => r.set[f] !== undefined).map((f) => {
-      const at = j < 0 ? "" : `/look/rules/${j}/set/${f}`
-      const message = `${type} does not draw a look rule's ${f}`
-      return {
-        code: "unhonored",
-        severity: "warning",
-        at,
-        message,
-        ...(j < 0 ? {} : { fix: [{ op: "remove", path: at }] })
-      }
-    })
+    return UNDRAWN.filter((f) => r.set[f] !== undefined).map((f) =>
+      drop(j < 0 ? "" : `/look/rules/${j}/set/${f}`, `${type} does not draw a look rule's ${f}`)
+    )
   })
-/** What a type that places its parts itself drew: its marks and its parts' points. */
-export interface Drawn {
+
+interface Drawn {
   readonly marks: ReadonlyArray<Scene.Mark>
   readonly points: Readonly<Record<string, Scene.Point>>
 }
 
-/**
- * `Nudge` after placement, for a type that places its parts itself: each part a rule names (of `parts`, as the order
- * kit keys them for selectors) moves by the rule's offsets in the look's em, every mark of it (its words too) but those `fixed` keeps, and its point. A line `ends` names (the parts at
- * its first and last points) bends with its ends, so it stays on what it joins, and a mark it names that is not a line
- * (a line's words) moves by the two ends' mean. A nudge that moves none of its parts (it names none, or only marks the
- * type keeps or that follow their ends) is `unmet`; every other rule `unhonored`.
- */
+/** `Nudge` after placement for self-placed types; every other rule `unhonored`, unmoved nudges `unmet`. */
 export const nudge = (type: string, context: Diagram.Context, drawn: Drawn, options: {
   readonly parts: Keyed
   readonly ends?: ((mark: Scene.Mark) => readonly [string, string] | undefined) | undefined
   readonly fixed?: ((mark: Scene.Mark) => boolean) | undefined
 }): Drawn & { readonly problems: ReadonlyArray<Problem.Problem> } => {
-  const [by, problems] = [new Map<string, readonly [number, number]>(), new Array<Problem.Problem>()]
+  const by = new Map<string, readonly [number, number]>()
+  const problems: Array<Problem.Problem> = []
+  const em = context.look.metrics.font.size
   const say = (code: "unhonored" | "unmet", i: number, message: string) =>
     problems.push({ code, severity: "warning", at: `/layout/rules/${i}`, message })
-  const em = context.look.metrics.font.size
   ;(context.settings.rules ?? []).forEach((r, i) => {
     if (r._tag !== "Nudge") return say("unhonored", i, `a ${type} places its parts itself and honours only Nudge`)
     const { targets: t, dx = 0, dy = 0 } = r

@@ -2,12 +2,7 @@
  * Tracks: named lines on each axis, the one local layout relation. Items sit on a line or span between two; the
  * distance between neighbouring lines is the least that fits every item (a longest path over the lines). Sequence
  * lifelines and message rows, gantt rows, kanban columns, timeline periods, journey stages, ER attribute rows and
- * table columns are all tracks, so those types honour the same rules: `Order` reorders lines, `Size` and `Gap`
- * widen them, `Nudge` moves lines and items after placement (the items on a nudged line move with it); others come
- * back as `unhonored`.
- *
- * Rules name parts: `names` turns a rule's targets into line and item names, and `em` turns `Nudge`'s em into px,
- * so a type passes its rules as the author wrote them. A rule that names nothing here is `unmet`.
+ * table columns are all tracks, honouring `Order`, `Size`, `Gap` and `Nudge`; others come back as `unhonored`.
  *
  * @since 1.0.0
  */
@@ -59,8 +54,6 @@ export interface Solved {
 
 type Axis = "x" | "y"
 type Size = Extract<Layout.Rule, { readonly _tag: "Size" }>
-
-/** The room between two lines a span or a `Gap` asks for. */
 interface Need {
   readonly a: number
   readonly b: number
@@ -98,16 +91,12 @@ const place = (
     else spans.push({ a: Math.min(i, j), b: Math.max(i, j), w })
   }
   const pos = new Float64Array(n)
-  for (let j = 0; j < n; j++) {
-    pos[j] = (pos[j - 1] ?? 0) + (after[j - 1] ?? 0) + (before[j] ?? 0) + (j && gap)
-  }
-  // Spans by their far line: a span short of room widens the gaps it crosses evenly; later lines move with them.
-  spans.sort((p, q) => p.b - q.b)
-  for (const s of spans) {
+  for (let j = 0; j < n; j++) pos[j] = (pos[j - 1] ?? 0) + (after[j - 1] ?? 0) + (before[j] ?? 0) + (j && gap)
+  spans.sort((p, q) => p.b - q.b).forEach((s) => {
     const short = s.w - ((pos[s.b] ?? 0) - (pos[s.a] ?? 0))
-    if (short <= 0) continue
+    if (short <= 0) return
     for (let k = s.a + 1; k < n; k++) pos[k] = (pos[k] ?? 0) + (short * Math.min(k - s.a, s.b - s.a)) / (s.b - s.a)
-  }
+  })
   return { pos, index, size: (pos[n - 1] ?? 0) + (after[n - 1] ?? 0) }
 }
 
@@ -130,8 +119,8 @@ const extent = (
   if (i === undefined || j === undefined) return undefined
   const a = pos[Math.min(i, j)] ?? 0
   const b = pos[Math.max(i, j)] ?? 0
-  const { align } = span
   if (i === j) return [a - w / 2, w]
+  const align = span.align
   return [
     align === "center" ? (a + b - w) / 2 : align === "end" ? b - w : a,
     align === "stretch" ? Math.max(w, b - a) : w
@@ -199,7 +188,6 @@ export const solve = (
     const ey = extent(it.y, h, Y.pos, Y.index)
     if (ex !== undefined && ey !== undefined) boxes.set(it.id, { x: ex[0], y: ey[0], width: ex[1], height: ey[1] })
   })
-  // Nudges after placement: a line moves with the items on it; an item that is no line moves itself.
   for (const { dx, dy, names: hit } of nudges) {
     for (const name of hit) {
       let line = false

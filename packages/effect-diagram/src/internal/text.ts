@@ -32,7 +32,7 @@ export const builtin: Text.Table = {
 }
 
 /** A string's width in px at a size and weight, from a table. */
-export const widthOf = (table: Text.Table, text: string, size: number, weight: number): number => {
+const widthOf = (table: Text.Table, text: string, size: number, weight: number): number => {
   let units = 0
   const fast = table === builtin ? ascii[slot(weight)] : undefined
   if (fast !== undefined) {
@@ -84,8 +84,7 @@ const cut = (s: string, max: number, width: (s: string) => number): Array<string
 /** Greedy lines at `max`; a segment wider than `max` is cut where `cut` says, else keeps its line to itself. */
 const greedy = (segs: ReadonlyArray<Seg>, max: number, spaceW: number, width: (s: string) => number): Array<string> => {
   const lines: Array<string> = []
-  let line = ""
-  let lw = 0
+  let line = "", lw = 0
   for (const seg of segs) {
     const gap = line === "" || !seg.space ? 0 : spaceW
     if (lw + gap + seg.w <= max + SLACK) {
@@ -113,12 +112,11 @@ export const wrap = (run: Text.Run, width: (text: string) => number): ReadonlyAr
       out.push(paragraph)
       continue
     }
-    const words = paragraph.split(" ").filter((word) => word !== "")
-    const segs = words.flatMap((word, i) =>
+    const segs = paragraph.split(" ").filter(Boolean).flatMap((word, i) =>
       word.split(BREAK_AFTER).map((part, j): Seg => ({ text: part, w: width(part), space: j === 0 && i > 0 }))
     )
     let best = greedy(segs, max, spaceW, width)
-    let [lo, hi] = [Math.min(max, Math.max(...segs.map((s) => s.w))), max]
+    let lo = Math.min(max, Math.max(...segs.map((s) => s.w))), hi = max
     for (let i = 0; i < 8 && best.length > 1 && hi - lo > 1; i++) {
       const mid = (lo + hi) / 2
       const lines = greedy(segs, mid, spaceW, width)
@@ -131,15 +129,13 @@ export const wrap = (run: Text.Run, width: (text: string) => number): ReadonlyAr
 }
 
 /** A `Measure` from a width function: wraps, cuts to `maxLines` with an ellipsis, and boxes the lines. */
-export const measureWith = (
+const measureWith = (
   textWidth: (font: Text.Font, text: string) => number,
   table: (font: Text.Font) => Text.Table
 ): Text.Measure =>
 (run) => {
-  const font = run.font
-  const width = (s: string) => textWidth(font, s)
-  let lines = wrap(run, width)
-  let truncated = false
+  const font = run.font, width = (s: string) => textWidth(font, s)
+  let lines = wrap(run, width), truncated = false
   if (run.maxLines !== undefined && lines.length > run.maxLines) {
     truncated = true
     const kept = lines.slice(0, Math.max(1, run.maxLines))
@@ -148,14 +144,12 @@ export const measureWith = (
     kept[kept.length - 1] = last + "…"
     lines = kept
   }
-  const t = table(font)
-  const lineHeight = (font.lineHeight ?? 1.25) * font.size
-  const widths = lines.map(width)
+  const t = table(font), lh = (font.lineHeight ?? 1.25) * font.size, widths = lines.map(width)
   const content = ((t.ascent - t.descent) * font.size) / t.unitsPerEm
   return {
     width: Math.max(0, ...widths),
-    height: lines.length * lineHeight,
-    ascent: (lineHeight - content) / 2 + (t.ascent * font.size) / t.unitsPerEm,
+    height: lines.length * lh,
+    ascent: (lh - content) / 2 + (t.ascent * font.size) / t.unitsPerEm,
     lines,
     widths,
     truncated

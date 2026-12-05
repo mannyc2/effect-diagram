@@ -46,26 +46,24 @@ const hsl = (h: number, s: number, l: number): [number, number, number] => {
 export const rgba = (css: string): Rgba | undefined => {
   const c = css.trim().toLowerCase()
   if (c === "transparent") return [0, 0, 0, 0]
-  const hex = /^#([0-9a-f]{3,8})$/.exec(load().get(c) ?? c)?.[1]
-  if (hex !== undefined) {
-    const full = hex.length <= 4 ? [...hex].map((d) => d + d).join("") : hex
+  const h = /^#([0-9a-f]{3,8})$/.exec(load().get(c) ?? c)?.[1]
+  if (h !== undefined) {
+    const full = h.length <= 4 ? [...h].map((d) => d + d).join("") : h
     if (full.length !== 6 && full.length !== 8) return undefined
     const n = (i: number) => parseInt(full.slice(i, i + 2), 16)
     return [n(0), n(2), n(4), full.length === 8 ? n(6) / 255 : 1]
   }
   const fn = /^(rgba?|hsla?)\(([^)]*)\)$/.exec(c)
-  const parts = fn?.[2]?.split(/[\s,/]+/).filter((x) => x !== "") ?? []
-  if (fn === null || parts.length < 3 || parts.length > 4) return undefined
-  const alpha = parts[3] === undefined ? 1 : clamp(channel(parts[3], 1), 0, 1)
-  const rgb = fn[1]?.startsWith("rgb") === true
-    ? [channel(parts[0], 255), channel(parts[1], 255), channel(parts[2], 255)]
-    : hsl(
-      ((parseFloat(parts[0] ?? "") % 360) + 360) % 360,
-      clamp(channel(parts[1], 1), 0, 1),
-      clamp(channel(parts[2], 1), 0, 1)
-    )
-  if (![...rgb, alpha].every(Number.isFinite)) return undefined
-  return [clamp(rgb[0] ?? 0, 0, 255), clamp(rgb[1] ?? 0, 0, 255), clamp(rgb[2] ?? 0, 0, 255), alpha]
+  if (fn === null) return undefined
+  const p = (fn[2] ?? "").split(/[\s,/]+/).filter(Boolean)
+  if (p.length < 3 || p.length > 4) return undefined
+  const a = p[3] === undefined ? 1 : clamp(channel(p[3], 1), 0, 1)
+  const rgb: readonly [number, number, number] = (fn[1] ?? "").startsWith("rgb")
+    ? [channel(p[0], 255), channel(p[1], 255), channel(p[2], 255)]
+    : hsl(((parseFloat(p[0] ?? "") % 360) + 360) % 360, clamp(channel(p[1], 1), 0, 1), clamp(channel(p[2], 1), 0, 1))
+  return Number.isFinite(a) && rgb.every(Number.isFinite)
+    ? [clamp(rgb[0], 0, 255), clamp(rgb[1], 0, 255), clamp(rgb[2], 0, 255), a]
+    : undefined
 }
 
 /** An opaque colour as #rrggbb. */
@@ -80,22 +78,23 @@ export const over = (fg: string, bg: string, alpha = 1): string => {
   const f = rgba(fg)
   const a = alpha * (f?.[3] ?? 1)
   const b = a < 1 ? rgba(bg) : undefined
-  if (f === undefined || b === undefined) return fg
-  return hex(f[0] * a + b[0] * (1 - a), f[1] * a + b[1] * (1 - a), f[2] * a + b[2] * (1 - a))
+  return f === undefined || b === undefined
+    ? fg
+    : hex(f[0] * a + b[0] * (1 - a), f[1] * a + b[1] * (1 - a), f[2] * a + b[2] * (1 - a))
 }
+
+const lum = (c: Rgba) => 0.2126 * linear(c[0]) + 0.7152 * linear(c[1]) + 0.0722 * linear(c[2])
 
 /** WCAG 2 contrast of two CSS colours, each taken as opaque; undefined when one does not read. */
 export const ratio = (a: string, b: string): number | undefined => {
-  const [x, y] = [rgba(a), rgba(b)]
+  const x = rgba(a), y = rgba(b)
   if (x === undefined || y === undefined) return undefined
-  const lum = (c: Rgba) => 0.2126 * linear(c[0]) + 0.7152 * linear(c[1]) + 0.0722 * linear(c[2])
-  const [l1, l2] = [lum(x), lum(y)]
+  const l1 = lum(x), l2 = lum(y)
   return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)
 }
 
-/** OKLab lightness and axes of a colour. */
-export const oklab = (c: Rgba): readonly [number, number, number] => {
-  const [r, g, b] = [linear(c[0]), linear(c[1]), linear(c[2])]
+const oklab = (c: Rgba): readonly [number, number, number] => {
+  const r = linear(c[0]), g = linear(c[1]), b = linear(c[2])
   const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
   const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
   const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
@@ -114,8 +113,9 @@ export const oklch = (c: Rgba): readonly [number, number, number] => {
 
 /** An OKLCH colour as #rrggbb, chroma reduced until it is inside sRGB. */
 export const fromOklch = (L: number, C: number, H: number): string => {
+  const rad = (H * Math.PI) / 180, ch = Math.cos(rad), sh = Math.sin(rad)
   for (let c = C;; c = c * 0.95 - 0.001) {
-    const [a, b] = [Math.max(c, 0) * Math.cos((H * Math.PI) / 180), Math.max(c, 0) * Math.sin((H * Math.PI) / 180)]
+    const k = Math.max(c, 0), a = k * ch, b = k * sh
     const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3
     const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3
     const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3
@@ -132,26 +132,21 @@ export const fromOklch = (L: number, C: number, H: number): string => {
 
 /** How far apart two colours look: OKLab distance (0 to about 0.5); Infinity when one does not read. */
 export const distance = (a: string, b: string): number => {
-  const [x, y] = [rgba(a), rgba(b)]
+  const x = rgba(a), y = rgba(b)
   if (x === undefined || y === undefined) return Infinity
-  const [p, q] = [oklab(x), oklab(y)]
+  const p = oklab(x), q = oklab(y)
   return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2])
 }
+
+type Strs = ReadonlyArray<string>
 
 /**
  * The strongest wash of `color` over `canvas` (opacity at most `most`, down by 0.01) on which every colour of
  * `lines` keeps 3:1 and every colour of `words` 4.5:1, as an opaque colour; the canvas when no wash keeps them.
  */
-export const wash = (
-  color: Rgba,
-  canvas: string,
-  lines: ReadonlyArray<string>,
-  words: ReadonlyArray<string>,
-  most: number
-): string => {
+export const wash = (color: Rgba, canvas: string, lines: Strs, words: Strs, most: number): string => {
   const under = rgba(canvas) ?? [255, 255, 255, 1]
-  const keeps = (list: ReadonlyArray<string>, bg: string, min: number) =>
-    list.every((fg) => (ratio(fg, bg) ?? min) >= min)
+  const keeps = (list: Strs, bg: string, min: number) => list.every((fg) => (ratio(fg, bg) ?? min) >= min)
   for (let k = Math.round(most * 100); k > 0; k--) {
     const a = k / 100
     const bg = hex(
@@ -161,5 +156,5 @@ export const wash = (
     )
     if (keeps(lines, bg, 3) && keeps(words, bg, 4.5)) return bg
   }
-  return hex(under[0], under[1], under[2])
+  return canvas
 }

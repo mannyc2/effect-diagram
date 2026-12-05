@@ -352,10 +352,10 @@ export const nudge = (fg: string, bgs: ReadonlyArray<string>, min: number): stri
 
 type Code = Problem.Problem["code"]
 type More = Partial<Problem.Problem>
-/** A warning at `at`; `value`, when given, is its fix: a replace at the same place. */
+/** A problem at `at` (`wrong-value` at `error`, the rest at `warning`); `value`, when given, is its replace fix. */
 const problem = (code: Code, at: string, message: string, more: More, value?: string | number): Problem.Problem => {
   const fix = value === undefined ? {} : { fix: [{ op: "replace" as const, path: at, value }] }
-  return { code, severity: "warning", at, message, ...more, ...fix }
+  return { code, severity: code === "wrong-value" ? "error" : "warning", at, message, ...more, ...fix }
 }
 
 /** Text contrast (4.5:1), mark contrast (3:1), series separation, text under the floor, unknown names. */

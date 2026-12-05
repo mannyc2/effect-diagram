@@ -572,7 +572,11 @@ const check = (scene: Scene.Scene, all: boolean): ReadonlyArray<Problem.Problem>
   const say = (code: Problem.Problem["code"], m: Mark, message: string, more?: Partial<Problem.Problem>) =>
     out.push({
       code,
-      severity: code === "small-target" ? "info" : "warning",
+      severity: code === "small-target"
+        ? "info"
+        : code === "duplicate-id" || code === "wrong-value"
+        ? "error"
+        : "warning",
       at: m.part === undefined ? "" : `/${m.part}`,
       message,
       ...more
@@ -596,11 +600,11 @@ const check = (scene: Scene.Scene, all: boolean): ReadonlyArray<Problem.Problem>
     o._tag !== "Path" || o.transform !== undefined || overlaps(b, hulls[j] ??= boxOf(o.outline.points), -1)
   for (const [i, m] of scene.marks.entries()) {
     if (!all && m._tag !== "Text") continue
-    if (ids.has(m.id)) say("duplicate-id", m, `mark id ${m.id} is used twice`, { severity: "error" })
+    if (ids.has(m.id)) say("duplicate-id", m, `mark id ${m.id} is used twice`)
     ids.add(m.id)
     const b = box(i, m)
     if (!finite(b)) {
-      say("wrong-value", m, `mark ${m.id} has a number that is not finite`, { severity: "error" })
+      say("wrong-value", m, `mark ${m.id} has a number that is not finite`)
       continue
     }
     if (b.x < -1 || b.y < -1 || b.x + b.width > scene.width + 1 || b.y + b.height > scene.height + 1) {

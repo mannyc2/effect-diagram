@@ -159,21 +159,22 @@ export const make: {
   <S extends Schema.Codec<any, any>>(model: S, options: Options<S["Type"]>): S & Members<S["Type"]>
 } = /*#__PURE__*/ dual(2, <S extends Schema.Top>(model: S, options: Options<S["Type"]>) => {
   const self = model.annotate({})
+  const { name, drawing, forms = [], engines = [], lint = [], describe, guide, table, drag, codes = [] } = options
   // Schemas are functions in Effect 4, so `name` is a read-only own property: define it before the members land.
-  Object.defineProperty(self, "name", { value: options.name, enumerable: true, configurable: true, writable: true })
+  Object.defineProperty(self, "name", { value: name, enumerable: true, configurable: true, writable: true })
   return Object.assign(self, {
     [TypeId]: TypeId,
-    name: options.name,
-    drawing: options.drawing,
-    forms: options.forms ?? [],
-    engines: options.engines ?? [],
+    name,
+    drawing,
+    forms,
+    engines,
     catalog: Part.catalog(model),
-    lint: options.lint ?? [],
-    describe: options.describe,
-    guide: options.guide,
-    table: options.table,
-    drag: options.drag,
-    codes: options.codes ?? []
+    lint,
+    describe,
+    guide,
+    table,
+    drag,
+    codes
   })
 })
 

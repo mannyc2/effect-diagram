@@ -17,7 +17,7 @@ export type Rec = { readonly [key: string]: unknown }
 /** A path inside an element or a document: keys and array indexes. */
 export type Path = ReadonlyArray<string | number>
 
-export const isRec = (u: unknown): u is Rec => typeof u === "object" && u !== null && !Array.isArray(u)
+export const isRec = (u: unknown): u is Rec => !!u && typeof u === "object" && !Array.isArray(u)
 
 export const isStrings = (u: unknown): u is ReadonlyArray<string> =>
   Array.isArray(u) && u.every((x) => typeof x === "string")
@@ -209,10 +209,8 @@ const passes = (value: unknown, test: Test): boolean => {
 export const picks = (selector: Selector, type: string, collection: string, key: string, element: unknown): boolean => {
   if (selector.type !== undefined && selector.type !== type) return false
   if (selector.collection !== undefined && selector.collection !== collection) return false
-  if (selector.ids !== undefined && !selector.ids.includes(key) && !selector.ids.includes(`${collection}/${key}`)) {
-    return false
-  }
-  if (!isRec(element)) return selector.class === undefined && selector.where === undefined
+  if (selector.ids && !selector.ids.includes(key) && !selector.ids.includes(`${collection}/${key}`)) return false
+  if (!isRec(element)) return selector.class === undefined && !selector.where
   const own = element["class"]
   if (selector.class !== undefined && (typeof own !== "string" || !own.split(/\s+/).includes(selector.class))) {
     return false

@@ -15,7 +15,6 @@ import type * as Diagram from "./Diagram.ts"
 import * as Check from "./internal/check.ts"
 import * as Keys from "./internal/keys.ts"
 import * as Plain from "./internal/patch.ts"
-import * as Run from "./internal/run.ts"
 import type * as Kernel from "./Kernel.ts"
 import * as Part from "./Part.ts"
 import type * as Problem from "./Problem.ts"
@@ -35,11 +34,6 @@ export const combine: {
 
 /** Concatenation as a Reducer: an undo history folds with it. */
 export const ReducerConcat: Reducer.Reducer<Patch> = /*#__PURE__*/ Reducer.make<Patch>(combine, empty)
-
-const encode = <M, E>(diagram: Diagram.Diagram<M, E>, model: M): unknown => {
-  const r = Schema.encodeUnknownResult(diagram)(model)
-  return Result.isSuccess(r) ? r.success : model
-}
 
 const collsOf = <M, E>(diagram: Diagram.Diagram<M, E>) => Keys.collsOf(Part.catalog(diagram))
 
@@ -65,7 +59,7 @@ export const apply = <M, E>(diagram: Diagram.Diagram<M, E>): {
   dual(
     2,
     (model: M, patch: Patch): Checked<M> =>
-      Result.flatMap(run(collsOf(diagram), encode(diagram, model), patch), (doc) => Check.check(diagram, doc))
+      Result.flatMap(run(collsOf(diagram), Check.encode(diagram, model), patch), (doc) => Check.check(diagram, doc))
   )
 
 /**
@@ -77,12 +71,9 @@ export const applyUnknown = <M, E>(diagram: Diagram.Diagram<M, E>) =>
   input: unknown,
   patch: Patch,
   options?: { readonly budget?: Partial<Kernel.Limits> | undefined }
-): Result.Result<M, Problem.DiagramError> => {
-  const max = Run.limits(options?.budget).maxParts
-  const n = Check.parts(Part.catalog(diagram), input)
-  if (n > max) return Result.fail(Check.tooLarge(max, n))
-  return Result.flatMap(run(collsOf(diagram), input, patch), (doc) => Check.check(diagram, doc, options?.budget))
-}
+): Result.Result<M, Problem.DiagramError> =>
+  Check.overParts(Part.catalog(diagram), input, options?.budget) ??
+    Result.flatMap(run(collsOf(diagram), input, patch), (doc) => Check.check(diagram, doc, options?.budget))
 
 type Writer = ReturnType<typeof Plain.writer>
 
@@ -140,12 +131,12 @@ const between = (colls: ReadonlyArray<Keys.Coll>, a: unknown, b: unknown): Patch
  * reorder is a few operations. Each path names its element by key as the document stands when it applies.
  */
 export const diff = <M, E>(diagram: Diagram.Diagram<M, E>) => (before: M, after: M): Patch =>
-  between(collsOf(diagram), encode(diagram, before), encode(diagram, after))
+  between(collsOf(diagram), Check.encode(diagram, before), Check.encode(diagram, after))
 
 /** The patch that undoes `patch` when it was applied to `before`: the diff back from what it leaves. */
 export const invert = <M, E>(diagram: Diagram.Diagram<M, E>) => (before: M, patch: Patch): Patch => {
   const colls = collsOf(diagram)
-  const doc = encode(diagram, before)
+  const doc = Check.encode(diagram, before)
   const r = Plain.apply(colls, doc, patch)
   return "doc" in r ? between(colls, r.doc, doc) : []
 }
@@ -154,7 +145,7 @@ export const invert = <M, E>(diagram: Diagram.Diagram<M, E>) => (before: M, patc
 export const rename = <M, E>(diagram: Diagram.Diagram<M, E>) => (model: M, part: Part.Ref, id: string): Patch => {
   const cat = Part.catalog(diagram)
   const colls = Keys.collsOf(cat)
-  const doc = encode(diagram, model)
+  const doc = Check.encode(diagram, model)
   const field = colls.find((c) => c.key === part.collection)?.id
   const index = Keys.indexOf(colls, doc, part.collection, part.id)
   if (field === undefined || index < 0) return []
@@ -174,7 +165,7 @@ export const rename = <M, E>(diagram: Diagram.Diagram<M, E>) => (model: M, part:
 export const remove = <M, E>(diagram: Diagram.Diagram<M, E>) => (model: M, part: Part.Ref): Patch => {
   const cat = Part.catalog(diagram)
   const colls = Keys.collsOf(cat)
-  const doc = encode(diagram, model)
+  const doc = Check.encode(diagram, model)
   const refs = Keys.references(cat.refs, doc)
   // The parts that go, and the references each part that stays unsets, both keyed `collection/index`.
   const gone = new Map<string, Keys.Path>()
@@ -212,7 +203,7 @@ export const remove = <M, E>(diagram: Diagram.Diagram<M, E>) => (model: M, part:
 export const resolve =
   <M, E>(diagram: Diagram.Diagram<M, E>) => (model: M, patch: Patch): Result.Result<Patch, Problem.DiagramError> => {
     const colls = collsOf(diagram)
-    let doc = encode(diagram, model)
+    let doc = Check.encode(diagram, model)
     const out: Array<Operation> = []
     for (const op of patch) {
       const path = Keys.resolvePath(colls, doc, op.path)

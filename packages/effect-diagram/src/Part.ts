@@ -164,8 +164,7 @@ const catalogs = /*#__PURE__*/ new WeakMap<SchemaAST.AST, Catalog>()
 const roles: ReadonlyArray<unknown> = ["node", "edge", "group", "item", "note"]
 
 const isRefAnnotation = (u: unknown): u is RefAnnotation =>
-  Keys.isRec(u) &&
-  (typeof u["to"] === "string" || Keys.isStrings(u["to"]))
+  Keys.isRec(u) && (typeof u["to"] === "string" || Keys.isStrings(u["to"]))
 
 const isCollectionAnnotation = (u: unknown): u is CollectionAnnotation =>
   Keys.isRec(u) && typeof u["id"] === "string" && roles.includes(u["role"])
@@ -185,19 +184,15 @@ export const catalog = (schema: Schema.Top): Catalog => {
     if (isRefAnnotation(own)) {
       const id = `${from}\u0000${at.join("\u0000")}`
       const to = typeof own.to === "string" ? [own.to] : [...own.to]
-      const was = sites.get(id)
-      sites.set(
-        id,
-        was === undefined
-          ? { from, at, to, end: own.end, parent: own.parent === true, optional }
-          : {
-            ...was,
-            to: [...new Set([...was.to, ...to])],
-            end: was.end ?? own.end,
-            parent: was.parent || own.parent === true,
-            optional: was.optional || optional
-          }
-      )
+      const was = sites.get(id) ?? { from, at, to: [], end: undefined, parent: false, optional: false }
+      sites.set(id, {
+        from,
+        at,
+        to: [...new Set([...was.to, ...to])],
+        end: was.end ?? own.end,
+        parent: was.parent || own.parent === true,
+        optional: was.optional || optional
+      })
       return
     }
     if (seen.has(ast)) return

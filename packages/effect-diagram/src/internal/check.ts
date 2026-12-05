@@ -158,7 +158,7 @@ const fromIssue = (issue: SchemaIssue.Issue, doc: unknown, colls: ReadonlyArray<
       case "InvalidType":
       case "OneOf":
       case "Forbidden": {
-        const choices = node._tag === "Forbidden" ? undefined : literals(node.ast)
+        const choices = "ast" in node ? literals(node.ast) : undefined
         return void out.push(
           choices?.length
             ? choice(at(path), Keys.valueAt(doc, path), choices)
@@ -286,6 +286,19 @@ export const parts = (cat: Part.Catalog, doc: unknown): number =>
 export const tooLarge = (max: number, actual: number): Problem.DiagramError =>
   new Problem.DiagramError({ reason: new Problem.TooLarge({ limit: "parts", max, actual }) })
 
+/** Fails `too-large` when `doc` holds more parts than `budget.maxParts`, else undefined. */
+export const overParts = (cat: Part.Catalog, doc: unknown, budget?: Partial<Plain.Limits>) => {
+  const { maxParts } = Plain.limits(budget)
+  const actual = parts(cat, doc)
+  return actual > maxParts ? Result.fail(tooLarge(maxParts, actual)) : undefined
+}
+
+/** Encodes a model through its Schema, falling back to the input if encoding fails. */
+export const encode = <M>(schema: Codec<M>, value: unknown): unknown => {
+  const r = Schema.encodeUnknownResult(schema)(value)
+  return Result.isSuccess(r) ? r.success : value
+}
+
 const tooLargeProblem = (max: number, actual: number): Problem.Problem =>
   error("too-large", "", `the model has ${actual} parts, past the budget's ${max}`, { expected: max })
 
@@ -306,9 +319,8 @@ export const check = <M>(
   doc: unknown,
   budget?: Partial<Plain.Limits>
 ): Result.Result<M, Problem.DiagramError> => {
-  const { maxParts } = Plain.limits(budget)
-  const n = parts(Part.catalog(schema), doc)
-  if (n > maxParts) return Result.fail(tooLarge(maxParts, n))
+  const over = overParts(Part.catalog(schema), doc, budget)
+  if (over !== undefined) return over
   const { model, problems } = inspect(schema, doc)
   return model !== undefined ? Result.succeed(model) : Result.fail(invalid(problems.filter(Problem.isError)))
 }
@@ -333,8 +345,7 @@ export const salvage = <M>(
 ) => {
   const cat = Part.catalog(schema)
   const colls = Keys.collsOf(cat)
-  const encoded = Schema.encodeUnknownResult(schema)(example)
-  const fallback = Result.isSuccess(encoded) ? encoded.success : example
+  const fallback = encode(schema, example)
   const empty: Keys.Rec = Keys.isRec(fallback)
     ? { ...fallback, ...Object.fromEntries(cat.collections.map((c) => [c.key, []])) }
     : {}

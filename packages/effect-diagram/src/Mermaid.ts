@@ -44,9 +44,8 @@ type Prob = Problem.Problem
 type Read<M> = { readonly type: string; readonly model: M; readonly problems: ReadonlyArray<Prob> }
 type Written = { readonly text: string; readonly problems: ReadonlyArray<Prob> }
 type Budget = Partial<Run.Limits> | undefined
-
 /** Text cut at its front matter: the parsed record, the body with blank lines in its place, and their problems. */
-interface Front {
+type Front = {
   readonly front: Keys.Rec
   readonly body: string
   readonly span: Span | undefined
@@ -64,15 +63,10 @@ interface Internals {
 const internals = /*#__PURE__*/ new WeakMap<object, Internals>()
 
 const START: Span = { line: 1, column: 1, endLine: 1, endColumn: 1 }
-const CLOSES = /^(?:[^"\\]|\\.)*"\s*$/
 
-const problem = (code: "syntax" | "lossy" | "unsupported", message: string, span?: Span): Prob => ({
-  code,
-  severity: code === "lossy" ? "info" : "error",
-  at: "",
-  message,
-  ...(span ? { span } : {})
-})
+const problem = (code: "syntax" | "lossy" | "unsupported", message: string, span?: Span): Prob => (
+  { code, severity: code === "lossy" ? "info" : "error", at: "", message, ...(span ? { span } : {}) }
+)
 
 const failWith = (reason: Problem.Invalid | Problem.Unreadable | Problem.TooLarge) =>
   Result.fail(new Problem.DiagramError({ reason }))
@@ -92,8 +86,8 @@ const foldQuoted = (yaml: string): string => {
   const out: Array<string> = []
   for (let i = 0; i < lines.length; i++) {
     const open = /^(\s*[^\s#"'][^"']*?:\s+)"((?:[^"\\]|\\.)*)$/.exec(lines[i] ?? "")
-    const end = open === null ? -1 : lines.findIndex((l, j) => j > i && CLOSES.test(l))
-    if (open === null || end < 0) out.push(lines[i] ?? "")
+    const end = open ? lines.findIndex((l, j) => j > i && /^(?:[^"\\]|\\.)*"\s*$/.test(l)) : -1
+    if (!open || end < 0) out.push(lines[i] ?? "")
     else {
       const text = [open[2], ...lines.slice(i + 1, end + 1).map((l) => l.trim())].join(" ").replace(/"\s*$/, "")
       out.push(`${open[1]}"${text.replace(/\\./g, " ").replace(/[\\"]/g, "\\$&")}"`)
@@ -105,7 +99,7 @@ const foldQuoted = (yaml: string): string => {
 
 const frontOf = (text: string): Front => {
   const m = /^\s*---[ \t]*\r?\n([\s\S]*?)\r?\n[ \t]*---[ \t]*(?:\r?\n|$)/.exec(text)
-  if (m === null) return { front: {}, body: text, span: undefined, problems: [] }
+  if (!m) return { front: {}, body: text, span: undefined, problems: [] }
   const lines = m[0].split("\n").length - 1
   const span = { line: 1, column: 1, endLine: lines, endColumn: 4 }
   const body = "\n".repeat(lines) + text.slice(m[0].length)
@@ -131,12 +125,13 @@ const deep = (a: Keys.Rec, b: Keys.Rec): Keys.Rec => {
 /** `%%{init}%%`, `%%{initialize}%%` and `%%{wrap}%%` as one config record, later over earlier; the first one's span. */
 const directives = (body: string) => {
   let config: Keys.Rec = {}
-  const problems: Array<Problem.Problem> = []
-  let [span, first]: [Span | undefined, string | undefined] = [undefined, undefined]
+  const problems: Array<Prob> = []
+  let span: Span | undefined
+  let first: string | undefined
   body.split(/\r?\n/).forEach((line, i) => {
     const m = /^\s*%%\{\s*(\w+)\s*(?::([\s\S]*))?\}%%\s*$/.exec(line)
     const type = m?.[1]?.toLowerCase()
-    if (m === null || type === undefined) return
+    if (!m || !type) return
     const at = { line: i + 1, column: 1, endLine: i + 1, endColumn: line.length + 1 }
     if (!["wrap", "init", "initialize"].includes(type)) {
       return void problems.push(problem("lossy", `the ${type} directive is not kept`, at))
@@ -145,7 +140,7 @@ const directives = (body: string) => {
     if (Result.isFailure(parsed)) {
       problems.push(problem("syntax", `the ${type} directive does not read: ${parsed.failure.message}`, at))
     } else if (Keys.isRec(parsed.success)) {
-      if (span === undefined) [span, first] = [at, type]
+      if (!span) [span, first] = [at, type]
       config = deep(config, parsed.success)
     }
   })
@@ -184,9 +179,9 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>, grammar: Grammar.Gram
         model = next ?? model
         return next !== undefined
       }
-      const kept = Object.entries(value).map(([k, v]) => ({ path: `${path}.${k}`, read: walk(v, `${path}.${k}`) }))
-      const some = kept.some((c) => c.read)
-      if (some) { for (const c of kept) if (!c.read) lossy(c.path) }
+      const kept = Object.entries(value).map(([k, v]) => [`${path}.${k}`, walk(v, `${path}.${k}`)] as const)
+      const some = kept.some(([, r]) => r)
+      if (some) { for (const [p, r] of kept) if (!r) lossy(p) }
       return some
     }
     for (const [key, value] of Object.entries(front)) {

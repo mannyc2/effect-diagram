@@ -48,24 +48,18 @@ const shape = (catalog: Part.Catalog) => {
   return { colls, labels, main: colls.find((c) => !c.ends), edge: colls.find((c) => c.ends) }
 }
 
-const partHead = (s: ReturnType<typeof shape>, c: Keys.Coll, e: Keys.Rec): [Array<string>, Array<string>, boolean] => {
-  if (!c.ends) {
-    return bare(e[c.id]) && !s.colls.some((k) => k.key === e[c.id])
-      ? [[String(e[c.id])], [c.id], false]
-      : [[], [], false]
-  }
-  const from = e[c.ends[0]]
-  const to = e[c.ends[1]]
-  return bare(from) && bare(to) ? [[from, "->", to], [...c.ends], true] : [[], [], false]
-}
-
 /** One part's line: its ends or its id, its label quoted, its other fields as `key=value`. */
 const partLine = (s: ReturnType<typeof shape>, c: Keys.Coll, e: Keys.Rec): string => {
-  const [out, used, ends] = partHead(s, c, e)
+  const [from, to] = c.ends ?? ["", ""]
+  const [a, b] = [e[from], e[to]]
+  const ends = Boolean(c.ends && bare(a) && bare(b))
+  const id = e[c.id]
+  const named = !c.ends && bare(id) && !s.colls.some((k) => k.key === id)
+  const [out, used] = ends ? [[String(a), "->", String(b)], [from, to]] : named ? [[String(id)], [c.id]] : [[], []]
   const label = s.labels.get(c.key)
-  if (label !== undefined && typeof e[label] === "string") {
+  if (label && typeof e[label] === "string") {
     // A part labelled by its id (a slice by its label) is written once, as its id, when that is bare.
-    if (used.length !== 1 || label !== c.id) out.push(quote(e[label]))
+    if (!named || label !== c.id) out.push(quote(e[label]))
     used.push(label)
   }
   for (const [k, v] of Object.entries(e)) if (!used.includes(k) && v !== undefined) out.push(`${k}=${token(v)}`)

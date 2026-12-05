@@ -13,6 +13,7 @@
  * @since 1.0.0
  */
 import * as Grammar from "../../Grammar.ts"
+import * as Tree from "../../internal/treeReader.ts"
 import * as Mermaid from "../../Mermaid.ts"
 import { Ishikawa } from "./index.ts"
 import type { Ishikawa as Model } from "./model.ts"
@@ -20,34 +21,8 @@ import type { Ishikawa as Model } from "./model.ts"
 type Cause = { -readonly [K in keyof Model["causes"][number]]: Model["causes"][number][K] }
 type P = Grammar.Pattern<Model>
 
-/** A read's causes (the model's, as they grow), the open causes by level, the first cause's indent and the ids. */
-interface State {
-  base: number | undefined
-  headed: boolean
-  readonly causes: Array<Cause>
-  readonly open: Array<{ readonly id: string; readonly level: number }>
-  readonly ids: Set<string>
-}
-const isState = (u: unknown): u is State => typeof u === "object" && u !== null && "open" in u
-const stateOf = (cx: Grammar.Context<Model>): State => {
-  const s = cx.state["ishikawa"]
-  if (isState(s)) return s
-  const fresh: State = { base: undefined, headed: false, causes: [], open: [], ids: new Set() }
-  cx.state["ishikawa"] = fresh
-  return fresh
-}
-const slug = (s: string): string => s.trim().replace(/[^\p{L}\p{N}_.-]+/gu, "_").replace(/^-/, "_") || "_"
-
-const header: P = {
-  pattern: "{kw}",
-  slots: { kw: { _tag: "Word", of: ["ishikawa-beta", "ishikawa"] } },
-  read: (m, _, cx) => {
-    const s = stateOf(cx)
-    if (s.headed) throw new Error("ishikawa is the header, not a cause")
-    s.headed = true
-    return m
-  }
-}
+const stateOf = /*#__PURE__*/ Tree.state<Cause>()
+const header: P = /*#__PURE__*/ Tree.onceHeader(["ishikawa-beta", "ishikawa"], stateOf, "a cause")
 
 const cause: P = {
   pattern: "{s:Rest}",
@@ -58,18 +33,12 @@ const cause: P = {
     if (m.effect === undefined) return { ...m, effect: words }
     const raw = cx.span.column - 1
     s.base ??= raw
-    const level = Math.max(raw - s.base + 1, 1)
-    while ((s.open.at(-1)?.level ?? 0) >= level) s.open.pop()
-    let id = slug(words)
-    for (let k = 2, first = id; s.ids.has(id); k++) id = `${first}_${k}`
-    s.ids.add(id)
+    const [id, parent] = Tree.push(s, Math.max(raw - s.base + 1, 1), words)
     const c: Cause = { id }
     if (words !== id) c.label = words
-    const parent = s.open.at(-1)?.id
     if (parent !== undefined) c.parent = parent
-    s.open.push({ id, level })
-    s.causes.push(c)
-    return { ...m, causes: s.causes }
+    s.items.push(c)
+    return { ...m, causes: s.items }
   }
 }
 
@@ -80,34 +49,14 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model>
   empty: () => ({ causes: [] }),
   patterns: [header, cause],
   ignoreCase: true,
-  writeFront: (m) => ({
-    ...(m.title === undefined ? {} : { title: m.title }),
-    ...(m.description === undefined ? {} : { description: m.description })
-  }),
+  writeFront: (m) => Tree.front(m),
   rows: (m, report) => {
-    const ids = new Set(m.causes.map((c) => c.id))
-    const given = new Set<string>()
-    const kids = new Map<string | undefined, Array<Cause>>()
-    for (const c of m.causes) {
-      const p = c.parent !== undefined && c.parent !== c.id && ids.has(c.parent) ? c.parent : undefined
-      kids.set(p, [...(kids.get(p) ?? []), c])
-    }
-    const row = (c: Cause): Grammar.Row<Model> => {
-      // The id the reader gives back, in the written order; the text has no ids.
-      let id = slug(c.label ?? c.id)
-      for (let k = 2, first = id; given.has(id); k++) id = `${first}_${k}`
-      given.add(id)
-      if (id !== c.id) {
-        report({ code: "lossy", severity: "info", at: `/causes/${c.id}`, message: `${c.id} reads back as ${id}` })
-      }
-      return { pattern: cause, values: { s: c.label ?? c.id }, children: (kids.get(c.id) ?? []).map(row) }
-    }
     const effect = m.effect === undefined ? [] : [{ pattern: cause, values: { s: m.effect } }]
-    return [{
-      pattern: header,
-      values: { kw: "ishikawa-beta" },
-      children: [...effect, ...(kids.get(undefined) ?? []).map(row)]
-    }]
+    const causes = Tree.treeRows<Model, Cause>(m.causes, (c, walk, next) => {
+      Tree.checkId(next(c.label ?? c.id), c.id, "causes", report)
+      return { pattern: cause, values: { s: c.label ?? c.id }, children: walk() }
+    })
+    return [{ pattern: header, values: { kw: "ishikawa-beta" }, children: [...effect, ...causes] }]
   }
 })
 

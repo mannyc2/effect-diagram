@@ -50,46 +50,51 @@ export const groupBy = <A>(list: ReadonlyArray<A>, key: (a: A) => string): Map<s
 
 /** Adds a class name to a part's `class` list. */
 export const classify = (part: { class?: string | undefined }, name: string): void => {
-  const list = part.class?.split(" ") ?? []
-  if (!list.includes(name)) part.class = [...list, name].join(" ")
+  if (!(part.class?.split(" ").includes(name) ?? false)) {
+    part.class = part.class === undefined ? name : `${part.class} ${name}`
+  }
 }
 
 /** Mermaid's CSS as a look style: fills, strokes, widths, dashes, colours, opacity and weight; the rest is lossy. */
-export const styleOf = (css: string, cx: { readonly report: Grammar.Report }): Style => {
+export const styleOf = (css: string, cx?: { readonly report: Grammar.Report }): Style => {
   const out: Style = {}
   const left: Array<string> = []
-  for (const part of css.split(/,(?![^(]*\))/).map((p) => p.trim()).filter(Boolean)) {
+  for (const raw of css.split(/(?<!\\),(?![^(]*\))/)) {
+    const part = raw.replace(/\\,/g, ",").trim()
+    if (part === "") continue
     const at = part.indexOf(":")
-    const [k, v] = [part.slice(0, at).trim(), part.slice(at + 1).trim()]
+    const k = part.slice(0, at).trim()
+    const v = part.slice(at + 1).trim()
     const n = Number.parseFloat(v)
     if (k === "fill" || k === "stroke" || k === "color") out[k] = v
     else if (k === "stroke-width" && Number.isFinite(n)) out.strokeWidth = n
     else if (k === "stroke-dasharray") out.dash = v.split(/[\s,]+/).map(Number).filter(Number.isFinite)
     else if (k === "opacity" && Number.isFinite(n)) out.opacity = n
-    else if (k === "font-weight") out.weight = v === "bold" ? 700 : Number.isFinite(n) && n >= 550 ? 700 : 400
+    else if (k === "font-weight") out.weight = v === "bold" || n >= 550 ? 700 : 400
     else left.push(part)
   }
-  if (left.length > 0) lossy(cx, `the style ${left.map((p) => `"${p}"`).join(", ")} is not kept`)
+  if (left.length > 0 && cx !== undefined) lossy(cx, `the style ${left.map((p) => `"${p}"`).join(", ")} is not kept`)
   return out
 }
 
 // dprint-ignore: a table
-const CSS: ReadonlyArray<readonly [keyof Look.Style, string]> = [
-  ["fill", "fill"], ["stroke", "stroke"], ["strokeWidth", "stroke-width"], ["color", "color"],
-  ["dash", "stroke-dasharray"], ["opacity", "opacity"], ["weight", "font-weight"]
-]
+const CSS: Readonly<Record<string, string>> = {
+  fill: "fill", stroke: "stroke", strokeWidth: "stroke-width", color: "color",
+  dash: "stroke-dasharray", opacity: "opacity", weight: "font-weight"
+}
 
 /** A look style as Mermaid's CSS, or undefined when Mermaid's lines cannot hold it. */
-export const cssOf = (set: Look.Style): string | undefined => {
-  const keys = Object.keys(set)
-  if (keys.length === 0 || keys.some((k) => !CSS.some(([c]) => c === k)) || typeof set.strokeWidth === "string") {
-    return undefined
+export const cssOf = (set: Look.Style, escapeComma = false): string | undefined => {
+  if (typeof set.strokeWidth === "string") return undefined
+  const out: Array<string> = []
+  for (const [k, v] of Object.entries(set)) {
+    if (v === undefined) continue
+    const name = CSS[k]
+    if (name === undefined) return undefined
+    const entry = `${name}:${Array.isArray(v) ? v.join(" ") : k === "strokeWidth" ? `${v}px` : v}`
+    out.push(escapeComma ? entry.replace(/,/g, "\\,") : entry)
   }
-  return CSS.flatMap(([k, name]) => {
-    const v = set[k]
-    if (v === undefined) return []
-    return [`${name}:${Array.isArray(v) ? v.join(" ") : k === "strokeWidth" ? `${v}px` : v}`]
-  }).join(",")
+  return out.length === 0 ? undefined : out.join(",")
 }
 
 /** The longest run at the end of a list that the text holds; the rest goes to front matter. */

@@ -210,24 +210,23 @@ const orderNodes = <M>(cx: Context): Array<Node<M>> => {
  */
 const endNodes = <M>(cx: Context): Array<Node<M>> => {
   const out: Array<Node<M>> = []
-  const id = cx.own.info.id
-  const repeats = (moved: Rec) =>
-    cx.own.elements.some((x, j) => j !== cx.i && Keys.isRec(x) && Keys.same({ ...x, [id]: undefined }, moved))
+  const [id, el] = [cx.own.info.id, cx.element]
   for (const r of cx.catalog.refs) {
     const field = r.at[0]
-    if (
-      r.from !== cx.part.collection || r.end === undefined || r.end !== cx.grab.end || r.at.length !== 1 ||
-      field === undefined
-    ) {
-      continue
-    }
-    const current = cx.element[field]
+    if (r.from !== cx.part.collection || !r.end || r.end !== cx.grab.end || r.at.length !== 1 || !field) continue
+    const other = cx.catalog.refs.find((q) => q.from === r.from && q.end && q.end !== r.end)?.at[0]
+    const strip = (x: Rec) => ({ ...x, [id]: undefined, [field]: undefined })
+    const [base, taken] = [strip(el), new Set<unknown>([el[field]])]
+    cx.own.elements.forEach((x, j) => {
+      if (j !== cx.i && Keys.isRec(x) && (!other || x[other] === el[other]) && Keys.same(strip(x), base)) {
+        taken.add(x[field])
+      }
+    })
     for (const t of r.to) {
       const target = cx.coll(t)
       target?.keys.forEach((k, j) => {
-        if (k === current || repeats({ ...cx.element, [id]: undefined, [field]: k })) return
-        const box = cx.boxes.get(`${t}/${k}`)
-        const label = `Connect ${cx.label} ${r.end === "from" ? "from" : "to"} ${nameOf(target, j)}`
+        if (taken.has(k)) return
+        const [box, label] = [cx.boxes.get(`${t}/${k}`), `Connect ${cx.label} ${r.end} ${nameOf(target, j)}`]
         const patch: Plain.Patch = [{ op: "replace", path: at(cx, field), value: k }]
         out.push(fixed({ key: `end:${field}:${t}/${k}`, gesture: "end", label, patch, layout: [] }, box && center(box)))
       })

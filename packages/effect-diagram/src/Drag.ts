@@ -107,8 +107,11 @@ export const fixed = <M>(state: Choice, options?: { readonly guess?: Scene.Point
 
 /**
  * A continuous family of states whose numbers the drag solves each frame so the grabbed point sits under the
- * pointer, within `constraint` (each entry at most 0): Gauss-Newton on `guess`, corrected by the last landed render,
- * or with no `guess` on the slope read from landed renders (Broyden). The newest solution is drawn behind the pointer.
+ * pointer, within `constraint` (each entry at most 0; numbers held at its edge slide along it): Gauss-Newton on
+ * `guess`, corrected by the last landed render, or with no `guess` on the slope read from landed renders (Broyden),
+ * each number first nudged by its step, back where on leaves the constraint. With no `constraint` the check stands
+ * in: a solution whose state the model refuses keeps the numbers before it, so a drop is one the model takes. The
+ * newest solution is drawn behind the pointer.
  */
 export const vary = <M>(options: {
   readonly params: ReadonlyArray<number>

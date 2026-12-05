@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Data from "effect-diagram/Data"
 import * as Diagram from "effect-diagram/Diagram"
+import * as Drag from "effect-diagram/Drag"
 import * as Mermaid from "effect-diagram/Mermaid"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
@@ -9,6 +10,7 @@ import type { Model_ as Model } from "effect-diagram/types/xychart"
 import { mermaid } from "effect-diagram/types/xychart/mermaid"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
+import * as Engine from "../src/internal/dragStart.ts"
 import docs from "./corpus/xychart-docs.json" with { type: "json" }
 
 const read = (text: string) => {
@@ -186,4 +188,150 @@ describe("XyChart", () => {
       ["unhonored", "/layout/rules/0"]
     ])
   })
+
+  const words = (scene: Scene.Scene, prefix: string) =>
+    scene.marks.flatMap((k) => (k._tag === "Text" && k.id.startsWith(prefix) ? [k.lines.join(" ")] : []))
+  const years = Array.from({ length: 68 }, (_, i) => ({ label: String(1958 + i), values: [20_000 + 100 * i] }))
+
+  it("writes integer ticks under 10,000 without a separator, years among them", () => {
+    const { scene } = draw({ x: { min: 1958, max: 2025 }, series: [{ kind: "line" }], rows: years })
+    const ticks = words(scene, "axis.")
+    expect(ticks.filter((t) => /^19|^20[0-2]\d$/.test(t)).length).toBeGreaterThan(3)
+    expect(ticks.some((t) => /^1,9|^2,0\d\d$/.test(t))).toBe(false)
+    expect(ticks.some((t) => /^2\d,\d{3}$/.test(t))).toBe(true)
+  })
+
+  it("starts a bar chart's value axis at 0 and lays a line chart's axis line on the plot's bottom edge", () => {
+    const lowest = (scene: Scene.Scene) =>
+      Math.max(...scene.marks.filter((k) => k.id.startsWith("grid.")).map((k) => Scene.bounds([k]).y))
+    const baseY = (scene: Scene.Scene) => Scene.bounds([mark(scene, "axis.base")]).y
+    for (const values of [[4.1, 30, 70], [312.5, 380, 431]]) {
+      const lines = draw({ series: [{ kind: "line" }], rows: values.map((v, i) => ({ label: `w${i}`, values: [v] })) })
+      expect(baseY(lines.scene)).toBeCloseTo(lowest(lines.scene), 6)
+    }
+    const bars = draw({
+      series: [{ kind: "bar" }],
+      rows: [{ label: "a", values: [312] }, { label: "b", values: [431] }]
+    })
+    expect(words(bars.scene, "axis.")).toContain("0")
+    expect(baseY(bars.scene)).toBeCloseTo(lowest(bars.scene), 6)
+  })
+
+  it("draws a line's dots only where its points sit a press target apart; closer, each is a bare part and target", () => {
+    const rows = (n: number) => Array.from({ length: n }, (_, i) => ({ label: `p${i}`, values: [Math.sin(i)] }))
+    const dense = draw({ x: { min: 0, max: 119 }, series: [{ kind: "line" }], rows: rows(120) }, 390)
+    const dots = dense.scene.marks.filter((k) => k._tag === "Ellipse")
+    expect(dots.length).toBe(120)
+    expect(dots.every((k) => k.paint?.fill === "none" && k.paint.stroke === undefined)).toBe(true)
+    expect(new Set(dots.map((k) => k.part)).size).toBe(120)
+    expect(codes(dense.problems)).not.toContain("omitted")
+    const sparse = draw({ series: [{ kind: "line" }], rows: rows(6) }, 768).scene.marks.filter((k) =>
+      k._tag === "Ellipse"
+    )
+    expect(sparse.length).toBe(6)
+    expect(sparse.every((k) => k.paint?.fill !== "none")).toBe(true)
+  })
+
+  it("keeps each bar's value clear of its neighbours', taking a narrower form where the columns leave no room", () => {
+    const values = [[1200, 1250, 1180], [1300, 1280, 1310], [1400, 1410, 1390], [1500, 1490, 1520]]
+    const model: Model = {
+      showValues: true,
+      series: [{ kind: "bar" }, { kind: "bar" }, { kind: "bar" }],
+      rows: values.map((v, i) => ({ label: `Q${i + 1}`, values: v }))
+    }
+    for (const width of [390, 768, 1440]) {
+      const { scene, problems } = draw(model, width)
+      expect(codes(problems), `${width}`).not.toContain("overlap")
+      const boxes = scene.marks.filter((k) => k.role === "series" || k.id.endsWith(".value")).map((k) => ({
+        id: k.id,
+        b: Scene.bounds([k])
+      }))
+      const meets = boxes.flatMap((a) =>
+        boxes.filter((c) =>
+          a.id < c.id && a.id.endsWith(".value") && a.b.x < c.b.x + c.b.width - 0.5 &&
+          c.b.x < a.b.x + a.b.width - 0.5 &&
+          a.b.y < c.b.y + c.b.height - 0.5 && c.b.y < a.b.y + a.b.height - 0.5 && !c.id.startsWith(a.id.slice(0, -6))
+        ).map((c) => `${a.id} on ${c.id}`)
+      )
+      expect(meets, `${width}`).toEqual([])
+    }
+    expect(draw(model, 1440).scene.fit.form).toBe("columns")
+  })
+
+  it("writes to Mermaid only what it holds, says what it drops, and never writes a gap as a value", () => {
+    const model: Model = {
+      series: [{ id: "annual", kind: "line", title: "Annual" }, { id: "decade", kind: "line" }, { kind: "bar" }, {
+        kind: "line"
+      }],
+      rows: [
+        { label: "a", values: [1, null, 5, 7], notes: ["", "", "five", ""] },
+        { label: "b", values: [2, 3, null, null] },
+        { label: "c", values: [null, 4, 6, 8] }
+      ]
+    }
+    const { text, problems } = Mermaid.write(mermaid)(model)
+    expect(text).not.toMatch(/\[[^\]]*\b0\b/)
+    const back = read(text).model
+    // Every value written is the model's own: a series up to its first gap, none for a series that starts with one.
+    expect(back.rows.map((r) => r.values)).toEqual([[1, 5, 7], [2, null, null], [null, null, null]])
+    expect(problems.filter((p) => p.code === "lossy").map((p) => [p.severity, p.at])).toEqual([
+      ["info", "/series/annual/id"],
+      ["warning", "/series/decade"],
+      ["warning", "/series/#2"],
+      ["info", "/rows/a/notes/2"],
+      ["warning", "/series/#3"]
+    ])
+  })
+
+  it.effect("drags a single-series bar or line point along the value axis, keeping multi-series rows untouched", () =>
+    Effect.scoped(Effect.gen(function*() {
+      const settle = (n: number) =>
+        Effect.gen(function*() {
+          for (let i = 0; i < n; i++) yield* Effect.yieldNow
+        })
+      const dragRow = (model: Model, row: string, dx: number, dy: number) =>
+        Effect.gen(function*() {
+          const { scene } = yield* Diagram.draw(XyChart)(model, { width: 768 })
+          const b = Scene.bounds([mark(scene, `rows/${row}.#0`)])
+          const at = { x: b.x + b.width / 2, y: b.y + b.height / 2 }
+          const session = yield* Engine.start(XyChart, model, scene, { collection: "rows", id: row }, at)
+          for (let k = 1; k <= 12; k++) {
+            yield* session.move({ x: at.x + (dx * k) / 12, y: at.y + (dy * k) / 12 })
+            yield* settle(60)
+          }
+          return { reach: Drag.reach(session.spec).map((c) => c.key), drop: yield* session.drop }
+        })
+      const valOf = (drop: Drag.Choice | undefined, path: string) => {
+        const op = drop?.patch.find((o) => o.path === path)
+        return op !== undefined && "value" in op && typeof op.value === "number" ? op.value : Number.NaN
+      }
+      // Single-series bar on a fixed axis: pulling up raises the value; pulling far past stops at y.max.
+      const bars: Model = {
+        y: { min: 0, max: 100 },
+        series: [{ kind: "bar" }],
+        rows: [{ label: "Q1", values: [25] }, { label: "Q2", values: [50] }, { label: "Q3", values: [75] }]
+      }
+      const up = yield* dragRow(bars, "Q1", 0, -60)
+      expect(up.reach).toEqual(["value:20", "value:30"])
+      expect(up.drop?.gesture).toBe("value")
+      expect(valOf(up.drop, "/rows/Q1/values/0")).toBeGreaterThan(40)
+      const capped = yield* dragRow(bars, "Q1", 0, -600)
+      expect(valOf(capped.drop, "/rows/Q1/values/0")).toBe(100)
+      // Single-series dense line (bare dots): pulling up raises that point's value.
+      const line: Model = {
+        x: { min: 0, max: 49 },
+        series: [{ kind: "line" }],
+        rows: Array.from({ length: 50 }, (_, i) => ({ label: String(i), values: [315 + i * 2] }))
+      }
+      const pulled = yield* dragRow(line, "25", 0, -40)
+      expect(pulled.drop?.gesture).toBe("value")
+      expect(valOf(pulled.drop, "/rows/25/values/0")).toBeGreaterThan(365)
+      // Multi-series chart: a row holds one value per series, so no single-value drag is offered.
+      const multi: Model = {
+        series: [{ kind: "bar" }, { kind: "line" }],
+        rows: [{ label: "Q1", values: [25, 30] }, { label: "Q2", values: [45, 40] }]
+      }
+      const kept = yield* dragRow(multi, "Q1", 0, -60)
+      expect([kept.reach, kept.drop]).toEqual([[], undefined])
+    })).pipe(Effect.provide(Testing.fixedText())))
 })

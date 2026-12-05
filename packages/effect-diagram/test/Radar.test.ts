@@ -159,4 +159,14 @@ describe("Radar", () => {
       ["unhonored", "/layout/rules/0"]
     ])
   })
+
+  it("draws each curve's dash in its legend swatch, so a sixth curve in the first's colour reads apart", () => {
+    const curves = Array.from({ length: 6 }, (_, i) => ({ id: `c${i}`, values: [1, 2, 3] }))
+    const { scene } = draw({ ...three, curves })
+    const paint = (id: string) => mark(scene, id).paint
+    expect(paint("curves/c5.outline")?.dash).toBeDefined()
+    expect(paint("curves/c5.swatch")?.dash).toEqual(paint("curves/c5.outline")?.dash)
+    expect(paint("curves/c5.swatch")?.stroke).toBe(paint("curves/c0.swatch")?.fill)
+    expect(paint("curves/c0.swatch")?.dash).toBeUndefined()
+  })
 })

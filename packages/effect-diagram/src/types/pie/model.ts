@@ -24,7 +24,7 @@ const share = (max: number, description: string) =>
 export const Model = /*#__PURE__*/ (() =>
   Schema.Struct({
     ...Diagram.fields,
-    slices: Part.collection(Slice, { role: "item", id: "label", label: "label" }).annotate({
+    slices: Part.collection(Slice, { role: "item", id: "label", label: "label", value: "value" }).annotate({
       description: "The parts, clockwise from the top"
     }),
     showData: Schema.optionalKey(Schema.Boolean.annotate({ description: "Write each slice's value with its share" })),

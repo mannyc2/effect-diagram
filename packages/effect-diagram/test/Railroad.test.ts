@@ -1,7 +1,9 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Mermaid from "effect-diagram/Mermaid"
+import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
+import * as Text from "effect-diagram/Text"
 import { Railroad } from "effect-diagram/types/railroad"
 import type { Model_ as Model } from "effect-diagram/types/railroad"
 import { mermaid } from "effect-diagram/types/railroad/mermaid"
@@ -79,6 +81,32 @@ describe("Railroad", () => {
     expect(narrow.scene.width).toBeLessThanOrEqual(390)
   })
 
+  it("paints a rule's pieces, track and words from a look rule, hides a rule, and says what it does not draw", () => {
+    const m = model("railroad-ebnf-beta\na = \"x\" , b ;\nb = \"y\" ;")
+    const look = {
+      rules: [
+        {
+          when: { ids: ["a"] },
+          set: { fill: "danger", stroke: "accentLine", color: "accent", size: "title" as const }
+        },
+        { when: { ids: ["b"] }, set: { hidden: true } }
+      ]
+    }
+    const { problems, scene } = Effect.runSync(
+      Diagram.draw(Railroad)({ ...m, look }, { width: 768 }).pipe(Effect.provide(Testing.fixedText()))
+    )
+    const mine = scene.marks.filter((k) => k.part === "rules/a")
+    expect(mine.filter((k) => k._tag === "Rect" && k.role === "node").map((k) => k.paint?.fill)).toEqual([
+      "danger",
+      "danger"
+    ])
+    expect(mine.filter((k) => k._tag === "Path").every((k) => k.paint?.stroke === "accentLine")).toBe(true)
+    expect(mine.filter((k) => k._tag === "Text").every((k) => k.paint?.fill === "accent")).toBe(true)
+    expect(scene.marks.find((k) => k.id === "rules/a")?.paint?.fill).toBe("none")
+    expect(scene.marks.some((k) => k.part === "rules/b")).toBe(false)
+    expect(problems.filter((p) => p.code === "unhonored").map((p) => p.at)).toEqual(["/look/rules/0/set/size"])
+  })
+
   it("keeps its track, saying why it honours no Nudge", () => {
     // It said every rule unhonored with no reason, and the declarations said every type honours `Nudge`.
     const m = model(docs[0] ?? "")
@@ -86,5 +114,47 @@ describe("Railroad", () => {
     expect(problems.filter((p) => p.at.startsWith("/layout/")).map((p) => [p.code, p.message])).toEqual([
       ["unhonored", "a railroad places its parts itself and honours no Nudge rule: its track is the grammar"]
     ])
+  })
+
+  it("breaks sequences inside a choice, optional or repetition into rows at 390 px without losing words", () => {
+    // Before the fix, only a rule's top-level sequence wrapped; a sequence inside choice, optional or repetition ran
+    // past 390 px (JSON 458 px, URI ABNF 562 px, SemVer 582 px).
+    const words = (s: Scene.Scene) => s.marks.filter((k) => k._tag === "Text").flatMap((k) => k.lines)
+    const grammars = [
+      // Choice (first alt and later alt), optional, and repetitions (0+, 1+, counted).
+      `railroad-abnf-beta
+in-choice = alpha beta gamma delta epsilon / short / alpha beta gamma delta epsilon ;
+in-optional = [ alpha beta gamma delta epsilon ] ;
+in-zero-more = *( alpha beta gamma delta epsilon ) ;
+in-one-more = 1*( alpha beta gamma delta epsilon ) ;
+in-counted = 2*5( alpha beta gamma delta epsilon ) ;`,
+      // RFC 8259 JSON: nested optional and repetition sequences.
+      `railroad-abnf-beta
+object = begin-object [ member *( value-separator member ) ] end-object ;
+array = begin-array [ value *( value-separator value ) ] end-array ;
+member = string name-separator value ;
+number = [ minus ] int [ frac ] [ exp ] ;
+exp = ( "e" / "E" ) [ minus / plus ] 1*DIGIT ;`,
+      // RFC 3986 Appendix A URI ABNF: IPv6address alternatives with nested optional + repetition + sequence.
+      `railroad-abnf-beta
+URI = scheme ":" hier-part [ "?" query ] [ "#" fragment ] ;
+hier-part = "//" authority path-abempty / path-absolute / path-rootless / path-empty ;
+IPv6address = 6( h16 ":" ) ls32 / "::" 5( h16 ":" ) ls32 / [ *4( h16 ":" ) h16 ] "::" ls32 / [ *5( h16 ":" ) h16 ] "::" h16 ;`,
+      // SemVer 2.0.0 BNF: long sequences inside choices.
+      `railroad-ebnf-beta
+valid-semver = version-core | version-core "-" pre-release | version-core "+" build | version-core "-" pre-release "+" build ;
+dot-separated-pre-release-identifiers = pre-release-identifier | pre-release-identifier "." dot-separated-pre-release-identifiers ;
+alphanumeric-identifier = non-digit | non-digit identifier-characters | identifier-characters non-digit | identifier-characters non-digit identifier-characters ;`
+    ]
+    for (const text of grammars) {
+      const m = model(text)
+      const wide = Effect.runSync(Diagram.draw(Railroad)(m).pipe(Effect.provide(Text.layerBuiltin)))
+      const narrow = Effect.runSync(Diagram.draw(Railroad)(m, { width: 390 }).pipe(Effect.provide(Text.layerBuiltin)))
+      expect(wide.scene.width).toBeGreaterThan(390)
+      expect(narrow.scene.width).toBeLessThanOrEqual(390)
+      expect(narrow.problems.map((p) => p.code)).toEqual([])
+      expect(Scene.lint(narrow.scene)).toEqual([])
+      expect(words(narrow.scene)).toEqual(words(wide.scene))
+    }
   })
 })

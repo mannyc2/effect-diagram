@@ -3,9 +3,9 @@
  * terminal is a pill in mono, a nonterminal a box, a special a dashed box in italics; a sequence runs side by side, a
  * choice stacks its alternatives under the first, an optional has a bypass over it, a repetition a loop back under it
  * (and a bypass when it may be skipped), a count other than one or more written under the loop. One form, `tracks`:
- * in a room, a rule's sequence wider than it breaks into rows joined by a line back, and words wrap in their boxes,
- * never in a word. The track is the grammar, so a railroad honours no layout rule, `Nudge` included, and says each is
- * `unhonored`.
+ * in a room, a sequence wider than it — at a rule's top level or inside a choice, optional or repetition — breaks into
+ * rows joined by a line back, and words wrap in their boxes, never in a word. The track is the grammar, so a railroad
+ * honours no layout rule, `Nudge` included, and says each is `unhonored`.
  *
  * Portions ported from Pele 1.13.0 (src/diagrams/railroad/render.ts), Copyright (c) 2026 kepano, MIT License; the
  * licence's text is in test/corpus/LICENSE-pele.
@@ -15,6 +15,7 @@
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import { counted } from "../../internal/keys.ts"
+import { styled } from "../../internal/order.ts"
 import * as Run from "../../internal/run.ts"
 import * as Scenes from "../../internal/scene.ts"
 import { honorsNone } from "../../internal/unhonored.ts"
@@ -23,11 +24,12 @@ import type * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
 import type { Node, Railroad } from "./model.ts"
 
-/** A piece of track: its width, its height over and under the line it enters and leaves by, and how to draw it. */
+/** A piece of track: its width, height over and under its entry line, exit drop (`out`), and how to draw it. */
 interface Box {
   readonly w: number
   readonly up: number
   readonly down: number
+  readonly out?: number
   readonly draw: (x: number, y: number) => void
 }
 type Rule = Railroad["rules"][number]
@@ -96,6 +98,108 @@ const tracker = (marks: Array<Scene.Mark>, mark: (points: Array<number>) => Scen
     const points = open ?? out
     const [x1, y1] = [points[points.length - 2] ?? 0, points[points.length - 1] ?? 0]
     ;(ends.get(x1) ?? ends.set(x1, new Map()).get(x1))?.set(y1, points)
+  }
+}
+
+/** Nested non-empty sequences flattened into one list of steps. */
+const flat = (ns: ReadonlyArray<Node>): Array<Node> =>
+  ns.flatMap((n) => (n.type === "sequence" && n.elements.length > 0 ? flat(n.elements) : [n]))
+
+/** Rows: as many pieces as fit `avail` when `stack`, at least one a row. */
+const pack = (kids: ReadonlyArray<Box>, avail: number, stack: boolean): Array<Array<Box>> => {
+  const rows: Array<Array<Box>> = [[]]
+  for (const k of kids) {
+    const last = rows.at(-1) ?? []
+    const width = last.reduce((s, b) => s + b.w + GAP, 0) + k.w
+    if (stack && last.length > 0 && width > avail) rows.push([k])
+    else last.push(k)
+  }
+  return rows
+}
+
+type Line = (x0: number, y0: number, x1: number, y1: number) => void
+type Track = (p: ReturnType<typeof pen>) => void
+
+/** Pieces side by side, joined by horizontal gaps. */
+const rowOf = (kids: ReadonlyArray<Box>, line: Line): Box => ({
+  w: Math.max(GAP, kids.reduce((s, k) => s + k.w, 0) + GAP * (kids.length - 1)),
+  up: Math.max(0, ...kids.map((k) => k.up)),
+  down: Math.max(0, ...kids.map((k) => k.down)),
+  draw: (x, y) => {
+    if (kids.length === 0) line(x, y, x + GAP, y)
+    kids.forEach((k, i) => {
+      k.draw(x, y)
+      if (i < kids.length - 1) line(x + k.w, y, x + k.w + GAP, y)
+      x += k.w + GAP
+    })
+  }
+})
+
+/** Alternatives stacked under the first, branching out on the left and collecting back into the entry line. */
+const choiceOf = (alts: ReadonlyArray<Box>, line: Line, track: Track): Box => {
+  const W = Math.max(0, ...alts.map((a) => a.w))
+  const at = [0]
+  for (let i = 1; i < alts.length; i++) {
+    const [a, b] = [alts[i - 1], alts[i]]
+    at.push((at[i - 1] ?? 0) + Math.max(2 * R, (a?.down ?? 0) + SEP + (b?.up ?? 0)))
+  }
+  return {
+    w: W + 4 * R,
+    up: alts[0]?.up ?? 0,
+    down: (at.at(-1) ?? 0) + (alts.at(-1)?.down ?? 0),
+    draw: (x, y) => {
+      alts.forEach((a, i) => {
+        const ay = y + (at[i] ?? 0)
+        const ey = ay + (a.out ?? 0)
+        if (i > 0) track(pen(x, y).turn(x + R, y + R, true).to(x + R, ay - R).turn(x + 2 * R, ay, false))
+        else line(x, y, x + 2 * R, y)
+        a.draw(x + 2 * R, ay)
+        line(x + 2 * R + a.w, ey, x + 2 * R + W, ey)
+        if (ey > y) {
+          track(
+            pen(x + 2 * R + W, ey).turn(x + 3 * R + W, ey - R, true).to(x + 3 * R + W, y + R).turn(
+              x + 4 * R + W,
+              y,
+              false
+            )
+          )
+        } else line(x + 2 * R + W, y, x + 4 * R + W, y)
+      })
+    }
+  }
+}
+
+/** Two or more rows of a sequence stacked into one box, joined by return tracks from each row to the next. */
+const stacked = (boxes: ReadonlyArray<Box>, line: Line, track: Track): Box => {
+  const [ys, mids] = [[0], new Array<number>()]
+  for (let i = 0; i < boxes.length - 1; i++) {
+    const [b, next] = [boxes[i], boxes[i + 1]]
+    const mid = (ys[i] ?? 0) + Math.max(2 * R, (b?.down ?? 0) + SEP)
+    mids.push(mid)
+    ys.push(mid + Math.max(2 * R, (next?.up ?? 0) + SEP))
+  }
+  const out = ys.at(-1) ?? 0
+  const w = Math.max(...boxes.map((b, i) => R + b.w + (i < boxes.length - 1 ? R : 0)))
+  return {
+    w,
+    up: boxes[0]?.up ?? 0,
+    down: out + (boxes.at(-1)?.down ?? 0),
+    out,
+    draw: (x, y) => {
+      const rx = x + R
+      line(x, y, rx, y)
+      boxes.forEach((b, i) => {
+        const ry = y + (ys[i] ?? 0)
+        b.draw(rx, ry)
+        const end = rx + b.w
+        if (i === boxes.length - 1) return void line(end, ry, x + w, ry)
+        const [mid, ny] = [y + (mids[i] ?? 0), y + (ys[i + 1] ?? 0)]
+        track(
+          pen(end, ry).turn(end + R, ry + R, true).to(end + R, mid - R).turn(end, mid, false).to(rx, mid)
+            .turn(x, mid + R, true).to(x, ny - R).turn(rx, ny, false)
+        )
+      })
+    }
   }
 }
 
@@ -174,53 +278,11 @@ const ruleOf = (rule: Rule, context: Diagram.Context, marks: Array<Scene.Mark>, 
       }
     }
   }
-  const row = (kids: ReadonlyArray<Box>): Box => ({
-    w: Math.max(GAP, kids.reduce((s, k) => s + k.w, 0) + GAP * (kids.length - 1)),
-    up: Math.max(0, ...kids.map((k) => k.up)),
-    down: Math.max(0, ...kids.map((k) => k.down)),
-    draw: (x, y) => {
-      if (kids.length === 0) line(x, y, x + GAP, y)
-      kids.forEach((k, i) => {
-        k.draw(x, y)
-        if (i < kids.length - 1) line(x + k.w, y, x + k.w + GAP, y)
-        x += k.w + GAP
-      })
-    }
-  })
-  const choice = (alts: ReadonlyArray<Box>): Box => {
-    const W = Math.max(...alts.map((a) => a.w))
-    const at = [0]
-    for (let i = 1; i < alts.length; i++) {
-      const [a, b] = [alts[i - 1], alts[i]]
-      at.push((at[i - 1] ?? 0) + Math.max(2 * R, (a?.down ?? 0) + SEP + (b?.up ?? 0)))
-    }
-    return {
-      w: W + 4 * R,
-      up: alts[0]?.up ?? 0,
-      down: (at.at(-1) ?? 0) + (alts.at(-1)?.down ?? 0),
-      draw: (x, y) => {
-        alts.forEach((a, i) => {
-          const ay = y + (at[i] ?? 0)
-          if (i > 0) track(pen(x, y).turn(x + R, y + R, true).to(x + R, ay - R).turn(x + 2 * R, ay, false))
-          else line(x, y, x + 2 * R, y)
-          a.draw(x + 2 * R, ay)
-          line(x + 2 * R + a.w, ay, x + 2 * R + W, ay)
-          if (i > 0) {
-            track(
-              pen(x + 2 * R + W, ay).turn(x + 3 * R + W, ay - R, true).to(x + 3 * R + W, y + R).turn(
-                x + 4 * R + W,
-                y,
-                false
-              )
-            )
-          } else line(x + 2 * R + W, y, x + 4 * R + W, y)
-        })
-      }
-    }
-  }
+  const row = (kids: ReadonlyArray<Box>): Box => rowOf(kids, line)
   /** Around a box: a line in and out, a bypass over it (`over`), a loop back under it (`under`, with a count). */
   const around = (el: Box, over: boolean, under: boolean, count = ""): Box => {
-    const [top, deep] = [Math.max(el.up + SEP, 2 * R), Math.max(el.down + SEP, 2 * R)]
+    const out = el.out ?? 0
+    const [top, deep] = [Math.max(el.up + SEP, 2 * R), Math.max(el.down + SEP, out + 2 * R)]
     const t = count === "" ? undefined : context.measure({ text: count, font: cap })
     const w = el.w + 4 * R
     return {
@@ -228,9 +290,18 @@ const ruleOf = (rule: Rule, context: Diagram.Context, marks: Array<Scene.Mark>, 
       up: over ? top : el.up,
       down: under ? deep + (t === undefined ? 0 : t.height + 2) : el.down,
       draw: (x, y) => {
+        const ey = y + out
         line(x, y, x + 2 * R, y)
         el.draw(x + 2 * R, y)
-        line(x + 2 * R + el.w, y, x + w, y)
+        if (out > 0) {
+          track(
+            pen(x + 2 * R + el.w, ey).turn(x + 3 * R + el.w, ey - R, true).to(x + 3 * R + el.w, y + R).turn(
+              x + w,
+              y,
+              false
+            )
+          )
+        } else line(x + 2 * R + el.w, y, x + w, y)
         if (over) {
           const [l, r, ty] = [x + R, x + w - R, y - top]
           track(
@@ -241,8 +312,11 @@ const ruleOf = (rule: Rule, context: Diagram.Context, marks: Array<Scene.Mark>, 
         if (under) {
           const [l, r, by] = [x + R, x + 3 * R + el.w, y + deep]
           track(
-            pen(r - R, y).turn(r, y + R, true).to(r, by - R).turn(r - R, by, false).to(l + R, by).turn(l, by - R, true)
-              .to(l, y + R).turn(l + R, y, false)
+            pen(r - R, ey).turn(r, ey + R, true).to(r, by - R).turn(r - R, by, false).to(l + R, by).turn(
+              l,
+              by - R,
+              true
+            ).to(l, y + R).turn(l + R, y, false)
           )
           if (t !== undefined) {
             marks.push({
@@ -263,6 +337,20 @@ const ruleOf = (rule: Rule, context: Diagram.Context, marks: Array<Scene.Mark>, 
       }
     }
   }
+  /** A sequence inside a choice, optional or repetition: one row when it fits, else rows joined by lines back. */
+  const seq = (elements: ReadonlyArray<Node>, avail: number): Box => {
+    const nodes = flat(elements)
+    const first = nodes.map((e) => layout(e, avail))
+    const one = row(first)
+    if (!stack || first.length <= 1 || one.w <= avail) return one
+    const inner = avail - 2 * R
+    const kids = nodes.map((e, i) => {
+      const b = first[i]
+      return b === undefined || b.w > inner ? layout(e, inner) : b
+    })
+    const rows = pack(kids, inner, stack)
+    return rows.length === 1 ? row(kids) : stacked(rows.map(row), line, track)
+  }
   const layout = (node: Node, avail: number): Box => {
     switch (node.type) {
       case "terminal":
@@ -277,9 +365,9 @@ const ruleOf = (rule: Rule, context: Diagram.Context, marks: Array<Scene.Mark>, 
       case "special":
         return leaf(node.text, "special", avail)
       case "sequence":
-        return row(node.elements.map((e) => layout(e, avail)))
+        return seq(node.elements, avail)
       case "choice":
-        return choice(node.alternatives.map((a) => layout(a, avail - 4 * R)))
+        return choiceOf(node.alternatives.map((a) => layout(a, avail - 4 * R)), line, track)
       case "optional":
         return around(layout(node.element, avail - 4 * R), true, false)
       case "repetition": {
@@ -290,7 +378,7 @@ const ruleOf = (rule: Rule, context: Diagram.Context, marks: Array<Scene.Mark>, 
           : min === max
           ? `${min} times`
           : `${min} to ${max} times`
-        const loop = around(layout(node.element, avail - 4 * R), false, max !== 1, count)
+        const loop = around(layout(node.element, avail - (min === 0 ? 8 * R : 4 * R)), false, max !== 1, count)
         return min === 0 ? around(loop, true, false) : loop
       }
     }
@@ -321,15 +409,8 @@ const drawRule = (rule: Rule, context: Diagram.Context, top: number, stack: bool
   })
   const d = rule.definition
   const avail = room - LEAD - 3 * R - 8
-  const kids = d.type === "sequence" ? d.elements.map((e) => r.layout(e, avail)) : [r.layout(d, avail)]
-  // Rows: as many pieces as fit the room, at least one a row.
-  const rows: Array<Array<Box>> = [[]]
-  for (const k of kids) {
-    const last = rows.at(-1) ?? []
-    const width = last.reduce((s, b) => s + b.w + GAP, 0) + k.w
-    if (stack && last.length > 0 && width > avail) rows.push([k])
-    else last.push(k)
-  }
+  const kids = d.type === "sequence" ? flat(d.elements).map((e) => r.layout(e, avail)) : [r.layout(d, avail)]
+  const rows = pack(kids, avail, stack)
   const boxes = rows.map(r.row)
   let y = top + name.height + 6 + (boxes[0]?.up ?? 0)
   let right = 0
@@ -417,9 +498,14 @@ export const drawing: Diagram.Drawing<Railroad> = (model, context) => {
     width = Math.max(width, r.right)
   }
   const empty = Scenes.empty(width + 2 * margin, Math.max(0, y - 20) + 2 * margin)
-  const base = Scenes.translate({ ...empty, marks }, { x: margin, y: margin })
+  // The look's rules on each rule's marks: its pieces' boxes and its start and end take fill, stroke, strokeWidth,
+  // dash and opacity, its track all but fill, its words `color`; `hidden` leaves the rule out but keeps its place.
+  const keyed = model.rules.map((r) => ["rules", r.id, r, `rules/${r.id}`] as const)
+  const look = styled(context.look, "railroad", () => keyed, model.look?.rules, /^#\d+$/)
+  const base = Scenes.translate({ ...empty, marks: look.paint(marks) }, { x: margin, y: margin })
   return Run.done({
     ...base,
+    fit: { ...base.fit, problems: look.problems },
     type: "railroad",
     title: model.title ?? "",
     description: model.description ?? describe(model),

@@ -120,7 +120,10 @@ export const drawing: Diagram.Drawing<Radar> = (model, context) => {
   const fonts = { title: Chart.fontOf(m, "title"), name: Chart.fontOf(m, "caption") }
   const items: Array<Chart.LegendItem> = model.legend === false
     ? []
-    : curves.map((k) => ({ id: k.part, text: name(k.c), swatch: "box", paint: { fill: k.colour }, ...k.tags }))
+    : curves.map((k) => {
+      const paint = { fill: k.colour, ...(k.dash === undefined ? {} : { dash: k.dash }) }
+      return { id: k.part, text: name(k.c), swatch: "box" as const, paint, ...k.tags }
+    })
   const beside = items.length > 0 && settings.direction !== "TB" && settings.direction !== "BT"
   const legendW = Math.max(0, ...items.map((it) => measure({ text: it.text, font: fonts.name }).width)) + 5 * g
   const [lift, pad, legendGap] = [2 * g, 4 * g, gap("legend", 6 * g)]

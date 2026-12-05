@@ -12,6 +12,7 @@
  * @since 1.0.0
  */
 import * as Diagram from "../../Diagram.ts"
+import { drag } from "./drag.ts"
 import { describe, drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
@@ -22,6 +23,7 @@ export const QuadrantChart = /*#__PURE__*/ (() =>
   Diagram.make(Model, {
     ...drawable,
     describe,
+    drag,
     // dprint-ignore: a table, one row per code
     codes: [
       { code: "quadrantChart/empty", severity: "warning", summary: "The chart has no points and no quadrant names." },

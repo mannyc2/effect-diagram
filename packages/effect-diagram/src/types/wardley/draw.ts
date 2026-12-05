@@ -5,7 +5,9 @@
  * on the top edge of the box round its parts; a ring says how a component is sourced (a triangle for the market), a
  * bar beside it that it resists change. Links run between their dots, with arrowheads for their flow; a component
  * heading somewhere has a dashed arrow in the accent to a ring where it goes. A label sits up and right of its dot,
- * or in the next corner no link leaves by, or where `labelOffset` puts it. Notes, numbered annotations (listed under
+ * or in the next corner or side where it covers no line, mark or words and stays inside the axes, or where
+ * `labelOffset` puts it; a link's beside its middle, on either side, or a third of the way along. Where none is
+ * clear it takes the spot that covers least and the drawing says `overlap`. Notes, numbered annotations (listed under
  * the map, or where `annotationsAt` says) and the arrows of forces that speed or slow evolution sit at their places.
  * One form: where the room is narrower than the map, the plot gives up the width and its words wrap. Rules: `Nudge`
  * moves a component, a note, an annotation or a force with its words, a link's line, heads and words following its
@@ -18,7 +20,9 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import { counted, keysOf } from "../../internal/keys.ts"
+import { counted, escape, keysOf } from "../../internal/keys.ts"
+import * as Looks from "../../internal/look.ts"
+import { type Keyed, styled } from "../../internal/order.ts"
 import * as Run from "../../internal/run.ts"
 import * as Scenes from "../../internal/scene.ts"
 import { nudge } from "../../internal/unhonored.ts"
@@ -30,6 +34,10 @@ import type { Wardley } from "./model.ts"
 
 type Node = Wardley["nodes"][number]
 type Pt = { x: number; y: number }
+/** A box as x, y, width and height; a line from x0, y0 to x1, y1. */
+type Box = readonly [number, number, number, number]
+type Line = readonly [number, number, number, number]
+type Spot = { readonly x: number; readonly top: number; readonly anchor: Scene.Text["anchor"] }
 
 const LINKS = { key: "links", id: "id", ends: ["from", "to"] as const }
 const [R, SQUARE, PRESS, PAD, FORCE, HEAD, ARROW] = [6, 10, 24, 15, 60, 20, 7]
@@ -46,6 +54,25 @@ const poly = (pts: ReadonlyArray<number>, closed = false): Scene.Outline => {
 }
 
 const nameOf = (n: Node) => n.label ?? n.id
+
+/** The words' own box inside their halo's. */
+const bare = (b: Box): Box => [b[0] + 3, b[1] + 1, b[2] - 6, b[3] - 2]
+
+const meets = (a: Box, b: Box) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3]
+
+/** Whether a line passes through a box (Liang-Barsky). */
+const crosses = ([x0, y0, x1, y1]: Line, [l, t, w, h]: Box): boolean => {
+  const [dx, dy] = [x1 - x0, y1 - y0]
+  let [lo, hi] = [0, 1]
+  for (const [d, q] of [[-dx, x0 - l], [dx, l + w - x0], [-dy, y0 - t], [dy, t + h - y0]] as const) {
+    if (d === 0) {
+      if (q < 0) return false
+    } else if (d < 0) lo = Math.max(lo, q / d)
+    else hi = Math.min(hi, q / d)
+    if (lo > hi) return false
+  }
+  return true
+}
 
 /** Alt text: the title, the count, the anchors, then each component with where it sits. */
 export const describe = (model: Wardley): string => {
@@ -77,8 +104,10 @@ const canvas = (model: Wardley, context: Diagram.Context, plotW: number, natural
   const points: Record<string, Scene.Point> = {}
   const problems: Array<Problem.Problem> = []
   const late: Array<Scene.Mark> = []
-  // The boxes of words already placed, which a component's words keep clear of.
-  const blocked: Array<readonly [number, number, number, number]> = []
+  // What words keep clear of: the halos of words already placed, the lines, and the marks (with the node they draw).
+  const blocked: Array<Box> = []
+  const lines: Array<Line> = []
+  const solid: Array<{ readonly owner?: string; readonly box: Box }> = []
   const add = (mark: Scene.Mark) => void marks.push(mark)
   /** Words whose box's top is at `top`. */
   const text = (
@@ -111,11 +140,27 @@ const canvas = (model: Wardley, context: Diagram.Context, plotW: number, natural
     const most = Math.max(...text.split(/\s+/).map((w) => context.measure({ text: w, font: f }).width))
     return most <= maxWidth ? t : context.measure({ text, font: f, maxWidth: most })
   }
+  /** The canvas halo's box round words at `x` (by `anchor`) whose top is at `top`. */
+  const back = (b: Text.Box, x: number, top: number, anchor: Scene.Text["anchor"]): Box => {
+    const left = anchor === "middle" ? x - b.width / 2 : anchor === "end" ? x - b.width : x
+    return [left - 3, top - 1, b.width + 6, b.height + 2]
+  }
   return {
     model,
     marks,
     late,
     blocked,
+    lines,
+    solid,
+    back,
+    /**
+     * What words whose halo is the box `b` cover: past the axes, a line or a mark not `own`'s under the halo, other
+     * words under the words themselves; 0 where they are clear.
+     */
+    clash: (b: Box, own?: string) =>
+      (b[0] < 0 || b[1] + b[3] > plotH ? 1 : 0) + lines.filter((l) => crosses(l, b)).length +
+      solid.filter((o) => o.owner !== own && meets(o.box, b)).length +
+      blocked.filter((o) => meets(bare(o), bare(b))).length,
     points,
     problems,
     add,
@@ -131,19 +176,17 @@ const canvas = (model: Wardley, context: Diagram.Context, plotW: number, natural
     /** Words on a canvas halo, painted after every line so that a line under them is hidden there. */
     halo: (...args: Parameters<typeof text>) => {
       const t = text(...args)
-      const [b, x, top] = [args[3], args[5], args[6]]
-      const left = t.anchor === "middle" ? x - b.width / 2 : t.anchor === "end" ? x - b.width : x
-      const back = [left - 3, top - 1, b.width + 6, b.height + 2] as const
-      blocked.push(back)
+      const box = back(args[3], args[5], args[6], t.anchor)
+      blocked.push(box)
       late.push({
         _tag: "Rect",
         id: `${t.id}#back`,
         role: "label",
         part: t.part,
-        x: back[0],
-        y: back[1],
-        width: back[2],
-        height: back[3],
+        x: box[0],
+        y: box[1],
+        width: box[2],
+        height: box[3],
         radius: 3,
         paint: { fill: "canvas" }
       }, t)
@@ -191,6 +234,7 @@ const frame = (c: Canvas): number => {
   const [xt, yt] = [box("Evolution", fonts.bold, undefined), box("Visibility", fonts.bold, undefined)]
   put("axis#evolution", undefined, "axis", xt, fonts.bold, plotW / 2, bottom + 6, "middle")
   put("axis#visibility", undefined, "axis", yt, fonts.bold, 0, -yt.height - 6, "start")
+  c.blocked.push(c.back(yt, 0, -yt.height - 6, "start"))
   return bottom + 6 + xt.height + 12
 }
 
@@ -210,11 +254,21 @@ const places = (c: Canvas) => {
     const y = Y(list.toSorted((a, b) => a.evolution - b.evolution)[0]?.visibility ?? 0)
     const [top, part] = [y - 2 * R, `nodes/${id}`]
     pos.set(id, { x: (left + right) / 2, y: top - SQUARE / 6 })
-    c.rect(`${part}#pipeline`, part, "group", [left - PAD, top, right - left + 2 * PAD, 4 * R], {
-      fill: "subtle",
-      stroke: "border"
-    }, 6)
+    const [bx, bw] = [left - PAD, right - left + 2 * PAD]
+    c.rect(`${part}#pipeline`, part, "group", [bx, top, bw, 4 * R], { fill: "subtle", stroke: "border" }, 6)
+    c.lines.push(
+      [bx, top, bx + bw, top],
+      [bx + bw, top, bx + bw, top + 4 * R],
+      [bx, top + 4 * R, bx + bw, top + 4 * R],
+      [
+        bx,
+        top,
+        bx,
+        top + 4 * R
+      ]
+    )
     if (list.length > 1) c.path(`${part}#through`, part, "decoration", [left, y, right, y], { ...c.edge, dash: DASH })
+    if (list.length > 1) c.lines.push([left, y, right, y])
   }
   const byId = new Map(model.nodes.map((n) => [n.id, n]))
   const anchors = new Map<string, Text.Box>()
@@ -226,20 +280,37 @@ const places = (c: Canvas) => {
     if (parts.has(id)) return SQUARE / Math.SQRT2
     return byId.get(id)?.sourcing === undefined ? R : 2 * R
   }
-  // Corners a line leaves a node by: 1 up and right, 2 down and right, 4 up and left, 8 down and left.
-  const taken = new Map<string, number>()
-  const occupy = (id: string, ux: number, uy: number) => {
-    if (Math.abs(ux) >= 0.25 && Math.abs(uy) >= 0.25) {
-      taken.set(id, (taken.get(id) ?? 0) | (ux > 0 ? (uy < 0 ? 1 : 2) : uy < 0 ? 4 : 8))
-    }
-  }
-  return { pos, parts, byId, anchors, reach, taken, occupy }
+  return { pos, parts, byId, anchors, reach }
 }
 type Places = ReturnType<typeof places>
 
-const links = (c: Canvas, p: Places) => {
+/** The first spot where words `t` cover nothing, else the one that covers least, and whether that one covers aught. */
+const settle = (c: Canvas, t: Text.Box, spots: ReadonlyArray<Spot>, own?: string): readonly [Spot, boolean] => {
+  let [best, least] = [spots[0] ?? { x: 0, top: 0, anchor: "start" as const }, Infinity]
+  for (const spot of spots) {
+    const n = c.clash(c.back(t, spot.x, spot.top, spot.anchor), own)
+    if (n < least) [best, least] = [spot, n]
+    if (n === 0) break
+  }
+  return [best, least > 0]
+}
+
+/** Words that cover something, said: where they had no clear spot, or where they were put (`where`). */
+const said = (c: Canvas, at: string, part: string, where?: string) =>
+  c.problems.push({
+    code: "overlap",
+    severity: "warning",
+    at,
+    message: where === undefined
+      ? `${part}'s label has no spot clear of the lines, the marks, the other words and the axes`
+      : `${part}'s label lies over a line, a mark, other words or an axis, ${where}`
+  })
+
+/** The links' lines and arrowheads, and their words to place once every line and mark is down. */
+const links = (c: Canvas, p: Places): Array<() => void> => {
   const { box, fonts, model } = c
   const keys = keysOf(model.links, LINKS)
+  const named: Array<() => void> = []
   const omitted = (part: string, message: string) =>
     c.problems.push({ code: "omitted", severity: "warning", at: `/${part}`, message })
   model.links.forEach((l, k) => {
@@ -251,8 +322,6 @@ const links = (c: Canvas, p: Places) => {
     const [ux, uy] = d > 0 ? [(b.x - a.x) / d, (b.y - a.y) / d] : [0, 0]
     const [s, e] = [p.reach(l.from, ux, uy), p.reach(l.to, -ux, -uy)]
     if (l.from === l.to || s + e >= d) return omitted(part, `${keys[k]} is not drawn: its ends touch`)
-    p.occupy(l.from, ux, uy)
-    p.occupy(l.to, -ux, -uy)
     const [fw, bw] = [
       l.flow === "forward" || l.flow === "bidirectional",
       l.flow === "backward" || l.flow === "bidirectional"
@@ -263,17 +332,27 @@ const links = (c: Canvas, p: Places) => {
       ...c.edge,
       ...(l.dashed === true ? { dash: DASH } : {})
     })
+    c.lines.push([x0, y0, x1, y1])
     if (fw) arrow(c, `${part}#head`, part, "edge", x1, y1, ux, uy, "edge")
     if (bw) arrow(c, `${part}#tail`, part, "edge", x0, y0, -ux, -uy, "edge")
     if (l.label === undefined || l.label === "") return
-    // Beside the middle of the line, on its upper side.
     const t = box(l.label, fonts.cap, 200)
-    const side = ux >= 0 ? 1 : -1
-    const [px, py] = [uy * side, -ux * side]
-    const away = 5 + (Math.abs(px) * t.width) / 2 + (Math.abs(py) * t.height) / 2
-    const [cx, cy] = [(a.x + b.x) / 2 + px * away, (a.y + b.y) / 2 + py * away]
-    c.halo(`${part}#label`, part, "label", t, fonts.cap, cx, cy - t.height / 2, "middle", "text2")
+    named.push(() => {
+      // Beside the middle of the line, on its upper side, then its lower, then a third of the way along.
+      const side = ux >= 0 ? 1 : -1
+      const along = [[0.5, 1], [0.5, -1], [1 / 3, 1], [2 / 3, 1], [1 / 3, -1], [2 / 3, -1]] as const
+      const spots = along.map(([f, o]): Spot => {
+        const [px, py] = [uy * side * o, -ux * side * o]
+        const away = 5 + (Math.abs(px) * t.width) / 2 + (Math.abs(py) * t.height) / 2
+        const [cx, cy] = [a.x + (b.x - a.x) * f + px * away, a.y + (b.y - a.y) * f + py * away]
+        return { x: cx, top: cy - t.height / 2, anchor: "middle" }
+      })
+      const [at, covered] = settle(c, t, spots)
+      c.halo(`${part}#label`, part, "label", t, fonts.cap, at.x, at.top, "middle", "text2")
+      if (covered) said(c, `/links/${escape(keys[k] ?? "")}`, part)
+    })
   })
+  return named
 }
 
 /** A filled arrowhead, its tip at x, y, pointing along ux, uy (Look's arrow marker, drawn as a mark). */
@@ -307,8 +386,10 @@ const heading = (c: Canvas, p: Places, n: Node, x: number, y: number, part: stri
       dash: DASH
     })
     arrow(c, `${part}#evolve-head`, part, "decoration", ex, ey, ux, uy, "accent")
+    c.lines.push([x + ux * s, y + uy * s, ex, ey])
   }
   c.ring(`${part}#heading`, part, "decoration", tx, ty, R, { fill: "canvas", ...accent })
+  c.solid.push({ box: [tx - R, ty - R, 2 * R, 2 * R] })
 }
 
 /** A component's marks: its dot or square, its sourcing, its inertia, and its press target. */
@@ -333,15 +414,20 @@ const dot = (c: Canvas, p: Places, n: Node, x: number, y: number, part: string) 
       ...edge
     })
   } else c.ring(`${part}#dot`, part, "decoration", x, y, R, { fill: "canvas", ...edge })
+  const r = n.sourcing !== undefined ? 2 * R : p.parts.has(n.id) ? SQUARE / 2 : R
+  c.solid.push({ owner: n.id, box: [x - r, y - r, 2 * r, 2 * r] })
   if (n.inertia === true) {
     const off = (p.parts.has(n.id) ? SQUARE / 2 : R) + 10 + (n.sourcing === undefined ? 0 : R + 4)
     c.rect(`${part}#inertia`, part, "decoration", [x + off, y - R, 4, 2 * R], { fill: "strong" })
+    c.solid.push({ box: [x + off, y - R, 4, 2 * R] })
   }
   c.rect(part, part, "node", [x - PRESS / 2, y - PRESS / 2, PRESS, PRESS], { fill: "none" }, PRESS / 2)
 }
 
-const nodes = (c: Canvas, p: Places) => {
+/** The nodes' marks, and their words to place once every line and mark is down. */
+const nodes = (c: Canvas, p: Places): Array<() => void> => {
   const { box, fonts } = c
+  const words: Array<() => void> = []
   for (const n of c.model.nodes) {
     const at = p.pos.get(n.id)
     if (at === undefined) continue
@@ -356,30 +442,43 @@ const nodes = (c: Canvas, p: Places) => {
       const [cx, cy] = [x + (ox ?? 0), y + (oy ?? -3)]
       const [w, h] = [Math.max(PRESS, b.width + 10), Math.max(PRESS, b.height)]
       c.rect(part, part, "node", [cx - w / 2, cy - h / 2, w, h], { fill: "none" })
-      c.halo(`${part}#label`, part, "label", b, fonts.strong, cx, cy - b.height / 2, "middle")
+      // Its words stand where it is: blocked now, so that no other words are put on them.
+      c.blocked.push(c.back(b, cx, cy - b.height / 2, "middle"))
+      words.push(() => c.halo(`${part}#label`, part, "label", b, fonts.strong, cx, cy - b.height / 2, "middle"))
       continue
     }
     dot(c, p, n, x, y, part)
     const b = box(nameOf(n), fonts.body)
     const lift = 8 + (n.sourcing === undefined ? 0 : 10)
-    if (ox !== undefined || oy !== undefined) {
-      c.halo(`${part}#label`, part, "label", b, fonts.body, x + (ox ?? lift), y + (oy ?? -lift) - b.ascent, "start")
-    } else if (n.pipeline !== undefined && p.parts.has(n.pipeline)) {
-      c.halo(`${part}#label`, part, "label", b, fonts.body, x, y + 2 * R + 4, "middle")
-    } else {
-      // Up and right, unless a line leaves that way or words are there; then the next free corner.
-      const busy = p.taken.get(n.id) ?? 0
-      const corners = [1, 2, 4, 8].filter((k) => (busy & k) === 0)
-      const clear = (k: number) => {
-        const [l, t] = [k <= 2 ? x + lift : x - lift - b.width, k === 1 || k === 4 ? y - lift - b.height : y + lift]
-        return !c.blocked.some((o) => l < o[0] + o[2] && o[0] < l + b.width && t < o[1] + o[3] && o[1] < t + b.height)
-      }
-      const corner = corners.find(clear) ?? corners[0] ?? 1
-      const [right, up] = [corner <= 2, corner === 1 || corner === 4]
-      const top = up ? y - lift - b.height : y + lift
-      c.halo(`${part}#label`, part, "label", b, fonts.body, right ? x + lift : x - lift, top, right ? "start" : "end")
-    }
+    const [above, below, beside] = [y - lift - b.height, y + lift, y - b.height / 2]
+    // Where its author puts it, or under its pipeline's box; else up and right, then the other corners, the sides,
+    // above and below.
+    const [authored, inside] = [
+      ox !== undefined || oy !== undefined,
+      n.pipeline !== undefined && p.parts.has(n.pipeline)
+    ]
+    const where = authored ? "where its author put it" : inside ? "under its pipeline's box" : undefined
+    const spots: ReadonlyArray<Spot> = authored
+      ? [{ x: x + (ox ?? lift), top: y + (oy ?? -lift) - b.ascent, anchor: "start" }]
+      : inside
+      ? [{ x, top: y + 2 * R + 4, anchor: "middle" }]
+      : [
+        { x: x + lift, top: above, anchor: "start" },
+        { x: x + lift, top: below, anchor: "start" },
+        { x: x - lift, top: above, anchor: "end" },
+        { x: x - lift, top: below, anchor: "end" },
+        { x: x + lift + 2, top: beside, anchor: "start" },
+        { x: x - lift - 2, top: beside, anchor: "end" },
+        { x, top: above, anchor: "middle" },
+        { x, top: below, anchor: "middle" }
+      ]
+    words.push(() => {
+      const [at, covered] = settle(c, b, spots, n.id)
+      c.halo(`${part}#label`, part, "label", b, fonts.body, at.x, at.top, at.anchor)
+      if (covered) said(c, `/nodes/${escape(n.id)}`, part, where)
+    })
   }
+  return words
 }
 
 /** Notes, where their authors put them: first, so that a component's words keep clear of them. */
@@ -457,8 +556,8 @@ const plot = (model: Wardley, context: Diagram.Context, plotW: number, naturalW:
   const legend = frame(c)
   const p = places(c)
   notes(c, p)
-  links(c, p)
-  nodes(c, p)
+  const [named, words] = [links(c, p), nodes(c, p)]
+  for (const place of [...named, ...words]) place()
   extras(c, legend)
   c.marks.push(...c.late)
   // The author's nudges: a part and its words move; a link's line, heads and words follow its ends; a pipeline's box
@@ -505,7 +604,11 @@ export const drawing: Diagram.Drawing<Wardley> = (model, context) => {
   const top = margin + (title === undefined ? 0 : title.height + 12)
   const width = Math.max(b.width, title?.width ?? 0) + 2 * margin
   const empty = Scenes.empty(width, top + b.height + margin)
-  const base = Scenes.translate({ ...empty, marks: c.marks, points: c.points }, { x: margin - b.x, y: top - b.y })
+  const look = looked(model, context.look)
+  const base = Scenes.translate({ ...empty, marks: look.paint(c.marks), points: c.points }, {
+    x: margin - b.x,
+    y: top - b.y
+  })
   const heading: ReadonlyArray<Scene.Mark> = title === undefined ? [] : [{
     _tag: "Text",
     id: "title",
@@ -525,8 +628,37 @@ export const drawing: Diagram.Drawing<Wardley> = (model, context) => {
     description: model.description ?? describe(model),
     marks: [...heading, ...base.marks],
     layout: c.layout,
-    fit: { ...base.fit, problems: c.problems }
+    fit: { ...base.fit, problems: [...c.problems, ...look.problems] }
   })
+}
+
+/**
+ * The look's rules on each part's marks: a component's dot takes fill, stroke, strokeWidth, dash and opacity, its lines
+ * (a link, the evolve arrow) all but fill and an arrowhead the stroke as its fill, its words `color`; `hidden` leaves
+ * the part out but keeps its place; what else a rule sets is said `unhonored`.
+ */
+const looked = (model: Wardley, look: Look.Look) => {
+  const at = (key: string, list: ReadonlyArray<unknown>) =>
+    keysOf(list, { key, id: "id" }).map((k, i) => [key, k, list[i], `${key}/${k}`] as const)
+  const keyed: Keyed = [
+    ...model.nodes.map((n) => ["nodes", n.id, n, `nodes/${n.id}`] as const),
+    ...keysOf(model.links, LINKS).map((k, i) => ["links", k, model.links[i], `links/${k}`] as const),
+    ...at("notes", model.notes ?? []),
+    ...at("annotations", model.annotations ?? []),
+    ...at("forces", model.forces ?? [])
+  ]
+  const kit = styled(look, "wardley", () => keyed, model.look?.rules, /^#dot$/)
+  const [style, parts] = [Looks.styler(look, "wardley"), new Map(keyed.map(([c, k, e, n]) => [n, [c, k, e] as const]))]
+  const head = (k: Scene.Mark): Scene.Mark => {
+    const at = k.part === undefined || !/#(head|tail|evolve-head)$/.test(k.id) ? undefined : parts.get(k.part)
+    const stroke = at === undefined ? undefined : style(...at, k.role).stroke
+    return stroke === undefined ? k : { ...k, paint: { ...k.paint, fill: stroke } }
+  }
+  const any = Looks.rulesOf(look, "wardley").some((r) => r.when.state === undefined)
+  return {
+    paint: (marks: ReadonlyArray<Scene.Mark>) => (any ? kit.paint(marks).map(head) : marks),
+    problems: kit.problems
+  }
 }
 
 /** One form: the plot gives up the width the room lacks, so the ladder lays it out once. */

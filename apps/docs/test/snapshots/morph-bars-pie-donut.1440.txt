@@ -10,9 +10,9 @@ axis.value.title Text 32 88.3 start "lines" widths=27.7 font=12/600 "Geist ED" f
 grid.0 Path 82.4 424 364.3 424 646.1 424 928 424 fill=none stroke=grid strokeWidth=1
 axis.0 Text 74.4 428.3 end "0" widths=8.1 font=12/500 "Geist ED" fill=text2
 grid.1 Path 82.4 365.8 364.3 365.8 646.1 365.8 928 365.8 fill=none stroke=grid strokeWidth=1
-axis.1 Text 74.4 370.1 end "4,000" widths=34.3 font=12/500 "Geist ED" fill=text2
+axis.1 Text 74.4 370.1 end "4000" widths=31.8 font=12/500 "Geist ED" fill=text2
 grid.2 Path 82.4 307.6 364.3 307.6 646.1 307.6 928 307.6 fill=none stroke=grid strokeWidth=1
-axis.2 Text 74.4 311.9 end "8,000" widths=34.3 font=12/500 "Geist ED" fill=text2
+axis.2 Text 74.4 311.9 end "8000" widths=31.7 font=12/500 "Geist ED" fill=text2
 grid.3 Path 82.4 249.5 364.3 249.5 646.1 249.5 928 249.5 fill=none stroke=grid strokeWidth=1
 axis.3 Text 74.4 253.7 end "12,000" widths=39.2 font=12/500 "Geist ED" fill=text2
 grid.4 Path 82.4 191.3 364.3 191.3 646.1 191.3 928 191.3 fill=none stroke=grid strokeWidth=1

@@ -17,6 +17,7 @@ import * as Color from "./color.ts"
 import { picks } from "./keys.ts"
 import * as Looks from "./look.ts"
 import { line } from "./scene.ts"
+import { UNDRAWN } from "./unhonored.ts"
 
 const K = 0.5523
 
@@ -236,8 +237,6 @@ export const tinter = (look: Look.Look) => {
 /** Each part a drawing names: its collection, its key, its element, and its name in the scene (`tasks/a`). */
 export type Keyed = ReadonlyArray<readonly [collection: string, key: string, element: unknown, name: string]>
 
-/** What a look rule sets that the family does not draw: words are measured before, and no part takes a shape. */
-const UNDRAWN = ["size", "weight", "font", "shape", "head", "tail", "icon"] as const
 const SHAPES = /^\/(box|bar|dot|lane)$/
 
 /**

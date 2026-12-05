@@ -127,6 +127,12 @@ classDef hot fill:#f96,stroke-width:2px,font-size:20px;`)
       ["warning", "/nodes/a"],
       ["warning", "/nodes/c"]
     ])
+    const longName = "A section whose name runs on and on, far past the width of its box"
+    const cut = draw(model(`treemap-beta\n"${longName}"\n    "a": 1`), 390)
+    expect(cut.problems.find((p) => p.code === "overflow")).toMatchObject({
+      severity: "warning",
+      message: `${longName}'s name is cut short`
+    })
     const narrow = draw(m, 390).scene
     expect(narrow.width).toBeLessThanOrEqual(390)
   })

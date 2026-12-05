@@ -1,7 +1,7 @@
 {
   // The gates, the yardstick and its probes. Probes reach a worktree's modules by computed paths, typed loosely.
   "extends": "../tsconfig.base.json",
-  "compilerOptions": { "types": ["bun", "node"] },
+  "compilerOptions": { "types": ["bun", "node"], "noPropertyAccessFromIndexSignature": false },
   "include": ["."],
   "exclude": ["fixtures", "audit/harness.js"]
 }

@@ -6,10 +6,10 @@ import { edit, page } from "./code/genui-page-edit.ts"
 // The drawing the character's edit adds, as the edit writes it.
 const [op] = edit.ops
 const block = op?.op === "add" ? op.value : undefined
-const text = typeof block === "object" && block !== null && "diagram" in block &&
-    typeof block.diagram === "object" && block.diagram !== null && "text" in block.diagram &&
-    typeof block.diagram.text === "string"
-  ? block.diagram.text
+const diagram = typeof block === "object" && block !== null && "diagram" in block ? block["diagram"] : undefined
+const text = typeof diagram === "object" && diagram !== null && "text" in diagram &&
+    typeof diagram["text"] === "string"
+  ? diagram["text"]
   : undefined
 if (text === undefined) throw new Error("genui-page-edit: the plain guide's edit e1 no longer adds a drawing")
 

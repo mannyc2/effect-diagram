@@ -38,5 +38,5 @@ for (const line of fs.readFileSync(file, "utf8").split("\n")) {
 const out = path.join(import.meta.dirname, "../src/catalog.json")
 fs.writeFileSync(out, `${JSON.stringify(rows, null, 1)}\n`)
 console.log(
-  `${rows.length} catalog rows (${rows.filter((r) => r.needs !== undefined).length} need a capability) -> ${out}`
+  `${rows.length} catalog rows (${rows.filter((r) => r["needs"] !== undefined).length} need a capability) -> ${out}`
 )

@@ -2060,7 +2060,7 @@
  "lines": {
   "note": "Code lines (loc.py: no blanks, no comments). The package total is the sum of the rows; a type may run up to 25% over its row while its family's sum holds.",
   "package": {
-   "budget": 40900,
+   "budget": 36492,
    "point": 36311,
    "band": [
     25054,
@@ -2081,7 +2081,9 @@
    },
    "kind": "estimated from measured spikes",
    "basis": "extrapolate.py over the spiked types (pooled family ratios, coverage-adjusted, today's kit shares included), measured core, kits and testing, and estimated modules, core growth for the 28 unspiked types, unbuilt declared names and the line form (see source.lines). `simulated` draws the unknown ratios per family from the spiked types (F: families with no spiked type; B: every family) and the estimates over their ranges; re-run after each family's first port",
-   "rule": "the sum of the step rows (lines.steps); each row is measured lines (plus later spikes' growth) or the extrapolated point, plus 10%"
+   "rule": "the sum of the step rows (lines.steps); each row is measured lines (plus later spikes' growth) or the extrapolated point, plus 10%",
+   "measured": 36492,
+   "lowered": "2026-12-05, step 15 cleanup (1a3dcfa3): lowered 40,900 -> 36,492 to measured package code lines by bun run lines"
   },
   "types": {
    "flowchart": {
@@ -2329,75 +2331,105 @@
   },
   "steps": {
    "2 Model": {
-    "budget": 2260,
+    "budget": 2146,
     "kind": "measured 1,632 + estimated 58 (29-117); plus random edits' own row, 90 (its first measurement, 74 code lines in testing/index.ts, plus 10%, rounded up to 10; FRICTION.md, 2026-12-02: lines, step 2 Model, 1,860 -> 1,950); plus the declared describe, network and layoutHonest, in the row's measured basis and never built, and Diagram.codes, the lead's addition, 270 (lane exports: +281 code lines by lines.ts at 6e99d1dc, the row's 15 left, rounded up to 10; FRICTION.md, 2026-12-03: lines, step 2 Model, 1,950 -> 2,220); FRICTION.md, 2026-12-04: lines, step 2 Model, 2,220 -> 2,250, step 5 Fit, 470 -> 490, and step 7 Flowchart, 1,640 -> 1,660 (lane near: DrawOptions.previous honoured): the nearStill law, +22 code lines, 2,241 by lines.ts at e890fa12, rounded up to 10",
-    "measured": 2258,
-    "raised": "FRICTION.md, 2026-12-04: lines, step 2 Model, 2,250 -> 2,260 (lane fixes-f merged with rewrite 77e117c5: +2,258 by lines.ts, rounded up to 10)"
+    "measured": 2146,
+    "raised": "FRICTION.md, 2026-12-04: lines, step 2 Model, 2,250 -> 2,260 (lane fixes-f merged with rewrite 77e117c5: +2,258 by lines.ts, rounded up to 10)",
+    "lowered": "2026-12-05, step 15 cleanup (1a3dcfa3): lowered 2,260 -> 2,146 to measured code lines by bun run lines"
    },
    "3 Paint": {
-    "budget": 2180,
+    "budget": 2142,
     "raised": "FRICTION.md, 2026-12-04: lines, step 3 Paint and type swimlane, and bytes, nineteen rows (lane fixes-e): 2,040 -> 2,180 (+2,172 code lines by lines.ts at 278ff7a5, rounded up to 10); earlier FRICTION.md, 2026-12-04: lines, step 3 Paint, and bytes, nineteen rows (lane speed-4: the overlap check's spans): 2,020 -> 2,040 (+2,031 code lines by bench/gates/lines.ts, rounded up to 10); earlier FRICTION.md, 2026-12-04: lines, step 3 Paint, and bytes ., the board page, the eventmodeling and kanban pages from Mermaid, and the gitgraph and journey pages, draw only (lane speed-4: the overlap check's chord skip): 2,010 -> 2,020 (2,011 by lines.ts at 175cbaa6, rounded up to 10); earlier FRICTION.md, 2026-12-04: lines, step 3 Paint, 1,970 -> 2,010 (lane fixes: Scenes.legible, text that reads on an author's colours, in the shared paint path; 2,004 by lines.ts, rounded up to 10)",
-    "kind": "measured 1,208 + estimated 537 (303-1,014); plus scene snapshots' own row, 50 (its first measurement, 44 code lines in testing/index.ts, plus 10%, rounded up to 10; FRICTION.md, 2026-12-02: lines, step 3 Paint, 1,920 -> 1,970)"
+    "kind": "measured 1,208 + estimated 537 (303-1,014); plus scene snapshots' own row, 50 (its first measurement, 44 code lines in testing/index.ts, plus 10%, rounded up to 10; FRICTION.md, 2026-12-02: lines, step 3 Paint, 1,920 -> 1,970)",
+    "measured": 2142,
+    "lowered": "2026-12-05, step 15 cleanup (1a3dcfa3): lowered 2,180 -> 2,142 to measured code lines by bun run lines"
    },
    "4 Layout": {
-    "budget": 4030,
-    "kind": "measured 3,315 + estimated 345 (227-599)"
+    "budget": 3721,
+    "kind": "measured 3,315 + estimated 345 (227-599)",
+    "measured": 3721,
+    "lowered": "2026-12-05, step 15 cleanup (1a3dcfa3): lowered 4,030 -> 3,721 to measured code lines by bun run lines"
    },
    "5 Fit": {
-    "budget": 510,
+    "budget": 495,
     "raised": "FRICTION.md, 2026-12-04: lines, step 5 Fit, and bytes, seventeen rows (lane speed-4 merged with rewrite d0d457b6): 490 -> 510 (+506 code lines by bench/gates/lines.ts, rounded up to 10)",
-    "kind": "measured; FRICTION.md, 2026-12-03: lines, step 5 Fit, 310 -> 340 (lane follow-ups: the pipeline's range check, 338 code lines by lines.ts, rounded up to 10); FRICTION.md, 2026-12-03: lines, step 5 Fit, 340 -> 470 (lane exports: the declared scenes and prefixes, in the row's measured basis and never built, 467 code lines by lines.ts, rounded up to 10); FRICTION.md, 2026-12-04: lines, step 2 Model, 2,220 -> 2,250, step 5 Fit, 470 -> 490, and step 7 Flowchart, 1,640 -> 1,660 (lane near: DrawOptions.previous honoured): Fit's hand-off of the last scene and the pipeline's context, +18 code lines, 487 by lines.ts at e890fa12, rounded up to 10"
+    "kind": "measured; FRICTION.md, 2026-12-03: lines, step 5 Fit, 310 -> 340 (lane follow-ups: the pipeline's range check, 338 code lines by lines.ts, rounded up to 10); FRICTION.md, 2026-12-03: lines, step 5 Fit, 340 -> 470 (lane exports: the declared scenes and prefixes, in the row's measured basis and never built, 467 code lines by lines.ts, rounded up to 10); FRICTION.md, 2026-12-04: lines, step 2 Model, 2,220 -> 2,250, step 5 Fit, 470 -> 490, and step 7 Flowchart, 1,640 -> 1,660 (lane near: DrawOptions.previous honoured): Fit's hand-off of the last scene and the pipeline's context, +18 code lines, 487 by lines.ts at e890fa12, rounded up to 10",
+    "measured": 495,
+    "lowered": "2026-12-05, step 15 cleanup (1a3dcfa3): lowered 510 -> 495 to measured code lines by bun run lines"
    },
    "6 Read": {
-    "budget": 810,
-    "kind": "measured 474 + estimated 260 (150-420)"
+    "budget": 767,
+    "kind": "measured 474 + estimated 260 (150-420)",
+    "measured": 767,
+    "lowered": "2026-12-05, step 15 cleanup (1a3dcfa3): lowered 810 -> 767 to measured code lines by bun run lines"
    },
    "7 Flowchart": {
-    "budget": 1660,
+    "budget": 1585,
     "raised": "FRICTION.md, 2026-12-04: lines, step 2 Model, 2,220 -> 2,250, step 5 Fit, 470 -> 490, and step 7 Flowchart, 1,640 -> 1,660 (lane near: DrawOptions.previous honoured): the kit's Graph.previous, +21 code lines, 1,655 by lines.ts at e890fa12, rounded up to 10; earlier FRICTION.md, 2026-12-04: lines, step 7 Flowchart, 1,560 -> 1,640, and type swimlane, 150 -> 180 (lane ex-graphs-grid's follow-up: the stacked form, its groups, Kit.Spec.narrow and a name wrapped at its rows; 1,640 by lines.ts at c4030dc2 (a self loop's label, +1), rounded up to 10); earlier FRICTION.md, 2026-12-04: lines, step 7 Flowchart, 1,550 -> 1,560 (the lead's merge of lanes exports and speed-3: 1,556 by lines.ts on the merged tree, rounded up to 10)",
-    "kind": "measured / coverage (spike built 922 lines at 64% of features); FRICTION.md, 2026-12-03: bytes ./types/flowchart/mermaid, 56,400 -> 56,800, and lines, step 7 Flowchart, 1,540 -> 1,550 (lane speed-3: the forms' needs and the measured parts kept for the attempt's draw, 1,549 code lines by lines.ts, rounded up to 10)"
+    "kind": "measured / coverage (spike built 922 lines at 64% of features); FRICTION.md, 2026-12-03: bytes ./types/flowchart/mermaid, 56,400 -> 56,800, and lines, step 7 Flowchart, 1,540 -> 1,550 (lane speed-3: the forms' needs and the measured parts kept for the attempt's draw, 1,549 code lines by lines.ts, rounded up to 10)",
+    "measured": 1585,
+    "lowered": "2026-12-05, step 15 cleanup (1a3dcfa3): lowered 1,660 -> 1,585 to measured code lines by bun run lines"
    },
    "8a Graphs": {
-    "budget": 3600,
-    "kind": "measured / coverage: class; estimated: swimlane, state, er, requirement, usecase, agentflow; core growth allowance 320 (estimated: 47 lines a type, as the spikes measured); reset at step 8a by extrapolate.py with class measured (graphs' pooled ratios 0.27 type, 0.52 reader; NOTES, Step 8a)"
+    "budget": 3177,
+    "kind": "measured / coverage: class; estimated: swimlane, state, er, requirement, usecase, agentflow; core growth allowance 320 (estimated: 47 lines a type, as the spikes measured); reset at step 8a by extrapolate.py with class measured (graphs' pooled ratios 0.27 type, 0.52 reader; NOTES, Step 8a)",
+    "measured": 3177,
+    "lowered": "2026-12-05, step 15 cleanup (1a3dcfa3): lowered 3,600 -> 3,177 to measured code lines by bun run lines"
    },
    "8b Grid": {
-    "budget": 3470,
-    "kind": "estimated: block, c4, architecture; core growth allowance 160 (estimated: 47 lines a type, as the spikes measured)"
+    "budget": 1886,
+    "kind": "estimated: block, c4, architecture; core growth allowance 160 (estimated: 47 lines a type, as the spikes measured)",
+    "measured": 1886,
+    "lowered": "2026-12-05, step 15 cleanup (1a3dcfa3): lowered 3,470 -> 1,886 to measured code lines by bun run lines"
    },
    "8c Order": {
-    "budget": 5510,
-    "kind": "measured / coverage: sequence, gantt; estimated: gitGraph, timeline, journey, eventmodeling, kanban; core growth allowance 260 (estimated: 47 lines a type, as the spikes measured)"
+    "budget": 5509,
+    "kind": "measured / coverage: sequence, gantt; estimated: gitGraph, timeline, journey, eventmodeling, kanban; core growth allowance 260 (estimated: 47 lines a type, as the spikes measured)",
+    "measured": 5509,
+    "lowered": "2026-12-05, step 15 cleanup (1a3dcfa3): lowered 5,510 -> 5,509 to measured code lines by bun run lines"
    },
    "8d Trees": {
-    "budget": 1730,
+    "budget": 1570,
     "kind": "estimated: mindmap, treeView, ishikawa, treemap; core growth allowance 210 (estimated: 47 lines a type, as the spikes measured)",
-    "measured": 1569,
-    "measuredAt": "step 8d, bun bench/gates/lines.ts at eb155ff5: +1,569 net; plus 10%, rounded up to 10, is the row's 1,730"
+    "measured": 1570,
+    "measuredAt": "step 8d, bun bench/gates/lines.ts at eb155ff5: +1,569 net; plus 10%, rounded up to 10, is the row's 1,730",
+    "lowered": "2026-12-05, step 15 cleanup (1a3dcfa3): lowered 1,730 -> 1,570 to measured code lines by bun run lines"
    },
    "8e Charts": {
-    "budget": 6610,
-    "kind": "measured / coverage: pie, xychart; estimated: radar, quadrantChart, sankey, venn; core growth allowance 210 (estimated: 47 lines a type, as the spikes measured); chart kit measured 364 (s4)"
+    "budget": 4775,
+    "kind": "measured / coverage: pie, xychart; estimated: radar, quadrantChart, sankey, venn; core growth allowance 210 (estimated: 47 lines a type, as the spikes measured); chart kit measured 364 (s4)",
+    "measured": 4775,
+    "lowered": "2026-12-05, step 15 cleanup (1a3dcfa3): lowered 6,610 -> 4,775 to measured code lines by bun run lines"
    },
    "8f Maps, strips, info": {
-    "budget": 3180,
-    "kind": "estimated: wardley, cynefin, railroad, packet, info; core growth allowance 260 (estimated: 47 lines a type, as the spikes measured)"
+    "budget": 3009,
+    "kind": "estimated: wardley, cynefin, railroad, packet, info; core growth allowance 260 (estimated: 47 lines a type, as the spikes measured)",
+    "measured": 3009,
+    "lowered": "2026-12-05, step 15 cleanup (1a3dcfa3): lowered 3,180 -> 3,009 to measured code lines by bun run lines"
    },
    "9 Motion": {
-    "budget": 620,
-    "kind": "measured 360 + estimated 160 (100-300); plus TestMotion's own row, 40 (its first measurement, 36 code lines: testing/motion.ts 34, its export 1, Motion.frames 1, plus 10%, rounded up to 10; FRICTION.md, 2026-12-02: lines, step 9 Motion, 580 -> 620)"
+    "budget": 593,
+    "kind": "measured 360 + estimated 160 (100-300); plus TestMotion's own row, 40 (its first measurement, 36 code lines: testing/motion.ts 34, its export 1, Motion.frames 1, plus 10%, rounded up to 10; FRICTION.md, 2026-12-02: lines, step 9 Motion, 580 -> 620)",
+    "measured": 593,
+    "lowered": "2026-12-05, step 15 cleanup (1a3dcfa3): lowered 620 -> 593 to measured code lines by bun run lines"
    },
    "10 Drag and Board": {
-    "budget": 3100,
-    "kind": "measured 2,099 (s5 drag algebra 1,755: Drag 278, internal/drag 785, internal/dragGen 339, testing/drag 351, testing/index 2; s1 board 344) + estimated 620 (456-884): board 283, drag's two motion features 167, what the declarations promise beyond s5 170 (U-drag-algebra); plus TestSession's own row, 100 (its first measurement, 87 code lines in testing/session.ts, plus 10%, rounded up to 10; FRICTION.md, 2026-12-02: lines, step 10 Drag and Board, 3,000 -> 3,100)"
+    "budget": 2663,
+    "kind": "measured 2,099 (s5 drag algebra 1,755: Drag 278, internal/drag 785, internal/dragGen 339, testing/drag 351, testing/index 2; s1 board 344) + estimated 620 (456-884): board 283, drag's two motion features 167, what the declarations promise beyond s5 170 (U-drag-algebra); plus TestSession's own row, 100 (its first measurement, 87 code lines in testing/session.ts, plus 10%, rounded up to 10; FRICTION.md, 2026-12-02: lines, step 10 Drag and Board, 3,000 -> 3,100)",
+    "measured": 2663,
+    "lowered": "2026-12-05, step 15 cleanup (1a3dcfa3): lowered 3,100 -> 2,663 to measured code lines by bun run lines"
    },
    "11 Png, Agent, Cli": {
-    "budget": 1450,
-    "kind": "estimated; plus TestAgent's own row, 70 (its first measurement, 58 code lines in testing/agent.ts, its entry in package.json, plus 10%, rounded up to 10; FRICTION.md, 2026-12-03: lines, step 11 Png, Agent, Cli, 1,380 -> 1,450)"
+    "budget": 1396,
+    "kind": "estimated; plus TestAgent's own row, 70 (its first measurement, 58 code lines in testing/agent.ts, its entry in package.json, plus 10%, rounded up to 10; FRICTION.md, 2026-12-03: lines, step 11 Png, Agent, Cli, 1,380 -> 1,450)",
+    "measured": 1396,
+    "lowered": "2026-12-05, step 15 cleanup (1a3dcfa3): lowered 1,450 -> 1,396 to measured code lines by bun run lines"
    },
    "12 UI": {
-    "budget": 1080,
-    "kind": "measured 376 + estimated 466 (351-639); plus feature 65, copy as an image through Png (FRICTION.md, 2026-12-03: lines, step 12 UI, 930 -> 980); plus the description written without Effect UI's Markdown parser, 1,048 by bench/gates/lines.ts (FRICTION.md, 2026-12-04: lines, step 12 UI, 980 -> 1,050); plus the live region in words and the forms' scoped names, 1,072 by bench/gates/lines.ts at 94a6715b (FRICTION.md, 2026-12-04: lines, the trees family's rows, 1,480 -> 1,510, and step 12 UI, 1,050 -> 1,080 (lane fixes-b))"
+    "budget": 1060,
+    "kind": "measured 376 + estimated 466 (351-639); plus feature 65, copy as an image through Png (FRICTION.md, 2026-12-03: lines, step 12 UI, 930 -> 980); plus the description written without Effect UI's Markdown parser, 1,048 by bench/gates/lines.ts (FRICTION.md, 2026-12-04: lines, step 12 UI, 980 -> 1,050); plus the live region in words and the forms' scoped names, 1,072 by bench/gates/lines.ts at 94a6715b (FRICTION.md, 2026-12-04: lines, the trees family's rows, 1,480 -> 1,510, and step 12 UI, 1,050 -> 1,080 (lane fixes-b))",
+    "measured": 1060,
+    "lowered": "2026-12-05, step 15 cleanup (1a3dcfa3): lowered 1,080 -> 1,060 to measured code lines by bun run lines"
    }
   }
  },

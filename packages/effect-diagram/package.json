@@ -851,6 +851,7 @@
   ],
   "publishConfig": {
     "access": "public",
+    "provenance": true,
     "tag": "beta"
   },
   "scripts": {

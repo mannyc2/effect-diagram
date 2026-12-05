@@ -27,6 +27,27 @@ export const clean = (raw: string): string => {
   )
 }
 
+/** Quotes a string with backslash escapes for `\\`, `"` and newlines. */
+export const escapeQuote = (s: string): string =>
+  `"${s.replace(/\\/g, "\\\\").replace(/"/g, "\\\"").replace(/\n/g, "\\n")}"`
+
+/** The keys whose values are defined; undefined when none is. */
+export const defined = (o: Record<string, unknown>): Record<string, unknown> | undefined => {
+  const given = Object.entries(o).filter(([, v]) => v !== undefined)
+  return given.length === 0 ? undefined : Object.fromEntries(given)
+}
+
+const META = /^(?:title\s+(.*)|accTitle\s*:\s*(.*)|accDescr\s*(?::\s*(.*)|\{([^}]*)\}))$/s
+/** Reads a `title`, `accTitle:` or `accDescr:`/`accDescr { ... }` line into `m`, or returns undefined. */
+export const readMeta = <M extends Titled>(m: M, t: string): M | undefined => {
+  const meta = META.exec(t)
+  if (meta === null) return undefined
+  const [, title, acc, said, block] = meta
+  return title !== undefined || acc !== undefined
+    ? { ...m, title: (title ?? acc ?? "").trim() }
+    : { ...m, description: (said ?? block ?? "").trim().replace(/\n\s+/g, "\n") }
+}
+
 /** A label as Mermaid text: quoted, a markdown string when it holds emphasis, quotes and `#` as entities. */
 export const quote = (s: string): string => {
   const t = s.replace(/#(?=\w+;)/g, "#35;").replace(/"/g, "#quot;")

@@ -171,23 +171,15 @@ export const hyp = (a: Point, b: Point): number => {
 const inBox = (b: Box, p: Point) => p.x >= b.x && p.x <= b.x + b.width && p.y >= b.y && p.y <= b.y + b.height
 const boxOf = (m: Mark | undefined): Box | undefined => (m === undefined ? undefined : Scenes.bounds([m]))
 
-/** The part's main mark: the one whose id is the part's key. */
-/** A part's main mark: the mark named as the part, else its first node mark (a commit's dot). */
-export const mainMark = (scene: Scene.Scene, part: string): Mark | undefined => {
-  let node: Mark | undefined
-  for (const m of scene.marks) {
-    if (m.id === part) return m
-    if (node === undefined && m.part === part && m.role === "node") node = m
-  }
-  return node
-}
+/** A part's main mark: the mark named as the part, else its first node or series mark (a commit's dot, a bar). */
+export const mainMark = (scene: Scene.Scene, part: string): Mark | undefined => mainMarks(scene).get(part)
 
 /** Every part's main mark, in one pass and in the scene's order. */
 export const mainMarks = (scene: Scene.Scene): Map<string, Mark> => {
   const out = new Map<string, Mark>()
   for (const m of scene.marks) {
     if (m.part === undefined) continue
-    if (m.id === m.part || (m.role === "node" && !out.has(m.part))) out.set(m.part, m)
+    if (m.id === m.part || ((m.role === "node" || m.role === "series") && !out.has(m.part))) out.set(m.part, m)
   }
   return out
 }

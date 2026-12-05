@@ -29,8 +29,7 @@ import type * as Board from "../Board.ts"
 import * as Diagram from "../Diagram.ts"
 import { pressedAt, viewOf } from "../internal/board.ts"
 import type { Viewed } from "../internal/board.ts"
-import { hash } from "../internal/hash.ts"
-import { pathData, safeHref } from "../internal/scene.ts"
+import { num, pathData, safeHref } from "../internal/scene.ts"
 import type * as Look from "../Look.ts"
 import * as Motion from "../Motion.ts"
 import type * as Png from "../Png.ts"
@@ -40,7 +39,6 @@ import * as Text from "../Text.ts"
 const FALLBACK = `ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`
 const HIDDEN = "position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap"
 const FADED = 0.2
-const num = (v: number): string => String(Math.round(v * 100) / 100 || 0)
 /** A token's variable as `Svg` names it: letters, digits and `-` kept, any other character as `_<hex>_`. */
 const ident = (t: string): string => t.replace(/[^A-Za-z0-9-]/g, (c) => `_${c.charCodeAt(0).toString(16)}_`)
 
@@ -310,7 +308,7 @@ const forms = <Msg>(
 ) => {
   const sorted = [...drawings].sort((a, b) => a.from - b.from)
   // Named for the drawing's breakpoints: a drawing beside it on the page with others takes none of its rules.
-  const scope = hash(sorted.map((d) => d.from).join())
+  const scope = sorted.map((d) => num(d.from).replace(".", "_")).join("-")
   const name = (i: number) => `ed-r${i}-${scope}`
   const rules = sorted.map((d, i) => {
     const next = sorted[i + 1]

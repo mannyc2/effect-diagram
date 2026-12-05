@@ -58,30 +58,31 @@ const problemsOf = (e: Problem.DiagramError): ReadonlyArray<Problem.Problem> =>
  * An agent connected to a session's board for the life of the scope, its verbs served by the handlers in context.
  * @stability unstable
  */
-export const make = <M, E>(diagram: Diagram.Diagram<M, E>) =>
-(
-  session: TestSession<M>,
-  options?: { readonly name?: string | undefined }
-): Effect.Effect<TestAgent, never, Scope.Scope | Agent.Refs | Rpc.ToHandler<Agent.Verbs>> =>
-  Effect.gen(function*() {
-    const [verbs, refs] = [yield* RpcTest.makeClient(Agent.Verbs), yield* Agent.Refs]
-    const encode = Schema.encodeSync(diagram)
-    const by = `agent:${options?.name ?? "test"}`
-    let seen = 0
-    return {
-      verbs,
-      look: Effect.map(session.state, (s) => {
-        seen = s.version
-        return { ref: refs.put({ type: diagram.name, model: encode(s.model) }), version: s.version }
-      }),
-      propose: (patch, base) =>
-        Effect.gen(function*() {
-          const r = yield* Effect.result(session.board.edit(patch, { base: base ?? seen, by }))
-          yield* session.settle
-          const { version } = yield* session.state
-          return Result.isSuccess(r)
-            ? { ok: true, version, problems: [] }
-            : { ok: false, version, problems: problemsOf(r.failure) }
-        })
-    }
-  })
+export const make = <M, E>(diagram: Diagram.Diagram<M, E>) => {
+  const encode = Schema.encodeSync(diagram)
+  return (
+    session: TestSession<M>,
+    options?: { readonly name?: string | undefined }
+  ): Effect.Effect<TestAgent, never, Scope.Scope | Agent.Refs | Rpc.ToHandler<Agent.Verbs>> =>
+    Effect.gen(function*() {
+      const [verbs, refs] = [yield* RpcTest.makeClient(Agent.Verbs), yield* Agent.Refs]
+      const by = `agent:${options?.name ?? "test"}`
+      let seen = 0
+      return {
+        verbs,
+        look: Effect.map(session.state, (s) => {
+          seen = s.version
+          return { ref: refs.put({ type: diagram.name, model: encode(s.model) }), version: s.version }
+        }),
+        propose: (patch, base) =>
+          Effect.gen(function*() {
+            const r = yield* Effect.result(session.board.edit(patch, { base: base ?? seen, by }))
+            yield* session.settle
+            const { version } = yield* session.state
+            return Result.isSuccess(r)
+              ? { ok: true, version, problems: [] }
+              : { ok: false, version, problems: problemsOf(r.failure) }
+          })
+      }
+    })
+}

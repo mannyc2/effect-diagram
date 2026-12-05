@@ -992,9 +992,9 @@ const frame = (p: Prep, at: Placed, c: Canvas): Scene.Scene => {
   const [dx, dy] = [Math.max(0, margin - bounds.x), Math.max(0, top - bounds.y)]
   let width = Math.max(placed.width + margin, bounds.x + bounds.width) + dx + margin
   let bottom = Math.max(placed.height + top, bounds.y + bounds.height) + dy
-  const out = dx === 0 && dy === 0
-    ? all
-    : [...Scenes.translate({ ...Scenes.empty(0, 0), marks: all }, { x: dx, y: dy }).marks]
+  const shift = (ms: ReadonlyArray<Scene.Mark>, x: number, y: number) =>
+    x === 0 && y === 0 ? [...ms] : ms.map((m) => Scenes.move(m, x, y))
+  const out = shift(all, dx, dy)
   if (title !== undefined) {
     width = Math.max(width, title.width + 2 * margin)
     out.unshift({
@@ -1018,9 +1018,7 @@ const frame = (p: Prep, at: Placed, c: Canvas): Scene.Scene => {
   // A drawing past its room by no more than ROUNDING (its parts' sizes rounded up to whole pixels) takes the excess
   // from its margins: rounding never passes the room, so it never scales a drawing. Past that, the ladder tightens.
   const give = room !== undefined && width > room && width - room <= ROUNDING ? (width - room) / 2 : 0
-  const marks = give === 0
-    ? out
-    : [...Scenes.translate({ ...Scenes.empty(0, 0), marks: out }, { x: -give, y: 0 }).marks]
+  const marks = shift(out, -give, 0)
   width -= 2 * give
   const points: Record<string, Scene.Point> = { center: { x: width / 2, y: (bottom + margin) / 2 } }
   p.nodes.forEach((n, i) => {

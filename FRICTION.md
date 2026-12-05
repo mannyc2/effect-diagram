@@ -4565,3 +4565,123 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
 - Checked: the gate passes at the ceiling (`bun bench/gates/bytes.ts`: ok, 407 weighed), and fails with the ceiling
   set under the row (92,000: "board page: its row 92,900 B is over the user's ceiling 92,000").
 - Not brought back at step 15.
+
+## 2026-12-04: four types' own warning codes (`gantt/dropped-ref`, `eventmodeling/dropped-ref`, `gitGraph/same-id`, `journey/score`) (lane fixes-f)
+
+- Step and commit: 8c, 64858298 (`types/{eventmodeling,gantt,gitgraph,journey}/index.ts`, with their readers/drawers);
+  the brief's item 2, lead ruling Group B1 to B4.
+- Why: under the strict severity rule — one problem code keeps one severity everywhere so callers reading
+  `Problem.codes` or `Diagram.codes` can trust a code's severity — four places that previously reused an error code
+  (`dangling-ref`, `duplicate-id`, `wrong-value`) at `warning` while continuing to read or draw take their own
+  namespaced warning code instead:
+  - `gantt/dropped-ref`: gantt's Mermaid reader drops an `after` or `until` that names no task, keeping its retarget
+    fix to the nearest task within reach.
+  - `eventmodeling/dropped-ref`: eventmodeling's Mermaid reader drops a source, data block, note or specification that
+    names no part.
+  - `gitGraph/same-id`: gitGraph's plan warns when two commits share a Mermaid id (Mermaid keeps only the later),
+    keeping its label-removal fix.
+  - `journey/score`: journey's draw warns when a task score lies outside 1..5 (drawn at the nearer end), keeping its
+    clamp fix.
+- Declaration diff:
+
+  ```diff
+  --- a/packages/effect-diagram/src/types/eventmodeling/index.ts
+  +++ b/packages/effect-diagram/src/types/eventmodeling/index.ts
+     Diagram.make(Model, {
+       ...drawable,
+       describe,
+  +    // dprint-ignore: a table, one row per code
+  +    codes: [
+  +      { code: "eventmodeling/dropped-ref", severity: "warning", summary: "A source, data block, note or specification that names no part, dropped on read." }
+  +    ],
+       guide: {
+
+  --- a/packages/effect-diagram/src/types/gantt/index.ts
+  +++ b/packages/effect-diagram/src/types/gantt/index.ts
+         { code: "gantt/vert-milestone", severity: "warning", summary: "A task that is both a line down the chart and a milestone: drawn as the line." },
+  -      { code: "gantt/tick-interval", severity: "warning", summary: "A tick interval that is not a count and a unit (1week, 2day): round steps are drawn.", fix: "removes it" }
+  +      { code: "gantt/tick-interval", severity: "warning", summary: "A tick interval that is not a count and a unit (1week, 2day): round steps are drawn.", fix: "removes it" },
+  +      { code: "gantt/dropped-ref", severity: "warning", summary: "An after or until that names no task, dropped on read.", fix: "retargets it to the nearest other task within reach" }
+       ],
+
+  --- a/packages/effect-diagram/src/types/gitgraph/index.ts
+  +++ b/packages/effect-diagram/src/types/gitgraph/index.ts
+       codes: [
+  -      { code: "gitGraph/refused", severity: "warning", summary: "A branch start, merge, cherry-pick, parent or checkout the history does not allow.", fix: "removes it" }
+  +      { code: "gitGraph/refused", severity: "warning", summary: "A branch start, merge, cherry-pick, parent or checkout the history does not allow.", fix: "removes it" },
+  +      { code: "gitGraph/same-id", severity: "warning", summary: "Two commits share a Mermaid id: Mermaid keeps only the later.", fix: "removes the later commit's label" }
+       ],
+
+  --- a/packages/effect-diagram/src/types/journey/index.ts
+  +++ b/packages/effect-diagram/src/types/journey/index.ts
+     Diagram.make(Model, {
+       ...drawable,
+       describe,
+  +    // dprint-ignore: a table, one row per code
+  +    codes: [
+  +      { code: "journey/score", severity: "warning", summary: "A task score outside 1 to 5, drawn at the nearer end.", fix: "clamps it to 1 or 5" }
+  +    ],
+       guide: {
+  ```
+- API report: unchanged (`bun bench/gates/api.ts` ok).
+- API.md: unchanged (the types' `codes` arrays are runtime values on `Diagram`, not TypeScript type changes).
+
+## 2026-12-04: `Diagram.prefixes` unread text reports `omitted` warning instead of `syntax` warning (lane fixes-f)
+
+- Step and commit: 5, ac9b8951 (`internal/json.ts` and `internal/streams.ts`); the brief's item 2, lead ruling
+  Group B6.
+- Why: `syntax` is an `error` in `Problem.codes`. While JSON text is still streaming into `Diagram.prefixes`, bytes
+  outside the complete parts drawn so far are not a syntax error — they are parts not yet drawn, which is `omitted`
+  (`warning`). Text that genuinely fails to parse still raises a `syntax` error.
+- Doc diff, internal/streams.ts:
+
+  ```diff
+   /**
+    * Draws the complete parts of JSON text as it streams in (an LLM writing a model): after each chunk that completes a
+    * part, the text so far from its first `{`, a part half written left for a later chunk and the open lists and objects
+  - * closed, salvaged and drawn as `scenes` draws a model. While any of the text lies outside what is drawn, a `syntax`
+  + * closed, salvaged and drawn as `scenes` draws a model. While any of the text lies outside what is drawn, an `omitted`
+    * warning says how much is; text that does not read leaves the drawing where it last read, with a `syntax` error.
+    */
+   export const prefixes = <M, E>(self: Diagram<M, E>) =>
+  ```
+- API report: unchanged (`bun bench/gates/api.ts` ok).
+- API.md: the lead's to regenerate (doc wording on `Diagram.prefixes`).
+
+## 2026-12-04: bytes, thirteen rows and the docs page /e/check-every-problem-code (lane fixes-f)
+
+- Step and commit: 2 (c208bce7, `internal/check.ts` misspelt `Schema.Literals` fix), 3 (8b23b903, 90aa50cb,
+  `internal/scene.ts` and `internal/look.ts` `wrong-value` error), 5 (ac9b8951, `Fit.ts` `omitted` warning), 6
+  (88f0a017, 023fd8a4, `Mermaid.ts` directive `lossy` message), 8c (64858298, four new `Diagram.codes` rows), and 13
+  (dfb18331, `check-every-problem-code` raising all 50 types' own codes in a second board); measured at cf906403
+  (merged with rewrite fe6e637b); the rows in the commit that adds this entry.
+- Measurement: `bun bench/gates/bytes.ts` at cf906403 (2026-12-04): 14 failing, 415 weighed. Each failing row, its
+  row before -> measured -> new row (rounded up to 100 B):
+  - entries: `.` 125,700 -> 125,741 -> 125,800; `./Board` 44,500 -> 44,537 -> 44,600; `./Mermaid` 9,700 -> 9,723 ->
+    9,800; `./types/gitgraph` 11,400 -> 11,415 -> 11,500; `./types/journey` 9,600 -> 9,634 -> 9,700;
+    `./types/kanban/mermaid` 18,300 -> 18,352 -> 18,400
+  - `board page` 93,300 -> 93,333 -> 93,400 (under the 93,500 B ceiling, ledger U-board-93; +48 B against rewrite
+    fe6e637b's 93,285)
+  - Mermaid pages: `flowchart page, from Mermaid` 77,000 -> 77,038 -> 77,100; `eventmodeling page, from Mermaid`
+    39,500 -> 39,554 -> 39,600; `gitgraph page, from Mermaid` 40,200 -> 40,244 -> 40,300;
+    `journey page, from Mermaid` 36,500 -> 36,574 -> 36,600; `kanban page, from Mermaid` 36,100 -> 36,175 -> 36,200;
+    `timeline page, from Mermaid` 37,000 -> 37,041 -> 37,100
+  - docs page `/e/check-every-problem-code` 14,500 -> 22,917 -> 23,000 (13,120 at first measurement d72a2390 with 31
+    built-in codes alone; now raises and draws all 81 codes — 31 built-in plus 50 types' own — across two kanban
+    boards with runnable code and no page JS)
+- Cause: `internal/check.ts`'s `Schema.Literals` + `Keys.inReach` fix (+21 B on `board page` and across every entry
+  and Mermaid page that loads `check.ts`); the severity checks in `Fit.ts`, `internal/look.ts` and `internal/scene.ts`
+  (+27 B net on `board page` after `internal/compose.ts` dropped `nearest`); `Mermaid.ts`'s first-directive tracking
+  for `lossy` messages (+20 to +40 B on `./Mermaid` and the `from Mermaid` pages); the new `Diagram.codes` rows in
+  `types/gitgraph/index.ts`, `types/journey/index.ts` and `types/eventmodeling/index.ts`; and item 8's 50 additional
+  models and second SVG board on `/e/check-every-problem-code`.
+- Smaller changes tried: passing `{ severity: "error" }` at the outside-scene raise in `internal/scene.ts` instead of
+  branching on code names in `say` saved 4 lines and 4 B on `board page` (93,337 -> 93,333, 90aa50cb); storing the
+  first directive's span and type in locals instead of a tuple in `Mermaid.ts` saved 2 B on `./Mermaid` and 16 B on
+  `flowchart page, from Mermaid` (023fd8a4); dropping `nearest` from `internal/compose.ts` (item 3, 265daf1f) offset
+  part of item 2's cost on `board page`; collapsing `choice` in `internal/check.ts` to one `error(...)` call saved
+  9 B on `board page` (93,324) but cost 7 lines in step 2 (`2,249 / 2,250`) and still exceeded 93,300, so `choice`
+  stayed at its shorter line count.
+- Win it back: `choice` in `internal/check.ts` can merge its two `error(...)` returns once step 2 has line room; the
+  order types' `from Mermaid` rows had 6 to 75 B of room left on rewrite and recover with any shared Mermaid or check
+  shrinkage.

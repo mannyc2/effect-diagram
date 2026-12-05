@@ -78,7 +78,7 @@ describe("XyChart", () => {
     )
     expect(model.legend).toBe(false)
     expect(model.rows.map((r) => r.values)).toEqual([[1], [2]])
-    expect(codes(problems).sort()).toEqual(["lossy", "lossy"])
+    expect(problems.map((p) => [p.code, p.severity])).toEqual([["lossy", "info"], ["lossy", "info"]])
   })
 
   it("writes what the model holds back as Mermaid and config", () => {

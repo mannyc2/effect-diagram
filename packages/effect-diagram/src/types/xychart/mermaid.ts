@@ -178,7 +178,7 @@ const finish = (model: XyChart, cx: Grammar.Context<XyChart>): XyChart => {
     if (p.points.length > n) {
       const past = p.points.slice(n).map((x) => x.value)
       const message = `${name} has ${p.points.length} values for ${n} categories: ${past.join(", ")} not kept`
-      cx.report({ code: "lossy", severity: "warning", at: `/series/${i}`, message, span: p.span })
+      cx.report({ code: "lossy", severity: "info", at: `/series/${i}`, message, span: p.span })
     }
     if (p.kind === "bar" && p.points.some((x) => x.note !== "")) {
       cx.report({

@@ -21,6 +21,7 @@ import * as Compose from "../../internal/compose.ts"
 import * as Kit from "../../internal/graph.ts"
 import { counted } from "../../internal/keys.ts"
 import * as Run from "../../internal/run.ts"
+import { kidsOf } from "../../internal/treeReader.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
 import type * as Problem from "../../Problem.ts"
@@ -58,15 +59,9 @@ const NONE: Fit.Need = { width: 0, smallestText: 0 }
 
 /** The kit's spec and context for a model, with each idea's children, the roots and the branches grown before. */
 const kit = (model: Mindmap, context: Diagram.Context) => {
-  const ids = new Set(model.nodes.map((n) => n.id))
-  const parentOf = (n: Node) => (n.parent !== n.id && ids.has(n.parent ?? "") ? n.parent : undefined)
-  const kids = new Map<string, Array<Node>>()
-  for (const n of model.nodes) {
-    const p = parentOf(n)
-    if (p !== undefined) kids.set(p, [...(kids.get(p) ?? []), n])
-  }
-  const roots = model.nodes.filter((n) => parentOf(n) === undefined)
-  // Look rules see each node's depth, 0 at a root.
+  const kids = kidsOf(model.nodes)
+  const roots = kids.get(undefined) ?? []
+  const isRoot = new Set(roots)
   const depth = new Map<string, number>()
   const down = (n: Node, d: number): void => {
     if (depth.has(n.id)) return
@@ -74,7 +69,6 @@ const kit = (model: Mindmap, context: Diagram.Context) => {
     for (const c of kids.get(n.id) ?? []) down(c, d + 1)
   }
   for (const r of roots) down(r, 0)
-  // Two-sided: the branches after the cut that best halves a root's leaves (the later, on a tie) grow before it.
   const count = new Map<string, number>()
   const leaves = (n: Node): number => {
     const known = count.get(n.id)
@@ -97,9 +91,14 @@ const kit = (model: Mindmap, context: Diagram.Context) => {
       })
       for (const c of list.slice(cut)) before.add(c.id)
       const back = list.slice(cut).map((c) => `lines/${c.id}`)
-      // A branch before the root meets its line on the side that faces the root, as a branch after it does.
-      if (back.length > 0) rules.push({ _tag: "Port", lines: back, end: "from", side: "before" })
-      if (back.length > 0) rules.push({ _tag: "Port", lines: back, end: "to", side: "after" })
+      if (back.length > 0) {
+        rules.push({ _tag: "Port", lines: back, end: "from", side: "before" }, {
+          _tag: "Port",
+          lines: back,
+          end: "to",
+          side: "after"
+        })
+      }
     }
   }
   const spec: Kit.Spec = {
@@ -111,14 +110,22 @@ const kit = (model: Mindmap, context: Diagram.Context) => {
       id: n.id,
       element: { ...n, depth: depth.get(n.id) },
       label: (n.label ?? n.id).replace(/<br\s*\/?>/gi, "\n"),
-      shape: n.shape !== undefined ? SHAPES[n.shape] : parentOf(n) === undefined || kids.has(n.id) ? "stadium" : "text"
+      shape: n.shape !== undefined ? SHAPES[n.shape] : isRoot.has(n) || kids.has(n.id) ? "stadium" : "text"
     })),
-    edges: model.nodes.flatMap((n): Array<Kit.EdgeSpec> => {
-      const p = parentOf(n)
-      if (p === undefined) return []
-      const [from, to] = [`nodes/${p}`, `nodes/${n.id}`]
-      return [{ key: `lines/${n.id}`, id: n.id, element: n, from, to, line: "solid", head: "none", tail: "none" }]
-    }),
+    edges: model.nodes.flatMap((n): Array<Kit.EdgeSpec> =>
+      isRoot.has(n) || n.parent === undefined
+        ? []
+        : [{
+          key: `lines/${n.id}`,
+          id: n.id,
+          element: n,
+          from: `nodes/${n.parent}`,
+          to: `nodes/${n.id}`,
+          line: "solid",
+          head: "none",
+          tail: "none"
+        }]
+    ),
     groups: []
   }
   const m = context.look.metrics

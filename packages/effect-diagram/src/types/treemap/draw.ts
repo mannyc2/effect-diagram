@@ -20,6 +20,7 @@ import { counted } from "../../internal/keys.ts"
 import * as Looks from "../../internal/look.ts"
 import * as Run from "../../internal/run.ts"
 import * as Scenes from "../../internal/scene.ts"
+import { kidsOf } from "../../internal/treeReader.ts"
 import { honorsNone } from "../../internal/unhonored.ts"
 import type * as Look from "../../Look.ts"
 import type * as Problem from "../../Problem.ts"
@@ -42,8 +43,8 @@ interface Box {
   head: number
 }
 
-// A section's header, tall and short.
 const [HEADER, SHORT] = [28, 18]
+const SMALL = "'s name is not drawn: its box is too small"
 const SPEC = /^(?:.?[<>=^])?([-+( ])?(\$)?0?\d*(,)?(?:\.(\d+))?(~)?([a-zA-Z%])?$/
 
 /** Numbers as d3's format writes them, the parts Mermaid's treemap takes: `$`, `,`, a precision, `f % d e`. */
@@ -115,12 +116,7 @@ const squarify = (
 
 /** Each node's box, its nodes in order, its branch, its size: a section's is its nodes', a leaf's its value. */
 const grow = (model: Treemap) => {
-  const ids = new Set(model.nodes.map((n) => n.id))
-  const kids = new Map<string | undefined, Array<Node>>()
-  for (const n of model.nodes) {
-    const p = n.parent !== n.id && ids.has(n.parent ?? "") ? n.parent : undefined
-    kids.set(p, [...(kids.get(p) ?? []), n])
-  }
+  const kids = kidsOf(model.nodes)
   let leaves = 0
   const box = (n: Node, series: number, depth: number): Box => {
     const list = (kids.get(n.id) ?? []).map((c) => box(c, series, depth + 1))
@@ -177,32 +173,44 @@ export const drawing: Diagram.Drawing<Treemap> = (model, context) => {
       placed.push(b)
     }
   }
-  place(roots, margin, top, W, H)
-  for (let i = 0; i < placed.length; i++) {
-    const b = placed[i]
-    if (b === undefined || b.kids.length === 0) continue
-    const tall = b.h - HEADER - side >= 12 ? HEADER : SHORT
-    b.head = b.w > Math.max(24, 2 * side) && b.h - tall - side >= 8 ? tall : 0
-    if (b.head > 0) place(b.kids, b.x + side, b.y + b.head, b.w - 2 * side, b.h - b.head - side)
-    else place(b.kids, b.x, b.y, b.w, b.h)
+  const tile = () => {
+    place(roots, margin, top, W, H)
+    for (let i = 0; i < placed.length; i++) {
+      const b = placed[i]
+      if (b === undefined || b.kids.length === 0) continue
+      const tall = b.h - HEADER - side >= 12 ? HEADER : SHORT
+      b.head = b.w > Math.max(24, 2 * side) && b.h - tall - side >= 8 ? tall : 0
+      if (b.head > 0) place(b.kids, b.x + side, b.y + b.head, b.w - 2 * side, b.h - b.head - side)
+      else place(b.kids, b.x, b.y, b.w, b.h)
+    }
   }
+  tile()
   const [fmt, shows] = [formatter(model.valueFormat ?? ","), model.showValues !== false]
-  const marks: Array<Scene.Mark> = []
-  const problems: Array<Problem.Problem> = []
-  const palette: Record<string, Scene.Swatch> = {}
-  const points: Record<string, Scene.Point> = {}
+  const [marks, problems]: [Array<Scene.Mark>, Array<Problem.Problem>] = [[], []]
+  const [palette, points]: [Record<string, Scene.Swatch>, Record<string, Scene.Point>] = [{}, {}]
   const said = new Set<string>()
   const say = (code: "omitted" | "overflow", n: Node, what: string) => {
     said.add(n.id)
     problems.push({ code, severity: "warning", at: `/nodes/${n.id}`, message: `${n.name ?? n.id}${what}` })
   }
   const text = (id: string, box: Text.Box, f: Text.Font, x: number, y: number, anchor: Anchor, fill = "text") => {
-    const [{ lines, widths }, part] = [box, id === "title" ? undefined : id.split("#")[0]]
+    const part = id === "title" ? undefined : id.split("#")[0]
     const role = id === "title" ? "title" as const : "label" as const
-    marks.push({ _tag: "Text", id, role, part, x, y: y + box.ascent, lines, widths, font: f, anchor, paint: { fill } })
+    marks.push({
+      _tag: "Text",
+      id,
+      role,
+      part,
+      x,
+      y: y + box.ascent,
+      lines: box.lines,
+      widths: box.widths,
+      font: f,
+      anchor,
+      paint: { fill }
+    })
   }
   if (title !== undefined) text("title", title, heading, margin, margin, "start")
-  // Each branch's colour as a wash, by a token the scene's palette carries.
   const wash = (k: number) => {
     const all = look.light.categorical
     const css = all[k % all.length] ?? look.light.accent
@@ -210,78 +218,99 @@ export const drawing: Diagram.Drawing<Treemap> = (model, context) => {
     palette[token] ??= Looks.tint(look, css).swatch
     return token
   }
-  for (const b of placed) {
+  const short = (n: Node, name: string, t: Text.Box, f: Text.Font, limit: number): Text.Box | undefined => {
+    if (t.width <= limit + 0.01 && (!t.truncated || t.lines.length > 1)) return t
+    for (let k = name.length - 1; k >= 3; k--) {
+      const cut = measure({ text: `${name.slice(0, k).replace(/[\s.-]+$/, "")}…`, font: f })
+      if (cut.width <= limit + 0.01) return { ...cut, truncated: true }
+    }
+    say("omitted", n, SMALL)
+  }
+  const labelTail = (n: Node, value: string, drewVal: boolean, cut: boolean) => {
+    if (!drewVal && value !== "") say("omitted", n, "'s value is not drawn: its box is too small")
+    if (cut) say("overflow", n, "'s name is cut short")
+  }
+  const paintSection = (b: Box, key: string, name: string, value: string, f: Text.Font, ink: string, muted: string) => {
+    if (b.head === 0) return say("omitted", b.n, SMALL)
+    const across = b.w - 2 * side - 4
+    const v = value !== "" && b.head === HEADER ? measure({ text: value, font: small }) : undefined
+    const limit = v !== undefined && across - v.width - 12 >= 3 * small.size ? across - v.width - 12 : across
+    const label = short(b.n, name, measure({ text: name, font: f, maxWidth: limit, maxLines: 1 }), f, limit)
+    if (label === undefined) return
+    const mid = b.y + b.head / 2
+    text(`${key}#label`, label, f, b.x + side + 2, mid - label.height / 2, "start", ink)
+    const drewVal = v !== undefined && limit < across
+    if (drewVal) text(`${key}#value`, v, small, b.x + b.w - side - 2, mid - v.height / 2, "end", muted)
+    labelTail(b.n, value, drewVal, label.truncated)
+  }
+  const paintLeaf = (
+    b: Box,
+    key: string,
+    name: string,
+    value: string,
+    weight: (f: Text.Font) => Text.Font,
+    ink: string,
+    muted: string
+  ) => {
+    if (b.h - 4 < small.size * (small.lineHeight ?? 1.25)) return say("omitted", b.n, SMALL)
+    const across = b.w - 8
+    const v = value === "" ? undefined : measure({ text: value, font: small })
+    const fit = (g: Text.Font, r: number) =>
+      measure({
+        text: name,
+        font: weight(g),
+        maxWidth: across,
+        maxLines: Math.floor((b.h - 4 - r) / (g.size * (g.lineHeight ?? 1.25)))
+      })
+    const [words, under] = [name.trim().replace(/\s+/g, " "), v !== undefined && v.width <= across ? v.height : b.h]
+    const kept = (t: Text.Box) =>
+      t.lines.join(" ") === words ? 2 : t.lines.join("").replace(/\s/g, "") === words.replace(/\s/g, "") ? 1 : 0
+    const tries = [2, 1, 0].flatMap((k) => [under, 0].flatMap((r) => [[body, r, k], [small, r, k]] as const))
+    const [g, r] = tries.find(([gf, rm, k]) => {
+      const t = fit(gf, rm)
+      return !t.truncated && t.width <= across + 0.01 && kept(t) >= k
+    }) ?? [small, 0]
+    const label = short(b.n, name, fit(g, r), weight(g), across)
+    if (label === undefined) return
+    const both = r > 0 && v !== undefined
+    const y0 = b.y + (b.h - label.height - (both ? v.height : 0)) / 2
+    text(`${key}#label`, label, weight(g), b.x + b.w / 2, y0, "middle", ink)
+    if (both) text(`${key}#value`, v, small, b.x + b.w / 2, y0 + label.height, "middle", muted)
+    labelTail(b.n, value, both, label.truncated)
+  }
+  const paintOf = (b: Box, section: boolean, s: Look.Style): Scene.Paint => ({
+    fill: s.fill ?? (!section ? wash(b.series) : b.head === 0 ? "none" : b.depth % 2 === 0 ? "subtle" : "muted"),
+    stroke: s.stroke ?? (section && b.head > 0 ? "border" : "none"),
+    strokeWidth: typeof s.strokeWidth === "number" ? s.strokeWidth : m.stroke[s.strokeWidth ?? "border"],
+    ...(s.dash === undefined ? {} : { dash: s.dash }),
+    ...(s.opacity === undefined ? {} : { opacity: s.opacity })
+  })
+  const paintBox = (b: Box) => {
     const { n, x, y, w, h } = b
+    if (w < 1 || h < 1) return say("omitted", n, " has no room to be drawn")
     const [key, section, name] = [`nodes/${n.id}`, b.kids.length > 0, n.name ?? n.id]
-    if (w < 1 || h < 1) {
-      say("omitted", n, " has no room to be drawn")
-      continue
-    }
     const s = style("nodes", n.id, n, "node")
-    const sw = s.strokeWidth
-    const paint: Scene.Paint = {
-      fill: s.fill ?? (!section ? wash(b.series) : b.head === 0 ? "none" : b.depth % 2 === 0 ? "subtle" : "muted"),
-      stroke: s.stroke ?? (section && b.head > 0 ? "border" : "none"),
-      strokeWidth: typeof sw === "number" ? sw : m.stroke[sw ?? "border"],
-      ...(s.dash === undefined ? {} : { dash: s.dash }),
-      ...(s.opacity === undefined ? {} : { opacity: s.opacity })
-    }
-    const shape = { x, y, width: w, height: h, radius: Math.min(4, Math.min(w, h) / 4) }
-    marks.push({ _tag: "Rect", id: key, role: section ? "group" : "node", part: key, ...shape, paint })
+    marks.push({
+      _tag: "Rect",
+      id: key,
+      role: section ? "group" : "node",
+      part: key,
+      x,
+      y,
+      width: w,
+      height: h,
+      radius: Math.min(4, Math.min(w, h) / 4),
+      paint: paintOf(b, section, s)
+    })
     points[key] = { x: x + w / 2, y: y + h / 2 }
-    // On an author's fill, a palette name or a colour, `ink`: the paint picks the look's text that reads, in each scheme.
     const ink = s.color ?? (s.fill === undefined ? "text" : "ink")
     const muted = s.color === undefined && s.fill === undefined ? "text2" : ink
-    const [value, weight] = [shows ? fmt(b.value) : "", (f: Text.Font) => ({ ...f, weight: s.weight ?? f.weight })]
-    const across = section ? w - 2 * side - 4 : w - 8
-    // A name too wide for its room even broken, or cut to one line: as much of it as fits before an ellipsis, as CSS's
-    // `text-overflow` cuts; none where that keeps fewer than three of its characters.
-    const short = (t: Text.Box, f: Text.Font, room: number): Text.Box | undefined => {
-      if (t.width <= room + 0.01 && (!t.truncated || t.lines.length > 1)) return t
-      for (let k = name.length - 1; k >= 3; k--) {
-        const cut = measure({ text: `${name.slice(0, k).replace(/[\s.-]+$/, "")}…`, font: f })
-        if (cut.width <= room + 0.01) return { ...cut, truncated: true }
-      }
-      say("omitted", n, `'s name is not drawn: its box is too small`)
-    }
-    if (section ? b.head === 0 : h - 4 < small.size * (small.lineHeight ?? 1.25)) {
-      say("omitted", n, `'s name is not drawn: its box is too small`)
-      continue
-    }
-    const unvalued = () => value !== "" && say("omitted", n, "'s value is not drawn: its box is too small")
-    if (section) {
-      const v = value !== "" && b.head === HEADER ? measure({ text: value, font: small }) : undefined
-      const room = v !== undefined && across - v.width - 12 >= 3 * small.size ? across - v.width - 12 : across
-      const label = short(measure({ text: name, font: weight(bold), maxWidth: room, maxLines: 1 }), weight(bold), room)
-      if (label === undefined) continue
-      const mid = y + b.head / 2
-      text(`${key}#label`, label, weight(bold), x + side + 2, mid - label.height / 2, "start", ink)
-      if (v !== undefined && room < across) {
-        text(`${key}#value`, v, small, x + w - side - 2, mid - v.height / 2, "end", muted)
-      } else unvalued()
-      if (label.truncated) say("overflow", n, "'s name is cut short")
-      continue
-    }
-    // The name in whole words at the body size, else the caption size, with its value under it where both fit, else
-    // alone; failing that, broken inside a word at a natural boundary (`network` over `.ts`) the same way; failing that,
-    // broken by characters the same way; failing that, cut at the caption size.
-    const v = value === "" ? undefined : measure({ text: value, font: small })
-    const fit = (g: Text.Font, room: number, rows = Math.floor((h - 4 - room) / (g.size * (g.lineHeight ?? 1.25)))) =>
-      measure({ text: name, font: weight(g), maxWidth: across, maxLines: rows })
-    const [words, under] = [name.trim().replace(/\s+/g, " "), v !== undefined && v.width <= across ? v.height : h]
-    const bare = (s: string) => s.replace(/\s/g, "")
-    const kept = (t: Text.Box) => (t.lines.join(" ") === words ? 2 : bare(t.lines.join("")) === bare(words) ? 1 : 0)
-    const fits = (t: Text.Box, least: number) => !t.truncated && t.width <= across + 0.01 && kept(t) >= least
-    const tries = [2, 1, 0].flatMap((k) => [under, 0].flatMap((r) => [[body, r, k], [small, r, k]] as const))
-    const [g, room] = tries.find(([g, r, k]) => fits(fit(g, r), k)) ?? [small, 0]
-    const [f, label, both] = [weight(g), short(fit(g, room), weight(g), across), room > 0]
-    if (label === undefined) continue
-    const y0 = y + (h - label.height - (both && v !== undefined ? v.height : 0)) / 2
-    text(`${key}#label`, label, f, x + w / 2, y0, "middle", ink)
-    if (both && v !== undefined) text(`${key}#value`, v, small, x + w / 2, y0 + label.height, "middle", muted)
-    else unvalued()
-    if (label.truncated) say("overflow", n, "'s name is cut short")
+    const weight = (f: Text.Font) => (s.weight === undefined ? f : { ...f, weight: s.weight })
+    const value = shows ? fmt(b.value) : ""
+    if (section) paintSection(b, key, name, value, weight(bold), ink, muted)
+    else paintLeaf(b, key, name, value, weight, ink, muted)
   }
+  for (const b of placed) paintBox(b)
   const drawn = new Set(placed.map((b) => b.n.id))
   for (const n of model.nodes) if (!drawn.has(n.id) && !said.has(n.id)) say("omitted", n, " has no area")
   const base = Scenes.empty(W + 2 * margin, top + H + margin)

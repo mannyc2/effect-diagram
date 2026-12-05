@@ -50,9 +50,8 @@ export const groupBy = <A>(list: ReadonlyArray<A>, key: (a: A) => string): Map<s
 
 /** Adds a class name to a part's `class` list. */
 export const classify = (part: { class?: string | undefined }, name: string): void => {
-  if (!(part.class?.split(" ").includes(name) ?? false)) {
-    part.class = part.class === undefined ? name : `${part.class} ${name}`
-  }
+  const list = part.class?.split(" ") ?? []
+  if (!list.includes(name)) part.class = [...list, name].join(" ")
 }
 
 /** Mermaid's CSS as a look style: fills, strokes, widths, dashes, colours, opacity and weight; the rest is lossy. */
@@ -63,8 +62,7 @@ export const styleOf = (css: string, cx?: { readonly report: Grammar.Report }): 
     const part = raw.replace(/\\,/g, ",").trim()
     if (part === "") continue
     const at = part.indexOf(":")
-    const k = part.slice(0, at).trim()
-    const v = part.slice(at + 1).trim()
+    const [k, v] = [part.slice(0, at).trim(), part.slice(at + 1).trim()]
     const n = Number.parseFloat(v)
     if (k === "fill" || k === "stroke" || k === "color") out[k] = v
     else if (k === "stroke-width" && Number.isFinite(n)) out.strokeWidth = n
@@ -91,8 +89,8 @@ export const cssOf = (set: Look.Style, escapeComma = false): string | undefined 
     if (v === undefined) continue
     const name = CSS[k]
     if (name === undefined) return undefined
-    const entry = `${name}:${Array.isArray(v) ? v.join(" ") : k === "strokeWidth" ? `${v}px` : v}`
-    out.push(escapeComma ? entry.replace(/,/g, "\\,") : entry)
+    const s = `${name}:${Array.isArray(v) ? v.join(" ") : k === "strokeWidth" ? `${v}px` : v}`
+    out.push(escapeComma ? s.replace(/,/g, "\\,") : s)
   }
   return out.length === 0 ? undefined : out.join(",")
 }

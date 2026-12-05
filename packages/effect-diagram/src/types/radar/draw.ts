@@ -221,7 +221,7 @@ export const drawing: Diagram.Drawing<Radar> = (model, context) => {
       model.axes.map((a, i) => `${name(a)} ${Chart.formatNumber(k.c.values[i] ?? 0)}`).join(", ")
     }`
     const line = { fill: "none", stroke: k.colour, strokeWidth: m.stroke.edge, ...(k.dash ? { dash: k.dash } : {}) }
-    marks.push(Chart.path(k.part, "series", outline, { fill: k.colour, opacity: 0.2 }, k.tags))
+    marks.push(Chart.path(k.part, "series", outline, { fill: k.colour, opacity: 0.1 }, k.tags))
     marks.push({ ...Chart.path(`${k.part}.outline`, "series", outline, line, k.tags), label })
   }
   if (past.length > 0) {

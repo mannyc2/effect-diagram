@@ -5,7 +5,9 @@
  *
  * Laws:
  * - `drawTotal`: drawing never throws, for any valid model and for salvaged and prefix-streamed input (`Diagram.prefixes`),
- *   and every problem on the way has a built-in code or one the type lists in its `codes`.
+ *   and every problem on the way has a built-in code or one the type lists in its `codes`, at its code's severity
+ *   (exempting only the two declared refusals: `omitted` at `error` from a drawing that threw, and `unsupported` at
+ *   `error` from a write refusal).
  * - `roundTrip`: decode then encode is stable for every codec (Mermaid, line form, data formats).
  * - `patchInverse`: applying a diff then its inverse gives back the model.
  * - `fitSound`: at every width from 320 to 1440 px the drawing fits or reports `scrolls`, keeps its text at the
@@ -218,16 +220,23 @@ const salvageOf = <M, E>(
 
 /** What a door reports for a drawing that threw. */
 const threw = (p: Problem.Problem): boolean => p.code === "omitted" && p.severity === "error"
+const ok = (p: Problem.Problem, w: boolean) => threw(p) || (w && p.code === "unsupported" && p.severity === "error")
 
 /**
- * The first problem whose code is neither one of the built-in codes nor one the type declares in its `codes`: a type
- * raises only codes the docs, the agent guide and `guide` can list.
+ * The first problem whose code is neither one of the built-in codes nor one the type declares in its `codes`, or that
+ * comes at another severity than its code's row: a type raises only codes the docs, the agent guide and `guide` can
+ * list, each at its row's severity. Exempts only the two declared refusals that carry a warning code at `error`:
+ * `unsupported` from a write refusal (`writing: true`, e.g. `Mermaid.write`) and `omitted` from a drawing that threw.
  */
 const undeclared = <M, E>(diagram: Diagram.Diagram<M, E>) => {
-  const known = new Set<string>([...Problem.codes, ...diagram.codes].map((c) => c.code))
-  return (problems: ReadonlyArray<Problem.Problem>): string | undefined => {
-    const p = problems.find((p) => !known.has(p.code))
-    return p && `${p.code} at ${p.at === "" ? "/" : p.at} is no built-in code and not in ${diagram.name}'s codes`
+  const rows = new Map<string, Problem.Severity>([...Problem.codes, ...diagram.codes].map((c) => [c.code, c.severity]))
+  return (problems: ReadonlyArray<Problem.Problem>, writing = false): string | undefined => {
+    const p = problems.find((q) => !ok(q, writing) && rows.get(q.code) !== q.severity)
+    const row = p && rows.get(p.code)
+    const why = row === undefined
+      ? `is no built-in code and not in ${diagram.name}'s codes`
+      : `is at ${p?.severity}, not its code's ${row}: ${p?.message}`
+    return p && `${p.code} at ${p.at || "/"} ${why}`
   }
 }
 
@@ -242,7 +251,8 @@ const writeJson = /*#__PURE__*/ Schema.encodeSync(/*#__PURE__*/ Schema.fromJsonS
 /**
  * Drawing never throws and always returns a scene, for valid, salvaged and prefix-streamed models at every width: the
  * last are each model's JSON text cut at each quarter, drawn by `Diagram.prefixes`, and the parts it reads, cut short.
- * Every problem on the way has a built-in code or one of the type's `codes`.
+ * Every problem on the way has a built-in code or one of the type's `codes`, at its row's severity (exempting only
+ * `omitted` at `error` from a drawing that threw, which `verdict` still fails).
  */
 export const drawTotal = <M, E>(
   diagram: Diagram.Diagram<M, E>,
@@ -908,7 +918,8 @@ const raised = (r: ReturnType<ReturnType<typeof Mermaid.read>>): ReadonlyArray<P
 /**
  * Reads each example through `Mermaid.read([codec])`, so a codec whose `keyword` is not Mermaid's fails, then
  * writes it, reads it back, and draws what it read. Every problem on the way has a built-in code or one of the type's
- * `codes`.
+ * `codes`, at its row's severity (exempting only `unsupported` at `error` from a write refusal and `omitted` at `error`
+ * from a drawing that threw).
  */
 export const corpus = <M>(
   codec: Mermaid.Codec<M>,
@@ -926,7 +937,7 @@ export const corpus = <M>(
       const model = first.success.model
       if (!isModel(model)) return Effect.succeed("reads to a model its type refuses")
       const written = Mermaid.write(codec)(model)
-      const writing = unlisted(written.problems)
+      const writing = unlisted(written.problems, true)
       if (writing !== undefined) return Effect.succeed(`writes ${writing}`)
       const error = written.problems.find(Problem.isError)
       if (error !== undefined) return Effect.succeed(`does not write: ${error.message}`)

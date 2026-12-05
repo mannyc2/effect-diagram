@@ -34,6 +34,12 @@ const ListsIt = Diagram.make(Model, {
   ...raisesUnlisted,
   codes: [...(options.codes ?? []), { code: "toy/unlisted", severity: "info", summary: "A code of no list." }]
 })
+/** The same drawing, with the code listed at another severity than it is raised at. */
+const WrongSeverity = Diagram.make(Model, {
+  ...raisesUnlisted,
+  name: "toy-wrong-severity",
+  codes: [...(options.codes ?? []), { code: "toy/unlisted", severity: "warning", summary: "A code of no list." }]
+})
 
 /** fitSound's mutant: the drawing leaves the notes out without a word. */
 const DropsNotes = Diagram.make(Model, {
@@ -110,9 +116,12 @@ describe("each law fails on a planted mutation", () => {
   it.effect("drawTotal: a drawing that reads an optional label", () =>
     Testing.drawTotal(ReadsEveryLabel).pipe(Effect.flatMap(fails), Effect.provide(Testing.fixedText())))
 
-  it.effect("drawTotal: a drawing that raises a code its type does not list, and passes once it does", () =>
+  it.effect("drawTotal: a drawing that raises a code its type does not list, or at the wrong severity, and passes once both match", () =>
     Effect.gen(function*() {
       yield* fails(yield* Testing.drawTotal(RaisesUnlisted))
+      const wrong = yield* Testing.drawTotal(WrongSeverity)
+      yield* fails(wrong)
+      expect(wrong.message).toContain("is at info, not its code's warning")
       expect(yield* Testing.drawTotal(ListsIt)).toEqual({ law: "drawTotal", ok: true })
     }).pipe(Effect.provide(Testing.fixedText())))
 

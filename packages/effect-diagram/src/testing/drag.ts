@@ -14,27 +14,12 @@ import * as Engine from "../internal/dragStart.ts"
 import * as Part from "../Part.ts"
 import type * as Scene from "../Scene.ts"
 import type * as Text from "../Text.ts"
+import type { LawResult } from "./index.ts"
 
 type Point = Scene.Point
 type Law = "reach" | "still" | "small" | "follow" | "blend" | "order" | "escape"
 const LAWS: ReadonlyArray<Law> = ["reach", "still", "small", "follow", "blend", "order", "escape"]
 const EPS = 1e-6
-
-export interface FeelOptions<M> {
-  readonly runs?: number | undefined
-  readonly steps?: number | undefined
-  readonly seed?: number | undefined
-  readonly width?: number | undefined
-  readonly drag?: Drag.Override<M> | undefined
-}
-
-export interface FeelResult {
-  readonly law: string
-  readonly ok: boolean
-  readonly checked: number
-  readonly counterexample?: unknown
-  readonly message?: string | undefined
-}
 
 const mulberry = (seed: number) => () => {
   seed = (seed + 0x6d2b79f5) | 0
@@ -216,23 +201,27 @@ const still = <M>(
   if (moved || grabMoved) fail(t, "still", { run: r.n, part: r.key, shown: shownKey(m), was, grabMoved })
 }
 
-/** Drives a memory along the path, landing renders by `order` at `rate` per frame; checks the laws when `laws`. */
+const pressRun = <M>(r: Run<M>) =>
+  Core.press({ model: r.model, scene: r.scene, part: r.key, at: r.at, root: r.root, check: r.check, grab: r.grab })
+
+/** Drives a memory along the path, landing renders by `order` at `rate` per frame; checks the laws when `t`. */
 const drive = <M>(
-  t: Tally | undefined,
   r: Run<M>,
   m: Core.Memory<M>,
   path: ReadonlyArray<Point | undefined>,
   rng: () => number,
-  order: "nearest" | "random",
-  rate: number
+  o: { readonly tally?: Tally; readonly order: "nearest" | "random"; readonly rate: number }
 ) =>
   Effect.gen(function*() {
+    const t = o.tally
     for (const p of path) {
-      const was = shownKey(m)
-      const farWas = m.shown.far
-      const eff = m.list.map((l) => l.eff)
-      const from = m.pointer
-      const before = Core.frame(m).scene
+      const [was, farWas, eff, from, before] = [
+        shownKey(m),
+        m.shown.far,
+        m.list.map((l) => l.eff),
+        m.pointer,
+        Core.frame(m).scene
+      ]
       // `Core.step` in its parts, so the laws see the match before gliding targets are adopted.
       if (p !== undefined && Core.glide(m, p)) m.shown = Core.decide(m, p, true)
       const gaps = m.list.map((l) => Core.gapOf(l, m.pointer))
@@ -247,15 +236,15 @@ const drive = <M>(
         }
       }
       // Renders land: one or two while still, at most one while moving; or, slower than the pointer, now and then.
-      const landing = rate >= 1
+      const landing = o.rate >= 1
         ? (p === undefined ? 1 + Math.floor(rng() * 2) : rng() < 0.5 ? 1 : 0)
-        : rng() < rate
+        : rng() < o.rate
         ? 1
         : 0
       for (let k = 0; k < landing; k++) {
         const job = Core.next(m)
         const open = m.list.filter((l) => !l.drawn && l.check !== "bad")
-        const leaf = order === "nearest"
+        const leaf = o.order === "nearest"
           ? (job !== undefined && "leaf" in job ? job.leaf : undefined)
           : open[Math.floor(rng() * open.length)]
         if (leaf !== undefined) yield* render(r, m, leaf)
@@ -273,16 +262,8 @@ const orderLaw = <M>(
   rng: () => number
 ) =>
   Effect.gen(function*() {
-    const b = Core.press({
-      model: r.model,
-      scene: r.scene,
-      part: r.key,
-      at: r.at,
-      root: r.root,
-      check: r.check,
-      grab: r.grab
-    })
-    yield* drive(undefined, r, b, path, rng, "random", 1)
+    const b = pressRun(r)
+    yield* drive(r, b, path, rng, { order: "random", rate: 1 })
     for (const m of [a, b]) {
       for (let job = Core.next(m); job !== undefined && "leaf" in job; job = Core.next(m)) yield* render(r, m, job.leaf)
     }
@@ -302,8 +283,7 @@ const orderLaw = <M>(
     const clear = gaps.length < 2 || (gaps[1] ?? 0) - (gaps[0] ?? 0) > r.sigma
     if (!Core.frame(a).settled || !Core.frame(b).settled || !clear) return
     t.counts.order++
-    const ka = Core.frame(a).choice?.key
-    const kb = Core.frame(b).choice?.key
+    const [ka, kb] = [Core.frame(a).choice?.key, Core.frame(b).choice?.key]
     if (ka !== kb) fail(t, "order", { run: r.n, part: r.key, a: ka, b: kb })
   })
 
@@ -318,7 +298,14 @@ const escape = <M>(
   Effect.scoped(Effect.gen(function*() {
     const ref = Part.fromKey(r.key)
     if (ref._tag === "None") return
-    const session = yield* Engine.start(diagram, r.model, r.scene, ref.value, r.at, { drag })
+    const session = yield* Engine.launch({
+      diagram,
+      model: r.model,
+      scene: r.scene,
+      part: ref.value,
+      at: r.at,
+      options: { drag }
+    })
     for (const p of path.slice(0, 40)) {
       if (p !== undefined) yield* session.move(p)
       yield* Effect.yieldNow
@@ -348,65 +335,66 @@ const escape = <M>(
 export const feel = <M>(
   diagram: Drag.Draggable<M>,
   models: ReadonlyArray<M>,
-  options?: FeelOptions<M>
-): Effect.Effect<ReadonlyArray<FeelResult>, never, Text.TextMetrics> =>
+  options?: { readonly runs?: number | undefined; readonly drag?: Drag.Override<M> | undefined }
+): Effect.Effect<ReadonlyArray<LawResult & { readonly checked: number }>, never, Text.TextMetrics> =>
   Effect.gen(function*() {
-    const rng = mulberry(options?.seed ?? 7)
+    const rng = mulberry(7)
     const t: Tally = { counts: { reach: 0, still: 0, small: 0, follow: 0, blend: 0, order: 0, escape: 0 }, fails: {} }
     const check = Engine.checkOf(diagram)
-    const runs = options?.runs ?? 24
-    for (let n = 0; n < runs && models.length > 0; n++) {
+    const runOne = (model: M, n: number) =>
+      Effect.gen(function*() {
+        const scene = (yield* Diagram.draw(diagram)(model)).scene
+        const parts = [...Core.mainMarks(scene).keys()]
+        const key = parts[Math.floor(rng() * parts.length)]
+        const at = key === undefined
+          ? undefined
+          : Core.grabIn(scene, key, { u: 0.2 + rng() * 0.6, v: 0.2 + rng() * 0.6, end: rng() < 0.5 ? "from" : "to" })
+        if (key === undefined || at === undefined) return
+        const grab = Core.grabOf(scene, key, at, Gen.hasEnds(diagram.catalog, key.slice(0, key.indexOf("/"))))
+        const root = Engine.specFor(diagram, { drag: options?.drag }, grab)(model, scene, key)
+        const draw = (next: M) =>
+          Effect.map(Diagram.draw(diagram)(next, { width: scene.fit.given, previous: scene }), (d) => d.scene)
+        const r: Run<M> = {
+          n,
+          model,
+          scene,
+          key,
+          at,
+          grab,
+          root,
+          check,
+          sigma: stickinessOf(root),
+          draw,
+          renders: new Map()
+        }
+        const m = pressRun(r)
+        const aims = m.list.flatMap((l) => (l.eff === undefined ? [] : [l.eff]))
+        const wander = [0, 1, 2].map(() => ({ x: at.x + (rng() - 0.5) * 300, y: at.y + (rng() - 0.5) * 300 }))
+        const path = pathOf(rng, at, [...aims, ...wander], 400)
+        const regime = n % 3
+        yield* drive(r, m, path, rng, {
+          tally: t,
+          order: regime === 1 ? "random" : "nearest",
+          rate: regime === 2 ? 0.1 : 1
+        })
+        t.counts.reach++
+        const drop = Core.frame(m).choice
+        const known = drop === undefined || m.shown.vary !== undefined ||
+          Core.reach(root).some((c) => c.key === drop.key)
+        if (drop !== undefined && (!known || check(model, drop.patch) === undefined)) {
+          fail(t, "reach", { run: n, part: key, drop: drop.key, known })
+        }
+        if (n % 2 === 0) yield* orderLaw(t, r, m, path, rng)
+        if (n % 4 === 0) yield* escape(t, diagram, r, path, options?.drag)
+      })
+    for (let n = 0; n < (options?.runs ?? 24) && models.length > 0; n++) {
       const model = models[n % models.length]
-      if (model === undefined) continue
-      const scene = (yield* Diagram.draw(diagram)(model, { width: options?.width })).scene
-      const parts = [...Core.mainMarks(scene).keys()]
-      const key = parts[Math.floor(rng() * parts.length)]
-      const at = key === undefined
-        ? undefined
-        : Core.grabIn(scene, key, { u: 0.2 + rng() * 0.6, v: 0.2 + rng() * 0.6, end: rng() < 0.5 ? "from" : "to" })
-      if (key === undefined || at === undefined) continue
-      const grab = Core.grabOf(scene, key, at, Gen.hasEnds(diagram.catalog, key.slice(0, key.indexOf("/"))))
-      const root = Engine.specFor(diagram, { drag: options?.drag }, grab)(model, scene, key)
-      const draw = (next: M) =>
-        Effect.map(Diagram.draw(diagram)(next, { width: scene.fit.given, previous: scene }), (d) => d.scene)
-      const r: Run<M> = {
-        n,
-        model,
-        scene,
-        key,
-        at,
-        grab,
-        root,
-        check,
-        sigma: stickinessOf(root),
-        draw,
-        renders: new Map()
-      }
-      const m = Core.press({ model, scene, part: key, at, root, check, grab })
-      const aims = m.list.flatMap((l) => (l.eff === undefined ? [] : [l.eff]))
-      const wander = [0, 1, 2].map(() => ({ x: at.x + (rng() - 0.5) * 300, y: at.y + (rng() - 0.5) * 300 }))
-      const path = pathOf(rng, at, [...aims, ...wander], options?.steps ?? 400)
-      const regime = n % 3
-      yield* drive(t, r, m, path, rng, regime === 1 ? "random" : "nearest", regime === 2 ? 0.1 : 1)
-      // Reach: the drop is a state the spec reaches, and it passes the check.
-      t.counts.reach++
-      const drop = Core.frame(m).choice
-      const known = drop === undefined || m.shown.vary !== undefined || Core.reach(root).some((c) => c.key === drop.key)
-      if (drop !== undefined && (!known || check(model, drop.patch) === undefined)) {
-        fail(t, "reach", { run: n, part: key, drop: drop.key, known })
-      }
-      if (n % 2 === 0) {
-        yield* orderLaw(t, r, m, path, rng)
-      }
-      if (n % 4 === 0) {
-        yield* escape(t, diagram, r, path, options?.drag)
-      }
+      if (model !== undefined) yield* runOne(model, n)
     }
-    return LAWS.map((law): FeelResult => {
+    return LAWS.map((law) => {
       const example = t.fails[law]
-      const checked = t.counts[law]
       return example === undefined
-        ? { law, ok: true, checked }
-        : { law, ok: false, checked, counterexample: example, message: `${law} failed` }
+        ? { law, ok: true, checked: t.counts[law] }
+        : { law, ok: false, checked: t.counts[law], counterexample: example, message: `${law} failed` }
     })
   })

@@ -3836,6 +3836,55 @@ are silent:
   Check declares), and the frame and paintGroupsAndLines paint every part again.
 - Upstream issues: none found.
 
+## Fixes (lane fixes-b)
+
+Choices the declarations leave open, fix by fix (the brief's numbers).
+
+- 5, the shared breaker (internal/text.ts): a word too wide for its line breaks first at a natural boundary, the last
+  that fits: before a full stop or an opening bracket (`network` `.ts`, `RejectPromise` `(reason)`), or before a
+  capital after a small letter (`Ordered` `Collection`); else with a hyphen after as many characters as fit. No cut
+  leaves a line one or two of the word's characters: a word no cut keeps three a side of stays whole and overflows.
+  A full stop still never breaks between words (`Britain.Some` stays one). A line cut short with an ellipsis drops
+  its trailing hyphen first.
+- 5, treemap: a name tries, at the body size and then the caption size, whole words, then natural breaks, then cuts.
+  A name that fits only cut short on one line ends in an ellipsis after its longest prefix of three characters or
+  more, trailing dots and dashes off (as CSS's `text-overflow`); else it is said `omitted`. No name is wider than its
+  cell.
+- 2, treeView: a note wraps in the room right of the widest name's right edge (each level indented a rank), at
+  least 8 em wide, and its row grows to hold it; every row is 24 px tall, so each is a target a finger can press.
+  Fix 7's example, treeview-fhs, draws each directory's description as its note.
+- 4, mindmap: a branch drawn before the root meets its line on its side facing the root (a `Port` rule, the lines'
+  `to` end on side `after`), as the branches after it do.
+- 1, `Nudge`, type by type (offsets in the look's em, `metrics.font.size`, as the engines take them):
+  - ishikawa, the fish: honoured. A cause moves with its box and words; its bone bends from where it leaves its
+    parent's bone to its moved end; a category's arrowhead stays on the spine. The list form is the tree engine's,
+    which honours the rules as every engine does.
+  - cynefin: honoured on items and on the words of domains and moves. The regions and the moves' lines stay: the
+    quarters, the cliff and the oval are what a cynefin says, so a nudge on only those is `unmet`.
+  - wardley: honoured on components, notes, annotations and forces, with their words and points; a link bends with
+    its ends, its heads and words coming along; a pipeline's box stays round its parts; a nudge on a link alone is
+    `unmet`. A component's place is its evolution and visibility, so a nudge moves it as far as its author asks,
+    as a pin would.
+  - treemap, packet, railroad: kept unhonored, saying why (cells tile the room by value; a field sits at its bits;
+    the track is the grammar); Layout's declarations say so (FRICTION.md).
+- 6, look rules: ishikawa's fish and cynefin apply the look's rules through the order kit's `styled`, as the order
+  types do: a box, a region or an item takes fill and stroke, a line its stroke, words their colour; what they don't
+  draw (weight, size, font, shape, icon, head, tail) comes back `unhonored` with a fix that removes it. A cynefin
+  region's mark id (`region.complex`) is shorter than its part's key (`domains/complex`), so it is taken as the part's
+  own shape by an empty name after the key.
+- 3, the board's live region: a drag that ends says "<part> dropped." when it lands on a place, and "<part> put
+  back." when Escape, a cancelled pointer or no place to land ends it (the "Put it back" choice counts as none); the
+  words stand while the part stays selected, so the frames after a drop don't overwrite them. A line with no words
+  of its own is "the line from <one end's words> to <the other's>", its ends read from its key (`from->to`, a `#n`
+  suffix dropped), and "The line" at the start of a sentence. Focus from the keyboard (Effect UI's `focus`, with
+  `focusVisible`) says "Arrow keys choose a part. Space picks it up."; Tab itself stays the browser's. Each zoom says
+  "Zoomed to <n>%.", by a key, the wheel or a pinch alike.
+- 3b, Responsive's form names: `ed-r<i>-<a hash of the drawing's breakpoints>`. Two drawings with other breakpoints
+  have other names; two with the same share names and rules, which is harmless, since each container query reads its
+  own drawing's box. The docs build's renaming on edited blocks (apps/docs/src/character/pages.ts, `renderBlocks`)
+  is no longer needed; the lead's to remove.
+- Upstream issues: none found.
+
 ## Fixes (lane fixes-d)
 
 Lane fixes-d took ex-charts-maps' findings (its items 1 to 9 above), fixed in step 8e's and 8f's code, with value

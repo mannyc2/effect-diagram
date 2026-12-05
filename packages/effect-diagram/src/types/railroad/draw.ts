@@ -4,7 +4,8 @@
  * choice stacks its alternatives under the first, an optional has a bypass over it, a repetition a loop back under it
  * (and a bypass when it may be skipped), a count other than one or more written under the loop. One form, `tracks`:
  * in a room, a rule's sequence wider than it breaks into rows joined by a line back, and words wrap in their boxes,
- * never in a word.
+ * never in a word. The track is the grammar, so a railroad honours no layout rule, `Nudge` included, and says each is
+ * `unhonored`.
  *
  * Portions ported from Pele 1.13.0 (src/diagrams/railroad/render.ts), Copyright (c) 2026 kepano, MIT License; the
  * licence's text is in test/corpus/LICENSE-pele.
@@ -428,7 +429,7 @@ export const drawing: Diagram.Drawing<Railroad> = (model, context) => {
     type: "railroad",
     title: model.title ?? "",
     description: model.description ?? describe(model),
-    layout: honorsNone("railroad", context.settings.rules)
+    layout: honorsNone("railroad", context.settings.rules, "its track is the grammar")
   })
 }
 

@@ -4439,6 +4439,133 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
 - Smaller changes tried: none; each lane's share is its own entry above (fixes-c's order kit entries, speed-4's
   nineteen rows), and this entry only adds them up.
 
+## 2026-12-04: lines, the trees family's rows, 1,480 -> 1,510, and step 12 UI, 1,050 -> 1,080 (lane fixes-b)
+
+- Step and commit: 8d and 12, lane/fixes-b at 94a6715b (merged with rewrite 8b513f70); the rows in the commit that
+  adds this entry.
+- Measurement, `bun bench/gates/lines.ts --step 15` at 94a6715b:
+  - The trees family (mindmap, treeView, ishikawa, treemap): 1,504 code lines against its rows' 1,480. At the lane's
+    base (fc927082) 1,470 (treemap 494, mindmap 350, ishikawa 352, treeView 274, each folder counted at each commit
+    by bench/lib/loc.ts's `countText`). The lane's commits: treemap +9 (68078957, a name fitted to its cell), mindmap
+    +1 (79c48cc9, a branch before the root meets its line on the side facing it), treeView +11 (c799dc64, a note
+    wraps in the room after the names), ishikawa +13 (41cf5b73, the fish honours `Nudge` and the look's rules).
+    Rounded up to 10, 1,510: ishikawa's row 350 -> 370 (365 now) and treemap's 490 -> 500 (503 now); mindmap (351 of
+    340) and treeView (285 of 300) keep theirs.
+  - Step 12 UI: +1,072 against its row's 1,050 (1,048 at the lane's base, and on rewrite at 8b513f70): BoardView.ts
+    840 -> 861 code lines (a0d35b3c's scoped form names +2; dec0c3d2's live region +19: a drop or a part put back
+    said, a line read in words, keyboard focus and each zoom said, and the two model fields the drop needs) and
+    ui/testing.ts 139 -> 142 (`TestBoard.focus`). Rounded up to 10, 1,080.
+- Cause: the brief's fixes 1, 2, 4, 5 and 6 in the trees family's drawings, and 3 and 3b in the board's view.
+- Smaller changes tried: sayOf keeps its three returns (a line's words take their capital by one replace, not a new
+  branch); the nudge helper's sums and points are a line each (94a6715b), which keeps step 4 within its row, 4,028 of
+  4,030, after the merge brought rewrite's +34 there; a type's reason for keeping its places is an argument of
+  `honorsNone`, not a table in the shared module.
+- Win it back: treemap's `short` and its tries could share one width check; BoardView's `labelOf` could read a line's
+  ends from its marks' `parts` where a type sets them, rather than from its key.
+
+## 2026-12-04: bytes, eighteen rows and the docs page /e/treeview-fhs (lane fixes-b)
+
+- Step and commit: 3 (the word breaker, 07a4ccd8), 12 (the board's live region, dec0c3d2, and the scoped form names,
+  a0d35b3c) and 15 (treeview-fhs's notes, c56b5fba); lane/fixes-b at 94a6715b, merged with rewrite 8b513f70; the
+  rows in the commit that adds this entry.
+- Measurement: `bun bench/gates/bytes.ts` at 94a6715b (2026-12-04): 19 failing, 407 weighed. Each failing row, its
+  row before -> measured (the breaker's share, the board's share) -> its new row, the measurement rounded up to 100 B.
+  The shares are bench/lib/bytes.ts's `build`, as the gate calls it, over the same files with rewrite's
+  internal/text.ts swapped in, then rewrite's ui/BoardView.ts too (a scratch script; the lane's files put back):
+  - entries: `.` 125,600 -> 125,639 (+135, 0) -> 125,700; ./Board 44,400 -> 44,490 (+115, 0) -> 44,500; ./Drag
+    31,000 -> 31,104 (+117, 0) -> 31,200; ./ui 29,800 -> 30,262 (+109, +416) -> 30,300
+  - the board page 92,900 -> 93,285 (+105, +341) -> 93,300; the toy page, draw only, 39,900 -> 39,981 (+136) ->
+    40,000
+  - the flowchart page, draw only, 58,400 -> 58,484 (+133) -> 58,500, and from Mermaid, 76,900 -> 76,956 (+101) ->
+    77,000
+  - the eventmodeling page, draw only, 25,500 -> 25,602 (+120) -> 25,700, and from Mermaid, 39,400 -> 39,425 (+107)
+    -> 39,500; the gitgraph page, draw only, 25,100 -> 25,152 (+108) -> 25,200, and from Mermaid, 40,100 -> 40,132
+    (+106) -> 40,200; the journey page, draw only, 23,700 -> 23,801 (+123) -> 23,900, and from Mermaid, 36,400 ->
+    36,421 (+104) -> 36,500; the kanban page, draw only, 23,300 -> 23,334 (+110) -> 23,400, and from Mermaid, 36,000
+    -> 36,094 (+107) -> 36,100; the timeline page, draw only, 23,900 -> 23,972 (+119) -> 24,000, and from Mermaid,
+    36,900 -> 36,943 (+99) -> 37,000
+  - the docs page /e/treeview-fhs 10,300 -> 11,829 -> 11,900 (9,280 at its first measurement, 4972ff42, before its
+    notes)
+  - Every other page that measures words takes the breaker's 99 to 136 B within its row (the pie page, draw only,
+    25,157 -> 25,287 of 25,400, for one); the type entries the lane's drawings changed hold (cynefin 11,845, ishikawa
+    38,793, mindmap 36,679, treemap 10,992, treeView 36,255, wardley 12,382, the same with either file swapped).
+- Cause: the breaker (internal/text.ts's `cut`: a natural boundary first, then a hyphen after as many characters as
+  fit, three a side), on every page that measures words; the board's live region (a line's words from its ends, the
+  drop's and the put back's words and the two model fields they need, the `Focused` message, the zoom's words) and
+  the scoped form names' hash, on ./ui and the board page; the docs page's 26 directory descriptions, which the
+  example's model text and its drawing each carry, as the brief's fix 7 asks.
+- Smaller change tried: none measured past the commits' own forms. On rewrite each failing row had less room than
+  the breaker's share here (the kanban page, draw only, 80 B: 23,220 of 23,300).
+- Win it back: the scoped names could join the drawing's breakpoints instead of hashing them, so the board page loads
+  no hash function (not measured); the drop's words could come from the board's own end of a drag, an event the
+  session tells, rather than from two fields in the view's model; the FHS notes' text could ship once.
+
+## 2026-12-04: Layout's `Nudge`: every type honours it but packet, railroad and treemap, which say why (lane fixes-b)
+
+- Step and commit: 4, 1f2fb285 (Layout.ts and internal/unhonored.ts), with 41cf5b73 (ishikawa), e608bd8b (treemap),
+  dd9d3112 (cynefin), b9a9b10b (wardley) and b3296344 (packet, railroad); the brief's fix 1.
+- Why: the declarations said every type honours `Nudge`, and the six types that place their parts themselves
+  (cynefin, ishikawa's fish, packet, railroad, treemap, wardley) said every rule unhonored. Three now honour it
+  through internal/unhonored.ts's `nudge`: a part moves with its words, a line between parts bends with its ends, a
+  nudge that moves nothing is `unmet`. Three keep their places, where a move breaks what the drawing says: treemap's
+  cells tile the room by value (a moved cell overlaps another or leaves a gap), packet's fields sit at their bits (a
+  moved field reads as other bits), railroad's track is the grammar (a step moved off it reads as another path).
+  Their `unhonored` says so: "a treemap places its parts itself and honours no Nudge rule: its cells tile the room by
+  value".
+- Declaration diff, Layout.ts:
+
+  ```diff
+  - * 7. Manual: pins on every part, or `Nudge` offsets after placement, which every type honours.
+  + * 7. Manual: pins on every part, or `Nudge` offsets after placement, which every type honours but those whose
+  + *    places are their meaning (packet's bit grid, railroad's track, treemap's tiling), which say it is unhonored.
+  ...
+  -  /** Move parts after placement, in em. Every type honours it, labels included. */
+  +  /**
+  +   * Move parts after placement, in em, labels included; a line follows the parts it joins. Every type honours it
+  +   * but packet, railroad and treemap, whose places are their meaning (a bit grid, a track, cells that tile): they
+  +   * say it is `unhonored`, and why.
+  +   */
+     Nudge: {
+  ```
+- API report: unchanged (doc text only; `bun bench/gates/api.ts` ok).
+- API.md: the lead's to regenerate.
+
+## 2026-12-04: TestBoard.focus, Tab onto the board's box (lane fixes-b)
+
+- Step and commit: 12, dec0c3d2; the brief's fix 3.
+- Why: the board's live region now says how the keys walk the board when focus comes from the keyboard (Effect UI's
+  `focus` event, its `focusVisible`), since Tab itself stays the browser's. TestBoard drives a board only as a hand
+  does, so a test of it needs a hand that tabs onto the box: `focus` fires `focus` with `focusVisible: true` at the
+  box, as `key` fires the keys.
+- Declaration diff, ui/testing.ts:
+
+  ```diff
+     /** Control or Command with C at the board's box: its picture to the clipboard through the view's `copy`. */
+     readonly copy: Effect.Effect<void, Play.StepError>
+  +  /** Tab onto the board's box: focus from the keyboard, its ring showing. */
+  +  readonly focus: Effect.Effect<void, Play.StepError>
+  ```
+- API report: packages/effect-diagram/etc/effect-diagram.api.md gains `readonly focus: Effect.Effect<void,
+  Play.StepError>;` in `TestBoard` (`bun bench/gates/api.ts --local`, then `bun bench/gates/api.ts` ok).
+- API.md: the lead's to regenerate.
+
+## 2026-12-04: the board page's gap against the plan, accepted by the user at about 93 KB (ledger U-board-93), with a ceiling in the gate
+
+- Ruling: "93kb is fine" (the user, 2026-12-04 11:28, ledger U-board-93), said after a status that gave the board page
+  as 92.8 KB against the plan's 50.9 KB. Lane speed-4 found nothing more comes off that page without changing a
+  declaration or a plan row (its item 6: flowchart's draw offering grid, stress, tree and manual beside layered,
+  about 8 KB, step 8b's declaration; `svg` in `Board.snapshot`, 2 KB, the Board declaration; weighing the page as it
+  loads, a plan row). The ruling covers this row at about 93 KB only: not `.` (125 KB against the plan's 73.1) or
+  `./Board` (44 KB against 22.1), and growth past about 93 KB is a new question for the user.
+- Row: the board page stays at its measured budget (92,900 B at rewrite 8b513f70, 92,839 measured by
+  `bun bench/gates/bytes.ts`; 93,300 B once lane fixes-b is merged, 93,285 measured, its entry above), and takes
+  `"ceiling": 93500` with `ceilingWhy` naming the ruling: 93,500 B is what
+  still reads as 93 KB at the precision the user was given. bench/gates/bytes.ts fails a row whose budget is over its
+  ceiling ("a rise past it is the user's call"), so no lane raises it through this file alone.
+- Checked: the gate passes at the ceiling (`bun bench/gates/bytes.ts`: ok, 407 weighed), and fails with the ceiling
+  set under the row (92,000: "board page: its row 92,900 B is over the user's ceiling 92,000").
+- Not brought back at step 15.
+
 ## 2026-12-04: Drag.vary's doc says the check, the slide along a constraint's edge and the slope's nudges (lane fixes-d; a doc comment only)
 
 - Step and commit: 10, d62254b2 (the engine and the doc), with fd25d0c4 (8e, the value drags whose feel laws found

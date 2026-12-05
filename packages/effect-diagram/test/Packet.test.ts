@@ -121,4 +121,13 @@ title UDP
     expect(paint(list, "fields/Source#bar-1")?.fill).toBe("danger")
     expect(paint(list, "fields/Source")?.fill).toBe("none")
   })
+
+  it("keeps each field at its bits, saying why it honours no Nudge", () => {
+    // It said every rule unhonored with no reason, and the declarations said every type honours `Nudge`.
+    const m = model(docs[0] ?? "")
+    const { problems } = draw({ ...m, layout: { rules: [{ _tag: "Nudge", targets: ["x"], dx: 1 }] } })
+    expect(problems.filter((p) => p.at.startsWith("/layout/")).map((p) => [p.code, p.message])).toEqual([
+      ["unhonored", "a packet places its parts itself and honours no Nudge rule: its fields sit at their bits"]
+    ])
+  })
 })

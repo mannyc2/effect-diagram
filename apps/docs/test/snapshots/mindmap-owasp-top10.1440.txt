@@ -10,11 +10,11 @@ lines/a02 Path 445 181 467.3 181 464.7 129 487 129 fill=none stroke=edge strokeW
 lines/a03 Path 445 181 459.4 181 472.6 191 487 191 fill=none stroke=edge strokeWidth=1.5
 lines/a04 Path 445 181 470 181 462 243 487 243 fill=none stroke=edge strokeWidth=1.5
 lines/a05 Path 445 181 482.4 181 449.6 285 487 285 fill=none stroke=edge strokeWidth=1.5
-lines/a06 Path 259 181 208.5 181 139.5 138.5 139.5 88 fill=none stroke=edge strokeWidth=1.5
-lines/a07 Path 259 181 208.5 181 116.5 180.5 116.5 130 fill=none stroke=edge strokeWidth=1.5
+lines/a06 Path 259 181 220.1 181 255.9 72 217 72 fill=none stroke=edge strokeWidth=1.5
+lines/a07 Path 259 181 232.6 181 243.4 114 217 114 fill=none stroke=edge strokeWidth=1.5
 lines/a08 Path 259 181 244.1 181 231.9 166 217 166 fill=none stroke=edge strokeWidth=1.5
 lines/a09 Path 259 181 238 181 238 228 217 228 fill=none stroke=edge strokeWidth=1.5
-lines/a10 Path 259 181 208.3 181 131.5 213.3 131.5 264 fill=none stroke=edge strokeWidth=1.5
+lines/a10 Path 259 181 220.1 181 255.9 290 217 290 fill=none stroke=edge strokeWidth=1.5
 nodes/top10 Ellipse 352 181 93 93 fill=accentTint stroke=accentLine strokeWidth=1
 nodes/a01 Rect 487 61 198 32 fill=canvas
 nodes/a02 Rect 487 103 131 52 fill=canvas

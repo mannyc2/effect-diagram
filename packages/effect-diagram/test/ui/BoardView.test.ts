@@ -168,6 +168,61 @@ describe("pin (features 53 and 54, today's BoardUpdate:48 and :74)", () => {
     })))
 })
 
+// Lane ex-features' findings on flowchart and kanban boards: a drop went unconfirmed (the region still said the card
+// was selected), an unlabeled line was read as its key ("edges/s9->s10, pinned."), Tab and a zoom said nothing.
+describe("the live region, in words", () => {
+  it.effect("confirms a drop, and says a part Escape puts back", () =>
+    run(Effect.gen(function*() {
+      const t = yield* TestBoard.make(Kanban)(kanban, { width: 640 })
+      const column = (s: { readonly model: KanbanModel }) => s.model.cards.find((c) => c.id === "docs")?.column
+      const was = column(yield* state(t))
+      yield* t.press(yield* middleOf(t, "cards/docs"))
+      yield* t.key("Space")
+      expect(t.said()).toMatch(/^Holding Write the docs\./)
+      yield* t.key("ArrowRight")
+      expect(t.said()).toMatch(/Write the docs/)
+      yield* t.key("Space")
+      yield* frames(t, 30)
+      expect(column(yield* state(t))).not.toBe(was)
+      expect(t.said()).toBe("Write the docs dropped.")
+      yield* t.key("Space")
+      yield* t.key("ArrowRight")
+      yield* t.key("Escape")
+      yield* frames(t, 30)
+      expect(t.said()).toBe("Write the docs put back.")
+    })))
+
+  it.effect("reads an unlabeled line as the line from one end's words to the other's", () =>
+    run(Effect.gen(function*() {
+      const t = yield* TestBoard.make(Flowchart)(flow, { width: 640, pin: true })
+      yield* t.press(pointOn((yield* state(t)).scene, "edges/write->check"))
+      expect(t.said()).toBe("The line from Write the model to Check, pinned.")
+    })))
+
+  it.effect("says how the keys walk the board when Tab brings focus to it", () =>
+    run(Effect.gen(function*() {
+      const t = yield* TestBoard.make(Kanban)(kanban, { width: 640 })
+      expect(t.said()).toBe("")
+      yield* t.focus
+      expect(t.said()).toBe("Arrow keys choose a part. Space picks it up.")
+      yield* t.key("ArrowDown")
+      expect(t.said()).toMatch(/ selected\. Space picks it up\.$/)
+    })))
+
+  it.effect("says each zoom, by + and 0, the wheel and a pinch", () =>
+    run(Effect.gen(function*() {
+      const t = yield* TestBoard.make(Flowchart)(flow, { width: 640, zoom })
+      yield* t.zoomKey("+")
+      expect(t.said()).toBe("Zoomed to 125%.")
+      yield* t.wheel({ x: 0, y: 0 }, -200 * Math.log(2))
+      expect(t.said()).toBe("Zoomed to 250%.")
+      yield* t.zoomKey("0")
+      expect(t.said()).toBe("Zoomed to 100%.")
+      yield* t.pinch({ x: 0, y: 0 }, 1.5)
+      expect(t.said()).toBe("Zoomed to 150%.")
+    })))
+})
+
 describe("zoom and pan (features 21 and 59, today's Browser:200 and BoardUpdate:464)", () => {
   it.effect("zooms by keys about the middle, the wheel and a pinch about the pointer, and pans by the ground, a quarter held in", () =>
     run(Effect.gen(function*() {

@@ -32705,6 +32705,7 @@ interface TestBoard<M> {
         readonly states: number;
     };
     readonly drag: (from: Scene_2.Point, to: Scene_2.Point, steps?: number) => Effect.Effect<void, Play.StepError>;
+    readonly focus: Effect.Effect<void, Play.StepError>;
     readonly frame: (delta?: number) => Effect.Effect<void, Play.StepError>;
     // (undocumented)
     readonly key: (key: Extract<Board_4.Input, {

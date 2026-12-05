@@ -6,6 +6,8 @@
  *   that would touch the one before it goes up a line, so none is left out.
  * - `list` (direction TB): a field a line, its label and its bits, over a bar of its row with its place in it.
  *
+ * A field sits at its bits, so a packet honours no layout rule, `Nudge` included, and says each is `unhonored`.
+ *
  * Portions ported from Pele 1.13.0 (src/diagrams/packet/render.ts), Copyright (c) 2026 kepano, MIT License; the
  * licence's text is in test/corpus/LICENSE-pele.
  *
@@ -81,7 +83,7 @@ const canvas = (model: Packet, context: Diagram.Context) => {
   }
   const margin = room !== undefined && room < 480 ? m.space.margin.narrow : m.space.margin.wide / 2
   const marks: Array<Scene.Mark> = []
-  const problems: Array<Problem.Problem> = honorsNone("packet", context.settings.rules)
+  const problems: Array<Problem.Problem> = honorsNone("packet", context.settings.rules, "its fields sit at their bits")
   const points: Record<string, Scene.Point> = {}
   const partOf = (id: string) => (id === "title" ? undefined : id.includes("#") ? id.slice(0, id.indexOf("#")) : id)
   /** Words whose box's top is at `t`; a bit number (role axis) muted. */

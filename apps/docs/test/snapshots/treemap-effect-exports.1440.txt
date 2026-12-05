@@ -79,10 +79,8 @@ nodes/socket Rect 998 489 67 55 r4 fill=tint-1ut3q2f
 nodes/socket#label Text 1031.5 513.5 middle "socket" widths=44.5 font=14/400 "Geist ED" fill=text
 nodes/socket#value Text 1031.5 530.8 middle "66" widths=14.5 font=12/500 "Geist ED" fill=text2
 nodes/observability Rect 1069 489 47 55 r4 fill=tint-0s3zp20
-nodes/observability#label Text 1092.5 504.8 middle "obser-\nvabili-\nty" widths=37.5 35.4 11.6 font=12/500 leading=16 "Geist ED" fill=text
+nodes/observability#label Text 1092.5 504.8 middle "obser-\nvabil-\nity" widths=37.5 32.3 14.7 font=12/500 leading=16 "Geist ED" fill=text
 nodes/process Rect 998 548 34 68 r4 fill=tint-068knoi
-nodes/process#label Text 1015 562.3 middle "pro-\nces-\ns" widths=24.1 25.1 6.4 font=12/500 leading=16 "Geist ED" fill=text
-nodes/process#value Text 1015 610.3 middle "43" widths=15 font=12/500 "Geist ED" fill=text2
 nodes/workers Rect 1036 548 56 36 r4 fill=tint-1j9zzmq
 nodes/workers#label Text 1064 562.3 middle "workers" widths=47.1 font=12/500 "Geist ED" fill=text
 nodes/workers#value Text 1064 578.3 middle "38" widths=15 font=12/500 "Geist ED" fill=text2
@@ -105,10 +103,10 @@ nodes/Channel Rect 293 406 104 85 r4 fill=tint-1j9zzmq
 nodes/Channel#label Text 345 445.5 middle "Channel" widths=53.6 font=14/400 "Geist ED" fill=text
 nodes/Channel#value Text 345 462.8 middle "162" widths=19.7 font=12/500 "Geist ED" fill=text2
 nodes/SchemaRepresentation Rect 401 406 94 85 r4 fill=tint-1j9zzmq
-nodes/SchemaRepresentation#label Text 448 435.5 middle "SchemaRep-\nresentation" widths=84 74.7 font=14/400 leading=20 "Geist ED" fill=text
-nodes/SchemaRepresentation#value Text 448 472.8 middle "147" widths=18.8 font=12/500 "Geist ED" fill=text2
+nodes/SchemaRepresentation#label Text 448 425.5 middle "Schema\nRepresenta-\ntion" widths=52.6 81.1 25.1 font=14/400 leading=20 "Geist ED" fill=text
+nodes/SchemaRepresentation#value Text 448 482.8 middle "147" widths=18.8 font=12/500 "Geist ED" fill=text2
 nodes/SchemaAST Rect 293 495 67 115 r4 fill=tint-1j9zzmq
-nodes/SchemaAST#label Text 326.5 539.5 middle "Schema-\nAST" widths=58.5 26 font=14/400 leading=20 "Geist ED" fill=text
+nodes/SchemaAST#label Text 326.5 539.5 middle "Schema\nAST" widths=52.6 26 font=14/400 leading=20 "Geist ED" fill=text
 nodes/SchemaAST#value Text 326.5 576.8 middle "145" widths=20.1 font=12/500 "Geist ED" fill=text2
 nodes/Array Rect 364 495 65 115 r4 fill=tint-1j9zzmq
 nodes/Array#label Text 396.5 549.5 middle "Array" widths=35.2 font=14/400 "Geist ED" fill=text
@@ -144,7 +142,7 @@ nodes/30_more_modules Rect 732 44 161 105 r4 fill=tint-1fei45f
 nodes/30_more_modules#label Text 812.5 93.5 middle "30 more modules" widths=113.9 font=14/400 "Geist ED" fill=text
 nodes/30_more_modules#value Text 812.5 110.8 middle "389" widths=22.3 font=12/500 "Geist ED" fill=text2
 nodes/HttpClientRequest Rect 897 44 57 37 r4 fill=tint-1fei45f
-nodes/HttpClientRequest#label Text 925.5 58.8 middle "HttpCli-\nentReq…" widths=45.8 48.7 font=12/500 leading=16 "Geist ED" fill=text
+nodes/HttpClientRequest#label Text 925.5 58.8 middle "Http\nClient…" widths=25.7 41.3 font=12/500 leading=16 "Geist ED" fill=text
 nodes/HttpClient Rect 897 85 57 34 r4 fill=tint-1fei45f
 nodes/HttpClient#label Text 925.5 106.3 middle "HttpCli…" widths=48.1 font=12/500 "Geist ED" fill=text
 nodes/HttpServerResponse Rect 897 123 57 26 r4 fill=tint-1fei45f

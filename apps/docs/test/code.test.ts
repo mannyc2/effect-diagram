@@ -115,18 +115,18 @@ const recorded = (file: string): unknown => JSON.parse(data(file).text).turns
 
 const checks: Readonly<Record<string, () => void | Promise<void>>> = {
   "a11y-keyboard-board": async () => {
-    // Every key is said: the arrows pin the parts they reach, Enter holds, Escape lets go.
+    // Every key is said: the arrows pin the parts they reach, Enter holds, Escape puts back, + and 0 zoom.
     const said = await Effect.runPromise(keyboardBoard.session)
     expect(said.map(([key]) => key)).toEqual([...keyboardBoard.keys])
     // At 390 px the walk goes from step 1 to its "no" answer, which Enter picks up and Escape puts back.
     expect(said[1]?.[1]).toBe("No need to apply, pinned.")
     expect(said[2]?.[1]).toMatch(/^Holding No need to apply\./)
-    expect(said[3]?.[1]).toBe("No need to apply, pinned.")
+    expect(said[3]?.[1]).toBe("No need to apply put back.")
     for (const [key, words] of said) expect(words, key).not.toBe("")
-    // + zooms in a quarter about the middle and 0 resets; the live region says nothing new for either.
+    // + zooms in a quarter about the middle and 0 resets, and the live region says each.
     expect(said[6]?.[2]).toMatch(/^1\.25 /)
-    expect(said[6]?.[1]).toBe(said[5]?.[1])
-    expect(said[7]?.[2]).toBe("1 0 0")
+    expect(said[6]?.[1]).toBe("Zoomed to 125%.")
+    expect(said[7]).toEqual(["0", "Zoomed to 100%.", "1 0 0"])
   },
   "perf-layout-budgets": async () => {
     // The island carries the gate's three graphs and limits; the code it runs places every node and times each one.

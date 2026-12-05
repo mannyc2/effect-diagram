@@ -9,7 +9,9 @@
  * `labelOffset` puts it; a link's beside its middle, on either side, or a third of the way along. Where none is
  * clear it takes the spot that covers least and the drawing says `overlap`. Notes, numbered annotations (listed under
  * the map, or where `annotationsAt` says) and the arrows of forces that speed or slow evolution sit at their places.
- * One form: where the room is narrower than the map, the plot gives up the width and its words wrap.
+ * One form: where the room is narrower than the map, the plot gives up the width and its words wrap. Rules: `Nudge`
+ * moves a component, a note, an annotation or a force with its words, a link's line, heads and words following its
+ * ends, a pipeline's box staying round its parts; every other rule is `unhonored`.
  *
  * Portions ported from Pele 1.13.0 (src/diagrams/wardley/render.ts), Copyright (c) 2026 kepano, MIT License; the
  * licence's text is in test/corpus/LICENSE-pele.
@@ -23,7 +25,7 @@ import * as Looks from "../../internal/look.ts"
 import { type Keyed, styled } from "../../internal/order.ts"
 import * as Run from "../../internal/run.ts"
 import * as Scenes from "../../internal/scene.ts"
-import { honorsNone } from "../../internal/unhonored.ts"
+import { nudge } from "../../internal/unhonored.ts"
 import type * as Look from "../../Look.ts"
 import type * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
@@ -549,7 +551,7 @@ const extras = (c: Canvas, legend: number) => {
   })
 }
 
-const plot = (model: Wardley, context: Diagram.Context, plotW: number, naturalW: number): Canvas => {
+const plot = (model: Wardley, context: Diagram.Context, plotW: number, naturalW: number) => {
   const c = canvas(model, context, plotW, naturalW)
   const legend = frame(c)
   const p = places(c)
@@ -558,7 +560,23 @@ const plot = (model: Wardley, context: Diagram.Context, plotW: number, naturalW:
   for (const place of [...named, ...words]) place()
   extras(c, legend)
   c.marks.push(...c.late)
-  return c
+  // The author's nudges: a part and its words move; a link's line, heads and words follow its ends; a pipeline's box
+  // stays round its parts.
+  const parts = (["nodes", "links", "notes", "annotations", "forces"] as const).flatMap((collection) => {
+    const list: ReadonlyArray<unknown> = model[collection] ?? []
+    const keys = keysOf(list, collection === "links" ? LINKS : { key: collection, id: "id" })
+    return list.map((element, i) => [collection, keys[i] ?? "", element, `${collection}/${keys[i]}`] as const)
+  })
+  const lk = keysOf(model.links, LINKS)
+  const joins = new Map(model.links.map((l, i) => [`links/${lk[i]}`, [`nodes/${l.from}`, `nodes/${l.to}`] as const]))
+  const ends = (k: Scene.Mark) => {
+    const j = k.part === undefined ? undefined : joins.get(k.part)
+    if (j === undefined) return undefined
+    return k.id.endsWith("#head") ? [j[1], j[1]] as const : k.id.endsWith("#tail") ? [j[0], j[0]] as const : j
+  }
+  const fixed = (k: Scene.Mark) => /#(pipeline|through)$/.test(k.id)
+  const moved = nudge("wardley", context, c, { parts, ends, fixed })
+  return { ...c, marks: moved.marks, points: moved.points, layout: moved.problems }
 }
 
 export const drawing: Diagram.Drawing<Wardley> = (model, context) => {
@@ -609,7 +627,7 @@ export const drawing: Diagram.Drawing<Wardley> = (model, context) => {
     title: model.title ?? "",
     description: model.description ?? describe(model),
     marks: [...heading, ...base.marks],
-    layout: honorsNone("wardley", context.settings.rules),
+    layout: c.layout,
     fit: { ...base.fit, problems: [...c.problems, ...look.problems] }
   })
 }

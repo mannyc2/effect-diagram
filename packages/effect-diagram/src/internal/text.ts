@@ -57,9 +57,26 @@ interface Seg {
 
 /** Where a word may break: after a dash, a slash, an underscore, `:`, `,`, `;` or `|`; never at a full stop (`Britain.Some`). */
 const BREAK_AFTER = /(?<=[-/–—_:,;|])(?=\S)/
+/**
+ * Where a word too wide for its line breaks first: before a full stop or an opening bracket (`network` `.ts`,
+ * `RejectPromise` `(reason)`), or before a capital after a small letter (`Ordered` `Collection`).
+ */
+const INSIDE = /(?=[.(]\S)|(?<=\p{Ll})(?=\p{Lu})/gu
 const SLACK = 0.01
 
-/** Greedy lines at `max`; a segment wider than `max` is cut with a hyphen where it no longer fits. */
+/**
+ * A word's lines at `max`: cut at the last natural boundary that fits, else with a hyphen after as many characters
+ * as fit, never leaving a line one or two of its characters; whole where no cut keeps three a side.
+ */
+const cut = (s: string, max: number, width: (s: string) => number): Array<string> => {
+  if (width(s) <= max + SLACK) return [s]
+  const fits = (n: number, end = "") => n >= 3 && s.length - n >= 3 && width(s.slice(0, n) + end) <= max + SLACK
+  const natural = [...s.matchAll(INSIDE)].map((m) => m.index).findLast((n) => fits(n))
+  const at = natural ?? Array.from({ length: s.length }, (_, i) => s.length - i).find((n) => fits(n, "-"))
+  return at === undefined ? [s] : [s.slice(0, at) + (at === natural ? "" : "-"), ...cut(s.slice(at), max, width)]
+}
+
+/** Greedy lines at `max`; a segment wider than `max` is cut where `cut` says, else keeps its line to itself. */
 const greedy = (segs: ReadonlyArray<Seg>, max: number, spaceW: number, width: (s: string) => number): Array<string> => {
   const lines: Array<string> = []
   let line = ""
@@ -72,15 +89,10 @@ const greedy = (segs: ReadonlyArray<Seg>, max: number, spaceW: number, width: (s
       continue
     }
     if (line !== "") lines.push(line)
-    let rest = seg.text
-    while (width(rest) > max + SLACK && rest.length > 1) {
-      let n = rest.length - 1
-      while (n > 1 && width(rest.slice(0, n) + "-") > max + SLACK) n--
-      lines.push(rest.slice(0, n) + "-")
-      rest = rest.slice(n)
-    }
-    line = rest
-    lw = width(rest)
+    const parts = cut(seg.text, max, width)
+    line = parts.pop() ?? ""
+    lines.push(...parts)
+    lw = width(line)
   }
   if (line !== "") lines.push(line)
   return lines
@@ -96,13 +108,10 @@ export const wrap = (run: Text.Run, width: (text: string) => number): ReadonlyAr
       out.push(paragraph)
       continue
     }
-    const segs: Array<Seg> = []
-    for (const word of paragraph.split(" ")) {
-      if (word === "") continue
-      word.split(BREAK_AFTER).forEach((part, j) =>
-        segs.push({ text: part, w: width(part), space: j === 0 && segs.length > 0 })
-      )
-    }
+    const words = paragraph.split(" ").filter((word) => word !== "")
+    const segs = words.flatMap((word, i) =>
+      word.split(BREAK_AFTER).map((part, j): Seg => ({ text: part, w: width(part), space: j === 0 && i > 0 }))
+    )
     let best = greedy(segs, max, spaceW, width)
     let [lo, hi] = [Math.min(max, Math.max(...segs.map((s) => s.w))), max]
     for (let i = 0; i < 8 && best.length > 1 && hi - lo > 1; i++) {
@@ -129,7 +138,7 @@ export const measureWith = (
   if (run.maxLines !== undefined && lines.length > run.maxLines) {
     truncated = true
     const kept = lines.slice(0, Math.max(1, run.maxLines))
-    let last = kept[kept.length - 1] ?? ""
+    let last = (kept[kept.length - 1] ?? "").replace(/-$/, "")
     while (last.length > 0 && width(last + "…") > (run.maxWidth ?? Infinity)) last = last.slice(0, -1).trimEnd()
     kept[kept.length - 1] = last + "…"
     lines = kept

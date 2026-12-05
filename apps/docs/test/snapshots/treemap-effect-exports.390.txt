@@ -58,7 +58,7 @@ nodes/chat Rect 216 500 44 61 r4 fill=tint-0s3zp20
 nodes/chat#label Text 238 527.5 middle "chat" widths=29 font=14/400 "Geist ED" fill=text
 nodes/chat#value Text 238 544.8 middle "150" widths=20.6 font=12/500 "Geist ED" fill=text2
 nodes/persistence Rect 216 565 44 51 r4 fill=tint-068knoi
-nodes/persistence#label Text 238 586.8 middle "persi-\nsten…" widths=33.5 32.7 font=12/500 leading=16 "Geist ED" fill=text
+nodes/persistence#label Text 238 586.8 middle "persi-\nste…" widths=33.5 25.6 font=12/500 leading=16 "Geist ED" fill=text
 nodes/sql Rect 264 500 42 43 r4 fill=tint-1j9zzmq
 nodes/sql#label Text 285 518.5 middle "sql" widths=19.3 font=14/400 "Geist ED" fill=text
 nodes/sql#value Text 285 535.8 middle "102" widths=20.5 font=12/500 "Geist ED" fill=text2
@@ -92,10 +92,7 @@ nodes/Channel#label Text 270 196.5 middle "Chan-\nnel" widths=39.7 19.7 font=14/
 nodes/SchemaRepresentation Rect 245 230 50 44 r4 fill=tint-1j9zzmq
 nodes/SchemaRepresentation#label Text 270 248.3 middle "Sche-\nmaRe…" widths=33.6 39.9 font=12/500 leading=16 "Geist ED" fill=text
 nodes/SchemaAST Rect 299 177 34 64 r4 fill=tint-1j9zzmq
-nodes/SchemaAST#label Text 316 197.3 middle "Sc-\nhe-\nma…" widths=19.6 19 24.8 font=12/500 leading=16 "Geist ED" fill=text
 nodes/Array Rect 337 177 32 64 r4 fill=tint-1j9zzmq
-nodes/Array#label Text 353 196 middle "Ar-\nray" widths=20.5 20.5 font=14/400 leading=20 "Geist ED" fill=text
-nodes/Array#value Text 353 233.3 middle "138" widths=19.9 font=12/500 "Geist ED" fill=text2
 nodes/Graph Rect 299 245 70 29 r4 fill=tint-1j9zzmq
 nodes/Graph#label Text 334 264.5 middle "Graph" widths=39.3 font=14/400 "Geist ED" fill=text
 nodes/108_more_modules Rect 21 311 116 146 r4 fill=tint-0gjj9rp
@@ -109,7 +106,7 @@ nodes/26_more_modules Rect 21 525 65 86 r4 fill=tint-1w3a7di
 nodes/26_more_modules#label Text 53.5 555 middle "26 more\nmodules" widths=53.9 55.6 font=14/400 leading=20 "Geist ED" fill=text
 nodes/26_more_modules#value Text 53.5 592.3 middle "438" widths=22.5 font=12/500 "Geist ED" fill=text2
 nodes/McpSchema Rect 90 525 47 40 r4 fill=tint-1w3a7di
-nodes/McpSchema#label Text 113.5 541.3 middle "McpS-\nchema" widths=37.6 38.2 font=12/500 leading=16 "Geist ED" fill=text
+nodes/McpSchema#label Text 113.5 541.3 middle "Mcp\nSch…" widths=24.7 29.1 font=12/500 leading=16 "Geist ED" fill=text
 nodes/Response Rect 90 569 22 42 r4 fill=tint-1w3a7di
 nodes/Prompt Rect 116 569 21 42 r4 fill=tint-1w3a7di
 nodes/30_more_modules Rect 151 311 91 43 r4 fill=tint-1fei45f

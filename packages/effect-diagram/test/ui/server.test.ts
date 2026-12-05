@@ -227,6 +227,24 @@ describe("DiagramView, Responsive and Figure", () => {
       expect(result.html).not.toContain("<script")
     })))
 
+  it.effect("scopes a drawing's form classes to it, so two responsive drawings on a page keep their own forms", () =>
+    run(Effect.gen(function*() {
+      // The classes were `ed-r<i>-<from>` on every drawing, so one drawing's container rules showed another's forms.
+      const [a, b] = [yield* drawn(Flowchart, branching(4), 320), yield* drawn(Flowchart, branching(4), 640)]
+      const [one, two] = [[{ from: 0, scene: a }, { from: 480, scene: b }], [{ from: 0, scene: a }, {
+        from: 600,
+        scene: b
+      }]]
+      const doc = parse(yield* server((h) => h.div.children(Responsive(h, one), Responsive(h, two))))
+      const drawings = [...doc.querySelectorAll(".ed-responsive")]
+      expect(drawings).toHaveLength(2)
+      for (const d of drawings) {
+        const names = [...(d.querySelector("style")?.textContent ?? "").matchAll(/\.(ed-r[\w-]+)/g)].map((m) => m[1])
+        expect(names.length).toBeGreaterThan(0)
+        for (const name of names) for (const e of doc.querySelectorAll(`.${name}`)) expect(d.contains(e)).toBe(true)
+      }
+    })))
+
   it.effect("re-forms a figure when its box resizes, moving between the forms", () =>
     run(Effect.gen(function*() {
       const host = yield* TestHost.TestHost

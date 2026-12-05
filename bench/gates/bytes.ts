@@ -4,6 +4,8 @@
  *
  *   bun bench/gates/bytes.ts [--lock] [--docs-rows]
  *
+ * - A row may carry a `ceiling` the user set (`ceilingWhy` names the ruling): a row whose budget is over it fails, so
+ *   a rise past it goes to the user, never through FRICTION.md alone.
  * - Every export of every package needs a row (`bytes.entries`, `fontModule` for ./fonts/geist), unless
  *   `bytes.outside` names it; an export with no row fails. A row whose export or page fixture does not exist yet is
  *   pending, and listed.
@@ -37,7 +39,19 @@ const lock: Record<string, string> = fs.existsSync(lockFile) ? JSON.parse(fs.rea
 const relock = process.argv.includes("--lock")
 const nextLock: Record<string, string> = {}
 const outside = new Set(Object.keys(B.bytes.outside ?? {}))
-const rows = B.bytes.entries as Record<string, { budget: number; fixture?: string; file?: string }>
+const rows = B.bytes.entries as Record<
+  string,
+  { budget: number; fixture?: string; file?: string; ceiling?: number; ceilingWhy?: string }
+>
+for (const [name, row] of Object.entries(rows)) {
+  if (row.ceiling !== undefined && row.budget > row.ceiling) {
+    failures.push(
+      `${name}: its row ${n(row.budget)} B is over the user's ceiling ${n(row.ceiling)} (${
+        row.ceilingWhy ?? "no ruling named"
+      }): a rise past it is the user's call`
+    )
+  }
+}
 const conditions = [SOURCE]
 
 const weigh = async (file: string, external: ReadonlyArray<string>) => build(file, { external, conditions })

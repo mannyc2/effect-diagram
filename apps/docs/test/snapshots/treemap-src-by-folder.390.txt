@@ -41,6 +41,6 @@ nodes/Gantt Rect 317 104 51 57 r4 fill=tint-0s3zp20
 nodes/Gantt#label Text 342.5 129.5 middle "Gantt" widths=36.6 font=14/400 "Geist ED" fill=text
 nodes/Gantt#value Text 342.5 146.8 middle "1,205" widths=30.8 font=12/500 "Geist ED" fill=text2
 nodes/Wardley Rect 260 165 53 47 r4 fill=tint-0s3zp20
-nodes/Wardley#label Text 286.5 183.5 middle "Wardl-\ney" widths=44.2 15.4 font=14/400 leading=20 "Geist ED" fill=text
+nodes/Wardley#label Text 286.5 183.5 middle "Ward-\nley" widths=40.4 19.1 font=14/400 leading=20 "Geist ED" fill=text
 nodes/Flowchart Rect 317 165 51 47 r4 fill=tint-0s3zp20
 nodes/Flowchart#label Text 342.5 183.5 middle "Flow-\nchart" widths=37.4 34.3 font=14/400 leading=20 "Geist ED" fill=text

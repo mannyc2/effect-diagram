@@ -91,13 +91,13 @@ const reads = (...chunks: ReadonlyArray<string>) => {
 describe("the JSON reader prefixes reads with", () => {
   it("leaves a part half written for a later chunk, and closes what is open", () => {
     expect(reads("{\"nodes\":[{\"id\":\"a\"},{\"id\":\"b", "\"}],\"edges\":[]}")).toEqual([
-      [[{ nodes: [{ id: "a" }] }, ["syntax warning"]]],
+      [[{ nodes: [{ id: "a" }] }, ["omitted warning"]]],
       [[{ nodes: [{ id: "a" }, { id: "b" }], edges: [] }, []]]
     ])
     // A brace, a bracket or a quote in a string is text; a number is whole only when something follows it.
     expect(reads("{\"title\":\"a } ] \\\" {\",\"n\":12", "3,")).toEqual([
-      [[{ title: "a } ] \" {" }, ["syntax warning"]]],
-      [[{ title: "a } ] \" {", n: 123 }, ["syntax warning"]]]
+      [[{ title: "a } ] \" {" }, ["omitted warning"]]],
+      [[{ title: "a } ] \" {", n: 123 }, ["omitted warning"]]]
     ])
   })
 
@@ -111,10 +111,10 @@ describe("the JSON reader prefixes reads with", () => {
   })
 
   it("says what of the text lies outside the JSON, and stops where the JSON does not read", () => {
-    expect(reads("Here:\n{\"a\":1}", "\n```", " ")).toEqual([[[{ a: 1 }, ["syntax warning"]]], [], []])
-    expect(reads("{\"a\":1}", "\n```")).toEqual([[[{ a: 1 }, []]], [[{ a: 1 }, ["syntax warning"]]]])
+    expect(reads("Here:\n{\"a\":1}", "\n```", " ")).toEqual([[[{ a: 1 }, ["omitted warning"]]], [], []])
+    expect(reads("{\"a\":1}", "\n```")).toEqual([[[{ a: 1 }, []]], [[{ a: 1 }, ["omitted warning"]]]])
     expect(reads("{\"a\":[1,", "2 3],\"b\":1}", "{")).toEqual([
-      [[{ a: [1] }, ["syntax warning"]]],
+      [[{ a: [1] }, ["omitted warning"]]],
       [[{ a: [1] }, ["syntax error"]]],
       []
     ])
@@ -127,7 +127,7 @@ describe("Diagram.prefixes", () => {
       const text = write(example)
       const cut = text.indexOf("{\"id\":\"review\"") + 6
       const [drawn] = yield* Stream.runCollect(Diagram.prefixes(Toy)(Stream.make(text.slice(0, cut))))
-      expect(drawn?.problems[0]).toMatchObject({ code: "syntax", severity: "warning" })
+      expect(drawn?.problems[0]).toMatchObject({ code: "omitted", severity: "warning" })
       expect(Scene.parts(drawn?.scene ?? Scene.empty(0, 0)).map((p) => p.part)).toEqual(["nodes/draft"])
       const chunks = Array.from(
         { length: 12 },

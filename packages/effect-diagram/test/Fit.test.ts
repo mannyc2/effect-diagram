@@ -188,8 +188,8 @@ describe("Fit.run: the ladder", () => {
     const out = Effect.runSync(Kernel.run(Fit.run(draw(14, seen), [short], model, {}, { width: 1000 }), "fit"))
     expect(seen).toEqual([{ nodes: [{ id: "a", label: "A" }] }])
     expect(model.nodes[0]?.label).toBe("A long label")
-    const said = out.fit.problems.map((p) => [p.code, p.at])
-    expect(said).toEqual([["form-changed", "/nodes/a/label"], ["omitted", "/nodes/b"]])
+    const said = out.fit.problems.map((p) => [p.code, p.severity, p.at])
+    expect(said).toEqual([["form-changed", "info", "/nodes/a/label"], ["omitted", "warning", "/nodes/b"]])
     expect(out.fit.changes).toContainEqual({
       op: "replace",
       path: "/nodes/a/label",

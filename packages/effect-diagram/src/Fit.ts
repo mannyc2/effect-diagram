@@ -187,7 +187,7 @@ export const run = <M>(
       const changed = [...(a.index > 0 || a.turn ? [{ op: "form", path: "/layout" }] : []), ...(patch ?? [])]
       const moved = changed.map((op): Problem.Problem => {
         const code = op.op === "remove" ? "omitted" : "form-changed"
-        return { code, severity: "info", at: op.path, message, expected: a.form.name }
+        return { code, severity: code === "omitted" ? "warning" : "info", at: op.path, message, expected: a.form.name }
       })
       const record = { form: a.form.name, tried, given: width, needed: scene.width, scale }
       const fit = { ...record, smallestText: smallest(scene) * scale, changes: [...changes, ...scene.fit.changes] }

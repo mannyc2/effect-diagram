@@ -15,7 +15,7 @@ export interface Read {
 
 /**
  * A reader: fed each chunk, it answers the value the text so far reads as when that changed (nothing before the first
- * `{`), with a `syntax` warning while any of the text lies outside it, and once the text does not read, a `syntax`
+ * `{`), with an `omitted` warning while any of the text lies outside it, and once the text does not read, a `syntax`
  * error with the last value that did, after which it answers nothing.
  */
 export const reader = (
@@ -71,6 +71,6 @@ export const reader = (
     }
     last = { said, value: read.success, to }
     const message = `characters ${from} to ${to} of ${text.length} read as JSON so far: drawn from their complete parts`
-    return [{ value: last.value, problems: outside ? [{ code: "syntax", severity: "warning", at: "", message }] : [] }]
+    return [{ value: last.value, problems: outside ? [{ code: "omitted", severity: "warning", at: "", message }] : [] }]
   }
 }

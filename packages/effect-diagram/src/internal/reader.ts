@@ -107,15 +107,14 @@ const CSS: Readonly<Record<string, string>> = {
 }
 
 /** A look style as Mermaid's CSS, or undefined when Mermaid's lines cannot hold it. */
-export const cssOf = (set: Look.Style, escapeComma = false): string | undefined => {
+const cssOf = (set: Look.Style): string | undefined => {
   if (typeof set.strokeWidth === "string") return undefined
   const out: Array<string> = []
   for (const [k, v] of Object.entries(set)) {
     if (v === undefined) continue
     const name = CSS[k]
     if (name === undefined) return undefined
-    const s = `${name}:${Array.isArray(v) ? v.join(" ") : k === "strokeWidth" ? `${v}px` : v}`
-    out.push(escapeComma ? s.replace(/,/g, "\\,") : s)
+    out.push(`${name}:${Array.isArray(v) ? v.join(" ") : k === "strokeWidth" ? `${v}px` : v}`)
   }
   return out.length === 0 ? undefined : out.join(",")
 }

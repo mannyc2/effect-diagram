@@ -100,7 +100,9 @@ describe("TreeView", () => {
       "entries/App.tsx",
       "entries/index.ts"
     ])
-    expect(problems.filter((p) => p.code === "omitted").map((p) => p.at)).toEqual(["/entries/App.tsx/icon"])
+    expect(problems.filter((p) => p.code === "omitted").map((p) => [p.severity, p.at])).toEqual([
+      ["warning", "/entries/App.tsx/icon"]
+    ])
   })
 
   it("wraps each note in the room after the names, its row as tall, and keeps every row 24 px to press", () => {

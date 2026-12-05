@@ -185,6 +185,8 @@ a second line\`"]`)
     const root = scene.marks.find((mark) => mark.part === "nodes/root" && mark.role === "node")
     expect(root?.paint?.fill).toBe("accentTint")
     expect(scene.marks.filter((mark) => mark.role === "edge").map((mark) => mark.part)).toEqual(["nodes/a", "nodes/b"])
-    expect(problems.filter((p) => p.code === "omitted").map((p) => p.at)).toEqual(["/nodes/a/icon"])
+    expect(problems.filter((p) => p.code === "omitted").map((p) => [p.severity, p.at])).toEqual([
+      ["warning", "/nodes/a/icon"]
+    ])
   })
 })

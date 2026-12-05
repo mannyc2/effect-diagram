@@ -56,7 +56,7 @@ describe("Ishikawa", () => {
     }
     const { problems, text } = Mermaid.write(mermaid)(m)
     expect(text).toContain("ishikawa-beta\n  Late deliveries\n  People\n    Too few drivers\n  Process\n")
-    expect(problems.map((p) => [p.code, p.at])).toEqual([["lossy", "/causes/drivers"]])
+    expect(problems.map((p) => [p.code, p.severity, p.at])).toEqual([["lossy", "info", "/causes/drivers"]])
     expect(read(text).model).toEqual({
       ...m,
       causes: [m.causes[0], { ...m.causes[1], id: "Too_few_drivers" }, m.causes[2]]

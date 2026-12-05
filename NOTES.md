@@ -4007,17 +4007,23 @@ before it. Choices the declarations leave open:
   by unhonored.ts's `looksUndrawn`, the report `styled` gives without its painting (the kit's painting cost venn's
   entry 384 B gzip). info has no parts: `looksNone`, beside `honorsNone`, says every rule for it (by
   `type: "info"`, in the look's rules or its own look) `unhonored` at /look/rules/<i>, with a fix that removes it.
-- Value drags (d62254b2, fd25d0c4, a54aecbf, 1e652439). Pie's slices and Sankey's links declare `value: "value"`;
-  a press on a closed outline (a Sankey band) holds the shape, not an end, so the band is a value drag. A quadrant
-  point's two numbers are a `Drag.vary` of the type's own (quadrant/drag.ts), no declaration added: x and y kept to
-  0..1, the keyboard's nudge 0.05, the renders drawing the solved numbers to a billionth so the slope the vary reads
-  off them is exact, the drop rounded to thousandths by `Drag.onDrop` (under a pixel). A page's `Drag.onDrop`
-  around it maps the drop first (an outer map runs before an inner one, and Drag.onDrop's doc names no order), so
-  drag-quadrant-guess rounds its guess itself. The feel laws found four faults in the engine
-  (internal/drag.ts), each fixed and said in Drag.vary's doc (FRICTION.md):
+- Value drags (d62254b2, fd25d0c4, a54aecbf, 1e652439, 3e47c3f, b425ca8, 941dd4f). Pie's slices and Sankey's links
+  declare `value: "value"`; a press on a closed outline (a Sankey band) holds the shape, not an end, so the band is a
+  value drag. A quadrant point's two numbers are a `Drag.vary` of the type's own (quadrant/drag.ts), no declaration
+  added: x and y kept to 0..1, the keyboard's nudge 0.05, the renders drawing the solved numbers to a billionth so the
+  slope the vary reads off them is exact, the drop rounded to thousandths by `Drag.onDrop` (under a pixel). A page's
+  `Drag.onDrop` around it maps the drop first (an outer map runs before an inner one, and Drag.onDrop's doc names no
+  order), so drag-quadrant-guess rounds its guess itself. On a single-series xychart (`model.series.length === 1`), a
+  row's bar or line point (including dense bare dots) takes a `Drag.vary` of the type's own (xychart/drag.ts, no
+  `Part.collection` change, 0 B added to the board page) varying `/rows/<label>/values/0`, constrained to
+  `y.min..y.max` when both ends are authored (else ±10³⁰⁰), with drops rounded to hundredths (or millionths on
+  sub-unit scales); `internal/drag.ts`'s `mainMark` delegates to `mainMarks` and matches a part's first `series` mark
+  when no mark carries its key (`rows/<label>.#0`), saving 15 B on the board page (93,466 -> 93,451 B). The feel laws
+  pass for Pie, QuadrantChart, Sankey and XyChart, and found four faults in the engine (internal/drag.ts), each fixed
+  and said in Drag.vary's doc (FRICTION.md):
   - A vary with no constraint is kept to what the check accepts, as a discrete state is: a solve whose state the
     model refuses (a slice below 0, a value not finite) keeps the numbers it had. That is one whole-model check per
-    solve for such a vary (the value drags); a vary with a constraint (pins, the quadrant) checks nothing more.
+    solve for such a vary (the value drags); a vary with a constraint (pins, the quadrant, xychart) checks nothing more.
   - A solution that is not finite keeps the numbers before it (a slope read off renders that saturate, a slice near
     the whole pie, sends a step past any number), and the value node rounds to hundredths only below 1e15.
   - Within a constraint, after the farthest point on the way, each number alone goes as far on as it allows, so a
@@ -4027,17 +4033,26 @@ before it. Choices the declarations leave open:
     The follow law holds for varies of two numbers or more: one number moves the point along one curve, which the
     pointer leaves as it pleases. drag-quadrant-guess now keeps the quadrant's drag for the language and adds the
     reveal; every other part stays.
-- Not wired, the lead's call: xychart's bars and line points and radar's points hold their numbers in a `values`
-  array, one per series (xychart) or per axis (radar), and a drag holds one part: a bar's part is its row, its
-  series only among the mark's `parts`, and an Override sees the part, not the press. `value` names one number
-  field, so neither can be declared. A declaration that would: `value?: string | { readonly field: string; readonly
-  by: string }` in Part.collection's options, `by` naming the collection whose part among the pressed mark's `parts`
-  picks the entry (xychart rows `{ field: "values", by: "series" }`, radar curves `{ field: "values", by: "axes" }`),
-  with the press's mark carried in the grab (internal) for the value node to read; radar would also draw a mark per
-  vertex tagged with its axis. drag-xychart-draw-guess keeps its `needs` (a drawn series is many values in one drag).
+- Still not wired, the lead's call: multi-series xychart rows (`model.series.length > 1`) and radar's points hold
+  their numbers in a `values` array, one per series (xychart) or per axis (radar), and a drag holds one part: a bar's
+  part is its row, its series only among the mark's `parts`, and an Override sees the part, not the press. `value`
+  names one number field, so neither can be declared. A declaration that would: `value?: string | { readonly field:
+  string; readonly by: string }` in Part.collection's options, `by` naming the collection whose part among the pressed
+  mark's `parts` picks the entry (xychart rows `{ field: "values", by: "series" }`, radar curves `{ field: "values",
+  by: "axes" }`), with the press's mark carried in the grab (internal) for the value node to read; radar would also
+  draw a mark per vertex tagged with its axis. drag-xychart-draw-guess keeps its `needs` (a drawn series is many
+  values in one drag).
 - For the lead: quadrant-languages-admired-desired could list `drag` again, and packet-tcp-header,
   venn-types-three-tools and wardley-effect-ecosystem `look` (ex-charts-maps took them off because the types had
   neither); `drag` makes the page a live board (about 166 KB), so it is left as it is.
-- Item 12 (railroad sequences inside a choice, optional or repetition breaking into rows; railroad-json,
-  railroad-uri-abnf and railroad-semver) is not built: still planned.
+- Item 12, railroad nested sequences (5b4d9c5). A sequence inside a `choice`, `optional` or `repetition` now breaks
+  into stacked rows joined by return tracks when it does not fit at the drawn width (flattening nested non-empty
+  sequences; re-laying out any child wider than the inner row width; subtracting `8 * R` inside a `min === 0`
+  repetition for both loop and bypass). `Box.out` records the drop from a stacked sequence's entry row to its last
+  row's exit; `choice` and `around` collect that exit cleanly back up to the enclosing track's line (and `around`'s
+  under-loop leaves from the last row's exit and returns to the first row's entry). Single-row diagrams are unchanged
+  (railroad-mermaid-pie snapshots hold). At 390 px: RFC 8259 JSON drops 458 -> 334 px, RFC 3986 URI ABNF 562 -> 366 px,
+  SemVer 2.0.0 BNF 582 -> 378 px, each with 0 overlaps, 0 scrolls and every word kept. Building the three docs example
+  pages (`railroad-json`, `railroad-uri-abnf`, `railroad-semver`) and clearing their `needs` in `catalog.json` is left
+  for lane `fixes-f` item 7.
 - Upstream issues: none found.

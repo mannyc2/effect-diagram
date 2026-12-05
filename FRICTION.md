@@ -4614,3 +4614,20 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
   (its entry and draw rows over by 234 and 206 B, from the order kit's painting it took for its report) was won
   back instead (8acf2415, unhonored.ts's looksUndrawn: 15,050 and 11,236 against 15,200 and 11,400).
 - Win it back: none planned.
+
+## 2026-12-04: bytes ., 125,700 -> 125,900, ./Board, 44,500 -> 44,700, ./Drag, 31,200 -> 31,300, and the board page, 93,300 -> 93,500 (lane fixes-d merged with rewrite 70efc56a)
+
+- Step and commit: 10 and 15, lane/fixes-d at 941dd4f (merged with rewrite 70efc56a, carrying lane fixes-b's word
+  breaker and board live region); the rows in the commit that adds this entry.
+- Measurement: `bun bench/gates/bytes.ts` at 941dd4f (415 weighed, 4 failing): `.` 125,700 -> 125,818 -> 125,900;
+  `./Board` 44,500 -> 44,651 -> 44,700; `./Drag` 31,200 -> 31,241 -> 31,300; `board page` 93,300 -> 93,451 -> 93,500
+  (within ledger U-board-93's 93,500 B ceiling, 49 B under). Every other row holds (`./types/railroad/draw` 5,396 of
+  48,200; `./types/xychart` 21,341 of 32,300).
+- Cause: the two lanes' already-entered raises on the same four rows added together on the merge (fixes-b's word
+  breaker and board live region in 6d63d4c1, plus fixes-d's vary engine fixes in d62254b2), offset by -15 to -17 B
+  from `mainMark` delegating to `mainMarks` in 3e47c3f (board page 93,466 -> 93,451 B; `.` 125,833 -> 125,818 B;
+  `./Board` 44,668 -> 44,651 B; `./Drag` 31,257 -> 31,241 B). Item 12 (railroad nested sequence wrapping, 5b4d9c5) and
+  Item 9 for xychart (`types/xychart/drag.ts`, b425ca8) add 0 B to the board page.
+- Smaller changes tried: delegating `mainMark` to `mainMarks` in `internal/drag.ts` (3e47c3f) won back 15 B on the
+  board page while letting `mainMark` and `mainMarks` pick a part's first `series` mark for xychart rows.
+- Win it back: none planned within the 93,500 B ceiling.

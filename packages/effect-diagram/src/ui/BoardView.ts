@@ -42,6 +42,15 @@ const FADED = 0.2
 /** A token's variable as `Svg` names it: letters, digits and `-` kept, any other character as `_<hex>_`. */
 const ident = (t: string): string => t.replace(/[^A-Za-z0-9-]/g, (c) => `_${c.charCodeAt(0).toString(16)}_`)
 
+const memo = <K, V>(map: { get(k: K): V | undefined; set(k: K, v: V): unknown }, key: K, make: () => V): V => {
+  let v = map.get(key)
+  if (v === undefined) map.set(key, v = make())
+  return v
+}
+
+const idOf = (key: string) => key.slice(key.indexOf("/") + 1)
+const titleOf = (scene: Scene.Scene, label?: string) => label ?? (scene.title || scene.type)
+
 interface Paints {
   readonly palette: Scene.Scene["palette"]
   readonly scheme: Look.Scheme
@@ -57,17 +66,19 @@ const colour = (p: Paints, token: string, s: Scene.Swatch): string => {
 
 /** A mark's paint: tokens inline, literals as attributes (which no CSS can leave), `fill` its colour when unpainted. */
 const paintOf = (p: Paints, m: Scene.Mark, fill: string, fade: number) => {
-  const f = m.paint?.fill ?? fill
-  const s = m.paint?.stroke === "none" ? undefined : m.paint?.stroke
-  const [fs, ss] = [p.palette[f], s === undefined ? undefined : p.palette[s]]
-  const css = [fs && `fill:${colour(p, f, fs)}`, ss && s !== undefined && `stroke:${colour(p, s, ss)}`]
-  const opacity = (m.paint?.opacity ?? 1) * fade
+  const { dash, fill: mf, opacity: mo = 1, stroke: ms, strokeWidth = 1 } = m.paint ?? {}
+  const f = mf ?? fill
+  const s = ms === "none" ? undefined : ms
+  const fs = p.palette[f]
+  const ss = s === undefined ? undefined : p.palette[s]
+  const css = [fs && `fill:${colour(p, f, fs)}`, ss && s && `stroke:${colour(p, s, ss)}`].filter(Boolean).join(";")
+  const opacity = mo * fade
   return {
-    style: css.filter((c) => typeof c === "string").join(";") || undefined,
-    fill: fs === undefined ? f : undefined,
-    stroke: ss === undefined ? s : undefined,
-    "stroke-width": s === undefined ? undefined : num(m.paint?.strokeWidth ?? 1),
-    "stroke-dasharray": m.paint?.dash?.map(num).join(" ") || undefined,
+    style: css || undefined,
+    fill: fs ? undefined : f,
+    stroke: ss ? undefined : s,
+    "stroke-width": s && num(strokeWidth),
+    "stroke-dasharray": dash?.map(num).join(" ") || undefined,
     opacity: opacity === 1 ? undefined : num(opacity),
     transform: m.transform && `matrix(${m.transform.map(num).join(" ")})`
   }
@@ -78,6 +89,22 @@ interface Marking {
   readonly fade: (part: string | undefined) => number
   readonly grab: (part: string | undefined) => boolean
   readonly held: string | undefined
+}
+
+const textMark = <Msg>(h: Html.H<Msg>, t: Scene.Text, face: string, a: Record<string, string | undefined>) => {
+  const { family, lineHeight = 1.25, size, style: fs, weight } = t.font
+  return h.svgText.attrs({
+    ...a,
+    "font-size": num(size),
+    "font-weight": weight && weight !== 400 ? String(weight) : undefined,
+    "font-style": fs === "italic" ? fs : undefined,
+    "font-family": family === face ? undefined : `${family}, ${FALLBACK}`,
+    "text-anchor": t.anchor === "start" ? undefined : t.anchor
+  }).children(t.lines.map((line, i) => {
+    const w = t.widths[i] ?? 0
+    const fit = w > 0 ? { textLength: num(w), lengthAdjust: "spacingAndGlyphs" } : {}
+    return h.tspan.attrs({ x: num(t.x), y: num(t.y + i * lineHeight * size), ...fit }).children(line)
+  }))
 }
 
 const markOf = <Msg>(h: Html.H<Msg>, p: Paints, m: Scene.Mark, face: string, k: Marking | undefined) => {
@@ -94,7 +121,8 @@ const markOf = <Msg>(h: Html.H<Msg>, p: Paints, m: Scene.Mark, face: string, k: 
   }
   switch (m._tag) {
     case "Rect": {
-      const rx = (m.radius ?? 0) > 0 ? num(Math.min(m.radius ?? 0, m.width / 2, m.height / 2)) : undefined
+      const r = m.radius ?? 0
+      const rx = r > 0 ? num(Math.min(r, m.width / 2, m.height / 2)) : undefined
       return h.rect.attrs({ x: num(m.x), y: num(m.y), width: num(m.width), height: num(m.height), rx, ...a })
     }
     case "Ellipse":
@@ -105,22 +133,8 @@ const markOf = <Msg>(h: Html.H<Msg>, p: Paints, m: Scene.Mark, face: string, k: 
       return h.svgText.attrs({ x: num(m.x), y: num(m.y + m.size * 0.8), "font-size": num(m.size), ...a }).children(
         m.name
       )
-    case "Text": {
-      const f = m.font
-      const lh = (f.lineHeight ?? 1.25) * f.size
-      return h.svgText.attrs({
-        ...a,
-        "font-size": num(f.size),
-        "font-weight": f.weight === undefined || f.weight === 400 ? undefined : String(f.weight),
-        "font-style": f.style === "italic" ? "italic" : undefined,
-        "font-family": f.family === face ? undefined : `${f.family}, ${FALLBACK}`,
-        "text-anchor": m.anchor === "start" ? undefined : m.anchor
-      }).children(...m.lines.map((line, i) => {
-        const width = m.widths[i] ?? 0
-        const fit = width > 0 ? { textLength: num(width), lengthAdjust: "spacingAndGlyphs" } : {}
-        return h.tspan.attrs({ x: num(m.x), y: num(m.y + i * lh), ...fit }).children(line)
-      }))
-    }
+    case "Text":
+      return textMark(h, m, face, a)
   }
 }
 
@@ -142,39 +156,41 @@ interface Options {
 const svgOf = <Msg>(h: Html.H<Msg>, scene: Scene.Scene, o: Options) => {
   const p: Paints = { palette: scene.palette, scheme: o.scheme ?? "light" }
   const face = scene.marks.find((m): m is Scene.Text => m._tag === "Text")?.font.family ?? "Geist"
+  const live = o.live
   const marks = scene.marks.map((m) => {
     const state = o.state?.get(m.id) ?? (m.part === undefined ? undefined : o.parts?.get(m.part))
-    const node = markOf(h, p, m, face, o.live?.marking).attr("data-state", state)
+    const node = markOf(h, p, m, face, live?.marking).attr("data-state", state)
     const href = m.link === undefined ? undefined : safeHref(m.link)
     return href === undefined ? node.key(m.id) : h.a.key(m.id).attrs({ href, rel: "noopener" }).children(node)
   })
-  const accent = p.palette["accent"]
-  const rings = (o.live?.ring ?? []).flatMap((part) => {
-    const b = boxesOf(scene).get(part)?.box
-    if (b === undefined) return []
-    const stroke = accent === undefined ? "#3764cd" : colour(p, "accent", accent)
-    const box = { x: num(b.x - 4), y: num(b.y - 4), width: num(b.width + 8), height: num(b.height + 8), rx: "6" }
-    const style = `stroke:${stroke};stroke-width:2;stroke-dasharray:5 3`
-    return [h.rect.key(`ed-ring:${part}`).attrs({ ...box, fill: "none", style })]
-  })
-  const [width, height] = [scene.width * scene.fit.scale, scene.height * scene.fit.scale]
-  const title = o.label ?? (scene.title === "" ? scene.type : scene.title)
+  const width = scene.width * scene.fit.scale
+  const height = scene.height * scene.fit.scale
+  const fill = o.fill === true
+  const title = titleOf(scene, o.label)
   // A drawing that cannot fit its room at the text floor (`scrolls`) keeps the floor, and its box scrolls.
   const scrolls = scene.fit.given !== undefined && width > scene.fit.given + 0.5
-  const sizing = o.fill === true
+  const sizing = fill
     ? `;max-width:${num(width)}px;${scrolls ? `min-width:${num(width)}px;` : ""}height:auto;display:block`
     : ""
   const canvas = p.palette["canvas"]
-  const z = o.live?.zoom
-  const placed = z === undefined || (z.scale === 1 && z.x === 0 && z.y === 0)
-    ? undefined
-    : `translate(${num(z.x)} ${num(z.y)}) scale(${num(z.scale)})`
+  const z = live?.zoom
+  const transform = z !== undefined && (z.scale !== 1 || z.x !== 0 || z.y !== 0)
+    ? `translate(${num(z.x)} ${num(z.y)}) scale(${num(z.scale)})`
+    : undefined
+  const rings = live?.ring.flatMap((part) => {
+    const b = boxesOf(scene).get(part)?.box
+    if (b === undefined) return []
+    const accent = p.palette["accent"]
+    const style = `stroke:${accent ? colour(p, "accent", accent) : "#3764cd"};stroke-width:2;stroke-dasharray:5 3`
+    const box = { x: num(b.x - 4), y: num(b.y - 4), width: num(b.width + 8), height: num(b.height + 8), rx: "6" }
+    return [h.rect.key(`ed-ring:${part}`).attrs({ ...box, fill: "none", style })]
+  })
   return h.svg.attrs({
     xmlns: "http://www.w3.org/2000/svg",
     class: "ed-root",
     viewBox: `0 0 ${num(scene.width)} ${num(scene.height)}`,
-    width: o.fill === true ? "100%" : num(width),
-    height: o.fill === true ? undefined : num(height),
+    width: fill ? "100%" : num(width),
+    height: fill ? undefined : num(height),
     style: `font-family:"${face}", ${FALLBACK};stroke-linejoin:round;paint-order:stroke${
       p.scheme === "auto" ? ";color-scheme:light dark" : ""
     }${sizing}`,
@@ -182,13 +198,10 @@ const svgOf = <Msg>(h: Html.H<Msg>, scene: Scene.Scene, o: Options) => {
     "aria-label": title
   }).children(
     h.el("title").children(title),
-    ...(o.desc === false || scene.description === "" ? [] : [h.el("desc").children(scene.description)]),
-    ...(canvas === undefined
-      ? []
-      : [h.rect.attrs({ width: "100%", height: "100%", style: `fill:${colour(p, "canvas", canvas)}` })]),
-    ...(o.live === undefined
-      ? marks
-      : [h.g.attrs({ class: "ed-plane", transform: placed }).children(...marks, ...rings)])
+    o.desc !== false && scene.description !== "" && h.el("desc").children(scene.description),
+    canvas !== undefined &&
+      h.rect.attrs({ width: "100%", height: "100%", style: `fill:${colour(p, "canvas", canvas)}` }),
+    live === undefined ? marks : h.g.attrs({ class: "ed-plane", transform }).children(marks, rings)
   )
 }
 
@@ -217,9 +230,39 @@ const blocks = <Msg>(h: Html.H<Msg>, raw: ReadonlyArray<string>): Array<View.Con
   const indent = (j: number) => raw[j]?.search(/\S/) ?? -1
   const out: Array<View.Content<Msg>> = []
   let text: Array<string> = []
-  const p = () => {
+  const flush = () => {
     if (text.length > 0) out.push(h.p.children(text.join("\n")))
     text = []
+  }
+  const readList = (start: number, first: RegExpExecArray): number => {
+    const mark = first[2] ?? first[4]
+    const items: Array<Array<string>> = []
+    let col = 0
+    // The next item: one with the same mark, not inside the last item's text.
+    const sibling = (j: number) => {
+      const it = ITEM.exec(raw[j] ?? "")
+      return it !== null && (it[2] ?? it[4]) === mark && (items.length === 0 || indent(j) < col) ? it : undefined
+    }
+    let i = start
+    for (; i < lines.length; i++) {
+      const it = sibling(i)
+      if (it !== undefined) {
+        col = it[0].length - (it[6] ?? "").length
+        items.push([it[6] ?? ""])
+      } else if (lines[i] === "") {
+        // A blank line ends the list, unless more of the item or its next item follows.
+        const next = lines.findIndex((l, j) => j > i && l !== "")
+        if (next < 0 || (sibling(next) === undefined && indent(next) < col)) break
+        items.at(-1)?.push("")
+      } else if (indent(i) >= col) items.at(-1)?.push((raw[i] ?? "").slice(col))
+      else if (lines[i - 1] !== "" && !BLOCK.test(lines[i] ?? "")) items.at(-1)?.push(lines[i] ?? "")
+      else break
+    }
+    const lis = items.map((xs) => h.li.children(blocks(h, xs)))
+    out.push(
+      first[3] === undefined ? h.ul.children(lis) : h.ol.attr("start", String(Number(first[3]))).children(lis)
+    )
+    return i - 1
   }
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i] ?? ""
@@ -227,53 +270,26 @@ const blocks = <Msg>(h: Html.H<Msg>, raw: ReadonlyArray<string>): Array<View.Con
     const item = ITEM.exec(raw[i] ?? "")
     const head = line.includes("|") ? cellsOf(line) : []
     const aligns = head.length === 0 ? undefined : alignsOf(lines[i + 1], head.length)
-    if (line === "") p()
+    if (line === "") flush()
     else if (heading !== null) {
-      p()
+      flush()
       out.push(h.el(`h${Math.min(6, (heading[1] ?? "").length + 2)}`).children(heading[2] ?? ""))
     } else if (item !== null && (text.length === 0 || item[3] === undefined || Number(item[3]) === 1)) {
-      p()
-      const items: Array<Array<string>> = []
-      let col = 0
-      // The next item: one with the same mark, not inside the last item's text.
-      const sibling = (j: number) => {
-        const it = ITEM.exec(raw[j] ?? "")
-        return it !== null && (it[2] ?? it[4]) === (item[2] ?? item[4]) && (items.length === 0 || indent(j) < col)
-          ? it
-          : undefined
-      }
-      for (; i < lines.length; i++) {
-        const it = sibling(i)
-        if (it !== undefined) {
-          col = it[0].length - (it[6] ?? "").length
-          items.push([it[6] ?? ""])
-        } else if (lines[i] === "") {
-          // A blank line ends the list, unless more of the item or its next item follows.
-          const next = lines.findIndex((l, j) => j > i && l !== "")
-          if (next < 0 || (sibling(next) === undefined && indent(next) < col)) break
-          items.at(-1)?.push("")
-        } else if (indent(i) >= col) items.at(-1)?.push((raw[i] ?? "").slice(col))
-        else if (lines[i - 1] !== "" && !BLOCK.test(lines[i] ?? "")) items.at(-1)?.push(lines[i] ?? "")
-        else break
-      }
-      i--
-      const lis = items.map((lines) => h.li.children(...blocks(h, lines)))
-      out.push(
-        item[3] === undefined ? h.ul.children(...lis) : h.ol.attr("start", String(Number(item[3]))).children(...lis)
-      )
+      flush()
+      i = readList(i, item)
     } else if (aligns !== undefined) {
-      p()
+      flush()
       const row = (cells: ReadonlyArray<string>, th: boolean) =>
-        h.tr.children(...cells.map((c, j) => (th ? h.th : h.td).style({ textAlign: aligns[j] }).children(c)))
+        h.tr.children(cells.map((c, j) => (th ? h.th : h.td).style({ textAlign: aligns[j] }).children(c)))
       const body = []
       for (i += 2; i < lines.length && lines[i] !== "" && !BLOCK.test(lines[i] ?? ""); i++) {
         body.push(row(cellsOf(lines[i] ?? ""), false))
       }
-      out.push(h.table.children(h.thead.children(row(head, true)), h.tbody.children(...body)))
+      out.push(h.table.children(h.thead.children(row(head, true)), h.tbody.children(body)))
       i--
     } else text.push(line)
   }
-  p()
+  flush()
   return out
 }
 
@@ -283,8 +299,8 @@ const blocks = <Msg>(h: Html.H<Msg>, raw: ReadonlyArray<string>): Array<View.Con
  */
 const said = <Msg>(h: Html.H<Msg>, scene: Scene.Scene) =>
   scene.description === ""
-    ? []
-    : [h.div.attrs({ class: "ed-said", style: HIDDEN }).children(...blocks(h, scene.description.split("\n")))]
+    ? undefined
+    : h.div.attrs({ class: "ed-said", style: HIDDEN }).children(blocks(h, scene.description.split("\n")))
 
 /**
  * A scene as an `svg` element with title, description and a viewBox.
@@ -312,8 +328,8 @@ const forms = <Msg>(
   const name = (i: number) => `ed-r${i}-${scope}`
   const rules = sorted.map((d, i) => {
     const next = sorted[i + 1]
-    const q = [i === 0 ? "" : `(min-width:${num(d.from)}px)`, next ? `(max-width:${num(next.from - 0.02)}px)` : ""]
-      .filter((c) => c !== "").join(" and ") || "(min-width:0px)"
+    const q = [i > 0 && `(min-width:${num(d.from)}px)`, next && `(max-width:${num(next.from - 0.02)}px)`]
+      .filter(Boolean).join(" and ") || "(min-width:0px)"
     return `.${name(i)}{display:none}@container ${q}{.${name(i)}{display:block}}`
   })
   return [
@@ -335,7 +351,7 @@ export const Responsive = <Msg>(
 ): View.Content<Msg> => {
   const last = drawings.at(-1)
   return h.div.attrs({ class: "ed-responsive", style: "container-type:inline-size" })
-    .children(...forms(h, drawings, options ?? {}), ...(last === undefined ? [] : said(h, last.scene)))
+    .children(forms(h, drawings, options ?? {}), last && said(h, last.scene))
 }
 
 // THE LIVE BOARD ---------------------------------------------------------------------------------------------------
@@ -354,9 +370,12 @@ const zoomSaid = (z: Zoom) => `Zoomed to ${Math.round(z.scale * 100)}%.`
 const zoomed = (z: Zoom, scene: Scene.Scene, by: number, at: Scene.Point, pan: Scene.Point = { x: 0, y: 0 }): Zoom => {
   const scale = Math.min(8, Math.max(1, z.scale * by))
   const k = scale / z.scale
-  const [w, h] = [scene.width, scene.height]
   const clamp = (v: number, size: number) => Math.min(size * 0.75, Math.max(size / 4 - size * scale, v))
-  return { scale, x: clamp(at.x - (at.x - z.x) * k + pan.x, w), y: clamp(at.y - (at.y - z.y) * k + pan.y, h) }
+  return {
+    scale,
+    x: clamp(at.x - (at.x - z.x) * k + pan.x, scene.width),
+    y: clamp(at.y - (at.y - z.y) * k + pan.y, scene.height)
+  }
 }
 
 /** What the view needs of a board; a `Board` is one, whatever its model, and `viewOf` reads the rest. */
@@ -386,6 +405,8 @@ interface Code {
 const featureOf = <Name extends string>(_tag: Name, code: Code): BoardFeature<Name> => ({ _tag, ...code })
 const isFeature = <Name extends string>(u: unknown): u is BoardFeature<Name> & Code =>
   typeof u === "object" && u !== null && "_tag" in u
+const optFeature = <Name extends string>(expected: string) =>
+  Schema.optional(Schema.declare(isFeature<Name>, { expected }))
 
 const Keys = ["Space", "Enter", "Escape", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End"] as const
 const Key = /*#__PURE__*/ Schema.Literals(Keys)
@@ -395,31 +416,32 @@ const Size = /*#__PURE__*/ Schema.Struct({
   height: /*#__PURE__*/ Schema.optional(Schema.Finite)
 })
 const Sizes = /*#__PURE__*/ Schema.Record(Schema.String, Size)
+const POINTER = { phase: Phase, x: Schema.Finite, y: Schema.Finite, pointer: Schema.Finite }
+const KEY_ARGS = { key: Key, shift: Schema.Boolean }
+const RESIZE_ARGS = { width: Schema.Finite, sizes: Sizes }
 
 const LiveProps = /*#__PURE__*/ Schema.Struct({
   board: /*#__PURE__*/ Schema.declare(isSession, { expected: "Board" }),
   scheme: /*#__PURE__*/ Schema.optional(/*#__PURE__*/ Schema.Literals(["light", "dark", "attribute", "auto"])),
   label: /*#__PURE__*/ Schema.optional(Schema.String),
-  zoom: /*#__PURE__*/ Schema.optional(/*#__PURE__*/ Schema.declare(isFeature<"Zoom">, { expected: "zoom" })),
-  build: /*#__PURE__*/ Schema.optional(/*#__PURE__*/ Schema.declare(isFeature<"Build">, { expected: "build" })),
-  cards: /*#__PURE__*/ Schema.optional(/*#__PURE__*/ Schema.declare(isFeature<"Cards">, { expected: "cards" })),
-  copy: /*#__PURE__*/ Schema.optional(/*#__PURE__*/ Schema.declare(isFeature<"Copy">, { expected: "copy" }))
+  zoom: /*#__PURE__*/ optFeature<"Zoom">("zoom"),
+  build: /*#__PURE__*/ optFeature<"Build">("build"),
+  cards: /*#__PURE__*/ optFeature<"Cards">("cards"),
+  copy: /*#__PURE__*/ optFeature<"Copy">("copy")
 })
-
-const ZoomModel = /*#__PURE__*/ Schema.Struct({ x: Schema.Finite, y: Schema.Finite, scale: Schema.Finite })
 
 /**
  * The board's messages, points in the drawing's box (the viewBox, before the view's zoom). `TestBoard` answers for
  * the gesture mount with them, as plain objects.
  */
 const LiveMessage = /*#__PURE__*/ UiSchema.TaggedEnum({
-  Pointed: { phase: Phase, x: Schema.Finite, y: Schema.Finite, pointer: Schema.Number },
-  Pressed: { key: Key, shift: Schema.Boolean },
+  Pointed: POINTER,
+  Pressed: KEY_ARGS,
   Zoomed: { by: Schema.Finite, x: Schema.Finite, y: Schema.Finite },
   Unzoomed: {},
   Focused: {},
-  Resized: { width: Schema.Finite, sizes: Sizes },
-  Changed: { seen: Schema.Number },
+  Resized: RESIZE_ARGS,
+  Changed: { seen: Schema.Finite },
   Ticked: { delta: Schema.Finite },
   Copy: {},
   Copied: { said: Schema.String }
@@ -429,26 +451,24 @@ type LiveMessage = typeof LiveMessage.Type
 /** The session's Commands, made once per session, since a Command's body reaches only what it closes over. */
 const commands = /*#__PURE__*/ new WeakMap<Session, ReturnType<typeof commandsFor>>()
 const commandsFor = (board: Session) => ({
-  pointer: Command.make("BoardPointer", {
-    args: { phase: Phase, x: Schema.Finite, y: Schema.Finite, pointer: Schema.Number }
-  }, ({ phase, x, y, pointer }) => board.input({ _tag: phase, at: { x, y }, pointer }).pipe(Effect.as(Component.noop))),
+  pointer: Command.make(
+    "BoardPointer",
+    { args: POINTER },
+    ({ phase, x, y, pointer }) => board.input({ _tag: phase, at: { x, y }, pointer }).pipe(Effect.as(Component.noop))
+  ),
   key: Command.make(
     "BoardKey",
-    { args: { key: Key, shift: Schema.Boolean } },
+    { args: KEY_ARGS },
     ({ key, shift }) => board.input({ _tag: "Key", key, shift }).pipe(Effect.as(Component.noop))
   ),
   resize: Command.make(
     "BoardResize",
-    { args: { width: Schema.Finite, sizes: Sizes } },
+    { args: RESIZE_ARGS },
     ({ width, sizes }) =>
       board.resize(width, Object.keys(sizes).length === 0 ? undefined : sizes).pipe(Effect.as(Component.noop))
   )
 })
-const commandsOf = (board: Session) => {
-  const known = commands.get(board) ?? commandsFor(board)
-  commands.set(board, known)
-  return known
-}
+const commandsOf = (board: Session) => memo(commands, board, () => commandsFor(board))
 
 let seen = 0
 const SAID = { held: "Arrow keys choose a place, Space drops, Escape cancels.", picked: "Space picks it up." }
@@ -488,8 +508,11 @@ const copied = (png: () => Effect.Effect<Uint8Array, Png.PngError | Text.FontErr
 
 /** The part's words for the live region: its label; else a line's, from one end's words to the other's; else its id. */
 const labelOf = (scene: Scene.Scene, part: string): string => {
-  const [all, idOf] = [boxesOf(scene), (key: string) => key.slice(key.indexOf("/") + 1)]
-  const name = (key: string) => ((all.get(key)?.label ?? key) === key ? idOf(key) : all.get(key)?.label ?? key)
+  const all = boxesOf(scene)
+  const name = (key: string) => {
+    const l = all.get(key)?.label ?? key
+    return l === key ? idOf(key) : l
+  }
   const end = (id: string) => name([...all.keys()].find((k) => idOf(k) === id && !k.includes("->")) ?? id)
   const [from = "", to] = idOf(part).replace(/#\d+$/, "").split("->")
   return name(part) !== idOf(part) || to === undefined ? name(part) : `the line from ${end(from)} to ${end(to)}`
@@ -500,67 +523,64 @@ const sayOf = (s: Board.State<unknown>, pin: boolean, gone: string | undefined):
   if (s.drag !== undefined) {
     return s.drag.frame.choice?.label ?? `Holding ${labelOf(s.scene, s.drag.part)}. ${SAID.held}`
   }
-  const [part, cap] = [s.selection[0], (t: string) => t.replace(/^the line /, "The line ")]
+  const part = s.selection[0]
+  const cap = (t: string) => t.replace(/^the line /, "The line ")
   if (part !== undefined) return cap(`${labelOf(s.scene, part)}${pin ? ", pinned." : ` selected. ${SAID.picked}`}`)
   return pin && gone !== undefined ? cap(`${labelOf(s.scene, gone)}, unpinned.`) : ""
 }
 
-/** The parts a pin keeps lit: the part, the lines that touch it and their other ends, the parts that hold it. */
 /** Each part's role and box (all its marks), in reading order, once per scene. */
 const boxes = /*#__PURE__*/ new WeakMap<
   Scene.Scene,
   Map<string, { readonly role: Scene.Role; readonly label: string; readonly box: Scene.Box }>
 >()
-const boxesOf = (scene: Scene.Scene) => {
-  const known = boxes.get(scene) ?? new Map(Scene.parts(scene).map((p) => [p.part, p]))
-  boxes.set(scene, known)
-  return known
-}
+const boxesOf = (scene: Scene.Scene) => memo(boxes, scene, () => new Map(Scene.parts(scene).map((p) => [p.part, p])))
 
+const contains = (outer: Scene.Box, inner: Scene.Box) =>
+  outer.x <= inner.x && outer.y <= inner.y && outer.x + outer.width >= inner.x + inner.width &&
+  outer.y + outer.height >= inner.y + inner.height
+
+/** The parts a pin keeps lit: the part, the lines that touch it and their other ends, the parts that hold it. */
 const tiesOf = (scene: Scene.Scene, part: string): ReadonlySet<string> => {
   const keep = new Set([part])
   const all = boxesOf(scene)
-  const idOf = (key: string) => key.slice(key.indexOf("/") + 1)
-  const ends = (key: string) => idOf(key).split("->")
+  const partId = idOf(part)
+  const partEnds = partId.split("->")
   const box = all.get(part)?.box
   for (const [key, { role, box: b }] of all) {
-    const [from, to] = ends(key)
-    if (to !== undefined && (from === idOf(part) || to === idOf(part))) keep.add(key)
-    if (to === undefined && ends(part).includes(idOf(key))) keep.add(key)
-    const holds = (role === "group" || role === "lane") && box !== undefined && b.x <= box.x && b.y <= box.y &&
-      b.x + b.width >= box.x + box.width && b.y + b.height >= box.y + box.height
-    if (holds) keep.add(key)
+    const id = idOf(key)
+    const [from, to] = id.split("->")
+    const touches = to !== undefined ? from === partId || to === partId : partEnds.includes(id)
+    if (touches || ((role === "group" || role === "lane") && box !== undefined && contains(b, box))) keep.add(key)
   }
   for (const key of [...keep]) {
-    const [from, to] = ends(key)
-    if (to !== undefined && key !== part) { for (const k of all.keys()) if ([from, to].includes(idOf(k))) keep.add(k) }
+    const [from, to] = idOf(key).split("->")
+    if (to !== undefined && key !== part) {
+      for (const k of all.keys()) if (idOf(k) === from || idOf(k) === to) keep.add(k)
+    }
   }
   for (const m of scene.marks) if (m.part !== undefined && m.parts?.includes(part)) keep.add(m.part)
   return keep
 }
 
 const ties = /*#__PURE__*/ new WeakMap<Scene.Scene, Map<string, ReadonlySet<string>>>()
-const tied = (scene: Scene.Scene, part: string) => {
-  const known = ties.get(scene) ?? new Map<string, ReadonlySet<string>>()
-  ties.set(scene, known)
-  const got = known.get(part) ?? tiesOf(scene, part)
-  known.set(part, got)
-  return got
-}
+const tied = (scene: Scene.Scene, part: string) =>
+  memo(memo(ties, scene, () => new Map()), part, () => tiesOf(scene, part))
 
 /** Every form of a board given no width, drawn once per look and model with the board's text metrics. */
 type Forms = ReadonlyArray<{ readonly from: number; readonly scene: Scene.Scene }>
 const drawings = /*#__PURE__*/ new WeakMap<object, WeakMap<object, Forms>>()
 const formsOf = (v: Viewed) =>
-  v.drawing((diagram, model, look, services) => {
-    const byModel = drawings.get(look) ?? new WeakMap<object, Forms>()
-    const key = typeof model === "object" && model !== null ? model : v
-    const all = Diagram.responsive(diagram)(model, { look, min: 320, max: 1440 })
-    const known = byModel.get(key) ??
-      Effect.runSync(Effect.provideContext(all, services)).map((d) => ({ from: d.from, scene: d.drawn.scene }))
-    drawings.set(look, byModel.set(key, known))
-    return known
-  })
+  v.drawing((diagram, model, look, services) =>
+    memo(
+      memo(drawings, look, () => new WeakMap()),
+      typeof model === "object" && model !== null ? model : v,
+      () =>
+        Effect.runSync(
+          Effect.provideContext(Diagram.responsive(diagram)(model, { look, min: 320, max: 1440 }), services)
+        ).map((d) => ({ from: d.from, scene: d.drawn.scene }))
+    )
+  )
 
 /**
  * The pointer on the board's box in drawing units, captured for a press; the box's width and the measured copies of
@@ -671,8 +691,8 @@ const Live = /*#__PURE__*/ Html.component({
   name: "DiagramBoard",
   props: LiveProps,
   model: /*#__PURE__*/ Schema.Struct({
-    seen: Schema.Number,
-    zoom: ZoomModel,
+    seen: Schema.Finite,
+    zoom: /*#__PURE__*/ Schema.Struct({ x: Schema.Finite, y: Schema.Finite, scale: Schema.Finite }),
     pan: /*#__PURE__*/ Schema.optional(/*#__PURE__*/ Schema.Struct({ x: Schema.Finite, y: Schema.Finite })),
     walk: /*#__PURE__*/ Schema.optional(Schema.Finite),
     /** The part the live region last named as selected, and its words. */
@@ -687,63 +707,66 @@ const Live = /*#__PURE__*/ Html.component({
   init: ($) => ({ seen: 0, zoom: UNZOOMED, walk: $.props.build === undefined ? undefined : 0, said: "" }),
   update: {
     Pointed: ($, { phase, x, y, pointer }) => {
-      const [scene, by] = [viewOf($.props.board)?.onScreen(), $.props.zoom?.zoomed]
+      const scene = viewOf($.props.board)?.onScreen()
+      const by = $.props.zoom?.zoomed
       const at = Scene.fromSpace({ ...$.model.zoom, rotate: 0 }, { x, y })
       const run = $.run(commandsOf($.props.board).pointer.make({ phase, x: at.x, y: at.y, pointer }))
       const pan = $.model.pan
       // A press on the ground of a board that zooms pans it; a reader's press ends a build (feature 58).
       if (phase === "Down" && by !== undefined && scene !== undefined && pressedAt(scene, at) === undefined) {
-        return run.evolve({ pan: () => ({ x, y }), walk: () => undefined })
+        return run.evolve({ pan: { x, y }, walk: undefined })
       }
       if (pan !== undefined && scene !== undefined && by !== undefined) {
         const next = by($.model.zoom, scene, 1, { x: 0, y: 0 }, { x: x - pan.x, y: y - pan.y })
-        return phase === "Move"
-          ? $.evolve({ zoom: () => next, pan: () => ({ x, y }) })
-          : run.evolve({ pan: () => undefined })
+        return phase === "Move" ? $.evolve({ zoom: next, pan: { x, y } }) : run.evolve({ pan: undefined })
       }
       // A pointer cancelled puts a held part back, as Escape does.
-      if (phase === "Cancel") return run.evolve({ lands: () => undefined })
-      return phase === "Down" ? run.evolve({ walk: () => undefined }) : run
+      if (phase === "Cancel") return run.evolve({ lands: undefined })
+      return phase === "Down" ? run.evolve({ walk: undefined }) : run
     },
     Pressed: ($, { key, shift }) =>
       $.run(commandsOf($.props.board).key.make({ key, shift }))
-        .evolve({ walk: () => undefined, lands: (l) => (key === "Escape" ? undefined : l) }),
+        .evolve({ walk: undefined, lands: (l) => (key === "Escape" ? undefined : l) }),
     Zoomed: ($, { by, x, y }) => {
-      const [scene, zoomBy] = [viewOf($.props.board)?.onScreen(), $.props.zoom?.zoomed]
-      const z = scene === undefined || zoomBy === undefined ? undefined : zoomBy($.model.zoom, scene, by, { x, y })
-      return z === undefined ? $.model : $.evolve({ zoom: () => z, said: () => zoomSaid(z) })
+      const scene = viewOf($.props.board)?.onScreen()
+      const zoomBy = $.props.zoom?.zoomed
+      const zoom = scene === undefined || zoomBy === undefined ? undefined : zoomBy($.model.zoom, scene, by, { x, y })
+      return zoom === undefined ? $.model : $.evolve({ zoom, said: zoomSaid(zoom) })
     },
-    Unzoomed: ($) => $.evolve({ zoom: () => UNZOOMED, said: () => zoomSaid(UNZOOMED) }),
+    Unzoomed: ($) => $.evolve({ zoom: UNZOOMED, said: zoomSaid(UNZOOMED) }),
     // Focus from the keyboard (Tab) says how the keys walk the board, since Tab itself moves on.
-    Focused: ($) => $.evolve({ said: () => `Arrow keys choose a part. ${SAID.picked}` }),
+    Focused: ($) => $.evolve({ said: `Arrow keys choose a part. ${SAID.picked}` }),
     Copy: ($) => {
-      const [v, write] = [viewOf($.props.board), $.props.copy?.copy]
+      const v = viewOf($.props.board)
+      const write = $.props.copy?.copy
       return v === undefined || write === undefined
         ? $.model
         : $.run(Command.make("BoardCopy", {}, () => write(v, $.props.scheme)).make({}))
     },
-    Copied: ($, { said }) => $.evolve({ said: () => said }),
+    Copied: ($, { said }) => $.evolve({ said }),
     Resized: ($, { width, sizes }) => $.run(commandsOf($.props.board).resize.make({ width, sizes })),
     Changed: ($, { seen }) => {
       const v = viewOf($.props.board)
       const s = v?.state()
-      if (v === undefined || s === undefined) return $.evolve({ seen: () => seen })
-      const [{ held, last }, drag] = [$.model, s.drag]
-      const [part, choice] = [drag === undefined ? s.selection[0] : undefined, drag?.frame.choice]
+      if (v === undefined || s === undefined) return $.evolve({ seen })
+      const { held, last } = $.model
+      const drag = s.drag
+      const part = drag === undefined ? s.selection[0] : undefined
+      const choice = drag?.frame.choice
       // A drag just ended says where its part went, which stands while that part stays selected.
       const said = drag === undefined && held !== undefined
         ? `${labelOf(s.scene, held)} ${$.model.lands === undefined ? "put back" : "dropped"}.`
         : part !== undefined && part === last
         ? $.model.said
         : sayOf(s, v.pin, part === undefined ? last : undefined)
-      const [hold, lands] = [drag?.part, choice === undefined || choice.key === "stay" ? undefined : choice.label]
-      return $.evolve({ seen: () => seen, last: () => part, said: () => said, held: () => hold, lands: () => lands })
+      const lands = choice === undefined || choice.key === "stay" ? undefined : choice.label
+      return $.evolve({ seen, last: part, said, held: drag?.part, lands })
     },
     Ticked: ($, { delta }) => {
       const s = viewOf($.props.board)?.state()
       const walk = ($.model.walk ?? 0) + Math.min(delta, 100)
       const t = s === undefined ? undefined : $.props.build?.walk?.(s.scene)
-      return $.evolve({ walk: () => (t === undefined || walk >= t.duration ? undefined : walk) })
+      return $.evolve({ walk: t === undefined || walk >= t.duration ? undefined : walk })
     }
   },
   subscriptions: ($) => {
@@ -754,43 +777,34 @@ const Live = /*#__PURE__*/ Html.component({
     ]
   },
   view: (h, model) => {
-    const { board, label, scheme } = h.props
+    const { board, label, scheme, zoom: zooms } = h.props
     const v = viewOf(board)
     if (v === undefined) return h.div
-    const [s, zooms] = [v.state(), h.props.zoom]
+    const s = v.state()
     const walk = model.walk === undefined ? undefined : h.props.build?.walk?.(s.scene)
     const scene = walk === undefined ? v.onScreen() : walk.at(model.walk ?? 0)
+    const z = model.zoom
     const pinned = s.drag === undefined ? s.selection : []
     const lit = pinned.length === 0 ? undefined : new Set(pinned.flatMap((p) => [...tied(s.scene, p)]))
+    const parts = new Map<string, string>(s.selection.map((part) => [part, "selected"]))
+    if (s.drag !== undefined) parts.set(s.drag.part, "dragging")
     const marking: Marking = {
       fade: (part) => (lit === undefined || part === undefined || lit.has(part) ? 1 : FADED),
       grab: (part) => part !== undefined && v.moves(part),
       held: s.drag?.part
     }
-    const states = new Map<string, string>(s.selection.map((part) => [part, "selected"]))
-    if (s.drag !== undefined) states.set(s.drag.part, "dragging")
-    const o: Options = {
-      label,
-      scheme,
-      parts: states,
-      fill: true,
-      desc: false,
-      live: { marking, ring: pinned, zoom: model.zoom }
-    }
-    const z = model.zoom
+    const o: Options = { label, scheme, parts, fill: true, desc: false, live: { marking, ring: pinned, zoom: z } }
     const [over, copies] = h.props.cards?.cards?.(h, scene, z) ?? []
     // Given no width and not yet measured, every form, switched by container queries, so nothing re-forms on load.
     const drawing = s.width === undefined && walk === undefined
       ? forms(h, formsOf(v), o)
-      : [
-        h.div.attrs({ class: "ed-plane", style: "position:relative" }).children(
-          svgOf(h, scene, o).attr(
-            "data-zoom",
-            zooms === undefined ? undefined : `${num(z.scale)} ${num(z.x)} ${num(z.y)}`
-          ),
-          ...(over === undefined ? [] : [over])
-        )
-      ]
+      : h.div.attrs({ class: "ed-plane", style: "position:relative" }).children(
+        svgOf(h, scene, o).attr(
+          "data-zoom",
+          zooms === undefined ? undefined : `${num(z.scale)} ${num(z.x)} ${num(z.y)}`
+        ),
+        over
+      )
     return h.div.attrs({
       class: "ed-board",
       style: `position:relative;overflow-x:auto;container-type:inline-size${
@@ -799,7 +813,7 @@ const Live = /*#__PURE__*/ Html.component({
       tabindex: "0",
       role: "application",
       "aria-roledescription": "diagram board",
-      "aria-label": label ?? (scene.title === "" ? scene.type : scene.title)
+      "aria-label": titleOf(scene, label)
     }).on("keydown", ({ key, shift, ctrl, meta }) =>
       ctrl || meta
         ? (h.props.copy !== undefined && key.toLowerCase() === "c" ? LiveMessage.Copy() : undefined)
@@ -807,10 +821,10 @@ const Live = /*#__PURE__*/ Html.component({
       .on("focus", ({ focusVisible }) => (focusVisible ? LiveMessage.Focused() : undefined))
       .onMount((zooms?.gestures ?? Gestures)())
       .children(
-        ...drawing,
-        ...(copies === undefined ? [] : [copies]),
+        drawing,
+        copies,
         h.div.attrs({ role: "status", "aria-live": "polite", style: HIDDEN }).children(model.said),
-        ...said(h, scene)
+        said(h, scene)
       )
   }
 })
@@ -866,14 +880,13 @@ export const build = (options?: {
   readonly hold?: number | undefined
 }): BoardFeature<"Build"> =>
   featureOf("Build", {
-    walk: (scene) => {
-      const hold = options?.hold ?? 0
-      const held = (s: Motion.Step, i: number): ReadonlyArray<Motion.Step> =>
-        i < 2 || hold <= 0 ? [s] : [{ _tag: "Hold", duration: hold }, s]
-      const t = walks.get(scene) ?? Motion.timeline(Motion.build(scene, options).steps.flatMap(held))
-      walks.set(scene, t)
-      return t
-    }
+    walk: (scene) =>
+      memo(walks, scene, () => {
+        const hold = options?.hold ?? 0
+        const held = (s: Motion.Step, i: number): ReadonlyArray<Motion.Step> =>
+          i < 2 || hold <= 0 ? [s] : [{ _tag: "Hold", duration: hold }, s]
+        return Motion.timeline(Motion.build(scene, options).steps.flatMap(held))
+      })
   })
 
 /**
@@ -890,12 +903,13 @@ export const cards = (card: <A>(part: string, h: Html.H<A>) => View.Content<A> |
         const shown = card(part, h)
         return shown === undefined ? [] : [{ part, b, shown }]
       })
+      if (parts.length === 0) return []
       const overlay = h.div.attrs({
         class: "ed-cards",
         style: `position:absolute;inset:0;pointer-events:none;transform-origin:0 0;transform:translate(${W(z.x)},${
           H(z.y)
         }) scale(${num(z.scale)})`
-      }).children(...parts.map(({ part, b, shown }) =>
+      }).children(parts.map(({ part, b, shown }) =>
         h.div.key(part).attrs({
           class: "ed-card",
           "data-card": part,
@@ -909,15 +923,14 @@ export const cards = (card: <A>(part: string, h: Html.H<A>) => View.Content<A> |
         style:
           "position:absolute;left:0;top:0;width:0;height:0;overflow:hidden;visibility:hidden;pointer-events:none;contain:strict"
       }).children(
-        ...parts.map(({ part, b, shown }) =>
+        parts.map(({ part, b, shown }) =>
           h.div.key(part).attrs({
             "data-measure": part,
             style: `display:grid;width:${num(b.width * scene.fit.scale)}px`
-          })
-            .children(shown)
+          }).children(shown)
         )
       )
-      return parts.length === 0 ? [] : [overlay, copies]
+      return [overlay, copies]
     }
   })
 
@@ -937,7 +950,8 @@ export const copy = (
     copy: (v, scheme) => {
       const dark = scheme === "dark" ||
         (scheme !== "light" && globalThis.matchMedia?.("(prefers-color-scheme: dark)").matches)
-      const [scale, look] = [globalThis.devicePixelRatio || 2, v.drawing((_d, _m, l) => l)]
+      const scale = globalThis.devicePixelRatio || 2
+      const look = v.drawing((_d, _m, l) => l)
       return copied(() => png(v.onScreen(), { scale, scheme: dark ? "dark" : "light", look }))
     }
   })
@@ -963,8 +977,8 @@ const FigureView = /*#__PURE__*/ Html.component({
   name: "DiagramFigure",
   props: /*#__PURE__*/ Schema.Struct({ drawing: /*#__PURE__*/ Schema.declare(isDrawing, { expected: "drawing" }) }),
   model: /*#__PURE__*/ Schema.Struct({
-    form: /*#__PURE__*/ Schema.optional(Schema.Number),
-    from: /*#__PURE__*/ Schema.optional(Schema.Number),
+    form: /*#__PURE__*/ Schema.optional(Schema.Finite),
+    from: /*#__PURE__*/ Schema.optional(Schema.Finite),
     t: Schema.Finite,
     reduced: Schema.Boolean
   }),
@@ -976,15 +990,15 @@ const FigureView = /*#__PURE__*/ Html.component({
       const form = formAt($.props.drawing, width)
       const moving = $.model.form !== undefined && form !== $.model.form
       return $.evolve({
-        form: () => form,
-        from: () => (moving ? $.model.form : undefined),
-        t: () => 0,
-        reduced: () => $.props.drawing.reduced ?? reduced
+        form,
+        from: moving ? $.model.form : undefined,
+        t: 0,
+        reduced: $.props.drawing.reduced ?? reduced
       })
     },
     Ticked: ($, { delta }) => {
       const t = $.model.t + Math.min(delta, 100)
-      return $.evolve({ t: () => t, from: (from) => (t >= 200 ? undefined : from) })
+      return $.evolve({ t, from: (from) => (t >= 200 ? undefined : from) })
     }
   },
   subscriptions: (
@@ -994,15 +1008,10 @@ const FigureView = /*#__PURE__*/ Html.component({
     const { drawings, scheme } = h.props.drawing
     const to = drawings[model.form ?? -1]?.scene
     const from = drawings[model.from ?? -1]?.scene
-    const shown = to === undefined
-      ? undefined
-      : from === undefined
-      ? to
-      : (model.reduced
-        ? Motion.reduced(Motion.between(from, to, { duration: 200 }))
-        : Motion.between(from, to, { duration: 200 })).at(model.t)
+    const tween = from !== undefined && to !== undefined ? Motion.between(from, to, { duration: 200 }) : undefined
+    const shown = tween === undefined ? to : (model.reduced ? Motion.reduced(tween) : tween).at(model.t)
     return h.div.attrs({ class: "ed-figure", style: "container-type:inline-size" }).onMount(Measure()).children(
-      ...(shown === undefined ? forms(h, drawings, { scheme }) : [svgOf(h, shown, { scheme, fill: true })])
+      shown === undefined ? forms(h, drawings, { scheme }) : svgOf(h, shown, { scheme, fill: true })
     )
   }
 })
@@ -1043,20 +1052,20 @@ export const Figure = <M, E, Msg>(
   }
 ): View.Content<Msg> => {
   const key = typeof model === "object" && model !== null ? model : options ?? figures
-  const known = figures.get(key)
-  const { scheme, reduced, ...draw } = options ?? {}
-  // Measured with the bundled tables, as the server measures, so the browser's first scenes are the server's.
-  const all = draw.width === undefined
-    ? Diagram.responsive(diagram)(model, { ...draw, min: 320, max: 1440 })
-    : Effect.map(Diagram.draw(diagram)(model, draw), (d) => [{ from: 0, drawn: d }])
-  const drawing = known ?? {
-    drawings: Effect.runSync(Effect.provideService(all, Text.TextMetrics, Text.metricsBuiltin)).map((d) => ({
-      from: d.from,
-      scene: d.drawn.scene
-    })),
-    scheme,
-    reduced
-  }
-  figures.set(key, drawing)
+  const drawing = memo(figures, key, () => {
+    const { scheme, reduced, ...draw } = options ?? {}
+    // Measured with the bundled tables, as the server measures, so the browser's first scenes are the server's.
+    const all = draw.width === undefined
+      ? Diagram.responsive(diagram)(model, { ...draw, min: 320, max: 1440 })
+      : Effect.map(Diagram.draw(diagram)(model, draw), (d) => [{ from: 0, drawn: d }])
+    return {
+      drawings: Effect.runSync(Effect.provideService(all, Text.TextMetrics, Text.metricsBuiltin)).map((d) => ({
+        from: d.from,
+        scene: d.drawn.scene
+      })),
+      scheme,
+      reduced
+    }
+  })
   return FigureView(h, { props: { drawing } })
 }

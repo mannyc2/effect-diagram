@@ -30,19 +30,25 @@ type Row = Grammar.Row<Model>
 type Cx = Grammar.Context<Model>
 
 /** What a read keeps besides the model: parts by id as first named, the flow that holds each, styles by id. */
-const stateOf = /*#__PURE__*/ R.state(() => {
-  const way: Layout.Direction | undefined = undefined
-  return {
-    steps: new Map<string, Step>(),
-    flows: new Map<string, Flow>(),
-    owner: new Map<string, string>(),
-    lines: new Array<Line>(),
-    rules: new Array<Look.Rule>(),
-    dirs: new Array<Layout.Rule>(),
-    styled: new Array<readonly [string, Look.Style]>(),
-    way
-  }
-})
+interface State {
+  readonly steps: Map<string, Step>
+  readonly flows: Map<string, Flow>
+  readonly owner: Map<string, string>
+  readonly lines: Array<Line>
+  readonly rules: Array<Look.Rule>
+  readonly dirs: Array<Layout.Rule>
+  readonly styled: Array<readonly [string, Look.Style]>
+  way?: Layout.Direction | undefined
+}
+const stateOf = /*#__PURE__*/ R.state<State>(() => ({
+  steps: new Map(),
+  flows: new Map(),
+  owner: new Map(),
+  lines: [],
+  rules: [],
+  dirs: [],
+  styled: []
+}))
 
 const KEYWORD = "agentflow-beta"
 const NAME = `[\\p{L}\\p{N}_][\\p{L}\\p{N}_.]*(?:-[\\p{L}\\p{N}_][\\p{L}\\p{N}_.]*)*`

@@ -10,9 +10,9 @@ import type * as Kit from "./graph.ts"
 export const TRIANGLE = { path: "M0 0L1 0.5L0 1Z", size: 10, filled: false } as const
 
 /** Pushes an `omitted` warning onto `problems`. */
-export const omit = (problems: Array<Problem.Problem>, at: string, message: string): void => {
-  problems.push({ code: "omitted", severity: "warning", at, message })
-}
+export const omit = (problems: Array<Problem.Problem>, at: string, message: string): [] => (
+  problems.push({ code: "omitted", severity: "warning", at, message }), []
+)
 
 /** Pushes an `omitted` warning for an edge whose `from` or `to` names no part. */
 export const missingEnd = (
@@ -22,10 +22,14 @@ export const missingEnd = (
   fromMissing: boolean,
   singular: string,
   target: string
-): [] => {
-  omit(problems, `/${coll}/${key}/${fromMissing ? "from" : "to"}`, `the ${singular} ${key} names no ${target}`)
-  return []
-}
+): [] => (
+  problems.push({
+    code: "omitted",
+    severity: "warning",
+    at: `/${coll}/${key}/${fromMissing ? "from" : "to"}`,
+    message: `the ${singular} ${key} names no ${target}`
+  }), []
+)
 
 /** Appends note nodes and dotted `#for` edges onto `nodes` and `edges`. */
 export const addNotes = <N extends { readonly id: string; readonly text: string; readonly for?: string | undefined }>(
@@ -63,5 +67,5 @@ export const describeList = (
   items: ReadonlyArray<{ readonly id: string; readonly label?: string | undefined }>
 ): string => {
   const first = items.slice(0, 4).map((x) => x.label ?? x.id).join("; ")
-  return `${title === undefined ? `A ${kind}` : `${title}: a ${kind}`} of ${counts}${first === "" ? "" : `: ${first}`}.`
+  return `${title === undefined ? "A" : `${title}: a`} ${kind} of ${counts}${first ? `: ${first}` : ""}.`
 }

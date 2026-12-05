@@ -78,20 +78,19 @@ export const drawing: Diagram.Drawing<UseCaseDiagram> = (model, context) => {
     const label = n.label ?? n.id
     return { key, id: n.id, element: n, label: n.stereotype === undefined ? label : `«${n.stereotype}»\n${label}` }
   }
+  const group = (b: string | undefined) => b && `boundaries/${b}`
   for (const a of model.actors ?? []) {
-    const shape = a.kind ?? (a.business === true ? "business-actor" : "actor")
-    const style = a.kind === "awesome" ? { fill: "strong" } : undefined
     nodes.push({
       ...node("actors", a),
-      shape,
+      shape: a.kind ?? (a.business === true ? "business-actor" : "actor"),
       figure: [28, 44],
-      style,
-      group: a.boundary && `boundaries/${a.boundary}`
+      style: a.kind === "awesome" ? { fill: "strong" } : undefined,
+      group: group(a.boundary)
     })
   }
   for (const u of model.useCases) {
     const shape = u.shape === "rect" ? "round" : u.business === true ? "business-ellipse" : "ellipse"
-    nodes.push({ ...node("useCases", u), shape, group: u.boundary && `boundaries/${u.boundary}` })
+    nodes.push({ ...node("useCases", u), shape, group: group(u.boundary) })
   }
   for (const d of model.data ?? []) {
     const rows = Object.entries(d.json).map(([k, v]) => [k, show(v, true)])
@@ -99,12 +98,14 @@ export const drawing: Diagram.Drawing<UseCaseDiagram> = (model, context) => {
   }
   const relKeys = keysOf(model.relationships, { key: "relationships", id: "id", ends: ["from", "to"] })
   const edges = model.relationships.flatMap((r, i): Array<Kit.EdgeSpec> => {
-    const [id, from, to] = [relKeys[i] ?? "", keys.get(r.from), keys.get(r.to)]
+    const id = relKeys[i] ?? ""
+    const from = keys.get(r.from)
+    const to = keys.get(r.to)
     if (from === undefined || to === undefined) {
       return Cards.missingEnd(problems, "relationships", id, from === undefined, "relationship", "part")
     }
     const said = r.type === "include" || r.type === "extend" ? `«${r.type}»` : undefined
-    const label = [said, r.label].filter((t) => t !== undefined).join(" ") || undefined
+    const label = said && r.label ? `${said} ${r.label}` : said ?? r.label
     return [{
       key: `relationships/${id}`,
       id,

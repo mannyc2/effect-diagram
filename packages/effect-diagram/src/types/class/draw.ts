@@ -54,7 +54,7 @@ export const drawing: Diagram.Drawing<ClassDiagram> = (model, context) => {
     const part = { key: `classes/${c.id}`, id: c.id, element: c, group: group(c.namespace), link: c.link }
     const name = c.label ?? c.id
     if (c.kind === "lollipop") return { ...part, label: name, shape: "sm-circ", style: { fill: "surface" } }
-    const members = (c.members ?? []).map((m) => [generic(m)])
+    const members = (c.members ?? []).map((m): readonly [string] => [generic(m)])
     const label = [
       ...(c.annotations ?? []).map((a) => `«${a}»`),
       generic(c.generic === undefined ? name : `${name}~${c.generic}~`)
@@ -63,7 +63,7 @@ export const drawing: Diagram.Drawing<ClassDiagram> = (model, context) => {
       ...part,
       label,
       shape: "box",
-      sections: [members.filter(([m]) => !m?.includes("(")), members.filter(([m]) => m?.includes("("))]
+      sections: [members.filter(([m]) => !m.includes("(")), members.filter(([m]) => m.includes("("))]
     }
   })
   const keys = keysOf(model.relations, { key: "relations", id: "id", ends: ["from", "to"] })
@@ -87,13 +87,6 @@ export const drawing: Diagram.Drawing<ClassDiagram> = (model, context) => {
     }]
   })
   Cards.addNotes(model.notes, nodes, edges, (id) => (ids.has(id) ? `classes/${id}` : undefined))
-  const groups = (model.namespaces ?? []).map((g) => ({
-    key: `namespaces/${g.id}`,
-    id: g.id,
-    element: g,
-    label: g.label ?? g.id,
-    parent: group(g.parent)
-  }))
   return Kit.draw(
     {
       type: "class",
@@ -101,7 +94,13 @@ export const drawing: Diagram.Drawing<ClassDiagram> = (model, context) => {
       description: model.description ?? describe(model),
       nodes,
       edges,
-      groups,
+      groups: (model.namespaces ?? []).map((g) => ({
+        key: `namespaces/${g.id}`,
+        id: g.id,
+        element: g,
+        label: g.label ?? g.id,
+        parent: group(g.parent)
+      })),
       markers,
       problems
     },

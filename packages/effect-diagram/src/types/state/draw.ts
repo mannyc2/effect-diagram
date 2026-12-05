@@ -57,8 +57,8 @@ export const drawing: Diagram.Drawing<StateDiagram> = (model, context) => {
       link: s.link,
       label: kind === undefined || kind === "region" ? s.label ?? s.id : "",
       shape: SHAPES[kind ?? ""] ?? "round",
-      ...(s.details === undefined || kind !== undefined ? {} : { sections: [s.details.map((d) => [d])] }),
-      ...(kind === "fork" ? { style: { fill: "strong", stroke: "strong" } } : {})
+      ...(s.details !== undefined && kind === undefined && { sections: [s.details.map((d) => [d])] }),
+      ...(kind === "fork" && { style: { fill: "strong", stroke: "strong" } })
     })
   }
   const keys = keysOf(model.transitions, { key: "transitions", id: "id", ends: ["from", "to"] })

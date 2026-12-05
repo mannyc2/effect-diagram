@@ -156,12 +156,8 @@ const samePaint = (a: Scene.Paint = {}, b: Scene.Paint = {}) =>
   PAINT.every((k) => a[k] === b[k]) && sameList(a.dash, b.dash)
 const sameFont = (a: Scene.Text["font"], b: Scene.Text["font"]) => FONT.every((k) => a[k] === b[k])
 
-const withOpacity = (paint: Scene.Paint = {}, f: number): Scene.Paint => ({
-  ...paint,
-  opacity: (paint.opacity ?? 1) * f
-})
 /** A mark with its opacity scaled: entering marks grow from 0, leaving ones fall to 0. */
-const faded = (m: Mark, f: number): Mark => ({ ...m, paint: withOpacity(m.paint, f) })
+const faded = (m: Mark, f: number): Mark => ({ ...m, paint: { ...m.paint, opacity: (m.paint?.opacity ?? 1) * f } })
 
 /** A tween whose marks change once drawn: a transform carried along, an id made unique. */
 const after = (t: Tween, f: (m: Mark, p: number) => Mark): Tween => (p, out) => {
@@ -328,13 +324,15 @@ export const spring = (s: Motion.Spring, dt: number, rest = 0.01): Motion.Spring
 type Narration = ReadonlyArray<{ readonly word: string; readonly time: number }>
 type Along = Extract<Motion.Step, { readonly _tag: "Along" }>
 /** A timeline with each step's place on it (for a live timeline's events) and its scenes without overlays. */
-export interface Placed extends Motion.Timeline {
+interface Placed extends Motion.Timeline {
   readonly windows: ReadonlyArray<Window>
   readonly at: (time: number, overlays?: boolean) => Scene.Scene
 }
 
 const narrations = /*#__PURE__*/ new WeakMap<Motion.Timeline, Narration>()
 const whole = (scene: Scene.Scene): Box => ({ x: 0, y: 0, width: scene.width, height: scene.height })
+const startOf = (s: Motion.Start | undefined, narration: Narration, cursor: number): number =>
+  s?._tag === "At" ? s.time : s?._tag === "Cue" ? narration.find((w) => w.word === s.word)?.time ?? cursor : cursor
 
 /** The path an `Along` takes: its outline, or a polyline through named points or the centres of named marks. */
 const pathOf = (scene: Scene.Scene, step: Along): Scene.Outline => {
@@ -367,23 +365,21 @@ export const timeline = (steps: ReadonlyArray<Motion.Step>, narration: Narration
   let [cursor, end] = [0, 0]
   let last: Scene.Scene | undefined
   const go = (a: Scene.Scene, b: Scene.Scene, o: Motion.TransitionOptions = {}) =>
-    fade === undefined ? between(a, b, o) : softly(a, b, o, fade)
-  for (const step of steps) {
-    const s = step.start
-    const cue = s?._tag === "Cue" ? narration.find((w) => w.word === s.word)?.time : undefined
-    const start = s?._tag === "At" ? s.time : cue ?? cursor
-    const transition = step._tag === "Show" && last !== undefined ? go(last, step.scene, step.transition) : undefined
-    const w = { start, end: start + (step._tag === "Show" ? transition?.duration ?? 0 : Math.max(0, step.duration)) }
-    if (step._tag === "Show") shows.push({ ...w, scene: (last = step.scene), transition })
-    if (step._tag === "Reveal") {
+    moving ? between(a, b, o) : softly(a, b, o, fade)
+  const place = (step: Motion.Step): void => {
+    const start = startOf(step.start, narration, cursor)
+    const tr = step._tag === "Show" && last !== undefined ? go(last, step.scene, step.transition) : undefined
+    const w = { start, end: start + (step._tag === "Show" ? tr?.duration ?? 0 : Math.max(0, step.duration)) }
+    if (step._tag === "Show") shows.push({ ...w, scene: (last = step.scene), transition: tr })
+    else if (step._tag === "Reveal") {
       for (const p of step.parts) if ((reveals.get(p)?.start ?? Infinity) > start) reveals.set(p, w)
-    }
-    if (step._tag === "Overlay") overlays.push({ ...w, at: moving ? step.at : step.reduced ?? step.at })
-    if (step._tag === "Camera") cameras.push({ ...w, frame: step.frame })
-    if (step._tag === "Along") alongs.push({ ...w, step })
+    } else if (step._tag === "Overlay") overlays.push({ ...w, at: moving ? step.at : step.reduced ?? step.at })
+    else if (step._tag === "Camera") cameras.push({ ...w, frame: step.frame })
+    else if (step._tag === "Along") alongs.push({ ...w, step })
     windows.push(w)
     ;[cursor, end] = [w.end, Math.max(end, w.end)]
   }
+  for (const step of steps) place(step)
   const byStart = (a: Window, b: Window) => a.start - b.start
   shows.sort(byStart)
   /** The scene the last show settled on by `time`: what a camera frames and a path runs through. */
@@ -491,14 +487,12 @@ export const player = (first: ReadonlyArray<Motion.Step>) => {
   return {
     closed: () => closed,
     finished,
-    close: (): Array<Motion.LiveEvent> => {
+    close: () => {
       closed = true
-      return []
     },
-    append: (more: ReadonlyArray<Motion.Step>, now: number): Array<Motion.LiveEvent> => {
+    append: (more: ReadonlyArray<Motion.Step>, now: number) => {
       if (finished(now)) restart(now, run().at(run().duration, false), more)
       else [steps, made] = [[...steps, ...number(more)], undefined]
-      return []
     },
     /** Cuts the steps under way (each `Finished`, interrupted) and drops those not begun. */
     interrupt: (more: ReadonlyArray<Motion.Step>, now: number): Array<Motion.LiveEvent> => {

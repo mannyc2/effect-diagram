@@ -4186,3 +4186,106 @@ What `ex-features-3` found in the check, problem severities, layout fix, message
   - `drag-xychart-draw-guess` (NOAA Mauna Loa annual means 1995–2025 every 2 years from `co2-mm-mlo.csv`; `CurveGuess` board island starts flat after 2015 so the reader drags 2017–2025 vertically using `fixes-d`'s single-series `xychart/drag.ts`, while historical years stay fixed, and dropping 2025 keeps `"Your guess"` and reveals `"Measured at Mauna Loa"` over a 900 ms `Drag.withDropTransition`). `--docs-rows` added the four first rows and kept four genuine lowerings (`/`, `xychart-keeling-curve`, `xychart-gistemp`, `xychart-effect-downloads`).
 - **Item 8 (`check-every-problem-code`, dfb18331, Step 13):** Extended `apps/docs/examples/code/check-every-problem-code.ts` and `apps/docs/examples/check-every-problem-code.ts` so every built-in code (31, main board) and every type's own code (`Diagram.codes`: 50 across 11 types — gantt 11, sequence 10, xychart 7, sankey 5, venn 5, quadrantChart 3, radar 3, pie 2, gitGraph 2, eventmodeling 1, journey 1 — `also` board) is raised through the public API and verified for expected severity and fix presence. `gantt/too-much-work` is triggered in ~4.5 ms via padded `today` text (`work += text.length + template.length`) instead of iterating four million excluded days.
 - **Upstream issues:** none found.
+
+## Cleanup (step 15)
+
+Baseline measured at `rewrite` `de9cf41a` (after merging `fixes-b` follow-up, `fixes-d`, `fixes-e`, and `fixes-f`), before any cleanup changes. Target: at least 10% fewer package code lines against `70efc56a`'s 36,552 (32,900 or fewer; ~4,335+ lines to remove from `de9cf41a`'s 37,235).
+
+### 1. Code lines per step and per area (`bun run lines`, `bench/lib/loc.ts`)
+
+Package total: **37,235 code lines** across 222 files (budget 40,900; today's `main`: 62,310).
+
+- **By step (`bun run lines`):** 1 Ground `+0/0`, 2 Model `+2,258/2,260`, 3 Paint `+2,172/2,180`, 4 Layout `+4,012/4,030`, 5 Fit `+506/510`, 6 Read `+787/810`, 7 Flowchart `+1,660/1,660`, 8a Graphs `+3,111/3,600`, 8b Grid `+1,894/3,470`, 8c Order `+5,509/5,510`, 8d Trees `+1,649/1,730`, 8e Charts `+4,775/6,610`, 8f Maps/strips/info `+3,047/3,180`, 9 Motion `+601/620`, 10 Drag & Board `+2,785/3,100`, 11 Png/Agent/Cli `+1,401/1,450`, 12 UI `+1,070/1,080`.
+- **By package area:** `src/types/*` 19,734 (33 types: `sequence` 2,038, `xychart` 1,160, `gantt` 1,080, `wardley` 1,021, `railroad` 889, `flowchart` 872, `venn` 866, `sankey` 709, `gitgraph` 592, `c4` 560, `class` 528, `quadrant` 515, `eventmodeling` 513, `usecase` 504, `cynefin` 502, `treemap` 502, `radar` 480, `block` 469, `pie` 462, `agentflow` 440, `architecture` 431, `state` 413, `ishikawa` 365, `er` 361, `packet` 352, `mindmap` 351, `requirement` 311, `kanban` 292, `treeview` 285, `swimlane` 275, `timeline` 263, `journey` 250, `info` 88), `src/internal/` 9,309 (37 files), `src/` public 4,365 (25 files), `src/engines/` 2,422 (7 files), `src/testing/` 1,286 (5 files), `src/ui/` 1,001 (2 files), `bin/` 105 (2 files), `src/fonts/` 8 (1 file).
+- **Largest modules (code lines):** `internal/compose.ts` 1,279, `engines/layered.ts` 1,096, `internal/graph.ts` 942, `internal/drag.ts` 894, `ui/BoardView.ts` 859, `testing/index.ts` 743, `internal/scene.ts` 731, `types/flowchart/mermaid.ts` 664, `Agent.ts` 650, `types/sequence/layout.ts` 633, `internal/board.ts` 606, `types/sequence/draw.ts` 584, `types/wardley/draw.ts` 578, `types/sequence/mermaid.ts` 527, `engines/grid.ts` 523, `types/xychart/layout.ts` 519, `types/railroad/draw.ts` 467, `internal/dragGen.ts` 449, `internal/look.ts` 424, `internal/motion.ts` 422, `types/gantt/draw.ts` 417, `internal/order.ts` 404, `internal/chart.ts` 385, `types/c4/mermaid.ts` 376, `testing/drag.ts` 364, `types/wardley/mermaid.ts` 357, `types/class/mermaid.ts` 350, `Cli.ts` 347, `types/pie/draw.ts` 346, `types/venn/draw.ts` 338.
+- **Outside the package:** `apps/docs/src` 5,888 (43 files), `apps/docs/scripts` 821 (8 files), `apps/docs/examples` 10,932 (269 files), `bench/` 8,432 (39 files).
+
+### 2. Unreferenced exports and internal symbols (TS 5.9 LanguageService `findReferences` across workspace)
+
+- **Unused locals:** 0 (`noUnusedLocals: true` already enforces this).
+- **Truly dead internal exports (0 references even inside own file):** 0.
+- **Over-exported internal symbols (used only inside their own file; 72 symbols):** largest are `internal/compose.ts` `compose` (50L), `unhonored` (28L), `Composed`, `Options`; `internal/check.ts` `refProblems` (49L), `invalid`; `internal/text.ts` `measureWith` (30L), `widthOf` (20L); `internal/grammar.ts` `match` (16L), `format`; `internal/drag.ts` `VaryMemory` (13L), `Shown` (11L), `shift`; `internal/look.ts` `nudge` (12L), `LINES`, `TEXT`; `internal/color.ts` `oklab` (11L); `internal/reader.ts` `cssOf` (11L); `internal/chart.ts` `Paints` (10L), `targetsOf`, `At`; `internal/patch.ts` `Indexed`, `Failed`; `internal/keys.ts` `reach`, `Test`; `internal/place.ts` `loop`; `internal/run.ts` `slice`; `internal/time.ts` `isoWeek`; `internal/json.ts` `Read`; `internal/motion.ts` `Placed`; `internal/pipeline.ts` `Options`; `internal/unhonored.ts` `Drawn`; plus 38 helper types/functions in `types/*/{dates,plan,layout}.ts` and `testing/{drag,motion}.ts`. Drop redundant `export` keywords so module boundaries stay tight.
+- **Tests-only internal export (1):** `testing/motion.ts` `play` (22L, re-exported/used by tests).
+- **Unreferenced public exports (72 non-type + 96 type subpath exports):** all are declared public API surface (type aliases such as `Layout.Rule`, `Look.Style`, `Agent.*Params/*Result`, combinators such as `Drag.whenFar`, `Drag.withSnapRadius`, `Drag.during`, `Drag.withChaining`, `Agent.mcpHttp`, `Text.layerCanvas`, `Text.fromTables`). Keep declared public API intact unless an explicit API cleanup entry in `FRICTION.md` removes one.
+
+### 3. Duplicated logic (token-sequence clone detection, >= 50 normalized tokens, >= 6 lines)
+
+**209 clone pairs** detected across `packages/effect-diagram/src` (excluding `fonts/geist.ts` and imports):
+
+- **Mermaid readers (`types/*/mermaid.ts`, 8,041 lines total):**
+  - `internal/reader.ts` duplicated in `flowchart/mermaid.ts` (161 tokens, 139 tokens), `treemap/mermaid.ts` (172 tokens), and `wardley/mermaid.ts` (124 tokens).
+  - Four tree readers (`treemap`, `treeview`, `ishikawa`, `mindmap`) repeat the same indent-stack parser (100–148 token clones across all four).
+  - Graph/grid readers (`agentflow`, `c4`, `class`, `usecase`, `er`, `state`, `requirement`, `block`, `architecture`) repeat header, direction, quoted-label, edge, and style-class parsing (82–96 token clones).
+  - Strips/maps (`cynefin`, `packet`, `railroad`) share 111-token header/block scaffolding.
+- **Models & type indices (`types/*/model.ts` 2,115L, `types/*/index.ts` 1,406L):**
+  - `quadrant`, `radar`, `xychart` repeat chart dimension/legend/axis Schema fields (109–128 token clones).
+  - `journey`, `timeline`, `kanban` repeat section/item model blocks (79–132 tokens).
+  - `class`, `state`, `er`, `requirement`, `agentflow`, `flowchart`, `usecase`, `architecture` repeat node/edge/group Schema patterns and `said` wrappers (75–118 tokens).
+  - `index.ts` files across 33 types repeat `Diagram.make` / `guide` / `describe` / `codes` scaffolding (74–100 tokens).
+- **Type drawings & layout kits (`types/*/draw.ts` 8,671L):**
+  - `journey/draw.ts:40-114` <-> `timeline/draw.ts:40-104` (75 lines of parallel section/card layout).
+  - `gantt/draw.ts:469-483` <-> `journey/draw.ts:180-193` (104 tokens).
+  - `eventmodeling/draw.ts:301-313` <-> `kanban/draw.ts:140-150` (89 tokens).
+  - `class/draw.ts:42-54` <-> `er/draw.ts:49-57` (123 tokens, compartment box measuring/painting).
+  - `c4/draw.ts:49-60` <-> `requirement/draw.ts:45-56` (94 tokens, card badges).
+  - `architecture/draw.ts:64-72` <-> `block/draw.ts:61-67` (83 tokens).
+- **Render & engines:**
+  - `engines/radial.ts:22-28` <-> `engines/stress.ts:30-36` (97 tokens, placement init).
+  - `internal/compose.ts:69-74` <-> `internal/scene.ts:37-42` (85 tokens, box overlap helper).
+  - `engines/layered.ts:678-685` <-> `686-693` (73 tokens, symmetric sweep logic).
+
+### 4. Cyclomatic complexity (`./node_modules/.bin/oxlint -c .oxlintrc.json -W eslint/complexity packages/effect-diagram/src`)
+
+**132 functions exceed complexity 20** (213 functions >= 15 by TS AST). Highest hotspots:
+
+- `engines/layered.ts`: `ranks` **CC=86**, `ports` **CC=60**, `alignAcross` **CC=49**, `restart` **CC=44**, `along` **CC=42**, `chains` **CC=38**, `routeOf` **CC=36** (13 functions > 20).
+- `types/treemap/draw.ts:149` **CC=66**; `types/xychart/layout.ts:147` **CC=65** and `:400` **CC=36**; `internal/scene.ts:767` `legible` **CC=58**; `types/eventmodeling/draw.ts:117` **CC=54**; `types/radar/draw.ts:81` **CC=49**; `types/gitgraph/draw.ts:52` **CC=49**; `types/venn/draw.ts:217` **CC=44** and `layout.ts:150` **CC=35**; `types/sequence/layout.ts:403` **CC=44**; `types/sankey/layout.ts:29` **CC=43**; `internal/lines.ts:94` **CC=41**; `Fit.ts:148` **CC=41**; `types/railroad/mermaid.ts:306` **CC=40**; `types/wardley/mermaid.ts:314` **CC=39**; `ui/BoardView.ts:215` **CC=38**; `internal/time.ts:196` **CC=38**; `internal/compose.ts:721` **CC=38** (9 functions > 20); `types/quadrant/draw.ts:120` **CC=37**; `types/flowchart/mermaid.ts:234` **CC=37**; `engines/tree.ts:27` **CC=37**; `internal/graph.ts:402,849` **CC=36**; `internal/board.ts:455` **CC=35**; `internal/check.ts:91,346` **CC=33/32**.
+
+### 5. Functions within 20% of the 200-line cap (>= 160 lines) and parameter lists > 4
+
+- **12 functions >= 160 lines:** `types/sankey/draw.ts:153` `drawing` (200L), `internal/graph.ts:402` `prepare` (197L), `types/xychart/draw.ts:80` `drawing` (193L), `types/quadrant/draw.ts:120` `drawing` (188L), `types/railroad/draw.ts:207` `ruleOf` (181L), `engines/grid.ts:414` `place` (180L), `types/eventmodeling/draw.ts:117` `drawing` (178L), `types/radar/draw.ts:81` `drawing` (175L), `types/sankey/layout.ts:29` `layout` (169L), `types/gitgraph/draw.ts:52` `drawing` (164L), `types/swimlane/draw.ts:67` `laned` (162L), `types/venn/draw.ts:217` `drawing` (160L).
+- **122 functions with > 4 parameters:** peaked at 9 params (`types/wardley/draw.ts:113` `text`, `:359` `arrow`), 8 params (`engines/rail.ts:125` `column`, `internal/dragStart.ts:57` `start`). Group non-hot-path parameter lists into readonly option records during cleanup.
+
+### 6. Options fields never set and single-value flags
+
+- **14 options fields never set by any caller in workspace:** all 13 on public interfaces (`Agent.McpOptions.name/version`, `Board.Options.look/history`, `Drag.StartOptions.draw/keep`, `Fit.Options.minText/previous`, `Testing.FeelOptions.steps/seed/width`, `Testing.LawOptions.look`, `BoardView.Options.state`) are documented public options read by the library (keep); **1 internal field** `internal/compose.ts:335 Options.available` is never passed (check and remove if dead).
+- **7 single-value public option fields** (`Board.Options.animate/reduced/pin`, `Diagram.DrawOptions.minText`, `Motion.TransitionOptions.stagger`, `BoardView.Options.desc/fill`): public API options that tests happen to exercise with one non-default value (keep).
+- **1 single-value internal boolean parameter:** `internal/graph.ts:171 crossings(vertical)` is only ever called with `vertical = false` — dead branch, delete!
+
+### 7. Assertions (`as T`), non-null assertions (`!`), `any`, and suppressions
+
+Because `.oxlintrc.json` already enforces `consistent-type-assertions: never`, `no-explicit-any`, and `no-non-null-assertion` on `packages/effect-diagram/src/**`, the package source has **0 `as T`**, **0 `as any`/`as unknown`**, **0 `!`**, **262 `as const`**, **13 `explicit any`**, and **21 suppressions** (the prompt's baseline regex of 1,200 counted `import * as`, `as const`, and prose):
+
+- **Group 1 — Removable by narrowing / refactoring (6 `explicit any` + 6 suppressions in `src/`, plus docs/bench):**
+  - `Agent.ts:266,316`, `Cli.ts:95,146`, `internal/served.ts:12,18`: 6 repeated `Mermaid.Codec<any>` annotations and their 6 `oxlint-disable` comments can share one internal alias in `internal/served.ts` (reducing 6 suppressions to 1, or 0 if `Mermaid.Codec<unknown>` suffices).
+  - Outside `src/`: `apps/docs/src` (33 `as T`, 5 `as any/unknown`, 61 `!`, 20 suppressions), `apps/docs/scripts` (18 `as T`, 9 `!`), `bench/` (67 `as T`, 18 `as any/unknown`, 79 `!`, 5 suppressions) — clean up removable casts and `!` where narrowing replaces them cleanly.
+- **Group 2 — Needed by Schema, Effect, or Web/XML APIs (7 `explicit any` + 15 suppressions in `src/`):**
+  - `Diagram.ts:126,178,180` (`Diagram<any, any>`, `Schema.Codec<M, any>`, `Schema.Codec<any, any>`) and `Mermaid.ts:39,283` (`Diagram.Diagram<M, any>`, `Codec<any>`): invariant `M`/`E` variance in `Schema.Codec` requires `any` for heterogeneous diagram/codec collections (5 suppressions).
+  - `Problem.ts:140,146,152,163`, `Text.ts:81`, `Png.ts:29` (`schemaClassMissingBrand:off`): 6 declared unbranded `Schema.Class`/`Schema.TaggedError` classes.
+  - `Svg.ts:67,90`, `internal/scene.ts:882` (`no-control-regex`): 3 XML 1.0 forbidden control-character filters (`\u0000-\u0008`).
+  - `ui/BoardView.ts:471` (`newPromise:off`): Web Clipboard API `ClipboardItem` requires a `Promise<Blob>` synchronously inside user activation.
+- **Group 3 — Hiding a real type error:** **0** in `packages/effect-diagram/src/**`.
+
+### 8. Effect ~4.2.0 alignment & industry standards audit
+
+- **Effect ~4.2.0:** Hot paths (engines, `scene.ts`, `text.ts`, `graph.ts`, `drag.ts` frame loop, `motion.ts` `at(t)`) are already free of Effect/Option/Match/HashMap/Data/Duration. Edge improvements to apply:
+  - `Data.ts:52,61`: replace `throw new Error` + `try/catch` in TOML encoding with `Result.Result` directly.
+  - `FontFiles.ts:57`: replace bare `try/catch` with `Effect.try` + `FontError`, and name public effectful functions in `FontFiles.ts`, `Png.ts`, `Agent.ts`, `Cli.ts` (all `outside` the bytes gate) with `Effect.fn` where tracing adds value.
+  - Audit `dual` declarations vs implementations across `Patch.ts`, `Diagram.ts`, `Drag.ts`, `Kernel.ts`, `Scene.ts`, `Look.ts`, `Layout.ts`, `Motion.ts`.
+  - Audit Schema-vs-interface derivations in public modules while keeping 0 `effect/Schema` modules on draw-only pages.
+- **Industry standards:**
+  - Extra strict tsconfig flags tested across all 6 tsconfigs: `noUncheckedSideEffectImports: true`, `allowUnreachableCode: false`, `allowUnusedLabels: false` have **0 errors** workspace-wide; `noPropertyAccessFromIndexSignature: true` has **0 errors** in `packages/effect-diagram`, `test`, `bin`, and root, and only **8 errors** in `apps/docs` and **76** in `bench` (all fixable with bracket notation without casts). Turn all four on in `tsconfig.base.json`.
+  - `packages/effect-diagram/package.json`: ESM-only, `sideEffects: false`, `files` allow-list, `./internal/*: null` blocking deep imports. Check `publishConfig` (`provenance: true`, matching `node_modules/effect/package.json`) and verify `exports` condition ordering (`@effect-diagram/source` dev condition vs `types` first).
+  - SVG 2: `Svg.ts` emits `role="img"`, `<title>`, `<desc>`, and unique escaped ids; `BoardView.ts` emits `role="img"` / `aria-label`, `<title>`, and screen-reader `.ed-said` HTML description.
+  - WCAG 2.2 AA: 1.4.3 (text >= 4.5:1) passes 0/3,891 across all 6 schemes; 2.5.8 (>= 24 px targets) enforced by `Scene.lint` and press plates; **1.4.11 (non-text >= 3:1)** has 1 remaining open line across 2,887 lines (`radar-002` `curves/c3.outline` at `2.92:1` over stacked 0.2 fills) — fix in its own commit with its reason so all 6 looks audit rows pass at 0/2,887.
+  - `RELEASING.md`: align `publishConfig` and trusted-publishing steps with Effect 4.2.0 (`node_modules/effect/package.json`).
+
+### 9. Ranked cleanup plan (lines saved per unit of risk)
+
+1. **Rank 1 — Shared Mermaid reader & indent-tree helpers (`clean-types`, ~700–1,000 lines saved, low risk):** deduplicate `flowchart`/`treemap`/`treeview`/`ishikawa`/`mindmap`/`agentflow`/`c4`/`class`/`usecase`/`er`/`state`/`wardley` readers into `internal/reader.ts` and `internal/treeReader.ts` (all `/*#__PURE__*/`, 0 bytes on draw-only pages).
+2. **Rank 2 — Shared type drawings, kits, and giant `draw.ts`/`layout.ts` simplification (`clean-types`, ~1,500–2,200 lines saved, low–medium risk):** merge `journey`/`timeline` parallel draws and `gantt`/`eventmodeling`/`kanban` helpers in `internal/order.ts`; share `class`/`er`, `c4`/`requirement`, `architecture`/`block` card helpers in a dedicated internal module (keeping `board-page` untouched); remove dead `crossings(vertical)` branch and simplify `internal/graph.ts` (`prepare` 197L); slim `sequence` (2,038L), `xychart` (1,160L), `gantt` (1,080L), `wardley` (1,021L), `railroad` (889L), `venn` (866L), `sankey` (709L), `quadrant`, `radar`, `pie`, `treemap`, `gitgraph`, `swimlane`, fixing all 10 type functions >= 160 lines and breaking `radar-002`'s 2.92:1 line contrast in its own commit.
+3. **Rank 3 — Shared model & index Schema factories (`clean-types`, ~350–550 lines saved, low risk):** factor common `/*#__PURE__*/` Schema helpers (`said`, chart dimensions/legend, common node/edge fields) across the 33 `model.ts` / `index.ts` files.
+4. **Rank 4 — Render & layout engines simplification (`clean-render`, ~1,100–1,500 lines saved, medium risk):** refactor `internal/compose.ts` (1,279L, 9 functions CC > 20, drop unused `available` and over-exports), `engines/layered.ts` (1,096L, CC=86 `ranks`, CC=60 `ports`), `engines/grid.ts` (523L, 180L `place`), `engines/rail.ts`/`radial.ts`/`stress.ts`/`tree.ts` (share init/normalise in `internal/place.ts`), `internal/scene.ts` (731L, CC=58 `legible`), `internal/look.ts`, `Fit.ts`, `Svg.ts`, `internal/time.ts`; align `FontFiles.ts` with `Effect.fn` and `Effect.try`.
+5. **Rank 5 — Edges simplification & Effect alignment (`clean-edges`, ~600–950 lines saved, low–medium risk):** simplify `internal/drag.ts` (894L), `internal/dragGen.ts` (449L), `internal/dragStart.ts` (8 params), `internal/board.ts` (606L), `ui/BoardView.ts` (859L, `blocks` CC=38), `Agent.ts` (650L), `Cli.ts` (347L), `internal/motion.ts` (422L), `testing/index.ts` (743L) & `testing/drag.ts` (364L); apply `Effect.fn` on `Agent`/`Cli`/`Png` and centralize `AnyCodec` to drop 5 `explicit-any` suppressions.
+6. **Rank 6 — Core simplification & Effect alignment (`clean-core`, ~400–650 lines saved, low–medium risk):** simplify `internal/check.ts` (CC=33/32), `internal/lines.ts` (CC=41), `internal/json.ts` (CC=34), `internal/grammar.ts`, `Mermaid.ts`, `Data.ts` (replace TOML `throw`/`try` with `Result`), `Part.ts`, `Patch.ts`, `Diagram.ts`; drop 12 unnecessary internal `export`s; verify `dual` and `Schema.Type` consistency.
+7. **Rank 7 — Docs, bench, and strict tsconfig / standards pass (`clean-docs-bench`, after package lanes merge, low risk):** enable `noPropertyAccessFromIndexSignature`, `noUncheckedSideEffectImports`, `allowUnreachableCode: false`, `allowUnusedLabels: false` in `tsconfig.base.json`; clean removable casts/non-null assertions/suppressions in `apps/docs` and `bench/`; verify `package.json` `exports`/`publishConfig` and `RELEASING.md` against Effect 4.2.0.

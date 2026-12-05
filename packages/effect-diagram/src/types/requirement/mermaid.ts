@@ -28,17 +28,19 @@ type Row = Grammar.Row<Model>
 type Cx = Grammar.Context<Model>
 
 /** What a read keeps besides the model: requirements and elements by id as declared, the rest in line order. */
-class State {
-  readonly reqs = new Map<string, Req>()
-  readonly els = new Map<string, El>()
-  readonly links: Array<Model["relations"][number]> = []
-  readonly rules: Array<Look.Rule> = []
-  way?: Layout.Direction
+interface State {
+  readonly reqs: Map<string, Req>
+  readonly els: Map<string, El>
+  readonly links: Array<Model["relations"][number]>
+  readonly rules: Array<Look.Rule>
+  way?: Layout.Direction | undefined
 }
-const stateOf = (cx: Cx): State => {
-  const s = cx.state["s"]
-  return s instanceof State ? s : Object.assign(cx.state, { s: new State() }).s
-}
+const stateOf = /*#__PURE__*/ R.state<State>(() => ({
+  reqs: new Map(),
+  els: new Map(),
+  links: [],
+  rules: []
+}))
 
 // dprint-ignore: a table
 const KINDS: Readonly<Record<string, Kind>> = {
@@ -91,9 +93,26 @@ const classLine = /*#__PURE__*/ R.rest<Model>("class", (m, t, cx) => {
   const [ids = "", names = ""] = t.trim().split(/\s+/)
   return (classify(stateOf(cx), ids, names), m)
 })
-const stmt: P = { pattern: "{s:Rest}", slots: {}, read: (m, v, cx) => (statement(String(v["s"]), cx), m) }
+const stmt = /*#__PURE__*/ R.stmt<Model>(statement)
 const accTitle = /*#__PURE__*/ R.accTitle<Model>()
 const accDescr = /*#__PURE__*/ R.accDescr<Model>()
+
+const setElement = (e: El | undefined, k: string, said: string): boolean => {
+  if (e === undefined) return false
+  if (k === "type") e.type ??= said
+  else if (k === "docref") e.reference ??= said
+  else return false
+  return true
+}
+const setReq = (r: Req | undefined, k: string, said: string): boolean => {
+  if (r === undefined) return false
+  if (k === "id") r.number ??= said
+  else if (k === "text") r.text ??= said
+  else if (k === "risk") r.risk ??= oneOf(RISKS, said, "a risk")
+  else if (k === "verifymethod") r.verification ??= oneOf(WAYS, said, "a way to verify")
+  else return false
+  return true
+}
 
 /** A body's line: `text: ...`, the first of a field counting. */
 const field: P = {
@@ -101,15 +120,10 @@ const field: P = {
   slots: { k: { _tag: "Word", of: ["id", "text", "risk", "verifymethod", "type", "docref"] } },
   read: (m, v, cx) => {
     const [{ reqs, els }, at] = [stateOf(cx), cx.blocks.at(-1)?.state ?? {}]
-    const [k, said, el] = [String(v["k"]), R.clean(String(v["v"])), at["el"] === true]
-    const [r, e] = el ? [undefined, els.get(String(at["id"]))] : [reqs.get(String(at["id"])), undefined]
-    if (e !== undefined && k === "type") e.type ??= said
-    else if (e !== undefined && k === "docref") e.reference ??= said
-    else if (r !== undefined && k === "id") r.number ??= said
-    else if (r !== undefined && k === "text") r.text ??= said
-    else if (r !== undefined && k === "risk") r.risk ??= oneOf(RISKS, said, "a risk")
-    else if (r !== undefined && k === "verifymethod") r.verification ??= oneOf(WAYS, said, "a way to verify")
-    else R.fail(`a field of ${el ? "an element" : "a requirement"}, found "${k}"`)
+    const [k, said, el, id] = [String(v["k"]), R.clean(String(v["v"])), at["el"] === true, String(at["id"])]
+    if (!(el ? setElement(els.get(id), k, said) : setReq(reqs.get(id), k, said))) {
+      R.fail(`a field of ${el ? "an element" : "a requirement"}, found "${k}"`)
+    }
     return m
   }
 }

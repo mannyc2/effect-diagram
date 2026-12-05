@@ -31,32 +31,20 @@ type Row = Grammar.Row<Model>
 type Cx = Grammar.Context<Model>
 type Fields = Readonly<Record<string, string | undefined>>
 
+// dprint-ignore: tables
 const HEADERS = ["C4Context", "C4Container", "C4Component", "C4Dynamic", "C4Deployment"]
 const LEVELS = ["context", "container", "component", "dynamic", "deployment"] as const
-const KINDS: Readonly<Record<string, El["kind"]>> = {
-  Person: "person",
-  System: "system",
-  Container: "container",
-  Component: "component"
-}
+// dprint-ignore: tables
+const KINDS: Readonly<Record<string, El["kind"]>> = { Person: "person", System: "system", Container: "container", Component: "component" }
 const ELEMENTS = /*#__PURE__*/ (() => [
   "Person",
   "Person_Ext",
   ...["System", "Container", "Component"].flatMap((k) => ["", "Db", "Queue"].flatMap((v) => [k + v, `${k}${v}_Ext`]))
 ])()
+// dprint-ignore: tables
 const WAYS: Readonly<Record<string, Rl["way"] | "">> = {
-  Rel: "",
-  RelIndex: "",
-  BiRel: "both",
-  Rel_U: "up",
-  Rel_Up: "up",
-  Rel_D: "down",
-  Rel_Down: "down",
-  Rel_L: "left",
-  Rel_Left: "left",
-  Rel_R: "right",
-  Rel_Right: "right",
-  Rel_Back: "back"
+  Rel: "", RelIndex: "", BiRel: "both", Rel_U: "up", Rel_Up: "up", Rel_D: "down", Rel_Down: "down",
+  Rel_L: "left", Rel_Left: "left", Rel_R: "right", Rel_Right: "right", Rel_Back: "back"
 }
 // Each statement's places, as Mermaid fills them.
 const PERSON = ["id", "label", "descr", "sprite", "tags", "link"]
@@ -74,16 +62,12 @@ const BOUNDS: Readonly<Record<string, readonly [Bd["kind"], ReadonlyArray<string
   Node_R: ["node-right", NODE]
 }
 
-class State {
-  readonly elements = new Map<string, El>()
-  readonly bounds = new Map<string, Bd>()
-  readonly rels = new Map<string, Rl>()
-  readonly rules: Array<Look.Rule> = []
-}
-const stateOf = (cx: Cx): State => {
-  const s = cx.state["s"]
-  return s instanceof State ? s : Object.assign(cx.state, { s: new State() }).s
-}
+const stateOf = /*#__PURE__*/ R.state(() => ({
+  elements: new Map<string, El>(),
+  bounds: new Map<string, Bd>(),
+  rels: new Map<string, Rl>(),
+  rules: new Array<Look.Rule>()
+}))
 /** The boundary a line is in: the innermost open one (its own open line is still outside it). */
 const parentOf = (cx: Cx): string => {
   const id = cx.blocks.findLast((b) => typeof b.state["id"] === "string")?.state["id"]
@@ -312,15 +296,18 @@ const rows = (m: Model): Array<Row> => {
     }
   }
   const body: Array<Row> = []
-  if (m.title !== undefined && plain(m.title)) body.push({ pattern: title, values: { t: m.title } })
-  if (m.description !== undefined && !m.description.includes("\n")) {
-    body.push({ pattern: acc, values: { t: `: ${m.description}` } })
+  const emitHead = () => {
+    if (m.title !== undefined && plain(m.title)) body.push({ pattern: title, values: { t: m.title } })
+    if (m.description !== undefined && !m.description.includes("\n")) {
+      body.push({ pattern: acc, values: { t: `: ${m.description}` } })
+    }
+    if (m.elementsInRow !== undefined || m.boundariesInRow !== undefined) {
+      const [a, b] = [m.elementsInRow, m.boundariesInRow]
+      const rest = b === undefined ? "" : `, $c4BoundaryInRow="${b}"`
+      body.push(say(`UpdateLayoutConfig(${a === undefined ? "\"\"" : `$c4ShapeInRow="${a}"`}${rest})`))
+    }
   }
-  if (m.elementsInRow !== undefined || m.boundariesInRow !== undefined) {
-    const [a, b] = [m.elementsInRow, m.boundariesInRow]
-    const rest = b === undefined ? "" : `, $c4BoundaryInRow="${b}"`
-    body.push(say(`UpdateLayoutConfig(${a === undefined ? "\"\"" : `$c4ShapeInRow="${a}"`}${rest})`))
-  }
+  emitHead()
   // Elements and boundaries in their orders, each line inside its boundaries, a boundary opened again where needed.
   const bounds = m.boundaries ?? []
   const byId = new Map(bounds.map((b) => [b.id, b]))
@@ -357,27 +344,23 @@ const rows = (m: Model): Array<Row> => {
     }
     return open.at(-1)?.[1] ?? body
   }
+  const emitElement = (e: Model["elements"][number], ce: ReadonlyArray<string>) => {
+    const kw = `${KW[e.kind] ?? "System"}${
+      e.kind === "person" ? "" : e.variant === "database" ? "Db" : e.variant === "queue" ? "Queue" : ""
+    }`
+    const places = e.kind === "person" || e.kind === "system"
+      ? ["id", "label", "descr"]
+      : ["id", "label", "techn", "descr"]
+    const f = { id: e.id, label: e.label ?? "", techn: e.technology, descr: e.description, tags: e.tags, link: e.link }
+    go(ce).push(say(`${kw}${e.external === true ? "_Ext" : ""}(${argsOf(places, f)})`))
+  }
   const declared = new Set<string>()
   const distance = (c: ReadonlyArray<string>) => open.length + c.length - 2 * shared(c)
   for (let [i, j] = [0, 0]; i < m.elements.length || j < bounds.length;) {
     const [e, b] = [m.elements[i], bounds[j]]
     const [ce, cb] = [chain(e?.boundary), b === undefined ? [] : [...chain(b.boundary), b.id]]
     if (e !== undefined && (b === undefined || (ce.every((id) => declared.has(id)) && distance(ce) <= distance(cb)))) {
-      const kw = `${KW[e.kind] ?? "System"}${
-        e.kind === "person" ? "" : e.variant === "database" ? "Db" : e.variant === "queue" ? "Queue" : ""
-      }`
-      const places = e.kind === "person" || e.kind === "system"
-        ? ["id", "label", "descr"]
-        : ["id", "label", "techn", "descr"]
-      const f = {
-        id: e.id,
-        label: e.label ?? "",
-        techn: e.technology,
-        descr: e.description,
-        tags: e.tags,
-        link: e.link
-      }
-      go(ce).push(say(`${kw}${e.external === true ? "_Ext" : ""}(${argsOf(places, f)})`))
+      emitElement(e, ce)
       i++
     } else if (b !== undefined) {
       go(cb)
@@ -385,14 +368,19 @@ const rows = (m: Model): Array<Row> => {
       j++
     }
   }
-  // Mermaid refuses an empty boundary: one holds a style line that changes nothing.
-  for (const [id, children] of frames) if (children.length === 0) children.push(say(`UpdateElementStyle(${bare(id)})`))
-  for (const r of m.relations) {
-    const kw = Object.keys(WAYS).find((k) => k !== "RelIndex" && (WAYS[k] || undefined) === r.way) ?? "Rel"
-    const f = { from: r.from, to: r.to, label: r.label ?? "", techn: r.technology, descr: r.description }
-    body.push(say(`${kw}(${argsOf(["from", "to", "label", "techn", "descr"], f)})`))
+  const emitTail = () => {
+    // Mermaid refuses an empty boundary: one holds a style line that changes nothing.
+    for (const [id, children] of frames) {
+      if (children.length === 0) children.push(say(`UpdateElementStyle(${bare(id)})`))
+    }
+    for (const r of m.relations) {
+      const kw = Object.keys(WAYS).find((k) => k !== "RelIndex" && (WAYS[k] || undefined) === r.way) ?? "Rel"
+      const f = { from: r.from, to: r.to, label: r.label ?? "", techn: r.technology, descr: r.description }
+      body.push(say(`${kw}(${argsOf(["from", "to", "label", "techn", "descr"], f)})`))
+    }
+    body.push(...R.carry(m.look, styleLine(m)).lines.map(say))
   }
-  body.push(...R.carry(m.look, styleLine(m)).lines.map(say))
+  emitTail()
   const level = HEADERS[LEVELS.indexOf(m.level ?? "context")] ?? "C4Context"
   return [{ pattern: header, values: { kw: level }, children: body }]
 }

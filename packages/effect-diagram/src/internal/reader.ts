@@ -27,6 +27,27 @@ export const clean = (raw: string): string => {
   )
 }
 
+/** Quotes a string with backslash escapes for `\\`, `"` and newlines. */
+export const escapeQuote = (s: string): string =>
+  `"${s.replace(/\\/g, "\\\\").replace(/"/g, "\\\"").replace(/\n/g, "\\n")}"`
+
+/** The keys whose values are defined; undefined when none is. */
+export const defined = (o: Record<string, unknown>): Record<string, unknown> | undefined => {
+  const given = Object.entries(o).filter(([, v]) => v !== undefined)
+  return given.length === 0 ? undefined : Object.fromEntries(given)
+}
+
+const META = /^(?:title\s+(.*)|accTitle\s*:\s*(.*)|accDescr\s*(?::\s*(.*)|\{([^}]*)\}))$/s
+/** Reads a `title`, `accTitle:` or `accDescr:`/`accDescr { ... }` line into `m`, or returns undefined. */
+export const readMeta = <M extends Titled>(m: M, t: string): M | undefined => {
+  const meta = META.exec(t)
+  if (meta === null) return undefined
+  const [, title, acc, said, block] = meta
+  return title !== undefined || acc !== undefined
+    ? { ...m, title: (title ?? acc ?? "").trim() }
+    : { ...m, description: (said ?? block ?? "").trim().replace(/\n\s+/g, "\n") }
+}
+
 /** A label as Mermaid text: quoted, a markdown string when it holds emphasis, quotes and `#` as entities. */
 export const quote = (s: string): string => {
   const t = s.replace(/#(?=\w+;)/g, "#35;").replace(/"/g, "#quot;")
@@ -44,6 +65,10 @@ export const idOf = (raw: string, fallback: string): { readonly id: string; read
   return { id: text.replace(/[^\p{L}\p{N}_.-]+/gu, "_").replace(/^[_.-]+|_+$/g, "") || fallback, label: text }
 }
 
+/** `key: value` pairs inside `@{ ... }`, quotes stripped. */
+export const metaOf = (t: string): Map<string, string> =>
+  new Map([...t.matchAll(/(\w+)\s*:\s*("[^"]*"|[^,]*?)\s*(?:,|$)/g)].map(([, k = "", v = ""]) => [k, clean(v)]))
+
 /** A list in groups by a key, each group in the list's order. */
 export const groupBy = <A>(list: ReadonlyArray<A>, key: (a: A) => string): Map<string, Array<A>> =>
   list.reduce((out, a) => (out.get(key(a))?.push(a) ?? out.set(key(a), [a]), out), new Map<string, Array<A>>())
@@ -55,10 +80,12 @@ export const classify = (part: { class?: string | undefined }, name: string): vo
 }
 
 /** Mermaid's CSS as a look style: fills, strokes, widths, dashes, colours, opacity and weight; the rest is lossy. */
-export const styleOf = (css: string, cx: { readonly report: Grammar.Report }): Style => {
+export const styleOf = (css: string, cx?: { readonly report: Grammar.Report }): Style => {
   const out: Style = {}
   const left: Array<string> = []
-  for (const part of css.split(/,(?![^(]*\))/).map((p) => p.trim()).filter(Boolean)) {
+  for (const raw of css.split(/(?<!\\),(?![^(]*\))/)) {
+    const part = raw.replace(/\\,/g, ",").trim()
+    if (part === "") continue
     const at = part.indexOf(":")
     const [k, v] = [part.slice(0, at).trim(), part.slice(at + 1).trim()]
     const n = Number.parseFloat(v)
@@ -66,30 +93,30 @@ export const styleOf = (css: string, cx: { readonly report: Grammar.Report }): S
     else if (k === "stroke-width" && Number.isFinite(n)) out.strokeWidth = n
     else if (k === "stroke-dasharray") out.dash = v.split(/[\s,]+/).map(Number).filter(Number.isFinite)
     else if (k === "opacity" && Number.isFinite(n)) out.opacity = n
-    else if (k === "font-weight") out.weight = v === "bold" ? 700 : Number.isFinite(n) && n >= 550 ? 700 : 400
+    else if (k === "font-weight") out.weight = v === "bold" || n >= 550 ? 700 : 400
     else left.push(part)
   }
-  if (left.length > 0) lossy(cx, `the style ${left.map((p) => `"${p}"`).join(", ")} is not kept`)
+  if (left.length > 0 && cx !== undefined) lossy(cx, `the style ${left.map((p) => `"${p}"`).join(", ")} is not kept`)
   return out
 }
 
 // dprint-ignore: a table
-const CSS: ReadonlyArray<readonly [keyof Look.Style, string]> = [
-  ["fill", "fill"], ["stroke", "stroke"], ["strokeWidth", "stroke-width"], ["color", "color"],
-  ["dash", "stroke-dasharray"], ["opacity", "opacity"], ["weight", "font-weight"]
-]
+const CSS: Readonly<Record<string, string>> = {
+  fill: "fill", stroke: "stroke", strokeWidth: "stroke-width", color: "color",
+  dash: "stroke-dasharray", opacity: "opacity", weight: "font-weight"
+}
 
 /** A look style as Mermaid's CSS, or undefined when Mermaid's lines cannot hold it. */
 export const cssOf = (set: Look.Style): string | undefined => {
-  const keys = Object.keys(set)
-  if (keys.length === 0 || keys.some((k) => !CSS.some(([c]) => c === k)) || typeof set.strokeWidth === "string") {
-    return undefined
+  if (typeof set.strokeWidth === "string") return undefined
+  const out: Array<string> = []
+  for (const [k, v] of Object.entries(set)) {
+    if (v === undefined) continue
+    const name = CSS[k]
+    if (name === undefined) return undefined
+    out.push(`${name}:${Array.isArray(v) ? v.join(" ") : k === "strokeWidth" ? `${v}px` : v}`)
   }
-  return CSS.flatMap(([k, name]) => {
-    const v = set[k]
-    if (v === undefined) return []
-    return [`${name}:${Array.isArray(v) ? v.join(" ") : k === "strokeWidth" ? `${v}px` : v}`]
-  }).join(",")
+  return out.length === 0 ? undefined : out.join(",")
 }
 
 /** The longest run at the end of a list that the text holds; the rest goes to front matter. */
@@ -129,6 +156,54 @@ export const carry = (look: Look.Override | undefined, line: (r: Look.Rule) => s
   return {
     lines: rules.slice(cut).flatMap((r) => line(r) ?? []),
     look: Object.keys(front).length === 0 ? undefined : front
+  }
+}
+
+/** Per-read mutable state held in a WeakMap keyed by `cx.state`. */
+export const state = <S>(init: () => S): (cx: { readonly state: object }) => S => {
+  const map = new WeakMap<object, S>()
+  return (cx) => {
+    let s = map.get(cx.state)
+    if (s === undefined) map.set(cx.state, s = init())
+    return s
+  }
+}
+
+/** A catch-all statement line `{s:Rest}` handled by `read`. */
+export const stmt = <M>(read: (text: string, cx: Grammar.Context<M>) => unknown): Grammar.Pattern<M> => ({
+  pattern: "{s:Rest}",
+  slots: {},
+  read: (m, v, cx) => (read(String(v["s"]), cx), m)
+})
+
+/** A `class ids names` line applying each comma-separated class name to each id. */
+export const classLine = <M>(apply: (cx: Grammar.Context<M>, id: string, name: string) => unknown) =>
+  rest<M>("class", (m, t, cx) => {
+    const [ids = "", names = ""] = t.trim().split(/\s+/)
+    for (const id of ids.split(",")) for (const name of names.split(",")) apply(cx, id.trim(), name)
+    return m
+  })
+
+/** A `style ids css` line whose targets are resolved at `finish` time via `applyStyles`. */
+export const deferStyle = <M>(styled: (cx: Grammar.Context<M>) => Array<readonly [string, Look.Style]>) =>
+  rest<M>("style", (m, t, cx) => {
+    const [ids = "", ...css] = t.trim().split(/\s+/)
+    const set = styleOf(css.join(" "), cx)
+    for (const id of ids.split(",")) styled(cx).push([id, set])
+    return m
+  })
+
+/** Resolves deferred `style` entries against `keyOf`, reporting missing targets as lossy. */
+export const applyStyles = (
+  cx: { readonly report: Grammar.Report },
+  styled: ReadonlyArray<readonly [string, Look.Style]>,
+  rules: Array<Look.Rule>,
+  keyOf: (id: string) => string | undefined
+): void => {
+  for (const [id, set] of styled) {
+    const key = keyOf(id)
+    if (key === undefined) lossy(cx, `the style of ${id} names no part`)
+    else rules.push({ when: { ids: [key] }, set })
   }
 }
 

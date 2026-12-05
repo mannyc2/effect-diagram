@@ -36,17 +36,17 @@ interface State {
   readonly spaces: Map<string, Space>
   readonly notes: Array<Note>
   readonly rules: Array<Look.Rule>
-  layout?: Layout.Settings
+  layout?: Layout.Settings | undefined
   lollipops: number
 }
-const isState = (u: unknown): u is State => typeof u === "object" && u !== null && "classes" in u
-const stateOf = (cx: Cx): State => {
-  const s = cx.state["s"]
-  if (isState(s)) return s
-  const fresh: State = { classes: new Map(), relations: [], spaces: new Map(), notes: [], rules: [], lollipops: 0 }
-  cx.state["s"] = fresh
-  return fresh
-}
+const stateOf = /*#__PURE__*/ R.state<State>(() => ({
+  classes: new Map(),
+  relations: [],
+  spaces: new Map(),
+  notes: [],
+  rules: [],
+  lollipops: 0
+}))
 
 // dprint-ignore: a relation: name, generic, count, tail, line, head, count, name, generic, label
 const RELATION = /^(`[^`]+`|[\p{L}\p{N}_]+(?:-[\p{L}\p{N}_]+)*)(?:~([^\s{[:"]*)~)?\s*(?:"([^"]*)"\s*)?(<\||\*|o|<|\(\))?(--|\.\.)(\|>|\*|o(?![\p{L}\p{N}_])|>|\(\))?\s*(?:"([^"]*)"\s*)?(`[^`]+`|[\p{L}\p{N}_]+(?:-[\p{L}\p{N}_]+)*)(?:~([^\s{[:"]*)~)?\s*(?::\s*(.*))?$/u
@@ -109,8 +109,7 @@ const endOf = (s: State, raw: string, lollipop: boolean, cx: Cx): string => {
 /** A statement: a relation, `Name : member`, or `<<annotation>> Name`. */
 const statement = (text: string, cx: Cx): void => {
   const s = stateOf(cx)
-  const r = RELATION.exec(text)
-  if (r !== null) {
+  const addRel = (r: RegExpExecArray) => {
     const [, from = "", fromGen, fromLabel, tail = "", line, head = "", toLabel, to = "", toGen, label] = r
     const e: Rel = { from: endOf(s, from, tail === "()", cx), to: endOf(s, to, head === "()", cx) }
     if (fromGen !== undefined) classOf(s, from, cx).generic = fromGen
@@ -118,12 +117,13 @@ const statement = (text: string, cx: Cx): void => {
     if (HEAD[head] !== undefined) e.head = HEAD[head]
     if (TAIL[tail] !== undefined) e.tail = TAIL[tail]
     if (line === "..") e.line = "dashed"
-    if (label !== undefined && label.trim() !== "") e.label = R.clean(label)
+    if (label?.trim()) e.label = R.clean(label)
     if (fromLabel !== undefined) e.fromLabel = R.clean(fromLabel)
     if (toLabel !== undefined) e.toLabel = R.clean(toLabel)
     s.relations.push(e)
-    return
   }
+  const r = RELATION.exec(text)
+  if (r !== null) return addRel(r)
   const m = MEMBER.exec(text)
   if (m !== null) return member(classOf(s, m[1] ?? "", cx), m[2] ?? "")
   const a = ANNOTATION.exec(text)
@@ -172,7 +172,7 @@ const cssClass = /*#__PURE__*/ R.rest<Model>("cssClass", (m, t, cx) => {
   for (const id of R.clean(ids).split(",")) R.classify(classOf(stateOf(cx), id.trim(), cx), name)
   return m
 })
-const stmt: P = { pattern: "{s:Rest}", slots: {}, read: (m, v, cx) => (statement(String(v["s"]), cx), m) }
+const stmt = /*#__PURE__*/ R.stmt<Model>(statement)
 
 /** A class's body: every line but its close is a member or an annotation. */
 const memberLine: P = {
@@ -246,8 +246,7 @@ const ordered = (s: State): Array<Cls> => {
 const finish = (m: Model, cx: Cx): Model => {
   const s = stateOf(cx)
   return {
-    ...(m.title === undefined ? {} : { title: m.title }),
-    ...(m.description === undefined ? {} : { description: m.description }),
+    ...m,
     ...(s.layout === undefined ? {} : { layout: s.layout }),
     ...(s.rules.length === 0 ? {} : { look: { rules: s.rules } }),
     classes: ordered(s),
@@ -262,13 +261,8 @@ const finish = (m: Model, cx: Cx): Model => {
 // ---------------------------------------------------------------------------------------------------------------
 
 const nameOf = (id: string): string => (PLAIN.test(id) ? id : `\`${id}\``)
-const TAILS: Readonly<Record<End, string>> = {
-  none: "",
-  arrow: "<",
-  triangle: "<|",
-  diamond: "o",
-  "filled-diamond": "*"
-}
+// dprint-ignore: tables
+const TAILS: Readonly<Record<End, string>> = { none: "", arrow: "<", triangle: "<|", diamond: "o", "filled-diamond": "*" }
 const HEADS: Readonly<Record<End, string>> = {
   none: "",
   arrow: ">",
@@ -278,10 +272,9 @@ const HEADS: Readonly<Record<End, string>> = {
 }
 
 const rows = (m: Model, report: Grammar.Report): Array<Row> => {
-  const said = (message: string) => report({ code: "lossy", severity: "info", at: "", message })
+  const said = (message: string) => R.lossy({ report }, message)
   const say = (s: string): Row => ({ pattern: stmt, values: { s } })
-  const has = (id: string) => m.classes.some((c) => c.id === id)
-  const styles = R.carry(m.look, (r) => R.ruleLine(r, "classes", has))
+  const styles = R.carry(m.look, (r) => R.ruleLine(r, "classes", (id) => m.classes.some((c) => c.id === id)))
   const lollipops = new Map(m.classes.filter((c) => c.kind === "lollipop").map((c) => [c.id, c] as const))
   const spaces = m.namespaces ?? []
   const declared = (c: Model["classes"][number]): Row => {
@@ -319,39 +312,36 @@ const rows = (m: Model, report: Grammar.Report): Array<Row> => {
         }
       }
     )
-  const body: Array<Row> = []
-  if (m.description !== undefined && !m.description.includes("\n")) {
-    body.push({ pattern: describeLine, values: { t: `: ${m.description}` } })
-  }
-  if (m.layout?.direction !== undefined) body.push({ pattern: direction, values: { d: m.layout.direction } })
-  body.push(...classes(undefined), ...tree(undefined))
   let n = 0
-  for (const r of m.relations) {
+  const relRow = (r: Model["relations"][number]): Row => {
     const [a, b] = [lollipops.get(r.from), lollipops.get(r.to)]
     if (a !== undefined || b !== undefined) {
       const l = a ?? b
       if (l?.id !== `interface${n++}` || (a !== undefined && b !== undefined)) {
         said(`the lollipop ${l?.id} is renumbered`)
       }
-      body.push(
-        say(
-          a !== undefined
-            ? `${nameOf(a.label ?? a.id)} ()-- ${nameOf(r.to)}`
-            : `${nameOf(r.from)} --() ${nameOf(b?.label ?? r.to)}`
-        )
+      return say(
+        a !== undefined
+          ? `${nameOf(a.label ?? a.id)} ()-- ${nameOf(r.to)}`
+          : `${nameOf(r.from)} --() ${nameOf(b?.label ?? r.to)}`
       )
-      continue
     }
     const count = (t: string | undefined) => (t === undefined ? "" : ` ${R.quote(t)}`)
     const arrow = `${TAILS[r.tail ?? "none"]}${r.line === "dashed" ? ".." : "--"}${HEADS[r.head ?? "none"]}`
     const label = r.label === undefined ? "" : ` : ${r.label.replace(/\n/g, "<br>")}`
-    body.push(say(`${nameOf(r.from)}${count(r.fromLabel)} ${arrow}${count(r.toLabel)} ${nameOf(r.to)}${label}`))
+    return say(`${nameOf(r.from)}${count(r.fromLabel)} ${arrow}${count(r.toLabel)} ${nameOf(r.to)}${label}`)
   }
-  for (const [i, n] of (m.notes ?? []).entries()) {
-    if (n.id !== `note${i}`) said(`the note ${n.id} is renumbered note${i}`)
+  const body: Array<Row> = []
+  if (m.description !== undefined && !m.description.includes("\n")) {
+    body.push({ pattern: describeLine, values: { t: `: ${m.description}` } })
+  }
+  if (m.layout?.direction !== undefined) body.push({ pattern: direction, values: { d: m.layout.direction } })
+  body.push(...classes(undefined), ...tree(undefined), ...m.relations.map(relRow))
+  for (const [i, nt] of (m.notes ?? []).entries()) {
+    if (nt.id !== `note${i}`) said(`the note ${nt.id} is renumbered note${i}`)
     body.push({
       pattern: note,
-      values: { rest: `${n.for === undefined ? "" : `for ${nameOf(n.for)} `}${R.quote(n.text)}` }
+      values: { rest: `${nt.for === undefined ? "" : `for ${nameOf(nt.for)} `}${R.quote(nt.text)}` }
     })
   }
   for (const c of m.classes) {

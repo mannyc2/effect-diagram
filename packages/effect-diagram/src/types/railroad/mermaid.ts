@@ -15,6 +15,8 @@
  * @since 1.0.0
  */
 import * as Grammar from "../../Grammar.ts"
+import * as R from "../../internal/reader.ts"
+import { uniqueId } from "../../internal/treeReader.ts"
 import * as Mermaid from "../../Mermaid.ts"
 import { Railroad } from "./index.ts"
 import type { Node, Railroad as Model } from "./model.ts"
@@ -27,44 +29,25 @@ interface Tok {
   readonly at: number
 }
 
+// dprint-ignore: tables
 const KEYWORDS: Record<Notation, string> = {
-  railroad: "railroad-beta",
-  ebnf: "railroad-ebnf-beta",
-  abnf: "railroad-abnf-beta",
-  peg: "railroad-peg-beta"
+  railroad: "railroad-beta", ebnf: "railroad-ebnf-beta", abnf: "railroad-abnf-beta", peg: "railroad-peg-beta"
 }
 const META = /^(?:title(?:\s+(.*))?|accTitle\s*:\s*(.*)|accDescr\s*(?::\s*(.*)|\{([^}]*)\}))$/s
 const [WS, PCT, STR, ID] = [/\s+/y, /%%[^\n]*/y, /"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/y, /[A-Za-z_][\w-]*/y]
 const BLOCK = /\/\*[\s\S]*?\*\//y
-// Each notation's tokens, in order; a kind of "" is skipped, "=" names the token by its text.
+// dprint-ignore: each notation's tokens, in order; "" is skipped, "=" names the token by its text
 const SPECS: Record<Notation, ReadonlyArray<readonly [string, RegExp]>> = {
   railroad: [["", WS], ["", PCT], ["", BLOCK], ["str", STR], ["id", ID], ["=", /[=;(),]/y]],
   ebnf: [
-    ["", WS],
-    ["", PCT],
-    ["", /\(\*[\s\S]*?\*\)/y],
-    ["", BLOCK],
-    ["special", /\?(?=[^?;]*[^?\s;][^?;]*\?)[^?;]*\?/y],
-    [
-      "str",
-      STR
-    ],
-    ["id", ID],
-    ["=", /::=|[=;|,()[\]{}?*+-]/y]
+    ["", WS], ["", PCT], ["", /\(\*[\s\S]*?\*\)/y], ["", BLOCK],
+    ["special", /\?(?=[^?;]*[^?\s;][^?;]*\?)[^?;]*\?/y], ["str", STR], ["id", ID], ["=", /::=|[=;|,()[\]{}?*+-]/y]
   ],
   // A semicolon closes a rule at the end of its line; with words after it, it starts a comment.
   abnf: [
-    ["", WS],
-    ["", PCT],
-    ["", /;[ \t]*[^\s][^\n]*/y],
-    ["str", /"[^"\n]*"/y],
-    [
-      "num",
-      /%[xXdDbB][0-9A-Fa-f]+(?:-[0-9A-Fa-f]+|(?:\.[0-9A-Fa-f]+)+)?/y
-    ],
-    ["rep", /\d*\*\d*|\d+/y],
-    ["id", /[A-Za-z][A-Za-z0-9-]*/y],
-    ["=", /[=/()[\];]/y]
+    ["", WS], ["", PCT], ["", /;[ \t]*[^\s][^\n]*/y], ["str", /"[^"\n]*"/y],
+    ["num", /%[xXdDbB][0-9A-Fa-f]+(?:-[0-9A-Fa-f]+|(?:\.[0-9A-Fa-f]+)+)?/y],
+    ["rep", /\d*\*\d*|\d+/y], ["id", /[A-Za-z][A-Za-z0-9-]*/y], ["=", /[=/()[\];]/y]
   ],
   peg: [["", WS], ["", PCT], ["", /#[^\n]*/y], ["str", STR], ["id", ID], ["=", /<-|[;/&!?*+().]/y]]
 }
@@ -227,12 +210,6 @@ const constructors = (c: Cursor): Node => {
 }
 
 const PARSE: Record<Notation, (c: Cursor) => Node> = { railroad: constructors, ebnf, abnf, peg }
-const slug = (s: string): string => s.trim().replace(/[^\p{L}\p{N}_.-]+/gu, "_").replace(/^-/, "_") || "_"
-const idOf = (name: string, taken: (id: string) => boolean) => {
-  let id = slug(name)
-  for (let k = 2, first = id; taken(id); k++) id = `${first}_${k}`
-  return id
-}
 const NOTATIONS: ReadonlyArray<Notation> = ["railroad", "ebnf", "abnf", "peg"]
 const notationOf = (keyword: string): Notation => NOTATIONS.find((n) => KEYWORDS[n] === keyword.toLowerCase()) ?? "ebnf"
 
@@ -262,7 +239,7 @@ const statement: P = {
     const definition = PARSE[notation](c)
     c.take(";")
     if (!c.done()) throw new Error(`expected the end of the rule ${name}`)
-    const id = idOf(name, (id) => m.rules.some((r) => r.id === id))
+    const id = uniqueId(new Set(m.rules.map((r) => r.id)), name)
     return { ...m, rules: [...m.rules, { id, name, definition }] }
   }
 }
@@ -295,7 +272,6 @@ const lines = (text: string): Array<Grammar.Line> => {
 
 const PREDICATE = /^[!&](?:"(?:[^"\\]|\\.)*"|[A-Za-z_][\w-]*)$/
 const NUMVAL = /^%[xXdDbB][0-9A-Fa-f]+(?:-[0-9A-Fa-f]+|(?:\.[0-9A-Fa-f]+)+)?$/
-const quote = (s: string) => `"${s.replace(/\\/g, "\\\\").replace(/"/g, "\\\"").replace(/\n/g, "\\n")}"`
 const count = (min: number, max: number | undefined) =>
   max === undefined ? `${min === 0 ? "" : min}*` : min === max ? `${min}` : `${min === 0 ? "" : min}*${max}`
 
@@ -303,48 +279,52 @@ const count = (min: number, max: number | undefined) =>
 const writer = (notation: Notation, lossy: (what: string) => void) => {
   const bar = notation === "ebnf" ? " | " : " / "
   const group = (s: string, level: number, at: number) => (level >= at ? `( ${s} )` : s)
+  const writeTerminal = (value: string) => {
+    if (notation !== "abnf") return notation === "railroad" ? `terminal(${R.escapeQuote(value)})` : R.escapeQuote(value)
+    if (value.includes("\"") || value.includes("\n")) lossy(`the terminal ${value} has no ABNF string`)
+    return NUMVAL.test(value) ? value : `"${value.replace(/["\n]/g, "")}"`
+  }
+  const writeSpecial = (text: string, level: number) => {
+    if (notation === "railroad") return `special(${R.escapeQuote(text)})`
+    if (notation === "ebnf") return `? ${text} ?`
+    if (notation === "peg" && (text === "." || PREDICATE.test(text))) return level === 3 ? `(${text})` : text
+    lossy(`the special ${text} is written as a terminal`)
+    return notation === "abnf" ? `"<${text.replace(/["\n]/g, "")}>"` : R.escapeQuote(text)
+  }
+  const writeList = (items: ReadonlyArray<Node>, level: number, at: number, name: string, sep: string) =>
+    notation === "railroad"
+      ? `${name}(${items.map((e) => write(e, 0)).join(", ")})`
+      : items.length === 1 && items[0] !== undefined
+      ? write(items[0], level)
+      : group(items.map((e) => write(e, at)).join(sep), level, at)
+  const writeRep = (element: Node, min: number, max: number | undefined, level: number) => {
+    if (notation === "abnf") return `${count(min, max)}${write(element, 3)}`
+    if (min === 1 && max === 1) return write(element, level)
+    if (max !== undefined || min > 1) lossy(`a count of ${min} to ${max ?? "any"} is written as one or more`)
+    if (notation === "railroad") return `${min === 0 ? "zeroOrMore" : "oneOrMore"}(${write(element, 0)})`
+    if (notation === "ebnf" && min === 0) return `{ ${write(element, 0)} }`
+    return `${write(element, 3)}${min === 0 ? "*" : "+"}`
+  }
   const write = (n: Node, level: number): string => {
     switch (n.type) {
       case "terminal":
-        if (notation !== "abnf") return notation === "railroad" ? `terminal(${quote(n.value)})` : quote(n.value)
-        if (n.value.includes("\"") || n.value.includes("\n")) lossy(`the terminal ${n.value} has no ABNF string`)
-        return NUMVAL.test(n.value) ? n.value : `"${n.value.replace(/["\n]/g, "")}"`
+        return writeTerminal(n.value)
       case "nonterminal":
-        return notation === "railroad" ? `nonterminal(${quote(n.name)})` : n.name
+        return notation === "railroad" ? `nonterminal(${R.escapeQuote(n.name)})` : n.name
       case "special":
-        if (notation === "railroad") return `special(${quote(n.text)})`
-        if (notation === "ebnf") return `? ${n.text} ?`
-        if (notation === "peg" && (n.text === "." || PREDICATE.test(n.text))) {
-          return level === 3
-            ? `(${n.text})`
-            : n.text
-        }
-        lossy(`the special ${n.text} is written as a terminal`)
-        return notation === "abnf" ? `"<${n.text.replace(/["\n]/g, "")}>"` : quote(n.text)
+        return writeSpecial(n.text, level)
       case "sequence":
-        if (notation === "railroad") return `sequence(${n.elements.map((e) => write(e, 0)).join(", ")})`
-        return n.elements.length === 1 && n.elements[0] !== undefined
-          ? write(n.elements[0], level)
-          : group(n.elements.map((e) => write(e, 2)).join(" "), level, 2)
+        return writeList(n.elements, level, 2, "sequence", " ")
       case "choice":
-        if (notation === "railroad") return `choice(${n.alternatives.map((e) => write(e, 0)).join(", ")})`
-        return n.alternatives.length === 1 && n.alternatives[0] !== undefined
-          ? write(n.alternatives[0], level)
-          : group(n.alternatives.map((e) => write(e, 1)).join(bar), level, 1)
+        return writeList(n.alternatives, level, 1, "choice", bar)
       case "optional":
-        if (notation === "railroad") return `optional(${write(n.element, 0)})`
-        return notation === "peg" ? `${write(n.element, 3)}?` : `[ ${write(n.element, 0)} ]`
-      case "repetition": {
-        if (notation === "abnf") return `${count(n.min, n.max)}${write(n.element, 3)}`
-        if (n.min === 1 && n.max === 1) return write(n.element, level)
-        if (n.max !== undefined || n.min > 1) {
-          lossy(`a count of ${n.min} to ${n.max ?? "any"} is written as one or more`)
-        }
-        const more = n.min === 0 ? "zeroOrMore" : "oneOrMore"
-        if (notation === "railroad") return `${more}(${write(n.element, 0)})`
-        if (notation === "ebnf" && n.min === 0) return `{ ${write(n.element, 0)} }`
-        return `${write(n.element, 3)}${n.min === 0 ? "*" : "+"}`
-      }
+        return notation === "railroad"
+          ? `optional(${write(n.element, 0)})`
+          : notation === "peg"
+          ? `${write(n.element, 3)}?`
+          : `[ ${write(n.element, 0)} ]`
+      case "repetition":
+        return writeRep(n.element, n.min, n.max, level)
     }
   }
   return (n: Node) => write(n, 0)
@@ -368,8 +348,7 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model>
     const rules = m.rules.map((r) => {
       const lossy = (what: string) =>
         report({ code: "lossy", severity: "info", at: `/rules/${r.id}`, message: `${r.name}: ${what}` })
-      const id = idOf(r.name, (id) => given.has(id))
-      given.add(id)
+      const id = uniqueId(given, r.name)
       if (id !== r.id) lossy(`reads back as ${id}`)
       if (!(notation === "abnf" ? /^[A-Za-z][A-Za-z0-9-]*$/ : /^[A-Za-z_][\w-]*$/).test(r.name)) lossy("is not a name")
       const arrow = notation === "peg" ? "<-" : "="

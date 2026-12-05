@@ -17,16 +17,16 @@
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import * as Kit from "../../internal/graph.ts"
+import * as Cards from "../../internal/graphCards.ts"
 import { counted, keysOf } from "../../internal/keys.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Problem from "../../Problem.ts"
 import type { ClassDiagram } from "./model.ts"
 
-const RELATIONS = { key: "relations", id: "id", ends: ["from", "to"] as const }
 const DIAMOND = "M0 0.5L0.5 0.2L1 0.5L0.5 0.8Z"
 /** The ends a class diagram draws besides the look's arrow. */
 const markers = {
-  triangle: { path: "M0 0L1 0.5L0 1Z", size: 10, filled: false },
+  triangle: Cards.TRIANGLE,
   diamond: { path: DIAMOND, size: 13, filled: false },
   "filled-diamond": { path: DIAMOND, size: 13, filled: true }
 }
@@ -35,93 +35,77 @@ const markers = {
 const generic = (s: string): string => s.replace(/~(?=[\p{L}\p{N}_])/gu, "<").replace(/~/g, ">")
 
 /** Alt text: the title, the counts, and the first classes. */
-export const describe = (model: ClassDiagram): string => {
-  const head = model.title === undefined ? "A class diagram" : `${model.title}: a class diagram`
-  const first = model.classes.slice(0, 4).map((c) => c.label ?? c.id).join("; ")
-  const classes = counted(model.classes.length, "class", "classes")
-  return `${head} of ${classes} and ${counted(model.relations.length, "relation", "relations")}${
-    first === "" ? "" : `: ${first}`
-  }.`
-}
+export const describe = (model: ClassDiagram): string =>
+  Cards.describeList(
+    model.title,
+    "class diagram",
+    `${counted(model.classes.length, "class", "classes")} and ${
+      counted(model.relations.length, "relation", "relations")
+    }`,
+    model.classes
+  )
 
 export const drawing: Diagram.Drawing<ClassDiagram> = (model, context) => {
   const problems: Array<Problem.Problem> = []
   const ids = new Set(model.classes.map((c) => c.id))
   const spaces = new Set((model.namespaces ?? []).map((n) => n.id))
   const group = (g: string | undefined) => (g !== undefined && spaces.has(g) ? `namespaces/${g}` : undefined)
-  const keys = keysOf(model.relations, RELATIONS)
   const nodes = model.classes.map((c): Kit.NodeSpec => {
     const part = { key: `classes/${c.id}`, id: c.id, element: c, group: group(c.namespace), link: c.link }
     const name = c.label ?? c.id
     if (c.kind === "lollipop") return { ...part, label: name, shape: "sm-circ", style: { fill: "surface" } }
-    const members = (c.members ?? []).map((m) => [generic(m)])
+    const members = (c.members ?? []).map((m): readonly [string] => [generic(m)])
+    const label = [
+      ...(c.annotations ?? []).map((a) => `«${a}»`),
+      generic(c.generic === undefined ? name : `${name}~${c.generic}~`)
+    ].join("\n")
     return {
       ...part,
-      label: [
-        ...(c.annotations ?? []).map((a) => `«${a}»`),
-        generic(c.generic === undefined ? name : `${name}~${c.generic}~`)
-      ]
-        .join("\n"),
+      label,
       shape: "box",
-      sections: [members.filter(([m]) => !m?.includes("(")), members.filter(([m]) => m?.includes("("))]
+      sections: [members.filter(([m]) => !m.includes("(")), members.filter(([m]) => m.includes("("))]
     }
   })
+  const keys = keysOf(model.relations, { key: "relations", id: "id", ends: ["from", "to"] })
   const edges = model.relations.flatMap((r, i): Array<Kit.EdgeSpec> => {
-    const key = keys[i] ?? ""
+    const id = keys[i] ?? ""
     if (!ids.has(r.from) || !ids.has(r.to)) {
-      const at = `/relations/${key}/${ids.has(r.from) ? "to" : "from"}`
-      problems.push({ code: "omitted", severity: "warning", at, message: `the relation ${key} names no class` })
-      return []
+      return Cards.missingEnd(problems, "relations", id, !ids.has(r.from), "relation", "class")
     }
-    const line = r.line === "dashed" ? "dotted" : "solid"
-    const { head = "none", tail = "none" } = r
-    const ends = { fromLabel: r.fromLabel, toLabel: r.toLabel, label: r.label }
     return [{
-      key: `relations/${key}`,
-      id: key,
+      key: `relations/${id}`,
+      id,
       element: r,
       from: `classes/${r.from}`,
       to: `classes/${r.to}`,
-      line,
-      head,
-      tail,
-      ...ends
+      line: r.line === "dashed" ? "dotted" : "solid",
+      head: r.head ?? "none",
+      tail: r.tail ?? "none",
+      fromLabel: r.fromLabel,
+      toLabel: r.toLabel,
+      label: r.label
     }]
   })
-  for (const n of model.notes ?? []) {
-    const key = `notes/${n.id}`
-    nodes.push({ key, id: n.id, element: n, label: n.text, shape: "note" })
-    if (n.for === undefined || !ids.has(n.for)) continue
-    const to = `classes/${n.for}`
-    edges.push({
-      key: `${key}#for`,
-      part: key,
-      id: n.id,
-      element: n,
-      from: key,
-      to,
-      line: "dotted",
-      head: "none",
-      tail: "none"
-    })
-  }
-  const spec: Kit.Spec = {
-    type: "class",
-    title: model.title,
-    description: model.description ?? describe(model),
-    nodes,
-    edges,
-    groups: (model.namespaces ?? []).map((g) => ({
-      key: `namespaces/${g.id}`,
-      id: g.id,
-      element: g,
-      label: g.label ?? g.id,
-      parent: group(g.parent)
-    })),
-    markers,
-    problems
-  }
-  return Kit.draw(spec, context)
+  Cards.addNotes(model.notes, nodes, edges, (id) => (ids.has(id) ? `classes/${id}` : undefined))
+  return Kit.draw(
+    {
+      type: "class",
+      title: model.title,
+      description: model.description ?? describe(model),
+      nodes,
+      edges,
+      groups: (model.namespaces ?? []).map((g) => ({
+        key: `namespaces/${g.id}`,
+        id: g.id,
+        element: g,
+        label: g.label ?? g.id,
+        parent: group(g.parent)
+      })),
+      markers,
+      problems
+    },
+    context
+  )
 }
 
 export const forms: ReadonlyArray<Fit.Form<ClassDiagram>> = Kit.forms

@@ -13,6 +13,8 @@
  * @since 1.0.0
  */
 import * as Grammar from "../../Grammar.ts"
+import * as R from "../../internal/reader.ts"
+import { uniqueId } from "../../internal/treeReader.ts"
 import * as Mermaid from "../../Mermaid.ts"
 import { Packet } from "./index.ts"
 import type { Packet as Model } from "./model.ts"
@@ -20,29 +22,16 @@ import type { Packet as Model } from "./model.ts"
 type P = Grammar.Pattern<Model>
 
 const FIELD = /^(?:(\d+)(?:\s*-\s*(\d+))?|\+(\d+))\s*:\s*("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')$/
-const META = /^(?:title\s+(.*)|accTitle\s*:\s*(.*)|accDescr\s*(?::\s*(.*)|\{([^}]*)\}))$/s
-const slug = (s: string): string => s.trim().replace(/[^\p{L}\p{N}_.-]+/gu, "_").replace(/^-/, "_") || "_"
-/** The id the reader gives a label: its part id, `_2` and on for a repeat. */
-const idOf = (label: string, taken: (id: string) => boolean) => {
-  let id = slug(label)
-  for (let k = 2, first = id; taken(id); k++) id = `${first}_${k}`
-  return id
-}
 
-const header: P = { pattern: "{kw}", slots: { kw: { _tag: "Word", of: ["packet-beta", "packet"] } }, read: (m) => m }
+const header = /*#__PURE__*/ R.header<Model>("packet-beta", "packet")
 
 const line: P = {
   pattern: "{s:Rest}",
   slots: {},
   read: (m, v) => {
     const t = String(v["s"] ?? "").trim()
-    const meta = META.exec(t)
-    if (meta !== null) {
-      const [, title, acc, said, block] = meta
-      return title !== undefined || acc !== undefined
-        ? { ...m, title: (title ?? acc ?? "").trim() }
-        : { ...m, description: (said ?? block ?? "").trim().replace(/\n\s+/g, "\n") }
-    }
+    const meta = R.readMeta(m, t)
+    if (meta !== undefined) return meta
     const [, from, to, plus, quoted] = FIELD.exec(t) ?? []
     if (quoted === undefined) throw new Error("expected a field, such as 0-15: \"Source Port\", or a title")
     const next = m.fields.reduce((s, f) => s + f.bits, 0)
@@ -52,17 +41,10 @@ const line: P = {
     if (end < start) throw new Error(`the field ${span} ends before it starts`)
     if (start !== next) throw new Error(`the field ${span} does not start where the one before it ends, at bit ${next}`)
     const label = quoted.slice(1, -1).replace(/\\(.)/g, (_, c: string) => (c === "n" ? "\n" : c))
-    const id = idOf(label, (id) => m.fields.some((f) => f.id === id))
+    const id = uniqueId(new Set(m.fields.map((f) => f.id)), label)
     return { ...m, fields: [...m.fields, { id, label, bits: end - start + 1 }] }
   }
 }
-
-/** The keys whose values are given; undefined when none is. */
-const defined = (o: Record<string, unknown>) => {
-  const given = Object.entries(o).filter(([, v]) => v !== undefined)
-  return given.length === 0 ? undefined : Object.fromEntries(given)
-}
-const quote = (s: string) => `"${s.replace(/\\/g, "\\\\").replace(/"/g, "\\\"").replace(/\n/g, "\\n")}"`
 
 /** The packet grammar: the header, then a field a line from bit 0. */
 export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model>({
@@ -80,13 +62,13 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model>
     return undefined
   },
   writeFront: (m) => {
-    const config = defined({
+    const config = R.defined({
       bitsPerRow: m.bitsPerRow,
       bitWidth: m.bitWidth,
       showBits: m.showBits,
       bitOrder: m.bitOrder
     })
-    return defined({ title: m.title, description: m.description, config: config && { packet: config } }) ?? {}
+    return R.defined({ title: m.title, description: m.description, config: config && { packet: config } }) ?? {}
   },
   rows: (m, report) => {
     const given = new Set<string>()
@@ -94,12 +76,11 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model>
     const fields = m.fields.map((f) => {
       const [start, end] = [at, at + f.bits - 1]
       at = end + 1
-      const id = idOf(f.label, (id) => given.has(id))
-      given.add(id)
+      const id = uniqueId(given, f.label)
       if (id !== f.id) {
         report({ code: "lossy", severity: "info", at: `/fields/${f.id}`, message: `${f.id} reads back as ${id}` })
       }
-      return { pattern: line, values: { s: `${start === end ? start : `${start}-${end}`}: ${quote(f.label)}` } }
+      return { pattern: line, values: { s: `${start === end ? start : `${start}-${end}`}: ${R.escapeQuote(f.label)}` } }
     })
     return [{ pattern: header, values: { kw: "packet" }, children: fields }]
   }

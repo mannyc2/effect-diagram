@@ -34,20 +34,19 @@ type Scope = { id: string; owner: string; seq: number; region?: boolean; way?: L
 /** A state as read, and the scope that last named it. */
 type D = St & { at?: Scope }
 /** What a read keeps besides the model: states by id as named, composites' scopes as opened, `n` lines of `--`. */
-class State {
-  readonly states = new Map<string, D>()
-  readonly moves: Array<{ from: D; to: D; label?: string }> = []
-  readonly root: Scope = { id: "root", owner: "", seq: 0 }
-  readonly scopes: Array<Scope> = []
-  readonly notes: Array<Note> = []
-  readonly rules: Array<Look.Rule> = []
-  readonly later: Array<readonly [string, (st: D | undefined) => unknown]> = []
-  n = 0
-}
-const stateOf = (cx: Cx): State => {
-  const s = cx.state["s"]
-  return s instanceof State ? s : Object.assign(cx.state, { s: new State() }).s
-}
+const stateOf = /*#__PURE__*/ R.state(() => {
+  const root: Scope = { id: "root", owner: "", seq: 0 }
+  return {
+    states: new Map<string, D>(),
+    moves: new Array<{ from: D; to: D; label?: string }>(),
+    root,
+    scopes: new Array<Scope>(),
+    notes: new Array<Note>(),
+    rules: new Array<Look.Rule>(),
+    later: new Array<readonly [string, (st: D | undefined) => unknown]>(),
+    n: 0
+  }
+})
 const isScope = (u: unknown): u is Scope => typeof u === "object" && u !== null && "seq" in u
 /** The scope a line is in: the innermost block that has one (a composite's own open line is still outside it). */
 const scopeOf = (cx: Cx): Scope => {
@@ -188,7 +187,7 @@ const classLine = /*#__PURE__*/ R.rest<Model>("class", (m, t, cx) => {
   return m
 })
 const ignored = (word: string) => R.rest<Model>(word, (m, t, cx) => (R.lossy(cx, `"${word} ${t}" is not kept`), m))
-const stmt: P = { pattern: "{s:Rest}", slots: {}, read: (m, v, cx) => (statement(String(v["s"]), cx), m) }
+const stmt = /*#__PURE__*/ R.stmt<Model>(statement)
 
 /** States in tree order: each scope's states as named, a composite followed by what it holds, starts and ends last. */
 const treeOrder = (all: ReadonlyArray<St>): Array<St> => {
@@ -240,15 +239,18 @@ const finish = (m: Model, cx: Cx): Model => {
     .sort((a, b) => a.at - b.at || a.i - b.i)
     .map(({ t: { from, to, ...label } }) => ({ from: from.id, to: to.id, ...label }))
   const top = s.root.way
-  const ways = new Map<string, Layout.Direction>()
-  for (const sc of scopes) {
-    const at = s.states.get(sc.owner)?.at
-    const own = sc.region ? "TB" : sc.way ?? "TB"
-    if (own !== (at ? at.way ?? "TB" : top ?? "TB")) ways.set(sc.owner, own)
-    if (sc.region && sc.way !== undefined && sc.way !== "TB") ways.set(sc.id, sc.way)
+  const dirRules = (): Array<Layout.Rule> => {
+    const ways = new Map<string, Layout.Direction>()
+    for (const sc of scopes) {
+      const at = s.states.get(sc.owner)?.at
+      const own = sc.region ? "TB" : sc.way ?? "TB"
+      if (own !== (at ? at.way ?? "TB" : top ?? "TB")) ways.set(sc.owner, own)
+      if (sc.region && sc.way !== undefined && sc.way !== "TB") ways.set(sc.id, sc.way)
+    }
+    return [...ways].sort(([a], [b]) => (rank.get(a) ?? 0) - (rank.get(b) ?? 0))
+      .map(([group, direction]): Layout.Rule => ({ _tag: "Group", group, direction }))
   }
-  const dirs = [...ways].sort(([a], [b]) => (rank.get(a) ?? 0) - (rank.get(b) ?? 0))
-    .map(([group, direction]): Layout.Rule => ({ _tag: "Group", group, direction }))
+  const dirs = dirRules()
   const layout = { ...(top === undefined ? {} : { direction: top }), ...(dirs.length === 0 ? {} : { rules: dirs }) }
   return {
     ...m,
@@ -265,7 +267,7 @@ const finish = (m: Model, cx: Cx): Model => {
 // ---------------------------------------------------------------------------------------------------------------
 
 const rows = (m: Model, report: Grammar.Report): Array<Row> => {
-  const said = (message: string) => report({ code: "lossy", severity: "info", at: "", message })
+  const said = (message: string) => R.lossy({ report }, message)
   const say = (s: string): Row => ({ pattern: stmt, values: { s } })
   const byId = new Map(m.states.map((st) => [st.id, st]))
   const kids = R.groupBy(m.states, (st) => (st.parent !== undefined && byId.has(st.parent) ? st.parent : ""))
@@ -279,27 +281,30 @@ const rows = (m: Model, report: Grammar.Report): Array<Row> => {
     if (id !== `${scope || "root"}_${st.kind}`) said(`the ${st.kind} ${id} is written as [*] in ${scope || "the top"}`)
     return "[*]"
   }
+  const stateRows = (st: St, way: Layout.Direction): Array<Row> => {
+    const held = kids.get(st.id) ?? []
+    if (held.length === 0) {
+      return [
+        say(`state ${st.id}${st.kind === undefined ? "" : ` <<${st.kind}>>`}`),
+        ...[st.label ?? [], ...(st.details ?? [])].flat().map((t) => say(`${st.id} : ${text(t)}`))
+      ]
+    }
+    const own = dirs.get(st.id) ?? way
+    const regions = held.filter((x) => x.kind === "region")
+    const parts = (regions.length === 0 ? [st] : regions).map((r) => inside(r.id, dirs.get(r.id) ?? own))
+    const cut: Row = { pattern: divider, values: {} }
+    // A lone region is a composite whose last line is `--`.
+    const body = parts.flatMap((p, i) => (i === 0 ? p : [cut, ...p])).concat(regions.length === 1 ? [cut] : [])
+    if (st.details !== undefined) said(`the composite ${st.id}'s details are not kept`)
+    const head = st.label === undefined ? st.id : `${R.quote(st.label)} as ${st.id}`
+    return [{ pattern: struct.open, values: { rest: `${head} ` }, children: body }]
+  }
   /** A scope's lines: the way it reads where Mermaid would not take it, its states, then its transitions. */
   const inside = (scope: string, way: Layout.Direction): Array<Row> => {
     const d = scope === "" ? m.layout?.direction : way === "TB" ? undefined : way
     const out: Array<Row> = d === undefined ? [] : [{ pattern: direction, values: { d } }]
     for (const st of kids.get(scope) ?? []) {
-      if (st.kind === "start" || st.kind === "end" || st.kind === "region") continue
-      const held = kids.get(st.id) ?? []
-      if (held.length === 0) {
-        out.push(say(`state ${st.id}${st.kind === undefined ? "" : ` <<${st.kind}>>`}`))
-        for (const t of [st.label ?? [], ...(st.details ?? [])].flat()) out.push(say(`${st.id} : ${text(t)}`))
-        continue
-      }
-      const own = dirs.get(st.id) ?? way
-      const regions = held.filter((x) => x.kind === "region")
-      const parts = (regions.length === 0 ? [st] : regions).map((r) => inside(r.id, dirs.get(r.id) ?? own))
-      const cut: Row = { pattern: divider, values: {} }
-      // A lone region is a composite whose last line is `--`.
-      const body = parts.flatMap((p, i) => (i === 0 ? p : [cut, ...p])).concat(regions.length === 1 ? [cut] : [])
-      if (st.details !== undefined) said(`the composite ${st.id}'s details are not kept`)
-      const head = st.label === undefined ? st.id : `${R.quote(st.label)} as ${st.id}`
-      out.push({ pattern: struct.open, values: { rest: `${head} ` }, children: body })
+      if (st.kind !== "start" && st.kind !== "end" && st.kind !== "region") out.push(...stateRows(st, way))
     }
     for (const t of moves.get(scope) ?? []) {
       const label = t.label === undefined ? "" : ` : ${text(t.label)}`

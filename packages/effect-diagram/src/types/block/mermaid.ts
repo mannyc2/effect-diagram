@@ -61,20 +61,25 @@ const count = (raw: string | undefined): number | undefined => {
 }
 
 /** What a read keeps besides the model: blocks in order and by id, those an edge named before a line placed them. */
-class State {
-  readonly blocks: Array<B> = []
-  readonly byId = new Map<string, B>()
-  readonly early = new Set<B>()
-  readonly edges: Array<E> = []
-  readonly rules: Array<Look.Rule> = []
-  readonly classes: Array<readonly [string, string]> = []
-  columns: number | undefined
-  n = 0
+interface State {
+  readonly blocks: Array<B>
+  readonly byId: Map<string, B>
+  readonly early: Set<B>
+  readonly edges: Array<E>
+  readonly rules: Array<Look.Rule>
+  readonly classes: Array<readonly [string, string]>
+  columns?: number | undefined
+  n: number
 }
-const stateOf = (cx: Cx): State => {
-  const s = cx.state["s"]
-  return s instanceof State ? s : Object.assign(cx.state, { s: new State() }).s
-}
+const stateOf = /*#__PURE__*/ R.state<State>(() => ({
+  blocks: [],
+  byId: new Map(),
+  early: new Set(),
+  edges: [],
+  rules: [],
+  classes: [],
+  n: 0
+}))
 /** The group a line is in: the innermost open `block` (its own open line is still outside it). */
 const parentOf = (cx: Cx): string | undefined => {
   const id = cx.blocks.findLast((b) => typeof b.state["id"] === "string")?.state["id"]
@@ -202,11 +207,7 @@ const columns: P = {
   }
 }
 const { classDef, style } = /*#__PURE__*/ R.looks<Model>("blocks", (cx) => stateOf(cx).rules)
-const cls = /*#__PURE__*/ R.rest<Model>("class", (m, t, cx) => {
-  const [ids = "", name = ""] = t.trim().split(/\s+/)
-  for (const id of ids.split(",")) stateOf(cx).classes.push([id.trim(), name])
-  return m
-})
+const cls = /*#__PURE__*/ R.classLine<Model>((cx, id, name) => stateOf(cx).classes.push([id, name]))
 
 const finish = (m: Model, cx: Cx): Model => {
   const s = stateOf(cx)

@@ -15,9 +15,10 @@ import type * as Fit from "../../Fit.ts"
 import * as Compose from "../../internal/compose.ts"
 import * as Kit from "../../internal/graph.ts"
 import { counted } from "../../internal/keys.ts"
-import { styled } from "../../internal/order.ts"
+import * as Order from "../../internal/order.ts"
 import * as Run from "../../internal/run.ts"
 import * as Scenes from "../../internal/scene.ts"
+import { kidsOf } from "../../internal/treeReader.ts"
 import { nudge } from "../../internal/unhonored.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
@@ -40,9 +41,7 @@ interface Bone {
   end: number
 }
 
-// Pele's measures: the bones' slant, rows, twigs, gaps between pairs, the head's gap, the tail and the arrows.
 const [SLANT, FIRST, GAP, END, STEP, STUB, TEXT, PAIR, HEAD, TAIL, ARROW] = [0.5, 14, 6, 8, 22, 18, 5, 26, 34, 28, 8]
-/** The bone's length for a unit rise: the hypotenuse of SLANT and 1. */
 const LEN = 1.118033988749895
 
 /** The list's head in the accent tint and its categories bold; an author's rule on the same causes wins. */
@@ -53,22 +52,17 @@ const RULES: ReadonlyArray<Look.Rule> = [
 
 /** Alt text: the effect, the counts, and the categories. */
 export const describe = (model: Ishikawa): string => {
-  const ids = new Set(model.causes.map((c) => c.id))
-  const cats = model.causes.filter((c) => c.parent === c.id || !ids.has(c.parent ?? ""))
+  const cats = kidsOf(model.causes).get(undefined) ?? []
   const head = `${model.title ?? "An Ishikawa diagram"}: ${model.effect ?? "an effect"}`
   const list = cats.slice(0, 6).map((c) => c.label ?? c.id).join("; ")
   const causes = counted(model.causes.length - cats.length, "cause", "causes")
   return `${head}, from ${causes} in ${counted(cats.length, "category", "categories")}${list ? `: ${list}` : ""}.`
 }
 
-// Each category's causes as bones: an even level a row with its twig across, an odd one a twig along the
-// category's slant off its parent's, its row after its own causes'. Above the spine the order runs outward reversed,
-// so both read top down.
 type Measure = (text: string, f: Text.Font, maxWidth: number) => Text.Box
 const arrange = (cat: Cause, up: boolean, kids: Kids, measure: Measure, body: Text.Font, small: Text.Font) => {
   const label = measure(cat.label ?? cat.id, body, 180)
-  const bones: Array<Bone> = []
-  const rows: Array<number> = []
+  const [bones, rows]: [Array<Bone>, Array<number>] = [[], []]
   const stack: Array<{ c: Cause; depth: number; parent: number; slot: number; bone: number }> = []
   const seen = new Set<string>([cat.id])
   const push = (list: ReadonlyArray<Cause>, depth: number, parent: number) => {
@@ -114,40 +108,29 @@ const arrange = (cat: Cause, up: boolean, kids: Kids, measure: Measure, body: Te
 
 const fish = (model: Ishikawa, context: Diagram.Context, kids: Kids): Scene.Scene => {
   const m = context.look.metrics
-  const font = (step: keyof Look.Metrics["type"], weight?: number): Text.Font => {
-    const t = m.type[step]
-    return { ...m.font, size: t.size, lineHeight: t.line / t.size, weight: weight ?? t.weight }
-  }
-  const [body, small, bold] = [font("body"), font("label"), font("body", 600)]
+  const [body, small, bold] = [Order.fontOf(m, "body"), Order.fontOf(m, "label"), Order.fontOf(m, "body", 600)]
+  const titleFont = Order.fontOf(m, "title")
   const measure = (text: string, f: Text.Font, maxWidth: number) => context.measure({ text, font: f, maxWidth })
   const marks: Array<Scene.Mark> = []
   const ink = { fill: "none", stroke: "edge", strokeWidth: m.stroke.edge }
-  const stroke = (id: string, part: string | undefined, ...xy: Array<number>) => {
-    const points = xy.slice(0, 2)
-    for (let k = 2; k + 1 < xy.length; k += 2) Scenes.line(points, xy[k] ?? 0, xy[k + 1] ?? 0)
-    marks.push({ _tag: "Path", id, role: "edge", part, outline: { points, closed: false }, paint: ink })
-  }
+  const stroke = (id: string, part: string | undefined, ...xy: Array<number>) =>
+    marks.push(Order.path(id, "edge", part, Order.poly(xy), ink))
   const arrow = (id: string, part: string | undefined, x: number, y: number, dx: number, dy: number) => {
     const [bx, by] = [x - dx * ARROW, y - dy * ARROW]
-    const points = [x, y]
-    for (const [px, py] of [[bx - dy * 4, by + dx * 4], [bx + dy * 4, by - dx * 4], [x, y]] as const) {
-      Scenes.line(points, px, py)
-    }
-    const paint = { fill: "edge" }
-    marks.push({ _tag: "Path", id, role: "decoration", part, outline: { points, closed: true }, paint })
+    const pts = Order.poly([x, y, bx - dy * 4, by + dx * 4, bx + dy * 4, by - dx * 4, x, y])
+    marks.push(Order.path(id, "decoration", part, pts, { fill: "edge" }, true))
   }
-  // A text centred on `mid`; a cause's id names its part.
   const text = (id: string, box: Text.Box, font: Text.Font, x: number, mid: number, anchor: Anchor, fill = "text") => {
-    const [{ lines, widths }, role] = [box, id === "title" ? "title" as const : "label" as const]
-    const [y, part] = [mid - box.height / 2 + box.ascent, id.startsWith("causes/") ? id.split("#")[0] : undefined]
-    marks.push({ _tag: "Text", id, role, part, x, y, lines, widths, font, anchor, paint: { fill } })
+    const part = id.startsWith("causes/") ? id.split("#")[0] : undefined
+    marks.push(
+      Order.text(id, part, id === "title" ? "title" : "label", { box, font }, [x, mid - box.height / 2], fill, anchor)
+    )
   }
   const head = measure(model.effect ?? "", bold, 200)
   const headH = Math.max(head.height + 24, 48)
   const headW = head.width + 24 + headH / 2
   const cats = (kids.get(undefined) ?? []).map((c, i) => arrange(c, i % 2 === 0, kids, measure, body, small))
   for (const c of cats) c.rise = Math.max(c.rise, headH / 2 + 14)
-  // Pairs leftward from the head, each pair clear of the one before.
   const xs: Array<number> = []
   let x = -HEAD
   for (let i = 0; i < cats.length; i += 2) {
@@ -157,6 +140,8 @@ const fish = (model: Ishikawa, context: Diagram.Context, kids: Kids): Scene.Scen
   }
   stroke("spine", undefined, cats.length > 0 ? x - TAIL : -HEAD, 0, 1 - ARROW, 0)
   arrow("spine#head", undefined, 0, 0, 1, 0)
+  const boxPaint = { fill: "surface", stroke: "border", strokeWidth: m.stroke.border }
+  const headPaint = { fill: "accentTint", stroke: "accentLine", strokeWidth: m.stroke.border }
   cats.forEach((cat, i) => {
     const [sign, ax, key] = [i % 2 === 0 ? -1 : 1, xs[i] ?? 0, `causes/${cat.cat.id}`]
     const px = (at: number, rise: number) => ax + at - rise * SLANT
@@ -170,23 +155,16 @@ const fish = (model: Ishikawa, context: Diagram.Context, kids: Kids): Scene.Scen
       text(`${part}#label`, b.box, small, px(b.end, b.rise), y, "end", b.depth > 2 ? "text2" : "text")
     }
     const boxY = endY + (sign * cat.boxH) / 2
-    const box = { x: endX - cat.boxW / 2, y: boxY - cat.boxH / 2, width: cat.boxW, height: cat.boxH, radius: 4 }
-    const paint = { fill: "surface", stroke: "border", strokeWidth: m.stroke.border }
-    marks.push({ _tag: "Rect", id: `${key}#box`, role: "node", part: key, ...box, paint })
+    marks.push(
+      Order.rect(`${key}#box`, "node", key, [endX - cat.boxW / 2, boxY - cat.boxH / 2, cat.boxW, cat.boxH], boxPaint, 4)
+    )
     text(`${key}#label`, cat.label, body, endX, boxY, "middle")
   })
-  const shape = { x: 0, y: -headH / 2, width: headW, height: headH, radius: headH / 2 }
-  const paint = { fill: "accentTint", stroke: "accentLine", strokeWidth: m.stroke.border }
-  marks.push({ _tag: "Rect", id: "effect", role: "node", part: undefined, ...shape, paint })
+  marks.push(Order.rect("effect", "node", undefined, [0, -headH / 2, headW, headH], headPaint, headH / 2))
   text("effect#label", head, bold, headW / 2, 0, "middle")
-  // From the drawing's own box to the page: a margin round it and the title above.
   const margin = context.width !== undefined && context.width < 480 ? m.space.margin.narrow : m.space.margin.wide / 2
-  const t = m.type.title
-  const titleFont = { ...m.font, size: t.size, lineHeight: t.line / t.size, weight: t.weight }
   const title = model.title === undefined || model.title === "" ? undefined : measure(model.title, titleFont, 4000)
   const top = margin + (title === undefined ? 0 : title.height + 12)
-  // The author's nudges, a cause and its words moved with its bone's end, the bone bent from where it leaves its
-  // parent's; a category's arrowhead stays on the spine. Then the look's rules: a box and its words, a bone's line.
   const up = new Map([...kids].flatMap(([p, cs]) => (p === undefined ? [] : cs.map((c) => [c.id, `causes/${p}`]))))
   const keyed = model.causes.map((c) =>
     ["causes", c.id, up.has(c.id) ? c : { ...c, category: true }, `causes/${c.id}`] as const
@@ -196,24 +174,22 @@ const fish = (model: Ishikawa, context: Diagram.Context, kids: Kids): Scene.Scen
     ends: (k) => (k.id === k.part ? [up.get(k.id.slice(7)) ?? "", k.id] : undefined),
     fixed: (k) => k.id.endsWith("#head")
   })
-  const look = styled(context.look, "ishikawa", () => keyed, model.look?.rules, /^#box$/)
-  marks.splice(0, marks.length, ...look.paint(moved.marks))
-  const b = Scenes.bounds(marks)
-  marks.splice(
-    0,
-    marks.length,
-    ...Scenes.translate({ ...Scenes.empty(0, 0), marks }, { x: margin - b.x, y: top - b.y }).marks
-  )
-  if (title !== undefined) text("title", title, titleFont, margin, margin + title.height / 2, "start")
-  const width = Math.max(b.width, title?.width ?? 0) + 2 * margin
+  const look = Order.styled(context.look, "ishikawa", () => keyed, model.look?.rules, /^#box$/)
+  const painted = look.paint(moved.marks)
+  const b = Scenes.bounds(painted)
+  const shifted = painted.map((k) => Scenes.move(k, margin - b.x, top - b.y))
+  if (title !== undefined) {
+    shifted.push(Order.text("title", undefined, "title", { box: title, font: titleFont }, [margin, margin]))
+  }
+  const base = Scenes.empty(Math.max(b.width, title?.width ?? 0) + 2 * margin, top + b.height + margin)
   return {
-    ...Scenes.empty(width, top + b.height + margin),
+    ...base,
     type: "ishikawa",
     title: model.title ?? "",
     description: model.description ?? describe(model),
-    marks,
+    marks: shifted,
     layout: moved.problems,
-    fit: { ...Scenes.empty(0, 0).fit, problems: look.problems }
+    fit: { ...base.fit, problems: look.problems }
   }
 }
 
@@ -222,43 +198,51 @@ const list = (model: Ishikawa, context: Diagram.Context, kids: Kids) => {
   const head = { key: "effect", id: "effect", element: { effect: true }, label: model.effect ?? "", shape: "stadium" }
   const top = model.effect === undefined ? [] : [head]
   const cats = new Set(kids.get(undefined))
-  const nodes = model.causes.map((c) => {
-    const element = cats.has(c) ? { ...c, category: true } : c
-    return { key: `causes/${c.id}`, id: c.id, element, label: c.label ?? c.id, shape: "text" }
-  })
+  const nodes = model.causes.map((c) => ({
+    key: `causes/${c.id}`,
+    id: c.id,
+    element: cats.has(c) ? { ...c, category: true } : c,
+    label: c.label ?? c.id,
+    shape: "text"
+  }))
   const line = { line: "solid" as const, head: "none", tail: "none", element: undefined }
   const edges = Array.from(kids).flatMap(([p, cs]) =>
-    p === undefined && top.length === 0 ? [] : cs.map((c) => {
-      const [key, from, to] = [`lines/${c.id}`, p === undefined ? "effect" : `causes/${p}`, `causes/${c.id}`]
-      return { ...line, key, id: c.id, from, to }
-    })
+    p === undefined && top.length === 0 ? [] : cs.map((c) => ({
+      ...line,
+      key: `lines/${c.id}`,
+      id: c.id,
+      from: p === undefined ? "effect" : `causes/${p}`,
+      to: `causes/${c.id}`
+    }))
   )
   const m = context.look.metrics
-  const space = { ...m.space, nodePadding: [2, 6] as const }
-  const look = { ...context.look, metrics: { ...m, space }, rules: [...RULES, ...context.look.rules] }
-  const [title, description] = [model.title, model.description ?? describe(model)]
-  const spec = { type: "ishikawa", title, description, nodes: [...top, ...nodes], edges, groups: [] }
+  const look = {
+    ...context.look,
+    metrics: { ...m, space: { ...m.space, nodePadding: [2, 6] as const } },
+    rules: [...RULES, ...context.look.rules]
+  }
+  const spec = {
+    type: "ishikawa",
+    title: model.title,
+    description: model.description ?? describe(model),
+    nodes: [...top, ...nodes],
+    edges,
+    groups: []
+  }
   return Run.map(Kit.draw(spec, { ...context, look }), (scene) => ({
     ...scene,
-    // The head is the effect, no part; a line reports as the cause it leads to.
-    marks: scene.marks.map((
-      k
-    ) => (k.part?.startsWith("lines/")
-      ? { ...k, part: `causes/${k.part.slice(6)}` }
-      : k.part === "effect"
-      ? { ...k, part: undefined }
-      : k)
+    marks: scene.marks.map((k) =>
+      k.part?.startsWith("lines/")
+        ? { ...k, part: `causes/${k.part.slice(6)}` }
+        : k.part === "effect"
+        ? { ...k, part: undefined }
+        : k
     )
   }))
 }
 
 export const drawing: Diagram.Drawing<Ishikawa> = (model, context) => {
-  const ids = new Set(model.causes.map((c) => c.id))
-  const kids = new Map<string | undefined, Array<Cause>>()
-  for (const c of model.causes) {
-    const p = c.parent !== c.id && ids.has(c.parent ?? "") ? c.parent : undefined
-    kids.set(p, [...(kids.get(p) ?? []), c])
-  }
+  const kids = kidsOf(model.causes)
   return context.settings.engine === undefined ? Run.done(fish(model, context, kids)) : list(model, context, kids)
 }
 

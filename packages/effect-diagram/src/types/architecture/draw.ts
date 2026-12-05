@@ -105,12 +105,11 @@ export const drawing: Diagram.Drawing<ArchitectureDiagram> = (model, context) =>
     const key = `edges/${keys[i] ?? ""}`
     const [a, b] = [parts.get(e.from), parts.get(e.to)]
     if (a === undefined || b === undefined) {
-      const end = a === undefined ? e.from : e.to
       problems.push({
         code: "omitted",
         severity: "warning",
         at: `/${key}`,
-        message: `the edge's end ${end} is no service`
+        message: `the edge's end ${a === undefined ? e.from : e.to} is no service`
       })
       return []
     }
@@ -155,7 +154,8 @@ export const drawing: Diagram.Drawing<ArchitectureDiagram> = (model, context) =>
   if (engine !== Compose.layered) {
     return Kit.draw(spec, context, () => ({ rules: engine.honors.includes("Port") ? ports : [] }))
   }
-  const tb = (context.settings.direction ?? "TB") === "TB" || context.settings.direction === "BT"
+  const dir = context.settings.direction
+  const tb = dir === undefined || dir === "TB" || dir === "BT"
   const along = ports.filter((r) => r._tag === "Port" && (r.side === "top" || r.side === "bottom") === tb)
   const named = new Set((context.settings.rules ?? []).flatMap((r) => {
     const ids = r._tag === "Pin" ? [r.part] : r._tag === "Gap" ? [r.from, r.to] : "targets" in r ? r.targets : []
@@ -202,6 +202,21 @@ const through = (model: ArchitectureDiagram, scene: Scene.Scene): Scene.Scene =>
       ? [{ part: m.part, box: corners(m.outline.points) }]
       : []
   )
+  const crosses = (q: ReadonlyArray<number>, a: number, b: number, c: number, d: number): boolean => {
+    for (let i = 0; i + 7 < q.length; i += 6) {
+      for (let k = 0; k <= 10; k++) {
+        const t = k / 10
+        const u = 1 - t
+        const at = (j: number) =>
+          u ** 3 * v(q, i + j) + 3 * u * u * t * v(q, i + j + 2) +
+          3 * u * t * t * v(q, i + j + 4) + t ** 3 * v(q, i + j + 6)
+        const x = at(0)
+        const y = at(1)
+        if (x > a + 1 && x < c - 1 && y > b + 1 && y < d - 1) return true
+      }
+    }
+    return false
+  }
   const said: Array<Problem.Problem> = []
   for (const line of scene.marks) {
     const joins = line.part === undefined ? undefined : ends.get(line.part)
@@ -209,20 +224,11 @@ const through = (model: ArchitectureDiagram, scene: Scene.Scene): Scene.Scene =>
     const q = line.outline.points
     const [x0, y0, x1, y1] = corners(q)
     for (const { part, box: [a, b, c, d] } of parts) {
-      if (joins.some((id) => part.endsWith(`/${id}`)) || c < x0 || a > x1 || d < y0 || b > y1) continue
-      // Ten points along each flat cubic, any strictly inside the part's box (a pixel in from its edge).
-      let hit = false
-      for (let i = 0; i + 7 < q.length && !hit; i += 6) {
-        for (let k = 0; k <= 10 && !hit; k++) {
-          const [t, u] = [k / 10, 1 - k / 10]
-          const at = (j: number) =>
-            u ** 3 * v(q, i + j) + 3 * u * u * t * v(q, i + j + 2) +
-            3 * u * t * t * v(q, i + j + 4) + t ** 3 * v(q, i + j + 6)
-          const [x, y] = [at(0), at(1)]
-          hit = x > a + 1 && x < c - 1 && y > b + 1 && y < d - 1
-        }
+      if (
+        joins.some((id) => part.endsWith(`/${id}`)) || c < x0 || a > x1 || d < y0 || b > y1 || !crosses(q, a, b, c, d)
+      ) {
+        continue
       }
-      if (!hit) continue
       const message = `the line ${line.part} runs through ${part}, which it does not join`
       said.push({ code: "overlap", severity: "warning", at: `/${line.part}`, message, related: [part] })
     }

@@ -127,15 +127,16 @@ const rows = (m: Model): Array<Row> => {
     lines.push({ pattern: service, values: { rest: `${s.id}${words}${titled(s.label)}${inside(s.group)}` } })
   }
   for (const j of m.junctions ?? []) lines.push({ pattern: junction, values: { rest: `${j.id}${inside(j.group)}` } })
-  for (const e of m.edges) {
+  const edgeRow = (e: Model["edges"][number]): Row => {
     const [into, out] = [
       e.arrow === "from" || e.arrow === "both" ? "<" : "",
       e.arrow === "to" || e.arrow === "both" ? ">" : ""
     ]
     const line = e.label === undefined ? "--" : `-${titled(e.label)}-`
     const [a, b] = [`${e.from}${e.fromGroup ? "{group}" : ""}`, `${e.to}${e.toGroup ? "{group}" : ""}`]
-    lines.push(say(`${a}:${LETTER[e.fromSide]} ${into}${line}${out} ${LETTER[e.toSide]}:${b}`))
+    return say(`${a}:${LETTER[e.fromSide]} ${into}${line}${out} ${LETTER[e.toSide]}:${b}`)
   }
+  lines.push(...m.edges.map(edgeRow))
   for (const r of m.layout?.rules ?? []) {
     const ids = alignIds(r)
     if (ids !== undefined && r._tag === "Align") {

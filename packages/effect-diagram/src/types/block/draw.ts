@@ -19,6 +19,7 @@ import type * as Fit from "../../Fit.ts"
 import * as Cells from "../../internal/cells.ts"
 import * as Compose from "../../internal/compose.ts"
 import * as Kit from "../../internal/graph.ts"
+import * as Cards from "../../internal/graphCards.ts"
 import { counted, keysOf } from "../../internal/keys.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
@@ -56,10 +57,12 @@ const arrow = (points: ReadonlyArray<string>): string => {
 /** Alt text: the title, the counts, and the first blocks. */
 export const describe = (model: BlockDiagram): string => {
   const shown = model.blocks.filter((b) => b.kind !== "space")
-  const head = model.title === undefined ? "A block diagram" : `${model.title}: a block diagram`
-  const first = shown.slice(0, 4).map((b) => b.label ?? b.id).join("; ")
-  const counts = `${counted(shown.length, "block", "blocks")} and ${counted(model.edges.length, "edge", "edges")}`
-  return `${head} of ${counts}${first === "" ? "" : `: ${first}`}.`
+  return Cards.describeList(
+    model.title,
+    "block diagram",
+    `${counted(shown.length, "block", "blocks")} and ${counted(model.edges.length, "edge", "edges")}`,
+    shown.map((b) => ({ id: b.id ?? "", label: b.label }))
+  )
 }
 
 export const drawing: Diagram.Drawing<BlockDiagram> = (model, context) => {
@@ -84,10 +87,7 @@ export const drawing: Diagram.Drawing<BlockDiagram> = (model, context) => {
     const fill = b.points === undefined && !KEEP.includes(b.shape)
     list?.push(Cells.item(key, b.kind === "group", fill, Math.max(1, Math.min(b.span ?? 1, 1000))))
     if (b.kind === "space") return
-    if (b.id === undefined) {
-      const message = `a ${b.kind ?? "block"} without an id is not drawn`
-      return void problems.push({ code: "omitted", severity: "warning", at: `/${key}`, message })
-    }
+    if (b.id === undefined) return Cards.omit(problems, `/${key}`, `a ${b.kind ?? "block"} without an id is not drawn`)
     const part = { key, id: b.id, element: b }
     if (b.kind === "group") {
       columns.set(key, b.columns)
@@ -105,14 +105,7 @@ export const drawing: Diagram.Drawing<BlockDiagram> = (model, context) => {
     const key = `edges/${edgeKeys[i] ?? ""}`
     const [from, to] = [keyOf.get(e.from), keyOf.get(e.to)]
     if (from === undefined || to === undefined) {
-      const end = from === undefined ? e.from : e.to
-      problems.push({
-        code: "omitted",
-        severity: "warning",
-        at: `/${key}`,
-        message: `the edge's end ${end} is no block`
-      })
-      return []
+      return (Cards.omit(problems, `/${key}`, `the edge's end ${from === undefined ? e.from : e.to} is no block`), [])
     }
     const { label, line = "solid", head = "arrow", tail = "none" } = e
     return [{ key, id: edgeKeys[i] ?? "", element: e, from, to, label, line, head, tail }]

@@ -19,6 +19,7 @@ import type * as Fit from "../../Fit.ts"
 import * as Cells from "../../internal/cells.ts"
 import * as Compose from "../../internal/compose.ts"
 import * as Kit from "../../internal/graph.ts"
+import * as Cards from "../../internal/graphCards.ts"
 import { counted, keysOf } from "../../internal/keys.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
@@ -45,15 +46,15 @@ const said = (e: Element): string => {
 }
 
 /** Alt text: the level, the counts, and the first elements. */
-export const describe = (model: C4Diagram): string => {
-  const head = `${model.title === undefined ? "A" : `${model.title}: a`} C4 ${model.level ?? "context"} diagram`
-  const first = model.elements.slice(0, 4).map((e) => e.label ?? e.id).join("; ")
-  const boundaries = counted(model.boundaries?.length ?? 0, "boundary", "boundaries")
-  const counts = `${counted(model.elements.length, "element", "elements")}, ${boundaries}`
-  return `${head} of ${counts} and ${counted(model.relations.length, "relation", "relations")}${
-    first === "" ? "" : `: ${first}`
-  }.`
-}
+export const describe = (model: C4Diagram): string =>
+  Cards.describeList(
+    model.title,
+    `C4 ${model.level ?? "context"} diagram`,
+    `${counted(model.elements.length, "element", "elements")}, ${
+      counted(model.boundaries?.length ?? 0, "boundary", "boundaries")
+    } and ${counted(model.relations.length, "relation", "relations")}`,
+    model.elements
+  )
 
 export const drawing: Diagram.Drawing<C4Diagram> = (model, context) => {
   const problems: Array<Problem.Problem> = []
@@ -93,8 +94,12 @@ export const drawing: Diagram.Drawing<C4Diagram> = (model, context) => {
     const [a, b] = r.way === "back" ? [r.to, r.from] : [r.from, r.to]
     const [from, to] = [at.get(a), at.get(b)]
     if (from === undefined || to === undefined) {
-      const message = `the relation's end ${from === undefined ? a : b} is no element or boundary`
-      return (problems.push({ code: "omitted", severity: "warning", at: `/${key}`, message }), [])
+      return (Cards.omit(
+        problems,
+        `/${key}`,
+        `the relation's end ${from === undefined ? a : b} is no element or boundary`
+      ),
+        [])
     }
     const label = r.technology ? `${r.label ?? ""} [${r.technology}]`.trim() : r.label
     const tail = r.way === "both" ? "arrow" : "none"

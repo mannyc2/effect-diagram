@@ -16,25 +16,26 @@
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import * as Kit from "../../internal/graph.ts"
+import * as Cards from "../../internal/graphCards.ts"
 import { counted, keysOf } from "../../internal/keys.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Problem from "../../Problem.ts"
 import type { StateDiagram } from "./model.ts"
 
-const TRANSITIONS = { key: "transitions", id: "id", ends: ["from", "to"] as const }
 /** A choice is a rhombus, whatever the look draws `diamond` as. */
 const shapes = { choice: { path: "M0.5 0L1 0.5L0.5 1L0 0.5Z" } }
 const SHAPES: Readonly<Record<string, string>> = { start: "sm-circ", end: "fr-circ", choice: "choice", fork: "fork" }
 
 /** Alt text: the title, the counts, and the first states. */
-export const describe = (model: StateDiagram): string => {
-  const head = model.title === undefined ? "A state diagram" : `${model.title}: a state diagram`
-  const named = model.states.filter((s) => s.kind === undefined).slice(0, 4).map((s) => s.label ?? s.id).join("; ")
-  const counts = `${counted(model.states.length, "state", "states")} and ${
-    counted(model.transitions.length, "transition", "transitions")
-  }`
-  return `${head} of ${counts}${named === "" ? "" : `: ${named}`}.`
-}
+export const describe = (model: StateDiagram): string =>
+  Cards.describeList(
+    model.title,
+    "state diagram",
+    `${counted(model.states.length, "state", "states")} and ${
+      counted(model.transitions.length, "transition", "transitions")
+    }`,
+    model.states.filter((s) => s.kind === undefined)
+  )
 
 export const drawing: Diagram.Drawing<StateDiagram> = (model, context) => {
   const problems: Array<Problem.Problem> = []
@@ -56,28 +57,29 @@ export const drawing: Diagram.Drawing<StateDiagram> = (model, context) => {
       link: s.link,
       label: kind === undefined || kind === "region" ? s.label ?? s.id : "",
       shape: SHAPES[kind ?? ""] ?? "round",
-      ...(s.details === undefined || kind !== undefined ? {} : { sections: [s.details.map((d) => [d])] }),
-      ...(kind === "fork" ? { style: { fill: "strong", stroke: "strong" } } : {})
+      ...(s.details !== undefined && kind === undefined && { sections: [s.details.map((d) => [d])] }),
+      ...(kind === "fork" && { style: { fill: "strong", stroke: "strong" } })
     })
   }
-  const keys = keysOf(model.transitions, TRANSITIONS)
+  const keys = keysOf(model.transitions, { key: "transitions", id: "id", ends: ["from", "to"] })
   const edges = model.transitions.flatMap((t, i): Array<Kit.EdgeSpec> => {
-    const key = keys[i] ?? ""
+    const id = keys[i] ?? ""
     if (!ids.has(t.from) || !ids.has(t.to)) {
-      const at = `/transitions/${key}/${ids.has(t.from) ? "to" : "from"}`
-      problems.push({ code: "omitted", severity: "warning", at, message: `the transition ${key} names no state` })
-      return []
+      return Cards.missingEnd(problems, "transitions", id, !ids.has(t.from), "transition", "state")
     }
-    const line = { label: t.label, line: "solid", head: "arrow", tail: "none" } as const
-    return [{ key: `transitions/${key}`, id: key, element: t, from: `states/${t.from}`, to: `states/${t.to}`, ...line }]
+    return [{
+      key: `transitions/${id}`,
+      id,
+      element: t,
+      from: `states/${t.from}`,
+      to: `states/${t.to}`,
+      label: t.label,
+      line: "solid",
+      head: "arrow",
+      tail: "none"
+    }]
   })
-  for (const n of model.notes ?? []) {
-    const key = `notes/${n.id}`
-    nodes.push({ key, id: n.id, element: n, label: n.text, shape: "note", group: group(n.for) })
-    if (n.for === undefined || !ids.has(n.for)) continue
-    const line = { part: key, id: n.id, element: n, line: "dotted", head: "none", tail: "none" } as const
-    edges.push({ ...line, key: `${key}#for`, from: key, to: `states/${n.for}` })
-  }
+  Cards.addNotes(model.notes, nodes, edges, (id) => (ids.has(id) ? `states/${id}` : undefined), group)
   const description = model.description ?? describe(model)
   // In the narrow forms (notes below), tighter side padding lets a three-state rank fit 390 px at scale 1.
   const narrow = context.settings.edgeLabels === "notes" ? 10 * context.look.metrics.font.size : undefined

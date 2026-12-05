@@ -98,6 +98,8 @@ dist/internal/grammar.d.ts
 dist/internal/grammar.js
 dist/internal/graph.d.ts
 dist/internal/graph.js
+dist/internal/graphCards.d.ts
+dist/internal/graphCards.js
 dist/internal/hash.d.ts
 dist/internal/hash.js
 dist/internal/json.d.ts
@@ -140,6 +142,8 @@ dist/internal/text.d.ts
 dist/internal/text.js
 dist/internal/time.d.ts
 dist/internal/time.js
+dist/internal/treeReader.d.ts
+dist/internal/treeReader.js
 dist/internal/unhonored.d.ts
 dist/internal/unhonored.js
 dist/testing/agent.d.ts

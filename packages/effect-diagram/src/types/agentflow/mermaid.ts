@@ -30,20 +30,25 @@ type Row = Grammar.Row<Model>
 type Cx = Grammar.Context<Model>
 
 /** What a read keeps besides the model: parts by id as first named, the flow that holds each, styles by id. */
-class State {
-  readonly steps = new Map<string, Step>()
-  readonly flows = new Map<string, Flow>()
-  readonly owner = new Map<string, string>()
-  readonly lines: Array<Line> = []
-  readonly rules: Array<Look.Rule> = []
-  readonly dirs: Array<Layout.Rule> = []
-  readonly styled: Array<readonly [string, Look.Style]> = []
-  way?: Layout.Direction
+interface State {
+  readonly steps: Map<string, Step>
+  readonly flows: Map<string, Flow>
+  readonly owner: Map<string, string>
+  readonly lines: Array<Line>
+  readonly rules: Array<Look.Rule>
+  readonly dirs: Array<Layout.Rule>
+  readonly styled: Array<readonly [string, Look.Style]>
+  way?: Layout.Direction | undefined
 }
-const stateOf = (cx: Cx): State => {
-  const s = cx.state["s"]
-  return s instanceof State ? s : Object.assign(cx.state, { s: new State() }).s
-}
+const stateOf = /*#__PURE__*/ R.state<State>(() => ({
+  steps: new Map(),
+  flows: new Map(),
+  owner: new Map(),
+  lines: [],
+  rules: [],
+  dirs: [],
+  styled: []
+}))
 
 const KEYWORD = "agentflow-beta"
 const NAME = `[\\p{L}\\p{N}_][\\p{L}\\p{N}_.]*(?:-[\\p{L}\\p{N}_][\\p{L}\\p{N}_.]*)*`
@@ -59,10 +64,6 @@ const WHOLE = /*#__PURE__*/ new RegExp(`^\\s*${NODE}\\s*$`, "u")
 const ID = /*#__PURE__*/ new RegExp(`^${NAME}$`, "u")
 const isKind = /*#__PURE__*/ Schema.is(Kind)
 
-/** `key: value` pairs of `@{ ... }`, quotes off. */
-const metaOf = (t: string): Map<string, string> =>
-  new Map([...t.matchAll(/(\w+)\s*:\s*("[^"]*"|[^,]*?)\s*(?:,|$)/g)].map(([, k = "", v = ""]) => [k, R.clean(v)]))
-
 /** A name in a statement: a flow's, or a step's (made where first named), with what follows it set on it. */
 const declare = (cx: Cx, id: string, label?: string, meta = "", classes?: string, kind?: Step["kind"]): string => {
   const s = stateOf(cx)
@@ -73,13 +74,17 @@ const declare = (cx: Cx, id: string, label?: string, meta = "", classes?: string
   if (f === undefined) s.steps.set(id, p)
   if (kind !== undefined) p.kind = kind
   if (label !== undefined) p.label = R.clean(label)
-  for (const [k, v] of metaOf(meta)) {
-    if (k === "label") p.label = v
-    else if (k === "view" && v === "collapsed" && f !== undefined) f.collapsed = true
-    else if (k === "shape" && f === undefined && isKind(v)) p.kind = v
-    else if (k === "shape" && f === undefined) R.lossy(cx, `the shape ${v} of ${id} is drawn as a task`)
-    else p.meta = { ...p.meta, [k]: v }
+  const applyMeta = () => {
+    for (const [k, v] of R.metaOf(meta)) {
+      if (k === "label") p.label = v
+      else if (k === "view" && v === "collapsed" && f !== undefined) f.collapsed = true
+      else if (k === "shape" && f === undefined) {
+        if (isKind(v)) p.kind = v
+        else R.lossy(cx, `the shape ${v} of ${id} is drawn as a task`)
+      } else p.meta = { ...p.meta, [k]: v }
+    }
   }
+  if (meta !== "") applyMeta()
   for (const c of classes?.split(",") ?? []) R.classify(p, c)
   return id
 }
@@ -98,7 +103,7 @@ const statement = (text: string, cx: Cx): void => {
   const s = stateOf(cx)
   const [, id = "", meta] = /^\s*(\w+)@\{([^}]*)\}\s*$/.exec(text) ?? []
   if (meta !== undefined && !s.flows.has(id) && !s.steps.has(id) && s.lines.some((l) => l.id === id)) {
-    return R.lossy(cx, `${[...metaOf(meta).keys()].join(", ")} on the line ${id} is not kept`)
+    return R.lossy(cx, `${[...R.metaOf(meta).keys()].join(", ")} on the line ${id} is not kept`)
   }
   let [line, at]: [Line | undefined, number] = [undefined, 0]
   do {
@@ -172,27 +177,18 @@ const connector = /*#__PURE__*/ R.rest<Model>("connector", (m, t, cx) => {
   const [, id = "", label, meta, classes] = WHOLE.exec(t) ?? R.fail("connector id[\"label\"]")
   return (declare(cx, id, label, meta, classes, "connector"), m)
 })
-const classDef = /*#__PURE__*/ R.rest<Model>("classDef", (m, t, cx) => {
-  stateOf(cx).rules.push(...R.classDefs(t, "steps", cx))
-  return m
-})
-const classLine = /*#__PURE__*/ R.rest<Model>("class", (m, t, cx) => {
+const classDef = /*#__PURE__*/ R.rest<Model>(
+  "classDef",
+  (m, t, cx) => (stateOf(cx).rules.push(...R.classDefs(t, "steps", cx)), m)
+)
+const classLine = /*#__PURE__*/ R.classLine<Model>((cx, id, name) => {
   const s = stateOf(cx)
-  const [ids = "", names = ""] = t.trim().split(/\s+/)
-  for (const id of ids.split(",")) {
-    const p = s.flows.get(id) ?? s.steps.get(id) ?? s.lines.find((l) => l.id === id)
-    if (p !== undefined) { for (const name of names.split(",")) R.classify(p, name) }
-  }
-  return m
+  const p = s.flows.get(id) ?? s.steps.get(id) ?? s.lines.find((l) => l.id === id)
+  if (p !== undefined) R.classify(p, name)
 })
-const style = /*#__PURE__*/ R.rest<Model>("style", (m, t, cx) => {
-  const [ids = "", ...css] = t.trim().split(/\s+/)
-  const set = R.styleOf(css.join(" "), cx)
-  for (const id of ids.split(",")) stateOf(cx).styled.push([id, set])
-  return m
-})
+const style = /*#__PURE__*/ R.deferStyle<Model>((cx) => stateOf(cx).styled)
 const skip = (word: string) => R.rest<Model>(word, (m, _, cx) => (R.lossy(cx, `${word} lines are not kept`), m))
-const stmt: P = { pattern: "{s:Rest}", slots: {}, read: (m, v, cx) => (statement(String(v["s"]), cx), m) }
+const stmt = /*#__PURE__*/ R.stmt<Model>(statement)
 
 /** The part a `style` or `class` line's id names: a flow, else a step, else a line. */
 const keyOf = (m: Pick<Model, "steps" | "flows" | "lines">, id: string): string | undefined =>
@@ -211,11 +207,7 @@ const finish = (m: Model, cx: Cx): Model => {
     const flow = s.owner.get(p.id)
     return s.flows.has(p.id) ? [] : flow === undefined ? [p] : [{ ...p, flow }]
   })
-  for (const [id, set] of s.styled) {
-    const key = keyOf({ steps, flows, lines: s.lines }, id)
-    if (key === undefined) R.lossy(cx, `the style of ${id} names no part`)
-    else s.rules.push({ when: { ids: [key] }, set })
-  }
+  R.applyStyles(cx, s.styled, s.rules, (id) => keyOf({ steps, flows, lines: s.lines }, id))
   const layout = { ...(s.way && { direction: s.way }), ...(s.dirs.length > 0 && { rules: s.dirs }) }
   return {
     ...m,
@@ -280,17 +272,20 @@ const rows = (m: Model, report: Grammar.Report): Array<Row> => {
     const said = meta(f.meta, f.collapsed === true ? ["view: \"collapsed\""] : [])
     if (said !== "") out.push(say(`${f.id}${said}`))
   }
-  for (const l of m.lines) {
-    if (l.id !== undefined && !/^\w+$/.test(l.id)) fail(`the line id ${l.id} does not read back in Mermaid`)
-    const at = l.id === undefined ? "" : `${l.id}@`
-    const said = l.label === undefined ? "" : `|${R.quote(l.label)}|`
-    out.push(say(`${l.from} ${at}${ARROWS[l.kind ?? "sequence"]}${said} ${l.to}`))
+  const emitLines = () => {
+    for (const l of m.lines) {
+      if (l.id !== undefined && !/^\w+$/.test(l.id)) fail(`the line id ${l.id} does not read back in Mermaid`)
+      const at = l.id === undefined ? "" : `${l.id}@`
+      const said = l.label === undefined ? "" : `|${R.quote(l.label)}|`
+      out.push(say(`${l.from} ${at}${ARROWS[l.kind ?? "sequence"]}${said} ${l.to}`))
+    }
+    for (const p of [...m.steps, ...flows, ...m.lines]) {
+      if (p.class === undefined) continue
+      if (p.id === undefined) fail("a line without an id cannot carry a class in Mermaid")
+      else out.push({ pattern: classLine, values: { rest: `${p.id} ${p.class.split(" ").join(",")}` } })
+    }
   }
-  for (const p of [...m.steps, ...flows, ...m.lines]) {
-    if (p.class === undefined) continue
-    if (p.id === undefined) fail("a line without an id cannot carry a class in Mermaid")
-    else out.push({ pattern: classLine, values: { rest: `${p.id} ${p.class.split(" ").join(",")}` } })
-  }
+  emitLines()
   for (const l of R.carry(m.look, lineOf(m)).lines) out.push(say(l))
   const dir = m.layout?.direction
   return [{ pattern: header, values: { kw: KEYWORD, rest: dir === undefined ? "" : ` ${dir}` }, children: out }]

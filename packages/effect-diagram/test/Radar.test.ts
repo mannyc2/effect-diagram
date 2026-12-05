@@ -169,4 +169,10 @@ describe("Radar", () => {
     expect(paint("curves/c5.swatch")?.stroke).toBe(paint("curves/c0.swatch")?.fill)
     expect(paint("curves/c0.swatch")?.dash).toBeUndefined()
   })
+
+  it("keeps curve fill wash light enough for overlapping outlines to hold 3:1 contrast (WCAG 1.4.11)", () => {
+    const { scene } = draw(models[2]!, 1440)
+    expect(mark(scene, "curves/c1").paint?.opacity).toBeLessThanOrEqual(0.1)
+    expect(mark(scene, "curves/c3.outline").paint?.stroke).toBe("categorical.5")
+  })
 })

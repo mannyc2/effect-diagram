@@ -12,6 +12,7 @@ import * as Compose from "../../internal/compose.ts"
 import * as Kit from "../../internal/graph.ts"
 import { counted } from "../../internal/keys.ts"
 import * as Run from "../../internal/run.ts"
+import { kidsOf } from "../../internal/treeReader.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
 import type * as Problem from "../../Problem.ts"
@@ -26,20 +27,9 @@ const RULES: ReadonlyArray<Look.Rule> = [
   { when: { role: "node", class: "highlight" }, set: { fill: "accentTint", stroke: "accentTint" } }
 ]
 
-/** Each entry's entries, the top ones under `undefined`. */
-const kidsOf = (model: TreeView): Map<string | undefined, Array<Entry>> => {
-  const ids = new Set(model.entries.map((e) => e.id))
-  const kids = new Map<string | undefined, Array<Entry>>()
-  for (const e of model.entries) {
-    const p = e.parent !== e.id && ids.has(e.parent ?? "") ? e.parent : undefined
-    kids.set(p, [...(kids.get(p) ?? []), e])
-  }
-  return kids
-}
-
 /** Alt text: the counts, then the tree as an indented list. */
 export const describe = (model: TreeView): string => {
-  const [kids, dirs] = [kidsOf(model), model.entries.filter((e) => e.kind === "directory").length]
+  const [kids, dirs] = [kidsOf(model.entries), model.entries.filter((e) => e.kind === "directory").length]
   const files = counted(model.entries.length - dirs, "file", "files")
   const out = [`${model.title ?? "A tree view"}: ${files} and ${counted(dirs, "directory", "directories")}.`]
   const visit = (e: Entry, depth: number): void => {
@@ -66,18 +56,15 @@ const finish = (scene: Scene.Scene, model: TreeView, context: Diagram.Context, w
     const r = rows.get(`entries/${e.id}`)
     if (e.note === undefined || r === undefined) continue
     const box = context.measure({ text: e.note, font, maxWidth: wide })
-    const y = r.y + (r.height - box.height) / 2 + box.ascent
-    const { lines, widths } = box
-    const id = `entries/${e.id}#note`
     notes.push({
       _tag: "Text",
-      id,
+      id: `entries/${e.id}#note`,
       role: "note",
       part: r.part,
       x,
-      y,
-      lines,
-      widths,
+      y: r.y + (r.height - box.height) / 2 + box.ascent,
+      lines: box.lines,
+      widths: box.widths,
       font,
       anchor: "start",
       paint: { fill: "text2" }
@@ -103,7 +90,7 @@ const finish = (scene: Scene.Scene, model: TreeView, context: Diagram.Context, w
 }
 
 export const drawing: Diagram.Drawing<TreeView> = (model, context) => {
-  const kids = kidsOf(model)
+  const kids = kidsOf(model.entries)
   const nodes = model.entries.map((e) => ({
     key: `entries/${e.id}`,
     id: e.id,

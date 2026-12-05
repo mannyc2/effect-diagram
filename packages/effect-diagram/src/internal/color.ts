@@ -42,37 +42,33 @@ const hsl = (h: number, s: number, l: number): [number, number, number] => {
   return [f(0), f(8), f(4)]
 }
 
-const parseFn = (c: string): Rgba | undefined => {
-  const fn = /^(rgba?|hsla?)\(([^)]*)\)$/.exec(c)
-  const p = fn?.[2]?.split(/[\s,/]+/).filter(Boolean) ?? []
-  if (fn === null || p.length < 3 || p.length > 4) return undefined
-  const a = p[3] === undefined ? 1 : clamp(channel(p[3], 1), 0, 1)
-  const rgb = fn[1]?.startsWith("rgb") === true
-    ? [channel(p[0], 255), channel(p[1], 255), channel(p[2], 255)]
-    : hsl(((parseFloat(p[0] ?? "") % 360) + 360) % 360, clamp(channel(p[1], 1), 0, 1), clamp(channel(p[2], 1), 0, 1))
-  return Number.isFinite(a) && rgb.every(Number.isFinite)
-    ? [clamp(rgb[0] ?? 0, 0, 255), clamp(rgb[1] ?? 0, 0, 255), clamp(rgb[2] ?? 0, 0, 255), a]
-    : undefined
-}
-
 /** A CSS colour: a name, `transparent`, #hex of 3, 4, 6 or 8 digits, `rgb[a]()`, `hsl[a]()`; else undefined. */
 export const rgba = (css: string): Rgba | undefined => {
   const c = css.trim().toLowerCase()
   if (c === "transparent") return [0, 0, 0, 0]
-  const hexStr = /^#([0-9a-f]{3,8})$/.exec(load().get(c) ?? c)?.[1]
-  if (hexStr === undefined) return parseFn(c)
-  const full = hexStr.length <= 4 ? [...hexStr].map((d) => d + d).join("") : hexStr
-  if (full.length !== 6 && full.length !== 8) return undefined
-  const n = (i: number) => parseInt(full.slice(i, i + 2), 16)
-  return [n(0), n(2), n(4), full.length === 8 ? n(6) / 255 : 1]
+  const h = /^#([0-9a-f]{3,8})$/.exec(load().get(c) ?? c)?.[1]
+  if (h !== undefined) {
+    const full = h.length <= 4 ? [...h].map((d) => d + d).join("") : h
+    if (full.length !== 6 && full.length !== 8) return undefined
+    const n = (i: number) => parseInt(full.slice(i, i + 2), 16)
+    return [n(0), n(2), n(4), full.length === 8 ? n(6) / 255 : 1]
+  }
+  const fn = /^(rgba?|hsla?)\(([^)]*)\)$/.exec(c)
+  if (fn === null) return undefined
+  const p = (fn[2] ?? "").split(/[\s,/]+/).filter(Boolean)
+  if (p.length < 3 || p.length > 4) return undefined
+  const a = p[3] === undefined ? 1 : clamp(channel(p[3], 1), 0, 1)
+  const rgb: readonly [number, number, number] = (fn[1] ?? "").startsWith("rgb")
+    ? [channel(p[0], 255), channel(p[1], 255), channel(p[2], 255)]
+    : hsl(((parseFloat(p[0] ?? "") % 360) + 360) % 360, clamp(channel(p[1], 1), 0, 1), clamp(channel(p[2], 1), 0, 1))
+  return Number.isFinite(a) && rgb.every(Number.isFinite)
+    ? [clamp(rgb[0], 0, 255), clamp(rgb[1], 0, 255), clamp(rgb[2], 0, 255), a]
+    : undefined
 }
 
 /** An opaque colour as #rrggbb. */
 export const hex = (r: number, g: number, b: number): string =>
   `#${[r, g, b].map((v) => Math.round(clamp(v, 0, 255)).toString(16).padStart(2, "0")).join("")}`
-
-const mix = (f: Rgba, b: Rgba, a: number): string =>
-  hex(f[0] * a + b[0] * (1 - a), f[1] * a + b[1] * (1 - a), f[2] * a + b[2] * (1 - a))
 
 const linear = (v: number) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)
 const gamma = (v: number) => 255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055)
@@ -82,7 +78,9 @@ export const over = (fg: string, bg: string, alpha = 1): string => {
   const f = rgba(fg)
   const a = alpha * (f?.[3] ?? 1)
   const b = a < 1 ? rgba(bg) : undefined
-  return f === undefined || b === undefined ? fg : mix(f, b, a)
+  return f === undefined || b === undefined
+    ? fg
+    : hex(f[0] * a + b[0] * (1 - a), f[1] * a + b[1] * (1 - a), f[2] * a + b[2] * (1 - a))
 }
 
 const lum = (c: Rgba) => 0.2126 * linear(c[0]) + 0.7152 * linear(c[1]) + 0.0722 * linear(c[2])
@@ -150,7 +148,12 @@ export const wash = (color: Rgba, canvas: string, lines: Strs, words: Strs, most
   const under = rgba(canvas) ?? [255, 255, 255, 1]
   const keeps = (list: Strs, bg: string, min: number) => list.every((fg) => (ratio(fg, bg) ?? min) >= min)
   for (let k = Math.round(most * 100); k > 0; k--) {
-    const bg = mix(color, under, k / 100)
+    const a = k / 100
+    const bg = hex(
+      color[0] * a + under[0] * (1 - a),
+      color[1] * a + under[1] * (1 - a),
+      color[2] * a + under[2] * (1 - a)
+    )
     if (keeps(lines, bg, 3) && keeps(words, bg, 4.5)) return bg
   }
   return canvas

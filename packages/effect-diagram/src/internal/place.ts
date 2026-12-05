@@ -283,6 +283,34 @@ export const once = (graph: Graph, place: () => Placed): Run.Run<Placed> =>
     step: () => ({ units: graph.nodes.length + graph.edges.length + 1, done: place() })
   })
 
+/** Adjacency lists by node index, skipping self loops; undirected by default. */
+export const adjOf = (
+  graph: Graph,
+  index: ReadonlyMap<string, number>,
+  undirected = true
+): Array<Array<number>> => {
+  const adj: Array<Array<number>> = Array.from({ length: graph.nodes.length }, () => [])
+  for (const e of graph.edges) {
+    const [a, b] = [index.get(e.from), index.get(e.to)]
+    if (a === undefined || b === undefined || a === b) continue
+    adj[a]?.push(b)
+    if (undirected) adj[b]?.push(a)
+  }
+  return adj
+}
+
+/** Shifts centres `p` (with extents `ext`) so the least edge sits at 0; returns the resulting span. */
+export const shiftToOrigin = (p: Float64Array, ext: Float64Array): number => {
+  let [lo, hi] = [Infinity, 0]
+  for (let i = 0; i < p.length; i++) lo = Math.min(lo, v(p, i) - v(ext, i) / 2)
+  if (!Number.isFinite(lo)) return 0
+  for (let i = 0; i < p.length; i++) {
+    p[i] = v(p, i) - lo
+    hi = Math.max(hi, v(p, i) + v(ext, i) / 2)
+  }
+  return hi
+}
+
 /** Nothing to place: no positions, an empty route per line. */
 export const empty = (graph: Graph): Placed => ({
   width: 0,

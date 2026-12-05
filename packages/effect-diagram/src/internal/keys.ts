@@ -51,22 +51,19 @@ export const collsOf = (catalog: Part.Catalog): ReadonlyArray<Coll> => {
 
 /** Each element's key: its id; else `from->to` when both ends are set (`#2` for a repeat); else `#index`. */
 export const keysOf = (elements: ReadonlyArray<unknown>, coll: Coll): Array<string> => {
-  const out = new Array<string>(elements.length)
   const seen = new Map<string, number>()
-  for (let i = 0; i < elements.length; i++) {
-    const e = elements[i]
-    const r: Rec = isRec(e) ? e : {}
-    const [from, to] = coll.ends === undefined ? [] : [r[coll.ends[0]], r[coll.ends[1]]]
-    const id = r[coll.id]
-    if (typeof id === "string") out[i] = id
-    else if (typeof from === "string" && typeof to === "string") {
-      const base = `${from}->${to}`
-      const n = (seen.get(base) ?? 0) + 1
-      seen.set(base, n)
-      out[i] = n === 1 ? base : `${base}#${n}`
-    } else out[i] = `#${i}`
-  }
-  return out
+  return elements.map((e, i) => {
+    const r = isRec(e) ? e : undefined
+    const id = r?.[coll.id]
+    if (typeof id === "string") return id
+    const from = coll.ends && r?.[coll.ends[0]]
+    const to = coll.ends && r?.[coll.ends[1]]
+    if (typeof from !== "string" || typeof to !== "string") return `#${i}`
+    const base = `${from}->${to}`
+    const n = (seen.get(base) ?? 0) + 1
+    seen.set(base, n)
+    return n === 1 ? base : `${base}#${n}`
+  })
 }
 
 export const escape = (token: string): string => token.replace(/~/g, "~0").replace(/\//g, "~1")
@@ -130,7 +127,7 @@ export const valueAt = (doc: unknown, path: ReadonlyArray<PropertyKey>): unknown
   )
 
 /** Every value a ref site's path reaches in one element, with its concrete path (`"*"` expands over an array). */
-export const reach = (value: unknown, at: ReadonlyArray<string>, path: Path = []): Array<readonly [Path, unknown]> => {
+const reach = (value: unknown, at: ReadonlyArray<string>, path: Path = []): Array<readonly [Path, unknown]> => {
   const [head, ...rest] = at
   if (head === undefined) return [[path, value]]
   if (head === "*") return Array.isArray(value) ? value.flatMap((v, i) => reach(v, rest, [...path, i])) : []
@@ -196,7 +193,7 @@ export interface Selector {
   readonly state?: string | undefined
 }
 
-export type Test =
+type Test =
   | { readonly is: unknown }
   | { readonly in: ReadonlyArray<unknown> }
   | { readonly from?: number | undefined; readonly to?: number | undefined }
@@ -225,16 +222,13 @@ export const picks = (selector: Selector, type: string, collection: string, key:
 }
 
 /** The parts a selector picks in a model, in model order. */
-export const selectIn = (model: unknown, colls: ReadonlyArray<Coll>, selector: Selector, type: string) => {
-  const out: Array<{ readonly collection: string; readonly id: string }> = []
-  for (const coll of colls) {
+export const selectIn = (model: unknown, colls: ReadonlyArray<Coll>, selector: Selector, type: string) =>
+  colls.flatMap((coll) => {
     const elements = elementsOf(model, coll.key)
-    keysOf(elements, coll).forEach((key, i) =>
-      picks(selector, type, coll.key, key, elements[i]) && out.push({ collection: coll.key, id: key })
+    return keysOf(elements, coll).flatMap((id, i) =>
+      picks(selector, type, coll.key, id, elements[i]) ? [{ collection: coll.key, id }] : []
     )
-  }
-  return out
-}
+  })
 
 /**
  * Edit distance, for "the nearest id" in fixes: insertions, deletions, substitutions and swaps of two neighbours, one

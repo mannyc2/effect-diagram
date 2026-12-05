@@ -8,7 +8,7 @@ import * as Result from "effect/Result"
 import type * as Problem from "../Problem.ts"
 
 /** What the text so far reads as, and what of it the value leaves out. */
-export interface Read {
+interface Read {
   readonly value: unknown
   readonly problems: ReadonlyArray<Problem.Problem>
 }
@@ -28,37 +28,37 @@ export const reader = (
   const mark = (i: number) => {
     if (parts === 0) [to, shut] = [i, open.toReversed().join("")]
   }
+  const step = (c: string | undefined): void => {
+    if (quoted) {
+      if (escaped) escaped = false
+      else if (c === "\\") escaped = true
+      else if (c === "\"") {
+        quoted = false
+        if (!isKey) mark(at + 1)
+      }
+    } else if (c === "\"") [quoted, isKey] = [true, key]
+    else if (c === "{" || c === "[") {
+      // An object in a list is a part: nothing inside it counts until it closes.
+      if (c === "{" && open.at(-1) === "]") parts++
+      open.push(c === "{" ? "}" : "]")
+      key = c === "{"
+      mark(at + 1)
+    } else if (c === "}" || c === "]") {
+      open.pop()
+      if (c === "}" && open.at(-1) === "]") parts--
+      key = false
+      mark(at + 1)
+      whole = open.length === 0
+    } else if (c === ",") {
+      mark(at)
+      key = open.at(-1) === "}"
+    } else if (c === ":") key = false
+  }
   return (chunk) => {
     text += chunk
     if (from < 0) from = at = text.indexOf("{")
     if (from < 0 || last?.said === "") return []
-    for (; at < text.length && !whole; at++) {
-      const c = text[at]
-      if (quoted) {
-        if (escaped) escaped = false
-        else if (c === "\\") escaped = true
-        else if (c === "\"") {
-          quoted = false
-          if (!isKey) mark(at + 1)
-        }
-      } else if (c === "\"") [quoted, isKey] = [true, key]
-      else if (c === "{" || c === "[") {
-        // An object in a list is a part: nothing inside it counts until it closes.
-        if (c === "{" && open.at(-1) === "]") parts++
-        open.push(c === "{" ? "}" : "]")
-        key = c === "{"
-        mark(at + 1)
-      } else if (c === "}" || c === "]") {
-        open.pop()
-        if (c === "}" && open.at(-1) === "]") parts--
-        key = false
-        mark(at + 1)
-        whole = open.length === 0
-      } else if (c === ",") {
-        mark(at)
-        key = open.at(-1) === "}"
-      } else if (c === ":") key = false
-    }
+    for (; at < text.length && !whole; at++) step(text[at])
     const json = text.slice(from, to) + shut
     const outside = !whole || text.slice(0, from).trim() !== "" || text.slice(to).trim() !== ""
     const said = `${json}${outside}`

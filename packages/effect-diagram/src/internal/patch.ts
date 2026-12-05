@@ -37,7 +37,7 @@ export const Patch = /*#__PURE__*/ Schema.Array(Operation).annotate({
 export type Patch = typeof Patch.Type
 
 /** An operation whose path is an index path, as code computes it. */
-export type Indexed =
+type Indexed =
   | {
     readonly op: "add" | "replace"
     readonly path: Keys.Path
@@ -81,7 +81,7 @@ export const writer = (colls: ReadonlyArray<Keys.Coll>, doc: unknown) => {
 }
 
 /** Where a plain apply stopped: the operation's index and why. */
-export interface Failed {
+interface Failed {
   readonly at: number
   readonly message: string
 }

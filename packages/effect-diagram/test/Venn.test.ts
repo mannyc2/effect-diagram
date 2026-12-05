@@ -183,4 +183,32 @@ describe("Venn", () => {
       ["unhonored", "/layout/rules/0"]
     ])
   })
+
+  it("paints a set's circle, an overlap and words from look rules under the styles, hides a part, and says what it does not draw", () => {
+    const look = {
+      rules: [
+        {
+          when: { collection: "sets" },
+          set: { fill: "danger", opacity: 0.5, stroke: "accentLine", dash: [3, 2], color: "accent" }
+        },
+        { when: { collection: "overlaps" }, set: { fill: "warning", font: "mono" as const } },
+        { when: { collection: "texts" }, set: { hidden: true } }
+      ]
+    }
+    const model: Model = {
+      ...two,
+      texts: [{ id: "t", in: ["A"] }],
+      styles: [{ on: ["B"], style: { fill: "#336699" } }],
+      look
+    }
+    const { problems, scene } = draw(model)
+    const paint = (id: string) => mark(scene, id).paint
+    expect(paint("sets/A")).toMatchObject({ fill: "danger", opacity: 0.5 })
+    expect(paint("sets/A.outline")).toMatchObject({ fill: "none", stroke: "accentLine", dash: [3, 2] })
+    expect(paint("sets/B")?.fill).toBe("#336699")
+    expect(paint("sets/A.label")?.fill).toBe("accent")
+    expect(paint("overlaps/#0")?.fill).toBe("warning")
+    expect(scene.marks.some((k) => k.part === "texts/t")).toBe(false)
+    expect(problems.filter((p) => p.code === "unhonored").map((p) => p.at)).toEqual(["/look/rules/1/set/font"])
+  })
 })

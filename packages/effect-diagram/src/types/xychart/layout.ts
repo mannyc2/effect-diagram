@@ -86,6 +86,8 @@ interface Frame {
   readonly baseline: readonly [number, number, number, number]
   readonly valueTitle: Label | undefined
   readonly categoryTitle: Label | undefined
+  /** A line's points sit closer than a press target: their dots are bare, each still its row's part and target. */
+  readonly bare?: boolean | undefined
 }
 export type Placed = Lists & Frame & {
   readonly layout: "columns" | "compact" | "rows"
@@ -121,6 +123,8 @@ const span = (lo: number, hi: number): readonly [number, number] => {
 }
 
 const LARGEST = 1e300
+/** A press target's least size, as the board's (WCAG 2.5.8). */
+const PRESS = 24
 const lab = (box: Text.Box, x: number, top: number, anchor: Label["anchor"], font: Text.Font): Label => ({
   box,
   x,
@@ -256,6 +260,8 @@ const prepare = (model: XyChart, context: Diagram.Context) => {
   const titled = model.series.flatMap((s) => (s.title === undefined || s.title === "" ? [] : [s.title]))
   const legend = model.legend !== false && titled.length > 0 ? { x: margin, top, maxWidth: inner } : undefined
   const fmt = (v: number) => Chart.formatNumber(v)
+  // A tick that is a whole number under 10,000 has no separator: a year reads 1960, not 1,960.
+  const tick = (v: number) => (Number.isInteger(v) && Math.abs(v) < 10_000 ? String(v + 0) : fmt(v))
   /** A row's values as written beside it: the first series' set heavier, the others after a slash. */
   const direct = (row: number): ReadonlyArray<Piece> =>
     [...barSeries, ...lineSeries].filter((s) => valueOf(row, s) !== null).map((s, k) => {
@@ -266,7 +272,9 @@ const prepare = (model: XyChart, context: Diagram.Context) => {
   // dprint-ignore
   return {
     model, m, g, measure, rules, name, vertical, fonts, W, margin, inner, problems, order, n, barSeries, lineSeries,
-    valueOf, gapRule, plotSize, thickness, extra, lo, hi, base: Math.min(Math.max(0, lo), hi), fmt, direct, top, title,
+    valueOf, gapRule, plotSize, thickness, extra, lo, hi, fmt, tick, direct, top, title,
+    // Bars start at 0, which a bar chart's axis holds; a line chart's axis line lies at 0 or the plot's low edge.
+    base: ([lo, hi]: ReadonlyArray<number | string>) => (Number(lo) <= 0 && 0 <= Number(hi) ? 0 : Number(lo)),
     // Round ends, unless the author's range holds every value, or rounding would pass the largest number.
     nice: !(model.y?.min !== undefined && model.y.max !== undefined && outside.length === 0) &&
       Math.max(Math.abs(lo), Math.abs(hi)) < LARGEST / 10,
@@ -311,10 +319,10 @@ const across = (p: Prep, out: Lists): Frame => {
     else p.rules.unmet(plotSize, `the room holds a plot of ${Math.floor(x1 - x0)} px, not ${plotSize.width}`)
   }
   const scale = Scale.make({ kind: "linear", domain: [p.lo, p.hi], range: [x0, x1], nice: p.nice })
-  const tk = Scale.ticks(scale, { room: x1 - x0, width: p.tickW, format: p.fmt })
+  const tk = Scale.ticks(scale, { room: x1 - x0, width: p.tickW, format: p.tick })
   p.problems.push(...tk.problems.map((q) => ({ ...q, at: "/y" })))
   const x = scale.map
-  const zero = x(p.base)
+  const zero = x(p.base(scale.domain))
   const tickTop = top
   top += m.type.caption.line + 2 * g
   const plotTop = top
@@ -399,7 +407,7 @@ const upright = (p: Prep, out: Lists): Frame => {
   const natural = model.height !== undefined ? Math.max(40 * g, model.height - top - 24 * g) : 80 * g
   let plotH = plotSize?.height === undefined ? natural : p.rules.hold(plotSize, plotSize.height, [10 * g, 500 * g])
   const probe = Scale.make({ kind: "linear", domain: [p.lo, p.hi], range: [plotH, 0], nice: p.nice })
-  const tk = Scale.ticks(probe, { room: plotH, width: () => m.type.caption.line + g, format: fmt })
+  const tk = Scale.ticks(probe, { room: plotH, width: () => m.type.caption.line + g, format: p.tick })
   p.problems.push(...tk.problems.map((q) => ({ ...q, at: "/y" })))
   const x0 = margin + Math.max(0, ...tk.ticks.map((t) => p.tickW(t.label))) + 2 * g
   let x1 = margin + inner
@@ -412,7 +420,8 @@ const upright = (p: Prep, out: Lists): Frame => {
   }
   const plotTop = top
   const y = Scale.make({ kind: "linear", domain: probe.domain, range: [plotTop + plotH, plotTop] }).map
-  const zero = y(p.base)
+  const base = p.base(probe.domain)
+  const zero = y(base)
   // Bands (points for lines only), with the extra room gap rules ask for.
   const padding = barSeries.length > 0 ? 0.3 : 0.5
   const step = (x1 - x0 - p.extra.reduce((s, v) => s + v, 0)) / Math.max(1, n + padding)
@@ -449,13 +458,15 @@ const upright = (p: Prep, out: Lists): Frame => {
       if (model.showValues !== true) return
       const text = fmt(v)
       const box = measure({ text, font: fonts.value })
-      // A value wider than its bar and the gaps beside it needs a wider chart.
-      if (box.width > sub + step * padding - g) {
-        need = Math.max(need, (box.width + g) / ((1 - padding) / Math.max(1, barSeries.length) + padding))
+      // A value stays over its own bar, and half the gap beside its group: one wider needs a wider chart. Bars side
+      // by side have no gap between them, so there a value is no wider than its bar's slot.
+      const nb = Math.max(1, barSeries.length)
+      if (box.width > (nb > 1 ? sub : sub + step * padding) - g) {
+        need = Math.max(need, (box.width + g) / (nb > 1 ? (1 - padding) / nb : 1))
       }
       const [pieces, top] = [
         [{ text, box, font: fonts.value, series: s }],
-        v >= p.base ? y(v) - g - box.height : y(v) + g
+        v >= base ? y(v) - g - box.height : y(v) + g
       ]
       out.values.push({ row: r, pieces, x: bx + w / 2, top, anchor: "middle", halo: true })
     })
@@ -468,6 +479,8 @@ const upright = (p: Prep, out: Lists): Frame => {
     })
   }
   const dotR = m.stroke.emphasis * 1.5
+  // A dot for each point only where points sit a press target apart, as a line draws none unless they are told apart.
+  const bare = n > 1 && Math.abs(at(1) - at(0)) < PRESS
   for (const s of lineSeries) {
     order.forEach((r, k) => {
       const v = valueOf(r, s)
@@ -482,7 +495,7 @@ const upright = (p: Prep, out: Lists): Frame => {
   }
   let bottom = plotTop + plotH + 2 * g
   if (xNum !== undefined) {
-    const xt = Scale.ticks(xNum, { room: x1 - x0, width: p.tickW, format: fmt })
+    const xt = Scale.ticks(xNum, { room: x1 - x0, width: p.tickW, format: p.tick })
     p.problems.push(...xt.problems.map((q) => ({ ...q, at: "/x" })))
     for (const t of xt.ticks) {
       const box = measure({ text: t.label, font: fonts.tick })
@@ -501,7 +514,7 @@ const upright = (p: Prep, out: Lists): Frame => {
   const ct = p.categoryTitle
   const categoryTitle = ct && lab(ct, x0 + (x1 - x0) / 2, bottom + 2 * g, "middle", fonts.axis)
   const height = bottom + (ct === undefined ? 0 : 2 * g + ct.height)
-  return { width, height, baseline: [x0, zero, x1, zero], valueTitle, categoryTitle }
+  return { width, height, baseline: [x0, zero, x1, zero], valueTitle, categoryTitle, bare }
 }
 
 /** A line's point labels: above the point, else below, else listed under the chart. */

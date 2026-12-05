@@ -80,8 +80,9 @@ export const formatNumber = (v: number, digits = 2): string => {
   return `${sign}${grouped}${part === "" ? "" : `.${part}`}`
 }
 
-/** A share as a percentage: one decimal under 10%, none above. */
-export const percent = (share: number): string => `${formatNumber(share * 100, share < 0.1 ? 1 : 0)}%`
+/** A share as a percentage: one decimal under 10%, none above; a share that rounds to 0.0% is `<0.1%`, never 0%. */
+export const percent = (share: number): string =>
+  share > 0 && share < 0.0005 ? "<0.1%" : `${formatNumber(share * 100, share < 0.1 ? 1 : 0)}%`
 
 // ---------------------------------------------------------------------------------------------------------------
 // Colours by contrast job
@@ -444,7 +445,10 @@ export const legendFlow = (
   return { at: out, height: texts.length === 0 ? 0 : cy + rowH - at.top }
 }
 
-/** Legend marks: a swatch (a box, or a line for a line series) and the series' name for each item. */
+/**
+ * Legend marks: a swatch (a box, or a line for a line series) and the series' name for each item. A box whose series
+ * is dashed is drawn as its dashed outline, so two series in one colour read apart.
+ */
 export const legend = (
   items: ReadonlyArray<LegendItem>,
   at: { readonly x: number; readonly top: number; readonly maxWidth: number },
@@ -458,7 +462,9 @@ export const legend = (
     const { x, top, box } = flow.at[i] ?? { x: 0, top: 0, box: measure({ text: "", font }) }
     const mid = top + m.type.caption.line / 2
     if (it.swatch === "box") {
-      marks.push(rect(`${it.id}.swatch`, "legend", { x, y: mid - g, width: 3 * g, height: 2 * g }, it.paint, it, 2))
+      const { fill, dash } = it.paint
+      const paint = dash === undefined ? it.paint : { fill: "none", stroke: fill, strokeWidth: m.stroke.emphasis, dash }
+      marks.push(rect(`${it.id}.swatch`, "legend", { x, y: mid - g, width: 3 * g, height: 2 * g }, paint, it, 2))
     } else {
       const stroke = it.paint.stroke ?? it.paint.fill
       const paint = { stroke, strokeWidth: m.stroke.emphasis, ...(it.paint.dash ? { dash: it.paint.dash } : {}) }

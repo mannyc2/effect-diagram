@@ -2,8 +2,8 @@
  * Packet, part 2 of 4: the drawing, Schema-free. Two forms:
  * - `grid`: rows of `bitsPerRow` bits, a bit `bitWidth` wide (32 when absent), narrowed to the room down to 14 px. A
  *   field is a box with its label inside, wrapped to two lines at most and never in a word; a label that does not fit
- *   is written under its row (`moved-label`). The numbers of the bits a field starts and ends at are above it, left
- *   out where they would touch (`thinned-ticks`).
+ *   is written under its row (`moved-label`). The numbers of the bits a field starts and ends at are above it; one
+ *   that would touch the one before it goes up a line, so none is left out.
  * - `list` (direction TB): a field a line, its label and its bits, over a bar of its row with its place in it.
  *
  * A field sits at its bits, so a packet honours no layout rule, `Nudge` included, and says each is `unhonored`.
@@ -16,6 +16,7 @@
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import { counted } from "../../internal/keys.ts"
+import { styled } from "../../internal/order.ts"
 import * as Run from "../../internal/run.ts"
 import * as Scenes from "../../internal/scene.ts"
 import { honorsNone } from "../../internal/unhonored.ts"
@@ -119,14 +120,25 @@ const canvas = (model: Packet, context: Diagram.Context) => {
     return undefined
   }
   const top = title === undefined ? 0 : title.height + 12
-  return { m, room, margin, marks, problems, points, text, rect, say, fonts, top, fit, measure }
+  return { m, look: context.look, room, margin, marks, problems, points, text, rect, say, fonts, top, fit, measure }
 }
 type Canvas = ReturnType<typeof canvas>
 
-const finish = (model: Packet, c: Canvas) => {
+/**
+ * The scene, the look's rules on each field's marks: its box (`shapes` says which marks those are in the form) takes
+ * fill, stroke, strokeWidth, dash and opacity, its words and bit numbers `color`; `hidden` leaves the field out but
+ * keeps its place; what else a rule sets is said `unhonored`.
+ */
+const finish = (model: Packet, c: Canvas, shapes: RegExp) => {
   const b = Scenes.bounds(c.marks)
+  const keyed = model.fields.map((f) => ["fields", f.id, f, `fields/${f.id}`] as const)
+  const look = styled(c.look, "packet", () => keyed, model.look?.rules, shapes)
+  c.problems.push(...look.problems)
   const empty = Scenes.empty(Math.max(0, b.x + b.width) + 2 * c.margin, Math.max(0, b.y + b.height) + 2 * c.margin)
-  const base = Scenes.translate({ ...empty, marks: c.marks, points: c.points }, { x: c.margin, y: c.margin })
+  const base = Scenes.translate({ ...empty, marks: look.paint(c.marks), points: c.points }, {
+    x: c.margin,
+    y: c.margin
+  })
   const description = model.description ?? describe(model)
   return Run.done({
     ...base,
@@ -145,26 +157,30 @@ const grid = (model: Packet, c: Canvas) => {
   const down = model.bitOrder === "descending"
   const xOf = (p: Piece) => (down ? wide - (p.start % wide) - (p.end - p.start + 1) : p.start % wide) * bit
   const moved: Array<string> = []
-  let [y, thinned] = [c.top, 0]
+  let y = c.top
   for (const row of rows(model)) {
     const cells = row.map((p) => {
       const w = (p.end - p.start + 1) * bit - GAP
       return { p, x: xOf(p), w, inside: fit(label(model, p), w - 8) }
     })
-    // The bits each field starts and ends at, left out where a number would touch the one before.
-    let right = -Infinity
+    // The bits each field starts and ends at, on the lowest line where a number does not touch the one before it.
+    const [rights, bits] = [new Array<number>(), new Array<readonly [string, Text.Box, number, Anchor, number]>()]
     for (const { p, w, x } of shows ? cells.toSorted((a, b) => a.x - b.x) : []) {
       const [lo, hi] = down ? [p.end, p.start] : [p.start, p.end]
       const one: Array<[number, number, Anchor]> = [[lo, x + w / 2, "middle"]]
       for (const [n, at, anchor] of p.start === p.end ? one : [[lo, x, "start"], [hi, x + w, "end"]] as const) {
         const b = measure({ text: `${n}`, font: fonts.cap })
         const left = at - (anchor === "start" ? 0 : anchor === "end" ? b.width : b.width / 2)
-        if (left < right + 4) thinned++
-        else text(`fields/${p.id}#bit-${n}`, "axis", b, fonts.cap, at, y, anchor)
-        right = left < right + 4 ? right : left + b.width
+        let line = 0
+        while (left < (rights[line] ?? -Infinity) + 4) line++
+        rights[line] = left + b.width
+        bits.push([`fields/${p.id}#bit-${n}`, b, at, anchor, line])
       }
     }
-    y += shows ? 18 : 0
+    for (const [id, b, at, anchor, line] of bits) {
+      text(id, "axis", b, fonts.cap, at, y + (rights.length - 1 - line) * 18, anchor)
+    }
+    y += 18 * rights.length
     const h = Math.max(ROW, ...cells.map((k) => (k.inside?.b.height ?? 0) + 12))
     const under: Array<number> = []
     for (const { p, x, w, inside } of cells) {
@@ -187,8 +203,7 @@ const grid = (model: Packet, c: Canvas) => {
     y += h + (under.length === 0 ? 0 : 4 + under.length * 18) + GAP
   }
   if (moved.length > 0) c.say("moved-label", `${moved.join(", ")}: labels under their rows`)
-  if (thinned > 0) c.say("thinned-ticks", `${thinned} bit numbers left out where they would touch`)
-  return finish(model, c)
+  return finish(model, c, /^(#\d+)?$/)
 }
 
 const label = (model: Packet, p: Piece) => model.fields[p.field]?.label ?? ""
@@ -222,7 +237,7 @@ const list = (model: Packet, c: Canvas) => {
     c.points[part] = { x: inner / 2, y: (start + y) / 2 }
     y += 10
   })
-  return finish(model, c)
+  return finish(model, c, /^#bar-\d+$/)
 }
 
 export const drawing: Diagram.Drawing<Packet> = (model, context) =>

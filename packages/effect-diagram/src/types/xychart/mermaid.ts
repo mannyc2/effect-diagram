@@ -4,12 +4,14 @@
  * `line` series with optional titles and point labels, `accTitle`, `accDescr`, and `config.xyChart` front matter.
  * Mermaid's series become the model's rows: values past the last category have nowhere to go and are reported
  * `lossy`, never cut silently; a series shorter than the categories leaves gaps (`null`). Theme colours are Mermaid's
- * theme and are reported `lossy`: looks set colours.
+ * theme and are reported `lossy`: looks set colours. Mermaid holds no gap and no series id, so writing gives a series
+ * up to its first gap and says what it leaves off; a gap is never written as a value.
  *
  * @since 1.0.0
  */
 import * as Grammar from "../../Grammar.ts"
 import * as Text from "../../internal/chartText.ts"
+import { escape } from "../../internal/keys.ts"
 import * as Mermaid from "../../Mermaid.ts"
 import type * as Problem from "../../Problem.ts"
 import { XyChart as XyChartType } from "./index.ts"
@@ -145,25 +147,32 @@ const series: P = {
     return m
   },
   print: (m, report) =>
-    m.series.map((s, i) => {
-      const head = s.title === undefined ? "" : ` ${Text.quote(s.title)}`
-      // Mermaid has no gap: trailing gaps are left off, and one before a value is written 0 and said.
-      let last = m.rows.length
-      while (last > 0 && (m.rows[last - 1]?.values[i] ?? null) === null) last--
-      const values = m.rows.slice(0, last).map((r) => {
-        const v = r.values[i] ?? null
-        if (v === null) {
-          report({
-            code: "lossy",
-            severity: "info",
-            at: "",
-            message: `${r.label} has a gap in series ${i + 1}, written 0`
-          })
-        }
+    m.series.flatMap((s, i) => {
+      // Mermaid holds no series id and no gap: a series is written up to its first gap (trailing gaps read back as
+      // gaps), one that starts with a gap not at all, and what is left off is said; a gap is never written as a value.
+      const [key, head] = [s.id ?? `#${i}`, s.title === undefined ? "" : ` ${Text.quote(s.title)}`]
+      const lossy = (severity: "info" | "warning", at: string, message: string) =>
+        report({ code: "lossy", severity, at, message })
+      const name = `the ${s.kind} series ${s.title ?? key}`
+      const gap = m.rows.findIndex((r) => (r.values[i] ?? null) === null)
+      const left = gap < 0 ? 0 : m.rows.slice(gap).filter((r) => (r.values[i] ?? null) !== null).length
+      if (gap === 0) {
+        lossy("warning", `/series/${escape(key)}`, `${name} starts with a gap; it is not written`)
+        return []
+      }
+      if (s.id !== undefined) lossy("info", `/series/${escape(key)}/id`, `Mermaid holds no series id: ${s.id} is lost`)
+      if (left > 0) {
+        const message = `${name} has a gap at ${m.rows[gap]?.label}: the ${left} values after it are not written`
+        lossy("warning", `/series/${escape(key)}`, message)
+      }
+      const values = m.rows.slice(0, gap < 0 ? m.rows.length : gap).map((r) => {
         const note = r.notes?.[i] ?? ""
-        return `${Text.written(v ?? 0)}${note === "" || s.kind !== "line" ? "" : ` ${Text.quote(note)}`}`
+        if (note !== "" && s.kind !== "line") {
+          lossy("info", `/rows/${escape(r.label)}/notes/${i}`, `Mermaid keeps point labels on lines only: ${note}`)
+        }
+        return `${Text.written(r.values[i] ?? 0)}${note === "" || s.kind !== "line" ? "" : ` ${Text.quote(note)}`}`
       })
-      return { kind: s.kind, rest: `${head} [${values.join(", ")}]` }
+      return [{ kind: s.kind, rest: `${head} [${values.join(", ")}]` }]
     })
 }
 

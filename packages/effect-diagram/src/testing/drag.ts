@@ -181,10 +181,14 @@ const blendLaw = <M>(t: Tally, r: Run<M>, m: Core.Memory<M>, from: Point, p: Poi
   if (Math.max(...moves) > (3 / 8) * whole + 0.5) fail(t, "blend", { run: r.n, moves, step: s })
 }
 
-/** `follow`: a vary's render at the solved numbers puts the grabbed point under the pointer. */
+/**
+ * `follow`: a vary's render at the solved numbers puts the grabbed point under the pointer. A vary of one number (a
+ * value along a scale) moves the point along one curve, which the pointer leaves as it pleases, so the law holds for a
+ * vary of two numbers or more (a pin, a point's x and y).
+ */
 const follow = <M>(t: Tally, r: Run<M>, m: Core.Memory<M>, p: Point) => {
   const v = m.shown.vary
-  if (v?.scene === undefined || v.sceneParams !== v.params) return
+  if (v?.scene === undefined || v.sceneParams !== v.params || v.node.params.length < 2) return
   if (v.node.constraint !== undefined && !v.node.constraint(v.params).every((c) => c < -1e-6)) return
   t.counts.follow++
   const g = Core.grabIn(v.scene, Core.partAfter(m.part, v.choice), m.grab)

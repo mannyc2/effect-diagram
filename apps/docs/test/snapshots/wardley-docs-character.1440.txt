@@ -38,8 +38,8 @@ nodes/Browser#dot Ellipse 699.4 480.3 6 6 fill=canvas stroke=edge strokeWidth=1
 nodes/Browser Rect 687.4 468.3 24 24 r12 fill=none
 nodes/Reader#label#back Rect 390.6 88.3 54.7 22 r3 fill=canvas
 nodes/Reader#label Text 418 104.3 middle "Reader" widths=48.7 font=14/600 "Geist ED" fill=text
-nodes/Docs_page#label#back Rect 101.4 148.9 74.4 22 r3 fill=canvas
-nodes/Docs_page#label Text 104.4 164.9 start "Docs page" widths=68.4 font=14/400 "Geist ED" fill=text
+nodes/Docs_page#label#back Rect 101.4 184.9 74.4 22 r3 fill=canvas
+nodes/Docs_page#label Text 104.4 200.9 start "Docs page" widths=68.4 font=14/400 "Geist ED" fill=text
 nodes/Character#label#back Rect 101.4 224.5 71 22 r3 fill=canvas
 nodes/Character#label Text 104.4 240.5 start "Character" widths=65 font=14/400 "Geist ED" fill=text
 nodes/Score#label#back Rect 101.4 300.1 43.8 22 r3 fill=canvas

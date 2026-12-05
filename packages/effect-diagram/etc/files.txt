@@ -304,6 +304,8 @@ dist/types/pie/mermaid.d.ts
 dist/types/pie/mermaid.js
 dist/types/pie/model.d.ts
 dist/types/pie/model.js
+dist/types/quadrant/drag.d.ts
+dist/types/quadrant/drag.js
 dist/types/quadrant/draw.d.ts
 dist/types/quadrant/draw.js
 dist/types/quadrant/index.d.ts
@@ -424,6 +426,8 @@ dist/types/wardley/mermaid.d.ts
 dist/types/wardley/mermaid.js
 dist/types/wardley/model.d.ts
 dist/types/wardley/model.js
+dist/types/xychart/drag.d.ts
+dist/types/xychart/drag.js
 dist/types/xychart/draw.d.ts
 dist/types/xychart/draw.js
 dist/types/xychart/index.d.ts

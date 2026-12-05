@@ -1,7 +1,7 @@
 // A board without a pointer. With `pin` on, the arrow keys walk every part in reading order (Home and End go to
 // the ends) and pin the one they reach; Enter or Space picks up a part that moves and Escape puts it back. Given
 // the `zoom` feature, `+` zooms in about the middle and `0` resets. The view says each step in its live region
-// (`role="status"`) for a screen reader; zooming says nothing there, so the zoom is read from the view itself.
+// (`role="status"`) for a screen reader, a drop or a part put back and each zoom among them.
 import * as Data from "effect-diagram/Data"
 import * as Text from "effect-diagram/Text"
 import { Flowchart } from "effect-diagram/types/flowchart"

@@ -1,4 +1,4 @@
-treeView 257x1282
+treeView 385.4x1602
 canvas #ffffff #111418
 edge #565e69 #989fa8
 text #1a2028 #eceff2
@@ -7,125 +7,166 @@ title Text 16 37.1 start "The Filesystem\nHierarchy Standard 3.0" widths=147.1 2
 lines/bin Path 26 108 26 108 26 109 26 109 26 109 26 121 26 121 26 123.3 28.8 126 31 126 32.7 126 34.3 126 36 126 fill=none stroke=edge strokeWidth=1.5
 lines/boot Path 26 108 26 108 26 109 26 109 26 109 26 151 26 151 26 153.3 28.8 156 31 156 32.7 156 34.3 156 36 156 fill=none stroke=edge strokeWidth=1.5
 lines/dev Path 26 108 26 108 26 109 26 109 26 109 26 181 26 181 26 183.3 28.8 186 31 186 32.7 186 34.3 186 36 186 fill=none stroke=edge strokeWidth=1.5
-lines/etc Path 26 108 26 108 26 109 26 109 26 109 26 211 26 211 26 213.3 28.8 216 31 216 32.7 216 34.3 216 36 216 fill=none stroke=edge strokeWidth=1.5
-lines/home Path 26 108 26 108 26 109 26 109 26 109 26 241 26 241 26 243.3 28.8 246 31 246 32.7 246 34.3 246 36 246 fill=none stroke=edge strokeWidth=1.5
-lines/lib Path 26 108 26 108 26 109 26 109 26 109 26 271 26 271 26 273.3 28.8 276 31 276 32.7 276 34.3 276 36 276 fill=none stroke=edge strokeWidth=1.5
-lines/libqual Path 26 108 26 108 26 109 26 109 26 109 26 301 26 301 26 303.3 28.8 306 31 306 32.7 306 34.3 306 36 306 fill=none stroke=edge strokeWidth=1.5
-lines/media Path 26 108 26 108 26 109 26 109 26 109 26 331 26 331 26 333.3 28.8 336 31 336 32.7 336 34.3 336 36 336 fill=none stroke=edge strokeWidth=1.5
-lines/mnt Path 26 108 26 108 26 109 26 109 26 109 26 361 26 361 26 363.3 28.8 366 31 366 32.7 366 34.3 366 36 366 fill=none stroke=edge strokeWidth=1.5
-lines/opt Path 26 108 26 108 26 109 26 109 26 109 26 391 26 391 26 393.3 28.8 396 31 396 32.7 396 34.3 396 36 396 fill=none stroke=edge strokeWidth=1.5
-lines/root Path 26 108 26 108 26 109 26 109 26 109 26 421 26 421 26 423.3 28.8 426 31 426 32.7 426 34.3 426 36 426 fill=none stroke=edge strokeWidth=1.5
-lines/run Path 26 108 26 108 26 109 26 109 26 109 26 451 26 451 26 453.3 28.8 456 31 456 32.7 456 34.3 456 36 456 fill=none stroke=edge strokeWidth=1.5
-lines/sbin Path 26 108 26 108 26 109 26 109 26 109 26 481 26 481 26 483.3 28.8 486 31 486 32.7 486 34.3 486 36 486 fill=none stroke=edge strokeWidth=1.5
-lines/srv Path 26 108 26 108 26 109 26 109 26 109 26 511 26 511 26 513.3 28.8 516 31 516 32.7 516 34.3 516 36 516 fill=none stroke=edge strokeWidth=1.5
-lines/tmp Path 26 108 26 108 26 109 26 109 26 109 26 541 26 541 26 543.3 28.8 546 31 546 32.7 546 34.3 546 36 546 fill=none stroke=edge strokeWidth=1.5
-lines/usr Path 26 108 26 108 26 109 26 109 26 109 26 571 26 571 26 573.3 28.8 576 31 576 32.7 576 34.3 576 36 576 fill=none stroke=edge strokeWidth=1.5
-lines/var Path 26 108 26 108 26 109 26 109 26 109 26 871 26 871 26 873.3 28.8 876 31 876 32.7 876 34.3 876 36 876 fill=none stroke=edge strokeWidth=1.5
-lines/usr-bin Path 46 588 46 588 46 589 46 589 46 589 46 598 46 598 46 600.3 48.8 603 51 603 52.7 603 54.3 603 56 603 fill=none stroke=edge strokeWidth=1.5
-lines/usr-games Path 46 588 46 588 46 589 46 589 46 589 46 625 46 625 46 627.3 48.8 630 51 630 52.7 630 54.3 630 56 630 fill=none stroke=edge strokeWidth=1.5
-lines/usr-include Path 46 588 46 588 46 589 46 589 46 589 46 652 46 652 46 654.3 48.8 657 51 657 52.7 657 54.3 657 56 657 fill=none stroke=edge strokeWidth=1.5
-lines/usr-lib Path 46 588 46 588 46 589 46 589 46 589 46 679 46 679 46 681.3 48.8 684 51 684 52.7 684 54.3 684 56 684 fill=none stroke=edge strokeWidth=1.5
-lines/usr-libqual Path 46 588 46 588 46 589 46 589 46 589 46 706 46 706 46 708.3 48.8 711 51 711 52.7 711 54.3 711 56 711 fill=none stroke=edge strokeWidth=1.5
-lines/usr-libexec Path 46 588 46 588 46 589 46 589 46 589 46 733 46 733 46 735.3 48.8 738 51 738 52.7 738 54.3 738 56 738 fill=none stroke=edge strokeWidth=1.5
-lines/usr-local Path 46 588 46 588 46 589 46 589 46 589 46 760 46 760 46 762.3 48.8 765 51 765 52.7 765 54.3 765 56 765 fill=none stroke=edge strokeWidth=1.5
-lines/usr-sbin Path 46 588 46 588 46 589 46 589 46 589 46 787 46 787 46 789.3 48.8 792 51 792 52.7 792 54.3 792 56 792 fill=none stroke=edge strokeWidth=1.5
-lines/usr-share Path 46 588 46 588 46 589 46 589 46 589 46 814 46 814 46 816.3 48.8 819 51 819 52.7 819 54.3 819 56 819 fill=none stroke=edge strokeWidth=1.5
-lines/usr-src Path 46 588 46 588 46 589 46 589 46 589 46 841 46 841 46 843.3 48.8 846 51 846 52.7 846 54.3 846 56 846 fill=none stroke=edge strokeWidth=1.5
-lines/var-account Path 46 888 46 888 46 889 46 889 46 889 46 898 46 898 46 900.3 48.8 903 51 903 52.7 903 54.3 903 56 903 fill=none stroke=edge strokeWidth=1.5
-lines/var-cache Path 46 888 46 888 46 889 46 889 46 889 46 925 46 925 46 927.3 48.8 930 51 930 52.7 930 54.3 930 56 930 fill=none stroke=edge strokeWidth=1.5
-lines/var-crash Path 46 888 46 888 46 889 46 889 46 889 46 952 46 952 46 954.3 48.8 957 51 957 52.7 957 54.3 957 56 957 fill=none stroke=edge strokeWidth=1.5
-lines/var-games Path 46 888 46 888 46 889 46 889 46 889 46 979 46 979 46 981.3 48.8 984 51 984 52.7 984 54.3 984 56 984 fill=none stroke=edge strokeWidth=1.5
-lines/var-lib Path 46 888 46 888 46 889 46 889 46 889 46 1006 46 1006 46 1008.3 48.8 1011 51 1011 52.7 1011 54.3 1011 56 1011 fill=none stroke=edge strokeWidth=1.5
-lines/var-local Path 46 888 46 888 46 889 46 889 46 889 46 1033 46 1033 46 1035.3 48.8 1038 51 1038 52.7 1038 54.3 1038 56 1038 fill=none stroke=edge strokeWidth=1.5
-lines/var-lock Path 46 888 46 888 46 889 46 889 46 889 46 1060 46 1060 46 1062.3 48.8 1065 51 1065 52.7 1065 54.3 1065 56 1065 fill=none stroke=edge strokeWidth=1.5
-lines/var-log Path 46 888 46 888 46 889 46 889 46 889 46 1087 46 1087 46 1089.3 48.8 1092 51 1092 52.7 1092 54.3 1092 56 1092 fill=none stroke=edge strokeWidth=1.5
-lines/var-mail Path 46 888 46 888 46 889 46 889 46 889 46 1114 46 1114 46 1116.3 48.8 1119 51 1119 52.7 1119 54.3 1119 56 1119 fill=none stroke=edge strokeWidth=1.5
-lines/var-opt Path 46 888 46 888 46 889 46 889 46 889 46 1141 46 1141 46 1143.3 48.8 1146 51 1146 52.7 1146 54.3 1146 56 1146 fill=none stroke=edge strokeWidth=1.5
-lines/var-run Path 46 888 46 888 46 889 46 889 46 889 46 1168 46 1168 46 1170.3 48.8 1173 51 1173 52.7 1173 54.3 1173 56 1173 fill=none stroke=edge strokeWidth=1.5
-lines/var-spool Path 46 888 46 888 46 889 46 889 46 889 46 1195 46 1195 46 1197.3 48.8 1200 51 1200 52.7 1200 54.3 1200 56 1200 fill=none stroke=edge strokeWidth=1.5
-lines/var-tmp Path 46 888 46 888 46 889 46 889 46 889 46 1222 46 1222 46 1224.3 48.8 1227 51 1227 52.7 1227 54.3 1227 56 1227 fill=none stroke=edge strokeWidth=1.5
-lines/var-yp Path 46 888 46 888 46 889 46 889 46 889 46 1249 46 1249 46 1251.3 48.8 1254 51 1254 52.7 1254 54.3 1254 56 1254 fill=none stroke=edge strokeWidth=1.5
-entries/top Rect 16 84 20 24 fill=canvas
+lines/etc Path 26 108 26 108 26 109 26 109 26 109 26 221 26 221 26 223.3 28.8 226 31 226 32.7 226 34.3 226 36 226 fill=none stroke=edge strokeWidth=1.5
+lines/home Path 26 108 26 108 26 109 26 109 26 109 26 261 26 261 26 263.3 28.8 266 31 266 32.7 266 34.3 266 36 266 fill=none stroke=edge strokeWidth=1.5
+lines/lib Path 26 108 26 108 26 109 26 109 26 109 26 301 26 301 26 303.3 28.8 306 31 306 32.7 306 34.3 306 36 306 fill=none stroke=edge strokeWidth=1.5
+lines/libqual Path 26 108 26 108 26 109 26 109 26 109 26 351 26 351 26 353.3 28.8 356 31 356 32.7 356 34.3 356 36 356 fill=none stroke=edge strokeWidth=1.5
+lines/media Path 26 108 26 108 26 109 26 109 26 109 26 391 26 391 26 393.3 28.8 396 31 396 32.7 396 34.3 396 36 396 fill=none stroke=edge strokeWidth=1.5
+lines/mnt Path 26 108 26 108 26 109 26 109 26 109 26 431 26 431 26 433.3 28.8 436 31 436 32.7 436 34.3 436 36 436 fill=none stroke=edge strokeWidth=1.5
+lines/opt Path 26 108 26 108 26 109 26 109 26 109 26 481 26 481 26 483.3 28.8 486 31 486 32.7 486 34.3 486 36 486 fill=none stroke=edge strokeWidth=1.5
+lines/root Path 26 108 26 108 26 109 26 109 26 109 26 531 26 531 26 533.3 28.8 536 31 536 32.7 536 34.3 536 36 536 fill=none stroke=edge strokeWidth=1.5
+lines/run Path 26 108 26 108 26 109 26 109 26 109 26 581 26 581 26 583.3 28.8 586 31 586 32.7 586 34.3 586 36 586 fill=none stroke=edge strokeWidth=1.5
+lines/sbin Path 26 108 26 108 26 109 26 109 26 109 26 621 26 621 26 623.3 28.8 626 31 626 32.7 626 34.3 626 36 626 fill=none stroke=edge strokeWidth=1.5
+lines/srv Path 26 108 26 108 26 109 26 109 26 109 26 661 26 661 26 663.3 28.8 666 31 666 32.7 666 34.3 666 36 666 fill=none stroke=edge strokeWidth=1.5
+lines/tmp Path 26 108 26 108 26 109 26 109 26 109 26 701 26 701 26 703.3 28.8 706 31 706 32.7 706 34.3 706 36 706 fill=none stroke=edge strokeWidth=1.5
+lines/usr Path 26 108 26 108 26 109 26 109 26 109 26 731 26 731 26 733.3 28.8 736 31 736 32.7 736 34.3 736 36 736 fill=none stroke=edge strokeWidth=1.5
+lines/var Path 26 108 26 108 26 109 26 109 26 109 26 1131 26 1131 26 1133.3 28.8 1136 31 1136 32.7 1136 34.3 1136 36 1136 fill=none stroke=edge strokeWidth=1.5
+lines/usr-bin Path 46 748 46 748 46 749 46 749 46 749 46 758 46 758 46 760.3 48.8 763 51 763 52.7 763 54.3 763 56 763 fill=none stroke=edge strokeWidth=1.5
+lines/usr-games Path 46 748 46 748 46 749 46 749 46 749 46 795 46 795 46 797.3 48.8 800 51 800 52.7 800 54.3 800 56 800 fill=none stroke=edge strokeWidth=1.5
+lines/usr-include Path 46 748 46 748 46 749 46 749 46 749 46 842 46 842 46 844.3 48.8 847 51 847 52.7 847 54.3 847 56 847 fill=none stroke=edge strokeWidth=1.5
+lines/usr-lib Path 46 748 46 748 46 749 46 749 46 749 46 879 46 879 46 881.3 48.8 884 51 884 52.7 884 54.3 884 56 884 fill=none stroke=edge strokeWidth=1.5
+lines/usr-libqual Path 46 748 46 748 46 749 46 749 46 749 46 916 46 916 46 918.3 48.8 921 51 921 52.7 921 54.3 921 56 921 fill=none stroke=edge strokeWidth=1.5
+lines/usr-libexec Path 46 748 46 748 46 749 46 749 46 749 46 963 46 963 46 965.3 48.8 968 51 968 52.7 968 54.3 968 56 968 fill=none stroke=edge strokeWidth=1.5
+lines/usr-local Path 46 748 46 748 46 749 46 749 46 749 46 1010 46 1010 46 1012.3 48.8 1015 51 1015 52.7 1015 54.3 1015 56 1015 fill=none stroke=edge strokeWidth=1.5
+lines/usr-sbin Path 46 748 46 748 46 749 46 749 46 749 46 1047 46 1047 46 1049.3 48.8 1052 51 1052 52.7 1052 54.3 1052 56 1052 fill=none stroke=edge strokeWidth=1.5
+lines/usr-share Path 46 748 46 748 46 749 46 749 46 749 46 1074 46 1074 46 1076.3 48.8 1079 51 1079 52.7 1079 54.3 1079 56 1079 fill=none stroke=edge strokeWidth=1.5
+lines/usr-src Path 46 748 46 748 46 749 46 749 46 749 46 1101 46 1101 46 1103.3 48.8 1106 51 1106 52.7 1106 54.3 1106 56 1106 fill=none stroke=edge strokeWidth=1.5
+lines/var-account Path 46 1148 46 1148 46 1149 46 1149 46 1149 46 1158 46 1158 46 1160.3 48.8 1163 51 1163 52.7 1163 54.3 1163 56 1163 fill=none stroke=edge strokeWidth=1.5
+lines/var-cache Path 46 1148 46 1148 46 1149 46 1149 46 1149 46 1185 46 1185 46 1187.3 48.8 1190 51 1190 52.7 1190 54.3 1190 56 1190 fill=none stroke=edge strokeWidth=1.5
+lines/var-crash Path 46 1148 46 1148 46 1149 46 1149 46 1149 46 1212 46 1212 46 1214.3 48.8 1217 51 1217 52.7 1217 54.3 1217 56 1217 fill=none stroke=edge strokeWidth=1.5
+lines/var-games Path 46 1148 46 1148 46 1149 46 1149 46 1149 46 1239 46 1239 46 1241.3 48.8 1244 51 1244 52.7 1244 54.3 1244 56 1244 fill=none stroke=edge strokeWidth=1.5
+lines/var-lib Path 46 1148 46 1148 46 1149 46 1149 46 1149 46 1266 46 1266 46 1268.3 48.8 1271 51 1271 52.7 1271 54.3 1271 56 1271 fill=none stroke=edge strokeWidth=1.5
+lines/var-local Path 46 1148 46 1148 46 1149 46 1149 46 1149 46 1293 46 1293 46 1295.3 48.8 1298 51 1298 52.7 1298 54.3 1298 56 1298 fill=none stroke=edge strokeWidth=1.5
+lines/var-lock Path 46 1148 46 1148 46 1149 46 1149 46 1149 46 1320 46 1320 46 1322.3 48.8 1325 51 1325 52.7 1325 54.3 1325 56 1325 fill=none stroke=edge strokeWidth=1.5
+lines/var-log Path 46 1148 46 1148 46 1149 46 1149 46 1149 46 1347 46 1347 46 1349.3 48.8 1352 51 1352 52.7 1352 54.3 1352 56 1352 fill=none stroke=edge strokeWidth=1.5
+lines/var-mail Path 46 1148 46 1148 46 1149 46 1149 46 1149 46 1374 46 1374 46 1376.3 48.8 1379 51 1379 52.7 1379 54.3 1379 56 1379 fill=none stroke=edge strokeWidth=1.5
+lines/var-opt Path 46 1148 46 1148 46 1149 46 1149 46 1149 46 1401 46 1401 46 1403.3 48.8 1406 51 1406 52.7 1406 54.3 1406 56 1406 fill=none stroke=edge strokeWidth=1.5
+lines/var-run Path 46 1148 46 1148 46 1149 46 1149 46 1149 46 1438 46 1438 46 1440.3 48.8 1443 51 1443 52.7 1443 54.3 1443 56 1443 fill=none stroke=edge strokeWidth=1.5
+lines/var-spool Path 46 1148 46 1148 46 1149 46 1149 46 1149 46 1475 46 1475 46 1477.3 48.8 1480 51 1480 52.7 1480 54.3 1480 56 1480 fill=none stroke=edge strokeWidth=1.5
+lines/var-tmp Path 46 1148 46 1148 46 1149 46 1149 46 1149 46 1512 46 1512 46 1514.3 48.8 1517 51 1517 52.7 1517 54.3 1517 56 1517 fill=none stroke=edge strokeWidth=1.5
+lines/var-yp Path 46 1148 46 1148 46 1149 46 1149 46 1149 46 1559 46 1559 46 1561.3 48.8 1564 51 1564 52.7 1564 54.3 1564 56 1564 fill=none stroke=edge strokeWidth=1.5
+entries/top Rect 16 84 24 24 fill=canvas
 entries/bin Rect 36 114 33 24 fill=canvas
 entries/boot Rect 36 144 44 24 fill=canvas
 entries/dev Rect 36 174 38 24 fill=canvas
-entries/etc Rect 36 204 35 24 fill=canvas
-entries/home Rect 36 234 50 24 fill=canvas
-entries/lib Rect 36 264 29 24 fill=canvas
-entries/libqual Rect 36 294 74 24 fill=canvas
-entries/media Rect 36 324 54 24 fill=canvas
-entries/mnt Rect 36 354 39 24 fill=canvas
-entries/opt Rect 36 384 36 24 fill=canvas
-entries/root Rect 36 414 41 24 fill=canvas
-entries/run Rect 36 444 35 24 fill=canvas
-entries/sbin Rect 36 474 41 24 fill=canvas
-entries/srv Rect 36 504 34 24 fill=canvas
-entries/tmp Rect 36 534 40 24 fill=canvas
-entries/usr Rect 36 564 34 24 fill=canvas
-entries/var Rect 36 864 35 24 fill=canvas
-entries/usr-bin Rect 56 591 33 24 fill=canvas
-entries/usr-games Rect 56 618 58 24 fill=canvas
-entries/usr-include Rect 56 645 62 24 fill=canvas
-entries/usr-lib Rect 56 672 29 24 fill=canvas
-entries/usr-libqual Rect 56 699 74 24 fill=canvas
-entries/usr-libexec Rect 56 726 63 24 fill=canvas
-entries/usr-local Rect 56 753 45 24 fill=canvas
-entries/usr-sbin Rect 56 780 41 24 fill=canvas
-entries/usr-share Rect 56 807 51 24 fill=canvas
-entries/usr-src Rect 56 834 34 24 fill=canvas
-entries/var-account Rect 56 891 68 24 fill=canvas
-entries/var-cache Rect 56 918 54 24 fill=canvas
-entries/var-crash Rect 56 945 51 24 fill=canvas
-entries/var-games Rect 56 972 58 24 fill=canvas
-entries/var-lib Rect 56 999 29 24 fill=canvas
-entries/var-local Rect 56 1026 45 24 fill=canvas
-entries/var-lock Rect 56 1053 42 24 fill=canvas
-entries/var-log Rect 56 1080 34 24 fill=canvas
-entries/var-mail Rect 56 1107 41 24 fill=canvas
-entries/var-opt Rect 56 1134 36 24 fill=canvas
-entries/var-run Rect 56 1161 35 24 fill=canvas
-entries/var-spool Rect 56 1188 50 24 fill=canvas
-entries/var-tmp Rect 56 1215 40 24 fill=canvas
-entries/var-yp Rect 56 1242 29 24 fill=canvas
-entries/top#label Text 26 101 middle "/" widths=7.1 font=14/600 "Geist ED" fill=text
+entries/etc Rect 36 204 35 44 fill=canvas
+entries/home Rect 36 254 50 24 fill=canvas
+entries/lib Rect 36 284 29 44 fill=canvas
+entries/libqual Rect 36 334 74 44 fill=canvas
+entries/media Rect 36 384 54 24 fill=canvas
+entries/mnt Rect 36 414 39 44 fill=canvas
+entries/opt Rect 36 464 36 44 fill=canvas
+entries/root Rect 36 514 41 44 fill=canvas
+entries/run Rect 36 564 35 44 fill=canvas
+entries/sbin Rect 36 614 41 24 fill=canvas
+entries/srv Rect 36 644 34 44 fill=canvas
+entries/tmp Rect 36 694 40 24 fill=canvas
+entries/usr Rect 36 724 34 24 fill=canvas
+entries/var Rect 36 1124 35 24 fill=canvas
+entries/usr-bin Rect 56 751 33 24 fill=canvas
+entries/usr-games Rect 56 778 58 44 fill=canvas
+entries/usr-include Rect 56 825 62 44 fill=canvas
+entries/usr-lib Rect 56 872 29 24 fill=canvas
+entries/usr-libqual Rect 56 899 74 44 fill=canvas
+entries/usr-libexec Rect 56 946 63 44 fill=canvas
+entries/usr-local Rect 56 993 45 44 fill=canvas
+entries/usr-sbin Rect 56 1040 41 24 fill=canvas
+entries/usr-share Rect 56 1067 51 24 fill=canvas
+entries/usr-src Rect 56 1094 34 24 fill=canvas
+entries/var-account Rect 56 1151 68 24 fill=canvas
+entries/var-cache Rect 56 1178 54 24 fill=canvas
+entries/var-crash Rect 56 1205 51 24 fill=canvas
+entries/var-games Rect 56 1232 58 24 fill=canvas
+entries/var-lib Rect 56 1259 29 24 fill=canvas
+entries/var-local Rect 56 1286 45 24 fill=canvas
+entries/var-lock Rect 56 1313 42 24 fill=canvas
+entries/var-log Rect 56 1340 34 24 fill=canvas
+entries/var-mail Rect 56 1367 41 24 fill=canvas
+entries/var-opt Rect 56 1394 36 24 fill=canvas
+entries/var-run Rect 56 1421 35 44 fill=canvas
+entries/var-spool Rect 56 1468 50 24 fill=canvas
+entries/var-tmp Rect 56 1495 40 44 fill=canvas
+entries/var-yp Rect 56 1542 29 44 fill=canvas
+entries/top#label Text 28 101 middle "/" widths=7.1 font=14/600 "Geist ED" fill=text
 entries/bin#label Text 52.5 131 middle "bin" widths=20.9 font=14/600 "Geist ED" fill=text
 entries/boot#label Text 58 161 middle "boot" widths=31.6 font=14/600 "Geist ED" fill=text
 entries/dev#label Text 55 191 middle "dev" widths=25.1 font=14/600 "Geist ED" fill=text
-entries/etc#label Text 53.5 221 middle "etc" widths=22.4 font=14/600 "Geist ED" fill=text
-entries/home#label Text 61 251 middle "home" widths=37.6 font=14/600 "Geist ED" fill=text2
-entries/lib#label Text 50.5 281 middle "lib" widths=16.6 font=14/600 "Geist ED" fill=text
-entries/libqual#label Text 73 311 middle "lib<qual>" widths=61.3 font=14/600 "Geist ED" fill=text2
-entries/media#label Text 63 341 middle "media" widths=41.3 font=14/600 "Geist ED" fill=text
-entries/mnt#label Text 55.5 371 middle "mnt" widths=26.9 font=14/600 "Geist ED" fill=text
-entries/opt#label Text 54 401 middle "opt" widths=23.1 font=14/600 "Geist ED" fill=text
-entries/root#label Text 56.5 431 middle "root" widths=28.6 font=14/600 "Geist ED" fill=text2
-entries/run#label Text 53.5 461 middle "run" widths=22.5 font=14/600 "Geist ED" fill=text
-entries/sbin#label Text 56.5 491 middle "sbin" widths=28.6 font=14/600 "Geist ED" fill=text
-entries/srv#label Text 53 521 middle "srv" widths=21.6 font=14/600 "Geist ED" fill=text
-entries/tmp#label Text 56 551 middle "tmp" widths=27.2 font=14/600 "Geist ED" fill=text
-entries/usr#label Text 53 581 middle "usr" widths=21.8 font=14/600 "Geist ED" fill=text
-entries/var#label Text 53.5 881 middle "var" widths=22 font=14/600 "Geist ED" fill=text
-entries/usr-bin#label Text 72.5 608 middle "bin" widths=20.9 font=14/600 "Geist ED" fill=text
-entries/usr-games#label Text 85 635 middle "games" widths=45.3 font=14/600 "Geist ED" fill=text2
-entries/usr-include#label Text 87 662 middle "include" widths=49.8 font=14/600 "Geist ED" fill=text2
-entries/usr-lib#label Text 70.5 689 middle "lib" widths=16.6 font=14/600 "Geist ED" fill=text
-entries/usr-libqual#label Text 93 716 middle "lib<qual>" widths=61.3 font=14/600 "Geist ED" fill=text2
-entries/usr-libexec#label Text 87.5 743 middle "libexec" widths=50.1 font=14/600 "Geist ED" fill=text2
-entries/usr-local#label Text 78.5 770 middle "local" widths=33 font=14/600 "Geist ED" fill=text
-entries/usr-sbin#label Text 76.5 797 middle "sbin" widths=28.6 font=14/600 "Geist ED" fill=text
-entries/usr-share#label Text 81.5 824 middle "share" widths=38.3 font=14/600 "Geist ED" fill=text
-entries/usr-src#label Text 73 851 middle "src" widths=21.6 font=14/600 "Geist ED" fill=text2
-entries/var-account#label Text 90 908 middle "account" widths=55.6 font=14/600 "Geist ED" fill=text2
-entries/var-cache#label Text 83 935 middle "cache" widths=41 font=14/600 "Geist ED" fill=text
-entries/var-crash#label Text 81.5 962 middle "crash" widths=38.1 font=14/600 "Geist ED" fill=text2
-entries/var-games#label Text 85 989 middle "games" widths=45.3 font=14/600 "Geist ED" fill=text2
-entries/var-lib#label Text 70.5 1016 middle "lib" widths=16.6 font=14/600 "Geist ED" fill=text
-entries/var-local#label Text 78.5 1043 middle "local" widths=33 font=14/600 "Geist ED" fill=text
-entries/var-lock#label Text 77 1070 middle "lock" widths=29.5 font=14/600 "Geist ED" fill=text
-entries/var-log#label Text 73 1097 middle "log" widths=21.3 font=14/600 "Geist ED" fill=text
-entries/var-mail#label Text 76.5 1124 middle "mail" widths=28.5 font=14/600 "Geist ED" fill=text2
-entries/var-opt#label Text 74 1151 middle "opt" widths=23.1 font=14/600 "Geist ED" fill=text
-entries/var-run#label Text 73.5 1178 middle "run" widths=22.5 font=14/600 "Geist ED" fill=text
-entries/var-spool#label Text 81 1205 middle "spool" widths=37.5 font=14/600 "Geist ED" fill=text
-entries/var-tmp#label Text 76 1232 middle "tmp" widths=27.2 font=14/600 "Geist ED" fill=text
-entries/var-yp#label Text 70.5 1259 middle "yp" widths=16.7 font=14/600 "Geist ED" fill=text2
+entries/etc#label Text 53.5 231 middle "etc" widths=22.4 font=14/600 "Geist ED" fill=text
+entries/home#label Text 61 271 middle "home" widths=37.6 font=14/600 "Geist ED" fill=text2
+entries/lib#label Text 50.5 311 middle "lib" widths=16.6 font=14/600 "Geist ED" fill=text
+entries/libqual#label Text 73 361 middle "lib<qual>" widths=61.3 font=14/600 "Geist ED" fill=text2
+entries/media#label Text 63 401 middle "media" widths=41.3 font=14/600 "Geist ED" fill=text
+entries/mnt#label Text 55.5 441 middle "mnt" widths=26.9 font=14/600 "Geist ED" fill=text
+entries/opt#label Text 54 491 middle "opt" widths=23.1 font=14/600 "Geist ED" fill=text
+entries/root#label Text 56.5 541 middle "root" widths=28.6 font=14/600 "Geist ED" fill=text2
+entries/run#label Text 53.5 591 middle "run" widths=22.5 font=14/600 "Geist ED" fill=text
+entries/sbin#label Text 56.5 631 middle "sbin" widths=28.6 font=14/600 "Geist ED" fill=text
+entries/srv#label Text 53 671 middle "srv" widths=21.6 font=14/600 "Geist ED" fill=text
+entries/tmp#label Text 56 711 middle "tmp" widths=27.2 font=14/600 "Geist ED" fill=text
+entries/usr#label Text 53 741 middle "usr" widths=21.8 font=14/600 "Geist ED" fill=text
+entries/var#label Text 53.5 1141 middle "var" widths=22 font=14/600 "Geist ED" fill=text
+entries/usr-bin#label Text 72.5 768 middle "bin" widths=20.9 font=14/600 "Geist ED" fill=text
+entries/usr-games#label Text 85 805 middle "games" widths=45.3 font=14/600 "Geist ED" fill=text2
+entries/usr-include#label Text 87 852 middle "include" widths=49.8 font=14/600 "Geist ED" fill=text2
+entries/usr-lib#label Text 70.5 889 middle "lib" widths=16.6 font=14/600 "Geist ED" fill=text
+entries/usr-libqual#label Text 93 926 middle "lib<qual>" widths=61.3 font=14/600 "Geist ED" fill=text2
+entries/usr-libexec#label Text 87.5 973 middle "libexec" widths=50.1 font=14/600 "Geist ED" fill=text2
+entries/usr-local#label Text 78.5 1020 middle "local" widths=33 font=14/600 "Geist ED" fill=text
+entries/usr-sbin#label Text 76.5 1057 middle "sbin" widths=28.6 font=14/600 "Geist ED" fill=text
+entries/usr-share#label Text 81.5 1084 middle "share" widths=38.3 font=14/600 "Geist ED" fill=text
+entries/usr-src#label Text 73 1111 middle "src" widths=21.6 font=14/600 "Geist ED" fill=text2
+entries/var-account#label Text 90 1168 middle "account" widths=55.6 font=14/600 "Geist ED" fill=text2
+entries/var-cache#label Text 83 1195 middle "cache" widths=41 font=14/600 "Geist ED" fill=text
+entries/var-crash#label Text 81.5 1222 middle "crash" widths=38.1 font=14/600 "Geist ED" fill=text2
+entries/var-games#label Text 85 1249 middle "games" widths=45.3 font=14/600 "Geist ED" fill=text2
+entries/var-lib#label Text 70.5 1276 middle "lib" widths=16.6 font=14/600 "Geist ED" fill=text
+entries/var-local#label Text 78.5 1303 middle "local" widths=33 font=14/600 "Geist ED" fill=text
+entries/var-lock#label Text 77 1330 middle "lock" widths=29.5 font=14/600 "Geist ED" fill=text
+entries/var-log#label Text 73 1357 middle "log" widths=21.3 font=14/600 "Geist ED" fill=text
+entries/var-mail#label Text 76.5 1384 middle "mail" widths=28.5 font=14/600 "Geist ED" fill=text2
+entries/var-opt#label Text 74 1411 middle "opt" widths=23.1 font=14/600 "Geist ED" fill=text
+entries/var-run#label Text 73.5 1448 middle "run" widths=22.5 font=14/600 "Geist ED" fill=text
+entries/var-spool#label Text 81 1485 middle "spool" widths=37.5 font=14/600 "Geist ED" fill=text
+entries/var-tmp#label Text 76 1522 middle "tmp" widths=27.2 font=14/600 "Geist ED" fill=text
+entries/var-yp#label Text 70.5 1569 middle "yp" widths=16.7 font=14/600 "Geist ED" fill=text2
+entries/bin#note Text 146 131 start "Essential command binaries" widths=182.2 font=14/400/italic "Geist ED" fill=text2
+entries/boot#note Text 146 161 start "Static files of the boot loader" widths=189.9 font=14/400/italic "Geist ED" fill=text2
+entries/dev#note Text 146 191 start "Device files" widths=75.3 font=14/400/italic "Geist ED" fill=text2
+entries/etc#note Text 146 221 start "Host-specific\nsystem configuration" widths=87.8 138.4 font=14/400/italic leading=20 "Geist ED" fill=text2
+entries/home#note Text 146 271 start "User home directories (optional)" widths=207.3 font=14/400/italic "Geist ED" fill=text2
+entries/lib#note Text 146 301 start "Essential shared libraries\nand kernel modules" widths=163.3 127.9 font=14/400/italic leading=20 "Geist ED" fill=text2
+entries/libqual#note Text 146 351 start "Alternate format essential\nshared libraries (optional)" widths=171 164.5 font=14/400/italic leading=20 "Geist ED" fill=text2
+entries/media#note Text 146 401 start "Mount point for removable media" widths=216.4 font=14/400/italic "Geist ED" fill=text2
+entries/mnt#note Text 146 431 start "Mount point for mounting\na filesystem temporarily" widths=166.6 157.9 font=14/400/italic leading=20 "Geist ED" fill=text2
+entries/opt#note Text 146 481 start "Add-on application\nsoftware packages" widths=123.5 125.3 font=14/400/italic leading=20 "Geist ED" fill=text2
+entries/root#note Text 146 531 start "Home directory for the\nroot user (optional)" widths=147.9 122.9 font=14/400/italic leading=20 "Geist ED" fill=text2
+entries/run#note Text 146 581 start "Data relevant to\nrunning processes" widths=104.7 119.8 font=14/400/italic leading=20 "Geist ED" fill=text2
+entries/sbin#note Text 146 631 start "Essential system binaries" widths=165.5 font=14/400/italic "Geist ED" fill=text2
+entries/srv#note Text 146 661 start "Data for services\nprovided by this system" widths=110.6 155.5 font=14/400/italic leading=20 "Geist ED" fill=text2
+entries/tmp#note Text 146 711 start "Temporary files" widths=101.4 font=14/400/italic "Geist ED" fill=text2
+entries/usr#note Text 146 741 start "Secondary hierarchy" widths=134 font=14/400/italic "Geist ED" fill=text2
+entries/var#note Text 146 1141 start "Variable data" widths=86.2 font=14/400/italic "Geist ED" fill=text2
+entries/usr-bin#note Text 146 768 start "Most user commands" widths=140.2 font=14/400/italic "Geist ED" fill=text2
+entries/usr-games#note Text 146 795 start "Games and educational\nbinaries (optional)" widths=152.2 115.5 font=14/400/italic leading=20 "Geist ED" fill=text2
+entries/usr-include#note Text 146 842 start "Header files included\nby C programs" widths=137.4 95.2 font=14/400/italic leading=20 "Geist ED" fill=text2
+entries/usr-lib#note Text 146 889 start "Libraries" widths=56.7 font=14/400/italic "Geist ED" fill=text2
+entries/usr-libqual#note Text 146 916 start "Alternate Format\nLibraries (optional)" widths=111.5 120.8 font=14/400/italic leading=20 "Geist ED" fill=text2
+entries/usr-libexec#note Text 146 963 start "Binaries run by other\nprograms (optional)" widths=135.3 126.6 font=14/400/italic leading=20 "Geist ED" fill=text2
+entries/usr-local#note Text 146 1010 start "Local hierarchy (empty\nafter main installation)" widths=148.6 146.6 font=14/400/italic leading=20 "Geist ED" fill=text2
+entries/usr-sbin#note Text 146 1057 start "Non-vital system binaries" widths=166.4 font=14/400/italic "Geist ED" fill=text2
+entries/usr-share#note Text 146 1084 start "Architecture-independent data" widths=202 font=14/400/italic "Geist ED" fill=text2
+entries/usr-src#note Text 146 1111 start "Source code (optional)" widths=145.2 font=14/400/italic "Geist ED" fill=text2
+entries/var-account#note Text 146 1168 start "Process accounting logs (optional)" widths=223.4 font=14/400/italic "Geist ED" fill=text2
+entries/var-cache#note Text 146 1195 start "Application cache data" widths=148.8 font=14/400/italic "Geist ED" fill=text2
+entries/var-crash#note Text 146 1222 start "System crash dumps (optional)" widths=200.8 font=14/400/italic "Geist ED" fill=text2
+entries/var-games#note Text 146 1249 start "Variable game data (optional)" widths=189.9 font=14/400/italic "Geist ED" fill=text2
+entries/var-lib#note Text 146 1276 start "Variable state information" widths=169.7 font=14/400/italic "Geist ED" fill=text2
+entries/var-local#note Text 146 1303 start "Variable data for /usr/local" widths=176.9 font=14/400/italic "Geist ED" fill=text2
+entries/var-lock#note Text 146 1330 start "Lock files" widths=63.4 font=14/400/italic "Geist ED" fill=text2
+entries/var-log#note Text 146 1357 start "Log files and directories" widths=156.9 font=14/400/italic "Geist ED" fill=text2
+entries/var-mail#note Text 146 1384 start "User mailbox files (optional)" widths=180.6 font=14/400/italic "Geist ED" fill=text2
+entries/var-opt#note Text 146 1411 start "Variable data for /opt" widths=140.6 font=14/400/italic "Geist ED" fill=text2
+entries/var-run#note Text 146 1438 start "Data relevant to\nrunning processes" widths=104.7 119.8 font=14/400/italic leading=20 "Geist ED" fill=text2
+entries/var-spool#note Text 146 1485 start "Application spool data" widths=145.2 font=14/400/italic "Geist ED" fill=text2
+entries/var-tmp#note Text 146 1512 start "Temporary files preserved\nbetween system reboots" widths=170.5 162 font=14/400/italic leading=20 "Geist ED" fill=text2
+entries/var-yp#note Text 146 1559 start "Network Information Service\n(NIS) database files (optional)" widths=188.2 190.1 font=14/400/italic leading=20 "Geist ED" fill=text2

@@ -29,6 +29,7 @@ import type * as Board from "../Board.ts"
 import * as Diagram from "../Diagram.ts"
 import { pressedAt, viewOf } from "../internal/board.ts"
 import type { Viewed } from "../internal/board.ts"
+import { hash } from "../internal/hash.ts"
 import { pathData, safeHref } from "../internal/scene.ts"
 import type * as Look from "../Look.ts"
 import * as Motion from "../Motion.ts"
@@ -308,7 +309,9 @@ const forms = <Msg>(
   o: Options
 ) => {
   const sorted = [...drawings].sort((a, b) => a.from - b.from)
-  const name = (i: number) => `ed-r${i}-${num(sorted[i]?.from ?? 0)}`
+  // Named for the drawing's breakpoints: a drawing beside it on the page with others takes none of its rules.
+  const scope = hash(sorted.map((d) => d.from).join())
+  const name = (i: number) => `ed-r${i}-${scope}`
   const rules = sorted.map((d, i) => {
     const next = sorted[i + 1]
     const q = [i === 0 ? "" : `(min-width:${num(d.from)}px)`, next ? `(max-width:${num(next.from - 0.02)}px)` : ""]
@@ -346,6 +349,8 @@ interface Zoom {
   readonly scale: number
 }
 const UNZOOMED: Zoom = { x: 0, y: 0, scale: 1 }
+/** A zoom in words, for the live region. */
+const zoomSaid = (z: Zoom) => `Zoomed to ${Math.round(z.scale * 100)}%.`
 
 /** Zoomed by `by` about a point of the box, between 1 and 8 times, and panned so a quarter of the room still shows it. */
 const zoomed = (z: Zoom, scene: Scene.Scene, by: number, at: Scene.Point, pan: Scene.Point = { x: 0, y: 0 }): Zoom => {
@@ -414,6 +419,7 @@ const LiveMessage = /*#__PURE__*/ UiSchema.TaggedEnum({
   Pressed: { key: Key, shift: Schema.Boolean },
   Zoomed: { by: Schema.Finite, x: Schema.Finite, y: Schema.Finite },
   Unzoomed: {},
+  Focused: {},
   Resized: { width: Schema.Finite, sizes: Sizes },
   Changed: { seen: Schema.Number },
   Ticked: { delta: Schema.Finite },
@@ -482,24 +488,30 @@ const copied = (png: () => Effect.Effect<Uint8Array, Png.PngError | Text.FontErr
     )
   })
 
-/** The part's words for the live region: its label, else its key. */
-const labelOf = (scene: Scene.Scene, part: string) => Scene.parts(scene).find((p) => p.part === part)?.label ?? part
+/** The part's words for the live region: its label; else a line's, from one end's words to the other's; else its id. */
+const labelOf = (scene: Scene.Scene, part: string): string => {
+  const [all, idOf] = [boxesOf(scene), (key: string) => key.slice(key.indexOf("/") + 1)]
+  const name = (key: string) => ((all.get(key)?.label ?? key) === key ? idOf(key) : all.get(key)?.label ?? key)
+  const end = (id: string) => name([...all.keys()].find((k) => idOf(k) === id && !k.includes("->")) ?? id)
+  const [from = "", to] = idOf(part).replace(/#\d+$/, "").split("->")
+  return name(part) !== idOf(part) || to === undefined ? name(part) : `the line from ${end(from)} to ${end(to)}`
+}
 
 /** What changed, in words: the place a drop lands, the part held, the part pinned or selected, or the pin let go. */
 const sayOf = (s: Board.State<unknown>, pin: boolean, gone: string | undefined): string => {
   if (s.drag !== undefined) {
     return s.drag.frame.choice?.label ?? `Holding ${labelOf(s.scene, s.drag.part)}. ${SAID.held}`
   }
-  const part = s.selection[0]
-  if (part !== undefined) return `${labelOf(s.scene, part)}${pin ? ", pinned." : ` selected. ${SAID.picked}`}`
-  return pin && gone !== undefined ? `${labelOf(s.scene, gone)}, unpinned.` : ""
+  const [part, cap] = [s.selection[0], (t: string) => t.replace(/^the line /, "The line ")]
+  if (part !== undefined) return cap(`${labelOf(s.scene, part)}${pin ? ", pinned." : ` selected. ${SAID.picked}`}`)
+  return pin && gone !== undefined ? cap(`${labelOf(s.scene, gone)}, unpinned.`) : ""
 }
 
 /** The parts a pin keeps lit: the part, the lines that touch it and their other ends, the parts that hold it. */
 /** Each part's role and box (all its marks), in reading order, once per scene. */
 const boxes = /*#__PURE__*/ new WeakMap<
   Scene.Scene,
-  Map<string, { readonly role: Scene.Role; readonly box: Scene.Box }>
+  Map<string, { readonly role: Scene.Role; readonly label: string; readonly box: Scene.Box }>
 >()
 const boxesOf = (scene: Scene.Scene) => {
   const known = boxes.get(scene) ?? new Map(Scene.parts(scene).map((p) => [p.part, p]))
@@ -667,7 +679,10 @@ const Live = /*#__PURE__*/ Html.component({
     walk: /*#__PURE__*/ Schema.optional(Schema.Finite),
     /** The part the live region last named as selected, and its words. */
     last: /*#__PURE__*/ Schema.optional(Schema.String),
-    said: Schema.String
+    said: Schema.String,
+    /** The part a drag held at the last change, and the words of what a drop would land on (none: it goes back). */
+    held: /*#__PURE__*/ Schema.optional(Schema.String),
+    lands: /*#__PURE__*/ Schema.optional(Schema.String)
   }),
   message: LiveMessage
 }).make({
@@ -688,17 +703,21 @@ const Live = /*#__PURE__*/ Html.component({
           ? $.evolve({ zoom: () => next, pan: () => ({ x, y }) })
           : run.evolve({ pan: () => undefined })
       }
+      // A pointer cancelled puts a held part back, as Escape does.
+      if (phase === "Cancel") return run.evolve({ lands: () => undefined })
       return phase === "Down" ? run.evolve({ walk: () => undefined }) : run
     },
     Pressed: ($, { key, shift }) =>
-      $.run(commandsOf($.props.board).key.make({ key, shift })).evolve({ walk: () => undefined }),
+      $.run(commandsOf($.props.board).key.make({ key, shift }))
+        .evolve({ walk: () => undefined, lands: (l) => (key === "Escape" ? undefined : l) }),
     Zoomed: ($, { by, x, y }) => {
       const [scene, zoomBy] = [viewOf($.props.board)?.onScreen(), $.props.zoom?.zoomed]
-      return scene === undefined || zoomBy === undefined
-        ? $.model
-        : $.evolve({ zoom: (z) => zoomBy(z, scene, by, { x, y }) })
+      const z = scene === undefined || zoomBy === undefined ? undefined : zoomBy($.model.zoom, scene, by, { x, y })
+      return z === undefined ? $.model : $.evolve({ zoom: () => z, said: () => zoomSaid(z) })
     },
-    Unzoomed: ($) => $.evolve({ zoom: () => UNZOOMED }),
+    Unzoomed: ($) => $.evolve({ zoom: () => UNZOOMED, said: () => zoomSaid(UNZOOMED) }),
+    // Focus from the keyboard (Tab) says how the keys walk the board, since Tab itself moves on.
+    Focused: ($) => $.evolve({ said: () => `Arrow keys choose a part. ${SAID.picked}` }),
     Copy: ($) => {
       const [v, write] = [viewOf($.props.board), $.props.copy?.copy]
       return v === undefined || write === undefined
@@ -711,9 +730,16 @@ const Live = /*#__PURE__*/ Html.component({
       const v = viewOf($.props.board)
       const s = v?.state()
       if (v === undefined || s === undefined) return $.evolve({ seen: () => seen })
-      const part = s.drag === undefined ? s.selection[0] : undefined
-      const said = sayOf(s, v.pin, part === undefined ? $.model.last : undefined)
-      return $.evolve({ seen: () => seen, last: () => part, said: () => said })
+      const [{ held, last }, drag] = [$.model, s.drag]
+      const [part, choice] = [drag === undefined ? s.selection[0] : undefined, drag?.frame.choice]
+      // A drag just ended says where its part went, which stands while that part stays selected.
+      const said = drag === undefined && held !== undefined
+        ? `${labelOf(s.scene, held)} ${$.model.lands === undefined ? "put back" : "dropped"}.`
+        : part !== undefined && part === last
+        ? $.model.said
+        : sayOf(s, v.pin, part === undefined ? last : undefined)
+      const [hold, lands] = [drag?.part, choice === undefined || choice.key === "stay" ? undefined : choice.label]
+      return $.evolve({ seen: () => seen, last: () => part, said: () => said, held: () => hold, lands: () => lands })
     },
     Ticked: ($, { delta }) => {
       const s = viewOf($.props.board)?.state()
@@ -780,6 +806,7 @@ const Live = /*#__PURE__*/ Html.component({
       ctrl || meta
         ? (h.props.copy !== undefined && key.toLowerCase() === "c" ? LiveMessage.Copy() : undefined)
         : keyOf(key, shift, zooms !== undefined, scene), { preventDefault: true })
+      .on("focus", ({ focusVisible }) => (focusVisible ? LiveMessage.Focused() : undefined))
       .onMount((zooms?.gestures ?? Gestures)())
       .children(
         ...drawing,

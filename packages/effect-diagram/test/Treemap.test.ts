@@ -167,4 +167,54 @@ classDef hot fill:#f96,stroke-width:2px,font-size:20px;`)
       expect([words(scene, "nodes/testing#label"), words(scene, "nodes/testing#value")]).toEqual(["testing", "1,382"])
     }
   })
+
+  it("breaks a long name at a natural boundary, keeps each label in its cell, and draws every name its cell holds", () => {
+    // Fifty files of a bundle (the docs' treemap-types-bundle): at 390 px "networ-k.ts", "Homelan-d", labels wider
+    // than their cells, and small cells that could hold a short name at the caption size dropping it.
+    const files = [
+      "Diagram.ts Scene.ts Layout.ts Problem.ts Text.ts Look.ts Motion.ts Track.ts Scale.ts Drag.ts Board.ts Grammar.ts",
+      "network.ts pipeline.ts geist.ts hash.ts grammar.ts text.ts schemas.ts sliced.ts served.ts manual.ts streams.ts",
+      "OrderedCollectionPage SchemaRepresentation HttpClientRequest observability persistence Homeland Wardley workflow",
+      "layered.ts stress.ts radial.ts tree.ts grid.ts order.ts compact.ts packing.ts ui io fs os vm db id"
+    ].map((line) => line.split(" "))
+    const m: Model = {
+      nodes: files.flatMap((names, s) => [
+        { id: `s${s}`, name: ["src", "internal", "types", "engines"][s] ?? "" },
+        ...names.map((name, i) => ({ id: `f${s}_${i}`, name, parent: `s${s}`, value: Math.round(4000 / (s + i + 1)) }))
+      ])
+    }
+    const named = new Map(m.nodes.map((n) => [n.id, n.name ?? n.id]))
+    for (const width of [390, 1440]) {
+      const { problems, scene } = Effect.runSync(
+        Diagram.draw(Treemap)(m, { width }).pipe(Effect.provideService(Text.TextMetrics, Text.metricsBuiltin))
+      )
+      const labels = scene.marks.flatMap((k) => (k._tag === "Text" && k.id.endsWith("#label") ? [k] : []))
+      const caption = labels.map((k) => k.font).reduce((a, b) => (b.size < a.size ? b : a))
+      const measure = Effect.runSync(Text.metricsBuiltin.prepare([caption]))
+      for (const k of labels) {
+        const [id, cell] = [k.id.slice(6, -6), rect(scene, k.id.slice(6, -6))]
+        if (id.startsWith("s") || cell === undefined) continue
+        expect(Math.max(...k.widths), `${id}'s label at ${width}`).toBeLessThanOrEqual(cell.width - 8 + 0.01)
+        for (const line of k.lines) {
+          expect(line.length >= 3 || line === named.get(id), `"${line}" of ${named.get(id)} at ${width}`).toBe(true)
+        }
+      }
+      expect(problems.filter((p) => p.code === "overlap")).toEqual([])
+      for (const p of problems.filter((p) => p.code === "omitted" && p.message.includes("name is not drawn"))) {
+        const [id, cell] = [p.at.slice(7), rect(scene, p.at.slice(7))]
+        const box = measure({ text: named.get(id) ?? id, font: caption })
+        const holds = cell !== undefined && box.width <= cell.width - 8 && cell.height - 4 >= box.height
+        expect(holds, `${named.get(id)} dropped at ${width} from ${cell?.width}x${cell?.height}`).toBe(false)
+      }
+    }
+  })
+
+  it("keeps its cells where they tile, saying why it honours no Nudge", () => {
+    // It said every rule unhonored with no reason, and the declarations said every type honours `Nudge`.
+    const m = model(docs[0] ?? "")
+    const { problems } = draw({ ...m, layout: { rules: [{ _tag: "Nudge", targets: ["x"], dx: 1 }] } })
+    expect(problems.filter((p) => p.at.startsWith("/layout/")).map((p) => [p.code, p.message])).toEqual([
+      ["unhonored", "a treemap places its parts itself and honours no Nudge rule: its cells tile the room by value"]
+    ])
+  })
 })

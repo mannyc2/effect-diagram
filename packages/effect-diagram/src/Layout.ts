@@ -10,7 +10,8 @@
  * 5. Per group: a group laid out on its own, in its own direction, by its own engine, so layouts mix.
  * 6. A custom engine: any `Engine` value; it lists the rules it honours. An engine that waits (ELK: elkjs's
  *    `layout()` returns a Promise) is an `EffectEngine`, which `Diagram.draw` awaits.
- * 7. Manual: pins on every part, or `Nudge` offsets after placement, which every type honours.
+ * 7. Manual: pins on every part, or `Nudge` offsets after placement, which every type honours but those whose
+ *    places are their meaning (packet's bit grid, railroad's track, treemap's tiling), which say it is unhonored.
  *
  * Rules address parts by id or by `Part.Select`, so one vocabulary works on all 33 types. Each engine lists the
  * rules it honours; any other comes back as `unhonored` with a fix naming an engine that honours it, a rule it
@@ -51,7 +52,11 @@ export const Rule = /*#__PURE__*/ Schema.TaggedUnion({
     y: /*#__PURE__*/ Schema.optionalKey(Schema.Finite),
     form: /*#__PURE__*/ Schema.optionalKey(Schema.String)
   },
-  /** Move parts after placement, in em. Every type honours it, labels included. */
+  /**
+   * Move parts after placement, in em, labels included; a line follows the parts it joins. Every type honours it
+   * but packet, railroad and treemap, whose places are their meaning (a bit grid, a track, cells that tile): they
+   * say it is `unhonored`, and why.
+   */
   Nudge: {
     targets: Targets,
     dx: /*#__PURE__*/ Schema.optionalKey(Schema.Finite),

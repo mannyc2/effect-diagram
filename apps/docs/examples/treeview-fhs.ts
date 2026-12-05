@@ -4,11 +4,11 @@ import { dataJson } from "../src/files.ts"
 
 const Row = Schema.Struct({ dir: Schema.String, description: Schema.String })
 const Table = Schema.Struct({ required: Schema.Array(Row), options: Schema.Array(Row) })
+const quote = Schema.encodeSync(Schema.fromJsonString(Schema.String))
 const { data, value } = dataJson("fhs-3.0.json", Schema.Struct({ root: Table, usr: Table, var: Table }))
 
 // The specification's tables for /, /usr and /var, in the order `ls` lists them; a specific option is muted by a look
-// rule. Each description stays in the data and out of the drawing: a tree view writes notes on one line after the
-// widest name, so the standard's descriptions would make it scroll 172 px at 390.
+// rule. Each directory's description is its note, which the tree view wraps in the room after the widest name.
 const id = (parent: string, dir: string) => `${parent === "" ? "" : `${parent}-`}${dir.replace(/\W/g, "")}`
 const entries = (parent: string, t: typeof Table.Type) =>
   [...t.required.map((r) => ({ ...r, option: false })), ...t.options.map((r) => ({ ...r, option: true }))]
@@ -18,6 +18,7 @@ const entries = (parent: string, t: typeof Table.Type) =>
       `    name: "${r.dir}"`,
       `    parent: ${parent === "" ? "top" : parent}`,
       "    kind: directory",
+      `    note: ${quote(r.description)}`,
       ...(r.option ? ["    class: option"] : [])
     ])
 const opened = (dir: "usr" | "var") => {
@@ -40,7 +41,7 @@ export default Example.make({
     at: "2026-12-04"
   },
   story:
-    `/bin to /var as the standard lays them out: ${value.root.required.length} directories required at the top and ${value.root.options.length} optional, then those inside /usr and /var, the optional ones muted.`,
+    `/bin to /var as the standard lays them out, each with its description: ${value.root.required.length} directories required at the top and ${value.root.options.length} optional, then those inside /usr and /var, the optional ones muted.`,
   format: "yaml",
   data: [data],
   text: [

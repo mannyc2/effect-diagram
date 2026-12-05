@@ -5,6 +5,9 @@
  * its kind of practice (unless `showDescriptions` is false), then its items as boxes; confusion shows three items and
  * counts the rest (`omitted`). A move is an arrow bowing away from the middle, its words on a pill. One form,
  * `quarters`: in a room a quarter is at most half of it, and grows taller, not wider, to keep its words off the oval.
+ * Rules: `Nudge` moves an item, or a domain's or a move's words; the regions and the moves' lines, the framework's
+ * geometry, stay, and every other rule is `unhonored`. The look's rules paint a region, an item, a move's line and
+ * words.
  *
  * Portions ported from Pele 1.13.0 (src/diagrams/cynefin/render.ts, boundaries.ts), Copyright (c) 2026 kepano, MIT
  * License; the licence's text is in test/corpus/LICENSE-pele.
@@ -13,9 +16,10 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
+import { styled } from "../../internal/order.ts"
 import * as Run from "../../internal/run.ts"
 import * as Scenes from "../../internal/scene.ts"
-import { honorsNone } from "../../internal/unhonored.ts"
+import { nudge } from "../../internal/unhonored.ts"
 import type * as Look from "../../Look.ts"
 import type * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
@@ -348,8 +352,20 @@ export const drawing: Diagram.Drawing<Cynefin> = (model, context) => {
   const title = model.title ? context.measure({ text: model.title, font: head, maxWidth: max }) : undefined
   const top = title === undefined ? 0 : title.height + 16
   const marks = [...ground(g, model.seed || 7919), ...[...g.blocks.values()].flatMap((b) => place(g.k, b)), ...moves(g)]
-  const empty = Scenes.empty(Math.max(g.w, title?.width ?? 0) + 2 * margin, top + g.h + 2 * margin)
-  const body = Scenes.translate({ ...empty, marks }, { x: margin, y: margin + top })
+  // The author's nudges move items and words; the domains' regions and the moves' lines, which the framework's
+  // geometry draws, stay. Then the look's rules: a region's or an item's fill and stroke (a region's id is shorter
+  // than its part's, so it reads as the part's own shape), a move's line, words' colour.
+  const keyed = (["domains", "items", "moves"] as const).flatMap((c) =>
+    model[c].map((e) => [c, e.id, e, `${c}/${e.id}`] as const)
+  )
+  const fixed = (k: Scene.Mark) => k.role === "group" || k.role === "edge"
+  const moved = nudge("cynefin", context, { marks, points: {} }, { parts: keyed, fixed })
+  const look = styled(context.look, "cynefin", () => keyed, model.look?.rules, /^$/)
+  const b = Scenes.bounds(moved.marks)
+  const [x0, y0] = [Math.min(0, b.x), Math.min(0, b.y)]
+  const [w, h] = [Math.max(g.w, b.x + b.width) - x0, Math.max(g.h, b.y + b.height) - y0]
+  const empty = Scenes.empty(Math.max(w, title?.width ?? 0) + 2 * margin, top + h + 2 * margin)
+  const body = Scenes.translate({ ...empty, marks: look.paint(moved.marks) }, { x: margin - x0, y: margin + top - y0 })
   const heading = title === undefined ? [] : [g.k.text("title", undefined, title, head, [margin, margin])]
   return Run.done({
     ...body,
@@ -357,8 +373,8 @@ export const drawing: Diagram.Drawing<Cynefin> = (model, context) => {
     title: model.title ?? "",
     description: model.description ?? describe(model),
     marks: [...heading.map((h): Scene.Mark => ({ ...h, role: "title", anchor: "start" })), ...body.marks],
-    layout: honorsNone("cynefin", context.settings.rules),
-    fit: { ...body.fit, problems: g.k.problems }
+    layout: moved.problems,
+    fit: { ...body.fit, problems: [...g.k.problems, ...look.problems] }
   })
 }
 

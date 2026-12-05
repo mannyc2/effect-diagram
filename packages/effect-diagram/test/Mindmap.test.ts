@@ -117,6 +117,52 @@ a second line\`"]`)
     rows.slice(1).forEach((y, i) => expect(y).toBeGreaterThan(rows[i] ?? 0))
   })
 
+  it("meets a branch before the root on the side facing it, its line crossing no label, as a branch after it", () => {
+    // mindmap-owasp-top10 and three more docs examples at 1440: the left half's lines ended at a box's top or bottom
+    // centre and crossed their siblings' labels.
+    const names = ["Broken access", "Cryptographic failures", "Injection", "Insecure design", "Misconfiguration"]
+    const lines = [...names, ...names.map((b) => `${b} too`)].flatMap((b, i) => [
+      `    b${i}[${b}]`,
+      `      l${i}a(one idea)`,
+      `      l${i}b(another)`
+    ])
+    const m = model(["mindmap", "  root((OWASP Top 10))", ...lines].join("\n"))
+    const { scene } = draw(m)
+    expect(scene.fit.form).toBe("two-sided")
+    const x = (id: string) => scene.points[`nodes/${id}`]?.x ?? NaN
+    const before = m.nodes.filter((n) => n.parent === "root" && x(n.id) < x("root")).map((n) => n.id)
+    expect(before.length).toBeGreaterThan(2)
+    // Each label's box, and points along each line's curve (a start, then control, control, end).
+    const labels = scene.marks.flatMap((k) => {
+      if (k._tag !== "Text" || k.role !== "label") return []
+      const w = Math.max(...k.widths)
+      const left = k.anchor === "middle" ? k.x - w / 2 : k.anchor === "end" ? k.x - w : k.x
+      return [{ part: k.part, left, top: k.y - k.font.size, w, h: k.lines.length * k.font.size }]
+    })
+    const along = (p: ReadonlyArray<number>) =>
+      Array.from({ length: Math.floor((p.length - 2) / 6) * 17 }, (_, j) => {
+        const [i, t] = [6 * Math.floor(j / 17), (j % 17) / 16]
+        const at = (k: number) => p[i + k] ?? 0
+        const b = (k: number) =>
+          (1 - t) ** 3 * at(k) + 3 * (1 - t) ** 2 * t * at(k + 2) + 3 * (1 - t) * t ** 2 * at(k + 4) +
+          t ** 3 * at(k + 6)
+        return [b(0), b(1)] as const
+      })
+    for (const n of m.nodes.filter((n) => n.parent !== undefined)) {
+      const line = scene.marks.find((k) => k.part === `nodes/${n.id}` && k.role === "edge")
+      const p = line?._tag === "Path" ? Array.from(line.outline.points) : []
+      const [ex, ey, b] = [p[p.length - 2] ?? NaN, p[p.length - 1] ?? NaN, box(scene, `nodes/${n.id}`)]
+      if (b !== undefined && before.includes(n.id)) {
+        expect([Math.round(ex), ey >= b.y && ey <= b.y + b.height], n.id).toEqual([Math.round(b.x + b.width), true])
+      }
+      const crossed = labels.filter((l) =>
+        l.part !== `nodes/${n.id}` &&
+        along(p).some(([px, py]) => px > l.left + 1 && px < l.left + l.w - 1 && py > l.top + 1 && py < l.top + l.h - 1)
+      )
+      expect(crossed.map((l) => l.part), `${n.id}'s line`).toEqual([])
+    }
+  })
+
   it("passes its two-sided form by unlaid where it can neither fit nor scale, drawing what the full ladder draws", () => {
     const m = model(docs[0] ?? "")
     let laid = 0

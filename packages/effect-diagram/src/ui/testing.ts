@@ -25,6 +25,7 @@ import type * as Text from "../Text.ts"
 import { BoardView } from "./BoardView.ts"
 
 const KEY = { code: "", shift: false, ctrl: false, alt: false, meta: false, composing: false, repeat: false }
+const FOCUS = { focusVisible: true }
 
 /**
  * A mounted `BoardView` and the hands that drive it. Every action settles the test host and the board before it
@@ -54,6 +55,8 @@ export interface TestBoard<M> {
   readonly zoomKey: (key: "+" | "0") => Effect.Effect<void, Play.StepError>
   /** Control or Command with C at the board's box: its picture to the clipboard through the view's `copy`. */
   readonly copy: Effect.Effect<void, Play.StepError>
+  /** Tab onto the board's box: focus from the keyboard, its ring showing. */
+  readonly focus: Effect.Effect<void, Play.StepError>
   /** The live region's words. */
   readonly said: () => string
   /** What the last action cost: the draws it ran (a drag's renders among them), the frames it showed, and the states the last press reached. */
@@ -168,6 +171,7 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>) =>
       pinch: zoomBy,
       zoomKey: (key) => act(fire(key)),
       copy: act(fire("c", true)),
+      focus: act(Effect.sync(() => Locator.fire(root.get(Locator.attr("role", "application")), "focus", FOCUS))),
       said: () => Locator.textOf(root.get(Locator.attr("role", "status"))),
       cost: () => {
         const now = counts()

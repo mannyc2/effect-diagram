@@ -97,7 +97,9 @@ const kit = (model: Mindmap, context: Diagram.Context) => {
       })
       for (const c of list.slice(cut)) before.add(c.id)
       const back = list.slice(cut).map((c) => `lines/${c.id}`)
+      // A branch before the root meets its line on the side that faces the root, as a branch after it does.
       if (back.length > 0) rules.push({ _tag: "Port", lines: back, end: "from", side: "before" })
+      if (back.length > 0) rules.push({ _tag: "Port", lines: back, end: "to", side: "after" })
     }
   }
   const spec: Kit.Spec = {

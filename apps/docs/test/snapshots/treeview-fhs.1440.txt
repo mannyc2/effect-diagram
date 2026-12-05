@@ -1,4 +1,4 @@
-treeView 408.9x1254
+treeView 543.8x1254
 canvas #ffffff #111418
 edge #565e69 #989fa8
 text #1a2028 #eceff2
@@ -45,7 +45,7 @@ lines/var-run Path 46 860 46 860 46 861 46 861 46 861 46 1140 46 1140 46 1142.3 
 lines/var-spool Path 46 860 46 860 46 861 46 861 46 861 46 1167 46 1167 46 1169.3 48.8 1172 51 1172 52.7 1172 54.3 1172 56 1172 fill=none stroke=edge strokeWidth=1.5
 lines/var-tmp Path 46 860 46 860 46 861 46 861 46 861 46 1194 46 1194 46 1196.3 48.8 1199 51 1199 52.7 1199 54.3 1199 56 1199 fill=none stroke=edge strokeWidth=1.5
 lines/var-yp Path 46 860 46 860 46 861 46 861 46 861 46 1221 46 1221 46 1223.3 48.8 1226 51 1226 52.7 1226 54.3 1226 56 1226 fill=none stroke=edge strokeWidth=1.5
-entries/top Rect 16 56 20 24 fill=canvas
+entries/top Rect 16 56 24 24 fill=canvas
 entries/bin Rect 36 86 33 24 fill=canvas
 entries/boot Rect 36 116 44 24 fill=canvas
 entries/dev Rect 36 146 38 24 fill=canvas
@@ -87,7 +87,7 @@ entries/var-run Rect 56 1133 35 24 fill=canvas
 entries/var-spool Rect 56 1160 50 24 fill=canvas
 entries/var-tmp Rect 56 1187 40 24 fill=canvas
 entries/var-yp Rect 56 1214 29 24 fill=canvas
-entries/top#label Text 26 73 middle "/" widths=7.1 font=14/600 "Geist ED" fill=text
+entries/top#label Text 28 73 middle "/" widths=7.1 font=14/600 "Geist ED" fill=text
 entries/bin#label Text 52.5 103 middle "bin" widths=20.9 font=14/600 "Geist ED" fill=text
 entries/boot#label Text 58 133 middle "boot" widths=31.6 font=14/600 "Geist ED" fill=text
 entries/dev#label Text 55 163 middle "dev" widths=25.1 font=14/600 "Geist ED" fill=text
@@ -129,3 +129,44 @@ entries/var-run#label Text 73.5 1150 middle "run" widths=22.5 font=14/600 "Geist
 entries/var-spool#label Text 81 1177 middle "spool" widths=37.5 font=14/600 "Geist ED" fill=text
 entries/var-tmp#label Text 76 1204 middle "tmp" widths=27.2 font=14/600 "Geist ED" fill=text
 entries/var-yp#label Text 70.5 1231 middle "yp" widths=16.7 font=14/600 "Geist ED" fill=text2
+entries/bin#note Text 146 103 start "Essential command binaries" widths=182.2 font=14/400/italic "Geist ED" fill=text2
+entries/boot#note Text 146 133 start "Static files of the boot loader" widths=189.9 font=14/400/italic "Geist ED" fill=text2
+entries/dev#note Text 146 163 start "Device files" widths=75.3 font=14/400/italic "Geist ED" fill=text2
+entries/etc#note Text 146 193 start "Host-specific system configuration" widths=229.6 font=14/400/italic "Geist ED" fill=text2
+entries/home#note Text 146 223 start "User home directories (optional)" widths=207.3 font=14/400/italic "Geist ED" fill=text2
+entries/lib#note Text 146 253 start "Essential shared libraries and kernel modules" widths=294.7 font=14/400/italic "Geist ED" fill=text2
+entries/libqual#note Text 146 283 start "Alternate format essential shared libraries (optional)" widths=339 font=14/400/italic "Geist ED" fill=text2
+entries/media#note Text 146 313 start "Mount point for removable media" widths=216.4 font=14/400/italic "Geist ED" fill=text2
+entries/mnt#note Text 146 343 start "Mount point for mounting a filesystem temporarily" widths=328 font=14/400/italic "Geist ED" fill=text2
+entries/opt#note Text 146 373 start "Add-on application software packages" widths=252.3 font=14/400/italic "Geist ED" fill=text2
+entries/root#note Text 146 403 start "Home directory for the root user (optional)" widths=274.2 font=14/400/italic "Geist ED" fill=text2
+entries/run#note Text 146 433 start "Data relevant to running processes" widths=228.1 font=14/400/italic "Geist ED" fill=text2
+entries/sbin#note Text 146 463 start "Essential system binaries" widths=165.5 font=14/400/italic "Geist ED" fill=text2
+entries/srv#note Text 146 493 start "Data for services provided by this system" widths=269.6 font=14/400/italic "Geist ED" fill=text2
+entries/tmp#note Text 146 523 start "Temporary files" widths=101.4 font=14/400/italic "Geist ED" fill=text2
+entries/usr#note Text 146 553 start "Secondary hierarchy" widths=134 font=14/400/italic "Geist ED" fill=text2
+entries/var#note Text 146 853 start "Variable data" widths=86.2 font=14/400/italic "Geist ED" fill=text2
+entries/usr-bin#note Text 146 580 start "Most user commands" widths=140.2 font=14/400/italic "Geist ED" fill=text2
+entries/usr-games#note Text 146 607 start "Games and educational binaries (optional)" widths=271.2 font=14/400/italic "Geist ED" fill=text2
+entries/usr-include#note Text 146 634 start "Header files included by C programs" widths=236.1 font=14/400/italic "Geist ED" fill=text2
+entries/usr-lib#note Text 146 661 start "Libraries" widths=56.7 font=14/400/italic "Geist ED" fill=text2
+entries/usr-libqual#note Text 146 688 start "Alternate Format Libraries (optional)" widths=235.8 font=14/400/italic "Geist ED" fill=text2
+entries/usr-libexec#note Text 146 715 start "Binaries run by other programs (optional)" widths=265.4 font=14/400/italic "Geist ED" fill=text2
+entries/usr-local#note Text 146 742 start "Local hierarchy (empty after main installation)" widths=298.6 font=14/400/italic "Geist ED" fill=text2
+entries/usr-sbin#note Text 146 769 start "Non-vital system binaries" widths=166.4 font=14/400/italic "Geist ED" fill=text2
+entries/usr-share#note Text 146 796 start "Architecture-independent data" widths=202 font=14/400/italic "Geist ED" fill=text2
+entries/usr-src#note Text 146 823 start "Source code (optional)" widths=145.2 font=14/400/italic "Geist ED" fill=text2
+entries/var-account#note Text 146 880 start "Process accounting logs (optional)" widths=223.4 font=14/400/italic "Geist ED" fill=text2
+entries/var-cache#note Text 146 907 start "Application cache data" widths=148.8 font=14/400/italic "Geist ED" fill=text2
+entries/var-crash#note Text 146 934 start "System crash dumps (optional)" widths=200.8 font=14/400/italic "Geist ED" fill=text2
+entries/var-games#note Text 146 961 start "Variable game data (optional)" widths=189.9 font=14/400/italic "Geist ED" fill=text2
+entries/var-lib#note Text 146 988 start "Variable state information" widths=169.7 font=14/400/italic "Geist ED" fill=text2
+entries/var-local#note Text 146 1015 start "Variable data for /usr/local" widths=176.9 font=14/400/italic "Geist ED" fill=text2
+entries/var-lock#note Text 146 1042 start "Lock files" widths=63.4 font=14/400/italic "Geist ED" fill=text2
+entries/var-log#note Text 146 1069 start "Log files and directories" widths=156.9 font=14/400/italic "Geist ED" fill=text2
+entries/var-mail#note Text 146 1096 start "User mailbox files (optional)" widths=180.6 font=14/400/italic "Geist ED" fill=text2
+entries/var-opt#note Text 146 1123 start "Variable data for /opt" widths=140.6 font=14/400/italic "Geist ED" fill=text2
+entries/var-run#note Text 146 1150 start "Data relevant to running processes" widths=228.1 font=14/400/italic "Geist ED" fill=text2
+entries/var-spool#note Text 146 1177 start "Application spool data" widths=145.2 font=14/400/italic "Geist ED" fill=text2
+entries/var-tmp#note Text 146 1204 start "Temporary files preserved between system reboots" widths=336 font=14/400/italic "Geist ED" fill=text2
+entries/var-yp#note Text 146 1231 start "Network Information Service (NIS) database files (optional)" widths=381.8 font=14/400/italic "Geist ED" fill=text2

@@ -1,0 +1,143 @@
+{
+  "at": "bdce1dc2",
+  "site": "bdce1dc2",
+  "command": "bun run docs:build && bun --conditions=@effect-diagram/source apps/docs/scripts/lazy.ts (gzip level 6)",
+  "first": 7996,
+  "playground": 147919,
+  "reading": 23176,
+  "all": 262054,
+  "types": [
+    {
+      "type": "agentflow",
+      "gzipped": 45322
+    },
+    {
+      "type": "architecture",
+      "gzipped": 45677
+    },
+    {
+      "type": "block",
+      "gzipped": 46319
+    },
+    {
+      "type": "c4",
+      "gzipped": 47432
+    },
+    {
+      "type": "class",
+      "gzipped": 45254
+    },
+    {
+      "type": "cynefin",
+      "gzipped": 7205
+    },
+    {
+      "type": "er",
+      "gzipped": 44683
+    },
+    {
+      "type": "eventmodeling",
+      "gzipped": 11353
+    },
+    {
+      "type": "flowchart",
+      "gzipped": 47125
+    },
+    {
+      "type": "gantt",
+      "gzipped": 20399
+    },
+    {
+      "type": "gitgraph",
+      "gzipped": 12217
+    },
+    {
+      "type": "info",
+      "gzipped": 1253
+    },
+    {
+      "type": "ishikawa",
+      "gzipped": 42430
+    },
+    {
+      "type": "journey",
+      "gzipped": 8102
+    },
+    {
+      "type": "kanban",
+      "gzipped": 8568
+    },
+    {
+      "type": "mindmap",
+      "gzipped": 42077
+    },
+    {
+      "type": "packet",
+      "gzipped": 4612
+    },
+    {
+      "type": "pie",
+      "gzipped": 10114
+    },
+    {
+      "type": "quadrant",
+      "gzipped": 10233
+    },
+    {
+      "type": "radar",
+      "gzipped": 10201
+    },
+    {
+      "type": "railroad",
+      "gzipped": 7323
+    },
+    {
+      "type": "requirement",
+      "gzipped": 44197
+    },
+    {
+      "type": "sankey",
+      "gzipped": 11012
+    },
+    {
+      "type": "sequence",
+      "gzipped": 26370
+    },
+    {
+      "type": "state",
+      "gzipped": 45291
+    },
+    {
+      "type": "swimlane",
+      "gzipped": 49820
+    },
+    {
+      "type": "timeline",
+      "gzipped": 8244
+    },
+    {
+      "type": "treemap",
+      "gzipped": 6715
+    },
+    {
+      "type": "treeview",
+      "gzipped": 41219
+    },
+    {
+      "type": "usecase",
+      "gzipped": 45814
+    },
+    {
+      "type": "venn",
+      "gzipped": 12580
+    },
+    {
+      "type": "wardley",
+      "gzipped": 9905
+    },
+    {
+      "type": "xychart",
+      "gzipped": 19176
+    }
+  ]
+}

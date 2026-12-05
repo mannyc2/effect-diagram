@@ -78,4 +78,13 @@ describe("Railroad", () => {
     const narrow = draw(m, 390)
     expect(narrow.scene.width).toBeLessThanOrEqual(390)
   })
+
+  it("keeps its track, saying why it honours no Nudge", () => {
+    // It said every rule unhonored with no reason, and the declarations said every type honours `Nudge`.
+    const m = model(docs[0] ?? "")
+    const { problems } = draw({ ...m, layout: { rules: [{ _tag: "Nudge", targets: ["x"], dx: 1 }] } })
+    expect(problems.filter((p) => p.at.startsWith("/layout/")).map((p) => [p.code, p.message])).toEqual([
+      ["unhonored", "a railroad places its parts itself and honours no Nudge rule: its track is the grammar"]
+    ])
+  })
 })

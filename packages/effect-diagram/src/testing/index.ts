@@ -65,16 +65,16 @@ import * as Feel from "./drag.ts"
 export * as TestSession from "./session.ts"
 
 const fixedMeasure = (advance: number): Text.Measure => (run) => {
-  const em = (advance * run.font.size) / 16
-  const width = (line: string) => [...line].length * em
+  const { lineHeight = 1.2, size } = run.font
+  const width = (line: string) => ([...line].length * advance * size) / 16
   const lines: Array<string> = []
-  for (const paragraph of run.text.split("\n")) {
+  for (const p of run.text.split("\n")) {
     let line = ""
-    for (const word of paragraph.split(" ")) {
-      const next = line === "" ? word : `${line} ${word}`
-      if (line !== "" && run.maxWidth !== undefined && width(next) > run.maxWidth) {
+    for (const w of p.split(" ")) {
+      const next = line ? `${line} ${w}` : w
+      if (line && run.maxWidth !== undefined && width(next) > run.maxWidth) {
         lines.push(line)
-        line = word
+        line = w
       } else line = next
     }
     lines.push(line)
@@ -82,24 +82,17 @@ const fixedMeasure = (advance: number): Text.Measure => (run) => {
   const max = Math.max(1, run.maxLines ?? lines.length)
   const kept = lines.length > max ? [...lines.slice(0, max - 1), `${lines[max - 1]}…`] : lines
   const widths = kept.map(width)
-  return {
-    width: Math.max(0, ...widths),
-    height: kept.length * run.font.size * (run.font.lineHeight ?? 1.2),
-    ascent: run.font.size * 0.9,
-    lines: kept,
-    widths,
-    truncated: kept !== lines
-  }
+  const height = kept.length * size * lineHeight
+  return { width: Math.max(0, ...widths), height, ascent: size * 0.9, lines: kept, widths, truncated: kept !== lines }
 }
+
+const fixed = (advance: number) => Text.TextMetrics.of({ prepare: () => Effect.succeed(fixedMeasure(advance)) })
 
 /** A fixed advance per character (8 px at 16 px by default): deterministic layouts for snapshots. */
 export const fixedText = (advance = 8): Layer.Layer<Text.TextMetrics> => Layer.succeed(Text.TextMetrics, fixed(advance))
-const fixed = (advance: number) => Text.TextMetrics.of({ prepare: () => Effect.succeed(fixedMeasure(advance)) })
 
-const encode = <M, E>(diagram: Diagram.Diagram<M, E>, model: M): unknown => {
-  const r = Schema.encodeUnknownResult(diagram)(model)
-  return Result.isSuccess(r) ? r.success : model
-}
+const encode = <M, E>(diagram: Diagram.Diagram<M, E>, model: M): unknown =>
+  Result.getOrElse(Schema.encodeUnknownResult(diagram)(model), () => model)
 
 /**
  * Applies the first error's fix until none is left: a duplicate is renamed, a reference retargets to the nearest id
@@ -108,10 +101,9 @@ const encode = <M, E>(diagram: Diagram.Diagram<M, E>, model: M): unknown => {
 const connect = <M, E>(diagram: Diagram.Diagram<M, E>, doc: unknown): unknown => {
   const colls = Keys.collsOf(diagram.catalog)
   for (let round = 0; round < 100; round++) {
-    const problems = Check.problems(diagram, doc, undefined, Infinity).problems
-    const fix = problems.find((p) => Problem.isError(p) && p.fix !== undefined)?.fix
-    const next = fix === undefined ? undefined : PlainPatch.apply(colls, doc, fix)
-    if (next === undefined || !("doc" in next)) break
+    const fix = Check.problems(diagram, doc, undefined, Infinity).problems.find((p) => Problem.isError(p) && p.fix)?.fix
+    const next = fix && PlainPatch.apply(colls, doc, fix)
+    if (!next || !("doc" in next)) break
     doc = next.doc
   }
   return doc
@@ -160,20 +152,17 @@ export interface LawResult {
   readonly message?: string | undefined
 }
 
-const failed = (law: string, counterexample: unknown, message: string): LawResult => ({
-  law,
-  ok: false,
-  counterexample,
-  message
-})
+const failed = (law: string, counterexample: unknown, message: string): LawResult => (
+  { law, ok: false, counterexample, message }
+)
+
+const thrown = (e: unknown): string => (e instanceof Error ? `${e.name}: ${e.message}` : String(e))
 
 const runLaw = <E, R>(
   law: string,
-  body: (
-    fail: (counterexample: unknown, message: string) => LawResult
-  ) => Effect.Effect<LawResult | undefined, E, R>
+  body: (fail: (at: unknown, message: string) => LawResult) => Effect.Effect<LawResult | void, E, R>
 ): Effect.Effect<LawResult, never, R> =>
-  body((counterexample, message) => failed(law, counterexample, message)).pipe(
+  body((at, message) => failed(law, at, message)).pipe(
     Effect.map((r) => r ?? { law, ok: true }),
     Effect.catch((e) => Effect.succeed(failed(law, undefined, thrown(e))))
   )
@@ -184,8 +173,7 @@ const runLaw = <E, R>(
  */
 const samples = <M, E>(diagram: Diagram.Diagram<M, E>, options: LawOptions | undefined) => {
   if (options?.models !== undefined) return Effect.succeed(options.models.map((m) => Diagram.salvage(diagram)(m).model))
-  const example = diagram.guide.example
-  const first = Schema.is(diagram)(example) ? [example] : []
+  const first = Schema.is(diagram)(diagram.guide.example) ? [diagram.guide.example] : []
   return Arbitrary.sampleEffect(arbitrary(diagram), { count: options?.runs ?? 50, seed: 1, size: 8 }).pipe(
     Effect.map((models) => [...first, ...models])
   )
@@ -195,9 +183,7 @@ const samples = <M, E>(diagram: Diagram.Diagram<M, E>, options: LawOptions | und
 const explain = (e: Problem.DiagramError): string =>
   e.reason._tag === "TooLarge"
     ? `${e.reason.actual} ${e.reason.limit}, past ${e.reason.max}`
-    : e.reason.problems.map((p) => `${p.code} at ${p.at === "" ? "/" : p.at}: ${p.message}`).join("; ")
-
-const thrown = (e: unknown): string => (e instanceof Error ? `${e.name}: ${e.message}` : String(e))
+    : e.reason.problems.map((p) => `${p.code} at ${p.at || "/"}: ${p.message}`).join("; ")
 
 /** Input an LLM might still be writing: each top-level field in turn cut off, its list halved, the last part half written. */
 const prefixes = (doc: Keys.Rec): Array<unknown> =>
@@ -219,35 +205,22 @@ const broken = (cat: Part.Catalog, doc: Keys.Rec): Array<unknown> => [
   42,
   { ...doc, unknown: true },
   ...cat.collections.flatMap((c) => {
-    const elements = doc[c.key]
-    if (!Array.isArray(elements) || elements.length === 0) return []
-    const nowhere = elements.map((e) =>
+    const els = doc[c.key]
+    if (!Array.isArray(els) || els.length === 0) return []
+    const put = (v: unknown) => ({ ...doc, [c.key]: v })
+    const nowhere = els.map((e) =>
       Keys.isRec(e)
         ? Object.fromEntries(Object.entries(e).map(([k, v]) => [k, typeof v === "string" ? "nowhere" : v]))
         : e
     )
-    return [{ ...doc, [c.key]: [...elements, elements[0]] }, { ...doc, [c.key]: [42, ...elements.slice(1)] }, {
-      ...doc,
-      [c.key]: nowhere
-    }]
+    return [put([...els, els[0]]), put([42, ...els.slice(1)]), put(nowhere)]
   })
 ]
 
-/** Salvage, with a throw as its text: salvage must never throw either. */
-const salvageOf = <M, E>(
-  diagram: Diagram.Diagram<M, E>,
-  input: unknown
-): { readonly model: M; readonly problems: ReadonlyArray<Problem.Problem> } | string => {
-  try {
-    return Diagram.salvage(diagram)(input)
-  } catch (e) {
-    return `salvage threw ${thrown(e)}`
-  }
-}
-
 /** What a door reports for a drawing that threw. */
 const threw = (p: Problem.Problem): boolean => p.code === "omitted" && p.severity === "error"
-const ok = (p: Problem.Problem, w: boolean) => threw(p) || (w && p.code === "unsupported" && p.severity === "error")
+const allowed = (p: Problem.Problem, w: boolean) =>
+  threw(p) || (w && p.code === "unsupported" && p.severity === "error")
 
 /**
  * The first problem whose code is neither one of the built-in codes nor one the type declares in its `codes`, or that
@@ -256,22 +229,22 @@ const ok = (p: Problem.Problem, w: boolean) => threw(p) || (w && p.code === "uns
  * `unsupported` from a write refusal (`writing: true`, e.g. `Mermaid.write`) and `omitted` from a drawing that threw.
  */
 const undeclared = <M, E>(diagram: Diagram.Diagram<M, E>) => {
-  const rows = new Map<string, Problem.Severity>([...Problem.codes, ...diagram.codes].map((c) => [c.code, c.severity]))
+  const rows = new Map([...Problem.codes, ...diagram.codes].map((c) => [c.code, c.severity]))
   return (problems: ReadonlyArray<Problem.Problem>, writing = false): string | undefined => {
-    const p = problems.find((q) => !ok(q, writing) && rows.get(q.code) !== q.severity)
-    const row = p && rows.get(p.code)
-    const why = row === undefined
-      ? `is no built-in code and not in ${diagram.name}'s codes`
-      : `is at ${p?.severity}, not its code's ${row}: ${p?.message}`
-    return p && `${p.code} at ${p.at || "/"} ${why}`
+    const p = problems.find((q) => !allowed(q, writing) && rows.get(q.code) !== q.severity)
+    if (!p) return undefined
+    const row = rows.get(p.code)
+    const why = row
+      ? `is at ${p.severity}, not its code's ${row}: ${p.message}`
+      : `is no built-in code and not in ${diagram.name}'s codes`
+    return `${p.code} at ${p.at || "/"} ${why}`
   }
 }
 
 /** Why a drawing is no drawing: it threw, or its size is not finite. */
-const verdict = ({ problems, scene }: Diagram.Drawn): string | undefined => {
-  const finite = Number.isFinite(scene.width) && Number.isFinite(scene.height)
-  return problems.find(threw)?.message ?? (finite ? undefined : "no scene with a finite size")
-}
+const verdict = ({ problems, scene }: Diagram.Drawn): string | undefined =>
+  problems.find(threw)?.message ??
+    (Number.isFinite(scene.width) && Number.isFinite(scene.height) ? undefined : "no scene with a finite size")
 
 const writeJson = /*#__PURE__*/ Schema.encodeSync(/*#__PURE__*/ Schema.fromJsonString(Schema.Unknown))
 
@@ -284,37 +257,39 @@ const writeJson = /*#__PURE__*/ Schema.encodeSync(/*#__PURE__*/ Schema.fromJsonS
 export const drawTotal = <M, E>(
   diagram: Diagram.Diagram<M, E>,
   options?: LawOptions
-): Effect.Effect<LawResult, never, Text.TextMetrics> =>
-  runLaw("drawTotal", (fail) =>
+): Effect.Effect<LawResult, never, Text.TextMetrics> => {
+  const unlisted = undeclared(diagram)
+  const said = (drawn: Diagram.Drawn) => verdict(drawn) ?? unlisted(drawn.problems)
+  const draw = (model: M, width?: number) =>
+    Effect.map(Diagram.draw(diagram)(model, { look: options?.look, width }), said)
+  const streamed = (s: string) =>
+    Stream.runCollect(Diagram.prefixes(diagram)(Stream.make(s), { look: options?.look, width: 390 }))
+  return runLaw("drawTotal", (fail) =>
     Effect.gen(function*() {
-      const models = yield* samples(diagram, options)
-      const unlisted = undeclared(diagram)
-      const said = (drawn: Diagram.Drawn) => verdict(drawn) ?? unlisted(drawn.problems)
-      const draw = (model: M, width: number | undefined) =>
-        Effect.map(Diagram.draw(diagram)(model, { look: options?.look, width }), said)
-      const streamed = (text: string) =>
-        Stream.runCollect(Diagram.prefixes(diagram)(Stream.make(text), { look: options?.look, width: 390 }))
-      for (const model of models) {
+      for (const model of yield* samples(diagram, options)) {
         for (const width of [undefined, ...(options?.widths ?? [390, 1440])]) {
           const why = yield* draw(model, width)
-          if (why !== undefined) return fail({ model, width }, why)
+          if (why) return fail({ model, width }, why)
         }
         const doc = encode(diagram, model)
         for (const input of Keys.isRec(doc) ? [...broken(diagram.catalog, doc), ...prefixes(doc)] : []) {
-          const salvaged = salvageOf(diagram, input)
-          if (typeof salvaged === "string") return fail({ input }, salvaged)
-          const why = unlisted(salvaged.problems) ?? (yield* draw(salvaged.model, 390))
-          if (why !== undefined) return fail({ input, salvaged: salvaged.model }, why)
+          const salvaged = yield* Effect.result(
+            Effect.try({ try: () => Diagram.salvage(diagram)(input), catch: (e) => `salvage threw ${thrown(e)}` })
+          )
+          if (Result.isFailure(salvaged)) return fail({ input }, salvaged.failure)
+          const why = unlisted(salvaged.success.problems) ?? (yield* draw(salvaged.success.model, 390))
+          if (why) return fail({ input, salvaged: salvaged.success.model }, why)
         }
         const text = writeJson(doc)
-        for (const input of [1, 2, 3].map((q) => text.slice(0, Math.round((text.length * q) / 4)))) {
+        for (const q of [1, 2, 3]) {
+          const input = text.slice(0, Math.round((text.length * q) / 4))
           const drawn = yield* streamed(input)
           const why = drawn.length === 0 ? "prefixes drew nothing" : drawn.map(said).find((w) => w !== undefined)
-          if (why !== undefined) return fail({ input }, why)
+          if (why) return fail({ input }, why)
         }
       }
-      return undefined
     }))
+}
 
 /**
  * At every width from 320 to 1440 px (every 80, and 390 and 768), the drawing fits or reports `scrolls`, its smallest
@@ -324,19 +299,17 @@ export const drawTotal = <M, E>(
 export const fitSound = <M, E>(
   diagram: Diagram.Diagram<M, E>,
   options?: LawOptions
-): Effect.Effect<LawResult, never, Text.TextMetrics> =>
-  runLaw("fitSound", (fail) =>
+): Effect.Effect<LawResult, never, Text.TextMetrics> => {
+  const look = options?.look ?? Look.standard
+  const widths = options?.widths ?? [390, 768, ...Array.from({ length: 15 }, (_, i) => 320 + 80 * i)]
+  return runLaw("fitSound", (fail) =>
     Effect.gen(function*() {
-      const look = options?.look ?? Look.standard
-      const widths = options?.widths ?? [390, 768, ...Array.from({ length: 15 }, (_, i) => 320 + 80 * i)]
       for (const model of yield* samples(diagram, options)) {
         // The model's own look may set the floor, as the pipeline merges it, and hide parts: those need no mark.
         const own = Keys.isRec(model) && Keys.isRec(model["look"]) ? model["look"] : undefined
         const merged = Looks.forType(Looks.merge(look, own), diagram.name)
         const floor = Math.max(11, merged.metrics.minText)
-        const hides = merged.rules.filter((r) =>
-          r.set.hidden === true && r.when.role === undefined && r.when.state === undefined
-        )
+        const hides = merged.rules.filter((r) => r.set.hidden === true && !r.when.role && !r.when.state)
         const hidden = new Set(hides.flatMap((r) => Part.select(diagram)(model, r.when).map(Part.key)))
         const parts = Part.select(diagram)(model, {})
         for (const width of widths) {
@@ -350,16 +323,16 @@ export const fitSound = <M, E>(
           if (small > 0 && small < floor - 1e-9) return fail(at, `text at ${small} px, under ${floor}`)
           const drawn = new Set(scene.marks.flatMap((m) => [m.part, ...(m.parts ?? [])]))
           const lost = new Set(problems.flatMap((p) => (p.code === "omitted" ? [p.at] : [])))
-          const missing = parts.find((part) => {
-            const key = Part.key(part)
-            return options?.drawn?.(part, model) !== false && !drawn.has(key) && !hidden.has(key) &&
-              !lost.has(Keys.pointer([part.collection, part.id]))
+          const missing = parts.find((p) => {
+            const k = Part.key(p)
+            return options?.drawn?.(p, model) !== false && !drawn.has(k) && !hidden.has(k) &&
+              !lost.has(Keys.pointer([p.collection, p.id]))
           })
-          if (missing !== undefined) return fail(at, `${Part.key(missing)} is neither drawn nor reported omitted`)
+          if (missing) return fail(at, `${Part.key(missing)} is neither drawn nor reported omitted`)
         }
       }
-      return undefined
     }))
+}
 
 /**
  * Decode then encode is stable: a text the codec wrote reads back to a model that it writes as the same text.
@@ -386,7 +359,6 @@ export const roundTrip = <M>(
           )
         }
       }
-      return undefined
     }))
 
 /** Applying a diff then its inverse gives back the model, for pairs of models and for each part removed and renamed. */
@@ -396,17 +368,23 @@ export const patchInverse = <M, E>(diagram: Diagram.Diagram<M, E>, options?: Law
       const models = yield* samples(diagram, options)
       const apply = Patch.apply(diagram)
       const same = (a: M, b: M) => Keys.same(encode(diagram, a), encode(diagram, b))
+      const step = (from: M, patch: Patch.Patch, expect: M, what: string, at: unknown) => {
+        const r = apply(from, patch)
+        if (Result.isFailure(r)) return fail(at, `the ${what} does not apply: ${explain(r.failure)}`)
+        return same(r.success, expect)
+          ? undefined
+          : fail(at, `applying the ${what} does not give ${what === "diff" ? "the other model" : "back the model"}`)
+      }
       const pairs: Array<readonly [M, M]> = []
       for (const [i, before] of models.entries()) {
         const next = models[(i + 1) % models.length]
         if (next !== undefined) pairs.push([before, next])
         const parts = Part.select(diagram)(before, {})
         const part = parts[i % Math.max(1, parts.length)]
-        for (
-          const edit of part === undefined
-            ? []
-            : [Patch.remove(diagram)(before, part), Patch.rename(diagram)(before, part, `renamed${i}`)]
-        ) {
+        const edits = part
+          ? [Patch.remove(diagram)(before, part), Patch.rename(diagram)(before, part, `renamed${i}`)]
+          : []
+        for (const edit of edits) {
           const after = apply(before, edit)
           if (Result.isFailure(after)) {
             return fail({ before, edit }, `an edit's own patch does not apply: ${explain(after.failure)}`)
@@ -416,20 +394,12 @@ export const patchInverse = <M, E>(diagram: Diagram.Diagram<M, E>, options?: Law
       }
       for (const [before, after] of pairs) {
         const patch = Patch.diff(diagram)(before, after)
-        const there = apply(before, patch)
         const at = { before, after, patch }
-        if (Result.isFailure(there)) return fail(at, `the diff does not apply: ${explain(there.failure)}`)
-        if (!same(there.success, after)) return fail(at, "applying the diff does not give the other model")
         const inverse = Patch.invert(diagram)(before, patch)
-        const back = apply(after, inverse)
-        if (Result.isFailure(back)) {
-          return fail({ ...at, inverse }, `the inverse does not apply: ${explain(back.failure)}`)
-        }
-        if (!same(back.success, before)) {
-          return fail({ ...at, inverse }, "applying the inverse does not give back the model")
-        }
+        const bad = step(before, patch, after, "diff", at) ??
+          step(after, inverse, before, "inverse", { ...at, inverse })
+        if (bad) return bad
       }
-      return undefined
     }))
 
 /** The codes that say a layout rule was not honoured. */
@@ -449,13 +419,13 @@ const probes = (cat: Part.Catalog, model: unknown): Array<ReadonlyArray<Layout.R
   const lead = cat.collections.find((c) => c.role === "node") ?? cat.collections[0]
   const up = cat.refs.find((r) => r.from === lead?.key && r.parent)
   const elements = Keys.elementsOf(model, lead?.key ?? "")
-  const frameOf = (i: number) => (up === undefined ? undefined : Keys.valueAt(elements[i], up.at))
-  const ids = lead === undefined ? [] : Keys.keysOf(elements, lead)
-  const named = (id: string | undefined) => id !== undefined && id !== "" && !id.startsWith("#")
+  const frameOf = (i: number) => (up ? Keys.valueAt(elements[i], up.at) : undefined)
+  const ids = lead ? Keys.keysOf(elements, lead) : []
+  const named = (id: string | undefined) => !!id && !id.startsWith("#")
   const j = ids.findIndex((id, i) => i > 0 && frameOf(i) === frameOf(0) && named(id))
+  if (j < 0 || !named(ids[0])) return []
   // By key, as a rule names a part whose id another collection repeats.
   const [a, b] = [`${lead?.key}/${ids[0]}`, `${lead?.key}/${ids[j]}`]
-  if (j < 0 || !named(ids[0])) return []
   return [
     [{ _tag: "Pin", part: a, x: 0, y: 0 }, { _tag: "Pin", part: b, x: 240, y: 200 }],
     [{ _tag: "Align", targets: [a, b], axis: "y" }],
@@ -463,6 +433,10 @@ const probes = (cat: Part.Catalog, model: unknown): Array<ReadonlyArray<Layout.R
     [{ _tag: "Nudge", targets: [a], dx: 2, dy: 1 }]
   ]
 }
+
+const sameBox = (a: Scene.Box, b: Scene.Box | undefined) =>
+  b !== undefined &&
+  Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y), Math.abs(a.width - b.width), Math.abs(a.height - b.height)) < 1
 
 /**
  * Why a drawing neither honours nor reports one of its rules, measured on the parts' boxes: pins in one frame keep the
@@ -483,112 +457,87 @@ const dishonest = <M, E>(
   // A rule names a part by its key, or by its id in the first collection that holds it.
   const keyOf = (name: string) => {
     const ref = name.includes("/") ? undefined : Part.select(diagram)(model, { ids: [name] })[0]
-    return ref === undefined ? name : Part.key(ref)
+    return ref ? Part.key(ref) : name
   }
   // A part's box: its own marks (else those that show it among others), but the lines into it a type draws as its
   // own (an event model's arrows) when it has more.
   const boxOf = (name: string) => {
     const k = keyOf(name)
     const own = scene.marks.filter((m) => m.part === k)
-    const marks = own.length > 0 ? own : scene.marks.filter((m) => m.parts?.includes(k) === true)
+    const marks = own.length > 0 ? own : scene.marks.filter((m) => m.parts?.includes(k))
     const body = marks.filter((m) => m.role !== "edge")
     return marks.length === 0 ? undefined : Scene.bounds(body.length > 0 ? body : marks)
   }
-  const mid = (b: Scene.Box, axis: "x" | "y") => (axis === "x" ? b.x + b.width / 2 : b.y + b.height / 2)
   // Where the layout put a part: its named point, which a shape's own bounds or an outside label do not move. A type
   // that names its parts' points places only those (a graph's nodes, not its lines); another, its parts' boxes.
   const pointed = Object.keys(scene.points).some((k) => scene.points[k] !== undefined && boxOf(k) !== undefined)
   const placed = (name: string) => (pointed && scene.points[keyOf(name)] === undefined ? undefined : boxOf(name))
-  const centre = (name: string, axis: "x" | "y") => {
-    const b = placed(name)
-    return b === undefined ? undefined : scene.points[keyOf(name)]?.[axis] ?? mid(b, axis)
-  }
+  const centre = (name: string, b: Scene.Box, axis: "x" | "y") =>
+    scene.points[keyOf(name)]?.[axis] ?? (axis === "x" ? b.x + b.width / 2 : b.y + b.height / 2)
   const named = (t: Layout.Targets) => ("length" in t ? t : Part.select(diagram)(model, t).map(Part.key))
   // A pin places a part in its frame: the drawing, or the group its parent ref names.
   const parent = (name: string): unknown => {
     const at = Part.select(diagram)(model, { ids: [name.slice(name.indexOf("/") + 1)] })[0]
     const coll = diagram.catalog.collections.find((c) => c.key === at?.collection)
     const up = diagram.catalog.refs.find((r) => r.from === at?.collection && r.parent)
-    if (at === undefined || coll === undefined || up === undefined) return undefined
+    if (!at || !coll || !up) return undefined
     const elements = Keys.elementsOf(model, coll.key)
     return Keys.valueAt(elements[Keys.keysOf(elements, coll).indexOf(at.id)], up.at)
   }
-  const checkAlign = (r: Extract<Layout.Rule, { readonly _tag: "Align" }>, rule: string) => {
-    const [axis, size] = r.axis === "x" ? (["x", "width"] as const) : (["y", "height"] as const)
-    const edge = (t: string) => {
-      const b = placed(t)
-      return r.at === undefined || r.at === "center" ? centre(t, axis) : b && b[axis] + (r.at === "end" ? b[size] : 0)
-    }
-    const at = named(r.targets).flatMap((t) => edge(t) ?? [])
-    const spread = Math.max(...at) - Math.min(...at)
-    return at.length > 1 && spread > 1
-      ? `${rule} on ${r.axis}, is ${spread.toFixed(1)} px out, not reported`
-      : undefined
-  }
-  const checkGap = (r: Extract<Layout.Rule, { readonly _tag: "Gap" }>, rule: string) => {
-    // Between centres, or between starts, as a track places its lines.
-    const a = placed(r.from)
-    const b = placed(r.to)
-    if (a === undefined || b === undefined) return undefined
-    const d = Math.max((centre(r.to, r.axis) ?? 0) - (centre(r.from, r.axis) ?? 0), b[r.axis] - a[r.axis])
-    return d < r.min - 1 ? `${rule}, is ${d.toFixed(1)} px on ${r.axis}, under ${r.min}, not reported` : undefined
-  }
-  const checkNudge = (r: Extract<Layout.Rule, { readonly _tag: "Nudge" }>, rule: string, prev: Scene.Scene) => {
-    // A part's marks but its legend entry, which stays in the legend; one that shows nothing has nothing to move.
-    const partMarks = (s: Scene.Scene, t: string) => {
+  const pins = new Map<
+    unknown,
+    Array<{ readonly i: number; readonly x: number | undefined; readonly y: number | undefined }>
+  >()
+  const pmarks = (s: Scene.Scene, k: string) =>
+    s.marks.filter((m) => m.role !== "legend" && (m.part === k || m.parts?.includes(k))).map((m) =>
+      [m.id, Scene.bounds([m])] as const
+    )
+  const checkNudge = (targets: Layout.Targets, rule: string, prev: Scene.Scene) => {
+    for (const t of named(targets)) {
       const k = keyOf(t)
-      return s.marks.filter((m) => m.role !== "legend" && (m.part === k || m.parts?.includes(k) === true))
-    }
-    const area = (m: Scene.Mark) => Scene.bounds([m]).width * Scene.bounds([m]).height
-    for (const t of named(r.targets)) {
-      const was = partMarks(prev, t)
-      const now = partMarks(scene, t)
-      const stays = (m: Scene.Mark) => {
-        const a = Scene.bounds([m])
-        const b = Scene.bounds(was.filter((o) => o.id === m.id))
-        return was.some((o) => o.id === m.id) &&
-          Math.max(...(["x", "y", "width", "height"] as const).map((k) => Math.abs(a[k] - b[k]))) < 1
+      const [was, now] = [new Map(pmarks(prev, k)), pmarks(scene, k)]
+      if (now.some(([, a]) => a.width * a.height > 0) && now.every(([id, a]) => sameBox(a, was.get(id)))) {
+        return `${rule}, leaves ${t} where it was, not reported`
       }
-      if (now.some((m) => area(m) > 0) && now.every(stays)) return `${rule}, leaves ${t} where it was, not reported`
     }
     return undefined
   }
-  const pins = new Map<unknown, Array<{ readonly i: number; readonly x?: number; readonly y?: number }>>()
-  for (const [i, r] of rules.entries()) {
-    if (said(i)) continue
+  const checkRule = (i: number, r: Layout.Rule): string | undefined => {
     const rule = `rule ${i}, ${r._tag}`
     if (r._tag === "Pin" && (r.form === undefined || r.form === scene.fit.form)) {
-      const x = centre(r.part, "x")
-      const y = centre(r.part, "y")
-      if (x === undefined || y === undefined) continue
+      const b = placed(r.part)
+      if (!b) return undefined
       const p = parent(r.part)
-      const frame = pins.get(p) ?? []
-      frame.push({ i, ...(r.x !== undefined && { x: x - r.x }), ...(r.y !== undefined && { y: y - r.y }) })
-      pins.set(p, frame)
+      const delta = (a: "x" | "y") => (r[a] === undefined ? undefined : centre(r.part, b, a) - r[a])
+      pins.set(p, [...(pins.get(p) ?? []), { i, x: delta("x"), y: delta("y") }])
     } else if (r._tag === "Align") {
-      const why = checkAlign(r, rule)
-      if (why !== undefined) return why
+      const [axis, size] = r.axis === "x" ? (["x", "width"] as const) : (["y", "height"] as const)
+      const at = named(r.targets).flatMap((t) => {
+        const b = placed(t)
+        return !b ? [] : [!r.at || r.at === "center" ? centre(t, b, axis) : b[axis] + (r.at === "end" ? b[size] : 0)]
+      })
+      const spread = Math.max(...at) - Math.min(...at)
+      if (at.length > 1 && spread > 1) return `${rule} on ${r.axis}, is ${spread.toFixed(1)} px out, not reported`
     } else if (r._tag === "Gap") {
-      const why = checkGap(r, rule)
-      if (why !== undefined) return why
-    } else if (r._tag === "Nudge" && before !== undefined) {
-      const why = checkNudge(r, rule, before)
-      if (why !== undefined) return why
-    }
-  }
-  const checkPins = () => {
-    for (const frame of pins.values()) {
-      for (const axis of ["x", "y"] as const) {
-        const set = frame.flatMap((f) => (f[axis] === undefined ? [] : [{ i: f.i, d: f[axis] }]))
-        const off = set.find((f) => Math.abs(f.d - (set[0]?.d ?? f.d)) > 1)
-        if (off !== undefined) {
-          return `rule ${off.i}, Pin, is ${(off.d - (set[0]?.d ?? 0)).toFixed(1)} px off on ${axis}, not reported`
-        }
-      }
-    }
+      const [a, b] = [placed(r.from), placed(r.to)]
+      const d = a && b ? Math.max(centre(r.to, b, r.axis) - centre(r.from, a, r.axis), b[r.axis] - a[r.axis]) : Infinity
+      if (d < r.min - 1) return `${rule}, is ${d.toFixed(1)} px on ${r.axis}, under ${r.min}, not reported`
+    } else if (r._tag === "Nudge" && before) return checkNudge(r.targets, rule, before)
     return undefined
   }
-  return checkPins()
+  for (const [i, r] of rules.entries()) {
+    const why = said(i) ? undefined : checkRule(i, r)
+    if (why) return why
+  }
+  for (const frame of pins.values()) {
+    for (const axis of ["x", "y"] as const) {
+      const set = frame.flatMap((f) => (f[axis] === undefined ? [] : [{ i: f.i, d: f[axis] }]))
+      const first = set[0]
+      const off = first && set.find((f) => Math.abs(f.d - first.d) > 1)
+      if (off) return `rule ${off.i}, Pin, is ${(off.d - first.d).toFixed(1)} px off on ${axis}, not reported`
+    }
+  }
+  return undefined
 }
 
 /**
@@ -601,16 +550,16 @@ const dishonest = <M, E>(
 export const layoutHonest = <M, E>(
   diagram: Diagram.Diagram<M, E>,
   options?: LawOptions
-): Effect.Effect<LawResult, never, Text.TextMetrics> =>
-  runLaw("layoutHonest", (fail) =>
+): Effect.Effect<LawResult, never, Text.TextMetrics> => {
+  const draw = (model: M, rules?: ReadonlyArray<Layout.Rule>) =>
+    Diagram.draw(diagram)(model, { look: options?.look, ...(rules && { layout: { rules } }) })
+  return runLaw("layoutHonest", (fail) =>
     Effect.gen(function*() {
-      const draw = (model: M, rules?: ReadonlyArray<Layout.Rule>) =>
-        Diagram.draw(diagram)(model, { look: options?.look, ...(rules !== undefined && { layout: { rules } }) })
       for (const model of yield* samples(diagram, options)) {
         const own = Keys.valueAt(model, ["layout", "rules"])
         if (Array.isArray(own) && own.length > 0) {
           const why = dishonest(diagram, model, own, yield* draw(model), undefined)
-          if (why !== undefined) return fail({ model }, why)
+          if (why) return fail({ model }, why)
         }
         // Without its own rules, through its Schema, so the law's are the only ones and keep their pointers.
         const bare = Result.getOrUndefined(Check.check(diagram, ruled(encode(diagram, model), [])))
@@ -619,11 +568,11 @@ export const layoutHonest = <M, E>(
         const plain = sets.length === 0 ? undefined : (yield* draw(bare)).scene
         for (const rules of sets) {
           const why = dishonest(diagram, bare, rules, yield* draw(bare, rules), plain)
-          if (why !== undefined) return fail({ model: bare, layout: { rules } }, why)
+          if (why) return fail({ model: bare, layout: { rules } }, why)
         }
       }
-      return undefined
     }))
+}
 
 /**
  * A drawing given its own scene as `DrawOptions.previous` is drawn the same, at every width: an edit that changes
@@ -646,7 +595,6 @@ export const nearStill = <M, E>(
           return fail({ model, width }, `drawn again from its own scene, ${moved?.id ?? "the scene"} changed`)
         }
       }
-      return undefined
     }))
 
 /**
@@ -682,7 +630,7 @@ export const contrast = (look: Look.Look): LawResult => {
 /** The marks a name picks: the mark of that id, else the marks that show that part. */
 const marksOf = (scene: Scene.Scene, name: string): ReadonlyArray<Scene.Mark> => {
   const mark = Scene.find(scene, name)
-  return mark === undefined ? Scene.ofPart(scene, name) : [mark]
+  return mark ? [mark] : Scene.ofPart(scene, name)
 }
 
 /** Points along a mark's outline as drawn, its transform applied, at most a quarter pixel apart. */
@@ -710,11 +658,9 @@ const depth = (marks: ReadonlyArray<Scene.Mark>) => {
     rims.reduce((d, [m, rim]) => (Scene.distance(m, p) > 0 ? d : Math.max(d, Scene.distance(rim, p))), 0)
 }
 
-/** The largest of `f` over the points along some marks. */
 const most = (marks: ReadonlyArray<Scene.Mark>, f: (p: Scene.Point) => number): number =>
   marks.flatMap(along).reduce((d, p) => Math.max(d, f(p)), 0)
 
-/** The least distance from the points along some marks to others. */
 const least = (from: ReadonlyArray<Scene.Mark>, to: ReadonlyArray<Scene.Mark>): number =>
   from.flatMap(along).reduce((d, p) => Math.min(d, nearest(to, p)), Infinity)
 
@@ -736,6 +682,7 @@ export const geometry = (
     | { readonly apart: ReadonlyArray<string> },
   tolerance = 0.5
 ): LawResult => {
+  const ok: LawResult = { law: "geometry", ok: true }
   const own = marksOf(scene, part)
   const targets = "apart" in expect ? expect.apart : "near" in expect ? [expect.near] : [expect.inside]
   const missing = [part, ...targets].find((t) => typeof t === "string" && marksOf(scene, t).length === 0)
@@ -743,9 +690,7 @@ export const geometry = (
   const name = (t: Scene.Point | Scene.Box | string) =>
     typeof t === "string" ? t : "width" in t ? `${t.x}, ${t.y}, ${t.width} x ${t.height}` : `${t.x}, ${t.y}`
   const check = (d: number, miss: (d: number) => string): LawResult =>
-    d <= tolerance
-      ? { law: "geometry", ok: true }
-      : failed("geometry", { part, ...expect }, `${part} ${miss(Math.round(d * 10) / 10)}`)
+    d <= tolerance ? ok : failed("geometry", { part, ...expect }, `${part} ${miss(Math.round(d * 10) / 10)}`)
   if ("near" in expect) {
     const to = expect.near
     const theirs = typeof to === "string" ? marksOf(scene, to) : []
@@ -764,7 +709,7 @@ export const geometry = (
     const d = Math.max(most(own, depth(theirs)), most(theirs, depth(own)))
     if (d > tolerance) return check(d, (d) => `overlaps ${other} by ${d} px`)
   }
-  return { law: "geometry", ok: true }
+  return ok
 }
 
 /** `TestMotion`: a motion played on the TestClock, frame by frame, and the scene on screen (testing/motion.ts). */
@@ -821,6 +766,7 @@ const edit = <M, E>(diagram: Diagram.Diagram<M, E>, model: M, donor: Keys.Rec, c
   const kind = c.kind % 6
   for (let attempt = 0; attempt < 8; attempt++) {
     const p = parts[(c.part + attempt) % parts.length]
+    const ref = p && { collection: p.coll.key, id: p.id }
     // A change takes a donor's part of the part's own collection; an add takes any.
     const given = colls.flatMap((coll) =>
       kind === 4 && coll !== p?.coll ? [] : Keys.elementsOf(donor, coll.key).map((e) => ({ coll, e: rec(e) }))
@@ -833,11 +779,11 @@ const edit = <M, E>(diagram: Diagram.Diagram<M, E>, model: M, donor: Keys.Rec, c
         l.splice(c.to % (l.length + 1), 0, named(g.e, g.coll, typeof id === "string" ? unused(taken, id) : id))
       })
       : kind === 1
-      ? p && Patch.remove(diagram)(model, { collection: p.coll.key, id: p.id })
+      ? ref && Patch.remove(diagram)(model, ref)
       : kind === 2
       ? p && put(p.coll.key, (l) => l.splice(c.to % l.length, 0, ...l.splice(p.i, 1)))
       : kind === 3
-      ? p && Patch.rename(diagram)(model, { collection: p.coll.key, id: p.id }, unused(taken, `${p.id}_${c.to}`))
+      ? ref && Patch.rename(diagram)(model, ref, unused(taken, `${ref.id}_${c.to}`))
       : kind === 4
       ? p && g && put(p.coll.key, (l) => (l[p.i] = named(g.e, p.coll, rec(l[p.i])[p.coll.id])))
       : field &&
@@ -867,7 +813,7 @@ export const edits = <M, E>(
       const out: Array<Edit<M>> = []
       for (const c of choices) {
         const next = edit(diagram, out.at(-1)?.model ?? model, rec(encode(diagram, donor)), c)
-        if (next !== undefined) out.push(next)
+        if (next) out.push(next)
       }
       return out
     }))
@@ -893,25 +839,18 @@ export const snapshot = (scene: Scene.Scene): string => {
   const token = (t: string | undefined): t is string => t !== undefined && Object.hasOwn(scene.palette, t)
   const used = new Set(token("canvas") ? ["canvas"] : [])
   const shape = (m: Scene.Mark): ReadonlyArray<unknown> => {
-    switch (m._tag) {
-      case "Rect": {
-        const r = Math.min(m.radius ?? 0, m.width / 2, m.height / 2)
-        return [at([m.x, m.y, m.width, m.height]), r > 0 && `r${at([r])}`]
-      }
-      case "Ellipse":
-        return [at([m.cx, m.cy, m.rx, m.ry])]
-      case "Path":
-        return [at(m.outline.points), m.outline.closed && "z"]
-      case "Icon":
-        return [at([m.x, m.y, m.size]), m.name]
-      case "Text": {
-        const f = m.font
-        const font = `font=${at([f.size])}/${f.weight ?? 400}${f.style === "italic" ? "/italic" : ""}`
-        const leading = m.lines.length > 1 && `leading=${at([(f.lineHeight ?? 1.25) * f.size])}`
-        const widths = m.widths.some((w) => w > 0) && `widths=${at(m.widths.map((w) => Math.max(0, w)))}`
-        return [at([m.x, m.y]), m.anchor, quote(m.lines.join("\n")), widths, font, leading, quote(f.family)]
-      }
+    if (m._tag === "Rect") {
+      const r = Math.min(m.radius ?? 0, m.width / 2, m.height / 2)
+      return [at([m.x, m.y, m.width, m.height]), r > 0 && `r${at([r])}`]
     }
+    if (m._tag === "Ellipse") return [at([m.cx, m.cy, m.rx, m.ry])]
+    if (m._tag === "Path") return [at(m.outline.points), m.outline.closed && "z"]
+    if (m._tag === "Icon") return [at([m.x, m.y, m.size]), m.name]
+    const f = m.font
+    const font = `font=${at([f.size])}/${f.weight ?? 400}${f.style === "italic" ? "/italic" : ""}`
+    const leading = m.lines.length > 1 && `leading=${at([(f.lineHeight ?? 1.25) * f.size])}`
+    const widths = m.widths.some((w) => w > 0) && `widths=${at(m.widths.map((w) => Math.max(0, w)))}`
+    return [at([m.x, m.y]), m.anchor, quote(m.lines.join("\n")), widths, font, leading, quote(f.family)]
   }
   const line = (m: Scene.Mark): string => {
     const p = m.paint ?? {}
@@ -925,7 +864,7 @@ export const snapshot = (scene: Scene.Scene): string => {
       ...shape(m),
       fill !== undefined && `fill=${fill}`,
       stroke !== undefined && `stroke=${stroke} strokeWidth=${at([p.strokeWidth ?? 1], 100)}`,
-      p.dash !== undefined && p.dash.length > 0 && `dash=${at(p.dash, 100)}`,
+      p.dash?.length && `dash=${at(p.dash, 100)}`,
       p.opacity !== undefined && p.opacity !== 1 && `opacity=${at([p.opacity], 100)}`,
       m.transform && `transform=${at(m.transform, 100)}`,
       m.link !== undefined && `link=${m.link}`
@@ -977,44 +916,47 @@ export const corpus = <M>(
   examples: ReadonlyArray<{ readonly name: string; readonly text: string }>
 ): Effect.Effect<LawResult & { readonly held: number; readonly total: number }> =>
   Effect.gen(function*() {
-    const read = Mermaid.read([codec])
-    const isModel = Schema.is(codec.diagram)
-    const unlisted = undeclared(codec.diagram)
+    const [read, isModel, unlisted] = [Mermaid.read([codec]), Schema.is(codec.diagram), undeclared(codec.diagram)]
     const readOne = (raw: string, back: boolean): { readonly model: M } | string => {
-      const r = read(raw)
-      const tail = back ? `\n${raw}` : ""
+      const [r, tail, verb] = [read(raw), back ? `\n${raw}` : "", back ? "read back" : "read"]
       const bad = unlisted(raised(r))
-      if (bad !== undefined) return `${back ? "reads back" : "reads"} ${bad}${tail}`
-      if (Result.isFailure(r)) return `does not ${back ? "read back" : "read"}: ${explain(r.failure)}${tail}`
+      if (bad) return `${back ? "reads back" : "reads"} ${bad}${tail}`
+      if (Result.isFailure(r)) return `does not ${verb}: ${explain(r.failure)}${tail}`
       return isModel(r.success.model) ? { model: r.success.model } : "reads to a model its type refuses"
     }
-    const fails = (text: string): Effect.Effect<string | undefined, never, Text.TextMetrics> => {
+    const round = (text: string): { readonly model: M } | string => {
       const first = readOne(text, false)
-      if (typeof first === "string") return Effect.succeed(first)
+      if (typeof first === "string") return first
       const written = Mermaid.write(codec)(first.model)
       const writing = unlisted(written.problems, true)
-      if (writing !== undefined) return Effect.succeed(`writes ${writing}`)
       const error = written.problems.find(Problem.isError)
-      if (error !== undefined) return Effect.succeed(`does not write: ${error.message}`)
+      if (writing) return `writes ${writing}`
+      if (error) return `does not write: ${error.message}`
       const again = readOne(written.text, true)
-      if (typeof again === "string") return Effect.succeed(again)
-      if (!Keys.same(encode(codec.diagram, again.model), encode(codec.diagram, first.model))) {
-        return Effect.succeed(`reads back as another model:\n${written.text}`)
-      }
-      return Effect.map(Diagram.draw(codec.diagram)(first.model), ({ problems, scene }) => {
-        const broke = problems.find(threw)
-        if (broke !== undefined) return `draws with a throw: ${broke.message}`
-        const drawing = unlisted(problems)
-        if (drawing !== undefined) return `draws ${drawing}`
-        return Number.isFinite(scene.width) ? undefined : "draws no scene with a finite size"
-      })
+      if (typeof again === "string") return again
+      return Keys.same(encode(codec.diagram, again.model), encode(codec.diagram, first.model))
+        ? first
+        : `reads back as another model:\n${written.text}`
     }
     let held = 0
     let failure: LawResult | undefined
     for (const example of examples) {
-      const why = yield* fails(example.text)
-      if (why === undefined) held++
-      else failure ??= failed("corpus", example, why)
+      const r = round(example.text)
+      const why = typeof r === "string"
+        ? r
+        : yield* Effect.map(Diagram.draw(codec.diagram)(r.model), ({ problems, scene }) => {
+          const broke = problems.find(threw)
+          const drawing = unlisted(problems)
+          return broke
+            ? `draws with a throw: ${broke.message}`
+            : drawing
+            ? `draws ${drawing}`
+            : Number.isFinite(scene.width)
+            ? undefined
+            : "draws no scene with a finite size"
+        })
+      if (why) failure ??= failed("corpus", example, why)
+      else held++
     }
     return { ...(failure ?? { law: "corpus", ok: true }), held, total: examples.length }
   }).pipe(Effect.provideService(Text.TextMetrics, fixed(8)))

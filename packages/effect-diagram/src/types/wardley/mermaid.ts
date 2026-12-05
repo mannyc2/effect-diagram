@@ -17,7 +17,6 @@
  * @since 1.0.0
  */
 import * as Grammar from "../../Grammar.ts"
-import * as R from "../../internal/reader.ts"
 import { slug } from "../../internal/treeReader.ts"
 import * as Mermaid from "../../Mermaid.ts"
 import { Wardley } from "./index.ts"
@@ -48,10 +47,17 @@ const percent = (raw: string | undefined, what: string): number => {
 }
 
 /** A read's nodes by name and id, the open pipeline, and what later lines name. */
-const stateOf = /*#__PURE__*/ R.state(() => {
-  const pipeline: string | undefined = undefined
-  return { ids: new Map<string, number>(), pipeline, evolves: new Array<readonly [string, number]>() }
-})
+interface State {
+  readonly ids: Map<string, number>
+  pipeline?: string | undefined
+  readonly evolves: Array<readonly [string, number]>
+}
+const states = /*#__PURE__*/ new WeakMap<object, State>()
+const stateOf = (cx: Cx): State => {
+  let s = states.get(cx.state)
+  if (s === undefined) states.set(cx.state, s = { ids: new Map(), evolves: [] })
+  return s
+}
 
 /** A node read: a new one appended, a name given again updating the first. */
 const upsert = (m: Model, cx: Cx, node: Node): Model => {
@@ -64,7 +70,11 @@ const upsert = (m: Model, cx: Cx, node: Node): Model => {
   return { ...m, nodes: m.nodes.map((n, i) => (i === at ? { ...n, ...node } : n)) }
 }
 
-const line = (kw: string, read: (m: Model, rest: string, cx: Cx) => Model): P => R.rest(kw, read)
+const line = (word: string, read: (m: Model, rest: string, cx: Cx) => Model): P => ({
+  pattern: `${word} {rest:Rest}`,
+  slots: {},
+  read: (m, v, cx) => read(m, String(v["rest"] ?? ""), cx)
+})
 
 const component = (anchor: boolean): P =>
   line(anchor ? "anchor" : "component", (m, rest, cx) => {
@@ -112,10 +122,18 @@ const placed = (rest: string, what: string): { visibility: number; evolution: nu
 
 const [anchor, comp] = [/*#__PURE__*/ component(true), /*#__PURE__*/ component(false)]
 
-const header = /*#__PURE__*/ R.header<Model>("wardley-beta")
+const header: P = { pattern: "{kw}", slots: { kw: { _tag: "Word", of: ["wardley-beta"] } }, read: (m) => m }
 const title: P = { pattern: "title {t:Rest}", slots: {}, read: (m, v) => ({ ...m, title: String(v["t"]).trim() }) }
-const accTitle = /*#__PURE__*/ R.accTitle<Model>()
-const accDescr = /*#__PURE__*/ R.accDescr<Model>()
+const accTitle: P = {
+  pattern: "accTitle:{t:Rest}",
+  slots: {},
+  read: (m, v) => ({ ...m, title: String(v["t"]).trim() })
+}
+const accDescr: P = {
+  pattern: "accDescr{t:Rest}",
+  slots: {},
+  read: (m, v) => ({ ...m, description: String(v["t"]).trim().replace(/^:|^\{([\s\S]*)\}$/, "$1").trim() })
+}
 const clamp = (v: number) => Math.min(10000, Math.max(200, v))
 const size = /*#__PURE__*/ line("size", (m, rest, cx) => {
   const p = PAIR.exec(rest)
@@ -308,25 +326,23 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model>
       return name(own)
     }
     const body: Array<Grammar.Row<Model>> = []
-    const emitHead = () => {
-      if (m.title !== undefined && !m.title.includes("\n")) body.push({ pattern: title, values: { t: m.title } })
-      if (m.description !== undefined) {
-        body.push({
-          pattern: accDescr,
-          values: { t: m.description.includes("\n") ? `{\n${m.description}\n}` : `: ${m.description}` }
-        })
-      }
-      if (m.size !== undefined) body.push(row(size, `[${m.size.width}, ${m.size.height}]`))
-      if (m.stages !== undefined && m.stages.length > 0) {
-        body.push(row(
-          evolution,
-          m.stages.map((s) => {
-            const [first = "", second] = s.name.split(" / ")
-            const at = s.boundary === undefined ? "" : `@${dec(s.boundary)}`
-            return `${/->|@|\//.test(first) ? `"${first}"` : first}${at}${second === undefined ? "" : ` / ${second}`}`
-          }).join(" -> ")
-        ))
-      }
+    if (m.title !== undefined && !m.title.includes("\n")) body.push({ pattern: title, values: { t: m.title } })
+    if (m.description !== undefined) {
+      body.push({
+        pattern: accDescr,
+        values: { t: m.description.includes("\n") ? `{\n${m.description}\n}` : `: ${m.description}` }
+      })
+    }
+    if (m.size !== undefined) body.push(row(size, `[${m.size.width}, ${m.size.height}]`))
+    if (m.stages !== undefined && m.stages.length > 0) {
+      body.push(row(
+        evolution,
+        m.stages.map((s) => {
+          const [first = "", second] = s.name.split(" / ")
+          const at = s.boundary === undefined ? "" : `@${dec(s.boundary)}`
+          return `${/->|@|\//.test(first) ? `"${first}"` : first}${at}${second === undefined ? "" : ` / ${second}`}`
+        }).join(" -> ")
+      ))
     }
     const emitNodes = () => {
       const done = new Set<string>()
@@ -357,32 +373,29 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model>
         body.push(row(n.kind === "anchor" ? anchor : comp, `${text(n, n.label ?? n.id)} ${where(n)}${label(n)}${tags}`))
       }
     }
-    const emitLinks = () => {
-      for (const l of m.links) {
-        const [a, b] = [byId.get(l.from), byId.get(l.to)]
-        const flow = l.flow === undefined ? "" : ` ${PORT[l.flow]}`
-        const arrow = l.dashed === true ? " -.->" : flow === "" ? " ->" : ""
-        const s = `${name(a?.label ?? l.from)}${flow}${arrow} ${name(b?.label ?? l.to)}${
-          l.label === undefined ? "" : ` ; ${l.label}`
-        }`
-        body.push({ pattern: link, values: { s } })
-      }
-    }
-    const emitTail = () => {
-      for (const n of m.nodes) {
-        if (n.evolve !== undefined) body.push(row(evolve, `${name(n.label ?? n.id)} ${pct(n.evolve)}`))
-      }
-      for (const n of m.notes ?? []) body.push(row(note, `"${n.text}" ${where(n)}`))
-      if (m.annotationsAt !== undefined) body.push(row(annotations, where(m.annotationsAt)))
-      for (const a of m.annotations ?? []) body.push(row(annotation, `${a.number},${where(a)} "${a.text ?? ""}"`))
-      for (const f of m.forces ?? []) {
-        body.push(row(f.slows === true ? deaccelerator : accelerator, `${name(f.name)} ${where(f)}`))
-      }
-    }
-    emitHead()
     emitNodes()
-    emitLinks()
-    emitTail()
+    for (const l of m.links) {
+      const [a, b] = [byId.get(l.from), byId.get(l.to)]
+      const flow = l.flow === undefined ? "" : ` ${PORT[l.flow]}`
+      const arrow = l.dashed === true ? " -.->" : flow === "" ? " ->" : ""
+      body.push({
+        pattern: link,
+        values: {
+          s: `${name(a?.label ?? l.from)}${flow}${arrow} ${name(b?.label ?? l.to)}${
+            l.label === undefined ? "" : ` ; ${l.label}`
+          }`
+        }
+      })
+    }
+    for (const n of m.nodes) {
+      if (n.evolve !== undefined) body.push(row(evolve, `${name(n.label ?? n.id)} ${pct(n.evolve)}`))
+    }
+    for (const n of m.notes ?? []) body.push(row(note, `"${n.text}" ${where(n)}`))
+    if (m.annotationsAt !== undefined) body.push(row(annotations, where(m.annotationsAt)))
+    for (const a of m.annotations ?? []) body.push(row(annotation, `${a.number},${where(a)} "${a.text ?? ""}"`))
+    for (const f of m.forces ?? []) {
+      body.push(row(f.slows === true ? deaccelerator : accelerator, `${name(f.name)} ${where(f)}`))
+    }
     return [{ pattern: header, values: { kw: "wardley-beta" }, children: body }]
   }
 })

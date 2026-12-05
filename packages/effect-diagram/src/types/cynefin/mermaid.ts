@@ -32,30 +32,7 @@ const unquote = (q: string) => q.slice(1, -1).replace(/\\(.)/g, (_, c: string) =
 const named = (m: Model, name: Name): Model =>
   m.domains.some((d) => d.id === name) ? m : { ...m, domains: [...m.domains, { id: name, name }] }
 
-const header = /*#__PURE__*/ R.header<Model>("cynefin-beta")
-
-const readItems = (m: Model, t: string, c: Grammar.Context<Model>): Model => {
-  const [, word, rest] = /^(\w*)(.*)$/s.exec(t) ?? []
-  let [n, body, at] = [m, t, c.state["domain"]]
-  if (isName(word)) {
-    if (c.state[word] === true && m.items.some((i) => i.domain === word)) {
-      const message = `${word} is written twice: its earlier items are dropped, as Mermaid does`
-      c.report({ code: "lossy", severity: "info", at: `/domains/${word}`, message })
-      n = { ...m, items: m.items.filter((i) => i.domain !== word) }
-    }
-    ;[n, body, at, c.state[word], c.state["domain"]] = [named(n, word), rest ?? "", word, true, word]
-  }
-  const items = body.match(STRINGS) ?? []
-  if (body.replace(STRINGS, "").trim() !== "") throw new Error("expected a domain, quoted items, a move or a title")
-  if (items.length === 0) return n
-  if (typeof at !== "string") throw new Error("an item comes after its domain's name")
-  const taken = new Set(n.items.map((i) => i.id))
-  const added = items.map((q) => {
-    const text = unquote(q)
-    return { id: uniqueId(taken, text), domain: at, text }
-  })
-  return { ...n, items: [...n.items, ...added] }
-}
+const header: P = { pattern: "{kw}", slots: { kw: { _tag: "Word", of: ["cynefin-beta"] } }, read: (m) => m }
 
 const line: P = {
   pattern: "{s:Rest}",
@@ -70,9 +47,27 @@ const line: P = {
       if (!isName(from) || !isName(to)) throw new Error(`a move goes from one of the five domains to another`)
       const n = named(named(m, from), to)
       const id = uniqueId(new Set(n.moves.map((x) => x.id)), `${from}-${to}`)
-      return { ...n, moves: [...n.moves, { id, from, to, ...(label === undefined ? {} : { label: unquote(label) }) }] }
+      return { ...n, moves: [...n.moves, { id, from, to, ...(label !== undefined && { label: unquote(label) }) }] }
     }
-    return readItems(m, t, c)
+    const [, word, rest] = /^(\w*)(.*)$/s.exec(t) ?? []
+    let [n, body, at] = [m, t, c.state["domain"]]
+    if (isName(word)) {
+      if (c.state[word] === true && m.items.some((i) => i.domain === word)) {
+        const message = `${word} is written twice: its earlier items are dropped, as Mermaid does`
+        c.report({ code: "lossy", severity: "info", at: `/domains/${word}`, message })
+        n = { ...m, items: m.items.filter((i) => i.domain !== word) }
+      }
+      ;[n, body, at, c.state[word], c.state["domain"]] = [named(n, word), rest ?? "", word, true, word]
+    }
+    const items = body.match(STRINGS) ?? []
+    if (body.replace(STRINGS, "").trim() !== "") throw new Error("expected a domain, quoted items, a move or a title")
+    if (items.length === 0) return n
+    if (typeof at !== "string") throw new Error("an item comes after its domain's name")
+    const taken = new Set(n.items.map((i) => i.id))
+    return {
+      ...n,
+      items: [...n.items, ...items.map((q) => ({ id: uniqueId(taken, unquote(q)), domain: at, text: unquote(q) }))]
+    }
   }
 }
 
@@ -94,11 +89,7 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model>
   rows: (m, report) => {
     const lossy = (at: string, message: string) => report({ code: "lossy", severity: "info", at, message })
     const [given, names] = [new Set<string>(), new Set<string>()]
-    const own = (
-      at: string,
-      was: string,
-      id: string
-    ) => (was === id ? undefined : lossy(at, `${was} reads back as ${id}`))
+    const own = (at: string, was: string, id: string) => (was === id ? 0 : lossy(at, `${was} reads back as ${id}`))
     const blocks = m.domains.map((d) => {
       own(`/domains/${d.id}`, d.id, d.name)
       if (names.has(d.name)) {
@@ -118,7 +109,7 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model>
       own(`/moves/${v.id}`, v.id, uniqueId(given, `${from}-${to}`))
       return {
         pattern: line,
-        values: { s: `${from} --> ${to}${v.label === undefined ? "" : ` : ${R.escapeQuote(v.label)}`}` }
+        values: { s: `${from} --> ${to}${v.label !== undefined ? ` : ${R.escapeQuote(v.label)}` : ""}` }
       }
     })
     return [{ pattern: header, values: { kw: "cynefin-beta" }, children: [...blocks, ...moves] }]

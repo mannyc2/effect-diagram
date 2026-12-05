@@ -29,10 +29,12 @@ import * as Problem from "./Problem.ts"
 
 export type Format = "json" | "json5" | "jsonc" | "yaml" | "toml" | "lines"
 
-type Parse = (text: string) => Result.Result<unknown, { readonly message: string }>
+type Op<A, B> = (a: A) => Result.Result<B, { readonly message: string }>
+
+const readJson = /*#__PURE__*/ Schema.decodeUnknownResult(/*#__PURE__*/ Schema.fromJsonString(Schema.Unknown))
 
 /** A Schema getter from a function that returns a `Result`; a failure is a `syntax` issue. */
-const getter = <A, B>(f: (a: A) => Result.Result<B, { readonly message: string }>) =>
+const getter = <A, B>(f: Op<A, B>) =>
   SchemaGetter.transformEffect((a: A) => {
     const r = f(a)
     if (Result.isSuccess(r)) return Effect.succeed(r.success)
@@ -42,54 +44,58 @@ const getter = <A, B>(f: (a: A) => Result.Result<B, { readonly message: string }
 const tomlKey = (k: string): string => (/^[A-Za-z0-9_-]+$/.test(k) ? k : Lines.quote(k))
 
 /** A TOML value, inline; TOML has no null. */
-const tomlValue = (v: unknown, at: string): string => {
-  if (typeof v === "string") return Lines.quote(v)
-  if (typeof v === "boolean") return String(v)
-  if (typeof v === "number" && !Number.isFinite(v)) return Number.isNaN(v) ? "nan" : v > 0 ? "inf" : "-inf"
-  if (typeof v === "number") return Number.isInteger(v) && !Number.isSafeInteger(v) ? v.toExponential() : String(v)
-  if (Array.isArray(v)) return `[${v.map((x, i) => tomlValue(x, `${at}/${i}`)).join(", ")}]`
-  if (Keys.isRec(v)) return `{ ${fields(v, at).join(", ")} }`
-  throw new Error(`TOML has no null (at ${at})`)
+const tomlValue = (v: unknown, at: string): Result.Result<string, string> => {
+  if (typeof v === "string") return Result.succeed(Lines.quote(v))
+  if (typeof v === "boolean") return Result.succeed(String(v))
+  if (typeof v === "number") {
+    const fin = Number.isInteger(v) && !Number.isSafeInteger(v) ? v.toExponential() : String(v)
+    return Result.succeed(Number.isFinite(v) ? fin : Number.isNaN(v) ? "nan" : v > 0 ? "inf" : "-inf")
+  }
+  if (Array.isArray(v)) {
+    return Result.map(Result.all(v.map((x, i) => tomlValue(x, `${at}/${i}`))), (xs) => `[${xs.join(", ")}]`)
+  }
+  if (Keys.isRec(v)) return Result.map(fields(v, at), (xs) => `{ ${xs.join(", ")} }`)
+  return Result.fail(`TOML has no null (at ${at})`)
 }
 
-const fields = (r: Keys.Rec, at: string): Array<string> =>
-  Object.entries(r).flatMap(([k, v]) => (v === undefined ? [] : [`${tomlKey(k)} = ${tomlValue(v, `${at}/${k}`)}`]))
+const fields = (r: Keys.Rec, at: string) =>
+  Result.all(
+    Object.entries(r).flatMap(([k, v]) =>
+      v === undefined ? [] : [Result.map(tomlValue(v, `${at}/${k}`), (s) => `${tomlKey(k)} = ${s}`)]
+    )
+  )
 
 /** TOML: the plain fields first, then each list of records as an array of tables. */
-const toml = (doc: unknown): Result.Result<string, { readonly message: string }> => {
-  const [head, tables]: [Array<string>, Array<string>] = [[], []]
-  try {
-    for (const [k, v] of Object.entries(Keys.isRec(doc) ? doc : {})) {
-      if (!Array.isArray(v) || v.length === 0 || !v.every(Keys.isRec)) head.push(...fields({ [k]: v }, ""))
-      else v.forEach((e, i) => tables.push("", `[[${tomlKey(k)}]]`, ...fields(e, `/${k}/${i}`)))
-    }
-  } catch (e) {
-    return Result.fail({ message: e instanceof Error ? e.message : String(e) })
+const toml: Op<unknown, string> = (doc) => {
+  type Lines = Result.Result<Array<string>, string>
+  const head: Array<Lines> = []
+  const tables: Array<Lines> = []
+  for (const [k, v] of Object.entries(Keys.isRec(doc) ? doc : {})) {
+    if (!Array.isArray(v) || v.length === 0 || !v.every(Keys.isRec)) head.push(fields({ [k]: v }, ""))
+    else v.forEach((e, i) => tables.push(Result.map(fields(e, `/${k}/${i}`), (fs) => ["", `[[${tomlKey(k)}]]`, ...fs])))
   }
-  return Result.succeed(`${[...head, ...tables].join("\n").trimStart()}\n`)
+  return Result.all([...head, ...tables]).pipe(
+    Result.map((xs) => `${xs.flat().join("\n").trimStart()}\n`),
+    Result.mapError((message) => ({ message }))
+  )
 }
 
-const PARSE: Readonly<Record<"json5" | "jsonc" | "yaml" | "toml", Parse>> = {
-  json5: Json5.parse,
-  jsonc: Jsonc.parse,
-  yaml: Yaml.parse,
-  toml: Toml.parse
-}
+const PARSE = { json5: Json5.parse, jsonc: Jsonc.parse, yaml: Yaml.parse, toml: Toml.parse }
+const PRINT: Partial<Record<Format, Op<unknown, string>>> = { yaml: Yaml.stringify, toml }
+
+const parserOf = <M, E>(diagram: Diagram.Diagram<M, E>, format: Format): Op<string, unknown> =>
+  format === "json" ? readJson : format === "lines" ? Lines.read(diagram.catalog, diagram.name) : PARSE[format]
 
 /** A model codec for one text format. */
 export const codec = <M, E>(diagram: Diagram.Diagram<M, E>, format: Format): Schema.Codec<M, string> => {
   if (format === "json") return Schema.fromJsonString(diagram, { space: 2 })
   const to: Schema.Codec<M, unknown> = diagram
-  const parse = format === "lines" ? Lines.read(diagram.catalog, diagram.name) : PARSE[format]
-  const print = format === "lines" ? Lines.print(diagram.catalog, diagram.name) : format === "toml" ? toml : undefined
-  const encode = format === "yaml" ? getter((doc: unknown) => Yaml.stringify(doc)) : print && getter(print)
-  return Schema.String.pipe(
-    Schema.decodeTo(to, { decode: getter(parse), encode: encode ?? SchemaGetter.stringifyJson({ space: 2 }) })
-  )
+  const print = format === "lines" ? Lines.print(diagram.catalog, diagram.name) : PRINT[format]
+  const encode = print ? getter(print) : SchemaGetter.stringifyJson({ space: 2 })
+  return Schema.String.pipe(Schema.decodeTo(to, { decode: getter(parserOf(diagram, format)), encode }))
 }
 
-const FORMATS: ReadonlyArray<string> = ["json", "json5", "jsonc", "yaml", "toml", "lines"]
-const isFormat = (s: string): s is Format => FORMATS.includes(s)
+const isFormat = (s: string): s is Format => s === "json" || s === "lines" || Object.hasOwn(PARSE, s)
 
 /** The format a file name or a text's first characters suggest. */
 export const detect = (name: string | undefined, text: string): Format => {
@@ -139,12 +145,7 @@ const unreadable = (problem: Problem.Problem) =>
 export const parse =
   <M, E>(diagram: Diagram.Diagram<M, E>, format: Format) =>
   (text: string): Result.Result<unknown, Problem.DiagramError> => {
-    const read: Parse = format === "json"
-      ? Schema.decodeUnknownResult(Schema.fromJsonString(Schema.Unknown))
-      : format === "lines"
-      ? Lines.read(diagram.catalog, diagram.name)
-      : PARSE[format]
-    const r = read(text)
+    const r = parserOf(diagram, format)(text)
     if (Result.isSuccess(r)) return Result.succeed(r.success)
     const name = format === "lines" ? "line form" : format.toUpperCase()
     return unreadable(Check.error("syntax", "", `the ${name} does not read: ${r.failure.message}`))
@@ -165,20 +166,16 @@ export const csv = <M, E>(
   const header = head.map((h) => options?.columns?.[h.trim()] ?? h.trim())
   if (diagram.table !== undefined) return Check.check(diagram, diagram.table(header, rows))
   const coll = diagram.catalog.collections[0]
-  if (coll === undefined) {
-    return unreadable(Check.error("unsupported", "", `a ${diagram.name} has no collection for table rows`))
-  }
+  if (!coll) return unreadable(Check.error("unsupported", "", `a ${diagram.name} has no collection for table rows`))
   // Text has no types: a cell that reads as a number is one, except in the id and label columns.
   const texts = new Set([coll.id, coll.label])
-  const cellOf = (h: string, raw: string): unknown => {
-    const cell = raw.trim().replace(/,/g, "")
-    return !texts.has(h) && NUMBER.test(cell) ? Number(cell) : raw.trim()
-  }
   return Check.check(diagram, {
     [coll.key]: rows.map((r) =>
-      Object.fromEntries(
-        header.flatMap((h, i) => (h === "" || (r[i] ?? "").trim() === "" ? [] : [[h, cellOf(h, r[i] ?? "")]]))
-      )
+      Object.fromEntries(header.flatMap((h, i) => {
+        const s = (r[i] ?? "").trim()
+        const n = s.replace(/,/g, "")
+        return h === "" || s === "" ? [] : [[h, !texts.has(h) && NUMBER.test(n) ? Number(n) : s]]
+      }))
     )
   })
 }

@@ -1,6 +1,6 @@
 /**
  * The plain half of `Grammar` (s0-11): patterns compiled to regular expressions, logical lines, reading and printing.
- * A type's reader may import `lines`, `match` and `format` from here.
+ * A type's reader may import `lines` from here.
  */
 import type * as Grammar from "../Grammar.ts"
 import type * as Problem from "../Problem.ts"
@@ -16,9 +16,6 @@ const SOURCE = {
   Rest: "(.*?)"
 }
 const escape = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-const inline = (t?: string): Slot => ({
-  _tag: t === "Id" || t === "Label" || t === "Number" || t === "Date" ? t : "Rest"
-})
 
 /**
  * A slot's expression. A Date's format reads YYYY, MM, DD, HH, mm and ss as digits (ISO without one); a Word is one of
@@ -34,10 +31,10 @@ const source = (slot: Slot): string => {
   return `(${escape(slot.format).replace(/YYYY|MM|DD|HH|mm|ss|M|D|H/g, digits)})`
 }
 
-interface Compiled {
+/** Compiled pattern: expression, slot metadata, and leading ASCII token (for fast mismatch skip). */
+type Compiled = {
   readonly regex: RegExp
   readonly names: ReadonlyArray<readonly [string, Slot]>
-  /** The ASCII the pattern starts with, before any slot or space: a line that cannot start so is no match. */
   readonly lead: string
 }
 
@@ -47,20 +44,22 @@ const compiled = /*#__PURE__*/ new WeakMap<object, Array<Compiled>>()
 const compile = <M>(pattern: Grammar.Pattern<M>, ignoreCase: boolean, semi: boolean): Compiled => {
   const key = (ignoreCase ? 2 : 0) + (semi ? 1 : 0)
   const known = compiled.get(pattern)?.[key]
-  if (known !== undefined) return known
+  if (known) return known
   const names: Array<readonly [string, Slot]> = []
   const parts = pattern.pattern.split(/(\{[A-Za-z_$][\w$]*(?::[A-Za-z]+)?\})/)
   const body = parts.map((part, i) => {
     const named = /^\{([A-Za-z_$][\w$]*)(?::([A-Za-z]+))?\}$/.exec(part)
-    if (named === null) {
+    if (!named) {
       return part.split(/(\s+)/).map((piece, j, pieces) => {
         if (!/^\s+$/.test(piece)) return escape(piece)
-        const [before, after] = [pieces[j - 1] || parts[i - 1] || "", pieces[j + 1] || parts[i + 1] || ""]
+        const before = pieces[j - 1] || parts[i - 1] || ""
+        const after = pieces[j + 1] || parts[i + 1] || ""
         return /[\w}]$/.test(before) && /^[\w{]/.test(after) ? "\\s+" : "\\s*"
       }).join("")
     }
     const [, name = "", tag] = named
-    const slot = pattern.slots[name] ?? inline(tag)
+    const slot: Slot = pattern.slots[name] ??
+      { _tag: tag === "Id" || tag === "Label" || tag === "Number" || tag === "Date" ? tag : "Rest" }
     names.push([name, slot])
     return source(slot)
   }).join("")
@@ -70,17 +69,14 @@ const compile = <M>(pattern: Grammar.Pattern<M>, ignoreCase: boolean, semi: bool
   return out
 }
 
-/** Whether a line may start with a lead: ignoring case, a head past ASCII is left to the expression (`K` is `k`). */
-const leads = (line: string, lead: string, ignoreCase: boolean): boolean => {
-  const head = line.trimStart().slice(0, lead.length)
-  return head === lead || (ignoreCase && (/[^\0-\x7f]/.test(head) || head.toLowerCase() === lead.toLowerCase()))
-}
-
 /** The values a line gives a pattern, or undefined; a line may end in `;` unless the grammar cuts its own lines. */
-export const match = <M>(pattern: Grammar.Pattern<M>, line: string, ignoreCase = false, semi = true) => {
+const match = <M>(pattern: Grammar.Pattern<M>, line: string, ignoreCase = false, semi = true) => {
   const { regex, names, lead } = compile(pattern, ignoreCase, semi)
-  const m = leads(line, lead, ignoreCase) ? regex.exec(line) : null
-  if (m === null) return undefined
+  const head = line.trimStart().slice(0, lead.length)
+  // Ignoring case, a head past ASCII is left to the expression (`K` is `k`).
+  const ok = head === lead || (ignoreCase && (/[^\0-\x7f]/.test(head) || head.toLowerCase() === lead.toLowerCase()))
+  const m = ok ? regex.exec(line) : null
+  if (!m) return undefined
   const out: Record<string, unknown> = {}
   names.forEach(([name, slot], i) => {
     const raw = m[i + 1]?.trim()
@@ -95,7 +91,7 @@ export const match = <M>(pattern: Grammar.Pattern<M>, line: string, ignoreCase =
 }
 
 /** A pattern with its slots filled: what printing writes for one values record. */
-export const format = <M>(pattern: Grammar.Pattern<M>, values: Grammar.Values): string =>
+const format = <M>(pattern: Grammar.Pattern<M>, values: Grammar.Values): string =>
   pattern.pattern.replace(/\{([A-Za-z_$][\w$]*)(?::[A-Za-z]+)?\}/g, (_, name: string) => String(values[name] ?? ""))
     .replace(/\s+$/, "")
 
@@ -139,33 +135,33 @@ export const read = <M>(grammar: Grammar.Grammar<M>) => (text: string, state: Re
   }
   let model = grammar.empty()
   let span: Span = { line: 1, column: 1, endLine: 1, endColumn: 1 }
-  const report: Grammar.Report = (p) => void problems.push(p.span === undefined ? { ...p, span } : p)
+  const report: Grammar.Report = (p) => void problems.push(p.span ? p : { ...p, span })
   const context = (): Grammar.Context<M> => ({ blocks: [...open], state, report, span })
   const syntax = (message: string) => report({ code: "syntax", severity: "error", at: "", message })
   const first = <P>(list: ReadonlyArray<P> | undefined, of: (p: P) => Grammar.Pattern<M>, t: string) => {
     for (const p of list ?? []) {
       const values = match(of(p), t, ic, semi)
-      if (values !== undefined) return { p, values }
+      if (values) return { p, values }
     }
-    return undefined
+  }
+  const close = (b: Grammar.Block<M>) => {
+    if (b.closed) model = b.closed(model, context())
+    open.pop()
   }
   const step = (t: string, line: number): void => {
     const top = open.at(-1)
-    if (top !== undefined && isClose(top.block, t)) {
-      if (top.block.closed !== undefined) model = top.block.closed(model, context())
-      return void open.pop()
-    }
+    if (top && isClose(top.block, t)) return close(top.block)
     const divider = first(top?.block.dividers, (d) => d, t)
-    if (divider !== undefined) return void (model = divider.p.read(model, divider.values, context()))
+    if (divider) return void (model = divider.p.read(model, divider.values, context()))
     const block = first(grammar.blocks, (b) => b.open, t)
-    if (block !== undefined) {
+    if (block) {
       open.push({ block: block.p, values: block.values, line, state: {} })
       return void (model = block.p.open.read(model, block.values, context()))
     }
     const pattern = first(grammar.patterns, (p) => p, t)
-    if (pattern !== undefined) return void (model = pattern.p.read(model, pattern.values, context()))
+    if (pattern) return void (model = pattern.p.read(model, pattern.values, context()))
     if (grammar.blocks?.some((b) => isClose(b, t))) syntax(`line ${line}: ${t} closes no block`)
-    else if (grammar.blocks?.some((b) => b.dividers?.some((d) => match(d, t, ic, semi) !== undefined))) {
+    else if (grammar.blocks?.some((b) => first(b.dividers, (d) => d, t))) {
       syntax(`line ${line}: ${t.split(/\s/)[0]} is outside the block that takes it`)
     } else syntax(`line ${line}: does not read: ${t.slice(0, 80)}`)
   }
@@ -173,7 +169,8 @@ export const read = <M>(grammar: Grammar.Grammar<M>) => (text: string, state: Re
     const t = l.text.trim()
     if (t === "" || t.startsWith("%%")) continue
     const column = l.column ?? 1
-    const [indent, last] = [l.text.length - l.text.trimStart().length, l.text.split("\n").at(-1) ?? ""]
+    const indent = l.text.length - l.text.trimStart().length
+    const last = l.text.split("\n").at(-1) ?? ""
     span = { line: l.line, column: column + indent, endLine: l.endLine, endColumn: column + last.length }
     try {
       step(t, l.line)
@@ -192,32 +189,27 @@ export const read = <M>(grammar: Grammar.Grammar<M>) => (text: string, state: Re
   for (let top = open.at(-1); top !== undefined; top = open.at(-1)) {
     span = { line: top.line, column: 1, endLine: top.line, endColumn: 1 }
     syntax(`the block opened on line ${top.line} has no ${top.block.close}`)
-    if (top.block.closed !== undefined) model = top.block.closed(model, context())
-    open.pop()
+    close(top.block)
   }
-  if (grammar.finish !== undefined) model = grammar.finish(model, { ...context(), blocks: [] })
+  if (grammar.finish) model = grammar.finish(model, { ...context(), blocks: [] })
   return { model, problems, spans }
 }
 
+type Rows<M> = ReadonlyArray<Grammar.Row<M>>
 /** Rows nested and indented: a divider at its block's depth, a block's close after its children. */
-const printRows = <M>(
-  g: Grammar.Grammar<M>,
-  rows: ReadonlyArray<Grammar.Row<M>>,
-  depth: number,
-  inside?: Grammar.Block<M>
-) =>
+const printRows = <M>(g: Grammar.Grammar<M>, rows: Rows<M>, depth: number, inside?: Grammar.Block<M>) =>
   rows.flatMap((row): Array<string> => {
     const divider = inside?.dividers?.includes(row.pattern) === true
     const pad = "  ".repeat(divider ? depth - 1 : depth)
     const block = g.blocks?.find((b) => b.open === row.pattern)
     const children = printRows(g, row.children ?? [], divider ? depth : depth + 1, block ?? inside)
-    return [pad + format(row.pattern, row.values), ...children, ...(block === undefined ? [] : [pad + block.close])]
+    return [pad + format(row.pattern, row.values), ...children, ...(block ? [pad + block.close] : [])]
   })
 
 export const print = <M>(grammar: Grammar.Grammar<M>) => (model: M) => {
   const problems: Array<Problem.Problem> = []
   const report: Grammar.Report = (p) => void problems.push(p)
-  const out = grammar.rows !== undefined ? printRows(grammar, grammar.rows(model, report), 0) : [
+  const out = grammar.rows ? printRows(grammar, grammar.rows(model, report), 0) : [
     ...grammar.patterns.flatMap((p) => (p.print?.(model, report) ?? []).map((values) => format(p, values))),
     ...(grammar.blocks ?? []).flatMap((b) =>
       (b.open.print?.(model, report) ?? []).flatMap((v) => [format(b.open, v), b.close])

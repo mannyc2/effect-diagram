@@ -19,12 +19,12 @@ import * as Run from "./run.ts"
 import * as Scenes from "./scene.ts"
 
 /** What a draw takes, with its measure and the engines offered by name (`Layout.Engines`). */
-export type Options = Diagram.DrawOptions & {
+type Options = Diagram.DrawOptions & {
   readonly measure: Text.Measure
   readonly engines?: ReadonlyArray<Layout.Engine | Layout.EffectEngine> | undefined
 }
 type Waiting = (engine: Layout.EffectEngine) => Layout.Engine
-export type Prepared<M> = ReturnType<typeof prepare<M>>
+type Prepared<M> = ReturnType<typeof prepare<M>>
 
 /** A model's `layout` field: its type's Schema has checked it, so an object there is settings. */
 const isSettings = (u: unknown): u is Layout.Settings => Keys.isRec(u)
@@ -47,14 +47,10 @@ export const prepare = <M>(self: Diagram.Drawable<M>, model: M, options: Options
   // The type's engines come first, so a name it uses is its own engine.
   const engines = [...self.engines, ...offered.flatMap((e) => ("run" in e ? [e] : waiting ? [waiting(e)] : []))]
   const { maxWidth, minText, readingWidth } = look.metrics
-  const base = { look, measure: options.measure, engines }
   // The last scene reaches only the attempt that drew it (`Fit.run`).
-  const context = (settings: Layout.Settings, width?: number, previous?: Scene.Scene): Diagram.Context => ({
-    ...base,
-    settings,
-    width,
-    previous
-  })
+  const context = (settings: Layout.Settings, width?: number, previous?: Scene.Scene): Diagram.Context => (
+    { look, measure: options.measure, engines, settings, width, previous }
+  )
   return {
     look,
     authored: waits ? rest : asked,
@@ -90,9 +86,9 @@ export const waiting = (known: Array<Wanted>) => (engine: Layout.EffectEngine): 
   name: engine.name,
   honors: engine.honors,
   run: (graph, spacing) => {
-    const same = (w: Wanted) => w.engine === engine && Keys.same(w.graph, graph) && Keys.same(w.spacing, spacing)
-    const wanted = known.find(same) ?? { engine, graph, spacing }
-    if (!known.includes(wanted)) known.push(wanted)
+    const hit = known.find((w) => w.engine === engine && Keys.same(w.graph, graph) && Keys.same(w.spacing, spacing))
+    const wanted = hit ?? { engine, graph, spacing }
+    if (!hit) known.push(wanted)
     return Run.done(wanted.placed ?? blank(graph))
   }
 })
@@ -167,7 +163,7 @@ export const finish = <M>(self: Diagram.Drawable<M>, model: M, p: Prepared<M>, f
   const whole = lost.length === 0 && holds(fitted.width) && holds(fitted.height) &&
     Object.values(fitted.points).every(held)
   const [scene, legible] = Scenes.legible(Scenes.repaint(whole ? fitted : drawable(fitted), p.look), p.look)
-  const overlaps = Scenes.overlapsOf(scene).filter((problem) => problem.code === "overlap")
+  const overlaps = Scenes.overlapsOf(scene)
   const lint = (self.lint ?? []).flatMap((rule) => rule(model))
   const problems = [...lint, ...scene.layout, ...scene.fit.problems, ...lost.flatMap(unseen), ...overlaps]
   // A drawing that says its own contrast (venn, radar, xychart) is not said twice.

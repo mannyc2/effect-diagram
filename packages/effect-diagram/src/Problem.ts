@@ -130,11 +130,7 @@ export type Problem = typeof Problem.Type
 export const isError = (problem: Problem): boolean => problem.severity === "error"
 
 /** The problems' fixes, concatenated in order. */
-export const fixes = (problems: Iterable<Problem>): PatchSchema.Patch => {
-  const out: Array<PatchSchema.Operation> = []
-  for (const problem of problems) if (problem.fix !== undefined) out.push(...problem.fix)
-  return out
-}
+export const fixes = (problems: Iterable<Problem>): PatchSchema.Patch => Array.from(problems, (p) => p.fix ?? []).flat()
 
 /** The model failed its checks. */
 // @effect-diagnostics-next-line schemaClassMissingBrand:off

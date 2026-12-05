@@ -13,11 +13,13 @@ export interface Coll {
 }
 
 export type Rec = { readonly [key: string]: unknown }
+type Colls = ReadonlyArray<Coll>
+type PropPath = ReadonlyArray<PropertyKey>
 
 /** A path inside an element or a document: keys and array indexes. */
 export type Path = ReadonlyArray<string | number>
 
-export const isRec = (u: unknown): u is Rec => typeof u === "object" && u !== null && !Array.isArray(u)
+export const isRec = (u: unknown): u is Rec => !!u && typeof u === "object" && !Array.isArray(u)
 
 export const isStrings = (u: unknown): u is ReadonlyArray<string> =>
   Array.isArray(u) && u.every((x) => typeof x === "string")
@@ -35,14 +37,14 @@ export const toJson = (u: unknown): Schema.Json => (isJson(u) ? u : u === undefi
 const cache = /*#__PURE__*/ new WeakMap<Part.Catalog, ReadonlyArray<Coll>>()
 
 /** A catalog's collections with their end fields: the `end: "from"` and `end: "to"` sites on an element's own fields. */
-export const collsOf = (catalog: Part.Catalog): ReadonlyArray<Coll> => {
+export const collsOf = (catalog: Part.Catalog): Colls => {
   const known = cache.get(catalog)
-  if (known !== undefined) return known
+  if (known) return known
+  const end = (key: string, which: "from" | "to") =>
+    catalog.refs.find((r) => r.from === key && r.end === which && r.at.length === 1)?.at[0]
   const out = catalog.collections.map((c): Coll => {
-    const end = (which: "from" | "to") =>
-      catalog.refs.find((r) => r.from === c.key && r.end === which && r.at.length === 1)?.at[0]
-    const from = end("from")
-    const to = end("to")
+    const from = end(c.key, "from")
+    const to = end(c.key, "to")
     return { key: c.key, id: c.id, ends: from !== undefined && to !== undefined ? [from, to] : undefined }
   })
   cache.set(catalog, out)
@@ -51,22 +53,19 @@ export const collsOf = (catalog: Part.Catalog): ReadonlyArray<Coll> => {
 
 /** Each element's key: its id; else `from->to` when both ends are set (`#2` for a repeat); else `#index`. */
 export const keysOf = (elements: ReadonlyArray<unknown>, coll: Coll): Array<string> => {
-  const out = new Array<string>(elements.length)
   const seen = new Map<string, number>()
-  for (let i = 0; i < elements.length; i++) {
-    const e = elements[i]
-    const r: Rec = isRec(e) ? e : {}
-    const [from, to] = coll.ends === undefined ? [] : [r[coll.ends[0]], r[coll.ends[1]]]
-    const id = r[coll.id]
-    if (typeof id === "string") out[i] = id
-    else if (typeof from === "string" && typeof to === "string") {
-      const base = `${from}->${to}`
-      const n = (seen.get(base) ?? 0) + 1
-      seen.set(base, n)
-      out[i] = n === 1 ? base : `${base}#${n}`
-    } else out[i] = `#${i}`
-  }
-  return out
+  return elements.map((e, i) => {
+    const r = isRec(e) ? e : undefined
+    const id = r?.[coll.id]
+    if (typeof id === "string") return id
+    const from = coll.ends && r?.[coll.ends[0]]
+    const to = coll.ends && r?.[coll.ends[1]]
+    if (typeof from !== "string" || typeof to !== "string") return `#${i}`
+    const base = `${from}->${to}`
+    const n = (seen.get(base) ?? 0) + 1
+    seen.set(base, n)
+    return n === 1 ? base : `${base}#${n}`
+  })
 }
 
 export const escape = (token: string): string => token.replace(/~/g, "~0").replace(/\//g, "~1")
@@ -92,18 +91,12 @@ export const tokensOf = (keys: ReadonlyArray<string>): Array<string | number> =>
  * and an `add` at the end becomes `-`. Patches written this way survive ids that are numbers, and problems point
  * this way. `memo` keeps each collection's tokens across calls on one document.
  */
-export const tokenPath = (
-  colls: ReadonlyArray<Coll>,
-  doc: unknown,
-  path: ReadonlyArray<PropertyKey>,
-  add = false,
-  memo?: Map<unknown, Path>
-): string => {
+export const tokenPath = (colls: Colls, doc: unknown, path: PropPath, add = false, memo?: Map<unknown, Path>) => {
   const parts = path.map((p) => (typeof p === "number" ? p : String(p)))
   const [head, index, ...rest] = parts
   const coll = colls.find((c) => c.key === head)
   const elements = isRec(doc) ? doc[String(head)] : undefined
-  if (coll === undefined || typeof index !== "number" || !Array.isArray(elements)) return pointer(parts)
+  if (!coll || typeof index !== "number" || !Array.isArray(elements)) return pointer(parts)
   if (add && rest.length === 0 && index >= elements.length) return pointer([coll.key, "-"])
   const tokens = memo?.get(elements) ?? tokensOf(keysOf(elements, coll))
   memo?.set(elements, tokens)
@@ -114,7 +107,7 @@ export const tokenPath = (
  * The index path of an id-pointer against `doc`. Ids win: a token that is a part's key is that part, a number or `-`
  * that is no key is an index. A path outside the collections is returned as it is; undefined when a part is missing.
  */
-export const resolvePath = (colls: ReadonlyArray<Coll>, doc: unknown, path: string): string | undefined => {
+export const resolvePath = (colls: Colls, doc: unknown, path: string): string | undefined => {
   const [head = "", token, ...rest] = tokens(path)
   if (token === undefined || !colls.some((c) => c.key === head)) return path
   const i = indexOf(colls, doc, head, token)
@@ -123,14 +116,14 @@ export const resolvePath = (colls: ReadonlyArray<Coll>, doc: unknown, path: stri
 }
 
 /** The value at a path, undefined when the path leaves the document. */
-export const valueAt = (doc: unknown, path: ReadonlyArray<PropertyKey>): unknown =>
+export const valueAt = (doc: unknown, path: PropPath): unknown =>
   path.reduce<unknown>(
     (at, k) => ((isRec(at) || Array.isArray(at)) && Object.hasOwn(at, k) ? Reflect.get(at, k) : undefined),
     doc
   )
 
 /** Every value a ref site's path reaches in one element, with its concrete path (`"*"` expands over an array). */
-export const reach = (value: unknown, at: ReadonlyArray<string>, path: Path = []): Array<readonly [Path, unknown]> => {
+const reach = (value: unknown, at: ReadonlyArray<string>, path: Path = []): Array<readonly [Path, unknown]> => {
   const [head, ...rest] = at
   if (head === undefined) return [[path, value]]
   if (head === "*") return Array.isArray(value) ? value.flatMap((v, i) => reach(v, rest, [...path, i])) : []
@@ -138,10 +131,8 @@ export const reach = (value: unknown, at: ReadonlyArray<string>, path: Path = []
 }
 
 /** A collection's elements in a document, or none. */
-export const elementsOf = (doc: unknown, key: string): ReadonlyArray<unknown> => {
-  const elements = isRec(doc) ? doc[key] : undefined
-  return Array.isArray(elements) ? elements : []
-}
+export const elementsOf = (doc: unknown, key: string): ReadonlyArray<unknown> =>
+  isRec(doc) && Array.isArray(doc[key]) ? doc[key] : []
 
 /**
  * A count and the word for what it counts, the one for 1 and the other for any other number, both given as ICU plural
@@ -196,7 +187,7 @@ export interface Selector {
   readonly state?: string | undefined
 }
 
-export type Test =
+type Test =
   | { readonly is: unknown }
   | { readonly in: ReadonlyArray<unknown> }
   | { readonly from?: number | undefined; readonly to?: number | undefined }
@@ -210,12 +201,12 @@ const passes = (value: unknown, test: Test): boolean => {
 
 /** Whether a selector picks one element (`role` and `state` narrow marks, not parts, so they are ignored here). */
 export const picks = (selector: Selector, type: string, collection: string, key: string, element: unknown): boolean => {
-  if (selector.type !== undefined && selector.type !== type) return false
-  if (selector.collection !== undefined && selector.collection !== collection) return false
-  if (selector.ids !== undefined && !selector.ids.includes(key) && !selector.ids.includes(`${collection}/${key}`)) {
-    return false
-  }
-  if (!isRec(element)) return selector.class === undefined && selector.where === undefined
+  if (
+    (selector.type !== undefined && selector.type !== type) ||
+    (selector.collection !== undefined && selector.collection !== collection) ||
+    (selector.ids && !selector.ids.includes(key) && !selector.ids.includes(`${collection}/${key}`))
+  ) return false
+  if (!isRec(element)) return selector.class === undefined && !selector.where
   const own = element["class"]
   if (selector.class !== undefined && (typeof own !== "string" || !own.split(/\s+/).includes(selector.class))) {
     return false
@@ -225,16 +216,13 @@ export const picks = (selector: Selector, type: string, collection: string, key:
 }
 
 /** The parts a selector picks in a model, in model order. */
-export const selectIn = (model: unknown, colls: ReadonlyArray<Coll>, selector: Selector, type: string) => {
-  const out: Array<{ readonly collection: string; readonly id: string }> = []
-  for (const coll of colls) {
+export const selectIn = (model: unknown, colls: ReadonlyArray<Coll>, selector: Selector, type: string) =>
+  colls.flatMap((coll) => {
     const elements = elementsOf(model, coll.key)
-    keysOf(elements, coll).forEach((key, i) =>
-      picks(selector, type, coll.key, key, elements[i]) && out.push({ collection: coll.key, id: key })
+    return keysOf(elements, coll).flatMap((id, i) =>
+      picks(selector, type, coll.key, id, elements[i]) ? [{ collection: coll.key, id }] : []
     )
-  }
-  return out
-}
+  })
 
 /**
  * Edit distance, for "the nearest id" in fixes: insertions, deletions, substitutions and swaps of two neighbours, one

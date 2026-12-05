@@ -8,17 +8,16 @@ import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import { type Diagram, draw, type Drawable, type Drawn, type DrawOptions, salvage } from "../Diagram.ts"
 import * as Kernel from "../Kernel.ts"
-import * as Look from "../Look.ts"
+import type * as Look from "../Look.ts"
 import type * as Problem from "../Problem.ts"
 import type * as Scene from "../Scene.ts"
 import type * as Text from "../Text.ts"
 import * as Json from "./json.ts"
 import * as Keys from "./keys.ts"
+import * as Looks from "./look.ts"
 import * as Scenes from "./scene.ts"
 
 const readJson = /*#__PURE__*/ Schema.decodeUnknownResult(/*#__PURE__*/ Schema.fromJsonString(Schema.Unknown))
-
-/** A model's `look`, which its type's Schema checked as an override. */
 const isOverride = (u: unknown): u is Look.Override => Keys.isRec(u)
 
 /**
@@ -26,15 +25,10 @@ const isOverride = (u: unknown): u is Look.Override => Keys.isRec(u)
  * (`Kernel.Run`'s `peek`), that scene, painted and `provisional`; then the drawing. `found` goes ahead of the
  * problems of each.
  */
-const drawings = <M>(
-  self: Drawable<M>,
-  model: M,
-  options: DrawOptions | undefined,
-  found: ReadonlyArray<Problem.Problem>
-): Stream.Stream<Drawn, never, Text.TextMetrics> =>
+const drawings = <M>(self: Drawable<M>, model: M, found: ReadonlyArray<Problem.Problem>, options?: DrawOptions) =>
   Stream.callback<Drawn, never, Text.TextMetrics>((queue) => {
     const theirs = Keys.isRec(model) ? model["look"] : undefined
-    const look = Look.merge(options?.look ?? Look.standard, isOverride(theirs) ? theirs : undefined)
+    const look = Looks.merge(options?.look ?? Looks.standard, isOverride(theirs) ? theirs : undefined)
     let last: Scene.Scene | undefined
     const watch = (run: Kernel.Run<Scene.Scene>): Kernel.Run<Scene.Scene> => ({
       get units() {
@@ -44,17 +38,14 @@ const drawings = <M>(
         const out = run.step(budget)
         const seen = out === undefined ? run.peek?.() : undefined
         if (seen !== undefined && seen !== last) {
-          Queue.offerUnsafe(queue, {
-            scene: { ...Scenes.repaint(last = seen, look), provisional: true },
-            problems: found
-          })
+          const scene = { ...Scenes.repaint(last = seen, look), provisional: true }
+          Queue.offerUnsafe(queue, { scene, problems: found })
         }
         return out
       },
       peek: () => run.peek?.()
     })
-    const { drawing, engines, forms, lint, name } = self
-    const watched: Drawable<M> = { name, forms, engines, lint, drawing: (m, context) => watch(drawing(m, context)) }
+    const watched: Drawable<M> = { ...self, drawing: (m, context) => watch(self.drawing(m, context)) }
     return Effect.map(draw(watched)(model, options), (drawn) => {
       Queue.offerUnsafe(queue, { ...drawn, problems: [...found, ...drawn.problems] })
       Queue.endUnsafe(queue)
@@ -69,7 +60,7 @@ const drawings = <M>(
 export const scenes =
   <M, E>(self: Diagram<M, E>) =>
   <R, Err>(models: Stream.Stream<M, Err, R>, options?: DrawOptions): Stream.Stream<Drawn, Err, R | Text.TextMetrics> =>
-    Stream.switchMap(models, (model) => drawings(self, model, options, []))
+    Stream.switchMap(models, (model) => drawings(self, model, [], options))
 
 /**
  * Draws the complete parts of JSON text as it streams in (an LLM writing a model): after each chunk that completes a
@@ -87,7 +78,7 @@ export const prefixes = <M, E>(self: Diagram<M, E>) =>
     Stream.switchMap(({ problems, value }) =>
       Stream.unwrap(Effect.map(Kernel.Budget, (budget) => {
         const salvaged = salvage(self)(value, { budget })
-        return drawings(self, salvaged.model, options, [...problems, ...salvaged.problems])
+        return drawings(self, salvaged.model, [...problems, ...salvaged.problems], options)
       }))
     )
   )

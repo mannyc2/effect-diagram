@@ -109,9 +109,7 @@ export const map: {
     step(budget) {
       if (out !== undefined) return out.value
       const a = self.step(budget)
-      if (a === undefined) return undefined
-      out = { value: f(a) }
-      return out.value
+      return a === undefined ? undefined : (out = { value: f(a) }).value
     },
     peek: () => {
       const a = self.peek?.()
@@ -150,16 +148,6 @@ export const best = <Out>(runs: ReadonlyArray<Run<Out>>, score: (out: Out) => nu
   }
 }
 
-/**
- * Steps a run with `budget` units: its output, or how much it spent (at least 1 a step, so a run that reports no
- * units still reaches the cap).
- */
-export const slice = <Out>(run: Run<Out>, budget: number): { readonly value: Out } | number => {
-  const before = run.units
-  const out = run.step(budget)
-  return out !== undefined ? { value: out } : Math.max(1, run.units - before)
-}
-
 /** Units spent past the cap. */
 export interface Over {
   readonly over: number
@@ -176,14 +164,13 @@ export const slices = <Out>(run: Run<Out>, budget: Limits) => {
   let spent = 0
   return (): { readonly value: Out } | Over | undefined => {
     const t0 = performance.now()
-    const r = slice(run, Math.min(per, Math.max(1, maxUnits - spent)))
-    if (typeof r !== "number") return r
-    spent += r
+    const before = run.units
+    const out = run.step(Math.min(per, Math.max(1, maxUnits - spent)))
+    if (out !== undefined) return { value: out }
+    // At least 1 a step, so a run that reports no units still reaches the cap.
+    spent += Math.max(1, run.units - before)
     if (spent >= maxUnits) return { over: Math.round(spent), max: maxUnits }
-    per = Math.max(
-      100,
-      Math.min(1_000_000, Math.round(per * Math.min(4, sliceMs / Math.max(performance.now() - t0, 0.05))))
-    )
+    per = Math.max(100, Math.min(1e6, Math.round(per * Math.min(4, sliceMs / Math.max(performance.now() - t0, 0.05)))))
     return undefined
   }
 }

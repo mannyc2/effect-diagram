@@ -75,22 +75,13 @@ export const collection = <S extends Schema.Top>(
     readonly order?: boolean | undefined
     readonly value?: string | undefined
   }
-): Schema.$Array<S> =>
-  Schema.Array(item).annotate({
-    "diagram/collection": {
-      id: options.id ?? "id",
-      role: options.role,
-      label: options.label,
-      order: options.order,
-      value: options.value
-    }
-  })
+): Schema.$Array<S> => Schema.Array(item).annotate({ "diagram/collection": { ...options, id: options.id ?? "id" } })
 
 /** An id field that names a part of the collection `to` (or of one of several). */
 export const ref = (
   to: string | ReadonlyArray<string>,
   options?: { readonly end?: "from" | "to" | undefined; readonly parent?: boolean | undefined }
-): Schema.String => Schema.String.annotate({ "diagram/ref": { to, end: options?.end, parent: options?.parent } })
+): Schema.String => Schema.String.annotate({ "diagram/ref": { ...options, to } })
 
 /**
  * A model check: following `field` within one collection never loops (a group inside itself). A loop is reported
@@ -98,14 +89,12 @@ export const ref = (
  */
 export const acyclic = (collection: string, field: string): SchemaAST.Filter<unknown> =>
   Schema.makeFilter((input: unknown) => {
-    const elements = Keys.elementsOf(input, collection)
     const next = new Map<string, string>()
     const index = new Map<string, number>()
-    elements.forEach((e, i) => {
-      const { id, [field]: to }: Keys.Rec = Keys.isRec(e) ? e : {}
-      if (typeof id !== "string") return
-      index.set(id, i)
-      if (typeof to === "string") next.set(id, to)
+    Keys.elementsOf(input, collection).forEach((e, i) => {
+      if (!Keys.isRec(e) || typeof e["id"] !== "string") return
+      index.set(e["id"], i)
+      if (typeof e[field] === "string") next.set(e["id"], e[field])
     })
     const issues: Array<Schema.FilterIssue> = []
     const done = new Set<string>()
@@ -113,25 +102,24 @@ export const acyclic = (collection: string, field: string): SchemaAST.Filter<unk
       const path: Array<string> = []
       for (let at: string | undefined = start; at !== undefined && !done.has(at); at = next.get(at)) {
         const loop = path.indexOf(at)
-        if (loop >= 0) {
+        if (loop < 0) path.push(at)
+        else {
           // The part that closes the loop: the last one walked, which `index` holds.
-          const [closer = at] = path.slice(-1)
+          const closer = path.at(-1) ?? at
+          const ring = path.slice(loop)
+          const path_ = Keys.pointer([collection, closer, field])
+          const fix = [{ op: "remove", path: path_, description: `clears ${field} to break the loop` }]
           issues.push({
             path: [collection, index.get(closer) ?? 0, field],
             issue: new SchemaIssue.InvalidValue({
-              message: `${collection} ${[...path.slice(loop), at].join(" > ")} loops`,
+              message: `${collection} ${[...ring, at].join(" > ")} loops`,
               "diagram/code": "cycle",
-              "diagram/related": path.slice(loop),
-              "diagram/fix": [{
-                op: "remove",
-                path: Keys.pointer([collection, closer, field]),
-                description: `clears ${field} to break the loop`
-              }]
+              "diagram/related": ring,
+              "diagram/fix": fix
             })
           })
           break
         }
-        path.push(at)
       }
       for (const p of path) done.add(p)
     }
@@ -171,14 +159,11 @@ export interface Catalog {
 
 const catalogs = /*#__PURE__*/ new WeakMap<SchemaAST.AST, Catalog>()
 
-const roles: ReadonlyArray<unknown> = ["node", "edge", "group", "item", "note"]
-
 const isRefAnnotation = (u: unknown): u is RefAnnotation =>
-  Keys.isRec(u) &&
-  (typeof u["to"] === "string" || Keys.isStrings(u["to"]))
+  Keys.isRec(u) && (typeof u["to"] === "string" || Keys.isStrings(u["to"]))
 
 const isCollectionAnnotation = (u: unknown): u is CollectionAnnotation =>
-  Keys.isRec(u) && typeof u["id"] === "string" && roles.includes(u["role"])
+  Keys.isRec(u) && typeof u["id"] === "string" && ["node", "edge", "group", "item", "note"].includes(String(u["role"]))
 
 /**
  * Walks a Schema's AST (unions and suspended schemas included) once and returns its catalog. A field path has one
@@ -186,42 +171,35 @@ const isCollectionAnnotation = (u: unknown): u is CollectionAnnotation =>
  */
 export const catalog = (schema: Schema.Top): Catalog => {
   const known = catalogs.get(schema.ast)
-  if (known !== undefined) return known
+  if (known) return known
   const collections: Array<Collection> = []
   const sites = new Map<string, RefSite>()
-  const add = (site: RefSite): void => {
-    const id = `${site.from}\u0000${site.at.join("\u0000")}`
-    const was = sites.get(id)
-    sites.set(
-      id,
-      was === undefined ? site : {
-        ...was,
-        to: [...new Set([...was.to, ...site.to])],
-        end: was.end ?? site.end,
-        parent: was.parent || site.parent,
-        optional: was.optional || site.optional
-      }
-    )
-  }
   const seen = new Set<SchemaAST.AST>()
   const walk = (ast: SchemaAST.AST, from: string, at: ReadonlyArray<string>, optional: boolean): void => {
     const own = ast.annotations?.["diagram/ref"]
     if (isRefAnnotation(own)) {
-      const to = typeof own.to === "string" ? [own.to] : [...own.to]
-      return add({ from, at, to, end: own.end, parent: own.parent === true, optional })
+      const id = `${from}\u0000${at.join("\u0000")}`
+      const to = typeof own.to === "string" ? [own.to] : own.to
+      const was = sites.get(id) ?? { from, at, to: [], end: undefined, parent: false, optional: false }
+      sites.set(id, {
+        from,
+        at,
+        to: [...new Set([...was.to, ...to])],
+        end: was.end ?? own.end,
+        parent: was.parent || own.parent === true,
+        optional: was.optional || optional
+      })
+      return
     }
     if (seen.has(ast)) return
     seen.add(ast)
     if (ast._tag === "Suspend") walk(ast.thunk(), from, at, optional)
-    else if (ast._tag === "Union") { for (const t of ast.types) walk(t, from, at, optional) }
-    else if (ast._tag === "Arrays") {
-      for (const t of [...ast.elements, ...ast.rest]) {
-        walk(t, from, [...at, "*"], true)
-      }
-    } else if (ast._tag === "Objects") {
-      for (const ps of ast.propertySignatures) {
+    else if (ast._tag === "Union") ast.types.forEach((t) => walk(t, from, at, optional))
+    else if (ast._tag === "Arrays") [...ast.elements, ...ast.rest].forEach((t) => walk(t, from, [...at, "*"], true))
+    else if (ast._tag === "Objects") {
+      ast.propertySignatures.forEach((ps) =>
         walk(ps.type, from, [...at, String(ps.name)], ps.type.context?.isOptional === true)
-      }
+      )
     }
     seen.delete(ast)
   }
@@ -272,26 +250,29 @@ export type Collections<M> =
 /** The element type of collection `K`. */
 export type ElementOf<M, K extends keyof M> = NonNullable<M[K]> extends ReadonlyArray<infer A> ? A : never
 
+const collsOf = (schema: Schema.Top) => Keys.collsOf(catalog(schema))
+
 /** A typed by-id optic on one part: the edit primitive for code. */
 export const at = <M, E, K extends Collections<M>>(
   diagram: Diagram.Diagram<M, E>,
   collection: K,
   id: string
 ): Optic.Optional<M, ElementOf<M, K>> => {
+  const colls = collsOf(diagram)
+  const find = (model: M) => {
+    const elements: unknown = model[collection]
+    const i = Keys.indexOf(colls, model, collection, id)
+    return i < 0 || !Array.isArray(elements) ? undefined : { elements, i }
+  }
   const missing = () => Result.fail(new SchemaIssue.InvalidValue({ message: `no ${collection}/${id}` }))
   return Optic.makeOptional<M, ElementOf<M, K>>(
     (model: M) => {
-      const elements: unknown = model[collection]
-      const i = Keys.indexOf(Keys.collsOf(catalog(diagram)), model, collection, id)
-      return i < 0 || !Array.isArray(elements) ? missing() : Result.succeed(elements[i])
+      const hit = find(model)
+      return hit ? Result.succeed(hit.elements[hit.i]) : missing()
     },
     (element: ElementOf<M, K>, model: M) => {
-      const current: unknown = model[collection]
-      const i = Keys.indexOf(Keys.collsOf(catalog(diagram)), model, collection, id)
-      if (i < 0 || !Array.isArray(current)) return missing()
-      const elements = [...current]
-      elements[i] = element
-      return Result.succeed({ ...model, [collection]: elements })
+      const hit = find(model)
+      return hit ? Result.succeed({ ...model, [collection]: hit.elements.with(hit.i, element) }) : missing()
     }
   )
 }
@@ -302,7 +283,7 @@ export const at = <M, E, K extends Collections<M>>(
  */
 export const toIdPointer = <M, E>(diagram: Diagram.Diagram<M, E>) => (model: M, pointer: string): string => {
   const [head = "", token = "", ...rest] = Keys.tokens(pointer)
-  const coll = Keys.collsOf(catalog(diagram)).find((c) => c.key === head)
+  const coll = collsOf(diagram).find((c) => c.key === head)
   const keys = coll === undefined ? [] : Keys.keysOf(Keys.elementsOf(model, head), coll)
   const k = /^\d+$/.test(token) && !keys.includes(token) ? keys[Number(token)] : undefined
   return k === undefined ? pointer : Keys.pointer([head, k, ...rest])
@@ -310,14 +291,13 @@ export const toIdPointer = <M, E>(diagram: Diagram.Diagram<M, E>) => (model: M, 
 
 export const fromIdPointer =
   <M, E>(diagram: Diagram.Diagram<M, E>) => (model: M, pointer: string): Option.Option<string> =>
-    Option.fromUndefinedOr(Keys.resolvePath(Keys.collsOf(catalog(diagram)), model, pointer))
+    Option.fromUndefinedOr(Keys.resolvePath(collsOf(diagram), model, pointer))
 
 /** The part a pointer (either form) falls inside, if any. */
 export const fromPointer =
   <M, E>(diagram: Diagram.Diagram<M, E>) => (model: M, pointer: string): Option.Option<Ref> => {
     const [collection = "", id = ""] = Keys.tokens(toIdPointer(diagram)(model, pointer))
-    const i = Keys.indexOf(Keys.collsOf(catalog(diagram)), model, collection, id)
-    return i < 0 ? Option.none() : Option.some({ collection, id })
+    return Keys.indexOf(collsOf(diagram), model, collection, id) < 0 ? Option.none() : Option.some({ collection, id })
   }
 
 /** One field test: equal to a value, one of some values, or within a range. */
@@ -355,4 +335,4 @@ export type Select = typeof Select.Type
 
 /** The parts a selector picks, in model order (`role` and `state` are ignored here; they narrow marks). */
 export const select = <M, E>(diagram: Diagram.Diagram<M, E>) => (model: M, selector: Select): ReadonlyArray<Ref> =>
-  Keys.selectIn(model, Keys.collsOf(catalog(diagram)), selector, diagram.name)
+  Keys.selectIn(model, collsOf(diagram), selector, diagram.name)

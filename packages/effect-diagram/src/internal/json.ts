@@ -7,20 +7,12 @@
 import * as Result from "effect/Result"
 import type * as Problem from "../Problem.ts"
 
-/** What the text so far reads as, and what of it the value leaves out. */
-export interface Read {
-  readonly value: unknown
-  readonly problems: ReadonlyArray<Problem.Problem>
-}
-
 /**
  * A reader: fed each chunk, it answers the value the text so far reads as when that changed (nothing before the first
  * `{`), with an `omitted` warning while any of the text lies outside it, and once the text does not read, a `syntax`
  * error with the last value that did, after which it answers nothing.
  */
-export const reader = (
-  parse: (json: string) => Result.Result<unknown, unknown>
-): (chunk: string) => ReadonlyArray<Read> => {
+export const reader = (parse: (json: string) => Result.Result<unknown, unknown>) => {
   let [text, from, at, to, shut] = ["", -1, 0, -1, ""]
   let [quoted, escaped, key, isKey, whole, parts] = [false, false, false, false, false, 0]
   let last: { readonly said: string; readonly value: unknown; readonly to: number } | undefined
@@ -28,37 +20,37 @@ export const reader = (
   const mark = (i: number) => {
     if (parts === 0) [to, shut] = [i, open.toReversed().join("")]
   }
-  return (chunk) => {
+  const step = (c: string | undefined): void => {
+    if (quoted) {
+      if (escaped) escaped = false
+      else if (c === "\\") escaped = true
+      else if (c === "\"") {
+        quoted = false
+        if (!isKey) mark(at + 1)
+      }
+    } else if (c === "\"") [quoted, isKey] = [true, key]
+    else if (c === "{" || c === "[") {
+      // An object in a list is a part: nothing inside it counts until it closes.
+      if (c === "{" && open.at(-1) === "]") parts++
+      open.push(c === "{" ? "}" : "]")
+      key = c === "{"
+      mark(at + 1)
+    } else if (c === "}" || c === "]") {
+      open.pop()
+      if (c === "}" && open.at(-1) === "]") parts--
+      key = false
+      mark(at + 1)
+      whole = open.length === 0
+    } else if (c === ",") {
+      mark(at)
+      key = open.at(-1) === "}"
+    } else if (c === ":") key = false
+  }
+  return (chunk: string) => {
     text += chunk
     if (from < 0) from = at = text.indexOf("{")
     if (from < 0 || last?.said === "") return []
-    for (; at < text.length && !whole; at++) {
-      const c = text[at]
-      if (quoted) {
-        if (escaped) escaped = false
-        else if (c === "\\") escaped = true
-        else if (c === "\"") {
-          quoted = false
-          if (!isKey) mark(at + 1)
-        }
-      } else if (c === "\"") [quoted, isKey] = [true, key]
-      else if (c === "{" || c === "[") {
-        // An object in a list is a part: nothing inside it counts until it closes.
-        if (c === "{" && open.at(-1) === "]") parts++
-        open.push(c === "{" ? "}" : "]")
-        key = c === "{"
-        mark(at + 1)
-      } else if (c === "}" || c === "]") {
-        open.pop()
-        if (c === "}" && open.at(-1) === "]") parts--
-        key = false
-        mark(at + 1)
-        whole = open.length === 0
-      } else if (c === ",") {
-        mark(at)
-        key = open.at(-1) === "}"
-      } else if (c === ":") key = false
-    }
+    for (; at < text.length && !whole; at++) step(text[at])
     const json = text.slice(from, to) + shut
     const outside = !whole || text.slice(0, from).trim() !== "" || text.slice(to).trim() !== ""
     const said = `${json}${outside}`
@@ -67,10 +59,16 @@ export const reader = (
     if (Result.isFailure(read)) {
       const message = `the JSON does not read past character ${last?.to ?? from}: drawn as far as it read`
       last = { said: "", value: last?.value ?? {}, to }
-      return [{ value: last.value, problems: [{ code: "syntax", severity: "error", at: "", message }] }]
+      return [{
+        value: last.value,
+        problems: [{ code: "syntax" as const, severity: "error" as const, at: "", message }]
+      }]
     }
     last = { said, value: read.success, to }
     const message = `characters ${from} to ${to} of ${text.length} read as JSON so far: drawn from their complete parts`
-    return [{ value: last.value, problems: outside ? [{ code: "omitted", severity: "warning", at: "", message }] : [] }]
+    const problems: ReadonlyArray<Problem.Problem> = outside
+      ? [{ code: "omitted", severity: "warning", at: "", message }]
+      : []
+    return [{ value: last.value, problems }]
   }
 }

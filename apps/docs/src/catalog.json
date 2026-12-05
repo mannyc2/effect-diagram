@@ -710,8 +710,7 @@
    "url": "https://gml.noaa.gov/ccgg/trends/data.html"
   },
   "story": "Monthly mean CO2 since 1958, the seasonal cycle on the rise.",
-  "group": "XY chart",
-  "needs": "CSV reader"
+  "group": "XY chart"
  },
  {
   "id": "xychart-gistemp",
@@ -2727,8 +2726,7 @@
    "cite": "NOAA CSV (as xychart-keeling-curve)"
   },
   "story": "Columns mapped to axes by a Schema.",
-  "group": "Formats",
-  "needs": "CSV reader"
+  "group": "Formats"
  },
  {
   "id": "format-csv-flows",
@@ -2812,7 +2810,7 @@
   "source": {
    "cite": "own: bytes measured with and without lazy loading"
   },
-  "story": "Which chunk loads for which header; failure is a typed LoadError.",
+  "story": "Which chunk loads for which header; failure is Problem.DiagramError (Unreadable).",
   "group": "Formats"
  },
  {
@@ -3293,8 +3291,7 @@
    "url": "https://www.bart.gov/schedules/developers/gtfs"
   },
   "story": "A user-defined type: stops in order, transfers, the narrow form.",
-  "group": "Custom types",
-  "needs": "a capability not built"
+  "group": "Custom types"
  },
  {
   "id": "custom-flowchart-kinds",
@@ -3790,8 +3787,7 @@
    "url": "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson"
   },
   "story": "Polled as a Stream; each new quake plays in.",
-  "group": "Effect integration and boards",
-  "needs": "Stream-driven updates"
+  "group": "Effect integration and boards"
  },
  {
   "id": "effect-layers-fonts",

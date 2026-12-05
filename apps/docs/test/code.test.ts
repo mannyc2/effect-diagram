@@ -212,7 +212,7 @@ const checks: Readonly<Record<string, () => void | Promise<void>>> = {
     expect(await run()).toEqual(once)
     const nodes = once.map((d) => Scene.parts(d!.scene).filter((p) => p.part.startsWith("nodes/")).length)
     expect(nodes).toEqual([...nodes].sort((a, b) => a - b))
-    expect(once.map((d) => d!.problems.some((p) => p.code === "syntax"))).toEqual(
+    expect(once.map((d) => d!.problems.some((p) => p.code === "omitted"))).toEqual(
       once.map((_, i) => i < once.length - 1)
     )
   },
@@ -694,7 +694,7 @@ const checks: Readonly<Record<string, () => void | Promise<void>>> = {
     const [problem] = ganttCheck.problems
     expect(ganttCheck.read._tag).toBe("Success")
     expect(ganttCheck.problems).toHaveLength(1)
-    expect(problem).toMatchObject({ code: "dangling-ref", severity: "warning", at: "/tasks/v24a/after/0" })
+    expect(problem).toMatchObject({ code: "gantt/dropped-ref", severity: "warning", at: "/tasks/v24a/after/0" })
     expect(ganttCheck.underlined(problem?.span)).toBe("Active LTS :v24a, after v24curent, 2026-10-20")
     expect(problem?.fix).toBeUndefined()
   },

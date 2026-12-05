@@ -1,6 +1,6 @@
 // A model's streamed answer, drawn as it arrives, from a recording. `Diagram.prefixes` reads JSON text as it
 // streams: after each chunk that completes a part, the text so far (a half-written part left for later, open lists
-// closed) is salvaged and drawn; while text is left out, a `syntax` warning says how much. A live stream draws as
+// closed) is salvaged and drawn; while text is left out, an `omitted` warning says how much. A live stream draws as
 // chunks arrive, a newer one cancelling a stale layout; a recording is replayed here chunk by chunk, the drawing
 // taken after each, so the tour costs nothing and the same recording is a test.
 import * as Diagram from "effect-diagram/Diagram"

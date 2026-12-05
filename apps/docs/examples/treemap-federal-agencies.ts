@@ -67,7 +67,7 @@ export default Example.make({
     (total / 1000).toFixed(1)
   } trillion across ${value.agencies.length} agencies, in billions: Medicare and Medicaid alone outweigh every agency but Treasury, and interest on the public debt is Treasury's largest part.`,
   // A cell too small for its name cuts it short, said as `overflow`; smaller ones drop it, said as `omitted`.
-  problems: ["overflow"],
+  problems: ["omitted", "overflow"],
   format: "json",
   data: [data],
   text: asJson(

@@ -64,6 +64,93 @@ const isStill = (graph: Layout.Graph, p: Layout.Placed, prev: Prev): boolean => 
   return ds.length === 0 || (flat(0) && flat(1))
 }
 
+/** Packs top-level units into lane bands, returning per-unit across-flow shifts, band spans, and end offset. */
+const packLanes = (
+  units: ReadonlyArray<Unit>,
+  lanes: ReadonlyArray<Layout.Group>,
+  tb: boolean,
+  pad: number,
+  apart: number,
+  nodeGap: number,
+  prev: Prev | undefined
+) => {
+  const shift = new Map<string, number>()
+  const bands = new Map<string, readonly [number, number]>()
+  const loose = units.some((u) => u[1] === undefined)
+  let end = 0
+  for (const g of [...lanes, ...(loose ? [undefined] : [])]) {
+    const rows: Array<Array<Unit>> = []
+    let reach = -Infinity
+    for (const u of units.filter((u) => u[1] === g?.id).sort((p, q) => p[4] - q[4])) {
+      const row = rows.at(-1)
+      if (row === undefined || u[4] >= reach) rows.push([u])
+      else row.push(u)
+      reach = row === undefined || u[4] >= reach ? u[5] : Math.max(reach, u[5])
+    }
+    const widths = rows.map((r) => r.reduce((s, u) => s + u[3] - u[2], (r.length - 1) * nodeGap))
+    const size = Math.max(0, ...widths, (tb ? g?.label?.width : g?.label?.height) ?? 0) + 2 * pad
+    rows.forEach((row, k) => {
+      let at0 = end + (size - (widths[k] ?? 0)) / 2
+      for (const u of orderRow(row, prev, tb)) {
+        shift.set(u[0], at0 - u[2])
+        at0 += u[3] - u[2] + nodeGap
+      }
+    })
+    if (g !== undefined) bands.set(g.id, [end, size])
+    end += size + apart
+  }
+  return [shift, bands, loose, end] as const
+}
+
+/** Shifts routed edges and outer bands to hold any route that bowed outside the lanes' box. */
+const finishRouted = (
+  graph: Layout.Graph,
+  lanes: ReadonlyArray<Layout.Group>,
+  placed: Layout.Placed,
+  routed: Layout.Placed,
+  groups: Float64Array,
+  bands: ReadonlyMap<string, readonly [number, number]>,
+  ours: ReadonlyArray<Layout.Rule>,
+  banded: ReadonlyArray<Layout.Rule>,
+  tb: boolean,
+  pad: number,
+  apart: number,
+  end: number,
+  length: number,
+  loose: boolean
+): Layout.Placed => {
+  let [lo, hi] = [Infinity, -Infinity]
+  for (const r of routed.routes) {
+    for (let i = tb ? 0 : 1; i < r.length; i += 2) [lo, hi] = [Math.min(lo, at(r, i)), Math.max(hi, at(r, i))]
+  }
+  const box = Math.max(0, end - apart)
+  const [before, after] = [Math.max(0, pad - lo), Math.max(0, hi + pad - box)]
+  const [ends, last] = [[lanes[0]?.id, lanes.at(-1)?.id], bands.size > 0 && !loose]
+  const across = (q: ArrayLike<number>, from: number) =>
+    Float64Array.from(q, (c, i) => (i % 2 === from ? c + before : c))
+  const grown = Float64Array.from(groups)
+  graph.groups.forEach((g, j) => {
+    const [o, s] = tb ? [j * 4, j * 4 + 2] : [j * 4 + 1, j * 4 + 3]
+    const band = bands.get(g.id)
+    const isFirst = band !== undefined && g.id === ends[0]
+    grown[o] = at(grown, o) + (isFirst ? 0 : before)
+    grown[s] = at(grown, s) + (isFirst ? before : 0) + (band !== undefined && last && g.id === ends[1] ? after : 0)
+  })
+  const deep = box + before + after
+  return {
+    ...routed,
+    width: tb ? deep : length,
+    height: tb ? length : deep,
+    x: tb ? Float64Array.from(routed.x, (c) => c + before) : routed.x,
+    y: tb ? routed.y : Float64Array.from(routed.y, (c) => c + before),
+    routes: routed.routes.map((r) => across(r, tb ? 0 : 1)),
+    ...(routed.labels === undefined ? {} : { labels: across(routed.labels, tb ? 0 : 1) }),
+    groups: grown,
+    unmet: [...new Set([...placed.unmet, ...routed.unmet.filter((r) => !ours.includes(r)), ...banded])],
+    problems: [...(placed.problems ?? []), ...(routed.problems ?? [])]
+  }
+}
+
 const laned = (inner: Layout.Engine): Layout.Engine => ({
   name: inner.name,
   honors: inner.honors.filter((t) => t !== "Group"),
@@ -101,8 +188,6 @@ const laned = (inner: Layout.Engine): Layout.Engine => ({
       previous: undefined
     }
     const inNested = (g: string | undefined) => g !== undefined && !isLane(g)
-    // One laned layout. With `prev`, members of nested groups go to the inner engine (they move rigidly with their
-    // lane) and top-level units in a lane's row keep their last order where fresh layout flips them.
     const layout = (prev?: Prev): Run.Run<Layout.Placed> => {
       const nestedPrev = new Map<string, Scene.Point>()
       if (prev !== undefined) {
@@ -134,31 +219,7 @@ const laned = (inner: Layout.Engine): Layout.Engine => ({
             : [at(G, j * 4 + 1), at(G, j * 4), at(G, j * 4 + 3), at(G, j * 4 + 2)]
           units.push([g.id, laneOf(g.id), lo, lo + s, a0, a0 + l])
         })
-        const shift = new Map<string, number>()
-        const bands = new Map<string, readonly [number, number]>()
-        const loose = units.some((u) => u[1] === undefined)
-        let end = 0
-        for (const g of [...lanes, ...(loose ? [undefined] : [])]) {
-          const rows: Array<Array<Unit>> = []
-          let reach = -Infinity
-          for (const u of units.filter((u) => u[1] === g?.id).sort((p, q) => p[4] - q[4])) {
-            const row = rows.at(-1)
-            if (row === undefined || u[4] >= reach) rows.push([u])
-            else row.push(u)
-            reach = row === undefined || u[4] >= reach ? u[5] : Math.max(reach, u[5])
-          }
-          const widths = rows.map((r) => r.reduce((s, u) => s + u[3] - u[2], (r.length - 1) * spacing.node))
-          const size = Math.max(0, ...widths, (tb ? g?.label?.width : g?.label?.height) ?? 0) + 2 * pad
-          rows.forEach((row, k) => {
-            let at0 = end + (size - (widths[k] ?? 0)) / 2
-            for (const u of orderRow(row, prev, tb)) {
-              shift.set(u[0], at0 - u[2])
-              at0 += u[3] - u[2] + spacing.node
-            }
-          })
-          if (g !== undefined) bands.set(g.id, [end, size])
-          end += size + apart
-        }
+        const [shift, bands, loose, end] = packLanes(units, lanes, tb, pad, apart, spacing.node, prev)
         const length = (tb ? placed.height : placed.width) + head + pad
         const move = (g: string | undefined, own: string): readonly [number, number] => {
           const s = shift.get(unitOf(g, own)) ?? 0
@@ -174,50 +235,21 @@ const laned = (inner: Layout.Engine): Layout.Engine => ({
           [n.id, at(placed.x, i) + move(n.group, n.id)[0], at(placed.y, i) + move(n.group, n.id)[1]] as const
         )
         const targets = [...xy].sort((a, b) => (tb ? a[1] - b[1] : a[2] - b[2])).map(([id]) => id)
-        const ours: Array<Layout.Rule> = [...xy.map(([part, x, y]): Layout.Rule => ({ _tag: "Pin", part, x, y })), {
-          _tag: "Order",
-          axis: "across",
-          targets
-        }]
+        const ours: Array<Layout.Rule> = [
+          ...xy.map(([part, x, y]): Layout.Rule => ({ _tag: "Pin", part, x, y })),
+          { _tag: "Order", axis: "across", targets }
+        ]
         const pinned: Layout.Graph = {
           ...baseFlat,
           nodes: graph.nodes.map((n) => ({ ...n, group: undefined })),
           groups: [],
           rules: [...graph.rules, ...ours]
         }
-        return Run.map(inner.run(pinned, spacing), (routed): Layout.Placed => {
-          let [lo, hi] = [Infinity, -Infinity]
-          for (const r of routed.routes) {
-            for (let i = tb ? 0 : 1; i < r.length; i += 2) [lo, hi] = [Math.min(lo, at(r, i)), Math.max(hi, at(r, i))]
-          }
-          const box = Math.max(0, end - apart)
-          const [before, after] = [Math.max(0, pad - lo), Math.max(0, hi + pad - box)]
-          const [ends, last] = [[lanes[0]?.id, lanes.at(-1)?.id], bands.size > 0 && !loose]
-          const across = (q: ArrayLike<number>, from: number) =>
-            Float64Array.from(q, (c, i) => (i % 2 === from ? c + before : c))
-          const grown = Float64Array.from(groups)
-          graph.groups.forEach((g, j) => {
-            const [o, s] = tb ? [j * 4, j * 4 + 2] : [j * 4 + 1, j * 4 + 3]
-            const band = bands.get(g.id)
-            const isFirst = band !== undefined && g.id === ends[0]
-            grown[o] = at(grown, o) + (isFirst ? 0 : before)
-            grown[s] = at(grown, s) + (isFirst ? before : 0) +
-              (band !== undefined && last && g.id === ends[1] ? after : 0)
-          })
-          const deep = box + before + after
-          return {
-            ...routed,
-            width: tb ? deep : length,
-            height: tb ? length : deep,
-            x: tb ? Float64Array.from(routed.x, (c) => c + before) : routed.x,
-            y: tb ? routed.y : Float64Array.from(routed.y, (c) => c + before),
-            routes: routed.routes.map((r) => across(r, tb ? 0 : 1)),
-            ...(routed.labels === undefined ? {} : { labels: across(routed.labels, tb ? 0 : 1) }),
-            groups: grown,
-            unmet: [...new Set([...placed.unmet, ...routed.unmet.filter((r) => !ours.includes(r)), ...banded])],
-            problems: [...(placed.problems ?? []), ...(routed.problems ?? [])]
-          }
-        })
+        return Run.map(
+          inner.run(pinned, spacing),
+          (routed) =>
+            finishRouted(graph, lanes, placed, routed, groups, bands, ours, banded, tb, pad, apart, end, length, loose)
+        )
       })
     }
     const prev = graph.previous

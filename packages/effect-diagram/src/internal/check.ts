@@ -280,17 +280,16 @@ const refProblems = (cat: Part.Catalog, doc: unknown, tests?: Tests, removals?: 
 }
 
 /** How many parts the input holds: every element of every collection. */
-export const parts = (cat: Part.Catalog, doc: unknown): number =>
+const parts = (cat: Part.Catalog, doc: unknown): number =>
   cat.collections.reduce((n, c) => n + Keys.elementsOf(doc, c.key).length, 0)
-
-export const tooLarge = (max: number, actual: number): Problem.DiagramError =>
-  new Problem.DiagramError({ reason: new Problem.TooLarge({ limit: "parts", max, actual }) })
 
 /** Fails `too-large` when `doc` holds more parts than `budget.maxParts`, else undefined. */
 export const overParts = (cat: Part.Catalog, doc: unknown, budget?: Partial<Plain.Limits>) => {
   const { maxParts } = Plain.limits(budget)
   const actual = parts(cat, doc)
-  return actual > maxParts ? Result.fail(tooLarge(maxParts, actual)) : undefined
+  return actual > maxParts
+    ? Result.fail(new Problem.DiagramError({ reason: new Problem.TooLarge({ limit: "parts", max: maxParts, actual }) }))
+    : undefined
 }
 
 /** Encodes a model through its Schema, falling back to the input if encoding fails. */

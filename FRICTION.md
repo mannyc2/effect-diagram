@@ -4714,40 +4714,46 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
 - API report: unchanged (`bun bench/gates/api.ts` ok).
 - API.md: the lead's to regenerate (doc wording on `Diagram.prefixes`).
 
-## 2026-12-04: bytes, thirteen rows and the docs page /e/check-every-problem-code (lane fixes-f)
+## 2026-12-04: bytes, eleven rows and the docs page /e/check-every-problem-code (lane fixes-f merged with rewrite 77d827bb)
 
 - Step and commit: 2 (c208bce7, `internal/check.ts` misspelt `Schema.Literals` fix), 3 (8b23b903, 90aa50cb,
   `internal/scene.ts` and `internal/look.ts` `wrong-value` error), 5 (ac9b8951, `Fit.ts` `omitted` warning), 6
-  (88f0a017, 023fd8a4, `Mermaid.ts` directive `lossy` message), 8c (64858298, four new `Diagram.codes` rows), and 13
-  (dfb18331, `check-every-problem-code` raising all 50 types' own codes in a second board); measured at cf906403
-  (merged with rewrite fe6e637b); the rows in the commit that adds this entry.
-- Measurement: `bun bench/gates/bytes.ts` at cf906403 (2026-12-04): 14 failing, 415 weighed. Each failing row, its
-  row before -> measured -> new row (rounded up to 100 B):
-  - entries: `.` 125,700 -> 125,741 -> 125,800; `./Board` 44,500 -> 44,537 -> 44,600; `./Mermaid` 9,700 -> 9,723 ->
-    9,800; `./types/gitgraph` 11,400 -> 11,415 -> 11,500; `./types/journey` 9,600 -> 9,634 -> 9,700;
+  (88f0a017, 023fd8a4, `Mermaid.ts` directive `lossy` message), 8c (64858298, four new `Diagram.codes` rows), 8e
+  (8ea3848e, `xychart/mermaid.ts` `lossy` at `info`), and 13 (dfb18331, `check-every-problem-code` raising all 50
+  types' own codes in a second board; d0b2f62a, item 7's four new examples); measured at d0b2f62a (merged with
+  rewrite 77d827bb carrying lane fixes-d); the rows in the commit that updates this entry.
+- Measurement: `bun bench/gates/bytes.ts` at d0b2f62a (2026-12-04): 419 weighed. Each raised row, its row on
+  rewrite 77d827bb -> measured -> new row (rounded up to 100 B):
+  - entries: `.` 125,900 -> 125,906 -> 126,000 (`+88 B` against rewrite 77d827bb's 125,818); `./Mermaid` 9,700 ->
+    9,723 -> 9,800; `./types/gitgraph` 11,400 -> 11,415 -> 11,500; `./types/journey` 9,600 -> 9,634 -> 9,700;
     `./types/kanban/mermaid` 18,300 -> 18,352 -> 18,400
-  - `board page` 93,300 -> 93,333 -> 93,400 (under the 93,500 B ceiling, ledger U-board-93; +48 B against rewrite
-    fe6e637b's 93,285)
+  - holding under rewrite 77d827bb's rows (no further raise): `./Board` 44,693 / 44,700 B; `./Drag` 31,276 / 31,300 B;
+    `board page` 93,497 / 93,500 B (under ledger U-board-93's 93,500 B hard ceiling, +46 B against rewrite 77d827bb's
+    93,451; was 93,333 before merging fixes-d)
   - Mermaid pages: `flowchart page, from Mermaid` 77,000 -> 77,038 -> 77,100; `eventmodeling page, from Mermaid`
     39,500 -> 39,554 -> 39,600; `gitgraph page, from Mermaid` 40,200 -> 40,244 -> 40,300;
     `journey page, from Mermaid` 36,500 -> 36,574 -> 36,600; `kanban page, from Mermaid` 36,100 -> 36,175 -> 36,200;
     `timeline page, from Mermaid` 37,000 -> 37,041 -> 37,100
   - docs page `/e/check-every-problem-code` 14,500 -> 22,917 -> 23,000 (13,120 at first measurement d72a2390 with 31
     built-in codes alone; now raises and draws all 81 codes — 31 built-in plus 50 types' own — across two kanban
-    boards with runnable code and no page JS)
+    boards with runnable code and no page JS). Item 7's four new docs pages take first rows via `--docs-rows`
+    (`/e/railroad-json` 10,524 / 11,600, `/e/railroad-semver` 10,574 / 11,700, `/e/railroad-uri-abnf` 14,873 / 16,400,
+    `/e/drag-xychart-draw-guess` 179,716 / 197,700), and four rows fall cleanly (`/`, `xychart-keeling-curve`,
+    `xychart-gistemp`, `xychart-effect-downloads`).
 - Cause: `internal/check.ts`'s `Schema.Literals` + `Keys.inReach` fix (+21 B on `board page` and across every entry
   and Mermaid page that loads `check.ts`); the severity checks in `Fit.ts`, `internal/look.ts` and `internal/scene.ts`
-  (+27 B net on `board page` after `internal/compose.ts` dropped `nearest`); `Mermaid.ts`'s first-directive tracking
+  (+25 B net on `board page` after `internal/compose.ts` dropped `nearest`); `Mermaid.ts`'s first-directive tracking
   for `lossy` messages (+20 to +40 B on `./Mermaid` and the `from Mermaid` pages); the new `Diagram.codes` rows in
   `types/gitgraph/index.ts`, `types/journey/index.ts` and `types/eventmodeling/index.ts`; and item 8's 50 additional
   models and second SVG board on `/e/check-every-problem-code`.
 - Smaller changes tried: passing `{ severity: "error" }` at the outside-scene raise in `internal/scene.ts` instead of
-  branching on code names in `say` saved 4 lines and 4 B on `board page` (93,337 -> 93,333, 90aa50cb); storing the
-  first directive's span and type in locals instead of a tuple in `Mermaid.ts` saved 2 B on `./Mermaid` and 16 B on
-  `flowchart page, from Mermaid` (023fd8a4); dropping `nearest` from `internal/compose.ts` (item 3, 265daf1f) offset
-  part of item 2's cost on `board page`; collapsing `choice` in `internal/check.ts` to one `error(...)` call saved
-  9 B on `board page` (93,324) but cost 7 lines in step 2 (`2,249 / 2,250`) and still exceeded 93,300, so `choice`
-  stayed at its shorter line count.
+  branching on code names in `say` saved 4 lines and 4 B on `board page` (93,337 -> 93,333 before merge, 90aa50cb);
+  storing the first directive's span and type in locals instead of a tuple in `Mermaid.ts` saved 2 B on `./Mermaid`
+  and 16 B on `flowchart page, from Mermaid` (023fd8a4); dropping `nearest` from `internal/compose.ts` (item 3,
+  265daf1f) offset part of item 2's cost on `board page`; sharing an `unknownEngine` helper across `engineOf` and
+  `pick` in `internal/compose.ts` trimmed `board page` by 12 B (93,485) but grew `.` by +39 B (125,945) so was not
+  kept; collapsing `choice` in `internal/check.ts` to one `error(...)` call saved 9 B on `board page` before merge
+  but cost 7 lines in step 2 (`2,249 / 2,250`), so `choice` stayed at its shorter line count.
 - Win it back: `choice` in `internal/check.ts` can merge its two `error(...)` returns once step 2 has line room; the
   order types' `from Mermaid` rows had 6 to 75 B of room left on rewrite and recover with any shared Mermaid or check
   shrinkage.

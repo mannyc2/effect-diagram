@@ -46,6 +46,7 @@ import * as Diagram from "./Diagram.ts"
 import * as Keys from "./internal/keys.ts"
 import * as Lines from "./internal/lines.ts"
 import * as PlainPatch from "./internal/patch.ts"
+import * as Served from "./internal/served.ts"
 import * as Look from "./Look.ts"
 import * as Mermaid from "./Mermaid.ts"
 import * as Problem from "./Problem.ts"
@@ -91,9 +92,6 @@ const jsonOf = (text: string) =>
     return yield* parse(/^\s*[[{]/.test(text) ? text : `[${text}]`)
   })
 
-// oxlint-disable-next-line typescript/no-explicit-any -- as `Diagram.Types`
-const typeOf = (t: Diagram.Any | Mermaid.Codec<any>): Diagram.Any => (Diagram.isDiagram(t) ? t : t.diagram)
-
 /** A diagram file: what the verb reads, and the form it is written back in. */
 interface Read {
   readonly file: string
@@ -105,7 +103,7 @@ interface Read {
 const readFile = (file: string, type: string | undefined) =>
   Effect.gen(function*() {
     const text = yield* (yield* FileSystem.FileSystem).readFileString(file)
-    const served = (yield* Diagram.Types).map(typeOf)
+    const served = (yield* Diagram.Types).map(Served.typeOf)
     if (!/^\s*[[{]/.test(text)) {
       const d = served.find((t) => t.name === /^[\w-]+/.exec(text.trimStart())?.[0])
       const lines = d !== undefined && Result.isSuccess(Lines.read(d.catalog, d.name)(text))
@@ -133,6 +131,26 @@ const undrawn = (problems: ReadonlyArray<Problem.Problem>) =>
 /** Where `draw` writes its PNG when no flag names a file: beside the diagram, `a.mmd` to `a.png`. */
 const beside = (read: Read | undefined) => read && read.file.replace(/(\.[^./\\]*)?$/, ".png")
 
+const formatBack = (
+  form: Read["form"],
+  d: Diagram.Any,
+  codec: Served.AnyCodec | undefined,
+  type: string | undefined,
+  model: unknown
+): { readonly text: string } | { readonly form: string; readonly why: string } => {
+  if (form === "json" || form === "wrapped") return { text: `${pretty(form === "json" ? model : { type, model })}\n` }
+  if (form === "lines") {
+    const text = Result.getOrUndefined(Lines.print(d.catalog, d.name)(model))
+    return text === undefined ? { form: "the line form", why: "its printer fails" } : { text }
+  }
+  if (codec === undefined) return { form: "Mermaid", why: `no Mermaid writer for ${d.name} is served` }
+  const decoded = Schema.decodeUnknownResult(d)(model)
+  if (Result.isFailure(decoded)) return { form: "Mermaid", why: decoded.failure.message }
+  const written = Mermaid.write(codec)(decoded.success)
+  const err = written.problems.find(Problem.isError)?.message
+  return err === undefined ? { text: written.text } : { form: "Mermaid", why: err }
+}
+
 /**
  * A diagram (its JSON form) written back to its file in the file's own form, never another: where Mermaid's writer or
  * the line form's printer can't hold it, nothing is written, and the refusal says which form and why, as an error.
@@ -140,31 +158,15 @@ const beside = (read: Read | undefined) => read && read.file.replace(/(\.[^./\\]
 const writeBack = (read: Read, type: string | undefined, model: unknown, what: "fixed" | "edited") =>
   Effect.gen(function*() {
     const served = yield* Diagram.Types
-    const d = served.map(typeOf).find((t) => t.name === type)
+    const d = served.map(Served.typeOf).find((t) => t.name === type)
     if (d === undefined || model === undefined) return {}
-    // oxlint-disable-next-line typescript/no-explicit-any -- as `Diagram.Types`
-    const codec = served.find((c): c is Mermaid.Codec<any> => !Diagram.isDiagram(c) && c.diagram === d)
-    const decoded = read.form === "mermaid" ? Schema.decodeUnknownResult(d)(model) : undefined
-    const written = codec && decoded && Result.isSuccess(decoded) ? Mermaid.write(codec)(decoded.success) : undefined
-    const error = written?.problems.find(Problem.isError)?.message
-    const text = read.form === "lines"
-      ? Result.getOrUndefined(Lines.print(d.catalog, d.name)(model))
-      : read.form !== "mermaid"
-      ? `${pretty(read.form === "json" ? model : { type, model })}\n`
-      : error === undefined
-      ? written?.text
-      : undefined
-    if (text === undefined) {
-      const why = read.form === "lines"
-        ? "its printer fails"
-        : codec === undefined
-        ? `no Mermaid writer for ${d.name} is served`
-        : error ?? (decoded && Result.isFailure(decoded) ? decoded.failure.message : "")
-      const form = read.form === "lines" ? "the line form" : "Mermaid"
-      const message = `not written: the file is ${form}, which can't hold the ${what} diagram: ${why}`
+    const codec = served.find((c): c is Served.AnyCodec => Served.isCodec(c) && c.diagram === d)
+    const out = formatBack(read.form, d, codec, type, model)
+    if ("why" in out) {
+      const message = `not written: the file is ${out.form}, which can't hold the ${what} diagram: ${out.why}`
       return { refused: [{ code: "unsupported", severity: "error", at: "", message } satisfies Problem.Problem] }
     }
-    yield* (yield* FileSystem.FileSystem).writeFileString(read.file, text)
+    yield* (yield* FileSystem.FileSystem).writeFileString(read.file, out.text)
     return { wrote: read.file }
   })
 
@@ -177,7 +179,7 @@ const fixed = (input: unknown) =>
   Effect.gen(function*() {
     if (!Schema.is(Agent.Input)(input)) return input
     const kept = (yield* Agent.Refs).get((yield* Agent.check({ diagram: input, reply: "none" })).ref)
-    const d = kept && (yield* Diagram.Types).map(typeOf).find((t) => t.name === kept.type)
+    const d = kept && (yield* Diagram.Types).map(Served.typeOf).find((t) => t.name === kept.type)
     if (kept === undefined || d === undefined) return input
     const fixes = (model: unknown) =>
       Diagram.problems(d)(model).flatMap((p) =>
@@ -233,22 +235,26 @@ const some = (value: unknown): string | undefined =>
 /** What a subcommand did once its verb answered: the file it wrote, and the problems whose errors exit 1. */
 type After = { readonly wrote?: string | undefined; readonly refused?: ReadonlyArray<Problem.Problem> | undefined }
 
+interface VerbOptions<A> {
+  readonly flags?: Readonly<Record<string, Flag.Flag<unknown>>>
+  readonly extra?: (given: Given, raw: Given) => Effect.Effect<Given, never, Agent.Requirements>
+  readonly after?: (answer: A, given: Given, reads: ReadonlyArray<Read>, sent: Given) => Effect.Effect<
+    After,
+    Errors,
+    CliRequirements
+  >
+}
+
 /** A verb as a subcommand: its Schema's fields as arguments and flags, plus the CLI's own flags. */
 const verb = <P, A>(
   name: Agent.Verb,
   params: Schema.Codec<P, unknown> & { readonly fields: Schema.Struct.Fields },
   result: Schema.Codec<A, unknown>,
   run: (params: P) => Effect.Effect<A, never, Agent.Requirements>,
-  flags: Readonly<Record<string, Flag.Flag<unknown>>> = {},
-  extra: (given: Given, raw: Given) => Effect.Effect<Given, never, Agent.Requirements> = () => Effect.succeed({}),
-  after: (answer: A, given: Given, reads: ReadonlyArray<Read>, sent: Given) => Effect.Effect<
-    After,
-    Errors,
-    CliRequirements
-  > = () => Effect.succeed({})
+  options: VerbOptions<A> = {}
 ) => {
   const fields = Object.entries(params.fields)
-  const config: Record<string, Flag.Flag<unknown> | Argument.Argument<string>> = { ...flags }
+  const config: Record<string, Flag.Flag<unknown> | Argument.Argument<string>> = { ...options.flags }
   for (const [key, field] of fields) {
     config[key] = field === Agent.Input
       ? Argument.withDescription(Argument.String(key), "A diagram file: JSON, Mermaid or the line form")
@@ -270,7 +276,7 @@ const verb = <P, A>(
           const read = yield* readFile(at = String(value), some(given["type"]))
           reads.push(read)
           raw[key] = read.input
-        } else if (some(value) !== undefined && Option.isOption(value) && Option.isSome(value)) {
+        } else if (Option.isOption(value) && Option.isSome(value)) {
           const [text, json] = [String(value.value), isJson(own(field.ast))]
           at = json && !inline(text) ? text : `--${key}`
           raw[key] = json ? yield* jsonOf(text) : value.value
@@ -279,10 +285,10 @@ const verb = <P, A>(
         }
       }
       at = undefined
-      const sent = { ...raw, ...(yield* extra(given, raw)) }
+      const sent = options.extra ? { ...raw, ...(yield* options.extra(given, raw)) } : raw
       const answer = yield* Effect.flatMap(decode(sent), run)
       at = reads[0]?.file
-      const { wrote, refused } = yield* after(answer, given, reads, sent)
+      const { wrote, refused } = options.after ? yield* options.after(answer, given, reads, sent) : {}
       // A PNG is written, never printed, and so is the SVG --svg names.
       const drop = ["png", ...(some(given["svg"]) === undefined ? [] : ["svg"])]
       const encoded = encode(answer)
@@ -305,6 +311,23 @@ const toggle = (name: string, description: string) =>
  */
 export type CliRequirements = Agent.Requirements | FileSystem.FileSystem | Stdio.Stdio
 
+const writePicture = (
+  answer: {
+    readonly problems: ReadonlyArray<Problem.Problem>
+    readonly png?: Uint8Array | undefined
+    readonly svg?: string | undefined
+  },
+  svg: string | undefined,
+  png: string | undefined
+) =>
+  Effect.gen(function*() {
+    const fs = yield* FileSystem.FileSystem
+    if (svg !== undefined && answer.svg !== undefined) yield* fs.writeFileString(svg, answer.svg)
+    else if (png !== undefined && answer.png !== undefined) yield* fs.writeFile(png, answer.png)
+    else return { refused: svg === undefined && png === undefined ? undefined : undrawn(answer.problems) }
+    return { wrote: svg ?? png }
+  })
+
 /**
  * The root command with one subcommand per verb, plus `mcp` and `types`.
  * @stability unstable
@@ -317,18 +340,12 @@ export const command: Command.Command<
   CliRequirements
 > = /*#__PURE__*/ (() => {
   const guide = verb("guide", Agent.GuideParams, Agent.GuideResult, Agent.guide)
-  const check = verb(
-    "check",
-    Agent.CheckParams,
-    Agent.CheckResult,
-    Agent.check,
-    { fix: toggle("fix", "Apply each problem's fix and write the diagram back to its file") },
+  const check = verb("check", Agent.CheckParams, Agent.CheckResult, Agent.check, {
+    flags: { fix: toggle("fix", "Apply each problem's fix and write the diagram back to its file") },
     // The fixed diagram is what is checked: the reply lists what no fix changed, with the salvage agents draw.
-    (given, raw) =>
-      given["fix"] === true
-        ? Effect.map(fixed(raw["diagram"]), (diagram) => ({ diagram }))
-        : Effect.succeed({}),
-    (answer, given, [read], { diagram }) =>
+    extra: (given, raw) =>
+      given["fix"] === true ? Effect.map(fixed(raw["diagram"]), (diagram) => ({ diagram })) : Effect.succeed({}),
+    after: (answer, given, [read], { diagram }) =>
       Effect.map(
         given["fix"] === true && read !== undefined && diagram !== read.input && Keys.isRec(diagram)
           ? writeBack(read, answer.type, diagram["model"], "fixed")
@@ -336,37 +353,24 @@ export const command: Command.Command<
         // A file its form can't hold is said first: the one line on stderr names it.
         ({ wrote, refused = [] }) => ({ wrote, refused: [...refused, ...answer.problems] })
       )
-  )
-  const draw = verb(
-    "draw",
-    Agent.DrawParams,
-    Agent.DrawResult,
-    Agent.draw,
-    {
+  })
+  const draw = verb("draw", Agent.DrawParams, Agent.DrawResult, Agent.draw, {
+    flags: {
       png: file("png", "Write the PNG to this file (by default, beside the diagram: a.mmd to a.png)"),
       svg: file("svg", "Write the SVG to this file, instead of a PNG")
     },
-    (given) => Effect.succeed(some(given["svg"]) ? { as: "svg" } : some(given["png"]) ? { as: "png" } : {}),
-    (answer, given, [read], sent) =>
-      Effect.gen(function*() {
-        const fs = yield* FileSystem.FileSystem
-        const svg = some(given["svg"])
-        const png = some(given["png"]) ??
-          (svg === undefined && (sent["as"] ?? "png") === "png" ? beside(read) : undefined)
-        if (svg !== undefined && answer.svg !== undefined) yield* fs.writeFileString(svg, answer.svg)
-        else if (png !== undefined && answer.png !== undefined) yield* fs.writeFile(png, answer.png)
-        else return { refused: svg === undefined && png === undefined ? undefined : undrawn(answer.problems) }
-        return { wrote: svg ?? png }
-      })
-  )
-  const edit = verb(
-    "edit",
-    Agent.EditParams,
-    Agent.EditResult,
-    Agent.edit,
-    { write: toggle("write", "Write the new diagram back to its file") },
-    (given) => Effect.succeed(given["write"] === true ? { reply: "json" } : {}),
-    (answer, given, [read]) =>
+    extra: (given) => Effect.succeed(some(given["svg"]) ? { as: "svg" } : some(given["png"]) ? { as: "png" } : {}),
+    after: (answer, given, [read], sent) => {
+      const svg = some(given["svg"])
+      const png = some(given["png"]) ??
+        (svg === undefined && (sent["as"] ?? "png") === "png" ? beside(read) : undefined)
+      return writePicture(answer, svg, png)
+    }
+  })
+  const edit = verb("edit", Agent.EditParams, Agent.EditResult, Agent.edit, {
+    flags: { write: toggle("write", "Write the new diagram back to its file") },
+    extra: (given) => Effect.succeed(given["write"] === true ? { reply: "json" } : {}),
+    after: (answer, given, [read]) =>
       Effect.gen(function*() {
         if (!answer.ok) return { refused: answer.problems }
         const kept = (yield* Agent.Refs).get(answer.ref)
@@ -374,25 +378,12 @@ export const command: Command.Command<
           ? yield* writeBack(read, kept?.type, answer.diagram, "edited")
           : {}
       })
-  )
-  const diff = verb(
-    "diff",
-    Agent.DiffParams,
-    Agent.DiffResult,
-    Agent.diff,
-    {
-      png: file("png", "Write both sides, side by side, to this PNG file")
-    },
-    (given) => Effect.succeed(some(given["png"]) ? { as: "png" } : {}),
-    (answer, given) =>
-      Effect.gen(function*() {
-        const png = some(given["png"])
-        if (png === undefined) return {}
-        if (answer.png === undefined) return { refused: undrawn(answer.problems) }
-        yield* (yield* FileSystem.FileSystem).writeFile(png, answer.png)
-        return { wrote: png }
-      })
-  )
+  })
+  const diff = verb("diff", Agent.DiffParams, Agent.DiffResult, Agent.diff, {
+    flags: { png: file("png", "Write both sides, side by side, to this PNG file") },
+    extra: (given) => Effect.succeed(some(given["png"]) ? { as: "png" } : {}),
+    after: (answer, given) => writePicture(answer, undefined, some(given["png"]))
+  })
   const moves = verb("moves", Agent.MovesParams, Agent.MovesResult, Agent.moves)
   const mcp = Command.make(
     "mcp",
@@ -409,7 +400,7 @@ export const command: Command.Command<
     { skill: file("skill", "Write the Agent Skill (SKILL.md and a page per type) into this directory") },
     ({ skill }) =>
       reported(Effect.gen(function*() {
-        const served = (yield* Diagram.Types).map(typeOf)
+        const served = (yield* Diagram.Types).map(Served.typeOf)
         yield* Console.log(served.map((d) => `${d.name}: ${d.guide.use}`).join("\n"))
         if (Option.isNone(skill)) return
         const fs = yield* FileSystem.FileSystem

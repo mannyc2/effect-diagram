@@ -38,17 +38,21 @@ import * as Plain from "./patch.ts"
 const SLOP = 3
 /** A press target's least size in CSS px (WCAG 2.5.8): a press beside a small mark or a line goes to it. */
 const PLATE = 24
-const DIRS = {
+const DIRS: Partial<Record<string, Scene.Point>> = {
   ArrowUp: { x: 0, y: -1 },
   ArrowDown: { x: 0, y: 1 },
   ArrowLeft: { x: -1, y: 0 },
   ArrowRight: { x: 1, y: 0 }
 }
 
+const issue = (message: string, at = ""): Problem.Problem => ({
+  code: "wrong-value",
+  severity: "error",
+  at,
+  message
+})
 const invalid = (message: string, at = "") =>
-  new Problem.DiagramError({
-    reason: new Problem.Invalid({ problems: [{ code: "wrong-value", severity: "error", at, message }] })
-  })
+  new Problem.DiagramError({ reason: new Problem.Invalid({ problems: [issue(message, at)] }) })
 
 /** The parts in walking order: the scene's, nodes and groups before lines. */
 const partsOf = (scene: Scene.Scene): Array<string> => {
@@ -70,17 +74,16 @@ const sized = (scene: Scene.Scene, sizes: Readonly<Record<string, Size>>): Layou
   const rules: Array<Layout.Rule> = []
   for (const [key, size] of Object.entries(sizes)) {
     const m = Core.mainMark(scene, key)
-    const id = key.slice(key.indexOf("/") + 1)
-    const b = m === undefined ? undefined : Scene.bounds([m])
+    const b = m && Scene.bounds([m])
     if (b === undefined) continue
     const width = size.width !== undefined && size.width > b.width ? size.width : undefined
     const height = size.height !== undefined && size.height > b.height ? size.height : undefined
     if (width !== undefined || height !== undefined) {
       rules.push({
         _tag: "Size",
-        targets: [id],
-        ...(width === undefined ? {} : { width }),
-        ...(height === undefined ? {} : { height })
+        targets: [key.slice(key.indexOf("/") + 1)],
+        ...(width !== undefined && { width }),
+        ...(height !== undefined && { height })
       })
     }
   }
@@ -118,9 +121,9 @@ interface Held<M> {
   readonly spec: Core.Node<M>
   /** The part was the selection before this press: with `pin`, a press that drags nothing lets it go. */
   readonly was: boolean
-  session: Engine.Started<M> | undefined
-  scope: Scope.Closeable | undefined
-  frame: Drag.Frame | undefined
+  session?: Engine.Started<M> | undefined
+  scope?: Scope.Closeable | undefined
+  frame?: Drag.Frame | undefined
 }
 
 /** A live board's parts, shared by the steps below. */
@@ -137,7 +140,7 @@ interface Live<M, E> {
   readonly undone: Array<Step>
   readonly log: Log | undefined
   onScreen: Scene.Scene
-  held: Held<M> | undefined
+  held?: Held<M> | undefined
   sizes: Readonly<Record<string, Size>>
   /** The changes landed lately, as many as the history keeps, for a patch made against an older version. */
   readonly landed: Array<Landed>
@@ -146,7 +149,7 @@ interface Live<M, E> {
   /** Inputs offered and not yet handled. */
   pending: number
   /** The transition playing, if any, and whether it is computing a frame (not waiting for the next). */
-  play: object | undefined
+  play?: object | undefined
   busy: boolean
   /** What presses cost (`TestBoard`): the draws run, a drag's renders among them, and the states the last press reached. */
   readonly cost: { draws: number; reached: number }
@@ -168,28 +171,16 @@ const draw = <M, E>(live: Live<M, E>, model: M, look: Look.Look, width?: number,
     width,
     previous: near ? last : undefined,
     layout: last && sized(last, live.sizes)
-  }).pipe(
-    Effect.provideContext(live.services),
-    Effect.map((drawn) => {
-      live.cost.draws++
-      return drawn
-    })
-  )
+  }).pipe(Effect.provideContext(live.services), Effect.map((drawn) => (live.cost.draws++, drawn)))
 
-const update = <M, E>(live: Live<M, E>, f: (s: State<M>) => State<M>) => SubscriptionRef.update(live.ref, f)
+const set = <M, E>(live: Live<M, E>, next: Partial<State<M>>) =>
+  SubscriptionRef.update(live.ref, (s) => ({ ...s, ...next }))
 
 const emit = <M, E>(live: Live<M, E>, scene: Scene.Scene) =>
-  Effect.suspend(() => {
-    live.onScreen = scene
-    live.log?.frames.push(scene)
-    return PubSub.publish(live.frames, scene)
-  })
+  Effect.suspend(() => (live.onScreen = scene, live.log?.frames.push(scene), PubSub.publish(live.frames, scene)))
 
 const tell = <M, E>(live: Live<M, E>, event: Event) =>
-  Effect.suspend(() => {
-    live.log?.events.push(event)
-    return PubSub.publish(live.events, event)
-  })
+  Effect.suspend(() => (live.log?.events.push(event), PubSub.publish(live.events, event)))
 
 /**
  * Plays from the scene on screen to `to()` for the transition's time on the Clock: in its reduced form
@@ -246,6 +237,9 @@ const isLook = /*#__PURE__*/ Schema.is(Look.schema)
 
 const isIndex = (token: string | undefined): boolean => token !== undefined && /^\d+$/.test(token)
 
+const shiftIndex = (add: boolean, j: number, n: number, insert: boolean, after: boolean): number =>
+  add ? j + (j > n || (j === n && (!insert || after)) ? 1 : 0) : j === n && !insert ? -1 : j - (j > n ? 1 : 0)
+
 /**
  * `a` moved past `b`, both made against one document: a position on the array `b` adds to or removes from shifts
  * (an insert at `b`'s own position goes after it when `after`); undefined when `b` removed what `a` reaches.
@@ -259,10 +253,9 @@ const past = (a: Moved, b: Moved, after: boolean): Moved | undefined => {
   }
   const insert = a.op === "add" && a.path.length === b.path.length
   if (!isIndex(k) || !isIndex(t)) return b.op === "remove" && t === k && !insert ? undefined : a
-  const [j, n] = [Number(t), Number(k)]
-  if (b.op === "remove" && j === n && !insert) return undefined
-  const to = b.op === "add" ? (j > n || (j === n && (!insert || after)) ? j + 1 : j) : j > n ? j - 1 : j
-  return to === j ? a : { op: a.op, path: a.path.map((x, i) => (i === d ? String(to) : x)) }
+  const j = Number(t)
+  const to = shiftIndex(b.op === "add", j, Number(k), insert, after)
+  return to < 0 ? undefined : to === j ? a : { op: a.op, path: a.path.map((x, i) => (i === d ? String(to) : x)) }
 }
 
 /** What a patch on the target is written against: the encoded model and its collections, or the look. */
@@ -332,36 +325,31 @@ const land = <M, E>(
   base?: number
 ) =>
   live.lock.withPermit(Effect.gen(function*() {
+    const refuse = (patch: Patch.Patch, problems: ReadonlyArray<Problem.Problem>, error: Problem.DiagramError) =>
+      Effect.andThen(tell(live, { _tag: "Refused", patch, problems, by }), Effect.fail(error))
     const s = yield* SubscriptionRef.get(live.ref)
     const patch = since(live, s, target, made, base)
     if ("message" in patch) {
-      const problems = [{ code: "wrong-value", severity: "error", ...patch }] as const
-      yield* tell(live, { _tag: "Refused", patch: made, problems, by })
-      return yield* Effect.fail(invalid(patch.message, patch.at))
+      return yield* refuse(made, [issue(patch.message, patch.at)], invalid(patch.message, patch.at))
     }
     const next = apply(live, s, target, patch)
-    if ("error" in next) {
-      yield* tell(live, { _tag: "Refused", patch, problems: next.problems, by })
-      return yield* Effect.fail(next.error)
-    }
+    if ("error" in next) return yield* refuse(patch, next.problems, next.error)
     const accept = live.options.accept
     if (accept !== undefined && !(yield* accept({ target, patch, by, next: next.model }))) {
-      yield* tell(live, { _tag: "Refused", patch, problems: [], by })
-      return yield* Effect.fail(invalid("the page refused the change"))
+      return yield* refuse(patch, [], invalid("the page refused the change"))
     }
+    const cap = live.options.history ?? 100
     const { colls, doc } = docOf(live, s, target)
     live.landed.push({ version: s.version + 1, target, ops: positions(colls, doc, patch) })
-    if (live.landed.length > (live.options.history ?? 100)) live.landed.shift()
+    if (live.landed.length > cap) live.landed.shift()
     if (record === "do") live.undone.length = 0
-    const stack = record === "undo" ? live.undone : live.done
-    stack.push({ redo: patch, undo: next.undo, target })
-    if (live.done.length > (live.options.history ?? 100)) live.done.shift()
+    ;(record === "undo" ? live.undone : live.done).push({ redo: patch, undo: next.undo, target })
+    if (live.done.length > cap) live.done.shift()
     const drawn = target === "look" && Look.affects(s.look, next.look) === "paint"
       ? { scene: Scene.repaint(s.scene, next.look), problems: s.problems }
       : yield* draw(live, next.model, next.look, s.width, s.scene, true)
     const version = s.version + 1
-    yield* SubscriptionRef.set(live.ref, {
-      ...s,
+    yield* set(live, {
       model: next.model,
       look: next.look,
       version,
@@ -404,7 +392,7 @@ const show = <M, E>(live: Live<M, E>, h: Held<M>, frame: Drag.Frame) =>
   Effect.gen(function*() {
     const branched = h.frame !== undefined && frame.choice?.key !== h.frame.choice?.key
     h.frame = frame
-    yield* update(live, (s) => ({ ...s, drag: { part: h.part, frame } }))
+    yield* set(live, { drag: { part: h.part, frame } })
     const motion = h.session === undefined ? undefined : Core.transitions(Core.nodeOf(h.session.spec)).branch
     // While a change plays, its next frame shows the part at the pointer.
     if (branched) yield* play(live, () => h.frame?.scene ?? frame.scene, { duration: 120, ...motion }, h.part)
@@ -418,15 +406,16 @@ const begin = <M, E>(live: Live<M, E>, h: Held<M>, s: State<M>) =>
     if (part._tag === "None") return
     const scope = yield* Scope.make()
     h.scope = scope
-    const options = { drag: live.options.drag, draw: { look: s.look, width: s.width } }
-    const built = h.start === s.scene ? h.spec : undefined
-    const drew = () => {
-      live.cost.draws++
-    }
-    const session = yield* Engine.start(live.diagram, s.model, s.scene, part.value, h.from, options, built, drew).pipe(
-      Scope.provide(scope),
-      Effect.provideContext(live.services)
-    )
+    const session = yield* Engine.launch({
+      diagram: live.diagram,
+      model: s.model,
+      scene: s.scene,
+      part: part.value,
+      at: h.from,
+      options: { drag: live.options.drag, draw: { look: s.look, width: s.width } },
+      built: h.start === s.scene ? h.spec : undefined,
+      drew: () => void live.cost.draws++
+    }).pipe(Scope.provide(scope), Effect.provideContext(live.services))
     h.session = session
     yield* show(live, h, yield* SubscriptionRef.get(session.frame))
   })
@@ -442,7 +431,7 @@ const end = <M, E>(live: Live<M, E>, h: Held<M>, how: "drop" | "cancel") =>
       ? yield* session.drop
       : yield* Effect.as(session.cancel, undefined)
     if (h.scope !== undefined) yield* Scope.close(h.scope, Exit.void)
-    yield* update(live, (s) => ({ ...s, drag: undefined }))
+    yield* set(live, { drag: undefined })
     if (session === undefined) return
     const motion = Core.transitions(Core.nodeOf(session.spec)).drop
     const landed = choice === undefined
@@ -451,119 +440,103 @@ const end = <M, E>(live: Live<M, E>, h: Held<M>, how: "drop" | "cancel") =>
     if (landed === undefined || !Exit.isSuccess(landed)) yield* play(live, () => h.start, motion)
   })
 
+/** With nothing held, walks the movable parts in order from the selection or from an end. */
+const walkParts = <M, E>(live: Live<M, E>, s: State<M>, keyName: Extract<Input, { readonly _tag: "Key" }>["key"]) => {
+  const parts = partsOf(s.scene)
+  const selected = s.selection[0]
+  const from = selected === undefined ? -1 : parts.indexOf(selected)
+  const back = keyName === "ArrowUp" || keyName === "ArrowLeft" || keyName === "End"
+  const step = back ? -1 : 1
+  const on = selected !== undefined && from >= 0 && keyName !== "Home" && keyName !== "End" &&
+    movable(live, s, selected)
+  let i = on ? from + step : back ? parts.length - 1 : 0
+  for (let p = parts[i]; p !== undefined && !movable(live, s, p); p = parts[i]) i += step
+  const next = parts[i]
+  return next !== undefined && next !== selected ? set(live, { selection: [next] }) : Effect.void
+}
+
 const key = <M, E>(live: Live<M, E>, input: Extract<Input, { readonly _tag: "Key" }>, s: State<M>) =>
   Effect.gen(function*() {
     const h = live.held
-    if (input.key === "Escape") {
-      return yield* h === undefined ? update(live, (x) => ({ ...x, selection: [] })) : end(live, h, "cancel")
-    }
+    if (input.key === "Escape") return yield* h === undefined ? set(live, { selection: [] }) : end(live, h, "cancel")
     if (input.key === "Space" || input.key === "Enter") {
       if (h !== undefined) return yield* end(live, h, "drop")
       const part = s.selection[0]
       const at = part === undefined ? undefined : Core.grabIn(s.scene, part, CENTRE)
       const spec = part === undefined || at === undefined ? undefined : pressed(live, s, part, at)
       if (part === undefined || at === undefined || spec === undefined) return
-      const held: Held<M> = {
-        part,
-        pointer: -1,
-        from: at,
-        start: s.scene,
-        spec,
-        was: false,
-        session: undefined,
-        scope: undefined,
-        frame: undefined
-      }
-      live.held = held
-      return yield* begin(live, held, s)
+      return yield* begin(live, live.held = { part, pointer: -1, from: at, start: s.scene, spec, was: false }, s)
     }
-    if (h?.session !== undefined && input.key !== "Tab" && input.key !== "Home" && input.key !== "End") {
-      const to = Core.towards(h.session.memory(), h.frame?.pointer ?? h.from, DIRS[input.key], input.shift === true)
+    const dir = DIRS[input.key]
+    if (h?.session !== undefined && dir !== undefined) {
+      const to = Core.towards(h.session.memory(), h.frame?.pointer ?? h.from, dir, input.shift === true)
       if (to !== undefined) yield* show(live, h, yield* h.session.move(to))
       return
     }
-    // With nothing held, the keys walk the parts that move, in order, and stop at an end. A part is tested when the
-    // walk reaches it: from the selection on, or from an end (Home, End, or a selection that does not move).
-    const parts = partsOf(s.scene)
-    const selected = s.selection[0]
-    const from = selected === undefined ? -1 : parts.indexOf(selected)
-    const back = input.key === "ArrowUp" || input.key === "ArrowLeft" || input.key === "End"
-    const on = selected !== undefined && from >= 0 && input.key !== "Home" && input.key !== "End" &&
-      movable(live, s, selected)
-    let i = on ? from + (back ? -1 : 1) : back ? parts.length - 1 : 0
-    for (let p = parts[i]; p !== undefined && !movable(live, s, p); p = parts[i]) i += back ? -1 : 1
-    const next = parts[i]
-    if (next !== undefined && next !== s.selection[0]) yield* update(live, (x) => ({ ...x, selection: [next] }))
+    yield* walkParts(live, s, input.key)
   })
 
-const hover = <M, E>(live: Live<M, E>, s: State<M>, part: string | undefined) =>
-  part === s.hover
+const hover = <M, E>(live: Live<M, E>, s: State<M>, at?: Scene.Point) => {
+  const part = at === undefined ? undefined : Scene.hit(s.scene, at)?.part
+  return part === s.hover
     ? Effect.void
-    : Effect.andThen(
-      update(live, (x) => ({ ...x, hover: part })),
-      tell(live, { _tag: "Hovered", part })
-    )
+    : Effect.andThen(set(live, { hover: part }), tell(live, { _tag: "Hovered", part }))
+}
+
+const pointerDown = <M, E>(live: Live<M, E>, s: State<M>, at: Scene.Point, pointer: number) => {
+  const part = pressedAt(s.scene, at)
+  const spec = part === undefined ? undefined : pressed(live, s, part, at)
+  const was = part !== undefined && s.selection.length === 1 && s.selection[0] === part
+  if (part === undefined || spec === undefined) {
+    // A part that does not move is pinned by a press where the page allows it, and let go by the next.
+    return set(live, { selection: live.options.pin === true && part !== undefined && !was ? [part] : [] })
+  }
+  live.cost.reached = Core.reach(spec).length
+  live.held = { part, pointer, from: at, start: s.scene, spec, was }
+  return set(live, { selection: [part] })
+}
 
 /** One input, in order: a press holds a part, a move past the slop starts its drag, a release drops it. */
 const handle = <M, E>(live: Live<M, E>, input: Input) =>
   Effect.gen(function*() {
     const s = yield* SubscriptionRef.get(live.ref)
-    const h = live.held
     if (input._tag === "Key") return yield* key(live, input, s)
+    const h = live.held
     const mine = h !== undefined && h.pointer === input.pointer
     switch (input._tag) {
-      case "Down": {
-        if (h !== undefined) return
-        const part = pressedAt(s.scene, input.at)
-        const spec = part === undefined ? undefined : pressed(live, s, part, input.at)
-        const was = part !== undefined && s.selection.length === 1 && s.selection[0] === part
-        if (part === undefined || spec === undefined) {
-          // A part that does not move is pinned by a press where the page allows it, and let go by the next.
-          const pin = live.options.pin === true && part !== undefined && !was ? [part] : []
-          return yield* update(live, (x) => ({ ...x, selection: pin }))
-        }
-        live.cost.reached = Core.reach(spec).length
-        live.held = {
-          part,
-          pointer: input.pointer,
-          from: input.at,
-          start: s.scene,
-          spec,
-          was,
-          session: undefined,
-          scope: undefined,
-          frame: undefined
-        }
-        return yield* update(live, (x) => ({ ...x, selection: [part] }))
-      }
+      case "Down":
+        return h === undefined ? yield* pointerDown(live, s, input.at, input.pointer) : undefined
       case "Move":
-        if (h === undefined) return yield* hover(live, s, Scene.hit(s.scene, input.at)?.part)
+        if (h === undefined) return yield* hover(live, s, input.at)
         if (!mine) return
         if (h.session === undefined && Core.hyp(input.at, h.from) > SLOP) yield* begin(live, h, s)
         if (h.session !== undefined) yield* show(live, h, yield* h.session.move(input.at))
         return
       case "Up":
-        if (mine && h.session !== undefined) return yield* end(live, h, "drop")
-        if (mine) live.held = undefined
-        if (mine && live.options.pin === true && h.was) yield* update(live, (x) => ({ ...x, selection: [] }))
+        if (!mine) return
+        if (h.session !== undefined) return yield* end(live, h, "drop")
+        live.held = undefined
+        if (live.options.pin === true && h.was) yield* set(live, { selection: [] })
         return
-      case "Cancel":
+      default:
         if (mine) return yield* end(live, h, "cancel")
-        if (h === undefined) yield* hover(live, s, undefined)
+        if (h === undefined) yield* hover(live, s)
     }
   })
 
 /** A press's part: the mark under it, else the nearest whose 24 px press plate holds the point. */
 export const pressedAt = (scene: Scene.Scene, at: Scene.Point): string | undefined => {
   const under = Scene.hit(scene, at)?.part
-  const r = PLATE / 2 / (scene.fit.scale || 1)
   if (under !== undefined) return under
+  const r = PLATE / 2 / (scene.fit.scale || 1)
   for (const { mark } of Scene.near(scene, at, r)) {
     if (mark.part === undefined || mark.role === "decoration") continue
     const b = Scene.bounds([mark])
-    const plate = Math.abs(at.x - b.x - b.width / 2) <= Math.max(b.width / 2, r) &&
-      Math.abs(at.y - b.y - b.height / 2) <= Math.max(b.height / 2, r)
-    if (plate || (mark._tag === "Path" && !mark.outline.closed)) return mark.part
+    if (
+      (Math.abs(at.x - b.x - b.width / 2) <= Math.max(b.width / 2, r) &&
+        Math.abs(at.y - b.y - b.height / 2) <= Math.max(b.height / 2, r)) ||
+      (mark._tag === "Path" && !mark.outline.closed)
+    ) return mark.part
   }
   return undefined
 }
@@ -628,24 +601,19 @@ export const make = <M, E>(
       undone: [],
       onScreen: first.scene,
       log,
-      held: undefined,
       sizes: {},
       landed: [],
       moves: new WeakMap(),
       cost: { draws: 0, reached: 0 },
       pending: 0,
-      play: undefined,
       busy: false
     }
     const mailbox = yield* Queue.unbounded<Input>()
     const resizing = yield* FiberHandle.make<void, never>()
-    const next = Effect.flatMap(Queue.take(mailbox), (input) =>
-      Effect.ensuring(
-        handle(live, input),
-        Effect.sync(() => {
-          live.pending -= 1
-        })
-      ))
+    const next = Effect.flatMap(
+      Queue.take(mailbox),
+      (input) => Effect.ensuring(handle(live, input), Effect.sync(() => void (live.pending -= 1)))
+    )
     yield* Effect.forkScoped(Effect.forever(next))
     const back = (from: Array<Step>, record: "undo" | "redo") =>
       Effect.suspend(() => {
@@ -658,7 +626,7 @@ export const make = <M, E>(
         if (measured !== undefined) live.sizes = measured
         const s = yield* SubscriptionRef.get(live.ref)
         const drawn = yield* draw(live, s.model, s.look, width, s.scene)
-        yield* SubscriptionRef.set(live.ref, { ...s, width, scene: drawn.scene, problems: drawn.problems })
+        yield* set(live, { width, scene: drawn.scene, problems: drawn.problems })
         // The first width a view measures re-forms at once: its page showed that form already, by container queries.
         yield* s.width === undefined
           ? Effect.andThen(FiberHandle.clear(live.playing), emit(live, drawn.scene))
@@ -673,12 +641,8 @@ export const make = <M, E>(
       restyle: (patch, o) => land(live, "look", patch, o?.by ?? "user", "do", undefined, o?.base),
       undo: back(live.done, "undo"),
       redo: back(live.undone, "redo"),
-      select: (ids) => update(live, (s) => ({ ...s, selection: ids })),
-      input: (event) =>
-        Effect.suspend(() => {
-          live.pending += 1
-          return Effect.asVoid(Queue.offer(mailbox, event))
-        }),
+      select: (selection) => set(live, { selection }),
+      input: (event) => Effect.suspend(() => (live.pending += 1, Effect.asVoid(Queue.offer(mailbox, event)))),
       resize: (width, measured) =>
         FiberHandle.run(resizing, reform(width, measured)).pipe(Effect.flatMap(Fiber.await), Effect.asVoid),
       snapshot: Effect.map(SubscriptionRef.get(live.ref), (s) => ({

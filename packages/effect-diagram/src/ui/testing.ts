@@ -104,10 +104,7 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>) =>
     })
     const root = yield* TestHost.mount(Page, {})
     const ui = Effect.provide(TestHost.settle, context)
-    const settle = Effect.andThen(
-      ui,
-      Effect.andThen(session.settle, Effect.andThen(ui, Effect.andThen(session.settle, ui)))
-    )
+    const settle = Effect.all([ui, session.settle, ui, session.settle, ui], { concurrency: 1, discard: true })
     yield* settle
     const counts = () => ({ ...(viewOf(board)?.cost() ?? { draws: 0, reached: 0 }), frames: session.frames().length })
     let base = counts()
@@ -116,26 +113,20 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>) =>
         base = counts()
         return Effect.andThen(send, settle)
       })
+    const box = () => root.get(Locator.attr("role", "application"))
     // The messages the gesture mount sends, in order; answers queue, so they need no settle between them.
     const answer = (...messages: ReadonlyArray<object>) =>
       Effect.suspend(() => {
-        const box = root.get(Locator.attr("role", "application"))
-        const mount = host.host.mounts().find((m) => m.mount.name === "BoardGestures" && m.node === box)
+        const node = box()
+        const mount = host.host.mounts().find((m) => m.mount.name === "BoardGestures" && m.node === node)
         if (mount === undefined) return Effect.die(new Error("the board's gesture mount is not mounted"))
         for (const message of messages) mount.answer(message)
         return Effect.void
       })
-    const pointer = (phase: "Down" | "Move" | "Up", at: Scene.Point) => ({
-      _tag: "Pointed",
-      phase,
-      x: at.x,
-      y: at.y,
-      pointer: 1
-    })
-    const fire = (key: string, ctrl = false) =>
-      Effect.sync(() => Locator.fire(root.get(Locator.attr("role", "application")), "keydown", { ...KEY, key, ctrl }))
-    const zoomBy = (at: Scene.Point, by: number) => act(answer({ _tag: "Zoomed", by, x: at.x, y: at.y }))
-    const tb: TestBoard<M> = {
+    const pointer = (phase: "Down" | "Move" | "Up", at: Scene.Point) => ({ _tag: "Pointed", phase, ...at, pointer: 1 })
+    const fire = (key: string, ctrl = false) => Effect.sync(() => Locator.fire(box(), "keydown", { ...KEY, key, ctrl }))
+    const zoomBy = (at: Scene.Point, by: number) => act(answer({ _tag: "Zoomed", by, ...at }))
+    return {
       board,
       press: (at) => act(answer(pointer("Down", at), pointer("Up", at))),
       drag: (from, to, steps = 8) =>
@@ -154,13 +145,7 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>) =>
       key: (key) => act(fire(key === "Space" ? " " : key)),
       resize: (width, sizes) => act(answer({ _tag: "Resized", width, sizes: sizes ?? {} })),
       frame: (delta = 16) =>
-        Effect.suspend(() => {
-          base = counts()
-          return TestClock.adjust(delta).pipe(
-            Effect.andThen(Effect.provide(TestAnimationFrames.fire(delta), context)),
-            Effect.andThen(settle)
-          )
-        }),
+        act(TestClock.adjust(delta).pipe(Effect.andThen(Effect.provide(TestAnimationFrames.fire(delta), context)))),
       marks: () => {
         const out = new Map<string, Readonly<Record<string, string>>>()
         for (const svg of root.all(Locator.tag("svg"))) collect(svg, out)
@@ -171,12 +156,11 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>) =>
       pinch: zoomBy,
       zoomKey: (key) => act(fire(key)),
       copy: act(fire("c", true)),
-      focus: act(Effect.sync(() => Locator.fire(root.get(Locator.attr("role", "application")), "focus", FOCUS))),
+      focus: act(Effect.sync(() => Locator.fire(box(), "focus", FOCUS))),
       said: () => Locator.textOf(root.get(Locator.attr("role", "status"))),
       cost: () => {
         const now = counts()
         return { draws: now.draws - base.draws, frames: now.frames - base.frames, states: now.reached }
       }
     }
-    return tb
   })

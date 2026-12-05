@@ -38,24 +38,28 @@ export class Rasterizer extends /*#__PURE__*/ Context.Service<Rasterizer, {
 const SAFE = /^[#\w(),.% -]+$/
 
 /** The scene as a PNG, its fonts embedded, on the look's canvas (the scene's own without a look), at `scale` (2). */
-export const write = (
+export const write: (
   scene: Scene.Scene,
   options?: {
     readonly scale?: number | undefined
     readonly scheme?: "light" | "dark" | undefined
     readonly look?: Look.Look | undefined
   }
-): Effect.Effect<Uint8Array, PngError | Text.FontError, Rasterizer | Text.Fonts> =>
-  Effect.gen(function*() {
-    const [dark, look, own] = [options?.scheme === "dark", options?.look, scene.palette["canvas"]]
-    const canvas = look === undefined
-      ? (dark ? own?.dark : undefined) ?? own?.light
-      : (dark ? look.dark ?? look.light : look.light).canvas
-    const svg = yield* Svg.writeWithFonts(scene, { scheme: dark ? "dark" : "light" })
-    const backed = svg.replace(/^<svg[^>]*>/, (open) =>
-      `${open}<rect width="100%" height="100%" fill="${canvas !== undefined && SAFE.test(canvas) ? canvas : "#fff"}"/>`)
-    return yield* (yield* Rasterizer).rasterize(backed, { scale: options?.scale ?? 2 })
-  })
+) => Effect.Effect<Uint8Array, PngError | Text.FontError, Rasterizer | Text.Fonts> = /*#__PURE__*/ Effect.fn(
+  "effect-diagram/Png/write"
+)(function*(scene, options) {
+  const [dark, look, own] = [options?.scheme === "dark", options?.look, scene.palette["canvas"]]
+  const canvas = look === undefined
+    ? (dark ? own?.dark : undefined) ?? own?.light
+    : (dark ? look.dark ?? look.light : look.light).canvas
+  const svg = yield* Svg.writeWithFonts(scene, { scheme: dark ? "dark" : "light" })
+  const backed = svg.replace(
+    /^<svg[^>]*>/,
+    (open) =>
+      `${open}<rect width="100%" height="100%" fill="${canvas !== undefined && SAFE.test(canvas) ? canvas : "#fff"}"/>`
+  )
+  return yield* (yield* Rasterizer).rasterize(backed, { scale: options?.scale ?? 2 })
+})
 
 const LONGEST = 8000
 const FACE = "Geist ED"
@@ -100,8 +104,9 @@ export const layerWasm: Layer.Layer<Rasterizer, PngError, FileSystem.FileSystem 
         const where = (spec: string) => Effect.try({ try: () => new URL(import.meta.resolve(spec)), catch: missing })
         const wasm = yield* Effect.flatMap(where("@resvg/resvg-wasm/index_bg.wasm"), read)
         // One WASM instance per process: a second layer finds it loaded.
-        const again = (e: unknown) => (String(e).includes("Already initialized") ? undefined : Promise.reject(e))
-        yield* Effect.tryPromise({ try: () => resvg.initWasm(wasm).catch(again), catch: failed })
+        yield* Effect.tryPromise({ try: () => resvg.initWasm(wasm), catch: failed }).pipe(
+          Effect.catchIf((e) => e.reason.includes("Already initialized"), () => Effect.void)
+        )
         const faces = yield* Effect.forEach(
           [400, 500, 600],
           (w) => read(new URL(`../fonts/geist-${w}.ttf`, import.meta.url)),

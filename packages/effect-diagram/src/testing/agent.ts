@@ -44,44 +44,46 @@ export interface TestAgent {
   readonly propose: (patch: Patch.Patch, base?: number) => Effect.Effect<Answer>
 }
 
-const problemsOf = (e: Problem.DiagramError): ReadonlyArray<Problem.Problem> =>
-  e.reason._tag === "TooLarge"
-    ? [{
-      code: "too-large",
-      severity: "error",
-      at: "",
-      message: `past the budget of ${e.reason.max} ${e.reason.limit}`
-    }]
-    : e.reason.problems
-
 /**
  * An agent connected to a session's board for the life of the scope, its verbs served by the handlers in context.
  * @stability unstable
  */
-export const make = <M, E>(diagram: Diagram.Diagram<M, E>) =>
-(
-  session: TestSession<M>,
-  options?: { readonly name?: string | undefined }
-): Effect.Effect<TestAgent, never, Scope.Scope | Agent.Refs | Rpc.ToHandler<Agent.Verbs>> =>
-  Effect.gen(function*() {
-    const [verbs, refs] = [yield* RpcTest.makeClient(Agent.Verbs), yield* Agent.Refs]
-    const encode = Schema.encodeSync(diagram)
-    const by = `agent:${options?.name ?? "test"}`
-    let seen = 0
-    return {
-      verbs,
-      look: Effect.map(session.state, (s) => {
-        seen = s.version
-        return { ref: refs.put({ type: diagram.name, model: encode(s.model) }), version: s.version }
-      }),
-      propose: (patch, base) =>
-        Effect.gen(function*() {
-          const r = yield* Effect.result(session.board.edit(patch, { base: base ?? seen, by }))
-          yield* session.settle
-          const { version } = yield* session.state
-          return Result.isSuccess(r)
-            ? { ok: true, version, problems: [] }
-            : { ok: false, version, problems: problemsOf(r.failure) }
-        })
-    }
-  })
+export const make = <M, E>(diagram: Diagram.Diagram<M, E>) => {
+  const encode = Schema.encodeSync(diagram)
+  return (
+    session: TestSession<M>,
+    options?: { readonly name?: string | undefined }
+  ): Effect.Effect<TestAgent, never, Scope.Scope | Agent.Refs | Rpc.ToHandler<Agent.Verbs>> =>
+    Effect.gen(function*() {
+      const verbs = yield* RpcTest.makeClient(Agent.Verbs)
+      const refs = yield* Agent.Refs
+      const by = `agent:${options?.name ?? "test"}`
+      let seen = 0
+      return {
+        verbs,
+        look: Effect.map(session.state, (s) => {
+          seen = s.version
+          return { ref: refs.put({ type: diagram.name, model: encode(s.model) }), version: s.version }
+        }),
+        propose: (patch, base) =>
+          Effect.gen(function*() {
+            const r = yield* Effect.result(session.board.edit(patch, { base: base ?? seen, by }))
+            yield* session.settle
+            const { version } = yield* session.state
+            const ok = Result.isSuccess(r)
+            const reason = ok ? undefined : r.failure.reason
+            const problems: ReadonlyArray<Problem.Problem> = !reason
+              ? []
+              : reason._tag === "TooLarge"
+              ? [{
+                code: "too-large",
+                severity: "error",
+                at: "",
+                message: `past the budget of ${reason.max} ${reason.limit}`
+              }]
+              : reason.problems
+            return { ok, version, problems }
+          })
+      }
+    })
+}

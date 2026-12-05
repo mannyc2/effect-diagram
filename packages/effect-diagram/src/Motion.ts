@@ -163,17 +163,15 @@ export const live = (first?: ReadonlyArray<Step>): Effect.Effect<{
   Effect.gen(function*() {
     const [wake, events] = [yield* Queue.unbounded<void>(), yield* Queue.unbounded<LiveEvent, Cause.Done>()]
     const p = Plain.player(first ?? [])
-    const tell = (f: (now: number) => ReadonlyArray<LiveEvent>) =>
+    const tell = (f: (now: number) => ReadonlyArray<LiveEvent> | void) =>
       Effect.asVoid(Effect.flatMap(Clock.currentTimeMillis, (now) =>
-        Queue.offerAll(events, f(now)).pipe(Effect.andThen(Queue.offer(wake, undefined)))))
+        Queue.offerAll(events, f(now) ?? []).pipe(Effect.andThen(Queue.offer(wake, undefined)))))
     const next = (phase: Phase): Effect.Effect<readonly [Scene.Scene, Phase] | undefined> =>
       Effect.gen(function*() {
-        const idle = phase === "idle" && p.finished(yield* Clock.currentTimeMillis)
-        if (idle && p.closed()) {
-          return yield* Effect.as(Queue.end(events), undefined)
-        }
-        if (idle) {
-          return yield* Effect.andThen(Queue.take(wake), next(phase))
+        if (phase === "idle" && p.finished(yield* Clock.currentTimeMillis)) {
+          return yield* (p.closed()
+            ? Effect.as(Queue.end(events), undefined)
+            : Effect.andThen(Queue.take(wake), next(phase)))
         }
         yield* (phase === "next" ? Effect.sleep(FRAME) : Effect.void)
         const f = p.frame(yield* Clock.currentTimeMillis)

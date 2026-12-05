@@ -61,19 +61,25 @@ const count = (raw: string | undefined): number | undefined => {
 }
 
 /** What a read keeps besides the model: blocks in order and by id, those an edge named before a line placed them. */
-const stateOf = /*#__PURE__*/ R.state(() => {
-  const columns: number | undefined = undefined
-  return {
-    blocks: new Array<B>(),
-    byId: new Map<string, B>(),
-    early: new Set<B>(),
-    edges: new Array<E>(),
-    rules: new Array<Look.Rule>(),
-    classes: new Array<readonly [string, string]>(),
-    columns,
-    n: 0
-  }
-})
+interface State {
+  readonly blocks: Array<B>
+  readonly byId: Map<string, B>
+  readonly early: Set<B>
+  readonly edges: Array<E>
+  readonly rules: Array<Look.Rule>
+  readonly classes: Array<readonly [string, string]>
+  columns?: number | undefined
+  n: number
+}
+const stateOf = /*#__PURE__*/ R.state<State>(() => ({
+  blocks: [],
+  byId: new Map(),
+  early: new Set(),
+  edges: [],
+  rules: [],
+  classes: [],
+  n: 0
+}))
 /** The group a line is in: the innermost open `block` (its own open line is still outside it). */
 const parentOf = (cx: Cx): string | undefined => {
   const id = cx.blocks.findLast((b) => typeof b.state["id"] === "string")?.state["id"]

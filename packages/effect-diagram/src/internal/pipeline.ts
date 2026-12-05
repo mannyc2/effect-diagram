@@ -47,10 +47,9 @@ export const prepare = <M>(self: Diagram.Drawable<M>, model: M, options: Options
   // The type's engines come first, so a name it uses is its own engine.
   const engines = [...self.engines, ...offered.flatMap((e) => ("run" in e ? [e] : waiting ? [waiting(e)] : []))]
   const { maxWidth, minText, readingWidth } = look.metrics
-  const base = { look, measure: options.measure, engines }
   // The last scene reaches only the attempt that drew it (`Fit.run`).
   const context = (settings: Layout.Settings, width?: number, previous?: Scene.Scene): Diagram.Context => (
-    { ...base, settings, width, previous }
+    { look, measure: options.measure, engines, settings, width, previous }
   )
   return {
     look,
@@ -87,9 +86,9 @@ export const waiting = (known: Array<Wanted>) => (engine: Layout.EffectEngine): 
   name: engine.name,
   honors: engine.honors,
   run: (graph, spacing) => {
-    const same = (w: Wanted) => w.engine === engine && Keys.same(w.graph, graph) && Keys.same(w.spacing, spacing)
-    const wanted = known.find(same) ?? { engine, graph, spacing }
-    if (!known.includes(wanted)) known.push(wanted)
+    const hit = known.find((w) => w.engine === engine && Keys.same(w.graph, graph) && Keys.same(w.spacing, spacing))
+    const wanted = hit ?? { engine, graph, spacing }
+    if (!hit) known.push(wanted)
     return Run.done(wanted.placed ?? blank(graph))
   }
 })

@@ -28,7 +28,7 @@
  */
 import * as Effect from "effect/Effect"
 import { digest, hash } from "./internal/hash.ts"
-import { pathData, safeHref } from "./internal/scene.ts"
+import { num, pathData, safeHref } from "./internal/scene.ts"
 import type * as Look from "./Look.ts"
 import type * as Scene from "./Scene.ts"
 import * as Text from "./Text.ts"
@@ -71,9 +71,6 @@ const MARKUPS = /*#__PURE__*/ new RegExp(MARKUP, "g")
 /** Text for XML: markup characters as character references, characters XML 1.0 forbids dropped. Most text has none. */
 const xml = (s: string): string =>
   MARKUP.test(s) ? s.replace(MARKUPS, (c) => (c < " " ? "" : `&#${c.charCodeAt(0)};`)) : s
-
-/** One plain number format: two decimals at most, no negative zero. */
-const num = (v: number): string => String(Math.round(v * 100) / 100 || 0)
 
 /** Injective escapes: every character outside the kept set becomes `_<hex>_`, so `"a b"` and `"a-b"` stay apart. */
 const escapeOutside = (dot: boolean) => (s: string): string => {

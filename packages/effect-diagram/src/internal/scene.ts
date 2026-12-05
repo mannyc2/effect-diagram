@@ -564,17 +564,22 @@ const loose = (m: Mark): Box =>
     ? { x: m.cx - m.rx, y: m.cy - m.ry, width: 2 * m.rx, height: 2 * m.ry }
     : boxOf(m.outline.points)
 
+const filled = (f: string | undefined) => f !== undefined && f !== "none" && f !== "transparent"
+
 /** Whether a mark is a filled shape over a point, hiding what is drawn before it. */
 const covers = (m: Mark | undefined, at: Point) =>
-  m !== undefined && m._tag !== "Text" && m.paint?.fill !== undefined && m.paint.fill !== "none" &&
+  m !== undefined && m._tag !== "Text" && filled(m.paint?.fill) &&
   (within(m, at) ?? (flat(m).closed && inside(flat(m).points, at.x, at.y)))
 
 /** Roles whose shapes words may lie on: a region (a group, a lane), the grid and axes, and a link's band (sankey's). */
 const GROUND: ReadonlySet<Scene.Role> = /*#__PURE__*/ new Set(["group", "lane", "grid", "axis", "edge"])
 
 /** A part's filled shape that words of another part may not lie on (not text: the caller asks of shapes alone). */
-const body = (o: Mark, fill = o.paint?.fill) =>
-  fill !== undefined && fill !== "none" && fill !== "transparent" && !GROUND.has(o.role) && o.part !== undefined
+const body = (o: Mark) => filled(o.paint?.fill) && !GROUND.has(o.role) && o.part !== undefined
+
+/** Composite ground colour of filled shapes in drawing order over `canvas`. */
+const groundOn = (under: ReadonlyArray<Mark>, colour: (c: string) => string) =>
+  under.reduce((on, o) => Color.over(colour(o.paint?.fill ?? "canvas"), on, o.paint?.opacity), colour("canvas"))
 
 /**
  * For each label of a scene, the topmost shape of another part its words lie over: a `body` whose box meets their ink
@@ -583,18 +588,21 @@ const body = (o: Mark, fill = o.paint?.fill) =>
  */
 const shapesUnder = (scene: Scene.Scene, can: ReadonlyArray<number>) => {
   const [marks, bodies, boxAt] = [scene.marks, new Array<number>(), new Array<Box | undefined>()]
-  for (let j = 0; j < marks.length; j++) {
-    const o = can[j] === 3 ? marks[j] : undefined
-    if (o === undefined) continue
-    bodies.push(j)
-    boxAt[j] = loose(o)
-  }
+  can.forEach((c, j) => {
+    const o = c === 3 ? marks[j] : undefined
+    if (o !== undefined) {
+      bodies.push(j)
+      boxAt[j] = loose(o)
+    }
+  })
   const middles = new Map<string, Point | undefined>()
   const middle = (part: string) => {
     if (!middles.has(part)) {
       const own = marks.filter((k) => k.part === part && k._tag !== "Text").map(loose)
-      const b = boxOf(own.flatMap((c) => [c.x, c.y, c.x + c.width, c.y + c.height]))
-      middles.set(part, own.length === 0 ? undefined : center(b))
+      middles.set(
+        part,
+        own.length === 0 ? undefined : center(boxOf(own.flatMap((c) => [c.x, c.y, c.x + c.width, c.y + c.height])))
+      )
     }
     return middles.get(part)
   }
@@ -613,14 +621,15 @@ const shapesUnder = (scene: Scene.Scene, can: ReadonlyArray<number>) => {
         Math.min(ink.x + ink.width, c.x + c.width) - rx,
         Math.min(ink.y + ink.height, c.y + c.height) - ry
       ]
-      const hit = [[2, 2], [1, 1], [3, 1], [1, 3], [3, 3]].some(([u = 2, v = 2]) => {
-        const q = { x: rx + (u / 4) * rw, y: ry + (v / 4) * rh }
-        return covers(o, q) &&
-          !behind.some((h) =>
-            h > j && !(marks[h]?.role === "label" && marks[h]?.part === m.part) && covers(marks[h], q)
-          )
-      })
-      if (hit) found = o
+      if (
+        [[2, 2], [1, 1], [3, 1], [1, 3], [3, 3]].some(([u = 2, v = 2]) => {
+          const q = { x: rx + (u / 4) * rw, y: ry + (v / 4) * rh }
+          return covers(o, q) &&
+            !behind.some((h) =>
+              h > j && !(marks[h]?.role === "label" && marks[h]?.part === m.part) && covers(marks[h], q)
+            )
+        })
+      ) found = o
     }
     return found
   }
@@ -702,10 +711,12 @@ const check = (scene: Scene.Scene, all: boolean): ReadonlyArray<Problem.Problem>
     if (shape !== undefined) say("overlap", m, `${m.id} lies over ${shape.id}, another part's`, { related: [shape.id] })
     if (!all) continue
     // What the label sits on: each filled shape under its centre over the last, by its opacity, from the canvas up.
-    const unders = behind.flatMap((k) => (covers(scene.marks[k], centre) ? [scene.marks[k]?.paint] : []))
+    const unders = behind.flatMap((k) => {
+      const o = scene.marks[k]
+      return o !== undefined && covers(o, centre) ? [o] : []
+    })
     for (const scheme of schemes) {
-      const on = (bg: string, p?: Scene.Paint) => Color.over(colour(p?.fill ?? "canvas", scheme), bg, p?.opacity)
-      const bg = unders.reduce(on, colour("canvas", scheme))
+      const bg = groundOn(unders, (c) => colour(c, scheme))
       const fg = Color.over(colour(m.paint?.fill ?? "text", scheme), bg, m.paint?.opacity)
       const r = Color.ratio(fg, bg)
       if (r !== undefined && r < 4.5) {
@@ -729,9 +740,7 @@ const spots = (m: Mark): { readonly line: boolean; readonly at: ReadonlyArray<Po
   const text = m._tag === "Text"
   if (text ? m.lines.every((l) => l === "") : m._tag === "Icon" || m.role === "grid" || !(strokeWidth > 0)) return
   if (!text && (stroke === undefined || stroke === "none" || stroke === "canvas" || stroke === fill)) return
-  if (text || (fill !== undefined && fill !== "none" && fill !== "transparent")) {
-    return { line: false, at: [center(loose(m))] }
-  }
+  if (text || filled(fill)) return { line: false, at: [center(loose(m))] }
   const o = m._tag === "Path" ? m.outline : outline(m)
   const [n, v] = [segmentsOf(o), (k: number, j: number) => o.points[6 * k + j] ?? 0]
   const mid = (k: number, d: number) => (v(k, d) + 3 * v(k, d + 2) + 3 * v(k, d + 4) + v(k, d + 6)) / 8
@@ -770,14 +779,14 @@ export const legible = (scene: Scene.Scene, look: Look.Look): [Scene.Scene, Arra
     const box = loose(m)
     const near = isLook ? authored.filter((a) => a.j < i && overlaps(a.box, box, -1)) : []
     if (isLook && !where.at.some((q) => near.some((a) => covers(a.m, q)))) continue
-    const reach = (m.paint?.strokeWidth ?? 1) / 2 + 1
+    const r = (m.paint?.strokeWidth ?? 1) / 2 + 1
+    const onEdge = (o: Mark, q: Point) =>
+      [[r, 0], [-r, 0], [0, r], [0, -r]].some(([dx = 0, dy = 0]) => !covers(o, { x: q.x + dx, y: q.y + dy }))
     const grounds = where.at.map((q) => {
       const under = scene.marks.slice(0, i).filter((o) =>
-        covers(o, q) && !(where.line && m.part !== undefined && o.part === m.part && distance(o, q, true) <= reach)
+        covers(o, q) && !(where.line && m.part !== undefined && o.part === m.part && onEdge(o, q))
       )
-      return schemes.map((s) =>
-        under.reduce((on, o) => Color.over(colour(o.paint?.fill ?? "", s), on, o.paint?.opacity), colour("canvas", s))
-      )
+      return schemes.map((s) => groundOn(under, (k) => colour(k, s)))
     })
     const [floor, border] = [text ? 4.5 : 3, !text && !where.line && m.paint?.fill !== undefined]
     const score = (k: string, s: number): readonly [number, string] => {
@@ -855,7 +864,7 @@ export const filter = (scene: Scene.Scene, keep: (mark: Mark) => boolean): Scene
 })
 
 /** One plain number format: two decimals at most, no negative zero. */
-const num = (v: number): string => String(Math.round(v * 100) / 100 || 0)
+export const num = (v: number): string => String(Math.round(v * 100) / 100 || 0)
 
 /** A link's address if it is http, https, mailto, tel or relative; otherwise none. Spaces and controls are dropped. */
 export const safeHref = (href: string): string | undefined => {

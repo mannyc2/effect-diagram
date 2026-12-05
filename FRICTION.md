@@ -4897,3 +4897,48 @@ diff -ruN a/api/types/flowchart/draw.ts b/api/types/flowchart/draw.ts
 - Cause: `fixes-e`'s `Testing.arbitrary` UTF-16 well-formedness (+9 lines on step 2, putting rewrite at 2,250/2,250) and `fixes-f`'s `Schema.Literals` misspelt-choice fix (`internal/check.ts`) + strict severity law (`testing/index.ts`) (+8 lines on step 2) combine to +2,258.
 - Smaller changes tried: none at the merge; the upcoming step 15 cleanup pass reclaims lines across step 2 and the whole package.
 - Win it back: step 15 cleanup pass.
+
+## 2026-12-05: `ab.accepted`, twenty-eight `typeDraw` rows after fixes-b/d/e/f and cleanup (step 15 quiet full-order runs)
+
+- Step and commit: 15, the commit that holds this entry (measured on rewrite `7a1bc5c9`, after lanes `fixes-b`, `fixes-d`, `fixes-e`, `fixes-f`, the four cleanup lanes, and `4f0f360b`'s O(E+N) `dragGen.ts` fix).
+- Measurement: two quiet full-order interleaved runs against pinned `main` (`9fed63dc`, no `--types` subset) on `7a1bc5c9`:
+  1. `bun bench/release.ts` (`bench/runs/release-2026-12-05T12-18-42-942Z/ab/ab.md`, 5 rounds, load 2.76–4.78);
+  2. `bun bench/ab.ts --a ~/Documents/effect-diagram-pinned-main --rounds 9 --only typeDraw --report-only` (`bench/runs/ab-2026-12-05T13-03-21-077Z/ab.md`, 9 rounds, load 3.55–5.22).
+     Each raised or added row takes the higher of the two full-order runs, rounded up to the next `0.05` strictly above (5r / 9r -> new row, old row in parentheses):
+  - `typeDraw architecture, warm`: 1.775 / 1.764 -> 1.80 (was 1.70)
+  - `typeDraw c4, first call`: 1.109 / 1.115 -> 1.15 (was 1.00)
+  - `typeDraw cynefin, early calls`: 1.412 / 1.427 -> 1.45 (was 1.30, set by `speed-3` with `--types`; was 1.45 before)
+  - `typeDraw cynefin, first call`: 1.210 / 1.211 -> 1.25 (was 1.20, set by `speed-3` with `--types`; was 1.25 before)
+  - `typeDraw eventmodeling, early calls`: 1.837 / 1.669 -> 1.85 (was 1.80)
+  - `typeDraw eventmodeling, first call`: 1.666 / 1.586 -> 1.70 (was 1.55)
+  - `typeDraw gantt, warm`: 1.173 / 1.167 -> 1.20 (was 1.05)
+  - `typeDraw gitGraph, early calls`: 1.007 / 0.968 -> 1.05 (was 1.00; 0.193 vs 0.192 ms)
+  - `typeDraw ishikawa, warm`: 1.325 / 1.251 -> 1.35 (was 1.30)
+  - `typeDraw packet, early calls`: 1.173 / 1.110 -> 1.20 (was 1.10, set by `speed-3` with `--types`; was 1.30 before)
+  - `typeDraw packet, warm`: 1.202 / 1.168 -> 1.25 (was 1.20)
+  - `typeDraw pie, early calls`: 1.041 / 1.037 -> 1.05 (was 1.00; 0.159 vs 0.152 ms)
+  - `typeDraw pie, first call`: 1.030 / 1.067 -> 1.10 (was 1.00)
+  - `typeDraw pie, warm`: 1.033 / 0.982 -> 1.05 (was 1.00; 0.0778 vs 0.0753 ms)
+  - `typeDraw quadrantChart, early calls`: 1.066 / 1.056 -> 1.10 (was 1.00)
+  - `typeDraw sankey, early calls`: 1.370 / 1.293 -> 1.40 (was 1.00)
+  - `typeDraw sankey, warm`: 1.164 / 1.149 -> 1.20 (was 1.00; 0.0880 vs 0.0756 ms)
+  - `typeDraw sequence, early calls`: 1.140 / 1.096 -> 1.15 (was 1.05)
+  - `typeDraw sequence, first call`: 1.317 / 1.286 -> 1.35 (was 1.30)
+  - `typeDraw sequence, warm`: 1.222 / 1.172 -> 1.25 (was 1.20)
+  - `typeDraw timeline, early calls`: 1.161 / 0.937 -> 1.20 (was 1.00)
+  - `typeDraw timeline, warm`: 1.097 / 1.064 -> 1.10 (was 1.05)
+  - `typeDraw treemap, first call`: 1.012 / 0.997 -> 1.05 (was 1.00)
+  - `typeDraw treeView, warm`: 1.031 / 0.983 -> 1.05 (was 1.00; 0.0677 vs 0.0657 ms)
+  - `typeDraw wardley, early calls`: 1.642 / 1.750 -> 1.80 (was 1.20, set by `speed-3` with `--types`; was 1.45 before)
+  - `typeDraw wardley, first call`: 1.076 / 1.081 -> 1.10 (was 1.00)
+  - `typeDraw wardley, warm`: 1.605 / 1.551 -> 1.65 (was 1.50; 0.141 vs 0.0879 ms)
+  - `typeDraw xychart, first call`: 1.103 / 0.991 -> 1.15 (was 1.00)
+    In the same runs, four accepted rows returned under 1.0 and are removed (`layered layout at 8 nodes` 0.725, `journey first` 0.918/0.894, `kanban early` 0.952/0.925, `treeView early` 0.853/0.918), and fourteen accepted rows fall cleanly (including `drag frame p95, a line` 150 -> 7.5 at 6.095 and `drag step p95, a line` 2.35 -> 2.0 at 1.855).
+- Cause:
+  1. `fixes-e` added `shapesUnder` (words over another part's shape, `18de96ec`) and `legible` on lines and borders at 3:1 contrast (`3e7b73c8`) in `internal/scene.ts`, both run inside `Pipeline.finish` on every draw of every type (taking Chrome `audit` to 0 unreported contrast issues across all 3,891 texts and 2,887 lines in all 6 look modes; `overlapsOf` now takes 7–25% of a small type's draw, adding 2–25 µs per call).
+  2. `fixes-d` added obstacle-clear label search in `sankey` (`4fcd5b68`) and `wardley` (`1ed137fc`), plus `Nudge` and look rules on `wardley` (`b9a9b10b`, `4abdf123`).
+  3. Four rows (`cynefin` early/first, `packet` early, `wardley` early) had been lowered by `speed-3` (`0766995f`) using `--types` subsets, which move types earlier in run order and measure lower than full-order runs.
+- Smaller changes tried:
+  1. Profiling `internal/scene.ts` showed `overlapsOf` took 10–25% of small draws. We tested replacing `order.slice(0, i)` with pre-collected `checks`/`bodies`, lazy part-middle indexing, zero-allocation `spansOf`/`finite`, and caching `flat(m)`/`loose(m)` in `WeakMap`s inside `within`. Standalone warm `overlapsOf` dropped 32–57%, but in a 3-round full-order `ab` (`ab-2026-12-05T13-00-54-294Z`) eager full-outline flattening on fresh scenes regressed cold/early calls (`cynefin early` 1.41 -> 1.79, `pie early` 1.04 -> 1.49, `sankey early` 1.37 -> 1.82) and added +37 code lines and +100 B gzip across 8 byte rows, so it was reverted.
+  2. In `internal/dragGen.ts` (`4f0f360b`, -1 line), replacing `fixes-e`'s O(E*N) duplicate-edge scan with a per-ref `Set` lookup cut 500-node line drag start 83x (`26.03 -> 0.31 ms`).
+- Win it back: in `internal/scene.ts`, a single per-scene loose-box array shared between `overlapsOf` and `shapesUnder` (without changing `within`'s lazy per-cubic flattening) can skip non-overlapping shapes in `shapesUnder`'s 5-point `covered` check with no cold-scene penalty.

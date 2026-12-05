@@ -1,6 +1,6 @@
 /**
  * Calendar steps for time scales, on plain epoch milliseconds in UTC (Duration costs 45-235x plain arithmetic in
- * hot loops, r5): floors and offsets by unit, every step between two times, d3's ladder of round steps, and d3's
+ * hot loops, r5): floors and offsets by unit, every step between two times, d3's ladder of round steps, d3's
  * multi-scale tick labels, and d3's time-format directives (gantt's `axisFormat`).
  */
 export const SECOND = 1000
@@ -25,14 +25,23 @@ export const MONTHS = [
   "November",
   "December"
 ]
-const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
 export const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+
+const APPROX: Readonly<Record<Unit, number>> = {
+  millisecond: 1,
+  second: SECOND,
+  minute: MINUTE,
+  hour: HOUR,
+  day: DAY,
+  week: WEEK,
+  month: 30 * DAY,
+  year: 365 * DAY
+}
 
 /** A UTC time's calendar fields, by Howard Hinnant's civil-from-days (plain arithmetic, no Date). */
 export const fields = (t: number) => {
   const days = Math.floor(t / DAY)
-  const ms = t - days * DAY
-  const z = days + 719_468
+  const [ms, z] = [t - days * DAY, days + 719_468]
   const era = Math.floor(z / 146_097)
   const doe = z - era * 146_097
   const yoe = Math.floor((doe - Math.floor(doe / 1460) + Math.floor(doe / 36_524) - Math.floor(doe / 146_096)) / 365)
@@ -63,40 +72,27 @@ export const utc = (y: number, mo: number, d = 1, h = 0, mi = 0, s = 0, ms = 0):
 }
 
 const dayStart = (t: number) => Math.floor(t / DAY) * DAY
-/** Weeks start on Sunday, as d3's default. */
-const weekFloor = (t: number) => dayStart(t) - fields(t).wd * DAY
+const weekStart = (t: number, start = 0) => dayStart(t) - ((fields(t).wd - start + 7) % 7) * DAY
 
 export const offset = (t: number, unit: Unit, n: number): number => {
+  if (unit !== "month" && unit !== "year") return t + n * APPROX[unit]
   const f = fields(t)
-  if (unit === "month") return utc(f.y, f.mo + n, f.d, f.h, f.mi, f.s, f.ms)
-  if (unit === "year") return utc(f.y + n, f.mo, f.d, f.h, f.mi, f.s, f.ms)
-  return t + n * APPROX[unit]
+  return utc(f.y + (unit === "year" ? n : 0), f.mo + (unit === "month" ? n : 0), f.d, f.h, f.mi, f.s, f.ms)
 }
 
 export const floor = (t: number, unit: Unit): number => {
-  const f = fields(t)
-  switch (unit) {
-    case "millisecond":
-      return t
-    case "second":
-      return t - f.ms
-    case "minute":
-      return t - f.ms - f.s * SECOND
-    case "hour":
-      return t - f.ms - f.s * SECOND - f.mi * MINUTE
-    case "day":
-      return dayStart(t)
-    case "week":
-      return weekFloor(t)
-    case "month":
-      return utc(f.y, f.mo, 1)
-    case "year":
-      return utc(f.y, 0, 1)
+  if (unit === "week") return weekStart(t)
+  if (unit === "month" || unit === "year") {
+    const f = fields(t)
+    return utc(f.y, unit === "month" ? f.mo : 0, 1)
   }
+  const u = APPROX[unit]
+  return Math.floor(t / u) * u
 }
 
 /** Whether a time on the unit's grid falls on a multiple of `step` (d3's `every`). */
 const kept = (t: number, unit: Unit, step: number): boolean => {
+  if (step <= 1) return true
   const f = fields(t)
   const at: Record<Unit, number> = {
     millisecond: t,
@@ -104,22 +100,11 @@ const kept = (t: number, unit: Unit, step: number): boolean => {
     minute: f.mi,
     hour: f.h,
     day: f.d - 1,
-    week: Math.round((t - weekFloor(0)) / WEEK),
+    week: Math.round((t - weekStart(0)) / WEEK),
     month: f.mo,
     year: f.y
   }
-  return step <= 1 || at[unit] % step === 0
-}
-
-const APPROX: Readonly<Record<Unit, number>> = {
-  millisecond: 1,
-  second: SECOND,
-  minute: MINUTE,
-  hour: HOUR,
-  day: DAY,
-  week: WEEK,
-  month: 30 * DAY,
-  year: 365 * DAY
+  return at[unit] % step === 0
 }
 
 /** Every `step` units from `from` to `to`, on the unit's grid; undefined past `limit` times. */
@@ -174,7 +159,9 @@ export const multiFormat = (t: number): string => {
   if (floor(t, "minute") < t) return `:${two(f.s)}`
   if (floor(t, "hour") < t) return `${two(f.h % 12 || 12)}:${two(f.mi)}`
   if (floor(t, "day") < t) return `${two(f.h % 12 || 12)} ${f.h >= 12 ? "PM" : "AM"}`
-  if (floor(t, "month") < t) return `${floor(t, "week") < t ? DAYS[f.wd] : month.slice(0, 3)} ${two(f.d)}`
+  if (floor(t, "month") < t) {
+    return `${floor(t, "week") < t ? WEEKDAYS[f.wd]?.slice(0, 3) : month.slice(0, 3)} ${two(f.d)}`
+  }
   return floor(t, "year") < t ? month : String(f.y).padStart(4, "0")
 }
 
@@ -183,55 +170,34 @@ const pad = (value: number, width: number, fill: string): string => {
   return (value < 0 ? "-" : "") + (digits.length < width ? fill.repeat(width - digits.length) + digits : digits)
 }
 
-/** The ISO week of `t` and the year it belongs to (weeks start on Monday; week 1 holds the year's first Thursday). */
-export const isoWeek = (t: number): { readonly year: number; readonly week: number } => {
+const isoWeek = (t: number) => {
   const thursday = dayStart(t) + (3 - ((fields(t).wd + 6) % 7)) * DAY
   const year = fields(thursday).y
   return { year, week: 1 + Math.floor((thursday - utc(year, 0, 1)) / WEEK) }
 }
 
 type Fields = ReturnType<typeof fields>
+type Pad = (v: number, width: number) => string
+const weekNum = (t: number, y: number, start: number) =>
+  Math.round((weekStart(t, start) - weekStart(utc(y, 0, 1) - 1, start)) / WEEK)
 
-// dprint-ignore: d3's directives, one a line
-const directive = (c: string, p: string | undefined, t: number, f: Fields): string | undefined => {
-  const n = (v: number, width: number) => pad(v, width, p ?? (c === "e" ? " " : "0"))
-  const floor = (u: number, start: number) => dayStart(u) - ((fields(u).wd - start + 7) % 7) * DAY
-  const week = (start: number) => Math.round((floor(t, start) - floor(utc(f.y, 0, 1) - 1, start)) / WEEK)
-  switch (c) {
-    case "a": return WEEKDAYS[f.wd]?.slice(0, 3)
-    case "A": return WEEKDAYS[f.wd]
-    case "b": return MONTHS[f.mo]?.slice(0, 3)
-    case "B": return MONTHS[f.mo]
-    case "c": return `${format("%x")(t)}, ${format("%X")(t)}`
-    case "d": return n(f.d, 2)
-    case "e": return n(f.d, 2)
-    case "f": return n(f.ms * 1000, 6)
-    case "g": return n(isoWeek(t).year % 100, 2)
-    case "G": return n(isoWeek(t).year % 10000, 4)
-    case "H": return n(f.h, 2)
-    case "I": return n(f.h % 12 || 12, 2)
-    case "j": return n(1 + Math.floor((dayStart(t) - utc(f.y, 0, 1)) / DAY), 3)
-    case "L": return n(f.ms, 3)
-    case "m": return n(f.mo + 1, 2)
-    case "M": return n(f.mi, 2)
-    case "p": return f.h >= 12 ? "PM" : "AM"
-    case "q": return String(1 + Math.floor(f.mo / 3))
-    case "Q": return String(t)
-    case "s": return String(Math.floor(t / 1000))
-    case "S": return n(f.s, 2)
-    case "u": return String(f.wd === 0 ? 7 : f.wd)
-    case "U": return n(week(0), 2)
-    case "V": return n(isoWeek(t).week, 2)
-    case "w": return String(f.wd)
-    case "W": return n(week(1), 2)
-    case "x": return format("%-m/%-d/%Y")(t)
-    case "X": return format("%-I:%M:%S %p")(t)
-    case "y": return n(f.y % 100, 2)
-    case "Y": return n(f.y % 10000, 4)
-    case "Z": return "+0000"
-    case "%": return "%"
-    default: return undefined
-  }
+// dprint-ignore: d3's directives table
+const DIRECTIVES: Readonly<Record<string, (t: number, f: Fields, n: Pad) => string | undefined>> = {
+  a: (_, f) => WEEKDAYS[f.wd]?.slice(0, 3), A: (_, f) => WEEKDAYS[f.wd],
+  b: (_, f) => MONTHS[f.mo]?.slice(0, 3), B: (_, f) => MONTHS[f.mo],
+  c: (t) => `${format("%x")(t)}, ${format("%X")(t)}`,
+  d: (_, f, n) => n(f.d, 2), e: (_, f, n) => n(f.d, 2), f: (_, f, n) => n(f.ms * 1000, 6),
+  g: (t, _, n) => n(isoWeek(t).year % 100, 2), G: (t, _, n) => n(isoWeek(t).year % 10000, 4),
+  H: (_, f, n) => n(f.h, 2), I: (_, f, n) => n(f.h % 12 || 12, 2),
+  j: (t, f, n) => n(1 + Math.floor((dayStart(t) - utc(f.y, 0, 1)) / DAY), 3),
+  L: (_, f, n) => n(f.ms, 3), m: (_, f, n) => n(f.mo + 1, 2), M: (_, f, n) => n(f.mi, 2),
+  p: (_, f) => (f.h >= 12 ? "PM" : "AM"), q: (_, f) => String(1 + Math.floor(f.mo / 3)),
+  Q: (t) => String(t), s: (t) => String(Math.floor(t / 1000)), S: (_, f, n) => n(f.s, 2),
+  u: (_, f) => String(f.wd === 0 ? 7 : f.wd), U: (t, f, n) => n(weekNum(t, f.y, 0), 2),
+  V: (t, _, n) => n(isoWeek(t).week, 2), w: (_, f) => String(f.wd), W: (t, f, n) => n(weekNum(t, f.y, 1), 2),
+  x: (t) => format("%-m/%-d/%Y")(t), X: (t) => format("%-I:%M:%S %p")(t),
+  y: (_, f, n) => n(f.y % 100, 2), Y: (_, f, n) => n(f.y % 10000, 4),
+  Z: () => "+0000", "%": () => "%"
 }
 
 /** A d3 `utcFormat` formatter: `%Y-%m-%d`, `%b %d`, pad modifiers `-`, `_` and `0`; unknown letters print as written. */
@@ -251,7 +217,8 @@ export const format = (spec: string) => (t: number): string => {
       p = next === "-" ? "" : next === "_" ? " " : "0"
       next = spec[++i] ?? ""
     }
-    out += directive(next, p, t, f) ?? next
+    const fn = DIRECTIVES[next]
+    out += fn?.(t, f, (v, w) => pad(v, w, p ?? (next === "e" ? " " : "0"))) ?? next
   }
   return out
 }

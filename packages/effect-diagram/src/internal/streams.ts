@@ -8,17 +8,16 @@ import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import { type Diagram, draw, type Drawable, type Drawn, type DrawOptions, salvage } from "../Diagram.ts"
 import * as Kernel from "../Kernel.ts"
-import * as Look from "../Look.ts"
+import type * as Look from "../Look.ts"
 import type * as Problem from "../Problem.ts"
 import type * as Scene from "../Scene.ts"
 import type * as Text from "../Text.ts"
 import * as Json from "./json.ts"
 import * as Keys from "./keys.ts"
+import * as Looks from "./look.ts"
 import * as Scenes from "./scene.ts"
 
 const readJson = /*#__PURE__*/ Schema.decodeUnknownResult(/*#__PURE__*/ Schema.fromJsonString(Schema.Unknown))
-
-/** A model's `look`, which its type's Schema checked as an override. */
 const isOverride = (u: unknown): u is Look.Override => Keys.isRec(u)
 
 /**
@@ -34,7 +33,7 @@ const drawings = <M>(
 ): Stream.Stream<Drawn, never, Text.TextMetrics> =>
   Stream.callback<Drawn, never, Text.TextMetrics>((queue) => {
     const theirs = Keys.isRec(model) ? model["look"] : undefined
-    const look = Look.merge(options?.look ?? Look.standard, isOverride(theirs) ? theirs : undefined)
+    const look = Looks.merge(options?.look ?? Looks.standard, isOverride(theirs) ? theirs : undefined)
     let last: Scene.Scene | undefined
     const watch = (run: Kernel.Run<Scene.Scene>): Kernel.Run<Scene.Scene> => ({
       get units() {
@@ -53,8 +52,7 @@ const drawings = <M>(
       },
       peek: () => run.peek?.()
     })
-    const { drawing, engines, forms, lint, name } = self
-    const watched: Drawable<M> = { name, forms, engines, lint, drawing: (m, context) => watch(drawing(m, context)) }
+    const watched: Drawable<M> = { ...self, drawing: (m, context) => watch(self.drawing(m, context)) }
     return Effect.map(draw(watched)(model, options), (drawn) => {
       Queue.offerUnsafe(queue, { ...drawn, problems: [...found, ...drawn.problems] })
       Queue.endUnsafe(queue)

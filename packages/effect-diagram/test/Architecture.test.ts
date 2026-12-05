@@ -186,11 +186,11 @@ describe("ArchitectureDiagram", () => {
   it("draws icons in squares, a pack's icon the look lacks as a card, reported, and junctions as dots", () => {
     const { problems, scene } = draw(read(docs[5] ?? ""))
     expect(problems.map((p) => [p.code, p.severity, p.at])).toEqual([
-      ["unknown-shape", "info", "/services/db/icon"],
-      ["unknown-shape", "info", "/services/disk1/icon"],
-      ["unknown-shape", "info", "/services/disk2/icon"],
-      ["unknown-shape", "info", "/services/server/icon"],
-      ["unknown-shape", "info", "/groups/api/icon"]
+      ["unknown-shape", "warning", "/services/db/icon"],
+      ["unknown-shape", "warning", "/services/disk1/icon"],
+      ["unknown-shape", "warning", "/services/disk2/icon"],
+      ["unknown-shape", "warning", "/services/server/icon"],
+      ["unknown-shape", "warning", "/groups/api/icon"]
     ])
     expect(scene.marks.some((m) => m.id === "groups/api#icon0")).toBe(true)
     // #4: both lines through a junction meet at its dot, from opposite sides.

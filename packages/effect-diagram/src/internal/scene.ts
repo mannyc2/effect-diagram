@@ -80,14 +80,8 @@ const textBox = (m: Scene.Text): Box => {
 const split = (c: ReadonlyArray<number>, t: number): readonly [Array<number>, Array<number>] => {
   const v = (i: number) => c[i] ?? 0
   const mix = (a: number, b: number) => a + (b - a) * t
-  const [ax, ay, bx, by, cx, cy] = [
-    mix(v(0), v(2)),
-    mix(v(1), v(3)),
-    mix(v(2), v(4)),
-    mix(v(3), v(5)),
-    mix(v(4), v(6)),
-    mix(v(5), v(7))
-  ]
+  const [ax, ay, bx, by] = [mix(v(0), v(2)), mix(v(1), v(3)), mix(v(2), v(4)), mix(v(3), v(5))]
+  const [cx, cy] = [mix(v(4), v(6)), mix(v(5), v(7))]
   const [dx, dy, ex, ey] = [mix(ax, bx), mix(ay, by), mix(bx, cx), mix(by, cy)]
   const [mx, my] = [mix(dx, ex), mix(dy, ey)]
   return [[v(0), v(1), ax, ay, dx, dy, mx, my], [mx, my, ex, ey, cx, cy, v(6), v(7)]]
@@ -251,9 +245,10 @@ export const hit = (scene: Scene.Scene, at: Point, slop = 4): Mark | undefined =
 /** The marks within `radius` of a point, nearest first, each with its distance from the point. */
 export const near = (scene: Scene.Scene, at: Point, radius: number) =>
   candidates(scene, around(at), radius)
-    .flatMap((
-      i
-    ) => (scene.marks[i] === undefined ? [] : [{ mark: scene.marks[i], distance: distance(scene.marks[i], at) }]))
+    .flatMap((i) => {
+      const mark = scene.marks[i]
+      return mark === undefined ? [] : [{ mark, distance: distance(mark, at) }]
+    })
     .filter((m) => m.distance <= radius)
     .sort((a, b) => a.distance - b.distance)
 
@@ -267,23 +262,18 @@ export const anchor = (mark: Mark, toward: Point | "top" | "right" | "bottom" | 
   const own = flatten(outline(mark))
   const b = boxOf(own)
   const [cx, cy] = [b.x + b.width / 2, b.y + b.height / 2]
-  if (typeof toward === "string") {
-    return {
-      top: { x: cx, y: b.y },
-      bottom: { x: cx, y: b.y + b.height },
-      left: { x: b.x, y: cy },
-      right: { x: b.x + b.width, y: cy }
-    }[toward]
+  const sides = {
+    top: { x: cx, y: b.y },
+    bottom: { x: cx, y: b.y + b.height },
+    left: { x: b.x, y: cy },
+    right: { x: b.x + b.width, y: cy }
   }
+  if (typeof toward === "string") return sides[toward]
   const [dx, dy] = [toward.x - cx, toward.y - cy]
   let best = Infinity
   for (let i = 0; i + 3 < own.length; i += 2) {
-    const [ax, ay, ex, ey] = [
-      (own[i] ?? 0) - cx,
-      (own[i + 1] ?? 0) - cy,
-      (own[i + 2] ?? 0) - (own[i] ?? 0),
-      (own[i + 3] ?? 0) - (own[i + 1] ?? 0)
-    ]
+    const [x0, y0] = [own[i] ?? 0, own[i + 1] ?? 0]
+    const [ax, ay, ex, ey] = [x0 - cx, y0 - cy, (own[i + 2] ?? 0) - x0, (own[i + 3] ?? 0) - y0]
     const den = dx * ey - dy * ex
     const [t, s] = [(ax * ey - ay * ex) / den, (ax * dy - ay * dx) / den]
     if (den !== 0 && t > 0 && s >= 0 && s <= 1) best = Math.min(best, t)
@@ -426,8 +416,10 @@ export const frame = (scene: Scene.Scene, ids: ReadonlyArray<string>, padding = 
 export const surfaces = (scene: Scene.Scene) =>
   scene.marks
     .filter((m) => (m.role === "node" || m.role === "group") && m._tag !== "Text" && finite(flat(m).box))
-    .map((m) => ({ id: m.id, b: flat(m).box }))
-    .map(({ b, id }) => ({ id, from: { x: b.x, y: b.y }, to: { x: b.x + b.width, y: b.y } }))
+    .map((m) => {
+      const b = flat(m).box
+      return { id: m.id, from: { x: b.x, y: b.y }, to: { x: b.x + b.width, y: b.y } }
+    })
     .sort((a, b) => a.from.x - b.from.x)
 
 export const deform = (scene: Scene.Scene, ids: ReadonlyArray<string>, by: Scene.Deform): Scene.Scene => {
@@ -440,7 +432,7 @@ export const deform = (scene: Scene.Scene, ids: ReadonlyArray<string>, by: Scene
     [c, -s, s, c, 0, 0],
     [1, 0, 0, 1, -o.x, -o.y]
   ]
-  const m = steps.reduce((acc, q) => times(acc, q), ID)
+  const m = steps.reduce(times, ID)
   return {
     ...scene,
     marks: scene.marks.map((k) => (picks(k, ids) ? { ...k, transform: times(m, k.transform ?? ID) } : k))
@@ -485,11 +477,10 @@ const spansOf = (p: ReadonlyArray<number>): ReadonlyArray<number> => {
 
 const crosses = (p: ReadonlyArray<number>, b: Box): boolean => {
   const [x1, y1, s] = [b.x + b.width, b.y + b.height, spansOf(p)]
-  const at = (k: number) => s[k] ?? NaN
   const miss = (ax: number, ay: number, bx: number, by: number) => bx < b.x || ax > x1 || by < b.y || ay > y1
   for (let i = 0; i + 1 < p.length; i += 2) {
     const k = (4 * i) / SPAN
-    if (i % SPAN === 0 && miss(at(k), at(k + 1), at(k + 2), at(k + 3))) {
+    if (i % SPAN === 0 && miss(s[k] ?? NaN, s[k + 1] ?? NaN, s[k + 2] ?? NaN, s[k + 3] ?? NaN)) {
       i += SPAN - 2
       continue
     }
@@ -539,13 +530,13 @@ const groundOn = (under: ReadonlyArray<Mark>, colour: (c: string) => string) =>
 
 const shapesUnder = (scene: Scene.Scene, can: ReadonlyArray<number>) => {
   const [marks, bodies, boxAt] = [scene.marks, new Array<number>(), new Array<Box | undefined>()]
-  can.forEach((c, j) => {
-    const o = c === 3 ? marks[j] : undefined
+  for (let j = 0; j < can.length; j++) {
+    const o = can[j] === 3 ? marks[j] : undefined
     if (o !== undefined) {
       bodies.push(j)
       boxAt[j] = loose(o)
     }
-  })
+  }
   const middles = new Map<string, Point | undefined>()
   const middle = (part: string) => {
     if (!middles.has(part)) {
@@ -569,31 +560,25 @@ const shapesUnder = (scene: Scene.Scene, can: ReadonlyArray<number>) => {
         Math.min(ink.x + ink.width, c.x + c.width) - rx,
         Math.min(ink.y + ink.height, c.y + c.height) - ry
       ]
-      if (
-        [[2, 2], [1, 1], [3, 1], [1, 3], [3, 3]].some(([u = 2, v = 2]) => {
-          const q = { x: rx + (u / 4) * rw, y: ry + (v / 4) * rh }
-          return covers(o, q) &&
-            !behind.some((h) =>
-              h > j && !(marks[h]?.role === "label" && marks[h]?.part === m.part) && covers(marks[h], q)
-            )
-        })
-      ) found = o
+      const hit = [[2, 2], [1, 1], [3, 1], [1, 3], [3, 3]].some(([u = 2, v = 2]) => {
+        const q = { x: rx + (u / 4) * rw, y: ry + (v / 4) * rh }
+        return covers(o, q) &&
+          !behind.some((h) =>
+            h > j && !(marks[h]?.role === "label" && marks[h]?.part === m.part) && covers(marks[h], q)
+          )
+      })
+      if (hit) found = o
     }
     return found
   }
 }
 
-const report = (
-  out: Array<Problem.Problem>,
-  code: Problem.Problem["code"],
-  m: Mark,
-  message: string,
-  more?: Partial<Problem.Problem>
-) =>
+type Code = Problem.Problem["code"]
+const report = (out: Array<Problem.Problem>, code: Code, m: Mark, message: string, more?: Partial<Problem.Problem>) =>
   out.push({
     code,
     severity: code === "small-target" ? "info" : "warning",
-    at: m.part === undefined ? "" : `/${m.part}`,
+    at: m.part ? `/${m.part}` : "",
     message,
     ...more
   })
@@ -701,90 +686,20 @@ const spots = (m: Mark): { readonly line: boolean; readonly at: ReadonlyArray<Po
 export const legible = (scene: Scene.Scene, look: Look.Look): [Scene.Scene, Array<Problem.Problem>] => {
   const named = (c: string | undefined, by = scene.palette) => c === undefined || c === "none" || Object.hasOwn(by, c)
   if (scene.marks.every((m) => named(m.paint?.fill) && named(m.paint?.stroke))) return [scene, []]
-  const [marks, palette, said, problems] = [
-    [...scene.marks],
-    { ...scene.palette },
-    new Set<string>(),
-    new Array<Problem.Problem>()
-  ]
+  const [marks, palette, said] = [[...scene.marks], { ...scene.palette }, new Set<string>()]
+  const problems: Array<Problem.Problem> = []
   const swatch = (c: string) => palette[c] ?? Looks.swatchOf(look, c)
   const colour = (c: string, s?: string) => (s === "dark" ? swatch(c)?.dark : undefined) ?? swatch(c)?.light ?? c
   const schemes = schemesOf(palette)
   const authored = scene.marks.flatMap((m, j) =>
     m._tag === "Text" || named(m.paint?.fill) ? [] : [{ j, m, box: loose(m) }]
   )
-  const groundsOf = (i: number, m: Mark, where: { readonly line: boolean; readonly at: ReadonlyArray<Point> }) => {
-    const r = (m.paint?.strokeWidth ?? 1) / 2 + 1
-    const onEdge = (o: Mark, q: Point) =>
-      [[r, 0], [-r, 0], [0, r], [0, -r]].some(([dx = 0, dy = 0]) => !covers(o, { x: q.x + dx, y: q.y + dy }))
-    return where.at.map((q) => {
-      const under = scene.marks.slice(0, i).filter((o) =>
-        covers(o, q) && !(where.line && m.part !== undefined && o.part === m.part && onEdge(o, q))
-      )
-      return schemes.map((s) => groundOn(under, (k) => colour(k, s)))
-    })
-  }
-  const applyPick = (i: number, m: Mark, c: string, picks: ReadonlyArray<string>) => {
-    const text = m._tag === "Text"
-    const [l = c, d = c] = [picks[0], picks.at(-1)]
-    const [light, dark] = [colour(l, "light"), colour(d, "dark")]
-    const token = l === d ? l : `ink-${(light + dark).replace(/\W/g, "")}`
-    if (!token.startsWith("#")) palette[token] ??= swatch(token) ?? { light, dark }
-    const swap = (x?: string) => (x === c ? token : x)
-    marks[i] = { ...m, paint: { ...m.paint, ...(text ? { fill: token } : { stroke: swap(m.paint?.stroke) }) } }
-    if (text || m.part === undefined) return
-    for (let j = i + 1; marks[j]?.part === m.part; j++) {
-      const o = marks[j]
-      if (o?.paint !== undefined && o._tag !== "Text") {
-        marks[j] = { ...o, paint: { ...o.paint, fill: swap(o.paint.fill), stroke: swap(o.paint.stroke) } }
-      }
-    }
-  }
-  const check = (
-    i: number,
-    m: Mark,
-    where: NonNullable<ReturnType<typeof spots>>,
-    c: string,
-    canSwap: boolean,
-    ink: boolean
-  ) => {
-    const text = m._tag === "Text"
-    const grounds = groundsOf(i, m, where)
-    const [floor, border] = [text ? 4.5 : 3, !text && !where.line && m.paint?.fill !== undefined]
-    const score = (k: string, s: number): readonly [number, string] => {
-      let [min, bg] = [Infinity, grounds[0]?.[s] ?? ""]
-      for (const g of grounds) {
-        const on = g[s] ?? ""
-        const r = Color.ratio(Color.over(colour(k, schemes[s]), on, m.paint?.opacity), on) ?? NaN
-        if (Number.isNaN(r) || r < min) [min, bg] = [r, on]
-      }
-      return [min, bg]
-    }
-    const short = (k: string, s: number) => score(k, s)[0] < floor && !(border && score(m.paint?.fill ?? "", s)[0] >= 3)
-    if (!ink && schemes.every((_, s) => !short(c, s))) return
-    const tried = canSwap ? [c, ...(text ? ["text"] : ["edge", "strong"]), "textOnAccent", "#000000", "#ffffff"] : [c]
-    const picks = schemes.map((_, s) =>
-      tried.find((t) => !short(t, s)) ?? tried.reduce((a, b) => (score(b, s)[0] > score(a, s)[0] ? b : a))
-    )
-    const s = picks.findIndex((t, idx) => short(t, idx))
-    const [k = c, at] = [picks[s], m.part ? `/${m.part}` : ""]
-    if (s >= 0 && !said.has(`${floor}${at}`)) {
-      const [r, on] = score(k, s)
-      problems.push({
-        code: "low-contrast",
-        severity: "warning",
-        at,
-        message: `${m.id} (${k}) on ${on} in ${schemes[s]} is ${r.toFixed(2)}:1, under ${floor}:1`
-      })
-      said.add(`${floor}${at}`)
-    }
-    if (canSwap) applyPick(i, m, c, picks)
-  }
   scene.marks.forEach((first, i) => {
     const m = marks[i] ?? first
+    const mp = m.paint ?? {}
     const text = m._tag === "Text"
-    const ink = text && m.paint?.fill === "ink"
-    const c = text ? (ink ? "text" : m.paint?.fill ?? "text") : m.paint?.stroke ?? "none"
+    const ink = text && mp.fill === "ink"
+    const c = text ? (ink ? "text" : mp.fill ?? "text") : mp.stroke ?? "none"
     const isLook = named(c, palette) && !ink
     const where = isLook && (authored[0]?.j ?? i) >= i ? undefined : spots(m)
     if (where === undefined) return
@@ -792,7 +707,66 @@ export const legible = (scene: Scene.Scene, look: Look.Look): [Scene.Scene, Arra
     if (isLook && !where.at.some((q) => authored.some((a) => a.j < i && overlaps(a.box, box, -1) && covers(a.m, q)))) {
       return
     }
-    check(i, m, where, c, isLook || ink, ink)
+    const r = (mp.strokeWidth ?? 1) / 2 + 1
+    const onEdge = (o: Mark, q: Point) =>
+      [[r, 0], [-r, 0], [0, r], [0, -r]].some(([dx = 0, dy = 0]) => !covers(o, { x: q.x + dx, y: q.y + dy }))
+    const grounds = where.at.map((q) => {
+      const under = scene.marks.slice(0, i).filter((o) =>
+        covers(o, q) && !(where.line && m.part !== undefined && o.part === m.part && onEdge(o, q))
+      )
+      return schemes.map((s) => groundOn(under, (k) => colour(k, s)))
+    })
+    const score = (k: string, s: number): readonly [number, string] => {
+      let [min, bg] = [Infinity, grounds[0]?.[s] ?? ""]
+      for (const g of grounds) {
+        const on = g[s] ?? ""
+        const v = Color.ratio(Color.over(colour(k, schemes[s]), on, mp.opacity), on) ?? NaN
+        if (Number.isNaN(v) || v < min) [min, bg] = [v, on]
+      }
+      return [min, bg]
+    }
+    const pick = () => {
+      const [floor, border] = [text ? 4.5 : 3, !text && !where.line && mp.fill !== undefined]
+      const short = (k: string, s: number) => score(k, s)[0] < floor && !(border && score(mp.fill ?? "", s)[0] >= 3)
+      if (!ink && schemes.every((_, s) => !short(c, s))) return
+      const tried = isLook || ink
+        ? [c, ...(text ? ["text"] : ["edge", "strong"]), "textOnAccent", "#000000", "#ffffff"]
+        : [c]
+      const picks = schemes.map((_, s) =>
+        tried.find((t) => !short(t, s)) ?? tried.reduce((a, b) => (score(b, s)[0] > score(a, s)[0] ? b : a))
+      )
+      const s = picks.findIndex((t, idx) => short(t, idx))
+      const [k = c, at] = [picks[s], m.part ? `/${m.part}` : ""]
+      if (s >= 0 && !said.has(`${floor}${at}`)) {
+        const [v, on] = score(k, s)
+        report(
+          problems,
+          "low-contrast",
+          m,
+          `${m.id} (${k}) on ${on} in ${schemes[s]} is ${v.toFixed(2)}:1, under ${floor}:1`
+        )
+        said.add(`${floor}${at}`)
+      }
+      return tried.length === 1 ? undefined : picks
+    }
+    const picks = pick()
+    if (picks === undefined) return
+    const paint = () => {
+      const [l = c, d = c] = [picks[0], picks.at(-1)]
+      const [light, dark] = [colour(l, "light"), colour(d, "dark")]
+      const token = l === d ? l : `ink-${(light + dark).replace(/\W/g, "")}`
+      if (!token.startsWith("#")) palette[token] ??= swatch(token) ?? { light, dark }
+      const rep = (x?: string) => (x === c ? token : x)
+      const part = text ? undefined : m.part
+      for (let j = i; j === i || (part !== undefined && marks[j]?.part === part); j++) {
+        const o = marks[j]
+        if (o === undefined || (j > i && (o.paint === undefined || o._tag === "Text"))) continue
+        const p = o.paint ?? {}
+        const fill = text ? token : j > i ? rep(p.fill) : p.fill
+        marks[j] = { ...o, paint: { ...p, fill, ...(!text && { stroke: rep(p.stroke) }) } }
+      }
+    }
+    paint()
   })
   return [{ ...scene, marks, palette }, problems]
 }
@@ -805,18 +779,11 @@ export const overlay = (scene: Scene.Scene, marks: ReadonlyArray<Mark>): Scene.S
 /** A mark moved by dx, dy: through its transform when it has one, else its geometry. */
 export const move = (m: Mark, dx: number, dy: number): Mark => {
   if (m.transform !== undefined) return { ...m, transform: times([1, 0, 0, 1, dx, dy], m.transform) }
-  switch (m._tag) {
-    case "Ellipse":
-      return { ...m, cx: m.cx + dx, cy: m.cy + dy }
-    case "Path":
-      return { ...m, outline: { ...m.outline, points: m.outline.points.map((v, i) => v + (i % 2 === 0 ? dx : dy)) } }
-    case "Rect":
-    case "Text":
-    case "Icon":
-      return { ...m, x: m.x + dx, y: m.y + dy }
-    default:
-      return m satisfies never
+  if (m._tag === "Ellipse") return { ...m, cx: m.cx + dx, cy: m.cy + dy }
+  if (m._tag === "Path") {
+    return { ...m, outline: { ...m.outline, points: m.outline.points.map((v, i) => v + (i % 2 === 0 ? dx : dy)) } }
   }
+  return { ...(m satisfies Scene.Rect | Scene.Text | Scene.Icon), x: m.x + dx, y: m.y + dy }
 }
 
 export const translate = (scene: Scene.Scene, by: Point): Scene.Scene => ({

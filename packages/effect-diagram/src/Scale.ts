@@ -19,11 +19,6 @@ export interface Scale {
   readonly bandwidth: number
 }
 
-export interface Tick {
-  readonly value: number | string
-  readonly label: string
-}
-
 const LABEL_GAP = 8
 const TICKS = 10
 
@@ -76,6 +71,11 @@ export const make = (options: {
     bandwidth: 0,
     map: (v) => (b === a ? mid : r0 + ((xform(Number(v)) - a) / (b - a)) * (r1 - r0))
   }
+}
+
+export interface Tick {
+  readonly value: number | string
+  readonly label: string
 }
 
 const clear = (scale: Scale, ticks: ReadonlyArray<Tick>, width: (label: string) => number): boolean => {

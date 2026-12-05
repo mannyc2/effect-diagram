@@ -13,6 +13,8 @@ export interface Coll {
 }
 
 export type Rec = { readonly [key: string]: unknown }
+type Colls = ReadonlyArray<Coll>
+type PropPath = ReadonlyArray<PropertyKey>
 
 /** A path inside an element or a document: keys and array indexes. */
 export type Path = ReadonlyArray<string | number>
@@ -35,14 +37,14 @@ export const toJson = (u: unknown): Schema.Json => (isJson(u) ? u : u === undefi
 const cache = /*#__PURE__*/ new WeakMap<Part.Catalog, ReadonlyArray<Coll>>()
 
 /** A catalog's collections with their end fields: the `end: "from"` and `end: "to"` sites on an element's own fields. */
-export const collsOf = (catalog: Part.Catalog): ReadonlyArray<Coll> => {
+export const collsOf = (catalog: Part.Catalog): Colls => {
   const known = cache.get(catalog)
-  if (known !== undefined) return known
+  if (known) return known
+  const end = (key: string, which: "from" | "to") =>
+    catalog.refs.find((r) => r.from === key && r.end === which && r.at.length === 1)?.at[0]
   const out = catalog.collections.map((c): Coll => {
-    const end = (which: "from" | "to") =>
-      catalog.refs.find((r) => r.from === c.key && r.end === which && r.at.length === 1)?.at[0]
-    const from = end("from")
-    const to = end("to")
+    const from = end(c.key, "from")
+    const to = end(c.key, "to")
     return { key: c.key, id: c.id, ends: from !== undefined && to !== undefined ? [from, to] : undefined }
   })
   cache.set(catalog, out)
@@ -89,18 +91,12 @@ export const tokensOf = (keys: ReadonlyArray<string>): Array<string | number> =>
  * and an `add` at the end becomes `-`. Patches written this way survive ids that are numbers, and problems point
  * this way. `memo` keeps each collection's tokens across calls on one document.
  */
-export const tokenPath = (
-  colls: ReadonlyArray<Coll>,
-  doc: unknown,
-  path: ReadonlyArray<PropertyKey>,
-  add = false,
-  memo?: Map<unknown, Path>
-): string => {
+export const tokenPath = (colls: Colls, doc: unknown, path: PropPath, add = false, memo?: Map<unknown, Path>) => {
   const parts = path.map((p) => (typeof p === "number" ? p : String(p)))
   const [head, index, ...rest] = parts
   const coll = colls.find((c) => c.key === head)
   const elements = isRec(doc) ? doc[String(head)] : undefined
-  if (coll === undefined || typeof index !== "number" || !Array.isArray(elements)) return pointer(parts)
+  if (!coll || typeof index !== "number" || !Array.isArray(elements)) return pointer(parts)
   if (add && rest.length === 0 && index >= elements.length) return pointer([coll.key, "-"])
   const tokens = memo?.get(elements) ?? tokensOf(keysOf(elements, coll))
   memo?.set(elements, tokens)
@@ -111,7 +107,7 @@ export const tokenPath = (
  * The index path of an id-pointer against `doc`. Ids win: a token that is a part's key is that part, a number or `-`
  * that is no key is an index. A path outside the collections is returned as it is; undefined when a part is missing.
  */
-export const resolvePath = (colls: ReadonlyArray<Coll>, doc: unknown, path: string): string | undefined => {
+export const resolvePath = (colls: Colls, doc: unknown, path: string): string | undefined => {
   const [head = "", token, ...rest] = tokens(path)
   if (token === undefined || !colls.some((c) => c.key === head)) return path
   const i = indexOf(colls, doc, head, token)
@@ -120,7 +116,7 @@ export const resolvePath = (colls: ReadonlyArray<Coll>, doc: unknown, path: stri
 }
 
 /** The value at a path, undefined when the path leaves the document. */
-export const valueAt = (doc: unknown, path: ReadonlyArray<PropertyKey>): unknown =>
+export const valueAt = (doc: unknown, path: PropPath): unknown =>
   path.reduce<unknown>(
     (at, k) => ((isRec(at) || Array.isArray(at)) && Object.hasOwn(at, k) ? Reflect.get(at, k) : undefined),
     doc
@@ -135,10 +131,8 @@ const reach = (value: unknown, at: ReadonlyArray<string>, path: Path = []): Arra
 }
 
 /** A collection's elements in a document, or none. */
-export const elementsOf = (doc: unknown, key: string): ReadonlyArray<unknown> => {
-  const elements = isRec(doc) ? doc[key] : undefined
-  return Array.isArray(elements) ? elements : []
-}
+export const elementsOf = (doc: unknown, key: string): ReadonlyArray<unknown> =>
+  isRec(doc) && Array.isArray(doc[key]) ? doc[key] : []
 
 /**
  * A count and the word for what it counts, the one for 1 and the other for any other number, both given as ICU plural

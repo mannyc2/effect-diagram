@@ -38,13 +38,11 @@ export type Patch = typeof Patch.Type
 
 /** An operation whose path is an index path, as code computes it. */
 type Indexed =
-  | {
-    readonly op: "add" | "replace"
-    readonly path: Keys.Path
-    readonly value: Schema.Json
-    readonly description?: string
-  }
-  | { readonly op: "remove"; readonly path: Keys.Path; readonly description?: string }
+  & { readonly path: Keys.Path; readonly description?: string }
+  & (
+    | { readonly op: "add" | "replace"; readonly value: Schema.Json }
+    | { readonly op: "remove" }
+  )
 
 /** One operation on a JSON document, its id-pointer resolved first; the message says why it does not apply. */
 const step = (colls: ReadonlyArray<Keys.Coll>, doc: Schema.Json, op: Operation): Schema.Json | string => {
@@ -80,18 +78,8 @@ export const writer = (colls: ReadonlyArray<Keys.Coll>, doc: unknown) => {
   }
 }
 
-/** Where a plain apply stopped: the operation's index and why. */
-interface Failed {
-  readonly at: number
-  readonly message: string
-}
-
 /** Applies a patch with no check, resolving id-pointers against the document as it changes. */
-export const apply = (
-  colls: ReadonlyArray<Keys.Coll>,
-  doc: unknown,
-  patch: Patch
-): { readonly doc: unknown } | Failed => {
+export const apply = (colls: ReadonlyArray<Keys.Coll>, doc: unknown, patch: Patch) => {
   if (!Keys.isJson(doc)) return { at: 0, message: "the document is not JSON" }
   let at: Schema.Json = doc
   for (const [i, op] of patch.entries()) {

@@ -109,9 +109,7 @@ export const map: {
     step(budget) {
       if (out !== undefined) return out.value
       const a = self.step(budget)
-      if (a === undefined) return undefined
-      out = { value: f(a) }
-      return out.value
+      return a === undefined ? undefined : (out = { value: f(a) }).value
     },
     peek: () => {
       const a = self.peek?.()
@@ -172,10 +170,7 @@ export const slices = <Out>(run: Run<Out>, budget: Limits) => {
     // At least 1 a step, so a run that reports no units still reaches the cap.
     spent += Math.max(1, run.units - before)
     if (spent >= maxUnits) return { over: Math.round(spent), max: maxUnits }
-    per = Math.max(
-      100,
-      Math.min(1_000_000, Math.round(per * Math.min(4, sliceMs / Math.max(performance.now() - t0, 0.05))))
-    )
+    per = Math.max(100, Math.min(1e6, Math.round(per * Math.min(4, sliceMs / Math.max(performance.now() - t0, 0.05)))))
     return undefined
   }
 }

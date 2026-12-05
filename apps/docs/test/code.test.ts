@@ -4,6 +4,7 @@
  */
 import * as Data from "effect-diagram/Data"
 import * as Diagram from "effect-diagram/Diagram"
+import * as Problem from "effect-diagram/Problem"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
 import * as Text from "effect-diagram/Text"
@@ -21,6 +22,7 @@ import { describe, expect, it } from "vitest"
 import * as describeAll from "../examples/code/a11y-describe-all.ts"
 import * as keyboardBoard from "../examples/code/a11y-keyboard-board.ts"
 import * as contrastDark from "../examples/code/check-contrast-dark.ts"
+import * as everyCode from "../examples/code/check-every-problem-code.ts"
 import * as ganttCheck from "../examples/code/check-gantt-missing-dependency.ts"
 import * as limits from "../examples/code/check-limits.ts"
 import * as overlapping from "../examples/code/check-overlapping-words.ts"
@@ -31,12 +33,14 @@ import * as cliFix from "../examples/code/cli-fix-yaml.ts"
 import * as schemaFor from "../examples/code/cli-schema-for-agents.ts"
 import * as cliTypes from "../examples/code/cli-types-marks-look.ts"
 import { Grid } from "../examples/code/custom-grid.ts"
+import * as periodic from "../examples/code/custom-periodic-table.ts"
 import { RouteNetwork } from "../examples/code/custom-route-strip.ts"
 import * as dragChoices from "../examples/code/drag-choices-sheet.ts"
 import * as reconnect from "../examples/code/drag-flowchart-reconnect.ts"
 import * as kanbanDrag from "../examples/code/drag-kanban-cards.ts"
 import * as keyboard from "../examples/code/drag-keyboard-only.ts"
 import * as quadrantGuess from "../examples/code/drag-quadrant-guess.ts"
+import * as boardComponent from "../examples/code/effect-board-component.ts"
 import * as spansOf from "../examples/code/effect-devtools-spans.ts"
 import * as layers from "../examples/code/effect-layers-fonts.ts"
 import * as renderRepo from "../examples/code/effect-render-repo.ts"
@@ -45,10 +49,13 @@ import * as quakes from "../examples/code/effect-stream-earthquakes.ts"
 import * as csvFlows from "../examples/code/format-csv-flows.ts"
 import * as csvSeries from "../examples/code/format-csv-series.ts"
 import * as five from "../examples/code/format-five-languages.ts"
+import * as lazy from "../examples/code/format-lazy-grammars.ts"
 import * as fenced from "../examples/code/format-markdown-readme.ts"
 import * as roundtrip from "../examples/code/format-mermaid-roundtrip.ts"
 import * as ownArrows from "../examples/code/format-own-arrows.ts"
 import * as genui from "../examples/code/genui-answers.ts"
+import * as ghost from "../examples/code/genui-ghost-diagram.ts"
+import * as pageEdit from "../examples/code/genui-page-edit.ts"
 import * as paste from "../examples/code/genui-paste-text.ts"
 import * as nearEdits from "../examples/code/layout-near-edits.ts"
 import * as cards from "../examples/code/layout-page-cards.ts"
@@ -83,6 +90,7 @@ import * as propertyModels from "../examples/code/testing-property-models.ts"
 import * as testFont from "../examples/code/testing-testfont.ts"
 import * as downloads from "../examples/code/xychart-effect-downloads.ts"
 import catalog from "../src/catalog.json" with { type: "json" }
+import * as Document from "../src/character/Document.ts"
 import { alsoAs, at, drawAlso, prepareExample } from "../src/draw.ts"
 import type { Example } from "../src/Example.ts"
 import { appDir, data, examples, read } from "../src/files.ts"
@@ -863,6 +871,118 @@ const checks: Readonly<Record<string, () => void | Promise<void>>> = {
     const [problem] = Diagram.problems(RouteNetwork)(broken)
     expect(problem).toMatchObject({ code: "dangling-ref", at: "/hops/MLBR->SFOO/to" })
     expect(problem?.fix?.length).toBeGreaterThan(0)
+  },
+  "check-every-problem-code": () => {
+    // A case for every built-in code, in the table's order; each model raises its code at the table's severity, with
+    // a fix exactly where the table says its problems carry one.
+    const found = everyCode.raise()
+    expect(found.map((c) => c.code)).toEqual(Problem.codes.map((c) => c.code))
+    for (const c of Problem.codes) {
+      const problem = found.find((f) => f.code === c.code)?.problem
+      expect(problem?.severity, c.code).toBe(c.severity)
+      expect(problem?.fix !== undefined, c.code).toBe(c.fix !== undefined)
+    }
+    // The board draws them all, a column for each severity.
+    const p = prepareExample(byId("check-every-problem-code"))
+    expect(at(p, 390).scene.description).toBe(
+      "A kanban board of 31 cards in 3 columns (Errors 7, Warnings 17, Notes 7)."
+    )
+  },
+  "format-lazy-grammars": async () => {
+    const e = byId("format-lazy-grammars")
+    // Before any reader loads, the text is a typed failure: Unreadable, with the syntax problem that says why.
+    const before = lazy.readWithLoaded(e.text)
+    const reason = Result.isFailure(before) ? before.failure.reason : undefined
+    expect(reason?._tag).toBe("Unreadable")
+    expect(reason?._tag === "Unreadable" && reason.problems[0]?.message).toMatch(/no reader here takes/)
+    // The first word names sequence: its reader alone loads, and the same text reads with no problem.
+    const { loaded, read: after } = await lazy.readLazily(e.text)
+    expect(loaded).toEqual(["sequence"])
+    expect(Result.isSuccess(after) && [after.success.type, after.success.problems]).toEqual(["sequence", []])
+    // The weights are every type's chunk, and one reader is a small part of all 33.
+    const w = JSON.parse(data("playground-readers.json").text) as {
+      reading: number
+      all: number
+      types: ReadonlyArray<{ type: string; gzipped: number }>
+    }
+    expect(w.types.map((t) => t.type).toSorted()).toEqual([...keys].toSorted())
+    const sequence = w.types.find((t) => t.type === "sequence")?.gzipped ?? Infinity
+    expect(w.reading + sequence).toBeLessThan(w.all / 4)
+  },
+  "genui-ghost-diagram": () => {
+    // Word by word, the ghost is sankey's example from the first word and flowchart's from "decision" to the end.
+    const ghosts = Effect.runSync(ghost.ghosts)
+    expect(ghosts).toHaveLength(ghost.question.split(" ").length)
+    expect(ghost.changes(ghosts).map((g) => [g.words, g.word, g.type])).toEqual([
+      [1, "Where", "sankey"],
+      [9, "decision", "flowchart"]
+    ])
+    // Every ghost reads and checks clean, and the page draws the last one.
+    for (const g of ghosts) expect(g.problems ?? 0, `${g.words}`).toBe(0)
+    expect(byId("genui-ghost-diagram").text).toBe(ghosts.at(-1)?.example)
+  },
+  "genui-page-edit": () => {
+    // The guide's edit lands whole: one block, after the drawing it follows; its inverse puts the page back.
+    if (Result.isFailure(pageEdit.yours)) throw new Error(pageEdit.yours.failure)
+    const yours = pageEdit.yours.success
+    const ids = (blocks: ReadonlyArray<{ id: string }>) => blocks.map((b) => b.id)
+    const added = ids(yours.blocks).filter((id) => !ids(pageEdit.page.blocks).includes(id))
+    expect(added).toHaveLength(1)
+    expect(ids(yours.blocks)[ids(yours.blocks).indexOf(added[0] ?? "") - 1]).toBe("draw-drawn")
+    const back = Document.apply(yours, pageEdit.undo, pageEdit.checked)
+    expect(Result.isSuccess(back) && back.success).toEqual(pageEdit.page)
+    // Each refusal is whole, and says why.
+    const why = Object.fromEntries(
+      Object.entries(pageEdit.refused).map(([k, r]) => [k, Result.isFailure(r) ? r.failure : "applied"])
+    )
+    expect(why["outside"]).toMatch(/^the edit breaks the policy/)
+    expect(why["broken"]).toMatch(/^the page no longer decodes/)
+    expect(why["unchecked"]).toBe("block mine: a diagram the library did not check")
+    expect(why["long"]).toMatch(/^the edit breaks the policy.*at most 20/)
+  },
+  "effect-board-component": async () => {
+    // The page's buttons pin messages on the board, and the board's own keys move the page: both ways, one state.
+    const said = await Effect.runPromise(boardComponent.session)
+    const [first, second, third] = boardComponent.steps
+    expect(said.map(([action, , board]) => [action, board])).toEqual([
+      ["load", ""],
+      ["Next", first],
+      ["Next", second],
+      ["ArrowDown on the board", third],
+      ["Back", second]
+    ])
+    expect(said.map(([, page]) => page.split(":")[0])).toEqual([
+      "Nothing pinned.",
+      "Message 1 of 4",
+      "Message 2 of 4",
+      "Message 3 of 4",
+      "Message 2 of 4"
+    ])
+  },
+  "custom-periodic-table": () => {
+    const p = prepareExample(byId("custom-periodic-table"))
+    const model = p.checked as periodic.Model
+    // Every element has a cell of its own, where the table puts it: the places come from the configurations.
+    expect(model.elements).toHaveLength(118)
+    expect(new Set(model.elements.map((e) => `${e.row}:${e.column}`)).size).toBe(model.elements.length)
+    const place = (id: string) => model.elements.filter((e) => e.id === id).map((e) => [e.row, e.column])
+    expect(["H", "He", "Pd", "Og", "La", "Lr"].flatMap(place)).toEqual([[1, 1], [1, 18], [5, 10], [7, 18], [8, 3], [
+      9,
+      17
+    ]])
+    // Wide, hydrogen and helium share a row; at 390 the table turns and they share a column.
+    const cell = (width: number, id: string) =>
+      at(p, width).scene.marks.find((m) => m._tag === "Rect" && m.id === `elements/${id}`)
+    const [h, he] = [cell(1440, "H"), cell(1440, "He")]
+    expect(h?._tag === "Rect" && he?._tag === "Rect" && h.y === he.y && h.x < he.x).toBe(true)
+    const [hn, hen] = [cell(390, "H"), cell(390, "He")]
+    expect(hn?._tag === "Rect" && hen?._tag === "Rect" && hn.x === hen.x && hn.y < hen.y).toBe(true)
+    for (const width of [390, 1440]) expect(at(p, width).scene.width, `${width}`).toBeLessThanOrEqual(width)
+    // An element in a category that isn't there is a dangling-ref before anything draws.
+    const [hydrogen] = model.elements
+    if (hydrogen === undefined) throw new Error("no hydrogen")
+    const broken = { ...model, elements: [...model.elements, { ...hydrogen, id: "Xx", category: "nowhere" }] }
+    expect(Diagram.problems(periodic.PeriodicTable)(broken).map((x) => x.code)).toContain("dangling-ref")
   }
 }
 

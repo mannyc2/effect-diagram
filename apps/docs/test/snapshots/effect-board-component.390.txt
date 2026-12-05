@@ -1,0 +1,42 @@
+sequence 414x536 scale 0.94
+border #808790 #6e757e
+canvas #ffffff #111418
+edge #565e69 #989fa8
+subtle #f5f7f9 #161a1f
+surface #ffffff #191d23
+text #1a2028 #eceff2
+boxes/box1 Rect 84.7 16 312.4 516 r12 fill=subtle stroke=border strokeWidth=1
+boxes/box1.label Text 240.9 39 middle "Authorization server" widths=140.5 font=14/600 "Geist ED" fill=text
+participants/client.line Path 38 108 38 245.3 38 382.7 38 520 fill=none stroke=border strokeWidth=1.5
+participants/authz.line Path 153.4 108 153.4 140.7 153.4 173.3 153.4 206 fill=none stroke=border strokeWidth=1.5
+participants/authz.line2 Path 153.4 226 153.4 253.7 153.4 281.3 153.4 309 fill=none stroke=border strokeWidth=1.5
+participants/authz.line3 Path 153.4 329 153.4 338 153.4 347 153.4 356 fill=none stroke=border strokeWidth=1.5
+participants/authz.line4 Path 153.4 376 153.4 410.3 153.4 444.7 153.4 479 fill=none stroke=border strokeWidth=1.5
+participants/authz.line5 Path 153.4 499 153.4 506 153.4 513 153.4 520 fill=none stroke=border strokeWidth=1.5
+participants/token.line Path 322.1 108 322.1 140.7 322.1 173.3 322.1 206 fill=none stroke=border strokeWidth=1.5
+participants/token.line2 Path 322.1 226 322.1 269.3 322.1 312.7 322.1 356 fill=none stroke=border strokeWidth=1.5
+participants/token.line3 Path 322.1 376 322.1 424 322.1 472 322.1 520 fill=none stroke=border strokeWidth=1.5
+steps/client->authz Path 38 233 73.8 233 109.5 233 145.3 233 fill=none stroke=edge strokeWidth=1.5
+steps/client->authz.head Path 144.4 228.5 147.4 230 150.4 231.5 153.4 233 150.4 234.5 147.4 236 144.4 237.5 144.4 234.5 144.4 231.5 144.4 228.5 z fill=edge
+steps/authz->client Path 153.4 336 117.6 336 81.9 336 46.1 336 fill=none stroke=edge strokeWidth=1.5 dash=5 4
+steps/authz->client.head Path 47 340.5 44 339 41 337.5 38 336 41 334.5 44 333 47 331.5 47 334.5 47 337.5 47 340.5 z fill=edge
+steps/client->token Path 38 383 130 383 222 383 314 383 fill=none stroke=edge strokeWidth=1.5
+steps/client->token.head Path 313.1 378.5 316.1 380 319.1 381.5 322.1 383 319.1 384.5 316.1 386 313.1 387.5 313.1 384.5 313.1 381.5 313.1 378.5 z fill=edge
+steps/token->client Path 322.1 506 230.1 506 138.1 506 46.1 506 fill=none stroke=edge strokeWidth=1.5 dash=5 4
+steps/token->client.head Path 47 510.5 44 509 41 507.5 38 506 41 504.5 44 503 47 501.5 47 504.5 47 507.5 47 510.5 z fill=edge
+steps/#0 Rect 16 134 203.2 56 r4 fill=subtle stroke=border strokeWidth=1
+steps/#0.label Text 117.6 157 middle "makes a code_verifier, a\nhigh-entropy random string" widths=158 179.2 font=14/400 leading=20 "Geist ED" fill=text
+steps/#2 Rect 36.9 257 233 36 r4 fill=subtle stroke=border strokeWidth=1
+steps/#2.label Text 153.4 280 middle "records t(code_verifier) and t_m" widths=209 font=14/400 "Geist ED" fill=text
+steps/#5 Rect 147.6 407 249.6 56 r4 fill=subtle stroke=border strokeWidth=1
+steps/#5.label Text 272.3 430 middle "transforms code_verifier with t_m,\ncompares it with t(code_verifier)" widths=225.6 211.3 font=14/400 leading=20 "Geist ED" fill=text
+participants/client Rect 16 68 60.7 40 r8 fill=surface stroke=border strokeWidth=1
+participants/client.label Text 46.4 93 middle "Client" widths=40.7 font=14/600 "Geist ED" fill=text
+participants/authz Rect 96.7 48 113.3 60 r8 fill=surface stroke=border strokeWidth=1
+participants/authz.label Text 153.4 73 middle "Authorization\nendpoint" widths=93.3 60.7 font=14/600 leading=20 "Geist ED" fill=text
+participants/token Rect 218 68 126.1 40 r8 fill=surface stroke=border strokeWidth=1
+participants/token.label Text 281 93 middle "Token endpoint" widths=106.1 font=14/600 "Geist ED" fill=text
+steps/client->authz.label Text 54 221 start "(A) Authorization Request + t(code_verifier), t_m" widths=320.3 font=14/500 "Geist ED" fill=text
+steps/authz->client.label Text 54 324 start "(B) Authorization Code" widths=146.3 font=14/400 "Geist ED" fill=text
+steps/client->token.label Text 54 371 start "(C) Access Token Request + code_verifier" widths=276.7 font=14/500 "Geist ED" fill=text
+steps/token->client.label Text 54 494 start "(D) Access Token" widths=111.4 font=14/400 "Geist ED" fill=text

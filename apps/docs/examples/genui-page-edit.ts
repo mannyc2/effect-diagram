@@ -1,0 +1,37 @@
+import { text as drawText } from "../guides/plain/draw.ts"
+import * as Example from "../src/Example.ts"
+import { code } from "../src/files.ts"
+import { edit, page } from "./code/genui-page-edit.ts"
+
+// The drawing the character's edit adds, as the edit writes it.
+const [op] = edit.ops
+const block = op?.op === "add" ? op.value : undefined
+const text = typeof block === "object" && block !== null && "diagram" in block &&
+    typeof block.diagram === "object" && block.diagram !== null && "text" in block.diagram &&
+    typeof block.diagram.text === "string"
+  ? block.diagram.text
+  : undefined
+if (text === undefined) throw new Error("genui-page-edit: the plain guide's edit e1 no longer adds a drawing")
+
+export default Example.make({
+  id: "genui-page-edit",
+  title: "Edit the page as one Schema document",
+  types: ["flowchart"],
+  features: ["genui"],
+  level: 3,
+  source: {
+    from: "own",
+    cite:
+      "the plain guide's page document (apps/docs/guides/plain.ts) and its character's edit e1 (apps/docs/tours/g-plain.json)",
+    at: "bdce1dc2"
+  },
+  story:
+    `The plain guide is one Schema document of ${page.blocks.length} blocks with ids. The character's edit is a JSON Patch of ${edit.ops.length} operation that adds this drawing after the guide's first one, to the reader's copy only: it is taken all or nothing (the policy, then the patch, a page that still decodes, and only diagrams the build checked), and undo applies the inverse patch. An edit outside the blocks, a block that does not decode, a diagram nobody checked or more than 20 operations is refused whole. The docs have no authors, so no edit goes to a draft.`,
+  format: "mermaid",
+  text,
+  also: [{
+    caption: "The drawing it follows on the guide as served (block draw-drawn), which the edit leaves alone",
+    text: drawText
+  }],
+  code: code("genui-page-edit.ts")
+})

@@ -3,7 +3,7 @@ import * as Diagram from "effect-diagram/Diagram"
 import type * as Layout from "effect-diagram/Layout"
 import * as Mermaid from "effect-diagram/Mermaid"
 import * as Patch from "effect-diagram/Patch"
-import type * as Scene from "effect-diagram/Scene"
+import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
 import * as Text from "effect-diagram/Text"
 import { Flowchart, Model as FlowchartModel } from "effect-diagram/types/flowchart"
@@ -192,6 +192,47 @@ describe("Flowchart", () => {
       expect([drawn.scene, drawn.problems], `${from}`).toEqual([near.scene, near.problems])
       expect(drawn.scene, `${from}`).not.toEqual(draw(model, from).scene)
     }
+  })
+
+  it("never passes its room by rounding: format-markdown-readme's flowchart is drawn 390 wide at 390, at full size", () => {
+    // Its parts' sizes rounded up laid it out 391.28 px wide, scaled 0.997 (lane fixes-e): the margins take that.
+    const m: Model = {
+      nodes: [{ id: "write", label: "Write the model" }, { id: "check", label: "Check", shape: "diamond" }, {
+        id: "draw",
+        label: "Draw"
+      }],
+      edges: [{ from: "write", to: "check" }, { from: "check", to: "draw", label: "ok" }]
+    }
+    const drawn = Diagram.draw(Flowchart)(m, { width: 390 })
+    const { scene } = Effect.runSync(Effect.provideService(drawn, Text.TextMetrics, Text.metricsBuiltin))
+    expect([scene.fit.form, scene.fit.scale]).toEqual(["wide", 1])
+    expect(scene.width).toBeLessThanOrEqual(390)
+    expect(Math.min(...scene.marks.map((k) => Scene.bounds([k]).x))).toBeGreaterThanOrEqual(12)
+  })
+
+  it("runs the rail form's lines clear of its stops' words: a line past stops nearer the rail takes a lane left of them", () => {
+    // Cut down from the layout gate's 20-node graph (perf-layout-budgets at 390, lane fixes-e): n11 -> n15 passes n1, n2
+    // and n5, nearer the rail, and its one curve crossed their words.
+    const m = read(`flowchart TB
+  n0["Node number 0"] --> n1["Node number 1"]
+  n1 --> n2["Node number 2"]
+  n0 --> n11["Node number 11"]
+  n11 --> n14["Node number 14"]
+  n11 --> n15["Node number 15"]
+  n5["Node number 5"] --> n15
+  n15 --> n0`)
+    const { problems, scene } = draw({ ...m, layout: { forms: ["rail"] } }, 390)
+    expect(scene.fit.form).toBe("rail")
+    expect(problems.filter((p) => p.code === "overlap").map((p) => p.message)).toEqual([])
+    // Each lane runs left of every dot: no point of a line that leaves its stops sideways is right of a dot it passes.
+    const dots = scene.marks.filter((k) => k._tag === "Ellipse" && k.role === "node")
+    const left = Math.min(...dots.map((k) => (k._tag === "Ellipse" ? k.cx - k.rx : Infinity)))
+    const lane = (id: string) => {
+      const line = scene.marks.find((k) => k.id === id)
+      return line?._tag === "Path" ? Math.min(...line.outline.points.filter((_, i) => i % 2 === 0)) : NaN
+    }
+    expect(lane("edges/n11->n15")).toBeLessThan(left)
+    expect(lane("edges/n15->n0")).toBeLessThan(left)
   })
 
   it("gives parallel lines and self loops each their own label place, in every engine and form", () => {

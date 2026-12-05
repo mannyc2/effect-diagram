@@ -7,6 +7,9 @@ import * as Text from "effect-diagram/Text"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 import { types } from "../bin/types.ts"
+import * as Color from "../src/internal/color.ts"
+import * as Looks from "../src/internal/look.ts"
+import * as Scenes from "../src/internal/scene.ts"
 import venn from "./corpus/venn-docs.json" with { type: "json" }
 
 const all: ReadonlyArray<Diagram.Any> = types.map((codec) => codec.diagram)
@@ -91,5 +94,88 @@ describe("legible", () => {
     const narrow = draw(["flowchart TD", ...fan, "  style hub fill:#005ea2,color:#ffffff"].join("\n"), 390)
     expect(narrow.scene.marks.find((m) => m.id === "nodes/hub")?._tag).toBe("Ellipse")
     expect([ink(narrow.scene, "nodes/hub#label"), low(narrow.scene)]).toEqual([ink(narrow.scene, "nodes/j0#label"), []])
+  })
+})
+
+/** A mark's stroke as a swatch: its palette entry when it names one, else the colour itself in both schemes. */
+const stroke = (scene: Scene.Scene, id: string) => {
+  const s = scene.marks.find((m) => m.id === id)?.paint?.stroke ?? ""
+  return scene.palette[s] ?? { light: s, dark: s }
+}
+
+describe("legible lines", () => {
+  // The audit's open looks rows (lane fixes-e): class-033, class-034 and er-021's compartment rules drew the look's
+  // border on the author's #f96 at 1.73:1, and block-025's cylinder lid and er-023's rule the author's own stroke.
+  it("a line the look paints on an author's fill takes the look's stroke that reads 3:1 in each scheme", () => {
+    const inputs = {
+      "classes/Animal#rule0": "classDiagram\n  class Animal:::someclass\n  classDef someclass fill:#f96\n",
+      "entities/CAR#rule0": "erDiagram\n  CAR:::someclass {\n    string make\n  }\n  classDef someclass fill:#f96\n"
+    }
+    for (const [id, text] of Object.entries(inputs)) {
+      const drawn = draw(text)
+      // The look's edge reads 3.12:1 on #ff9966 in light; in dark no line of the look does, and its dark ink does.
+      expect([id, stroke(drawn.scene, id)]).toEqual([id, { light: "#565e69", dark: "#03060d" }])
+      expect(drawn.problems.filter((p) => p.code === "low-contrast")).toEqual([])
+    }
+    const rule = stroke(draw(inputs["classes/Animal#rule0"]).scene, "classes/Animal#rule0")
+    for (const c of [rule.light, rule.dark ?? ""]) expect(Color.ratio(c, "#ff9966")).toBeGreaterThanOrEqual(3)
+  })
+
+  it("a stroke the author set is kept and said low-contrast, naming the part and the ratio", () => {
+    const lid = draw(
+      "block\n  columns 1\n  Database[(\"Database\")]\n  classDef back fill:#969,stroke:#333;\n  class Database back\n"
+    )
+    expect(said(lid.problems)).toEqual([
+      "/blocks/Database: blocks/Database#1 (#333) on #969 in light is 2.84:1, under 3:1"
+    ])
+    const rule = draw(
+      "erDiagram\n  PERSON:::foo {\n    string name\n  }\n  classDef default fill:#f9f\n  classDef foo stroke:#f00\n"
+    )
+    expect(stroke(rule.scene, "entities/PERSON#rule0").light).toBe("#f00")
+    expect(said(rule.problems)).toEqual([
+      "/entities/PERSON: entities/PERSON#rule0 (#f00) on #f9f in light is 2.14:1, under 3:1"
+    ])
+  })
+
+  it("gridlines and casings keep their paint; a line's head takes the stroke its line takes", () => {
+    const at = (id: string, role: Scene.Role, paint: Scene.Paint, points: Array<number>): Scene.Mark => ({
+      _tag: "Path",
+      id,
+      role,
+      part: id.replace(/[.#].*/, ""),
+      paint,
+      outline: { points, closed: points.length > 8 }
+    })
+    const across = [10, 50, 40, 50, 70, 50, 100, 50]
+    const scene: Scene.Scene = {
+      ...Scenes.empty(120, 100),
+      palette: Object.fromEntries(
+        ["canvas", "edge", "grid", "border", "text"].map((t) => [t, Looks.swatchOf(Looks.standard, t)!])
+      ),
+      marks: [
+        {
+          _tag: "Rect",
+          id: "box",
+          role: "node",
+          part: "box",
+          x: 0,
+          y: 0,
+          width: 120,
+          height: 100,
+          paint: { fill: "#f96" }
+        },
+        at("grid.1", "grid", { stroke: "grid", fill: "none" }, across),
+        at("line.casing", "series", { stroke: "canvas", fill: "none", strokeWidth: 4 }, across),
+        at("line", "edge", { stroke: "border", fill: "none" }, across),
+        at("line#head0", "edge", { fill: "border" }, [100, 46, 100, 46, 104, 50, 104, 50, 104, 50, 100, 54, 100, 54])
+      ]
+    }
+    const [out, problems] = Scenes.legible(scene, Looks.standard)
+    const paint = (id: string) => out.marks.find((m) => m.id === id)?.paint
+    expect([paint("grid.1")?.stroke, paint("line.casing")?.stroke]).toEqual(["grid", "canvas"])
+    expect(paint("line")?.stroke).toBe("ink-565e6903060d")
+    expect(paint("line#head0")?.fill).toBe("ink-565e6903060d")
+    expect(out.palette["ink-565e6903060d"]).toEqual({ light: "#565e69", dark: "#03060d" })
+    expect(problems).toEqual([])
   })
 })

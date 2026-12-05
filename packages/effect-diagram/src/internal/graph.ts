@@ -765,7 +765,9 @@ const paintGroupsAndLines = (p: Prep, at: Placed, c: Canvas) => {
     // A group inside a group takes the next tint, so the inner box shows.
     const tint = g.s.fill ?? (depth(g) % 2 === 0 ? "subtle" : "muted")
     const edge = g.s.stroke === undefined ? {} : { stroke: g.s.stroke, strokeWidth: strokeOf(m, g.s, m.stroke.border) }
-    c.marks.push(rect(g.key, g.key, "group", b, { fill: tint, ...edge }, m.radius.group))
+    // A group with no caption is named by its id, as a node with no label is.
+    const box = rect(g.key, g.key, "group", b, { fill: tint, ...edge }, m.radius.group)
+    c.marks.push(g.text === undefined ? { ...box, label: g.id } : box)
     if (g.text === undefined) continue
     const [ink, h, wide] = [g.s.color ?? "text2", g.text.height, g.text.width + icon(g)]
     // The caption starts at the left, or after the lines that pass down through its corner.
@@ -977,6 +979,9 @@ const placeLabels = (p: Prep, at: Placed, c: Canvas) => {
   })
 }
 
+/** What a drawing's margins give when it passes its room by rounding: its parts' sizes are whole pixels. */
+const ROUNDING = 2
+
 /** The frame: the title above, the notes below, points and problems; a mark past the margin shifts everything. */
 const frame = (p: Prep, at: Placed, c: Canvas): Scene.Scene => {
   const { room, spec, wrap, measure, margin, titleFont, title, top } = p
@@ -987,9 +992,9 @@ const frame = (p: Prep, at: Placed, c: Canvas): Scene.Scene => {
   const [dx, dy] = [Math.max(0, margin - bounds.x), Math.max(0, top - bounds.y)]
   let width = Math.max(placed.width + margin, bounds.x + bounds.width) + dx + margin
   let bottom = Math.max(placed.height + top, bounds.y + bounds.height) + dy
-  const out = dx === 0 && dy === 0
-    ? all
-    : [...Scenes.translate({ ...Scenes.empty(0, 0), marks: all }, { x: dx, y: dy }).marks]
+  const shift = (ms: ReadonlyArray<Scene.Mark>, x: number, y: number) =>
+    x === 0 && y === 0 ? [...ms] : ms.map((m) => Scenes.move(m, x, y))
+  const out = shift(all, dx, dy)
   if (title !== undefined) {
     width = Math.max(width, title.width + 2 * margin)
     out.unshift({
@@ -1010,9 +1015,14 @@ const frame = (p: Prep, at: Placed, c: Canvas): Scene.Scene => {
     bottom += box.height + 8
     width = Math.max(width, box.width + 2 * margin)
   })
+  // A drawing past its room by no more than ROUNDING (its parts' sizes rounded up to whole pixels) takes the excess
+  // from its margins: rounding never passes the room, so it never scales a drawing. Past that, the ladder tightens.
+  const give = room !== undefined && width > room && width - room <= ROUNDING ? (width - room) / 2 : 0
+  const marks = shift(out, -give, 0)
+  width -= 2 * give
   const points: Record<string, Scene.Point> = { center: { x: width / 2, y: (bottom + margin) / 2 } }
   p.nodes.forEach((n, i) => {
-    points[n.key] = { x: v(at.x, i) + dx, y: v(at.y, i) + dy }
+    points[n.key] = { x: v(at.x, i) + dx - give, y: v(at.y, i) + dy }
   })
   // A rule at its index among the author's (the type's own, `arrange`'s, and a form's have none).
   const ruleAt = (r: Layout.Rule | undefined) => {
@@ -1053,7 +1063,7 @@ const frame = (p: Prep, at: Placed, c: Canvas): Scene.Scene => {
     type: spec.type,
     title: spec.title ?? "",
     description: spec.description,
-    marks: out,
+    marks,
     engine: p.picked.engine.name,
     layout,
     points,

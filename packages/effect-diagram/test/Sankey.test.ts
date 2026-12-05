@@ -173,8 +173,9 @@ describe("Sankey", () => {
         const found = Scene.lint(scene).filter((p) => p.code !== "small-target" && p.code !== "low-contrast")
         const said = problems.map((p) => `${p.code} ${p.message}`)
         for (const p of found) expect(said).toContain(`${p.code} ${p.message}`)
-        // Only the 48 nodes of Mermaid's first example crowd 390 and 768: a pair of labels, said.
-        expect(found.length).toBeLessThanOrEqual(i === 0 && width < 1440 ? 1 : 0)
+        // Only the 48 nodes of Mermaid's first example crowd 390 and 768: a pair of labels, said, and labels that
+        // run across another column's bar (nine at 390, one at 768), said since the lint finds words over shapes.
+        expect(found.length).toBeLessThanOrEqual(i === 0 && width < 1440 ? (width === 390 ? 10 : 2) : 0)
         for (const n of model.nodes) {
           expect([mark(scene, `nodes/${n.name}`)._tag, mark(scene, `nodes/${n.name}.label`)._tag])
             .toEqual(["Rect", "Text"])

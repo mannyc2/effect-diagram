@@ -12,6 +12,7 @@ export default Example.make({
   source: languages.source,
   story:
     `The 2025 survey's chart with ${language} at its middle: drag it to where you think it sits. On the drop your guess stays as a point of its own, "${yours}", and ${language} moves in to the survey's figures. The quadrant's own drag moves a point in x and y, kept inside the chart; the page keeps it for ${language} and adds Drag.onDrop, which turns the drop into the reveal.`,
+  problems: ["overlap"],
   format: "json",
   text: languages.text,
   data: [...(languages.data ?? [])],

@@ -287,7 +287,9 @@ const measureFor = (look: Look.Look): Effect.Effect<Text.Measure, never, Text.Te
  * Draws in the Effect pipeline: stages as spans, layout in slices within `Kernel.Budget`, measuring with
  * `TextMetrics`. Engines beyond the type's own, for settings that name one (a custom engine, ELK), are offered with
  * `Layout.provide`. An engine that waits is run on each graph the drawing asks it to place, and the drawing drawn
- * again with the placements, until it asks for none it lacks.
+ * again with the placements, until it asks for none it lacks. The budget's `maxParts` is the cap the doors that take
+ * unknown input check (`check`, `salvage`, `drawUnknown`), not this one: a model handed here is drawn whatever its
+ * parts, its layout within `maxUnits`, past which it draws nothing and says `too-large`.
  */
 export const draw =
   <M>(self: Drawable<M>) => (model: M, options?: DrawOptions): Effect.Effect<Drawn, never, Text.TextMetrics> =>

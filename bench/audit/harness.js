@@ -117,10 +117,11 @@ function measureOne(div, deep) {
     const a = f ? f.a * parseFloat(cs.fillOpacity) * visible(el, svg) : 0;
     return { el, i: order.get(el), f, a, r: el.getBoundingClientRect() };
   }).filter((s) => s.f && s.a > 0.02);
-  const bgAt = (x, y, before) => {
+  const bgAt = (x, y, before, skip) => {
     let col = pageBg;
     for (const s of shapes) {
       if (s.i >= before) break;
+      if (s.el === skip) continue;
       if (x < s.r.left || x > s.r.right || y < s.r.top || y > s.r.bottom) continue;
       const p = new DOMPoint(x, y).matrixTransform(s.el.getScreenCTM().inverse());
       if (s.el.isPointInFill(p)) col = over(s.f, s.a, col);
@@ -207,15 +208,25 @@ function measureOne(div, deep) {
     let x, y;
     try { const len = el.getTotalLength(); const p = el.getPointAtLength(len / 2).matrixTransform(el.getScreenCTM()); x = p.x; y = p.y; }
     catch { const r = el.getBoundingClientRect(); x = r.left; y = r.top; }
-    const bg = filled ? pageBg : bgAt(x, y, order.get(el));
+    // A boundary drawn on its own after its shape (a slice's rim, a curve's outline over its area: a mark of the shape's
+    // own, `<shape>.rim`) runs along the shape's outline; it is judged against the colour it separates, what lies under
+    // the shape there, as a stroke on its own shape is judged against the page (s4-plan-7).
+    const key = byId ? undefined : el.closest("[data-mark]")?.dataset.mark;
+    const owner = key?.replace(/[.#][^./#]*$/, "");
+    const bounds = filled || key === undefined ? undefined : shapes.find((s) => {
+      if (s.i >= order.get(el) || s.el === el || markEl(s.el)?.dataset.mark !== owner) return false;
+      const p = new DOMPoint(x, y).matrixTransform(s.el.getScreenCTM().inverse());
+      return s.el.isPointInStroke(p);
+    });
+    const bg = filled ? pageBg : bgAt(x, y, order.get(el), bounds?.el);
     const fg = over(s, s.a * parseFloat(cs.strokeOpacity) * vis, bg);
-    return { cls: byId ? keyOf(el) : el.closest("[data-mark]")?.getAttribute("class")?.replace("ed-m ", "").split(" ")[0], fg: hex(fg), bg: hex(bg), w: r2(wcag(fg, bg)), lc: r2(Math.abs(apca(fg, bg))), sw: r2(sw), eff: r2(sw * scaleOf(el)), filled: !!filled };
+    return { cls: byId ? keyOf(el) : el.closest("[data-mark]")?.getAttribute("class")?.replace("ed-m ", "").split(" ")[0], fg: hex(fg), bg: hex(bg), w: r2(wcag(fg, bg)), lc: r2(Math.abs(apca(fg, bg))), sw: r2(sw), eff: r2(sw * scaleOf(el)), filled: !!filled, boundary: bounds !== undefined };
   }).filter(Boolean);
   const lines = strokes.filter((s) => !s.filled), borders = strokes.filter((s) => s.filled);
   const stat = (xs, k) => ({ min: r2(Math.min(...xs.map((x) => x[k]))), median: r2(median(xs.map((x) => x[k]))) });
   out.contrast = {
     text: { n: tc.length, wcag: stat(tc, "w"), apca: stat(tc, "lc"), under4_5: tc.filter((x) => x.w < 4.5).length, underLc60: tc.filter((x) => x.lc < 60).length, underLc45: tc.filter((x) => x.lc < 45).length, worst: [...tc].sort((a, b) => a.w - b.w).slice(0, 6), under4_5Items: tc.filter((x) => x.w < 4.5).map((x) => ({ id: x.id, w: x.w, fg: x.fg, bg: x.bg })) },
-    lines: { n: lines.length, wcag: stat(lines, "w"), apca: stat(lines, "lc"), under3: lines.filter((x) => x.w < 3).length, underLc30: lines.filter((x) => x.lc < 30).length, underLc15: lines.filter((x) => x.lc < 15).length, worst: [...lines].sort((a, b) => a.w - b.w).slice(0, 4), under3Items: lines.filter((x) => x.w < 3).map((x) => ({ cls: x.cls, w: x.w, fg: x.fg, bg: x.bg })) },
+    lines: { n: lines.length, wcag: stat(lines, "w"), apca: stat(lines, "lc"), under3: lines.filter((x) => x.w < 3).length, underLc30: lines.filter((x) => x.lc < 30).length, underLc15: lines.filter((x) => x.lc < 15).length, worst: [...lines].sort((a, b) => a.w - b.w).slice(0, 4), under3Items: lines.filter((x) => x.w < 3).map((x) => ({ cls: x.cls, w: x.w, fg: x.fg, bg: x.bg, boundary: x.boundary })) },
     borders: { n: borders.length, wcag: stat(borders, "w"), under3: borders.filter((x) => x.w < 3).length, underLc15: borders.filter((x) => x.lc < 15).length },
   };
   // colours: every painted fill and stroke, and text fills

@@ -1,10 +1,13 @@
 /** Diagram on the toy type: a Schema with members, checked into problems with id-pointers and fixes, salvaged. */
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
+import * as Kernel from "effect-diagram/Kernel"
 import * as Patch from "effect-diagram/Patch"
 import * as Problem from "effect-diagram/Problem"
+import * as Text from "effect-diagram/Text"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import { Pie } from "effect-diagram/types/pie"
+import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import { example, options, Toy } from "./toy.ts"
@@ -112,6 +115,22 @@ describe("Diagram.check and Diagram.problems", () => {
     })
     expect(Diagram.problems(Toy)(input, { budget: { maxParts: 3 } }).map((p) => p.code)).toEqual(["too-large"])
   })
+})
+
+describe("Diagram.draw and the budget", () => {
+  // Lane fixes-e: draw ignored maxParts. It is the doors' cap on unknown input, as Kernel.Limits declares; draw's doc
+  // now says so, and that a model handed to draw is bounded by maxUnits, the units of its layout.
+  it.effect("draws a model past maxParts as given, within maxUnits; drawUnknown keeps the first maxParts parts", () =>
+    Effect.gen(function*() {
+      const limits = { sliceMs: 4, maxParts: 3, maxSource: 200_000 }
+      const parts = (d: Diagram.Drawn) => new Set(d.scene.marks.flatMap((m) => (m.part === undefined ? [] : [m.part])))
+      const drawn = yield* Effect.provideService(Diagram.draw(Toy)(example), Kernel.Budget, limits)
+      expect([drawn.problems.map((p) => p.code), parts(drawn).size > limits.maxParts]).toEqual([[], true])
+      const salvaged = yield* Effect.provideService(Diagram.drawUnknown(Toy)(input), Kernel.Budget, limits)
+      expect(salvaged.problems.map((p) => p.code)).toContain("too-large")
+      const capped = yield* Effect.provideService(Diagram.draw(Toy)(example), Kernel.Budget, { ...limits, maxUnits: 1 })
+      expect(capped.problems.map((p) => p.code)).toEqual(["too-large"])
+    }).pipe(Effect.provide(Text.layerBuiltin)))
 })
 
 describe("Diagram.salvage", () => {

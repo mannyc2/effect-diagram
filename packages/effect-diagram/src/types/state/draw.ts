@@ -79,7 +79,12 @@ export const drawing: Diagram.Drawing<StateDiagram> = (model, context) => {
     edges.push({ ...line, key: `${key}#for`, from: key, to: `states/${n.for}` })
   }
   const description = model.description ?? describe(model)
-  return Kit.draw({ type: "state", title: model.title, description, nodes, edges, groups, shapes, problems }, context)
+  // In the narrow forms (notes below), tighter side padding lets a three-state rank fit 390 px at scale 1.
+  const narrow = context.settings.edgeLabels === "notes" ? 10 * context.look.metrics.font.size : undefined
+  return Kit.draw(
+    { type: "state", title: model.title, description, nodes, edges, groups, shapes, problems, narrow },
+    context
+  )
 }
 
 export const forms: ReadonlyArray<Fit.Form<StateDiagram>> = Kit.forms

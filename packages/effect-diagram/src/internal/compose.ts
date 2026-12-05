@@ -22,6 +22,7 @@ import {
   link,
   misaligned,
   NONE,
+  rounded,
   sizes,
   straight,
   targetIds,
@@ -88,34 +89,6 @@ const throughBoxes = (route: Float64Array, query: Obstacles): boolean => {
 }
 
 const inside = (b: Box4, x: number, y: number): boolean => x > b[0] + 2 && x < b[2] - 2 && y > b[1] + 2 && y < b[3] - 2
-
-/** A polyline as a chain of cubics: straight runs, corners rounded with `radius`. */
-const rounded = (pts: ReadonlyArray<readonly [number, number]>, radius: number): Float64Array => {
-  let [cx, cy] = pts[0] ?? [0, 0]
-  const out: Array<number> = [cx, cy]
-  const line = (x: number, y: number) => {
-    out.push(cx + (x - cx) / 3, cy + (y - cy) / 3, cx + (2 * (x - cx)) / 3, cy + (2 * (y - cy)) / 3, x, y)
-    ;[cx, cy] = [x, y]
-  }
-  for (let i = 1; i < pts.length; i++) {
-    const [px, py] = pts[i] ?? [0, 0]
-    const next = pts[i + 1]
-    if (next === undefined) {
-      line(px, py)
-      break
-    }
-    const l0 = Math.hypot(px - cx, py - cy)
-    const l1 = Math.hypot(next[0] - px, next[1] - py)
-    if (l0 < 1e-9 || l1 < 1e-9) continue
-    const [d0x, d0y, d1x, d1y] = [(px - cx) / l0, (py - cy) / l0, (next[0] - px) / l1, (next[1] - py) / l1]
-    const r = Math.min(radius, l0 / 2, l1 / 2)
-    line(px - d0x * r, py - d0y * r)
-    const [qx, qy] = [px + d1x * r, py + d1y * r]
-    out.push(cx + d0x * r * 0.55, cy + d0y * r * 0.55, qx - d1x * r * 0.55, qy - d1y * r * 0.55, qx, qy)
-    ;[cx, cy] = [qx, qy]
-  }
-  return Float64Array.from(out)
-}
 
 /** A bracket detour: the side across the flow (s), the channel (u), each end's side (start, end) and leg (v0, v1). */
 interface Detour {
@@ -1171,23 +1144,16 @@ const around = (k: K, out: Out): void => {
 
 /** A route's end at a group (or a part a level stood a group in for) cut or extended to the part's border. */
 const fixEnd = (k: K, out: Out, i: number, id: string, atEnd: boolean): void => {
-  const b = boxOf(k, out, id)
-  const cur = out.routes[i]
+  const [b, cur] = [boxOf(k, out, id), out.routes[i]]
   if (b === undefined || cur === undefined) return
-  const cx = b[0]
-  const cy = b[1]
-  const w = b[2]
-  const h = b[3]
-  const n = cur.length
-  const px = atEnd ? cur[n - 2] ?? 0 : cur[0] ?? 0
-  const py = atEnd ? cur[n - 1] ?? 0 : cur[1] ?? 0
+  const [[cx, cy, w, h], n] = [b, cur.length]
+  const [px, py] = atEnd ? [cur[n - 2] ?? 0, cur[n - 1] ?? 0] : [cur[0] ?? 0, cur[1] ?? 0]
   const within = Math.abs(px - cx) < w / 2 - 0.5 && Math.abs(py - cy) < h / 2 - 0.5
   const onBorder = Math.abs(Math.abs(px - cx) - w / 2) < 0.75 || Math.abs(Math.abs(py - cy) - h / 2) < 0.75
   if (onBorder && !within) return
   if (within) {
     // The route runs to a member inside: cut it where it crosses the box, its last (first) cubic made straight.
-    const ox = atEnd ? cur[n - 8] ?? 0 : cur[6] ?? 0
-    const oy = atEnd ? cur[n - 7] ?? 0 : cur[7] ?? 0
+    const [ox, oy] = atEnd ? [cur[n - 8] ?? 0, cur[n - 7] ?? 0] : [cur[6] ?? 0, cur[7] ?? 0]
     const q = facing(cx, cy, w, h, ox, oy)
     const r = new Float64Array(n)
     if (atEnd) {
@@ -1202,8 +1168,7 @@ const fixEnd = (k: K, out: Out, i: number, id: string, atEnd: boolean): void => 
   }
   const q = facing(cx, cy, w, h, px, py)
   const reach = Math.max(10, Math.hypot(q[0] - px, q[1] - py) / 2)
-  const tx = px - (atEnd ? cur[n - 4] ?? 0 : cur[2] ?? 0)
-  const ty = py - (atEnd ? cur[n - 3] ?? 0 : cur[3] ?? 0)
+  const [tx, ty] = [px - (atEnd ? cur[n - 4] ?? 0 : cur[2] ?? 0), py - (atEnd ? cur[n - 3] ?? 0 : cur[3] ?? 0)]
   const tl = Math.hypot(tx, ty) || 1
   // A cubic from the route's end (start) to the border: on along the route, then square into the side.
   const added = [px + (tx / tl) * reach, py + (ty / tl) * reach, q[0] + q[2] * reach, q[1] + q[3] * reach, q[0], q[1]]
@@ -1212,10 +1177,7 @@ const fixEnd = (k: K, out: Out, i: number, id: string, atEnd: boolean): void => 
     r.set(cur)
     r.set(added, n)
   } else {
-    for (let j = 0; j < 6; j += 2) {
-      r[j] = added[4 - j] ?? 0
-      r[j + 1] = added[5 - j] ?? 0
-    }
+    for (let j = 0; j < 6; j += 2) [r[j], r[j + 1]] = [added[4 - j] ?? 0, added[5 - j] ?? 0]
     r.set(cur, 6)
   }
   out.routes[i] = r
@@ -1231,56 +1193,38 @@ const move = (a: Float64Array, dx: number, dy: number, stride = 2): void => {
 
 /** Everything moved to non-negative coordinates; the extent takes in labels. */
 const normalise = (k: K, out: Out): Placed & { readonly labels: Float64Array } => {
-  const { graph } = k
-  const { G, X, Y, labels, routes } = out
-  let minX = 0
-  let minY = 0
-  let maxX = 0
-  let maxY = 0
+  const [{ graph }, { G, X, Y, labels, routes }] = [k, out]
+  let [minX, minY, maxX, maxY] = [0, 0, 0, 0]
   const grow = (x0: number, y0: number, x1: number, y1: number) => {
-    minX = Math.min(minX, x0)
-    minY = Math.min(minY, y0)
-    maxX = Math.max(maxX, x1)
-    maxY = Math.max(maxY, y1)
+    ;[minX, minY, maxX, maxY] = [Math.min(minX, x0), Math.min(minY, y0), Math.max(maxX, x1), Math.max(maxY, y1)]
   }
-  for (let i = 0; i < graph.nodes.length; i++) {
-    const nd = graph.nodes[i]
-    const x = X[i] ?? 0
-    const y = Y[i] ?? 0
-    if (nd !== undefined) grow(x - nd.width / 2, y - nd.height / 2, x + nd.width / 2, y + nd.height / 2)
-  }
+  graph.nodes.forEach((nd, i) => {
+    const [x, y] = [X[i] ?? 0, Y[i] ?? 0]
+    grow(x - nd.width / 2, y - nd.height / 2, x + nd.width / 2, y + nd.height / 2)
+  })
   for (let i = 0; i < graph.groups.length; i++) {
-    const x = G[i * 4] ?? 0
-    const y = G[i * 4 + 1] ?? 0
-    const w = G[i * 4 + 2] ?? 0
+    const [x, y, w] = [G[i * 4] ?? 0, G[i * 4 + 1] ?? 0, G[i * 4 + 2] ?? 0]
     if (w > 0) grow(x, y, x + w, y + (G[i * 4 + 3] ?? 0))
   }
-  for (let ri = 0; ri < routes.length; ri++) {
-    const r = routes[ri] ?? NONE
+  for (const r of routes) {
     for (let i = 0; i + 1 < r.length; i += 2) grow(r[i] ?? 0, r[i + 1] ?? 0, r[i] ?? 0, r[i + 1] ?? 0)
   }
-  for (let i = 0; i < graph.edges.length; i++) {
-    const label = graph.edges[i]?.label
-    const x = labels[i * 2] ?? NaN
-    const y = labels[i * 2 + 1] ?? 0
-    if (label !== undefined && !Number.isNaN(x)) {
-      grow(x - label.width / 2, y - label.height / 2, x + label.width / 2, y + label.height / 2)
+  graph.edges.forEach((e, i) => {
+    const [x, y] = [labels[i * 2] ?? NaN, labels[i * 2 + 1] ?? 0]
+    if (e.label !== undefined && !Number.isNaN(x)) {
+      grow(x - e.label.width / 2, y - e.label.height / 2, x + e.label.width / 2, y + e.label.height / 2)
     }
-  }
+  })
   if (minX < 0 || minY < 0) {
-    const sx = -minX
-    const sy = -minY
+    const [sx, sy] = [-minX, -minY]
     move(X, sx, 0, 1)
     move(Y, sy, 0, 1)
-    for (let i = 0; i < graph.groups.length; i++) {
-      if ((G[i * 4 + 2] ?? 0) <= 0) continue
-      G[i * 4] = (G[i * 4] ?? 0) + sx
-      G[i * 4 + 1] = (G[i * 4 + 1] ?? 0) + sy
+    for (let i = 0; i < G.length; i += 4) {
+      if ((G[i + 2] ?? 0) > 0) [G[i], G[i + 1]] = [(G[i] ?? 0) + sx, (G[i + 1] ?? 0) + sy]
     }
-    for (let ri = 0; ri < routes.length; ri++) move(routes[ri] ?? NONE, sx, sy)
+    for (const r of routes) move(r, sx, sy)
     move(labels, sx, sy)
-    maxX += sx
-    maxY += sy
+    ;[maxX, maxY] = [maxX + sx, maxY + sy]
   }
   return { width: maxX, height: maxY, x: X, y: Y, routes, groups: G, unmet: out.unmet, labels }
 }

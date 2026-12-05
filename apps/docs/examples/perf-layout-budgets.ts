@@ -60,10 +60,9 @@ export default Example.make({
     gate.value.rows.map((r) => r.runs).join(", ").replace(/, (\d+)$/, " and $1")
   } times, with the code below, and each median is set beside the most the gate allows (${
     limits.join(", ").replace(/, ([^,]+)$/, " and $1")
-  }, twice each size's quiet figure) and the bench's own figure. At 390 px the rail form lays two labels over lines, and says so.`,
+  }, twice each size's quiet figure) and the bench's own figure. At 390 px it takes the rail form, its lines on lanes left of the stops, clear of their words.`,
   format: "mermaid",
   text,
-  problems: ["overlap"],
   data: [gate.data, bench.data],
   code: code("perf-layout-budgets.ts"),
   island: "Timing"

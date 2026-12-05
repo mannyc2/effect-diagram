@@ -31,15 +31,3 @@ export const every = Effect.forEach(keys, (key) =>
       errors: drawn.flatMap((d) => d.problems.filter(Problem.isError).map((p) => p.code))
     }
   }), { concurrency: 1 }).pipe(Effect.provideService(Text.TextMetrics, Text.metricsBuiltin))
-
-const strings = (v: unknown): ReadonlyArray<string> =>
-  typeof v === "string"
-    ? [v]
-    : Array.isArray(v)
-    ? v.flatMap(strings)
-    : typeof v === "object" && v !== null
-    ? Object.values(v).flatMap(strings)
-    : []
-
-/** Whether a model's strings are all whole UTF-16 (a lone surrogate cannot be written to a UTF-8 file). */
-export const wellFormed = (model: unknown): boolean => strings(model).every((s) => !/\p{Cs}/u.test(s))

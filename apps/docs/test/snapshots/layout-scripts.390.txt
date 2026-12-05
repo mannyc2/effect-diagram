@@ -19,7 +19,7 @@ lines/ru_en Path 52 575 52 575 52 576 52 576 52 576 52 593 52 593 52 595.7 55.3 
 lines/es Path 44.1 156.1 44.1 156.1 28 176 28 176 28 176 28 641 28 641 28 643.7 31.3 647 34 647 36 647 38 647 40 647 fill=none stroke=edge strokeWidth=1.5
 lines/es_en Path 52 663 52 663 52 664 52 664 52 664 52 681 52 681 52 683.7 55.3 687 58 687 60 687 62 687 64 687 fill=none stroke=edge strokeWidth=1.5
 nodes/root Ellipse 95.5 95.5 79.5 79.5 fill=accentTint stroke=accentLine strokeWidth=1
-nodes/ar Rect 40 191 77 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/ar Rect 40 191 59 32 r3 fill=surface stroke=border strokeWidth=1
 nodes/ar_en Rect 64 231 62 32 r12 fill=surface stroke=border strokeWidth=1
 nodes/zh Rect 40 279 48 32 r3 fill=surface stroke=border strokeWidth=1
 nodes/zh_en Rect 64 319 73 32 r12 fill=surface stroke=border strokeWidth=1
@@ -32,7 +32,7 @@ nodes/ru_en Rect 64 583 72 32 r12 fill=surface stroke=border strokeWidth=1
 nodes/es Rect 40 631 72 32 r3 fill=surface stroke=border strokeWidth=1
 nodes/es_en Rect 64 671 72 32 r12 fill=surface stroke=border strokeWidth=1
 nodes/root#label Text 95.5 89.2 middle "The UN's official\nlanguages" widths=126.4 80.6 font=16/600 leading=24 "Geist ED" fill=text
-nodes/ar#label Text 78.5 212 middle "العربية" widths=56.9 font=14/400 "Geist ED" fill=text
+nodes/ar#label Text 69.5 212 middle "العربية" widths=38.7 font=14/400 "Geist ED" fill=text
 nodes/ar_en#label Text 95 252 middle "Arabic" widths=41.8 font=14/400 "Geist ED" fill=text
 nodes/zh#label Text 64 300 middle "中文" widths=28 font=14/400 "Geist ED" fill=text
 nodes/zh_en#label Text 100.5 340 middle "Chinese" widths=52.5 font=14/400 "Geist ED" fill=text

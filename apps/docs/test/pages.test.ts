@@ -122,7 +122,7 @@ const formRules = (html: string): ReadonlyMap<string, ReadonlySet<string>> => {
   const out = new Map<string, Set<string>>()
   for (
     const [rule, name = ""] of html.matchAll(
-      /\.(ed-r\d+-\w+)\{display:none\}@container [^{]+\{\.\1\{display:block\}\}/g
+      /\.(ed-r\d+-[\w-]+)\{display:none\}@container [^{]+\{\.\1\{display:block\}\}/g
     )
   ) {
     out.set(name, (out.get(name) ?? new Set<string>()).add(rule))
@@ -130,7 +130,7 @@ const formRules = (html: string): ReadonlyMap<string, ReadonlySet<string>> => {
   return out
 }
 const formClasses = (html: string): ReadonlySet<string> =>
-  new Set([...html.matchAll(/class="(ed-r\d+-\w+)"/g)].map((m) => m[1] ?? ""))
+  new Set([...html.matchAll(/class="(ed-r\d+-[\w-]+)"/g)].map((m) => m[1] ?? ""))
 
 describe("two responsive drawings on one page", () => {
   const flow = all.find((e) => e.id === "flowchart-format-render")

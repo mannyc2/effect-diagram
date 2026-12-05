@@ -91,8 +91,20 @@ describe("UseCaseDiagram", () => {
       )
     )
     // At 390 px every drawing fits (the four that scrolled are stacked), and at 768 one line crosses an actor's label,
-    // reported.
-    expect(found).toEqual(["#22@768 overlap"])
+    // reported. The authors' colours under 3:1 are kept and said at each width: #9's boundary outline in the dark
+    // scheme, #22's in light and its line pays in dark.
+    expect(found).toEqual([
+      "#9@390 low-contrast",
+      "#22@390 low-contrast",
+      "#22@390 low-contrast",
+      "#9@768 low-contrast",
+      "#22@768 overlap",
+      "#22@768 low-contrast",
+      "#22@768 low-contrast",
+      "#9@1440 low-contrast",
+      "#22@1440 low-contrast",
+      "#22@1440 low-contrast"
+    ])
   })
 
   it("writes what it reads", () => {

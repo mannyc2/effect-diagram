@@ -4064,6 +4064,104 @@ before it. Choices the declarations leave open:
   for lane `fixes-f` item 7.
 - Upstream issues: none found.
 
+## Fixes (lane fixes-e)
+
+Twelve items from `research/work/lead/13-15/briefs/fixes-e/brief-spawn.md`, merged with `rewrite` (`70efc56a`) at
+`82a2039c`, plus byte reclamation holding the board page under the `U-board-93` 93,500 B ceiling:
+
+- **1, lines and borders at 3:1 (`3e7b73c8`, `e6157be0`, `f63b446d`, `af3ba9ce`, `9964898c`, `7891b63c`, `50a9decf`):**
+  `Scenes.legible` now judges both words (4.5:1, WCAG 1.4.3) and non-grid lines and borders (3:1, WCAG 1.4.11) where
+  an author's colour appears, picking the first readable look token (`edge`, `strong`, `textOnAccent`, `#000000`,
+  `#ffffff`) for look-painted strokes and reporting `low-contrast` once per part for author-painted strokes. Lines
+  are sampled at the midpoints of segments in their first, middle and last thirds; strokes matching `canvas` or their
+  own fill are exempt; a border on a filled shape skips its own fill by probing `covers()` around the stroke point
+  rather than pulling `Scene.distance` into draw-only bundles. `bench/audit/audit.ts` renders dark looks in dark mode
+  and checks boundaries against the ground beneath them. Corpus tests updated for author outlines under 3:1
+  (`d206c5d4`, `3ea68d97`); `Legible.test.ts` covers lines, borders, casings and dark schemes.
+- **2, rail lanes and 50/200-node graphs at 1440 px (`737a82b9`, `9a59dd87`):**
+  - _Rail lanes:_ `engines/rail.ts` routes lines that cannot run straight down out the foot of their stop, left into
+    a shared lane per target stop clear of every stop passed (stops' dots, words and labels above them), packing
+    overlapping lanes 6 px apart shortest-innermost and sharing `rounded()` in `internal/place.ts` with `compose.ts`.
+    `perf-layout-budgets` (390) and `flowchart-effect-module-graph` / `check-limits` (390, 960) drop to 0 overlaps.
+  - _Why 50- and 200-node graphs take `rail` at 1440 px (investigated; no ladder bug):_ at 1440 px with a 12 px text
+    floor and 14 px body text (`minScale = 12/14 = 0.857`), the widest natural drawing that fits without breaching
+    the floor is **1,680 px**. Measured on `bench/fixtures/graphs.json` / `layout-budgets.json`:
+    - 20-node graph: `wide` (LR) plain 1,959.9 / tight 1,743.9 px (> 1,680); `tall` (TB) plain **728.9 px** (fits
+      1440 at scale 1); 390 takes `rail` (288 px, 0 overlaps).
+    - 50-node graph (50 nodes, 68 edges, 4 groups): `wide` plain 2,956.6 / tight 2,644.6 px; `tall` plain 1,911.2 /
+      tight **1,830.9 px** (9 nodes in widest rank, 4 groups 475–798 px wide; 1,994.2 px without groups); `narrow`
+      tight **1,831.5 px**. The ladder lays out `tall` (tight) and `narrow` (tight), sees `1440 / 1830.9 = 0.786`
+      (11.01 px text < 12 px floor), and legitimately falls through to `rail` (423 px, scale 1, 0 overlaps).
+    - 200-node graph (200 nodes, 265 edges, 8 groups): `wide` plain 6,266.6 / tight 5,666.6 px; `tall` plain 4,346.1 /
+      tight **4,174.5 px** (16 nodes in widest rank, 8 groups 1,300–1,470 px wide; `Needs.needs` lower bound 2,839 px
+      > 1,680); `narrow` tight **4,150.8 px**. Legitimately takes `rail` (818 px, scale 1, 0 overlaps).
+    - `check-limits` (effect module graph): 0 overlaps at 390 (rail, 259 px), 960 (rail, 259 px; tight TB is 1,135.3
+      px > 1,120 px ceiling at 960), and 1440 (wide, 1,176.8 px).
+- **3, widths at 390 px (`f846a85a`, `1eef765a`, `c1429aed`, `686e134a`):**
+  - _Flowchart rounding:_ `internal/graph.ts`'s `frame()` absorbs up to 2 px of pixel-rounding excess from its margins
+    (shifting marks with `Scenes.move`), so a drawing whose parts round up to 391 px never scales (`flowchart-format-render`,
+    `genui-ghost-diagram`, `effect-board-component` now draw at 390 px, scale 1; tested in `Flowchart.test.ts`).
+  - _Sequence narrow box:_ `types/sequence/layout.ts` extends a `box` around narrow's outer participant heads as far as
+    those heads reach (`sequence-oauth-pkce` fits 390 px without scaling; tested in `Sequence.test.ts`).
+  - _State narrow padding:_ `types/state/draw.ts` passes `narrow: 10 * font.size` to `Kit.draw` when `edgeLabels === "notes"`,
+    giving 6 px side padding in narrow forms so `motion-scroll-score` and `state-tcp-connection` drop from 414.3 px
+    (scale 0.94) to **387.6 px** (scale 1, 0 `moved-label`; tested in `State.test.ts`).
+- **4, sequence `describe` names (`ca31d0e6`, `2ca69c6e`):**
+  `types/sequence/draw.ts`'s `describe` names each message's ends by participant display names rather than ids; updated
+  `Sequence.test.ts` and `mcp-look-png`'s recorded transcript.
+- **5, block group id fallback (`5aa6c74f`, `3387da4d`, `af4f723c`):**
+  `internal/graph.ts` names a group with no caption by its `id`, as nodes with no label already do, covering block and
+  all graph-kit types (`Block.test.ts`).
+- **6, `Diagram.draw` `maxParts` doc (`03b60ef9`):**
+  Documented in `Diagram.ts` (and `FRICTION.md`) that `Kernel.Budget.maxParts` is enforced by the unknown-input doors
+  (`check`, `problems`, `salvage`, `drawUnknown`, `Patch.applyUnknown`), while `Diagram.draw` draws any model within
+  `maxUnits`; pinned in `Diagram.test.ts`.
+- **7, `Testing.arbitrary` well-formed UTF-16 (`2a6c8b17`, `54f41e29`, `27b8d713`):**
+  `testing/index.ts` replaces lone UTF-16 surrogates with `?` (avoiding both ill-formed XML/UTF-16 and empty-string
+  collapses from dropping them); tested in `Testing.test.ts`.
+- **8, duplicate lines (`e52dc00c`):**
+  Verified Mermaid allows duplicate edges between the same endpoints; `internal/dragGen.ts` skips reconnect drop choices
+  that would duplicate an edge already present (`Drag.test.ts`).
+- **9, words-over-shape overlap check (`18de96ec`, `50a9decf`):**
+  `internal/scene.ts`'s `shapesUnder` (run in `overlapsOf` and `lint`) flags a label whose ink box overlaps another
+  part's filled non-ground shape (`group`, `lane`, `grid`, `axis`, `edge` exempt) unless that shape encloses the label's
+  own part or is hidden by a later non-halo shape (`Scene.test.ts`).
+- **10, Arabic text width (`c0c545ec`):**
+  Geist has no Arabic glyphs (`U+0600..U+06FF`), so `internal/text.ts` previously fell back to Latin `'n'` (581 units
+  at weight 400), over-measuring Arabic by ~1.69x. Arabic combining marks (`0x064b..0x065f`, `0x0670`) now measure `0`
+  and base Arabic letters scale to `0.68 * n` (~395/402/409 units at weights 400/500/600). Measured against Chrome
+  canvas at 14 px across six system fonts (`system-ui`/SF Arabic, `sans-serif`/Geeza Pro, `Arial`, `Verdana`, `Times`,
+  `Helvetica Neue`) on eight Arabic phrases:
+  - `"الأمم المتحدة"`: builtin **101.1 -> 69.9 px** vs Chrome `sans-serif`/Geeza Pro 59.9, `Verdana` 60.9, `Times` 59.5,
+    `Arial` 55.5, `system-ui`/SF Arabic 74.9 px.
+  - `"العربية"` (`layout-scripts`): builtin **56.9 -> 38.7 px** vs Chrome `sans-serif` 31.8, `Arial` 30.2, `system-ui`
+    36.0 px (38.7 at weight 600 — no overflow risk in any font).
+  - `"السَّلَامُ عَلَيْكُمْ"` (with harakat): builtin **166.2 -> 64.3 px** vs `system-ui` 70.4, `sans-serif` 61.4 px.
+    Tested in `Text.test.ts`; updated `layout-scripts.{390,1440}.txt`.
+- **11, `Data.parse` (`0d712eea`):**
+  Exported `Data.parse(diagram, format)` in `Data.ts` (and `FRICTION.md`, `etc/effect-diagram.api.md`) to parse any
+  format (`json`, `json5`, `jsonc`, `yaml`, `toml`, `lines`) to an unchecked document so `Diagram.problems` reports
+  per-field JSON pointers rather than one `syntax` error at `""`; tested in `Data.test.ts`.
+- **12, swimlane honouring `previous` (`72276150`, `1a34bc81`):**
+  `types/swimlane/draw.ts`'s `laned` runs fresh first and returns it bit-identically whenever `isStill` holds every
+  recalled node and group up to one uniform shift (`<= 1e-6`, guaranteeing `testing.nearStill` on the guide example,
+  all 13 corpus models, and arbitrary models). On edits, `layout(prev)` forwards nested-group members' previous places
+  to the inner engine (they move rigidly with their lane) and uses `orderRow` to preserve each lane row's previous
+  across-flow order when fresh layout flips previously drawn units. Tested in `Swimlane.test.ts`.
+- **Byte reclamation under `U-board-93` (93,500 B ceiling):**
+  After merging `70efc56a`, `bench/fixtures/board-page.ts` rose to 95,564 B (+2,279 B over `70efc56a`'s 93,285 B).
+  Six commits (`abd9d72d`, `6a7f67ae`, `9a59dd87`, `8a79f142`, `686e134a`, `7891b63c`, `50a9decf`, `278ff7a5` —
+  dropping dead `Look.audit().filter(Problem.isError)` in `board.ts`, compacting `color.ts` + `look.ts`, sharing
+  `rounded` across `compose`/`rail`, using `Scenes.move` in `graph.ts`, probing `covers` instead of `distance` in
+  `legible`, splitting `overlapsOf` from `lint` so draw/UI/board bundles tree-shake `Scene.lint`, and scoping
+  `BoardView` classes by breakpoints instead of hashing) reclaimed **-2,571 B** on the board page, landing at
+  **92,993 / 93,300 B** (507 B below ceiling, 292 B smaller than `70efc56a`).
+- **Verification (commit `10c96934`, load 8.90–44.94):**
+  - `bun run ready`: ok in 350.0 s (`types` 14.8, `lint` 0.4, `tests` 45.4, `laws` 5.6, `gone` 0.4, `lines` 23.4 [36,774 / 40,900], `bytes` 4.2 [415 weighed, 0 pending; board page 92,993 / 93,300 B], `pure` 0.4 [218 modules], `api` 252.3, `packed` 3.1).
+  - `bun bench/plant.ts`: 35 of 35 plants failed their gate as expected; reset `ready` ok in 303.6 s.
+  - `bun bench/release.ts --only audit` (Chrome, 522 drawings, 5,742 page runs, 154.1 s, load 3.59–8.90): **17 pass, 3 open, 1 info** (all width rows pass: 0 words lost, 0 wider than room, 0 text < 12 px, flowchart 113/114, sequence 38/38, gantt 11/11, pie+xychart 10/10; all 6 text-contrast rows pass at 0 unreported; `looks darkExplicit`, `looks darkAuto`, `looks mismatchAuto` lines under 3:1 pass at **0** [down from 17]; `looks light`, `looks dark`, `looks mismatch` drop from **17 -> 1**). The single remaining open line across all 2,887 lines is `radar-002`'s `curves/c3.outline` (`ed-s-categorical_2e_5`, `#d55e00` at 2.92:1 over the double-stacked `opacity: 0.2` palette fills of `c1` `#3764cd` and `c2` `#202730` -> `#b2bbc9`). `radar-002` uses only palette tokens (no author colours), so `legible` rightly leaves it alone (replacing its series stroke with `edge` would break legend matching, and `types/radar/draw.ts` belongs to charts/lane `fixes-d`, where lower fill opacity or a canvas casing fixes it cleanly).
+- **Upstream issues:** none.
+
 ## Fixes (lane fixes-f)
 
 What `ex-features-3` found in the check, problem severities, layout fix, messages, agent guide and docs, plus `check-every-problem-code`'s coverage of the types' own codes.

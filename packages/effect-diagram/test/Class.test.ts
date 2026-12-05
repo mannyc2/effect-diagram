@@ -108,11 +108,13 @@ describe("ClassDiagram", () => {
           .toEqual([])
       }
     }
-    // The authors' text colours under 4.5:1 on their own fills are kept and said, with the part and the ratio.
+    // The authors' colours under their floors are kept and said, with the part and the ratio: text under 4.5:1 on
+    // its own fill, an outline under 3:1 on the page where its box's fill does not part it from the page.
     const low = docs.flatMap((text, k) =>
       draw(read(text), 390).problems.flatMap((p) => (p.code === "low-contrast" ? [`#${k} ${p.message}`] : []))
     )
     expect(low).toEqual([
+      "#32 classes/Mineral (#f66) on #ffffff in light is 2.86:1, under 3:1",
       "#32 classes/Mineral#label (#fff) on #bbf in light is 1.80:1, under 4.5:1",
       "#35 classes/Animal#label (#f9f) on #f96 in light is 1.13:1, under 4.5:1",
       "#35 classes/Mineral#label (red) on #f96 in light is 1.90:1, under 4.5:1"

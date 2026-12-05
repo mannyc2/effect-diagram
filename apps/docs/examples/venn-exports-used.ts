@@ -56,6 +56,7 @@ export default Example.make({
     }, and ${names(byModule.slice(1).map(([m, ns]) => `${ns.length} in ${m}`))}. Only ${
       names(region(true, false, false))
     } is the docs app's alone, and ${names(region(false, false, true))} the examples'.`,
+  problems: ["overlap"],
   format: "mermaid",
   data: [data],
   text: [

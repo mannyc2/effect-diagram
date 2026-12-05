@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Mermaid from "effect-diagram/Mermaid"
 import * as Testing from "effect-diagram/testing"
+import * as Text from "effect-diagram/Text"
 import { Model as StateModel, StateDiagram } from "effect-diagram/types/state"
 import type { Model_ as Model } from "effect-diagram/types/state"
 import { mermaid } from "effect-diagram/types/state/mermaid"
@@ -211,5 +212,47 @@ describe("StateDiagram", () => {
         of "Waiting Downloading Verifying Installing Configuring Uninstalling Exporting Reporting fetch got bytes checked edit settings remove export report"
           .split(" ")
     ) expect(drawn).toContain(word)
+  })
+
+  it("narrow fits 390 at full size where its parts can: motion-scroll-score's TCP states draw under 390, scale 1", () => {
+    // motion-scroll-score's and state-tcp-connection's model: at 12 px side padding its narrow form drew 414 px wide,
+    // scaled 0.94 (lane fixes-e). With narrow's 6 px side padding it fits 390 at scale 1 without tightening.
+    const model = read(`stateDiagram-v2
+  CLOSED
+  LISTEN
+  state "SYN-SENT" as SYN_SENT
+  state "SYN-RECEIVED" as SYN_RCVD
+  state "ESTABLISHED" as ESTAB
+  state "FIN-WAIT-1" as FIN_WAIT_1
+  state "FIN-WAIT-2" as FIN_WAIT_2
+  state "CLOSE-WAIT" as CLOSE_WAIT
+  CLOSING
+  state "LAST-ACK" as LAST_ACK
+  state "TIME-WAIT" as TIME_WAIT
+  CLOSED --> LISTEN : passive OPEN / create TCB
+  CLOSED --> SYN_SENT : active OPEN / create TCB, snd SYN
+  LISTEN --> CLOSED : CLOSE / delete TCB
+  LISTEN --> SYN_RCVD : rcv SYN / snd SYN,ACK
+  LISTEN --> SYN_SENT : SEND / snd SYN
+  SYN_RCVD --> LISTEN : rcv RST (note 1)
+  SYN_SENT --> SYN_RCVD : rcv SYN / snd SYN,ACK
+  SYN_SENT --> CLOSED : CLOSE / delete TCB
+  SYN_RCVD --> ESTAB : rcv ACK of SYN
+  SYN_SENT --> ESTAB : rcv SYN,ACK / snd ACK
+  SYN_RCVD --> FIN_WAIT_1 : CLOSE / snd FIN
+  ESTAB --> FIN_WAIT_1 : CLOSE / snd FIN
+  ESTAB --> CLOSE_WAIT : rcv FIN / snd ACK
+  FIN_WAIT_1 --> FIN_WAIT_2 : rcv ACK of FIN
+  FIN_WAIT_1 --> CLOSING : rcv FIN / snd ACK
+  CLOSE_WAIT --> LAST_ACK : CLOSE / snd FIN
+  FIN_WAIT_2 --> TIME_WAIT : rcv FIN / snd ACK
+  CLOSING --> TIME_WAIT : rcv ACK of FIN
+  LAST_ACK --> CLOSED : rcv ACK of FIN
+  TIME_WAIT --> CLOSED : Timeout=2MSL / delete TCB`)
+    const drawn = Diagram.draw(StateDiagram)(model, { width: 390 })
+    const { problems, scene } = Effect.runSync(Effect.provideService(drawn, Text.TextMetrics, Text.metricsBuiltin))
+    expect([scene.fit.form, scene.fit.scale]).toEqual(["narrow", 1])
+    expect(scene.width).toBeLessThanOrEqual(390)
+    expect(problems.filter((p) => p.severity !== "info")).toEqual([])
   })
 })

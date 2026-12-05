@@ -5,6 +5,8 @@ import * as Kernel from "effect-diagram/Kernel"
 import * as Part from "effect-diagram/Part"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
+import { ErDiagram } from "effect-diagram/types/er"
+import { mermaid as erMermaid } from "effect-diagram/types/er/mermaid"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
@@ -92,6 +94,43 @@ describe("Data", () => {
     const bad = read("toml", "nodes = [")
     expect(Result.isFailure(bad) && bad.failure.message).toMatch(/./)
     expect(Result.isFailure(read("yaml", "nodes: [a, b]\nedges: []"))).toBe(true)
+  })
+
+  it("parses each format to the document unchecked, so a YAML model's field errors come at JSON's pointers", () => {
+    // er-osm-elements' model, lat's name misspelt nmae: the docs example effect-schema-problems, in JSON and YAML.
+    const osm = [
+      "erDiagram",
+      "  NODE {\n    int id PK\n    float lat\n    float lon\n  }",
+      "  WAY {\n    int id PK\n  }",
+      "  RELATION {\n    int id PK\n  }",
+      "  MEMBER {\n    string type\n    int ref\n    string role\n  }",
+      "  TAG {\n    string k\n    string v\n  }",
+      "  WAY }o--|{ NODE : \"lists in order\"",
+      "  RELATION ||--|{ MEMBER : has",
+      "  NODE ||--o{ TAG : carries",
+      "  WAY ||--o{ TAG : carries",
+      "  RELATION ||--o{ TAG : carries"
+    ].join("\n")
+    const model = Schema.decodeSync(erMermaid.codec)(osm)
+    const misspelt = (format: "json" | "yaml", field: string) => {
+      const text = Schema.encodeSync(Data.codec(ErDiagram, format))(model)
+      expect(text.split(field)).toHaveLength(2)
+      return text.replace(field, field.replace("name", "nmae"))
+    }
+    const problems = (format: "json" | "yaml", text: string) =>
+      Result.map(Data.parse(ErDiagram, format)(text), Diagram.problems(ErDiagram))
+    const json = problems("json", misspelt("json", `"name": "lat"`))
+    const yaml = misspelt("yaml", "name: lat")
+    expect(Result.map(json, (ps) => ps.map((p) => [p.code, p.at]))).toEqual(Result.succeed([
+      ["unknown-field", "/entities/NODE/attributes/1/nmae"],
+      ["missing-field", "/entities/NODE/attributes/1/name"]
+    ]))
+    expect(problems("yaml", yaml)).toEqual(json)
+    // The codec checks as it reads: the Schema's first issue fails the whole text.
+    expect(Result.isFailure(Schema.decodeResult(Data.codec(ErDiagram, "yaml"))(yaml))).toBe(true)
+    const unread = Data.parse(ErDiagram, "yaml")("entities: [")
+    const reason = Result.isFailure(unread) ? unread.failure.reason : undefined
+    expect(reason?._tag === "Unreadable" && reason.problems.map((p) => [p.code, p.at])).toEqual([["syntax", ""]])
   })
 
   it("writes TOML numbers JSON cannot hold, and refuses a null", () => {

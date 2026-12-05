@@ -131,12 +131,19 @@ describe("C4Diagram", () => {
       )
     )
     expect(found).toEqual([])
-    // The authors' text colours under 4.5:1 on their own fills are kept and said, with the part and the ratio.
+    // The authors' colours under their floors are kept and said, with the part and the ratio: text under 4.5:1 on
+    // its own fill, and the lines an author paints blue under 3:1 on the dark scheme's grounds.
     const low = docs.flatMap((text, k) =>
       draw(read(text), 390).problems.flatMap((p) => (p.code === "low-contrast" ? [`#${k} ${p.message}`] : []))
     )
     expect(low).toEqual([
+      "#0 relations/customerA->SystemAA (blue) on #161a1f in dark is 2.03:1, under 3:1",
+      "#0 relations/SystemAA->SystemE (blue) on #161a1f in dark is 2.03:1, under 3:1",
+      "#0 relations/SystemAA->SystemC (blue) on #1d2228 in dark is 1.86:1, under 3:1",
       "#0 elements/customerA#label (red) on grey in light is 1.01:1, under 4.5:1",
+      "#1 relations/customerA->SystemAA (blue) on #161a1f in dark is 2.03:1, under 3:1",
+      "#1 relations/SystemAA->SystemE (blue) on #161a1f in dark is 2.03:1, under 3:1",
+      "#1 relations/SystemAA->SystemC (blue) on #1d2228 in dark is 1.86:1, under 3:1",
       "#1 elements/customerA#label (red) on grey in light is 1.01:1, under 4.5:1"
     ])
   })

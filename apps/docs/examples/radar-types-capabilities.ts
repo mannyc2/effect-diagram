@@ -59,8 +59,9 @@ export default Example.make({
     of("flowchart")?.engines
   } layout engines but no problem codes of its own; sequence and gantt declare ${of("sequence")?.codes} codes each, ${
     of("xychart")?.codes
-  } for xychart, which also has the most lint checks (${most.lint}); class and state, on the same graph kit, nearly coincide. Radar's palette has five colours and draws a sixth curve in the first one, dashed, which the legend's swatch cannot show, so the look's one rule gives XY chart a colour of its own (dark goldenrod, 3:1 or more on both canvases).`,
+  } for xychart, which also has the most lint checks (${most.lint}); class and state, on the same graph kit, nearly coincide. Radar's palette has five colours and draws a sixth curve in the first one, dashed, which the legend's swatch cannot show, so the look's one rule gives XY chart a colour of its own (dark goldenrod, 3:1 or more on both canvases). Where its outline crosses the other curves' washes it reads under 3:1, and the drawing says so.`,
   format: "mermaid",
+  problems: ["low-contrast"],
   data: [data],
   text: [
     "---",

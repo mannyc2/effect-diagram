@@ -17,17 +17,32 @@ export type End = readonly [number, number, number, number]
 /** No points: the route of a line not drawn, and empty positions; never written to. */
 export const NONE: Float64Array = /*#__PURE__*/ new Float64Array(0)
 
+/** Plain typed-array read defaulting to 0. */
+export const v = (a: ArrayLike<number>, i: number): number => a[i] ?? 0
+
+/** Appends `value` to `map.get(key)`, creating the bucket on first use. */
+export const pushMap = <K, V>(map: Map<K, Array<V>>, key: K, value: V): void => {
+  const list = map.get(key)
+  if (list === undefined) map.set(key, [value])
+  else list.push(value)
+}
+
+/** Adds `dx` to every x and `dy` to every y of a flat array of points (`stride` 1 adds `dx` to every value). */
+export const moveFlat = (a: Float64Array, dx: number, dy: number, stride = 2): void => {
+  for (let i = 0; i < a.length; i += stride) {
+    a[i] = (a[i] ?? 0) + dx
+    if (stride > 1) a[i + 1] = (a[i + 1] ?? 0) + dy
+  }
+}
+
 const isIds = (t: Layout.Targets): t is ReadonlyArray<string> => Array.isArray(t)
 
 /** A rule's target ids. The caller expanded selectors to ids already, so a selector here names only its `ids`. */
 export const targetIds = (t: Layout.Targets): ReadonlyArray<string> => (isIds(t) ? t : t.ids ?? [])
 
 /** Node index by id. */
-export const indexOf = (graph: Graph): Map<string, number> => {
-  const index = new Map<string, number>()
-  graph.nodes.forEach((node, i) => index.set(node.id, i))
-  return index
-}
+export const indexOf = (graph: Graph): Map<string, number> =>
+  new Map(graph.nodes.map((node, i) => [node.id, i] as const))
 
 /** A rule's targets as node indexes, in the rule's order; ids that name no node are left out. */
 export const members = (t: Layout.Targets, index: ReadonlyMap<string, number>): Array<number> => {
@@ -41,8 +56,8 @@ export const members = (t: Layout.Targets, index: ReadonlyMap<string, number>): 
 
 /** Puts `t`'s members in the slots they hold in `seq`, in `t`'s order (an `Order` rule over a sequence). */
 export const reorder = (seq: Array<number>, t: ReadonlyArray<number>): void => {
-  const present = t.filter((v) => seq.includes(v))
-  const slots = present.map((v) => seq.indexOf(v)).sort((a, b) => a - b)
+  const present = t.filter((x) => seq.includes(x))
+  const slots = present.map((x) => seq.indexOf(x)).sort((a, b) => a - b)
   slots.forEach((slot, i) => (seq[slot] = present[i] ?? 0))
 }
 
@@ -53,24 +68,20 @@ export const ordered = (graph: Graph, index: ReadonlyMap<string, number>): Array
   return seq
 }
 
-/** The largest size a `Size` rule may give, in px: no sum of sizes overflows. */
 const MOST = 2 ** 16
+
 /** Each node's size with `Size` rules applied, each kept within 0..65,536 px. */
 export const sizes = (graph: Graph, index: ReadonlyMap<string, number>): { w: Float64Array; h: Float64Array } => {
-  const w = new Float64Array(graph.nodes.length)
-  const h = new Float64Array(graph.nodes.length)
-  graph.nodes.forEach((node, i) => {
-    w[i] = node.width
-    h[i] = node.height
-  })
+  const w = Float64Array.from(graph.nodes, (node) => node.width)
+  const h = Float64Array.from(graph.nodes, (node) => node.height)
   const fit = (n: number) => Math.min(MOST, Math.max(0, n))
   for (const r of graph.rules) {
     if (r._tag !== "Size") continue
     for (const i of members(r.targets, index)) {
       if (r.width !== undefined) w[i] = fit(r.width)
-      if (r.minWidth !== undefined) w[i] = fit(Math.max(w[i] ?? 0, r.minWidth))
+      if (r.minWidth !== undefined) w[i] = fit(Math.max(v(w, i), r.minWidth))
       if (r.height !== undefined) h[i] = fit(r.height)
-      if (r.aspect !== undefined) h[i] = fit((w[i] ?? 0) / r.aspect)
+      if (r.aspect !== undefined) h[i] = fit(v(w, i) / r.aspect)
     }
   }
   return { w, h }
@@ -84,24 +95,19 @@ export const pinsOf = (graph: Graph): Map<string, Pin> => {
 }
 
 /** A straight line as one cubic segment. */
-export const straight = (x0: number, y0: number, x1: number, y1: number): Float64Array =>
-  Float64Array.of(
-    x0,
-    y0,
-    x0 + (x1 - x0) / 3,
-    y0 + (y1 - y0) / 3,
-    x0 + (2 * (x1 - x0)) / 3,
-    y0 + (2 * (y1 - y0)) / 3,
-    x1,
-    y1
-  )
+export const straight = (x0: number, y0: number, x1: number, y1: number): Float64Array => {
+  const dx = (x1 - x0) / 3
+  const dy = (y1 - y0) / 3
+  return Float64Array.of(x0, y0, x0 + dx, y0 + dy, x0 + 2 * dx, y0 + 2 * dy, x1, y1)
+}
 
 /** A polyline as a chain of cubics: straight runs, corners rounded with `radius`. */
 export const rounded = (pts: ReadonlyArray<readonly [number, number]>, radius: number): Float64Array => {
   let [cx, cy] = pts[0] ?? [0, 0]
   const out: Array<number> = [cx, cy]
   const line = (x: number, y: number) => {
-    out.push(cx + (x - cx) / 3, cy + (y - cy) / 3, cx + (2 * (x - cx)) / 3, cy + (2 * (y - cy)) / 3, x, y)
+    const [dx, dy] = [(x - cx) / 3, (y - cy) / 3]
+    out.push(cx + dx, cy + dy, cx + 2 * dx, cy + 2 * dy, x, y)
     ;[cx, cy] = [x, y]
   }
   for (let i = 1; i < pts.length; i++) {
@@ -123,52 +129,52 @@ export const rounded = (pts: ReadonlyArray<readonly [number, number]>, radius: n
   return Float64Array.from(out)
 }
 
-/** The middle of the side of a box that faces `toward`, and the way out of it. */
+/** The middle of the side of a box that faces `(tx, ty)`, and the way out of it. */
 export const facing = (cx: number, cy: number, w: number, h: number, tx: number, ty: number): End => {
-  const dx = tx - cx
-  const dy = ty - cy
+  const [dx, dy] = [tx - cx, ty - cy]
   if (Math.abs(dx) * h > Math.abs(dy) * w) return dx > 0 ? [cx + w / 2, cy, 1, 0] : [cx - w / 2, cy, -1, 0]
   return dy > 0 ? [cx, cy + h / 2, 0, 1] : [cx, cy - h / 2, 0, -1]
 }
 
 /** A curve from end to end, leaving and entering square to their sides. */
 export const link = (a: End, b: End): Float64Array => {
-  const reach = Math.max(12, Math.hypot(b[0] - a[0], b[1] - a[1]) / 3)
-  return Float64Array.of(
-    a[0],
-    a[1],
-    a[0] + a[2] * reach,
-    a[1] + a[3] * reach,
-    b[0] + b[2] * reach,
-    b[1] + b[3] * reach,
-    b[0],
-    b[1]
-  )
+  const r = Math.max(12, Math.hypot(b[0] - a[0], b[1] - a[1]) / 3)
+  return Float64Array.of(a[0], a[1], a[0] + a[2] * r, a[1] + a[3] * r, b[0] + b[2] * r, b[1] + b[3] * r, b[0], b[1])
 }
 
 const FLOW: Record<Layout.Direction, readonly [number, number]> = { TB: [0, 1], BT: [0, -1], LR: [1, 0], RL: [-1, 0] }
+const FIXED_SIDE: Readonly<Partial<Record<Layout.Side, readonly [number, number]>>> = {
+  top: [0, -1],
+  bottom: [0, 1],
+  left: [-1, 0],
+  right: [1, 0]
+}
 
 /** A port side as a unit vector: flow-relative sides turn with the direction, fixed sides do not. */
 export const sideVector = (side: Layout.Side, dir: Layout.Direction): readonly [number, number] => {
+  const fixed = FIXED_SIDE[side]
+  if (fixed !== undefined) return fixed
   const [fx, fy] = FLOW[dir]
-  switch (side) {
-    case "after":
-      return [fx, fy]
-    case "before":
-      return [-fx, -fy]
-    case "start":
-      return fy !== 0 ? [-1, 0] : [0, -1]
-    case "end":
-      return fy !== 0 ? [1, 0] : [0, 1]
-    case "top":
-      return [0, -1]
-    case "bottom":
-      return [0, 1]
-    case "left":
-      return [-1, 0]
-    case "right":
-      return [1, 0]
-  }
+  if (side === "after") return [fx, fy]
+  if (side === "before") return [-fx, -fy]
+  const s = side === "start" ? -1 : 1
+  return fy !== 0 ? [s, 0] : [0, s]
+}
+
+/** Where a line end leaves a box: its `Port` side when asked, else the side facing `(ox, oy)`. */
+export const portEnd = (
+  cx: number,
+  cy: number,
+  w: number,
+  h: number,
+  ox: number,
+  oy: number,
+  side: Layout.Side | undefined,
+  dir: Layout.Direction
+): End => {
+  if (side === undefined) return facing(cx, cy, w, h, ox, oy)
+  const [vx, vy] = sideVector(side, dir)
+  return [cx + (vx * w) / 2, cy + (vy * h) / 2, vx, vy]
 }
 
 /** Each line end's side from `Port` rules, keyed `line \0 from|to`. */
@@ -184,10 +190,8 @@ export const portSides = (graph: Graph): Map<string, Layout.Side> => {
   return out
 }
 
-/** A loop on a box's right side. */
-export const loop = (cx: number, cy: number, w: number, h: number): Float64Array => {
-  const r = Math.max(14, h / 2)
-  const x = cx + w / 2
+const loop = (cx: number, cy: number, w: number, h: number): Float64Array => {
+  const [r, x] = [Math.max(14, h / 2), cx + w / 2]
   return Float64Array.of(x, cy - h / 4, x + r, cy - h / 4 - r / 2, x + r, cy + h / 4 + r / 2, x, cy + h / 4)
 }
 
@@ -202,21 +206,17 @@ export const routeAll = (
   keep: (k: number) => boolean = () => true
 ): Array<Float64Array> => {
   const sides = portSides(graph)
-  const box = (i: number): Box => [x[i] ?? 0, y[i] ?? 0, w[i] ?? 0, h[i] ?? 0]
-  // Each line alone: a line the caller routes itself (`keep` false) is left unrouted.
   return graph.edges.map((e, k) => {
-    const a = index.get(e.from)
-    const b = index.get(e.to)
+    const [a, b] = [index.get(e.from), index.get(e.to)]
     if (a === undefined || b === undefined || !keep(k)) return NONE
-    if (a === b) return loop(...box(a))
-    const end = (i: number, other: number, which: string): End => {
-      const [cx, cy, bw, bh] = box(i)
-      const side = sides.get(`${e.id}\u0000${which}`)
-      if (side === undefined) return facing(cx, cy, bw, bh, x[other] ?? 0, y[other] ?? 0)
-      const [vx, vy] = sideVector(side, graph.direction)
-      return [cx + (vx * bw) / 2, cy + (vy * bh) / 2, vx, vy]
-    }
-    return link(end(a, b, "from"), end(b, a, "to"))
+    const [ax, ay, aw, ah] = [v(x, a), v(y, a), v(w, a), v(h, a)]
+    if (a === b) return loop(ax, ay, aw, ah)
+    const [bx, by, bw, bh] = [v(x, b), v(y, b), v(w, b), v(h, b)]
+    const [sa, sb] = [sides.get(`${e.id}\u0000from`), sides.get(`${e.id}\u0000to`)]
+    return link(
+      portEnd(ax, ay, aw, ah, bx, by, sa, graph.direction),
+      portEnd(bx, by, bw, bh, ax, ay, sb, graph.direction)
+    )
   })
 }
 
@@ -226,11 +226,13 @@ export const withRoutes = (graph: Graph, placed: Placed): Placed => {
   const index = indexOf(graph)
   const { h, w } = sizes({ ...graph, rules: [] }, index)
   const fill = routeAll(graph, index, placed.x, placed.y, w, h)
-  const routes = graph.edges.map((_, k) => {
-    const r = placed.routes[k]
-    return r !== undefined && r.length >= 4 ? r : fill[k] ?? NONE
-  })
-  return { ...placed, routes }
+  return {
+    ...placed,
+    routes: graph.edges.map((
+      _,
+      k
+    ) => ((placed.routes[k]?.length ?? 0) >= 4 ? placed.routes[k] ?? NONE : fill[k] ?? NONE))
+  }
 }
 
 /** `Align` rules a placement misses: its parts' centres, or their starts or ends (`at`), apart. */
@@ -246,11 +248,11 @@ export const misaligned = (
     if (r._tag !== "Align") continue
     const [at, extent] = r.axis === "x" ? [x, size.w] : [y, size.h]
     const side = r.at === "start" ? -0.5 : r.at === "end" ? 0.5 : 0
-    let lo = Infinity
-    let hi = -Infinity
+    let [lo, hi] = [Infinity, -Infinity]
     for (const i of members(r.targets, index)) {
-      lo = Math.min(lo, (at[i] ?? 0) + side * (extent[i] ?? 0))
-      hi = Math.max(hi, (at[i] ?? 0) + side * (extent[i] ?? 0))
+      const p = v(at, i) + side * v(extent, i)
+      lo = Math.min(lo, p)
+      hi = Math.max(hi, p)
     }
     if (hi - lo > 0.5) out.push(r)
   }
@@ -266,15 +268,12 @@ export const finishPlaced = (
   size: { readonly w: Float64Array; readonly h: Float64Array },
   unmet: Array<Rule>
 ): Placed => {
-  const { h, w } = size
-  let right = 0
-  let bottom = 0
+  let [width, height] = [0, 0]
   for (let i = 0; i < x.length; i++) {
-    right = Math.max(right, (x[i] ?? 0) + (w[i] ?? 0) / 2)
-    bottom = Math.max(bottom, (y[i] ?? 0) + (h[i] ?? 0) / 2)
+    width = Math.max(width, v(x, i) + v(size.w, i) / 2)
+    height = Math.max(height, v(y, i) + v(size.h, i) / 2)
   }
-  const routes = routeAll(graph, index, x, y, w, h)
-  return { width: right, height: bottom, x, y, routes, groups: NONE, unmet }
+  return { width, height, x, y, routes: routeAll(graph, index, x, y, size.w, size.h), groups: NONE, unmet }
 }
 
 /** An engine that places in one step. */

@@ -405,6 +405,13 @@ const pngOf = (scene: Scene.Scene, scheme: "light" | "dark" | undefined, look: L
     onSuccess: (bytes) => ({ png: bytes })
   })
 
+// dprint-ignore: English glue words ignored when ranking types by a need
+const STOP = /*#__PURE__*/ new Set([
+  "the", "and", "for", "with", "that", "from", "this", "into", "its", "are", "not", "one", "two", "how", "what", "who",
+  "can", "all", "has", "have", "our", "your", "their", "they", "them", "than", "then", "also", "only", "more", "most",
+  "other", "some", "any", "but", "about", "each"
+])
+
 export const guide = (params: GuideParams): Effect.Effect<GuideResult> =>
   Effect.gen(function*() {
     const all = (yield* Diagram.Types).map(typeOf)
@@ -421,11 +428,14 @@ export const guide = (params: GuideParams): Effect.Effect<GuideResult> =>
         }
     }
     if (params.need === undefined) return { types, advice: instructions }
-    const words = (s: string) => new Set(s.toLowerCase().match(/[a-z]{3,}/g) ?? [])
+    const words = (s: string) => new Set((s.toLowerCase().match(/[a-z]{3,}/g) ?? []).filter((w) => !STOP.has(w)))
+    const df = new Map<string, number>()
+    for (const t of types) for (const w of words(t.use)) df.set(w, (df.get(w) ?? 0) + 1)
+    const idf = (w: string) => Math.log((types.length + 1) / (df.get(w) ?? 1))
     const need = words(params.need)
+    const sum = (ws: ReadonlySet<string>) => [...ws].reduce((s, w) => s + (need.has(w) ? idf(w) : 0), 0)
     const score = (t: (typeof types)[number]) =>
-      [...words(t.use)].filter((w) => need.has(w)).length - [...words(t.avoid)].filter((w) => need.has(w)).length +
-      (need.has(t.type.toLowerCase()) ? 3 : 0)
+      sum(words(t.use)) - sum(words(t.avoid)) + (need.has(t.type.toLowerCase()) ? 3 * Math.log(types.length + 1) : 0)
     const ranked = types.map((t) => ({ t, s: score(t) })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s)
     const best = ranked[0]?.t
     return best === undefined

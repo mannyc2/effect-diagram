@@ -276,10 +276,10 @@ describe("XyChart", () => {
     expect(back.rows.map((r) => r.values)).toEqual([[1, 5, 7], [2, null, null], [null, null, null]])
     expect(problems.filter((p) => p.code === "lossy").map((p) => [p.severity, p.at])).toEqual([
       ["info", "/series/annual/id"],
-      ["warning", "/series/decade"],
-      ["warning", "/series/#2"],
+      ["info", "/series/decade"],
+      ["info", "/series/#2"],
       ["info", "/rows/a/notes/2"],
-      ["warning", "/series/#3"]
+      ["info", "/series/#3"]
     ])
   })
 

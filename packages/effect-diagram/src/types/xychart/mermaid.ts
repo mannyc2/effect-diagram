@@ -151,24 +151,23 @@ const series: P = {
       // Mermaid holds no series id and no gap: a series is written up to its first gap (trailing gaps read back as
       // gaps), one that starts with a gap not at all, and what is left off is said; a gap is never written as a value.
       const [key, head] = [s.id ?? `#${i}`, s.title === undefined ? "" : ` ${Text.quote(s.title)}`]
-      const lossy = (severity: "info" | "warning", at: string, message: string) =>
-        report({ code: "lossy", severity, at, message })
+      const lossy = (at: string, message: string) => report({ code: "lossy", severity: "info", at, message })
       const name = `the ${s.kind} series ${s.title ?? key}`
       const gap = m.rows.findIndex((r) => (r.values[i] ?? null) === null)
       const left = gap < 0 ? 0 : m.rows.slice(gap).filter((r) => (r.values[i] ?? null) !== null).length
       if (gap === 0) {
-        lossy("warning", `/series/${escape(key)}`, `${name} starts with a gap; it is not written`)
+        lossy(`/series/${escape(key)}`, `${name} starts with a gap; it is not written`)
         return []
       }
-      if (s.id !== undefined) lossy("info", `/series/${escape(key)}/id`, `Mermaid holds no series id: ${s.id} is lost`)
+      if (s.id !== undefined) lossy(`/series/${escape(key)}/id`, `Mermaid holds no series id: ${s.id} is lost`)
       if (left > 0) {
         const message = `${name} has a gap at ${m.rows[gap]?.label}: the ${left} values after it are not written`
-        lossy("warning", `/series/${escape(key)}`, message)
+        lossy(`/series/${escape(key)}`, message)
       }
       const values = m.rows.slice(0, gap < 0 ? m.rows.length : gap).map((r) => {
         const note = r.notes?.[i] ?? ""
         if (note !== "" && s.kind !== "line") {
-          lossy("info", `/rows/${escape(r.label)}/notes/${i}`, `Mermaid keeps point labels on lines only: ${note}`)
+          lossy(`/rows/${escape(r.label)}/notes/${i}`, `Mermaid keeps point labels on lines only: ${note}`)
         }
         return `${Text.written(r.values[i] ?? 0)}${note === "" || s.kind !== "line" ? "" : ` ${Text.quote(note)}`}`
       })

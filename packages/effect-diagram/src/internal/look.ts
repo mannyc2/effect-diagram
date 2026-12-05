@@ -255,10 +255,8 @@ export const merge = (look: Look.Look, ...overrides: ReadonlyArray<Over | undefi
     }, look)
 
 /** The look one type sees: the base, then its per-type refinements. */
-export const forType = (look: Look.Look, type: string): Look.Look => {
-  const own = look.types?.[type]
-  return own === undefined ? look : merge(look, own)
-}
+export const forType = (look: Look.Look, type: string): Look.Look =>
+  look.types?.[type] === undefined ? look : merge(look, look.types[type])
 
 /**
  * The rules one type sees, as `forType(look, type).rules` holds them, with nothing else of the look merged: a drawing
@@ -309,13 +307,13 @@ export const schemesOf = (look: Look.Look): ReadonlyArray<readonly ["light" | "d
   look.dark === undefined ? [["light", look.light]] : [["light", look.light], ["dark", look.dark]]
 
 /** The colour pairs `audit` holds to 4.5:1 (words) and 3:1 (lines that identify something), by contrast job (r11). */
-export const TEXT: ReadonlyArray<readonly [Key, ReadonlyArray<Key>]> = [
+const TEXT: ReadonlyArray<readonly [Key, ReadonlyArray<Key>]> = [
   ["text", ["canvas", "surface", "subtle", "muted", "accentTint"]],
   ["text2", ["canvas", "surface", "subtle", "muted", "accentTint"]],
   ["accentText", ["canvas", "accentTint", "surface"]],
   ["textOnAccent", ["accent"]]
 ]
-export const LINES: ReadonlyArray<readonly [Key, ReadonlyArray<Key>]> = [
+const LINES: ReadonlyArray<readonly [Key, ReadonlyArray<Key>]> = [
   ["border", ["canvas", "surface", "subtle", "muted"]],
   ["edge", ["canvas", "surface", "subtle", "accentTint"]],
   ["accentLine", ["accentTint", "canvas", "surface"]],
@@ -326,11 +324,8 @@ export const LINES: ReadonlyArray<readonly [Key, ReadonlyArray<Key>]> = [
 /** Two series colours closer than this in OKLab (about 5 ΔE) are too alike to tell apart. */
 const SEPARATION = 0.05
 
-/**
- * `fg` moved in OKLCH lightness, away from its backgrounds, until it keeps `min` against each of them; undefined
- * when no lightness does.
- */
-export const nudge = (fg: string, bgs: ReadonlyArray<string>, min: number): string | undefined => {
+/** `fg` moved in OKLCH lightness away from its backgrounds until it keeps `min` against each; else undefined. */
+const nudge = (fg: string, bgs: ReadonlyArray<string>, min: number): string | undefined => {
   const c = Color.rgba(fg)
   if (c === undefined) return undefined
   const [L, C, H] = Color.oklch(c)
@@ -358,20 +353,22 @@ export const audit = (look: Look.Look): ReadonlyArray<Problem.Problem> => {
     for (const [pairs, min] of [[TEXT, 4.5], [LINES, 3]] as const) {
       for (const [fg, bgs] of pairs) {
         const low = bgs.filter((bg) => (Color.ratio(p[fg], p[bg]) ?? 0) < min)
-        const message = `${fg} ${p[fg]} on ${
-          low.map((bg) => `${bg} ${p[bg]}`).join(", ")
-        } in ${scheme} is under ${min}:1`
+        if (low.length === 0) continue
+        const msg = `${fg} ${p[fg]} on ${low.map((bg) => `${bg} ${p[bg]}`).join(", ")} in ${scheme} is under ${min}:1`
         const code = Color.rgba(p[fg]) === undefined ? "wrong-value" : "low-contrast"
         const more = { expected: min, related: low.map((bg) => `/${scheme}/${bg}`) }
-        const fixed = low.length === 0 ? undefined : nudge(p[fg], bgs.map((bg) => p[bg]), min)
-        if (low.length > 0) out.push(problem(code, `/${scheme}/${fg}`, message, more, fixed))
+        out.push(problem(code, `/${scheme}/${fg}`, msg, more, nudge(p[fg], bgs.map((bg) => p[bg]), min)))
       }
     }
     p.categorical.forEach((a, i) =>
       p.categorical.slice(0, i).forEach((b, j) => {
         const [d, at] = [Color.distance(a, b), `/${scheme}/categorical/`]
-        const [message, related] = [`${a} and ${b} are ${d.toFixed(3)} apart`, [at + j]]
-        if (d < SEPARATION) out.push(problem("series-too-close", at + i, message, { expected: SEPARATION, related }))
+        if (d < SEPARATION) {
+          out.push(problem("series-too-close", at + i, `${a} and ${b} are ${d.toFixed(3)} apart`, {
+            expected: SEPARATION,
+            related: [at + j]
+          }))
+        }
       })
     )
   }
@@ -379,30 +376,32 @@ export const audit = (look: Look.Look): ReadonlyArray<Problem.Problem> => {
   const floor = Math.max(11, minText)
   if (minText < 11) out.push(problem("small-text", "/metrics/minText", `the floor is ${minText} px, under 11`, {}, 12))
   for (const [name, step] of Object.entries(type)) {
-    const message = `${name} is ${step.size} px, under ${floor}`
-    if (step.size < floor) out.push(problem("small-text", `/metrics/type/${name}/size`, message, { expected: floor }))
+    const msg = `${name} is ${step.size} px, under ${floor}`
+    if (step.size < floor) out.push(problem("small-text", `/metrics/type/${name}/size`, msg, { expected: floor }))
   }
   look.rules.forEach((rule, i) => {
-    for (const field of ["shape", "head", "tail", "fill", "stroke", "color"] as const) {
-      const [value, at] = [rule.set[field], `/rules/${i}/set/${field}`]
-      if (value === undefined) continue
-      if (field === "fill" || field === "stroke" || field === "color") {
-        if (colorOf(look.light, value) !== undefined || Color.rgba(value) !== undefined) continue
-        const message = `${value} is neither a token of the look nor a CSS colour`
-        out.push(problem("wrong-value", at, message, {}, Keys.nearest(value, Object.keys(look.light))))
+    for (const f of ["shape", "head", "tail", "fill", "stroke", "color"] as const) {
+      const [v, at] = [rule.set[f], `/rules/${i}/set/${f}`]
+      if (v === undefined) continue
+      if (f === "fill" || f === "stroke" || f === "color") {
+        if (colorOf(look.light, v) !== undefined || Color.rgba(v) !== undefined) continue
+        const msg = `${v} is neither a token of the look nor a CSS colour`
+        out.push(problem("wrong-value", at, msg, {}, Keys.nearest(v, Object.keys(look.light))))
       } else {
-        const known = field === "shape" ? look.shapes : look.markers
-        const expected = [...Object.keys(known), ...NATIVE]
-        const code = field === "shape" ? "unknown-shape" : "unknown-marker"
-        if (!expected.includes(value)) out.push(problem(code, at, `${value} is not defined by the look`, { expected }))
+        const expected = [...Object.keys(f === "shape" ? look.shapes : look.markers), ...NATIVE]
+        const code = f === "shape" ? "unknown-shape" : "unknown-marker"
+        if (!expected.includes(v)) out.push(problem(code, at, `${v} is not defined by the look`, { expected }))
       }
     }
   })
+  const seen = new Set(out.map((p) => p.message))
   for (const type of Object.keys(look.types ?? {})) {
-    const base = new Set(out.map((p) => p.message))
     for (const p of audit({ ...forType(look, type), types: undefined })) {
-      const fix = p.fix?.map((op) => ({ ...op, path: `/types/${type}${op.path}` }))
-      if (!base.has(p.message)) out.push({ ...p, at: `/types/${type}${p.at}`, ...(fix && { fix }) })
+      if (!seen.has(p.message)) {
+        seen.add(p.message)
+        const fix = p.fix?.map((op) => ({ ...op, path: `/types/${type}${op.path}` }))
+        out.push({ ...p, at: `/types/${type}${p.at}`, ...(fix && { fix }) })
+      }
     }
   }
   return out
@@ -442,27 +441,22 @@ const paletteFor = (canvas: string, accent: string, H: number, C: number): Palet
 /** A full look from one brand colour, checked by `audit` and nudged until it passes. */
 export const derive = (from: Parameters<typeof Look.derive>[0]): Look.Look => {
   const [, C, H] = Color.oklch(Color.rgba(from.accent) ?? [55, 100, 205, 1])
-  const light = paletteFor(from.background ?? "#ffffff", from.accent, H, C)
-  const dark = paletteFor(Color.fromOklch(0.18, 0.012, H), from.accent, H, C)
   return merge(standard, {
     name: from.name ?? "derived",
-    light,
-    dark,
+    light: paletteFor(from.background ?? "#ffffff", from.accent, H, C),
+    dark: paletteFor(Color.fromOklch(0.18, 0.012, H), from.accent, H, C),
     metrics: { ...(from.font && { font: from.font }), ...(from.density && { density: from.density }) },
     ...(from.rules && { rules: from.rules })
   })
 }
 
-interface Tinted {
-  readonly swatch: Scene.Swatch
-  readonly problems: ReadonlyArray<Problem.Problem>
-}
+type Tinted = ReturnType<typeof Look.tint>
 const tints = /*#__PURE__*/ new WeakMap<Look.Look, Map<string, Tinted>>()
 
 /** An author's colour as the strongest wash, per scheme, that keeps the look's lines at 3:1 and words at 4.5:1. */
 export const tint = (look: Look.Look, css: string): Tinted => {
-  const cache = tints.get(look) ?? new Map<string, Tinted>()
-  tints.set(look, cache)
+  let cache = tints.get(look)
+  if (cache === undefined) tints.set(look, cache = new Map())
   const known = cache.get(css)
   if (known !== undefined) return known
   const c = Color.rgba(css)
@@ -470,34 +464,27 @@ export const tint = (look: Look.Look, css: string): Tinted => {
     p === undefined || c === undefined
       ? p?.subtle
       : Color.wash(c, p.canvas, [p.border, p.edge], [p.text, p.text2], c[3] < 1 ? c[3] : 0.3)
-  const message = `${css} is not a CSS colour; drawn in the look's subtle`
   const expected = "a CSS colour: a name, transparent, #hex, rgb[a]() or hsl[a]()"
+  const msg = `${css} is not a CSS colour; drawn in the look's subtle`
   const out = {
     swatch: { light: wash(look.light) ?? look.light.subtle, dark: wash(look.dark) },
-    problems: c !== undefined ? [] : [problem("wrong-value", "", message, { expected })]
+    problems: c !== undefined ? [] : [problem("wrong-value", "", msg, { expected })]
   }
   cache.set(css, out)
   return out
 }
 
+const one = (v: unknown) => (v === undefined ? 0 : 1)
 /** What a selector names, most telling first: ids, class, each `where` field, collection, role, type. */
-const specificity = (s: Keys.Selector): ReadonlyArray<number> => {
-  const named = (v: unknown) => (v === undefined ? 0 : 1)
-  return [
-    named(s.ids),
-    named(s.class),
-    Object.keys(s.where ?? {}).length,
-    named(s.collection),
-    named(s.role),
-    named(s.type)
-  ]
-}
+const spec = (
+  s: Keys.Selector
+) => [one(s.ids), one(s.class), Object.keys(s.where ?? {}).length, one(s.collection), one(s.role), one(s.type)]
 
 /** The style a part's marks of one role get: every rule that picks them, least specific first, ties in order. */
 export const styler = (look: Look.Look, type: string) => {
   const rules = rulesOf(look, type)
     .filter((r) => r.when.state === undefined)
-    .map((r) => ({ r, s: specificity(r.when) }))
+    .map((r) => ({ r, s: spec(r.when) }))
     .sort((a, b) => a.s.reduce((d, v, k) => d || v - (b.s[k] ?? 0), 0))
   return (collection: string, key: string, element: unknown, role: string): Look.Style => {
     let out: Look.Style = {}

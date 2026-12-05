@@ -102,7 +102,13 @@ describe("Gantt reading and writing", () => {
       "gantt\n  dateFormat YYYY-MM-DD\n  a :a, 2024-01-01, 2d\n  c :c, 2024-01-05, 1d\n  b :b, after aa c, 1d\n  d :d, 2024-01-01, until bb\n  e :e, after release, 1d"
     const r = readAll(text)
     expect(r.problems.map((p) => [p.code, p.severity, p.at, p.span?.line, p.fix?.[0]])).toEqual([
-      ["gantt/dropped-ref", "warning", "/tasks/b/after/0", 5, expect.objectContaining({ op: "add", value: ["a", "c"] })],
+      [
+        "gantt/dropped-ref",
+        "warning",
+        "/tasks/b/after/0",
+        5,
+        expect.objectContaining({ op: "add", value: ["a", "c"] })
+      ],
       ["gantt/dropped-ref", "warning", "/tasks/d/until/0", 6, expect.objectContaining({ op: "add", value: ["b"] })],
       // Past `Keys.inReach` (a third of the name's length), a near task would be a guess: no fix.
       ["gantt/dropped-ref", "warning", "/tasks/e/after/0", 7, undefined]

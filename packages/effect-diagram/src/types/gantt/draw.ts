@@ -219,7 +219,12 @@ const tracksOf = (G: G, A: Axis, top: number): Rows => {
   rules.forEach((r, i) => {
     if (r._tag !== "Size" || (r.width === undefined && r.minWidth === undefined && r.aspect === undefined)) return
     G.problems.push(
-      K.problem("unmet", "warning", `/layout/rules/${i}`, "a bar's width is its time; only a Size rule's height is drawn")
+      K.problem(
+        "unmet",
+        "warning",
+        `/layout/rules/${i}`,
+        "a bar's width is its time; only a Size rule's height is drawn"
+      )
     )
   })
   const rowsTop = top + K.lineHeight(fonts.axis) + 4 * grid

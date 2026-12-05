@@ -20,46 +20,48 @@ import { counted } from "../../internal/keys.ts"
 import { indexOf, sizes, targetIds } from "../../internal/place.ts"
 import * as Run from "../../internal/run.ts"
 import type * as Layout from "../../Layout.ts"
+import type * as Scene from "../../Scene.ts"
 import { drawingOf } from "../flowchart/drawing.ts"
 import type { Swimlane } from "./model.ts"
 
 const at = (a: ArrayLike<number>, i: number): number => a[i] ?? 0
+type Prev = ReadonlyMap<string, Scene.Point>
 type Unit = readonly [key: string, lane: string | undefined, lo: number, hi: number, a0: number, a1: number]
 
 /** Orders one lane row: fresh across-flow order, or the last scene's where fresh flips previously drawn units. */
-const orderRow = (row: ReadonlyArray<Unit>, prev: ReadonlyMap<string, Layout.Point> | undefined, tb: boolean) => {
+const orderRow = (row: ReadonlyArray<Unit>, prev: Prev | undefined, tb: boolean) => {
   const fresh = [...row].sort((p, q) => p[2] + p[3] - q[2] - q[3])
   if (prev === undefined || fresh.length < 2) return fresh
-  let [last, flipped, cur] = [-Infinity, false, -Infinity]
+  let [last, flipped] = [-Infinity, false]
   const keys = fresh.map(([k]) => {
     const q = prev.get(k)
     const p = q === undefined ? undefined : tb ? q.x : q.y
     if (p !== undefined) {
       if (p < last) flipped = true
-      last = cur = p
+      last = p
     }
-    return cur
+    return last
   })
-  return flipped
-    ? fresh.map((u, i) => [u, keys[i] ?? 0] as const).sort((a, b) => a[1] - b[1] || 0).map(([u]) => u)
-    : fresh
+  return flipped ? fresh.map((u, i) => [u, keys[i] ?? 0] as const).sort((a, b) => a[1] - b[1]).map(([u]) => u) : fresh
 }
 
 /** Whether `p` holds every part in `prev` up to one uniform shift (a drawing given its own scene stays bit-identical). */
-const isStill = (graph: Layout.Graph, p: Layout.Placed, prev: ReadonlyMap<string, Layout.Point>): boolean => {
-  const [xs, ys]: [Array<number>, Array<number>] = [[], []]
-  const see = (id: string, x: number, y: number) => {
+const isStill = (graph: Layout.Graph, p: Layout.Placed, prev: Prev): boolean => {
+  const ds = [
+    ...graph.nodes.map((n, i) => [n.id, at(p.x, i), at(p.y, i)] as const),
+    ...graph.groups.map((g, j) =>
+      [
+        g.id,
+        at(p.groups, j * 4) + at(p.groups, j * 4 + 2) / 2,
+        at(p.groups, j * 4 + 1) + at(p.groups, j * 4 + 3) / 2
+      ] as const
+    )
+  ].flatMap(([id, x, y]) => {
     const q = prev.get(id)
-    if (q !== undefined) {
-      xs.push(x - q.x)
-      ys.push(y - q.y)
-    }
-  }
-  graph.nodes.forEach((n, i) => see(n.id, at(p.x, i), at(p.y, i)))
-  graph.groups.forEach((g, j) =>
-    see(g.id, at(p.groups, j * 4) + at(p.groups, j * 4 + 2) / 2, at(p.groups, j * 4 + 1) + at(p.groups, j * 4 + 3) / 2)
-  )
-  return xs.length === 0 || (Math.max(...xs) - Math.min(...xs) <= 1e-6 && Math.max(...ys) - Math.min(...ys) <= 1e-6)
+    return q === undefined ? [] : [[x - q.x, y - q.y] as const]
+  })
+  const flat = (i: 0 | 1) => Math.max(...ds.map((d) => d[i])) - Math.min(...ds.map((d) => d[i])) <= 1e-6
+  return ds.length === 0 || (flat(0) && flat(1))
 }
 
 const laned = (inner: Layout.Engine): Layout.Engine => ({
@@ -101,8 +103,8 @@ const laned = (inner: Layout.Engine): Layout.Engine => ({
     const inNested = (g: string | undefined) => g !== undefined && !isLane(g)
     // One laned layout. With `prev`, members of nested groups go to the inner engine (they move rigidly with their
     // lane) and top-level units in a lane's row keep their last order where fresh layout flips them.
-    const layout = (prev?: ReadonlyMap<string, Layout.Point>): Run.Run<Layout.Placed> => {
-      const nestedPrev = new Map<string, Layout.Point>()
+    const layout = (prev?: Prev): Run.Run<Layout.Placed> => {
+      const nestedPrev = new Map<string, Scene.Point>()
       if (prev !== undefined) {
         for (const n of graph.nodes) {
           const q = inNested(n.group) ? prev.get(n.id) : undefined

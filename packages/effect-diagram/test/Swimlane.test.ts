@@ -220,9 +220,10 @@ describe("Swimlane", () => {
     const drawNear = (model: Model, width?: number, previous?: Scene.Scene) =>
       Effect.runSync(Diagram.draw(Swimlane)(model, { width, previous }).pipe(Effect.provide(Testing.fixedText())))
     // nearStill on Swimlane's guide example at natural, narrow and wide widths.
+    const guide = Schema.decodeUnknownSync(SwimlaneModel)(Swimlane.guide.example)
     for (const width of [undefined, 390, 1440]) {
-      const first = drawNear(Swimlane.guide.example, width).scene
-      const again = drawNear(Swimlane.guide.example, width, first).scene
+      const first = drawNear(guide, width).scene
+      const again = drawNear(guide, width, first).scene
       expect(again).toEqual(first)
     }
     // Two parallel steps in one lane: an edit that flips their fresh order keeps their previous order under `previous`.
@@ -260,12 +261,17 @@ describe("Swimlane", () => {
     expect(sNear.points["nodes/a"]?.x).toBeLessThan(sNear.points["nodes/b"]?.x ?? 0)
     // A nested group inside a lane hands its members' previous places to the inner engine so an added step moves less.
     const ids = ["a", "b", "c", "d", "e", "f"]
+    const pairs: ReadonlyArray<readonly [string, string]> = [
+      ["a", "b"],
+      ["a", "c"],
+      ["b", "d"],
+      ["c", "d"],
+      ["d", "e"],
+      ["c", "f"]
+    ]
     const nestBefore: Model = {
       nodes: ids.map((id) => ({ id, label: `Step ${id}`, group: "sub" })),
-      edges: [["a", "b"], ["a", "c"], ["b", "d"], ["c", "d"], ["d", "e"], ["c", "f"]].map(([from, to]) => ({
-        from,
-        to
-      })),
+      edges: pairs.map(([from, to]) => ({ from, to })),
       groups: [{ id: "lane", label: "Lane" }, { id: "sub", label: "Sub", parent: "lane" }]
     }
     const nestAfter: Model = {

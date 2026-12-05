@@ -31,7 +31,6 @@ type Mut<T> = { -readonly [K in keyof T]: T[K] }
 type Node = Mut<Model["nodes"][number]>
 type Edge = Mut<Model["edges"][number]>
 type Group = Mut<NonNullable<Model["groups"]>[number]>
-type Shape = NonNullable<Node["shape"]>
 type End = NonNullable<Edge["head"]>
 type P = Grammar.Pattern<Model>
 type Row = Grammar.Row<Model>

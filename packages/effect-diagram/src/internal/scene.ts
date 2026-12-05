@@ -19,7 +19,6 @@ const ID: Matrix = [1, 0, 0, 1, 0, 0]
 const rad = (deg: number) => (deg * Math.PI) / 180
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v))
 
-/** `q` then `p`, as one map. */
 // dprint-ignore: the six products
 const times = (p: Matrix, q: Matrix): Matrix => [
   p[0] * q[0] + p[2] * q[1], p[1] * q[0] + p[3] * q[1], p[0] * q[2] + p[2] * q[3], p[1] * q[2] + p[3] * q[3],
@@ -43,6 +42,8 @@ const boxOf = (p: ReadonlyArray<number>): Box => {
   return p.length < 2 ? { x: NaN, y: NaN, width: NaN, height: NaN } : { x: x0, y: y0, width: x1 - x0, height: y1 - y0 }
 }
 const finite = (b: Box) => [b.x, b.y, b.width, b.height].every(Number.isFinite)
+const cornersOf = (boxes: ReadonlyArray<Box>): Array<number> =>
+  boxes.flatMap((b) => [b.x, b.y, b.x + b.width, b.y + b.height])
 
 /** Appends a straight segment as a cubic, its handles at the thirds. */
 export const line = (out: Array<number>, x: number, y: number): void => {
@@ -125,7 +126,6 @@ export const outline = (mark: Mark, segments?: number): Outline => {
     const b = square(mark)
     points = rectOutline(b.x, b.y, b.width, b.height, mark._tag === "Rect" ? mark.radius ?? 0 : 0)
   }
-  // Split the longest segment at its middle until there are enough.
   while (segments !== undefined && points.length >= 8 && (points.length - 2) / 6 < segments) {
     let [longest, at] = [-1, 0]
     for (let i = 0; i + 7 < points.length; i += 6) {
@@ -138,10 +138,7 @@ export const outline = (mark: Mark, segments?: number): Outline => {
   return { points, closed }
 }
 
-/**
- * An outline as a polyline, each cubic cut into as many chords as Wang's bound needs to stay within half a pixel; a
- * cubic `fine` turns down (its eight numbers) is its one chord.
- */
+/** An outline as a polyline, each cubic cut into chords by Wang's bound within half a pixel. */
 const flatten = (o: Outline, t?: Matrix, fine?: (cubic: ReadonlyArray<number>) => boolean): Array<number> => {
   const p = o.points
   const v = (i: number) => p[i] ?? 0
@@ -155,7 +152,6 @@ const flatten = (o: Outline, t?: Matrix, fine?: (cubic: ReadonlyArray<number>) =
       Math.hypot(v(i + 2) - 2 * v(i + 4) + v(i + 6), v(i + 3) - 2 * v(i + 5) + v(i + 7))
     )
     const n = Math.min(256, Math.max(1, Math.ceil(Math.sqrt(1.5 * m))))
-    // The point at s as cubic() computes it, without its derivative or an object per chord.
     const at = (j: number, s: number, u = 1 - s) =>
       u * u * u * v(i + j) + 3 * u * u * s * v(i + j + 2) + 3 * u * s * s * v(i + j + 4) + s * s * s * v(i + j + 6)
     for (let k = 1; k <= n; k++) push(at(0, k / n), at(1, k / n))
@@ -170,7 +166,6 @@ interface Flat {
 }
 const flats = /*#__PURE__*/ new WeakMap<Mark, Flat>()
 
-/** A mark as drawn: its outline flattened in the scene's space (after its transform), and the box around it. */
 const flat = (mark: Mark): Flat => {
   const known = flats.get(mark)
   if (known !== undefined) return known
@@ -181,12 +176,11 @@ const flat = (mark: Mark): Flat => {
   return out
 }
 
-/** A mark's box: a square mark's own when it has no transform, the flattened outline's otherwise. */
 const boxed = (m: Mark): Box =>
   m.transform !== undefined || m._tag === "Path" || m._tag === "Ellipse" ? flat(m).box : square(m)
 
 export const bounds = (marks: ReadonlyArray<Mark>): Box => {
-  const corners = marks.map(boxed).filter(finite).flatMap((b) => [b.x, b.y, b.x + b.width, b.y + b.height])
+  const corners = cornersOf(marks.map(boxed).filter(finite))
   return corners.length === 0 ? { x: 0, y: 0, width: 0, height: 0 } : boxOf(corners)
 }
 
@@ -196,7 +190,6 @@ const segment = (px: number, py: number, ax: number, ay: number, bx: number, by:
   return Math.hypot(px - (ax + t * dx), py - (ay + t * dy))
 }
 
-/** Even-odd: whether a point is inside a closed polyline. */
 const inside = (p: ReadonlyArray<number>, x: number, y: number): boolean => {
   let odd = false
   for (let i = 0, j = p.length - 2; i + 1 < p.length; j = i, i += 2) {
@@ -208,7 +201,7 @@ const inside = (p: ReadonlyArray<number>, x: number, y: number): boolean => {
 
 /** The distance from a point to a mark's outline as drawn; 0 inside a closed shape, unless `edge` asks for its edge's. */
 export const distance = (mark: Mark, at: Point, edge = false): number => {
-  const { points: p, closed } = flat(mark)
+  const { closed, points: p } = flat(mark)
   if (!edge && closed && inside(p, at.x, at.y)) return 0
   let d = p.length >= 2 ? Math.hypot(at.x - (p[0] ?? 0), at.y - (p[1] ?? 0)) : Infinity
   for (let i = 0; i + 3 < p.length; i += 2) {
@@ -221,11 +214,9 @@ const CELL = 64
 const WIDE = Number.MAX_SAFE_INTEGER
 const grids = /*#__PURE__*/ new WeakMap<Scene.Scene, Map<number, Array<number>>>()
 
-/** The grid cells a box covers, padded, or WIDE when it covers too many to list. */
 const cellsOf = (b: Box, pad: number): Array<number> => {
   const [cx0, cy0] = [Math.floor((b.x - pad) / CELL), Math.floor((b.y - pad) / CELL)]
   const [cx1, cy1] = [Math.floor((b.x + b.width + pad) / CELL), Math.floor((b.y + b.height + pad) / CELL)]
-  // Past 2^20 cells from the origin a step of one cell is lost to rounding, so such a box counts as wide.
   const far = Math.max(Math.abs(cx0), Math.abs(cx1), Math.abs(cy0), Math.abs(cy1)) > 2 ** 20
   if (!finite(b) || far || (cx1 - cx0 + 1) * (cy1 - cy0 + 1) > 1024) return [WIDE]
   const out: Array<number> = []
@@ -233,14 +224,11 @@ const cellsOf = (b: Box, pad: number): Array<number> => {
   return out
 }
 
-/** The marks whose boxes may reach within `pad` of a box, in drawing order, by the grid built once per scene. */
 const candidates = (scene: Scene.Scene, b: Box, pad: number): ReadonlyArray<number> => {
   let grid = grids.get(scene)
   if (grid === undefined) {
     grid = new Map()
-    for (const [i, m] of scene.marks.entries()) {
-      for (const k of cellsOf(boxed(m), 0)) add(grid, k, i)
-    }
+    for (const [i, m] of scene.marks.entries()) for (const k of cellsOf(boxed(m), 0)) add(grid, k, i)
     grids.set(scene, grid)
   }
   const out = new Set(grid.get(WIDE))
@@ -270,9 +258,7 @@ export const near = (scene: Scene.Scene, at: Point, radius: number) =>
     .sort((a, b) => a.distance - b.distance)
 
 export const find = (scene: Scene.Scene, id: string): Mark | undefined => scene.marks.find((m) => m.id === id)
-
 const shows = (m: Mark, part: string) => m.part === part || (m.parts?.includes(part) ?? false)
-
 export const ofPart = (scene: Scene.Scene, part: string): ReadonlyArray<Mark> =>
   scene.marks.filter((m) => shows(m, part))
 
@@ -281,13 +267,14 @@ export const anchor = (mark: Mark, toward: Point | "top" | "right" | "bottom" | 
   const own = flatten(outline(mark))
   const b = boxOf(own)
   const [cx, cy] = [b.x + b.width / 2, b.y + b.height / 2]
-  const sides = {
-    top: { x: cx, y: b.y },
-    bottom: { x: cx, y: b.y + b.height },
-    left: { x: b.x, y: cy },
-    right: { x: b.x + b.width, y: cy }
+  if (typeof toward === "string") {
+    return {
+      top: { x: cx, y: b.y },
+      bottom: { x: cx, y: b.y + b.height },
+      left: { x: b.x, y: cy },
+      right: { x: b.x + b.width, y: cy }
+    }[toward]
   }
-  if (typeof toward === "string") return sides[toward]
   const [dx, dy] = [toward.x - cx, toward.y - cy]
   let best = Infinity
   for (let i = 0; i + 3 < own.length; i += 2) {
@@ -307,7 +294,6 @@ export const anchor = (mark: Mark, toward: Point | "top" | "right" | "bottom" | 
 const SAMPLES = 16
 const tables = /*#__PURE__*/ new WeakMap<Outline, { readonly at: Array<number>; readonly len: Array<number> }>()
 
-/** The arc-length table: cumulative length at 16 samples per segment, built once per outline. */
 const table = (o: Outline) => {
   const known = tables.get(o)
   if (known !== undefined) return known
@@ -326,10 +312,8 @@ const table = (o: Outline) => {
   return out
 }
 
-/** An outline's length in px, by arc length. */
 export const length = (o: Outline): number => table(o).len.at(-1) ?? 0
 
-/** Where along an outline a length falls: the segment's index plus the parameter within it. */
 const locate = (o: Outline, d: number): number => {
   const { at, len } = table(o)
   let [lo, hi] = [0, len.length - 1]
@@ -370,20 +354,17 @@ export const trim = (o: Outline, from: number, to: number): Outline => {
   return { points: [point.x, point.y], closed: false }
 }
 
-/** A placement as a matrix: scaled, then turned clockwise, then moved to its origin. */
 const placed = (p: Scene.Placement): Matrix => {
   const [c, s] = [Math.cos(rad(p.rotate)) * p.scale, Math.sin(rad(p.rotate)) * p.scale]
   return [c, s, -s, c, p.x, p.y]
 }
 
-/** The placement of a drawing at `inner` inside a drawing at `outer`. */
 export const compose = (outer: Scene.Placement, inner: Scene.Placement): Scene.Placement => ({
   ...apply(placed(outer), inner.x, inner.y),
   scale: outer.scale * inner.scale,
   rotate: outer.rotate + inner.rotate
 })
 
-/** A drawing's point, or outline, in the space a placement maps it into. */
 export function toSpace(placement: Scene.Placement, point: Point): Point
 export function toSpace(placement: Scene.Placement, outline: Outline): Outline
 export function toSpace(placement: Scene.Placement, value: Point | Outline): Point | Outline {
@@ -395,7 +376,6 @@ export function toSpace(placement: Scene.Placement, value: Point | Outline): Poi
   }
 }
 
-/** A point of the placed space back in the drawing's coordinates. */
 export const fromSpace = (placement: Scene.Placement, point: Point): Point => {
   const [c, s] = [Math.cos(rad(placement.rotate)), Math.sin(rad(placement.rotate))]
   const [dx, dy] = [(point.x - placement.x) / placement.scale, (point.y - placement.y) / placement.scale]
@@ -409,7 +389,6 @@ export const empty = (width: number, height: number): Scene.Scene => ({
   look: "standard", palette: {}, engine: "none", layout: [], points: {}
 })
 
-/** A page's boxes as a scene: each box a `Rect` whose id and part are the box's id, labelled by its name or text. */
 export const fromPage = (boxes: ReadonlyArray<Scene.PageBox>, space: "viewport" | "document"): Scene.Scene => {
   const marks = boxes.map((b): Mark => ({
     _tag: "Rect",
@@ -423,12 +402,9 @@ export const fromPage = (boxes: ReadonlyArray<Scene.PageBox>, space: "viewport" 
   return { ...empty(all.x + all.width, all.y + all.height), type: "page", marks }
 }
 
-/** Every addressable part with its key, role, label and box, in reading order. */
 export const parts = (scene: Scene.Scene) => {
   const by = new Map<string, Array<Mark>>()
-  for (const m of scene.marks) {
-    for (const p of new Set([m.part, ...(m.parts ?? [])])) if (p !== undefined) add(by, p, m)
-  }
+  for (const m of scene.marks) for (const p of new Set([m.part, ...(m.parts ?? [])])) if (p !== undefined) add(by, p, m)
   return [...by].flatMap(([part, marks]) => {
     const main = marks.find((m) => m._tag !== "Text") ?? marks[0]
     const text = marks.find((m): m is Scene.Text => m._tag === "Text")
@@ -442,24 +418,20 @@ export const parts = (scene: Scene.Scene) => {
 
 const picks = (m: Mark, ids: ReadonlyArray<string>) => ids.includes(m.id) || ids.some((id) => shows(m, id))
 
-/** The box around some marks (by mark id or part key) plus padding. */
 export const frame = (scene: Scene.Scene, ids: ReadonlyArray<string>, padding = 0): Box => {
   const b = bounds(scene.marks.filter((m) => picks(m, ids)))
   return { x: b.x - padding, y: b.y - padding, width: b.width + padding * 2, height: b.height + padding * 2 }
 }
 
-/** Top edges of boxes and shapes, left to right: surfaces a character can stand on. */
 export const surfaces = (scene: Scene.Scene) =>
   scene.marks
     .filter((m) => (m.role === "node" || m.role === "group") && m._tag !== "Text" && finite(flat(m).box))
     .map((m) => ({ id: m.id, b: flat(m).box }))
-    .map(({ id, b }) => ({ id, from: { x: b.x, y: b.y }, to: { x: b.x + b.width, y: b.y } }))
+    .map(({ b, id }) => ({ id, from: { x: b.x, y: b.y }, to: { x: b.x + b.width, y: b.y } }))
     .sort((a, b) => a.from.x - b.from.x)
 
-/** Marks deformed after layout, by mark id or part key, labels included; nothing is laid out again. */
 export const deform = (scene: Scene.Scene, ids: ReadonlyArray<string>, by: Scene.Deform): Scene.Scene => {
   const [c, s, o] = [Math.cos(rad(by.angle)), Math.sin(rad(by.angle)), by.origin]
-  // Move the origin to 0, turn the axis flat, scale and skew, turn back, move back.
   const steps: ReadonlyArray<Matrix> = [
     [1, 0, 0, 1, o.x, o.y],
     [c, s, -s, c, 0, 0],
@@ -475,7 +447,6 @@ export const deform = (scene: Scene.Scene, ids: ReadonlyArray<string>, by: Scene
   }
 }
 
-/** The same scene in a look whose change only paints; swatches the look does not name are kept. */
 export const repaint = (scene: Scene.Scene, look: Look.Look): Scene.Scene => {
   const palette: Record<string, Scene.Swatch> = { ...scene.palette }
   const used = scene.marks.flatMap((m) => [m.paint?.fill, m.paint?.stroke])
@@ -489,7 +460,6 @@ export const repaint = (scene: Scene.Scene, look: Look.Look): Scene.Scene => {
 const overlaps = (a: Box, b: Box, s = 0.5) =>
   a.x < b.x + b.width - s && b.x < a.x + a.width - s && a.y < b.y + b.height - s && b.y < a.y + a.height - s
 
-/** Whether segments AB and CD cross. */
 const meets = (ax: number, ay: number, bx: number, by: number, cx: number, cy: number, dx: number, dy: number) => {
   const den = (bx - ax) * (dy - cy) - (by - ay) * (dx - cx)
   const t = ((cx - ax) * (dy - cy) - (cy - ay) * (dx - cx)) / den
@@ -498,14 +468,12 @@ const meets = (ax: number, ay: number, bx: number, by: number, cx: number, cy: n
   return u >= 0 && u <= 1
 }
 
-/** A polyline's chords sixteen at a time (32 numbers): each span's least and greatest x and y, kept once a line. */
 const SPAN = 32
 const spans = /*#__PURE__*/ new WeakMap<ReadonlyArray<number>, ReadonlyArray<number>>()
 const spansOf = (p: ReadonlyArray<number>): ReadonlyArray<number> => {
   const known = spans.get(p)
   if (known !== undefined) return known
   const out: Array<number> = []
-  // A span's last chord ends at the next span's first point; Math.min and Math.max keep a NaN.
   for (let i = 0; i < p.length; i += SPAN) {
     const q = p.slice(i, i + SPAN + 2)
     const [x, y] = [q.filter((_, j) => j % 2 === 0), q.filter((_, j) => j % 2 === 1)]
@@ -515,38 +483,34 @@ const spansOf = (p: ReadonlyArray<number>): ReadonlyArray<number> => {
   return out
 }
 
-/**
- * Whether a polyline crosses a box: a point inside, or a chord across one of its diagonals. A chord whose own box
- * misses the box has neither, so it is passed by unmeasured, and so is a span of chords whose box misses it.
- */
 const crosses = (p: ReadonlyArray<number>, b: Box): boolean => {
   const [x1, y1, s] = [b.x + b.width, b.y + b.height, spansOf(p)]
   const at = (k: number) => s[k] ?? NaN
+  const miss = (ax: number, ay: number, bx: number, by: number) => bx < b.x || ax > x1 || by < b.y || ay > y1
   for (let i = 0; i + 1 < p.length; i += 2) {
     const k = (4 * i) / SPAN
-    if (i % SPAN === 0 && (at(k + 2) < b.x || at(k) > x1 || at(k + 3) < b.y || at(k + 1) > y1)) {
+    if (i % SPAN === 0 && miss(at(k), at(k + 1), at(k + 2), at(k + 3))) {
       i += SPAN - 2
       continue
     }
-    const [ax, ay, bx, by] = [p[i] ?? 0, p[i + 1] ?? 0, p[i + 2] ?? p[i] ?? 0, p[i + 3] ?? p[i + 1] ?? 0]
-    if (Math.max(ax, bx) < b.x || Math.min(ax, bx) > x1 || Math.max(ay, by) < b.y || Math.min(ay, by) > y1) continue
-    const within = ax >= b.x && ax <= x1 && ay >= b.y && ay <= y1
-    if (within || meets(ax, ay, bx, by, b.x, b.y, x1, y1) || meets(ax, ay, bx, by, b.x, y1, x1, b.y)) return true
+    const [ax, ay] = [p[i] ?? 0, p[i + 1] ?? 0]
+    const [bx, by] = [p[i + 2] ?? ax, p[i + 3] ?? ay]
+    if (miss(Math.min(ax, bx), Math.min(ay, by), Math.max(ax, bx), Math.max(ay, by))) continue
+    if (
+      !miss(ax, ay, ax, ay) ||
+      meets(ax, ay, bx, by, b.x, b.y, x1, y1) ||
+      meets(ax, ay, bx, by, b.x, y1, x1, b.y)
+    ) return true
   }
   return false
 }
 
-/**
- * Inside a mark with no transform, by its geometry: a rectangle's box, an ellipse's equation, a closed path's outline
- * flattened only near the point; undefined in a rounded corner, where only the outline tells.
- */
 const within = (m: Mark, at: Point): boolean | undefined => {
   if (m.transform !== undefined || m._tag === "Text" || m._tag === "Icon") return undefined
-  // A cubic whose control points' box is clear of the point crosses a ray from it as often, oddly or evenly, as its
-  // chord does, both lying in that box: only the cubics near the point are flattened.
   const near = (c: ReadonlyArray<number>) => overlaps(boxOf(c), around(at), -1)
-  const path = m._tag === "Path" && m.outline.closed && near(m.outline.points)
-  if (m._tag === "Path") return path && inside(flatten(m.outline, undefined, near), at.x, at.y)
+  if (m._tag === "Path") {
+    return m.outline.closed && near(m.outline.points) && inside(flatten(m.outline, undefined, near), at.x, at.y)
+  }
   if (m._tag === "Ellipse") return ((at.x - m.cx) / m.rx) ** 2 + ((at.y - m.cy) / m.ry) ** 2 <= 1
   const [dx, dy] = [Math.min(at.x - m.x, m.x + m.width - at.x), Math.min(at.y - m.y, m.y + m.height - at.y)]
   return dx < 0 || dy < 0 ? false : dx >= (m.radius ?? 0) || dy >= (m.radius ?? 0) ? true : undefined
@@ -556,7 +520,6 @@ const center = (b: Box): Point => ({ x: b.x + b.width / 2, y: b.y + b.height / 2
 const schemesOf = (palette: Scene.Scene["palette"]) =>
   Object.values(palette).some((s) => s.dark !== undefined) ? (["light", "dark"] as const) : (["light"] as const)
 
-/** A box the mark lies within, from its outline's control points where it has no transform: nothing flattened. */
 const loose = (m: Mark): Box =>
   m.transform !== undefined || (m._tag !== "Path" && m._tag !== "Ellipse")
     ? boxed(m)
@@ -565,27 +528,15 @@ const loose = (m: Mark): Box =>
     : boxOf(m.outline.points)
 
 const filled = (f: string | undefined) => f !== undefined && f !== "none" && f !== "transparent"
-
-/** Whether a mark is a filled shape over a point, hiding what is drawn before it. */
 const covers = (m: Mark | undefined, at: Point) =>
   m !== undefined && m._tag !== "Text" && filled(m.paint?.fill) &&
   (within(m, at) ?? (flat(m).closed && inside(flat(m).points, at.x, at.y)))
 
-/** Roles whose shapes words may lie on: a region (a group, a lane), the grid and axes, and a link's band (sankey's). */
 const GROUND: ReadonlySet<Scene.Role> = /*#__PURE__*/ new Set(["group", "lane", "grid", "axis", "edge"])
-
-/** A part's filled shape that words of another part may not lie on (not text: the caller asks of shapes alone). */
 const body = (o: Mark) => filled(o.paint?.fill) && !GROUND.has(o.role) && o.part !== undefined
-
-/** Composite ground colour of filled shapes in drawing order over `canvas`. */
 const groundOn = (under: ReadonlyArray<Mark>, colour: (c: string) => string) =>
   under.reduce((on, o) => Color.over(colour(o.paint?.fill ?? "canvas"), on, o.paint?.opacity), colour("canvas"))
 
-/**
- * For each label of a scene, the topmost shape of another part its words lie over: a `body` whose box meets their ink
- * and covers the middle of their overlap or halfway to a corner, unhidden by anything drawn later except the words' own
- * backing, unless it encloses the words' part.
- */
 const shapesUnder = (scene: Scene.Scene, can: ReadonlyArray<number>) => {
   const [marks, bodies, boxAt] = [scene.marks, new Array<number>(), new Array<Box | undefined>()]
   can.forEach((c, j) => {
@@ -599,10 +550,7 @@ const shapesUnder = (scene: Scene.Scene, can: ReadonlyArray<number>) => {
   const middle = (part: string) => {
     if (!middles.has(part)) {
       const own = marks.filter((k) => k.part === part && k._tag !== "Text").map(loose)
-      middles.set(
-        part,
-        own.length === 0 ? undefined : center(boxOf(own.flatMap((c) => [c.x, c.y, c.x + c.width, c.y + c.height])))
-      )
+      middles.set(part, own.length === 0 ? undefined : center(boxOf(cornersOf(own))))
     }
     return middles.get(part)
   }
@@ -655,10 +603,8 @@ export const overlapsOf = (scene: Scene.Scene): ReadonlyArray<Problem.Problem> =
   const out: Array<Problem.Problem> = []
   const boxes: Array<Box> = []
   const box = (j: number, mark: Mark) => (boxes[j] ??= boxed(mark))
-  // A line's curve lies within its control points, so their box rules out a line far off without flattening it.
   const hulls: Array<Box> = []
   const order = [...scene.marks.keys()]
-  // What a label can overlap, by index: 1 for a text, 2 for an open line, 3 for a part's shape (`shapesUnder`'s).
   const can = scene.marks.map((o) =>
     o._tag === "Text" ? 1 : o._tag === "Path" && !o.outline.closed ? 2 : body(o) ? 3 : 0
   )
@@ -670,9 +616,7 @@ export const overlapsOf = (scene: Scene.Scene): ReadonlyArray<Problem.Problem> =
     const b = box(i, m)
     if (!finite(b)) continue
     const centre = center(b)
-    // Overlaps alone in a small scene: every mark before the label, which needs no grid (and no shape's box).
     const behind = scene.marks.length > 128 ? candidates(scene, b, 0).filter((j) => j < i) : order.slice(0, i)
-    // The topmost filled shape under the label's centre (-1 for none), found once when first asked.
     let top: number | undefined
     const over = () => (top ??= behind.findLast((k) => covers(scene.marks[k], centre)) ?? -1)
     for (const j of behind) {
@@ -691,11 +635,7 @@ export const overlapsOf = (scene: Scene.Scene): ReadonlyArray<Problem.Problem> =
   return out
 }
 
-/**
- * Checks any scene, whatever drew it: duplicate ids, non-finite numbers, marks outside the scene, text over text,
- * over lines or over another part's shape, text under the floor (11 px at the scene's scale), press targets under
- * 24 px, and text contrast against what it sits on, in each scheme the palette has.
- */
+/** Checks any scene: duplicate ids, non-finite/outside marks, overlaps, small text/targets, and text contrast. */
 export const lint = (scene: Scene.Scene): ReadonlyArray<Problem.Problem> => {
   const out: Array<Problem.Problem> = []
   const colour = (token: string, scheme: "light" | "dark") => {
@@ -703,22 +643,7 @@ export const lint = (scene: Scene.Scene): ReadonlyArray<Problem.Problem> => {
     return swatch === undefined ? token : scheme === "dark" ? swatch.dark ?? swatch.light : swatch.light
   }
   const [schemes, ids] = [schemesOf(scene.palette), new Set<string>()]
-  for (const [i, m] of scene.marks.entries()) {
-    if (ids.has(m.id)) report(out, "duplicate-id", m, `mark id ${m.id} is used twice`, { severity: "error" })
-    ids.add(m.id)
-    const b = boxed(m)
-    if (!finite(b)) {
-      report(out, "wrong-value", m, `mark ${m.id} has a number that is not finite`, { severity: "error" })
-      continue
-    }
-    if (b.x < -1 || b.y < -1 || b.x + b.width > scene.width + 1 || b.y + b.height > scene.height + 1) {
-      report(out, "wrong-value", m, `mark ${m.id} runs outside the scene`, { severity: "error" })
-    }
-    const small = Math.min(b.width, b.height) * scene.fit.scale < 24
-    if (m._tag !== "Text" && (m.role === "node" || m.role === "handle") && m.part !== undefined && small) {
-      report(out, "small-target", m, `${m.id} is under 24 px to press`)
-    }
-    if (m._tag !== "Text") continue
+  const checkText = (i: number, m: Scene.Text, b: Box) => {
     const size = m.font.size * scene.fit.scale
     if (size < 11) report(out, "small-text", m, `${m.id} is ${size.toFixed(1)} px, under 11`)
     const centre = center(b)
@@ -737,15 +662,28 @@ export const lint = (scene: Scene.Scene): ReadonlyArray<Problem.Problem> => {
       }
     }
   }
+  for (const [i, m] of scene.marks.entries()) {
+    if (ids.has(m.id)) report(out, "duplicate-id", m, `mark id ${m.id} is used twice`, { severity: "error" })
+    ids.add(m.id)
+    const b = boxed(m)
+    if (!finite(b)) {
+      report(out, "wrong-value", m, `mark ${m.id} has a number that is not finite`, { severity: "error" })
+      continue
+    }
+    if (b.x < -1 || b.y < -1 || b.x + b.width > scene.width + 1 || b.y + b.height > scene.height + 1) {
+      report(out, "wrong-value", m, `mark ${m.id} runs outside the scene`, { severity: "error" })
+    }
+    if (m._tag === "Text") checkText(i, m, b)
+    else if (
+      (m.role === "node" || m.role === "handle") && m.part !== undefined &&
+      Math.min(b.width, b.height) * scene.fit.scale < 24
+    ) {
+      report(out, "small-target", m, `${m.id} is under 24 px to press`)
+    }
+  }
   return [...out, ...overlapsOf(scene)]
 }
 
-/**
- * Where a mark's colour is judged, against what lies under it: a label's words and a filled shape's border at its
- * centre, a line (an open path, or an outline drawn unfilled) at the middle of a segment in its first, middle and
- * last thirds. A gridline is exempt, and so is a stroke in the canvas colour (a casing or a ring, which draws the
- * ground over what it crosses) or in its shape's own fill (which draws no edge).
- */
 const spots = (m: Mark): { readonly line: boolean; readonly at: ReadonlyArray<Point> } | undefined => {
   const { fill, stroke, strokeWidth = 1 } = m.paint ?? {}
   const text = m._tag === "Text"
@@ -759,11 +697,7 @@ const spots = (m: Mark): { readonly line: boolean; readonly at: ReadonlyArray<Po
   return n < 1 ? undefined : { line: true, at: [...ks].map((k) => apply(m.transform, mid(k, 0), mid(k, 1))) }
 }
 
-/**
- * Words (4.5:1) and lines or borders (3:1) on an author's colours (WCAG 1.4.3, 1.4.11), run in every draw's finish:
- * look colours pick the first readable token (text / edge / strong / textOnAccent / black / white), author colours are
- * kept and reported `low-contrast` once a part; scenes with only palette tokens return at once.
- */
+/** Words (4.5:1) and lines/borders (3:1) on authored colours (WCAG 1.4.3, 1.4.11), run in every draw's finish. */
 export const legible = (scene: Scene.Scene, look: Look.Look): [Scene.Scene, Array<Problem.Problem>] => {
   const named = (c: string | undefined, by = scene.palette) => c === undefined || c === "none" || Object.hasOwn(by, c)
   if (scene.marks.every((m) => named(m.paint?.fill) && named(m.paint?.stroke))) return [scene, []]
@@ -779,26 +713,43 @@ export const legible = (scene: Scene.Scene, look: Look.Look): [Scene.Scene, Arra
   const authored = scene.marks.flatMap((m, j) =>
     m._tag === "Text" || named(m.paint?.fill) ? [] : [{ j, m, box: loose(m) }]
   )
-  for (const [i, first] of scene.marks.entries()) {
-    const m = marks[i] ?? first
-    const text = m._tag === "Text"
-    const ink = text && m.paint?.fill === "ink"
-    const c = text ? (ink ? "text" : m.paint?.fill ?? "text") : m.paint?.stroke ?? "none"
-    const isLook = named(c, palette) && !ink
-    const where = isLook && (authored[0]?.j ?? i) >= i ? undefined : spots(m)
-    if (where === undefined) continue
-    const box = loose(m)
-    const near = isLook ? authored.filter((a) => a.j < i && overlaps(a.box, box, -1)) : []
-    if (isLook && !where.at.some((q) => near.some((a) => covers(a.m, q)))) continue
+  const groundsOf = (i: number, m: Mark, where: { readonly line: boolean; readonly at: ReadonlyArray<Point> }) => {
     const r = (m.paint?.strokeWidth ?? 1) / 2 + 1
     const onEdge = (o: Mark, q: Point) =>
       [[r, 0], [-r, 0], [0, r], [0, -r]].some(([dx = 0, dy = 0]) => !covers(o, { x: q.x + dx, y: q.y + dy }))
-    const grounds = where.at.map((q) => {
+    return where.at.map((q) => {
       const under = scene.marks.slice(0, i).filter((o) =>
         covers(o, q) && !(where.line && m.part !== undefined && o.part === m.part && onEdge(o, q))
       )
       return schemes.map((s) => groundOn(under, (k) => colour(k, s)))
     })
+  }
+  const applyPick = (i: number, m: Mark, c: string, picks: ReadonlyArray<string>) => {
+    const text = m._tag === "Text"
+    const [l = c, d = c] = [picks[0], picks.at(-1)]
+    const [light, dark] = [colour(l, "light"), colour(d, "dark")]
+    const token = l === d ? l : `ink-${(light + dark).replace(/\W/g, "")}`
+    if (!token.startsWith("#")) palette[token] ??= swatch(token) ?? { light, dark }
+    const swap = (x?: string) => (x === c ? token : x)
+    marks[i] = { ...m, paint: { ...m.paint, ...(text ? { fill: token } : { stroke: swap(m.paint?.stroke) }) } }
+    if (text || m.part === undefined) return
+    for (let j = i + 1; marks[j]?.part === m.part; j++) {
+      const o = marks[j]
+      if (o?.paint !== undefined && o._tag !== "Text") {
+        marks[j] = { ...o, paint: { ...o.paint, fill: swap(o.paint.fill), stroke: swap(o.paint.stroke) } }
+      }
+    }
+  }
+  const check = (
+    i: number,
+    m: Mark,
+    where: NonNullable<ReturnType<typeof spots>>,
+    c: string,
+    canSwap: boolean,
+    ink: boolean
+  ) => {
+    const text = m._tag === "Text"
+    const grounds = groundsOf(i, m, where)
     const [floor, border] = [text ? 4.5 : 3, !text && !where.line && m.paint?.fill !== undefined]
     const score = (k: string, s: number): readonly [number, string] => {
       let [min, bg] = [Infinity, grounds[0]?.[s] ?? ""]
@@ -810,14 +761,12 @@ export const legible = (scene: Scene.Scene, look: Look.Look): [Scene.Scene, Arra
       return [min, bg]
     }
     const short = (k: string, s: number) => score(k, s)[0] < floor && !(border && score(m.paint?.fill ?? "", s)[0] >= 3)
-    if (!ink && schemes.every((_, s) => !short(c, s))) continue
-    const tried = isLook || ink
-      ? [c, ...(text ? ["text"] : ["edge", "strong"]), "textOnAccent", "#000000", "#ffffff"]
-      : [c]
+    if (!ink && schemes.every((_, s) => !short(c, s))) return
+    const tried = canSwap ? [c, ...(text ? ["text"] : ["edge", "strong"]), "textOnAccent", "#000000", "#ffffff"] : [c]
     const picks = schemes.map((_, s) =>
       tried.find((t) => !short(t, s)) ?? tried.reduce((a, b) => (score(b, s)[0] > score(a, s)[0] ? b : a))
     )
-    const s = picks.findIndex((t, s) => short(t, s))
+    const s = picks.findIndex((t, idx) => short(t, idx))
     const [k = c, at] = [picks[s], m.part ? `/${m.part}` : ""]
     if (s >= 0 && !said.has(`${floor}${at}`)) {
       const [r, on] = score(k, s)
@@ -829,19 +778,22 @@ export const legible = (scene: Scene.Scene, look: Look.Look): [Scene.Scene, Arra
       })
       said.add(`${floor}${at}`)
     }
-    if (tried.length === 1) continue
-    const [l = c, d = c] = [picks[0], picks.at(-1)]
-    const [light, dark] = [colour(l, "light"), colour(d, "dark")]
-    const token = l === d ? l : `ink-${(light + dark).replace(/\W/g, "")}`
-    if (!token.startsWith("#")) palette[token] ??= swatch(token) ?? { light, dark }
-    const swap = (x?: string) => (x === c ? token : x)
-    for (let j = i; j === i || (!text && m.part !== undefined && marks[j]?.part === m.part); j++) {
-      const o = marks[j]
-      if (o === undefined || (j > i && (o.paint === undefined || o._tag === "Text"))) continue
-      const fill = text ? token : j > i ? swap(o.paint?.fill) : o.paint?.fill
-      marks[j] = { ...o, paint: { ...o.paint, fill, ...(!text && { stroke: swap(o.paint?.stroke) }) } }
-    }
+    if (canSwap) applyPick(i, m, c, picks)
   }
+  scene.marks.forEach((first, i) => {
+    const m = marks[i] ?? first
+    const text = m._tag === "Text"
+    const ink = text && m.paint?.fill === "ink"
+    const c = text ? (ink ? "text" : m.paint?.fill ?? "text") : m.paint?.stroke ?? "none"
+    const isLook = named(c, palette) && !ink
+    const where = isLook && (authored[0]?.j ?? i) >= i ? undefined : spots(m)
+    if (where === undefined) return
+    const box = loose(m)
+    if (isLook && !where.at.some((q) => authored.some((a) => a.j < i && overlaps(a.box, box, -1) && covers(a.m, q)))) {
+      return
+    }
+    check(i, m, where, c, isLook || ink, ink)
+  })
   return [{ ...scene, marks, palette }, problems]
 }
 
@@ -858,8 +810,12 @@ export const move = (m: Mark, dx: number, dy: number): Mark => {
       return { ...m, cx: m.cx + dx, cy: m.cy + dy }
     case "Path":
       return { ...m, outline: { ...m.outline, points: m.outline.points.map((v, i) => v + (i % 2 === 0 ? dx : dy)) } }
-    default:
+    case "Rect":
+    case "Text":
+    case "Icon":
       return { ...m, x: m.x + dx, y: m.y + dy }
+    default:
+      return m satisfies never
   }
 }
 
@@ -885,16 +841,14 @@ export const safeHref = (href: string): string | undefined => {
 }
 
 /** Path data for an outline; a cubic whose handles lie on its chord is written as a line. */
-export const pathData = ({ points: p, closed }: Scene.Outline): string => {
+export const pathData = ({ closed, points: p }: Scene.Outline): string => {
   const v = (i: number) => p[i] ?? 0
   let d = p.length < 2 ? "" : `M${num(v(0))} ${num(v(1))}`
   for (let i = 2; i + 5 < p.length; i += 6) {
     const [x0, y0, x1, y1] = [v(i - 2), v(i - 1), v(i + 4), v(i + 5)]
     const off = (j: number) =>
       Math.abs((x1 - x0) * (v(j + 1) - y0) - (y1 - y0) * (v(j) - x0)) > 0.01 * Math.max(1, Math.hypot(x1 - x0, y1 - y0))
-    d += off(i) || off(i + 2)
-      ? `C${p.slice(i, i + 6).map(num).join(" ")}`
-      : `L${num(x1)} ${num(y1)}`
+    d += off(i) || off(i + 2) ? `C${p.slice(i, i + 6).map(num).join(" ")}` : `L${num(x1)} ${num(y1)}`
   }
   return closed && d !== "" ? d + "Z" : d
 }

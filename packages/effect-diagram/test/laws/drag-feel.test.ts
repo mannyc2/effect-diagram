@@ -22,6 +22,7 @@ import { Sequence } from "effect-diagram/types/sequence"
 import { Timeline } from "effect-diagram/types/timeline"
 import { Treemap } from "effect-diagram/types/treemap"
 import { TreeView } from "effect-diagram/types/treeview"
+import { XyChart } from "effect-diagram/types/xychart"
 import * as Effect from "effect/Effect"
 import { branching, free, nested } from "../drag-models.ts"
 
@@ -66,8 +67,8 @@ describe("the feel laws, by the drag fuzzer", () => {
       expectAll(results, ["reach", "still", "blend"])
     }).pipe(Effect.provide(Testing.fixedText())), 120_000)
 
-  // The types whose drags reach a state: pie's and sankey's values and quadrant's points are varies; xychart, radar
-  // and venn drag nothing.
+  // The types whose drags reach a state: pie's and sankey's values, quadrant's points and single-series xychart rows
+  // are varies; radar and venn drag nothing.
   const feel = <M, E>(name: string, type: Diagram.Diagram<M, E>) =>
     it.effect(`hold for ${name}'s generated drags, on its example and generated models`, () =>
       Effect.gen(function*() {
@@ -87,4 +88,5 @@ describe("the feel laws, by the drag fuzzer", () => {
   feel("Timeline", Timeline)
   feel("Treemap", Treemap)
   feel("TreeView", TreeView)
+  feel("XyChart", XyChart)
 })

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Data from "effect-diagram/Data"
 import * as Diagram from "effect-diagram/Diagram"
+import * as Drag from "effect-diagram/Drag"
 import * as Mermaid from "effect-diagram/Mermaid"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
@@ -9,6 +10,7 @@ import type { Model_ as Model } from "effect-diagram/types/xychart"
 import { mermaid } from "effect-diagram/types/xychart/mermaid"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
+import * as Engine from "../src/internal/dragStart.ts"
 import docs from "./corpus/xychart-docs.json" with { type: "json" }
 
 const read = (text: string) => {
@@ -280,4 +282,56 @@ describe("XyChart", () => {
       ["warning", "/series/#3"]
     ])
   })
+
+  it.effect("drags a single-series bar or line point along the value axis, keeping multi-series rows untouched", () =>
+    Effect.scoped(Effect.gen(function*() {
+      const settle = (n: number) =>
+        Effect.gen(function*() {
+          for (let i = 0; i < n; i++) yield* Effect.yieldNow
+        })
+      const dragRow = (model: Model, row: string, dx: number, dy: number) =>
+        Effect.gen(function*() {
+          const { scene } = yield* Diagram.draw(XyChart)(model, { width: 768 })
+          const b = Scene.bounds([mark(scene, `rows/${row}.#0`)])
+          const at = { x: b.x + b.width / 2, y: b.y + b.height / 2 }
+          const session = yield* Engine.start(XyChart, model, scene, { collection: "rows", id: row }, at)
+          for (let k = 1; k <= 12; k++) {
+            yield* session.move({ x: at.x + (dx * k) / 12, y: at.y + (dy * k) / 12 })
+            yield* settle(60)
+          }
+          return { reach: Drag.reach(session.spec).map((c) => c.key), drop: yield* session.drop }
+        })
+      const valOf = (drop: Drag.Choice | undefined, path: string) => {
+        const op = drop?.patch.find((o) => o.path === path)
+        return op !== undefined && "value" in op && typeof op.value === "number" ? op.value : Number.NaN
+      }
+      // Single-series bar on a fixed axis: pulling up raises the value; pulling far past stops at y.max.
+      const bars: Model = {
+        y: { min: 0, max: 100 },
+        series: [{ kind: "bar" }],
+        rows: [{ label: "Q1", values: [25] }, { label: "Q2", values: [50] }, { label: "Q3", values: [75] }]
+      }
+      const up = yield* dragRow(bars, "Q1", 0, -60)
+      expect(up.reach).toEqual(["value:20", "value:30"])
+      expect(up.drop?.gesture).toBe("value")
+      expect(valOf(up.drop, "/rows/Q1/values/0")).toBeGreaterThan(40)
+      const capped = yield* dragRow(bars, "Q1", 0, -600)
+      expect(valOf(capped.drop, "/rows/Q1/values/0")).toBe(100)
+      // Single-series dense line (bare dots): pulling up raises that point's value.
+      const line: Model = {
+        x: { min: 0, max: 49 },
+        series: [{ kind: "line" }],
+        rows: Array.from({ length: 50 }, (_, i) => ({ label: String(i), values: [315 + i * 2] }))
+      }
+      const pulled = yield* dragRow(line, "25", 0, -40)
+      expect(pulled.drop?.gesture).toBe("value")
+      expect(valOf(pulled.drop, "/rows/25/values/0")).toBeGreaterThan(365)
+      // Multi-series chart: a row holds one value per series, so no single-value drag is offered.
+      const multi: Model = {
+        series: [{ kind: "bar" }, { kind: "line" }],
+        rows: [{ label: "Q1", values: [25, 30] }, { label: "Q2", values: [45, 40] }]
+      }
+      const kept = yield* dragRow(multi, "Q1", 0, -60)
+      expect([kept.reach, kept.drop]).toEqual([[], undefined])
+    })).pipe(Effect.provide(Testing.fixedText())))
 })

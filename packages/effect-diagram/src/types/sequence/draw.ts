@@ -426,7 +426,7 @@ const chips = (R: Rail, model: Sequence, people: ReadonlyArray<L.Participant>) =
   const used = L.usedOf(model)
   const hidden = (q: L.Participant) => model.options?.hideUnused === true && !used.has(q.id)
   for (const q of people.filter(hidden)) {
-    say(R, "omitted", "info", `/participants/${q.id}`, `${q.id} takes part in no step and is left out (hideUnused)`)
+    say(R, "omitted", "warning", `/participants/${q.id}`, `${q.id} takes part in no step and is left out (hideUnused)`)
   }
   const shown = people.filter((q) => !hidden(q))
   R.problems.push(...L.emptyBoxes(model, shown))
@@ -600,13 +600,13 @@ const list = (model: Sequence, context: Diagram.Context, extra: ReadonlyArray<Pr
     say(
       R,
       "omitted",
-      "info",
+      "warning",
       "/steps",
       "the list form does not draw where a message meets the outside (central connections)"
     )
   }
   if (model.options?.mirror === true) {
-    say(R, "omitted", "info", "/options/mirror", "the list form does not repeat the heads at the foot")
+    say(R, "omitted", "warning", "/options/mirror", "the list form does not repeat the heads at the foot")
   }
   const description = model.description ?? describe(model)
   const more = { title: model.title, description, given: context.width, palette: R.tints.palette, engine: "list" }

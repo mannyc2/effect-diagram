@@ -228,7 +228,7 @@ const known = (
     for (const [k, id] of list.entries()) {
       const fix = [{ op: "add" as const, path, value, description: `retargets ${id} to ${near(id)}, the nearest task` }]
       const message = `${f} names ${id}, which is no task, so it is dropped`
-      const p = { code: "dangling-ref", severity: "warning", at: `${path}/${k}`, message, span } as const
+      const p = { code: "gantt/dropped-ref", severity: "warning", at: `${path}/${k}`, message, span } as const
       if (!ids.has(id)) say(near(id) === undefined ? p : { ...p, fix })
     }
     const kept = list.filter((id) => ids.has(id))

@@ -32,7 +32,8 @@ export const Gantt = /*#__PURE__*/ (() =>
       { code: "gantt/no-name", severity: "warning", summary: "A task with no name." },
       { code: "gantt/backwards", severity: "warning", summary: "A task that ends before it starts." },
       { code: "gantt/vert-milestone", severity: "warning", summary: "A task that is both a line down the chart and a milestone: drawn as the line." },
-      { code: "gantt/tick-interval", severity: "warning", summary: "A tick interval that is not a count and a unit (1week, 2day): round steps are drawn.", fix: "removes it" }
+      { code: "gantt/tick-interval", severity: "warning", summary: "A tick interval that is not a count and a unit (1week, 2day): round steps are drawn.", fix: "removes it" },
+      { code: "gantt/dropped-ref", severity: "warning", summary: "An after or until that names no task, dropped on read.", fix: "retargets it to the nearest other task within reach" }
     ],
     guide: {
       use: "Work over time: tasks with dates or durations, what each waits on, milestones, grouped in sections.",

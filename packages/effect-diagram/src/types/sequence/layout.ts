@@ -143,7 +143,7 @@ export const numbering = (model: Sequence, keys: ReadonlyArray<string>) => {
   const done = () => {
     if (num.used || num.by === undefined) return
     const message = `the autonumber step ${num.by.slice(6)} numbers no message; it has no mark of its own`
-    problems.push(problem("omitted", "info", `/${num.by}`, message))
+    problems.push(problem("omitted", "warning", `/${num.by}`, message))
   }
   model.steps.forEach((s, i) => {
     if (s.type === "autonumber") {
@@ -198,7 +198,7 @@ const participants = (model: Sequence, problems: Array<Problem.Problem>): Array<
     }
     seen.add(p.id)
     if (model.options?.hideUnused === true && !used.has(p.id)) {
-      problems.push(problem("omitted", "info", at, `${p.id} takes part in no step and is left out (hideUnused)`))
+      problems.push(problem("omitted", "warning", at, `${p.id} takes part in no step and is left out (hideUnused)`))
       return false
     }
     if (p.box !== undefined && !boxIds.has(p.box)) {
@@ -307,7 +307,7 @@ export const emptyBoxes = (model: Sequence, drawn: ReadonlyArray<Participant>) =
       : [
         problem(
           "omitted",
-          "info",
+          "warning",
           pointer(["boxes", b.id]),
           `the box ${b.id} holds no participant drawn; it is not drawn`
         )
@@ -606,7 +606,7 @@ const place = (L: Lay): Plan => {
   placeWords(L, W, boxAt, r.nudges)
   placeFrames(L, W, lineY, (c) => shiftOf(c.key), boxAt)
   for (const key of L.frames.flatMap((f) => (f.w > 0 ? [] : [f.key, ...f.dividers.map((d) => d.key)]))) {
-    L.problems.push(problem("omitted", "info", `/${key}`, `${key.slice(6)} frames no participant; it is not drawn`))
+    L.problems.push(problem("omitted", "warning", `/${key}`, `${key.slice(6)} frames no participant; it is not drawn`))
   }
   const bottom = feet ? Math.max(endY, ...cols.map((c) => (c.destroyed === undefined ? endY + c.h : 0))) : endY
   for (const b of L.boxes) {

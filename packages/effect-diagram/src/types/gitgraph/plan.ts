@@ -91,7 +91,7 @@ export const plan = (m: GitGraph): Plan => {
     else if (first !== undefined) {
       const message = `commit ${keys[i]} has the id ${said}, as commit ${first} does: Mermaid keeps only the later`
       const fix = c.label === undefined ? {} : { fix: [{ op: "remove" as const, path: `${path}/label` }] }
-      problems.push(problem("duplicate-id", "warning", path, message, fix))
+      problems.push(problem("gitGraph/same-id", "warning", path, message, fix))
     }
   })
   const tips = new Map(lanes.map((id) => [id, head(id)]))

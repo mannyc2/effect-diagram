@@ -165,7 +165,7 @@ const lint = (model: Journey): ReadonlyArray<Problem.Problem> => {
       if (t.score >= 1 && t.score <= 5) return []
       const at = pointer(["tasks", keys[i] ?? String(i), "score"])
       const fix = [{ op: "replace" as const, path: at, value: t.score < 1 ? 1 : 5 }]
-      return [K.problem("wrong-value", "warning", at, `${t.name} scores ${t.score}, outside 1 to 5`, { fix })]
+      return [K.problem("journey/score", "warning", at, `${t.name} scores ${t.score}, outside 1 to 5`, { fix })]
     })
   ]
 }

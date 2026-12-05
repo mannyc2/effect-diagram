@@ -219,7 +219,7 @@ const tracksOf = (G: G, A: Axis, top: number): Rows => {
   rules.forEach((r, i) => {
     if (r._tag !== "Size" || (r.width === undefined && r.minWidth === undefined && r.aspect === undefined)) return
     G.problems.push(
-      K.problem("unmet", "info", `/layout/rules/${i}`, "a bar's width is its time; only a Size rule's height is drawn")
+      K.problem("unmet", "warning", `/layout/rules/${i}`, "a bar's width is its time; only a Size rule's height is drawn")
     )
   })
   const rowsTop = top + K.lineHeight(fonts.axis) + 4 * grid
@@ -322,7 +322,7 @@ const verts = (G: G, A: Axis, R: Rows, y0: number): number => {
       G.problems.push(
         K.problem(
           "omitted",
-          "info",
+          "warning",
           `/tasks/${p.keys[i]}`,
           `task ${p.keys[i]} is a line down the chart with no start; not drawn`
         )
@@ -373,7 +373,7 @@ const shade = (G: G, A: Axis, R: Rows, y0: number) => {
   const excluded = A.dated ? Dates.excluder(model, p.template) : undefined
   if (excluded !== undefined && (A.d1 - A.d0) / Time.DAY > 366 * 6) {
     G.problems.push(
-      K.problem("omitted", "info", "/excludes", "excluded days are not shaded on a chart of six years or more")
+      K.problem("omitted", "warning", "/excludes", "excluded days are not shaded on a chart of six years or more")
     )
   } else if (excluded !== undefined) {
     let run: number | undefined
@@ -395,7 +395,7 @@ const shade = (G: G, A: Axis, R: Rows, y0: number) => {
     const message = `the today line takes the look's colour; the style "${
       marker.slice(0, 60)
     }" is Mermaid's, kept and not drawn`
-    G.problems.push(K.problem("unhonored", "info", "/todayMarker", message))
+    G.problems.push(K.problem("unhonored", "warning", "/todayMarker", message))
   }
   const tx = A.x(p.today)
   if (model.today === undefined || marker === "off" || !A.dated || tx < A.px0 || tx > A.px1) return

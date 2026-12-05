@@ -417,24 +417,29 @@ describe("Layout.pick", () => {
     expect(Layout.pick([Layout.rail], { rules }, Layout.rail).problems).toEqual([])
   })
 
-  it("answers an unknown engine name with the nearest one as the fix", () => {
-    const { engine, problems } = Layout.pick([Layout.layered, Layout.grid], { engine: "gird" }, Layout.layered)
+  it("answers an unknown engine name with the engine that drew it so applying the fix keeps the drawing as drawn", () => {
+    const { engine, problems } = Layout.pick([Layout.layered, Layout.grid], { engine: "elk" }, Layout.layered)
     expect(engine).toBe(Layout.layered)
     expect(problems).toMatchObject([{
       code: "unknown-engine",
       at: "/layout/engine",
-      fix: [{ op: "replace", path: "/layout/engine", value: "grid" }]
+      message: "no engine named elk is available; drawn with layered",
+      fix: [{ op: "replace", path: "/layout/engine", value: "layered" }]
     }])
+    const typo = Layout.pick([Layout.layered, Layout.grid], { engine: "gird" }, Layout.layered)
+    expect(typo.engine).toBe(Layout.layered)
+    expect(typo.problems[0]?.fix).toEqual([{ op: "replace", path: "/layout/engine", value: "layered" }])
   })
 
-  it("chooses a group's engine the same way", () => {
+  it("chooses a group's engine the same way, naming the enclosing engine that drew it", () => {
     const { problems } = Layout.pick([Layout.layered, Layout.grid], {
-      rules: [{ _tag: "Group", group: "g", engine: "layred" }]
+      engine: "grid",
+      rules: [{ _tag: "Group", group: "g", engine: "elk" }]
     }, Layout.layered)
     expect(problems).toMatchObject([{
       code: "unknown-engine",
       at: "/layout/rules/0/engine",
-      fix: [{ op: "replace", value: "layered" }]
+      fix: [{ op: "replace", path: "/layout/rules/0/engine", value: "grid" }]
     }])
   })
 })

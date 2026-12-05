@@ -152,8 +152,16 @@ export interface Options<M> {
   readonly codes?: ReadonlyArray<Problem.TypeCodeInfo> | undefined
 }
 
-const attach = <S extends Schema.Top>(model: S, options: Options<S["Type"]>) => {
-  const members: Members<S["Type"]> = {
+export const make: {
+  // oxlint-disable-next-line typescript/no-explicit-any -- declared
+  <M>(options: Options<M>): <S extends Schema.Codec<M, any>>(model: S) => S & Members<M>
+  // oxlint-disable-next-line typescript/no-explicit-any -- declared
+  <S extends Schema.Codec<any, any>>(model: S, options: Options<S["Type"]>): S & Members<S["Type"]>
+} = /*#__PURE__*/ dual(2, <S extends Schema.Top>(model: S, options: Options<S["Type"]>) => {
+  const self = model.annotate({})
+  // Schemas are functions in Effect 4, so `name` is a read-only own property: define it before the members land.
+  Object.defineProperty(self, "name", { value: options.name, enumerable: true, configurable: true, writable: true })
+  return Object.assign(self, {
     [TypeId]: TypeId,
     name: options.name,
     drawing: options.drawing,
@@ -166,19 +174,8 @@ const attach = <S extends Schema.Top>(model: S, options: Options<S["Type"]>) => 
     table: options.table,
     drag: options.drag,
     codes: options.codes ?? []
-  }
-  const self = model.annotate({})
-  // Schemas are functions in Effect 4, so `name` is a read-only own property: define it before the members land.
-  Object.defineProperty(self, "name", { value: options.name, enumerable: true, configurable: true, writable: true })
-  return Object.assign(self, members)
-}
-
-export const make: {
-  // oxlint-disable-next-line typescript/no-explicit-any -- declared
-  <M>(options: Options<M>): <S extends Schema.Codec<M, any>>(model: S) => S & Members<M>
-  // oxlint-disable-next-line typescript/no-explicit-any -- declared
-  <S extends Schema.Codec<any, any>>(model: S, options: Options<S["Type"]>): S & Members<S["Type"]>
-} = /*#__PURE__*/ dual(2, attach)
+  })
+})
 
 export const isDiagram = (u: unknown): u is Any =>
   (typeof u === "object" || typeof u === "function") && u !== null && TypeId in u && u[TypeId] === TypeId
@@ -196,9 +193,8 @@ export const problems = <M, E>(self: Diagram<M, E>) =>
   input: unknown,
   options?: { readonly budget?: Partial<Kernel.Limits> | undefined }
 ): ReadonlyArray<Problem.Problem> => {
-  const found = Check.problems(self, input, options?.budget)
-  const model = found.model
-  return model === undefined ? found.problems : [...found.problems, ...self.lint.flatMap((lint) => lint(model))]
+  const { model, problems: found } = Check.problems(self, input, options?.budget)
+  return model === undefined ? found : [...found, ...self.lint.flatMap((lint) => lint(model))]
 }
 
 /**
@@ -229,10 +225,10 @@ const said = (catalog: Part.Catalog, name: string, model: unknown): string => {
     return n === 0 ? [] : [Keys.counted(n, spoken(one), spoken(key))]
   })
   const lead = catalog.collections.find((c) => c.role === "node") ?? catalog.collections[0]
-  const elements = Keys.elementsOf(doc, lead?.key ?? "")
-  const keys = Keys.keysOf(elements, colls.find((c) => c.key === lead?.key) ?? { key: "", id: "id" })
+  const elements = lead === undefined ? [] : Keys.elementsOf(doc, lead.key)
+  const keys = lead === undefined ? [] : Keys.keysOf(elements, colls.find((c) => c.key === lead.key) ?? lead)
   const labels = keys.flatMap((id, i) => {
-    const label = Keys.valueAt(elements[i], [lead?.label ?? ""])
+    const label = lead?.label === undefined ? undefined : Keys.valueAt(elements[i], [lead.label])
     return typeof label === "string" && label !== "" ? [label] : id.startsWith("#") ? [] : [id]
   })
   const words = spoken(name)
@@ -307,10 +303,14 @@ export const draw =
           SPAN
         )
         const unplaced = known.filter((w) => w.placed === undefined)
-        // Painting is a slice of its own after a layout that ran past half a slice.
-        const finish = Effect.sync(() => Pipeline.finish(self, model, p, fitted))
-        const paint = performance.now() - began > budget.sliceMs / 2 ? Effect.andThen(Effect.yieldNow, finish) : finish
-        if (unplaced.length === 0 || round === 31) return yield* Effect.withSpan(paint, "effect-diagram/paint", SPAN)
+        if (unplaced.length === 0 || round === 31) {
+          // Painting is a slice of its own after a layout that ran past half a slice.
+          const finish = Effect.sync(() => Pipeline.finish(self, model, p, fitted))
+          const paint = performance.now() - began > budget.sliceMs / 2
+            ? Effect.andThen(Effect.yieldNow, finish)
+            : finish
+          return yield* Effect.withSpan(paint, "effect-diagram/paint", SPAN)
+        }
         for (const w of unplaced) {
           w.placed = yield* Effect.withSpan(w.engine.effect(w.graph, w.spacing), "effect-diagram/engine", SPAN)
         }

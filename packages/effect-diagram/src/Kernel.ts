@@ -65,8 +65,8 @@ export const progress = <Out>(run: Plain.Run<Out>, name: string): Stream.Stream<
     const pull: Effect.Effect<readonly [Progress<Out>, void] | undefined, Problem.DiagramError> = Effect.suspend(() => {
       if (finished) return Effect.undefined
       const r = next()
-      if (r !== undefined && "over" in r) return Effect.fail(tooLarge(r))
       if (r !== undefined) {
+        if ("over" in r) return Effect.fail(tooLarge(r))
         finished = true
         return Effect.succeed([{ _tag: "Done", value: r.value, units: run.units }, undefined] as const)
       }

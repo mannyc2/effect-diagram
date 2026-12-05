@@ -34,7 +34,7 @@ export const combine: {
 } = /*#__PURE__*/ dual(2, (self: Patch, that: Patch): Patch => [...self, ...that])
 
 /** Concatenation as a Reducer: an undo history folds with it. */
-export const ReducerConcat: Reducer.Reducer<Patch> = /*#__PURE__*/ Reducer.make<Patch>((a, b) => [...a, ...b], empty)
+export const ReducerConcat: Reducer.Reducer<Patch> = /*#__PURE__*/ Reducer.make<Patch>(combine, empty)
 
 const encode = <M, E>(diagram: Diagram.Diagram<M, E>, model: M): unknown => {
   const r = Schema.encodeUnknownResult(diagram)(model)

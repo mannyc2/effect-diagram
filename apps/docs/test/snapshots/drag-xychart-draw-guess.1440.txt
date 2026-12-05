@@ -1,0 +1,56 @@
+xychart 960x528
+accent #3764cd #94b7fe
+border #808790 #6e757e
+canvas #ffffff #111418
+grid #dfe3e8 #2c3136
+text #1a2028 #eceff2
+text2 #535c66 #b5bbc2
+title Text 32 53.1 start "CO₂ at Mauna Loa, 1995–2025" widths=304.6 font=20/600 "Geist ED" fill=text
+series/annual.swatch Path 32 84 36 84 40 84 44 84 fill=none stroke=accent strokeWidth=2
+series/annual.text Text 52 88.3 start "Annual mean" widths=74 font=12/500 "Geist ED" fill=text2
+axis.value.title Text 32 112.3 start "ppm" widths=25.6 font=12/600 "Geist ED" fill=text2
+axis.category.title Text 495.9 492.3 middle "year" widths=25.8 font=12/600 "Geist ED" fill=text2
+grid.0 Path 63.7 430.2 351.8 430.2 639.9 430.2 928 430.2 fill=none stroke=grid strokeWidth=1
+axis.0 Text 55.7 434.5 end "360" widths=22.8 font=12/500 "Geist ED" fill=text2
+grid.1 Path 63.7 394.7 351.8 394.7 639.9 394.7 928 394.7 fill=none stroke=grid strokeWidth=1
+axis.1 Text 55.7 398.9 end "370" widths=21.9 font=12/500 "Geist ED" fill=text2
+grid.2 Path 63.7 359.1 351.8 359.1 639.9 359.1 928 359.1 fill=none stroke=grid strokeWidth=1
+axis.2 Text 55.7 363.4 end "380" widths=23.1 font=12/500 "Geist ED" fill=text2
+grid.3 Path 63.7 323.6 351.8 323.6 639.9 323.6 928 323.6 fill=none stroke=grid strokeWidth=1
+axis.3 Text 55.7 327.8 end "390" widths=22.8 font=12/500 "Geist ED" fill=text2
+grid.4 Path 63.7 288 351.8 288 639.9 288 928 288 fill=none stroke=grid strokeWidth=1
+axis.4 Text 55.7 292.3 end "400" widths=23.7 font=12/500 "Geist ED" fill=text2
+grid.5 Path 63.7 252.4 351.8 252.4 639.9 252.4 928 252.4 fill=none stroke=grid strokeWidth=1
+axis.5 Text 55.7 256.7 end "410" widths=20.5 font=12/500 "Geist ED" fill=text2
+grid.6 Path 63.7 216.9 351.8 216.9 639.9 216.9 928 216.9 fill=none stroke=grid strokeWidth=1
+axis.6 Text 55.7 221.1 end "420" widths=23.2 font=12/500 "Geist ED" fill=text2
+grid.7 Path 63.7 181.3 351.8 181.3 639.9 181.3 928 181.3 fill=none stroke=grid strokeWidth=1
+axis.7 Text 55.7 185.6 end "430" widths=23.1 font=12/500 "Geist ED" fill=text2
+grid.8 Path 63.7 145.8 351.8 145.8 639.9 145.8 928 145.8 fill=none stroke=grid strokeWidth=1
+axis.8 Text 55.7 150 end "440" widths=23.2 font=12/500 "Geist ED" fill=text2
+axis.base Path 63.7 448 351.8 448 639.9 448 928 448 fill=none stroke=border strokeWidth=1
+series/annual Path 63.7 426.8 82.9 423.3 102.1 419.9 121.3 416.4 140.5 410.9 159.7 405.4 178.9 399.9 198.1 396.6 217.4 393.3 236.6 390 255.8 384.5 275 378.9 294.2 373.4 313.4 368.7 332.6 363.9 351.8 359.2 371 354.4 390.2 349.6 409.4 344.8 428.6 340.5 447.8 336.2 467 331.9 486.2 327 505.5 322 524.7 317 543.9 311.2 563.1 305.4 582.3 299.6 601.5 294.5 620.7 289.5 639.9 284.4 659.1 277.6 678.3 270.8 697.5 264 716.7 258.2 735.9 252.4 755.1 246.6 774.3 240.9 793.6 235.3 812.8 229.7 832 224.1 851.2 218.6 870.4 213 889.6 205.6 908.8 198.2 928 190.8 fill=none stroke=accent strokeWidth=2
+rows/1995.annual Ellipse 63.7 426.8 3 3 fill=accent stroke=canvas strokeWidth=1
+rows/1997.annual Ellipse 121.3 416.4 3 3 fill=accent stroke=canvas strokeWidth=1
+rows/1999.annual Ellipse 178.9 399.9 3 3 fill=accent stroke=canvas strokeWidth=1
+rows/2001.annual Ellipse 236.6 390 3 3 fill=accent stroke=canvas strokeWidth=1
+rows/2003.annual Ellipse 294.2 373.4 3 3 fill=accent stroke=canvas strokeWidth=1
+rows/2005.annual Ellipse 351.8 359.2 3 3 fill=accent stroke=canvas strokeWidth=1
+rows/2007.annual Ellipse 409.4 344.8 3 3 fill=accent stroke=canvas strokeWidth=1
+rows/2009.annual Ellipse 467 331.9 3 3 fill=accent stroke=canvas strokeWidth=1
+rows/2011.annual Ellipse 524.7 317 3 3 fill=accent stroke=canvas strokeWidth=1
+rows/2013.annual Ellipse 582.3 299.6 3 3 fill=accent stroke=canvas strokeWidth=1
+rows/2015.annual Ellipse 639.9 284.4 3 3 fill=accent stroke=canvas strokeWidth=1
+rows/2017.annual Ellipse 697.5 264 3 3 fill=accent stroke=canvas strokeWidth=1
+rows/2019.annual Ellipse 755.1 246.6 3 3 fill=accent stroke=canvas strokeWidth=1
+rows/2021.annual Ellipse 812.8 229.7 3 3 fill=accent stroke=canvas strokeWidth=1
+rows/2023.annual Ellipse 870.4 213 3 3 fill=accent stroke=canvas strokeWidth=1
+rows/2025.annual Ellipse 928 190.8 3 3 fill=accent stroke=canvas strokeWidth=1
+axis.category.0 Text 92.5 468.3 middle "1996" widths=26.7 font=12/500 "Geist ED" fill=text2
+axis.category.1 Text 207.8 468.3 middle "2000" widths=31.8 font=12/500 "Geist ED" fill=text2
+axis.category.2 Text 323 468.3 middle "2004" widths=31.3 font=12/500 "Geist ED" fill=text2
+axis.category.3 Text 438.2 468.3 middle "2008" widths=31.2 font=12/500 "Geist ED" fill=text2
+axis.category.4 Text 553.5 468.3 middle "2012" widths=28.1 font=12/500 "Geist ED" fill=text2
+axis.category.5 Text 668.7 468.3 middle "2016" widths=27.8 font=12/500 "Geist ED" fill=text2
+axis.category.6 Text 784 468.3 middle "2020" widths=31.3 font=12/500 "Geist ED" fill=text2
+axis.category.7 Text 899.2 468.3 middle "2024" widths=30.8 font=12/500 "Geist ED" fill=text2

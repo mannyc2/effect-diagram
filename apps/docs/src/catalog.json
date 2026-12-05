@@ -1611,8 +1611,7 @@
    "url": "https://www.rfc-editor.org/rfc/rfc8259"
   },
   "story": "The railroads json.org made famous, from the RFC.",
-  "group": "Railroad",
-  "needs": "a railroad that breaks a sequence inside a choice, an optional or a repetition into rows at 390 px"
+  "group": "Railroad"
  },
  {
   "id": "railroad-uri-abnf",
@@ -1629,8 +1628,7 @@
    "url": "https://www.rfc-editor.org/rfc/rfc3986"
   },
   "story": "The collected ABNF, rule by rule.",
-  "group": "Railroad",
-  "needs": "a railroad that breaks a sequence inside a choice, an optional or a repetition into rows at 390 px"
+  "group": "Railroad"
  },
  {
   "id": "railroad-semver",
@@ -1647,8 +1645,7 @@
    "url": "https://semver.org/"
   },
   "story": "Major.minor.patch, pre-release, build metadata.",
-  "group": "Railroad",
-  "needs": "a railroad that breaks a sequence inside a choice, an optional or a repetition into rows at 390 px"
+  "group": "Railroad"
  },
  {
   "id": "swimlane-drag-roles",
@@ -2427,8 +2424,7 @@
    "cite": "data of xychart-keeling-curve"
   },
   "story": "Draw the next decade, then the real line reveals.",
-  "group": "Drag",
-  "needs": "drawing a series by drag: a drag holds one part, xychart offers no drag for a row (moves lists none) and no collection names a value, so no value drag arises"
+  "group": "Drag"
  },
  {
   "id": "drag-gantt-reschedule",

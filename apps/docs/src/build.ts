@@ -25,6 +25,7 @@ import { altOf, at, drawAlso, drawBlocks, type Drawing, forms, type Prepared, pr
 import { custom, type Example, formats, type From, ownTypeName } from "./Example.ts"
 import { appDir, examples as loadExamples, read } from "./files.ts"
 import * as Board from "./islands/Board.ts"
+import * as CurveGuess from "./islands/CurveGuess.ts"
 import { exportOf } from "./islands/exports.ts"
 import * as Gallery from "./islands/Gallery.ts"
 import * as Guess from "./islands/Guess.ts"
@@ -347,7 +348,7 @@ const sheetIslands: Readonly<
 /** The boards with the page's own drags, by the island an example with `drag` names: each in the board's place. */
 const boardIslands: Readonly<
   Record<string, { readonly render: (key: string, props: Board.Props) => Effect.Effect<HtmlServer.Rendered<unknown>> }>
-> = { Guess }
+> = { CurveGuess, Guess }
 const nameOf = (key: Key | typeof custom): string => (isKey(key) ? names[key] : ownTypeName)
 
 // An example's sheet ------------------------------------------------------------------------------------------------

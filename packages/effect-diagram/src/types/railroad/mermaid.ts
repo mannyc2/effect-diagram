@@ -367,7 +367,7 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model>
     ]
     const rules = m.rules.map((r) => {
       const lossy = (what: string) =>
-        report({ code: "lossy", severity: "warning", at: `/rules/${r.id}`, message: `${r.name}: ${what}` })
+        report({ code: "lossy", severity: "info", at: `/rules/${r.id}`, message: `${r.name}: ${what}` })
       const id = idOf(r.name, (id) => given.has(id))
       given.add(id)
       if (id !== r.id) lossy(`reads back as ${id}`)

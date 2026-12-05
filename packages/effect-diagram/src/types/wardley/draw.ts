@@ -241,7 +241,7 @@ const links = (c: Canvas, p: Places) => {
   const { box, fonts, model } = c
   const keys = keysOf(model.links, LINKS)
   const omitted = (part: string, message: string) =>
-    c.problems.push({ code: "omitted", severity: "info", at: `/${part}`, message })
+    c.problems.push({ code: "omitted", severity: "warning", at: `/${part}`, message })
   model.links.forEach((l, k) => {
     const [a, b, part] = [p.pos.get(l.from), p.pos.get(l.to), `links/${keys[k]}`]
     if (a === undefined || b === undefined) return

@@ -60,7 +60,7 @@ cynefin-beta
   it("keeps a later block's items, reported, and refuses what is not a domain", () => {
     const r = read("cynefin-beta\n  clear\n    \"a\"\n  clear\n    \"b\"")
     expect((r.model as Model).items.map((i) => i.text)).toEqual(["b"])
-    expect(r.problems.map((p) => p.code)).toEqual(["lossy"])
+    expect(r.problems.map((p) => [p.code, p.severity])).toEqual([["lossy", "info"]])
     for (const bad of ["complex --> simple", "\"an item first\"", "complex \"a\" b"]) {
       expect(Result.isFailure(Mermaid.read([mermaid])(`cynefin-beta\n${bad}`))).toBe(true)
     }

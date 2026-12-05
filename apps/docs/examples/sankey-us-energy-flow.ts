@@ -51,8 +51,10 @@ export default Example.make({
     `Sources to sectors to services and rejected energy, in quads: the Sankey LLNL publishes every year. LLNL gives it as a picture, so its ${
       rows.length - 1
     } labelled bands were read off by hand into a CSV; Mermaid's sankey text is that CSV, and the front matter's look gives each box LLNL's colour. Of 94.6 quads, ${rejected} were rejected as heat and ${services} did work.`,
-  problems: ["overlap"],
   format: "mermaid",
+  // The sectors' bars have bands on both sides and between them, so their labels find no spot clear of the bands at
+  // any width: the overlap the library reports.
+  problems: ["overlap"],
   data: [flows, note],
   text: [
     "---",

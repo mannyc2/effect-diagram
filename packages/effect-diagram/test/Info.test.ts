@@ -40,4 +40,16 @@ describe("Info", () => {
     expect(d.scene.marks.map((k) => k.id)).toEqual(["title", "version"])
     expect(d.scene.width).toBeLessThanOrEqual(390)
   })
+
+  it("says a look rule for it unhonored: it has no parts to set", () => {
+    const look = {
+      rules: [{ when: { type: "info" }, set: { color: "accent" } }, { when: { type: "pie" }, set: { color: "accent" } }]
+    }
+    const { problems } = Effect.runSync(
+      Diagram.draw(Info)({ look }, { width: 768 }).pipe(Effect.provide(Testing.fixedText()))
+    )
+    expect(problems.filter((p) => p.code === "unhonored").map((p) => [p.at, p.severity, p.fix?.[0]])).toEqual([
+      ["/look/rules/0", "warning", { op: "remove", path: "/look/rules/0" }]
+    ])
+  })
 })

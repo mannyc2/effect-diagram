@@ -528,19 +528,19 @@
   },
   "entries": {
    ".": {
-    "budget": 127800,
+    "budget": 127900,
     "kind": "measured",
-    "measured": 127703,
-    "raised": "FRICTION.md, 2026-12-04: lines, step 3 Paint and type swimlane, and bytes, nineteen rows (lane fixes-e): 125,700 -> 127,800 (127,703 by bytes.ts at 278ff7a5, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes, eighteen rows and the docs page /e/treeview-fhs (lane fixes-b): 125,600 -> 125,700 (125,639 by bytes.ts at 94a6715b, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: lines, step 3 Paint, and bytes, nineteen rows (lane speed-4: the overlap check's spans): 125,100 -> 125,600 (125,504 by bytes.ts at 0a0f8ee7, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: lines, step 5 Fit, and bytes, seventeen rows (lane speed-4 merged with rewrite d0d457b6); earlier FRICTION.md, 2026-12-04: bytes ., ./Layout, ./Fit, ./Board, ./Drag, the board page, the flowchart page, draw only and from Mermaid, the toy page, draw only, and the eventmodeling, gitgraph and timeline pages from Mermaid and the journey page, draw only (lane near: DrawOptions.previous honoured, the engines' near passes, Fit's hand-off, the kit's centres): 123,400 -> 125,100 (rewrite e9d0c7a4 123,366, the lane 125,035 at e890fa12 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes ., ./ui, the board page, the flowchart page, draw only and from Mermaid, and the toy page, draw only (lane fixes merged with rewrite 7e35b29e): 122,000 -> 123,400 (the base, eaa52ad3, 116,746; the lane's share +1,234 (117,980 at 78f8da18, its row 118,000); rewrite's +5,175 (121,921 at 7e35b29e, its row 122,000); merged 123,366 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes, the types that run grid, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 121,921 by bytes.ts at c1d3f712, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes ., ./Data, ./Board, ./Drag, ./Mermaid, ./Patch, ./types/architecture/model, the board page and the eventmodeling and kanban pages from Mermaid, 100 B each (lane fixes: dangling-ref retargets only to an id within reach, a third of the name's length in edits counted with swaps, and architecture's align with it; 117,836 at 81b8dc1f -> 117,980 at bf98cdbc by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes ., 117,700 -> 117,900, ./Board, 43,900 -> 44,000, ./ui, 28,500 -> 28,600, and the board page, 85,500 -> 85,600 (lane fixes: legible made faster) (lane fixes: Scenes.legible made faster, so typeDraw holds against today's main: covers by geometry, a path flattened only near the label, each scheme's ground once; 117,644 -> 117,825 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes ., ./Board, ./Drag, ./ui, the board page and eight type pages (lane fixes: Scenes.legible, text that reads on an author's colours, in the pipeline's finish, which every draw runs; 117,093 -> 117,626 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes ., 116,800 -> 117,100, the board page, 84,900 -> 85,000, and the timeline page, draw only, 22,200 -> 22,300 (lane fixes: the default face's five glyphs for the types' words and the corpus, « » × → ∞, in the widths tables every page measures with and in the barrel's WOFF2; 117,093, 84,961 and 22,229 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes ., 116,700 -> 116,800, ./types/flowchart/mermaid, 56,800 -> 57,000, and ./types/swimlane/mermaid, 53,400 -> 53,500 (the lead's merge of lane speed-3 into rewrite aa05223d: lane exports' and lane speed-3's raises, each through its own entry, added together; 116,746 by bytes.ts on the merged tree, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ., 107,300 -> 116,700 (lane exports: the declared describe, scenes, prefixes and network, network on the graph kit by the lead's call, all of which the barrel holds as it re-exports Diagram whole, and layoutHonest's layout fixes; 116,694 by bytes.ts at 6e99d1dc, rounded up to 100 B, against 107,284 at b6c68a2b and rewrite's b8d4defd); earlier FRICTION.md, 2026-12-03: bytes ., 106,900 -> 107,300 (step 12: the board's pin, press plates and view registry; 107,225 by bytes.ts, rounded up to 100 B; 107,284 merged with rewrite 41628b88, whose own is 106,867); earlier FRICTION.md, 2026-12-03: bytes ., 106,800 -> 106,900, the board page, 77,900 -> 78,000, and the kanban page, draw only, 21,500 -> 21,600 (step 10, Diagram.draw's paint yield made conditional, the lead's call: 106,809 by bytes.ts on that commit, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ., 99,300 -> 106,800 (step 10 merged with rewrite d9bdffb0: rewrite's barrel 92,572 with step 10's Board and Drag; 100,120 on the lane alone at e36d67a0, the key walk and `base` included; 106,775 by bytes.ts at 2455f544, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 86,100 -> 99,300 (step 10: the barrel holds Board and Drag, the drag algebra and the session; 99,236 by bytes.ts at 5569d702, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 85,200 -> 86,100 (step 8e: the barrel holds Layout.radial, 86,086 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 85,100 -> 85,200 (step 8e merged with rewrite at 1a159a4e: 85,119 by bytes.ts, rounded up to 100 B; step 8e's overlap check, Svg loop and lines fix on top of steps 8c and 8d); earlier FRICTION.md, 2026-12-02: bytes ., 85,000 -> 85,100 (steps 8c and 8d merged: 85,002 by bytes.ts at d4e73659, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 83,600 -> 85,000 (step 8d: the barrel holds Layout.tree, 84,950 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 82,500 -> 83,600 (step 9 at c42d4e9e: the barrel holds Motion, 83,562 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 73,100 -> 82,500 (step 3 with steps 4 and 6 merged: the barrel holds every module, and ./Scene, ./Data and ./Mermaid rose)",
+    "measured": 127880,
+    "raised": "FRICTION.md, 2026-12-04: bytes ., ./Drag and charts page from Mermaid (lane fixes-e merged with rewrite 77d827bb): 127,800 -> 127,900 (127,880 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: lines, step 3 Paint and type swimlane, and bytes, nineteen rows (lane fixes-e): 125,700 -> 127,800 (127,703 by bytes.ts at 278ff7a5, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes, eighteen rows and the docs page /e/treeview-fhs (lane fixes-b): 125,600 -> 125,700 (125,639 by bytes.ts at 94a6715b, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: lines, step 3 Paint, and bytes, nineteen rows (lane speed-4: the overlap check's spans): 125,100 -> 125,600 (125,504 by bytes.ts at 0a0f8ee7, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: lines, step 5 Fit, and bytes, seventeen rows (lane speed-4 merged with rewrite d0d457b6); earlier FRICTION.md, 2026-12-04: bytes ., ./Layout, ./Fit, ./Board, ./Drag, the board page, the flowchart page, draw only and from Mermaid, the toy page, draw only, and the eventmodeling, gitgraph and timeline pages from Mermaid and the journey page, draw only (lane near: DrawOptions.previous honoured, the engines' near passes, Fit's hand-off, the kit's centres): 123,400 -> 125,100 (rewrite e9d0c7a4 123,366, the lane 125,035 at e890fa12 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes ., ./ui, the board page, the flowchart page, draw only and from Mermaid, and the toy page, draw only (lane fixes merged with rewrite 7e35b29e): 122,000 -> 123,400 (the base, eaa52ad3, 116,746; the lane's share +1,234 (117,980 at 78f8da18, its row 118,000); rewrite's +5,175 (121,921 at 7e35b29e, its row 122,000); merged 123,366 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes, the types that run grid, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 121,921 by bytes.ts at c1d3f712, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes ., ./Data, ./Board, ./Drag, ./Mermaid, ./Patch, ./types/architecture/model, the board page and the eventmodeling and kanban pages from Mermaid, 100 B each (lane fixes: dangling-ref retargets only to an id within reach, a third of the name's length in edits counted with swaps, and architecture's align with it; 117,836 at 81b8dc1f -> 117,980 at bf98cdbc by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes ., 117,700 -> 117,900, ./Board, 43,900 -> 44,000, ./ui, 28,500 -> 28,600, and the board page, 85,500 -> 85,600 (lane fixes: legible made faster) (lane fixes: Scenes.legible made faster, so typeDraw holds against today's main: covers by geometry, a path flattened only near the label, each scheme's ground once; 117,644 -> 117,825 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes ., ./Board, ./Drag, ./ui, the board page and eight type pages (lane fixes: Scenes.legible, text that reads on an author's colours, in the pipeline's finish, which every draw runs; 117,093 -> 117,626 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes ., 116,800 -> 117,100, the board page, 84,900 -> 85,000, and the timeline page, draw only, 22,200 -> 22,300 (lane fixes: the default face's five glyphs for the types' words and the corpus, \u00ab \u00bb \u00d7 \u2192 \u221e, in the widths tables every page measures with and in the barrel's WOFF2; 117,093, 84,961 and 22,229 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes ., 116,700 -> 116,800, ./types/flowchart/mermaid, 56,800 -> 57,000, and ./types/swimlane/mermaid, 53,400 -> 53,500 (the lead's merge of lane speed-3 into rewrite aa05223d: lane exports' and lane speed-3's raises, each through its own entry, added together; 116,746 by bytes.ts on the merged tree, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ., 107,300 -> 116,700 (lane exports: the declared describe, scenes, prefixes and network, network on the graph kit by the lead's call, all of which the barrel holds as it re-exports Diagram whole, and layoutHonest's layout fixes; 116,694 by bytes.ts at 6e99d1dc, rounded up to 100 B, against 107,284 at b6c68a2b and rewrite's b8d4defd); earlier FRICTION.md, 2026-12-03: bytes ., 106,900 -> 107,300 (step 12: the board's pin, press plates and view registry; 107,225 by bytes.ts, rounded up to 100 B; 107,284 merged with rewrite 41628b88, whose own is 106,867); earlier FRICTION.md, 2026-12-03: bytes ., 106,800 -> 106,900, the board page, 77,900 -> 78,000, and the kanban page, draw only, 21,500 -> 21,600 (step 10, Diagram.draw's paint yield made conditional, the lead's call: 106,809 by bytes.ts on that commit, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ., 99,300 -> 106,800 (step 10 merged with rewrite d9bdffb0: rewrite's barrel 92,572 with step 10's Board and Drag; 100,120 on the lane alone at e36d67a0, the key walk and `base` included; 106,775 by bytes.ts at 2455f544, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 86,100 -> 99,300 (step 10: the barrel holds Board and Drag, the drag algebra and the session; 99,236 by bytes.ts at 5569d702, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 85,200 -> 86,100 (step 8e: the barrel holds Layout.radial, 86,086 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 85,100 -> 85,200 (step 8e merged with rewrite at 1a159a4e: 85,119 by bytes.ts, rounded up to 100 B; step 8e's overlap check, Svg loop and lines fix on top of steps 8c and 8d); earlier FRICTION.md, 2026-12-02: bytes ., 85,000 -> 85,100 (steps 8c and 8d merged: 85,002 by bytes.ts at d4e73659, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 83,600 -> 85,000 (step 8d: the barrel holds Layout.tree, 84,950 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 82,500 -> 83,600 (step 9 at c42d4e9e: the barrel holds Motion, 83,562 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ., 73,100 -> 82,500 (step 3 with steps 4 and 6 merged: the barrel holds every module, and ./Scene, ./Data and ./Mermaid rose); FRICTION.md, 2026-12-04: bytes ., 125,700 -> 125,900, ./Board, 44,500 -> 44,700, ./Drag, 31,200 -> 31,300, and the board page, 93,300 -> 93,500 (lane fixes-d merged with rewrite 70efc56a): 125,700 -> 125,900 (125,818 by bytes.ts at 941dd4f, rounded up to 100 B)",
     "from": "s0-core 64,864, s3-gantt 61,564, s2-sequence 62,104, s4-charts-morph 65,850 (at e4d79771, with Data, Motion and Scale, by bytes.ts; 61,552 at 3b6a9f06), s1-board-drag 66,393 (at 89f5479e)",
     "headroom": 0.1,
     "file": "src/index.ts"
    },
    "./Board": {
-    "budget": 44500,
+    "budget": 44700,
     "kind": "measured",
-    "measured": 44490,
-    "raised": "FRICTION.md, 2026-12-04: bytes, eighteen rows and the docs page /e/treeview-fhs (lane fixes-b): 44,400 -> 44,500 (44,490 by bytes.ts at 94a6715b, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: lines, step 3 Paint, and bytes, nineteen rows (lane speed-4: the overlap check's spans): 44,200 -> 44,400 (44,375 by bytes.ts at 0a0f8ee7, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: lines, step 5 Fit, and bytes, seventeen rows (lane speed-4 merged with rewrite d0d457b6); earlier FRICTION.md, 2026-12-04: bytes ., ./Layout, ./Fit, ./Board, ./Drag, the board page, the flowchart page, draw only and from Mermaid, the toy page, draw only, and the eventmodeling, gitgraph and timeline pages from Mermaid and the journey page, draw only (lane near: DrawOptions.previous honoured, the engines' near passes, Fit's hand-off, the kit's centres): 44,100 -> 44,200 (rewrite e9d0c7a4 44,032, the lane 44,126 at e890fa12 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes ., ./Data, ./Board, ./Drag, ./Mermaid, ./Patch, ./types/architecture/model, the board page and the eventmodeling and kanban pages from Mermaid, 100 B each (lane fixes: dangling-ref retargets only to an id within reach, a third of the name's length in edits counted with swaps, and architecture's align with it; 43,945 at 81b8dc1f -> 44,032 at bf98cdbc by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes ., 117,700 -> 117,900, ./Board, 43,900 -> 44,000, ./ui, 28,500 -> 28,600, and the board page, 85,500 -> 85,600 (lane fixes: legible made faster) (lane fixes: Scenes.legible made faster, so typeDraw holds against today's main: covers by geometry, a path flattened only near the label, each scheme's ground once; 43,806 -> 43,925 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes ., ./Board, ./Drag, ./ui, the board page and eight type pages (lane fixes: Scenes.legible, text that reads on an author's colours, in the pipeline's finish, which every draw runs; 43,195 -> 43,803 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ./Board, 42,600 -> 43,200 (step 12: the pin, the press plates and the view registry in internal/board.ts; 43,162 by bytes.ts, rounded up to 100 B; 43,160 merged with rewrite 41628b88, whose own is 42,590); earlier FRICTION.md, 2026-12-03: bytes ./Board, 40,200 -> 42,600 (step 10 merged with rewrite d9bdffb0: 41,036 on the lane alone at e36d67a0 (the key walk and `base`, +866), and rewrite's core under the session; 42,559 by bytes.ts at 2455f544, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ./Board, 22,100 -> 40,200 (step 10: the session with the drag algebra and its renders, the transitions and the type's check; 40,170 by bytes.ts at 5569d702, rounded up to 100 B)",
+    "measured": 44651,
+    "raised": "FRICTION.md, 2026-12-04: bytes ., 125,700 -> 125,900, ./Board, 44,500 -> 44,700, ./Drag, 31,200 -> 31,300, and the board page, 93,300 -> 93,500 (lane fixes-d merged with rewrite 70efc56a): 44,500 -> 44,700 (44,651 by bytes.ts at 941dd4f, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes, eighteen rows and the docs page /e/treeview-fhs (lane fixes-b): 44,400 -> 44,500 (44,490 by bytes.ts at 94a6715b, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: lines, step 3 Paint, and bytes, nineteen rows (lane speed-4: the overlap check's spans): 44,200 -> 44,400 (44,375 by bytes.ts at 0a0f8ee7, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: lines, step 5 Fit, and bytes, seventeen rows (lane speed-4 merged with rewrite d0d457b6); earlier FRICTION.md, 2026-12-04: bytes ., ./Layout, ./Fit, ./Board, ./Drag, the board page, the flowchart page, draw only and from Mermaid, the toy page, draw only, and the eventmodeling, gitgraph and timeline pages from Mermaid and the journey page, draw only (lane near: DrawOptions.previous honoured, the engines' near passes, Fit's hand-off, the kit's centres): 44,100 -> 44,200 (rewrite e9d0c7a4 44,032, the lane 44,126 at e890fa12 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes ., ./Data, ./Board, ./Drag, ./Mermaid, ./Patch, ./types/architecture/model, the board page and the eventmodeling and kanban pages from Mermaid, 100 B each (lane fixes: dangling-ref retargets only to an id within reach, a third of the name's length in edits counted with swaps, and architecture's align with it; 43,945 at 81b8dc1f -> 44,032 at bf98cdbc by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes ., 117,700 -> 117,900, ./Board, 43,900 -> 44,000, ./ui, 28,500 -> 28,600, and the board page, 85,500 -> 85,600 (lane fixes: legible made faster) (lane fixes: Scenes.legible made faster, so typeDraw holds against today's main: covers by geometry, a path flattened only near the label, each scheme's ground once; 43,806 -> 43,925 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes ., ./Board, ./Drag, ./ui, the board page and eight type pages (lane fixes: Scenes.legible, text that reads on an author's colours, in the pipeline's finish, which every draw runs; 43,195 -> 43,803 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ./Board, 42,600 -> 43,200 (step 12: the pin, the press plates and the view registry in internal/board.ts; 43,162 by bytes.ts, rounded up to 100 B; 43,160 merged with rewrite 41628b88, whose own is 42,590); earlier FRICTION.md, 2026-12-03: bytes ./Board, 40,200 -> 42,600 (step 10 merged with rewrite d9bdffb0: 41,036 on the lane alone at e36d67a0 (the key walk and `base`, +866), and rewrite's core under the session; 42,559 by bytes.ts at 2455f544, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ./Board, 22,100 -> 40,200 (step 10: the session with the drag algebra and its renders, the transitions and the type's check; 40,170 by bytes.ts at 5569d702, rounded up to 100 B)",
     "from": "s1 RESULTS section 2 at 89f5479e (whole entry, Effect external; Schema inside, for checking drops)",
     "headroom": 0.1,
     "fixture": "src/Board.ts"
@@ -563,10 +563,10 @@
     "file": "src/Diagram.ts"
    },
    "./Drag": {
-    "budget": 32000,
+    "budget": 32200,
     "kind": "measured",
-    "measured": 31998,
-    "raised": "FRICTION.md, 2026-12-04: lines, step 3 Paint and type swimlane, and bytes, nineteen rows (lane fixes-e): 31,200 -> 32,000 (31,998 by bytes.ts at 278ff7a5, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes, eighteen rows and the docs page /e/treeview-fhs (lane fixes-b): 31,000 -> 31,200 (31,104 by bytes.ts at 94a6715b, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: lines, step 3 Paint, and bytes, nineteen rows (lane speed-4: the overlap check's spans): 30,800 -> 31,000 (30,987 by bytes.ts at 0a0f8ee7, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: lines, step 5 Fit, and bytes, seventeen rows (lane speed-4 merged with rewrite d0d457b6); earlier FRICTION.md, 2026-12-04: bytes ., ./Layout, ./Fit, ./Board, ./Drag, the board page, the flowchart page, draw only and from Mermaid, the toy page, draw only, and the eventmodeling, gitgraph and timeline pages from Mermaid and the journey page, draw only (lane near: DrawOptions.previous honoured, the engines' near passes, Fit's hand-off, the kit's centres): 30,700 -> 30,800 (rewrite e9d0c7a4 30,677, the lane 30,753 at e890fa12 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes ., ./Data, ./Board, ./Drag, ./Mermaid, ./Patch, ./types/architecture/model, the board page and the eventmodeling and kanban pages from Mermaid, 100 B each (lane fixes: dangling-ref retargets only to an id within reach, a third of the name's length in edits counted with swaps, and architecture's align with it; 30,597 at 81b8dc1f -> 30,677 at bf98cdbc by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes ., ./Board, ./Drag, ./ui, the board page and eight type pages (lane fixes: Scenes.legible, text that reads on an author's colours, in the pipeline's finish, which every draw runs; 29,977 -> 30,596 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ./Drag, 29,900 -> 30,000 (step 12: dragStart's render count for TestBoard's cost; 29,913 by bytes.ts merged with rewrite 41628b88, whose own is 29,883, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ./Drag, 28,300 -> 29,900 (step 10 merged with rewrite d9bdffb0: 28,298 on the lane alone at e36d67a0, and rewrite's core under the drag; 29,864 by bytes.ts at 2455f544, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ./Drag, 10,800 -> 28,300 (step 10, U-drag-algebra: the algebra, its generator and an engine that draws the states, so the drawing pipeline is in the entry; 28,277 by bytes.ts at 5569d702, rounded up to 100 B)",
+    "measured": 32159,
+    "raised": "FRICTION.md, 2026-12-04: bytes ., ./Drag and charts page from Mermaid (lane fixes-e merged with rewrite 77d827bb): 32,000 -> 32,200 (32,159 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: lines, step 3 Paint and type swimlane, and bytes, nineteen rows (lane fixes-e): 31,200 -> 32,000 (31,998 by bytes.ts at 278ff7a5, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes, eighteen rows and the docs page /e/treeview-fhs (lane fixes-b): 31,000 -> 31,200 (31,104 by bytes.ts at 94a6715b, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: lines, step 3 Paint, and bytes, nineteen rows (lane speed-4: the overlap check's spans): 30,800 -> 31,000 (30,987 by bytes.ts at 0a0f8ee7, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: lines, step 5 Fit, and bytes, seventeen rows (lane speed-4 merged with rewrite d0d457b6); earlier FRICTION.md, 2026-12-04: bytes ., ./Layout, ./Fit, ./Board, ./Drag, the board page, the flowchart page, draw only and from Mermaid, the toy page, draw only, and the eventmodeling, gitgraph and timeline pages from Mermaid and the journey page, draw only (lane near: DrawOptions.previous honoured, the engines' near passes, Fit's hand-off, the kit's centres): 30,700 -> 30,800 (rewrite e9d0c7a4 30,677, the lane 30,753 at e890fa12 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes ., ./Data, ./Board, ./Drag, ./Mermaid, ./Patch, ./types/architecture/model, the board page and the eventmodeling and kanban pages from Mermaid, 100 B each (lane fixes: dangling-ref retargets only to an id within reach, a third of the name's length in edits counted with swaps, and architecture's align with it; 30,597 at 81b8dc1f -> 30,677 at bf98cdbc by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes ., ./Board, ./Drag, ./ui, the board page and eight type pages (lane fixes: Scenes.legible, text that reads on an author's colours, in the pipeline's finish, which every draw runs; 29,977 -> 30,596 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ./Drag, 29,900 -> 30,000 (step 12: dragStart's render count for TestBoard's cost; 29,913 by bytes.ts merged with rewrite 41628b88, whose own is 29,883, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ./Drag, 28,300 -> 29,900 (step 10 merged with rewrite d9bdffb0: 28,298 on the lane alone at e36d67a0, and rewrite's core under the drag; 29,864 by bytes.ts at 2455f544, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes ./Drag, 10,800 -> 28,300 (step 10, U-drag-algebra: the algebra, its generator and an engine that draws the states, so the drawing pipeline is in the entry; 28,277 by bytes.ts at 5569d702, rounded up to 100 B); FRICTION.md, 2026-12-04: bytes ., 125,700 -> 125,900, ./Board, 44,500 -> 44,700, ./Drag, 31,200 -> 31,300, and the board page, 93,300 -> 93,500 (lane fixes-d merged with rewrite 70efc56a): 31,200 -> 31,300 (31,241 by bytes.ts at 941dd4f, rounded up to 100 B)",
     "from": "s1 RESULTS section 2 at 89f5479e (no Schema)",
     "headroom": 0.1,
     "fixture": "src/Drag.ts"
@@ -1834,23 +1834,24 @@
     "file": "src/types/xychart/model.ts"
    },
    "board page": {
-    "budget": 93300,
+    "budget": 93200,
     "ceiling": 93500,
     "ceilingWhy": "ledger U-board-93: the user accepts a board page of about 93 KB (\"93kb is fine\", 2026-12-04); a rise past it is a new question for the user",
     "kind": "measured",
-    "measured": 93285,
-    "raised": "FRICTION.md, 2026-12-04: bytes, eighteen rows and the docs page /e/treeview-fhs (lane fixes-b): 92,900 -> 93,300 (93,285 by bytes.ts at 94a6715b, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: lines, step 3 Paint, and bytes, nineteen rows (lane speed-4: the overlap check's spans): 92,200 -> 92,900 (92,839 by bytes.ts at 0a0f8ee7, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: lines, step 5 Fit, and bytes, seventeen rows (lane speed-4 merged with rewrite d0d457b6); earlier FRICTION.md, 2026-12-04: bytes ., ./Layout, ./Fit, ./Board, ./Drag, the board page, the flowchart page, draw only and from Mermaid, the toy page, draw only, and the eventmodeling, gitgraph and timeline pages from Mermaid and the journey page, draw only (lane near: DrawOptions.previous honoured, the engines' near passes, Fit's hand-off, the kit's centres): 90,800 -> 92,200 (rewrite e9d0c7a4 90,754, the lane 92,145 at e890fa12 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes ., ./ui, the board page, the flowchart page, draw only and from Mermaid, and the toy page, draw only (lane fixes merged with rewrite 7e35b29e): 90,200 -> 90,800 (the base, eaa52ad3, 84,889; the lane's share +760 (85,649 at 78f8da18, its row 85,700); rewrite's +5,264 (90,153 at 7e35b29e, its row 90,200); merged 90,754 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes, the board page, 89,500 -> 90,200, and the docs page /, 28,100 -> 28,300 (the lead's merge of lanes docs-weight and ex-graphs-grid's follow-up into rewrite c84cef8e: their raises added; 90,153 by bytes.ts on the merged tree, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes, the types that run grid, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 89,414 by bytes.ts at c1d3f712, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes ./ui, 27,900 -> 28,600, and the board page, 84,900 -> 85,600 (lane docs-weight, item 5b: BoardView's description written without Effect UI's Markdown parser, which the row weighs outside; 85,598 by bytes.ts at 669ce205, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes ., ./Data, ./Board, ./Drag, ./Mermaid, ./Patch, ./types/architecture/model, the board page and the eventmodeling and kanban pages from Mermaid, 100 B each (lane fixes: dangling-ref retargets only to an id within reach, a third of the name's length in edits counted with swaps, and architecture's align with it; 85,566 at 81b8dc1f -> 85,649 at bf98cdbc by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes ., 117,700 -> 117,900, ./Board, 43,900 -> 44,000, ./ui, 28,500 -> 28,600, and the board page, 85,500 -> 85,600 (lane fixes: legible made faster) (lane fixes: Scenes.legible made faster, so typeDraw holds against today's main: covers by geometry, a path flattened only near the label, each scheme's ground once; 85,435 -> 85,550 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes ., ./Board, ./Drag, ./ui, the board page and eight type pages (lane fixes: Scenes.legible, text that reads on an author's colours, in the pipeline's finish, which every draw runs; 84,961 -> 85,409 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes ., 116,800 -> 117,100, the board page, 84,900 -> 85,000, and the timeline page, draw only, 22,200 -> 22,300 (lane fixes: the default face's five glyphs for the types' words and the corpus, « » × → ∞, in the widths tables every page measures with and in the barrel's WOFF2; 117,093, 84,961 and 22,229 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ./Layout, 26,500 -> 26,600, ./types/flowchart/mermaid, 56,400 -> 56,600, ./types/swimlane/mermaid, 53,000 -> 53,400, and the board page, 87,500 -> 87,600 (lane exports: layoutHonest's fixes in the grid, the graph kit and compose; 87,581 by bytes.ts at 6e99d1dc, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes board page, 78,000 -> 87,500 (step 12: the page with BoardView hydrating, copy as an image in it; 87,489 by bytes.ts merged with rewrite 41628b88, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ., 106,800 -> 106,900, the board page, 77,900 -> 78,000, and the kanban page, draw only, 21,500 -> 21,600 (step 10, Diagram.draw's paint yield made conditional, the lead's call: 77,930 by bytes.ts on that commit, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes board page, 67,600 -> 77,900 (step 10 merged with rewrite d9bdffb0: the flowchart's drawing grew in rewrite, its page 41,542 -> 50,429 (step 8b's declared engines, the follow-ups' range check), and 68,495 on the lane alone at e36d67a0; 77,893 by bytes.ts at 2455f544, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes board page, 50,900 -> 67,600 (step 10, the lead's call: the page before its view, the flowchart's drawing (the flowchart page alone is 41,542) with the session, the drag algebra and the transitions; 67,595 by bytes.ts at 5569d702, rounded up to 100 B)",
+    "measured": 93128,
+    "raised": "FRICTION.md, 2026-12-04: bytes ., 125,700 -> 125,900, ./Board, 44,500 -> 44,700, ./Drag, 31,200 -> 31,300, and the board page, 93,300 -> 93,500 (lane fixes-d merged with rewrite 70efc56a): 93,300 -> 93,500 (93,451 by bytes.ts at 941dd4f, rounded up to 100 B, within U-board-93's 93,500 B ceiling); earlier FRICTION.md, 2026-12-04: bytes, eighteen rows and the docs page /e/treeview-fhs (lane fixes-b): 92,900 -> 93,300 (93,285 by bytes.ts at 94a6715b, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: lines, step 3 Paint, and bytes, nineteen rows (lane speed-4: the overlap check's spans): 92,200 -> 92,900 (92,839 by bytes.ts at 0a0f8ee7, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: lines, step 5 Fit, and bytes, seventeen rows (lane speed-4 merged with rewrite d0d457b6); earlier FRICTION.md, 2026-12-04: bytes ., ./Layout, ./Fit, ./Board, ./Drag, the board page, the flowchart page, draw only and from Mermaid, the toy page, draw only, and the eventmodeling, gitgraph and timeline pages from Mermaid and the journey page, draw only (lane near: DrawOptions.previous honoured, the engines' near passes, Fit's hand-off, the kit's centres): 90,800 -> 92,200 (rewrite e9d0c7a4 90,754, the lane 92,145 at e890fa12 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes ., ./ui, the board page, the flowchart page, draw only and from Mermaid, and the toy page, draw only (lane fixes merged with rewrite 7e35b29e): 90,200 -> 90,800 (the base, eaa52ad3, 84,889; the lane's share +760 (85,649 at 78f8da18, its row 85,700); rewrite's +5,264 (90,153 at 7e35b29e, its row 90,200); merged 90,754 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes, the board page, 89,500 -> 90,200, and the docs page /, 28,100 -> 28,300 (the lead's merge of lanes docs-weight and ex-graphs-grid's follow-up into rewrite c84cef8e: their raises added; 90,153 by bytes.ts on the merged tree, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes, the types that run grid, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 89,414 by bytes.ts at c1d3f712, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes ./ui, 27,900 -> 28,600, and the board page, 84,900 -> 85,600 (lane docs-weight, item 5b: BoardView's description written without Effect UI's Markdown parser, which the row weighs outside; 85,598 by bytes.ts at 669ce205, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes ., ./Data, ./Board, ./Drag, ./Mermaid, ./Patch, ./types/architecture/model, the board page and the eventmodeling and kanban pages from Mermaid, 100 B each (lane fixes: dangling-ref retargets only to an id within reach, a third of the name's length in edits counted with swaps, and architecture's align with it; 85,566 at 81b8dc1f -> 85,649 at bf98cdbc by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes ., 117,700 -> 117,900, ./Board, 43,900 -> 44,000, ./ui, 28,500 -> 28,600, and the board page, 85,500 -> 85,600 (lane fixes: legible made faster) (lane fixes: Scenes.legible made faster, so typeDraw holds against today's main: covers by geometry, a path flattened only near the label, each scheme's ground once; 85,435 -> 85,550 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes ., ./Board, ./Drag, ./ui, the board page and eight type pages (lane fixes: Scenes.legible, text that reads on an author's colours, in the pipeline's finish, which every draw runs; 84,961 -> 85,409 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes ., 116,800 -> 117,100, the board page, 84,900 -> 85,000, and the timeline page, draw only, 22,200 -> 22,300 (lane fixes: the default face's five glyphs for the types' words and the corpus, \u00ab \u00bb \u00d7 \u2192 \u221e, in the widths tables every page measures with and in the barrel's WOFF2; 117,093, 84,961 and 22,229 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ./Layout, 26,500 -> 26,600, ./types/flowchart/mermaid, 56,400 -> 56,600, ./types/swimlane/mermaid, 53,000 -> 53,400, and the board page, 87,500 -> 87,600 (lane exports: layoutHonest's fixes in the grid, the graph kit and compose; 87,581 by bytes.ts at 6e99d1dc, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes board page, 78,000 -> 87,500 (step 12: the page with BoardView hydrating, copy as an image in it; 87,489 by bytes.ts merged with rewrite 41628b88, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ., 106,800 -> 106,900, the board page, 77,900 -> 78,000, and the kanban page, draw only, 21,500 -> 21,600 (step 10, Diagram.draw's paint yield made conditional, the lead's call: 77,930 by bytes.ts on that commit, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes board page, 67,600 -> 77,900 (step 10 merged with rewrite d9bdffb0: the flowchart's drawing grew in rewrite, its page 41,542 -> 50,429 (step 8b's declared engines, the follow-ups' range check), and 68,495 on the lane alone at e36d67a0; 77,893 by bytes.ts at 2455f544, rounded up to 100 B); earlier FRICTION.md, 2026-12-02: bytes board page, 50,900 -> 67,600 (step 10, the lead's call: the page before its view, the flowchart's drawing (the flowchart page alone is 41,542) with the session, the drag algebra and the transitions; 67,595 by bytes.ts at 5569d702, rounded up to 100 B)",
     "from": "s1 RESULTS section 2 at 89f5479e (46,212 at c779a299): flowchart type, session, drag, view, tables and hydration; 61,126 B before the PURE marks; today's ./ui board 24,283 B holds no type",
     "headroom": 0.1,
     "fixture": "bench/fixtures/board-page.ts"
    },
    "charts page, from Mermaid": {
-    "budget": 53900,
+    "budget": 54100,
     "kind": "measured",
-    "measured": 48977,
+    "measured": 54012,
     "from": "s4-charts-morph 48,977",
     "headroom": 0.1,
-    "fixture": "bench/fixtures/charts-mermaid.ts"
+    "fixture": "bench/fixtures/charts-mermaid.ts",
+    "raised": "FRICTION.md, 2026-12-04: bytes ., ./Drag and charts page from Mermaid (lane fixes-e merged with rewrite 77d827bb): 53,900 -> 54,100 (54,012 by bytes.ts, rounded up to 100 B)"
    },
    "./ui": {
     "budget": 31100,
@@ -1982,7 +1983,7 @@
     "from": "step 8c 19,936 (bun bench/gates/bytes.ts)",
     "headroom": 0.1,
     "fixture": "bench/fixtures/timeline-draw.ts",
-    "raised": "FRICTION.md, 2026-12-04: lines, step 3 Paint and type swimlane, and bytes, nineteen rows (lane fixes-e): 24,000 -> 24,800 (24,782 by bytes.ts at 278ff7a5, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes, eighteen rows and the docs page /e/treeview-fhs (lane fixes-b): 23,900 -> 24,000 (23,972 by bytes.ts at 94a6715b, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: lines, step 3 Paint, and bytes, nineteen rows (lane speed-4: the overlap check's spans): 23,600 -> 23,900 (23,844 by bytes.ts at 0a0f8ee7, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: lines, step 5 Fit, and bytes, seventeen rows (lane speed-4 merged with rewrite d0d457b6); earlier FRICTION.md, 2026-12-04: bytes, the merge of rewrite e9d0c7a4 into lane/fixes-c, 22,900 -> 23,600 (lane fixes-c's look rules through the order kit (its entry: bytes, the eventmodeling, gitgraph, journey, kanban and timeline entries and pages) on rewrite's text that reads on authors' colours; 23,542 by bytes.ts on the merged tree, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes ., ./Board, ./Drag, ./ui, the board page and eight type pages (lane fixes: Scenes.legible, text that reads on an author's colours, in the pipeline's finish, which every draw runs; 22,229 -> 22,814 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes ., 116,800 -> 117,100, the board page, 84,900 -> 85,000, and the timeline page, draw only, 22,200 -> 22,300 (lane fixes: the default face's five glyphs for the types' words and the corpus, « » × → ∞, in the widths tables every page measures with and in the barrel's WOFF2; 117,093, 84,961 and 22,229 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ., 92,200 -> 92,600, and the eventmodeling, kanban and timeline pages, draw only, 23,600 -> 23,700, 21,200 -> 21,500 and 22,000 -> 22,200 (lane follow-ups, step 5: the pipeline's range check; 22,118 by bytes.ts, rounded up to 100 B)",
+    "raised": "FRICTION.md, 2026-12-04: lines, step 3 Paint and type swimlane, and bytes, nineteen rows (lane fixes-e): 24,000 -> 24,800 (24,782 by bytes.ts at 278ff7a5, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes, eighteen rows and the docs page /e/treeview-fhs (lane fixes-b): 23,900 -> 24,000 (23,972 by bytes.ts at 94a6715b, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: lines, step 3 Paint, and bytes, nineteen rows (lane speed-4: the overlap check's spans): 23,600 -> 23,900 (23,844 by bytes.ts at 0a0f8ee7, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: lines, step 5 Fit, and bytes, seventeen rows (lane speed-4 merged with rewrite d0d457b6); earlier FRICTION.md, 2026-12-04: bytes, the merge of rewrite e9d0c7a4 into lane/fixes-c, 22,900 -> 23,600 (lane fixes-c's look rules through the order kit (its entry: bytes, the eventmodeling, gitgraph, journey, kanban and timeline entries and pages) on rewrite's text that reads on authors' colours; 23,542 by bytes.ts on the merged tree, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes ., ./Board, ./Drag, ./ui, the board page and eight type pages (lane fixes: Scenes.legible, text that reads on an author's colours, in the pipeline's finish, which every draw runs; 22,229 -> 22,814 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-04: bytes ., 116,800 -> 117,100, the board page, 84,900 -> 85,000, and the timeline page, draw only, 22,200 -> 22,300 (lane fixes: the default face's five glyphs for the types' words and the corpus, \u00ab \u00bb \u00d7 \u2192 \u221e, in the widths tables every page measures with and in the barrel's WOFF2; 117,093, 84,961 and 22,229 by bytes.ts, rounded up to 100 B); earlier FRICTION.md, 2026-12-03: bytes ., 92,200 -> 92,600, and the eventmodeling, kanban and timeline pages, draw only, 23,600 -> 23,700, 21,200 -> 21,500 and 22,000 -> 22,200 (lane follow-ups, step 5: the pipeline's range check; 22,118 by bytes.ts, rounded up to 100 B)",
     "measuredAt": "bun bench/gates/bytes.ts on the merge of rewrite e9d0c7a4 into lane/fixes-c (6db8d97d)"
    },
    "timeline page, from Mermaid": {
@@ -2431,1178 +2432,1178 @@
   "kind": "measured",
   "from": "flowchart 116 of 116 (115 identical), sequence 38 of 38, gantt (s3 section 5), pie 4 of 4, xychart 10 of 10 with 0 part differences"
  },
-  "character": {
-    "note": "Step 14: what a frame of the docs character costs to compute (R-CHAR-41), timed by apps/docs/scripts/frame.ts in bench/release.ts's `character` stage (`bun bench/release.ts --only character`), as every time row is judged; until step 15 apps/docs/test/cost.test.ts timed it in `bun run ready`'s tests, where it failed whenever other lanes shared the Mac, and that test now only plays every tour's frames, untimed. Every tour on its page's test layout, each frame at 60 fps computed as the overlay's painter computes it (the marks at that time, each element's path data and opacity, the touches due), before the DOM writes. Each frame is timed three times and its least kept; the median and the 95th percentile frame, each the least of 5 passes after a warm one, pass at most `ratio` times their quiet figures. r10's target is 1 ms of script and 1 ms of style and paint a frame on a mid-range phone; the throttled Chrome trace in NOTES.md measures the whole frame.",
-    "frame": {
-      "quietMs": 0.016,
-      "p95QuietMs": 0.0228,
-      "ratio": 2,
-      "kind": "measured",
-      "from": "step 14, first measured at fa7c8ebf on the shared Mac at load 7 to 17, each frame timed three times and its least kept, each figure the least of 5 passes: median 0.0159 / 0.0159 / 0.0161 ms and p95 0.0227 / 0.0229 / 0.0228 ms in three runs alone, over 11,407 frames of 17 tours (./node_modules/.bin/vitest run --project docs apps/docs/test/cost.test.ts); 0.0196 and 0.0380 ms with the effect-diagram, bench and docs projects running beside it, as in `bun run ready`; in release.ts's `character` stage (bun, step 15, lane docs-weight on rewrite e9d0c7a4) at load 12: median 0.0158 ms and p95 0.0200 ms over 12,650 frames of 18 tours (`bun bench/release.ts --only character`), so the quiet figures stand"
-    }
-  },
-  "docs": {
-    "note": "Step 13: each docs page's bytes, measured by bench/gates/bytes.ts after `bun run docs:build` (bench/lib/docs.ts): its HTML, assets/site.css and the closure of its entry scripts over their static imports, each gzipped at level 6 and summed; fonts and thumbnails, which load after the page, are not counted, nor an island's code and state that load on its first use (its loader is). A row starts at its first measurement plus 10%, rounded up to the next 100 B (--docs-rows writes it, and lowers a row its page beats to the same figure); it falls freely and rises only through FRICTION.md.",
-    "pages": {
-      "/e/agentflow-check-fix-look": {
-        "budget": 7200,
-        "measured": 6473,
-        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/architecture-board-imports": {
-        "budget": 8500,
-        "measured": 7692,
-        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/block-format-render-steps": {
-        "budget": 6500,
-        "measured": 5893,
-        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/c4-library-context": {
-        "budget": 8900,
-        "measured": 8033,
-        "from": "step 13, lowered from 9,000 B at e890fa12 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/class-git-objects": {
-        "budget": 7400,
-        "measured": 6724,
-        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/cynefin-library-problems": {
-        "budget": 8000,
-        "measured": 7256,
-        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/er-osm-elements": {
-        "budget": 9300,
-        "measured": 8409,
-        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/eventmodeling-board-drag": {
-        "budget": 180800,
-        "measured": 164328,
-        "from": "step 13, lowered from 218,600 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/flowchart-uscis-naturalization": {
-        "budget": 9600,
-        "measured": 8666,
-        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/flowchart-format-render": {
-        "budget": 8200,
-        "measured": 7366,
-        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/flowchart-ready-gate": {
-        "budget": 8500,
-        "measured": 7689,
-        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/flowchart-http-cache-reuse": {
-        "budget": 10400,
-        "measured": 9378,
-        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/flowchart-nist-incident-response": {
-        "budget": 7000,
-        "measured": 6322,
-        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/flowchart-effect-module-graph": {
-        "budget": 24700,
-        "measured": 22428,
-        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/gantt-rewrite-lanes": {
-        "budget": 8300,
-        "measured": 7459,
-        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/git-library-merges": {
-        "budget": 8600,
-        "measured": 7794,
-        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/info-version": {
-        "budget": 5500,
-        "measured": 4992,
-        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/ishikawa-problem-codes": {
-        "budget": 11000,
-        "measured": 9939,
-        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/journey-first-png": {
-        "budget": 7400,
-        "measured": 6704,
-        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/kanban-rewrite-plan": {
-        "budget": 179000,
-        "measured": 162692,
-        "from": "step 13, lowered from 216,900 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/mindmap-library-entrypoints": {
-        "budget": 11100,
-        "measured": 10064,
-        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/packet-png-ihdr": {
-        "budget": 8800,
-        "measured": 7986,
-        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/pie-corpus-by-type": {
-        "budget": 8200,
-        "measured": 7425,
-        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/quadrant-types-lines-examples": {
-        "budget": 7500,
-        "measured": 6802,
-        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/radar-types-two-files": {
-        "budget": 8000,
-        "measured": 7240,
-        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/railroad-mermaid-pie": {
-        "budget": 8000,
-        "measured": 7222,
-        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/requirement-bundle-budgets": {
-        "budget": 7600,
-        "measured": 6821,
-        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/sankey-src-public-internal": {
-        "budget": 7300,
-        "measured": 6559,
-        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/sequence-websocket-open-close": {
-        "budget": 7400,
-        "measured": 6712,
-        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/sequence-mcp-tool-call": {
-        "budget": 7800,
-        "measured": 7013,
-        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/sequence-tls13-handshake": {
-        "budget": 8000,
-        "measured": 7232,
-        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/sequence-dns-recursive": {
-        "budget": 9700,
-        "measured": 8793,
-        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/sequence-oauth-pkce": {
-        "budget": 8000,
-        "measured": 7250,
-        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/sequence-webauthn-ceremonies": {
-        "budget": 10000,
-        "measured": 9037,
-        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/state-promise": {
-        "budget": 6700,
-        "measured": 6051,
-        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/swimlane-release": {
-        "budget": 7800,
-        "measured": 7020,
-        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/timeline-library-weeks": {
-        "budget": 8300,
-        "measured": 7503,
-        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/treemap-src-by-folder": {
-        "budget": 7500,
-        "measured": 6776,
-        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/treeview-repo-src": {
-        "budget": 9300,
-        "measured": 8408,
-        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/usecase-library-actors": {
-        "budget": 7200,
-        "measured": 6471,
-        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/venn-peer-deps": {
-        "budget": 6700,
-        "measured": 6034,
-        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/wardley-diagram-on-page": {
-        "budget": 7000,
-        "measured": 6348,
-        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/xychart-bytes-vs-budget": {
-        "budget": 8700,
-        "measured": 7863,
-        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/g/plain": {
-        "budget": 11600,
-        "measured": 10516,
-        "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/t/agentflow": {
-        "budget": 9100,
-        "measured": 8270,
-        "from": "step 13, lowered from 247,100 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/t/architecture": {
-        "budget": 13500,
-        "measured": 12207,
-        "from": "step 13, lowered from 250,800 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/t/block": {
-        "budget": 8200,
-        "measured": 7452,
-        "from": "step 13, lowered from 247,600 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/t/c4": {
-        "budget": 10200,
-        "measured": 9245,
-        "from": "step 13, lowered from 10,600 B at e890fa12 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/t/class": {
-        "budget": 9200,
-        "measured": 8277,
-        "from": "step 13, lowered from 247,100 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/t/cynefin": {
-        "budget": 11200,
-        "measured": 10180,
-        "from": "step 13, lowered from 217,900 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/t/er": {
-        "budget": 13100,
-        "measured": 11891,
-        "from": "step 13, lowered from 250,900 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/t/eventmodeling": {
-        "budget": 9700,
-        "measured": 8752,
-        "from": "step 13, lowered from 220,200 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/t/flowchart": {
-        "budget": 11400,
-        "measured": 10289,
-        "from": "step 13, lowered from 249,400 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/t/gantt": {
-        "budget": 13600,
-        "measured": 12296,
-        "from": "step 13, lowered from 228,700 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/t/gitgraph": {
-        "budget": 10000,
-        "measured": 9052,
-        "from": "step 13, lowered from 220,000 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/t/info": {
-        "budget": 6600,
-        "measured": 5984,
-        "from": "step 13, lowered from 208,200 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/t/ishikawa": {
-        "budget": 16300,
-        "measured": 14773,
-        "from": "step 13, lowered from 256,000 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/t/journey": {
-        "budget": 8600,
-        "measured": 7747,
-        "from": "step 13, lowered from 217,100 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/t/kanban": {
-        "budget": 9600,
-        "measured": 8654,
-        "from": "step 13, lowered from 218,000 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/t/mindmap": {
-        "budget": 15000,
-        "measured": 13629,
-        "from": "step 13, lowered from 253,800 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/t/packet": {
-        "budget": 10700,
-        "measured": 9651,
-        "from": "step 13, lowered from 214,900 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/t/pie": {
-        "budget": 10600,
-        "measured": 9588,
-        "from": "step 13, lowered from 220,600 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/t/quadrant": {
-        "budget": 9100,
-        "measured": 8243,
-        "from": "step 13, lowered from 217,800 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/t/radar": {
-        "budget": 10000,
-        "measured": 9087,
-        "from": "step 13, lowered from 10,100 B at e890fa12 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/t/railroad": {
-        "budget": 11400,
-        "measured": 10328,
-        "from": "step 13, lowered from 216,200 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/t/requirement": {
-        "budget": 9000,
-        "measured": 8172,
-        "from": "step 13, lowered from 246,700 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/t/sankey": {
-        "budget": 9300,
-        "measured": 8408,
-        "from": "step 13, lowered from 219,500 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/t/sequence": {
-        "budget": 11000,
-        "measured": 9954,
-        "from": "step 13, lowered from 232,400 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/t/state": {
-        "budget": 8500,
-        "measured": 7653,
-        "from": "step 13, lowered from 8,700 B at 6d63d4c1 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/t/swimlane": {
-        "budget": 11600,
-        "measured": 10463,
-        "from": "step 13, lowered from 249,300 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/t/timeline": {
-        "budget": 11300,
-        "measured": 10255,
-        "from": "step 13, lowered from 219,600 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/t/treemap": {
-        "budget": 9400,
-        "measured": 8534,
-        "from": "step 13, lowered from 214,400 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/t/treeview": {
-        "budget": 11700,
-        "measured": 10602,
-        "from": "step 13, lowered from 249,500 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/t/usecase": {
-        "budget": 8700,
-        "measured": 7823,
-        "from": "step 13, lowered from 247,300 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/t/venn": {
-        "budget": 8500,
-        "measured": 7688,
-        "from": "step 13, lowered from 8,600 B at e890fa12 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/t/wardley": {
-        "budget": 9100,
-        "measured": 8253,
-        "from": "step 13, lowered from 216,600 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/t/xychart": {
-        "budget": 11600,
-        "measured": 10535,
-        "from": "step 13, lowered from 229,600 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/": {
-        "budget": 26100,
-        "measured": 23646,
-        "from": "step 13, lowered from 26,200 B at 6d63d4c1 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/play": {
-        "budget": 8800,
-        "measured": 7998,
-        "from": "step 13, lowered from 509,100 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/look-govuk-colours": {
-        "budget": 12700,
-        "measured": 11467,
-        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/format-five-languages": {
-        "budget": 10000,
-        "measured": 9057,
-        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/effect-schema-problems": {
-        "budget": 10700,
-        "measured": 9652,
-        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/genui-recorded-tour": {
-        "budget": 9800,
-        "measured": 8883,
-        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/check-misspelt-node": {
-        "budget": 9700,
-        "measured": 8764,
-        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/motion-edit-plays": {
-        "budget": 16200,
-        "measured": 14696,
-        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/cli-check-in-ci": {
-        "budget": 8200,
-        "measured": 7399,
-        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/testing-testfont": {
-        "budget": 8900,
-        "measured": 8082,
-        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/cli-fix-yaml": {
-        "budget": 10900,
-        "measured": 9873,
-        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/look-light-dark-system": {
-        "budget": 10400,
-        "measured": 9418,
-        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/motion-reduced": {
-        "budget": 15900,
-        "measured": 14425,
-        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/room-phone-desktop": {
-        "budget": 11100,
-        "measured": 10035,
-        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/check-contrast-dark": {
-        "budget": 9700,
-        "measured": 8799,
-        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/look-uswds-tokens": {
-        "budget": 10300,
-        "measured": 9343,
-        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/layout-page-cards": {
-        "budget": 9100,
-        "measured": 8244,
-        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/effect-layers-fonts": {
-        "budget": 8900,
-        "measured": 8084,
-        "from": "step 13, lowered from 9,000 B at 1e2ace1f (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/a11y-keyboard-board": {
-        "budget": 10700,
-        "measured": 9703,
-        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/cli-diff-review": {
-        "budget": 9500,
-        "measured": 8636,
-        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/genui-stress": {
-        "budget": 9000,
-        "measured": 8131,
-        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/layout-zoom-large": {
-        "budget": 25800,
-        "measured": 23453,
-        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/cli-schema-for-agents": {
-        "budget": 7300,
-        "measured": 6604,
-        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/check-gantt-missing-dependency": {
-        "budget": 8300,
-        "measured": 7467,
-        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/drag-kanban-cards": {
-        "budget": 182200,
-        "measured": 165629,
-        "from": "step 13, lowered from 220,100 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/drag-keyboard-only": {
-        "budget": 182300,
-        "measured": 165644,
-        "from": "step 13, lowered from 220,100 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/drag-choices-sheet": {
-        "budget": 192400,
-        "measured": 174823,
-        "from": "step 13, lowered from 230,200 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/mcp-client-config": {
-        "budget": 8600,
-        "measured": 7733,
-        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/a11y-describe-all": {
-        "budget": 8600,
-        "measured": 7750,
-        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/mcp-agent-fix": {
-        "budget": 9900,
-        "measured": 8996,
-        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/testing-picture-bounds": {
-        "budget": 8900,
-        "measured": 8043,
-        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/mcp-look-png": {
-        "budget": 9300,
-        "measured": 8405,
-        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/perf-large-sequence": {
-        "budget": 42300,
-        "measured": 38404,
-        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/testing-mcp-transcript": {
-        "budget": 9100,
-        "measured": 8271,
-        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/png-cli-draw": {
-        "budget": 16300,
-        "measured": 16257,
-        "raised": "FRICTION.md, 2026-12-04: bytes, the types that run grid, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 16,257 by bytes.ts at c1d3f712, rounded up to 100 B)",
-        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/format-mermaid-roundtrip": {
-        "budget": 16000,
-        "measured": 15966,
-        "raised": "FRICTION.md, 2026-12-04: bytes, the types that run grid, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 15,966 by bytes.ts at c1d3f712, rounded up to 100 B)",
-        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/genui-paste-text": {
-        "budget": 17000,
-        "measured": 16946,
-        "raised": "FRICTION.md, 2026-12-04: bytes, the types that run grid, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 16,946 by bytes.ts at c1d3f712, rounded up to 100 B)",
-        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/perf-bytes-per-import": {
-        "budget": 8300,
-        "measured": 7496,
-        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/format-csv-series": {
-        "budget": 10700,
-        "measured": 9712,
-        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/morph-bars-pie-donut": {
-        "budget": 8800,
-        "measured": 7948,
-        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/effect-stream-earthquakes": {
-        "budget": 10000,
-        "measured": 9083,
-        "from": "step 13, lowered from 10,100 B at e890fa12 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/custom-route-strip": {
-        "budget": 15800,
-        "measured": 14363,
-        "from": "step 13, lowered from 15,900 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/custom-commit-calendar": {
-        "budget": 11500,
-        "measured": 10451,
-        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/custom-coverage-matrix": {
-        "budget": 22200,
-        "measured": 20125,
-        "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/eventmodeling-github-pr": {
-        "budget": 8600,
-        "measured": 7785,
-        "from": "step 13, first measured at 4972ff42 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/gantt-effect-v4-releases": {
-        "budget": 9600,
-        "measured": 8688,
-        "from": "step 13, first measured at 4972ff42 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/gantt-node-releases": {
-        "budget": 9600,
-        "measured": 8684,
-        "from": "step 13, first measured at 4972ff42 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/gantt-python-versions": {
-        "budget": 10100,
-        "measured": 9096,
-        "from": "step 13, lowered from 11,600 B at 1e2ace1f (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/gantt-rust-release-train": {
-        "budget": 8200,
-        "measured": 7452,
-        "from": "step 13, first measured at 4972ff42 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/git-trunk-based": {
-        "budget": 8400,
-        "measured": 7564,
-        "from": "step 13, first measured at 4972ff42 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/git-gitflow": {
-        "budget": 8900,
-        "measured": 8010,
-        "from": "step 13, first measured at 4972ff42 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/git-linux-cycle": {
-        "budget": 8800,
-        "measured": 7991,
-        "from": "step 13, first measured at 4972ff42 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/ishikawa-crowdstrike-2024": {
-        "budget": 9400,
-        "measured": 8481,
-        "from": "step 13, first measured at 4972ff42 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/ishikawa-gitlab-2017": {
-        "budget": 9800,
-        "measured": 8905,
-        "from": "step 13, lowered from 9,900 B at e890fa12 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/journey-ci-run": {
-        "budget": 8300,
-        "measured": 7501,
-        "from": "step 13, first measured at 4972ff42 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/kanban-effect-issues": {
-        "budget": 184600,
-        "measured": 167772,
-        "from": "step 13, lowered from 222,400 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/mindmap-owasp-top10": {
-        "budget": 8100,
-        "measured": 7359,
-        "from": "step 13, lowered from 8,200 B at 6d63d4c1 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/mindmap-wcag22": {
-        "budget": 27000,
-        "measured": 24535,
-        "from": "step 13, first measured at 4972ff42 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/mindmap-effect-areas": {
-        "budget": 17000,
-        "measured": 15431,
-        "from": "step 13, lowered from 17,100 B at 6d63d4c1 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/timeline-http-versions": {
-        "budget": 8100,
-        "measured": 7361,
-        "from": "step 13, first measured at 4972ff42 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/timeline-unicode-versions": {
-        "budget": 9500,
-        "measured": 8551,
-        "from": "step 13, first measured at 4972ff42 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/treemap-effect-exports": {
-        "budget": 11000,
-        "measured": 9988,
-        "from": "step 13, first measured at 4972ff42 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/treemap-federal-agencies": {
-        "budget": 12400,
-        "measured": 11255,
-        "from": "step 13, first measured at 4972ff42 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/treemap-types-bundle": {
-        "budget": 11400,
-        "measured": 10290,
-        "from": "step 13, lowered from 11,500 B at 6d63d4c1 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/treeview-fhs": {
-        "budget": 11900,
-        "raised": "FRICTION.md, 2026-12-04: bytes, eighteen rows and the docs page /e/treeview-fhs (lane fixes-b): 10,300 -> 11,900 (11,829 by bytes.ts at 94a6715b, rounded up to 100 B: the 26 descriptions drawn as notes)",
-        "measured": 11829,
-        "from": "step 13, first measured at 4972ff42 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/treeview-effect-package": {
-        "budget": 24700,
-        "measured": 22383,
-        "from": "step 13, first measured at 4972ff42 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/architecture-docker": {
-        "budget": 10500,
-        "measured": 9536,
-        "from": "step 13, first measured at dfd7014e (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/architecture-service-worker": {
-        "budget": 8600,
-        "measured": 7747,
-        "from": "step 13, first measured at dfd7014e (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/architecture-effect-platform": {
-        "budget": 9000,
-        "measured": 8138,
-        "from": "step 13, lowered from 9,100 B at e890fa12 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/block-css-box-model": {
-        "budget": 6500,
-        "measured": 5878,
-        "from": "step 13, first measured at dfd7014e (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/block-internet-layers": {
-        "budget": 8300,
-        "measured": 7484,
-        "from": "step 13, first measured at dfd7014e (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/block-sqlite-file": {
-        "budget": 8200,
-        "measured": 7380,
-        "from": "step 13, first measured at dfd7014e (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/c4-kubernetes": {
-        "budget": 10600,
-        "measured": 9616,
-        "from": "step 13, lowered from 11,500 B at e890fa12 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/c4-mcp-containers": {
-        "budget": 11200,
-        "measured": 10096,
-        "from": "step 13, first measured at dfd7014e (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/class-dom-interfaces": {
-        "budget": 8000,
-        "measured": 7222,
-        "from": "step 13, first measured at dfd7014e (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/er-musicbrainz": {
-        "budget": 13200,
-        "measured": 11925,
-        "from": "step 13, first measured at dfd7014e (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/requirement-mcp-tools": {
-        "budget": 10300,
-        "measured": 9343,
-        "from": "step 13, first measured at dfd7014e (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/requirement-wcag-contrast": {
-        "budget": 10800,
-        "measured": 9768,
-        "from": "step 13, first measured at dfd7014e (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/state-board-drag": {
-        "budget": 10500,
-        "measured": 9519,
-        "from": "step 13, first measured at dfd7014e (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/state-k8s-container": {
-        "budget": 9800,
-        "measured": 8854,
-        "from": "step 13, first measured at dfd7014e (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/state-tcp-connection": {
-        "budget": 14600,
-        "measured": 14567,
-        "raised": "FRICTION.md, 2026-12-04: bytes, the types that run grid, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 14,567 by bytes.ts at c1d3f712, rounded up to 100 B)",
-        "from": "step 13, first measured at dfd7014e (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/swimlane-drag-roles": {
-        "budget": 9600,
-        "measured": 8650,
-        "from": "step 13, first measured at dfd7014e (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/swimlane-rfc-publication": {
-        "budget": 8700,
-        "measured": 7820,
-        "from": "step 13, first measured at dfd7014e (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/usecase-mcp-roles": {
-        "budget": 10200,
-        "measured": 9232,
-        "from": "step 13, first measured at dfd7014e (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/usecase-gtfs-realtime": {
-        "budget": 11200,
-        "measured": 11161,
-        "raised": "FRICTION.md, 2026-12-04: bytes, the types that run grid, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 11,161 by bytes.ts at c1d3f712, rounded up to 100 B)",
-        "from": "step 13, first measured at dfd7014e (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/agentflow-effective-agents": {
-        "budget": 18500,
-        "measured": 16788,
-        "from": "step 13, first measured at 62ed60dd (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/class-activitystreams": {
-        "budget": 11300,
-        "measured": 10192,
-        "from": "step 13, first measured at 62ed60dd (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/er-gtfs-schedule": {
-        "budget": 19100,
-        "measured": 17343,
-        "from": "step 13, first measured at 62ed60dd (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/character-draws-diagram": {
-        "budget": 8300,
-        "measured": 7510,
-        "from": "step 14 (the character's examples), first measured at ac4c3f3e (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/character-morph-split-merge": {
-        "budget": 7800,
-        "measured": 7090,
-        "from": "step 14 (the character's examples), first measured at ac4c3f3e (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/character-points-at-part": {
-        "budget": 8100,
-        "measured": 7342,
-        "from": "step 14 (the character's examples), first measured at ac4c3f3e (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/character-tour": {
-        "budget": 7300,
-        "measured": 6610,
-        "from": "step 14 (the character's examples), first measured at ac4c3f3e (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/character-reduced-motion": {
-        "budget": 7400,
-        "measured": 6650,
-        "from": "step 14 (the character's examples), first measured at ac4c3f3e (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/character-on-the-page": {
-        "budget": 6600,
-        "measured": 5936,
-        "from": "step 14 (the character's examples), first measured at ac4c3f3e (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/cynefin-ci-failures": {
-        "budget": 10400,
-        "measured": 9429,
-        "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/cynefin-hbr-2007": {
-        "budget": 9300,
-        "measured": 8433,
-        "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/packet-ipv4-header": {
-        "budget": 9200,
-        "measured": 8363,
-        "from": "step 13, lowered from 9,300 B at 6d63d4c1 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/packet-tcp-header": {
-        "budget": 10100,
-        "measured": 9125,
-        "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/packet-quic-long-header": {
-        "budget": 9300,
-        "measured": 8415,
-        "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/pie-src-by-area": {
-        "budget": 8700,
-        "measured": 7830,
-        "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/pie-us-electricity": {
-        "budget": 9500,
-        "measured": 8569,
-        "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/pie-effect-versions-in-use": {
-        "budget": 10200,
-        "measured": 9262,
-        "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/quadrant-languages-admired-desired": {
-        "budget": 8600,
-        "measured": 7795,
-        "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/quadrant-life-gdp": {
-        "budget": 9700,
-        "measured": 8737,
-        "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/radar-energy-mix": {
-        "budget": 11600,
-        "measured": 10505,
-        "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/radar-types-capabilities": {
-        "budget": 10100,
-        "measured": 9104,
-        "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/sankey-federal-budget": {
-        "budget": 10200,
-        "measured": 9239,
-        "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/sankey-us-energy-flow": {
-        "budget": 11300,
-        "measured": 10242,
-        "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/sankey-entry-bytes": {
-        "budget": 10200,
-        "measured": 9188,
-        "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/venn-exports-used": {
-        "budget": 7700,
-        "measured": 6968,
-        "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/venn-types-three-tools": {
-        "budget": 7100,
-        "measured": 6436,
-        "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/wardley-docs-character": {
-        "budget": 8800,
-        "measured": 7973,
-        "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/wardley-effect-ecosystem": {
-        "budget": 8400,
-        "measured": 7549,
-        "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/xychart-layout-ms": {
-        "budget": 7500,
-        "measured": 6818,
-        "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/xychart-keeling-curve": {
-        "budget": 56400,
-        "measured": 51186,
-        "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/xychart-gistemp": {
-        "budget": 18200,
-        "measured": 16513,
-        "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/xychart-effect-downloads": {
-        "budget": 10200,
-        "measured": 9192,
-        "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/cli-types-marks-look": {
-        "budget": 7500,
-        "measured": 6748,
-        "from": "step 13, first measured at cb4c5daa (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/perf-layout-budgets": {
-        "budget": 15400,
-        "measured": 13934,
-        "from": "step 13, first measured at cb4c5daa (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/drag-flowchart-reconnect": {
-        "budget": 220600,
-        "measured": 200477,
-        "from": "step 13, first measured at cb4c5daa (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/look-one-theme-all-types": {
-        "budget": 28600,
-        "measured": 25998,
-        "from": "step 13, first measured at cb4c5daa (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/drag-quadrant-guess": {
-        "budget": 184700,
-        "measured": 167850,
-        "from": "step 13, first measured at cb4c5daa (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/cli-describe": {
-        "budget": 8900,
-        "measured": 8031,
-        "from": "step 13, first measured at cb4c5daa (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/perf-drag-step": {
-        "budget": 12300,
-        "measured": 11140,
-        "from": "step 13, first measured at cb4c5daa (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/testing-every-example": {
-        "budget": 10700,
-        "measured": 9658,
-        "from": "step 13, first measured at 7d3ec878 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/morph-flowchart-to-swimlane": {
-        "budget": 9600,
-        "measured": 8720,
-        "from": "step 13, first measured at 7d3ec878 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/format-markdown-readme": {
-        "budget": 8900,
-        "measured": 8026,
-        "from": "step 13, first measured at 7d3ec878 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/motion-streaming-model": {
-        "budget": 9700,
-        "measured": 8795,
-        "from": "step 13, first measured at 7d3ec878 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/check-limits": {
-        "budget": 25400,
-        "measured": 23018,
-        "from": "step 13, first measured at 7d3ec878 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/mcp-schema-write": {
-        "budget": 10200,
-        "measured": 9197,
-        "from": "step 13, lowered from 11,700 B at 1e2ace1f (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/motion-video-frames": {
-        "budget": 9700,
-        "measured": 8769,
-        "from": "step 13, first measured at 7d3ec878 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/testing-drag-states": {
-        "budget": 187700,
-        "measured": 170590,
-        "from": "step 13, first measured at 7d3ec878 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/mcp-choices": {
-        "budget": 187900,
-        "measured": 170762,
-        "from": "step 13, first measured at 7d3ec878 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/layout-scripts": {
-        "budget": 8000,
-        "measured": 7252,
-        "from": "step 13, first measured at 7d3ec878 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/effect-render-repo": {
-        "budget": 8600,
-        "measured": 7799,
-        "from": "step 13, first measured at 7d3ec878 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/format-csv-flows": {
-        "budget": 10600,
-        "measured": 9574,
-        "from": "step 13, first measured at 7d3ec878 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/effect-devtools-spans": {
-        "budget": 9100,
-        "measured": 8269,
-        "from": "step 13, first measured at 7d3ec878 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/morph-sequence-ceremonies": {
-        "budget": 10600,
-        "measured": 9586,
-        "from": "step 13, first measured at 7d3ec878 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/check-overlapping-words": {
-        "budget": 8900,
-        "measured": 8039,
-        "from": "step 13, first measured at 7d3ec878 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/motion-scroll-score": {
-        "budget": 17200,
-        "measured": 15583,
-        "from": "step 13, first measured at 7d3ec878 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/format-own-arrows": {
-        "budget": 10700,
-        "measured": 9695,
-        "from": "step 13, first measured at 5362cfae (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/testing-property-models": {
-        "budget": 8000,
-        "measured": 7190,
-        "from": "step 13, first measured at 5362cfae (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/layout-near-edits": {
-        "budget": 33600,
-        "measured": 30474,
-        "from": "step 13, first measured at e890fa12 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/eventmodeling-page-edit": {
-        "budget": 8400,
-        "measured": 7556,
-        "from": "step 13, first measured at d72a2390 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/genui-ghost-diagram": {
-        "budget": 8600,
-        "measured": 7807,
-        "from": "step 13, first measured at d72a2390 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/genui-page-edit": {
-        "budget": 8200,
-        "measured": 7426,
-        "from": "step 13, first measured at d72a2390 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/look-critical-path-rule": {
-        "budget": 8400,
-        "measured": 7586,
-        "from": "step 13, first measured at d72a2390 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/check-every-problem-code": {
-        "budget": 14500,
-        "measured": 13120,
-        "from": "step 13, first measured at d72a2390 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/effect-board-component": {
-        "budget": 10200,
-        "measured": 9244,
-        "from": "step 13, first measured at d72a2390 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/format-lazy-grammars": {
-        "budget": 10700,
-        "measured": 9707,
-        "from": "step 13, first measured at d72a2390 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "/e/custom-periodic-table": {
-        "budget": 19600,
-        "measured": 17804,
-        "from": "step 13, first measured at d72a2390 (bun bench/gates/bytes.ts --docs-rows)"
-      }
-    },
-    "chunksNote": "Steps 13 and 14: each script no page loads up front, weighed as a page's scripts are: the chunk's entry and the closure of its static imports, each gzipped at level 6 and summed. The character (step 14) loads after a page with tours is idle; the room's morph (step 13) loads when a type page's room first moves. Each is bundled on its own so that it leaves the pages' chunks as they were: the character one file with its own copy of Effect and Effect UI, the morph one file with the little of the library it needs (Motion.between and Svg.write). The files they fetch (a page's cast, /c/<page>.json; a type page's forms, assets/forms-<type>-<hash>.json) are not counted. A row starts at its first measurement plus 10%, rounded up to the next 100 B (--docs-rows writes it).",
-    "chunks": {
-      "character": {
-        "budget": 135900,
-        "measured": 123482,
-        "from": "step 14, first measured at 163b2e59 (bun bench/gates/bytes.ts --docs-rows)"
-      },
-      "room-morph": {
-        "budget": 8400,
-        "measured": 7563,
-        "from": "step 13, first measured at 3b879151 (bun bench/gates/bytes.ts)"
-      }
-    }
+ "character": {
+  "note": "Step 14: what a frame of the docs character costs to compute (R-CHAR-41), timed by apps/docs/scripts/frame.ts in bench/release.ts's `character` stage (`bun bench/release.ts --only character`), as every time row is judged; until step 15 apps/docs/test/cost.test.ts timed it in `bun run ready`'s tests, where it failed whenever other lanes shared the Mac, and that test now only plays every tour's frames, untimed. Every tour on its page's test layout, each frame at 60 fps computed as the overlay's painter computes it (the marks at that time, each element's path data and opacity, the touches due), before the DOM writes. Each frame is timed three times and its least kept; the median and the 95th percentile frame, each the least of 5 passes after a warm one, pass at most `ratio` times their quiet figures. r10's target is 1 ms of script and 1 ms of style and paint a frame on a mid-range phone; the throttled Chrome trace in NOTES.md measures the whole frame.",
+  "frame": {
+   "quietMs": 0.016,
+   "p95QuietMs": 0.0228,
+   "ratio": 2,
+   "kind": "measured",
+   "from": "step 14, first measured at fa7c8ebf on the shared Mac at load 7 to 17, each frame timed three times and its least kept, each figure the least of 5 passes: median 0.0159 / 0.0159 / 0.0161 ms and p95 0.0227 / 0.0229 / 0.0228 ms in three runs alone, over 11,407 frames of 17 tours (./node_modules/.bin/vitest run --project docs apps/docs/test/cost.test.ts); 0.0196 and 0.0380 ms with the effect-diagram, bench and docs projects running beside it, as in `bun run ready`; in release.ts's `character` stage (bun, step 15, lane docs-weight on rewrite e9d0c7a4) at load 12: median 0.0158 ms and p95 0.0200 ms over 12,650 frames of 18 tours (`bun bench/release.ts --only character`), so the quiet figures stand"
   }
+ },
+ "docs": {
+  "note": "Step 13: each docs page's bytes, measured by bench/gates/bytes.ts after `bun run docs:build` (bench/lib/docs.ts): its HTML, assets/site.css and the closure of its entry scripts over their static imports, each gzipped at level 6 and summed; fonts and thumbnails, which load after the page, are not counted, nor an island's code and state that load on its first use (its loader is). A row starts at its first measurement plus 10%, rounded up to the next 100 B (--docs-rows writes it, and lowers a row its page beats to the same figure); it falls freely and rises only through FRICTION.md.",
+  "pages": {
+   "/e/agentflow-check-fix-look": {
+    "budget": 7200,
+    "measured": 6473,
+    "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/architecture-board-imports": {
+    "budget": 8500,
+    "measured": 7692,
+    "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/block-format-render-steps": {
+    "budget": 6500,
+    "measured": 5893,
+    "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/c4-library-context": {
+    "budget": 8900,
+    "measured": 8033,
+    "from": "step 13, lowered from 9,000 B at e890fa12 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/class-git-objects": {
+    "budget": 7400,
+    "measured": 6724,
+    "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/cynefin-library-problems": {
+    "budget": 8000,
+    "measured": 7256,
+    "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/er-osm-elements": {
+    "budget": 9300,
+    "measured": 8409,
+    "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/eventmodeling-board-drag": {
+    "budget": 180800,
+    "measured": 164328,
+    "from": "step 13, lowered from 218,600 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/flowchart-uscis-naturalization": {
+    "budget": 9600,
+    "measured": 8666,
+    "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/flowchart-format-render": {
+    "budget": 8200,
+    "measured": 7366,
+    "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/flowchart-ready-gate": {
+    "budget": 8500,
+    "measured": 7689,
+    "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/flowchart-http-cache-reuse": {
+    "budget": 10400,
+    "measured": 9378,
+    "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/flowchart-nist-incident-response": {
+    "budget": 7000,
+    "measured": 6322,
+    "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/flowchart-effect-module-graph": {
+    "budget": 24700,
+    "measured": 22428,
+    "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/gantt-rewrite-lanes": {
+    "budget": 8300,
+    "measured": 7459,
+    "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/git-library-merges": {
+    "budget": 8600,
+    "measured": 7794,
+    "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/info-version": {
+    "budget": 5500,
+    "measured": 4992,
+    "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/ishikawa-problem-codes": {
+    "budget": 11000,
+    "measured": 9939,
+    "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/journey-first-png": {
+    "budget": 7400,
+    "measured": 6704,
+    "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/kanban-rewrite-plan": {
+    "budget": 179000,
+    "measured": 162692,
+    "from": "step 13, lowered from 216,900 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/mindmap-library-entrypoints": {
+    "budget": 11100,
+    "measured": 10064,
+    "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/packet-png-ihdr": {
+    "budget": 8800,
+    "measured": 7986,
+    "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/pie-corpus-by-type": {
+    "budget": 8200,
+    "measured": 7425,
+    "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/quadrant-types-lines-examples": {
+    "budget": 7500,
+    "measured": 6802,
+    "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/radar-types-two-files": {
+    "budget": 8000,
+    "measured": 7240,
+    "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/railroad-mermaid-pie": {
+    "budget": 8000,
+    "measured": 7222,
+    "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/requirement-bundle-budgets": {
+    "budget": 7600,
+    "measured": 6821,
+    "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/sankey-src-public-internal": {
+    "budget": 7300,
+    "measured": 6559,
+    "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/sequence-websocket-open-close": {
+    "budget": 7400,
+    "measured": 6712,
+    "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/sequence-mcp-tool-call": {
+    "budget": 7800,
+    "measured": 7013,
+    "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/sequence-tls13-handshake": {
+    "budget": 8000,
+    "measured": 7232,
+    "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/sequence-dns-recursive": {
+    "budget": 9700,
+    "measured": 8793,
+    "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/sequence-oauth-pkce": {
+    "budget": 8000,
+    "measured": 7250,
+    "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/sequence-webauthn-ceremonies": {
+    "budget": 10000,
+    "measured": 9037,
+    "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/state-promise": {
+    "budget": 6700,
+    "measured": 6051,
+    "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/swimlane-release": {
+    "budget": 7800,
+    "measured": 7020,
+    "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/timeline-library-weeks": {
+    "budget": 8300,
+    "measured": 7503,
+    "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/treemap-src-by-folder": {
+    "budget": 7500,
+    "measured": 6776,
+    "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/treeview-repo-src": {
+    "budget": 9300,
+    "measured": 8408,
+    "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/usecase-library-actors": {
+    "budget": 7200,
+    "measured": 6471,
+    "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/venn-peer-deps": {
+    "budget": 6700,
+    "measured": 6034,
+    "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/wardley-diagram-on-page": {
+    "budget": 7000,
+    "measured": 6348,
+    "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/xychart-bytes-vs-budget": {
+    "budget": 8700,
+    "measured": 7863,
+    "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/g/plain": {
+    "budget": 11600,
+    "measured": 10516,
+    "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/t/agentflow": {
+    "budget": 9100,
+    "measured": 8270,
+    "from": "step 13, lowered from 247,100 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/t/architecture": {
+    "budget": 13500,
+    "measured": 12207,
+    "from": "step 13, lowered from 250,800 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/t/block": {
+    "budget": 8200,
+    "measured": 7452,
+    "from": "step 13, lowered from 247,600 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/t/c4": {
+    "budget": 10200,
+    "measured": 9245,
+    "from": "step 13, lowered from 10,600 B at e890fa12 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/t/class": {
+    "budget": 9200,
+    "measured": 8277,
+    "from": "step 13, lowered from 247,100 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/t/cynefin": {
+    "budget": 11200,
+    "measured": 10180,
+    "from": "step 13, lowered from 217,900 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/t/er": {
+    "budget": 13100,
+    "measured": 11891,
+    "from": "step 13, lowered from 250,900 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/t/eventmodeling": {
+    "budget": 9700,
+    "measured": 8752,
+    "from": "step 13, lowered from 220,200 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/t/flowchart": {
+    "budget": 11400,
+    "measured": 10289,
+    "from": "step 13, lowered from 249,400 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/t/gantt": {
+    "budget": 13600,
+    "measured": 12296,
+    "from": "step 13, lowered from 228,700 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/t/gitgraph": {
+    "budget": 10000,
+    "measured": 9052,
+    "from": "step 13, lowered from 220,000 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/t/info": {
+    "budget": 6600,
+    "measured": 5984,
+    "from": "step 13, lowered from 208,200 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/t/ishikawa": {
+    "budget": 16300,
+    "measured": 14773,
+    "from": "step 13, lowered from 256,000 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/t/journey": {
+    "budget": 8600,
+    "measured": 7747,
+    "from": "step 13, lowered from 217,100 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/t/kanban": {
+    "budget": 9600,
+    "measured": 8654,
+    "from": "step 13, lowered from 218,000 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/t/mindmap": {
+    "budget": 15000,
+    "measured": 13629,
+    "from": "step 13, lowered from 253,800 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/t/packet": {
+    "budget": 10700,
+    "measured": 9651,
+    "from": "step 13, lowered from 214,900 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/t/pie": {
+    "budget": 10600,
+    "measured": 9588,
+    "from": "step 13, lowered from 220,600 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/t/quadrant": {
+    "budget": 9100,
+    "measured": 8243,
+    "from": "step 13, lowered from 217,800 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/t/radar": {
+    "budget": 10000,
+    "measured": 9087,
+    "from": "step 13, lowered from 10,100 B at e890fa12 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/t/railroad": {
+    "budget": 11400,
+    "measured": 10328,
+    "from": "step 13, lowered from 216,200 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/t/requirement": {
+    "budget": 9000,
+    "measured": 8172,
+    "from": "step 13, lowered from 246,700 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/t/sankey": {
+    "budget": 9300,
+    "measured": 8408,
+    "from": "step 13, lowered from 219,500 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/t/sequence": {
+    "budget": 11000,
+    "measured": 9954,
+    "from": "step 13, lowered from 232,400 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/t/state": {
+    "budget": 8500,
+    "measured": 7653,
+    "from": "step 13, lowered from 8,700 B at 6d63d4c1 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/t/swimlane": {
+    "budget": 11600,
+    "measured": 10463,
+    "from": "step 13, lowered from 249,300 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/t/timeline": {
+    "budget": 11300,
+    "measured": 10255,
+    "from": "step 13, lowered from 219,600 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/t/treemap": {
+    "budget": 9400,
+    "measured": 8534,
+    "from": "step 13, lowered from 214,400 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/t/treeview": {
+    "budget": 11700,
+    "measured": 10602,
+    "from": "step 13, lowered from 249,500 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/t/usecase": {
+    "budget": 8700,
+    "measured": 7823,
+    "from": "step 13, lowered from 247,300 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/t/venn": {
+    "budget": 8500,
+    "measured": 7688,
+    "from": "step 13, lowered from 8,600 B at e890fa12 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/t/wardley": {
+    "budget": 9100,
+    "measured": 8253,
+    "from": "step 13, lowered from 216,600 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/t/xychart": {
+    "budget": 11600,
+    "measured": 10535,
+    "from": "step 13, lowered from 229,600 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/": {
+    "budget": 26100,
+    "measured": 23646,
+    "from": "step 13, lowered from 26,200 B at 6d63d4c1 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/play": {
+    "budget": 8800,
+    "measured": 7998,
+    "from": "step 13, lowered from 509,100 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/look-govuk-colours": {
+    "budget": 12700,
+    "measured": 11467,
+    "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/format-five-languages": {
+    "budget": 10000,
+    "measured": 9057,
+    "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/effect-schema-problems": {
+    "budget": 10700,
+    "measured": 9652,
+    "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/genui-recorded-tour": {
+    "budget": 9800,
+    "measured": 8883,
+    "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/check-misspelt-node": {
+    "budget": 9700,
+    "measured": 8764,
+    "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/motion-edit-plays": {
+    "budget": 16200,
+    "measured": 14696,
+    "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/cli-check-in-ci": {
+    "budget": 8200,
+    "measured": 7399,
+    "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/testing-testfont": {
+    "budget": 8900,
+    "measured": 8082,
+    "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/cli-fix-yaml": {
+    "budget": 10900,
+    "measured": 9873,
+    "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/look-light-dark-system": {
+    "budget": 10400,
+    "measured": 9418,
+    "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/motion-reduced": {
+    "budget": 15900,
+    "measured": 14425,
+    "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/room-phone-desktop": {
+    "budget": 11100,
+    "measured": 10035,
+    "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/check-contrast-dark": {
+    "budget": 9700,
+    "measured": 8799,
+    "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/look-uswds-tokens": {
+    "budget": 10300,
+    "measured": 9343,
+    "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/layout-page-cards": {
+    "budget": 9100,
+    "measured": 8244,
+    "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/effect-layers-fonts": {
+    "budget": 8900,
+    "measured": 8084,
+    "from": "step 13, lowered from 9,000 B at 1e2ace1f (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/a11y-keyboard-board": {
+    "budget": 10700,
+    "measured": 9703,
+    "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/cli-diff-review": {
+    "budget": 9500,
+    "measured": 8636,
+    "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/genui-stress": {
+    "budget": 9000,
+    "measured": 8131,
+    "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/layout-zoom-large": {
+    "budget": 25800,
+    "measured": 23453,
+    "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/cli-schema-for-agents": {
+    "budget": 7300,
+    "measured": 6604,
+    "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/check-gantt-missing-dependency": {
+    "budget": 8300,
+    "measured": 7467,
+    "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/drag-kanban-cards": {
+    "budget": 182200,
+    "measured": 165629,
+    "from": "step 13, lowered from 220,100 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/drag-keyboard-only": {
+    "budget": 182300,
+    "measured": 165644,
+    "from": "step 13, lowered from 220,100 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/drag-choices-sheet": {
+    "budget": 192400,
+    "measured": 174823,
+    "from": "step 13, lowered from 230,200 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/mcp-client-config": {
+    "budget": 8600,
+    "measured": 7733,
+    "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/a11y-describe-all": {
+    "budget": 8600,
+    "measured": 7750,
+    "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/mcp-agent-fix": {
+    "budget": 9900,
+    "measured": 8996,
+    "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/testing-picture-bounds": {
+    "budget": 8900,
+    "measured": 8043,
+    "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/mcp-look-png": {
+    "budget": 9300,
+    "measured": 8405,
+    "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/perf-large-sequence": {
+    "budget": 42300,
+    "measured": 38404,
+    "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/testing-mcp-transcript": {
+    "budget": 9100,
+    "measured": 8271,
+    "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/png-cli-draw": {
+    "budget": 16300,
+    "measured": 16257,
+    "raised": "FRICTION.md, 2026-12-04: bytes, the types that run grid, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 16,257 by bytes.ts at c1d3f712, rounded up to 100 B)",
+    "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/format-mermaid-roundtrip": {
+    "budget": 16000,
+    "measured": 15966,
+    "raised": "FRICTION.md, 2026-12-04: bytes, the types that run grid, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 15,966 by bytes.ts at c1d3f712, rounded up to 100 B)",
+    "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/genui-paste-text": {
+    "budget": 17000,
+    "measured": 16946,
+    "raised": "FRICTION.md, 2026-12-04: bytes, the types that run grid, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 16,946 by bytes.ts at c1d3f712, rounded up to 100 B)",
+    "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/perf-bytes-per-import": {
+    "budget": 8300,
+    "measured": 7496,
+    "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/format-csv-series": {
+    "budget": 10700,
+    "measured": 9712,
+    "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/morph-bars-pie-donut": {
+    "budget": 8800,
+    "measured": 7948,
+    "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/effect-stream-earthquakes": {
+    "budget": 10000,
+    "measured": 9083,
+    "from": "step 13, lowered from 10,100 B at e890fa12 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/custom-route-strip": {
+    "budget": 15800,
+    "measured": 14363,
+    "from": "step 13, lowered from 15,900 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/custom-commit-calendar": {
+    "budget": 11500,
+    "measured": 10451,
+    "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/custom-coverage-matrix": {
+    "budget": 22200,
+    "measured": 20125,
+    "from": "step 13, first measured at 60d254b7 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/eventmodeling-github-pr": {
+    "budget": 8600,
+    "measured": 7785,
+    "from": "step 13, first measured at 4972ff42 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/gantt-effect-v4-releases": {
+    "budget": 9600,
+    "measured": 8688,
+    "from": "step 13, first measured at 4972ff42 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/gantt-node-releases": {
+    "budget": 9600,
+    "measured": 8684,
+    "from": "step 13, first measured at 4972ff42 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/gantt-python-versions": {
+    "budget": 10100,
+    "measured": 9096,
+    "from": "step 13, lowered from 11,600 B at 1e2ace1f (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/gantt-rust-release-train": {
+    "budget": 8200,
+    "measured": 7452,
+    "from": "step 13, first measured at 4972ff42 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/git-trunk-based": {
+    "budget": 8400,
+    "measured": 7564,
+    "from": "step 13, first measured at 4972ff42 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/git-gitflow": {
+    "budget": 8900,
+    "measured": 8010,
+    "from": "step 13, first measured at 4972ff42 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/git-linux-cycle": {
+    "budget": 8800,
+    "measured": 7991,
+    "from": "step 13, first measured at 4972ff42 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/ishikawa-crowdstrike-2024": {
+    "budget": 9400,
+    "measured": 8481,
+    "from": "step 13, first measured at 4972ff42 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/ishikawa-gitlab-2017": {
+    "budget": 9800,
+    "measured": 8905,
+    "from": "step 13, lowered from 9,900 B at e890fa12 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/journey-ci-run": {
+    "budget": 8300,
+    "measured": 7501,
+    "from": "step 13, first measured at 4972ff42 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/kanban-effect-issues": {
+    "budget": 184600,
+    "measured": 167772,
+    "from": "step 13, lowered from 222,400 B at 669ce205 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/mindmap-owasp-top10": {
+    "budget": 8100,
+    "measured": 7359,
+    "from": "step 13, lowered from 8,200 B at 6d63d4c1 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/mindmap-wcag22": {
+    "budget": 27000,
+    "measured": 24535,
+    "from": "step 13, first measured at 4972ff42 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/mindmap-effect-areas": {
+    "budget": 17000,
+    "measured": 15431,
+    "from": "step 13, lowered from 17,100 B at 6d63d4c1 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/timeline-http-versions": {
+    "budget": 8100,
+    "measured": 7361,
+    "from": "step 13, first measured at 4972ff42 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/timeline-unicode-versions": {
+    "budget": 9500,
+    "measured": 8551,
+    "from": "step 13, first measured at 4972ff42 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/treemap-effect-exports": {
+    "budget": 11000,
+    "measured": 9988,
+    "from": "step 13, first measured at 4972ff42 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/treemap-federal-agencies": {
+    "budget": 12400,
+    "measured": 11255,
+    "from": "step 13, first measured at 4972ff42 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/treemap-types-bundle": {
+    "budget": 11400,
+    "measured": 10290,
+    "from": "step 13, lowered from 11,500 B at 6d63d4c1 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/treeview-fhs": {
+    "budget": 11900,
+    "raised": "FRICTION.md, 2026-12-04: bytes, eighteen rows and the docs page /e/treeview-fhs (lane fixes-b): 10,300 -> 11,900 (11,829 by bytes.ts at 94a6715b, rounded up to 100 B: the 26 descriptions drawn as notes)",
+    "measured": 11829,
+    "from": "step 13, first measured at 4972ff42 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/treeview-effect-package": {
+    "budget": 24700,
+    "measured": 22383,
+    "from": "step 13, first measured at 4972ff42 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/architecture-docker": {
+    "budget": 10500,
+    "measured": 9536,
+    "from": "step 13, first measured at dfd7014e (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/architecture-service-worker": {
+    "budget": 8600,
+    "measured": 7747,
+    "from": "step 13, first measured at dfd7014e (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/architecture-effect-platform": {
+    "budget": 9000,
+    "measured": 8138,
+    "from": "step 13, lowered from 9,100 B at e890fa12 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/block-css-box-model": {
+    "budget": 6500,
+    "measured": 5878,
+    "from": "step 13, first measured at dfd7014e (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/block-internet-layers": {
+    "budget": 8300,
+    "measured": 7484,
+    "from": "step 13, first measured at dfd7014e (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/block-sqlite-file": {
+    "budget": 8200,
+    "measured": 7380,
+    "from": "step 13, first measured at dfd7014e (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/c4-kubernetes": {
+    "budget": 10600,
+    "measured": 9616,
+    "from": "step 13, lowered from 11,500 B at e890fa12 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/c4-mcp-containers": {
+    "budget": 11200,
+    "measured": 10096,
+    "from": "step 13, first measured at dfd7014e (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/class-dom-interfaces": {
+    "budget": 8000,
+    "measured": 7222,
+    "from": "step 13, first measured at dfd7014e (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/er-musicbrainz": {
+    "budget": 13200,
+    "measured": 11925,
+    "from": "step 13, first measured at dfd7014e (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/requirement-mcp-tools": {
+    "budget": 10300,
+    "measured": 9343,
+    "from": "step 13, first measured at dfd7014e (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/requirement-wcag-contrast": {
+    "budget": 10800,
+    "measured": 9768,
+    "from": "step 13, first measured at dfd7014e (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/state-board-drag": {
+    "budget": 10500,
+    "measured": 9519,
+    "from": "step 13, first measured at dfd7014e (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/state-k8s-container": {
+    "budget": 9800,
+    "measured": 8854,
+    "from": "step 13, first measured at dfd7014e (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/state-tcp-connection": {
+    "budget": 14600,
+    "measured": 14567,
+    "raised": "FRICTION.md, 2026-12-04: bytes, the types that run grid, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 14,567 by bytes.ts at c1d3f712, rounded up to 100 B)",
+    "from": "step 13, first measured at dfd7014e (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/swimlane-drag-roles": {
+    "budget": 9600,
+    "measured": 8650,
+    "from": "step 13, first measured at dfd7014e (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/swimlane-rfc-publication": {
+    "budget": 8700,
+    "measured": 7820,
+    "from": "step 13, first measured at dfd7014e (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/usecase-mcp-roles": {
+    "budget": 10200,
+    "measured": 9232,
+    "from": "step 13, first measured at dfd7014e (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/usecase-gtfs-realtime": {
+    "budget": 11200,
+    "measured": 11161,
+    "raised": "FRICTION.md, 2026-12-04: bytes, the types that run grid, ./Layout, ., and the pages that hold them (lane ex-graphs-grid's follow-up, steps 4, 7, 8a and 8b: compose's clash, pin and unmet, the stacked form, the manual engine's lines beside the parts, the grid's route by the gaps, swimlane's lanes; 11,161 by bytes.ts at c1d3f712, rounded up to 100 B)",
+    "from": "step 13, first measured at dfd7014e (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/agentflow-effective-agents": {
+    "budget": 18500,
+    "measured": 16788,
+    "from": "step 13, first measured at 62ed60dd (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/class-activitystreams": {
+    "budget": 11300,
+    "measured": 10192,
+    "from": "step 13, first measured at 62ed60dd (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/er-gtfs-schedule": {
+    "budget": 19100,
+    "measured": 17343,
+    "from": "step 13, first measured at 62ed60dd (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/character-draws-diagram": {
+    "budget": 8300,
+    "measured": 7510,
+    "from": "step 14 (the character's examples), first measured at ac4c3f3e (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/character-morph-split-merge": {
+    "budget": 7800,
+    "measured": 7090,
+    "from": "step 14 (the character's examples), first measured at ac4c3f3e (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/character-points-at-part": {
+    "budget": 8100,
+    "measured": 7342,
+    "from": "step 14 (the character's examples), first measured at ac4c3f3e (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/character-tour": {
+    "budget": 7300,
+    "measured": 6610,
+    "from": "step 14 (the character's examples), first measured at ac4c3f3e (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/character-reduced-motion": {
+    "budget": 7400,
+    "measured": 6650,
+    "from": "step 14 (the character's examples), first measured at ac4c3f3e (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/character-on-the-page": {
+    "budget": 6600,
+    "measured": 5936,
+    "from": "step 14 (the character's examples), first measured at ac4c3f3e (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/cynefin-ci-failures": {
+    "budget": 10400,
+    "measured": 9429,
+    "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/cynefin-hbr-2007": {
+    "budget": 9300,
+    "measured": 8433,
+    "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/packet-ipv4-header": {
+    "budget": 9200,
+    "measured": 8363,
+    "from": "step 13, lowered from 9,300 B at 6d63d4c1 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/packet-tcp-header": {
+    "budget": 10100,
+    "measured": 9125,
+    "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/packet-quic-long-header": {
+    "budget": 9300,
+    "measured": 8415,
+    "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/pie-src-by-area": {
+    "budget": 8700,
+    "measured": 7830,
+    "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/pie-us-electricity": {
+    "budget": 9500,
+    "measured": 8569,
+    "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/pie-effect-versions-in-use": {
+    "budget": 10200,
+    "measured": 9262,
+    "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/quadrant-languages-admired-desired": {
+    "budget": 8600,
+    "measured": 7795,
+    "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/quadrant-life-gdp": {
+    "budget": 9700,
+    "measured": 8737,
+    "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/radar-energy-mix": {
+    "budget": 11600,
+    "measured": 10505,
+    "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/radar-types-capabilities": {
+    "budget": 10100,
+    "measured": 9104,
+    "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/sankey-federal-budget": {
+    "budget": 10200,
+    "measured": 9239,
+    "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/sankey-us-energy-flow": {
+    "budget": 11300,
+    "measured": 10242,
+    "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/sankey-entry-bytes": {
+    "budget": 10200,
+    "measured": 9188,
+    "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/venn-exports-used": {
+    "budget": 7700,
+    "measured": 6968,
+    "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/venn-types-three-tools": {
+    "budget": 7100,
+    "measured": 6436,
+    "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/wardley-docs-character": {
+    "budget": 8800,
+    "measured": 7973,
+    "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/wardley-effect-ecosystem": {
+    "budget": 8400,
+    "measured": 7549,
+    "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/xychart-layout-ms": {
+    "budget": 7500,
+    "measured": 6818,
+    "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/xychart-keeling-curve": {
+    "budget": 56400,
+    "measured": 51186,
+    "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/xychart-gistemp": {
+    "budget": 18200,
+    "measured": 16513,
+    "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/xychart-effect-downloads": {
+    "budget": 10200,
+    "measured": 9192,
+    "from": "step 13, first measured at eb13fda6 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/cli-types-marks-look": {
+    "budget": 7500,
+    "measured": 6748,
+    "from": "step 13, first measured at cb4c5daa (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/perf-layout-budgets": {
+    "budget": 15400,
+    "measured": 13934,
+    "from": "step 13, first measured at cb4c5daa (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/drag-flowchart-reconnect": {
+    "budget": 220600,
+    "measured": 200477,
+    "from": "step 13, first measured at cb4c5daa (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/look-one-theme-all-types": {
+    "budget": 28600,
+    "measured": 25998,
+    "from": "step 13, first measured at cb4c5daa (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/drag-quadrant-guess": {
+    "budget": 184700,
+    "measured": 167850,
+    "from": "step 13, first measured at cb4c5daa (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/cli-describe": {
+    "budget": 8900,
+    "measured": 8031,
+    "from": "step 13, first measured at cb4c5daa (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/perf-drag-step": {
+    "budget": 12300,
+    "measured": 11140,
+    "from": "step 13, first measured at cb4c5daa (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/testing-every-example": {
+    "budget": 10700,
+    "measured": 9658,
+    "from": "step 13, first measured at 7d3ec878 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/morph-flowchart-to-swimlane": {
+    "budget": 9600,
+    "measured": 8720,
+    "from": "step 13, first measured at 7d3ec878 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/format-markdown-readme": {
+    "budget": 8900,
+    "measured": 8026,
+    "from": "step 13, first measured at 7d3ec878 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/motion-streaming-model": {
+    "budget": 9700,
+    "measured": 8795,
+    "from": "step 13, first measured at 7d3ec878 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/check-limits": {
+    "budget": 25400,
+    "measured": 23018,
+    "from": "step 13, first measured at 7d3ec878 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/mcp-schema-write": {
+    "budget": 10200,
+    "measured": 9197,
+    "from": "step 13, lowered from 11,700 B at 1e2ace1f (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/motion-video-frames": {
+    "budget": 9700,
+    "measured": 8769,
+    "from": "step 13, first measured at 7d3ec878 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/testing-drag-states": {
+    "budget": 187700,
+    "measured": 170590,
+    "from": "step 13, first measured at 7d3ec878 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/mcp-choices": {
+    "budget": 187900,
+    "measured": 170762,
+    "from": "step 13, first measured at 7d3ec878 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/layout-scripts": {
+    "budget": 8000,
+    "measured": 7252,
+    "from": "step 13, first measured at 7d3ec878 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/effect-render-repo": {
+    "budget": 8600,
+    "measured": 7799,
+    "from": "step 13, first measured at 7d3ec878 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/format-csv-flows": {
+    "budget": 10600,
+    "measured": 9574,
+    "from": "step 13, first measured at 7d3ec878 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/effect-devtools-spans": {
+    "budget": 9100,
+    "measured": 8269,
+    "from": "step 13, first measured at 7d3ec878 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/morph-sequence-ceremonies": {
+    "budget": 10600,
+    "measured": 9586,
+    "from": "step 13, first measured at 7d3ec878 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/check-overlapping-words": {
+    "budget": 8900,
+    "measured": 8039,
+    "from": "step 13, first measured at 7d3ec878 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/motion-scroll-score": {
+    "budget": 17200,
+    "measured": 15583,
+    "from": "step 13, first measured at 7d3ec878 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/format-own-arrows": {
+    "budget": 10700,
+    "measured": 9695,
+    "from": "step 13, first measured at 5362cfae (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/testing-property-models": {
+    "budget": 8000,
+    "measured": 7190,
+    "from": "step 13, first measured at 5362cfae (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/layout-near-edits": {
+    "budget": 33600,
+    "measured": 30474,
+    "from": "step 13, first measured at e890fa12 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/eventmodeling-page-edit": {
+    "budget": 8400,
+    "measured": 7556,
+    "from": "step 13, first measured at d72a2390 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/genui-ghost-diagram": {
+    "budget": 8600,
+    "measured": 7807,
+    "from": "step 13, first measured at d72a2390 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/genui-page-edit": {
+    "budget": 8200,
+    "measured": 7426,
+    "from": "step 13, first measured at d72a2390 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/look-critical-path-rule": {
+    "budget": 8400,
+    "measured": 7586,
+    "from": "step 13, first measured at d72a2390 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/check-every-problem-code": {
+    "budget": 14500,
+    "measured": 13120,
+    "from": "step 13, first measured at d72a2390 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/effect-board-component": {
+    "budget": 10200,
+    "measured": 9244,
+    "from": "step 13, first measured at d72a2390 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/format-lazy-grammars": {
+    "budget": 10700,
+    "measured": 9707,
+    "from": "step 13, first measured at d72a2390 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/e/custom-periodic-table": {
+    "budget": 19600,
+    "measured": 17804,
+    "from": "step 13, first measured at d72a2390 (bun bench/gates/bytes.ts --docs-rows)"
+   }
+  },
+  "chunksNote": "Steps 13 and 14: each script no page loads up front, weighed as a page's scripts are: the chunk's entry and the closure of its static imports, each gzipped at level 6 and summed. The character (step 14) loads after a page with tours is idle; the room's morph (step 13) loads when a type page's room first moves. Each is bundled on its own so that it leaves the pages' chunks as they were: the character one file with its own copy of Effect and Effect UI, the morph one file with the little of the library it needs (Motion.between and Svg.write). The files they fetch (a page's cast, /c/<page>.json; a type page's forms, assets/forms-<type>-<hash>.json) are not counted. A row starts at its first measurement plus 10%, rounded up to the next 100 B (--docs-rows writes it).",
+  "chunks": {
+   "character": {
+    "budget": 135900,
+    "measured": 123482,
+    "from": "step 14, first measured at 163b2e59 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "room-morph": {
+    "budget": 8400,
+    "measured": 7563,
+    "from": "step 13, first measured at 3b879151 (bun bench/gates/bytes.ts)"
+   }
+  }
+ }
 }

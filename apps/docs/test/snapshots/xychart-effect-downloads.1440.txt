@@ -24,60 +24,60 @@ grid.6 Path 55.8 168 346.5 168 637.3 168 928 168 fill=none stroke=grid strokeWid
 axis.6 Text 47.8 172.3 end "60" widths=15.3 font=12/500 "Geist ED" fill=text2
 grid.7 Path 55.8 125.3 346.5 125.3 637.3 125.3 928 125.3 fill=none stroke=grid strokeWidth=1
 axis.7 Text 47.8 129.6 end "70" widths=14.4 font=12/500 "Geist ED" fill=text2
-axis.base Path 55.8 406.5 346.5 406.5 637.3 406.5 928 406.5 fill=none stroke=border strokeWidth=1
+axis.base Path 55.8 424 346.5 424 637.3 424 928 424 fill=none stroke=border strokeWidth=1
 series/#0 Path 55.8 396.3 61.5 396.6 67.2 396.8 72.9 397.1 78.6 398.7 84.3 400.2 90 401.8 95.7 403.4 101.4 404.9 107.1 406.5 112.8 405.1 118.5 403.7 124.2 402.2 129.9 400.4 135.6 398.5 141.3 396.7 147 396.6 152.7 396.4 158.4 396.3 164.1 395.3 169.8 394.3 175.5 393.3 181.2 393.3 186.9 393.3 192.6 393.3 198.3 392.9 204 392.4 209.7 392 215.4 392.7 221.1 393.4 226.8 394.1 232.5 392.6 238.2 391 243.9 389.4 249.6 389.4 255.3 389.4 261 389.4 266.7 388.9 272.4 388.3 278.1 387.7 283.8 387.3 289.5 386.9 295.2 386.5 300.9 386.5 306.6 386.5 312.3 386.5 318 385.7 323.7 385 329.4 384.3 335.1 385.5 340.8 386.6 346.5 387.7 352.2 386 357.9 384.3 363.6 382.6 369.3 379.8 375 376.9 380.7 374.1 386.4 372.4 392.1 370.7 397.8 369 403.5 369.4 409.2 369.8 414.9 370.2 420.6 367.4 426.3 364.6 432 361.7 437.7 360.6 443.4 359.4 449.1 358.3 454.8 359 460.5 359.7 466.2 360.4 471.9 353.9 477.6 347.3 483.3 340.8 489 343.9 494.7 347.1 500.4 350.2 506.1 347.1 511.8 343.9 517.5 340.8 523.2 335 528.9 329.1 534.6 323.3 540.3 316.6 546 309.9 551.7 303.3 557.4 312.1 563.1 320.9 568.8 329.7 574.5 327.7 580.2 325.7 585.9 323.7 591.6 320.6 597.3 317.5 603.1 314.3 608.8 312.8 614.5 311.2 620.2 309.7 625.9 310.4 631.6 311.1 637.3 311.8 643 310.1 648.7 308.4 654.4 306.7 660.1 304.5 665.8 302.4 671.5 300.3 677.2 295.7 682.9 291.2 688.6 286.6 694.3 284.3 700 282.1 705.7 279.8 711.4 278.4 717.1 276.9 722.8 275.5 728.5 270.1 734.2 264.7 739.9 259.3 745.6 257.9 751.3 256.5 757 255 762.7 241.7 768.4 228.3 774.1 214.9 779.8 212.2 785.5 209.5 791.2 206.8 796.9 185.2 802.6 163.6 808.3 142 814 178 819.7 213.9 825.4 249.9 831.1 214.5 836.8 179.1 842.5 143.7 848.2 134.4 853.9 125.2 859.6 115.9 865.3 122.5 871 129 876.7 135.6 882.4 129.3 888.1 123.1 893.8 116.8 899.5 123.1 905.2 129.3 910.9 135.6 916.6 143.8 922.3 152.1 928 160.3 fill=none stroke=accent strokeWidth=2
-rows/1.#0 Ellipse 55.8 396.3 3 3 fill=accent stroke=canvas strokeWidth=1
-rows/2.#0 Ellipse 72.9 397.1 3 3 fill=accent stroke=canvas strokeWidth=1
-rows/3.#0 Ellipse 90 401.8 3 3 fill=accent stroke=canvas strokeWidth=1
-rows/4.#0 Ellipse 107.1 406.5 3 3 fill=accent stroke=canvas strokeWidth=1
-rows/5.#0 Ellipse 124.2 402.2 3 3 fill=accent stroke=canvas strokeWidth=1
-rows/6.#0 Ellipse 141.3 396.7 3 3 fill=accent stroke=canvas strokeWidth=1
-rows/7.#0 Ellipse 158.4 396.3 3 3 fill=accent stroke=canvas strokeWidth=1
-rows/8.#0 Ellipse 175.5 393.3 3 3 fill=accent stroke=canvas strokeWidth=1
-rows/9.#0 Ellipse 192.6 393.3 3 3 fill=accent stroke=canvas strokeWidth=1
-rows/10.#0 Ellipse 209.7 392 3 3 fill=accent stroke=canvas strokeWidth=1
-rows/11.#0 Ellipse 226.8 394.1 3 3 fill=accent stroke=canvas strokeWidth=1
-rows/12.#0 Ellipse 243.9 389.4 3 3 fill=accent stroke=canvas strokeWidth=1
-rows/13.#0 Ellipse 261 389.4 3 3 fill=accent stroke=canvas strokeWidth=1
-rows/14.#0 Ellipse 278.1 387.7 3 3 fill=accent stroke=canvas strokeWidth=1
-rows/15.#0 Ellipse 295.2 386.5 3 3 fill=accent stroke=canvas strokeWidth=1
-rows/16.#0 Ellipse 312.3 386.5 3 3 fill=accent stroke=canvas strokeWidth=1
-rows/17.#0 Ellipse 329.4 384.3 3 3 fill=accent stroke=canvas strokeWidth=1
-rows/18.#0 Ellipse 346.5 387.7 3 3 fill=accent stroke=canvas strokeWidth=1
-rows/19.#0 Ellipse 363.6 382.6 3 3 fill=accent stroke=canvas strokeWidth=1
-rows/20.#0 Ellipse 380.7 374.1 3 3 fill=accent stroke=canvas strokeWidth=1
-rows/21.#0 Ellipse 397.8 369 3 3 fill=accent stroke=canvas strokeWidth=1
-rows/22.#0 Ellipse 414.9 370.2 3 3 fill=accent stroke=canvas strokeWidth=1
-rows/23.#0 Ellipse 432 361.7 3 3 fill=accent stroke=canvas strokeWidth=1
-rows/24.#0 Ellipse 449.1 358.3 3 3 fill=accent stroke=canvas strokeWidth=1
-rows/25.#0 Ellipse 466.2 360.4 3 3 fill=accent stroke=canvas strokeWidth=1
-rows/26.#0 Ellipse 483.3 340.8 3 3 fill=accent stroke=canvas strokeWidth=1
-rows/27.#0 Ellipse 500.4 350.2 3 3 fill=accent stroke=canvas strokeWidth=1
-rows/28.#0 Ellipse 517.5 340.8 3 3 fill=accent stroke=canvas strokeWidth=1
-rows/29.#0 Ellipse 534.6 323.3 3 3 fill=accent stroke=canvas strokeWidth=1
-rows/30.#0 Ellipse 551.7 303.3 3 3 fill=accent stroke=canvas strokeWidth=1
-rows/31.#0 Ellipse 568.8 329.7 3 3 fill=accent stroke=canvas strokeWidth=1
-rows/32.#0 Ellipse 585.9 323.7 3 3 fill=accent stroke=canvas strokeWidth=1
-rows/33.#0 Ellipse 603.1 314.3 3 3 fill=accent stroke=canvas strokeWidth=1
-rows/34.#0 Ellipse 620.2 309.7 3 3 fill=accent stroke=canvas strokeWidth=1
-rows/35.#0 Ellipse 637.3 311.8 3 3 fill=accent stroke=canvas strokeWidth=1
-rows/36.#0 Ellipse 654.4 306.7 3 3 fill=accent stroke=canvas strokeWidth=1
-rows/37.#0 Ellipse 671.5 300.3 3 3 fill=accent stroke=canvas strokeWidth=1
-rows/38.#0 Ellipse 688.6 286.6 3 3 fill=accent stroke=canvas strokeWidth=1
-rows/39.#0 Ellipse 705.7 279.8 3 3 fill=accent stroke=canvas strokeWidth=1
-rows/40.#0 Ellipse 722.8 275.5 3 3 fill=accent stroke=canvas strokeWidth=1
-rows/41.#0 Ellipse 739.9 259.3 3 3 fill=accent stroke=canvas strokeWidth=1
-rows/42.#0 Ellipse 757 255 3 3 fill=accent stroke=canvas strokeWidth=1
-rows/43.#0 Ellipse 774.1 214.9 3 3 fill=accent stroke=canvas strokeWidth=1
-rows/44.#0 Ellipse 791.2 206.8 3 3 fill=accent stroke=canvas strokeWidth=1
-rows/45.#0 Ellipse 808.3 142 3 3 fill=accent stroke=canvas strokeWidth=1
-rows/46.#0 Ellipse 825.4 249.9 3 3 fill=accent stroke=canvas strokeWidth=1
-rows/47.#0 Ellipse 842.5 143.7 3 3 fill=accent stroke=canvas strokeWidth=1
-rows/48.#0 Ellipse 859.6 115.9 3 3 fill=accent stroke=canvas strokeWidth=1
-rows/49.#0 Ellipse 876.7 135.6 3 3 fill=accent stroke=canvas strokeWidth=1
-rows/50.#0 Ellipse 893.8 116.8 3 3 fill=accent stroke=canvas strokeWidth=1
-rows/51.#0 Ellipse 910.9 135.6 3 3 fill=accent stroke=canvas strokeWidth=1
-rows/52.#0 Ellipse 928 160.3 3 3 fill=accent stroke=canvas strokeWidth=1
+rows/1.#0 Ellipse 55.8 396.3 3 3 fill=none
+rows/2.#0 Ellipse 72.9 397.1 3 3 fill=none
+rows/3.#0 Ellipse 90 401.8 3 3 fill=none
+rows/4.#0 Ellipse 107.1 406.5 3 3 fill=none
+rows/5.#0 Ellipse 124.2 402.2 3 3 fill=none
+rows/6.#0 Ellipse 141.3 396.7 3 3 fill=none
+rows/7.#0 Ellipse 158.4 396.3 3 3 fill=none
+rows/8.#0 Ellipse 175.5 393.3 3 3 fill=none
+rows/9.#0 Ellipse 192.6 393.3 3 3 fill=none
+rows/10.#0 Ellipse 209.7 392 3 3 fill=none
+rows/11.#0 Ellipse 226.8 394.1 3 3 fill=none
+rows/12.#0 Ellipse 243.9 389.4 3 3 fill=none
+rows/13.#0 Ellipse 261 389.4 3 3 fill=none
+rows/14.#0 Ellipse 278.1 387.7 3 3 fill=none
+rows/15.#0 Ellipse 295.2 386.5 3 3 fill=none
+rows/16.#0 Ellipse 312.3 386.5 3 3 fill=none
+rows/17.#0 Ellipse 329.4 384.3 3 3 fill=none
+rows/18.#0 Ellipse 346.5 387.7 3 3 fill=none
+rows/19.#0 Ellipse 363.6 382.6 3 3 fill=none
+rows/20.#0 Ellipse 380.7 374.1 3 3 fill=none
+rows/21.#0 Ellipse 397.8 369 3 3 fill=none
+rows/22.#0 Ellipse 414.9 370.2 3 3 fill=none
+rows/23.#0 Ellipse 432 361.7 3 3 fill=none
+rows/24.#0 Ellipse 449.1 358.3 3 3 fill=none
+rows/25.#0 Ellipse 466.2 360.4 3 3 fill=none
+rows/26.#0 Ellipse 483.3 340.8 3 3 fill=none
+rows/27.#0 Ellipse 500.4 350.2 3 3 fill=none
+rows/28.#0 Ellipse 517.5 340.8 3 3 fill=none
+rows/29.#0 Ellipse 534.6 323.3 3 3 fill=none
+rows/30.#0 Ellipse 551.7 303.3 3 3 fill=none
+rows/31.#0 Ellipse 568.8 329.7 3 3 fill=none
+rows/32.#0 Ellipse 585.9 323.7 3 3 fill=none
+rows/33.#0 Ellipse 603.1 314.3 3 3 fill=none
+rows/34.#0 Ellipse 620.2 309.7 3 3 fill=none
+rows/35.#0 Ellipse 637.3 311.8 3 3 fill=none
+rows/36.#0 Ellipse 654.4 306.7 3 3 fill=none
+rows/37.#0 Ellipse 671.5 300.3 3 3 fill=none
+rows/38.#0 Ellipse 688.6 286.6 3 3 fill=none
+rows/39.#0 Ellipse 705.7 279.8 3 3 fill=none
+rows/40.#0 Ellipse 722.8 275.5 3 3 fill=none
+rows/41.#0 Ellipse 739.9 259.3 3 3 fill=none
+rows/42.#0 Ellipse 757 255 3 3 fill=none
+rows/43.#0 Ellipse 774.1 214.9 3 3 fill=none
+rows/44.#0 Ellipse 791.2 206.8 3 3 fill=none
+rows/45.#0 Ellipse 808.3 142 3 3 fill=none
+rows/46.#0 Ellipse 825.4 249.9 3 3 fill=none
+rows/47.#0 Ellipse 842.5 143.7 3 3 fill=none
+rows/48.#0 Ellipse 859.6 115.9 3 3 fill=none
+rows/49.#0 Ellipse 876.7 135.6 3 3 fill=none
+rows/50.#0 Ellipse 893.8 116.8 3 3 fill=none
+rows/51.#0 Ellipse 910.9 135.6 3 3 fill=none
+rows/52.#0 Ellipse 928 160.3 3 3 fill=none
 axis.category.0 Text 124.2 444.3 middle "5" widths=7.7 font=12/500 "Geist ED" fill=text2
 axis.category.1 Text 209.7 444.3 middle "10" widths=12.9 font=12/500 "Geist ED" fill=text2
 axis.category.2 Text 295.2 444.3 middle "15" widths=12.6 font=12/500 "Geist ED" fill=text2

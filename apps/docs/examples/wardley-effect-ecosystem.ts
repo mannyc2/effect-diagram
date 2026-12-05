@@ -66,6 +66,9 @@ export default Example.make({
       latest("effect")
     } releases; Effect UI ships inside effect, but all ${unstable} of its ${ui.length} modules are tagged unstable, so it sits with this library's own ${peers.value.version} among the things still being made.`,
   format: "mermaid",
+  // At 390 px effect-diagram's label, between its links and the visibility axis, finds no clear spot: the overlap
+  // the library reports.
+  problems: ["overlap"],
   data: [registry.data, inventory.data, peers.data],
   text: [
     "wardley-beta",

@@ -49,5 +49,5 @@ curves/state.swatch Rect 541.8 282 12 8 r2 fill=categorical.2
 curves/state.text Text 561.8 290.3 start "State" widths=31.4 font=12/500 "Geist ED" fill=text2
 curves/gantt.swatch Rect 541.8 302 12 8 r2 fill=categorical.6
 curves/gantt.text Text 561.8 310.3 start "Gantt" widths=32.3 font=12/500 "Geist ED" fill=text2
-curves/xychart.swatch Rect 541.8 322 12 8 r2 fill=#b8860b
+curves/xychart.swatch Rect 541.8 322 12 8 r2 fill=none stroke=#b8860b strokeWidth=2 dash=6 3
 curves/xychart.text Text 561.8 330.3 start "XY chart" widths=47.9 font=12/500 "Geist ED" fill=text2

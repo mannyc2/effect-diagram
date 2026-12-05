@@ -28,17 +28,19 @@ type Row = Grammar.Row<Model>
 type Cx = Grammar.Context<Model>
 
 /** What a read keeps besides the model: requirements and elements by id as declared, the rest in line order. */
-const stateOf = /*#__PURE__*/ R.state(() => {
-  const way: Layout.Direction | undefined = undefined
-  return {
-    reqs: new Map<string, Req>(),
-    els: new Map<string, El>(),
-    links: new Array<Model["relations"][number]>(),
-    rules: new Array<Look.Rule>(),
-    way
-  }
-})
-type State = ReturnType<typeof stateOf>
+interface State {
+  readonly reqs: Map<string, Req>
+  readonly els: Map<string, El>
+  readonly links: Array<Model["relations"][number]>
+  readonly rules: Array<Look.Rule>
+  way?: Layout.Direction | undefined
+}
+const stateOf = /*#__PURE__*/ R.state<State>(() => ({
+  reqs: new Map(),
+  els: new Map(),
+  links: [],
+  rules: []
+}))
 
 // dprint-ignore: a table
 const KINDS: Readonly<Record<string, Kind>> = {

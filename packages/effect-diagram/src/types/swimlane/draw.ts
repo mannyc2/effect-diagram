@@ -64,7 +64,7 @@ const isStill = (graph: Layout.Graph, p: Layout.Placed, prev: Prev): boolean => 
 /** Packs top-level units into lane bands, returning per-unit across-flow shifts, band spans, and end offset. */
 const packLanes = (
   units: ReadonlyArray<Unit>,
-  lanes: ReadonlyArray<Layout.Group>,
+  lanes: ReadonlyArray<Layout.Graph["groups"][number]>,
   [tb, pad, apart, gap]: readonly [boolean, number, number, number],
   prev?: Prev
 ) => {

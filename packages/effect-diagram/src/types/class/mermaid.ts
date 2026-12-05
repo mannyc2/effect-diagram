@@ -30,19 +30,23 @@ type Row = Grammar.Row<Model>
 type Cx = Grammar.Context<Model>
 
 /** What a read keeps besides the model: classes by id in the order named, and the rest in line order. */
-const stateOf = /*#__PURE__*/ R.state(() => {
-  const layout: Layout.Settings | undefined = undefined
-  return {
-    classes: new Map<string, Cls>(),
-    relations: new Array<Rel>(),
-    spaces: new Map<string, Space>(),
-    notes: new Array<Note>(),
-    rules: new Array<Look.Rule>(),
-    layout,
-    lollipops: 0
-  }
-})
-type State = ReturnType<typeof stateOf>
+interface State {
+  readonly classes: Map<string, Cls>
+  readonly relations: Array<Rel>
+  readonly spaces: Map<string, Space>
+  readonly notes: Array<Note>
+  readonly rules: Array<Look.Rule>
+  layout?: Layout.Settings | undefined
+  lollipops: number
+}
+const stateOf = /*#__PURE__*/ R.state<State>(() => ({
+  classes: new Map(),
+  relations: [],
+  spaces: new Map(),
+  notes: [],
+  rules: [],
+  lollipops: 0
+}))
 
 // dprint-ignore: a relation: name, generic, count, tail, line, head, count, name, generic, label
 const RELATION = /^(`[^`]+`|[\p{L}\p{N}_]+(?:-[\p{L}\p{N}_]+)*)(?:~([^\s{[:"]*)~)?\s*(?:"([^"]*)"\s*)?(<\||\*|o|<|\(\))?(--|\.\.)(\|>|\*|o(?![\p{L}\p{N}_])|>|\(\))?\s*(?:"([^"]*)"\s*)?(`[^`]+`|[\p{L}\p{N}_]+(?:-[\p{L}\p{N}_]+)*)(?:~([^\s{[:"]*)~)?\s*(?::\s*(.*))?$/u

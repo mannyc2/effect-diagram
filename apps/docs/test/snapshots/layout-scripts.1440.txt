@@ -1,4 +1,4 @@
-mindmap 619x191
+mindmap 616x191
 accentLine #587dce #5b7ec8
 accentTint #eff4fd #1a2438
 border #808790 #6e757e
@@ -7,7 +7,7 @@ edge #565e69 #989fa8
 surface #ffffff #191d23
 text #1a2028 #eceff2
 lines/ar Path 394 95.5 416.3 95.5 413.7 43.5 436 43.5 fill=none stroke=edge strokeWidth=1.5
-lines/ar_en Path 513 43.5 525 43.5 529 43.5 541 43.5 fill=none stroke=edge strokeWidth=1.5
+lines/ar_en Path 495 43.5 507 43.5 511 43.5 523 43.5 fill=none stroke=edge strokeWidth=1.5
 lines/zh Path 394 95.5 408 95.5 422 95.5 436 95.5 fill=none stroke=edge strokeWidth=1.5
 lines/zh_en Path 484 95.5 496 95.5 500 95.5 512 95.5 fill=none stroke=edge strokeWidth=1.5
 lines/en Path 394 95.5 416.3 95.5 413.7 147.5 436 147.5 fill=none stroke=edge strokeWidth=1.5
@@ -19,8 +19,8 @@ lines/ru_en Path 116 95.5 104 95.5 100 95.5 88 95.5 fill=none stroke=edge stroke
 lines/es Path 235 95.5 212.7 95.5 215.3 147.5 193 147.5 fill=none stroke=edge strokeWidth=1.5
 lines/es_en Path 121 147.5 109 147.5 105 147.5 93 147.5 fill=none stroke=edge strokeWidth=1.5
 nodes/root Ellipse 314.5 95.5 79.5 79.5 fill=accentTint stroke=accentLine strokeWidth=1
-nodes/ar Rect 436 27.5 77 32 r3 fill=surface stroke=border strokeWidth=1
-nodes/ar_en Rect 541 27.5 62 32 r12 fill=surface stroke=border strokeWidth=1
+nodes/ar Rect 436 27.5 59 32 r3 fill=surface stroke=border strokeWidth=1
+nodes/ar_en Rect 523 27.5 62 32 r12 fill=surface stroke=border strokeWidth=1
 nodes/zh Rect 436 79.5 48 32 r3 fill=surface stroke=border strokeWidth=1
 nodes/zh_en Rect 512 79.5 73 32 r12 fill=surface stroke=border strokeWidth=1
 nodes/en Rect 436 131.5 68 32 r3 fill=surface stroke=border strokeWidth=1
@@ -32,8 +32,8 @@ nodes/ru_en Rect 16 79.5 72 32 r12 fill=surface stroke=border strokeWidth=1
 nodes/es Rect 121 131.5 72 32 r3 fill=surface stroke=border strokeWidth=1
 nodes/es_en Rect 21 131.5 72 32 r12 fill=surface stroke=border strokeWidth=1
 nodes/root#label Text 314.5 89.2 middle "The UN's official\nlanguages" widths=126.4 80.6 font=16/600 leading=24 "Geist ED" fill=text
-nodes/ar#label Text 474.5 48.5 middle "العربية" widths=56.9 font=14/400 "Geist ED" fill=text
-nodes/ar_en#label Text 572 48.5 middle "Arabic" widths=41.8 font=14/400 "Geist ED" fill=text
+nodes/ar#label Text 465.5 48.5 middle "العربية" widths=38.7 font=14/400 "Geist ED" fill=text
+nodes/ar_en#label Text 554 48.5 middle "Arabic" widths=41.8 font=14/400 "Geist ED" fill=text
 nodes/zh#label Text 460 100.5 middle "中文" widths=28 font=14/400 "Geist ED" fill=text
 nodes/zh_en#label Text 548.5 100.5 middle "Chinese" widths=52.5 font=14/400 "Geist ED" fill=text
 nodes/en#label Text 470 152.5 middle "English" widths=47.5 font=14/400 "Geist ED" fill=text

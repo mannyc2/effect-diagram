@@ -120,13 +120,19 @@ describe("BlockDiagram", () => {
       )
     )
     expect(found).toEqual([])
-    // The authors' text colours under 4.5:1 on their own fills are kept and said, with the part and the ratio.
+    // The authors' colours under their floors are kept and said, with the part and the ratio: text under 4.5:1 on
+    // its own fill, an outline under 3:1 on what its block sits on where the block's fill does not part it from that.
     const low = docs.flatMap((text, k) =>
       draw(read(text), 390).problems.flatMap((p) => (p.code === "low-contrast" ? [`#${k} ${p.message}`] : []))
     )
     expect(low).toEqual([
+      "#22 blocks/B (#333) on #161a1f in dark is 1.38:1, under 3:1",
+      "#23 blocks/id1 (#333) on #111418 in dark is 1.46:1, under 3:1",
+      "#23 blocks/id2 (#f66) on #ffffff in light is 2.86:1, under 3:1",
       "#23 blocks/id2#label (#fff) on #bbf in light is 1.80:1, under 4.5:1",
-      "#24 blocks/B#label (#fff) on #bbf in light is 1.80:1, under 4.5:1"
+      "#24 blocks/B (#f66) on #ffffff in light is 2.86:1, under 3:1",
+      "#24 blocks/B#label (#fff) on #bbf in light is 1.80:1, under 4.5:1",
+      "#25 blocks/Database#1 (#333) on #969 in light is 2.84:1, under 3:1"
     ])
   })
 
@@ -160,6 +166,19 @@ describe("BlockDiagram", () => {
     const [first, third] = [boxOf(halved, "blocks/read"), boxOf(halved, "blocks/model")]
     expect(third!.x).toBeCloseTo(first!.x)
     expect(third!.y).toBeGreaterThan(first!.y + first!.height)
+  })
+
+  it("names a group with no label by its id, as a block with no label is", () => {
+    // cli-types-marks-look (lane fixes-e): `draw --as parts` named the CSS box model's groups by their keys.
+    const text =
+      "block\n  columns 1\n  block:margin\n    columns 1\n    content\n  end\n  block:top[\"Top\"]\n    b\n  end\n"
+    const r = Mermaid.read([mermaid])(text)
+    if (Result.isFailure(r)) throw new Error("does not read")
+    const scene = Effect.runSync(
+      Diagram.draw(BlockDiagram)(r.success.model as Model).pipe(Effect.provide(Testing.fixedText()))
+    ).scene
+    const label = (part: string) => Scene.parts(scene).find((p) => p.part === part)?.label
+    expect([label("blocks/margin"), label("blocks/content"), label("blocks/top")]).toEqual(["margin", "content", "Top"])
   })
 
   it("draws with each of its engines", () => {

@@ -91,8 +91,9 @@ describe("Swimlane", () => {
       )
     )
     // At 390 px every drawing fits: the seven whose author holds a direction, which scrolled, turn to the narrow form,
-    // its lanes as narrow as their words allow (today's draws them 640 to 1,595 px wide with no warning).
-    expect(found).toEqual([])
+    // its lanes as narrow as their words allow (today's draws them 640 to 1,595 px wide with no warning). #11's author
+    // outlines its review step in #d6a500, 2.12:1 on its lane: kept, and said at each width.
+    expect(found).toEqual(["#11@390 low-contrast", "#11@768 low-contrast", "#11@1440 low-contrast"])
   })
 
   it("says unmet a rule that places a lane, or one that relates parts of two lanes across the flow", () => {
@@ -213,5 +214,83 @@ describe("Swimlane", () => {
     expect(written.problems).toEqual([])
     expect(written.text.startsWith("swimlane-beta TB")).toBe(true)
     expect(read(written.text)).toEqual(m)
+  })
+
+  it("honours previous: keeps parallel steps in their lane order, nested groups near, and nearStill on the guide example", () => {
+    const drawNear = (model: Model, width?: number, previous?: Scene.Scene) =>
+      Effect.runSync(Diagram.draw(Swimlane)(model, { width, previous }).pipe(Effect.provide(Testing.fixedText())))
+    // nearStill on Swimlane's guide example at natural, narrow and wide widths.
+    const guide = Schema.decodeUnknownSync(SwimlaneModel)(Swimlane.guide.example)
+    for (const width of [undefined, 390, 1440]) {
+      const first = drawNear(guide, width).scene
+      const again = drawNear(guide, width, first).scene
+      expect(again).toEqual(first)
+    }
+    // Two parallel steps in one lane: an edit that flips their fresh order keeps their previous order under `previous`.
+    const before: Model = {
+      nodes: [
+        { id: "s", label: "Start", group: "l1" },
+        { id: "a", label: "Step A", group: "l2" },
+        { id: "b", label: "Step B", group: "l2" },
+        { id: "e1", label: "End 1", group: "l1" },
+        { id: "e2", label: "End 2", group: "l1" }
+      ],
+      edges: [
+        { from: "s", to: "a" },
+        { from: "s", to: "b" },
+        { from: "a", to: "e1" },
+        { from: "b", to: "e2" }
+      ],
+      groups: [{ id: "l1", label: "Lane 1" }, { id: "l2", label: "Lane 2" }],
+      layout: { direction: "TB" }
+    }
+    const after: Model = {
+      ...before,
+      edges: [
+        { from: "s", to: "b" },
+        { from: "s", to: "a" },
+        { from: "b", to: "e1" },
+        { from: "a", to: "e2" }
+      ]
+    }
+    const sBefore = drawNear(before, 1440).scene
+    const sFresh = drawNear(after, 1440).scene
+    const sNear = drawNear(after, 1440, sBefore).scene
+    expect(sBefore.points["nodes/a"]?.x).toBeLessThan(sBefore.points["nodes/b"]?.x ?? 0)
+    expect(sFresh.points["nodes/b"]?.x).toBeLessThan(sFresh.points["nodes/a"]?.x ?? 0)
+    expect(sNear.points["nodes/a"]?.x).toBeLessThan(sNear.points["nodes/b"]?.x ?? 0)
+    // A nested group inside a lane hands its members' previous places to the inner engine so an added step moves less.
+    const ids = ["a", "b", "c", "d", "e", "f"]
+    const pairs: ReadonlyArray<readonly [string, string]> = [
+      ["a", "b"],
+      ["a", "c"],
+      ["b", "d"],
+      ["c", "d"],
+      ["d", "e"],
+      ["c", "f"]
+    ]
+    const nestBefore: Model = {
+      nodes: ids.map((id) => ({ id, label: `Step ${id}`, group: "sub" })),
+      edges: pairs.map(([from, to]) => ({ from, to })),
+      groups: [{ id: "lane", label: "Lane" }, { id: "sub", label: "Sub", parent: "lane" }]
+    }
+    const nestAfter: Model = {
+      ...nestBefore,
+      nodes: [...nestBefore.nodes, { id: "y", label: "Step y", group: "sub" }],
+      edges: [...nestBefore.edges, { from: "a", to: "y" }]
+    }
+    const [n1, nFresh] = [drawNear(nestBefore, 1440).scene, drawNear(nestAfter, 1440).scene]
+    const nNear = drawNear(nestAfter, 1440, n1).scene
+    const drift = (s: Scene.Scene) =>
+      Math.max(
+        ...ids.map((id) =>
+          Math.hypot(
+            (s.points[`nodes/${id}`]?.x ?? 0) - (n1.points[`nodes/${id}`]?.x ?? 0),
+            (s.points[`nodes/${id}`]?.y ?? 0) - (n1.points[`nodes/${id}`]?.y ?? 0)
+          )
+        )
+      )
+    expect(drift(nFresh)).toBeGreaterThan(10)
+    expect(drift(nNear)).toBeLessThan(2)
   })
 })

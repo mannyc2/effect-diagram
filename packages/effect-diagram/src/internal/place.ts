@@ -96,6 +96,33 @@ export const straight = (x0: number, y0: number, x1: number, y1: number): Float6
     y1
   )
 
+/** A polyline as a chain of cubics: straight runs, corners rounded with `radius`. */
+export const rounded = (pts: ReadonlyArray<readonly [number, number]>, radius: number): Float64Array => {
+  let [cx, cy] = pts[0] ?? [0, 0]
+  const out: Array<number> = [cx, cy]
+  const line = (x: number, y: number) => {
+    out.push(cx + (x - cx) / 3, cy + (y - cy) / 3, cx + (2 * (x - cx)) / 3, cy + (2 * (y - cy)) / 3, x, y)
+    ;[cx, cy] = [x, y]
+  }
+  for (let i = 1; i < pts.length; i++) {
+    const [px, py] = pts[i] ?? [0, 0]
+    const next = pts[i + 1]
+    if (next === undefined) {
+      line(px, py)
+      break
+    }
+    const [l0, l1] = [Math.hypot(px - cx, py - cy), Math.hypot(next[0] - px, next[1] - py)]
+    if (l0 < 1e-9 || l1 < 1e-9) continue
+    const [d0x, d0y, d1x, d1y] = [(px - cx) / l0, (py - cy) / l0, (next[0] - px) / l1, (next[1] - py) / l1]
+    const r = Math.min(radius, l0 / 2, l1 / 2)
+    line(px - d0x * r, py - d0y * r)
+    const [qx, qy] = [px + d1x * r, py + d1y * r]
+    out.push(cx + d0x * r * 0.55, cy + d0y * r * 0.55, qx - d1x * r * 0.55, qy - d1y * r * 0.55, qx, qy)
+    ;[cx, cy] = [qx, qy]
+  }
+  return Float64Array.from(out)
+}
+
 /** The middle of the side of a box that faces `toward`, and the way out of it. */
 export const facing = (cx: number, cy: number, w: number, h: number, tx: number, ty: number): End => {
   const dx = tx - cx

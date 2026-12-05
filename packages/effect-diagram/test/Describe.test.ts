@@ -112,6 +112,20 @@ describe("Diagram.describe", () => {
     expect(Diagram.describe(Toy)({ nodes: [], edges: [] })).toBe("A toy diagram with no parts.")
   })
 
+  it("names a sequence's message ends by the participants' names, as the drawing shows them", () => {
+    // cli-describe (lane fixes-e): the PKCE sequence's messages were heard as `U to C`, the participants' ids.
+    const model = {
+      participants: [{ id: "U", label: "User" }, { id: "C", label: "Client app" }, { id: "S" }],
+      steps: [
+        { type: "message", from: "U", to: "C", text: "Sign in" },
+        { type: "message", from: "C", to: "S", text: "Authorize" }
+      ]
+    }
+    expect(Diagram.describe(Sequence)(Schema.decodeUnknownSync(Sequence)(model))).toBe(
+      "A sequence of 2 messages between 3 participants (User, Client app, S), starting: User to Client app: Sign in; Client app to S: Authorize."
+    )
+  })
+
   it("takes the model's own description first, then the type's hook", () => {
     const Hooked = Diagram.make(Model, { ...options, describe: (m) => `${m.nodes.length} steps` })
     expect(Diagram.describe(Hooked)(example)).toBe("3 steps")

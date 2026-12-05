@@ -621,12 +621,15 @@ const list = (model: Sequence, context: Diagram.Context, extra: ReadonlyArray<Pr
 // The members
 // ---------------------------------------------------------------------------------------------------------------
 
-/** Alt text: the title, who takes part, how many messages and blocks, and the first messages. */
+/** Alt text: the title, who takes part, how many messages and blocks, and the first messages, by name. */
 export const describe = (model: Sequence): string => {
   const names = model.participants.map((q) => q.label ?? q.id)
+  // A reader hears the participants' names, as the drawing shows them, not their ids.
+  const name = (id: string) => model.participants.find((q) => q.id === id)?.label ?? id
   const messages = model.steps.filter((s): s is L.Message => s.type === "message")
   const blocks = model.steps.filter((s) => L.BLOCKS.has(s.type)).length
-  const first = messages.slice(0, 3).map((s) => `${s.from} to ${s.to}${s.text === undefined ? "" : `: ${s.text}`}`)
+  const first = messages.slice(0, 3)
+    .map((s) => `${name(s.from)} to ${name(s.to)}${s.text === undefined ? "" : `: ${s.text}`}`)
     .join("; ")
   const head = model.title === undefined ? "A sequence" : `${model.title}: a sequence`
   const between = `${counted(names.length, "participant", "participants")} (${names.join(", ")})`

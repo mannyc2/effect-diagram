@@ -49,6 +49,7 @@ export default Example.make({
     }% desired and ${admired.mid.toFixed(1)}% admired, and ${
       both.join(", ").replace(/, ([^,]+)$/, " and $1")
     } are past both.`,
+  problems: ["overlap"],
   format: "json",
   data: [data],
   text: asJson({

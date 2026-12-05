@@ -114,14 +114,29 @@ const connect = <M, E>(diagram: Diagram.Diagram<M, E>, doc: unknown): unknown =>
   return doc
 }
 
+/** A lone surrogate: a high one with no low one after it, or a low one with no high one before it. */
+const LONE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g
+
+/** Every string in an encoded model, keys too, as well-formed UTF-16: a lone surrogate becomes `?`. */
+const wellFormed = (u: unknown): unknown =>
+  typeof u === "string"
+    ? u.replace(LONE, "?")
+    : Array.isArray(u)
+    ? u.map(wellFormed)
+    : Keys.isRec(u)
+    ? Object.fromEntries(Object.entries(u).map(([k, v]) => [wellFormed(k), wellFormed(v)]))
+    : u
+
 /**
  * Random valid models of a type, with references that resolve, from the catalog: the Schema draws a model, the
- * checker's own fixes connect its references, and only models that check stay.
+ * checker's own fixes connect its references, and only models that check stay. Every string is well-formed UTF-16:
+ * the Schema's strings include lone surrogates (Effect's string edge cases, and its shrinks), which no reader or
+ * writer is given, so each becomes `?` (U+FFFD, which `String.prototype.toWellFormed` writes, is not in the face).
  * @stability unstable
  */
 export const arbitrary = <M, E>(diagram: Diagram.Diagram<M, E>): Arbitrary.Arbitrary<M> =>
   Arbitrary.schema(diagram).pipe(
-    Arbitrary.filterMap((model) => Check.check(diagram, connect(diagram, encode(diagram, model))))
+    Arbitrary.filterMap((model) => Check.check(diagram, connect(diagram, wellFormed(encode(diagram, model)))))
   )
 
 export interface LawOptions {

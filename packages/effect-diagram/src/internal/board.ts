@@ -237,9 +237,8 @@ const apply = <M, E>(live: Live<M, E>, s: State<M>, target: "model" | "look", pa
   }
   const r = Plain.apply([], s.look, patch)
   const look = "doc" in r && isLook(r.doc) ? r.doc : undefined
-  const problems = look === undefined ? [] : Look.audit(look).filter(Problem.isError)
-  if (look === undefined || problems.length > 0 || !Keys.isRec(look) || !Keys.isRec(s.look)) {
-    return { problems, error: invalid(problems[0]?.message ?? "the look patch does not apply") }
+  if (look === undefined || !Keys.isRec(look) || !Keys.isRec(s.look)) {
+    return { problems: [], error: invalid("the look patch does not apply") }
   }
   return { model: s.model, look, undo: lookBack(s.look, look) }
 }

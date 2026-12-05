@@ -244,6 +244,16 @@ layer(Agent.handlers.pipe(Layer.provideMerge(boards)))("Agent moves, and TestAge
       expect(ends.find((c) => c.key === "end:to:nodes/c")?.patch).toEqual([
         { op: "replace", path: "/edges/a->b/to", value: "c" }
       ])
+      // An end offers no part where the line would only repeat one drawn (drag-flowchart-reconnect, lane fixes-e):
+      // Mermaid draws `A --> B` twice, and so does this, but a drag that makes the copy adds nothing to see.
+      const twice = (ab: string, ac: string) => `flowchart\na "A"\nb "B"\nc "C"\na -> b${ab}\na -> c${ac}`
+      const to = (text: string) =>
+        verbs.moves({ diagram: text, part: "/edges/a->c" }).pipe(
+          Effect.map((r) => r.choices.filter((c) => c.key.startsWith("end:to:")).map((c) => c.key))
+        )
+      expect(yield* to(twice("", ""))).toEqual(["end:to:nodes/a"])
+      expect(yield* to(twice(" \"yes\"", " \"yes\""))).toEqual(["end:to:nodes/a"])
+      expect((yield* to(twice(" \"yes\"", " \"no\""))).sort()).toEqual(["end:to:nodes/a", "end:to:nodes/b"])
       expect((yield* verbs.moves({ diagram, part: "zz" })).problems).toEqual([
         expect.objectContaining({ code: "dangling-ref", message: "no part here is zz" })
       ])

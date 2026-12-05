@@ -317,6 +317,13 @@ export const emptyBoxes = (model: Sequence, drawn: ReadonlyArray<Participant>) =
 /** Participant boxes: runs of neighbouring columns in one box. */
 const boxes = (L: Lay) => {
   const { cols } = L
+  // How far a head reaches past its line on one side: half its width, or for narrow's outer heads, set to one side of
+  // their lines, the width less the inset on that side and the inset on the other.
+  const reach = (c: Col, side: "before" | "after") => {
+    const span = L.headSpan.get(c.key)
+    const set = span !== undefined && "on" in span && span.side !== undefined && span.side !== "center"
+    return !set ? c.w / 2 : span.side === side ? c.w - INSET : INSET
+  }
   cols.forEach((c, i) => {
     if (c.box === undefined || cols[i - 1]?.box === c.box) return
     let j = i
@@ -329,10 +336,11 @@ const boxes = (L: Lay) => {
     const label = b.label === undefined || b.label === "" ? undefined : L.measure(b.label, L.fonts.head, wrap)
     const key = `boxes/${b.id}${run === 0 ? "" : `#${run + 1}`}`
     L.boxes.push({ key, id: b.id, label, color: b.color, first: c, last, x: 0, y: 0, w: 0, h: 0 })
-    const [width, h] = [Math.max(0, (label?.box.width ?? 0) + 2 * BOX_PAD - c.w / 2 - last.w / 2), label?.box.height]
+    const [l, r] = [reach(c, "before"), reach(last, "after")]
+    const [width, h] = [Math.max(0, (label?.box.width ?? 0) + 2 * BOX_PAD - l - r), label?.box.height]
     L.items.push(
-      item(`${key}.l`, { on: c.key, side: "before" }, { on: "boxes" }, c.w / 2 + BOX_PAD, 0),
-      item(`${key}.r`, { on: last.key, side: "after" }, { on: "boxes" }, last.w / 2 + BOX_PAD, 0),
+      item(`${key}.l`, { on: c.key, side: "before" }, { on: "boxes" }, l + BOX_PAD, 0),
+      item(`${key}.r`, { on: last.key, side: "after" }, { on: "boxes" }, r + BOX_PAD, 0),
       item(key, { from: c.key, to: last.key, align: "center" }, { on: "boxes", side: "after" }, width, (h ?? -4) + 12)
     )
   })
@@ -610,8 +618,9 @@ const place = (L: Lay): Plan => {
   }
   const bottom = feet ? Math.max(endY, ...cols.map((c) => (c.destroyed === undefined ? endY + c.h : 0))) : endY
   for (const b of L.boxes) {
-    b.x = b.first.x - b.first.w / 2 - BOX_PAD
-    b.w = b.last.x + b.last.w / 2 + BOX_PAD - b.x
+    // Round the heads as drawn: narrow sets its outer heads to one side of their lines.
+    b.x = b.first.left - BOX_PAD
+    b.w = b.last.left + b.last.w + BOX_PAD - b.x
     const need = b.label === undefined ? 0 : b.label.box.width + 2 * BOX_PAD
     b.x -= Math.max(0, need - b.w) / 2
     b.w = Math.max(b.w, need)

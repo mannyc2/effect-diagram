@@ -132,6 +132,25 @@ const unreadable = (problem: Problem.Problem) =>
   Result.fail(new Problem.DiagramError({ reason: new Problem.Unreadable({ problems: [problem] }) }))
 
 /**
+ * A text in a format read to the document it holds, not checked: what `JSON.parse` is to JSON, so each format's
+ * document goes through `Diagram.check`, `problems` or `salvage` as JSON's does, each field's issue at its pointer,
+ * where `codec` fails on the whole text at once. A text the format does not read is `Unreadable`, a `syntax` problem.
+ */
+export const parse =
+  <M, E>(diagram: Diagram.Diagram<M, E>, format: Format) =>
+  (text: string): Result.Result<unknown, Problem.DiagramError> => {
+    const read: Parse = format === "json"
+      ? Schema.decodeUnknownResult(Schema.fromJsonString(Schema.Unknown))
+      : format === "lines"
+      ? Lines.read(diagram.catalog, diagram.name)
+      : PARSE[format]
+    const r = read(text)
+    if (Result.isSuccess(r)) return Result.succeed(r.success)
+    const name = format === "lines" ? "line form" : format.toUpperCase()
+    return unreadable(Check.error("syntax", "", `the ${name} does not read: ${r.failure.message}`))
+  }
+
+/**
  * CSV rows to a chart model: the type's `table` maps them when its rows are not the table's (an XY chart's series
  * are its columns); otherwise columns map to the first collection's fields by header or by `columns`.
  */

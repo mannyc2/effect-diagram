@@ -361,7 +361,8 @@ export const drawing: Diagram.Drawing<Cynefin> = (model, context) => {
   const fixed = (k: Scene.Mark) => k.role === "group" || k.role === "edge"
   const moved = nudge("cynefin", context, { marks, points: {} }, { parts: keyed, fixed })
   const look = styled(context.look, "cynefin", () => keyed, model.look?.rules, /^$/)
-  const b = Scenes.bounds(moved.marks)
+  // A nudge may move a mark past the quarters: then the room grows to hold the marks. Unmoved, the quarters are it.
+  const b = moved.marks === marks ? { x: 0, y: 0, width: g.w, height: g.h } : Scenes.bounds(moved.marks)
   const [x0, y0] = [Math.min(0, b.x), Math.min(0, b.y)]
   const [w, h] = [Math.max(g.w, b.x + b.width) - x0, Math.max(g.h, b.y + b.height) - y0]
   const empty = Scenes.empty(Math.max(w, title?.width ?? 0) + 2 * margin, top + h + 2 * margin)

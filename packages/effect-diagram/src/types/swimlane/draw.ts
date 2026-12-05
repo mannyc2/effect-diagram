@@ -49,13 +49,10 @@ const orderRow = (row: ReadonlyArray<Unit>, prev: Prev | undefined, tb: boolean)
 const isStill = (graph: Layout.Graph, p: Layout.Placed, prev: Prev): boolean => {
   const ds = [
     ...graph.nodes.map((n, i) => [n.id, at(p.x, i), at(p.y, i)] as const),
-    ...graph.groups.map((g, j) =>
-      [
-        g.id,
-        at(p.groups, j * 4) + at(p.groups, j * 4 + 2) / 2,
-        at(p.groups, j * 4 + 1) + at(p.groups, j * 4 + 3) / 2
-      ] as const
-    )
+    ...graph.groups.map((g, j) => {
+      const k = j * 4
+      return [g.id, at(p.groups, k) + at(p.groups, k + 2) / 2, at(p.groups, k + 1) + at(p.groups, k + 3) / 2] as const
+    })
   ].flatMap(([id, x, y]) => {
     const q = prev.get(id)
     return q === undefined ? [] : [[x - q.x, y - q.y] as const]
@@ -68,11 +65,8 @@ const isStill = (graph: Layout.Graph, p: Layout.Placed, prev: Prev): boolean => 
 const packLanes = (
   units: ReadonlyArray<Unit>,
   lanes: ReadonlyArray<Layout.Group>,
-  tb: boolean,
-  pad: number,
-  apart: number,
-  nodeGap: number,
-  prev: Prev | undefined
+  [tb, pad, apart, gap]: readonly [boolean, number, number, number],
+  prev?: Prev
 ) => {
   const shift = new Map<string, number>()
   const bands = new Map<string, readonly [number, number]>()
@@ -83,72 +77,24 @@ const packLanes = (
     let reach = -Infinity
     for (const u of units.filter((u) => u[1] === g?.id).sort((p, q) => p[4] - q[4])) {
       const row = rows.at(-1)
-      if (row === undefined || u[4] >= reach) rows.push([u])
+      const next = row === undefined || u[4] >= reach
+      if (next) rows.push([u])
       else row.push(u)
-      reach = row === undefined || u[4] >= reach ? u[5] : Math.max(reach, u[5])
+      reach = next ? u[5] : Math.max(reach, u[5])
     }
-    const widths = rows.map((r) => r.reduce((s, u) => s + u[3] - u[2], (r.length - 1) * nodeGap))
+    const widths = rows.map((r) => r.reduce((s, u) => s + u[3] - u[2], (r.length - 1) * gap))
     const size = Math.max(0, ...widths, (tb ? g?.label?.width : g?.label?.height) ?? 0) + 2 * pad
     rows.forEach((row, k) => {
       let at0 = end + (size - (widths[k] ?? 0)) / 2
       for (const u of orderRow(row, prev, tb)) {
         shift.set(u[0], at0 - u[2])
-        at0 += u[3] - u[2] + nodeGap
+        at0 += u[3] - u[2] + gap
       }
     })
     if (g !== undefined) bands.set(g.id, [end, size])
     end += size + apart
   }
   return [shift, bands, loose, end] as const
-}
-
-/** Shifts routed edges and outer bands to hold any route that bowed outside the lanes' box. */
-const finishRouted = (
-  graph: Layout.Graph,
-  lanes: ReadonlyArray<Layout.Group>,
-  placed: Layout.Placed,
-  routed: Layout.Placed,
-  groups: Float64Array,
-  bands: ReadonlyMap<string, readonly [number, number]>,
-  ours: ReadonlyArray<Layout.Rule>,
-  banded: ReadonlyArray<Layout.Rule>,
-  tb: boolean,
-  pad: number,
-  apart: number,
-  end: number,
-  length: number,
-  loose: boolean
-): Layout.Placed => {
-  let [lo, hi] = [Infinity, -Infinity]
-  for (const r of routed.routes) {
-    for (let i = tb ? 0 : 1; i < r.length; i += 2) [lo, hi] = [Math.min(lo, at(r, i)), Math.max(hi, at(r, i))]
-  }
-  const box = Math.max(0, end - apart)
-  const [before, after] = [Math.max(0, pad - lo), Math.max(0, hi + pad - box)]
-  const [ends, last] = [[lanes[0]?.id, lanes.at(-1)?.id], bands.size > 0 && !loose]
-  const across = (q: ArrayLike<number>, from: number) =>
-    Float64Array.from(q, (c, i) => (i % 2 === from ? c + before : c))
-  const grown = Float64Array.from(groups)
-  graph.groups.forEach((g, j) => {
-    const [o, s] = tb ? [j * 4, j * 4 + 2] : [j * 4 + 1, j * 4 + 3]
-    const band = bands.get(g.id)
-    const isFirst = band !== undefined && g.id === ends[0]
-    grown[o] = at(grown, o) + (isFirst ? 0 : before)
-    grown[s] = at(grown, s) + (isFirst ? before : 0) + (band !== undefined && last && g.id === ends[1] ? after : 0)
-  })
-  const deep = box + before + after
-  return {
-    ...routed,
-    width: tb ? deep : length,
-    height: tb ? length : deep,
-    x: tb ? Float64Array.from(routed.x, (c) => c + before) : routed.x,
-    y: tb ? routed.y : Float64Array.from(routed.y, (c) => c + before),
-    routes: routed.routes.map((r) => across(r, tb ? 0 : 1)),
-    ...(routed.labels === undefined ? {} : { labels: across(routed.labels, tb ? 0 : 1) }),
-    groups: grown,
-    unmet: [...new Set([...placed.unmet, ...routed.unmet.filter((r) => !ours.includes(r)), ...banded])],
-    problems: [...(placed.problems ?? []), ...(routed.problems ?? [])]
-  }
 }
 
 const laned = (inner: Layout.Engine): Layout.Engine => ({
@@ -161,12 +107,10 @@ const laned = (inner: Layout.Engine): Layout.Engine => ({
     const within = (g: string | undefined, id: string): boolean =>
       g !== undefined && (g === id || within(up.get(g), id))
     const first = (id: string) => (up.has(id) ? graph.nodes.find((n) => within(n.group, id))?.id ?? id : id)
-    const nested = graph.groups.filter((g) => !isLane(g.id))
-    const tb = graph.direction === "TB" || graph.direction === "BT"
-    const lanes = graph.groups.filter((g) => isLane(g.id))
-    const pad = lanes[0]?.padding ?? 14
-    const head = Math.max(0, ...lanes.map((g) => (tb ? g.label?.height : g.label?.width) ?? 0)) + 2 * pad
+    const [nested, lanes] = [graph.groups.filter((g) => !isLane(g.id)), graph.groups.filter((g) => isLane(g.id))]
+    const [tb, pad] = [graph.direction === "TB" || graph.direction === "BT", lanes[0]?.padding ?? 14]
     const apart = Math.min(8, pad)
+    const head = Math.max(0, ...lanes.map((g) => (tb ? g.label?.height : g.label?.width) ?? 0)) + 2 * pad
     const unitOf = (g: string | undefined, own: string): string => {
       let found = own
       for (let c = g; c !== undefined && !isLane(c); c = up.get(c)) found = c
@@ -187,24 +131,17 @@ const laned = (inner: Layout.Engine): Layout.Engine => ({
       groups: nested.map((g) => (isLane(g.parent) ? { ...g, parent: undefined } : g)),
       previous: undefined
     }
-    const inNested = (g: string | undefined) => g !== undefined && !isLane(g)
     const layout = (prev?: Prev): Run.Run<Layout.Placed> => {
       const nestedPrev = new Map<string, Scene.Point>()
-      if (prev !== undefined) {
-        for (const n of graph.nodes) {
-          const q = inNested(n.group) ? prev.get(n.id) : undefined
-          if (q !== undefined) nestedPrev.set(n.id, q)
-        }
-        for (const g of nested) {
-          const q = inNested(g.parent) ? prev.get(g.id) : undefined
-          if (q !== undefined) nestedPrev.set(g.id, q)
-        }
+      const keep = (id: string, p: string | undefined) => {
+        const q = p !== undefined && !isLane(p) ? prev?.get(id) : undefined
+        if (q !== undefined) nestedPrev.set(id, q)
       }
+      graph.nodes.forEach((n) => keep(n.id, n.group))
+      nested.forEach((g) => keep(g.id, g.parent))
       const flat = nestedPrev.size > 0 ? { ...baseFlat, previous: nestedPrev } : baseFlat
       return Run.flatMap(inner.run(flat, spacing), (placed) => {
-        const { h, w } = sizes(flat, indexOf(flat))
-        const G = placed.groups
-        const units: Array<Unit> = []
+        const [{ h, w }, G, units] = [sizes(flat, indexOf(flat)), placed.groups, new Array<Unit>()]
         graph.nodes.forEach((n, i) => {
           if (unitOf(n.group, n.id) !== n.id) return
           const [c, s, a, l] = tb
@@ -214,12 +151,13 @@ const laned = (inner: Layout.Engine): Layout.Engine => ({
         })
         nested.forEach((g, j) => {
           if (unitOf(g.id, g.id) !== g.id) return
+          const k = j * 4
           const [lo, a0, s, l] = tb
-            ? [at(G, j * 4), at(G, j * 4 + 1), at(G, j * 4 + 2), at(G, j * 4 + 3)]
-            : [at(G, j * 4 + 1), at(G, j * 4), at(G, j * 4 + 3), at(G, j * 4 + 2)]
+            ? [at(G, k), at(G, k + 1), at(G, k + 2), at(G, k + 3)]
+            : [at(G, k + 1), at(G, k), at(G, k + 3), at(G, k + 2)]
           units.push([g.id, laneOf(g.id), lo, lo + s, a0, a0 + l])
         })
-        const [shift, bands, loose, end] = packLanes(units, lanes, tb, pad, apart, spacing.node, prev)
+        const [shift, bands, loose, end] = packLanes(units, lanes, [tb, pad, apart, spacing.node], prev)
         const length = (tb ? placed.height : placed.width) + head + pad
         const move = (g: string | undefined, own: string): readonly [number, number] => {
           const s = shift.get(unitOf(g, own)) ?? 0
@@ -231,9 +169,10 @@ const laned = (inner: Layout.Engine): Layout.Engine => ({
             ? (tb ? [band[0], 0, band[1], length] : [0, band[0], length, band[1]])
             : [at(G, j) + dx, at(G, j + 1) + dy, at(G, j + 2), at(G, j + 3)]
         }))
-        const xy = graph.nodes.map((n, i) =>
-          [n.id, at(placed.x, i) + move(n.group, n.id)[0], at(placed.y, i) + move(n.group, n.id)[1]] as const
-        )
+        const xy = graph.nodes.map((n, i) => {
+          const [dx, dy] = move(n.group, n.id)
+          return [n.id, at(placed.x, i) + dx, at(placed.y, i) + dy] as const
+        })
         const targets = [...xy].sort((a, b) => (tb ? a[1] - b[1] : a[2] - b[2])).map(([id]) => id)
         const ours: Array<Layout.Rule> = [
           ...xy.map(([part, x, y]): Layout.Rule => ({ _tag: "Pin", part, x, y })),
@@ -245,11 +184,41 @@ const laned = (inner: Layout.Engine): Layout.Engine => ({
           groups: [],
           rules: [...graph.rules, ...ours]
         }
-        return Run.map(
-          inner.run(pinned, spacing),
-          (routed) =>
-            finishRouted(graph, lanes, placed, routed, groups, bands, ours, banded, tb, pad, apart, end, length, loose)
-        )
+        return Run.map(inner.run(pinned, spacing), (routed): Layout.Placed => {
+          let [lo, hi] = [Infinity, -Infinity]
+          for (const r of routed.routes) {
+            for (let i = tb ? 0 : 1; i < r.length; i += 2) [lo, hi] = [Math.min(lo, at(r, i)), Math.max(hi, at(r, i))]
+          }
+          const [box, ends, last] = [
+            Math.max(0, end - apart),
+            [lanes[0]?.id, lanes.at(-1)?.id],
+            bands.size > 0 && !loose
+          ]
+          const [before, after] = [Math.max(0, pad - lo), Math.max(0, hi + pad - box)]
+          const across = (q: ArrayLike<number>) =>
+            Float64Array.from(q, (c, i) => (i % 2 === (tb ? 0 : 1) ? c + before : c))
+          const grown = Float64Array.from(groups)
+          graph.groups.forEach((g, j) => {
+            const [o, band] = [j * 4 + (tb ? 0 : 1), bands.get(g.id)]
+            const isFirst = band !== undefined && g.id === ends[0]
+            grown[o] = at(grown, o) + (isFirst ? 0 : before)
+            grown[o + 2] = at(grown, o + 2) + (isFirst ? before : 0) +
+              (band !== undefined && last && g.id === ends[1] ? after : 0)
+          })
+          const [deep, shift1] = [box + before + after, (a: Float64Array) => Float64Array.from(a, (c) => c + before)]
+          return {
+            ...routed,
+            width: tb ? deep : length,
+            height: tb ? length : deep,
+            x: tb ? shift1(routed.x) : routed.x,
+            y: tb ? routed.y : shift1(routed.y),
+            routes: routed.routes.map(across),
+            ...(routed.labels !== undefined && { labels: across(routed.labels) }),
+            groups: grown,
+            unmet: [...new Set([...placed.unmet, ...routed.unmet.filter((r) => !ours.includes(r)), ...banded])],
+            problems: [...(placed.problems ?? []), ...(routed.problems ?? [])]
+          }
+        })
       })
     }
     const prev = graph.previous
@@ -288,10 +257,9 @@ export const forms: ReadonlyArray<Fit.Form<Swimlane>> = [
   { name: "narrow", settings: () => ({ direction: "TB", edgeLabels: "notes" }) }
 ]
 
+const ALL = [Compose.layered, Compose.grid, Compose.manual]
 /** Flowchart's layered (the default), grid and manual, each with lanes. */
-export const engines: ReadonlyArray<Layout.Engine> = /*#__PURE__*/ [Compose.layered, Compose.grid, Compose.manual].map(
-  laned
-)
+export const engines: ReadonlyArray<Layout.Engine> = /*#__PURE__*/ ALL.map(laned)
 
 /** The Schema-free members: `Diagram.draw(drawable)` draws with them; `index.ts` builds the type from them. */
 export const drawable: Diagram.Drawable<Swimlane> = { name: "swimlane", drawing, forms, engines }

@@ -552,11 +552,17 @@ const within = (m: Mark, at: Point): boolean | undefined => {
   return dx < 0 || dy < 0 ? false : dx >= (m.radius ?? 0) || dy >= (m.radius ?? 0) ? true : undefined
 }
 
+const center = (b: Box): Point => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 })
+const schemesOf = (palette: Scene.Scene["palette"]) =>
+  Object.values(palette).some((s) => s.dark !== undefined) ? (["light", "dark"] as const) : (["light"] as const)
+
 /** A box the mark lies within, from its outline's control points where it has no transform: nothing flattened. */
 const loose = (m: Mark): Box =>
-  m.transform !== undefined || m._tag === "Rect" || m._tag === "Text" || m._tag === "Icon"
+  m.transform !== undefined || (m._tag !== "Path" && m._tag !== "Ellipse")
     ? boxed(m)
-    : boxOf(m._tag === "Path" ? m.outline.points : outline(m).points)
+    : m._tag === "Ellipse"
+    ? { x: m.cx - m.rx, y: m.cy - m.ry, width: 2 * m.rx, height: 2 * m.ry }
+    : boxOf(m.outline.points)
 
 /** Whether a mark is a filled shape over a point, hiding what is drawn before it. */
 const covers = (m: Mark | undefined, at: Point) =>
@@ -571,66 +577,50 @@ const body = (o: Mark, fill = o.paint?.fill) =>
   fill !== undefined && fill !== "none" && fill !== "transparent" && !GROUND.has(o.role) && o.part !== undefined
 
 /**
- * For each label of a scene, the topmost shape of another part its words lie over: a `body` whose box (by its control
- * points) meets their ink (their box short of its line spacing) and that is inside at the middle of where they meet
- * or halfway to a corner of it, with nothing later drawn over it there but the words' own backing (a halo hides the
- * shape for them); unless it holds the words' part, covering the middle of the part's marks but words, or the words'.
+ * For each label of a scene, the topmost shape of another part its words lie over: a `body` whose box meets their ink
+ * and covers the middle of their overlap or halfway to a corner, unhidden by anything drawn later except the words' own
+ * backing, unless it encloses the words' part.
  */
 const shapesUnder = (scene: Scene.Scene, can: ReadonlyArray<number>) => {
-  const [marks, bodies, at] = [scene.marks, new Array<number>(), new Float64Array(4 * scene.marks.length)]
-  // Each body's box by its index, as x0 y0 x1 y1: an ellipse's from its radii, a path's from its control points.
+  const [marks, bodies, boxAt] = [scene.marks, new Array<number>(), new Array<Box | undefined>()]
   for (let j = 0; j < marks.length; j++) {
     const o = can[j] === 3 ? marks[j] : undefined
-    const c = o === undefined ? undefined : o._tag === "Ellipse" && o.transform === undefined
-      ? { x: o.cx - o.rx, y: o.cy - o.ry, width: 2 * o.rx, height: 2 * o.ry }
-      : loose(o)
-    if (c === undefined) continue
+    if (o === undefined) continue
     bodies.push(j)
-    at.set([c.x, c.y, c.x + c.width, c.y + c.height], 4 * j)
+    boxAt[j] = loose(o)
   }
-  // The middle of each part's box, around its marks but its words (by their control points); none for words alone.
   const middles = new Map<string, Point | undefined>()
   const middle = (part: string) => {
     if (!middles.has(part)) {
       const own = marks.filter((k) => k.part === part && k._tag !== "Text").map(loose)
       const b = boxOf(own.flatMap((c) => [c.x, c.y, c.x + c.width, c.y + c.height]))
-      middles.set(part, own.length === 0 ? undefined : { x: b.x + b.width / 2, y: b.y + b.height / 2 })
+      middles.set(part, own.length === 0 ? undefined : center(b))
     }
     return middles.get(part)
   }
-  // The ink and the shape meet in a box: its middle and the points halfway to its corners.
-  const lies = (
-    m: Scene.Text,
-    b: Box,
-    [j, o]: readonly [number, Mark],
-    ink: ReadonlyArray<number>,
-    behind: ReadonlyArray<number>
-  ) => {
-    const own = (m.part === undefined ? undefined : middle(m.part)) ?? { x: b.x + b.width / 2, y: b.y + b.height / 2 }
-    if (m.parts?.includes(o.part ?? "") === true || covers(o, own)) return false
-    const [rx, ry] = [Math.max(ink[0] ?? 0, at[4 * j] ?? 0), Math.max(ink[1] ?? 0, at[4 * j + 1] ?? 0)]
-    const [rw, rh] = [Math.min(ink[2] ?? 0, at[4 * j + 2] ?? 0) - rx, Math.min(ink[3] ?? 0, at[4 * j + 3] ?? 0) - ry]
-    const hidden = (q: Point) =>
-      behind.some((h) => h > j && !(marks[h]?.role === "label" && marks[h]?.part === m.part) && covers(marks[h], q))
-    return [[2, 2], [1, 1], [3, 1], [1, 3], [3, 3]].some(([u = 2, v = 2]) => {
-      const q = { x: rx + (u / 4) * rw, y: ry + (v / 4) * rh }
-      return covers(o, q) && !hidden(q)
-    })
-  }
   return (i: number, m: Scene.Text, b: Box, behind: ReadonlyArray<number>): Mark | undefined => {
-    const x0 = b.x + 0.05 * b.width
-    const y0 = b.y + 0.2 * b.height
-    const x1 = b.x + 0.95 * b.width
-    const y1 = b.y + 0.8 * b.height
-    // A large scene's grid names the marks near the words; a small one's bodies are few.
+    const ink: Box = { x: b.x + 0.05 * b.width, y: b.y + 0.2 * b.height, width: 0.9 * b.width, height: 0.6 * b.height }
     const pool = marks.length > 128 ? behind : bodies
     let found: Mark | undefined
     for (let t = 0; t < pool.length && (pool[t] ?? i) < i; t++) {
       const j = pool[t] ?? i
-      const meets = can[j] === 3 && (at[4 * j] ?? 0) < x1 && (at[4 * j + 2] ?? 0) > x0 && (at[4 * j + 1] ?? 0) < y1 &&
-        (at[4 * j + 3] ?? 0) > y0
-      const o = meets ? marks[j] : undefined
-      if (o !== undefined && o.part !== m.part && lies(m, b, [j, o], [x0, y0, x1, y1], behind)) found = o
+      const [o, c] = [marks[j], boxAt[j]]
+      if (o === undefined || c === undefined || o.part === m.part || !overlaps(ink, c, 0)) continue
+      const own = (m.part === undefined ? undefined : middle(m.part)) ?? center(b)
+      if (m.parts?.includes(o.part ?? "") === true || covers(o, own)) continue
+      const [rx, ry] = [Math.max(ink.x, c.x), Math.max(ink.y, c.y)]
+      const [rw, rh] = [
+        Math.min(ink.x + ink.width, c.x + c.width) - rx,
+        Math.min(ink.y + ink.height, c.y + c.height) - ry
+      ]
+      const hit = [[2, 2], [1, 1], [3, 1], [1, 3], [3, 3]].some(([u = 2, v = 2]) => {
+        const q = { x: rx + (u / 4) * rw, y: ry + (v / 4) * rh }
+        return covers(o, q) &&
+          !behind.some((h) =>
+            h > j && !(marks[h]?.role === "label" && marks[h]?.part === m.part) && covers(marks[h], q)
+          )
+      })
+      if (hit) found = o
     }
     return found
   }
@@ -660,9 +650,7 @@ const check = (scene: Scene.Scene, all: boolean): ReadonlyArray<Problem.Problem>
     const swatch = scene.palette[token]
     return swatch === undefined ? token : scheme === "dark" ? swatch.dark ?? swatch.light : swatch.light
   }
-  const schemes = Object.values(scene.palette).some((s) => s.dark !== undefined)
-    ? ["light", "dark"] as const
-    : ["light"] as const
+  const schemes = schemesOf(scene.palette)
   const ids = new Set<string>()
   const boxes: Array<Box> = []
   const box = (j: number, mark: Mark) => (boxes[j] ??= boxed(mark))
@@ -695,7 +683,7 @@ const check = (scene: Scene.Scene, all: boolean): ReadonlyArray<Problem.Problem>
     if (m._tag !== "Text") continue
     const size = m.font.size * scene.fit.scale
     if (size < 11) say("small-text", m, `${m.id} is ${size.toFixed(1)} px, under 11`)
-    const centre = { x: b.x + b.width / 2, y: b.y + b.height / 2 }
+    const centre = center(b)
     // Overlaps alone in a small scene: every mark before the label, which needs no grid (and no shape's box).
     const behind = all || scene.marks.length > 128 ? candidates(scene, b, 0).filter((j) => j < i) : order.slice(0, i)
     // The topmost filled shape under the label's centre (-1 for none), found once when first asked.
@@ -737,111 +725,101 @@ const check = (scene: Scene.Scene, all: boolean): ReadonlyArray<Problem.Problem>
  * ground over what it crosses) or in its shape's own fill (which draws no edge).
  */
 const spots = (m: Mark): { readonly line: boolean; readonly at: ReadonlyArray<Point> } | undefined => {
-  const { stroke, fill, strokeWidth = 1 } = m.paint ?? {}
+  const { fill, stroke, strokeWidth = 1 } = m.paint ?? {}
   const text = m._tag === "Text"
   if (text ? m.lines.every((l) => l === "") : m._tag === "Icon" || m.role === "grid" || !(strokeWidth > 0)) return
   if (!text && (stroke === undefined || stroke === "none" || stroke === "canvas" || stroke === fill)) return
   if (text || (fill !== undefined && fill !== "none" && fill !== "transparent")) {
-    const b = loose(m)
-    return { line: false, at: [{ x: b.x + b.width / 2, y: b.y + b.height / 2 }] }
+    return { line: false, at: [center(loose(m))] }
   }
   const o = m._tag === "Path" ? m.outline : outline(m)
   const [n, v] = [segmentsOf(o), (k: number, j: number) => o.points[6 * k + j] ?? 0]
-  // A segment's middle, its cubic at a half: (p0 + 3 c1 + 3 c2 + p1) / 8.
   const mid = (k: number, d: number) => (v(k, d) + 3 * v(k, d + 2) + 3 * v(k, d + 4) + v(k, d + 6)) / 8
-  const ks = new Set([n / 6, n / 2, (5 * n) / 6].map(Math.floor))
+  const ks = new Set([1, 3, 5].map((t) => Math.floor((t * n) / 6)))
   return n < 1 ? undefined : { line: true, at: [...ks].map((k) => apply(m.transform, mid(k, 0), mid(k, 1))) }
 }
 
 /**
- * Words and lines on an author's colours, where they are drawn (every draw runs it, in the pipeline's finish): a
- * label at 4.5:1, and a line or a border at 3:1 (WCAG 2.2's 1.4.3 and 1.4.11), each judged only where an author's
- * colour is involved, as its own colour or under it (a fill the palette does not name); on the look's colours alone a
- * mark is the look's, whose pairs `Look.audit` holds. What a mark lies on is every filled shape drawn before it there,
- * each composited by its alpha over the last, from the canvas up; `spots` says where a mark is judged. A line along
- * the outline of a shape of its own part (a slice's rim, a curve's outline over its area) is that shape's boundary:
- * it lies on what the shape separates, so the shape is left out where the line runs within reach of its edge. A
- * border whose own fill parts it from its ground by 3:1 needs no stroke to be seen.
- *
- * A colour the look paints (a palette token) keeps its colour where it reads, else takes in each scheme the first of
- * the look's colours for it (`text` for words; `edge`, then `strong` for lines), its `textOnAccent` (the ink across
- * from the canvas), then black and white, that does, or where none does the one that reads best, said
- * `low-contrast`. A label a type paints `ink` (its words on a fill the author chose, a palette name or a colour) takes
- * that pick wherever it lies, the ground's tokens read in each scheme. The marks of a line's part drawn just after it
- * in its colour (an arrowhead, a shape's details) take its pick. A pick that differs between the schemes is a swatch
- * of its own, `ink-<light><dark>`. A colour the author set, for words or a stroke, is kept and said `low-contrast`
- * with its ratio where it reads under its floor, once a part for words and once for lines. A scene with no colour the
- * palette does not name comes back as it is.
+ * Words (4.5:1) and lines or borders (3:1) on an author's colours (WCAG 1.4.3, 1.4.11), run in every draw's finish:
+ * look colours pick the first readable token (text / edge / strong / textOnAccent / black / white), author colours are
+ * kept and reported `low-contrast` once a part; scenes with only palette tokens return at once.
  */
 export const legible = (scene: Scene.Scene, look: Look.Look): [Scene.Scene, Array<Problem.Problem>] => {
   const named = (c: string | undefined, by = scene.palette) => c === undefined || c === "none" || Object.hasOwn(by, c)
   if (scene.marks.every((m) => named(m.paint?.fill) && named(m.paint?.stroke))) return [scene, []]
-  const [marks, palette, said] = [[...scene.marks], { ...scene.palette }, new Set()]
-  const problems = new Array<Problem.Problem>()
+  const [marks, palette, said, problems] = [
+    [...scene.marks],
+    { ...scene.palette },
+    new Set<string>(),
+    new Array<Problem.Problem>()
+  ]
   const swatch = (c: string) => palette[c] ?? Looks.swatchOf(look, c)
   const colour = (c: string, s?: string) => (s === "dark" ? swatch(c)?.dark : undefined) ?? swatch(c)?.light ?? c
-  const over = (on: string, o: Mark, s: string) => Color.over(colour(o.paint?.fill ?? "", s), on, o.paint?.opacity)
-  const schemes = Object.values(palette).some((w) => w.dark !== undefined) ? ["light", "dark"] : ["light"]
-  // The shapes an author painted, by index: a colour the look paints is judged only over one of them.
-  const authored = scene.marks.flatMap((
-    m,
-    j
-  ) => (m._tag === "Text" || named(m.paint?.fill) ? [] : [{ j, m, box: loose(m) }]))
+  const schemes = schemesOf(palette)
+  const authored = scene.marks.flatMap((m, j) =>
+    m._tag === "Text" || named(m.paint?.fill) ? [] : [{ j, m, box: loose(m) }]
+  )
   for (const [i, first] of scene.marks.entries()) {
     const m = marks[i] ?? first
     const text = m._tag === "Text"
     const ink = text && m.paint?.fill === "ink"
     const c = text ? (ink ? "text" : m.paint?.fill ?? "text") : m.paint?.stroke ?? "none"
-    const look = named(c, palette) && !ink
-    // Nothing to judge: a colour the look paints with no author's shape drawn before it, or a mark `spots` exempts.
-    const where = look && (authored[0]?.j ?? i) >= i ? undefined : spots(m)
+    const isLook = named(c, palette) && !ink
+    const where = isLook && (authored[0]?.j ?? i) >= i ? undefined : spots(m)
     if (where === undefined) continue
     const box = loose(m)
-    const near = look ? authored.filter((a) => a.j < i && overlaps(a.box, box, -1)) : []
-    if (look && !where.at.some((q) => near.some((a) => covers(a.m, q)))) continue
+    const near = isLook ? authored.filter((a) => a.j < i && overlaps(a.box, box, -1)) : []
+    if (isLook && !where.at.some((q) => near.some((a) => covers(a.m, q)))) continue
     const reach = (m.paint?.strokeWidth ?? 1) / 2 + 1
     const grounds = where.at.map((q) => {
-      const edge = (o: Mark) => where.line && m.part !== undefined && o.part === m.part && distance(o, q, true) <= reach
-      const under = scene.marks.slice(0, i).filter((o) => covers(o, q) && !edge(o))
-      return schemes.map((s) => under.reduce((on, o) => over(on, o, s), colour("canvas", s)))
+      const under = scene.marks.slice(0, i).filter((o) =>
+        covers(o, q) && !(where.line && m.part !== undefined && o.part === m.part && distance(o, q, true) <= reach)
+      )
+      return schemes.map((s) =>
+        under.reduce((on, o) => Color.over(colour(o.paint?.fill ?? "", s), on, o.paint?.opacity), colour("canvas", s))
+      )
     })
-    const floor = text ? 4.5 : 3
-    // What a colour reads on each ground in a scheme (NaN where a colour does not parse: never picked), and the least.
-    const ratio = (k: string, s: number, g = "") =>
-      Color.ratio(Color.over(colour(k, schemes[s]), g, m.paint?.opacity), g)
-    const reads = (k: string, s: number) => grounds.map((g) => ratio(k, s, g[s]) ?? NaN)
-    const known = new Map<string, number>()
-    const least = (k: string, s: number) =>
-      known.get(s + k) ?? known.set(s + k, Math.min(...reads(k, s))).get(s + k) ?? NaN
-    const border = !text && !where.line && m.paint?.fill !== undefined
-    const short = (k: string, s: number) => least(k, s) < floor && !(border && least(m.paint?.fill ?? "", s) >= 3)
+    const [floor, border] = [text ? 4.5 : 3, !text && !where.line && m.paint?.fill !== undefined]
+    const score = (k: string, s: number): readonly [number, string] => {
+      let [min, bg] = [Infinity, grounds[0]?.[s] ?? ""]
+      for (const g of grounds) {
+        const on = g[s] ?? ""
+        const r = Color.ratio(Color.over(colour(k, schemes[s]), on, m.paint?.opacity), on) ?? NaN
+        if (Number.isNaN(r) || r < min) [min, bg] = [r, on]
+      }
+      return [min, bg]
+    }
+    const short = (k: string, s: number) => score(k, s)[0] < floor && !(border && score(m.paint?.fill ?? "", s)[0] >= 3)
     if (!ink && schemes.every((_, s) => !short(c, s))) continue
-    // An author's colour is kept; the look's takes the first of its own that reads, else the one that reads best.
-    const inks = [...(text ? ["text"] : ["edge", "strong"]), "textOnAccent", "#000000", "#ffffff"]
-    const tried = look || ink ? [c, ...inks] : [c]
-    const best = (s: number) => tried.reduce((a, b) => (least(b, s) > least(a, s) ? b : a))
-    const picks = schemes.map((_, s) => tried.find((t) => !short(t, s)) ?? best(s))
+    const tried = isLook || ink
+      ? [c, ...(text ? ["text"] : ["edge", "strong"]), "textOnAccent", "#000000", "#ffffff"]
+      : [c]
+    const picks = schemes.map((_, s) =>
+      tried.find((t) => !short(t, s)) ?? tried.reduce((a, b) => (score(b, s)[0] > score(a, s)[0] ? b : a))
+    )
     const s = picks.findIndex((t, s) => short(t, s))
     const [k = c, at] = [picks[s], m.part ? `/${m.part}` : ""]
     if (s >= 0 && !said.has(`${floor}${at}`)) {
-      const on = grounds[reads(k, s).indexOf(least(k, s))]?.[s] ?? grounds[0]?.[s]
-      const message = `${m.id} (${k}) on ${on} in ${schemes[s]} is ${least(k, s).toFixed(2)}:1, under ${floor}:1`
-      problems.push({ code: "low-contrast", severity: "warning", at, message })
+      const [r, on] = score(k, s)
+      problems.push({
+        code: "low-contrast",
+        severity: "warning",
+        at,
+        message: `${m.id} (${k}) on ${on} in ${schemes[s]} is ${r.toFixed(2)}:1, under ${floor}:1`
+      })
       said.add(`${floor}${at}`)
     }
     if (tried.length === 1) continue
     const [l = c, d = c] = [picks[0], picks.at(-1)]
     const [light, dark] = [colour(l, "light"), colour(d, "dark")]
-    // Black or white in both schemes is written as itself; a pair the look has no token for, as a swatch of its own.
     const token = l === d ? l : `ink-${(light + dark).replace(/\W/g, "")}`
     if (!token.startsWith("#")) palette[token] ??= swatch(token) ?? { light, dark }
-    // The mark, and for a line the marks of its part drawn just after it in its colour: a head, a shape's details.
     const swap = (x?: string) => (x === c ? token : x)
-    for (let k = i; k === i || (!text && m.part !== undefined && marks[k]?.part === m.part); k++) {
-      const o = marks[k]
-      if (o === undefined || (k > i && (o.paint === undefined || o._tag === "Text"))) continue
-      const fill = text ? token : k > i ? swap(o.paint?.fill) : o.paint?.fill
-      marks[k] = { ...o, paint: { ...o.paint, fill, ...(!text && { stroke: swap(o.paint?.stroke) }) } }
+    for (let j = i; j === i || (!text && m.part !== undefined && marks[j]?.part === m.part); j++) {
+      const o = marks[j]
+      if (o === undefined || (j > i && (o.paint === undefined || o._tag === "Text"))) continue
+      const fill = text ? token : j > i ? swap(o.paint?.fill) : o.paint?.fill
+      marks[j] = { ...o, paint: { ...o.paint, fill, ...(!text && { stroke: swap(o.paint?.stroke) }) } }
     }
   }
   return [{ ...scene, marks, palette }, problems]

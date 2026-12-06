@@ -245,15 +245,17 @@ export const grabIn = (scene: Scene.Scene, part: string, grab: Grab): Point | un
  * endpoints; else its box (a closed outline, such as a Sankey band, holds the shape for a value drag).
  */
 export const grabOf = (scene: Scene.Scene, part: string, at: Point, ends = true): Grab => {
+  const finite = Number.isFinite(at.x) && Number.isFinite(at.y)
   const m = mainMark(scene, part)
   if (m?._tag === "Path" && !m.outline.closed && ends && m.outline.points.length >= 2) {
+    if (!finite) return { _tag: "End", end: "from" }
     const p = m.outline.points
     const from = applyMatrix({ x: p[0] ?? 0, y: p[1] ?? 0 }, m.transform)
     const to = applyMatrix({ x: p[p.length - 2] ?? 0, y: p[p.length - 1] ?? 0 }, m.transform)
     return { _tag: "End", end: hyp(at, from) <= hyp(at, to) ? "from" : "to" }
   }
-  const b = boxOf(m) ?? { x: at.x, y: at.y, width: 0, height: 0 }
-  const rel = (d: number, size: number) => (size <= 0 ? 0.5 : Math.min(1, Math.max(0, d / size)))
+  const b = boxOf(m) ?? { x: finite ? at.x : 0, y: finite ? at.y : 0, width: 0, height: 0 }
+  const rel = (d: number, size: number) => (size <= 0 || !Number.isFinite(d) ? 0.5 : Math.min(1, Math.max(0, d / size)))
   return { _tag: "Body", u: rel(at.x - b.x, b.width), v: rel(at.y - b.y, b.height) }
 }
 

@@ -11,10 +11,10 @@ import * as M from "../../internal/model.ts"
 import * as Part from "../../Part.ts"
 
 const style = () => ({
-  radius: M.px(0, undefined, "The dot's radius in px; 5 when left out"),
+  radius: M.px(0, 500, "The dot's radius in px; 5 when left out"),
   color: M.optStr("The dot's fill, a CSS colour; the look's when left out"),
   strokeColor: M.optStr("The dot's outline, a CSS colour; drawn when there is a strokeWidth"),
-  strokeWidth: M.px(0, undefined, "The outline's width in px")
+  strokeWidth: M.px(0, 200, "The outline's width in px")
 })
 
 export const Style = /*#__PURE__*/ (() => M.struct(style(), "QuadrantStyle"))()

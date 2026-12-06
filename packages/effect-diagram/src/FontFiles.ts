@@ -67,21 +67,51 @@ const glyphs = (v: DataView, cmap: number): (cp: number) => number | undefined =
     }
   }
   const segCountX2 = v.getUint16(bestAt + 6)
-  if (segCountX2 % 2 !== 0 || bestAt + 16 + segCountX2 * 4 > v.byteLength) {
+  const subLen = v.getUint16(bestAt + 2)
+  if (segCountX2 % 2 !== 0 || bestAt + 16 + segCountX2 * 4 > v.byteLength || bestAt + subLen > v.byteLength) {
     throw new RangeError("truncated cmap format 4 table")
   }
-  const out = new Map<number, number>()
   const segs = segCountX2 / 2
+  const idRangeBase = bestAt + 16 + segs * 6
+  const glyphBase = idRangeBase + segs * 2
+  const tableEnd = Math.max(glyphBase, bestAt + subLen)
+  const glyphCount = Math.max(0, (tableEnd - glyphBase) >> 1)
+  const glyphIds = new Uint16Array(glyphCount)
+  for (let i = 0; i < glyphCount; i++) glyphIds[i] = v.getUint16(glyphBase + i * 2)
+  const f4: Array<readonly [start: number, end: number, delta: number, glyphOff: number]> = []
   for (let s = 0; s < segs; s++) {
     const [end, start] = [v.getUint16(bestAt + 14 + s * 2), v.getUint16(bestAt + 16 + segs * 2 + s * 2)]
-    const [delta, rangeAt] = [v.getInt16(bestAt + 16 + segs * 4 + s * 2), bestAt + 16 + segs * 6 + s * 2]
+    if (start === 0xffff || start > end) continue
+    const clampedEnd = end === 0xffff ? 0xfffe : end
+    const [delta, rangeAt] = [v.getInt16(bestAt + 16 + segs * 4 + s * 2), idRangeBase + s * 2]
     const range = v.getUint16(rangeAt)
-    for (let cp = start; cp <= end && cp !== 0xffff; cp++) {
-      const g = range === 0 ? cp + delta : v.getUint16(rangeAt + range + (cp - start) * 2)
-      if (g !== 0) out.set(cp, (range === 0 ? g : g + delta) & 0xffff)
+    let glyphOff = -1
+    if (range !== 0) {
+      const byteOff = rangeAt + range
+      if (byteOff < glyphBase || byteOff + (clampedEnd - start + 1) * 2 > tableEnd) {
+        throw new RangeError("truncated cmap format 4 glyphIdArray")
+      }
+      glyphOff = (byteOff - glyphBase) >> 1
     }
+    f4.push([start, clampedEnd, delta, glyphOff])
   }
-  return (cp) => out.get(cp)
+  f4.sort((a, b) => a[0] - b[0])
+  return (cp) => {
+    if (cp > 0xfffe) return undefined
+    let [lo, hi] = [0, f4.length - 1]
+    while (lo <= hi) {
+      const mid = (lo + hi) >>> 1
+      const seg = f4[mid]
+      if (seg === undefined) return undefined
+      if (cp < seg[0]) hi = mid - 1
+      else if (cp > seg[1]) lo = mid + 1
+      else {
+        const g = seg[3] < 0 ? cp + seg[2] : glyphIds[seg[3] + cp - seg[0]] ?? 0
+        return g === 0 ? undefined : (seg[3] < 0 ? g : g + seg[2]) & 0xffff
+      }
+    }
+    return undefined
+  }
 }
 
 /** A face's tables copied out of its file so raw font bytes can be released; fails with `FontError` when invalid. */
@@ -91,9 +121,14 @@ const tableOf = (family: string, file: string, bytes: Uint8Array): Effect.Effect
   if (bytes.length < 12) return fail("the file is too short to be a font")
   const tag = v.getUint32(0)
   if (tag === 0x774f4632 || tag === 0x774f4646) return fail("a WOFF file: give the TrueType or OpenType file")
+  const numTables = v.getUint16(4)
+  if (12 + numTables * 16 > bytes.length) return fail("truncated table directory")
   const dir = new Map<string, number>()
-  for (let i = 0, n = v.getUint16(4); i < n && 28 + i * 16 <= bytes.length; i++) {
-    dir.set(String.fromCharCode(...bytes.subarray(12 + i * 16, 16 + i * 16)), v.getUint32(20 + i * 16))
+  for (let i = 0; i < numTables; i++) {
+    const rec = 12 + i * 16
+    const [offset, length] = [v.getUint32(rec + 8), v.getUint32(rec + 12)]
+    if (offset + length > bytes.length) return fail("truncated font table")
+    dir.set(String.fromCharCode(...bytes.subarray(rec, rec + 4)), offset)
   }
   const [head, hhea, hmtx, cmap] = ["head", "hhea", "hmtx", "cmap"].map((t) => dir.get(t))
   if (head === undefined || hhea === undefined || hmtx === undefined || cmap === undefined) {

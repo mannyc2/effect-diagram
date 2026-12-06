@@ -33,7 +33,7 @@ import { pressedAt, viewOf } from "../internal/board.ts"
 import type { Viewed } from "../internal/board.ts"
 import { mainMarks } from "../internal/drag.ts"
 import { num, safeHref } from "../internal/scene.ts"
-import { containerRules, describeMark, groupLayers, ident, safeCssValue, stack } from "../internal/svg.ts"
+import { containerRules, describeMark, groupLayers, ident, safeCssValue, safeText, stack } from "../internal/svg.ts"
 import type * as Look from "../Look.ts"
 import * as Motion from "../Motion.ts"
 import type * as Png from "../Png.ts"
@@ -56,7 +56,7 @@ const objectId = (o: object): number => memo(objIds, o, () => nextObjId++)
 
 const idOf = (key: string) => key.slice(key.indexOf("/") + 1)
 const baseId = (key: string) => idOf(key).replace(/#\d+$/, "")
-const titleOf = (scene: Scene.Scene, label?: string) => label ?? (scene.title || scene.type)
+const titleOf = (scene: Scene.Scene, label?: string) => safeText(label ?? (scene.title || scene.type))
 const attrThemeStyle = <Msg>(h: Html.H<Msg>, scheme: Look.Scheme | undefined) =>
   scheme === "attribute" ? h.el("style").children(ATTR_DARK_CSS) : undefined
 
@@ -116,7 +116,7 @@ const markOf = <Msg>(h: Html.H<Msg>, p: Paints, m: Scene.Mark, face: string, k: 
   const cursor = grab ? `;cursor:${k?.held === m.part ? "grabbing" : "grab"};touch-action:none` : ""
   const { style, ...paint } = paintOf(p, m, d.fill, k?.fade(m.part) ?? 1)
   const a = {
-    "data-mark": m.id,
+    "data-mark": safeText(m.id),
     "data-drag": grab ? "" : undefined,
     style: (style ?? "") + cursor || undefined,
     ...paint
@@ -129,13 +129,13 @@ const markOf = <Msg>(h: Html.H<Msg>, p: Paints, m: Scene.Mark, face: string, k: 
     case "path":
       return h.path.attrs({ ...d.attrs, ...a })
     case "icon":
-      return h.svgText.attrs({ ...d.attrs, ...a }).children(d.text)
+      return h.svgText.attrs({ ...d.attrs, ...a }).children(safeText(d.text))
     case "text":
       return h.svgText.attrs({
         ...a,
         ...d.attrs,
         "font-family": d.family === face || d.family === "" ? undefined : stack(d.family)
-      }).children(d.spans.map((s) => h.tspan.attrs(s.attrs).children(s.text)))
+      }).children(d.spans.map((s) => h.tspan.attrs(s.attrs).children(safeText(s.text))))
     default:
       return d satisfies never
   }
@@ -164,14 +164,17 @@ const svgOf = <Msg>(h: Html.H<Msg>, scene: Scene.Scene, o: Options) => {
     const state = o.state?.get(m.id) ?? (m.part === undefined ? undefined : o.parts?.get(m.part))
     const node = markOf(h, p, m, face, live?.marking).attr("data-state", state)
     const href = m.link === undefined ? undefined : safeHref(m.link)
-    return href === undefined ? node.key(m.id) : h.a.key(m.id).attrs({ href, rel: "noopener" }).children(node)
+    const cleanHref = href === undefined ? undefined : safeText(href)
+    return cleanHref === undefined
+      ? node.key(m.id)
+      : h.a.key(m.id).attrs({ href: cleanHref, rel: "noopener" }).children(node)
   }
   const marks: Array<View.Content<Msg>> = groupLayers(scene.marks).flatMap(
     ({ layer, marks: group }, i): ReadonlyArray<View.Content<Msg>> => {
       const rendered = group.map(renderMark)
       return layer === undefined
         ? rendered
-        : [h.g.key(`ed-layer:${i}:${layer}`).attrs({ "data-layer": layer }).children(rendered)]
+        : [h.g.key(`ed-layer:${i}:${layer}`).attrs({ "data-layer": safeText(layer) }).children(rendered)]
     }
   )
   const width = scene.width * scene.fit.scale
@@ -212,7 +215,7 @@ const svgOf = <Msg>(h: Html.H<Msg>, scene: Scene.Scene, o: Options) => {
     "aria-label": title
   }).children(
     h.el("title").children(title),
-    o.desc !== false && scene.description !== "" && h.el("desc").children(scene.description),
+    o.desc !== false && scene.description !== "" && h.el("desc").children(safeText(scene.description)),
     canvas !== undefined &&
       h.rect.attrs({ width: "100%", height: "100%", style: `fill:${colour(p, "canvas", canvas)}` }),
     live === undefined ? marks : h.g.attrs({ class: "ed-plane", transform }).children(marks, rings)
@@ -314,7 +317,7 @@ const blocks = <Msg>(h: Html.H<Msg>, raw: ReadonlyArray<string>): Array<View.Con
 const said = <Msg>(h: Html.H<Msg>, scene: Scene.Scene) =>
   scene.description === ""
     ? undefined
-    : h.div.attrs({ class: "ed-said", style: HIDDEN }).children(blocks(h, scene.description.split("\n")))
+    : h.div.attrs({ class: "ed-said", style: HIDDEN }).children(blocks(h, safeText(scene.description).split("\n")))
 
 /**
  * A scene as an `svg` element with title, description and a viewBox.

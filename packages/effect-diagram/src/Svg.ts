@@ -142,12 +142,13 @@ const attrs = (w: Writer, m: Scene.Mark, def: string, fam: string): string => {
   const p = m.paint ?? {}
   const f = p.fill ?? (def === "none" || Object.hasOwn(w.palette, def) ? def : undefined)
   const s = p.stroke === "none" ? undefined : p.stroke
-  const classes = `${paintClass(w, "fill", f)} ${paintClass(w, "stroke", s)}`.trim()
+  const strokeCls = paintClass(w, "stroke", s)
+  const classes = `${paintClass(w, "fill", f)} ${strokeCls}`.trim()
   const family = m._tag === "Text" && m.font.family !== fam && m.font.family !== "" ? m.font.family : undefined
   // Class names are made of letters, digits, `-` and `_`: nothing to escape.
   return ` id="${PREFIX}${idOf(m.id)}"${attr("data-mark", m.id)}${classes && ` class="${classes}"`}` +
     attr("fill", f === "none" ? f : undefined) +
-    attr("stroke-width", s === undefined ? undefined : p.strokeWidth ?? 1) +
+    attr("stroke-width", strokeCls === "" ? undefined : p.strokeWidth ?? 1) +
     attr("stroke-dasharray", p.dash?.map(num).join(" ") || undefined) + attr("opacity", p.opacity) +
     attr("transform", m.transform && `matrix(${m.transform.map(num).join(" ")})`) +
     attr("style", family === undefined ? undefined : `font-family:${stack(family).replace(/"/g, "'")}`)

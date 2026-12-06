@@ -9,18 +9,26 @@ const SANS = "system-ui, sans-serif"
 const MONO = "ui-monospace, monospace"
 
 const SAFE_CHARS = /^[\w#%(),./ +-]+$/
-const URL_CALL = /url\s*\(/i
+const URL_CALL = /(?:url|expression)\s*\(/i
 // oxlint-disable-next-line no-control-regex
 const BAD_SRC_WS = /[\s\\\u007f-\u009f]/
 const FONT_URL = /^(?:https?:\/\/.+|data:font\/(?:woff2|woff|ttf|otf|sfnt);base64,[A-Za-z0-9+/]+={0,2})$/i
 const SCHEME = /^[A-Za-z][A-Za-z0-9+.-]*:/
 // oxlint-disable-next-line no-control-regex
+const BAD_XML = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\uD800-\uDFFF\uFFFE\uFFFF]/
+// oxlint-disable-next-line no-control-regex
+const BAD_XMLS = /[\uD800-\uDBFF][\uDC00-\uDFFF]|[\u0000-\u0008\u000b\u000c\u000e-\u001f\uD800-\uDFFF\uFFFE\uFFFF]/g
+// oxlint-disable-next-line no-control-regex
 const MARKUP = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\uD800-\uDFFF\uFFFE\uFFFF&<>"]/
 // oxlint-disable-next-line no-control-regex
 const MARKUPS = /[\uD800-\uDBFF][\uDC00-\uDFFF]|[\u0000-\u0008\u000b\u000c\u000e-\u001f\uD800-\uDFFF\uFFFE\uFFFF&<>"]/g
 // oxlint-disable-next-line no-control-regex
-const BAD_QUOTE = /&#\d+;|['\\;{}\u007f]/g
+const BAD_QUOTE = /&#\d+;|['\\;{}\r\n\f\u007f]/g
 const ESCAPES = /*#__PURE__*/ Array.from({ length: 128 }, (_, c) => `_${c.toString(16)}_`)
+
+/** Strips XML 1.0 forbidden C0 controls, U+FFFE/U+FFFF, and lone UTF-16 surrogates (keeps `&<>"` for DOM escaping). */
+export const safeText = (s: string): string =>
+  BAD_XML.test(s) ? s.replace(BAD_XMLS, (c) => (c.length === 2 ? c : "")) : s
 
 /** Text for XML 1.0: escapes `&<>"` and drops forbidden C0 controls, U+FFFE/U+FFFF, and lone UTF-16 surrogates. */
 export const xml = (s: string): string =>
@@ -137,21 +145,23 @@ export const describeMark = (m: Scene.Mark): DescribedMark => {
       }
     case "Path":
       return { tag: "path", fill: "none", attrs: { d: pathData(m.outline) } }
-    case "Icon":
+    case "Icon": {
+      const size = Math.max(0, m.size)
       return {
         tag: "icon",
         fill: "text2",
-        attrs: { x: num(m.x), y: num(m.y + m.size * 0.8), "font-size": num(m.size) },
+        attrs: { x: num(m.x), y: num(m.y + size * 0.8), "font-size": num(size) },
         text: m.name
       }
+    }
     case "Text": {
-      const f = m.font, lh = (f.lineHeight ?? 1.25) * f.size
+      const f = m.font, size = Math.max(0, f.size), lh = (f.lineHeight ?? 1.25) * size
       return {
         tag: "text",
         fill: "text",
         family: f.family,
         attrs: {
-          "font-size": num(f.size),
+          "font-size": num(size),
           "font-weight": f.weight && f.weight !== 400 ? num(f.weight) : undefined,
           "font-style": f.style === "italic" ? f.style : undefined,
           "text-anchor": m.anchor === "start" ? undefined : m.anchor

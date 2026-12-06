@@ -75,10 +75,7 @@ export const writer = (colls: ReadonlyArray<Keys.Coll>, doc: unknown) => {
     push: (op: Indexed | Operation): boolean => {
       const path = typeof op.path === "string" ? op.path : Keys.tokenPath(colls, at ?? doc, op.path, op.op === "add")
       const next = { ...op, path }
-      if (at === undefined) {
-        out.push(next)
-        return false
-      }
+      if (at === undefined) return false
       const r = step(colls, at, next)
       if (Result.isFailure(r)) return false
       at = r.success

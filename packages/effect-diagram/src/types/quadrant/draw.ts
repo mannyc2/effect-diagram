@@ -286,9 +286,11 @@ export const drawing: Diagram.Drawing<QuadrantChart> = (model, context) => {
     if (discs.some((t) => hits(spot, t))) labels.push(Chart.halo(`${d.part}.halo`, spot, g / 2, d.tags))
     labels.push(Chart.text(`${d.part}.label`, b, fonts.small, { x: spot.x, top: spot.y }, d.tags))
   })
-  const nudged = Chart.applyNudges([...marks, ...labels], moved)
+  const baseMarks = [...marks, ...labels]
+  const baseBox = Scenes.bounds(baseMarks)
+  const nudged = Chart.applyNudges(baseMarks, moved)
   const box = Scenes.bounds(nudged)
-  const [dx, dy] = [Math.max(0, -box.x), Math.max(0, -box.y)]
+  const [dx, dy] = [Math.max(0, -baseBox.x, -box.x), Math.max(0, -baseBox.y, -box.y)]
   const all = dx === 0 && dy === 0 ? nudged : nudged.map((k) => Chart.move(k, dx, dy))
   const height = top + plotH + (dots.length === 0 ? 0 : across) + margin
   return Run.done(Chart.finish({

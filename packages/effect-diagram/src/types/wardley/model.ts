@@ -31,7 +31,7 @@ export const Node = /*#__PURE__*/ (() =>
     inertia: M.bool,
     sourcing: M.opt(Sourcing),
     /** Moves the label from the dot, in px (Mermaid's `label [x, y]`). */
-    labelOffset: M.opt(Schema.Struct({ x: Schema.Finite, y: Schema.Finite }))
+    labelOffset: M.opt(Schema.Struct({ x: M.numRange(-2000, 2000), y: M.numRange(-2000, 2000) }))
   }, ["WardleyNode", "An anchor, a component or a part of a pipeline"]))()
 
 export const Link = /*#__PURE__*/ (() =>

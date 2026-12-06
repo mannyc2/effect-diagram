@@ -356,10 +356,12 @@ type Out = ReturnType<typeof makeOut>
 
 const assemble = (k: K): Out => {
   const { graph } = k
-  const [out, pinned] = [makeOut(graph), graph.rules.some((r) => r._tag === "Pin")]
+  const out = makeOut(graph)
   const place = (l: Level, ox: number, oy: number) => {
     const p = l.placed
-    const [dx, dy] = l.id === "" && pinned ? [0, 0] : [ox - l.minX, oy - l.minY]
+    const pinned = l.id === "" && l.engine.honors.includes("Pin") &&
+      graph.rules.some((r) => r._tag === "Pin" && (k.nodeIx.has(r.part) || l.graph.nodes.some((n) => n.id === r.part)))
+    const [dx, dy] = pinned ? [0, 0] : [ox - l.minX, oy - l.minY]
     for (const r of p.unmet) {
       const orig = k.origOf.get(r) ??
         (graph.rules.includes(r) ? r : graph.rules.find((o) => Keys.same(strip(o), strip(r))) ?? r)

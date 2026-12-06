@@ -318,6 +318,9 @@ export const fitSound = <M, E>(
         const merged = Looks.forType(Looks.merge(look, own), diagram.name)
         const floor = Math.max(11, merged.metrics.minText)
         const hides = merged.rules.filter((r) => r.set.hidden === true && !r.when.role && !r.when.state)
+        const roleHides = merged.rules.filter((r) =>
+          r.set.hidden === true && r.when.role !== undefined && !r.when.state
+        )
         const hidden = new Set(hides.flatMap((r) => Part.select(diagram)(model, r.when).map(Part.key)))
         const parts = Part.select(diagram)(model, {})
         for (const width of widths) {
@@ -331,11 +334,28 @@ export const fitSound = <M, E>(
           if (small > 0 && small < floor - 1e-9) return fail(at, `text at ${small} px, under ${floor}`)
           const drawn = new Set(scene.marks.flatMap((m) => [m.part, ...(m.parts ?? [])]))
           const lost = new Set(problems.flatMap((p) => (p.code === "omitted" ? [p.at] : [])))
-          const missing = parts.find((p) => {
+          const isHiddenByRole = (p: Part.Ref, unhidden: Scene.Scene): boolean => {
+            const k = Part.key(p)
+            const roles = new Set(unhidden.marks.filter((m) => m.part === k || m.parts?.includes(k)).map((m) => m.role))
+            return roles.size > 0 && roleHides.some((r) => {
+              const { role, ...rest } = r.when
+              return role !== undefined && roles.has(role) &&
+                Part.select(diagram)(model, rest).some((x) => Part.key(x) === k)
+            })
+          }
+          const missingList = parts.filter((p) => {
             const k = Part.key(p)
             return options?.drawn?.(p, model) !== false && !drawn.has(k) && !hidden.has(k) &&
               !lost.has(Keys.pointer([p.collection, p.id]))
           })
+          let missing = missingList[0]
+          if (missing !== undefined && roleHides.length > 0) {
+            const base = { ...merged, rules: merged.rules.filter((r) => r.set.hidden !== true) }
+            const stripped = Keys.isRec(model) ? (({ look: _l, ...rest }) => rest)(model) : model
+            const cleanModel = Schema.is(diagram)(stripped) ? stripped : model
+            const plain = (yield* Diagram.draw(diagram)(cleanModel, { look: base, width })).scene
+            missing = missingList.find((p) => !isHiddenByRole(p, plain))
+          }
           if (missing) return fail(at, `${Part.key(missing)} is neither drawn nor reported omitted`)
         }
       }
@@ -470,17 +490,28 @@ const dishonest = <M, E>(
   }
   // A part's box: its own marks (else those that show it among others), but the lines into it a type draws as its
   // own (an event model's arrows) when it has more.
-  const boxOf = (name: string) => {
+  const marksOf = (name: string) => {
     const k = keyOf(name)
     const own = scene.marks.filter((m) => m.part === k)
-    const marks = own.length > 0 ? own : scene.marks.filter((m) => m.parts?.includes(k))
+    return own.length > 0 ? own : scene.marks.filter((m) => m.parts?.includes(k))
+  }
+  const boxOf = (name: string) => {
+    const marks = marksOf(name)
     const body = marks.filter((m) => m.role !== "edge")
     return marks.length === 0 ? undefined : Scene.bounds(body.length > 0 ? body : marks)
   }
   // Where the layout put a part: its named point, which a shape's own bounds or an outside label do not move. A type
   // that names its parts' points places only those (a graph's nodes, not its lines); another, its parts' boxes.
+  // Edge-only parts without a named point (e.g. a zero-node graph with self-loops) are never placed nodes.
   const pointed = Object.keys(scene.points).some((k) => scene.points[k] !== undefined && boxOf(k) !== undefined)
-  const placed = (name: string) => (pointed && scene.points[keyOf(name)] === undefined ? undefined : boxOf(name))
+  const placed = (name: string) => {
+    const k = keyOf(name)
+    const ms = marksOf(name)
+    const edgeOnly = ms.some((m) => m.role === "edge") &&
+      ms.every((m) => m.role === "edge" || m.role === "label" || m.role === "note")
+    if (scene.points[k] === undefined && (pointed || edgeOnly)) return undefined
+    return boxOf(name)
+  }
   const centre = (name: string, b: Scene.Box, axis: "x" | "y") =>
     scene.points[keyOf(name)]?.[axis] ?? (axis === "x" ? b.x + b.width / 2 : b.y + b.height / 2)
   const named = (t: Layout.Targets) => ("length" in t ? t : Part.select(diagram)(model, t).map(Part.key))

@@ -6,7 +6,7 @@
  *       [--config <config.json>] [--only loc,bytes,...] [--quick] [--types flowchart,pie] [--tmp <dir>] [--keep-tmp]
  *
  * --config defaults to <probe name>.json beside the probe, then ../configs/<probe name>.json from the probe's folder
- *   (probes/today.ts finds configs/today.json), else built-in defaults (research/baseline/README.md lists them).
+ *   (probes/rewrite.ts finds configs/rewrite.json), else built-in defaults.
  * --only takes measure names, or `generic` (loc, examples, exports, bytes, tests, ready) or `probe` (layout, drag,
  *   typeDraw, elements, heap, firstDraw, firstBoard, hot). --quick: fewer runs, no ready, no dist builds, no node hot
  *   rows, no typeDraw warm rule. --types limits typeDraw to the named types (today's names).
@@ -20,9 +20,11 @@ import * as fs from "node:fs"
 import * as os from "node:os"
 import * as path from "node:path"
 import { build, OUTSIDE } from "./lib/bytes.ts"
+import { flag, hasFlag as has, home } from "./lib/cli.ts"
 import { exportTarget } from "./lib/context.ts"
 import { formatHeadline, headline } from "./lib/headline.ts"
 import { countTree } from "./lib/loc.ts"
+import { median, spread } from "./lib/stats.ts"
 import { typescript } from "./lib/ts.ts"
 
 const HERE = import.meta.dir
@@ -55,13 +57,6 @@ const HOT_PATHS = ["check", "draw", "paint", "textWraps", "boardFirstHtml", "par
 // Arguments and config
 // ---------------------------------------------------------------------------------------------------------------
 
-const argv = process.argv.slice(2)
-const flag = (name: string): string | undefined => {
-  const at = argv.indexOf(name)
-  return at >= 0 ? argv[at + 1] : undefined
-}
-const has = (name: string): boolean => argv.includes(name)
-const home = (p: string): string => p.replace(/^~(?=\/|$)/, os.homedir())
 const usage =
   "usage: bun bench/measure.ts --worktree <path> --probe <probe.ts> --out <file.json> [--config <cfg.json>] [--only a,b] [--quick] [--types a,b] [--tmp <dir>] [--keep-tmp]"
 
@@ -71,8 +66,8 @@ if (worktreeArg === undefined || outArg === undefined) {
   console.error(usage)
   process.exit(2)
 }
-const worktree = fs.realpathSync(path.resolve(home(worktreeArg)))
-const outFile = path.resolve(home(outArg))
+const worktree = fs.realpathSync(home(worktreeArg))
+const outFile = home(outArg)
 const quick = has("--quick")
 const probeArg = flag("--probe")
 
@@ -133,21 +128,21 @@ interface Config {
 }
 
 // The config: --config, else <name>.json beside the probe, else configs/<name>.json beside the probe's folder (how
-// probes/today.ts finds configs/today.json), else the defaults below.
+// probes/rewrite.ts finds configs/rewrite.json), else the defaults below.
 const configArg = flag("--config")
 const autoConfig = (() => {
   if (probeArg === undefined) return undefined
-  const probePath = path.resolve(home(probeArg))
+  const probePath = home(probeArg)
   const name = path.basename(probePath).replace(/\.[^.]+$/, "")
   return [
     path.join(path.dirname(probePath), `${name}.json`),
     path.join(path.dirname(probePath), "..", "configs", `${name}.json`)
   ].find((file) => fs.existsSync(file))
 })()
-const configFile = configArg !== undefined ? path.resolve(home(configArg)) : autoConfig
+const configFile = configArg !== undefined ? home(configArg) : autoConfig
 const config: Config = configFile === undefined ? {} : JSON.parse(fs.readFileSync(configFile, "utf8"))
 const probeFile = probeArg !== undefined
-  ? path.resolve(home(probeArg))
+  ? home(probeArg)
   : config.probe !== undefined && configFile !== undefined
   ? path.resolve(path.dirname(configFile), config.probe)
   : undefined
@@ -184,7 +179,7 @@ const selected: ReadonlyArray<MeasureName> = (() => {
   return ALL.filter((name) => asked.includes(name))
 })()
 
-const tmpRoot = path.resolve(home(flag("--tmp") ?? path.join(os.tmpdir(), "ed-measure")))
+const tmpRoot = home(flag("--tmp") ?? path.join(os.tmpdir(), "ed-measure"))
 const tmp = path.join(tmpRoot, `run-${new Date().toISOString().replace(/[:.]/g, "-")}-${process.pid}`)
 fs.mkdirSync(tmp, { recursive: true })
 const fixturesDir = path.join(HERE, "fixtures")
@@ -198,27 +193,6 @@ const readJson = (file: string): any => JSON.parse(fs.readFileSync(file, "utf8")
 const sh = (cmd: ReadonlyArray<string>, cwd = worktree): { code: number; out: string; err: string } => {
   const run = Bun.spawnSync([...cmd], { cwd, stdout: "pipe", stderr: "pipe" })
   return { code: run.exitCode ?? -1, out: run.stdout.toString(), err: run.stderr.toString() }
-}
-const median = (values: ReadonlyArray<number>): number => {
-  const sorted = [...values].sort((a, b) => a - b)
-  const middle = Math.floor(sorted.length / 2)
-  return sorted.length === 0
-    ? NaN
-    : sorted.length % 2 === 1
-    ? sorted[middle]!
-    : (sorted[middle - 1]! + sorted[middle]!) / 2
-}
-const spread = (values: ReadonlyArray<number>) => {
-  const sorted = [...values].sort((a, b) => a - b)
-  const at = (q: number): number =>
-    sorted[Math.min(sorted.length - 1, Math.max(0, Math.ceil(q * sorted.length) - 1))] ?? NaN
-  return {
-    n: sorted.length,
-    min: sorted[0] ?? NaN,
-    p25: at(0.25),
-    p75: at(0.75),
-    max: sorted[sorted.length - 1] ?? NaN
-  }
 }
 const round = (value: number, digits = 3): number => Number(value.toFixed(digits))
 const tail = (text: string, lines = 30): string => text.split("\n").slice(-lines).join("\n")

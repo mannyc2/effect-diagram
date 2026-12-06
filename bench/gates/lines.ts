@@ -13,14 +13,10 @@
  */
 import * as fs from "node:fs"
 import * as path from "node:path"
+import { flag } from "../lib/cli.ts"
 import { countText, countTree, isCounted } from "../lib/loc.ts"
-import { budgets, finish, git, n, ROOT, SOURCE_DIRS } from "../lib/workspace.ts"
+import { budgets, finish, git, n, ROOT, SOURCE_DIRS, typeFolder } from "../lib/workspace.ts"
 
-const argv = process.argv.slice(2)
-const flag = (name: string): string | undefined => {
-  const at = argv.indexOf(name)
-  return at >= 0 ? argv[at + 1] : undefined
-}
 const B = budgets()
 const failures: Array<string> = []
 const report: Array<string> = []
@@ -32,10 +28,9 @@ if (total > B.lines.package.budget) failures.push(`package: ${n(total)} code lin
 report.push(`package ${n(total)} / ${n(B.lines.package.budget)} code lines (${tree.total.files} files)`)
 
 // Each type, and its family.
-const folder = (type: string): string => (type === "quadrantChart" ? "quadrant" : type.toLowerCase())
 const families = new Map<string, { measured: number; budget: number; types: Array<string> }>()
 for (const [type, row] of Object.entries(B.lines.types as Record<string, { budget: number; family: string }>)) {
-  const dir = path.join(ROOT, "packages/effect-diagram/src/types", folder(type))
+  const dir = path.join(ROOT, "packages/effect-diagram/src/types", typeFolder(type))
   if (!fs.existsSync(dir)) continue
   const code = countTree(ROOT, [path.relative(ROOT, dir)]).total.code
   const allowed = Math.floor(row.budget * 1.25)

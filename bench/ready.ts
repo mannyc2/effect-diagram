@@ -14,22 +14,18 @@
  */
 import * as fs from "node:fs"
 import * as path from "node:path"
+import { flag, hasFlag } from "./lib/cli.ts"
 import { plain, ROOT } from "./lib/workspace.ts"
 
 const STAGES = ["types", "lint", "tests", "laws", "gone", "lines", "bytes", "pure", "api", "packed"] as const
 type Stage = (typeof STAGES)[number]
-const argv = process.argv.slice(2)
-const flag = (name: string): string | undefined => {
-  const at = argv.indexOf(name)
-  return at >= 0 ? argv[at + 1] : undefined
-}
 const only = flag("--only")?.split(",").map((s) => s.trim())
 for (const name of only ?? []) {
   if (!(STAGES as ReadonlyArray<string>).includes(name)) {
     throw new Error(`unknown stage ${name}: one of ${STAGES.join(", ")}`)
   }
 }
-const bail = argv.includes("--bail")
+const bail = hasFlag("--bail")
 const step = flag("--step")
 const bin = (name: string): string => path.join(ROOT, "node_modules/.bin", name)
 const bun = process.execPath

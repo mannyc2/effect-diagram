@@ -95,6 +95,17 @@ export const entries = (root = ROOT): ReadonlyArray<Entry> =>
 
 export const budgets = (root = ROOT): any => JSON.parse(fs.readFileSync(path.join(root, "bench/budgets.json"), "utf8"))
 
+/** Canonical diagram type folder name under `packages/effect-diagram/src/types/`. */
+export const typeFolder = (type: string): string => (type === "quadrantChart" ? "quadrant" : type.toLowerCase())
+
+/** Sorted list of the 33 diagram type names, derived from `bench/budgets.json` `lines.types`. */
+export const typeNames = (root = ROOT): ReadonlyArray<string> => Object.keys(budgets(root).lines.types).sort()
+
+/** Map from diagram type name to family name, derived from `lines.types` in `budgets.json`. */
+export const typeFamilies = (
+  b: { readonly lines: { readonly types: Record<string, { readonly family: string }> } } = budgets()
+): Record<string, string> => Object.fromEntries(Object.entries(b.lines.types).map(([type, row]) => [type, row.family]))
+
 /** The folders whose code is the package: its src (the views in src/ui too) and its bins. */
 export const SOURCE_DIRS = ["packages/effect-diagram/src", "packages/effect-diagram/bin"] as const
 

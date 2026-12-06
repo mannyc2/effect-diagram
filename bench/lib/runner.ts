@@ -20,8 +20,10 @@
  */
 import * as fs from "node:fs"
 import * as path from "node:path"
-import type { Corpus, Graph, HotOp, Shown, Wraps } from "../probe.ts"
+import type { Graph, HotOp, Shown, Wraps } from "../probe.ts"
 import { makeContext, probeOf, type RunSpec } from "./context.ts"
+import { loadCorpus } from "./corpus.ts"
+import { median, percentiles as pct, spread, upperMedian } from "./stats.ts"
 
 interface Spec {
   readonly measure: "layout" | "drag" | "heap" | "elements" | "typeDraw" | "hot" | "motion"
@@ -49,33 +51,6 @@ const why = (error: unknown): string => String((error as Error)?.message ?? erro
 const spec: Spec = JSON.parse(fs.readFileSync(process.argv[2]!, "utf8"))
 const fixture = (name: string): any => JSON.parse(fs.readFileSync(path.join(spec.fixtures, name), "utf8"))
 const write = (result: unknown): void => fs.writeFileSync(spec.out, `${JSON.stringify(result, null, 1)}\n`)
-
-/** bench/run.ts's median: the middle, or the mean of the two middles. */
-const median = (values: ReadonlyArray<number>): number => {
-  const sorted = [...values].sort((a, b) => a - b)
-  const middle = Math.floor(sorted.length / 2)
-  return sorted.length % 2 === 1 ? (sorted[middle] ?? 0) : ((sorted[middle - 1] ?? 0) + (sorted[middle] ?? 0)) / 2
-}
-
-/** bench/drag.ts's median: the upper middle. */
-const upperMedian = (values: ReadonlyArray<number>): number => {
-  const sorted = [...values].sort((a, b) => a - b)
-  return sorted[Math.floor(sorted.length / 2)] ?? NaN
-}
-
-/** Spread of the runs, for the noise column: quartiles by nearest rank, min and max. */
-const spread = (values: ReadonlyArray<number>) => {
-  const sorted = [...values].sort((a, b) => a - b)
-  const at = (q: number): number =>
-    sorted[Math.min(sorted.length - 1, Math.max(0, Math.ceil(q * sorted.length) - 1))] ?? NaN
-  return {
-    n: sorted.length,
-    min: sorted[0] ?? NaN,
-    p25: at(0.25),
-    p75: at(0.75),
-    max: sorted[sorted.length - 1] ?? NaN
-  }
-}
 
 /** bench/run.ts `inTurn` for one function: warm min(10, runs) calls, then `runs` timed calls. */
 const inTurn = (runs: number, fn: () => unknown): Array<number> => {
@@ -133,14 +108,6 @@ const inTurnFresh = (runs: number, prepare: () => () => unknown): Array<number> 
     times.push(performance.now() - started)
   }
   return times
-}
-
-/** Percentiles by nearest rank, as s1's p95.ts takes them. */
-const pct = (values: ReadonlyArray<number>) => {
-  const sorted = [...values].sort((a, b) => a - b)
-  const at = (q: number): number =>
-    sorted[Math.min(sorted.length - 1, Math.max(0, Math.ceil(q * sorted.length) - 1))] ?? NaN
-  return { n: sorted.length, p50: at(0.5), p95: at(0.95), p99: at(0.99), max: sorted[sorted.length - 1] ?? NaN }
 }
 
 /** The drag percentiles' plan: s1's ab-drag (200 presses, 20 runs of the fixture's 40 moves). */
@@ -404,7 +371,7 @@ const measures = {
     const probe = probeOf(await import(spec.probe))
     if (probe.elements === undefined) return { status: "unsupported" }
     const els = fixture("elements.json")
-    const corpus = fixture("corpus.json")
+    const corpus = loadCorpus()
     const started = performance.now()
     const { value: e, ms: loadMs } = await timedLoad(() => probe.elements!(ctx))
     type Counted = { bytes: number; elements: number }
@@ -586,7 +553,7 @@ const measures = {
       )!.diagram
       : name === "textWraps"
       ? (fixture("wraps.json") as Wraps)
-      : (fixture("corpus.json") as Corpus)
+      : loadCorpus()
     const op = await make(input)
     const runs = spec.quick ? Math.max(3, Math.ceil(plan.runs / 3)) : plan.runs
     const total = plan.warm + runs
@@ -636,7 +603,7 @@ const measures = {
     const random = fixture("graphs.json").random as ReadonlyArray<RandomGraph>
     const twenty = mermaidOf(random.find((g) => g.nodes === 20)!.diagram)
     // s4's first chart morph: the corpus's first XY chart (12 months, bars and a line) to a pie of its bars.
-    const sales: string = (fixture("corpus.json") as Corpus).files["xychart-docs.json"]?.[0] ?? ""
+    const sales: string = loadCorpus().files["xychart-docs.json"]?.[0] ?? ""
     const [months, values] = [/x-axis \[([^\]]*)\]/, /bar \[([^\]]*)\]/].map((re) =>
       (re.exec(sales)?.[1] ?? "").split(",").map((s) => s.trim())
     )

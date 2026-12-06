@@ -11,7 +11,8 @@
 import * as fs from "node:fs"
 import * as os from "node:os"
 import * as path from "node:path"
-import { plain, ROOT } from "./lib/workspace.ts"
+import { flag, hasFlag } from "./lib/cli.ts"
+import { budgets, plain, ROOT } from "./lib/workspace.ts"
 
 interface Plant {
   readonly name: string
@@ -28,10 +29,12 @@ interface Plant {
   readonly command?: ReadonlyArray<string>
 }
 
-const budgetsJson = JSON.parse(fs.readFileSync(path.join(ROOT, "bench/budgets.json"), "utf8"))
+const budgetsJson = budgets()
 const stepRow: number = budgetsJson.lines.steps["2 Model"].budget
-/** ./Fit's byte row, read as the lines plant reads its step's, so a raise through FRICTION.md moves the plant too. */
-const fitRow: string = budgetsJson.bytes.entries["./Fit"].budget.toLocaleString("en-US")
+/** ./Fit's byte row and sharing-headroom allowance (matches bench/gates/bytes.ts). */
+const fitBudget: number = budgetsJson.bytes.entries["./Fit"].budget
+const fitRow: string = fitBudget.toLocaleString("en-US")
+const fitAllowed: string = Math.max(fitBudget + 500, Math.ceil(fitBudget * 1.05)).toLocaleString("en-US")
 
 /** The character's chunk row (step 14), read as the other rows are, so a raise through FRICTION.md moves the plant. */
 const chunkRow: string = budgetsJson.docs.chunks.character.budget.toLocaleString("en-US")
@@ -153,10 +156,10 @@ const PLANTS: ReadonlyArray<Plant> = [
     name: `entry over its byte budget (./Fit, ${fitRow} B)`,
     stage: "bytes",
     apply: (at) => {
-      write(at("packages/effect-diagram/src/Fit.ts"), `export const planted = "${letters(4000)}"\n`)
+      write(at("packages/effect-diagram/src/Fit.ts"), `export const planted = "${letters(6000)}"\n`)
       exportsAdd(at, "./Fit", "./src/Fit.ts")
     },
-    expect: new RegExp(`bytes: FAIL entry \\./Fit: [\\d,]+ B gzip > ${fitRow}`)
+    expect: new RegExp(`bytes: FAIL entry \\./Fit: [\\d,]+ B gzip > ${fitAllowed} \\(row ${fitRow}\\)`)
   },
   {
     name: "entry missing from budgets.json",
@@ -435,10 +438,8 @@ const PLANTS: ReadonlyArray<Plant> = [
   }
 ]
 
-const argv = process.argv.slice(2)
-const onlyAt = argv.indexOf("--only")
-const only = onlyAt >= 0 ? argv[onlyAt + 1] : undefined
-const keep = argv.includes("--keep")
+const only = flag("--only")
+const keep = hasFlag("--keep")
 const sh = (cmd: ReadonlyArray<string>, cwd: string, env: Record<string, string> = {}) => {
   const out = Bun.spawnSync([...cmd], {
     cwd,

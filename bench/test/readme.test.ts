@@ -3,13 +3,13 @@ import * as Effect from "effect/Effect"
 import * as fs from "node:fs"
 import * as path from "node:path"
 import { pets } from "../fixtures/first-drawing.ts"
+import { ROOT } from "../lib/workspace.ts"
 
 // The READMEs' first drawing is bench/fixtures/first-drawing.ts, word for word, and it draws.
-const root = path.resolve(import.meta.dirname, "../..")
-const fixture = fs.readFileSync(path.join(root, "bench/fixtures/first-drawing.ts"), "utf8").trim()
+const fixture = fs.readFileSync(path.join(ROOT, "bench/fixtures/first-drawing.ts"), "utf8").trim()
 const block = (readme: string): string | undefined =>
   /<!-- first drawing: bench\/fixtures\/first-drawing\.ts -->\s*```ts\n([\s\S]*?)```/.exec(
-    fs.readFileSync(path.join(root, readme), "utf8")
+    fs.readFileSync(path.join(ROOT, readme), "utf8")
   )?.[1]?.trim()
 
 describe("the READMEs' first drawing", () => {

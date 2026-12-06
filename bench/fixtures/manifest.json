@@ -16,10 +16,6 @@
    "sha256": "03aff9d68206a78a1625e55ec610ae05d694f03d7b5c3a59278c9cd99a749ce4",
    "bytes": 4459
   },
-  "corpus.json": {
-   "sha256": "e36f96076d2a05d985f5f970e32000d175900f70905d0607044f9d1d3a9fe86b",
-   "bytes": 135048
-  },
   "elements.json": {
    "sha256": "6ed1826fbe2740b047f1867cae10db6d465d572615264740a83f7094a00434e5",
    "bytes": 22500

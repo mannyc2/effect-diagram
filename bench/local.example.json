@@ -1,5 +1,4 @@
 {
   "note": "Copy to bench/local.json (gitignored) to set this machine's paths; every script also takes them as flags.",
-  "pinned": "~/Documents/effect-diagram-pinned-main",
   "chrome": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 }

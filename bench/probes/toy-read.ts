@@ -1,7 +1,7 @@
 /**
  * An early figure for BUDGETS `parse` while no type reads Mermaid yet (step 6): Grammar's cost per line, read
  * through `Mermaid.read` dispatch with the test-only toy grammar (packages/effect-diagram/test/toy-mermaid.ts), over a
- * toy corpus the size of corpus.json: one toy text per corpus text, with as many lines (522 texts, 5,109 lines).
+ * toy corpus the size of the docs corpus: one toy text per corpus text, with as many lines (522 texts, 5,109 lines).
  * Step 7 times the real corpus with probes/rewrite.ts, whose `parse` needs only ./Mermaid and the types' readers.
  *
  *   bun bench/measure.ts --worktree . --config bench/configs/rewrite.json --probe bench/probes/toy-read.ts \
@@ -30,7 +30,7 @@ export const toyText = (lines: number): string => {
 
 const probe: Probe = {
   name: "toy-read",
-  notes: { hot: "parse only: Mermaid.read([toy]) over toy texts with corpus.json's text and line counts" },
+  notes: { hot: "parse only: Mermaid.read([toy]) over toy texts with the docs corpus's text and line counts" },
   hot: async (ctx: Context): Promise<Hot> => ({
     parse: async (corpus: Corpus): Promise<HotOp<ReadonlyArray<string>>> => {
       const toy: Any = await import(ctx.file("test/toy-mermaid.ts"))

@@ -1,19 +1,20 @@
 /**
- * The examples' pages: one for each area (areas.ts), the first at /examples, each under the same title and the tabs
- * that lead to the others. An area's page draws one of its examples large, re-forming to the width it has, then
- * each of its types in turn: the type's name and what it is for, and its examples on cards in columns with no holes
- * (ui/Masonry.ts). A card opens its example in the playground, which fetches its text (islands/playExample.ts); an
- * example of a type of its own, which the playground does not draw, goes nowhere.
+ * The examples' pages, each under the same title and the tabs that lead to the others: /examples, every area's
+ * examples (areas.ts) by type, and a page for each area. An area's page draws one of its examples large, re-forming
+ * to the width it has, then each of its types in turn. A type's heading is its name, linking to the type's page, and
+ * what it is for; under it, its examples on cards in columns with no holes (ui/Masonry.ts). A card opens its example
+ * in the playground, which fetches its text (islands/playExample.ts); an example of a type of its own, which the
+ * playground does not draw, goes nowhere.
  *
- * Each page's `.md` twin lists its examples by type, each linking to the example's own twin; the first page's lists
+ * Each area's `.md` twin lists its examples by type, each linking to the example's own twin; /examples.md lists
  * every area's, as the index of them all.
  */
 import type * as Scene from "effect-diagram/Scene"
 import { Responsive } from "effect-diagram/ui"
-import { type Area, areaPath, areas, tabsId, type TypeKey } from "./areas.ts"
+import { allPath, type Area, areaPath, tabsId, type TypeKey } from "./areas.ts"
 import { type Built, builtSentence, page } from "./shell.ts"
 import { Button } from "./ui/Button.ts"
-import type { H } from "./ui/Design.ts"
+import type { Content, H } from "./ui/Design.ts"
 import { ExampleCard } from "./ui/ExampleCard.ts"
 import { Figure } from "./ui/Figure.ts"
 import { Hero } from "./ui/Hero.ts"
@@ -43,12 +44,12 @@ export interface Card {
   readonly alt: string
 }
 
-/** A type as an area's page heads its examples: its name, what it is for, and where to read about it. */
+/** A type as the examples' pages head its examples: its name, what it is for, and its page, which the name links. */
 export interface TypeHead {
   readonly key: TypeKey
   readonly name: string
   readonly use: string
-  readonly more: { readonly href: string; readonly label: string }
+  readonly href: string
 }
 
 /** A drawing's forms, as `Responsive` takes them: each from the width it starts at. */
@@ -60,8 +61,8 @@ export interface AreaContent {
   /** The example drawn large, and its forms at the widths its plate has. */
   readonly featured: { readonly card: Card; readonly forms: Forms }
   /**
-   * Its types in its order, each with all its examples, the featured one too, whose card the page leaves out (and
-   * a type with no other example with it).
+   * Its types in its order, each with all its examples, the featured one too, whose card the area's page leaves out
+   * (and a type with no other example with it) and /examples keeps.
    */
   readonly types: ReadonlyArray<{ readonly head: TypeHead; readonly cards: ReadonlyArray<Card> }>
 }
@@ -102,48 +103,75 @@ const cardOf = (h: H, c: Card) => ({
   })
 })
 
+/** A type's examples under its heading: its icon and name, linking to its page, and what it is for. */
+const typeSection = (h: H, head: TypeHead, cards: ReadonlyArray<Card>) =>
+  Section(h, {
+    id: head.key,
+    title: head.name,
+    icon: TypeIcon(h, { type: head.key, size: "lg" }),
+    lede: head.use,
+    href: head.href,
+    children: [Masonry(h, { label: `${head.name} examples`, items: cards.map((c) => cardOf(h, c)) })]
+  })
+
 const countOf = (c: AreaContent): number => c.types.reduce((n, t) => n + t.cards.length, 0)
 
+/** An examples' page: the title, the tabs with its own pressed, and what it shows under them. */
+const examplesPage = (
+  built: Built,
+  meta: { readonly title: string; readonly description: string; readonly path: string },
+  body: (h: H) => ReadonlyArray<Content>
+) =>
+  page("ExamplesPage", meta.title, meta.description, (h: H) =>
+    Page(h, {
+      current: allPath,
+      built: builtSentence(built),
+      width: "page",
+      children: [
+        Hero(h, { title: "Examples", lede }),
+        TabNav(h, { id: tabsId, label: "Examples by area", tabs: areaTabs(h), current: `${meta.path}#${tabsId}` }),
+        ...body(h)
+      ]
+    }))
+
+/** /examples: every area's examples, by type in the areas' order, the featured ones on cards like the rest. */
+export const AllPage = (built: Built, all: ReadonlyArray<AreaContent>) => {
+  const types = all.flatMap((c) => c.types)
+  const named = types.filter((t) => t.head.key !== "custom").length
+  return examplesPage(
+    built,
+    {
+      title: "Examples · effect-diagram",
+      description: `${plural(all.reduce((n, c) => n + countOf(c), 0))} of the ${named} types and of types of their ` +
+        "own, each drawn by effect-diagram from its text.",
+      path: allPath
+    },
+    (h) => types.filter((t) => t.cards.length > 0).map(({ cards, head }) => typeSection(h, head, cards))
+  )
+}
+
+/** An area's page: its featured example drawn large, then its types' examples, the featured one's card left out. */
 export const AreaPage = (built: Built, content: AreaContent) => {
   const { area, featured, types } = content
-  const here = `${areaPath(area)}#${tabsId}`
-  return page(
-    "ExamplesPage",
-    `Examples: ${area.title} · effect-diagram`,
-    `${plural(countOf(content))} of the ${listed(types.map((t) => t.head.name))} types, each drawn by ` +
-      "effect-diagram from its text.",
-    (h: H) =>
-      Page(h, {
-        current: areaPath(areas[0]!),
-        built: builtSentence(built),
-        width: "page",
-        children: [
-          Hero(h, { title: "Examples", lede }),
-          TabNav(h, { id: tabsId, label: "Examples by area", tabs: areaTabs(h), current: here }),
-          Figure(h, {
-            caption: featured.card.title,
-            end: featured.card.href === undefined
-              ? undefined
-              : Button(h, { label: "Open in the playground", href: featured.card.href, size: "sm", variant: "ghost" }),
-            children: Responsive(h, featured.forms, { label: featured.card.alt, scheme: "auto" })
-          }),
-          ...types.filter((t) => t.cards.some((c) => c.id !== featured.card.id)).map(({ cards, head }) =>
-            Section(h, {
-              id: head.key,
-              title: head.name,
-              icon: TypeIcon(h, { type: head.key, size: "lg" }),
-              lede: head.use,
-              more: head.more,
-              children: [
-                Masonry(h, {
-                  label: `${head.name} examples`,
-                  items: cards.filter((c) => c.id !== featured.card.id).map((c) => cardOf(h, c))
-                })
-              ]
-            })
-          )
-        ]
-      })
+  const others = (cards: ReadonlyArray<Card>) => cards.filter((c) => c.id !== featured.card.id)
+  return examplesPage(
+    built,
+    {
+      title: `Examples: ${area.title} · effect-diagram`,
+      description: `${plural(countOf(content))} of the ${listed(types.map((t) => t.head.name))} types, each drawn ` +
+        "by effect-diagram from its text.",
+      path: areaPath(area)
+    },
+    (h) => [
+      Figure(h, {
+        caption: featured.card.title,
+        end: featured.card.href === undefined
+          ? undefined
+          : Button(h, { label: "Open in the playground", href: featured.card.href, size: "sm", variant: "ghost" }),
+        children: Responsive(h, featured.forms, { label: featured.card.alt, scheme: "auto" })
+      }),
+      ...types.filter((t) => others(t.cards).length > 0).map(({ cards, head }) => typeSection(h, head, others(cards)))
+    ]
   )
 }
 
@@ -167,7 +195,7 @@ export const areaMd = (c: AreaContent): string =>
     typesMd(c, "##")
   ].join("\n\n") + "\n"
 
-/** The first page's twin, the index of them all: every area's examples by type, each linking to its own twin. */
+/** /examples' twin, the index of them all: every area's examples by type, each linking to its own twin. */
 export const examplesMd = (all: ReadonlyArray<AreaContent>): string =>
   [
     "# Examples",

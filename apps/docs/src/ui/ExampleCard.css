@@ -9,8 +9,7 @@
 }
 .example-card:has(.example-card-link:hover) { transform: translateY(-2px); box-shadow: var(--shadow-2); }
 .example-card:has(.example-card-link:focus-visible) { outline: 2px solid var(--focus); outline-offset: 3px; }
-/* The card a link named (`#<id>`): clear of the page's top, and ringed. */
-.example-card { scroll-margin-top: var(--space-8); }
+/* The card a link named (`#<id>`), ringed. */
 .example-card:target { outline: 2px solid var(--focus); outline-offset: 3px; }
 
 .example-card-stage { position: relative; padding: var(--space-5); background: var(--canvas); overflow: hidden; }

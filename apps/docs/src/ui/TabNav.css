@@ -1,8 +1,5 @@
-/*
- * A row of tabs: pills that wrap, the pressed one ringed in ink on a card. A link lands on the row clear of the
- * navigation bar, which is 64 px tall, and on a phone two rows of it.
- */
-.tab-nav { margin: 0 0 var(--space-7); scroll-margin-top: calc(64px + var(--space-5)); }
+/* A row of tabs: pills that wrap, the pressed one ringed in ink on a card. */
+.tab-nav { margin: 0 0 var(--space-7); }
 .tab-nav-list { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
 .tab-nav-link {
   display: inline-flex;
@@ -24,7 +21,7 @@
 .tab-nav-icon { display: inline-flex; margin-left: calc(-1 * var(--space-1)); }
 
 @media (max-width: 720px) {
-  .tab-nav { margin-bottom: var(--space-6); scroll-margin-top: calc(84px + var(--space-4)); }
+  .tab-nav { margin-bottom: var(--space-6); }
   .tab-nav-link { height: 36px; padding: 0 var(--space-3); }
   .tab-nav-icon { display: none; }
 }

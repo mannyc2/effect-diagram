@@ -1,7 +1,7 @@
 /**
- * The examples' areas: the 33 types and the examples' own types, in eight groups by what they draw. Each area is a
- * page of examples (examplesPage.ts) under the tabs that lead to the others: the first is /examples itself, the rest
- * `/examples/<slug>`. Every type is in exactly one area (test/examplesPage.test.ts).
+ * The examples' areas: the 33 types and the examples' own types, in eight groups by what they draw. /examples shows
+ * every area's examples, and each area has a page of its own, `/examples/<slug>` (examplesPage.ts), under the tabs
+ * that lead to the others. Every type is in exactly one area (test/examplesPage.test.ts).
  */
 import type { Key } from "./keys.ts"
 
@@ -65,8 +65,11 @@ export const areas: ReadonlyArray<Area> = [
   { slug: "custom", title: "Custom types", types: ["custom"], featured: "custom-periodic-table" }
 ]
 
-/** An area's page: the first area's is /examples. */
-export const areaPath = (area: Area): string => area === areas[0] ? "/examples" : `/examples/${area.slug}`
+/** The page of every area's examples, the first tab. */
+export const allPath = "/examples"
+
+/** An area's page. */
+export const areaPath = (area: Area): string => `${allPath}/${area.slug}`
 
 /** The tabs' id: a tab links to its area's page at the tabs, so moving between areas keeps them in place. */
 export const tabsId = "examples"

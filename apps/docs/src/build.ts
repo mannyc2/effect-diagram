@@ -20,7 +20,7 @@ import { createHash } from "node:crypto"
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { plain, types as plainTypes } from "../guides/plain.ts"
-import { areaPath, areas, type TypeKey } from "./areas.ts"
+import { allPath, areaPath, areas, type TypeKey } from "./areas.ts"
 import catalogRows from "./catalog.json" with { type: "json" }
 import * as Character from "./character/pages.ts"
 import { designPages, FramePage, frames } from "./designPage.ts"
@@ -38,6 +38,7 @@ import {
 } from "./draw.ts"
 import { custom, type Example, formats, type From, ownTypeHref, ownTypeName } from "./Example.ts"
 import {
+  AllPage,
   type AreaContent,
   areaMd,
   AreaPage,
@@ -570,11 +571,12 @@ await emit(
   Character.galleryFacts
 )
 
-// The examples' pages: an area's (areas.ts) on each, on the design system's stylesheet, its featured example drawn
-// large and its types' examples on cards. They show the catalog's examples of a type, each group named for its type
-// (or for types of their own); the rest show a feature (a look, a drag, a format) on a drawing another example has,
-// and keep their sheets. Within a type, the cards go by level, then in the catalog's order, which is the author's.
-// Every example of a type is in an area, and every area's featured example is one of its own.
+// The examples' pages, on the design system's stylesheet: /examples, every area's (areas.ts) examples by type, and a
+// page for each area, its featured example drawn large and its types' examples on cards. They show the catalog's
+// examples of a type, each group named for its type (or for types of their own); the rest show a feature (a look, a
+// drag, a format) on a drawing another example has, and keep their sheets. Within a type, the cards go by level,
+// then in the catalog's order, which is the author's. Every example of a type is in an area, and every area's
+// featured example is one of its own.
 
 const masonry = entry("masonry", `import "../src/islands/masonry.ts"\n`)
 const typeGroups: ReadonlySet<string> = new Set([...Object.values(names), "Custom types"])
@@ -604,13 +606,13 @@ const headOfType = (key: TypeKey): TypeHead =>
       name: "Custom types",
       use: "Diagrams none of the 33 types draws, each a type of its own made with the library's API: a Schema for " +
         "its model, and a drawing.",
-      more: { href: ownTypeHref, label: "Make a type of your own" }
+      href: ownTypeHref
     }
     : {
       key,
       name: names[key],
       use: firstSentence(codecs[key].diagram.guide.use),
-      more: { href: `/t/${key}`, label: `${names[key]} reference` }
+      href: `/t/${key}`
     }
 /**
  * A featured drawing's forms: the library's, as far as the plate is wide, and the drawing at each of the plate's
@@ -637,17 +639,23 @@ const contents: ReadonlyArray<AreaContent> = areas.map((area) => {
 const inAreas = new Set(contents.flatMap((c) => c.types.flatMap((t) => t.cards.map((card) => card.id))))
 const outside = ofTypes.filter((b) => !inAreas.has(b.example.id)).map((b) => b.example.id)
 if (outside.length > 0) throw new Error(`examples in no area: ${outside.join(", ")}`)
-for (const [i, content] of contents.entries()) {
+const examplesBuilt = { commit: site.commit, day: site.day, effect: site.effect }
+await emit(
+  {
+    path: allPath,
+    file: `${allPath.slice(1)}.html`,
+    entries: [masonry],
+    stylesheet: uiSheet,
+    mdText: examplesMd(contents)
+  },
+  HtmlServer.renderToHtml(AllPage(examplesBuilt, contents), {}, once),
+  []
+)
+for (const content of contents) {
   const path = areaPath(content.area)
   await emit(
-    {
-      path,
-      file: `${path.slice(1)}.html`,
-      entries: [masonry],
-      stylesheet: uiSheet,
-      mdText: i === 0 ? examplesMd(contents) : areaMd(content)
-    },
-    HtmlServer.renderToHtml(AreaPage({ commit: site.commit, day: site.day, effect: site.effect }, content), {}, once),
+    { path, file: `${path.slice(1)}.html`, entries: [masonry], stylesheet: uiSheet, mdText: areaMd(content) },
+    HtmlServer.renderToHtml(AreaPage(examplesBuilt, content), {}, once),
     []
   )
 }

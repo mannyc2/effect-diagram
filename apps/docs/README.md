@@ -83,8 +83,8 @@ drawings, `bun run test --project docs -u` writes them again, and the diff shows
 `test/search.test.ts` covers the gallery's search, and `test/alt.test.ts` its cards' alt text.
 `test/room.test.ts` covers the room's morph on the flowchart's forms.
 `test/design.test.ts` holds the design system to its contract (below), and `test/examplesPage.test.ts` the examples'
-pages: their areas, which hold every type once, their tabs, the drawing each shows large, the sections of its types
-and their cards' links, and the `.md` twins.
+pages: their areas, which hold every type once, their tabs, /examples with every example, the drawing an area shows
+large, the types' sections, each heading linking to the type's page, their cards' links, and the `.md` twins.
 The character's tests are below.
 
 ## The pages
@@ -92,7 +92,7 @@ The character's tests are below.
 | Route       | What it is                                                                                     |
 | ----------- | ---------------------------------------------------------------------------------------------- |
 | `/`         | The old gallery: search with `type:` `from:` `feature:` `level:` `is:`, and every planned row  |
-| `/examples` | The examples in eight areas, a page each (`/examples/<area>`, the first `/examples` itself)    |
+| `/examples` | Every example by type, under tabs to the eight areas, each a page (`/examples/<area>`)         |
 | `/e/<id>`   | An example's sheet: its drawing, its exact text, its data, where it comes from, what was found |
 | `/t/<type>` | A type: what it draws, its parts, its Mermaid, its forms at 390 and 1440, its codes            |
 | `/g/plain`  | The plain guide                                                                                |
@@ -102,14 +102,15 @@ The character's tests are below.
 Each route but /design's has a `.md` twin (`/e/<id>.md`), and `/llms.txt` lists them.
 
 The site is being rebuilt from the design system, a page at a time: the examples are, and `/` becomes a new homepage
-next. The 33 types fall in seven areas (`src/areas.ts`), and the custom types make an eighth. Each area is a page,
-under tabs that link all eight and land at the tabs (`#examples`), so changing areas keeps the reader's place. A page
-draws one of its examples large, then gives each of its types a section: the type's icon and name, what it is for, a
-link to its page, and its examples on cards. Only the examples of a type are there: the examples of a feature
-(themes, drag, motion, the CLI and the rest) are left to the guides, and until then to their sheets. A card opens its
-example in the playground (`/play?example=<id>`), never its sheet; the sheets stay until the guides hold what only
-they show (the boards an example with `drag` draws, the timing island, and the character's tours of seven of them),
-and links that went to a sheet will go to its area's page.
+next. The 33 types fall in seven areas (`src/areas.ts`), and the custom types make an eighth. /examples shows them
+all, and each area has a page of its own, under tabs that link all nine and land at the tabs (`#examples`), so
+changing areas keeps the reader's place. An area's page draws one of its examples large; then, as on /examples, each
+type has a section: its icon and name, which link to the type's page, what it is for, and its examples on cards.
+Only the examples of a type are on these pages: the examples of a feature (themes, drag, motion, the CLI and the
+rest) are left to the guides, and until then to their sheets. A card opens its example in the playground
+(`/play?example=<id>`), never its sheet; the sheets stay until the guides hold what only they show (the boards an
+example with `drag` draws, the timing island, and the character's tours of seven of them), and links that went to a
+sheet will go to its area's page.
 
 Guides and type pages are page documents (`src/Page.ts`): blocks with ids, which step 14's JSON Patch edits. A
 drawing's marks carry `data-mark`, so `<block>#<part>` points at a part of a drawing. A guide's code block names the
@@ -166,6 +167,9 @@ The build checks one more thing: every class a page on `ui.css` writes is one it
 `Masonry` lays cards in columns with no holes. CSS does it where the browser has `display: grid-lanes`; elsewhere
 `src/islands/masonry.ts` (plain DOM, loaded by a page that has one) spans each card over one-pixel rows, and the grid
 puts it in the shortest column.
+
+The navigation bar stays at the top of the page, so `base.css` lands a link to a part of a page (a type's
+`#<type>`, a card's `#<id>`, the tabs' `#examples`) clear of it.
 
 ## What hydrates
 

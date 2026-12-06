@@ -31,7 +31,10 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+/* A link to a part of a page lands it clear of the navigation bar, which stays at the top: 64 px tall, and on a
+ * phone two rows of it. */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scroll-padding-top: calc(64px + var(--space-5)); }
+@media (max-width: 720px) { html { scroll-padding-top: calc(84px + var(--space-4)); } }
 body {
   margin: 0;
   background: var(--paper);

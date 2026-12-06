@@ -5,7 +5,7 @@
  * scroll, so every tab shows, and they drop their icons.
  */
 import type { Html } from "effect/ui/html"
-import { areaPath, areas, tabsId } from "../areas.ts"
+import { allPath, areaPath, areas, tabsId } from "../areas.ts"
 import { define, type Slot } from "./Design.ts"
 import { TypeIcon } from "./TypeIcon.ts"
 
@@ -44,13 +44,18 @@ export const TabNav = <M>(h: Html.H<M>, { current, id, label, tabs }: TabNavProp
     )
   )
 
-/** The examples' areas as tabs, as their pages draw them (examplesPage.ts), each with its first type's icon. */
-export const areaTabs = <M>(h: Html.H<M>): ReadonlyArray<Tab<M>> =>
-  areas.map((a) => ({
+/**
+ * The examples' tabs, as their pages draw them (examplesPage.ts): all of them first, then each area with its first
+ * type's icon.
+ */
+export const areaTabs = <M>(h: Html.H<M>): ReadonlyArray<Tab<M>> => [
+  { href: `${allPath}#${tabsId}`, label: "All" },
+  ...areas.map((a) => ({
     href: `${areaPath(a)}#${tabsId}`,
     label: a.title,
     icon: TypeIcon(h, { type: a.types[0]!, size: "sm" })
   }))
+]
 
 export const spec = define<TabNavProps<never>>()({
   name: "TabNav",
@@ -64,10 +69,7 @@ export const spec = define<TabNavProps<never>>()({
     current: { type: "string", about: "The `href` of the current page's tab, which is pressed." }
   },
   stage: "stretch",
-  demo: (h, _, id) => {
-    const tabs = areaTabs(h)
-    return TabNav(h, { id, label: "Examples by area", tabs, current: tabs[4]!.href })
-  },
+  demo: (h, _, id) => TabNav(h, { id, label: "Examples by area", tabs: areaTabs(h), current: `${allPath}#${tabsId}` }),
   examples: [{
     title: "Without icons",
     about: "Words alone, for pages that have no icon of their own.",

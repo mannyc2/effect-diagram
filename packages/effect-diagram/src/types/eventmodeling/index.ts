@@ -5,7 +5,7 @@
  * ```ts
  * import { EventModeling } from "effect-diagram/types/eventmodeling"
  * const frames = [{ id: "01", kind: "ui", entity: "CartUI" }, { id: "02", kind: "command", entity: "AddItem" }]
- * const drawn = Diagram.draw(EventModeling)({ frames })
+ * const drawn = yield* Diagram.draw(EventModeling)({ frames })
  * ```
  *
  * @since 1.0.0
@@ -14,7 +14,7 @@ import * as Diagram from "../../Diagram.ts"
 import { describe, drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
-export { Data, Frame, Kind, Model, Note, Specification } from "./model.ts"
+export * from "./model.ts"
 export type { EventModeling as Model_ } from "./model.ts"
 
 export const EventModeling = /*#__PURE__*/ (() =>

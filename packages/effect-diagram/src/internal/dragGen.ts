@@ -5,7 +5,7 @@
  * before any of its lines' far ends), a free engine's pin, a sequence engine's places in reading order, a grid's
  * cells. Plain.
  */
-import type { Choice, Draggable, Generated } from "../Drag.ts"
+import type { Choice, Draggable, Generated, Spec } from "../Drag.ts"
 import type * as Layout from "../Layout.ts"
 import type * as Part from "../Part.ts"
 import type * as Scene from "../Scene.ts"
@@ -274,7 +274,7 @@ const directionOf = (rec: Rec, scene: Scene.Scene): string => {
   const own = Keys.isRec(layout) ? layout["direction"] : undefined
   if (typeof own === "string") return own
   const change = scene.fit.changes.find((c) => c.path === "/layout/direction")
-  return typeof change?.value === "string" ? change.value : "TB"
+  return change !== undefined && "value" in change && typeof change.value === "string" ? change.value : "TB"
 }
 
 /** Drawn boxes at the far end of the part's outgoing lines, resolving cross-collection edge target refs. */
@@ -409,22 +409,86 @@ const pinNode = (cx: Context, home: Box): Core.VaryNode => {
   }
 }
 
-/** A value along the type's scale: a vary with no guess, its slope read from the renders. */
+export const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v))
+export const roundAt = (v: number, prec: number): number => Math.abs(v) < 1e15 / prec ? Math.round(v * prec) / prec : v
+
+export interface ValueAxis {
+  readonly path: string
+  readonly value: number
+  readonly step: number
+  readonly min?: number | undefined
+  readonly max?: number | undefined
+}
+
+const valueVary = (
+  axes: ReadonlyArray<ValueAxis>,
+  label: (shown: ReadonlyArray<number>) => string,
+  prec: number,
+  renderPrec?: number
+): Core.VaryNode => ({
+  _tag: "Vary",
+  params: axes.map((a) => a.value),
+  state: (params) => {
+    const values = axes.map((a, k) => {
+      const raw = params[k]
+      const bounded = clamp(
+        raw !== undefined && Number.isFinite(raw) ? raw : a.value,
+        a.min ?? -Infinity,
+        a.max ?? Infinity
+      )
+      return renderPrec !== undefined ? roundAt(bounded, renderPrec) : bounded
+    })
+    const shown = values.map((v) => roundAt(v, prec))
+    const patch: Plain.Patch = axes.map((a, k) => ({ op: "replace", path: a.path, value: values[k] ?? a.value }))
+    return { key: `value:${shown.join(",")}`, gesture: "value", label: label(shown), patch, layout: [] }
+  },
+  ...(axes.some((a) => a.min !== undefined || a.max !== undefined)
+    ? {
+      constraint: (params) =>
+        axes.flatMap((a, k) => {
+          const v = params[k] ?? a.value
+          return [...(a.min !== undefined ? [a.min - v] : []), ...(a.max !== undefined ? [v - a.max] : [])]
+        })
+    }
+    : {}),
+  step: axes.map((a) => a.step)
+})
+
+/** Shared value-drag spec: renders exact (or `fine`-rounded) values for accurate slopes, rounds to `precision` on drop. */
+export const valueSpec = <M>(
+  axes: ReadonlyArray<ValueAxis>,
+  label: (shown: ReadonlyArray<number>) => string,
+  options?: { readonly precision?: number | undefined; readonly fine?: number | undefined }
+): Spec<M> => {
+  const prec = options?.precision ?? 100
+  return Core.make<M>({
+    _tag: "OnDrop",
+    node: valueVary(axes, label, prec, options?.fine),
+    f: (choice) => ({
+      ...choice,
+      patch: choice.patch.map((op) =>
+        "value" in op && typeof op.value === "number" ? { ...op, value: roundAt(op.value, prec) } : op
+      )
+    })
+  })
+}
+
+/** One or two values along the type's scale (`"value"`, `"values/0"`, or `["x", "y"]`): a vary with no guess. */
 const valueNode = (cx: Context): Core.VaryNode | undefined => {
-  const field = cx.own.info.value
-  const v0 = field === undefined ? undefined : cx.element[field]
-  if (field === undefined || typeof v0 !== "number" || cx.grab._tag === "End") return undefined
-  return {
-    _tag: "Vary",
-    params: [v0],
-    state: ([v = v0]) => {
-      // In hundredths; a number past 1e15 has none, and times 100 one near the top of the doubles is no longer finite.
-      const value = Math.abs(v) < 1e15 ? Math.round(v * 100) / 100 : v
-      const patch: Plain.Patch = [{ op: "replace", path: at(cx, field), value }]
-      return { key: `value:${value}`, gesture: "value", label: `Set ${cx.label} to ${value}`, patch, layout: [] }
-    },
-    step: [Math.max(1, Math.abs(v0) / 10)]
+  const spec = cx.own.info.value
+  if (spec === undefined || cx.grab._tag === "End") return undefined
+  const axes: Array<ValueAxis> = []
+  for (const s of typeof spec === "string" ? [spec] : spec) {
+    const segs: Keys.Path = s.split("/").map((t) => (Keys.isIndex(t) ? Number(t) : t))
+    const v0 = Keys.valueAt(cx.element, segs)
+    if (typeof v0 !== "number" || !Number.isFinite(v0)) return undefined
+    axes.push({
+      path: Keys.pointer([cx.part.collection, cx.part.id, ...segs]),
+      value: v0,
+      step: Math.max(1, Math.abs(v0) / 10)
+    })
   }
+  return valueVary(axes, (shown) => `Set ${cx.label} to ${shown.join(", ")}`, 100, 100)
 }
 
 const drawnBoxes = /*#__PURE__*/ new WeakMap<Scene.Scene, ReadonlyMap<string, Box>>()

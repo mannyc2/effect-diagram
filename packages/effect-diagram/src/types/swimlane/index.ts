@@ -17,7 +17,7 @@ import * as Diagram from "../../Diagram.ts"
 import { describe, drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
-export { Edge, Group, Model, Node, Shape } from "./model.ts"
+export * from "./model.ts"
 export type { Swimlane as Model_ } from "./model.ts"
 
 export const Swimlane = /*#__PURE__*/ (() =>

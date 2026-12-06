@@ -4,7 +4,7 @@
  *
  * ```ts
  * import { Timeline } from "effect-diagram/types/timeline"
- * const drawn = Diagram.draw(Timeline)({ periods: [{ name: "2004", events: ["Facebook"] }] })
+ * const drawn = yield* Diagram.draw(Timeline)({ periods: [{ name: "2004", events: ["Facebook"] }] })
  * ```
  *
  * @since 1.0.0
@@ -13,7 +13,7 @@ import * as Diagram from "../../Diagram.ts"
 import { describe, drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
-export { Model, Period, Section } from "./model.ts"
+export * from "./model.ts"
 export type { Timeline as Model_ } from "./model.ts"
 
 export const Timeline = /*#__PURE__*/ (() =>

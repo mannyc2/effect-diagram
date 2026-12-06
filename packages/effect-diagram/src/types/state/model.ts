@@ -8,48 +8,37 @@
  * @since 1.0.0
  */
 import * as Schema from "effect/Schema"
-import * as Diagram from "../../Diagram.ts"
+import * as M from "../../internal/model.ts"
 import * as Part from "../../Part.ts"
 
 /** What a state is besides a plain one: a start or end point, a choice, a fork or join bar, a concurrent region. */
 export const Kind = /*#__PURE__*/ Schema.Literals(["start", "end", "choice", "fork", "join", "region"])
 
 export const State = /*#__PURE__*/ (() =>
-  Schema.Struct({
-    id: Part.Id,
-    /** The name drawn, when not the id: `state "Waiting" as w`, or the first `w : Waiting`. */
-    label: Schema.optionalKey(Schema.String),
+  M.struct({
+    ...M.groupFields("states"),
     /** Lines under the name: each later `w : ...`. */
-    details: Schema.optionalKey(Schema.Array(Schema.String)),
-    kind: Schema.optionalKey(Kind),
-    /** The composite or region it is inside. */
-    parent: Schema.optionalKey(Part.ref("states", { parent: true })),
-    class: Schema.optionalKey(Schema.String),
-    link: Schema.optionalKey(Schema.String)
-  }).annotate({ identifier: "State", description: "A state; inside another when it names a parent" }))()
+    details: M.strs,
+    kind: M.opt(Kind),
+    class: M.str,
+    link: M.str
+  }, ["State", "A state; inside another when it names a parent"]))()
 
 export const Transition = /*#__PURE__*/ (() =>
-  Schema.Struct({
-    from: Part.ref("states", { end: "from" }),
-    to: Part.ref("states", { end: "to" }),
-    label: Schema.optionalKey(Schema.String)
-  }).annotate({ identifier: "Transition", description: "A move from one state to another, and what makes it" }))()
+  M.struct({ ...M.ends("states"), label: M.str }, [
+    "Transition",
+    "A move from one state to another, and what makes it"
+  ]))()
 
-export const Note = /*#__PURE__*/ (() =>
-  Schema.Struct({
-    id: Part.Id,
-    text: Schema.String,
-    /** The state the note is beside; absent, it stands alone. */
-    for: Schema.optionalKey(Part.ref("states")),
-    side: Schema.optionalKey(Schema.Literals(["left", "right"]))
-  }).annotate({ identifier: "Note" }))()
+export const Note =
+  /*#__PURE__*/ (() => M.struct({ ...M.noteFields("states"), side: M.optLit(["left", "right"]) }, "Note"))()
 
-export const Model = /*#__PURE__*/ (() =>
-  Schema.Struct({
-    ...Diagram.fields,
+const _Model = /*#__PURE__*/ (() =>
+  M.model({
     states: Part.collection(State, { role: "node", label: "label" }),
     transitions: Part.collection(Transition, { role: "edge", label: "label" }),
-    notes: Schema.optionalKey(Part.collection(Note, { role: "note", label: "text" }))
-  }).check(Part.acyclic("states", "parent")).annotate({ identifier: "StateDiagram", title: "State diagram" }))()
+    notes: M.opt(Part.collection(Note, { role: "note", label: "text" }))
+  }, { identifier: "StateDiagram", title: "State diagram" }).check(Part.acyclic("states", "parent")))()
 
-export type StateDiagram = typeof Model.Type
+export interface StateDiagram extends M.Of<typeof _Model> {}
+export const Model: Schema.Codec<StateDiagram, unknown> = _Model

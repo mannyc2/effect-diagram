@@ -7,38 +7,32 @@
  * @since 1.0.0
  */
 import * as Schema from "effect/Schema"
-import * as Diagram from "../../Diagram.ts"
+import * as M from "../../internal/model.ts"
 import * as Part from "../../Part.ts"
 
-const opt = Schema.optionalKey
-
-export const Column = /*#__PURE__*/ (() =>
-  Schema.Struct({ id: Part.Id, name: Schema.String }).annotate({
-    identifier: "Column",
-    description: "A stage of the work, such as Todo or Done"
-  }))()
+export const Column = /*#__PURE__*/ (() => M.section("Column", "A stage of the work, such as Todo or Done"))()
 
 export const Card = /*#__PURE__*/ (() =>
-  Schema.Struct({
-    id: opt(Part.Id),
+  M.struct({
+    id: M.idOpt,
     name: Schema.String,
     column: Part.ref("columns", { parent: true }),
     /** A ticket's name, such as MC-2037: a link where the board has a `ticketBaseUrl`. */
-    ticket: opt(Schema.String),
-    assigned: opt(Schema.String),
+    ticket: M.str,
+    assigned: M.str,
     /** How urgent: Very High, High, Medium, Low or Very Low. */
-    priority: opt(Schema.String)
-  }).annotate({ identifier: "Card" }))()
+    priority: M.optLit(["Very High", "High", "Medium", "Low", "Very Low"])
+  }, "Card"))()
 
-export const Model = /*#__PURE__*/ (() =>
-  Schema.Struct({
-    ...Diagram.fields,
+const _Model = /*#__PURE__*/ (() =>
+  M.model({
     /** Where a ticket goes, with `#TICKET#` where its name belongs. */
-    ticketBaseUrl: opt(Schema.String),
+    ticketBaseUrl: M.str,
     columns: Part.collection(Column, { role: "group", label: "name", order: true }),
     cards: Part.collection(Card, { role: "item", label: "name", order: true })
-  }).annotate({ identifier: "Kanban", title: "Kanban board" }))()
+  }, { identifier: "Kanban", title: "Kanban board" }))()
 
-export type Kanban = typeof Model.Type
+export interface Kanban extends M.Of<typeof _Model> {}
 export type Card = typeof Card.Type
 export type Column = typeof Column.Type
+export const Model: Schema.Codec<Kanban, unknown> = _Model

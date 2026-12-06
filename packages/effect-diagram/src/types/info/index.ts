@@ -13,7 +13,7 @@ import { describe, drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
 export { VERSION } from "./draw.ts"
-export { Model } from "./model.ts"
+export * from "./model.ts"
 export type { Info as Model_ } from "./model.ts"
 
 export const Info = /*#__PURE__*/ (() =>

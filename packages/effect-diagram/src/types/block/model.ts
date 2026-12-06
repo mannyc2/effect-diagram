@@ -8,7 +8,7 @@
  * @since 1.0.0
  */
 import * as Schema from "effect/Schema"
-import * as Diagram from "../../Diagram.ts"
+import * as M from "../../internal/model.ts"
 import * as Part from "../../Part.ts"
 
 /** The shapes the look draws by name that Mermaid's block brackets stand for; absent is a box. */
@@ -19,49 +19,48 @@ export const Shape = /*#__PURE__*/ Schema.Literals([
 ])
 /** A way an arrow block points: right, left, up, down, or x and y for both ways along an axis. */
 export const Way = /*#__PURE__*/ Schema.Literals(["right", "left", "up", "down", "x", "y"])
-const Count = /*#__PURE__*/ Schema.Int.check(/*#__PURE__*/ Schema.isBetween({ minimum: 1, maximum: 1000 }))
+const Count = /*#__PURE__*/ M.optInt(1, 1000)
 
 export const Block = /*#__PURE__*/ (() =>
-  Schema.Struct({
+  M.struct({
     /** Absent on a space. */
-    id: Schema.optionalKey(Part.Id),
+    id: M.idOpt,
     /** A space (empty cells) or a group (a block holding a grid of its own); absent, a block. */
-    kind: Schema.optionalKey(Schema.Literals(["space", "group"])),
-    label: Schema.optionalKey(Schema.String),
-    shape: Schema.optionalKey(Shape),
+    kind: M.optLit(["space", "group"]),
+    label: M.str,
+    shape: M.opt(Shape),
     /** An arrow block's ways; absent, not an arrow. */
-    points: Schema.optionalKey(Schema.Array(Way)),
+    points: M.opt(Schema.Array(Way)),
     /** The columns it spans; absent, one. */
-    span: Schema.optionalKey(Count),
+    span: Count,
     /** A group's columns; absent, its blocks in one row. */
-    columns: Schema.optionalKey(Count),
+    columns: Count,
     /** The group it sits in; absent, the top grid. */
-    parent: Schema.optionalKey(Part.ref("blocks", { parent: true })),
-    class: Schema.optionalKey(Schema.String)
-  }).annotate({ identifier: "Block", description: "A cell of the grid: a block, a space or a group" }))()
+    parent: M.optRef("blocks", true),
+    class: M.str
+  }, ["Block", "A cell of the grid: a block, a space or a group"]))()
 
 const End = /*#__PURE__*/ Schema.Literals(["arrow", "none"])
 export const Edge = /*#__PURE__*/ (() =>
-  Schema.Struct({
+  M.struct({
     /** Optional: an edge without an id is keyed `from->to` (`#2` for repeats). */
-    id: Schema.optionalKey(Part.Id),
-    from: Part.ref("blocks", { end: "from" }),
-    to: Part.ref("blocks", { end: "to" }),
-    label: Schema.optionalKey(Schema.String),
-    line: Schema.optionalKey(Schema.Literals(["solid", "dotted", "thick"])),
+    id: M.idOpt,
+    ...M.ends("blocks"),
+    label: M.str,
+    line: M.optLit(["solid", "dotted", "thick"]),
     /** The end at `to`; absent is an arrow. */
-    head: Schema.optionalKey(End),
+    head: M.opt(End),
     /** The end at `from`; absent is none. */
-    tail: Schema.optionalKey(End)
-  }).annotate({ identifier: "Edge", description: "A line between two blocks" }))()
+    tail: M.opt(End)
+  }, ["Edge", "A line between two blocks"]))()
 
-export const Model = /*#__PURE__*/ (() =>
-  Schema.Struct({
-    ...Diagram.fields,
+const _Model = /*#__PURE__*/ (() =>
+  M.model({
     /** The top grid's columns; absent, its blocks in one row. */
-    columns: Schema.optionalKey(Count),
+    columns: Count,
     blocks: Part.collection(Block, { role: "node", label: "label", order: true }),
     edges: Part.collection(Edge, { role: "edge", label: "label" })
-  }).check(Part.acyclic("blocks", "parent")).annotate({ identifier: "BlockDiagram", title: "Block diagram" }))()
+  }, { identifier: "BlockDiagram", title: "Block diagram" }).check(Part.acyclic("blocks", "parent")))()
 
-export type BlockDiagram = typeof Model.Type
+export interface BlockDiagram extends M.Of<typeof _Model> {}
+export const Model: Schema.Codec<BlockDiagram, unknown> = _Model

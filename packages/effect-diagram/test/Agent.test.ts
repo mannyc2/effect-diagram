@@ -24,6 +24,7 @@ import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
 import * as RpcTest from "effect/rpc/RpcTest"
+import * as TestClock from "effect/testing/TestClock"
 import { types as allTypes } from "../bin/types.ts"
 import { boards, host, isPng, sizeOf } from "./host.ts"
 import * as Toy from "./toy.ts"
@@ -38,41 +39,55 @@ layer(live)("Agent", (it) => {
     Effect.gen(function*() {
       const verbs = yield* client
       const all = yield* verbs.guide({})
-      expect(all.types?.map((t) => t.type)).toEqual(["flowchart", "pie"])
-      expect(all.advice).toBe(Agent.instructions)
+      expect(all._tag).toBe("Types")
+      if (all._tag === "Types") {
+        expect(all.types.map((t) => t.type)).toEqual(["flowchart", "pie"])
+        expect(all.advice).toBe(Agent.instructions)
+      }
       const need = yield* verbs.guide({ need: "the shares of our budget split by team" })
-      expect(need.types?.[0]?.type).toBe("pie")
+      expect(need._tag === "Types" && need.types[0]?.type).toBe("pie")
       expect((yield* verbs.guide({ need: "zzz qqq" })).advice).toMatch(/^No type fits/)
       const one = yield* verbs.guide({ type: "flowchart" })
-      expect(one.schema?.dialect).toBe("draft-2020-12")
-      expect(Object.keys(one.schema?.definitions ?? {}).length).toBeGreaterThan(0)
-      expect(one.example).toMatch(/^flowchart\n/)
-      expect(one.codes?.map((c) => c.code)).toEqual(Problem.codes.map((c) => c.code))
+      expect(one._tag).toBe("Type")
+      if (one._tag === "Type") {
+        expect(one.schema.dialect).toBe("draft-2020-12")
+        expect(Object.keys(one.schema.definitions).length).toBeGreaterThan(0)
+        expect(one.example).toMatch(/^flowchart\n/)
+        expect(one.codes.map((c) => c.code)).toEqual(Problem.codes.map((c) => c.code))
+      }
       // A type's own codes follow the built-in ones, with their severity, summary and fix.
       const pie = yield* verbs.guide({ type: "pie" })
-      expect(pie.codes).toEqual([...Problem.codes, ...Pie.codes])
+      expect(pie._tag === "Type" && pie.codes).toEqual([...Problem.codes, ...Pie.codes])
       expect(Pie.codes.map((c) => c.code)).toEqual(["pie/no-slices", "pie/empty"])
       expect((yield* verbs.guide({ type: "nope" })).advice).toMatch(/No type here is named nope/)
     }))
 
-  it.effect("guide ranks a need by meaningful rare words rather than stop words like 'and' or 'the'", () =>
+  it.effect("guide ranks a need by meaningful rare words rather than stop words, including 2-char names like er/c4", () =>
     Effect.gen(function*() {
       const pkce = yield* Agent.guide({
         need: "Messages between the client and the token endpoint: where the code verifier travels"
       })
-      expect(pkce.types?.[0]?.type).toBe("sequence")
-      const glue = yield* Agent.guide({ need: "the and with that from" })
+      expect(pkce._tag === "Types" && pkce.types[0]?.type).toBe("sequence")
+      const er = yield* Agent.guide({ need: "er" })
+      expect(er._tag === "Types" && er.types[0]?.type).toBe("er")
+      const c4 = yield* Agent.guide({ need: "c4" })
+      expect(c4._tag === "Types" && c4.types[0]?.type).toBe("c4")
+      const glue = yield* Agent.guide({ need: "the and with that from to be or" })
       expect(glue.advice).toMatch(/^No type fits/)
     }).pipe(Effect.provide(Diagram.types(allTypes))))
 
   it.effect("check reads the line form, Mermaid, JSON and refs; mistakes are problems with fixes", () =>
     Effect.gen(function*() {
       const verbs = yield* client
-      const example = (yield* verbs.guide({ type: "flowchart" })).example ?? ""
+      const g = yield* verbs.guide({ type: "flowchart" })
+      const example = g._tag === "Type" ? g.example : ""
       const lines = yield* verbs.check({ diagram: example })
       expect(lines).toMatchObject({ ok: true, type: "flowchart", problems: [], diagram: example })
       expect(lines.summary).toBe("flowchart, 3 nodes, 2 edges, 0 groups: no problems")
-      expect((yield* verbs.check({ diagram: { ref: lines.ref } })).summary).toBe(lines.summary)
+      expect(lines.ok && (yield* verbs.check({ diagram: { ref: lines.ref } })).summary).toBe(lines.summary)
+      // Leading # comments on line-form text are recognized cleanly.
+      const commented = yield* verbs.check({ diagram: `# header comment\n\n${example}` })
+      expect(commented).toMatchObject({ ok: true, type: "flowchart", problems: [] })
       const pie = yield* verbs.check({ diagram: PIE, reply: "json" })
       expect(pie).toMatchObject({ ok: true, type: "pie", diagram: { title: "Pets" } })
       expect((yield* verbs.check({ diagram: PIE, reply: "none" })).diagram).toBeUndefined()
@@ -81,8 +96,9 @@ layer(live)("Agent", (it) => {
       expect(bad.problems[0]).toMatchObject({ code: "dangling-ref", at: "/edges/a->zz/to" })
       expect(bad.problems[0]?.fix?.length).toBeGreaterThan(0)
       expect(bad.diagram).toMatch(/^flowchart/)
-      const gone = yield* verbs.check({ diagram: { ref: "0000000" } })
+      const gone = yield* verbs.check({ diagram: { ref: Agent.RefId.make("0000000") } })
       expect(gone.problems.map((p) => p.code)).toEqual(["dangling-ref"])
+      expect(gone.ref).toBeUndefined()
       const unknown = yield* verbs.check({ diagram: { type: "nope", model: {} } })
       expect(unknown.problems.map((p) => p.code)).toEqual(["unsupported"])
       expect((yield* verbs.check({ diagram: "zzz\nwhat is this" })).ok).toBe(false)
@@ -109,37 +125,77 @@ layer(live)("Agent", (it) => {
   it.effect("draw gives a PNG, SVG with its fonts, the scene, the parts with boxes, words, and a contact sheet", () =>
     Effect.gen(function*() {
       const verbs = yield* client
-      const { ref } = yield* verbs.check({ diagram: (yield* verbs.guide({ type: "flowchart" })).example ?? "" })
+      const g = yield* verbs.guide({ type: "flowchart" })
+      const checked = yield* verbs.check({ diagram: g._tag === "Type" ? g.example : "" })
+      if (!checked.ok) throw new Error("expected ok check")
+      const { ref } = checked
       const png = yield* verbs.draw({ diagram: { ref } })
+      expect(png._tag).toBe("Png")
+      if (png._tag !== "Png") return
       expect(isPng(png.png)).toBe(true)
       expect(png.words).toMatch(/^A flowchart of 3 steps/)
       const svg = yield* verbs.draw({ diagram: { ref }, as: "svg", scheme: "dark" })
-      expect(svg.svg).toMatch(/^<svg[^>]*>[\s\S]*@font-face/)
-      expect(svg.png).toBeUndefined()
+      expect(svg._tag === "Svg" && svg.svg).toMatch(/^<svg[^>]*>[\s\S]*@font-face/)
       const parts = yield* verbs.draw({ diagram: { ref }, as: "parts" })
-      expect(parts.parts).toContainEqual(expect.objectContaining({ at: "/nodes/write", label: "Write the model" }))
-      expect(parts.parts?.every((p) => p.box.length === 4 && p.box[2] > 0)).toBe(true)
+      expect(parts._tag).toBe("Parts")
+      if (parts._tag === "Parts") {
+        expect(parts.parts).toContainEqual(expect.objectContaining({ at: "/nodes/write", label: "Write the model" }))
+        expect(parts.parts.every((p) => p.box.length === 4 && p.box[2] > 0)).toBe(true)
+      }
       const [wide, narrow] = [
         yield* verbs.draw({ diagram: { ref }, as: "scene", width: 900 }),
         yield* verbs.draw({ diagram: { ref }, as: "scene", width: 200 })
       ]
-      expect(narrow.scene?.height ?? 0).toBeGreaterThan(wide.scene?.height ?? 0)
+      expect(narrow._tag === "Scene" && wide._tag === "Scene" && narrow.scene.height > wide.scene.height).toBe(true)
       const words = yield* verbs.draw({ diagram: { ref }, as: "words" })
-      expect([words.png, words.svg, words.scene]).toEqual([undefined, undefined, undefined])
+      expect(words._tag).toBe("Words")
       const sheet = yield* verbs.draw({ diagram: { ref }, widths: [900, 200] })
-      expect(sizeOf(sheet.png)[0]).toBeGreaterThan(sizeOf(png.png)[0])
+      expect(sheet._tag === "Png" && sizeOf(sheet.png)[0] > sizeOf(png.png)[0]).toBe(true)
+      // Empty widths: [] falls back to default single draw instead of a 0x0 empty scene.
+      const emptyWidths = yield* verbs.draw({ diagram: { ref }, as: "scene", widths: [] })
+      expect(emptyWidths._tag === "Scene" && emptyWidths.scene.width > 0).toBe(true)
+      // Problems from panels 1..5 are preserved on contact sheets.
+      const narrowOnly = yield* verbs.draw({ diagram: { ref }, as: "words", width: 60 })
+      const multi = yield* verbs.draw({ diagram: { ref }, as: "words", widths: [900, 60] })
+      for (const p of narrowOnly.problems) expect(multi.problems).toContainEqual(p)
     }))
 
   it.effect("edit upserts and removes by line or patch, refuses what would break, and its undo steps back", () =>
     Effect.gen(function*() {
       const verbs = yield* client
-      const example = (yield* verbs.guide({ type: "flowchart" })).example ?? ""
+      const g = yield* verbs.guide({ type: "flowchart" })
+      const example = g._tag === "Type" ? g.example : ""
       const added = yield* verbs.edit({ diagram: example, lines: "ship \"Ship\"\ndraw -> ship" })
       expect(added.ok).toBe(true)
+      if (!added.ok) return
       expect(added.diagram).toMatch(/\nship "Ship"\n[\s\S]*\ndraw -> ship\n/)
       expect(added.changes).toMatch(/added/)
       const back = yield* verbs.edit({ diagram: { ref: added.ref }, ops: added.undo })
       expect(back).toMatchObject({ ok: true, diagram: example })
+      // linesPatch evolves the document across lines (-id followed by id) and initializes omitted optional collections.
+      const readded = yield* verbs.edit({
+        diagram: example,
+        lines: "-write\nwrite \"Rewritten\"\ngroups g1 \"Work\""
+      })
+      expect(readded.ok).toBe(true)
+      expect(readded.diagram).toContain("write \"Rewritten\"")
+      expect(readded.diagram).toContain("groups g1 \"Work\"")
+      // removeOp unquotes quoted IDs with spaces.
+      const spaced = {
+        type: "flowchart",
+        model: { nodes: [{ id: "my node", label: "My Node" }, { id: "keep" }], edges: [] }
+      }
+      const removedQuoted = yield* verbs.edit({ diagram: spaced, lines: "-\"my node\"" })
+      expect(removedQuoted.ok).toBe(true)
+      expect(removedQuoted.diagram).not.toContain("my node")
+      // Passing both ops and lines refuses cleanly instead of silently ignoring lines.
+      const both = yield* verbs.edit({
+        diagram: example,
+        ops: [{ op: "add", path: "/nodes/-", value: { id: "x" } }],
+        lines: "y \"Y\""
+      })
+      expect(both.ok).toBe(false)
+      expect(both.problems[0]?.message).toContain("not both")
       const refused = yield* verbs.edit({ diagram: example, lines: "-write" })
       expect(refused).toMatchObject({ ok: false, diagram: example, undo: [] })
       expect(refused.problems[0]?.code).toBe("dangling-ref")
@@ -152,27 +208,81 @@ layer(live)("Agent", (it) => {
       expect((yield* verbs.edit({ diagram: example, lines: "x \"unclosed" })).problems[0]?.code).toBe("syntax")
     }))
 
-  it.effect("diff compares two diagrams of a type in words, as a patch and as a picture", () =>
+  it.effect("diff compares two diagrams of a type in words, as a patch and as a picture, preserving salvage problems", () =>
     Effect.gen(function*() {
       const verbs = yield* client
-      const example = (yield* verbs.guide({ type: "flowchart" })).example ?? ""
+      const g = yield* verbs.guide({ type: "flowchart" })
+      const example = g._tag === "Type" ? g.example : ""
       const after = yield* verbs.edit({ diagram: example, lines: "ship \"Ship\"" })
+      if (!after.ok) return
       const diff = yield* verbs.diff({ before: example, after: { ref: after.ref }, as: "png" })
       expect(diff.patch).toEqual([expect.objectContaining({ op: "add", value: { id: "ship", label: "Ship" } })])
       expect(diff.words).toMatch(/ship/)
       expect(isPng(diff.png)).toBe(true)
       expect((yield* verbs.diff({ before: example, after: example })).words).toBe("no change")
       expect((yield* verbs.diff({ before: example, after: PIE })).problems[0]?.code).toBe("wrong-value")
+      const salvaged = yield* verbs.diff({ before: BAD, after: example })
+      expect(salvaged.problems.some((p) => p.code === "dangling-ref")).toBe(true)
     }))
 })
 
-describe("Agent.skill", () => {
-  it("writes the loop and a page per type with its example and JSON Schema", () => {
+describe("Agent.skill and Agent.refs hardening (S10, S12)", () => {
+  it("writes the loop and a page per type and sanitizes traversal names under types/", () => {
     const files = Skill.toFiles(Agent.skill([Flowchart]))
     expect(files["SKILL.md"]).toMatch(/^---\n"name": "effect-diagram"[\s\S]*Draw diagrams with effect-diagram/)
     expect(files["SKILL.md"]).toContain("types/flowchart.md")
     expect(files["types/flowchart.md"]).toMatch(/```\nflowchart\n[\s\S]*"dialect": "draft-2020-12"/)
+    const evil = Diagram.make(Toy.Model, { ...Toy.options, name: "../../etc/passwd" })
+    const evilFiles = Skill.toFiles(Agent.skill([evil]))
+    for (const key of Object.keys(evilFiles)) {
+      expect(key).not.toContain("..")
+      expect(key === "SKILL.md" || /^types\/[A-Za-z0-9_-]+\.md$/.test(key)).toBe(true)
+    }
   })
+
+  it.effect("S10: bounds capacity (incl. NaN/0), isolates store nonces, supports TTL, and handles BigInt/cycles safely", () =>
+    Effect.gen(function*() {
+      const storeA = yield* Effect.service(Agent.Refs).pipe(Effect.provide(Agent.refs({ capacity: 0 })))
+      const k1 = storeA.put({ type: "flowchart", model: { n: 1 } })
+      const k2 = storeA.put({ type: "flowchart", model: { n: 2 } })
+      expect(storeA.get(k1)).toBeUndefined()
+      expect(storeA.get(k2)).toEqual({ type: "flowchart", model: { n: 2 } })
+      const storeNan = yield* Effect.service(Agent.Refs).pipe(Effect.provide(Agent.refs({ capacity: Number.NaN })))
+      const first = storeNan.put({ type: "flowchart", model: { i: 0 } })
+      for (let i = 1; i <= 70; i++) storeNan.put({ type: "flowchart", model: { i } })
+      expect(storeNan.get(first)).toBeUndefined()
+      const storeB = yield* Effect.service(Agent.Refs).pipe(Effect.provide(Agent.refs({ capacity: 4 })))
+      const rA = storeA.put({ type: "flowchart", model: { same: true } })
+      const rB = storeB.put({ type: "flowchart", model: { same: true } })
+      expect(rA).not.toBe(rB)
+      // ttlMs expires stale entries cleanly via Effect Clock.
+      const storeTtl = yield* Effect.service(Agent.Refs).pipe(Effect.provide(Agent.refs({ ttlMs: 10 })))
+      const tk = storeTtl.put({ type: "flowchart", model: { t: 1 } })
+      expect(storeTtl.get(tk)).toBeDefined()
+      yield* TestClock.adjust("25 millis")
+      expect(storeTtl.get(tk)).toBeUndefined()
+      // BigInt and circular objects never throw uncaught SchemaError.
+      const cyclic: Record<string, unknown> = {}
+      cyclic["self"] = cyclic
+      expect(storeB.get(storeB.put({ type: "t", model: { big: 1n } }))).toBeDefined()
+      expect(storeB.get(storeB.put({ type: "t", model: cyclic }))).toBeDefined()
+      // Kernel.Budget maxSource enforced in Agent.check and Agent.edit.
+      const over = yield* Agent.check({ diagram: "flowchart\na\nb\na -> b\n" }).pipe(
+        Effect.provideService(Kernel.Budget, { ...Kernel.Budget.defaultValue(), maxSource: 8 }),
+        Effect.provide(host)
+      )
+      expect(over.ok).toBe(false)
+      expect(over.problems[0]?.code).toBe("too-large")
+      const overEdit = yield* Agent.edit({
+        diagram: { type: "flowchart", model: { nodes: [], edges: [] } },
+        lines: "a \"too long line\""
+      }).pipe(
+        Effect.provideService(Kernel.Budget, { ...Kernel.Budget.defaultValue(), maxSource: 5 }),
+        Effect.provide(host)
+      )
+      expect(overEdit.ok).toBe(false)
+      expect(overEdit.problems[0]?.code).toBe("too-large")
+    }))
 })
 
 /** A host whose files hold no resvg: the rasterizer loads on the first PNG, so only PNGs fail, as warnings. */
@@ -189,7 +299,7 @@ layer(Agent.handlers.pipe(Layer.provideMerge(bare)))("Agent without resvg", (it)
       const verbs = yield* client
       expect((yield* verbs.check({ diagram: "flowchart\na\nb\na -> b" })).ok).toBe(true)
       const drawn = yield* verbs.draw({ diagram: "flowchart\na\nb\na -> b" })
-      expect(drawn.png).toBeUndefined()
+      expect(drawn._tag).toBe("Refused")
       expect(drawn.words).toMatch(/^A flowchart/)
       expect(drawn.problems).toEqual([expect.objectContaining({ code: "unsupported", severity: "warning" })])
       expect(drawn.problems[0]?.message).toMatch(/^no PNG: /)

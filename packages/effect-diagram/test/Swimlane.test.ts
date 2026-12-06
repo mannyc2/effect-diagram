@@ -1,46 +1,32 @@
-import { describe, expect, it } from "@effect/vitest"
-import * as Diagram from "effect-diagram/Diagram"
+import { expect, layer } from "@effect/vitest"
 import type * as Layout from "effect-diagram/Layout"
-import * as Mermaid from "effect-diagram/Mermaid"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
-import { Model as SwimlaneModel, Swimlane } from "effect-diagram/types/swimlane"
+import { Swimlane } from "effect-diagram/types/swimlane"
 import type { Model_ as Model } from "effect-diagram/types/swimlane"
 import { mermaid } from "effect-diagram/types/swimlane/mermaid"
 import * as Effect from "effect/Effect"
-import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import docs from "./corpus/swimlane-docs.json" with { type: "json" }
+import * as TestDiagram from "./TestDiagram.ts"
 
-const isModel = Schema.is(SwimlaneModel)
-const read = (text: string): Model => {
-  const r = Mermaid.read([mermaid])(text)
-  if (Result.isFailure(r)) throw new Error(JSON.stringify(r.failure.reason))
-  if (!isModel(r.success.model)) throw new Error("reads to a model the type refuses")
-  return r.success.model
-}
-const draw = (model: Model, width = 1440) =>
-  Effect.runSync(Diagram.draw(Swimlane)(model, { width }).pipe(Effect.provide(Testing.fixedText())))
+const td = new TestDiagram.Asserts(Swimlane, mermaid)
+const read = (text: string): Model => td.reading().succeed(text).model
+const write = td.writing().succeed
+const draw = (model: Model, width = 1440) => td.drawing().succeedEffect(model, { width })
+const laws = td.laws()
 
-describe("Swimlane", () => {
-  it.effect("passes every law", () =>
-    Effect.gen(function*() {
-      // An invisible line (`~~~`) only spaces its ends, as flowchart's does: fitSound expects no mark for it.
-      const invisible = (id: string, model: Model) =>
-        model.edges.some((e) =>
-          e.line === "invisible" && [e.id, `${e.from}->${e.to}`].includes(id.replace(/#\d+$/, ""))
-        )
-      const results = yield* Testing.laws(Swimlane, {
-        drawn: (part, model) => !(part.collection === "edges" && isModel(model) && invisible(part.id, model))
-      })
-      expect(results.filter((r) => !r.ok).map((r) => `${r.law}: ${r.message}`)).toEqual([])
-    }).pipe(Effect.provide(Testing.fixedText())))
+layer(Testing.TestTextMetrics.layer())("Swimlane", (it) => {
+  it.effect("passes every law", () => {
+    // An invisible line (`~~~`) only spaces its ends, as flowchart's does: fitSound expects no mark for it.
+    const invisible = (id: string, model: Model) =>
+      model.edges.some((e) => e.line === "invisible" && [e.id, `${e.from}->${e.to}`].includes(id.replace(/#\d+$/, "")))
+    return laws.verifyEffect({
+      drawn: (part, model) => !(part.collection === "edges" && td.isModel(model) && invisible(part.id, model))
+    })
+  })
 
-  it.effect("the corpus law holds on Mermaid's 13 examples", () =>
-    Effect.gen(function*() {
-      const result = yield* Testing.corpus(mermaid, docs.map((text, i) => ({ name: `swimlane #${i}`, text })))
-      expect(result).toEqual({ law: "corpus", ok: true, held: 13, total: 13 })
-    }))
+  it.effect("the corpus law holds on Mermaid's 13 examples", () => laws.verifyCorpusEffect(docs, "swimlane", 13))
 
   it("reads flowchart's lines under its header, the subgraphs as lanes", () => {
     const m = read(`swimlane-beta LR
@@ -64,51 +50,62 @@ describe("Swimlane", () => {
     expect(m.layout).toEqual({ direction: "LR" })
   })
 
-  it("draws each lane a band across the drawing, its nodes in it, and reports what does not fit", () => {
-    const across = (m: Model, axis: "x" | "y") => {
-      const { scene, problems } = draw(m)
-      expect(problems).toEqual([])
-      const box = (id: string) => Scene.bounds(scene.marks.filter((k) => k.id === id))
-      const [at, size] = axis === "y" ? (["y", "height"] as const) : (["x", "width"] as const)
-      const lanes = (m.groups ?? []).map((g) => box(`groups/${g.id}`))
-      // Bands in the groups' order, apart, and each node inside its own.
-      lanes.forEach((b, i) => expect(b[at]).toBeGreaterThan((lanes[i - 1]?.[at] ?? -1) + (lanes[i - 1]?.[size] ?? 0)))
-      for (const n of m.nodes) {
-        const [b, lane] = [box(`nodes/${n.id}`), lanes[(m.groups ?? []).findIndex((g) => g.id === n.group)]]
-        expect(b[at] >= (lane?.[at] ?? 0) && b[at] + b[size] <= (lane?.[at] ?? 0) + (lane?.[size] ?? 0)).toBe(true)
+  it.effect("draws each lane a band across the drawing, its nodes in it, and reports what does not fit", () =>
+    Effect.gen(function*() {
+      const across = (m: Model, axis: "x" | "y") =>
+        Effect.gen(function*() {
+          const { scene, problems } = yield* draw(m)
+          expect(problems).toEqual([])
+          const box = (id: string) => Scene.bounds(scene.marks.filter((k) => k.id === id))
+          const [at, size] = axis === "y" ? (["y", "height"] as const) : (["x", "width"] as const)
+          const lanes = (m.groups ?? []).map((g) => box(`groups/${g.id}`))
+          // Bands in the groups' order, apart, and each node inside its own.
+          lanes.forEach((b, i) =>
+            expect(b[at]).toBeGreaterThan((lanes[i - 1]?.[at] ?? -1) + (lanes[i - 1]?.[size] ?? 0))
+          )
+          for (const n of m.nodes) {
+            const [b, lane] = [box(`nodes/${n.id}`), lanes[(m.groups ?? []).findIndex((g) => g.id === n.group)]]
+            expect(b[at] >= (lane?.[at] ?? 0) && b[at] + b[size] <= (lane?.[at] ?? 0) + (lane?.[size] ?? 0)).toBe(true)
+          }
+          return lanes
+        })
+      // Rows for LR, as long as the drawing; columns for TB.
+      const rows = yield* across(read(docs[9] ?? ""), "y")
+      expect(new Set(rows.map((b) => `${b.x} ${b.width}`)).size).toBe(1)
+      const columns = yield* across(read(docs[10] ?? ""), "x")
+      expect(new Set(columns.map((b) => `${b.y} ${b.height}`)).size).toBe(1)
+      const told = ["lossy", "form-changed", "wrapped", "moved-label", "text-floor"]
+      const found: Array<string> = []
+      for (const width of [390, 768, 1440]) {
+        for (const [i, text] of docs.entries()) {
+          const { problems } = yield* draw(read(text), width)
+          found.push(...problems.filter((p) => !told.includes(p.code)).map((p) => `#${i}@${width} ${p.code}`))
+        }
       }
-      return lanes
-    }
-    // Rows for LR, as long as the drawing; columns for TB.
-    const rows = across(read(docs[9] ?? ""), "y")
-    expect(new Set(rows.map((b) => `${b.x} ${b.width}`)).size).toBe(1)
-    const columns = across(read(docs[10] ?? ""), "x")
-    expect(new Set(columns.map((b) => `${b.y} ${b.height}`)).size).toBe(1)
-    const told = ["lossy", "form-changed", "wrapped", "moved-label", "text-floor"]
-    const found = [390, 768, 1440].flatMap((width) =>
-      docs.flatMap((text, i) =>
-        draw(read(text), width).problems.filter((p) => !told.includes(p.code)).map((p) => `#${i}@${width} ${p.code}`)
-      )
-    )
-    // At 390 px every drawing fits: the seven whose author holds a direction, which scrolled, turn to the narrow form,
-    // its lanes as narrow as their words allow (today's draws them 640 to 1,595 px wide with no warning). #11's author
-    // outlines its review step in #d6a500, 2.12:1 on its lane: kept, and said at each width.
-    expect(found).toEqual(["#11@390 low-contrast", "#11@768 low-contrast", "#11@1440 low-contrast"])
-  })
+      // At 390 px every drawing fits: the seven whose author holds a direction, which scrolled, turn to the narrow form,
+      // its lanes as narrow as their words allow (today's draws them 640 to 1,595 px wide with no warning). #11's author
+      // outlines its review step in #d6a500, 2.12:1 on its lane: kept, and said at each width.
+      expect(found).toEqual(["#11@390 low-contrast", "#11@768 low-contrast", "#11@1440 low-contrast"])
+    }))
 
-  it("says unmet a rule that places a lane, or one that relates parts of two lanes across the flow", () => {
-    const m = read(docs[9] ?? "")
-    const rules: ReadonlyArray<Layout.Rule> = [
-      { _tag: "Align", targets: ["Applicant", "screen"], axis: "x" },
-      { _tag: "Align", targets: ["apply", "screen"], axis: "y" }
-    ]
-    const { problems } = draw({ ...m, layout: { ...m.layout, rules } })
-    expect(problems.filter((p) => p.code === "unmet").map((p) => p.at)).toEqual(["/layout/rules/0", "/layout/rules/1"])
-  })
+  it.effect("says unmet a rule that places a lane, or one that relates parts of two lanes across the flow", () =>
+    Effect.gen(function*() {
+      const m = read(docs[9] ?? "")
+      const rules: ReadonlyArray<Layout.Rule> = [
+        { _tag: "Align", targets: ["Applicant", "screen"], axis: "x" },
+        { _tag: "Align", targets: ["apply", "screen"], axis: "y" }
+      ]
+      const { problems } = yield* draw({ ...m, layout: { ...m.layout, rules } })
+      expect(problems.filter((p) => p.code === "unmet").map((p) => p.at)).toEqual([
+        "/layout/rules/0",
+        "/layout/rules/1"
+      ])
+    }))
 
-  it("fits four lanes of real words in 390 px, each lane as narrow as its words allow, every word kept", () => {
-    // RFC 2026's path to publication, the author's revision a branch back: four lanes scrolled at 390.
-    const text = `swimlane-beta
+  it.effect("fits four lanes of real words in 390 px, each lane as narrow as its words allow, every word kept", () =>
+    Effect.gen(function*() {
+      // RFC 2026's path to publication, the author's revision a branch back: four lanes scrolled at 390.
+      const text = `swimlane-beta
   draft["Posts an Internet-Draft"]
   revise["Revises the draft"]
   recommend["Recommends it to its Area Director"]
@@ -135,28 +132,31 @@ describe("Swimlane", () => {
   recommend --> lastcall
   lastcall -- "two weeks or more" --> approve
   approve -- "tells the IETF" --> published`
-    const { problems, scene } = draw(read(text), 390)
-    expect(scene.fit.form).toBe("narrow")
-    expect(scene.width * scene.fit.scale).toBeLessThanOrEqual(390)
-    expect(problems.filter((p) => p.severity !== "info")).toEqual([])
-    const drawn = scene.marks.flatMap((m) => (m._tag === "Text" ? m.lines.join(" ").split(/\s+/) : []))
-    const said = [...text.matchAll(/\["([^"]+)"\]|"([^"]+)"/g)].flatMap((m) => (m[1] ?? m[2] ?? "").split(" "))
-    expect(said.filter((word) => !drawn.includes(word))).toEqual([])
-    // The four lanes side by side, each holding its steps.
-    const lanes = ["author", "wg", "iesg", "editor"].map((id) =>
-      Scene.bounds(scene.marks.filter((m) => m.id === `groups/${id}`))
-    )
-    expect(lanes.map((b, i) => i === 0 || b.x >= (lanes[i - 1]?.x ?? 0) + (lanes[i - 1]?.width ?? 0))).toEqual([
-      true,
-      true,
-      true,
-      true
-    ])
-  })
+      const { problems, scene } = yield* draw(read(text), 390)
+      expect(scene.fit.form).toBe("narrow")
+      expect(scene.width * scene.fit.scale).toBeLessThanOrEqual(390)
+      expect(problems.filter((p) => p.severity !== "info")).toEqual([])
+      const drawn = scene.marks.flatMap((m) => (m._tag === "Text" ? m.lines.join(" ").split(/\s+/) : []))
+      const said = [...text.matchAll(/\["([^"]+)"\]|"([^"]+)"/g)].flatMap((m) => (m[1] ?? m[2] ?? "").split(" "))
+      expect(said.filter((word) => !drawn.includes(word))).toEqual([])
+      // The four lanes side by side, each holding its steps.
+      const lanes = ["author", "wg", "iesg", "editor"].map((id) =>
+        Scene.bounds(scene.marks.filter((m) => m.id === `groups/${id}`))
+      )
+      expect(lanes.map((b, i) => i === 0 || b.x >= (lanes[i - 1]?.x ?? 0) + (lanes[i - 1]?.width ?? 0))).toEqual([
+        true,
+        true,
+        true,
+        true
+      ])
+    }))
 
-  it("keeps every line inside the lanes' box, a line the engine ran past the outer lane in a lane widened for it", () => {
-    // The Escape line, from the board's second step to its last, ran below the page's lane at 1440.
-    const model = read(`swimlane-beta
+  it.effect(
+    "keeps every line inside the lanes' box, a line the engine ran past the outer lane in a lane widened for it",
+    () =>
+      Effect.gen(function*() {
+        // The Escape line, from the board's second step to its last, ran below the page's lane at 1440.
+        const model = read(`swimlane-beta
   hold["Holds the part pressed"]
   show["Draws the state a drop lands on"]
   check["Checks the new state"]
@@ -179,21 +179,22 @@ describe("Swimlane", () => {
   accept -- yes --> land
   accept -- no --> home
   show -- Escape --> home`)
-    for (const width of [390, 768, 1440]) {
-      const { problems, scene } = draw(model, width)
-      expect(problems.filter((p) => p.severity !== "info")).toEqual([])
-      const box = Scene.bounds(scene.marks.filter((m) => m.role === "group" && !m.id.includes("#")))
-      const outside = scene.marks.flatMap((m) => {
-        if (m._tag !== "Path" || m.role !== "edge" || m.id.includes("#")) return []
-        const off = Array.from({ length: 49 }, (_, i) => Scene.pointAt(Scene.outline(m), { share: i / 48 }).point)
-          .filter((p) =>
-            p.x < box.x - 1 || p.x > box.x + box.width + 1 || p.y < box.y - 1 || p.y > box.y + box.height + 1
-          )
-        return off.length === 0 ? [] : [`${m.id}@${width}`]
+        for (const width of [390, 768, 1440]) {
+          const { problems, scene } = yield* draw(model, width)
+          expect(problems.filter((p) => p.severity !== "info")).toEqual([])
+          const box = Scene.bounds(scene.marks.filter((m) => m.role === "group" && !m.id.includes("#")))
+          const outside = scene.marks.flatMap((m) => {
+            if (m._tag !== "Path" || m.role !== "edge" || m.id.includes("#")) return []
+            const off = Array.from({ length: 49 }, (_, i) => Scene.pointAt(Scene.outline(m), { share: i / 48 }).point)
+              .filter((p) =>
+                p.x < box.x - 1 || p.x > box.x + box.width + 1 || p.y < box.y - 1 || p.y > box.y + box.height + 1
+              )
+            return off.length === 0 ? [] : [`${m.id}@${width}`]
+          })
+          expect(outside).toEqual([])
+        }
       })
-      expect(outside).toEqual([])
-    }
-  })
+  )
 
   it("writes what it reads", () => {
     const text = `swimlane-beta TB
@@ -210,87 +211,91 @@ describe("Swimlane", () => {
   classDef hot fill:#f96
   style pay stroke:#000`
     const m = read(text)
-    const written = Mermaid.write(mermaid)(m)
+    const written = write(m)
     expect(written.problems).toEqual([])
     expect(written.text.startsWith("swimlane-beta TB")).toBe(true)
     expect(read(written.text)).toEqual(m)
   })
 
-  it("honours previous: keeps parallel steps in their lane order, nested groups near, and nearStill on the guide example", () => {
-    const drawNear = (model: Model, width?: number, previous?: Scene.Scene) =>
-      Effect.runSync(Diagram.draw(Swimlane)(model, { width, previous }).pipe(Effect.provide(Testing.fixedText())))
-    // nearStill on Swimlane's guide example at natural, narrow and wide widths.
-    const guide = Schema.decodeUnknownSync(SwimlaneModel)(Swimlane.guide.example)
-    for (const width of [undefined, 390, 1440]) {
-      const first = drawNear(guide, width).scene
-      const again = drawNear(guide, width, first).scene
-      expect(again).toEqual(first)
-    }
-    // Two parallel steps in one lane: an edit that flips their fresh order keeps their previous order under `previous`.
-    const before: Model = {
-      nodes: [
-        { id: "s", label: "Start", group: "l1" },
-        { id: "a", label: "Step A", group: "l2" },
-        { id: "b", label: "Step B", group: "l2" },
-        { id: "e1", label: "End 1", group: "l1" },
-        { id: "e2", label: "End 2", group: "l1" }
-      ],
-      edges: [
-        { from: "s", to: "a" },
-        { from: "s", to: "b" },
-        { from: "a", to: "e1" },
-        { from: "b", to: "e2" }
-      ],
-      groups: [{ id: "l1", label: "Lane 1" }, { id: "l2", label: "Lane 2" }],
-      layout: { direction: "TB" }
-    }
-    const after: Model = {
-      ...before,
-      edges: [
-        { from: "s", to: "b" },
-        { from: "s", to: "a" },
-        { from: "b", to: "e1" },
-        { from: "a", to: "e2" }
-      ]
-    }
-    const sBefore = drawNear(before, 1440).scene
-    const sFresh = drawNear(after, 1440).scene
-    const sNear = drawNear(after, 1440, sBefore).scene
-    expect(sBefore.points["nodes/a"]?.x).toBeLessThan(sBefore.points["nodes/b"]?.x ?? 0)
-    expect(sFresh.points["nodes/b"]?.x).toBeLessThan(sFresh.points["nodes/a"]?.x ?? 0)
-    expect(sNear.points["nodes/a"]?.x).toBeLessThan(sNear.points["nodes/b"]?.x ?? 0)
-    // A nested group inside a lane hands its members' previous places to the inner engine so an added step moves less.
-    const ids = ["a", "b", "c", "d", "e", "f"]
-    const pairs: ReadonlyArray<readonly [string, string]> = [
-      ["a", "b"],
-      ["a", "c"],
-      ["b", "d"],
-      ["c", "d"],
-      ["d", "e"],
-      ["c", "f"]
-    ]
-    const nestBefore: Model = {
-      nodes: ids.map((id) => ({ id, label: `Step ${id}`, group: "sub" })),
-      edges: pairs.map(([from, to]) => ({ from, to })),
-      groups: [{ id: "lane", label: "Lane" }, { id: "sub", label: "Sub", parent: "lane" }]
-    }
-    const nestAfter: Model = {
-      ...nestBefore,
-      nodes: [...nestBefore.nodes, { id: "y", label: "Step y", group: "sub" }],
-      edges: [...nestBefore.edges, { from: "a", to: "y" }]
-    }
-    const [n1, nFresh] = [drawNear(nestBefore, 1440).scene, drawNear(nestAfter, 1440).scene]
-    const nNear = drawNear(nestAfter, 1440, n1).scene
-    const drift = (s: Scene.Scene) =>
-      Math.max(
-        ...ids.map((id) =>
-          Math.hypot(
-            (s.points[`nodes/${id}`]?.x ?? 0) - (n1.points[`nodes/${id}`]?.x ?? 0),
-            (s.points[`nodes/${id}`]?.y ?? 0) - (n1.points[`nodes/${id}`]?.y ?? 0)
+  it.effect(
+    "honours previous: keeps parallel steps in their lane order, nested groups near, and nearStill on the guide example",
+    () =>
+      Effect.gen(function*() {
+        const drawNear = (model: Model, width?: number, previous?: Scene.Scene) =>
+          td.drawing().succeedEffect(model, { width, previous })
+        // nearStill on Swimlane's guide example at natural, narrow and wide widths.
+        const guide = Schema.decodeUnknownSync(Swimlane)(Swimlane.guide.example)
+        for (const width of [undefined, 390, 1440]) {
+          const first = (yield* drawNear(guide, width)).scene
+          const again = (yield* drawNear(guide, width, first)).scene
+          expect(again).toEqual(first)
+        }
+        // Two parallel steps in one lane: an edit that flips their fresh order keeps their previous order under `previous`.
+        const before: Model = {
+          nodes: [
+            { id: "s", label: "Start", group: "l1" },
+            { id: "a", label: "Step A", group: "l2" },
+            { id: "b", label: "Step B", group: "l2" },
+            { id: "e1", label: "End 1", group: "l1" },
+            { id: "e2", label: "End 2", group: "l1" }
+          ],
+          edges: [
+            { from: "s", to: "a" },
+            { from: "s", to: "b" },
+            { from: "a", to: "e1" },
+            { from: "b", to: "e2" }
+          ],
+          groups: [{ id: "l1", label: "Lane 1" }, { id: "l2", label: "Lane 2" }],
+          layout: { direction: "TB" }
+        }
+        const after: Model = {
+          ...before,
+          edges: [
+            { from: "s", to: "b" },
+            { from: "s", to: "a" },
+            { from: "b", to: "e1" },
+            { from: "a", to: "e2" }
+          ]
+        }
+        const sBefore = (yield* drawNear(before, 1440)).scene
+        const sFresh = (yield* drawNear(after, 1440)).scene
+        const sNear = (yield* drawNear(after, 1440, sBefore)).scene
+        expect(sBefore.points["nodes/a"]?.x).toBeLessThan(sBefore.points["nodes/b"]?.x ?? 0)
+        expect(sFresh.points["nodes/b"]?.x).toBeLessThan(sFresh.points["nodes/a"]?.x ?? 0)
+        expect(sNear.points["nodes/a"]?.x).toBeLessThan(sNear.points["nodes/b"]?.x ?? 0)
+        // A nested group inside a lane hands its members' previous places to the inner engine so an added step moves less.
+        const ids = ["a", "b", "c", "d", "e", "f"]
+        const pairs: ReadonlyArray<readonly [string, string]> = [
+          ["a", "b"],
+          ["a", "c"],
+          ["b", "d"],
+          ["c", "d"],
+          ["d", "e"],
+          ["c", "f"]
+        ]
+        const nestBefore: Model = {
+          nodes: ids.map((id) => ({ id, label: `Step ${id}`, group: "sub" })),
+          edges: pairs.map(([from, to]) => ({ from, to })),
+          groups: [{ id: "lane", label: "Lane" }, { id: "sub", label: "Sub", parent: "lane" }]
+        }
+        const nestAfter: Model = {
+          ...nestBefore,
+          nodes: [...nestBefore.nodes, { id: "y", label: "Step y", group: "sub" }],
+          edges: [...nestBefore.edges, { from: "a", to: "y" }]
+        }
+        const [n1, nFresh] = [(yield* drawNear(nestBefore, 1440)).scene, (yield* drawNear(nestAfter, 1440)).scene]
+        const nNear = (yield* drawNear(nestAfter, 1440, n1)).scene
+        const drift = (s: Scene.Scene) =>
+          Math.max(
+            ...ids.map((id) =>
+              Math.hypot(
+                (s.points[`nodes/${id}`]?.x ?? 0) - (n1.points[`nodes/${id}`]?.x ?? 0),
+                (s.points[`nodes/${id}`]?.y ?? 0) - (n1.points[`nodes/${id}`]?.y ?? 0)
+              )
+            )
           )
-        )
-      )
-    expect(drift(nFresh)).toBeGreaterThan(10)
-    expect(drift(nNear)).toBeLessThan(2)
-  })
+        expect(drift(nFresh)).toBeGreaterThan(10)
+        expect(drift(nNear)).toBeLessThan(2)
+      })
+  )
 })

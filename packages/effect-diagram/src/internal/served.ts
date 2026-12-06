@@ -20,5 +20,4 @@ export class Types extends /*#__PURE__*/ Context.Reference<ReadonlyArray<Served>
   { defaultValue: () => [] }
 ) {}
 
-// oxlint-disable-next-line typescript/no-explicit-any -- declared: public signature in effect-diagram.api.md
-export const types = (types: ReadonlyArray<Any | Mermaid.Codec<any>>): Layer.Layer<never> => Layer.succeed(Types, types)
+export const types = (types: ReadonlyArray<Served>): Layer.Layer<never> => Layer.succeed(Types, types)

@@ -1,4 +1,5 @@
-import { describe, expect, it } from "@effect/vitest"
+import { expect, layer } from "@effect/vitest"
+import { assertDefined } from "@effect/vitest/utils"
 import * as Data from "effect-diagram/Data"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Mermaid from "effect-diagram/Mermaid"
@@ -10,38 +11,24 @@ import { mermaid } from "effect-diagram/types/venn/mermaid"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 import docs from "./corpus/venn-docs.json" with { type: "json" }
+import * as TestDiagram from "./TestDiagram.ts"
 
-const read = (text: string) => {
-  const r = Mermaid.read([mermaid])(text)
-  if (Result.isFailure(r)) throw new Error(JSON.stringify(r.failure.reason))
-  return { model: r.success.model as Model, problems: r.success.problems }
-}
-const examples = docs.map((text, i) => ({ name: `venn #${i}`, text }))
-const models = examples.map((e) => read(e.text).model)
-const draw = (model: Model, width = 768) =>
-  Effect.runSync(Diagram.draw(Venn)(model, { width }).pipe(Effect.provide(Testing.fixedText())))
-const codes = (problems: ReadonlyArray<{ readonly code: string }>) => problems.map((p) => p.code)
-const mark = (scene: Scene.Scene, id: string) => {
-  const m = scene.marks.find((k) => k.id === id)
-  if (m === undefined) throw new Error(`no mark ${id}`)
-  return m
-}
-const box = (scene: Scene.Scene, id: string) => Scene.bounds([mark(scene, id)])
+const td = new TestDiagram.Asserts(Venn, mermaid)
+const read = td.reading().succeed
+const write = td.writing().succeed
+const draw = (model: Model, width = 768) => td.drawing().succeedEffect(model, { width })
+const laws = td.laws()
+const { box, codes, mark } = TestDiagram.Asserts
+const models = docs.map((text) => read(text).model)
 const two: Model = { sets: [{ id: "A" }, { id: "B" }], overlaps: [{ sets: ["A", "B"], label: "both" }] }
 
-describe("Venn", () => {
+layer(Testing.TestTextMetrics.layer())("Venn", (it) => {
   it.effect("passes every law, on its own models and the corpus's", () =>
     Effect.gen(function*() {
-      for (const options of [{}, { models }]) {
-        const results = yield* Testing.laws(Venn, options)
-        expect(results.filter((r) => !r.ok).map((r) => `${r.law}: ${r.message}`)).toEqual([])
-      }
-    }).pipe(Effect.provide(Testing.fixedText())))
-
-  it.effect("the corpus law holds on Mermaid's eight examples", () =>
-    Effect.gen(function*() {
-      expect(yield* Testing.corpus(mermaid, examples)).toEqual({ law: "corpus", ok: true, held: 8, total: 8 })
+      for (const options of [{}, { models }]) yield* laws.verifyEffect(options)
     }))
+
+  it.effect("the corpus law holds on Mermaid's eight examples", () => laws.verifyCorpusEffect(docs, "venn", 8))
 
   it("reads sets, unions, texts in either form and styles as Mermaid's lexer does", () => {
     const { model, problems } = read(
@@ -73,8 +60,10 @@ describe("Venn", () => {
   })
 
   it("writes what the model holds back as Mermaid and front matter, and refuses what Mermaid cannot read", () => {
-    const model: Model = { ...models[7]!, title: "A; B", description: "two sets" }
-    const { text, problems } = Mermaid.write(mermaid)(model)
+    const seventh = models[7]
+    assertDefined(seventh)
+    const model: Model = { ...seventh, title: "A; B", description: "two sets" }
+    const { text, problems } = write(model)
     expect([problems, text.includes("title: A; B"), text.includes("text A A1[\"React\"]")]).toEqual([[], true, true])
     expect(read(text).model).toEqual(model)
     const odd: Model = {
@@ -82,8 +71,8 @@ describe("Venn", () => {
       overlaps: [{ sets: ["1", "set", "title"] }],
       styles: [{ on: ["set"], style: { "stroke-width": "2px", fill: "#ff" } }]
     }
-    expect(read(Mermaid.write(mermaid)(odd).text).model).toEqual(odd)
-    const refused = Mermaid.write(mermaid)({
+    expect(read(write(odd).text).model).toEqual(odd)
+    const refused = write({
       sets: [{ id: "A", label: "say \"hi\"" }, { id: "B\"" }],
       overlaps: [{ sets: ["A"] }]
     })
@@ -92,34 +81,40 @@ describe("Venn", () => {
     expect(codes(refused.problems).filter((c) => c === "unsupported").length).toBeGreaterThanOrEqual(3)
   })
 
-  it("checks for nothing to draw, sizes, overlaps too big, styles on nothing and colours", () => {
-    const at = (m: Model) => draw(m).problems.filter((p) => p.code.startsWith("venn/")).map((p) => [p.code, p.at])
-    expect(at({ sets: [] })).toEqual([["venn/empty", "/sets"]])
-    expect(at({ sets: [{ id: "a/b", size: 0 }, { id: "c", size: 4 }], overlaps: [{ sets: ["a/b", "c"], size: 5 }] }))
-      .toEqual([["venn/size", "/sets/a~1b/size"], ["venn/big", "/overlaps/#0/size"]])
-    expect(at({ ...two, styles: [{ on: ["C"], style: {} }, { on: ["A", "B"], style: { fill: "nope" } }] })).toEqual([
-      ["venn/style", "/styles/0/on"],
-      ["venn/color", "/styles/1/style/fill"]
-    ])
-    const named = Diagram.problems(Venn)({ sets: [{ id: "A" }, { id: "A" }], overlaps: [{ sets: ["A", "Z"] }] })
-    expect(named.map((p) => [p.code, p.at])).toEqual([
-      ["duplicate-id", "/sets/1"],
-      ["dangling-ref", "/overlaps/#0/sets/1"]
-    ])
-  })
+  it.effect("checks for nothing to draw, sizes, overlaps too big, styles on nothing and colours", () =>
+    Effect.gen(function*() {
+      const at = (m: Model) =>
+        draw(m).pipe(Effect.map((d) => d.problems.filter((p) => p.code.startsWith("venn/")).map((p) => [p.code, p.at])))
+      expect(yield* at({ sets: [] })).toEqual([["venn/empty", "/sets"]])
+      expect(
+        yield* at({ sets: [{ id: "a/b", size: 0 }, { id: "c", size: 4 }], overlaps: [{ sets: ["a/b", "c"], size: 5 }] })
+      )
+        .toEqual([["venn/size", "/sets/a~1b/size"], ["venn/big", "/overlaps/#0/size"]])
+      expect(yield* at({ ...two, styles: [{ on: ["C"], style: {} }, { on: ["A", "B"], style: { fill: "nope" } }] }))
+        .toEqual([
+          ["venn/style", "/styles/0/on"],
+          ["venn/color", "/styles/1/style/fill"]
+        ])
+      const named = Diagram.problems(Venn)({ sets: [{ id: "A" }, { id: "A" }], overlaps: [{ sets: ["A", "Z"] }] })
+      expect(named.map((p) => [p.code, p.at])).toEqual([
+        ["duplicate-id", "/sets/1"],
+        ["dangling-ref", "/overlaps/#0/sets/1"]
+      ])
+    }))
 
-  it("says what it leaves out: an overlap of one set, a text in no set or in a region not stated", () => {
-    const { problems } = draw({
-      sets: [{ id: "A" }, { id: "B" }],
-      overlaps: [{ sets: ["A", "A"] }],
-      texts: [{ id: "t", in: [] }, { id: "u", in: ["A", "B"] }]
-    })
-    expect(problems.filter((p) => p.code === "omitted").map((p) => p.at)).toEqual([
-      "/overlaps/#0",
-      "/texts/t",
-      "/texts/u"
-    ])
-  })
+  it.effect("says what it leaves out: an overlap of one set, a text in no set or in a region not stated", () =>
+    Effect.gen(function*() {
+      const { problems } = yield* draw({
+        sets: [{ id: "A" }, { id: "B" }],
+        overlaps: [{ sets: ["A", "A"] }],
+        texts: [{ id: "t", in: [] }, { id: "u", in: ["A", "B"] }]
+      })
+      expect(problems.filter((p) => p.code === "omitted").map((p) => p.at)).toEqual([
+        "/overlaps/#0",
+        "/texts/t",
+        "/texts/u"
+      ])
+    }))
 
   it("reads CSV as its sets, by header", () => {
     const ok = Data.csv(Venn)("id,label,size\nA,Alpha,20\nB,Beta,12\n")
@@ -128,89 +123,114 @@ describe("Venn", () => {
     })
   })
 
-  it("draws every input at 390, 768 and 1440 inside the room, every set, overlap and text, nothing overlapping", () => {
-    models.forEach((model) => {
-      for (const width of [390, 768, 1440]) {
-        const { problems, scene } = draw(model, width)
-        expect(scene.width * scene.fit.scale).toBeLessThanOrEqual(width)
-        expect(codes(problems)).not.toContain("scrolls")
-        expect(Scene.lint(scene).filter((p) => p.code !== "small-target" && p.code !== "low-contrast")).toEqual([])
-        for (const s of model.sets) {
-          expect([mark(scene, `sets/${s.id}`)._tag, mark(scene, `sets/${s.id}.label`)._tag]).toEqual([
-            "Ellipse",
-            "Text"
-          ])
+  it.effect("draws every input at 390, 768 and 1440 inside the room, every set, overlap and text, nothing overlapping", () =>
+    Effect.gen(function*() {
+      for (const model of models) {
+        for (const width of [390, 768, 1440]) {
+          const { problems, scene } = yield* draw(model, width)
+          expect(scene.width * scene.fit.scale).toBeLessThanOrEqual(width)
+          expect(codes(problems)).not.toContain("scrolls")
+          expect(Scene.lint(scene).filter((p) => p.code !== "small-target" && p.code !== "low-contrast")).toEqual([])
+          for (const s of model.sets) {
+            expect([mark(scene, `sets/${s.id}`)._tag, mark(scene, `sets/${s.id}.label`)._tag]).toEqual([
+              "Ellipse",
+              "Text"
+            ])
+          }
+          ;(model.overlaps ?? []).forEach((_, i) => expect(mark(scene, `overlaps/#${i}`)._tag).toBe("Path"))
+          for (const t of model.texts ?? []) expect(mark(scene, `texts/${t.id}`)._tag).toBe("Text")
         }
-        ;(model.overlaps ?? []).forEach((_, i) => expect(mark(scene, `overlaps/#${i}`)._tag).toBe("Path"))
-        for (const t of model.texts ?? []) expect(mark(scene, `texts/${t.id}`)._tag).toBe("Text")
       }
-    })
-  })
+    }))
 
-  it("keeps a set's and an overlap's fill and outline, and a text's colour and weight, saying colours under floor", () => {
-    const { problems, scene } = draw({
-      ...two,
-      texts: [{ id: "t", in: ["A"] }],
-      styles: [
-        { on: ["A"], style: { fill: "#ff6b6b", stroke: "#333", "stroke-width": "3" } },
-        { on: ["B", "A"], style: { fill: "#ffee00", "fill-opacity": "0.5" } },
-        { on: ["t"], style: { color: "#aaa", "font-weight": "bold" } }
-      ]
-    })
-    expect([mark(scene, "sets/A").paint, mark(scene, "sets/A.outline").paint]).toEqual([
-      { fill: "#ff6b6b", opacity: 0.2 },
-      { fill: "none", stroke: "#333", strokeWidth: 3 }
-    ])
-    expect(mark(scene, "overlaps/#0").paint).toEqual({ fill: "#ffee00", opacity: 0.5 })
-    const t = mark(scene, "texts/t")
-    expect([t.paint?.fill, t._tag === "Text" && t.font.weight]).toEqual(["#aaa", 600])
-    // The text under 4.5:1, and the outline #333 under 3:1 on the dark scheme's canvas.
-    expect(problems.map((p) => [p.code, p.at])).toEqual([["low-contrast", "/texts/t"], ["low-contrast", "/sets/A"]])
-    expect(problems[1]?.message).toBe("sets/A.outline (#333) on #111418 in dark is 1.46:1, under 3:1")
-  })
+  it.effect("keeps a set's and an overlap's fill and outline, and a text's colour and weight, saying colours under floor", () =>
+    Effect.gen(function*() {
+      const { problems, scene } = yield* draw({
+        ...two,
+        texts: [{ id: "t", in: ["A"] }],
+        styles: [
+          { on: ["A"], style: { fill: "#ff6b6b", stroke: "#333", "stroke-width": "3" } },
+          { on: ["B", "A"], style: { fill: "#ffee00", "fill-opacity": "0.5" } },
+          { on: ["t"], style: { color: "#aaa", "font-weight": "bold" } }
+        ]
+      })
+      expect([mark(scene, "sets/A").paint, mark(scene, "sets/A.outline").paint]).toEqual([
+        { fill: "#ff6b6b", opacity: 0.2 },
+        { fill: "none", stroke: "#333", strokeWidth: 3 }
+      ])
+      expect(mark(scene, "overlaps/#0").paint).toEqual({ fill: "#ffee00", opacity: 0.5 })
+      const t = mark(scene, "texts/t")
+      expect([t.paint?.fill, t._tag === "Text" && t.font.weight]).toEqual(["#aaa", 600])
+      // The text under 4.5:1, and the outline #333 under 3:1 on the dark scheme's canvas.
+      expect(problems.map((p) => [p.code, p.at])).toEqual([["low-contrast", "/texts/t"], ["low-contrast", "/sets/A"]])
+      expect(problems[1]?.message).toBe("sets/A.outline (#333) on #111418 in dark is 1.46:1, under 3:1")
+    }))
 
-  it("nudges a set's circle and words with a layout rule", () => {
-    const plain = draw(two).scene
-    const nudged = draw({ ...two, layout: { rules: [{ _tag: "Nudge", targets: ["sets/A"], dx: 1 }] } }).scene
-    for (const id of ["sets/A", "sets/A.outline", "sets/A.label"]) {
-      expect(box(nudged, id).x - box(plain, id).x).toBeCloseTo(14, 6)
-    }
-    expect(box(nudged, "sets/B").x).toBeCloseTo(box(plain, "sets/B").x, 6)
-  })
+  it.effect("nudges a set's circle and words with a layout rule", () =>
+    Effect.gen(function*() {
+      const plain = (yield* draw(two)).scene
+      const nudged = (yield* draw({ ...two, layout: { rules: [{ _tag: "Nudge", targets: ["sets/A"], dx: 1 }] } })).scene
+      for (const id of ["sets/A", "sets/A.outline", "sets/A.label"]) {
+        expect(box(nudged, id).x - box(plain, id).x).toBeCloseTo(14, 6)
+      }
+      expect(box(nudged, "sets/B").x).toBeCloseTo(box(plain, "sets/B").x, 6)
+    }))
 
-  it("reports a rule it does not honour and an engine that is not its own", () => {
-    const { problems } = draw({ ...two, layout: { engine: "layered", rules: [{ _tag: "Order", targets: ["A"] }] } })
-    expect(problems.map((p) => [p.code, p.at])).toEqual([
-      ["unknown-engine", "/layout/engine"],
-      ["unhonored", "/layout/rules/0"]
-    ])
-  })
+  it.effect("reports a rule it does not honour and an engine that is not its own", () =>
+    Effect.gen(function*() {
+      const { problems } = yield* draw({
+        ...two,
+        layout: { engine: "layered", rules: [{ _tag: "Order", targets: ["A"] }] }
+      })
+      expect(problems.map((p) => [p.code, p.at])).toEqual([
+        ["unknown-engine", "/layout/engine"],
+        ["unhonored", "/layout/rules/0"]
+      ])
+    }))
 
-  it("paints a set's circle, an overlap and words from look rules under the styles, hides a part, and says what it does not draw", () => {
-    const look = {
-      rules: [
-        {
-          when: { collection: "sets" },
-          set: { fill: "danger", opacity: 0.5, stroke: "accentLine", dash: [3, 2], color: "accent" }
-        },
-        { when: { collection: "overlaps" }, set: { fill: "warning", font: "mono" as const } },
-        { when: { collection: "texts" }, set: { hidden: true } }
-      ]
-    }
-    const model: Model = {
-      ...two,
-      texts: [{ id: "t", in: ["A"] }],
-      styles: [{ on: ["B"], style: { fill: "#336699" } }],
-      look
-    }
-    const { problems, scene } = draw(model)
-    const paint = (id: string) => mark(scene, id).paint
-    expect(paint("sets/A")).toMatchObject({ fill: "danger", opacity: 0.5 })
-    expect(paint("sets/A.outline")).toMatchObject({ fill: "none", stroke: "accentLine", dash: [3, 2] })
-    expect(paint("sets/B")?.fill).toBe("#336699")
-    expect(paint("sets/A.label")?.fill).toBe("accent")
-    expect(paint("overlaps/#0")?.fill).toBe("warning")
-    expect(scene.marks.some((k) => k.part === "texts/t")).toBe(false)
-    expect(problems.filter((p) => p.code === "unhonored").map((p) => p.at)).toEqual(["/look/rules/1/set/font"])
+  it.effect(
+    "paints a set's circle, an overlap and words from look rules under the styles, hides a part, and says what it does not draw",
+    () =>
+      Effect.gen(function*() {
+        const look = {
+          rules: [
+            {
+              when: { collection: "sets" },
+              set: { fill: "danger", opacity: 0.5, stroke: "accentLine", dash: [3, 2], color: "accent" }
+            },
+            { when: { collection: "overlaps" }, set: { fill: "warning", font: "mono" as const } },
+            { when: { collection: "texts" }, set: { hidden: true } }
+          ]
+        }
+        const model: Model = {
+          ...two,
+          texts: [{ id: "t", in: ["A"] }],
+          styles: [{ on: ["B"], style: { fill: "#336699" } }],
+          look
+        }
+        const { problems, scene } = yield* draw(model)
+        const paint = (id: string) => mark(scene, id).paint
+        expect(paint("sets/A")).toMatchObject({ fill: "danger", opacity: 0.5 })
+        expect(paint("sets/A.outline")).toMatchObject({ fill: "none", stroke: "accentLine", dash: [3, 2] })
+        expect(paint("sets/B")?.fill).toBe("#336699")
+        expect(paint("sets/A.label")?.fill).toBe("accent")
+        expect(paint("overlaps/#0")?.fill).toBe("warning")
+        expect(scene.marks.some((k) => k.part === "texts/t")).toBe(false)
+        expect(problems.filter((p) => p.code === "unhonored").map((p) => p.at)).toEqual(["/look/rules/1/set/font"])
+      })
+  )
+
+  it("rejects empty ids, overlaps with fewer than 2 distinct sets, empty text.in, and avoids Style_1 in JSON Schema", () => {
+    const ok = (input: unknown) => Result.isSuccess(Diagram.check(Venn)(input))
+    expect(ok({ sets: [{ id: "" }] })).toBe(false)
+    expect(ok({ sets: [{ id: "A" }], texts: [{ id: "", in: ["A"] }] })).toBe(false)
+    expect(ok({ sets: [{ id: "A" }], texts: [{ id: "t", in: [] }] })).toBe(false)
+    expect(ok({ sets: [{ id: "A" }, { id: "B" }], overlaps: [{ sets: [] }] })).toBe(false)
+    expect(ok({ sets: [{ id: "A" }, { id: "B" }], overlaps: [{ sets: ["A"] }] })).toBe(false)
+    expect(ok({ sets: [{ id: "A" }, { id: "B" }], overlaps: [{ sets: ["A", "A"] }] })).toBe(false)
+    expect(ok({ sets: [{ id: "A" }, { id: "B" }], overlaps: [{ sets: ["A", "B"] }] })).toBe(true)
+    const defs = Object.keys(Diagram.toJsonSchema(Venn).definitions ?? {})
+    expect(defs).toContain("VennRule")
+    expect(defs.filter((k) => /_\d+$/.test(k))).toEqual([])
   })
 })

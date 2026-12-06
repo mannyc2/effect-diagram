@@ -17,7 +17,7 @@
  * @since 1.0.0
  */
 import * as Schema from "effect/Schema"
-import * as Diagram from "../../Diagram.ts"
+import * as M from "../../internal/model.ts"
 import * as Part from "../../Part.ts"
 
 /**
@@ -36,46 +36,39 @@ export const Shape = /*#__PURE__*/ Schema.Literals([
 const End = /*#__PURE__*/ Schema.Literals(["arrow", "none", "circle", "cross"])
 
 export const Node = /*#__PURE__*/ (() =>
-  Schema.Struct({
+  M.struct({
     id: Part.Id,
-    label: Schema.optionalKey(Schema.String),
-    shape: Schema.optionalKey(Shape),
-    group: Schema.optionalKey(Part.ref("groups", { parent: true })),
-    class: Schema.optionalKey(Schema.String),
-    link: Schema.optionalKey(Schema.String)
-  }).annotate({ identifier: "Node", description: "A step or decision" }))()
+    label: M.str,
+    shape: M.opt(Shape),
+    group: M.optRef("groups", true),
+    class: M.str,
+    link: M.str
+  }, ["Node", "A step or decision"]))()
 
 export const Edge = /*#__PURE__*/ (() =>
-  Schema.Struct({
+  M.struct({
     /** Optional: an edge without an id is keyed `from->to` (`#2` for repeats). */
-    id: Schema.optionalKey(Part.Id),
-    from: Part.ref(["nodes", "groups"], { end: "from" }),
-    to: Part.ref(["nodes", "groups"], { end: "to" }),
-    label: Schema.optionalKey(Schema.String),
-    line: Schema.optionalKey(Schema.Literals(["solid", "dotted", "thick", "invisible"])),
+    id: M.idOpt,
+    ...M.ends(["nodes", "groups"]),
+    label: M.str,
+    line: M.optLit(["solid", "dotted", "thick", "invisible"]),
     /** The end at `to`; absent is an arrow. */
-    head: Schema.optionalKey(End),
+    head: M.opt(End),
     /** The end at `from`; absent is none. */
-    tail: Schema.optionalKey(End),
+    tail: M.opt(End),
     /** The fewest ranks the edge spans (Mermaid's extra dashes); absent is one. */
-    length: Schema.optionalKey(Schema.Int),
-    class: Schema.optionalKey(Schema.String)
-  }).annotate({ identifier: "Edge" }))()
+    length: M.optInt(1, 16),
+    class: M.str
+  }, "Edge"))()
 
-export const Group = /*#__PURE__*/ (() =>
-  Schema.Struct({
-    id: Part.Id,
-    label: Schema.optionalKey(Schema.String),
-    parent: Schema.optionalKey(Part.ref("groups", { parent: true })),
-    class: Schema.optionalKey(Schema.String)
-  }).annotate({ identifier: "Group" }))()
+export const Group = /*#__PURE__*/ (() => M.struct({ ...M.groupFields("groups"), class: M.str }, "Group"))()
 
-export const Model = /*#__PURE__*/ (() =>
-  Schema.Struct({
-    ...Diagram.fields,
+const _Model = /*#__PURE__*/ (() =>
+  M.model({
     nodes: Part.collection(Node, { role: "node", label: "label" }),
     edges: Part.collection(Edge, { role: "edge", label: "label" }),
-    groups: Schema.optionalKey(Part.collection(Group, { role: "group", label: "label" }))
-  }).check(Part.acyclic("groups", "parent")).annotate({ identifier: "Flowchart", title: "Flowchart" }))()
+    groups: M.opt(Part.collection(Group, { role: "group", label: "label" }))
+  }, { identifier: "Flowchart", title: "Flowchart" }).check(Part.acyclic("groups", "parent")))()
 
-export type Flowchart = typeof Model.Type
+export interface Flowchart extends M.Of<typeof _Model> {}
+export const Model: Schema.Codec<Flowchart, unknown> = _Model

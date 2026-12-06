@@ -19,6 +19,7 @@ import type * as SchemaAST from "effect/SchemaAST"
 import * as SchemaIssue from "effect/SchemaIssue"
 import type * as Diagram from "./Diagram.ts"
 import * as Keys from "./internal/keys.ts"
+import type * as Scene from "./Scene.ts"
 
 declare module "effect/Schema" {
   namespace Annotations {
@@ -32,6 +33,9 @@ declare module "effect/Schema" {
 /** What the parts of a collection are. It drives the graph view, the line form and the `network` drawing. */
 export type Role = "node" | "edge" | "group" | "item" | "note"
 
+/** Numeric field(s) a value drag varies: a field (`"value"`), a `/`-path (`"values/0"`), or a 2D pair (`["x", "y"]`). */
+export type ValueField = string | readonly [string, string]
+
 /** What `collection` records on an array of parts. */
 export interface CollectionAnnotation {
   /**
@@ -44,8 +48,8 @@ export interface CollectionAnnotation {
   readonly label?: string | undefined
   /** A drag may reorder the elements. */
   readonly order?: boolean | undefined
-  /** The number a value drag varies along the type's scale (a bar's `value`, a slice's `share`). */
-  readonly value?: string | undefined
+  /** The numeric field, nested `/`-path, or 2D field pair a value drag varies along the type's scale. */
+  readonly value?: ValueField | undefined
 }
 
 /** What `ref` records on an id field. */
@@ -65,6 +69,20 @@ export const Id: Schema.String = /*#__PURE__*/ Schema.String.check(
   })
 ).annotate({ identifier: "Id" })
 
+/** A branded part key (`collection/id`). */
+export const PartKey = /*#__PURE__*/ Schema.String.check(
+  /*#__PURE__*/ Schema.makeFilter((s) => (s.indexOf("/") > 0 ? undefined : "expected collection/id"))
+).pipe(/*#__PURE__*/ Schema.brand("PartKey")).annotate({ identifier: "PartKey" })
+
+export type PartKey = typeof PartKey.Type
+
+/** A branded RFC 6901 JSON Pointer (`""` or starting with `/`, with `~` only as `~0` or `~1`). */
+export const JsonPointer = /*#__PURE__*/ Schema.String.check(
+  /*#__PURE__*/ Schema.makeFilter((s) => (Keys.isPointer(s) ? undefined : "expected an RFC 6901 JSON Pointer"))
+).pipe(/*#__PURE__*/ Schema.brand("JsonPointer")).annotate({ identifier: "JsonPointer" })
+
+export type JsonPointer = typeof JsonPointer.Type
+
 /** Marks an array of parts. */
 export const collection = <S extends Schema.Top>(
   item: S,
@@ -73,7 +91,7 @@ export const collection = <S extends Schema.Top>(
     readonly id?: string | undefined
     readonly label?: string | undefined
     readonly order?: boolean | undefined
-    readonly value?: string | undefined
+    readonly value?: ValueField | undefined
   }
 ): Schema.$Array<S> => Schema.Array(item).annotate({ "diagram/collection": { ...options, id: options.id ?? "id" } })
 
@@ -81,34 +99,52 @@ export const collection = <S extends Schema.Top>(
 export const ref = (
   to: string | ReadonlyArray<string>,
   options?: { readonly end?: "from" | "to" | undefined; readonly parent?: boolean | undefined }
-): Schema.String => Schema.String.annotate({ "diagram/ref": { ...options, to } })
+): Schema.String =>
+  Schema.String.annotate({
+    "diagram/ref": { ...options, to },
+    description: `Id of a part in ${typeof to === "string" ? to : to.join(" or ")}`
+  })
 
 /**
- * A model check: following `field` within one collection never loops (a group inside itself). A loop is reported
- * once, at the part that closes it, with a fix that clears the field.
+ * A model check: following `field` within one collection never loops (a group inside itself). Uses the collection's
+ * declared key field (first-wins on duplicates) and reports each loop once at its closer with a fix that clears `field`.
  */
 export const acyclic = (collection: string, field: string): SchemaAST.Filter<unknown> =>
-  Schema.makeFilter((input: unknown) => {
+  Schema.makeFilter((input: unknown, ast: SchemaAST.AST) => {
+    let idField = "id"
+    Keys.eachCollection(ast, (key, _, ann) => {
+      if (key === collection && isCollectionAnnotation(ann)) idField = ann.id
+    })
     const next = new Map<string, string>()
     const index = new Map<string, number>()
     Keys.elementsOf(input, collection).forEach((e, i) => {
-      if (!Keys.isRec(e) || typeof e["id"] !== "string") return
-      index.set(e["id"], i)
-      if (typeof e[field] === "string") next.set(e["id"], e[field])
+      if (!Keys.isRec(e) || !Object.hasOwn(e, idField)) return
+      const id = e[idField]
+      if (typeof id !== "string" || index.has(id)) return
+      index.set(id, i)
+      const to = Object.hasOwn(e, field) ? e[field] : undefined
+      if (typeof to === "string") next.set(id, to)
     })
     const issues: Array<Schema.FilterIssue> = []
     const done = new Set<string>()
     for (const start of next.keys()) {
+      if (done.has(start)) continue
       const path: Array<string> = []
+      const pos = new Map<string, number>()
       for (let at: string | undefined = start; at !== undefined && !done.has(at); at = next.get(at)) {
-        const loop = path.indexOf(at)
-        if (loop < 0) path.push(at)
-        else {
-          // The part that closes the loop: the last one walked, which `index` holds.
+        const loop = pos.get(at)
+        if (loop === undefined) {
+          pos.set(at, path.length)
+          path.push(at)
+        } else {
+          // The part that closes the loop: the last one walked, which `index` holds (first-wins on duplicates).
           const closer = path.at(-1) ?? at
           const ring = path.slice(loop)
-          const path_ = Keys.pointer([collection, closer, field])
-          const fix = [{ op: "remove", path: path_, description: `clears ${field} to break the loop` }]
+          const fix = [{
+            op: "remove",
+            path: Keys.pointer([collection, closer, field]),
+            description: `clears ${field} to break the loop`
+          }]
           issues.push({
             path: [collection, index.get(closer) ?? 0, field],
             issue: new SchemaIssue.InvalidValue({
@@ -133,7 +169,7 @@ export interface Collection {
   readonly role: Role
   readonly label: string | undefined
   readonly order: boolean
-  readonly value: string | undefined
+  readonly value: ValueField | undefined
 }
 
 /**
@@ -194,28 +230,24 @@ export const catalog = (schema: Schema.Top): Catalog => {
     if (seen.has(ast)) return
     seen.add(ast)
     if (ast._tag === "Suspend") walk(ast.thunk(), from, at, optional)
-    else if (ast._tag === "Union") ast.types.forEach((t) => walk(t, from, at, optional))
-    else if (ast._tag === "Arrays") [...ast.elements, ...ast.rest].forEach((t) => walk(t, from, [...at, "*"], true))
-    else if (ast._tag === "Objects") {
+    else if (ast._tag === "Union") {
+      const hasUndef = ast.types.some((t) => t._tag === "Undefined")
+      ast.types.forEach((t) => walk(t, from, at, optional || hasUndef))
+    } else if (ast._tag === "Arrays") {
+      ;[...ast.elements, ...ast.rest].forEach((t) => walk(t, from, [...at, "*"], true))
+    } else if (ast._tag === "Objects") {
       ast.propertySignatures.forEach((ps) =>
-        walk(ps.type, from, [...at, String(ps.name)], ps.type.context?.isOptional === true)
+        walk(ps.type, from, [...at, String(ps.name)], optional || ps.type.context?.isOptional === true)
       )
+      ast.indexSignatures.forEach((is) => walk(is.type, from, [...at, "*"], true))
     }
     seen.delete(ast)
   }
-  const top = (ast: SchemaAST.AST): void => {
-    if (ast._tag === "Suspend") return top(ast.thunk())
-    if (ast._tag === "Union") return ast.types.forEach(top)
-    if (ast._tag !== "Objects") return
-    for (const ps of ast.propertySignatures) {
-      const c = ps.type.annotations?.["diagram/collection"]
-      const key = String(ps.name)
-      if (!isCollectionAnnotation(c) || ps.type._tag !== "Arrays" || collections.some((x) => x.key === key)) continue
-      collections.push({ key, id: c.id, role: c.role, label: c.label, order: c.order === true, value: c.value })
-      for (const t of ps.type.rest) walk(t, key, [], false)
-    }
-  }
-  top(schema.ast)
+  Keys.eachCollection(schema.ast, (key, arr, c) => {
+    if (!isCollectionAnnotation(c) || collections.some((x) => x.key === key)) return
+    collections.push({ key, id: c.id, role: c.role, label: c.label, order: c.order === true, value: c.value })
+    for (const t of arr.rest) walk(t, key, [], false)
+  })
   const out: Catalog = { collections, refs: [...sites.values()] }
   catalogs.set(schema.ast, out)
   return out
@@ -234,10 +266,10 @@ export const key = (ref: Ref): string => `${ref.collection}/${ref.id}`
 export const fromKey = (key: string): Option.Option<Ref> => {
   const slash = key.indexOf("/")
   if (slash <= 0) return Option.none()
-  // A mark's suffix is a word (`#label`, `#head`): the trailing ones go, never from the start. A number (`#2`) stays,
-  // with all before it: it belongs to a repeated edge's key or an index key.
-  const id = key.slice(slash + 1).replace(/(?!^)(?:#(?!\d+(?=#|$))[^#]*)+$/, "")
-  return id === "" ? Option.none() : Option.some({ collection: key.slice(0, slash), id })
+  // Strip only trailing mark suffixes (`#label`, `#head0`, `#bit-1`, `#0.1.2`), never bare `#` (`C#`), edge arrows
+  // (`C#->Go`), leading index keys (`#1`) or repeated-edge numbers (`#2`).
+  const id = key.slice(slash + 1).replace(/(?!^)(?:#(?:[a-z][a-z0-9-]*|\d+(?:\.\d+)+))+$/, "")
+  return Option.some({ collection: key.slice(0, slash), id })
 }
 
 /** The keys of `M` whose values are arrays of records. */
@@ -282,11 +314,14 @@ export const at = <M, E, K extends Collections<M>>(
  * `at` in a problem and every path in a patch may use either form; ids win where a part has one.
  */
 export const toIdPointer = <M, E>(diagram: Diagram.Diagram<M, E>) => (model: M, pointer: string): string => {
-  const [head = "", token = "", ...rest] = Keys.tokens(pointer)
+  const parts = Keys.parsePointer(pointer)
+  if (parts === undefined) return pointer
+  const [head = "", token, ...rest] = parts
+  if (token === undefined) return pointer
   const coll = collsOf(diagram).find((c) => c.key === head)
   const keys = coll === undefined ? [] : Keys.keysOf(Keys.elementsOf(model, head), coll)
-  const k = /^\d+$/.test(token) && !keys.includes(token) ? keys[Number(token)] : undefined
-  return k === undefined ? pointer : Keys.pointer([head, k, ...rest])
+  const tok = Keys.isIndex(token) && !keys.includes(token) ? Keys.tokensOf(keys)[Number(token)] : undefined
+  return tok === undefined ? pointer : Keys.pointer([head, tok, ...rest])
 }
 
 export const fromIdPointer =
@@ -296,23 +331,37 @@ export const fromIdPointer =
 /** The part a pointer (either form) falls inside, if any. */
 export const fromPointer =
   <M, E>(diagram: Diagram.Diagram<M, E>) => (model: M, pointer: string): Option.Option<Ref> => {
-    const [collection = "", id = ""] = Keys.tokens(toIdPointer(diagram)(model, pointer))
-    return Keys.indexOf(collsOf(diagram), model, collection, id) < 0 ? Option.none() : Option.some({ collection, id })
+    const colls = collsOf(diagram)
+    const resolved = Keys.resolvePath(colls, model, pointer)
+    if (resolved === undefined) return Option.none()
+    const [collection = "", slot] = Keys.tokens(resolved)
+    const coll = colls.find((c) => c.key === collection)
+    if (slot === undefined || coll === undefined || !Keys.isIndex(slot)) return Option.none()
+    const id = Keys.keysOf(Keys.elementsOf(model, collection), coll)[Number(slot)]
+    return id === undefined ? Option.none() : Option.some({ collection, id })
   }
 
-/** One field test: equal to a value, one of some values, or within a range. */
+/** One field test: equal to a value, one of some values, or within a bounded finite range (`from <= to`). */
 export type Test =
   | { readonly is: Schema.Json }
   | { readonly in: ReadonlyArray<Schema.Json> }
-  | { readonly from?: number | undefined; readonly to?: number | undefined }
+  | { readonly from: number; readonly to?: number | undefined }
+  | { readonly from?: number | undefined; readonly to: number }
+
+const optFin = /*#__PURE__*/ Schema.optionalKey(Schema.Finite)
+const rangeTest = /*#__PURE__*/ Schema.Union([
+  /*#__PURE__*/ Schema.Struct({ from: Schema.Finite, to: optFin }),
+  /*#__PURE__*/ Schema.Struct({ from: optFin, to: Schema.Finite })
+]).check(
+  /*#__PURE__*/ Schema.makeFilter((r) =>
+    r.from !== undefined && r.to !== undefined && r.from > r.to ? "from must be at most to" : undefined
+  )
+)
 
 export const Test: Schema.Codec<Test, Test> = /*#__PURE__*/ Schema.Union([
   /*#__PURE__*/ Schema.Struct({ is: Schema.Json }),
   /*#__PURE__*/ Schema.Struct({ in: /*#__PURE__*/ Schema.Array(Schema.Json) }),
-  /*#__PURE__*/ Schema.Struct({
-    from: /*#__PURE__*/ Schema.optionalKey(Schema.Finite),
-    to: /*#__PURE__*/ Schema.optionalKey(Schema.Finite)
-  })
+  rangeTest
 ])
 
 /**
@@ -325,8 +374,8 @@ export interface Select {
   /** A diagram type's name, for looks shared across types. */
   readonly type?: string | undefined
   readonly collection?: string | undefined
-  /** A mark role from the scene: node, edge, label, group, lane, axis, series, legend, title... */
-  readonly role?: string | undefined
+  /** A mark role from the scene: node, edge, label, group, lane, axis, grid, series, legend, title... */
+  readonly role?: Scene.Role | undefined
   readonly ids?: ReadonlyArray<string> | undefined
   /** A class the model gives a part (Mermaid `classDef`, or a `class` field). */
   readonly class?: string | undefined
@@ -340,8 +389,8 @@ export const Select: Schema.Codec<Select, Select> = /*#__PURE__*/ Schema.Struct(
   /** A diagram type's name, for looks shared across types. */
   type: /*#__PURE__*/ Schema.optionalKey(Schema.String),
   collection: /*#__PURE__*/ Schema.optionalKey(Schema.String),
-  /** A mark role from the scene: node, edge, label, group, lane, axis, series, legend, title... */
-  role: /*#__PURE__*/ Schema.optionalKey(Schema.String),
+  /** A mark role from the scene: node, edge, label, group, lane, axis, grid, series, legend, title... */
+  role: /*#__PURE__*/ Schema.optionalKey(/*#__PURE__*/ Schema.Literals(Keys.ROLES)),
   ids: /*#__PURE__*/ Schema.optionalKey(/*#__PURE__*/ Schema.Array(Schema.String)),
   /** A class the model gives a part (Mermaid `classDef`, or a `class` field). */
   class: /*#__PURE__*/ Schema.optionalKey(Schema.String),

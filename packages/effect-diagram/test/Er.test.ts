@@ -1,37 +1,22 @@
-import { describe, expect, it } from "@effect/vitest"
-import * as Diagram from "effect-diagram/Diagram"
-import * as Mermaid from "effect-diagram/Mermaid"
+import { expect, layer } from "@effect/vitest"
 import * as Testing from "effect-diagram/testing"
-import { ErDiagram, Model as ErModel } from "effect-diagram/types/er"
+import { ErDiagram } from "effect-diagram/types/er"
 import type { Model_ as Model } from "effect-diagram/types/er"
 import { mermaid } from "effect-diagram/types/er/mermaid"
 import * as Effect from "effect/Effect"
-import * as Result from "effect/Result"
-import * as Schema from "effect/Schema"
 import docs from "./corpus/er-docs.json" with { type: "json" }
+import * as TestDiagram from "./TestDiagram.ts"
 
-const isModel = Schema.is(ErModel)
-const read = (text: string): Model => {
-  const r = Mermaid.read([mermaid])(text)
-  if (Result.isFailure(r)) throw new Error(JSON.stringify(r.failure.reason))
-  if (!isModel(r.success.model)) throw new Error("reads to a model the type refuses")
-  return r.success.model
-}
-const draw = (model: Model, width = 1440) =>
-  Effect.runSync(Diagram.draw(ErDiagram)(model, { width }).pipe(Effect.provide(Testing.fixedText())))
+const td = new TestDiagram.Asserts(ErDiagram, mermaid)
+const read = (text: string): Model => td.reading().succeed(text).model
+const write = td.writing().succeed
+const draw = (model: Model, width = 1440) => td.drawing().succeedEffect(model, { width })
+const laws = td.laws()
 
-describe("ErDiagram", () => {
-  it.effect("passes every law", () =>
-    Effect.gen(function*() {
-      const results = yield* Testing.laws(ErDiagram)
-      expect(results.filter((r) => !r.ok).map((r) => `${r.law}: ${r.message}`)).toEqual([])
-    }).pipe(Effect.provide(Testing.fixedText())))
+layer(Testing.TestTextMetrics.layer())("ErDiagram", (it) => {
+  it.effect("passes every law", () => laws.verifyEffect())
 
-  it.effect("the corpus law holds on Mermaid's 25 examples", () =>
-    Effect.gen(function*() {
-      const result = yield* Testing.corpus(mermaid, docs.map((text, i) => ({ name: `er #${i}`, text })))
-      expect(result).toEqual({ law: "corpus", ok: true, held: 25, total: 25 })
-    }))
+  it.effect("the corpus law holds on Mermaid's 25 examples", () => laws.verifyCorpusEffect(docs, "er", 25))
 
   it("reads entities, attributes with keys and comments, aliases, classes, and cardinalities as marks or words", () => {
     const m = read(`erDiagram
@@ -100,56 +85,64 @@ describe("ErDiagram", () => {
     expect(m.layout).toEqual({ direction: "LR", rules: [{ _tag: "Group", group: "outer", direction: "TB" }] })
   })
 
-  it("draws crow's feet at the ends, and reports nothing on the docs' examples but one scroll", () => {
-    const { scene, problems } = draw(read(docs[11] ?? ""))
-    expect(problems).toEqual([])
-    const ends = (end: string) => scene.marks.filter((k) => k.id.startsWith(`relationships/CAR->NAMED-DRIVER#${end}`))
-    // A foot and a ring for zero or more at NAMED-DRIVER, two bars for exactly one at CAR.
-    expect([ends("head").length, ends("tail").length]).toEqual([2, 1])
-    // At 390 px #11's attribute tables stay side by side and scroll, reported (today's draws 691 px).
-    const told = ["lossy", "form-changed", "wrapped", "moved-label", "text-floor", "low-contrast"]
-    const found = [390, 768, 1440].flatMap((width) =>
-      docs.flatMap((text, i) =>
-        draw(read(text), width).problems.filter((p) => !told.includes(p.code)).map((p) => `#${i}@${width} ${p.code}`)
-      )
-    )
-    expect(found).toEqual(["#11@390 scrolls"])
-    // The authors' colours under their floors are kept and said, with the part and the ratio: text under 4.5:1 on
-    // its own fill, an outline under 3:1 on the page where its box's fill does not part it from the page, and a rule
-    // under 3:1 on its table's fill.
-    const low = docs.flatMap((text, k) =>
-      draw(read(text), 390).problems.flatMap((p) => (p.code === "low-contrast" ? [`#${k} ${p.message}`] : []))
-    )
-    expect(low).toEqual([
-      "#20 entities/id2 (#f66) on #ffffff in light is 2.86:1, under 3:1",
-      "#20 entities/id2#label (#fff) on #bbf in light is 1.80:1, under 4.5:1",
-      "#22 entities/HOUSE (#0f0) on #ffffff in light is 1.37:1, under 3:1",
-      "#23 entities/PERSON#rule0 (#f00) on #f9f in light is 2.14:1, under 3:1",
-      "#23 entities/HOUSE (#0f0) on #ffffff in light is 1.37:1, under 3:1"
-    ])
-  })
+  it.effect("draws crow's feet at the ends, and reports nothing on the docs' examples but one scroll", () =>
+    Effect.gen(function*() {
+      const { scene, problems } = yield* draw(read(docs[11] ?? ""))
+      expect(problems).toEqual([])
+      const ends = (end: string) => scene.marks.filter((k) => k.id.startsWith(`relationships/CAR->NAMED-DRIVER#${end}`))
+      // A foot and a ring for zero or more at NAMED-DRIVER, two bars for exactly one at CAR.
+      expect([ends("head").length, ends("tail").length]).toEqual([2, 1])
+      // At 390 px #11's attribute tables stay side by side and scroll, reported (today's draws 691 px).
+      const told = ["lossy", "form-changed", "wrapped", "moved-label", "text-floor", "low-contrast"]
+      const found: Array<string> = []
+      for (const width of [390, 768, 1440]) {
+        for (const [i, text] of docs.entries()) {
+          const { problems: ps } = yield* draw(read(text), width)
+          found.push(...ps.filter((p) => !told.includes(p.code)).map((p) => `#${i}@${width} ${p.code}`))
+        }
+      }
+      expect(found).toEqual(["#11@390 scrolls"])
+      // The authors' colours under their floors are kept and said, with the part and the ratio: text under 4.5:1 on
+      // its own fill, an outline under 3:1 on the page where its box's fill does not part it from the page, and a rule
+      // under 3:1 on its table's fill.
+      const low: Array<string> = []
+      for (const [k, text] of docs.entries()) {
+        const { problems: ps } = yield* draw(read(text), 390)
+        low.push(...ps.flatMap((p) => (p.code === "low-contrast" ? [`#${k} ${p.message}`] : [])))
+      }
+      expect(low).toEqual([
+        "#20 entities/id2 (#f66) on #ffffff in light is 2.86:1, under 3:1",
+        "#20 entities/id2#label (#fff) on #bbf in light is 1.80:1, under 4.5:1",
+        "#22 entities/HOUSE (#0f0) on #ffffff in light is 1.37:1, under 3:1",
+        "#23 entities/PERSON#rule0 (#f00) on #f9f in light is 2.14:1, under 3:1",
+        "#23 entities/HOUSE (#0f0) on #ffffff in light is 1.37:1, under 3:1"
+      ])
+    }))
 
-  it("puts a self relation's label beside its loop, out from the loop's middle, not a label's width past it", () => {
-    // GTFS's stops.txt names its parent station (er-gtfs-schedule): the loop is on the box's far side.
-    const { scene } = draw(read(`erDiagram
+  it.effect("puts a self relation's label beside its loop, out from the loop's middle, not a label's width past it", () =>
+    Effect.gen(function*() {
+      // GTFS's stops.txt names its parent station (er-gtfs-schedule): the loop is on the box's far side.
+      const { scene } = yield* draw(read(`erDiagram
   STOP ||--o{ STOP : parent_station
   STOP {
     string stop_id PK
     string stop_name
     string parent_station FK
   }`))
-    const mark = (id: string) => scene.marks.find((m) => m.id === id)
-    const loop = mark("relationships/STOP->STOP")
-    const back = mark("relationships/STOP->STOP#back")
-    const box = mark("entities/STOP")
-    if (loop?._tag !== "Path" || back?._tag !== "Rect" || box?._tag !== "Rect") throw new Error("no loop, label or box")
-    // One cubic: its middle is (p0 + 3 p1 + 3 p2 + p3) / 8.
-    const p = loop.outline.points
-    const mid = (i: number) => ((p[i] ?? 0) + 3 * (p[i + 2] ?? 0) + 3 * (p[i + 4] ?? 0) + (p[i + 6] ?? 0)) / 8
-    expect(p.length).toBe(8)
-    expect(mid(0)).toBeGreaterThan(box.x + box.width)
-    expect([back.x - mid(0), back.y + back.height / 2 - mid(1)].map((n) => Math.round(n))).toEqual([6, 0])
-  })
+      const mark = (id: string) => scene.marks.find((m) => m.id === id)
+      const loop = mark("relationships/STOP->STOP")
+      const back = mark("relationships/STOP->STOP#back")
+      const box = mark("entities/STOP")
+      if (loop?._tag !== "Path" || back?._tag !== "Rect" || box?._tag !== "Rect") {
+        throw new Error("no loop, label or box")
+      }
+      // One cubic: its middle is (p0 + 3 p1 + 3 p2 + p3) / 8.
+      const p = loop.outline.points
+      const mid = (i: number) => ((p[i] ?? 0) + 3 * (p[i + 2] ?? 0) + 3 * (p[i + 4] ?? 0) + (p[i + 6] ?? 0)) / 8
+      expect(p.length).toBe(8)
+      expect(mid(0)).toBeGreaterThan(box.x + box.width)
+      expect([back.x - mid(0), back.y + back.height / 2 - mid(1)].map((n) => Math.round(n))).toEqual([6, 0])
+    }))
 
   it("writes what it reads", () => {
     const text = `erDiagram
@@ -169,14 +162,15 @@ describe("ErDiagram", () => {
   classDef warm fill:#f96
   style ORDER stroke:#000`
     const m = read(text)
-    const written = Mermaid.write(mermaid)(m)
+    const written = write(m)
     expect(written.problems).toEqual([])
     expect(read(written.text)).toEqual(m)
   })
 
-  it("stacks a rank too wide for 390 px in one column, its lines beside it, every word kept", () => {
-    const { scene, problems } = draw(
-      read(`erDiagram
+  it.effect("stacks a rank too wide for 390 px in one column, its lines beside it, every word kept", () =>
+    Effect.gen(function*() {
+      const { scene, problems } = yield* draw(
+        read(`erDiagram
   CUSTOMER ||--o{ CUSTOMER-ORDER : places
   CUSTOMER-ORDER ||--|{ ORDER-LINE : contains
   ORDER-LINE }o--|| PRODUCT-ITEM : names
@@ -184,24 +178,24 @@ describe("ErDiagram", () => {
   CUSTOMER ||--o{ POSTAL-ADDRESS : has
   CUSTOMER ||--o{ CARD-PAYMENT : makes
   CUSTOMER ||--o{ SUPPORT-TICKET : opens`),
-      390
-    )
-    expect(scene.fit.form).toBe("stacked")
-    expect(scene.width * scene.fit.scale).toBeLessThanOrEqual(390)
-    expect(problems.filter((p) => p.severity !== "info")).toEqual([])
-    const boxes = scene.marks.filter((m) => m._tag === "Rect" && m.role === "node")
-    const middles = boxes.map((m) => (m._tag === "Rect" ? m.x + m.width / 2 : 0))
-    expect(Math.max(...middles) - Math.min(...middles)).toBeLessThan(2)
-    const right = Math.max(...boxes.map((m) => (m._tag === "Rect" ? m.x + m.width : 0)))
-    const xs = scene.marks.flatMap((m) =>
-      m._tag === "Path" && m.role === "edge" ? m.outline.points.filter((_, i) => i % 2 === 0) : []
-    )
-    expect(Math.max(...xs)).toBeGreaterThan(right)
-    const drawn = scene.marks.flatMap((m) => (m._tag === "Text" ? m.lines.join(" ").split(/\s+/) : []))
-    for (
-      const word
-        of "CUSTOMER CUSTOMER-ORDER ORDER-LINE PRODUCT-ITEM SALES-INVOICE POSTAL-ADDRESS CARD-PAYMENT SUPPORT-TICKET places contains names receives has makes opens"
-          .split(" ")
-    ) expect(drawn).toContain(word)
-  })
+        390
+      )
+      expect(scene.fit.form).toBe("stacked")
+      expect(scene.width * scene.fit.scale).toBeLessThanOrEqual(390)
+      expect(problems.filter((p) => p.severity !== "info")).toEqual([])
+      const boxes = scene.marks.filter((m) => m._tag === "Rect" && m.role === "node")
+      const middles = boxes.map((m) => (m._tag === "Rect" ? m.x + m.width / 2 : 0))
+      expect(Math.max(...middles) - Math.min(...middles)).toBeLessThan(2)
+      const right = Math.max(...boxes.map((m) => (m._tag === "Rect" ? m.x + m.width : 0)))
+      const xs = scene.marks.flatMap((m) =>
+        m._tag === "Path" && m.role === "edge" ? m.outline.points.filter((_, i) => i % 2 === 0) : []
+      )
+      expect(Math.max(...xs)).toBeGreaterThan(right)
+      const drawn = scene.marks.flatMap((m) => (m._tag === "Text" ? m.lines.join(" ").split(/\s+/) : []))
+      for (
+        const word
+          of "CUSTOMER CUSTOMER-ORDER ORDER-LINE PRODUCT-ITEM SALES-INVOICE POSTAL-ADDRESS CARD-PAYMENT SUPPORT-TICKET places contains names receives has makes opens"
+            .split(" ")
+      ) expect(drawn).toContain(word)
+    }))
 })

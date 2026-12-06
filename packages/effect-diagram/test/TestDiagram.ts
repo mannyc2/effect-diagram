@@ -38,11 +38,15 @@ export class Asserts<M, E = M> {
     return problems.map((p) => p.code)
   }
 
-  static box(scene: Scene.Scene, id: string): Scene.Box {
+  static mark(scene: Scene.Scene, id: string): Scene.Mark {
     const mark = scene.marks.find((k) => k.id === id)
     if (mark === undefined) fail(`expected mark ${id} in scene`)
     assertDefined(mark)
-    return Scene.bounds([mark])
+    return mark
+  }
+
+  static box(scene: Scene.Scene, id: string): Scene.Box {
+    return Scene.bounds([Asserts.mark(scene, id)])
   }
 
   reading() {
@@ -122,6 +126,10 @@ export class Asserts<M, E = M> {
           })
         )
     }
+  }
+
+  mark(scene: Scene.Scene, id: string): Scene.Mark {
+    return Asserts.mark(scene, id)
   }
 
   box(scene: Scene.Scene, id: string): Scene.Box {

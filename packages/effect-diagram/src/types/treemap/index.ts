@@ -14,7 +14,7 @@ import * as Diagram from "../../Diagram.ts"
 import { describe, drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
-export { Model, Node } from "./model.ts"
+export * from "./model.ts"
 export type { Treemap as Model_ } from "./model.ts"
 
 export const Treemap = /*#__PURE__*/ (() =>
@@ -24,7 +24,7 @@ export const Treemap = /*#__PURE__*/ (() =>
     guide: {
       use: "Sizes of the parts of a whole, nested: a budget by department, disk use by folder, sales by region.",
       avoid:
-        "Nesting without sizes (use treeView or mindmap); shares of one level (use pie); change over time (use xyChart).",
+        "Nesting without sizes (use treeView or mindmap); shares of one level (use pie); change over time (use xychart).",
       example: {
         title: "Budget",
         valueFormat: "$,",

@@ -17,7 +17,7 @@ import * as Diagram from "../../Diagram.ts"
 import { describe, drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
-export { Link, Model, Node, Sourcing } from "./model.ts"
+export * from "./model.ts"
 export type { Wardley as Model_ } from "./model.ts"
 
 export const Wardley = /*#__PURE__*/ (() =>

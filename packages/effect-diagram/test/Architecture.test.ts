@@ -1,30 +1,24 @@
-import { describe, expect, it } from "@effect/vitest"
+import { expect, layer } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Mermaid from "effect-diagram/Mermaid"
 import type * as Problem from "effect-diagram/Problem"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
-import { ArchitectureDiagram, Model as ArchitectureModel } from "effect-diagram/types/architecture"
+import { ArchitectureDiagram } from "effect-diagram/types/architecture"
 import type { Model_ as Model } from "effect-diagram/types/architecture"
 import { mermaid } from "effect-diagram/types/architecture/mermaid"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
-import * as Schema from "effect/Schema"
 import docs from "./corpus/architecture-docs.json" with { type: "json" }
+import * as TestDiagram from "./TestDiagram.ts"
 
-const isModel = Schema.is(ArchitectureModel)
-const read = (text: string): Model => {
-  const r = Mermaid.read([mermaid])(text)
-  if (Result.isFailure(r)) throw new Error(JSON.stringify(r.failure.reason))
-  if (!isModel(r.success.model)) throw new Error("reads to a model the type refuses")
-  return r.success.model
-}
+const td = new TestDiagram.Asserts(ArchitectureDiagram, mermaid)
+const reading = td.reading()
+const read = (text: string): Model => reading.succeed(text).model
+const write = td.writing().succeed
 const draw = (model: Model, width = 1440, layout: Model["layout"] = undefined) =>
-  Effect.runSync(
-    Diagram.draw(ArchitectureDiagram)({ ...model, ...(layout && { layout }) }, { width }).pipe(
-      Effect.provide(Testing.fixedText())
-    )
-  )
+  td.drawing().succeedEffect({ ...model, ...(layout && { layout }) }, { width })
+const laws = td.laws()
 const centre = (scene: Scene.Scene, id: string) => {
   const b = Scene.bounds(scene.marks.filter((m) => m.id === id))
   return [b.x + b.width / 2, b.y + b.height / 2] as const
@@ -57,18 +51,10 @@ const SAMPLE = `architecture-beta
   j:R -- L:k
   align row db text`
 
-describe("ArchitectureDiagram", () => {
-  it.effect("passes every law", () =>
-    Effect.gen(function*() {
-      const results = yield* Testing.laws(ArchitectureDiagram)
-      expect(results.filter((r) => !r.ok).map((r) => `${r.law}: ${r.message}`)).toEqual([])
-    }).pipe(Effect.provide(Testing.fixedText())))
+layer(Testing.TestTextMetrics.layer())("ArchitectureDiagram", (it) => {
+  it.effect("passes every law", () => laws.verifyEffect())
 
-  it.effect("the corpus law holds on Mermaid's 6 examples", () =>
-    Effect.gen(function*() {
-      const result = yield* Testing.corpus(mermaid, docs.map((text, i) => ({ name: `architecture #${i}`, text })))
-      expect(result).toEqual({ law: "corpus", ok: true, held: 6, total: 6 })
-    }))
+  it.effect("the corpus law holds on Mermaid's 6 examples", () => laws.verifyCorpusEffect(docs, "architecture", 6))
 
   it("reads groups, services, junctions, edges by their sides, and alignments", () => {
     const m = read(SAMPLE)
@@ -139,77 +125,82 @@ describe("ArchitectureDiagram", () => {
     ])
   })
 
-  it("says a line that runs through a part it does not join, as an overlap", () => {
-    // On the stress engine, which puts each part at its pin and runs its lines straight (the grid routes round parts,
-    // and the manual engine's lines go round them too).
-    const at = (y: number) => [40, 160, 280].map((x, i) => ({ _tag: "Pin" as const, part: "abc".charAt(i), x, y }))
-    const model = (b: number): Model => ({
-      services: [
-        { id: "a", icon: "server", label: "A" },
-        { id: "b", icon: "database", label: "B" },
-        { id: "c", icon: "disk", label: "C" }
-      ],
-      edges: [{ from: "a", fromSide: "right", to: "c", toSide: "left", arrow: "to" }],
-      layout: {
-        engine: "stress",
-        rules: [...at(40).filter((r) => r.part !== "b"), ...at(b).filter((r) => r.part === "b")]
-      }
-    })
-    const said = draw(model(40)).problems.map((p) => [p.code, p.at, p.related])
-    expect(said).toEqual([["overlap", "/edges/a->c", ["services/b"]]])
-    // Out of the line's way, b is no stop on it, and nothing is said.
-    expect(draw(model(200)).problems).toEqual([])
-  })
-
-  it("places parts by their edges' sides and groups whole, and its lines cross no labels at 390, 768 or 1440", () => {
-    // #0: db:L -- R:server puts the server left of the database, disk1:T -- B:server the disk under the server.
-    const { scene } = draw(read(docs[0] ?? ""))
-    const [server, db, disk1] = ["services/server", "services/db", "services/disk1"].map((id) => centre(scene, id))
-    expect(server?.[0]).toBeLessThan(db?.[0] ?? NaN)
-    expect(server?.[1]).toBeCloseTo(db?.[1] ?? NaN)
-    expect(disk1?.[0]).toBeCloseTo(server?.[0] ?? NaN)
-    expect(disk1?.[1]).toBeGreaterThan(server?.[1] ?? NaN)
-    // #3: the columns line up across groups, as its `align column` lines across them ask.
-    const three = draw(read(docs[3] ?? "")).scene
-    expect(centre(three, "services/src_b")[0]).toBeCloseTo(centre(three, "services/db_two")[0])
-    expect(centre(three, "services/db_two")[0]).toBeCloseTo(centre(three, "services/brief")[0])
-    const found = [390, 768, 1440].flatMap((width) =>
-      docs.flatMap((text, i) => {
-        const drawn = draw(read(text), width)
-        const said = drawn.problems.filter((p) => !["unknown-shape", "wrapped"].includes(p.code))
-        return [...crossings(drawn.scene), ...said.map((p) => p.code)].map((s) => `#${i}@${width} ${s}`)
+  it.effect("says a line that runs through a part it does not join, as an overlap", () =>
+    Effect.gen(function*() {
+      // On the stress engine, which puts each part at its pin and runs its lines straight (the grid routes round parts,
+      // and the manual engine's lines go round them too).
+      const at = (y: number) => [40, 160, 280].map((x, i) => ({ _tag: "Pin" as const, part: "abc".charAt(i), x, y }))
+      const model = (b: number): Model => ({
+        services: [
+          { id: "a", icon: "server", label: "A" },
+          { id: "b", icon: "database", label: "B" },
+          { id: "c", icon: "disk", label: "C" }
+        ],
+        edges: [{ from: "a", fromSide: "right", to: "c", toSide: "left", arrow: "to" }],
+        layout: {
+          engine: "stress",
+          rules: [...at(40).filter((r) => r.part !== "b"), ...at(b).filter((r) => r.part === "b")]
+        }
       })
-    )
-    expect(found).toEqual([])
-  })
+      const said = (yield* draw(model(40))).problems.map((p) => [p.code, p.at, p.related])
+      expect(said).toEqual([["overlap", "/edges/a->c", ["services/b"]]])
+      // Out of the line's way, b is no stop on it, and nothing is said.
+      expect((yield* draw(model(200))).problems).toEqual([])
+    }))
 
-  it("draws icons in squares, a pack's icon the look lacks as a card, reported, and junctions as dots", () => {
-    const { problems, scene } = draw(read(docs[5] ?? ""))
-    expect(problems.map((p) => [p.code, p.severity, p.at])).toEqual([
-      ["unknown-shape", "warning", "/services/db/icon"],
-      ["unknown-shape", "warning", "/services/disk1/icon"],
-      ["unknown-shape", "warning", "/services/disk2/icon"],
-      ["unknown-shape", "warning", "/services/server/icon"],
-      ["unknown-shape", "warning", "/groups/api/icon"]
-    ])
-    expect(scene.marks.some((m) => m.id === "groups/api#icon0")).toBe(true)
-    // #4: both lines through a junction meet at its dot, from opposite sides.
-    const four = draw(read(docs[4] ?? "")).scene
-    const dot = centre(four, "junctions/junctionCenter")
-    const ends = ["edges/left_disk->junctionCenter", "edges/junctionCenter->junctionRight"].map((id) => {
-      const m = four.marks.find((k) => k.id === id)
-      const p = m?._tag === "Path" ? m.outline.points : []
-      return id.endsWith("junctionCenter") ? [p.at(-2), p.at(-1)] : [p[0], p[1]]
-    })
-    expect(ends.map(([x, y]) => [Math.abs((x ?? 0) - dot[0]) <= 6, Math.abs((y ?? 0) - dot[1]) < 0.5])).toEqual([
-      [true, true],
-      [true, true]
-    ])
-  })
+  it.effect("places parts by their edges' sides and groups whole, and its lines cross no labels at 390, 768 or 1440", () =>
+    Effect.gen(function*() {
+      // #0: db:L -- R:server puts the server left of the database, disk1:T -- B:server the disk under the server.
+      const { scene } = yield* draw(read(docs[0] ?? ""))
+      const [server, db, disk1] = ["services/server", "services/db", "services/disk1"].map((id) => centre(scene, id))
+      expect(server?.[0]).toBeLessThan(db?.[0] ?? NaN)
+      expect(server?.[1]).toBeCloseTo(db?.[1] ?? NaN)
+      expect(disk1?.[0]).toBeCloseTo(server?.[0] ?? NaN)
+      expect(disk1?.[1]).toBeGreaterThan(server?.[1] ?? NaN)
+      // #3: the columns line up across groups, as its `align column` lines across them ask.
+      const three = (yield* draw(read(docs[3] ?? ""))).scene
+      expect(centre(three, "services/src_b")[0]).toBeCloseTo(centre(three, "services/db_two")[0])
+      expect(centre(three, "services/db_two")[0]).toBeCloseTo(centre(three, "services/brief")[0])
+      const found: Array<string> = []
+      for (const width of [390, 768, 1440]) {
+        for (const [i, text] of docs.entries()) {
+          const drawn = yield* draw(read(text), width)
+          const said = drawn.problems.filter((p) => !["unknown-shape", "wrapped"].includes(p.code))
+          found.push(...[...crossings(drawn.scene), ...said.map((p) => p.code)].map((s) => `#${i}@${width} ${s}`))
+        }
+      }
+      expect(found).toEqual([])
+    }))
 
-  it("routes a line the square way would run through a part round it by the gaps, at 390 and 1440", () => {
-    // Each import enters its right side, and the grid puts one import right of another: Motion in Diagram's way.
-    const model = read(`architecture-beta
+  it.effect("draws icons in squares, a pack's icon the look lacks as a card, reported, and junctions as dots", () =>
+    Effect.gen(function*() {
+      const { problems, scene } = yield* draw(read(docs[5] ?? ""))
+      expect(problems.map((p) => [p.code, p.severity, p.at])).toEqual([
+        ["unknown-shape", "warning", "/services/db/icon"],
+        ["unknown-shape", "warning", "/services/disk1/icon"],
+        ["unknown-shape", "warning", "/services/disk2/icon"],
+        ["unknown-shape", "warning", "/services/server/icon"],
+        ["unknown-shape", "warning", "/groups/api/icon"]
+      ])
+      expect(scene.marks.some((m) => m.id === "groups/api#icon0")).toBe(true)
+      // #4: both lines through a junction meet at its dot, from opposite sides.
+      const four = (yield* draw(read(docs[4] ?? ""))).scene
+      const dot = centre(four, "junctions/junctionCenter")
+      const ends = ["edges/left_disk->junctionCenter", "edges/junctionCenter->junctionRight"].map((id) => {
+        const m = four.marks.find((k) => k.id === id)
+        const p = m?._tag === "Path" ? m.outline.points : []
+        return id.endsWith("junctionCenter") ? [p.at(-2), p.at(-1)] : [p[0], p[1]]
+      })
+      expect(ends.map(([x, y]) => [Math.abs((x ?? 0) - dot[0]) <= 6, Math.abs((y ?? 0) - dot[1]) < 0.5])).toEqual([
+        [true, true],
+        [true, true]
+      ])
+    }))
+
+  it.effect("routes a line the square way would run through a part round it by the gaps, at 390 and 1440", () =>
+    Effect.gen(function*() {
+      // Each import enters its right side, and the grid puts one import right of another: Motion in Diagram's way.
+      const model = read(`architecture-beta
   group ui(server)[ui]
   group public(cloud)[Public modules]
   group internal(disk)[internal]
@@ -226,22 +217,25 @@ describe("ArchitectureDiagram", () => {
   view:L --> R:motion
   view:L --> R:scene
   view:L --> R:text`)
-    for (const width of [390, 1440]) {
-      const { problems, scene } = draw(model, width)
-      expect(problems.map((p) => p.code)).toEqual([])
-      expect(crossings(scene)).toEqual([])
-      // Into the right side of the part beside Motion, from the gap between them.
-      const line = scene.marks.find((m) => m.id === "edges/view->diagram")
-      const [motion, diagram] = ["services/motion", "services/diagram"].map((id) => centre(scene, id))
-      const q = line?._tag === "Path" ? line.outline.points : []
-      expect(motion?.[0]).toBeGreaterThan(diagram?.[0] ?? NaN)
-      expect(q.at(-2)).toBeLessThan(motion?.[0] ?? NaN)
-    }
-  })
+      for (const width of [390, 1440]) {
+        const { problems, scene } = yield* draw(model, width)
+        expect(problems.map((p) => p.code)).toEqual([])
+        expect(crossings(scene)).toEqual([])
+        // Into the right side of the part beside Motion, from the gap between them.
+        const line = scene.marks.find((m) => m.id === "edges/view->diagram")
+        const [motion, diagram] = ["services/motion", "services/diagram"].map((id) => centre(scene, id))
+        const q = line?._tag === "Path" ? line.outline.points : []
+        expect(motion?.[0]).toBeGreaterThan(diagram?.[0] ?? NaN)
+        expect(q.at(-2)).toBeLessThan(motion?.[0] ?? NaN)
+      }
+    }))
 
-  it("draws the narrow form's lines down its flow, none back through a service it joins, those joined to nothing a rank each", () => {
-    // A row of left-to-right sides too long for 390 px, and three services joined to nothing.
-    const model = read(`architecture-beta
+  it.effect(
+    "draws the narrow form's lines down its flow, none back through a service it joins, those joined to nothing a rank each",
+    () =>
+      Effect.gen(function*() {
+        // A row of left-to-right sides too long for 390 px, and three services joined to nothing.
+        const model = read(`architecture-beta
   service a(internet)[Browser tab]
   service b(server)[Edge proxy]
   service c(server)[Web server]
@@ -260,51 +254,71 @@ describe("ArchitectureDiagram", () => {
   e:R --> L:f
   c:B --> T:g
   g:R --> L:h`)
-    const { problems, scene } = draw(model, 390)
-    expect(scene.fit.form).toBe("narrow")
-    expect(scene.width * scene.fit.scale).toBeLessThanOrEqual(390)
-    expect(problems.filter((p) => p.code !== "form-changed").map((p) => p.code)).toEqual([])
-    // No line crosses a title, its ends' included, nor runs inside the icon of a service it joins.
-    expect(crossings(scene)).toEqual([])
-    const inside = scene.marks.flatMap((l) => {
-      if (l._tag !== "Path" || l.role !== "edge" || l.id.includes("#")) return []
-      const at = Array.from({ length: 97 }, (_, i) => Scene.pointAt(Scene.outline(l), { share: i / 96 }).point)
-      return (l.part ?? "").replace("edges/", "").split("->").flatMap((end) => {
-        const b = Scene.bounds(scene.marks.filter((m) => m.id === `services/${end}`))
-        const hit = at.some((p) =>
-          p.x > b.x + 2 && p.x < b.x + b.width - 2 && p.y > b.y + 2 && p.y < b.y + b.height - 2
-        )
-        return hit ? [`${l.id} in services/${end}`] : []
+        const { problems, scene } = yield* draw(model, 390)
+        expect(scene.fit.form).toBe("narrow")
+        expect(scene.width * scene.fit.scale).toBeLessThanOrEqual(390)
+        expect(problems.filter((p) => p.code !== "form-changed").map((p) => p.code)).toEqual([])
+        // No line crosses a title, its ends' included, nor runs inside the icon of a service it joins.
+        expect(crossings(scene)).toEqual([])
+        const inside = scene.marks.flatMap((l) => {
+          if (l._tag !== "Path" || l.role !== "edge" || l.id.includes("#")) return []
+          const at = Array.from({ length: 97 }, (_, i) => Scene.pointAt(Scene.outline(l), { share: i / 96 }).point)
+          return (l.part ?? "").replace("edges/", "").split("->").flatMap((end) => {
+            const b = Scene.bounds(scene.marks.filter((m) => m.id === `services/${end}`))
+            const hit = at.some((p) =>
+              p.x > b.x + 2 && p.x < b.x + b.width - 2 && p.y > b.y + 2 && p.y < b.y + b.height - 2
+            )
+            return hit ? [`${l.id} in services/${end}`] : []
+          })
+        })
+        expect(inside).toEqual([])
+        // Joined to nothing, each in a rank of its own, not side by side in the first.
+        const ys = ["i", "j", "k"].map((id) => Math.round(centre(scene, `services/${id}`)[1]))
+        expect(new Set(ys).size).toBe(3)
       })
-    })
-    expect(inside).toEqual([])
-    // Joined to nothing, each in a rank of its own, not side by side in the first.
-    const ys = ["i", "j", "k"].map((id) => Math.round(centre(scene, `services/${id}`)[1]))
-    expect(new Set(ys).size).toBe(3)
-  })
+  )
 
-  it("draws with each of its engines, the sides handed only to those that read them", () => {
-    const model = read(docs[1] ?? "")
-    const found = ["grid", "layered", "stress", "manual"].map((engine) => {
-      const { problems, scene } = draw(model, 1440, { ...model.layout, engine })
-      const drawn = scene.marks.filter((m) => m.role === "node" && m.id.startsWith("services/")).length
-      return [engine, drawn, problems.filter((p) => p.code === "unhonored").map((p) => p.message)]
-    })
-    // The `align column` line is the author's: an engine that does not honour Align says so.
-    expect(found).toEqual([
-      ["grid", 4, []],
-      ["layered", 4, []],
-      ["stress", 4, []],
-      ["manual", 4, ["the manual engine does not honour Align"]]
-    ])
-  })
+  it.effect("draws with each of its engines, the sides handed only to those that read them", () =>
+    Effect.gen(function*() {
+      const model = read(docs[1] ?? "")
+      const found: Array<readonly [string, number, Array<string>]> = []
+      for (const engine of ["grid", "layered", "stress", "manual"]) {
+        const { problems, scene } = yield* draw(model, 1440, { ...model.layout, engine })
+        const drawn = scene.marks.filter((m) => m.role === "node" && m.id.startsWith("services/")).length
+        found.push([engine, drawn, problems.filter((p) => p.code === "unhonored").map((p) => p.message)])
+      }
+      // The `align column` line is the author's: an engine that does not honour Align says so.
+      expect(found).toEqual([
+        ["grid", 4, []],
+        ["layered", 4, []],
+        ["stress", 4, []],
+        ["manual", 4, ["the manual engine does not honour Align"]]
+      ])
+    }))
 
   it("writes what it reads", () => {
     const m = read(SAMPLE)
-    const written = Mermaid.write(mermaid)(m)
+    const written = write(m)
     expect(written.problems).toEqual([])
     expect(read(written.text)).toEqual(m)
     const odd = { ...m, layout: { rules: [{ _tag: "Align", targets: ["db", "text"], axis: "y" }] } } as const
-    expect(read(Mermaid.write(mermaid)(odd).text)).toEqual(odd)
+    expect(read(write(odd).text)).toEqual(odd)
+  })
+
+  it("matches qualified collection/id targets in Align rules without duplicating already-listed parts", () => {
+    const base = {
+      services: [{ id: "db" }, { id: "api" }],
+      junctions: [{ id: "db" }],
+      edges: []
+    }
+    const check = (targets: ReadonlyArray<string>) =>
+      Diagram.problems(ArchitectureDiagram)({
+        ...base,
+        layout: { rules: [{ _tag: "Align", targets, axis: "x" }] }
+      })[0]?.fix?.[0]
+    expect(check(["db", "services/ap"])).toMatchObject({ op: "replace", value: "services/api" })
+    expect(check(["services/db", "junctions/dc"])).toMatchObject({ op: "replace", value: "junctions/db" })
+    expect(check(["services/db", "zz"])).toMatchObject({ op: "remove", path: "/layout/rules/0" })
+    expect(check(["db", "services/zz"])).toMatchObject({ op: "remove", path: "/layout/rules/0" })
   })
 })

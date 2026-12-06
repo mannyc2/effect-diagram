@@ -78,7 +78,7 @@ export interface Table {
   readonly kern: (left: number, right: number) => number
 }
 
-// @effect-diagnostics-next-line schemaClassMissingBrand:off
+// @effect-diagnostics-next-line schemaClassMissingBrand:off -- tagged error class discriminated by _tag
 export class FontError extends /*#__PURE__*/ Schema.TaggedError<FontError>()("FontError", {
   family: Schema.String,
   reason: Schema.String
@@ -105,21 +105,29 @@ export const fromTables: (tables: ReadonlyMap<string, Table>) => Measure = Plain
 /** Wraps a label at `maxWidth` with any width function; shared by every layer. */
 export const wrap: (run: Run, width: (text: string) => number) => ReadonlyArray<string> = Plain.wrap
 
+const DATA_FONT = /^data:font\/(?:woff2|woff|ttf|otf|sfnt);base64,[A-Za-z0-9+/]+={0,2}$/i
+
 /** Measures with tables: plain loops, identical everywhere. */
 export const layerTables: Layer.Layer<TextMetrics, never, Fonts> = /*#__PURE__*/ Layer.effect(
   TextMetrics,
   /*#__PURE__*/ Effect.gen(function*() {
     const fonts = yield* Fonts
     return TextMetrics.of({
-      prepare: (list) =>
-        Effect.map(
+      prepare: (list) => {
+        const unique = new Map<string, Font>()
+        for (const font of list) {
+          const prev = unique.get(font.family)
+          if (prev === undefined || (prev.src === undefined && font.src !== undefined)) unique.set(font.family, font)
+        }
+        return Effect.map(
           Effect.forEach(
-            [...new Map(list.map((font) => [font.family, font])).values()],
+            [...unique.values()],
             (font) => Effect.map(fonts.table(font), (table) => [font.family, table] as const),
-            { concurrency: 1 }
+            { concurrency: "unbounded" }
           ),
           (entries) => Plain.fromTables(new Map(entries))
         )
+      }
     })
   })
 )
@@ -130,12 +138,18 @@ export const layerCanvas: Layer.Layer<TextMetrics> = /*#__PURE__*/ Layer.succeed
   /*#__PURE__*/ TextMetrics.of({ prepare: () => Effect.sync(Plain.canvas) })
 )
 
-/** The bundled default face, no files, no network. */
+/** The bundled default face, no files, no network. Inlines Geist only for the Geist family and validates data URLs. */
 export const layerFontsBuiltin: Layer.Layer<Fonts> = /*#__PURE__*/ Layer.succeed(
   Fonts,
   /*#__PURE__*/ Fonts.of({
     table: () => Effect.succeed(Plain.builtin),
-    inline: (font) => Effect.succeed(font.src?.startsWith("data:") === true ? font : { ...font, src: geist.src })
+    inline: (font) => {
+      if (font.src !== undefined && DATA_FONT.test(font.src)) return Effect.succeed(font)
+      if (font.family === geist.family) return Effect.succeed({ ...font, src: geist.src })
+      if (font.src === undefined) return Effect.succeed(font)
+      const { src: _, ...rest } = font
+      return Effect.succeed(rest)
+    }
   })
 )
 

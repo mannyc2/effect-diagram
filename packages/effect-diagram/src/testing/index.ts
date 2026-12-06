@@ -100,8 +100,7 @@ export const TestTextMetrics = {
 /** Alias for `TestTextMetrics.layer`. */
 export const fixedText = (advance = 8): Layer.Layer<Text.TextMetrics> => Layer.succeed(Text.TextMetrics, fixed(advance))
 
-const encode = <M, E>(diagram: Diagram.Diagram<M, E>, model: M): unknown =>
-  Result.getOrElse(Schema.encodeUnknownResult(diagram)(model), () => model)
+const encode = <M, E>(diagram: Diagram.Diagram<M, E>, model: M): unknown => Check.encode(diagram, model)
 
 /**
  * Applies the first error's fix until none is left: a duplicate is renamed, a reference retargets to the nearest id
@@ -405,8 +404,9 @@ export const patchInverse = <M, E>(diagram: Diagram.Diagram<M, E>, options?: Law
         const patch = Patch.diff(diagram)(before, after)
         const at = { before, after, patch }
         const inverse = Patch.invert(diagram)(before, patch)
+        if (Result.isFailure(inverse)) return fail(at, `the inverse failed: ${explain(inverse.failure)}`)
         const bad = step(before, patch, after, "diff", at) ??
-          step(after, inverse, before, "inverse", { ...at, inverse })
+          step(after, inverse.success, before, "inverse", { ...at, inverse: inverse.success })
         if (bad) return bad
       }
     }))

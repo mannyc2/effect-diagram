@@ -60,7 +60,12 @@ it("serves guide, check, draw and edit; draw answers with a PNG to look at; mist
     expect(image).toMatchObject({ type: "image", mimeType: "image/png" })
     expect(Buffer.from(image.data, "base64").subarray(1, 4).toString()).toBe("PNG")
     const answer = JSON.parse(text.text)
-    expect(answer).toEqual({ problems: [], words: expect.stringMatching(/^A flowchart/), ref: expect.any(String) })
+    expect(answer).toEqual({
+      _tag: "Png",
+      problems: [],
+      words: expect.stringMatching(/^A flowchart/),
+      ref: expect.any(String)
+    })
     const checked = await mcp.call("tools/call", { name: "check", arguments: { diagram: { ref: answer.ref } } })
     expect(checked.result.structuredContent).toMatchObject({ ok: true, type: "flowchart", problems: [] })
     const edited = await mcp.call("tools/call", {

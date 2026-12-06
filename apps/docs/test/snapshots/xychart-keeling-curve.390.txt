@@ -6,7 +6,7 @@ grid #dfe3e8 #2c3136
 strong #202730 #dadee5
 text #1a2028 #eceff2
 text2 #535c66 #b5bbc2
-title Text 16 37.1 start "CO₂ at Mauna Loa" widths=184.6 font=20/600 "Geist ED" fill=text
+title Text 16 37.1 start "CO₂ at Mauna Loa" widths=176.6 font=20/600 "Geist ED" fill=text
 series/#0.swatch Path 16 68 20 68 24 68 28 68 fill=none stroke=accent strokeWidth=2
 series/#0.text Text 36 72.3 start "Monthly mean" widths=81.2 font=12/500 "Geist ED" fill=text2
 series/#1.swatch Path 137.2 68 141.2 68 145.2 68 149.2 68 fill=none stroke=strong strokeWidth=2

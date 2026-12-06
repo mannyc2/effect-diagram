@@ -82,10 +82,10 @@ export interface Lint<in M> {
 }
 
 /** What an agent reads before writing a model of this type (d4); `toJsonSchema` supplies the schema. */
-export interface Guide {
+export interface Guide<out M = unknown> {
   readonly use: string
   readonly avoid: string
-  readonly example: unknown
+  readonly example: M
 }
 
 /**
@@ -99,6 +99,7 @@ export interface Drawable<M> {
   readonly forms: ReadonlyArray<Fit.Form<M>>
   readonly engines: ReadonlyArray<Layout.Engine>
   readonly lint?: ReadonlyArray<Lint<M>> | undefined
+  readonly describe?: ((model: M) => string) | undefined
 }
 
 /** A type's reading of a table (`Data.csv`): header and rows as text in, a model input out, which the Schema checks. */
@@ -112,7 +113,7 @@ export interface Members<M> extends Drawable<M> {
   readonly catalog: Part.Catalog
   readonly lint: ReadonlyArray<Lint<M>>
   readonly describe: ((model: M) => string) | undefined
-  readonly guide: Guide
+  readonly guide: Guide<M>
   readonly table: Table | undefined
   readonly drag: Drag.Override<M> | undefined
   /** The type's own problem codes, empty when none: each problem it raises has one of them or a built-in one. */
@@ -143,7 +144,7 @@ export interface Options<M> {
   readonly engines?: ReadonlyArray<Layout.Engine> | undefined
   readonly lint?: ReadonlyArray<Lint<M>> | undefined
   readonly describe?: ((model: M) => string) | undefined
-  readonly guide: { readonly use: string; readonly avoid: string; readonly example: M }
+  readonly guide: Guide<M>
   /** How a table maps onto the model; absent, columns map onto the first collection's fields by header. */
   readonly table?: Table | undefined
   /** The type's own drags over the generated ones (`Drag.generate`); absent, the generated `all`. */
@@ -153,9 +154,9 @@ export interface Options<M> {
 }
 
 export const make: {
-  // oxlint-disable-next-line typescript/no-explicit-any -- declared
+  // oxlint-disable-next-line typescript/no-explicit-any -- Codec's encoded type E is invariant; accepts any sync Codec<M, E>
   <M>(options: Options<M>): <S extends Schema.Codec<M, any>>(model: S) => S & Members<M>
-  // oxlint-disable-next-line typescript/no-explicit-any -- declared
+  // oxlint-disable-next-line typescript/no-explicit-any -- Codec's M and E are invariant; constrains RD = RE = never
   <S extends Schema.Codec<any, any>>(model: S, options: Options<S["Type"]>): S & Members<S["Type"]>
 } = /*#__PURE__*/ dual(2, <S extends Schema.Top>(model: S, options: Options<S["Type"]>) => {
   const self = model.annotate({})

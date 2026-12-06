@@ -16,20 +16,7 @@ import { lint } from "./check.ts"
 import { describe, drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
-export {
-  Activation,
-  Block,
-  Box,
-  Branch,
-  kinds,
-  Message,
-  Model,
-  Note,
-  Numbering,
-  Options,
-  Participant,
-  Step
-} from "./model.ts"
+export * from "./model.ts"
 export type { Sequence as Model_ } from "./model.ts"
 
 export const Sequence = /*#__PURE__*/ (() =>
@@ -40,7 +27,7 @@ export const Sequence = /*#__PURE__*/ (() =>
     // dprint-ignore: a table, one row per code
     codes: [
       { code: "sequence/split-block", severity: "error", summary: "A step in a block that ended before it: a block holds the steps right after it.", fix: "puts the step in the block open there, or out of any block" },
-      { code: "sequence/not-a-block", severity: "error", summary: "A step in a block that no earlier step opens.", fix: "puts the step in the block open there, or out of any block" },
+      { code: "sequence/not-a-block", severity: "error", summary: "A step in a block that no earlier step opens." },
       { code: "sequence/wrong-branch", severity: "error", summary: "A branch in a block that does not take it: else belongs in an alt, and in a par, option in a critical.", fix: "makes it the branch its block takes" },
       { code: "sequence/created-twice", severity: "error", summary: "A message creates a participant that took part before it.", fix: "removes the create" },
       { code: "sequence/inactive", severity: "error", summary: "A deactivation of a participant with no activation to end.", fix: "removes the message's deactivate" },

@@ -7,82 +7,70 @@
  * @since 1.0.0
  */
 import * as Schema from "effect/Schema"
-import * as Diagram from "../../Diagram.ts"
+import * as M from "../../internal/model.ts"
 import * as Part from "../../Part.ts"
 
-const Percent = /*#__PURE__*/ Schema.Finite.check(/*#__PURE__*/ Schema.isBetween({ minimum: 0, maximum: 100 }))
+const Percent = /*#__PURE__*/ M.numRange(0, 100)
 const Place = { visibility: Percent, evolution: Percent }
+const Dim = /*#__PURE__*/ M.numRange(200, 10000)
 
 export const Sourcing = /*#__PURE__*/ Schema.Literals(["build", "buy", "outsource", "market"])
 
 export const Node = /*#__PURE__*/ (() =>
-  Schema.Struct({
+  M.struct({
     id: Part.Id,
-    label: Schema.optionalKey(Schema.String),
+    label: M.str,
     /** An anchor is the user need the map starts from; absent, a component. */
-    kind: Schema.optionalKey(Schema.Literals(["anchor", "component"])),
+    kind: M.optLit(["anchor", "component"]),
     ...Place,
     /** The component whose pipeline this is a part of: drawn in its box, at its own evolution. */
-    pipeline: Schema.optionalKey(Part.ref("nodes", { parent: true })),
+    pipeline: M.optRef("nodes", true),
     /** Where it is heading: drawn as a dashed arrow to its evolution then. */
-    evolve: Schema.optionalKey(Percent),
+    evolve: M.opt(Percent),
     /** It resists change: a bar beside it. */
-    inertia: Schema.optionalKey(Schema.Boolean),
-    sourcing: Schema.optionalKey(Sourcing),
+    inertia: M.bool,
+    sourcing: M.opt(Sourcing),
     /** Moves the label from the dot, in px (Mermaid's `label [x, y]`). */
-    labelOffset: Schema.optionalKey(Schema.Struct({ x: Schema.Finite, y: Schema.Finite }))
-  }).annotate({ identifier: "WardleyNode", description: "An anchor, a component or a part of a pipeline" }))()
+    labelOffset: M.opt(Schema.Struct({ x: Schema.Finite, y: Schema.Finite }))
+  }, ["WardleyNode", "An anchor, a component or a part of a pipeline"]))()
 
 export const Link = /*#__PURE__*/ (() =>
-  Schema.Struct({
+  M.struct({
     /** Optional: a link without an id is keyed `from->to` (`#2` for repeats). */
-    id: Schema.optionalKey(Part.Id),
-    from: Part.ref("nodes", { end: "from" }),
-    to: Part.ref("nodes", { end: "to" }),
-    label: Schema.optionalKey(Schema.String),
-    dashed: Schema.optionalKey(Schema.Boolean),
+    id: M.idOpt,
+    ...M.ends("nodes"),
+    label: M.str,
+    dashed: M.bool,
     /** Which way what it carries moves: arrowheads at `to`, at `from`, or both. */
-    flow: Schema.optionalKey(Schema.Literals(["forward", "backward", "bidirectional"]))
-  }).annotate({ identifier: "WardleyLink", description: "What a node needs" }))()
+    flow: M.optLit(["forward", "backward", "bidirectional"])
+  }, ["WardleyLink", "What a node needs"]))()
 
 const placed = <F extends Schema.Struct.Fields>(fields: F, identifier: string) =>
-  Schema.Struct({ id: Schema.optionalKey(Part.Id), ...fields, ...Place }).annotate({ identifier })
+  Schema.Struct({ id: M.idOpt, ...fields, ...Place }).annotate({ identifier })
 
-export const Model = /*#__PURE__*/ (() =>
-  Schema.Struct({
-    ...Diagram.fields,
+const _Model = /*#__PURE__*/ (() =>
+  M.model({
     nodes: Part.collection(Node, { role: "node", label: "label" }),
     links: Part.collection(Link, { role: "edge", label: "label" }),
-    notes: Schema.optionalKey(Part.collection(placed({ text: Schema.String }, "WardleyNote"), {
-      role: "note",
-      label: "text"
-    })),
-    annotations: Schema.optionalKey(
-      Part.collection(placed({ number: Schema.Int, text: Schema.optionalKey(Schema.String) }, "WardleyAnnotation"), {
+    notes: M.opt(Part.collection(placed({ text: Schema.String }, "WardleyNote"), { role: "note", label: "text" })),
+    annotations: M.opt(
+      Part.collection(placed({ number: M.intRange(1), text: M.str }, "WardleyAnnotation"), {
         role: "note",
         label: "text"
       })
     ),
     /** Where the list of annotations goes; under the map when absent. */
-    annotationsAt: Schema.optionalKey(Schema.Struct(Place)),
+    annotationsAt: M.opt(Schema.Struct(Place)),
     /** Arrows that speed evolution (accelerators) or slow it. */
-    forces: Schema.optionalKey(
-      Part.collection(placed({ name: Schema.String, slows: Schema.optionalKey(Schema.Boolean) }, "WardleyForce"), {
-        role: "item",
-        label: "name"
-      })
+    forces: M.opt(
+      Part.collection(placed({ name: Schema.String, slows: M.bool }, "WardleyForce"), { role: "item", label: "name" })
     ),
     /** The stages of evolution across the bottom, each ending at `boundary` (0 to 1) when every one says; absent, the usual four. */
-    stages: Schema.optionalKey(Schema.Array(Schema.Struct({
-      name: Schema.String,
-      boundary: Schema.optionalKey(Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 1 })))
-    }))),
+    stages: M.opt(Schema.Array(Schema.Struct({ name: Schema.String, boundary: M.px(0, 1) }))),
     /** The map's size in px, margins included (Mermaid's `size`); absent, 900 by 600. */
-    size: Schema.optionalKey(Schema.Struct({
-      width: Schema.Finite.check(Schema.isBetween({ minimum: 200, maximum: 10000 })),
-      height: Schema.Finite.check(Schema.isBetween({ minimum: 200, maximum: 10000 }))
-    })),
-    showGrid: Schema.optionalKey(Schema.Boolean)
-  }).check(Part.acyclic("nodes", "pipeline")).annotate({ identifier: "Wardley", title: "Wardley map" }))()
+    size: M.opt(Schema.Struct({ width: Dim, height: Dim })),
+    showGrid: M.bool
+  }, { identifier: "Wardley", title: "Wardley map" }).check(Part.acyclic("nodes", "pipeline")))()
 
-export type Wardley = typeof Model.Type
+export interface Wardley extends M.Of<typeof _Model> {}
+export const Model: Schema.Codec<Wardley, unknown> = _Model

@@ -5,30 +5,30 @@
  *
  * @since 1.0.0
  */
-import * as Schema from "effect/Schema"
-import * as Diagram from "../../Diagram.ts"
+import type * as Schema from "effect/Schema"
+import * as M from "../../internal/model.ts"
 import * as Part from "../../Part.ts"
 
 export const Entry = /*#__PURE__*/ (() =>
-  Schema.Struct({
+  M.struct({
     id: Part.Id,
     /** The name as written, without a closing slash; absent, the id. */
-    name: Schema.optionalKey(Schema.String),
-    parent: Schema.optionalKey(Part.ref("entries", { parent: true })),
+    name: M.str,
+    parent: M.optRef("entries", true),
     /** Absent, a file. A directory is written with a closing slash and drawn bold. */
-    kind: Schema.optionalKey(Schema.Literals(["file", "directory"])),
+    kind: M.optLit(["file", "directory"]),
     /** An icon name (`logos:react`); kept and written back, not drawn. */
-    icon: Schema.optionalKey(Schema.String),
+    icon: M.str,
     /** Class names for look rules; `highlight` tints the entry. */
-    class: Schema.optionalKey(Schema.String),
+    class: M.str,
     /** Words drawn after the names, muted. */
-    note: Schema.optionalKey(Schema.String)
-  }).annotate({ identifier: "TreeViewEntry", description: "A file or a directory, in the directory it names" }))()
+    note: M.str
+  }, ["TreeViewEntry", "A file or a directory, in the directory it names"]))()
 
-export const Model = /*#__PURE__*/ (() =>
-  Schema.Struct({
-    ...Diagram.fields,
-    entries: Part.collection(Entry, { role: "node", label: "name" })
-  }).check(Part.acyclic("entries", "parent")).annotate({ identifier: "TreeView", title: "Tree view" }))()
+const _Model = /*#__PURE__*/ (() =>
+  M.model({
+    entries: Part.collection(Entry, { role: "node", label: "name", order: true })
+  }, { identifier: "TreeView", title: "Tree view" }).check(Part.acyclic("entries", "parent")))()
 
-export type TreeView = typeof Model.Type
+export interface TreeView extends M.Of<typeof _Model> {}
+export const Model: Schema.Codec<TreeView, unknown> = _Model

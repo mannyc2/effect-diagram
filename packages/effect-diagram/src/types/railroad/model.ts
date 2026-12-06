@@ -9,8 +9,10 @@
  * @since 1.0.0
  */
 import * as Schema from "effect/Schema"
-import * as Diagram from "../../Diagram.ts"
+import * as M from "../../internal/model.ts"
 import * as Part from "../../Part.ts"
+
+export const MAX_DEPTH = 64
 
 export type Node =
   | { readonly type: "terminal"; readonly value: string }
@@ -21,50 +23,58 @@ export type Node =
   | { readonly type: "optional"; readonly element: Node }
   | { readonly type: "repetition"; readonly element: Node; readonly min: number; readonly max?: number }
 
-const said = (description: string) => ({ description })
 const kid = /*#__PURE__*/ Schema.suspend((): Schema.Codec<Node> => Node)
+
+const validRepeat = /*#__PURE__*/ Schema.makeFilter(
+  (r: { readonly min: number; readonly max?: number }) =>
+    r.max === undefined || r.min <= r.max || `repetition min (${r.min}) exceeds max (${r.max})`,
+  { expected: "a repetition with min <= max" }
+)
+
+const withinDepth = /*#__PURE__*/ Schema.makeFilter((root: Node) => {
+  const stack: Array<readonly [Node, number]> = [[root, 0]]
+  while (stack.length > 0) {
+    const top = stack.pop()
+    if (top === undefined) break
+    const [node, depth] = top
+    if (depth > MAX_DEPTH) return `definition exceeds maximum depth ${MAX_DEPTH}`
+    if (node.type === "sequence") { for (const e of node.elements) stack.push([e, depth + 1]) }
+    else if (node.type === "choice") { for (const a of node.alternatives) stack.push([a, depth + 1]) }
+    else if (node.type === "optional" || node.type === "repetition") stack.push([node.element, depth + 1])
+  }
+  return true
+})
 
 export const Node: Schema.Codec<Node> = /*#__PURE__*/ (() =>
   Schema.Union([
-    Schema.Struct({
-      type: Schema.Literal("terminal"),
-      value: Schema.String.annotate(said("Text as written"))
-    }),
-    Schema.Struct({
-      type: Schema.Literal("nonterminal"),
-      name: Schema.String.annotate(said("A rule's name"))
-    }),
-    Schema.Struct({
-      type: Schema.Literal("special"),
-      text: Schema.String.annotate(said("No rule's words"))
-    }),
+    Schema.Struct({ type: Schema.Literal("terminal"), value: M.text("Text as written") }),
+    Schema.Struct({ type: Schema.Literal("nonterminal"), name: M.text("A rule's name") }),
+    Schema.Struct({ type: Schema.Literal("special"), text: M.text("No rule's words") }),
     Schema.Struct({ type: Schema.Literal("sequence"), elements: Schema.Array(kid) }),
     Schema.Struct({ type: Schema.Literal("choice"), alternatives: Schema.Array(kid) }),
     Schema.Struct({ type: Schema.Literal("optional"), element: kid }),
     Schema.Struct({
       type: Schema.Literal("repetition"),
       element: kid,
-      min: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)).annotate(
-        said("The fewest times; 0 skips it")
-      ),
-      max: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)).annotate(said("The most")))
-    })
+      min: M.intRange(0, undefined, "The fewest times; 0 skips it"),
+      max: M.optInt(1, undefined, "The most")
+    }).check(validRepeat)
   ]).annotate({ identifier: "RailroadNode", description: "A piece of a definition" }))()
 
 export const Notation = /*#__PURE__*/ Schema.Literals(["railroad", "ebnf", "abnf", "peg"])
 
 export const Rule = /*#__PURE__*/ (() =>
-  Schema.Struct({
+  M.struct({
     id: Part.Id,
-    name: Schema.String.annotate(said("The rule's name, as nonterminals name it")),
-    definition: Node
-  }).annotate({ identifier: "RailroadRule", description: "A rule: its name and what it stands for" }))()
+    name: M.text("The rule's name, as nonterminals name it"),
+    definition: Node.check(withinDepth)
+  }, ["RailroadRule", "A rule: its name and what it stands for"]))()
 
-export const Model = /*#__PURE__*/ (() =>
-  Schema.Struct({
-    ...Diagram.fields,
-    notation: Schema.optionalKey(Notation.annotate(said("The notation written back: ebnf when absent"))),
-    rules: Part.collection(Rule, { role: "group", label: "name" })
-  }).annotate({ identifier: "Railroad", title: "Railroad diagram" }))()
+const _Model = /*#__PURE__*/ (() =>
+  M.model({
+    notation: M.opt(Notation.annotate(M.said("The notation written back: ebnf when absent"))),
+    rules: Part.collection(Rule, { role: "group", label: "name", order: true })
+  }, { identifier: "Railroad", title: "Railroad diagram" }))()
 
-export type Railroad = typeof Model.Type
+export interface Railroad extends M.Of<typeof _Model> {}
+export const Model: Schema.Codec<Railroad, unknown> = _Model

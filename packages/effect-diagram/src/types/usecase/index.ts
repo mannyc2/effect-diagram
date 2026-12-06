@@ -14,7 +14,7 @@ import * as Diagram from "../../Diagram.ts"
 import { describe, drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
-export { Actor, Boundary, Data, End, Model, Note, Relationship, UseCase } from "./model.ts"
+export * from "./model.ts"
 export type { UseCaseDiagram as Model_ } from "./model.ts"
 
 export const UseCaseDiagram = /*#__PURE__*/ (() =>

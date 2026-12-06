@@ -81,13 +81,17 @@ const tooNarrow = (key: string): Problem.Problem => {
   return { code: "too-narrow", severity: "warning", at, message, fix: [{ op: "remove", path: at }] }
 }
 
-/** A form's restatement, applied to a copy: add, replace and remove; a token names an element by `id` or index. */
+/** A form's restatement, applied to a copy without pulling `effect/JsonPatch` into draw-only pages. */
 const restated = <M>(model: M, patch: Patch.Patch): M => {
   const root = structuredClone(model)
-  const slot = (at: object, t: string) =>
-    !Array.isArray(at) || t === "-" || /^\d+$/.test(t) ? t : String(at.findIndex((e) => e?.id === t))
+  const slot = (at: object, t: string) => {
+    if (!Array.isArray(at)) return t
+    const hit = at.findIndex((e) => Keys.isRec(e) && e["id"] === t)
+    return hit >= 0 ? String(hit) : t === "-" || Keys.isIndex(t) ? t : "-1"
+  }
   for (const op of patch) {
-    const path = Keys.tokens(op.path)
+    const path = Keys.parsePointer(op.path)
+    if (path === undefined || path.length === 0) continue
     const last = path.pop() ?? ""
     let at: unknown = root
     for (const t of path) at = typeof at === "object" && at !== null ? Reflect.get(at, slot(at, t)) : undefined
@@ -157,13 +161,13 @@ export const run = <M>(
     const wanted = wants(a.form)
     const name = a.form.name + (a.tight ? " (tight)" : "") + (a.turn ? " (turned)" : "")
     const settings: Record<string, unknown> = { ...authored }
-    const changes: Array<Scene.Fit["changes"][number]> = []
+    const changes: Array<Patch.Operation> = []
     for (const [key, value] of Object.entries(wanted)) {
       const mine: unknown = Reflect.get(authored, key)
       if (key === "rules" || value === undefined) continue
       if (mine === undefined || (a.turn && key === "direction")) {
         settings[key] = value
-        changes.push({ op: mine === undefined ? "add" : "replace", path: `/layout/${key}`, value })
+        changes.push({ op: mine === undefined ? "add" : "replace", path: `/layout/${key}`, value: Keys.toJson(value) })
       } else if (!Keys.same(mine, value)) blocked.add(key)
     }
     const rules = [...(authored.rules ?? []), ...(wanted.rules ?? [])]

@@ -4,7 +4,7 @@
  *
  * ```ts
  * import { Gantt } from "effect-diagram/types/gantt"
- * const drawn = Diagram.draw(Gantt)({ tasks: [{ id: "a", name: "Build", start: "2026-01-05", duration: "5d" }] })
+ * const drawn = yield* Diagram.draw(Gantt)({ tasks: [{ id: "a", name: "Build", start: "2026-01-05", duration: "5d" }] })
  * ```
  *
  * @since 1.0.0
@@ -13,7 +13,7 @@ import * as Diagram from "../../Diagram.ts"
 import { describe, drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
-export { Duration, Model, Section, Task } from "./model.ts"
+export * from "./model.ts"
 export type { Gantt as Model_ } from "./model.ts"
 export { plan } from "./plan.ts"
 

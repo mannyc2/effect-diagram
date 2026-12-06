@@ -14,7 +14,7 @@ import * as Diagram from "../../Diagram.ts"
 import { describe, drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
-export { Attribute, Cardinality, Entity, Frame, Model, Relationship } from "./model.ts"
+export * from "./model.ts"
 export type { ErDiagram as Model_ } from "./model.ts"
 
 export const ErDiagram = /*#__PURE__*/ (() =>

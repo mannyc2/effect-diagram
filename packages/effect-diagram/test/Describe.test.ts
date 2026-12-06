@@ -22,7 +22,6 @@ import { Info } from "effect-diagram/types/info"
 import { Ishikawa } from "effect-diagram/types/ishikawa"
 import { Journey } from "effect-diagram/types/journey"
 import { Kanban } from "effect-diagram/types/kanban"
-import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
 import { Mindmap } from "effect-diagram/types/mindmap"
 import { Packet } from "effect-diagram/types/packet"
 import { Pie } from "effect-diagram/types/pie"
@@ -196,7 +195,7 @@ describe("Diagram.describe", () => {
 
   it.effect("is what a board's snapshot says: the scene's description", () =>
     Effect.gen(function*() {
-      const example = Kanban.guide.example as KanbanModel
+      const example = Kanban.guide.example
       const model = { ...example, description: "The sprint." }
       const session = yield* Testing.TestSession.make(Kanban)(model, { animate: false })
       expect((yield* session.board.snapshot).description).toBe("The sprint.")

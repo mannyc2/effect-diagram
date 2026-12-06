@@ -7,7 +7,7 @@
  * @since 1.0.0
  */
 import * as Schema from "effect/Schema"
-import * as Diagram from "../../Diagram.ts"
+import * as M from "../../internal/model.ts"
 import * as Part from "../../Part.ts"
 
 /** What a requirement is: a plain one, functional, interface, performance, physical, or a design constraint. */
@@ -20,46 +20,45 @@ export const RelationType = /*#__PURE__*/ Schema.Literals(
 )
 
 export const Requirement = /*#__PURE__*/ (() =>
-  Schema.Struct({
+  M.struct({
     id: Part.Id,
     /** The name drawn, when not the id: a quoted name an id cannot hold. */
-    label: Schema.optionalKey(Schema.String),
+    label: M.str,
     /** Absent is a plain requirement. */
-    kind: Schema.optionalKey(Kind),
+    kind: M.opt(Kind),
     /** The number it goes by, `1.2.1` (Mermaid's `id:`). */
-    number: Schema.optionalKey(Schema.String),
-    text: Schema.optionalKey(Schema.String),
-    risk: Schema.optionalKey(Schema.Literals(["low", "medium", "high"])),
+    number: M.str,
+    text: M.str,
+    risk: M.optLit(["low", "medium", "high"]),
     /** How it is shown to be met (Mermaid's `verifymethod:`). */
-    verification: Schema.optionalKey(Schema.Literals(["analysis", "demonstration", "inspection", "test"])),
-    class: Schema.optionalKey(Schema.String)
-  }).annotate({ identifier: "Requirement", description: "Something the system must do or be" }))()
+    verification: M.optLit(["analysis", "demonstration", "inspection", "test"]),
+    class: M.str
+  }, ["Requirement", "Something the system must do or be"]))()
 
 export const Element = /*#__PURE__*/ (() =>
-  Schema.Struct({
+  M.struct({
     id: Part.Id,
-    label: Schema.optionalKey(Schema.String),
+    label: M.str,
     /** What it is: `simulation`, `service`, `test suite` (Mermaid's `type:`). */
-    type: Schema.optionalKey(Schema.String),
+    type: M.str,
     /** Where its document is (Mermaid's `docref:`). */
-    reference: Schema.optionalKey(Schema.String),
-    class: Schema.optionalKey(Schema.String)
-  }).annotate({ identifier: "Element", description: "Something that meets, verifies or traces a requirement" }))()
+    reference: M.str,
+    class: M.str
+  }, ["Element", "Something that meets, verifies or traces a requirement"]))()
 
 export const Relation = /*#__PURE__*/ (() =>
-  Schema.Struct({
+  M.struct({
     /** A requirement or an element. */
-    from: Part.ref(["requirements", "elements"], { end: "from" }),
-    to: Part.ref(["requirements", "elements"], { end: "to" }),
+    ...M.ends(["requirements", "elements"]),
     type: RelationType
-  }).annotate({ identifier: "Relation", description: "An arrow from one part to another, named for what it means" }))()
+  }, ["Relation", "An arrow from one part to another, named for what it means"]))()
 
-export const Model = /*#__PURE__*/ (() =>
-  Schema.Struct({
-    ...Diagram.fields,
+const _Model = /*#__PURE__*/ (() =>
+  M.model({
     requirements: Part.collection(Requirement, { role: "node", label: "label" }),
-    elements: Schema.optionalKey(Part.collection(Element, { role: "node", label: "label" })),
-    relations: Part.collection(Relation, { role: "edge" })
-  }).annotate({ identifier: "RequirementDiagram", title: "Requirement diagram" }))()
+    elements: M.opt(Part.collection(Element, { role: "node", label: "label" })),
+    relations: Part.collection(Relation, { role: "edge", label: "type" })
+  }, { identifier: "RequirementDiagram", title: "Requirement diagram" }))()
 
-export type RequirementDiagram = typeof Model.Type
+export interface RequirementDiagram extends M.Of<typeof _Model> {}
+export const Model: Schema.Codec<RequirementDiagram, unknown> = _Model

@@ -14,49 +14,47 @@
  * @since 1.0.0
  */
 import * as Schema from "effect/Schema"
-import * as Diagram from "../../Diagram.ts"
+import * as M from "../../internal/model.ts"
 import * as Part from "../../Part.ts"
 
-const opt = Schema.optionalKey
-
 export const Branch = /*#__PURE__*/ (() =>
-  Schema.Struct({
+  M.struct({
     id: Part.Id,
     /** The name as written, when it is no id. */
-    name: opt(Schema.String),
-    /** Lanes sort by order; a branch without one sorts as 0.1, 0.2, ... in the order branches are listed. */
-    order: opt(Schema.Finite),
-    from: opt(Part.ref("branches")),
-    at: opt(Schema.Int)
-  }).annotate({ identifier: "Branch" }))()
+    name: M.str,
+    /** Lanes sort by order; a branch without one sorts in the order branches are listed. */
+    order: M.opt(Schema.Finite),
+    from: M.optRef("branches"),
+    at: M.optInt(0)
+  }, "Branch"))()
 
 export const Commit = /*#__PURE__*/ (() =>
-  Schema.Struct({
-    id: opt(Part.Id),
+  M.struct({
+    id: M.idOpt,
     /** Mermaid's id as written, when it is no id. */
-    label: opt(Schema.String),
+    label: M.str,
     branch: Part.ref("branches", { parent: true }),
-    message: opt(Schema.String),
-    kind: opt(Schema.Literals(["reverse", "highlight"])),
-    tags: opt(Schema.Array(Schema.String)),
-    merge: opt(Part.ref("branches")),
-    pick: opt(Part.ref("commits")),
-    parent: opt(Part.ref("commits"))
-  }).annotate({ identifier: "Commit" }))()
+    message: M.str,
+    kind: M.optLit(["reverse", "highlight"]),
+    tags: M.strs,
+    merge: M.optRef("branches"),
+    pick: M.optRef("commits"),
+    parent: M.optRef("commits")
+  }, "Commit"))()
 
-export const Model = /*#__PURE__*/ (() =>
-  Schema.Struct({
-    ...Diagram.fields,
+const _Model = /*#__PURE__*/ (() =>
+  M.model({
     /** Branch names drawn (default true). */
-    showBranches: opt(Schema.Boolean),
+    showBranches: M.bool,
     /** Commit labels drawn (default true). */
-    showCommitLabel: opt(Schema.Boolean),
+    showCommitLabel: M.bool,
     /** Commits as far from the root share a column (wide only). */
-    parallelCommits: opt(Schema.Boolean),
+    parallelCommits: M.bool,
     branches: Part.collection(Branch, { role: "group", label: "name" }),
     commits: Part.collection(Commit, { role: "item", label: "label", order: true })
-  }).check(Part.acyclic("branches", "from")).annotate({ identifier: "GitGraph", title: "Git graph" }))()
+  }, { identifier: "GitGraph", title: "Git graph" }).check(Part.acyclic("branches", "from")))()
 
-export type GitGraph = typeof Model.Type
+export interface GitGraph extends M.Of<typeof _Model> {}
 export type Branch = typeof Branch.Type
 export type Commit = typeof Commit.Type
+export const Model: Schema.Codec<GitGraph, unknown> = _Model

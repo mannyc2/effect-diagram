@@ -1,8 +1,7 @@
-import { describe, expect, it } from "@effect/vitest"
+import { expect, layer } from "@effect/vitest"
 import * as Data from "effect-diagram/Data"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
-import * as Mermaid from "effect-diagram/Mermaid"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
 import { XyChart } from "effect-diagram/types/xychart"
@@ -12,41 +11,28 @@ import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 import * as Engine from "../src/internal/dragStart.ts"
 import docs from "./corpus/xychart-docs.json" with { type: "json" }
+import * as TestDiagram from "./TestDiagram.ts"
 
-const read = (text: string) => {
-  const r = Mermaid.read([mermaid])(text)
-  if (Result.isFailure(r)) throw new Error(JSON.stringify(r.failure.reason))
-  return { model: r.success.model as Model, problems: r.success.problems }
-}
-const examples = docs.map((text, i) => ({ name: `xychart #${i}`, text }))
-const models = examples.map((e) => read(e.text).model)
-const draw = (model: Model, width = 768) =>
-  Effect.runSync(Diagram.draw(XyChart)(model, { width }).pipe(Effect.provide(Testing.fixedText())))
-const codes = (problems: ReadonlyArray<{ readonly code: string }>) => problems.map((p) => p.code)
-const mark = (scene: Scene.Scene, id: string) => {
-  const m = scene.marks.find((k) => k.id === id)
-  if (m === undefined) throw new Error(`no mark ${id}`)
-  return m
-}
+const td = new TestDiagram.Asserts(XyChart, mermaid)
+const read = td.reading().succeed
+const write = td.writing().succeed
+const draw = (model: Model, width = 768) => td.drawing().succeedEffect(model, { width })
+const laws = td.laws()
+const { box, codes, mark } = TestDiagram.Asserts
+const models = docs.map((text) => read(text).model)
 const months = (n: number, long = false) =>
   Array.from(
     { length: n },
     (_, i) => ({ label: long ? `the month called number ${i + 1}` : `m${i + 1}`, values: [i + 1] })
   )
 
-describe("XyChart", () => {
+layer(Testing.TestTextMetrics.layer())("XyChart", (it) => {
   it.effect("passes every law, on its own models and the corpus's", () =>
     Effect.gen(function*() {
-      for (const options of [{}, { models }]) {
-        const results = yield* Testing.laws(XyChart, options)
-        expect(results.filter((r) => !r.ok).map((r) => `${r.law}: ${r.message}`)).toEqual([])
-      }
-    }).pipe(Effect.provide(Testing.fixedText())))
-
-  it.effect("the corpus law holds on Mermaid's eight examples", () =>
-    Effect.gen(function*() {
-      expect(yield* Testing.corpus(mermaid, examples)).toEqual({ law: "corpus", ok: true, held: 8, total: 8 })
+      for (const options of [{}, { models }]) yield* laws.verifyEffect(options)
     }))
+
+  it.effect("the corpus law holds on Mermaid's eight examples", () => laws.verifyCorpusEffect(docs, "xychart", 8))
 
   it("reads both headers, the orientation, axes, series with titles and point labels, and gaps", () => {
     const { model, problems } = read(
@@ -93,32 +79,33 @@ describe("XyChart", () => {
       series: [{ kind: "bar" }],
       rows: [{ label: "a b", values: [1] }, { label: "c", values: [2e21] }]
     }
-    const { text } = Mermaid.write(mermaid)(model)
+    const { text } = write(model)
     expect(text).toContain("showLegend: true")
     expect(read(text).model).toEqual(model)
   })
 
-  it("checks values and notes against the series, and axes, each with a fix", () => {
-    const { problems } = draw({
-      x: { min: 3, max: 1 },
-      y: { min: 0 },
-      series: [{ kind: "bar" }],
-      rows: [{ label: "a", values: [1, 2], notes: [] }, { label: "b", values: [] }]
-    })
-    expect(problems.filter((p) => p.code.startsWith("xychart/")).map((p) => [p.code, p.at, p.fix !== undefined]))
-      .toEqual([
-        ["xychart/values", "/rows/a/values", true],
-        ["xychart/notes", "/rows/a/notes", true],
-        ["xychart/values", "/rows/b/values", true],
-        ["xychart/axis", "/x", true],
-        ["xychart/axis", "/y", false]
-      ])
-    const twice = Diagram.problems(XyChart)({
-      series: [],
-      rows: [{ label: "a", values: [] }, { label: "a", values: [] }]
-    })
-    expect(twice.map((p) => [p.code, p.at])).toEqual([["duplicate-id", "/rows/1"]])
-  })
+  it.effect("checks values and notes against the series, and axes, each with a fix", () =>
+    Effect.gen(function*() {
+      const { problems } = yield* draw({
+        x: { min: 3, max: 1 },
+        y: { min: 0 },
+        series: [{ kind: "bar" }],
+        rows: [{ label: "a", values: [1, 2], notes: [] }, { label: "b", values: [] }]
+      })
+      expect(problems.filter((p) => p.code.startsWith("xychart/")).map((p) => [p.code, p.at, p.fix !== undefined]))
+        .toEqual([
+          ["xychart/values", "/rows/a/values", true],
+          ["xychart/notes", "/rows/a/notes", true],
+          ["xychart/values", "/rows/b/values", true],
+          ["xychart/axis", "/x", true],
+          ["xychart/axis", "/y", false]
+        ])
+      const twice = Diagram.problems(XyChart)({
+        series: [],
+        rows: [{ label: "a", values: [] }, { label: "a", values: [] }]
+      })
+      expect(twice.map((p) => [p.code, p.at])).toEqual([["duplicate-id", "/rows/1"]])
+    }))
 
   it("reads CSV: the first column names the rows, a `line:` header makes a line, an empty cell is a gap", () => {
     const ok = Data.csv(XyChart)("month,revenue,line: target\njan,\"1,000\",900\nfeb,,950\n")
@@ -129,134 +116,147 @@ describe("XyChart", () => {
     })
   })
 
-  it("draws every input at 390, 768 and 1440 inside the room, every category labelled, nothing overlapping", () => {
-    for (const model of models) {
-      for (const width of [390, 768, 1440]) {
-        const { problems, scene } = draw(model, width)
-        expect(scene.width * scene.fit.scale).toBeLessThanOrEqual(width)
-        expect(Scene.lint(scene).filter((p) => p.code !== "small-target")).toEqual([])
-        expect(codes(problems)).not.toContain("scrolls")
-        if (model.x?.min === undefined) { for (const row of model.rows) mark(scene, `rows/${row.label}.label`) }
+  it.effect("draws every input at 390, 768 and 1440 inside the room, every category labelled, nothing overlapping", () =>
+    Effect.gen(function*() {
+      for (const model of models) {
+        for (const width of [390, 768, 1440]) {
+          const { problems, scene } = yield* draw(model, width)
+          expect(scene.width * scene.fit.scale).toBeLessThanOrEqual(width)
+          expect(Scene.lint(scene).filter((p) => p.code !== "small-target")).toEqual([])
+          expect(codes(problems)).not.toContain("scrolls")
+          if (model.x?.min === undefined) { for (const row of model.rows) mark(scene, `rows/${row.label}.label`) }
+        }
       }
-    }
-  })
+    }))
 
-  it("tries the compact rows form before the full rows form, keeping every label", () => {
-    const short = { series: [{ kind: "bar" as const }], rows: months(24) }
-    expect(draw(short, 1440).scene.fit.form).toBe("columns")
-    const compact = draw(short, 390)
-    expect(compact.scene.fit.form).toBe("compact")
-    expect(codes(compact.problems)).toContain("form-changed")
-    const long = { series: [{ kind: "bar" as const }], rows: months(6, true) }
-    const rows = draw(long, 320)
-    expect(rows.scene.fit.form).toBe("rows")
-    for (const row of long.rows) expect(mark(rows.scene, `rows/${row.label}.label`)._tag).toBe("Text")
-  })
+  it.effect("tries the compact rows form before the full rows form, keeping every label", () =>
+    Effect.gen(function*() {
+      const short = { series: [{ kind: "bar" as const }], rows: months(24) }
+      expect((yield* draw(short, 1440)).scene.fit.form).toBe("columns")
+      const compact = yield* draw(short, 390)
+      expect(compact.scene.fit.form).toBe("compact")
+      expect(codes(compact.problems)).toContain("form-changed")
+      const long = { series: [{ kind: "bar" as const }], rows: months(6, true) }
+      const rows = yield* draw(long, 320)
+      expect(rows.scene.fit.form).toBe("rows")
+      for (const row of long.rows) expect(mark(rows.scene, `rows/${row.label}.label`)._tag).toBe("Text")
+    }))
 
-  it("lists a point label with no room by its point under the chart, and says so", () => {
-    const model: Model = {
-      series: [{ kind: "line" }],
-      rows: months(12).map((r, i) => ({ ...r, values: [5], notes: [i % 2 === 0 ? "a rather long note here" : ""] }))
-    }
-    const { problems, scene } = draw(model, 390)
-    expect(codes(problems)).toContain("moved-label")
-    expect(scene.marks.filter((m) => m.role === "note").length).toBeGreaterThan(0)
-  })
+  it.effect("lists a point label with no room by its point under the chart, and says so", () =>
+    Effect.gen(function*() {
+      const model: Model = {
+        series: [{ kind: "line" }],
+        rows: months(12).map((r, i) => ({ ...r, values: [5], notes: [i % 2 === 0 ? "a rather long note here" : ""] }))
+      }
+      const { problems, scene } = yield* draw(model, 390)
+      expect(codes(problems)).toContain("moved-label")
+      expect(scene.marks.filter((m) => m.role === "note").length).toBeGreaterThan(0)
+    }))
 
-  it("sizes the plot and bars, sets gaps, orders rows and nudges with layout rules", () => {
-    const base = { series: [{ kind: "bar" as const }], rows: months(3) }
-    const rules = (...r: NonNullable<NonNullable<Model["layout"]>["rules"]>) => draw({ ...base, layout: { rules: r } })
-    const bar = (s: Scene.Scene, row: string) => Scene.bounds([mark(s, `rows/${row}.#0`)])
-    expect(bar(rules({ _tag: "Size", targets: ["m2"], width: 10 }).scene, "m2").width).toBeCloseTo(10, 6)
-    const ordered = rules({ _tag: "Order", targets: ["rows/m3", "rows/m1", "rows/m2"] }).scene
-    expect(bar(ordered, "m3").x).toBeLessThan(bar(ordered, "m1").x)
-    const plain = draw(base).scene
-    const gapped = rules({ _tag: "Gap", from: "m1", to: "m2", axis: "x", min: 40 }).scene
-    expect(bar(gapped, "m2").x - bar(gapped, "m1").x).toBeGreaterThan(bar(plain, "m2").x - bar(plain, "m1").x)
-    const nudged = rules({ _tag: "Nudge", targets: ["m1"], dy: 1 }).scene
-    expect(bar(nudged, "m1").y - bar(plain, "m1").y).toBeCloseTo(14, 6)
-  })
+  it.effect("sizes the plot and bars, sets gaps, orders rows and nudges with layout rules", () =>
+    Effect.gen(function*() {
+      const base = { series: [{ kind: "bar" as const }], rows: months(3) }
+      const rules = (...r: NonNullable<NonNullable<Model["layout"]>["rules"]>) =>
+        draw({ ...base, layout: { rules: r } })
+      const bar = (s: Scene.Scene, row: string) => box(s, `rows/${row}.#0`)
+      expect(bar((yield* rules({ _tag: "Size", targets: ["m2"], width: 10 })).scene, "m2").width).toBeCloseTo(10, 6)
+      const ordered = (yield* rules({ _tag: "Order", targets: ["rows/m3", "rows/m1", "rows/m2"] })).scene
+      expect(bar(ordered, "m3").x).toBeLessThan(bar(ordered, "m1").x)
+      const plain = (yield* draw(base)).scene
+      const gapped = (yield* rules({ _tag: "Gap", from: "m1", to: "m2", axis: "x", min: 40 })).scene
+      expect(bar(gapped, "m2").x - bar(gapped, "m1").x).toBeGreaterThan(bar(plain, "m2").x - bar(plain, "m1").x)
+      const nudged = (yield* rules({ _tag: "Nudge", targets: ["m1"], dy: 1 })).scene
+      expect(bar(nudged, "m1").y - bar(plain, "m1").y).toBeCloseTo(14, 6)
+    }))
 
-  it("reports a rule it does not honour and an engine that is not its own", () => {
-    const { problems } = draw({
-      series: [{ kind: "bar" }],
-      rows: months(2),
-      layout: { engine: "layered", rules: [{ _tag: "Pin", part: "rows/m1", x: 0, y: 0 }] }
-    })
-    expect(problems.map((p) => [p.code, p.at])).toEqual([
-      ["unknown-engine", "/layout/engine"],
-      ["unhonored", "/layout/rules/0"]
-    ])
-  })
+  it.effect("reports a rule it does not honour and an engine that is not its own", () =>
+    Effect.gen(function*() {
+      const { problems } = yield* draw({
+        series: [{ kind: "bar" }],
+        rows: months(2),
+        layout: { engine: "layered", rules: [{ _tag: "Pin", part: "rows/m1", x: 0, y: 0 }] }
+      })
+      expect(problems.map((p) => [p.code, p.at])).toEqual([
+        ["unknown-engine", "/layout/engine"],
+        ["unhonored", "/layout/rules/0"]
+      ])
+    }))
 
   const words = (scene: Scene.Scene, prefix: string) =>
     scene.marks.flatMap((k) => (k._tag === "Text" && k.id.startsWith(prefix) ? [k.lines.join(" ")] : []))
   const years = Array.from({ length: 68 }, (_, i) => ({ label: String(1958 + i), values: [20_000 + 100 * i] }))
 
-  it("writes integer ticks under 10,000 without a separator, years among them", () => {
-    const { scene } = draw({ x: { min: 1958, max: 2025 }, series: [{ kind: "line" }], rows: years })
-    const ticks = words(scene, "axis.")
-    expect(ticks.filter((t) => /^19|^20[0-2]\d$/.test(t)).length).toBeGreaterThan(3)
-    expect(ticks.some((t) => /^1,9|^2,0\d\d$/.test(t))).toBe(false)
-    expect(ticks.some((t) => /^2\d,\d{3}$/.test(t))).toBe(true)
-  })
+  it.effect("writes integer ticks under 10,000 without a separator, years among them", () =>
+    Effect.gen(function*() {
+      const { scene } = yield* draw({ x: { min: 1958, max: 2025 }, series: [{ kind: "line" }], rows: years })
+      const ticks = words(scene, "axis.")
+      expect(ticks.filter((t) => /^19|^20[0-2]\d$/.test(t)).length).toBeGreaterThan(3)
+      expect(ticks.some((t) => /^1,9|^2,0\d\d$/.test(t))).toBe(false)
+      expect(ticks.some((t) => /^2\d,\d{3}$/.test(t))).toBe(true)
+    }))
 
-  it("starts a bar chart's value axis at 0 and lays a line chart's axis line on the plot's bottom edge", () => {
-    const lowest = (scene: Scene.Scene) =>
-      Math.max(...scene.marks.filter((k) => k.id.startsWith("grid.")).map((k) => Scene.bounds([k]).y))
-    const baseY = (scene: Scene.Scene) => Scene.bounds([mark(scene, "axis.base")]).y
-    for (const values of [[4.1, 30, 70], [312.5, 380, 431]]) {
-      const lines = draw({ series: [{ kind: "line" }], rows: values.map((v, i) => ({ label: `w${i}`, values: [v] })) })
-      expect(baseY(lines.scene)).toBeCloseTo(lowest(lines.scene), 6)
-    }
-    const bars = draw({
-      series: [{ kind: "bar" }],
-      rows: [{ label: "a", values: [312] }, { label: "b", values: [431] }]
-    })
-    expect(words(bars.scene, "axis.")).toContain("0")
-    expect(baseY(bars.scene)).toBeCloseTo(lowest(bars.scene), 6)
-  })
+  it.effect("starts a bar chart's value axis at 0 and lays a line chart's axis line on the plot's bottom edge", () =>
+    Effect.gen(function*() {
+      const lowest = (scene: Scene.Scene) =>
+        Math.max(...scene.marks.filter((k) => k.id.startsWith("grid.")).map((k) => Scene.bounds([k]).y))
+      const baseY = (scene: Scene.Scene) => box(scene, "axis.base").y
+      for (const values of [[4.1, 30, 70], [312.5, 380, 431]]) {
+        const lines = yield* draw({
+          series: [{ kind: "line" }],
+          rows: values.map((v, i) => ({ label: `w${i}`, values: [v] }))
+        })
+        expect(baseY(lines.scene)).toBeCloseTo(lowest(lines.scene), 6)
+      }
+      const bars = yield* draw({
+        series: [{ kind: "bar" }],
+        rows: [{ label: "a", values: [312] }, { label: "b", values: [431] }]
+      })
+      expect(words(bars.scene, "axis.")).toContain("0")
+      expect(baseY(bars.scene)).toBeCloseTo(lowest(bars.scene), 6)
+    }))
 
-  it("draws a line's dots only where its points sit a press target apart; closer, each is a bare part and target", () => {
-    const rows = (n: number) => Array.from({ length: n }, (_, i) => ({ label: `p${i}`, values: [Math.sin(i)] }))
-    const dense = draw({ x: { min: 0, max: 119 }, series: [{ kind: "line" }], rows: rows(120) }, 390)
-    const dots = dense.scene.marks.filter((k) => k._tag === "Ellipse")
-    expect(dots.length).toBe(120)
-    expect(dots.every((k) => k.paint?.fill === "none" && k.paint.stroke === undefined)).toBe(true)
-    expect(new Set(dots.map((k) => k.part)).size).toBe(120)
-    expect(codes(dense.problems)).not.toContain("omitted")
-    const sparse = draw({ series: [{ kind: "line" }], rows: rows(6) }, 768).scene.marks.filter((k) =>
-      k._tag === "Ellipse"
-    )
-    expect(sparse.length).toBe(6)
-    expect(sparse.every((k) => k.paint?.fill !== "none")).toBe(true)
-  })
-
-  it("keeps each bar's value clear of its neighbours', taking a narrower form where the columns leave no room", () => {
-    const values = [[1200, 1250, 1180], [1300, 1280, 1310], [1400, 1410, 1390], [1500, 1490, 1520]]
-    const model: Model = {
-      showValues: true,
-      series: [{ kind: "bar" }, { kind: "bar" }, { kind: "bar" }],
-      rows: values.map((v, i) => ({ label: `Q${i + 1}`, values: v }))
-    }
-    for (const width of [390, 768, 1440]) {
-      const { scene, problems } = draw(model, width)
-      expect(codes(problems), `${width}`).not.toContain("overlap")
-      const boxes = scene.marks.filter((k) => k.role === "series" || k.id.endsWith(".value")).map((k) => ({
-        id: k.id,
-        b: Scene.bounds([k])
-      }))
-      const meets = boxes.flatMap((a) =>
-        boxes.filter((c) =>
-          a.id < c.id && a.id.endsWith(".value") && a.b.x < c.b.x + c.b.width - 0.5 &&
-          c.b.x < a.b.x + a.b.width - 0.5 &&
-          a.b.y < c.b.y + c.b.height - 0.5 && c.b.y < a.b.y + a.b.height - 0.5 && !c.id.startsWith(a.id.slice(0, -6))
-        ).map((c) => `${a.id} on ${c.id}`)
+  it.effect("draws a line's dots only where its points sit a press target apart; closer, each is a bare part and target", () =>
+    Effect.gen(function*() {
+      const rows = (n: number) => Array.from({ length: n }, (_, i) => ({ label: `p${i}`, values: [Math.sin(i)] }))
+      const dense = yield* draw({ x: { min: 0, max: 119 }, series: [{ kind: "line" }], rows: rows(120) }, 390)
+      const dots = dense.scene.marks.filter((k) => k._tag === "Ellipse")
+      expect(dots.length).toBe(120)
+      expect(dots.every((k) => k.paint?.fill === "none" && k.paint.stroke === undefined)).toBe(true)
+      expect(new Set(dots.map((k) => k.part)).size).toBe(120)
+      expect(codes(dense.problems)).not.toContain("omitted")
+      const sparse = (yield* draw({ series: [{ kind: "line" }], rows: rows(6) }, 768)).scene.marks.filter((k) =>
+        k._tag === "Ellipse"
       )
-      expect(meets, `${width}`).toEqual([])
-    }
-    expect(draw(model, 1440).scene.fit.form).toBe("columns")
-  })
+      expect(sparse.length).toBe(6)
+      expect(sparse.every((k) => k.paint?.fill !== "none")).toBe(true)
+    }))
+
+  it.effect("keeps each bar's value clear of its neighbours', taking a narrower form where the columns leave no room", () =>
+    Effect.gen(function*() {
+      const values = [[1200, 1250, 1180], [1300, 1280, 1310], [1400, 1410, 1390], [1500, 1490, 1520]]
+      const model: Model = {
+        showValues: true,
+        series: [{ kind: "bar" }, { kind: "bar" }, { kind: "bar" }],
+        rows: values.map((v, i) => ({ label: `Q${i + 1}`, values: v }))
+      }
+      for (const width of [390, 768, 1440]) {
+        const { scene, problems } = yield* draw(model, width)
+        expect(codes(problems), `${width}`).not.toContain("overlap")
+        const boxes = scene.marks.filter((k) => k.role === "series" || k.id.endsWith(".value")).map((k) => ({
+          id: k.id,
+          b: Scene.bounds([k])
+        }))
+        const meets = boxes.flatMap((a) =>
+          boxes.filter((c) =>
+            a.id < c.id && a.id.endsWith(".value") && a.b.x < c.b.x + c.b.width - 0.5 &&
+            c.b.x < a.b.x + a.b.width - 0.5 &&
+            a.b.y < c.b.y + c.b.height - 0.5 && c.b.y < a.b.y + a.b.height - 0.5 && !c.id.startsWith(a.id.slice(0, -6))
+          ).map((c) => `${a.id} on ${c.id}`)
+        )
+        expect(meets, `${width}`).toEqual([])
+      }
+      expect((yield* draw(model, 1440)).scene.fit.form).toBe("columns")
+    }))
 
   it("writes to Mermaid only what it holds, says what it drops, and never writes a gap as a value", () => {
     const model: Model = {
@@ -269,7 +269,7 @@ describe("XyChart", () => {
         { label: "c", values: [null, 4, 6, 8] }
       ]
     }
-    const { text, problems } = Mermaid.write(mermaid)(model)
+    const { text, problems } = write(model)
     expect(text).not.toMatch(/\[[^\]]*\b0\b/)
     const back = read(text).model
     // Every value written is the model's own: a series up to its first gap, none for a series that starts with one.
@@ -291,8 +291,8 @@ describe("XyChart", () => {
         })
       const dragRow = (model: Model, row: string, dx: number, dy: number) =>
         Effect.gen(function*() {
-          const { scene } = yield* Diagram.draw(XyChart)(model, { width: 768 })
-          const b = Scene.bounds([mark(scene, `rows/${row}.#0`)])
+          const { scene } = yield* draw(model, 768)
+          const b = box(scene, `rows/${row}.#0`)
           const at = { x: b.x + b.width / 2, y: b.y + b.height / 2 }
           const session = yield* Engine.start(XyChart, model, scene, { collection: "rows", id: row }, at)
           for (let k = 1; k <= 12; k++) {
@@ -333,5 +333,5 @@ describe("XyChart", () => {
       }
       const kept = yield* dragRow(multi, "Q1", 0, -60)
       expect([kept.reach, kept.drop]).toEqual([[], undefined])
-    })).pipe(Effect.provide(Testing.fixedText())))
+    })))
 })

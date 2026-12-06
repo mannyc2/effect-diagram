@@ -7,17 +7,18 @@
  * ```ts
  * import { XyChart } from "effect-diagram/types/xychart"
  * const model = { series: [{ kind: "bar" }], rows: [{ label: "jan", values: [5] }, { label: "feb", values: [7] }] }
- * const { scene } = yield* Diagram.draw(XyChart)(model) // with Text.metricsBuiltin, or your own TextMetrics
+ * const { scene } = yield* Diagram.draw(XyChart)(model) // with Text.layerBuiltin, or your own TextMetrics
  * ```
  *
  * @since 1.0.0
  */
 import * as Diagram from "../../Diagram.ts"
+import { csvNumber } from "../../internal/model.ts"
 import { drag } from "./drag.ts"
 import { describe, drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
-export { Axis, Model, Row, Series } from "./model.ts"
+export * from "./model.ts"
 export type { XyChart as Model_ } from "./model.ts"
 
 const table = (header: ReadonlyArray<string>, rows: ReadonlyArray<ReadonlyArray<string>>): unknown => {
@@ -32,9 +33,8 @@ const table = (header: ReadonlyArray<string>, rows: ReadonlyArray<ReadonlyArray<
     rows: rows.map((r) => ({
       label: (r[0] ?? "").trim(),
       values: header.slice(1).map((_, i) => {
-        const cell = (r[i + 1] ?? "").trim()
-        const n = Number(cell.replace(/,/g, ""))
-        return cell === "" ? null : Number.isFinite(n) ? n : cell
+        const value = csvNumber(r[i + 1])
+        return value === "" ? null : value
       })
     }))
   }

@@ -24,4 +24,15 @@ it("leaves out an edge whose end names no vertex, and keeps one graph per model"
   const loose = Schema.decodeUnknownSync(Flowchart)({ nodes: [{ id: "a" }], edges: [] })
   expect(Graph.edgeCount(view({ ...loose, edges: [{ ...model.edges[0], to: "zz" }] } as typeof model))).toBe(0)
   expect(view(model)).toBe(view(model))
+  expect(GraphView.of(Flowchart)(model)).toBe(GraphView.of(Flowchart)(model))
+})
+
+it("ignores non-string/missing ends instead of matching node 'undefined', and keeps first on duplicate ids", () => {
+  const broken = {
+    nodes: [{ id: "undefined" }, { id: "a" }, { id: "a" }],
+    edges: [{ from: "a", to: undefined }, { from: "a", to: "undefined" }]
+  } as unknown as typeof model
+  const graph = GraphView.of(Flowchart)(broken)
+  expect(Graph.nodeCount(graph)).toBe(2)
+  expect(Graph.edgeCount(graph)).toBe(1)
 })

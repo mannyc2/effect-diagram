@@ -1,55 +1,49 @@
-import { describe, expect, it } from "@effect/vitest"
-import * as Diagram from "effect-diagram/Diagram"
-import * as Mermaid from "effect-diagram/Mermaid"
+import { expect, layer } from "@effect/vitest"
 import * as Testing from "effect-diagram/testing"
 import { Info, VERSION } from "effect-diagram/types/info"
-import type { Model_ as Model } from "effect-diagram/types/info"
 import { mermaid } from "effect-diagram/types/info/mermaid"
 import * as Effect from "effect/Effect"
-import * as Result from "effect/Result"
 import pkg from "../package.json" with { type: "json" }
 import docs from "./corpus/info-docs.json" with { type: "json" }
+import * as TestDiagram from "./TestDiagram.ts"
 
-const read = (text: string) => Mermaid.read([mermaid])(text).pipe(Result.getOrThrow)
+const td = new TestDiagram.Asserts(Info, mermaid)
+const reading = td.reading()
+const write = td.writing().succeed
+const draw = td.drawing().succeedEffect
+const laws = td.laws()
 
-describe("Info", () => {
-  it.effect("passes every law", () =>
-    Effect.gen(function*() {
-      const results = yield* Testing.laws(Info)
-      expect(results.filter((r) => !r.ok).map((r) => `${r.law}: ${r.message}`)).toEqual([])
-    }).pipe(Effect.provide(Testing.fixedText())))
+layer(Testing.TestTextMetrics.layer())("Info", (it) => {
+  it.effect("passes every law", () => laws.verifyEffect())
 
-  it.effect("the corpus law holds on Mermaid's 2 examples", () =>
-    Effect.gen(function*() {
-      const examples = docs.map((text, i) => ({ name: `info #${i}`, text }))
-      expect(yield* Testing.corpus(mermaid, examples)).toEqual({ law: "corpus", ok: true, held: 2, total: 2 })
-    }))
+  it.effect("the corpus law holds on Mermaid's 2 examples", () => laws.verifyCorpusEffect(docs, "info", 2))
 
   it("reads showInfo, a title and a description, and writes them back", () => {
-    const m = read("info\n  showInfo\n  accTitle: About\n  accDescr {\n    Which version\n  }").model as Model
+    const m = reading.succeed("info\n  showInfo\n  accTitle: About\n  accDescr {\n    Which version\n  }").model
     expect(m).toEqual({ showInfo: true, title: "About", description: "Which version" })
-    expect(read(Mermaid.write(mermaid)(m).text).model).toEqual(m)
-    expect(Result.isFailure(Mermaid.read([mermaid])("info\nshowVersion"))).toBe(true)
+    expect(reading.succeed(write(m).text).model).toEqual(m)
+    reading.fail("info\nshowVersion")
   })
 
-  it("draws the version, which is the package's", () => {
-    expect(VERSION).toBe(pkg.version)
-    const d = Effect.runSync(
-      Diagram.draw(Info)({ title: "About" }, { width: 390 }).pipe(Effect.provide(Testing.fixedText()))
-    )
-    expect(d.scene.marks.map((k) => k.id)).toEqual(["title", "version"])
-    expect(d.scene.width).toBeLessThanOrEqual(390)
-  })
+  it.effect("draws the version, which is the package's", () =>
+    Effect.gen(function*() {
+      expect(VERSION).toBe(pkg.version)
+      const d = yield* draw({ title: "About" }, { width: 390 })
+      expect(d.scene.marks.map((k) => k.id)).toEqual(["title", "version"])
+      expect(d.scene.width).toBeLessThanOrEqual(390)
+    }))
 
-  it("says a look rule for it unhonored: it has no parts to set", () => {
-    const look = {
-      rules: [{ when: { type: "info" }, set: { color: "accent" } }, { when: { type: "pie" }, set: { color: "accent" } }]
-    }
-    const { problems } = Effect.runSync(
-      Diagram.draw(Info)({ look }, { width: 768 }).pipe(Effect.provide(Testing.fixedText()))
-    )
-    expect(problems.filter((p) => p.code === "unhonored").map((p) => [p.at, p.severity, p.fix?.[0]])).toEqual([
-      ["/look/rules/0", "warning", { op: "remove", path: "/look/rules/0" }]
-    ])
-  })
+  it.effect("says a look rule for it unhonored: it has no parts to set", () =>
+    Effect.gen(function*() {
+      const look = {
+        rules: [
+          { when: { type: "info" }, set: { color: "accent" } },
+          { when: { type: "pie" }, set: { color: "accent" } }
+        ]
+      }
+      const { problems } = yield* draw({ look }, { width: 768 })
+      expect(problems.filter((p) => p.code === "unhonored").map((p) => [p.at, p.severity, p.fix?.[0]])).toEqual([
+        ["/look/rules/0", "warning", { op: "remove", path: "/look/rules/0" }]
+      ])
+    }))
 })

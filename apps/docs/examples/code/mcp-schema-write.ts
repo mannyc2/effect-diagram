@@ -37,6 +37,13 @@ export const session = Effect.gen(function*() {
   const asText = yield* Agent.check({ diagram: yaml, reply: "none" })
   const model = Schema.decodeSync(Data.codec(Gantt, "yaml"))(yaml)
   const checked = yield* Agent.check({ diagram: { type: "gantt", model }, reply: "none" })
-  const drawn = yield* Agent.draw({ diagram: { ref: checked.ref }, as: "words", width: 390 })
-  return { schema: guide.schema, asText: asText.summary, checked: checked.summary, words: drawn.words }
+  const drawn = checked.ok
+    ? yield* Agent.draw({ diagram: { ref: checked.ref }, as: "words", width: 390 })
+    : undefined
+  return {
+    schema: guide._tag === "Type" ? guide.schema : undefined,
+    asText: asText.summary,
+    checked: checked.summary,
+    words: drawn?.words ?? ""
+  }
 }).pipe(Effect.provide(host))

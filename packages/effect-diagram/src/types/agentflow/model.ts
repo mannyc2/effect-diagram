@@ -7,58 +7,53 @@
  * @since 1.0.0
  */
 import * as Schema from "effect/Schema"
-import * as Diagram from "../../Diagram.ts"
+import * as M from "../../internal/model.ts"
 import * as Part from "../../Part.ts"
 
 /** A step's kind; absent is a task. */
 export const Kind = /*#__PURE__*/ Schema.Literals(
-  ["task", "tool", "input", "decision", "refdoc", "action", "connector"] as const
+  ["task", "tool", "input", "decision", "refdoc", "action", "connector"]
 )
 
-/** The other keys of Mermaid's `@{ ... }`, as written: a tool's `params` and `returns`, a flow's `instruction`. */
-const Meta = /*#__PURE__*/ Schema.Record(Schema.String, Schema.String)
-
 export const Step = /*#__PURE__*/ (() =>
-  Schema.Struct({
+  M.struct({
     id: Part.Id,
-    label: Schema.optionalKey(Schema.String),
-    kind: Schema.optionalKey(Kind),
-    flow: Schema.optionalKey(Part.ref("flows", { parent: true })),
-    meta: Schema.optionalKey(Meta),
-    class: Schema.optionalKey(Schema.String)
-  }).annotate({ identifier: "Step", description: "What an agent does, calls, takes or reads" }))()
+    label: M.str,
+    kind: M.opt(Kind),
+    flow: M.optRef("flows", true),
+    /** The other keys of Mermaid's `@{ ... }`, as written: a tool's `params` and `returns`, a flow's `instruction`. */
+    meta: M.opt(M.StringMap),
+    class: M.str
+  }, ["Step", "What an agent does, calls, takes or reads"]))()
 
 export const Flow = /*#__PURE__*/ (() =>
-  Schema.Struct({
-    id: Part.Id,
-    label: Schema.optionalKey(Schema.String),
-    parent: Schema.optionalKey(Part.ref("flows", { parent: true })),
+  M.struct({
+    ...M.groupFields("flows"),
     /** Mermaid's `global`: what every flow may read. */
-    shared: Schema.optionalKey(Schema.Boolean),
+    shared: M.bool,
     /** Drawn as one box that says how many steps it holds. */
-    collapsed: Schema.optionalKey(Schema.Boolean),
-    meta: Schema.optionalKey(Meta),
-    class: Schema.optionalKey(Schema.String)
-  }).annotate({ identifier: "Flow", description: "An agent: its steps, and the flows inside it" }))()
+    collapsed: M.bool,
+    meta: M.opt(M.StringMap),
+    class: M.str
+  }, ["Flow", "An agent: its steps, and the flows inside it"]))()
 
 export const Line = /*#__PURE__*/ (() =>
-  Schema.Struct({
+  M.struct({
     /** Optional: a line without an id is keyed `from->to` (`#2` for repeats). */
-    id: Schema.optionalKey(Part.Id),
-    from: Part.ref(["steps", "flows"], { end: "from" }),
-    to: Part.ref(["steps", "flows"], { end: "to" }),
+    id: M.idOpt,
+    ...M.ends(["steps", "flows"]),
     /** What follows (absent), what reads, or what fails to. */
-    kind: Schema.optionalKey(Schema.Literals(["sequence", "reference", "failure"])),
-    label: Schema.optionalKey(Schema.String),
-    class: Schema.optionalKey(Schema.String)
-  }).annotate({ identifier: "Line" }))()
+    kind: M.optLit(["sequence", "reference", "failure"]),
+    label: M.str,
+    class: M.str
+  }, "Line"))()
 
-export const Model = /*#__PURE__*/ (() =>
-  Schema.Struct({
-    ...Diagram.fields,
+const _Model = /*#__PURE__*/ (() =>
+  M.model({
     steps: Part.collection(Step, { role: "node", label: "label" }),
-    flows: Schema.optionalKey(Part.collection(Flow, { role: "group", label: "label" })),
+    flows: M.opt(Part.collection(Flow, { role: "group", label: "label" })),
     lines: Part.collection(Line, { role: "edge", label: "label" })
-  }).check(Part.acyclic("flows", "parent")).annotate({ identifier: "AgentFlow", title: "Agent flow" }))()
+  }, { identifier: "AgentFlow", title: "Agent flow" }).check(Part.acyclic("flows", "parent")))()
 
-export type AgentFlow = typeof Model.Type
+export interface AgentFlow extends M.Of<typeof _Model> {}
+export const Model: Schema.Codec<AgentFlow, unknown> = _Model

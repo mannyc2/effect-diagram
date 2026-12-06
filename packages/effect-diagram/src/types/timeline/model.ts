@@ -7,34 +7,28 @@
  * @since 1.0.0
  */
 import * as Schema from "effect/Schema"
-import * as Diagram from "../../Diagram.ts"
+import * as M from "../../internal/model.ts"
 import * as Part from "../../Part.ts"
 
-const opt = Schema.optionalKey
-
-export const Section = /*#__PURE__*/ (() =>
-  Schema.Struct({ id: Part.Id, name: Schema.String }).annotate({
-    identifier: "Section",
-    description: "A named run of periods"
-  }))()
+export const Section = /*#__PURE__*/ (() => M.section("Section", "A named run of periods"))()
 
 export const Period = /*#__PURE__*/ (() =>
-  Schema.Struct({
-    id: opt(Part.Id),
+  M.struct({
+    id: M.idOpt,
     /** When: a date, an age or a name (2004, Industry 1.0). */
     name: Schema.String,
-    section: opt(Part.ref("sections", { parent: true })),
+    section: M.optRef("sections", true),
     /** What happened in the period, in order. */
-    events: opt(Schema.Array(Schema.String))
-  }).annotate({ identifier: "Period" }))()
+    events: M.strs
+  }, "Period"))()
 
-export const Model = /*#__PURE__*/ (() =>
-  Schema.Struct({
-    ...Diagram.fields,
-    sections: opt(Part.collection(Section, { role: "group", label: "name" })),
+const _Model = /*#__PURE__*/ (() =>
+  M.model({
+    sections: M.opt(Part.collection(Section, { role: "group", label: "name", order: true })),
     periods: Part.collection(Period, { role: "item", label: "name", order: true })
-  }).annotate({ identifier: "Timeline", title: "Timeline" }))()
+  }, { identifier: "Timeline", title: "Timeline" }))()
 
-export type Timeline = typeof Model.Type
+export interface Timeline extends M.Of<typeof _Model> {}
 export type Period = typeof Period.Type
 export type Section = typeof Section.Type
+export const Model: Schema.Codec<Timeline, unknown> = _Model

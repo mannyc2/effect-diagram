@@ -6,52 +6,48 @@
  *
  * @since 1.0.0
  */
-import * as Schema from "effect/Schema"
-import * as Diagram from "../../Diagram.ts"
-import { range } from "../../internal/chartModel.ts"
+import type * as Schema from "effect/Schema"
+import * as M from "../../internal/model.ts"
 import * as Part from "../../Part.ts"
 
-const said = (description: string) => ({ description })
-const size = (least: number, description: string) =>
-  Schema.optionalKey(Schema.Finite.check(range(least)).annotate(said(description)))
-const text = (description: string) => Schema.optionalKey(Schema.String.annotate(said(description)))
-
 export const Node = /*#__PURE__*/ (() =>
-  Schema.Struct({
-    name: Schema.String.annotate(said("What the node is called, written beside its bar; no two nodes share one")),
-    color: text("The bar's colour, a CSS colour; the look's when left out")
-  }).annotate({ identifier: "Node" }))()
+  M.struct({
+    name: M.nonEmpty("What the node is called, written beside its bar; no two nodes share one"),
+    color: M.optStr("The bar's colour, a CSS colour; the look's when left out")
+  }, "Node"))()
 
 export const Link = /*#__PURE__*/ (() =>
-  Schema.Struct({
-    source: Part.ref("nodes", { end: "from" }).annotate(said("The node the flow leaves")),
-    target: Part.ref("nodes", { end: "to" }).annotate(said("The node the flow enters")),
-    value: Schema.Finite.check(range(0)).annotate(said("How much flows, 0 or more: the band's thickness"))
-  }).annotate({ identifier: "Link" }))()
+  M.struct({
+    source: Part.ref("nodes", { end: "from" }).annotate(M.said("The node the flow leaves")),
+    target: Part.ref("nodes", { end: "to" }).annotate(M.said("The node the flow enters")),
+    value: M.numRange(0, undefined, "How much flows, 0 or more: the band's thickness")
+  }, "Link"))()
 
-export const Model = /*#__PURE__*/ (() =>
-  Schema.Struct({
-    ...Diagram.fields,
+const _Model = /*#__PURE__*/ (() =>
+  M.model({
     nodes: Part.collection(Node, { role: "node", id: "name", label: "name" }),
     links: Part.collection(Link, { role: "edge", value: "value" }),
-    width: size(1, "The chart's width without its title, in px; 600 when left out, never wider than its room"),
-    height: size(1, "The chart's height without its title, in px; 400 when left out"),
-    nodeWidth: size(1, "A bar's width in px; 10 when left out"),
-    nodePadding: size(0, "The room between two bars of a column in px; 12 when left out"),
-    showValues: Schema.optionalKey(Schema.Boolean.annotate(said("Write each node's flow after its name; it is"))),
-    prefix: text("Written before a value, such as a currency sign"),
-    suffix: text("Written after a value, such as a unit"),
-    outlined: Schema.optionalKey(Schema.Boolean.annotate(said("Write labels on a halo of the canvas's colour"))),
-    alignment: Schema.optionalKey(
-      Schema.Literals(["justify", "left", "right", "center"]).annotate(said("Which column a node sits in; justify"))
+    width: M.px(
+      1,
+      undefined,
+      "The chart's width without its title, in px; 600 when left out, never wider than its room"
     ),
-    linkColor: text("What colours a band: source (when left out), target, gradient (as source) or a CSS colour")
-  }).annotate({
+    height: M.px(1, undefined, "The chart's height without its title, in px; 400 when left out"),
+    nodeWidth: M.px(1, undefined, "A bar's width in px; 10 when left out"),
+    nodePadding: M.px(0, undefined, "The room between two bars of a column in px; 12 when left out"),
+    showValues: M.optBool("Write each node's flow after its name; true when left out"),
+    prefix: M.optStr("Written before a value, such as a currency sign"),
+    suffix: M.optStr("Written after a value, such as a unit"),
+    outlined: M.optBool("Write labels on a halo of the canvas's colour"),
+    alignment: M.optLit(["justify", "left", "right", "center"], "Which column a node sits in; justify when left out"),
+    linkColor: M.optStr("What colours a band: source (when left out), target, gradient (as source) or a CSS colour")
+  }, {
     identifier: "Sankey",
     title: "Sankey diagram",
     description: "Flows between named nodes, drawn as bands whose thickness is the flow"
   }))()
 
-export type Sankey = typeof Model.Type
+export interface Sankey extends M.Of<typeof _Model> {}
 export type Node = typeof Node.Type
 export type Link = typeof Link.Type
+export const Model: Schema.Codec<Sankey, unknown> = _Model

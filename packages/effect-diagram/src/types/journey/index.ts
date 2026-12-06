@@ -4,7 +4,7 @@
  *
  * ```ts
  * import { Journey } from "effect-diagram/types/journey"
- * const drawn = Diagram.draw(Journey)({ tasks: [{ name: "Make tea", score: 5, actors: ["Me"] }] })
+ * const drawn = yield* Diagram.draw(Journey)({ tasks: [{ name: "Make tea", score: 5, actors: ["Me"] }] })
  * ```
  *
  * @since 1.0.0
@@ -13,7 +13,7 @@ import * as Diagram from "../../Diagram.ts"
 import { describe, drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
-export { Model, Section, Task } from "./model.ts"
+export * from "./model.ts"
 export type { Journey as Model_ } from "./model.ts"
 
 export const Journey = /*#__PURE__*/ (() =>

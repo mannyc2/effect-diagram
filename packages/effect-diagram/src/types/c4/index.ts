@@ -21,7 +21,7 @@ import * as Diagram from "../../Diagram.ts"
 import { describe, drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
-export { Boundary, Element, Kind, Level, Model, Relation } from "./model.ts"
+export * from "./model.ts"
 export type { C4Diagram as Model_ } from "./model.ts"
 
 export const C4Diagram = /*#__PURE__*/ (() =>

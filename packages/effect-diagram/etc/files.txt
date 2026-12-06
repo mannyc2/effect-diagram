@@ -74,8 +74,6 @@ dist/internal/cells.d.ts
 dist/internal/cells.js
 dist/internal/chart.d.ts
 dist/internal/chart.js
-dist/internal/chartModel.d.ts
-dist/internal/chartModel.js
 dist/internal/check.d.ts
 dist/internal/check.js
 dist/internal/color.d.ts
@@ -134,6 +132,8 @@ dist/internal/mermaid/text.d.ts
 dist/internal/mermaid/text.js
 dist/internal/mermaid/tree.d.ts
 dist/internal/mermaid/tree.js
+dist/internal/model.d.ts
+dist/internal/model.js
 dist/internal/motion.d.ts
 dist/internal/motion.js
 dist/internal/needs.d.ts

@@ -153,7 +153,9 @@ describe("edits", () => {
         return {
           apply: (patch: Patch.Patch) => {
             const next = Patch.apply(Flowchart)(model, patch)
-            if (Result.isSuccess(next)) [undo, model] = [[...undo, Patch.invert(Flowchart)(model, patch)], next.success]
+            if (Result.isSuccess(next)) {
+              ;[undo, model] = [[...undo, Result.getOrThrow(Patch.invert(Flowchart)(model, patch))], next.success]
+            }
           },
           undo: () => {
             const next = Patch.apply(Flowchart)(model, undo.pop() ?? [])

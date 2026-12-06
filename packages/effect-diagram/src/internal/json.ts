@@ -36,7 +36,14 @@ export const reader = (parse: (json: string) => Result.Result<unknown, unknown>)
       key = c === "{"
       mark(at + 1)
     } else if (c === "}" || c === "]") {
-      open.pop()
+      if (open.pop() !== c) {
+        parts = 0
+        open.length = 0
+        to = at + 1
+        shut = ""
+        whole = true
+        return
+      }
       if (c === "}" && open.at(-1) === "]") parts--
       key = false
       mark(at + 1)

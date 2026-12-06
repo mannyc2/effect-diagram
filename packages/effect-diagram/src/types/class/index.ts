@@ -14,7 +14,7 @@ import * as Diagram from "../../Diagram.ts"
 import { describe, drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
-export { Class, End, Model, Namespace, Note, Relation } from "./model.ts"
+export * from "./model.ts"
 export type { ClassDiagram as Model_ } from "./model.ts"
 
 export const ClassDiagram = /*#__PURE__*/ (() =>

@@ -7,74 +7,62 @@
  * @since 1.0.0
  */
 import * as Schema from "effect/Schema"
-import * as Diagram from "../../Diagram.ts"
-import { range } from "../../internal/chartModel.ts"
+import * as M from "../../internal/model.ts"
 import * as Part from "../../Part.ts"
-
-const said = (description: string) => ({ description })
 
 /** An axis: its title and, for the value axis or a numeric axis across, its range. */
 export const Axis = /*#__PURE__*/ (() =>
-  Schema.Struct({
-    title: Schema.optionalKey(Schema.String.annotate(said("What the axis measures, written beside it"))),
-    min: Schema.optionalKey(Schema.Finite.annotate(said("The number at the start of the axis"))),
-    max: Schema.optionalKey(Schema.Finite.annotate(said("The number at the end of the axis")))
-  }).annotate({ identifier: "Axis" }))()
+  M.struct({
+    title: M.optStr("What the axis measures, written beside it"),
+    min: M.opt(Schema.Finite.annotate(M.said("The number at the start of the axis"))),
+    max: M.opt(Schema.Finite.annotate(M.said("The number at the end of the axis")))
+  }, "Axis"))()
 
 export const Series = /*#__PURE__*/ (() =>
-  Schema.Struct({
-    id: Schema.optionalKey(Part.Id.annotate(said("A name for rules to pick the series by; its place when left out"))),
-    kind: Schema.Literals(["bar", "line"]).annotate(said("Bars side by side, or a line through the points")),
-    title: Schema.optionalKey(
-      Schema.String.annotate(said("The series' name in the legend; a series without one is not in it"))
-    )
-  }).annotate({ identifier: "Series" }))()
+  M.struct({
+    id: M.optId("A name for rules to pick the series by; its place when left out"),
+    kind: Schema.Literals(["bar", "line"]).annotate(M.said("Bars side by side, or a line through the points")),
+    title: M.optStr("The series' name in the legend; a series without one is not in it")
+  }, "Series"))()
 
 export const Row = /*#__PURE__*/ (() =>
-  Schema.Struct({
-    label: Schema.String.annotate(said("The category: its name on the axis; no two rows share one")),
+  M.struct({
+    label: M.nonEmpty("The category: its name on the axis; no two rows share one"),
     values: Schema.Array(Schema.NullOr(Schema.Finite)).annotate(
-      said("One value per series, in the series' order; null for a gap")
+      M.said("One value per series, in the series' order; null for a gap")
     ),
-    notes: Schema.optionalKey(
-      Schema.Array(Schema.String).annotate(said("Words written by a line's point, one per series, empty for none"))
-    )
-  }).annotate({ identifier: "Row" }))()
+    notes: M.optStrings("Words written by a line's point, one per series, empty for none")
+  }, "Row"))()
 
-export const Model = /*#__PURE__*/ (() =>
-  Schema.Struct({
-    ...Diagram.fields,
-    orientation: Schema.optionalKey(
-      Schema.Literals(["vertical", "horizontal"]).annotate(
-        said("Categories across with values up (vertical, the default), or down with values across")
-      )
+const _Model = /*#__PURE__*/ (() =>
+  M.model({
+    orientation: M.optLit(
+      ["vertical", "horizontal"],
+      "Categories across with values up (vertical, the default), or down with values across"
     ),
-    x: Schema.optionalKey(
-      Axis.annotate(said("The axis of categories; with min and max, a numeric axis the rows spread evenly over"))
+    x: M.opt(Axis).annotateKey(
+      M.said("The axis of categories; with min and max, a numeric axis the rows spread evenly over")
     ),
-    y: Schema.optionalKey(
-      Axis.annotate(
-        said("The value axis; a range that holds every value, on round numbers, when min and max are left out")
-      )
+    y: M.opt(Axis).annotateKey(
+      M.said("The value axis; a range that holds every value, on round numbers, when min and max are left out")
     ),
-    series: Part.collection(Series, { role: "item" }),
+    series: Part.collection(Series, { role: "item", label: "title" }),
     rows: Part.collection(Row, { role: "item", id: "label", label: "label" }),
-    showValues: Schema.optionalKey(Schema.Boolean.annotate(said("Write each bar's value at its end"))),
-    legend: Schema.optionalKey(
-      Schema.Boolean.annotate(said("Whether the legend is drawn; it is when a series has a title"))
+    showValues: M.optBool("Write each bar's value at its end"),
+    legend: M.optBool("Whether the legend is drawn; it is when a series has a title"),
+    width: M.px(
+      1,
+      undefined,
+      "The chart's width in px; never wider than its room or the look's widest chart, and narrowing it is said"
     ),
-    width: Schema.optionalKey(
-      Schema.Finite.check(range(1)).annotate(
-        said("The chart's width in px; never wider than its room or the look's widest chart, and narrowing it is said")
-      )
-    ),
-    height: Schema.optionalKey(Schema.Finite.check(range(1)).annotate(said("The chart's height in px")))
-  }).annotate({
+    height: M.px(1, undefined, "The chart's height in px")
+  }, {
     identifier: "XyChart",
     title: "XY chart",
     description: "Bars and lines over categories, with a value axis on round numbers"
   }))()
 
-export type XyChart = typeof Model.Type
+export interface XyChart extends M.Of<typeof _Model> {}
 export type Row = typeof Row.Type
 export type Series = typeof Series.Type
+export const Model: Schema.Codec<XyChart, unknown> = _Model

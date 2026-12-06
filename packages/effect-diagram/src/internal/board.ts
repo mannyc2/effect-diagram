@@ -306,7 +306,8 @@ const apply = <M, E>(live: Live<M, E>, s: State<M>, target: "model" | "look", pa
       const reason = applied.failure.reason
       return { problems: reason._tag === "TooLarge" ? [] : reason.problems, error: applied.failure }
     }
-    return { model: applied.success, look: s.look, undo: Patch.invert(live.diagram)(s.model, patch) }
+    const undo = Result.getOrElse(Patch.invert(live.diagram)(s.model, patch), () => [])
+    return { model: applied.success, look: s.look, undo }
   }
   const r = Plain.apply([], s.look, patch)
   const look = "doc" in r && isLook(r.doc) ? r.doc : undefined

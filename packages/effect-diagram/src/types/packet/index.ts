@@ -14,7 +14,7 @@ import * as Diagram from "../../Diagram.ts"
 import { describe, drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
-export { Field, Model } from "./model.ts"
+export * from "./model.ts"
 export type { Packet as Model_ } from "./model.ts"
 
 export const Packet = /*#__PURE__*/ (() =>

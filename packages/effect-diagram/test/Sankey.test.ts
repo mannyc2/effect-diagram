@@ -1,4 +1,5 @@
-import { describe, expect, it } from "@effect/vitest"
+import { expect, layer } from "@effect/vitest"
+import { assertDefined } from "@effect/vitest/utils"
 import * as Data from "effect-diagram/Data"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
@@ -12,41 +13,27 @@ import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 import * as Engine from "../src/internal/dragStart.ts"
 import docs from "./corpus/sankey-docs.json" with { type: "json" }
+import * as TestDiagram from "./TestDiagram.ts"
 
-const read = (text: string) => {
-  const r = Mermaid.read([mermaid])(text)
-  if (Result.isFailure(r)) throw new Error(JSON.stringify(r.failure.reason))
-  return { model: r.success.model as Model, problems: r.success.problems }
-}
-const examples = docs.map((text, i) => ({ name: `sankey #${i}`, text }))
-const models = examples.map((e) => read(e.text).model)
-const draw = (model: Model, width = 768) =>
-  Effect.runSync(Diagram.draw(Sankey)(model, { width }).pipe(Effect.provide(Testing.fixedText())))
-const codes = (problems: ReadonlyArray<{ readonly code: string }>) => problems.map((p) => p.code)
-const mark = (scene: Scene.Scene, id: string) => {
-  const m = scene.marks.find((k) => k.id === id)
-  if (m === undefined) throw new Error(`no mark ${id}`)
-  return m
-}
-const box = (scene: Scene.Scene, id: string) => Scene.bounds([mark(scene, id)])
+const td = new TestDiagram.Asserts(Sankey, mermaid)
+const read = td.reading().succeed
+const write = td.writing().succeed
+const draw = (model: Model, width = 768) => td.drawing().succeedEffect(model, { width })
+const laws = td.laws()
+const { box, codes, mark } = TestDiagram.Asserts
+const models = docs.map((text) => read(text).model)
 const flow: Model = {
   nodes: [{ name: "a" }, { name: "b" }, { name: "c" }],
   links: [{ source: "a", target: "b", value: 3 }, { source: "b", target: "c", value: 2 }]
 }
 
-describe("Sankey", () => {
+layer(Testing.TestTextMetrics.layer())("Sankey", (it) => {
   it.effect("passes every law, on its own models and the corpus's", () =>
     Effect.gen(function*() {
-      for (const options of [{}, { models }]) {
-        const results = yield* Testing.laws(Sankey, options)
-        expect(results.filter((r) => !r.ok).map((r) => `${r.law}: ${r.message}`)).toEqual([])
-      }
-    }).pipe(Effect.provide(Testing.fixedText())))
-
-  it.effect("the corpus law holds on Mermaid's eight examples", () =>
-    Effect.gen(function*() {
-      expect(yield* Testing.corpus(mermaid, examples)).toEqual({ law: "corpus", ok: true, held: 8, total: 8 })
+      for (const options of [{}, { models }]) yield* laws.verifyEffect(options)
     }))
+
+  it.effect("the corpus law holds on Mermaid's eight examples", () => laws.verifyCorpusEffect(docs, "sankey", 8))
 
   it("reads either header, quoted fields, a value's leading number, and the config", () => {
     const { model, problems } = read(
@@ -90,8 +77,10 @@ describe("Sankey", () => {
   })
 
   it("writes what the model holds back as Mermaid and config, and refuses what Mermaid cannot read", () => {
+    const seventh = models[7]
+    assertDefined(seventh)
     const model: Model = {
-      ...models[7]!,
+      ...seventh,
       title: "Energy",
       width: 500,
       nodePadding: 0,
@@ -101,7 +90,7 @@ describe("Sankey", () => {
       alignment: "left",
       linkColor: "#ccc"
     }
-    const { text, problems } = Mermaid.write(mermaid)(model)
+    const { text, problems } = write(model)
     expect([problems, text.includes("nodePadding: 0"), text.includes("Electricity grid: \"#4e79a7\"")]).toEqual([
       [],
       true,
@@ -112,8 +101,8 @@ describe("Sankey", () => {
       nodes: [{ name: "Heat, \"homes\"" }, { name: "two\nlines" }],
       links: [{ source: "Heat, \"homes\"", target: "two\nlines", value: 1.5 }]
     }
-    expect(read(Mermaid.write(mermaid)(quoted).text).model).toEqual(quoted)
-    const refused = Mermaid.write(mermaid)({
+    expect(read(write(quoted).text).model).toEqual(quoted)
+    const refused = write({
       nodes: [{ name: "b" }, { name: " a" }, { name: "lonely" }],
       links: [{ source: " a", target: "b", value: 1 }]
     })
@@ -123,28 +112,40 @@ describe("Sankey", () => {
     ])
   })
 
-  it("checks for nothing to draw, flows into themselves or round a loop, colours, and names", () => {
-    const at = (m: Model) => draw(m).problems.filter((p) => p.code.startsWith("sankey/")).map((p) => [p.code, p.at])
-    const two = [{ name: "a" }, { name: "b" }]
-    expect(at({ nodes: [], links: [] })).toEqual([["sankey/empty", "/links"]])
-    expect(at({ nodes: two, links: [{ source: "a", target: "b", value: 0 }] })).toEqual([["sankey/zero", "/links"]])
-    const self = { source: "a", target: "a", value: 1 }
-    expect(at({ nodes: two, links: [{ source: "a", target: "b", value: 1 }, self] })).toEqual([
-      ["sankey/self", "/links/a->a"]
-    ])
-    const loop = [{ source: "a", target: "b", value: 1 }, { source: "b", target: "a", value: 1 }]
-    expect(at({ nodes: two, links: loop })).toEqual([["sankey/cycle", "/links"]])
-    expect(at({
-      nodes: [{ name: "a/b", color: "nope" }, { name: "c" }],
-      links: [{ source: "a/b", target: "c", value: 1 }],
-      linkColor: "rainbow"
-    })).toEqual([["sankey/color", "/nodes/a~1b/color"], ["sankey/color", "/linkColor"]])
-    const named = Diagram.problems(Sankey)({ nodes: [{ name: "a" }, { name: "a" }], links: [{ ...self, target: "z" }] })
-    expect(named.map((p) => [p.code, p.at])).toEqual([["duplicate-id", "/nodes/1"], [
-      "dangling-ref",
-      "/links/a->z/target"
-    ]])
-  })
+  it.effect("checks for nothing to draw, flows into themselves or round a loop, colours, and names", () =>
+    Effect.gen(function*() {
+      const at = (m: Model) =>
+        draw(m).pipe(
+          Effect.map((d) => d.problems.filter((p) => p.code.startsWith("sankey/")).map((p) => [p.code, p.at]))
+        )
+      const two = [{ name: "a" }, { name: "b" }]
+      expect(yield* at({ nodes: [], links: [] })).toEqual([["sankey/empty", "/links"]])
+      expect(yield* at({ nodes: two, links: [{ source: "a", target: "b", value: 0 }] })).toEqual([[
+        "sankey/zero",
+        "/links"
+      ]])
+      const self = { source: "a", target: "a", value: 1 }
+      expect(yield* at({ nodes: two, links: [{ source: "a", target: "b", value: 1 }, self] })).toEqual([
+        ["sankey/self", "/links/a->a"]
+      ])
+      const loop = [{ source: "a", target: "b", value: 1 }, { source: "b", target: "a", value: 1 }]
+      expect(yield* at({ nodes: two, links: loop })).toEqual([["sankey/cycle", "/links"]])
+      expect(
+        yield* at({
+          nodes: [{ name: "a/b", color: "nope" }, { name: "c" }],
+          links: [{ source: "a/b", target: "c", value: 1 }],
+          linkColor: "rainbow"
+        })
+      ).toEqual([["sankey/color", "/nodes/a~1b/color"], ["sankey/color", "/linkColor"]])
+      const named = Diagram.problems(Sankey)({
+        nodes: [{ name: "a" }, { name: "a" }],
+        links: [{ ...self, target: "z" }]
+      })
+      expect(named.map((p) => [p.code, p.at])).toEqual([["duplicate-id", "/nodes/1"], [
+        "dangling-ref",
+        "/links/a->z/target"
+      ]])
+    }))
 
   it("reads CSV as its flows, the nodes in the order the rows name them", () => {
     const ok = Data.csv(Sankey)("from,to,amount\nCoal,Power,40\nGas,Power,\"1,250\"\nPower,Homes,45\n")
@@ -162,102 +163,119 @@ describe("Sankey", () => {
     })
   })
 
-  it("draws every input at 390, 768 and 1440 inside the room, every node's bar and label, overlaps said", () => {
-    models.forEach((model, i) => {
-      for (const width of [390, 768, 1440]) {
-        const { problems, scene } = draw(model, width)
-        expect(scene.width * scene.fit.scale).toBeLessThanOrEqual(width)
-        expect(codes(problems)).not.toContain("scrolls")
-        // The lint takes a band's colour without its opacity, so a label on a band reads as low contrast; the
-        // audit measures the drawn page instead (6.9:1 at the least on the corpus).
-        const found = Scene.lint(scene).filter((p) => p.code !== "small-target" && p.code !== "low-contrast")
-        const said = problems.map((p) => `${p.code} ${p.message}`)
-        for (const p of found) expect(said).toContain(`${p.code} ${p.message}`)
-        // Only the 48 nodes of Mermaid's first example crowd 390 and 768: a pair of labels, said, and labels that
-        // run across another column's bar (nine at 390, one at 768), said since the lint finds words over shapes.
-        expect(found.length).toBeLessThanOrEqual(i === 0 && width < 1440 ? (width === 390 ? 10 : 2) : 0)
-        for (const n of model.nodes) {
-          expect([mark(scene, `nodes/${n.name}`)._tag, mark(scene, `nodes/${n.name}.label`)._tag])
-            .toEqual(["Rect", "Text"])
+  it.effect("draws every input at 390, 768 and 1440 inside the room, every node's bar and label, overlaps said", () =>
+    Effect.gen(function*() {
+      for (const [i, model] of models.entries()) {
+        for (const width of [390, 768, 1440]) {
+          const { problems, scene } = yield* draw(model, width)
+          expect(scene.width * scene.fit.scale).toBeLessThanOrEqual(width)
+          expect(codes(problems)).not.toContain("scrolls")
+          // The lint takes a band's colour without its opacity, so a label on a band reads as low contrast; the
+          // audit measures the drawn page instead (6.9:1 at the least on the corpus).
+          const found = Scene.lint(scene).filter((p) => p.code !== "small-target" && p.code !== "low-contrast")
+          const said = problems.map((p) => `${p.code} ${p.message}`)
+          for (const p of found) expect(said).toContain(`${p.code} ${p.message}`)
+          // Only the 48 nodes of Mermaid's first example crowd 390 and 768: a pair of labels, said, and labels that
+          // run across another column's bar (nine at 390, one at 768), said since the lint finds words over shapes.
+          expect(found.length).toBeLessThanOrEqual(i === 0 && width < 1440 ? (width === 390 ? 10 : 2) : 0)
+          for (const n of model.nodes) {
+            expect([mark(scene, `nodes/${n.name}`)._tag, mark(scene, `nodes/${n.name}.label`)._tag])
+              .toEqual(["Rect", "Text"])
+          }
         }
       }
-    })
-  })
+    }))
 
-  it("sets a label clear of every band and every other bar, or says it could not; the outer columns' outside", () => {
-    // A label covers a shape where one of the points 2 px apart inside it lies inside the shape.
-    const covers = (scene: Scene.Scene, label: Scene.Mark, own: string) => {
-      const b = Scene.bounds([label])
-      const shapes = scene.marks.filter((k) => (k.role === "edge" || k.role === "node") && k.id !== own)
-      for (let x = b.x + 1; x < b.x + b.width - 1; x += 2) {
-        for (let y = b.y + 1; y < b.y + b.height - 1; y += 2) {
-          if (shapes.some((k) => Scene.distance(k, { x, y }) === 0)) return true
+  it.effect("sets a label clear of every band and every other bar, or says it could not; the outer columns' outside", () =>
+    Effect.gen(function*() {
+      // A label covers a shape where one of the points 2 px apart inside it lies inside the shape.
+      const covers = (scene: Scene.Scene, label: Scene.Mark, own: string) => {
+        const b = Scene.bounds([label])
+        const shapes = scene.marks.filter((k) => (k.role === "edge" || k.role === "node") && k.id !== own)
+        for (let x = b.x + 1; x < b.x + b.width - 1; x += 2) {
+          for (let y = b.y + 1; y < b.y + b.height - 1; y += 2) {
+            if (shapes.some((k) => Scene.distance(k, { x, y }) === 0)) return true
+          }
+        }
+        return false
+      }
+      let clear = 0
+      for (const model of models) {
+        for (const width of [390, 768, 1440]) {
+          const { problems, scene } = yield* draw(model, width)
+          const said = problems.filter((p) => p.code === "overlap").map((p) => p.at)
+          for (const n of model.nodes) {
+            const covered = covers(scene, mark(scene, `nodes/${n.name}.label`), `nodes/${n.name}`)
+            if (covered) {
+              expect(said, `${width}: ${n.name}`).toContain(`/nodes/${n.name.replace(/~/g, "~0").replace(/\//g, "~1")}`)
+            } else clear++
+          }
         }
       }
-      return false
-    }
-    let clear = 0
-    for (const model of models) {
-      for (const width of [390, 768, 1440]) {
-        const { problems, scene } = draw(model, width)
-        const said = problems.filter((p) => p.code === "overlap").map((p) => p.at)
-        for (const n of model.nodes) {
-          const covered = covers(scene, mark(scene, `nodes/${n.name}.label`), `nodes/${n.name}`)
-          if (covered) {
-            expect(said, `${width}: ${n.name}`).toContain(`/nodes/${n.name.replace(/~/g, "~0").replace(/\//g, "~1")}`)
-          } else clear++
-        }
+      expect(clear).toBeGreaterThan(0)
+      // a's label left of its bar, c's right of its bar, b's clear beside, above or below its own.
+      const { problems, scene } = yield* draw(flow)
+      expect(codes(problems)).toEqual([])
+      expect(box(scene, "nodes/a.label").x + box(scene, "nodes/a.label").width).toBeLessThan(box(scene, "nodes/a").x)
+      expect(box(scene, "nodes/c.label").x).toBeGreaterThan(box(scene, "nodes/c").x + box(scene, "nodes/c").width)
+      for (const n of ["a", "b", "c"]) {
+        expect(covers(scene, mark(scene, `nodes/${n}.label`), `nodes/${n}`), n).toBe(false)
       }
-    }
-    expect(clear).toBeGreaterThan(0)
-    // a's label left of its bar, c's right of its bar, b's clear beside, above or below its own.
-    const { problems, scene } = draw(flow)
-    expect(codes(problems)).toEqual([])
-    expect(box(scene, "nodes/a.label").x + box(scene, "nodes/a.label").width).toBeLessThan(box(scene, "nodes/a").x)
-    expect(box(scene, "nodes/c.label").x).toBeGreaterThan(box(scene, "nodes/c").x + box(scene, "nodes/c").width)
-    for (const n of ["a", "b", "c"]) expect(covers(scene, mark(scene, `nodes/${n}.label`), `nodes/${n}`), n).toBe(false)
-  })
+    }))
 
-  it("writes each node's flow with its prefix and suffix unless showValues is false, and outlines on asking", () => {
-    const lines = (m: Model) => {
-      const k = mark(draw(m).scene, "nodes/b.label")
-      return k._tag === "Text" ? k.lines : []
-    }
-    expect(lines({ ...flow, prefix: "$", suffix: " k" })).toEqual(["b $3 k"])
-    expect(lines({ ...flow, showValues: false })).toEqual(["b"])
-    expect(draw({ ...flow, outlined: true }).scene.marks.some((k) => k.id === "nodes/b.halo")).toBe(true)
-    expect(draw(flow).scene.description).toBe("a Sankey diagram of 3 nodes and 2 flows: a to b 3; b to c 2.")
-  })
+  it.effect("writes each node's flow with its prefix and suffix unless showValues is false, and outlines on asking", () =>
+    Effect.gen(function*() {
+      const lines = (m: Model) =>
+        draw(m).pipe(
+          Effect.map((d) => {
+            const k = mark(d.scene, "nodes/b.label")
+            return k._tag === "Text" ? k.lines : []
+          })
+        )
+      expect(yield* lines({ ...flow, prefix: "$", suffix: " k" })).toEqual(["b $3 k"])
+      expect(yield* lines({ ...flow, showValues: false })).toEqual(["b"])
+      expect((yield* draw({ ...flow, outlined: true })).scene.marks.some((k) => k.id === "nodes/b.halo")).toBe(true)
+      expect((yield* draw(flow)).scene.description).toBe("a Sankey diagram of 3 nodes and 2 flows: a to b 3; b to c 2.")
+    }))
 
-  it("colours a band by its source, its target or one colour, and a bar by its node's colour", () => {
-    const fill = (s: Scene.Scene, id: string) => mark(s, id).paint?.fill
-    const coloured: Model = { ...flow, nodes: [{ name: "a", color: "#e15759" }, { name: "b" }, { name: "c" }] }
-    const source = draw(coloured).scene
-    expect([fill(source, "nodes/a"), fill(source, "links/a->b")]).toEqual(["#e15759", "#e15759"])
-    expect(fill(draw({ ...coloured, linkColor: "target" }).scene, "links/a->b")).toBe(fill(source, "nodes/b"))
-    expect(fill(draw({ ...coloured, linkColor: "#888" }).scene, "links/b->c")).toBe("#888")
-  })
+  it.effect("colours a band by its source, its target or one colour, and a bar by its node's colour", () =>
+    Effect.gen(function*() {
+      const fill = (s: Scene.Scene, id: string) => mark(s, id).paint?.fill
+      const coloured: Model = { ...flow, nodes: [{ name: "a", color: "#e15759" }, { name: "b" }, { name: "c" }] }
+      const source = (yield* draw(coloured)).scene
+      expect([fill(source, "nodes/a"), fill(source, "links/a->b")]).toEqual(["#e15759", "#e15759"])
+      expect(fill((yield* draw({ ...coloured, linkColor: "target" })).scene, "links/a->b")).toBe(
+        fill(source, "nodes/b")
+      )
+      expect(fill((yield* draw({ ...coloured, linkColor: "#888" })).scene, "links/b->c")).toBe("#888")
+    }))
 
-  it("sizes the chart and nudges a node or a band with layout rules", () => {
-    const rules = (...r: NonNullable<NonNullable<Model["layout"]>["rules"]>) => draw({ ...flow, layout: { rules: r } })
-    const plain = draw(flow).scene
-    const sized = rules({ _tag: "Size", targets: ["sankey"], width: 300, height: 200 }).scene
-    expect([plain.width - sized.width, plain.height - sized.height]).toEqual([300, 200])
-    const nudged = rules({ _tag: "Nudge", targets: ["nodes/a"], dx: 1 }).scene
-    expect(box(nudged, "nodes/a").x - box(plain, "nodes/a").x).toBeCloseTo(14, 6)
-    expect(box(nudged, "nodes/a.label").x - box(plain, "nodes/a.label").x).toBeCloseTo(14, 6)
-    const band = rules({ _tag: "Nudge", targets: ["links/a->b"], dy: 1 }).scene
-    expect(box(band, "links/a->b").y - box(plain, "links/a->b").y).toBeCloseTo(14, 6)
-    expect(codes(rules({ _tag: "Size", targets: ["a"], width: 300 }).problems)).toContain("unmet")
-  })
+  it.effect("sizes the chart and nudges a node or a band with layout rules", () =>
+    Effect.gen(function*() {
+      const rules = (...r: NonNullable<NonNullable<Model["layout"]>["rules"]>) =>
+        draw({ ...flow, layout: { rules: r } })
+      const plain = (yield* draw(flow)).scene
+      const sized = (yield* rules({ _tag: "Size", targets: ["sankey"], width: 300, height: 200 })).scene
+      expect([plain.width - sized.width, plain.height - sized.height]).toEqual([300, 200])
+      const nudged = (yield* rules({ _tag: "Nudge", targets: ["nodes/a"], dx: 1 })).scene
+      expect(box(nudged, "nodes/a").x - box(plain, "nodes/a").x).toBeCloseTo(14, 6)
+      expect(box(nudged, "nodes/a.label").x - box(plain, "nodes/a.label").x).toBeCloseTo(14, 6)
+      const band = (yield* rules({ _tag: "Nudge", targets: ["links/a->b"], dy: 1 })).scene
+      expect(box(band, "links/a->b").y - box(plain, "links/a->b").y).toBeCloseTo(14, 6)
+      expect(codes((yield* rules({ _tag: "Size", targets: ["a"], width: 300 })).problems)).toContain("unmet")
+    }))
 
-  it("reports a rule it does not honour and an engine that is not its own", () => {
-    const { problems } = draw({ ...flow, layout: { engine: "layered", rules: [{ _tag: "Order", targets: ["a"] }] } })
-    expect(problems.map((p) => [p.code, p.at])).toEqual([
-      ["unknown-engine", "/layout/engine"],
-      ["unhonored", "/layout/rules/0"]
-    ])
-  })
+  it.effect("reports a rule it does not honour and an engine that is not its own", () =>
+    Effect.gen(function*() {
+      const { problems } = yield* draw({
+        ...flow,
+        layout: { engine: "layered", rules: [{ _tag: "Order", targets: ["a"] }] }
+      })
+      expect(problems.map((p) => [p.code, p.at])).toEqual([
+        ["unknown-engine", "/layout/engine"],
+        ["unhonored", "/layout/rules/0"]
+      ])
+    }))
 
   it.effect("a press on a band holds the flow for a value drag, and a drop sets its value", () =>
     Effect.scoped(Effect.gen(function*() {
@@ -274,7 +292,7 @@ describe("Sankey", () => {
           value: 8
         }]
       }
-      const { scene } = yield* Diagram.draw(Sankey)(model, { width: 768 })
+      const { scene } = yield* draw(model, 768)
       const part = { collection: "links", id: "a->c" }
       const b = box(scene, "links/a->c")
       const at = { x: b.x + b.width / 2, y: b.y + b.height / 2 }
@@ -291,5 +309,5 @@ describe("Sankey", () => {
       }
       const set = (yield* session.drop)?.patch[0]
       expect(set !== undefined && "value" in set && typeof set.value === "number" && set.value > 3).toBe(true)
-    })).pipe(Effect.provide(Testing.fixedText())))
+    })))
 })

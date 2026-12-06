@@ -15,7 +15,7 @@ import { drawable } from "./draw.ts"
 import { describe } from "./drawing.ts"
 import { Model } from "./model.ts"
 
-export { Edge, Group, Model, Node, Shape } from "./model.ts"
+export * from "./model.ts"
 export type { Flowchart as Model_ } from "./model.ts"
 
 export const Flowchart = /*#__PURE__*/ (() =>

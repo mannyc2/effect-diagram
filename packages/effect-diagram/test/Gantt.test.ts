@@ -1,80 +1,60 @@
-import { describe, expect, it } from "@effect/vitest"
+import { describe, expect, it, layer } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
-import * as Mermaid from "effect-diagram/Mermaid"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
-import { Gantt, Model as GanttModel, plan } from "effect-diagram/types/gantt"
+import { Gantt, plan } from "effect-diagram/types/gantt"
 import type { Model_ as Model } from "effect-diagram/types/gantt"
 import { drawable } from "effect-diagram/types/gantt/draw"
 import { mermaid } from "effect-diagram/types/gantt/mermaid"
 import * as Effect from "effect/Effect"
-import * as Result from "effect/Result"
-import * as Schema from "effect/Schema"
 import { add, excluder, loose, parse } from "../src/types/gantt/dates.ts"
 import docs from "./corpus/gantt-docs.json" with { type: "json" }
+import * as TestDiagram from "./TestDiagram.ts"
 
-const isModel = Schema.is(GanttModel)
-const readAll = (text: string) => {
-  const r = Mermaid.read([mermaid])(text)
-  if (Result.isSuccess(r)) return { model: r.success.model, problems: r.success.problems }
-  return { model: undefined, problems: "problems" in r.failure.reason ? r.failure.reason.problems : [] }
-}
-const read = (text: string): Model => {
-  const { model, problems } = readAll(text)
-  if (!isModel(model)) throw new Error(problems.map((p) => p.message).join("; "))
-  return model
-}
+const td = new TestDiagram.Asserts(Gantt, mermaid)
+const reading = td.reading()
+const readAll = reading.all
+const read = (text: string): Model => reading.succeed(text).model
+const write = td.writing().succeed
 const draw = (model: Model, width?: number, layout?: Diagram.DrawOptions["layout"]) =>
-  Effect.runSync(Diagram.draw(Gantt)(model, { width, layout }).pipe(Effect.provide(Testing.fixedText())))
+  td.drawing().succeedEffect(model, { width, layout })
+const laws = td.laws()
 const day = (t: number | undefined) => (t === undefined ? undefined : new Date(t).toISOString().slice(0, 16))
 const dates = (m: Model) => plan(m).tasks.map((t) => [day(t.start), day(t.end)])
 const mark = (scene: Scene.Scene, id: string) => scene.marks.find((m) => m.id === id)
-const box = (scene: Scene.Scene, id: string) => {
-  const m = mark(scene, id)
-  if (m === undefined) throw new Error(`no mark ${id}`)
-  return Scene.bounds([m])
-}
-const codes = (problems: ReadonlyArray<{ readonly code: string }>) => problems.map((p) => p.code)
-const corpus: ReadonlyArray<string> = docs
+const { box, codes } = TestDiagram.Asserts
 
-describe("Gantt", () => {
-  it.effect("passes every law", () =>
-    Effect.gen(function*() {
-      const results = yield* Testing.laws(Gantt)
-      expect(results.filter((r) => !r.ok).map((r) => `${r.law}: ${r.message}`)).toEqual([])
-    }).pipe(Effect.provide(Testing.fixedText())))
+layer(Testing.TestTextMetrics.layer())("Gantt", (it) => {
+  it.effect("passes every law", () => laws.verifyEffect())
 
-  it.effect("the corpus law holds on Mermaid's 11 examples", () =>
+  it.effect("the corpus law holds on Mermaid's 11 examples", () => laws.verifyCorpusEffect(docs, "gantt-docs", 11))
+
+  it.effect("says only no-tasks of the example with no tasks, and keeps its tick settings", () =>
     Effect.gen(function*() {
-      const result = yield* Testing.corpus(mermaid, corpus.map((text, i) => ({ name: `gantt-docs #${i}`, text })))
-      expect([result.ok, result.held, result.total]).toEqual([true, 11, 11])
+      const m = read(docs[6] ?? "")
+      expect([m.tickInterval, m.weekday]).toEqual(["1week", "monday"])
+      expect(codes((yield* draw(m)).problems)).toEqual(["gantt/no-tasks"])
     }))
 
-  it("says only no-tasks of the example with no tasks, and keeps its tick settings", () => {
-    const m = read(corpus[6] ?? "")
-    expect([m.tickInterval, m.weekday]).toEqual(["1week", "monday"])
-    expect(codes(draw(m).problems)).toEqual(["gantt/no-tasks"])
-  })
-
-  it("reads front matter compact and config.gantt, reports Mermaid's own sizes, and the ends that are comments", () => {
-    const r = readAll(corpus[10] ?? "")
-    const m = read(corpus[10] ?? "")
-    expect([m.title, m.compact, m.topAxis]).toEqual(["Timeline - Gantt Sampler", true, true])
-    expect(r.problems.filter((p) => p.code === "lossy").length).toBeGreaterThanOrEqual(3)
-    expect(codes(draw(m).problems.filter((p) => p.severity !== "info"))).toEqual([
-      "gantt/date",
-      "gantt/date",
-      "gantt/tick-interval"
-    ])
-    const sized = read("---\nconfig:\n  gantt:\n    barHeight: 30\n    barGap: 6\n---\ngantt\n  a :2024-01-01, 1d")
-    expect(sized.layout).toEqual({
-      spacing: { node: 6 },
-      rules: [{ _tag: "Size", targets: { collection: "tasks" }, height: 30 }]
-    })
-  })
+  it.effect("reads front matter compact and config.gantt, reports Mermaid's own sizes, and the ends that are comments", () =>
+    Effect.gen(function*() {
+      const { model: m, problems } = reading.succeed(docs[10] ?? "")
+      expect([m.title, m.compact, m.topAxis]).toEqual(["Timeline - Gantt Sampler", true, true])
+      expect(problems.filter((p) => p.code === "lossy").length).toBeGreaterThanOrEqual(3)
+      expect(codes((yield* draw(m)).problems.filter((p) => p.severity !== "info"))).toEqual([
+        "gantt/date",
+        "gantt/date",
+        "gantt/tick-interval"
+      ])
+      const sized = read("---\nconfig:\n  gantt:\n    barHeight: 30\n    barGap: 6\n---\ngantt\n  a :2024-01-01, 1d")
+      expect(sized.layout).toEqual({
+        spacing: { node: 6 },
+        rules: [{ _tag: "Size", targets: { collection: "tasks" }, height: 30 }]
+      })
+    }))
 })
 
-describe("Gantt reading and writing", () => {
+layer(Testing.TestTextMetrics.layer())("Gantt reading and writing", (it) => {
   it("numbers tasks with no id as Mermaid does, keeping the number only when a line names it", () => {
     const m = read(
       "gantt\n  dateFormat YYYY-MM-DD\n  a :2024-01-01, 2d\n  b :3d\n  c :after task1, 1d\n  click task2 href \"https://x.test\""
@@ -98,42 +78,46 @@ describe("Gantt reading and writing", () => {
     expect(r.problems.map((p) => [p.code, p.span?.line])).toEqual([["syntax", 5]])
   })
 
-  it("reads an after or until that names no task: dropped and said at its line, a near task its fix, the rest drawn", () => {
-    const text =
-      "gantt\n  dateFormat YYYY-MM-DD\n  a :a, 2024-01-01, 2d\n  c :c, 2024-01-05, 1d\n  b :b, after aa c, 1d\n  d :d, 2024-01-01, until bb\n  e :e, after release, 1d"
-    const r = readAll(text)
-    expect(r.problems.map((p) => [p.code, p.severity, p.at, p.span?.line, p.fix?.[0]])).toEqual([
-      [
-        "gantt/dropped-ref",
-        "warning",
-        "/tasks/b/after/0",
-        5,
-        expect.objectContaining({ op: "add", value: ["a", "c"] })
-      ],
-      ["gantt/dropped-ref", "warning", "/tasks/d/until/0", 6, expect.objectContaining({ op: "add", value: ["b"] })],
-      // Past `Keys.inReach` (a third of the name's length), a near task would be a guess: no fix.
-      ["gantt/dropped-ref", "warning", "/tasks/e/after/0", 7, undefined]
-    ])
-    const m = read(Mermaid.write(mermaid)(read(text)).text)
-    expect([m.tasks[2]?.after, m.tasks[3]?.until]).toEqual([["c"], undefined])
-    expect(read(text).tasks[4]?.after).toBeUndefined()
-    expect(dates(m)[2]).toEqual(["2024-01-06T00:00", "2024-01-07T00:00"])
-    expect(mark(draw(m).scene, "tasks/b/bar")).toBeDefined()
-  })
+  it.effect(
+    "reads an after or until that names no task: dropped and said at its line, a near task its fix, the rest drawn",
+    () =>
+      Effect.gen(function*() {
+        const text =
+          "gantt\n  dateFormat YYYY-MM-DD\n  a :a, 2024-01-01, 2d\n  c :c, 2024-01-05, 1d\n  b :b, after aa c, 1d\n  d :d, 2024-01-01, until bb\n  e :e, after release, 1d"
+        const r = readAll(text)
+        expect(r.problems.map((p) => [p.code, p.severity, p.at, p.span?.line, p.fix?.[0]])).toEqual([
+          [
+            "gantt/dropped-ref",
+            "warning",
+            "/tasks/b/after/0",
+            5,
+            expect.objectContaining({ op: "add", value: ["a", "c"] })
+          ],
+          ["gantt/dropped-ref", "warning", "/tasks/d/until/0", 6, expect.objectContaining({ op: "add", value: ["b"] })],
+          // Past `Keys.inReach` (a third of the name's length), a near task would be a guess: no fix.
+          ["gantt/dropped-ref", "warning", "/tasks/e/after/0", 7, undefined]
+        ])
+        const m = read(write(read(text)).text)
+        expect([m.tasks[2]?.after, m.tasks[3]?.until]).toEqual([["c"], undefined])
+        expect(read(text).tasks[4]?.after).toBeUndefined()
+        expect(dates(m)[2]).toEqual(["2024-01-06T00:00", "2024-01-07T00:00"])
+        expect(mark((yield* draw(m)).scene, "tasks/b/bar")).toBeDefined()
+      })
+  )
 
   it("makes a script link about:blank, keeps a callback, and writes both back", () => {
     const m = read(
       "gantt\n  a :a1, 2024-01-01, 1d\n  b :b1, 2024-01-02, 1d\n  click a1 href \"javascript:alert(1)\"\n  click b1 call go(1)"
     )
     expect(m.tasks.map((t) => [t.link, t.call])).toEqual([["about:blank", undefined], [undefined, "go(1)"]])
-    const text = Mermaid.write(mermaid)(m).text
+    const text = write(m).text
     expect(text).toContain("click a1 href \"about:blank\"")
     expect(text).toContain("click b1 call go(1)")
   })
 
   it("writes sections, settings and tasks so they read back the same", () => {
-    const m = read(corpus[1] ?? "")
-    const text = Mermaid.write(mermaid)(m).text
+    const m = read(docs[1] ?? "")
+    const text = write(m).text
     const lines = text.split("\n")
     expect(lines.slice(lines.indexOf("gantt"), lines.indexOf("gantt") + 4)).toEqual([
       "gantt",
@@ -246,135 +230,155 @@ describe("Gantt checks", () => {
   })
 })
 
-describe("Gantt drawing", () => {
-  const inputs = corpus.map(read)
+layer(Testing.TestTextMetrics.layer())("Gantt drawing", (it) => {
+  const inputs = docs.map(read)
 
-  it("draws every docs example inside 390, 768 and 1440 px with no text under 12 px and no overlap", () => {
-    for (const m of inputs) {
-      for (const width of [390, 768, 1440]) {
-        const { scene, problems } = draw(m, width)
-        expect(scene.width).toBeLessThanOrEqual(width)
-        if (scene.marks.some((k) => k._tag === "Text")) expect(scene.fit.smallestText).toBeGreaterThanOrEqual(12)
-        expect(problems.filter((p) => p.code === "scrolls" || p.code === "overlap")).toEqual([])
-        expect(Scene.lint(scene).filter((p) => p.code !== "small-target")).toEqual([])
+  it.effect("draws every docs example inside 390, 768 and 1440 px with no text under 12 px and no overlap", () =>
+    Effect.gen(function*() {
+      for (const m of inputs) {
+        for (const width of [390, 768, 1440]) {
+          const { scene, problems } = yield* draw(m, width)
+          expect(scene.width).toBeLessThanOrEqual(width)
+          if (scene.marks.some((k) => k._tag === "Text")) expect(scene.fit.smallestText).toBeGreaterThanOrEqual(12)
+          expect(problems.filter((p) => p.code === "scrolls" || p.code === "overlap")).toEqual([])
+          expect(Scene.lint(scene).filter((p) => p.code !== "small-target")).toEqual([])
+        }
       }
-    }
-  })
+    }))
 
-  it("re-forms at 390 px: each label above its bar, the axis repeated at the foot, and says so", () => {
-    const { scene, problems } = draw(inputs[1] ?? { tasks: [] }, 390)
-    expect(scene.fit.form).toBe("narrow")
-    expect(codes(problems)).toContain("form-changed")
-    expect(box(scene, "tasks/des1/label").y + box(scene, "tasks/des1/label").height).toBeLessThanOrEqual(
-      box(scene, "tasks/des1/bar").y
-    )
-    expect(scene.marks.some((m) => m.id.startsWith("axis/foot/"))).toBe(true)
-  })
+  it.effect("re-forms at 390 px: each label above its bar, the axis repeated at the foot, and says so", () =>
+    Effect.gen(function*() {
+      const { scene, problems } = yield* draw(inputs[1] ?? { tasks: [] }, 390)
+      expect(scene.fit.form).toBe("narrow")
+      expect(codes(problems)).toContain("form-changed")
+      expect(box(scene, "tasks/des1/label").y + box(scene, "tasks/des1/label").height).toBeLessThanOrEqual(
+        box(scene, "tasks/des1/bar").y
+      )
+      expect(scene.marks.some((m) => m.id.startsWith("axis/foot/"))).toBe(true)
+    }))
 
-  it("packs compact rows in the wide form only", () => {
-    const m = inputs[7] ?? { tasks: [] }
-    const wide = draw(m, 1440).scene
-    const [a1, a3] = [box(wide, "tasks/a1/bar"), box(wide, "tasks/a3/bar")]
-    expect(a1.y).toBe(a3.y)
-    const narrow = draw(m, 320).scene
-    expect(box(narrow, "tasks/a3/bar").y).toBeGreaterThan(box(narrow, "tasks/a1/bar").y)
-  })
+  it.effect("packs compact rows in the wide form only", () =>
+    Effect.gen(function*() {
+      const m = inputs[7] ?? { tasks: [] }
+      const wide = (yield* draw(m, 1440)).scene
+      const [a1, a3] = [box(wide, "tasks/a1/bar"), box(wide, "tasks/a3/bar")]
+      expect(a1.y).toBe(a3.y)
+      const narrow = (yield* draw(m, 320)).scene
+      expect(box(narrow, "tasks/a3/bar").y).toBeGreaterThan(box(narrow, "tasks/a1/bar").y)
+    }))
 
-  it("shares a compact row only where labels meet nothing: a bar whose label would meet another's takes a new row", () => {
-    const rides = [["n0", "05-22", "07-03"], ["n1", "07-03", "08-14"], ["n2", "08-14", "09-25"], [
-      "n3",
-      "09-25",
-      "11-06"
-    ]]
-    const m = read([
-      "---\ndisplayMode: compact\n---\ngantt\n  dateFormat YYYY-MM-DD\n  section Nightly",
-      ...rides.map(([id, a, b], i) => `    1.${98 + i} :done, ${id}, 2026-${a}, 2026-${b}`),
-      "  section Stable\n    1.98 :done, s0, 2026-08-20, 2026-10-01\n    1.99 :s1, 2026-10-01, 2026-11-12",
-      "    1.100 :s2, 2026-11-12, 2026-12-24"
-    ].join("\n"))
-    for (const width of [390, 1440]) {
-      const { scene, problems } = draw(m, width)
-      expect(problems.filter((p) => p.code === "overlap")).toEqual([])
-      expect(box(scene, "tasks/n2/bar").y).toBe(box(scene, "tasks/n0/bar").y)
-      expect(box(scene, "tasks/n1/bar").y).toBeGreaterThan(box(scene, "tasks/n0/bar").y)
-    }
-  })
+  it.effect(
+    "shares a compact row only where labels meet nothing: a bar whose label would meet another's takes a new row",
+    () =>
+      Effect.gen(function*() {
+        const rides = [["n0", "05-22", "07-03"], ["n1", "07-03", "08-14"], ["n2", "08-14", "09-25"], [
+          "n3",
+          "09-25",
+          "11-06"
+        ]]
+        const m = read([
+          "---\ndisplayMode: compact\n---\ngantt\n  dateFormat YYYY-MM-DD\n  section Nightly",
+          ...rides.map(([id, a, b], i) => `    1.${98 + i} :done, ${id}, 2026-${a}, 2026-${b}`),
+          "  section Stable\n    1.98 :done, s0, 2026-08-20, 2026-10-01\n    1.99 :s1, 2026-10-01, 2026-11-12",
+          "    1.100 :s2, 2026-11-12, 2026-12-24"
+        ].join("\n"))
+        for (const width of [390, 1440]) {
+          const { scene, problems } = yield* draw(m, width)
+          expect(problems.filter((p) => p.code === "overlap")).toEqual([])
+          expect(box(scene, "tasks/n2/bar").y).toBe(box(scene, "tasks/n0/bar").y)
+          expect(box(scene, "tasks/n1/bar").y).toBeGreaterThan(box(scene, "tasks/n0/bar").y)
+        }
+      })
+  )
 
-  it("takes the row gap from a Gap rule, the bar height from a Size rule, and a Nudge in em", () => {
-    const base = inputs[0] ?? { tasks: [] }
-    const y = (s: Scene.Scene, id: string) => box(s, id).y
-    const plain = draw(base, 1440).scene
-    const gapped = draw(base, 1440, { rules: [{ _tag: "Gap", from: "a1", to: "#1", axis: "y", min: 80 }] }).scene
-    expect(y(gapped, "tasks/#1/bar") - y(gapped, "tasks/a1/bar")).toBeCloseTo(80, 0)
-    expect(y(plain, "tasks/#1/bar") - y(plain, "tasks/a1/bar")).toBeLessThan(80)
-    const sized = draw(base, 1440, { rules: [{ _tag: "Size", targets: { collection: "tasks" }, height: 32 }] }).scene
-    expect(box(sized, "tasks/a1/bar").height).toBeCloseTo(32, 0)
-    const nudged = draw(base, 1440, { rules: [{ _tag: "Nudge", targets: ["a1"], dy: 1 }] }).scene
-    expect(y(nudged, "tasks/a1/bar") - y(plain, "tasks/a1/bar")).toBeCloseTo(14, 0)
-  })
+  it.effect("takes the row gap from a Gap rule, the bar height from a Size rule, and a Nudge in em", () =>
+    Effect.gen(function*() {
+      const base = inputs[0] ?? { tasks: [] }
+      const y = (s: Scene.Scene, id: string) => box(s, id).y
+      const plain = (yield* draw(base, 1440)).scene
+      const gapped = (yield* draw(base, 1440, { rules: [{ _tag: "Gap", from: "a1", to: "#1", axis: "y", min: 80 }] }))
+        .scene
+      expect(y(gapped, "tasks/#1/bar") - y(gapped, "tasks/a1/bar")).toBeCloseTo(80, 0)
+      expect(y(plain, "tasks/#1/bar") - y(plain, "tasks/a1/bar")).toBeLessThan(80)
+      const sized =
+        (yield* draw(base, 1440, { rules: [{ _tag: "Size", targets: { collection: "tasks" }, height: 32 }] }))
+          .scene
+      expect(box(sized, "tasks/a1/bar").height).toBeCloseTo(32, 0)
+      const nudged = (yield* draw(base, 1440, { rules: [{ _tag: "Nudge", targets: ["a1"], dy: 1 }] })).scene
+      expect(y(nudged, "tasks/a1/bar") - y(plain, "tasks/a1/bar")).toBeCloseTo(14, 0)
+    }))
 
-  it("reports a rule it does not honour, a coarser tick step and the authored ticks it drops, losing no word", () => {
-    const m = { ...(inputs[1] ?? { tasks: [] }), tickInterval: "1day" }
-    const { problems, scene } = draw(m, 390, { rules: [{ _tag: "Pin", part: "des1", x: 0 }] })
-    expect(problems.filter((p) => p.code === "unhonored").map((p) => p.at)).toEqual(["/layout/rules/0"])
-    const thinned = problems.filter((p) => p.code === "thinned-ticks")
-    expect(thinned.map((p) => [p.severity, p.at])).toEqual([["info", "/tickInterval"]])
-    const auto = draw({ ...(inputs[2] ?? { tasks: [] }) }, 390).problems.filter((p) => p.code === "thinned-ticks")
-    expect(auto.map((p) => [p.severity, p.message])).toEqual([[
-      "info",
-      expect.stringMatching(/a coarser step is taken$/)
-    ]])
-    expect(scene.marks.filter((k) => k._tag === "Text" && k.lines.some((l) => l.endsWith("…")))).toEqual([])
-  })
+  it.effect("reports a rule it does not honour, a coarser tick step and the authored ticks it drops, losing no word", () =>
+    Effect.gen(function*() {
+      const m = { ...(inputs[1] ?? { tasks: [] }), tickInterval: "1day" }
+      const { problems, scene } = yield* draw(m, 390, { rules: [{ _tag: "Pin", part: "des1", x: 0 }] })
+      expect(problems.filter((p) => p.code === "unhonored").map((p) => p.at)).toEqual(["/layout/rules/0"])
+      const thinned = problems.filter((p) => p.code === "thinned-ticks")
+      expect(thinned.map((p) => [p.severity, p.at])).toEqual([["info", "/tickInterval"]])
+      const auto = (yield* draw({ ...(inputs[2] ?? { tasks: [] }) }, 390)).problems.filter((p) =>
+        p.code === "thinned-ticks"
+      )
+      expect(auto.map((p) => [p.severity, p.message])).toEqual([[
+        "info",
+        expect.stringMatching(/a coarser step is taken$/)
+      ]])
+      expect(scene.marks.filter((k) => k._tag === "Text" && k.lines.some((l) => l.endsWith("…")))).toEqual([])
+    }))
 
-  it("draws a link, the today line, excluded days and vert lines, and says what it leaves out", () => {
-    const m = read(
-      "gantt\n  excludes weekends\n  a :a, 2024-01-01, 10d\n  v :vert, 2024-01-04, 1d\n  click a href \"https://x.test\""
-    )
-    const s = draw({ ...m, today: "2024-01-03" }, 1440).scene
-    expect(mark(s, "tasks/a/bar")?.key).toBe("https://x.test")
-    expect(mark(s, "today")).toBeDefined()
-    expect(s.marks.filter((k) => k.id.startsWith("excluded/")).length).toBe(2)
-    expect(mark(s, "tasks/#1/bar")?._tag).toBe("Path")
-    const styled = draw({ ...m, today: "2024-01-03", todayMarker: "stroke:red" }, 1440)
-    expect(styled.problems.filter((p) => p.at === "/todayMarker").map((p) => [p.code, p.severity])).toEqual([
-      ["unhonored", "warning"]
-    ])
-    const unstarted = draw({
-      tasks: [{ id: "v", name: "v", vert: true, after: ["w"] }, { id: "w", name: "w", after: ["v"] }]
-    })
-    expect(unstarted.problems.filter((p) => p.at === "/tasks/v").map((p) => [p.code, p.severity])).toContainEqual([
-      "omitted",
-      "warning"
-    ])
-  })
+  it.effect("draws a link, the today line, excluded days and vert lines, and says what it leaves out", () =>
+    Effect.gen(function*() {
+      const m = read(
+        "gantt\n  excludes weekends\n  a :a, 2024-01-01, 10d\n  v :vert, 2024-01-04, 1d\n  click a href \"https://x.test\""
+      )
+      const s = (yield* draw({ ...m, today: "2024-01-03" }, 1440)).scene
+      expect(mark(s, "tasks/a/bar")?.key).toBe("https://x.test")
+      expect(mark(s, "today")).toBeDefined()
+      expect(s.marks.filter((k) => k.id.startsWith("excluded/")).length).toBe(2)
+      expect(mark(s, "tasks/#1/bar")?._tag).toBe("Path")
+      const styled = yield* draw({ ...m, today: "2024-01-03", todayMarker: "stroke:red" }, 1440)
+      expect(styled.problems.filter((p) => p.at === "/todayMarker").map((p) => [p.code, p.severity])).toEqual([
+        ["unhonored", "warning"]
+      ])
+      const unstarted = yield* draw({
+        tasks: [{ id: "v", name: "v", vert: true, after: ["w"] }, { id: "w", name: "w", after: ["v"] }]
+      })
+      expect(unstarted.problems.filter((p) => p.at === "/tasks/v").map((p) => [p.code, p.severity])).toContainEqual([
+        "omitted",
+        "warning"
+      ])
+    }))
 
-  it("paints by the look's rules: a bar's fill, its words' colour, a task hidden; a shape it cannot draw is unhonored", () => {
-    const m = read("gantt\n  dateFormat YYYY-MM-DD\n  a :a, 2024-01-01, 2d\n  b :b, 2024-01-03, 1d")
-    const { scene, problems } = draw({
-      ...m,
-      look: {
-        rules: [
-          { when: { ids: ["a"] }, set: { fill: "danger", color: "accentText", shape: "circle" } },
-          { when: { ids: ["b"] }, set: { hidden: true } }
-        ]
-      }
-    })
-    const paint = (id: string) => mark(scene, id)?.paint
-    expect([paint("tasks/a/bar")?.fill, paint("tasks/a/label")?.fill]).toEqual(["danger", "accentText"])
-    expect(scene.marks.filter((k) => k.part === "tasks/b")).toEqual([])
-    const path = "/look/rules/0/set/shape"
-    expect(problems.filter((p) => p.code === "unhonored")).toEqual([
-      expect.objectContaining({ at: path, fix: [{ op: "remove", path }] })
-    ])
-  })
+  it.effect(
+    "paints by the look's rules: a bar's fill, its words' colour, a task hidden; a shape it cannot draw is unhonored",
+    () =>
+      Effect.gen(function*() {
+        const m = read("gantt\n  dateFormat YYYY-MM-DD\n  a :a, 2024-01-01, 2d\n  b :b, 2024-01-03, 1d")
+        const { scene, problems } = yield* draw({
+          ...m,
+          look: {
+            rules: [
+              { when: { ids: ["a"] }, set: { fill: "danger", color: "accentText", shape: "circle" } },
+              { when: { ids: ["b"] }, set: { hidden: true } }
+            ]
+          }
+        })
+        const paint = (id: string) => mark(scene, id)?.paint
+        expect([paint("tasks/a/bar")?.fill, paint("tasks/a/label")?.fill]).toEqual(["danger", "accentText"])
+        expect(scene.marks.filter((k) => k.part === "tasks/b")).toEqual([])
+        const path = "/look/rules/0/set/shape"
+        expect(problems.filter((p) => p.code === "unhonored")).toEqual([
+          expect.objectContaining({ at: path, fix: [{ op: "remove", path }] })
+        ])
+      })
+  )
 
-  it("draws the same through the Schema-free drawable and the type, problems included", () => {
-    const m = inputs[1] ?? { tasks: [] }
-    const free = Effect.runSync(Diagram.draw(drawable)(m, { width: 390 }).pipe(Effect.provide(Testing.fixedText())))
-    expect(free).toEqual(draw(m, 390))
-    expect(codes(draw(read("gantt\n  a :a1, 2024-13-45, 1d")).problems)).toContain("gantt/date")
-  })
+  it.effect("draws the same through the Schema-free drawable and the type, problems included", () =>
+    Effect.gen(function*() {
+      const m = inputs[1] ?? { tasks: [] }
+      const free = yield* Diagram.draw(drawable)(m, { width: 390 })
+      expect(free).toEqual(yield* draw(m, 390))
+      expect(codes((yield* draw(read("gantt\n  a :a1, 2024-13-45, 1d"))).problems)).toContain("gantt/date")
+    }))
 
   it("validates zoned dates, year 0000, ReDoS templates, extended tokens, loose(), add(), excluder(), and empty refs", () => {
     const ref = Date.UTC(2026, 0, 15)

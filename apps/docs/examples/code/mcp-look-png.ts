@@ -34,7 +34,7 @@ export const session = Effect.forEach(
     Agent.draw({ diagram: tls.text, width }).pipe(
       Effect.map((drawn) => ({
         agent: `draw it at ${width} px`,
-        answer: { words: drawn.words, png: drawn.png === undefined ? undefined : sizeOf(drawn.png) }
+        answer: { words: drawn.words, png: drawn._tag === "Png" ? sizeOf(drawn.png) : undefined }
       }))
     ),
   { concurrency: 1 }

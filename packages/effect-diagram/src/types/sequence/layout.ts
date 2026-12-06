@@ -449,9 +449,9 @@ const message = (L: Lay, s: Message, i: number, key: string) => {
   L.messages.push(plan)
   for (const f of L.open) f.within.push(plan)
   const arrival = self ? lineDy + SELF_H : lineDy
-  if (s.activate === true) bar(L, b, key, { item: key, dy: arrival })
   const ended = s.deactivate === true ? activeOf(L, a).pop() : undefined
   if (ended !== undefined) ended.end = { item: key, dy: lineDy }
+  if (s.activate === true) bar(L, b, key, { item: key, dy: arrival })
   for (const c of s.destroy === "both" ? [a, b] : s.destroy === "sender" ? [a] : s.destroy === "receiver" ? [b] : []) {
     if (c.destroyed !== undefined) continue
     c.destroyed = key

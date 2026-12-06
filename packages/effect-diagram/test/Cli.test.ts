@@ -22,6 +22,7 @@ import * as fs from "node:fs"
 import * as os from "node:os"
 import * as path from "node:path"
 import { files, host, isPng } from "./host.ts"
+import * as Toy from "./toy.ts"
 
 const terminal = Terminal.make({
   columns: Effect.succeed(100),
@@ -112,6 +113,7 @@ layer(Layer.merge(host, environment))("Cli", (it) => {
       expect(exit._tag).toBe("Success")
       expect(isPng(fs.readFileSync(at("flow.png")))).toBe(true)
       expect(JSON.parse(printed)).toEqual({
+        _tag: "Png",
         problems: [],
         words: expect.stringMatching(/^A flowchart/),
         ref: expect.any(String),
@@ -189,6 +191,13 @@ layer(Layer.merge(host, environment))("Cli", (it) => {
       ]])
       expect(fs.readFileSync(mmd, "utf8")).toBe(quoted)
       expect(JSON.parse(kept.printed)).toMatchObject({ ok: true, diagram: expect.stringContaining("class=highlight") })
+      expect(JSON.parse(kept.printed).problems).toEqual([
+        expect.objectContaining({
+          code: "unsupported",
+          severity: "error",
+          message: expect.stringContaining("not written:")
+        })
+      ])
       expect(JSON.parse(kept.printed).wrote).toBeUndefined()
     }))
 
@@ -200,17 +209,89 @@ layer(Layer.merge(host, environment))("Cli", (it) => {
       const before = fs.readFileSync(mmd, "utf8")
       expect((yield* run("edit", mmd, "--lines", "-A", "--write")).exit._tag).toBe("Failure")
       expect(fs.readFileSync(mmd, "utf8")).toBe(before)
-      // An edit the file's form can't hold is not written in another: Mermaid has no node with a group's id.
+      // A duplicate id between node and group is refused without touching the file.
       const grouped = "flowchart LR\n  subgraph G [Group]\n    A[Start]\n  end\n  A --> B[End]\n"
       const group = at("group.mmd", grouped)
       const ops = JSON.stringify([{ op: "add", path: "/nodes/-", value: { id: "G", label: "Also G" } }])
-      const held = yield* run("edit", group, "--ops", ops, "--write")
-      expect([held.exit._tag, held.said]).toEqual(["Failure", [
-        `effect-diagram: ${group}: 1 error, the first unsupported at /: not written: the file is Mermaid, which can't hold the edited diagram: node G shares its id with a group`
-      ]])
+      expect((yield* run("edit", group, "--ops", ops, "--write")).exit._tag).toBe("Failure")
       expect(fs.readFileSync(group, "utf8")).toBe(grouped)
-      expect(JSON.parse(held.printed)).toMatchObject({ ok: true, changes: "added nodes/G" })
+      // An edit the file's form can't hold is not written in another: quadrant's Mermaid can't hold a quote in a label.
+      const qSrc = "quadrantChart\n  Alpha: [0.3, 0.6]\n"
+      const qFile = at("quad-edit.mmd", qSrc)
+      const qOps = JSON.stringify([{ op: "replace", path: "/points/Alpha/label", value: "Say \"no\"" }])
+      const held = yield* run("edit", qFile, "--ops", qOps, "--write").pipe(Effect.provide(Diagram.types([quadrant])))
+      expect([held.exit._tag, held.said]).toEqual(["Failure", [
+        `effect-diagram: ${qFile}: 1 error, the first unsupported at /: not written: the file is Mermaid, which can't hold the edited diagram: Mermaid's quadrant chart reads no "Say \\"no\\""`
+      ]])
+      expect(fs.readFileSync(qFile, "utf8")).toBe(qSrc)
+      expect(JSON.parse(held.printed)).toMatchObject({ ok: true, changes: "changed points/Alpha/label" })
+      expect(JSON.parse(held.printed).problems).toEqual([
+        expect.objectContaining({
+          code: "unsupported",
+          severity: "error",
+          message: expect.stringContaining("not written:")
+        })
+      ])
       expect(JSON.parse(held.printed).wrote).toBeUndefined()
+    }))
+
+  it.effect("hardens flags, paths, comments, reply, verbs, and S12 skill path validation", () =>
+    Effect.gen(function*() {
+      // Unknown or prototype --verbs fails cleanly instead of silently dropping.
+      const badVerbs = yield* run("mcp", "--verbs", "guide,nope")
+      expect(badVerbs.exit._tag).toBe("Failure")
+      expect(badVerbs.said[0]).toContain("unknown verb: nope")
+      const protoVerb = yield* run("mcp", "--verbs", "constructor")
+      expect(protoVerb.exit._tag).toBe("Failure")
+      // Empty --svg "" and --png "" fail instead of exiting 0 without writing.
+      const flow = at("empty-flag.txt", "flowchart\na\nb\na -> b\n")
+      expect((yield* run("draw", flow, "--svg", "")).exit._tag).toBe("Failure")
+      expect((yield* run("draw", flow, "--png", "")).exit._tag).toBe("Failure")
+      // beside preserves dotfiles and never overwrites a .png input.
+      const dot = at(".diagram", "flowchart\na\nb\na -> b\n")
+      const dotDraw = yield* run("draw", dot)
+      expect([dotDraw.exit._tag, JSON.parse(dotDraw.printed).wrote]).toEqual(["Success", at(".diagram.png")])
+      const pngIn = at("source.png", "flowchart\na\nb\na -> b\n")
+      const pngDraw = yield* run("draw", pngIn)
+      expect([pngDraw.exit._tag, JSON.parse(pngDraw.printed).wrote]).toEqual(["Success", at("source.out.png")])
+      expect(fs.readFileSync(pngIn, "utf8")).toBe("flowchart\na\nb\na -> b\n")
+      // Numeric filenames (e.g. `123`, `2026-12-06`) passed to non-number-array JSON flags read as files.
+      const numOps = at("123", JSON.stringify([{ op: "remove", path: "/edges/a->b" }]))
+      const cwd = process.cwd()
+      process.chdir(dir)
+      try {
+        const editedNum = yield* run("edit", flow, "--ops", "123")
+        expect([editedNum.exit._tag, JSON.parse(editedNum.printed).changes]).toEqual(["Success", "removed edges/a->b"])
+        expect(numOps).toContain("123")
+        at("2026-12-06", JSON.stringify({ light: { text: "#654321" } }))
+        const dateLook = yield* run("draw", flow, "--as", "svg", "--look", "2026-12-06")
+        expect([dateLook.exit._tag, JSON.parse(dateLook.printed).svg]).toEqual([
+          "Success",
+          expect.stringContaining("#654321")
+        ])
+      } finally {
+        process.chdir(cwd)
+      }
+      // edit --write honors --reply instead of hijacking it to json.
+      const replyFile = at("reply.txt", "flowchart\na \"A\"\nb \"B\"\na -> b\n")
+      const noneReply = yield* run("edit", replyFile, "--lines", "c \"C\"", "--write", "--reply", "none")
+      expect(noneReply.exit._tag).toBe("Success")
+      expect(JSON.parse(noneReply.printed).diagram).toBeUndefined()
+      expect(fs.readFileSync(replyFile, "utf8")).toContain("c \"C\"")
+      const linesReply = yield* run("edit", replyFile, "--lines", "d \"D\"", "--write")
+      expect(typeof JSON.parse(linesReply.printed).diagram).toBe("string")
+      // Leading # comments in line-form files keep form: "lines" on edit --write.
+      const commented = at("commented.txt", "# leading comment\nflowchart\na \"A\"\nb \"B\"\na -> b\n")
+      expect((yield* run("edit", commented, "--lines", "c \"C\"", "--write")).exit._tag).toBe("Success")
+      expect(fs.readFileSync(commented, "utf8")).toMatch(/^flowchart\n[\s\S]*c "C"\n/)
+      // S12: --skill "" fails cleanly (never writes /SKILL.md); traversal diagram name rejected.
+      const emptySkill = yield* run("types", "--skill", "")
+      expect(emptySkill.exit._tag).toBe("Failure")
+      expect(emptySkill.said[0]).toContain("--skill")
+      const evil = Diagram.make(Toy.Model, { ...Toy.options, name: "../escape" })
+      const evilSkill = yield* run("types", "--skill", at("skill-out")).pipe(Effect.provide(Diagram.types([evil])))
+      expect(evilSkill.exit._tag).toBe("Failure")
+      expect(evilSkill.said[0]).toContain("unsafe diagram name")
     }))
 
   it.effect("draw --look fails a look that doesn't decode: one line naming its file and the Schema's message", () =>
@@ -290,4 +371,8 @@ it("the bin: a failure is one line on stderr and exit 1, never a stack; problems
     stdout: "",
     stderr: "effect-diagram: Missing required argument: diagram (see effect-diagram check --help)\n"
   })
+  // `--devtools` after `--` is a positional argument, not stripped as a devtools flag.
+  const afterSep = bin("check", "--", "--devtools")
+  expect(afterSep.status).toBe(1)
+  expect(afterSep.stderr).toContain("cannot read --devtools")
 }, 30_000)

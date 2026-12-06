@@ -5,23 +5,19 @@
  *
  * @since 1.0.0
  */
-import * as Schema from "effect/Schema"
-import * as Diagram from "../../Diagram.ts"
+import type * as Schema from "effect/Schema"
+import * as M from "../../internal/model.ts"
 import * as Part from "../../Part.ts"
 
-export const Cause = /*#__PURE__*/ (() =>
-  Schema.Struct({
-    id: Part.Id,
-    label: Schema.optionalKey(Schema.String),
-    parent: Schema.optionalKey(Part.ref("causes", { parent: true }))
-  }).annotate({ identifier: "IshikawaCause", description: "A cause of its parent; with no parent, a category" }))()
+export const Cause =
+  /*#__PURE__*/ (() => M.group("causes", "IshikawaCause", "A cause of its parent; with no parent, a category"))()
 
-export const Model = /*#__PURE__*/ (() =>
-  Schema.Struct({
-    ...Diagram.fields,
+const _Model = /*#__PURE__*/ (() =>
+  M.model({
     /** What the causes lead to, at the fish's head. */
-    effect: Schema.optionalKey(Schema.String),
-    causes: Part.collection(Cause, { role: "node", label: "label" })
-  }).check(Part.acyclic("causes", "parent")).annotate({ identifier: "Ishikawa", title: "Ishikawa" }))()
+    effect: M.str,
+    causes: Part.collection(Cause, { role: "node", label: "label", order: true })
+  }, { identifier: "Ishikawa", title: "Ishikawa" }).check(Part.acyclic("causes", "parent")))()
 
-export type Ishikawa = typeof Model.Type
+export interface Ishikawa extends M.Of<typeof _Model> {}
+export const Model: Schema.Codec<Ishikawa, unknown> = _Model

@@ -4,7 +4,7 @@
  *
  * ```ts
  * import { GitGraph } from "effect-diagram/types/gitgraph"
- * const drawn = Diagram.draw(GitGraph)({ branches: [{ id: "main" }], commits: [{ branch: "main" }] })
+ * const drawn = yield* Diagram.draw(GitGraph)({ branches: [{ id: "main" }], commits: [{ branch: "main" }] })
  * ```
  *
  * @since 1.0.0
@@ -13,7 +13,7 @@ import * as Diagram from "../../Diagram.ts"
 import { describe, drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
-export { Branch, Commit, Model } from "./model.ts"
+export * from "./model.ts"
 export type { GitGraph as Model_ } from "./model.ts"
 export { plan } from "./plan.ts"
 

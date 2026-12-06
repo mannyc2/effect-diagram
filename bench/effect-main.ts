@@ -15,14 +15,13 @@
 import * as fs from "node:fs"
 import * as os from "node:os"
 import * as path from "node:path"
+import { flag, hasFlag } from "./lib/cli.ts"
 import { plain, ROOT } from "./lib/workspace.ts"
 
 export const PINNED = "14218bb"
-const argv = process.argv.slice(2)
-const shaAt = argv.indexOf("--commit")
-const sha = shaAt >= 0 ? argv[shaAt + 1]! : PINNED
-const inPlace = argv.includes("--in-place")
-const keep = argv.includes("--keep")
+const sha = flag("--commit") ?? PINNED
+const inPlace = hasFlag("--in-place")
+const keep = hasFlag("--keep")
 const sh = (cmd: ReadonlyArray<string>, cwd: string) => {
   const out = Bun.spawnSync([...cmd], { cwd, stdout: "pipe", stderr: "pipe", env: { ...process.env, NO_COLOR: "1" } })
   return { code: out.exitCode ?? 1, text: plain(`${out.stdout.toString()}${out.stderr.toString()}`).trim() }

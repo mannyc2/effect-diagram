@@ -63,7 +63,7 @@ export const session = Effect.gen(function*() {
   const drawn = yield* agent.verbs.draw({ diagram: { ref: now.ref }, width: 390 })
   turns.push({
     agent: "look at it at 390 px",
-    answer: { words: drawn.words, problems: drawn.problems, png: drawn.png !== undefined && drawn.png.length > 0 }
+    answer: { words: drawn.words, problems: drawn.problems, png: drawn._tag === "Png" && drawn.png.length > 0 }
   })
   return turns
 }).pipe(

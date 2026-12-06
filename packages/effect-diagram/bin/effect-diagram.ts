@@ -22,14 +22,20 @@ import pkg from "../package.json" with { type: "json" }
 import { types } from "./types.ts"
 
 const argv = process.argv.slice(2)
-const devtools = argv.find((arg) => /^--devtools(=|$)/.test(arg))
+const stop = argv.indexOf("--")
+const head = stop < 0 ? argv.length : stop
+const dtIndex = argv.findIndex((arg, i) => i < head && /^--devtools(=|$)/.test(arg))
+const devtools = dtIndex < 0 ? undefined : argv[dtIndex]
+const dtEq = devtools === undefined ? -1 : devtools.indexOf("=")
+const dtUrl = devtools !== undefined && dtEq >= 0 ? devtools.slice(dtEq + 1) : undefined
+const args = dtIndex < 0 ? argv : argv.filter((_, i) => i !== dtIndex)
 const host = Layer.mergeAll(
   Agent.refs(),
   Text.layerTables.pipe(Layer.provideMerge(Text.layerFontsBuiltin)),
   Png.layerWasm,
   Diagram.types(types)
 ).pipe(Layer.provideMerge(BunServices.layer))
-const traced = devtools === undefined ? host : Layer.merge(host, DevTools.layer(devtools.split("=")[1]))
+const traced = devtools === undefined ? host : Layer.merge(host, DevTools.layer(dtUrl))
 const presenter = CliOutput.layerPresenter({
   present: (event) =>
     event._tag === "InvalidInvocation"
@@ -39,7 +45,7 @@ const presenter = CliOutput.layerPresenter({
       : CliOutput.defaultPresenter.present(event)
 })
 
-Command.runWith(Cli.command, { version: pkg.version })(argv.filter((arg) => arg !== devtools)).pipe(
+Command.runWith(Cli.command, { version: pkg.version })(args).pipe(
   Effect.provide(Layer.merge(traced, presenter)),
   BunRuntime.runMain
 )

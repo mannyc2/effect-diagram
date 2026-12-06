@@ -3,6 +3,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Look from "effect-diagram/Look"
 import * as Scene from "effect-diagram/Scene"
 import * as Schema from "effect/Schema"
+import { num, safeHref } from "../src/internal/scene.ts"
 
 const rect = (id: string, x: number, y: number, more: Partial<Scene.Rect> = {}): Scene.Rect => ({
   _tag: "Rect",
@@ -245,5 +246,83 @@ describe("Scene.schema", () => {
     const s = Scene.overlay(scene, [text("t", 20, 30, { link: "https://example.com" })])
     const encoded = Schema.encodeSync(Scene.schema)(s)
     expect(Schema.decodeUnknownSync(Scene.schema)(JSON.parse(JSON.stringify(encoded)))).toEqual(s)
+  })
+})
+
+describe("scene geometry & security regressions", () => {
+  it("handles WIDE spatial grid queries and negative/NaN radius", () => {
+    expect(Scene.near(scene, { x: 50, y: 30 }, 100_000).map((n) => n.mark.id)).toEqual(["a", "e"])
+    expect(Scene.near(scene, { x: 50, y: 30 }, -1)).toEqual([])
+    expect(Scene.near(scene, { x: 50, y: 30 }, Number.NaN)).toEqual([])
+  })
+
+  it("subdivides curved closed paths right of ray origin in within() / hit()", () => {
+    // Straight left edge at x=0, cubic right edge bulging outward to x=150 at y=50 (chord is at x=10).
+    const bulge: Scene.Path = {
+      _tag: "Path",
+      id: "bulge",
+      part: "bulge",
+      role: "node",
+      outline: {
+        points: [0, 0, 3, 0, 7, 0, 10, 0, 200, 0, 200, 100, 10, 100, 7, 100, 3, 100, 0, 100],
+        closed: true
+      },
+      paint: { fill: "surface" }
+    }
+    const s = Scene.overlay(Scene.empty(250, 120), [bulge])
+    expect(Scene.distance(bulge, { x: 80, y: 50 })).toBe(0)
+    expect(Scene.hit(s, { x: 80, y: 50 })?.id).toBe("bulge")
+    expect(Scene.distance(bulge, { x: 200, y: 50 })).toBeGreaterThan(20)
+  })
+
+  it("includes implicit closing edge in distance, length, anchor (with transform), and trim", () => {
+    // Open-ended vertex list for a 100x100 right triangle with closed: true (closing edge is (0,100)->(0,0)).
+    const tri: Scene.Path = {
+      _tag: "Path",
+      id: "tri",
+      part: "tri",
+      role: "node",
+      outline: {
+        points: [0, 0, 33, 0, 67, 0, 100, 0, 67, 33, 33, 67, 0, 100],
+        closed: true
+      }
+    }
+    expect(Scene.distance(tri, { x: -10, y: 50 })).toBeCloseTo(10, 1)
+    expect(Scene.length(tri.outline)).toBeCloseTo(200 + Math.SQRT2 * 100, 0)
+    const shifted: Scene.Path = { ...tri, transform: [1, 0, 0, 1, 50, 0] }
+    const a = Scene.anchor(shifted, { x: -50, y: 50 })
+    expect(a.x).toBeCloseTo(50, 1)
+    expect(a.y).toBeCloseTo(50, 1)
+    expect(Scene.trim(tri.outline, 1, 0).closed).toBe(true)
+    expect(Scene.trim({ points: [], closed: false }, 0, 1)).toEqual({ points: [], closed: false })
+  })
+
+  it("propagates NaN cubics and guards zero/singular transforms, empty text, infinite outline, num, safeHref", () => {
+    const bad: Scene.Path = {
+      _tag: "Path",
+      id: "bad",
+      role: "edge",
+      outline: { points: [0, 0, Number.NaN, 0, 50, 0, 100, 0], closed: false }
+    }
+    expect(Scene.lint(Scene.overlay(Scene.empty(100, 100), [bad])).some((p) => p.code === "wrong-value")).toBe(true)
+    expect(Scene.fromSpace({ x: 10, y: 20, scale: 0, rotate: 0 }, { x: 5, y: 5 })).toEqual({ x: 0, y: 0 })
+    const baseDeform = { origin: { x: 0, y: 0 }, angle: 0, keep: 0 }
+    expect(Scene.deform(scene, ["a"], { ...baseDeform, scale: 0 })).toBe(scene)
+    expect(Scene.deform(scene, ["a"], { ...baseDeform, scale: 1, skew: 90 })).toBe(scene)
+    expect(Scene.bounds([text("empty", 10, 20, { lines: [], widths: [] })]).height).toBeGreaterThanOrEqual(0)
+    const flatEllipse: Scene.Ellipse = { _tag: "Ellipse", id: "z", role: "node", cx: 10, cy: 10, rx: 0, ry: 20 }
+    expect(Scene.distance(flatEllipse, { x: 20, y: 10 })).toBeCloseTo(10, 1)
+    expect(Scene.outline(rect("r", 0, 0), Number.POSITIVE_INFINITY).points.length).toBeGreaterThan(0)
+    expect([num(Number.POSITIVE_INFINITY), num(Number.NEGATIVE_INFINITY), num(Number.NaN)]).toEqual(["0", "0", "0"])
+    expect(safeHref("my file.pdf")).toBe("my file.pdf")
+    expect(safeHref("  my file.pdf  ")).toBe("my file.pdf")
+    expect([
+      safeHref(""),
+      safeHref("   "),
+      safeHref("//evil.test"),
+      safeHref("/\\evil.test"),
+      safeHref("\\evil.test"),
+      safeHref("java\tscript:alert(1)")
+    ]).toEqual([undefined, undefined, undefined, undefined, undefined, undefined])
   })
 })

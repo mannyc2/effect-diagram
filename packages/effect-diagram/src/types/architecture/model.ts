@@ -9,8 +9,8 @@
  */
 import * as Schema from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
-import * as Diagram from "../../Diagram.ts"
 import * as Keys from "../../internal/keys.ts"
+import * as M from "../../internal/model.ts"
 import * as Part from "../../Part.ts"
 
 const NODES = ["services", "junctions"]
@@ -18,48 +18,43 @@ const NODES = ["services", "junctions"]
 export const Side = /*#__PURE__*/ Schema.Literals(["left", "right", "top", "bottom"])
 
 export const Service = /*#__PURE__*/ (() =>
-  Schema.Struct({
+  M.struct({
     id: Part.Id,
     /** The title drawn under the icon; absent, none. */
-    label: Schema.optionalKey(Schema.String),
+    label: M.str,
     /** The icon: `database`, `server`, `disk`, `internet` or `cloud`, or a pack's (`logos:aws-s3`) the look has. */
-    icon: Schema.optionalKey(Schema.String),
+    icon: M.str,
     /** Words drawn in the service's box in place of an icon. */
-    text: Schema.optionalKey(Schema.String),
-    group: Schema.optionalKey(Part.ref("groups", { parent: true }))
-  }).annotate({ identifier: "Service", description: "A thing the architecture holds, its icon over its title" }))()
+    text: M.str,
+    group: M.optRef("groups", true)
+  }, ["Service", "A thing the architecture holds, its icon over its title"]))()
 
-export const Junction = /*#__PURE__*/ (() =>
-  Schema.Struct({
-    id: Part.Id,
-    group: Schema.optionalKey(Part.ref("groups", { parent: true }))
-  }).annotate({ identifier: "Junction", description: "A point where edges meet" }))()
+export const Junction =
+  /*#__PURE__*/ (() =>
+    M.struct({ id: Part.Id, group: M.optRef("groups", true) }, ["Junction", "A point where edges meet"]))()
 
 export const Group = /*#__PURE__*/ (() =>
-  Schema.Struct({
-    id: Part.Id,
-    label: Schema.optionalKey(Schema.String),
+  M.struct({
+    ...M.groupFields("groups"),
     /** An icon drawn before the title, as a service's. */
-    icon: Schema.optionalKey(Schema.String),
-    parent: Schema.optionalKey(Part.ref("groups", { parent: true }))
-  }).annotate({ identifier: "Group", description: "A frame round services, junctions and other groups" }))()
+    icon: M.str
+  }, ["Group", "A frame round services, junctions and other groups"]))()
 
 export const Edge = /*#__PURE__*/ (() =>
-  Schema.Struct({
+  M.struct({
     /** Optional: an edge without an id is keyed `from->to` (`#2` for repeats). */
-    id: Schema.optionalKey(Part.Id),
-    from: Part.ref(NODES, { end: "from" }),
+    id: M.idOpt,
+    ...M.ends(NODES),
     /** The side of `from` the edge leaves by. */
     fromSide: Side,
-    to: Part.ref(NODES, { end: "to" }),
     toSide: Side,
-    label: Schema.optionalKey(Schema.String),
+    label: M.str,
     /** The ends drawn with an arrowhead; absent, neither. */
-    arrow: Schema.optionalKey(Schema.Literals(["to", "from", "both"])),
+    arrow: M.optLit(["to", "from", "both"]),
     /** The edge meets the border of the group round `from` (or `to`), not the part (Mermaid's `{group}`). */
-    fromGroup: Schema.optionalKey(Schema.Boolean),
-    toGroup: Schema.optionalKey(Schema.Boolean)
-  }).annotate({ identifier: "Edge", description: "A line from a side of one part to a side of another" }))()
+    fromGroup: M.bool,
+    toGroup: M.bool
+  }, ["Edge", "A line from a side of one part to a side of another"]))()
 
 const PLACED = ["services", "junctions", "groups"]
 /**
@@ -67,8 +62,10 @@ const PLACED = ["services", "junctions", "groups"]
  * or group is a dangling reference, retargeted to the nearest id within reach or, with none, dropped with its rule.
  */
 const aligned = /*#__PURE__*/ Schema.makeFilter((input: unknown) => {
-  const ids = PLACED.flatMap((c) =>
-    Keys.elementsOf(input, c).flatMap((e) => (Keys.isRec(e) && typeof e["id"] === "string" ? [[c, e["id"]]] : []))
+  const ids: Array<readonly [string, string]> = PLACED.flatMap((c) =>
+    Keys.elementsOf(input, c).flatMap((e) =>
+      Keys.isRec(e) && typeof e["id"] === "string" ? [[c, e["id"]] as const] : []
+    )
   )
   const names = new Set(ids.flatMap(([c, id]) => [id, `${c}/${id}`]))
   const layout = Keys.isRec(input) ? input["layout"] : undefined
@@ -77,9 +74,19 @@ const aligned = /*#__PURE__*/ Schema.makeFilter((input: unknown) => {
   rules.forEach((r: unknown, i) => {
     if (!Keys.isRec(r) || r["_tag"] !== "Align" || !Keys.isStrings(r["targets"])) return
     const targets = r["targets"]
+    const taken = new Set(targets)
     targets.forEach((v, j) => {
       if (names.has(v)) return
-      const near = Keys.inReach(v, Keys.nearest(v, ids.map(([, id]) => id ?? "").filter((id) => !targets.includes(id))))
+      const slash = v.indexOf("/")
+      const avail = ids.filter(([c, id]) => !taken.has(id) && !taken.has(`${c}/${id}`))
+      let near: string | undefined
+      if (slash >= 0) {
+        const [col, bare] = [v.slice(0, slash), v.slice(slash + 1)]
+        if (PLACED.includes(col)) {
+          const hit = Keys.inReach(bare, Keys.nearest(bare, avail.filter(([c]) => c === col).map(([, id]) => id)))
+          near = hit === undefined ? undefined : `${col}/${hit}`
+        } else near = Keys.inReach(v, Keys.nearest(v, avail.map(([c, id]) => `${c}/${id}`)))
+      } else near = Keys.inReach(v, Keys.nearest(v, avail.map(([, id]) => id)))
       const at = Keys.pointer(["layout", "rules", i, "targets", j])
       const fix = near !== undefined
         ? { op: "replace", path: at, value: near, description: `retargets ${v} to ${near}, the nearest id` }
@@ -94,16 +101,16 @@ const aligned = /*#__PURE__*/ Schema.makeFilter((input: unknown) => {
   return issues.length === 0 ? undefined : issues
 })
 
-export const Model = /*#__PURE__*/ (() =>
-  Schema.Struct({
-    ...Diagram.fields,
+const _Model = /*#__PURE__*/ (() =>
+  M.model({
     services: Part.collection(Service, { role: "node", label: "label" }),
-    junctions: Schema.optionalKey(Part.collection(Junction, { role: "node" })),
-    groups: Schema.optionalKey(Part.collection(Group, { role: "group", label: "label" })),
+    junctions: M.opt(Part.collection(Junction, { role: "node" })),
+    groups: M.opt(Part.collection(Group, { role: "group", label: "label" })),
     edges: Part.collection(Edge, { role: "edge", label: "label" })
-  }).check(Part.acyclic("groups", "parent"), aligned).annotate({
-    identifier: "ArchitectureDiagram",
-    title: "Architecture diagram"
-  }))()
+  }, { identifier: "ArchitectureDiagram", title: "Architecture diagram" }).check(
+    Part.acyclic("groups", "parent"),
+    aligned
+  ))()
 
-export type ArchitectureDiagram = typeof Model.Type
+export interface ArchitectureDiagram extends M.Of<typeof _Model> {}
+export const Model: Schema.Codec<ArchitectureDiagram, unknown> = _Model

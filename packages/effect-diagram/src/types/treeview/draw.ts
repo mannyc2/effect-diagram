@@ -9,10 +9,11 @@
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import * as Compose from "../../internal/compose.ts"
+import * as D from "../../internal/draw.ts"
 import * as Kit from "../../internal/graph.ts"
 import { counted } from "../../internal/keys.ts"
 import * as Run from "../../internal/run.ts"
-import { kidsOf } from "../../internal/treeReader.ts"
+import { kidsOf } from "../../internal/tree.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
 import type * as Problem from "../../Problem.ts"
@@ -56,19 +57,9 @@ const finish = (scene: Scene.Scene, model: TreeView, context: Diagram.Context, w
     const r = rows.get(`entries/${e.id}`)
     if (e.note === undefined || r === undefined) continue
     const box = context.measure({ text: e.note, font, maxWidth: wide })
-    notes.push({
-      _tag: "Text",
-      id: `entries/${e.id}#note`,
-      role: "note",
-      part: r.part,
-      x,
-      y: r.y + (r.height - box.height) / 2 + box.ascent,
-      lines: box.lines,
-      widths: box.widths,
-      font,
-      anchor: "start",
-      paint: { fill: "text2" }
-    })
+    notes.push(
+      D.text(`entries/${e.id}#note`, r.part, "note", box, font, [x, r.y + (r.height - box.height) / 2], "text2")
+    )
     width = Math.max(width, x + box.width + margin)
   }
   const icons = model.entries.flatMap((e): Array<Problem.Problem> =>
@@ -81,12 +72,12 @@ const finish = (scene: Scene.Scene, model: TreeView, context: Diagram.Context, w
         message: `${e.id}'s icon is kept, not drawn`
       }]
   )
-  const problems = [...icons, ...scene.fit.problems]
-  // A guide reports as the entry it leads to.
-  const marks = scene.marks.map((m) =>
-    m.part?.startsWith("lines/") === true ? { ...m, part: `entries/${m.part.slice(6)}` } : m
-  )
-  return { ...scene, width, marks: [...marks, ...notes], fit: { ...scene.fit, problems } }
+  return {
+    ...scene,
+    width,
+    marks: [...scene.marks, ...notes],
+    fit: { ...scene.fit, problems: [...icons, ...scene.fit.problems] }
+  }
 }
 
 export const drawing: Diagram.Drawing<TreeView> = (model, context) => {
@@ -101,6 +92,7 @@ export const drawing: Diagram.Drawing<TreeView> = (model, context) => {
   const edges = Array.from(kids).flatMap(([p, list]) =>
     p === undefined ? [] : list.map((e) => ({
       key: `lines/${e.id}`,
+      part: `entries/${e.id}`,
       id: e.id,
       element: undefined,
       from: `entries/${p}`,

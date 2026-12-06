@@ -1,53 +1,31 @@
-import { describe, expect, it } from "@effect/vitest"
+import { expect, layer } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
-import * as Mermaid from "effect-diagram/Mermaid"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
 import * as Text from "effect-diagram/Text"
-import { Kanban, Model as KanbanModel } from "effect-diagram/types/kanban"
+import { Kanban } from "effect-diagram/types/kanban"
 import type { Model_ as Model } from "effect-diagram/types/kanban"
 import { drawable } from "effect-diagram/types/kanban/draw"
 import { mermaid } from "effect-diagram/types/kanban/mermaid"
 import * as Effect from "effect/Effect"
-import * as Result from "effect/Result"
-import * as Schema from "effect/Schema"
 import docs from "./corpus/kanban-docs.json" with { type: "json" }
+import * as TestDiagram from "./TestDiagram.ts"
 
-const isModel = Schema.is(KanbanModel)
-const readAll = (text: string) => {
-  const r = Mermaid.read([mermaid])(text)
-  if (Result.isSuccess(r)) return { model: r.success.model, problems: r.success.problems }
-  return { model: undefined, problems: "problems" in r.failure.reason ? r.failure.reason.problems : [] }
-}
-const read = (text: string): Model => {
-  const { model, problems } = readAll(text)
-  if (!isModel(model)) throw new Error(problems.map((p) => p.message).join("; "))
-  return model
-}
+const td = new TestDiagram.Asserts(Kanban, mermaid)
+const reading = td.reading()
+const readAll = reading.all
+const read = (text: string): Model => reading.succeed(text).model
+const write = td.writing().succeed
 const draw = (model: Model, width?: number, layout?: Diagram.DrawOptions["layout"]) =>
-  Effect.runSync(Diagram.draw(Kanban)(model, { width, layout }).pipe(Effect.provide(Testing.fixedText())))
-const box = (scene: Scene.Scene, id: string) => {
-  const m = scene.marks.find((k) => k.id === id)
-  if (m === undefined) throw new Error(`no mark ${id}`)
-  return Scene.bounds([m])
-}
-const codes = (problems: ReadonlyArray<{ readonly code: string }>) => problems.map((p) => p.code)
-const corpus: ReadonlyArray<string> = docs
-const inputs = corpus.map(read)
-const lines = (text: string) => text.split("\n").map((l) => l.trim()).filter((l) => l !== "" && l !== "---")
+  td.drawing().succeedEffect(model, { width, layout })
+const laws = td.laws()
+const { box, codes, lines } = TestDiagram.Asserts
+const inputs = docs.map(read)
 
-describe("Kanban", () => {
-  it.effect("passes every law", () =>
-    Effect.gen(function*() {
-      const results = yield* Testing.laws(Kanban)
-      expect(results.filter((r) => !r.ok).map((r) => `${r.law}: ${r.message}`)).toEqual([])
-    }).pipe(Effect.provide(Testing.fixedText())))
+layer(Testing.TestTextMetrics.layer())("Kanban", (it) => {
+  it.effect("passes every law", () => laws.verifyEffect())
 
-  it.effect("the corpus law holds on Mermaid's 3 examples", () =>
-    Effect.gen(function*() {
-      const result = yield* Testing.corpus(mermaid, corpus.map((text, i) => ({ name: `kanban-docs #${i}`, text })))
-      expect([result.ok, result.held, result.total]).toEqual([true, 3, 3])
-    }))
+  it.effect("the corpus law holds on Mermaid's 3 examples", () => laws.verifyCorpusEffect(docs, "kanban-docs", 3))
 
   it("reads columns at the first indent and cards under them, their data, bare words, and an id used twice", () => {
     const m = inputs[2] ?? { columns: [], cards: [] }
@@ -96,7 +74,7 @@ describe("Kanban", () => {
       columns: [{ id: "todo", name: "To do" }, { id: "done", name: "Done" }],
       cards: [{ name: "Say \"hi\"", column: "done", assigned: "O'Neil" }, { id: "a", name: "A", column: "todo" }]
     }
-    const r = Mermaid.write(mermaid)(m)
+    const r = write(m)
     expect(lines(r.text)).toEqual([
       "config:",
       "kanban:",
@@ -111,77 +89,87 @@ describe("Kanban", () => {
     expect(read(r.text)).toEqual({ ...m, cards: [m.cards[1], { ...m.cards[0], name: "Say  hi" }] })
   })
 
-  it("draws every docs example inside 390, 768 and 1440 px with no text under 12 px and no overlap", () => {
-    for (const m of inputs) {
-      for (const width of [390, 768, 1440]) {
-        const { scene, problems } = draw(m, width)
-        expect(scene.width * scene.fit.scale).toBeLessThanOrEqual(width)
-        expect(scene.fit.smallestText).toBeGreaterThanOrEqual(12)
-        expect(problems.filter((p) => p.code === "scrolls" || p.code === "overlap")).toEqual([])
-        expect(Scene.lint(scene).filter((p) => p.code !== "small-target")).toEqual([])
+  it.effect("draws every docs example inside 390, 768 and 1440 px with no text under 12 px and no overlap", () =>
+    Effect.gen(function*() {
+      for (const m of inputs) {
+        for (const width of [390, 768, 1440]) {
+          const { scene, problems } = yield* draw(m, width)
+          expect(scene.width * scene.fit.scale).toBeLessThanOrEqual(width)
+          expect(scene.fit.smallestText).toBeGreaterThanOrEqual(12)
+          expect(problems.filter((p) => p.code === "scrolls" || p.code === "overlap")).toEqual([])
+          expect(Scene.lint(scene).filter((p) => p.code !== "small-target")).toEqual([])
+        }
       }
-    }
-  })
+    }))
 
-  it("breaks a word wider than its column with a hyphen and says so (the builtin metrics break; fixedText does not)", () => {
-    const name = "Pneumonoultramicroscopicsilicovolcanoconiosis, again"
-    const m: Model = { columns: [{ id: "c", name: "Words" }], cards: [{ id: "u", name, column: "c" }] }
-    const builtin = Effect.provideService(Text.TextMetrics, Text.metricsBuiltin)
-    const { scene, problems } = Effect.runSync(Diagram.draw(Kanban)(m, { width: 1440 }).pipe(builtin))
-    const words = scene.marks.find((k) => k.id === "cards/u")
-    expect(words?._tag === "Text" && words.lines[0]?.endsWith("-")).toBe(true)
-    expect(problems.filter((p) => p.code === "wrapped").map((p) => [p.severity, p.at])).toEqual([[
-      "info",
-      "/cards/u/name"
-    ]])
-  })
+  it.effect(
+    "breaks a word wider than its column with a hyphen and says so (the builtin metrics break; fixedText does not)",
+    () =>
+      Effect.gen(function*() {
+        const name = "Pneumonoultramicroscopicsilicovolcanoconiosis, again"
+        const m: Model = { columns: [{ id: "c", name: "Words" }], cards: [{ id: "u", name, column: "c" }] }
+        const { scene, problems } = yield* draw(m, 1440)
+        const words = scene.marks.find((k) => k.id === "cards/u")
+        expect(words?._tag === "Text" && words.lines[0]?.endsWith("-")).toBe(true)
+        expect(problems.filter((p) => p.code === "wrapped").map((p) => [p.severity, p.at])).toEqual([[
+          "info",
+          "/cards/u/name"
+        ]])
+      }).pipe(Effect.provideService(Text.TextMetrics, Text.metricsBuiltin))
+  )
 
-  it("runs columns across with cards under their names, and down at 390 px, saying so", () => {
-    const m = inputs[2] ?? { columns: [], cards: [] }
-    const wide = draw(m, 1440).scene
-    expect(box(wide, "columns/id9").x).toBeGreaterThan(box(wide, "columns/Todo").x)
-    expect(box(wide, "cards/docs/box").y).toBeGreaterThan(box(wide, "cards/#0/box").y)
-    const { scene, problems } = draw(m, 390)
-    expect([scene.fit.form, codes(problems)]).toEqual(["narrow", ["form-changed"]])
-    expect(box(scene, "columns/id9").y).toBeGreaterThan(box(scene, "cards/docs/box").y)
-    expect(box(scene, "cards/id4/priority").width).toBeGreaterThan(0)
-  })
+  it.effect("runs columns across with cards under their names, and down at 390 px, saying so", () =>
+    Effect.gen(function*() {
+      const m = inputs[2] ?? { columns: [], cards: [] }
+      const wide = (yield* draw(m, 1440)).scene
+      expect(box(wide, "columns/id9").x).toBeGreaterThan(box(wide, "columns/Todo").x)
+      expect(box(wide, "cards/docs/box").y).toBeGreaterThan(box(wide, "cards/#0/box").y)
+      const { scene, problems } = yield* draw(m, 390)
+      expect([scene.fit.form, codes(problems)]).toEqual(["narrow", ["form-changed"]])
+      expect(box(scene, "columns/id9").y).toBeGreaterThan(box(scene, "cards/docs/box").y)
+      expect(box(scene, "cards/id4/priority").width).toBeGreaterThan(0)
+    }))
 
-  it("sorts columns by an Order rule and reports a rule it does not honour", () => {
-    const m: Model = { columns: [{ id: "a", name: "A" }, { id: "b", name: "B" }], cards: [] }
-    const ordered = draw(m, 1440, { rules: [{ _tag: "Order", targets: ["b", "a"] }] }).scene
-    expect(box(ordered, "columns/b").x).toBeLessThan(box(ordered, "columns/a").x)
-    expect(codes(draw(m, 1440, { rules: [{ _tag: "Pin", part: "a", x: 0 }] }).problems)).toContain("unhonored")
-  })
+  it.effect("sorts columns by an Order rule and reports a rule it does not honour", () =>
+    Effect.gen(function*() {
+      const m: Model = { columns: [{ id: "a", name: "A" }, { id: "b", name: "B" }], cards: [] }
+      const ordered = (yield* draw(m, 1440, { rules: [{ _tag: "Order", targets: ["b", "a"] }] })).scene
+      expect(box(ordered, "columns/b").x).toBeLessThan(box(ordered, "columns/a").x)
+      expect(codes((yield* draw(m, 1440, { rules: [{ _tag: "Pin", part: "a", x: 0 }] })).problems)).toContain(
+        "unhonored"
+      )
+    }))
 
-  it("paints by the look's rules: a card and its words, a column's lane, a card hidden; a shape is unhonored", () => {
-    const m: Model = {
-      columns: [{ id: "todo", name: "To do" }, { id: "done", name: "Done" }],
-      cards: [{ id: "c1", name: "Write", column: "todo" }, { id: "c2", name: "Ship", column: "done" }]
-    }
-    const { scene, problems } = draw({
-      ...m,
-      look: {
-        rules: [
-          { when: { ids: ["c1"] }, set: { fill: "accentTint", color: "accentText", opacity: 0.5 } },
-          { when: { collection: "columns", ids: ["done"] }, set: { fill: "muted" } },
-          { when: { collection: "cards", ids: ["c2"] }, set: { hidden: true, shape: "circle" } }
-        ]
+  it.effect("paints by the look's rules: a card and its words, a column's lane, a card hidden; a shape is unhonored", () =>
+    Effect.gen(function*() {
+      const m: Model = {
+        columns: [{ id: "todo", name: "To do" }, { id: "done", name: "Done" }],
+        cards: [{ id: "c1", name: "Write", column: "todo" }, { id: "c2", name: "Ship", column: "done" }]
       }
-    })
-    const paint = (id: string) => scene.marks.find((k) => k.id === id)?.paint
-    expect([paint("cards/c1/box"), paint("cards/c1")?.fill, paint("columns/done/lane")?.fill]).toEqual([
-      expect.objectContaining({ fill: "accentTint", opacity: 0.5 }),
-      "accentText",
-      "muted"
-    ])
-    expect(scene.marks.filter((k) => k.part === "cards/c2")).toEqual([])
-    expect(problems.filter((p) => p.code === "unhonored").map((p) => p.at)).toEqual(["/look/rules/2/set/shape"])
-  })
+      const { scene, problems } = yield* draw({
+        ...m,
+        look: {
+          rules: [
+            { when: { ids: ["c1"] }, set: { fill: "accentTint", color: "accentText", opacity: 0.5 } },
+            { when: { collection: "columns", ids: ["done"] }, set: { fill: "muted" } },
+            { when: { collection: "cards", ids: ["c2"] }, set: { hidden: true, shape: "circle" } }
+          ]
+        }
+      })
+      const paint = (id: string) => scene.marks.find((k) => k.id === id)?.paint
+      expect([paint("cards/c1/box"), paint("cards/c1")?.fill, paint("columns/done/lane")?.fill]).toEqual([
+        expect.objectContaining({ fill: "accentTint", opacity: 0.5 }),
+        "accentText",
+        "muted"
+      ])
+      expect(scene.marks.filter((k) => k.part === "cards/c2")).toEqual([])
+      expect(problems.filter((p) => p.code === "unhonored").map((p) => p.at)).toEqual(["/look/rules/2/set/shape"])
+    }))
 
-  it("draws the same through the Schema-free drawable and the type, problems included", () => {
-    const m = inputs[2] ?? { columns: [], cards: [] }
-    const a = Effect.runSync(Diagram.draw(drawable)(m, { width: 768 }).pipe(Effect.provide(Testing.fixedText())))
-    expect(a).toEqual(draw(m, 768))
-  })
+  it.effect("draws the same through the Schema-free drawable and the type, problems included", () =>
+    Effect.gen(function*() {
+      const m = inputs[2] ?? { columns: [], cards: [] }
+      const a = yield* Diagram.draw(drawable)(m, { width: 768 })
+      expect(a).toEqual(yield* draw(m, 768))
+    }))
 })

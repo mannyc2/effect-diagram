@@ -1,29 +1,13 @@
 /**
  * A toy Mermaid grammar for the toy type, test-only: the step-6 corpus law runs on it through `Mermaid.read`
- * dispatch. Groups are blocks that nest; the rest are lines, two of them rich statements read from a `Rest` slot:
- *
- *   toy
- *     title Review
- *     group work "Work"
- *       group inner
- *       end
- *     end
- *     node draft "Draft" in work after a, b
- *     draft --> review : submit
- *     work --> done as ship
- *     note n1 "two steps" on draft
- *     link n2 "https://example.com" on done
- *
- * A node inside a group block is in it. The writer prints groups as a tree and everything else in model order, and
- * reports what the text cannot hold: groups out of tree order (`lossy`), an edge from a keyword (`unsupported`).
+ * dispatch. Groups are blocks that nest; the rest are lines, using zero-throw `cx.fail` and direct `Writer`.
  */
 import * as Grammar from "effect-diagram/Grammar"
 import * as Mermaid from "effect-diagram/Mermaid"
-import type * as Problem from "effect-diagram/Problem"
 import { type Model, Toy } from "./toy.ts"
 
 type P = Grammar.Pattern<Model>
-type Row = Grammar.Row<Model>
+type Cx = Grammar.Context<Model>
 
 const ID = "[\\p{L}\\p{N}_.][\\p{L}\\p{N}_.\\-]*"
 const QUOTED = "\"((?:[^\"\\\\]|\\\\.)*)\""
@@ -32,15 +16,18 @@ const unquote = (s: string) => s.replace(/\\(.)/g, "$1")
 const quote = (s: string | undefined) => (s === undefined ? "" : ` "${s.replace(/[\\"]/g, "\\$&")}"`)
 const word = (...of: Array<string>): Grammar.Slot => ({ _tag: "Word", of })
 
-/** A rich statement's tail, or a throw the grammar reports as `syntax` at the line. */
-const tail = (re: RegExp, rest: unknown, what: string): RegExpExecArray => {
+/** A rich statement's tail, or `cx.fail` reporting `syntax` at the line without throwing. */
+const tail = (re: RegExp, rest: unknown, what: string, cx: Cx): RegExpExecArray | undefined => {
   const m = re.exec(String(rest))
-  if (m === null) throw new Error(`${what} does not read: ${String(rest).trim()}`)
+  if (m === null) {
+    cx.fail(`${what} does not read: ${String(rest).trim()}`)
+    return undefined
+  }
   return m
 }
 
-const header: P = { pattern: "{kw}", slots: { kw: word("toy", "toy-beta") }, read: (m) => m }
-const title: P = { pattern: "title {text:Rest}", slots: {}, read: (m, v) => ({ ...m, title: String(v["text"]) }) }
+const header: P = { pattern: "{kw}", slots: { kw: word("toy", "toy-beta") }, read: () => {} }
+const title: P = { pattern: "title {text:Rest}", read: (m, v) => ({ ...m, title: String(v["text"]) }) }
 
 const NODE = new RegExp(
   `^(?:\\s*${QUOTED})?(?:\\s*in\\s+(${ID}))?(?:\\s*after\\s+(${ID}(?:\\s*,\\s*${ID})*))?\\s*$`,
@@ -48,9 +35,10 @@ const NODE = new RegExp(
 )
 const node: P = {
   pattern: "node {id:Id}{rest:Rest}",
-  slots: {},
   read: (m, v, cx) => {
-    const [, label, group, after] = tail(NODE, v["rest"], `node ${String(v["id"])}`)
+    const hit = tail(NODE, v["rest"], `node ${String(v["id"])}`, cx)
+    if (hit === undefined) return
+    const [, label, group, after] = hit
     const around = cx.blocks.at(-1)?.values["id"]
     const inGroup = group ?? (typeof around === "string" ? around : undefined)
     return {
@@ -68,9 +56,10 @@ const node: P = {
 const EDGE = new RegExp(`^(?:\\s*as\\s+(${ID}))?(?:\\s*:\\s*(.*))?$`, "u")
 const edge: P = {
   pattern: "{from:Id} --> {to:Id}{rest:Rest}",
-  slots: {},
-  read: (m, v) => {
-    const [, id, label] = tail(EDGE, v["rest"], "an edge")
+  read: (m, v, cx) => {
+    const hit = tail(EDGE, v["rest"], "an edge", cx)
+    if (hit === undefined) return
+    const [, id, label] = hit
     const ends = { from: String(v["from"]), to: String(v["to"]) }
     return {
       ...m,
@@ -82,16 +71,16 @@ const edge: P = {
 const ON = new RegExp(`^(?:\\s*on\\s+(${ID}))?\\s*$`, "u")
 const note: P = {
   pattern: "note {id:Id} {text:Label}{rest:Rest}",
-  slots: {},
-  read: (m, v) => {
-    const [, on] = tail(ON, v["rest"], "a note")
+  read: (m, v, cx) => {
+    const hit = tail(ON, v["rest"], "a note", cx)
+    if (hit === undefined) return
+    const [, on] = hit
     const text = { type: "text" as const, id: String(v["id"]), text: String(v["text"]) }
     return { ...m, notes: [...(m.notes ?? []), { ...text, ...(on === undefined ? {} : { on }) }] }
   }
 }
 const link: P = {
   pattern: "link {id:Id} {href:Label} on {on:Id}",
-  slots: {},
   read: (m, v) => ({
     ...m,
     notes: [...(m.notes ?? []), { type: "link", id: String(v["id"]), href: String(v["href"]), on: String(v["on"]) }]
@@ -101,9 +90,10 @@ const link: P = {
 const GROUP = new RegExp(`^(?:\\s*${QUOTED})?\\s*$`, "u")
 const group: P = {
   pattern: "group {id:Id}{rest:Rest}",
-  slots: {},
   read: (m, v, cx) => {
-    const [, label] = tail(GROUP, v["rest"], `group ${String(v["id"])}`)
+    const hit = tail(GROUP, v["rest"], `group ${String(v["id"])}`, cx)
+    if (hit === undefined) return
+    const [, label] = hit
     const parent = cx.blocks.at(-2)?.values["id"]
     return {
       ...m,
@@ -116,56 +106,56 @@ const group: P = {
   }
 }
 
-const rows = (m: Model, report: Grammar.Report): Array<Row> => {
-  const lossy = (message: string): Problem.Problem => ({ code: "lossy", severity: "info", at: "", message })
-  const groups = m.groups ?? []
-  const order: Array<string> = []
-  const tree = (parent: string | undefined): Array<Row> =>
-    groups.filter((g) => g.parent === parent).map((g) => {
-      order.push(g.id)
-      return { pattern: group, values: { id: g.id, rest: quote(g.label) }, children: tree(g.id) }
-    })
-  const body: Array<Row> = m.title === undefined ? [] : [{ pattern: title, values: { text: m.title } }]
-  body.push(...tree(undefined))
-  if (order.join(" ") !== groups.map((g) => g.id).join(" ")) report(lossy("groups are written as a tree, in its order"))
-  for (const n of m.nodes) {
-    const rest = `${quote(n.label)}${n.group === undefined ? "" : ` in ${n.group}`}${
-      n.after === undefined || n.after.length === 0 ? "" : ` after ${n.after.join(", ")}`
-    }`
-    body.push({ pattern: node, values: { id: n.id, rest } })
-  }
-  for (const e of m.edges) {
-    if (KEYWORDS.includes(e.from)) {
-      report({
-        code: "unsupported",
-        severity: "error",
-        at: "",
-        message: `an edge from ${e.from} reads as a ${e.from} line`
-      })
+const write = (m: Model, w: Grammar.Writer, report: Grammar.Report): void =>
+  w.block("toy", () => {
+    if (m.title !== undefined) w.line(`title ${m.title}`)
+    const groups = m.groups ?? []
+    const order: Array<string> = []
+    const tree = (parent: string | undefined): void => {
+      for (const g of groups) {
+        if (g.parent !== parent) continue
+        order.push(g.id)
+        w.block(`group ${g.id}${quote(g.label)}`, () => tree(g.id), "end")
+      }
     }
-    const rest = `${e.id === undefined ? "" : ` as ${e.id}`}${e.label === undefined ? "" : ` : ${e.label}`}`
-    body.push({ pattern: edge, values: { from: e.from, to: e.to, rest } })
-  }
-  for (const n of m.notes ?? []) {
-    body.push(
-      n.type === "text"
-        ? {
-          pattern: note,
-          values: { id: n.id, text: quote(n.text).trim(), rest: n.on === undefined ? "" : ` on ${n.on}` }
-        }
-        : { pattern: link, values: { id: n.id, href: quote(n.href).trim(), on: n.on } }
-    )
-  }
-  return [{ pattern: header, values: { kw: "toy" }, children: body }]
-}
+    tree(undefined)
+    if (order.join(" ") !== groups.map((g) => g.id).join(" ")) {
+      report({ code: "lossy", severity: "info", at: "", message: "groups are written as a tree, in its order" })
+    }
+    for (const n of m.nodes) {
+      const after = n.after === undefined || n.after.length === 0 ? "" : ` after ${n.after.join(", ")}`
+      w.line(`node ${n.id}${quote(n.label)}${n.group === undefined ? "" : ` in ${n.group}`}${after}`)
+    }
+    for (const e of m.edges) {
+      if (KEYWORDS.includes(e.from)) {
+        report({
+          code: "unsupported",
+          severity: "error",
+          at: "",
+          message: `an edge from ${e.from} reads as a ${e.from} line`
+        })
+      }
+      w.line(
+        `${e.from} --> ${e.to}${e.id === undefined ? "" : ` as ${e.id}`}${e.label === undefined ? "" : ` : ${e.label}`}`
+      )
+    }
+    for (const n of m.notes ?? []) {
+      w.line(
+        n.type === "text"
+          ? `note ${n.id} ${quote(n.text).trim()}${n.on === undefined ? "" : ` on ${n.on}`}`
+          : `link ${n.id} ${quote(n.href).trim()} on ${n.on}`
+      )
+    }
+  })
 
 export const grammar = Grammar.make<Model>({
   keyword: "toy",
   aliases: ["toy-beta"],
   empty: () => ({ nodes: [], edges: [] }),
-  patterns: [header, title, node, note, link, edge],
+  header,
+  patterns: [title, node, note, link, edge],
   blocks: [{ open: group, close: "end" }],
-  rows
+  write
 })
 
 export const mermaid = Mermaid.make(Toy, grammar)

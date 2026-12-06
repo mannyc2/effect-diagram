@@ -39,7 +39,7 @@ export interface TestAgent {
   /** The verbs in memory, against the types the layer serves. */
   readonly verbs: RpcClient.RpcClient<Agent.Verbs>
   /** The board's diagram as the agent reads it: a ref every verb takes, and the version it was read at. */
-  readonly look: Effect.Effect<{ readonly ref: string; readonly version: number }>
+  readonly look: Effect.Effect<{ readonly ref: Agent.RefId; readonly version: number }>
   /** A patch made against `base` (by default the version last looked at), sent to the board as `agent:<name>`. */
   readonly propose: (patch: Patch.Patch, base?: number) => Effect.Effect<Answer>
 }
@@ -57,7 +57,7 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>) => {
     Effect.gen(function*() {
       const verbs = yield* RpcTest.makeClient(Agent.Verbs)
       const refs = yield* Agent.Refs
-      const by = `agent:${options?.name ?? "test"}`
+      const by: `agent:${string}` = `agent:${options?.name ?? "test"}`
       let seen = 0
       return {
         verbs,

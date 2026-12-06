@@ -18,7 +18,9 @@
  * @stability unstable
  * @since 1.0.0
  */
+import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as Queue from "effect/Queue"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
@@ -29,18 +31,18 @@ import type * as Board from "../Board.ts"
 import * as Diagram from "../Diagram.ts"
 import { pressedAt, viewOf } from "../internal/board.ts"
 import type { Viewed } from "../internal/board.ts"
-import { num, pathData, safeHref } from "../internal/scene.ts"
+import { mainMarks } from "../internal/drag.ts"
+import { num, safeHref } from "../internal/scene.ts"
+import { containerRules, describeMark, groupLayers, ident, safeCssValue, safeText, stack } from "../internal/svg.ts"
 import type * as Look from "../Look.ts"
 import * as Motion from "../Motion.ts"
 import type * as Png from "../Png.ts"
 import * as Scene from "../Scene.ts"
 import * as Text from "../Text.ts"
 
-const FALLBACK = `ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`
 const HIDDEN = "position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap"
+const ATTR_DARK_CSS = `[data-theme="dark"] .ed-root,.ed-root[data-theme="dark"]{color-scheme:dark}`
 const FADED = 0.2
-/** A token's variable as `Svg` names it: letters, digits and `-` kept, any other character as `_<hex>_`. */
-const ident = (t: string): string => t.replace(/[^A-Za-z0-9-]/g, (c) => `_${c.charCodeAt(0).toString(16)}_`)
 
 const memo = <K, V>(map: { get(k: K): V | undefined; set(k: K, v: V): unknown }, key: K, make: () => V): V => {
   let v = map.get(key)
@@ -48,36 +50,52 @@ const memo = <K, V>(map: { get(k: K): V | undefined; set(k: K, v: V): unknown },
   return v
 }
 
+const objIds = /*#__PURE__*/ new WeakMap<object, number>()
+let nextObjId = 1
+const objectId = (o: object): number => memo(objIds, o, () => nextObjId++)
+
 const idOf = (key: string) => key.slice(key.indexOf("/") + 1)
-const titleOf = (scene: Scene.Scene, label?: string) => label ?? (scene.title || scene.type)
+const baseId = (key: string) => idOf(key).replace(/#\d+$/, "")
+const titleOf = (scene: Scene.Scene, label?: string) => safeText(label ?? (scene.title || scene.type))
+const attrThemeStyle = <Msg>(h: Html.H<Msg>, scheme: Look.Scheme | undefined) =>
+  scheme === "attribute" ? h.el("style").children(ATTR_DARK_CSS) : undefined
 
 interface Paints {
   readonly palette: Scene.Scene["palette"]
   readonly scheme: Look.Scheme
 }
 
-/** A token through its variable, the scheme's colour the fallback; `auto` and `attribute` take both by `light-dark()`. */
+/** A token through its variable, the scheme's safe colour the fallback; `auto`/`attribute` use `light-dark()`. */
 const colour = (p: Paints, token: string, s: Scene.Swatch): string => {
-  const d = s.dark ?? s.light
-  return `var(--ed-${ident(token)},${
-    p.scheme === "light" ? s.light : p.scheme === "dark" ? d : `light-dark(${s.light},${d})`
-  })`
+  const light = safeCssValue(s.light) ? s.light : undefined
+  const rawDark = s.dark ?? s.light
+  const dark = safeCssValue(rawDark) ? rawDark : light
+  const fallback = p.scheme === "light"
+    ? light
+    : p.scheme === "dark"
+    ? dark
+    : light !== undefined && dark !== undefined
+    ? `light-dark(${light},${dark})`
+    : light ?? dark
+  return fallback === undefined ? `var(--ed-${ident(token)})` : `var(--ed-${ident(token)},${fallback})`
 }
 
-/** A mark's paint: tokens inline, literals as attributes (which no CSS can leave), `fill` its colour when unpainted. */
+/** A mark's paint: tokens inline, safe literals as attributes, matching `Svg.ts` validation (#17). */
 const paintOf = (p: Paints, m: Scene.Mark, fill: string, fade: number) => {
   const { dash, fill: mf, opacity: mo = 1, stroke: ms, strokeWidth = 1 } = m.paint ?? {}
   const f = mf ?? fill
   const s = ms === "none" ? undefined : ms
-  const fs = p.palette[f]
-  const ss = s === undefined ? undefined : p.palette[s]
+  const fs = Object.hasOwn(p.palette, f) ? p.palette[f] : undefined
+  const ss = s !== undefined && Object.hasOwn(p.palette, s) ? p.palette[s] : undefined
   const css = [fs && `fill:${colour(p, f, fs)}`, ss && s && `stroke:${colour(p, s, ss)}`].filter(Boolean).join(";")
   const opacity = mo * fade
+  const safeFill = f === "none" || safeCssValue(f) ? f : undefined
+  const safeStroke = s !== undefined && safeCssValue(s) ? s : undefined
   return {
     style: css || undefined,
-    fill: fs ? undefined : f,
-    stroke: ss ? undefined : s,
-    "stroke-width": s && num(strokeWidth),
+    fill: fs ? undefined : safeFill,
+    stroke: ss ? undefined : safeStroke,
+    "stroke-width": s !== undefined && (ss !== undefined || safeStroke !== undefined) ? num(strokeWidth) : undefined,
     "stroke-dasharray": dash?.map(num).join(" ") || undefined,
     opacity: opacity === 1 ? undefined : num(opacity),
     transform: m.transform && `matrix(${m.transform.map(num).join(" ")})`
@@ -91,50 +109,35 @@ interface Marking {
   readonly held: string | undefined
 }
 
-const textMark = <Msg>(h: Html.H<Msg>, t: Scene.Text, face: string, a: Record<string, string | undefined>) => {
-  const { family, lineHeight = 1.25, size, style: fs, weight } = t.font
-  return h.svgText.attrs({
-    ...a,
-    "font-size": num(size),
-    "font-weight": weight && weight !== 400 ? String(weight) : undefined,
-    "font-style": fs === "italic" ? fs : undefined,
-    "font-family": family === face ? undefined : `${family}, ${FALLBACK}`,
-    "text-anchor": t.anchor === "start" ? undefined : t.anchor
-  }).children(t.lines.map((line, i) => {
-    const w = t.widths[i] ?? 0
-    const fit = w > 0 ? { textLength: num(w), lengthAdjust: "spacingAndGlyphs" } : {}
-    return h.tspan.attrs({ x: num(t.x), y: num(t.y + i * lineHeight * size), ...fit }).children(line)
-  }))
-}
-
 const markOf = <Msg>(h: Html.H<Msg>, p: Paints, m: Scene.Mark, face: string, k: Marking | undefined) => {
-  const fill = m._tag === "Text" ? "text" : m._tag === "Icon" ? "text2" : "none"
+  const d = describeMark(m)
   // Only a draggable mark takes the touch: a swipe anywhere else scrolls the page (feature 62).
   const grab = k?.grab(m.part) === true
   const cursor = grab ? `;cursor:${k?.held === m.part ? "grabbing" : "grab"};touch-action:none` : ""
-  const { style, ...paint } = paintOf(p, m, fill, k?.fade(m.part) ?? 1)
+  const { style, ...paint } = paintOf(p, m, d.fill, k?.fade(m.part) ?? 1)
   const a = {
-    "data-mark": m.id,
+    "data-mark": safeText(m.id),
     "data-drag": grab ? "" : undefined,
     style: (style ?? "") + cursor || undefined,
     ...paint
   }
-  switch (m._tag) {
-    case "Rect": {
-      const r = m.radius ?? 0
-      const rx = r > 0 ? num(Math.min(r, m.width / 2, m.height / 2)) : undefined
-      return h.rect.attrs({ x: num(m.x), y: num(m.y), width: num(m.width), height: num(m.height), rx, ...a })
-    }
-    case "Ellipse":
-      return h.ellipse.attrs({ cx: num(m.cx), cy: num(m.cy), rx: num(m.rx), ry: num(m.ry), ...a })
-    case "Path":
-      return h.path.attrs({ d: pathData(m.outline), ...a })
-    case "Icon":
-      return h.svgText.attrs({ x: num(m.x), y: num(m.y + m.size * 0.8), "font-size": num(m.size), ...a }).children(
-        m.name
-      )
-    case "Text":
-      return textMark(h, m, face, a)
+  switch (d.tag) {
+    case "rect":
+      return h.rect.attrs({ ...d.attrs, ...a })
+    case "ellipse":
+      return h.ellipse.attrs({ ...d.attrs, ...a })
+    case "path":
+      return h.path.attrs({ ...d.attrs, ...a })
+    case "icon":
+      return h.svgText.attrs({ ...d.attrs, ...a }).children(safeText(d.text))
+    case "text":
+      return h.svgText.attrs({
+        ...a,
+        ...d.attrs,
+        "font-family": d.family === face || d.family === "" ? undefined : stack(d.family)
+      }).children(d.spans.map((s) => h.tspan.attrs(s.attrs).children(safeText(s.text))))
+    default:
+      return d satisfies never
   }
 }
 
@@ -155,14 +158,25 @@ interface Options {
 
 const svgOf = <Msg>(h: Html.H<Msg>, scene: Scene.Scene, o: Options) => {
   const p: Paints = { palette: scene.palette, scheme: o.scheme ?? "light" }
-  const face = scene.marks.find((m): m is Scene.Text => m._tag === "Text")?.font.family ?? "Geist"
+  const face = scene.marks.find((m): m is Scene.Text => m._tag === "Text")?.font.family ?? ""
   const live = o.live
-  const marks = scene.marks.map((m) => {
+  const renderMark = (m: Scene.Mark) => {
     const state = o.state?.get(m.id) ?? (m.part === undefined ? undefined : o.parts?.get(m.part))
     const node = markOf(h, p, m, face, live?.marking).attr("data-state", state)
     const href = m.link === undefined ? undefined : safeHref(m.link)
-    return href === undefined ? node.key(m.id) : h.a.key(m.id).attrs({ href, rel: "noopener" }).children(node)
-  })
+    const cleanHref = href === undefined ? undefined : safeText(href)
+    return cleanHref === undefined
+      ? node.key(m.id)
+      : h.a.key(m.id).attrs({ href: cleanHref, rel: "noopener" }).children(node)
+  }
+  const marks: Array<View.Content<Msg>> = groupLayers(scene.marks).flatMap(
+    ({ layer, marks: group }, i): ReadonlyArray<View.Content<Msg>> => {
+      const rendered = group.map(renderMark)
+      return layer === undefined
+        ? rendered
+        : [h.g.key(`ed-layer:${i}:${layer}`).attrs({ "data-layer": safeText(layer) }).children(rendered)]
+    }
+  )
   const width = scene.width * scene.fit.scale
   const height = scene.height * scene.fit.scale
   const fill = o.fill === true
@@ -172,7 +186,7 @@ const svgOf = <Msg>(h: Html.H<Msg>, scene: Scene.Scene, o: Options) => {
   const sizing = fill
     ? `;max-width:${num(width)}px;${scrolls ? `min-width:${num(width)}px;` : ""}height:auto;display:block`
     : ""
-  const canvas = p.palette["canvas"]
+  const canvas = Object.hasOwn(p.palette, "canvas") ? p.palette["canvas"] : undefined
   const z = live?.zoom
   const transform = z !== undefined && (z.scale !== 1 || z.x !== 0 || z.y !== 0)
     ? `translate(${num(z.x)} ${num(z.y)}) scale(${num(z.scale)})`
@@ -180,25 +194,28 @@ const svgOf = <Msg>(h: Html.H<Msg>, scene: Scene.Scene, o: Options) => {
   const rings = live?.ring.flatMap((part) => {
     const b = boxesOf(scene).get(part)?.box
     if (b === undefined) return []
-    const accent = p.palette["accent"]
+    const accent = Object.hasOwn(p.palette, "accent") ? p.palette["accent"] : undefined
     const style = `stroke:${accent ? colour(p, "accent", accent) : "#3764cd"};stroke-width:2;stroke-dasharray:5 3`
     const box = { x: num(b.x - 4), y: num(b.y - 4), width: num(b.width + 8), height: num(b.height + 8), rx: "6" }
     return [h.rect.key(`ed-ring:${part}`).attrs({ ...box, fill: "none", style })]
   })
+  const colorScheme = p.scheme === "auto"
+    ? ";color-scheme:light dark"
+    : p.scheme === "attribute"
+    ? ";color-scheme:light"
+    : ""
   return h.svg.attrs({
     xmlns: "http://www.w3.org/2000/svg",
     class: "ed-root",
     viewBox: `0 0 ${num(scene.width)} ${num(scene.height)}`,
     width: fill ? "100%" : num(width),
     height: fill ? undefined : num(height),
-    style: `font-family:"${face}", ${FALLBACK};stroke-linejoin:round;paint-order:stroke${
-      p.scheme === "auto" ? ";color-scheme:light dark" : ""
-    }${sizing}`,
+    style: `font-family:${stack(face)};stroke-linejoin:round;paint-order:stroke${colorScheme}${sizing}`,
     role: "img",
     "aria-label": title
   }).children(
     h.el("title").children(title),
-    o.desc !== false && scene.description !== "" && h.el("desc").children(scene.description),
+    o.desc !== false && scene.description !== "" && h.el("desc").children(safeText(scene.description)),
     canvas !== undefined &&
       h.rect.attrs({ width: "100%", height: "100%", style: `fill:${colour(p, "canvas", canvas)}` }),
     live === undefined ? marks : h.g.attrs({ class: "ed-plane", transform }).children(marks, rings)
@@ -300,7 +317,7 @@ const blocks = <Msg>(h: Html.H<Msg>, raw: ReadonlyArray<string>): Array<View.Con
 const said = <Msg>(h: Html.H<Msg>, scene: Scene.Scene) =>
   scene.description === ""
     ? undefined
-    : h.div.attrs({ class: "ed-said", style: HIDDEN }).children(blocks(h, scene.description.split("\n")))
+    : h.div.attrs({ class: "ed-said", style: HIDDEN }).children(blocks(h, safeText(scene.description).split("\n")))
 
 /**
  * A scene as an `svg` element with title, description and a viewBox.
@@ -322,20 +339,15 @@ const forms = <Msg>(
   drawings: ReadonlyArray<{ readonly from: number; readonly scene: Scene.Scene }>,
   o: Options
 ) => {
-  const sorted = [...drawings].sort((a, b) => a.from - b.from)
-  // Named for the drawing's breakpoints: a drawing beside it on the page with others takes none of its rules.
-  const scope = sorted.map((d) => num(d.from).replace(".", "_")).join("-")
-  const name = (i: number) => `ed-r${i}-${scope}`
-  const rules = sorted.map((d, i) => {
-    const next = sorted[i + 1]
-    const q = [i > 0 && `(min-width:${num(d.from)}px)`, next && `(max-width:${num(next.from - 0.02)}px)`]
-      .filter(Boolean).join(" and ") || "(min-width:0px)"
-    return `.${name(i)}{display:none}@container ${q}{.${name(i)}{display:block}}`
+  const { css, entries } = containerRules(drawings, (_q, i, sorted) => {
+    // Named for the drawing's breakpoints: a drawing beside it on the page with others takes none of its rules.
+    const scope = sorted.map((d) => num(d.from).replace(".", "_")).join("-")
+    return `ed-r${i}-${scope}`
   })
   return [
-    h.el("style").children(rules.join("")),
-    ...sorted.map((d, i) =>
-      h.div.key(name(i)).attrs({ class: name(i) }).children(svgOf(h, d.scene, { ...o, fill: true, desc: false }))
+    h.el("style").children(css),
+    ...entries.map(({ item, name }) =>
+      h.div.key(name).attrs({ class: name }).children(svgOf(h, item.scene, { ...o, fill: true, desc: false }))
     )
   ]
 }
@@ -351,7 +363,7 @@ export const Responsive = <Msg>(
 ): View.Content<Msg> => {
   const last = drawings.at(-1)
   return h.div.attrs({ class: "ed-responsive", style: "container-type:inline-size" })
-    .children(forms(h, drawings, options ?? {}), last && said(h, last.scene))
+    .children(forms(h, drawings, options ?? {}), attrThemeStyle(h, options?.scheme), last && said(h, last.scene))
 }
 
 // THE LIVE BOARD ---------------------------------------------------------------------------------------------------
@@ -368,14 +380,13 @@ const zoomSaid = (z: Zoom) => `Zoomed to ${Math.round(z.scale * 100)}%.`
 
 /** Zoomed by `by` about a point of the box, between 1 and 8 times, and panned so a quarter of the room still shows it. */
 const zoomed = (z: Zoom, scene: Scene.Scene, by: number, at: Scene.Point, pan: Scene.Point = { x: 0, y: 0 }): Zoom => {
+  if (!Number.isFinite(by) || by <= 0 || !Number.isFinite(z.scale) || z.scale <= 0) return z
   const scale = Math.min(8, Math.max(1, z.scale * by))
   const k = scale / z.scale
   const clamp = (v: number, size: number) => Math.min(size * 0.75, Math.max(size / 4 - size * scale, v))
-  return {
-    scale,
-    x: clamp(at.x - (at.x - z.x) * k + pan.x, scene.width),
-    y: clamp(at.y - (at.y - z.y) * k + pan.y, scene.height)
-  }
+  const nx = clamp(at.x - (at.x - z.x) * k + pan.x, scene.width)
+  const ny = clamp(at.y - (at.y - z.y) * k + pan.y, scene.height)
+  return Number.isFinite(nx) && Number.isFinite(ny) ? { scale, x: nx, y: ny } : z
 }
 
 /** What the view needs of a board; a `Board` is one, whatever its model, and `viewOf` reads the rest. */
@@ -394,13 +405,15 @@ export interface BoardFeature<Name extends string> {
   readonly _tag: Name
 }
 
+type CopyFn = (v: Viewed, scheme: Look.Scheme | undefined) => Effect.Effect<LiveMessage>
+
 /** What a feature adds to the live board: its value carries its code, which only the view reads. */
 interface Code {
   readonly zoomed?: typeof zoomed
   readonly gestures?: typeof Gestures
   readonly walk?: (scene: Scene.Scene) => Motion.Timeline
   readonly cards?: <Msg>(h: Html.H<Msg>, scene: Scene.Scene, z: Zoom) => ReadonlyArray<View.Content<Msg>>
-  readonly copy?: (v: Viewed, scheme: Look.Scheme | undefined) => Effect.Effect<LiveMessage>
+  readonly copy?: CopyFn
 }
 const featureOf = <Name extends string>(_tag: Name, code: Code): BoardFeature<Name> => ({ _tag, ...code })
 const isFeature = <Name extends string>(u: unknown): u is BoardFeature<Name> & Code =>
@@ -410,6 +423,7 @@ const optFeature = <Name extends string>(expected: string) =>
 
 const Keys = ["Space", "Enter", "Escape", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End"] as const
 const Key = /*#__PURE__*/ Schema.Literals(Keys)
+const Scheme = /*#__PURE__*/ Schema.Literals(["light", "dark", "attribute", "auto"])
 const Phase = /*#__PURE__*/ Schema.Literals(["Down", "Move", "Up", "Cancel"])
 const Size = /*#__PURE__*/ Schema.Struct({
   width: /*#__PURE__*/ Schema.optional(Schema.Finite),
@@ -419,10 +433,11 @@ const Sizes = /*#__PURE__*/ Schema.Record(Schema.String, Size)
 const POINTER = { phase: Phase, x: Schema.Finite, y: Schema.Finite, pointer: Schema.Finite }
 const KEY_ARGS = { key: Key, shift: Schema.Boolean }
 const RESIZE_ARGS = { width: Schema.Finite, sizes: Sizes }
+const COPY_ARGS = { scheme: /*#__PURE__*/ Schema.optional(Scheme) }
 
 const LiveProps = /*#__PURE__*/ Schema.Struct({
   board: /*#__PURE__*/ Schema.declare(isSession, { expected: "Board" }),
-  scheme: /*#__PURE__*/ Schema.optional(/*#__PURE__*/ Schema.Literals(["light", "dark", "attribute", "auto"])),
+  scheme: /*#__PURE__*/ Schema.optional(Scheme),
   label: /*#__PURE__*/ Schema.optional(Schema.String),
   zoom: /*#__PURE__*/ optFeature<"Zoom">("zoom"),
   build: /*#__PURE__*/ optFeature<"Build">("build"),
@@ -441,7 +456,7 @@ const LiveMessage = /*#__PURE__*/ UiSchema.TaggedEnum({
   Unzoomed: {},
   Focused: {},
   Resized: RESIZE_ARGS,
-  Changed: { seen: Schema.Finite },
+  Changed: {},
   Ticked: { delta: Schema.Finite },
   Copy: {},
   Copied: { said: Schema.String }
@@ -470,7 +485,12 @@ const commandsFor = (board: Session) => ({
 })
 const commandsOf = (board: Session) => memo(commands, board, () => commandsFor(board))
 
-let seen = 0
+const makeCopyCommand = (v: Viewed, write: CopyFn) =>
+  Command.make("BoardCopy", { args: COPY_ARGS, mode: "switch" }, ({ scheme }) => write(v, scheme))
+const copyCommands = /*#__PURE__*/ new WeakMap<Session, WeakMap<object, ReturnType<typeof makeCopyCommand>>>()
+const copyCommandOf = (board: Session, v: Viewed, write: CopyFn) =>
+  memo(memo(copyCommands, board, () => new WeakMap()), write, () => makeCopyCommand(v, write))
+
 const SAID = { held: "Arrow keys choose a place, Space drops, Escape cancels.", picked: "Space picks it up." }
 
 const reasonOf = (e: unknown): string =>
@@ -487,18 +507,34 @@ const copied = (png: () => Effect.Effect<Uint8Array, Png.PngError | Text.FontErr
       return Effect.succeed(LiveMessage.Copied({ said: "Couldn't copy the picture: this page has no clipboard." }))
     }
     let [made, failed] = [(_: Blob) => {}, (_: unknown) => {}]
+    let settled = false
     // ClipboardItem takes the image as a Promise, made here so the write can start before the PNG exists.
     // @effect-diagnostics-next-line newPromise:off
     const image = new Promise<Blob>((resolve, reject) => ([made, failed] = [resolve, reject]))
-    const written = clipboard.write([new ClipboardItem({ "image/png": image })])
+    let written: Promise<void>
+    try {
+      written = clipboard.write([new ClipboardItem({ "image/png": image })])
+    } catch (e) {
+      settled = true
+      failed(e)
+      return Effect.succeed(LiveMessage.Copied({ said: `Couldn't copy the picture: ${reasonOf(e)}` }))
+    }
     // A PNG that fails rejects the write too; the PNG's failure is the one told.
     written.catch(() => undefined)
     return png().pipe(
-      Effect.tapError((e) => Effect.sync(() => failed(e))),
       Effect.flatMap((bytes) => {
+        settled = true
         made(new Blob([bytes.slice()], { type: "image/png" }))
         return Effect.tryPromise({ try: () => written, catch: reasonOf })
       }),
+      Effect.onExit((exit) =>
+        Exit.isSuccess(exit) || settled
+          ? Effect.void
+          : Effect.sync(() => {
+            settled = true
+            failed(Cause.squash(exit.cause))
+          })
+      ),
       Effect.match({
         onSuccess: () => LiveMessage.Copied({ said: "Picture copied." }),
         onFailure: (e) => LiveMessage.Copied({ said: `Couldn't copy the picture: ${reasonOf(e)}` })
@@ -514,19 +550,22 @@ const labelOf = (scene: Scene.Scene, part: string): string => {
     return l === key ? idOf(key) : l
   }
   const end = (id: string) => name([...all.keys()].find((k) => idOf(k) === id && !k.includes("->")) ?? id)
-  const [from = "", to] = idOf(part).replace(/#\d+$/, "").split("->")
+  const [from = "", to] = baseId(part).split("->")
   return name(part) !== idOf(part) || to === undefined ? name(part) : `the line from ${end(from)} to ${end(to)}`
 }
 
 /** What changed, in words: the place a drop lands, the part held, the part pinned or selected, or the pin let go. */
-const sayOf = (s: Board.State<unknown>, pin: boolean, gone: string | undefined): string => {
-  if (s.drag !== undefined) {
-    return s.drag.frame.choice?.label ?? `Holding ${labelOf(s.scene, s.drag.part)}. ${SAID.held}`
+const sayOf = (s: Board.State<unknown>, v: Viewed, gone: string | undefined): string => {
+  if (s.interaction._tag === "Dragging") {
+    return s.interaction.frame.choice?.label ?? `Holding ${labelOf(s.scene, s.interaction.part)}. ${SAID.held}`
   }
   const part = s.selection[0]
   const cap = (t: string) => t.replace(/^the line /, "The line ")
-  if (part !== undefined) return cap(`${labelOf(s.scene, part)}${pin ? ", pinned." : ` selected. ${SAID.picked}`}`)
-  return pin && gone !== undefined ? cap(`${labelOf(s.scene, gone)}, unpinned.`) : ""
+  if (part !== undefined) {
+    const suffix = v.pin ? ", pinned." : v.moves(part) ? ` selected. ${SAID.picked}` : " selected."
+    return cap(`${labelOf(s.scene, part)}${suffix}`)
+  }
+  return v.pin && gone !== undefined ? cap(`${labelOf(s.scene, gone)}, unpinned.`) : ""
 }
 
 /** Each part's role and box (all its marks), in reading order, once per scene. */
@@ -540,23 +579,23 @@ const contains = (outer: Scene.Box, inner: Scene.Box) =>
   outer.x <= inner.x && outer.y <= inner.y && outer.x + outer.width >= inner.x + inner.width &&
   outer.y + outer.height >= inner.y + inner.height
 
-/** The parts a pin keeps lit: the part, the lines that touch it and their other ends, the parts that hold it. */
+/** The parts a pin keeps lit: the part, the lines that touch it (stripping `#N` duplicate suffix, #18), its holders. */
 const tiesOf = (scene: Scene.Scene, part: string): ReadonlySet<string> => {
   const keep = new Set([part])
   const all = boxesOf(scene)
-  const partId = idOf(part)
-  const partEnds = partId.split("->")
+  const partBase = baseId(part)
+  const partEnds = partBase.split("->")
   const box = all.get(part)?.box
   for (const [key, { role, box: b }] of all) {
-    const id = idOf(key)
+    const id = baseId(key)
     const [from, to] = id.split("->")
-    const touches = to !== undefined ? from === partId || to === partId : partEnds.includes(id)
+    const touches = to !== undefined ? from === partBase || to === partBase : partEnds.includes(id)
     if (touches || ((role === "group" || role === "lane") && box !== undefined && contains(b, box))) keep.add(key)
   }
   for (const key of [...keep]) {
-    const [from, to] = idOf(key).split("->")
+    const [from, to] = baseId(key).split("->")
     if (to !== undefined && key !== part) {
-      for (const k of all.keys()) if (idOf(k) === from || idOf(k) === to) keep.add(k)
+      for (const k of all.keys()) if (baseId(k) === from || baseId(k) === to) keep.add(k)
     }
   }
   for (const m of scene.marks) if (m.part !== undefined && m.parts?.includes(part)) keep.add(m.part)
@@ -567,28 +606,28 @@ const ties = /*#__PURE__*/ new WeakMap<Scene.Scene, Map<string, ReadonlySet<stri
 const tied = (scene: Scene.Scene, part: string) =>
   memo(memo(ties, scene, () => new Map()), part, () => tiesOf(scene, part))
 
-/** Every form of a board given no width, drawn once per look and model with the board's text metrics. */
+/** Every form of a board given no width, drawn once per diagram, look and object model with the board's text metrics. */
 type Forms = ReadonlyArray<{ readonly from: number; readonly scene: Scene.Scene }>
-const drawings = /*#__PURE__*/ new WeakMap<object, WeakMap<object, Forms>>()
-const formsOf = (v: Viewed) =>
-  v.drawing((diagram, model, look, services) =>
-    memo(
-      memo(drawings, look, () => new WeakMap()),
-      typeof model === "object" && model !== null ? model : v,
-      () =>
-        Effect.runSync(
-          Effect.provideContext(Diagram.responsive(diagram)(model, { look, min: 320, max: 1440 }), services)
-        ).map((d) => ({ from: d.from, scene: d.drawn.scene }))
-    )
-  )
+const drawings = /*#__PURE__*/ new WeakMap<object, WeakMap<object, WeakMap<object, Forms>>>()
+const formsOf = (v: Viewed): Forms =>
+  v.drawing((diagram, model, look, services) => {
+    const compute = (): Forms =>
+      Effect.runSync(
+        Effect.provideContext(Diagram.responsive(diagram)(model, { look, min: 320, max: 1440 }), services)
+      ).map((d) => ({ from: d.from, scene: d.drawn.scene }))
+    if (typeof model !== "object" || model === null) return compute()
+    const byLook = memo(drawings, diagram, () => new WeakMap())
+    const byModel = memo(byLook, look, () => new WeakMap())
+    return memo(byModel, model, compute)
+  })
 
 /**
  * The pointer on the board's box in drawing units, captured for a press; the box's width and the measured copies of
- * the page's cards; with a zoom, Control or Command with the wheel, and two fingers. One mount, since an element takes
- * one. Never runs on the server; `TestHost` records it and `TestBoard` answers.
+ * the page's cards; with a zoom, Control or Command with the wheel, and two fingers. Distinct mount names avoid
+ * Effect UI `Mount.makeStream` collisions when toggling `zoom`.
  */
-const gestures = (pinch?: typeof pinchOf) =>
-  Mount.makeStream("BoardGestures", {}, (node: unknown) =>
+const gestures = (name: string, pinch?: typeof pinchOf) =>
+  Mount.makeStream(name, {}, (node: unknown) =>
     Stream.callback<LiveMessage>((queue) => {
       if (typeof HTMLElement === "undefined" || !(node instanceof HTMLElement)) return Effect.void
       return Effect.acquireRelease(
@@ -596,7 +635,13 @@ const gestures = (pinch?: typeof pinchOf) =>
         (stop) => Effect.sync(stop)
       )
     }))
-const Gestures = /*#__PURE__*/ gestures()
+const Gestures = /*#__PURE__*/ gestures("BoardGestures")
+
+const sameSizes = (a: Readonly<Record<string, Board.Size>>, b: Readonly<Record<string, Board.Size>>): boolean => {
+  const ka = Object.keys(a)
+  if (ka.length !== Object.keys(b).length) return false
+  return ka.every((k) => a[k]?.width === b[k]?.width && a[k]?.height === b[k]?.height)
+}
 
 const listen = (node: HTMLElement, send: (m: LiveMessage) => void, pinch: typeof pinchOf | undefined) => {
   // The viewBox drawn into the shown form's box with `xMidYMid meet`: one scale, centred. A hidden form is 0 wide.
@@ -604,40 +649,71 @@ const listen = (node: HTMLElement, send: (m: LiveMessage) => void, pinch: typeof
     const svg = [...node.querySelectorAll<SVGSVGElement>("svg.ed-root")].find((s) => s.clientWidth > 0)
     if (svg === undefined) return { x: cx, y: cy }
     const [r, v] = [svg.getBoundingClientRect(), svg.viewBox.baseVal]
+    if (r.width <= 0 || r.height <= 0 || v.width <= 0 || v.height <= 0) return { x: 0, y: 0 }
     const k = Math.max(v.width / r.width, v.height / r.height)
+    if (!Number.isFinite(k) || k <= 0) return { x: 0, y: 0 }
     return { x: (cx - r.left - (r.width - v.width / k) / 2) * k, y: (cy - r.top - (r.height - v.height / k) / 2) * k }
   }
   const point = (e: PointerEvent, phase: "Down" | "Move" | "Up" | "Cancel") =>
     send(LiveMessage.Pointed({ phase, ...at(e.clientX, e.clientY), pointer: e.pointerId }))
   const two = pinch?.(at, send)
+  const active = new Set<number>()
   const down = (e: PointerEvent) => {
-    if (e.button !== 0 || two?.take(e) === true) return
-    node.setPointerCapture?.(e.pointerId)
+    if (e.button !== 0) return
+    try {
+      node.setPointerCapture?.(e.pointerId)
+    } catch {
+      // Synthetic or unattached pointer events may reject capture.
+    }
+    active.add(e.pointerId)
+    if (two?.take(e) === true) return
     point(e, "Down")
   }
   const move = (e: PointerEvent) => two?.take(e) === true || point(e, "Move")
-  const end = (e: PointerEvent) => two?.take(e) === true || point(e, e.type === "pointerup" ? "Up" : "Cancel")
+  const end = (e: PointerEvent) => {
+    active.delete(e.pointerId)
+    if (two?.take(e) === true) return
+    point(e, e.type === "pointerup" ? "Up" : "Cancel")
+  }
+  const leave = (e: PointerEvent) => {
+    if (active.size === 0) send(LiveMessage.Pointed({ phase: "Cancel", x: 0, y: 0, pointer: e.pointerId }))
+  }
   let width = -1
-  const observer = new ResizeObserver((entries) => {
-    const w = Math.round(entries[0]?.contentRect.width ?? 0)
-    const sizes: Record<string, Board.Size> = {}
-    for (const copy of node.querySelectorAll<HTMLElement>("[data-measure]")) {
-      const r = copy.getBoundingClientRect()
-      sizes[copy.dataset["measure"] ?? ""] = { width: r.width, height: r.height }
-    }
-    if (w > 0 && w !== width) send(LiveMessage.Resized({ width: (width = w), sizes }))
-  })
-  observer.observe(node)
+  let lastSizes: Readonly<Record<string, Board.Size>> = {}
+  const observer = typeof ResizeObserver === "undefined"
+    ? undefined
+    : new ResizeObserver((entries) => {
+      const w = Math.round(entries[0]?.contentRect.width ?? 0)
+      const sizes: Record<string, Board.Size> = {}
+      for (const copy of node.querySelectorAll<HTMLElement>("[data-measure]")) {
+        const r = copy.getBoundingClientRect()
+        const key = copy.dataset["measure"] ?? ""
+        if (key !== "") sizes[key] = { width: r.width, height: r.height }
+      }
+      if (w > 0 && (w !== width || !sameSizes(sizes, lastSizes))) {
+        width = w
+        lastSizes = sizes
+        send(LiveMessage.Resized({ width: w, sizes }))
+      }
+    })
+  observer?.observe(node)
   const listening = new AbortController()
   const { signal } = listening
-  signal.addEventListener("abort", () => observer.disconnect())
-  const on = [["pointerdown", down], ["pointermove", move], ["pointerup", end], ["pointercancel", end]] as const
+  signal.addEventListener("abort", () => observer?.disconnect())
+  const on = [
+    ["pointerdown", down],
+    ["pointermove", move],
+    ["pointerup", end],
+    ["pointercancel", end],
+    ["lostpointercapture", end],
+    ["pointerleave", leave]
+  ] as const
   for (const [name, f] of on) node.addEventListener(name, f, { signal })
   if (two !== undefined) node.addEventListener("wheel", two.wheel, { passive: false, signal })
   return () => listening.abort()
 }
 
-/** A zoom's gestures: Control or Command with the wheel; a second finger cancels the first's press, and the two pinch. */
+/** A zoom's gestures: Control or Command with the wheel; a second finger cancels the first's press; 3rd+ ignored. */
 const pinchOf = (at: (cx: number, cy: number) => Scene.Point, send: (m: LiveMessage) => void) => {
   const points = new Map<number, { x: number; y: number }>()
   let pinch: number | undefined
@@ -648,43 +724,59 @@ const pinchOf = (at: (cx: number, cy: number) => Scene.Point, send: (m: LiveMess
   /** Whether a pinch takes the pointer's event. */
   const take = (e: PointerEvent): boolean => {
     const was = pinch !== undefined
-    if (e.type === "pointerup" || e.type === "pointercancel") {
+    if (e.type === "pointerup" || e.type === "pointercancel" || e.type === "lostpointercapture") {
+      if (!points.has(e.pointerId)) return was
       points.delete(e.pointerId)
       if (points.size < 2) pinch = undefined
       return was
     }
-    if (e.type === "pointerdown" || points.has(e.pointerId)) points.set(e.pointerId, { x: e.clientX, y: e.clientY })
-    if (e.type === "pointerdown" && points.size === 2) {
-      for (const id of points.keys()) {
-        if (id !== e.pointerId) send(LiveMessage.Pointed({ phase: "Cancel", x: 0, y: 0, pointer: id }))
+    if (e.type === "pointerdown") {
+      // Ignore a 3rd+ finger while a 2-finger pinch is already tracked.
+      if (points.size >= 2) return true
+      points.set(e.pointerId, { x: e.clientX, y: e.clientY })
+      if (points.size === 2) {
+        for (const id of points.keys()) {
+          if (id !== e.pointerId) send(LiveMessage.Pointed({ phase: "Cancel", x: 0, y: 0, pointer: id }))
+        }
+        pinch = spread()?.d ?? 0
+        return true
       }
-      pinch = spread()?.d
-      return true
+      return false
     }
+    if (!points.has(e.pointerId)) return was
+    points.set(e.pointerId, { x: e.clientX, y: e.clientY })
     const s = e.type === "pointermove" && pinch !== undefined ? spread() : undefined
-    if (s === undefined || pinch === undefined) return false
-    send(LiveMessage.Zoomed({ by: s.d / pinch, ...at(s.x, s.y) }))
+    if (s === undefined || pinch === undefined) return was
+    if (pinch > 0 && s.d > 0) {
+      const by = s.d / pinch
+      if (Number.isFinite(by) && by > 0) send(LiveMessage.Zoomed({ by, ...at(s.x, s.y) }))
+    }
     pinch = s.d
     return true
   }
   const wheel = (e: WheelEvent) => {
     if (!e.ctrlKey && !e.metaKey) return
     e.preventDefault()
-    send(LiveMessage.Zoomed({ by: Math.exp(-e.deltaY / 200), ...at(e.clientX, e.clientY) }))
+    const by = Math.exp(-e.deltaY / 200)
+    if (Number.isFinite(by) && by > 0) send(LiveMessage.Zoomed({ by, ...at(e.clientX, e.clientY) }))
   }
   return { take, wheel }
 }
 
-const Zooming = /*#__PURE__*/ gestures(pinchOf)
+const Zooming = /*#__PURE__*/ gestures("BoardZoomGestures", pinchOf)
 
 const keyOf = (key: string, shift: boolean, zoom: boolean, scene: Scene.Scene): LiveMessage | undefined => {
   const k = key === " " ? "Space" : key
   if (zoom && (k === "+" || k === "=")) return LiveMessage.Zoomed({ by: 1.25, x: scene.width / 2, y: scene.height / 2 })
+  if (zoom && (k === "-" || k === "_")) return LiveMessage.Zoomed({ by: 0.8, x: scene.width / 2, y: scene.height / 2 })
   if (zoom && k === "0") return LiveMessage.Unzoomed()
   // Tab stays the browser's: focus moves on, and the arrow keys walk the parts instead.
   const board = Keys.find((x) => x === k)
   return board === undefined ? undefined : LiveMessage.Pressed({ key: board, shift })
 }
+
+const onFocusedLink = (): boolean =>
+  typeof document !== "undefined" && document.activeElement?.closest?.("a[href]") != null
 
 /** The live board component, which `BoardView` writes. */
 const Live = /*#__PURE__*/ Html.component({
@@ -693,7 +785,9 @@ const Live = /*#__PURE__*/ Html.component({
   model: /*#__PURE__*/ Schema.Struct({
     seen: Schema.Finite,
     zoom: /*#__PURE__*/ Schema.Struct({ x: Schema.Finite, y: Schema.Finite, scale: Schema.Finite }),
-    pan: /*#__PURE__*/ Schema.optional(/*#__PURE__*/ Schema.Struct({ x: Schema.Finite, y: Schema.Finite })),
+    pan: /*#__PURE__*/ Schema.optional(
+      /*#__PURE__*/ Schema.Struct({ x: Schema.Finite, y: Schema.Finite, pointer: Schema.Finite })
+    ),
     walk: /*#__PURE__*/ Schema.optional(Schema.Finite),
     /** The part the live region last named as selected, and its words. */
     last: /*#__PURE__*/ Schema.optional(Schema.String),
@@ -713,12 +807,15 @@ const Live = /*#__PURE__*/ Html.component({
       const run = $.run(commandsOf($.props.board).pointer.make({ phase, x: at.x, y: at.y, pointer }))
       const pan = $.model.pan
       // A press on the ground of a board that zooms pans it; a reader's press ends a build (feature 58).
-      if (phase === "Down" && by !== undefined && scene !== undefined && pressedAt(scene, at) === undefined) {
-        return run.evolve({ pan: { x, y }, walk: undefined })
+      if (
+        phase === "Down" && pan === undefined && by !== undefined && scene !== undefined &&
+        pressedAt(scene, at) === undefined
+      ) {
+        return run.evolve({ pan: { x, y, pointer }, walk: undefined })
       }
-      if (pan !== undefined && scene !== undefined && by !== undefined) {
+      if (pan !== undefined && pan.pointer === pointer && scene !== undefined && by !== undefined) {
         const next = by($.model.zoom, scene, 1, { x: 0, y: 0 }, { x: x - pan.x, y: y - pan.y })
-        return phase === "Move" ? $.evolve({ zoom: next, pan: { x, y } }) : run.evolve({ pan: undefined })
+        return phase === "Move" ? $.evolve({ zoom: next, pan: { x, y, pointer } }) : run.evolve({ pan: undefined })
       }
       // A pointer cancelled puts a held part back, as Escape does.
       if (phase === "Cancel") return run.evolve({ lands: undefined })
@@ -731,26 +828,33 @@ const Live = /*#__PURE__*/ Html.component({
       const scene = viewOf($.props.board)?.onScreen()
       const zoomBy = $.props.zoom?.zoomed
       const zoom = scene === undefined || zoomBy === undefined ? undefined : zoomBy($.model.zoom, scene, by, { x, y })
-      return zoom === undefined ? $.model : $.evolve({ zoom, said: zoomSaid(zoom) })
+      if (zoom === undefined) return $.model
+      const changedPct = Math.round(zoom.scale * 100) !== Math.round($.model.zoom.scale * 100)
+      return changedPct ? $.evolve({ zoom, said: zoomSaid(zoom) }) : $.evolve({ zoom })
     },
     Unzoomed: ($) => $.evolve({ zoom: UNZOOMED, said: zoomSaid(UNZOOMED) }),
-    // Focus from the keyboard (Tab) says how the keys walk the board, since Tab itself moves on.
-    Focused: ($) => $.evolve({ said: `Arrow keys choose a part. ${SAID.picked}` }),
+    // Focus from the keyboard (Tab) announces key navigation only when at least one part moves.
+    Focused: ($) => {
+      const v = viewOf($.props.board)
+      const hasMovable = v !== undefined && [...mainMarks(v.state().scene).keys()].some(v.moves)
+      return hasMovable ? $.evolve({ said: `Arrow keys choose a part. ${SAID.picked}` }) : $.model
+    },
     Copy: ($) => {
       const v = viewOf($.props.board)
       const write = $.props.copy?.copy
       return v === undefined || write === undefined
         ? $.model
-        : $.run(Command.make("BoardCopy", {}, () => write(v, $.props.scheme)).make({}))
+        : $.run(copyCommandOf($.props.board, v, write).make({ scheme: $.props.scheme }))
     },
     Copied: ($, { said }) => $.evolve({ said }),
     Resized: ($, { width, sizes }) => $.run(commandsOf($.props.board).resize.make({ width, sizes })),
-    Changed: ($, { seen }) => {
+    Changed: ($) => {
+      const seen = $.model.seen + 1
       const v = viewOf($.props.board)
       const s = v?.state()
       if (v === undefined || s === undefined) return $.evolve({ seen })
       const { held, last } = $.model
-      const drag = s.drag
+      const drag = s.interaction._tag === "Dragging" ? s.interaction : undefined
       const part = drag === undefined ? s.selection[0] : undefined
       const choice = drag?.frame.choice
       // A drag just ended says where its part went, which stands while that part stays selected.
@@ -758,7 +862,7 @@ const Live = /*#__PURE__*/ Html.component({
         ? `${labelOf(s.scene, held)} ${$.model.lands === undefined ? "put back" : "dropped"}.`
         : part !== undefined && part === last
         ? $.model.said
-        : sayOf(s, v.pin, part === undefined ? last : undefined)
+        : sayOf(s, v, part === undefined ? last : undefined)
       const lands = choice === undefined || choice.key === "stay" ? undefined : choice.label
       return $.evolve({ seen, last: part, said, held: drag?.part, lands })
     },
@@ -772,7 +876,7 @@ const Live = /*#__PURE__*/ Html.component({
   subscriptions: ($) => {
     const changes = viewOf($.props.board)?.changes ?? Stream.empty
     return [
-      Subscription.make("board", Stream.map(changes, () => LiveMessage.Changed({ seen: ++seen }))),
+      Subscription.make("board", objectId($.props.board), () => Stream.map(changes, () => LiveMessage.Changed())),
       $.model.walk !== undefined && HtmlSubscription.onAnimationFrame((delta) => LiveMessage.Ticked({ delta }))
     ]
   },
@@ -781,24 +885,30 @@ const Live = /*#__PURE__*/ Html.component({
     const v = viewOf(board)
     if (v === undefined) return h.div
     const s = v.state()
+    const drag = s.interaction._tag === "Dragging" ? s.interaction : undefined
     const walk = model.walk === undefined ? undefined : h.props.build?.walk?.(s.scene)
     const scene = walk === undefined ? v.onScreen() : walk.at(model.walk ?? 0)
     const z = model.zoom
-    const pinned = s.drag === undefined ? s.selection : []
+    const pinned = drag === undefined ? s.selection : []
     const lit = pinned.length === 0 ? undefined : new Set(pinned.flatMap((p) => [...tied(s.scene, p)]))
     const parts = new Map<string, string>(s.selection.map((part) => [part, "selected"]))
-    if (s.drag !== undefined) parts.set(s.drag.part, "dragging")
+    if (drag !== undefined) parts.set(drag.part, "dragging")
     const marking: Marking = {
       fade: (part) => (lit === undefined || part === undefined || lit.has(part) ? 1 : FADED),
       grab: (part) => part !== undefined && v.moves(part),
-      held: s.drag?.part
+      held: drag?.part
     }
     const o: Options = { label, scheme, parts, fill: true, desc: false, live: { marking, ring: pinned, zoom: z } }
     const [over, copies] = h.props.cards?.cards?.(h, scene, z) ?? []
+    const naturalW = scene.width * scene.fit.scale
+    const scrolls = scene.fit.given !== undefined && naturalW > scene.fit.given + 0.5
+    const planeStyle = `position:relative;max-width:${num(naturalW)}px;${
+      scrolls ? `min-width:${num(naturalW)}px;` : ""
+    }overflow:hidden`
     // Given no width and not yet measured, every form, switched by container queries, so nothing re-forms on load.
     const drawing = s.width === undefined && walk === undefined
       ? forms(h, formsOf(v), o)
-      : h.div.attrs({ class: "ed-plane", style: "position:relative" }).children(
+      : h.div.attrs({ class: "ed-plane", style: planeStyle }).children(
         svgOf(h, scene, o).attr(
           "data-zoom",
           zooms === undefined ? undefined : `${num(z.scale)} ${num(z.x)} ${num(z.y)}`
@@ -808,20 +918,26 @@ const Live = /*#__PURE__*/ Html.component({
     return h.div.attrs({
       class: "ed-board",
       style: `position:relative;overflow-x:auto;container-type:inline-size${
-        s.drag === undefined ? "" : ";user-select:none"
-      }`,
+        drag === undefined ? "" : ";user-select:none"
+      }${zooms === undefined ? "" : ";touch-action:none"}`,
       tabindex: "0",
       role: "application",
       "aria-roledescription": "diagram board",
       "aria-label": titleOf(scene, label)
-    }).on("keydown", ({ key, shift, ctrl, meta }) =>
-      ctrl || meta
-        ? (h.props.copy !== undefined && key.toLowerCase() === "c" ? LiveMessage.Copy() : undefined)
-        : keyOf(key, shift, zooms !== undefined, scene), { preventDefault: true })
+    }).on("keydown", ({ key, shift, ctrl, alt, meta }) => {
+      if (ctrl || meta) {
+        return !shift && !alt && h.props.copy !== undefined && key.toLowerCase() === "c"
+          ? LiveMessage.Copy()
+          : undefined
+      }
+      if (key === "Enter" && onFocusedLink()) return undefined
+      return keyOf(key, shift, zooms !== undefined, scene)
+    }, { preventDefault: true })
       .on("focus", ({ focusVisible }) => (focusVisible ? LiveMessage.Focused() : undefined))
       .onMount((zooms?.gestures ?? Gestures)())
       .children(
         drawing,
+        attrThemeStyle(h, scheme),
         copies,
         h.div.attrs({ role: "status", "aria-live": "polite", style: HIDDEN }).children(model.said),
         said(h, scene)
@@ -836,9 +952,9 @@ const Live = /*#__PURE__*/ Html.component({
  *
  * Given no width, the server writes every form switched by container queries (as `Responsive`), and the live board
  * starts in the form for the box it measures, so nothing re-forms on load. A scene that `scrolls` keeps the text
- * floor and its box scrolls; nothing shrinks it under the floor. Only draggable marks take `touch-action: none`, so
- * a swipe on the ground scrolls the page. Zoom, a build, cards and copy are features a page passes by name, each made
- * by this module's export of that name, so a page loads only those it uses.
+ * floor and its box scrolls; nothing shrinks it under the floor. Only draggable marks take `touch-action: none`
+ * unless `zoom` is enabled, so a swipe on the ground scrolls the page. Zoom, a build, cards and copy are features
+ * a page passes by name, each made by this module's export of that name, so a page loads only those it uses.
  * @stability unstable
  */
 export const BoardView = <M, Msg>(
@@ -860,14 +976,14 @@ export const BoardView = <M, Msg>(
 
 /**
  * Zoom and pan for `BoardView`'s `zoom`: the view's own placement (`Scene.Placement`). Ctrl or Cmd with the wheel zooms
- * about the pointer, a pinch zooms, `+` and `0` zoom and reset, and dragging the ground pans, bounded to a quarter of
- * the room. A board without it leaves those keys, the wheel and the ground to the page and the session.
+ * about the pointer, a pinch zooms, `+`/`=`, `-`/`_` and `0` zoom and reset, and dragging the ground pans, bounded to
+ * a quarter of the room. A board without it leaves those keys, the wheel and the ground to the page and the session.
  * @stability unstable
  */
 export const zoom: BoardFeature<"Zoom"> = /*#__PURE__*/ featureOf("Zoom", { zoomed, gestures: Zooming })
 
-/** The build's timeline on a scene, holds between its parts, laid out once per scene. */
-const walks = /*#__PURE__*/ new WeakMap<Scene.Scene, Motion.Timeline>()
+/** The build's timeline on a scene, keyed by scene and build options (#19). */
+const walks = /*#__PURE__*/ new WeakMap<Scene.Scene, Map<string, Motion.Timeline>>()
 
 /**
  * A build for `BoardView`'s `build`: plays `Motion.build` on the board's scene, each part `step` ms (default 400) in
@@ -878,16 +994,18 @@ export const build = (options?: {
   readonly order?: ReadonlyArray<string> | undefined
   readonly step?: number | undefined
   readonly hold?: number | undefined
-}): BoardFeature<"Build"> =>
-  featureOf("Build", {
+}): BoardFeature<"Build"> => {
+  const optKey = `${options?.step ?? ""}\n${options?.hold ?? ""}\n${options?.order?.join("\u0000") ?? ""}`
+  return featureOf("Build", {
     walk: (scene) =>
-      memo(walks, scene, () => {
+      memo(memo(walks, scene, () => new Map()), optKey, () => {
         const hold = options?.hold ?? 0
         const held = (s: Motion.Step, i: number): ReadonlyArray<Motion.Step> =>
           i < 2 || hold <= 0 ? [s] : [{ _tag: "Hold", duration: hold }, s]
         return Motion.timeline(Motion.build(scene, options).steps.flatMap(held))
       })
   })
+}
 
 /**
  * The page's cards for `BoardView`'s `cards`: `card` for a part, drawn over its mark, the overlay letting every
@@ -897,8 +1015,8 @@ export const build = (options?: {
 export const cards = (card: <A>(part: string, h: Html.H<A>) => View.Content<A> | undefined): BoardFeature<"Cards"> =>
   featureOf("Cards", {
     cards: (h, scene, z) => {
-      const W = (n: number) => `${num((n / scene.width) * 100)}%`
-      const H = (n: number) => `${num((n / scene.height) * 100)}%`
+      const W = (n: number) => `${scene.width > 0 ? num((n / scene.width) * 100) : 0}%`
+      const H = (n: number) => `${scene.height > 0 ? num((n / scene.height) * 100) : 0}%`
       const parts = [...boxesOf(scene)].flatMap(([part, { box: b }]) => {
         const shown = card(part, h)
         return shown === undefined ? [] : [{ part, b, shown }]
@@ -934,6 +1052,14 @@ export const cards = (card: <A>(part: string, h: Html.H<A>) => View.Content<A> |
     }
   })
 
+const isAttributeDark = (): boolean => {
+  const doc = globalThis.document
+  if (doc === undefined) return false
+  if (doc.documentElement?.getAttribute("data-theme") === "dark") return true
+  if (doc.body?.getAttribute("data-theme") === "dark") return true
+  return doc.querySelector?.("[data-theme=\"dark\"] .ed-board, .ed-board[data-theme=\"dark\"]") !== null
+}
+
 /**
  * Copy as an image for `BoardView`'s `copy`: Ctrl or Cmd with C on the board puts its picture on the clipboard as the
  * PNG `png` makes, such as `Png.write` with the page's `Rasterizer` and `Text.Fonts` provided; the live region says
@@ -948,8 +1074,13 @@ export const copy = (
 ): BoardFeature<"Copy"> =>
   featureOf("Copy", {
     copy: (v, scheme) => {
-      const dark = scheme === "dark" ||
-        (scheme !== "light" && globalThis.matchMedia?.("(prefers-color-scheme: dark)").matches)
+      const dark = scheme === "dark"
+        ? true
+        : scheme === "attribute"
+        ? isAttributeDark()
+        : scheme === "auto"
+        ? globalThis.matchMedia?.("(prefers-color-scheme: dark)").matches === true
+        : false
       const scale = globalThis.devicePixelRatio || 2
       const look = v.drawing((_d, _m, l) => l)
       return copied(() => png(v.onScreen(), { scale, scheme: dark ? "dark" : "light", look }))
@@ -967,6 +1098,23 @@ const isDrawing = (u: unknown): u is Drawing => typeof u === "object" && u !== n
 
 /** The form for a width: the last whose range starts at or under it. */
 const formAt = (d: Drawing, width: number) => d.drawings.findLastIndex((x, i) => i === 0 || x.from <= width)
+
+/** Memoized `Motion.between` pairs so `FigureView` never re-pairs outlines on every 16 ms frame (#24). */
+const figureTweens = /*#__PURE__*/ new WeakMap<
+  Scene.Scene,
+  WeakMap<Scene.Scene, { readonly full: Motion.Transition; reduced?: Motion.Transition }>
+>()
+const figureTweenOf = (from: Scene.Scene, to: Scene.Scene, isReduced: boolean): Motion.Transition => {
+  const entry = memo(
+    memo(figureTweens, from, () => new WeakMap()),
+    to,
+    (): { readonly full: Motion.Transition; reduced?: Motion.Transition } => ({
+      full: Motion.between(from, to, { duration: 200 })
+    })
+  )
+  if (!isReduced) return entry.full
+  return (entry.reduced ??= Motion.reduced(entry.full))
+}
 
 const FigureMessage = /*#__PURE__*/ UiSchema.TaggedEnum({
   Resized: { width: Schema.Finite, reduced: Schema.Boolean },
@@ -988,13 +1136,11 @@ const FigureView = /*#__PURE__*/ Html.component({
   update: {
     Resized: ($, { width, reduced }) => {
       const form = formAt($.props.drawing, width)
-      const moving = $.model.form !== undefined && form !== $.model.form
-      return $.evolve({
-        form,
-        from: moving ? $.model.form : undefined,
-        t: 0,
-        reduced: $.props.drawing.reduced ?? reduced
-      })
+      const nextReduced = $.props.drawing.reduced ?? reduced
+      // Keep any in-flight tween alive when resizing within the same breakpoint.
+      if (form === $.model.form) return nextReduced === $.model.reduced ? $.model : $.evolve({ reduced: nextReduced })
+      const moving = $.model.form !== undefined
+      return $.evolve({ form, from: moving ? $.model.form : undefined, t: 0, reduced: nextReduced })
     },
     Ticked: ($, { delta }) => {
       const t = $.model.t + Math.min(delta, 100)
@@ -1008,10 +1154,14 @@ const FigureView = /*#__PURE__*/ Html.component({
     const { drawings, scheme } = h.props.drawing
     const to = drawings[model.form ?? -1]?.scene
     const from = drawings[model.from ?? -1]?.scene
-    const tween = from !== undefined && to !== undefined ? Motion.between(from, to, { duration: 200 }) : undefined
-    const shown = tween === undefined ? to : (model.reduced ? Motion.reduced(tween) : tween).at(model.t)
+    const shown = from !== undefined && to !== undefined
+      ? figureTweenOf(from, to, model.reduced).at(model.t)
+      : to
+    const last = drawings.at(-1)
     return h.div.attrs({ class: "ed-figure", style: "container-type:inline-size" }).onMount(Measure()).children(
-      shown === undefined ? forms(h, drawings, { scheme }) : svgOf(h, shown, { scheme, fill: true })
+      shown === undefined ? forms(h, drawings, { scheme }) : svgOf(h, shown, { scheme, fill: true }),
+      attrThemeStyle(h, scheme),
+      shown === undefined && last !== undefined && said(h, last.scene)
     )
   }
 })
@@ -1035,7 +1185,8 @@ const Measure = /*#__PURE__*/ Mount.makeStream(
     })
 )
 
-const figures = /*#__PURE__*/ new WeakMap<object, Drawing>()
+/** Option-keyed `Figure` cache per object model (#19); primitive models compute directly. */
+const figures = /*#__PURE__*/ new WeakMap<object, Map<string, Drawing>>()
 
 /**
  * A static diagram that re-forms (and animates) when its box resizes.
@@ -1051,8 +1202,7 @@ export const Figure = <M, E, Msg>(
     readonly reduced?: boolean | undefined
   }
 ): View.Content<Msg> => {
-  const key = typeof model === "object" && model !== null ? model : options ?? figures
-  const drawing = memo(figures, key, () => {
+  const compute = (): Drawing => {
     const { scheme, reduced, ...draw } = options ?? {}
     // Measured with the bundled tables, as the server measures, so the browser's first scenes are the server's.
     const all = draw.width === undefined
@@ -1066,6 +1216,21 @@ export const Figure = <M, E, Msg>(
       scheme,
       reduced
     }
-  })
+  }
+  const drawing = typeof model === "object" && model !== null
+    ? memo(
+      memo(figures, model, () => new Map()),
+      [
+        objectId(diagram),
+        options?.look === undefined ? "" : objectId(options.look),
+        options?.width ?? "",
+        options?.layout === undefined ? "" : objectId(options.layout),
+        options?.previous === undefined ? "" : objectId(options.previous),
+        options?.scheme ?? "",
+        options?.reduced ?? ""
+      ].join("\n"),
+      compute
+    )
+    : compute()
   return FigureView(h, { props: { drawing } })
 }

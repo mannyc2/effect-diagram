@@ -1,4 +1,4 @@
-import { describe, expect, it } from "@effect/vitest"
+import { expect, layer } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import type * as Layout from "effect-diagram/Layout"
 import * as Mermaid from "effect-diagram/Mermaid"
@@ -6,29 +6,25 @@ import * as Patch from "effect-diagram/Patch"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
 import * as Text from "effect-diagram/Text"
-import { Flowchart, Model as FlowchartModel } from "effect-diagram/types/flowchart"
+import { Flowchart } from "effect-diagram/types/flowchart"
 import type { Model_ as Model } from "effect-diagram/types/flowchart"
 import { mermaid } from "effect-diagram/types/flowchart/mermaid"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
-import * as Schema from "effect/Schema"
 import docs from "./corpus/flowchart-docs.json" with { type: "json" }
 import real from "./corpus/flowchart-real.json" with { type: "json" }
+import * as TestDiagram from "./TestDiagram.ts"
 
-const isModel = Schema.is(FlowchartModel)
-const read = (text: string): Model => {
-  const r = Mermaid.read([mermaid])(text)
-  if (Result.isFailure(r)) throw new Error(JSON.stringify(r.failure.reason))
-  const model = r.success.model
-  if (!isModel(model)) throw new Error("reads to a model the type refuses")
-  return model
-}
-const draw = (model: Model, width = 1440) =>
-  Effect.runSync(Diagram.draw(Flowchart)(model, { width }).pipe(Effect.provide(Testing.fixedText())))
-const codes = (problems: ReadonlyArray<{ readonly code: string }>) => problems.map((p) => p.code)
+const td = new TestDiagram.Asserts(Flowchart, mermaid)
+const reading = td.reading()
+const read = (text: string): Model => reading.succeed(text).model
+const write = td.writing().succeed
+const draw = (model: Model, width = 1440) => td.drawing().succeedEffect(model, { width })
+const laws = td.laws()
+const { codes } = TestDiagram.Asserts
 const marks = (scene: Scene.Scene, part: string) => scene.marks.filter((m) => m.part === part)
 
-describe("Flowchart", () => {
+layer(Testing.TestTextMetrics.layer())("Flowchart", (it) => {
   it.effect("passes every law", () =>
     Effect.gen(function*() {
       // An invisible line (`~~~`) only spaces its ends, as Mermaid's does: fitSound expects no mark for it.
@@ -37,7 +33,7 @@ describe("Flowchart", () => {
           e.line === "invisible" && [e.id, `${e.from}->${e.to}`].includes(id.replace(/#\d+$/, ""))
         )
       const results = yield* Testing.laws(Flowchart, {
-        drawn: (part, model) => !(part.collection === "edges" && isModel(model) && invisible(part.id, model))
+        drawn: (part, model) => !(part.collection === "edges" && td.isModel(model) && invisible(part.id, model))
       })
       expect(results.map((r) => r.law)).toEqual([
         "roundTrip",
@@ -49,14 +45,12 @@ describe("Flowchart", () => {
         "nearStill"
       ])
       expect(results.filter((r) => !r.ok).map((r) => `${r.law}: ${r.message}`)).toEqual([])
-    }).pipe(Effect.provide(Testing.fixedText())))
-
-  it.effect("the corpus law holds on Mermaid's 114 examples and the two real flowcharts", () =>
-    Effect.gen(function*() {
-      const examples = [...docs, ...real].map((text, i) => ({ name: `flowchart #${i}`, text }))
-      const result = yield* Testing.corpus(mermaid, examples)
-      expect(result).toEqual({ law: "corpus", ok: true, held: 116, total: 116 })
     }))
+
+  it.effect(
+    "the corpus law holds on Mermaid's 114 examples and the two real flowcharts",
+    () => laws.verifyCorpusEffect([...docs, ...real], "flowchart", 116)
+  )
 
   it("reads shapes by bracket, by name and by alias, and the seven beyond Mermaid's table", () => {
     const m = read(`flowchart LR
@@ -72,12 +66,13 @@ describe("Flowchart", () => {
       undefined
     ])
     expect(m.nodes[2]?.label).toBe("Files")
-    const { problems } = Mermaid.read([mermaid])(`flowchart LR\n  g@{ shape: nope }`).pipe(Result.getOrThrow)
+    const { problems } = reading.succeed(`flowchart LR\n  g@{ shape: nope }`)
     expect(codes(problems)).toContain("unsupported")
   })
 
-  it("reads lines that end at groups, invisible lines, tails, lengths and links", () => {
-    const m = read(`flowchart TB
+  it.effect("reads lines that end at groups, invisible lines, tails, lengths and links", () =>
+    Effect.gen(function*() {
+      const m = read(`flowchart TB
   subgraph one [The first]
     a
   end
@@ -87,19 +82,19 @@ describe("Flowchart", () => {
   d o--x e
   e ----> f
   click f href "https://example.org" _blank`)
-    expect(m.groups?.[0]).toEqual({ id: "one", label: "The first" })
-    expect(m.edges[0]).toEqual({ from: "z", to: "one" })
-    expect(m.edges[1]).toMatchObject({ line: "invisible" })
-    expect(m.edges[2]).toEqual({ from: "c", to: "d", tail: "arrow" })
-    expect(m.edges[3]).toMatchObject({ head: "cross", tail: "circle" })
-    expect(m.edges[4]).toMatchObject({ length: 3 })
-    expect(m.nodes.find((n) => n.id === "f")?.link).toBe("https://example.org")
-    const { scene, problems } = draw(m)
-    expect(codes(problems)).not.toContain("omitted")
-    expect(marks(scene, "edges/z->one").length).toBeGreaterThan(0)
-    expect(marks(scene, "edges/b->c").filter((k) => k.role === "edge")).toEqual([])
-    expect(scene.marks.find((k) => k.id === "nodes/f")).toMatchObject({ link: "https://example.org" })
-  })
+      expect(m.groups?.[0]).toEqual({ id: "one", label: "The first" })
+      expect(m.edges[0]).toEqual({ from: "z", to: "one" })
+      expect(m.edges[1]).toMatchObject({ line: "invisible" })
+      expect(m.edges[2]).toEqual({ from: "c", to: "d", tail: "arrow" })
+      expect(m.edges[3]).toMatchObject({ head: "cross", tail: "circle" })
+      expect(m.edges[4]).toMatchObject({ length: 3 })
+      expect(m.nodes.find((n) => n.id === "f")?.link).toBe("https://example.org")
+      const { scene, problems } = yield* draw(m)
+      expect(codes(problems)).not.toContain("omitted")
+      expect(marks(scene, "edges/z->one").length).toBeGreaterThan(0)
+      expect(marks(scene, "edges/b->c").filter((k) => k.role === "edge")).toEqual([])
+      expect(scene.marks.find((k) => k.id === "nodes/f")).toMatchObject({ link: "https://example.org" })
+    }))
 
   it("writes what it reads and reads it back equal", () => {
     const text = `flowchart LR
@@ -109,111 +104,121 @@ describe("Flowchart", () => {
   classDef hot fill:#f96
   class d hot`
     const m = read(text)
-    const written = Mermaid.write(mermaid)(m)
+    const written = write(m)
     expect(written.problems).toEqual([])
     expect(read(written.text)).toEqual(m)
   })
 
-  it("draws its classDef, class and style lines: the pipeline merges the model's look", () => {
-    const m = read(`flowchart LR\n  a --> b\n  classDef hot fill:#f96,stroke:#333\n  class a hot\n  style b fill:#bbf`)
-    const { scene } = draw(m)
-    const node = (id: string) => scene.marks.find((k) => k.part === `nodes/${id}` && k.role === "node")
-    expect(node("a")?.paint).toMatchObject({ fill: "#f96", stroke: "#333" })
-    expect(node("b")?.paint).toMatchObject({ fill: "#bbf" })
-    const { look, ...plain } = m
-    expect(look).toBeDefined()
-    expect(draw(plain).scene.marks.some((k) => k.paint?.fill === "#f96")).toBe(false)
-  })
+  it.effect("draws its classDef, class and style lines: the pipeline merges the model's look", () =>
+    Effect.gen(function*() {
+      const m = read(
+        `flowchart LR\n  a --> b\n  classDef hot fill:#f96,stroke:#333\n  class a hot\n  style b fill:#bbf`
+      )
+      const { scene } = yield* draw(m)
+      const node = (id: string) => scene.marks.find((k) => k.part === `nodes/${id}` && k.role === "node")
+      expect(node("a")?.paint).toMatchObject({ fill: "#f96", stroke: "#333" })
+      expect(node("b")?.paint).toMatchObject({ fill: "#bbf" })
+      const { look, ...plain } = m
+      expect(look).toBeDefined()
+      expect((yield* draw(plain)).scene.marks.some((k) => k.paint?.fill === "#f96")).toBe(false)
+    }))
 
-  it("draws in each of its forms and with each of its engines, and an engine it lacks with layered, reported", () => {
-    const m = read(`flowchart\n  a --> b --> c\n  b --> d`)
-    for (const form of ["wide", "tall", "narrow", "rail"]) {
-      const { scene } = draw({ ...m, layout: { forms: [form] } })
-      expect(scene.fit.form).toBe(form)
-    }
-    for (const engine of ["layered", "stress", "grid", "tree", "manual", "rail"]) {
-      const { problems, scene } = draw({ ...m, layout: { engine } })
-      expect([scene.engine, codes(problems)]).toEqual([engine, []])
-      const nodes = scene.marks.filter((k) => k.role === "node").map((k) => k.part)
-      expect(nodes, engine).toEqual(["nodes/a", "nodes/b", "nodes/c", "nodes/d"])
-    }
-    expect(Mermaid.read([mermaid])("flowchart LR\n  a@{ shape: blob }")).toMatchObject({
-      _tag: "Success",
-      success: {
-        problems: [{ code: "unsupported", severity: "warning", message: "node a's shape blob is drawn as a box" }]
+  it.effect("draws in each of its forms and with each of its engines, and an engine it lacks with layered, reported", () =>
+    Effect.gen(function*() {
+      const m = read(`flowchart\n  a --> b --> c\n  b --> d`)
+      for (const form of ["wide", "tall", "narrow", "rail"]) {
+        const { scene } = yield* draw({ ...m, layout: { forms: [form] } })
+        expect(scene.fit.form).toBe(form)
       }
-    })
-    const elk = draw({ ...m, layout: { engine: "elk" } })
-    expect(elk.scene.engine).toBe("layered")
-    const unknown = elk.problems.find((p) => p.code === "unknown-engine")
-    expect(unknown?.fix).toEqual([{ op: "replace", path: "/layout/engine", value: "layered" }])
-    const fixed = Patch.apply(Flowchart)({ ...m, layout: { engine: "elk" } }, unknown?.fix ?? [])
-    expect(Result.isSuccess(fixed)).toBe(true)
-    if (Result.isSuccess(fixed)) {
-      const redrawn = draw(fixed.success)
-      expect([redrawn.scene.engine, redrawn.problems, redrawn.scene.marks]).toEqual(["layered", [], elk.scene.marks])
-    }
-    // Nudge is the drawing's to apply: no engine moves a part after placement.
-    const label = (s: Scene.Scene) => s.marks.find((k) => k.part === "nodes/b" && k._tag === "Text")
-    const before = label(draw(m).scene)
-    const after = label(draw({ ...m, layout: { rules: [{ _tag: "Nudge", targets: ["b"], dy: 1 }] } }).scene)
-    expect(before?._tag === "Text" && after?._tag === "Text" && after.y - before.y).toBe(
-      before?._tag === "Text" && before.font.size
-    )
-  })
+      for (const engine of ["layered", "stress", "grid", "tree", "manual", "rail"]) {
+        const { problems, scene } = yield* draw({ ...m, layout: { engine } })
+        expect([scene.engine, codes(problems)]).toEqual([engine, []])
+        const nodes = scene.marks.filter((k) => k.role === "node").map((k) => k.part)
+        expect(nodes, engine).toEqual(["nodes/a", "nodes/b", "nodes/c", "nodes/d"])
+      }
+      expect(Mermaid.read([mermaid])("flowchart LR\n  a@{ shape: blob }")).toMatchObject({
+        _tag: "Success",
+        success: {
+          problems: [{ code: "unsupported", severity: "warning", message: "node a's shape blob is drawn as a box" }]
+        }
+      })
+      const elk = yield* draw({ ...m, layout: { engine: "elk" } })
+      expect(elk.scene.engine).toBe("layered")
+      const unknown = elk.problems.find((p) => p.code === "unknown-engine")
+      expect(unknown?.fix).toEqual([{ op: "replace", path: "/layout/engine", value: "layered" }])
+      const fixed = Patch.apply(Flowchart)({ ...m, layout: { engine: "elk" } }, unknown?.fix ?? [])
+      expect(Result.isSuccess(fixed)).toBe(true)
+      if (Result.isSuccess(fixed)) {
+        const redrawn = yield* draw(fixed.success)
+        expect([redrawn.scene.engine, redrawn.problems, redrawn.scene.marks]).toEqual(["layered", [], elk.scene.marks])
+      }
+      // Nudge is the drawing's to apply: no engine moves a part after placement.
+      const label = (s: Scene.Scene) => s.marks.find((k) => k.part === "nodes/b" && k._tag === "Text")
+      const before = label((yield* draw(m)).scene)
+      const after = label((yield* draw({ ...m, layout: { rules: [{ _tag: "Nudge", targets: ["b"], dy: 1 }] } })).scene)
+      expect(before?._tag === "Text" && after?._tag === "Text" && after.y - before.y).toBe(
+        before?._tag === "Text" && before.font.size
+      )
+    }))
 
-  it("passes by unlaid a form its groups or its rows cannot fit, drawing what the full ladder draws", () => {
-    let laid = 0
-    const counted = { ...Flowchart, drawing: (m: Model, c: Diagram.Context) => (laid++, Flowchart.drawing(m, c)) }
-    const bare = { ...counted, forms: Flowchart.forms.map(({ needs: _, ...f }) => f) }
-    const at = (d: Diagram.Drawable<Model>, m: Model, width: number) =>
-      Effect.runSync(Diagram.draw(d)(m, { width }).pipe(Effect.provide(Testing.fixedText())))
-    const grouped = read(`flowchart LR\n  subgraph one [The first]\n    a --> b --> c\n  end\n  c --> d --> e`)
-    const rows = read(`flowchart TB\n  r --> a & b & c & d & e & f`)
-    // At 320 px each lays out its tight wide form only: the plain one is wider than the room, by its least width.
-    for (const m of [grouped, rows]) {
-      laid = 0
-      const told = at(counted, m, 320)
-      const [once, all] = [laid, (laid = 0, at(bare, m, 320))]
-      expect(told).toEqual(all)
-      expect([once, laid, told.scene.fit.form]).toEqual([1, 2, "wide"])
-    }
-  })
+  it.effect("passes by unlaid a form its groups or its rows cannot fit, drawing what the full ladder draws", () =>
+    Effect.gen(function*() {
+      let laid = 0
+      const counted = { ...Flowchart, drawing: (m: Model, c: Diagram.Context) => (laid++, Flowchart.drawing(m, c)) }
+      const bare = { ...counted, forms: Flowchart.forms.map(({ needs: _, ...f }) => f) }
+      const grouped = read(`flowchart LR\n  subgraph one [The first]\n    a --> b --> c\n  end\n  c --> d --> e`)
+      const rows = read(`flowchart TB\n  r --> a & b & c & d & e & f`)
+      // At 320 px each lays out its tight wide form only: the plain one is wider than the room, by its least width.
+      for (const m of [grouped, rows]) {
+        laid = 0
+        const told = yield* Diagram.draw(counted)(m, { width: 320 })
+        const once = laid
+        laid = 0
+        const all = yield* Diagram.draw(bare)(m, { width: 320 })
+        expect(told).toEqual(all)
+        expect([once, laid, told.scene.fit.form]).toEqual([1, 2, "wide"])
+      }
+    }))
 
-  it("draws each responsive range from the last scene given, as draw does at its width", () => {
-    // Fresh, a's lines reach b, c and d in that order; the last scene, of the lines written the other way, has d first.
-    const [model, other] = [read(`flowchart LR\n  a --> b & c & d`), read(`flowchart LR\n  a --> d & c & b`)]
-    const run = <A>(e: Effect.Effect<A, never, Text.TextMetrics>) =>
-      Effect.runSync(e.pipe(Effect.provide(Testing.fixedText())))
-    const previous = draw(other).scene
-    const ranges = run(Diagram.responsive(Flowchart)(model, { min: 320, max: 1440, previous }))
-    for (const { from, drawn } of ranges) {
-      const near = run(Diagram.draw(Flowchart)(model, { width: from, previous }))
-      expect([drawn.scene, drawn.problems], `${from}`).toEqual([near.scene, near.problems])
-      expect(drawn.scene, `${from}`).not.toEqual(draw(model, from).scene)
-    }
-  })
+  it.effect("draws each responsive range from the last scene given, as draw does at its width", () =>
+    Effect.gen(function*() {
+      // Fresh, a's lines reach b, c and d in that order; the last scene, of the lines written the other way, has d first.
+      const [model, other] = [read(`flowchart LR\n  a --> b & c & d`), read(`flowchart LR\n  a --> d & c & b`)]
+      const previous = (yield* draw(other)).scene
+      const ranges = yield* Diagram.responsive(Flowchart)(model, { min: 320, max: 1440, previous })
+      for (const { from, drawn } of ranges) {
+        const near = yield* Diagram.draw(Flowchart)(model, { width: from, previous })
+        expect([drawn.scene, drawn.problems], `${from}`).toEqual([near.scene, near.problems])
+        expect(drawn.scene, `${from}`).not.toEqual((yield* draw(model, from)).scene)
+      }
+    }))
 
-  it("never passes its room by rounding: format-markdown-readme's flowchart is drawn 390 wide at 390, at full size", () => {
-    // Its parts' sizes rounded up laid it out 391.28 px wide, scaled 0.997 (lane fixes-e): the margins take that.
-    const m: Model = {
-      nodes: [{ id: "write", label: "Write the model" }, { id: "check", label: "Check", shape: "diamond" }, {
-        id: "draw",
-        label: "Draw"
-      }],
-      edges: [{ from: "write", to: "check" }, { from: "check", to: "draw", label: "ok" }]
-    }
-    const drawn = Diagram.draw(Flowchart)(m, { width: 390 })
-    const { scene } = Effect.runSync(Effect.provideService(drawn, Text.TextMetrics, Text.metricsBuiltin))
-    expect([scene.fit.form, scene.fit.scale]).toEqual(["wide", 1])
-    expect(scene.width).toBeLessThanOrEqual(390)
-    expect(Math.min(...scene.marks.map((k) => Scene.bounds([k]).x))).toBeGreaterThanOrEqual(12)
-  })
+  it.effect(
+    "never passes its room by rounding: format-markdown-readme's flowchart is drawn 390 wide at 390, at full size",
+    () =>
+      Effect.gen(function*() {
+        // Its parts' sizes rounded up laid it out 391.28 px wide, scaled 0.997 (lane fixes-e): the margins take that.
+        const m: Model = {
+          nodes: [{ id: "write", label: "Write the model" }, { id: "check", label: "Check", shape: "diamond" }, {
+            id: "draw",
+            label: "Draw"
+          }],
+          edges: [{ from: "write", to: "check" }, { from: "check", to: "draw", label: "ok" }]
+        }
+        const { scene } = yield* draw(m, 390)
+        expect([scene.fit.form, scene.fit.scale]).toEqual(["wide", 1])
+        expect(scene.width).toBeLessThanOrEqual(390)
+        expect(Math.min(...scene.marks.map((k) => Scene.bounds([k]).x))).toBeGreaterThanOrEqual(12)
+      }).pipe(Effect.provideService(Text.TextMetrics, Text.metricsBuiltin))
+  )
 
-  it("runs the rail form's lines clear of its stops' words: a line past stops nearer the rail takes a lane left of them", () => {
-    // Cut down from the layout gate's 20-node graph (perf-layout-budgets at 390, lane fixes-e): n11 -> n15 passes n1, n2
-    // and n5, nearer the rail, and its one curve crossed their words.
-    const m = read(`flowchart TB
+  it.effect(
+    "runs the rail form's lines clear of its stops' words: a line past stops nearer the rail takes a lane left of them",
+    () =>
+      Effect.gen(function*() {
+        // Cut down from the layout gate's 20-node graph (perf-layout-budgets at 390, lane fixes-e): n11 -> n15 passes n1, n2
+        // and n5, nearer the rail, and its one curve crossed their words.
+        const m = read(`flowchart TB
   n0["Node number 0"] --> n1["Node number 1"]
   n1 --> n2["Node number 2"]
   n0 --> n11["Node number 11"]
@@ -221,75 +226,78 @@ describe("Flowchart", () => {
   n11 --> n15["Node number 15"]
   n5["Node number 5"] --> n15
   n15 --> n0`)
-    const { problems, scene } = draw({ ...m, layout: { forms: ["rail"] } }, 390)
-    expect(scene.fit.form).toBe("rail")
-    expect(problems.filter((p) => p.code === "overlap").map((p) => p.message)).toEqual([])
-    // Each lane runs left of every dot: no point of a line that leaves its stops sideways is right of a dot it passes.
-    const dots = scene.marks.filter((k) => k._tag === "Ellipse" && k.role === "node")
-    const left = Math.min(...dots.map((k) => (k._tag === "Ellipse" ? k.cx - k.rx : Infinity)))
-    const lane = (id: string) => {
-      const line = scene.marks.find((k) => k.id === id)
-      return line?._tag === "Path" ? Math.min(...line.outline.points.filter((_, i) => i % 2 === 0)) : NaN
-    }
-    expect(lane("edges/n11->n15")).toBeLessThan(left)
-    expect(lane("edges/n15->n0")).toBeLessThan(left)
-  })
+        const { problems, scene } = yield* draw({ ...m, layout: { forms: ["rail"] } }, 390)
+        expect(scene.fit.form).toBe("rail")
+        expect(problems.filter((p) => p.code === "overlap").map((p) => p.message)).toEqual([])
+        // Each lane runs left of every dot: no point of a line that leaves its stops sideways is right of a dot it passes.
+        const dots = scene.marks.filter((k) => k._tag === "Ellipse" && k.role === "node")
+        const left = Math.min(...dots.map((k) => (k._tag === "Ellipse" ? k.cx - k.rx : Infinity)))
+        const lane = (id: string) => {
+          const line = scene.marks.find((k) => k.id === id)
+          return line?._tag === "Path" ? Math.min(...line.outline.points.filter((_, i) => i % 2 === 0)) : NaN
+        }
+        expect(lane("edges/n11->n15")).toBeLessThan(left)
+        expect(lane("edges/n15->n0")).toBeLessThan(left)
+      })
+  )
 
-  it("gives parallel lines and self loops each their own label place, in every engine and form", () => {
-    const m: Model = {
-      nodes: [{ id: "a", label: "Alpha" }, { id: "b", label: "Beta" }, { id: "c", label: "Gamma" }],
-      edges: [
-        { from: "a", to: "b", label: "one" },
-        { from: "a", to: "b", label: "two" },
-        { from: "a", to: "b", label: "three" },
-        { from: "b", to: "b", label: "again" },
-        { from: "b", to: "c", label: "on" }
-      ]
-    }
-    const engines = ["stress", "grid", "tree"].map((engine) => ({ engine }))
-    for (const layout of [{}, ...engines, { forms: ["rail"] }, { forms: ["tall"] }]) {
-      for (const width of [390, 1440]) {
-        const { problems } = draw({ ...m, layout }, width)
-        expect(codes(problems), JSON.stringify({ layout, width })).not.toContain("overlap")
+  it.effect("gives parallel lines and self loops each their own label place, in every engine and form", () =>
+    Effect.gen(function*() {
+      const m: Model = {
+        nodes: [{ id: "a", label: "Alpha" }, { id: "b", label: "Beta" }, { id: "c", label: "Gamma" }],
+        edges: [
+          { from: "a", to: "b", label: "one" },
+          { from: "a", to: "b", label: "two" },
+          { from: "a", to: "b", label: "three" },
+          { from: "b", to: "b", label: "again" },
+          { from: "b", to: "c", label: "on" }
+        ]
       }
-    }
-  })
+      const engines = ["stress", "grid", "tree"].map((engine) => ({ engine }))
+      for (const layout of [{}, ...engines, { forms: ["rail"] }, { forms: ["tall"] }]) {
+        for (const width of [390, 1440]) {
+          const { problems } = yield* draw({ ...m, layout }, width)
+          expect(codes(problems), JSON.stringify({ layout, width })).not.toContain("overlap")
+        }
+      }
+    }))
 
-  it("draws nested groups in alternating tints, and each shape's details", () => {
-    const m = read(`flowchart TB
+  it.effect("draws nested groups in alternating tints, and each shape's details", () =>
+    Effect.gen(function*() {
+      const m = read(`flowchart TB
   subgraph outer
     subgraph inner
       a@{ shape: cross-circ }
     end
   end`)
-    const { scene } = draw(m)
-    const fill = (id: string) => scene.marks.find((k) => k.id === id)?.paint?.fill
-    expect([fill("groups/outer"), fill("groups/inner")]).toEqual(["subtle", "muted"])
-    expect(scene.marks.filter((k) => k.part === "nodes/a" && k.role === "decoration")).toHaveLength(2)
-  })
-  it("says a rule a group's own engine does not honour, and a rule that names no part", () => {
-    const model = read(`flowchart TB
+      const { scene } = yield* draw(m)
+      const fill = (id: string) => scene.marks.find((k) => k.id === id)?.paint?.fill
+      expect([fill("groups/outer"), fill("groups/inner")]).toEqual(["subtle", "muted"])
+      expect(scene.marks.filter((k) => k.part === "nodes/a" && k.role === "decoration")).toHaveLength(2)
+    }))
+
+  it.effect("says a rule a group's own engine does not honour, and a rule that names no part", () =>
+    Effect.gen(function*() {
+      const model = read(`flowchart TB
   s --> x
   subgraph g
     x --> y
     y --> z
   end
   z --> t`)
-    const rules: ReadonlyArray<Layout.Rule> = [
-      { _tag: "Group", group: "g", engine: "manual" },
-      { _tag: "Align", targets: ["x", "z"], axis: "x" },
-      { _tag: "Nudge", targets: ["nowhere"], dx: 1 }
-    ]
-    const { problems } = Effect.runSync(
-      Diagram.draw(Flowchart)(model, { width: 1440, layout: { rules } }).pipe(Effect.provide(Testing.fixedText()))
-    )
-    const said = problems.filter((p) => p.at.startsWith("/layout/rules"))
-    expect(said.map((p) => [p.code, p.at]).sort()).toEqual([["unhonored", "/layout/rules/1"], [
-      "unmet",
-      "/layout/rules/2"
-    ]])
-    expect(said.find((p) => p.code === "unmet")?.fix).toEqual([{ op: "remove", path: "/layout/rules/2" }])
-  })
+      const rules: ReadonlyArray<Layout.Rule> = [
+        { _tag: "Group", group: "g", engine: "manual" },
+        { _tag: "Align", targets: ["x", "z"], axis: "x" },
+        { _tag: "Nudge", targets: ["nowhere"], dx: 1 }
+      ]
+      const { problems } = yield* td.drawing().succeedEffect(model, { width: 1440, layout: { rules } })
+      const said = problems.filter((p) => p.at.startsWith("/layout/rules"))
+      expect(said.map((p) => [p.code, p.at]).sort()).toEqual([["unhonored", "/layout/rules/1"], [
+        "unmet",
+        "/layout/rules/2"
+      ]])
+      expect(said.find((p) => p.code === "unmet")?.fix).toEqual([{ op: "remove", path: "/layout/rules/2" }])
+    }))
 
   it.effect("holds layoutHonest on a pin against the flow, which the drawing says at the rule's pointer", () =>
     Effect.gen(function*() {
@@ -298,19 +306,20 @@ describe("Flowchart", () => {
       const model = read("flowchart TB\n  a --> b --> c")
       const rules: ReadonlyArray<Layout.Rule> = [{ _tag: "Pin", part: "a", y: 0 }, { _tag: "Pin", part: "c", y: 0 }]
       const ruled: Model = { ...model, layout: { ...model.layout, rules } }
-      const { problems } = draw(ruled)
+      const { problems } = yield* draw(ruled)
       expect(problems.filter((p) => p.at.startsWith("/layout/rules")).map((p) => [p.code, p.at])).toEqual([
         ["pin-against-flow", "/layout/rules/1"]
       ])
       const result = yield* Testing.layoutHonest(Flowchart, { models: [ruled] })
       expect([result.ok, result.message]).toEqual([true, undefined])
-    }).pipe(Effect.provide(Testing.fixedText())))
+    }))
+
   it.effect("breaks a word wider than its box at a case change, never leaving a line one or two characters", () =>
     Effect.gen(function*() {
       // The graph kit's types broke such a word by characters: "AuthenticatorA-ssertionRespon-se", "Wardl-ey".
       const m = read("flowchart TD\n  A[AuthenticatorAssertionResponse] --> B[OrderedCollectionPageAuthenticator]")
       for (const width of [390, 1440]) {
-        const { scene } = yield* Diagram.draw(Flowchart)(m, { width })
+        const { scene } = yield* draw(m, width)
         const lines = (id: string) =>
           scene.marks.flatMap((k) => (k.id === `nodes/${id}#label` && k._tag === "Text" ? k.lines : []))
         expect(lines("A"), `at ${width}`).toEqual(["Authenticator", "AssertionResponse"])

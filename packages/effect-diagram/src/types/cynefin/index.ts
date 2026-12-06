@@ -18,7 +18,7 @@ import * as Diagram from "../../Diagram.ts"
 import { describe, drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
-export { Domain, Item, Model, Move, Name } from "./model.ts"
+export * from "./model.ts"
 export type { Cynefin as Model_ } from "./model.ts"
 
 export const Cynefin = /*#__PURE__*/ (() =>
@@ -28,7 +28,7 @@ export const Cynefin = /*#__PURE__*/ (() =>
     guide: {
       use: "Sorting situations by how well cause and effect can be known (complex, complicated, clear, chaotic or "
         + "confused) and showing how they move between domains.",
-      avoid: "Two measures on axes (use quadrant); sets that overlap (use venn).",
+      avoid: "Two measures on axes (use quadrantChart); sets that overlap (use venn).",
       example: {
         title: "Incident response",
         domains: [{ id: "complex", name: "complex" }, { id: "clear", name: "clear" }],

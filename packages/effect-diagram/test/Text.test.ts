@@ -96,11 +96,96 @@ describe("Text layers", () => {
       expect(tables({ text: "Hello", font }).width).toBeCloseTo(measure({ text: "Hello", font }).width)
     }).pipe(Effect.provide(Text.layerTables.pipe(Layer.provide(Text.layerFontsBuiltin)))))
 
-  it.effect("layerFontsBuiltin inlines the subset as a data URL", () =>
+  it.effect("layerFontsBuiltin inlines the subset as a data URL only for Geist ED and validates data URLs (S2)", () =>
     Effect.gen(function*() {
       const fonts = yield* Text.Fonts
       const inlined = yield* fonts.inline(font)
       expect(inlined.src).toBe(Geist.geist.src)
       expect(inlined.src?.startsWith("data:font/woff2;base64,")).toBe(true)
+      expect((yield* fonts.inline({ family: "ui-monospace", size: 12 })).src).toBeUndefined()
+      expect((yield* fonts.inline({ family: "Inter", size: 12, src: "data:image/svg+xml;base64,AAAA" })).src)
+        .toBeUndefined()
+      expect((yield* fonts.inline({ family: "Inter", size: 12, src: "javascript:alert(1)" })).src).toBeUndefined()
+      const valid = "data:font/ttf;base64,AAEAAA=="
+      expect((yield* fonts.inline({ family: "Inter", size: 12, src: valid })).src).toBe(valid)
     }).pipe(Effect.provide(Text.layerFontsBuiltin)))
+
+  it.effect("layerTables preserves src on duplicate family entries", () =>
+    Effect.gen(function*() {
+      const seen: Array<Text.Font> = []
+      const fakeFonts = Layer.succeed(Text.Fonts, {
+        table: (f) => Effect.sync(() => (seen.push(f), Text.builtin)),
+        inline: Effect.succeed
+      })
+      yield* Effect.gen(function*() {
+        const metrics = yield* Text.TextMetrics
+        yield* metrics.prepare([
+          { family: "Brand", size: 14, src: "brand.ttf" },
+          { family: "Brand", size: 18 }
+        ])
+      }).pipe(Effect.provide(Text.layerTables.pipe(Layer.provide(fakeFonts))))
+      expect(seen).toHaveLength(1)
+      expect(seen[0]?.src).toBe("brand.ttf")
+    }))
+
+  it("S9 & measuring fixes: never splits surrogate pairs, handles CRLF/tabs/maxLines=0/blank paragraphs/wide ranges/canvas generics", () => {
+    const hasLoneSurrogate = (s: string): boolean => {
+      for (let i = 0; i < s.length; i++) {
+        const c = s.charCodeAt(i)
+        if (c >= 0xd800 && c <= 0xdbff) {
+          const next = s.charCodeAt(i + 1)
+          if (next < 0xdc00 || next > 0xdfff) return true
+          i++
+        } else if (c >= 0xdc00 && c <= 0xdfff) return true
+      }
+      return false
+    }
+    const emojis = "😀😁😂😃😄😅😆😇😈😉"
+    const wrapped = Text.wrap({ text: emojis, font, maxWidth: 6 }, (s) => Array.from(s).length)
+    expect(wrapped.length).toBeGreaterThan(1)
+    for (const line of wrapped) expect(hasLoneSurrogate(line), line).toBe(false)
+    const truncated = measure({ text: emojis, font, maxWidth: 50, maxLines: 1 })
+    expect(truncated.truncated).toBe(true)
+    expect(hasLoneSurrogate(truncated.lines[0] ?? "")).toBe(false)
+    // Whitespace-only wrapped paragraph is preserved, not dropped.
+    expect(Text.wrap({ text: "a\n            \nb", font, maxWidth: 4 }, (s) => s.length)).toEqual(["a", "", "b"])
+    // CRLF and tab width.
+    expect(measure({ text: "ab\r\ncd", font }).lines).toEqual(["ab", "cd"])
+    expect(measure({ text: "ab\r\ncd", font }).widths[0]).toBeCloseTo(measure({ text: "ab", font }).width)
+    expect(measure({ text: "\t", font }).width).toBeCloseTo(measure({ text: "    ", font }).width)
+    // maxLines: 0 yields empty lines.
+    expect(measure({ text: "hello", font, maxLines: 0 })).toMatchObject({ lines: [], height: 0, truncated: true })
+    expect(measure({ text: "", font, maxLines: 0 })).toMatchObject({ lines: [], truncated: false })
+    // Vietnamese, Greek Extended fall back to Latin 'n', ZWJ is 0, emoji & CJK are 1 em.
+    const nWidth = Text.builtin.advance(0x6e)
+    expect(Text.builtin.advance(0x1ec7)).toBe(nWidth) // Vietnamese ệ
+    expect(Text.builtin.advance(0x1f00)).toBe(nWidth) // Greek Extended ἀ
+    expect(Text.builtin.advance(0x200d)).toBe(0) // ZWJ
+    expect(Text.builtin.advance(0x1f600)).toBe(Text.builtin.unitsPerEm) // 😀
+    // canvas() leaves CSS generic font families unquoted.
+    const assigned: Array<string> = []
+    const prev = globalThis.OffscreenCanvas
+    class FakeCanvas {
+      getContext() {
+        return {
+          set font(v: string) {
+            assigned.push(v)
+          },
+          measureText: (s: string) => ({ width: s.length * 7 })
+        }
+      }
+    }
+    Reflect.set(globalThis, "OffscreenCanvas", FakeCanvas)
+    try {
+      const m = Effect.runSync(
+        Effect.flatMap(Text.TextMetrics, (tm) => tm.prepare([])).pipe(Effect.provide(Text.layerCanvas))
+      )
+      m({ text: "x", font: { family: "ui-monospace", size: 12 } })
+      m({ text: "x", font: { family: "Geist ED", size: 14 } })
+      expect(assigned[0]).toBe("normal 400 12px ui-monospace")
+      expect(assigned.at(-1)).toBe("normal 400 14px \"Geist ED\"")
+    } finally {
+      Reflect.set(globalThis, "OffscreenCanvas", prev)
+    }
+  })
 })

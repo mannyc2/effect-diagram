@@ -1,0 +1,146 @@
+/**
+ * Bound diagram test assertions modeled on `effect/testing/TestSchema.Asserts`: binds `(diagram, codec)` once,
+ * preserves `Text.TextMetrics` in `R` (provided via `@effect/vitest` `layer(Testing.TestTextMetrics.layer())`),
+ * and reports assertion mismatches as defects via `@effect/vitest/utils` instead of raw throws or `Effect.runSync`.
+ */
+import { assertDefined, deepStrictEqual, fail, strictEqual } from "@effect/vitest/utils"
+import * as Diagram from "effect-diagram/Diagram"
+import * as Mermaid from "effect-diagram/Mermaid"
+import type * as Problem from "effect-diagram/Problem"
+import * as Scene from "effect-diagram/Scene"
+import * as Testing from "effect-diagram/testing"
+import type * as Text from "effect-diagram/Text"
+import * as Effect from "effect/Effect"
+import * as Result from "effect/Result"
+import * as Schema from "effect/Schema"
+
+export interface ReadOutcome<M> {
+  readonly model: M | undefined
+  readonly problems: ReadonlyArray<Problem.Problem>
+}
+
+export class Asserts<M, E = M> {
+  readonly diagram: Diagram.Diagram<M, E>
+  readonly codec: Mermaid.Codec<M>
+  readonly isModel: (u: unknown) => u is M
+
+  constructor(diagram: Diagram.Diagram<M, E>, codec: Mermaid.Codec<M>) {
+    this.diagram = diagram
+    this.codec = codec
+    this.isModel = Schema.is(diagram)
+  }
+
+  static lines(text: string): ReadonlyArray<string> {
+    return text.split("\n").map((l) => l.trim()).filter((l) => l !== "" && l !== "---")
+  }
+
+  static codes(problems: ReadonlyArray<{ readonly code: string }>): ReadonlyArray<string> {
+    return problems.map((p) => p.code)
+  }
+
+  static mark(scene: Scene.Scene, id: string): Scene.Mark {
+    const mark = scene.marks.find((k) => k.id === id)
+    if (mark === undefined) fail(`expected mark ${id} in scene`)
+    assertDefined(mark)
+    return mark
+  }
+
+  static box(scene: Scene.Scene, id: string): Scene.Box {
+    return Scene.bounds([Asserts.mark(scene, id)])
+  }
+
+  reading() {
+    const codecs = [this.codec] as const
+    const isModel = this.isModel
+    const all = (text: string): ReadOutcome<M> => {
+      const r = Mermaid.read(codecs)(text)
+      if (Result.isSuccess(r) && isModel(r.success.model)) {
+        return { model: r.success.model, problems: r.success.problems }
+      }
+      if (Result.isSuccess(r)) return { model: undefined, problems: r.success.problems }
+      return { model: undefined, problems: "problems" in r.failure.reason ? r.failure.reason.problems : [] }
+    }
+    const succeed = (text: string): { readonly model: M; readonly problems: ReadonlyArray<Problem.Problem> } => {
+      const { model, problems } = all(text)
+      if (model === undefined) {
+        fail(`expected Mermaid.read to succeed: ${problems.map((p) => p.message).join("; ")}`)
+        throw new Error("unreachable")
+      }
+      return { model, problems }
+    }
+    const failRead = (text: string): ReadonlyArray<Problem.Problem> => {
+      const r = Mermaid.read(codecs)(text)
+      if (Result.isSuccess(r)) {
+        fail(`expected Mermaid.read to fail for:\n${text}`)
+        throw new Error("unreachable")
+      }
+      return "problems" in r.failure.reason ? r.failure.reason.problems : []
+    }
+    return {
+      all,
+      succeed,
+      succeedEffect: (text: string) => Effect.sync(() => succeed(text)),
+      fail: failRead,
+      failEffect: (text: string) => Effect.sync(() => failRead(text))
+    }
+  }
+
+  writing() {
+    const write = Mermaid.write(this.codec)
+    return {
+      succeed: (model: M) => write(model),
+      succeedEffect: (model: M) => Effect.sync(() => write(model))
+    }
+  }
+
+  drawing() {
+    const draw = Diagram.draw(this.diagram)
+    return {
+      succeedEffect: (model: M, options?: Diagram.DrawOptions): Effect.Effect<Diagram.Drawn, never, Text.TextMetrics> =>
+        draw(model, options)
+    }
+  }
+
+  laws() {
+    const { codec, diagram } = this
+    return {
+      verifyEffect: (options?: Testing.LawOptions): Effect.Effect<void, never, Text.TextMetrics> =>
+        Testing.laws(diagram, options).pipe(
+          Effect.map((results) => {
+            deepStrictEqual(
+              results.filter((r) => !r.ok).map((r) => `${r.law}: ${r.message}`),
+              []
+            )
+          })
+        ),
+      verifyCorpusEffect: (
+        docs: ReadonlyArray<string>,
+        prefix: string,
+        expectedHeld = docs.length
+      ): Effect.Effect<void> =>
+        Testing.corpus(codec, docs.map((text, i) => ({ name: `${prefix} #${i}`, text }))).pipe(
+          Effect.map((result) => {
+            strictEqual(result.ok, true, `${prefix} corpus failed: ${result.message ?? ""}`)
+            strictEqual(result.held, expectedHeld)
+            strictEqual(result.total, docs.length)
+          })
+        )
+    }
+  }
+
+  mark(scene: Scene.Scene, id: string): Scene.Mark {
+    return Asserts.mark(scene, id)
+  }
+
+  box(scene: Scene.Scene, id: string): Scene.Box {
+    return Asserts.box(scene, id)
+  }
+
+  codes(problems: ReadonlyArray<{ readonly code: string }>): ReadonlyArray<string> {
+    return Asserts.codes(problems)
+  }
+
+  lines(text: string): ReadonlyArray<string> {
+    return Asserts.lines(text)
+  }
+}

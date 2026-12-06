@@ -21,7 +21,7 @@ import * as Compose from "../../internal/compose.ts"
 import * as Kit from "../../internal/graph.ts"
 import { counted } from "../../internal/keys.ts"
 import * as Run from "../../internal/run.ts"
-import { kidsOf } from "../../internal/treeReader.ts"
+import { kidsOf } from "../../internal/tree.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
 import type * as Problem from "../../Problem.ts"
@@ -108,8 +108,8 @@ const kit = (model: Mindmap, context: Diagram.Context) => {
     })),
     edges: model.nodes.flatMap((n): Array<Kit.EdgeSpec> => {
       if (isRoot.has(n) || n.parent === undefined) return []
-      const [from, to] = [`nodes/${n.parent}`, `nodes/${n.id}`]
-      return [{ key: `lines/${n.id}`, id: n.id, element: n, from, to, line: "solid", head: "none", tail: "none" }]
+      const [from, to, id, element] = [`nodes/${n.parent}`, `nodes/${n.id}`, n.id, n]
+      return [{ key: `lines/${id}`, part: to, id, element, from, to, line: "solid", head: "none", tail: "none" }]
     }),
     groups: []
   }
@@ -135,13 +135,11 @@ const kit = (model: Mindmap, context: Diagram.Context) => {
 export const drawing: Diagram.Drawing<Mindmap> = (model, context) => {
   // The type's ports go ahead of the author's rules, which win, and whose problems keep their pointers.
   const { spec, context: ruled, rules, icons } = kit(model, context)
-  return Run.map(Kit.draw(spec, ruled, () => ({ rules })), (scene) => ({
-    ...scene,
-    marks: scene.marks.map((mark) =>
-      mark.part?.startsWith("lines/") === true ? { ...mark, part: `nodes/${mark.part.slice(6)}` } : mark
-    ),
-    fit: icons.length === 0 ? scene.fit : { ...scene.fit, problems: [...icons, ...scene.fit.problems] }
-  }))
+  return Run.map(
+    Kit.draw(spec, ruled, () => ({ rules })),
+    (scene) =>
+      icons.length === 0 ? scene : { ...scene, fit: { ...scene.fit, problems: [...icons, ...scene.fit.problems] } }
+  )
 }
 
 /**

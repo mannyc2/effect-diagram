@@ -34,6 +34,9 @@ export const plan = (model: Gantt): Plan => {
   return known
 }
 
+const hasRefs = (refs: ReadonlyArray<string> | undefined): refs is ReadonlyArray<string> =>
+  refs !== undefined && refs.length > 0
+
 const compute = (model: Gantt): Plan => {
   const [tasks, template] = [model.tasks, (model.dateFormat ?? "YYYY-MM-DD").trim()]
   const keys = keysOf(tasks, { key: "tasks", id: "id" })
@@ -51,7 +54,7 @@ const compute = (model: Gantt): Plan => {
     })
   const given = model.today === undefined ? undefined : read(model.today, 0)
   const first = tasks.reduce(
-    (a, t) => (t.start === undefined || t.after !== undefined ? a : Math.min(a, dated(t.start, 0) ?? a)),
+    (a, t) => (t.start === undefined || hasRefs(t.after) ? a : Math.min(a, dated(t.start, 0) ?? a)),
     Infinity
   )
   const today = given ?? (Number.isFinite(first) ? first : 0)
@@ -76,14 +79,14 @@ const compute = (model: Gantt): Plan => {
     return out ?? today
   }
   const startOf = (t: Task, i: number): number | undefined => {
-    if (t.after !== undefined && t.after.length > 0) return bound(t.after, end, Math.max)
+    if (hasRefs(t.after)) return bound(t.after, end, Math.max)
     if (t.start === undefined) return i === 0 ? today : end[i - 1]
     const v = dated(t.start, today)
     if (v === undefined) note(bad(at(i, "start"), `start "${t.start}"`))
     return v
   }
   const endOf = (t: Task, i: number, from: number): number | undefined => {
-    if (t.until !== undefined && t.until.length > 0) return bound(t.until, start, Math.min)
+    if (hasRefs(t.until)) return bound(t.until, start, Math.min)
     if (t.end !== undefined) {
       const v = read(t.end, today)
       if (v === undefined) {
@@ -111,7 +114,7 @@ const compute = (model: Gantt): Plan => {
   const push = (t: Task, i: number) => {
     const s = start[i]
     let e = end[i], last: number | undefined, invalid = false, pushed = 0
-    const dateEnd = t.end !== undefined && Dates.parse(t.end.trim(), "YYYY-MM-DD", today) !== undefined
+    const dateEnd = t.end !== undefined && Dates.parse(t.end.trim(), template, today) !== undefined
     if (excluded === undefined || s === undefined || e === undefined || dateEnd) return
     for (let day = s + DAY; day <= e; day += DAY) {
       if (++work > WORK_LIMIT) return
@@ -154,9 +157,9 @@ const compute = (model: Gantt): Plan => {
   }
   tasks.forEach((t, i) => {
     if (start[i] !== undefined && end[i] !== undefined) return
-    const why = t.after !== undefined && start[i] === undefined
+    const why = hasRefs(t.after) && start[i] === undefined
       ? "waits on a task that never ends"
-      : t.until !== undefined
+      : hasRefs(t.until)
       ? "ends at a task that never starts"
       : "has no start"
     problems.push(problem("gantt/never-starts", "warning", at(i), `task ${keys[i]} ${why}; it is drawn unscheduled`))
@@ -191,7 +194,7 @@ export const lint = (model: Gantt): ReadonlyArray<Problem.Problem> => {
         )
       )
     }
-    if (t.start !== undefined && t.after !== undefined) {
+    if (t.start !== undefined && hasRefs(t.after)) {
       drop("lossy", `${at}/start`, `${task} has both start and after; after is used`, "info")
     }
   })

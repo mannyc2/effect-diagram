@@ -33,9 +33,10 @@ export const ghosts = Effect.forEach(question.split(" ").map((_, i) => i + 1), (
     const need = question.split(" ").slice(0, n).join(" ")
     // A ranking names at most three types; when none fits, guide lists them all and says no diagram is an answer.
     const ranked = yield* Agent.guide({ need })
-    const best = ranked.types !== undefined && ranked.types.length <= 3 ? ranked.types[0]?.type : undefined
+    const best = ranked._tag === "Types" && ranked.types.length <= 3 ? ranked.types[0]?.type : undefined
     if (best === undefined) return { words: n }
-    const { example = "" } = yield* Agent.guide({ type: best })
+    const guided = yield* Agent.guide({ type: best })
+    const example = guided._tag === "Type" ? guided.example : ""
     const r = read("lines", example)
     const problems = Result.isSuccess(r)
       ? r.success.problems.length + Diagram.problems(r.success.diagram)(r.success.model).length

@@ -7,85 +7,70 @@
  * @since 1.0.0
  */
 import * as Schema from "effect/Schema"
-import * as Diagram from "../../Diagram.ts"
+import * as M from "../../internal/model.ts"
 import * as Part from "../../Part.ts"
 
 /** Which of the C4 model's diagrams it is: how much it shows. */
 export const Level = /*#__PURE__*/ Schema.Literals(["context", "container", "component", "dynamic", "deployment"])
 /** What an element is in the software's own terms. */
 export const Kind = /*#__PURE__*/ Schema.Literals(["person", "system", "container", "component"])
-const Count = /*#__PURE__*/ Schema.Int.check(/*#__PURE__*/ Schema.isBetween({ minimum: 1, maximum: 1000 }))
-const Words = /*#__PURE__*/ Schema.optionalKey(Schema.String)
-const In = /*#__PURE__*/ Schema.optionalKey(/*#__PURE__*/ Part.ref("boundaries", { parent: true }))
+const Count = /*#__PURE__*/ M.optInt(1, 1000)
+const In = /*#__PURE__*/ M.optRef("boundaries", true)
 
 export const Element = /*#__PURE__*/ (() =>
-  Schema.Struct({
+  M.struct({
     id: Part.Id,
-    /** The element's name; absent, its id. */
-    label: Words,
+    label: M.str,
     kind: Kind,
     /** A database is drawn as a cylinder and a queue as a tube; absent, a card. */
-    variant: Schema.optionalKey(Schema.Literals(["database", "queue"])),
+    variant: M.optLit(["database", "queue"]),
     /** Outside the software the diagram is about. */
-    external: Schema.optionalKey(Schema.Boolean),
-    /** What it is built with: Java, Spring MVC. */
-    technology: Words,
-    /** What it does, in a sentence. */
-    description: Words,
+    external: M.bool,
+    technology: M.str,
+    description: M.str,
     /** Tags, comma between. */
-    tags: Words,
-    /** Where pressing the element goes. */
-    link: Words,
-    /** The boundary it sits in; absent, the top. */
+    tags: M.str,
+    link: M.str,
     boundary: In
-  }).annotate({ identifier: "Element", description: "A person, system, container or component" }))()
+  }, ["Element", "A person, system, container or component"]))()
 
 export const Boundary = /*#__PURE__*/ (() =>
-  Schema.Struct({
+  M.struct({
     id: Part.Id,
-    /** The name at the top of its frame; absent, its id. */
-    label: Words,
-    /** What it encloses: Mermaid's `Enterprise_Boundary`, `System_Boundary`, `Container_Boundary`, `Node`, `Node_L`
-     * and `Node_R`; absent, a plain `Boundary`. */
-    kind: Schema.optionalKey(Schema.Literals(["enterprise", "system", "container", "node", "node-left", "node-right"])),
-    /** The type it says it is, drawn under its name: a node's `Ubuntu 16.04 LTS`. */
-    technology: Words,
-    description: Words,
-    tags: Words,
-    link: Words,
-    /** The boundary it sits in; absent, the top. */
+    label: M.str,
+    /** What it encloses; absent, a plain `Boundary`. */
+    kind: M.optLit(["enterprise", "system", "container", "node", "node-left", "node-right"]),
+    technology: M.str,
+    description: M.str,
+    tags: M.str,
+    link: M.str,
     boundary: In
-  }).annotate({ identifier: "Boundary", description: "A frame round elements and other boundaries" }))()
+  }, ["Boundary", "A frame round elements and other boundaries"]))()
 
-const ENDS = ["elements", "boundaries"]
 export const Relation = /*#__PURE__*/ (() =>
-  Schema.Struct({
+  M.struct({
     /** Optional: a relation without an id is keyed `from->to` (`#2` for repeats). */
-    id: Schema.optionalKey(Part.Id),
-    from: Part.ref(ENDS, { end: "from" }),
-    to: Part.ref(ENDS, { end: "to" }),
-    /** What it is: Uses, Sends e-mails to. */
-    label: Words,
-    /** How it happens: HTTPS, SMTP. */
-    technology: Words,
-    description: Words,
-    /** As written: `up`, `down`, `left` or `right` (Mermaid's `Rel_U` ...), `back` (`Rel_Back`, drawn from `to` to
-     * `from`) or `both` (`BiRel`, a head at each end); absent, `Rel`. */
-    way: Schema.optionalKey(Schema.Literals(["up", "down", "left", "right", "back", "both"]))
-  }).annotate({ identifier: "Relation", description: "What one element or boundary does with another" }))()
+    id: M.idOpt,
+    ...M.ends(["elements", "boundaries"]),
+    label: M.str,
+    technology: M.str,
+    description: M.str,
+    /** As written: `up`, `down`, `left`, `right`, `back`, or `both`; absent, `Rel`. */
+    way: M.optLit(["up", "down", "left", "right", "back", "both"])
+  }, ["Relation", "What one element or boundary does with another"]))()
 
-export const Model = /*#__PURE__*/ (() =>
-  Schema.Struct({
-    ...Diagram.fields,
+const _Model = /*#__PURE__*/ (() =>
+  M.model({
     /** Absent, `context`. */
-    level: Schema.optionalKey(Level),
+    level: M.opt(Level),
     /** The elements a row of a frame holds; absent, 4. */
-    elementsInRow: Schema.optionalKey(Count),
+    elementsInRow: Count,
     /** The boundaries a row of a frame holds; absent, 2. */
-    boundariesInRow: Schema.optionalKey(Count),
+    boundariesInRow: Count,
     elements: Part.collection(Element, { role: "node", label: "label", order: true }),
-    boundaries: Schema.optionalKey(Part.collection(Boundary, { role: "group", label: "label", order: true })),
+    boundaries: M.opt(Part.collection(Boundary, { role: "group", label: "label", order: true })),
     relations: Part.collection(Relation, { role: "edge", label: "label" })
-  }).check(Part.acyclic("boundaries", "boundary")).annotate({ identifier: "C4Diagram", title: "C4 diagram" }))()
+  }, { identifier: "C4Diagram", title: "C4 diagram" }).check(Part.acyclic("boundaries", "boundary")))()
 
-export type C4Diagram = typeof Model.Type
+export interface C4Diagram extends M.Of<typeof _Model> {}
+export const Model: Schema.Codec<C4Diagram, unknown> = _Model

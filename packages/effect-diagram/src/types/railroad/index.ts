@@ -15,7 +15,7 @@ import * as Diagram from "../../Diagram.ts"
 import { describe, drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
-export { Model, Node, Notation, Rule } from "./model.ts"
+export * from "./model.ts"
 export type { Railroad as Model_ } from "./model.ts"
 
 export const Railroad = /*#__PURE__*/ (() =>

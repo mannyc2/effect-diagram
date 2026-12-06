@@ -20,13 +20,16 @@
  *
  * @since 1.0.0
  */
-import * as Combiner from "effect/Combiner"
+import type * as Combiner from "effect/Combiner"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as Reducer from "effect/Reducer"
 import * as Schema from "effect/Schema"
 import * as Compose from "./internal/compose.ts"
-import type * as Kernel from "./Kernel.ts"
+import { combine as combineSettings } from "./internal/layoutCombine.ts"
+import * as Run from "./internal/run.ts"
+import * as Kernel from "./Kernel.ts"
 import * as Part from "./Part.ts"
 import type * as Problem from "./Problem.ts"
 
@@ -34,17 +37,21 @@ export const Direction = /*#__PURE__*/ Schema.Literals(["TB", "BT", "LR", "RL"])
 export type Direction = typeof Direction.Type
 
 export const Axis = /*#__PURE__*/ Schema.Literals(["x", "y"])
+export type Axis = typeof Axis.Type
 
 /** A port side: flow-relative sides turn with the drawing; fixed sides do not. */
 export const Side = /*#__PURE__*/ Schema.Literals(["before", "after", "start", "end", "top", "right", "bottom", "left"])
 export type Side = typeof Side.Type
 
 /** Parts by id (`review`, or `nodes/review` when ids repeat across collections) or by selector. */
-export const Targets = /*#__PURE__*/ Schema.Union([/*#__PURE__*/ Schema.Array(Schema.String), Part.Select])
-export type Targets = typeof Targets.Type
+export type Targets = ReadonlyArray<string> | Part.Select
+export const Targets: Schema.Codec<Targets, Targets> = /*#__PURE__*/ Schema.Union([
+  /*#__PURE__*/ Schema.Array(Schema.String),
+  Part.Select
+])
 
 /** A layout rule. Every rule is JSON: in a model's `layout`, a file, Mermaid front matter, props, or an agent's edit. */
-export const Rule = /*#__PURE__*/ Schema.TaggedUnion({
+const RuleSchema = /*#__PURE__*/ Schema.TaggedUnion({
   /** Fix a part on one axis or both, in px from the drawing's origin; with `form`, only in that form. */
   Pin: {
     part: Schema.String,
@@ -101,11 +108,21 @@ export const Rule = /*#__PURE__*/ Schema.TaggedUnion({
     aspect: /*#__PURE__*/ Schema.optionalKey(Schema.Finite)
   }
 })
-export type Rule = typeof Rule.Type
+export type Rule = typeof RuleSchema.Type
+export const Rule: Schema.Codec<Rule, Rule> = RuleSchema
 export type Tag = Rule["_tag"]
 
 /** What a model, a file or a draw may ask of layout. Absent keys are the library's to decide, per width. */
-export const Settings = /*#__PURE__*/ Schema.Struct({
+export interface Settings {
+  readonly engine?: string | undefined
+  readonly direction?: Direction | undefined
+  readonly spacing?: { readonly node?: number | undefined; readonly rank?: number | undefined } | undefined
+  readonly routes?: "curved" | "orthogonal" | "straight" | undefined
+  readonly edgeLabels?: "inline" | "beside" | "notes" | undefined
+  readonly forms?: ReadonlyArray<string> | undefined
+  readonly rules?: ReadonlyArray<Rule> | undefined
+}
+export const Settings: Schema.Codec<Settings, Settings> = /*#__PURE__*/ Schema.Struct({
   engine: /*#__PURE__*/ Schema.optionalKey(Schema.String),
   /**
    * Honoured wherever the drawing fits. At a width where it would scroll, the fitting ladder turns it and reports
@@ -125,16 +142,12 @@ export const Settings = /*#__PURE__*/ Schema.Struct({
   forms: /*#__PURE__*/ Schema.optionalKey(/*#__PURE__*/ Schema.Array(Schema.String)),
   rules: /*#__PURE__*/ Schema.optionalKey(/*#__PURE__*/ Schema.Array(Rule))
 }).annotate({ identifier: "LayoutSettings" })
-export type Settings = typeof Settings.Type
 
 /** Later settings win per key; rules concatenate, and a later rule wins for the dimensions it places. */
-export const combiner: Combiner.Combiner<Settings> = /*#__PURE__*/ Combiner.make((a, b) => {
-  const spacing = a.spacing === undefined || b.spacing === undefined
-    ? b.spacing ?? a.spacing
-    : { ...a.spacing, ...b.spacing }
-  const rules = a.rules === undefined || b.rules === undefined ? b.rules ?? a.rules : [...a.rules, ...b.rules]
-  return { ...a, ...b, ...(spacing === undefined ? {} : { spacing }), ...(rules === undefined ? {} : { rules }) }
-})
+export const ReducerSettings: Reducer.Reducer<Settings> = /*#__PURE__*/ Reducer.make<Settings>(combineSettings, {})
+
+/** Alias for `ReducerSettings` as a `Combiner`. */
+export const combiner: Combiner.Combiner<Settings> = ReducerSettings
 
 /** A graph to place: sized nodes, edges with ports and label sizes, nested groups, rules, previous positions. */
 export interface Graph {
@@ -235,7 +248,12 @@ function custom(options: Engine | EffectEngine): Engine | EffectEngine {
   return {
     name,
     honors,
-    effect: (graph, spacing) => Effect.map(effect(graph, spacing), (p) => Compose.settle(graph, p, options))
+    effect: (graph, spacing) =>
+      Effect.flatMap(
+        effect(graph, spacing),
+        (p) =>
+          Effect.map(Kernel.Budget, (budget) => Compose.settle(graph, p, options, spacing, Run.limits(budget).maxUnits))
+      )
   }
 }
 
@@ -259,9 +277,14 @@ export class Engines extends /*#__PURE__*/ Context.Reference<Registry>("effect-d
   defaultValue: () => ({ engines: {} })
 }) {}
 
-/** Offers engines to everything drawn inside. Offering never chooses: settings name the engine. */
+/** Offers engines to everything drawn inside, merging over outer `Engines`. Offering never chooses. */
 export const provide = (engines: ReadonlyArray<Engine | EffectEngine>): Layer.Layer<never> =>
-  Layer.succeed(Engines, { engines: Object.fromEntries(engines.map((e) => [e.name, e])) })
+  Layer.effect(
+    Engines,
+    Effect.map(Engines, (outer) => ({
+      engines: { ...outer.engines, ...Object.fromEntries(engines.map((e) => [e.name, e])) }
+    }))
+  )
 
 /**
  * The engine to run, from the settings, then the type's default. Unknown names and rules the chosen engine does

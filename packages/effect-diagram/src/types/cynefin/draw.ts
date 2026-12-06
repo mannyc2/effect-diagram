@@ -16,18 +16,18 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
+import * as Dodge from "../../internal/dodge.ts"
+import * as D from "../../internal/draw.ts"
 import { styled } from "../../internal/order.ts"
 import * as Run from "../../internal/run.ts"
 import * as Scenes from "../../internal/scene.ts"
 import { nudge } from "../../internal/unhonored.ts"
-import type * as Look from "../../Look.ts"
 import type * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
 import type { Cynefin } from "./model.ts"
 
 type Name = Cynefin["domains"][number]["name"]
-type Box = readonly [number, number, number, number]
 type Pt = readonly [number, number]
 
 const META: Readonly<Record<Name, readonly [string, ...Array<string>]>> = {
@@ -61,7 +61,7 @@ const rnd = (seed: number): number => {
 }
 
 /** A wavy line from `a` to `b` along one axis, about `c` across it, in four cubic pieces; point `pin` stays on `c`. */
-const wave = (seed: number, [a, b, c, pin]: Box, vertical: boolean, [ps, cs, sh]: Box): Array<number> => {
+const wave = (seed: number, [a, b, c, pin]: D.Box, vertical: boolean, [ps, cs, sh]: D.Box): Array<number> => {
   const step = (b - a) / 4
   const across = [0, 1, 2, 3, 4].map((i) => (i === pin ? c : c + rnd(seed + i * ps) * AMP * 2 - AMP))
   const at = (u: number, v: number) => (vertical ? [v, u] : [u, v])
@@ -91,33 +91,20 @@ const shape = (closed: boolean, ...pieces: ReadonlyArray<ReadonlyArray<number>>)
   }
   return { points: out, closed }
 }
-const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), Math.max(hi, lo))
-
 const kit = (model: Cynefin, context: Diagram.Context, wrap: number) => {
   const m = context.look.metrics
-  const font = (step: keyof Look.Metrics["type"], weight = 0, italic = false): Text.Font => {
-    const t = m.type[step]
-    const f = { ...m.font, size: t.size, lineHeight: t.line / t.size, weight: weight || t.weight }
-    return italic ? { ...f, style: "italic" } : f
+  const f = {
+    head: D.fontOf(m, "heading", 600),
+    note: D.fontOf(m, "caption", undefined, { italic: true }),
+    item: D.fontOf(m, "body"),
+    cap: D.fontOf(m, "caption")
   }
-  const f = { head: font("heading", 600), note: font("caption", 0, true), item: font("body"), cap: font("caption") }
-  /** Words wrapped at `most` but never cut: the widest word sets the least width. */
-  const box = (text: string, font: Text.Font, most: number): Text.Box => {
-    const max = Number.isFinite(most) ? most : undefined
-    const t = context.measure({ text, font, maxWidth: max })
-    if (max === undefined || t.lines.length < 2) return t
-    const word = Math.max(...text.split(/\s+/).map((w) => context.measure({ text: w, font }).width))
-    return word <= max ? t : context.measure({ text, font, maxWidth: word })
-  }
+  const box = (text: string, font: Text.Font, most: number) => D.wrapWhole(context.measure, text, font, most)
   const problems: Array<Problem.Problem> = []
-  /** The boxes of the words and items placed, which a move's words keep clear of. */
-  const taken: Array<Box> = []
-  /** Words centred on `x` with their top at `top`. */
+  const taken: Array<D.Box> = []
   const text = (id: string, part: string | undefined, b: Text.Box, font: Text.Font, [x, top]: Pt, fill = "text") => {
     taken.push([x - b.width / 2, top, b.width, b.height])
-    const at = { x, y: top + b.ascent, lines: b.lines, widths: b.widths, font }
-    const t: Scene.Text = { _tag: "Text", id, role: "label", part, ...at, anchor: "middle", paint: { fill } }
-    return t
+    return D.text(id, part, "label", b, font, [x, top], fill, "middle")
   }
   const words = (id: string, part: string | undefined, said: string, more = false) => {
     const b = box(said, f.item, Math.min(200, wrap - 2 * PADX))
@@ -226,19 +213,8 @@ const place = (k: Kit, b: Block): Array<Scene.Mark> => {
   y += 10 - GAP
   for (const it of b.items) {
     const [x, role, dash] = [b.cx - it.w / 2, it.more ? "note" : "node", it.more ? [4, 3] : undefined] as const
-    const paint = { fill: "canvas", stroke: "edge", strokeWidth: k.m.stroke.border, dash }
-    out.push({
-      _tag: "Rect",
-      id: it.id,
-      role,
-      part: it.part,
-      x,
-      y: y + GAP,
-      width: it.w,
-      height: it.h,
-      radius: 6,
-      paint
-    })
+    const paint = { fill: "canvas", stroke: "edge", strokeWidth: k.m.stroke.border, ...(dash ? { dash } : {}) }
+    out.push(D.rect(it.id, role, it.part, [x, y + GAP, it.w, it.h], paint, 6))
     k.taken.push([x, y + GAP, it.w, it.h])
     const top = y + GAP + (it.h - it.box.height) / 2
     out.push(k.text(`${it.id}#text`, it.part, it.box, k.f.item, [b.cx, top], it.more ? "text2" : "text"))
@@ -299,84 +275,64 @@ const moves = (g: Layout): Array<Scene.Mark> => {
     const [qx, qy] = [mix(from.cx, px, to.cx), mix(from.cy, py, to.cy)]
     const el = Math.hypot(tx - qx, ty - qy) || 1
     const [ux, uy] = [(tx - qx) / el, (ty - qy) / el]
-    const [ex, ey, hx, hy, wing] = [tx - ux * (ARROW - 1), ty - uy * (ARROW - 1), tx - ux * ARROW, ty - uy * ARROW, 3.4]
+    const [ex, ey] = [tx - ux * (ARROW - 1), ty - uy * (ARROW - 1)]
     const c = [sx + (2 / 3) * (qx - sx), sy + (2 / 3) * (qy - sy), ex + (2 / 3) * (qx - ex), ey + (2 / 3) * (qy - ey)]
-    const head = shape(true, [tx, ty], [hx - uy * wing, hy + ux * wing], [hx + uy * wing, hy - ux * wing])
     const paint = { fill: "none", stroke: "text2", strokeWidth: k.m.stroke.edge }
     marks.push(
-      { _tag: "Path", id: part, role: "edge", part, outline: { points: [sx, sy, ...c, ex, ey], closed: false }, paint },
-      { _tag: "Path", id: `${part}#head`, role: "edge", part, outline: head, paint: { fill: "text2" } }
+      D.path(part, "edge", part, [sx, sy, ...c, ex, ey], paint),
+      D.arrowHead(`${part}#head`, part, "edge", tx, ty, ux, uy, ARROW, "text2", 3.4)
     )
     if (!v.label) continue
     const b = k.box(v.label, k.f.cap, 200)
     const [bw, bh] = [b.width + 16, b.height + 8]
-    // Along the curve from its middle, then further out from it: the first spot clear of words, else the least over.
     const spots = [0, 16, 32, 48, 64].flatMap((push) =>
       [0.5, 0.4, 0.6, 0.3, 0.7].map((t): Pt => {
         const [lx, ly] = point(t0 + (t1 - t0) * t)
         const off = (Math.abs(nx) * bw) / 2 + (Math.abs(ny) * bh) / 2 + 2 + push
-        return [clamp(lx + nx * off, bw / 2, w - bw / 2), clamp(ly + ny * off, bh / 2, h - bh / 2)]
+        return [D.clamp(lx + nx * off, bw / 2, w - bw / 2), D.clamp(ly + ny * off, bh / 2, h - bh / 2)]
       })
     )
     const over = ([x, y]: Pt) =>
-      k.taken.reduce((sum, [l, t, tw, th]) => {
-        const across = Math.min(x + bw / 2, l + tw) - Math.max(x - bw / 2, l)
-        return sum + Math.max(0, across) * Math.max(0, Math.min(y + bh / 2, t + th) - Math.max(y - bh / 2, t))
-      }, 0)
-    const [[x, y], least] = spots.reduce<readonly [Pt, number]>(
-      (best, p) => (best[1] === 0 ? best : over(p) < best[1] ? [p, over(p)] : best),
-      [[0, 0], Infinity]
-    )
+      k.taken.reduce((sum, box) => sum + Dodge.overlapArea([x - bw / 2, y - bh / 2, bw, bh], box), 0)
+    const [[x, y], least] = Dodge.cheapest(spots, over, [0, 0] as const)
     if (least > 0) {
       const message = `The words of the move ${v.id} lie over other words`
       k.problems.push({ code: "overlap", severity: "warning", at: `/${part}/label`, message })
     }
+    const pill: D.Box = [x - bw / 2, y - bh / 2, bw, bh]
     const edge = { fill: "canvas", stroke: "edge", strokeWidth: k.m.stroke.border }
-    const pill = { x: x - bw / 2, y: y - bh / 2, width: bw, height: bh, radius: bh / 2, paint: edge }
-    late.push({ _tag: "Rect", id: `${part}#back`, role: "label", part, ...pill })
-    late.push(k.text(`${part}#label`, part, b, k.f.cap, [x, y - b.height / 2]))
-    k.taken.push([pill.x, pill.y, bw, bh])
+    late.push(
+      D.rect(`${part}#back`, "label", part, pill, edge, bh / 2),
+      k.text(`${part}#label`, part, b, k.f.cap, [x, y - b.height / 2])
+    )
+    k.taken.push(pill)
   }
   return [...marks, ...late]
 }
 
 export const drawing: Diagram.Drawing<Cynefin> = (model, context) => {
-  const m = context.look.metrics
-  const room = context.width
-  const margin = room !== undefined && room < 480 ? m.space.margin.narrow : m.space.margin.wide / 2
-  // In a room a quarter is at most half of it: its words wrap to fit, and it grows taller, not wider, to clear the oval.
+  const [m, room] = [context.look.metrics, context.width]
+  const margin = D.marginOf(m, room)
   const g = layout(model, context, room === undefined ? Infinity : Math.max(100, room - 2 * margin) / 2)
-  const t = m.type.title
-  const head: Text.Font = { ...m.font, size: t.size, lineHeight: t.line / t.size, weight: t.weight }
-  const max = room === undefined ? undefined : room - 2 * margin
-  const title = model.title ? context.measure({ text: model.title, font: head, maxWidth: max }) : undefined
-  const top = title === undefined ? 0 : title.height + 16
   const marks = [...ground(g, model.seed || 7919), ...[...g.blocks.values()].flatMap((b) => place(g.k, b)), ...moves(g)]
-  // The author's nudges move items and words; the domains' regions and the moves' lines, which the framework's
-  // geometry draws, stay. Then the look's rules: a region's or an item's fill and stroke (a region's id is shorter
-  // than its part's, so it reads as the part's own shape), a move's line, words' colour.
   const keyed = (["domains", "items", "moves"] as const).flatMap((c) =>
     model[c].map((e) => [c, e.id, e, `${c}/${e.id}`] as const)
   )
-  const fixed = (k: Scene.Mark) => k.role === "group" || k.role === "edge"
-  const moved = nudge("cynefin", context, { marks, points: {} }, { parts: keyed, fixed })
+  const moved = nudge("cynefin", context, { marks, points: {} }, {
+    parts: keyed,
+    fixed: (k) => k.role === "group" || k.role === "edge"
+  })
   const look = styled(context.look, "cynefin", () => keyed, model.look?.rules, /^$/)
-  // A nudge may move a mark past the quarters: then the room grows to hold the marks. Unmoved, the quarters are it.
   const b = moved.marks === marks ? { x: 0, y: 0, width: g.w, height: g.h } : Scenes.bounds(moved.marks)
   const [x0, y0] = [Math.min(0, b.x), Math.min(0, b.y)]
-  const [w, h] = [Math.max(g.w, b.x + b.width) - x0, Math.max(g.h, b.y + b.height) - y0]
-  const empty = Scenes.empty(Math.max(w, title?.width ?? 0) + 2 * margin, top + h + 2 * margin)
-  const body = Scenes.translate({ ...empty, marks: look.paint(moved.marks) }, { x: margin - x0, y: margin + top - y0 })
-  const heading = title === undefined ? [] : [g.k.text("title", undefined, title, head, [margin, margin])]
-  return Run.done({
-    ...body,
-    type: "cynefin",
-    title: model.title ?? "",
+  const box = { x: x0, y: y0, width: Math.max(g.w, b.x + b.width) - x0, height: Math.max(g.h, b.y + b.height) - y0 }
+  return Run.done(D.frameScene("cynefin", m, context.measure, room, margin, box, look.paint(moved.marks), {
+    title: model.title,
     description: model.description ?? describe(model),
-    marks: [...heading.map((h): Scene.Mark => ({ ...h, role: "title", anchor: "start" })), ...body.marks],
+    titleGap: 16,
     layout: moved.problems,
-    fit: { ...body.fit, problems: [...g.k.problems, ...look.problems] }
-  })
+    fitProblems: [...g.k.problems, ...look.problems]
+  }))
 }
 
 /** One form: a quarter takes at most half the room and grows taller instead, so the ladder lays it out once. */

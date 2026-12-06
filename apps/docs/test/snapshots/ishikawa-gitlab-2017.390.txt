@@ -4,19 +4,19 @@ accentTint #eff4fd #1a2438
 canvas #ffffff #111418
 edge #565e69 #989fa8
 text #1a2028 #eceff2
-lines/Down_for_about_18_hours Path 26 60 26 60 26 61 26 61 26 61 26 73 26 73 26 75.3 28.8 78 31 78 32.7 78 34.3 78 36 78 fill=none stroke=edge strokeWidth=1.5
-lines/Restoring_took_over_18_hours Path 26 60 26 60 26 61 26 61 26 61 26 438 26 438 26 440.3 28.8 443 31 443 32.7 443 34.3 443 36 443 fill=none stroke=edge strokeWidth=1.5
-lines/The_primary_s_database_directory_removed_by_accident_not_the_secondary_s Path 46 90 46 90 46 91 46 91 46 91 46 120 46 120 46 122.3 48.8 125 51 125 52.7 125 54.3 125 56 125 fill=none stroke=edge strokeWidth=1.5
-lines/Replication_stopped_rebuilding_the_secondary_was_manual_and_undocumented Path 46 90 46 90 46 91 46 91 46 91 46 187 46 187 46 189.3 48.8 192 51 192 52.7 192 54.3 192 56 192 fill=none stroke=edge strokeWidth=1.5
-lines/A_load_spike_the_primary_removed_WAL_segments_before_they_replicated Path 46 90 46 90 46 91 46 91 46 91 46 254 46 254 46 256.3 48.8 259 51 259 52.7 259 54.3 259 56 259 fill=none stroke=edge strokeWidth=1.5
-lines/More_spam_while_a_process_removed_an_employee_and_their_data Path 46 90 46 90 46 91 46 91 46 91 46 321 46 321 46 323.3 48.8 326 51 326 52.7 326 54.3 326 56 326 fill=none stroke=edge strokeWidth=1.5
-lines/A_troll_s_abuse_report_scheduled_the_employee_for_removal Path 46 90 46 90 46 91 46 91 46 91 46 388 46 388 46 390.3 48.8 393 51 393 52.7 393 54.3 393 56 393 fill=none stroke=edge strokeWidth=1.5
-lines/Restored_from_a_staging_copy_on_slower_Azure_VMs_in_another_region Path 46 455 46 455 46 456 46 456 46 456 46 485 46 485 46 487.3 48.8 490 51 490 52.7 490 54.3 490 56 490 fill=none stroke=edge strokeWidth=1.5
-lines/Azure_disk_snapshots_were_not_enabled Path 46 455 46 455 46 456 46 456 46 456 46 542 46 542 46 544.3 48.8 547 51 547 52.7 547 54.3 547 56 547 fill=none stroke=edge strokeWidth=1.5
-lines/pg_dump_backups_failed_silently_9.2_against_PostgreSQL_9.6 Path 46 455 46 455 46 456 46 456 46 456 46 599 46 599 46 601.3 48.8 604 51 604 52.7 604 54.3 604 56 604 fill=none stroke=edge strokeWidth=1.5
-lines/The_failure_emails_were_rejected_not_signed_with_DMARC Path 46 455 46 455 46 456 46 456 46 456 46 666 46 666 46 668.3 48.8 671 51 671 52.7 671 54.3 671 56 671 fill=none stroke=edge strokeWidth=1.5
-lines/The_secondary_s_data_was_wiped_while_restoring_replication Path 46 455 46 455 46 456 46 456 46 456 46 733 46 733 46 735.3 48.8 738 51 738 52.7 738 54.3 738 56 738 fill=none stroke=edge strokeWidth=1.5
-lines/No_one_owned_testing_the_backups Path 46 455 46 455 46 456 46 456 46 456 46 790 46 790 46 792.3 48.8 795 51 795 52.7 795 54.3 795 56 795 fill=none stroke=edge strokeWidth=1.5
+lines/Down_for_about_18_hours Path 26 60 26 60 26 61 26 61 26 61 26 73 26 73 26 75.2 28.8 78 31 78 32.7 78 34.3 78 36 78 fill=none stroke=edge strokeWidth=1.5
+lines/Restoring_took_over_18_hours Path 26 60 26 60 26 61 26 61 26 61 26 438 26 438 26 440.2 28.8 443 31 443 32.7 443 34.3 443 36 443 fill=none stroke=edge strokeWidth=1.5
+lines/The_primary_s_database_directory_removed_by_accident_not_the_secondary_s Path 46 90 46 90 46 91 46 91 46 91 46 120 46 120 46 122.2 48.8 125 51 125 52.7 125 54.3 125 56 125 fill=none stroke=edge strokeWidth=1.5
+lines/Replication_stopped_rebuilding_the_secondary_was_manual_and_undocumented Path 46 90 46 90 46 91 46 91 46 91 46 187 46 187 46 189.2 48.8 192 51 192 52.7 192 54.3 192 56 192 fill=none stroke=edge strokeWidth=1.5
+lines/A_load_spike_the_primary_removed_WAL_segments_before_they_replicated Path 46 90 46 90 46 91 46 91 46 91 46 254 46 254 46 256.2 48.8 259 51 259 52.7 259 54.3 259 56 259 fill=none stroke=edge strokeWidth=1.5
+lines/More_spam_while_a_process_removed_an_employee_and_their_data Path 46 90 46 90 46 91 46 91 46 91 46 321 46 321 46 323.2 48.8 326 51 326 52.7 326 54.3 326 56 326 fill=none stroke=edge strokeWidth=1.5
+lines/A_troll_s_abuse_report_scheduled_the_employee_for_removal Path 46 90 46 90 46 91 46 91 46 91 46 388 46 388 46 390.2 48.8 393 51 393 52.7 393 54.3 393 56 393 fill=none stroke=edge strokeWidth=1.5
+lines/Restored_from_a_staging_copy_on_slower_Azure_VMs_in_another_region Path 46 455 46 455 46 456 46 456 46 456 46 485 46 485 46 487.2 48.8 490 51 490 52.7 490 54.3 490 56 490 fill=none stroke=edge strokeWidth=1.5
+lines/Azure_disk_snapshots_were_not_enabled Path 46 455 46 455 46 456 46 456 46 456 46 542 46 542 46 544.2 48.8 547 51 547 52.7 547 54.3 547 56 547 fill=none stroke=edge strokeWidth=1.5
+lines/pg_dump_backups_failed_silently_9.2_against_PostgreSQL_9.6 Path 46 455 46 455 46 456 46 456 46 456 46 599 46 599 46 601.2 48.8 604 51 604 52.7 604 54.3 604 56 604 fill=none stroke=edge strokeWidth=1.5
+lines/The_failure_emails_were_rejected_not_signed_with_DMARC Path 46 455 46 455 46 456 46 456 46 456 46 666 46 666 46 668.2 48.8 671 51 671 52.7 671 54.3 671 56 671 fill=none stroke=edge strokeWidth=1.5
+lines/The_secondary_s_data_was_wiped_while_restoring_replication Path 46 455 46 455 46 456 46 456 46 456 46 733 46 733 46 735.2 48.8 738 51 738 52.7 738 54.3 738 56 738 fill=none stroke=edge strokeWidth=1.5
+lines/No_one_owned_testing_the_backups Path 46 455 46 455 46 456 46 456 46 456 46 790 46 790 46 792.2 48.8 795 51 795 52.7 795 54.3 795 56 795 fill=none stroke=edge strokeWidth=1.5
 effect Rect 16 16 176 44 r22 fill=accentTint stroke=accentLine strokeWidth=1
 causes/Down_for_about_18_hours Rect 36 66 178 24 fill=canvas
 causes/The_primary_s_database_directory_removed_by_accident_not_the_secondary_s Rect 56 93 203 64 fill=canvas

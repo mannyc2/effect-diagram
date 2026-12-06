@@ -1,17 +1,6 @@
 /**
  * Mermaid text in and out. A reader is a Schema codec from text to a model (`decodeTo`), so decoding checks the
- * model in the same pass and every problem carries the `span` it came from; encoding writes Mermaid back.
- * Layout settings and look overrides travel in front matter (`layout:`, `look:`), so a hand-tuned diagram
- * round-trips. What Mermaid cannot hold is reported as `lossy`, never dropped silently.
- *
- * Readers are written with `Grammar` tables. A full reader runs to hundreds of lines: sequence took s2 349 lines to
- * read and 97 to write, and flowchart's statement language took s0 752 lines with its writer.
- *
- * A grammar builds the model as its Schema encodes it, which for every built-in type is the model itself; the
- * problems a read returns (their fixes included) are built here, where text is read, never on the draw path.
- *
- * Sources: d1 (readers as decodeTo codecs with source spans, front matter), d2 (grammar tables that read and
- * write), d4 (`lossy`), d3 (detect the type from the first line).
+ * model in the same pass and every problem carries its source `span`; encoding writes Mermaid back with front matter.
  *
  * @since 1.0.0
  */
@@ -44,53 +33,59 @@ type Prob = Problem.Problem
 type Read<M> = { readonly type: string; readonly model: M; readonly problems: ReadonlyArray<Prob> }
 type Written = { readonly text: string; readonly problems: ReadonlyArray<Prob> }
 type Budget = Partial<Run.Limits> | undefined
-/** Text cut at its front matter: the parsed record, the body with blank lines in its place, and their problems. */
+type Origin = { readonly type: string; readonly span: Span }
 type Front = {
   readonly front: Keys.Rec
   readonly body: string
   readonly span: Span | undefined
   readonly problems: ReadonlyArray<Prob>
 }
-
-/** What `make` keeps for `read` and `write`. Methods, so one map holds every type's. */
+type Dirs = {
+  readonly config: Keys.Rec
+  readonly body: string
+  readonly origins: Map<string, Origin>
+  readonly problems: ReadonlyArray<Prob>
+}
 interface Internals {
   readonly keywords: ReadonlyArray<string>
   readonly ignoreCase: boolean
-  read(front: Front, budget: Budget): Result.Result<Read<unknown>, Problem.DiagramError>
+  read(front: Front, dirs: Dirs, budget: Budget): Result.Result<Read<unknown>, Problem.DiagramError>
   write(model: unknown): Written
 }
 
 const internals = /*#__PURE__*/ new WeakMap<object, Internals>()
-
 const START: Span = { line: 1, column: 1, endLine: 1, endColumn: 1 }
+const CORE = ["title", "description", "layout", "look"]
+const FENCE = /^[ \t]*---[ \t]*$/
+const BLOCK_SCALAR = /(?:^[^#]*?:\s*|\s*-\s+)[|>][+-]?\d*[+-]?\s*(?:#.*)?$/
+const YAML_ESC = /\\(?:["\\/bfnrt0aveN_LP ]|x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|U[0-9a-fA-F]{8})|[\\"]/g
 
-const problem = (code: "syntax" | "lossy" | "unsupported", message: string, span?: Span): Prob => (
-  { code, severity: code === "lossy" ? "info" : "error", at: "", message, ...(span ? { span } : {}) }
-)
-
+const prob = (code: "syntax" | "lossy" | "unsupported", message: string, span?: Span): Prob => ({
+  code,
+  severity: code === "lossy" ? "info" : "error",
+  at: "",
+  message,
+  ...(span ? { span } : {})
+})
 const failWith = (reason: Problem.Invalid | Problem.Unreadable | Problem.TooLarge) =>
   Result.fail(new Problem.DiagramError({ reason }))
-
-/** Text past `maxSource`, refused before parsing. */
 const tooLong = (text: string, budget: Budget) => {
   const { maxSource: max } = Run.limits(budget)
   return text.length > max ? failWith(new Problem.TooLarge({ limit: "source", max, actual: text.length })) : undefined
 }
+const spanOf = (line: number, endLine: number, endColumn: number): Span => ({ line, column: 1, endLine, endColumn })
 
-/**
- * s3-5: Mermaid takes a double-quoted value whose lines are less indented than YAML allows (the docs' gantt sampler
- * has one); a refused front matter is read once more with such values folded onto one line.
- */
+/** s3-5: folds under-indented multi-line double-quoted YAML values onto one line while preserving valid escapes. */
 const foldQuoted = (yaml: string): string => {
-  const lines = yaml.split("\n")
+  const raw = yaml.split(/\r?\n/)
   const out: Array<string> = []
-  for (let i = 0; i < lines.length; i++) {
-    const open = /^(\s*[^\s#"'][^"']*?:\s+)"((?:[^"\\]|\\.)*)$/.exec(lines[i] ?? "")
-    const end = open ? lines.findIndex((l, j) => j > i && /^(?:[^"\\]|\\.)*"\s*$/.test(l)) : -1
-    if (!open || end < 0) out.push(lines[i] ?? "")
+  for (let i = 0; i < raw.length; i++) {
+    const open = /^(\s*[^\s#"'][^"']*?:\s+)"((?:[^"\\]|\\.)*)$/.exec(raw[i] ?? "")
+    const end = open ? raw.findIndex((l, j) => j > i && /^(?:[^"\\]|\\.)*"\s*$/.test(l)) : -1
+    if (!open || end < 0) out.push(raw[i] ?? "")
     else {
-      const text = [open[2], ...lines.slice(i + 1, end + 1).map((l) => l.trim())].join(" ").replace(/"\s*$/, "")
-      out.push(`${open[1]}"${text.replace(/\\./g, " ").replace(/[\\"]/g, "\\$&")}"`)
+      const text = [open[2], ...raw.slice(i + 1, end + 1).map((l) => l.trim())].join(" ").replace(/"\s*$/, "")
+      out.push(`${open[1]}"${text.replace(YAML_ESC, (m) => (m.length > 1 ? m : `\\${m}`))}"`)
       i = end
     }
   }
@@ -98,63 +93,116 @@ const foldQuoted = (yaml: string): string => {
 }
 
 const frontOf = (text: string): Front => {
-  const m = /^\s*---[ \t]*\r?\n([\s\S]*?)\r?\n[ \t]*---[ \t]*(?:\r?\n|$)/.exec(text)
-  if (!m) return { front: {}, body: text, span: undefined, problems: [] }
-  const lines = m[0].split("\n").length - 1
-  const span = { line: 1, column: 1, endLine: lines, endColumn: 4 }
-  const body = "\n".repeat(lines) + text.slice(m[0].length)
-  const first = Yaml.parse(m[1] ?? "")
-  const parsed = Result.isSuccess(first) ? first : Yaml.parse(foldQuoted(m[1] ?? ""))
-  if (Result.isSuccess(parsed)) {
-    return { front: Keys.isRec(parsed.success) ? parsed.success : {}, body, span, problems: [] }
+  const raw = text.split(/\r?\n/)
+  const start = raw.findIndex((l) => l.trim() !== "")
+  if (start < 0 || !FENCE.test(raw[start] ?? "")) return { front: {}, body: text, span: undefined, problems: [] }
+  let [block, end]: [number | undefined, number] = [undefined, -1]
+  for (let i = start + 1; i < raw.length && end < 0; i++) {
+    const l = raw[i] ?? ""
+    const indent = l.length - l.trimStart().length
+    if (block !== undefined && (l.trim() === "" || indent > block)) continue
+    block = BLOCK_SCALAR.test(l) ? indent : undefined
+    if (FENCE.test(l)) end = i
   }
-  const message = `the front matter does not read: ${Result.isFailure(first) ? first.failure.message : ""}`
-  return { front: {}, body, span, problems: [problem("syntax", message, span)] }
+  if (end < 0) return { front: {}, body: text, span: undefined, problems: [] }
+  const [span, inner, body] = [
+    spanOf(start + 1, end + 1, 4),
+    raw.slice(start + 1, end).join("\n"),
+    "\n".repeat(end + 1) + raw.slice(end + 1).join("\n")
+  ]
+  if (inner.trim() === "") return { front: {}, body, span, problems: [] }
+  const first = Yaml.parse(inner)
+  const parsed = Result.isSuccess(first) ? first : Yaml.parse(foldQuoted(inner))
+  if (Result.isFailure(parsed)) {
+    return {
+      front: {},
+      body,
+      span,
+      problems: [
+        prob("syntax", `the front matter does not read: ${Result.isFailure(first) ? first.failure.message : ""}`, span)
+      ]
+    }
+  }
+  if (parsed.success == null) return { front: {}, body, span, problems: [] }
+  return Keys.isRec(parsed.success)
+    ? { front: parsed.success, body, span, problems: [] }
+    : { front: {}, body, span, problems: [prob("syntax", "the front matter must be a YAML mapping", span)] }
 }
 
-/** Leaf by leaf, `b` over `a`. */
+const setOwn = (o: Record<string, unknown>, k: string, value: unknown) =>
+  Object.defineProperty(o, k, { value, writable: true, enumerable: true, configurable: true })
+
+/** Leaf by leaf, `b` over `a`, immune to `__proto__` prototype mutation (S3). */
 const deep = (a: Keys.Rec, b: Keys.Rec): Keys.Rec => {
-  const out: Record<string, unknown> = { ...a }
+  const out: Record<string, unknown> = {}
+  for (const [k, v] of Object.entries(a)) setOwn(out, k, v)
   for (const [k, v] of Object.entries(b)) {
-    const was = a[k]
-    out[k] = Keys.isRec(was) && Keys.isRec(v) ? deep(was, v) : v
+    const was = Object.hasOwn(a, k) ? a[k] : undefined
+    setOwn(out, k, Keys.isRec(was) && Keys.isRec(v) ? deep(was, v) : v)
   }
   return out
 }
 
-/** `%%{init}%%`, `%%{initialize}%%` and `%%{wrap}%%` as one config record, later over earlier; the first one's span. */
-const directives = (body: string) => {
-  let config: Keys.Rec = {}
-  const problems: Array<Prob> = []
-  let span: Span | undefined
-  let first: string | undefined
-  body.split(/\r?\n/).forEach((line, i) => {
-    const m = /^\s*%%\{\s*(\w+)\s*(?::([\s\S]*))?\}%%\s*$/.exec(line)
-    const type = m?.[1]?.toLowerCase()
-    if (!m || !type) return
-    const at = { line: i + 1, column: 1, endLine: i + 1, endColumn: line.length + 1 }
-    if (!["wrap", "init", "initialize"].includes(type)) {
-      return void problems.push(problem("lossy", `the ${type} directive is not kept`, at))
-    }
-    const parsed = type === "wrap" ? Result.succeed({ wrap: true }) : Yaml.parse(m[2] ?? "")
-    if (Result.isFailure(parsed)) {
-      problems.push(problem("syntax", `the ${type} directive does not read: ${parsed.failure.message}`, at))
-    } else if (Keys.isRec(parsed.success)) {
-      if (!span) [span, first] = [at, type]
-      config = deep(config, parsed.success)
-    }
-  })
-  return { config, type: first, span, problems }
+const markOrigins = (origins: Map<string, Origin>, v: unknown, path: string, origin: Origin): void => {
+  if (!Keys.isRec(v) || Object.keys(v).length === 0) return void origins.set(path, origin)
+  for (const [k, child] of Object.entries(v)) markOrigins(origins, child, `${path}.${k}`, origin)
 }
 
-/** Front `layout:` or `look:` under the text's own, their rules joined, the front's first. */
+/** Single- and multi-line `%%{init}%%`, `%%{initialize}%%`, `%%{wrap}%%` merged into one config record. */
+const directives = (body: string): Dirs => {
+  let config: Keys.Rec = {}
+  const origins = new Map<string, Origin>()
+  const problems: Array<Prob> = []
+  const raw = body.split(/\r?\n/)
+  const out = [...raw]
+  for (let i = 0; i < raw.length; i++) {
+    if (!/^\s*%%\{/.test(raw[i] ?? "")) continue
+    let j = i
+    while (j < raw.length && !(raw[j] ?? "").includes("}%%")) j++
+    const closed = j < raw.length
+    const end = closed ? j : raw.length - 1
+    const at = spanOf(i + 1, end + 1, (raw[end] ?? "").length + 1)
+    const block = raw.slice(i, end + 1).join("\n")
+    out.fill("", i, end + 1)
+    i = end
+    if (!closed) {
+      problems.push(prob("syntax", "the directive is not closed", at))
+      break
+    }
+    const m = /^\s*%%\{\s*(\w+)\s*(?::([\s\S]*))?\}%%\s*$/.exec(block)
+    const type = m?.[1]?.toLowerCase()
+    if (!m || !type) {
+      problems.push(prob("syntax", "the directive does not read", at))
+      continue
+    }
+    if (!["wrap", "init", "initialize"].includes(type)) {
+      problems.push(prob("lossy", `the ${type} directive is not kept`, at))
+      continue
+    }
+    const parsed = type === "wrap" ? Result.succeed<unknown>({ wrap: true }) : Yaml.parse(m[2] ?? "")
+    if (Result.isFailure(parsed)) {
+      problems.push(prob("syntax", `the ${type} directive does not read: ${parsed.failure.message}`, at))
+    } else if (!Keys.isRec(parsed.success)) {
+      problems.push(prob("syntax", `the ${type} directive must be a YAML mapping`, at))
+    } else {
+      markOrigins(origins, parsed.success, "config", { type, span: at })
+      config = deep(config, parsed.success)
+    }
+  }
+  return { config, body: out.join("\n"), origins, problems }
+}
+
 const joined = (front: unknown, own: unknown): unknown => {
   if (!Keys.isRec(front) || !Keys.isRec(own)) return own ?? front
   const rules = [front["rules"], own["rules"]].flatMap((r) => (Array.isArray(r) ? r : []))
   return { ...front, ...own, ...(rules.length === 0 ? {} : { rules }) }
 }
-
-const CORE = ["title", "description", "layout", "look"]
+const hasPath = (root: Keys.Rec, path: string): boolean =>
+  path.split(".").reduce<unknown>((c, k) => (Keys.isRec(c) && Object.hasOwn(c, k) ? c[k] : undefined), root) !==
+    undefined
+const scalar = (
+  v: unknown
+) => (typeof v === "string" || typeof v === "number" || typeof v === "boolean" ? String(v) : v)
 
 /** Pairs a diagram type with its grammar (the type's `mermaid.ts` module does this). */
 export const make = <M, E>(diagram: Diagram.Diagram<M, E>, grammar: Grammar.Grammar<M>): Codec<M> => {
@@ -162,45 +210,50 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>, grammar: Grammar.Gram
   const colls = Keys.collsOf(catalog)
   const core = (k: string) =>
     CORE.includes(k) && (diagram.ast._tag !== "Objects" || diagram.ast.propertySignatures.some((p) => p.name === k))
-  /** Applies front matter and directive config onto the parsed model, reporting unread branches as `lossy`. */
-  const applyFront = (f: Front, d: ReturnType<typeof directives>, front: Keys.Rec, model: M, problems: Array<Prob>) => {
-    const span = f.span ?? d.span ?? START
-    const report: Grammar.Report = (p) => void problems.push(p.span ? p : { ...p, span })
-    const lossy = (path: string) => {
-      const what = !f.span && d.type
-        ? `the ${d.type} directive${path === "config" ? "" : `'s ${path.slice(7)}`}`
-        : `front matter ${path}`
-      problems.push(problem("lossy", `${what} is not kept`, span))
+  const applyFront = (f: Front, d: Dirs, front: Keys.Rec, model: M, problems: Array<Prob>) => {
+    const under = (p: string) => [...d.origins].filter(([k]) => k === p || k.startsWith(`${p}.`)).map(([, o]) => o)
+    const lossy = (p: string) => {
+      const o = d.origins.get(p) ?? (hasPath(f.front, p) ? undefined : under(p)[0])
+      if (!o) return void problems.push(prob("lossy", `front matter ${p} is not kept`, f.span ?? START))
+      const what = p === "config" || (o.type === "wrap" && p === "config.wrap")
+        ? `the ${o.type} directive`
+        : `the ${o.type} directive's ${p.slice(7)}`
+      problems.push(prob("lossy", `${what} is not kept`, o.span))
     }
-    /** Each leaf (an array or an empty record is one) to `readFront`; a read branch's unread children are lossy. */
-    const walk = (value: unknown, path: string): boolean => {
-      if (!Keys.isRec(value) || Object.keys(value).length === 0) {
-        const next = grammar.readFront?.(model, path, value, report)
-        model = next ?? model
-        return next !== undefined
+    const walk = (v: unknown, path: string): boolean => {
+      const at = d.origins.get(path)?.span ?? f.span ?? START
+      const report: Grammar.Report = (p) => void problems.push(p.span ? p : { ...p, span: at })
+      if (!Keys.isRec(v) || Object.keys(v).length === 0) {
+        const next = grammar.readFront?.(model, path, v, report)
+        return next !== undefined && ((model = next), true)
       }
-      const kept = Object.entries(value).map(([k, v]) => [`${path}.${k}`, walk(v, `${path}.${k}`)] as const)
-      const some = kept.some(([, r]) => r)
-      if (some) { for (const [p, r] of kept) if (!r) lossy(p) }
-      return some
+      const kept = Object.entries(v).map(([k, c]) => [`${path}.${k}`, walk(c, `${path}.${k}`)] as const)
+      const sub = under(path)
+      const mixed = sub.length > 0 &&
+        (hasPath(f.front, path) || new Set(sub.map((o) => `${o.type}:${o.span.line}`)).size > 1)
+      const split = kept.some(([, r]) => r) || mixed
+      if (split) { for (const [p, r] of kept) if (!r) lossy(p) }
+      return split
     }
-    for (const [key, value] of Object.entries(front)) {
-      if (!core(key) && (CORE.includes(key) || !walk(value, key))) lossy(key)
-    }
+    for (const [k, v] of Object.entries(front)) if (!core(k) && (CORE.includes(k) || !walk(v, k))) lossy(k)
     const own: Keys.Rec = Keys.isRec(model) ? model : {}
     const doc: Record<string, unknown> = { ...own }
-    if (core("title") && typeof front["title"] === "string" && own["title"] === undefined) doc["title"] = front["title"]
-    if (core("description") && typeof front["description"] === "string") doc["description"] = front["description"]
-    for (const k of ["layout", "look"]) if (core(k) && front[k] !== undefined) doc[k] = joined(front[k], own[k])
+    for (const k of ["title", "description"] as const) {
+      if (core(k) && Object.hasOwn(front, k) && front[k] !== undefined && own[k] === undefined) {
+        doc[k] = scalar(front[k])
+      }
+    }
+    for (const k of ["layout", "look"] as const) {
+      if (core(k) && Object.hasOwn(front, k) && front[k] !== undefined) doc[k] = joined(front[k], own[k])
+    }
     return doc
   }
-  const read = (f: Front, budget: Budget): Result.Result<Read<M>, Problem.DiagramError> => {
-    const d = directives(f.body)
-    const config = f.front["config"]
+  const read = (f: Front, d: Dirs, budget: Budget): Result.Result<Read<M>, Problem.DiagramError> => {
+    const cfg = Object.hasOwn(f.front, "config") ? f.front["config"] : undefined
     const front = Object.keys(d.config).length === 0
       ? f.front
-      : { ...f.front, config: deep(Keys.isRec(config) ? config : {}, d.config) }
-    const r = Plain.read(grammar)(f.body, { "mermaid/front": front })
+      : { ...f.front, config: deep(Keys.isRec(cfg) ? cfg : {}, d.config) }
+    const r = Plain.read(grammar)(d.body, { "mermaid/front": front })
     const problems = [...f.problems, ...d.problems, ...r.problems]
     const doc = applyFront(f, d, front, r.model, problems)
     const over = Check.overParts(catalog, doc, budget)
@@ -209,8 +262,9 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>, grammar: Grammar.Gram
     const checked = Check.inspect(diagram, doc)
     for (const p of checked.problems) {
       const [key = "", id = ""] = Keys.tokens(p.at)
-      const index = Keys.indexOf(colls, doc, key, id)
-      const at = p.span ?? r.spans.get(key)?.[index >= 0 ? index : /^\d+$/.test(id) ? Number(id) : -1]
+      const i = Keys.indexOf(colls, doc, key, id)
+      const at = p.span ?? r.spans.get(key)?.[i >= 0 ? i : /^\d+$/.test(id) ? Number(id) : -1] ??
+        (CORE.includes(key) ? f.span : undefined)
       problems.push(at ? { ...p, span: at } : p)
     }
     const errors = problems.filter(Problem.isError)
@@ -223,19 +277,18 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>, grammar: Grammar.Gram
   const write = (model: M): Written => {
     const body = Plain.print(grammar)(model)
     const own: Keys.Rec = Keys.isRec(model) ? model : {}
-    // A grammar that returns `layout:` or `look:` itself writes the rest its lines do not carry.
     const front: Record<string, unknown> = { ...grammar.writeFront?.(model) }
     for (const k of ["layout", "look"]) if (own[k] !== undefined && !(k in front)) front[k] = own[k]
     for (const k in front) if (front[k] === undefined) delete front[k]
     const yaml = Object.keys(front).length === 0 ? Result.succeed("") : Yaml.stringify(front)
     const problems = [...body.problems]
     if (Result.isFailure(yaml)) {
-      problems.push(problem("unsupported", `the front matter does not write: ${yaml.failure.message}`))
+      problems.push(prob("unsupported", `the front matter does not write: ${yaml.failure.message}`))
     }
     const head = Result.isSuccess(yaml) && yaml.success !== "" ? `---\n${yaml.success}---\n` : ""
-    // What Mermaid would not read back as this grammar reads it: a reserved word as an id, a line read as another.
-    for (const p of Plain.read(grammar)("\n".repeat(head.split("\n").length - 1) + body.text).problems) {
-      if (Problem.isError(p)) problems.push(problem("unsupported", `Mermaid would not read this back: ${p.message}`))
+    const pad = "\n".repeat(head.split("\n").length - 1)
+    for (const p of Plain.read(grammar)(pad + body.text, { "mermaid/front": front }).problems) {
+      if (Problem.isError(p)) problems.push(prob("unsupported", `Mermaid would not read this back: ${p.message}`))
     }
     return { text: `${head}${body.text}\n`, problems }
   }
@@ -243,7 +296,8 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>, grammar: Grammar.Gram
     new SchemaIssue.InvalidValue({ message, "diagram/code": code }, input)
   const codec: Schema.Codec<M, string> = Schema.String.pipe(Schema.decodeTo(Schema.toType(diagram), {
     decode: SchemaGetter.transformEffect((text: string) => {
-      const r = tooLong(text, undefined) ?? read(frontOf(text), undefined)
+      const f = frontOf(text)
+      const r = tooLong(text, undefined) ?? read(f, directives(f.body), undefined)
       if (Result.isSuccess(r)) return Effect.succeed(r.success.model)
       const why = r.failure.reason
       const [msg, code] = why._tag === "TooLarge"
@@ -258,20 +312,16 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>, grammar: Grammar.Gram
     })
   }))
   const out: Codec<M> = { keyword: grammar.keyword, codec, diagram }
-  const keywords = [grammar.keyword, ...(grammar.aliases ?? [])]
-  internals.set(out, { keywords, ignoreCase: grammar.ignoreCase === true, read, write })
+  internals.set(out, {
+    keywords: [grammar.keyword, ...(grammar.aliases ?? [])],
+    ignoreCase: grammar.ignoreCase === true,
+    read,
+    write
+  })
   return out
 }
 
-/**
- * Reads any supported Mermaid text: detects the type from its first keyword (or a grammar's alias). Text longer
- * than `maxSource` fails `too-large` before parsing. A read that succeeds keeps its warnings (`lossy`, `unsupported`).
- *
- * The `%%{init}%%`, `%%{initialize}%%` (YAML) and `%%{wrap}%%` directives merge into the front matter's `config`,
- * leaf by leaf, later wins; other directives are `lossy`, and one that does not parse is `syntax`. The core takes
- * `title` (the text's own title wins), `description`, `layout:` and `look:`; every other leaf goes to the grammar's
- * `readFront` with its dotted path, and a leaf it does not read is `lossy`, one problem per unread branch.
- */
+/** Reads any supported Mermaid text: detects the type from its first keyword (or alias). */
 export const read = (
   // oxlint-disable-next-line typescript/no-explicit-any -- declared: one read takes every type's codec
   codecs: ReadonlyArray<Codec<any>>
@@ -279,35 +329,31 @@ export const read = (
 (
   text: string,
   options?: { readonly budget?: Partial<Kernel.Limits> | undefined }
-): Result.Result<
-  { readonly type: string; readonly model: unknown; readonly problems: ReadonlyArray<Problem.Problem> },
-  Problem.DiagramError
-> => {
+): Result.Result<Read<unknown>, Problem.DiagramError> => {
   const long = tooLong(text, options?.budget)
   if (long) return long
   const f = frontOf(text)
-  const lines = f.body.split("\n")
-  const at = lines.findIndex((l) => l.trim() !== "" && !l.trim().startsWith("%%"))
-  const word = /^[\w-]+/.exec(lines[at]?.trim() ?? "")?.[0] ?? ""
+  const d = directives(f.body)
+  const ls = d.body.split("\n")
+  const at = ls.findIndex((l) => l.trim() !== "" && !l.trim().startsWith("%%"))
+  const word = /^[\w-]+/.exec(ls[at]?.trim() ?? "")?.[0] ?? ""
   for (const codec of codecs) {
     const inside = internals.get(codec)
     const takes = (k: string) => k === word || (inside?.ignoreCase === true && k.toLowerCase() === word.toLowerCase())
-    if (inside?.keywords.some(takes) === true) return inside.read(f, options?.budget)
+    if (inside?.keywords.some(takes) === true) return inside.read(f, d, options?.budget)
   }
-  const span = at < 0 ? START : { line: at + 1, column: 1, endLine: at + 1, endColumn: (lines[at] ?? "").length + 1 }
-  const message = word === "" ? "the text names no diagram type" : `no reader here takes ${word}`
-  return failWith(new Problem.Unreadable({ problems: [problem("syntax", message, span)] }))
+  const prior = [...f.problems, ...d.problems].filter(Problem.isError)
+  if (at < 0 && prior[0] !== undefined) {
+    return failWith(new Problem.Unreadable({ problems: [prior[0], ...prior.slice(1)] }))
+  }
+  const span = at < 0 ? START : spanOf(at + 1, at + 1, (ls[at] ?? "").length + 1)
+  return failWith(
+    new Problem.Unreadable({
+      problems: [prob("syntax", word === "" ? "the text names no diagram type" : `no reader here takes ${word}`, span)]
+    })
+  )
 }
 
-/**
- * Writes a model back to Mermaid, front matter included (`layout:`, `look:` and the grammar's `writeFront`), with
- * what the grammar reported: `lossy` for what Mermaid cannot hold, and `unsupported` with severity `error` for what
- * Mermaid could not read back (a reserved word such as `end` as an id, a repeated id), so a caller checks for errors
- * before using the text.
- */
-export const write = <M>(
-  codec: Codec<M>
-) =>
-(model: M): { readonly text: string; readonly problems: ReadonlyArray<Problem.Problem> } =>
-  internals.get(codec)?.write(model) ??
-    { text: "", problems: [problem("unsupported", "not a codec Mermaid.make made")] }
+/** Writes a model back to Mermaid, front matter included (`layout:`, `look:` and `writeFront`). */
+export const write = <M>(codec: Codec<M>) => (model: M): Written =>
+  internals.get(codec)?.write(model) ?? { text: "", problems: [prob("unsupported", "not a codec Mermaid.make made")] }

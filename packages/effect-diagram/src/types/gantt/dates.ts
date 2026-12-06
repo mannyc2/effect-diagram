@@ -40,31 +40,53 @@ export const format = (t: number, template: string): string => {
   })
 }
 
-type Read = { y: number; mo: number; d: number; h: number; mi: number; s: number; ms: number; zone: number } & {
-  pm?: boolean
-  stamp?: number
-  zoned?: boolean
-}
-const WORD = "\\d*[^-_:/,()\\s\\d]+", N = "\\d\\d?", ZONE = "[+-]\\d\\d:?(?:\\d\\d)?|Z"
-const zone = (v: string) => {
-  const z = /([+-])(\d\d):?(\d\d)?/.exec(v)
-  return z === null ? 0 : (z[1] === "-" ? -1 : 1) * (Number(z[2]) * 60 + Number(z[3] ?? 0))
+type Read =
+  & { y?: number; mo?: number; d?: number; h: number; mi: number; s: number; ms: number; zone: number }
+  & { pm?: boolean; stamp?: number; zoned?: boolean; bad?: boolean; wd?: number; q?: number }
+  & { isoWeek?: number; isoYear?: number }
+const join = (list: ReadonlyArray<string>, cut?: number) =>
+  list.map((s) => (cut === undefined ? s : s.slice(0, cut))).join("|")
+const [N, N2, ZONE] = ["\\d\\d?", "\\d{2}", "[+-]\\d\\d:?(?:\\d\\d)?|Z"]
+const zone = (v: string): number | undefined => {
+  if (v === "" || v === "Z") return 0
+  const z = /^([+-])(\d\d):?(\d\d)?$/.exec(v)
+  if (z === null) return undefined
+  const [zh, zm] = [Number(z[2]), Number(z[3] ?? 0)]
+  return zh <= 23 && zm <= 59 ? (z[1] === "-" ? -1 : 1) * (zh * 60 + zm) : undefined
 }
 const hour = (r: Read, v: string) => (r.h = Number(v))
-const zoned = (r: Read, v: string) => ((r.zoned = true), (r.zone = zone(v)))
-// dprint-ignore: each token's text, and what it sets
+const kHour = (r: Read, v: string, h = Number(v)) => (h < 1 || h > 24 ? (r.bad = true) : (r.h = h === 24 ? 0 : h))
+const zoned = (r: Read, v: string, z = zone(v)) => (z === undefined ? (r.bad = true) : ([r.zoned, r.zone] = [true, z]))
+const VAR: ReadonlySet<string> = /*#__PURE__*/ new Set(["M", "D", "H", "h", "k", "m", "s", "W", "X", "x", "Z", "ZZ"])
+// dprint-ignore: each token's text, and what it sets (exact prefix-free alternations avoid backtracking ReDoS)
 const READ: Readonly<Record<string, readonly [string, (r: Read, v: string) => unknown]>> = {
-  YYYY: ["\\d{4}", (r, v) => (r.y = Number(v))], YY: ["\\d\\d", (r, v) => (r.y = Number(v) + (Number(v) > 68 ? 1900 : 2000))],
-  MMMM: [WORD, (r, v) => (r.mo = MONTHS.indexOf(v) + 1)], MMM: [WORD, (r, v) => (r.mo = MONTHS.findIndex((n) => n.slice(0, 3) === v) + 1)],
-  MM: [N, (r, v) => (r.mo = Number(v))], M: [N, (r, v) => (r.mo = Number(v))], Do: [WORD, (r, v) => (r.d = Number(/\d+/.exec(v)?.[0] ?? 0))],
-  DD: [N, (r, v) => (r.d = Number(v))], D: [N, (r, v) => (r.d = Number(v))], HH: [N, hour], H: [N, hour], hh: [N, hour], h: [N, hour],
-  mm: [N, (r, v) => (r.mi = Number(v))], m: [N, (r, v) => (r.mi = Number(v))], ss: [N, (r, v) => (r.s = Number(v))], s: [N, (r, v) => (r.s = Number(v))],
-  SSS: ["\\d{3}", (r, v) => (r.ms = Number(v))], SS: ["\\d\\d", (r, v) => (r.ms = Number(v) * 10)], S: ["\\d", (r, v) => (r.ms = Number(v) * 100)],
-  A: [WORD, (r, v) => (r.pm = v.toLowerCase() === "pm")], a: [WORD, (r, v) => (r.pm = v.toLowerCase() === "pm")],
+  YYYY: ["\\d{4}", (r, v) => (r.y = Number(v))], YY: [N2, (r, v) => (r.y = Number(v) + (Number(v) > 68 ? 1900 : 2000))],
+  MMMM: [/*#__PURE__*/ join(MONTHS), (r, v) => (r.mo = MONTHS.indexOf(v) + 1)],
+  MMM: [/*#__PURE__*/ join(MONTHS, 3), (r, v) => (r.mo = MONTHS.findIndex((n) => n.slice(0, 3) === v) + 1)],
+  MM: [N2, (r, v) => (r.mo = Number(v))], M: [N, (r, v) => (r.mo = Number(v))],
+  Do: ["\\d\\d?(?:st|nd|rd|th)", (r, v) => (r.d = Number(/\d+/.exec(v)?.[0] ?? 0))],
+  DD: [N2, (r, v) => (r.d = Number(v))], D: [N, (r, v) => (r.d = Number(v))],
+  dddd: [/*#__PURE__*/ join(WEEKDAYS), (r, v) => (r.wd = WEEKDAYS.indexOf(v))],
+  ddd: [/*#__PURE__*/ join(WEEKDAYS, 3), (r, v) => (r.wd = WEEKDAYS.findIndex((n) => n.slice(0, 3) === v))],
+  dd: [/*#__PURE__*/ join(WEEKDAYS, 2), (r, v) => (r.wd = WEEKDAYS.findIndex((n) => n.slice(0, 2) === v))],
+  d: ["[0-6]", (r, v) => (r.wd = Number(v))],
+  HH: [N2, hour], H: [N, hour], hh: [N2, hour], h: [N, hour], kk: [N2, kHour], k: [N, kHour],
+  mm: [N2, (r, v) => (r.mi = Number(v))], m: [N, (r, v) => (r.mi = Number(v))],
+  ss: [N2, (r, v) => (r.s = Number(v))], s: [N, (r, v) => (r.s = Number(v))],
+  SSS: ["\\d{3}", (r, v) => (r.ms = Number(v))], SS: [N2, (r, v) => (r.ms = Number(v) * 10)], S: ["\\d", (r, v) => (r.ms = Number(v) * 100)],
+  A: ["AM|PM", (r, v) => (r.pm = v === "PM")], a: ["am|pm", (r, v) => (r.pm = v === "pm")],
+  Q: ["[1-4]", (r, v) => (r.q = Number(v))],
+  WW: [N2, (r, v) => (r.isoWeek = Number(v))], W: [N, (r, v) => (r.isoWeek = Number(v))],
+  GGGG: ["\\d{4}", (r, v) => (r.isoYear = Number(v))],
   ZZ: [ZONE, zoned], Z: [ZONE, zoned],
-  X: ["[+-]?\\d+(?:\\.\\d{1,3})?", (r, v) => (r.stamp = Math.round(Number.parseFloat(v) * 1000))], x: ["[+-]?\\d+", (r, v) => (r.stamp = Number(v))]
+  X: ["[+-]?\\d+(?:\\.\\d{1,3})?", (r, v) => (r.stamp = Math.round(Number.parseFloat(v) * 1000))],
+  x: ["[+-]?\\d+", (r, v) => (r.stamp = Number(v))]
 }
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+const isoDate = (year: number, week: number, wd?: number) => {
+  const jan4 = utc(year, 0, 4)
+  return jan4 - ((fields(jan4).wd + 6) % 7) * DAY + ((week - 1) * 7 + (wd === undefined ? 0 : (wd + 6) % 7)) * DAY
+}
 
 /**
  * Reads `text` in a dayjs format, strictly. Fields the format leaves out come from `ref` (the chart's today) as
@@ -73,24 +95,52 @@ const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 export const parse = (text: string, template: string, ref: number): number | undefined => {
   const tpl = template || DEFAULT
   const sets: Array<(r: Read, v: string) => unknown> = []
-  let [source, last] = ["", 0]
+  let [source, last, varRun] = ["", 0, 0]
   for (const m of tpl.matchAll(TOKENS)) {
     const read = READ[m[0]]
     if (m[1] === undefined && read === undefined) return undefined
-    source += escape(tpl.slice(last, m.index)) + (m[1] === undefined ? `(${read?.[0]})` : escape(m[1]))
+    const gap = tpl.slice(last, m.index)
+    varRun = m[1] === undefined && VAR.has(m[0]) ? (gap === "" ? varRun + 1 : 1) : 0
+    if (varRun > 6) return undefined
+    source += escape(gap) + (m[1] === undefined ? `(${read?.[0]})` : escape(m[1]))
     if (m[1] === undefined && read !== undefined) sets.push(read[1])
     last = m.index + m[0].length
   }
   const found = new RegExp(`^${source}${escape(tpl.slice(last))}$`).exec(text)
   if (found === null) return undefined
-  const r: Read = { y: 0, mo: 0, d: 0, h: 0, mi: 0, s: 0, ms: 0, zone: 0 }
+  const r: Read = { h: 0, mi: 0, s: 0, ms: 0, zone: 0 }
   sets.forEach((set, i) => set(r, found[i + 1] ?? ""))
+  if (r.bad === true) return undefined
   const now = fields(ref)
   if (r.pm === true && r.h < 12) r.h += 12
   else if (r.pm === false && r.h === 12) r.h = 0
-  const [mo, d] = [r.y && !r.mo ? 0 : r.mo > 0 ? r.mo - 1 : now.mo, r.d || (!r.y && !r.mo ? now.d : 1)]
-  const t = r.stamp ?? utc(r.y || now.y, mo, d, r.h, r.mi, r.s, r.ms) - r.zone * MINUTE
-  return valid(t) && (r.zoned === true || format(t, tpl) === text) ? t : undefined
+  const noCal = r.y === undefined && r.mo === undefined && r.d === undefined
+  const mo = r.mo !== undefined ? r.mo - 1 : r.q !== undefined ? (r.q - 1) * 3 : r.y !== undefined ? 0 : now.mo
+  const d = r.d !== undefined
+    ? r.d
+    : noCal && r.q === undefined
+    ? now.d + (r.wd === undefined ? 0 : r.wd - now.wd)
+    : 1
+  const local = r.stamp !== undefined
+    ? r.stamp + r.zone * MINUTE
+    : noCal && (r.isoYear !== undefined || r.isoWeek !== undefined)
+    ? isoDate(r.isoYear ?? Number(d3("%G")(ref)), r.isoWeek ?? 1, r.wd) + r.h * HOUR + r.mi * MINUTE + r.s * SECOND +
+      r.ms
+    : utc(r.y ?? now.y, mo, d, r.h, r.mi, r.s, r.ms)
+  const t = r.stamp ?? local - r.zone * MINUTE
+  if (!valid(t) || !valid(local)) return undefined
+  const f = fields(local)
+  let gi = 0
+  const check = tpl.replace(TOKENS, (token: string, literal: string | undefined) => {
+    if (literal !== undefined) return literal
+    const raw = found[++gi] ?? ""
+    if (token === "Z" || token === "ZZ") return raw
+    if (token === "X" && Math.round(Number.parseFloat(raw) * 1000) === t) return raw
+    if (token === "x" && Number(raw) === t) return raw
+    const spec = D3[token]
+    return spec === undefined ? OWN[token]?.(f) ?? token : d3(spec)(local)
+  })
+  return check === text ? t : undefined
 }
 
 /**
@@ -98,37 +148,42 @@ export const parse = (text: string, template: string, ref: number): number | und
  * `new Date(text)` there): ISO dates and times, and `YYYY/MM/DD`, in UTC.
  */
 export const loose = (text: string): number | undefined => {
-  const m = /^(\d{4})[-/](\d\d?)[-/](\d\d?)(?:[T ](\d\d?):(\d\d)(?::(\d\d)(?:\.(\d{1,3}))?)?)?\s*(Z|[+-]\d\d:?\d\d)?$/
+  const m = /^(\d{4})([-/])(\d\d?)\2(\d\d?)(?:[T ](\d\d?):(\d\d)(?::(\d\d)(?:\.(\d{1,3}))?)?)?\s*(Z|[+-]\d\d:?\d\d)?$/
     .exec(text.trim())
   if (m === null) return undefined
+  const z = zone(m[9] ?? "")
+  if (z === undefined) return undefined
   const n = (i: number) => Number(m[i] ?? 0)
-  const t = utc(n(1), n(2) - 1, n(3), n(4), n(5), n(6), Number((m[7] ?? "0").padEnd(3, "0"))) -
-    zone(m[8] ?? "") * MINUTE
-  const late = n(3) > fields(utc(n(1), n(2), 0)).d || n(4) > 24 || n(5) > 59 || n(6) > 59
-  return n(2) < 1 || n(2) > 12 || n(3) < 1 || late ? undefined : t
+  const [y, mo, d, h, mi, s, ms] = [n(1), n(3), n(4), n(5), n(6), n(7), Number((m[8] ?? "0").padEnd(3, "0"))]
+  const badH = h > 24 || (h === 24 && (mi !== 0 || s !== 0 || ms !== 0))
+  if (mo < 1 || mo > 12 || d < 1 || d > fields(utc(y, mo, 0)).d || badH || mi > 59 || s > 59) return undefined
+  const t = utc(y, mo - 1, d, h, mi, s, ms) - z * MINUTE
+  return valid(t) ? t : undefined
 }
 
 const FIXED: Readonly<Record<string, number>> = { ms: 1, s: SECOND, m: MINUTE, h: HOUR }
 
 /** `t` plus a duration, as dayjs adds it: days and weeks rounded to whole days, months and years by the calendar. */
 export const add = (t: number, value: number, unit: string): number | undefined => {
-  let out = t + value * (FIXED[unit] ?? 0)
-  if (unit === "d" || unit === "w") out = t + Math.round(value * (unit === "w" ? 7 : 1)) * DAY
+  let out: number
+  const fixed = FIXED[unit]
+  if (fixed !== undefined) out = t + Math.round(value * fixed)
+  else if (unit === "d" || unit === "w") out = t + Math.round(value * (unit === "w" ? 7 : 1)) * DAY
   else if (unit === "M" || unit === "y") {
     const f = fields(t)
     const first = fields(
-      utc(f.y + (unit === "y" ? Math.trunc(value) : 0), f.mo + (unit === "M" ? Math.trunc(value) : 0), 1)
+      utc(f.y + (unit === "y" ? Math.round(value) : 0), f.mo + (unit === "M" ? Math.round(value) : 0), 1)
     )
     const days = fields(utc(first.y, first.mo + 1, 0)).d
     out = utc(first.y, first.mo, Math.min(f.d, days), f.h, f.mi, f.s, f.ms)
-  }
+  } else return undefined
   return valid(out) ? out : undefined
 }
 
 /** Whether a day is left out of the work, as Mermaid's `isInvalidDate` decides: includes first, then excludes. */
 export const excluder = (model: Gantt, template: string): ((t: number) => boolean) | undefined => {
   if ((model.excludes ?? []).length === 0) return undefined
-  const lower = (list: ReadonlyArray<string> | undefined) => new Set((list ?? []).map((e) => e.toLowerCase()))
+  const lower = (list: ReadonlyArray<string> | undefined) => new Set((list ?? []).map((e) => e.trim().toLowerCase()))
   const [excludes, includes, weekend] = [
     lower(model.excludes),
     lower(model.includes),
@@ -136,8 +191,9 @@ export const excluder = (model: Gantt, template: string): ((t: number) => boolea
   ]
   return (t) => {
     const [own, iso, wd] = [format(t, template).toLowerCase(), format(t, "YYYY-MM-DD"), fields(t).wd]
-    if (includes.has(own) || includes.has(iso)) return false
+    const day = (WEEKDAYS[wd] ?? "").toLowerCase()
+    if (includes.has(own) || includes.has(iso) || includes.has(day)) return false
     const off = excludes.has("weekends") && ((wd || 7) === weekend || (wd || 7) === weekend + 1)
-    return off || excludes.has((WEEKDAYS[wd] ?? "").toLowerCase()) || excludes.has(own) || excludes.has(iso)
+    return off || excludes.has(day) || excludes.has(own) || excludes.has(iso)
   }
 }

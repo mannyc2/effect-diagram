@@ -10,26 +10,18 @@
  *
  *   bun bench/audit/audit.ts --out <dir> (--corpus <type> | --inputs <dir of .mmd>) [--limit N]
  *       [--worktree <path>] [--probe <probe.ts>]     draw with a probe's drawAt (default: this worktree, rewrite.ts)
- *       [--today [<worktree>]]                         draw with today's CLI (`draw --room`), as draw-today.py did
  *       [--chrome <path>]                              Chrome (default: bench/local.json `chrome`, else macOS's)
  *       [--skip-draw] [--skip-measure]
  */
 import * as fs from "node:fs"
 import * as os from "node:os"
 import * as path from "node:path"
+import { flag, hasFlag, home, localConfig } from "../lib/cli.ts"
 import { makeContext, probeOf } from "../lib/context.ts"
+import { loadCorpus } from "../lib/corpus.ts"
 import { ROOT } from "../lib/workspace.ts"
 
-const argv = process.argv.slice(2)
-const flag = (name: string): string | undefined => {
-  const at = argv.indexOf(name)
-  const next = at >= 0 ? argv[at + 1] : undefined
-  return next === undefined || next.startsWith("--") ? (at >= 0 ? "" : undefined) : next
-}
-const home = (p: string): string => path.resolve(p.replace(/^~(?=\/|$)/, os.homedir()))
-const local = fs.existsSync(path.join(ROOT, "bench/local.json"))
-  ? JSON.parse(fs.readFileSync(path.join(ROOT, "bench/local.json"), "utf8"))
-  : {}
+const local = localConfig()
 const OUT = home(flag("--out") ?? path.join(ROOT, "bench/runs/audit"))
 const CHROME = flag("--chrome") || local.chrome || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 const FONTS = path.join(ROOT, "packages/effect-diagram/fonts")
@@ -41,10 +33,7 @@ fs.mkdirSync(inputsDir, { recursive: true })
 const limit = Number(flag("--limit") || Infinity)
 const corpusType = flag("--corpus")
 if (corpusType) {
-  const corpus = JSON.parse(fs.readFileSync(path.join(ROOT, "bench/fixtures/corpus.json"), "utf8")).files as Record<
-    string,
-    Array<string>
-  >
+  const corpus = loadCorpus().files
   const texts = corpus[`${corpusType}-docs.json`] ?? []
   if (texts.length === 0) throw new Error(`no ${corpusType}-docs.json in the corpus`)
   texts.slice(0, limit).forEach((text, at) =>
@@ -63,71 +52,43 @@ const put = (variant: string, name: string, svg: string): void => {
 }
 
 // --- 2. Draw ----------------------------------------------------------------------------------------------------
-const today = argv.includes("--today")
-if (!argv.includes("--skip-draw")) {
+if (!hasFlag("--skip-draw")) {
   const log: Array<unknown> = []
-  if (today) {
-    const wt = home(flag("--today") || local.pinned || "~/Documents/effect-diagram-pinned-main")
-    for (const name of names) {
-      for (const [variant, width] of VARIANTS) {
-        const out = path.join(OUT, "draw", variant, `${name}.svg`)
-        fs.mkdirSync(path.dirname(out), { recursive: true })
-        const ran = Bun.spawnSync([
-          process.execPath,
-          "--conditions=@effect-diagram/source",
-          "src/cli/main.ts",
-          "draw",
-          path.join(inputsDir, `${name}.mmd`),
-          ...(width === undefined ? [] : ["--room", String(width)]),
-          "-o",
-          out
-        ], { cwd: wt, stdout: "pipe", stderr: "pipe" })
-        log.push({
-          name,
-          variant,
-          width,
-          exit: ran.exitCode,
-          said: `${ran.stdout.toString()}${ran.stderr.toString()}`.slice(-600)
-        })
-      }
+  const worktree = home(flag("--worktree") || ROOT)
+  const probeFile = home(flag("--probe") || path.join(ROOT, "bench/probes/rewrite.ts"))
+  const config = JSON.parse(fs.readFileSync(path.join(ROOT, "bench/configs/rewrite.json"), "utf8"))
+  const ctx = makeContext({
+    worktree,
+    packageDir: path.resolve(worktree, config.packageDir ?? "."),
+    runtime: "bun",
+    from: "source",
+    conditions: config.sourceConditions ?? []
+  })
+  const probe = probeOf(await import(probeFile))
+  if (probe.drawAt === undefined) throw new Error(`${probeFile} has no drawAt`)
+  const drawAt = await probe.drawAt(ctx).catch((error: unknown) => {
+    if (error instanceof Error && error.name === "Unsupported") {
+      console.log(`audit: unsupported, nothing to draw yet (${error.message})`)
+      process.exit(0)
     }
-  } else {
-    const worktree = home(flag("--worktree") || ROOT)
-    const probeFile = home(flag("--probe") || path.join(ROOT, "bench/probes/rewrite.ts"))
-    const config = JSON.parse(fs.readFileSync(path.join(ROOT, "bench/configs/rewrite.json"), "utf8"))
-    const ctx = makeContext({
-      worktree,
-      packageDir: path.resolve(worktree, config.packageDir ?? "."),
-      runtime: "bun",
-      from: "source",
-      conditions: config.sourceConditions ?? []
-    })
-    const probe = probeOf(await import(probeFile))
-    if (probe.drawAt === undefined) throw new Error(`${probeFile} has no drawAt`)
-    const drawAt = await probe.drawAt(ctx).catch((error: unknown) => {
-      if (error instanceof Error && error.name === "Unsupported") {
-        console.log(`audit: unsupported, nothing to draw yet (${error.message})`)
-        process.exit(0)
+    throw error
+  })
+  for (const name of names) {
+    const text = fs.readFileSync(path.join(inputsDir, `${name}.mmd`), "utf8")
+    for (const [variant, width] of VARIANTS) {
+      const drawn = drawAt(text, width === undefined ? {} : { width })
+      if (drawn === undefined) {
+        log.push({ name, variant, width, drawn: false })
+        continue
       }
-      throw error
-    })
-    for (const name of names) {
-      const text = fs.readFileSync(path.join(inputsDir, `${name}.mmd`), "utf8")
-      for (const [variant, width] of VARIANTS) {
-        const drawn = drawAt(text, width === undefined ? {} : { width })
-        if (drawn === undefined) {
-          log.push({ name, variant, width, drawn: false })
-          continue
+      put(variant, name, drawn.svg)
+      if (variant === "default") {
+        for (const scheme of ["dark", "auto"] as const) {
+          const other = drawAt(text, { scheme })
+          if (other !== undefined) put(scheme, name, other.svg)
         }
-        put(variant, name, drawn.svg)
-        if (variant === "default") {
-          for (const scheme of ["dark", "auto"] as const) {
-            const other = drawAt(text, { scheme })
-            if (other !== undefined) put(scheme, name, other.svg)
-          }
-        }
-        log.push({ name, variant, width, form: drawn.form ?? null, problems: drawn.problems ?? [] })
       }
+      log.push({ name, variant, width, form: drawn.form ?? null, problems: drawn.problems ?? [] })
     }
   }
   fs.writeFileSync(path.join(OUT, "draw/log.json"), `${JSON.stringify(log, null, 1)}\n`)
@@ -139,7 +100,7 @@ const drawnNames = fs.existsSync(path.join(OUT, "draw/default"))
 
 // --- 3. Measure in Chrome (s4's measure.ts) ---------------------------------------------------------------------
 const rawFile = path.join(OUT, "metrics-raw.json")
-if (!argv.includes("--skip-measure")) {
+if (!hasFlag("--skip-measure")) {
   const puppeteer = (await import("puppeteer-core")).default
   const PAGE = `<!doctype html><html><head><meta charset="utf-8"><style>
 body{margin:0;padding:0} .c{margin:0 0 48px 0} .fit svg{width:100%;height:auto;display:block} .nat{overflow-x:auto} .nat svg{display:block}
@@ -175,7 +136,7 @@ body{margin:0;padding:0} .c{margin:0 0 48px 0} .fit svg{width:100%;height:auto;d
     C(`r${w}n`, `room${w}`, w, "nat")
   ])
   const ONE = [C("d1440n", "default", 1440, "nat")]
-  const forceFont = !today
+  const forceFont = true
   const light = { scheme: "light", pageBg: "#ffffff", pageBgRgb: "rgb(255, 255, 255)" }
   const dark = { scheme: "dark", pageBg: "#18181b", pageBgRgb: "rgb(24, 24, 27)" }
   const RUNS: Array<any> = [

@@ -1,12 +1,6 @@
 /**
  * Tree view, part 4 of 4: the Mermaid grammar and codec. `treeView-beta`, then an entry a line, indented under its
- * directory or drawn with `├──`, `└──` and `│` as `tree` prints them; a name bare or quoted (`"..."`, `'...'`), a
- * closing slash for a directory, then `:::class`, `icon(pack:name)` and `## a note`; `title`, `accTitle:` and
- * `accDescr:` before the first entry. An `icon(...)` is kept as written (`icon(none)` is none); the front matter's
- * icon settings (`showIcons` and the rest) pick icons the drawing does not draw, so they are said `lossy`.
- *
- * Ids: the name made a part id (characters other than letters, digits, `_`, `.` and `-` become `_`; a repeat gets
- * `_2`, `_3`), the name kept when it differs. The text has no ids, so the writer cannot keep a model's own.
+ * directory or drawn with `├──`, `└──` and `│` as `tree` prints them.
  *
  * Portions ported from Pele 1.13.0 (src/diagrams/treeview/parser.ts, boxDrawing.ts), Copyright (c) 2026 kepano, MIT
  * License; the licence's text is in test/corpus/LICENSE-pele.
@@ -14,21 +8,17 @@
  * @since 1.0.0
  */
 import * as Grammar from "../../Grammar.ts"
-import * as Tree from "../../internal/treeReader.ts"
+import * as R from "../../internal/mermaid/index.ts"
 import * as Mermaid from "../../Mermaid.ts"
 import { TreeView } from "./index.ts"
 import type { TreeView as Model } from "./model.ts"
 
 type Entry = { -readonly [K in keyof Model["entries"][number]]: Model["entries"][number][K] }
-type P = Grammar.Pattern<Model>
+type State = R.TreeState<Entry>
 
-const stateOf = /*#__PURE__*/ Tree.state<Entry>()
-
-/** A name, quoted or bare up to its first annotation, then the annotations. */
 const LINE = /^(?:("[^"]*"|'[^']*')|(.+?))((?:\s+(?::::\s*[A-Za-z_][\w-]*|icon\([\w-]*(?::[\w-]+)?\)|##.*))*)$/s
 const ANNOTATION = /:::\s*([A-Za-z_][\w-]*)|icon\(([^)]*)\)|##(.*)/g
 const META = /^(?:title\s|accTitle\s*:|(accDescr)\s*:)\s*(.*)$/
-/** A name the bare form would read otherwise: quotes, an annotation, a title line, blanks at either end. */
 const QUOTE = /^["']|^icon\(|^:::|^##|^(?:title\s|acc(?:Title|Descr)\s*:)|\s(?::::|icon\(|##)|^\s|\s$|^$/
 const BRANCH = /[└┗├┣]/
 
@@ -59,34 +49,30 @@ const annotate = (e: Entry, marks: string): void => {
   }
 }
 
-const header: P = { pattern: "treeView-beta", slots: {}, read: (m) => m }
-
-const entry: P = {
+const entry: Grammar.Pattern<State> = {
   pattern: "{s:Rest}",
-  slots: {},
-  read: (m, v, cx) => {
-    const s = stateOf(cx)
+  read: (s, v, cx) => {
     const t = String(v["s"] ?? "")
     const meta = s.items.length === 0 ? META.exec(t) : null
     if (meta !== null) {
-      return meta[1] === undefined ? { ...m, title: meta[2] ?? "" } : { ...m, description: meta[2] ?? "" }
+      if (meta[1] === undefined) s.title = meta[2] ?? ""
+      else s.description = meta[2] ?? ""
+      return
     }
     const [, quoted, bare = "", marks = ""] = LINE.exec(t) ?? []
     const written = quoted === undefined ? bare.trim() : quoted.slice(1, -1)
     const name = written.endsWith("/") ? written.slice(0, -1) : written
-    const [id, parent] = Tree.push(s, cx.span.column - 1, name)
+    const [id, parent] = R.pushTree(s, cx.span.column - 1, name)
     const e: Entry = { id }
     if (name !== id) e.name = name
     if (parent !== undefined) e.parent = parent
     if (written.endsWith("/")) e.kind = "directory"
     annotate(e, marks)
-    s.items.push(e)
-    return { ...m, entries: s.items }
+    cx.track("entries", s.items.push(e) - 1)
   }
 }
 
-/** The written line: the name (quoted when the bare form would read otherwise), then its annotations. */
-const text = (e: Entry): string => {
+const textOf = (e: Entry): string => {
   const name = `${e.name ?? e.id}${e.kind === "directory" ? "/" : ""}`
   const written = QUOTE.test(name) ? (name.includes("\"") ? `'${name}'` : `"${name}"`) : name
   const c = e.class === undefined ? "" : ` :::${e.class}`
@@ -94,20 +80,21 @@ const text = (e: Entry): string => {
 }
 
 /** The tree view grammar: `treeView-beta`, an entry a line indented under its directory or drawn with box lines. */
-export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model>({
+export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model, State>({
   keyword: "treeView-beta",
-  empty: () => ({ entries: [] }),
-  patterns: [header, entry],
+  init: R.initTree,
+  header: /*#__PURE__*/ R.header("treeView-beta"),
+  patterns: [entry],
   lines,
-  writeFront: (m) => Tree.front(m),
-  rows: (m, report) => [{
-    pattern: header,
-    values: {},
-    children: Tree.treeRows<Model, Entry>(m.entries, (e, walk, next) => {
-      Tree.checkId(next(e.name ?? e.id), e.id, "entries", report)
-      return { pattern: entry, values: { s: text(e) }, children: walk() }
-    })
-  }]
+  finish: (s) => ({ ...R.plainFront(s), entries: s.items }),
+  writeFront: R.plainFront,
+  write: (m, w, report) =>
+    w.block("treeView-beta", () =>
+      R.writeTree(m.entries, (e, kids, hasKids, next) => {
+        R.checkId(next(e.name ?? e.id), e.id, "entries", report)
+        if (hasKids) w.block(textOf(e), kids)
+        else w.line(textOf(e))
+      }))
 })
 
 export const mermaid = /*#__PURE__*/ Mermaid.make(TreeView, grammar)

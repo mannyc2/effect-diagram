@@ -1,68 +1,58 @@
 /**
  * Quadrant chart, part 4 of 4: the Mermaid grammar and codec. `quadrantChart`, `title`, `accTitle`, `accDescr`,
- * `x-axis` and `y-axis` (`low --> high`; a dangling arrow is kept on the low end's words, as Mermaid writes it),
- * `quadrant-1` to `quadrant-4` (top right, top left, bottom left, bottom right), points (`Name: [x, y]`, a class
- * after `:::`, then `radius`, `color`, `stroke-color` and `stroke-width` styles) and `classDef`. Front matter's
- * `config.quadrantChart` gives the chart's width and height (`chartWidth`, `chartHeight`); the rest of Mermaid's
- * quadrant config and theme (paddings, font sizes, fills) is reported `lossy`: looks set those.
- *
- * What Mermaid's quadrant chart cannot read back is written with an `unsupported` error: words that need quotes and
- * hold a double quote (or start with a backquote, or have spaces at their ends), a class name of other than word
- * characters, a colour not in hex, a radius or stroke width that is not whole, a class with no style, and an axis
- * with a high end and no low one.
+ * `x-axis`/`y-axis`, `quadrant-1..4`, points (`Name: [x, y]` with `:::class` and styles), `classDef`, and
+ * `config.quadrantChart` front matter.
  *
  * @since 1.0.0
  */
 import * as Grammar from "../../Grammar.ts"
-import * as Text from "../../internal/chartText.ts"
+import * as R from "../../internal/mermaid/index.ts"
 import * as Mermaid from "../../Mermaid.ts"
 import { QUADRANTS } from "./draw.ts"
 import { QuadrantChart as QuadrantType } from "./index.ts"
 import type { QuadrantChart, Style } from "./model.ts"
 
 type P = Grammar.Pattern<QuadrantChart>
+type Cx = Grammar.Context<QuadrantChart>
 type Ends = NonNullable<QuadrantChart["xAxis"]>
+
 const HEX = /^#(?:[\dA-Fa-f]{6}|[\dA-Fa-f]{3})$/
-/** A point: its name (quoted or bare), a class, the brackets, then styles. */
 const POINT = /^("[^"]*"|.*?)(?::::(\w+))?\s*:\s*\[\s*([^,\]]*?)\s*,\s*([^\]]*?)\s*\](.*)$/s
 const UNIT = /^(?:\d+(?:\.\d*)?|\.\d+)$/
-/** What Mermaid's lexer takes as a keyword wherever a word starts. */
 const KEYWORD = /(?:^|[^a-z])(?:title|acc(?:title|descr)|classdef|quadrantchart|quadrant-[1-4]|[xy]-axis)/i
 
-const unquote = (s: string) => /^"`([\s\S]*)`"$/.exec(s)?.[1] ?? /^"([^"]*)"$/.exec(s)?.[1] ?? s
-const unsupported = (report: Grammar.Report, message: string) =>
-  report({ code: "unsupported", severity: "error", at: "", message: `Mermaid's quadrant chart reads no ${message}` })
+const strip = (s: string) => /^"`([\s\S]*)`"$/.exec(s)?.[1] ?? /^"([^"]*)"$/.exec(s)?.[1] ?? s
+const bad = (report: Grammar.Report, message: string) =>
+  R.unsupported(report, `Mermaid's quadrant chart reads no ${message}`)
 
-/** Words as Mermaid reads them: bare when they are words, else quoted. */
 const words = (s: string, report: Grammar.Report) => {
   if (/^[\p{L}\p{N}]+(?:[ -]+[\p{L}\p{N}]+)*$/u.test(s) && !KEYWORD.test(s)) return s
-  if (s === "" || /["\n]|^[`\s]|\s$/.test(s)) unsupported(report, Text.quote(s))
+  if (s === "" || /["\n]|^[`\s]|\s$/.test(s)) bad(report, R.chartQuote(s))
   return `"${s}"`
 }
 
-/** Mermaid's point styles: `radius: 10, color: #ff3300, stroke-color: #10f0f0, stroke-width: 5px`. */
-const styles = (s: string): Style =>
-  s.trim() === "" ? {} : s.split(",").reduce((st: Style, kv) => {
+const styles = (s: string, cx: Cx): Style | undefined => {
+  if (s.trim() === "") return {}
+  let st: Style = {}
+  for (const kv of s.split(",")) {
     const [, k = "", v = ""] = /^\s*([\w-]+)\s*:\s*(\S*?)\s*$/.exec(kv) ?? []
     const hex = HEX.test(v) || HEX.test(`#${v}`) ? (v.startsWith("#") ? v : `#${v}`) : undefined
-    if (k === "radius" && /^\d+$/.test(v)) return { ...st, radius: Number(v) }
-    if (k === "color" && hex !== undefined) return { ...st, color: hex }
-    if (k === "stroke-color" && hex !== undefined) return { ...st, strokeColor: hex }
-    if (k === "stroke-width" && /^\d+px$/.test(v)) return { ...st, strokeWidth: parseInt(v, 10) }
-    throw new Error(`not a style: ${kv.trim()}`)
-  }, {})
+    if (k === "radius" && /^\d+$/.test(v)) st = { ...st, radius: Number(v) }
+    else if (k === "color" && hex !== undefined) st = { ...st, color: hex }
+    else if (k === "stroke-color" && hex !== undefined) st = { ...st, strokeColor: hex }
+    else if (k === "stroke-width" && /^\d+px$/.test(v)) st = { ...st, strokeWidth: parseInt(v, 10) }
+    else return void cx.fail(`not a style: ${kv.trim()}`)
+  }
+  return st
+}
 
-const written = (st: Style, report: Grammar.Report) => {
-  const whole = (n: number | undefined, what: string) => {
-    if (n !== undefined && !Number.isInteger(n)) unsupported(report, `${what} ${n}; it takes whole px`)
+const formatStyle = (st: Style, report: Grammar.Report) => {
+  if (st.radius !== undefined && !Number.isInteger(st.radius)) bad(report, `radius ${st.radius}; it takes whole px`)
+  if (st.strokeWidth !== undefined && !Number.isInteger(st.strokeWidth)) {
+    bad(report, `stroke width ${st.strokeWidth}; it takes whole px`)
   }
-  const hex = (c: string | undefined) => {
-    if (c !== undefined && !HEX.test(c)) unsupported(report, `colour ${c}; it takes #hex`)
-  }
-  whole(st.radius, "radius")
-  whole(st.strokeWidth, "stroke width")
-  hex(st.color)
-  hex(st.strokeColor)
+  if (st.color !== undefined && !HEX.test(st.color)) bad(report, `colour ${st.color}; it takes #hex`)
+  if (st.strokeColor !== undefined && !HEX.test(st.strokeColor)) bad(report, `colour ${st.strokeColor}; it takes #hex`)
   return [
     ...(st.radius === undefined ? [] : [`radius: ${st.radius}`]),
     ...(st.color === undefined ? [] : [`color: ${st.color}`]),
@@ -71,93 +61,88 @@ const written = (st: Style, report: Grammar.Report) => {
   ].join(", ")
 }
 
-const header: P = { pattern: "quadrantChart", slots: {}, read: (m) => m, print: () => [{}] }
-
 const axis: P = {
   pattern: "{axis:Word} {rest:Rest}",
   slots: { axis: { _tag: "Word", of: ["x-axis", "y-axis"] } },
-  read: (m, v) => {
-    const [low = "", high, more] = String(v["rest"]).split(/\s*--+>\s*/).map((s) => unquote(s.trim()))
-    if (more !== undefined) throw new Error(`an axis has two ends: ${v["rest"]}`)
+  read: (m, v, cx) => {
+    const [low = "", high, more] = String(v["rest"]).split(/\s*--+>\s*/).map((s) => strip(s.trim()))
+    if (more !== undefined) return cx.fail(`an axis has two ends: ${v["rest"]}`)
     const ends: Ends = {
       ...(low === "" ? {} : { low: high === "" ? `${low} →` : low }),
       ...(high === undefined || high === "" ? {} : { high })
     }
     return v["axis"] === "x-axis" ? { ...m, xAxis: ends } : { ...m, yAxis: ends }
-  },
-  print: (m, report) =>
-    ([["x-axis", m.xAxis], ["y-axis", m.yAxis]] as const).flatMap(([name, a]) => {
-      if (a === undefined || (a.low === undefined && a.high === undefined)) return []
-      if (a.low === undefined) unsupported(report, `${name} with a high end and no low one`)
-      const low = a.low === undefined ? "\"\"" : words(a.low, report)
-      return [{ axis: name, rest: a.high === undefined ? low : `${low} --> ${words(a.high, report)}` }]
-    })
+  }
 }
 
 const quadrant: P = {
   pattern: "quadrant-{n:Word} {rest:Rest}",
   slots: { n: { _tag: "Word", of: ["1", "2", "3", "4"] } },
   read: (m, v) => {
-    const name = unquote(String(v["rest"]).trim())
+    const name = strip(String(v["rest"]).trim())
     const q = QUADRANTS[Number(v["n"]) - 1] ?? "topRight"
     return name === "" ? m : { ...m, quadrants: { ...m.quadrants, [q]: name } }
-  },
-  print: (m, report) =>
-    QUADRANTS.flatMap((q, i) => {
-      const name = m.quadrants?.[q]
-      return name === undefined ? [] : [{ n: String(i + 1), rest: words(name, report) }]
-    })
+  }
 }
 
-const classDef: P = {
-  pattern: "classDef {rest:Rest}",
-  slots: {},
-  read: (m, v) => {
-    const [, name = "", rest = ""] = /^(\S+)\s+(.*)$/s.exec(String(v["rest"])) ?? []
-    if (rest.trim() === "") throw new Error(`a class needs a name and styles: ${v["rest"]}`)
-    return { ...m, classes: { ...m.classes, [name]: styles(rest) } }
-  },
-  print: (m, report) =>
-    Object.entries(m.classes ?? {}).map(([name, st]) => {
-      if (!/^\w+$/.test(name)) unsupported(report, `class name ${name}; a point names only word characters`)
-      if (Object.keys(st).length === 0) unsupported(report, `class ${name} with no style`)
-      return { rest: `${name} ${written(st, report)}` }
-    })
-}
+const classDef: P = /*#__PURE__*/ R.rest("classDef", (m, raw, cx) => {
+  const [, name = "", rest = ""] = /^(\S+)\s+(.*)$/s.exec(raw) ?? []
+  if (rest.trim() === "") return cx.fail(`a class needs a name and styles: ${raw}`)
+  const st = styles(rest, cx)
+  return st === undefined ? undefined : { ...m, classes: { ...m.classes, [name]: st } }
+})
 
-const point: P = {
-  pattern: "{rest:Rest}",
-  slots: {},
-  read: (m, v) => {
-    const [, name = "", cls, x = "", y = "", rest = ""] = POINT.exec(String(v["rest"])) ?? []
-    const label = unquote(name.trim())
-    if (label === "" || !UNIT.test(x) || !UNIT.test(y) || Number(x) > 1 || Number(y) > 1) {
-      throw new Error(`not a point (a name, then [x, y] from 0 to 1): ${String(v["rest"]).slice(0, 60)}`)
-    }
-    const p = { label, x: Number(x), y: Number(y), ...(cls === undefined ? {} : { class: cls }), ...styles(rest) }
-    return { ...m, points: [...m.points, p] }
-  },
-  print: (m, report) =>
-    m.points.map((p) => {
-      if (p.class !== undefined && !/^\w+$/.test(p.class)) unsupported(report, `class name ${p.class}`)
-      const st = written(p, report)
-      const cls = p.class === undefined ? "" : `:::${p.class}`
-      return { rest: `${words(p.label, report)}${cls}: [${Text.written(p.x)}, ${Text.written(p.y)}]${st && ` ${st}`}` }
-    })
-}
+const point: P = /*#__PURE__*/ R.stmt((m, raw, cx) => {
+  const [, name = "", cls, x = "", y = "", rest = ""] = POINT.exec(raw) ?? []
+  const label = strip(name.trim())
+  if (label === "" || !UNIT.test(x) || !UNIT.test(y) || Number(x) > 1 || Number(y) > 1) {
+    return cx.fail(`not a point (a name, then [x, y] from 0 to 1): ${raw.slice(0, 60)}`)
+  }
+  const st = styles(rest, cx)
+  if (st === undefined) return
+  return { ...m, points: [...m.points, { label, x: Number(x), y: Number(y), ...(cls && { class: cls }), ...st }] }
+})
 
 /** The quadrant chart grammar. */
 export const grammar: Grammar.Grammar<QuadrantChart> = /*#__PURE__*/ Grammar.make<QuadrantChart>({
   keyword: "quadrantChart",
   empty: () => ({ points: [] }),
+  header: /*#__PURE__*/ R.header("quadrantChart"),
   // dprint-ignore
-  patterns: [header, /*#__PURE__*/ Text.title(), /*#__PURE__*/ Text.accTitle(), /*#__PURE__*/ Text.accDescr(), axis, quadrant, classDef, point],
-  readFront: (m, path, value) =>
-    (path === "config.quadrantChart.chartWidth" || path === "config.quadrantChart.chartHeight") &&
-      typeof value === "number" && value >= 1
-      ? path.endsWith("Width") ? { ...m, width: value } : { ...m, height: value }
-      : undefined,
-  writeFront: (m) => Text.front(m, "quadrantChart", { chartWidth: m.width, chartHeight: m.height })
+  patterns: [/*#__PURE__*/ R.title(), /*#__PURE__*/ R.accTitle(true), /*#__PURE__*/ R.accDescr(true), axis, quadrant, classDef, point],
+  front: {
+    section: "quadrantChart",
+    fields: {
+      chartWidth: /*#__PURE__*/ R.num("width", { min: 1 }),
+      chartHeight: /*#__PURE__*/ R.num("height", { min: 1 })
+    },
+    write: (m) => R.chartFront(m)
+  },
+  write: (m, w, report) => {
+    w.line("quadrantChart")
+    R.writeChartMeta(m, w)
+    for (const [name, a] of [["x-axis", m.xAxis], ["y-axis", m.yAxis]] as const) {
+      if (a === undefined || (a.low === undefined && a.high === undefined)) continue
+      if (a.low === undefined) bad(report, `${name} with a high end and no low one`)
+      const low = a.low === undefined ? "\"\"" : words(a.low, report)
+      w.line(`${name} ${a.high === undefined ? low : `${low} --> ${words(a.high, report)}`}`)
+    }
+    QUADRANTS.forEach((q, i) => {
+      const name = m.quadrants?.[q]
+      if (name !== undefined) w.line(`quadrant-${i + 1} ${words(name, report)}`)
+    })
+    for (const [name, st] of Object.entries(m.classes ?? {})) {
+      if (!/^\w+$/.test(name)) bad(report, `class name ${name}; a point names only word characters`)
+      if (Object.keys(st).length === 0) bad(report, `class ${name} with no style`)
+      w.line(`classDef ${name} ${formatStyle(st, report)}`)
+    }
+    for (const p of m.points) {
+      if (p.class !== undefined && !/^\w+$/.test(p.class)) bad(report, `class name ${p.class}`)
+      const st = formatStyle(p, report)
+      const cls = p.class === undefined ? "" : `:::${p.class}`
+      w.line(`${words(p.label, report)}${cls}: [${R.written(p.x)}, ${R.written(p.y)}]${st && ` ${st}`}`)
+    }
+  }
 })
 
 /** `quadrantChart` text in and out. */

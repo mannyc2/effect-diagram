@@ -1,4 +1,6 @@
 /** The headline numbers of a measure.ts run, by key: what report.ts tabulates and measure.ts prints at the end. */
+import { formatMs } from "./md.ts"
+
 const ok = (m: any): boolean => m !== undefined && m.status === "ok"
 
 export interface Headline {
@@ -121,7 +123,7 @@ export const headline = (r: any): Array<Headline> => {
 /** A headline value as text: milliseconds by size, other units with thousands separators. */
 export const formatHeadline = (h: Pick<Headline, "unit">, v: number | undefined): string => {
   if (v === undefined) return "n/a"
-  if (h.unit === "ms") return v < 0.1 ? `${v.toFixed(4)} ms` : v < 10 ? `${v.toFixed(3)} ms` : `${v.toFixed(1)} ms`
+  if (h.unit === "ms") return formatMs(v)
   const digits = h.unit === "MB" ? 3 : h.unit === "s" || h.unit === "kB" ? 1 : 0
   return `${v.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits })} ${h.unit}`
 }

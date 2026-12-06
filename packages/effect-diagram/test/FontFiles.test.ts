@@ -14,6 +14,53 @@ const font = (family: string): Text.Font => ({ family, size: 14 })
 const fonts = (paths: Record<string, string>) =>
   Effect.provide(Effect.service(Text.Fonts), Layer.provide(FontFiles.layer(paths), files))
 
+/** Builds a minimal synthetic SFNT font file with customizable `head`/`hhea`/`hmtx`/`cmap` tables for S4/S6 tests. */
+const makeSfnt = (opts: {
+  readonly sfntTag?: number
+  readonly unitsPerEm?: number
+  readonly numHMetrics?: number
+  readonly hmtxBytes?: Uint8Array
+  readonly cmapBytes?: Uint8Array
+}): Uint8Array => {
+  const head = new Uint8Array(20)
+  new DataView(head.buffer).setUint16(18, opts.unitsPerEm ?? 1000)
+  const hhea = new Uint8Array(36)
+  const hv = new DataView(hhea.buffer)
+  hv.setInt16(4, 800)
+  hv.setInt16(6, -200)
+  hv.setUint16(34, opts.numHMetrics ?? 2)
+  const hmtx = opts.hmtxBytes ?? (() => {
+    const b = new Uint8Array(8)
+    const v = new DataView(b.buffer)
+    v.setUint16(0, 500)
+    v.setUint16(4, 650)
+    return b
+  })()
+  const cmap = opts.cmapBytes ?? new Uint8Array([0, 0, 0, 0])
+  const tables: ReadonlyArray<readonly [string, Uint8Array]> = [
+    ["cmap", cmap],
+    ["head", head],
+    ["hhea", hhea],
+    ["hmtx", hmtx]
+  ]
+  const headerLen = 12 + tables.length * 16
+  const total = headerLen + tables.reduce((s, [, b]) => s + b.length, 0)
+  const out = new Uint8Array(total)
+  const dv = new DataView(out.buffer)
+  dv.setUint32(0, opts.sfntTag ?? 0x00010000)
+  dv.setUint16(4, tables.length)
+  let offset = headerLen
+  tables.forEach(([tag, data], i) => {
+    const rec = 12 + i * 16
+    for (let k = 0; k < 4; k++) out[rec + k] = tag.charCodeAt(k)
+    dv.setUint32(rec + 8, offset)
+    dv.setUint32(rec + 12, data.length)
+    out.set(data, offset)
+    offset += data.length
+  })
+  return out
+}
+
 it.effect("measures a family from its file's tables and inlines the file", () =>
   Effect.gen(function*() {
     const f = yield* fonts({ Brand: regular })
@@ -24,11 +71,12 @@ it.effect("measures a family from its file's tables and inlines the file", () =>
     expect((yield* f.inline(font("Brand"))).src).toMatch(/^data:font\/ttf;base64,AAEAAA/)
   }))
 
-it.effect("measures and embeds other families as the bundled default face", () =>
+it.effect("measures unknown families as builtin and attaches Geist data only for Geist ED", () =>
   Effect.gen(function*() {
     const f = yield* fonts({ Brand: regular })
     expect(yield* f.table(font("Other"))).toBe(Text.builtin)
-    expect((yield* f.inline(font("Other"))).src).toMatch(/^data:font\/woff2;base64,/)
+    expect((yield* f.inline(font("Other"))).src).toBeUndefined()
+    expect((yield* f.inline(font("Geist ED"))).src).toMatch(/^data:font\/woff2;base64,/)
   }))
 
 it.effect("refuses a WOFF file and a file that is no font", () =>
@@ -40,4 +88,80 @@ it.effect("refuses a WOFF file and a file that is no font", () =>
     expect(woff).toMatchObject({ _tag: "FontError", family: "A" })
     expect(woff.reason).toMatch(/WOFF/)
     expect((yield* Effect.flip(fonts({ B: path.join(dir, "b.ttf") }))).reason).toMatch(/not a TrueType/)
+  }))
+
+it.effect("S6/S4: validates unitsPerEm/hmtx, caps cmap format-12 ranges without OOM, prefers Unicode cmap, derives MIME from magic bytes", () =>
+  Effect.gen(function*() {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "fontfiles-sec-"))
+    const write = (name: string, data: Uint8Array) => {
+      const file = path.join(dir, name)
+      fs.writeFileSync(file, data)
+      return file
+    }
+    expect((yield* Effect.flip(fonts({ Z: write("zero-upm.ttf", makeSfnt({ unitsPerEm: 0 })) }))).reason).toContain(
+      "unitsPerEm"
+    )
+    expect((yield* Effect.flip(fonts({ M: write("zero-hmtx.ttf", makeSfnt({ numHMetrics: 0 })) }))).reason).toContain(
+      "numberOfHMetrics"
+    )
+    expect((yield* Effect.flip(fonts({ T: write("short-hmtx.ttf", makeSfnt({ numHMetrics: 10 })) }))).reason).toContain(
+      "hmtx"
+    )
+    // cmap format 12 with huge range 0..0xFFFFFFFF must cap <= 0x10FFFF and binary search without OOM.
+    const cmap12 = new Uint8Array(4 + 8 + 16 + 12)
+    const c12 = new DataView(cmap12.buffer)
+    c12.setUint16(2, 1) // numTables
+    c12.setUint16(4, 3) // platform 3 (Windows)
+    c12.setUint16(6, 10) // encoding 10 (Unicode full)
+    c12.setUint32(8, 12) // offset
+    c12.setUint16(12, 12) // format 12
+    c12.setUint32(12 + 12, 1) // numGroups
+    c12.setUint32(12 + 16, 0x41) // start = 'A'
+    c12.setUint32(12 + 20, 0xffffffff) // end = 4B DoS range
+    c12.setUint32(12 + 24, 1) // startGlyphID = 1
+    const otfFile = write("myfont.constructor", makeSfnt({ sfntTag: 0x4f54544f, cmapBytes: cmap12 }))
+    const loaded = yield* fonts({ Otf: otfFile })
+    const t = yield* loaded.table(font("Otf"))
+    expect(t.advance(0x41)).toBe(650)
+    expect(t.advance(0x200000)).toBe(500) // above 0x10FFFF -> notdef
+    expect((yield* loaded.inline(font("Otf"))).src).toMatch(/^data:font\/otf;base64,/)
+    // TTF with .constructor extension derives font/ttf from magic bytes (never Object.prototype.constructor).
+    const ttfCtor = write("evil.constructor", fs.readFileSync(regular))
+    expect((yield* (yield* fonts({ C: ttfCtor })).inline(font("C"))).src).toMatch(/^data:font\/ttf;base64,/)
+    // Prefer Unicode cmap (3,1) over Symbol cmap (3,0) even when Symbol appears first.
+    const fmt4 = (cp: number, glyph: number) => {
+      const b = new Uint8Array(32)
+      const v = new DataView(b.buffer)
+      v.setUint16(0, 4) // format 4
+      v.setUint16(6, 4) // segCountX2 = 4 (2 segs)
+      v.setUint16(14, cp)
+      v.setUint16(16, 0xffff)
+      v.setUint16(20, cp)
+      v.setUint16(22, 0xffff)
+      v.setInt16(24, glyph - cp)
+      v.setInt16(26, 1)
+      return b
+    }
+    const sym = fmt4(0x41, 1)
+    const uni = fmt4(0x41, 2)
+    const hmtx3 = new Uint8Array(12)
+    const hv3 = new DataView(hmtx3.buffer)
+    hv3.setUint16(0, 400)
+    hv3.setUint16(4, 111) // glyph 1 (symbol)
+    hv3.setUint16(8, 777) // glyph 2 (unicode)
+    const dual = new Uint8Array(4 + 16 + sym.length + uni.length)
+    const dv = new DataView(dual.buffer)
+    dv.setUint16(2, 2)
+    dv.setUint16(4, 3)
+    dv.setUint16(6, 0)
+    dv.setUint32(8, 20) // (3,0) symbol first
+    dv.setUint16(12, 3)
+    dv.setUint16(14, 1)
+    dv.setUint32(16, 20 + sym.length) // (3,1) unicode second
+    dual.set(sym, 20)
+    dual.set(uni, 20 + sym.length)
+    const dualFonts = yield* fonts({
+      Dual: write("dual.ttf", makeSfnt({ numHMetrics: 3, hmtxBytes: hmtx3, cmapBytes: dual }))
+    })
+    expect((yield* dualFonts.table(font("Dual"))).advance(0x41)).toBe(777)
   }))

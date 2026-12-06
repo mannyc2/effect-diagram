@@ -17,7 +17,7 @@ fields/destination-port#row-1 Rect 16 128 358 12 r4 fill=subtle
 fields/destination-port#bar-1 Rect 195 128 179 12 r4 fill=accentTint stroke=accentLine strokeWidth=1
 fields/destination-port Rect 16 102 358 40 r4 fill=none
 fields/sequence-number#label Text 16 167 start "Sequence Number" widths=120.4 font=14/400 "Geist ED" fill=text
-fields/sequence-number#bits Text 144.4 165.5 start "32-63" widths=34.8 font=12/500 "Geist ED" fill=text2
+fields/sequence-number#bits Text 144.4 165.6 start "32-63" widths=34.8 font=12/500 "Geist ED" fill=text2
 fields/sequence-number#row-1 Rect 16 176 358 12 r4 fill=subtle
 fields/sequence-number#bar-1 Rect 16 176 358 12 r4 fill=accentTint stroke=accentLine strokeWidth=1
 fields/sequence-number Rect 16 150 358 40 r4 fill=none

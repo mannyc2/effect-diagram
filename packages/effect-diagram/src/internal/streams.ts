@@ -27,7 +27,7 @@ const isOverride = (u: unknown): u is Look.Override => Keys.isRec(u)
  */
 const drawings = <M>(self: Drawable<M>, model: M, found: ReadonlyArray<Problem.Problem>, options?: DrawOptions) =>
   Stream.callback<Drawn, never, Text.TextMetrics>((queue) => {
-    const theirs = Keys.isRec(model) ? model["look"] : undefined
+    const theirs = Keys.isRec(model) && Object.hasOwn(model, "look") ? model["look"] : undefined
     const look = Looks.merge(options?.look ?? Looks.standard, isOverride(theirs) ? theirs : undefined)
     let last: Scene.Scene | undefined
     const watch = (run: Kernel.Run<Scene.Scene>): Kernel.Run<Scene.Scene> => ({

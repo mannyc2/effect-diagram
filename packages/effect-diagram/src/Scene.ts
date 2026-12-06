@@ -14,6 +14,8 @@
  */
 import * as Effect from "effect/Effect"
 import * as Schema from "effect/Schema"
+import * as Keys from "./internal/keys.ts"
+import * as PatchSchema from "./internal/patch.ts"
 import * as Plain from "./internal/scene.ts"
 import * as Schemas from "./internal/schemas.ts"
 import type * as Look from "./Look.ts"
@@ -21,10 +23,7 @@ import * as Problem from "./Problem.ts"
 import type * as TextModule from "./Text.ts"
 
 /** What a mark is for, shared across types so looks, motion and drag treat marks alike. */
-// dprint-ignore: the declared grouping
-export type Role =
-  | "node" | "edge" | "label" | "group" | "lane" | "axis" | "grid" | "series" | "legend" | "title" | "note"
-  | "decoration" | "handle"
+export type Role = (typeof Keys.ROLES)[number]
 
 /** Paint. Colours are token names resolved through the scene's palette, or CSS colours. */
 export interface Paint {
@@ -126,7 +125,7 @@ export interface Fit {
   /** The smallest text drawn, in CSS px at the given width. Never below the look's `minText`. */
   readonly smallestText: number
   /** What fitting decided, as a patch from the author's model and settings to what was drawn. */
-  readonly changes: ReadonlyArray<{ readonly op: string; readonly path: string; readonly value?: unknown }>
+  readonly changes: PatchSchema.Patch
   /** form-changed, wrapped, too-narrow, text-floor, scrolls, omitted, overflow, moved-label, thinned-ticks. */
   readonly problems: ReadonlyArray<Problem.Problem>
 }
@@ -215,9 +214,7 @@ const codec = () => {
   const [num, str, opt, list] = [Schema.Number, Schema.String, Schema.optionalKey, Schema.Array]
   const base = {
     id: str,
-    role: Schema.Literals([
-      "node", "edge", "label", "group", "lane", "axis", "grid", "series", "legend", "title", "note", "decoration", "handle"
-    ]),
+    role: Schema.Literals(Keys.ROLES),
     part: opt(str), parts: opt(list(str)), row: opt(num), key: opt(str), class: opt(str),
     paint: opt(Schema.Struct({
       fill: opt(str), stroke: opt(str), strokeWidth: opt(num), dash: opt(list(num)), opacity: opt(num), head: opt(str),
@@ -232,14 +229,14 @@ const codec = () => {
     Schema.TaggedStruct("Text", {
       ...base, x: num, y: num, lines: list(str), widths: list(num), font: Schemas.Font,
       anchor: Schema.Literals(["start", "middle", "end"])
-    }),
+    }).check(Schema.makeFilter((t) => (t.lines.length === t.widths.length ? undefined : "lines and widths must match"))),
     Schema.TaggedStruct("Icon", { ...base, x: num, y: num, size: num, name: str })
   ])
   const fit = Schema.Struct({
     form: str, tried: list(Schema.Struct({ form: str, needed: num, smallestText: num })),
     given: Schema.UndefinedOr(num).pipe(Schema.withDecodingDefaultKey(Effect.undefined)),
     needed: num, scale: num, smallestText: num,
-    changes: list(Schema.Struct({ op: str, path: str, value: opt(Schema.Unknown) })), problems: list(Problem.Problem)
+    changes: PatchSchema.Patch, problems: list(Problem.Problem)
   })
   return Schema.Struct({
     type: str, width: num, height: num, marks: list(mark), title: str, description: str, provisional: Schema.Boolean, fit,

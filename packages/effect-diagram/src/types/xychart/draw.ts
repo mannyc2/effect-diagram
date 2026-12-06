@@ -17,7 +17,7 @@ import * as Looks from "../../internal/look.ts"
 import * as Run from "../../internal/run.ts"
 import type * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
-import { type Label, layout } from "./layout.ts"
+import { type Label, layout, type Placed } from "./layout.ts"
 import type { XyChart } from "./model.ts"
 
 export const lint: ReadonlyArray<Diagram.Lint<XyChart>> = [
@@ -77,43 +77,151 @@ export const describe = (model: XyChart): string => {
   return `${model.title === undefined ? "" : `${model.title}: `}a chart of ${kinds}${over}${up}.`
 }
 
-export const drawing: Diagram.Drawing<XyChart> = (model, context) => {
-  const { look, measure } = context
-  const [m, ink, style] = [look.metrics, Chart.paints(look), Looks.styler(look, "xychart")]
-  const g = m.space.grid
-  const placed = layout(model, context)
-  const problems: Array<Problem.Problem> = [...placed.problems]
-  const marks: Array<Scene.Mark> = []
-  const keys = model.series.map((s, i) => s.id ?? `#${i}`)
-  const keyOf = (i: number) => keys[i] ?? `#${i}`
+type SeriesColour = { colour: string; dash?: ReadonlyArray<number> | undefined; opacity?: number | undefined }
+type Ctx = {
+  model: XyChart
+  placed: Placed
+  m: Diagram.Context["look"]["metrics"]
+  ink: Chart.Paints
+  style: ReturnType<typeof Looks.styler>
+  keyOf: (i: number) => string
+  idOf: (r: number) => string
+  rowOf: (r: number, s?: number) => Chart.Tags
+  marks: Array<Scene.Mark>
+  problems: Array<Problem.Problem>
+}
+
+const labelMark = (l: Label, id: string, role: Scene.Role, fill: string, t?: Chart.Tags) =>
+  Chart.text(id, l.box, l.font, { x: l.x, top: l.top, anchor: l.anchor, role, fill }, t)
+
+const seriesColours = ({ model, keyOf, ink, style, problems }: Ctx): Array<SeriesColour> => {
   const base = ink.series(model.series.map((s) => s.kind))
-  const colours = model.series.map((s, i) => {
+  return model.series.map((s, i) => {
     const st = style("series", keyOf(i), s, "series")
     const colour = (s.kind === "bar" ? st.fill ?? st.stroke : st.stroke ?? st.fill) ?? base[i]?.colour ?? "accent"
     const low = ink.worst(colour, "canvas")
     if (s.kind === "line" && low.ratio < 3) {
-      const message = `line ${s.title ?? keyOf(i)} in ${colour} is ${
-        low.ratio.toFixed(2)
-      }:1 on the ${low.scheme} canvas`
-      problems.push(Chart.problem("low-contrast", `/series/${i}`, `${message}; a line needs 3:1`))
+      const msg = `line ${s.title ?? keyOf(i)} in ${colour} is ${low.ratio.toFixed(2)}:1 on the ${low.scheme} canvas`
+      problems.push(Chart.problem("low-contrast", `/series/${i}`, `${msg}; a line needs 3:1`))
     }
     return { colour, dash: st.dash ?? base[i]?.dash, opacity: st.opacity }
   })
+}
+
+const paintSeries = (
+  { model, placed, m, ink, style, keyOf, idOf, rowOf, marks }: Ctx,
+  colours: Array<SeriesColour>
+) => {
+  const paintOf = (r: number, s: number, kind: "bar" | "line"): Scene.Paint => {
+    const row = model.rows[r]
+    const st = style("rows", row?.label ?? "", row, "series")
+    const colour = (kind === "bar" ? st.fill : st.stroke ?? st.fill) ?? colours[s]?.colour ?? "accent"
+    const opacity = st.opacity ?? colours[s]?.opacity
+    return { ...ink.outline(colour), ...(opacity === undefined ? {} : { opacity }) }
+  }
+  const cell = (r: number, s: number) => [`${idOf(r)}.${keyOf(s)}`, rowOf(r, s)] as const
+  for (const b of placed.bars) {
+    const [id, tags] = cell(b.row, b.series)
+    marks.push(
+      Chart.rect(
+        id,
+        "series",
+        b,
+        paintOf(b.row, b.series, "bar"),
+        tags,
+        Math.min(m.radius.bar, b.width / 2, b.height / 2)
+      )
+    )
+  }
+  for (const ln of placed.lines) {
+    const [key, c] = [keyOf(ln.series), colours[ln.series]]
+    const [tags, runs]: [Chart.Tags, Array<Array<number>>] = [{ part: `series/${key}`, key }, [[]]]
+    for (const pt of ln.points) {
+      if (pt === null) runs.push([])
+      else runs.at(-1)?.push(pt[0], pt[1])
+    }
+    const casing = { fill: "none", stroke: "canvas", strokeWidth: m.stroke.emphasis + 2 * m.stroke.border }
+    const paint = {
+      fill: "none",
+      stroke: c?.colour ?? "accent",
+      strokeWidth: m.stroke.emphasis,
+      ...(c?.dash ? { dash: c.dash } : {}),
+      ...(c?.opacity === undefined ? {} : { opacity: c.opacity })
+    }
+    runs.filter((run) => run.length >= 4).forEach((run, k) => {
+      const id = k === 0 ? `series/${key}` : `series/${key}.${k}`
+      if (placed.bars.length > 0) marks.push(Chart.line(`${id}.casing`, "series", run, casing, tags))
+      marks.push(Chart.line(id, "series", run, paint, tags))
+    })
+  }
+  for (const d of placed.dots) {
+    const [id, tags] = cell(d.row, d.series)
+    const fill = paintOf(d.row, d.series, "line").fill ?? "accent"
+    const paint = placed.bare === true ? { fill: "none" } : { fill, stroke: "canvas", strokeWidth: m.stroke.border }
+    marks.push(Chart.circle(id, "series", [d.x + d.width / 2, d.y + d.height / 2, d.width / 2], paint, tags))
+  }
+  for (const t of placed.ticksOf) {
+    const [id, tags] = cell(t.row, t.series)
+    marks.push(Chart.rect(id, "series", t, { fill: paintOf(t.row, t.series, "line").fill ?? "accent" }, tags))
+  }
+}
+
+const paintLabels = ({ placed, m, keyOf, idOf, rowOf, marks }: Ctx) => {
+  const g = m.space.grid
+  placed.categories.forEach((c, i) => {
+    if (c.row < 0) return void marks.push(labelMark(c, `axis.category.${i}`, "axis", "text2"))
+    const [id, tags] = [`${idOf(c.row)}.label`, rowOf(c.row)]
+    const left = c.anchor === "start" ? c.x : c.anchor === "end" ? c.x - c.box.width : c.x - c.box.width / 2
+    if (c.halo === true) marks.push(Chart.halo(`${id}.halo`, { ...c.box, x: left, y: c.top }, g / 2, tags))
+    marks.push(labelMark(c, id, "label", placed.vertical ? "text2" : "text", tags))
+  })
+  for (const v of placed.values) {
+    const first = v.pieces[0]
+    if (first === undefined) continue
+    const [id, tags] = [`${idOf(v.row)}.${keyOf(first.series)}.value`, rowOf(v.row)]
+    const total = v.pieces.reduce((w, q, k) => w + q.box.width + (k === 0 ? 0 : g), 0)
+    const h = Math.max(...v.pieces.map((q) => q.box.height))
+    let x = v.anchor === "start" ? v.x : v.anchor === "end" ? v.x - total : v.x - total / 2
+    if (v.halo) marks.push(Chart.halo(`${id}.halo`, { x, y: v.top, width: total, height: h }, g / 2, tags))
+    v.pieces.forEach((q, k) => {
+      const at = { x, top: v.top + (h - q.box.height) / 2, fill: k === 0 ? "text" : "text2" }
+      marks.push(Chart.text(k === 0 ? id : `${id}.${k}`, q.box, q.font, at, tags))
+      x += q.box.width + g
+    })
+  }
+  for (const n of placed.notes) {
+    const [id, tags] = [`${idOf(n.row)}.${keyOf(n.series)}.note`, rowOf(n.row)]
+    const box = { x: n.x - n.box.width / 2, y: n.top, width: n.box.width, height: n.box.height }
+    marks.push(Chart.halo(`${id}.halo`, box, g / 2, tags), labelMark(n, id, "label", "text2", tags))
+  }
+  for (const n of placed.footnotes) {
+    marks.push(labelMark(n, `${idOf(n.row)}.${keyOf(n.series)}.note`, "note", "text2", rowOf(n.row)))
+  }
+}
+
+export const drawing: Diagram.Drawing<XyChart> = (model, context) => {
+  const { look, measure } = context
+  const [m, ink, style, placed] = [
+    look.metrics,
+    Chart.paints(look),
+    Looks.styler(look, "xychart"),
+    layout(model, context)
+  ]
+  const [problems, marks]: [Array<Problem.Problem>, Array<Scene.Mark>] = [[...placed.problems], []]
+  const keys = model.series.map((s, i) => s.id ?? `#${i}`)
+  const [keyOf, idOf] = [(i: number) => keys[i] ?? `#${i}`, (r: number) => `rows/${model.rows[r]?.label ?? ""}`]
   const rowOf = (r: number, s?: number): Chart.Tags => {
     const key = model.rows[r]?.label ?? ""
     return { part: `rows/${key}`, key, row: r, ...(s === undefined ? {} : { parts: [`series/${keyOf(s)}`] }) }
   }
-  const idOf = (r: number) => `rows/${model.rows[r]?.label ?? ""}`
-  const text = (l: Label, id: string, role: Scene.Role, fill: string, t?: Chart.Tags) =>
-    Chart.text(id, l.box, l.font, { x: l.x, top: l.top, anchor: l.anchor, role, fill }, t)
-  if (placed.title !== undefined) marks.push(text(placed.title, "title", "title", "text"))
+  const ctx: Ctx = { model, placed, m, ink, style, keyOf, idOf, rowOf, marks, problems }
+  const colours = seriesColours(ctx)
+  if (placed.title !== undefined) marks.push(labelMark(placed.title, "title", "title", "text"))
   if (placed.legend !== undefined) {
     const items = model.series.flatMap((s, i): Array<Chart.LegendItem> => {
       const [c, key] = [colours[i], keyOf(i)]
-      if (s.title === undefined || s.title === "" || c === undefined) return []
-      const paint = s.kind === "bar"
-        ? ink.outline(c.colour)
-        : { stroke: c.colour, ...(c.dash === undefined ? {} : { dash: c.dash }) }
+      if (!s.title || c === undefined) return []
+      const paint = s.kind === "bar" ? ink.outline(c.colour) : { stroke: c.colour, ...(c.dash ? { dash: c.dash } : {}) }
       return [{
         id: `series/${key}`,
         part: `series/${key}`,
@@ -125,139 +233,37 @@ export const drawing: Diagram.Drawing<XyChart> = (model, context) => {
     })
     marks.push(...Chart.legend(items, placed.legend, m, measure).marks)
   }
-  if (placed.valueTitle !== undefined) marks.push(text(placed.valueTitle, "axis.value.title", "axis", "text2"))
-  if (placed.categoryTitle !== undefined) marks.push(text(placed.categoryTitle, "axis.category.title", "axis", "text2"))
-  placed.ticks.forEach((t, i) => {
-    marks.push(Chart.line(`grid.${i}`, "grid", t.line, { stroke: "grid", strokeWidth: m.stroke.grid }))
-    marks.push(text(t, `axis.${i}`, "axis", "text2"))
-  })
-  marks.push(Chart.line("axis.base", "axis", placed.baseline, { stroke: "border", strokeWidth: m.stroke.border }))
-  const paintOf = (r: number, s: number, kind: "bar" | "line"): Scene.Paint => {
-    const row = model.rows[r]
-    const st = style("rows", row?.label ?? "", row, "series")
-    const colour = (kind === "bar" ? st.fill : st.stroke ?? st.fill) ?? colours[s]?.colour ?? "accent"
-    const opacity = st.opacity ?? colours[s]?.opacity
-    return { ...ink.outline(colour), ...(opacity === undefined ? {} : { opacity }) }
+  if (placed.valueTitle !== undefined) marks.push(labelMark(placed.valueTitle, "axis.value.title", "axis", "text2"))
+  if (placed.categoryTitle !== undefined) {
+    marks.push(labelMark(placed.categoryTitle, "axis.category.title", "axis", "text2"))
   }
-  for (const b of placed.bars) {
-    const radius = Math.min(m.radius.bar, b.width / 2, b.height / 2)
+  placed.ticks.forEach((t, i) =>
     marks.push(
-      Chart.rect(
-        `${idOf(b.row)}.${keyOf(b.series)}`,
-        "series",
-        b,
-        paintOf(b.row, b.series, "bar"),
-        rowOf(b.row, b.series),
-        radius
-      )
+      Chart.line(`grid.${i}`, "grid", t.line, { stroke: "grid", strokeWidth: m.stroke.grid }),
+      labelMark(t, `axis.${i}`, "axis", "text2")
     )
-  }
-  for (const ln of placed.lines) {
-    const [key, c] = [keyOf(ln.series), colours[ln.series]]
-    const tags = { part: `series/${key}`, key }
-    const runs: Array<Array<number>> = [[]]
-    for (const pt of ln.points) {
-      if (pt === null) runs.push([])
-      else runs[runs.length - 1]?.push(pt[0], pt[1])
-    }
-    runs.filter((run) => run.length >= 4).forEach((run, k) => {
-      const id = k === 0 ? `series/${key}` : `series/${key}.${k}`
-      // A line that crosses bars runs on a canvas casing, so its neighbour is the canvas, never a bar's colour.
-      if (placed.bars.length > 0) {
-        const casing = { fill: "none", stroke: "canvas", strokeWidth: m.stroke.emphasis + 2 * m.stroke.border }
-        marks.push(Chart.line(`${id}.casing`, "series", run, casing, tags))
-      }
-      const paint = {
-        fill: "none",
-        stroke: c?.colour ?? "accent",
-        strokeWidth: m.stroke.emphasis,
-        ...(c?.dash === undefined ? {} : { dash: c.dash }),
-        ...(c?.opacity === undefined ? {} : { opacity: c.opacity })
-      }
-      marks.push(Chart.line(id, "series", run, paint, tags))
-    })
-  }
-  for (const d of placed.dots) {
-    const paint = placed.bare === true
-      ? { fill: "none" }
-      : { fill: paintOf(d.row, d.series, "line").fill ?? "accent", stroke: "canvas", strokeWidth: m.stroke.border }
-    const [rx, ry] = [d.width / 2, d.height / 2]
-    const id = `${idOf(d.row)}.${keyOf(d.series)}`
-    marks.push({
-      _tag: "Ellipse",
-      id,
-      role: "series",
-      ...rowOf(d.row, d.series),
-      cx: d.x + rx,
-      cy: d.y + ry,
-      rx,
-      ry,
-      paint
-    })
-  }
-  for (const t of placed.ticksOf) {
-    const paint = { fill: paintOf(t.row, t.series, "line").fill ?? "accent" }
-    marks.push(Chart.rect(`${idOf(t.row)}.${keyOf(t.series)}`, "series", t, paint, rowOf(t.row, t.series)))
-  }
-  placed.categories.forEach((c, i) => {
-    if (c.row < 0) return void marks.push(text(c, `axis.category.${i}`, "axis", "text2"))
-    const id = `${idOf(c.row)}.label`
-    const left = c.anchor === "start" ? c.x : c.anchor === "end" ? c.x - c.box.width : c.x - c.box.width / 2
-    if (c.halo === true) marks.push(Chart.halo(`${id}.halo`, { ...c.box, x: left, y: c.top }, g / 2, rowOf(c.row)))
-    marks.push(text(c, id, "label", placed.vertical ? "text2" : "text", rowOf(c.row)))
-  })
-  for (const v of placed.values) {
-    const first = v.pieces[0]
-    if (first === undefined) continue
-    const id = `${idOf(v.row)}.${keyOf(first.series)}.value`
-    const total = v.pieces.reduce((w, q, k) => w + q.box.width + (k === 0 ? 0 : g), 0)
-    const h = Math.max(...v.pieces.map((q) => q.box.height))
-    let x = v.anchor === "start" ? v.x : v.anchor === "end" ? v.x - total : v.x - total / 2
-    if (v.halo) marks.push(Chart.halo(`${id}.halo`, { x, y: v.top, width: total, height: h }, g / 2, rowOf(v.row)))
-    v.pieces.forEach((q, k) => {
-      const at = { x, top: v.top + (h - q.box.height) / 2, fill: k === 0 ? "text" : "text2" }
-      marks.push(Chart.text(k === 0 ? id : `${id}.${k}`, q.box, q.font, at, rowOf(v.row)))
-      x += q.box.width + g
-    })
-  }
-  for (const n of placed.notes) {
-    const id = `${idOf(n.row)}.${keyOf(n.series)}.note`
-    const halo = { x: n.x - n.box.width / 2, y: n.top, width: n.box.width, height: n.box.height }
-    marks.push(Chart.halo(`${id}.halo`, halo, g / 2, rowOf(n.row)), text(n, id, "label", "text2", rowOf(n.row)))
-  }
-  for (const n of placed.footnotes) {
-    marks.push(text(n, `${idOf(n.row)}.${keyOf(n.series)}.note`, "note", "text2", rowOf(n.row)))
-  }
-  // Nudges move what they name (a row's marks, a series' line or bars, the title) by ems.
-  const em = m.type.body.size
-  const moved = new Map<string, [number, number]>()
-  for (const r of placed.rules.of("Nudge")) {
-    const by: [number, number] = [
-      placed.rules.hold(r, r.dx ?? 0, [-50, 50]) * em,
-      placed.rules.hold(r, r.dy ?? 0, [-50, 50]) * em
-    ]
-    for (const k of placed.rules.targets(r.targets)) moved.set(k, by)
-  }
-  const all = moved.size === 0 ? marks : marks.map((k) => {
-    const by = [k.part ?? k.id, ...(k.parts ?? [])].map((q) => moved.get(q)).find((b) => b !== undefined)
-    return by === undefined ? k : Chart.move(k, ...by)
-  })
-  // A series with no value to draw, or a row with none on a numeric axis, is said rather than lost.
-  const drawn = new Set<string | undefined>()
-  for (const k of all) {
-    drawn.add(k.part)
-    for (const q of k.parts ?? []) drawn.add(q)
-  }
+  )
+  marks.push(Chart.line("axis.base", "axis", placed.baseline, { stroke: "border", strokeWidth: m.stroke.border }))
+  paintSeries(ctx, colours)
+  paintLabels(ctx)
+  const all = Chart.applyNudges(marks, Chart.nudges(placed.rules, m.type.body.size), true)
+  const drawn = new Set<string | undefined>(all.flatMap((k) => [k.part, ...(k.parts ?? [])]))
   model.series.forEach((s, i) => {
     const key = keyOf(i)
-    if (drawn.has(`series/${key}`)) return
-    problems.push(
-      Chart.problem("omitted", `/series/${escape(key)}`, `the ${s.kind} series ${s.title ?? key} has no value to draw`)
-    )
+    if (!drawn.has(`series/${key}`)) {
+      problems.push(
+        Chart.problem(
+          "omitted",
+          `/series/${escape(key)}`,
+          `the ${s.kind} series ${s.title ?? key} has no value to draw`
+        )
+      )
+    }
   })
   for (const row of model.rows) {
-    if (drawn.has(`rows/${row.label}`)) continue
-    problems.push(Chart.problem("omitted", `/rows/${escape(row.label)}`, `${row.label} has no value to draw`))
+    if (!drawn.has(`rows/${row.label}`)) {
+      problems.push(Chart.problem("omitted", `/rows/${escape(row.label)}`, `${row.label} has no value to draw`))
+    }
   }
   return Run.done(Chart.finish({
     type: "xychart",

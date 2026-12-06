@@ -14,7 +14,7 @@
  * @since 1.0.0
  */
 import * as Schema from "effect/Schema"
-import * as Diagram from "../../Diagram.ts"
+import * as M from "../../internal/model.ts"
 import * as Part from "../../Part.ts"
 import { steps as stepChecks } from "./check.ts"
 
@@ -30,141 +30,129 @@ export const kinds = [
 ] as const
 export const blockKinds = ["loop", "alt", "opt", "par", "critical", "break", "rect"] as const
 
-const opt = Schema.optionalKey
-const In = /*#__PURE__*/ (() => opt(Part.ref("steps", { parent: true })))()
+const In = /*#__PURE__*/ (() => M.optRef("steps", true))()
+const Party = /*#__PURE__*/ Schema.Literals(["sender", "receiver", "both"])
 
 export const Participant = /*#__PURE__*/ (() =>
-  Schema.Struct({
+  M.struct({
     id: Part.Id,
-    label: opt(Schema.String),
+    label: M.str,
     /** A plain participant when left out. */
-    kind: opt(Schema.Literals(kinds)),
-    box: opt(Part.ref("boxes", { parent: true })),
+    kind: M.optLit(kinds),
+    box: M.optRef("boxes", true),
     /** Named addresses (a dashboard, a runbook): kept and described, never drawn. */
-    links: opt(Schema.Record(Schema.String, Schema.String)),
-    properties: opt(Schema.Record(Schema.String, Schema.String)),
-    wrap: opt(Schema.Boolean)
-  }).annotate({
-    identifier: "Participant",
-    description: "Someone or something that takes part: a column with a lifeline"
-  }))()
+    links: M.opt(M.StringMap),
+    properties: M.opt(M.StringMap),
+    wrap: M.bool
+  }, ["Participant", "Someone or something that takes part: a column with a lifeline"]))()
 
-export const Box = /*#__PURE__*/ (() =>
-  Schema.Struct({
-    id: Part.Id,
-    label: opt(Schema.String),
-    /** A CSS colour, as the text gave it. */
-    color: opt(Schema.String),
-    wrap: opt(Schema.Boolean)
-  }).annotate({ identifier: "Box", description: "Participants grouped under a label" }))()
+export const Box =
+  /*#__PURE__*/ (() =>
+    M.struct({ id: Part.Id, label: M.str, /** A CSS colour, as the text gave it. */ color: M.str, wrap: M.bool }, [
+      "Box",
+      "Participants grouped under a label"
+    ]))()
 
 export const Message = /*#__PURE__*/ (() =>
-  Schema.Struct({
+  M.struct({
     type: Schema.Literal("message"),
-    id: opt(Part.Id),
-    from: Part.ref("participants", { end: "from" }),
-    to: Part.ref("participants", { end: "to" }),
-    text: opt(Schema.String),
+    id: M.idOpt,
+    ...M.ends("participants"),
+    text: M.str,
     /** Solid when left out; dotted is a reply. */
-    line: opt(Schema.Literals(["solid", "dotted"])),
+    line: M.optLit(["solid", "dotted"]),
     /** An arrow when left out; cross is a lost message, async an open head, half and stick half a head. */
-    head: opt(Schema.Literals(["arrow", "none", "cross", "async", "half", "stick"])),
+    head: M.optLit(["arrow", "none", "cross", "async", "half", "stick"]),
     /** Which half a half or stick head draws, seen along the line. */
-    side: opt(Schema.Literals(["top", "bottom"])),
+    side: M.optLit(["top", "bottom"]),
     /** Where the head is: the receiver when left out. */
-    ends: opt(Schema.Literals(["receiver", "sender", "both"])),
+    ends: M.optLit(["receiver", "sender", "both"]),
     /** Starts an activation of the receiver (`+`). */
-    activate: opt(Schema.Boolean),
+    activate: M.bool,
     /** Ends an activation of the sender (`-`). */
-    deactivate: opt(Schema.Boolean),
+    deactivate: M.bool,
     /** A circle where the line meets the outside (`()`). */
-    connect: opt(Schema.Literals(["sender", "receiver", "both"])),
+    connect: M.opt(Party),
     /** Brings the receiver into being: its column starts here. */
-    create: opt(Schema.Boolean),
+    create: M.bool,
     /** Ends the life of the sender, the receiver or both: a cross, and the lifeline stops. */
-    destroy: opt(Schema.Literals(["sender", "receiver", "both"])),
-    wrap: opt(Schema.Boolean),
+    destroy: M.opt(Party),
+    wrap: M.bool,
     in: In
-  }).annotate({ identifier: "Message" }))()
+  }, "Message"))()
 
 export const Note = /*#__PURE__*/ (() =>
-  Schema.Struct({
+  M.struct({
     type: Schema.Literal("note"),
-    id: opt(Part.Id),
+    id: M.idOpt,
     side: Schema.Literals(["left", "right", "over"]),
     at: Part.ref("participants"),
     /** A second participant, for a note over both. */
-    and: opt(Part.ref("participants")),
+    and: M.optRef("participants"),
     text: Schema.String,
-    wrap: opt(Schema.Boolean),
+    wrap: M.bool,
     in: In
-  }).annotate({ identifier: "Note" }))()
+  }, "Note"))()
 
 export const Block = /*#__PURE__*/ (() =>
-  Schema.Struct({
+  M.struct({
     type: Schema.Literals(blockKinds),
     id: Part.Id,
     /** The condition or name, after the kind. */
-    label: opt(Schema.String),
+    label: M.str,
     /** A rect's colour. */
-    color: opt(Schema.String),
+    color: M.str,
     /** A par whose parts run over each other (`par_over`). */
-    over: opt(Schema.Boolean),
+    over: M.bool,
     in: In
-  }).annotate({
-    identifier: "Block",
-    description: "Steps in a loop, a choice, an option, in parallel, critical, a break, or shaded"
-  }))()
+  }, ["Block", "Steps in a loop, a choice, an option, in parallel, critical, a break, or shaded"]))()
 
 export const Branch = /*#__PURE__*/ (() =>
-  Schema.Struct({
+  M.struct({
     type: Schema.Literals(["else", "and", "option"]),
-    id: opt(Part.Id),
-    label: opt(Schema.String),
+    id: M.idOpt,
+    label: M.str,
     in: Part.ref("steps", { parent: true })
-  }).annotate({
-    identifier: "Branch",
-    description: "Starts the next part of an alt (else), a par (and) or a critical (option)"
-  }))()
+  }, ["Branch", "Starts the next part of an alt (else), a par (and) or a critical (option)"]))()
 
 export const Activation = /*#__PURE__*/ (() =>
-  Schema.Struct({
+  M.struct({
     type: Schema.Literals(["activate", "deactivate"]),
     participant: Part.ref("participants"),
     in: In
-  }).annotate({ identifier: "Activation" }))()
+  }, "Activation"))()
 
 export const Numbering = /*#__PURE__*/ (() =>
-  Schema.Struct({
+  M.struct({
     type: Schema.Literal("autonumber"),
-    start: opt(Schema.Finite),
-    step: opt(Schema.Finite),
-    off: opt(Schema.Boolean),
+    start: M.opt(Schema.Finite),
+    step: M.opt(Schema.Finite),
+    off: M.bool,
     in: In
-  }).annotate({ identifier: "Numbering", description: "Numbers the messages after it, or stops numbering" }))()
+  }, ["Numbering", "Numbers the messages after it, or stops numbering"]))()
 
 export const Step = /*#__PURE__*/ (() => Schema.Union([Message, Note, Block, Branch, Activation, Numbering]))()
 
 export const Options = /*#__PURE__*/ (() =>
-  Schema.Struct({
+  M.struct({
     /** Participants again at the foot of the lifelines. */
-    mirror: opt(Schema.Boolean),
+    mirror: M.bool,
     /** Where a message's words sit along it: left when left out (r11). */
-    align: opt(Schema.Literals(["left", "center", "right"])),
+    align: M.optLit(["left", "center", "right"]),
     /** Number every message, as if the steps began with autonumber. */
-    numbered: opt(Schema.Boolean),
+    numbered: M.bool,
     /** Leave out participants no step names. */
-    hideUnused: opt(Schema.Boolean)
-  }).annotate({ identifier: "SequenceOptions" }))()
+    hideUnused: M.bool
+  }, "SequenceOptions"))()
 
-export const Model = /*#__PURE__*/ (() =>
-  Schema.Struct({
-    ...Diagram.fields,
-    participants: Part.collection(Participant, { role: "node", label: "label" }),
-    boxes: opt(Part.collection(Box, { role: "group", label: "label" })),
+const _Model = /*#__PURE__*/ (() =>
+  M.model({
+    participants: Part.collection(Participant, { role: "node", label: "label", order: true }),
+    boxes: M.opt(Part.collection(Box, { role: "group", label: "label" })),
     steps: Part.collection(Step, { role: "edge", label: "text", order: true }),
-    options: opt(Options)
-  }).check(Part.acyclic("steps", "in"), stepChecks).annotate({ identifier: "Sequence", title: "Sequence" }))()
+    options: M.opt(Options)
+  }, { identifier: "Sequence", title: "Sequence" }).check(Part.acyclic("steps", "in"), stepChecks))()
 
-export type Sequence = typeof Model.Type
+export interface Sequence extends M.Of<typeof _Model> {}
 export type Step = Sequence["steps"][number]
+export const Model: Schema.Codec<Sequence, unknown> = _Model

@@ -21,12 +21,13 @@ import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
+import { safeCssValue } from "./internal/svg.ts"
 import type * as Look from "./Look.ts"
 import type * as Scene from "./Scene.ts"
 import * as Svg from "./Svg.ts"
 import type * as Text from "./Text.ts"
 
-// @effect-diagnostics-next-line schemaClassMissingBrand:off
+// @effect-diagnostics-next-line schemaClassMissingBrand:off -- tagged error class discriminated by _tag
 export class PngError extends /*#__PURE__*/ Schema.TaggedError<PngError>()("PngError", { reason: Schema.String }) {}
 
 /** SVG text to PNG bytes, `scale` device pixels per CSS pixel. */
@@ -34,8 +35,10 @@ export class Rasterizer extends /*#__PURE__*/ Context.Service<Rasterizer, {
   readonly rasterize: (svg: string, options: { readonly scale: number }) => Effect.Effect<Uint8Array, PngError>
 }>()("effect-diagram/Png/Rasterizer") {}
 
-/** A colour that cannot leave its attribute. */
-const SAFE = /^[#\w(),.% -]+$/
+const badScale = (scale: number): PngError | undefined =>
+  Number.isFinite(scale) && scale > 0
+    ? undefined
+    : new PngError({ reason: `scale must be a positive finite number, got ${scale}` })
 
 /** The scene as a PNG, its fonts embedded, on the look's canvas (the scene's own without a look), at `scale` (2). */
 export const write: (
@@ -48,6 +51,9 @@ export const write: (
 ) => Effect.Effect<Uint8Array, PngError | Text.FontError, Rasterizer | Text.Fonts> = /*#__PURE__*/ Effect.fn(
   "effect-diagram/Png/write"
 )(function*(scene, options) {
+  const scale = options?.scale ?? 2
+  const invalid = badScale(scale)
+  if (invalid !== undefined) return yield* Effect.fail(invalid)
   const [dark, look, own] = [options?.scheme === "dark", options?.look, scene.palette["canvas"]]
   const canvas = look === undefined
     ? (dark ? own?.dark : undefined) ?? own?.light
@@ -56,27 +62,41 @@ export const write: (
   const backed = svg.replace(
     /^<svg[^>]*>/,
     (open) =>
-      `${open}<rect width="100%" height="100%" fill="${canvas !== undefined && SAFE.test(canvas) ? canvas : "#fff"}"/>`
+      `${open}<rect width="100%" height="100%" fill="${
+        canvas !== undefined && safeCssValue(canvas) ? canvas : "#fff"
+      }"/>`
   )
-  return yield* (yield* Rasterizer).rasterize(backed, { scale: options?.scale ?? 2 })
+  return yield* (yield* Rasterizer).rasterize(backed, { scale })
 })
 
 const LONGEST = 8000
 const FACE = "Geist ED"
+const STYLE = /(<style\b[^>]*>)([\s\S]*?)(<\/style>)/gi
 
-/** resvg reads no custom properties: each `var(--ed-x)` becomes the value the drawing's palette class gives it. */
+/** resvg reads no custom properties: each `var(--ed-x)` inside `<style>` becomes the palette's literal value. */
 const literal = (svg: string): string => {
   const values = new Map<string, string>()
-  for (const [, k = "", v = ""] of svg.matchAll(/--(ed-[\w-]+):([^;}]+)/g)) if (!values.has(k)) values.set(k, v)
-  return svg.replace(/var\(--(ed-[\w-]+)\)/g, (all, k: string) => values.get(k) ?? all)
+  for (const [, , css = ""] of svg.matchAll(STYLE)) {
+    for (const [, k = "", v = ""] of css.matchAll(/--(ed-[\w-]+):([^;}]+)/g)) if (!values.has(k)) values.set(k, v)
+  }
+  return svg.replace(
+    STYLE,
+    (_, open: string, css: string, close: string) =>
+      `${open}${css.replace(/var\(--(ed-[\w-]+)\)/g, (all, k: string) => values.get(k) ?? all)}${close}`
+  )
 }
 
-/** The faces the SVG embeds that resvg reads: TrueType and OpenType data URLs. */
-const embedded = (svg: string): Array<Uint8Array> =>
-  [...svg.matchAll(/url\("data:font\/(?:ttf|otf|sfnt);base64,([A-Za-z0-9+/=]+)"\)/g)].flatMap(([, data = ""]) => {
-    const r = Base64.decode(data)
-    return Result.isSuccess(r) ? [r.success] : []
-  })
+/** The faces embedded inside `<style>` that resvg reads: TrueType and OpenType data URLs. */
+const embedded = (svg: string): Array<Uint8Array> => {
+  const out: Array<Uint8Array> = []
+  for (const [, , css = ""] of svg.matchAll(STYLE)) {
+    for (const [, data = ""] of css.matchAll(/url\("data:font\/(?:ttf|otf|sfnt);base64,([A-Za-z0-9+/=]+)"\)/g)) {
+      const r = Base64.decode(data)
+      if (Result.isSuccess(r)) out.push(r.success)
+    }
+  }
+  return out
+}
 
 const failed = (cause: unknown) => new PngError({ reason: cause instanceof Error ? cause.message : String(cause) })
 
@@ -88,9 +108,23 @@ const missing = (cause: unknown) =>
     }): install it beside effect-diagram, as \`bun add @resvg/resvg-wasm\``
   })
 
+let wasmInit: Promise<void> | undefined
+
+/** One shared WASM initialization per process; resets on unexpected errors so retries can succeed. */
+const initOnce = (init: (wasm: Uint8Array) => Promise<void>, wasm: Uint8Array): Promise<void> => {
+  if (wasmInit !== undefined) return wasmInit
+  wasmInit = init(wasm).catch((e: unknown) => {
+    if (failed(e).reason.includes("Already initialized")) return
+    wasmInit = undefined
+    throw e
+  })
+  return wasmInit
+}
+
 /**
  * resvg in WASM, with the default face: the module, its WASM and the face's three weights are read on the first PNG,
- * once per layer, so a command that draws none never loads them, and a host without them fails only its PNGs.
+ * once per layer (caching successes only so transient errors can retry), so a command that draws none never loads them,
+ * and a host without them fails only its PNGs.
  * @stability unstable
  */
 export const layerWasm: Layer.Layer<Rasterizer, PngError, FileSystem.FileSystem | Path.Path> = /*#__PURE__*/ Layer
@@ -99,14 +133,11 @@ export const layerWasm: Layer.Layer<Rasterizer, PngError, FileSystem.FileSystem 
     /*#__PURE__*/ Effect.gen(function*() {
       const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
       const read = (url: URL) => Effect.mapError(Effect.flatMap(path.fromFileUrl(url), fs.readFile), failed)
-      const loaded = yield* Effect.cached(Effect.gen(function*() {
+      const load = Effect.gen(function*() {
         const resvg = yield* Effect.tryPromise({ try: () => import("@resvg/resvg-wasm"), catch: missing })
         const where = (spec: string) => Effect.try({ try: () => new URL(import.meta.resolve(spec)), catch: missing })
         const wasm = yield* Effect.flatMap(where("@resvg/resvg-wasm/index_bg.wasm"), read)
-        // One WASM instance per process: a second layer finds it loaded.
-        yield* Effect.tryPromise({ try: () => resvg.initWasm(wasm), catch: failed }).pipe(
-          Effect.catchIf((e) => e.reason.includes("Already initialized"), () => Effect.void)
-        )
+        yield* Effect.tryPromise({ try: () => initOnce(resvg.initWasm, wasm), catch: failed })
         const faces = yield* Effect.forEach(
           [400, 500, 600],
           (w) => read(new URL(`../fonts/geist-${w}.ttf`, import.meta.url)),
@@ -122,20 +153,35 @@ export const layerWasm: Layer.Layer<Rasterizer, PngError, FileSystem.FileSystem 
               monospaceFamily: FACE
             }
           })
-      }))
+      })
+      const loaded = yield* Effect.cachedWithTTL(load, (exit) => (exit._tag === "Success" ? Infinity : 0))
       return Rasterizer.of({
-        rasterize: (text, { scale }) =>
-          Effect.flatMap(loaded, (draw) =>
+        rasterize: (text, { scale }) => {
+          const invalid = badScale(scale)
+          if (invalid !== undefined) return Effect.fail(invalid)
+          return Effect.flatMap(loaded, (draw) =>
             Effect.try({
               try: () => {
                 const [svg, fonts] = [literal(text), embedded(text)]
                 const first = draw(svg, fonts, scale)
-                const longest = Math.max(first.width, first.height) * scale
-                const fitted = longest <= LONGEST ? first : draw(svg, fonts, (scale * LONGEST) / longest)
-                return fitted.render().asPng()
+                let fitted: typeof first | undefined
+                try {
+                  const longest = Math.max(first.width, first.height) * scale
+                  fitted = longest <= LONGEST ? first : draw(svg, fonts, (scale * LONGEST) / longest)
+                  const image = fitted.render()
+                  try {
+                    return image.asPng()
+                  } finally {
+                    image.free()
+                  }
+                } finally {
+                  if (fitted !== undefined && fitted !== first) fitted.free()
+                  first.free()
+                }
               },
               catch: failed
             }))
+        }
       })
     })
   )

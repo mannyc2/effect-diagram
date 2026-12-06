@@ -278,4 +278,50 @@ describe("DiagramView, Responsive and Figure", () => {
       expect(wide).toMatch(/^0 0 395 /)
       expect(between).not.toBe(narrow)
     })))
+
+  it.effect("aligns DiagramView and BoardView with Svg on font quoting, monospace stack, layers, and safeCssValue (#17)", () =>
+    run(Effect.gen(function*() {
+      const scene: Scene.Scene = {
+        ...Scene.empty(120, 60),
+        palette: { bad: { light: "url(//evil.example/x.svg#p)" }, ok: { light: "rgb(10 20 30 / 0.5)" } },
+        marks: [
+          {
+            _tag: "Rect",
+            id: "r",
+            layer: "bg",
+            role: "node",
+            x: 0,
+            y: 0,
+            width: -5,
+            height: 20,
+            paint: { fill: "url(//evil.example/a.svg#b)", stroke: "ok" }
+          },
+          {
+            _tag: "Text",
+            id: "t",
+            layer: "fg",
+            role: "label",
+            x: 10,
+            y: 20,
+            lines: ["code"],
+            widths: [30],
+            font: { family: `JetBrains Mono";color:red`, size: 12 },
+            anchor: "start"
+          }
+        ]
+      }
+      const doc = parse(yield* server((h) => DiagramView(h, scene, { scheme: "attribute" })))
+      expect(doc.querySelector(`g[data-layer="bg"] [data-mark="r"]`)).not.toBeNull()
+      expect(doc.querySelector(`g[data-layer="fg"] [data-mark="t"]`)).not.toBeNull()
+      const rect = doc.querySelector(`[data-mark="r"]`)
+      expect(rect?.getAttribute("width")).toBe("0")
+      expect(rect?.getAttribute("fill")).toBeNull()
+      expect(rect?.getAttribute("style")).toContain("rgb(10 20 30 / 0.5)")
+      const svgStyle = doc.querySelector("svg")?.getAttribute("style") ?? ""
+      expect(svgStyle).toContain("ui-monospace, monospace")
+      expect(svgStyle).not.toContain(`";color:red`)
+      const board = yield* Board.make(Flowchart)(flow, { width: 640 })
+      const attrHtml = yield* server((h) => BoardView(h, board, { scheme: "attribute" }))
+      expect(attrHtml).toContain(`[data-theme="dark"] .ed-root`)
+    })))
 })

@@ -3,6 +3,18 @@ import * as Grammar from "effect-diagram/Grammar"
 import * as Mermaid from "effect-diagram/Mermaid"
 import type * as Problem from "effect-diagram/Problem"
 import * as Testing from "effect-diagram/testing"
+import { mermaid as agentflow } from "effect-diagram/types/agentflow/mermaid"
+import { mermaid as block } from "effect-diagram/types/block/mermaid"
+import { mermaid as c4 } from "effect-diagram/types/c4/mermaid"
+import { mermaid as classDiagram } from "effect-diagram/types/class/mermaid"
+import { mermaid as er } from "effect-diagram/types/er/mermaid"
+import { mermaid as flowchart } from "effect-diagram/types/flowchart/mermaid"
+import { mermaid as gitgraph } from "effect-diagram/types/gitgraph/mermaid"
+import { mermaid as requirement } from "effect-diagram/types/requirement/mermaid"
+import { mermaid as sequence } from "effect-diagram/types/sequence/mermaid"
+import { mermaid as state } from "effect-diagram/types/state/mermaid"
+import { mermaid as usecase } from "effect-diagram/types/usecase/mermaid"
+import { mermaid as xychart } from "effect-diagram/types/xychart/mermaid"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
@@ -11,7 +23,10 @@ import { example, type Model, Toy } from "./toy.ts"
 
 const read = (text: string, options?: Parameters<ReturnType<typeof Mermaid.read>>[1]) =>
   Mermaid.read([mermaid])(text, options)
-const ok = (text: string, codecs: ReadonlyArray<Mermaid.Codec<Model>> = [mermaid]) => {
+const ok = <M>(
+  text: string,
+  codecs: ReadonlyArray<Mermaid.Codec<M>> = [mermaid] as ReadonlyArray<Mermaid.Codec<any>>
+) => {
   const r = Mermaid.read(codecs)(text)
   if (Result.isFailure(r)) throw new Error(JSON.stringify(r.failure.reason))
   return r.success
@@ -35,7 +50,7 @@ describe("Mermaid", () => {
       const result = yield* Testing.corpus(mermaid, [...examples, { name: "dangling", text: "toy\n  a --> b" }])
       expect([result.ok, result.held, result.total]).toEqual([false, examples.length, examples.length + 1])
       expect(result.message).toMatch(/^does not read: dangling-ref at \/edges\/a->b\/from/)
-      const renamed = Mermaid.make(Toy, Grammar.make({ ...grammar, keyword: "toys", aliases: [] }))
+      const renamed = Mermaid.make(Toy, { ...grammar, keyword: "toys", aliases: [] })
       expect((yield* Testing.corpus(renamed, examples)).held).toBe(0)
     }))
 
@@ -45,11 +60,8 @@ describe("Mermaid", () => {
       Grammar.make<Model>({
         keyword: "plain",
         empty: () => ({ nodes: [], edges: [] }),
-        patterns: [{ pattern: "plain", slots: {}, read: (m) => m }, {
-          pattern: "{id:Id}",
-          slots: {},
-          read: (m, v) => ({ ...m, nodes: [...m.nodes, { id: String(v["id"]) }] })
-        }]
+        header: { pattern: "plain", read: () => {} },
+        patterns: [{ pattern: "{id:Id}", read: (m, v) => ({ ...m, nodes: [...m.nodes, { id: String(v["id"]) }] }) }]
       })
     )
     expect(ok("plain\n  a\n  b", [plain, mermaid]).model).toEqual({ nodes: [{ id: "a" }, { id: "b" }], edges: [] })
@@ -57,7 +69,7 @@ describe("Mermaid", () => {
       type: "toy",
       model: { nodes: [{ id: "a" }] }
     })
-    const anyCase = Mermaid.make(Toy, Grammar.make({ ...grammar, ignoreCase: true }))
+    const anyCase = Mermaid.make(Toy, { ...grammar, ignoreCase: true })
     expect(ok("TOY\n  NODE a", [anyCase]).model).toEqual({ nodes: [{ id: "a" }], edges: [] })
     const refused = Mermaid.read([plain, mermaid])("%% a comment\ngraph TD\n  a --> b")
     expect(Result.isFailure(refused) && refused.failure.reason).toMatchObject({
@@ -71,29 +83,25 @@ describe("Mermaid", () => {
     expect(reasonOf("  \n")).toMatchObject({ problems: [{ message: "the text names no diagram type" }] })
   })
 
-  it("merges %%{init}%% and %%{wrap}%% into front matter config, later over earlier; other directives are lossy", () => {
+  it("merges %%{init}%% and %%{wrap}%% into front matter config and blames directive unread keys on the directive", () => {
     const seen: Array<readonly [string, unknown]> = []
-    const recording = Mermaid.make(
-      Toy,
-      Grammar.make({
-        ...grammar,
-        readFront: (m, path, value) => (seen.push([path, value]), path.startsWith("config.toy") ? m : undefined)
-      })
-    )
+    const recording = Mermaid.make(Toy, {
+      ...grammar,
+      readFront: (m, path, value) => (seen.push([path, value]), path.startsWith("config.toy") ? m : undefined)
+    })
     const text =
       "---\nconfig:\n  toy:\n    a: 1\n    b: 2\n---\n%%{init: {'toy': {'b': 3}, 'theme': 'dark'}}%%\n%%{wrap}%%\n%%{other: x}%%\ntoy\n  node a"
     const { problems } = ok(text, [recording])
     expect(seen).toEqual([["config.toy.a", 1], ["config.toy.b", 3], ["config.theme", "dark"], ["config.wrap", true]])
     expect(problems.map((p) => [p.code, p.message, p.span?.line])).toEqual([
       ["lossy", "the other directive is not kept", 9],
-      ["lossy", "front matter config.theme is not kept", 1],
-      ["lossy", "front matter config.wrap is not kept", 1]
+      ["lossy", "the init directive's theme is not kept", 7],
+      ["lossy", "the wrap directive is not kept", 8]
     ])
     expect(reasonOf("%%{init: [unclosed}%%\ntoy\n  node a")).toMatchObject({
       _tag: "Unreadable",
       problems: [{ code: "syntax", span: { line: 1 } }]
     })
-    // With no front matter, an unkept directive names itself rather than "front matter config".
     expect(ok("%%{init: {'theme': 'dark'}}%%\ntoy\n  node a").problems.map((p) => [p.code, p.message, p.span?.line]))
       .toEqual([["lossy", "the init directive is not kept", 1]])
     expect(
@@ -105,11 +113,115 @@ describe("Mermaid", () => {
     ).toEqual([["lossy", "the init directive's theme is not kept", 1]])
   })
 
+  it("supports multi-line %%{init}%% directives and rejects non-record or unclosed directive payloads", () => {
+    const multi = "%%{init: {\n  'theme': 'dark',\n  'flowchart': { 'curve': 'linear' }\n}}%%\nflowchart LR\n  a --> b"
+    const r = ok(multi, [flowchart])
+    expect(r.model).toMatchObject({ layout: { direction: "LR", routes: "straight" } })
+    expect(r.problems.map((p) => [p.code, p.message, p.span?.line, p.span?.endLine])).toEqual([
+      ["lossy", "the init directive's theme is not kept", 1, 4]
+    ])
+    expect(reasonOf("%%{init: [1, 2, 3]}%%\ntoy\n  node a")).toMatchObject({
+      _tag: "Unreadable",
+      problems: [{ code: "syntax", message: "the init directive must be a YAML mapping", span: { line: 1 } }]
+    })
+    expect(reasonOf("%%{init: {\n  'theme': 'dark'\ntoy\n  node a")).toMatchObject({
+      _tag: "Unreadable",
+      problems: [{ code: "syntax", message: "the directive is not closed", span: { line: 1 } }]
+    })
+  })
+
+  it("handles empty front matter, --- inside YAML block scalars, non-record YAML, numeric/boolean title & accDescr precedence", () => {
+    expect(ok("---\n---\ntoy\n  node a").model).toEqual({ nodes: [{ id: "a" }], edges: [] })
+    expect(reasonOf("---\n---")).toMatchObject({ _tag: "Unreadable", problems: [{ code: "syntax" }] })
+    const scalarBlock = "---\ndescription: |\n  above\n  ---\n  below\n---\nflowchart LR\n  a --> b"
+    expect(ok(scalarBlock, [flowchart]).model).toMatchObject({ description: "above\n---\nbelow" })
+    expect(reasonOf("---\n- a\n- b\n---\ntoy\n  node a")).toMatchObject({
+      _tag: "Unreadable",
+      problems: [{ code: "syntax", message: "the front matter must be a YAML mapping", span: { line: 1, endLine: 4 } }]
+    })
+    expect(ok("---\ntitle: 2024\ndescription: true\n---\nflowchart LR\n  a --> b", [flowchart]).model).toMatchObject({
+      title: "2024",
+      description: "true"
+    })
+    expect(
+      ok("---\ndescription: from front\n---\nflowchart LR\n  accDescr: from body\n  a --> b", [flowchart]).model
+    ).toMatchObject({ description: "from body" })
+  })
+
+  it("prevents __proto__ prototype mutation in front matter and directives (S3)", () => {
+    const r = ok(
+      "---\nconfig:\n  __proto__:\n    polluted: true\n---\n%%{init: {'__proto__': {'evil': 1}}}%%\ntoy\n  node a"
+    )
+    expect(({} as Record<string, unknown>)["polluted"]).toBeUndefined()
+    expect(({} as Record<string, unknown>)["evil"]).toBeUndefined()
+    expect((r.model as Record<string, unknown>)["polluted"]).toBeUndefined()
+  })
+
+  it("decodes entities safely without Object.prototype lookup or RangeError (S4), and flags malformed styleOf entries", () => {
+    const fc = ok(
+      "flowchart LR\n  a[\"#constructor; #99999999; #55296; #quot;\"]\n  style a fill!,stroke:#333",
+      [flowchart]
+    )
+    expect(fc.model).toMatchObject({
+      nodes: [{ id: "a", label: "#constructor; #99999999; #55296; \"" }],
+      look: { rules: [{ when: { ids: ["nodes/a"] }, set: { stroke: "#333" } }] }
+    })
+    expect(fc.problems.map((p) => p.message)).toEqual(["the style \"fill!\" is not kept"])
+    const seq = ok("sequenceDiagram\n  Alice->>Bob: #constructor; #99999999; #x110000; #hearts;", [sequence])
+    expect(seq.model).toMatchObject({
+      steps: [{ type: "message", text: "#constructor; #99999999; #x110000; ♥" }]
+    })
+  })
+
+  it("preserves valid escapes when folding multi-line quoted YAML values (foldQuoted)", () => {
+    const text = "---\ntitle: \"Say \\\"hi\\\"\\\\n\\u0041\nnext line\"\n---\ntoy\n  node a"
+    expect(ok(text).model).toMatchObject({ title: "Say \"hi\"\\nA next line" })
+  })
+
+  it("fixes state multi-line note indentation (#2) and gitGraph front matter round-trip (#3)", () => {
+    const s = ok("stateDiagram-v2\n  s1\n  note right of s1\n    line one\n    line two\n  end note", [state])
+    const writtenState = Mermaid.write(state)(s.model as Parameters<ReturnType<typeof Mermaid.write<any>>>[0])
+    expect(writtenState.problems).toEqual([])
+    expect(writtenState.text).toContain("  note right of s1\n    line one\n    line two\n  end note")
+    expect(ok(writtenState.text, [state]).model).toEqual(s.model)
+
+    const gg = ok(
+      "---\nconfig:\n  gitGraph:\n    mainBranchName: trunk\n---\ngitGraph\n  commit\n  branch feat\n  checkout trunk\n  commit",
+      [gitgraph]
+    )
+    const writtenGg = Mermaid.write(gitgraph)(gg.model as Parameters<ReturnType<typeof Mermaid.write<any>>>[0])
+    expect(writtenGg.problems).toEqual([])
+    expect(ok(writtenGg.text, [gitgraph]).model).toEqual(gg.model)
+  })
+
+  it("preserves source spans on deferred-build Mermaid readers (#1)", () => {
+    const spanOf = (codec: Mermaid.Codec<any>, text: string) => {
+      const r = Mermaid.read([codec])(text)
+      if (Result.isSuccess(r) || r.failure.reason._tag !== "Invalid") return undefined
+      return r.failure.reason.problems[0]?.span?.line
+    }
+    expect(spanOf(requirement, "requirementDiagram\n  requirement r1 {\n    id: 1\n  }\n  r1 - satisfies -> ghost"))
+      .toBe(5)
+    expect(spanOf(c4, "C4Context\n  Person(u, \"User\")\n  Rel(u, missing, \"uses\")")).toBe(3)
+    expect(spanOf(xychart, "xychart-beta\n  x-axis [a, a]\n  bar [1, 2]")).toBe(2)
+    expect(spanOf(er, "erDiagram\n  subgraph g\n    a\n  end\n  subgraph g\n    b\n  end\n  c ||--|| c : self"))
+      .toBeUndefined()
+    // Verify remaining deferred codecs record spans (and handle escaped quotes / braces cleanly).
+    expect(ok("flowchart LR\n  a[\"ok \\\"q\\\"\"] --> b", [flowchart]).problems).toEqual([])
+    expect(ok("agentflow-beta LR\n  a --> b", [agentflow]).problems).toEqual([])
+    expect(ok("block\n  a b", [block]).problems).toEqual([])
+    expect(ok("classDiagram\n  class A {\n    +int x\n  }", [classDiagram]).problems).toEqual([])
+    expect(ok("erDiagram\n  A ||--o{ B : \"a \\\"{b}\\\"\"", [er]).problems).toEqual([])
+    expect(ok("stateDiagram-v2\n  s1 : \"a %% b\"", [state]).model).toMatchObject({
+      states: [{ id: "s1", label: "a %% b" }]
+    })
+    expect(ok("usecase-beta\n  actor u\n  go(\"Go\")\n  u --> go", [usecase]).problems).toEqual([])
+  })
+
   it("reports one lossy problem per unread branch, and the core takes title (the text's own wins)", () => {
     expect(messages(ok(examples[2]?.text ?? "").problems)).toEqual(["front matter config is not kept"])
     expect(ok(examples[2]?.text ?? "").model).toMatchObject({ title: "From front" })
     expect(ok(examples[3]?.text ?? "").model).toMatchObject({ title: "Kept" })
-    // The toy has no description, layout or look: each is lossy, not an unknown field.
     const { model, problems } = ok(
       "---\ndescription: d\nlayout:\n  direction: LR\nlook:\n  name: x\n---\ntoy\n  node a"
     )
@@ -164,10 +276,7 @@ describe("Mermaid", () => {
         "toy\n  title Review\n  group work \"Work\"\n  end\n  node draft \"Draft\" in work\n  node review \"Review\" in work after draft\n  node done\n  draft --> review : submit\n  work --> done as ship\n  note n1 \"two steps\" on draft\n",
       problems: []
     })
-    const fronted = Mermaid.make(
-      Toy,
-      Grammar.make({ ...grammar, writeFront: () => ({ config: { toy: { compact: true } } }) })
-    )
+    const fronted = Mermaid.make(Toy, { ...grammar, writeFront: () => ({ config: { toy: { compact: true } } }) })
     expect(Mermaid.write(fronted)({ nodes: [{ id: "a" }], edges: [] }).text).toBe(
       "---\nconfig:\n  toy:\n    compact: true\n---\ntoy\n  node a\n"
     )

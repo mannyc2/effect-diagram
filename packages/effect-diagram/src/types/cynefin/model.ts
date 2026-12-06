@@ -9,43 +9,36 @@
  * @since 1.0.0
  */
 import * as Schema from "effect/Schema"
-import * as Diagram from "../../Diagram.ts"
+import * as M from "../../internal/model.ts"
 import * as Part from "../../Part.ts"
-
-const said = (description: string) => ({ description })
 
 /** One of the five domains. */
 export const Name = /*#__PURE__*/ Schema.Literals(["complex", "complicated", "clear", "chaotic", "confusion"])
 
-export const Domain = /*#__PURE__*/ (() =>
-  Schema.Struct({ id: Part.Id, name: Name }).annotate({
-    identifier: "CynefinDomain",
-    description: "A domain named"
-  }))()
+export const Domain = /*#__PURE__*/ (() => M.struct({ id: Part.Id, name: Name }, ["CynefinDomain", "A domain named"]))()
 
 export const Item = /*#__PURE__*/ (() =>
-  Schema.Struct({
+  M.struct({
     id: Part.Id,
     domain: Part.ref("domains", { parent: true }),
-    text: Schema.String.annotate(said("A short phrase for what belongs in the domain"))
-  }).annotate({ identifier: "CynefinItem" }))()
+    text: M.text("A short phrase for what belongs in the domain")
+  }, "CynefinItem"))()
 
 export const Move = /*#__PURE__*/ (() =>
-  Schema.Struct({
+  M.struct({
     id: Part.Id,
-    from: Part.ref("domains", { end: "from" }),
-    to: Part.ref("domains", { end: "to" }),
-    label: Schema.optionalKey(Schema.String.annotate(said("Why or how the move happens")))
-  }).annotate({ identifier: "CynefinMove", description: "A move from one domain to another, drawn as an arrow" }))()
+    ...M.ends("domains"),
+    label: M.optStr("Why or how the move happens")
+  }, ["CynefinMove", "A move from one domain to another, drawn as an arrow"]))()
 
-export const Model = /*#__PURE__*/ (() =>
-  Schema.Struct({
-    ...Diagram.fields,
+const _Model = /*#__PURE__*/ (() =>
+  M.model({
     domains: Part.collection(Domain, { role: "group", label: "name", order: true }),
     items: Part.collection(Item, { role: "item", label: "text", order: true }),
     moves: Part.collection(Move, { role: "edge", label: "label" }),
-    seed: Schema.optionalKey(Schema.Finite.annotate(said("Seeds the boundaries' waves; 0 for the default"))),
-    showDescriptions: Schema.optionalKey(Schema.Boolean.annotate(said("Each domain's way of deciding; true if absent")))
-  }).annotate({ identifier: "Cynefin", title: "Cynefin framework" }))()
+    seed: M.opt(Schema.Int.annotate(M.said("Seeds the boundaries' waves; 0 for the default"))),
+    showDescriptions: M.optBool("Each domain's way of deciding; true if absent")
+  }, { identifier: "Cynefin", title: "Cynefin framework" }))()
 
-export type Cynefin = typeof Model.Type
+export interface Cynefin extends M.Of<typeof _Model> {}
+export const Model: Schema.Codec<Cynefin, unknown> = _Model

@@ -28,7 +28,19 @@
  */
 import * as Effect from "effect/Effect"
 import { digest, hash } from "./internal/hash.ts"
-import { num, pathData, safeHref } from "./internal/scene.ts"
+import { num, safeHref } from "./internal/scene.ts"
+import {
+  containerRules,
+  describeMark,
+  groupLayers,
+  ident,
+  idOf,
+  quoted,
+  safeCssValue,
+  safeFontSrc,
+  stack,
+  xml
+} from "./internal/svg.ts"
 import type * as Look from "./Look.ts"
 import type * as Scene from "./Scene.ts"
 import * as Text from "./Text.ts"
@@ -57,46 +69,15 @@ interface Writer extends Readonly<Record<"fill" | "stroke", Map<string, string>>
   readonly rules: Map<string, string>
 }
 
-const SANS = "system-ui, sans-serif"
-const MONO = "ui-monospace, monospace"
-/** A CSS value that cannot leave its declaration: no `;`, braces, quotes, angle brackets or backslashes. */
-const SAFE = /^[\w#%(),./ +-]*$/
 /** Stands for the id prefix until the drawing's hash is known; control characters never reach the output. */
 const PREFIX = "\u0001"
-
-// oxlint-disable-next-line no-control-regex
-const MARKUP = /[\u0000-\u0008\u000b\u000c\u000e-\u001f&<>"]/
-const MARKUPS = /*#__PURE__*/ new RegExp(MARKUP, "g")
-
-/** Text for XML: markup characters as character references, characters XML 1.0 forbids dropped. Most text has none. */
-const xml = (s: string): string =>
-  MARKUP.test(s) ? s.replace(MARKUPS, (c) => (c < " " ? "" : `&#${c.charCodeAt(0)};`)) : s
-
-/** Injective escapes: every character outside the kept set becomes `_<hex>_`, so `"a b"` and `"a-b"` stay apart. */
-const escapeOutside = (dot: boolean) => (s: string): string => {
-  let [out, from] = ["", 0]
-  for (let i = 0, c = 0; i < s.length; i++) {
-    if ((((c = s.charCodeAt(i)) | 32) - 97) >>> 0 < 26 || (c - 48) >>> 0 < 10 || c === 45 || (dot && c === 46)) continue
-    out += s.slice(from, i) + (ESCAPES[c] ?? `_${c.toString(16)}_`)
-    from = i + 1
-  }
-  return from === 0 ? s : out + s.slice(from)
-}
-const ESCAPES = /*#__PURE__*/ Array.from({ length: 128 }, (_, c) => `_${c.toString(16)}_`)
-const ident = /*#__PURE__*/ escapeOutside(false)
-const idOf = /*#__PURE__*/ escapeOutside(true)
-
-/** A family name quoted for CSS, with nothing that could leave the string, then its fallbacks. */
-// oxlint-disable-next-line no-control-regex
-const quoted = (name: string) => `"${name.replace(/["'\\<>&;{}\u0000-\u001f]/g, "")}"`
-const stack = (name: string) => `${quoted(name)}, ${/mono|code|courier/i.test(name) ? MONO : SANS}`
 
 const css = (palette: Palette, scheme: Look.Scheme, at = ".ed-root", extra = ""): string => {
   const block = (dark: boolean) =>
     `{${
       Object.entries(palette).flatMap(([k, v]) => {
         const c = dark ? v.dark ?? v.light : v.light
-        return SAFE.test(c) ? [`--ed-${ident(k)}:${c}`] : []
+        return safeCssValue(c) ? [`--ed-${ident(k)}:${c}`] : []
       }).concat(extra === "" ? [] : [extra]).join(";")
     }}`
   return scheme === "attribute"
@@ -109,24 +90,26 @@ const css = (palette: Palette, scheme: Look.Scheme, at = ".ed-root", extra = "")
 /** The palette as custom properties for a scheme, for pages that style live views (on `.ed-root` by default). Plain. */
 export const toCss: (palette: Scene.Scene["palette"], scheme: Look.Scheme, prefix?: string) => string = css
 
-/** A face's `@font-face`; none for an address that could leave `url("...")`. */
-const face = (f: Text.FontFace): string =>
-  /^[^"\\<>&\s]+$/.test(f.src)
-    ? `@font-face{font-family:${quoted(f.family)};src:url("${f.src}");font-weight:${
-      [f.weight].flat().map(num).join(" ")
-    };font-style:${f.style};font-display:block}`
-    : ""
+/** A face's `@font-face`; none for an address outside http(s), safe relative paths, or base64 font data. */
+const face = (f: Text.FontFace): string => {
+  if (!safeFontSrc(f.src)) return ""
+  const style = f.style === "italic" ? "italic" : "normal"
+  return `@font-face{font-family:${quoted(f.family)};src:url("${f.src}");font-weight:${
+    [f.weight].flat().map(num).join(" ")
+  };font-style:${style};font-display:block}`
+}
 
 const fontsOf = (scene: Scene.Scene) => scene.marks.flatMap((m) => (m._tag === "Text" ? [m.font] : []))
 
-/** One face per family and file, with the weights drawn. */
+/** One face per family, style and file, with the weights drawn. */
 const facesOf = (fonts: ReadonlyArray<Text.Font>): Array<Text.FontFace> => {
   const by = new Map<string, Text.FontFace>()
   for (const f of fonts) {
     if (f.src === undefined) continue
-    const key = `${f.family}\n${f.src}`
+    const style = f.style ?? "normal"
+    const key = `${f.family}\n${style}\n${f.src}`
     const w = [f.weight ?? 400, by.get(key)?.weight ?? []].flat()
-    by.set(key, { family: f.family, weight: [Math.min(...w), Math.max(...w)], style: f.style ?? "normal", src: f.src })
+    by.set(key, { family: f.family, weight: [Math.min(...w), Math.max(...w)], style, src: f.src })
   }
   return [...by.values()]
 }
@@ -138,7 +121,7 @@ const paintClass = (w: Writer, property: "fill" | "stroke", value: string | unde
   if (known !== undefined) return known
   const token = Object.hasOwn(w.palette, value)
   const rule = `{${property}:${token ? `var(--ed-${ident(value)})` : value}}`
-  const name = token || SAFE.test(value) ? `ed-${property[0]}${token ? `-${ident(value)}` : hash(rule)}` : ""
+  const name = token || safeCssValue(value) ? `ed-${property[0]}${token ? `-${ident(value)}` : hash(rule)}` : ""
   if (name !== "") w.rules.set(name, rule)
   w[property].set(value, name)
   return name
@@ -147,75 +130,62 @@ const paintClass = (w: Writer, property: "fill" | "stroke", value: string | unde
 /** An attribute, none when unset: a number in the one format, a string escaped. */
 const attr = (k: string, v: string | number | undefined): string =>
   v === undefined ? "" : ` ${k}="${typeof v === "number" ? num(v) : xml(v)}"`
-const at = (x: number, y: number): string => attr("x", x) + attr("y", y)
+
+const attrMap = (map: Readonly<Record<string, string | undefined>>): string => {
+  let out = ""
+  for (const [k, v] of Object.entries(map)) out += attr(k, v)
+  return out
+}
 
 /** A mark's id, paint and transform; `def` is its colour when its paint names none. */
 const attrs = (w: Writer, m: Scene.Mark, def: string, fam: string): string => {
   const p = m.paint ?? {}
   const f = p.fill ?? (def === "none" || Object.hasOwn(w.palette, def) ? def : undefined)
   const s = p.stroke === "none" ? undefined : p.stroke
-  const classes = `${paintClass(w, "fill", f)} ${paintClass(w, "stroke", s)}`.trim()
-  const family = m._tag === "Text" && m.font.family !== fam ? m.font.family : undefined
+  const strokeCls = paintClass(w, "stroke", s)
+  const classes = `${paintClass(w, "fill", f)} ${strokeCls}`.trim()
+  const family = m._tag === "Text" && m.font.family !== fam && m.font.family !== "" ? m.font.family : undefined
   // Class names are made of letters, digits, `-` and `_`: nothing to escape.
   return ` id="${PREFIX}${idOf(m.id)}"${attr("data-mark", m.id)}${classes && ` class="${classes}"`}` +
     attr("fill", f === "none" ? f : undefined) +
-    attr("stroke-width", s === undefined ? undefined : p.strokeWidth ?? 1) +
+    attr("stroke-width", strokeCls === "" ? undefined : p.strokeWidth ?? 1) +
     attr("stroke-dasharray", p.dash?.map(num).join(" ") || undefined) + attr("opacity", p.opacity) +
     attr("transform", m.transform && `matrix(${m.transform.map(num).join(" ")})`) +
-    attr("style", family && `font-family:${stack(family).replace(/"/g, "'")}`)
+    attr("style", family === undefined ? undefined : `font-family:${stack(family).replace(/"/g, "'")}`)
 }
 
 const element = (w: Writer, m: Scene.Mark, fam: string): string => {
-  switch (m._tag) {
-    case "Rect": {
-      const rx = m.radius === undefined || m.radius <= 0 ? undefined : Math.min(m.radius, m.width / 2, m.height / 2)
-      return `<rect${at(m.x, m.y)}${attr("width", m.width)}${attr("height", m.height)}${attr("rx", rx)}${
-        attrs(w, m, "none", fam)
-      }/>`
-    }
-    case "Ellipse":
-      return `<ellipse${attr("cx", m.cx)}${attr("cy", m.cy)}${attr("rx", m.rx)}${attr("ry", m.ry)}${
-        attrs(w, m, "none", fam)
-      }/>`
-    case "Path":
-      return `<path d="${pathData(m.outline)}"${attrs(w, m, "none", fam)}/>`
-    case "Icon":
-      return `<text${at(m.x, m.y + m.size * 0.8)}${attr("font-size", m.size)}${attrs(w, m, "text2", fam)}>${
-        xml(m.name)
+  const d = describeMark(m)
+  const common = attrs(w, m, d.fill, fam)
+  switch (d.tag) {
+    case "rect":
+    case "ellipse":
+    case "path":
+      return `<${d.tag}${attrMap(d.attrs)}${common}/>`
+    case "icon":
+      return `<text${attrMap(d.attrs)}${common}>${xml(d.text)}</text>`
+    case "text":
+      return `<text${attrMap(d.attrs)}${common}>${
+        d.spans.map((s) => `<tspan${attrMap(s.attrs)}>${xml(s.text)}</tspan>`).join("")
       }</text>`
-    case "Text": {
-      const f = m.font, lh = (f.lineHeight ?? 1.25) * f.size
-      const spans = m.lines.map((line, i) => {
-        const width = (m.widths[i] ?? 0) > 0 ? m.widths[i] : undefined
-        const fit = attr("textLength", width) + attr("lengthAdjust", width && "spacingAndGlyphs")
-        return `<tspan${at(m.x, m.y + i * lh)}${fit}>${xml(line)}</tspan>`
-      }).join("")
-      const style = attr("font-style", f.style === "italic" ? f.style : undefined)
-      return `<text${attr("font-size", f.size)}${attr("font-weight", f.weight === 400 ? undefined : f.weight)}${style}${
-        attr("text-anchor", m.anchor === "start" ? undefined : m.anchor)
-      }${attrs(w, m, "text", fam)}>${spans}</text>`
-    }
     default:
-      return m satisfies never
+      return d satisfies never
   }
 }
 
-/** The SVG text. Plain. */
-export const write = (scene: Scene.Scene, options: Options = {}): string => {
+const writeSvg = (scene: Scene.Scene, options: Options, suffix: string): string => {
   const w: Writer = { palette: scene.palette, rules: new Map(), fill: new Map(), stroke: new Map() }
   const fonts = fontsOf(scene), faceOf = fonts[0]?.family ?? ""
-  let body = "", layer: string | undefined
-  scene.marks.forEach((m) => {
-    if (m.layer !== layer) {
-      body += (layer === undefined ? "" : "</g>") + (m.layer === undefined ? "" : `<g data-layer="${xml(m.layer)}">`)
-      layer = m.layer
-    }
-    const href = m.link === undefined ? undefined : safeHref(m.link), drawn = element(w, m, faceOf)
-    body += href === undefined ? drawn : `<a href="${xml(href)}" rel="noopener">${drawn}</a>`
-  })
-  if (layer !== undefined) body += "</g>"
+  const body = groupLayers(scene.marks).map(({ layer, marks }) => {
+    const content = marks.map((m) => {
+      const href = m.link === undefined ? undefined : safeHref(m.link), drawn = element(w, m, faceOf)
+      return href === undefined ? drawn : `<a href="${xml(href)}" rel="noopener">${drawn}</a>`
+    }).join("")
+    return layer === undefined ? content : `<g data-layer="${xml(layer)}">${content}</g>`
+  }).join("")
   const canvas = Object.hasOwn(scene.palette, "canvas") ? paintClass(w, "fill", "canvas") : ""
-  const font = options.font ?? (fonts.some((f) => f.src !== undefined && !f.src.startsWith("data:")) ? "link" : "none")
+  const font = options.font ??
+    (fonts.some((f) => f.src !== undefined && safeFontSrc(f.src) && !f.src.startsWith("data:")) ? "link" : "none")
   const faces = font === "none" ? [] : font === "link" ? facesOf(fonts) : "src" in font ? [font] : font
   const own = css(scene.palette, options.scheme ?? "light", "&", `--ed-face:${stack(faceOf)}`)
   const palette = `ed-p${hash(own)}`
@@ -234,9 +204,12 @@ export const write = (scene: Scene.Scene, options: Options = {}): string => {
     num(scene.height)
   }" role="img" aria-labelledby="${labels}">${inner}</svg>`.replaceAll(
     PREFIX,
-    idOf(options.idPrefix ?? `ed${digest(inner)}-`)
+    idOf(options.idPrefix ?? `ed${digest(inner)}${suffix}-`)
   )
 }
+
+/** The SVG text. Plain. */
+export const write = (scene: Scene.Scene, options: Options = {}): string => writeSvg(scene, options, "")
 
 /** The SVG text with every font embedded as `@font-face`, read through the `Fonts` service. */
 export const writeWithFonts = (
@@ -245,8 +218,12 @@ export const writeWithFonts = (
 ): Effect.Effect<string, Text.FontError, Text.Fonts> =>
   Effect.gen(function*() {
     const fonts = yield* Text.Fonts, used = fontsOf(scene), src = new Map<string, string | undefined>()
-    for (const f of used) if (!src.has(f.family)) src.set(f.family, (yield* fonts.inline(f)).src)
-    return write(scene, { ...options, font: facesOf(used.map((f) => ({ ...f, src: src.get(f.family) }))) })
+    const keyOf = (f: Text.Font) => `${f.family}\n${f.weight ?? 400}\n${f.style ?? "normal"}`
+    for (const f of used) {
+      const k = keyOf(f)
+      if (!src.has(k)) src.set(k, (yield* fonts.inline(f)).src)
+    }
+    return write(scene, { ...options, font: facesOf(used.map((f) => ({ ...f, src: src.get(keyOf(f)) }))) })
   })
 
 /** One element holding a drawing per form range, switched by container queries on its own width. Plain. */
@@ -254,15 +231,10 @@ export const responsive = (
   drawings: ReadonlyArray<{ readonly from: number; readonly scene: Scene.Scene }>,
   options: Options = {}
 ): string => {
-  const sorted = [...drawings].sort((a, b) => a.from - b.from)
-  let rules = "", parts = ""
-  for (const [i, d] of sorted.entries()) {
-    const next = sorted[i + 1]
-    const q = [i === 0 ? "" : `(min-width:${num(d.from)}px)`, next ? `(max-width:${num(next.from - 0.02)}px)` : ""]
-      .filter(Boolean).join(" and ") || "(min-width:0px)"
-    const name = `ed-r${hash(q)}`, idPrefix = options.idPrefix === undefined ? undefined : `${options.idPrefix}${i}-`
-    rules += `.${name}{display:none}@container ${q}{.${name}{display:block}}`
-    parts += `<div class="${name}">${write(d.scene, { ...options, size: "fill", idPrefix })}</div>`
-  }
+  const { css: rules, entries } = containerRules(drawings, (q) => `ed-r${hash(q)}`)
+  const parts = entries.map(({ item, name }, i) => {
+    const idPrefix = options.idPrefix === undefined ? undefined : `${options.idPrefix}${i}-`
+    return `<div class="${name}">${writeSvg(item.scene, { ...options, size: "fill", idPrefix }, `-${i}`)}</div>`
+  }).join("")
   return `<div class="ed-responsive" style="container-type:inline-size"><style>${rules}</style>${parts}</div>`
 }

@@ -17,8 +17,9 @@
  *
  * @since 1.0.0
  */
-import * as Combiner from "effect/Combiner"
+import type * as Combiner from "effect/Combiner"
 import * as Order from "effect/Order"
+import * as Reducer from "effect/Reducer"
 import * as Schema from "effect/Schema"
 import * as Struct from "effect/Struct"
 import * as Plain from "./internal/look.ts"
@@ -115,7 +116,10 @@ export interface Sketch {
 }
 
 /** A node outline as SVG path data in a unit box, stretched to the node's box. */
-export const ShapeDef = /*#__PURE__*/ Schema.Struct({ path: Schema.String })
+export const ShapeDef = /*#__PURE__*/ Schema.Struct({
+  path: Schema.String,
+  filled: /*#__PURE__*/ Schema.optionalKey(Schema.Boolean)
+})
 export type ShapeDef = typeof ShapeDef.Type
 
 const opt = Schema.optionalKey
@@ -194,7 +198,9 @@ export interface Override {
   readonly sketch?: Sketch
   readonly shapes?: Readonly<Record<string, ShapeDef>>
   readonly markers?: Readonly<Record<string, MarkerDef>>
+  readonly motion?: Partial<Motion>
   readonly rules?: ReadonlyArray<Rule>
+  readonly types?: Readonly<Record<string, Override>>
 }
 
 /** Which palette a writer uses: one, both switched by `data-theme` on an ancestor, or both by the OS ("auto"). */
@@ -229,6 +235,8 @@ const codecs = () => {
   })
   const sketch = Schema.Struct({ roughness: within(0, 4), fill: Schema.Literals(["solid", "hachure", "cross"]) })
   const [shapes, markers, rules] = [Schema.Record(str, ShapeDef), Schema.Record(str, MarkerDef), Schema.Array(Rule)]
+  const easing = Schema.Literals(["linear", "ease", "ease-in-out", "spring"])
+  const motion = Schema.Struct({ duration: within(0, 10_000), easing })
   const override = Schema.Struct({
     name: may(str), metrics: may(Schema.Struct({
       font: part(font), mono: part(font), type: part(type), space: part(space), density: may(density),
@@ -236,10 +244,8 @@ const codecs = () => {
       minText: may(floor), maxWidth: may(maxWidth), readingWidth: may(room)
     })),
     light: part(palette), dark: part(palette), sketch: may(sketch), shapes: may(shapes), markers: may(markers),
-    rules: may(rules)
+    motion: part(motion), rules: may(rules)
   }).annotate({ identifier: "LookOverride" })
-  const easing = Schema.Literals(["linear", "ease", "ease-in-out", "spring"])
-  const motion = Schema.Struct({ duration: within(0, 10_000), easing })
   const look = Schema.Struct({
     name: str, metrics: Schema.Struct({
       font, mono: font, type, space, density, stroke, radius, arrowhead, curve, label, minText: floor, maxWidth,
@@ -248,7 +254,7 @@ const codecs = () => {
     light: palette, dark: Schema.optional(palette), sketch: Schema.optional(sketch), shapes, markers, motion, rules,
     types: Schema.optional(Schema.Record(str, override))
   }).annotate({ identifier: "Look" })
-  return { look, override }
+  return { look: () => look, override: () => override }
 }
 const built = /*#__PURE__*/ codecs()
 
@@ -260,7 +266,7 @@ const built = /*#__PURE__*/ codecs()
  * 10,000 ms, and a marker 1 to 16 line widths. A rule's style keeps any finite number, as Mermaid's CSS does (the
  * styles `Testing.arbitrary` draws keep strokes to 8 px, dashes to 16 and opacity 0 to 1).
  */
-export const schema: Schema.Codec<Look, unknown> = /*#__PURE__*/ (() => built.look)()
+export const schema: Schema.Codec<Look, unknown> = /*#__PURE__*/ built.look()
 
 /**
  * The Schema of an override. Its JSON Schema stays small enough for an agent's context. Its numbers keep `schema`'s
@@ -268,7 +274,7 @@ export const schema: Schema.Codec<Look, unknown> = /*#__PURE__*/ (() => built.lo
  * fonts from 12, every built-in look's floor and least step, so the look they make with any built-in one keeps its
  * text over its floor.
  */
-export const override: Schema.Codec<Override, unknown> = /*#__PURE__*/ (() => built.override)()
+export const override: Schema.Codec<Override, unknown> = /*#__PURE__*/ built.override()
 
 /** The designed default (r11's tokens), light and dark. */
 export const standard: Look = Plain.standard
@@ -288,7 +294,9 @@ export const mermaid: Look = Plain.mermaid
 /** Overrides merged left to right: objects one level deep, rules concatenated, types merged per type. Plain. */
 export const merge: (look: Look, ...overrides: ReadonlyArray<Override | undefined>) => Look = Plain.merge
 
-export const CombinerOverride: Combiner.Combiner<Override> = /*#__PURE__*/ Combiner.make(Plain.combine)
+export const ReducerOverride: Reducer.Reducer<Override> = /*#__PURE__*/ Reducer.make<Override>(Plain.combine, {})
+
+export const CombinerOverride: Combiner.Combiner<Override> = ReducerOverride
 
 /**
  * A full look from one brand colour (and optionally a background, a font and a density): surface tints, a series
@@ -321,8 +329,8 @@ export const tint: (
   css: string
 ) => { readonly swatch: Scene.Swatch; readonly problems: ReadonlyArray<Problem.Problem> } = Plain.tint
 
-/** Which half of a look a change touched: `layout` needs a new layout, `paint` only `Scene.repaint`. Plain. */
-export const affects: (before: Look, after: Look) => "layout" | "paint" | "none" = Plain.affects
+/** What work a look change needs: `layout`, `redraw` (sketch/shapes/markers/dash/rules), `paint` (`Scene.repaint`), or `none`. Plain. */
+export const affects: (before: Look, after: Look) => "layout" | "redraw" | "paint" | "none" = Plain.affects
 
 /** The look one type sees: the base, then its per-type refinements. Plain. */
 export const forType: (look: Look, type: string) => Look = Plain.forType

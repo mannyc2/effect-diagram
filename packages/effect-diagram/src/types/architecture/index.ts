@@ -17,7 +17,7 @@ import * as Diagram from "../../Diagram.ts"
 import { describe, drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
-export { Edge, Group, Junction, Model, Service, Side } from "./model.ts"
+export * from "./model.ts"
 export type { ArchitectureDiagram as Model_ } from "./model.ts"
 
 export const ArchitectureDiagram = /*#__PURE__*/ (() =>

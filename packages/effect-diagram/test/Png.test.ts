@@ -5,7 +5,11 @@ import * as Png from "effect-diagram/Png"
 import * as Scene from "effect-diagram/Scene"
 import * as Text from "effect-diagram/Text"
 import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
+import * as Path from "effect/Path"
+import * as PlatformError from "effect/PlatformError"
+import * as fs from "node:fs"
 import { isPng, rasterizer, sizeOf } from "./host.ts"
 
 const label: Scene.Mark = {
@@ -63,5 +67,71 @@ layer(Layer.merge(rasterizer, Text.layerFontsBuiltin))("Png", (it) => {
       expect(canvas(yield* handed("dark", Look.standard))).toBe(dark.canvas)
       const odd = { ...Look.standard, light: { ...Look.standard.light, canvas: "red\" onload=\"x" } }
       expect(canvas(yield* handed("light", odd))).toBe("#fff")
+      const slash = { ...Look.standard, light: { ...Look.standard.light, canvas: "rgb(255 255 255 / 0.9)" } }
+      expect(canvas(yield* handed("light", slash))).toBe("rgb(255 255 255 / 0.9)")
+      const ssrf = { ...Look.standard, light: { ...Look.standard.light, canvas: "url(//evil.example/x.svg)" } }
+      expect(canvas(yield* handed("light", ssrf))).toBe("#fff")
+      const unbal = { ...Look.standard, light: { ...Look.standard.light, canvas: "rgb(1, 2" } }
+      expect(canvas(yield* handed("light", unbal))).toBe("#fff")
+    }))
+
+  it.effect("rejects zero, negative, or non-finite scale", () =>
+    Effect.gen(function*() {
+      for (const scale of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
+        const err = yield* Effect.flip(Png.write(scene(100, 50), { scale }))
+        expect(err._tag).toBe("PngError")
+        expect(err.reason).toContain("scale")
+      }
+    }))
+
+  it.effect("S5: scopes CSS variable resolution strictly to <style> blocks (never mutates <title> or <tspan>)", () =>
+    Effect.gen(function*() {
+      const r = yield* Png.Rasterizer
+      const withPoisonTitle =
+        `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="40"><title>--ed-accent:#ff0000;</title>` +
+        `<style>.a{--ed-accent:#0000ff;fill:var(--ed-accent)}</style>` +
+        `<rect class="a" width="40" height="40"/><text x="50" y="25" font-size="12"><tspan>var(--ed-accent)</tspan></text></svg>`
+      const expectedBlue = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="40"><title>clean</title>` +
+        `<style>.a{--ed-accent:#0000ff;fill:#0000ff}</style>` +
+        `<rect class="a" width="40" height="40"/><text x="50" y="25" font-size="12"><tspan>var(--ed-accent)</tspan></text></svg>`
+      const wrongRed = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="40"><title>clean</title>` +
+        `<style>.a{fill:#ff0000}</style>` +
+        `<rect class="a" width="40" height="40"/><text x="50" y="25" font-size="12"><tspan>#0000ff</tspan></text></svg>`
+      const [actual, expected, bad] = [
+        yield* r.rasterize(withPoisonTitle, { scale: 1 }),
+        yield* r.rasterize(expectedBlue, { scale: 1 }),
+        yield* r.rasterize(wrongRed, { scale: 1 })
+      ]
+      expect(actual).toEqual(expected)
+      expect(actual).not.toEqual(bad)
+    }))
+
+  it.effect("does not cache transient load failures forever in layerWasm", () =>
+    Effect.gen(function*() {
+      let failOnce = true
+      const flaky = FileSystem.layerNoop({
+        readFile: (file) =>
+          failOnce
+            ? Effect.suspend(() => {
+              failOnce = false
+              return Effect.fail(PlatformError.systemError({
+                _tag: "NotFound",
+                module: "FileSystem",
+                method: "readFile",
+                pathOrDescriptor: file
+              }))
+            })
+            : Effect.sync(() => new Uint8Array(fs.readFileSync(file)))
+      })
+      const flakyLayer = Layer.merge(
+        Layer.fresh(Png.layerWasm).pipe(Layer.provide(Layer.merge(flaky, Path.layer))),
+        Text.layerFontsBuiltin
+      )
+      yield* Effect.gen(function*() {
+        const first = yield* Effect.flip(Png.write(scene(80, 40), { scale: 1 }))
+        expect(first._tag).toBe("PngError")
+        const second = yield* Png.write(scene(80, 40), { scale: 1 })
+        expect(isPng(second)).toBe(true)
+      }).pipe(Effect.provide(flakyLayer))
     }))
 })

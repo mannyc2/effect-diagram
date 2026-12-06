@@ -17,7 +17,7 @@ fields/IHL#row-1 Rect 16 128 358 12 r4 fill=subtle
 fields/IHL#bar-1 Rect 60.8 128 44.8 12 r4 fill=accentTint stroke=accentLine strokeWidth=1
 fields/IHL Rect 16 102 358 40 r4 fill=none
 fields/Type_of_Service#label Text 16 167 start "Type of Service" widths=100.5 font=14/400 "Geist ED" fill=text
-fields/Type_of_Service#bits Text 124.5 165.5 start "8-15" widths=25.1 font=12/500 "Geist ED" fill=text2
+fields/Type_of_Service#bits Text 124.5 165.6 start "8-15" widths=25.1 font=12/500 "Geist ED" fill=text2
 fields/Type_of_Service#row-1 Rect 16 176 358 12 r4 fill=subtle
 fields/Type_of_Service#bar-1 Rect 105.5 176 89.5 12 r4 fill=accentTint stroke=accentLine strokeWidth=1
 fields/Type_of_Service Rect 16 150 358 40 r4 fill=none

@@ -14,7 +14,7 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import { keysOf, pointer } from "../../internal/keys.ts"
-import { fontOf, type Measured, namer, problem, solve } from "../../internal/order.ts"
+import { fontOf, marginOf, type Measured, measurer, namer, problem, solve } from "../../internal/order.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
 import type * as Problem from "../../Problem.ts"
@@ -39,6 +39,25 @@ export const STEPS = { key: "steps", id: "id", ends: ["from", "to"] as const }
 export const BLOCKS = /*#__PURE__*/ new Set<string>(["loop", "alt", "opt", "par", "critical", "break", "rect"])
 /** Whether a step is a block: narrowing on `type` cannot tell, as a branch's and an activation's are unions too. */
 export const isBlock = (s: Step): s is Block => BLOCKS.has(s.type)
+
+/** Walks steps with an open block stack, popping blocks whose id differs from `s.in` and closing the rest at end. */
+export const walkSteps = <F extends { readonly step: Block }>(
+  steps: ReadonlyArray<Step>,
+  keys: ReadonlyArray<string>,
+  open: Array<F>,
+  close: (f: F) => void,
+  visit: (s: Step, i: number, key: string) => void
+) => {
+  const pop = () => {
+    const f = open.pop()
+    if (f !== undefined) close(f)
+  }
+  for (const [i, s] of steps.entries()) {
+    while (open.length > 0 && open.at(-1)?.step.id !== s.in) pop()
+    visit(s, i, `steps/${keys[i]}`)
+  }
+  while (open.length > 0) pop()
+}
 
 // Sizes in px, on the look's 4 px grid where they can be (r11's sequence mock). A block's or branch's first row
 // (`OPEN`) runs past its tag and label: the frame starts 6 px up, the tag 10 px into it.
@@ -216,12 +235,11 @@ const begin = (model: Sequence, context: Diagram.Context, mode: Mode, wraps: Rea
   const narrow = mode === "narrow" && Number.isFinite(room)
   // The tight rung: 12 px secondary text leaves no scale rung, so the lifelines close up to the words' need.
   const tight = !narrow && context.settings.spacing !== undefined
-  const margin = room < 600 ? m.space.margin.narrow : m.space.margin.wide
+  const margin = marginOf(m, room)
   const [em, keys, node] = [fonts.request.size, keysOf(model.steps, STEPS), context.settings.spacing?.node]
-  const measure = (text: string, font: Text.Font, maxWidth = Infinity) => ({
-    box: context.measure({ text, font, ...(Number.isFinite(maxWidth) ? { maxWidth } : {}) }),
-    font
-  })
+  const raw = measurer(context.measure)
+  const measure = (text: string, font: Text.Font, maxWidth = Infinity) =>
+    raw(text, font, Number.isFinite(maxWidth) ? maxWidth : undefined)
   const full = Number.isFinite(room) ? Math.max(120, room - 2 * margin - 2 * START) : Infinity
   const gapX = Math.min(240, Math.max(0, narrow || tight ? Math.min(8, node ?? 8) : node ?? 24))
   const base = { model, context, mode, narrow, room, margin, fonts, em, full, keys, wraps, measure, gapX }
@@ -376,8 +394,7 @@ const bar = (L: Lay, col: Col, by: string, start: Ref) => {
   L.bars.push(b)
 }
 
-const close = (L: Lay, f: FramePlan | undefined) => {
-  if (f === undefined) return
+const close = (L: Lay, f: FramePlan) => {
   L.open.at(-1)?.inner.push(f)
   const [lo, hi] = [f.min ?? L.cols[0], f.max ?? L.cols.at(-1)]
   f.min = lo
@@ -432,9 +449,9 @@ const message = (L: Lay, s: Message, i: number, key: string) => {
   L.messages.push(plan)
   for (const f of L.open) f.within.push(plan)
   const arrival = self ? lineDy + SELF_H : lineDy
-  if (s.activate === true) bar(L, b, key, { item: key, dy: arrival })
   const ended = s.deactivate === true ? activeOf(L, a).pop() : undefined
   if (ended !== undefined) ended.end = { item: key, dy: lineDy }
+  if (s.activate === true) bar(L, b, key, { item: key, dy: arrival })
   for (const c of s.destroy === "both" ? [a, b] : s.destroy === "sender" ? [a] : s.destroy === "receiver" ? [b] : []) {
     if (c.destroyed !== undefined) continue
     c.destroyed = key
@@ -709,16 +726,13 @@ const pass = (model: Sequence, context: Diagram.Context, mode: Mode, wraps: Read
   L.problems.push(...emptyBoxes(model, people))
   heads(L, people)
   boxes(L)
-  model.steps.forEach((s, i) => {
-    const key = `steps/${L.keys[i]}`
-    while (L.open.length > 0 && L.open.at(-1)?.step.id !== s.in) close(L, L.open.pop())
+  walkSteps(model.steps, L.keys, L.open, (f) => close(L, f), (s, i, key) => {
     if (s.type === "message") message(L, s, i, key)
     else if (s.type === "note") note(L, s, i, key)
     else if ("participant" in s) activation(L, s, i, key)
     else if (isBlock(s)) block(L, s, key)
     else if (s.type !== "autonumber") branch(L, s, i, key)
   })
-  while (L.open.length > 0) close(L, L.open.pop())
   L.problems.push(...L.nums.problems)
   return place(L)
 }

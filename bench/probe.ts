@@ -1,6 +1,6 @@
 /**
  * The probe contract (types only). A probe is a small per-worktree adapter that lets bench/measure.ts time the same
- * work on any API: today's main (probes/today.ts, run in the pinned worktree) and the rewrite (probes/rewrite.ts).
+ * work on any API (such as the package probe at probes/rewrite.ts).
  * Ported from research/baseline/probe.ts; the hot paths (r5's probes), the fresh layout, the typeDraw warm rule, the
  * drag percentiles and the audit's drawings are additions.
  *
@@ -227,7 +227,7 @@ export interface HotOp<I = unknown> {
 }
 
 /**
- * r5's modes: each makes the op over the corpus fixture (corpus.json) or the 200-node graph (graphs.json). Making it
+ * r5's modes: each makes the op over the corpus (loadCorpus() from test/corpus/*-docs.json) or the 200-node graph (graphs.json). Making it
  * (reading the corpus, importing what the path needs) is untimed and may be async.
  */
 export interface Hot {
@@ -245,7 +245,7 @@ export interface Hot {
   readonly parse?: (corpus: Corpus) => HotOp<any> | Promise<HotOp<any>>
 }
 
-/** corpus.json, as the runner hands it to a hot path: every documented Mermaid example, file by file. */
+/** Every documented Mermaid example, file by file (loaded from test/corpus/*-docs.json via loadCorpus()). */
 export interface Corpus {
   readonly files: { readonly [file: string]: ReadonlyArray<string> }
 }

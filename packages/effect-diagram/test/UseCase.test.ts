@@ -1,37 +1,22 @@
-import { describe, expect, it } from "@effect/vitest"
-import * as Diagram from "effect-diagram/Diagram"
-import * as Mermaid from "effect-diagram/Mermaid"
+import { expect, layer } from "@effect/vitest"
 import * as Testing from "effect-diagram/testing"
-import { Model as UseCaseModel, UseCaseDiagram } from "effect-diagram/types/usecase"
+import { UseCaseDiagram } from "effect-diagram/types/usecase"
 import type { Model_ as Model } from "effect-diagram/types/usecase"
 import { mermaid } from "effect-diagram/types/usecase/mermaid"
 import * as Effect from "effect/Effect"
-import * as Result from "effect/Result"
-import * as Schema from "effect/Schema"
 import docs from "./corpus/usecase-docs.json" with { type: "json" }
+import * as TestDiagram from "./TestDiagram.ts"
 
-const isModel = Schema.is(UseCaseModel)
-const read = (text: string): Model => {
-  const r = Mermaid.read([mermaid])(text)
-  if (Result.isFailure(r)) throw new Error(JSON.stringify(r.failure.reason))
-  if (!isModel(r.success.model)) throw new Error("reads to a model the type refuses")
-  return r.success.model
-}
-const draw = (model: Model, width = 1440) =>
-  Effect.runSync(Diagram.draw(UseCaseDiagram)(model, { width }).pipe(Effect.provide(Testing.fixedText())))
+const td = new TestDiagram.Asserts(UseCaseDiagram, mermaid)
+const read = (text: string): Model => td.reading().succeed(text).model
+const write = td.writing().succeed
+const draw = (model: Model, width = 1440) => td.drawing().succeedEffect(model, { width })
+const laws = td.laws()
 
-describe("UseCaseDiagram", () => {
-  it.effect("passes every law", () =>
-    Effect.gen(function*() {
-      const results = yield* Testing.laws(UseCaseDiagram)
-      expect(results.filter((r) => !r.ok).map((r) => `${r.law}: ${r.message}`)).toEqual([])
-    }).pipe(Effect.provide(Testing.fixedText())))
+layer(Testing.TestTextMetrics.layer())("UseCaseDiagram", (it) => {
+  it.effect("passes every law", () => laws.verifyEffect())
 
-  it.effect("the corpus law holds on Mermaid's 24 examples", () =>
-    Effect.gen(function*() {
-      const result = yield* Testing.corpus(mermaid, docs.map((text, i) => ({ name: `usecase #${i}`, text })))
-      expect(result).toEqual({ law: "corpus", ok: true, held: 24, total: 24 })
-    }))
+  it.effect("the corpus law holds on Mermaid's 24 examples", () => laws.verifyCorpusEffect(docs, "usecase", 24))
 
   it("reads actors met late, boxes, meta, boundaries, data, notes and every line", () => {
     const m = read(`usecase-beta
@@ -73,39 +58,42 @@ describe("UseCaseDiagram", () => {
     expect(m.look).toEqual({ rules: [{ when: { ids: ["boundaries/shop"] }, set: { stroke: "#000" } }] })
   })
 
-  it("draws actors as figures over their labels, and reports what does not fit on the docs' examples", () => {
-    const { scene, problems } = draw(read(docs[2] ?? ""))
-    expect(problems).toEqual([])
-    // The stick figure's head, then its limbs in one stroke; the label's first baseline below the feet.
-    const [body, label] = ["actors/Customer#1", "actors/Customer#label"].map((id) =>
-      scene.marks.find((k) => k.id === id)
-    )
-    const feet = body?._tag === "Path" ? Math.max(...body.outline.points.filter((_, i) => i % 2 === 1)) : Infinity
-    expect(label?._tag === "Text" && label.y > feet).toBe(true)
-    const found = [390, 768, 1440].flatMap((width) =>
-      docs.flatMap((text, i) =>
-        draw(read(text), width).problems.filter((p) =>
-          !["lossy", "form-changed", "wrapped", "moved-label", "text-floor"].includes(p.code)
-        )
-          .map((p) => `#${i}@${width} ${p.code}`)
+  it.effect("draws actors as figures over their labels, and reports what does not fit on the docs' examples", () =>
+    Effect.gen(function*() {
+      const { scene, problems } = yield* draw(read(docs[2] ?? ""))
+      expect(problems).toEqual([])
+      // The stick figure's head, then its limbs in one stroke; the label's first baseline below the feet.
+      const [body, label] = ["actors/Customer#1", "actors/Customer#label"].map((id) =>
+        scene.marks.find((k) => k.id === id)
       )
-    )
-    // At 390 px every drawing fits (the four that scrolled are stacked), and at 768 one line crosses an actor's label,
-    // reported. The authors' colours under 3:1 are kept and said at each width: #9's boundary outline in the dark
-    // scheme, #22's in light and its line pays in dark.
-    expect(found).toEqual([
-      "#9@390 low-contrast",
-      "#22@390 low-contrast",
-      "#22@390 low-contrast",
-      "#9@768 low-contrast",
-      "#22@768 overlap",
-      "#22@768 low-contrast",
-      "#22@768 low-contrast",
-      "#9@1440 low-contrast",
-      "#22@1440 low-contrast",
-      "#22@1440 low-contrast"
-    ])
-  })
+      const feet = body?._tag === "Path" ? Math.max(...body.outline.points.filter((_, i) => i % 2 === 1)) : Infinity
+      expect(label?._tag === "Text" && label.y > feet).toBe(true)
+      const found: Array<string> = []
+      for (const width of [390, 768, 1440]) {
+        for (const [i, text] of docs.entries()) {
+          const { problems: ps } = yield* draw(read(text), width)
+          found.push(
+            ...ps.filter((p) => !["lossy", "form-changed", "wrapped", "moved-label", "text-floor"].includes(p.code))
+              .map((p) => `#${i}@${width} ${p.code}`)
+          )
+        }
+      }
+      // At 390 px every drawing fits (the four that scrolled are stacked), and at 768 one line crosses an actor's label,
+      // reported. The authors' colours under 3:1 are kept and said at each width: #9's boundary outline in the dark
+      // scheme, #22's in light and its line pays in dark.
+      expect(found).toEqual([
+        "#9@390 low-contrast",
+        "#22@390 low-contrast",
+        "#22@390 low-contrast",
+        "#9@768 low-contrast",
+        "#22@768 overlap",
+        "#22@768 low-contrast",
+        "#22@768 low-contrast",
+        "#9@1440 low-contrast",
+        "#22@1440 low-contrast",
+        "#22@1440 low-contrast"
+      ])
+    }))
 
   it("writes what it reads", () => {
     const text = `usecase-beta
@@ -126,7 +114,7 @@ describe("UseCaseDiagram", () => {
   classDef hot fill:#f96
   style Pay stroke:#000`
     const m = read(text)
-    const written = Mermaid.write(mermaid)(m)
+    const written = write(m)
     expect(written.problems).toEqual([])
     expect(read(written.text)).toEqual(m)
   })

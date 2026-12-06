@@ -39,17 +39,23 @@ const collsOf = <M, E>(diagram: Diagram.Diagram<M, E>) => Keys.collsOf(Part.cata
 
 type Checked<A> = Result.Result<A, Problem.DiagramError>
 
+const decodePatch = (patch: unknown): Checked<Patch> => {
+  const ops = Schema.decodeUnknownResult(Plain.Patch, { errors: "all" })(patch)
+  const rfc = "the patch is not a list of RFC 6902 add, remove and replace operations"
+  return Result.isFailure(ops)
+    ? Check.wrong("", `${rfc}: ${Check.format(ops.failure.issue)}`)
+    : Result.succeed(ops.success)
+}
+
 /**
  * Applies operations with no check; a failed one is a problem at its path. An agent's operations are decoded before
  * any applies: an unknown `op` or a missing `value` changes nothing.
  */
-const run = (colls: ReadonlyArray<Keys.Coll>, doc: unknown, patch: unknown): Checked<unknown> => {
-  const ops = Schema.decodeUnknownResult(Plain.Patch, { errors: "all" })(patch)
-  const rfc = "the patch is not a list of RFC 6902 add, remove and replace operations"
-  if (Result.isFailure(ops)) return Check.wrong("", `${rfc}: ${Check.format(ops.failure.issue)}`)
-  const r = Plain.apply(colls, doc, ops.success)
-  return "doc" in r ? Result.succeed(r.doc) : Check.wrong(ops.success[r.at]?.path ?? "", r.message)
-}
+const run = (colls: ReadonlyArray<Keys.Coll>, doc: unknown, patch: unknown): Checked<unknown> =>
+  Result.flatMap(decodePatch(patch), (ops) => {
+    const r = Plain.apply(colls, doc, ops)
+    return "doc" in r ? Result.succeed(r.doc) : Check.wrong(ops[r.at]?.path ?? "", r.message)
+  })
 
 /** Applies a patch to the encoded model, then decodes through the diagram, so every check runs. */
 export const apply = <M, E>(diagram: Diagram.Diagram<M, E>): {
@@ -133,13 +139,13 @@ const between = (colls: ReadonlyArray<Keys.Coll>, a: unknown, b: unknown): Patch
 export const diff = <M, E>(diagram: Diagram.Diagram<M, E>) => (before: M, after: M): Patch =>
   between(collsOf(diagram), Check.encode(diagram, before), Check.encode(diagram, after))
 
-/** The patch that undoes `patch` when it was applied to `before`: the diff back from what it leaves. */
-export const invert = <M, E>(diagram: Diagram.Diagram<M, E>) => (before: M, patch: Patch): Patch => {
-  const colls = collsOf(diagram)
-  const doc = Check.encode(diagram, before)
-  const r = Plain.apply(colls, doc, patch)
-  return "doc" in r ? between(colls, r.doc, doc) : []
-}
+/** The patch that undoes `patch` when it was applied to `before`, or a `DiagramError` if `patch` does not apply. */
+export const invert =
+  <M, E>(diagram: Diagram.Diagram<M, E>) => (before: M, patch: Patch): Result.Result<Patch, Problem.DiagramError> => {
+    const colls = collsOf(diagram)
+    const doc = Check.encode(diagram, before)
+    return Result.map(run(colls, doc, patch), (after) => between(colls, after, doc))
+  }
 
 /** Renames a part and every reference to it, found through the catalog. */
 export const rename = <M, E>(diagram: Diagram.Diagram<M, E>) => (model: M, part: Part.Ref, id: string): Patch => {
@@ -167,51 +173,63 @@ export const remove = <M, E>(diagram: Diagram.Diagram<M, E>) => (model: M, part:
   const colls = Keys.collsOf(cat)
   const doc = Check.encode(diagram, model)
   const refs = Keys.references(cat.refs, doc)
-  // The parts that go, and the references each part that stays unsets, both keyed `collection/index`.
+  const tests = Check.elementTests(diagram)
+  // The parts that go, and the unique holder paths each part that stays unsets, both keyed `collection/index`.
   const gone = new Map<string, Keys.Path>()
-  const unsets = new Map<string, { readonly key: string; readonly index: number; readonly paths: Array<Keys.Path> }>()
+  const unsets = new Map<
+    string,
+    { readonly key: string; readonly index: number; readonly paths: Map<string, Keys.Path> }
+  >()
   const visit = (key: string, index: number): void => {
     if (index < 0 || gone.has(`${key}/${index}`)) return
     gone.set(`${key}/${index}`, [key, index])
     const id = Keys.valueAt(doc, [key, index, colls.find((c) => c.key === key)?.id ?? ""])
-    for (const { site, i, path, v } of typeof id === "string" ? refs : []) {
+    for (const { site, e, i, path, v } of typeof id === "string" ? refs : []) {
       if (v !== id || !site.to.includes(key)) continue
-      const holder = Check.holder(site, path)
+      const holder = Check.holder(site, path, tests, e)
       const at = `${site.from}/${i}`
       if (holder.length === 0) visit(site.from, i)
-      else unsets.set(at, { key: site.from, index: i, paths: [...(unsets.get(at)?.paths ?? []), holder] })
+      else {
+        const entry = unsets.get(at) ?? { key: site.from, index: i, paths: new Map<string, Keys.Path>() }
+        entry.paths.set(Keys.pointer(holder), holder)
+        unsets.set(at, entry)
+      }
     }
   }
   visit(part.collection, Keys.indexOf(colls, doc, part.collection, part.id))
-  // An element its unsets would break (a reference optional in one union member, required in another) goes whole.
-  const tests = Check.elementTests(diagram)
+  // An element whose combined unsets would break it (a reference optional in one union member, required in another) goes whole.
   for (let changed = true; changed;) {
     changed = false
     for (const [at, { key, index, paths }] of unsets) {
-      if (gone.has(at) || !Check.breaks(tests, key, Keys.valueAt(doc, [key, index]), paths)) continue
+      if (gone.has(at) || !Check.breaks(tests, key, Keys.valueAt(doc, [key, index]), [...paths.values()])) continue
       visit(key, index)
       changed = true
     }
   }
   const w = Plain.writer(colls, doc)
-  const stays = [...unsets].flatMap(([at, u]) => (gone.has(at) ? [] : u.paths.map((p) => [u.key, u.index, ...p])))
-  for (const path of [...gone.values(), ...stays].sort(Keys.descending)) w.push({ op: "remove", path })
+  const stays = [...unsets].flatMap(([at, u]) =>
+    gone.has(at) ? [] : [...u.paths.values()].map((p): Keys.Path => [u.key, u.index, ...p])
+  )
+  for (const path of Check.prunePaths([...gone.values(), ...stays])) w.push({ op: "remove", path })
   return w.out
 }
 
-/** Rewrites id-pointer paths to index paths against a model (what `apply` does first). */
+/** Rewrites id-pointer paths to index paths against a model (what `apply` does first), validating once. */
 export const resolve =
-  <M, E>(diagram: Diagram.Diagram<M, E>) => (model: M, patch: Patch): Result.Result<Patch, Problem.DiagramError> => {
-    const colls = collsOf(diagram)
-    let doc = Check.encode(diagram, model)
-    const out: Array<Operation> = []
-    for (const op of patch) {
-      const path = Keys.resolvePath(colls, doc, op.path)
-      if (path === undefined) return Check.wrong(op.path, `${op.path} names no part`)
-      const next = run(colls, doc, [op])
-      if (Result.isFailure(next)) return Result.fail(next.failure)
-      out.push({ ...op, path })
-      doc = next.success
-    }
-    return Result.succeed(out)
-  }
+  <M, E>(diagram: Diagram.Diagram<M, E>) => (model: M, patch: Patch): Result.Result<Patch, Problem.DiagramError> =>
+    Result.flatMap(decodePatch(patch), (ops) => {
+      const doc = Check.encode(diagram, model)
+      if (!Keys.isJson(doc)) return Check.wrong("", "the document is not JSON")
+      const colls = collsOf(diagram)
+      let at: Schema.Json = doc
+      const out: Array<Operation> = []
+      for (const op of ops) {
+        const path = Keys.resolvePath(colls, at, op.path)
+        if (path === undefined) return Check.wrong(op.path, `${op.path} names no part`)
+        const next = Plain.stepAt(at, op, path)
+        if (Result.isFailure(next)) return Check.wrong(op.path, next.failure)
+        out.push({ ...op, path })
+        at = next.success
+      }
+      return Result.succeed(out)
+    })

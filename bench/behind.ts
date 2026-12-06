@@ -35,7 +35,8 @@ const model: Model_ = modelOf(undefined, nodes, kind)
 const scene = run(Diagram.draw(Flowchart)(model)).scene
 const at41 = Math.floor(nodes * 0.41)
 const key = which === "node" ? `nodes/n${at41}` : `edges/n${at41 - 1}->n${at41}`
-const at = Core.grabIn(scene, key, { u: 0.5, v: 0.5, end: "to" })
+const leafTarget = <M>(l: Core.Leaf<M>) => (l.geom._tag === "Point" ? l.geom.target : undefined)
+const at = Core.grabIn(scene, key, which === "node" ? Core.CENTER_GRAB : { _tag: "End", end: "to" })
 if (at === undefined) throw new Error(`no mark for ${key}`)
 const pct = (xs: Array<number>, f: number) => {
   xs.sort((a, b) => a - b)
@@ -99,11 +100,14 @@ for (const leaf of truth.list) {
   scenes.set(leaf.key, s)
   Core.land(truth, leaf, s)
 }
-const ranked = truth.list.filter((l) => l.target !== undefined && l.choice.patch.length > 0)
-  .sort((a, b) => Core.hyp(a.target ?? at, at) - Core.hyp(b.target ?? at, at))
+const ranked = truth.list.filter((l) => leafTarget(l) !== undefined && l.choice.patch.length > 0)
+  .sort((a, b) => Core.hyp(leafTarget(a) ?? at, at) - Core.hyp(leafTarget(b) ?? at, at))
 const near = ranked.slice(0, 8).map((l) => l.key)
-const targets = new Map(ranked.map((l) => [l.key, l.target]))
-const tie = Core.hyp(ranked[Math.min(7, ranked.length - 1)]?.target ?? at, at)
+const targets = new Map(ranked.map((l) => [l.key, leafTarget(l)]))
+const tie = Core.hyp(
+  (ranked[Math.min(7, ranked.length - 1)] && leafTarget(ranked[Math.min(7, ranked.length - 1)]!)) ?? at,
+  at
+)
 let tied = 0
 let tiedDone = ranked.length === 0 ? 0 : NaN
 let tiedRenders = ranked.length === 0 ? 0 : NaN
@@ -123,7 +127,8 @@ for (let job = Core.next(m); job !== undefined && "leaf" in job; job = Core.next
   want.delete(leaf.key)
   if (want.size === 0 && Number.isNaN(nearDone)) [nearDone, nearRenders] = [spent, renders]
   // Ties: any 8 drawn as near as the 8th nearest (within 8 px of it), which the pointer cannot tell apart.
-  const d = Core.hyp(truth.leaves.get(leaf.key)?.target ?? targets.get(leaf.key) ?? at, at)
+  const tl = truth.leaves.get(leaf.key)
+  const d = Core.hyp((tl ? leafTarget(tl) : undefined) ?? targets.get(leaf.key) ?? at, at)
   if (d <= tie + 8 && ++tied === 8) [tiedDone, tiedRenders] = [spent, renders]
 }
 scenes.clear()
@@ -142,7 +147,7 @@ console.log(JSON.stringify({
   readyMs: { near8: +nearDone.toFixed(1), near8Tied: +tiedDone.toFixed(1), all: +spent.toFixed(1) },
   // The same in renders, which the machine's load does not change.
   readyRenders: { near8: nearRenders, near8Tied: tiedRenders, all: renders },
-  within8: ranked.filter((l) => Core.hyp(l.target ?? at, at) <= tie + 8).length,
+  within8: ranked.filter((l) => Core.hyp(leafTarget(l) ?? at, at) <= tie + 8).length,
   engineWallMs: +wall.toFixed(1),
   stretchMs: { max: +Math.max(0, ...g).toFixed(2), p99: +pct(g, 0.99).toFixed(2), ticks: g.length },
   heldKB: +heldKB.toFixed(0),

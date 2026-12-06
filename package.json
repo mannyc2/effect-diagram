@@ -23,7 +23,6 @@
     "api": "bun bench/gates/api.ts",
     "check-packed": "bun bench/gates/packed.ts",
     "measure": "bun bench/measure.ts",
-    "ab": "bun bench/ab.ts",
     "audit": "bun bench/audit/audit.ts",
     "plant": "bun bench/plant.ts",
     "effect-main": "bun bench/effect-main.ts",

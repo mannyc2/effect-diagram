@@ -60,7 +60,8 @@ export const exportTarget = (
     if (at < 0) continue
     const [head, tail] = [key.slice(0, at), key.slice(at + 1)]
     if (subpath.startsWith(head) && subpath.endsWith(tail) && subpath.length >= key.length - 1) {
-      if (best === undefined || head.length > best.key.indexOf("*")) {
+      const bestAt = best === undefined ? -1 : best.key.indexOf("*")
+      if (best === undefined || head.length > bestAt || (head.length === bestAt && key.length > best.key.length)) {
         best = { key, star: subpath.slice(head.length, subpath.length - tail.length) }
       }
     }

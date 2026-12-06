@@ -6,16 +6,17 @@
  * ```ts
  * import { Sankey } from "effect-diagram/types/sankey"
  * const model = { nodes: [{ name: "Coal" }, { name: "Power" }], links: [{ source: "Coal", target: "Power", value: 5 }] }
- * const { scene } = yield* Diagram.draw(Sankey)(model) // with Text.metricsBuiltin, or your own TextMetrics
+ * const { scene } = yield* Diagram.draw(Sankey)(model) // with Text.layerBuiltin, or your own TextMetrics
  * ```
  *
  * @since 1.0.0
  */
 import * as Diagram from "../../Diagram.ts"
+import { csvNumber } from "../../internal/model.ts"
 import { describe, drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
-export { Link, Model, Node } from "./model.ts"
+export * from "./model.ts"
 export type { Sankey as Model_ } from "./model.ts"
 
 const table = (_: ReadonlyArray<string>, rows: ReadonlyArray<ReadonlyArray<string>>): unknown => {
@@ -25,11 +26,7 @@ const table = (_: ReadonlyArray<string>, rows: ReadonlyArray<ReadonlyArray<strin
     names.add(name)
     return name
   }
-  const links = rows.map((r) => {
-    const [source, target, cell = ""] = [node(r[0]), node(r[1]), (r[2] ?? "").trim()]
-    const value = Number(cell.replace(/,/g, ""))
-    return { source, target, value: cell !== "" && Number.isFinite(value) ? value : cell }
-  })
+  const links = rows.map((r) => ({ source: node(r[0]), target: node(r[1]), value: csvNumber(r[2]) }))
   return { nodes: [...names].map((name) => ({ name })), links }
 }
 

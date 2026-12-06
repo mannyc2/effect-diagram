@@ -14,10 +14,8 @@
  * @since 1.0.0
  */
 import * as Schema from "effect/Schema"
-import * as Diagram from "../../Diagram.ts"
+import * as M from "../../internal/model.ts"
 import * as Part from "../../Part.ts"
-
-const opt = Schema.optionalKey
 
 export const Duration =
   /*#__PURE__*/ (() =>
@@ -26,74 +24,68 @@ export const Duration =
       description: "A length of time: a number and a unit, ms s m h d w M y (3d, 1.5w, 20h)"
     }))()
 
-export const Section = /*#__PURE__*/ (() =>
-  Schema.Struct({ id: Part.Id, name: Schema.String }).annotate({
-    identifier: "Section",
-    description: "A named run of tasks"
-  }))()
+export const Section = /*#__PURE__*/ (() => M.section("Section", "A named run of tasks"))()
 
-export const Task = /*#__PURE__*/ (() => {
-  const [text, flag, tasks] = [opt(Schema.String), opt(Schema.Boolean), opt(Schema.Array(Part.ref("tasks")))]
-  return Schema.Struct({
-    id: opt(Part.Id),
+const taskRefs = /*#__PURE__*/ (() => M.opt(Schema.Array(Part.ref("tasks")).check(M.minItems(1))))()
+
+export const Task = /*#__PURE__*/ (() =>
+  M.struct({
+    id: M.idOpt,
     name: Schema.String,
-    section: opt(Part.ref("sections", { parent: true })),
+    section: M.optRef("sections", true),
     /** A date in the chart's format. With neither `start` nor `after`, the task starts when the one before it ends. */
-    start: text,
+    start: M.str,
     /** Starts when the latest of these tasks ends. */
-    after: tasks,
+    after: taskRefs,
     /** A date in the chart's format. */
-    end: text,
-    duration: opt(Duration),
+    end: M.str,
+    duration: M.opt(Duration),
     /** Ends when the earliest of these tasks starts. */
-    until: tasks,
-    active: flag,
-    done: flag,
-    crit: flag,
-    milestone: flag,
+    until: taskRefs,
+    active: M.bool,
+    done: M.bool,
+    crit: M.bool,
+    milestone: M.bool,
     /** A line down the whole chart at the task's start, with no row of its own. */
-    vert: flag,
-    link: text,
+    vert: M.bool,
+    link: M.str,
     /** A callback a host runs when the task is pressed (Mermaid's `click id call name(args)`). */
-    call: text
-  }).annotate({ identifier: "Task" })
-})()
+    call: M.str
+  }, "Task"))()
 
 export const weekdays = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"] as const
 
-export const Model = /*#__PURE__*/ (() => {
-  const [text, flag, days] = [opt(Schema.String), opt(Schema.Boolean), opt(Schema.Array(Schema.String))]
-  return Schema.Struct({
-    ...Diagram.fields,
+const _Model = /*#__PURE__*/ (() =>
+  M.model({
     /** dayjs tokens for dates in the model; default `YYYY-MM-DD`. */
-    dateFormat: text,
+    dateFormat: M.str,
     /** d3 time-format directives for axis labels; absent, the axis labels each tick by its coarsest field. */
-    axisFormat: text,
+    axisFormat: M.str,
     /** A tick every so many units (`1week`, `2day`, `6hour`); absent, round steps that fit the room. */
-    tickInterval: text,
+    tickInterval: M.str,
     /** The day weekly ticks start on. */
-    weekday: opt(Schema.Literals(weekdays)),
+    weekday: M.optLit(weekdays),
     /** The first day of a two-day weekend; default saturday. */
-    weekend: opt(Schema.Literals(["friday", "saturday"])),
+    weekend: M.optLit(["friday", "saturday"]),
     /** Days left out of the work: `weekends`, weekday names and dates. */
-    excludes: days,
+    excludes: M.strs,
     /** Days kept in the work though `excludes` names them. */
-    includes: days,
+    includes: M.strs,
     /** An end date counts the whole day it names. */
-    inclusiveEndDates: flag,
+    inclusiveEndDates: M.bool,
     /** The date tasks with nothing to follow start on, and where the today line is drawn. Never read from a clock. */
-    today: text,
+    today: M.str,
     /** `off` hides the today line; any other text is kept for Mermaid. */
-    todayMarker: text,
+    todayMarker: M.str,
     /** The axis is drawn at the foot as well as on top. */
-    topAxis: flag,
+    topAxis: M.bool,
     /** Tasks of a section share rows where they do not overlap (Mermaid's `displayMode: compact`). */
-    compact: flag,
-    sections: opt(Part.collection(Section, { role: "group", label: "name" })),
+    compact: M.bool,
+    sections: M.opt(Part.collection(Section, { role: "group", label: "name", order: true })),
     tasks: Part.collection(Task, { role: "item", label: "name", order: true })
-  }).annotate({ identifier: "Gantt", title: "Gantt chart" })
-})()
+  }, { identifier: "Gantt", title: "Gantt chart" }))()
 
-export type Gantt = typeof Model.Type
+export interface Gantt extends M.Of<typeof _Model> {}
 export type Task = typeof Task.Type
 export type Section = typeof Section.Type
+export const Model: Schema.Codec<Gantt, unknown> = _Model

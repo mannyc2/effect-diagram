@@ -61,4 +61,61 @@ describe("Track.solve", () => {
     expect(solved.unhonored).toEqual([{ rule: rules[0], index: 0 }, { rule: rules[3], index: 3 }])
     expect(solved.unmet).toEqual([{ rule: rules[1], index: 1 }, { rule: rules[2], index: 2 }])
   })
+
+  it("applies Order before Gap, merges/clamps Size, nudges spans & shared names, and breaks place() ties", () => {
+    // Gap listed before Order still sees the reordered line indices.
+    const gapBeforeOrder = Track.solve(tracks, items, [
+      { _tag: "Gap", from: "carol", to: "alice", axis: "x", min: 500 },
+      { _tag: "Order", targets: ["carol", "alice"], axis: "flow" }
+    ])
+    expect(gapBeforeOrder.unmet).toEqual([])
+    expect((gapBeforeOrder.lines.x.get("alice") ?? 0) - (gapBeforeOrder.lines.x.get("carol") ?? 0))
+      .toBeGreaterThanOrEqual(
+        500
+      )
+    // Order.axis "across" reorders y when flow is x (default).
+    const orderY = Track.solve(tracks, items, [{ _tag: "Order", targets: ["m1", "head"], axis: "across" }])
+    expect([...orderY.lines.y.keys()]).toEqual(["m1", "head"])
+    // Size rules merge width + height and clamp to [0, 65536].
+    const sized = Track.solve(tracks, items, [
+      { _tag: "Size", targets: ["bob"], width: 120 },
+      { _tag: "Size", targets: ["bob"], height: 999_999 }
+    ])
+    expect(sized.boxes.get("bob")).toMatchObject({ width: 120, height: 65536 })
+    // Nudge updates spanning item extent, refreshes width, dedupes duplicate targets, and shifts shared line+item names.
+    const spanItems: ReadonlyArray<Track.Item> = [
+      ...items.slice(0, 3),
+      { id: "m1", x: { from: "alice", to: "carol", align: "stretch" }, y: { on: "m1" }, width: 400, height: 14 },
+      { id: "m2", x: { from: "alice", to: "carol", align: "center" }, y: { on: "m1" }, width: 100, height: 14 }
+    ]
+    const plain = Track.solve(tracks, spanItems)
+    const nudged = Track.solve(tracks, spanItems, [{ _tag: "Nudge", targets: ["carol", "carol"], dx: 5, dy: 2 }], {
+      em: 10
+    })
+    expect(nudged.boxes.get("m1")?.width).toBe((plain.boxes.get("m1")?.width ?? 0) + 50)
+    expect(nudged.boxes.get("m2")?.x).toBe((plain.boxes.get("m2")?.x ?? 0) + 25)
+    expect(nudged.width).toBe(plain.width + 50)
+    expect(nudged.boxes.get("carol")?.y).toBe((plain.boxes.get("carol")?.y ?? 0) + 20)
+    // place() tie-break: wider span (0..2, 200) before shorter right-aligned span (1..2, 150) avoids overshooting to 250.
+    const tied = Track.solve(
+      { x: ["a", "b", "c"], y: ["r"], gap: { x: 0, y: 0 } },
+      [
+        { id: "s1", x: { from: "a", to: "c" }, y: { on: "r" }, width: 200, height: 10 },
+        { id: "s2", x: { from: "b", to: "c" }, y: { on: "r" }, width: 150, height: 10 }
+      ]
+    )
+    expect(tied.lines.x.get("c")).toBe(200)
+    // Unplaced item (unknown line) reports unmet; negative/NaN Gap rules report unmet without NaN output.
+    const unplaced = Track.solve(
+      { x: ["a", "b"], y: ["r"], gap: { x: NaN, y: -5 } },
+      [{ id: "ghost", x: { on: "missing" }, y: { on: "r" }, width: 10, height: 10 }],
+      [
+        { _tag: "Nudge", targets: ["ghost"], dx: 1 },
+        { _tag: "Gap", from: "a", to: "b", axis: "x", min: NaN },
+        { _tag: "Gap", from: "a", to: "b", axis: "x", min: -10 }
+      ]
+    )
+    expect(unplaced.unmet.map((u) => u.index)).toEqual([0, 1, 2])
+    expect(Number.isFinite(unplaced.width)).toBe(true)
+  })
 })

@@ -11,6 +11,8 @@ import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
+import * as Json from "../src/internal/json.ts"
+import * as Lines from "../src/internal/lines.ts"
 import { example, fields, type Model, options, Toy } from "./toy.ts"
 
 const FORMATS: ReadonlyArray<Data.Format> = ["json", "json5", "jsonc", "yaml", "toml", "lines"]
@@ -220,5 +222,96 @@ describe("Data", () => {
     expect(Data.csv(Columns)("a,b\n1,2")).toEqual(
       Result.succeed({ rows: [{ id: "a", value: 1 }, { id: "b", value: 2 }] })
     )
+  })
+
+  it("hardens line form: S3 __proto__, DEL/surrogates in quote, empty/comment input, nested JSON, edge targets, maxSource", () => {
+    // S3: __proto__ creates an own data property without mutating prototype.
+    const proto = Lines.read(Toy.catalog, Toy.name)("toy __proto__={\"polluted\":true}\na\n")
+    expect(Result.isSuccess(proto)).toBe(true)
+    if (Result.isSuccess(proto)) {
+      expect(Object.getPrototypeOf(proto.success)).toBe(Object.prototype)
+      expect("polluted" in proto.success).toBe(false)
+      expect(Object.hasOwn(proto.success, "__proto__")).toBe(true)
+    }
+    // quote(): escapes \x7f (TOML round-trip), strips lone surrogates, preserves valid surrogate pairs.
+    expect(Lines.quote("a\x7fb")).toBe("\"a\\u007fb\"")
+    expect(Lines.quote("hi\uD800\uDC00there\uD800end\uDC00")).toBe("\"hi\uD800\uDC00thereend\"")
+    const delModel: Model = { title: "a\x7fb", nodes: [{ id: "a" }], edges: [] }
+    const tomlDel = write("toml", delModel)
+    expect(Result.isSuccess(tomlDel) && read("toml", tomlDel.success)).toEqual(Result.succeed(delModel))
+    // Empty and comment-only input fail cleanly instead of returning {}.
+    expect(Result.isFailure(Lines.read(Toy.catalog, Toy.name)(""))).toBe(true)
+    expect(Result.isFailure(Lines.read(Toy.catalog, Toy.name)("# comment\n  \n# another"))).toBe(true)
+    // Nested JSON with spaces tokenizes accurately.
+    const nested = Lines.read(Toy.catalog, Toy.name)("toy meta={\"a\": [1, 2], \"b\": {\"c\": \"x y\"}}\na\n")
+    expect(nested).toEqual(Result.succeed({ meta: { a: [1, 2], b: { c: "x y" } }, nodes: [{ id: "a" }] }))
+    // Incomplete arrow edge fails cleanly.
+    expect(Result.isFailure(Lines.read(Toy.catalog, Toy.name)("toy\na ->\n"))).toBe(true)
+    expect(Result.isFailure(Lines.read(Toy.catalog, Toy.name)("toy\na -> \"label\"\n"))).toBe(true)
+    // headerName skips blank lines and # comments, and ignores Mermaid headers like `flowchart LR`.
+    expect(Lines.headerName("\n# comment\n  flowchart \"Title\"\na\n")).toBe("flowchart")
+    expect(Lines.headerName("# comment\nflowchart LR\n  A --> B\n")).toBeUndefined()
+    expect(Lines.headerName("# only comment\n")).toBeUndefined()
+    // S10: optional maxSource cap.
+    expect(Result.isFailure(Lines.read(Toy.catalog, Toy.name, { maxSource: 5 })("toy\na\nb\n"))).toBe(true)
+  })
+
+  it("hardens CSV, detect, parse and streaming JSON reader (S4, S10, BOM, EOF comma, European decimals, mismatched brackets)", () => {
+    // Trailing comma at EOF keeps the last row; UTF-8 BOM + quoted header succeeds.
+    expect(Data.csv(Rows)("\uFEFF\"id\",label,value\na,Alpha,1\nb,,")).toEqual(
+      Result.succeed({ rows: [{ id: "a", label: "Alpha", value: 1 }, { id: "b" }] })
+    )
+    // CR-only unclosed quote reports accurate line number.
+    const cr = Data.csv(Rows)("id\ra\r\"unclosed")
+    expect(Result.isFailure(cr) && cr.failure.reason).toMatchObject({
+      _tag: "Unreadable",
+      problems: [{ code: "syntax", message: "the quote opened on line 3 is never closed" }]
+    })
+    // S4: Object.prototype header names don't pull functions from options.columns.
+    const seenHeaders: Array<ReadonlyArray<string>> = []
+    const Capture = Diagram.make(Rows, {
+      name: "capture",
+      drawing: Rows.drawing,
+      guide: { use: "Capture.", avoid: "Anything else.", example: { rows: [] } },
+      table: (header) => (seenHeaders.push(header), { rows: [] })
+    })
+    expect(Result.isSuccess(Data.csv(Capture, { columns: { name: "id" } })("name,toString,constructor\na,x,y"))).toBe(
+      true
+    )
+    expect(seenHeaders[0]).toEqual(["id", "toString", "constructor"])
+    // European "1,5" stays a string (fails Finite schema instead of becoming 15), and "1e999" is not Infinity.
+    expect(Result.isFailure(Data.csv(Rows)("id,value\na,\"1,5\""))).toBe(true)
+    expect(Result.isFailure(Data.csv(Rows)("id,value\na,1e999"))).toBe(true)
+    expect(Data.csv(Rows)("id,value\na,\"1,234,567.5\"")).toEqual(
+      Result.succeed({ rows: [{ id: "a", value: 1234567.5 }] })
+    )
+    // S10: maxSource cap on parse and csv returns TooLarge.
+    const overCsv = Data.csv(Rows, { maxSource: 5 })("id,value\na,1")
+    expect(Result.isFailure(overCsv) && overCsv.failure.reason).toMatchObject({
+      _tag: "TooLarge",
+      limit: "source",
+      max: 5
+    })
+    const overParse = Data.parse(Toy, "json", { maxSource: 5 })("{\"nodes\":[]}")
+    expect(Result.isFailure(overParse) && overParse.failure.reason).toMatchObject({
+      _tag: "TooLarge",
+      limit: "source",
+      max: 5
+    })
+    // detect(): apostrophes and URLs in JSON, BOM JSON, comment-first JSONC/JSON5/YAML/TOML.
+    expect(Data.detect(undefined, "{\"label\": \"Alice's\", \"url\": \"https://example.com\"}")).toBe("json")
+    expect(Data.detect(undefined, "\uFEFF{\"nodes\": []}")).toBe("json")
+    expect(Data.parse(Toy, "json")("\uFEFF{\"nodes\": []}")).toEqual(Result.succeed({ nodes: [] }))
+    expect(Data.detect(undefined, "// comment\n{\"nodes\": []}")).toBe("jsonc")
+    expect(Data.detect(undefined, "/* comment */\n{nodes: []}")).toBe("json5")
+    expect(Data.detect(undefined, "# comment\nnodes:\n  - id: a")).toBe("yaml")
+    expect(Data.detect(undefined, "# comment\n[[nodes]]\nid = \"a\"")).toBe("toml")
+    // Streaming JSON reader emits syntax error on mismatched `}` inside nested `[`.
+    const parseJson = Schema.decodeUnknownResult(Schema.fromJsonString(Schema.Unknown))
+    for (const bad of ["{\"nodes\": [[}]}", "{\"nodes\": [{\"a\": [}]}]}"]) {
+      const feed = Json.reader(parseJson)
+      const events = feed(bad)
+      expect(events.some((e) => e.problems.some((p) => p.code === "syntax")), bad).toBe(true)
+    }
   })
 })

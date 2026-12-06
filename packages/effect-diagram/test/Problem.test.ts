@@ -13,6 +13,18 @@ describe("Problem.codes", () => {
     expect(Problem.codes.find((c) => c.code === "dangling-ref")?.fix).toBeTypeOf("string")
   })
 
+  it("derives severityOf and make from the single codes table", () => {
+    expect(Problem.severityOf("dangling-ref")).toBe("error")
+    expect(Problem.severityOf("unknown-field")).toBe("warning")
+    expect(Problem.severityOf("lossy")).toBe("info")
+    expect(Problem.make("overlap", "/nodes/a", "overlaps")).toEqual({
+      code: "overlap",
+      severity: "warning",
+      at: "/nodes/a",
+      message: "overlaps"
+    })
+  })
+
   it("takes a type's own codes only namespaced", () => {
     expect(Schema.is(Problem.CodeSchema)("sequence/unbalanced-activation")).toBe(true)
     expect(Schema.is(Problem.CodeSchema)("unbalanced-activation")).toBe(false)

@@ -68,7 +68,7 @@ describe("TestMotion", () => {
         { _tag: "Show", scene: bars },
         { _tag: "Show", scene: pie, transition: { duration: 600 } }
       ])
-      const motion = yield* TestMotion.play(timeline)
+      const motion = yield* TestMotion.make(timeline)
       expect(Testing.geometry(yield* motion.scene, "rows/a.#0", { inside: box(bars, "rows/a.#0") }).ok).toBe(true)
 
       // 300 ms is the 18th frame at 60 fps, shown exactly: the bar, now the slice's outline, has left the bar's
@@ -92,7 +92,7 @@ describe("TestMotion", () => {
       expect(end).toBe(pie)
       expect(Testing.geometry(end, "slices/a", { inside: box(pie, "slices/a") }).ok).toBe(true)
       expect(Testing.geometry(end, "slices/a", { apart: ["slices/b", "slices/c"] }).ok).toBe(true)
-      expect(motion.frames()).toHaveLength(37)
+      expect(yield* motion.frames).toHaveLength(37)
     })))
 
   it.effect("a flowchart's edit, played as a transition: a node that moves is halfway at half the time", () =>
@@ -107,7 +107,7 @@ describe("TestMotion", () => {
         nodes: [{ id: "z", label: "First of all" }, ...flow.nodes],
         edges: [{ from: "z", to: "a" }, ...flow.edges]
       })
-      const motion = yield* TestMotion.play(Motion.between(before, after, { duration: 200, easing: "linear" }))
+      const motion = yield* TestMotion.make(Motion.between(before, after, { duration: 200, easing: "linear" }))
       const [from, to] = [box(before, "nodes/c"), box(after, "nodes/c")]
       expect(from.y).toBeLessThan(to.y)
       const mid = yield* motion.advance(100)
@@ -129,7 +129,7 @@ describe("TestMotion", () => {
       const before = yield* draw(Sequence, talk(""))
       const after = yield* draw(Sequence, talk("  Note over Alice: first\n"))
       const live = yield* Motion.live([{ _tag: "Show", scene: before }])
-      const motion = yield* TestMotion.play(live.frames)
+      const motion = yield* TestMotion.make(live.frames)
       expect(yield* motion.scene).toBe(before)
       yield* live.append([{ _tag: "Show", scene: after, transition: { duration: 200 } }])
       const [from, to] = [box(before, "steps/Bob->Alice"), box(after, "steps/Bob->Alice")]
@@ -145,8 +145,8 @@ describe("TestMotion", () => {
   it.effect("plays any stream of scenes; a frame not yet shown is a defect, not a guess", () =>
     run(Effect.gen(function*() {
       const later = Stream.fromEffect(Effect.as(Effect.sleep(50), Scene.empty(10, 10)))
-      const motion = yield* TestMotion.play(later)
-      expect(motion.frames()).toEqual([])
+      const motion = yield* TestMotion.make(later)
+      expect(yield* motion.frames).toEqual([])
       expect(yield* Effect.exit(motion.scene)).toMatchObject({ _tag: "Failure" })
       expect(yield* motion.advance(50)).toEqual(Scene.empty(10, 10))
       expect(yield* motion.done).toBe(true)

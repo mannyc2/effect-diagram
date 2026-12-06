@@ -119,7 +119,7 @@ describe("Motion", () => {
     const mid = Motion.between(wide, restyled, { easing: "linear" }).at(100)
     const copies = mid.marks.filter((m) => m.part === "nodes/a" && m.role === "node")
     expect(copies.map((m) => [m.id, m.paint?.fill, m.paint?.opacity])).toEqual([
-      ["nodes/a~from", "surface", undefined],
+      ["nodes/a~from", "surface", 0.5],
       ["nodes/a", "accent", 0.5]
     ])
     // A box turning into a diamond (other ids, paired by row): a path with equal segment counts all the way.
@@ -261,11 +261,12 @@ describe("Motion", () => {
     ): ReadonlyArray<Scene.Mark> => [{ _tag: "Rect", id: "tick", role: "note", x, y: 0, width: 4, height: 4 }]
     const tl = Motion.timeline([
       { _tag: "Show", scene: wide },
-      { _tag: "Overlay", id: "ticks", at: (t) => tick(t), reduced: () => tick(0), duration: 100 }
+      { _tag: "Overlay", at: (t) => tick(t), reduced: () => tick(0), duration: 100 }
     ])
     expect(tl.at(50).marks.at(-1)).toMatchObject({ id: "tick", x: 50 })
     expect(Motion.reduced(tl).at(50).marks.at(-1)).toMatchObject({ id: "tick", x: 0 })
-    expect(tl.at(100)).toBe(wide)
+    expect(tl.at(100).marks.at(-1)).toMatchObject({ id: "tick", x: 100 })
+    expect(tl.at(101)).toBe(wide)
   })
 
   it("steps start after the previous one, at a time, or on a narration word", () => {
@@ -356,12 +357,91 @@ describe("Motion", () => {
       expect(yield* Fiber.join(events)).toEqual([
         { _tag: "Started", step: 0, time: 0 },
         { _tag: "Arrived", step: 0, time: 0 },
-        { _tag: "Finished", step: 0, time: 0 },
+        { _tag: "Finished", step: 0, time: 0, interrupted: false },
         { _tag: "Started", step: 1, time: 100 },
         { _tag: "Finished", step: 1, time: 200, interrupted: true },
         { _tag: "Started", step: 2, time: 200 },
         { _tag: "Arrived", step: 2, time: 400 },
-        { _tag: "Finished", step: 2, time: 400 }
+        { _tag: "Finished", step: 2, time: 400, interrupted: false }
       ])
+    }))
+
+  it("handles extreme spring damping, numeric paint lerp, palette conflicts, and out-of-order timelines", () => {
+    const neg = Motion.spring({ value: 0, velocity: 0, target: 100, frequency: 2, damping: -1 }, 100)
+    expect(Number.isFinite(neg.value)).toBe(true)
+    expect(Number.isFinite(neg.velocity)).toBe(true)
+    const huge = Motion.spring({ value: 0, velocity: 0, target: 100, frequency: 2, damping: 1e8 }, 1e9)
+    expect(Number.isFinite(huge.value)).toBe(true)
+    expect(huge.value).toBeGreaterThan(0)
+
+    // Numeric-only paint change lerps opacity directly without a `~from` copy.
+    const fadedScene = {
+      ...wide,
+      marks: wide.marks.map((m) => (m.id === "nodes/a" ? { ...m, paint: { ...m.paint, opacity: 0.2 } } : m))
+    }
+    const midOp = Motion.between(wide, fadedScene, { easing: "linear" }).at(100)
+    expect(midOp.marks.filter((m) => m.id.startsWith("nodes/a~from"))).toEqual([])
+    expect(midOp.marks.find((m) => m.id === "nodes/a")?.paint?.opacity).toBeCloseTo(0.6, 6)
+
+    // Conflicting palette tokens are namespaced as `~from` so cross-look transitions fade instead of snapping.
+    const s1: Scene.Scene = {
+      ...Scene.empty(20, 20),
+      palette: { accent: { light: "#111111" } },
+      marks: [{ _tag: "Rect", id: "r", role: "node", x: 0, y: 0, width: 10, height: 10, paint: { fill: "accent" } }]
+    }
+    const s2: Scene.Scene = { ...s1, palette: { accent: { light: "#eeeeee" } } }
+    const cross = Motion.between(s1, s2, { easing: "linear" }).at(100)
+    expect(cross.palette["accent~from"]).toEqual({ light: "#111111" })
+    expect(cross.palette["accent"]).toEqual({ light: "#eeeeee" })
+    expect(cross.marks.find((m) => m.id === "r~from")?.paint?.fill).toBe("accent~from")
+
+    // Out-of-order Show steps sort chronologically before building transitions; at() before first Show is empty.
+    const ooo = Motion.timeline([
+      { _tag: "Show", scene: rail, start: { _tag: "At", time: 500 }, transition: { duration: 200 } },
+      { _tag: "Show", scene: wide, start: { _tag: "At", time: 100 } }
+    ])
+    expect(ooo.at(50).marks).toEqual([])
+    expect(ooo.at(100)).toBe(wide)
+    expect(ooo.at(700)).toBe(rail)
+    expect(ooo.at(600)).not.toBe(wide)
+    expect(ooo.at(600)).not.toBe(rail)
+  })
+
+  it.effect("live timeline emits terminal events on append after completion, ignores post-close, and keeps spring velocity (#21)", () =>
+    Effect.gen(function*() {
+      const boxAt = (x: number): Scene.Scene =>
+        Scene.overlay(Scene.empty(200, 40), [{ _tag: "Rect", id: "b", role: "node", x, y: 0, width: 10, height: 10 }])
+      const left = boxAt(0)
+      const right = boxAt(100)
+      const tl = yield* Motion.live([
+        { _tag: "Show", scene: left },
+        { _tag: "Show", scene: right, transition: { duration: 400, easing: "spring" } }
+      ])
+      const events = yield* Effect.forkChild(Stream.runCollect(tl.events))
+      const frames = yield* Effect.forkChild(Stream.runCollect(tl.frames))
+      yield* Effect.yieldNow
+      yield* TestClock.adjust(50)
+      yield* tl.interrupt([{ _tag: "Show", scene: left, transition: { duration: 400, easing: "spring" } }])
+      yield* TestClock.adjust(17)
+      yield* TestClock.adjust(500)
+      // Append after step 2 finished emits any pending terminal events cleanly; empty append is a no-op.
+      yield* tl.append([])
+      yield* tl.append([{ _tag: "Hold", duration: 50 }])
+      yield* tl.close
+      // Appends/interrupts after close are ignored.
+      yield* tl.append([{ _tag: "Hold", duration: 500 }])
+      yield* tl.interrupt([{ _tag: "Show", scene: right }])
+      yield* TestClock.adjust(100)
+      const gotFrames = yield* Fiber.join(frames)
+      const gotEvents = yield* Fiber.join(events)
+      expect(gotEvents.some((e) => e._tag === "Finished" && e.step === 1 && e.interrupted)).toBe(true)
+      expect(gotEvents.some((e) => e._tag === "Finished" && e.step === 2 && !e.interrupted)).toBe(true)
+      expect(gotEvents.every((e) => e.step <= 3)).toBe(true)
+      // Velocity preserved on interrupt: the box overshoots right slightly past the interrupt frame before returning.
+      const xs = gotFrames.map((sc) => {
+        const m = sc.marks[0]
+        return m?._tag === "Rect" ? m.x : 0
+      })
+      expect(Math.max(...xs)).toBeGreaterThan(xs[3] ?? 0)
     }))
 })

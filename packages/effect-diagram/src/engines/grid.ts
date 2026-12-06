@@ -4,12 +4,12 @@
  * shelf-packed; columns and rows size to their parts plus group insets and captions; lines whose square route would
  * cross a part route along the inter-cell gaps with fewest turns. Honours Pin, Order, Align, Port, Group, Size.
  */
+import { type Box4, K, overlaps, type Pt } from "../internal/geom.ts"
+import { MinHeap } from "../internal/graphOps.ts"
 import * as P from "../internal/place.ts"
 import type * as Layout from "../Layout.ts"
 
 type Vec = readonly [number, number]
-type Pt = readonly [number, number]
-type Box4 = readonly [number, number, number, number]
 type Link = readonly [a: number, b: number, sa: Vec, sb: Vec, ia: number, ib: number]
 
 const key = (x: number, y: number): number => (x + 2 ** 20) * 2 ** 21 + y + 2 ** 20
@@ -18,25 +18,18 @@ const rank = (values: Iterable<number>): Map<number, number> =>
 
 /** Parts (0..N-1) and groups (N..N+G-1) as items in containers (the groups, then the top, G), and their links. */
 const treeOf = (graph: Layout.Graph, index: ReadonlyMap<string, number>) => {
-  const [N, G] = [graph.nodes.length, graph.groups.length]
-  const gIndex = new Map(graph.groups.map((g, i) => [g.id, i] as const))
+  const [N, G, gt] = [graph.nodes.length, graph.groups.length, P.groupTree(graph, index)]
   const [up, depth] = [new Int32Array(N + G).fill(G), new Int32Array(G + 1)]
-  graph.nodes.forEach((n, i) => (up[i] = gIndex.get(n.group ?? "") ?? G))
-  graph.groups.forEach((g, i) => (up[N + i] = g.parent === g.id ? G : gIndex.get(g.parent ?? "") ?? G))
-  for (let g = 0; g < G; g++) {
-    let d = 1
-    for (let c = P.v(up, N + g); c !== G && d <= G; c = P.v(up, N + c)) d++
-    if (d > G) up[N + g] = G
-  }
-  for (let g = 0; g < G; g++) {
-    for (let c = g; c !== G && P.v(depth, g) <= G; c = P.v(up, N + c)) depth[g] = P.v(depth, g) + 1
-  }
+  graph.nodes.forEach((n, i) => (up[i] = gt.groupIx.get(gt.containerOf(n.id)) ?? G))
+  graph.groups.forEach((g, i) => {
+    up[N + i] = gt.groupIx.get(gt.parentOf.get(g.id) ?? "") ?? G
+    depth[i] = gt.chainOf(g.id).length
+  })
   const kids: Array<Array<number>> = Array.from({ length: G + 1 }, () => [])
   for (const i of P.ordered(graph, index)) kids[P.v(up, i)]?.push(i)
   for (let g = 0; g < G; g++) kids[P.v(up, N + g)]?.push(N + g)
-  const ruled = new Map(graph.rules.flatMap((r) => (r._tag === "Group" ? [[r.group, r] as const] : [])))
   const directionOf = (c: number): Layout.Direction =>
-    c === G ? graph.direction : ruled.get(graph.groups[c]?.id ?? "")?.direction ?? directionOf(P.v(up, N + c))
+    c === G ? graph.direction : gt.directionOf(graph.groups[c]?.id ?? "")
   const [links, hints, lines] = [
     new Array<Link>(),
     Array.from({ length: N + G }, (): Array<number> => []),
@@ -53,29 +46,26 @@ const treeOf = (graph: Layout.Graph, index: ReadonlyMap<string, number>) => {
     to[ib]?.push(links.length)
     links.push([a, b, sa, sb, ia, ib])
   }
-  const addLinks = () => {
-    for (const r of graph.rules) {
-      if (r._tag !== "Align") continue
-      const [m, row] = [P.members(r.targets, index), r.axis === "y"]
-      for (let i = 1; i < m.length; i++) {
-        join(hints, P.v(m, i - 1), P.v(m, i), row ? [1, 0] : [0, 1], row ? [-1, 0] : [0, -1])
-      }
-    }
-    const sides = P.portSides(graph)
-    const way = (id: string, end: string) => {
-      const s = sides.get(`${id}\u0000${end}`)
-      return s === undefined ? undefined : P.sideVector(s, graph.direction)
-    }
-    for (const like of [false, true]) {
-      for (const e of graph.edges) {
-        const [s, t, a, b] = [way(e.id, "from"), way(e.id, "to"), index.get(e.from), index.get(e.to)]
-        if (s && t && a !== undefined && b !== undefined && (s[0] === t[0] && s[1] === t[1]) === like) {
-          join(lines, a, b, s, t)
-        }
-      }
+  for (const r of graph.rules) {
+    if (r._tag !== "Align") continue
+    const [m, row] = [P.members(r.targets, index), r.axis === "y"]
+    for (let i = 1; i < m.length; i++) {
+      join(hints, P.v(m, i - 1), P.v(m, i), row ? [1, 0] : [0, 1], row ? [-1, 0] : [0, -1])
     }
   }
-  addLinks()
+  const sides = P.portSides(graph)
+  const way = (id: string, end: string, nodeIdx: number) => {
+    const s = sides.get(`${id}\u0000${end}`)
+    return s === undefined ? undefined : P.sideVector(s, directionOf(P.v(up, nodeIdx)))
+  }
+  for (const like of [false, true]) {
+    for (const e of graph.edges) {
+      const [a, b] = [index.get(e.from), index.get(e.to)]
+      if (a === undefined || b === undefined) continue
+      const [s, t] = [way(e.id, "from", a), way(e.id, "to", b)]
+      if (s && t && (s[0] === t[0] && s[1] === t[1]) === like) join(lines, a, b, s, t)
+    }
+  }
   return { N, G, up, depth, kids, links, hints, lines, directionOf }
 }
 type Tree = ReturnType<typeof treeOf>
@@ -177,8 +167,7 @@ const cellsOf = (t: Tree) => {
       }
     }
     starts.push(order.length)
-    const lr = directionOf(c) === "LR" || directionOf(c) === "RL"
-    const [along, across, long, deep] = lr ? [y, x, h, w] : [x, y, w, h]
+    const [along, across, long, deep] = !P.dirTransform(directionOf(c)).tb ? [y, x, h, w] : [x, y, w, h]
     const box = starts.slice(0, -1).map((s, j) => {
       const mine = order.slice(s, starts[j + 1])
       const [a0, c0] = [Math.min(...mine.map((i) => P.v(along, i))), Math.min(...mine.map((i) => P.v(across, i)))]
@@ -215,11 +204,10 @@ const square = (s: P.End, t: P.End): Array<Pt> => {
   return [[x0, y0], ...mid, [x1, y1]]
 }
 
-const through = (p: Pt, q: Pt, boxes: ReadonlyArray<Box4>): boolean =>
-  boxes.some(([x0, y0, x1, y1]) =>
-    Math.min(p[0], q[0]) < x1 - 1 && Math.max(p[0], q[0]) > x0 + 1 && Math.min(p[1], q[1]) < y1 - 1 &&
-    Math.max(p[1], q[1]) > y0 + 1
-  )
+const through = (p: Pt, q: Pt, boxes: ReadonlyArray<Box4>): boolean => {
+  const [x0, y0, x1, y1] = [Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[0], q[0]), Math.max(p[1], q[1])]
+  return boxes.some((b) => overlaps(b, x0, y0, x1, y1, 1))
+}
 
 const cornered = (pts: ReadonlyArray<Pt>): Float64Array => {
   const [s = [0, 0], t = [0, 0]] = [pts[0], pts.at(-1)]
@@ -230,10 +218,10 @@ const cornered = (pts: ReadonlyArray<Pt>): Float64Array => {
     const [c = [0, 0], next = [0, 0]] = [pts[k], pts[k + 1]]
     const to: Pt = k === pts.length - 2 ? next : [(c[0] + next[0]) / 2, (c[1] + next[1]) / 2]
     out.push(
-      from[0] + (c[0] - from[0]) * 0.55,
-      from[1] + (c[1] - from[1]) * 0.55,
-      to[0] + (c[0] - to[0]) * 0.55,
-      to[1] + (c[1] - to[1]) * 0.55,
+      from[0] + (c[0] - from[0]) * K,
+      from[1] + (c[1] - from[1]) * K,
+      to[0] + (c[0] - to[0]) * K,
+      to[1] + (c[1] - to[1]) * K,
       to[0],
       to[1]
     )
@@ -277,7 +265,8 @@ const byGaps = (
       r > 0 ? id - nc : -1,
       r < nr - 1 ? id + nc : -1,
       ta.ids.includes(id) ? n + 1 : -1
-    ].filter((x) => x >= 0)
+    ]
+      .filter((x) => x >= 0)
   }
   const outer = (p: Pt, q: Pt) =>
     (p[0] === q[0] && (p[0] === P.v(gx, 0) || p[0] === P.v(gx, nc - 1))) ||
@@ -285,36 +274,12 @@ const byGaps = (
   const [best, back, heap] = [
     new Float64Array((n + 2) * 2).fill(Infinity),
     new Int32Array((n + 2) * 2).fill(-1),
-    new Array<readonly [number, number]>()
+    new MinHeap()
   ]
-  const swap = (i: number, j: number) => ([heap[i], heap[j]] = [heap[j] ?? [0, 0], heap[i] ?? [0, 0]])
-  const push = (cost: number, state: number) => {
-    for (let i = heap.push([cost, state]) - 1; i > 0;) {
-      const up = (i - 1) >> 1
-      if ((heap[up]?.[0] ?? 0) <= cost) break
-      swap(i, up)
-      i = up
-    }
-  }
-  const pop = () => {
-    const [top, last] = [heap[0], heap.pop()]
-    if (heap.length > 0 && last !== undefined) {
-      heap[0] = last
-      for (let i = 0;;) {
-        const [l, r] = [2 * i + 1, 2 * i + 2]
-        let m = (heap[l]?.[0] ?? Infinity) < (heap[i]?.[0] ?? Infinity) ? l : i
-        if ((heap[r]?.[0] ?? Infinity) < (heap[m]?.[0] ?? Infinity)) m = r
-        if (m === i) break
-        swap(i, m)
-        i = m
-      }
-    }
-    return top
-  }
   const start = n * 2 + (sa.flat ? 0 : 1)
   best[start] = 0
-  push(0, start)
-  for (let top = pop(); top !== undefined; top = pop()) {
+  heap.push(0, start)
+  for (let top = heap.pop(); top !== undefined; top = heap.pop()) {
     const [cost, state] = top
     const [id, way] = [state >> 1, state & 1]
     if (cost > P.v(best, state) || id === n + 1) continue
@@ -328,7 +293,7 @@ const byGaps = (
       const ns = next * 2 + w
       if (c < P.v(best, ns)) {
         ;[best[ns], back[ns]] = [c, state]
-        push(c, ns)
+        heap.push(c, ns)
       }
     }
   }
@@ -361,32 +326,29 @@ const layoutTracks = (
   const col = Int32Array.from(graph.nodes, (_, i) => P.v(x, i) + (P.v(up, i) === G ? 0 : P.v(gc, P.v(up, i))))
   const row = Int32Array.from(graph.nodes, (_, i) => P.v(y, i) + (P.v(up, i) === G ? 0 : P.v(gr, P.v(up, i))))
   const [cw, ch, unmet] = [
-    Math.max(...size.w) + spacing.node,
-    Math.max(...size.h) + spacing.rank,
+    Math.max(...size.w) + spacing.node || 1,
+    Math.max(...size.h) + spacing.rank || 1,
     new Array<Layout.Rule>()
   ]
-  const applyPins = () => {
-    const taken = new Map(graph.nodes.map((_, i) => [key(P.v(col, i), P.v(row, i)), i] as const))
-    for (const [id, pin] of P.pinsOf(graph)) {
-      const i = index.get(id)
-      if (i === undefined) continue
-      const [cx, cy] = [Math.floor((pin.x ?? P.v(col, i) * cw) / cw), Math.floor((pin.y ?? P.v(row, i) * ch) / ch)]
-      const holds = (k: number) => {
-        for (let c = P.v(up, i); c !== G; c = P.v(up, N + c)) if (c === k) return true
-        return false
-      }
-      const inside = (k: number) =>
-        cx >= P.v(gc, k) && cx < P.v(gc, k) + P.v(w, N + k) && cy >= P.v(gr, k) && cy < P.v(gr, k) + P.v(h, N + k)
-      if ((taken.get(key(cx, cy)) ?? i) !== i || graph.groups.some((_, k) => inside(k) !== holds(k))) {
-        unmet.push(pin)
-        continue
-      }
-      taken.delete(key(P.v(col, i), P.v(row, i)))
-      taken.set(key(cx, cy), i)
-      ;[col[i], row[i]] = [cx, cy]
+  const taken = new Map(graph.nodes.map((_, i) => [key(P.v(col, i), P.v(row, i)), i] as const))
+  for (const [id, pin] of P.pinsOf(graph)) {
+    const i = index.get(id)
+    if (i === undefined) continue
+    const [cx, cy] = [Math.floor((pin.x ?? P.v(col, i) * cw) / cw), Math.floor((pin.y ?? P.v(row, i) * ch) / ch)]
+    const holds = (k: number) => {
+      for (let c = P.v(up, i); c !== G; c = P.v(up, N + c)) if (c === k) return true
+      return false
     }
+    const inside = (k: number) =>
+      cx >= P.v(gc, k) && cx < P.v(gc, k) + P.v(w, N + k) && cy >= P.v(gr, k) && cy < P.v(gr, k) + P.v(h, N + k)
+    if ((taken.get(key(cx, cy)) ?? i) !== i || graph.groups.some((_, k) => inside(k) !== holds(k))) {
+      unmet.push(pin)
+      continue
+    }
+    taken.delete(key(P.v(col, i), P.v(row, i)))
+    taken.set(key(cx, cy), i)
+    ;[col[i], row[i]] = [cx, cy]
   }
-  applyPins()
   const edges = (start: Int32Array, extent: Int32Array) =>
     graph.groups.flatMap((_, g) => [P.v(start, g), P.v(start, g) + P.v(extent, N + g) - 1])
   const [colOf, rowOf] = [rank([...col, ...edges(gc, w)]), rank([...row, ...edges(gr, h)])]
@@ -403,31 +365,29 @@ const layoutTracks = (
       rowOf.get(P.v(gr, g)) ?? 0,
       rowOf.get(P.v(gr, g) + P.v(h, N + g) - 1) ?? 0
     ] as const
-  const sizeTracks = () => {
-    graph.nodes.forEach((_, i) => {
-      colW[cOf(i)] = Math.max(P.v(colW, cOf(i)), P.v(size.w, i))
-      rowH[rOf(i)] = Math.max(P.v(rowH, rOf(i)), P.v(size.h, i))
-    })
-    graph.groups.forEach((_, g) => {
-      if ((kids[g]?.length ?? 0) > 0) return
-      const [c, r] = [colOf.get(P.v(gc, g)) ?? 0, rowOf.get(P.v(gr, g)) ?? 0]
-      ;[colW[c], rowH[r]] = [Math.max(P.v(colW, c), 48), Math.max(P.v(rowH, r), 24)]
-    })
-    for (const e of graph.edges) {
-      const [a, b] = [index.get(e.from), index.get(e.to)]
-      if (e.label === undefined || a === undefined || b === undefined) continue
-      if (cOf(a) !== cOf(b)) {
-        const c = Math.min(cOf(a), cOf(b))
-        gapX[c] = Math.max(P.v(gapX, c), Math.ceil(e.label.width) + 28)
-        continue
-      }
-      colW[cOf(a)] = Math.max(P.v(colW, cOf(a)), 2 * Math.ceil(e.label.width / 2) + 8)
-      if (rOf(a) !== rOf(b)) {
-        gapY[Math.min(rOf(a), rOf(b))] = Math.max(P.v(gapY, Math.min(rOf(a), rOf(b))), e.label.height + 24)
-      }
+  graph.nodes.forEach((_, i) => {
+    colW[cOf(i)] = Math.max(P.v(colW, cOf(i)), P.v(size.w, i))
+    rowH[rOf(i)] = Math.max(P.v(rowH, rOf(i)), P.v(size.h, i))
+  })
+  graph.groups.forEach((_, g) => {
+    if ((kids[g]?.length ?? 0) > 0) return
+    const [c, r] = [colOf.get(P.v(gc, g)) ?? 0, rowOf.get(P.v(gr, g)) ?? 0]
+    ;[colW[c], rowH[r]] = [Math.max(P.v(colW, c), 48), Math.max(P.v(rowH, r), 24)]
+  })
+  for (const e of graph.edges) {
+    const [a, b] = [index.get(e.from), index.get(e.to)]
+    if (e.label === undefined || a === undefined || b === undefined) continue
+    if (cOf(a) !== cOf(b)) {
+      const c = Math.min(cOf(a), cOf(b))
+      gapX[c] = Math.max(P.v(gapX, c), Math.ceil(e.label.width) + 28)
+      continue
+    }
+    colW[cOf(a)] = Math.max(P.v(colW, cOf(a)), 2 * Math.ceil(e.label.width / 2) + 8)
+    if (rOf(a) !== rOf(b)) {
+      const r = Math.min(rOf(a), rOf(b))
+      gapY[r] = Math.max(P.v(gapY, r), e.label.height + 24)
     }
   }
-  sizeTracks()
   const ins = [new Float64Array(G), new Float64Array(G), new Float64Array(G), new Float64Array(G)] as const
   const pad = [
     new Float64Array(colOf.size),
@@ -435,31 +395,28 @@ const layoutTracks = (
     new Float64Array(rowOf.size),
     new Float64Array(rowOf.size)
   ] as const
-  const groupInsets = () => {
-    for (const g of inward) {
-      const { label, padding } = graph.groups[g] ?? { padding: 0 }
-      const s = span(g)
-      let across = P.v(ins[0], g) + P.v(ins[1], g)
-      for (let c = s[0]; c <= s[1]; c++) {
-        across += P.v(colW, c) + (c < s[1] ? P.v(pad[1], c) + P.v(gapX, c) + P.v(pad[0], c + 1) : 0)
-      }
-      const add = [
-        padding,
-        padding + Math.max(0, (label?.width ?? 0) - across),
-        padding + (label === undefined ? 0 : label.height + 4),
-        padding
-      ]
-      const p = P.v(up, N + g)
-      const ps = p === G ? undefined : span(p)
-      ins.forEach((a, d) => {
-        const [val, sd, pd] = [P.v(a, g) + P.v(add, d), P.v(s, d), pad[d]]
-        a[g] = val
-        if (pd !== undefined) pd[sd] = Math.max(P.v(pd, sd), val)
-        if (ps?.[d] === sd) a[p] = Math.max(P.v(a, p), val)
-      })
+  for (const g of inward) {
+    const { label, padding } = graph.groups[g] ?? { padding: 0 }
+    const s = span(g)
+    let across = P.v(ins[0], g) + P.v(ins[1], g)
+    for (let c = s[0]; c <= s[1]; c++) {
+      across += P.v(colW, c) + (c < s[1] ? P.v(pad[1], c) + P.v(gapX, c) + P.v(pad[0], c + 1) : 0)
     }
+    const add = [
+      padding,
+      padding + Math.max(0, (label?.width ?? 0) - across),
+      padding + (label === undefined ? 0 : label.height + 4),
+      padding
+    ]
+    const p = P.v(up, N + g)
+    const ps = p === G ? undefined : span(p)
+    ins.forEach((a, d) => {
+      const [val, sd, pd] = [P.v(a, g) + P.v(add, d), P.v(s, d), pad[d]]
+      a[g] = val
+      if (pd !== undefined) pd[sd] = Math.max(P.v(pd, sd), val)
+      if (ps?.[d] === sd) a[p] = Math.max(P.v(a, p), val)
+    })
   }
-  groupInsets()
   const starts = (ext: Float64Array, before: Float64Array, after: Float64Array, gap: Float64Array) => {
     const at = new Float64Array(ext.length)
     for (let [c, sum] = [0, 0]; c < ext.length; c++) {
@@ -468,8 +425,19 @@ const layoutTracks = (
     }
     return at
   }
-  const [X, Y] = [starts(colW, pad[0], pad[1], gapX), starts(rowH, pad[2], pad[3], gapY)]
-  return { unmet, turn: Math.max(cw, ch), cOf, rOf, span, X, Y, colW, rowH, pad, ins }
+  return {
+    unmet,
+    turn: Math.max(cw, ch),
+    cOf,
+    rOf,
+    span,
+    X: starts(colW, pad[0], pad[1], gapX),
+    Y: starts(rowH, pad[2], pad[3], gapY),
+    colW,
+    rowH,
+    pad,
+    ins
+  }
 }
 
 const place = (graph: Layout.Graph, spacing: Layout.Spacing): Layout.Placed => {
@@ -497,7 +465,8 @@ const place = (graph: Layout.Graph, spacing: Layout.Spacing): Layout.Placed => {
       P.v(Y, r1) + P.v(rowH, r1) + P.v(ins[3], g) - y0
     ], g * 4)
   })
-  const routes = P.routeAll(graph, index, px, py, size.w, size.h)
+  const dirOf = (i: number) => t.directionOf(P.v(t.up, i))
+  const routes = P.routeAll(graph, index, px, py, size.w, size.h, undefined, dirOf)
   const gapLines = (at: Float64Array, ext: Float64Array, before: Float64Array, after: Float64Array, gap: number) => {
     const out = new Float64Array(at.length + 1)
     out[0] = P.v(at, 0) - P.v(before, 0) - gap / 2
@@ -530,7 +499,7 @@ const place = (graph: Layout.Graph, spacing: Layout.Spacing): Layout.Placed => {
         P.v(px, o),
         P.v(py, o),
         sides.get(`${e.id}\u0000${which}`),
-        graph.direction
+        dirOf(i)
       )
     const [s, tEnd] = [end(a, b, "from"), end(b, a, "to")]
     const simple = square(s, tEnd)
@@ -541,7 +510,8 @@ const place = (graph: Layout.Graph, spacing: Layout.Spacing): Layout.Placed => {
   unmet.push(...P.misaligned(graph, index, px, py, size))
   for (const [id, pin] of P.pinsOf(graph)) {
     const i = index.get(id) ?? -1
-    const off = (at: number | undefined, p: Float64Array) => i >= 0 && at !== undefined && Math.abs(P.v(p, i) - at) > 1
+    const off = (at: number | undefined, p: Float64Array) =>
+      i >= 0 && at !== undefined && Math.abs(P.v(p, i) - at) > 0.5
     if (!unmet.includes(pin) && (off(pin.x, px) || off(pin.y, py))) unmet.push(pin)
   }
   const [C, R] = [colW.length - 1, rowH.length - 1]

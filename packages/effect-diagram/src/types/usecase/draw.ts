@@ -106,6 +106,15 @@ export const drawing: Diagram.Drawing<UseCaseDiagram> = (model, context) => {
     }
     const said = r.type === "include" || r.type === "extend" ? `«${r.type}»` : undefined
     const label = said && r.label ? `${said} ${r.label}` : said ?? r.label
+    const length = r.length === undefined ? undefined : Math.min(16, Math.max(1, r.length))
+    if (length !== r.length) {
+      problems.push({
+        code: "unhonored",
+        severity: "warning",
+        at: `/relationships/${id}/length`,
+        message: `the relationship ${id} spans ${length} ranks, not ${r.length}`
+      })
+    }
     return [{
       key: `relationships/${id}`,
       id,
@@ -116,7 +125,7 @@ export const drawing: Diagram.Drawing<UseCaseDiagram> = (model, context) => {
       head: r.type === "generalization" ? "triangle" : r.head ?? "arrow",
       tail: r.tail ?? "none",
       label,
-      length: r.length
+      length
     }]
   })
   Cards.addNotes(model.notes, nodes, edges, (id) => keys.get(id))

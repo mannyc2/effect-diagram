@@ -7,13 +7,12 @@
  *
  * @since 1.0.0
  */
-import * as Schema from "effect/Schema"
-import * as Diagram from "../../Diagram.ts"
+import type * as Schema from "effect/Schema"
+import * as M from "../../internal/model.ts"
 
-export const Model = /*#__PURE__*/ (() =>
-  Schema.Struct({
-    ...Diagram.fields,
-    showInfo: Schema.optionalKey(Schema.Boolean.annotate({ description: "Whether the text asked for the version" }))
-  }).annotate({ identifier: "Info", title: "Info" }))()
+const _Model =
+  /*#__PURE__*/ (() =>
+    M.model({ showInfo: M.optBool("Whether the text asked for the version") }, { identifier: "Info", title: "Info" }))()
 
-export type Info = typeof Model.Type
+export interface Info extends M.Of<typeof _Model> {}
+export const Model: Schema.Codec<Info, unknown> = _Model

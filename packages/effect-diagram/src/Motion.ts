@@ -109,7 +109,6 @@ export type Step =
     /** Marks the caller draws over the scene; `reduced` is their form for less motion (R-CHAR-36). */
     | {
       readonly _tag: "Overlay"
-      readonly id: string
       readonly at: (t: number) => ReadonlyArray<Scene.Mark>
       readonly reduced?: ((t: number) => ReadonlyArray<Scene.Mark>) | undefined
       readonly duration: number
@@ -133,57 +132,91 @@ export const timeline = (
 ): Timeline => Plain.timeline(steps, options?.narration)
 
 /** What a live timeline reports as it plays (R-CHAR-23): a step started, reached its target, or finished. */
-export interface LiveEvent {
-  readonly _tag: "Started" | "Arrived" | "Finished"
-  /** The step's place in the order steps were appended. */
-  readonly step: number
-  readonly time: number
-  /** On `Finished`: the step was cut short by `interrupt`. */
-  readonly interrupted?: boolean | undefined
+export type LiveEvent =
+  | { readonly _tag: "Started"; readonly step: number; readonly time: number }
+  | { readonly _tag: "Arrived"; readonly step: number; readonly time: number }
+  | {
+    readonly _tag: "Finished"
+    /** The step's place in the order steps were appended. */
+    readonly step: number
+    readonly time: number
+    /** Whether the step was cut short by `interrupt`. */
+    readonly interrupted: boolean
+  }
+
+/** A handle to a live, interruptible timeline (`Motion.live`). */
+export interface LiveTimeline {
+  readonly append: (steps: ReadonlyArray<Step>) => Effect.Effect<void>
+  readonly interrupt: (steps: ReadonlyArray<Step>) => Effect.Effect<void>
+  readonly close: Effect.Effect<void>
+  readonly frames: Stream.Stream<Scene.Scene>
+  readonly events: Stream.Stream<LiveEvent>
 }
 
-const FRAME = 1000 / 60
-type Phase = "first" | "next" | "idle"
+const sanitizeFps = (fps: number | undefined): number =>
+  fps !== undefined && Number.isFinite(fps) && fps > 0 ? Math.max(1, fps) : 60
+
+type Phase =
+  | { readonly _tag: "First" }
+  | { readonly _tag: "Next"; readonly start: number; readonly index: number }
+  | { readonly _tag: "Idle" }
 
 /**
  * A timeline that grows while it plays (an LLM streaming a diagram, R-CHAR-23): `append` queues steps at the end;
  * `interrupt` cuts the current step and starts these from the scene on screen, springs keeping their velocity;
  * `events` reports each step's start, arrival and finish as data.
  *
- * Pulling `frames` plays it, at 60 fps on the `Clock`; times in events count from the first frame. `interrupt`
- * drops queued steps not yet begun. After `close`, frames and events end once the steps queued so far finish.
+ * Pulling `frames` plays it, deadline-paced at `fps` (default 60) on the `Clock`; times in events count from the
+ * first frame. `interrupt` drops queued steps not yet begun. After `close`, `append` and `interrupt` are ignored,
+ * and frames and events end once the steps queued so far finish.
  */
-export const live = (first?: ReadonlyArray<Step>): Effect.Effect<{
-  readonly append: (steps: ReadonlyArray<Step>) => Effect.Effect<void>
-  readonly interrupt: (steps: ReadonlyArray<Step>) => Effect.Effect<void>
-  readonly close: Effect.Effect<void>
-  readonly frames: Stream.Stream<Scene.Scene>
-  readonly events: Stream.Stream<LiveEvent>
-}> =>
+export const live = (
+  first?: ReadonlyArray<Step>,
+  options?: { readonly fps?: number | undefined }
+): Effect.Effect<LiveTimeline> =>
   Effect.gen(function*() {
-    const [wake, events] = [yield* Queue.unbounded<void>(), yield* Queue.unbounded<LiveEvent, Cause.Done>()]
+    const fps = sanitizeFps(options?.fps)
+    const [wake, events] = [yield* Queue.dropping<void>(1), yield* Queue.unbounded<LiveEvent, Cause.Done>()]
     const p = Plain.player(first ?? [])
-    const tell = (f: (now: number) => ReadonlyArray<LiveEvent> | void) =>
-      Effect.asVoid(Effect.flatMap(Clock.currentTimeMillis, (now) =>
-        Queue.offerAll(events, f(now) ?? []).pipe(Effect.andThen(Queue.offer(wake, undefined)))))
+    const tell = (f: (now: number) => ReadonlyArray<LiveEvent> | void, allowClosed = false) =>
+      Effect.suspend(() =>
+        !allowClosed && p.closed()
+          ? Effect.void
+          : Effect.asVoid(Effect.flatMap(Clock.currentTimeMillis, (now) => {
+            const emitted = f(now) ?? []
+            return (emitted.length > 0 ? Queue.offerAll(events, emitted) : Effect.void).pipe(
+              Effect.andThen(Queue.offer(wake, undefined))
+            )
+          }))
+      )
     const next = (phase: Phase): Effect.Effect<readonly [Scene.Scene, Phase] | undefined> =>
       Effect.gen(function*() {
-        if (phase === "idle" && p.finished(yield* Clock.currentTimeMillis)) {
+        const now = yield* Clock.currentTimeMillis
+        if (phase._tag === "Idle" && p.finished(now)) {
           return yield* (p.closed()
             ? Effect.as(Queue.end(events), undefined)
             : Effect.andThen(Queue.take(wake), next(phase)))
         }
-        yield* (phase === "next" ? Effect.sleep(FRAME) : Effect.void)
-        const f = p.frame(yield* Clock.currentTimeMillis)
-        yield* Queue.offerAll(events, f.events)
-        return [f.scene, f.finished ? "idle" : "next"] as const
+        let start = now
+        let index = 0
+        if (phase._tag === "Next") {
+          start = phase.start
+          index = phase.index + 1
+          const target = start + Math.round((index * 1000) / fps)
+          const wait = Math.max(0, target - now)
+          if (wait > 0) yield* Effect.sleep(wait)
+        }
+        const t = phase._tag === "Next" ? yield* Clock.currentTimeMillis : now
+        const f = p.frame(t)
+        if (f.events.length > 0) yield* Queue.offerAll(events, f.events)
+        const nextPhase: Phase = f.finished ? { _tag: "Idle" } : { _tag: "Next", start, index }
+        return [f.scene, nextPhase] as const
       })
     return {
-      append: (steps: ReadonlyArray<Step>) =>
-        tell((now) => p.append(steps, now)),
-      interrupt: (steps: ReadonlyArray<Step>) => tell((now) => p.interrupt(steps, now)),
-      close: tell(p.close),
-      frames: Stream.unfold<Phase, Scene.Scene, never, never>("first", next),
+      append: (steps) => tell((now) => p.append(steps, now)),
+      interrupt: (steps) => tell((now) => p.interrupt(steps, now)),
+      close: tell(p.close, true),
+      frames: Stream.unfold<Phase, Scene.Scene, never, never>({ _tag: "First" }, next),
       events: Stream.fromQueue(events)
     }
   })
@@ -221,10 +254,11 @@ export const frames = (
   // Frame i shows time i / fps (exactly, where that is a whole ms: 18 times 1000 / 60 is a hair past 300); the
   // last shows the end itself, the settled scene. Paced, it is due at that time to the whole ms, a clock's grain:
   // a fractional sleep rounds to whole ns (Duration), so a TestClock moved to 300 ms would miss a frame due then.
-  const fps = Math.max(1, options?.fps ?? 60)
+  const fps = sanitizeFps(options?.fps)
+  const duration = Number.isFinite(timeline.duration) && timeline.duration > 0 ? timeline.duration : 0
   const time = (i: number) => (i * 1000) / fps
-  const at = (i: number) => timeline.at(Math.min(time(i), timeline.duration))
-  const indexes = Stream.range(0, Math.ceil((timeline.duration * fps) / 1000))
+  const at = (i: number) => timeline.at(Math.min(time(i), duration))
+  const indexes = Stream.range(0, Math.ceil((duration * fps) / 1000))
   if (options?.paced === false) return Stream.map(indexes, at)
   const pace = (start: number) => (i: number) =>
     Effect.flatMap(

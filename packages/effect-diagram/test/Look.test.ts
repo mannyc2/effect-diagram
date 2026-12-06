@@ -3,6 +3,8 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Look from "effect-diagram/Look"
 import * as Testing from "effect-diagram/testing"
 import * as Schema from "effect/Schema"
+import * as Color from "../src/internal/color.ts"
+import * as Looks from "../src/internal/look.ts"
 
 const looks = [Look.standard, Look.print, Look.contrast, Look.sketch, Look.mermaid]
 
@@ -107,10 +109,81 @@ describe("merging", () => {
   })
 
   it("says which half a change touched", () => {
-    expect(Look.affects(Look.standard, Look.sketch)).toBe("paint")
+    expect(Look.affects(Look.standard, Look.sketch)).toBe("redraw")
     expect(Look.affects(Look.standard, Look.contrast)).toBe("layout")
     expect(Look.affects(Look.standard, { ...Look.standard })).toBe("none")
     expect(Look.affects(Look.standard, Look.merge(Look.standard, { light: { accent: "#000000" } }))).toBe("paint")
+    const reorderedA: Look.Look = { ...Look.standard, types: { a: { name: "x" }, b: { name: "y" } } }
+    const reorderedB: Look.Look = { ...Look.standard, types: { b: { name: "y" }, a: { name: "x" } } }
+    expect(Look.affects(reorderedA, reorderedB)).toBe("none")
+    expect(
+      Look.affects(Look.standard, Look.merge(Look.standard, { light: { dash: { reply: "2 2", deadEnd: "4 3" } } }))
+    )
+      .toBe("redraw")
+    expect(
+      Look.affects(
+        Look.standard,
+        Look.merge(Look.standard, { rules: [{ when: { role: "node" }, set: { fill: "red" } }] })
+      )
+    ).toBe("redraw")
+    expect(
+      Look.affects(
+        Look.standard,
+        Look.merge(Look.standard, { metrics: { mono: { src: "data:font/woff2;base64,AA" } } })
+      )
+    ).toBe("redraw")
+    expect(
+      Look.affects(
+        Look.standard,
+        Look.merge(Look.standard, { rules: [{ when: { role: "node" }, set: { shape: "box" } }] })
+      )
+    ).toBe("layout")
+  })
+
+  it("handles light-on-light derive, invalid inputs, audit details, merge monoid-action, and color edge cases", () => {
+    expect(Look.audit(Look.derive({ accent: "#ffffff", background: "#e0e0e0" }))).toEqual([])
+    expect(Look.audit(Look.derive({ accent: "not-a-color", background: "nope" }))).toEqual([])
+    // Invalid background blamed once on canvas, not on every foreground token.
+    const badBg = Look.audit(Look.merge(Look.standard, { light: { canvas: "bad" } }))
+    expect(badBg.filter((p) => p.code === "wrong-value").map((p) => p.at)).toEqual(["/light/canvas"])
+    // Shapes are not valid line markers, font/mono sizes honor floor, far/non-color guesses omitted.
+    const badLook = Look.merge(Look.standard, {
+      metrics: { font: { size: 9 }, mono: { size: 10 } },
+      rules: [
+        { when: { role: "edge" }, set: { head: "stadium" } },
+        { when: { role: "node" }, set: { fill: "dosh" } },
+        { when: { role: "node" }, set: { fill: "zzzzzzzzzz" } }
+      ],
+      types: {
+        a: { rules: [{ when: { role: "node" }, set: { fill: "categorical." } }] },
+        b: { rules: [{ when: { role: "node" }, set: { fill: "categorical.0.extra" } }] }
+      }
+    })
+    const probs = Look.audit(badLook)
+    expect(probs.some((p) => p.code === "unknown-marker" && p.at === "/rules/0/set/head")).toBe(true)
+    expect(probs.find((p) => p.at === "/rules/1/set/fill")?.fix).toBeUndefined()
+    expect(probs.find((p) => p.at === "/rules/2/set/fill")?.fix).toBeUndefined()
+    expect(probs.some((p) => p.code === "small-text" && p.at === "/metrics/font/size")).toBe(true)
+    expect(probs.some((p) => p.code === "small-text" && p.at === "/metrics/mono/size")).toBe(true)
+    expect(probs.some((p) => p.code === "wrong-value" && p.at === "/types/a/rules/0/set/fill")).toBe(true)
+    expect(probs.some((p) => p.code === "wrong-value" && p.at === "/types/b/rules/0/set/fill")).toBe(true)
+    expect(Looks.colorOf(Look.standard.light, "categorical.")).toBeUndefined()
+    expect(Looks.colorOf(Look.standard.light, "categorical.0.extra")).toBeUndefined()
+    // Monoid-action law on light-only look + explicit undefined does not clobber.
+    const o1: Look.Override = { light: { accent: "#112233" }, motion: { duration: 100 } }
+    const o2 = { dark: { text: "#eeeeee" }, light: { accent: undefined } } as unknown as Look.Override
+    expect(Look.merge(Look.merge(Look.print, o1), o2)).toEqual(
+      Look.merge(Look.print, Look.ReducerOverride.combine(o1, o2))
+    )
+    expect(Look.merge(Look.print, o1, o2).light.accent).toBe("#112233")
+    // S7: non-finite OKLCH terminates cleanly; strict CSS parsing & NaN/clamp guards.
+    expect(Color.fromOklch(0.5, NaN, 0)).toBe("#000000")
+    expect(Color.fromOklch(0.5, Infinity, 0)).toBe("#000000")
+    expect(Color.rgba("rgb(255foo, 0, 0)")).toBeUndefined()
+    expect(Color.rgba("hsl(0.5turn 100 50)")).toEqual([0, 255, 255, 1])
+    expect(Color.rgba("hsl(200grad, 100%, 50%)")).toEqual([0, 255, 255, 1])
+    expect(Color.hex(NaN, 300, -5)).toBe("#00ff00")
+    expect(Color.wash([255, 0, 0, 1], "#ffffff", ["not-a-color"], ["#000000"], 0.5)).toBe("#ffffff")
   })
 })
 

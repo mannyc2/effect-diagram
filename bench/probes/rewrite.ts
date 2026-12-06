@@ -21,49 +21,13 @@
  *               setup), then Transition.at(t) per frame, alone and with Svg.write
  * Fixture conversion (plain JSON to the rewrite's Flowchart model) happens in the loader or the prepare step.
  */
+import { typeFolder as folder, typeNames } from "../lib/workspace.ts"
 import type { Context, Corpus, Elements, First, Graph, Hot, HotOp, Motion, Probe, Wraps } from "../probe.ts"
 
 // The rewrite's modules are reached by computed paths, so they are typed loosely here: the probe is an adapter.
 type Any = any
 
-/** Today's type names (the fixtures') as the rewrite's folders under types/. */
-const folder = (type: string): string => (type === "quadrantChart" ? "quadrant" : type.toLowerCase())
-
-const TYPES = [
-  "agentflow",
-  "architecture",
-  "block",
-  "c4",
-  "class",
-  "cynefin",
-  "er",
-  "eventmodeling",
-  "flowchart",
-  "gantt",
-  "gitGraph",
-  "info",
-  "ishikawa",
-  "journey",
-  "kanban",
-  "mindmap",
-  "packet",
-  "pie",
-  "quadrantChart",
-  "radar",
-  "railroad",
-  "requirement",
-  "sankey",
-  "sequence",
-  "state",
-  "swimlane",
-  "timeline",
-  "treemap",
-  "treeView",
-  "usecase",
-  "venn",
-  "wardley",
-  "xychart"
-]
+const TYPES = typeNames()
 
 /** The probe contract's convention: an Error named "Unsupported" says the modules a measure needs do not exist yet. */
 const Unsupported = function(this: unknown, reason: string): Error {

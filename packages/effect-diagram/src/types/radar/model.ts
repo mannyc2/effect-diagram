@@ -7,53 +7,40 @@
  * @since 1.0.0
  */
 import * as Schema from "effect/Schema"
-import * as Diagram from "../../Diagram.ts"
-import { range } from "../../internal/chartModel.ts"
+import * as M from "../../internal/model.ts"
 import * as Part from "../../Part.ts"
 
-const said = (description: string) => ({ description })
-
 export const Axis = /*#__PURE__*/ (() =>
-  Schema.Struct({
-    id: Part.Id.annotate(said("What a curve's value for this axis is found by; no two axes share one")),
-    label: Schema.optionalKey(Schema.String.annotate(said("What is written past the axis's end; its id when left out")))
-  }).annotate({ identifier: "Axis" }))()
+  M.struct({
+    id: M.id("What a curve's value for this axis is found by; no two axes share one"),
+    label: M.optStr("What is written past the axis's end; its id when left out")
+  }, "Axis"))()
 
 export const Curve = /*#__PURE__*/ (() =>
-  Schema.Struct({
-    id: Part.Id.annotate(said("What the curve is called; no two curves share one")),
-    label: Schema.optionalKey(Schema.String.annotate(said("What the legend writes; its id when left out"))),
-    values: Schema.Array(Schema.Finite).annotate(said("One value for each axis, in the axes' order"))
-  }).annotate({ identifier: "Curve" }))()
+  M.struct({
+    id: M.id("What the curve is called; no two curves share one"),
+    label: M.optStr("What the legend writes; its id when left out"),
+    values: Schema.Array(Schema.Finite).annotate(M.said("One value for each axis, in the axes' order"))
+  }, "Curve"))()
 
-export const Model = /*#__PURE__*/ (() =>
-  Schema.Struct({
-    ...Diagram.fields,
-    axes: Part.collection(Axis, { role: "item", label: "label" }).annotate(said("Clockwise from the top")),
+const _Model = /*#__PURE__*/ (() =>
+  M.model({
+    axes: Part.collection(Axis, { role: "item", label: "label" }).annotate(M.said("Clockwise from the top")),
     curves: Part.collection(Curve, { role: "item", label: "label" }),
-    ticks: Schema.optionalKey(
-      Schema.Int.check(range(0, 32)).annotate(said("The scale's rings, 0 to 32; 5 when left out"))
-    ),
-    min: Schema.optionalKey(Schema.Finite.annotate(said("The value at the middle; 0 when left out"))),
-    max: Schema.optionalKey(Schema.Finite.annotate(said("The value at the rim; the largest value when left out"))),
-    graticule: Schema.optionalKey(
-      Schema.Literals(["circle", "polygon"]).annotate(said("Round rings, or straight-sided ones; round when left out"))
-    ),
-    legend: Schema.optionalKey(Schema.Boolean.annotate(said("Whether the legend is drawn; it is when left out"))),
-    width: Schema.optionalKey(
-      Schema.Finite.check(range(1)).annotate(
-        said("The circle's width in px; 320 when left out, never wider than its room")
-      )
-    ),
-    height: Schema.optionalKey(
-      Schema.Finite.check(range(1)).annotate(said("The circle's height in px; 320 when left out"))
-    )
-  }).annotate({
+    ticks: M.optInt(0, 32, "The scale's rings, 0 to 32; 5 when left out"),
+    min: M.opt(Schema.Finite.annotate(M.said("The value at the middle; 0 when left out"))),
+    max: M.opt(Schema.Finite.annotate(M.said("The value at the rim; the largest value when left out"))),
+    graticule: M.optLit(["circle", "polygon"], "Round rings, or straight-sided ones; round when left out"),
+    legend: M.optBool("Whether the legend is drawn; it is when left out"),
+    width: M.px(1, undefined, "The circle's width in px; 320 when left out, never wider than its room"),
+    height: M.px(1, undefined, "The circle's height in px; 320 when left out")
+  }, {
     identifier: "Radar",
     title: "Radar chart",
     description: "Several things measured on the same axes, each a shape around the middle"
   }))()
 
-export type Radar = typeof Model.Type
+export interface Radar extends M.Of<typeof _Model> {}
 export type Axis = typeof Axis.Type
 export type Curve = typeof Curve.Type
+export const Model: Schema.Codec<Radar, unknown> = _Model

@@ -5,9 +5,9 @@ canvas #ffffff #111418
 grid #dfe3e8 #2c3136
 text #1a2028 #eceff2
 text2 #535c66 #b5bbc2
-title Text 16 37.1 start "CO₂ at Mauna Loa" widths=184.6 font=20/600 "Geist ED" fill=text
+title Text 16 37.1 start "CO₂ at Mauna Loa" widths=176.6 font=20/600 "Geist ED" fill=text
 series/#0.swatch Path 16 68 20 68 24 68 28 68 fill=none stroke=accent strokeWidth=2
-series/#0.text Text 36 72.3 start "CO₂ (ppm), annual mean" widths=142.7 font=12/500 "Geist ED" fill=text2
+series/#0.text Text 36 72.3 start "CO₂ (ppm), annual mean" widths=137.7 font=12/500 "Geist ED" fill=text2
 axis.category.title Text 210.6 460.3 middle "year" widths=25.8 font=12/600 "Geist ED" fill=text2
 grid.0 Path 47.3 416 156.2 416 265.1 416 374 416 fill=none stroke=grid strokeWidth=1
 axis.0 Text 39.3 420.3 end "310" widths=20.4 font=12/500 "Geist ED" fill=text2

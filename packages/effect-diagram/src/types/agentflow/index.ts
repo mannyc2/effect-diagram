@@ -17,7 +17,7 @@ import * as Diagram from "../../Diagram.ts"
 import { describe, drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
-export { Flow, Kind, Line, Model, Step } from "./model.ts"
+export * from "./model.ts"
 export type { AgentFlow as Model_ } from "./model.ts"
 
 export const AgentFlow = /*#__PURE__*/ (() =>

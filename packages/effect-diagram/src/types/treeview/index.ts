@@ -14,7 +14,7 @@ import * as Diagram from "../../Diagram.ts"
 import { describe, drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
-export { Entry, Model } from "./model.ts"
+export * from "./model.ts"
 export type { TreeView as Model_ } from "./model.ts"
 
 export const TreeView = /*#__PURE__*/ (() =>

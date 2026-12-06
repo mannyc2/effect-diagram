@@ -31,7 +31,22 @@ export type Format = "json" | "json5" | "jsonc" | "yaml" | "toml" | "lines"
 
 type Op<A, B> = (a: A) => Result.Result<B, { readonly message: string }>
 
-const readJson = /*#__PURE__*/ Schema.decodeUnknownResult(/*#__PURE__*/ Schema.fromJsonString(Schema.Unknown))
+const stripBom = (s: string): string => (s.startsWith("\uFEFF") ? s.slice(1) : s)
+const decodeJson = /*#__PURE__*/ Schema.decodeUnknownResult(/*#__PURE__*/ Schema.fromJsonString(Schema.Unknown))
+const readJson: Op<string, unknown> = (s) => decodeJson(stripBom(s))
+
+const tooLong = (
+  text: string,
+  maxSource: number | undefined
+): Result.Result<never, Problem.DiagramError> | undefined => {
+  if (maxSource === undefined || !Number.isFinite(maxSource)) return undefined
+  const max = Math.round(Math.max(0, maxSource))
+  return text.length > max
+    ? Result.fail(
+      new Problem.DiagramError({ reason: new Problem.TooLarge({ limit: "source", max, actual: text.length }) })
+    )
+    : undefined
+}
 
 /** A Schema getter from a function that returns a `Result`; a failure is a `syntax` issue. */
 const getter = <A, B>(f: Op<A, B>) =>
@@ -83,8 +98,16 @@ const toml: Op<unknown, string> = (doc) => {
 const PARSE = { json5: Json5.parse, jsonc: Jsonc.parse, yaml: Yaml.parse, toml: Toml.parse }
 const PRINT: Partial<Record<Format, Op<unknown, string>>> = { yaml: Yaml.stringify, toml }
 
-const parserOf = <M, E>(diagram: Diagram.Diagram<M, E>, format: Format): Op<string, unknown> =>
-  format === "json" ? readJson : format === "lines" ? Lines.read(diagram.catalog, diagram.name) : PARSE[format]
+const parserOf = <M, E>(
+  diagram: Diagram.Diagram<M, E>,
+  format: Format,
+  maxSource?: number | undefined
+): Op<string, unknown> =>
+  format === "json"
+    ? readJson
+    : format === "lines"
+    ? Lines.read(diagram.catalog, diagram.name, { maxSource })
+    : (s) => PARSE[format](stripBom(s))
 
 /** A model codec for one text format. */
 export const codec = <M, E>(diagram: Diagram.Diagram<M, E>, format: Format): Schema.Codec<M, string> => {
@@ -97,35 +120,47 @@ export const codec = <M, E>(diagram: Diagram.Diagram<M, E>, format: Format): Sch
 
 const isFormat = (s: string): s is Format => s === "json" || s === "lines" || Object.hasOwn(PARSE, s)
 
+const LEAD_JS_COMMENT = /^(?:\s+|\/\/[^\r\n]*(?:\r\n?|\n|$)|\/\*[\s\S]*?\*\/)+/
+const STRINGS = /"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g
+
 /** The format a file name or a text's first characters suggest. */
 export const detect = (name: string | undefined, text: string): Format => {
   const named = /\.([^./\\]+)$/.exec(name ?? "")?.[1]?.toLowerCase().replace(/^yml$/, "yaml") ?? ""
   if (isFormat(named)) return named
-  const t = text.trimStart()
-  const first = t.split("\n", 1)[0] ?? ""
-  if (t.startsWith("{") && /'|[{,]\s*[A-Za-z_$][\w$]*\s*:|,\s*[}\]]/.test(t)) return "json5"
-  if (t.startsWith("{")) return /^\s*\/[/*]/m.test(t) ? "jsonc" : "json"
-  if (t.startsWith("---") || /^[\w"'-]+\s*:(\s|$)/.test(first)) return "yaml"
-  return /^\[\[?[^\]]+\]\]?\s*$|^[\w"'-]+\s*=/.test(first) ? "toml" : "lines"
+  const t = stripBom(text).trimStart()
+  const body = t.replace(LEAD_JS_COMMENT, "")
+  if (body.startsWith("{")) {
+    // Strip string interiors so apostrophes (e.g. "Alice's") or URLs ("http://...") never misclassify JSON.
+    const bare = body.replace(STRINGS, (m) => (m[0] === "'" ? "''" : "\"\""))
+    if (/'|[{,]\s*[A-Za-z_$][\w$]*\s*:|,\s*[}\]]/.test(bare)) return "json5"
+    return body.length !== t.length || /\/[/*]/.test(bare) ? "jsonc" : "json"
+  }
+  const first = t.split(/\r\n?|\n/).map((l) => l.trim()).find((l) => l !== "" && !l.startsWith("#")) ?? ""
+  if (first === "---" || first.startsWith("--- ") || /^[\w"'-]+\s*:(\s|$)/.test(first)) return "yaml"
+  return /^\[\[?[^\]]+\]\]?\s*(?:#.*)?$|^[\w"'-]+\s*=/.test(first) ? "toml" : "lines"
 }
 
 const CELL = /[ \t]*(?:"((?:[^"]|"")*)"[ \t]*|([^,\r\n]*))(,|\r\n|\n|\r|$)/y
 
-/** RFC 4180 rows: commas, quotes with `""` inside, CRLF or LF; blank lines skipped (s4). */
-const rowsOf = (text: string): Result.Result<Array<Array<string>>, Problem.Problem> => {
+/** RFC 4180 rows: commas, quotes with `""` inside, CRLF, LF or CR; UTF-8 BOM stripped; blank lines skipped (s4). */
+const rowsOf = (raw: string): Result.Result<Array<Array<string>>, Problem.Problem> => {
+  const text = stripBom(raw)
   const rows: Array<Array<string>> = []
   let row: Array<string> = []
   for (let at = 0; at < text.length;) {
     CELL.lastIndex = at
     const m = CELL.exec(text)
     if (m === null || m[2]?.trimStart().startsWith("\"") === true) {
-      const line = text.slice(0, at).split("\n").length
+      const line = text.slice(0, at).split(/\r\n?|\n/).length
       const span = { line, column: 1, endLine: line, endColumn: 1 }
       return Result.fail(Check.error("syntax", "", `the quote opened on line ${line} is never closed`, { span }))
     }
     row.push(m[1] === undefined ? m[2] ?? "" : m[1].replace(/""/g, "\""))
     at = m[3] === "" ? text.length : CELL.lastIndex
-    if (m[3] === ",") continue
+    if (m[3] === ",") {
+      if (at === text.length) row.push("")
+      else continue
+    }
     if (row.some((x) => x.trim() !== "")) rows.push(row)
     row = []
   }
@@ -133,6 +168,14 @@ const rowsOf = (text: string): Result.Result<Array<Array<string>>, Problem.Probl
 }
 
 const NUMBER = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i
+const THOUSANDS = /^[+-]?\d{1,3}(?:,\d{3})+(?:\.\d+)?$/
+
+const parseCell = (s: string): number | string => {
+  const raw = THOUSANDS.test(s) ? s.replace(/,/g, "") : NUMBER.test(s) ? s : undefined
+  if (raw === undefined) return s
+  const n = Number(raw)
+  return Number.isFinite(n) ? n : s
+}
 
 const unreadable = (problem: Problem.Problem) =>
   Result.fail(new Problem.DiagramError({ reason: new Problem.Unreadable({ problems: [problem] }) }))
@@ -142,14 +185,19 @@ const unreadable = (problem: Problem.Problem) =>
  * document goes through `Diagram.check`, `problems` or `salvage` as JSON's does, each field's issue at its pointer,
  * where `codec` fails on the whole text at once. A text the format does not read is `Unreadable`, a `syntax` problem.
  */
-export const parse =
-  <M, E>(diagram: Diagram.Diagram<M, E>, format: Format) =>
-  (text: string): Result.Result<unknown, Problem.DiagramError> => {
-    const r = parserOf(diagram, format)(text)
-    if (Result.isSuccess(r)) return Result.succeed(r.success)
-    const name = format === "lines" ? "line form" : format.toUpperCase()
-    return unreadable(Check.error("syntax", "", `the ${name} does not read: ${r.failure.message}`))
-  }
+export const parse = <M, E>(
+  diagram: Diagram.Diagram<M, E>,
+  format: Format,
+  options?: { readonly maxSource?: number | undefined }
+) =>
+(text: string): Result.Result<unknown, Problem.DiagramError> => {
+  const over = tooLong(text, options?.maxSource)
+  if (over !== undefined) return over
+  const r = parserOf(diagram, format, options?.maxSource)(text)
+  if (Result.isSuccess(r)) return Result.succeed(r.success)
+  const name = format === "lines" ? "line form" : format.toUpperCase()
+  return unreadable(Check.error("syntax", "", `the ${name} does not read: ${r.failure.message}`))
+}
 
 /**
  * CSV rows to a chart model: the type's `table` maps them when its rows are not the table's (an XY chart's series
@@ -157,24 +205,32 @@ export const parse =
  */
 export const csv = <M, E>(
   diagram: Diagram.Diagram<M, E>,
-  options?: { readonly columns?: Readonly<Record<string, string>> | undefined }
+  options?: {
+    readonly columns?: Readonly<Record<string, string>> | undefined
+    readonly maxSource?: number | undefined
+  }
 ) =>
 (text: string): Result.Result<M, Problem.DiagramError> => {
+  const over = tooLong(text, options?.maxSource)
+  if (over !== undefined) return over
   const parsed = rowsOf(text)
   if (Result.isFailure(parsed)) return unreadable(parsed.failure)
   const [head = [], ...rows] = parsed.success
-  const header = head.map((h) => options?.columns?.[h.trim()] ?? h.trim())
+  const cols = options?.columns
+  const header = head.map((raw) => {
+    const h = raw.trim()
+    return cols !== undefined && Object.hasOwn(cols, h) ? cols[h] ?? h : h
+  })
   if (diagram.table !== undefined) return Check.check(diagram, diagram.table(header, rows))
   const coll = diagram.catalog.collections[0]
   if (!coll) return unreadable(Check.error("unsupported", "", `a ${diagram.name} has no collection for table rows`))
-  // Text has no types: a cell that reads as a number is one, except in the id and label columns.
+  // Text has no types: a cell that reads as a finite number is one, except in the id and label columns.
   const texts = new Set([coll.id, coll.label])
   return Check.check(diagram, {
     [coll.key]: rows.map((r) =>
       Object.fromEntries(header.flatMap((h, i) => {
         const s = (r[i] ?? "").trim()
-        const n = s.replace(/,/g, "")
-        return h === "" || s === "" ? [] : [[h, !texts.has(h) && NUMBER.test(n) ? Number(n) : s]]
+        return h === "" || s === "" ? [] : [[h, texts.has(h) ? s : parseCell(s)]]
       }))
     )
   })

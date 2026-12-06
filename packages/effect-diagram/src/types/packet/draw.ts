@@ -15,12 +15,13 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
+import { placeLane } from "../../internal/dodge.ts"
+import * as D from "../../internal/draw.ts"
 import { counted } from "../../internal/keys.ts"
 import { styled } from "../../internal/order.ts"
 import * as Run from "../../internal/run.ts"
 import * as Scenes from "../../internal/scene.ts"
 import { honorsNone } from "../../internal/unhonored.ts"
-import type * as Look from "../../Look.ts"
 import type * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
@@ -75,40 +76,22 @@ export const describe = (model: Packet): string => {
 }
 
 /** What both forms draw with: fonts, the margin, marks and their words. */
-const canvas = (model: Packet, context: Diagram.Context) => {
+const canvas = (context: Diagram.Context) => {
   const [m, room, measure] = [context.look.metrics, context.width, context.measure]
-  const font = (step: keyof Look.Metrics["type"]): Text.Font => {
-    const t = m.type[step]
-    return { ...m.font, size: t.size, lineHeight: t.line / t.size, weight: t.weight }
-  }
-  const margin = room !== undefined && room < 480 ? m.space.margin.narrow : m.space.margin.wide / 2
+  const margin = D.marginOf(m, room)
   const marks: Array<Scene.Mark> = []
   const problems: Array<Problem.Problem> = honorsNone("packet", context.settings.rules, "its fields sit at their bits")
   const points: Record<string, Scene.Point> = {}
-  const partOf = (id: string) => (id === "title" ? undefined : id.includes("#") ? id.slice(0, id.indexOf("#")) : id)
-  /** Words whose box's top is at `t`; a bit number (role axis) muted. */
-  const text = (id: string, role: Scene.Role, b: Text.Box, font: Text.Font, x: number, t: number, anchor: Anchor) => {
-    const [{ lines, widths }, paint, part] = [b, { fill: role === "axis" ? "text2" : "text" }, partOf(id)]
-    marks.push({ _tag: "Text", id, role, part, x, y: t + b.ascent, lines, widths, font, anchor, paint })
-  }
-  const rect = (
-    id: string,
-    role: Scene.Role,
-    x: number,
-    y: number,
-    width: number,
-    height: number,
-    paint: Scene.Paint
-  ) => void marks.push({ _tag: "Rect", id, role, part: partOf(id), x, y, width, height, radius: 4, paint })
+  const partOf = (id: string) => (id.includes("#") ? id.slice(0, id.indexOf("#")) : id)
+  const text = (id: string, role: Scene.Role, b: Text.Box, font: Text.Font, x: number, t: number, anchor: Anchor) =>
+    void marks.push(D.text(id, partOf(id), role, b, font, [x, t], role === "axis" ? "text2" : "text", anchor))
+  const rect = (id: string, role: Scene.Role, x: number, y: number, w: number, h: number, paint: Scene.Paint) =>
+    void marks.push(D.rect(id, role, partOf(id), [x, y, w, h], paint, 4))
   const say = (code: Problem.Problem["code"], message: string) =>
     void problems.push({ code, severity: "info", at: "/fields", message })
-  const fonts = { body: font("body"), cap: font("caption"), head: font("title") }
-  const most = room === undefined ? undefined : room - 2 * margin
-  const title = model.title ? measure({ text: model.title, font: fonts.head, maxWidth: most }) : undefined
-  if (title !== undefined) text("title", "title", title, fonts.head, 0, 0, "start")
+  const fonts = { body: D.fontOf(m, "body"), cap: D.fontOf(m, "caption") }
   /** Words in `w`, at the body size or the caption size, on two lines at most and never cut in a word. */
   const fit = (s: string, w: number) => {
-    // The caption size is measured only when the body size does not fit.
     for (const f of [fonts.body, fonts.cap]) {
       const b = measure({ text: s, font: f, maxWidth: w })
       if (
@@ -119,34 +102,21 @@ const canvas = (model: Packet, context: Diagram.Context) => {
     }
     return undefined
   }
-  const top = title === undefined ? 0 : title.height + 12
-  return { m, look: context.look, room, margin, marks, problems, points, text, rect, say, fonts, top, fit, measure }
+  return { m, look: context.look, room, margin, marks, problems, points, text, rect, say, fonts, fit, measure }
 }
 type Canvas = ReturnType<typeof canvas>
 
-/**
- * The scene, the look's rules on each field's marks: its box (`shapes` says which marks those are in the form) takes
- * fill, stroke, strokeWidth, dash and opacity, its words and bit numbers `color`; `hidden` leaves the field out but
- * keeps its place; what else a rule sets is said `unhonored`.
- */
 const finish = (model: Packet, c: Canvas, shapes: RegExp) => {
   const b = Scenes.bounds(c.marks)
   const keyed = model.fields.map((f) => ["fields", f.id, f, `fields/${f.id}`] as const)
   const look = styled(c.look, "packet", () => keyed, model.look?.rules, shapes)
-  c.problems.push(...look.problems)
-  const empty = Scenes.empty(Math.max(0, b.x + b.width) + 2 * c.margin, Math.max(0, b.y + b.height) + 2 * c.margin)
-  const base = Scenes.translate({ ...empty, marks: look.paint(c.marks), points: c.points }, {
-    x: c.margin,
-    y: c.margin
-  })
-  const description = model.description ?? describe(model)
-  return Run.done({
-    ...base,
-    type: "packet",
-    title: model.title ?? "",
-    description,
-    fit: { ...base.fit, problems: c.problems }
-  })
+  const box = { x: 0, y: 0, width: Math.max(0, b.x + b.width), height: Math.max(0, b.y + b.height) }
+  return Run.done(D.frameScene("packet", c.m, c.measure, c.room, c.margin, box, look.paint(c.marks), {
+    title: model.title,
+    description: model.description ?? describe(model),
+    points: c.points,
+    fitProblems: [...c.problems, ...look.problems]
+  }))
 }
 
 const grid = (model: Packet, c: Canvas) => {
@@ -157,13 +127,12 @@ const grid = (model: Packet, c: Canvas) => {
   const down = model.bitOrder === "descending"
   const xOf = (p: Piece) => (down ? wide - (p.start % wide) - (p.end - p.start + 1) : p.start % wide) * bit
   const moved: Array<string> = []
-  let y = c.top
+  let y = 0
   for (const row of rows(model)) {
     const cells = row.map((p) => {
       const w = (p.end - p.start + 1) * bit - GAP
       return { p, x: xOf(p), w, inside: fit(label(model, p), w - 8) }
     })
-    // The bits each field starts and ends at, on the lowest line where a number does not touch the one before it.
     const [rights, bits] = [new Array<number>(), new Array<readonly [string, Text.Box, number, Anchor, number]>()]
     for (const { p, w, x } of shows ? cells.toSorted((a, b) => a.x - b.x) : []) {
       const [lo, hi] = down ? [p.end, p.start] : [p.start, p.end]
@@ -171,10 +140,7 @@ const grid = (model: Packet, c: Canvas) => {
       for (const [n, at, anchor] of p.start === p.end ? one : [[lo, x, "start"], [hi, x + w, "end"]] as const) {
         const b = measure({ text: `${n}`, font: fonts.cap })
         const left = at - (anchor === "start" ? 0 : anchor === "end" ? b.width : b.width / 2)
-        let line = 0
-        while (left < (rights[line] ?? -Infinity) + 4) line++
-        rights[line] = left + b.width
-        bits.push([`fields/${p.id}#bit-${n}`, b, at, anchor, line])
+        bits.push([`fields/${p.id}#bit-${n}`, b, at, anchor, placeLane(rights, left, left + b.width, 4)])
       }
     }
     for (const [id, b, at, anchor, line] of bits) {
@@ -190,12 +156,9 @@ const grid = (model: Packet, c: Canvas) => {
       if (inside !== undefined) {
         text(`${id}#label`, "label", inside.b, inside.f, x + w / 2, y + (h - inside.b.height) / 2, "middle")
       } else if (label(model, p) !== "") {
-        // Under the row, on the first line there with room.
         const b = measure({ text: label(model, p), font: fonts.cap })
         const left = Math.max(0, x + w / 2 - b.width / 2)
-        let line = 0
-        while (line < under.length && left < (under[line] ?? 0) + 8) line++
-        under[line] = left + b.width
+        const line = placeLane(under, left, left + b.width, 8)
         text(`${id}#label`, "label", b, fonts.cap, left, y + h + 4 + line * (b.height + 2), "start")
         moved.push(p.id)
       }
@@ -214,7 +177,7 @@ const list = (model: Packet, c: Canvas) => {
   const inner = Math.max(160, (c.room ?? 360) - 2 * c.margin)
   const [unit, all] = [inner / wide, rows(model).flat()]
   const tint = { fill: "accentTint", stroke: "accentLine", strokeWidth: c.m.stroke.border }
-  let y = c.top
+  let y = 0
   model.fields.forEach((f, i) => {
     const [mine, part, start] = [all.filter((p) => p.field === i), `fields/${f.id}`, y]
     const words = measure({ text: f.label, font: fonts.body, maxWidth: inner })
@@ -241,7 +204,7 @@ const list = (model: Packet, c: Canvas) => {
 }
 
 export const drawing: Diagram.Drawing<Packet> = (model, context) =>
-  context.settings.direction === "TB" ? list(model, canvas(model, context)) : grid(model, canvas(model, context))
+  context.settings.direction === "TB" ? list(model, canvas(context)) : grid(model, canvas(context))
 
 /** The grid, then a field a line where the room is narrower than the grid at 14 px a bit. */
 export const forms: ReadonlyArray<Fit.Form<Packet>> = [

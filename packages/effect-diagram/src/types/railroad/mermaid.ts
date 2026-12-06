@@ -1,13 +1,6 @@
 /**
- * Railroad, part 4 of 4: the Mermaid grammar and codec, in Mermaid's four notations: `railroad-beta` (its constructor
- * calls, `sequence(terminal("a"), nonterminal("b"))`), `railroad-ebnf-beta` (W3C and ISO 14977 EBNF),
- * `railroad-abnf-beta` (RFC 5234) and `railroad-peg-beta` (a parsing expression grammar). A rule is `name = ... ;`
- * (also `::=` in EBNF, `<-` in PEG) and may run over lines; `title`, `accTitle:` and `accDescr:` come first. The model
- * is one tree whatever the notation, written back in the one it was read in; what a notation cannot hold (a count of
- * 2 to 5 outside ABNF, a special in ABNF, a name that is not one) is written as the nearest it can, reported `lossy`.
- *
- * Ids: the rule's name made a part id (characters other than letters, digits, `_`, `.` and `-` become `_`; a repeat
- * gets `_2`, `_3`), as the text has none.
+ * Railroad, part 4 of 4: the Mermaid grammar and codec in four notations (`railroad-beta`, `railroad-ebnf-beta`,
+ * `railroad-abnf-beta`, `railroad-peg-beta`). Zero-throw recursive-descent parser via `cx.fail`.
  *
  * Portions ported from Pele 1.13.0 (src/diagrams/railroad/ebnf.ts, abnf.ts, peg.ts, ir.ts), Copyright (c) 2026
  * kepano, MIT License; the licence's text is in test/corpus/LICENSE-pele.
@@ -15,13 +8,11 @@
  * @since 1.0.0
  */
 import * as Grammar from "../../Grammar.ts"
-import * as R from "../../internal/reader.ts"
-import { uniqueId } from "../../internal/treeReader.ts"
+import * as R from "../../internal/mermaid/index.ts"
 import * as Mermaid from "../../Mermaid.ts"
 import { Railroad } from "./index.ts"
 import type { Node, Railroad as Model } from "./model.ts"
 
-type P = Grammar.Pattern<Model>
 type Notation = NonNullable<Model["notation"]>
 interface Tok {
   readonly k: string
@@ -43,7 +34,6 @@ const SPECS: Record<Notation, ReadonlyArray<readonly [string, RegExp]>> = {
     ["", WS], ["", PCT], ["", /\(\*[\s\S]*?\*\)/y], ["", BLOCK],
     ["special", /\?(?=[^?;]*[^?\s;][^?;]*\?)[^?;]*\?/y], ["str", STR], ["id", ID], ["=", /::=|[=;|,()[\]{}?*+-]/y]
   ],
-  // A semicolon closes a rule at the end of its line; with words after it, it starts a comment.
   abnf: [
     ["", WS], ["", PCT], ["", /;[ \t]*[^\s][^\n]*/y], ["str", /"[^"\n]*"/y],
     ["num", /%[xXdDbB][0-9A-Fa-f]+(?:-[0-9A-Fa-f]+|(?:\.[0-9A-Fa-f]+)+)?/y],
@@ -52,7 +42,6 @@ const SPECS: Record<Notation, ReadonlyArray<readonly [string, RegExp]>> = {
   peg: [["", WS], ["", PCT], ["", /#[^\n]*/y], ["str", STR], ["id", ID], ["=", /<-|[;/&!?*+().]/y]]
 }
 
-/** Tokens with their offsets; a character no token takes is one of kind "bad", which no parser accepts. */
 const scan = (src: string, specs: ReadonlyArray<readonly [string, RegExp]>): Array<Tok> => {
   const out: Array<Tok> = []
   for (let at = 0; at < src.length;) {
@@ -70,7 +59,6 @@ const scan = (src: string, specs: ReadonlyArray<readonly [string, RegExp]>): Arr
   return out
 }
 
-/** Today's three escapes; any other escaped character stands for itself. */
 const unescape = (q: string) =>
   q.slice(1, -1).replace(/\\(.)/gs, (_, c: string) => (c === "n" ? "\n" : c === "r" ? "\r" : c === "t" ? "\t" : c))
 
@@ -81,56 +69,68 @@ const choice = (alternatives: ReadonlyArray<Node>): Node =>
 const optional = (element: Node): Node => ({ type: "optional", element })
 const times = (element: Node, min: number, max?: number): Node =>
   max === undefined ? { type: "repetition", element, min } : { type: "repetition", element, min, max }
-
 const suffixed = (n: Node, op: string): Node => (op === "?" ? optional(n) : times(n, op === "+" ? 1 : 0))
 
-/** A cursor over a rule's tokens: `is` looks, `take` takes what it is told or says what it found. */
-const cursor = (toks: ReadonlyArray<Tok>) => {
+const cursor = (toks: ReadonlyArray<Tok>, cx: Grammar.Context<Model>) => {
   let i = 0
-  const is = (...ks: Array<string>) => ks.includes(toks[i]?.k ?? "")
-  const take = (...ks: Array<string>): string => {
-    if (ks.length > 0 && !is(...ks)) throw new Error(`expected ${ks.join(" or ")}, found ${toks[i]?.v ?? "the end"}`)
+  let bad = false
+  const fail = (message: string): undefined => {
+    if (!bad) cx.fail(message)
+    bad = true
+    return undefined
+  }
+  const is = (...ks: Array<string>) => !bad && ks.includes(toks[i]?.k ?? "")
+  const take = (...ks: Array<string>): string | undefined => {
+    if (bad) return undefined
+    if (ks.length > 0 && !is(...ks)) return fail(`expected ${ks.join(" or ")}, found ${toks[i]?.v ?? "the end"}`)
     return toks[i++]?.v ?? ""
   }
-  return { is, take, done: () => i >= toks.length }
+  return { is, take, fail, failed: () => bad, done: () => i >= toks.length }
 }
 type Cursor = ReturnType<typeof cursor>
 
-/** Alternatives split by `bar`, each a run of what `starts` begins, read by `item`. */
-const alternation = (c: Cursor, bar: string, starts: Array<string>, item: () => Node): Node => {
+const alternation = (c: Cursor, bar: string, starts: Array<string>, item: () => Node | undefined): Node | undefined => {
   const alts: Array<Node> = []
   do {
     const items: Array<Node> = []
-    while (c.is(...starts)) items.push(item())
+    while (c.is(...starts)) {
+      const next = item()
+      if (next === undefined) return undefined
+      items.push(next)
+    }
     alts.push(seq(items))
-  } while (c.is(bar) && c.take() !== "")
-  return choice(alts)
+  } while (c.is(bar) && c.take() !== undefined)
+  return c.failed() ? undefined : choice(alts)
 }
 
-const ebnf = (c: Cursor): Node => {
+const ebnf = (c: Cursor): Node | undefined => {
   const starts = ["str", "id", "special", "(", "[", "{"]
-  const primary = (): Node => {
+  const primary = (): Node | undefined => {
     const k = c.take(...starts)
+    if (k === undefined) return undefined
     if (k.startsWith("\"") || k.startsWith("'")) return { type: "terminal", value: unescape(k) }
     if (k.startsWith("?")) return { type: "special", text: k.slice(1, -1).trim() }
     if (!"([{".includes(k)) return { type: "nonterminal", name: k }
     const inner = def()
-    c.take(k === "(" ? ")" : k === "[" ? "]" : "}")
+    if (inner === undefined || c.take(k === "(" ? ")" : k === "[" ? "]" : "}") === undefined) return undefined
     return k === "[" ? optional(inner) : k === "{" ? times(inner, 0) : inner
   }
-  // A term, its exception (`a - b`, kept as a, "-", b) and then its postfix operators, which apply to all of it.
-  const term = (): Node => {
+  const term = (): Node | undefined => {
     let n = primary()
-    if (c.is("-") && c.take()) n = seq([n, { type: "terminal", value: "-" }, primary()])
-    while (c.is("?", "*", "+")) n = suffixed(n, c.take())
+    if (n === undefined) return undefined
+    if (c.is("-") && c.take() !== undefined) {
+      const rhs = primary()
+      if (rhs === undefined) return undefined
+      n = seq([n, { type: "terminal", value: "-" }, rhs])
+    }
+    while (c.is("?", "*", "+")) n = suffixed(n, c.take() ?? "?")
     if (c.is(",")) c.take()
     return n
   }
-  const def = (): Node => alternation(c, "|", starts, term)
+  const def = (): Node | undefined => alternation(c, "|", starts, term)
   return def()
 }
 
-/** ABNF's count before an element: `n*m`, `*m`, `n*`, `*` or an exact `n`; `0*1` is optional. */
 const counted = (n: Node, rep: string | undefined): Node => {
   if (rep === undefined) return n
   const star = rep.indexOf("*")
@@ -139,11 +139,12 @@ const counted = (n: Node, rep: string | undefined): Node => {
   return min === 0 && max === 1 ? optional(n) : times(n, min, max)
 }
 
-const abnf = (c: Cursor): Node => {
+const abnf = (c: Cursor): Node | undefined => {
   const starts = ["rep", "str", "num", "id", "(", "["]
-  const element = (): Node => {
+  const element = (): Node | undefined => {
     const rep = c.is("rep") ? c.take() : undefined
     const k = c.take("str", "num", "id", "(", "[")
+    if (k === undefined) return undefined
     if (k !== "(" && k !== "[") {
       return counted(
         k.startsWith("\"") || k.startsWith("%")
@@ -153,98 +154,100 @@ const abnf = (c: Cursor): Node => {
       )
     }
     const inner = alternation(c, "/", starts, element)
-    c.take(k === "(" ? ")" : "]")
+    if (inner === undefined || c.take(k === "(" ? ")" : "]") === undefined) return undefined
     return counted(k === "[" ? optional(inner) : inner, rep)
   }
   return alternation(c, "/", starts, element)
 }
 
-/** What a predicate shows of what it looks ahead for. */
 const shown = (n: Node) =>
   n.type === "terminal" ? `"${n.value}"` : n.type === "nonterminal" ? n.name : n.type === "special" ? n.text : "(...)"
 
-const peg = (c: Cursor): Node => {
+const peg = (c: Cursor): Node | undefined => {
   const starts = ["&", "!", "str", "id", ".", "("]
-  const prefix = (): Node => {
+  const prefix = (): Node | undefined => {
     const op = c.is("&", "!") ? c.take() : undefined
     const k = c.take("str", "id", ".", "(")
-    let n: Node = k === "." ?
-      { type: "special", text: "." } :
-      k === "(" ?
-      def() :
-      k.startsWith("\"") || k.startsWith("'")
+    if (k === undefined) return undefined
+    let n: Node | undefined = k === "."
+      ? { type: "special", text: "." }
+      : k === "("
+      ? def()
+      : k.startsWith("\"") || k.startsWith("'")
       ? { type: "terminal", value: unescape(k) }
       : { type: "nonterminal", name: k }
-    if (k === "(") c.take(")")
-    if (c.is("?", "*", "+")) n = suffixed(n, c.take())
+    if (n === undefined || (k === "(" && c.take(")") === undefined)) return undefined
+    if (c.is("?", "*", "+")) n = suffixed(n, c.take() ?? "?")
     return op === undefined ? n : { type: "special", text: op + shown(n) }
   }
-  const def = (): Node => alternation(c, "/", starts, prefix)
+  const def = (): Node | undefined => alternation(c, "/", starts, prefix)
   return def()
 }
 
-const constructors = (c: Cursor): Node => {
-  const call = (): Node => {
+const constructors = (c: Cursor): Node | undefined => {
+  const call = (): Node | undefined => {
     const f = c.take("id")
-    c.take("(")
+    if (f === undefined || c.take("(") === undefined) return undefined
     if (f === "terminal" || f === "nonterminal" || f === "special") {
-      const s = unescape(c.take("str"))
-      c.take(")")
+      const raw = c.take("str")
+      if (raw === undefined || c.take(")") === undefined) return undefined
+      const s = unescape(raw)
       return f === "terminal"
         ? { type: f, value: s }
         : f === "nonterminal"
         ? { type: f, name: s }
         : { type: f, text: s }
     }
-    const args = [call()]
-    while (c.is(",") && c.take()) args.push(call())
-    c.take(")")
-    const [one] = args
-    if (f === "sequence" || f === "choice") return f === "sequence" ? seq(args) : choice(args)
-    if (one === undefined || args.length > 1 || !["optional", "zeroOrMore", "oneOrMore"].includes(f)) {
-      throw new Error(`${f}(...) is not one of Mermaid's railroad constructors`)
+    const first = call()
+    if (first === undefined) return undefined
+    const args = [first]
+    while (c.is(",") && c.take() !== undefined) {
+      const next = call()
+      if (next === undefined) return undefined
+      args.push(next)
     }
-    return f === "optional" ? optional(one) : times(one, f === "oneOrMore" ? 1 : 0)
+    if (c.take(")") === undefined) return undefined
+    if (f === "sequence" || f === "choice") return f === "sequence" ? seq(args) : choice(args)
+    if (args.length > 1 || !["optional", "zeroOrMore", "oneOrMore"].includes(f)) {
+      return c.fail(`${f}(...) is not one of Mermaid's railroad constructors`)
+    }
+    return f === "optional" ? optional(first) : times(first, f === "oneOrMore" ? 1 : 0)
   }
   return call()
 }
 
-const PARSE: Record<Notation, (c: Cursor) => Node> = { railroad: constructors, ebnf, abnf, peg }
+const PARSE: Record<Notation, (c: Cursor) => Node | undefined> = { railroad: constructors, ebnf, abnf, peg }
 const NOTATIONS: ReadonlyArray<Notation> = ["railroad", "ebnf", "abnf", "peg"]
 const notationOf = (keyword: string): Notation => NOTATIONS.find((n) => KEYWORDS[n] === keyword.toLowerCase()) ?? "ebnf"
 
-const header: P = {
+const header: Grammar.Pattern<Model> = {
   pattern: "{kw}",
   slots: { kw: { _tag: "Word", of: /*#__PURE__*/ NOTATIONS.map((n) => KEYWORDS[n]) } },
   read: (m, v) => ({ ...m, notation: notationOf(String(v["kw"])) })
 }
 
-const statement: P = {
-  pattern: "{s:Rest}",
-  slots: {},
-  read: (m, v) => {
-    const t = String(v["s"] ?? "").trim()
-    const meta = META.exec(t)
-    if (meta !== null && m.rules.length === 0) {
-      const [, title, acc, said, block] = meta
-      if (said !== undefined || block !== undefined) return { ...m, description: (said ?? block ?? "").trim() }
-      const q = (title ?? acc ?? "").trim()
-      const quoted = /^(["']).*\1$/s.test(q) && q.length > 1
-      return { ...m, title: quoted ? (m.notation === "abnf" ? q.slice(1, -1) : unescape(q)) : q }
-    }
-    const notation = m.notation ?? "ebnf"
-    const c = cursor(scan(t, SPECS[notation]))
-    const name = c.take("id")
-    c.take(...(notation === "peg" ? ["<-"] : notation === "ebnf" ? ["=", "::="] : ["="]))
-    const definition = PARSE[notation](c)
-    c.take(";")
-    if (!c.done()) throw new Error(`expected the end of the rule ${name}`)
-    const id = uniqueId(new Set(m.rules.map((r) => r.id)), name)
-    return { ...m, rules: [...m.rules, { id, name, definition }] }
+const statement = /*#__PURE__*/ R.stmt<Model>((m, raw, cx) => {
+  const t = raw.trim()
+  const meta = META.exec(t)
+  if (meta !== null && m.rules.length === 0) {
+    const [, title, acc, said, block] = meta
+    if (said !== undefined || block !== undefined) return { ...m, description: (said ?? block ?? "").trim() }
+    const q = (title ?? acc ?? "").trim()
+    const quoted = /^(["']).*\1$/s.test(q) && q.length > 1
+    return { ...m, title: quoted ? (m.notation === "abnf" ? q.slice(1, -1) : unescape(q)) : q }
   }
-}
+  const notation = m.notation ?? "ebnf"
+  const c = cursor(scan(t, SPECS[notation]), cx)
+  const name = c.take("id")
+  if (name === undefined) return
+  if (c.take(...(notation === "peg" ? ["<-"] : notation === "ebnf" ? ["=", "::="] : ["="])) === undefined) return
+  const definition = PARSE[notation](c)
+  if (definition === undefined || c.take(";") === undefined) return
+  if (!c.done()) return cx.fail(`expected the end of the rule ${name}`)
+  const id = R.uniqueId(new Set(m.rules.map((r) => r.id)), name)
+  return { ...m, rules: [...m.rules, { id, name, definition }] }
+})
 
-/** The header and the lines before the rules a line each, then each rule from its name to the `;` that ends it. */
 const lines = (text: string): Array<Grammar.Line> => {
   const raw = text.split(/\r?\n/)
   const out: Array<Grammar.Line> = []
@@ -275,12 +278,15 @@ const NUMVAL = /^%[xXdDbB][0-9A-Fa-f]+(?:-[0-9A-Fa-f]+|(?:\.[0-9A-Fa-f]+)+)?$/
 const count = (min: number, max: number | undefined) =>
   max === undefined ? `${min === 0 ? "" : min}*` : min === max ? `${min}` : `${min === 0 ? "" : min}*${max}`
 
-/** A definition in a notation: at the top (0), as an alternative (1), as an element (2) or under a suffix (3). */
-const writer = (notation: Notation, lossy: (what: string) => void) => {
+const formatDef = (notation: Notation, lossy: (what: string) => void) => {
   const bar = notation === "ebnf" ? " | " : " / "
   const group = (s: string, level: number, at: number) => (level >= at ? `( ${s} )` : s)
   const writeTerminal = (value: string) => {
-    if (notation !== "abnf") return notation === "railroad" ? `terminal(${R.escapeQuote(value)})` : R.escapeQuote(value)
+    if (notation !== "abnf") {
+      return notation === "railroad"
+        ? `terminal(${R.escapeQuote(value)})`
+        : R.escapeQuote(value)
+    }
     if (value.includes("\"") || value.includes("\n")) lossy(`the terminal ${value} has no ABNF string`)
     return NUMVAL.test(value) ? value : `"${value.replace(/["\n]/g, "")}"`
   }
@@ -306,26 +312,17 @@ const writer = (notation: Notation, lossy: (what: string) => void) => {
     return `${write(element, 3)}${min === 0 ? "*" : "+"}`
   }
   const write = (n: Node, level: number): string => {
-    switch (n.type) {
-      case "terminal":
-        return writeTerminal(n.value)
-      case "nonterminal":
-        return notation === "railroad" ? `nonterminal(${R.escapeQuote(n.name)})` : n.name
-      case "special":
-        return writeSpecial(n.text, level)
-      case "sequence":
-        return writeList(n.elements, level, 2, "sequence", " ")
-      case "choice":
-        return writeList(n.alternatives, level, 1, "choice", bar)
-      case "optional":
-        return notation === "railroad"
-          ? `optional(${write(n.element, 0)})`
-          : notation === "peg"
-          ? `${write(n.element, 3)}?`
-          : `[ ${write(n.element, 0)} ]`
-      case "repetition":
-        return writeRep(n.element, n.min, n.max, level)
-    }
+    if (n.type === "terminal") return writeTerminal(n.value)
+    if (n.type === "nonterminal") return notation === "railroad" ? `nonterminal(${R.escapeQuote(n.name)})` : n.name
+    if (n.type === "special") return writeSpecial(n.text, level)
+    if (n.type === "sequence") return writeList(n.elements, level, 2, "sequence", " ")
+    if (n.type === "choice") return writeList(n.alternatives, level, 1, "choice", bar)
+    if (n.type === "repetition") return writeRep(n.element, n.min, n.max, level)
+    return notation === "railroad"
+      ? `optional(${write(n.element, 0)})`
+      : notation === "peg"
+      ? `${write(n.element, 3)}?`
+      : `[ ${write(n.element, 0)} ]`
   }
   return (n: Node) => write(n, 0)
 }
@@ -336,26 +333,26 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model>
   aliases: ["railroad-beta", "railroad-abnf-beta", "railroad-peg-beta"],
   ignoreCase: true,
   empty: () => ({ rules: [] }),
-  patterns: [header, statement],
+  header,
+  patterns: [statement],
   lines,
-  rows: (m, report) => {
+  write: (m, w, report) => {
     const notation = m.notation ?? "ebnf"
     const given = new Set<string>()
-    const meta = [
-      ...(m.title === undefined || m.title.includes("\n") ? [] : [`title ${m.title}`]),
-      ...(m.description === undefined ? [] : [`accDescr {\n${m.description.replace(/\}/g, ")")}\n}`])
-    ]
-    const rules = m.rules.map((r) => {
-      const lossy = (what: string) =>
-        report({ code: "lossy", severity: "info", at: `/rules/${r.id}`, message: `${r.name}: ${what}` })
-      const id = uniqueId(given, r.name)
-      if (id !== r.id) lossy(`reads back as ${id}`)
-      if (!(notation === "abnf" ? /^[A-Za-z][A-Za-z0-9-]*$/ : /^[A-Za-z_][\w-]*$/).test(r.name)) lossy("is not a name")
-      const arrow = notation === "peg" ? "<-" : "="
-      return `${r.name} ${arrow} ${writer(notation, lossy)(r.definition)} ;`
+    const arrow = notation === "peg" ? "<-" : "="
+    w.block(KEYWORDS[notation], () => {
+      if (m.title !== undefined && !m.title.includes("\n")) w.line(`title ${m.title}`)
+      if (m.description !== undefined) w.line(`accDescr {\n${m.description.replace(/\}/g, ")")}\n}`)
+      for (const r of m.rules) {
+        const lossy = (what: string) => R.lossy({ report }, `${r.name}: ${what}`, `/rules/${r.id}`)
+        const id = R.uniqueId(given, r.name)
+        if (id !== r.id) lossy(`reads back as ${id}`)
+        if (!(notation === "abnf" ? /^[A-Za-z][A-Za-z0-9-]*$/ : /^[A-Za-z_][\w-]*$/).test(r.name)) {
+          lossy("is not a name")
+        }
+        w.line(`${r.name} ${arrow} ${formatDef(notation, lossy)(r.definition)} ;`)
+      }
     })
-    const s = [...meta, ...rules].map((s) => ({ pattern: statement, values: { s } }))
-    return [{ pattern: header, values: { kw: KEYWORDS[notation] }, children: s }]
   }
 })
 

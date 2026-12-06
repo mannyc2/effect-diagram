@@ -1,11 +1,6 @@
 /**
  * Ishikawa, part 4 of 4: the Mermaid grammar and codec. `ishikawa` or `ishikawa-beta`, then the effect on its own
- * line, then a cause a line, nested by its indent from the first cause (so the effect may sit deeper than the
- * categories): the shallowest causes are the categories. A blank line or a `%%` comment is skipped.
- *
- * Ids: the words made a part id (characters other than letters, digits, `_`, `.` and `-` become `_`; a repeat gets
- * `_2`, `_3`), the words kept as the label when they differ. The text has no ids, so the writer cannot keep a
- * model's own.
+ * line, then a cause a line, nested by its indent from the first cause.
  *
  * Portions ported from Pele 1.13.0 (src/diagrams/ishikawa/parser.ts, db.ts), Copyright (c) 2026 kepano, MIT License;
  * the licence's text is in test/corpus/LICENSE-pele.
@@ -13,51 +8,50 @@
  * @since 1.0.0
  */
 import * as Grammar from "../../Grammar.ts"
-import * as Tree from "../../internal/treeReader.ts"
+import * as R from "../../internal/mermaid/index.ts"
 import * as Mermaid from "../../Mermaid.ts"
 import { Ishikawa } from "./index.ts"
 import type { Ishikawa as Model } from "./model.ts"
 
 type Cause = { -readonly [K in keyof Model["causes"][number]]: Model["causes"][number][K] }
-type P = Grammar.Pattern<Model>
+type State = R.TreeState<Cause> & { effect?: string | undefined }
 
-const stateOf = /*#__PURE__*/ Tree.state<Cause>()
-const header: P = /*#__PURE__*/ Tree.onceHeader(["ishikawa-beta", "ishikawa"], stateOf, "a cause")
+const header = /*#__PURE__*/ R.onceHeader<State>(["ishikawa-beta", "ishikawa"], "a cause")
 
-const cause: P = {
+const cause: Grammar.Pattern<State> = {
   pattern: "{s:Rest}",
-  slots: {},
-  read: (m, v, cx) => {
-    const s = stateOf(cx)
+  read: (s, v, cx) => {
     const words = String(v["s"] ?? "").trim()
-    if (m.effect === undefined) return { ...m, effect: words }
+    if (s.effect === undefined) return void (s.effect = words)
     const raw = cx.span.column - 1
     s.base ??= raw
-    const [id, parent] = Tree.push(s, Math.max(raw - s.base + 1, 1), words)
+    const [id, parent] = R.pushTree(s, Math.max(raw - s.base + 1, 1), words)
     const c: Cause = { id }
     if (words !== id) c.label = words
     if (parent !== undefined) c.parent = parent
-    s.items.push(c)
-    return { ...m, causes: s.items }
+    cx.track("causes", s.items.push(c) - 1)
   }
 }
 
 /** The Ishikawa grammar: the header, the effect, then each cause indented under the one it explains. */
-export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model>({
+export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model, State>({
   keyword: "ishikawa",
   aliases: ["ishikawa-beta"],
-  empty: () => ({ causes: [] }),
+  init: R.initTree,
   patterns: [header, cause],
   ignoreCase: true,
-  writeFront: (m) => Tree.front(m),
-  rows: (m, report) => {
-    const effect = m.effect === undefined ? [] : [{ pattern: cause, values: { s: m.effect } }]
-    const causes = Tree.treeRows<Model, Cause>(m.causes, (c, walk, next) => {
-      Tree.checkId(next(c.label ?? c.id), c.id, "causes", report)
-      return { pattern: cause, values: { s: c.label ?? c.id }, children: walk() }
+  finish: (s) => ({ ...(s.effect === undefined ? {} : { effect: s.effect }), causes: s.items }),
+  writeFront: R.plainFront,
+  write: (m, w, report) =>
+    w.block("ishikawa-beta", () => {
+      if (m.effect !== undefined) w.line(m.effect)
+      R.writeTree(m.causes, (c, kids, hasKids, next) => {
+        const label = c.label ?? c.id
+        R.checkId(next(label), c.id, "causes", report)
+        if (hasKids) w.block(label, kids)
+        else w.line(label)
+      })
     })
-    return [{ pattern: header, values: { kw: "ishikawa-beta" }, children: [...effect, ...causes] }]
-  }
 })
 
 export const mermaid = /*#__PURE__*/ Mermaid.make(Ishikawa, grammar)

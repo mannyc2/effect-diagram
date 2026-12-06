@@ -5,7 +5,7 @@ canvas #ffffff #111418
 grid #dfe3e8 #2c3136
 text #1a2028 #eceff2
 text2 #535c66 #b5bbc2
-title Text 16 37.1 start "CO₂ at Mauna Loa, 1995–2025" widths=304.6 font=20/600 "Geist ED" fill=text
+title Text 16 37.1 start "CO₂ at Mauna Loa, 1995–2025" widths=296.6 font=20/600 "Geist ED" fill=text
 series/annual.swatch Path 16 68 20 68 24 68 28 68 fill=none stroke=accent strokeWidth=2
 series/annual.text Text 36 72.3 start "Annual mean" widths=74 font=12/500 "Geist ED" fill=text2
 axis.value.title Text 16 96.3 start "ppm" widths=25.6 font=12/600 "Geist ED" fill=text2

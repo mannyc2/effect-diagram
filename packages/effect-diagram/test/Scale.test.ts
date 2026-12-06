@@ -1,6 +1,7 @@
 /** Scale: data to positions, and ticks that fit their room: at most ten automatic ones, thinning reported. */
 import { describe, expect, it } from "@effect/vitest"
 import * as Scale from "effect-diagram/Scale"
+import * as Time from "../src/internal/time.ts"
 
 /** Labels 7 px a character. */
 const width = (label: string) => label.length * 7
@@ -70,5 +71,51 @@ describe("Scale.thin", () => {
       ticks: [{ value: "a", label: "a" }, { value: "b", label: "b" }, { value: "c", label: "c" }],
       problems: []
     })
+  })
+
+  it("handles extreme domains, log <= 0 & sub-decade, band/point edge cases, ordinals, and time helpers", () => {
+    // [1e16, 1e16 + 10] terminates without infinite loop (float ULP > step).
+    const huge = Scale.make({ kind: "linear", domain: [1e16, 1e16 + 10], range: [0, 500] })
+    expect(Scale.ticks(huge, { room: 500, width }).ticks.length).toBeLessThanOrEqual(10)
+    // Constant linear domain returns [5].
+    const constant = Scale.make({ kind: "linear", domain: [5, 5], range: [0, 200] })
+    expect(Scale.ticks(constant, { room: 200, width }).ticks.map((t) => t.value)).toEqual([5])
+    // Log scale guards v <= 0, d0 <= 0 ticks, and sub-decade [2, 9].
+    const logZero = Scale.make({ kind: "log", domain: [0, 100], range: [0, 400] })
+    expect(Number.isFinite(logZero.map(0))).toBe(true)
+    expect(Number.isFinite(logZero.map(-5))).toBe(true)
+    expect(Scale.ticks(logZero, { room: 400, width }).ticks.map((t) => t.value)).toEqual([1, 10, 100])
+    const subDecade = Scale.make({ kind: "log", domain: [2, 9], range: [0, 400] })
+    expect(Scale.ticks(subDecade, { room: 400, width }).ticks.length).toBeGreaterThan(0)
+    // Descending domain preserved; empty string ignored.
+    const desc = Scale.make({ kind: "linear", domain: [100, "", 0], range: [0, 100] })
+    expect(desc.domain).toEqual([100, 0])
+    expect(desc.map(100)).toBe(0)
+    expect(Number.isNaN(desc.map(""))).toBe(true)
+    // Band/point padding clamped < 1, reversed range non-negative bandwidth, duplicate deduped, 1-item point midpoint.
+    const revBand = Scale.make({ kind: "band", domain: ["a", "a", "b"], range: [100, 0], padding: 1.5 })
+    expect(revBand.domain).toEqual(["a", "b"])
+    expect(revBand.bandwidth).toBeGreaterThanOrEqual(0)
+    expect(revBand.map("a")).toBeLessThanOrEqual(100)
+    expect(revBand.map("b")).toBeGreaterThanOrEqual(0)
+    expect(Scale.make({ kind: "point", domain: ["only"], range: [20, 80] }).map("only")).toBe(50)
+    // Ordinals: "2nd" and "3rd", not "2th" / "3th".
+    const six = Scale.make({
+      kind: "band",
+      domain: ["January", "February", "March", "April", "May", "June"],
+      range: [0, 200]
+    })
+    expect(Scale.ticks(six, { room: 200, width }).problems[0]?.message).toContain("2nd")
+    const nine = Scale.make({
+      kind: "band",
+      domain: Array.from({ length: 6 }, (_, i) => `September${i}`),
+      range: [0, 200]
+    })
+    expect(Scale.ticks(nine, { room: 200, width }).problems[0]?.message).toContain("3rd")
+    // Time helpers: reversed range, direct ms stepping, fractional ms floor, negative year padding.
+    expect(Time.autoStep(Time.DAY * 10, 0, 5)).toEqual(Time.autoStep(0, Time.DAY * 10, 5))
+    expect(Time.every(0, 100, "millisecond", 25)).toEqual([0, 25, 50, 75, 100])
+    expect(Time.multiFormat(1000.5)).toBe(".000")
+    expect(Time.multiFormat(Time.utc(-5, 0, 1))).toBe("-0005")
   })
 })

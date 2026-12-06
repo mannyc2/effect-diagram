@@ -7,35 +7,30 @@
  * @since 1.0.0
  */
 import * as Schema from "effect/Schema"
-import * as Diagram from "../../Diagram.ts"
+import * as M from "../../internal/model.ts"
 import * as Part from "../../Part.ts"
 
-const opt = Schema.optionalKey
-
-export const Section = /*#__PURE__*/ (() =>
-  Schema.Struct({ id: Part.Id, name: Schema.String }).annotate({
-    identifier: "Section",
-    description: "A named run of tasks, such as a stage of the journey"
-  }))()
+export const Section =
+  /*#__PURE__*/ (() => M.section("Section", "A named run of tasks, such as a stage of the journey"))()
 
 export const Task = /*#__PURE__*/ (() =>
-  Schema.Struct({
-    id: opt(Part.Id),
+  M.struct({
+    id: M.idOpt,
     name: Schema.String,
-    section: opt(Part.ref("sections", { parent: true })),
+    section: M.optRef("sections", true),
     /** How it felt, from 1 (worst) to 5 (best). */
     score: Schema.Finite,
     /** Who takes part, by name. */
-    actors: opt(Schema.Array(Schema.String))
-  }).annotate({ identifier: "Task" }))()
+    actors: M.strs
+  }, "Task"))()
 
-export const Model = /*#__PURE__*/ (() =>
-  Schema.Struct({
-    ...Diagram.fields,
-    sections: opt(Part.collection(Section, { role: "group", label: "name" })),
+const _Model = /*#__PURE__*/ (() =>
+  M.model({
+    sections: M.opt(Part.collection(Section, { role: "group", label: "name", order: true })),
     tasks: Part.collection(Task, { role: "item", label: "name", order: true })
-  }).annotate({ identifier: "Journey", title: "User journey" }))()
+  }, { identifier: "Journey", title: "User journey" }))()
 
-export type Journey = typeof Model.Type
+export interface Journey extends M.Of<typeof _Model> {}
 export type Task = typeof Task.Type
 export type Section = typeof Section.Type
+export const Model: Schema.Codec<Journey, unknown> = _Model

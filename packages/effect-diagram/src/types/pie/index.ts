@@ -5,7 +5,7 @@
  * ```ts
  * import { Pie } from "effect-diagram/types/pie"
  * const model = { slices: [{ label: "Dogs", value: 386 }, { label: "Cats", value: 85 }] }
- * const { scene } = yield* Diagram.draw(Pie)(model) // with Text.metricsBuiltin, or your own TextMetrics
+ * const { scene } = yield* Diagram.draw(Pie)(model) // with Text.layerBuiltin, or your own TextMetrics
  * ```
  *
  * @since 1.0.0
@@ -14,7 +14,7 @@ import * as Diagram from "../../Diagram.ts"
 import { describe, drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
-export { Model, Slice } from "./model.ts"
+export * from "./model.ts"
 export type { Pie as Model_ } from "./model.ts"
 
 export const Pie = /*#__PURE__*/ (() =>

@@ -2,7 +2,8 @@
  * Font files read with `FileSystem`, which no page can: a host's own faces for measuring and for embedding in the SVG
  * and PNG files the bins write. Each family's file is read once, when the layer is built; its tables come from the
  * file itself (TrueType or OpenType: `head`, `hhea`, `hmtx` and a Unicode `cmap`; no kerning). A family the files do
- * not name measures and embeds as the bundled default face. Paths come from flags or options, never the environment.
+ * not name measures as the bundled default face and embeds Geist only when its family matches Geist. Paths come from
+ * flags or options, never the environment.
  *
  * @stability unstable
  * @since 1.0.0
@@ -15,41 +16,119 @@ import { geist } from "./fonts/geist.ts"
 import * as Plain from "./internal/text.ts"
 import * as Text from "./Text.ts"
 
-/** A face's glyph ids by code point, from its best Unicode `cmap` subtable (format 12, else format 4). */
-const glyphs = (v: DataView, cmap: number): Map<number, number> => {
-  const out = new Map<number, number>()
-  const subtables = Array.from({ length: v.getUint16(cmap + 2) }, (_, i) => cmap + v.getUint32(cmap + 8 + i * 8))
-  const at = subtables.find((o) => v.getUint16(o) === 12) ?? subtables.find((o) => v.getUint16(o) === 4)
-  if (at !== undefined && v.getUint16(at) === 12) {
-    for (let g = 0, n = v.getUint32(at + 12); g < n; g++) {
-      const [start, end, first] = [0, 4, 8].map((k) => v.getUint32(at + 16 + g * 12 + k))
-      for (let cp = start ?? 0; cp <= (end ?? -1); cp++) out.set(cp, (first ?? 0) + cp - (start ?? 0))
-    }
-  } else if (at !== undefined) {
-    const segs = v.getUint16(at + 6) / 2
-    for (let s = 0; s < segs; s++) {
-      const [end, start] = [v.getUint16(at + 14 + s * 2), v.getUint16(at + 16 + segs * 2 + s * 2)]
-      const [delta, rangeAt] = [v.getInt16(at + 16 + segs * 4 + s * 2), at + 16 + segs * 6 + s * 2]
-      const range = v.getUint16(rangeAt)
-      for (let cp = start; cp <= end && cp !== 0xffff; cp++) {
-        const g = range === 0 ? cp + delta : v.getUint16(rangeAt + range + (cp - start) * 2)
-        if (g !== 0) out.set(cp, (range === 0 ? g : g + delta) & 0xffff)
-      }
-    }
-  }
-  return out
+const MAX_CP = 0x10ffff
+const DATA_FONT = /^data:font\/(?:woff2|woff|ttf|otf|sfnt);base64,[A-Za-z0-9+/]+={0,2}$/i
+
+/** Prefers Unicode `cmap` subtables (`(0,*)`, `(3,10)`, `(3,1)`) and format 12 over Symbol `(3,0)`. */
+const subtableRank = (platform: number, encoding: number, format: number): number => {
+  if (format !== 12 && format !== 4) return 99
+  if (platform === 0 || (platform === 3 && (encoding === 1 || encoding === 10))) return format === 12 ? 0 : 1
+  return platform === 3 && encoding === 0 ? (format === 12 ? 4 : 5) : format === 12 ? 2 : 3
 }
 
-/** A face's tables from its file, failing with `FontError` when invalid or unreadable. */
+/** A compact glyph-id lookup from the best Unicode `cmap` subtable, retaining no reference to the raw font bytes. */
+const glyphs = (v: DataView, cmap: number): (cp: number) => number | undefined => {
+  const numTables = v.getUint16(cmap + 2)
+  if (cmap + 4 + numTables * 8 > v.byteLength) throw new RangeError("truncated cmap directory")
+  let bestAt: number | undefined
+  let bestRank = 99
+  for (let i = 0; i < numTables; i++) {
+    const rec = cmap + 4 + i * 8
+    const at = cmap + v.getUint32(rec + 4)
+    if (at + 2 > v.byteLength) continue
+    const r = subtableRank(v.getUint16(rec), v.getUint16(rec + 2), v.getUint16(at))
+    if (r < bestRank) [bestAt, bestRank] = [at, r]
+  }
+  if (bestAt === undefined) return () => undefined
+  const fmt = v.getUint16(bestAt)
+  if (fmt === 12) {
+    const n = v.getUint32(bestAt + 12)
+    if (bestAt + 16 + n * 12 > v.byteLength) throw new RangeError("truncated cmap format 12 table")
+    const ranges: Array<readonly [start: number, end: number, first: number]> = []
+    for (let g = 0; g < n; g++) {
+      const base = bestAt + 16 + g * 12
+      const start = v.getUint32(base)
+      const end = Math.min(v.getUint32(base + 4), MAX_CP)
+      const first = v.getUint32(base + 8)
+      if (start <= MAX_CP && start <= end) ranges.push([start, end, first])
+    }
+    ranges.sort((a, b) => a[0] - b[0])
+    return (cp) => {
+      let lo = 0, hi = ranges.length - 1
+      while (lo <= hi) {
+        const mid = (lo + hi) >>> 1
+        const r = ranges[mid]
+        if (r === undefined) return undefined
+        if (cp < r[0]) hi = mid - 1
+        else if (cp > r[1]) lo = mid + 1
+        else return r[2] + cp - r[0]
+      }
+      return undefined
+    }
+  }
+  const segCountX2 = v.getUint16(bestAt + 6)
+  const subLen = v.getUint16(bestAt + 2)
+  if (segCountX2 % 2 !== 0 || bestAt + 16 + segCountX2 * 4 > v.byteLength || bestAt + subLen > v.byteLength) {
+    throw new RangeError("truncated cmap format 4 table")
+  }
+  const segs = segCountX2 / 2
+  const idRangeBase = bestAt + 16 + segs * 6
+  const glyphBase = idRangeBase + segs * 2
+  const tableEnd = Math.max(glyphBase, bestAt + subLen)
+  const glyphCount = Math.max(0, (tableEnd - glyphBase) >> 1)
+  const glyphIds = new Uint16Array(glyphCount)
+  for (let i = 0; i < glyphCount; i++) glyphIds[i] = v.getUint16(glyphBase + i * 2)
+  const f4: Array<readonly [start: number, end: number, delta: number, glyphOff: number]> = []
+  for (let s = 0; s < segs; s++) {
+    const [end, start] = [v.getUint16(bestAt + 14 + s * 2), v.getUint16(bestAt + 16 + segs * 2 + s * 2)]
+    if (start === 0xffff || start > end) continue
+    const clampedEnd = end === 0xffff ? 0xfffe : end
+    const [delta, rangeAt] = [v.getInt16(bestAt + 16 + segs * 4 + s * 2), idRangeBase + s * 2]
+    const range = v.getUint16(rangeAt)
+    let glyphOff = -1
+    if (range !== 0) {
+      const byteOff = rangeAt + range
+      if (byteOff < glyphBase || byteOff + (clampedEnd - start + 1) * 2 > tableEnd) {
+        throw new RangeError("truncated cmap format 4 glyphIdArray")
+      }
+      glyphOff = (byteOff - glyphBase) >> 1
+    }
+    f4.push([start, clampedEnd, delta, glyphOff])
+  }
+  f4.sort((a, b) => a[0] - b[0])
+  return (cp) => {
+    if (cp > 0xfffe) return undefined
+    let [lo, hi] = [0, f4.length - 1]
+    while (lo <= hi) {
+      const mid = (lo + hi) >>> 1
+      const seg = f4[mid]
+      if (seg === undefined) return undefined
+      if (cp < seg[0]) hi = mid - 1
+      else if (cp > seg[1]) lo = mid + 1
+      else {
+        const g = seg[3] < 0 ? cp + seg[2] : glyphIds[seg[3] + cp - seg[0]] ?? 0
+        return g === 0 ? undefined : (seg[3] < 0 ? g : g + seg[2]) & 0xffff
+      }
+    }
+    return undefined
+  }
+}
+
+/** A face's tables copied out of its file so raw font bytes can be released; fails with `FontError` when invalid. */
 const tableOf = (family: string, file: string, bytes: Uint8Array): Effect.Effect<Text.Table, Text.FontError> => {
   const fail = (reason: string) => Effect.fail(new Text.FontError({ family, reason: `${file}: ${reason}` }))
   const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   if (bytes.length < 12) return fail("the file is too short to be a font")
   const tag = v.getUint32(0)
   if (tag === 0x774f4632 || tag === 0x774f4646) return fail("a WOFF file: give the TrueType or OpenType file")
+  const numTables = v.getUint16(4)
+  if (12 + numTables * 16 > bytes.length) return fail("truncated table directory")
   const dir = new Map<string, number>()
-  for (let i = 0, n = v.getUint16(4); i < n && 28 + i * 16 <= bytes.length; i++) {
-    dir.set(String.fromCharCode(...bytes.subarray(12 + i * 16, 16 + i * 16)), v.getUint32(20 + i * 16))
+  for (let i = 0; i < numTables; i++) {
+    const rec = 12 + i * 16
+    const [offset, length] = [v.getUint32(rec + 8), v.getUint32(rec + 12)]
+    if (offset + length > bytes.length) return fail("truncated font table")
+    dir.set(String.fromCharCode(...bytes.subarray(rec, rec + 4)), offset)
   }
   const [head, hhea, hmtx, cmap] = ["head", "hhea", "hmtx", "cmap"].map((t) => dir.get(t))
   if (head === undefined || hhea === undefined || hmtx === undefined || cmap === undefined) {
@@ -57,15 +136,24 @@ const tableOf = (family: string, file: string, bytes: Uint8Array): Effect.Effect
   }
   return Effect.try({
     try: () => {
-      const [metrics, map] = [v.getUint16(hhea + 34), glyphs(v, cmap)]
-      const notdef = v.getUint16(hmtx)
+      if (head + 20 > bytes.length || hhea + 36 > bytes.length) throw new RangeError("truncated head or hhea table")
+      const unitsPerEm = v.getUint16(head + 18)
+      const metrics = v.getUint16(hhea + 34)
+      if (unitsPerEm === 0) throw new RangeError("unitsPerEm must be positive")
+      if (metrics === 0) throw new RangeError("numberOfHMetrics must be positive")
+      if (hmtx + metrics * 4 > bytes.length) throw new RangeError("truncated hmtx table")
+      const lookup = glyphs(v, cmap)
+      const advances = new Uint16Array(metrics)
+      for (let i = 0; i < metrics; i++) advances[i] = v.getUint16(hmtx + i * 4)
+      const notdef = advances[0] ?? 0
+      const last = metrics - 1
       return {
-        unitsPerEm: v.getUint16(head + 18),
+        unitsPerEm,
         ascent: v.getInt16(hhea + 4),
         descent: v.getInt16(hhea + 6),
         advance: (cp: number) => {
-          const g = map.get(cp)
-          return g === undefined ? notdef : v.getUint16(hmtx + 4 * Math.min(g, metrics - 1))
+          const g = lookup(cp)
+          return g === undefined ? notdef : advances[g < last ? g : last] ?? notdef
         },
         kern: () => 0
       }
@@ -74,11 +162,17 @@ const tableOf = (family: string, file: string, bytes: Uint8Array): Effect.Effect
   })
 }
 
-const MIME: Readonly<Record<string, string>> = {
-  ttf: "font/ttf",
-  otf: "font/otf",
-  woff2: "font/woff2",
-  woff: "font/woff"
+/** Font MIME type from container magic bytes rather than filename extension. */
+const mimeOf = (bytes: Uint8Array): string => {
+  if (bytes.length < 4) return "font/ttf"
+  const tag = new DataView(bytes.buffer, bytes.byteOffset, 4).getUint32(0)
+  return tag === 0x4f54544f
+    ? "font/otf"
+    : tag === 0x774f4632
+    ? "font/woff2"
+    : tag === 0x774f4646
+    ? "font/woff"
+    : "font/ttf"
 }
 
 const loadFace =
@@ -86,12 +180,19 @@ const loadFace =
     Effect.fn("FontFiles.loadFace")(function*(fs: FileSystem.FileSystem, family: string, file: string) {
       const bytes = yield* Effect.mapError(fs.readFile(file), (e) => new Text.FontError({ family, reason: e.message }))
       const table = yield* tableOf(family, file, bytes)
-      const mime = MIME[/\.(\w+)$/.exec(file)?.[1]?.toLowerCase() ?? ""] ?? "font/ttf"
-      return { table, src: `data:${mime};base64,${Base64.encode(bytes)}` }
+      return { table, src: `data:${mimeOf(bytes)};base64,${Base64.encode(bytes)}` }
     }))()
 
+const inlineFallback = (font: Text.Font): Text.Font => {
+  if (font.src !== undefined && DATA_FONT.test(font.src)) return font
+  if (font.family === geist.family) return { ...font, src: geist.src }
+  if (font.src === undefined) return font
+  const { src: _, ...rest } = font
+  return rest
+}
+
 /**
- * The `Fonts` service from font files by family; other families are the bundled default face.
+ * The `Fonts` service from font files by family; other families measure as the bundled default face.
  * @stability unstable
  */
 export const layer = (
@@ -101,11 +202,18 @@ export const layer = (
     Text.Fonts,
     Effect.gen(function*() {
       const fs = yield* FileSystem.FileSystem
-      const faces = new Map<string, { readonly table: Text.Table; readonly src: string }>()
-      for (const [family, file] of Object.entries(files)) faces.set(family, yield* loadFace(fs, family, file))
+      const loaded = yield* Effect.forEach(
+        Object.entries(files),
+        ([family, file]) => Effect.map(loadFace(fs, family, file), (face) => [family, face] as const),
+        { concurrency: "unbounded" }
+      )
+      const faces = new Map(loaded)
       return Text.Fonts.of({
         table: (font) => Effect.succeed(faces.get(font.family)?.table ?? Plain.builtin),
-        inline: (font) => Effect.succeed({ ...font, src: faces.get(font.family)?.src ?? geist.src })
+        inline: (font) => {
+          const hit = faces.get(font.family)
+          return Effect.succeed(hit !== undefined ? { ...font, src: hit.src } : inlineFallback(font))
+        }
       })
     })
   )

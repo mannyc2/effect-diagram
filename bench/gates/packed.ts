@@ -16,14 +16,14 @@
 import * as fs from "node:fs"
 import * as os from "node:os"
 import * as path from "node:path"
+import { flag, hasFlag } from "../lib/cli.ts"
 import { entries, finish, packages, ROOT } from "../lib/workspace.ts"
 
-const local = process.argv.includes("--local")
-const keep = process.argv.includes("--keep")
+const local = hasFlag("--local")
+const keep = hasFlag("--keep")
 // --tarball <file>: check that archive (the one a release will publish) instead of packing one.
-const given = process.argv.includes("--tarball")
-  ? path.resolve(process.argv[process.argv.indexOf("--tarball") + 1]!)
-  : undefined
+const tarballArg = flag("--tarball")
+const given = tarballArg !== undefined ? path.resolve(tarballArg) : undefined
 const failures: Array<string> = []
 const notes: Array<string> = []
 const run = (cmd: ReadonlyArray<string>, cwd: string) => {

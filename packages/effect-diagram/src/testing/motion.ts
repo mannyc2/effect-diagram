@@ -22,15 +22,15 @@ export interface TestMotion {
   /** Whether the motion has shown its last frame. */
   readonly done: Effect.Effect<boolean>
   /** Every frame shown so far, oldest first. */
-  readonly frames: () => ReadonlyArray<Scene.Scene>
+  readonly frames: Effect.Effect<ReadonlyArray<Scene.Scene>>
 }
 
 /**
- * Plays a timeline or a transition through `Motion.frames` at `fps` (default 60, so a frame falls on every 50 ms),
+ * Plays a timeline or a transition through `Motion.frames` at `fps` (default 60),
  * or any stream of scenes (a live timeline's `frames`), from the clock's time now. The first frame shows before
- * this returns; the motion stops with the scope.
+ * this returns when due immediately; the motion stops with the scope.
  */
-export const play = (
+export const make = (
   motion: Motion.Timeline | Motion.Transition | Stream.Stream<Scene.Scene>,
   options?: { readonly fps?: number | undefined }
 ): Effect.Effect<TestMotion, never, Scope.Scope> =>
@@ -40,8 +40,8 @@ export const play = (
       ? motion
       : Motion.frames("steps" in motion ? motion : { ...motion, steps: [] }, options)
     const fiber = yield* Effect.forkScoped(Stream.runForEach(frames, (scene) => Effect.sync(() => shown.push(scene))))
-    // The fork runs once this fiber yields; a stream that waits before its first frame shows none yet.
-    for (let i = 0; i < 64 && shown.length === 0 && fiber.pollUnsafe() === undefined; i++) yield* Effect.yieldNow
+    yield* TestClock.adjust(0)
+    for (let i = 0; i < 8 && shown.length === 0 && fiber.pollUnsafe() === undefined; i++) yield* Effect.yieldNow
     const scene = Effect.suspend(() => {
       const last = shown.at(-1)
       return last === undefined ? Effect.die(new Error("TestMotion: no frame shown yet")) : Effect.succeed(last)
@@ -50,6 +50,6 @@ export const play = (
       scene,
       advance: (ms) => Effect.andThen(TestClock.adjust(ms), scene),
       done: Effect.sync(() => fiber.pollUnsafe() !== undefined),
-      frames: () => shown
+      frames: Effect.sync(() => shown)
     }
   })

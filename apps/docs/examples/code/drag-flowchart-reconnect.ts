@@ -29,7 +29,7 @@ export const reconnect = (edge: string, choice: string) =>
     const s = yield* Testing.TestSession.make(Flowchart)(model, {
       animate: false,
       width: 960,
-      accept: (change) => Effect.succeed(branches(change.next))
+      accept: (change) => Effect.succeed(change.target === "model" ? branches(change.next) : true)
     })
     const { scene } = yield* s.state
     const line = scene.marks.find((m) => m.id === edge)
@@ -42,13 +42,14 @@ export const reconnect = (edge: string, choice: string) =>
     for (let y = 0; y < scene.height && place === undefined; y += 16) {
       for (let x = 0; x < scene.width && place === undefined; x += 16) {
         yield* s.move({ x, y })
-        if ((yield* s.state).drag?.frame.choice?.key === choice) place = { x, y }
+        const { interaction } = yield* s.state
+        if (interaction._tag === "Dragging" && interaction.frame.choice?.key === choice) place = { x, y }
       }
     }
     if (place === undefined) return yield* Effect.die(new Error(`the drag offers no ${choice}`))
     yield* s.release(place)
     const after = yield* s.state
-    const told = s.events().filter((e): e is Extract<Board.Event, { _tag: "Edited" | "Refused" }> =>
+    const told = (yield* s.events).filter((e): e is Extract<Board.Event, { _tag: "Edited" | "Refused" }> =>
       e._tag === "Edited" || e._tag === "Refused"
     )
     return { version: after.version, told, from: after.model.edges.filter((e) => e.from === "stale") }

@@ -4,7 +4,7 @@
  *
  * ```ts
  * import { Ishikawa } from "effect-diagram/types/ishikawa"
- * const model = { effect: "Late delivery", causes: [{ id: "People" }, { id: "Too few drivers", parent: "People" }] }
+ * const model = { effect: "Late delivery", causes: [{ id: "people", label: "People" }, { id: "drivers", label: "Too few drivers", parent: "people" }] }
  * const { scene } = yield* Diagram.draw(Ishikawa)(model) // with Text.layerBuiltin, or your own TextMetrics
  * ```
  *
@@ -14,7 +14,7 @@ import * as Diagram from "../../Diagram.ts"
 import { describe, drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
-export { Cause, Model } from "./model.ts"
+export * from "./model.ts"
 export type { Ishikawa as Model_ } from "./model.ts"
 
 export const Ishikawa = /*#__PURE__*/ (() =>

@@ -7,16 +7,11 @@
  * --against adds another run's headline numbers and the change, for a spike against the baseline.
  */
 import * as fs from "node:fs"
-import * as os from "node:os"
 import * as path from "node:path"
+import { flag, home } from "./lib/cli.ts"
 import { formatHeadline, headline } from "./lib/headline.ts"
+import { formatMs as ms, mdTable as table } from "./lib/md.ts"
 
-const argv = process.argv.slice(2)
-const flag = (name: string): string | undefined => {
-  const at = argv.indexOf(name)
-  return at >= 0 ? argv[at + 1] : undefined
-}
-const home = (p: string): string => p.replace(/^~(?=\/|$)/, os.homedir())
 const inFile = flag("--in")
 const outFile = flag("--out")
 if (inFile === undefined || outFile === undefined) {
@@ -24,17 +19,13 @@ if (inFile === undefined || outFile === undefined) {
     "usage: report.ts --in <run.json> --out <run.md> [--calibration c.json] [--repeat run2.json] [--against base.json]"
   )
 }
-const run = JSON.parse(fs.readFileSync(path.resolve(home(inFile)), "utf8"))
+const run = JSON.parse(fs.readFileSync(home(inFile), "utf8"))
 const calFile = flag("--calibration")
-const cal = calFile !== undefined ? JSON.parse(fs.readFileSync(path.resolve(home(calFile)), "utf8")) : undefined
+const cal = calFile !== undefined ? JSON.parse(fs.readFileSync(home(calFile), "utf8")) : undefined
 const againstFile = flag("--against")
-const against = againstFile !== undefined
-  ? JSON.parse(fs.readFileSync(path.resolve(home(againstFile)), "utf8"))
-  : undefined
+const against = againstFile !== undefined ? JSON.parse(fs.readFileSync(home(againstFile), "utf8")) : undefined
 const repeatFile = flag("--repeat")
-const repeat = repeatFile !== undefined
-  ? JSON.parse(fs.readFileSync(path.resolve(home(repeatFile)), "utf8"))
-  : undefined
+const repeat = repeatFile !== undefined ? JSON.parse(fs.readFileSync(home(repeatFile), "utf8")) : undefined
 const M = run.measures as Record<string, any>
 
 const n = (
@@ -45,21 +36,6 @@ const n = (
   : v === null || v === undefined
   ? "n/a"
   : String(v))
-const ms = (
-  v: unknown
-): string => (typeof v !== "number"
-  ? "n/a"
-  : v < 0.1
-  ? `${v.toFixed(4)} ms`
-  : v < 10
-  ? `${v.toFixed(3)} ms`
-  : `${v.toFixed(1)} ms`)
-const table = (head: ReadonlyArray<string>, rows: ReadonlyArray<ReadonlyArray<string>>): string =>
-  [
-    `| ${head.join(" | ")} |`,
-    `|${head.map((_h, i) => (i === 0 ? "---" : "---:")).join("|")}|`,
-    ...rows.map((r) => `| ${r.join(" | ")} |`)
-  ].join("\n")
 const ok = (m: any): boolean => m !== undefined && m.status === "ok"
 const lines: Array<string> = []
 const out = (...more: ReadonlyArray<string>) => lines.push(...more)
@@ -707,5 +683,5 @@ if (cal !== undefined) {
   )
 }
 
-fs.writeFileSync(path.resolve(home(outFile)), `${lines.join("\n")}\n`)
+fs.writeFileSync(home(outFile), `${lines.join("\n")}\n`)
 console.log(`wrote ${outFile}`)

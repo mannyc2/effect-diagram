@@ -1,61 +1,56 @@
 /**
- * State diagram, part 4 of 4: the Mermaid grammar and codec.
- *
- * Lines: `stateDiagram` (or `stateDiagram-v2`), `direction`, `state` (a label with `"..." as`, a kind with
- * `<<choice>>`, `<<fork>>` or `<<join>>`, or a composite's `{`, its regions split by `--`), transitions (`a --> b :
- * label`, `[*]` the start or end of the composite they are written in), `a : description`, `note left of` and
- * `right of` (one line, or to `end note`), `note "..." as n`, `classDef`, `class`, `:::`, `style`, `click ... href`,
- * `accTitle` and `accDescr`; `%%` ends a line. A state belongs to the last composite whose lines name it; a start or
- * end is that composite's `<id>_start` or `<id>_end` (`root_start` outside any), and a region `divider-id-<n>`,
- * numbered as Mermaid numbers them. A composite reads top to bottom unless its lines say otherwise, as Mermaid draws
- * it, and keeps a direction (a `Group` layout rule) only where it differs from the way what holds it reads. `class`
- * and `click` lines change states other lines name. `hide empty description` and `scale` are reported `lossy`.
- *
- * The read is linear in the text: each line updates maps, and the model is put together once, at the end.
+ * State diagram, part 4 of 4: the Mermaid grammar and codec (`stateDiagram` / `stateDiagram-v2`).
  *
  * @since 1.0.0
  */
 import * as Grammar from "../../Grammar.ts"
-import * as R from "../../internal/reader.ts"
+import * as R from "../../internal/mermaid/index.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
 import * as Mermaid from "../../Mermaid.ts"
+import type * as Problem from "../../Problem.ts"
 import { StateDiagram } from "./index.ts"
 import type { StateDiagram as Model } from "./model.ts"
 
-type Mut<T> = { -readonly [K in keyof T]: T[K] }
-type St = Mut<Model["states"][number]>
-type Note = Mut<NonNullable<Model["notes"]>[number]>
-type P = Grammar.Pattern<Model>
-type Row = Grammar.Row<Model>
-type Cx = Grammar.Context<Model>
-/** A composite's inside, or one of its regions (a trailing one, `id` empty, numbered at the end); its last `direction`. */
-type Scope = { id: string; owner: string; seq: number; region?: boolean; way?: Layout.Direction; start?: D; end?: D }
-/** A state as read, and the scope that last named it. */
-type D = St & { at?: Scope }
-/** What a read keeps besides the model: states by id as named, composites' scopes as opened, `n` lines of `--`. */
-const stateOf = /*#__PURE__*/ R.state(() => {
-  const root: Scope = { id: "root", owner: "", seq: 0 }
-  return {
-    states: new Map<string, D>(),
-    moves: new Array<{ from: D; to: D; label?: string }>(),
-    root,
-    scopes: new Array<Scope>(),
-    notes: new Array<Note>(),
-    rules: new Array<Look.Rule>(),
-    later: new Array<readonly [string, (st: D | undefined) => unknown]>(),
-    n: 0
-  }
-})
-const isScope = (u: unknown): u is Scope => typeof u === "object" && u !== null && "seq" in u
-/** The scope a line is in: the innermost block that has one (a composite's own open line is still outside it). */
-const scopeOf = (cx: Cx): Scope => {
-  const at = cx.blocks.findLast((b) => isScope(b.state["scope"]))?.state["scope"]
-  return isScope(at) ? at : stateOf(cx).root
+type St = R.Mut<Model["states"][number]>
+type Note = R.Mut<NonNullable<Model["notes"]>[number]>
+type Span = Problem.Span
+type Scope = {
+  id: string
+  owner: string
+  seq: number
+  region?: boolean
+  way?: Layout.Direction
+  start?: D
+  end?: D
+  span?: Span | undefined
 }
-/** A scope the lines from here to the block's close (or its next `--`) are in. */
-const enter = (cx: Cx, scope: Scope): void => {
-  stateOf(cx).scopes.push(scope)
+type D = St & { at?: Scope; span?: Span | undefined }
+type Move = { readonly from: D; readonly to: D; readonly label?: string; readonly span: Span }
+const rootScope = (): Scope => ({ id: "root", owner: "", seq: 0 })
+const init = () => ({
+  title: R.opt<string>(),
+  description: R.opt<string>(),
+  n: 0,
+  states: new Map<string, D>(),
+  moves: R.arr<Move>(),
+  root: rootScope(),
+  scopes: R.arr<Scope>(),
+  notes: R.arr<Note>(),
+  rules: R.arr<Look.Rule>(),
+  later: R.arr<readonly [string, (st: D | undefined) => unknown]>()
+})
+type State = ReturnType<typeof init>
+type Cx = Grammar.Context<State>
+
+const isScope = (u: unknown): u is Scope => typeof u === "object" && u !== null && "seq" in u
+const isNote = (u: unknown): u is Note => typeof u === "object" && u !== null && "text" in u
+const scopeOf = (s: State, cx: Cx): Scope => {
+  const at = cx.blocks.findLast((b) => isScope(b.state["scope"]))?.state["scope"]
+  return isScope(at) ? at : s.root
+}
+const enter = (s: State, cx: Cx, scope: Scope): void => {
+  s.scopes.push(scope)
   Object.assign(cx.blocks.at(-1)?.state ?? {}, { scope })
 }
 
@@ -64,136 +59,42 @@ const MOVE = /^(\[\*\]|[^:\s{-]+)(?::::([\w-]+))?\s*-->\s*(\[\*\]|[^:\s{-]+)(?::
 const SAID = /^(\[\*\]|[^:\s{-]+)(?::::([\w-]+))?\s*(?::(.*))?$/
 const DECLARED = /^(?:"([^"]*)"\s+as\s+)?([^:\s{"]+)(?::::([\w-]+))?\s*(?:<<(\w+)>>|\[\[(\w+)\]\])?$/
 
-/**
- * The state a line names, made where first named (its kind then) and moved into the composite whose lines name it
- * last, never into its own; `[*]` is the start, or at a transition's end the end, of the scope it is written in.
- */
-const named = (cx: Cx, id: string, cls?: string, last = false, kind?: St["kind"]): D => {
-  const s = stateOf(cx)
-  const at = scopeOf(cx)
-  const k = last ? "end" : "start"
-  const st = id === "[*]" ? (at[k] ??= { id: "", kind: k }) : s.states.get(id) ?? { id, ...(kind && { kind }) }
+const named = (s: State, cx: Cx, id: string, cls?: string, last = false, kind?: St["kind"]): D => {
+  const [at, k] = [scopeOf(s, cx), last ? "end" as const : "start" as const]
+  const st = id === "[*]"
+    ? (at[k] ??= { id: "", kind: k, span: cx.span })
+    : s.states.get(id) ?? { id, ...(kind && { kind }), span: cx.span }
   if (id !== "[*]") s.states.set(id, st)
   if (at.seq > 0 && at.owner !== id) st.at = at
   if (cls !== undefined) R.classify(st, cls)
   return st
 }
-
-/** A statement: a transition, `a : description`, or a state named alone. */
-const statement = (text: string, cx: Cx): void => {
-  const t = MOVE.exec(text)
-  if (t !== null) {
-    const [from, to, label] = [named(cx, t[1] ?? "", t[2]), named(cx, t[3] ?? "", t[4], true), t[5]?.trim()]
-    stateOf(cx).moves.push(label ? { from, to, label: R.clean(label) } : { from, to })
-    return
-  }
-  const d = SAID.exec(text) ?? R.fail(`a transition or a state, found "${text.slice(0, 32)}"`)
-  const st = named(cx, d[1] ?? "", d[2])
-  if (d[3]?.trim()) describe(st, d[3])
-}
-/** The first thing lines say of a state is its label, the rest its details. */
 const describe = (st: St, text: string): void => {
   if (st.label === undefined) st.label = R.clean(text)
   else st.details = [...(st.details ?? []), R.clean(text)]
 }
-
-/** `state "label" as id`, `state id <<fork>>`: the state it declares. */
-const declare = (text: string, cx: Cx): D => {
-  const d = DECLARED.exec(text.trim()) ?? R.fail(`a state, found "${text.trim().slice(0, 24)}"`)
-  const st = named(cx, d[2] ?? "", d[3], false, KINDS[(d[4] ?? d[5] ?? "").toLowerCase()])
+const declare = (s: State, text: string, cx: Cx): D | undefined => {
+  const d = DECLARED.exec(text.trim())
+  if (!d) return R.expected(cx, `a state, found "${text.trim().slice(0, 24)}"`)
+  const st = named(s, cx, d[2] ?? "", d[3], false, KINDS[(d[4] ?? d[5] ?? "").toLowerCase()])
   if (d[1] !== undefined) describe(st, d[1])
   return st
 }
-
-/** A `class` or `click` line's change, made at the end to the state it names if other lines name it. */
-const later = (cx: Cx, id: string, change: (st: D | undefined) => unknown) => stateOf(cx).later.push([id, change])
-
-const header = /*#__PURE__*/ R.header<Model>("stateDiagram-v2", "stateDiagram")
-const direction = /*#__PURE__*/ R.direction<Model>((cx, d) => (scopeOf(cx).way = d))
-const stateLine = /*#__PURE__*/ R.rest<Model>("state", (m, t, cx) => (declare(t, cx), m))
-const SIDE = { side: { _tag: "Word", of: ["left", "right"] } } as const
-const noteOf = (cx: Cx, side: unknown, id: unknown, text: string): Note => {
-  const { notes } = stateOf(cx)
-  const at = side === "left" ? "left" : "right"
-  const n: Note = { id: `note${notes.length}`, text, for: named(cx, String(id)).id, side: at }
-  notes.push(n)
+const noteOf = (s: State, cx: Cx, side: unknown, id: unknown, text: string): Note => {
+  const n: Note = {
+    id: `note${s.notes.length}`,
+    text,
+    for: named(s, cx, String(id)).id,
+    side: side === "left" ? "left" : "right"
+  }
+  cx.track("notes", s.notes.push(n) - 1)
   return n
 }
-/** `note left of a : text` on one line, or a note on no state, `note "text" as n`. */
-const note = /*#__PURE__*/ R.rest<Model>("note", (m, t, cx) => {
-  const [, side, id, text = ""] = /^(left|right)\s+of\s+(\S+?)\s*:(.*)$/.exec(t.trim()) ?? []
-  if (side !== undefined) noteOf(cx, side, id, R.clean(text))
-  else {
-    const [, label = "", as = ""] = /^(".*"|\S+)\s+as\s+(\S+)$/.exec(t.trim()) ?? R.fail(`a note, found "${t.trim()}"`)
-    stateOf(cx).notes.push({ id: as, text: R.clean(label) })
-  }
-  return m
-})
-const isNote = (u: unknown): u is Note => typeof u === "object" && u !== null && "text" in u
-const noteLine: P = {
-  pattern: "{t:Rest}",
-  slots: {},
-  read: (m, v, cx) => {
-    const n = cx.blocks.at(-1)?.state["note"]
-    if (isNote(n)) n.text = [n.text, String(v["t"]).trim()].filter(Boolean).join("\n")
-    return m
-  }
-}
-/** `note right of a` up to `end note`. */
-const noteBlock: Grammar.Block<Model> = {
-  open: {
-    pattern: "note {side:Word} of {id:Id}",
-    slots: SIDE,
-    read: (m, v, cx) => (Object.assign(cx.blocks.at(-1)?.state ?? {}, { note: noteOf(cx, v["side"], v["id"], "") }), m)
-  },
-  close: "end note",
-  dividers: [noteLine]
-}
-/** `--` in a composite: what came since its open or the last `--` is a region; what follows, one more. */
-const divider: P = {
-  pattern: "--",
-  slots: {},
-  read: (m, _, cx) => {
-    const scope = Object.assign(scopeOf(cx), { region: true, id: `divider-id-${++stateOf(cx).n}` })
-    enter(cx, { id: "", owner: scope.owner, seq: scope.seq, region: true })
-    return m
-  }
-}
-/** `state a {` or `state "label" as a {`: a composite, its lines inside. */
-const struct: Grammar.Block<Model> = {
-  open: {
-    pattern: "state {rest:Rest}{",
-    slots: {},
-    read: (m, v, cx) => {
-      const { id } = declare(String(v["rest"]), cx)
-      enter(cx, { id, owner: id, seq: stateOf(cx).scopes.length + 1 })
-      return m
-    }
-  },
-  close: "}",
-  dividers: [divider]
-}
-const link = /*#__PURE__*/ R.rest<Model>("click", (m, t, cx) => {
-  const [, id = "", url] = /^(\S+)\s+(?:href\s+)?("[^"]*")?/.exec(t.trim()) ?? []
-  if (url === undefined) R.lossy(cx, `the click on ${id} calls a function`)
-  else later(cx, id, (st) => st && Object.assign(st, { link: R.clean(url) }))
-  if (url !== undefined && t.trim().split(url)[1]?.trim()) R.lossy(cx, `the click's tooltip or target is not kept`)
-  return m
-})
-const { classDef, style } = /*#__PURE__*/ R.looks<Model>("states", (cx) => stateOf(cx).rules)
-const classLine = /*#__PURE__*/ R.rest<Model>("class", (m, t, cx) => {
-  const [, ids = "", name = ""] = /^(.*?)\s+(\S+)$/.exec(t.trim()) ?? []
-  for (const id of ids.split(",")) later(cx, id.trim(), (st) => st && R.classify(st, name))
-  return m
-})
-const ignored = (word: string) => R.rest<Model>(word, (m, t, cx) => (R.lossy(cx, `"${word} ${t}" is not kept`), m))
-const stmt = /*#__PURE__*/ R.stmt<Model>(statement)
 
-/** States in tree order: each scope's states as named, a composite followed by what it holds, starts and ends last. */
-const treeOrder = (all: ReadonlyArray<St>): Array<St> => {
+const treeOrder = <T extends St>(all: ReadonlyArray<T>): Array<T> => {
   const kids = R.groupBy(all, (st) => st.parent ?? "")
   const point = (st: St) => Number(st.kind === "start" || st.kind === "end")
-  const out: Array<St> = []
+  const out: Array<T> = []
   const walk = (p: string): void => {
     for (const st of (kids.get(p) ?? []).sort((a, b) => point(a) - point(b))) {
       out.push(st)
@@ -204,57 +105,55 @@ const treeOrder = (all: ReadonlyArray<St>): Array<St> => {
   return out.length === all.length ? out : [...all]
 }
 
-/**
- * Where a transition is written: in the scope of its start or end, else in its two states' shared parent, else at
- * the top (the empty string). The writer writes it there, so a read gives each state the parent it had.
- */
 const scopeIds = (states: ReadonlyArray<St>) => {
   const byId = new Map(states.map((st) => [st.id, st]))
   const point = (id: string) => byId.get(id)?.kind === "start" || byId.get(id)?.kind === "end"
   const parent = (id: string) => byId.get(id)?.parent ?? ""
-  return (from: string, to: string): string =>
+  return (from: string, to: string) =>
     point(from) ? parent(from) : point(to) ? parent(to) : parent(from) === parent(to) ? parent(from) : ""
 }
 
-/**
- * The model, put together once: trailing regions numbered after every `--`, in the order their composites open (an
- * empty one dropped); a start or end named by its scope; states in tree order; transitions grouped by where they are
- * written; a direction for each composite or region that reads another way than what holds it.
- */
-const finish = (m: Model, cx: Cx): Model => {
-  const s = stateOf(cx)
+const dirRulesOf = (s: State, scopes: ReadonlyArray<Scope>, rank: ReadonlyMap<string, number>): Array<Layout.Rule> => {
+  const ways = new Map<string, Layout.Direction>()
+  for (const sc of scopes) {
+    const at = s.states.get(sc.owner)?.at
+    const own = sc.region ? "TB" : sc.way ?? "TB"
+    if (own !== (at ? at.way ?? "TB" : s.root.way ?? "TB")) ways.set(sc.owner, own)
+    if (sc.region && sc.way && sc.way !== "TB") ways.set(sc.id, sc.way)
+  }
+  return [...ways].sort(([a], [b]) => (rank.get(a) ?? 0) - (rank.get(b) ?? 0))
+    .map(([group, direction]): Layout.Rule => ({ _tag: "Group", group, direction }))
+}
+
+const finish = (s: State, cx: Cx): Model => {
   for (const [id, change] of s.later) change(s.states.get(id))
-  const named = [...s.states.values()]
+  const list = [...s.states.values()]
   const ends = [s.root, ...s.scopes].flatMap((sc) => [sc.start ?? [], sc.end ?? []].flat())
-  const used = new Set([...named, ...ends].map((st) => st.at))
+  const used = new Set([...list, ...ends].map((st) => st.at))
   const scopes = s.scopes.filter((sc) => sc.id !== "" || used.has(sc))
   let n = s.n
   for (const sc of scopes.filter((x) => x.id === "").sort((a, b) => a.seq - b.seq)) sc.id = `divider-id-${++n}`
-  const regions = scopes.filter((x) => x.region).map((x): D => ({ id: x.id, kind: "region", parent: x.owner }))
+  const regions = scopes.filter((x) => x.region).map((x): D => ({
+    id: x.id,
+    kind: "region",
+    parent: x.owner,
+    span: x.span
+  }))
   for (const p of ends) p.id = `${p.at?.id ?? "root"}_${p.kind}`
-  const states = treeOrder([...named, ...regions, ...ends].map(({ at, ...st }) => (at ? { ...st, parent: at.id } : st)))
-  const where = scopeIds(states)
-  const rank = new Map(states.map((st, i) => [st.id, i]))
-  const transitions = s.moves.map((t, i) => ({ t, i, at: rank.get(where(t.from.id, t.to.id)) ?? -1 }))
-    .sort((a, b) => a.at - b.at || a.i - b.i)
-    .map(({ t: { from, to, ...label } }) => ({ from: from.id, to: to.id, ...label }))
-  const top = s.root.way
-  const dirRules = (): Array<Layout.Rule> => {
-    const ways = new Map<string, Layout.Direction>()
-    for (const sc of scopes) {
-      const at = s.states.get(sc.owner)?.at
-      const own = sc.region ? "TB" : sc.way ?? "TB"
-      if (own !== (at ? at.way ?? "TB" : top ?? "TB")) ways.set(sc.owner, own)
-      if (sc.region && sc.way !== undefined && sc.way !== "TB") ways.set(sc.id, sc.way)
-    }
-    return [...ways].sort(([a], [b]) => (rank.get(a) ?? 0) - (rank.get(b) ?? 0))
-      .map(([group, direction]): Layout.Rule => ({ _tag: "Group", group, direction }))
-  }
-  const dirs = dirRules()
-  const layout = { ...(top === undefined ? {} : { direction: top }), ...(dirs.length === 0 ? {} : { rules: dirs }) }
+  const ordered = treeOrder([...list, ...regions, ...ends].map(({ at, ...st }) => (at ? { ...st, parent: at.id } : st)))
+  const states: Array<St> = ordered.map(({ span: _, ...st }) => st)
+  const [where, rank] = [scopeIds(states), new Map(states.map((st, i) => [st.id, i]))]
+  const sorted = s.moves.map((t, i) => ({ t, i, at: rank.get(where(t.from.id, t.to.id)) ?? -1 })).sort((a, b) =>
+    a.at - b.at || a.i - b.i
+  )
+  const transitions = sorted.map(({ t: { from, to, span: _, ...label } }) => ({ from: from.id, to: to.id, ...label }))
+  R.flushSpans(cx, "states", ordered, (st) => st.span)
+  R.flushSpans(cx, "transitions", sorted, (x) => x.t.span)
+  const dirs = dirRulesOf(s, scopes, rank)
+  const layout = R.defined({ direction: s.root.way, rules: dirs.length === 0 ? undefined : dirs })
   return {
-    ...m,
-    ...(Object.keys(layout).length === 0 ? {} : { layout }),
+    ...R.plainFront(s),
+    ...(layout ? { layout } : {}),
     ...(s.rules.length === 0 ? {} : { look: { rules: s.rules } }),
     states,
     transitions,
@@ -262,98 +161,168 @@ const finish = (m: Model, cx: Cx): Model => {
   }
 }
 
-// ---------------------------------------------------------------------------------------------------------------
-// Writing
-// ---------------------------------------------------------------------------------------------------------------
+const inline = (t: string) => t.replace(/\n/g, "<br>")
 
-const rows = (m: Model, report: Grammar.Report): Array<Row> => {
-  const said = (message: string) => R.lossy({ report }, message)
-  const say = (s: string): Row => ({ pattern: stmt, values: { s } })
+const writeNotes = (notes: ReadonlyArray<Note>, w: Grammar.Writer, said: (msg: string) => void): void => {
+  notes.forEach((n, i) => {
+    if (n.for === undefined) return w.line(`note ${R.quote(n.text)} as ${n.id}`)
+    const side = n.side ?? "right"
+    if (!n.text.includes("\n")) return w.line(`note ${side} of ${n.for} : ${n.text}`)
+    if (n.id !== `note${i}`) said(`the note ${n.id} is renumbered note${i}`)
+    w.block(`note ${side} of ${n.for}`, () => n.text.split("\n").forEach(w.line), "end note")
+  })
+}
+
+const write = (m: Model, w: Grammar.Writer, report: Grammar.Report): void => {
+  const said = (msg: string) => R.lossy({ report }, msg)
   const byId = new Map(m.states.map((st) => [st.id, st]))
-  const kids = R.groupBy(m.states, (st) => (st.parent !== undefined && byId.has(st.parent) ? st.parent : ""))
-  const where = scopeIds(m.states)
-  const moves = R.groupBy(m.transitions, (t) => where(t.from, t.to))
+  const kids = R.groupBy(m.states, (st) => (st.parent && byId.has(st.parent) ? st.parent : ""))
+  const moves = R.groupBy(m.transitions, (t) => scopeIds(m.states)(t.from, t.to))
   const dirs = new Map((m.layout?.rules ?? []).flatMap((r) => (r._tag === "Group" ? [[r.group, r.direction]] : [])))
-  const text = (t: string) => t.replace(/\n/g, "<br>")
   const end = (id: string, scope: string, last: boolean) => {
     const st = byId.get(id)
     if (st?.kind !== (last ? "end" : "start")) return id
     if (id !== `${scope || "root"}_${st.kind}`) said(`the ${st.kind} ${id} is written as [*] in ${scope || "the top"}`)
     return "[*]"
   }
-  const stateRows = (st: St, way: Layout.Direction): Array<Row> => {
+  const emitState = (st: St, way: Layout.Direction): void => {
     const held = kids.get(st.id) ?? []
     if (held.length === 0) {
-      return [
-        say(`state ${st.id}${st.kind === undefined ? "" : ` <<${st.kind}>>`}`),
-        ...[st.label ?? [], ...(st.details ?? [])].flat().map((t) => say(`${st.id} : ${text(t)}`))
-      ]
+      w.line(`state ${st.id}${st.kind ? ` <<${st.kind}>>` : ""}`)
+      if (st.label !== undefined) w.line(`${st.id} : ${inline(st.label)}`)
+      for (const d of st.details ?? []) w.line(`${st.id} : ${inline(d)}`)
+      return
     }
-    const own = dirs.get(st.id) ?? way
-    const regions = held.filter((x) => x.kind === "region")
-    const parts = (regions.length === 0 ? [st] : regions).map((r) => inside(r.id, dirs.get(r.id) ?? own))
-    const cut: Row = { pattern: divider, values: {} }
-    // A lone region is a composite whose last line is `--`.
-    const body = parts.flatMap((p, i) => (i === 0 ? p : [cut, ...p])).concat(regions.length === 1 ? [cut] : [])
+    const [own, regions] = [dirs.get(st.id) ?? way, held.filter((x) => x.kind === "region")]
     if (st.details !== undefined) said(`the composite ${st.id}'s details are not kept`)
     const head = st.label === undefined ? st.id : `${R.quote(st.label)} as ${st.id}`
-    return [{ pattern: struct.open, values: { rest: `${head} ` }, children: body }]
+    w.block(`state ${head} {`, () => {
+      ;(regions.length === 0 ? [st] : regions).forEach((r, i) => {
+        if (i > 0) w.divider("--")
+        emitScope(r.id, dirs.get(r.id) ?? own)
+      })
+      if (regions.length === 1) w.divider("--")
+    }, "}")
   }
-  /** A scope's lines: the way it reads where Mermaid would not take it, its states, then its transitions. */
-  const inside = (scope: string, way: Layout.Direction): Array<Row> => {
+  const emitScope = (scope: string, way: Layout.Direction): void => {
     const d = scope === "" ? m.layout?.direction : way === "TB" ? undefined : way
-    const out: Array<Row> = d === undefined ? [] : [{ pattern: direction, values: { d } }]
+    if (d !== undefined) w.line(`direction ${d}`)
     for (const st of kids.get(scope) ?? []) {
-      if (st.kind !== "start" && st.kind !== "end" && st.kind !== "region") out.push(...stateRows(st, way))
+      if (st.kind !== "start" && st.kind !== "end" && st.kind !== "region") emitState(st, way)
     }
     for (const t of moves.get(scope) ?? []) {
-      const label = t.label === undefined ? "" : ` : ${text(t.label)}`
-      out.push(say(`${end(t.from, scope, false)} --> ${end(t.to, scope, true)}${label}`))
+      w.line(
+        `${end(t.from, scope, false)} --> ${end(t.to, scope, true)}${
+          t.label === undefined ? "" : ` : ${inline(t.label)}`
+        }`
+      )
     }
-    return out
   }
-  const body: Array<Row> = []
-  if (m.description !== undefined && !m.description.includes("\n")) body.push(say(`accDescr: ${m.description}`))
-  body.push(...inside("", m.layout?.direction ?? "TB"))
-  for (const [i, n] of (m.notes ?? []).entries()) {
-    if (n.for === undefined) body.push(say(`note ${R.quote(n.text)} as ${n.id}`))
-    else if (n.text.includes("\n")) {
-      if (n.id !== `note${i}`) said(`the note ${n.id} is renumbered note${i}`)
-      const lines = n.text.split("\n").map((t): Row => ({ pattern: noteLine, values: { t } }))
-      body.push({ pattern: noteBlock.open, values: { side: n.side ?? "right", id: n.for }, children: lines })
-    } else body.push(say(`note ${n.side ?? "right"} of ${n.for} : ${n.text}`))
-  }
-  for (const st of m.states) {
-    if (st.link !== undefined) body.push(say(`click ${st.id} href ${R.quote(st.link)}`))
-    for (const name of st.class?.split(" ") ?? []) body.push(say(`class ${st.id} ${name}`))
-  }
-  for (const l of R.carry(m.look, (r) => R.ruleLine(r, "states", (id) => byId.has(id))).lines) body.push(say(l))
-  return [{ pattern: header, values: { kw: "stateDiagram-v2" }, children: body }]
+  w.block("stateDiagram-v2", () => {
+    R.writeDescr(m, w)
+    emitScope("", m.layout?.direction ?? "TB")
+    writeNotes(m.notes ?? [], w, said)
+    for (const st of m.states) {
+      if (st.link !== undefined) w.line(`click ${st.id} href ${R.quote(st.link)}`)
+      for (const name of st.class?.split(" ") ?? []) w.line(`class ${st.id} ${name}`)
+    }
+    for (const l of R.carry(m.look, (r) => R.ruleLine(r, "states", (id) => byId.has(id))).lines) w.line(l)
+  })
 }
-const hide = /*#__PURE__*/ ignored("hide")
-const scale = /*#__PURE__*/ ignored("scale")
-const title = /*#__PURE__*/ R.accTitle<Model>()
-const descr = /*#__PURE__*/ R.accDescr<Model>()
+
+const structBlock: Grammar.Block<State> = {
+  open: {
+    pattern: "state {rest:Rest}{",
+    read: (s, v, cx) => {
+      const st = declare(s, String(v["rest"]), cx)
+      if (st) enter(s, cx, { id: st.id, owner: st.id, seq: s.scopes.length + 1, span: cx.span })
+    }
+  },
+  close: "}",
+  dividers: [{
+    pattern: "--",
+    read: (s, _, cx) => {
+      const scope = Object.assign(scopeOf(s, cx), { region: true, id: `divider-id-${++s.n}` })
+      enter(s, cx, { id: "", owner: scope.owner, seq: scope.seq, region: true, span: cx.span })
+    }
+  }]
+}
+const noteBlock: Grammar.Block<State> = {
+  open: {
+    pattern: "note {side:Word} of {id:Id}",
+    slots: { side: { _tag: "Word", of: ["left", "right"] } },
+    read: (s, v, cx) =>
+      void Object.assign(cx.blocks.at(-1)?.state ?? {}, { note: noteOf(s, cx, v["side"], v["id"], "") })
+  },
+  close: "end note",
+  body: [{
+    pattern: "{t:Rest}",
+    read: (_, v, cx) => {
+      const n = cx.blocks.at(-1)?.state["note"]
+      if (isNote(n)) n.text = [n.text, String(v["t"]).trim()].filter(Boolean).join("\n")
+    }
+  }]
+}
 
 /** The state diagram grammar. */
-export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model>({
-  keyword: "stateDiagram",
-  aliases: ["stateDiagram-v2"],
-  empty: () => ({ states: [], transitions: [] }),
-  patterns: [header, direction, classDef, classLine, style, link, note, stateLine, hide, scale, title, descr, stmt],
-  blocks: [struct, noteBlock],
-  lines: (text) => R.braced(text.replace(/%%(?!\{)[^\n]*/g, "")),
-  finish,
-  writeFront: (m) => {
-    const held = new Set(m.states.map((st) => st.id))
-    return R.front(
-      m,
-      "states",
-      (id) => held.has(id),
-      (r) => r._tag === "Group" && r.direction !== undefined && held.has(r.group)
-    )
-  },
-  rows
-})
+export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ (() =>
+  Grammar.make<Model, State>({
+    keyword: "stateDiagram",
+    aliases: ["stateDiagram-v2"],
+    init,
+    header: R.header("stateDiagram-v2", "stateDiagram"),
+    patterns: [
+      R.direction((s, d, cx) => void (scopeOf(s, cx).way = d)),
+      R.classDefLine("states", (s) => s.rules),
+      R.rest("class", (s, t) => {
+        const [, ids = "", name = ""] = /^(.*?)\s+(\S+)$/.exec(t.trim()) ?? []
+        for (const id of ids.split(",")) s.later.push([id.trim(), (st) => st && R.classify(st, name)])
+      }),
+      R.styleLine("states", (s) => s.rules),
+      R.rest("click", (s, t, cx) => {
+        const trimmed = t.trim()
+        const [, id = "", url] = /^(\S+)\s+(?:href\s+)?("[^"]*")?/.exec(trimmed) ?? []
+        if (url === undefined) return R.lossy(cx, `the click on ${id} calls a function`)
+        s.later.push([id, (st) => st && Object.assign(st, { link: R.clean(url) })])
+        if (trimmed.split(url)[1]?.trim()) R.lossy(cx, "the click's tooltip or target is not kept")
+      }),
+      R.rest("note", (s, t, cx) => {
+        const trimmed = t.trim()
+        const [, side, id, text = ""] = /^(left|right)\s+of\s+(\S+?)\s*:(.*)$/.exec(trimmed) ?? []
+        if (side) return void noteOf(s, cx, side, id, R.clean(text))
+        const hit = /^(".*"|\S+)\s+as\s+(\S+)$/.exec(trimmed)
+        if (!hit) return R.expected(cx, `a note, found "${trimmed}"`)
+        cx.track("notes", s.notes.push({ id: hit[2] ?? "", text: R.clean(hit[1] ?? "") }) - 1)
+      }),
+      R.rest("state", (s, t, cx) => void declare(s, t, cx)),
+      R.skipLine("hide", (t) => `"hide ${t}" is not kept`),
+      R.skipLine("scale", (t) => `"scale ${t}" is not kept`),
+      R.accTitle(),
+      R.accDescr(),
+      R.stmt((s, text, cx) => {
+        const t = MOVE.exec(text)
+        if (t) {
+          const [from, to, label] = [named(s, cx, t[1] ?? "", t[2]), named(s, cx, t[3] ?? "", t[4], true), t[5]?.trim()]
+          return void s.moves.push(
+            label ? { from, to, label: R.clean(label), span: cx.span } : { from, to, span: cx.span }
+          )
+        }
+        const d = SAID.exec(text)
+        if (!d) return R.expected(cx, `a transition or a state, found "${text.slice(0, 32)}"`)
+        const st = named(s, cx, d[1] ?? "", d[2])
+        if (d[3]?.trim()) describe(st, d[3])
+      })
+    ],
+    blocks: [structBlock, noteBlock],
+    lines: (text) => R.braced(text, true),
+    finish,
+    writeFront: (m) => {
+      const held = new Set(m.states.map((st) => st.id))
+      return R.graphFront(m, "states", (id) =>
+        held.has(id), (r) =>
+        r._tag === "Group" && r.direction !== undefined && held.has(r.group))
+    },
+    write
+  }))()
 
 export const mermaid = /*#__PURE__*/ Mermaid.make(StateDiagram, grammar)

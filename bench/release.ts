@@ -4,7 +4,7 @@
  * and figures. It publishes, tags and pushes nothing.
  *
  *   bun bench/release.ts [--only <stage,...>] [--skip <stage,...>] [--dry-run] [--budgets <budgets.json>]
- *                        [--rounds <n>] [--quick] [--pinned <worktree>] [--chrome <path>] [--out <dir>]
+ *                        [--quick] [--chrome <path>] [--out <dir>]
  *
  * Stages, in order (the names --only and --skip take):
  *   ready      bun bench/ready.ts: every stage it runs (types, lint, tests, laws, gone, lines, bytes, pure, api,
@@ -16,7 +16,6 @@
  *   behind     bun bench/behind.ts on a line's end at 100 and 500 nodes: drag.behind
  *   character  apps/docs/scripts/frame.ts: what a frame of the docs character costs to compute, its median and 95th
  *              percentile over every frame of every tour: character.frame
- *   ab         bun bench/ab.ts: every pair in `ab`, against today's main in its pinned worktree
  *   audit      bun bench/audit/audit.ts over all 33 types' corpus at 390, 768 and 1440 px, in Chrome: the width and
  *              looks rows (skipped when Chrome is not found)
  *   hydration  bun bench/hydration.ts: the board's hydration state (server.test.ts holds it in ready's tests)
@@ -27,31 +26,29 @@
  * whose kind is `target` is a goal no run has met yet: it is judged at its figure, and a miss is `open`, reported but
  * not failed. A row no script measures on the rewrite is `unheld`. The rest of budgets.json is held inside the stages'
  * own scripts: bytes (the package's entries and pages, and `docs.pages`, each docs page) and lines by ready's gates,
- * corpus by its laws, the looks row's lookAudit, class collisions and duplicate ids by its tests (Look.test.ts,
- * Svg.test.ts), and `ab` by ab.ts.
+ * corpus by its laws, and the looks row's lookAudit, class collisions and duplicate ids by its tests (Look.test.ts,
+ * Svg.test.ts).
  *
  * --budgets judges against another budgets.json (a scratch copy with a planted violation, say). It moves only the rows
- * this script judges (yardstick, drag, behind, character, audit): ready's gates and ab.ts read bench/budgets.json,
+ * this script judges (yardstick, drag, behind, character, audit): ready's gates read bench/budgets.json,
  * and the hydration limit is server.test.ts's 400 B, which bench/hydration.ts carries.
- * --quick passes --quick to measure.ts and ab.ts, runs ab for one round and audits five inputs a type: a smoke run of
- * this script, not the gate. --rounds sets ab's rounds (5). Exits 1 when a stage fails.
+ * --quick passes --quick to measure.ts and audits five inputs a type: a smoke run of this script, not the gate.
+ * Exits 1 when a stage fails.
  */
 import * as fs from "node:fs"
 import * as os from "node:os"
 import * as path from "node:path"
-import { plain, ROOT } from "./lib/workspace.ts"
+import { flag, hasFlag, home, localConfig } from "./lib/cli.ts"
+import { loadCorpus } from "./lib/corpus.ts"
+import { mdTable } from "./lib/md.ts"
+import { git as runGit, plain, ROOT, typeFamilies } from "./lib/workspace.ts"
 
-const STAGES = ["ready", "plant", "yardstick", "drag", "behind", "character", "ab", "audit", "hydration"] as const
+const STAGES = ["ready", "plant", "yardstick", "drag", "behind", "character", "audit", "hydration"] as const
 type Stage = (typeof STAGES)[number]
 
 const argv = process.argv.slice(2)
-const flag = (name: string): string | undefined => {
-  const at = argv.indexOf(name)
-  return at >= 0 ? argv[at + 1] : undefined
-}
-const home = (p: string): string => path.resolve(p.replace(/^~(?=\/|$)/, os.homedir()))
 const list = (name: string): ReadonlyArray<string> | undefined => {
-  const value = flag(name)
+  const value = flag(name, argv)
   if (value === undefined) return undefined
   const names = value.split(",").map((s) => s.trim()).filter(Boolean)
   for (const n of names) {
@@ -61,17 +58,14 @@ const list = (name: string): ReadonlyArray<string> | undefined => {
 }
 const only = list("--only")
 const skip = list("--skip") ?? []
-const dryRun = argv.includes("--dry-run")
-const quick = argv.includes("--quick")
-const rounds = flag("--rounds") ?? (quick ? "1" : "5")
-const localFile = path.join(ROOT, "bench/local.json")
-const local = fs.existsSync(localFile) ? JSON.parse(fs.readFileSync(localFile, "utf8")) : {}
-const pinned = home(flag("--pinned") ?? local.pinned ?? "~/Documents/effect-diagram-pinned-main")
-const chrome = flag("--chrome") ?? local.chrome ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-const budgetsFile = home(flag("--budgets") ?? path.join(ROOT, "bench/budgets.json"))
+const dryRun = hasFlag("--dry-run", argv)
+const quick = hasFlag("--quick", argv)
+const local = localConfig()
+const chrome = flag("--chrome", argv) ?? local.chrome ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+const budgetsFile = home(flag("--budgets", argv) ?? path.join(ROOT, "bench/budgets.json"))
 const B = JSON.parse(fs.readFileSync(budgetsFile, "utf8"))
 const stamp = new Date().toISOString().replace(/[:.]/g, "-")
-const outBase = home(flag("--out") ?? path.join(ROOT, "bench/runs"))
+const outBase = home(flag("--out", argv) ?? path.join(ROOT, "bench/runs"))
 const dir = path.join(outBase, `release-${stamp}`)
 const bun = process.execPath
 const rel = (p: string): string => {
@@ -269,42 +263,8 @@ const plant = async (): Promise<Result> => {
   }
 }
 
-/** The type families of budgets.json `typeDraw.families`, by today's type names (the yardstick's). */
-const FAMILY: Record<string, string> = {
-  flowchart: "graphs",
-  swimlane: "graphs",
-  state: "graphs",
-  class: "graphs",
-  er: "graphs",
-  requirement: "graphs",
-  usecase: "graphs",
-  agentflow: "graphs",
-  block: "grid",
-  c4: "grid",
-  architecture: "grid",
-  sequence: "order",
-  gantt: "order",
-  gitGraph: "order",
-  timeline: "order",
-  journey: "order",
-  eventmodeling: "order",
-  kanban: "order",
-  mindmap: "trees",
-  treeView: "trees",
-  ishikawa: "trees",
-  treemap: "trees",
-  pie: "charts",
-  xychart: "charts",
-  radar: "charts",
-  quadrantChart: "charts",
-  sankey: "charts",
-  venn: "charts",
-  wardley: "maps",
-  cynefin: "maps",
-  railroad: "strips",
-  packet: "strips",
-  info: "info"
-}
+/** The type families of budgets.json `lines.types` / `typeDraw.families`. */
+const FAMILY = typeFamilies(B)
 
 /** The yardstick's rows that `ready` does not hold, each against its row in budgets.json. */
 const yardstick = async (): Promise<Result> => {
@@ -598,53 +558,6 @@ const character = async (): Promise<Result> => {
   }
 }
 
-/** The interleaved A/B runs against today's main: every pair ab.ts compares, with its limit. */
-const ab = async (): Promise<Result> => {
-  const out = path.join(dir, "ab")
-  const ran = await spawn("ab", [
-    bun,
-    "bench/ab.ts",
-    "--a",
-    pinned,
-    "--rounds",
-    rounds,
-    "--out",
-    out,
-    ...(quick ? ["--quick"] : [])
-  ])
-  const summary = readJson(path.join(out, "ab.json"))
-  if (summary === undefined) return { rows: [], runs: [ran], failed: `ab.ts wrote nothing (exit ${ran.code})` }
-  const rows = (summary.rows as Array<any>).map((r): Row =>
-    r.ratio === undefined
-      ? { name: r.key, unit: "ratio", verdict: "info", note: r.status }
-      : r.limit === null
-      ? {
-        name: r.key,
-        figure: r.ratio,
-        unit: "ratio",
-        verdict: "info",
-        note: `today ${fmt(r.a)}, new ${fmt(r.b)}; not gated`
-      }
-      : {
-        name: r.key,
-        figure: r.ratio,
-        unit: "ratio",
-        budget: r.limit.max,
-        factor: 1,
-        limit: r.limit.max,
-        kind: r.limit.why,
-        verdict: r.over ? "fail" : "pass",
-        note: `today ${fmt(r.a)}, new ${fmt(r.b)} (medians of ${summary.rounds} rounds)`
-      }
-  )
-  return {
-    rows,
-    runs: [ran],
-    artifacts: [rel(path.join(out, "ab.md"))],
-    note: `1-minute load per run: ${summary.startedLoads}`
-  }
-}
-
 /** The codes that say a drawing gave something up at its width: a word lost with one of them is not silent. */
 const SAYS_LOSS = new Set(["omitted", "overflow", "moved-label", "thinned-ticks", "form-changed", "lossy"])
 
@@ -695,10 +608,7 @@ const audit = async (): Promise<Result> => {
   const out = path.join(dir, "audit")
   const inputs = path.join(out, "corpus")
   fs.mkdirSync(inputs, { recursive: true })
-  const corpus = JSON.parse(fs.readFileSync(path.join(ROOT, "bench/fixtures/corpus.json"), "utf8")).files as Record<
-    string,
-    Array<string>
-  >
+  const corpus = loadCorpus().files
   for (const [file, texts] of Object.entries(corpus)) {
     const type = file.replace(/-docs\.json$/, "")
     texts.slice(0, quick ? 5 : texts.length).forEach((text, i) =>
@@ -977,14 +887,6 @@ const PLANS: ReadonlyArray<Plan> = [
     run: character
   },
   {
-    stage: "ab",
-    commands: [`bun bench/ab.ts --a ${pinned} --rounds ${rounds} --out <run>/ab${quick ? " --quick" : ""}`],
-    missing: fs.existsSync(path.join(pinned, "package.json"))
-      ? undefined
-      : `no pinned worktree of today's main at ${pinned} (--pinned, or bench/local.json)`,
-    run: ab
-  },
-  {
     stage: "audit",
     commands: [`bun bench/audit/audit.ts --out <run>/audit --inputs <run>/audit/corpus --chrome "${chrome}"`],
     missing: fs.existsSync(chrome) ? undefined : `no Chrome at ${chrome} (--chrome, or bench/local.json)`,
@@ -1030,12 +932,10 @@ if (dryRun) {
 }
 
 fs.mkdirSync(dir, { recursive: true })
-const git = (args: ReadonlyArray<string>): string =>
-  Bun.spawnSync(["git", ...args], { cwd: ROOT, stdout: "pipe", stderr: "pipe" }).stdout.toString().trim()
 const header = {
-  commit: git(["rev-parse", "HEAD"]),
-  branch: git(["rev-parse", "--abbrev-ref", "HEAD"]),
-  changed: git(["status", "--porcelain"]).split("\n").filter(Boolean).length,
+  commit: runGit(["rev-parse", "HEAD"]).trim(),
+  branch: runGit(["rev-parse", "--abbrev-ref", "HEAD"]).trim(),
+  changed: runGit(["status", "--porcelain"]).trim().split("\n").filter(Boolean).length,
   budgets: rel(budgetsFile),
   quick,
   startedAt: new Date().toISOString(),
@@ -1155,16 +1055,19 @@ const md = [
     report.load.end[0]
   }; ${header.power}. Budgets: ${header.budgets}. Rule: ${report.rule}.`,
   "",
-  "| stage | verdict | seconds | rows |",
-  "|---|---|---:|---|",
-  ...done.map((d) =>
-    `| ${d.stage} | ${d.verdict}${d.why === undefined ? "" : ` (${d.why})`} | ${d.seconds.toFixed(0)} | ${
+  mdTable(
+    ["stage", "verdict", "seconds", "rows"],
+    done.map((d) => [
+      d.stage,
+      `${d.verdict}${d.why === undefined ? "" : ` (${d.why})`}`,
+      d.seconds.toFixed(0),
       d.result === undefined
         ? ""
         : `${tallyOf(d.result.rows)}${
           d.result.failed === undefined ? "" : `; ${d.result.failed.split("\n")[0]!.slice(0, 160)}`
         }`
-    } |`
+    ]),
+    ["l", "l", "r", "l"]
   ),
   "",
   ...(["fail", "open", "unheld"] as const).flatMap((v) => {

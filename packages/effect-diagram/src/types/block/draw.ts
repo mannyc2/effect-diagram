@@ -20,7 +20,7 @@ import * as Cells from "../../internal/cells.ts"
 import * as Compose from "../../internal/compose.ts"
 import * as Kit from "../../internal/graph.ts"
 import * as Cards from "../../internal/graphCards.ts"
-import { counted, keysOf } from "../../internal/keys.ts"
+import { counted, escape, keysOf } from "../../internal/keys.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
 import type * as Patch from "../../Patch.ts"
@@ -137,7 +137,7 @@ const fewer = (to: (columns: number) => number) => (model: BlockDiagram): Patch.
   return [
     ...cut("/columns", model.columns, ""),
     ...model.blocks.flatMap((b) =>
-      b.kind === "group" && b.id !== undefined ? cut(`/blocks/${b.id}/columns`, b.columns, b.id) : []
+      b.kind === "group" && b.id !== undefined ? cut(`/blocks/${escape(b.id)}/columns`, b.columns, b.id) : []
     )
   ]
 }

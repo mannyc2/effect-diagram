@@ -13,6 +13,7 @@ import { TestSession } from "../packages/effect-diagram/src/testing/index.ts"
 import * as Text from "../packages/effect-diagram/src/Text.ts"
 import { Flowchart } from "../packages/effect-diagram/src/types/flowchart/index.ts"
 import type { Model_ } from "../packages/effect-diagram/src/types/flowchart/index.ts"
+import { spread, upperMedian } from "./lib/stats.ts"
 import { modelOf } from "./probes/drag-algebra.ts"
 
 const nodes = Number(process.argv[2] ?? 100)
@@ -44,11 +45,10 @@ for (const [name, before, key] of cases) {
     ms.push(out.ms)
     selected = out.selected
   }
-  const sorted = [...ms].sort((a, b) => a - b)
-  const median = sorted[Math.floor(sorted.length / 2)] ?? 0
+  const { min, max } = spread(ms)
   console.log(
-    `  ${name.padEnd(28)} median ${median.toFixed(2)} ms, least ${sorted[0]?.toFixed(2)}, most ${
-      sorted[sorted.length - 1]?.toFixed(2)
+    `  ${name.padEnd(28)} median ${(upperMedian(ms) || 0).toFixed(2)} ms, least ${min.toFixed(2)}, most ${
+      max.toFixed(2)
     }; selects ${selected}`
   )
 }

@@ -44,6 +44,6 @@ note.confusion.0 Text 390.7 267.3 middle "Disorder" widths=48.7 font=12/500/ital
 items/Which_domain_applies_is_unclear Rect 324.3 281 132.8 48 r6 fill=canvas stroke=edge strokeWidth=1
 items/Which_domain_applies_is_unclear#text Text 390.7 300 middle "Which domain\napplies is unclear" widths=92 112.8 font=14/400 leading=20 "Geist ED" fill=text
 moves/clear-chaotic Path 475 412.4 422.8 419.5 373 420.2 325.5 414.7 fill=none stroke=text2 strokeWidth=1.5
-moves/clear-chaotic#head Path 318.5 413.9 321.3 413.1 324.1 412.3 326.9 411.5 326.6 413.7 326.3 416 326.1 418.2 z fill=text2
+moves/clear-chaotic#head Path 318.5 413.9 321.3 413.1 324.1 412.3 326.9 411.5 326.6 413.7 326.3 416 326.1 418.2 323.6 416.8 321 415.4 318.5 413.9 z fill=text2
 moves/clear-chaotic#back Rect 349.8 420.1 93.9 24 r12 fill=canvas stroke=edge strokeWidth=1
 moves/clear-chaotic#label Text 396.8 436.3 middle "Complacency" widths=77.9 font=12/500 "Geist ED" fill=text

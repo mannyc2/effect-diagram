@@ -5,10 +5,13 @@
  *
  * @since 1.0.0
  */
-import { Model as Flowchart } from "../flowchart/model.ts"
+import type * as Schema from "effect/Schema"
+import { type Flowchart, Model as FlowchartModel } from "../flowchart/model.ts"
 
 export { Edge, Group, Node, Shape } from "../flowchart/model.ts"
 
-export const Model = /*#__PURE__*/ Flowchart.annotate({ identifier: "Swimlane", title: "Swimlane" })
-
-export type Swimlane = typeof Model.Type
+export interface Swimlane extends Flowchart {}
+export const Model: Schema.Codec<Swimlane, unknown> = /*#__PURE__*/ FlowchartModel.annotate({
+  identifier: "Swimlane",
+  title: "Swimlane"
+})

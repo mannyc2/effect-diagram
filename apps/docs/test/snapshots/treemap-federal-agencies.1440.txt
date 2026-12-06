@@ -5,14 +5,14 @@ muted #edf0f5 #1d2228
 subtle #f5f7f9 #161a1f
 text #1a2028 #eceff2
 text2 #535c66 #b5bbc2
-tint-068knoi #ebebeb #0c0e11
-tint-06j9klz #deedf5 #0c2e43
-tint-0gjj9rp #d8eefa #1c2e39
-tint-0s3zp20 #f5e6ee #352733
-tint-1fei45f #fbf7c6 #2c2d1d
-tint-1j9zzmq #f9e9c4 #332a14
-tint-1ut3q2f #f9e7d9 #3e2512
-tint-1w3a7di #d6efe9 #0d312b
+tint-13zj7j7 #ebebeb #0c0e11
+tint-13znr4e #deedf5 #0c2e43
+tint-13zq1vv #d6efe9 #0d312b
+tint-16gy4ne #d8eefa #1c2e39
+tint-1soqt8k #f9e7d9 #3e2512
+tint-1sx04nv #f5e6ee #352733
+tint-1t6eswx #f9e9c4 #332a14
+tint-1tkwq6y #fbf7c6 #2c2d1d
 title Text 16 37.1 start "Budgetary resources, fiscal year 2026 ($ billions)" widths=477.1 font=20/600 "Geist ED" fill=text
 nodes/hhs Rect 16 56 475 323 r4 fill=subtle stroke=border strokeWidth=1
 nodes/hhs#label Text 24 74.3 start "Health and Human Services" widths=160.3 font=12/600 "Geist ED" fill=text
@@ -23,7 +23,7 @@ nodes/treas#value Text 483 401.3 end "$2,546" widths=40.3 font=12/500 "Geist ED"
 nodes/dod Rect 495 56 318 307 r4 fill=subtle stroke=border strokeWidth=1
 nodes/dod#label Text 503 74.3 start "Defense" widths=48.8 font=12/600 "Geist ED" fill=text
 nodes/dod#value Text 805 74.3 end "$2,244" widths=40.5 font=12/500 "Geist ED" fill=text2
-nodes/ssa Rect 495 367 318 249 r4 fill=tint-1fei45f
+nodes/ssa Rect 495 367 318 249 r4 fill=tint-1tkwq6y
 nodes/ssa#label Text 654 488.5 middle "Social Security Administration" widths=196.5 font=14/400 "Geist ED" fill=text
 nodes/ssa#value Text 654 505.8 middle "$1,825" widths=37.9 font=12/500 "Geist ED" fill=text2
 nodes/others Rect 817 56 150 181 r4 fill=muted
@@ -35,75 +35,75 @@ nodes/dhs#value Text 1108 74.3 end "$616" widths=27.1 font=12/500 "Geist ED" fil
 nodes/va Rect 817 241 163 134 r4 fill=subtle stroke=border strokeWidth=1
 nodes/va#label Text 825 259.3 start "Veterans Affairs" widths=96.9 font=12/600 "Geist ED" fill=text
 nodes/va#value Text 972 259.3 end "$520" widths=31.1 font=12/500 "Geist ED" fill=text2
-nodes/usda Rect 984 241 132 134 r4 fill=tint-0s3zp20
+nodes/usda Rect 984 241 132 134 r4 fill=tint-1sx04nv
 nodes/usda#label Text 1050 305 middle "Agriculture" widths=72.5 font=14/400 "Geist ED" fill=text
 nodes/usda#value Text 1050 322.3 middle "$424" widths=30.4 font=12/500 "Geist ED" fill=text2
-nodes/opm Rect 817 379 124 118 r4 fill=tint-068knoi
+nodes/opm Rect 817 379 124 118 r4 fill=tint-13zj7j7
 nodes/opm#label Text 879 415 middle "Office of\nPersonnel\nManagement" widths=57.4 65.4 85.8 font=14/400 leading=20 "Geist ED" fill=text
 nodes/opm#value Text 879 472.3 middle "$350" widths=31 font=12/500 "Geist ED" fill=text2
-nodes/hud Rect 817 501 124 115 r4 fill=tint-1j9zzmq
+nodes/hud Rect 817 501 124 115 r4 fill=tint-1t6eswx
 nodes/hud#label Text 879 535.5 middle "Housing and\nUrban\nDevelopment" widths=80.9 39.1 86.8 font=14/400 leading=20 "Geist ED" fill=text
 nodes/hud#value Text 879 592.8 middle "$342" widths=30.3 font=12/500 "Geist ED" fill=text2
-nodes/dot Rect 945 379 112 119 r4 fill=tint-0gjj9rp
+nodes/dot Rect 945 379 112 119 r4 fill=tint-16gy4ne
 nodes/dot#label Text 1001 435.5 middle "Transportation" widths=96.1 font=14/400 "Geist ED" fill=text
 nodes/dot#value Text 1001 452.8 middle "$322" widths=30.4 font=12/500 "Geist ED" fill=text2
-nodes/ed Rect 1061 379 55 119 r4 fill=tint-1w3a7di
+nodes/ed Rect 1061 379 55 119 r4 fill=tint-13zq1vv
 nodes/ed#label Text 1088.5 425.5 middle "Educa-\ntion" widths=46 25.1 font=14/400 leading=20 "Geist ED" fill=text
 nodes/ed#value Text 1088.5 462.8 middle "$163" widths=27.3 font=12/500 "Geist ED" fill=text2
-nodes/fdic Rect 945 502 100 61 r4 fill=tint-1fei45f
+nodes/fdic Rect 945 502 100 61 r4 fill=tint-1tkwq6y
 nodes/fdic#label Text 995 520.8 middle "Federal Deposit\nInsurance\nCorporation" widths=90.2 56.2 68.4 font=12/500 leading=16 "Geist ED" fill=text
-nodes/doe Rect 945 567 100 49 r4 fill=tint-06j9klz
+nodes/doe Rect 945 567 100 49 r4 fill=tint-13znr4e
 nodes/doe#label Text 995 588.5 middle "Energy" widths=45.6 font=14/400 "Geist ED" fill=text
 nodes/doe#value Text 995 605.8 middle "$124" widths=27.7 font=12/500 "Geist ED" fill=text2
-nodes/doi Rect 1049 502 67 56 r4 fill=tint-1ut3q2f
+nodes/doi Rect 1049 502 67 56 r4 fill=tint-1soqt8k
 nodes/doi#label Text 1082.5 527 middle "Interior" widths=47.3 font=14/400 "Geist ED" fill=text
 nodes/doi#value Text 1082.5 544.3 middle "$95" widths=22.7 font=12/500 "Geist ED" fill=text2
-nodes/dos Rect 1049 562 67 54 r4 fill=tint-0s3zp20
+nodes/dos Rect 1049 562 67 54 r4 fill=tint-1sx04nv
 nodes/dos#label Text 1082.5 586 middle "State" widths=35.5 font=14/400 "Geist ED" fill=text
 nodes/dos#value Text 1082.5 603.3 middle "$93" widths=22.5 font=12/500 "Geist ED" fill=text2
-nodes/hhs-1 Rect 22 84 431 289 r4 fill=tint-1j9zzmq
+nodes/hhs-1 Rect 22 84 431 289 r4 fill=tint-1t6eswx
 nodes/hhs-1#label Text 237.5 225.5 middle "Centers for Medicare and Medicaid Services" widths=287.5 font=14/400 "Geist ED" fill=text
 nodes/hhs-1#value Text 237.5 242.8 middle "$3,280" widths=40.9 font=12/500 "Geist ED" fill=text2
 nodes/hhs-rest Rect 457 84 28 111 r4 fill=muted
-nodes/hhs-2 Rect 457 199 28 102 r4 fill=tint-1j9zzmq
-nodes/hhs-3 Rect 457 305 28 68 r4 fill=tint-1j9zzmq
-nodes/treas-1 Rect 22 411 245 199 r4 fill=tint-0gjj9rp
+nodes/hhs-2 Rect 457 199 28 102 r4 fill=tint-1t6eswx
+nodes/hhs-3 Rect 457 305 28 68 r4 fill=tint-1t6eswx
+nodes/treas-1 Rect 22 411 245 199 r4 fill=tint-16gy4ne
 nodes/treas-1#label Text 144.5 507.5 middle "Interest on the Public Debt" widths=174.5 font=14/400 "Geist ED" fill=text
 nodes/treas-1#value Text 144.5 524.8 middle "$1,360" widths=38 font=12/500 "Geist ED" fill=text2
-nodes/treas-2 Rect 271 411 128 199 r4 fill=tint-0gjj9rp
+nodes/treas-2 Rect 271 411 128 199 r4 fill=tint-16gy4ne
 nodes/treas-2#label Text 335 497.5 middle "Internal\nRevenue Service" widths=50.1 108.7 font=14/400 leading=20 "Geist ED" fill=text
 nodes/treas-2#value Text 335 534.8 middle "$718" widths=26.4 font=12/500 "Geist ED" fill=text2
-nodes/treas-3 Rect 403 411 82 130 r4 fill=tint-0gjj9rp
+nodes/treas-3 Rect 403 411 82 130 r4 fill=tint-16gy4ne
 nodes/treas-3#label Text 444 453 middle "Departme-\nntal\nOffices" widths=70.4 25.1 47.6 font=14/400 leading=20 "Geist ED" fill=text
 nodes/treas-3#value Text 444 510.3 middle "$309" widths=30.6 font=12/500 "Geist ED" fill=text2
 nodes/treas-rest Rect 403 545 82 65 r4 fill=muted
 nodes/treas-rest#label Text 444 564.5 middle "Rest of\nTreasury" widths=47.1 56.8 font=14/400 leading=20 "Geist ED" fill=text
 nodes/treas-rest#value Text 444 601.8 middle "$160" widths=27.9 font=12/500 "Geist ED" fill=text
-nodes/dod-1 Rect 501 84 200 140 r4 fill=tint-1w3a7di
+nodes/dod-1 Rect 501 84 200 140 r4 fill=tint-13zq1vv
 nodes/dod-1#label Text 601 151 middle "Defense-wide" widths=91.2 font=14/400 "Geist ED" fill=text
 nodes/dod-1#value Text 601 168.3 middle "$766" widths=28.6 font=12/500 "Geist ED" fill=text2
 nodes/dod-rest Rect 501 228 200 129 r4 fill=muted
 nodes/dod-rest#label Text 601 289.5 middle "Rest of Defense" widths=104.8 font=14/400 "Geist ED" fill=text
 nodes/dod-rest#value Text 601 306.8 middle "$709" widths=29.4 font=12/500 "Geist ED" fill=text
-nodes/dod-2 Rect 705 84 102 136 r4 fill=tint-1w3a7di
+nodes/dod-2 Rect 705 84 102 136 r4 fill=tint-13zq1vv
 nodes/dod-2#label Text 756 139 middle "Military Sales\nProgram" widths=87.9 56 font=14/400 leading=20 "Geist ED" fill=text
 nodes/dod-2#value Text 756 176.3 middle "$389" widths=30 font=12/500 "Geist ED" fill=text2
-nodes/dod-3 Rect 705 224 102 133 r4 fill=tint-1w3a7di
+nodes/dod-3 Rect 705 224 102 133 r4 fill=tint-13zq1vv
 nodes/dod-3#label Text 756 277.5 middle "Navy, Marine\nCorps" widths=84.2 38.8 font=14/400 leading=20 "Geist ED" fill=text
 nodes/dod-3#value Text 756 314.8 middle "$380" widths=30.8 font=12/500 "Geist ED" fill=text2
 nodes/dhs-rest Rect 977 84 65 90 r4 fill=muted
 nodes/dhs-rest#label Text 1009.5 101.3 middle "Rest of\nHomel-\nand\nSecurity" widths=41.4 41.6 21.2 47.9 font=12/500 leading=16 "Geist ED" fill=text
 nodes/dhs-rest#value Text 1009.5 165.3 middle "$192" widths=27.4 font=12/500 "Geist ED" fill=text
-nodes/dhs-1 Rect 1046 84 64 90 r4 fill=tint-06j9klz
+nodes/dhs-1 Rect 1046 84 64 90 r4 fill=tint-13znr4e
 nodes/dhs-1#label Text 1078 101.3 middle "Security,\nEnforce-\nment,\nand\nInvestig…" widths=50.5 49.8 32.1 21.2 53.2 font=12/500 leading=16 "Geist ED" fill=text
-nodes/dhs-2 Rect 977 178 67 53 r4 fill=tint-06j9klz
+nodes/dhs-2 Rect 977 178 67 53 r4 fill=tint-13znr4e
 nodes/dhs-2#label Text 1010.5 192.8 middle "U.S.\nImmigrat-\nion and…" widths=21.3 56.4 48.7 font=12/500 leading=16 "Geist ED" fill=text
-nodes/dhs-3 Rect 1048 178 62 53 r4 fill=tint-06j9klz
+nodes/dhs-3 Rect 1048 178 62 53 r4 fill=tint-13znr4e
 nodes/dhs-3#label Text 1079 192.8 middle "U.S.\nCustoms\nand…" widths=21.3 51.1 28.5 font=12/500 leading=16 "Geist ED" fill=text
-nodes/va-1 Rect 823 269 86 100 r4 fill=tint-1ut3q2f
+nodes/va-1 Rect 823 269 86 100 r4 fill=tint-1soqt8k
 nodes/va-1#label Text 866 306 middle "Benefits\nPrograms" widths=55.1 63.3 font=14/400 leading=20 "Geist ED" fill=text
 nodes/va-1#value Text 866 343.3 middle "$301" widths=28.2 font=12/500 "Geist ED" fill=text2
-nodes/va-2 Rect 913 269 61 59 r4 fill=tint-1ut3q2f
+nodes/va-2 Rect 913 269 61 59 r4 fill=tint-1soqt8k
 nodes/va-2#label Text 943.5 286.8 middle "Veterans\nHealth\nAdmini…" widths=52.1 37.7 46.8 font=12/500 leading=16 "Geist ED" fill=text
-nodes/va-3 Rect 913 332 61 37 r4 fill=tint-1ut3q2f
+nodes/va-3 Rect 913 332 61 37 r4 fill=tint-1soqt8k
 nodes/va-3#label Text 943.5 346.8 middle "Depart-\nmental…" widths=44.1 47.1 font=12/500 leading=16 "Geist ED" fill=text

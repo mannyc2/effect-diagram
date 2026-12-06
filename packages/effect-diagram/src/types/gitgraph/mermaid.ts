@@ -1,61 +1,51 @@
 /**
- * Mermaid `gitGraph` as a Grammar table: the header and its direction (`gitGraph TB:`), `commit`, `branch`,
- * `checkout` or `switch`, `merge` and `cherry-pick` with their `id:`, `msg:`, `tag:`, `type:`, `order:` and
- * `parent:`, replayed as Mermaid does: a branch starts at the head of the branch checked out, and checks itself out.
- * Front matter `config.gitGraph` gives `mainBranchName`, `mainBranchOrder`, `showBranches`, `showCommitLabel` and
- * `parallelCommits`; labels are drawn level, so `rotateCommitLabel: true` comes back `lossy`. The main branch's name
- * is `mainBranchName`, known before the lines as Mermaid knows it (front matter or an init directive); a checkout of
- * a name no branch has, the main branch's aside, is `gitGraph/refused` at its line, as Mermaid refuses a branch not
- * made, and what follows goes on a branch of that name, which is none.
- *
- * The writer replays the model: each branch is made right after the commit it starts from.
+ * Mermaid `gitGraph` as a Grammar table: header (`gitGraph TB:`), `commit`, `branch`, `checkout`/`switch`, `merge`,
+ * `cherry-pick`, and `config.gitGraph` front matter.
  *
  * @since 1.0.0
  */
-import type * as Grammar from "../../Grammar.ts"
-import * as G from "../../Grammar.ts"
+import * as Grammar from "../../Grammar.ts"
 import { isRec } from "../../internal/keys.ts"
-import * as K from "../../internal/order.ts"
+import * as R from "../../internal/mermaid/index.ts"
+import type * as Layout from "../../Layout.ts"
 import * as Mermaid from "../../Mermaid.ts"
 import { GitGraph as Type } from "./index.ts"
 import type { Branch, Commit, GitGraph } from "./model.ts"
 import { plan } from "./plan.ts"
 
-type Mut<T> = { -readonly [K in keyof T]: T[K] }
-type P = Grammar.Pattern<GitGraph>
-/**
- * The branch checked out, each branch's id by name (the main branch's is `main` until front matter renames it after
- * the lines), each commit's by Mermaid id (the latest), and what has a head.
- */
-type State = { current: string; branches: Map<string, string>; commits: Map<string, string>; headed: Set<string> }
-
-const st = (cx: Grammar.Context<GitGraph>): State => {
-  const s = cx.state["gitGraph"]
-  if (isState(s)) return s
-  const name = ["config", "gitGraph", "mainBranchName"].reduce(
-    (o, k) => (isRec(o) ? o[k] : undefined),
-    cx.state["mermaid/front"]
-  )
+type Tok = readonly [string, string, boolean]
+const init = ({ front }: { readonly front: Readonly<Record<string, unknown>> }) => {
+  const name = ["config", "gitGraph", "mainBranchName"].reduce<unknown>((o, k) => (isRec(o) ? o[k] : undefined), front)
   const main = typeof name === "string" && name.trim() !== "" ? name : "main"
-  const fresh: State = { current: "main", branches: new Map([[main, "main"]]), commits: new Map(), headed: new Set() }
-  cx.state["gitGraph"] = fresh
-  return fresh
+  return {
+    title: R.opt<string>(),
+    description: R.opt<string>(),
+    direction: R.opt<Layout.Direction>(),
+    current: "main",
+    branchesList: R.arr<R.Mut<Branch>>({ id: "main" }),
+    commitsList: R.arr<R.Mut<Commit>>(),
+    branches: new Map([[main, "main"]]),
+    commits: new Map<string, string>(),
+    headed: new Set<string>()
+  }
 }
-const isState = (u: unknown): u is State => typeof u === "object" && u !== null && "headed" in u
+type State = ReturnType<typeof init>
+type Cx = Grammar.Context<State>
 
 const ID = /^[\p{L}\p{N}_.][\p{L}\p{N}_.-]*$/u
 const KEYWORDS = /^(commit|branch|checkout|switch|merge|cherry-pick|gitGraph|title|acc\w+|NORMAL|REVERSE|HIGHLIGHT)$/
-const slug = (t: string) => (ID.test(t) ? t : t.replace(/[^\p{L}\p{N}_.-]+/gu, "-").replace(/^-+|-+$/g, "") || "x")
-/** An id of its own for `text`: the text when it is one and free, else a slug numbered past those taken. */
+const KINDS: Record<string, Commit["kind"] | null> = { NORMAL: null, REVERSE: "reverse", HIGHLIGHT: "highlight" }
+const TOKEN = /\s*(?:(\w+)\s*:\s*)?("[^"]*"|[^\s":]+)/y
+const slug = (t: string) => (ID.test(t) ? t : R.dashSlug(t, "x"))
 const fresh = (text: string, taken: ReadonlyArray<{ readonly id?: string | undefined }>) => {
-  let id = slug(text)
-  for (let n = 2; taken.some((e) => e.id === id); n++) id = `${slug(text)}-${n}`
+  const base = slug(text)
+  let id = base
+  for (let n = 2; taken.some((e) => e.id === id); n++) id = `${base}-${n}`
   return id
 }
-const TOKEN = /\s*(?:(\w+)\s*:\s*)?("[^"]*"|[^\s":]+)/y
-/** A line's words after its keyword: `[key, value, quoted]`, a bare word or string keyed "". */
-const tokens = (rest: string): Array<readonly [string, string, boolean]> => {
-  const out: Array<readonly [string, string, boolean]> = []
+
+const tokens = (rest: string, cx: Cx): Array<Tok> | undefined => {
+  const out: Array<Tok> = []
   TOKEN.lastIndex = 0
   let end = 0
   for (let t = TOKEN.exec(rest); t !== null; t = TOKEN.exec(rest)) {
@@ -63,42 +53,31 @@ const tokens = (rest: string): Array<readonly [string, string, boolean]> => {
     out.push([t[1] ?? "", raw.replace(/^"([\s\S]*)"$/, "$1"), raw.startsWith("\"")])
     end = TOKEN.lastIndex
   }
-  if (rest.slice(end).trim() !== "") throw new Error(`cannot read "${rest.slice(end).trim()}"`)
-  return out
-}
-const KINDS: Record<string, Commit["kind"] | null> = { NORMAL: null, REVERSE: "reverse", HIGHLIGHT: "highlight" }
-
-const header: P = {
-  pattern: "gitGraph{rest:Rest}",
-  slots: {},
-  read: (m, v) => {
-    const d = /^\s*(LR|TB|BT)?\s*:?\s*$/.exec(String(v["rest"] ?? ""))
-    if (d === null) throw new Error(`gitGraph takes LR, TB or BT and a colon, not ${String(v["rest"]).trim()}`)
-    return d[1] === "LR" || d[1] === "TB" || d[1] === "BT" ? { ...m, layout: { ...m.layout, direction: d[1] } } : m
-  }
+  const left = rest.slice(end).trim()
+  return left !== "" ? void cx.fail(`cannot read "${left}"`) : out
 }
 
-const branchLine = (m: GitGraph, s: State, words: ReturnType<typeof tokens>): GitGraph => {
+const branchLine = (s: State, words: ReadonlyArray<Tok>, cx: Cx): void => {
   const [[, name = ""] = [], ...rest] = words
-  if (s.branches.has(name)) throw new Error(`branch ${name} exists already; check it out to go back to it`)
-  const b: Mut<Branch> = { id: fresh(name, m.branches) }
+  if (s.branches.has(name)) return cx.fail(`branch ${name} exists already; check it out to go back to it`)
+  const b: R.Mut<Branch> = { id: fresh(name, s.branchesList) }
   if (b.id !== name) b.name = name
   for (const [k, value] of rest) {
-    if (k !== "order" || !/^\d+$/.test(value)) throw new Error(`branch takes order: and a whole number, not ${k}`)
+    if (k !== "order" || !/^\d+$/.test(value)) return cx.fail(`branch takes order: and a whole number, not ${k}`)
     b.order = Number(value)
   }
   if (s.headed.has(s.current)) {
     s.headed.add(b.id)
-    Object.assign(b, { from: s.current, at: m.commits.filter((c) => c.branch === s.current).length })
+    Object.assign(b, { from: s.current, at: s.commitsList.filter((c) => c.branch === s.current).length })
   }
   s.branches.set(name, b.id)
   s.current = b.id
-  return { ...m, branches: [...m.branches, b] }
+  cx.track("branches", s.branchesList.push(b) - 1)
 }
 
-const commitLine = (m: GitGraph, s: State, kw: string, words: ReturnType<typeof tokens>): GitGraph => {
-  const c: Mut<Commit> = { branch: s.current }
-  const [tags, ref]: [Array<string>, (text: string) => string] = [[], (text) => s.commits.get(text) ?? slug(text)]
+const commitLine = (s: State, kw: string, words: ReadonlyArray<Tok>, cx: Cx): void => {
+  const c: R.Mut<Commit> = { branch: s.current }
+  const [tags, ref]: [Array<string>, (t: string) => string] = [[], (t) => s.commits.get(t) ?? slug(t)]
   let [text, kind]: [string | undefined, Commit["kind"]] = [undefined, undefined]
   for (const [k, value, quoted] of words) {
     if (kw === "merge" && k === "" && c.merge === undefined) c.merge = s.branches.get(value) ?? slug(value)
@@ -108,78 +87,57 @@ const commitLine = (m: GitGraph, s: State, kw: string, words: ReturnType<typeof 
     else if (k === "parent" && kw === "cherry-pick") c.parent = ref(value)
     else if (k === "type" && kw !== "cherry-pick" && KINDS[value] !== undefined) kind = KINDS[value] ?? undefined
     else if (kw === "commit" && (k === "msg" || (k === "" && quoted))) c.message = value
-    else throw new Error(`${kw} takes no ${k === "" ? value : `${k}: ${value}`}`)
+    else return cx.fail(`${kw} takes no ${k === "" ? value : `${k}: ${value}`}`)
   }
   if (kind !== undefined) c.kind = kind
   if (tags.length > 0) c.tags = tags
   if (text !== undefined) {
-    c.id = fresh(text, m.commits)
+    c.id = fresh(text, s.commitsList)
     if (c.id !== text) c.label = text
     s.commits.set(text, c.id)
   }
   s.headed.add(s.current)
-  return { ...m, commits: [...m.commits, c] }
+  cx.track("commits", s.commitsList.push(c) - 1)
 }
 
-const step: P = {
-  pattern: "{kw}{rest:Rest}",
-  slots: { kw: { _tag: "Word", of: ["commit", "branch", "checkout", "switch", "merge", "cherry-pick"] } },
-  read: (m, v, cx) => {
-    const [s, kw, words] = [st(cx), String(v["kw"]), tokens(String(v["rest"] ?? ""))]
-    if (kw === "branch") return branchLine(m, s, words)
-    if (kw !== "checkout" && kw !== "switch") return commitLine(m, s, kw, words)
-    const [[k = "", name = ""] = [], ...more] = words
-    if (k !== "" || more.length > 0 || name === "") throw new Error(`${kw} takes one branch name`)
-    s.current = s.branches.get(name) ?? fresh(name, m.branches)
-    if (s.branches.has(name)) return m
-    const message = `${kw} ${name} names no branch made before it, nor the main branch: Mermaid refuses it`
-    cx.report(K.problem("gitGraph/refused", "warning", "", message))
-    return m
-  }
-}
-
-/** A branch's `at` left out where it is the default: all `from` had when the branch's own first commit was made. */
-const finish = (m: GitGraph): GitGraph => ({
-  ...m,
-  branches: m.branches.map((b) => {
-    const own = m.commits.findIndex((c) => c.branch === b.id)
-    const n = m.commits.filter((c, i) => c.branch === b.from && (own < 0 || i < own)).length
+const finish = (s: State): GitGraph => ({
+  ...R.plainFront(s),
+  ...(s.direction ? { layout: { direction: s.direction } } : {}),
+  branches: s.branchesList.map((b) => {
+    const own = s.commitsList.findIndex((c) => c.branch === b.id)
+    const n = s.commitsList.filter((c, i) => c.branch === b.from && (own < 0 || i < own)).length
     if (b.at !== n) return b
     const { at: _, ...rest } = b
     return rest
-  })
+  }),
+  commits: s.commitsList
 })
 
-const quote = (t: string, report: Grammar.Report) => {
-  if (t.includes("\"")) report(K.problem("lossy", "info", "", `Mermaid holds no " in ${t}; ' stands in`))
-  return `"${t.replace(/"/g, "'").replace(/\s*\n\s*/g, " ")}"`
-}
-
-/** The model replayed: each branch made right after the commit it starts from, each commit on its branch. */
-const rows = (m: GitGraph, report: Grammar.Report): ReadonlyArray<Grammar.Row<GitGraph>> => {
+const write = (m: GitGraph, w: Grammar.Writer, report: Grammar.Report): void => {
   const p = plan(m)
-  const out: Array<Grammar.Row<GitGraph>> = []
-  const lossy = (message: string) => report(K.problem("lossy", "info", "", message))
-  const q = (t: string) => quote(t, report)
+  const lossy = (msg: string) => R.lossy({ report }, msg)
+  const q = (t: string) => {
+    if (t.includes("\"")) lossy(`Mermaid holds no " in ${t}; ' stands in`)
+    return `"${t.replace(/"/g, "'").replace(/\s*\n\s*/g, " ")}"`
+  }
   const byId = new Map(m.branches.map((b) => [b.id, b]))
   const nameOf = (id: string) => {
     const n = byId.get(id)?.name ?? id
     return /^\w([-./\w]*[-\w])?$/.test(n) && !KEYWORDS.test(n) ? n : q(n)
   }
   const textOf = (id: string) => q(m.commits.find((c) => c.id === id)?.label ?? id)
-  const put = (kw: string, rest: string) => out.push({ pattern: step, values: { kw, rest } })
   const main = m.branches[0]?.id ?? "main"
   const [made, count] = [new Set([main]), new Map<string, number>()]
   let current = main
   const go = (id: string) => {
-    if (id !== current) put("checkout", ` ${nameOf(id)}`)
+    if (id !== current) w.line(`checkout ${nameOf(id)}`)
     current = id
   }
   const make = (b: Branch, from: string) => {
     if (slug(b.name ?? b.id) !== b.id) lossy(`branch ${b.id} reads back as ${slug(b.name ?? b.id)}, from its name`)
     made.add(b.id)
     go(from)
-    put("branch", ` ${nameOf(b.id)}${b.order === undefined ? "" : ` order: ${b.order}`}`)
+    w.line(`branch ${nameOf(b.id)}${b.order === undefined ? "" : ` order: ${b.order}`}`)
     current = b.id
     after(b.id, 0)
   }
@@ -188,46 +146,50 @@ const rows = (m: GitGraph, report: Grammar.Report): ReadonlyArray<Grammar.Row<Gi
       if (!made.has(b.id) && b.from === from && (from === undefined || p.at.get(b.id) === n)) make(b, from ?? main)
     }
   }
-  after(undefined, 0)
-  after(main, 0)
-  m.commits.forEach((c) => {
-    if (!made.has(c.branch)) {
-      lossy(`branch ${c.branch} is made where its first commit is`)
-      make(byId.get(c.branch) ?? { id: c.branch }, current)
-    }
-    go(c.branch)
-    if (c.label !== undefined && slug(c.label) !== c.id) {
-      lossy(`commit ${c.id ?? c.label} reads back as ${slug(c.label)}`)
-    }
-    const [id, tags] = [c.label ?? c.id, (c.tags ?? []).map((t) => ` tag: ${q(t)}`).join("")]
-    const [own, kind] = [
-      id === undefined ? "" : ` id: ${q(id)}`,
-      c.kind === undefined ? "" : ` type: ${c.kind.toUpperCase()}`
-    ]
-    if (c.merge !== undefined) put("merge", ` ${nameOf(c.merge)}${own}${tags}${kind}`)
-    else if (c.pick !== undefined) {
-      put("cherry-pick", ` id: ${textOf(c.pick)}${c.parent === undefined ? "" : ` parent: ${textOf(c.parent)}`}${tags}`)
-    } else put("commit", `${own}${c.message === undefined ? "" : ` msg: ${q(c.message)}`}${kind}${tags}`)
-    if ((c.merge ?? c.pick) !== undefined && (c.message !== undefined || (c.pick !== undefined && own + kind !== ""))) {
-      lossy(
-        `Mermaid's ${c.merge === undefined ? "cherry-pick" : "merge"} holds no message, and a cherry-pick no id or type`
-      )
-    }
-    count.set(c.branch, (count.get(c.branch) ?? 0) + 1)
-    after(c.branch, count.get(c.branch) ?? 0)
-  })
-  for (const b of m.branches) {
-    if (made.has(b.id)) continue
-    lossy(`branch ${b.id} is made after the last commit: what it starts from comes later`)
-    make(b, current)
-  }
   const d = m.layout?.direction
-  return [{ pattern: header, values: { rest: d === "TB" || d === "BT" || d === "LR" ? ` ${d}:` : "" }, children: out }]
+  w.block(`gitGraph${d === "TB" || d === "BT" || d === "LR" ? ` ${d}:` : ""}`, () => {
+    after(undefined, 0)
+    after(main, 0)
+    for (const c of m.commits) {
+      if (!made.has(c.branch)) {
+        lossy(`branch ${c.branch} is made where its first commit is`)
+        make(byId.get(c.branch) ?? { id: c.branch }, current)
+      }
+      go(c.branch)
+      if (c.label !== undefined && slug(c.label) !== c.id) {
+        lossy(`commit ${c.id ?? c.label} reads back as ${slug(c.label)}`)
+      }
+      const [id, tags] = [c.label ?? c.id, (c.tags ?? []).map((t) => ` tag: ${q(t)}`).join("")]
+      const [own, kind] = [
+        id === undefined ? "" : ` id: ${q(id)}`,
+        c.kind === undefined ? "" : ` type: ${c.kind.toUpperCase()}`
+      ]
+      if (c.merge !== undefined) w.line(`merge ${nameOf(c.merge)}${own}${tags}${kind}`)
+      else if (c.pick !== undefined) {
+        w.line(
+          `cherry-pick id: ${textOf(c.pick)}${c.parent === undefined ? "" : ` parent: ${textOf(c.parent)}`}${tags}`
+        )
+      } else w.line(`commit${own}${c.message === undefined ? "" : ` msg: ${q(c.message)}`}${kind}${tags}`)
+      if (
+        (c.merge ?? c.pick) !== undefined && (c.message !== undefined || (c.pick !== undefined && own + kind !== ""))
+      ) {
+        lossy(
+          `Mermaid's ${
+            c.merge === undefined ? "cherry-pick" : "merge"
+          } holds no message, and a cherry-pick no id or type`
+        )
+      }
+      count.set(c.branch, (count.get(c.branch) ?? 0) + 1)
+      after(c.branch, count.get(c.branch) ?? 0)
+    }
+    for (const b of m.branches) {
+      if (made.has(b.id)) continue
+      lossy(`branch ${b.id} is made after the last commit: what it starts from comes later`)
+      make(b, current)
+    }
+  })
 }
 
-const FLAGS = ["showBranches", "showCommitLabel", "parallelCommits"] as const
-
-/** Renames the main branch, and every reference to it, for `mainBranchName`: the lines name its id `main`. */
 const rename = (m: GitGraph, name: string): GitGraph => {
   const [old, id] = [m.branches[0]?.id, slug(name)]
   const to = (x: string) => (x === old ? id : x)
@@ -245,36 +207,69 @@ const rename = (m: GitGraph, name: string): GitGraph => {
   }
 }
 
-const readFront = (m: GitGraph, path: string, value: unknown): GitGraph | undefined => {
-  const key = path.replace(/^config\.gitGraph\./, "")
-  const flag = FLAGS.find((k) => k === key)
-  if (flag !== undefined && typeof value === "boolean") return Object.assign({}, m, { [flag]: value })
-  if (key === "rotateCommitLabel" && value === false) return m
-  const [main, ...rest] = m.branches
-  if (key === "mainBranchOrder" && typeof value === "number" && main !== undefined) {
-    return { ...m, branches: [{ ...main, order: value }, ...rest] }
-  }
-  return key === "mainBranchName" && typeof value === "string" && value.trim() !== "" ? rename(m, value) : undefined
-}
-
-const writeFront = (m: GitGraph) => {
-  const main = m.branches[0]
-  const config: Record<string, unknown> = {}
-  if (main !== undefined && (main.name ?? main.id) !== "main") config["mainBranchName"] = main.name ?? main.id
-  if (main?.order !== undefined) config["mainBranchOrder"] = main.order
-  for (const k of FLAGS) if (m[k] !== undefined) config[k] = m[k]
-  return K.front(m, ["LR", "TB", "BT"], Object.keys(config).length === 0 ? undefined : { gitGraph: config })
-}
-
-export const grammar = /*#__PURE__*/ (() =>
-  G.make<GitGraph>({
+export const grammar: Grammar.Grammar<GitGraph> = /*#__PURE__*/ (() =>
+  Grammar.make<GitGraph, State>({
     keyword: "gitGraph",
-    empty: () => ({ branches: [{ id: "main" }], commits: [] }),
-    patterns: [header, ...K.titles<GitGraph>(), step],
+    init,
+    header: {
+      pattern: "gitGraph{rest:Rest}",
+      read: (s, v, cx) => {
+        const d = /^\s*(LR|TB|BT)?\s*:?\s*$/.exec(String(v["rest"] ?? ""))
+        if (!d) return cx.fail(`gitGraph takes LR, TB or BT and a colon, not ${String(v["rest"]).trim()}`)
+        if (d[1] === "LR" || d[1] === "TB" || d[1] === "BT") s.direction = d[1]
+      }
+    },
+    patterns: [
+      ...R.titles<State>(),
+      {
+        pattern: "{kw}{rest:Rest}",
+        slots: { kw: { _tag: "Word", of: ["commit", "branch", "checkout", "switch", "merge", "cherry-pick"] } },
+        read: (s, v, cx) => {
+          const [kw, words] = [String(v["kw"]), tokens(String(v["rest"] ?? ""), cx)]
+          if (!words) return
+          if (kw === "branch") return branchLine(s, words, cx)
+          if (kw !== "checkout" && kw !== "switch") return commitLine(s, kw, words, cx)
+          const [[k = "", name = ""] = [], ...more] = words
+          if (k !== "" || more.length > 0 || name === "") return cx.fail(`${kw} takes one branch name`)
+          s.current = s.branches.get(name) ?? fresh(name, s.branchesList)
+          if (!s.branches.has(name)) {
+            cx.report({
+              code: "gitGraph/refused",
+              severity: "warning",
+              at: "",
+              message: `${kw} ${name} names no branch made before it, nor the main branch: Mermaid refuses it`
+            })
+          }
+        }
+      }
+    ],
     finish,
-    readFront,
-    writeFront,
-    rows
+    front: {
+      section: "gitGraph",
+      fields: {
+        showBranches: R.bool("showBranches"),
+        showCommitLabel: R.bool("showCommitLabel"),
+        parallelCommits: R.bool("parallelCommits"),
+        rotateCommitLabel: { read: (m, v) => (v === false ? m : undefined) },
+        mainBranchName: {
+          read: (m, v) => (typeof v === "string" && v.trim() !== "" ? rename(m, v) : undefined),
+          write: (m) => {
+            const main = m.branches[0]
+            const n = main?.name ?? main?.id
+            return n && n !== "main" ? n : undefined
+          }
+        },
+        mainBranchOrder: {
+          read: (m, v) => {
+            const [main, ...rest] = m.branches
+            return typeof v === "number" && main ? { ...m, branches: [{ ...main, order: v }, ...rest] } : undefined
+          },
+          write: (m) => m.branches[0]?.order
+        }
+      },
+      write: (m) => R.orderFront(m, ["LR", "TB", "BT"])
+    },
+    write
   }))()
 
 export const mermaid = /*#__PURE__*/ Mermaid.make(Type, grammar)

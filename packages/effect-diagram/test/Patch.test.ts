@@ -3,11 +3,18 @@
  * and a deep remove unsets an optional reference while it removes the parts that must name the one that goes.
  */
 import { describe, expect, it } from "@effect/vitest"
+import * as Diagram from "effect-diagram/Diagram"
+import * as Kernel from "effect-diagram/Kernel"
+import * as Part from "effect-diagram/Part"
 import * as Patch from "effect-diagram/Patch"
 import type * as Problem from "effect-diagram/Problem"
+import * as Scene from "effect-diagram/Scene"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
+import * as PlainPatch from "../src/internal/patch.ts"
 import { example, type Model, Toy } from "./toy.ts"
+
+const blankDraw = () => Kernel.done(Scene.empty(0, 0))
 
 /** An agent's operations arrive as JSON text, so nothing has checked their form yet. */
 const agent = (text: string): Patch.Patch => JSON.parse(text)
@@ -92,6 +99,30 @@ describe("Patch.remove", () => {
     expect(Patch.remove(Toy)(model, { collection: "nodes", id: "nobody" })).toEqual([])
     expect(Patch.remove(Toy)(model, { collection: "nowhere", id: "a" })).toEqual([])
   })
+
+  it("deduplicates shared holder paths so sibling array items are never deleted", () => {
+    const Pair = Schema.Struct({
+      id: Part.Id,
+      pairs: Schema.optionalKey(Schema.Array(Schema.Struct({ from: Part.ref("nodes"), to: Part.ref("nodes") })))
+    })
+    const D = Diagram.make(Schema.Struct({ nodes: Part.collection(Pair, { role: "node" }) }), {
+      name: "pair",
+      drawing: blankDraw,
+      guide: { use: "", avoid: "", example: { nodes: [] } }
+    })
+    const m = {
+      nodes: [
+        { id: "a" },
+        { id: "b" },
+        { id: "holder", pairs: [{ from: "a", to: "a" }, { from: "b", to: "b" }] }
+      ]
+    }
+    const patch = Patch.remove(D)(m, { collection: "nodes", id: "a" })
+    expect(lines(patch)).toEqual(["remove /nodes/holder/pairs/0", "remove /nodes/a"])
+    expect(Result.getOrThrow(Patch.apply(D)(m, patch))).toEqual({
+      nodes: [{ id: "b" }, { id: "holder", pairs: [{ from: "b", to: "b" }] }]
+    })
+  })
 })
 
 describe("Patch.diff and Patch.invert", () => {
@@ -108,8 +139,43 @@ describe("Patch.diff and Patch.invert", () => {
     const patch = Patch.diff(Toy)(example, after)
     expect(patch.length).toBeLessThanOrEqual(3)
     expect(Result.getOrThrow(Patch.apply(Toy)(example, patch))).toEqual(after)
-    expect(Result.getOrThrow(Patch.apply(Toy)(after, Patch.invert(Toy)(example, patch)))).toEqual(example)
+    const inv = Result.getOrThrow(Patch.invert(Toy)(example, patch))
+    expect(Result.getOrThrow(Patch.apply(Toy)(after, inv))).toEqual(example)
     expect(Patch.diff(Toy)(example, example)).toEqual([])
+  })
+
+  it("fails instead of returning [] silently when inverting an invalid patch", () => {
+    const failed = Patch.invert(Toy)(example, [{ op: "remove", path: "/nodes/nobody" }])
+    expect(problemsOf(failed).map((p) => [p.code, p.at])).toEqual([["wrong-value", "/nodes/nobody"]])
+  })
+
+  it("treats a valid string root document as success, not an error", () => {
+    expect(PlainPatch.apply([], "before", [{ op: "replace", path: "", value: "hello" }])).toEqual({ doc: "hello" })
+    const Str = Diagram.make(Schema.String, {
+      name: "str",
+      drawing: blankDraw,
+      guide: { use: "", avoid: "", example: "init" }
+    })
+    expect(Result.getOrThrow(Patch.apply(Str)("before", [{ op: "replace", path: "", value: "hello" }]))).toBe("hello")
+  })
+
+  it("appends safely when an element is literally keyed '-'", () => {
+    const D = Diagram.make(
+      Schema.Struct({ items: Part.collection(Schema.Struct({ label: Schema.String }), { role: "item", id: "label" }) }),
+      { name: "dash", drawing: blankDraw, guide: { use: "", avoid: "", example: { items: [] } } }
+    )
+    const before = { items: [{ label: "-" }, { label: "2" }] }
+    const after = { items: [{ label: "-" }, { label: "2" }, { label: "end" }] }
+    const patch = Patch.diff(D)(before, after)
+    expect(Result.getOrThrow(Patch.apply(D)(before, patch))).toEqual(after)
+  })
+
+  it("writer keeps prior changes on a failed push instead of reverting doc", () => {
+    const w = PlainPatch.writer([], { a: 1, b: 2 })
+    expect(w.push({ op: "replace", path: ["a"], value: 9 })).toBe(true)
+    expect(w.push({ op: "remove", path: "/missing" })).toBe(false)
+    expect(w.doc()).toEqual({ a: 9, b: 2 })
+    expect(w.out).toEqual([{ op: "replace", path: "/a", value: 9 }])
   })
 })
 

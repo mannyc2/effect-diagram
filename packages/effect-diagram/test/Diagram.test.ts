@@ -4,6 +4,7 @@ import * as Diagram from "effect-diagram/Diagram"
 import * as Kernel from "effect-diagram/Kernel"
 import * as Patch from "effect-diagram/Patch"
 import * as Problem from "effect-diagram/Problem"
+import * as Scene from "effect-diagram/Scene"
 import * as Text from "effect-diagram/Text"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import { Pie } from "effect-diagram/types/pie"
@@ -164,9 +165,61 @@ describe("Diagram.salvage", () => {
     expect(salvaged.problems.map((p) => p.code)).toEqual(["missing-field"])
   })
 
-  it("starts from the guide's example, emptied, when the input is no model at all", () => {
+  it("starts from the guide's example, emptied, when the input is no model at all, and reports a problem", () => {
     const salvaged = Diagram.salvage(Toy)("not a diagram")
     expect(salvaged.model).toEqual({ title: "Review", nodes: [], edges: [], groups: [], notes: [] })
     expect(salvaged.applied[0]).toMatchObject({ op: "replace", path: "" })
+    expect(salvaged.problems.map((p) => [p.code, p.at])).toEqual([["wrong-value", ""]])
+    const fromNull = Diagram.salvage(Flowchart)(null)
+    expect(fromNull.problems.map((p) => [p.code, p.at])).toEqual([["wrong-value", ""]])
+  })
+
+  it("removes newly dangling edges after repair drops an invalid node", () => {
+    const broken = {
+      nodes: [{ id: "bad", label: 123 }, { id: "ok" }],
+      edges: [{ from: "bad", to: "ok" }]
+    }
+    const salvaged = Diagram.salvage(Toy)(broken)
+    expect(salvaged.model.nodes.map((n) => n.id)).toEqual(["ok"])
+    expect(salvaged.model.edges).toEqual([])
+    expect(Diagram.problems(Toy)(salvaged.model).filter(Problem.isError)).toEqual([])
+  })
+
+  it("stops numeric part id '2' from hijacking duplicate-id index-fallback fixes", () => {
+    const broken = { nodes: [{ id: "a" }, { id: "2" }, { id: "a" }], edges: [] }
+    const found = Diagram.problems(Toy)(broken)
+    expect(found.map((p) => [p.code, p.at])).toEqual([["duplicate-id", "/nodes/#2"]])
+    const fixed = Result.getOrThrow(Patch.applyUnknown(Toy)(broken, Problem.fixes(found)))
+    expect(fixed.nodes.map((n) => n.id)).toEqual(["a", "2", "a-2"])
+    expect(Diagram.salvage(Toy)(broken).model.nodes.map((n) => n.id)).toEqual(["a", "2", "a-2"])
+  })
+
+  it("preserves unknown-field warnings inside discriminated union members and flags cross-collection id collisions", () => {
+    const extra = { ...input, notes: [{ type: "text", id: "n1", text: "hi", txet: "typo" }] }
+    expect(Diagram.problems(Toy)(extra).map((p) => [p.code, p.severity, p.at])).toEqual([
+      ["unknown-field", "warning", "/notes/n1/txet"]
+    ])
+    const clash = { nodes: [{ id: "shared" }], edges: [], groups: [{ id: "shared" }] }
+    const found = Diagram.problems(Toy)(clash)
+    expect(found.map((p) => [p.code, p.at])).toEqual([["duplicate-id", "/groups/shared"]])
+    const fixed = Result.getOrThrow(Patch.applyUnknown(Toy)(clash, Problem.fixes(found)))
+    expect([fixed.nodes.map((n) => n.id), fixed.groups?.map((g) => g.id)]).toEqual([["shared"], ["shared-2"]])
+  })
+
+  it("enforces matching lines and widths lengths in Scene.schema Text marks", () => {
+    const base = Scene.empty(100, 40)
+    const badText: Scene.Text = {
+      _tag: "Text",
+      id: "t",
+      role: "label",
+      x: 0,
+      y: 0,
+      lines: ["a", "b"],
+      widths: [10],
+      font: { family: "sans-serif", size: 12 },
+      anchor: "start"
+    }
+    expect(Schema.is(Scene.schema)({ ...base, marks: [badText] })).toBe(false)
+    expect(Schema.is(Scene.schema)({ ...base, marks: [{ ...badText, widths: [10, 10] }] })).toBe(true)
   })
 })

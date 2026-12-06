@@ -6,29 +6,27 @@
  * @since 1.0.0
  */
 import * as Schema from "effect/Schema"
-import * as Diagram from "../../Diagram.ts"
+import * as M from "../../internal/model.ts"
 import * as Part from "../../Part.ts"
 
 /** Mermaid's six bracket shapes; no shape draws a branch as a pill and a leaf as its words. */
 export const Shape = /*#__PURE__*/ Schema.Literals(["rounded", "square", "circle", "cloud", "bang", "hexagon"])
 
 export const Node = /*#__PURE__*/ (() =>
-  Schema.Struct({
-    id: Part.Id,
-    label: Schema.optionalKey(Schema.String),
-    parent: Schema.optionalKey(Part.ref("nodes", { parent: true })),
-    shape: Schema.optionalKey(Shape),
+  M.struct({
+    ...M.groupFields("nodes"),
+    shape: M.opt(Shape),
     /** An icon name (`fa fa-book`); kept and written back, not drawn. */
-    icon: Schema.optionalKey(Schema.String),
-    class: Schema.optionalKey(Schema.String)
-  }).annotate({ identifier: "MindmapNode", description: "An idea: a root, or a branch of its parent" }))()
+    icon: M.str,
+    class: M.str
+  }, ["MindmapNode", "An idea: a root, or a branch of its parent"]))()
 
-export const Model = /*#__PURE__*/ (() =>
-  Schema.Struct({
-    ...Diagram.fields,
-    nodes: Part.collection(Node, { role: "node", label: "label" }),
+const _Model = /*#__PURE__*/ (() =>
+  M.model({
+    nodes: Part.collection(Node, { role: "node", label: "label", order: true }),
     /** Where a node's words wrap, in px (Mermaid's `maxNodeWidth`); absent, the look's wrap. */
-    maxNodeWidth: Schema.optionalKey(Schema.Finite.check(Schema.isBetween({ minimum: 1, maximum: 2000 })))
-  }).check(Part.acyclic("nodes", "parent")).annotate({ identifier: "Mindmap", title: "Mind map" }))()
+    maxNodeWidth: M.px(1, 2000)
+  }, { identifier: "Mindmap", title: "Mind map" }).check(Part.acyclic("nodes", "parent")))()
 
-export type Mindmap = typeof Model.Type
+export interface Mindmap extends M.Of<typeof _Model> {}
+export const Model: Schema.Codec<Mindmap, unknown> = _Model

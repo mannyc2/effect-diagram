@@ -44,7 +44,7 @@ export const spec = define<PageProps<never>>()({
   frame: 520,
   demo: (h, { width }) =>
     Page(h, {
-      current: "/",
+      current: "/examples",
       built: "Built from commit 174ec645 on 2026-12-06.",
       width,
       children: [width === "page" ? "The page's column, 1,240 px at most." : "The page's full width."]

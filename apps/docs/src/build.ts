@@ -4,7 +4,8 @@
  * drawings are SVG. Only islands hydrate (the gallery's search, the playground, a type page's room, a board): each
  * renders as its own keyed root, spliced into the place its page left, with its state in a script beside it (or, for
  * an island that starts on first use, in a file the place names), and its generated entry is bundled by Bun with the
- * production condition (no devtools).
+ * production condition (no devtools). The pages built from the design system (src/ui: /examples and /design) load
+ * its stylesheet, assets/ui.css, and plain-DOM scripts of their own.
  *
  * dist/pages.json maps each page to the files it loads, for the bytes gate (bench/gates/bytes.ts --docs).
  */
@@ -24,6 +25,7 @@ import * as Character from "./character/pages.ts"
 import { designPages, FramePage, frames } from "./designPage.ts"
 import { altOf, at, drawAlso, drawBlocks, type Drawing, forms, type Prepared, prepareExample, widths } from "./draw.ts"
 import { custom, type Example, formats, type From, ownTypeName } from "./Example.ts"
+import { type Card, examplesMd, ExamplesPage, path as examplesPath, playHref, rounds } from "./examplesPage.ts"
 import { appDir, examples as loadExamples, read } from "./files.ts"
 import * as Board from "./islands/Board.ts"
 import * as CurveGuess from "./islands/CurveGuess.ts"
@@ -267,6 +269,7 @@ const splice = (html: string, islands: ReadonlyArray<Island>): string => {
   return out
 }
 
+/** The drawings' face, preloaded on a page that draws inline: an image of a drawing (an `<img>`) cannot use it. */
 const fontPreload = `<link rel="preload" href="/assets/fonts/geist-sub.woff2" as="font" type="font/woff2" crossorigin>`
 
 /** Two boxes and an arrow, in the page itself, so no page asks for /favicon.ico. */
@@ -290,7 +293,7 @@ const document = (page: HtmlServer.Rendered<unknown>, islands: ReadonlyArray<Isl
     `<meta name="color-scheme" content="light dark">`,
     page.head,
     `<link rel="stylesheet" href="/${route.stylesheet ?? "assets/site.css"}">`,
-    fontPreload,
+    ...(page.html.includes(`class="ed-root`) ? [fontPreload] : []),
     icon,
     ...(route.md === undefined ? [] : [`<link rel="alternate" type="text/markdown" href="${route.md}">`]),
     ...route.entries.map((e) => `<script type="module" src="/assets/${e}.js"></script>`),
@@ -304,6 +307,10 @@ const document = (page: HtmlServer.Rendered<unknown>, islands: ReadonlyArray<Isl
     ""
   ].join("\n")
 }
+
+/** The design system's stylesheet, and the HTML of every page that loads it, whose classes it must all style. */
+const uiSheet = "assets/ui.css"
+const onUi: Array<string> = []
 
 /** How every page renders: once, on the server, never hydrated. */
 const once = { budget: 0, static: true } as const
@@ -327,6 +334,7 @@ const emit = async (
     file: route.file,
     md: `/${md}`,
     entries: route.entries,
+    stylesheet: route.stylesheet,
     character: cast !== undefined
   }
   const page = await run(rendering)
@@ -343,6 +351,7 @@ const emit = async (
   write(route.file, html)
   write(md, route.mdText)
   routes.push(r)
+  if (r.stylesheet === uiSheet) onUi.push(html)
 }
 
 const drawingsOf = (b: Built): Drawing => ({ _tag: "forms", forms: b.forms })
@@ -538,6 +547,43 @@ await emit(
   Character.galleryFacts
 )
 
+// The examples page: every drawn example on a card, on the design system's stylesheet. The cards come in rounds
+// (examplesPage.ts): within a type, by level, then in the catalog's order, which is the author's.
+
+const masonry = entry("masonry", `import "../src/islands/masonry.ts"\n`)
+const cards: ReadonlyArray<Card> = rounds(
+  [...built].sort((a, b) =>
+    a.example.level - b.example.level || place(a) - place(b) || a.example.title.localeCompare(b.example.title)
+  ),
+  (b) => b.key
+).map((b) => {
+  const e = b.example
+  const scene = b.at[0]!.drawn.scene
+  return {
+    id: e.id,
+    title: e.title,
+    story: e.story,
+    type: b.key,
+    typeName: nameOf(b.key),
+    href: playHref(e.id, e.format, b.key),
+    src: `/e/${e.id}.svg`,
+    width: Math.round(scene.width),
+    height: Math.round(scene.height),
+    alt: altOf(b.prepared)
+  }
+})
+await emit(
+  {
+    path: examplesPath,
+    file: "examples.html",
+    entries: [masonry, entry("examples", `import { start } from "../src/islands/examples.ts"\nstart()\n`)],
+    stylesheet: uiSheet,
+    mdText: examplesMd(cards)
+  },
+  HtmlServer.renderToHtml(ExamplesPage({ commit: site.commit, day: site.day, effect: site.effect }, cards), {}, once),
+  []
+)
+
 /** A type's reader for the playground, a module of its own that its entry imports when a text names the type. */
 const playType = (key: Key): string => {
   const name = `play-${key}`
@@ -552,7 +598,7 @@ await emit(
     entries: [
       entry(
         "play",
-        `import { asked, onFirstUse } from "../src/islands/load.ts"\nconst loaders = {\n  read: () => import("../src/islands/PlayRead.ts"),\n  types: {\n${
+        `import { asked, onFirstUse } from "../src/islands/load.ts"\nimport { fromExample } from "../src/islands/playExample.ts"\nawait fromExample()\nconst loaders = {\n  read: () => import("../src/islands/PlayRead.ts"),\n  types: {\n${
           keys.map((k) => `    ${JSON.stringify(k)}: () => import("./${playType(k)}.ts")`).join(",\n")
         }\n  }\n}\nonFirstUse("Play", asked(${
           JSON.stringify(Play.searchKeys)
@@ -570,13 +616,12 @@ await emit(
 // no `.md` twin and no place in llms.txt. A component that holds a page's landmarks is drawn as a page of its own,
 // a frame, which no route lists. Every class a page writes is one the stylesheet styles, or the library's.
 
-const masonry = entry("masonry", `import "../src/islands/masonry.ts"\n`)
 const designed: Array<string> = []
 const designRoute = (path: string, file: string, html: string): Route => ({
   path,
   file,
   entries: html.includes(`class="masonry"`) ? [masonry] : [],
-  stylesheet: "assets/ui.css"
+  stylesheet: uiSheet
 })
 for (const d of designPages({ commit: site.commit, day: site.day, effect: site.effect })) {
   const page = await run(HtmlServer.renderToHtml(d.page, {}, once))
@@ -601,7 +646,7 @@ const listed = (path: string, title: string, about: string): Listed => ({ path, 
 write(
   "llms.txt",
   llms([
-    { name: "Start", pages: [listed("/index.md", "Examples", "every example, drawn or planned")] },
+    { name: "Start", pages: [listed("/examples.md", "Examples", "every example by type, each with its text")] },
     { name: "Guides", pages: guides.map(({ doc }) => listed(`/g/${doc.id}.md`, doc.title, doc.lede)) },
     { name: "Types", pages: typeDocs.map((d) => listed(`/t/${d.id}.md`, d.title, d.lede)) },
     { name: "Examples", pages: built.map((b) => listed(`/e/${b.example.id}.md`, b.example.title, b.example.story)) },
@@ -652,13 +697,17 @@ const minify = (text: string): string =>
 write("assets/site.css", minify(read("src/style.css")))
 // The design system's stylesheet: the foundations, the page's ground, then each component's own, in /design's order.
 const ui = minify([Tokens.css(), read("src/ui/base.css"), ...specs.map((s) => read(`src/ui/${s.name}.css`))].join("\n"))
-write("assets/ui.css", ui)
+write(uiSheet, ui)
 const styled = new Set([...ui.matchAll(/\.(-?[a-z_][\w-]*)/g)].map((m) => m[1]!))
 const stray = [
-  ...new Set(designed.flatMap((html) => [...html.matchAll(/\bclass="([^"]*)"/g)].flatMap((m) => m[1]!.split(/\s+/))))
+  ...new Set(
+    [...onUi, ...designed].flatMap((html) =>
+      [...html.matchAll(/\bclass="([^"]*)"/g)].flatMap((m) => m[1]!.split(/\s+/))
+    )
+  )
 ]
   .filter((c) => c !== "" && !styled.has(c) && !c.startsWith("ed-"))
-if (stray.length > 0) throw new Error(`the design pages write classes ui.css never styles: ${stray.join(", ")}`)
+if (stray.length > 0) throw new Error(`pages on ui.css write classes it never styles: ${stray.join(", ")}`)
 mkdirSync(join(dist, "assets/fonts"), { recursive: true })
 for (const font of ["geist-sub.woff2", "geist-latin.woff2", "geist-mono-latin.woff2"]) {
   copyFileSync(join(repo, "packages/effect-diagram/fonts", font), join(dist, "assets/fonts", font))

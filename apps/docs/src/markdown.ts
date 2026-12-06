@@ -123,7 +123,8 @@ export const playMd = (formats: ReadonlyArray<string>): string =>
     "> Text in, the drawing and its problems out, as you type.",
     `It reads ${formats.join(", ")}. Mermaid and the line form name their type in their first word; JSON names it ` +
     "as `{ \"type\": ..., \"model\": ... }`, or by the type picked beside the text.",
-    "Its address holds the text: `/play?format=mermaid&text=...`. Each example's sheet links here with its text."
+    "Its address holds the text: `/play?format=mermaid&text=...`. An example's sheet links here with its text, and " +
+    "the examples page with its id (`/play?example=<id>`), whose text the playground fetches from `/e/<id>.mmd`."
   ].join("\n\n") + "\n"
 
 export interface Listed {

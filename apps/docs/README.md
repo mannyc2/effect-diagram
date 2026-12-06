@@ -82,20 +82,28 @@ drawings, `bun run test --project docs -u` writes them again, and the diff shows
 `test/pages.test.ts` renders the guide and the type pages, decodes their documents and finds every anchor on the page.
 `test/search.test.ts` covers the gallery's search, and `test/alt.test.ts` its cards' alt text.
 `test/room.test.ts` covers the room's morph on the flowchart's forms.
-`test/design.test.ts` holds the design system to its contract (below).
+`test/design.test.ts` holds the design system to its contract (below), and `test/examplesPage.test.ts` the examples
+page: its cards' order and links, its type picker, and its script's filtering in happy-dom.
 The character's tests are below.
 
 ## The pages
 
-| Route       | What it is                                                                                |
-| ----------- | ----------------------------------------------------------------------------------------- |
-| `/`         | The gallery: search with `type:` `from:` `feature:` `level:` `is:`, and every planned row |
-| `/e/<id>`   | An example: its drawing, its exact text, its data, where it comes from, what was found    |
-| `/t/<type>` | A type: what it draws, its parts, its Mermaid, its forms at 390 and 1440, its codes       |
-| `/g/plain`  | The plain guide                                                                           |
-| `/play`     | Text in, the drawing and its problems out, as you type                                    |
+| Route       | What it is                                                                                     |
+| ----------- | ---------------------------------------------------------------------------------------------- |
+| `/`         | The old gallery: search with `type:` `from:` `feature:` `level:` `is:`, and every planned row  |
+| `/examples` | Every drawn example on a card, with a search and a type picker; a card opens the playground    |
+| `/e/<id>`   | An example's sheet: its drawing, its exact text, its data, where it comes from, what was found |
+| `/t/<type>` | A type: what it draws, its parts, its Mermaid, its forms at 390 and 1440, its codes            |
+| `/g/plain`  | The plain guide                                                                                |
+| `/play`     | Text in, the drawing and its problems out, as you type                                         |
+| `/design`   | The design system (below): internal, with no `.md` twin                                        |
 
-Each route has a `.md` twin (`/e/<id>.md`), and `/llms.txt` lists them.
+Each route but /design's has a `.md` twin (`/e/<id>.md`), and `/llms.txt` lists them.
+
+The site is being rebuilt from the design system, a page at a time: /examples is, and `/` becomes a new homepage
+next. A card on /examples opens its example in the playground (`/play?example=<id>`), never its sheet; the sheets
+stay until the guides hold what only they show (the boards an example with `drag` draws, the timing island, and the
+character's tours of seven of them), and links that went to a sheet go to `/examples#<id>` and its `.md` twin.
 
 Guides and type pages are page documents (`src/Page.ts`): blocks with ids, which step 14's JSON Patch edits. A
 drawing's marks carry `data-mark`, so `<block>#<part>` points at a part of a drawing. A guide's code block names the
@@ -103,11 +111,11 @@ file it shows (`runs`), and the tests run that file, so the code on the page is 
 
 ## The design system
 
-The pages being redesigned are built from `src/ui`: the foundations (`tokens.ts`: colours in both schemes, type,
-space, corners, shadows, motion), a ground stylesheet (`base.css`, which styles elements and no class), and a
-component per module, each beside its own stylesheet (`Button.ts`, `Button.css`). The build writes them, in that
-order, into `assets/ui.css`; the pages built from them load it instead of `site.css`, which the other pages keep
-until they are rebuilt.
+The pages being redesigned (/examples so far) are built from `src/ui`: the foundations (`tokens.ts`: colours in both
+schemes, type, space, corners, shadows, motion), a ground stylesheet (`base.css`, which styles elements and no
+class), and a component per module, each beside its own stylesheet (`Button.ts`, `Button.css`). The build writes
+them, in that order, into `assets/ui.css`; the pages built from them load it instead of `site.css`, which the other
+pages keep until they are rebuilt. They share `src/shell.ts`: the head, and the footer's sentence on the build.
 
 `/design` presents it, as its own documentation: the foundations, drawn with the custom properties themselves, then
 a page for each component (`/design/<name>`) that draws it in every value of every variant, its examples and its
@@ -130,8 +138,8 @@ export const spec = define<ButtonProps>()({
 
 A variant is a prop whose values are a finite set (string literals or a boolean), and its values go in a data
 attribute (`data-variant="quiet"`), never in a class. The type check refuses a spec whose `variants` leave a value
-out; a finite prop that is content rather than a look (a button's icon, a card's type) is named in `data` instead. Drawings that use
-a real example come from `src/ui/samples.ts`, which draws a few examples the first time a page asks.
+out; a finite prop that is content rather than a look (a button's icon, a card's type) is named in `data` instead.
+Drawings that use a real example come from `src/ui/samples.ts`, which draws a few examples the first time a page asks.
 
 `test/design.test.ts` holds the rest:
 
@@ -147,7 +155,7 @@ a real example come from `src/ui/samples.ts`, which draws a few examples the fir
 - Every value of every variant draws differently.
 - Nothing the docs have banned is drawn: no `·` or `•` between bits of metadata, no words set in capitals.
 
-The build checks one more thing: every class a /design page writes is one `ui.css` styles, or the library's (`ed-*`).
+The build checks one more thing: every class a page on `ui.css` writes is one it styles, or the library's (`ed-*`).
 
 `Masonry` lays cards in columns with no holes. CSS does it where the browser has `display: grid-lanes`; elsewhere
 `src/islands/masonry.ts` (plain DOM, loaded by a page that has one) spans each card over one-pixel rows, and the grid
@@ -155,10 +163,10 @@ puts it in the shortest column.
 
 ## What hydrates
 
-Pages render once, on the server, and ship no script of their own: every drawing is SVG. Four things hydrate: the
+Pages render once, on the server, and ship no script of their own: every drawing is SVG. Four things hydrate: the old
 gallery's search, the playground, a type page's room slider and a board (an example with `drag`, drawn at the sheet's
-960 px column). Each renders as its own root inside its place on the page (`data-island`). Its entry is bundled with
-the `production` condition, so Effect UI's development code never ships.
+960 px column). Each renders as its own root inside its place on the page (`data-island`). Its entry is bundled with the
+`production` condition, so Effect UI's development code never ships.
 
 A board hydrates at once, its state in a script beside it. The other three start on first use (`src/islands/load.ts`):
 the page loads a loader of under 1 KB, and the island's code and its state (a file the place names in `data-state`)
@@ -167,6 +175,14 @@ load when a reader first focuses or presses one of its controls, or at once when
 slides meanwhile is kept. The room's forms are drawn at build time, so it ships no drawing code, and the playground
 loads a type's reader when a text first names that type (`src/readers.ts`). Each group of entries is bundled on its
 own (the boards together, each first-use island alone), so no island's chunks split the boards'.
+
+The pages built from the design system hydrate nothing: what moves on them is plain DOM, with no Effect. On
+/examples, `src/islands/examples.ts` runs the search and the type picker over the cards, keeping what is asked in the
+address (`/examples?q=oauth&type=sequence`), and `src/islands/masonry.ts` places the cards; before they run, the
+search is a form, each type a link, and the page shows every card. The type picker's menu is the browser's popover,
+which opens with no script. A card's drawing is an image of its SVG (`/e/<id>.svg`), loaded as it nears the screen; an
+image cannot use the page's fonts, so it draws its words in the system's sans-serif. A card links the playground by the
+example's id, and the playground's loader fetches the text (`src/islands/playExample.ts`) before it reads the address.
 
 The room cuts from form to form until its slider first moves. Then it loads the morph (`src/islands/RoomMorph.ts`,
 plain DOM, bundled on its own as `assets/room-morph.js`) and the page's forms (a JSON file the build writes, each
@@ -196,13 +212,13 @@ character` runs `scripts/frame.ts` against `character.frame` in `bench/budgets.j
 ## Bytes
 
 Each page has a row in `bench/budgets.json` under `docs.pages`, which `bun run bytes` checks. A page's bytes are its
-HTML, its stylesheet (`site.css`, or `ui.css` on /design's pages) and the scripts it loads (each entry and its static imports), gzipped at level 6 and summed; fonts
-and thumbnails are not counted, nor an island's code and state that load on its first use (`dist/pages.json` lists
-that code as the page's `later`, and the gate searches it for Effect UI's development code all the same). A new
-page's row is its first measurement plus 10%: `bun run bytes --docs-rows` writes it, and lowers a row its page beats
-to the same figure. A row falls freely, and rises only through a FRICTION.md entry with the measurement. The scripts no
-page loads up front have their own rows under `docs.chunks`: the character's chunk, after idle, and the room's morph,
-on first use. The build bundles each on its own, the character with its own copy of Effect and the morph with the
-little of the library it needs. Bundled with the pages' entries, the character would split the chunks the islands
-share and add to every island page's first load, and the morph would split the room's and put a preload map in the
-loader every type page loads.
+HTML, its stylesheet (`site.css`, or `ui.css` on the pages built from the design system) and the scripts it loads (each
+entry and its static imports), gzipped at level 6 and summed; fonts and thumbnails are not counted, nor an island's code
+and state that load on its first use (`dist/pages.json` lists that code as the page's `later`, and the gate searches it
+for Effect UI's development code all the same). A new page's row is its first measurement plus 10%: `bun run bytes
+--docs-rows` writes it, and lowers a row its page beats to the same figure. A row falls freely, and rises only through a
+FRICTION.md entry with the measurement. The scripts no page loads up front have their own rows under `docs.chunks`: the
+character's chunk, after idle, and the room's morph, on first use. The build bundles each on its own, the character with
+its own copy of Effect and the morph with the little of the library it needs. Bundled with the pages' entries, the
+character would split the chunks the islands share and add to every island page's first load, and the morph would split
+the room's and put a preload map in the loader every type page loads.

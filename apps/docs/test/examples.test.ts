@@ -52,6 +52,10 @@ describe("the set", () => {
     expect(all.filter((e) => e.problems?.includes("scrolls")).map((e) => e.id)).toEqual([])
   })
 
+  it("names each example with a plain slug, which the playground fetches its text by (islands/playExample.ts)", () => {
+    expect(all.map((e) => e.id).filter((id) => !/^[a-z0-9][a-z0-9-]*$/.test(id))).toEqual([])
+  })
+
   it("draws only data committed under examples/data", () => {
     for (const e of all) {
       for (const d of e.data ?? []) expect(d.file, e.id).toMatch(/^[\w.-]+\.(json|csv|txt)$/)

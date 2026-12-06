@@ -70,7 +70,7 @@ const shell = (h: H, site: Site, ...main: ReadonlyArray<View.Content<never>>) =>
     h.header.attrs({ class: "top" }).children(
       h.a.attrs({ href: "/", class: "brand" }).children("effect-diagram"),
       h.nav.attrs({ "aria-label": "Site" }).children(
-        h.a.attr("href", "/").children("Examples"),
+        h.a.attr("href", "/examples").children("Examples"),
         h.a.attr("href", "/g/plain").children("Guide"),
         h.a.attr("href", "/play").children("Playground")
       )
@@ -235,7 +235,7 @@ export const SheetPage = (site: Site, input: SheetInput) => {
         h,
         site,
         h.main.attrs({ class: "sheet" }).children(
-          h.p.attrs({ class: "back" }).children(h.a.attr("href", "/").children("All examples")),
+          h.p.attrs({ class: "back" }).children(h.a.attr("href", "/examples").children("All examples")),
           h.h1(e.title),
           h.p.attrs({ class: "story" }).children(e.story),
           h.p.attrs({ class: "sub" }).children(

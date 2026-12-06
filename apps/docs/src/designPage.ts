@@ -4,10 +4,8 @@
  * examples, and its props. The registry (ui/registry.ts) says what there is, so a component cannot be left off.
  * Internal: no link leads here, and the pages ask not to be indexed.
  */
-import * as Schema from "effect/Schema"
-import { Head } from "effect/ui"
 import type { View } from "effect/ui"
-import { Html, HtmlHead } from "effect/ui/html"
+import { type Built, builtSentence, page as shellPage } from "./shell.ts"
 import { type Content, firsts, type Group, groups, type H, type Spec } from "./ui/Design.ts"
 import { DocsLayout } from "./ui/DocsLayout.ts"
 import { Hero } from "./ui/Hero.ts"
@@ -20,15 +18,7 @@ import { Table } from "./ui/Table.ts"
 import { Token, Tokens } from "./ui/Token.ts"
 import * as tokens from "./ui/tokens.ts"
 
-/** What the footer says the pages were built from. */
-export interface Built {
-  readonly commit: string
-  readonly day: string
-  readonly effect: string
-}
-
-const builtSentence = (b: Built): string =>
-  `Built from commit ${b.commit} on ${b.day}, with Effect ${b.effect}. Every drawing on these pages is the library's.`
+export type { Built } from "./shell.ts"
 
 /** A drawing's choice of every variant, as code: `variant="primary" size="md"`. */
 const said = (choice: Readonly<Record<string, string | boolean>>): string =>
@@ -79,18 +69,9 @@ export const FramePage = (f: Frame) =>
 
 // THE PAGES --------------------------------------------------------------------------------------------------------
 
+/** A design page: internal, so it asks search engines to pass. */
 const page = (name: string, title: string, description: string, view: (h: H) => Content) =>
-  Html.component({ name, model: Schema.Null, message: Schema.Never }).make({
-    init: () => null,
-    update: ($) => $.model,
-    head: () => [
-      Head.title(title),
-      HtmlHead.lang("en"),
-      HtmlHead.meta({ name: "description", content: description }),
-      HtmlHead.meta({ name: "robots", content: "noindex" })
-    ],
-    view
-  })
+  shellPage(name, title, description, view, { indexed: false })
 
 const nav = (h: H, current: string) =>
   SideNav(h, {

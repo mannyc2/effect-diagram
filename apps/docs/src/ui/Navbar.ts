@@ -13,7 +13,7 @@ export interface Link {
 
 /** The site's sections, in the bar's order. */
 export const sections: ReadonlyArray<Link> = [
-  { href: "/", label: "Examples" },
+  { href: "/examples", label: "Examples" },
   { href: "/g/plain", label: "Guide" },
   { href: "/play", label: "Playground" }
 ]
@@ -58,5 +58,5 @@ export const spec = define<NavbarProps<never>>()({
   },
   stage: "stretch",
   frame: 160,
-  demo: (h) => Navbar(h, { links: sections, current: "/" })
+  demo: (h) => Navbar(h, { links: sections, current: "/examples" })
 })

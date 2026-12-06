@@ -1,27 +1,30 @@
 /**
- * /examples: every drawn example on a card, in columns with no holes (ui/Masonry.ts), under a search and a type
- * picker. A card opens its example in the playground, which reads its text from the file beside the drawing
- * (islands/playExample.ts); an example of a type of its own, which the playground does not draw, goes nowhere.
+ * The examples' pages: one for each area (areas.ts), the first at /examples, each under the same title and the tabs
+ * that lead to the others. An area's page draws one of its examples large, re-forming to the width it has, then
+ * each of its types in turn: the type's name and what it is for, and its examples on cards in columns with no holes
+ * (ui/Masonry.ts). A card opens its example in the playground, which fetches its text (islands/playExample.ts); an
+ * example of a type of its own, which the playground does not draw, goes nowhere.
  *
- * The cards come in rounds: each type's first example, then each type's second, and so on, the types with the most
- * examples first, so the page opens on every type at once rather than on a run of one. The search and the picker
- * work in place once islands/examples.ts is in; before it, the search is a form, each type a link, and the page
- * shows every card. Its `.md` twin lists every example by type, each linking to its own twin.
+ * Each page's `.md` twin lists its examples by type, each linking to the example's own twin; the first page's lists
+ * every area's, as the index of them all.
  */
-import type { Key } from "./keys.ts"
+import type * as Scene from "effect-diagram/Scene"
+import { Responsive } from "effect-diagram/ui"
+import { type Area, areaPath, areas, tabsId, type TypeKey } from "./areas.ts"
 import { type Built, builtSentence, page } from "./shell.ts"
+import { Button } from "./ui/Button.ts"
 import type { H } from "./ui/Design.ts"
 import { ExampleCard } from "./ui/ExampleCard.ts"
-import { Filters } from "./ui/Filters.ts"
+import { Figure } from "./ui/Figure.ts"
 import { Hero } from "./ui/Hero.ts"
 import { Masonry } from "./ui/Masonry.ts"
-import { Note } from "./ui/Note.ts"
 import { Page } from "./ui/Page.ts"
 import { tallest } from "./ui/samples.ts"
-import { SearchField } from "./ui/SearchField.ts"
-import { type Choice, typeChoices, TypePicker } from "./ui/TypePicker.ts"
+import { Section } from "./ui/Section.ts"
+import { areaTabs, TabNav } from "./ui/TabNav.ts"
+import { TypeIcon } from "./ui/TypeIcon.ts"
 
-export const path = "/examples"
+export { playHref } from "./playLink.ts"
 
 /** An example as its card draws it. */
 export interface Card {
@@ -29,8 +32,7 @@ export interface Card {
   readonly title: string
   /** Its first sentence or two, for the `.md` twin. */
   readonly story: string
-  readonly type: Key | "custom"
-  readonly typeName: string
+  readonly type: TypeKey
   /** The playground with its text, or nothing for a type of its own. */
   readonly href?: string | undefined
   /** Its drawing at a phone's width, as a file (`/e/<id>.svg`), and that drawing's size. */
@@ -41,102 +43,135 @@ export interface Card {
   readonly alt: string
 }
 
-/** The playground with an example's text: it names the example, and the playground fetches its text. */
-export const playHref = (id: string, format: string, type: Key | "custom"): string | undefined =>
-  type === "custom"
-    ? undefined
-    : `/play?format=${format}${format === "mermaid" ? "" : `&type=${type}`}&example=${id}`
-
-/**
- * The cards in rounds: each type's first, then each type's second, and so on, the types with the most first (in
- * the order they first come, when two have as many). Each type's own keep the order they came in.
- */
-export const rounds = <A>(items: ReadonlyArray<A>, typeOf: (a: A) => string): ReadonlyArray<A> => {
-  const byType = new Map<string, Array<A>>()
-  for (const item of items) {
-    const t = typeOf(item)
-    byType.set(t, [...(byType.get(t) ?? []), item])
-  }
-  const types = [...byType.values()].sort((a, b) => b.length - a.length)
-  const longest = types[0]?.length ?? 0
-  return Array.from({ length: longest }, (_, round) => types.flatMap((list) => list.slice(round, round + 1))).flat()
+/** A type as an area's page heads its examples: its name, what it is for, and where to read about it. */
+export interface TypeHead {
+  readonly key: TypeKey
+  readonly name: string
+  readonly use: string
+  readonly more: { readonly href: string; readonly label: string }
 }
 
-/** How many cards' drawings load at once rather than when they near the screen: about the first screenful. */
-const eager = 6
+/** A drawing's forms, as `Responsive` takes them: each from the width it starts at. */
+export type Forms = ReadonlyArray<{ readonly from: number; readonly scene: Scene.Scene }>
+
+/** What an area's page shows. */
+export interface AreaContent {
+  readonly area: Area
+  /** The example drawn large, and its forms at the widths its plate has. */
+  readonly featured: { readonly card: Card; readonly forms: Forms }
+  /**
+   * Its types in its order, each with all its examples, the featured one too, whose card the page leaves out (and
+   * a type with no other example with it).
+   */
+  readonly types: ReadonlyArray<{ readonly head: TypeHead; readonly cards: ReadonlyArray<Card> }>
+}
+
+/** The most room a featured drawing has: the page's 1,240 px, less the plate's padding (ui/Figure.css). */
+export const plateWidest = 1176
+
+/**
+ * The widths beyond the library's own forms that a featured drawing is drawn at: a tablet's plate, and the page's
+ * widest but for a laptop's last few pixels. A chart has one form, drawn as narrow as it can be, where a plate has
+ * the room to draw it wide.
+ */
+export const plateWidths: ReadonlyArray<number> = [720, 1160]
 
 const plural = (n: number): string => (n === 1 ? "1 example" : `${n.toLocaleString("en-US")} examples`)
 
+/** Names in a list: `a, b and c`. */
+const listed = (names: ReadonlyArray<string>): string =>
+  names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`
+
 const lede = "Diagrams of protocols, releases, codebases and public data, each drawn by the library from its text."
 
-export const ExamplesPage = (built: Built, cards: ReadonlyArray<Card>) => {
-  const have = new Set<string>(cards.map((c) => c.type))
-  const choices: ReadonlyArray<Choice> = typeChoices(path, (t) => have.has(t))
+const cardOf = (h: H, c: Card) => ({
+  key: c.id,
+  item: ExampleCard(h, {
+    id: c.id,
+    title: c.title,
+    ...(c.href === undefined ? {} : { href: c.href }),
+    tall: c.height > c.width * tallest,
+    children: h.img.attrs({
+      src: c.src,
+      alt: c.alt,
+      width: `${c.width}`,
+      height: `${c.height}`,
+      decoding: "async",
+      loading: "lazy"
+    })
+  })
+})
+
+const countOf = (c: AreaContent): number => c.types.reduce((n, t) => n + t.cards.length, 0)
+
+export const AreaPage = (built: Built, content: AreaContent) => {
+  const { area, featured, types } = content
+  const here = `${areaPath(area)}#${tabsId}`
   return page(
     "ExamplesPage",
-    "Examples · effect-diagram",
-    `${plural(cards.length)} across the diagram types effect-diagram reads and draws, each drawn from its text.`,
+    `Examples: ${area.title} · effect-diagram`,
+    `${plural(countOf(content))} of the ${listed(types.map((t) => t.head.name))} types, each drawn by ` +
+      "effect-diagram from its text.",
     (h: H) =>
       Page(h, {
-        current: path,
+        current: areaPath(areas[0]!),
         built: builtSentence(built),
         width: "page",
         children: [
           Hero(h, { title: "Examples", lede }),
-          Filters(h, {
-            status: plural(cards.length),
-            children: [
-              SearchField(h, { action: path, placeholder: "Search the examples" }),
-              TypePicker(h, { id: "types", choices })
-            ]
+          TabNav(h, { id: tabsId, label: "Examples by area", tabs: areaTabs(h), current: here }),
+          Figure(h, {
+            caption: featured.card.title,
+            end: featured.card.href === undefined
+              ? undefined
+              : Button(h, { label: "Open in the playground", href: featured.card.href, size: "sm", variant: "ghost" }),
+            children: Responsive(h, featured.forms, { label: featured.card.alt, scheme: "auto" })
           }),
-          h.div.attrs({ id: "examples-empty", hidden: "" }).children(
-            Note(h, {
+          ...types.filter((t) => t.cards.some((c) => c.id !== featured.card.id)).map(({ cards, head }) =>
+            Section(h, {
+              id: head.key,
+              title: head.name,
+              icon: TypeIcon(h, { type: head.key, size: "lg" }),
+              lede: head.use,
+              more: head.more,
               children: [
-                "No example has all these words in its title, its type or its drawing. ",
-                h.a.attrs({ href: path }).children("Show every example")
+                Masonry(h, {
+                  label: `${head.name} examples`,
+                  items: cards.filter((c) => c.id !== featured.card.id).map((c) => cardOf(h, c))
+                })
               ]
             })
-          ),
-          Masonry(h, {
-            label: "Examples",
-            items: cards.map((c, i) => ({
-              key: c.id,
-              item: ExampleCard(h, {
-                id: c.id,
-                title: c.title,
-                type: c.type,
-                typeName: c.typeName,
-                ...(c.href === undefined ? {} : { href: c.href }),
-                tall: c.height > c.width * tallest,
-                children: h.img.attrs({
-                  src: c.src,
-                  alt: c.alt,
-                  width: `${c.width}`,
-                  height: `${c.height}`,
-                  decoding: "async",
-                  ...(i < eager ? {} : { loading: "lazy" })
-                })
-              })
-            }))
-          })
+          )
         ]
       })
   )
 }
 
-/** The `.md` twin: every example by type, the types by name, each linking to the example's own twin. */
-export const examplesMd = (cards: ReadonlyArray<Card>): string => {
-  const types = [...new Set(cards.map((c) => c.typeName))].sort((a, b) => a.localeCompare(b))
-  return [
+const where = "Each opens in the playground (`/play?example=<id>`), which reads its text from `/e/<id>.mmd` (or " +
+  "`.yaml`, `.json`, `.txt`); its drawing at a phone's width is `/e/<id>.svg`."
+
+const typesMd = (c: AreaContent, level: string): string =>
+  c.types.map(({ cards, head }) =>
+    `${level} ${head.name}\n\n${head.use}\n\n${
+      cards.map((card) => `- [${card.title}](/e/${card.id}.md): ${card.story}`).join("\n")
+    }`
+  ).join("\n\n")
+
+/** An area's `.md` twin: its examples by type, each linking to its own twin. */
+export const areaMd = (c: AreaContent): string =>
+  [
+    `# Examples: ${c.area.title}`,
+    `> ${lede}`,
+    `${plural(countOf(c))} of the ${listed(c.types.map((t) => t.head.name))} types. ${where} Every area's ` +
+    "examples: [/examples.md](/examples.md).",
+    typesMd(c, "##")
+  ].join("\n\n") + "\n"
+
+/** The first page's twin, the index of them all: every area's examples by type, each linking to its own twin. */
+export const examplesMd = (all: ReadonlyArray<AreaContent>): string =>
+  [
     "# Examples",
     `> ${lede}`,
-    `${plural(cards.length)}. Each opens in the playground (\`/play?example=<id>\`), which reads its text from ` +
-    "`/e/<id>.mmd` (or `.yaml`, `.json`, `.txt`); its drawing at a phone's width is `/e/<id>.svg`.",
-    ...types.map((name) =>
-      `## ${name}\n\n${
-        cards.filter((c) => c.typeName === name).map((c) => `- [${c.title}](/e/${c.id}.md): ${c.story}`).join("\n")
-      }`
-    )
+    `${plural(all.reduce((n, c) => n + countOf(c), 0))} in ${all.length} areas. ${where}`,
+    ...all.map((c) => `## ${c.area.title}\n\n${typesMd(c, "###")}`)
   ].join("\n\n") + "\n"
-}

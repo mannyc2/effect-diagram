@@ -82,8 +82,9 @@ drawings, `bun run test --project docs -u` writes them again, and the diff shows
 `test/pages.test.ts` renders the guide and the type pages, decodes their documents and finds every anchor on the page.
 `test/search.test.ts` covers the gallery's search, and `test/alt.test.ts` its cards' alt text.
 `test/room.test.ts` covers the room's morph on the flowchart's forms.
-`test/design.test.ts` holds the design system to its contract (below), and `test/examplesPage.test.ts` the examples
-page: its cards' order and links, its type picker, and its script's filtering in happy-dom.
+`test/design.test.ts` holds the design system to its contract (below), and `test/examplesPage.test.ts` the examples'
+pages: their areas, which hold every type once, their tabs, the drawing each shows large, the sections of its types
+and their cards' links, and the `.md` twins.
 The character's tests are below.
 
 ## The pages
@@ -91,7 +92,7 @@ The character's tests are below.
 | Route       | What it is                                                                                     |
 | ----------- | ---------------------------------------------------------------------------------------------- |
 | `/`         | The old gallery: search with `type:` `from:` `feature:` `level:` `is:`, and every planned row  |
-| `/examples` | Every drawn example on a card, with a search and a type picker; a card opens the playground    |
+| `/examples` | The examples in eight areas, a page each (`/examples/<area>`, the first `/examples` itself)    |
 | `/e/<id>`   | An example's sheet: its drawing, its exact text, its data, where it comes from, what was found |
 | `/t/<type>` | A type: what it draws, its parts, its Mermaid, its forms at 390 and 1440, its codes            |
 | `/g/plain`  | The plain guide                                                                                |
@@ -100,10 +101,15 @@ The character's tests are below.
 
 Each route but /design's has a `.md` twin (`/e/<id>.md`), and `/llms.txt` lists them.
 
-The site is being rebuilt from the design system, a page at a time: /examples is, and `/` becomes a new homepage
-next. A card on /examples opens its example in the playground (`/play?example=<id>`), never its sheet; the sheets
-stay until the guides hold what only they show (the boards an example with `drag` draws, the timing island, and the
-character's tours of seven of them), and links that went to a sheet go to `/examples#<id>` and its `.md` twin.
+The site is being rebuilt from the design system, a page at a time: the examples are, and `/` becomes a new homepage
+next. The 33 types fall in seven areas (`src/areas.ts`), and the custom types make an eighth. Each area is a page,
+under tabs that link all eight and land at the tabs (`#examples`), so changing areas keeps the reader's place. A page
+draws one of its examples large, then gives each of its types a section: the type's icon and name, what it is for, a
+link to its page, and its examples on cards. Only the examples of a type are there: the examples of a feature
+(themes, drag, motion, the CLI and the rest) are left to the guides, and until then to their sheets. A card opens its
+example in the playground (`/play?example=<id>`), never its sheet; the sheets stay until the guides hold what only
+they show (the boards an example with `drag` draws, the timing island, and the character's tours of seven of them),
+and links that went to a sheet will go to its area's page.
 
 Guides and type pages are page documents (`src/Page.ts`): blocks with ids, which step 14's JSON Patch edits. A
 drawing's marks carry `data-mark`, so `<block>#<part>` points at a part of a drawing. A guide's code block names the
@@ -111,7 +117,7 @@ file it shows (`runs`), and the tests run that file, so the code on the page is 
 
 ## The design system
 
-The pages being redesigned (/examples so far) are built from `src/ui`: the foundations (`tokens.ts`: colours in both
+The pages being redesigned (the examples so far) are built from `src/ui`: the foundations (`tokens.ts`: colours in both
 schemes, type, space, corners, shadows, motion), a ground stylesheet (`base.css`, which styles elements and no
 class), and a component per module, each beside its own stylesheet (`Button.ts`, `Button.css`). The build writes
 them, in that order, into `assets/ui.css`; the pages built from them load it instead of `site.css`, which the other
@@ -176,13 +182,13 @@ slides meanwhile is kept. The room's forms are drawn at build time, so it ships 
 loads a type's reader when a text first names that type (`src/readers.ts`). Each group of entries is bundled on its
 own (the boards together, each first-use island alone), so no island's chunks split the boards'.
 
-The pages built from the design system hydrate nothing: what moves on them is plain DOM, with no Effect. On
-/examples, `src/islands/examples.ts` runs the search and the type picker over the cards, keeping what is asked in the
-address (`/examples?q=oauth&type=sequence`), and `src/islands/masonry.ts` places the cards; before they run, the
-search is a form, each type a link, and the page shows every card. The type picker's menu is the browser's popover,
-which opens with no script. A card's drawing is an image of its SVG (`/e/<id>.svg`), loaded as it nears the screen; an
-image cannot use the page's fonts, so it draws its words in the system's sans-serif. A card links the playground by the
-example's id, and the playground's loader fetches the text (`src/islands/playExample.ts`) before it reads the address.
+The pages built from the design system hydrate nothing: what moves on them is plain DOM, with no Effect. On the
+examples' pages only `src/islands/masonry.ts` runs, where CSS cannot place the cards; the tabs are links. The drawing
+an area shows large is SVG in the page: the library's forms, which switch by the width they are given, and the drawing
+at 720 and 1160 px where that comes out at least a quarter wider than the form it would stand in for. A card's drawing
+is an image of its SVG (`/e/<id>.svg`), loaded as it nears the screen; an image cannot use the page's fonts, so it
+draws its words in the system's sans-serif. A card links the playground by the example's id, and the playground's
+loader fetches the text (`src/islands/playExample.ts`) before it reads the address.
 
 The room cuts from form to form until its slider first moves. Then it loads the morph (`src/islands/RoomMorph.ts`,
 plain DOM, bundled on its own as `assets/room-morph.js`) and the page's forms (a JSON file the build writes, each

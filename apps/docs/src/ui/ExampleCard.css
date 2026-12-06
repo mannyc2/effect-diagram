@@ -9,7 +9,7 @@
 }
 .example-card:has(.example-card-link:hover) { transform: translateY(-2px); box-shadow: var(--shadow-2); }
 .example-card:has(.example-card-link:focus-visible) { outline: 2px solid var(--focus); outline-offset: 3px; }
-/* The card a link named (`/examples#<id>`): clear of the page's top, and ringed. */
+/* The card a link named (`#<id>`): clear of the page's top, and ringed. */
 .example-card { scroll-margin-top: var(--space-8); }
 .example-card:target { outline: 2px solid var(--focus); outline-offset: 3px; }
 

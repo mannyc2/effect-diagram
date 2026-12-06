@@ -8,7 +8,6 @@ import { type Group, groups, type Spec } from "./Design.ts"
 import { spec as DocsLayout } from "./DocsLayout.ts"
 import { spec as ExampleCard } from "./ExampleCard.ts"
 import { spec as Figure } from "./Figure.ts"
-import { spec as Filters } from "./Filters.ts"
 import { spec as Footer } from "./Footer.ts"
 import { spec as GuideCard } from "./GuideCard.ts"
 import { spec as Hero } from "./Hero.ts"
@@ -25,10 +24,10 @@ import { spec as SearchField } from "./SearchField.ts"
 import { spec as Section } from "./Section.ts"
 import { spec as SideNav } from "./SideNav.ts"
 import { spec as Table } from "./Table.ts"
+import { spec as TabNav } from "./TabNav.ts"
 import { spec as Tabs } from "./Tabs.ts"
 import { spec as Token } from "./Token.ts"
 import { spec as TypeIcon } from "./TypeIcon.ts"
-import { spec as TypePicker } from "./TypePicker.ts"
 
 /** Every spec, by group in /design's order, then by name. */
 export const specs: ReadonlyArray<Spec> = [
@@ -37,7 +36,6 @@ export const specs: ReadonlyArray<Spec> = [
   DocsLayout,
   ExampleCard,
   Figure,
-  Filters,
   Footer,
   GuideCard,
   Hero,
@@ -54,10 +52,10 @@ export const specs: ReadonlyArray<Spec> = [
   Section,
   SideNav,
   Table,
+  TabNav,
   Tabs,
   Token,
-  TypeIcon,
-  TypePicker
+  TypeIcon
 ].sort((a, b) => groups.indexOf(a.group) - groups.indexOf(b.group) || a.name.localeCompare(b.name))
 
 /** The specs of a group, in order. */

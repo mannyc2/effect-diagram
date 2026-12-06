@@ -3914,19 +3914,49 @@
     "from": "step 13, first measured at 174ec645 (bun bench/gates/bytes.ts --docs-rows)"
    },
    "/examples": {
-    "budget": 41800,
-    "measured": 37998,
-    "from": "step 13, first measured at 874104b8 (bun bench/gates/bytes.ts --docs-rows)"
+    "budget": 14400,
+    "measured": 13053,
+    "from": "step 13, lowered from 41,800 B at 7f59b9ea (bun bench/gates/bytes.ts --docs-rows)"
    },
-   "/design/type-picker": {
-    "budget": 15800,
-    "measured": 14290,
-    "from": "step 13, first measured at 874104b8 (bun bench/gates/bytes.ts --docs-rows)"
+   "/examples/behaviour": {
+    "budget": 14800,
+    "measured": 13391,
+    "from": "step 13, first measured at 7f59b9ea (bun bench/gates/bytes.ts --docs-rows)"
    },
-   "/design/filters": {
-    "budget": 12500,
-    "measured": 11279,
-    "from": "step 13, first measured at 874104b8 (bun bench/gates/bytes.ts --docs-rows)"
+   "/examples/systems": {
+    "budget": 14900,
+    "measured": 13498,
+    "from": "step 13, first measured at 7f59b9ea (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/examples/code": {
+    "budget": 17100,
+    "measured": 15468,
+    "from": "step 13, first measured at 7f59b9ea (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/examples/charts": {
+    "budget": 18500,
+    "measured": 16763,
+    "from": "step 13, first measured at 7f59b9ea (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/examples/plans": {
+    "budget": 16000,
+    "measured": 14543,
+    "from": "step 13, first measured at 7f59b9ea (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/examples/ideas": {
+    "budget": 15000,
+    "measured": 13593,
+    "from": "step 13, first measured at 7f59b9ea (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/examples/custom": {
+    "budget": 30800,
+    "measured": 27946,
+    "from": "step 13, first measured at 7f59b9ea (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/design/tab-nav": {
+    "budget": 9800,
+    "measured": 8870,
+    "from": "step 13, first measured at 7f59b9ea (bun bench/gates/bytes.ts --docs-rows)"
    }
   },
   "chunksNote": "Steps 13 and 14: each script no page loads up front, weighed as a page's scripts are: the chunk's entry and the closure of its static imports, each gzipped at level 6 and summed. The character (step 14) loads after a page with tours is idle; the room's morph (step 13) loads when a type page's room first moves. Each is bundled on its own so that it leaves the pages' chunks as they were: the character one file with its own copy of Effect and Effect UI, the morph one file with the little of the library it needs (Motion.between and Svg.write). The files they fetch (a page's cast, /c/<page>.json; a type page's forms, assets/forms-<type>-<hash>.json) are not counted. A row starts at its first measurement plus 10%, rounded up to the next 100 B (--docs-rows writes it).",

@@ -1,207 +1,143 @@
-// @vitest-environment happy-dom
 /**
- * The examples page (/examples): its cards come in rounds, every type's first before any type's second; a card
- * opens its example in the playground, but one of a type of its own; the type picker offers the types the page has;
- * and the page's script (islands/examples.ts) filters in place, by words and by type, from the address and back to
- * every card, keeping what is asked in the address.
+ * The examples' pages (examplesPage.ts): the 33 types and the examples' own in five to ten areas, each type in one;
+ * an area's page under tabs to every area, its own pressed, each landing on the tabs; its featured example drawn
+ * large and left out of the cards; a section for each of its types with what the type is for, whose cards open the
+ * playground but a type of its own's; and the twins that list them.
  */
 import * as Effect from "effect/Effect"
 import { HtmlServer } from "effect/ui/html"
-import { afterEach, describe, expect, it } from "vitest"
-import { type Card, examplesMd, ExamplesPage, playHref, rounds } from "../src/examplesPage.ts"
-import { shows, start, words } from "../src/islands/examples.ts"
-import type { Key } from "../src/keys.ts"
+import { describe, expect, it } from "vitest"
+import { type Area, areaOf, areaPath, areas, tabsId, type TypeKey } from "../src/areas.ts"
+import { type AreaContent, areaMd, AreaPage, type Card, examplesMd, playHref } from "../src/examplesPage.ts"
+import { keys } from "../src/keys.ts"
+import { samples } from "../src/ui/samples.ts"
 
-const card = (id: string, title: string, type: Key | "custom", typeName: string, alt = ""): Card => ({
+const card = (id: string, title: string, type: TypeKey, alt = ""): Card => ({
   id,
   title,
   story: `${title}.`,
   type,
-  typeName,
   href: playHref(id, "mermaid", type),
   src: `/e/${id}.svg`,
   width: 390,
-  height: type === "gantt" ? 700 : 300,
+  height: 300,
   alt
 })
 
-const given: ReadonlyArray<Card> = [
-  card("pie-votes", "Votes by party", "pie", "Pie", "A pie chart of 3 slices."),
-  card("pie-budget", "A budget split", "pie", "Pie"),
-  card("pie-fruit", "Fruit sold", "pie", "Pie"),
-  card(
-    "sequence-oauth-pkce",
-    "Where PKCE's code verifier travels",
-    "sequence",
-    "Sequence",
-    "A sequence of 4 messages."
-  ),
-  card("sequence-tls", "A TLS handshake", "sequence", "Sequence"),
-  card("gantt-releases", "Node releases", "gantt", "Gantt"),
-  card("custom-strip", "A strip of stops", "custom", "A type of its own")
-]
-const cards = rounds(given, (c) => c.type)
+const head = (key: TypeKey, name: string) => ({
+  key,
+  name,
+  use: `What a ${name} is for.`,
+  more: { href: `/t/${key}`, label: `${name} reference` }
+})
 
-const render = async (): Promise<string> => {
-  const page = await Effect.runPromise(
-    HtmlServer.renderToHtml(ExamplesPage({ commit: "00000000", day: "2026-12-06", effect: "4.2.0" }, cards), {}, {
+const area = (slug: string): Area => areas.find((a) => a.slug === slug)!
+
+const charts: AreaContent = {
+  area: area("charts"),
+  featured: { card: card("xychart-line", "A line over a year", "xychart"), forms: samples.pie.forms() },
+  types: [
+    {
+      head: head("xychart", "XY chart"),
+      cards: [card("xychart-line", "A line over a year", "xychart"), card("xychart-bars", "Bars", "xychart")]
+    },
+    { head: head("pie", "Pie"), cards: [card("pie-votes", "Votes by party", "pie", "A pie chart of 3 slices.")] },
+    { head: head("venn", "Venn"), cards: [] }
+  ]
+}
+
+const own: AreaContent = {
+  area: area("custom"),
+  featured: { card: card("custom-table", "A table as a type", "custom"), forms: samples.pie.forms() },
+  types: [{
+    head: head("custom", "Custom types"),
+    cards: [card("custom-table", "A table as a type", "custom"), card("custom-strip", "A strip of stops", "custom")]
+  }]
+}
+
+const render = (content: AreaContent): Promise<string> =>
+  Effect.runPromise(
+    HtmlServer.renderToHtml(AreaPage({ commit: "00000000", day: "2026-12-06", effect: "4.2.0" }, content), {}, {
       budget: 0,
       static: true
     })
-  )
-  return page.html
-}
+  ).then((page) => page.html)
 
-describe("the cards", () => {
-  it("come in rounds: each type's first, the types with the most first, then each type's second", () => {
-    expect(cards.map((c) => c.id)).toEqual([
-      "pie-votes",
-      "sequence-oauth-pkce",
-      "gantt-releases",
-      "custom-strip",
-      "pie-budget",
-      "sequence-tls",
-      "pie-fruit"
-    ])
+describe("the areas", () => {
+  it("are five to ten, each named once, and hold the 33 types and the examples' own, each in one", () => {
+    expect(areas.length).toBeGreaterThanOrEqual(5)
+    expect(areas.length).toBeLessThanOrEqual(10)
+    expect(new Set(areas.map((a) => a.slug)).size).toBe(areas.length)
+    expect(new Set(areas.map((a) => a.title)).size).toBe(areas.length)
+    expect(areas.flatMap((a) => a.types).sort()).toEqual([...keys, "custom"].sort())
   })
 
-  it("open the playground with the example's name; a text not in Mermaid also names its type", () => {
-    expect(playHref("pie-votes", "mermaid", "pie")).toBe("/play?format=mermaid&example=pie-votes")
-    expect(playHref("gantt-releases", "json", "gantt")).toBe("/play?format=json&type=gantt&example=gantt-releases")
-    expect(playHref("custom-strip", "mermaid", "custom")).toBeUndefined()
+  it("start at /examples, the rest under it, and name each type's", () => {
+    expect(areas.map(areaPath)).toEqual(["/examples", ...areas.slice(1).map((a) => `/examples/${a.slug}`)])
+    expect(areaOf("pie").slug).toBe("charts")
+    expect(areaOf("custom").slug).toBe("custom")
   })
 })
 
-describe("the page", () => {
-  it("draws each card once, with its anchor, and links all but the type of its own", async () => {
-    const html = await render()
-    for (const c of cards) expect(html.split(`id="${c.id}"`).length - 1).toBe(1)
-    expect(html.match(/class="example-card-link"/g)?.length).toBe(cards.length - 1)
-    expect(html).toContain(`<form class="search-field" action="/examples"`)
+describe("an area's page", () => {
+  it("is under tabs to every area, each landing on the tabs, its own pressed", async () => {
+    const html = await render(charts)
+    expect(html).toContain(`<nav class="tab-nav" id="${tabsId}" aria-label="Examples by area">`)
+    for (const a of areas) expect(html).toContain(`href="${areaPath(a)}#${tabsId}"`)
+    const pressed = [...html.matchAll(/class="tab-nav-link" href="([^"]*)" aria-current="page"/g)].map((m) => m[1])
+    expect(pressed).toEqual([`/examples/charts#${tabsId}`])
   })
 
-  it("offers every type and the types its cards have, and no other", async () => {
-    const html = await render()
-    const offered = [...html.matchAll(/class="type-picker-choice" href="[^"]*" data-type(?:="([^"]*)")?/g)].map((m) =>
-      m[1] ?? ""
+  it("draws its featured example large, opening in the playground, and leaves its card out", async () => {
+    const html = await render(charts)
+    expect(html).toContain(`<figure class="figure" data-frame="plate">`)
+    expect(html).toContain(`<span class="figure-title">A line over a year</span>`)
+    expect(html).toContain(`href="/play?format=mermaid&amp;example=xychart-line"`)
+    expect(html).not.toContain(`id="xychart-line"`)
+    expect(html).toContain(`id="xychart-bars"`)
+  })
+
+  it("heads each type with its icon, its name and what it is for, and links on to the type's page", async () => {
+    const html = await render(charts)
+    expect(html).toMatch(/<h2 class="section-title" id="xychart"><span class="section-icon"><svg class="type-icon"/)
+    expect(html).toContain("What a Pie is for.")
+    expect(html).toContain(`href="/t/pie"`)
+    expect(html.indexOf(`id="xychart"`)).toBeLessThan(html.indexOf(`id="pie"`))
+  })
+
+  it("leaves out a type with no example but the featured one", async () => {
+    expect(await render(charts)).not.toContain(`id="venn"`)
+  })
+
+  it("opens each card in the playground, but a type of its own's, which goes nowhere", async () => {
+    expect(await render(charts)).toContain(
+      `<a class="example-card-link" href="/play?format=mermaid&amp;example=pie-votes">`
     )
-    expect(offered).toEqual(["", "gantt", "pie", "sequence", "custom"])
+    const html = await render(own)
+    expect(html).toContain(`id="custom-strip"`)
+    expect(html).not.toContain(`class="example-card-link"`)
+    expect(html).not.toContain("Open in the playground")
   })
 
-  it("writes no metadata row", async () => {
-    expect(await render()).not.toMatch(/[·•]/)
-  })
-
-  it("has a twin that lists every example by type, each linking to its own twin", () => {
-    const md = examplesMd(cards)
-    expect(md).toContain("## Pie\n\n- [Votes by party](/e/pie-votes.md): Votes by party.")
-    expect(md.indexOf("## A type of its own")).toBeLessThan(md.indexOf("## Gantt"))
-    for (const c of cards) expect(md).toContain(`(/e/${c.id}.md)`)
+  it("writes no metadata row, and no card says its type under its type's heading", async () => {
+    const html = await render(charts)
+    expect(html).not.toMatch(/[·•]/)
+    expect(html).not.toContain(`class="example-card-type"`)
   })
 })
 
-describe("the search and the picker", () => {
-  let stop: () => void = () => undefined
-  afterEach(() => stop())
-
-  const open = async (address: string) => {
-    history.replaceState(null, "", address)
-    document.body.innerHTML = await render()
-    stop = start()
-    const field = document.querySelector<HTMLInputElement>(".search-field-input")!
-    const shown = () =>
-      [...document.querySelectorAll<HTMLElement>(".masonry-item")].filter((li) => !li.hidden).map((li) =>
-        li.firstElementChild!.id
-      )
-    const type = (text: string) => {
-      field.value = text
-      field.dispatchEvent(new Event("input"))
-    }
-    const pick = (key: string) =>
-      document.querySelector<HTMLElement>(`.type-picker-choice[data-type="${key}"]`)!.click()
-    const said = () => ({
-      name: document.querySelector(".type-picker-name")?.textContent,
-      current: document.querySelector(`.type-picker-choice[aria-current="true"]`)?.getAttribute("data-type"),
-      status: document.querySelector(".filters-status")?.textContent,
-      empty: document.getElementById("examples-empty")!.hidden,
-      address: `${location.pathname}${location.search}`
-    })
-    return { field, shown, type, pick, said }
-  }
-
-  it("keeps the cards that hold every word, in their title, their drawing's description or their id", async () => {
-    const page = await open("/examples")
-    expect(page.shown()).toHaveLength(cards.length)
-    page.type("PKCE")
-    expect(page.shown()).toEqual(["sequence-oauth-pkce"])
-    page.type("oauth")
-    expect(page.shown()).toEqual(["sequence-oauth-pkce"])
-    page.type("pie slices")
-    expect(page.shown()).toEqual(["pie-votes"])
-    expect(page.said()).toMatchObject({ status: "1 example", address: "/examples?q=pie+slices", empty: true })
+describe("the twins", () => {
+  it("list an area's examples by type, each linking to its own twin", () => {
+    const md = areaMd(charts)
+    expect(md).toMatch(/^# Examples: Charts\n/)
+    expect(md).toContain("## Pie\n\nWhat a Pie is for.\n\n- [Votes by party](/e/pie-votes.md): Votes by party.")
+    expect(md).toContain("[A line over a year](/e/xychart-line.md)")
   })
 
-  it("keeps a type's cards when it is picked, and names it on the button", async () => {
-    const page = await open("/examples")
-    page.pick("pie")
-    expect(page.shown()).toEqual(["pie-votes", "pie-budget", "pie-fruit"])
-    expect(page.said()).toEqual({
-      name: "Pie",
-      current: "pie",
-      status: "3 examples",
-      empty: true,
-      address: "/examples?type=pie"
-    })
-    expect(document.querySelector(".type-picker-icon svg")?.getAttribute("data-type")).toBe("pie")
-    page.pick("")
-    expect(page.shown()).toHaveLength(cards.length)
-    expect(page.said()).toMatchObject({ name: "All types", current: "", address: "/examples" })
-    expect(document.querySelector(".type-picker-icon svg")).toBeNull()
-  })
-
-  it("says when nothing is left, and its link shows every card again", async () => {
-    const page = await open("/examples?type=gantt")
-    page.type("handshake")
-    expect(page.shown()).toEqual([])
-    expect(page.said()).toMatchObject({ status: "No examples", empty: false })
-    document.querySelector<HTMLElement>("#examples-empty a")!.click()
-    expect(page.shown()).toHaveLength(cards.length)
-    expect(page.said()).toMatchObject({ name: "All types", empty: true, address: "/examples" })
-    expect(page.field.value).toBe("")
-  })
-
-  it("starts from what the address asks, and leaves an address with an unknown type at every type", async () => {
-    const asked = await open("/examples?q=releases&type=gantt")
-    expect(asked.shown()).toEqual(["gantt-releases"])
-    expect(asked.field.value).toBe("releases")
-    expect(asked.said()).toMatchObject({ name: "Gantt", current: "gantt" })
-    stop()
-    const unknown = await open("/examples?type=flowchart")
-    expect(unknown.shown()).toHaveLength(cards.length)
-    expect(unknown.said()).toMatchObject({ name: "All types", current: "" })
-  })
-
-  it("focuses the search on `/`, but not while a field has the keys", async () => {
-    const page = await open("/examples")
-    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "/", bubbles: true, cancelable: true }))
-    expect(document.activeElement).toBe(page.field)
-    page.field.value = "a"
-    const typed = new KeyboardEvent("keydown", { key: "/", bubbles: true, cancelable: true })
-    page.field.dispatchEvent(typed)
-    expect(typed.defaultPrevented).toBe(false)
-  })
-})
-
-describe("the words", () => {
-  it("are the search's, in lower case, whatever the spaces", () => {
-    expect(words("  OAuth   PKCE ")).toEqual(["oauth", "pkce"])
-  })
-
-  it("keep a card of the type picked, or of any when none is, holding every word", () => {
-    const c = { type: "pie", text: "votes by party pie" }
-    expect(shows(c, "", [])).toBe(true)
-    expect(shows(c, "pie", ["votes", "party"])).toBe(true)
-    expect(shows(c, "sequence", [])).toBe(false)
-    expect(shows(c, "", ["votes", "budget"])).toBe(false)
+  it("list every area's in the first page's, the index of them all", () => {
+    const md = examplesMd([charts, own])
+    expect(md).toContain("## Charts\n\n### XY chart")
+    expect(md).toContain("## Custom types\n\n### Custom types")
+    expect(md).toContain("5 examples in 2 areas.")
   })
 })

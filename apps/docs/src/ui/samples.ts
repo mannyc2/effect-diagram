@@ -15,6 +15,7 @@ import treemap from "../../examples/treemap-src-by-folder.ts"
 import { altOf, at, forms, type Prepared, prepareExample } from "../draw.ts"
 import type { Example } from "../Example.ts"
 import { isKey, type Key, names } from "../keys.ts"
+import { playHref as playLink } from "../playLink.ts"
 import type { Content, H } from "./Design.ts"
 
 /** The width a card's drawing is drawn at: a phone's, as the examples' thumbnails are. */
@@ -29,8 +30,9 @@ export interface Sample {
   readonly type: Key
   /** The type's name on the page. */
   readonly name: string
-  /** The text it is drawn from. */
+  /** The text it is drawn from, and the format it is in. */
   readonly text: string
+  readonly format: string
   /** The drawing in words, short enough for a screen reader to say before it loses you. */
   readonly alt: () => string
   /** The drawing at a card's width. */
@@ -54,6 +56,7 @@ const sample = (e: Example): Sample => {
     type: key,
     name: names[key],
     text: e.text,
+    format: e.format,
     alt: once(() => altOf(prepared())),
     card: once(() => at(prepared(), cardWidth).scene),
     forms: once(() => forms(prepared()))
@@ -71,6 +74,9 @@ export const samples = {
   treemap: sample(treemap),
   kanban: sample(kanban)
 } as const
+
+/** The playground with a sample's text, where its card goes. */
+export const playHref = (s: Sample): string => playLink(s.id, s.format, s.type) ?? "/play"
 
 /** A sample at a card's width, as one SVG. */
 export const cardDrawing = (h: H, s: Sample): Content => DiagramView(h, s.card(), { label: s.alt(), scheme: "auto" })

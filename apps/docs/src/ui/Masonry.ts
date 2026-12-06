@@ -8,7 +8,7 @@ import type { Html } from "effect/ui/html"
 import { define, type Slot } from "./Design.ts"
 import { ExampleCard } from "./ExampleCard.ts"
 import { GuideCard } from "./GuideCard.ts"
-import { cardDrawing, isTall, type Sample, samples } from "./samples.ts"
+import { cardDrawing, isTall, playHref, type Sample, samples } from "./samples.ts"
 
 export interface MasonryProps<M> {
   /** What the cards are, for a screen reader's list of lists. */
@@ -26,9 +26,8 @@ const card = (h: Html.H<never>, s: Sample) => ({
   key: s.id,
   item: ExampleCard(h, {
     title: s.title,
-    type: s.type,
-    typeName: s.name,
-    href: `/examples#${s.id}`,
+    type: { key: s.type, name: s.name },
+    href: playHref(s),
     tall: isTall(s),
     children: cardDrawing(h, s)
   })

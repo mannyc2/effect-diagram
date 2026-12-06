@@ -4,8 +4,8 @@
  * drawings are SVG. Only islands hydrate (the gallery's search, the playground, a type page's room, a board): each
  * renders as its own keyed root, spliced into the place its page left, with its state in a script beside it (or, for
  * an island that starts on first use, in a file the place names), and its generated entry is bundled by Bun with the
- * production condition (no devtools). The pages built from the design system (src/ui: /examples and /design) load
- * its stylesheet, assets/ui.css, and plain-DOM scripts of their own.
+ * production condition (no devtools). The pages built from the design system (src/ui: the examples' pages and
+ * /design) load its stylesheet, assets/ui.css, and the masonry's script where they have one.
  *
  * dist/pages.json maps each page to the files it loads, for the bytes gate (bench/gates/bytes.ts --docs).
  */
@@ -20,12 +20,35 @@ import { createHash } from "node:crypto"
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { plain, types as plainTypes } from "../guides/plain.ts"
+import { areaPath, areas, type TypeKey } from "./areas.ts"
 import catalogRows from "./catalog.json" with { type: "json" }
 import * as Character from "./character/pages.ts"
 import { designPages, FramePage, frames } from "./designPage.ts"
-import { altOf, at, drawAlso, drawBlocks, type Drawing, forms, type Prepared, prepareExample, widths } from "./draw.ts"
-import { custom, type Example, formats, type From, ownTypeName } from "./Example.ts"
-import { type Card, examplesMd, ExamplesPage, path as examplesPath, playHref, rounds } from "./examplesPage.ts"
+import {
+  altOf,
+  at,
+  drawAlso,
+  drawBlocks,
+  type Drawing,
+  firstSentence,
+  forms,
+  type Prepared,
+  prepareExample,
+  widths
+} from "./draw.ts"
+import { custom, type Example, formats, type From, ownTypeHref, ownTypeName } from "./Example.ts"
+import {
+  type AreaContent,
+  areaMd,
+  AreaPage,
+  type Card,
+  examplesMd,
+  type Forms,
+  plateWidest,
+  plateWidths,
+  playHref,
+  type TypeHead
+} from "./examplesPage.ts"
 import { appDir, examples as loadExamples, read } from "./files.ts"
 import * as Board from "./islands/Board.ts"
 import * as CurveGuess from "./islands/CurveGuess.ts"
@@ -40,7 +63,7 @@ import type * as Page from "./Page.ts"
 import { playProps } from "./playStart.ts"
 import type { Entry } from "./search.ts"
 import { typePage } from "./typePage.ts"
-import { isKey, type Key, keys, names } from "./types.ts"
+import { codecs, isKey, type Key, keys, names } from "./types.ts"
 import { specs } from "./ui/registry.ts"
 import * as Tokens from "./ui/tokens.ts"
 import { DocumentPage, extension, GalleryPage, PlayPage, room, sheetColumn, SheetPage, type Site } from "./views.ts"
@@ -547,16 +570,19 @@ await emit(
   Character.galleryFacts
 )
 
-// The examples page: every drawn example on a card, on the design system's stylesheet. The cards come in rounds
-// (examplesPage.ts): within a type, by level, then in the catalog's order, which is the author's.
+// The examples' pages: an area's (areas.ts) on each, on the design system's stylesheet, its featured example drawn
+// large and its types' examples on cards. They show the catalog's examples of a type, each group named for its type
+// (or for types of their own); the rest show a feature (a look, a drag, a format) on a drawing another example has,
+// and keep their sheets. Within a type, the cards go by level, then in the catalog's order, which is the author's.
+// Every example of a type is in an area, and every area's featured example is one of its own.
 
 const masonry = entry("masonry", `import "../src/islands/masonry.ts"\n`)
-const cards: ReadonlyArray<Card> = rounds(
-  [...built].sort((a, b) =>
-    a.example.level - b.example.level || place(a) - place(b) || a.example.title.localeCompare(b.example.title)
-  ),
-  (b) => b.key
-).map((b) => {
+const typeGroups: ReadonlySet<string> = new Set([...Object.values(names), "Custom types"])
+const groupOf = new Map(rows.map((r) => [r.id, r.group]))
+const ofTypes = [...built].filter((b) => typeGroups.has(groupOf.get(b.example.id) ?? "")).sort((a, b) =>
+  a.example.level - b.example.level || place(a) - place(b) || a.example.title.localeCompare(b.example.title)
+)
+const cardOf = (b: Built): Card => {
   const e = b.example
   const scene = b.at[0]!.drawn.scene
   return {
@@ -564,25 +590,67 @@ const cards: ReadonlyArray<Card> = rounds(
     title: e.title,
     story: e.story,
     type: b.key,
-    typeName: nameOf(b.key),
     href: playHref(e.id, e.format, b.key),
     src: `/e/${e.id}.svg`,
     width: Math.round(scene.width),
     height: Math.round(scene.height),
     alt: altOf(b.prepared)
   }
+}
+const headOfType = (key: TypeKey): TypeHead =>
+  key === custom
+    ? {
+      key,
+      name: "Custom types",
+      use: "Diagrams none of the 33 types draws, each a type of its own made with the library's API: a Schema for " +
+        "its model, and a drawing.",
+      more: { href: ownTypeHref, label: "Make a type of your own" }
+    }
+    : {
+      key,
+      name: names[key],
+      use: firstSentence(codecs[key].diagram.guide.use),
+      more: { href: `/t/${key}`, label: `${names[key]} reference` }
+    }
+/**
+ * A featured drawing's forms: the library's, as far as the plate is wide, and the drawing at each of the plate's
+ * widths (examplesPage.ts) where that is a quarter wider than the library's form there, as a chart drawn wide is.
+ */
+const featuredForms = (b: Built): Forms => {
+  const own = b.forms.filter((f) => f.from <= plateWidest)
+  const shownAt = (width: number) => own.filter((f) => f.from <= width).at(-1) ?? own[0]!
+  const wider = plateWidths.map((width) => ({ from: width, scene: at(b.prepared, width).scene }))
+    .filter((f) => f.scene.width > shownAt(f.from).scene.width * 1.25)
+  return [...own, ...wider].sort((x, y) => x.from - y.from)
+}
+const contents: ReadonlyArray<AreaContent> = areas.map((area) => {
+  const featured = ofTypes.find((b) => b.example.id === area.featured)
+  if (featured === undefined || !area.types.includes(featured.key)) {
+    throw new Error(`the ${area.slug} area features ${area.featured}, which is none of its examples`)
+  }
+  return {
+    area,
+    featured: { card: cardOf(featured), forms: featuredForms(featured) },
+    types: area.types.map((key) => ({ head: headOfType(key), cards: ofTypes.filter((b) => b.key === key).map(cardOf) }))
+  }
 })
-await emit(
-  {
-    path: examplesPath,
-    file: "examples.html",
-    entries: [masonry, entry("examples", `import { start } from "../src/islands/examples.ts"\nstart()\n`)],
-    stylesheet: uiSheet,
-    mdText: examplesMd(cards)
-  },
-  HtmlServer.renderToHtml(ExamplesPage({ commit: site.commit, day: site.day, effect: site.effect }, cards), {}, once),
-  []
-)
+const inAreas = new Set(contents.flatMap((c) => c.types.flatMap((t) => t.cards.map((card) => card.id))))
+const outside = ofTypes.filter((b) => !inAreas.has(b.example.id)).map((b) => b.example.id)
+if (outside.length > 0) throw new Error(`examples in no area: ${outside.join(", ")}`)
+for (const [i, content] of contents.entries()) {
+  const path = areaPath(content.area)
+  await emit(
+    {
+      path,
+      file: `${path.slice(1)}.html`,
+      entries: [masonry],
+      stylesheet: uiSheet,
+      mdText: i === 0 ? examplesMd(contents) : areaMd(content)
+    },
+    HtmlServer.renderToHtml(AreaPage({ commit: site.commit, day: site.day, effect: site.effect }, content), {}, once),
+    []
+  )
+}
 
 /** A type's reader for the playground, a module of its own that its entry imports when a text names the type. */
 const playType = (key: Key): string => {
@@ -646,7 +714,10 @@ const listed = (path: string, title: string, about: string): Listed => ({ path, 
 write(
   "llms.txt",
   llms([
-    { name: "Start", pages: [listed("/examples.md", "Examples", "every example by type, each with its text")] },
+    {
+      name: "Start",
+      pages: [listed("/examples.md", "Examples", "every example by area and type, each with its text")]
+    },
     { name: "Guides", pages: guides.map(({ doc }) => listed(`/g/${doc.id}.md`, doc.title, doc.lede)) },
     { name: "Types", pages: typeDocs.map((d) => listed(`/t/${d.id}.md`, d.title, d.lede)) },
     { name: "Examples", pages: built.map((b) => listed(`/e/${b.example.id}.md`, b.example.title, b.example.story)) },

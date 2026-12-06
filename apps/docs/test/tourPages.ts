@@ -62,7 +62,7 @@ const keyOf = (e: Example): Key => {
 }
 
 const page = async (key: string, all: ReadonlyArray<Example>): Promise<TourPage> => {
-  if (key === "index") {
+  if (key === "gallery") {
     const front = await Effect.runPromise(
       HtmlServer.renderToHtml(GalleryPage(site, { drawn: 0, planned: 0, codes: 0, formats: 4 }), {}, once)
     )

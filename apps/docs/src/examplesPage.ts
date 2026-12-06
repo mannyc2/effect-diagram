@@ -85,7 +85,8 @@ const listed = (names: ReadonlyArray<string>): string =>
 
 const lede = "Diagrams of protocols, releases, codebases and public data, each drawn by the library from its text."
 
-const cardOf = (h: H, c: Card) => ({
+/** An example's card, as a masonry holds it: the homepage's examples are cards like these. */
+export const cardItem = (h: H, c: Card) => ({
   key: c.id,
   item: ExampleCard(h, {
     id: c.id,
@@ -111,7 +112,7 @@ const typeSection = (h: H, head: TypeHead, cards: ReadonlyArray<Card>) =>
     icon: TypeIcon(h, { type: head.key, size: "lg" }),
     lede: head.use,
     href: head.href,
-    children: [Masonry(h, { label: `${head.name} examples`, items: cards.map((c) => cardOf(h, c)) })]
+    children: [Masonry(h, { label: `${head.name} examples`, items: cards.map((c) => cardItem(h, c)) })]
   })
 
 const countOf = (c: AreaContent): number => c.types.reduce((n, t) => n + t.cards.length, 0)

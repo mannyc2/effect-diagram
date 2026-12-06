@@ -19,8 +19,8 @@ export const searchKeys: ReadonlyArray<keyof typeof search> = ["q", "type", "fro
 
 /** The gallery's URL. No catch-all: links to other pages are not this Router's, so they load as pages. */
 export const GalleryRoute = Route.union({
-  Index: Route.make("/", { search }),
-  IndexFile: Route.make("/index.html", { search })
+  Index: Route.make("/gallery", { search }),
+  IndexFile: Route.make("/gallery.html", { search })
 })
 type GalleryRoute = typeof GalleryRoute.Type
 
@@ -163,7 +163,7 @@ export const Gallery = Html.component({
           : h.p(
             ...hints.slice(0, 5).flatMap((k, i) => [
               i === 0 ? "" : ", ",
-              h.a.attr("href", `/?type=${k}`).children(names[k] ?? k)
+              h.a.attr("href", `/gallery?type=${k}`).children(names[k] ?? k)
             ])
           ),
         h.button.attrs({ type: "button", class: "btn" }).on("click", GalleryMessage.ClearedSearch()).children(
@@ -237,7 +237,7 @@ export interface Props {
   readonly names: Readonly<Record<string, string>>
 }
 
-/** The server render, at `/` with no query (the prerender); the browser adopts it at whatever query its URL has. */
+/** The server render, at /gallery with no query (the prerender); the browser adopts it at whatever query its URL has. */
 export const render = (key: string, props: Props) =>
   HtmlServer.renderToHtml(Gallery, { ...props, route: GalleryRoute.Index({ search: {} }) }, {
     budget: 0,
@@ -245,7 +245,7 @@ export const render = (key: string, props: Props) =>
     includeProps: true,
     static: true
     // @effect-diagnostics-next-line strictEffectProvide:off -- the build's entry point renders each island once
-  }).pipe(Effect.provide(Router.static({ routes: GalleryRoute, url: "/" })))
+  }).pipe(Effect.provide(Router.static({ routes: GalleryRoute, url: "/gallery" })))
 
 /**
  * Hydrates the gallery from its server state at whatever query the URL has, calling `live` once it has adopted the

@@ -104,10 +104,10 @@ export const typeFacts = (key: string, doc: Page.Page): Facts => ({
   doc
 })
 
-/** The home page: the lede, the facts and the gallery with its search. */
+/** The old gallery: the lede, the facts and the gallery with its search. */
 export const galleryFacts: Facts = {
-  key: "index",
-  path: "/",
+  key: "gallery",
+  path: "/gallery",
   blocks: [
     { id: "lede", kind: "region", height: 260 },
     { id: "facts", kind: "region", height: 140 },

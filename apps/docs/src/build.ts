@@ -51,6 +51,7 @@ import {
   type TypeHead
 } from "./examplesPage.ts"
 import { appDir, examples as loadExamples, read } from "./files.ts"
+import { type HomeContent, homeMd, HomePage, installOf, plateId, roomId } from "./homePage.ts"
 import * as Board from "./islands/Board.ts"
 import * as CurveGuess from "./islands/CurveGuess.ts"
 import { exportOf } from "./islands/exports.ts"
@@ -503,7 +504,7 @@ const roomProps = { width: 640, label: "Width" }
  * the morph's frames are hidden from assistive technology), in a file named by its content. Its URL. A one-liner
  * with one form gets none: it never changes form, so nothing would play.
  */
-const formsFile = (key: Key, drawn: Built["forms"]): string => {
+const formsFile = (key: string, drawn: Built["forms"]): string => {
   const text = JSON.stringify(
     [...drawn].sort((a, b) => a.from - b.from).map((f) => ({ from: f.from, scene: { ...f.scene, description: "" } }))
   )
@@ -541,12 +542,14 @@ for (const key of keys) {
   )
 }
 
-// The gallery and the playground -------------------------------------------------------------------------------------
+// The old gallery and the playground ---------------------------------------------------------------------------------
+// The old gallery keeps its search, its planned rows and its tours at /gallery, which no page links, until the guides
+// hold the examples of a feature that only it lists; `/` is the homepage (below).
 
 await emit(
   {
-    path: "/",
-    file: "index.html",
+    path: "/gallery",
+    file: "gallery.html",
     entries: [
       entry(
         "gallery",
@@ -579,6 +582,7 @@ await emit(
 // featured example is one of its own.
 
 const masonry = entry("masonry", `import "../src/islands/masonry.ts"\n`)
+const roomWidth = entry("room-width", `import "../src/islands/roomWidth.ts"\n`)
 const typeGroups: ReadonlySet<string> = new Set([...Object.values(names), "Custom types"])
 const groupOf = new Map(rows.map((r) => [r.id, r.group]))
 const ofTypes = [...built].filter((b) => typeGroups.has(groupOf.get(b.example.id) ?? "")).sort((a, b) =>
@@ -660,6 +664,38 @@ for (const content of contents) {
   )
 }
 
+// The homepage (homePage.ts), on the design system's stylesheet: an example of a type on a plate beside its Mermaid,
+// one in the room with every form it has and the file a change of form plays between, the install and the first
+// drawing as the package's README and its tests have them, and each area's featured example but the plate's on a
+// card. An example the homepage names that is no example of a type, or whose text is not Mermaid, fails the build.
+
+const ofType = (id: string): Built => {
+  const b = ofTypes.find((x) => x.example.id === id)
+  if (b === undefined) throw new Error(`the homepage draws ${id}, which is no example of a type`)
+  return b
+}
+const mermaidOf = (b: Built): string => {
+  if (b.example.format !== "mermaid") throw new Error(`the homepage shows ${b.example.id}'s text as Mermaid`)
+  return b.example.text
+}
+const install = installOf(readFileSync(join(repo, "packages/effect-diagram/README.md"), "utf8"))
+if (install === undefined) throw new Error("the package's README has no sh block under its ## Install")
+const [plated, roomed] = [ofType(plateId), ofType(roomId)]
+const home: HomeContent = {
+  plate: { card: cardOf(plated), forms: featuredForms(plated), text: mermaidOf(plated) },
+  room: { card: cardOf(roomed), forms: roomed.forms, file: formsFile(roomId, roomed.forms) },
+  install,
+  first: { name: "first-drawing.ts", code: readFileSync(join(repo, "bench/fixtures/first-drawing.ts"), "utf8").trim() },
+  examples: areas.filter((a) => a.featured !== plateId && !a.types.includes(custom)).map((a) =>
+    cardOf(ofType(a.featured))
+  )
+}
+await emit(
+  { path: "/", file: "index.html", entries: [masonry, roomWidth], stylesheet: uiSheet, mdText: homeMd(home) },
+  HtmlServer.renderToHtml(HomePage(examplesBuilt, home), {}, once),
+  []
+)
+
 /** A type's reader for the playground, a module of its own that its entry imports when a text names the type. */
 const playType = (key: Key): string => {
   const name = `play-${key}`
@@ -696,7 +732,10 @@ const designed: Array<string> = []
 const designRoute = (path: string, file: string, html: string): Route => ({
   path,
   file,
-  entries: html.includes(`class="masonry"`) ? [masonry] : [],
+  entries: [
+    ...(html.includes(`class="masonry"`) ? [masonry] : []),
+    ...(html.includes(`class="room"`) ? [roomWidth] : [])
+  ],
   stylesheet: uiSheet
 })
 for (const d of designPages({ commit: site.commit, day: site.day, effect: site.effect })) {
@@ -724,7 +763,10 @@ write(
   llms([
     {
       name: "Start",
-      pages: [listed("/examples.md", "Examples", "every example by area and type, each with its text")]
+      pages: [
+        listed("/index.md", "effect-diagram", "what it does, how to install it, and a first drawing"),
+        listed("/examples.md", "Examples", "every example by area and type, each with its text")
+      ]
     },
     { name: "Guides", pages: guides.map(({ doc }) => listed(`/g/${doc.id}.md`, doc.title, doc.lede)) },
     { name: "Types", pages: typeDocs.map((d) => listed(`/t/${d.id}.md`, d.title, d.lede)) },

@@ -1,0 +1,32 @@
+/*
+ * A plate whose drawing sits in a box the reader narrows, and the slider in the bar along the plate's foot. While the
+ * slider shows, the box's edge is drawn faintly around the drawing, which keeps its form's own width in the middle.
+ */
+.room { margin: 0; min-width: 0; border-radius: var(--radius-xl); background: var(--card-2); box-shadow: var(--shadow-1); overflow: hidden; }
+.room-stage { padding: var(--space-8) var(--space-7); background: var(--canvas); }
+.room-box { width: 100%; max-width: var(--room-widest); margin-inline: auto; }
+.room:has(.room-control:not([hidden])) .room-box { outline: 1px dashed var(--rule-2); outline-offset: var(--space-3); }
+.room-box svg { margin-inline: auto; }
+/* While a change of form plays, the morph's layer (islands/RoomMorph.ts) stands in for the forms, in their place. */
+.room-morph > div { margin-inline: auto; }
+.room-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-5);
+  min-height: 64px;
+  padding: var(--space-3) var(--space-5) var(--space-3) var(--space-7);
+  border-top: 1px solid var(--rule);
+}
+.room-caption { flex: 1 1 16em; min-width: 0; color: var(--ink); font: var(--type-strong); letter-spacing: var(--tracking-strong); text-wrap: pretty; }
+.room-control { display: inline-flex; align-items: center; gap: var(--space-3); color: var(--ink-2); font: var(--type-label); }
+.room-control[hidden] { display: none; }
+.room-slider { width: 220px; margin: 0; accent-color: var(--ink); }
+.room-width { min-width: 7ch; color: var(--ink); font: var(--type-label); font-variant-numeric: tabular-nums; text-align: right; }
+
+@media (max-width: 720px) {
+  .room-stage { padding: var(--space-6) var(--space-4); }
+  .room-bar { padding-left: var(--space-4); }
+  .room-control { flex: 1 1 100%; }
+  .room-slider { flex: 1; width: auto; min-width: 0; }
+}

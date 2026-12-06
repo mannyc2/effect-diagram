@@ -20,6 +20,7 @@ import { spec as Note } from "./Note.ts"
 import { spec as Page } from "./Page.ts"
 import { spec as Preview } from "./Preview.ts"
 import { spec as Prose } from "./Prose.ts"
+import { spec as Room } from "./Room.ts"
 import { spec as SearchField } from "./SearchField.ts"
 import { spec as Section } from "./Section.ts"
 import { spec as SideNav } from "./SideNav.ts"
@@ -48,6 +49,7 @@ export const specs: ReadonlyArray<Spec> = [
   Page,
   Preview,
   Prose,
+  Room,
   SearchField,
   Section,
   SideNav,

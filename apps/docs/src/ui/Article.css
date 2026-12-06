@@ -1,0 +1,19 @@
+.article { min-width: 0; margin-top: var(--space-10); }
+.article-heading { max-width: var(--width-prose); text-wrap: balance; }
+.article-heading[data-level="2"] {
+  margin: var(--space-10) 0 var(--space-4);
+  font: var(--type-heading);
+  letter-spacing: var(--tracking-heading);
+}
+.article-heading[data-level="3"] {
+  margin: var(--space-8) 0 var(--space-3);
+  font: var(--type-subheading);
+  letter-spacing: var(--tracking-subheading);
+}
+.article-block { min-width: 0; }
+.article-block[data-drawing] { margin: var(--space-4) 0 var(--space-7); }
+.article-block > :not(:first-child) { margin-top: var(--space-4); }
+/* The space before an article is its own, as a section's is: its first block starts at its top. */
+.article:first-child,
+.article > :first-child,
+.article > :first-child > :first-child { margin-top: 0; }

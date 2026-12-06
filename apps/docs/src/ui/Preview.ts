@@ -64,7 +64,7 @@ export const spec = define<PreviewProps<never>>()({
       Preview(h, {
         stage,
         label: `variant="primary"`,
-        children: Button(h, { label: "Get started", href: "/g/plain", variant: "primary" })
+        children: Button(h, { label: "Get started", href: "/guides/getting-started", variant: "primary" })
       })
     )
 })

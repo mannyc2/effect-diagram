@@ -209,15 +209,17 @@ export const make = (rt: Runtime) => {
         return Component.noop
       })
   )
+  // The reader's copy on the page: its blocks, in order, in the element that holds the page's own (a type page's
+  // `main.doc`, a guide's article), each added or changed one as the build rendered it, each removed one kept aside.
   const reconcile = (doc: PageDoc.Page, html: Readonly<Record<string, string>>, building: ReadonlyArray<string>) => {
-    const main = rt.doc.querySelector("main.doc")
-    if (main === null) return
     if (rt.original === undefined) {
       rt.original = new Map((rt.cast.doc?.blocks ?? []).flatMap((b) => {
         const el = rt.doc.getElementById(b.id)
         return el === null ? [] : [[b.id, el] as const]
       }))
     }
+    const main = [...rt.original.values()].find((el) => el.isConnected)?.parentElement ?? null
+    if (main === null) return
     const keep = new Set(doc.blocks.map((b) => b.id))
     for (const el of [...main.children]) if (el.id !== "" && rt.original.has(el.id) && !keep.has(el.id)) el.remove()
     for (const el of [...main.querySelectorAll(":scope > [data-ch-added]")]) if (!keep.has(el.id)) el.remove()

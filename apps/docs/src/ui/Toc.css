@@ -1,0 +1,16 @@
+.toc { font: var(--type-small); }
+.toc-title { margin: 0 0 var(--space-2); color: var(--ink-3); font: var(--type-caption); font-weight: 560; }
+.toc-list { margin: 0; padding: 0; list-style: none; border-left: 1px solid var(--rule); }
+.toc-link {
+  display: block;
+  margin-left: -1px;
+  padding: 5px 0 5px var(--space-3);
+  border-left: 1px solid transparent;
+  color: var(--ink-2);
+  text-decoration: none;
+  text-wrap: pretty;
+}
+.toc-link:hover { border-left-color: var(--ink-3); color: var(--ink); }
+
+/* /design's demo: the list at the width it has beside a page. */
+.toc-demo { width: 200px; }

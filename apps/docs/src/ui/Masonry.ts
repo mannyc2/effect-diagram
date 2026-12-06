@@ -53,7 +53,7 @@ export const spec = define<MasonryProps<never>>()({
         {
           key: "guide",
           item: GuideCard(h, {
-            href: "/g/plain",
+            href: "/guides/getting-started",
             title: "Getting started",
             about: "Install the library, read a diagram from its text, check it and draw it.",
             types: ["flowchart", "sequence", "pie", "gantt"]

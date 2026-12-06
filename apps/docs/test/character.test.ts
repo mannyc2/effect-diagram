@@ -5,7 +5,7 @@
  */
 import * as Result from "effect/Result"
 import { describe, expect, it } from "vitest"
-import { plain, types as own } from "../guides/plain.ts"
+import { guide as gettingStarted } from "../guides/getting-started.ts"
 import * as Doc from "../src/character/Document.ts"
 import * as Offers from "../src/character/Offers.ts"
 import * as Performer from "../src/character/Performer.ts"
@@ -135,7 +135,7 @@ describe("the script", () => {
 })
 
 describe("a page edit", () => {
-  const doc = plain(read)
+  const doc = gettingStarted.page(read)
   const checked = new Set(doc.blocks.flatMap((b) => Doc.sourceKey(b) ?? []))
   const add = (value: unknown) => ({ words: "Added.", ops: [{ op: "add", path: "/blocks/1", value }] })
   const note = { _tag: "text", id: "added-note", text: "A line of your own." }
@@ -170,7 +170,6 @@ describe("a page edit", () => {
     expect(refused(add(diagram))).toBe(true)
     expect(Result.isSuccess(Doc.apply(doc, add(diagram), new Set([...checked, Doc.sourceKey(diagram as never)!]))))
       .toBe(true)
-    expect(Object.keys(own).length).toBeGreaterThan(0)
   })
 })
 

@@ -1,0 +1,19 @@
+{
+  "tours": [
+    {
+      "id": "custom",
+      "title": "Follow a type of your own as you scroll",
+      "words": ["custom", "own", "type", "scroll"],
+      "clock": "scroll",
+      "section": "custom",
+      "steps": [
+        { "_tag": "go", "to": "custom" },
+        { "_tag": "look", "at": "custom-drawn" },
+        { "_tag": "go", "to": "custom-drawn", "by": "hop" },
+        { "_tag": "point", "at": "custom-drawn#stops/measure", "hold": 700 },
+        { "_tag": "say", "text": "A type of your own is drawn the same way, part by part." },
+        { "_tag": "react", "kind": "nod" }
+      ]
+    }
+  ]
+}

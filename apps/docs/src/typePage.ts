@@ -68,9 +68,9 @@ export const typePage = ({ example, examples, key }: TypeInput): Page.Page => {
         id: "codes-list",
         text: d.codes.length === 0
           ? `A ${name.toLowerCase()} declares no codes of its own: it raises the library's ${Problem.codes.length}, which ` +
-            "[the guide lists](/g/plain#codes)."
+            "[the guide lists](/guides/check-and-fix#codes)."
           : `Its checks and drawing raise these beyond the library's own:\n\n${d.codes.map(codeLine).join("\n")}\n\n` +
-            `It raises the library's ${Problem.codes.length} as well, which [the guide lists](/g/plain#codes).`
+            `It raises the library's ${Problem.codes.length} as well, which [the guide lists](/guides/check-and-fix#codes).`
       },
       { _tag: "heading", id: "examples", level: 2, text: "Its examples" },
       {

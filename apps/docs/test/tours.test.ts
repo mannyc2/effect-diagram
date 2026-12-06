@@ -7,6 +7,7 @@
  */
 import { createHash } from "node:crypto"
 import { beforeAll, describe, expect, it } from "vitest"
+import { castKey } from "../src/character/castKey.ts"
 import * as Character from "../src/character/pages.ts"
 import * as Performer from "../src/character/Performer.ts"
 import { REST } from "../src/character/Rig.ts"
@@ -92,6 +93,10 @@ const stills = (p: TourPage, tour: Tour): string => {
   }
   return out.join("\n")
 }
+
+it("each tour file is named for its page's path, the name the character's chunk fetches the cast by", () => {
+  expect(pages.map((p) => castKey(p.facts.path))).toEqual(Character.tourKeys())
+})
 
 describe.each(pages.map((p) => [p.facts.key, p] as const))("the tours of %s", (_, p) => {
   it("decode, and name only anchors its markup has", () => {

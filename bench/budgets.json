@@ -2840,11 +2840,6 @@
     "measured": 7863,
     "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
    },
-   "/g/plain": {
-    "budget": 11600,
-    "measured": 10516,
-    "from": "step 13, first measured at 2a3150dc (bun bench/gates/bytes.ts --docs-rows)"
-   },
    "/t/agentflow": {
     "budget": 9100,
     "measured": 8270,
@@ -3844,8 +3839,9 @@
     "from": "step 13, first measured at 174ec645 (bun bench/gates/bytes.ts --docs-rows)"
    },
    "/design/figure": {
-    "budget": 12500,
-    "measured": 11311,
+    "budget": 13000,
+    "raised": "FRICTION.md, 2026-12-06: bytes, three /design pages (docs redesign step 4, the guides): 12,500 -> 13,000 (12,913 by bytes.ts, rounded up to 100 B: the stylesheet the guides add to, the figure's cut-to-a-height example, and its props' names set as code)",
+    "measured": 12913,
     "from": "step 13, first measured at 174ec645 (bun bench/gates/bytes.ts --docs-rows)"
    },
    "/design/guide-card": {
@@ -3864,13 +3860,15 @@
     "from": "step 13, first measured at 174ec645 (bun bench/gates/bytes.ts --docs-rows)"
    },
    "/design/section": {
-    "budget": 8800,
-    "measured": 7914,
+    "budget": 9100,
+    "raised": "FRICTION.md, 2026-12-06: bytes, three /design pages (docs redesign step 4, the guides): 8,800 -> 9,100 (9,019 by bytes.ts, rounded up to 100 B: the stylesheet the guides add to, and three more components in the list)",
+    "measured": 9019,
     "from": "step 13, first measured at 174ec645 (bun bench/gates/bytes.ts --docs-rows)"
    },
    "/design/docs-layout": {
-    "budget": 8500,
-    "measured": 7673,
+    "budget": 8700,
+    "raised": "FRICTION.md, 2026-12-06: bytes, three /design pages (docs redesign step 4, the guides): 8,500 -> 8,700 (8,632 by bytes.ts, rounded up to 100 B: the stylesheet the guides add to, and three more components in the list)",
+    "measured": 8632,
     "from": "step 13, first measured at 174ec645 (bun bench/gates/bytes.ts --docs-rows)"
    },
    "/design/footer": {
@@ -3972,6 +3970,86 @@
     "budget": 16900,
     "measured": 15324,
     "from": "step 13, first measured at b32c706a (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/guides": {
+    "budget": 12200,
+    "measured": 11020,
+    "from": "step 13, first measured at 77942495 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/guides/getting-started": {
+    "budget": 17500,
+    "measured": 15825,
+    "from": "step 13, first measured at 77942495 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/guides/mermaid": {
+    "budget": 41100,
+    "measured": 37287,
+    "from": "step 13, first measured at 77942495 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/guides/responsive": {
+    "budget": 86200,
+    "measured": 78356,
+    "from": "step 13, first measured at 77942495 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/guides/looks": {
+    "budget": 38200,
+    "measured": 34713,
+    "from": "step 13, first measured at 77942495 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/guides/motion": {
+    "budget": 53900,
+    "measured": 48944,
+    "from": "step 13, first measured at 77942495 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/guides/dragging": {
+    "budget": 55200,
+    "measured": 50113,
+    "from": "step 13, first measured at 77942495 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/guides/check-and-fix": {
+    "budget": 58100,
+    "measured": 52761,
+    "from": "step 13, first measured at 77942495 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/guides/testing": {
+    "budget": 34100,
+    "measured": 30933,
+    "from": "step 13, first measured at 77942495 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/guides/cli": {
+    "budget": 30800,
+    "measured": 27991,
+    "from": "step 13, first measured at 77942495 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/guides/agents": {
+    "budget": 42300,
+    "measured": 38379,
+    "from": "step 13, first measured at 77942495 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/guides/effect": {
+    "budget": 25700,
+    "measured": 23355,
+    "from": "step 13, first measured at 77942495 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/guides/own-type": {
+    "budget": 21600,
+    "measured": 19598,
+    "from": "step 13, first measured at 77942495 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/design/article": {
+    "budget": 12000,
+    "measured": 10845,
+    "from": "step 13, first measured at 77942495 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/design/card-grid": {
+    "budget": 10400,
+    "measured": 9447,
+    "from": "step 13, first measured at 77942495 (bun bench/gates/bytes.ts --docs-rows)"
+   },
+   "/design/toc": {
+    "budget": 9400,
+    "measured": 8476,
+    "from": "step 13, first measured at 77942495 (bun bench/gates/bytes.ts --docs-rows)"
    }
   },
   "chunksNote": "Steps 13 and 14: each script no page loads up front, weighed as a page's scripts are: the chunk's entry and the closure of its static imports, each gzipped at level 6 and summed. The character (step 14) loads after a page with tours is idle; the room's morph (step 13) loads when a room first moves, on a type page or the homepage. Each is bundled on its own so that it leaves the pages' chunks as they were: the character one file with its own copy of Effect and Effect UI, the morph one file with the little of the library it needs (Motion.between and Svg.write). The files they fetch (a page's cast, /c/<page>.json; a room's forms, assets/forms-<type or example>-<hash>.json) are not counted. A row starts at its first measurement plus 10%, rounded up to the next 100 B (--docs-rows writes it).",

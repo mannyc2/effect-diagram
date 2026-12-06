@@ -17,3 +17,5 @@
   .figure[data-frame="plate"] > .figure-stage { padding: var(--space-5) var(--space-4) var(--space-4); }
   .figure[data-frame="plate"] > .figure-caption { padding-left: var(--space-4); }
 }
+/* Cut to a height (`most`), never taller than most of a screen: the rest of the drawing scrolls inside the plate. */
+.figure-stage[style] { max-height: min(var(--figure-most), 85svh); overflow: auto; }

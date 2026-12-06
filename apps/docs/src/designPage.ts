@@ -121,13 +121,17 @@ const drawn = (
 
 const code = (h: H, text: string) => h.code(text)
 
+/** A prop's words as its spec writes them, each name in backticks set as code. */
+const words = (h: H, text: string) =>
+  text.includes("`") ? h.span.children(...text.split("`").map((part, i) => (i % 2 === 1 ? code(h, part) : part))) : text
+
 const propsTable = (h: H, spec: Spec) =>
   Table(h, {
     caption: `${spec.name}'s props`,
     head: ["Prop", "Type", "Default", "What it does"],
     rows: spec.props.map((p) => ({
       key: p.name,
-      cells: [code(h, p.name), code(h, p.type), p.default === undefined ? "" : code(h, p.default), p.about]
+      cells: [code(h, p.name), code(h, p.type), p.default === undefined ? "" : code(h, p.default), words(h, p.about)]
     }))
   })
 

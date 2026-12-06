@@ -1,9 +1,10 @@
 /**
  * Editing the reader's copy of a page (r10 §8, R-CHAR-29, R-CHAR-47): checked JSON Patch on the page document. The
  * policy: add, remove and replace only, every path under `/blocks`, at most 20 operations; all or nothing, so the
- * patched page must decode and every diagram on it must have passed the library's checks. The build checks each
- * tour's edits (reading, salvaging and checking every diagram they add) and ships the diagram sources it checked;
- * a page in the browser accepts a patched diagram only if it is one of those. Undo plays the inverse patch.
+ * patched page must decode and every diagram on it must have passed the library's checks. A block that shows one of
+ * the catalog's examples is drawn by the build alone, so an edit may not add one the page did not show. The build
+ * checks each tour's edits (reading, salvaging and checking every diagram they add) and ships the diagram sources it
+ * checked; a page in the browser accepts a patched diagram only if it is one of those. Undo plays the inverse patch.
  */
 import * as JsonPatch from "effect/JsonPatch"
 import * as Result from "effect/Result"
@@ -50,6 +51,12 @@ export const apply = (
   if (Result.isFailure(patched)) return Result.fail(patched.failure)
   const page = decodePage(patched.success)
   if (Result.isFailure(page)) return Result.fail(`the page no longer decodes: ${String(page.failure)}`)
+  const shown = new Map(doc.blocks.flatMap((b) => (b._tag === "shows" ? [[b.id, b.example] as const] : [])))
+  for (const b of page.success.blocks) {
+    if (b._tag === "shows" && shown.get(b.id) !== b.example) {
+      return Result.fail(`block ${b.id}: an example the page did not show, which only the build draws`)
+    }
+  }
   for (const b of page.success.blocks) {
     const key = sourceKey(b)
     if (key !== undefined && !checked.has(key)) return Result.fail(`block ${b.id}: a diagram the library did not check`)

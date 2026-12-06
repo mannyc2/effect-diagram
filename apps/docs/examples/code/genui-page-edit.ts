@@ -1,22 +1,22 @@
-// The page as one Schema document: blocks with ids, which a JSON Patch edits. The plain guide's character adds a
-// drawing to the reader's copy of the page (tours/g-plain.json, edit e1). `Document.apply` takes an edit all or
-// nothing: it decodes under the policy (add, remove and replace, every path under /blocks, at most 20 operations),
-// the patch applies, the page still decodes, and every diagram on it is one the build checked. The page served is a
-// value no edit touches: the reader's copy is a new one, and undo is the inverse patch.
+// The page as one Schema document: blocks with ids, which a JSON Patch edits. The character on Getting started adds
+// a drawing to the reader's copy of the page (tours/guides-getting-started.json, edit e1). `Document.apply` takes an
+// edit all or nothing: it decodes under the policy (add, remove and replace, every path under /blocks, at most 20
+// operations), the patch applies, the page still decodes, and every diagram on it is one the build checked. The page
+// served is a value no edit touches: the reader's copy is a new one, and undo is the inverse patch.
 import * as JsonPatch from "effect/JsonPatch"
 import * as Schema from "effect/Schema"
-import { plain } from "../../guides/plain.ts"
+import { guide } from "../../guides/getting-started.ts"
 import * as Document from "../../src/character/Document.ts"
 import { prepare } from "../../src/draw.ts"
 import { read } from "../../src/files.ts"
 import * as Page from "../../src/Page.ts"
 import { isKey } from "../../src/types.ts"
-import tour from "../../tours/g-plain.json" with { type: "json" }
+import tour from "../../tours/guides-getting-started.json" with { type: "json" }
 
-/** The plain guide as its page document, as the build makes it. */
-export const page = plain(read)
+/** Getting started as its page document, as the build makes it. */
+export const page = guide.page(read)
 
-/** The character's edit: a drawing after the guide's first one. */
+/** The character's edit: a drawing after the one the guide draws from Mermaid text. */
 export const edit = Schema.decodeUnknownSync(Document.Edit)(tour.edits.e1)
 
 /** A diagram block that reads, and that salvage and the checks leave without an error. */

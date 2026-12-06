@@ -77,9 +77,9 @@ export type Source = typeof Source.Type
 const Id = Schema.String.check(Schema.isPattern(/^[a-z0-9]+(-[a-z0-9]+)*$/))
 /** A type of an example's own, beyond the 33 (catalog §B's custom types): it carries the type as `diagram`. */
 export const custom = "custom"
-/** What a custom example's sheet calls its type, and where it links: the plain guide's section on making one. */
+/** What a custom example's sheet calls its type, and where it links: the guide to making one. */
 export const ownTypeName = "A type of its own"
-export const ownTypeHref = "/g/plain#custom"
+export const ownTypeHref = "/guides/own-type"
 const TypeKey = Schema.String.check(
   Schema.makeFilter((s: string) => isKey(s) || s === custom || `not one of the 33 types (${keys.join(", ")}) or custom`)
 )
@@ -95,9 +95,7 @@ export const Meta = Schema.Struct({
   level: Schema.Literals([1, 2, 3]),
   source: Source,
   /** One line: what the reader learns or sees. */
-  story: Schema.String.check(Schema.isMinLength(10)),
-  /** The guide that uses this example, by its id under `/g/`. */
-  guide: Schema.optionalKey(Id)
+  story: Schema.String.check(Schema.isMinLength(10))
 })
 export type Meta = typeof Meta.Type
 

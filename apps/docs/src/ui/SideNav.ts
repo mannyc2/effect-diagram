@@ -47,20 +47,20 @@ export const spec = define<SideNavProps>()({
   demo: (h) =>
     SideNav(h, {
       label: "Guides",
-      current: "/g/plain",
+      current: "/guides/getting-started",
       groups: [
         {
           title: "Start",
-          links: [{ href: "/g/plain", label: "From a text to a drawing" }, {
-            href: "/g/mermaid",
+          links: [{ href: "/guides/getting-started", label: "Getting started" }, {
+            href: "/guides/mermaid",
             label: "Coming from Mermaid"
           }]
         },
         {
-          title: "Drawing well",
-          links: [{ href: "/g/responsive", label: "Drawings that fit their room" }, {
-            href: "/g/looks",
-            label: "Looks"
+          title: "Drawing",
+          links: [{ href: "/guides/responsive", label: "Drawings that fit" }, {
+            href: "/guides/looks",
+            label: "Looks and themes"
           }]
         }
       ]

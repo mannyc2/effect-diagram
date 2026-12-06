@@ -14,7 +14,7 @@ export interface Link {
 /** The site's sections, in the bar's order. */
 export const sections: ReadonlyArray<Link> = [
   { href: "/examples", label: "Examples" },
-  { href: "/g/plain", label: "Guide" },
+  { href: "/guides", label: "Guides" },
   { href: "/play", label: "Playground" }
 ]
 

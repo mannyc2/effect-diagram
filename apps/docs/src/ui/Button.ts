@@ -55,7 +55,7 @@ export const spec = define<ButtonProps>()({
         Buttons(h).children(
           Button(h, { label: "Browse examples", href: "/examples", icon: "arrow-right", variant: "primary" }),
           Button(h, { label: "Download", href: "/e/pie-corpus-by-type.mmd", icon: "download" }),
-          Button(h, { label: "Read the guide", href: "/g/plain", icon: "book", variant: "ghost" })
+          Button(h, { label: "Read the guide", href: "/guides/getting-started", icon: "book", variant: "ghost" })
         )
     }
   ]

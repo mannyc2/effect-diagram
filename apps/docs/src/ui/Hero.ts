@@ -44,7 +44,7 @@ export const spec = define<HeroProps>()({
         lede:
           "effect-diagram reads 33 kinds of diagram from Mermaid text, tells you what is wrong with one and how to fix it, and draws it as SVG that re-forms to the width it has.",
         actions: [
-          { label: "Get started", href: "/g/plain", variant: "primary" },
+          { label: "Get started", href: "/guides/getting-started", variant: "primary" },
           { label: "Browse examples", href: "/" },
           { label: "Open the playground", href: "/play", variant: "ghost" }
         ]

@@ -28,7 +28,7 @@ frames/09/from/08 Path 76 968 76 973 76 978 76 983 fill=none stroke=edge strokeW
 frames/09/from/08/head Path 76 992 77.5 989 79 986 80.5 983 77.5 983 74.5 983 71.5 983 73 986 74.5 989 76 992 z fill=edge
 frames/10/from/09 Path 76 1068 76 1073 76 1078 76 1083 fill=none stroke=edge strokeWidth=1.5
 frames/10/from/09/head Path 76 1092 77.5 1089 79 1086 80.5 1083 77.5 1083 74.5 1083 71.5 1083 73 1086 74.5 1089 76 1092 z fill=edge
-title Text 16 37.1 start "The plain guide's edit,\non the reader's copy" widths=208.6 197.1 font=20/600 leading=28 "Geist ED" fill=text
+title Text 16 37.1 start "The edit on Getting started,\non the reader's copy" widths=266.5 197.1 font=20/600 leading=28 "Geist ED" fill=text
 lanes/0/name Text 28 100.3 start "UI/A: Page" widths=62.4 font=12/600 "Geist ED" fill=text2
 lanes/1/name Text 40 116.3 start "UI/A: Tour" widths=59.3 font=12/600 "Geist ED" fill=text2
 lanes/2/name Text 52 132.3 start "C/RM: Tour" widths=66.7 font=12/600 "Geist ED" fill=text2
@@ -53,7 +53,7 @@ frames/04/box Rect 52 492 302 76 r3 fill=surface stroke=border strokeWidth=1
 frames/04/kind Rect 52 492 4 76 fill=categorical.4
 frames/04/caption Text 64 512.3 start "04 · command · Copy" widths=118.2 font=12/500 "Geist ED" fill=text2
 frames/04 Text 64 535 start "Land" widths=33.4 font=14/600 "Geist ED" fill=text
-frames/04/data Text 64 556.3 start "add /blocks/8" widths=81.9 font=12/500 "Geist ED" fill=text2
+frames/04/data Text 64 556.3 start "add /blocks/12" widths=86.8 font=12/500 "Geist ED" fill=text2
 frames/05/box Rect 64 592 302 76 r3 fill=surface stroke=border strokeWidth=1
 frames/05/kind Rect 64 592 4 76 fill=categorical.0
 frames/05/caption Text 76 612.3 start "05 · event · Copy" widths=94.7 font=12/500 "Geist ED" fill=text2
@@ -63,7 +63,7 @@ frames/06/box Rect 52 692 302 76 r3 fill=surface stroke=border strokeWidth=1
 frames/06/kind Rect 52 692 4 76 fill=categorical.2
 frames/06/caption Text 64 712.3 start "06 · read model · Copy" widths=125.6 font=12/500 "Geist ED" fill=text2
 frames/06 Text 64 735 start "Blocks" widths=47 font=14/600 "Geist ED" fill=text
-frames/06/data Text 64 756.3 start "34 blocks" widths=56.2 font=12/500 "Geist ED" fill=text2
+frames/06/data Text 64 756.3 start "26 blocks" widths=56 font=12/500 "Geist ED" fill=text2
 frames/07/box Rect 16 792 302 76 r3 fill=surface stroke=border strokeWidth=1
 frames/07/kind Rect 16 792 4 76 fill=categorical.7
 frames/07/caption Text 28 812.3 start "07 · UI · Page" widths=71.8 font=12/500 "Geist ED" fill=text2
@@ -73,7 +73,7 @@ frames/08/box Rect 52 892 302 76 r3 fill=surface stroke=border strokeWidth=1
 frames/08/kind Rect 52 892 4 76 fill=categorical.4
 frames/08/caption Text 64 912.3 start "08 · command · Copy" widths=118.1 font=12/500 "Geist ED" fill=text2
 frames/08 Text 64 935 start "Undo" widths=35.3 font=14/600 "Geist ED" fill=text
-frames/08/data Text 64 956.3 start "remove /blocks/8" widths=103.5 font=12/500 "Geist ED" fill=text2
+frames/08/data Text 64 956.3 start "remove /blocks/12" widths=108.4 font=12/500 "Geist ED" fill=text2
 frames/09/box Rect 64 992 302 76 r3 fill=surface stroke=border strokeWidth=1
 frames/09/kind Rect 64 992 4 76 fill=categorical.0
 frames/09/caption Text 76 1012.3 start "09 · event · Copy" widths=94.2 font=12/500 "Geist ED" fill=text2
@@ -83,4 +83,4 @@ frames/10/box Rect 52 1092 302 76 r3 fill=surface stroke=border strokeWidth=1
 frames/10/kind Rect 52 1092 4 76 fill=categorical.2
 frames/10/caption Text 64 1112.3 start "10 · read model · Copy" widths=123.2 font=12/500 "Geist ED" fill=text2
 frames/10 Text 64 1135 start "Blocks" widths=47 font=14/600 "Geist ED" fill=text
-frames/10/data Text 64 1156.3 start "33 blocks" widths=56.2 font=12/500 "Geist ED" fill=text2
+frames/10/data Text 64 1156.3 start "25 blocks" widths=56.4 font=12/500 "Geist ED" fill=text2

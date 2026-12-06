@@ -4,8 +4,9 @@
  * drawings are SVG. Only islands hydrate (the gallery's search, the playground, a type page's room, a board): each
  * renders as its own keyed root, spliced into the place its page left, with its state in a script beside it (or, for
  * an island that starts on first use, in a file the place names), and its generated entry is bundled by Bun with the
- * production condition (no devtools). The pages built from the design system (src/ui: the examples' pages and
- * /design) load its stylesheet, assets/ui.css, and the masonry's script where they have one.
+ * production condition (no devtools). The pages built from the design system (src/ui: the homepage, the examples'
+ * and the guides' pages, and /design) load its stylesheet, assets/ui.css, and the scripts of the masonry and the room
+ * where they have them.
  *
  * dist/pages.json maps each page to the files it loads, for the bytes gate (bench/gates/bytes.ts --docs).
  */
@@ -19,7 +20,7 @@ import { execSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
-import { plain, types as plainTypes } from "../guides/plain.ts"
+import { guides, sheetsOnly } from "../guides/index.ts"
 import { allPath, areaPath, areas, type TypeKey } from "./areas.ts"
 import catalogRows from "./catalog.json" with { type: "json" }
 import * as Character from "./character/pages.ts"
@@ -32,6 +33,7 @@ import {
   type Drawing,
   firstSentence,
   forms,
+  prepare,
   type Prepared,
   prepareExample,
   widths
@@ -51,6 +53,18 @@ import {
   type TypeHead
 } from "./examplesPage.ts"
 import { appDir, examples as loadExamples, read } from "./files.ts"
+import {
+  GuideBlockView,
+  GuidePage,
+  guidePath,
+  guidesMd,
+  GuidesPage,
+  guidesPath,
+  lede as guidesLede,
+  type Listed as ListedGuide,
+  type Shown,
+  title as guidesTitle
+} from "./guidesPage.ts"
 import { type HomeContent, homeMd, HomePage, installOf, plateId, roomId } from "./homePage.ts"
 import * as Board from "./islands/Board.ts"
 import * as CurveGuess from "./islands/CurveGuess.ts"
@@ -95,15 +109,26 @@ const site: Site = {
 }
 
 // THE GUIDES, which the sheets link to -------------------------------------------------------------------------------
+// Each guide's page document (guides/index.ts), with its own types. A sheet links the guide that shows its example,
+// else the first; no example is shown twice, by one guide or by two.
 
-const guides: ReadonlyArray<{ readonly doc: Page.Page; readonly own: Readonly<Record<string, Diagram.Any>> }> = [
-  { doc: plain(read), own: plainTypes }
-]
-/** The guide an example names, else the plain one. */
+const guideDocs = guides.map((g) => ({ guide: g, doc: g.page(read), own: g.types ?? {} }))
+/** Each example a guide shows, with the guide and the block that show it. */
+const showing = new Map<string, { readonly doc: Page.Page; readonly block: string }>()
+for (const { doc } of guideDocs) {
+  for (const b of doc.blocks) {
+    if (b._tag !== "shows") continue
+    const other = showing.get(b.example)
+    if (other !== undefined) {
+      throw new Error(`${b.example} is shown twice: by ${other.doc.id}#${other.block} and ${doc.id}#${b.id}`)
+    }
+    showing.set(b.example, { doc, block: b.id })
+  }
+}
+/** The guide that shows an example, else the first. */
 const guideOf = (e: Example): { readonly id: string; readonly title: string } => {
-  const g = guides.find((x) => x.doc.id === (e.guide ?? "plain"))
-  if (g === undefined) throw new Error(`example ${e.id}: no guide ${e.guide}`)
-  return { id: g.doc.id, title: g.doc.title }
+  const doc = showing.get(e.id)?.doc ?? guideDocs[0]!.doc
+  return { id: doc.id, title: doc.title }
 }
 
 // THE EXAMPLES -----------------------------------------------------------------------------------------------------
@@ -353,6 +378,10 @@ const emit = async (
   facts?: Character.Facts
 ): Promise<void> => {
   const md = route.file.replace(/\.html$/, ".md")
+  // The chunk fetches the cast named for the path it is on (castKey.ts): tours made for another path never play.
+  if (facts !== undefined && facts.path !== route.path) {
+    throw new Error(`${route.path}: its character's facts are for ${facts.path} (tours/${facts.key}.json)`)
+  }
   const cast = facts === undefined ? undefined : Character.castOf(facts)
   const r: Route = {
     path: route.path,
@@ -390,6 +419,8 @@ const boardIslands: Readonly<
   Record<string, { readonly render: (key: string, props: Board.Props) => Effect.Effect<HtmlServer.Rendered<unknown>> }>
 > = { CurveGuess, Guess }
 const nameOf = (key: Key | typeof custom): string => (isKey(key) ? names[key] : ownTypeName)
+/** The drawings each example adds under its own, as its sheet draws them: a guide that shows it draws the same. */
+const alsoById = new Map<string, ReturnType<typeof drawAlso>>()
 
 // An example's sheet ------------------------------------------------------------------------------------------------
 
@@ -443,6 +474,7 @@ for (const [i, b] of built.entries()) {
   write(`e/${e.id}.${extension[e.format]}`, `${e.text}\n`)
   for (const d of e.data ?? []) write(`data/${d.file}`, d.text)
   const also = drawAlso(e, b.prepared)
+  alsoById.set(e.id, also)
   await emit(
     {
       path: `/e/${e.id}`,
@@ -479,16 +511,7 @@ for (const [i, b] of built.entries()) {
   )
 }
 
-// Page documents: the guides and the type pages ----------------------------------------------------------------------
-
-for (const { doc, own } of guides) {
-  await emit(
-    { path: `/g/${doc.id}`, file: `g/${doc.id}.html`, entries: [], mdText: pageMd(doc) },
-    HtmlServer.renderToHtml(DocumentPage(site, doc, drawBlocks(doc, own)), {}, once),
-    [],
-    Character.guideFacts(doc, own)
-  )
-}
+// The type pages, from their page documents ------------------------------------------------------------------------
 
 /** A type's one-liner: its first level-1 example in the catalog's order, which is the author's. */
 const catalogIndex = new Map(rows.map((r, i) => [r.id, i]))
@@ -583,6 +606,11 @@ await emit(
 
 const masonry = entry("masonry", `import "../src/islands/masonry.ts"\n`)
 const roomWidth = entry("room-width", `import "../src/islands/roomWidth.ts"\n`)
+/** The scripts a page on the design system's stylesheet loads: the masonry's, and the room's, where it has one. */
+const uiEntries = (html: string): ReadonlyArray<string> => [
+  ...(html.includes(`class="masonry"`) ? [masonry] : []),
+  ...(html.includes(`class="room"`) ? [roomWidth] : [])
+]
 const typeGroups: ReadonlySet<string> = new Set([...Object.values(names), "Custom types"])
 const groupOf = new Map(rows.map((r) => [r.id, r.group]))
 const ofTypes = [...built].filter((b) => typeGroups.has(groupOf.get(b.example.id) ?? "")).sort((a, b) =>
@@ -696,6 +724,92 @@ await emit(
   []
 )
 
+// The guides (guides/index.ts), on the design system's stylesheet: /guides, every guide on a card under its group,
+// and a page for each. A guide shows the catalog's examples of a feature by id, each drawn as its sheet draws it,
+// with the drawings it adds. Every example of a feature is in a guide but those that show what only their sheet has
+// (`sheetsOnly`: the character, the live timing). A guide that shows what is no example, or an example of a feature
+// that is in no guide, fails the build.
+
+const ofTypeIds: ReadonlySet<string> = new Set(ofTypes.map((b) => b.example.id))
+const unshown = built.filter((b) =>
+  !ofTypeIds.has(b.example.id) && !showing.has(b.example.id) && !sheetsOnly.includes(b.example.id)
+)
+if (unshown.length > 0) {
+  throw new Error(`examples of a feature in no guide: ${unshown.map((b) => b.example.id).join(", ")}`)
+}
+const strayOnly = sheetsOnly.filter((id) => !builtById.has(id) || ofTypeIds.has(id) || showing.has(id))
+if (strayOnly.length > 0) {
+  throw new Error(`sheetsOnly names what is no example of a feature, or one a guide shows: ${strayOnly.join(", ")}`)
+}
+const shownById = new Map<string, Shown>()
+for (const [id, { block, doc }] of showing) {
+  const b = builtById.get(id)
+  if (b === undefined) throw new Error(`guide ${doc.id}: block ${block} shows ${id}, which is no example`)
+  const e = b.example
+  shownById.set(id, {
+    example: e,
+    drawing: drawingsOf(b),
+    alt: altOf(b.prepared),
+    also: alsoById.get(id) ?? [],
+    href: playHref(e.id, e.format, b.key),
+    file: `${e.id}.${extension[e.format]}`
+  })
+}
+const shown = (id: string): Shown | undefined => shownById.get(id)
+const shownDrawing = (id: string): Drawing | undefined => shownById.get(id)?.drawing
+
+const keyOf = (type: string | undefined): Key | undefined => (type !== undefined && isKey(type) ? type : undefined)
+/** The types a guide draws, in its order, for its card: each example's first type, then each diagram's. */
+const typesOf = (doc: Page.Page, own: Readonly<Record<string, Diagram.Any>>): ReadonlyArray<Key | typeof custom> => {
+  const out: Array<Key | typeof custom> = []
+  for (const b of doc.blocks) {
+    const type = b._tag === "shows"
+      ? builtById.get(b.example)?.key
+      : b._tag !== "diagram" && b._tag !== "example"
+      ? undefined
+      : b.diagram.type !== undefined && own[b.diagram.type] !== undefined
+      ? custom
+      : prepare(b.diagram.format, b.diagram.text, keyOf(b.diagram.type)).diagram.name
+    if (type !== undefined && (type === custom || isKey(type)) && !out.includes(type)) out.push(type)
+  }
+  return out
+}
+const listedGuides: ReadonlyArray<ListedGuide> = guideDocs.map(({ doc, guide, own }) => ({
+  doc,
+  group: guide.group,
+  types: typesOf(doc, own)
+}))
+
+const guidesPage = await run(HtmlServer.renderToHtml(GuidesPage(examplesBuilt, listedGuides), {}, once))
+await emit(
+  {
+    path: guidesPath,
+    file: `${guidesPath.slice(1)}.html`,
+    entries: uiEntries(guidesPage.html),
+    stylesheet: uiSheet,
+    mdText: guidesMd(listedGuides)
+  },
+  Effect.succeed(guidesPage),
+  []
+)
+for (const { doc, own } of guideDocs) {
+  const path = guidePath(doc.id)
+  const drawn = { drawings: drawBlocks(doc, own, shownDrawing), shown }
+  const page = await run(HtmlServer.renderToHtml(GuidePage(examplesBuilt, listedGuides, doc, drawn), {}, once))
+  await emit(
+    {
+      path,
+      file: `${path.slice(1)}.html`,
+      entries: uiEntries(page.html),
+      stylesheet: uiSheet,
+      mdText: pageMd(doc, (id) => builtById.get(id)?.example)
+    },
+    Effect.succeed(page),
+    [],
+    Character.guideFacts(doc, own, shownDrawing, GuideBlockView(shown))
+  )
+}
+
 /** A type's reader for the playground, a module of its own that its entry imports when a text names the type. */
 const playType = (key: Key): string => {
   const name = `play-${key}`
@@ -732,10 +846,7 @@ const designed: Array<string> = []
 const designRoute = (path: string, file: string, html: string): Route => ({
   path,
   file,
-  entries: [
-    ...(html.includes(`class="masonry"`) ? [masonry] : []),
-    ...(html.includes(`class="room"`) ? [roomWidth] : [])
-  ],
+  entries: uiEntries(html),
   stylesheet: uiSheet
 })
 for (const d of designPages({ commit: site.commit, day: site.day, effect: site.effect })) {
@@ -768,7 +879,13 @@ write(
         listed("/examples.md", "Examples", "every example by area and type, each with its text")
       ]
     },
-    { name: "Guides", pages: guides.map(({ doc }) => listed(`/g/${doc.id}.md`, doc.title, doc.lede)) },
+    {
+      name: "Guides",
+      pages: [
+        listed(`${guidesPath}.md`, guidesTitle, guidesLede),
+        ...guideDocs.map(({ doc }) => listed(`${guidePath(doc.id)}.md`, doc.title, doc.lede))
+      ]
+    },
     { name: "Types", pages: typeDocs.map((d) => listed(`/t/${d.id}.md`, d.title, d.lede)) },
     { name: "Examples", pages: built.map((b) => listed(`/e/${b.example.id}.md`, b.example.title, b.example.story)) },
     { name: "Tools", pages: [listed("/play.md", "Playground", "text in, the drawing and its problems out")] }
@@ -867,7 +984,7 @@ write("pages.json", `${JSON.stringify({ commit: site.commit, pages, chunks }, nu
 
 const total = Object.values(pages).reduce((sum, p) => sum + p.bytes, 0)
 console.log(
-  `docs: ${routes.length} pages (${built.length} examples, ${typeDocs.length} types, ${guides.length} guide, ` +
+  `docs: ${routes.length} pages (${built.length} examples, ${typeDocs.length} types, ${guideDocs.length} guides, ` +
     `${designed.length} design pages and frames), ` +
     `${bundles.reduce((n, b) => n + b.outputs.length, character.outputs.length)} scripts, ${
       Math.round(total / routes.length)

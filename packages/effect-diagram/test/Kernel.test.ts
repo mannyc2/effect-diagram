@@ -39,4 +39,50 @@ describe("Kernel.run and Kernel.progress", () => {
       expect(steps.at(-1)).toEqual({ _tag: "Done", value: 50_000, units: 50_000 })
       expect(steps.slice(0, -1).every((s) => s._tag === "Partial" && s.value < 50_000)).toBe(true)
     }))
+
+  it.effect("handles NaN scores, best.peek, empty best, flatMap budget, map.peek memo, and single-step cap", () =>
+    Effect.gen(function*() {
+      // NaN score normalizes to Infinity so finite 0 wins; peek returns best finished candidate, not first.
+      const rNaN = Kernel.done({ v: "bad", score: NaN })
+      const rHigh = Kernel.done({ v: "high", score: 10 })
+      const rLow = Kernel.done({ v: "low", score: 0 })
+      const rSlow = Kernel.map(count(50), (n) => ({ v: `slow-${n}`, score: 99 }))
+      const b = Kernel.best([rHigh, rNaN, rLow, rSlow], (x) => x.score)
+      expect(b.step(10)).toBeUndefined()
+      expect(b.peek?.()).toEqual({ v: "low", score: 0 })
+      expect(yield* Kernel.run(b, "best")).toEqual({ v: "low", score: 0 })
+      // Empty best([]) fails promptly with TooLarge instead of looping forever.
+      const emptyErr = yield* Effect.flip(
+        Kernel.run(Kernel.best<number>([], (n) => n), "empty").pipe(
+          Effect.provideService(Kernel.Budget, { sliceMs: 4, maxParts: 10, maxSource: 10, maxUnits: 10 })
+        )
+      )
+      expect(emptyErr.reason._tag).toBe("TooLarge")
+      // flatMap does not eagerly step the continuation when budget is already exhausted.
+      let innerStepped = 0
+      const fm = Kernel.flatMap(count(5), () =>
+        Kernel.make({
+          init: () => null,
+          step: () => {
+            innerStepped++
+            return { units: 1, done: "ok" }
+          }
+        }))
+      expect(fm.step(5)).toBeUndefined()
+      expect(innerStepped).toBe(0)
+      expect(fm.step(1)).toBe("ok")
+      expect(innerStepped).toBe(1)
+      // map.peek memoizes when inner peek is unchanged by Object.is.
+      const mapped = Kernel.map(count(10), (n) => ({ n }))
+      mapped.step(2)
+      expect(mapped.peek?.()).toBe(mapped.peek?.())
+      // slices enforces maxUnits even when a single step returns `done` immediately.
+      const heavy = Kernel.make({ init: () => null, step: () => ({ units: 10, done: "x" }) })
+      const capErr = yield* Effect.flip(
+        Kernel.run(heavy, "heavy").pipe(
+          Effect.provideService(Kernel.Budget, { sliceMs: NaN, maxParts: -1, maxSource: 10, maxUnits: 5.4 })
+        )
+      )
+      expect(capErr.reason).toMatchObject({ _tag: "TooLarge", limit: "units", max: 5 })
+    }))
 })

@@ -9,7 +9,6 @@
  * deduplicated by code and `at`. Schema-free.
  */
 import type * as Diagram from "../Diagram.ts"
-import { flowOrder } from "../engines/layered.ts"
 import type * as Fit from "../Fit.ts"
 import type * as Layout from "../Layout.ts"
 import type * as Look from "../Look.ts"
@@ -17,6 +16,9 @@ import type * as Problem from "../Problem.ts"
 import type * as Scene from "../Scene.ts"
 import type * as Text from "../Text.ts"
 import * as Compose from "./compose.ts"
+import { meets as hits } from "./dodge.ts"
+import * as D from "./draw.ts"
+import { flowOrder } from "./graphOps.ts"
 import { picks } from "./keys.ts"
 import * as Looks from "./look.ts"
 import * as Run from "./run.ts"
@@ -84,12 +86,9 @@ export interface Spec {
   readonly narrow?: number | undefined
 }
 
-type Box = readonly [x: number, y: number, w: number, h: number]
+type Box = D.Box
 type Pt = readonly [x: number, y: number]
-interface Sub {
-  readonly points: ReadonlyArray<number>
-  readonly closed: boolean
-}
+type Sub = D.SubPath
 
 /** Shapes drawn without path data: boxes, circles and bare text. */
 // dprint-ignore: tables
@@ -114,35 +113,7 @@ const CIRCLE = "M0.5 0C0.78 0 1 0.22 1 0.5C1 0.78 0.78 1 0.5 1C0.22 1 0 0.78 0 0
 const v = (a: ArrayLike<number> | undefined, i: number): number => a?.[i] ?? 0
 /** A look's own marker or shape: `toString` names none. */
 const own = <T>(r: Readonly<Record<string, T>>, k: string) => (Object.hasOwn(r, k) ? r[k] : undefined)
-const hits = (a: Box, b: Box) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3]
-
-/** SVG path data with M, L, C and Z in a unit box, as subpaths of flat cubics; a leading `!` strokes only. */
-const parse = (d: string): ReadonlyArray<Sub> => {
-  const out: Array<Sub> = []
-  let cur: Array<number> = []
-  let start: Pt = [0, 0]
-  const tokens = d.replace(/^!/, "").match(/[MLCZ]|-?[\d.]+(?:e-?\d+)?/gi) ?? []
-  for (let i = 0; i < tokens.length;) {
-    const c = tokens[i++]?.toUpperCase()
-    const n = (k: number) => tokens.slice(i, i += k).map(Number)
-    if (c === "M") {
-      if (cur.length > 2) out.push({ points: cur, closed: false })
-      const [sx = 0, sy = 0] = n(2)
-      start = [sx, sy]
-      cur = [...start]
-    } else if (c === "L") {
-      const [x = 0, y = 0] = n(2)
-      Scenes.line(cur, x, y)
-    } else if (c === "C") cur.push(...n(6))
-    else if (c === "Z") {
-      if (cur.at(-2) !== start[0] || cur.at(-1) !== start[1]) Scenes.line(cur, ...start)
-      out.push({ points: cur, closed: !d.startsWith("!") })
-      cur = []
-    }
-  }
-  if (cur.length > 2) out.push({ points: cur, closed: false })
-  return out
-}
+const parse = D.unitPath
 
 /** The point at `u` on the cubic whose four points start at index `i` of a flat chain. */
 const bezier = (p: ReadonlyArray<number>, i: number, u: number): Pt => {
@@ -294,22 +265,13 @@ const isList = (t: Layout.Targets): t is ReadonlyArray<string> => Array.isArray(
 /** A part key's collection: `nodes` in `nodes/review`. */
 const coll = (key: string): string => key.slice(0, key.indexOf("/"))
 
-const strokeOf = (m: Look.Metrics, s: Look.Style, fallback: number): number =>
-  typeof s.strokeWidth === "number" ? s.strokeWidth : s.strokeWidth === undefined ? fallback : m.stroke[s.strokeWidth]
-
-/** A label centred on `x`, its first line's top at `top`; a caller overrides `role` or `anchor` by spreading. */
-// dprint-ignore: compact record constructor
-const textAt = (id: string, part: string, box: Text.Box, font: Text.Font, x: number, top: number, fill = "text"): Scene.Text =>
-  ({ _tag: "Text", id, role: "label", part, x, y: top + box.ascent, lines: box.lines, widths: box.widths, font, anchor: "middle", paint: { fill } })
-
-/** A rectangle over a box, with its corner radius `r`. */
-const rect = (id: string, part: string, role: Scene.Role, [x, y, width, height]: Box, paint: Scene.Paint, r = 0) =>
-  ({ _tag: "Rect", id, role, part, x, y, width, height, paint, ...(r > 0 && { radius: r }) }) satisfies Scene.Mark
-
-type Outline = { readonly points: ReadonlyArray<number>; readonly closed: boolean }
-/** An outline of flat cubics. */
-const path = (id: string, part: string, role: Scene.Role, outline: Outline, paint: Scene.Paint) =>
-  ({ _tag: "Path", id, role, part, outline, paint }) satisfies Scene.Mark
+const strokeOf = (m: Look.Metrics, s: Look.Style, fallback: number): number => D.strokeWidth(m, s.strokeWidth, fallback)
+const textAt = (id: string, part: string, box: Text.Box, font: Text.Font, x: number, top: number, fill = "text") =>
+  D.text(id, part, "label", box, font, [x, top], fill, "middle")
+const rect = (id: string, part: string, role: Scene.Role, box: Box, paint: Scene.Paint, r = 0) =>
+  D.rect(id, role, part, box, paint, r)
+const path = (id: string, part: string, role: Scene.Role, outline: D.SubPath, paint: Scene.Paint) =>
+  D.path(id, role, part, outline.points, paint, outline.closed)
 
 /** Words in lines as wide as `max`; narrow, as the narrow width, or the longest word where that is wider. */
 const wrapIn = (
@@ -343,8 +305,7 @@ const stackOrder = (spec: Spec): Array<string> => {
       const [from, to] = [memberOf(e.from, at), memberOf(e.to, at)]
       return from === undefined || to === undefined || from === to ? [] : [{ id: e.key, from, to }]
     })
-    const sized = members.map((id) => ({ id, width: 0, height: 0 }))
-    return flowOrder({ direction: "TB", nodes: sized, edges, groups: [], rules: [] })
+    return flowOrder(members.map((id) => ({ id })), edges)
       .flatMap((k) => (spec.groups.some((g) => g.key === k) ? [k, ...along(k)] : [k]))
   }
   return along(undefined)
@@ -478,15 +439,8 @@ export const prepare = (spec: Spec, context: Diagram.Context) => {
   const wrap = rail
     ? Math.max(10 * em, (room ?? 400) - 72)
     : (settings.direction === undefined || !tb ? m.label.wrap : 10) * em
-  const fontOf = (s: Look.Style, step: keyof Look.Metrics["type"]): Text.Font => {
-    const t = m.type[s.size ?? step]
-    return {
-      ...(s.font === "mono" ? m.mono : m.font),
-      size: t.size,
-      lineHeight: t.line / t.size,
-      weight: s.weight ?? t.weight
-    }
-  }
+  const fontOf = (s: Look.Style, step: D.Step): Text.Font =>
+    D.fontOf(m, s.size ?? step, s.weight, s.font === "mono" ? { mono: true } : undefined)
   const measure = (text: string, font: Text.Font, maxWidth = wrap) =>
     context.measure({ text: words(text), font, maxWidth })
   const wrapped = wrapIn(measure, spec.narrow)
@@ -562,7 +516,7 @@ export const prepare = (spec: Spec, context: Diagram.Context) => {
     return { label: tb ? { width: Math.max(1, w), height: h + more } : { width: w + more, height: Math.max(1, h) } }
   }
   const width = room ?? 800
-  const margin = width < 480 ? m.space.margin.narrow : m.space.margin.wide / 2
+  const margin = D.marginOf(m, width)
   const titleFont = fontOf({}, "title")
   const title = !spec.title ? undefined : measure(spec.title, titleFont, Math.max(wrap, width - 2 * margin))
   const top = margin + (title === undefined ? 0 : title.height + 12)

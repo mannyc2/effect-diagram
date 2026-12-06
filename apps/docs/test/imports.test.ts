@@ -5,19 +5,41 @@
  * Effect and Effect UI are allowed. No model SDK is imported and no model provider's API is named anywhere in the
  * app: the character offers tours, never a model.
  */
-import { readdirSync, readFileSync } from "node:fs"
+import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { join, relative } from "node:path"
 import { fileURLToPath } from "node:url"
 import { describe, expect, it } from "vitest"
 import { appDir } from "../src/files.ts"
 
 const root = join(appDir, "../..")
-const exportsOf = (JSON.parse(readFileSync(join(root, "packages/effect-diagram/package.json"), "utf8")) as {
+const pkgDir = join(root, "packages/effect-diagram")
+const exportsOf = (JSON.parse(readFileSync(join(pkgDir, "package.json"), "utf8")) as {
   readonly exports: Readonly<Record<string, unknown>>
 }).exports
-const entries = new Set(
-  Object.keys(exportsOf).map((k) => (k === "." ? "effect-diagram" : `effect-diagram/${k.slice(2)}`))
-)
+const exactEntries = new Set<string>()
+const patternEntries: Array<readonly [string, string, string]> = []
+for (const [k, v] of Object.entries(exportsOf)) {
+  const full = k === "." ? "effect-diagram" : `effect-diagram/${k.slice(2)}`
+  const star = full.indexOf("*")
+  if (star < 0) {
+    exactEntries.add(full)
+  } else {
+    const src = typeof v === "object" && v !== null && "@effect-diagram/source" in v
+      ? String((v as Record<string, unknown>)["@effect-diagram/source"])
+      : undefined
+    if (src !== undefined) patternEntries.push([full.slice(0, star), full.slice(star + 1), src])
+  }
+}
+const isExported = (spec: string): boolean => {
+  if (exactEntries.has(spec)) return true
+  for (const [pre, suf, src] of patternEntries) {
+    if (spec.startsWith(pre) && spec.endsWith(suf) && spec.length > pre.length + suf.length) {
+      const mid = spec.slice(pre.length, suf.length === 0 ? undefined : -suf.length)
+      if (!mid.includes("/") && existsSync(join(pkgDir, src.replace("*", mid)))) return true
+    }
+  }
+  return false
+}
 
 const skip = new Set(["dist", "node_modules", ".build", "exp"])
 const filesUnder = (dir: string, ext: RegExp): ReadonlyArray<string> =>
@@ -47,7 +69,7 @@ describe("the docs app's imports", () => {
     for (const file of sources) {
       const rel = relative(root, file)
       for (const spec of specifiers(readFileSync(file, "utf8"))) {
-        if (spec.startsWith("effect-diagram") && !entries.has(spec)) {
+        if (spec.startsWith("effect-diagram") && !isExported(spec)) {
           bad.push(`${rel}: ${spec} is not an export of effect-diagram`)
         }
         if (/(^|\/)internal(\/|$)/.test(spec) && !spec.startsWith("effect/")) {

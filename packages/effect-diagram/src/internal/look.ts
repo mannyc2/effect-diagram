@@ -10,9 +10,6 @@ import * as Keys from "./keys.ts"
 
 type Palette = Look.Palette
 type Metrics = Look.Metrics
-type Metric = NonNullable<Look.Override["metrics"]>
-/** An override that may carry per-type refinements: a whole look passed to `merge` does. */
-type Over = Look.Override & { readonly types?: Readonly<Record<string, Look.Override>> | undefined }
 type Key = Exclude<keyof Palette, "categorical" | "sequential" | "diverging" | "dash">
 
 const okabeIto = ["#e69f00", "#56b4e9", "#009e73", "#f0e442", "#0072b2", "#d55e00", "#cc79a7", "#000000"]
@@ -60,11 +57,14 @@ const shapes: Readonly<Record<string, Look.ShapeDef>> = /*#__PURE__*/ (() => {
     bang: "M0.5 0L0.638 0.167L0.854 0.146L0.833 0.362L1 0.5L0.833 0.638L0.854 0.854L0.638 0.833L0.5 1L0.362 0.833L0.146 0.854L0.167 0.638L0 0.5L0.167 0.362L0.146 0.146L0.362 0.167Z",
     cloud: "M0.25 0.9C0.06 0.9 0 0.72 0.08 0.6C0 0.42 0.12 0.26 0.28 0.3C0.34 0.08 0.6 0.06 0.68 0.24C0.84 0.16 1 0.3 0.94 0.5C1.04 0.64 0.96 0.9 0.76 0.9Z"
   }
-  return Object.fromEntries(Object.entries(raw).map(([k, path]) => [k, { path }]))
+  return Object.fromEntries(
+    Object.entries(raw).map(([k, path]) => [k, path.startsWith("!") ? { path, filled: false } : { path }])
+  )
 })()
 
 /** Shapes and line ends every drawing knows without path data. */
-const NATIVE = ["box", "round", "stadium", "circle", "sm-circ", "f-circ", "fr-circ", "dbl-circ", "text", "none"]
+const NATIVE_SHAPES = ["box", "round", "stadium", "circle", "sm-circ", "f-circ", "fr-circ", "dbl-circ", "text", "none"]
+const NATIVE_MARKERS = ["none"]
 
 // dprint-ignore: a table, a few metrics per line
 const metrics: Metrics = {
@@ -198,61 +198,68 @@ export const mermaid: Look.Look = /*#__PURE__*/ (() => ({
   shapes: { ...shapes, diamond: { path: "M0.5 0L1 0.5L0.5 1L0 0.5Z" } }
 }))()
 
-// dprint-ignore: one line per group of metrics
-const metricsOf = (m: Metrics, o: Look.Override["metrics"]): Metrics =>
-  o === undefined ? m : {
-    font: { ...m.font, ...o.font }, mono: { ...m.mono, ...o.mono }, type: { ...m.type, ...o.type },
-    space: { ...m.space, ...o.space }, density: o.density ?? m.density, stroke: { ...m.stroke, ...o.stroke },
-    radius: { ...m.radius, ...o.radius }, arrowhead: { ...m.arrowhead, ...o.arrowhead }, curve: o.curve ?? m.curve,
-    label: { ...m.label, ...o.label }, minText: o.minText ?? m.minText, maxWidth: { ...m.maxWidth, ...o.maxWidth },
-    readingWidth: o.readingWidth ?? m.readingWidth
+const METRIC_GROUPS = ["font", "mono", "type", "space", "stroke", "radius", "arrowhead", "label", "maxWidth"] as const
+const OVER_GROUPS = ["light", "dark", "shapes", "markers", "motion"] as const
+
+const mergeDefined = <T extends object>(base: T, patch: object | undefined): T => {
+  if (patch === undefined) return base
+  const out = { ...base }
+  for (const [k, v] of Object.entries(patch)) if (v !== undefined) Reflect.set(out, k, v)
+  return out
+}
+
+const mergeFields = <T extends object>(base: T, patch: object, nested: ReadonlyArray<string>): T => {
+  const out = { ...base }
+  for (const [k, v] of Object.entries(patch)) {
+    if (v === undefined) continue
+    const prev: unknown = Reflect.get(base, k)
+    Reflect.set(out, k, nested.includes(k) && Keys.isRec(v) ? mergeDefined(Keys.isRec(prev) ? prev : {}, v) : v)
   }
+  return out
+}
 
-/** Two overrides' metrics as one: a group both set, one level deep; the rest, the later's. */
-// dprint-ignore: one line per group of metrics
-const both = (x: Metric, y: Metric): Metric => ({
-  ...x, ...y,
-  ...(x.font && y.font && { font: { ...x.font, ...y.font } }),
-  ...(x.mono && y.mono && { mono: { ...x.mono, ...y.mono } }),
-  ...(x.type && y.type && { type: { ...x.type, ...y.type } }),
-  ...(x.space && y.space && { space: { ...x.space, ...y.space } }),
-  ...(x.stroke && y.stroke && { stroke: { ...x.stroke, ...y.stroke } }),
-  ...(x.radius && y.radius && { radius: { ...x.radius, ...y.radius } }),
-  ...(x.arrowhead && y.arrowhead && { arrowhead: { ...x.arrowhead, ...y.arrowhead } }),
-  ...(x.label && y.label && { label: { ...x.label, ...y.label } }),
-  ...(x.maxWidth && y.maxWidth && { maxWidth: { ...x.maxWidth, ...y.maxWidth } })
-})
+const mergeTypes = (
+  a: Readonly<Record<string, Look.Override>> | undefined,
+  b: Readonly<Record<string, Look.Override>> | undefined
+): Readonly<Record<string, Look.Override>> | undefined => {
+  if (a === undefined && b === undefined) return undefined
+  const out: Record<string, Look.Override> = {}
+  for (const [t, v] of Object.entries(a ?? {})) if (v !== undefined) out[t] = combine({}, v)
+  for (const [t, v] of Object.entries(b ?? {})) if (v !== undefined) out[t] = combine(out[t] ?? {}, v)
+  return out
+}
 
-/** Two overrides as one: objects one level deep, the later winning; rules concatenated. Associative. */
-// dprint-ignore: one line per field both may set
-export const combine = (a: Look.Override, b: Look.Override): Look.Override => ({
-  ...a, ...b,
-  ...(a.metrics && b.metrics && { metrics: both(a.metrics, b.metrics) }),
-  ...(a.light && b.light && { light: { ...a.light, ...b.light } }),
-  ...(a.dark && b.dark && { dark: { ...a.dark, ...b.dark } }),
-  ...(a.shapes && b.shapes && { shapes: { ...a.shapes, ...b.shapes } }),
-  ...(a.markers && b.markers && { markers: { ...a.markers, ...b.markers } }),
-  ...(a.rules && b.rules && { rules: [...a.rules, ...b.rules] })
-})
+/** Two overrides as one: objects one level deep (skipping explicit `undefined`), rules concatenated. Associative. */
+export const combine = (a: Look.Override, b: Look.Override): Look.Override => {
+  const out = mergeFields(mergeFields<Look.Override>({}, a, OVER_GROUPS), b, OVER_GROUPS)
+  const metrics = a.metrics || b.metrics
+    ? mergeFields(mergeFields({}, a.metrics ?? {}, METRIC_GROUPS), b.metrics ?? {}, METRIC_GROUPS)
+    : undefined
+  const rules = a.rules && b.rules ? [...a.rules, ...b.rules] : b.rules ?? a.rules
+  const types = mergeTypes(a.types, b.types)
+  return { ...out, ...(metrics && { metrics }), ...(rules && { rules }), ...(types && { types }) }
+}
 
-/** Overrides merged left to right: objects one level deep, rules concatenated, types merged per type. */
-export const merge = (look: Look.Look, ...overrides: ReadonlyArray<Over | undefined>): Look.Look =>
-  overrides.reduce<Look.Look>((out, o) =>
-    o === undefined ? out : {
+/** Overrides merged left to right: objects one level deep, skipping explicit `undefined`, rules concatenated. */
+export const merge = (look: Look.Look, ...overrides: ReadonlyArray<Look.Override | undefined>): Look.Look =>
+  overrides.reduce<Look.Look>((out, o) => {
+    if (o === undefined) return out
+    const light = mergeDefined(out.light, o.light)
+    const types = mergeTypes(out.types, o.types)
+    return {
       ...out,
       name: o.name ?? out.name,
-      metrics: metricsOf(out.metrics, o.metrics),
-      light: { ...out.light, ...o.light },
-      dark: o.dark === undefined ? out.dark : { ...(out.dark ?? out.light), ...o.dark },
-      sketch: o.sketch ?? out.sketch,
-      shapes: { ...out.shapes, ...o.shapes },
-      markers: { ...out.markers, ...o.markers },
+      metrics: o.metrics === undefined ? out.metrics : mergeFields(out.metrics, o.metrics, METRIC_GROUPS),
+      light,
+      dark: o.dark === undefined ? out.dark : mergeDefined(out.dark ?? light, o.dark),
+      sketch: o.sketch === undefined ? out.sketch : mergeDefined(out.sketch ?? o.sketch, o.sketch),
+      shapes: mergeDefined(out.shapes, o.shapes),
+      markers: mergeDefined(out.markers, o.markers),
+      motion: mergeDefined(out.motion, o.motion),
       rules: [...out.rules, ...(o.rules ?? [])],
-      types: o.types === undefined ? out.types : {
-        ...out.types,
-        ...Object.fromEntries(Object.entries(o.types).map(([t, v]) => [t, combine(out.types?.[t] ?? {}, v)]))
-      }
-    }, look)
+      ...(types === undefined ? {} : { types })
+    }
+  }, look)
 
 /** The look one type sees: the base, then its per-type refinements. */
 export const forType = (look: Look.Look, type: string): Look.Look =>
@@ -269,32 +276,66 @@ export const rulesOf = (look: Look.Look, type: string): ReadonlyArray<Look.Rule>
 
 /** Rule fields that change what is measured or how much room a part takes. */
 const LAYOUT = ["size", "weight", "font", "shape", "icon", "hidden"] as const
-const layoutOf = (look: Look.Look) => {
-  const rules = (list: ReadonlyArray<Look.Rule> | undefined) => list?.map((r) => [r.when, LAYOUT.map((f) => r.set[f])])
-  const m = (o: Look.Override["metrics"]) => o === undefined ? o : { ...o, font: { ...o.font, src: undefined } }
-  return [
-    m(look.metrics),
-    rules(look.rules),
-    Object.entries(look.types ?? {}).map(([t, o]) => [t, m(o.metrics), rules(o.rules)])
-  ]
-}
+const layoutRules = (list: ReadonlyArray<Look.Rule> | undefined) =>
+  (list ?? []).flatMap((r) => {
+    const vals = LAYOUT.map((f) => r.set[f])
+    return vals.some((v) => v !== undefined) ? [[r.when, vals]] : []
+  })
+const layoutMetrics = (o: Look.Override["metrics"]) =>
+  o === undefined ? undefined : {
+    ...o,
+    ...(o.font === undefined ? {} : { font: { ...o.font, src: undefined } }),
+    ...(o.mono === undefined ? {} : { mono: { ...o.mono, src: undefined } })
+  }
+const layoutOf = (look: Look.Look) => ({
+  metrics: layoutMetrics(look.metrics),
+  rules: layoutRules(look.rules),
+  types: Object.fromEntries(
+    Object.entries(look.types ?? {}).flatMap(([t, o]) => {
+      const [m, r] = [layoutMetrics(o.metrics), layoutRules(o.rules)]
+      return m === undefined && r.length === 0 ? [] : [[t, { m, r }]]
+    })
+  )
+})
+const pickRedraw = (o: Look.Look | Look.Override) => ({
+  sketch: o.sketch,
+  shapes: o.shapes,
+  markers: o.markers,
+  rules: o.rules,
+  fontSrc: o.metrics?.font?.src,
+  monoSrc: o.metrics?.mono?.src
+})
+const redrawOf = (look: Look.Look) => ({
+  ...pickRedraw(look),
+  dashLight: look.light.dash,
+  dashDark: look.dark?.dash,
+  types: look.types && Object.fromEntries(
+    Object.entries(look.types).map(([t, o]) => [t, { ...pickRedraw(o), light: o.light, dark: o.dark }])
+  )
+})
 
-/** Which half of a look a change touched: `layout` needs a new layout, `paint` only `Scene.repaint`. */
-export const affects = (before: Look.Look, after: Look.Look): "layout" | "paint" | "none" =>
-  !Keys.same(layoutOf(before), layoutOf(after)) ? "layout" : Keys.same(before, after) ? "none" : "paint"
+/** What work a look change needs: `layout`, `redraw`, `paint` (`Scene.repaint` palette only), or `none`. */
+export const affects = (before: Look.Look, after: Look.Look): "layout" | "redraw" | "paint" | "none" =>
+  Keys.same(before, after)
+    ? "none"
+    : !Keys.same(layoutOf(before), layoutOf(after))
+    ? "layout"
+    : !Keys.same(redrawOf(before), redrawOf(after))
+    ? "redraw"
+    : "paint"
 
 const has = <T extends object>(o: T, k: PropertyKey): k is keyof T => Object.hasOwn(o, k)
+const INDEX = /^(?:0|[1-9]\d*)$/
 
 /** A token's colour in a palette: `accent`, `categorical.3`; undefined when the palette names none. */
 export const colorOf = (palette: Palette | undefined, token: string): string | undefined => {
-  const [name = "", index] = token.split(".")
-  if (palette === undefined || !has(palette, name)) return undefined
+  const parts = token.split(".")
+  const name = parts[0] ?? ""
+  if (palette === undefined || parts.length > 2 || !has(palette, name)) return undefined
   const value = palette[name]
-  return typeof value === "string"
-    ? index === undefined ? value : undefined
-    : "length" in value && index !== undefined
-    ? value[Number(index)]
-    : undefined
+  if (typeof value === "string") return parts.length === 1 ? value : undefined
+  const index = parts[1]
+  return Array.isArray(value) && index !== undefined && INDEX.test(index) ? value[Number(index)] : undefined
 }
 
 /** A token's swatch in a look, or undefined when the look names no such colour. */
@@ -324,16 +365,18 @@ const LINES: ReadonlyArray<readonly [Key, ReadonlyArray<Key>]> = [
 /** Two series colours closer than this in OKLab (about 5 ΔE) are too alike to tell apart. */
 const SEPARATION = 0.05
 
-/** `fg` moved in OKLCH lightness away from its backgrounds until it keeps `min` against each; else undefined. */
+/** `fg` moved in OKLCH lightness away from its backgrounds (trying both directions) until it keeps `min`. */
 const nudge = (fg: string, bgs: ReadonlyArray<string>, min: number): string | undefined => {
   const c = Color.rgba(fg)
-  if (c === undefined) return undefined
+  if (c === undefined || bgs.some((bg) => Color.rgba(bg) === undefined)) return undefined
   const [L, C, H] = Color.oklch(c)
   const under = bgs.map((bg) => Color.oklch(Color.rgba(bg) ?? [255, 255, 255, 1])[0])
   const away = L <= under.reduce((a, b) => a + b, 0) / Math.max(1, under.length) ? -1 : 1
-  for (let k = 0; k <= 50; k++) {
-    const next = Color.fromOklch(Math.min(1, Math.max(0, L + away * k * 0.02)), C, H)
-    if (bgs.every((bg) => (Color.ratio(next, bg) ?? 0) >= min)) return next
+  for (const dir of [away, -away]) {
+    for (let k = 0; k <= 50; k++) {
+      const next = Color.fromOklch(Math.min(1, Math.max(0, L + dir * k * 0.02)), C, H)
+      if (bgs.every((bg) => (Color.ratio(next, bg) ?? 0) >= min)) return next
+    }
   }
   return undefined
 }
@@ -350,14 +393,24 @@ const problem = (code: Code, at: string, message: string, more: More, value?: st
 export const audit = (look: Look.Look): ReadonlyArray<Problem.Problem> => {
   const out: Array<Problem.Problem> = []
   for (const [scheme, p] of schemesOf(look)) {
+    const bad = new Set<Key>()
+    const checkCss = (k: Key): boolean => {
+      if (Color.rgba(p[k]) !== undefined) return true
+      if (!bad.has(k)) {
+        bad.add(k)
+        out.push(problem("wrong-value", `/${scheme}/${k}`, `${k} ${p[k]} in ${scheme} is not a CSS colour`, {}))
+      }
+      return false
+    }
     for (const [pairs, min] of [[TEXT, 4.5], [LINES, 3]] as const) {
       for (const [fg, bgs] of pairs) {
-        const low = bgs.filter((bg) => (Color.ratio(p[fg], p[bg]) ?? 0) < min)
+        const validBgs = bgs.filter(checkCss)
+        if (!checkCss(fg)) continue
+        const low = validBgs.filter((bg) => (Color.ratio(p[fg], p[bg]) ?? 0) < min)
         if (low.length === 0) continue
         const msg = `${fg} ${p[fg]} on ${low.map((bg) => `${bg} ${p[bg]}`).join(", ")} in ${scheme} is under ${min}:1`
-        const code = Color.rgba(p[fg]) === undefined ? "wrong-value" : "low-contrast"
         const more = { expected: min, related: low.map((bg) => `/${scheme}/${bg}`) }
-        out.push(problem(code, `/${scheme}/${fg}`, msg, more, nudge(p[fg], bgs.map((bg) => p[bg]), min)))
+        out.push(problem("low-contrast", `/${scheme}/${fg}`, msg, more, nudge(p[fg], validBgs.map((bg) => p[bg]), min)))
       }
     }
     p.categorical.forEach((a, i) =>
@@ -372,36 +425,50 @@ export const audit = (look: Look.Look): ReadonlyArray<Problem.Problem> => {
       })
     )
   }
-  const { minText, type } = look.metrics
+  const { font, minText, mono, type } = look.metrics
   const floor = Math.max(11, minText)
   if (minText < 11) out.push(problem("small-text", "/metrics/minText", `the floor is ${minText} px, under 11`, {}, 12))
-  for (const [name, step] of Object.entries(type)) {
-    const msg = `${name} is ${step.size} px, under ${floor}`
-    if (step.size < floor) out.push(problem("small-text", `/metrics/type/${name}/size`, msg, { expected: floor }))
+  const sizes: ReadonlyArray<readonly [string, string, number]> = [
+    ["font", "font", font.size],
+    ["mono", "mono", mono.size],
+    ...Object.entries(type).map(([n, s]): readonly [string, string, number] => [`type/${n}`, n, s.size])
+  ]
+  for (const [p, k, sz] of sizes) {
+    if (sz < floor) {
+      out.push(problem("small-text", `/metrics/${p}/size`, `${k} is ${sz} px, under ${floor}`, { expected: floor }))
+    }
   }
+  const colorKeys = Object.keys(look.light).filter((k) => typeof Reflect.get(look.light, k) === "string")
   look.rules.forEach((rule, i) => {
     for (const f of ["shape", "head", "tail", "fill", "stroke", "color"] as const) {
       const [v, at] = [rule.set[f], `/rules/${i}/set/${f}`]
       if (v === undefined) continue
       if (f === "fill" || f === "stroke" || f === "color") {
         if (colorOf(look.light, v) !== undefined || Color.rgba(v) !== undefined) continue
-        const msg = `${v} is neither a token of the look nor a CSS colour`
-        out.push(problem("wrong-value", at, msg, {}, Keys.nearest(v, Object.keys(look.light))))
+        const guess = Keys.inReach(v, Keys.nearest(v, colorKeys))
+        out.push(problem("wrong-value", at, `${v} is neither a token of the look nor a CSS colour`, {}, guess))
       } else {
-        const expected = [...Object.keys(f === "shape" ? look.shapes : look.markers), ...NATIVE]
+        const expected = f === "shape"
+          ? [...Object.keys(look.shapes), ...NATIVE_SHAPES]
+          : [...Object.keys(look.markers), ...NATIVE_MARKERS]
         const code = f === "shape" ? "unknown-shape" : "unknown-marker"
         if (!expected.includes(v)) out.push(problem(code, at, `${v} is not defined by the look`, { expected }))
       }
     }
   })
-  const seen = new Set(out.map((p) => p.message))
-  for (const type of Object.keys(look.types ?? {})) {
-    for (const p of audit({ ...forType(look, type), types: undefined })) {
-      if (!seen.has(p.message)) {
-        seen.add(p.message)
-        const fix = p.fix?.map((op) => ({ ...op, path: `/types/${type}${op.path}` }))
-        out.push({ ...p, at: `/types/${type}${p.at}`, ...(fix && { fix }) })
-      }
+  const baseLen = look.rules.length
+  const baseSeen = new Set(out.map((p) => `${p.at}\u0000${p.message}`))
+  for (const typeName of Object.keys(look.types ?? {})) {
+    const rebase = (path: string): string => {
+      const m = /^\/rules\/(\d+)(.*)$/.exec(path)
+      if (m === null) return `/types/${typeName}${path}`
+      const idx = Number(m[1]) - baseLen
+      return idx >= 0 ? `/types/${typeName}/rules/${idx}${m[2] ?? ""}` : path
+    }
+    for (const p of audit({ ...forType(look, typeName), types: undefined })) {
+      if (baseSeen.has(`${p.at}\u0000${p.message}`)) continue
+      const fix = p.fix?.map((op) => ({ ...op, path: rebase(op.path) }))
+      out.push({ ...p, at: rebase(p.at), ...(fix && { fix }) })
     }
   }
   return out
@@ -440,11 +507,15 @@ const paletteFor = (canvas: string, accent: string, H: number, C: number): Palet
 
 /** A full look from one brand colour, checked by `audit` and nudged until it passes. */
 export const derive = (from: Parameters<typeof Look.derive>[0]): Look.Look => {
-  const [, C, H] = Color.oklch(Color.rgba(from.accent) ?? [55, 100, 205, 1])
+  const acc = Color.rgba(from.accent)
+  const accent = acc === undefined ? standard.light.accent : Color.hex(acc[0], acc[1], acc[2])
+  const bgc = from.background === undefined ? undefined : Color.rgba(from.background)
+  const background = bgc === undefined ? "#ffffff" : Color.hex(bgc[0], bgc[1], bgc[2])
+  const [, C, H] = Color.oklch(acc ?? [55, 100, 205, 1])
   return merge(standard, {
     name: from.name ?? "derived",
-    light: paletteFor(from.background ?? "#ffffff", from.accent, H, C),
-    dark: paletteFor(Color.fromOklch(0.18, 0.012, H), from.accent, H, C),
+    light: paletteFor(background, accent, H, C),
+    dark: paletteFor(Color.fromOklch(0.18, 0.012, H), accent, H, C),
     metrics: { ...(from.font && { font: from.font }), ...(from.density && { density: from.density }) },
     ...(from.rules && { rules: from.rules })
   })

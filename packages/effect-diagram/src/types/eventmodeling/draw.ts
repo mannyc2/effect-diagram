@@ -23,6 +23,7 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
+import * as Dodge from "../../internal/dodge.ts"
 import { counted, keysOf, pointer } from "../../internal/keys.ts"
 import * as K from "../../internal/order.ts"
 import * as Run from "../../internal/run.ts"
@@ -102,21 +103,9 @@ const texts = (
   return { name, block, said, caption, c, n, d, across }
 }
 
-/** Rails for runs [a, b] (a < b), each the first free since its last run ended; and how many. */
-const rails = (runs: ReadonlyArray<readonly [number, number]>) => {
-  const [ends, of] = [new Array<number>(), new Array<number>(runs.length)]
-  for (const i of runs.map((_, i) => i).sort((p, q) => (runs[p]?.[0] ?? 0) - (runs[q]?.[0] ?? 0))) {
-    const [a = 0, b = 0] = runs[i] ?? []
-    const k = ends.findIndex((e) => e < a)
-    of[i] = k < 0 ? ends.push(b) - 1 : k
-    ends[of[i] ?? 0] = b
-  }
-  return { of, count: ends.length }
-}
-
 export const drawing: Diagram.Drawing<EventModeling> = (model, context) => {
   const [m, room, stacked] = [context.look.metrics, context.width, context.settings.direction === "TB"]
-  const margin = room !== undefined && room < 600 ? m.space.margin.narrow : m.space.margin.wide
+  const margin = K.marginOf(m, room)
   const [grid, marks, behind] = [m.space.grid, new Array<Scene.Mark>(), new Array<Scene.Mark>()]
   const problems: Array<Problem.Problem> = []
   const [px, py, gap] = [3 * grid, 2 * grid, { x: 4 * grid, y: 6 * grid }]
@@ -126,7 +115,7 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, context) => {
   const { lanes, laneOf, arrows, later } = resolve(model)
   const [keys, lineOf] = [keysOf(frames, { key: "frames", id: "id" }), (i: number) => `frames/${keys[i]}`]
   const far = arrows.filter(([a, b]) => b - a > 1)
-  const rail = rails(far)
+  const rail = Dodge.packLanes1D(far, 1)
   const left = stacked && rail.count > 0 ? (rail.count + 1) * 2 * grid : 0
   const rest = room === undefined ? Infinity : room - 2 * (margin + px + grid) - left
   // Narrow, a lane steps its cards in three grid steps, the steps a third of the room at most, none if under a grid step.
@@ -191,10 +180,7 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, context) => {
     ? { x: ["list"], y: ["lanes", ...frames.map((_, i) => lineOf(i))], gap: { x: 0, y: gap.y } }
     : { x: ["lanes", ...frames.map((_, i) => lineOf(i))], y: [...lanes.map((_, k) => `lanes/${k}`), "notes"], gap }
   const solve = K.solve(tracks, items, context.settings.rules ?? [], { type: "eventmodeling", names, em })
-  const at = (id: string): K.Box => {
-    const b = solve.solved.boxes.get(id) ?? { x: 0, y: 0, width: 0, height: 0 }
-    return [margin + b.x, top + b.y, b.width, b.height]
-  }
+  const at = K.boxOf(solve.solved, margin, top)
   const card = (i: number): K.Box => {
     const [x, y, w] = at(lineOf(i))
     return [x + (stacked ? left + (laneOf[i] ?? 0) * step : 0), y, w, shown[i]?.height ?? 0]
@@ -276,21 +262,17 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, context) => {
   for (const n of notes) {
     if (n.at < 0) problems.push(K.problem("omitted", "warning", `/${n.part}`, `${n.part} is on ${n.frame}, no frame`))
   }
-  const full = Math.max(width + 2 * grid, title?.box.width ?? 0) + 2 * margin
-  const look = K.styled(context.look, "eventmodeling", () => [
+  const size = [
+    Math.max(width + 2 * grid, title?.box.width ?? 0) + 2 * margin,
+    top + height + 2 * grid + margin
+  ] as const
+  const keyed = (): K.Keyed => [
     ...framed,
     ...(model.notes ?? []).map((n, i) => ["notes", `#${i}`, n, `notes/#${i}`] as const),
     ...(model.specifications ?? []).map((n, i) => ["specifications", `#${i}`, n, `specifications/#${i}`] as const)
-  ], model.look?.rules)
-  return Run.done(
-    K.scene("eventmodeling", [full, top + height + 2 * grid + margin], look.paint([...behind, ...marks]), {
-      title: model.title,
-      description: model.description ?? describe(model),
-      given: room,
-      engine: "tracks",
-      problems: [...solve.problems, ...problems, ...look.problems]
-    })
-  )
+  ]
+  const [all, desc] = [[...solve.problems, ...problems], model.description ?? describe(model)]
+  return Run.done(K.finish("eventmodeling", context, size, [...behind, ...marks], keyed, model, desc, all))
 }
 
 /** Alt text: the title, the counts, the lanes. */
@@ -310,12 +292,7 @@ export const describe = (model: EventModeling): string => {
 const wide = (model: EventModeling, context: Diagram.Context): Fit.Need => {
   const [m, room, { rules = [], direction }] = [context.look.metrics, context.width, context.settings]
   if (rules.length > 0 || direction === "TB") return { width: 0, smallestText: 0 }
-  const [margin, grid, measure, fonts] = [
-    room !== undefined && room < 600 ? m.space.margin.narrow : m.space.margin.wide,
-    m.space.grid,
-    K.measurer(context.measure),
-    fontsOf(m)
-  ]
+  const [margin, grid, measure, fonts] = [K.marginOf(m, room), m.space.grid, K.measurer(context.measure), fontsOf(m)]
   const [title] = K.heading(measure, m, model.title, [margin, room], [])
   const [{ lanes, laneOf }, keys] = [resolve(model), keysOf(model.frames, { key: "frames", id: "id" })]
   const lw = Math.max(0, ...lanes.map((l) => measure(l.name, fonts.lane).box.width)) + 6 * grid

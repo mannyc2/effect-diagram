@@ -17,7 +17,7 @@ fields/Fixed_Bit#row-1 Rect 16 128 358 12 r4 fill=subtle
 fields/Fixed_Bit#bar-1 Rect 27.2 128 11.2 12 r4 fill=accentTint stroke=accentLine strokeWidth=1
 fields/Fixed_Bit Rect 16 102 358 40 r4 fill=none
 fields/Long_Packet_Type#label Text 16 167 start "Long Packet Type" widths=117.1 font=14/400 "Geist ED" fill=text
-fields/Long_Packet_Type#bits Text 141.1 165.5 start "2-3" widths=20.1 font=12/500 "Geist ED" fill=text2
+fields/Long_Packet_Type#bits Text 141.1 165.6 start "2-3" widths=20.1 font=12/500 "Geist ED" fill=text2
 fields/Long_Packet_Type#row-1 Rect 16 176 358 12 r4 fill=subtle
 fields/Long_Packet_Type#bar-1 Rect 38.4 176 22.4 12 r4 fill=accentTint stroke=accentLine strokeWidth=1
 fields/Long_Packet_Type Rect 16 150 358 40 r4 fill=none

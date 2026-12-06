@@ -8,12 +8,13 @@
  */
 import type * as Diagram from "../Diagram.ts"
 import * as Fit from "../Fit.ts"
-import * as Layout from "../Layout.ts"
+import type * as Layout from "../Layout.ts"
 import type * as Look from "../Look.ts"
 import type * as Problem from "../Problem.ts"
 import type * as Scene from "../Scene.ts"
 import type * as Text from "../Text.ts"
 import * as Keys from "./keys.ts"
+import { combine, withEngines } from "./layoutCombine.ts"
 import * as Looks from "./look.ts"
 import * as Run from "./run.ts"
 import * as Scenes from "./scene.ts"
@@ -40,7 +41,7 @@ const isOverride = (u: unknown): u is Look.Override => Keys.isRec(u)
 export const prepare = <M>(self: Diagram.Drawable<M>, model: M, options: Options, waiting?: Waiting) => {
   const [own, theirs] = Keys.isRec(model) ? [model["layout"], model["look"]] : []
   const look = Looks.merge(options.look ?? Looks.standard, isOverride(theirs) ? theirs : undefined)
-  const asked = Layout.combiner.combine(isSettings(own) ? own : {}, options.layout ?? {})
+  const asked = combine(isSettings(own) ? own : {}, options.layout ?? {})
   const offered = options.engines ?? []
   const waits = waiting === undefined && offered.some((e) => "effect" in e && e.name === asked.engine)
   const { engine: _, ...rest } = asked
@@ -53,6 +54,7 @@ export const prepare = <M>(self: Diagram.Drawable<M>, model: M, options: Options
   )
   return {
     look,
+    engines,
     authored: waits ? rest : asked,
     width: Math.min(options.width ?? readingWidth, maxWidth[self.name] ?? Infinity),
     minText: options.minText ?? minText,
@@ -95,7 +97,7 @@ export const waiting = (known: Array<Wanted>) => (engine: Layout.EffectEngine): 
 
 /** The fitting run of a prepared draw. */
 export const fit = <M>(self: Diagram.Drawable<M>, model: M, p: Prepared<M>): Run.Run<Scene.Scene> =>
-  Fit.run(p.draw, self.forms, model, p.authored, p)
+  withEngines(p.engines, () => Fit.run(p.draw, self.forms, model, p.authored, p))
 
 /**
  * SVG promises single precision only (SVG 1.1, basic data types): a number past ±3.4028235e38 draws in no viewer one

@@ -85,7 +85,11 @@ export const probe: Probe = {
       const key = "node" in part ? `nodes/${part.node}` : `edges/${part.edge[0]}->${part.edge[1]}`
       const mark = L.Core.mainMark(scene, key)
       if (mark === undefined) throw new Error(`no mark for ${key}`)
-      const from = L.Core.grabIn(scene, key, { u: 0.5, v: 0.5, end: "to" })
+      const from = L.Core.grabIn(
+        scene,
+        key,
+        "node" in part ? { _tag: "Body", u: 0.5, v: 0.5 } : { _tag: "End", end: "to" }
+      )
       const check = L.Engine.checkOf(L.Flowchart)
       const press = () => {
         const grab = L.Core.grabOf(scene, key, from)
@@ -133,8 +137,8 @@ export const probe: Probe = {
         return async (index) => {
           const scene = L.draw(model)
           const [part, onto] = [ids[index % ids.length]!, ids[(index + 2) % ids.length]!]
-          const from = L.Core.grabIn(scene, `nodes/${part}`, { u: 0.5, v: 0.5, end: undefined })
-          const to = L.Core.grabIn(scene, `nodes/${onto}`, { u: 0.5, v: 0.5, end: undefined })
+          const from = L.Core.grabIn(scene, `nodes/${part}`, { _tag: "Body", u: 0.5, v: 0.5 })
+          const to = L.Core.grabIn(scene, `nodes/${onto}`, { _tag: "Body", u: 0.5, v: 0.5 })
           const dropped = await L.runLoop<Any>(Effect.scoped(Effect.gen(function*() {
             const session = yield* L.Engine.start(L.Flowchart, model, scene, { collection: "nodes", id: part }, from)
             for (const at of [{ x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 }, to]) {

@@ -4,9 +4,17 @@
  * Rank, picking an engine, and the small helpers (`combiner`, `provide`, `best`, `quality`).
  */
 import { describe, expect, it } from "@effect/vitest"
+import * as Diagram from "effect-diagram/Diagram"
 import * as Kernel from "effect-diagram/Kernel"
 import * as Layout from "effect-diagram/Layout"
+import * as Look from "effect-diagram/Look"
+import * as Scene from "effect-diagram/Scene"
+import * as Text from "effect-diagram/Text"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as Place from "../src/internal/place.ts"
+import * as Unhonored from "../src/internal/unhonored.ts"
+import { Toy } from "./toy.ts"
 
 const SPACING: Layout.Spacing = { node: 24, rank: 48, edge: 12 }
 const W = 60
@@ -493,5 +501,139 @@ describe("Layout helpers", () => {
     })
     const best = Layout.best([fixed(crossed(graph)), Layout.layered])
     expect(Layout.quality(graph, place(best, graph)).crossings).toBe(0)
+  })
+
+  it("supports builtin tree/radial/stress & provided custom engines in Group.engine, merges provide, exports ReducerSettings", () => {
+    // #5: tree, radial, stress registered as builtins for Group.engine.
+    for (const eng of ["tree", "radial", "stress"] as const) {
+      const placed = place(Layout.layered, grouped, [{ _tag: "Group", group: "g", engine: eng }])
+      expect(placed.problems?.some((p) => p.code === "unknown-engine") ?? false).toBe(false)
+    }
+    // Nested Layout.provide merges outer engines; ReducerSettings combines with initialValue {}.
+    const merged = Effect.runSync(
+      Effect.gen(function*() {
+        return yield* Layout.Engines
+      }).pipe(Effect.provide(Layout.provide([Layout.grid]).pipe(Layer.provide(Layout.provide([Layout.rail])))))
+    )
+    expect(Object.keys(merged.engines).sort()).toEqual(["grid", "rail"])
+    expect(Layout.ReducerSettings.initialValue).toEqual({})
+    expect(Layout.ReducerSettings.combineAll([{ direction: "TB" }, { engine: "grid" }])).toEqual({
+      direction: "TB",
+      engine: "grid"
+    })
+    // #6: custom provided engine is picked up inside Group.engine during Diagram.draw.
+    let used = false
+    const custom = Layout.engine({
+      name: "custom-group",
+      honors: [],
+      run: (g, sp) => {
+        used = true
+        return Layout.grid.run(g, sp)
+      }
+    })
+    const drawn = Effect.runSync(
+      Diagram.draw({
+        ...Toy,
+        drawing: (_, ctx) => {
+          const picked = Layout.pick(ctx.engines, ctx.settings, Layout.layered)
+          return Kernel.map(
+            picked.engine.run({ ...grouped, rules: ctx.settings.rules ?? [] }, SPACING),
+            (p) => ({ ...Scene.empty(p.width, p.height), layout: [...picked.problems, ...(p.problems ?? [])] })
+          )
+        }
+      })(
+        { nodes: [], edges: [] },
+        { width: 900, layout: { rules: [{ _tag: "Group", group: "g", engine: "custom-group" }] } }
+      ).pipe(Effect.provide(Layer.merge(Text.layerBuiltin, Layout.provide([custom]))))
+    )
+    expect(used).toBe(true)
+    expect(drawn.problems.some((p) => p.code === "unknown-engine")).toBe(false)
+    // #7: narrowed rule pointers refer to the original rule index, not narrowed slice index.
+    const pinClash = place(Layout.layered, grouped, [
+      { _tag: "Pin", part: "s", x: 10 },
+      { _tag: "Pin", part: "z", y: 0 }
+    ])
+    expect(pinClash.problems?.find((p) => p.code === "pin-against-flow")?.at).toBe("/layout/rules/1")
+    // #8: Place.withRoutes respects Size rules when routing fallback edges.
+    const sizedGraph: Layout.Graph = { ...fan, rules: [{ _tag: "Size", targets: ["a"], width: 120, height: 60 }] }
+    const routed = Place.withRoutes(sizedGraph, {
+      width: 300,
+      height: 300,
+      x: Float64Array.of(60, 240, 240, 240),
+      y: Float64Array.of(60, 60, 160, 260),
+      routes: [],
+      groups: new Float64Array(0),
+      unmet: []
+    })
+    expect(routed.routes[0]?.[0]).toBeCloseTo(120)
+    // #12: grid honors nested Group.direction for flow-relative port vectors.
+    const gridPlaced = place(Layout.grid, grouped, [
+      { _tag: "Group", group: "g", direction: "LR" },
+      { _tag: "Port", lines: ["xy"], end: "from", side: "after" }
+    ])
+    const [xx] = at(grouped, gridPlaced, "x")
+    expect(end(gridPlaced, grouped, "xy")[0]).toBeCloseTo(xx + W / 2)
+    // Layout.engine(effect) forwards spacing and does not falsely flag Group as unhonored.
+    let gotSpacing: Layout.Spacing | undefined
+    const eff = Layout.engine({
+      name: "eff-sp",
+      honors: ["Group"],
+      effect: (g, sp) => {
+        gotSpacing = sp
+        return Effect.succeed(place(Layout.grid, g))
+      }
+    })
+    const sp: Layout.Spacing = { node: 33, rank: 66, edge: 11 }
+    const effOut = Effect.runSync(
+      eff.effect({ ...grouped, rules: [{ _tag: "Group", group: "g", direction: "LR" }] }, sp)
+    )
+    expect(gotSpacing).toEqual(sp)
+    expect(effOut.problems?.some((p) => p.code === "unhonored") ?? false).toBe(false)
+    // unhonored.nudge: fixed node does NOT detach connected edge or move points; non-Nudge rules carry remove fix.
+    const rect: Scene.Rect = {
+      _tag: "Rect",
+      id: "n/a",
+      part: "nodes/a",
+      role: "node",
+      x: 0,
+      y: 0,
+      width: 20,
+      height: 20
+    }
+    const edgeMark: Scene.Path = {
+      _tag: "Path",
+      id: "e/ab",
+      role: "edge",
+      outline: { points: [10, 10, 100, 10], closed: false }
+    }
+    const ctx = {
+      look: Look.standard,
+      settings: {
+        rules: [
+          { _tag: "Nudge", targets: ["a"], dx: 5 },
+          { _tag: "Pin", part: "a", x: 0 }
+        ]
+      }
+    } as unknown as Diagram.Context
+    const nudged = Unhonored.nudge(
+      "test",
+      ctx,
+      { marks: [rect, edgeMark], points: { "nodes/a": { x: 10, y: 10 } } },
+      {
+        parts: [["nodes", "a", {}, "nodes/a"]],
+        fixed: (m) => m.id === "n/a",
+        ends: (m) => (m.id === "e/ab" ? ["nodes/a", "nodes/b"] : undefined)
+      }
+    )
+    expect((nudged.marks[1] as Scene.Path).outline.points).toEqual([10, 10, 100, 10])
+    expect(nudged.points["nodes/a"]).toEqual({ x: 10, y: 10 })
+    expect(nudged.problems.find((p) => p.code === "unmet")?.at).toBe("/layout/rules/0")
+    expect(nudged.problems.find((p) => p.code === "unhonored")?.fix).toEqual([{
+      op: "remove",
+      path: "/layout/rules/1"
+    }])
+    expect(Unhonored.honorsNone("test", [{ _tag: "Pin", part: "a", x: 0 }])[0]?.fix).toEqual([
+      { op: "remove", path: "/layout/rules/0" }
+    ])
   })
 })

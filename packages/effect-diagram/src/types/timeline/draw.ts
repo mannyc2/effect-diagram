@@ -31,7 +31,7 @@ import type { Timeline } from "./model.ts"
 
 export const drawing: Diagram.Drawing<Timeline> = (model, context) => {
   const [m, room, stacked] = [context.look.metrics, context.width, context.settings.direction === "TB"]
-  const margin = room !== undefined && room < 600 ? m.space.margin.narrow : m.space.margin.wide
+  const margin = K.marginOf(m, room)
   const [grid, marks, behind]: [number, Array<Scene.Mark>, Array<Scene.Mark>] = [m.space.grid, [], []]
   const [px, py, gap] = [3 * grid, 2 * grid, { x: (stacked ? 8 : 3) * grid, y: (stacked ? 3 : 8) * grid }]
   const fonts = { period: K.fontOf(m, "body", 600), event: K.fontOf(m, "caption") }
@@ -92,10 +92,7 @@ export const drawing: Diagram.Drawing<Timeline> = (model, context) => {
   const rules = context.settings.rules ?? []
   const { solved, problems } = K.solve(tracks, items, rules, { type: "timeline", names, em })
   const X = (l: string) => margin + (solved.lines.x.get(l) ?? 0)
-  const at = (id: string): K.Box => {
-    const b = solved.boxes.get(id) ?? { x: 0, y: 0, width: 0, height: 0 }
-    return [margin + b.x, top + b.y, b.width, b.height]
-  }
+  const at = K.boxOf(solved, margin, top)
   const ink = (i: number, s = ps[i]?.section) => {
     const k = s === undefined ? (sections.length === 0 ? i : -1) : sections.findIndex((x) => x.id === s)
     return k < 0 ? "border" : `categorical.${k % 8}`
@@ -135,22 +132,12 @@ export const drawing: Diagram.Drawing<Timeline> = (model, context) => {
       ty += boxH(t) + 2 * grid
     }
   }
-  const width = Math.max(stacked ? solved.width : w, title?.box.width ?? 0) + 2 * margin
-  const look = K.styled(context.look, "timeline", () => keyed, model.look?.rules)
-  return Run.done(
-    K.scene(
-      "timeline",
-      [width, top + (stacked ? h : solved.height) + margin],
-      look.paint([...behind, ...marks]),
-      {
-        title: model.title,
-        description: model.description ?? describe(model),
-        given: room,
-        engine: "tracks",
-        problems: [...problems, ...look.problems]
-      }
-    )
-  )
+  const size = [
+    Math.max(stacked ? solved.width : w, title?.box.width ?? 0) + 2 * margin,
+    top + (stacked ? h : solved.height) + margin
+  ] as const
+  const desc = model.description ?? describe(model)
+  return Run.done(K.finish("timeline", context, size, [...behind, ...marks], () => keyed, model, desc, problems))
 }
 
 /** A section with no periods: nothing of it is drawn. */

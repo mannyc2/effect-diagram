@@ -13,12 +13,13 @@
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import * as Compose from "../../internal/compose.ts"
+import * as D from "../../internal/draw.ts"
 import * as Kit from "../../internal/graph.ts"
 import { counted } from "../../internal/keys.ts"
-import * as Order from "../../internal/order.ts"
+import { styled } from "../../internal/order.ts"
 import * as Run from "../../internal/run.ts"
 import * as Scenes from "../../internal/scene.ts"
-import { kidsOf } from "../../internal/treeReader.ts"
+import { kidsOf } from "../../internal/tree.ts"
 import { nudge } from "../../internal/unhonored.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Look from "../../Look.ts"
@@ -108,23 +109,17 @@ const arrange = (cat: Cause, up: boolean, kids: Kids, measure: Measure, body: Te
 
 const fish = (model: Ishikawa, context: Diagram.Context, kids: Kids): Scene.Scene => {
   const m = context.look.metrics
-  const [body, small, bold] = [Order.fontOf(m, "body"), Order.fontOf(m, "label"), Order.fontOf(m, "body", 600)]
-  const titleFont = Order.fontOf(m, "title")
+  const [body, small, bold] = [D.fontOf(m, "body"), D.fontOf(m, "label"), D.fontOf(m, "body", 600)]
   const measure = (text: string, f: Text.Font, maxWidth: number) => context.measure({ text, font: f, maxWidth })
   const marks: Array<Scene.Mark> = []
   const ink = { fill: "none", stroke: "edge", strokeWidth: m.stroke.edge }
   const stroke = (id: string, part: string | undefined, ...xy: Array<number>) =>
-    marks.push(Order.path(id, "edge", part, Order.poly(xy), ink))
-  const arrow = (id: string, part: string | undefined, x: number, y: number, dx: number, dy: number) => {
-    const [bx, by] = [x - dx * ARROW, y - dy * ARROW]
-    const pts = Order.poly([x, y, bx - dy * 4, by + dx * 4, bx + dy * 4, by - dx * 4, x, y])
-    marks.push(Order.path(id, "decoration", part, pts, { fill: "edge" }, true))
-  }
+    marks.push(D.path(id, "edge", part, D.poly(xy), ink))
+  const arrow = (id: string, part: string | undefined, x: number, y: number, dx: number, dy: number) =>
+    marks.push(D.arrowHead(id, part, "decoration", x, y, dx, dy, ARROW, "edge"))
   const text = (id: string, box: Text.Box, font: Text.Font, x: number, mid: number, anchor: Anchor, fill = "text") => {
     const part = id.startsWith("causes/") ? id.split("#")[0] : undefined
-    marks.push(
-      Order.text(id, part, id === "title" ? "title" : "label", { box, font }, [x, mid - box.height / 2], fill, anchor)
-    )
+    marks.push(D.text(id, part, "label", box, font, [x, mid - box.height / 2], fill, anchor))
   }
   const head = measure(model.effect ?? "", bold, 200)
   const headH = Math.max(head.height + 24, 48)
@@ -156,15 +151,12 @@ const fish = (model: Ishikawa, context: Diagram.Context, kids: Kids): Scene.Scen
     }
     const boxY = endY + (sign * cat.boxH) / 2
     marks.push(
-      Order.rect(`${key}#box`, "node", key, [endX - cat.boxW / 2, boxY - cat.boxH / 2, cat.boxW, cat.boxH], boxPaint, 4)
+      D.rect(`${key}#box`, "node", key, [endX - cat.boxW / 2, boxY - cat.boxH / 2, cat.boxW, cat.boxH], boxPaint, 4)
     )
     text(`${key}#label`, cat.label, body, endX, boxY, "middle")
   })
-  marks.push(Order.rect("effect", "node", undefined, [0, -headH / 2, headW, headH], headPaint, headH / 2))
+  marks.push(D.rect("effect", "node", undefined, [0, -headH / 2, headW, headH], headPaint, headH / 2))
   text("effect#label", head, bold, headW / 2, 0, "middle")
-  const margin = context.width !== undefined && context.width < 480 ? m.space.margin.narrow : m.space.margin.wide / 2
-  const title = model.title === undefined || model.title === "" ? undefined : measure(model.title, titleFont, 4000)
-  const top = margin + (title === undefined ? 0 : title.height + 12)
   const up = new Map([...kids].flatMap(([p, cs]) => (p === undefined ? [] : cs.map((c) => [c.id, `causes/${p}`]))))
   const keyed = model.causes.map((c) =>
     ["causes", c.id, up.has(c.id) ? c : { ...c, category: true }, `causes/${c.id}`] as const
@@ -174,23 +166,16 @@ const fish = (model: Ishikawa, context: Diagram.Context, kids: Kids): Scene.Scen
     ends: (k) => (k.id === k.part ? [up.get(k.id.slice(7)) ?? "", k.id] : undefined),
     fixed: (k) => k.id.endsWith("#head")
   })
-  const look = Order.styled(context.look, "ishikawa", () => keyed, model.look?.rules, /^#box$/)
+  const look = styled(context.look, "ishikawa", () => keyed, model.look?.rules, /^#box$/)
   const painted = look.paint(moved.marks)
-  const b = Scenes.bounds(painted)
-  const shifted = painted.map((k) => Scenes.move(k, margin - b.x, top - b.y))
-  if (title !== undefined) {
-    shifted.push(Order.text("title", undefined, "title", { box: title, font: titleFont }, [margin, margin]))
-  }
-  const base = Scenes.empty(Math.max(b.width, title?.width ?? 0) + 2 * margin, top + b.height + margin)
-  return {
-    ...base,
-    type: "ishikawa",
-    title: model.title ?? "",
+  const margin = D.marginOf(m, context.width)
+  return D.frameScene("ishikawa", m, context.measure, context.width, margin, Scenes.bounds(painted), painted, {
+    title: model.title,
     description: model.description ?? describe(model),
-    marks: shifted,
+    titleMaxWidth: 4000,
     layout: moved.problems,
-    fit: { ...base.fit, problems: look.problems }
-  }
+    fitProblems: look.problems
+  })
 }
 
 /** The list: the effect as the root of an outline, each category under it, each cause under its own. */
@@ -210,6 +195,7 @@ const list = (model: Ishikawa, context: Diagram.Context, kids: Kids) => {
     p === undefined && top.length === 0 ? [] : cs.map((c) => ({
       ...line,
       key: `lines/${c.id}`,
+      part: `causes/${c.id}`,
       id: c.id,
       from: p === undefined ? "effect" : `causes/${p}`,
       to: `causes/${c.id}`
@@ -231,13 +217,7 @@ const list = (model: Ishikawa, context: Diagram.Context, kids: Kids) => {
   }
   return Run.map(Kit.draw(spec, { ...context, look }), (scene) => ({
     ...scene,
-    marks: scene.marks.map((k) =>
-      k.part?.startsWith("lines/")
-        ? { ...k, part: `causes/${k.part.slice(6)}` }
-        : k.part === "effect"
-        ? { ...k, part: undefined }
-        : k
-    )
+    marks: scene.marks.map((k) => (k.part === "effect" ? { ...k, part: undefined } : k))
   }))
 }
 

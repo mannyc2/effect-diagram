@@ -1,15 +1,5 @@
 /**
- * Wardley map, part 4 of 4: the Mermaid grammar and codec. `wardley-beta`, then a line each: `title`, `size [w, h]`,
- * `evolution A -> B@0.4 -> C / D`, `anchor Name [visibility, evolution]`, `component Name [v, e]` with `label
- * [x, y]`, `(build)`, `(buy)`, `(outsource)` or `(market)` and `(inertia)`, `pipeline Name {` with a `component
- * Name [e]` line per part and `}`, links (`A -> B`, dashed `A -.-> B`, a flow `A +> B`, `A +< B`, `A +<> B` or
- * `A +'label'> B`, a label after `;`), `evolve Name e`, `note "text" [v, e]`, `annotations [v, e]`, `annotation
- * n,[v, e] "text"`, `accelerator` and `deaccelerator Name [v, e]`. A value up to 1 is a fraction and a larger one a
- * percentage, as Mermaid reads it. Front matter `config.wardley-beta.showGrid` draws the grid.
- *
- * Ids: a name made a part id (characters other than letters, digits, `_`, `.` and `-` become `_`), the name the label
- * when they differ; a name given twice is one node, as Mermaid builds it. A part of a pipeline is `Parent_Part`.
- * Links and `evolve` name nodes by name or id; a link to a name no node has is dropped and said `omitted`.
+ * Wardley map, part 4 of 4: the Mermaid grammar and codec (`wardley-beta`).
  *
  * Portions ported from Pele 1.13.0 (src/diagrams/wardley/parser.ts, builder.ts), Copyright (c) 2026 kepano, MIT
  * License; the licence's text is in test/corpus/LICENSE-pele.
@@ -17,19 +7,34 @@
  * @since 1.0.0
  */
 import * as Grammar from "../../Grammar.ts"
-import { slug } from "../../internal/treeReader.ts"
+import * as R from "../../internal/mermaid/index.ts"
 import * as Mermaid from "../../Mermaid.ts"
+import type * as Problem from "../../Problem.ts"
 import { Wardley } from "./index.ts"
 import { Sourcing, type Wardley as Model } from "./model.ts"
 
-type Mutable<T> = { -readonly [K in keyof T]: T[K] }
-type Node = Mutable<Model["nodes"][number]>
-type Link = Mutable<Model["links"][number]>
-type P = Grammar.Pattern<Model>
-type Cx = Grammar.Context<Model>
+type Node = R.Mut<Model["nodes"][number]>
+type Link = R.Mut<Model["links"][number]>
+const init = () => ({
+  title: R.opt<string>(),
+  description: R.opt<string>(),
+  size: R.opt<Model["size"]>(),
+  stages: R.opt<Model["stages"]>(),
+  annotationsAt: R.opt<Model["annotationsAt"]>(),
+  pipeline: R.opt<string>(),
+  nodes: R.arr<Node>(),
+  links: R.arr<Link>(),
+  notes: R.arr<NonNullable<Model["notes"]>[number]>(),
+  annotations: R.arr<NonNullable<Model["annotations"]>[number]>(),
+  forces: R.arr<NonNullable<Model["forces"]>[number]>(),
+  ids: new Map<string, number>(),
+  linkSpans: R.arr<Problem.Span>(),
+  evolves: R.arr<readonly [string, number]>()
+})
+type State = ReturnType<typeof init>
+type Cx = Grammar.Context<State>
 
 const PAIR = /\[\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\]/
-// A name, its place (a pipeline's component gives one value, its evolution), its label's offset and its tags.
 const COMPONENT =
   /^("[^"]*"|[^"[\]]+?)\s*\[\s*(-?\d+(?:\.\d+)?)\s*(?:,\s*(-?\d+(?:\.\d+)?)\s*)?\](?:\s*label\s*\[\s*(-?\d+)\s*,\s*(-?\d+)\s*\])?((?:\s*\(?\s*(?:build|buy|outsource|market|inertia)\s*\)?)*)\s*$/
 const LINK =
@@ -37,223 +42,186 @@ const LINK =
 const FLOWS: Record<string, Link["flow"]> = { "+>": "forward", "+<": "backward", "+<>": "bidirectional" }
 const PORT = { forward: "+>", backward: "+<", bidirectional: "+<>" } as const
 
-const unquote = (s: string): string => s.trim().replace(/^"([\s\S]*)"$/, "$1")
-/** A value up to 1 is a fraction, larger a percentage; past 100 is refused, as Mermaid refuses it. */
-const percent = (raw: string | undefined, what: string): number => {
+const strip = (s: string): string => s.trim().replace(/^"([\s\S]*)"$/, "$1")
+const percent = (raw: string | undefined, what: string, cx: Cx): number | undefined => {
   const v = Number(raw)
   const p = Math.round((v <= 1 ? v * 100 : v) * 1e4) / 1e4
-  if (!(p >= 0 && p <= 100)) throw new Error(`${what} must be from 0 to 1, or a percentage to 100, and is ${raw}`)
+  if (!(p >= 0 && p <= 100)) return void cx.fail(`${what} must be from 0 to 1, or a percentage to 100, and is ${raw}`)
   return p
 }
-
-/** A read's nodes by name and id, the open pipeline, and what later lines name. */
-interface State {
-  readonly ids: Map<string, number>
-  pipeline?: string | undefined
-  readonly evolves: Array<readonly [string, number]>
-}
-const states = /*#__PURE__*/ new WeakMap<object, State>()
-const stateOf = (cx: Cx): State => {
-  let s = states.get(cx.state)
-  if (s === undefined) states.set(cx.state, s = { ids: new Map(), evolves: [] })
-  return s
+const placed = (rest: string, what: string, cx: Cx) => {
+  const p = PAIR.exec(rest)
+  if (p === null) return void cx.fail(`${what} needs a place: [visibility, evolution]`)
+  const visibility = percent(p[1], `${what}'s visibility`, cx)
+  const evolution = visibility === undefined ? undefined : percent(p[2], `${what}'s evolution`, cx)
+  if (visibility === undefined || evolution === undefined) return undefined
+  return { visibility, evolution, after: rest.slice(p.index + p[0].length).trim() }
 }
 
-/** A node read: a new one appended, a name given again updating the first. */
-const upsert = (m: Model, cx: Cx, node: Node): Model => {
-  const s = stateOf(cx)
+const upsert = (s: State, node: Node, cx: Cx): void => {
   const at = s.ids.get(node.id)
   if (at === undefined) {
-    s.ids.set(node.id, m.nodes.length)
-    return { ...m, nodes: [...m.nodes, node] }
+    const idx = s.nodes.push(node) - 1
+    s.ids.set(node.id, idx)
+    cx.track("nodes", idx)
+  } else {
+    s.nodes[at] = { ...s.nodes[at], ...node }
   }
-  return { ...m, nodes: m.nodes.map((n, i) => (i === at ? { ...n, ...node } : n)) }
 }
 
-const line = (word: string, read: (m: Model, rest: string, cx: Cx) => Model): P => ({
-  pattern: `${word} {rest:Rest}`,
-  slots: {},
-  read: (m, v, cx) => read(m, String(v["rest"] ?? ""), cx)
-})
-
-const component = (anchor: boolean): P =>
-  line(anchor ? "anchor" : "component", (m, rest, cx) => {
+const component = (anchor: boolean) =>
+  R.rest<State>(anchor ? "anchor" : "component", (s, rest, cx) => {
     const c = COMPONENT.exec(rest)
     if (c === null) {
-      throw new Error(
+      return cx.fail(
         `${rest.slice(0, 60)} is not a ${anchor ? "anchor" : "component"}: write Name [visibility, evolution]`
       )
     }
     const [, raw = "", a, b, lx, ly, tags = ""] = c
-    const name = unquote(raw)
-    const parent = anchor ? undefined : stateOf(cx).pipeline
-    const id = slug(parent === undefined ? name : `${parent}_${name}`)
+    const name = strip(raw)
+    const parent = anchor ? undefined : s.pipeline
+    const id = R.slug(parent === undefined ? name : `${parent}_${name}`)
     const n: Node = { id, visibility: 0, evolution: 0 }
     if (name !== id) n.label = name
     if (anchor) n.kind = "anchor"
     if (parent !== undefined) {
-      if (b !== undefined) throw new Error(`a part of a pipeline has one value, its evolution: component ${name} [e]`)
-      const owner = m.nodes[stateOf(cx).ids.get(parent) ?? -1]
-      n.visibility = owner?.visibility ?? 0
-      n.evolution = percent(a, `${name}'s evolution`)
+      if (b !== undefined) return cx.fail(`a part of a pipeline has one value, its evolution: component ${name} [e]`)
+      const ev = percent(a, `${name}'s evolution`, cx)
+      if (ev === undefined) return
+      n.visibility = s.nodes[s.ids.get(parent) ?? -1]?.visibility ?? 0
+      n.evolution = ev
       n.pipeline = parent
     } else {
-      if (b === undefined) throw new Error(`${name} needs two values: [visibility, evolution]`)
-      n.visibility = percent(a, `${name}'s visibility`)
-      n.evolution = percent(b, `${name}'s evolution`)
+      if (b === undefined) return cx.fail(`${name} needs two values: [visibility, evolution]`)
+      const vis = percent(a, `${name}'s visibility`, cx)
+      const ev = vis === undefined ? undefined : percent(b, `${name}'s evolution`, cx)
+      if (vis === undefined || ev === undefined) return
+      ;[n.visibility, n.evolution] = [vis, ev]
     }
     if (lx !== undefined && ly !== undefined) n.labelOffset = { x: Number(lx), y: Number(ly) }
     const named = /build|buy|outsource|market/.exec(tags)?.[0]
     const sourcing = Sourcing.literals.find((k) => k === named)
     if (sourcing !== undefined) n.sourcing = sourcing
     if (/inertia/.test(tags)) n.inertia = true
-    return upsert(m, cx, n)
+    upsert(s, n, cx)
   })
 
-const placed = (rest: string, what: string): { visibility: number; evolution: number; after: string } => {
-  const p = PAIR.exec(rest)
-  if (p === null) throw new Error(`${what} needs a place: [visibility, evolution]`)
-  return {
-    visibility: percent(p[1], `${what}'s visibility`),
-    evolution: percent(p[2], `${what}'s evolution`),
-    after: rest.slice(p.index + p[0].length).trim()
-  }
-}
-
-const [anchor, comp] = [/*#__PURE__*/ component(true), /*#__PURE__*/ component(false)]
-
-const header: P = { pattern: "{kw}", slots: { kw: { _tag: "Word", of: ["wardley-beta"] } }, read: (m) => m }
-const title: P = { pattern: "title {t:Rest}", slots: {}, read: (m, v) => ({ ...m, title: String(v["t"]).trim() }) }
-const accTitle: P = {
-  pattern: "accTitle:{t:Rest}",
-  slots: {},
-  read: (m, v) => ({ ...m, title: String(v["t"]).trim() })
-}
-const accDescr: P = {
-  pattern: "accDescr{t:Rest}",
-  slots: {},
-  read: (m, v) => ({ ...m, description: String(v["t"]).trim().replace(/^:|^\{([\s\S]*)\}$/, "$1").trim() })
-}
 const clamp = (v: number) => Math.min(10000, Math.max(200, v))
-const size = /*#__PURE__*/ line("size", (m, rest, cx) => {
+const size = /*#__PURE__*/ R.rest<State>("size", (s, rest, cx) => {
   const p = PAIR.exec(rest)
-  if (p === null) throw new Error("size needs [width, height]")
+  if (p === null) return cx.fail("size needs [width, height]")
   const [w, h] = [Number(p[1]), Number(p[2])]
   const [width, height] = [clamp(w), clamp(h)]
-  if (width !== w || height !== h) {
-    cx.report({
-      code: "lossy",
-      severity: "info",
-      at: "/size",
-      message: `size [${w}, ${h}] is kept within 200 to 10000`
-    })
-  }
-  return { ...m, size: { width, height } }
+  if (width !== w || height !== h) R.lossy(cx, `size [${w}, ${h}] is kept within 200 to 10000`, "/size")
+  s.size = { width, height }
 })
-const evolution = /*#__PURE__*/ line("evolution", (m, rest) => ({
-  ...m,
-  stages: rest.split("->").map((s) => {
-    const [, name = "", at, second] = /^\s*("[^"]*"|[^@/]+?)\s*(?:@\s*([\d.]+))?\s*(?:\/\s*([^@]+?))?\s*$/.exec(s) ?? []
-    const full = second === undefined ? unquote(name) : `${unquote(name)} / ${second.trim()}`
+const evolution = /*#__PURE__*/ R.rest<State>("evolution", (s, rest) => {
+  s.stages = rest.split("->").map((seg) => {
+    const [, name = "", at, second] = /^\s*("[^"]*"|[^@/]+?)\s*(?:@\s*([\d.]+))?\s*(?:\/\s*([^@]+?))?\s*$/.exec(seg) ??
+      []
+    const full = second === undefined ? strip(name) : `${strip(name)} / ${second.trim()}`
     return at === undefined ? { name: full } : { name: full, boundary: Math.min(1, Number(at)) }
   })
-}))
-const pipeline: Grammar.Block<Model> = {
-  open: /*#__PURE__*/ line("pipeline", (m, rest, cx) => {
-    const name = unquote(rest.replace(/\{\s*$/, ""))
-    const id = stateOf(cx).ids.has(slug(name)) ? slug(name) : undefined
-    if (id === undefined) throw new Error(`pipeline ${name} names no component written before it`)
-    stateOf(cx).pipeline = id
-    return m
+})
+const pipeline: Grammar.Block<State> = {
+  open: /*#__PURE__*/ R.rest<State>("pipeline", (s, rest, cx) => {
+    const name = strip(rest.replace(/\{\s*$/, ""))
+    const id = R.slug(name)
+    if (!s.ids.has(id)) return cx.fail(`pipeline ${name} names no component written before it`)
+    s.pipeline = id
   }),
   close: "}",
-  closed: (m, cx) => {
-    stateOf(cx).pipeline = undefined
-    return m
-  }
+  closed: (s) => void (s.pipeline = undefined)
 }
-const evolve = /*#__PURE__*/ line("evolve", (m, rest, cx) => {
+const evolve = /*#__PURE__*/ R.rest<State>("evolve", (s, rest, cx) => {
   const [, name = "", e] = /^("[^"]*"|.+?)\s+(-?[\d.]+)\s*$/.exec(rest) ?? []
-  stateOf(cx).evolves.push([unquote(name), percent(e, `${name}'s evolve`)])
-  return m
+  const p = percent(e, `${name}'s evolve`, cx)
+  if (p !== undefined) s.evolves.push([strip(name), p])
 })
-const note = /*#__PURE__*/ line("note", (m, rest) => {
+const note = /*#__PURE__*/ R.rest<State>("note", (s, rest, cx) => {
   const t = /^"([^"]*)"/.exec(rest.trim())
-  const p = placed(rest, "a note")
-  return {
-    ...m,
-    notes: [...(m.notes ?? []), { text: t?.[1] ?? p.after, visibility: p.visibility, evolution: p.evolution }]
+  const p = placed(rest, "a note", cx)
+  if (p !== undefined) {
+    cx.track("notes", s.notes.push({ text: t?.[1] ?? p.after, visibility: p.visibility, evolution: p.evolution }) - 1)
   }
 })
-const annotations = /*#__PURE__*/ line("annotations", (m, rest) => {
-  const p = placed(rest, "annotations")
-  return { ...m, annotationsAt: { visibility: p.visibility, evolution: p.evolution } }
+const annotations = /*#__PURE__*/ R.rest<State>("annotations", (s, rest, cx) => {
+  const p = placed(rest, "annotations", cx)
+  if (p !== undefined) s.annotationsAt = { visibility: p.visibility, evolution: p.evolution }
 })
-const annotation = /*#__PURE__*/ line("annotation", (m, rest) => {
+const annotation = /*#__PURE__*/ R.rest<State>("annotation", (s, rest, cx) => {
   const [, n = "0", after = ""] = /^(\d+)\s*,\s*([\s\S]*)$/.exec(rest) ?? []
-  const p = placed(after, `annotation ${n}`)
-  const text = unquote(p.after)
-  const a = { number: Number(n), visibility: p.visibility, evolution: p.evolution }
-  return { ...m, annotations: [...(m.annotations ?? []), text === "" ? a : { ...a, text }] }
+  const p = placed(after, `annotation ${n}`, cx)
+  if (p === undefined) return
+  const text = strip(p.after)
+  const a = { number: Number(n), visibility: p.visibility, evolution: p.evolution, ...(text === "" ? {} : { text }) }
+  cx.track("annotations", s.annotations.push(a) - 1)
 })
-const force = (slows: boolean): P =>
-  line(slows ? "deaccelerator" : "accelerator", (m, rest) => {
-    const p = placed(rest, slows ? "a deaccelerator" : "an accelerator")
-    const name = unquote(rest.slice(0, rest.indexOf("[")))
-    const f = { name, visibility: p.visibility, evolution: p.evolution }
-    return { ...m, forces: [...(m.forces ?? []), slows ? { ...f, slows } : f] }
+const force = (slows: boolean) =>
+  R.rest<State>(slows ? "deaccelerator" : "accelerator", (s, rest, cx) => {
+    const p = placed(rest, slows ? "a deaccelerator" : "an accelerator", cx)
+    if (p === undefined) return
+    const f = { name: strip(rest.slice(0, rest.indexOf("["))), visibility: p.visibility, evolution: p.evolution }
+    cx.track("forces", s.forces.push(slows ? { ...f, slows } : f) - 1)
   })
-const [accelerator, deaccelerator] = [/*#__PURE__*/ force(false), /*#__PURE__*/ force(true)]
-const link: P = {
-  pattern: "{s:Rest}",
-  slots: {},
-  read: (m, v) => {
-    const s = String(v["s"] ?? "")
-    const l = LINK.exec(s)
-    if (l === null) throw new Error(`${s.slice(0, 60)} is not a statement of a Wardley map`)
-    const [, from = "", port, quoted, way, arrow, bare, to = "", after, label] = l
-    const flow = FLOWS[port?.startsWith("+'") === true ? `+${way}` : port ?? ""] ?? FLOWS[after ?? ""]
-    const out: Link = { from: unquote(from), to: unquote(to) }
-    if ((arrow ?? bare) === "-.->") out.dashed = true
-    const words = quoted ?? label?.trim()
-    if (words !== undefined && words !== "") out.label = words
-    if (flow !== undefined) out.flow = flow
-    return { ...m, links: [...m.links, out] }
-  }
-}
+const link = /*#__PURE__*/ R.stmt<State>((s, raw, cx) => {
+  const l = LINK.exec(raw)
+  if (l === null) return cx.fail(`${raw.slice(0, 60)} is not a statement of a Wardley map`)
+  const [, from = "", port, quoted, way, arrow, bare, to = "", after, label] = l
+  const flow = FLOWS[port?.startsWith("+'") === true ? `+${way}` : port ?? ""] ?? FLOWS[after ?? ""]
+  const out: Link = { from: strip(from), to: strip(to) }
+  if ((arrow ?? bare) === "-.->") out.dashed = true
+  const words = quoted ?? label?.trim()
+  if (words !== undefined && words !== "") out.label = words
+  if (flow !== undefined) out.flow = flow
+  s.links.push(out)
+  s.linkSpans.push(cx.span)
+})
 
-/** Names to ids, once every node is read: a link to no node is dropped, an evolve on none too. */
-const finish = (m: Model, cx: Cx): Model => {
+const finish = (s: State, cx: Cx): Model => {
   const ids = new Map<string, string>()
-  for (const n of m.nodes) {
+  for (const n of s.nodes) {
     ids.set(n.id, n.id)
     if (!ids.has(n.label ?? n.id)) ids.set(n.label ?? n.id, n.id)
   }
-  const find = (name: string) => ids.get(name) ?? ids.get(slug(name))
-  const links = m.links.flatMap((l) => {
+  const find = (name: string) => ids.get(name) ?? ids.get(R.slug(name))
+  const links: Array<Link> = []
+  const spans: Array<Problem.Span | undefined> = []
+  s.links.forEach((l, i) => {
     const [from, to] = [find(l.from), find(l.to)]
-    if (from !== undefined && to !== undefined) return [{ ...l, from, to }]
-    cx.report({
-      code: "omitted",
-      severity: "warning",
-      at: "/links",
-      message: `the link ${l.from} -> ${l.to} names no node`
-    })
-    return []
+    if (from !== undefined && to !== undefined) {
+      links.push({ ...l, from, to })
+      spans.push(s.linkSpans[i])
+    } else {
+      cx.report({
+        code: "omitted",
+        severity: "warning",
+        at: "/links",
+        message: `the link ${l.from} -> ${l.to} names no node`
+      })
+    }
   })
-  const heading = new Map(
-    stateOf(cx).evolves.flatMap(([name, e]) => {
-      const id = find(name)
-      if (id === undefined) {
-        cx.report({ code: "omitted", severity: "warning", at: "/nodes", message: `evolve ${name} names no node` })
-      }
-      return id === undefined ? [] : [[id, e] as const]
-    })
-  )
-  return { ...m, links, nodes: m.nodes.map((n) => (heading.has(n.id) ? { ...n, evolve: heading.get(n.id) ?? 0 } : n)) }
+  R.flushSpans(cx, "links", links, (_, i) => spans[i])
+  const heading = new Map<string, number>()
+  for (const [name, e] of s.evolves) {
+    const id = find(name)
+    if (id === undefined) {
+      cx.report({ code: "omitted", severity: "warning", at: "/nodes", message: `evolve ${name} names no node` })
+    } else heading.set(id, e)
+  }
+  return {
+    ...R.plainFront(s),
+    ...(s.size === undefined ? {} : { size: s.size }),
+    ...(s.stages === undefined ? {} : { stages: s.stages }),
+    ...(s.annotationsAt === undefined ? {} : { annotationsAt: s.annotationsAt }),
+    nodes: s.nodes.map((n) => (heading.has(n.id) ? { ...n, evolve: heading.get(n.id) ?? 0 } : n)),
+    links,
+    ...(s.notes.length === 0 ? {} : { notes: s.notes }),
+    ...(s.annotations.length === 0 ? {} : { annotations: s.annotations }),
+    ...(s.forces.length === 0 ? {} : { forces: s.forces })
+  }
 }
 
-/** Logical lines: a `%%` comment after a statement is cut, and `accDescr {` runs on to its `}`. */
 const lines = (text: string): Array<Grammar.Line> => {
   const raw = text.split(/\r?\n/)
   const out: Array<Grammar.Line> = []
@@ -267,137 +235,118 @@ const lines = (text: string): Array<Grammar.Line> => {
   return out
 }
 
-/** A number as Mermaid's map reads one: always with a decimal point. */
 const dec = (v: number): string => {
   const t = String(Number(v.toFixed(8)))
   return t.includes(".") ? t : `${t}.0`
 }
 const pct = (v: number): string => dec(v / 100)
-const name = (s: string): string => (/^[A-Za-z][\w&()]*(?:[ \t-][\w&()]+)*$/.test(s) && !/->/.test(s) ? s : `"${s}"`)
+const nameOf = (s: string): string => (/^[A-Za-z][\w&()]*(?:[ \t-][\w&()]+)*$/.test(s) && !/->/.test(s) ? s : `"${s}"`)
 const where = (p: { readonly visibility: number; readonly evolution: number }) =>
   `[${pct(p.visibility)}, ${pct(p.evolution)}]`
+const offsetOf = (n: Model["nodes"][number]) =>
+  n.labelOffset === undefined ? "" : ` label [${n.labelOffset.x}, ${n.labelOffset.y}]`
+
+const nodeName = (n: Model["nodes"][number], report: Grammar.Report): string => {
+  const own = n.label ?? n.id
+  if (R.slug(own) !== n.id && R.slug(`${n.pipeline}_${own}`) !== n.id) {
+    R.lossy({ report }, `${n.id}'s id is not written: Mermaid names it ${own}`, `/nodes/${n.id}/id`)
+  }
+  return nameOf(own)
+}
+
+const writePipeline = (
+  m: Model,
+  parentId: string,
+  parent: Model["nodes"][number] | undefined,
+  w: Grammar.Writer,
+  report: Grammar.Report
+): void =>
+  w.block(`pipeline ${nameOf(parent?.label ?? parentId)} {`, () => {
+    for (const p of m.nodes) {
+      if (p.pipeline !== parentId) continue
+      if (p.visibility !== parent?.visibility) {
+        R.lossy({ report }, `${p.id} is drawn at its pipeline's visibility`, `/nodes/${p.id}/visibility`)
+      }
+      w.line(`component ${nodeName(p, report)} [${pct(p.evolution)}]${offsetOf(p)}`)
+    }
+  }, "}")
+
+const write = (m: Model, w: Grammar.Writer, report: Grammar.Report): void =>
+  w.block("wardley-beta", () => {
+    const byId = new Map(m.nodes.map((n) => [n.id, n]))
+    if (m.title !== undefined && !m.title.includes("\n")) w.line(`title ${m.title}`)
+    if (m.description !== undefined) {
+      w.line(`accDescr${m.description.includes("\n") ? `{\n${m.description}\n}` : `: ${m.description}`}`)
+    }
+    if (m.size !== undefined) w.line(`size [${m.size.width}, ${m.size.height}]`)
+    if (m.stages !== undefined && m.stages.length > 0) {
+      const stages = m.stages.map((s) => {
+        const [first = "", second] = s.name.split(" / ")
+        const at = s.boundary === undefined ? "" : `@${dec(s.boundary)}`
+        return `${/->|@|\//.test(first) ? `"${first}"` : first}${at}${second === undefined ? "" : ` / ${second}`}`
+      }).join(" -> ")
+      w.line(`evolution ${stages}`)
+    }
+    const done = new Set<string>()
+    for (const n of m.nodes) {
+      if (n.pipeline !== undefined && byId.has(n.pipeline)) {
+        if (done.has(n.pipeline)) continue
+        done.add(n.pipeline)
+        writePipeline(m, n.pipeline, byId.get(n.pipeline), w, report)
+        continue
+      }
+      const tags = `${n.sourcing === undefined ? "" : ` (${n.sourcing})`}${n.inertia === true ? " (inertia)" : ""}`
+      w.line(`${n.kind === "anchor" ? "anchor" : "component"} ${nodeName(n, report)} ${where(n)}${offsetOf(n)}${tags}`)
+    }
+    for (const l of m.links) {
+      const [a, b] = [byId.get(l.from), byId.get(l.to)]
+      const flow = l.flow === undefined ? "" : ` ${PORT[l.flow]}`
+      const arrow = l.dashed === true ? " -.->" : flow === "" ? " ->" : ""
+      w.line(
+        `${nameOf(a?.label ?? l.from)}${flow}${arrow} ${nameOf(b?.label ?? l.to)}${
+          l.label === undefined ? "" : ` ; ${l.label}`
+        }`
+      )
+    }
+    for (const n of m.nodes) if (n.evolve !== undefined) w.line(`evolve ${nameOf(n.label ?? n.id)} ${pct(n.evolve)}`)
+    for (const n of m.notes ?? []) w.line(`note "${n.text}" ${where(n)}`)
+    if (m.annotationsAt !== undefined) w.line(`annotations ${where(m.annotationsAt)}`)
+    for (const a of m.annotations ?? []) w.line(`annotation ${a.number},${where(a)} "${a.text ?? ""}"`)
+    for (const f of m.forces ?? []) {
+      w.line(`${f.slows === true ? "deaccelerator" : "accelerator"} ${nameOf(f.name)} ${where(f)}`)
+    }
+  })
 
 /** The Wardley grammar: its statements a line each, a pipeline a block, the grid in front matter. */
-export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model>({
+export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model, State>({
   keyword: "wardley-beta",
-  empty: () => ({ nodes: [], links: [] }),
+  init,
+  header: /*#__PURE__*/ R.header("wardley-beta"),
   patterns: [
-    header,
-    title,
-    accTitle,
-    accDescr,
+    /*#__PURE__*/ R.title((t) => t.trim()),
+    /*#__PURE__*/ R.accTitle(),
+    /*#__PURE__*/ R.accDescr(),
     size,
     evolution,
-    anchor,
-    comp,
+    /*#__PURE__*/ component(true),
+    /*#__PURE__*/ component(false),
     evolve,
     note,
     annotations,
     annotation,
-    accelerator,
-    deaccelerator,
+    /*#__PURE__*/ force(false),
+    /*#__PURE__*/ force(true),
     link
   ],
   blocks: [pipeline],
   lines,
   finish,
-  readFront: (m, path, value) =>
-    /^config\.wardley(-beta)?\.showGrid$/.test(path) && typeof value === "boolean"
-      ? { ...m, showGrid: value }
-      : undefined,
-  writeFront: (m) => ({
-    ...(m.title !== undefined && m.title.includes("\n") ? { title: m.title } : {}),
-    ...(m.showGrid === undefined ? {} : { config: { "wardley-beta": { showGrid: m.showGrid } } })
-  }),
-  rows: (m, report) => {
-    const row = (pattern: P, rest: string): Grammar.Row<Model> => ({ pattern, values: { rest } })
-    const byId = new Map(m.nodes.map((n) => [n.id, n]))
-    const label = (n: Model["nodes"][number]) =>
-      n.labelOffset === undefined ? "" : ` label [${n.labelOffset.x}, ${n.labelOffset.y}]`
-    const text = (n: Model["nodes"][number], own: string) => {
-      if (slug(own) !== n.id && slug(`${n.pipeline}_${own}`) !== n.id) {
-        report({
-          code: "lossy",
-          severity: "info",
-          at: `/nodes/${n.id}/id`,
-          message: `${n.id}'s id is not written: Mermaid names it ${own}`
-        })
-      }
-      return name(own)
-    }
-    const body: Array<Grammar.Row<Model>> = []
-    if (m.title !== undefined && !m.title.includes("\n")) body.push({ pattern: title, values: { t: m.title } })
-    if (m.description !== undefined) {
-      body.push({
-        pattern: accDescr,
-        values: { t: m.description.includes("\n") ? `{\n${m.description}\n}` : `: ${m.description}` }
-      })
-    }
-    if (m.size !== undefined) body.push(row(size, `[${m.size.width}, ${m.size.height}]`))
-    if (m.stages !== undefined && m.stages.length > 0) {
-      body.push(row(
-        evolution,
-        m.stages.map((s) => {
-          const [first = "", second] = s.name.split(" / ")
-          const at = s.boundary === undefined ? "" : `@${dec(s.boundary)}`
-          return `${/->|@|\//.test(first) ? `"${first}"` : first}${at}${second === undefined ? "" : ` / ${second}`}`
-        }).join(" -> ")
-      ))
-    }
-    const emitNodes = () => {
-      const done = new Set<string>()
-      for (const n of m.nodes) {
-        if (n.pipeline !== undefined && byId.has(n.pipeline)) {
-          if (done.has(n.pipeline)) continue
-          done.add(n.pipeline)
-          const parent = byId.get(n.pipeline)
-          const parts = m.nodes.filter((p) => p.pipeline === n.pipeline).map((p) => {
-            if (p.visibility !== parent?.visibility) {
-              report({
-                code: "lossy",
-                severity: "info",
-                at: `/nodes/${p.id}/visibility`,
-                message: `${p.id} is drawn at its pipeline's visibility`
-              })
-            }
-            return row(comp, `${text(p, p.label ?? p.id)} [${pct(p.evolution)}]${label(p)}`)
-          })
-          body.push({
-            pattern: pipeline.open,
-            values: { rest: `${name(parent?.label ?? n.pipeline)} {` },
-            children: parts
-          })
-          continue
-        }
-        const tags = `${n.sourcing === undefined ? "" : ` (${n.sourcing})`}${n.inertia === true ? " (inertia)" : ""}`
-        body.push(row(n.kind === "anchor" ? anchor : comp, `${text(n, n.label ?? n.id)} ${where(n)}${label(n)}${tags}`))
-      }
-    }
-    emitNodes()
-    for (const l of m.links) {
-      const [a, b] = [byId.get(l.from), byId.get(l.to)]
-      const flow = l.flow === undefined ? "" : ` ${PORT[l.flow]}`
-      const arrow = l.dashed === true ? " -.->" : flow === "" ? " ->" : ""
-      body.push({
-        pattern: link,
-        values: {
-          s: `${name(a?.label ?? l.from)}${flow}${arrow} ${name(b?.label ?? l.to)}${
-            l.label === undefined ? "" : ` ; ${l.label}`
-          }`
-        }
-      })
-    }
-    for (const n of m.nodes) {
-      if (n.evolve !== undefined) body.push(row(evolve, `${name(n.label ?? n.id)} ${pct(n.evolve)}`))
-    }
-    for (const n of m.notes ?? []) body.push(row(note, `"${n.text}" ${where(n)}`))
-    if (m.annotationsAt !== undefined) body.push(row(annotations, where(m.annotationsAt)))
-    for (const a of m.annotations ?? []) body.push(row(annotation, `${a.number},${where(a)} "${a.text ?? ""}"`))
-    for (const f of m.forces ?? []) {
-      body.push(row(f.slows === true ? deaccelerator : accelerator, `${name(f.name)} ${where(f)}`))
-    }
-    return [{ pattern: header, values: { kw: "wardley-beta" }, children: body }]
-  }
+  front: {
+    section: ["wardley-beta", "wardley"],
+    fields: { showGrid: /*#__PURE__*/ R.bool("showGrid") },
+    write: (m) => (m.title !== undefined && m.title.includes("\n") ? { title: m.title } : {})
+  },
+  write
 })
 
 export const mermaid = /*#__PURE__*/ Mermaid.make(Wardley, grammar)

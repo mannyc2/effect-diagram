@@ -21,6 +21,8 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
+import * as Dodge from "../../internal/dodge.ts"
+import * as D from "../../internal/draw.ts"
 import { counted } from "../../internal/keys.ts"
 import * as K from "../../internal/order.ts"
 import * as Run from "../../internal/run.ts"
@@ -37,7 +39,6 @@ import type { Gantt, Task } from "./model.ts"
 import { lint, type Plan, plan, TICK_INTERVAL } from "./plan.ts"
 
 type Fonts = {
-  readonly title: Text.Font
   readonly label: Text.Font
   readonly section: Text.Font
   readonly axis: Text.Font
@@ -81,11 +82,16 @@ const label = (G: G, text: string, font: Text.Font, maxWidth?: number): K.Measur
 })
 
 /** A label on a canvas-coloured halo, so the lines behind it stop short of its words. */
-const haloed = (G: G, part: string, lab: K.Measured, [x, y]: readonly [number, number], ink = "text") => {
+const haloed = (G: G, part: string, lab: K.Measured, at: readonly [number, number], ink = "text") => {
   G.marks.push(
-    K.rect(`${part}/halo`, "label", part, [x - 2, y, lab.box.width + 4, lab.box.height], { fill: "canvas" }, 2)
+    ...D.halo(`${part}/label`, part, lab.box, lab.font, at, {
+      fill: ink,
+      px: 2,
+      py: 0,
+      radius: 2,
+      backId: `${part}/halo`
+    })
   )
-  G.marks.push(K.text(`${part}/label`, part, "label", lab, [x, y], ink))
 }
 
 /** Whether a run across meets one taken, within `pad`. */
@@ -336,9 +342,7 @@ const verts = (G: G, A: Axis, R: Rows, y0: number): number => {
     if (t.vert !== true || s === undefined) return
     const [key, vx, lab] = [`tasks/${p.keys[i]}`, A.x(s), label(G, t.name, fonts.axis)]
     const lx = Math.min(Math.max(vx - lab.box.width / 2, margin), W - margin - lab.box.width)
-    let n = 0
-    while (n < ends.length && lx < (ends[n] ?? 0) + 2 * grid) n++
-    ends[n] = lx + lab.box.width
+    const n = Dodge.placeLane(ends, lx, lx + lab.box.width, 2 * grid)
     const paint = { stroke: "edge", strokeWidth: G.m.stroke.emphasis, dash: [4, 3] }
     G.behind.push(K.path(`${key}/bar`, "series", key, K.poly([vx, y0, vx, R.bottom]), paint))
     G.marks.push(K.text(`${key}/label`, key, "label", lab, [lx, R.bottom + grid + n * lineH]))
@@ -415,20 +419,13 @@ const shade = (G: G, A: Axis, R: Rows, y0: number) => {
 export const drawing: Diagram.Drawing<Gantt> = (model, context) => {
   const m = context.look.metrics
   const room = context.width
-  const margin = room !== undefined && room < 600 ? m.space.margin.narrow : m.space.margin.wide
+  const margin = K.marginOf(m, room)
   const W = Math.min(room ?? Infinity, m.maxWidth["gantt"] ?? 1200)
-  const fonts = {
-    title: K.fontOf(m, "title"),
-    label: K.fontOf(m, "body"),
-    section: K.fontOf(m, "caption", 600),
-    axis: K.fontOf(m, "caption")
-  }
+  const fonts = { label: K.fontOf(m, "body"), section: K.fontOf(m, "caption", 600), axis: K.fontOf(m, "caption") }
   const stacked = context.settings.direction === "TB" || context.settings.direction === "BT"
   const base = { model, context, p: plan(model), m, fonts, stacked, margin, W, inner: Math.max(1, W - 2 * margin) }
   const G: G = { ...base, grid: m.space.grid, marks: [], behind: [], problems: [], needed: W }
-  const title = (model.title ?? "") === "" ? undefined : label(G, model.title ?? "", fonts.title, G.inner)
-  if (title !== undefined) G.marks.push(K.text("title", undefined, "title", title, [margin, margin]))
-  const top = margin + (title === undefined ? 0 : title.box.height + 4 * G.grid)
+  const [title, top] = K.heading(K.measurer(context.measure), m, model.title, [margin, W], G.marks)
   G.needed = Math.max(W, title === undefined ? 0 : title.box.width + 2 * margin)
   const A = axisOf(G)
   const R = tracksOf(G, A, top)
@@ -436,18 +433,12 @@ export const drawing: Diagram.Drawing<Gantt> = (model, context) => {
   bars(G, A, R)
   const bottom = axis(G, A, R, [top, y0, verts(G, A, R, y0)])
   shade(G, A, R, y0)
-  const [width, look] = [
-    stacked ? Math.max(W, G.needed) : G.needed,
-    K.styled(context.look, "gantt", () => keyedOf(G), model.look?.rules)
+  const [size, desc] = [
+    [stacked ? Math.max(W, G.needed) : G.needed, bottom + margin] as const,
+    model.description ?? describe(model)
   ]
   return Run.done(
-    K.scene("gantt", [width, bottom + margin], look.paint([...G.behind, ...G.marks]), {
-      title: model.title,
-      description: model.description ?? describe(model),
-      given: room,
-      engine: "tracks",
-      problems: [...G.problems, ...look.problems]
-    })
+    K.finish("gantt", context, size, [...G.behind, ...G.marks], () => keyedOf(G), model, desc, G.problems)
   )
 }
 

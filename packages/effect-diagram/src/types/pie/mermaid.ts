@@ -1,79 +1,83 @@
 /**
- * Pie, part 4 of 4: the Mermaid grammar and codec. The header (`pie`, `showData`, a title on the same line), `title`,
- * `accTitle`, `accDescr` and `"label" : value` lines; a slice named twice keeps its first value, as Mermaid does,
- * and the repeat is reported `lossy`. Front matter's `config.pie` gives the hole (`donutHole`, held to 0.9), where
- * shares are written (`textPosition`) and the legend's place (`legendPosition`; `right`, the default, is left to the
- * forms). What the model cannot hold (`highlightSlice`, theme variables) is reported `lossy`.
+ * Pie, part 4 of 4: the Mermaid grammar and codec. The header (`pie`, `showData`, optional inline `title`), `title`,
+ * `accTitle`, `accDescr`, `"label" : value` lines, and `config.pie` front matter.
  *
  * @since 1.0.0
  */
 import * as Grammar from "../../Grammar.ts"
-import * as Text from "../../internal/chartText.ts"
+import * as R from "../../internal/mermaid/index.ts"
 import * as Mermaid from "../../Mermaid.ts"
 import { Pie as PieType } from "./index.ts"
 import type { Pie } from "./model.ts"
 
-type P = Grammar.Pattern<Pie>
 const LEGENDS: ReadonlyArray<NonNullable<Pie["legend"]>> = ["left", "top", "bottom", "center"]
 
-const header: P = {
+const header: Grammar.Pattern<Pie> = {
   pattern: "pie{rest:Rest}",
-  slots: {},
-  read: (m, v) => {
+  read: (m, v, cx) => {
     const t = /^(showData)?\s*(?:title\b\s*(.*))?$/.exec(String(v["rest"] ?? ""))
-    if (t === null) throw new Error(`the pie header does not read: pie${v["rest"]}`)
+    if (t === null) return cx.fail(`the pie header does not read: pie${v["rest"]}`)
     return {
       ...m,
       ...(t[1] === undefined ? {} : { showData: true }),
       ...(t[2] === undefined ? {} : { title: t[2].trim() })
     }
-  },
-  print: (m) => [{ rest: m.showData === true ? " showData" : "" }]
+  }
 }
 
-const slice: P = {
+const slice: Grammar.Pattern<Pie> = {
   pattern: "{label:Label} : {value:Number}",
-  slots: {},
   read: (m, v, cx) => {
     const label = String(v["label"])
     if (!m.slices.some((s) => s.label === label)) {
       return { ...m, slices: [...m.slices, { label, value: Number(v["value"]) }] }
     }
-    cx.report({
-      code: "lossy",
-      severity: "info",
-      at: "",
-      message: `the slice ${label} is named twice; its first value is kept`
-    })
-    return m
-  },
-  print: (m) => m.slices.map((s) => ({ label: Text.quote(s.label), value: Text.written(s.value) }))
+    R.lossy(cx, `the slice ${label} is named twice; its first value is kept`)
+  }
 }
 
 /** The pie grammar. */
 export const grammar: Grammar.Grammar<Pie> = /*#__PURE__*/ Grammar.make<Pie>({
   keyword: "pie",
   empty: () => ({ slices: [] }),
-  patterns: [header, /*#__PURE__*/ Text.title(), /*#__PURE__*/ Text.accTitle(), /*#__PURE__*/ Text.accDescr(), slice],
-  readFront: (m, path, value, report) => {
-    const unsupported = (message: string) => report({ code: "unsupported", severity: "warning", at: "", message })
-    if (path === "config.pie.donutHole" && typeof value === "number") {
-      if (value > 0.9) unsupported(`donutHole ${value} leaves no ring to see; drawn at 0.9`)
-      if (value < 0) unsupported(`donutHole ${value} is no hole; drawn as a whole pie`)
-      const { ring: _, ...rest } = m
-      return value > 0 ? { ...rest, ring: Math.min(value, 0.9) } : rest
-    }
-    if (path === "config.pie.textPosition" && typeof value === "number") {
-      if (value < 0 || value > 1) {
-        unsupported(`textPosition ${value} is off the pie; drawn at ${Math.min(Math.max(value, 0), 1)}`)
-      }
-      return { ...m, labelAt: Math.min(Math.max(value, 0), 1) }
-    }
-    if (path !== "config.pie.legendPosition" || typeof value !== "string") return undefined
-    const legend = LEGENDS.find((l) => l === value)
-    return legend !== undefined ? { ...m, legend } : value === "right" ? m : undefined
+  header,
+  patterns: [
+    /*#__PURE__*/ R.title(),
+    /*#__PURE__*/ R.accTitle(true),
+    /*#__PURE__*/ R.accDescr(true),
+    slice
+  ],
+  front: {
+    section: "pie",
+    fields: {
+      donutHole: {
+        read: (m, value, report) => {
+          if (typeof value !== "number") return undefined
+          if (value > 0.9) R.warn({ report }, `donutHole ${value} leaves no ring to see; drawn at 0.9`)
+          if (value < 0) R.warn({ report }, `donutHole ${value} is no hole; drawn as a whole pie`)
+          const { ring: _, ...rest } = m
+          return value > 0 ? { ...rest, ring: Math.min(value, 0.9) } : rest
+        },
+        write: (m) => m.ring
+      },
+      textPosition: {
+        read: (m, value, report) => {
+          if (typeof value !== "number") return undefined
+          const clamped = Math.min(Math.max(value, 0), 1)
+          if (clamped !== value) R.warn({ report }, `textPosition ${value} is off the pie; drawn at ${clamped}`)
+          return { ...m, labelAt: clamped }
+        },
+        write: (m) => m.labelAt
+      },
+      legendPosition: /*#__PURE__*/ R.oneOf("legend", LEGENDS, "right")
+    },
+    write: (m) => R.chartFront(m)
   },
-  writeFront: (m) => Text.front(m, "pie", { donutHole: m.ring, textPosition: m.labelAt, legendPosition: m.legend })
+  write: (m, w) => {
+    w.line(`pie${m.showData === true ? " showData" : ""}`)
+    R.writeChartMeta(m, w)
+    for (const s of m.slices) w.line(`${R.chartQuote(s.label)} : ${R.written(s.value)}`)
+  }
 })
 
 /** `pie` text in and out. */

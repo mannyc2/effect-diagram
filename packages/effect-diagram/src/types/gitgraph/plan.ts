@@ -33,7 +33,7 @@ export const plan = (m: GitGraph): Plan => {
   const keys = keysOf(m.commits, { key: "commits", id: "id" })
   const byId = new Map(m.branches.map((b) => [b.id, b]))
   const ids = [...new Set([...m.branches.map((b) => b.id), ...m.commits.map((c) => c.branch)])]
-  const rank = (id: string, i: number) => byId.get(id)?.order ?? parseFloat(`0.${i}`)
+  const rank = (id: string, i: number) => byId.get(id)?.order ?? i / (ids.length + 1)
   const lanes = ids.map((id, i) => [id, rank(id, i)] as const).sort((a, b) => a[1] - b[1]).map(([id]) => id)
   const history = new Map<string, Array<number>>(ids.map((id) => [id, []]))
   m.commits.forEach((c, i) => history.get(c.branch)?.push(i))

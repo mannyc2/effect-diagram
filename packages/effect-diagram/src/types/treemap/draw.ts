@@ -15,13 +15,12 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
-import { hash } from "../../internal/hash.ts"
+import * as D from "../../internal/draw.ts"
 import { counted } from "../../internal/keys.ts"
 import * as Looks from "../../internal/look.ts"
 import * as Run from "../../internal/run.ts"
-import * as Scenes from "../../internal/scene.ts"
+import { kidsOf } from "../../internal/tree.ts"
 import { honorsNone } from "../../internal/unhonored.ts"
-import type * as Look from "../../Look.ts"
 import type * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
@@ -70,8 +69,6 @@ const formatter = (spec: string) => {
   }
 }
 
-const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), Math.max(lo, hi))
-
 /** Bruls' rows, largest first, in x, y, w, h; half the gap on each side of a box, unless it would erase the box. */
 const squarify = (
   boxes: ReadonlyArray<Box>,
@@ -115,12 +112,7 @@ const squarify = (
 
 /** Each node's box, its nodes in order, its branch, its size: a section's is its nodes', a leaf's its value. */
 const grow = (model: Treemap) => {
-  const ids = new Set(model.nodes.map((n) => n.id))
-  const kids = new Map<string | undefined, Array<Node>>()
-  for (const n of model.nodes) {
-    const p = n.parent !== n.id && ids.has(n.parent ?? "") ? n.parent : undefined
-    kids.set(p, [...(kids.get(p) ?? []), n])
-  }
+  const kids = kidsOf(model.nodes)
   let leaves = 0
   const box = (n: Node, series: number, depth: number): Box => {
     const list = (kids.get(n.id) ?? []).map((c) => box(c, series, depth + 1))
@@ -147,23 +139,15 @@ export const describe = (model: Treemap): string => {
 }
 
 export const drawing: Diagram.Drawing<Treemap> = (model, context) => {
-  const [look, measure] = [context.look, context.measure]
-  const m = look.metrics
+  const [{ look, measure, width: room }, m] = [context, context.look.metrics]
   const style = Looks.styler(look, "treemap")
-  const font = (step: keyof Look.Metrics["type"], weight?: number): Text.Font => {
-    const t = m.type[step]
-    return { ...m.font, size: t.size, lineHeight: t.line / t.size, weight: weight ?? t.weight }
-  }
-  const [body, small, bold, heading] = [font("body"), font("caption"), font("caption", 600), font("title")]
+  const [body, small, bold] = [D.fontOf(m, "body"), D.fontOf(m, "caption"), D.fontOf(m, "caption", 600)]
   const { roots, leaves } = grow(model)
-  const room = context.width
-  const margin = room !== undefined && room < 480 ? m.space.margin.narrow : m.space.margin.wide / 2
+  const margin = D.marginOf(m, room)
   const W = Math.min(model.width ?? 640, room === undefined ? Infinity : Math.max(200, room - 2 * margin))
   const H = model.height ?? 400
   const crowd = Math.min(1, Math.max(0, Math.log10((W * H) / Math.max(1, leaves) / 800)))
   const [gap, side] = [Math.round(2 + 2 * crowd), Math.round(3 + 3 * crowd)]
-  const title = model.title ? measure({ text: model.title, font: heading, maxWidth: W }) : undefined
-  const top = margin + (title === undefined ? 0 : title.height + 12)
   const placed: Array<Box> = []
   const place = (list: ReadonlyArray<Box>, x: number, y: number, w: number, h: number) => {
     const shown = list.filter((b) => b.value > 0).sort((a, b) => b.value - a.value)
@@ -172,12 +156,12 @@ export const drawing: Diagram.Drawing<Treemap> = (model, context) => {
       squarify(shown, total, x - gap / 2, y - gap / 2, w + gap, h + gap, gap)
     }
     for (const b of shown) {
-      const [x0, y0] = [clamp(b.x, x, x + w), clamp(b.y, y, y + h)]
-      Object.assign(b, { x: x0, y: y0, w: clamp(b.x + b.w, x0, x + w) - x0, h: clamp(b.y + b.h, y0, y + h) - y0 })
+      const [x0, y0] = [D.clamp(b.x, x, x + w), D.clamp(b.y, y, y + h)]
+      Object.assign(b, { x: x0, y: y0, w: D.clamp(b.x + b.w, x0, x + w) - x0, h: D.clamp(b.y + b.h, y0, y + h) - y0 })
       placed.push(b)
     }
   }
-  place(roots, margin, top, W, H)
+  place(roots, 0, 0, W, H)
   for (let i = 0; i < placed.length; i++) {
     const b = placed[i]
     if (b === undefined || b.kids.length === 0) continue
@@ -186,30 +170,21 @@ export const drawing: Diagram.Drawing<Treemap> = (model, context) => {
     if (b.head > 0) place(b.kids, b.x + side, b.y + b.head, b.w - 2 * side, b.h - b.head - side)
     else place(b.kids, b.x, b.y, b.w, b.h)
   }
-  const [fmt, shows] = [formatter(model.valueFormat ?? ","), model.showValues !== false]
-  const marks: Array<Scene.Mark> = []
-  const problems: Array<Problem.Problem> = []
-  const palette: Record<string, Scene.Swatch> = {}
-  const points: Record<string, Scene.Point> = {}
-  const said = new Set<string>()
+  const [fmt, shows, tints] = [formatter(model.valueFormat ?? ","), model.showValues !== false, D.tinter(look)]
+  const [marks, problems, points, said]: [
+    Array<Scene.Mark>,
+    Array<Problem.Problem>,
+    Record<string, Scene.Point>,
+    Set<string>
+  ] = [[], [], {}, new Set()]
   const say = (code: "omitted" | "overflow", n: Node, what: string) => {
     said.add(n.id)
     problems.push({ code, severity: "warning", at: `/nodes/${n.id}`, message: `${n.name ?? n.id}${what}` })
   }
-  const text = (id: string, box: Text.Box, f: Text.Font, x: number, y: number, anchor: Anchor, fill = "text") => {
-    const [{ lines, widths }, part] = [box, id === "title" ? undefined : id.split("#")[0]]
-    const role = id === "title" ? "title" as const : "label" as const
-    marks.push({ _tag: "Text", id, role, part, x, y: y + box.ascent, lines, widths, font: f, anchor, paint: { fill } })
-  }
-  if (title !== undefined) text("title", title, heading, margin, margin, "start")
-  // Each branch's colour as a wash, by a token the scene's palette carries.
-  const wash = (k: number) => {
-    const all = look.light.categorical
-    const css = all[k % all.length] ?? look.light.accent
-    const token = `tint-${hash(css)}`
-    palette[token] ??= Looks.tint(look, css).swatch
-    return token
-  }
+  const text = (id: string, box: Text.Box, f: Text.Font, x: number, y: number, anchor: Anchor, fill = "text") =>
+    void marks.push(D.text(id, id.split("#")[0], "label", box, f, [x, y], fill, anchor))
+  const wash = (k: number) =>
+    tints.of(look.light.categorical[k % look.light.categorical.length] ?? look.light.accent, "subtle", "")
   for (const b of placed) {
     const { n, x, y, w, h } = b
     const [key, section, name] = [`nodes/${n.id}`, b.kids.length > 0, n.name ?? n.id]
@@ -218,16 +193,14 @@ export const drawing: Diagram.Drawing<Treemap> = (model, context) => {
       continue
     }
     const s = style("nodes", n.id, n, "node")
-    const sw = s.strokeWidth
     const paint: Scene.Paint = {
       fill: s.fill ?? (!section ? wash(b.series) : b.head === 0 ? "none" : b.depth % 2 === 0 ? "subtle" : "muted"),
       stroke: s.stroke ?? (section && b.head > 0 ? "border" : "none"),
-      strokeWidth: typeof sw === "number" ? sw : m.stroke[sw ?? "border"],
+      strokeWidth: D.strokeWidth(m, s.strokeWidth, m.stroke.border),
       ...(s.dash === undefined ? {} : { dash: s.dash }),
       ...(s.opacity === undefined ? {} : { opacity: s.opacity })
     }
-    const shape = { x, y, width: w, height: h, radius: Math.min(4, Math.min(w, h) / 4) }
-    marks.push({ _tag: "Rect", id: key, role: section ? "group" : "node", part: key, ...shape, paint })
+    marks.push(D.rect(key, section ? "group" : "node", key, [x, y, w, h], paint, Math.min(4, Math.min(w, h) / 4)))
     points[key] = { x: x + w / 2, y: y + h / 2 }
     // On an author's fill, a palette name or a colour, `ink`: the paint picks the look's text that reads, in each scheme.
     const ink = s.color ?? (s.fill === undefined ? "text" : "ink")
@@ -284,18 +257,15 @@ export const drawing: Diagram.Drawing<Treemap> = (model, context) => {
   }
   const drawn = new Set(placed.map((b) => b.n.id))
   for (const n of model.nodes) if (!drawn.has(n.id) && !said.has(n.id)) say("omitted", n, " has no area")
-  const base = Scenes.empty(W + 2 * margin, top + H + margin)
-  return Run.done({
-    ...base,
-    type: "treemap",
-    title: model.title ?? "",
+  return Run.done(D.frameScene("treemap", m, measure, room, margin, { x: 0, y: 0, width: W, height: H }, marks, {
+    title: model.title,
     description: model.description ?? describe(model),
-    marks,
-    palette,
+    titleMaxWidth: W,
     points,
+    palette: tints.palette,
     layout: honorsNone("treemap", context.settings.rules, "its cells tile the room by value"),
-    fit: { ...base.fit, problems }
-  })
+    fitProblems: problems
+  }))
 }
 
 /** One form: the chart fills its width and height, laid out once. */

@@ -3,6 +3,7 @@
  * slices; a render the pointer has left behind is interrupted, and ending the drag interrupts all. The memory is
  * plain (`internal/drag.ts`); this module only schedules and publishes frames.
  */
+import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
@@ -50,7 +51,7 @@ export const grabAt = <M>(diagram: Draggable<M>, scene: Scene.Scene, part: Part.
 export interface Started<M> extends Session<M> {
   /** The plain memory, for the feel laws and the engine's tests. */
   readonly memory: () => Core.Memory<M>
-  /** No render running and none waiting (for `TestSession`). */
+  /** No render running and none waiting within the current prefetch budget (for `TestSession`). */
   readonly idle: () => boolean
 }
 
@@ -63,6 +64,13 @@ export interface StartInput<M> {
   readonly options?: StartOptions<M> | undefined
   readonly built?: Core.Node<M> | undefined
   readonly drew?: (() => void) | undefined
+}
+
+const isPriority = <M>(mem: Core.Memory<M>, job: Core.Job<M>): boolean => {
+  if ("vary" in job) return true
+  const a = mem.shown.active
+  return (a._tag === "Leaf" && a.leaf === job.leaf) ||
+    (a._tag === "Blended" && (a.leaf === job.leaf || a.weights.some(([l]) => l === job.leaf)))
 }
 
 export const launch = <M>(input: StartInput<M>): Effect.Effect<Started<M>, never, Scope.Scope | Text.TextMetrics> =>
@@ -78,7 +86,10 @@ export const launch = <M>(input: StartInput<M>): Effect.Effect<Started<M>, never
     const startFrame = Core.frame(memory)
     const ref = yield* SubscriptionRef.make(startFrame)
     const latch = yield* Latch.make(true)
+    const scope = yield* Effect.scope
     const services = yield* Effect.context<Text.TextMetrics>()
+    const prefetchCap = Math.max(32, (options?.keep ?? 8) * 4)
+    let prefetched = 0
     const draw = (next: M): Effect.Effect<Scene.Scene> =>
       Diagram.draw(diagram)(next, { width: scene.fit.given, previous: scene, ...options?.draw }).pipe(
         Effect.map((d) => (drew?.(), d.scene)),
@@ -86,18 +97,32 @@ export const launch = <M>(input: StartInput<M>): Effect.Effect<Started<M>, never
       )
     let inFlight: { readonly leaf: Core.Leaf<M>; readonly fiber: Fiber.Fiber<Scene.Scene> } | undefined
     const show = Effect.suspend(() => SubscriptionRef.set(ref, Core.frame(memory)))
+    const nextJob = (): Core.Job<M> | undefined => {
+      const job = Core.next(memory)
+      if (job === undefined) return undefined
+      return isPriority(memory, job) || prefetched < prefetchCap ? job : undefined
+    }
     const renderOne = (job: Core.Job<M>) =>
       Effect.gen(function*() {
         const mem = memory
         if ("vary" in job) {
           const r = check(mem.model, job.vary.node.state(job.params).patch)
-          const drawn = r === undefined ? undefined : yield* draw(r.next)
+          if (r === undefined) {
+            if (mem === memory) Core.landVary(memory, job.vary, job.params, undefined)
+            return
+          }
+          const exit = yield* Effect.exit(draw(r.next))
           if (mem !== memory) return
-          Core.landVary(memory, job.vary, job.params, drawn)
-          if (memory.shown.vary === job.vary) yield* show
+          if (!Exit.isSuccess(exit)) {
+            if (!Cause.hasInterruptsOnly(exit.cause)) Core.landVary(memory, job.vary, job.params, undefined)
+            return
+          }
+          Core.landVary(memory, job.vary, job.params, exit.value)
+          if (memory.shown.active._tag === "Vary" && memory.shown.active.vary === job.vary) yield* show
           return
         }
         const leaf = job.leaf
+        const priority = isPriority(mem, job)
         const next = Core.nextModel(mem, leaf)
         if (next === undefined) return Core.land(mem, leaf, undefined)
         // The check was a slice of its own: a frame may come before the render starts.
@@ -105,23 +130,39 @@ export const launch = <M>(input: StartInput<M>): Effect.Effect<Started<M>, never
         if (mem !== memory) return
         const fiber = yield* Effect.forkChild(draw(next))
         inFlight = { leaf, fiber }
-        const exit = yield* Effect.exit(Fiber.join(fiber))
-        inFlight = undefined
-        if (mem !== memory || !Exit.isSuccess(exit)) return
+        const exit = yield* Effect.exit(Fiber.join(fiber)).pipe(
+          Effect.ensuring(Effect.sync(() => {
+            if (inFlight?.fiber === fiber) inFlight = undefined
+          }))
+        )
+        if (mem !== memory) return
+        if (!Exit.isSuccess(exit)) {
+          // Non-interrupt draw defects mark the leaf `Bad` so the loop never spins forever at 100% CPU.
+          if (!Cause.hasInterruptsOnly(exit.cause)) Core.land(memory, leaf, undefined)
+          return
+        }
+        if (!priority) prefetched++
         Core.land(memory, leaf, exit.value)
-        if (memory.shown.leaf === leaf && memory.shown.weights === undefined) {
+        const active = memory.shown.active
+        if (active._tag === "Leaf" && active.leaf === leaf) {
           memory = Core.switched(memory, respec) ?? memory
+          yield* show
+        } else if (active._tag === "Blended" && active.weights.some(([l]) => l === leaf)) {
           yield* show
         }
       })
     let busy = false
     const rendering = yield* Effect.forkScoped(Effect.gen(function*() {
       while (true) {
-        const job = Core.next(memory)
+        const job = nextJob()
         if (job !== undefined) {
           busy = true
-          yield* renderOne(job)
-          busy = false
+          yield* Effect.ensuring(
+            renderOne(job),
+            Effect.sync(() => {
+              busy = false
+            })
+          )
           yield* Effect.yieldNow
           continue
         }
@@ -139,10 +180,11 @@ export const launch = <M>(input: StartInput<M>): Effect.Effect<Started<M>, never
     }
     const move = (to: Scene.Point): Effect.Effect<Frame> =>
       Effect.gen(function*() {
+        prefetched = 0
         Core.step(memory, to)
         memory = Core.switched(memory, respec) ?? memory
         const left = stale()
-        if (left !== undefined) yield* Effect.forkDetach(Fiber.interrupt(left))
+        if (left !== undefined) yield* Effect.forkIn(Fiber.interrupt(left), scope)
         latch.openUnsafe()
         const frame = Core.frame(memory)
         yield* SubscriptionRef.set(ref, frame)
@@ -167,7 +209,7 @@ export const launch = <M>(input: StartInput<M>): Effect.Effect<Started<M>, never
       drop,
       cancel,
       memory: () => memory,
-      idle: () => !busy && Core.next(memory) === undefined
+      idle: () => !busy && nextJob() === undefined
     }
   })
 

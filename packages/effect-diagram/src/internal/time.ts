@@ -55,7 +55,7 @@ export const fields = (t: number) => {
     h: Math.floor(ms / HOUR),
     mi: Math.floor((ms % HOUR) / MINUTE),
     s: Math.floor((ms % MINUTE) / SECOND),
-    ms: ms % SECOND,
+    ms: Math.floor(ms % SECOND),
     wd: ((days % 7) + 11) % 7
   }
 }
@@ -109,14 +109,23 @@ const kept = (t: number, unit: Unit, step: number): boolean => {
 
 /** Every `step` units from `from` to `to`, on the unit's grid; undefined past `limit` times. */
 export const every = (from: number, to: number, unit: Unit, step: number, limit = 1000): Array<number> | undefined => {
-  if (!(to >= from) || (to - from) / (APPROX[unit] * Math.max(1, step)) > limit) return undefined
+  if (!Number.isFinite(from) || !Number.isFinite(to) || !Number.isFinite(step) || !(to >= from) || !(step > 0)) {
+    return undefined
+  }
+  const s = Math.max(1, step)
+  if ((to - from) / (APPROX[unit] * s) > limit) return undefined
   const out: Array<number> = []
   let t = floor(from, unit)
-  if (unit === "year" && step > 1) t = utc(Math.floor(fields(t).y / step) * step, 0, 1)
-  const by = unit === "year" ? step : 1
-  for (let guard = 0; t <= to && guard < limit * Math.max(1, step) + 2; guard++) {
-    if (t >= from && kept(t, unit, step)) out.push(t)
-    t = offset(t, unit, by)
+  if (unit === "year" && s > 1) t = utc(Math.floor(fields(t).y / s) * s, 0, 1)
+  else if (unit === "millisecond" && s > 1) t = Math.floor(from / s) * s
+  const direct = unit === "year" || unit === "millisecond"
+  const by = direct ? s : 1
+  const cap = limit * (direct ? 1 : s) + 2
+  for (let guard = 0; t <= to && guard < cap; guard++) {
+    if (t >= from && (direct || kept(t, unit, s))) out.push(t)
+    const next = offset(t, unit, by)
+    if (next <= t) break
+    t = next
   }
   return out
 }
@@ -131,6 +140,7 @@ const LADDER: ReadonlyArray<readonly [Unit, number]> = [
 
 /** A round step (1, 2 or 5 times a power of ten) for about `count` steps over `span`: d3's thresholds. */
 export const niceStep = (span: number, count: number): number => {
+  if (!(span > 0) || !Number.isFinite(span)) return 0
   const raw = span / Math.max(1, count)
   const power = Math.pow(10, Math.floor(Math.log10(raw)))
   const error = raw / power
@@ -139,35 +149,35 @@ export const niceStep = (span: number, count: number): number => {
 
 /** The ladder's step nearest to `count` steps over the interval. */
 export const autoStep = (from: number, to: number, count: number): { readonly unit: Unit; readonly step: number } => {
-  const target = Math.abs(to - from) / Math.max(1, count)
+  const span = Math.abs(to - from)
+  const target = span / Math.max(1, count)
   const size = (r: readonly [Unit, number] | undefined) => (r === undefined ? Infinity : APPROX[r[0]] * r[1])
   const i = LADDER.findIndex((r) => size(r) > target)
-  if (i < 0) return { unit: "year", step: Math.max(1, niceStep((to - from) / (365 * DAY), count)) }
-  if (i === 0) return { unit: "millisecond", step: Math.max(1, niceStep(to - from, count)) }
+  if (i < 0) return { unit: "year", step: Math.max(1, niceStep(span / (365 * DAY), count)) }
+  if (i === 0) return { unit: "millisecond", step: Math.max(1, niceStep(span, count)) }
   const [lo, hi] = [LADDER[i - 1] ?? LADDER[0], LADDER[i]]
   const [unit, step] = target / size(lo) < size(hi) / target ? lo ?? ["second", 1] : hi ?? ["second", 1]
   return { unit, step }
 }
 
-const two = (v: number) => String(v).padStart(2, "0")
+const pad = (value: number, width: number, fill: string): string => {
+  const digits = String(Math.abs(value))
+  return (value < 0 ? "-" : "") + (digits.length < width ? fill.repeat(width - digits.length) + digits : digits)
+}
+const two = (v: number) => pad(v, 2, "0")
 
 /** d3's multi-scale label: the coarsest unit the time is not a whole multiple of. */
 export const multiFormat = (t: number): string => {
   const f = fields(t)
   const month = MONTHS[f.mo] ?? ""
-  if (floor(t, "second") < t) return `.${String(f.ms).padStart(3, "0")}`
+  if (floor(t, "second") < t) return `.${pad(f.ms, 3, "0")}`
   if (floor(t, "minute") < t) return `:${two(f.s)}`
   if (floor(t, "hour") < t) return `${two(f.h % 12 || 12)}:${two(f.mi)}`
   if (floor(t, "day") < t) return `${two(f.h % 12 || 12)} ${f.h >= 12 ? "PM" : "AM"}`
   if (floor(t, "month") < t) {
     return `${floor(t, "week") < t ? WEEKDAYS[f.wd]?.slice(0, 3) : month.slice(0, 3)} ${two(f.d)}`
   }
-  return floor(t, "year") < t ? month : String(f.y).padStart(4, "0")
-}
-
-const pad = (value: number, width: number, fill: string): string => {
-  const digits = String(Math.abs(value))
-  return (value < 0 ? "-" : "") + (digits.length < width ? fill.repeat(width - digits.length) + digits : digits)
+  return floor(t, "year") < t ? month : pad(f.y, 4, "0")
 }
 
 const isoWeek = (t: number) => {

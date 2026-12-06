@@ -16,7 +16,7 @@
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import * as Chart from "../../internal/chart.ts"
-import * as Color from "../../internal/color.ts"
+import * as D from "../../internal/draw.ts"
 import { escape } from "../../internal/keys.ts"
 import * as Looks from "../../internal/look.ts"
 import * as Run from "../../internal/run.ts"
@@ -38,8 +38,7 @@ const num = (v: string | undefined, hi: number) => {
   const n = Number.parseFloat(v ?? "")
   return Number.isFinite(n) && n >= 0 ? Math.min(n, hi) : undefined
 }
-/** A colour the drawing can paint, or undefined (the lint says so). */
-const css = (c: string | undefined) => (c !== undefined && Color.rgba(c) !== undefined ? c : undefined)
+const css = Chart.cssColor
 /** Each text's mark key: its id, `#2` for a repeat (the core says a repeat is an error; the drawing still draws it). */
 const textKeys = (model: Venn) => {
   const seen = new Map<string, number>()
@@ -225,11 +224,7 @@ export const drawing: Diagram.Drawing<Venn> = (model, context) => {
     ...(model.texts ?? []).map((t, i) => ({ collection: "texts", key: keys[i] ?? "", element: t }))
   ]
   const rules = Chart.rules(settings, parts, "venn", ["Nudge"])
-  const moved = new Map<string, [number, number]>()
-  for (const r of rules.of("Nudge")) {
-    const by: [number, number] = [rules.hold(r, r.dx ?? 0, [-50, 50]) * em, rules.hold(r, r.dy ?? 0, [-50, 50]) * em]
-    for (const k of rules.targets(r.targets)) moved.set(k, by)
-  }
+  const moved = Chart.nudges(rules, em)
   // The look's rules under the styles: a set's circle and an overlap take fill, opacity (the fill's), stroke,
   // strokeWidth and dash, words `color`; `hidden` leaves a part out but keeps its place. What else a rule sets is said
   // `unhonored` (unhonored.ts's `looksUndrawn`, the report the order kit's `styled` gives with its painting).
@@ -239,7 +234,6 @@ export const drawing: Diagram.Drawing<Venn> = (model, context) => {
     const p = byPart.get(part)
     return p === undefined ? {} : style(p.collection, p.key, p.element, role)
   }
-  const width = (w: Look.Style["strokeWidth"]) => (typeof w === "string" ? m.stroke[w] : w)
   const keyed = parts.map((p) => [p.collection, p.key, p.element] as const)
   const problems: Array<Problem.Problem> = looksUndrawn("venn", look, keyed, model.look?.rules)
   const omit = (at: string, why: string) => void problems.push(Chart.problem("omitted", at, why))
@@ -283,15 +277,11 @@ export const drawing: Diagram.Drawing<Venn> = (model, context) => {
     ;[minX, maxX] = [Math.min(minX, r.spot.x * scale - b.width / 2), Math.max(maxX, r.spot.x * scale + b.width / 2)]
     ;[minY, maxY] = [Math.min(minY, r.spot.y * scale - b.height / 2), Math.max(maxY, r.spot.y * scale + b.height / 2)]
   }
-  const titleFont = Chart.fontOf(m, "title")
-  const title = model.title === undefined || model.title === ""
-    ? undefined
-    : measure({ text: model.title, font: titleFont, maxWidth: (Number.isFinite(room) ? room : 2000) - 2 * margin })
-  const head = title === undefined ? 0 : title.height + 3 * g
-  const inner = Math.max(maxX - minX, title?.width ?? 0)
+  const title = Chart.heading(measure, m, model.title, margin, (Number.isFinite(room) ? room : 2000) - 2 * margin)
+  const head = title === undefined ? 0 : title.box.height + 3 * g
+  const inner = Math.max(maxX - minX, title?.box.width ?? 0)
   const [ox, oy] = [margin + (inner - (maxX - minX)) / 2 - minX, margin + head - minY]
-  const marks: Array<Scene.Mark> = []
-  if (title !== undefined) marks.push(Chart.text("title", title, titleFont, { x: margin, top: margin, role: "title" }))
+  const marks: Array<Scene.Mark> = title === undefined ? [] : [title.mark]
   const tones = ink.series(circles.map(() => "bar"))
   circles.forEach((c, i) => {
     const r = regions.get(Layout.keyOf([c.id]))
@@ -299,17 +289,17 @@ export const drawing: Diagram.Drawing<Venn> = (model, context) => {
     if (r === undefined || set === undefined) return
     const [tone, st, s] = [tones[i]?.colour ?? "accent", r.style, looks(r.part, "node")]
     const tags = { part: r.part, key: c.id, row: set.i }
-    const at = { cx: c.x * scale + ox, cy: c.y * scale + oy, rx: c.r * scale, ry: c.r * scale }
+    const [cx, cy, cr] = [c.x * scale + ox, c.y * scale + oy, c.r * scale]
     const label = `${named(set.s)}: ${Chart.formatNumber(size(set.s))}`
     const fill = { fill: css(st["fill"]) ?? s.fill ?? tone, opacity: num(st["fill-opacity"], 1) ?? s.opacity ?? 0.2 }
-    marks.push({ _tag: "Ellipse", id: r.part, role: "node", ...tags, ...at, paint: fill, label })
+    marks.push(Chart.circle(r.part, "node", [cx, cy, cr], fill, tags, label))
     const stroke = {
       fill: "none",
       stroke: css(st["stroke"]) ?? s.stroke ?? tone,
-      strokeWidth: num(st["stroke-width"], 20) ?? width(s.strokeWidth) ?? 1,
+      strokeWidth: num(st["stroke-width"], 20) ?? D.strokeWidth(m, s.strokeWidth, 1),
       ...(s.dash === undefined ? {} : { dash: s.dash })
     }
-    marks.push({ _tag: "Ellipse", id: `${r.part}.outline`, role: "node", ...tags, ...at, paint: stroke })
+    marks.push(Chart.circle(`${r.part}.outline`, "node", [cx, cy, cr], stroke, tags))
   })
   // An overlap is drawn as its own region, filled only when a style gives it a fill; the circles show the rest.
   for (const r of regions.values()) {
@@ -332,7 +322,7 @@ export const drawing: Diagram.Drawing<Venn> = (model, context) => {
       fill: css(st["fill"]) ?? s.fill ?? "none",
       ...(line === undefined
         ? {}
-        : { stroke: line, strokeWidth: num(st["stroke-width"], 20) ?? width(s.strokeWidth) ?? 1 }),
+        : { stroke: line, strokeWidth: num(st["stroke-width"], 20) ?? D.strokeWidth(m, s.strokeWidth, 1) }),
       ...(line === undefined || s.dash === undefined ? {} : { dash: s.dash }),
       ...(opacity === undefined ? {} : { opacity })
     }

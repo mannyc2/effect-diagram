@@ -20,13 +20,16 @@
  *
  * @since 1.0.0
  */
-import * as Combiner from "effect/Combiner"
+import type * as Combiner from "effect/Combiner"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as Reducer from "effect/Reducer"
 import * as Schema from "effect/Schema"
 import * as Compose from "./internal/compose.ts"
-import type * as Kernel from "./Kernel.ts"
+import { combine as combineSettings } from "./internal/layoutCombine.ts"
+import * as Run from "./internal/run.ts"
+import * as Kernel from "./Kernel.ts"
 import * as Part from "./Part.ts"
 import type * as Problem from "./Problem.ts"
 
@@ -34,6 +37,7 @@ export const Direction = /*#__PURE__*/ Schema.Literals(["TB", "BT", "LR", "RL"])
 export type Direction = typeof Direction.Type
 
 export const Axis = /*#__PURE__*/ Schema.Literals(["x", "y"])
+export type Axis = typeof Axis.Type
 
 /** A port side: flow-relative sides turn with the drawing; fixed sides do not. */
 export const Side = /*#__PURE__*/ Schema.Literals(["before", "after", "start", "end", "top", "right", "bottom", "left"])
@@ -140,13 +144,10 @@ export const Settings: Schema.Codec<Settings, Settings> = /*#__PURE__*/ Schema.S
 }).annotate({ identifier: "LayoutSettings" })
 
 /** Later settings win per key; rules concatenate, and a later rule wins for the dimensions it places. */
-export const combiner: Combiner.Combiner<Settings> = /*#__PURE__*/ Combiner.make((a, b) => {
-  const spacing = a.spacing === undefined || b.spacing === undefined
-    ? b.spacing ?? a.spacing
-    : { ...a.spacing, ...b.spacing }
-  const rules = a.rules === undefined || b.rules === undefined ? b.rules ?? a.rules : [...a.rules, ...b.rules]
-  return { ...a, ...b, ...(spacing === undefined ? {} : { spacing }), ...(rules === undefined ? {} : { rules }) }
-})
+export const ReducerSettings: Reducer.Reducer<Settings> = /*#__PURE__*/ Reducer.make<Settings>(combineSettings, {})
+
+/** Alias for `ReducerSettings` as a `Combiner`. */
+export const combiner: Combiner.Combiner<Settings> = ReducerSettings
 
 /** A graph to place: sized nodes, edges with ports and label sizes, nested groups, rules, previous positions. */
 export interface Graph {
@@ -247,7 +248,12 @@ function custom(options: Engine | EffectEngine): Engine | EffectEngine {
   return {
     name,
     honors,
-    effect: (graph, spacing) => Effect.map(effect(graph, spacing), (p) => Compose.settle(graph, p, options))
+    effect: (graph, spacing) =>
+      Effect.flatMap(
+        effect(graph, spacing),
+        (p) =>
+          Effect.map(Kernel.Budget, (budget) => Compose.settle(graph, p, options, spacing, Run.limits(budget).maxUnits))
+      )
   }
 }
 
@@ -271,9 +277,14 @@ export class Engines extends /*#__PURE__*/ Context.Reference<Registry>("effect-d
   defaultValue: () => ({ engines: {} })
 }) {}
 
-/** Offers engines to everything drawn inside. Offering never chooses: settings name the engine. */
+/** Offers engines to everything drawn inside, merging over outer `Engines`. Offering never chooses. */
 export const provide = (engines: ReadonlyArray<Engine | EffectEngine>): Layer.Layer<never> =>
-  Layer.succeed(Engines, { engines: Object.fromEntries(engines.map((e) => [e.name, e])) })
+  Layer.effect(
+    Engines,
+    Effect.map(Engines, (outer) => ({
+      engines: { ...outer.engines, ...Object.fromEntries(engines.map((e) => [e.name, e])) }
+    }))
+  )
 
 /**
  * The engine to run, from the settings, then the type's default. Unknown names and rules the chosen engine does

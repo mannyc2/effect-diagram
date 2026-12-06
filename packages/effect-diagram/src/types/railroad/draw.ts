@@ -14,12 +14,12 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
+import * as D from "../../internal/draw.ts"
 import { counted } from "../../internal/keys.ts"
 import { styled } from "../../internal/order.ts"
 import * as Run from "../../internal/run.ts"
 import * as Scenes from "../../internal/scene.ts"
 import { honorsNone } from "../../internal/unhonored.ts"
-import type * as Look from "../../Look.ts"
 import type * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
 import type { Node, Railroad } from "./model.ts"
@@ -34,7 +34,7 @@ interface Box {
 }
 type Rule = Railroad["rules"][number]
 
-const [H, PAD, GAP, R, SEP, LEAD, K] = [28, 10, 12, 8, 8, 24, 0.5523]
+const [H, PAD, GAP, R, SEP, LEAD] = [28, 10, 12, 8, 8, 24]
 
 /** A rule as text, for the alt text: EBNF's operators. */
 const said = (n: Node): string => {
@@ -70,17 +70,8 @@ const pen = (x: number, y: number) => {
   const out = [x, y]
   const self = {
     out,
-    to: (x1: number, y1: number) => {
-      Scenes.line(out, x1, y1)
-      return self
-    },
-    turn: (x1: number, y1: number, across: boolean) => {
-      const [x0, y0] = [out[out.length - 2] ?? 0, out[out.length - 1] ?? 0]
-      const [dx, dy] = [K * (x1 - x0), K * (y1 - y0)]
-      if (across) out.push(x0 + dx, y0, x1, y1 - dy, x1, y1)
-      else out.push(x0, y0 + dy, x1 - dx, y1, x1, y1)
-      return self
-    }
+    to: (x1: number, y1: number) => (Scenes.line(out, x1, y1), self),
+    turn: (x1: number, y1: number, across: boolean) => (D.quarter(out, x1, y1, across), self)
   }
   return self
 }
@@ -203,173 +194,142 @@ const stacked = (boxes: ReadonlyArray<Box>, line: Line, track: Track): Box => {
   }
 }
 
+type Emit = {
+  readonly part: string
+  readonly id: () => string
+  readonly marks: Array<Scene.Mark>
+  readonly track: Track
+  readonly line: Line
+  readonly context: Diagram.Context
+  readonly stack: boolean
+  readonly fonts: {
+    readonly body: Text.Font
+    readonly mono: Text.Font
+    readonly special: Text.Font
+    readonly cap: Text.Font
+  }
+}
+
+/** A terminal pill, nonterminal box, or dashed italic special box. */
+const leafOf = (e: Emit, s: string, kind: "terminal" | "nonterminal" | "special", avail: number): Box => {
+  const m = e.context.look.metrics
+  const f = kind === "terminal" ? e.fonts.mono : kind === "special" ? e.fonts.special : e.fonts.body
+  const b = D.wrapWhole(e.context.measure, s, f, e.stack && /\s/.test(s) ? avail - 2 * PAD : undefined)
+  const [w, h] = [Math.max(H, b.width + 2 * PAD), Math.max(H, b.height + 8)]
+  const paint: Scene.Paint = kind === "terminal"
+    ? { fill: "accentTint", stroke: "accentLine", strokeWidth: m.stroke.border }
+    : {
+      fill: kind === "special" ? "subtle" : "surface",
+      stroke: "border",
+      strokeWidth: m.stroke.border,
+      ...(kind === "special" ? { dash: [4, 3] } : {})
+    }
+  return {
+    w,
+    up: h / 2,
+    down: h / 2,
+    draw: (x, y) => {
+      e.marks.push(
+        D.rect(e.id(), "node", e.part, [x, y - h / 2, w, h], paint, kind === "terminal" ? h / 2 : m.radius.node),
+        D.text(e.id(), e.part, "label", b, f, [x + w / 2, y - b.height / 2], "text", "middle")
+      )
+    }
+  }
+}
+
+/** Around a box: a line in and out, a bypass over it (`over`), a loop back under it (`under`, with a count). */
+const aroundOf = (e: Emit, el: Box, over: boolean, under: boolean, count = ""): Box => {
+  const out = el.out ?? 0
+  const [top, deep] = [Math.max(el.up + SEP, 2 * R), Math.max(el.down + SEP, out + 2 * R)]
+  const t = count === "" ? undefined : e.context.measure({ text: count, font: e.fonts.cap })
+  const w = el.w + 4 * R
+  return {
+    w,
+    up: over ? top : el.up,
+    down: under ? deep + (t === undefined ? 0 : t.height + 2) : el.down,
+    draw: (x, y) => {
+      const ey = y + out
+      e.line(x, y, x + 2 * R, y)
+      el.draw(x + 2 * R, y)
+      if (out > 0) {
+        e.track(
+          pen(x + 2 * R + el.w, ey).turn(x + 3 * R + el.w, ey - R, true).to(x + 3 * R + el.w, y + R).turn(
+            x + w,
+            y,
+            false
+          )
+        )
+      } else e.line(x + 2 * R + el.w, y, x + w, y)
+      if (over) {
+        const [l, r, ty] = [x + R, x + w - R, y - top]
+        e.track(
+          pen(x, y).turn(l, y - R, true).to(l, ty + R).turn(l + R, ty, false).to(r - R, ty).turn(r, ty + R, true)
+            .to(r, y - R).turn(x + w, y, false)
+        )
+      }
+      if (under) {
+        const [l, r, by] = [x + R, x + 3 * R + el.w, y + deep]
+        e.track(
+          pen(r - R, ey).turn(r, ey + R, true).to(r, by - R).turn(r - R, by, false).to(l + R, by)
+            .turn(l, by - R, true).to(l, y + R).turn(l + R, y, false)
+        )
+        if (t !== undefined) {
+          e.marks.push(D.text(e.id(), e.part, "label", t, e.fonts.cap, [x + w / 2, by + 2], "text2", "middle"))
+        }
+      }
+    }
+  }
+}
+
 /** One rule's drawing: its marks, numbered within the rule, and the boxes of its pieces. */
 const ruleOf = (rule: Rule, context: Diagram.Context, marks: Array<Scene.Mark>, stack: boolean) => {
-  const m = context.look.metrics
-  const part = `rules/${rule.id}`
+  const [m, part] = [context.look.metrics, `rules/${rule.id}`]
   let n = 0
   const id = () => `${part}#${++n}`
-  const track = tracker(marks, (points) => ({
-    _tag: "Path",
-    id: id(),
-    role: "edge",
-    part,
-    outline: { points, closed: false },
-    paint: { stroke: "edge", strokeWidth: m.stroke.edge, fill: "none" }
-  }))
-  const line = (x0: number, y0: number, x1: number, y1: number) => x1 - x0 > 0.01 && track(pen(x0, y0).to(x1, y1))
-  const font = (step: keyof Look.Metrics["type"], base = m.font): Text.Font => {
-    const t = m.type[step]
-    return { ...base, size: t.size, lineHeight: t.line / t.size, weight: t.weight }
+  const track = tracker(
+    marks,
+    (pts) => D.path(id(), "edge", part, pts, { stroke: "edge", strokeWidth: m.stroke.edge, fill: "none" })
+  )
+  const line: Line = (x0, y0, x1, y1) => {
+    if (x1 - x0 > 0.01) track(pen(x0, y0).to(x1, y1))
   }
-  const [body, mono, cap] = [font("body"), font("body", m.mono), font("caption")]
-  const text = (b: Text.Box, f: Text.Font, x: number, top: number) => {
-    const { lines, widths } = b
-    marks.push({
-      _tag: "Text",
-      id: id(),
-      role: "label",
-      part,
-      x,
-      y: top + b.ascent,
-      lines,
-      widths,
-      font: f,
-      anchor: "middle",
-      paint: { fill: "text" }
-    })
+  const fonts = {
+    body: D.fontOf(m, "body"),
+    mono: D.fontOf(m, "body", undefined, { mono: true }),
+    special: D.fontOf(m, "body", undefined, { italic: true }),
+    cap: D.fontOf(m, "caption")
   }
-  /** Words wrapped at `most` but never in a word: the widest word sets the least width. One word never wraps. */
-  const measure = (s: string, f: Text.Font, most: number) => {
-    const wraps = stack && /\s/.test(s)
-    const words = wraps ? Math.max(...s.split(/\s+/).map((w) => context.measure({ text: w, font: f }).width)) : 0
-    return context.measure({ text: s, font: f, maxWidth: wraps ? Math.max(most, words) : undefined })
-  }
-  const leaf = (s: string, kind: "terminal" | "nonterminal" | "special", avail: number): Box => {
-    const f = kind === "terminal" ? mono : kind === "special" ? { ...body, style: "italic" as const } : body
-    const b = measure(s, f, avail - 2 * PAD)
-    const [w, h] = [Math.max(H, b.width + 2 * PAD), Math.max(H, b.height + 8)]
-    const paint = kind === "terminal"
-      ? { fill: "accentTint", stroke: "accentLine" }
-      : {
-        fill: kind === "special" ? "subtle" : "surface",
-        stroke: "border",
-        ...(kind === "special" ? { dash: [4, 3] } : {})
-      }
-    return {
-      w,
-      up: h / 2,
-      down: h / 2,
-      draw: (x, y) => {
-        const radius = kind === "terminal" ? h / 2 : m.radius.node
-        marks.push({
-          _tag: "Rect",
-          id: id(),
-          role: "node",
-          part,
-          x,
-          y: y - h / 2,
-          width: w,
-          height: h,
-          radius,
-          paint: { ...paint, strokeWidth: m.stroke.border }
-        })
-        text(b, f, x + w / 2, y - b.height / 2)
-      }
-    }
-  }
+  const e: Emit = { part, id, marks, track, line, context, stack, fonts }
   const row = (kids: ReadonlyArray<Box>): Box => rowOf(kids, line)
-  /** Around a box: a line in and out, a bypass over it (`over`), a loop back under it (`under`, with a count). */
-  const around = (el: Box, over: boolean, under: boolean, count = ""): Box => {
-    const out = el.out ?? 0
-    const [top, deep] = [Math.max(el.up + SEP, 2 * R), Math.max(el.down + SEP, out + 2 * R)]
-    const t = count === "" ? undefined : context.measure({ text: count, font: cap })
-    const w = el.w + 4 * R
-    return {
-      w,
-      up: over ? top : el.up,
-      down: under ? deep + (t === undefined ? 0 : t.height + 2) : el.down,
-      draw: (x, y) => {
-        const ey = y + out
-        line(x, y, x + 2 * R, y)
-        el.draw(x + 2 * R, y)
-        if (out > 0) {
-          track(
-            pen(x + 2 * R + el.w, ey).turn(x + 3 * R + el.w, ey - R, true).to(x + 3 * R + el.w, y + R).turn(
-              x + w,
-              y,
-              false
-            )
-          )
-        } else line(x + 2 * R + el.w, y, x + w, y)
-        if (over) {
-          const [l, r, ty] = [x + R, x + w - R, y - top]
-          track(
-            pen(x, y).turn(l, y - R, true).to(l, ty + R).turn(l + R, ty, false).to(r - R, ty).turn(r, ty + R, true)
-              .to(r, y - R).turn(x + w, y, false)
-          )
-        }
-        if (under) {
-          const [l, r, by] = [x + R, x + 3 * R + el.w, y + deep]
-          track(
-            pen(r - R, ey).turn(r, ey + R, true).to(r, by - R).turn(r - R, by, false).to(l + R, by).turn(
-              l,
-              by - R,
-              true
-            ).to(l, y + R).turn(l + R, y, false)
-          )
-          if (t !== undefined) {
-            marks.push({
-              _tag: "Text",
-              id: id(),
-              role: "label",
-              part,
-              x: x + w / 2,
-              y: by + 2 + t.ascent,
-              lines: t.lines,
-              widths: t.widths,
-              font: cap,
-              anchor: "middle",
-              paint: { fill: "text2" }
-            })
-          }
-        }
-      }
-    }
-  }
-  /** A sequence inside a choice, optional or repetition: one row when it fits, else rows joined by lines back. */
   const seq = (elements: ReadonlyArray<Node>, avail: number): Box => {
     const nodes = flat(elements)
-    const first = nodes.map((e) => layout(e, avail))
+    const first = nodes.map((el) => layout(el, avail))
     const one = row(first)
     if (!stack || first.length <= 1 || one.w <= avail) return one
     const inner = avail - 2 * R
-    const kids = nodes.map((e, i) => {
-      const b = first[i]
-      return b === undefined || b.w > inner ? layout(e, inner) : b
-    })
+    const kids = nodes.map((el, i) => ((b) => (b === undefined || b.w > inner ? layout(el, inner) : b))(first[i]))
     const rows = pack(kids, inner, stack)
     return rows.length === 1 ? row(kids) : stacked(rows.map(row), line, track)
   }
   const layout = (node: Node, avail: number): Box => {
     switch (node.type) {
       case "terminal":
-        return leaf(
-          // A terminal of spaces shows each as a middle dot, as editors show spaces: Geist has no visible-space glyph.
+        return leafOf(
+          e,
           /^ +$/.test(node.value) ? "·".repeat(node.value.length) : node.value.replace(/\n/g, "\\n"),
           "terminal",
           avail
         )
       case "nonterminal":
-        return leaf(node.name, "nonterminal", avail)
+        return leafOf(e, node.name, "nonterminal", avail)
       case "special":
-        return leaf(node.text, "special", avail)
+        return leafOf(e, node.text, "special", avail)
       case "sequence":
         return seq(node.elements, avail)
       case "choice":
         return choiceOf(node.alternatives.map((a) => layout(a, avail - 4 * R)), line, track)
       case "optional":
-        return around(layout(node.element, avail - 4 * R), true, false)
+        return aroundOf(e, layout(node.element, avail - 4 * R), true, false)
       case "repetition": {
         const [min, max] = [node.min, node.max]
         if (min === 1 && max === 1) return layout(node.element, avail)
@@ -378,8 +338,8 @@ const ruleOf = (rule: Rule, context: Diagram.Context, marks: Array<Scene.Mark>, 
           : min === max
           ? `${min} times`
           : `${min} to ${max} times`
-        const loop = around(layout(node.element, avail - (min === 0 ? 8 * R : 4 * R)), false, max !== 1, count)
-        return min === 0 ? around(loop, true, false) : loop
+        const loop = aroundOf(e, layout(node.element, avail - (min === 0 ? 8 * R : 4 * R)), false, max !== 1, count)
+        return min === 0 ? aroundOf(e, loop, true, false) : loop
       }
     }
   }
@@ -390,56 +350,27 @@ const ruleOf = (rule: Rule, context: Diagram.Context, marks: Array<Scene.Mark>, 
 const drawRule = (rule: Rule, context: Diagram.Context, top: number, stack: boolean, room: number) => {
   const marks: Array<Scene.Mark> = []
   const r = ruleOf(rule, context, marks, stack)
-  const m = context.look.metrics
-  const t = m.type.label
-  const head: Text.Font = { ...m.font, size: t.size, lineHeight: t.line / t.size, weight: 600 }
+  const head = D.fontOf(context.look.metrics, "label", 600)
   const name = context.measure({ text: rule.name, font: head })
-  marks.push({
-    _tag: "Text",
-    id: `${r.part}#name`,
-    role: "label",
-    part: r.part,
-    x: 0,
-    y: top + name.ascent,
-    lines: name.lines,
-    widths: name.widths,
-    font: head,
-    anchor: "start",
-    paint: { fill: "text" }
-  })
+  marks.push(D.text(`${r.part}#name`, r.part, "label", name, head, [0, top]))
   const d = rule.definition
   const avail = room - LEAD - 3 * R - 8
   const kids = d.type === "sequence" ? flat(d.elements).map((e) => r.layout(e, avail)) : [r.layout(d, avail)]
-  const rows = pack(kids, avail, stack)
-  const boxes = rows.map(r.row)
-  let y = top + name.height + 6 + (boxes[0]?.up ?? 0)
-  let right = 0
-  const dot = (x: number, at: number) =>
-    marks.push({
-      _tag: "Ellipse",
-      id: r.id(),
-      role: "decoration",
-      part: r.part,
-      cx: x,
-      cy: at,
-      rx: 4,
-      ry: 4,
-      paint: { fill: "edge" }
-    })
+  const boxes = pack(kids, avail, stack).map(r.row)
+  let [y, right] = [top + name.height + 6 + (boxes[0]?.up ?? 0), 0]
+  const dot = (x: number, at: number) => marks.push(D.circle(r.id(), "decoration", r.part, x, at, 4, { fill: "edge" }))
   dot(4, y)
   r.line(4, y, LEAD, y)
   boxes.forEach((b, i) => {
     const x = LEAD
     b.draw(x, y)
-    const end = x + b.w
-    const next = boxes[i + 1]
+    const [end, next] = [x + b.w, boxes[i + 1]]
     if (next === undefined) {
       r.line(end, y, end + 12, y)
       dot(end + 12, y)
       right = Math.max(right, end + 16)
       return
     }
-    // Down from the row's end, back along under it, and down into the next row.
     const [mid, s] = [y + Math.max(2 * R, b.down + SEP), LEAD - 2 * R]
     const ny = mid + Math.max(2 * R, next.up + SEP)
     r.track(
@@ -450,67 +381,34 @@ const drawRule = (rule: Rule, context: Diagram.Context, top: number, stack: bool
     y = ny
   })
   const bottom = y + (boxes.at(-1)?.down ?? 0)
-  marks.unshift({
-    _tag: "Rect",
-    id: r.part,
-    role: "group",
-    part: r.part,
-    x: 0,
-    y: top,
-    width: right,
-    height: bottom - top,
-    paint: { fill: "none" }
-  })
+  marks.unshift(D.rect(r.part, "group", r.part, [0, top, right, bottom - top], { fill: "none" }))
   return { marks, bottom, right }
 }
 
 export const drawing: Diagram.Drawing<Railroad> = (model, context) => {
-  const m = context.look.metrics
-  const room = context.width
-  const margin = room !== undefined && room < 480 ? m.space.margin.narrow : m.space.margin.wide / 2
-  const stack = room !== undefined
-  const inner = room === undefined ? Infinity : room - 2 * margin
-  const t = m.type.title
-  const head: Text.Font = { ...m.font, size: t.size, lineHeight: t.line / t.size, weight: t.weight }
-  const title = model.title
-    ? context.measure({ text: model.title, font: head, maxWidth: Number.isFinite(inner) ? inner : undefined })
-    : undefined
-  const marks: Array<Scene.Mark> = []
-  if (title !== undefined) {
-    marks.push({
-      _tag: "Text",
-      id: "title",
-      role: "title",
-      x: 0,
-      y: title.ascent,
-      lines: title.lines,
-      widths: title.widths,
-      font: head,
-      anchor: "start",
-      paint: { fill: "text" }
-    })
-  }
-  let [y, width] = [title === undefined ? 0 : title.height + 16, title?.width ?? 0]
+  const [m, room] = [context.look.metrics, context.width]
+  const margin = D.marginOf(m, room)
+  const [stack, inner, marks] = [
+    room !== undefined,
+    room === undefined ? Infinity : room - 2 * margin,
+    new Array<Scene.Mark>()
+  ]
+  let [y, width] = [0, 0]
   for (const rule of model.rules) {
     const r = drawRule(rule, context, y, stack, inner)
     marks.push(...r.marks)
-    y = r.bottom + 20
-    width = Math.max(width, r.right)
+    ;[y, width] = [r.bottom + 20, Math.max(width, r.right)]
   }
-  const empty = Scenes.empty(width + 2 * margin, Math.max(0, y - 20) + 2 * margin)
-  // The look's rules on each rule's marks: its pieces' boxes and its start and end take fill, stroke, strokeWidth,
-  // dash and opacity, its track all but fill, its words `color`; `hidden` leaves the rule out but keeps its place.
   const keyed = model.rules.map((r) => ["rules", r.id, r, `rules/${r.id}`] as const)
   const look = styled(context.look, "railroad", () => keyed, model.look?.rules, /^#\d+$/)
-  const base = Scenes.translate({ ...empty, marks: look.paint(marks) }, { x: margin, y: margin })
-  return Run.done({
-    ...base,
-    fit: { ...base.fit, problems: look.problems },
-    type: "railroad",
-    title: model.title ?? "",
+  const box = { x: 0, y: 0, width, height: Math.max(0, y - 20) }
+  return Run.done(D.frameScene("railroad", m, context.measure, room, margin, box, look.paint(marks), {
+    title: model.title,
     description: model.description ?? describe(model),
-    layout: honorsNone("railroad", context.settings.rules, "its track is the grammar")
-  })
+    titleGap: 16,
+    layout: honorsNone("railroad", context.settings.rules, "its track is the grammar"),
+    fitProblems: look.problems
+  }))
 }
 
 /** One form: a rule's sequence wider than the room breaks into rows, so the ladder lays it out once. */

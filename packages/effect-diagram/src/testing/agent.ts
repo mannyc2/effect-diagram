@@ -57,7 +57,7 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>) => {
     Effect.gen(function*() {
       const verbs = yield* RpcTest.makeClient(Agent.Verbs)
       const refs = yield* Agent.Refs
-      const by = `agent:${options?.name ?? "test"}`
+      const by: `agent:${string}` = `agent:${options?.name ?? "test"}`
       let seen = 0
       return {
         verbs,

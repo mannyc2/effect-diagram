@@ -22,6 +22,7 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
+import * as D from "../../internal/draw.ts"
 import { counted } from "../../internal/keys.ts"
 import * as K from "../../internal/order.ts"
 import * as Run from "../../internal/run.ts"
@@ -51,7 +52,7 @@ const link = ([px, py]: readonly [number, number], [cx, cy]: readonly [number, n
 
 export const drawing: Diagram.Drawing<GitGraph> = (model, context) => {
   const [m, room, dir, p] = [context.look.metrics, context.width, context.settings.direction, plan(model)]
-  const margin = room !== undefined && room < 600 ? m.space.margin.narrow : m.space.margin.wide
+  const margin = K.marginOf(m, room)
   const [stacked, grid, n] = [dir === "TB" || dir === "BT", m.space.grid, model.commits.length]
   const [R, pad, marks, behind]: [number, number, Array<Scene.Mark>, Array<Scene.Mark>] = [2 * grid, grid, [], []]
   const fonts = { name: K.fontOf(m, "body", 600), label: K.fontOf(m, "caption") }
@@ -132,10 +133,7 @@ export const drawing: Diagram.Drawing<GitGraph> = (model, context) => {
   const { solved, problems } = K.solve(tracks, items, rules, { type: "gitGraph", names, em: fonts.label.size })
   const X = (l: string) => margin + (solved.lines.x.get(l) ?? 0)
   const Y = (l: string) => top + (solved.lines.y.get(l) ?? 0)
-  const box = (id: string): K.Box => {
-    const b = solved.boxes.get(id) ?? { x: 0, y: 0, width: 0, height: 0 }
-    return [margin + b.x, top + b.y, b.width, b.height]
-  }
+  const box = K.boxOf(solved, margin, top)
   const at = (i: number): readonly [number, number] => {
     const [l, t] = [lane(model.commits[i]?.branch ?? ""), `t${time[i] ?? 0}`]
     return stacked ? [X(l), Y(t)] : [X(t), Y(l)]
@@ -149,12 +147,6 @@ export const drawing: Diagram.Drawing<GitGraph> = (model, context) => {
     if (stacked || !show.names) continue
     const [bx, by] = box(`${lane(id)}/name`)
     marks.push(K.text(`${lane(id)}/name`, lane(id), "label", nm, [bx, by]))
-  }
-  const halo = (id: string, part: string, lab: K.Measured, [x = 0, y = 0]: ReadonlyArray<number>, ink: string) => {
-    marks.push(
-      K.rect(`${id}/halo`, "label", part, [x - 2, y, lab.box.width + 4, lab.box.height], { fill: "canvas" }, 2)
-    )
-    marks.push(K.text(id, part, "label", lab, [x, y], ink))
   }
   const chip = (k: Chip, id: string, [x, y]: readonly [number, number]) => {
     const [w, h] = [k.m.box.width + 2 * pad, k.m.box.height + pad]
@@ -192,8 +184,10 @@ export const drawing: Diagram.Drawing<GitGraph> = (model, context) => {
       return
     }
     const [lx = 0, ly = 0] = box(`${key}/label`)
-    if (lab !== undefined && (parallel || crossed.has(i))) halo(`${key}/label`, key, lab, [lx, ly], "text2")
-    else if (lab !== undefined) marks.push(K.text(`${key}/label`, key, "label", lab, [lx, ly], "text2"))
+    if (lab !== undefined && (parallel || crossed.has(i))) {
+      const opt = { fill: "text2", px: 2, py: 0, radius: 2, backId: `${key}/label/halo` }
+      marks.push(...D.halo(`${key}/label`, key, lab.box, lab.font, [lx, ly], opt))
+    } else if (lab !== undefined) marks.push(K.text(`${key}/label`, key, "label", lab, [lx, ly], "text2"))
     const [tx, ty, tw] = box(`${key}/tags`)
     let y = ty
     for (const [j, k] of chips.entries()) {
@@ -201,17 +195,9 @@ export const drawing: Diagram.Drawing<GitGraph> = (model, context) => {
       y += k.m.box.height + pad + 2
     }
   })
-  const width = Math.max(margin + solved.width + margin, title === undefined ? 0 : title.box.width + 2 * margin)
-  const look = K.styled(context.look, "gitGraph", () => keyed, model.look?.rules)
-  return Run.done(
-    K.scene("gitGraph", [width, top + solved.height + margin], look.paint([...behind, ...marks]), {
-      title: model.title,
-      description: model.description ?? describe(model),
-      given: room,
-      engine: "tracks",
-      problems: [...problems, ...look.problems]
-    })
-  )
+  const size = [Math.max(solved.width, title?.box.width ?? 0) + 2 * margin, top + solved.height + margin] as const
+  const desc = model.description ?? describe(model)
+  return Run.done(K.finish("gitGraph", context, size, [...behind, ...marks], () => keyed, model, desc, problems))
 }
 
 /** Alt text: the title, the counts, the branches, the merges. */

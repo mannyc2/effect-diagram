@@ -32,7 +32,7 @@ import type { Journey } from "./model.ts"
 
 export const drawing: Diagram.Drawing<Journey> = (model, context) => {
   const [m, room, stacked] = [context.look.metrics, context.width, context.settings.direction === "TB"]
-  const margin = room !== undefined && room < 600 ? m.space.margin.narrow : m.space.margin.wide
+  const margin = K.marginOf(m, room)
   const [grid, marks, behind]: [number, Array<Scene.Mark>, Array<Scene.Mark>] = [m.space.grid, [], []]
   const [px, py, step, gap] = [3 * grid, 2 * grid, 5 * grid, { x: (stacked ? 6 : 3) * grid, y: 4 * grid }]
   const fonts = { name: K.fontOf(m, "body", 600), small: K.fontOf(m, "caption") }
@@ -96,10 +96,7 @@ export const drawing: Diagram.Drawing<Journey> = (model, context) => {
     : { x: major, y: [...(runs.length > 0 ? ["sections"] : []), "tasks", "mood"], gap }
   const { solved, problems } = K.solve(tracks, items, context.settings.rules ?? [], { type: "journey", names, em })
   const X = (l: string) => margin + (solved.lines.x.get(l) ?? 0)
-  const at = (id: string): K.Box => {
-    const b = solved.boxes.get(id) ?? { x: 0, y: 0, width: 0, height: 0 }
-    return [margin + b.x, top + b.y, b.width, b.height]
-  }
+  const at = K.boxOf(solved, margin, top)
   const ink = (i: number, s = ts[i]?.section) => {
     const k = s === undefined ? (sections.length === 0 ? i : -1) : sections.findIndex((x) => x.id === s)
     return k < 0 ? "border" : `categorical.${k % 8}`
@@ -143,17 +140,9 @@ export const drawing: Diagram.Drawing<Journey> = (model, context) => {
   if (ts.length > 1) {
     behind.push(K.path("line", "edge", undefined, K.poly(path), { stroke: "edge", strokeWidth: m.stroke.edge }))
   }
-  const width = Math.max(solved.width, title?.box.width ?? 0) + 2 * margin
-  const look = K.styled(context.look, "journey", () => keyed, model.look?.rules)
-  return Run.done(
-    K.scene("journey", [width, top + solved.height + margin], look.paint([...behind, ...marks]), {
-      title: model.title,
-      description: model.description ?? describe(model),
-      given: room,
-      engine: "tracks",
-      problems: [...problems, ...look.problems]
-    })
-  )
+  const size = [Math.max(solved.width, title?.box.width ?? 0) + 2 * margin, top + solved.height + margin] as const
+  const desc = model.description ?? describe(model)
+  return Run.done(K.finish("journey", context, size, [...behind, ...marks], () => keyed, model, desc, problems))
 }
 
 /** A section with no tasks, and a score outside 1 to 5 (drawn at the nearer end). */

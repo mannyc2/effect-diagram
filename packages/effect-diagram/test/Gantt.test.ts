@@ -10,6 +10,7 @@ import { mermaid } from "effect-diagram/types/gantt/mermaid"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
+import { add, excluder, loose, parse } from "../src/types/gantt/dates.ts"
 import docs from "./corpus/gantt-docs.json" with { type: "json" }
 
 const isModel = Schema.is(GanttModel)
@@ -373,5 +374,45 @@ describe("Gantt drawing", () => {
     const free = Effect.runSync(Diagram.draw(drawable)(m, { width: 390 }).pipe(Effect.provide(Testing.fixedText())))
     expect(free).toEqual(draw(m, 390))
     expect(codes(draw(read("gantt\n  a :a1, 2024-13-45, 1d")).problems)).toContain("gantt/date")
+  })
+
+  it("validates zoned dates, year 0000, ReDoS templates, extended tokens, loose(), add(), excluder(), and empty refs", () => {
+    const ref = Date.UTC(2026, 0, 15)
+    expect(parse("2026-02-31T00:00:00Z", "YYYY-MM-DDTHH:mm:ssZ", ref)).toBeUndefined()
+    expect(parse("2026-Foo-01Z", "YYYY-MMM-DDZ", ref)).toBeUndefined()
+    expect(parse("2026-03-15T10:00:00+99:99", "YYYY-MM-DDTHH:mm:ssZ", ref)).toBeUndefined()
+    expect(parse("2026-03-15T10:30:00+05:30", "YYYY-MM-DDTHH:mm:ssZ", ref)).toBe(Date.UTC(2026, 2, 15, 5, 0))
+    const year0 = Date.parse("0000-01-01T00:00:00.000Z")
+    expect(parse("0000-01-01", "YYYY-MM-DD", ref)).toBe(year0)
+    expect(parse("0000", "YYYY", ref)).toBe(year0)
+    const t0 = performance.now()
+    expect(parse("a".repeat(100), "MMMM".repeat(25), ref)).toBeUndefined()
+    expect(parse("1".repeat(40), "M".repeat(25), ref)).toBeUndefined()
+    expect(performance.now() - t0).toBeLessThan(200)
+    expect(parse("2026-W01-1", "GGGG-[W]WW-d", ref)).toBe(Date.UTC(2025, 11, 29))
+    expect(parse("2026-Q2", "YYYY-[Q]Q", ref)).toBe(Date.UTC(2026, 3, 1))
+    expect(parse("2026-01-15 24:00", "YYYY-MM-DD kk:mm", ref)).toBe(Date.UTC(2026, 0, 15, 0, 0))
+    expect(parse("2026-01-15 Thursday", "YYYY-MM-DD dddd", ref)).toBe(Date.UTC(2026, 0, 15))
+    expect(parse("2026-01-15 Friday", "YYYY-MM-DD dddd", ref)).toBeUndefined()
+    expect(parse("1700000000.5", "X", ref)).toBe(1700000000500)
+    expect(parse("+1700000000", "X", ref)).toBe(1700000000000)
+    expect(loose("2026-01-05T24:01:00Z")).toBeUndefined()
+    expect(loose("2026-01-05T12:00:00+25:00")).toBeUndefined()
+    expect(loose("2026-01/05")).toBeUndefined()
+    expect(loose("2026-01-05T24:00:00.000Z")).toBe(Date.UTC(2026, 0, 6))
+    expect(add(ref, 1.5, "ms")).toBe(ref + 2)
+    expect(add(ref, 1, "bogus")).toBeUndefined()
+    const ex = excluder({ tasks: [], excludes: [" weekends "], includes: [" sunday "] }, "YYYY-MM-DD")
+    expect(ex?.(Date.UTC(2026, 0, 17))).toBe(true) // Saturday
+    expect(ex?.(Date.UTC(2026, 0, 18))).toBe(false) // Sunday included
+    const planned = plan({
+      dateFormat: "DD/MM/YYYY",
+      excludes: ["weekends"],
+      tasks: [
+        { id: "a", name: "a", start: "02/01/2026", end: "04/01/2026", after: [], until: [] }
+      ]
+    })
+    expect(planned.tasks[0]?.start).toBe(Date.UTC(2026, 0, 2))
+    expect(planned.problems.filter((p) => p.code === "lossy")).toEqual([])
   })
 })

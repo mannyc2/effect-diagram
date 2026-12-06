@@ -34,7 +34,7 @@ const broken = (text: string, m: K.Measured) =>
 
 export const drawing: Diagram.Drawing<Kanban> = (model, context) => {
   const [m, room, stacked] = [context.look.metrics, context.width, context.settings.direction === "TB"]
-  const margin = room !== undefined && room < 600 ? m.space.margin.narrow : m.space.margin.wide
+  const margin = K.marginOf(m, room)
   const [grid, marks, behind]: [number, Array<Scene.Mark>, Array<Scene.Mark>] = [m.space.grid, [], []]
   const [px, py, gap] = [3 * grid, 2 * grid, { x: 3 * grid, y: 3 * grid }]
   const fonts = { head: K.fontOf(m, "body", 600), card: K.fontOf(m, "body"), meta: K.fontOf(m, "caption") }
@@ -80,10 +80,7 @@ export const drawing: Diagram.Drawing<Kanban> = (model, context) => {
     ? { x: ["board"], y: cols.map((c) => lineOf(c.id)), gap }
     : { x: cols.map((c) => lineOf(c.id)), y: ["heads", "cards"], gap: { x: gap.x, y: 0 } }
   const solve = K.solve(tracks, items, context.settings.rules ?? [], { type: "kanban", names, em })
-  const at = (id: string): K.Box => {
-    const b = solve.solved.boxes.get(id) ?? { x: 0, y: 0, width: 0, height: 0 }
-    return [margin + b.x, top + b.y, b.width, b.height]
-  }
+  const at = K.boxOf(solve.solved, margin, top)
   const bottom = top + solve.solved.height
   for (const [j, c] of cols.entries()) {
     const [x, y, , h] = at(lineOf(c.id))
@@ -116,19 +113,11 @@ export const drawing: Diagram.Drawing<Kanban> = (model, context) => {
     }
   }
   const width = Math.max(solve.solved.width + 2 * grid, title?.box.width ?? 0) + 2 * margin
-  const look = K.styled(context.look, "kanban", () => [
-    ...columns,
-    ...cards.map((c, i) => ["cards", keys[i] ?? "", c, `cards/${keys[i]}`] as const)
-  ], model.look?.rules)
-  return Run.done(
-    K.scene("kanban", [width, bottom + 2 * grid + margin], look.paint([...behind, ...marks]), {
-      title: model.title,
-      description: model.description ?? describe(model),
-      given: room,
-      engine: "tracks",
-      problems: [...solve.problems, ...problems, ...look.problems]
-    })
-  )
+  const keyed =
+    (): K.Keyed => [...columns, ...cards.map((c, i) => ["cards", keys[i] ?? "", c, `cards/${keys[i]}`] as const)]
+  const [desc, all] = [model.description ?? describe(model), [...solve.problems, ...problems]]
+  const size = [width, bottom + 2 * grid + margin] as const
+  return Run.done(K.finish("kanban", context, size, [...behind, ...marks], keyed, model, desc, all))
 }
 
 /** Alt text: the title, the counts, the columns with how many cards each. */
@@ -147,11 +136,7 @@ export const describe = (model: Kanban): string => {
 const wide = (model: Kanban, context: Diagram.Context): Fit.Need => {
   const [m, room, { rules = [], direction }] = [context.look.metrics, context.width, context.settings]
   if (rules.length > 0 || direction === "TB") return { width: 0, smallestText: 0 }
-  const [margin, grid, cols] = [
-    room !== undefined && room < 600 ? m.space.margin.narrow : m.space.margin.wide,
-    m.space.grid,
-    model.columns
-  ]
+  const [margin, grid, cols] = [K.marginOf(m, room), m.space.grid, model.columns]
   const [title] = K.heading(K.measurer(context.measure), m, model.title, [margin, room], [])
   const [lineOf, colW] = [(id: string) => `columns/${id}`, 12 * K.fontOf(m, "body", 600).size + 6 * grid]
   const items = cols.flatMap((c): Array<Track.Item> =>

@@ -13,6 +13,7 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import * as Chart from "../../internal/chart.ts"
+import { type Box as TupleBox, meets } from "../../internal/dodge.ts"
 import type * as Layout from "../../Layout.ts"
 import type * as Problem from "../../Problem.ts"
 import * as Scale from "../../Scale.ts"
@@ -22,81 +23,40 @@ import type { XyChart } from "./model.ts"
 export const honors: ReadonlyArray<Layout.Tag> = ["Order", "Size", "Gap", "Nudge"]
 export const layouts: ReadonlyArray<string> = ["columns", "compact", "rows"]
 
-export interface Label {
-  readonly box: Text.Box
-  readonly x: number
-  readonly top: number
-  readonly anchor: "start" | "middle" | "end"
-  readonly font: Text.Font
+export type Label = { box: Text.Box; x: number; top: number; anchor: "start" | "middle" | "end"; font: Text.Font }
+type Box = { row: number; series: number; x: number; y: number; width: number; height: number }
+type Piece = { text: string; box: Text.Box; font: Text.Font; series: number }
+type Value = {
+  row: number
+  pieces: ReadonlyArray<Piece>
+  x: number
+  top: number
+  anchor: Label["anchor"]
+  halo: boolean
 }
-export interface Tick extends Label {
-  /** The grid line through the tick: x0, y0, x1, y1. */
-  readonly line: readonly [number, number, number, number]
+type Note = Label & { row: number; series: number }
+type Seg4 = readonly [number, number, number, number]
+const emptyLists = () => ({
+  ticks: new Array<Label & { line: Seg4 }>(),
+  categories: new Array<Label & { row: number; halo?: boolean | undefined }>(),
+  bars: new Array<Box>(),
+  lines: new Array<{ series: number; points: ReadonlyArray<readonly [number, number] | null> }>(),
+  dots: new Array<Box>(),
+  ticksOf: new Array<Box>(),
+  values: new Array<Value>(),
+  notes: new Array<Note>(),
+  footnotes: new Array<Note>()
+})
+type Lists = ReturnType<typeof emptyLists>
+type Frame = {
+  width: number
+  height: number
+  baseline: Seg4
+  valueTitle: Label | undefined
+  categoryTitle: Label | undefined
+  bare?: boolean | undefined
 }
-export interface Box {
-  readonly row: number
-  readonly series: number
-  readonly x: number
-  readonly y: number
-  readonly width: number
-  readonly height: number
-}
-interface Piece {
-  readonly text: string
-  readonly box: Text.Box
-  readonly font: Text.Font
-  readonly series: number
-}
-export interface Value {
-  readonly row: number
-  /** The first series' value (set at 600), then the others' after a slash. */
-  readonly pieces: ReadonlyArray<Piece>
-  readonly x: number
-  readonly top: number
-  readonly anchor: "start" | "middle" | "end"
-  readonly halo: boolean
-}
-export interface Note extends Label {
-  readonly row: number
-  readonly series: number
-}
-/** A category label (`row` -1 for a numeric axis's tick), on a canvas halo where grid lines cross it. */
-export interface Category extends Label {
-  readonly row: number
-  readonly halo?: boolean | undefined
-}
-
-interface Lists {
-  readonly ticks: Array<Tick>
-  readonly categories: Array<Category>
-  readonly bars: Array<Box>
-  /** Line series through their points (vertical columns); `null` breaks the line at a gap. */
-  readonly lines: Array<{ readonly series: number; readonly points: ReadonlyArray<readonly [number, number] | null> }>
-  readonly dots: Array<Box>
-  /** Line series as ticks (across). */
-  readonly ticksOf: Array<Box>
-  readonly values: Array<Value>
-  readonly notes: Array<Note>
-  /** Point labels with no room by their point, listed under the chart. */
-  readonly footnotes: Array<Note>
-}
-interface Frame {
-  readonly width: number
-  readonly height: number
-  readonly baseline: readonly [number, number, number, number]
-  readonly valueTitle: Label | undefined
-  readonly categoryTitle: Label | undefined
-  /** A line's points sit closer than a press target: their dots are bare, each still its row's part and target. */
-  readonly bare?: boolean | undefined
-}
-export type Placed = Lists & Frame & {
-  readonly layout: "columns" | "compact" | "rows"
-  readonly vertical: boolean
-  readonly title: Label | undefined
-  readonly legend: { readonly x: number; readonly top: number; readonly maxWidth: number } | undefined
-  readonly problems: Array<Problem.Problem>
-  readonly rules: ReturnType<typeof Chart.rules>
-}
+export type Placed = ReturnType<typeof layout>
 
 /** The narrowest column that holds a label on at most `lines` lines without breaking a word. */
 const columnFor = (measure: Text.Measure, font: Text.Font, text: string, lines: number): number => {
@@ -152,7 +112,7 @@ const prepare = (model: XyChart, context: Diagram.Context) => {
     ...model.series.map((s, i) => ({ collection: "series", key: s.id ?? `#${i}`, element: s }))
   ]
   const rules = Chart.rules(settings, parts, "xychart", honors, layouts)
-  const name: Placed["layout"] = settings.engine === "rows"
+  const name: "columns" | "compact" | "rows" = settings.engine === "rows"
     ? "rows"
     : settings.engine === "compact"
     ? "compact"
@@ -531,15 +491,13 @@ const points = (
   }
 ) => {
   const { g, margin, measure, fonts } = p
-  type Area = { x: number; y: number; w: number; h: number }
-  const taken: Array<Area> = out.values.map((v) => {
+  const taken: Array<TupleBox> = out.values.map((v) => {
     const b = v.pieces[0]?.box
-    return { x: v.x - (b?.width ?? 0) / 2, y: v.top, w: b?.width ?? 0, h: b?.height ?? 0 }
+    return [v.x - (b?.width ?? 0) / 2, v.top, b?.width ?? 0, b?.height ?? 0]
   })
-  const free = (b: Area) =>
-    b.x >= margin / 2 && b.x + b.w <= o.width - margin / 2 && b.y >= o.plotTop - 2 * g &&
-    b.y + b.h <= o.plotTop + o.plotH &&
-    !taken.some((t) => b.x < t.x + t.w && t.x < b.x + b.w && b.y < t.y + t.h && t.y < b.y + b.h)
+  const free = (b: TupleBox) =>
+    b[0] >= margin / 2 && b[0] + b[2] <= o.width - margin / 2 && b[1] >= o.plotTop - 2 * g &&
+    b[1] + b[3] <= o.plotTop + o.plotH && !taken.some((t) => meets(b, t))
   for (const s of p.lineSeries) {
     p.order.forEach((r, k) => {
       const row = p.model.rows[r]
@@ -548,7 +506,7 @@ const points = (
       const box = measure({ text: note, font: fonts.tick })
       const px = Math.min(Math.max(o.at(k), margin / 2 + box.width / 2), o.width - margin / 2 - box.width / 2)
       for (const ny of [o.y(v) - o.dotR - g - box.height, o.y(v) + o.dotR + g]) {
-        const b = { x: px - box.width / 2, y: ny, w: box.width, h: box.height }
+        const b: TupleBox = [px - box.width / 2, ny, box.width, box.height]
         if (!free(b)) continue
         taken.push(b)
         out.notes.push({ ...lab(box, px, ny, "middle", fonts.tick), row: r, series: s })
@@ -560,10 +518,8 @@ const points = (
   }
 }
 
-export const layout = (model: XyChart, context: Diagram.Context): Placed => {
-  const p = prepare(model, context)
-  const [ticks, categories, bars, lines, dots, ticksOf, values, notes, footnotes] = [[], [], [], [], [], [], [], [], []]
-  const out: Lists = { ticks, categories, bars, lines, dots, ticksOf, values, notes, footnotes }
+export const layout = (model: XyChart, context: Diagram.Context) => {
+  const [p, out] = [prepare(model, context), emptyLists()]
   const frame = p.vertical ? upright(p, out) : across(p, out)
   let height = frame.height
   if (out.footnotes.length > 0) {

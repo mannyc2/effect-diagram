@@ -6,6 +6,7 @@ import type * as Look from "../Look.ts"
 import type * as Problem from "../Problem.ts"
 import type * as Scene from "../Scene.ts"
 import * as Color from "./color.ts"
+import { K } from "./geom.ts"
 import * as Looks from "./look.ts"
 
 type Mark = Scene.Mark
@@ -14,7 +15,6 @@ type Box = Scene.Box
 type Outline = Scene.Outline
 type Matrix = Scene.Matrix
 
-const K = 0.5523
 const ID: Matrix = [1, 0, 0, 1, 0, 0]
 const rad = (deg: number) => (deg * Math.PI) / 180
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v))
@@ -73,7 +73,8 @@ const textBox = (m: Scene.Text): Box => {
   const w = m.widths.reduce((a, b) => Math.max(a, b), 0)
   const x = m.anchor === "start" ? m.x : m.anchor === "middle" ? m.x - w / 2 : m.x - w
   const lh = (m.font.lineHeight ?? 1.25) * m.font.size
-  return { x, y: m.y - m.font.size * 0.95, width: w, height: lh * (m.lines.length - 1) + m.font.size * 1.2 }
+  const h = m.lines.length === 0 ? 0 : lh * (m.lines.length - 1) + m.font.size * 1.2
+  return { x, y: m.y - m.font.size * 0.95, width: w, height: Math.max(0, h) }
 }
 
 /** Splits a cubic (8 numbers) at `t` (de Casteljau). */
@@ -120,7 +121,9 @@ export const outline = (mark: Mark, segments?: number): Outline => {
     const b = square(mark)
     points = rectOutline(b.x, b.y, b.width, b.height, mark._tag === "Rect" ? mark.radius ?? 0 : 0)
   }
-  while (segments !== undefined && points.length >= 8 && (points.length - 2) / 6 < segments) {
+  while (
+    segments !== undefined && Number.isFinite(segments) && points.length >= 8 && (points.length - 2) / 6 < segments
+  ) {
     let [longest, at] = [-1, 0]
     for (let i = 0; i + 7 < points.length; i += 6) {
       const d = Math.hypot((points[i + 6] ?? 0) - (points[i] ?? 0), (points[i + 7] ?? 0) - (points[i + 1] ?? 0))
@@ -138,13 +141,20 @@ const flatten = (o: Outline, t?: Matrix, fine?: (cubic: ReadonlyArray<number>) =
   const v = (i: number) => p[i] ?? 0
   const out: Array<number> = []
   const push = (x: number, y: number) => (t === undefined ? out.push(x, y) : out.push(...pair(apply(t, x, y))))
+  const scale = t === undefined ? 1 : Math.max(Math.hypot(t[0], t[1]), Math.hypot(t[2], t[3]))
   if (p.length >= 2) push(v(0), v(1))
   for (let seg = 0; seg < segmentsOf(o); seg++) {
     const i = seg * 6
-    const m = fine?.(p.slice(i, i + 8)) === false ? 0 : Math.max(
-      Math.hypot(v(i) - 2 * v(i + 2) + v(i + 4), v(i + 1) - 2 * v(i + 3) + v(i + 5)),
-      Math.hypot(v(i + 2) - 2 * v(i + 4) + v(i + 6), v(i + 3) - 2 * v(i + 5) + v(i + 7))
-    )
+    const m = fine?.(p.slice(i, i + 8)) === false
+      ? 0
+      : Math.max(
+        Math.hypot(v(i) - 2 * v(i + 2) + v(i + 4), v(i + 1) - 2 * v(i + 3) + v(i + 5)),
+        Math.hypot(v(i + 2) - 2 * v(i + 4) + v(i + 6), v(i + 3) - 2 * v(i + 5) + v(i + 7))
+      ) * scale
+    if (!Number.isFinite(m)) {
+      push(NaN, NaN)
+      continue
+    }
     const n = Math.min(256, Math.max(1, Math.ceil(Math.sqrt(1.5 * m))))
     const at = (j: number, s: number, u = 1 - s) =>
       u * u * u * v(i + j) + 3 * u * u * s * v(i + j + 2) + 3 * u * s * s * v(i + j + 4) + s * s * s * v(i + j + 6)
@@ -201,6 +211,9 @@ export const distance = (mark: Mark, at: Point, edge = false): number => {
   for (let i = 0; i + 3 < p.length; i += 2) {
     d = Math.min(d, segment(at.x, at.y, p[i] ?? 0, p[i + 1] ?? 0, p[i + 2] ?? 0, p[i + 3] ?? 0))
   }
+  if (closed && p.length >= 4) {
+    d = Math.min(d, segment(at.x, at.y, p[p.length - 2] ?? 0, p[p.length - 1] ?? 0, p[0] ?? 0, p[1] ?? 0))
+  }
   return d
 }
 
@@ -219,6 +232,9 @@ const cellsOf = (b: Box, pad: number): Array<number> => {
 }
 
 const candidates = (scene: Scene.Scene, b: Box, pad: number): ReadonlyArray<number> => {
+  if (Number.isNaN(pad) || pad < 0) return []
+  const query = cellsOf(b, pad)
+  if (query.length === 1 && query[0] === WIDE) return scene.marks.map((_, i) => i)
   let grid = grids.get(scene)
   if (grid === undefined) {
     grid = new Map()
@@ -226,7 +242,7 @@ const candidates = (scene: Scene.Scene, b: Box, pad: number): ReadonlyArray<numb
     grids.set(scene, grid)
   }
   const out = new Set(grid.get(WIDE))
-  for (const k of cellsOf(b, pad)) for (const i of grid.get(k) ?? []) out.add(i)
+  for (const k of query) for (const i of grid.get(k) ?? []) out.add(i)
   return [...out].sort((x, y) => x - y)
 }
 
@@ -259,8 +275,7 @@ export const ofPart = (scene: Scene.Scene, part: string): ReadonlyArray<Mark> =>
 
 /** Where a line attaches to a mark, on a side or toward a point: the outline's nearest crossing of the ray. */
 export const anchor = (mark: Mark, toward: Point | "top" | "right" | "bottom" | "left"): Point => {
-  const own = flatten(outline(mark))
-  const b = boxOf(own)
+  const { closed, points: own, box: b } = flat(mark)
   const [cx, cy] = [b.x + b.width / 2, b.y + b.height / 2]
   const sides = {
     top: { x: cx, y: b.y },
@@ -271,27 +286,41 @@ export const anchor = (mark: Mark, toward: Point | "top" | "right" | "bottom" | 
   if (typeof toward === "string") return sides[toward]
   const [dx, dy] = [toward.x - cx, toward.y - cy]
   let best = Infinity
-  for (let i = 0; i + 3 < own.length; i += 2) {
-    const [x0, y0] = [own[i] ?? 0, own[i + 1] ?? 0]
-    const [ax, ay, ex, ey] = [x0 - cx, y0 - cy, (own[i + 2] ?? 0) - x0, (own[i + 3] ?? 0) - y0]
+  const ray = (x0: number, y0: number, x1: number, y1: number) => {
+    const [ax, ay, ex, ey] = [x0 - cx, y0 - cy, x1 - x0, y1 - y0]
     const den = dx * ey - dy * ex
     const [t, s] = [(ax * ey - ay * ex) / den, (ax * dy - ay * dx) / den]
     if (den !== 0 && t > 0 && s >= 0 && s <= 1) best = Math.min(best, t)
   }
+  for (let i = 0; i + 3 < own.length; i += 2) ray(own[i] ?? 0, own[i + 1] ?? 0, own[i + 2] ?? 0, own[i + 3] ?? 0)
+  if (closed && own.length >= 4) ray(own[own.length - 2] ?? 0, own[own.length - 1] ?? 0, own[0] ?? 0, own[1] ?? 0)
   return best === Infinity ? { x: cx, y: cy } : { x: cx + dx * best, y: cy + dy * best }
 }
 
+const closedPoints = (o: Outline): ReadonlyArray<number> => {
+  const end = segmentsOf(o) * 6
+  if (!o.closed || end === 0 || (o.points[end] === o.points[0] && o.points[end + 1] === o.points[1])) return o.points
+  const out = o.points.slice(0, end + 2)
+  line(out, o.points[0] ?? 0, o.points[1] ?? 0)
+  return out
+}
+
 const SAMPLES = 16
-const tables = /*#__PURE__*/ new WeakMap<Outline, { readonly at: Array<number>; readonly len: Array<number> }>()
+const tables = /*#__PURE__*/ new WeakMap<
+  Outline,
+  { readonly pts: ReadonlyArray<number>; readonly at: Array<number>; readonly len: Array<number> }
+>()
 
 const table = (o: Outline) => {
   const known = tables.get(o)
   if (known !== undefined) return known
-  const out = { at: [0], len: [0] }
-  let [total, prev] = [0, cubic(o.points, 0, 0)]
-  for (let seg = 0; seg < segmentsOf(o); seg++) {
+  const pts = closedPoints(o)
+  const segs = Math.max(0, Math.floor((pts.length - 2) / 6))
+  const out = { pts, at: [0], len: [0] }
+  let [total, prev] = [0, cubic(pts, 0, 0)]
+  for (let seg = 0; seg < segs; seg++) {
     for (let k = 1; k <= SAMPLES; k++) {
-      const q = cubic(o.points, seg, k / SAMPLES)
+      const q = cubic(pts, seg, k / SAMPLES)
       total += Math.hypot(q.x - prev.x, q.y - prev.y)
       prev = q
       out.at.push(seg + k / SAMPLES)
@@ -317,12 +346,12 @@ const locate = (o: Outline, d: number): number => {
 
 /** A point along an outline by arc length, with the unit tangent and its angle in degrees. */
 export const pointAt = (o: Outline, where: { readonly distance: number } | { readonly share: number }) => {
+  const { pts } = table(o)
+  const segs = Math.max(0, Math.floor((pts.length - 2) / 6))
   const total = length(o)
   const u = locate(o, "share" in where ? clamp01(where.share) * total : Math.min(total, Math.max(0, where.distance)))
-  const seg = Math.max(0, Math.min(segmentsOf(o) - 1, Math.floor(u)))
-  const q = segmentsOf(o) === 0
-    ? { x: o.points[0] ?? 0, y: o.points[1] ?? 0, dx: 1, dy: 0 }
-    : cubic(o.points, seg, Math.min(1, u - seg))
+  const seg = Math.max(0, Math.min(segs - 1, Math.floor(u)))
+  const q = segs === 0 ? { x: pts[0] ?? 0, y: pts[1] ?? 0, dx: 1, dy: 0 } : cubic(pts, seg, Math.min(1, u - seg))
   const n = Math.hypot(q.dx, q.dy)
   const tangent = n === 0 ? { x: 1, y: 0 } : { x: q.dx / n, y: q.dy / n }
   return { point: { x: q.x, y: q.y }, tangent, angle: (Math.atan2(tangent.y, tangent.x) * 180) / Math.PI }
@@ -330,16 +359,19 @@ export const pointAt = (o: Outline, where: { readonly distance: number } | { rea
 
 /** The stretch of an outline between two shares of its length. */
 export const trim = (o: Outline, from: number, to: number): Outline => {
-  const total = length(o)
-  const [a, b] = [locate(o, clamp01(Math.min(from, to)) * total), locate(o, clamp01(Math.max(from, to)) * total)]
+  const { pts } = table(o)
+  if (pts.length < 2) return { points: [], closed: false }
+  const [lo, hi, total] = [Math.min(from, to), Math.max(from, to), length(o)]
+  const [a, b] = [locate(o, clamp01(lo) * total), locate(o, clamp01(hi) * total)]
+  const segs = Math.max(0, Math.floor((pts.length - 2) / 6))
   const out: Array<number> = []
-  for (let seg = Math.floor(a); seg < Math.min(Math.ceil(b), segmentsOf(o)); seg++) {
+  for (let seg = Math.floor(a); seg < Math.min(Math.ceil(b), segs); seg++) {
     const [t0, t1] = [seg === Math.floor(a) ? a - seg : 0, seg === Math.floor(b) ? b - seg : 1]
-    const [head] = split(o.points.slice(seg * 6, seg * 6 + 8), t1)
+    const [head] = split(pts.slice(seg * 6, seg * 6 + 8), t1)
     const [, part] = split(head, t1 === 0 ? 0 : t0 / t1)
     out.push(...(out.length === 0 ? part : part.slice(2)))
   }
-  if (out.length > 0) return { points: out, closed: o.closed && from <= 0 && to >= 1 }
+  if (out.length > 0) return { points: out, closed: o.closed && lo <= 0 && hi >= 1 }
   const { point } = pointAt(o, { share: clamp01(from) })
   return { points: [point.x, point.y], closed: false }
 }
@@ -367,6 +399,7 @@ export function toSpace(placement: Scene.Placement, value: Point | Outline): Poi
 }
 
 export const fromSpace = (placement: Scene.Placement, point: Point): Point => {
+  if (placement.scale === 0 || !Number.isFinite(placement.scale)) return { x: 0, y: 0 }
   const [c, s] = [Math.cos(rad(placement.rotate)), Math.sin(rad(placement.rotate))]
   const [dx, dy] = [(point.x - placement.x) / placement.scale, (point.y - placement.y) / placement.scale]
   return { x: c * dx + s * dy, y: -s * dx + c * dy }
@@ -423,12 +456,18 @@ export const surfaces = (scene: Scene.Scene) =>
     .sort((a, b) => a.from.x - b.from.x)
 
 export const deform = (scene: Scene.Scene, ids: ReadonlyArray<string>, by: Scene.Deform): Scene.Scene => {
+  const skew = by.skew ?? 0
+  if (!(by.scale > 0) || !Number.isFinite(by.scale) || !Number.isFinite(skew) || Math.abs(skew % 180) === 90) {
+    return scene
+  }
+  const [tan, sy] = [Math.tan(rad(skew)), by.scale ** -by.keep]
+  if (!Number.isFinite(tan) || !Number.isFinite(sy)) return scene
   const [c, s, o] = [Math.cos(rad(by.angle)), Math.sin(rad(by.angle)), by.origin]
   const steps: ReadonlyArray<Matrix> = [
     [1, 0, 0, 1, o.x, o.y],
     [c, s, -s, c, 0, 0],
-    [1, 0, Math.tan(rad(by.skew ?? 0)), 1, 0, 0],
-    [by.scale, 0, 0, by.scale ** -by.keep, 0, 0],
+    [1, 0, tan, 1, 0, 0],
+    [by.scale, 0, 0, sy, 0, 0],
     [c, -s, s, c, 0, 0],
     [1, 0, 0, 1, -o.x, -o.y]
   ]
@@ -498,11 +537,17 @@ const crosses = (p: ReadonlyArray<number>, b: Box): boolean => {
 
 const within = (m: Mark, at: Point): boolean | undefined => {
   if (m.transform !== undefined || m._tag === "Text" || m._tag === "Icon") return undefined
-  const near = (c: ReadonlyArray<number>) => overlaps(boxOf(c), around(at), -1)
   if (m._tag === "Path") {
-    return m.outline.closed && near(m.outline.points) && inside(flatten(m.outline, undefined, near), at.x, at.y)
+    const ray = (c: ReadonlyArray<number>) => {
+      const b = boxOf(c)
+      return b.y <= at.y + 1 && b.y + b.height >= at.y - 1 && b.x + b.width >= at.x - 1
+    }
+    return m.outline.closed && overlaps(boxOf(m.outline.points), around(at), -1) &&
+      inside(flatten(m.outline, undefined, ray), at.x, at.y)
   }
-  if (m._tag === "Ellipse") return ((at.x - m.cx) / m.rx) ** 2 + ((at.y - m.cy) / m.ry) ** 2 <= 1
+  if (m._tag === "Ellipse") {
+    return m.rx > 0 && m.ry > 0 && ((at.x - m.cx) / m.rx) ** 2 + ((at.y - m.cy) / m.ry) ** 2 <= 1
+  }
   const [dx, dy] = [Math.min(at.x - m.x, m.x + m.width - at.x), Math.min(at.y - m.y, m.y + m.height - at.y)]
   return dx < 0 || dy < 0 ? false : dx >= (m.radius ?? 0) || dy >= (m.radius ?? 0) ? true : undefined
 }
@@ -797,13 +842,17 @@ export const filter = (scene: Scene.Scene, keep: (mark: Mark) => boolean): Scene
   marks: scene.marks.filter(keep)
 })
 
-/** One plain number format: two decimals at most, no negative zero. */
-export const num = (v: number): string => String(Math.round(v * 100) / 100 || 0)
+/** One plain number format: two decimals at most, no negative zero, finite only. */
+export const num = (v: number): string => {
+  const r = Math.round(v * 100) / 100
+  return Number.isFinite(r) ? String(r || 0) : "0"
+}
 
-/** A link's address if it is http, https, mailto, tel or relative; otherwise none. Spaces and controls are dropped. */
+/** A link's address if it is http, https, mailto, tel or relative; otherwise none. Controls are stripped, spaces kept. */
 export const safeHref = (href: string): string | undefined => {
   // oxlint-disable-next-line no-control-regex
-  const h = href.replace(/[\u0000-\u0020\u007f]/g, "")
+  const h = href.replace(/[\u0000-\u001f\u007f]/g, "").trim()
+  if (h === "" || /^(\/\/|\/\\|\\)/.test(h)) return undefined
   return /^(https?:|mailto:|tel:|(?![a-z][a-z0-9+.-]*:))/i.test(h) ? h : undefined
 }
 

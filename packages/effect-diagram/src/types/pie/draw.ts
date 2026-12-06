@@ -16,8 +16,10 @@
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
 import * as Chart from "../../internal/chart.ts"
+import * as D from "../../internal/draw.ts"
 import * as Looks from "../../internal/look.ts"
 import * as Run from "../../internal/run.ts"
+import * as Scenes from "../../internal/scene.ts"
 import type * as Look from "../../Look.ts"
 import type * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
@@ -35,10 +37,7 @@ const at = (cx: number, cy: number, r: number, a: number): [number, number] => [
 /** A wedge (or a ring's segment) as a closed outline. */
 export const wedge = (cx: number, cy: number, r: number, hole: number, from: number, to: number): Scene.Outline => {
   const out: Array<number> = hole > 0 ? at(cx, cy, r, from) : [cx, cy]
-  const lineTo = ([x, y]: [number, number]) => {
-    const [px = 0, py = 0] = out.slice(-2)
-    out.push(px + (x - px) / 3, py + (y - py) / 3, px + ((x - px) * 2) / 3, py + ((y - py) * 2) / 3, x, y)
-  }
+  const lineTo = ([x, y]: [number, number]) => Scenes.line(out, x, y)
   if (hole <= 0) lineTo(at(cx, cy, r, from))
   Chart.arc(out, cx, cy, r, from, to)
   if (hole > 0) {
@@ -122,24 +121,20 @@ const prepare = (model: Pie, context: Diagram.Context) => {
   const [g, em] = [m.space.grid, m.type.body.size]
   const parts = model.slices.map((s) => ({ collection: "slices", key: s.label, element: s }))
   const rules = Chart.rules(settings, parts, "pie", ["Order", "Size", "Gap", "Nudge"])
-  const sized = (key: string) => rules.of("Size").findLast((r) => rules.targets(r.targets).includes(key))
-  const pie = sized("pie")
+  const pie = Chart.sizeRule(
+    rules,
+    "pie",
+    "a pie sizes the pie (targets: [\"pie\"]) or its slices",
+    (k) => k === "pie" || k.startsWith("slices/")
+  )
   const natural = pie === undefined ? 60 * g : rules.hold(pie, pie.width ?? pie.height ?? 60 * g, [4 * g, 500 * g])
-  const gap = (to: string, d: number) => {
-    const r = rules.of("Gap").find((r) => r.from === "pie" && r.to === to)
-    return r === undefined ? d : rules.hold(r, r.min, [0, 100 * g])
-  }
+  const gap = (to: string, d: number) => Chart.gapOf(rules, "pie", to, d, 100 * g)
   const [moved, pulls] = [new Map<string, [number, number]>(), new Map<string, number>()]
   for (const r of rules.of("Nudge")) {
     const [dx, dy] = [rules.hold(r, r.dx ?? 0, [-50, 50]) * em, rules.hold(r, r.dy ?? 0, [-50, 50]) * em]
     for (const k of rules.targets(r.targets)) {
       if (k.startsWith("slices/")) pulls.set(k, Math.min(10 * em, (pulls.get(k) ?? 0) + Math.hypot(dx, dy)))
       else moved.set(k, [dx, dy])
-    }
-  }
-  for (const r of rules.of("Size")) {
-    if (!rules.targets(r.targets).some((k) => k === "pie" || k.startsWith("slices/"))) {
-      rules.unmet(r, "a pie sizes the pie (targets: [\"pie\"]) or its slices")
     }
   }
   for (const r of rules.of("Gap")) {
@@ -159,7 +154,7 @@ const prepare = (model: Pie, context: Diagram.Context) => {
   let angle = 0
   const slots = shown.map(({ index, slice, st }): Slot => {
     const [part, share, from] = [`slices/${slice.label}`, total > 0 ? Math.max(0, slice.value) / total : 0, angle]
-    const size = sized(part)
+    const size = rules.of("Size").findLast((r) => rules.targets(r.targets).includes(part))
     angle += share * TAU
     const scale = size === undefined ? 1 : rules.hold(size, (size.width ?? size.height ?? natural) / natural, [0, 4])
     const fill = st.fill ?? Chart.SLICES[index % Chart.SLICES.length] ?? "accent"
@@ -173,11 +168,9 @@ const prepare = (model: Pie, context: Diagram.Context) => {
   })
   const [kMax, pMax] = [Math.max(1, ...slots.map((s) => s.scale)), Math.max(0, ...slots.map((s) => s.pull))]
   const { width: room, margin } = Chart.room(context, "pie", Infinity)
-  const fonts = { title: Chart.fontOf(m, "title"), name: Chart.fontOf(m, "body"), figure: Chart.fontOf(m, "caption") }
-  const title = model.title === undefined || model.title === ""
-    ? undefined
-    : measure({ text: model.title, font: fonts.title, maxWidth: room - 2 * margin })
-  const top = margin + (title === undefined ? 0 : title.height + gap("title", 6 * g))
+  const fonts = { name: Chart.fontOf(m, "body"), figure: Chart.fontOf(m, "caption") }
+  const head = Chart.heading(measure, m, model.title, margin, room - 2 * margin)
+  const top = margin + (head === undefined ? 0 : head.box.height + gap("title", 6 * g))
   /** The pie's base diameter for the room its frame may take, and that frame with sizes and pulls. */
   const fit = (free: number) => {
     const d = Math.min(natural, Math.max((natural * 2) / 3, (free - 2 * pMax) / kMax))
@@ -185,7 +178,7 @@ const prepare = (model: Pie, context: Diagram.Context) => {
   }
   const ink = Chart.paints(look)
   // dprint-ignore
-  return { model, context, m, g, style, ink, rules, slots, total, moved, natural, gap, kMax, pMax, room, margin, fonts, title, top, fit, inner: room - 2 * margin }
+  return { model, context, m, g, style, ink, rules, slots, total, moved, natural, gap, kMax, pMax, room, margin, fonts, head, top, fit, inner: room - 2 * margin }
 }
 
 /** Past eight slices: each labelled outside, its name over its figure, joined to its rim by a leader. */
@@ -306,7 +299,7 @@ const table = (p: Prep, problems: Array<Problem.Problem>): Placed => {
 
 export const drawing: Diagram.Drawing<Pie> = (model, context) => {
   const p = prepare(model, context)
-  const { m, g, slots, margin, title, ink } = p
+  const { m, g, slots, margin, head, ink } = p
   const problems: Array<Problem.Problem> = []
   const isDirect = slots.length > 8
   if (isDirect && model.legend !== undefined) {
@@ -322,19 +315,14 @@ export const drawing: Diagram.Drawing<Pie> = (model, context) => {
   const palette: Record<string, Scene.Swatch> = {}
   if (p.total <= 0) {
     const paint = { fill: "none", stroke: "border", strokeWidth: m.stroke.border, dash: [4, 3] }
-    marks.push({ _tag: "Ellipse", id: "empty", role: "decoration", cx, cy, rx: r, ry: r, paint })
+    marks.push(Chart.circle("empty", "decoration", [cx, cy, r], paint))
   }
   for (const s of slots.filter((s) => s.share > 0)) {
-    const [mid, rs, w, to] = [
-      (s.from + s.to) / 2,
-      r * s.scale,
-      s.style.strokeWidth,
-      Math.min(s.to, s.from + TAU - 1e-6)
-    ]
+    const [mid, rs, to] = [(s.from + s.to) / 2, r * s.scale, Math.min(s.to, s.from + TAU - 1e-6)]
     const [sx, sy] = at(cx, cy, s.pull, mid)
     const stroke = {
       stroke: s.style.stroke ?? "canvas",
-      strokeWidth: typeof w === "number" ? w : m.stroke[w ?? "edge"]
+      strokeWidth: D.strokeWidth(m, s.style.strokeWidth, m.stroke.edge)
     }
     const paint = { fill: s.fill, ...stroke, ...(s.style.opacity === undefined ? {} : { opacity: s.style.opacity }) }
     const label = `${s.slice.label}: ${s.value} (${s.percent})`
@@ -362,16 +350,14 @@ export const drawing: Diagram.Drawing<Pie> = (model, context) => {
       related: off
     }))
   }
-  const heading = title === undefined
-    ? []
-    : [Chart.text("title", title, p.fonts.title, { x: margin, top: margin, role: "title" })]
-  const all = [...marks, ...heading, ...shares, ...placed.marks].map((k) => {
-    const by = p.moved.get(k.part ?? k.id)
-    return by === undefined ? k : Chart.move(k, ...by)
-  })
+  const all = Chart.applyNudges(
+    [...marks, ...(head === undefined ? [] : [head.mark]), ...shares, ...placed.marks],
+    p.moved,
+    true
+  )
   return Run.done(Chart.finish({
     type: "pie",
-    width: Math.max(placed.width, title === undefined ? 0 : title.width + 2 * margin),
+    width: Math.max(placed.width, head === undefined ? 0 : head.box.width + 2 * margin),
     height: placed.bottom + margin,
     marks: all,
     title: model.title,

@@ -1,6 +1,7 @@
 /**
- * s2's Grammar tests, ported onto a grammar of their own: sequence-style steps, so blocks nest, dividers split them
- * (`else`, `and`, `option`) and printing nests them back. The cases are s2's (test/sequence-mermaid.test.ts).
+ * Grammar v2 tests: nested blocks, dividers vs scoped `body`, line-1 `header` precedence, typed mutable state
+ * `init`/`finish`, zero-throw `cx.fail`, `cx.track`, escaped quotes & `%%` inside quotes, declarative `front`,
+ * direct indented `Writer`, and legacy `pattern.print`.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Grammar from "effect-diagram/Grammar"
@@ -20,19 +21,17 @@ interface Steps {
   readonly steps: ReadonlyArray<Step>
 }
 type P = Grammar.Pattern<Steps>
-type Row = Grammar.Row<Steps>
 
 const word = (...of: Array<string>): Grammar.Slot => ({ _tag: "Word", of })
 const REST: Grammar.Slot = { _tag: "Rest" }
 const push = (m: Steps, step: Step): Steps => ({ steps: [...m.steps, step] })
 const label = (v: unknown) => (typeof v === "string" && v !== "" ? { label: v } : {})
-/** The id of the block around a line; a block's own open line sees itself last, so it looks one further out. */
 const within = (cx: Grammar.Context<Steps>, own: boolean) => {
   const id = cx.blocks.at(own ? -2 : -1)?.state["id"]
   return typeof id === "string" ? { in: id } : {}
 }
 
-const header: P = { pattern: "{kw}", slots: { kw: word("steps") }, read: (m) => m }
+const header: P = { pattern: "{kw}", slots: { kw: word("steps") }, read: () => {} }
 const message: P = {
   pattern: "{from:Id}{arrow}{to:Id}: {text:Rest}",
   slots: { arrow: word("->>", "-x") },
@@ -71,34 +70,46 @@ const branch: P = {
 }
 const DIVIDERS = ["else", "and", "option"]
 
-/** The steps in order, each block's body and each divider's part as children, under the header. */
-const rows = (m: Steps): Array<Row> => {
-  const top: Array<Row> = []
-  const body = new Map<string, Array<Row>>()
-  const part = new Map<string, Array<Row>>()
-  for (const s of m.steps) {
-    const into = (s.in === undefined ? undefined : part.get(s.in)) ?? top
-    const children: Array<Row> = []
-    const values = { kind: s.over === true ? "par_over" : s.type, label: s.label === undefined ? "" : ` ${s.label}` }
-    if (s.type === "message") into.push({ pattern: message, values: { ...s } })
-    else if (DIVIDERS.includes(s.type)) {
-      ;(s.in === undefined ? top : body.get(s.in) ?? top).push({ pattern: branch, values, children })
-      if (s.in !== undefined) part.set(s.in, children)
-    } else {
-      into.push({ pattern: blockLine, values, children })
-      if (s.id !== undefined) [body, part].forEach((map) => map.set(s.id ?? "", children))
-    }
+type Node =
+  | { readonly k: "line"; readonly text: string }
+  | { readonly k: "div"; readonly text: string }
+  | { readonly k: "block"; readonly open: string; readonly items: Array<Node> }
+
+const flush = (nodes: ReadonlyArray<Node>, w: Grammar.Writer): void => {
+  for (const n of nodes) {
+    if (n.k === "line") w.line(n.text)
+    else if (n.k === "div") w.divider(n.text)
+    else w.block(n.open, () => flush(n.items, w), "end")
   }
-  return [{ pattern: header, values: { kw: "steps" }, children: top }]
 }
 
-const steps = Grammar.make<Steps>({
+const write = (m: Steps, w: Grammar.Writer): void =>
+  w.block("steps", () => {
+    const top: Array<Node> = []
+    const byId = new Map<string, Array<Node>>()
+    for (const s of m.steps) {
+      const into = (s.in === undefined ? undefined : byId.get(s.in)) ?? top
+      const head = `${s.over === true ? "par_over" : s.type}${s.label === undefined ? "" : ` ${s.label}`}`
+      if (s.type === "message") into.push({ k: "line", text: `${s.from}${s.arrow}${s.to}: ${s.text}` })
+      else if (DIVIDERS.includes(s.type)) into.push({ k: "div", text: head })
+      else {
+        const items: Array<Node> = []
+        into.push({ k: "block", open: head, items })
+        if (s.id !== undefined) byId.set(s.id, items)
+      }
+    }
+    flush(top, w)
+  })
+
+const stepsSpec: Grammar.ModelSpec<Steps> = {
   keyword: "steps",
   empty: () => ({ steps: [] }),
-  patterns: [header, message],
+  header,
+  patterns: [message],
   blocks: [{ open: blockLine, close: "end", dividers: [branch] }],
-  rows
-})
+  write
+}
+const steps = Grammar.make(stepsSpec)
 const read = Grammar.read(steps)
 const print = (m: Steps) => Grammar.print(steps)(m).text
 
@@ -164,7 +175,7 @@ describe("Grammar", () => {
           return line
         })
       })
-    const lexed = Grammar.make({ ...steps, lines: semis, ignoreCase: true })
+    const lexed = Grammar.make({ ...stepsSpec, lines: semis, ignoreCase: true })
     const { model, problems } = Grammar.read(lexed)(
       "STEPS\n  A->>B: one; B->>A: two # not this\n  ALT x; A-xB: no;\n  END"
     )
@@ -180,20 +191,16 @@ describe("Grammar", () => {
     ])
   })
 
-  it("reads typed slots: quoted labels with escapes, numbers, dates, and rich statements from a Rest slot", () => {
+  it("reads typed slots (incl. Date format) and reports zero-throw errors via cx.fail", () => {
     interface Rows {
       readonly rows: ReadonlyArray<Readonly<Record<string, unknown>>>
     }
     const g = Grammar.make<Rows>({
       keyword: "rows",
       empty: () => ({ rows: [] }),
+      header: { pattern: "rows", read: () => {} },
       patterns: [
-        { pattern: "rows", slots: {}, read: (m) => m },
-        {
-          pattern: "task {name:Label} {start:Date} {days:Number}",
-          slots: {},
-          read: (m, v) => ({ rows: [...m.rows, { ...v }] })
-        },
+        { pattern: "task {name:Label} {start:Date} {days:Number}", read: (m, v) => ({ rows: [...m.rows, { ...v }] }) },
         {
           pattern: "on {when:Date} {name:Id}",
           slots: { when: { _tag: "Date", format: "D/M/YYYY" } },
@@ -201,7 +208,6 @@ describe("Grammar", () => {
         },
         {
           pattern: "all {list:Rest}",
-          slots: {},
           read: (m, v, cx) => {
             const ids = String(v["list"]).split("&").map((s) => s.trim())
             if (ids.some((id) => id === "")) {
@@ -210,17 +216,11 @@ describe("Grammar", () => {
             return { rows: [...m.rows, { ids: ids.filter((id) => id !== "") }] }
           }
         },
-        {
-          pattern: "throw {x:Rest}",
-          slots: {},
-          read: () => {
-            throw new Error("no such thing")
-          }
-        }
+        { pattern: "bad {x:Rest}", read: (_, __, cx) => cx.fail("no such thing") }
       ]
     })
     const { model, problems } = Grammar.read(g)(
-      "rows\ntask \"Say \\\"hi\\\"\" 2026-12-02 3.5\ntask plain words 2026-01-01 -2\non 2/12/2026 x.y\nall a & b &\nthrow up"
+      "rows\ntask \"Say \\\"hi\\\"\" 2026-12-02 3.5\ntask plain words 2026-01-01 -2\non 2/12/2026 x.y\nall a & b &\nbad up"
     )
     expect(model.rows).toEqual([
       { name: "Say \"hi\"", start: "2026-12-02", days: 3.5 },
@@ -231,10 +231,58 @@ describe("Grammar", () => {
     expect(problems.map((p) => [p.message, p.span?.line])).toEqual([["an empty name", 5], ["line 6: no such thing", 6]])
   })
 
+  it("handles escaped quotes and %% inside quoted strings without merging lines (#4)", () => {
+    interface Items {
+      readonly items: ReadonlyArray<string>
+    }
+    const g = Grammar.make<Items>({
+      keyword: "items",
+      empty: () => ({ items: [] }),
+      header: { pattern: "items", read: () => {} },
+      patterns: [{ pattern: "item {s:Label}", read: (m, v) => ({ items: [...m.items, String(v["s"])] }) }]
+    })
+    const { model, problems } = Grammar.read(g)(
+      "items\nitem \"say \\\"hi\\\"\"\nitem \"100%% ok\"\nitem \"path\\\\\"\nitem \"multi\nline\""
+    )
+    expect(problems).toEqual([])
+    expect(model.items).toEqual(["say \"hi\"", "100%% ok", "path\\", "multi\nline"])
+  })
+
+  it("supports typed mutable state S, Block.body scoping, and line-1 header precedence over blocks", () => {
+    interface Doc {
+      readonly notes: ReadonlyArray<string>
+      readonly nested: number
+    }
+    interface State {
+      readonly notes: Array<string>
+      nested: number
+    }
+    const g = Grammar.make<Doc, State>({
+      keyword: "box",
+      init: () => ({ notes: [], nested: 0 }),
+      header: { pattern: "box", read: () => {} },
+      patterns: [],
+      blocks: [
+        { open: { pattern: "box", read: (s) => void s.nested++ }, close: "end" },
+        {
+          open: { pattern: "note", read: () => {} },
+          close: "end note",
+          body: [{ pattern: "{t:Rest}", read: (s, v) => void s.notes.push(String(v["t"])) }]
+        }
+      ],
+      finish: (s) => ({ notes: s.notes, nested: s.nested })
+    })
+    const ok = Grammar.read(g)("box\n  box\n  end\n  note\n    hello\n    world\n  end note")
+    expect(ok.problems).toEqual([])
+    expect(ok.model).toEqual({ notes: ["hello", "world"], nested: 1 })
+    const outside = Grammar.read(g)("box\n  stray")
+    expect(outside.problems.map((p) => p.message)).toEqual(["line 2: does not read: stray"])
+  })
+
   it("runs closed when a block closes or is left open, and finish once at the end", () => {
     const closes: Array<number> = []
     const g = Grammar.make<Steps>({
-      ...steps,
+      ...stepsSpec,
       blocks: [{
         open: blockLine,
         close: "end",
@@ -248,20 +296,18 @@ describe("Grammar", () => {
     expect(model.steps.at(-1)).toEqual({ type: "finished", label: "0" })
   })
 
-  it("prints each pattern's lines in table order when the grammar has no rows, with what they report", () => {
+  it("prints each pattern's lines in table order when the grammar has no write, with what they report", () => {
     const g = Grammar.make<Steps>({
       keyword: "steps",
       empty: () => ({ steps: [] }),
-      patterns: [
-        { ...header, print: () => [{ kw: "steps" }] },
-        {
-          ...message,
-          print: (m, report) => {
-            report({ code: "lossy", severity: "info", at: "", message: "no labels" })
-            return m.steps.map((s) => ({ ...s }))
-          }
+      header: { ...header, print: () => [{ kw: "steps" }] },
+      patterns: [{
+        ...message,
+        print: (m, report) => {
+          report({ code: "lossy", severity: "info", at: "", message: "no labels" })
+          return m.steps.map((s) => ({ ...s }))
         }
-      ],
+      }],
       blocks: [{ open: { ...blockLine, print: () => [{ kind: "loop", label: " again" }] }, close: "end" }]
     })
     const out = Grammar.print(g)({ steps: [{ type: "message", from: "a", arrow: "->>", to: "b", text: "hi" }] })

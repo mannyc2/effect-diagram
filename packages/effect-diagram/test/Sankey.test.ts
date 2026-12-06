@@ -278,7 +278,7 @@ describe("Sankey", () => {
       const part = { collection: "links", id: "a->c" }
       const b = box(scene, "links/a->c")
       const at = { x: b.x + b.width / 2, y: b.y + b.height / 2 }
-      expect(Engine.grabAt(Sankey, scene, part, at).end).toBeUndefined()
+      expect(Engine.grabAt(Sankey, scene, part, at)._tag).toBe("Body")
       const session = yield* Engine.start(Sankey, model, scene, part, at)
       expect(Drag.reach(session.spec).map((c) => [c.gesture, c.patch[0]?.path])).toEqual([
         ["value", "/links/a->c/value"],

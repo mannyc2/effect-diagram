@@ -1,53 +1,46 @@
 /**
  * Mermaid `journey` as a Grammar table: the header, `title`, `section`, and task lines `name: score: actor, actor`.
- * Mermaid's `config.journey` sizes are its look, so they come back `lossy`.
  *
  * @since 1.0.0
  */
-import type * as Grammar from "../../Grammar.ts"
-import * as G from "../../Grammar.ts"
-import * as K from "../../internal/order.ts"
+import * as Grammar from "../../Grammar.ts"
+import * as R from "../../internal/mermaid/index.ts"
 import * as Mermaid from "../../Mermaid.ts"
 import { Journey as Type } from "./index.ts"
 import type { Journey, Task } from "./model.ts"
 
-type P = Grammar.Pattern<Journey>
-
-const header: P = { pattern: "journey", slots: {}, read: (m) => m }
-const section = /*#__PURE__*/ K.section<Journey>()
-
-/** A task: its name up to the first colon, then its score and, after another colon, its actors. */
-const task: P = {
+const task: Grammar.Pattern<Journey> = {
   pattern: "{name:Rest}:{data:Rest}",
-  slots: {},
   read: (m, v, cx) => {
     const [score = "", actors = ""] = String(v["data"] ?? "").split(":")
-    if (score.trim() === "" || !Number.isFinite(Number(score))) throw new Error(`a task's score is a number: ${score}`)
+    if (score.trim() === "" || !Number.isFinite(Number(score))) return cx.fail(`a task's score is a number: ${score}`)
     const who = actors.split(",").map((a) => a.trim()).filter((a) => a !== "")
-    const t: Task = { name: K.brs(String(v["name"] ?? "")), ...K.inSection(cx), score: Number(score) }
+    const t: Task = { name: R.brs(String(v["name"] ?? "")), ...R.inSection(cx), score: Number(score) }
     return { ...m, tasks: [...m.tasks, who.length > 0 ? { ...t, actors: who } : t] }
   }
 }
 
-const rows = (m: Journey, report: Grammar.Report): ReadonlyArray<Grammar.Row<Journey>> => {
-  const clean = K.cleaner(report)
-  const row = (t: Task) => {
-    const who = (t.actors ?? []).map((a) => clean(a, /[:,]/g, "colon or comma")).join(", ")
-    return {
-      pattern: task,
-      values: { name: clean(t.name, /:/g, "colon"), data: ` ${t.score}${who === "" ? "" : `: ${who}`}` }
-    }
-  }
-  return [{ pattern: header, values: {}, children: K.sectioned(m.tasks, m.sections ?? [], [section, row], report) }]
-}
-
-export const grammar = /*#__PURE__*/ (() =>
-  G.make<Journey>({
+export const grammar: Grammar.Grammar<Journey> = /*#__PURE__*/ (() =>
+  Grammar.make<Journey>({
     keyword: "journey",
     empty: () => ({ tasks: [] }),
-    patterns: [header, ...K.titles<Journey>(), section, task],
-    writeFront: (m) => K.front(m, []),
-    rows
+    header: R.header("journey"),
+    patterns: [...R.titles<Journey>(), R.section<Journey>(), task],
+    writeFront: (m) => R.orderFront(m, []),
+    write: (m, w, report) => {
+      const clean = R.cleaner(report)
+      w.block("journey", () =>
+        R.writeSectioned(
+          m.tasks,
+          m.sections ?? [],
+          w,
+          (t) => {
+            const who = (t.actors ?? []).map((a) => clean(a, /[:,]/g, "colon or comma")).join(", ")
+            return `${clean(t.name, /:/g, "colon")}: ${t.score}${who === "" ? "" : `: ${who}`}`
+          },
+          report
+        ))
+    }
   }))()
 
 export const mermaid = /*#__PURE__*/ Mermaid.make(Type, grammar)

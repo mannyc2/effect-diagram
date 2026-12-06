@@ -49,17 +49,13 @@ export const grammar = Grammar.make<Model_>({
   keyword: "arrows",
   empty: () => ({ nodes: [], edges: [] }),
   patterns: [header, named, labelled, arrow],
-  rows: (m) => [
-    { pattern: header, values: {} },
-    ...m.nodes.flatMap((
-      n
-    ) => (n.label === undefined ? [] : [{ pattern: named, values: { id: n.id, label: n.label } }])),
-    ...m.edges.map((e) =>
-      e.label === undefined
-        ? { pattern: arrow, values: { from: e.from, to: e.to } }
-        : { pattern: labelled, values: { from: e.from, to: e.to, label: e.label } }
-    )
-  ]
+  write: (m, w) => {
+    w.line("arrows")
+    for (const n of m.nodes) if (n.label !== undefined) w.line(`${n.id} = ${n.label}`)
+    for (const e of m.edges) {
+      w.line(e.label === undefined ? `${e.from} -> ${e.to}` : `${e.from} -> ${e.to} : ${e.label}`)
+    }
+  }
 })
 
 /** The format: the flowchart type with its own grammar. */

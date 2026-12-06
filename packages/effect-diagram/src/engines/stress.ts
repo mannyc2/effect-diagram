@@ -33,31 +33,28 @@ const setup = (graph: Layout.Graph, spacing: Layout.Spacing) => {
     const d = (P.v(D, k) < 0 ? far + 1 : P.v(D, k)) * unit
     ;[D[k], W[k]] = [d, d > 0 ? 1 / (d * d) : 0]
   }
-  const initPos = () => {
-    for (const r of graph.rules) {
-      if (r._tag !== "Near") continue
-      const t = P.members(r.targets, index)
-      for (const i of t) {
-        for (const j of t) {
-          const d = Math.min(P.v(D, i * n + j), (P.v(ext, i) + P.v(ext, j)) / 2 + (r.gap ?? spacing.node))
-          if (i !== j) [D[i * n + j], W[i * n + j]] = [d, 4 / (d * d)]
-        }
+  for (const r of graph.rules) {
+    if (r._tag !== "Near") continue
+    const t = P.members(r.targets, index)
+    for (const i of t) {
+      for (const j of t) {
+        const d = Math.min(P.v(D, i * n + j), (P.v(ext, i) + P.v(ext, j)) / 2 + (r.gap ?? spacing.node))
+        if (i !== j) [D[i * n + j], W[i * n + j]] = [d, 4 / (d * d)]
       }
     }
-    const [x, y, fx, fy] = [new Float64Array(n), new Float64Array(n), new Uint8Array(n), new Uint8Array(n)]
-    P.ordered(graph, index).forEach((i, k) => {
-      const r = unit * Math.sqrt(k) * 0.6
-      ;[x[i], y[i]] = [Math.cos(k * GOLDEN) * r, Math.sin(k * GOLDEN) * r]
-    })
-    const pins = P.pinsOf(graph)
-    graph.nodes.forEach((node, i) => {
-      const pin = pins.get(node.id)
-      if (pin?.x !== undefined) [x[i], fx[i]] = [pin.x, 1]
-      if (pin?.y !== undefined) [y[i], fy[i]] = [pin.y, 1]
-    })
-    return { x, y, fx, fy }
   }
-  return { n, index, size, D, W, ...initPos(), rounds: 0, last: Infinity, unit }
+  const [x, y, fx, fy] = [new Float64Array(n), new Float64Array(n), new Uint8Array(n), new Uint8Array(n)]
+  P.ordered(graph, index).forEach((i, k) => {
+    const r = unit * Math.sqrt(k) * 0.6
+    ;[x[i], y[i]] = [Math.cos(k * GOLDEN) * r, Math.sin(k * GOLDEN) * r]
+  })
+  const pins = P.pinsOf(graph)
+  graph.nodes.forEach((node, i) => {
+    const pin = pins.get(node.id)
+    if (pin?.x !== undefined) [x[i], fx[i]] = [pin.x, 1]
+    if (pin?.y !== undefined) [y[i], fy[i]] = [pin.y, 1]
+  })
+  return { n, index, size, D, W, x, y, fx, fy, rounds: 0, last: Infinity, unit }
 }
 type State = ReturnType<typeof setup>
 type Seeds = { readonly x: Float64Array; readonly y: Float64Array; readonly all: boolean }
@@ -71,22 +68,12 @@ const recall = (graph: Layout.Graph, s: State): Seeds | undefined => {
     if (q !== undefined) [x[i], y[i], old] = [q.x, q.y, old + 1]
   })
   if (old < 2) return undefined
-  const near = P.adjOf(graph, s.index)
-  for (let pass = 0; pass < 2; pass++) {
-    const [sx, sy, k] = [new Float64Array(s.n), new Float64Array(s.n), new Float64Array(s.n)]
-    for (let i = 0; i < s.n; i++) {
-      for (const j of near[i] ?? []) {
-        if (!Number.isNaN(x[j] ?? NaN)) {
-          ;[sx[i], sy[i], k[i]] = [P.v(sx, i) + P.v(x, j), P.v(sy, i) + P.v(y, j), P.v(k, i) + 1]
-        }
-      }
-    }
-    graph.nodes.forEach((node, i) => {
-      if (!graph.previous?.has(node.id) && P.v(k, i) > 0) {
-        ;[x[i], y[i]] = [P.v(sx, i) / P.v(k, i), P.v(sy, i) / P.v(k, i)]
-      }
-    })
+  const pairs: Array<readonly [number, number]> = []
+  for (const e of graph.edges) {
+    const [a, b] = [s.index.get(e.from), s.index.get(e.to)]
+    if (a !== undefined && b !== undefined && a !== b) pairs.push([a, b])
   }
+  P.recallAxes(s.n, pairs, (u) => graph.previous?.has(graph.nodes[u]?.id ?? "") === true, [x, y])
   let [right, top, below] = [-Infinity, Infinity, 0]
   for (let i = 0; i < s.n; i++) {
     if (!Number.isNaN(x[i] ?? NaN)) [right, top] = [Math.max(right, P.v(x, i)), Math.min(top, P.v(y, i))]
@@ -119,35 +106,34 @@ const held = (s: State, seeds: Seeds): boolean =>
 const project = (s: State, rules: ReadonlyArray<Layout.Rule>): Array<Layout.Rule> => {
   const unmet: Array<Layout.Rule> = []
   const axis = (a: "x" | "y") => (a === "x" ? [s.x, s.fx, s.size.w] as const : [s.y, s.fy, s.size.h] as const)
-  const applyAlign = (r: Extract<Layout.Rule, { readonly _tag: "Align" }>) => {
-    const [p, fixed, ext] = axis(r.axis)
-    const [t, sign] = [P.members(r.targets, s.index), r.at === "start" ? -0.5 : r.at === "end" ? 0.5 : 0]
-    const off = (i: number) => sign * P.v(ext, i)
-    const pin = t.find((i) => fixed[i] === 1)
-    const to = pin === undefined ? t.reduce((sum, i) => sum + P.v(p, i) + off(i), 0) / t.length : P.v(p, pin) + off(pin)
-    for (const i of t) if (fixed[i] === 0) p[i] = to - off(i)
-    if (t.some((i) => Math.abs(P.v(p, i) + off(i) - to) > 0.5)) unmet.push(r)
-  }
-  const applyDistribute = (r: Extract<Layout.Rule, { readonly _tag: "Distribute" }>) => {
-    const [p, fixed] = axis(r.axis)
-    const t = P.members(r.targets, s.index).sort((a, b) => P.v(p, a) - P.v(p, b))
-    const [lo, hi, k] = [P.v(p, P.v(t, 0)), P.v(p, P.v(t, t.length - 1)), Math.max(1, t.length - 1)]
-    t.forEach((i, at) => fixed[i] === 0 && (p[i] = lo + ((hi - lo) * at) / k))
-    if (t.some((i, at) => Math.abs(P.v(p, i) - lo - ((hi - lo) * at) / k) > 0.5)) unmet.push(r)
-  }
-  const applyGap = (r: Extract<Layout.Rule, { readonly _tag: "Gap" }>) => {
-    const [p, fixed] = axis(r.axis)
-    const [a, b] = [s.index.get(r.from), s.index.get(r.to)]
-    if (a === undefined || b === undefined) return
-    const [short, ma, mb] = [r.min - (P.v(p, b) - P.v(p, a)), 1 - P.v(fixed, a), 1 - P.v(fixed, b)]
-    if (short <= 0) return
-    if (ma + mb === 0) unmet.push(r)
-    else [p[a], p[b]] = [P.v(p, a) - (short * ma) / (ma + mb), P.v(p, b) + (short * mb) / (ma + mb)]
-  }
   for (const r of rules) {
-    if (r._tag === "Align") applyAlign(r)
-    else if (r._tag === "Distribute") applyDistribute(r)
-    else if (r._tag === "Gap") applyGap(r)
+    if (r._tag === "Align") {
+      const [p, fixed, ext] = axis(r.axis)
+      const [t, sign] = [P.members(r.targets, s.index), r.at === "start" ? -0.5 : r.at === "end" ? 0.5 : 0]
+      if (t.length === 0) continue
+      const off = (i: number) => sign * P.v(ext, i)
+      const pin = t.find((i) => fixed[i] === 1)
+      const to = pin === undefined
+        ? t.reduce((sum, i) => sum + P.v(p, i) + off(i), 0) / t.length
+        : P.v(p, pin) + off(pin)
+      for (const i of t) if (fixed[i] === 0) p[i] = to - off(i)
+      if (t.some((i) => Math.abs(P.v(p, i) + off(i) - to) > 0.5)) unmet.push(r)
+    } else if (r._tag === "Distribute") {
+      const [p, fixed] = axis(r.axis)
+      const t = P.members(r.targets, s.index).sort((a, b) => P.v(p, a) - P.v(p, b))
+      if (t.length === 0) continue
+      const [lo, hi, k] = [P.v(p, P.v(t, 0)), P.v(p, P.v(t, t.length - 1)), Math.max(1, t.length - 1)]
+      t.forEach((i, at) => fixed[i] === 0 && (p[i] = lo + ((hi - lo) * at) / k))
+      if (t.some((i, at) => Math.abs(P.v(p, i) - lo - ((hi - lo) * at) / k) > 0.5)) unmet.push(r)
+    } else if (r._tag === "Gap") {
+      const [p, fixed] = axis(r.axis)
+      const [a, b] = [s.index.get(r.from), s.index.get(r.to)]
+      if (a === undefined || b === undefined) continue
+      const [short, ma, mb] = [r.min - (P.v(p, b) - P.v(p, a)), 1 - P.v(fixed, a), 1 - P.v(fixed, b)]
+      if (short <= 0) continue
+      if (ma + mb === 0) unmet.push(r)
+      else [p[a], p[b]] = [P.v(p, a) - (short * ma) / (ma + mb), P.v(p, b) + (short * mb) / (ma + mb)]
+    }
   }
   return unmet
 }
@@ -229,10 +215,10 @@ export const stress: Layout.Engine = {
         return { s, again: seeds?.all === true ? seeds : undefined }
       },
       step: (at) => {
-        const s = at.s
-        const [moved, stress] = round(s, graph.rules)
-        const settled = moved < STILL || Math.abs(s.last - stress) < SETTLED * s.last || ++s.rounds >= ROUNDS
-        s.last = stress
+        const { s } = at
+        const [moved, st] = round(s, graph.rules)
+        const settled = moved < STILL || Math.abs(s.last - st) < SETTLED * s.last || ++s.rounds >= ROUNDS
+        s.last = st
         const done = settled ? finish(graph, s, spacing) : undefined
         if (done === undefined || at.again === undefined || held(s, at.again)) return { units: s.n * s.n, done }
         seed(s, at.again)

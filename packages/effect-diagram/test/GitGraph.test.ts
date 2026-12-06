@@ -347,4 +347,13 @@ describe("GitGraph", () => {
     const free = Effect.runSync(Diagram.draw(drawable)(m, { width: 390 }).pipe(Effect.provide(Testing.fixedText())))
     expect(free).toEqual(draw(m, 390))
   })
+
+  it("keeps branch declaration order past the 10th branch when order is omitted", () => {
+    const names = ["main", ...Array.from({ length: 12 }, (_, i) => `b${i + 1}`)]
+    const m: Model = {
+      branches: names.map((id, i) => (i === 0 ? { id } : { id, from: "main" })),
+      commits: [{ id: "c0", branch: "main" }]
+    }
+    expect(plan(m).lanes).toEqual(names)
+  })
 })

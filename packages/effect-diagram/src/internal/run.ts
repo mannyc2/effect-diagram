@@ -13,11 +13,8 @@ export interface Run<Out> {
 }
 
 /**
- * Limits every run reads once. Untrusted input is capped before layout: every door that takes unknown input
- * (`Diagram.check`, `problems`, `salvage`, `drawUnknown`, `Patch.applyUnknown`) checks `maxParts`, and `Mermaid.read`
- * checks `maxSource` before parsing; past a cap, `too-large`. Effects read `Budget`. The pure functions among them
- * take a `budget` option, since no service reaches a pure call: a program passes its own,
- * `{ budget: yield* Kernel.Budget }`, and absent the option they use the default.
+ * Limits every run reads once. Untrusted input is capped before layout: past a cap, `too-large`. Effects read
+ * `Budget`; pure functions take `{ budget }` and otherwise use `defaults`.
  */
 export interface Limits {
   /** A cap on units of work; absent, derived from `maxParts`, so a model within `maxParts` never fails on units. */
@@ -30,14 +27,21 @@ export interface Limits {
 /** `Kernel.Budget`'s default. */
 export const defaults: Limits = { sliceMs: 4, maxParts: 2_000, maxSource: 200_000 }
 
+const safeUnits = (u: number): number => (Number.isFinite(u) && u > 0 ? u : 0)
+const bound = (v: number | undefined, fallback: number, min: number): number =>
+  v !== undefined && Number.isFinite(v) ? Math.max(min, v) : fallback
+
 /**
- * The limits with `maxUnits` filled in. Absent, it is `maxParts * (5_000 + 10 * maxParts)` (50 million at 2,000
- * parts): s0's layered run spent 446 units a node at 20 nodes, 2,921 at 1,000 and 5,786 on a dense graph, more per
- * part as graphs grow, so the cap grows faster than the parts.
+ * The limits with `maxUnits` filled in and sanitized to finite non-negative numbers (`maxUnits` rounded to an int).
+ * Absent, `maxUnits` is `maxParts * (5_000 + 10 * maxParts)` (50 million at 2,000 parts).
  */
 export const limits = (budget?: Partial<Limits> | undefined): Limits & { readonly maxUnits: number } => {
-  const merged = { ...defaults, ...budget }
-  return { ...merged, maxUnits: merged.maxUnits ?? merged.maxParts * (5_000 + 10 * merged.maxParts) }
+  const maxParts = Math.round(bound(budget?.maxParts, defaults.maxParts, 0))
+  const maxSource = Math.round(bound(budget?.maxSource, defaults.maxSource, 0))
+  const sliceMs = bound(budget?.sliceMs, defaults.sliceMs, 0.05)
+  const derived = Math.round(maxParts * (5_000 + 10 * maxParts))
+  const maxUnits = Math.round(bound(budget?.maxUnits, derived, 0))
+  return { sliceMs, maxParts, maxSource, maxUnits }
 }
 
 /** A finished run. */
@@ -59,11 +63,12 @@ export const make = <S, Out>(options: {
     step(budget) {
       if (out !== undefined) return out
       state ??= options.init()
-      let left = budget
+      let left = Number.isFinite(budget) ? budget : budget === Infinity ? Infinity : 0
       do {
         const r = options.step(state, left)
-        units += r.units
-        left -= Math.max(1, r.units)
+        const u = safeUnits(r.units)
+        units += u
+        left -= Math.max(1, u)
         if (r.done !== undefined) return (out = r.done)
       } while (left > 0)
       return undefined
@@ -88,8 +93,8 @@ export const flatMap: {
         const a = self.step(budget)
         if (a === undefined) return undefined
         next = f(a)
-        budget -= Math.max(1, self.units - before)
-        if (budget <= 0) return next.units === 0 ? next.step(1) : undefined
+        budget -= Math.max(1, safeUnits(self.units - before))
+        if (budget <= 0) return undefined
       }
       return next.step(budget)
     },
@@ -102,6 +107,7 @@ export const map: {
   <A, B>(self: Run<A>, f: (a: A) => B): Run<B>
 } = /*#__PURE__*/ dual(2, <A, B>(self: Run<A>, f: (a: A) => B): Run<B> => {
   let out: { readonly value: B } | undefined
+  let peeked: { readonly input: A; readonly value: B } | undefined
   return {
     get units() {
       return self.units
@@ -112,39 +118,53 @@ export const map: {
       return a === undefined ? undefined : (out = { value: f(a) }).value
     },
     peek: () => {
+      if (out !== undefined) return out.value
       const a = self.peek?.()
-      return a === undefined ? undefined : f(a)
+      if (a === undefined) return undefined
+      if (peeked === undefined || !Object.is(peeked.input, a)) peeked = { input: a, value: f(a) }
+      return peeked.value
     }
   }
 })
 
-/** Steps several runs in turn and keeps the finished output with the lowest score. */
+/** Steps several runs in turn and keeps the finished output with the lowest score (`NaN` normalized to `Infinity`). */
 export const best = <Out>(runs: ReadonlyArray<Run<Out>>, score: (out: Out) => number): Run<Out> => {
-  const outs: Array<Out> = []
+  if (runs.length === 0) {
+    let spent = 0
+    return {
+      get units() {
+        return spent
+      },
+      step: (b) => {
+        spent += Math.max(1, safeUnits(b))
+        return undefined
+      },
+      peek: () => undefined
+    }
+  }
+  let [i, low, has] = [0, Infinity, false]
   let winner: Out | undefined
   return {
     get units() {
       return runs.reduce((n, r) => n + r.units, 0)
     },
     step(budget) {
-      for (let run = runs[outs.length]; winner === undefined && run !== undefined; run = runs[outs.length]) {
+      while (i < runs.length) {
+        const run = runs[i]
+        if (run === undefined) break
         const before = run.units
         const out = run.step(budget)
         if (out === undefined) return undefined
-        outs.push(out)
-        budget -= Math.max(1, run.units - before)
-        if (budget <= 0 && outs.length < runs.length) return undefined
-      }
-      if (winner === undefined) {
-        let low = Infinity
-        for (const out of outs) {
-          const s = score(out)
-          if (winner === undefined || s < low) [winner, low] = [out, s]
-        }
+        const raw = score(out)
+        const s = Number.isNaN(raw) ? Infinity : raw
+        if (!has || s < low) [winner, low, has] = [out, s, true]
+        i++
+        budget -= Math.max(1, safeUnits(run.units - before))
+        if (budget <= 0 && i < runs.length) return undefined
       }
       return winner
     },
-    peek: () => winner ?? outs[0] ?? runs[outs.length]?.peek?.()
+    peek: () => (has ? winner : runs[0]?.peek?.())
   }
 }
 
@@ -160,15 +180,17 @@ export interface Over {
  */
 export const slices = <Out>(run: Run<Out>, budget: Limits) => {
   const { maxUnits, sliceMs } = limits(budget)
-  let per = 2_000
-  let spent = 0
+  let [per, spent] = [2_000, 0]
   return (): { readonly value: Out } | Over | undefined => {
-    const t0 = performance.now()
-    const before = run.units
+    const [t0, before] = [performance.now(), run.units]
     const out = run.step(Math.min(per, Math.max(1, maxUnits - spent)))
-    if (out !== undefined) return { value: out }
+    const delta = safeUnits(run.units - before)
+    if (out !== undefined) {
+      const total = spent + delta
+      return total > maxUnits ? { over: Math.round(total), max: maxUnits } : { value: out }
+    }
     // At least 1 a step, so a run that reports no units still reaches the cap.
-    spent += Math.max(1, run.units - before)
+    spent += Math.max(1, delta)
     if (spent >= maxUnits) return { over: Math.round(spent), max: maxUnits }
     per = Math.max(100, Math.min(1e6, Math.round(per * Math.min(4, sliceMs / Math.max(performance.now() - t0, 0.05)))))
     return undefined

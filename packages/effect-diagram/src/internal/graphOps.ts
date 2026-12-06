@@ -1,0 +1,162 @@
+/** Plain typed-array graph primitives: CSR, iterative DFS `acyclic`, `MinHeap`, FIFO/priority `topoSort`. */
+
+export interface Csr {
+  readonly start: Int32Array
+  readonly to: Int32Array
+  readonly len: Int32Array
+}
+export interface Dag {
+  readonly from: Int32Array
+  readonly to: Int32Array
+  readonly es: ReadonlyArray<number>
+  readonly rev: Uint8Array
+}
+
+/** Counting-sort CSR over `0..count-1` keyed by non-negative `keys[i]`; omits `vals` to store item indices. */
+export const csr = (
+  buckets: number,
+  keys: Int32Array,
+  vals: Int32Array | undefined,
+  count: number,
+  len?: Int32Array
+): Csr => {
+  const start = new Int32Array(buckets + 1)
+  for (let i = 0; i < count; i++) {
+    const k = keys[i] ?? -1
+    if (k >= 0) start[k + 1] = (start[k + 1] ?? 0) + 1
+  }
+  for (let i = 1; i <= buckets; i++) start[i] = (start[i] ?? 0) + (start[i - 1] ?? 0)
+  const [fill, to] = [start.slice(0, buckets), new Int32Array(start[buckets] ?? 0)]
+  const outLen = len === undefined ? to : new Int32Array(to.length)
+  for (let i = 0; i < count; i++) {
+    const k = keys[i] ?? -1
+    if (k < 0) continue
+    const at = fill[k] ?? 0
+    to[at] = vals === undefined ? i : vals[i] ?? 0
+    if (len !== undefined) outLen[at] = len[i] ?? 0
+    fill[k] = at + 1
+  }
+  return { start, to, len: outLen }
+}
+
+/** Source (`dst = false`) or target (`dst = true`) of edge `k` in the acyclic orientation. */
+export const endAt = (d: Dag, k: number, dst: boolean): number => ((d.rev[k] === 1) !== dst ? d.to : d.from)[k] ?? 0
+
+/** Edge ends and back-edges (`rev[k] === 1`) closing cycles, found by iterative DFS in input order. */
+export const acyclic = (
+  n: number,
+  edges: ReadonlyArray<{ readonly from: string; readonly to: string }>,
+  index: ReadonlyMap<string, number>
+): Dag => {
+  const [m, es] = [edges.length, new Array<number>()]
+  const [from, to] = [new Int32Array(m).fill(-1), new Int32Array(m).fill(-1)]
+  for (let k = 0; k < m; k++) {
+    const e = edges[k]
+    const [a, b] = e === undefined ? [undefined, undefined] : [index.get(e.from), index.get(e.to)]
+    if (a === undefined || b === undefined || a === b) continue
+    ;[from[k], to[k]] = [a, b]
+    es.push(k)
+  }
+  const { start, to: out } = csr(n, from, undefined, m)
+  const [rev, mark, stack, cur] = [new Uint8Array(m), new Uint8Array(n), new Int32Array(n), new Int32Array(n)]
+  for (let root = 0; root < n; root++) {
+    if (mark[root] !== 0) continue
+    let sp = 1
+    ;[stack[0], mark[root], cur[root]] = [root, 1, start[root] ?? 0]
+    while (sp > 0) {
+      const u = stack[sp - 1] ?? 0
+      const c = cur[u] ?? 0
+      if (c >= (start[u + 1] ?? 0)) {
+        mark[u] = 2
+        sp--
+        continue
+      }
+      cur[u] = c + 1
+      const k = out[c] ?? 0
+      const t = to[k] ?? 0
+      if (mark[t] === 1) rev[k] = 1
+      else if (mark[t] === 0) [mark[t], cur[t], stack[sp++]] = [1, start[t] ?? 0, t]
+    }
+  }
+  return { from, to, es, rev }
+}
+
+/** Plain binary min-heap keyed by numeric cost, storing integer items without tuple churn. */
+export class MinHeap {
+  private readonly k: Array<number> = []
+  private readonly v: Array<number> = []
+  push(cost: number, val: number): void {
+    let i = this.k.push(cost) - 1
+    this.v.push(val)
+    while (i > 0) {
+      const up = (i - 1) >> 1
+      const uk = this.k[up] ?? 0
+      if (uk <= cost) break
+      ;[this.k[i], this.v[i]] = [uk, this.v[up] ?? 0]
+      i = up
+    }
+    ;[this.k[i], this.v[i]] = [cost, val]
+  }
+  pop(): readonly [number, number] | undefined {
+    const { k, v } = this
+    if (k.length === 0) return undefined
+    const top: readonly [number, number] = [k[0] ?? 0, v[0] ?? 0]
+    const [lk, lv] = [k.pop() ?? 0, v.pop() ?? 0]
+    for (let i = 0, n = k.length; n > 0;) {
+      const [l, r] = [2 * i + 1, 2 * i + 2]
+      let m = l < n && (k[l] ?? Infinity) < lk ? l : i
+      if (r < n && (k[r] ?? Infinity) < (m === i ? lk : k[m] ?? Infinity)) m = r
+      if (m === i) {
+        ;[k[i], v[i]] = [lk, lv]
+        break
+      }
+      ;[k[i], v[i]] = [k[m] ?? 0, v[m] ?? 0]
+      i = m
+    }
+    return top
+  }
+}
+
+/** Kahn topological sort over CSR `fwd` (`O(V+E)` FIFO without `priority`, `O((V+E) log V)` MinHeap with it). */
+export const topoSort = (
+  n: number,
+  fwd: Csr,
+  indeg: Int32Array,
+  priority?: (u: number) => number,
+  appendRest = true
+): Array<number> => {
+  const out: Array<number> = []
+  const heap = priority ? new MinHeap() : undefined
+  const add = (u: number) => (heap && priority ? heap.push(priority(u), u) : out.push(u))
+  for (let u = 0; u < n; u++) if (indeg[u] === 0) add(u)
+  const relax = (u: number) => {
+    for (let j = fwd.start[u] ?? 0, end = fwd.start[u + 1] ?? 0; j < end; j++) {
+      const t = fwd.to[j] ?? 0
+      if ((indeg[t] = (indeg[t] ?? 0) - 1) === 0) add(t)
+    }
+  }
+  if (heap) {
+    for (let top = heap.pop(); top !== undefined; top = heap.pop()) {
+      out.push(top[1])
+      relax(top[1])
+    }
+  } else for (let i = 0; i < out.length; i++) relax(out[i] ?? 0)
+  if (appendRest && out.length < n) { for (let u = 0; u < n; u++) if ((indeg[u] ?? 0) > 0) out.push(u) }
+  return out
+}
+
+/** Node ids in topological order along flow (back-edges reversed, input order among ties). */
+export const flowOrder = (
+  nodes: ReadonlyArray<{ readonly id: string }>,
+  edges: ReadonlyArray<{ readonly from: string; readonly to: string }>
+): Array<string> => {
+  const n = nodes.length
+  const index = new Map(nodes.map((x, i) => [x.id, i]))
+  const dag = acyclic(n, edges, index)
+  const [src, dst, into] = [new Int32Array(dag.es.length), new Int32Array(dag.es.length), new Int32Array(n)]
+  dag.es.forEach((k, i) => {
+    const [a, b] = [endAt(dag, k, false), endAt(dag, k, true)]
+    ;[src[i], dst[i], into[b]] = [a, b, (into[b] ?? 0) + 1]
+  })
+  return topoSort(n, csr(n, src, dst, dag.es.length), into, (u) => u).map((u) => nodes[u]?.id ?? "")
+}

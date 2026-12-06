@@ -227,7 +227,7 @@ export interface Generated<M> {
  * rank before its next line's end; an author adds re-layout moves to a spec.
  */
 export const generate = <M>(diagram: Draggable<M>) => (model: M, scene: Scene.Scene, part: Part.Ref): Generated<M> =>
-  Gen.generate(diagram, model, scene, part, { u: 0.5, v: 0.5, end: undefined })
+  Gen.generate(diagram, model, scene, part, Core.CENTER_GRAB)
 
 /** Every state a spec reaches, in the order the keyboard offers them; a `vary` offers its state nudged. Plain. */
 export const reach = <M>(spec: Spec<M>): ReadonlyArray<Choice> => Core.reach(node(spec))

@@ -6,14 +6,15 @@
  * The session needs no DOM and no Effect UI, so it lives outside `effect-diagram/ui`, which renders it
  * (`BoardView`); `TestSession` in `effect-diagram/testing` drives it on the TestClock.
  *
- * Keyboard: with nothing held, the arrow keys, Home and End walk the parts that move, in order (nodes and groups
- * before lines), and stop at an end. Space or Enter picks the part up; then the arrows go to the next target in
- * their direction (a `vary` is nudged by its step, five times with Shift), Space drops and Escape cancels.
+ * Keyboard: with nothing held, the arrow keys, Tab/Shift+Tab, Home and End walk the parts that move, in order
+ * (nodes and groups before lines), and stop at an end. Space or Enter picks the part up; then the arrows go to the
+ * next target in their direction (a `vary` is nudged by its step, five times with Shift), Space drops and Escape
+ * cancels.
  *
- * A pointer drag past the 3 px slop starts a `Drag.start` session in the board's scope, with the type's drags and
- * the page's `drag` over them. Its frames are the board's while it lasts, a change of state playing from the scene
- * on screen; a release drops through `accept` like any edit and the drop travels to its place, and Escape or a
- * pointer cancel puts the start state back, the part travelling home. Changes play for 200 ms on the Clock (a
+ * A pointer drag past the 3 px slop starts a `Drag.start` session in a child scope of the board, with the type's
+ * drags and the page's `drag` over them. Its frames are the board's while it lasts, a change of state playing from
+ * the scene on screen; a release drops through `accept` like any edit and the drop travels to its place, and Escape
+ * or a pointer cancel puts the live state back, the part travelling home. Changes play for 200 ms on the Clock (a
  * page or a test that keeps the clock steps them), in their reduced form for a reader who asks for less motion.
  *
  * Sources: d3 (session with SubscriptionRef, mailbox, PubSub, versioned patches, veto, restyle by patch, resize
@@ -34,8 +35,19 @@ import type * as Problem from "./Problem.ts"
 import type * as Scene from "./Scene.ts"
 import type * as Text from "./Text.ts"
 
-/** Who made a change: "user", "agent:<name>", "fix", "undo". */
-export type Author = string
+/** Who made a change: `"user"`, `"agent:<name>"`, `"fix"`, or `"undo"`. */
+export type Author = "user" | `agent:${string}` | "fix" | "undo"
+
+/** Mutually exclusive pointer/keyboard interaction state of the board. */
+export type Interaction =
+  | { readonly _tag: "Idle" }
+  | { readonly _tag: "Hover"; readonly part: string }
+  | { readonly _tag: "Dragging"; readonly part: string; readonly frame: Drag.Frame }
+
+/** Proposed model or look change handed to `Options.accept`. */
+export type Change<M> =
+  | { readonly target: "model"; readonly patch: Patch.Patch; readonly by: Author; readonly next: M }
+  | { readonly target: "look"; readonly patch: Patch.Patch; readonly by: Author; readonly next: Look.Look }
 
 export interface State<M> {
   readonly model: M
@@ -45,10 +57,8 @@ export interface State<M> {
   readonly scene: Scene.Scene
   readonly problems: ReadonlyArray<Problem.Problem>
   readonly selection: ReadonlyArray<string>
-  /** The drag in progress: the part, and what the drag shows (the state a drop lands on, its scene, how much is drawn). */
-  readonly drag: { readonly part: string; readonly frame: Drag.Frame } | undefined
-  /** The part under a mouse that holds nothing. */
-  readonly hover: string | undefined
+  /** Mutually exclusive hover / drag / idle state. */
+  readonly interaction: Interaction
   readonly canUndo: boolean
   readonly canRedo: boolean
 }
@@ -82,7 +92,7 @@ export type Input =
       | "Tab"
       | "Home"
       | "End"
-    /** With Shift, an arrow nudges a `vary` five steps. */
+    /** With Shift, an arrow nudges a `vary` five steps and Tab walks backward. */
     readonly shift?: boolean | undefined
   }
 
@@ -111,7 +121,7 @@ export interface Board<M> {
     patch: Patch.Patch,
     options?: { readonly base?: number | undefined; readonly by?: Author | undefined }
   ) => Effect.Effect<number, Problem.DiagramError>
-  /** Applies a patch to the look, checked by `Look.schema` and `Look.audit`; repaints without layout when it can. */
+  /** Applies a patch to the look, checked by `Look.schema`; repaints without layout when it can. */
   readonly restyle: (
     patch: Patch.Patch,
     options?: { readonly base?: number | undefined; readonly by?: Author | undefined }
@@ -148,14 +158,7 @@ export interface Options<M> {
   /** The page's drags over the type's: compose, override or replace the generated specs. */
   readonly drag?: Drag.Override<M> | undefined
   /** The page's veto, run before any change lands; a refusal is a `Refused` event. */
-  readonly accept?:
-    | ((change: {
-      readonly target: "model" | "look"
-      readonly patch: Patch.Patch
-      readonly by: Author
-      readonly next: M
-    }) => Effect.Effect<boolean>)
-    | undefined
+  readonly accept?: ((change: Change<M>) => Effect.Effect<boolean>) | undefined
 }
 
 /** A board for a model; it lives as long as the scope. */

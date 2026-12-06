@@ -38,7 +38,10 @@ export interface TestBoard<M> {
   readonly press: (at: Scene.Point) => Effect.Effect<void, Play.StepError>
   /** A pointer drag in `steps` moves (default 8), each settled, as a hand makes it. */
   readonly drag: (from: Scene.Point, to: Scene.Point, steps?: number) => Effect.Effect<void, Play.StepError>
-  readonly key: (key: Extract<Board.Input, { readonly _tag: "Key" }>["key"]) => Effect.Effect<void, Play.StepError>
+  readonly key: (
+    key: Extract<Board.Input, { readonly _tag: "Key" }>["key"],
+    shift?: boolean
+  ) => Effect.Effect<void, Play.StepError>
   /** The box resized, with the sizes the hidden copies of the page's cards measured at. */
   readonly resize: (width: number, sizes?: Readonly<Record<string, Board.Size>>) => Effect.Effect<void, Play.StepError>
   /** One animation frame, `delta` ms after the last (default 16): the TestClock moves and the frame fires. */
@@ -51,8 +54,8 @@ export interface TestBoard<M> {
   readonly wheel: (at: Scene.Point, deltaY: number) => Effect.Effect<void, Play.StepError>
   /** Two fingers spread `by` times about a point, as the gesture mount sends it. */
   readonly pinch: (at: Scene.Point, by: number) => Effect.Effect<void, Play.StepError>
-  /** `+` zooms in about the middle; `0` resets. */
-  readonly zoomKey: (key: "+" | "0") => Effect.Effect<void, Play.StepError>
+  /** `+`/`=` zooms in about the middle; `-` zooms out; `0` resets. */
+  readonly zoomKey: (key: "+" | "=" | "-" | "0") => Effect.Effect<void, Play.StepError>
   /** Control or Command with C at the board's box: its picture to the clipboard through the view's `copy`. */
   readonly copy: Effect.Effect<void, Play.StepError>
   /** Tab onto the board's box: focus from the keyboard, its ring showing. */
@@ -123,13 +126,16 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>) =>
     const answer = (...messages: ReadonlyArray<object>) =>
       Effect.suspend(() => {
         const node = box()
-        const mount = host.host.mounts().find((m) => m.mount.name === "BoardGestures" && m.node === node)
+        const mount = host.host.mounts().find((m) =>
+          (m.mount.name === "BoardGestures" || m.mount.name === "BoardZoomGestures") && m.node === node
+        )
         if (mount === undefined) return Effect.die(new Error("the board's gesture mount is not mounted"))
         for (const message of messages) mount.answer(message)
         return Effect.void
       })
     const pointer = (phase: "Down" | "Move" | "Up", at: Scene.Point) => ({ _tag: "Pointed", phase, ...at, pointer: 1 })
-    const fire = (key: string, ctrl = false) => Effect.sync(() => Locator.fire(box(), "keydown", { ...KEY, key, ctrl }))
+    const fire = (key: string, ctrl = false, shift = false) =>
+      Effect.sync(() => Locator.fire(box(), "keydown", { ...KEY, key, ctrl, shift }))
     const zoomBy = (at: Scene.Point, by: number) => act(answer({ _tag: "Zoomed", by, ...at }))
     return {
       board,
@@ -147,7 +153,7 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>) =>
           yield* act(answer(pointer("Up", to)))
           base = start
         }),
-      key: (key) => act(fire(key === "Space" ? " " : key)),
+      key: (key, shift = false) => act(fire(key === "Space" ? " " : key, false, shift)),
       resize: (width, sizes) => act(answer({ _tag: "Resized", width, sizes: sizes ?? {} })),
       frame: (delta = 16) =>
         act(TestClock.adjust(delta).pipe(Effect.andThen(Effect.provide(TestAnimationFrames.fire(delta), context)))),

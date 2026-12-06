@@ -339,7 +339,8 @@ const checks: Readonly<Record<string, () => void | Promise<void>>> = {
         const from = yield* s.at("points/Rust")
         const to = { x: from.x + 150, y: from.y - 120 }
         yield* s.drag(from, to, { release: false })
-        const held = (yield* s.state).drag?.frame.scene.marks.find((m) => m.id === "points/Rust")
+        const cur = (yield* s.state).interaction
+        const held = cur._tag === "Dragging" ? cur.frame.scene.marks.find((m) => m.id === "points/Rust") : undefined
         yield* s.release(to)
         const rust = yield* s.at("points/Rust")
         yield* s.drag(rust, { x: rust.x - 100, y: rust.y + 100 })

@@ -87,27 +87,17 @@ export const drawing: Diagram.Drawing<Radar> = (model, context) => {
     ...model.curves.map((c) => ({ collection: "curves", key: c.id, element: c }))
   ]
   const rules = Chart.rules(settings, parts, "radar", ["Size", "Gap", "Nudge"])
-  const size = rules.of("Size").findLast((r) => rules.targets(r.targets).includes("radar"))
+  const size = Chart.sizeRule(rules, "radar", "a radar sizes its circle (targets: [\"radar\"])")
   const natural = size === undefined
     ? Math.min(model.width ?? 320, model.height ?? 320)
     : rules.hold(size, size.width ?? size.height ?? 320, [8 * g, 1000 * g])
-  for (const r of rules.of("Size")) {
-    if (!rules.targets(r.targets).includes("radar")) rules.unmet(r, "a radar sizes its circle (targets: [\"radar\"])")
-  }
   for (const r of rules.of("Gap")) {
     if (r.from !== "radar" || (r.to !== "legend" && r.to !== "title")) {
       rules.unmet(r, `a radar has gaps from the radar to its legend or title, not ${r.from} to ${r.to}`)
     }
   }
-  const gap = (to: string, d: number) => {
-    const r = rules.of("Gap").find((r) => r.from === "radar" && r.to === to)
-    return r === undefined ? d : rules.hold(r, r.min, [0, 100 * g])
-  }
-  const moved = new Map<string, [number, number]>()
-  for (const r of rules.of("Nudge")) {
-    const by: [number, number] = [rules.hold(r, r.dx ?? 0, [-50, 50]) * em, rules.hold(r, r.dy ?? 0, [-50, 50]) * em]
-    for (const k of rules.targets(r.targets)) moved.set(k, by)
-  }
+  const gap = (to: string, d: number) => Chart.gapOf(rules, "radar", to, d, 100 * g)
+  const moved = Chart.nudges(rules, em)
   const { min, max } = scaleOf(model)
   const base = ink.series(model.curves.map(() => "line"))
   const curves = model.curves.flatMap((c, i) => {
@@ -117,7 +107,7 @@ export const drawing: Diagram.Drawing<Radar> = (model, context) => {
       ? []
       : [{ c, part, tags: { part, key: c.id, row: i }, colour, dash: st.dash ?? base[i]?.dash }]
   })
-  const fonts = { title: Chart.fontOf(m, "title"), name: Chart.fontOf(m, "caption") }
+  const nameFont = Chart.fontOf(m, "caption")
   const items: Array<Chart.LegendItem> = model.legend === false
     ? []
     : curves.map((k) => {
@@ -125,24 +115,22 @@ export const drawing: Diagram.Drawing<Radar> = (model, context) => {
       return { id: k.part, text: name(k.c), swatch: "box" as const, paint, ...k.tags }
     })
   const beside = items.length > 0 && settings.direction !== "TB" && settings.direction !== "BT"
-  const legendW = Math.max(0, ...items.map((it) => measure({ text: it.text, font: fonts.name }).width)) + 5 * g
+  const legendW = Math.max(0, ...items.map((it) => measure({ text: it.text, font: nameFont }).width)) + 5 * g
   const [lift, pad, legendGap] = [2 * g, 4 * g, gap("legend", 6 * g)]
-  const wide = Math.max(0, ...model.axes.map((a) => measure({ text: name(a), font: fonts.name }).width))
+  const wide = Math.max(0, ...model.axes.map((a) => measure({ text: name(a), font: nameFont }).width))
   const naturalW = natural * REACH + 2 * (lift + wide) + 64 + (beside ? legendGap + legendW : 0)
   const { width: room, margin } = Chart.room(context, "radar", naturalW)
   const inner = room - 2 * margin
-  const title = model.title === undefined || model.title === ""
-    ? undefined
-    : measure({ text: model.title, font: fonts.title, maxWidth: inner })
-  const top = margin + (title === undefined ? 0 : title.height + gap("title", 6 * g))
+  const head = Chart.heading(measure, m, model.title, margin, inner)
+  const top = margin + (head === undefined ? 0 : head.box.height + gap("title", 6 * g))
   const legendCol = beside ? Math.min(legendW, inner / 3) : 0
   const avail = inner - (beside ? legendCol + legendGap : 0)
   const names = model.axes.map((a, i) => {
     const [turn, text, part] = [(TAU * i) / n, name(a), `axes/${a.id}`]
     const box = measure({
       text,
-      font: fonts.name,
-      maxWidth: Math.max(Chart.widest(measure, fonts.name, text), avail / 4)
+      font: nameFont,
+      maxWidth: Math.max(Chart.widest(measure, nameFont, text), avail / 4)
     })
     return { i, ux: Math.sin(turn), uy: -Math.cos(turn), box, part, tags: { part, key: a.id, row: i } }
   })
@@ -177,16 +165,14 @@ export const drawing: Diagram.Drawing<Radar> = (model, context) => {
   ): [number, number] => [cx + (names[i]?.ux ?? 0) * d, cy + (names[i]?.uy ?? 0) * d]
   const marks: Array<Scene.Mark> = []
   const problems: Array<Problem.Problem> = []
-  if (title !== undefined) {
-    marks.push(Chart.text("title", title, fonts.title, { x: margin, top: margin, role: "title" }))
-  }
+  if (head !== undefined) marks.push(head.mark)
   const grid = { fill: "none", stroke: "grid", strokeWidth: m.stroke.grid }
   for (let t = 1; t <= (model.ticks ?? 5); t++) {
     const d = (r * t) / (model.ticks ?? 5)
     marks.push(
       model.graticule === "polygon" && n > 2
         ? Chart.path(`ring.${t}`, "grid", closed(names.map((k) => corner(k.i, d)), false), grid)
-        : { _tag: "Ellipse", id: `ring.${t}`, role: "grid", cx, cy, rx: d, ry: d, paint: grid }
+        : Chart.circle(`ring.${t}`, "grid", [cx, cy, d], grid)
     )
   }
   for (const k of placed) {
@@ -196,7 +182,7 @@ export const drawing: Diagram.Drawing<Radar> = (model, context) => {
     const [x, anchor] = s === 0
       ? [cx + k.x, "middle" as const]
       : [cx + k.ux * at, s > 0 ? "start" as const : "end" as const]
-    marks.push(Chart.text(`${k.part}.name`, k.box, fonts.name, { x, top, anchor, fill: "text2" }, k.tags))
+    marks.push(Chart.text(`${k.part}.name`, k.box, nameFont, { x, top, anchor, fill: "text2" }, k.tags))
   }
   const past: Array<string> = []
   for (const k of curves) {
@@ -236,14 +222,11 @@ export const drawing: Diagram.Drawing<Radar> = (model, context) => {
   const [lx, ly] = beside
     ? [0, Math.max(top, cy - legend.height / 2)]
     : [margin - cx - x1 - legendGap, cy + y1 + legendGap]
-  const all = [...marks, ...legend.marks.map((k) => Chart.move(k, lx, ly))].map((k) => {
-    const by = moved.get(k.part ?? k.id)
-    return by === undefined ? k : Chart.move(k, ...by)
-  })
+  const all = Chart.applyNudges([...marks, ...legend.marks.map((k) => Chart.move(k, lx, ly))], moved, true)
   const width = 2 * margin + x1 - x0 + (beside ? legendGap + legendCol : 0)
   return Run.done(Chart.finish({
     type: "radar",
-    width: Math.max(width, title === undefined ? 0 : title.width + 2 * margin),
+    width: Math.max(width, head === undefined ? 0 : head.box.width + 2 * margin),
     height: Math.max(cy + y1, items.length > 0 ? ly + legend.height : 0) + margin,
     marks: all,
     title: model.title,

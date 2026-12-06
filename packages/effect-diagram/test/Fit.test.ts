@@ -14,6 +14,7 @@ import * as Text from "effect-diagram/Text"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
 import * as Stream from "effect/Stream"
+import { cuts } from "../src/internal/cuts.ts"
 import { drawable } from "./toy-draw.ts"
 import { drawing, example, Model, options, Toy } from "./toy.ts"
 
@@ -204,6 +205,50 @@ describe("Fit.run: the ladder", () => {
     expect(cuts[1]?.from).toBeLessThanOrEqual(404)
     expect(cuts[2]?.from).toBeGreaterThan(716)
     expect(cuts[2]?.from).toBeLessThanOrEqual(724)
+  })
+
+  it("guards cuts(NaN), width <= 0 / NaN, minText: NaN, tighter form spacing, structural spacing, and as-written anywhere", () => {
+    expect(cuts((w) => (w < 50 ? "a" : "b"), { min: 0, max: 100, step: NaN }).map((c) => c.form)).toEqual(["a", "b"])
+    expect(cuts(() => "a", { min: NaN, max: 100 })).toEqual([])
+    expect(cuts(() => "a", { min: 100, max: 50 })).toEqual([])
+    // width: 0 with no text never silently returns scale: 0; emits scrolls with positive scale.
+    const noTextDraw = () => Kernel.done(Scene.empty(200, 100))
+    const zero = Effect.runSync(Kernel.run(Fit.run(noTextDraw, forms, {}, {}, { width: 0 }), "fit"))
+    expect(zero.fit.scale).toBeGreaterThan(0)
+    expect(codes(zero)).toContain("scrolls")
+    const nanOpt = Effect.runSync(Kernel.run(Fit.run(draw(14), forms, {}, {}, { width: NaN, minText: NaN }), "fit"))
+    expect(Number.isFinite(nanOpt.fit.scale)).toBe(true)
+    // tight rung does not loosen a form's already-tighter spacing or duplicate /layout/spacing in changes.
+    const seenSpacing: Array<Layout.Settings["spacing"]> = []
+    const tightForm: Fit.Form<unknown> = { name: "dense", settings: () => ({ spacing: { node: 8, rank: 10 } }) }
+    const res = Effect.runSync(
+      Kernel.run(
+        Fit.run(
+          (_, s) => {
+            seenSpacing.push(s.spacing)
+            return Kernel.done(scene(500, 12))
+          },
+          [tightForm],
+          {},
+          {},
+          { width: 300 }
+        ),
+        "fit"
+      )
+    )
+    expect(seenSpacing.every((s) => (s?.node ?? 99) <= 8 && (s?.rank ?? 99) <= 10)).toBe(true)
+    expect(res.fit.changes.filter((c) => c.path === "/layout/spacing").length).toBeLessThanOrEqual(1)
+    // Structural spacing equality (!Keys.same): identical authored spacing records no spacing change.
+    const sameSp = Effect.runSync(
+      Kernel.run(Fit.run(draw(14), [tightForm], {}, { spacing: { node: 8, rank: 10 } }, { width: 1000 }), "fit")
+    )
+    expect(sameSp.fit.changes.filter((c) => c.path === "/layout/spacing")).toEqual([])
+    // as-written honored anywhere in forms, not only at index 0.
+    const aw = fit(400, 12, { forms: ["wide", "as-written"], direction: "LR" })
+    expect(aw.fit.form).toBe("as-written")
+    // Fit.boundaries strips phantom "" when a run never finishes.
+    const stuck = (): Kernel.Run<Scene.Scene> => Kernel.make({ init: () => null, step: () => ({ units: 1 }) })
+    expect(Fit.boundaries(stuck, forms, {}, {}, { min: 200, max: 400 })).toEqual([])
   })
 })
 

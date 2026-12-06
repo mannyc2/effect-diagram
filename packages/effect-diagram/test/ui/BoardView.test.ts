@@ -234,6 +234,9 @@ describe("zoom and pan (features 21 and 59, today's Browser:200 and BoardUpdate:
       // About the middle: the middle stays where it was.
       const at = (c: number) => String(Math.round((c - c * 1.25) * 100) / 100 || 0)
       expect(t.svg()["data-zoom"]).toBe(`1.25 ${at(w / 2)} ${at(h / 2)}`)
+      yield* t.zoomKey("-")
+      expect(t.svg()["data-zoom"]).toBe("1 0 0")
+      yield* t.zoomKey("+")
       yield* t.zoomKey("0")
       expect(t.svg()["data-zoom"]).toBe("1 0 0")
       // A wheel turned away zooms in about the pointer: the point under it stays.

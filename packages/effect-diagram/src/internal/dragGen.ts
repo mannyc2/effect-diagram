@@ -74,13 +74,22 @@ const slotWhere = (cx: Context, prev: Placed | undefined, nxt: Placed | undefine
     : "alone"
 const at = (cx: Context, field: string) => Keys.pointer([cx.part.collection, cx.part.id, field])
 /** The grabbed point when the part's box is centred on `c`. */
-const grabAt = (cx: Context, home: Box, c: Point): Point => ({
-  x: c.x + (cx.grab.u - 0.5) * home.width,
-  y: c.y + (cx.grab.v - 0.5) * home.height
-})
+const grabAt = (cx: Context, home: Box, c: Point): Point =>
+  cx.grab._tag === "Body"
+    ? { x: c.x + (cx.grab.u - 0.5) * home.width, y: c.y + (cx.grab.v - 0.5) * home.height }
+    : c
 
-/** Layout rules written into the model: earlier move rules on the same parts give way. */
-const ruleOps = (rec: Rec, rules: ReadonlyArray<Layout.Rule>, parts: ReadonlySet<string>): Plain.Patch => {
+/**
+ * Layout rules written into the model: strips earlier `Pin` / `Rank` rules ONLY for the moved `part` (never wiping
+ * bystanders' pins or ranks), and replaces `Order` rules for `part` or subsets of the reordered `band` on the same axis.
+ */
+const ruleOps = (
+  rec: Rec,
+  rules: ReadonlyArray<Layout.Rule>,
+  part: string,
+  band?: ReadonlySet<string>,
+  orderAxis?: string
+): Plain.Patch => {
   const values = rules.map(Keys.toJson)
   const layout = rec["layout"]
   if (!Keys.isRec(layout)) return [{ op: "add", path: "/layout", value: { rules: values } }]
@@ -91,9 +100,12 @@ const ruleOps = (rec: Rec, rules: ReadonlyArray<Layout.Rule>, parts: ReadonlySet
     const r: unknown = existing[i]
     if (!Keys.isRec(r)) continue
     const targets = r["targets"]
-    const pinned = r["_tag"] === "Pin" && typeof r["part"] === "string" && parts.has(r["part"])
-    const placing = (r["_tag"] === "Order" || r["_tag"] === "Rank") && Keys.isStrings(targets)
-    if (pinned || (placing && targets.some((t) => parts.has(t)))) ops.push({ op: "remove", path: `/layout/rules/${i}` })
+    const pinned = r["_tag"] === "Pin" && r["part"] === part
+    const ranked = r["_tag"] === "Rank" && Keys.isStrings(targets) && targets.includes(part)
+    const ordered = r["_tag"] === "Order" && Keys.isStrings(targets) &&
+      (orderAxis === undefined || r["axis"] === orderAxis) &&
+      (targets.includes(part) || (band !== undefined && targets.length > 0 && targets.every((t) => band.has(t))))
+    if (pinned || ranked || ordered) ops.push({ op: "remove", path: `/layout/rules/${i}` })
   }
   for (const value of values) ops.push({ op: "add", path: "/layout/rules/-", value })
   return ops
@@ -104,12 +116,13 @@ const moveChoice = (
   key: string,
   label: string,
   rules: ReadonlyArray<Layout.Rule>,
-  parts: ReadonlySet<string>
+  band?: ReadonlySet<string>,
+  orderAxis?: string
 ): Choice => ({
   key,
   gesture: "move",
   label,
-  patch: ruleOps(cx.rec, rules, parts),
+  patch: ruleOps(cx.rec, rules, cx.part.id, band, orderAxis),
   layout: rules
 })
 
@@ -120,7 +133,7 @@ const intoNodes = <M>(cx: Context): Array<Node<M>> => {
     const field = r.at[0]
     if (
       r.from !== cx.part.collection || !r.parent || r.at.length !== 1 || field === undefined ||
-      cx.grab.end !== undefined
+      cx.grab._tag === "End"
     ) continue
     const current = cx.element[field]
     const held = new Set<string>([cx.part.id])
@@ -170,16 +183,27 @@ const intoNodes = <M>(cx: Context): Array<Node<M>> => {
   return out
 }
 
+/** Resolves an array element patch token safely even when collection elements carry numeric IDs like `"0"` or `"1"`. */
+const safeIndexToken = (keys: ReadonlyArray<string>, index: number): string | number | undefined => {
+  if (index >= keys.length) return "-"
+  const text = String(index)
+  if (!keys.includes(text) || keys.indexOf(text) === index) return index
+  const own = keys[index]
+  return own !== undefined && keys.indexOf(own) === index ? own : undefined
+}
+
 /** Order: an ordered collection puts the part before each sibling, or after the last. */
 const orderNodes = <M>(cx: Context): Array<Node<M>> => {
   const siblings = cx.placed
-  if (!cx.own.info.order || siblings.length < 2 || cx.grab.end !== undefined) return []
+  if (!cx.own.info.order || siblings.length < 2 || cx.grab._tag === "End") return []
   const spread = (axis: "x" | "y") => {
     const v = siblings.map((s) => boxMid(s.box, axis))
     return Math.max(...v) - Math.min(...v)
   }
   const along: "x" | "y" = spread("x") >= spread("y") ? "x" : "y"
   const others = siblings.filter((s) => s.j !== cx.i).sort((a, b) => a.box[along] - b.box[along])
+  const afterKeys = cx.own.keys.filter((_, k) => k !== cx.i)
+  const removeTok = safeIndexToken(cx.own.keys, cx.i)
   const out: Array<Node<M>> = []
   for (let s = 0; s <= others.length; s++) {
     const [after, before] = [others[s - 1], others[s]]
@@ -188,10 +212,18 @@ const orderNodes = <M>(cx: Context): Array<Node<M>> => {
     const to = before !== undefined ? (before.j > cx.i ? before.j - 1 : before.j) : ref.j > cx.i ? ref.j : ref.j + 1
     if (to === cx.i) continue
     const [pos, c] = [slotPos(after, before, along, 8, 0), center(ref.box)]
-    const patch: Plain.Patch = [
-      { op: "remove", path: Keys.pointer([cx.part.collection, cx.i]) },
-      { op: "add", path: Keys.pointer([cx.part.collection, to]), value: Keys.toJson(cx.own.elements[cx.i]) }
-    ]
+    const addTok = safeIndexToken(afterKeys, to)
+    let patch: Plain.Patch
+    if (removeTok !== undefined && addTok !== undefined) {
+      patch = [
+        { op: "remove", path: Keys.pointer([cx.part.collection, removeTok]) },
+        { op: "add", path: Keys.pointer([cx.part.collection, addTok]), value: Keys.toJson(cx.own.elements[cx.i]) }
+      ]
+    } else {
+      const reordered = cx.own.elements.filter((_, k) => k !== cx.i)
+      reordered.splice(to, 0, cx.own.elements[cx.i])
+      patch = [{ op: "replace", path: Keys.pointer([cx.part.collection]), value: Keys.toJson(reordered) }]
+    }
     const label = `Put ${cx.label} ${slotWhere(cx, after, before)}`
     out.push(
       fixed(
@@ -209,11 +241,12 @@ const orderNodes = <M>(cx: Context): Array<Node<M>> => {
  * and drawn bowed apart; a drag that makes one adds nothing a reader sees but a second copy.
  */
 const endNodes = <M>(cx: Context): Array<Node<M>> => {
+  if (cx.grab._tag !== "End") return []
   const out: Array<Node<M>> = []
   const [id, el] = [cx.own.info.id, cx.element]
   for (const r of cx.catalog.refs) {
     const field = r.at[0]
-    if (r.from !== cx.part.collection || !r.end || r.end !== cx.grab.end || r.at.length !== 1 || !field) continue
+    if (r.from !== cx.part.collection || r.end !== cx.grab.end || r.at.length !== 1 || !field) continue
     const other = cx.catalog.refs.find((q) => q.from === r.from && q.end && q.end !== r.end)?.at[0]
     const strip = (x: Rec) => ({ ...x, [id]: undefined, [field]: undefined })
     const [base, taken] = [strip(el), new Set<unknown>([el[field]])]
@@ -244,15 +277,25 @@ const directionOf = (rec: Rec, scene: Scene.Scene): string => {
   return typeof change?.value === "string" ? change.value : "TB"
 }
 
-/** The ids at the far end of the part's lines, where it is the line's `from`. */
-const successors = (cx: Context): Array<string> => {
-  const out: Array<string> = []
+/** Drawn boxes at the far end of the part's outgoing lines, resolving cross-collection edge target refs. */
+const successorBoxes = (cx: Context): Array<Box | undefined> => {
+  const out: Array<Box | undefined> = []
   for (const c of Keys.collsOf(cx.catalog)) {
     const [from, to] = c.ends ?? []
     if (from === undefined || to === undefined) continue
+    const fromRef = cx.catalog.refs.find((r) => r.from === c.key && r.end === "from")
+    if (fromRef !== undefined && !fromRef.to.includes(cx.part.collection)) continue
+    const toColls = cx.catalog.refs.find((r) => r.from === c.key && r.end === "to")?.to ?? [cx.part.collection]
     for (const e of Keys.elementsOf(cx.rec, c.key)) {
       const r = Keys.isRec(e) ? e : {}
-      if (r[from] === cx.part.id && typeof r[to] === "string") out.push(r[to])
+      const targetId = r[to]
+      if (r[from] !== cx.part.id || typeof targetId !== "string") continue
+      let box: Box | undefined
+      for (const collKey of toColls) {
+        box = cx.boxes.get(`${collKey}/${targetId}`)
+        if (box !== undefined) break
+      }
+      out.push(box ?? cx.boxes.get(`${cx.part.collection}/${targetId}`))
     }
   }
   return out
@@ -279,7 +322,7 @@ const layeredNodes = <M>(cx: Context, home: Box): Array<Node<M>> => {
   const across: "x" | "y" = flow === "y" ? "x" : "y"
   const sign = dir === "BT" || dir === "RL" ? -1 : 1
   const ownAt = boxMid(home, flow)
-  const ends = successors(cx).map((id) => cx.boxes.get(`${cx.part.collection}/${id}`))
+  const ends = successorBoxes(cx)
   const later = (b: number) =>
     sign * (b - ownAt) > 2 && ends.every((e) => e !== undefined && sign * (boxMid(e, flow) - b) > 2)
   const out: Array<Node<M>> = []
@@ -304,7 +347,10 @@ const layeredNodes = <M>(cx: Context, home: Box): Array<Node<M>> => {
         : `Move ${cx.label} to the rank of ${nameOf(cx.own, first?.j ?? 0)}, ${where}`
       const c = flow === "y" ? { x: pos, y: band.at } : { x: band.at, y: pos }
       out.push(
-        fixed(moveChoice(cx, `move:${band.at.toFixed(1)}:${s}`, label, rules, new Set(ord)), grabAt(cx, home, c))
+        fixed(
+          moveChoice(cx, `move:${band.at.toFixed(1)}:${s}`, label, rules, new Set(ord), "across"),
+          grabAt(cx, home, c)
+        )
       )
     }
   }
@@ -335,7 +381,7 @@ const sequenceNodes = <M>(cx: Context, home: Box, cells: boolean): Array<Node<M>
     const rules: Array<Layout.Rule> = [{ _tag: "Order", targets: ord, axis: "flow" }]
     out.push(
       fixed(
-        moveChoice(cx, `move:seq:${s}`, `Move ${cx.label} ${slotWhere(cx, prev, nxt)}`, rules, new Set(ord)),
+        moveChoice(cx, `move:seq:${s}`, `Move ${cx.label} ${slotWhere(cx, prev, nxt)}`, rules, new Set(ord), "flow"),
         grabAt(cx, home, c)
       )
     )
@@ -356,13 +402,7 @@ const pinNode = (cx: Context, home: Box): Core.VaryNode => {
         x: Math.round(x * 10) / 10,
         y: Math.round(y * 10) / 10
       }
-      return moveChoice(
-        cx,
-        `move:pin:${rule.x}:${rule.y}`,
-        `Move ${cx.label} to ${rule.x}, ${rule.y}`,
-        [rule],
-        new Set([cx.part.id])
-      )
+      return moveChoice(cx, `move:pin:${rule.x}:${rule.y}`, `Move ${cx.label} to ${rule.x}, ${rule.y}`, [rule])
     },
     constraint: ([x = 0, y = 0]) => [home.width / 2 - x, home.height / 2 - y],
     guess: ([x = 0, y = 0]) => grabAt(cx, home, { x, y })
@@ -373,7 +413,7 @@ const pinNode = (cx: Context, home: Box): Core.VaryNode => {
 const valueNode = (cx: Context): Core.VaryNode | undefined => {
   const field = cx.own.info.value
   const v0 = field === undefined ? undefined : cx.element[field]
-  if (field === undefined || typeof v0 !== "number" || cx.grab.end !== undefined) return undefined
+  if (field === undefined || typeof v0 !== "number" || cx.grab._tag === "End") return undefined
   return {
     _tag: "Vary",
     params: [v0],
@@ -417,7 +457,12 @@ const contextOf = (
     const elements = rec[key]
     if (info === undefined || shape === undefined || !Array.isArray(elements)) return undefined
     const keys = Keys.keysOf(elements, shape)
-    const c: Coll = { info, elements, keys, index: new Map(keys.map((k, i) => [k, i] as const)) }
+    // First-wins duplicate keys (matching `Keys.indexOf`).
+    const index = new Map<string, number>()
+    keys.forEach((k, idx) => {
+      if (!index.has(k)) index.set(k, idx)
+    })
+    const c: Coll = { info, elements, keys, index }
     cache.set(key, c)
     return c
   }
@@ -441,7 +486,7 @@ const contextOf = (
 
 const moveNodes = <M>(cx: Context, diagram: Draggable<M>): Core.VaryNode | Array<Node<M>> => {
   const home = cx.home
-  if (cx.own.info.role !== "node" || home === undefined || cx.grab.end !== undefined) return []
+  if (cx.own.info.role !== "node" || home === undefined || cx.grab._tag === "End") return []
   const eng = cx.scene.engine
   if (eng === "manual") return pinNode(cx, home)
   if (eng === "layered") return layeredNodes<M>(cx, home)

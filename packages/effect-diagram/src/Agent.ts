@@ -565,8 +565,8 @@ export const diff: (params: DiffParams) => Effect.Effect<DiffResult, never, Requ
 })
 
 /** A press at a part's centre, as the board tests whether a part moves. */
-const CENTRE = { u: 0.5, v: 0.5, end: undefined }
-const ENDS = [{ u: 0, v: 0, end: "from" }, { u: 0, v: 0, end: "to" }] as const
+const CENTRE: Core.Grab = { _tag: "Body", u: 0.5, v: 0.5 }
+const ENDS: ReadonlyArray<Core.Grab> = [{ _tag: "End", end: "from" }, { _tag: "End", end: "to" }]
 
 export const moves: (params: MovesParams) => Effect.Effect<MovesResult, never, Refs | Text.TextMetrics> =
   /*#__PURE__*/ Effect.fn("effect-diagram/Agent/moves")(function*(params) {

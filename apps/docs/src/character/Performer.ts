@@ -50,7 +50,6 @@ const rest = (end: State, from: number): Motion.Step => {
   const still = play({ _tag: "wait", ms: 1 }, end, { target: () => undefined } as unknown as Stage)
   return {
     _tag: "Overlay",
-    id: "rest",
     start: { _tag: "At", time: from },
     duration: 1,
     at: () => still.at(0),
@@ -62,7 +61,6 @@ const assemble = (steps: ReadonlyArray<Placed>, end: State, pending?: Pending): 
   const duration = steps.reduce((m, p) => Math.max(m, p.start + lengthOf(p)), 0)
   const overlays: Array<Motion.Step> = steps.map((p) => ({
     _tag: "Overlay",
-    id: `step-${p.index}`,
     start: { _tag: "At", time: p.start },
     duration: lengthOf(p),
     at: p.played.at,

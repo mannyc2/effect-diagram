@@ -20,13 +20,13 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
+import * as Dodge from "../../internal/dodge.ts"
+import * as D from "../../internal/draw.ts"
 import { counted, escape, keysOf } from "../../internal/keys.ts"
-import * as Looks from "../../internal/look.ts"
-import { type Keyed, styled } from "../../internal/order.ts"
+import * as K from "../../internal/order.ts"
 import * as Run from "../../internal/run.ts"
 import * as Scenes from "../../internal/scene.ts"
 import { nudge } from "../../internal/unhonored.ts"
-import type * as Look from "../../Look.ts"
 import type * as Problem from "../../Problem.ts"
 import type * as Scene from "../../Scene.ts"
 import type * as Text from "../../Text.ts"
@@ -34,9 +34,6 @@ import type { Wardley } from "./model.ts"
 
 type Node = Wardley["nodes"][number]
 type Pt = { x: number; y: number }
-/** A box as x, y, width and height; a line from x0, y0 to x1, y1. */
-type Box = readonly [number, number, number, number]
-type Line = readonly [number, number, number, number]
 type Spot = { readonly x: number; readonly top: number; readonly anchor: Scene.Text["anchor"] }
 
 const LINKS = { key: "links", id: "id", ends: ["from", "to"] as const }
@@ -44,35 +41,9 @@ const [R, SQUARE, PRESS, PAD, FORCE, HEAD, ARROW] = [6, 10, 24, 15, 60, 20, 7]
 const STAGES = ["Genesis", "Custom Built", "Product", "Commodity"]
 const RING = { build: "subtle", buy: "accentTint", outsource: "muted", market: "canvas" } as const
 const DASH = [5, 4]
-
-/** A polyline as straight cubic segments; closed for a shape. */
-const poly = (pts: ReadonlyArray<number>, closed = false): Scene.Outline => {
-  const out = [pts[0] ?? 0, pts[1] ?? 0]
-  for (let i = 2; i + 1 < pts.length; i += 2) Scenes.line(out, pts[i] ?? 0, pts[i + 1] ?? 0)
-  if (closed) Scenes.line(out, pts[0] ?? 0, pts[1] ?? 0)
-  return { points: out, closed }
-}
-
 const nameOf = (n: Node) => n.label ?? n.id
-
 /** The words' own box inside their halo's. */
-const bare = (b: Box): Box => [b[0] + 3, b[1] + 1, b[2] - 6, b[3] - 2]
-
-const meets = (a: Box, b: Box) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3]
-
-/** Whether a line passes through a box (Liang-Barsky). */
-const crosses = ([x0, y0, x1, y1]: Line, [l, t, w, h]: Box): boolean => {
-  const [dx, dy] = [x1 - x0, y1 - y0]
-  let [lo, hi] = [0, 1]
-  for (const [d, q] of [[-dx, x0 - l], [dx, l + w - x0], [-dy, y0 - t], [dy, t + h - y0]] as const) {
-    if (d === 0) {
-      if (q < 0) return false
-    } else if (d < 0) lo = Math.max(lo, q / d)
-    else hi = Math.min(hi, q / d)
-    if (lo > hi) return false
-  }
-  return true
-}
+const bare = (b: D.Box): D.Box => [b[0] + 3, b[1] + 1, b[2] - 6, b[3] - 2]
 
 /** Alt text: the title, the count, the anchors, then each component with where it sits. */
 export const describe = (model: Wardley): string => {
@@ -94,23 +65,18 @@ export const describe = (model: Wardley): string => {
 /** What one plot draws with: its marks so far, measuring, its fonts and its scale. */
 const canvas = (model: Wardley, context: Diagram.Context, plotW: number, naturalW: number) => {
   const m = context.look.metrics
-  const font = (step: keyof Look.Metrics["type"], weight?: number): Text.Font => {
-    const t = m.type[step]
-    return { ...m.font, size: t.size, lineHeight: t.line / t.size, weight: weight ?? t.weight }
-  }
   const wrap = plotW < naturalW ? Math.max(64, Math.min(120, plotW / 2)) : undefined
   const plotH = ((model.size?.height ?? 600) - 96) * Math.max(0.75, plotW / naturalW)
-  const marks: Array<Scene.Mark> = []
+  const [marks, late, problems]: [Array<Scene.Mark>, Array<Scene.Mark>, Array<Problem.Problem>] = [[], [], []]
+  const [blocked, lines, solid]: [
+    Array<D.Box>,
+    Array<Dodge.Seg>,
+    Array<{ readonly owner?: string; readonly box: D.Box }>
+  ] = [[], [], []]
   const points: Record<string, Scene.Point> = {}
-  const problems: Array<Problem.Problem> = []
-  const late: Array<Scene.Mark> = []
-  // What words keep clear of: the halos of words already placed, the lines, and the marks (with the node they draw).
-  const blocked: Array<Box> = []
-  const lines: Array<Line> = []
-  const solid: Array<{ readonly owner?: string; readonly box: Box }> = []
   const add = (mark: Scene.Mark) => void marks.push(mark)
-  /** Words whose box's top is at `top`. */
-  const text = (
+  const box = (text: string, f: Text.Font, maxWidth = wrap) => D.wrapWhole(context.measure, text, f, maxWidth)
+  const put = (
     id: string,
     part: string | undefined,
     role: Scene.Role,
@@ -120,31 +86,7 @@ const canvas = (model: Wardley, context: Diagram.Context, plotW: number, natural
     top: number,
     anchor: Scene.Text["anchor"],
     fill = "text"
-  ): Scene.Text => ({
-    _tag: "Text",
-    id,
-    role,
-    part,
-    x,
-    y: top + b.ascent,
-    lines: b.lines,
-    widths: b.widths,
-    font: f,
-    anchor,
-    paint: { fill }
-  })
-  /** Words measured, wrapped at `maxWidth` but never cut: the widest word sets the least width. */
-  const box = (text: string, f: Text.Font, maxWidth = wrap): Text.Box => {
-    const t = context.measure({ text, font: f, maxWidth })
-    if (maxWidth === undefined || t.lines.length < 2) return t
-    const most = Math.max(...text.split(/\s+/).map((w) => context.measure({ text: w, font: f }).width))
-    return most <= maxWidth ? t : context.measure({ text, font: f, maxWidth: most })
-  }
-  /** The canvas halo's box round words at `x` (by `anchor`) whose top is at `top`. */
-  const back = (b: Text.Box, x: number, top: number, anchor: Scene.Text["anchor"]): Box => {
-    const left = anchor === "middle" ? x - b.width / 2 : anchor === "end" ? x - b.width : x
-    return [left - 3, top - 1, b.width + 6, b.height + 2]
-  }
+  ) => add(D.text(id, part, role, b, f, [x, top], fill, anchor))
   return {
     model,
     marks,
@@ -152,57 +94,48 @@ const canvas = (model: Wardley, context: Diagram.Context, plotW: number, natural
     blocked,
     lines,
     solid,
-    back,
-    /**
-     * What words whose halo is the box `b` cover: past the axes, a line or a mark not `own`'s under the halo, other
-     * words under the words themselves; 0 where they are clear.
-     */
-    clash: (b: Box, own?: string) =>
-      (b[0] < 0 || b[1] + b[3] > plotH ? 1 : 0) + lines.filter((l) => crosses(l, b)).length +
-      solid.filter((o) => o.owner !== own && meets(o.box, b)).length +
-      blocked.filter((o) => meets(bare(o), bare(b))).length,
+    back: D.textBox,
+    clash: (b: D.Box, own?: string) =>
+      (b[0] < 0 || b[1] + b[3] > plotH ? 1 : 0) + lines.filter((l) => Dodge.crosses(l, b)).length +
+      solid.filter((o) => o.owner !== own && Dodge.meets(o.box, b)).length +
+      blocked.filter((o) => Dodge.meets(bare(o), bare(b))).length,
     points,
     problems,
     add,
     plotW,
     plotH,
     wrap,
-    fonts: { cap: font("caption"), body: font("body"), bold: font("caption", 600), strong: font("label", 600) },
+    fonts: {
+      cap: D.fontOf(m, "caption"),
+      body: D.fontOf(m, "body"),
+      bold: D.fontOf(m, "caption", 600),
+      strong: D.fontOf(m, "label", 600)
+    },
     edge: { stroke: "edge", strokeWidth: m.stroke.border },
     X: (e: number) => (e / 100) * plotW,
     Y: (v: number) => plotH - (v / 100) * plotH,
     box,
-    put: (...args: Parameters<typeof text>) => add(text(...args)),
-    /** Words on a canvas halo, painted after every line so that a line under them is hidden there. */
-    halo: (...args: Parameters<typeof text>) => {
-      const t = text(...args)
-      const box = back(args[3], args[5], args[6], t.anchor)
-      blocked.push(box)
-      late.push({
-        _tag: "Rect",
-        id: `${t.id}#back`,
-        role: "label",
-        part: t.part,
-        x: box[0],
-        y: box[1],
-        width: box[2],
-        height: box[3],
-        radius: 3,
-        paint: { fill: "canvas" }
-      }, t)
-    },
-    path: (id: string, part: string | undefined, role: Scene.Role, pts: Array<number>, paint: Scene.Paint) =>
-      add({ _tag: "Path", id, role, part, outline: poly(pts), paint }),
-    ring: (id: string, part: string, role: Scene.Role, x: number, y: number, r: number, paint: Scene.Paint) =>
-      add({ _tag: "Ellipse", id, role, part, cx: x, cy: y, rx: r, ry: r, paint }),
-    rect: (
+    put,
+    halo: (
       id: string,
       part: string | undefined,
       role: Scene.Role,
-      b: readonly [number, number, number, number],
-      paint: Scene.Paint,
-      radius?: number
-    ) => add({ _tag: "Rect", id, role, part, x: b[0], y: b[1], width: b[2], height: b[3], radius, paint })
+      b: Text.Box,
+      f: Text.Font,
+      x: number,
+      top: number,
+      anchor: Scene.Text["anchor"],
+      fill = "text"
+    ) => {
+      blocked.push(D.textBox(b, x, top, anchor))
+      late.push(...D.halo(id, part, b, f, [x, top], { role, fill, anchor }))
+    },
+    path: (id: string, part: string | undefined, role: Scene.Role, pts: ReadonlyArray<number>, paint: Scene.Paint) =>
+      add(D.path(id, role, part, D.poly(pts), paint)),
+    ring: (id: string, part: string, role: Scene.Role, x: number, y: number, r: number, paint: Scene.Paint) =>
+      add(D.circle(id, role, part, x, y, r, paint)),
+    rect: (id: string, part: string | undefined, role: Scene.Role, b: D.Box, paint: Scene.Paint, radius = 0) =>
+      add(D.rect(id, role, part, b, paint, radius))
   }
 }
 type Canvas = ReturnType<typeof canvas>
@@ -286,12 +219,11 @@ type Places = ReturnType<typeof places>
 
 /** The first spot where words `t` cover nothing, else the one that covers least, and whether that one covers aught. */
 const settle = (c: Canvas, t: Text.Box, spots: ReadonlyArray<Spot>, own?: string): readonly [Spot, boolean] => {
-  let [best, least] = [spots[0] ?? { x: 0, top: 0, anchor: "start" as const }, Infinity]
-  for (const spot of spots) {
-    const n = c.clash(c.back(t, spot.x, spot.top, spot.anchor), own)
-    if (n < least) [best, least] = [spot, n]
-    if (n === 0) break
-  }
+  const [best, least] = Dodge.cheapest(
+    spots,
+    (spot) => c.clash(c.back(t, spot.x, spot.top, spot.anchor), own),
+    { x: 0, top: 0, anchor: "start" as const }
+  )
   return [best, least > 0]
 }
 
@@ -366,11 +298,7 @@ const arrow = (
   ux: number,
   uy: number,
   fill: string
-) => {
-  const [bx, by, nx, ny] = [x - ux * ARROW, y - uy * ARROW, (-uy * ARROW) / 2, (ux * ARROW) / 2]
-  const outline = poly([x, y, bx + nx, by + ny, bx - nx, by - ny], true)
-  c.add({ _tag: "Path", id, role, part, outline, paint: { fill } })
-}
+) => c.add(D.arrowHead(id, part, role, x, y, ux, uy, ARROW, fill))
 
 /** Where it is heading: a dashed arrow in the accent to a ring there. */
 const heading = (c: Canvas, p: Places, n: Node, x: number, y: number, part: string, evolve: number) => {
@@ -401,7 +329,7 @@ const dot = (c: Canvas, p: Places, n: Node, x: number, y: number, part: string) 
   if (n.sourcing === "market") {
     const [t, bx] = [1.2 * R, 1.2 * R * Math.cos(Math.PI / 6)]
     const tri = [x, y - t, x - bx, y + t / 2, x + bx, y + t / 2]
-    c.add({ _tag: "Path", id: `${part}#market`, role: "decoration", part, outline: poly(tri, true), paint: edge })
+    c.add({ _tag: "Path", id: `${part}#market`, role: "decoration", part, outline: D.outline(tri, true), paint: edge })
     for (let i = 0; i < 3; i++) {
       c.ring(`${part}#market-${i}`, part, "decoration", tri[2 * i] ?? 0, tri[2 * i + 1] ?? 0, 0.7 * R, {
         fill: "canvas",
@@ -544,7 +472,7 @@ const extras = (c: Canvas, legend: number) => {
     const [a, b] = [half / 2, half]
     const shape = [tail, y - a, neck, y - a, neck, y - b, tip, y, neck, y + b, neck, y + a, tail, y + a]
     const paint = on ? { fill: "accentTint", stroke: "accentLine" } : { fill: "subtle", stroke: "border" }
-    c.add({ _tag: "Path", id: part, role: "node", part, outline: poly(shape, true), paint })
+    c.add({ _tag: "Path", id: part, role: "node", part, outline: D.outline(shape, true), paint })
     const t = box(f.name, fonts.bold, 160)
     c.halo(`${part}#label`, part, "label", t, fonts.bold, x + FORCE / 2, y + half + 4, "middle")
     c.points[part] = { x: x + FORCE / 2, y }
@@ -576,20 +504,13 @@ const plot = (model: Wardley, context: Diagram.Context, plotW: number, naturalW:
   }
   const fixed = (k: Scene.Mark) => /#(pipeline|through)$/.test(k.id)
   const moved = nudge("wardley", context, c, { parts, ends, fixed })
-  return { ...c, marks: moved.marks, points: moved.points, layout: moved.problems }
+  return { ...c, parts, marks: moved.marks, points: moved.points, layout: moved.problems }
 }
 
 export const drawing: Diagram.Drawing<Wardley> = (model, context) => {
-  const m = context.look.metrics
-  const room = context.width
-  const margin = room !== undefined && room < 480 ? m.space.margin.narrow : m.space.margin.wide / 2
+  const [m, room] = [context.look.metrics, context.width]
+  const margin = D.marginOf(m, room)
   const natural = (model.size?.width ?? 900) - 96
-  const t = m.type.title
-  const head: Text.Font = { ...m.font, size: t.size, lineHeight: t.line / t.size, weight: t.weight }
-  const most = room === undefined ? undefined : room - 2 * margin
-  const title = model.title ? context.measure({ text: model.title, font: head, maxWidth: most }) : undefined
-  // Drawn at its size; where that hangs over the room, the plot gives up the width it lacks, by the share of the
-  // drawing's width that moves with the plot's (the last pass's ratio).
   let [plotW, c, slope] = [natural, plot(model, context, natural, natural), 1]
   let b = Scenes.bounds(c.marks)
   for (let pass = 0; pass < 5 && room !== undefined; pass++) {
@@ -601,64 +522,21 @@ export const drawing: Diagram.Drawing<Wardley> = (model, context) => {
     slope = Math.min(1, Math.max(0.25, (nb.width - b.width) / (plotW - next)))
     ;[plotW, c] = [next, nc]
   }
-  const top = margin + (title === undefined ? 0 : title.height + 12)
-  const width = Math.max(b.width, title?.width ?? 0) + 2 * margin
-  const empty = Scenes.empty(width, top + b.height + margin)
-  const look = looked(model, context.look)
-  const base = Scenes.translate({ ...empty, marks: look.paint(c.marks), points: c.points }, {
-    x: margin - b.x,
-    y: top - b.y
-  })
-  const heading: ReadonlyArray<Scene.Mark> = title === undefined ? [] : [{
-    _tag: "Text",
-    id: "title",
-    role: "title",
-    x: margin,
-    y: margin + title.ascent,
-    lines: title.lines,
-    widths: title.widths,
-    font: head,
-    anchor: "start",
-    paint: { fill: "text" }
-  }]
-  return Run.done({
-    ...base,
-    type: "wardley",
-    title: model.title ?? "",
+  const look = K.styled(
+    context.look,
+    "wardley",
+    () => c.parts,
+    model.look?.rules,
+    /^#dot$/,
+    /#(head|tail|evolve-head)$/
+  )
+  return Run.done(D.frameScene("wardley", m, context.measure, room, margin, b, look.paint(c.marks), {
+    title: model.title,
     description: model.description ?? describe(model),
-    marks: [...heading, ...base.marks],
+    points: c.points,
     layout: c.layout,
-    fit: { ...base.fit, problems: [...c.problems, ...look.problems] }
-  })
-}
-
-/**
- * The look's rules on each part's marks: a component's dot takes fill, stroke, strokeWidth, dash and opacity, its lines
- * (a link, the evolve arrow) all but fill and an arrowhead the stroke as its fill, its words `color`; `hidden` leaves
- * the part out but keeps its place; what else a rule sets is said `unhonored`.
- */
-const looked = (model: Wardley, look: Look.Look) => {
-  const at = (key: string, list: ReadonlyArray<unknown>) =>
-    keysOf(list, { key, id: "id" }).map((k, i) => [key, k, list[i], `${key}/${k}`] as const)
-  const keyed: Keyed = [
-    ...model.nodes.map((n) => ["nodes", n.id, n, `nodes/${n.id}`] as const),
-    ...keysOf(model.links, LINKS).map((k, i) => ["links", k, model.links[i], `links/${k}`] as const),
-    ...at("notes", model.notes ?? []),
-    ...at("annotations", model.annotations ?? []),
-    ...at("forces", model.forces ?? [])
-  ]
-  const kit = styled(look, "wardley", () => keyed, model.look?.rules, /^#dot$/)
-  const [style, parts] = [Looks.styler(look, "wardley"), new Map(keyed.map(([c, k, e, n]) => [n, [c, k, e] as const]))]
-  const head = (k: Scene.Mark): Scene.Mark => {
-    const at = k.part === undefined || !/#(head|tail|evolve-head)$/.test(k.id) ? undefined : parts.get(k.part)
-    const stroke = at === undefined ? undefined : style(...at, k.role).stroke
-    return stroke === undefined ? k : { ...k, paint: { ...k.paint, fill: stroke } }
-  }
-  const any = Looks.rulesOf(look, "wardley").some((r) => r.when.state === undefined)
-  return {
-    paint: (marks: ReadonlyArray<Scene.Mark>) => (any ? kit.paint(marks).map(head) : marks),
-    problems: kit.problems
-  }
+    fitProblems: [...c.problems, ...look.problems]
+  }))
 }
 
 /** One form: the plot gives up the width the room lacks, so the ladder lays it out once. */

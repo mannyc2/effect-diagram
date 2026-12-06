@@ -4,18 +4,18 @@ accentTint #eff4fd #1a2438
 canvas #ffffff #111418
 edge #565e69 #989fa8
 text #1a2028 #eceff2
-lines/f1 Path 26 60 26 60 26 61 26 61 26 61 26 83 26 83 26 85.3 28.8 88 31 88 32.7 88 34.3 88 36 88 fill=none stroke=edge strokeWidth=1.5
-lines/f2 Path 26 60 26 60 26 61 26 61 26 61 26 200 26 200 26 202.3 28.8 205 31 205 32.7 205 34.3 205 36 205 fill=none stroke=edge strokeWidth=1.5
-lines/f3 Path 26 60 26 60 26 61 26 61 26 61 26 297 26 297 26 299.3 28.8 302 31 302 32.7 302 34.3 302 36 302 fill=none stroke=edge strokeWidth=1.5
-lines/f4 Path 26 60 26 60 26 61 26 61 26 61 26 394 26 394 26 396.3 28.8 399 31 399 32.7 399 34.3 399 36 399 fill=none stroke=edge strokeWidth=1.5
-lines/f5 Path 26 60 26 60 26 61 26 61 26 61 26 491 26 491 26 493.3 28.8 496 31 496 32.7 496 34.3 496 36 496 fill=none stroke=edge strokeWidth=1.5
-lines/f6 Path 26 60 26 60 26 61 26 61 26 61 26 588 26 588 26 590.3 28.8 593 31 593 32.7 593 34.3 593 36 593 fill=none stroke=edge strokeWidth=1.5
-lines/c1 Path 46 110 46 110 46 111 46 111 46 111 46 140 46 140 46 142.3 48.8 145 51 145 52.7 145 54.3 145 56 145 fill=none stroke=edge strokeWidth=1.5
-lines/c2 Path 46 227 46 227 46 228 46 228 46 228 46 247 46 247 46 249.3 48.8 252 51 252 52.7 252 54.3 252 56 252 fill=none stroke=edge strokeWidth=1.5
-lines/c3 Path 46 324 46 324 46 325 46 325 46 325 46 344 46 344 46 346.3 48.8 349 51 349 52.7 349 54.3 349 56 349 fill=none stroke=edge strokeWidth=1.5
-lines/c4 Path 46 421 46 421 46 422 46 422 46 422 46 441 46 441 46 443.3 48.8 446 51 446 52.7 446 54.3 446 56 446 fill=none stroke=edge strokeWidth=1.5
-lines/c5 Path 46 518 46 518 46 519 46 519 46 519 46 538 46 538 46 540.3 48.8 543 51 543 52.7 543 54.3 543 56 543 fill=none stroke=edge strokeWidth=1.5
-lines/c6 Path 46 615 46 615 46 616 46 616 46 616 46 635 46 635 46 637.3 48.8 640 51 640 52.7 640 54.3 640 56 640 fill=none stroke=edge strokeWidth=1.5
+lines/f1 Path 26 60 26 60 26 61 26 61 26 61 26 83 26 83 26 85.2 28.8 88 31 88 32.7 88 34.3 88 36 88 fill=none stroke=edge strokeWidth=1.5
+lines/f2 Path 26 60 26 60 26 61 26 61 26 61 26 200 26 200 26 202.2 28.8 205 31 205 32.7 205 34.3 205 36 205 fill=none stroke=edge strokeWidth=1.5
+lines/f3 Path 26 60 26 60 26 61 26 61 26 61 26 297 26 297 26 299.2 28.8 302 31 302 32.7 302 34.3 302 36 302 fill=none stroke=edge strokeWidth=1.5
+lines/f4 Path 26 60 26 60 26 61 26 61 26 61 26 394 26 394 26 396.2 28.8 399 31 399 32.7 399 34.3 399 36 399 fill=none stroke=edge strokeWidth=1.5
+lines/f5 Path 26 60 26 60 26 61 26 61 26 61 26 491 26 491 26 493.2 28.8 496 31 496 32.7 496 34.3 496 36 496 fill=none stroke=edge strokeWidth=1.5
+lines/f6 Path 26 60 26 60 26 61 26 61 26 61 26 588 26 588 26 590.2 28.8 593 31 593 32.7 593 34.3 593 36 593 fill=none stroke=edge strokeWidth=1.5
+lines/c1 Path 46 110 46 110 46 111 46 111 46 111 46 140 46 140 46 142.2 48.8 145 51 145 52.7 145 54.3 145 56 145 fill=none stroke=edge strokeWidth=1.5
+lines/c2 Path 46 227 46 227 46 228 46 228 46 228 46 247 46 247 46 249.2 48.8 252 51 252 52.7 252 54.3 252 56 252 fill=none stroke=edge strokeWidth=1.5
+lines/c3 Path 46 324 46 324 46 325 46 325 46 325 46 344 46 344 46 346.2 48.8 349 51 349 52.7 349 54.3 349 56 349 fill=none stroke=edge strokeWidth=1.5
+lines/c4 Path 46 421 46 421 46 422 46 422 46 422 46 441 46 441 46 443.2 48.8 446 51 446 52.7 446 54.3 446 56 446 fill=none stroke=edge strokeWidth=1.5
+lines/c5 Path 46 518 46 518 46 519 46 519 46 519 46 538 46 538 46 540.2 48.8 543 51 543 52.7 543 54.3 543 56 543 fill=none stroke=edge strokeWidth=1.5
+lines/c6 Path 46 615 46 615 46 616 46 616 46 616 46 635 46 635 46 637.2 48.8 640 51 640 52.7 640 54.3 640 56 640 fill=none stroke=edge strokeWidth=1.5
 effect Rect 16 16 166 44 r22 fill=accentTint stroke=accentLine strokeWidth=1
 causes/f1 Rect 36 66 185 44 fill=canvas
 causes/c1 Rect 56 113 157 64 fill=canvas

@@ -1,14 +1,18 @@
 /**
  * What flat engines and the composer share: rule targets as node indexes, sizes with `Size` rules, pins, `Order`
- * slots, and plain routes between placed boxes that honour `Port` sides. Plain: no Schema, no Effect.
+ * slots, cycle-free `groupTree`, `dirTransform`, `recallAxes`, and plain routes that honour `Port` sides.
  */
 import type * as Layout from "../Layout.ts"
+import { rounded, straight } from "./geom.ts"
 import * as Run from "./run.ts"
+
+export { rounded, straight }
 
 type Graph = Layout.Graph
 type Placed = Layout.Placed
 type Rule = Layout.Rule
 export type Pin = Extract<Rule, { readonly _tag: "Pin" }>
+export type GroupRule = Extract<Rule, { readonly _tag: "Group" }>
 /** A box as its centre and size: cx, cy, width, height. */
 export type Box = readonly [number, number, number, number]
 /** A point on a box's border and the direction a line leaves it by: x, y, dx, dy. */
@@ -20,6 +24,18 @@ export const NONE: Float64Array = /*#__PURE__*/ new Float64Array(0)
 /** Plain typed-array read defaulting to 0. */
 export const v = (a: ArrayLike<number>, i: number): number => a[i] ?? 0
 
+/** Exhaustiveness helper for `_tag` switches (zero runtime overhead, no exceptions). */
+export const absurd = (x: never): never => x
+
+/** Flow axis flags for a layout direction. */
+export const dirTransform = (
+  dir: Layout.Direction
+): { readonly tb: boolean; readonly sign: 1 | -1; readonly flip: boolean } => ({
+  tb: dir === "TB" || dir === "BT",
+  sign: dir === "TB" || dir === "LR" ? 1 : -1,
+  flip: dir === "BT" || dir === "RL"
+})
+
 /** Appends `value` to `map.get(key)`, creating the bucket on first use. */
 export const pushMap = <K, V>(map: Map<K, Array<V>>, key: K, value: V): void => {
   const list = map.get(key)
@@ -30,15 +46,13 @@ export const pushMap = <K, V>(map: Map<K, Array<V>>, key: K, value: V): void => 
 /** Adds `dx` to every x and `dy` to every y of a flat array of points (`stride` 1 adds `dx` to every value). */
 export const moveFlat = (a: Float64Array, dx: number, dy: number, stride = 2): void => {
   for (let i = 0; i < a.length; i += stride) {
-    a[i] = (a[i] ?? 0) + dx
-    if (stride > 1) a[i + 1] = (a[i + 1] ?? 0) + dy
+    a[i] = v(a, i) + dx
+    if (stride > 1) a[i + 1] = v(a, i + 1) + dy
   }
 }
 
-const isIds = (t: Layout.Targets): t is ReadonlyArray<string> => Array.isArray(t)
-
 /** A rule's target ids. The caller expanded selectors to ids already, so a selector here names only its `ids`. */
-export const targetIds = (t: Layout.Targets): ReadonlyArray<string> => (isIds(t) ? t : t.ids ?? [])
+export const targetIds = (t: Layout.Targets): ReadonlyArray<string> => ("length" in t ? t : t.ids ?? [])
 
 /** Node index by id. */
 export const indexOf = (graph: Graph): Map<string, number> =>
@@ -68,20 +82,99 @@ export const ordered = (graph: Graph, index: ReadonlyMap<string, number>): Array
   return seq
 }
 
+/** Cycle-broken group hierarchy, ancestor chains (innermost first, ending with `""`), and inherited directions. */
+export const groupTree = (graph: Graph, nodeIx: ReadonlyMap<string, number>) => {
+  const groupIx = new Map(graph.groups.map((g, i) => [g.id, i] as const))
+  const parentOf = new Map<string, string>()
+  for (const g of graph.groups) {
+    if (g.parent !== undefined && groupIx.has(g.parent) && g.parent !== g.id) parentOf.set(g.id, g.parent)
+  }
+  for (const g of graph.groups) {
+    const seen = new Set([g.id])
+    for (let at = parentOf.get(g.id); at !== undefined; at = parentOf.get(at)) {
+      if (seen.has(at)) {
+        parentOf.delete(g.id)
+        break
+      }
+      seen.add(at)
+    }
+  }
+  const groupRules = new Map<string, GroupRule>()
+  for (const r of graph.rules) if (r._tag === "Group") groupRules.set(r.group, r)
+  const containerOf = (id: string): string => {
+    const ni = nodeIx.get(id)
+    if (ni === undefined) return parentOf.get(id) ?? ""
+    const g = graph.nodes[ni]?.group
+    return g !== undefined && groupIx.has(g) ? g : ""
+  }
+  const chains = new Map<string, Array<string>>()
+  const chainOf = (id: string): ReadonlyArray<string> => {
+    const cached = chains.get(id)
+    if (cached !== undefined) return cached
+    const out: Array<string> = []
+    chains.set(id, out)
+    for (let c = containerOf(id); out.length <= graph.groups.length + 1; c = parentOf.get(c) ?? "") {
+      out.push(c)
+      if (c === "") break
+    }
+    return out
+  }
+  const directionOf = (g: string): Layout.Direction =>
+    g === "" ? graph.direction : groupRules.get(g)?.direction ?? directionOf(parentOf.get(g) ?? "")
+  return { groupIx, parentOf, groupRules, containerOf, chainOf, directionOf }
+}
+
+/** Propagates known coordinate seeds to unknown nodes over undirected index pairs via neighbor averaging. */
+export const recallAxes = (
+  n: number,
+  pairs: ReadonlyArray<readonly [number, number]>,
+  known: (u: number) => boolean,
+  axes: ReadonlyArray<Float64Array>,
+  rounds = 2
+): void => {
+  const [sums, count] = [axes.map(() => new Float64Array(n)), new Int32Array(n)]
+  const add = (u: number, o: number) => {
+    if (Number.isNaN(axes[0]?.[o] ?? NaN)) return
+    for (let a = 0; a < axes.length; a++) {
+      const sa = sums[a]
+      if (sa !== undefined) sa[u] = v(sa, u) + v(axes[a] ?? NONE, o)
+    }
+    count[u] = v(count, u) + 1
+  }
+  for (let pass = 0; pass < rounds; pass++) {
+    for (const sa of sums) sa.fill(0)
+    count.fill(0)
+    for (const [a, b] of pairs) {
+      add(a, b)
+      add(b, a)
+    }
+    for (let u = 0; u < n; u++) {
+      const k = v(count, u)
+      if (known(u) || k === 0) continue
+      for (let a = 0; a < axes.length; a++) {
+        const ax = axes[a]
+        if (ax !== undefined) ax[u] = v(sums[a] ?? NONE, u) / k
+      }
+    }
+  }
+}
+
 const MOST = 2 ** 16
+
+/** Clamps a size into SVG-safe `0..65,536` px. */
+export const clampSize = (n: number): number => (Number.isFinite(n) ? Math.min(MOST, Math.max(0, n)) : 0)
 
 /** Each node's size with `Size` rules applied, each kept within 0..65,536 px. */
 export const sizes = (graph: Graph, index: ReadonlyMap<string, number>): { w: Float64Array; h: Float64Array } => {
   const w = Float64Array.from(graph.nodes, (node) => node.width)
   const h = Float64Array.from(graph.nodes, (node) => node.height)
-  const fit = (n: number) => Math.min(MOST, Math.max(0, n))
   for (const r of graph.rules) {
     if (r._tag !== "Size") continue
     for (const i of members(r.targets, index)) {
-      if (r.width !== undefined) w[i] = fit(r.width)
-      if (r.minWidth !== undefined) w[i] = fit(Math.max(v(w, i), r.minWidth))
-      if (r.height !== undefined) h[i] = fit(r.height)
-      if (r.aspect !== undefined) h[i] = fit(v(w, i) / r.aspect)
+      if (r.width !== undefined) w[i] = clampSize(r.width)
+      if (r.minWidth !== undefined) w[i] = clampSize(Math.max(v(w, i), r.minWidth))
+      if (r.height !== undefined) h[i] = clampSize(r.height)
+      if (r.aspect !== undefined && r.aspect > 0) h[i] = clampSize(v(w, i) / r.aspect)
     }
   }
   return { w, h }
@@ -92,41 +185,6 @@ export const pinsOf = (graph: Graph): Map<string, Pin> => {
   const out = new Map<string, Pin>()
   for (const r of graph.rules) if (r._tag === "Pin") out.set(r.part, r)
   return out
-}
-
-/** A straight line as one cubic segment. */
-export const straight = (x0: number, y0: number, x1: number, y1: number): Float64Array => {
-  const dx = (x1 - x0) / 3
-  const dy = (y1 - y0) / 3
-  return Float64Array.of(x0, y0, x0 + dx, y0 + dy, x0 + 2 * dx, y0 + 2 * dy, x1, y1)
-}
-
-/** A polyline as a chain of cubics: straight runs, corners rounded with `radius`. */
-export const rounded = (pts: ReadonlyArray<readonly [number, number]>, radius: number): Float64Array => {
-  let [cx, cy] = pts[0] ?? [0, 0]
-  const out: Array<number> = [cx, cy]
-  const line = (x: number, y: number) => {
-    const [dx, dy] = [(x - cx) / 3, (y - cy) / 3]
-    out.push(cx + dx, cy + dy, cx + 2 * dx, cy + 2 * dy, x, y)
-    ;[cx, cy] = [x, y]
-  }
-  for (let i = 1; i < pts.length; i++) {
-    const [px, py] = pts[i] ?? [0, 0]
-    const next = pts[i + 1]
-    if (next === undefined) {
-      line(px, py)
-      break
-    }
-    const [l0, l1] = [Math.hypot(px - cx, py - cy), Math.hypot(next[0] - px, next[1] - py)]
-    if (l0 < 1e-9 || l1 < 1e-9) continue
-    const [d0x, d0y, d1x, d1y] = [(px - cx) / l0, (py - cy) / l0, (next[0] - px) / l1, (next[1] - py) / l1]
-    const r = Math.min(radius, l0 / 2, l1 / 2)
-    line(px - d0x * r, py - d0y * r)
-    const [qx, qy] = [px + d1x * r, py + d1y * r]
-    out.push(cx + d0x * r * 0.55, cy + d0y * r * 0.55, qx - d1x * r * 0.55, qy - d1y * r * 0.55, qx, qy)
-    ;[cx, cy] = [qx, qy]
-  }
-  return Float64Array.from(out)
 }
 
 /** The middle of the side of a box that faces `(tx, ty)`, and the way out of it. */
@@ -203,7 +261,8 @@ export const routeAll = (
   y: Float64Array,
   w: Float64Array,
   h: Float64Array,
-  keep: (k: number) => boolean = () => true
+  keep: (k: number) => boolean = () => true,
+  dirOf: (i: number) => Layout.Direction = () => graph.direction
 ): Array<Float64Array> => {
   const sides = portSides(graph)
   return graph.edges.map((e, k) => {
@@ -212,10 +271,9 @@ export const routeAll = (
     const [ax, ay, aw, ah] = [v(x, a), v(y, a), v(w, a), v(h, a)]
     if (a === b) return loop(ax, ay, aw, ah)
     const [bx, by, bw, bh] = [v(x, b), v(y, b), v(w, b), v(h, b)]
-    const [sa, sb] = [sides.get(`${e.id}\u0000from`), sides.get(`${e.id}\u0000to`)]
     return link(
-      portEnd(ax, ay, aw, ah, bx, by, sa, graph.direction),
-      portEnd(bx, by, bw, bh, ax, ay, sb, graph.direction)
+      portEnd(ax, ay, aw, ah, bx, by, sides.get(`${e.id}\u0000from`), dirOf(a)),
+      portEnd(bx, by, bw, bh, ax, ay, sides.get(`${e.id}\u0000to`), dirOf(b))
     )
   })
 }
@@ -224,7 +282,7 @@ export const routeAll = (
 export const withRoutes = (graph: Graph, placed: Placed): Placed => {
   if (graph.edges.every((_, k) => (placed.routes[k]?.length ?? 0) >= 4)) return placed
   const index = indexOf(graph)
-  const { h, w } = sizes({ ...graph, rules: [] }, index)
+  const { h, w } = sizes(graph, index)
   const fill = routeAll(graph, index, placed.x, placed.y, w, h)
   return {
     ...placed,
@@ -246,13 +304,12 @@ export const misaligned = (
   const out: Array<Rule> = []
   for (const r of graph.rules) {
     if (r._tag !== "Align") continue
-    const [at, extent] = r.axis === "x" ? [x, size.w] : [y, size.h]
+    const [at, ext] = r.axis === "x" ? [x, size.w] : [y, size.h]
     const side = r.at === "start" ? -0.5 : r.at === "end" ? 0.5 : 0
     let [lo, hi] = [Infinity, -Infinity]
     for (const i of members(r.targets, index)) {
-      const p = v(at, i) + side * v(extent, i)
-      lo = Math.min(lo, p)
-      hi = Math.max(hi, p)
+      const p = v(at, i) + side * v(ext, i)
+      ;[lo, hi] = [Math.min(lo, p), Math.max(hi, p)]
     }
     if (hi - lo > 0.5) out.push(r)
   }

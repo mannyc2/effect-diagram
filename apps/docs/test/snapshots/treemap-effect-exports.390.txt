@@ -4,14 +4,14 @@ canvas #ffffff #111418
 subtle #f5f7f9 #161a1f
 text #1a2028 #eceff2
 text2 #535c66 #b5bbc2
-tint-068knoi #ebebeb #0c0e11
-tint-06j9klz #deedf5 #0c2e43
-tint-0gjj9rp #d8eefa #1c2e39
-tint-0s3zp20 #f5e6ee #352733
-tint-1fei45f #fbf7c6 #2c2d1d
-tint-1j9zzmq #f9e9c4 #332a14
-tint-1ut3q2f #f9e7d9 #3e2512
-tint-1w3a7di #d6efe9 #0d312b
+tint-13zj7j7 #ebebeb #0c0e11
+tint-13znr4e #deedf5 #0c2e43
+tint-13zq1vv #d6efe9 #0d312b
+tint-16gy4ne #d8eefa #1c2e39
+tint-1soqt8k #f9e7d9 #3e2512
+tint-1sx04nv #f5e6ee #352733
+tint-1t6eswx #f9e9c4 #332a14
+tint-1tkwq6y #fbf7c6 #2c2d1d
 nodes/core_effect_ Rect 16 16 358 263 r4 fill=subtle stroke=border strokeWidth=1
 nodes/core_effect_#label Text 23 34.3 start "core (effect/*)" widths=84.1 font=12/600 "Geist ED" fill=text
 nodes/core_effect_#value Text 367 34.3 end "4,610" widths=30.3 font=12/500 "Geist ED" fill=text2
@@ -24,93 +24,93 @@ nodes/ai#value Text 135 515.3 end "761" widths=18.5 font=12/500 "Geist ED" fill=
 nodes/http Rect 146 283 136 76 r4 fill=subtle stroke=border strokeWidth=1
 nodes/http#label Text 153 301.3 start "http" widths=24.9 font=12/600 "Geist ED" fill=text
 nodes/http#value Text 275 301.3 end "534" widths=22.7 font=12/500 "Geist ED" fill=text2
-nodes/cluster Rect 286 283 88 76 r4 fill=tint-06j9klz
+nodes/cluster Rect 286 283 88 76 r4 fill=tint-13znr4e
 nodes/cluster#label Text 330 318 middle "cluster" widths=45.4 font=14/400 "Geist ED" fill=text
 nodes/cluster#value Text 330 335.3 middle "349" widths=22.3 font=12/500 "Geist ED" fill=text2
-nodes/http-api Rect 146 363 78 73 r4 fill=tint-1ut3q2f
+nodes/http-api Rect 146 363 78 73 r4 fill=tint-1soqt8k
 nodes/http-api#label Text 185 396.5 middle "http-api" widths=52.8 font=14/400 "Geist ED" fill=text
 nodes/http-api#value Text 185 413.8 middle "298" widths=22.3 font=12/500 "Geist ED" fill=text2
-nodes/cli Rect 228 363 78 73 r4 fill=tint-0s3zp20
+nodes/cli Rect 228 363 78 73 r4 fill=tint-1sx04nv
 nodes/cli#label Text 267 396.5 middle "cli" widths=14.8 font=14/400 "Geist ED" fill=text
 nodes/cli#value Text 267 413.8 middle "297" widths=21.2 font=12/500 "Geist ED" fill=text2
-nodes/net Rect 310 363 64 73 r4 fill=tint-068knoi
+nodes/net Rect 310 363 64 73 r4 fill=tint-13zj7j7
 nodes/net#label Text 342 396.5 middle "net" widths=21.5 font=14/400 "Geist ED" fill=text
 nodes/net#value Text 342 413.8 middle "249" widths=22.4 font=12/500 "Geist ED" fill=text2
-nodes/eventlog Rect 146 440 66 59 r4 fill=tint-1j9zzmq
+nodes/eventlog Rect 146 440 66 59 r4 fill=tint-1t6eswx
 nodes/eventlog#label Text 179 466.5 middle "eventlog" widths=56.9 font=14/400 "Geist ED" fill=text
 nodes/eventlog#value Text 179 483.8 middle "209" widths=22.9 font=12/500 "Geist ED" fill=text2
-nodes/rpc Rect 146 503 66 55 r4 fill=tint-0gjj9rp
+nodes/rpc Rect 146 503 66 55 r4 fill=tint-16gy4ne
 nodes/rpc#label Text 179 527.5 middle "rpc" widths=21.3 font=14/400 "Geist ED" fill=text
 nodes/rpc#value Text 179 544.8 middle "196" widths=19.4 font=12/500 "Geist ED" fill=text2
-nodes/crypto Rect 146 562 66 54 r4 fill=tint-1w3a7di
+nodes/crypto Rect 146 562 66 54 r4 fill=tint-13zq1vv
 nodes/crypto#label Text 179 586 middle "crypto" widths=42.3 font=14/400 "Geist ED" fill=text
 nodes/crypto#value Text 179 603.3 middle "194" widths=19.7 font=12/500 "Geist ED" fill=text2
-nodes/reactivity Rect 216 440 51 56 r4 fill=tint-1fei45f
+nodes/reactivity Rect 216 440 51 56 r4 fill=tint-1tkwq6y
 nodes/reactivity#label Text 241.5 456.3 middle "reacti-\nvity" widths=38.2 21.4 font=12/500 leading=16 "Geist ED" fill=text
 nodes/reactivity#value Text 241.5 488.3 middle "157" widths=18.9 font=12/500 "Geist ED" fill=text2
-nodes/protobuf Rect 271 440 50 56 r4 fill=tint-06j9klz
+nodes/protobuf Rect 271 440 50 56 r4 fill=tint-13znr4e
 nodes/protobuf#label Text 296 456.3 middle "proto-\nbuf" widths=36.1 19.3 font=12/500 leading=16 "Geist ED" fill=text
 nodes/protobuf#value Text 296 488.3 middle "154" widths=20.1 font=12/500 "Geist ED" fill=text2
-nodes/encoding Rect 325 440 49 56 r4 fill=tint-1ut3q2f
+nodes/encoding Rect 325 440 49 56 r4 fill=tint-1soqt8k
 nodes/encoding#label Text 349.5 456.3 middle "encod-\ning" widths=40.1 17.5 font=12/500 leading=16 "Geist ED" fill=text
 nodes/encoding#value Text 349.5 488.3 middle "151" widths=17.4 font=12/500 "Geist ED" fill=text2
-nodes/chat Rect 216 500 44 61 r4 fill=tint-0s3zp20
+nodes/chat Rect 216 500 44 61 r4 fill=tint-1sx04nv
 nodes/chat#label Text 238 527.5 middle "chat" widths=29 font=14/400 "Geist ED" fill=text
 nodes/chat#value Text 238 544.8 middle "150" widths=20.6 font=12/500 "Geist ED" fill=text2
-nodes/persistence Rect 216 565 44 51 r4 fill=tint-068knoi
+nodes/persistence Rect 216 565 44 51 r4 fill=tint-13zj7j7
 nodes/persistence#label Text 238 586.8 middle "persi-\nste…" widths=33.5 25.6 font=12/500 leading=16 "Geist ED" fill=text
-nodes/sql Rect 264 500 42 43 r4 fill=tint-1j9zzmq
+nodes/sql Rect 264 500 42 43 r4 fill=tint-1t6eswx
 nodes/sql#label Text 285 518.5 middle "sql" widths=19.3 font=14/400 "Geist ED" fill=text
 nodes/sql#value Text 285 535.8 middle "102" widths=20.5 font=12/500 "Geist ED" fill=text2
-nodes/jose Rect 310 500 31 43 r4 fill=tint-0gjj9rp
-nodes/workflow Rect 345 500 29 43 r4 fill=tint-1w3a7di
-nodes/graphql Rect 264 547 38 33 r4 fill=tint-1fei45f
+nodes/jose Rect 310 500 31 43 r4 fill=tint-16gy4ne
+nodes/workflow Rect 345 500 29 43 r4 fill=tint-13zq1vv
+nodes/graphql Rect 264 547 38 33 r4 fill=tint-1tkwq6y
 nodes/graphql#label Text 283 567.8 middle "gra…" widths=26.2 font=12/500 "Geist ED" fill=text
-nodes/schema Rect 264 584 38 32 r4 fill=tint-06j9klz
+nodes/schema Rect 264 584 38 32 r4 fill=tint-13znr4e
 nodes/schema#label Text 283 604.3 middle "sch…" widths=27.6 font=12/500 "Geist ED" fill=text
-nodes/socket Rect 306 547 38 29 r4 fill=tint-1ut3q2f
+nodes/socket Rect 306 547 38 29 r4 fill=tint-1soqt8k
 nodes/socket#label Text 325 565.8 middle "soc…" widths=27.6 font=12/500 "Geist ED" fill=text
-nodes/observability Rect 348 547 26 29 r4 fill=tint-0s3zp20
-nodes/process Rect 306 580 18 36 r4 fill=tint-068knoi
-nodes/workers Rect 328 580 32 18 r4 fill=tint-1j9zzmq
-nodes/devtools Rect 328 602 32 14 r3.5 fill=tint-0gjj9rp
-nodes/testing Rect 364 580 10 36 r2.5 fill=tint-1w3a7di
-nodes/140_more_modules Rect 21 44 220 230 r4 fill=tint-1j9zzmq
+nodes/observability Rect 348 547 26 29 r4 fill=tint-1sx04nv
+nodes/process Rect 306 580 18 36 r4 fill=tint-13zj7j7
+nodes/workers Rect 328 580 32 18 r4 fill=tint-1t6eswx
+nodes/devtools Rect 328 602 32 14 r3.5 fill=tint-16gy4ne
+nodes/testing Rect 364 580 10 36 r2.5 fill=tint-13zq1vv
+nodes/140_more_modules Rect 21 44 220 230 r4 fill=tint-1t6eswx
 nodes/140_more_modules#label Text 131 156 middle "140 more modules" widths=119.3 font=14/400 "Geist ED" fill=text
 nodes/140_more_modules#value Text 131 173.3 middle "2,931" widths=29.8 font=12/500 "Geist ED" fill=text2
-nodes/Schema Rect 245 44 124 60 r4 fill=tint-1j9zzmq
+nodes/Schema Rect 245 44 124 60 r4 fill=tint-1t6eswx
 nodes/Schema#label Text 307 71 middle "Schema" widths=52.6 font=14/400 "Geist ED" fill=text
 nodes/Schema#value Text 307 88.3 middle "458" widths=22.7 font=12/500 "Geist ED" fill=text2
-nodes/Stream Rect 245 108 60 65 r4 fill=tint-1j9zzmq
+nodes/Stream Rect 245 108 60 65 r4 fill=tint-1t6eswx
 nodes/Stream#label Text 275 137.5 middle "Stream" widths=47.6 font=14/400 "Geist ED" fill=text
 nodes/Stream#value Text 275 154.8 middle "248" widths=22.6 font=12/500 "Geist ED" fill=text2
-nodes/Effect Rect 309 108 60 65 r4 fill=tint-1j9zzmq
+nodes/Effect Rect 309 108 60 65 r4 fill=tint-1t6eswx
 nodes/Effect#label Text 339 137.5 middle "Effect" widths=40.5 font=14/400 "Geist ED" fill=text
 nodes/Effect#value Text 339 154.8 middle "247" widths=21.5 font=12/500 "Geist ED" fill=text2
-nodes/Channel Rect 245 177 50 49 r4 fill=tint-1j9zzmq
+nodes/Channel Rect 245 177 50 49 r4 fill=tint-1t6eswx
 nodes/Channel#label Text 270 196.5 middle "Chan-\nnel" widths=39.7 19.7 font=14/400 leading=20 "Geist ED" fill=text
-nodes/SchemaRepresentation Rect 245 230 50 44 r4 fill=tint-1j9zzmq
+nodes/SchemaRepresentation Rect 245 230 50 44 r4 fill=tint-1t6eswx
 nodes/SchemaRepresentation#label Text 270 248.3 middle "Sche-\nmaRe…" widths=33.6 39.9 font=12/500 leading=16 "Geist ED" fill=text
-nodes/SchemaAST Rect 299 177 34 64 r4 fill=tint-1j9zzmq
-nodes/Array Rect 337 177 32 64 r4 fill=tint-1j9zzmq
-nodes/Graph Rect 299 245 70 29 r4 fill=tint-1j9zzmq
+nodes/SchemaAST Rect 299 177 34 64 r4 fill=tint-1t6eswx
+nodes/Array Rect 337 177 32 64 r4 fill=tint-1t6eswx
+nodes/Graph Rect 299 245 70 29 r4 fill=tint-1t6eswx
 nodes/Graph#label Text 334 264.5 middle "Graph" widths=39.3 font=14/400 "Geist ED" fill=text
-nodes/108_more_modules Rect 21 311 116 146 r4 fill=tint-0gjj9rp
+nodes/108_more_modules Rect 21 311 116 146 r4 fill=tint-16gy4ne
 nodes/108_more_modules#label Text 79 371 middle "108 more\nmodules" widths=60.1 55.6 font=14/400 leading=20 "Geist ED" fill=text
 nodes/108_more_modules#value Text 79 408.3 middle "1,097" widths=29.1 font=12/500 "Geist ED" fill=text2
-nodes/Component Rect 21 461 51 27 r4 fill=tint-0gjj9rp
+nodes/Component Rect 21 461 51 27 r4 fill=tint-16gy4ne
 nodes/Component#label Text 46.5 478.8 middle "Comp…" widths=40.9 font=12/500 "Geist ED" fill=text
-nodes/Html Rect 76 461 30 27 r4 fill=tint-0gjj9rp
-nodes/View Rect 110 461 27 27 r4 fill=tint-0gjj9rp
-nodes/26_more_modules Rect 21 525 65 86 r4 fill=tint-1w3a7di
+nodes/Html Rect 76 461 30 27 r4 fill=tint-16gy4ne
+nodes/View Rect 110 461 27 27 r4 fill=tint-16gy4ne
+nodes/26_more_modules Rect 21 525 65 86 r4 fill=tint-13zq1vv
 nodes/26_more_modules#label Text 53.5 555 middle "26 more\nmodules" widths=53.9 55.6 font=14/400 leading=20 "Geist ED" fill=text
 nodes/26_more_modules#value Text 53.5 592.3 middle "438" widths=22.5 font=12/500 "Geist ED" fill=text2
-nodes/McpSchema Rect 90 525 47 40 r4 fill=tint-1w3a7di
+nodes/McpSchema Rect 90 525 47 40 r4 fill=tint-13zq1vv
 nodes/McpSchema#label Text 113.5 541.3 middle "Mcp\nSch…" widths=24.7 29.1 font=12/500 leading=16 "Geist ED" fill=text
-nodes/Response Rect 90 569 22 42 r4 fill=tint-1w3a7di
-nodes/Prompt Rect 116 569 21 42 r4 fill=tint-1w3a7di
-nodes/30_more_modules Rect 151 311 91 43 r4 fill=tint-1fei45f
+nodes/Response Rect 90 569 22 42 r4 fill=tint-13zq1vv
+nodes/Prompt Rect 116 569 21 42 r4 fill=tint-13zq1vv
+nodes/30_more_modules Rect 151 311 91 43 r4 fill=tint-1tkwq6y
 nodes/30_more_modules#label Text 196.5 328.8 middle "30 more\nmodules" widths=47.8 48.7 font=12/500 leading=16 "Geist ED" fill=text
-nodes/HttpClientRequest Rect 246 311 31 14 r3.5 fill=tint-1fei45f
-nodes/HttpClient Rect 246 329 15 25 r3.8 fill=tint-1fei45f
-nodes/HttpServerResponse Rect 265 329 12 25 r3 fill=tint-1fei45f
+nodes/HttpClientRequest Rect 246 311 31 14 r3.5 fill=tint-1tkwq6y
+nodes/HttpClient Rect 246 329 15 25 r3.8 fill=tint-1tkwq6y
+nodes/HttpServerResponse Rect 265 329 12 25 r3 fill=tint-1tkwq6y

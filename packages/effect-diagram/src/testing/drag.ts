@@ -56,13 +56,26 @@ interface Tally {
 const stickinessOf = <M>(s: Core.Node<M>): number =>
   s._tag === "Closest" ? s.stickiness : "node" in s ? stickinessOf(s.node) : 8
 
-const shownKey = <M>(m: Core.Memory<M>) => m.shown.vary?.key ?? m.shown.leaf?.key
+const leafEff = <M>(l: Core.Leaf<M>): Point | undefined => (l.geom._tag === "Point" ? l.geom.eff : undefined)
+const leafTarget = <M>(l: Core.Leaf<M>): Point | undefined => (l.geom._tag === "Point" ? l.geom.target : undefined)
+const leafOk = <M>(l: Core.Leaf<M>): boolean => l.status._tag === "Checked" || l.status._tag === "Drawn"
+
+const shownKey = <M>(m: Core.Memory<M>): string | undefined => {
+  const a = m.shown.active
+  return a._tag === "Empty" ? undefined : a._tag === "Vary" ? a.vary.key : a.leaf.key
+}
 
 /** A blend's scene at a point under the targets in force, deciding nothing. */
-const blendAt = <M>(m: Core.Memory<M>, p: Point): Scene.Scene | undefined =>
-  Core.blend(
-    (Core.decide(m, p, false).weights ?? []).flatMap(([l, w]) => (l.scene === undefined ? [] : [[l.scene, w] as const]))
+const blendAt = <M>(m: Core.Memory<M>, p: Point): Scene.Scene | undefined => {
+  const a = Core.decide(m, p, false).active
+  const weights = a._tag === "Blended" ? a.weights : []
+  return Core.blend(
+    weights.flatMap(([l, w]) => {
+      const sc = Core.leafScene(l)
+      return sc === undefined ? [] : [[sc, w] as const]
+    })
   )
+}
 
 const maxMove = (a: Scene.Scene | undefined, b: Scene.Scene | undefined, part: string): number => {
   if (!a || !b) return 0
@@ -99,19 +112,21 @@ const checkSmall = <M>(
   counts.small++
   m.list.forEach((l, i) => {
     const e0 = step.eff[i]
-    if (l.blended && e0 && l.eff && Core.hyp(e0, l.eff) > s + EPS) {
-      fail("small", { leaf: l.key, step: s, moved: Core.hyp(e0, l.eff) })
+    const e1 = leafEff(l)
+    if (l.blended && e0 && e1 && Core.hyp(e0, e1) > s + EPS) {
+      fail("small", { leaf: l.key, step: s, moved: Core.hyp(e0, e1) })
     }
   })
-  const now = m.shown.leaf
-  if (shownKey(m) === step.was || m.shown.vary || m.shown.weights) return
+  const a = m.shown.active
+  if (shownKey(m) === step.was || a._tag !== "Leaf") return
+  const now = a.leaf
   if (m.shown.far !== step.farWas) {
     const [g, gap] = [Math.min(...step.gaps), root._tag === "WhenFar" ? root.gap : 48]
     if (g !== Infinity && Math.abs(g - gap) > 2 * s + EPS) fail("small", { at: step.p, whenFar: g })
     return
   }
   const old = step.was === undefined ? undefined : m.leaves.get(step.was)
-  if (!old || !now || old.zone || now.zone) return
+  if (!old || old.geom._tag === "Zone" || now.geom._tag === "Zone") return
   const margin = (step.gaps[m.list.indexOf(old)] ?? Infinity) - (step.gaps[m.list.indexOf(now)] ?? Infinity)
   if (margin < sigma - EPS || margin > sigma + 4 * s + EPS) {
     fail("small", { at: step.p, from: old.key, to: now.key, margin, step: s })
@@ -120,17 +135,19 @@ const checkSmall = <M>(
 
 /** `blend` and `follow`: smooth blended motion and accurate vary tracking. */
 const checkSmooth = <M>(counts: Tally["counts"], fail: Fail, m: Core.Memory<M>, from: Point, p: Point, s: number) => {
-  if (m.shown.weights && m.shown.weights.length >= 2 && s > 0) {
+  const a = m.shown.active
+  if (a._tag === "Blended" && a.weights.length >= 2 && s > 0) {
     counts.blend++
     const scenes = Array.from(
       { length: 9 },
       (_, k) => blendAt(m, { x: from.x + ((p.x - from.x) * k) / 8, y: from.y + ((p.y - from.y) * k) / 8 })
     )
     const moves = scenes.slice(1).map((sc, k) => maxMove(scenes[k], sc, m.part))
-    if (Math.max(...moves) > (3 / 8) * moves.reduce((a, b) => a + b, 0) + 0.5) fail("blend", { moves, step: s })
+    if (Math.max(...moves) > (3 / 8) * moves.reduce((acc, b) => acc + b, 0) + 0.5) fail("blend", { moves, step: s })
   }
-  const v = m.shown.vary
-  if (!v?.scene || v.sceneParams !== v.params || v.node.params.length < 2) return
+  if (a._tag !== "Vary") return
+  const v = a.vary
+  if (!v.scene || v.sceneParams !== v.params || v.node.params.length < 2) return
   if (v.node.constraint && !v.node.constraint(v.params).every((c) => c < -1e-6)) return
   counts.follow++
   const g = Core.grabIn(v.scene, Core.partAfter(m.part, v.choice), m.grab)
@@ -147,11 +164,17 @@ const checkStill = <M>(
   before: Scene.Scene
 ) => {
   counts.still++
-  const again = Core.decide(m, m.pointer, false)
-  const blendMoved = m.list.some((l, i) => l.blended && eff[i] !== undefined && l.eff !== eff[i])
-  const moved = shownKey(m) !== was || blendMoved ||
-    (!m.shown.weights && (again.leaf !== m.shown.leaf || again.vary !== m.shown.vary))
-  const part = m.shown.leaf?.part ?? m.part
+  const again = Core.decide(m, m.pointer, false).active
+  const cur = m.shown.active
+  const blendMoved = m.list.some((l, i) => l.blended && eff[i] !== undefined && leafEff(l) !== eff[i])
+  const sameActive = cur._tag === again._tag && (
+    cur._tag === "Empty" ||
+    (cur._tag === "Leaf" && again._tag === "Leaf" && cur.leaf === again.leaf) ||
+    (cur._tag === "Vary" && again._tag === "Vary" && cur.vary === again.vary) ||
+    cur._tag === "Blended"
+  )
+  const moved = shownKey(m) !== was || blendMoved || (cur._tag !== "Blended" && !sameActive)
+  const part = cur._tag === "Leaf" || cur._tag === "Blended" ? cur.leaf.part : m.part
   const [g0, g1] = [Core.grabIn(before, part, m.grab), Core.grabIn(Core.frame(m).scene, part, m.grab)]
   const grabMoved = m.shown.floating && g0 !== undefined && g1 !== undefined && Core.hyp(g0, g1) > EPS
   if (moved || grabMoved) fail("still", { shown: shownKey(m), was, grabMoved })
@@ -170,11 +193,18 @@ const runOne = <M>(
     const scene = (yield* Diagram.draw(diagram)(model)).scene
     const parts = [...Core.mainMarks(scene).keys()]
     const key = parts[Math.floor(rng() * parts.length)]
+    const isEdge = key !== undefined && Gen.hasEnds(diagram.catalog, key.slice(0, key.indexOf("/")))
     const at = key === undefined
       ? undefined
-      : Core.grabIn(scene, key, { u: 0.2 + rng() * 0.6, v: 0.2 + rng() * 0.6, end: rng() < 0.5 ? "from" : "to" })
+      : Core.grabIn(
+        scene,
+        key,
+        isEdge
+          ? { _tag: "End", end: rng() < 0.5 ? "from" : "to" }
+          : { _tag: "Body", u: 0.2 + rng() * 0.6, v: 0.2 + rng() * 0.6 }
+      )
     if (key === undefined || at === undefined) return
-    const grab = Core.grabOf(scene, key, at, Gen.hasEnds(diagram.catalog, key.slice(0, key.indexOf("/"))))
+    const grab = Core.grabOf(scene, key, at, isEdge)
     const root = Engine.specFor(diagram, { drag }, grab)(model, scene, key)
     const sigma = stickinessOf(root)
     const renders = new Map<string, Scene.Scene | undefined>()
@@ -204,7 +234,7 @@ const runOne = <M>(
           const [was, farWas, eff, from, before] = [
             shownKey(m),
             m.shown.far,
-            m.list.map((l) => l.eff),
+            m.list.map(leafEff),
             m.pointer,
             Core.frame(m).scene
           ]
@@ -226,7 +256,7 @@ const runOne = <M>(
           const landing = rate >= 1 ? (p ? (rng() < 0.5 ? 1 : 0) : 1 + Math.floor(rng() * 2)) : rng() < rate ? 1 : 0
           for (let k = 0; k < landing; k++) {
             const job = Core.next(m)
-            const open = m.list.filter((l) => !l.drawn && l.check !== "bad")
+            const open = m.list.filter((l) => !Core.isDrawn(l) && !Core.isBad(l))
             const leaf = order === "nearest"
               ? (job && "leaf" in job ? job.leaf : undefined)
               : open[Math.floor(rng() * open.length)]
@@ -236,14 +266,17 @@ const runOne = <M>(
         }
       })
     const m = press()
-    const aims = m.list.flatMap((l) => (l.eff ? [l.eff] : []))
+    const aims = m.list.flatMap((l) => {
+      const e = leafEff(l)
+      return e ? [e] : []
+    })
     const wander = [0, 1, 2].map(() => ({ x: at.x + (rng() - 0.5) * 300, y: at.y + (rng() - 0.5) * 300 }))
     const path = pathOf(rng, at, [...aims, ...wander], 400)
     const regime = n % 3
     yield* drive(m, path, regime === 1 ? "random" : "nearest", regime === 2 ? 0.1 : 1, true)
     t.counts.reach++
     const drop = Core.frame(m).choice
-    const known = !drop || m.shown.vary !== undefined || Core.reach(root).some((c) => c.key === drop.key)
+    const known = !drop || m.shown.active._tag === "Vary" || Core.reach(root).some((c) => c.key === drop.key)
     if (drop && (!known || !check(model, drop.patch))) fail("reach", { drop: drop.key, known })
     const checkOrder = () =>
       Effect.gen(function*() {
@@ -260,7 +293,10 @@ const runOne = <M>(
         for (let k = 0; k < 2000 && !(Core.frame(m).settled && Core.frame(b).settled); k++) {
           both({ x: c.x + 10 * Math.cos(k / 5), y: c.y + 10 * Math.sin(k / 5) })
         }
-        const targets = m.list.flatMap((l) => (l.target && l.check === "ok" ? [l.target] : []))
+        const targets = m.list.flatMap((l) => {
+          const pt = leafTarget(l)
+          return pt && leafOk(l) ? [pt] : []
+        })
         const goal = targets[Math.floor(rng() * targets.length)] ?? c
         for (let p = m.pointer, k = 0; Core.hyp(p, goal) > 0 && k < 5000; k++) {
           const d = Core.hyp(p, goal)
@@ -287,10 +323,10 @@ const runOne = <M>(
         }
         yield* session.cancel
         const frame = yield* SubscriptionRef.get(session.frame)
-        const drawn = session.memory().list.filter((l) => l.drawn).length
+        const drawn = session.memory().list.filter(Core.isDrawn).length
         for (let k = 0; k < 20; k++) yield* Effect.yieldNow
         t.counts.escape++
-        const after = session.memory().list.filter((l) => l.drawn).length
+        const after = session.memory().list.filter(Core.isDrawn).length
         if (frame.choice !== undefined || frame.scene !== scene || after !== drawn) {
           fail("escape", { choice: frame.choice?.key, sameScene: frame.scene === scene, drawn, after })
         }

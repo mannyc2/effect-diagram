@@ -260,10 +260,83 @@ describe("Svg.toCss and Svg.responsive", () => {
       { from: 600, scene: drawing(1, Look.standard, "Geist ED", "red") },
       { from: 0, scene: drawing(2, Look.standard, "Geist ED", "red") }
     ], { idPrefix: "r-" })
-    expect(html).toContain("@container (max-width:599.98px)")
+    expect(html).toContain("@container (width < 600px)")
     expect(html).toContain("@container (min-width:600px)")
     expect(html.match(/<svg /g)).toHaveLength(2)
     expect(duplicateIds(html)).toEqual([])
     expect(collisions(html)).toEqual([])
+  })
+
+  it("hardens CSS values, font.src, XML 1.0 forbidden chars, facesOf styles, and responsive ids (S1, S2, S9)", () => {
+    // S1: rejects empty, url(...), unbalanced parens; allows CSS Color 4 slash alpha.
+    expect(
+      Svg.toCss({
+        empty: { light: "" },
+        blank: { light: "   " },
+        ssrf: { light: "url(//evil.example/x.svg#p)" },
+        unbal: { light: "rgb(1, 2" },
+        ok: { light: "rgb(255 255 255 / 0.9)" }
+      }, "light")
+    ).toBe(".ed-root{--ed-ok:rgb(255 255 255 / 0.9)}")
+
+    // S2: rejects javascript:, file:, svg data URIs, protocol-relative, and PREFIX (\u0001).
+    const badFaces: ReadonlyArray<Text.FontFace> = [
+      { family: "A", weight: 400, style: "normal", src: "javascript:alert(1)" },
+      { family: "B", weight: 400, style: "normal", src: "file:///etc/passwd" },
+      { family: "C", weight: 400, style: "normal", src: "data:image/svg+xml;base64,AAAA" },
+      { family: "D", weight: 400, style: "normal", src: "//evil.example/f.woff2" },
+      { family: "E", weight: 400, style: "normal", src: "/fonts/\u0001x.woff2" },
+      { family: "Good", weight: 400, style: "italic", src: "https://cdn.example/g.woff2" }
+    ]
+    const withFonts = Svg.write(Scene.empty(10, 10), { font: badFaces })
+    expect(withFonts).not.toContain("javascript:")
+    expect(withFonts).not.toContain("file:")
+    expect(withFonts).not.toContain("image/svg+xml")
+    expect(withFonts).not.toContain("evil.example")
+    expect(withFonts).toContain(`@font-face{font-family:"Good";src:url("https://cdn.example/g.woff2")`)
+
+    // S9: strips U+FFFE, U+FFFF, and lone UTF-16 surrogates while preserving valid emoji pairs.
+    const textScene = Scene.overlay(Scene.empty(100, 50), [
+      {
+        _tag: "Text",
+        id: "t",
+        role: "label",
+        x: 0,
+        y: 20,
+        lines: ["ok\uFFFE\uFFFF\uD800\uDC00😀\uD83D"],
+        widths: [],
+        font: { family: "Geist ED", size: 12 },
+        anchor: "start"
+      },
+      {
+        _tag: "Text",
+        id: "empty-fam",
+        role: "label",
+        x: 0,
+        y: 40,
+        lines: ["plain"],
+        widths: [],
+        font: { family: "", size: 12 },
+        anchor: "start"
+      },
+      { _tag: "Rect", id: "neg", role: "node", x: 0, y: 0, width: -10, height: -5 }
+    ])
+    const out = Svg.write(textScene, { idPrefix: "x-" })
+    expect(out).toContain("ok\uD800\uDC00😀</tspan>")
+    expect(out).not.toContain("\uFFFE")
+    expect(out).not.toContain("\uFFFF")
+    expect(out).not.toContain("\uD83D<")
+    expect(out).not.toContain(`style=""`)
+    expect(out).toContain(`width="0" height="0"`)
+
+    // responsive() without idPrefix still emits unique DOM ids and skips duplicate `from` entries.
+    const same = drawing(1, Look.standard, "Geist ED", "red")
+    const resp = Svg.responsive([
+      { from: 0, scene: drawing(2, Look.standard, "Geist ED", "blue") },
+      { from: 0, scene: same },
+      { from: 600, scene: same }
+    ])
+    expect(resp.match(/<svg /g)).toHaveLength(2)
+    expect(duplicateIds(resp)).toEqual([])
   })
 })

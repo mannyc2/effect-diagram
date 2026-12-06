@@ -11,23 +11,22 @@ import type * as Problem from "../Problem.ts"
 import type * as Scene from "../Scene.ts"
 import type * as Text from "../Text.ts"
 import * as Color from "./color.ts"
+import { flowWrap } from "./dodge.ts"
+import * as D from "./draw.ts"
 import { picks } from "./keys.ts"
 import * as Looks from "./look.ts"
 import * as Scenes from "./scene.ts"
 
-export type Step = keyof Look.Metrics["type"]
+export type Step = D.Step
 type Box = { readonly x: number; readonly y: number; readonly width: number; readonly height: number }
 
+/** A CSS colour the drawing can paint, or undefined. */
+export const cssColor = (c: string | undefined): string | undefined =>
+  c !== undefined && Color.rgba(c) !== undefined ? c : undefined
+
 /** A type step as a font, with what a look rule sets on text (size step, weight, the mono face). */
-export const fontOf = (m: Look.Metrics, step: Step, s: Look.Style = {}): Text.Font => {
-  const t = m.type[s.size ?? step]
-  return {
-    ...(s.font === "mono" ? m.mono : m.font),
-    size: t.size,
-    lineHeight: t.line / t.size,
-    weight: s.weight ?? t.weight
-  }
-}
+export const fontOf = (m: Look.Metrics, step: Step, s: Look.Style = {}): Text.Font =>
+  D.fontOf(m, s.size ?? step, s.weight, s.font === "mono" ? { mono: true } : undefined)
 
 /**
  * The drawing's width (the room, else `natural`, never past the look's max width for the type) and its margin:
@@ -36,7 +35,7 @@ export const fontOf = (m: Look.Metrics, step: Step, s: Look.Style = {}): Text.Fo
 export const room = (context: Diagram.Context, type: string, natural: number) => {
   const m = context.look.metrics
   const width = Math.min(context.width ?? natural, m.maxWidth[type] ?? Infinity)
-  return { width, margin: width < 600 ? m.space.margin.narrow : m.space.margin.wide }
+  return { width, margin: D.marginOf(m, width, true) }
 }
 
 /** The pieces a label never breaks inside: words, split after punctuation as wrapping does. */
@@ -289,12 +288,51 @@ export const rules = (
   }
 }
 
-/** A mark moved by `dx`, `dy`. */
-export const move = (m: Scene.Mark, dx: number, dy: number): Scene.Mark => {
-  if (m._tag === "Ellipse") return { ...m, cx: m.cx + dx, cy: m.cy + dy }
-  if (m._tag !== "Path") return { ...m, x: m.x + dx, y: m.y + dy }
-  return { ...m, outline: { ...m.outline, points: m.outline.points.map((v, i) => v + (i % 2 === 0 ? dx : dy)) } }
+export type Rules = ReturnType<typeof rules>
+
+/** Finds the last `Size` rule targeting `target`, reporting any rule matching none of `allow` as unmet. */
+export const sizeRule = (
+  r: Rules,
+  target: string,
+  why: string,
+  allow: (k: string) => boolean = (k) => k === target
+) => {
+  const all = r.of("Size")
+  for (const rule of all) if (!r.targets(rule.targets).some(allow)) r.unmet(rule, why)
+  return all.findLast((rule) => r.targets(rule.targets).includes(target))
 }
+
+/** Reads a `Gap` rule between `from` and `to`, clamped to `[0, max]`, else `fallback`. */
+export const gapOf = (r: Rules, from: string, to: string, fallback: number, max: number): number => {
+  const rule = r.of("Gap").find((q) => q.from === from && q.to === to)
+  return rule === undefined ? fallback : r.hold(rule, rule.min, [0, max])
+}
+
+/** Resolves `Nudge` rules into a `key -> [dx, dy]` px offset map (clamped to ±50 em). */
+export const nudges = (r: Rules, em: number): Map<string, readonly [number, number]> => {
+  const moved = new Map<string, readonly [number, number]>()
+  for (const rule of r.of("Nudge")) {
+    const by = [r.hold(rule, rule.dx ?? 0, [-50, 50]) * em, r.hold(rule, rule.dy ?? 0, [-50, 50]) * em] as const
+    for (const k of r.targets(rule.targets)) moved.set(k, by)
+  }
+  return moved
+}
+
+/** Shifts marks whose `part` (or `id` when `includeId`), or any `parts` entry, appears in `moved`. */
+export const applyNudges = (
+  marks: ReadonlyArray<Scene.Mark>,
+  moved: ReadonlyMap<string, readonly [number, number]>,
+  includeId = false
+): Array<Scene.Mark> =>
+  moved.size === 0 ? [...marks] : marks.map((k) => {
+    const key = includeId ? k.part ?? k.id : k.part
+    const by = (key === undefined ? undefined : moved.get(key)) ??
+      k.parts?.map((q) => moved.get(q)).find((b) => b !== undefined)
+    return by === undefined ? k : Scenes.move(k, by[0], by[1])
+  })
+
+/** A mark moved by `dx`, `dy`. */
+export const move = Scenes.move
 
 // ---------------------------------------------------------------------------------------------------------------
 // Marks
@@ -332,17 +370,8 @@ export interface At {
 
 /** A measured label: a `label` in `text` colour unless `at` says otherwise. */
 export const text = (id: string, box: Text.Box, font: Text.Font, at: At, t?: Tags): Scene.Text => ({
-  _tag: "Text",
-  id,
-  role: at.role ?? "label",
-  ...tags(t),
-  x: at.x,
-  y: at.top + box.ascent,
-  lines: box.lines,
-  widths: box.widths,
-  font,
-  anchor: at.anchor ?? "start",
-  paint: { fill: at.fill ?? "text" }
+  ...D.text(id, undefined, at.role ?? "label", box, font, [at.x, at.top], at.fill, at.anchor),
+  ...tags(t)
 })
 
 /**
@@ -361,33 +390,42 @@ export const arc = (out: Array<number>, cx: number, cy: number, r: number, a0: n
 }
 
 /** An outline as a mark. */
-export const path = (
-  id: string,
-  role: Scene.Role,
-  outline: Scene.Outline,
-  paint: Scene.Paint,
-  t?: Tags
-): Scene.Path => ({ _tag: "Path", id, role, ...tags(t), outline, paint })
-
-export const rect = (id: string, role: Scene.Role, b: Box, paint: Scene.Paint, t?: Tags, radius = 0): Scene.Rect => ({
-  _tag: "Rect",
-  id,
-  role,
-  ...tags(t),
-  x: b.x,
-  y: b.y,
-  width: b.width,
-  height: b.height,
-  ...(radius === 0 ? {} : { radius }),
-  paint
+export const path = (id: string, role: Scene.Role, o: Scene.Outline, paint: Scene.Paint, t?: Tags): Scene.Path => ({
+  ...D.path(id, role, undefined, o.points, paint, o.closed),
+  ...tags(t)
 })
 
+export const rect = (id: string, role: Scene.Role, b: Box, paint: Scene.Paint, t?: Tags, radius = 0): Scene.Rect => ({
+  ...D.rect(id, role, undefined, [b.x, b.y, b.width, b.height], paint, radius),
+  ...tags(t)
+})
+
+/** Measures `title` when non-empty and returns its box and title mark at `(margin, margin)`. */
+export const heading = (
+  measure: Text.Measure,
+  m: Look.Metrics,
+  title: string | undefined,
+  margin: number,
+  max: number
+) => D.heading(measure, m, title, margin, max, 0)
+
 /** A polyline as an open outline of straight cubics. */
-export const line = (id: string, role: Scene.Role, xy: ReadonlyArray<number>, paint: Scene.Paint, t?: Tags) => {
-  const points = xy.slice(0, 2)
-  for (let i = 2; i + 1 < xy.length; i += 2) Scenes.line(points, xy[i] ?? 0, xy[i + 1] ?? 0)
-  return path(id, role, { points, closed: false }, paint, t)
-}
+export const line = (id: string, role: Scene.Role, xy: ReadonlyArray<number>, paint: Scene.Paint, t?: Tags) =>
+  path(id, role, { points: D.poly(xy), closed: false }, paint, t)
+
+/** A circle mark, with optional tags and accessible `label`. */
+export const circle = (
+  id: string,
+  role: Scene.Role,
+  [cx, cy, r]: readonly [number, number, number],
+  paint: Scene.Paint,
+  t?: Tags,
+  label?: string
+): Scene.Ellipse => ({
+  ...D.circle(id, role, undefined, cx, cy, r, paint),
+  ...tags(t),
+  ...(label === undefined ? {} : { label })
+})
 
 /** A canvas-coloured box under a label that crosses grid lines (r11). */
 export const halo = (id: string, b: Box, pad: number, t?: Tags): Scene.Rect =>
@@ -432,17 +470,13 @@ export const legendFlow = (
   measure: Text.Measure
 ) => {
   const [font, g] = [fontOf(m, "caption"), m.space.grid]
-  const out: Array<{ readonly x: number; readonly top: number; readonly box: Text.Box }> = []
-  let [cx, cy, rowH] = [at.x, at.top, 0]
-  for (const t of texts) {
+  const flow = flowWrap(at.x, at.top, at.maxWidth, 5 * g, g)
+  const out = texts.map((t) => {
     const box = measure({ text: t, font, maxWidth: Math.max(3 * g, at.maxWidth - 5 * g) })
-    const w = 5 * g + box.width
-    if (cx > at.x && cx + w > at.x + at.maxWidth) [cx, cy, rowH] = [at.x, cy + rowH + g, 0]
-    out.push({ x: cx, top: cy, box })
-    cx += w + 5 * g
-    rowH = Math.max(rowH, box.height)
-  }
-  return { at: out, height: texts.length === 0 ? 0 : cy + rowH - at.top }
+    const [x, top] = flow.place(5 * g + box.width, box.height)
+    return { x, top, box }
+  })
+  return { at: out, height: flow.bottom() - at.top }
 }
 
 /**

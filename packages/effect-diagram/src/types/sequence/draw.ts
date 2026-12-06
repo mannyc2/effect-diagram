@@ -25,6 +25,8 @@
  */
 import type * as Diagram from "../../Diagram.ts"
 import type * as Fit from "../../Fit.ts"
+import * as Dodge from "../../internal/dodge.ts"
+import * as D from "../../internal/draw.ts"
 import { counted, keysOf } from "../../internal/keys.ts"
 import * as K from "../../internal/order.ts"
 import * as Run from "../../internal/run.ts"
@@ -55,30 +57,16 @@ const pen = (context: Diagram.Context, words?: Marks): Pen => {
   return { marks, words: words ?? marks, context, m, fonts: L.fontsOf(m), tints: K.tinter(context.look) }
 }
 
-/** Unit path data with M, L and Z only (the look's markers) as subpaths of points. */
-const unit = (d: string): Array<{ readonly pts: Array<number>; closed: boolean }> => {
-  const subs: Array<{ pts: Array<number>; closed: boolean }> = []
-  for (const [, c = "", rest = ""] of d.matchAll(/([MLZ])([^MLZ]*)/gi)) {
-    const nums = (rest.match(/-?\d*\.?\d+/g) ?? []).map(Number)
-    const last = subs.at(-1)
-    if (c.toUpperCase() === "M") subs.push({ pts: nums, closed: false })
-    else if (c.toUpperCase() === "L") last?.pts.push(...nums)
-    else if (last !== undefined) last.closed = true
-  }
-  return subs
-}
-
 /** A line end: the unit path laid along (ux, 0) with its tip at `tip`. */
 const end = (P: Pen, id: string, part: string, h: Head, [tx, ty]: Xy, ux: number) =>
-  unit(h.d).forEach((sub, j) => {
+  D.unitPath(h.d).forEach((sub, j) => {
     const pts: Array<number> = []
-    for (let i = 0; i + 1 < sub.pts.length; i += 2) {
-      const [a, c] = [sub.pts[i] ?? 0, sub.pts[i + 1] ?? 0]
+    for (let i = 0; i + 1 < sub.points.length; i += 2) {
+      const [a, c] = [sub.points[i] ?? 0, sub.points[i + 1] ?? 0]
       pts.push(tx - ux * h.size * (1 - a), ty + ux * h.size * (c - 0.5))
     }
-    if (sub.closed) pts.push(pts[0] ?? 0, pts[1] ?? 0)
     const paint = h.filled ? { fill: "edge" } : { fill: "none", stroke: "edge", strokeWidth: P.m.stroke.edge }
-    P.marks.push(K.path(j === 0 ? id : `${id}${j}`, "edge", part, K.poly(pts), paint, sub.closed))
+    P.marks.push(K.path(j === 0 ? id : `${id}${j}`, "edge", part, pts, paint, sub.closed))
   })
 
 /** A message's head: its path data, whether it is filled, and its length along the line. */
@@ -383,14 +371,28 @@ const paint = (model: Sequence, context: Diagram.Context, plan: L.Plan, extra: R
 // The rail: a message list
 // ---------------------------------------------------------------------------------------------------------------
 
-/** The list's working state: the pen, the room, how far down it has drawn, the open bands. */
+type Band = { readonly key: string; readonly step: L.Block; readonly top: number; readonly depth: number }
+/** Vertical cursor for stacking rows in the list rail. */
+const vstack = (y: number) => ({
+  at: () => y,
+  put: (h: number, gap = 0) => {
+    const top = y
+    y += h + gap
+    return top
+  },
+  gap: (d: number) => void (y += d),
+  to: (next: number) => void (y = next)
+})
+/** The list's working state: the pen, the room, vertical cursor, the open bands. */
 type Rail =
   & Pen
   & { readonly room: number; readonly margin: number; readonly under: Marks; readonly over: Array<() => void> }
-  & { readonly problems: Array<Problem.Problem>; readonly name: (id: string) => string; y: number }
   & {
-    readonly open: Array<{ readonly key: string; readonly step: L.Block; readonly top: number; readonly depth: number }>
+    readonly problems: Array<Problem.Problem>
+    readonly name: (id: string) => string
+    readonly v: ReturnType<typeof vstack>
   }
+  & { readonly open: Array<Band> }
 
 const indent = (R: Rail) => R.margin + R.open.length * 12
 const inner = (R: Rail) => R.room - 2 * R.margin - 2 * R.open.length * 12
@@ -401,28 +403,16 @@ const measure = (R: Rail, text: string, font: Text.Font, maxWidth: number): K.Me
 const say = (R: Rail, code: Problem.Problem["code"], severity: Problem.Severity, at: string, message: string) =>
   void R.problems.push(K.problem(code, severity, at, message))
 
-const closeBand = (R: Rail) => {
-  const b = R.open.pop()
-  if (b === undefined) return
+const closeBand = (R: Rail, b: Band) => {
   const outline = b.step.type === "rect" ? {} : { stroke: "accentLine", strokeWidth: R.m.stroke.border }
-  const box = [R.margin + b.depth * 12, b.top, R.room - 2 * R.margin - 2 * b.depth * 12, R.y - 8 - b.top] as const
+  const box = [R.margin + b.depth * 12, b.top, R.room - 2 * R.margin - 2 * b.depth * 12, R.v.at() - 8 - b.top] as const
   R.under.push(K.rect(b.key, "group", b.key, box, { fill: fillOf(R, b.key, b.step, b.depth), ...outline }, 10))
-  R.y += 12
+  R.v.gap(12)
 }
 
 /** Who takes part: chips that wrap like words, a box's label before its chips. */
 const chips = (R: Rail, model: Sequence, people: ReadonlyArray<L.Participant>) => {
-  let [x, lineH] = [R.margin, 0]
-  const place = (w: number, h: number): Xy => {
-    if (x > R.margin && x + w > R.room - R.margin) {
-      x = R.margin
-      R.y += lineH + 8
-      lineH = 0
-    }
-    x += w + 8
-    lineH = Math.max(lineH, h)
-    return [x - w - 8, R.y]
-  }
+  const flow = Dodge.flowWrap(R.margin, R.v.at(), R.room - 2 * R.margin, 8, 8)
   const used = L.usedOf(model)
   const hidden = (q: L.Participant) => model.options?.hideUnused === true && !used.has(q.id)
   for (const q of people.filter(hidden)) {
@@ -435,7 +425,7 @@ const chips = (R: Rail, model: Sequence, people: ReadonlyArray<L.Participant>) =
     const b = q.box === undefined || q.box === inBox ? undefined : model.boxes?.find((v) => v.id === q.box)
     if (b?.label !== undefined && b.label !== "") {
       const t = measure(R, b.label, R.fonts.caption, R.room - 2 * R.margin)
-      const [bx, by] = place(t.box.width, 28)
+      const [bx, by] = flow.place(t.box.width, 28)
       R.marks.push(
         K.text(`boxes/${b.id}.label`, `boxes/${b.id}`, "label", t, [bx, by + (28 - t.box.height) / 2], "text2")
       )
@@ -443,7 +433,7 @@ const chips = (R: Rail, model: Sequence, people: ReadonlyArray<L.Participant>) =
     inBox = q.box
     const t = measure(R, q.label ?? q.id, R.fonts.head, R.room - 2 * R.margin - 20)
     const [w, h] = [t.box.width + 20, t.box.height + 8]
-    const [cx, cy] = place(w, h)
+    const [cx, cy] = flow.place(w, h)
     const key = `participants/${q.id}`
     const card = { fill: "surface", stroke: "border", strokeWidth: R.m.stroke.border }
     // A box with no label of its own is drawn as its members' chips.
@@ -451,7 +441,7 @@ const chips = (R: Rail, model: Sequence, people: ReadonlyArray<L.Participant>) =
     R.marks.push({ ...K.rect(key, "node", key, [cx, cy, w, h], card, R.m.radius.node), ...boxed })
     R.marks.push(K.text(`${key}.label`, key, "label", t, [cx + w / 2, cy + 4], "text", "middle"))
   }
-  R.y += lineH + 20
+  R.v.to(flow.bottom() + 20)
 }
 
 /** What a message starts or ends, after whom it goes to. */
@@ -475,17 +465,18 @@ const railMessage = (
   key: string,
   numbered: { number: string; by?: string | undefined } | undefined
 ) => {
+  const y = R.v.at()
   let cx = indent(R)
   if (numbered !== undefined) {
     const w = L.badgeWidth(R.context, R.fonts.number, numbered.number)
-    badge(R, key, numbered.number, w, [cx + w / 2, R.y + L.BADGE_H / 2], numbered.by)
+    badge(R, key, numbered.number, w, [cx + w / 2, y + L.BADGE_H / 2], numbered.by)
     cx += w + 6
   }
   const from = measure(R, R.name(s.from), R.fonts.caption, inner(R))
-  R.marks.push(K.text(`${key}.sender`, key, "label", from, [cx, R.y + 2], "text2"))
+  R.marks.push(K.text(`${key}.sender`, key, "label", from, [cx, y + 2], "text2"))
   cx += from.box.width + 6
   const self = s.from === s.to
-  const [aw, ay] = [self ? 20 : 28, R.y + 10]
+  const [aw, ay] = [self ? 20 : 28, y + 10]
   const h = headOf(R.context.look, s)
   const ends = s.ends ?? "receiver"
   const o = self ? K.lines([cx, ay - 4], cx + aw - 4, ay - 4) : K.lines([cx, ay], cx + aw, ay)
@@ -497,14 +488,13 @@ const railMessage = (
   if (h !== undefined && ends !== "receiver") end(R, `${key}.tail`, key, h, [cx, self ? ay - 4 : ay], -1)
   cx += aw + 6
   const to = measure(R, doings(R, s), R.fonts.caption, Math.max(60, indent(R) + inner(R) - cx))
-  R.marks.push(K.text(`${key}.receiver`, key, "label", to, [cx, R.y + 2], "text2"))
-  R.y += Math.max(L.BADGE_H, to.box.height + 4) + 2
+  R.marks.push(K.text(`${key}.receiver`, key, "label", to, [cx, y + 2], "text2"))
+  R.v.gap(Math.max(L.BADGE_H, to.box.height + 4) + 2)
   if (s.text !== undefined && s.text !== "") {
     const t = measure(R, s.text, s.line === "dotted" ? R.fonts.reply : R.fonts.request, inner(R))
-    R.marks.push(K.text(`${key}.label`, key, "label", t, [indent(R), R.y]))
-    R.y += t.box.height
+    R.marks.push(K.text(`${key}.label`, key, "label", t, [indent(R), R.v.put(t.box.height)]))
   }
-  R.y += 14
+  R.v.gap(14)
 }
 
 const railNote = (R: Rail, s: L.Note, key: string) => {
@@ -518,11 +508,11 @@ const railNote = (R: Rail, s: L.Note, key: string) => {
   )
   const t = measure(R, s.text, R.fonts.note, inner(R) - 2 * pad)
   const h = cap.box.height + t.box.height + 2 * L.NOTE_PAD + 2
+  const top = R.v.put(h, 14)
   const card = { fill: "subtle", stroke: "border", strokeWidth: R.m.stroke.border }
-  R.marks.push(K.rect(key, "note", key, [indent(R), R.y, inner(R), h], card, 4))
-  R.marks.push(K.text(`${key}.caption`, key, "label", cap, [indent(R) + pad, R.y + L.NOTE_PAD], "text2"))
-  R.marks.push(K.text(`${key}.label`, key, "label", t, [indent(R) + pad, R.y + L.NOTE_PAD + cap.box.height + 2]))
-  R.y += h + 14
+  R.marks.push(K.rect(key, "note", key, [indent(R), top, inner(R), h], card, 4))
+  R.marks.push(K.text(`${key}.caption`, key, "label", cap, [indent(R) + pad, top + L.NOTE_PAD], "text2"))
+  R.marks.push(K.text(`${key}.label`, key, "label", t, [indent(R) + pad, top + L.NOTE_PAD + cap.box.height + 2]))
 }
 
 /** A block's tag, or a branch's divider and tag, over its band (drawn after the bands). */
@@ -537,23 +527,22 @@ const railTag = (R: Rail, key: string, kind: string, text: string | undefined, d
     if (!filled) R.marks.push(K.path(key, "group", key, K.poly([left, top, left + w, top]), line))
     tagged(R, key, { tag, label }, [left + 12, top + 10], filled)
   })
-  R.y = top + 10 + Math.max(L.TAG_H, label?.box.height ?? 0) + 14
+  R.v.to(top + 10 + Math.max(L.TAG_H, label?.box.height ?? 0) + 14)
 }
 
 const railStep = (R: Rail, s: Exclude<Sequence["steps"][number], L.Message>, key: string) => {
   if (s.type === "note") return railNote(R, s, key)
   if ("participant" in s) {
     const t = measure(R, `${s.type} ${R.name(s.participant)}`, R.fonts.caption, inner(R))
-    R.marks.push(K.text(`${key}.label`, key, "label", t, [indent(R), R.y], "text2"))
-    R.y += t.box.height + 10
+    R.marks.push(K.text(`${key}.label`, key, "label", t, [indent(R), R.v.put(t.box.height, 10)], "text2"))
   } else if (L.isBlock(s)) {
-    const [depth, top] = [R.open.length, R.y]
+    const [depth, top] = [R.open.length, R.v.at()]
     R.open.push({ key, step: s, top, depth })
-    if (s.type === "rect") R.y += 12
+    if (s.type === "rect") R.v.gap(12)
     else railTag(R, key, s.type, s.label, depth, top)
   } else if (s.type !== "autonumber") {
     const f = R.open.at(-1)
-    if (f !== undefined) return railTag(R, key, s.type, s.label, f.depth, R.y - 6)
+    if (f !== undefined) return railTag(R, key, s.type, s.label, f.depth, R.v.at() - 6)
     say(R, "omitted", "warning", `/${key}`, `the ${s.type} ${key.slice(6)} is in no block; it is not drawn`)
   }
 }
@@ -564,7 +553,7 @@ const list = (model: Sequence, context: Diagram.Context, extra: ReadonlyArray<Pr
   const room = context.width ?? 560
   const people = new Map<string, L.Participant>()
   for (const q of model.participants) if (!people.has(q.id)) people.set(q.id, q)
-  const margin = room < 600 ? m.space.margin.narrow : m.space.margin.wide
+  const margin = K.marginOf(m, room)
   const name = (id: string) => people.get(id)?.label ?? id
   const R: Rail = {
     ...pen(context),
@@ -575,24 +564,20 @@ const list = (model: Sequence, context: Diagram.Context, extra: ReadonlyArray<Pr
     problems: [...extra],
     open: [],
     name,
-    y: margin
+    v: vstack(margin)
   }
   if (model.title !== undefined && model.title !== "") {
     const t = measure(R, model.title, R.fonts.title, room - 2 * margin)
-    R.marks.push(K.text("title", undefined, "title", t, [margin, R.y]))
-    R.y += t.box.height + 16
+    R.marks.push(K.text("title", undefined, "title", t, [margin, R.v.put(t.box.height, 16)]))
   }
   chips(R, model, [...people.values()])
   const keys = keysOf(model.steps, L.STEPS)
   const nums = L.numbering(model, keys)
   R.problems.push(...nums.problems)
-  model.steps.forEach((s, i) => {
-    const key = `steps/${keys[i]}`
-    while (R.open.length > 0 && R.open.at(-1)?.step.id !== s.in) closeBand(R)
+  L.walkSteps(model.steps, keys, R.open, (b) => closeBand(R, b), (s, i, key) => {
     if (s.type === "message") railMessage(R, s, key, nums.of.get(i))
     else railStep(R, s, key)
   })
-  while (R.open.length > 0) closeBand(R)
   const before = R.marks.length
   for (const f of R.over) f()
   const tags = R.marks.splice(before)
@@ -605,13 +590,18 @@ const list = (model: Sequence, context: Diagram.Context, extra: ReadonlyArray<Pr
       "the list form does not draw where a message meets the outside (central connections)"
     )
   }
+  ;(context.settings.rules ?? []).forEach((r, i) => {
+    const path = `/layout/rules/${i}`
+    const fix = [{ op: "remove" as const, path }]
+    R.problems.push(K.problem("unhonored", "warning", path, `the list form does not honour ${r._tag}`, { fix }))
+  })
   if (model.options?.mirror === true) {
     say(R, "omitted", "warning", "/options/mirror", "the list form does not repeat the heads at the foot")
   }
   const description = model.description ?? describe(model)
   const more = { title: model.title, description, given: context.width, palette: R.tints.palette, engine: "list" }
   const marks = [...R.under.reverse(), ...tags, ...R.marks]
-  return K.scene("sequence", [room, R.y + margin - 14], marks, {
+  return K.scene("sequence", [room, R.v.at() + margin - 14], marks, {
     ...more,
     problems: [...R.problems, ...R.tints.problems]
   })

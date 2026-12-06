@@ -19,7 +19,7 @@ fields/Length_13#row-1 Rect 16 142 358 12 r4 fill=subtle
 fields/Length_13#bar-1 Rect 16 142 358 12 r4 fill=accentTint stroke=accentLine strokeWidth=1
 fields/Length_13 Rect 16 116 358 40 r4 fill=none
 fields/Type_IHDR#label Text 16 181 start "Type IHDR" widths=67.8 font=14/400 "Geist ED" fill=text
-fields/Type_IHDR#bits Text 91.8 179.5 start "96-127" widths=38.4 font=12/500 "Geist ED" fill=text2
+fields/Type_IHDR#bits Text 91.8 179.6 start "96-127" widths=38.4 font=12/500 "Geist ED" fill=text2
 fields/Type_IHDR#row-1 Rect 16 190 358 12 r4 fill=subtle
 fields/Type_IHDR#bar-1 Rect 16 190 358 12 r4 fill=accentTint stroke=accentLine strokeWidth=1
 fields/Type_IHDR Rect 16 164 358 40 r4 fill=none
@@ -29,7 +29,7 @@ fields/Width_810#row-1 Rect 16 238 358 12 r4 fill=subtle
 fields/Width_810#bar-1 Rect 16 238 358 12 r4 fill=accentTint stroke=accentLine strokeWidth=1
 fields/Width_810 Rect 16 212 358 40 r4 fill=none
 fields/Height_144#label Text 16 277 start "Height 144" widths=69.3 font=14/400 "Geist ED" fill=text
-fields/Height_144#bits Text 93.3 275.6 start "160-191" widths=42.2 font=12/500 "Geist ED" fill=text2
+fields/Height_144#bits Text 93.3 275.5 start "160-191" widths=42.2 font=12/500 "Geist ED" fill=text2
 fields/Height_144#row-1 Rect 16 286 358 12 r4 fill=subtle
 fields/Height_144#bar-1 Rect 16 286 358 12 r4 fill=accentTint stroke=accentLine strokeWidth=1
 fields/Height_144 Rect 16 260 358 40 r4 fill=none

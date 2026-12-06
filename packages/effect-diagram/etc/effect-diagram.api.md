@@ -9,7 +9,7 @@ import { $Record } from 'effect/Schema';
 import * as Arbitrary from 'effect/Arbitrary';
 import { Boolean as Boolean_2 } from 'effect/Schema';
 import { Codec as Codec_2 } from 'effect/Schema';
-import * as Combiner from 'effect/Combiner';
+import type * as Combiner from 'effect/Combiner';
 import * as Command from 'effect/cli/Command';
 import * as Context from 'effect/Context';
 import * as Effect from 'effect/Effect';
@@ -80,7 +80,7 @@ const Actor: Schema.Struct<{
 const acyclic: (collection: string, field: string) => SchemaAST.Filter<unknown>;
 
 // @public
-const affects: (before: Look_3, after: Look_3) => "layout" | "paint" | "none";
+const affects: (before: Look_3, after: Look_3) => "layout" | "redraw" | "paint" | "none";
 
 declare namespace Agent {
     export {
@@ -131,7 +131,7 @@ type AgentFlow = typeof Model.Type;
 const AgentFlow_2: Struct<    {
 readonly title: optionalKey<String_2>;
 readonly description: optionalKey<String_2>;
-readonly look: optionalKey<Codec_2<Override_2, unknown, never, never>>;
+readonly look: optionalKey<Codec_2<Override, unknown, never, never>>;
 readonly layout: optionalKey<Codec_2<Settings, Settings, never, never>>;
 readonly steps: $Array<Struct<    {
 readonly id: String_2;
@@ -161,7 +161,7 @@ readonly class: optionalKey<String_2>;
 }> & Diagram_2.Members<{
     readonly title?: string;
     readonly description?: string;
-    readonly look?: Override_2;
+    readonly look?: Override;
     readonly layout?: Settings;
     readonly steps: readonly {
         readonly id: string;
@@ -228,7 +228,7 @@ type ArchitectureDiagram = typeof Model_2.Type;
 const ArchitectureDiagram_2: Struct<    {
 readonly title: optionalKey<String_2>;
 readonly description: optionalKey<String_2>;
-readonly look: optionalKey<Codec_2<Override_2, unknown, never, never>>;
+readonly look: optionalKey<Codec_2<Override, unknown, never, never>>;
 readonly layout: optionalKey<Codec_2<Settings, Settings, never, never>>;
 readonly services: $Array<Struct<    {
 readonly id: String_2;
@@ -261,7 +261,7 @@ readonly toGroup: optionalKey<Boolean_2>;
 }> & Diagram_2.Members<{
     readonly title?: string;
     readonly description?: string;
-    readonly look?: Override_2;
+    readonly look?: Override;
     readonly layout?: Settings;
     readonly services: readonly {
         readonly id: string;
@@ -311,10 +311,13 @@ const atWidths: <M, E>(self: Diagram_3<M, E>) => <R, Err>(model: M, widths: Stre
 const audit: (look: Look_3) => ReadonlyArray<Problem_2.Problem>;
 
 // @public
-type Author = string;
+type Author = "user" | `agent:${string}` | "fix" | "undo";
 
 // @public (undocumented)
 const Axis: Schema.Literals<readonly ["x", "y"]>;
+
+// @public (undocumented)
+type Axis = typeof Axis.Type;
 
 // @public (undocumented)
 const Axis_2: Schema.Struct<{
@@ -333,27 +336,57 @@ const Axis_3: Schema.Struct<{
 }>;
 
 // @public
-const best_2: <Out>(runs: ReadonlyArray<Plain.Run<Out>>, score: (out: Out) => number) => Plain.Run<Out>;
+interface BaseSpec<M, S> {
+    // (undocumented)
+    readonly aliases?: ReadonlyArray<string> | undefined;
+    // (undocumented)
+    readonly blocks?: ReadonlyArray<Block<S>> | undefined;
+    // (undocumented)
+    readonly front?: FrontSpec<M> | undefined;
+    // (undocumented)
+    readonly header?: Pattern<S> | undefined;
+    // (undocumented)
+    readonly ignoreCase?: boolean | undefined;
+    // (undocumented)
+    readonly keyword: string;
+    // (undocumented)
+    readonly lines?: ((text: string) => ReadonlyArray<Line>) | undefined;
+    // (undocumented)
+    readonly patterns: ReadonlyArray<Pattern<S>>;
+    // (undocumented)
+    readonly readFront?: FrontReader<M> | undefined;
+    // (undocumented)
+    readonly write?: ((model: M, writer: Writer, report: Report_2) => void) | undefined;
+    // (undocumented)
+    readonly writeFront?: FrontWriter<M> | undefined;
+}
+
+// @public
+const best_2: <Out>(runs: ReadonlyArray<Plain_2.Run<Out>>, score: (out: Out) => number) => Plain_2.Run<Out>;
 
 // @public
 const best_3: (engines: ReadonlyArray<Engine>, score?: (placed: Placed) => number) => Engine;
 
 // @public
-const between: <M>(specs: ReadonlyArray<Spec<M>>, options?: {
+const between: <M>(specs: ReadonlyArray<Spec_2<M>>, options?: {
     readonly sharpness?: number | undefined;
-}) => Spec<M>;
+}) => Spec_2<M>;
 
 // @public (undocumented)
 const between_2: (from: Scene_2.Scene, to: Scene_2.Scene, options?: TransitionOptions) => Transition;
 
 // @public
-interface Block<M> {
+interface Block<S> {
+    // (undocumented)
+    readonly body?: ReadonlyArray<Pattern<S>> | undefined;
     // (undocumented)
     readonly close: string;
-    readonly closed?: ((model: M, context: Context_3<M>) => M) | undefined;
-    readonly dividers?: ReadonlyArray<Pattern<M>> | undefined;
     // (undocumented)
-    readonly open: Pattern<M>;
+    readonly closed?: ((state: S, context: Context_3<S>) => S | void) | undefined;
+    // (undocumented)
+    readonly dividers?: ReadonlyArray<Pattern<S>> | undefined;
+    // (undocumented)
+    readonly open: Pattern<S>;
 }
 
 // @public (undocumented)
@@ -386,7 +419,7 @@ type BlockDiagram = typeof Model_3.Type;
 const BlockDiagram_2: Struct<    {
 readonly title: optionalKey<String_2>;
 readonly description: optionalKey<String_2>;
-readonly look: optionalKey<Codec_2<Override_2, unknown, never, never>>;
+readonly look: optionalKey<Codec_2<Override, unknown, never, never>>;
 readonly layout: optionalKey<Codec_2<Settings, Settings, never, never>>;
 readonly columns: optionalKey<Int>;
 readonly blocks: $Array<Struct<    {
@@ -412,7 +445,7 @@ readonly tail: optionalKey<Literals<readonly ["arrow", "none"]>>;
 }> & Diagram_2.Members<{
     readonly title?: string;
     readonly description?: string;
-    readonly look?: Override_2;
+    readonly look?: Override;
     readonly layout?: Settings;
     readonly columns?: number;
     readonly blocks: readonly {
@@ -443,6 +476,8 @@ const blockKinds: readonly ["loop", "alt", "opt", "par", "critical", "break", "r
 declare namespace Board {
     export {
         Author,
+        Interaction,
+        Change,
         State,
         Event_2 as Event,
         Input,
@@ -457,6 +492,8 @@ declare namespace Board {
 declare namespace Board_2 {
     export {
         Author,
+        Interaction,
+        Change,
         State,
         Event_2 as Event,
         Input,
@@ -470,7 +507,7 @@ declare namespace Board_2 {
 
 // @public (undocumented)
 interface Board_3<M> {
-    readonly edit: (patch: Patch_3.Patch, options?: {
+    readonly edit: (patch: Patch_2.Patch, options?: {
         readonly base?: number | undefined;
         readonly by?: Author | undefined;
     }) => Effect.Effect<number, Problem_2.DiagramError>;
@@ -481,7 +518,7 @@ interface Board_3<M> {
     // (undocumented)
     readonly redo: Effect.Effect<void>;
     readonly resize: (width: number, sizes?: Readonly<Record<string, Size>>) => Effect.Effect<void>;
-    readonly restyle: (patch: Patch_3.Patch, options?: {
+    readonly restyle: (patch: Patch_2.Patch, options?: {
         readonly base?: number | undefined;
         readonly by?: Author | undefined;
     }) => Effect.Effect<number, Problem_2.DiagramError>;
@@ -631,7 +668,7 @@ type C4Diagram = typeof Model_4.Type;
 const C4Diagram_2: Struct<    {
 readonly title: optionalKey<String_2>;
 readonly description: optionalKey<String_2>;
-readonly look: optionalKey<Codec_2<Override_2, unknown, never, never>>;
+readonly look: optionalKey<Codec_2<Override, unknown, never, never>>;
 readonly layout: optionalKey<Codec_2<Settings, Settings, never, never>>;
 readonly level: optionalKey<Literals<readonly ["context", "container", "component", "dynamic", "deployment"]>>;
 readonly elementsInRow: optionalKey<Int>;
@@ -670,7 +707,7 @@ readonly way: optionalKey<Literals<readonly ["up", "down", "left", "right", "bac
 }> & Diagram_2.Members<{
     readonly title?: string;
     readonly description?: string;
-    readonly look?: Override_2;
+    readonly look?: Override;
     readonly layout?: Settings;
     readonly level?: "component" | "container" | "context" | "deployment" | "dynamic";
     readonly elementsInRow?: number;
@@ -746,6 +783,19 @@ const Cause: Schema.Struct<{
 }>;
 
 // @public
+type Change<M> = {
+    readonly target: "model";
+    readonly patch: Patch_2.Patch;
+    readonly by: Author;
+    readonly next: M;
+} | {
+    readonly target: "look";
+    readonly patch: Patch_2.Patch;
+    readonly by: Author;
+    readonly next: Look_2.Look;
+};
+
+// @public
 const check: <M, E>(self: Diagram_3<M, E>) => (input: unknown, options?: {
     readonly budget?: Partial<Kernel_2.Limits> | undefined;
 }) => Result.Result<M, Problem_2.DiagramError>;
@@ -818,7 +868,7 @@ interface Choice {
     // (undocumented)
     readonly layout: ReadonlyArray<Layout_2.Rule>;
     // (undocumented)
-    readonly patch: Patch_3.Patch;
+    readonly patch: Patch_2.Patch;
 }
 
 // @public (undocumented)
@@ -841,7 +891,7 @@ type ClassDiagram = typeof Model_5.Type;
 const ClassDiagram_2: Struct<    {
 readonly title: optionalKey<String_2>;
 readonly description: optionalKey<String_2>;
-readonly look: optionalKey<Codec_2<Override_2, unknown, never, never>>;
+readonly look: optionalKey<Codec_2<Override, unknown, never, never>>;
 readonly layout: optionalKey<Codec_2<Settings, Settings, never, never>>;
 readonly classes: $Array<Struct<    {
 readonly id: String_2;
@@ -877,7 +927,7 @@ readonly for: optionalKey<String_2>;
 }> & Diagram_2.Members<{
     readonly title?: string;
     readonly description?: string;
-    readonly look?: Override_2;
+    readonly look?: Override;
     readonly layout?: Settings;
     readonly classes: readonly {
         readonly id: string;
@@ -923,9 +973,9 @@ declare namespace Cli {
 type CliRequirements = Agent_2.Requirements | FileSystem_2.FileSystem | Stdio.Stdio;
 
 // @public
-const closest: <M>(specs: ReadonlyArray<Spec<M>>, options?: {
+const closest: <M>(specs: ReadonlyArray<Spec_2<M>>, options?: {
     readonly stickiness?: number | undefined;
-}) => Spec<M>;
+}) => Spec_2<M>;
 
 // @public
 type Code = "duplicate-id" | "dangling-ref" | "wrong-value" | "missing-field" | "unknown-field" | "cycle" | "too-large" | "syntax" | "unsupported" | "lossy" | "unhonored" | "unmet" | "clash" | "pin-against-flow" | "unknown-engine" | "form-changed" | "wrapped" | "too-narrow" | "text-floor" | "scrolls" | "omitted" | "overflow" | "moved-label" | "thinned-ticks" | "low-contrast" | "small-text" | "series-too-close" | "unknown-shape" | "unknown-marker" | "overlap" | "small-target";
@@ -1019,7 +1069,7 @@ const combine: {
 const combiner: Combiner.Combiner<Settings>;
 
 // @public (undocumented)
-const CombinerOverride: Combiner.Combiner<Override_2>;
+const CombinerOverride: Combiner.Combiner<Override>;
 
 // @public
 const command: Command.Command<"effect-diagram", {}, {}, Problem_2.DiagramError | Schema.SchemaError | PlatformError.PlatformError, CliRequirements>;
@@ -1055,12 +1105,21 @@ interface Context_2 {
 }
 
 // @public
-interface Context_3<M> {
-    readonly blocks: ReadonlyArray<Open<M>>;
+interface Context_3<S> {
+    // (undocumented)
+    readonly blocks: ReadonlyArray<Open<S>>;
+    // (undocumented)
+    readonly fail: (message: string, options?: FailOptions) => void;
+    // (undocumented)
+    readonly front: Readonly<Record<string, unknown>>;
+    // (undocumented)
     readonly report: Report_2;
     // (undocumented)
     readonly span: Problem_2.Span;
+    // (undocumented)
     readonly state: Record<string, unknown>;
+    // (undocumented)
+    readonly track: (collection: string, index: number, span?: Problem_2.Span) => void;
 }
 
 // @public
@@ -1107,7 +1166,7 @@ type Cynefin = typeof Model_6.Type;
 const Cynefin_2: Struct<    {
 readonly title: optionalKey<String_2>;
 readonly description: optionalKey<String_2>;
-readonly look: optionalKey<Codec_2<Override_2, unknown, never, never>>;
+readonly look: optionalKey<Codec_2<Override, unknown, never, never>>;
 readonly layout: optionalKey<Codec_2<Settings, Settings, never, never>>;
 readonly domains: $Array<Struct<    {
 readonly id: String_2;
@@ -1129,7 +1188,7 @@ readonly showDescriptions: optionalKey<Boolean_2>;
 }> & Diagram_2.Members<{
     readonly title?: string;
     readonly description?: string;
-    readonly look?: Override_2;
+    readonly look?: Override;
     readonly layout?: Settings;
     readonly domains: readonly {
         readonly id: string;
@@ -1489,7 +1548,7 @@ const Direction: Schema.Literals<readonly ["TB", "BT", "LR", "RL"]>;
 type Direction = typeof Direction.Type;
 
 // @public
-const distance_2: (mark: Mark, at: Point) => number;
+const distance: (mark: Mark, at: Point) => number;
 
 // @public (undocumented)
 const Domain: Schema.Struct<{
@@ -1498,15 +1557,15 @@ const Domain: Schema.Struct<{
 }>;
 
 // @public
-const done_2: <Out>(value: Out) => Plain.Run<Out>;
+const done_2: <Out>(value: Out) => Plain_2.Run<Out>;
 
 declare namespace Drag {
     export {
         Gesture,
         Choice,
         SpecTypeId,
-        Spec,
-        Override,
+        Spec_2 as Spec,
+        Override_2 as Override,
         Draggable,
         fixed,
         vary,
@@ -1537,8 +1596,8 @@ declare namespace Drag_3 {
         Gesture,
         Choice,
         SpecTypeId,
-        Spec,
-        Override,
+        Spec_2 as Spec,
+        Override_2 as Override,
         Draggable,
         fixed,
         vary,
@@ -1573,7 +1632,7 @@ const dragFeel: <M, E>(diagram: Diagram_2.Diagram<M, E>, options?: LawOptions & 
 interface Draggable<M> extends Diagram_2.Drawable<M> {
     // (undocumented)
     readonly catalog: Part_2.Catalog;
-    readonly drag?: Override<M> | undefined;
+    readonly drag?: Override_2<M> | undefined;
 }
 
 // @public
@@ -1892,15 +1951,15 @@ const drawUnknown: <M, E>(self: Diagram_3<M, E>) => (input: unknown, options?: D
 // @public
 const dropTarget: <M>(zone: string, state: Choice, options?: {
     readonly in?: "state" | "start" | undefined;
-}) => Spec<M>;
+}) => Spec_2<M>;
 
 // @public (undocumented)
 const Duration: Schema.String;
 
 // @public
 const during: {
-    <M>(f: (scene: Scene_2.Scene, frame: Frame) => Scene_2.Scene): (self: Spec<M>) => Spec<M>;
-    <M>(self: Spec<M>, f: (scene: Scene_2.Scene, frame: Frame) => Scene_2.Scene): Spec<M>;
+    <M>(f: (scene: Scene_2.Scene, frame: Frame) => Scene_2.Scene): (self: Spec_2<M>) => Spec_2<M>;
+    <M>(self: Spec_2<M>, f: (scene: Scene_2.Scene, frame: Frame) => Scene_2.Scene): Spec_2<M>;
 };
 
 // @public (undocumented)
@@ -1945,7 +2004,7 @@ interface Edit<M> {
     // (undocumented)
     readonly model: M;
     // (undocumented)
-    readonly patch: Patch_3.Patch;
+    readonly patch: Patch_2.Patch;
 }
 
 // @public (undocumented)
@@ -2092,10 +2151,10 @@ interface Ellipse extends Base {
 }
 
 // @public (undocumented)
-const empty: (width: number, height: number) => Scene_3;
+const empty: Patch_4;
 
 // @public (undocumented)
-const empty_2: Patch_4;
+const empty_2: (width: number, height: number) => Scene_3;
 
 // @public
 const End: Schema.Literals<readonly ["none", "arrow", "triangle", "diamond", "filled-diamond"]>;
@@ -2218,7 +2277,7 @@ type ErDiagram = typeof Model_7.Type;
 const ErDiagram_2: Struct<    {
 readonly title: optionalKey<String_2>;
 readonly description: optionalKey<String_2>;
-readonly look: optionalKey<Codec_2<Override_2, unknown, never, never>>;
+readonly look: optionalKey<Codec_2<Override, unknown, never, never>>;
 readonly layout: optionalKey<Codec_2<Settings, Settings, never, never>>;
 readonly entities: $Array<Struct<    {
 readonly id: String_2;
@@ -2248,7 +2307,7 @@ readonly parent: optionalKey<String_2>;
 }> & Diagram_2.Members<{
     readonly title?: string;
     readonly description?: string;
-    readonly look?: Override_2;
+    readonly look?: Override;
     readonly layout?: Settings;
     readonly entities: readonly {
         readonly id: string;
@@ -2281,16 +2340,16 @@ readonly parent: optionalKey<String_2>;
 type Event_2 = {
     readonly _tag: "Edited";
     readonly version: number;
-    readonly patch: Patch_3.Patch;
+    readonly patch: Patch_2.Patch;
     readonly by: Author;
 } | {
     readonly _tag: "Restyled";
     readonly version: number;
-    readonly patch: Patch_3.Patch;
+    readonly patch: Patch_2.Patch;
     readonly by: Author;
 } | {
     readonly _tag: "Refused";
-    readonly patch: Patch_3.Patch;
+    readonly patch: Patch_2.Patch;
     readonly problems: ReadonlyArray<Problem_2.Problem>;
     readonly by: Author;
 } | {
@@ -2311,7 +2370,7 @@ type EventModeling = typeof Model_8.Type;
 const EventModeling_2: Struct<    {
 readonly title: optionalKey<String_2>;
 readonly description: optionalKey<String_2>;
-readonly look: optionalKey<Codec_2<Override_2, unknown, never, never>>;
+readonly look: optionalKey<Codec_2<Override, unknown, never, never>>;
 readonly layout: optionalKey<Codec_2<Settings, Settings, never, never>>;
 readonly entities: optionalKey<$Array<String_2>>;
 readonly frames: $Array<Struct<    {
@@ -2352,7 +2411,7 @@ readonly name: String_2;
 }> & Diagram_2.Members<{
     readonly title?: string;
     readonly description?: string;
-    readonly look?: Override_2;
+    readonly look?: Override;
     readonly layout?: Settings;
     readonly entities?: readonly string[];
     readonly frames: readonly {
@@ -2391,6 +2450,16 @@ readonly name: String_2;
         }[];
     }[];
 }>;
+
+// @public
+interface FailOptions {
+    // (undocumented)
+    readonly code?: Problem_2.Code | undefined;
+    // (undocumented)
+    readonly fix?: Problem_2.Problem["fix"] | undefined;
+    // (undocumented)
+    readonly span?: Problem_2.Span | undefined;
+}
 
 // @public (undocumented)
 const Field: Schema.Struct<{
@@ -2466,18 +2535,18 @@ const fitSound: <M, E>(diagram: Diagram_2.Diagram<M, E>, options?: LawOptions) =
 // @public
 const fixed: <M>(state: Choice, options?: {
     readonly guess?: Scene_2.Point | undefined;
-}) => Spec<M>;
+}) => Spec_2<M>;
 
 // @public
 const fixedText: (advance?: number) => Layer.Layer<Text_3.TextMetrics>;
 
 // @public
-const fixes: (problems: Iterable<Problem_3>) => PatchSchema.Patch;
+const fixes: (problems: Iterable<Problem_3>) => Plain.Patch;
 
 // @public
 const flatMap_2: {
-    <A, B>(f: (a: A) => Plain.Run<B>): (self: Plain.Run<A>) => Plain.Run<B>;
-    <A, B>(self: Plain.Run<A>, f: (a: A) => Plain.Run<B>): Plain.Run<B>;
+    <A, B>(f: (a: A) => Plain_2.Run<B>): (self: Plain_2.Run<A>) => Plain_2.Run<B>;
+    <A, B>(self: Plain_2.Run<A>, f: (a: A) => Plain_2.Run<B>): Plain_2.Run<B>;
 };
 
 // @public (undocumented)
@@ -2498,7 +2567,7 @@ type Flowchart = typeof Model_9.Type;
 const Flowchart_2: Struct<    {
 readonly title: optionalKey<String_2>;
 readonly description: optionalKey<String_2>;
-readonly look: optionalKey<Codec_2<Override_2, unknown, never, never>>;
+readonly look: optionalKey<Codec_2<Override, unknown, never, never>>;
 readonly layout: optionalKey<Codec_2<Settings, Settings, never, never>>;
 readonly nodes: $Array<Struct<    {
 readonly id: String_2;
@@ -2528,7 +2597,7 @@ readonly class: optionalKey<String_2>;
 }> & Diagram_2.Members<{
     readonly title?: string;
     readonly description?: string;
-    readonly look?: Override_2;
+    readonly look?: Override;
     readonly layout?: Settings;
     readonly nodes: readonly {
         readonly id: string;
@@ -2607,7 +2676,7 @@ interface Form<in M> {
     // (undocumented)
     readonly name: string;
     readonly needs?: ((model: M, context: Diagram_2.Context) => Need) | undefined;
-    readonly restate?: ((model: M, width: number) => Patch_3.Patch) | undefined;
+    readonly restate?: ((model: M, width: number) => Patch_2.Patch) | undefined;
     readonly settings?: ((model: M, width: number) => Layout_2.Settings) | undefined;
     readonly tight?: false | undefined;
 }
@@ -2783,6 +2852,26 @@ const fromSpace: (placement: Placement, point: Point) => Point;
 // @public
 const fromTables: (tables: ReadonlyMap<string, Table>) => Measure;
 
+// @public
+interface FrontField<M> {
+    // (undocumented)
+    readonly read: (model: M, value: unknown, report: Report_2) => M | undefined;
+    // (undocumented)
+    readonly write?: ((model: M) => unknown) | undefined;
+}
+
+// @public
+interface FrontSpec<M> {
+    // (undocumented)
+    readonly fields: Readonly<Record<string, FrontField<M>>>;
+    // (undocumented)
+    readonly read?: ((model: M, path: string, value: unknown, report: Report_2) => M | undefined) | undefined;
+    // (undocumented)
+    readonly section: string | ReadonlyArray<string>;
+    // (undocumented)
+    readonly write?: ((model: M) => Readonly<Record<string, unknown>>) | undefined;
+}
+
 // @public (undocumented)
 type Gantt = typeof Model_10.Type;
 
@@ -2790,7 +2879,7 @@ type Gantt = typeof Model_10.Type;
 const Gantt_2: Struct<    {
 readonly title: optionalKey<String_2>;
 readonly description: optionalKey<String_2>;
-readonly look: optionalKey<Codec_2<Override_2, unknown, never, never>>;
+readonly look: optionalKey<Codec_2<Override, unknown, never, never>>;
 readonly layout: optionalKey<Codec_2<Settings, Settings, never, never>>;
 readonly dateFormat: optionalKey<String_2>;
 readonly axisFormat: optionalKey<String_2>;
@@ -2828,7 +2917,7 @@ readonly call: optionalKey<String_2>;
 }> & Diagram_2.Members<{
     readonly title?: string;
     readonly description?: string;
-    readonly look?: Override_2;
+    readonly look?: Override;
     readonly layout?: Settings;
     readonly dateFormat?: string;
     readonly axisFormat?: string;
@@ -2873,18 +2962,18 @@ const generate: <M>(diagram: Draggable<M>) => (model: M, scene: Scene_2.Scene, p
 
 // @public
 interface Generated<M> {
-    readonly all: Spec<M>;
+    readonly all: Spec_2<M>;
     // (undocumented)
-    readonly end: Spec<M> | undefined;
+    readonly end: Spec_2<M> | undefined;
     // (undocumented)
-    readonly into: Spec<M> | undefined;
+    readonly into: Spec_2<M> | undefined;
     // (undocumented)
-    readonly move: Spec<M> | undefined;
+    readonly move: Spec_2<M> | undefined;
     // (undocumented)
-    readonly order: Spec<M> | undefined;
-    readonly stay: Spec<M>;
+    readonly order: Spec_2<M> | undefined;
+    readonly stay: Spec_2<M>;
     // (undocumented)
-    readonly value: Spec<M> | undefined;
+    readonly value: Spec_2<M> | undefined;
 }
 
 // @public
@@ -2906,7 +2995,7 @@ type GitGraph = typeof Model_11.Type;
 const GitGraph_2: Struct<    {
 readonly title: optionalKey<String_2>;
 readonly description: optionalKey<String_2>;
-readonly look: optionalKey<Codec_2<Override_2, unknown, never, never>>;
+readonly look: optionalKey<Codec_2<Override, unknown, never, never>>;
 readonly layout: optionalKey<Codec_2<Settings, Settings, never, never>>;
 readonly showBranches: optionalKey<Boolean_2>;
 readonly showCommitLabel: optionalKey<Boolean_2>;
@@ -2932,7 +3021,7 @@ readonly parent: optionalKey<String_2>;
 }> & Diagram_2.Members<{
     readonly title?: string;
     readonly description?: string;
-    readonly look?: Override_2;
+    readonly look?: Override;
     readonly layout?: Settings;
     readonly showBranches?: boolean;
     readonly showCommitLabel?: boolean;
@@ -2959,19 +3048,26 @@ readonly parent: optionalKey<String_2>;
 
 declare namespace Grammar {
     export {
+        make_4 as make,
         Report_2 as Report,
         Slot,
         Values,
+        FailOptions,
         Open,
         Context_3 as Context,
         Pattern,
         Block,
-        Row,
+        Writer,
+        FrontField,
+        FrontSpec,
         Line,
+        BaseSpec,
+        ModelSpec,
+        StateSpec,
+        Spec,
         Grammar_3 as Grammar,
-        make_4 as make,
         read,
-        print_2 as print
+        print_3 as print
     }
 }
 
@@ -2979,74 +3075,10 @@ declare namespace Grammar {
 const grammar: Grammar_2.Grammar<AgentFlow>;
 
 // @public (undocumented)
-const grammar_10: Grammar_2.Grammar<{
-    readonly title?: string;
-    readonly description?: string;
-    readonly look?: Override_2;
-    readonly layout?: Settings;
-    readonly dateFormat?: string;
-    readonly axisFormat?: string;
-    readonly tickInterval?: string;
-    readonly weekday?: "friday" | "monday" | "saturday" | "sunday" | "thursday" | "tuesday" | "wednesday";
-    readonly weekend?: "friday" | "saturday";
-    readonly excludes?: readonly string[];
-    readonly includes?: readonly string[];
-    readonly inclusiveEndDates?: boolean;
-    readonly today?: string;
-    readonly todayMarker?: string;
-    readonly topAxis?: boolean;
-    readonly compact?: boolean;
-    readonly sections?: readonly {
-        readonly id: string;
-        readonly name: string;
-    }[];
-    readonly tasks: readonly {
-        readonly id?: string;
-        readonly name: string;
-        readonly section?: string;
-        readonly start?: string;
-        readonly after?: readonly string[];
-        readonly end?: string;
-        readonly duration?: string;
-        readonly until?: readonly string[];
-        readonly active?: boolean;
-        readonly done?: boolean;
-        readonly crit?: boolean;
-        readonly milestone?: boolean;
-        readonly vert?: boolean;
-        readonly link?: string;
-        readonly call?: string;
-    }[];
-}>;
+const grammar_10: Grammar_2.Grammar<Gantt>;
 
 // @public (undocumented)
-const grammar_11: Grammar_2.Grammar<{
-    readonly title?: string;
-    readonly description?: string;
-    readonly look?: Override_2;
-    readonly layout?: Settings;
-    readonly showBranches?: boolean;
-    readonly showCommitLabel?: boolean;
-    readonly parallelCommits?: boolean;
-    readonly branches: readonly {
-        readonly id: string;
-        readonly name?: string;
-        readonly order?: number;
-        readonly from?: string;
-        readonly at?: number;
-    }[];
-    readonly commits: readonly {
-        readonly id?: string;
-        readonly label?: string;
-        readonly branch: string;
-        readonly message?: string;
-        readonly kind?: "highlight" | "reverse";
-        readonly tags?: readonly string[];
-        readonly merge?: string;
-        readonly pick?: string;
-        readonly parent?: string;
-    }[];
-}>;
+const grammar_11: Grammar_2.Grammar<GitGraph>;
 
 // @public
 const grammar_12: Grammar_2.Grammar<Info>;
@@ -3055,44 +3087,10 @@ const grammar_12: Grammar_2.Grammar<Info>;
 const grammar_13: Grammar_2.Grammar<Ishikawa>;
 
 // @public (undocumented)
-const grammar_14: Grammar_2.Grammar<{
-    readonly title?: string;
-    readonly description?: string;
-    readonly look?: Override_2;
-    readonly layout?: Settings;
-    readonly sections?: readonly {
-        readonly id: string;
-        readonly name: string;
-    }[];
-    readonly tasks: readonly {
-        readonly id?: string;
-        readonly name: string;
-        readonly section?: string;
-        readonly score: number;
-        readonly actors?: readonly string[];
-    }[];
-}>;
+const grammar_14: Grammar_2.Grammar<Journey>;
 
 // @public (undocumented)
-const grammar_15: Grammar_2.Grammar<{
-    readonly title?: string;
-    readonly description?: string;
-    readonly look?: Override_2;
-    readonly layout?: Settings;
-    readonly ticketBaseUrl?: string;
-    readonly columns: readonly {
-        readonly id: string;
-        readonly name: string;
-    }[];
-    readonly cards: readonly {
-        readonly id?: string;
-        readonly name: string;
-        readonly column: string;
-        readonly ticket?: string;
-        readonly assigned?: string;
-        readonly priority?: string;
-    }[];
-}>;
+const grammar_15: Grammar_2.Grammar<Kanban>;
 
 // @public
 const grammar_16: Grammar_2.Grammar<Mindmap>;
@@ -3131,22 +3129,7 @@ const grammar_25: Grammar_2.Grammar<StateDiagram>;
 const grammar_26: Grammar_2.Grammar<Swimlane>;
 
 // @public (undocumented)
-const grammar_27: Grammar_2.Grammar<{
-    readonly title?: string;
-    readonly description?: string;
-    readonly look?: Override_2;
-    readonly layout?: Settings;
-    readonly sections?: readonly {
-        readonly id: string;
-        readonly name: string;
-    }[];
-    readonly periods: readonly {
-        readonly id?: string;
-        readonly name: string;
-        readonly section?: string;
-        readonly events?: readonly string[];
-    }[];
-}>;
+const grammar_27: Grammar_2.Grammar<Timeline_2>;
 
 // @public
 const grammar_28: Grammar_2.Grammar<Treemap>;
@@ -3154,23 +3137,24 @@ const grammar_28: Grammar_2.Grammar<Treemap>;
 // @public
 const grammar_29: Grammar_2.Grammar<TreeView>;
 
-// @public (undocumented)
+// @public
 interface Grammar_3<M> {
+    // (undocumented)
     readonly aliases?: ReadonlyArray<string> | undefined;
     // (undocumented)
-    readonly blocks?: ReadonlyArray<Block<M>> | undefined;
-    // (undocumented)
-    readonly empty: () => M;
-    readonly finish?: ((model: M, context: Context_3<M>) => M) | undefined;
     readonly ignoreCase?: boolean | undefined;
     // (undocumented)
     readonly keyword: string;
-    readonly lines?: ((text: string) => ReadonlyArray<Line>) | undefined;
+    // @internal (undocumented)
+    readonly _print: (model: M, keyword?: string) => PrintOut;
+    // @internal (undocumented)
+    readonly _read: (t: string, s?: Record<string, unknown>, o?: ReadOpts) => ReadOut<M> & {
+        readonly spans: Map<string, Array<Problem_2.Span>>;
+    };
     // (undocumented)
-    readonly patterns: ReadonlyArray<Pattern<M>>;
-    readonly readFront?: ((model: M, path: string, value: unknown, report: Report_2) => M | undefined) | undefined;
-    readonly rows?: ((model: M, report: Report_2) => ReadonlyArray<Row<M>>) | undefined;
-    readonly writeFront?: ((model: M) => Readonly<Record<string, unknown>>) | undefined;
+    readonly readFront?: FrontReader<M> | undefined;
+    // (undocumented)
+    readonly writeFront?: FrontWriter<M> | undefined;
 }
 
 // @public
@@ -3190,19 +3174,26 @@ const grammar_33: Grammar_2.Grammar<XyChart>;
 
 declare namespace Grammar_4 {
     export {
+        make_4 as make,
         Report_2 as Report,
         Slot,
         Values,
+        FailOptions,
         Open,
         Context_3 as Context,
         Pattern,
         Block,
-        Row,
+        Writer,
+        FrontField,
+        FrontSpec,
         Line,
+        BaseSpec,
+        ModelSpec,
+        StateSpec,
+        Spec,
         Grammar_3 as Grammar,
-        make_4 as make,
         read,
-        print_2 as print
+        print_3 as print
     }
 }
 
@@ -3219,48 +3210,7 @@ const grammar_6: Grammar_2.Grammar<Cynefin>;
 const grammar_7: Grammar_2.Grammar<ErDiagram>;
 
 // @public (undocumented)
-const grammar_8: Grammar_2.Grammar<{
-    readonly title?: string;
-    readonly description?: string;
-    readonly look?: Override_2;
-    readonly layout?: Settings;
-    readonly entities?: readonly string[];
-    readonly frames: readonly {
-        readonly id: string;
-        readonly kind: "command" | "event" | "processor" | "readmodel" | "ui";
-        readonly entity: string;
-        readonly reset?: boolean;
-        readonly sources?: readonly string[];
-        readonly ref?: string;
-        readonly dataType?: string;
-        readonly data?: string;
-    }[];
-    readonly data?: readonly {
-        readonly id: string;
-        readonly dataType?: string;
-        readonly value: string;
-    }[];
-    readonly notes?: readonly {
-        readonly frame: string;
-        readonly dataType?: string;
-        readonly text: string;
-    }[];
-    readonly specifications?: readonly {
-        readonly frame: string;
-        readonly given: readonly {
-            readonly kind: "command" | "event" | "processor" | "readmodel" | "ui";
-            readonly name: string;
-        }[];
-        readonly when?: readonly {
-            readonly kind: "command" | "event" | "processor" | "readmodel" | "ui";
-            readonly name: string;
-        }[];
-        readonly then: readonly {
-            readonly kind: "command" | "event" | "processor" | "readmodel" | "ui";
-            readonly name: string;
-        }[];
-    }[];
-}>;
+const grammar_8: Grammar_2.Grammar<EventModeling>;
 
 // @public
 const grammar_9: Grammar_2.Grammar<Flowchart>;
@@ -3431,13 +3381,13 @@ type Info = typeof Model_12.Type;
 const Info_2: Struct<    {
 readonly title: optionalKey<String_2>;
 readonly description: optionalKey<String_2>;
-readonly look: optionalKey<Codec_2<Override_2, unknown, never, never>>;
+readonly look: optionalKey<Codec_2<Override, unknown, never, never>>;
 readonly layout: optionalKey<Codec_2<Settings, Settings, never, never>>;
 readonly showInfo: optionalKey<Boolean_2>;
 }> & Diagram_2.Members<{
     readonly title?: string;
     readonly description?: string;
-    readonly look?: Override_2;
+    readonly look?: Override;
     readonly layout?: Settings;
     readonly showInfo?: boolean;
 }>;
@@ -3468,6 +3418,18 @@ type Input_2 = typeof Input_2.Type;
 const instructions = "Draw diagrams with effect-diagram:\n1. guide with a need picks a type (no diagram is an answer); guide with a type gives its JSON Schema, an example\nin the line form and the problem codes.\n2. Write the diagram as line-form text (like the example), Mermaid, or {type, model} JSON.\n3. check it. Mistakes come back as problems, never errors: each has `at` (an id-pointer such as\n/edges/a->b/to) and often a `fix` patch to send through edit.\n4. draw it as a png and look at it; `widths` shows how it re-forms in narrow rooms.\n5. edit with JSON Patch or line-form lines (one part per line, -key removes); send {ref} rather than the\nwhole diagram again, and keep `undo` to step back.";
 
 // @public
+type Interaction = {
+    readonly _tag: "Idle";
+} | {
+    readonly _tag: "Hover";
+    readonly part: string;
+} | {
+    readonly _tag: "Dragging";
+    readonly part: string;
+    readonly frame: Drag_2.Frame;
+};
+
+// @public
 class Invalid extends /*#__PURE__*/ Invalid_base {
 }
 
@@ -3487,7 +3449,7 @@ type Ishikawa = typeof Model_13.Type;
 const Ishikawa_2: Struct<    {
 readonly title: optionalKey<String_2>;
 readonly description: optionalKey<String_2>;
-readonly look: optionalKey<Codec_2<Override_2, unknown, never, never>>;
+readonly look: optionalKey<Codec_2<Override, unknown, never, never>>;
 readonly layout: optionalKey<Codec_2<Settings, Settings, never, never>>;
 readonly effect: optionalKey<String_2>;
 readonly causes: $Array<Struct<    {
@@ -3498,7 +3460,7 @@ readonly parent: optionalKey<String_2>;
 }> & Diagram_2.Members<{
     readonly title?: string;
     readonly description?: string;
-    readonly look?: Override_2;
+    readonly look?: Override;
     readonly layout?: Settings;
     readonly effect?: string;
     readonly causes: readonly {
@@ -3536,7 +3498,7 @@ type Journey = typeof Model_14.Type;
 const Journey_2: Struct<    {
 readonly title: optionalKey<String_2>;
 readonly description: optionalKey<String_2>;
-readonly look: optionalKey<Codec_2<Override_2, unknown, never, never>>;
+readonly look: optionalKey<Codec_2<Override, unknown, never, never>>;
 readonly layout: optionalKey<Codec_2<Settings, Settings, never, never>>;
 readonly sections: optionalKey<$Array<Struct<    {
 readonly id: String_2;
@@ -3552,7 +3514,7 @@ readonly actors: optionalKey<$Array<String_2>>;
 }> & Diagram_2.Members<{
     readonly title?: string;
     readonly description?: string;
-    readonly look?: Override_2;
+    readonly look?: Override;
     readonly layout?: Settings;
     readonly sections?: readonly {
         readonly id: string;
@@ -3580,7 +3542,7 @@ type Kanban = typeof Model_15.Type;
 const Kanban_2: Struct<    {
 readonly title: optionalKey<String_2>;
 readonly description: optionalKey<String_2>;
-readonly look: optionalKey<Codec_2<Override_2, unknown, never, never>>;
+readonly look: optionalKey<Codec_2<Override, unknown, never, never>>;
 readonly layout: optionalKey<Codec_2<Settings, Settings, never, never>>;
 readonly ticketBaseUrl: optionalKey<String_2>;
 readonly columns: $Array<Struct<    {
@@ -3598,7 +3560,7 @@ readonly priority: optionalKey<String_2>;
 }> & Diagram_2.Members<{
     readonly title?: string;
     readonly description?: string;
-    readonly look?: Override_2;
+    readonly look?: Override;
     readonly layout?: Settings;
     readonly ticketBaseUrl?: string;
     readonly columns: readonly {
@@ -3736,6 +3698,7 @@ declare namespace Layout {
         Rule_2 as Rule,
         Tag,
         Settings,
+        ReducerSettings,
         combiner,
         Graph,
         Spacing,
@@ -3768,6 +3731,7 @@ declare namespace Layout_3 {
         Rule_2 as Rule,
         Tag,
         Settings,
+        ReducerSettings,
         combiner,
         Graph,
         Spacing,
@@ -3884,22 +3848,38 @@ const lint_6: ReadonlyArray<Diagram_2.Lint<Venn>>;
 const lint_7: ReadonlyArray<Diagram_2.Lint<XyChart>>;
 
 // @public
-const live: (first?: ReadonlyArray<Step>) => Effect.Effect<{
-    readonly append: (steps: ReadonlyArray<Step>) => Effect.Effect<void>;
-    readonly interrupt: (steps: ReadonlyArray<Step>) => Effect.Effect<void>;
-    readonly close: Effect.Effect<void>;
-    readonly frames: Stream.Stream<Scene_2.Scene>;
-    readonly events: Stream.Stream<LiveEvent>;
-}>;
+const live: (first?: ReadonlyArray<Step>, options?: {
+    readonly fps?: number | undefined;
+}) => Effect.Effect<LiveTimeline>;
 
 // @public
-interface LiveEvent {
-    readonly interrupted?: boolean | undefined;
+type LiveEvent = {
+    readonly _tag: "Started";
     readonly step: number;
-    // (undocumented)
-    readonly _tag: "Started" | "Arrived" | "Finished";
-    // (undocumented)
     readonly time: number;
+} | {
+    readonly _tag: "Arrived";
+    readonly step: number;
+    readonly time: number;
+} | {
+    readonly _tag: "Finished";
+    readonly step: number;
+    readonly time: number;
+    readonly interrupted: boolean;
+};
+
+// @public
+interface LiveTimeline {
+    // (undocumented)
+    readonly append: (steps: ReadonlyArray<Step>) => Effect.Effect<void>;
+    // (undocumented)
+    readonly close: Effect.Effect<void>;
+    // (undocumented)
+    readonly events: Stream.Stream<LiveEvent>;
+    // (undocumented)
+    readonly frames: Stream.Stream<Scene_2.Scene>;
+    // (undocumented)
+    readonly interrupt: (steps: ReadonlyArray<Step>) => Effect.Effect<void>;
 }
 
 declare namespace Look {
@@ -3912,18 +3892,19 @@ declare namespace Look {
         MarkerDef,
         Style,
         Rule,
-        Motion_3 as Motion,
+        Motion_2 as Motion,
         Look_3 as Look,
-        Override_2 as Override,
+        Override,
         Scheme,
-        schema_2 as schema,
+        schema,
         override,
         standard,
-        print_3 as print,
+        print_2 as print,
         contrast,
         sketch,
         mermaid,
         merge,
+        ReducerOverride,
         CombinerOverride,
         derive,
         audit,
@@ -3944,7 +3925,7 @@ interface Look_3 {
     // (undocumented)
     readonly metrics: Metrics;
     // (undocumented)
-    readonly motion: Motion_3;
+    readonly motion: Motion_2;
     // (undocumented)
     readonly name: string;
     // (undocumented)
@@ -3953,7 +3934,7 @@ interface Look_3 {
     readonly shapes: Readonly<Record<string, ShapeDef>>;
     // (undocumented)
     readonly sketch?: Sketch | undefined;
-    readonly types?: Readonly<Record<string, Override_2>> | undefined;
+    readonly types?: Readonly<Record<string, Override>> | undefined;
 }
 
 declare namespace Look_4 {
@@ -3966,18 +3947,19 @@ declare namespace Look_4 {
         MarkerDef,
         Style,
         Rule,
-        Motion_3 as Motion,
+        Motion_2 as Motion,
         Look_3 as Look,
-        Override_2 as Override,
+        Override,
         Scheme,
-        schema_2 as schema,
+        schema,
         override,
         standard,
-        print_3 as print,
+        print_2 as print,
         contrast,
         sketch,
         mermaid,
         merge,
+        ReducerOverride,
         CombinerOverride,
         derive,
         audit,
@@ -4004,13 +3986,16 @@ const make_2: <S, Out>(options: {
         readonly done?: Out | undefined;
     };
     readonly peek?: ((state: S) => Out | undefined) | undefined;
-}) => Plain.Run<Out>;
+}) => Plain_2.Run<Out>;
 
 // @public
 const make_3: <M, E>(diagram: Diagram_2.Diagram<M, E>, grammar: Grammar_2.Grammar<M>) => Codec<M>;
 
 // @public (undocumented)
-const make_4: <M>(grammar: Grammar_3<M>) => Grammar_3<M>;
+function make_4<M>(spec: ModelSpec<M>): Grammar_3<M>;
+
+// @public (undocumented)
+function make_4<M, S>(spec: StateSpec<M, S>): Grammar_3<M>;
 
 // @public (undocumented)
 const make_5: {
@@ -4034,7 +4019,7 @@ const make_7: (options: {
 const make_8: <M, E>(diagram: Diagram_2.Diagram<M, E>) => (model: M, options?: Board_4.Options<M>) => Effect.Effect<TestSession_2<M>, never, Scope.Scope | Text_3.TextMetrics>;
 
 // @public
-const make_9: (motion: Motion_2.Timeline | Motion_2.Transition | Stream.Stream<Scene_2.Scene>, options?: {
+const make_9: (motion: Motion_3.Timeline | Motion_3.Transition | Stream.Stream<Scene_2.Scene>, options?: {
     readonly fps?: number | undefined;
 }) => Effect.Effect<TestMotion_2, never, Scope.Scope>;
 
@@ -4043,8 +4028,8 @@ const manual: Engine;
 
 // @public (undocumented)
 const map_2: {
-    <A, B>(f: (a: A) => B): (self: Plain.Run<A>) => Plain.Run<B>;
-    <A, B>(self: Plain.Run<A>, f: (a: A) => B): Plain.Run<B>;
+    <A, B>(f: (a: A) => B): (self: Plain_2.Run<A>) => Plain_2.Run<B>;
+    <A, B>(self: Plain_2.Run<A>, f: (a: A) => B): Plain_2.Run<B>;
 };
 
 // @public (undocumented)
@@ -4122,7 +4107,7 @@ interface Members<M> extends Drawable<M> {
 }
 
 // @public
-const merge: (look: Look_3, ...overrides: ReadonlyArray<Override_2 | undefined>) => Look_3;
+const merge: (look: Look_3, ...overrides: ReadonlyArray<Override | undefined>) => Look_3;
 
 declare namespace Mermaid {
     export {
@@ -4173,7 +4158,7 @@ const mermaid_10: Mermaid_2.Codec<{
 const mermaid_11: Mermaid_2.Codec<{
     readonly title?: string;
     readonly description?: string;
-    readonly look?: Override_2;
+    readonly look?: Override;
     readonly layout?: Settings;
     readonly dateFormat?: string;
     readonly axisFormat?: string;
@@ -4214,8 +4199,8 @@ const mermaid_11: Mermaid_2.Codec<{
 const mermaid_12: Mermaid_2.Codec<{
     readonly title?: string;
     readonly description?: string;
-    readonly look?: Override_2;
-    readonly layout?: Settings;
+    readonly look?: Override;
+    readonly layout?: Layout_2.Settings;
     readonly showBranches?: boolean;
     readonly showCommitLabel?: boolean;
     readonly parallelCommits?: boolean;
@@ -4243,7 +4228,7 @@ const mermaid_12: Mermaid_2.Codec<{
 const mermaid_13: Mermaid_2.Codec<{
     readonly title?: string;
     readonly description?: string;
-    readonly look?: Override_2;
+    readonly look?: Override;
     readonly layout?: Settings;
     readonly showInfo?: boolean;
 }>;
@@ -4252,7 +4237,7 @@ const mermaid_13: Mermaid_2.Codec<{
 const mermaid_14: Mermaid_2.Codec<{
     readonly title?: string;
     readonly description?: string;
-    readonly look?: Override_2;
+    readonly look?: Override;
     readonly layout?: Settings;
     readonly effect?: string;
     readonly causes: readonly {
@@ -4266,7 +4251,7 @@ const mermaid_14: Mermaid_2.Codec<{
 const mermaid_15: Mermaid_2.Codec<{
     readonly title?: string;
     readonly description?: string;
-    readonly look?: Override_2;
+    readonly look?: Override;
     readonly layout?: Settings;
     readonly sections?: readonly {
         readonly id: string;
@@ -4285,7 +4270,7 @@ const mermaid_15: Mermaid_2.Codec<{
 const mermaid_16: Mermaid_2.Codec<{
     readonly title?: string;
     readonly description?: string;
-    readonly look?: Override_2;
+    readonly look?: Override;
     readonly layout?: Settings;
     readonly ticketBaseUrl?: string;
     readonly columns: readonly {
@@ -4306,7 +4291,7 @@ const mermaid_16: Mermaid_2.Codec<{
 const mermaid_17: Mermaid_2.Codec<{
     readonly title?: string;
     readonly description?: string;
-    readonly look?: Override_2;
+    readonly look?: Override;
     readonly layout?: Settings;
     readonly nodes: readonly {
         readonly id: string;
@@ -4323,7 +4308,7 @@ const mermaid_17: Mermaid_2.Codec<{
 const mermaid_18: Mermaid_2.Codec<{
     readonly title?: string;
     readonly description?: string;
-    readonly look?: Override_2;
+    readonly look?: Override;
     readonly layout?: Settings;
     readonly fields: readonly {
         readonly id: string;
@@ -4386,7 +4371,7 @@ const mermaid_21: Mermaid_2.Codec<Radar>;
 const mermaid_22: Mermaid_2.Codec<{
     readonly title?: string;
     readonly description?: string;
-    readonly look?: Override_2;
+    readonly look?: Override;
     readonly layout?: Settings;
     readonly notation?: "abnf" | "ebnf" | "peg" | "railroad";
     readonly rules: readonly {
@@ -4433,7 +4418,7 @@ const mermaid_24: Mermaid_2.Codec<Sankey>;
 const mermaid_25: Mermaid_2.Codec<{
     readonly title?: string;
     readonly description?: string;
-    readonly look?: Override_2;
+    readonly look?: Override;
     readonly layout?: Settings;
     readonly participants: readonly {
         readonly id: string;
@@ -4543,7 +4528,7 @@ const mermaid_26: Mermaid_2.Codec<{
 const mermaid_27: Mermaid_2.Codec<{
     readonly title?: string;
     readonly description?: string;
-    readonly look?: Override_2;
+    readonly look?: Override;
     readonly layout?: Settings;
     readonly nodes: readonly {
         readonly id: string;
@@ -4576,7 +4561,7 @@ const mermaid_27: Mermaid_2.Codec<{
 const mermaid_28: Mermaid_2.Codec<{
     readonly title?: string;
     readonly description?: string;
-    readonly look?: Override_2;
+    readonly look?: Override;
     readonly layout?: Settings;
     readonly sections?: readonly {
         readonly id: string;
@@ -4622,7 +4607,7 @@ declare namespace Mermaid_3 {
 const mermaid_3: Mermaid_2.Codec<{
     readonly title?: string;
     readonly description?: string;
-    readonly look?: Override_2;
+    readonly look?: Override;
     readonly layout?: Layout_2.Settings;
     readonly services: readonly {
         readonly id: string;
@@ -4658,7 +4643,7 @@ const mermaid_3: Mermaid_2.Codec<{
 const mermaid_30: Mermaid_2.Codec<{
     readonly title?: string;
     readonly description?: string;
-    readonly look?: Override_2;
+    readonly look?: Override;
     readonly layout?: Settings;
     readonly entries: readonly {
         readonly id: string;
@@ -4734,7 +4719,7 @@ const mermaid_32: Mermaid_2.Codec<Venn>;
 const mermaid_33: Mermaid_2.Codec<{
     readonly title?: string;
     readonly description?: string;
-    readonly look?: Override_2;
+    readonly look?: Override;
     readonly layout?: Settings;
     readonly nodes: readonly {
         readonly visibility: number;
@@ -4911,7 +4896,7 @@ const mermaid_6: Mermaid_2.Codec<{
 const mermaid_7: Mermaid_2.Codec<{
     readonly title?: string;
     readonly description?: string;
-    readonly look?: Override_2;
+    readonly look?: Override;
     readonly layout?: Settings;
     readonly domains: readonly {
         readonly id: string;
@@ -4969,7 +4954,7 @@ const mermaid_8: Mermaid_2.Codec<{
 const mermaid_9: Mermaid_2.Codec<{
     readonly title?: string;
     readonly description?: string;
-    readonly look?: Override_2;
+    readonly look?: Override;
     readonly layout?: Settings;
     readonly entities?: readonly string[];
     readonly frames: readonly {
@@ -5090,7 +5075,7 @@ type Mindmap = typeof Model_16.Type;
 const Mindmap_2: Struct<    {
 readonly title: optionalKey<String_2>;
 readonly description: optionalKey<String_2>;
-readonly look: optionalKey<Codec_2<Override_2, unknown, never, never>>;
+readonly look: optionalKey<Codec_2<Override, unknown, never, never>>;
 readonly layout: optionalKey<Codec_2<Settings, Settings, never, never>>;
 readonly nodes: $Array<Struct<    {
 readonly id: String_2;
@@ -5104,7 +5089,7 @@ readonly maxNodeWidth: optionalKey<Finite>;
 }> & Diagram_2.Members<{
     readonly title?: string;
     readonly description?: string;
-    readonly look?: Override_2;
+    readonly look?: Override;
     readonly layout?: Settings;
     readonly nodes: readonly {
         readonly id: string;
@@ -5121,7 +5106,7 @@ readonly maxNodeWidth: optionalKey<Finite>;
 const Model: Schema.Struct<{
     readonly title: Schema.optionalKey<Schema.String>;
     readonly description: Schema.optionalKey<Schema.String>;
-    readonly look: Schema.optionalKey<Schema.Codec<Override_2, unknown, never, never>>;
+    readonly look: Schema.optionalKey<Schema.Codec<Override, unknown, never, never>>;
     readonly layout: Schema.optionalKey<Schema.Codec<Settings, Settings, never, never>>;
     readonly steps: Schema.$Array<Schema.Struct<{
         readonly id: Schema.String;
@@ -5154,7 +5139,7 @@ const Model: Schema.Struct<{
 const Model_10: Schema.Struct<{
     readonly title: Schema.optionalKey<Schema.String>;
     readonly description: Schema.optionalKey<Schema.String>;
-    readonly look: Schema.optionalKey<Schema.Codec<Override_2, unknown, never, never>>;
+    readonly look: Schema.optionalKey<Schema.Codec<Override, unknown, never, never>>;
     readonly layout: Schema.optionalKey<Schema.Codec<Settings, Settings, never, never>>;
     readonly dateFormat: Schema.optionalKey<Schema.String>;
     readonly axisFormat: Schema.optionalKey<Schema.String>;
@@ -5195,7 +5180,7 @@ const Model_10: Schema.Struct<{
 const Model_11: Schema.Struct<{
     readonly title: Schema.optionalKey<Schema.String>;
     readonly description: Schema.optionalKey<Schema.String>;
-    readonly look: Schema.optionalKey<Schema.Codec<Override_2, unknown, never, never>>;
+    readonly look: Schema.optionalKey<Schema.Codec<Override, unknown, never, never>>;
     readonly layout: Schema.optionalKey<Schema.Codec<Settings, Settings, never, never>>;
     readonly showBranches: Schema.optionalKey<Schema.Boolean>;
     readonly showCommitLabel: Schema.optionalKey<Schema.Boolean>;
@@ -5224,7 +5209,7 @@ const Model_11: Schema.Struct<{
 const Model_12: Schema.Struct<{
     readonly title: Schema.optionalKey<Schema.String>;
     readonly description: Schema.optionalKey<Schema.String>;
-    readonly look: Schema.optionalKey<Schema.Codec<Override_2, unknown, never, never>>;
+    readonly look: Schema.optionalKey<Schema.Codec<Override, unknown, never, never>>;
     readonly layout: Schema.optionalKey<Schema.Codec<Settings, Settings, never, never>>;
     readonly showInfo: Schema.optionalKey<Schema.Boolean>;
 }>;
@@ -5233,7 +5218,7 @@ const Model_12: Schema.Struct<{
 const Model_13: Schema.Struct<{
     readonly title: Schema.optionalKey<Schema.String>;
     readonly description: Schema.optionalKey<Schema.String>;
-    readonly look: Schema.optionalKey<Schema.Codec<Override_2, unknown, never, never>>;
+    readonly look: Schema.optionalKey<Schema.Codec<Override, unknown, never, never>>;
     readonly layout: Schema.optionalKey<Schema.Codec<Settings, Settings, never, never>>;
     readonly effect: Schema.optionalKey<Schema.String>;
     readonly causes: Schema.$Array<Schema.Struct<{
@@ -5247,7 +5232,7 @@ const Model_13: Schema.Struct<{
 const Model_14: Schema.Struct<{
     readonly title: Schema.optionalKey<Schema.String>;
     readonly description: Schema.optionalKey<Schema.String>;
-    readonly look: Schema.optionalKey<Schema.Codec<Override_2, unknown, never, never>>;
+    readonly look: Schema.optionalKey<Schema.Codec<Override, unknown, never, never>>;
     readonly layout: Schema.optionalKey<Schema.Codec<Settings, Settings, never, never>>;
     readonly sections: Schema.optionalKey<Schema.$Array<Schema.Struct<{
         readonly id: Schema.String;
@@ -5266,7 +5251,7 @@ const Model_14: Schema.Struct<{
 const Model_15: Schema.Struct<{
     readonly title: Schema.optionalKey<Schema.String>;
     readonly description: Schema.optionalKey<Schema.String>;
-    readonly look: Schema.optionalKey<Schema.Codec<Override_2, unknown, never, never>>;
+    readonly look: Schema.optionalKey<Schema.Codec<Override, unknown, never, never>>;
     readonly layout: Schema.optionalKey<Schema.Codec<Settings, Settings, never, never>>;
     readonly ticketBaseUrl: Schema.optionalKey<Schema.String>;
     readonly columns: Schema.$Array<Schema.Struct<{
@@ -5287,7 +5272,7 @@ const Model_15: Schema.Struct<{
 const Model_16: Schema.Struct<{
     readonly title: Schema.optionalKey<Schema.String>;
     readonly description: Schema.optionalKey<Schema.String>;
-    readonly look: Schema.optionalKey<Schema.Codec<Override_2, unknown, never, never>>;
+    readonly look: Schema.optionalKey<Schema.Codec<Override, unknown, never, never>>;
     readonly layout: Schema.optionalKey<Schema.Codec<Settings, Settings, never, never>>;
     readonly nodes: Schema.$Array<Schema.Struct<{
         readonly id: Schema.String;
@@ -5304,7 +5289,7 @@ const Model_16: Schema.Struct<{
 const Model_17: Schema.Struct<{
     readonly title: Schema.optionalKey<Schema.String>;
     readonly description: Schema.optionalKey<Schema.String>;
-    readonly look: Schema.optionalKey<Schema.Codec<Override_2, unknown, never, never>>;
+    readonly look: Schema.optionalKey<Schema.Codec<Override, unknown, never, never>>;
     readonly layout: Schema.optionalKey<Schema.Codec<Settings, Settings, never, never>>;
     readonly fields: Schema.$Array<Schema.Struct<{
         readonly id: Schema.String;
@@ -5321,7 +5306,7 @@ const Model_17: Schema.Struct<{
 const Model_18: Schema.Struct<{
     readonly title: Schema.optionalKey<Schema.String>;
     readonly description: Schema.optionalKey<Schema.String>;
-    readonly look: Schema.optionalKey<Schema.Codec<Override_2, unknown, never, never>>;
+    readonly look: Schema.optionalKey<Schema.Codec<Override, unknown, never, never>>;
     readonly layout: Schema.optionalKey<Schema.Codec<Settings, Settings, never, never>>;
     readonly slices: Schema.$Array<Schema.Struct<{
         readonly label: Schema.String;
@@ -5337,7 +5322,7 @@ const Model_18: Schema.Struct<{
 const Model_19: Schema.Struct<{
     readonly title: Schema.optionalKey<Schema.String>;
     readonly description: Schema.optionalKey<Schema.String>;
-    readonly look: Schema.optionalKey<Schema.Codec<Override_2, unknown, never, never>>;
+    readonly look: Schema.optionalKey<Schema.Codec<Override, unknown, never, never>>;
     readonly layout: Schema.optionalKey<Schema.Codec<Settings, Settings, never, never>>;
     readonly xAxis: Schema.optionalKey<Schema.Struct<{
         readonly low: Schema.optionalKey<Schema.String>;
@@ -5377,7 +5362,7 @@ const Model_19: Schema.Struct<{
 const Model_2: Schema.Struct<{
     readonly title: Schema.optionalKey<Schema.String>;
     readonly description: Schema.optionalKey<Schema.String>;
-    readonly look: Schema.optionalKey<Schema.Codec<Override_2, unknown, never, never>>;
+    readonly look: Schema.optionalKey<Schema.Codec<Override, unknown, never, never>>;
     readonly layout: Schema.optionalKey<Schema.Codec<Settings, Settings, never, never>>;
     readonly services: Schema.$Array<Schema.Struct<{
         readonly id: Schema.String;
@@ -5413,7 +5398,7 @@ const Model_2: Schema.Struct<{
 const Model_20: Schema.Struct<{
     readonly title: Schema.optionalKey<Schema.String>;
     readonly description: Schema.optionalKey<Schema.String>;
-    readonly look: Schema.optionalKey<Schema.Codec<Override_2, unknown, never, never>>;
+    readonly look: Schema.optionalKey<Schema.Codec<Override, unknown, never, never>>;
     readonly layout: Schema.optionalKey<Schema.Codec<Settings, Settings, never, never>>;
     readonly axes: Schema.$Array<Schema.Struct<{
         readonly id: Schema.String;
@@ -5437,7 +5422,7 @@ const Model_20: Schema.Struct<{
 const Model_21: Schema.Struct<{
     readonly title: Schema.optionalKey<Schema.String>;
     readonly description: Schema.optionalKey<Schema.String>;
-    readonly look: Schema.optionalKey<Schema.Codec<Override_2, unknown, never, never>>;
+    readonly look: Schema.optionalKey<Schema.Codec<Override, unknown, never, never>>;
     readonly layout: Schema.optionalKey<Schema.Codec<Settings, Settings, never, never>>;
     readonly notation: Schema.optionalKey<Schema.Literals<readonly ["railroad", "ebnf", "abnf", "peg"]>>;
     readonly rules: Schema.$Array<Schema.Struct<{
@@ -5451,7 +5436,7 @@ const Model_21: Schema.Struct<{
 const Model_22: Schema.Struct<{
     readonly title: Schema.optionalKey<Schema.String>;
     readonly description: Schema.optionalKey<Schema.String>;
-    readonly look: Schema.optionalKey<Schema.Codec<Override_2, unknown, never, never>>;
+    readonly look: Schema.optionalKey<Schema.Codec<Override, unknown, never, never>>;
     readonly layout: Schema.optionalKey<Schema.Codec<Settings, Settings, never, never>>;
     readonly requirements: Schema.$Array<Schema.Struct<{
         readonly id: Schema.String;
@@ -5481,7 +5466,7 @@ const Model_22: Schema.Struct<{
 const Model_23: Schema.Struct<{
     readonly title: Schema.optionalKey<Schema.String>;
     readonly description: Schema.optionalKey<Schema.String>;
-    readonly look: Schema.optionalKey<Schema.Codec<Override_2, unknown, never, never>>;
+    readonly look: Schema.optionalKey<Schema.Codec<Override, unknown, never, never>>;
     readonly layout: Schema.optionalKey<Schema.Codec<Settings, Settings, never, never>>;
     readonly nodes: Schema.$Array<Schema.Struct<{
         readonly name: Schema.String;
@@ -5508,7 +5493,7 @@ const Model_23: Schema.Struct<{
 const Model_24: Schema.Struct<{
     readonly title: Schema.optionalKey<Schema.String>;
     readonly description: Schema.optionalKey<Schema.String>;
-    readonly look: Schema.optionalKey<Schema.Codec<Override_2, unknown, never, never>>;
+    readonly look: Schema.optionalKey<Schema.Codec<Override, unknown, never, never>>;
     readonly layout: Schema.optionalKey<Schema.Codec<Settings, Settings, never, never>>;
     readonly participants: Schema.$Array<Schema.Struct<{
         readonly id: Schema.String;
@@ -5586,7 +5571,7 @@ const Model_24: Schema.Struct<{
 const Model_25: Schema.Struct<{
     readonly title: Schema.optionalKey<Schema.String>;
     readonly description: Schema.optionalKey<Schema.String>;
-    readonly look: Schema.optionalKey<Schema.Codec<Override_2, unknown, never, never>>;
+    readonly look: Schema.optionalKey<Schema.Codec<Override, unknown, never, never>>;
     readonly layout: Schema.optionalKey<Schema.Codec<Settings, Settings, never, never>>;
     readonly states: Schema.$Array<Schema.Struct<{
         readonly id: Schema.String;
@@ -5614,7 +5599,7 @@ const Model_25: Schema.Struct<{
 const Model_26: Struct<    {
 readonly title: optionalKey<String_2>;
 readonly description: optionalKey<String_2>;
-readonly look: optionalKey<Codec_2<Override_2, unknown, never, never>>;
+readonly look: optionalKey<Codec_2<Override, unknown, never, never>>;
 readonly layout: optionalKey<Codec_2<Settings, Settings, never, never>>;
 readonly nodes: $Array<Struct<    {
 readonly id: String_2;
@@ -5647,7 +5632,7 @@ readonly class: optionalKey<String_2>;
 const Model_27: Schema.Struct<{
     readonly title: Schema.optionalKey<Schema.String>;
     readonly description: Schema.optionalKey<Schema.String>;
-    readonly look: Schema.optionalKey<Schema.Codec<Override_2, unknown, never, never>>;
+    readonly look: Schema.optionalKey<Schema.Codec<Override, unknown, never, never>>;
     readonly layout: Schema.optionalKey<Schema.Codec<Settings, Settings, never, never>>;
     readonly sections: Schema.optionalKey<Schema.$Array<Schema.Struct<{
         readonly id: Schema.String;
@@ -5665,7 +5650,7 @@ const Model_27: Schema.Struct<{
 const Model_28: Schema.Struct<{
     readonly title: Schema.optionalKey<Schema.String>;
     readonly description: Schema.optionalKey<Schema.String>;
-    readonly look: Schema.optionalKey<Schema.Codec<Override_2, unknown, never, never>>;
+    readonly look: Schema.optionalKey<Schema.Codec<Override, unknown, never, never>>;
     readonly layout: Schema.optionalKey<Schema.Codec<Settings, Settings, never, never>>;
     readonly nodes: Schema.$Array<Schema.Struct<{
         readonly id: Schema.String;
@@ -5684,7 +5669,7 @@ const Model_28: Schema.Struct<{
 const Model_29: Schema.Struct<{
     readonly title: Schema.optionalKey<Schema.String>;
     readonly description: Schema.optionalKey<Schema.String>;
-    readonly look: Schema.optionalKey<Schema.Codec<Override_2, unknown, never, never>>;
+    readonly look: Schema.optionalKey<Schema.Codec<Override, unknown, never, never>>;
     readonly layout: Schema.optionalKey<Schema.Codec<Settings, Settings, never, never>>;
     readonly entries: Schema.$Array<Schema.Struct<{
         readonly id: Schema.String;
@@ -5701,7 +5686,7 @@ const Model_29: Schema.Struct<{
 const Model_3: Schema.Struct<{
     readonly title: Schema.optionalKey<Schema.String>;
     readonly description: Schema.optionalKey<Schema.String>;
-    readonly look: Schema.optionalKey<Schema.Codec<Override_2, unknown, never, never>>;
+    readonly look: Schema.optionalKey<Schema.Codec<Override, unknown, never, never>>;
     readonly layout: Schema.optionalKey<Schema.Codec<Settings, Settings, never, never>>;
     readonly columns: Schema.optionalKey<Schema.Int>;
     readonly blocks: Schema.$Array<Schema.Struct<{
@@ -5730,7 +5715,7 @@ const Model_3: Schema.Struct<{
 const Model_30: Schema.Struct<{
     readonly title: Schema.optionalKey<Schema.String>;
     readonly description: Schema.optionalKey<Schema.String>;
-    readonly look: Schema.optionalKey<Schema.Codec<Override_2, unknown, never, never>>;
+    readonly look: Schema.optionalKey<Schema.Codec<Override, unknown, never, never>>;
     readonly layout: Schema.optionalKey<Schema.Codec<Settings, Settings, never, never>>;
     readonly actors: Schema.optionalKey<Schema.$Array<Schema.Struct<{
         readonly id: Schema.String;
@@ -5784,7 +5769,7 @@ const Model_30: Schema.Struct<{
 const Model_31: Schema.Struct<{
     readonly title: Schema.optionalKey<Schema.String>;
     readonly description: Schema.optionalKey<Schema.String>;
-    readonly look: Schema.optionalKey<Schema.Codec<Override_2, unknown, never, never>>;
+    readonly look: Schema.optionalKey<Schema.Codec<Override, unknown, never, never>>;
     readonly layout: Schema.optionalKey<Schema.Codec<Settings, Settings, never, never>>;
     readonly sets: Schema.$Array<Schema.Struct<{
         readonly id: Schema.String;
@@ -5811,7 +5796,7 @@ const Model_31: Schema.Struct<{
 const Model_32: Schema.Struct<{
     readonly title: Schema.optionalKey<Schema.String>;
     readonly description: Schema.optionalKey<Schema.String>;
-    readonly look: Schema.optionalKey<Schema.Codec<Override_2, unknown, never, never>>;
+    readonly look: Schema.optionalKey<Schema.Codec<Override, unknown, never, never>>;
     readonly layout: Schema.optionalKey<Schema.Codec<Settings, Settings, never, never>>;
     readonly nodes: Schema.$Array<Schema.Struct<{
         readonly visibility: Schema.Finite;
@@ -5881,7 +5866,7 @@ const Model_32: Schema.Struct<{
 const Model_33: Schema.Struct<{
     readonly title: Schema.optionalKey<Schema.String>;
     readonly description: Schema.optionalKey<Schema.String>;
-    readonly look: Schema.optionalKey<Schema.Codec<Override_2, unknown, never, never>>;
+    readonly look: Schema.optionalKey<Schema.Codec<Override, unknown, never, never>>;
     readonly layout: Schema.optionalKey<Schema.Codec<Settings, Settings, never, never>>;
     readonly orientation: Schema.optionalKey<Schema.Literals<readonly ["vertical", "horizontal"]>>;
     readonly x: Schema.optionalKey<Schema.Struct<{
@@ -5914,7 +5899,7 @@ const Model_33: Schema.Struct<{
 const Model_4: Schema.Struct<{
     readonly title: Schema.optionalKey<Schema.String>;
     readonly description: Schema.optionalKey<Schema.String>;
-    readonly look: Schema.optionalKey<Schema.Codec<Override_2, unknown, never, never>>;
+    readonly look: Schema.optionalKey<Schema.Codec<Override, unknown, never, never>>;
     readonly layout: Schema.optionalKey<Schema.Codec<Settings, Settings, never, never>>;
     readonly level: Schema.optionalKey<Schema.Literals<readonly ["context", "container", "component", "dynamic", "deployment"]>>;
     readonly elementsInRow: Schema.optionalKey<Schema.Int>;
@@ -5956,7 +5941,7 @@ const Model_4: Schema.Struct<{
 const Model_5: Schema.Struct<{
     readonly title: Schema.optionalKey<Schema.String>;
     readonly description: Schema.optionalKey<Schema.String>;
-    readonly look: Schema.optionalKey<Schema.Codec<Override_2, unknown, never, never>>;
+    readonly look: Schema.optionalKey<Schema.Codec<Override, unknown, never, never>>;
     readonly layout: Schema.optionalKey<Schema.Codec<Settings, Settings, never, never>>;
     readonly classes: Schema.$Array<Schema.Struct<{
         readonly id: Schema.String;
@@ -5995,7 +5980,7 @@ const Model_5: Schema.Struct<{
 const Model_6: Schema.Struct<{
     readonly title: Schema.optionalKey<Schema.String>;
     readonly description: Schema.optionalKey<Schema.String>;
-    readonly look: Schema.optionalKey<Schema.Codec<Override_2, unknown, never, never>>;
+    readonly look: Schema.optionalKey<Schema.Codec<Override, unknown, never, never>>;
     readonly layout: Schema.optionalKey<Schema.Codec<Settings, Settings, never, never>>;
     readonly domains: Schema.$Array<Schema.Struct<{
         readonly id: Schema.String;
@@ -6020,7 +6005,7 @@ const Model_6: Schema.Struct<{
 const Model_7: Schema.Struct<{
     readonly title: Schema.optionalKey<Schema.String>;
     readonly description: Schema.optionalKey<Schema.String>;
-    readonly look: Schema.optionalKey<Schema.Codec<Override_2, unknown, never, never>>;
+    readonly look: Schema.optionalKey<Schema.Codec<Override, unknown, never, never>>;
     readonly layout: Schema.optionalKey<Schema.Codec<Settings, Settings, never, never>>;
     readonly entities: Schema.$Array<Schema.Struct<{
         readonly id: Schema.String;
@@ -6053,7 +6038,7 @@ const Model_7: Schema.Struct<{
 const Model_8: Schema.Struct<{
     readonly title: Schema.optionalKey<Schema.String>;
     readonly description: Schema.optionalKey<Schema.String>;
-    readonly look: Schema.optionalKey<Schema.Codec<Override_2, unknown, never, never>>;
+    readonly look: Schema.optionalKey<Schema.Codec<Override, unknown, never, never>>;
     readonly layout: Schema.optionalKey<Schema.Codec<Settings, Settings, never, never>>;
     readonly entities: Schema.optionalKey<Schema.$Array<Schema.String>>;
     readonly frames: Schema.$Array<Schema.Struct<{
@@ -6097,7 +6082,7 @@ const Model_8: Schema.Struct<{
 const Model_9: Schema.Struct<{
     readonly title: Schema.optionalKey<Schema.String>;
     readonly description: Schema.optionalKey<Schema.String>;
-    readonly look: Schema.optionalKey<Schema.Codec<Override_2, unknown, never, never>>;
+    readonly look: Schema.optionalKey<Schema.Codec<Override, unknown, never, never>>;
     readonly layout: Schema.optionalKey<Schema.Codec<Settings, Settings, never, never>>;
     readonly nodes: Schema.$Array<Schema.Struct<{
         readonly id: Schema.String;
@@ -6126,6 +6111,14 @@ const Model_9: Schema.Struct<{
     }>>>;
 }>;
 
+// @public
+interface ModelSpec<M> extends BaseSpec<M, M> {
+    // (undocumented)
+    readonly empty: () => M;
+    // (undocumented)
+    readonly finish?: ((model: M, context: Context_3<M>) => M) | undefined;
+}
+
 declare namespace Motion {
     export {
         Match,
@@ -6140,6 +6133,7 @@ declare namespace Motion {
         Timeline,
         timeline,
         LiveEvent,
+        LiveTimeline,
         live,
         build,
         play,
@@ -6149,7 +6143,7 @@ declare namespace Motion {
 }
 
 // @public
-interface Motion_3 {
+interface Motion_2 {
     // (undocumented)
     readonly duration: number;
     // (undocumented)
@@ -6170,6 +6164,7 @@ declare namespace Motion_4 {
         Timeline,
         timeline,
         LiveEvent,
+        LiveTimeline,
         live,
         build,
         play,
@@ -6433,14 +6428,14 @@ const ofPart: (scene: Scene_3, part: string) => ReadonlyArray<Mark>;
 
 // @public
 const onDrop: {
-    <M>(f: (choice: Choice, model: M) => Choice): (self: Spec<M>) => Spec<M>;
-    <M>(self: Spec<M>, f: (choice: Choice, model: M) => Choice): Spec<M>;
+    <M>(f: (choice: Choice, model: M) => Choice): (self: Spec_2<M>) => Spec_2<M>;
+    <M>(self: Spec_2<M>, f: (choice: Choice, model: M) => Choice): Spec_2<M>;
 };
 
 // @public
-interface Open<M> {
+interface Open<S> {
     // (undocumented)
-    readonly block: Block<M>;
+    readonly block: Block<S>;
     // (undocumented)
     readonly line: number;
     // (undocumented)
@@ -6502,12 +6497,7 @@ interface Options_2<M> {
 
 // @public (undocumented)
 interface Options_3<M> {
-    readonly accept?: ((change: {
-        readonly target: "model" | "look";
-        readonly patch: Patch_3.Patch;
-        readonly by: Author;
-        readonly next: M;
-    }) => Effect.Effect<boolean>) | undefined;
+    readonly accept?: ((change: Change<M>) => Effect.Effect<boolean>) | undefined;
     // (undocumented)
     readonly animate?: boolean | undefined;
     readonly drag?: Drag_2.Override<M> | undefined;
@@ -6532,6 +6522,7 @@ interface Options_4 {
 // @public
 interface Options_5 {
     readonly em?: number | undefined;
+    readonly flow?: "x" | "y" | undefined;
     readonly names?: ((targets: Layout_2.Targets) => ReadonlyArray<string>) | undefined;
 }
 
@@ -6568,16 +6559,7 @@ type Overlap = typeof Overlap.Type;
 const overlay: (scene: Scene_3, marks: ReadonlyArray<Mark>) => Scene_3;
 
 // @public
-interface Override<M> {
-    // (undocumented)
-    (generated: Generated<M>, model: M, part: Part_2.Ref): Spec<M>;
-}
-
-// @public
-const override: Schema.Codec<Override_2, unknown>;
-
-// @public
-interface Override_2 {
+interface Override {
     // (undocumented)
     readonly dark?: Partial<Palette>;
     // (undocumented)
@@ -6589,6 +6571,8 @@ interface Override_2 {
         readonly [K in keyof Metrics]?: K extends "maxWidth" ? Metrics[K] : Partial<Metrics[K]>;
     };
     // (undocumented)
+    readonly motion?: Partial<Motion_2>;
+    // (undocumented)
     readonly name?: string;
     // (undocumented)
     readonly rules?: ReadonlyArray<Rule>;
@@ -6596,6 +6580,17 @@ interface Override_2 {
     readonly shapes?: Readonly<Record<string, ShapeDef>>;
     // (undocumented)
     readonly sketch?: Sketch;
+    // (undocumented)
+    readonly types?: Readonly<Record<string, Override>>;
+}
+
+// @public
+const override: Schema.Codec<Override, unknown>;
+
+// @public
+interface Override_2<M> {
+    // (undocumented)
+    (generated: Generated<M>, model: M, part: Part_2.Ref): Spec_2<M>;
 }
 
 // @public (undocumented)
@@ -6605,7 +6600,7 @@ type Packet = typeof Model_17.Type;
 const Packet_2: Struct<    {
 readonly title: optionalKey<String_2>;
 readonly description: optionalKey<String_2>;
-readonly look: optionalKey<Codec_2<Override_2, unknown, never, never>>;
+readonly look: optionalKey<Codec_2<Override, unknown, never, never>>;
 readonly layout: optionalKey<Codec_2<Settings, Settings, never, never>>;
 readonly fields: $Array<Struct<    {
 readonly id: String_2;
@@ -6619,7 +6614,7 @@ readonly bitOrder: optionalKey<Literals<readonly ["ascending", "descending"]>>;
 }> & Diagram_2.Members<{
     readonly title?: string;
     readonly description?: string;
-    readonly look?: Override_2;
+    readonly look?: Override;
     readonly layout?: Settings;
     readonly fields: readonly {
         readonly id: string;
@@ -6740,7 +6735,7 @@ declare namespace Part {
         toIdPointer,
         fromIdPointer,
         fromPointer,
-        Test_2 as Test,
+        Test,
         Select,
         select
     }
@@ -6768,7 +6763,7 @@ declare namespace Part_3 {
         toIdPointer,
         fromIdPointer,
         fromPointer,
-        Test_2 as Test,
+        Test,
         Select,
         select
     }
@@ -6796,8 +6791,8 @@ const parts: (scene: Scene_3) => ReadonlyArray<{
 declare namespace Patch {
     export {
         Operation,
-        Patch_2 as Patch,
-        empty_2 as empty,
+        Patch_3 as Patch,
+        empty,
         combine,
         ReducerConcat,
         apply_2 as apply,
@@ -6811,7 +6806,7 @@ declare namespace Patch {
 }
 
 // @public
-const Patch_2: Schema.$Array<Schema.Union<readonly [Schema.Struct<{
+const Patch_3: Schema.$Array<Schema.Union<readonly [Schema.Struct<{
     readonly op: Schema.Literal<"add">;
     readonly path: Schema.String;
     readonly value: Schema.Codec<Schema.Json, Schema.Json, never, never>;
@@ -6828,13 +6823,13 @@ const Patch_2: Schema.$Array<Schema.Union<readonly [Schema.Struct<{
 }>]>>;
 
 // @public (undocumented)
-type Patch_2 = typeof Patch_2.Type;
+type Patch_3 = typeof Patch_3.Type;
 
 declare namespace Patch_5 {
     export {
         Operation,
-        Patch_2 as Patch,
-        empty_2 as empty,
+        Patch_3 as Patch,
+        empty,
         combine,
         ReducerConcat,
         apply_2 as apply,
@@ -6859,15 +6854,15 @@ interface Path_2 extends Base {
 }
 
 // @public
-interface Pattern<M> {
+interface Pattern<S> {
     // (undocumented)
     readonly pattern: string;
     // (undocumented)
-    readonly print?: ((model: M, report: Report_2) => ReadonlyArray<Values>) | undefined;
+    readonly print?: ((model: S, report: Report_2) => ReadonlyArray<Values>) | undefined;
     // (undocumented)
-    readonly read: (model: M, values: Values, context: Context_3<M>) => M;
+    readonly read: (state: S, values: Values, context: Context_3<S>) => S | void;
     // (undocumented)
-    readonly slots: Readonly<Record<string, Slot>>;
+    readonly slots?: Readonly<Record<string, Slot>> | undefined;
 }
 
 // @public (undocumented)
@@ -6894,7 +6889,7 @@ type Pie = typeof Model_18.Type;
 const Pie_2: Struct<    {
 readonly title: optionalKey<String_2>;
 readonly description: optionalKey<String_2>;
-readonly look: optionalKey<Codec_2<Override_2, unknown, never, never>>;
+readonly look: optionalKey<Codec_2<Override, unknown, never, never>>;
 readonly layout: optionalKey<Codec_2<Settings, Settings, never, never>>;
 readonly slices: $Array<Struct<    {
 readonly label: String_2;
@@ -6907,7 +6902,7 @@ readonly legend: optionalKey<Literals<readonly ["left", "right", "top", "bottom"
 }> & Diagram_2.Members<{
     readonly title?: string;
     readonly description?: string;
-    readonly look?: Override_2;
+    readonly look?: Override;
     readonly layout?: Settings;
     readonly slices: readonly {
         readonly label: string;
@@ -7008,13 +7003,10 @@ const pointAt: (outline: Outline, at: {
 const prefixes: <M, E>(self: Diagram_3<M, E>) => <R, Err>(text: Stream.Stream<string, Err, R>, options?: DrawOptions) => Stream.Stream<Drawn, Err, R | Text_3.TextMetrics>;
 
 // @public
-const print_2: <M>(grammar: Grammar_3<M>) => (model: M) => {
-    readonly text: string;
-    readonly problems: ReadonlyArray<Problem_2.Problem>;
-};
+const print_2: Look_3;
 
 // @public
-const print_3: Look_3;
+const print_3: <M>(grammar: Grammar_3<M>) => (model: M) => PrintOut;
 
 declare namespace Problem {
     export {
@@ -7105,7 +7097,7 @@ type Progress<Out> = {
 };
 
 // @public
-const progress: <Out>(run: Plain.Run<Out>, name: string) => Stream.Stream<Progress<Out>, Problem_2.DiagramError>;
+const progress: <Out>(run: Plain_2.Run<Out>, name: string) => Stream.Stream<Progress<Out>, Problem_2.DiagramError>;
 
 // @public
 const provide: (engines: ReadonlyArray<Engine | EffectEngine>) => Layer.Layer<never>;
@@ -7117,7 +7109,7 @@ type QuadrantChart = typeof Model_19.Type;
 const QuadrantChart_2: Struct<    {
 readonly title: optionalKey<String_2>;
 readonly description: optionalKey<String_2>;
-readonly look: optionalKey<Codec_2<Override_2, unknown, never, never>>;
+readonly look: optionalKey<Codec_2<Override, unknown, never, never>>;
 readonly layout: optionalKey<Codec_2<Settings, Settings, never, never>>;
 readonly xAxis: optionalKey<Struct<    {
 readonly low: optionalKey<String_2>;
@@ -7154,7 +7146,7 @@ readonly height: optionalKey<Finite>;
 }> & Diagram_2.Members<{
     readonly title?: string;
     readonly description?: string;
-    readonly look?: Override_2;
+    readonly look?: Override;
     readonly layout?: Settings;
     readonly xAxis?: {
         readonly low?: string;
@@ -7211,7 +7203,7 @@ type Radar = typeof Model_20.Type;
 const Radar_2: Struct<    {
 readonly title: optionalKey<String_2>;
 readonly description: optionalKey<String_2>;
-readonly look: optionalKey<Codec_2<Override_2, unknown, never, never>>;
+readonly look: optionalKey<Codec_2<Override, unknown, never, never>>;
 readonly layout: optionalKey<Codec_2<Settings, Settings, never, never>>;
 readonly axes: $Array<Struct<    {
 readonly id: String_2;
@@ -7232,7 +7224,7 @@ readonly height: optionalKey<Finite>;
 }> & Diagram_2.Members<{
     readonly title?: string;
     readonly description?: string;
-    readonly look?: Override_2;
+    readonly look?: Override;
     readonly layout?: Settings;
     readonly axes: readonly {
         readonly id: string;
@@ -7265,7 +7257,7 @@ type Railroad = typeof Model_21.Type;
 const Railroad_2: Struct<    {
 readonly title: optionalKey<String_2>;
 readonly description: optionalKey<String_2>;
-readonly look: optionalKey<Codec_2<Override_2, unknown, never, never>>;
+readonly look: optionalKey<Codec_2<Override, unknown, never, never>>;
 readonly layout: optionalKey<Codec_2<Settings, Settings, never, never>>;
 readonly notation: optionalKey<Literals<readonly ["railroad", "ebnf", "abnf", "peg"]>>;
 readonly rules: $Array<Struct<    {
@@ -7276,7 +7268,7 @@ readonly definition: Codec_2<Node_4, Node_4, never, never>;
 }> & Diagram_2.Members<{
     readonly title?: string;
     readonly description?: string;
-    readonly look?: Override_2;
+    readonly look?: Override;
     readonly layout?: Settings;
     readonly notation?: "abnf" | "ebnf" | "peg" | "railroad";
     readonly rules: readonly {
@@ -7291,22 +7283,15 @@ class Rasterizer extends /*#__PURE__*/ Rasterizer_base {
 }
 
 // @public
-const reach: <M>(spec: Spec<M>) => ReadonlyArray<Choice>;
+const reach: <M>(spec: Spec_2<M>) => ReadonlyArray<Choice>;
 
 // @public
-const read: <M>(grammar: Grammar_3<M>) => (text: string) => {
-    readonly model: M;
-    readonly problems: ReadonlyArray<Problem_2.Problem>;
-};
+const read: <M>(grammar: Grammar_3<M>) => (text: string) => ReadOut<M>;
 
 // @public
 const read_2: (codecs: ReadonlyArray<Codec<any>>) => (text: string, options?: {
     readonly budget?: Partial<Kernel_2.Limits> | undefined;
-}) => Result.Result<{
-    readonly type: string;
-    readonly model: unknown;
-    readonly problems: ReadonlyArray<Problem_2.Problem>;
-}, Problem_2.DiagramError>;
+}) => Result.Result<Read<unknown>, Problem_2.DiagramError>;
 
 // @public (undocumented)
 interface Rect extends Base {
@@ -7336,6 +7321,12 @@ const reduced: {
 
 // @public
 const ReducerConcat: Reducer.Reducer<Patch_4>;
+
+// @public (undocumented)
+const ReducerOverride: Reducer.Reducer<Override>;
+
+// @public
+const ReducerSettings: Reducer.Reducer<Settings>;
 
 // @public
 interface Ref {
@@ -7482,7 +7473,7 @@ type RequirementDiagram = typeof Model_22.Type;
 const RequirementDiagram_2: Struct<    {
 readonly title: optionalKey<String_2>;
 readonly description: optionalKey<String_2>;
-readonly look: optionalKey<Codec_2<Override_2, unknown, never, never>>;
+readonly look: optionalKey<Codec_2<Override, unknown, never, never>>;
 readonly layout: optionalKey<Codec_2<Settings, Settings, never, never>>;
 readonly requirements: $Array<Struct<    {
 readonly id: String_2;
@@ -7509,7 +7500,7 @@ readonly type: Literals<readonly ["contains", "copies", "derives", "satisfies", 
 }> & Diagram_2.Members<{
     readonly title?: string;
     readonly description?: string;
-    readonly look?: Override_2;
+    readonly look?: Override;
     readonly layout?: Settings;
     readonly requirements: readonly {
         readonly id: string;
@@ -7574,25 +7565,15 @@ type Role_2 = "node" | "edge" | "label" | "group" | "lane" | "axis" | "grid" | "
 // @public
 const roundTrip: <M>(codec: Schema.Codec<M, string>, models: Arbitrary.Arbitrary<M>, options?: LawOptions) => Effect.Effect<LawResult>;
 
-// @public
-interface Row<M> {
-    // (undocumented)
-    readonly children?: ReadonlyArray<Row<M>> | undefined;
-    // (undocumented)
-    readonly pattern: Pattern<M>;
-    // (undocumented)
-    readonly values: Values;
-}
-
 // @public (undocumented)
-const Row_2: Schema.Struct<{
+const Row: Schema.Struct<{
     readonly label: Schema.String;
     readonly values: Schema.$Array<Schema.NullOr<Schema.Finite>>;
     readonly notes: Schema.optionalKey<Schema.$Array<Schema.String>>;
 }>;
 
 // @public (undocumented)
-type Row_2 = typeof Row_2.Type;
+type Row = typeof Row.Type;
 
 // @public
 const rows: (model: Packet) => ReadonlyArray<ReadonlyArray<Piece>>;
@@ -7656,7 +7637,7 @@ interface Run {
 }
 
 // @public
-const run: <Out>(run: Plain.Run<Out>, name: string) => Effect.Effect<Out, Problem_2.DiagramError>;
+const run: <Out>(run: Plain_2.Run<Out>, name: string) => Effect.Effect<Out, Problem_2.DiagramError>;
 
 // @public
 interface Run_2<Out> {
@@ -7675,7 +7656,7 @@ const salvage: <M, E>(self: Diagram_3<M, E>) => (input: unknown, options?: {
     readonly budget?: Partial<Kernel_2.Limits> | undefined;
 }) => {
     readonly model: M;
-    readonly applied: Patch_3.Patch;
+    readonly applied: Patch_2.Patch;
     readonly problems: ReadonlyArray<Problem_2.Problem>;
 };
 
@@ -7686,7 +7667,7 @@ type Sankey = typeof Model_23.Type;
 const Sankey_2: Struct<    {
 readonly title: optionalKey<String_2>;
 readonly description: optionalKey<String_2>;
-readonly look: optionalKey<Codec_2<Override_2, unknown, never, never>>;
+readonly look: optionalKey<Codec_2<Override, unknown, never, never>>;
 readonly layout: optionalKey<Codec_2<Settings, Settings, never, never>>;
 readonly nodes: $Array<Struct<    {
 readonly name: String_2;
@@ -7710,7 +7691,7 @@ readonly linkColor: optionalKey<String_2>;
 }> & Diagram_2.Members<{
     readonly title?: string;
     readonly description?: string;
-    readonly look?: Override_2;
+    readonly look?: Override;
     readonly layout?: Settings;
     readonly nodes: readonly {
         readonly name: string;
@@ -7788,10 +7769,10 @@ declare namespace Scene {
         PageBox,
         Deform,
         Scene_3 as Scene,
-        schema,
+        schema_2 as schema,
         hit,
         near,
-        distance_2 as distance,
+        distance,
         find,
         ofPart,
         anchor,
@@ -7810,7 +7791,7 @@ declare namespace Scene {
         repaint,
         lint,
         bounds,
-        empty,
+        empty_2 as empty,
         overlay,
         translate,
         filter
@@ -7862,10 +7843,10 @@ declare namespace Scene_4 {
         PageBox,
         Deform,
         Scene_3 as Scene,
-        schema,
+        schema_2 as schema,
         hit,
         near,
-        distance_2 as distance,
+        distance,
         find,
         ofPart,
         anchor,
@@ -7884,7 +7865,7 @@ declare namespace Scene_4 {
         repaint,
         lint,
         bounds,
-        empty,
+        empty_2 as empty,
         overlay,
         translate,
         filter
@@ -7895,10 +7876,10 @@ declare namespace Scene_4 {
 const scenes: <M, E>(self: Diagram_3<M, E>) => <R, Err>(models: Stream.Stream<M, Err, R>, options?: DrawOptions) => Stream.Stream<Drawn, Err, R | Text_3.TextMetrics>;
 
 // @public
-const schema: Schema.Codec<Scene_3, unknown>;
+const schema: Schema.Codec<Look_3, unknown>;
 
 // @public
-const schema_2: Schema.Codec<Look_3, unknown>;
+const schema_2: Schema.Codec<Scene_3, unknown>;
 
 // @public
 type Scheme = "light" | "dark" | "attribute" | "auto";
@@ -7940,7 +7921,7 @@ interface Select {
     readonly role?: string | undefined;
     readonly state?: string | undefined;
     readonly type?: string | undefined;
-    readonly where?: Readonly<Record<string, Test_2>> | undefined;
+    readonly where?: Readonly<Record<string, Test>> | undefined;
 }
 
 // @public (undocumented)
@@ -7956,7 +7937,7 @@ type Sequence = typeof Model_24.Type;
 const Sequence_2: Struct<    {
 readonly title: optionalKey<String_2>;
 readonly description: optionalKey<String_2>;
-readonly look: optionalKey<Codec_2<Override_2, unknown, never, never>>;
+readonly look: optionalKey<Codec_2<Override, unknown, never, never>>;
 readonly layout: optionalKey<Codec_2<Settings, Settings, never, never>>;
 readonly participants: $Array<Struct<    {
 readonly id: String_2;
@@ -8031,7 +8012,7 @@ readonly hideUnused: optionalKey<Boolean_2>;
 }> & Diagram_2.Members<{
     readonly title?: string;
     readonly description?: string;
-    readonly look?: Override_2;
+    readonly look?: Override;
     readonly layout?: Settings;
     readonly participants: readonly {
         readonly id: string;
@@ -8137,7 +8118,7 @@ interface Session<M> {
     readonly frames: Stream.Stream<Frame>;
     readonly move: (at: Scene_2.Point) => Effect.Effect<Frame>;
     // (undocumented)
-    readonly spec: Spec<M>;
+    readonly spec: Spec_2<M>;
 }
 
 // @public
@@ -8182,6 +8163,7 @@ const Shape_3: Schema.Literals<readonly ["rounded", "square", "circle", "cloud",
 // @public
 const ShapeDef: Schema.Struct<{
     readonly path: Schema.String;
+    readonly filled: Schema.optionalKey<Schema.Boolean>;
 }>;
 
 // @public (undocumented)
@@ -8330,7 +8312,10 @@ type Span_2 = {
 };
 
 // @public
-interface Spec<M> extends Pipeable.Pipeable {
+type Spec<M, S = M> = ModelSpec<M> | StateSpec<M, S>;
+
+// @public
+interface Spec_2<M> extends Pipeable.Pipeable {
     // (undocumented)
     readonly [SpecTypeId]: (model: M) => M;
 }
@@ -8399,7 +8384,7 @@ const start: <M>(diagram: Draggable<M>) => (model: M, scene: Scene_2.Scene, part
 
 // @public (undocumented)
 interface StartOptions<M> {
-    readonly drag?: Override<M> | undefined;
+    readonly drag?: Override_2<M> | undefined;
     readonly draw?: Diagram_2.DrawOptions | undefined;
     readonly keep?: number | undefined;
 }
@@ -8410,11 +8395,7 @@ interface State<M> {
     readonly canRedo: boolean;
     // (undocumented)
     readonly canUndo: boolean;
-    readonly drag: {
-        readonly part: string;
-        readonly frame: Drag_2.Frame;
-    } | undefined;
-    readonly hover: string | undefined;
+    readonly interaction: Interaction;
     // (undocumented)
     readonly look: Look_2.Look;
     // (undocumented)
@@ -8449,7 +8430,7 @@ type StateDiagram = typeof Model_25.Type;
 const StateDiagram_2: Struct<    {
 readonly title: optionalKey<String_2>;
 readonly description: optionalKey<String_2>;
-readonly look: optionalKey<Codec_2<Override_2, unknown, never, never>>;
+readonly look: optionalKey<Codec_2<Override, unknown, never, never>>;
 readonly layout: optionalKey<Codec_2<Settings, Settings, never, never>>;
 readonly states: $Array<Struct<    {
 readonly id: String_2;
@@ -8474,7 +8455,7 @@ readonly side: optionalKey<Literals<readonly ["left", "right"]>>;
 }> & Diagram_2.Members<{
     readonly title?: string;
     readonly description?: string;
-    readonly look?: Override_2;
+    readonly look?: Override;
     readonly layout?: Settings;
     readonly states: readonly {
         readonly id: string;
@@ -8497,6 +8478,16 @@ readonly side: optionalKey<Literals<readonly ["left", "right"]>>;
         readonly side?: "left" | "right";
     }[];
 }>;
+
+// @public
+interface StateSpec<M, S> extends BaseSpec<M, S> {
+    // (undocumented)
+    readonly finish: (state: S, context: Context_3<S>) => M;
+    // (undocumented)
+    readonly init: (context: {
+        readonly front: Readonly<Record<string, unknown>>;
+    }) => S;
+}
 
 // @public
 type Step = {
@@ -8534,7 +8525,6 @@ type Step = {
 /** Marks the caller draws over the scene; `reduced` is their form for less motion (R-CHAR-36). */
 | {
     readonly _tag: "Overlay";
-    readonly id: string;
     readonly at: (t: number) => ReadonlyArray<Scene_2.Mark>;
     readonly reduced?: ((t: number) => ReadonlyArray<Scene_2.Mark>) | undefined;
     readonly duration: number;
@@ -8684,7 +8674,7 @@ type Swimlane = typeof Model_26.Type;
 const Swimlane_2: Struct<    {
 readonly title: optionalKey<String_2>;
 readonly description: optionalKey<String_2>;
-readonly look: optionalKey<Codec_2<Override_2, unknown, never, never>>;
+readonly look: optionalKey<Codec_2<Override, unknown, never, never>>;
 readonly layout: optionalKey<Codec_2<Settings, Settings, never, never>>;
 readonly nodes: $Array<Struct<    {
 readonly id: String_2;
@@ -8714,7 +8704,7 @@ readonly class: optionalKey<String_2>;
 }> & Diagram_2.Members<{
     readonly title?: string;
     readonly description?: string;
-    readonly look?: Override_2;
+    readonly look?: Override;
     readonly layout?: Settings;
     readonly nodes: readonly {
         readonly id: string;
@@ -8744,7 +8734,7 @@ readonly class: optionalKey<String_2>;
 }>;
 
 // @public
-const switchToStateAndFollow: <M>(state: Choice, follow: (model: M) => Spec<M>) => Spec<M>;
+const switchToStateAndFollow: <M>(state: Choice, follow: (model: M) => Spec_2<M>) => Spec_2<M>;
 
 // @public
 interface Table {
@@ -8809,7 +8799,7 @@ const Task_2: Schema.Struct<{
 type Task_2 = typeof Task_2.Type;
 
 // @public
-type Test_2 = {
+type Test = {
     readonly is: Schema.Json;
 } | {
     readonly in: ReadonlyArray<Schema.Json>;
@@ -8819,7 +8809,7 @@ type Test_2 = {
 };
 
 // @public (undocumented)
-const Test_2: Schema.Codec<Test_2, Test_2>;
+const Test: Schema.Codec<Test, Test>;
 
 // @public
 interface TestAgent {
@@ -8827,7 +8817,7 @@ interface TestAgent {
         readonly ref: string;
         readonly version: number;
     }>;
-    readonly propose: (patch: Patch_3.Patch, base?: number) => Effect.Effect<Answer>;
+    readonly propose: (patch: Patch_2.Patch, base?: number) => Effect.Effect<Answer>;
     readonly verbs: RpcClient.RpcClient<Agent_2.Verbs>;
 }
 
@@ -8847,7 +8837,7 @@ interface TestBoard<M> {
     // (undocumented)
     readonly key: (key: Extract<Board_4.Input, {
         readonly _tag: "Key";
-    }>["key"]) => Effect.Effect<void, Play.StepError>;
+    }>["key"], shift?: boolean) => Effect.Effect<void, Play.StepError>;
     readonly marks: () => ReadonlyMap<string, Readonly<Record<string, string>>>;
     readonly pinch: (at: Scene_2.Point, by: number) => Effect.Effect<void, Play.StepError>;
     readonly press: (at: Scene_2.Point) => Effect.Effect<void, Play.StepError>;
@@ -8855,7 +8845,7 @@ interface TestBoard<M> {
     readonly said: () => string;
     readonly svg: () => Readonly<Record<string, string>>;
     readonly wheel: (at: Scene_2.Point, deltaY: number) => Effect.Effect<void, Play.StepError>;
-    readonly zoomKey: (key: "+" | "0") => Effect.Effect<void, Play.StepError>;
+    readonly zoomKey: (key: "+" | "=" | "-" | "0") => Effect.Effect<void, Play.StepError>;
 }
 
 declare namespace testing {
@@ -9071,7 +9061,7 @@ type Timeline_2 = typeof Model_27.Type;
 const Timeline_3: Struct<    {
 readonly title: optionalKey<String_2>;
 readonly description: optionalKey<String_2>;
-readonly look: optionalKey<Codec_2<Override_2, unknown, never, never>>;
+readonly look: optionalKey<Codec_2<Override, unknown, never, never>>;
 readonly layout: optionalKey<Codec_2<Settings, Settings, never, never>>;
 readonly sections: optionalKey<$Array<Struct<    {
 readonly id: String_2;
@@ -9086,7 +9076,7 @@ readonly events: optionalKey<$Array<String_2>>;
 }> & Diagram_2.Members<{
     readonly title?: string;
     readonly description?: string;
-    readonly look?: Override_2;
+    readonly look?: Override;
     readonly layout?: Settings;
     readonly sections?: readonly {
         readonly id: string;
@@ -9221,7 +9211,7 @@ type Treemap = typeof Model_28.Type;
 const Treemap_2: Struct<    {
 readonly title: optionalKey<String_2>;
 readonly description: optionalKey<String_2>;
-readonly look: optionalKey<Codec_2<Override_2, unknown, never, never>>;
+readonly look: optionalKey<Codec_2<Override, unknown, never, never>>;
 readonly layout: optionalKey<Codec_2<Settings, Settings, never, never>>;
 readonly nodes: $Array<Struct<    {
 readonly id: String_2;
@@ -9237,7 +9227,7 @@ readonly height: optionalKey<Int>;
 }> & Diagram_2.Members<{
     readonly title?: string;
     readonly description?: string;
-    readonly look?: Override_2;
+    readonly look?: Override;
     readonly layout?: Settings;
     readonly nodes: readonly {
         readonly id: string;
@@ -9259,7 +9249,7 @@ type TreeView = typeof Model_29.Type;
 const TreeView_2: Struct<    {
 readonly title: optionalKey<String_2>;
 readonly description: optionalKey<String_2>;
-readonly look: optionalKey<Codec_2<Override_2, unknown, never, never>>;
+readonly look: optionalKey<Codec_2<Override, unknown, never, never>>;
 readonly layout: optionalKey<Codec_2<Settings, Settings, never, never>>;
 readonly entries: $Array<Struct<    {
 readonly id: String_2;
@@ -9273,7 +9263,7 @@ readonly note: optionalKey<String_2>;
 }> & Diagram_2.Members<{
     readonly title?: string;
     readonly description?: string;
-    readonly look?: Override_2;
+    readonly look?: Override;
     readonly layout?: Settings;
     readonly entries: readonly {
         readonly id: string;
@@ -10551,7 +10541,7 @@ declare namespace types_xychart {
     export {
         Axis_3 as Axis,
         Model_33 as Model,
-        Row_2 as Row,
+        Row,
         Series,
         XyChart as Model_,
         XyChart_2 as XyChart
@@ -10579,7 +10569,7 @@ declare namespace types_xychart_model {
     export {
         Axis_3 as Axis,
         Series,
-        Row_2 as Row,
+        Row,
         Model_33 as Model,
         XyChart
     }
@@ -10638,7 +10628,7 @@ type UseCaseDiagram = typeof Model_30.Type;
 const UseCaseDiagram_2: Struct<    {
 readonly title: optionalKey<String_2>;
 readonly description: optionalKey<String_2>;
-readonly look: optionalKey<Codec_2<Override_2, unknown, never, never>>;
+readonly look: optionalKey<Codec_2<Override, unknown, never, never>>;
 readonly layout: optionalKey<Codec_2<Settings, Settings, never, never>>;
 readonly actors: optionalKey<$Array<Struct<    {
 readonly id: String_2;
@@ -10689,7 +10679,7 @@ readonly class: optionalKey<String_2>;
 }> & Diagram_2.Members<{
     readonly title?: string;
     readonly description?: string;
-    readonly look?: Override_2;
+    readonly look?: Override;
     readonly layout?: Settings;
     readonly actors?: readonly {
         readonly id: string;
@@ -10751,7 +10741,7 @@ const vary: <M>(options: {
     readonly constraint?: ((params: ReadonlyArray<number>) => ReadonlyArray<number>) | undefined;
     readonly guess?: ((params: ReadonlyArray<number>) => Scene_2.Point) | undefined;
     readonly step?: ReadonlyArray<number> | undefined;
-}) => Spec<M>;
+}) => Spec_2<M>;
 
 // @public (undocumented)
 type Venn = typeof Model_31.Type;
@@ -10760,7 +10750,7 @@ type Venn = typeof Model_31.Type;
 const Venn_2: Struct<    {
 readonly title: optionalKey<String_2>;
 readonly description: optionalKey<String_2>;
-readonly look: optionalKey<Codec_2<Override_2, unknown, never, never>>;
+readonly look: optionalKey<Codec_2<Override, unknown, never, never>>;
 readonly layout: optionalKey<Codec_2<Settings, Settings, never, never>>;
 readonly sets: $Array<Struct<    {
 readonly id: String_2;
@@ -10784,7 +10774,7 @@ readonly style: $Record<String_2, String_2>;
 }> & Diagram_2.Members<{
     readonly title?: string;
     readonly description?: string;
-    readonly look?: Override_2;
+    readonly look?: Override;
     readonly layout?: Settings;
     readonly sets: readonly {
         readonly id: string;
@@ -11155,7 +11145,7 @@ type Wardley = typeof Model_32.Type;
 const Wardley_2: Struct<    {
 readonly title: optionalKey<String_2>;
 readonly description: optionalKey<String_2>;
-readonly look: optionalKey<Codec_2<Override_2, unknown, never, never>>;
+readonly look: optionalKey<Codec_2<Override, unknown, never, never>>;
 readonly layout: optionalKey<Codec_2<Settings, Settings, never, never>>;
 readonly nodes: $Array<Struct<    {
 readonly visibility: Finite;
@@ -11222,7 +11212,7 @@ readonly showGrid: optionalKey<Boolean_2>;
 }> & Diagram_2.Members<{
     readonly title?: string;
     readonly description?: string;
-    readonly look?: Override_2;
+    readonly look?: Override;
     readonly layout?: Settings;
     readonly nodes: readonly {
         readonly visibility: number;
@@ -11293,46 +11283,43 @@ const weekdays: readonly ["monday", "tuesday", "wednesday", "thursday", "friday"
 
 // @public
 const whenFar: {
-    <M>(background: Spec<M>, options?: {
+    <M>(background: Spec_2<M>, options?: {
         readonly gap?: number | undefined;
-    }): (self: Spec<M>) => Spec<M>;
-    <M>(self: Spec<M>, background: Spec<M>, options?: {
+    }): (self: Spec_2<M>) => Spec_2<M>;
+    <M>(self: Spec_2<M>, background: Spec_2<M>, options?: {
         readonly gap?: number | undefined;
-    }): Spec<M>;
+    }): Spec_2<M>;
 };
 
 // @public (undocumented)
 const withBranchTransition: {
-    (options: Motion_2.TransitionOptions): <M>(self: Spec<M>) => Spec<M>;
-    <M>(self: Spec<M>, options: Motion_2.TransitionOptions): Spec<M>;
+    (options: Motion_3.TransitionOptions): <M>(self: Spec_2<M>) => Spec_2<M>;
+    <M>(self: Spec_2<M>, options: Motion_3.TransitionOptions): Spec_2<M>;
 };
 
 // @public
-const withChaining: <M>(self: Spec<M>) => Spec<M>;
+const withChaining: <M>(self: Spec_2<M>) => Spec_2<M>;
 
 // @public
 const withDropTransition: {
-    (options: Motion_2.TransitionOptions): <M>(self: Spec<M>) => Spec<M>;
-    <M>(self: Spec<M>, options: Motion_2.TransitionOptions): Spec<M>;
+    (options: Motion_3.TransitionOptions): <M>(self: Spec_2<M>) => Spec_2<M>;
+    <M>(self: Spec_2<M>, options: Motion_3.TransitionOptions): Spec_2<M>;
 };
 
 // @public
-const withFloating: <M>(self: Spec<M>) => Spec<M>;
+const withFloating: <M>(self: Spec_2<M>) => Spec_2<M>;
 
 // @public
 const withSnapRadius: {
-    (radius: number): <M>(self: Spec<M>) => Spec<M>;
-    <M>(self: Spec<M>, radius: number): Spec<M>;
+    (radius: number): <M>(self: Spec_2<M>) => Spec_2<M>;
+    <M>(self: Spec_2<M>, radius: number): Spec_2<M>;
 };
 
 // @public
 const wrap: (run: Run, width: (text: string) => number) => ReadonlyArray<string>;
 
 // @public
-const write: <M>(codec: Codec<M>) => (model: M) => {
-    readonly text: string;
-    readonly problems: ReadonlyArray<Problem_2.Problem>;
-};
+const write: <M>(codec: Codec<M>) => (model: M) => Written;
 
 // @public
 const write_2: (scene: Scene_2.Scene, options?: Options_4) => string;
@@ -11345,6 +11332,18 @@ const write_3: (scene: Scene_2.Scene, options?: {
 }) => Effect.Effect<Uint8Array, PngError | Text_3.FontError, Rasterizer | Text_3.Fonts>;
 
 // @public
+interface Writer {
+    // (undocumented)
+    readonly block: (open: string, body: () => void, close?: string) => void;
+    // (undocumented)
+    readonly divider: (text: string) => void;
+    // (undocumented)
+    readonly indent: (body: () => void) => void;
+    // (undocumented)
+    readonly line: (text: string) => void;
+}
+
+// @public
 const writeWithFonts: (scene: Scene_2.Scene, options?: Omit<Options_4, "font">) => Effect.Effect<string, Text_3.FontError, Text_3.Fonts>;
 
 // @public (undocumented)
@@ -11354,7 +11353,7 @@ type XyChart = typeof Model_33.Type;
 const XyChart_2: Struct<    {
 readonly title: optionalKey<String_2>;
 readonly description: optionalKey<String_2>;
-readonly look: optionalKey<Codec_2<Override_2, unknown, never, never>>;
+readonly look: optionalKey<Codec_2<Override, unknown, never, never>>;
 readonly layout: optionalKey<Codec_2<Settings, Settings, never, never>>;
 readonly orientation: optionalKey<Literals<readonly ["vertical", "horizontal"]>>;
 readonly x: optionalKey<Struct<    {
@@ -11384,7 +11383,7 @@ readonly height: optionalKey<Finite>;
 }> & Diagram_2.Members<{
     readonly title?: string;
     readonly description?: string;
-    readonly look?: Override_2;
+    readonly look?: Override;
     readonly layout?: Settings;
     readonly orientation?: "horizontal" | "vertical";
     readonly x?: {
